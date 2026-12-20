@@ -192,12 +192,16 @@ pub fn choose_seat(st: &mut State, year: i64) {
     }
 }
 
-/// The square a university of town `t` stands on: the nearest to the town's
-/// centre (within three squares each way) that is of its district, on which a
-/// works could be built (`families::buildable`) and that has no water beside it
-/// or through it (the sea or a lake beside it, a tideway or a lake in it), the
+/// The square a university of town `t` stands on: of those within three
+/// squares of the town's centre that are of its district, on which a works
+/// could be built (`firms::buildable`) and that have no water beside them or
+/// through them (the sea or a lake beside it, a tideway or a lake in it), the
 /// ground that is not yet the town's first, as a college takes a field at the
-/// town's edge, and then the least built on by works; failing all, the centre.
+/// town's edge; then one against the town's built edge, beside a square of
+/// its ground with no river between them, so that a street reaches it from
+/// the town's last, as Oxford's colleges and Owens College in Manchester stood
+/// at the edge of the town as it was; then the nearest the centre, and the
+/// least built on by works; failing all, the centre.
 fn site(st: &State, t: usize) -> usize {
     let node = st.town_node[t];
     let W = st.world.W as i64;
@@ -213,7 +217,21 @@ fn site(st: &State, t: usize) -> usize {
         });
         by_sea || lf.is_some_and(|l| l.shore.get(c).copied().unwrap_or(false) || l.estuary.get(c).copied().unwrap_or(false) || l.lake_share.get(c).copied().unwrap_or(0.0) > 0.05)
     };
-    let mut best: Option<(i64, i64, f64, usize)> = None;
+    // against the town's built edge: beside a cell of its ground on one of its four sides,
+    // with no river or lake between them (the crossings' table, where the run keeps one)
+    let ground = st.town_ground.get(t).map_or(&[][..], |g| &g[..]);
+    let against = |c: usize| {
+        let (x, y) = (c as i64 % W, c as i64 / W);
+        [(-1, 0), (1, 0), (0, -1), (0, 1)].iter().any(|&(dx, dy)| {
+            let (a, b) = (x + dx, y + dy);
+            if a < 0 || b < 0 || a >= W || b >= H {
+                return false;
+            }
+            let n = (b * W + a) as usize;
+            ground.contains(&n) && st.town_built.get(n).is_some_and(|&y| y != 0) && st.xs.table.between(W as usize, c, n).is_none_or(|li| st.xs.table.links[li].n == 0 && st.xs.table.links[li].still <= 0.0)
+        })
+    };
+    let mut best: Option<(i64, i64, i64, f64, usize)> = None;
     for dy in -3..=3i64 {
         for dx in -3..=3i64 {
             let (x, y) = (x0 + dx, y0 + dy);
@@ -221,18 +239,18 @@ fn site(st: &State, t: usize) -> usize {
                 continue;
             }
             let c = (y * W + x) as usize;
-            if crate::families::buildable(st, c) != Ok(t) || wet(c) {
+            if crate::firms::buildable(st, c) != Ok(t) || wet(c) {
                 continue;
             }
             // ground not yet the town's first, as a college takes a field at the town's edge
             let built = st.town_built.get(c).is_some_and(|&y| y != 0) as i64;
-            let key = (built, dx * dx + dy * dy, st.cell_K_share[c], c);
-            if best.is_none_or(|b| (key.0, key.1, key.2) < (b.0, b.1, b.2)) {
+            let key = (built, !against(c) as i64, dx * dx + dy * dy, st.cell_K_share[c], c);
+            if best.is_none_or(|b| (key.0, key.1, key.2, key.3) < (b.0, b.1, b.2, b.3)) {
                 best = Some(key);
             }
         }
     }
-    best.map_or(node, |b| b.3)
+    best.map_or(node, |b| b.4)
 }
 
 /// A university founded in town `t`: its place, and the title and text of its

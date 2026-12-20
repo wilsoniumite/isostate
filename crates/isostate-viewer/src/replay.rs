@@ -115,9 +115,6 @@ pub struct Firm {
     /// the sums that made its founders build here (see firms.reason_record)
     #[serde(default)]
     pub reason: Option<serde_json::Value>,
-    /// the family that owns it, in a game with families
-    #[serde(default)]
-    pub owner: Option<usize>,
 }
 
 #[derive(Deserialize, Clone, Debug)]
@@ -134,9 +131,6 @@ pub struct Event {
     /// A live game fills it (live.rs).
     #[serde(default)]
     pub cell: Option<i64>,
-    /// the family the news is about
-    #[serde(default)]
-    pub family: Option<usize>,
     /// chronicle: whether a history of the decade would keep this item (absent
     /// in a run made without the chronicle)
     #[serde(default)]
@@ -200,6 +194,10 @@ pub struct Header {
     /// did not keep them, whose roads are bridged wherever they cross a river.
     #[serde(default)]
     pub crossings: Vec<CrossLink>,
+    /// canals (the core's docs/rules/canals.md): every link of canal, opened or being dug, as
+    /// the run ended (a live game's as its last year ended). Empty for a run played without them.
+    #[serde(default)]
+    pub canals: Canals,
     /// ports (the core's docs/rules/ports.md): every berth that stands as the
     /// run ended (a live game's as its last year ended), with the year it was
     /// built (none for one that stood in the first recorded year). Empty for a
@@ -217,6 +215,55 @@ pub struct Header {
     pub goods_sections: Vec<isostate_core::goods_groups::SectionLine>,
     #[serde(default)]
     pub goods_groups: Vec<isostate_core::goods_groups::GroupLine>,
+}
+
+/// The canals as the header gives them (the core's `canals::links_out`, under `canals`): the
+/// links alone are read.
+#[derive(Deserialize, Clone, Debug, Default, PartialEq)]
+pub struct Canals {
+    #[serde(default)]
+    pub links: Vec<CanalLink>,
+}
+
+/// A link of canal between two neighbouring cells (the core's `canals::LinkOut`): the year its
+/// canal was begun, and the moment it opened (a year and its part), none while it is dug.
+#[derive(Deserialize, Clone, Debug, PartialEq)]
+pub struct CanalLink {
+    pub a: usize,
+    pub b: usize,
+    pub begun: i64,
+    #[serde(default)]
+    pub opened: Option<f64>,
+    /// Its course from `a`'s point to `b`'s, in the core's `courses::UNIT`s, and the water's
+    /// level at each point of `courses::spaced` of it, decimetres (a lock wherever it steps);
+    /// empty in a run that digs no courses, whose canal is drawn straight (`network::canal_line`).
+    #[serde(default)]
+    pub pts: Vec<[u16; 2]>,
+    #[serde(default)]
+    pub levels: Vec<i16>,
+}
+
+/// How a link of canal stands at the end of a year.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum CanalStands {
+    /// not begun yet
+    No,
+    /// being dug
+    Dug,
+    /// open, in water
+    Open,
+}
+
+impl CanalLink {
+    /// How it stands as `year` ends: open where it opened in the year or before, dug where it
+    /// was begun by then.
+    pub fn stands(&self, year: i32) -> CanalStands {
+        match self.opened {
+            Some(t) if t < (year + 1) as f64 => CanalStands::Open,
+            _ if self.begun <= year as i64 => CanalStands::Dug,
+            _ => CanalStands::No,
+        }
+    }
 }
 
 /// A tech as the header lists it: its name is all the viewer reads.
@@ -296,8 +343,6 @@ pub struct Replay {
     pub series_len: usize,
     /// years with data so far: all of them for a recorded run, a growing number in a live game
     pub filled: usize,
-    /// owning family of every cell by year, `[year, cell]`, -1 for none (empty without families)
-    pub owner: Vec<i8>,
     /// Town ground that is kept (docs/rules/towns.md), `[year, cell]`; all three
     /// are empty in a run whose towns do not keep their ground (an older record,
     /// or the towns' or the ground's rule off).
@@ -652,6 +697,15 @@ pub struct Holds {
     /// them, laid out as `made` (the books' `sent` and `received`).
     pub sent: Vec<f32>,
     pub received: Vec<f32>,
+    /// The reckoning (the core's `reckoning.rs`): what each good cost to make
+    /// or bring in each town in a year, laid out as `made` (NaN for none);
+    /// its four parts, hours, ground, waiting and carriage, as shares of it
+    /// from 0 to 255, four to a place; and where it came from
+    /// (`isostate_core::reckoning::Source::code`). Empty where the run kept
+    /// no reckoning (a record made before 18 December 2026).
+    pub reckoned: Vec<f32>,
+    pub reckoned_parts: Vec<u8>,
+    pub reckoned_from: Vec<i32>,
     /// The timber standing on each cell as each year ends, 0 to 255 on the
     /// fields' scale, `[year, cell]`; empty where it is not known (a recorded run).
     pub cover: Vec<u8>,
@@ -672,6 +726,10 @@ pub struct Holds {
     /// quantity (`arcs::Flow`), for the Trade measure's arcs. Empty where the
     /// books were not kept.
     pub flows: Vec<Vec<crate::arcs::Flow>>,
+    /// Who moved from town to town in each year, above the core's floor, and the settlers who
+    /// came by ship to each port, from `isostate_core::record::FROM_SEA`: (from, to, people),
+    /// for the Migration measure's arcs. Empty in a record made before 18 December 2026.
+    pub moves: Vec<Vec<(u16, u16, f32)>>,
 }
 
 /// The fields that are deposits, in the order `Holds::left` numbers them.
@@ -704,6 +762,25 @@ impl Holds {
         Some((self.books(&self.sent, k, t, g, ng)?, self.books(&self.received, k, t, g, ng)?))
     }
 
+    /// What good `g` cost to make or bring in town `t` in year `k`, if the run reckoned it.
+    pub fn reckoned(&self, k: usize, t: usize, g: usize, ng: usize) -> Option<f32> {
+        self.books(&self.reckoned, k, t, g, ng).filter(|p| *p > 0.0)
+    }
+
+    /// Its four parts as shares of it (hours, ground, waiting, carriage), and where it came from.
+    pub fn reckoned_parts(&self, k: usize, t: usize, g: usize, ng: usize) -> Option<([f32; 4], i32)> {
+        self.reckoned(k, t, g, ng)?;
+        let i = (k * self.made_towns + t) * ng + g;
+        let p = self.reckoned_parts.get(i * 4..i * 4 + 4)?;
+        Some(([0, 1, 2, 3].map(|j| p[j] as f32 / 255.0), self.reckoned_from.get(i).copied().unwrap_or(0)))
+    }
+
+    /// The market's price over what it cost to make or bring, less one: above
+    /// nothing where a good sells for more than it costs.
+    pub fn gap(&self, k: usize, t: usize, g: usize, ng: usize) -> Option<f32> {
+        Some(self.price(k, t, g, ng)? / self.reckoned(k, t, g, ng)? - 1.0)
+    }
+
     fn books(&self, v: &[f32], k: usize, t: usize, g: usize, ng: usize) -> Option<f32> {
         if t >= self.made_towns {
             return None;
@@ -725,13 +802,21 @@ impl Holds {
                 self.made_towns = nt;
             }
             self.made[k * nt * ng..(k + 1) * nt * ng].copy_from_slice(&y.made);
-            for (all, year) in [(&mut self.price, &y.price), (&mut self.sent, &y.sent), (&mut self.received, &y.received)] {
+            for (all, year) in [(&mut self.price, &y.price), (&mut self.sent, &y.sent), (&mut self.received, &y.received), (&mut self.reckoned, &y.reckoned)] {
                 if year.len() == nt * ng {
                     if all.len() != ny * nt * ng {
                         *all = vec![0.0; ny * nt * ng];
                     }
                     all[k * nt * ng..(k + 1) * nt * ng].copy_from_slice(year);
                 }
+            }
+            if y.reckoned_parts.len() == nt * ng * 4 && y.reckoned_from.len() == nt * ng {
+                if self.reckoned_parts.len() != ny * nt * ng * 4 {
+                    self.reckoned_parts = vec![0; ny * nt * ng * 4];
+                    self.reckoned_from = vec![0; ny * nt * ng];
+                }
+                self.reckoned_parts[k * nt * ng * 4..(k + 1) * nt * ng * 4].copy_from_slice(&y.reckoned_parts);
+                self.reckoned_from[k * nt * ng..(k + 1) * nt * ng].copy_from_slice(&y.reckoned_from);
             }
         }
         if y.cover.len() == n {
@@ -769,6 +854,10 @@ pub struct HoldsYear {
     pub price: Vec<f32>,
     pub sent: Vec<f32>,
     pub received: Vec<f32>,
+    /// the reckoning's price, parts and source, `[town, good]` as `made` (`Holds::reckoned`)
+    pub reckoned: Vec<f32>,
+    pub reckoned_parts: Vec<u8>,
+    pub reckoned_from: Vec<i32>,
     /// the books' flows between towns
     pub flows: Vec<crate::arcs::Flow>,
     /// `[cell]`
@@ -1352,6 +1441,23 @@ pub(crate) fn parse(path: &str, buf: &[u8]) -> Result<Replay, String> {
             }
         }
     }
+    // the reckoning, `[year, town, good]`, laid out as the books' table is (a record since 18 December 2026)
+    if has("reckoned") && has("reckoned_parts") && has("reckoned_from") && holds.made_towns > 0 {
+        let (nt, ng) = (holds.made_towns, header.goods.len());
+        let shape = find("reckoned")?.shape.clone();
+        if shape.len() == 3 && shape[0] <= ny && shape[1] == nt && shape[2] == ng {
+            let (price, parts, from) = (f32s("reckoned")?, u8s("reckoned_parts")?, i32s("reckoned_from")?);
+            let n = shape[0] * nt * ng;
+            if price.len() == n && parts.len() == n * 4 && from.len() == n {
+                holds.reckoned = vec![0.0; ny * nt * ng];
+                holds.reckoned_parts = vec![0; ny * nt * ng * 4];
+                holds.reckoned_from = vec![0; ny * nt * ng];
+                holds.reckoned[..n].copy_from_slice(&price);
+                holds.reckoned_parts[..n * 4].copy_from_slice(&parts);
+                holds.reckoned_from[..n].copy_from_slice(&from);
+            }
+        }
+    }
     // what the lots of a town past 1900 are built by: all of `dens` and `value` or neither,
     // and the towns' knowledge where the header names its techs
     let mut builds = Builds::default();
@@ -1478,6 +1584,28 @@ pub(crate) fn parse(path: &str, buf: &[u8]) -> Result<Replay, String> {
         Some(l) => eprintln!("{path} keeps its railways' course in a layout the viewer does not know ({l}; it reads {}), so its railways are drawn straight", isostate_core::courses::LOG_LAYOUT),
         None => {}
     }
+    // routes (the core's routes.rs): the steps of the towns' trees the goods went by, both
+    // arrays or neither; a run that keeps none has no Routes of a good to draw
+    #[derive(Deserialize)]
+    struct RoutesOnly {
+        routes: Option<SquaresHeader>,
+    }
+    let routes_layout = serde_json::from_slice::<RoutesOnly>(&buf[4..base]).ok().and_then(|s| s.routes).map(|s| s.layout);
+    match routes_layout {
+        Some(isostate_core::routes::LOG_LAYOUT) if has("route_first") && has("route_log") => {
+            let (first, log) = (i32s("route_first")?, typed(path, buf, base, find("route_log")?, "uint8")?);
+            if first.len() != ny + 1 {
+                return Err(format!("{path}: its routes' log says where {} years begin, and the run has {ny}", first.len().saturating_sub(1)));
+            }
+            let first: Vec<usize> = first.iter().map(|&f| f.max(0) as usize).collect();
+            if let Some(k) = (0..ny).find(|&k| first[k] > first[k + 1] || first[k + 1] > log.len()) {
+                return Err(format!("{path}: its routes' log of year {k} runs from byte {} to {}, and the log has {}", first[k], first[k + 1], log.len()));
+            }
+            traffic.routes = crate::traffic::Ways::of_record(log.into(), &first);
+        }
+        Some(l) => eprintln!("{path} keeps the paths its goods took in a layout the viewer does not know ({l}; it reads {}), so the routes of a good are not drawn", isostate_core::routes::LOG_LAYOUT),
+        None => {}
+    }
     if has("acct_trade_off") && has("acct_trade_key") && has("acct_trade_val") {
         #[derive(Deserialize)]
         struct BooksOnly {
@@ -1493,6 +1621,19 @@ pub(crate) fn parse(path: &str, buf: &[u8]) -> Result<Replay, String> {
         let (off, key, val) = (i32s("acct_trade_off")?, i32s("acct_trade_key")?, f32s("acct_trade_val")?);
         traffic.pairs = crate::traffic::pairs_of_books(&off, &key, &val, &weight, first, ny);
         holds.flows = crate::arcs::flows_of_books(&off, &key, &val, first, ny);
+    }
+    // migration (the core's record.rs `moves`): who moved from town to town, and who came by sea
+    if has("move_first") && has("move_key") && has("move_val") {
+        let (first, key, val) = (i32s("move_first")?, i32s("move_key")?, f32s("move_val")?);
+        let rows = val.len();
+        if first.len() == ny + 1 && key.len() == rows * 2 {
+            holds.moves = (0..ny)
+                .map(|k| {
+                    let (a, b) = (first[k].max(0) as usize, (first[k + 1].max(0) as usize).min(rows));
+                    (a..b).map(|i| (key[i * 2] as u16, key[i * 2 + 1] as u16, val[i])).collect()
+                })
+                .collect();
+        }
     }
     let mut r = Replay {
         traffic,
@@ -1531,7 +1672,6 @@ pub(crate) fn parse(path: &str, buf: &[u8]) -> Result<Replay, String> {
         series_names,
         header,
         filled: ny,
-        owner: Vec::new(),
         built,
         res,
         works,
@@ -1561,7 +1701,7 @@ pub struct UniRecord {
 
 /// Whether works `f` is a university standing as a works (`stand_universities`).
 pub fn is_university(r: &Replay, f: usize) -> bool {
-    r.header.firms.get(f).is_some_and(|x| x.owner.is_none() && x.reason.is_none() && x.name.starts_with("The University of") && r.header.methods.get(x.method).is_some_and(|m| m.name == "offices"))
+    r.header.firms.get(f).is_some_and(|x| x.reason.is_none() && x.name.starts_with("The University of") && r.header.methods.get(x.method).is_some_and(|m| m.name == "offices"))
 }
 
 /// How many universities stand at the end of the run's works.
@@ -1588,7 +1728,7 @@ pub fn sit_universities(r: &mut Replay) {
 
 /// Students to a standard works' size: a university of 400 is drawn as one
 /// standard works of the offices, one of 20,000 as fifty.
-const STUDENTS_A_SIZE: f32 = 400.0;
+pub(crate) const STUDENTS_A_SIZE: f32 = 400.0;
 
 /// Each university of a recorded run stands on the map as a works does, until it
 /// has a drawing of its own: it is put at the end of the record's works, of the
@@ -1633,7 +1773,6 @@ pub fn stand_universities(r: &mut Replay, unis: &[UniRecord], upto: usize) {
             born: u.founded,
             died: u.closed.unwrap_or(-1),
             reason: None,
-            owner: None,
         });
     }
 }
@@ -1695,7 +1834,7 @@ pub(crate) fn cut_capacities(r: &mut Replay, kept: usize) {
 
 /// Capacity of firm `f` in year index `k` (0 when it does not exist that year).
 pub fn firm_k(r: &Replay, f: usize, k: usize) -> f32 {
-    // a works founded this year in a live game is in the family's books
+    // a works founded this year in a live game is in the books
     // before it is in the run: it does not exist yet, rather than stopping the game
     let (Some(&first), Some(&len), Some(&off)) = (r.firm_first.get(f), r.firm_len.get(f), r.firm_off.get(f)) else { return 0.0 };
     let k = k as i32;
@@ -1808,7 +1947,7 @@ mod tests {
     fn live_capacities_keep_only_years_alive_and_undo_restores_the_packed_rows() {
         let mut r = made_up(7, 1, 1, vec![1], vec![1], vec![0], vec![-1], &[0], None);
         r.ny = 301;
-        let firm = Firm { name: String::new(), method: 0, cell: 0, town: 0, born: 1750, died: -1, reason: None, owner: None };
+        let firm = Firm { name: String::new(), method: 0, cell: 0, town: 0, born: 1750, died: -1, reason: None };
         // The middle works never stood at a year's end. The next one
         // started at zero and acquired capacity in its second year.
         r.header.firms.resize(3, firm.clone());
@@ -2222,7 +2361,7 @@ mod tests {
 
     #[test]
     fn a_works_not_yet_in_the_run_has_no_size() {
-        // the family's books name a works the moment it is founded; the run has it from the next year
+        // the books name a works the moment it is founded; the run has it from the next year
         let r = parse("tiny.bin", &tiny_run()).unwrap();
         assert_eq!(firm_k(&r, 1, 0), 0.0);
         assert_eq!(firm_k(&r, 0, 7), 0.0);
@@ -2300,6 +2439,18 @@ mod tests {
         assert_eq!(e, "doubles.bin: its array town_pop holds float64 numbers, and the viewer reads it as float32");
         // and the tiny run as written, in the recorders' words, is read
         assert!(parse("tiny.bin", &tiny_run()).is_ok());
+    }
+
+    #[test]
+    fn a_canal_is_read_from_the_header_and_stands_dug_then_open() {
+        let h = with_header(|v| v["canals"] = serde_json::json!({"cost": 0.13, "wharf": 0.4, "links": [{"a": 3, "b": 4, "begun": 1780, "opened": 1783.5}, {"a": 4, "b": 9, "begun": 1790, "opened": null}]}));
+        let r = parse("canals.bin", &h).unwrap();
+        let l = &r.header.canals.links;
+        assert_eq!(l.len(), 2);
+        assert_eq!([1779, 1780, 1782, 1783].map(|y| l[0].stands(y)), [CanalStands::No, CanalStands::Dug, CanalStands::Dug, CanalStands::Open]);
+        assert_eq!([1789, 1790, 2050].map(|y| l[1].stands(y)), [CanalStands::No, CanalStands::Dug, CanalStands::Dug]);
+        // a run without canals has none
+        assert!(parse("none.bin", &with_header(|_| {})).unwrap().header.canals.links.is_empty());
     }
 
     #[test]
@@ -2446,7 +2597,6 @@ pub fn made_up(seed: u64, w: usize, h: usize, terrain: Vec<u8>, elev: Vec<u8>, r
         series: Vec::new(),
         series_len: 0,
         filled: 1,
-        owner: Vec::new(),
         built: Vec::new(),
         res: Vec::new(),
         works: Vec::new(),

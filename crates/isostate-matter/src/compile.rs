@@ -35,12 +35,12 @@ pub const HOURS_A_MONTH: f64 = 208.0;
 /// The hectares of one of the core's squares, 2 km a side (`haul::CELL_KM`).
 pub const SQUARE_HA: f64 = crate::haul::CELL_KM * crate::haul::CELL_KM * 100.0;
 
-/// The hands a whole square is worked by at a row's own yield: the units a square gives
-/// a month, from the farmland (hectares a year) a unit of the row takes with its folds,
-/// times the row's `h` hours a unit, in hand-months. None where the row takes no farmland:
-/// its sector is then set at the game's measured hands (`[measured.*]` in hand.toml).
-/// The core's land asks for squares at this yield (`land::sector_terms`), so a field
-/// gives what the row's hectares give and not what a hand spread thin over free land would.
+/// The hands a whole square is worked by at its row's own yield: the units a square gives a month, from the
+/// farmland (hectares a year) a unit of the row takes with its folds, times the row's `h` hours a unit, in
+/// hand-months. None where the row takes no farmland: its sector is then set at the game's measured hands
+/// (`[measured.*]` in hand.toml). A land sector's A is set here (`land_card`, `export`), so that a hand on a
+/// square worked as the row works it makes what the row says, and a hand spread thin over free land makes
+/// more than that, by the land's share, not the other way round (first written on the branch crops-climate).
 pub fn hands_a_square(acc: &Acc, h: f64) -> Option<f64> {
     let ha = acc.sites.get("farmland").copied().filter(|&ha| ha > 0.0)?;
     Some(SQUARE_HA / ha / 12.0 * h / HOURS_A_MONTH)
@@ -1384,8 +1384,8 @@ pub fn land_card(mx: &Matter, game: &Game, hand: &Hand, map: &Map, cache: &std::
     let rent = acc.rent;
     let from_rent = gs.name == "farm" || gs.name == "pasture";
     let alpha = if from_rent { rent / (rent + h) } else { gs.alpha };
-    // A at the row's own hands a square where its row names its hectares, else at the game's
-    // measured 1750; the field and the multiplier are the measured 1750's either way
+    // A at the row's own hands a square where its row names its hectares, else at the game's measured 1750;
+    // the field and the multiplier are the measured 1750's either way
     let row_hands = hands_a_square(&acc, h).map(|d| sig(d, 4));
     let (a, hands) = match hand.measured.get(&gs.name) {
         Some(m) => {
@@ -1991,7 +1991,6 @@ pub fn compile_with_opening(mx: &Matter, content: &str, tasks: &str, hand_text: 
                 let _ = writeln!(ct, "alpha = {}", fmt(l.alpha));
             }
             let _ = writeln!(ct, "A = {}", fmt(l.a));
-            let _ = writeln!(ct, "hands = {}", fmt(l.hands));
         }
     }
     if arm.methods {
@@ -2192,7 +2191,7 @@ pub fn compile_with_opening(mx: &Matter, content: &str, tasks: &str, hand_text: 
     let _ = writeln!(pt, "#");
     let _ = writeln!(pt, "# and played by");
     let _ = writeln!(pt, "#");
-    let _ = writeln!(pt, "#   isostate-core sweep --seeds gate --rules game --families 6 --start settled,landfall --end-year 2050 \\");
+    let _ = writeln!(pt, "#   isostate-core sweep --seeds gate --rules game --start settled,landfall --end-year 2050 \\");
     let _ = writeln!(pt, "#       --params data/worlds/matter/params.toml --out runs/worlds/matter");
     if let Some(cap) = ch.works_capacity {
         if cap == 0 {

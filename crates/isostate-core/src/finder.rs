@@ -1048,7 +1048,28 @@ impl Field {
 
     /// What the length of the straight piece from `p` to `q` costs a built
     /// way, its earth aside (`Piece::price`); None where it leaves the box.
+    /// For a way with no builder's step (a canal's card, `canals::canal_card`),
+    /// its length at the squares' resistance and the town's price, read every
+    /// half square as `Piece::price` is, without end where it is refused.
     pub(crate) fn length_price(&self, p: (f32, f32), q: (f32, f32)) -> Option<f32> {
+        if self.card.build.is_none() {
+            // (until 19 December 2026 this was None for a canal, so that every canal point
+            // was its cell's meeting place, in a town's streets)
+            let cw = &self.carter;
+            let dist = m::hypotf(q.0 - p.0, q.1 - p.1);
+            let n = ((dist * FINE as f32 / half_step() - 1e-3).ceil() as usize).max(2);
+            let len = dist / n as f32;
+            let mut prev = self.square(p)?;
+            let mut price = 0.0f32;
+            for s in 1..=n {
+                let t = s as f32 / n as f32;
+                let v = self.square(if s == n { q } else { (p.0 + (q.0 - p.0) * t, p.1 + (q.1 - p.1) * t) })?;
+                let r = 0.5 * (cw.open[prev] + cw.open[v]);
+                price += if r.is_finite() { len * self.per_length(r, 0.5 * (cw.town[prev] + cw.town[v])) } else { f32::INFINITY };
+                prev = v;
+            }
+            return Some(price);
+        }
         // (the ground is not read: the price of length does not need it)
         self.piece_by(p, q, |_, _| 0.0).map(|pc| pc.price)
     }
@@ -1243,11 +1264,11 @@ struct Held {
 /// bound, a little raised. A trunk road's link sought before is first sought
 /// over the squares of the way found then alone (`Quick::Along`, all levels),
 /// and the near search runs only where that finds none. The full search then takes only levels
-/// that could undercut it. A bound that no way over the squares undercuts
-/// would cut the way the full search finds, so where none comes under it the
-/// full search runs again without it. Either way it finds the course it
-/// would have found without the guess: the levels the bound drops are those
-/// that cost more than the course it finds.
+/// that could undercut it. Where a way comes under the bound, the full search
+/// finds the course it would have found without the guess: the levels the
+/// bound drops are those that cost more than the course it finds. Where none
+/// does, the way the quick search found is laid: the full search could not
+/// undercut it.
 ///
 /// Three more things spare the search work that could not change the way it
 /// finds. A step is not carried to the levels its square holds already for
@@ -1263,16 +1284,16 @@ struct Held {
 fn walk_built<L: Fine + ?Sized>(fd: &Field, land: &L, a: (f32, f32), b: (f32, f32), known: f32) -> Sought {
     let bs = *fd.card.build.as_ref().expect("a built way's box");
     if fd.card.plain {
-        return search_built(fd, land, a, b, known, f32::INFINITY, Quick::Full, bs.g);
+        return search_built(fd, land, a, b, known, f32::INFINITY, Vec::new(), Quick::Full, bs.g);
     }
     if fd.card.corridor.is_some() {
         // a way kept to a corridor along the straight line (a railway's): searched in full
         // over its squares alone, with no guess
         let on = fd.within(a, b);
-        return search_built(fd, land, a, b, known, f32::INFINITY, Quick::Within(&on), bs.g);
+        return search_built(fd, land, a, b, known, f32::INFINITY, Vec::new(), Quick::Within(&on), bs.g);
     }
-    let (guess, states) = quick_guess(fd, land, a, b, known, bs.g, true);
-    let mut got = search_built(fd, land, a, b, known, guess, Quick::Full, bs.g);
+    let (guess, states, way) = quick_guess(fd, land, a, b, known, bs.g, true);
+    let mut got = search_built(fd, land, a, b, known, guess, way, Quick::Full, bs.g);
     got.states += states;
     got
 }
@@ -1284,7 +1305,7 @@ fn walk_built<L: Fine + ?Sized>(fd: &Field, land: &L, a: (f32, f32), b: (f32, f3
 /// levels near its ground (`Quick::Near`), and with `wider`, where that finds
 /// none, within four and then sixteen times as near. Infinite where none finds
 /// a way.
-fn quick_guess<L: Fine + ?Sized>(fd: &Field, land: &L, a: (f32, f32), b: (f32, f32), known: f32, g: f32, wider: bool) -> (f32, u64) {
+fn quick_guess<L: Fine + ?Sized>(fd: &Field, land: &L, a: (f32, f32), b: (f32, f32), known: f32, g: f32, wider: bool) -> (f32, u64, Vec<(usize, i32)>) {
     let mut quick = Sought::default();
     if !fd.along.is_empty() {
         // a trunk road's link sought before: first over the squares of the way found then
@@ -1295,12 +1316,12 @@ fn quick_guess<L: Fine + ?Sized>(fd: &Field, land: &L, a: (f32, f32), b: (f32, f
                 on[j as usize * fd.nx + i as usize] = true;
             }
         }
-        quick = search_built(fd, land, a, b, known, f32::INFINITY, Quick::Along(&on), g);
+        quick = search_built(fd, land, a, b, known, f32::INFINITY, Vec::new(), Quick::Along(&on), g);
     }
     if !quick.found {
         let near = reach(g, 0.5 * CELL_M / FINE as f32, false).unwrap_or(0);
         let states = quick.states;
-        quick = search_built(fd, land, a, b, known, f32::INFINITY, Quick::Near(near), g);
+        quick = search_built(fd, land, a, b, known, f32::INFINITY, Vec::new(), Quick::Near(near), g);
         quick.states += states;
     }
     // where none is found that near, at the ruling grade (`wider`), each square's levels within
@@ -1316,11 +1337,13 @@ fn quick_guess<L: Fine + ?Sized>(fd: &Field, land: &L, a: (f32, f32), b: (f32, f
         }
         let near = reach(g, 0.5 * CELL_M / FINE as f32, false).unwrap_or(0).max(1) * wide;
         let states = quick.states;
-        quick = search_built(fd, land, a, b, known, f32::INFINITY, Quick::Near(near), g);
+        quick = search_built(fd, land, a, b, known, f32::INFINITY, Vec::new(), Quick::Near(near), g);
         quick.states += states;
     }
-    let guess = if quick.found && quick.sum.is_finite() { quick.sum * (1.0 + 1e-4) + 1e-3 } else { f32::INFINITY };
-    (guess, quick.states)
+    let found = quick.found && quick.sum.is_finite();
+    let guess = if found { quick.sum * (1.0 + 1e-4) + 1e-3 } else { f32::INFINITY };
+    let way = if found { quick.path.iter().map(|&(u, k)| (u as usize, k)).collect() } else { Vec::new() };
+    (guess, quick.states, way)
 }
 
 /// How much of the box the builder's search reads: all of it, or (a quick
@@ -1340,7 +1363,7 @@ enum Quick<'a> {
 /// only the cost of the way over the squares it found (`sum`, not found where
 /// it found none).
 #[allow(clippy::too_many_arguments)]
-fn search_built<L: Fine + ?Sized>(fd: &Field, land: &L, a: (f32, f32), b: (f32, f32), known: f32, guess: f32, quick: Quick, g0: f32) -> Sought {
+fn search_built<L: Fine + ?Sized>(fd: &Field, land: &L, a: (f32, f32), b: (f32, f32), known: f32, guess: f32, quick_way: Vec<(usize, i32)>, quick: Quick, g0: f32) -> Sought {
     let bs = *fd.card.build.as_ref().expect("a built way's box");
     let none = |found: bool| Sought { found, sum: f32::NAN, g: bs.g, ..Sought::default() };
     let (Some(sa), Some(sb)) = (fd.square(a), fd.square(b)) else { return none(true) };
@@ -1402,6 +1425,7 @@ fn search_built<L: Fine + ?Sized>(fd: &Field, land: &L, a: (f32, f32), b: (f32, 
     // the way over the squares, (square, level), from the first after `a` to the last before `b`
     let path: Vec<(usize, i32)>;
     let mut guess = guess;
+    let mut quick_way = quick_way;
     // each square's sixteen steps as `Piece` reads them, the first time it is carried from
     let mut steps: Vec<Option<Box<[Option<Step>; 16]>>> = vec![None; n];
     loop {
@@ -1642,8 +1666,8 @@ fn search_built<L: Fine + ?Sized>(fd: &Field, land: &L, a: (f32, f32), b: (f32, 
             }
             back.reverse();
             if !matches!(quick, Quick::Full | Quick::Within(_)) {
-                // a quick search: only the cost of the way it found
-                return Sought { found: true, sum: bound, g, states, ..Sought::default() };
+                // a quick search: the cost of the way it found, and the way
+                return Sought { found: true, sum: bound, g, states, path: back.iter().map(|&(u, k)| (u as u32, k)).collect(), ..Sought::default() };
             }
             path = back;
             break;
@@ -1652,7 +1676,15 @@ fn search_built<L: Fine + ?Sized>(fd: &Field, land: &L, a: (f32, f32), b: (f32, 
             return Sought { states, refused, ..none(false) };
         }
         if guessed {
-            // no way over the squares came under the guess: searched again as without it
+            // no way over the squares came under the guess: the way the quick search found
+            // is laid, which the full search could not undercut. (It was searched again with
+            // no bound, which reads every level of the box: 42 million levels and 19 s of one
+            // year's end for a turnpike's link on a coast's cliffs of settled planet 1 in
+            // 1860, to find a way two ten-thousandths dearer than the quick one by its sum)
+            if !quick_way.is_empty() {
+                path = std::mem::take(&mut quick_way);
+                break;
+            }
             guess = f32::INFINITY;
             continue;
         }
@@ -1669,8 +1701,9 @@ fn search_built<L: Fine + ?Sized>(fd: &Field, land: &L, a: (f32, f32), b: (f32, 
         steep = true;
         if !fd.card.plain && !matches!(quick, Quick::Within(_)) {
             // the quick searches' guess at the steeper grade
-            let (gs, more) = quick_guess(fd, land, a, b, known, g, false);
+            let (gs, more, way) = quick_guess(fd, land, a, b, known, g, false);
             guess = gs;
+            quick_way = way;
             states += more;
         }
     }

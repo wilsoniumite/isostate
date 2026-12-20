@@ -24,7 +24,6 @@ use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 
 use crate::content::Content;
-use crate::families;
 use crate::ledger::{Buyer, Ledger, Trade};
 use crate::mat::Mat;
 use crate::observer::Series;
@@ -70,12 +69,11 @@ impl AccountsParams {
 
 /// Per town and good, `[(town * G + good) * KG + column]`. Quantities are the
 /// year's totals in the good's units.
-pub const GOODS_FIELDS: [&str; 22] = [
+pub const GOODS_FIELDS: [&str; 21] = [
     "made",         // by the town's land and works, timber from clearing included
     "cleared",      // of that, timber from woodland cleared at the year's end
     "households",   // bought by households
     "landlords",    // bought by the town's landlords for themselves
-    "families",     // bought by families seated here (through the landlords)
     "works_inputs", // used up by works as materials
     "works_fuel",   // burnt by works
     "land",         // bought by farms, pits and mines (machinery, rails)
@@ -99,24 +97,23 @@ const G_MADE: usize = 0;
 const G_CLEARED: usize = 1;
 const G_HH: usize = 2;
 const G_LORDS: usize = 3;
-const G_FAM: usize = 4;
-const G_INPUTS: usize = 5;
-const G_FUEL: usize = 6;
-const G_LAND: usize = 7;
-const G_BUILD: usize = 8;
-const G_PROJ: usize = 9;
-const G_SENT: usize = 10;
-const G_RECV: usize = 11;
-const G_SPOILED: usize = 12;
-const G_MOVED: usize = 13;
-const G_OVERSOLD: usize = 14;
-const G_OPEN: usize = 15;
-const G_STOCK: usize = 16;
-const G_ASKED: usize = 17;
-const G_PRICE: usize = 18;
-const G_LOW: usize = 19;
-const G_HIGH: usize = 20;
-const G_ANCHOR: usize = 21;
+const G_INPUTS: usize = 4;
+const G_FUEL: usize = 5;
+const G_LAND: usize = 6;
+const G_BUILD: usize = 7;
+const G_PROJ: usize = 8;
+const G_SENT: usize = 9;
+const G_RECV: usize = 10;
+const G_SPOILED: usize = 11;
+const G_MOVED: usize = 12;
+const G_OVERSOLD: usize = 13;
+const G_OPEN: usize = 14;
+const G_STOCK: usize = 15;
+const G_ASKED: usize = 16;
+const G_PRICE: usize = 17;
+const G_LOW: usize = 18;
+const G_HIGH: usize = 19;
+const G_ANCHOR: usize = 20;
 
 /// Per town and land sector, `[(town * NS + sector) * KL + column]`. The
 /// merchants pay `value * (1 - merchant_spread)` for the produce, and that is
@@ -142,8 +139,8 @@ const L_RENT: usize = 6;
 /// Per town and method, `[(town * M + method) * KM + column]`. The merchants
 /// pay `value * (1 - merchant_spread)` for the output; of that `cart_out` goes
 /// to the carters and the rest is the works' revenue, which is inputs + fuel +
-/// cart_in + wages + rent + managers + profit.
-pub const METHOD_FIELDS: [&str; 14] = [
+/// cart_in + wages + rent + profit.
+pub const METHOD_FIELDS: [&str; 13] = [
     "out",       // quantity made
     "value",     // at the town's price
     "works",     // works at work, mean over the year
@@ -155,9 +152,8 @@ pub const METHOD_FIELDS: [&str; 14] = [
     "cart_in",   // carting of materials and fuel out to the works
     "cart_out",  // carting of the output in to the market
     "rent",      // for the works' sites
-    "managers",  // hired managers of family works with no branch over them
-    "profit",    // after the managers
-    "dividends", // paid out of it, to households or to the owning family
+    "profit",
+    "dividends", // paid out of it, to the works' holders
 ];
 pub const KM: usize = METHOD_FIELDS.len();
 const M_OUT: usize = 0;
@@ -171,12 +167,11 @@ const M_FUEL: usize = 7;
 const M_CART_IN: usize = 8;
 const M_CART_OUT: usize = 9;
 const M_RENT: usize = 10;
-const M_MANAGERS: usize = 11;
-const M_PROFIT: usize = 12;
-const M_DIV: usize = 13;
+const M_PROFIT: usize = 11;
+const M_DIV: usize = 12;
 
 /// Per town, `[town * KT + column]`. Money is the year's total.
-pub const TOWN_FIELDS: [&str; 33] = [
+pub const TOWN_FIELDS: [&str; 29] = [
     "pop",             // at the year's end
     "wage",            // mean of the twelve months
     "supply",          // hands for hire (carters, sinkers and canal navvies already taken out), mean
@@ -191,21 +186,17 @@ pub const TOWN_FIELDS: [&str; 33] = [
     "cart_works",      // carting for works, in and out
     "cart_land",       // carting of the land's produce
     "cart_trade",      // carting of what the town sent to other towns
-    "managers",
-    "div_works",       // dividends of works that no family owns
-    "div_merchants",
+    "div_works",       // the households' part of the works' dividends
+    "div_merchants",   // the merchants' dividend: the town's owners', not the households' (wants.md)
     "fund",            // the common fund's dividend (rents, under the commons regime)
-    "issue",           // new money
+    "issue",           // new money, the households' part (money.rs, `shares`)
     // what went to owners who are not the town's households
-    "div_families",    // dividends of family works here
     "rent_land",       // rents of farms, woods, pits and mines in the town's district
     "rent_sites",      // rents of works' sites
     "rent_town",       // rents of town houses, paid by households
-    "rent_families",   // of those three, what went to families
     // spending
     "spend_households", // on goods
     "spend_landlords",  // on goods, the landlords' own
-    "spend_families",   // on goods, families seated here
     "invest",           // works' purchases of capital goods
     "projects",         // railways' and canals' outlay: materials and navvies
     // merchants and money
@@ -229,32 +220,28 @@ const T_PAY_PROJ: usize = 9;
 const T_CART_WORKS: usize = 10;
 const T_CART_LAND: usize = 11;
 const T_CART_TRADE: usize = 12;
-const T_MANAGERS: usize = 13;
-const T_DIV_WORKS: usize = 14;
-const T_DIV_MERCH: usize = 15;
-const T_FUND: usize = 16;
-const T_ISSUE: usize = 17;
-const T_DIV_FAM: usize = 18;
-const T_RENT_LAND: usize = 19;
-const T_RENT_SITES: usize = 20;
-const T_RENT_TOWN: usize = 21;
-const T_RENT_FAM: usize = 22;
-const T_SPEND_HH: usize = 23;
-const T_SPEND_LORDS: usize = 24;
-const T_SPEND_FAM: usize = 25;
-const T_INVEST: usize = 26;
-const T_PROJECTS: usize = 27;
-const T_MERCH_NET: usize = 28;
-const T_STOCK_VALUE: usize = 29;
-const T_CASH_HH: usize = 30;
-const T_CASH_LORDS: usize = 31;
-const T_CASH_MERCH: usize = 32;
-/// The household kinds, `T_PAY_WORKS..=T_ISSUE`: they add up to what the town's households received.
+const T_DIV_WORKS: usize = 13;
+const T_DIV_MERCH: usize = 14;
+const T_FUND: usize = 15;
+const T_ISSUE: usize = 16;
+const T_RENT_LAND: usize = 17;
+const T_RENT_SITES: usize = 18;
+const T_RENT_TOWN: usize = 19;
+const T_SPEND_HH: usize = 20;
+const T_SPEND_LORDS: usize = 21;
+const T_INVEST: usize = 22;
+const T_PROJECTS: usize = 23;
+const T_MERCH_NET: usize = 24;
+const T_STOCK_VALUE: usize = 25;
+const T_CASH_HH: usize = 26;
+const T_CASH_LORDS: usize = 27;
+const T_CASH_MERCH: usize = 28;
+/// The household kinds, `T_PAY_WORKS..=T_ISSUE`: less `div_merchants`, which
+/// is the owners', they add up to what the town's households received.
 const HH_KINDS: std::ops::RangeInclusive<usize> = T_PAY_WORKS..=T_ISSUE;
 
 /// Per works and year, `[row * KW + column]`.
-pub const WORKS_FIELDS: [&str; 21] = [
-    "owner",     // the owning family, -1 for none
+pub const WORKS_FIELDS: [&str; 19] = [
     "method",
     "town",
     "capacity",  // a month, at the year's end
@@ -268,8 +255,7 @@ pub const WORKS_FIELDS: [&str; 21] = [
     "hands",     // mean over the year
     "wages",
     "rent",
-    "managers",
-    "profit",    // revenue - inputs - fuel - cart_in - wages - rent - managers
+    "profit",    // revenue - inputs - fuel - cart_in - wages - rent
     "dividends",
     "invest",    // paid for capital goods
     "util",      // output over capacity, mean of the months it worked
@@ -277,27 +263,25 @@ pub const WORKS_FIELDS: [&str; 21] = [
     "months",    // months it worked
 ];
 pub const KW: usize = WORKS_FIELDS.len();
-const W_OWNER: usize = 0;
-const W_METHOD: usize = 1;
-const W_TOWN: usize = 2;
-const W_CAP: usize = 3;
-const W_OUT: usize = 4;
-const W_VALUE: usize = 5;
-const W_REVENUE: usize = 6;
-const W_INPUTS: usize = 7;
-const W_FUEL: usize = 8;
-const W_CART_IN: usize = 9;
-const W_CART_OUT: usize = 10;
-const W_HANDS: usize = 11;
-const W_WAGES: usize = 12;
-const W_RENT: usize = 13;
-const W_MANAGERS: usize = 14;
-const W_PROFIT: usize = 15;
-const W_DIV: usize = 16;
-const W_INVEST: usize = 17;
-const W_UTIL: usize = 18;
-const W_CASH: usize = 19;
-const W_MONTHS: usize = 20;
+const W_METHOD: usize = 0;
+const W_TOWN: usize = 1;
+const W_CAP: usize = 2;
+const W_OUT: usize = 3;
+const W_VALUE: usize = 4;
+const W_REVENUE: usize = 5;
+const W_INPUTS: usize = 6;
+const W_FUEL: usize = 7;
+const W_CART_IN: usize = 8;
+const W_CART_OUT: usize = 9;
+const W_HANDS: usize = 10;
+const W_WAGES: usize = 11;
+const W_RENT: usize = 12;
+const W_PROFIT: usize = 13;
+const W_DIV: usize = 14;
+const W_INVEST: usize = 15;
+const W_UTIL: usize = 16;
+const W_CASH: usize = 17;
+const W_MONTHS: usize = 18;
 
 /// Per month of the last complete year, town and good, `[((month * T + town) * G + good) * KMO + column]`.
 pub const MONTH_FIELDS: [&str; 4] = ["price", "made", "bought", "stock"];
@@ -309,13 +293,6 @@ fn is_nothing(v: &f64) -> bool {
     *v == 0.0
 }
 
-/// What one family received in a year.
-#[derive(Clone, Debug, Default, PartialEq, Serialize)]
-pub struct FamilyIncome {
-    pub dividends: f64,
-    pub rents: f64,
-}
-
 /// Who holds the money at the year's end (the purses `econ::money_total` counts).
 #[derive(Clone, Debug, Default, PartialEq, Serialize)]
 pub struct Money {
@@ -323,7 +300,6 @@ pub struct Money {
     pub landlords: f64,
     pub merchants: f64,
     pub works: f64,
-    pub families: f64,
     pub projects: f64,
     pub fund: f64,
     /// The treasury (docs/rules/state.md); left out of the run file while it is nothing.
@@ -342,22 +318,18 @@ pub struct IslandYear {
     pub pay_projects: f64,
     /// Carters' pay: produce to market, works' materials and output, trade between towns.
     pub carting: f64,
-    /// Hired managers of family works with no branch over them.
-    pub managers: f64,
     // ---- to the owners of works
-    /// Dividends of works no family owns, which go to their town's households
-    /// (under `owners`, the households' part of them).
+    /// The households' part of the works' dividends (`owners`).
     pub div_households: f64,
-    pub div_families: f64,
     /// Under `owners` (docs/rules/owners.md), the landlords' part of the
-    /// dividends of works no family owns: income from works, not rent. Left
+    /// works' dividends: income from works, not rent. Left
     /// out of the run file while it is nothing.
     #[serde(skip_serializing_if = "is_nothing")]
     pub div_landlords: f64,
     /// Profit the works kept (negative in a year of losses).
     pub works_kept: f64,
     // ---- to merchants
-    /// The merchants' dividend, which goes to their town's households.
+    /// The merchants' dividend, which goes to their town's owners (the landlords' purse).
     pub merchants_div: f64,
     /// What the merchants took in less what they paid out and their dividend:
     /// cash, so a year of stock-building shows as a loss.
@@ -374,7 +346,7 @@ pub struct IslandYear {
     /// Every land sector's rent, in the content's order.
     pub rent_by_sector: Vec<f64>,
     // ---- transfers
-    /// New money, paid to households by head.
+    /// New money, to the hands and the owners as far as each holds money (`money::shares`).
     pub issue: f64,
     /// The common fund's dividend to households (rents, under the commons regime).
     pub fund_div: f64,
@@ -393,15 +365,13 @@ pub struct IslandYear {
     /// Pay, dividends, the fund's dividend and new money.
     pub to_households: f64,
     pub to_landlords: f64,
-    pub to_families: Vec<FamilyIncome>,
     pub to_fund: f64,
     // ---- spending
     pub spend_households: f64,
     pub spend_landlords: f64,
-    pub spend_families: f64,
     /// Spending by need. The spending totals above are goods only.
     pub need_households: Vec<f64>,
-    /// Landlords' and families' spending on each need.
+    /// Landlords' spending on each need.
     pub need_landlords: Vec<f64>,
     /// Works' purchases of capital goods.
     pub invest: f64,
@@ -419,15 +389,13 @@ pub struct IslandYear {
     pub share_land: f64,
     /// The share of what households received that was pay for work.
     pub pay_share: f64,
-    /// Pay for work in the year: wages, carters, managers.
+    /// Pay for work in the year: wages and carters.
     pub wage_bill: f64,
     // ---- who owns what, at the year's end
-    /// All works at depreciated capital cost (`families::works_value`).
+    /// All works at depreciated capital cost (`owners::works_value`).
     pub works_value: f64,
-    pub works_value_families: f64,
     /// All land at `years_purchase` times the year's rents.
     pub land_value: f64,
-    pub land_value_families: f64,
     pub money: Money,
     /// Works and land in years of the wage bill.
     pub works_years: f64,
@@ -489,7 +457,7 @@ pub struct YearRec<'a> {
     pub methods: &'a [f32],
     /// `[T][KT]`
     pub towns: &'a [f32],
-    /// `[T][S][2]`: households', then landlords' and families', spending on each need.
+    /// `[T][S][2]`: households', then landlords', spending on each need.
     pub needs: &'a [f32],
     /// Every flow between towns, by (from, to, good).
     pub trade: &'a [Flow],
@@ -566,10 +534,7 @@ struct Acc {
     months: Vec<f64>,
     /// `[month][T]`: each town's wage as the month ended (0 for a slot with no town)
     wages: Vec<f64>,
-    /// `[month][family]`: each family's cash as the month ended
-    cash: Vec<f64>,
     month: usize,
-    fam: Vec<FamilyIncome>,
     rent_sector: Vec<f64>,
     fund_in: f64,
     lords_in: f64,
@@ -598,7 +563,7 @@ pub struct Books {
     /// The towns' stocks as the books last saw them.
     stock: Mat,
     /// The month's scratch: households' income by kind `[T][11]`, the works'
-    /// dividends before the families took theirs, the fund as the month began.
+    /// dividends before the owners' part was taken out, the fund as the month began.
     mk: Vec<f64>,
     /// The month's land table `[T][NS][5]`: out, hands, carting, machinery and rails got.
     ml: Vec<f64>,
@@ -608,9 +573,8 @@ pub struct Books {
     digs: Vec<bool>,
     div: Vec<f64>,
     fund_open: f64,
-    /// The month's rents, and of them what went to families.
+    /// The month's rents.
     m_rents: f64,
-    m_fam_rents: f64,
     /// The island's account of every complete year.
     pub years: Vec<IslandYear>,
     /// Every complete year's books (`Books::year` gives one year's). Shared
@@ -625,9 +589,8 @@ pub struct Books {
     pub last_months: Vec<f32>,
     pub last_works_in: Vec<GoodsRow<f32>>,
     /// The last complete year only: each town's wage as each month ended
-    /// `[12][T]`, and each family's cash `[12][family]` (`month_end`).
+    /// `[12][T]` (`month_end`).
     pub last_wages: Vec<f32>,
-    pub last_cash: Vec<f64>,
     /// Seconds spent keeping the books (wall time; nothing reads it but the report).
     pub seconds: f64,
 }
@@ -667,25 +630,18 @@ pub struct Month<'a> {
     /// outputs of the yield times the price (joint, docs/rules/joint.md: times
     /// the merchants' take, of a works with several outputs).
     pub at_price: &'a [f64],
-    /// The hired managers' share of each works' profit (None without families).
-    pub cut: Option<&'a [f64]>,
     /// Material quantities for this month's output, before furnace fuel.
     /// This includes only the drive inputs bought.
     pub materials: &'a Mat,
     pub pin: &'a Mat,
     // buyers
-    pub fam_by_town: &'a [f64],
     pub lord_budget: &'a [f64],
     pub hh_spend: &'a [f64],
     pub lord_spend: &'a [f64],
     pub urban_pay: &'a [f64],
-    pub q_hh: &'a Mat,
-    pub q_l: &'a Mat,
-    pub meals: Option<&'a crate::wants::Meals>,
-    pub share: &'a Mat,
-    /// Town by food, in service order. Empty when both use the same mix.
-    pub lord_food: &'a [f64],
-    pub lord_pop: &'a [f64],
+    /// Towns by needs: what the hands and the owners paid for each need.
+    pub hh_need: &'a Mat,
+    pub lord_need: &'a Mat,
     /// The month's ledger of buyers: what each line got, and what each market
     /// was asked and sold, and at what fill.
     pub ledger: &'a Ledger,
@@ -712,8 +668,8 @@ impl Books {
     /// (`hist`, which copies share). For measuring (`examples/books_by_month.rs`).
     pub fn copied_bytes(&self) -> usize {
         let a = &self.cur;
-        let f64s = [&a.goods, &a.land, &a.methods, &a.towns, &a.needs, &a.works, &a.months, &a.wages, &a.cash, &a.rent_sector, &self.mk, &self.ml, &self.div, &self.last_cash];
-        let years: usize = self.years.iter().map(|y| std::mem::size_of::<IslandYear>() + 8 * (y.rent_by_sector.len() + y.need_households.len() + y.need_landlords.len()) + 16 * y.to_families.len()).sum();
+        let f64s = [&a.goods, &a.land, &a.methods, &a.towns, &a.needs, &a.works, &a.months, &a.wages, &a.rent_sector, &self.mk, &self.ml, &self.div];
+        let years: usize = self.years.iter().map(|y| std::mem::size_of::<IslandYear>() + 8 * (y.rent_by_sector.len() + y.need_households.len() + y.need_landlords.len())).sum();
         fn table_bytes<T>(rows: &[Vec<T>]) -> usize {
             std::mem::size_of_val(rows) + rows.iter().map(|r| std::mem::size_of_val(r.as_slice())).sum::<usize>()
         }
@@ -752,7 +708,7 @@ impl Books {
 
 // ---------------------------------------------------------------- the hooks
 
-fn new_acc(dims: (usize, usize, usize, usize, usize), F: usize, n_fam: usize, works: bool) -> Acc {
+fn new_acc(dims: (usize, usize, usize, usize, usize), F: usize, works: bool) -> Acc {
     let (T, G, NS, M, S) = dims;
     let mut goods = vec![0.0; T * G * KG];
     for k in 0..T * G {
@@ -772,22 +728,20 @@ fn new_acc(dims: (usize, usize, usize, usize, usize), F: usize, n_fam: usize, wo
         works_in: if works { vec![Vec::new(); F] } else { Vec::new() },
         months: vec![0.0; 12 * T * G * KMO],
         wages: vec![0.0; 12 * T],
-        cash: vec![0.0; 12 * n_fam],
         month: 0,
-        fam: vec![FamilyIncome::default(); n_fam],
         rent_sector: vec![0.0; NS],
         ..Acc::default()
     }
 }
 
-/// Open the books on the warmed-up economy (`sim::start_from`, after the
-/// families have their start). Does nothing unless `accounts.enabled`.
+/// Open the books on the warmed-up economy (`sim::start_from`). Does nothing
+/// unless `accounts.enabled`.
 pub fn init(st: &mut State, C: &Content, P: &Params) {
     if !P.accounts.enabled {
         return;
     }
     let dims = (st.T_max, C.G, C.NS, C.M, C.S);
-    let mut cur = new_acc(dims, st.F_count, st.families.len(), P.accounts.works);
+    let mut cur = new_acc(dims, st.F_count, P.accounts.works);
     open_stock(&mut cur, &st.inv);
     // room for every year of the run (`sim::start_from` has set the content's last year)
     let (T, G, NS, M, S) = dims;
@@ -813,7 +767,6 @@ pub fn init(st: &mut State, C: &Content, P: &Params) {
         years: Vec::with_capacity(n),
         last_months: vec![0.0; 12 * T * G * KMO],
         last_wages: vec![0.0; 12 * T],
-        last_cash: vec![0.0; 12 * st.families.len()],
         stock: st.inv.clone(),
         mk: vec![0.0; st.T_max * HH_KINDS.clone().count()],
         ml: vec![0.0; st.T_max * C.NS * (3 + C.land_goods.len())],
@@ -830,9 +783,9 @@ pub fn init(st: &mut State, C: &Content, P: &Params) {
 
 /// Wipe the year's tables for the next one. Works are only ever added, so the
 /// first `F` rows of the works' tables are all that can have been written.
-fn reset(a: &mut Acc, dims: (usize, usize, usize, usize, usize), F: usize, n_fam: usize) {
+fn reset(a: &mut Acc, dims: (usize, usize, usize, usize, usize), F: usize) {
     let (T, G, ..) = dims;
-    for v in [&mut a.goods, &mut a.land, &mut a.methods, &mut a.towns, &mut a.needs, &mut a.months, &mut a.wages, &mut a.cash, &mut a.rent_sector] {
+    for v in [&mut a.goods, &mut a.land, &mut a.methods, &mut a.towns, &mut a.needs, &mut a.months, &mut a.wages, &mut a.rent_sector] {
         v.fill(0.0);
     }
     for k in 0..T * G {
@@ -845,9 +798,6 @@ fn reset(a: &mut Acc, dims: (usize, usize, usize, usize, usize), F: usize, n_fam
     for row in a.trade.iter_mut().chain(&mut a.uses) {
         row.clear();
     }
-    a.fam.clear();
-    a.fam.resize(n_fam, FamilyIncome::default());
-    a.cash.resize(12 * n_fam, 0.0);
     a.month = 0;
     (a.fund_in, a.lords_in, a.hh_in, a.fund_div, a.issue, a.income_err) = (0.0, 0.0, 0.0, 0.0, 0.0, 0.0);
     a.lords_div = 0.0;
@@ -893,7 +843,7 @@ pub fn open_month(st: &mut State) {
     b.mk.iter_mut().for_each(|v| *v = 0.0);
     b.div.clear();
     b.fund_open = st.fund_cash;
-    (b.m_rents, b.m_fam_rents) = (0.0, 0.0);
+    b.m_rents = 0.0;
     b.seconds += t0.elapsed().as_secs_f64();
     st.acct = b;
 }
@@ -953,10 +903,9 @@ pub fn note_month(st: &mut State, C: &Content, P: &Params, m: &Month) {
     let p = &st.price;
     // the goods the land's machines buy (machinery and rails), a column each
     let land_goods = &C.land_goods;
-    let fam_on = families::active(st);
     let a = &mut b.cur;
     let mk = &mut b.mk;
-    let (mut rents, mut fam_rents) = (0.0, 0.0);
+    let mut rents = 0.0;
     // what the buyers got, from the month's ledger
     let lg = m.ledger;
     let mach_got = lg.got((Buyer::LandMachinery, Trade::Day)).expect("the land's machinery is always asked");
@@ -1056,11 +1005,6 @@ pub fn note_month(st: &mut State, C: &Content, P: &Params, m: &Month) {
     for i in 0..m.fi.len() {
         let (f, t, me) = (m.fi[i], m.ft[i], m.fm[i]);
         let gross = m.rev[i] - m.pay_in[i] - m.wages_f[i] - m.rent_f[i];
-        // a family works with no branch over it pays a hired manager out of its profit
-        let manager = match m.cut {
-            Some(c) if c[i] > 0.0 && gross > 0.0 => c[i] * gross,
-            _ => 0.0,
-        };
         // materials and fuel at what the merchants were paid for them; the rest of
         // what the works paid is the carting out to it
         let (mut mat_cost, mut all_cost) = (0.0, 0.0);
@@ -1095,21 +1039,12 @@ pub fn note_month(st: &mut State, C: &Content, P: &Params, m: &Month) {
         a.methods[k + M_CART_IN] += m.cart_in[i];
         a.methods[k + M_CART_OUT] += m.cart_out[i];
         a.methods[k + M_RENT] += m.rent_f[i];
-        a.methods[k + M_MANAGERS] += manager;
-        a.methods[k + M_PROFIT] += gross - manager;
+        a.methods[k + M_PROFIT] += gross;
         a.towns[t * KT + T_HANDS_WORKS] += m.labor_f[i];
         a.towns[t * KT + T_RENT_SITES] += m.rent_f[i];
         rents += m.rent_f[i];
         mk[t * kinds + hk(T_PAY_WORKS)] += m.wages_f[i];
         mk[t * kinds + hk(T_CART_WORKS)] += m.cart_in[i] + m.cart_out[i];
-        mk[t * kinds + hk(T_MANAGERS)] += manager;
-        if fam_on {
-            if let Some(o) = families::owner_of_cell(st, m.fc[i]) {
-                a.fam[o].rents += m.rent_f[i];
-                a.towns[t * KT + T_RENT_FAM] += m.rent_f[i];
-                fam_rents += m.rent_f[i];
-            }
-        }
         if keep_works {
             let w = &mut a.works[f * KW..(f + 1) * KW];
             w[W_OUT] += m.q[i];
@@ -1122,8 +1057,7 @@ pub fn note_month(st: &mut State, C: &Content, P: &Params, m: &Month) {
             w[W_HANDS] += m.labor_f[i];
             w[W_WAGES] += m.wages_f[i];
             w[W_RENT] += m.rent_f[i];
-            w[W_MANAGERS] += manager;
-            w[W_PROFIT] += gross - manager;
+            w[W_PROFIT] += gross;
             w[W_UTIL] += m.q[i] / m.K[i].max(1e-12);
             w[W_MONTHS] += 1.0;
         }
@@ -1149,9 +1083,10 @@ pub fn note_month(st: &mut State, C: &Content, P: &Params, m: &Month) {
     }
 
     // ---- railways and canals
-    let proj_got = lg.got((Buyer::Ways, Trade::Plant)).expect("the railways and canals are always asked");
-    for (k, pr) in st.projects.iter().enumerate() {
-        let (t, got) = (pr.town, proj_got.row(k));
+    // (a line buys each material where it can be had along its way: a row for each town it bought in)
+    let proj = lg.line((Buyer::Ways, Trade::Plant)).expect("the railways and canals are always asked");
+    for (r, &t) in proj.town.iter().enumerate() {
+        let got = proj.got.row(r);
         let mut pay = 0.0;
         for g in 0..G {
             if got[g] != 0.0 {
@@ -1159,10 +1094,14 @@ pub fn note_month(st: &mut State, C: &Content, P: &Params, m: &Month) {
                 pay += got[g] * p[(t, g)];
             }
         }
+        a.towns[t * KT + T_PROJECTS] += pay;
+    }
+    for pr in &st.projects {
         // the navvies' wages on those materials, as econ::step_month has just
-        // paid them: three tenths for a railway, a canal says its own
-        let wages = pr.navvy_pay;
-        a.towns[t * KT + T_PROJECTS] += pay + wages;
+        // paid them, in the town whose hands dig the line: three tenths for a
+        // railway, a canal says its own
+        let (t, wages) = (pr.town, pr.navvy_pay);
+        a.towns[t * KT + T_PROJECTS] += wages;
         mk[t * kinds + hk(T_PAY_PROJ)] += wages;
     }
     // ---- the university's rooms, bought by the treasury as a project's materials
@@ -1176,7 +1115,7 @@ pub fn note_month(st: &mut State, C: &Content, P: &Params, m: &Month) {
             }
         }
     }
-    // ---- households, landlords and families; the markets
+    // ---- households and landlords; the markets
     // (each good's decay as econ::step_month takes it: the content's, and all that is left of a good that does
     // not keep, which is then spoiled)
     let decay = crate::tree::month_loss(C, P);
@@ -1184,13 +1123,9 @@ pub fn note_month(st: &mut State, C: &Content, P: &Params, m: &Month) {
     let lord_got = lg.got((Buyer::Landlords, Trade::Day)).expect("the landlords are always asked");
     let cart_tasks = lg.together(&[(Buyer::Lorries, Trade::Day), (Buyer::Lorries, Trade::Plant)]);
     for t in (0..T).filter(|&t| st.town_active[t]) {
-        // families spend through their seat's landlords: their part of what the
-        // landlords bought is their part of the budget (`families::pay_spending`)
-        let fam_share = if m.lord_budget[t] > 0.0 { (m.fam_by_town[t] / m.lord_budget[t]).clamp(0.0, 1.0) } else { 0.0 };
         let kt = t * KT;
         a.towns[kt + T_SPEND_HH] += m.hh_spend[t];
-        a.towns[kt + T_SPEND_FAM] += m.lord_spend[t] * fam_share;
-        a.towns[kt + T_SPEND_LORDS] += m.lord_spend[t] * (1.0 - fam_share);
+        a.towns[kt + T_SPEND_LORDS] += m.lord_spend[t];
         a.towns[kt + T_RENT_TOWN] += m.urban_pay[t];
         rents += m.urban_pay[t];
         a.towns[kt + T_WAGE] += m.w[t];
@@ -1217,8 +1152,7 @@ pub fn note_month(st: &mut State, C: &Content, P: &Params, m: &Month) {
             let k = (t * G + g) * KG;
             let lord = lord_got[(t, g)];
             a.goods[k + G_HH] += hh_got[(t, g)];
-            a.goods[k + G_FAM] += lord * fam_share;
-            a.goods[k + G_LORDS] += lord * (1.0 - fam_share);
+            a.goods[k + G_LORDS] += lord;
             a.goods[k + G_MADE] += m.prod_TG[(t, g)];
             a.goods[k + G_SENT] += m.exports[(t, g)];
             a.goods[k + G_RECV] += m.imports[(t, g)];
@@ -1240,51 +1174,11 @@ pub fn note_month(st: &mut State, C: &Content, P: &Params, m: &Month) {
         }
         // what each need cost: the goods bought for it, at the month's prices
         for s in 0..S {
-            let mut paid = 0.0;
-            for g in 0..G {
-                let pr = C.props[(g, s)];
-                if pr > 0.0 {
-                    paid += m.share[(t, g * S + s)] / pr * lg.fill[(t, g)] * p[(t, g)];
-                }
-            }
-            a.needs[(t * S + s) * 2] += m.q_hh[(t, s)] * st.pop[t] * paid;
-            if s == 0 && !m.lord_food.is_empty() {
-                let foods = &C.servers[0];
-                paid = foods.iter().enumerate().map(|(j, &(g, prop))| {
-                    m.lord_food[t * foods.len() + j] / prop * lg.fill[(t, g)] * p[(t, g)]
-                }).sum();
-            }
-            a.needs[(t * S + s) * 2 + 1] += m.q_l[(t, s)] * m.lord_pop[t] * paid;
-        }
-        if let Some(meals) = m.meals {
-            a.needs[t * S * 2] += meals.moved_cost[t];
-            a.needs[(t * S + meals.table) * 2] -= meals.moved_cost[t];
+            a.needs[(t * S + s) * 2] += m.hh_need[(t, s)];
+            a.needs[(t * S + s) * 2 + 1] += m.lord_need[(t, s)];
         }
     }
-    // the families' land: the rents of its farms and pits, read as they were paid
-    // out (under `mines` a working's royalty goes to every cell of its lease),
-    // and of its town houses (`families::take_rents`, `families::take_urban_rents`)
-    if fam_on {
-        let (towns, cells, parts) = m.land_rents;
-        for (k, &c) in cells.iter().enumerate() {
-            let Some(o) = families::owner_of_cell(st, c) else { continue };
-            a.fam[o].rents += parts[k];
-            a.towns[towns[k] * KT + T_RENT_FAM] += parts[k];
-            fam_rents += parts[k];
-        }
-        for c in 0..st.N {
-            let Some(o) = families::owner_of_cell(st, c) else { continue };
-            let t = st.catch[c];
-            if st.urban[c] && t >= 0 && st.urban_rent[t as usize] > 0.0 {
-                let t = t as usize;
-                let r = m.urban_pay[t] * st.cell_urban_rent[c] / st.urban_rent[t];
-                a.fam[o].rents += r;
-                a.towns[t * KT + T_RENT_FAM] += r;
-                fam_rents += r;
-            }
-        }
-    }
-    (b.m_rents, b.m_fam_rents) = (rents, fam_rents);
+    b.m_rents = rents;
     b.stock.data.copy_from_slice(&st.inv.data);
     b.seconds += t0.elapsed().as_secs_f64();
     st.acct = b;
@@ -1297,7 +1191,7 @@ fn worse(a: f64, b: f64) -> f64 {
     if !(a.is_finite() && b.is_finite()) { f64::INFINITY } else { a.max(b) }
 }
 
-/// Every works' dividend, before the families take theirs out of the list.
+/// Every works' dividend, before the owners' part is taken out of the list.
 pub fn note_dividends(b: &mut Books, div: &[f64]) {
     if b.on {
         // (into the same buffer every month: see `Hist`)
@@ -1324,10 +1218,12 @@ pub fn note_state(st: &mut State, pay: f64, pensions: f64, tax: f64) {
 /// receive.
 ///
 /// `lord_div` is the landlords' part of the works' dividends by town, under
-/// `owners` (empty without it): it is in the landlords' income already, and is
-/// counted as dividends, not as rent.
+/// `owners` (empty without it); `mdiv`, the merchants' dividends, and
+/// `issue_lords`, the owners' part of the new money, are theirs too. All three
+/// are in the landlords' income already, and none is counted as rent.
+/// `issue_hh` is the hands' part of the new money (`money::shares`).
 #[allow(clippy::too_many_arguments)]
-pub fn close_month(st: &mut State, fi: &[usize], ft: &[usize], fm: &[usize], merch: &[f64], hh_inc: &[f64], fdiv: &[f64], mdiv: &[f64], lord_div: &[f64], fund_div: f64, issue: f64, pop_total: f64) {
+pub fn close_month(st: &mut State, fi: &[usize], ft: &[usize], fm: &[usize], merch: &[f64], hh_inc: &[f64], fdiv: &[f64], mdiv: &[f64], lord_div: &[f64], fund_div: f64, issue_hh: &[f64], issue_lords: &[f64], pop_total: f64) {
     if !st.acct.on {
         return;
     }
@@ -1339,8 +1235,7 @@ pub fn close_month(st: &mut State, fi: &[usize], ft: &[usize], fm: &[usize], mer
     let a = &mut b.cur;
     fit_works(a, st.F_count);
 
-    // dividends: a family's works pay the family, the rest their town's households
-    let mut fam_div = 0.0;
+    // dividends: each works' and method's, as paid out to its holders
     for (k, &f) in fi.iter().enumerate() {
         let d = b.div.get(k).copied().unwrap_or(0.0);
         if d == 0.0 {
@@ -1350,11 +1245,6 @@ pub fn close_month(st: &mut State, fi: &[usize], ft: &[usize], fm: &[usize], mer
         if a.keep_works {
             a.works[f * KW + W_DIV] += d;
         }
-        if let Some(o) = families::owner_of_firm(st, f) {
-            a.fam[o].dividends += d;
-            a.towns[ft[k] * KT + T_DIV_FAM] += d;
-            fam_div += d;
-        }
     }
     let mut err: f64 = 0.0;
     for t in 0..T {
@@ -1363,14 +1253,16 @@ pub fn close_month(st: &mut State, fi: &[usize], ft: &[usize], fm: &[usize], mer
         row[hk(T_DIV_WORKS)] = fdiv[t];
         row[hk(T_DIV_MERCH)] = mdiv[t];
         row[hk(T_FUND)] = fund_div * popshare;
-        row[hk(T_ISSUE)] = issue * popshare;
+        row[hk(T_ISSUE)] = issue_hh[t];
         let mut sum = 0.0;
         for (j, &v) in row.iter().enumerate() {
             a.towns[t * KT + T_PAY_WORKS + j] += v;
             sum += v;
         }
-        // the kinds must add up to what the households are about to be paid
-        err = worse(err, (sum - hh_inc[t]).abs() / hh_inc[t].abs().max(1.0));
+        // the kinds must add up to what the households are about to be paid; the
+        // merchants' dividend stands among them in the table but is the owners'
+        // (docs/rules/wants.md, "The groups")
+        err = worse(err, (sum - mdiv[t] - hh_inc[t]).abs() / hh_inc[t].abs().max(1.0));
         a.hh_in += hh_inc[t];
         a.towns[t * KT + T_MERCH_NET] += merch[t];
         // the month's closing price, of every slot: one with no town yet stands at
@@ -1399,36 +1291,27 @@ pub fn close_month(st: &mut State, fi: &[usize], ft: &[usize], fm: &[usize], mer
             }
         }
     }
-    // each family's cash as the month ends (its income of the month is in its
-    // purse by now; nothing pays a family between here and the next month)
-    let nf = st.families.len();
-    if a.cash.len() == 12 * nf {
-        for (k, f) in st.families.iter().enumerate() {
-            a.cash[a.month.min(11) * nf + k] = f.cash;
-        }
-    }
     a.fund_div += fund_div;
-    a.issue += issue;
+    let (issue_h, issue_l) = (crate::util::pairwise_sum(issue_hh), crate::util::pairwise_sum(issue_lords));
+    a.issue += issue_h + issue_l;
 
-    // rents: what tenants paid against what landlords, families and the fund received
-    let (m_rents, m_fam_rents) = (b.m_rents, b.m_fam_rents);
+    // rents: what tenants paid against what landlords and the fund received
+    let m_rents = b.m_rents;
     let lords: f64 = st.lord_income.iter().sum();
     let fund_in = st.fund_cash - b.fund_open + fund_div;
     a.lords_in += lords;
     a.fund_in += fund_in;
-    // owners: what the landlords had of the works' dividends is not rent
-    let lords_rent = if lord_div.is_empty() {
-        lords
-    } else {
-        let d: f64 = lord_div.iter().sum();
-        a.lords_div += d;
-        lords - d
-    };
-    err = worse(err, (m_rents - m_fam_rents - lords_rent - fund_in).abs() / m_rents.abs().max(1.0));
-    if families::active(st) {
-        let got: f64 = st.families.iter().map(|f| f.month_acc).sum();
-        err = worse(err, (fam_div + m_fam_rents - got).abs() / got.abs().max(1.0));
-    }
+    // owners: what the landlords had of the works' and the shops' dividends and
+    // of the new money is not rent
+    let lords_rent = lords - crate::util::pairwise_sum(mdiv) - issue_l
+        - if lord_div.is_empty() {
+            0.0
+        } else {
+            let d: f64 = lord_div.iter().sum();
+            a.lords_div += d;
+            d
+        };
+    err = worse(err, (m_rents - lords_rent - fund_in).abs() / m_rents.abs().max(1.0));
     a.income_err = worse(a.income_err, err);
     a.month += 1;
     b.seconds += t0.elapsed().as_secs_f64();
@@ -1474,7 +1357,7 @@ pub fn close_year(st: &mut State, C: &Content, P: &Params, year: i64) {
                     (r[G_PRICE], r[G_LOW], r[G_HIGH]) = (st.price[(t, g)], st.price[(t, g)], st.price[(t, g)]);
                 }
             }
-            let bought = r[G_HH] + r[G_LORDS] + r[G_FAM] + r[G_INPUTS] + r[G_FUEL] + r[G_LAND] + r[G_BUILD] + r[G_PROJ];
+            let bought = r[G_HH] + r[G_LORDS] + r[G_INPUTS] + r[G_FUEL] + r[G_LAND] + r[G_BUILD] + r[G_PROJ];
             let left = r[G_MADE] + r[G_RECV] + r[G_MOVED] + r[G_OVERSOLD] - bought - r[G_SENT] - r[G_SPOILED] - (r[G_STOCK] - r[G_OPEN]);
             oversold += r[G_OVERSOLD] * r[G_PRICE];
             all_bought += bought * r[G_PRICE];
@@ -1500,7 +1383,7 @@ pub fn close_year(st: &mut State, C: &Content, P: &Params, year: i64) {
     }
 
     // ---- the towns, and the island's sums
-    let mut y = IslandYear { year, rent_by_sector: a.rent_sector.clone(), to_families: a.fam.clone(), ..IslandYear::default() };
+    let mut y = IslandYear { year, rent_by_sector: a.rent_sector.clone(), ..IslandYear::default() };
     for t in 0..T {
         let r = &mut a.towns[t * KT..(t + 1) * KT];
         for k in [T_WAGE, T_SUPPLY, T_CARTERS, T_NAVVIES, T_HANDS_LAND, T_HANDS_WORKS] {
@@ -1515,22 +1398,19 @@ pub fn close_year(st: &mut State, C: &Content, P: &Params, year: i64) {
         y.pay_land += r[T_PAY_LAND];
         y.pay_projects += r[T_PAY_PROJ];
         y.carting += r[T_CART_WORKS] + r[T_CART_LAND] + r[T_CART_TRADE];
-        y.managers += r[T_MANAGERS];
         y.div_households += r[T_DIV_WORKS];
-        y.div_families += r[T_DIV_FAM];
         y.merchants_div += r[T_DIV_MERCH];
         y.merchants_kept += r[T_MERCH_NET] - r[T_DIV_MERCH];
         y.rent_sites += r[T_RENT_SITES];
         y.rent_town += r[T_RENT_TOWN];
         y.spend_households += r[T_SPEND_HH];
         y.spend_landlords += r[T_SPEND_LORDS];
-        y.spend_families += r[T_SPEND_FAM];
         y.invest += r[T_INVEST];
         y.projects += r[T_PROJECTS];
     }
     let profit: f64 = (0..T * M).map(|k| a.methods[k * KM + M_PROFIT]).sum();
     y.div_landlords = a.lords_div;
-    y.works_kept = profit - y.div_households - y.div_families - y.div_landlords;
+    y.works_kept = profit - y.div_households - y.div_landlords;
     for s in 0..NS {
         if b.digs[s] {
             y.rent_pits += a.rent_sector[s];
@@ -1555,8 +1435,8 @@ pub fn close_year(st: &mut State, C: &Content, P: &Params, year: i64) {
     // ---- the headlines
     let rents = y.rent_farm + y.rent_pits + y.rent_sites + y.rent_town;
     let merchants = y.merchants_div + y.merchants_kept;
-    y.wage_bill = y.pay_works + y.pay_land + y.pay_projects + y.carting + y.managers;
-    y.spending = y.spend_households + y.spend_landlords + y.spend_families + y.rent_town + y.invest + y.projects;
+    y.wage_bill = y.pay_works + y.pay_land + y.pay_projects + y.carting;
+    y.spending = y.spend_households + y.spend_landlords + y.rent_town + y.invest + y.projects;
     // state: the teachers are paid for work, and the treasury bought their work
     if y.pay_state != 0.0 {
         y.wage_bill += y.pay_state;
@@ -1570,27 +1450,20 @@ pub fn close_year(st: &mut State, C: &Content, P: &Params, year: i64) {
     y.share_land = rents / inc;
     y.pay_share = y.wage_bill / if y.to_households.abs() > 1e-9 { y.to_households } else { f64::NAN };
 
-    // ---- who owns what: works as the families' net worth counts them, land at
+    // ---- who owns what: works at their book (`owners::works_value`), land at
     // `years_purchase` times the rent it paid this year
-    let fam_rents: f64 = a.fam.iter().map(|f| f.rents).sum();
     for f in 0..st.F_count {
         if st.f_alive[f] {
-            let v = families::works_value(st, C, f);
-            y.works_value += v;
-            if families::owner_of_firm(st, f).is_some() {
-                y.works_value_families += v;
-            }
+            y.works_value += crate::owners::works_value(st, C, f);
         }
     }
     y.land_value = P.years_purchase * rents;
-    y.land_value_families = P.years_purchase * fam_rents;
     y.money = Money {
         // (the lorry, docs/rules/tasks.md, "The lorry": with the hauliers' tills, which are theirs)
         households: st.hh_cash.iter().sum::<f64>() + st.tasks.cart_till.iter().sum::<f64>(),
         landlords: st.lord_cash.iter().sum(),
         merchants: st.merch_cash.iter().sum(),
         works: (0..st.f_cash.len()).map(|f| st.f_cash[f]).sum(),
-        families: families::cash_total(st),
         projects: st.projects.iter().map(|pr| pr.cash).sum(),
         fund: st.fund_cash,
         treasury: st.purse.treasury,
@@ -1658,7 +1531,6 @@ pub fn close_year(st: &mut State, C: &Content, P: &Params, year: i64) {
             if !(st.f_alive[f] || w[W_MONTHS] > 0.0 || w[W_INVEST] != 0.0) {
                 continue;
             }
-            w[W_OWNER] = st.f_owner.get(f).copied().unwrap_or(-1) as f64;
             w[W_METHOD] = st.method(f) as f64;
             w[W_TOWN] = st.f_town[f] as f64;
             w[W_CAP] = st.f_K[f];
@@ -1682,12 +1554,9 @@ pub fn close_year(st: &mut State, C: &Content, P: &Params, year: i64) {
     for (d, &v) in b.last_wages.iter_mut().zip(&a.wages) {
         *d = v as f32;
     }
-    // (the same length every year unless the number of families changes)
-    b.last_cash.clear();
-    b.last_cash.extend_from_slice(&a.cash);
     b.years.push(y);
     // the same tables, wiped, for the year to come
-    reset(&mut a, dims, st.F_count, st.families.len());
+    reset(&mut a, dims, st.F_count);
     open_stock(&mut a, &st.inv);
     b.cur = a;
     b.seconds += t0.elapsed().as_secs_f64();
@@ -1762,7 +1631,6 @@ pub struct GoodBooks {
     pub cleared: f64,
     pub households: f64,
     pub landlords: f64,
-    pub families: f64,
     pub works_inputs: f64,
     pub works_fuel: f64,
     pub land: f64,
@@ -1838,7 +1706,6 @@ pub struct MethodBooks {
     pub cart_in: f64,
     pub cart_out: f64,
     pub rent: f64,
-    pub managers: f64,
     pub profit: f64,
     pub dividends: f64,
     /// What its works used, good by good.
@@ -1908,7 +1775,7 @@ pub fn town_books(st: &State, C: &Content, town: usize, year: Option<i64>) -> Op
     let goods = (0..G)
         .map(|g| {
             let r = &rec.goods[(town * G + g) * KG..(town * G + g + 1) * KG];
-            let bought: f64 = [G_HH, G_LORDS, G_FAM, G_INPUTS, G_FUEL, G_LAND, G_BUILD, G_PROJ].iter().map(|&c| f(r[c])).sum();
+            let bought: f64 = [G_HH, G_LORDS, G_INPUTS, G_FUEL, G_LAND, G_BUILD, G_PROJ].iter().map(|&c| f(r[c])).sum();
             GoodBooks {
                 good: g,
                 name: C.good_name[g].clone(),
@@ -1916,7 +1783,6 @@ pub fn town_books(st: &State, C: &Content, town: usize, year: Option<i64>) -> Op
                 cleared: f(r[G_CLEARED]),
                 households: f(r[G_HH]),
                 landlords: f(r[G_LORDS]),
-                families: f(r[G_FAM]),
                 works_inputs: f(r[G_INPUTS]),
                 works_fuel: f(r[G_FUEL]),
                 land: f(r[G_LAND]),
@@ -1975,7 +1841,6 @@ pub fn town_books(st: &State, C: &Content, town: usize, year: Option<i64>) -> Op
                 cart_in: f(r[M_CART_IN]),
                 cart_out: f(r[M_CART_OUT]),
                 rent: f(r[M_RENT]),
-                managers: f(r[M_MANAGERS]),
                 profit: f(r[M_PROFIT]),
                 dividends: f(r[M_DIV]),
                 uses: rec
@@ -2014,8 +1879,6 @@ pub fn town_books(st: &State, C: &Content, town: usize, year: Option<i64>) -> Op
 #[derive(Clone, Debug, Default, PartialEq, Serialize)]
 pub struct WorksYear {
     pub year: i64,
-    /// The owning family (None: the small capital of its town).
-    pub owner: Option<usize>,
     pub town: usize,
     pub capacity: f64,
     pub out: f64,
@@ -2028,7 +1891,6 @@ pub struct WorksYear {
     pub hands: f64,
     pub wages: f64,
     pub rent: f64,
-    pub managers: f64,
     pub profit: f64,
     pub dividends: f64,
     pub invest: f64,
@@ -2064,7 +1926,6 @@ pub fn works_books(st: &State, C: &Content, firm: usize) -> Option<WorksBooks> {
         let r = &rec.works[j * KW..(j + 1) * KW];
         years.push(WorksYear {
             year: b.start_year + k as i64,
-            owner: (r[W_OWNER] >= 0.0).then_some(r[W_OWNER] as usize),
             town: r[W_TOWN] as usize,
             capacity: f(r[W_CAP]),
             out: f(r[W_OUT]),
@@ -2077,7 +1938,6 @@ pub fn works_books(st: &State, C: &Content, firm: usize) -> Option<WorksBooks> {
             hands: f(r[W_HANDS]),
             wages: f(r[W_WAGES]),
             rent: f(r[W_RENT]),
-            managers: f(r[W_MANAGERS]),
             profit: f(r[W_PROFIT]),
             dividends: f(r[W_DIV]),
             invest: f(r[W_INVEST]),
@@ -2100,14 +1960,13 @@ pub fn island_year(st: &State) -> Option<IslandYear> {
 }
 
 /// How a month ended, as the books kept it: what the month's message
-/// (`live::LiveMonth`) carries of the towns and the families, in its layout and
-/// its precision. `wage` by town slot (0 for a slot with no town), `price`
-/// `[town * G + good]` for every slot, `cash` by family.
+/// (`live::LiveMonth`) carries of the towns, in its layout and its
+/// precision. `wage` by town slot (0 for a slot with no town), `price`
+/// `[town * G + good]` for every slot.
 #[derive(Clone, Debug, PartialEq, Serialize)]
 pub struct MonthEnd {
     pub wage: Vec<f32>,
     pub price: Vec<f32>,
-    pub cash: Vec<f64>,
 }
 
 /// The months whose ends the books hold, as places in the run (0 for the first
@@ -2131,7 +1990,6 @@ pub fn month_end(st: &State, t: usize) -> Option<MonthEnd> {
     }
     let b = &st.acct;
     let (T, G, ..) = b.dims;
-    let nf = st.families.len();
     let mo = t % 12;
     let price = |c: usize| (mo * T * G + c) * KMO;
     Some(if t >= b.hist.n * 12 {
@@ -2139,13 +1997,11 @@ pub fn month_end(st: &State, t: usize) -> Option<MonthEnd> {
         MonthEnd {
             wage: a.wages[mo * T..(mo + 1) * T].iter().map(|&w| w as f32).collect(),
             price: (0..T * G).map(|c| a.months[price(c)] as f32).collect(),
-            cash: a.cash.get(mo * nf..(mo + 1) * nf).map_or_else(Vec::new, |c| c.to_vec()),
         }
     } else {
         MonthEnd {
             wage: b.last_wages[mo * T..(mo + 1) * T].to_vec(),
             price: (0..T * G).map(|c| b.last_months[price(c)]).collect(),
-            cash: b.last_cash.get(mo * nf..(mo + 1) * nf).map_or_else(Vec::new, |c| c.to_vec()),
         }
     })
 }
@@ -2222,7 +2078,7 @@ pub fn header(st: &State) -> Option<Value> {
 }
 
 // kept in a saved game (state_file.rs)
-crate::state_file::keep!(Books { on, start_year, dims, cur, stock, mk, ml, mgoods, digs, div, fund_open, m_rents, m_fam_rents, years, hist, last_months, last_works_in, last_wages, last_cash, seconds });
+crate::state_file::keep!(Books { on, start_year, dims, cur, stock, mk, ml, mgoods, digs, div, fund_open, m_rents, years, hist, last_months, last_works_in, last_wages, seconds });
 
 // kept in a saved game (state_file.rs)
-crate::state_file::keep!(Acc { goods, land, methods, towns, needs, trade, uses, keep_works, works, works_in, months, wages, cash, month, fam, rent_sector, fund_in, lords_in, lords_div, hh_in, fund_div, issue, state_pay, state_pensions, state_tax, income_err });
+crate::state_file::keep!(Acc { goods, land, methods, towns, needs, trade, uses, keep_works, works, works_in, months, wages, month, rent_sector, fund_in, lords_in, lords_div, hh_in, fund_div, issue, state_pay, state_pensions, state_tax, income_err });

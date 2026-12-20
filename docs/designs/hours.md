@@ -1,6 +1,6 @@
 # Hours: a household's day
 
-Written on 18 December 2026 by Claude. Stella had asked that day: "are we missing some bigger system? Is there something that we need for 1.0 that we have to solve to actually like make the system behave properly?" This page is one of two answers; the other is [rate.md](rate.md). She said yes to both designs the same day. Nothing here is built.
+Written on 18 December 2026 by Claude. Stella had asked that day: "are we missing some bigger system? Is there something that we need for 1.0 that we have to solve to actually like make the system behave properly?" This page is one of two answers; the other is [rate.md](rate.md). She said yes to both designs the same day. Most of piece 4 is built (below, "Built"); the rest is not.
 
 ## Today
 
@@ -57,9 +57,15 @@ The four shares of `who_works` become outcomes. Care's rule and its cap go: care
 
 1. **The bench.** Single households, poor, middling and rich, with and without free land, with and without money that comes by head, choosing shillings and hours by one rule. It is the bench of incomes.md, piece 2, and is built with it.
 2. **Hours in the game.** Hours a worker by group and town, set at each year's end. The supply of hands is people in work times hours. Two gauges: hours a worker, and the share who cannot refuse.
-3. **Work on free land.** The colony's floor.
+3. **Work on free land.** The colony's floor, and the old country's too once the two share a map ([opening.md](opening.md)).
 4. **The house.** Its hours by what the town has; care given or bought. The 0.70 goes.
 5. **The old and the young.** Leaving work when savings or a pension allow, and school as waiting that pays later. Built with saving ([rate.md](rate.md), piece 2).
+
+## Built
+
+On 18 December 2026, on the branch `earners`, most of piece 4: **the 0.70 went.** Men, women and children work at history's rates by age and sex, and a hand is a man's year of work, each counting as much of one as their pay is of a man's ([rules/hands.md](../rules/hands.md)). The rates are the life cycle Horrell, Humphries and Weisdorf (2020) read for working families: men the year through to 65 and half of it after, women the year through until about 25, then one day a week while the children are young and two once they are older; women at half a man's pay (Humphries and Weisdorf 2016); boys of ten to fourteen at 42% and girls at 24% (the census of 1851), at a quarter of a man's pay. At England's density in 1750 that is 0.40 hands a head where it was 0.49 at full pay.
+
+Not built: the house's hours by what the town has, and care given or bought (the rest of piece 4); and hours chosen (piece 2), which is where the rates stop being history's of about 1800. Until piece 2 the women of 2050 work one day a week while their children are young, and children work until school takes them. Where piece 2 touches this: `WhoWorksParams::rate` is the one place a group's hours are read, and piece 2 replaces its fixed shares with the year's choice, group by group.
 
 ## Done when
 

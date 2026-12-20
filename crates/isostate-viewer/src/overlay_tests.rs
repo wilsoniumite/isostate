@@ -19,6 +19,7 @@ fn strip() -> Replay {
         series: Default::default(),
         land: None,
         crossings: Vec::new(),
+        canals: Default::default(),
         ports: Vec::new(),
         techs: Vec::new(),
         goods_sections: Vec::new(),
@@ -59,7 +60,6 @@ fn strip() -> Replay {
         series: Vec::new(),
         series_len: 12,
         filled: 1,
-        owner: Vec::new(),
         built: Vec::new(),
         res: Vec::new(),
         works: Vec::new(),
@@ -78,7 +78,7 @@ fn strip() -> Replay {
 /// holds and what each town made: grain grown on farmland (the second square
 /// twice as fertile as the third, which is half farmland), coal raised at a
 /// working on the last square, and the coal under the two land squares of Ashby.
-fn strip_years(ny: usize) -> Replay {
+pub(crate) fn strip_years(ny: usize) -> Replay {
     let mut r = strip();
     let per_year = |v: &Vec<u8>| -> Vec<u8> { (0..ny).flat_map(|_| v.iter().copied()).collect() };
     r.ny = ny;
@@ -103,6 +103,12 @@ fn strip_years(ny: usize) -> Replay {
     // Ashby grows 30 grain, Brill 12; Brill raises 5 coal
     r.holds.made_towns = 2;
     r.holds.made = (0..ny).flat_map(|_| [30.0, 0.0, 12.0, 5.0]).collect();
+    // what each costs to make there: grain made at home, coal brought to Ashby from Brill
+    // (docs/rules/reckoning.md; a source's code is 1 + the methods + the sectors + the town)
+    r.holds.reckoned = (0..ny).flat_map(|_| [0.9, 1.1, 1.2, 0.7]).collect();
+    r.holds.reckoned_parts = (0..ny).flat_map(|_| [140, 60, 0, 55, 90, 50, 20, 95, 150, 50, 0, 55, 120, 80, 30, 25]).collect();
+    r.holds.reckoned_from = (0..ny).flat_map(|_| [1, 4, 1, 2]).collect();
+    assert_eq!(crate::overlay::measure::cost_from(&r, 4), "brought from Brill");
     r.workings = (0..ny).map(|_| vec![replay::Working { cell: 3, class: 8, opened: 1750, hands: 4.0, water: false, out: 5.0, heap: 20.0, surface: 0.01 }]).collect();
     // traffic: carts from the third square to Ashby's, by cart, and from Brill's to the third, by rail
     let mut goods = vec![0u8; 4 * 4];
@@ -167,7 +173,7 @@ fn where_the_clock_shows_a_month_prices_and_wages_are_the_months() {
     let mut months = Months::default();
     // January to March of the second year, as a live game sends them
     for (m, grain) in [(0, 1.3), (1, 1.25), (2, 1.2)] {
-        months.add(&isostate_core::LiveMonth { year: 1751, month: m, index: 12 + m, series: Vec::new(), wage: vec![2.5, 2.8], price: vec![grain, 0.0, 1.1, 0.9], cash: Vec::new(), events: Vec::new() });
+        months.add(&isostate_core::LiveMonth { year: 1751, month: m, index: 12 + m, series: Vec::new(), wage: vec![2.5, 2.8], price: vec![grain, 0.0, 1.1, 0.9], events: Vec::new() });
     }
     // the clock a little into April: March is the last month over
     let t = crate::clock::at(0, 3) + 0.04;
@@ -263,9 +269,9 @@ fn the_key_steps_through_every_ready_stack_and_back_to_the_plain_map() {
 fn todays_ten_views_are_ten_rows_and_ready_stacks_and_workers_on_the_land_is_one_more() {
     // the table's words are the ready stacks' and the command line's, each once
     let words: Vec<&str> = M::all().map(|m| m.word()).collect();
-    assert_eq!(words, ["rent", "areas", "reach", "price", "made", "wages", "growth", "residents", "deposits", "traffic", "workers", "people", "urban", "methods", "density", "made_km2", "made_head", "trade", "works"]);
-    // (a good's trade lies over its prices: its stack's first row is the Colour's)
-    for m in M::all().filter(|&m| m != M::PEOPLE && m != M::URBAN && m != M::TRADE) {
+    assert_eq!(words, ["rent", "areas", "reach", "price", "made", "wages", "growth", "residents", "deposits", "traffic", "workers", "people", "urban", "methods", "density", "made_km2", "made_head", "trade", "works", "routes", "migration", "cost", "gap"]);
+    // (a good's trade and its routes lie over its prices: their stacks' first row is the Colour's)
+    for m in M::all().filter(|&m| m != M::PEOPLE && m != M::URBAN && m != M::TRADE && m != M::ROUTES) {
         let i = stack::ready(m.word()).unwrap_or_else(|| panic!("{m:?}"));
         assert_eq!(READY[i].stack.main(), Some(m));
         assert!(is_word(m.word()), "{m:?}");
@@ -297,8 +303,9 @@ fn the_search_finds_measures_and_a_measure_with_its_good() {
     let words = |q: &str| search_hits(&r, q, None).iter().map(|h| hit_words(&r, h)).collect::<Vec<_>>();
     assert_eq!(words("rent"), ["Rent"]);
     assert_eq!(words("work land"), ["Workers on the land"]);
-    assert_eq!(words("price coal"), ["Prices \u{00b7} Coal"]);
-    assert_eq!(words("coal"), ["Prices \u{00b7} Coal", "Output \u{00b7} Coal", "Deposits \u{00b7} Coal", "Output per km\u{00b2} \u{00b7} Coal", "Output per head \u{00b7} Coal", "Trade \u{00b7} Coal"]);
+    // (the price over its cost is found by its price too)
+    assert_eq!(words("price coal"), ["Prices \u{00b7} Coal", "Price over cost \u{00b7} Coal"]);
+    assert_eq!(words("coal"), ["Prices \u{00b7} Coal", "Output \u{00b7} Coal", "Deposits \u{00b7} Coal", "Output per km\u{00b2} \u{00b7} Coal", "Output per head \u{00b7} Coal", "Trade \u{00b7} Coal", "Routes \u{00b7} Coal", "Cost to make \u{00b7} Coal"]);
     assert!(words("").is_empty() && words("gin").is_empty());
     // an answer puts its measure on the map: the ready stack whose first measure it is
     let mut ov = MapOverlay::new(None, 0);
@@ -548,7 +555,7 @@ fn the_trend_is_named_on_the_command_line_and_greyed_where_it_means_nothing() {
     // the change shows on every Colour with a figure at a square or a town: the five with a Trend
     // of their own, and the way to market and the workers on the land
     for kind in M::all() {
-        assert_eq!(trend::trends(kind), matches!(kind, M::RESIDENTS | M::WAGES | M::RENT | M::PRICE | M::MADE | M::REACH | M::WORKERS | M::METHODS | M::DENSITY | M::MADE_KM2 | M::MADE_HEAD), "{kind:?}");
+        assert_eq!(trend::trends(kind), matches!(kind, M::RESIDENTS | M::WAGES | M::RENT | M::PRICE | M::MADE | M::REACH | M::WORKERS | M::METHODS | M::DENSITY | M::MADE_KM2 | M::MADE_HEAD | M::COST | M::GAP), "{kind:?}");
     }
     // a year held, and the change in the measure's own unit, on the command line
     let c = parse("wages+since1755+unit", &r).unwrap();
@@ -739,6 +746,39 @@ fn an_areas_output_is_the_books_sum_over_its_towns_and_a_rate_their_mean_by_peop
     assert_eq!(graph::square_value(&r, 0, M::PRICE, 0, 2), measure::price(&r, 0, 0, 0));
 }
 
+/// The five views with no figure of their own at a square or a town each give the graph a line:
+/// market areas and town ground in km², residents, how rich the ground is, and what passed
+/// through a square; the other four say why they have none.
+#[test]
+fn market_areas_deposits_and_traffic_give_the_graph_a_line() {
+    use crate::graph::{self, Place};
+    let r = strip_years(3);
+    for m in M::all() {
+        assert_eq!(graph::follows(m), !matches!(m, M::TRADE | M::WORKS | M::ROUTES | M::MIGRATION), "{}", m.row().word);
+    }
+    let km2 = measure::SQUARE_KM2;
+    // Ashby's market holds squares 1 and 2, Brill's square 3; a square reads its market's
+    assert_eq!(graph::series(&r, M::AREAS, 0, &Place::Town(0), 3), [2.0 * km2; 3]);
+    assert_eq!(graph::series(&r, M::AREAS, 0, &Place::Square(2), 3)[1], 2.0 * km2);
+    assert_eq!(graph::series(&r, M::AREAS, 0, &Place::Region, 3)[2], 3.0 * km2);
+    // coal: square 1 is the richest, square 2 a fifth of it, Brill's square none
+    let coal = KINDS.iter().position(|k| k.field == "coal").unwrap();
+    assert_eq!(graph::series(&r, M::DEPOSITS, coal, &Place::Square(1), 3)[0], 1.0);
+    assert!((graph::series(&r, M::DEPOSITS, coal, &Place::Town(0), 3)[0] - 0.6).abs() < 1e-6);
+    assert!((graph::series(&r, M::DEPOSITS, coal, &Place::Region, 3)[0] - 0.4).abs() < 1e-6);
+    // traffic: each way counted once over the region, half at each of its ends
+    let t = &r.traffic;
+    let (a, b) = (t.weight(r.n, 0, 1, 0), t.weight(r.n, 0, 2, 0));
+    assert!(a > 0.0 && b > 0.0);
+    assert_eq!(graph::series(&r, M::TRAFFIC, 0, &Place::Square(2), 3)[0], 0.5 * (a + b));
+    assert_eq!(graph::series(&r, M::TRAFFIC, 0, &Place::Town(1), 3)[0], 0.5 * b);
+    assert!((graph::series(&r, M::TRAFFIC, 0, &Place::Region, 3)[0] - (a + b)).abs() < 1e-3 * (a + b));
+    // this record keeps no town ground, so town growth and residents have no figure, and say so
+    assert!(graph::series(&r, M::GROWTH, 0, &Place::Region, 3).iter().all(|v| v.is_nan()));
+    assert!(graph::series(&r, M::RESIDENTS, 0, &Place::Town(0), 3).iter().all(|v| v.is_nan()));
+    assert!(graph::how(M::AREAS).contains("sum of its towns") && graph::how(M::DEPOSITS).contains("squares' mean"));
+}
+
 #[test]
 fn two_pins_give_two_lines_and_two_marks_and_the_region_lies_under_them() {
     use crate::graph::{lines, Graph, Place, PINS};
@@ -826,4 +866,24 @@ fn trade_is_arcs_from_seller_to_buyer_and_works_a_row_of_their_own() {
     assert_eq!(old.line(), "mine\tfaded\tprice,-,areas,traffic,-,people,-\tcoal");
     assert_eq!(Kept::parse(&old.line()), Some(old));
     assert_eq!(stack::ready("trade").map(|i| READY[i].stack.get(Row::Flows)), Some(Some(M::TRADE)));
+}
+
+#[test]
+fn migration_draws_each_pairs_net_and_rings_the_rest_round_its_towns() {
+    let mut r = strip_years(2);
+    let sea = isostate_core::record::FROM_SEA;
+    // Ashby sends Brill 30 and Brill sends Ashby 10; 4 land at Brill from the sea; and the year's sum
+    r.holds.moves = vec![Vec::new(), vec![(0, 1, 30.0), (1, 0, 10.0), (sea, 1, 4.0), (sea, sea, 44.0)]];
+    let all = crate::arcs::moves(&r, 1);
+    // the two ways set against each other: one arc, from Ashby to Brill, of 20
+    assert_eq!(crate::arcs::net_moves(&all), [(0, 1, 20.0)]);
+    assert_eq!(crate::arcs::people_drawn(&all), [(0, 1, 20.0)]);
+    // a pair that cancels draws nothing
+    assert!(crate::arcs::net_moves(&[(Some(0), 1, 5.0), (Some(1), 0, 5.0)]).is_empty());
+    // the rings: Brill gained 24 (the settlers among them), Ashby lost 20
+    let rings = crate::arcs::rings(&r, 1);
+    assert_eq!(rings.len(), 2);
+    assert_eq!((rings[0].0, rings[0].2), (0, false));
+    assert_eq!((rings[1].0, rings[1].1, rings[1].2), (1, crate::arcs::RING_MAX, true));
+    assert!(rings[0].1 < rings[1].1 && rings[0].1 > 0.0);
 }

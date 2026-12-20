@@ -98,7 +98,7 @@ pub fn ceiling(rungs: &[Rung], know: impl Fn(usize) -> f64) -> f64 {
 }
 
 /// The know past which a town counts an idea as known: 0.02, the know at
-/// which a works may first take a method (`firms::review`, `families`).
+/// which a works may first take a method (`firms::review`).
 pub const USE: f64 = 0.02;
 
 /// The rungs a town knows on a ladder: those with no idea, and those whose

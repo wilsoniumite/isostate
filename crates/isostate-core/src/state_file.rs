@@ -50,10 +50,24 @@ pub const MAGIC: &[u8; 8] = b"ISOSAVE\n";
 /// works' steps for its method, and the shops a counted works stands for; 13
 /// every ground the region holds in place of coal and ore, goods.md, piece 4; 14
 /// the record without its own copy of each town's prices, `town_price`, which
-/// the books hold: map-views.md, piece 5; 15 a field for each crop, the fish
-/// the water holds and the hands a square each land sector is worked by,
-/// goods.md, piece 5.)
-pub const LAYOUT: u32 = 15;
+/// the books hold: map-views.md, piece 5; 15 the paths the goods took,
+/// `RouteBook` and the record's `route_log`, piece 7; 16 the movers between towns
+/// and the settlers by sea, `moves`, and the squares' owners, `owner_log`, piece 8;
+/// 17 the households by group and one rule for every need, the kitchens' `Reading`,
+/// `StapleMarket` and `ShortMeal` and the content's `weights`: incomes.md, pieces 1 and 2;
+/// 18 the reckoning, `State::reckoning`: docs/rules/reckoning.md;
+/// 19 without the great owners of works and land, their records, books and
+/// random stream, and the hired managers of their works: incomes.md, piece 1;
+/// 20 a crossing read on its road's course, `crossings::Link::wet`, and the
+/// canals' points and courses, `CanalState::points` and `courses`: rules/canals.md;
+/// 21 where a line buys each material, `Project::buy`: rules/railways.md;
+/// 22 the content's `tech_uses`, the goods each idea is found while in use: designs/schedule.md;
+/// 23 the gaps' spells and their speed, `Reckoning::open`, `closed` and `speed`,
+/// and without the year's room, `works_added` and `ByMonth::room`: reckoning.md, piece 2;
+/// 24 the year's room again, `works_added` and `ByMonth::room`, until W3;
+/// 25 a field for each crop and the fish the water holds, `World::crops`, `World::fish`
+/// and `fish_stock`: goods.md, piece 5.)
+pub const LAYOUT: u32 = 25;
 
 /// The fingerprint of what a game is kept as in this layout (`fingerprint`
 /// of `save::Game`). A test holds the two together: a change to what a
@@ -62,7 +76,7 @@ pub const LAYOUT: u32 = 15;
 /// as a type moved to another module of the same name, or a new compiler's
 /// way of naming a type, is set here without changing `LAYOUT`.) A save's
 /// head carries it, and a save whose fingerprint is another is not opened.
-pub const SHAPE: u64 = 0xaf1c_d9df_ac4f_5839;
+pub const SHAPE: u64 = 0x2cfb_2fd0_884b_19ff;
 
 // ---------------------------------------------------------------- writing and reading
 
@@ -1296,38 +1310,36 @@ use crate::state::*;
 use crate::sim::Sim;
 
 #[cfg(not(feature = "wage-trace"))]
-keep!(State { market_news, world, N, T_max, town_active, town_node, town_founded, town_new, town_name, used_names, pop, land_use, uses, cover, road, rail, road_quiet, firm_at, cell_K_share, land_rent_only, derelict_timer, cell_rent, cell_flow, traffic, urban, urban_res, water, F_count, f_alive, f_steps, f_cell, f_town, f_born, f_died, f_loss_years, f_parent, f_K, f_shops, f_joined, f_order_K, f_cash, f_rent, f_u, f_fill, f_prod, f_profit_acc, f_out_acc, f_cost_m, f_labor, f_order, f_name, f_reason, new_firms_year, closed_year, hh_cash, lord_cash, merch_cash, debts, hh_income, lord_income, hh_income_prev, lord_income_prev, fund_cash, issued, price, priced, pexp, lam, inv, outflow, fill, wage, tools_mult, imp_pc, urban_rent, urban_pop, ag_labor, ind_labor, y_ratio, know, tech_year, tech_town, tech_way, t_pump, t_wagon, t_rail, t_husb, t_fmach, forestry_sector, method_Q, method_A, y_acc, price_acc, wage_acc, town_prod, town_prod_year, cumprod, trade_F, trade_F_year, food_min_acc, projects, cell_flow_year, rail_opened, m_rent, m_invest, m_merch_margin, m_trade_value, ex_cell, ex_sector, ex_town, ex_lam, ex_field, ex_tau, ex_Lprev, ex_labor, ex_out, graph, dist, pred, settle, catch, dcatch, town_cost, delta, town_cells, any_counts, cell_firms, same_counts, bids, cell_urban_rent, urban_density, month_stats, subcost, food_ratio, pbar, wbar, prev_catch, cell_labor, migration_flow, cumprod_1750, disc_X0, cpi_basket, cpi_base_prices, wage_base, money_start, money_now, series, obs, families, f_owner, f_paid, cell_owner, cell_rent_paid, cell_rent_year, requests, price_anchor, watch_markets, month_requests, month_sold, watch_merchants, month_merchants, month_merchants_goods, plain_bisection, engel, far, machine_stock, machine_cap_lift, harvest_mult, harvest_now, harvest_town_now, harvest_year, harvest_town, harvest_past, harvest_dearth_year, chron, works_added, works_lease, works_hands, works_floor, cell_floor, rw, cart_bill, carters, cart_months, cart_years, pp_growth, pp_emigrants, pp_foundings, pp_gave, pp_dcatch_was, pp_moved, pp_rng, pp_found_next, pp_found_name, town_built, town_room, town_ground, town_peak, town_low_years, town_ground_rent, mine_sectors, mine_opened, mine_left, mine_idle, mine_head, mine_heap, mine_districts, mine_dug, mine_share, mine_promise, mine_rich, mine_surface, mine_hands, mine_out, mine_royalty, mine_acc, mine_months, mine_wages, mine_crew_each, mine_year, fish_stock, canal, cn, acct, gauges, menders, xs, ports, longrun, by_hand, owners, tasks, ground, linked, joint, city, ages, purse, tf, who_works, hl, hw, frontier, immigration, care, sq, wc, bm, rc });
+keep!(State { market_news, world, N, T_max, town_active, town_node, town_founded, town_new, town_name, used_names, pop, land_use, uses, cover, road, rail, road_quiet, firm_at, cell_K_share, land_rent_only, derelict_timer, cell_rent, cell_flow, traffic, urban, urban_res, water, F_count, f_alive, f_steps, f_cell, f_town, f_born, f_died, f_loss_years, f_parent, f_K, f_shops, f_joined, f_order_K, f_cash, f_rent, f_u, f_fill, f_prod, f_profit_acc, f_out_acc, f_cost_m, f_labor, f_order, f_name, f_reason, new_firms_year, closed_year, hh_cash, lord_cash, merch_cash, debts, hh_income, lord_income, hh_income_prev, lord_income_prev, fund_cash, issued, price, priced, pexp, lam, inv, outflow, fill, wage, tools_mult, imp_pc, urban_rent, urban_pop, ag_labor, ind_labor, y_ratio, know, tech_year, tech_town, tech_way, t_pump, t_wagon, t_rail, t_husb, t_fmach, forestry_sector, method_Q, method_A, y_acc, price_acc, wage_acc, town_prod, town_prod_year, cumprod, trade_F, trade_F_year, food_min_acc, projects, cell_flow_year, rail_opened, m_rent, m_invest, m_merch_margin, m_trade_value, ex_cell, ex_sector, ex_town, ex_lam, ex_field, ex_tau, ex_Lprev, ex_labor, ex_out, graph, dist, pred, settle, catch, dcatch, town_cost, delta, town_cells, any_counts, cell_firms, same_counts, bids, cell_urban_rent, urban_density, month_stats, subcost, food_ratio, pbar, wbar, prev_catch, cell_labor, migration_flow, cumprod_1750, disc_X0, cpi_basket, cpi_base_prices, wage_base, money_start, money_now, series, obs, requests, price_anchor, watch_markets, month_requests, month_sold, watch_merchants, month_merchants, month_merchants_goods, plain_bisection, engel, far, machine_stock, machine_cap_lift, harvest_mult, harvest_now, harvest_town_now, harvest_year, harvest_town, harvest_past, harvest_dearth_year, chron, works_added, works_lease, works_hands, works_floor, cell_floor, rw, cart_bill, carters, cart_months, cart_years, pp_growth, pp_emigrants, pp_foundings, pp_gave, pp_dcatch_was, pp_moved, pp_rng, pp_found_next, pp_found_name, town_built, town_room, town_ground, town_peak, town_low_years, town_ground_rent, mine_sectors, mine_opened, mine_left, mine_idle, mine_head, mine_heap, mine_districts, mine_dug, mine_share, mine_promise, mine_rich, mine_surface, mine_hands, mine_out, mine_royalty, mine_acc, mine_months, mine_wages, mine_crew_each, mine_year, fish_stock, canal, cn, acct, gauges, reckoning, menders, xs, ports, longrun, by_hand, owners, tasks, ground, linked, joint, city, ages, purse, tf, who_works, hl, hw, frontier, immigration, care, sq, wc, bm, rc });
 #[cfg(feature = "wage-trace")]
-keep!(State { market_news, world, N, T_max, town_active, town_node, town_founded, town_new, town_name, used_names, pop, land_use, uses, cover, road, rail, road_quiet, firm_at, cell_K_share, land_rent_only, derelict_timer, cell_rent, cell_flow, traffic, urban, urban_res, water, F_count, f_alive, f_steps, f_cell, f_town, f_born, f_died, f_loss_years, f_parent, f_K, f_shops, f_joined, f_order_K, f_cash, f_rent, f_u, f_fill, f_prod, f_profit_acc, f_out_acc, f_cost_m, f_labor, f_order, f_name, f_reason, new_firms_year, closed_year, hh_cash, lord_cash, merch_cash, debts, hh_income, lord_income, hh_income_prev, lord_income_prev, fund_cash, issued, price, priced, pexp, lam, inv, outflow, fill, wage, tools_mult, imp_pc, urban_rent, urban_pop, ag_labor, ind_labor, y_ratio, know, tech_year, tech_town, tech_way, t_pump, t_wagon, t_rail, t_husb, t_fmach, forestry_sector, method_Q, method_A, y_acc, price_acc, wage_acc, town_prod, town_prod_year, cumprod, trade_F, trade_F_year, food_min_acc, projects, cell_flow_year, rail_opened, m_rent, m_invest, m_merch_margin, m_trade_value, ex_cell, ex_sector, ex_town, ex_lam, ex_field, ex_tau, ex_Lprev, ex_labor, ex_out, graph, dist, pred, settle, catch, dcatch, town_cost, delta, town_cells, any_counts, cell_firms, same_counts, bids, cell_urban_rent, urban_density, month_stats, subcost, food_ratio, pbar, wbar, prev_catch, cell_labor, migration_flow, cumprod_1750, disc_X0, cpi_basket, cpi_base_prices, wage_base, money_start, money_now, series, obs, families, f_owner, f_paid, cell_owner, cell_rent_paid, cell_rent_year, requests, price_anchor, watch_markets, month_requests, month_sold, watch_merchants, month_merchants, month_merchants_goods, plain_bisection, engel, far, machine_stock, machine_cap_lift, harvest_mult, harvest_now, harvest_town_now, harvest_year, harvest_town, harvest_past, harvest_dearth_year, chron, works_added, works_lease, works_hands, works_floor, cell_floor, rw, cart_bill, carters, cart_months, cart_years, pp_growth, pp_emigrants, pp_foundings, pp_gave, pp_dcatch_was, pp_moved, pp_rng, pp_found_next, pp_found_name, town_built, town_room, town_ground, town_peak, town_low_years, town_ground_rent, mine_sectors, mine_opened, mine_left, mine_idle, mine_head, mine_heap, mine_districts, mine_dug, mine_share, mine_promise, mine_rich, mine_surface, mine_hands, mine_out, mine_royalty, mine_acc, mine_months, mine_wages, mine_crew_each, mine_year, fish_stock, canal, cn, acct, gauges, menders, xs, ports, longrun, by_hand, owners, tasks, ground, linked, joint, city, ages, purse, tf, who_works, hl, hw, frontier, immigration, care, sq, wc, bm, rc } else { wage_trace });
+keep!(State { market_news, world, N, T_max, town_active, town_node, town_founded, town_new, town_name, used_names, pop, land_use, uses, cover, road, rail, road_quiet, firm_at, cell_K_share, land_rent_only, derelict_timer, cell_rent, cell_flow, traffic, urban, urban_res, water, F_count, f_alive, f_steps, f_cell, f_town, f_born, f_died, f_loss_years, f_parent, f_K, f_shops, f_joined, f_order_K, f_cash, f_rent, f_u, f_fill, f_prod, f_profit_acc, f_out_acc, f_cost_m, f_labor, f_order, f_name, f_reason, new_firms_year, closed_year, hh_cash, lord_cash, merch_cash, debts, hh_income, lord_income, hh_income_prev, lord_income_prev, fund_cash, issued, price, priced, pexp, lam, inv, outflow, fill, wage, tools_mult, imp_pc, urban_rent, urban_pop, ag_labor, ind_labor, y_ratio, know, tech_year, tech_town, tech_way, t_pump, t_wagon, t_rail, t_husb, t_fmach, forestry_sector, method_Q, method_A, y_acc, price_acc, wage_acc, town_prod, town_prod_year, cumprod, trade_F, trade_F_year, food_min_acc, projects, cell_flow_year, rail_opened, m_rent, m_invest, m_merch_margin, m_trade_value, ex_cell, ex_sector, ex_town, ex_lam, ex_field, ex_tau, ex_Lprev, ex_labor, ex_out, graph, dist, pred, settle, catch, dcatch, town_cost, delta, town_cells, any_counts, cell_firms, same_counts, bids, cell_urban_rent, urban_density, month_stats, subcost, food_ratio, pbar, wbar, prev_catch, cell_labor, migration_flow, cumprod_1750, disc_X0, cpi_basket, cpi_base_prices, wage_base, money_start, money_now, series, obs, requests, price_anchor, watch_markets, month_requests, month_sold, watch_merchants, month_merchants, month_merchants_goods, plain_bisection, engel, far, machine_stock, machine_cap_lift, harvest_mult, harvest_now, harvest_town_now, harvest_year, harvest_town, harvest_past, harvest_dearth_year, chron, works_added, works_lease, works_hands, works_floor, cell_floor, rw, cart_bill, carters, cart_months, cart_years, pp_growth, pp_emigrants, pp_foundings, pp_gave, pp_dcatch_was, pp_moved, pp_rng, pp_found_next, pp_found_name, town_built, town_room, town_ground, town_peak, town_low_years, town_ground_rent, mine_sectors, mine_opened, mine_left, mine_idle, mine_head, mine_heap, mine_districts, mine_dug, mine_share, mine_promise, mine_rich, mine_surface, mine_hands, mine_out, mine_royalty, mine_acc, mine_months, mine_wages, mine_crew_each, mine_year, fish_stock, canal, cn, acct, gauges, reckoning, menders, xs, ports, longrun, by_hand, owners, tasks, ground, linked, joint, city, ages, purse, tf, who_works, hl, hw, frontier, immigration, care, sq, wc, bm, rc } else { wage_trace });
 keep!(Reason { kind, year, town, cell, K, roi, margin, pout, inputs, heat, labor, rent, displaced, agglo, dist, n_cand });
-keep!(Project { a, b, spur, target, town, cells, new, need, order, cash, start, roi, cost, length_km, way, months, serves, paid_in, subs, wages, navvy_pay });
+keep!(Project { a, b, spur, target, town, cells, new, need, order, cash, start, roi, cost, length_km, way, months, serves, paid_in, subs, wages, navvy_pay, buy });
 keep!(RailOpened { year, a, b, km });
-keep!(Event { year, kind, clock, weight, title, text, span, series, town, cell, cell2, tech, firm, family, why, kept });
-keep!(MonthStats { prod, method_out, hh_got, lord_got, share, hh_spend, lord_spend, urban_rent, employment, ex_labor_by_town, firm_labor_by_town, ex_labor_by_sector, firm_labor_by_method, heat_use, supply });
+keep!(Event { year, kind, clock, weight, title, text, span, series, town, cell, cell2, tech, firm, why, kept });
+keep!(MonthStats { prod, method_out, hh_got, lord_got, hh_spend, lord_spend, urban_rent, employment, ex_labor_by_town, firm_labor_by_town, ex_labor_by_sector, firm_labor_by_method, heat_use, supply });
 keep!(Sim { st, content, params, rngs, events, rec, year, end_year, t, check_money });
 
 // The rules' numbers, as the JSON they are written in (every one finite).
 keep_json!(crate::params::Params);
 use crate::rng::Rngs;
-keep!(Rngs { world, names, firms, tech, people, misc, harvest });
+keep!(Rngs { world, names, firms, tech, people, harvest });
 use crate::by_month::ByMonth;
 keep!(ByMonth { month, f_month, f_held, price_ring, wage_ring, closed, room });
 use crate::canals::CanalState;
-keep!(CanalState { book, links, traffic, pair_cells, trade_acc, years, navvies, navvy_acc, know, found, rng });
+keep!(CanalState { book, links, traffic, pair_cells, trade_acc, years, navvies, navvy_acc, know, found, rng, points, courses });
 use crate::care::CareState;
 keep!(CareState { acc_hands, acc_spend, acc_goods, acc_care_paid, acc_care_got, acc_goods_paid, acc_goods_base, acc_wage, months, basket, basket_p, first_care_p, first_bought, years });
 use crate::chronicle::ChronicleState;
-keep!(ChronicleState { kinds, reached, branch_opened, branch_extended, city_passed, pop, urban, coal, wage, moved, prices, peak, decline_told, leaders, challenger, lead_years, held, held_since, ousted, fell, told, redrawn });
+keep!(ChronicleState { city_passed, pop, urban, coal, wage, moved, prices, peak, decline_told, leaders, challenger, lead_years, held, held_since, ousted, fell, told, redrawn });
 use crate::city::CityState;
 keep!(CityState { hands_was, scale });
 use crate::content::Content;
-keep!(Content { start_year, end_year, G, good_begins, shop_when_known, good_name, good_label, good_color, good_index, weight, base_price, unit_t, no_mass, S, service_name, service_label, subsistence, shares, lord_shares, shares_rich, shares_lean, props, servers, heat, fuel_goods, NS, sector_name, sector_label, sector_good, sector_outputs, sector_alpha, sector_A, sector_hands, sector_field, sector_mine, sector_digs, sector_class, sector_square, sector_district, sector_trade, M, method_name, method_label, method_out, method_outputs, m_in, m_heat, m_labor, m_cap, m_K0, m_min_capacity, m_A0, m_Q0, m_b, NT, tech_name, tech_label, tech_kind, tech_known, tech_plural, tech_disc, tech_headline, tech_story, stage, decay, stock0, traded, stock_months, opens_dear, theta, ends, method_group, method_seed, tech_target, tech_after, tech_per_head, causes, tech_needs, rungs, tech_medicine, m_ground, m_ground_history, m_water_kw, m_fixed_inputs, tasks, improvements, improvement_lines, land_goods, land_learns_on, land_rungs, land_machines, news_groups, news_crossings, goods_sections, goods_groups });
+keep!(Content { start_year, end_year, G, good_begins, shop_when_known, good_name, good_label, good_color, good_index, weight, base_price, unit_t, no_mass, S, service_name, service_label, subsistence, weights, props, servers, heat, fuel_goods, NS, sector_name, sector_label, sector_good, sector_outputs, sector_alpha, sector_A, sector_field, sector_mine, sector_digs, sector_class, sector_square, sector_district, sector_trade, M, method_name, method_label, method_out, method_outputs, m_in, m_heat, m_labor, m_cap, m_K0, m_min_capacity, m_A0, m_Q0, m_b, NT, tech_name, tech_label, tech_kind, tech_known, tech_plural, tech_disc, tech_headline, tech_story, stage, decay, stock0, traded, stock_months, opens_dear, theta, ends, method_group, method_seed, tech_target, tech_after, tech_per_head, tech_uses, causes, tech_needs, rungs, tech_medicine, m_ground, m_ground_history, m_water_kw, m_fixed_inputs, tasks, improvements, improvement_lines, land_goods, land_learns_on, land_rungs, land_machines, news_groups, news_crossings, goods_sections, goods_groups });
 use crate::crossings::CrossingState;
 keep!(CrossingState { table, built, traffic, works, bridges, begun });
 use crate::engel::EngelState;
 keep!(EngelState { meals, year_now, need_spend, real_income, chain, base_p, base_q, acc_p, acc_q, months });
-use crate::families::Family;
-keep!(Family { surname, strategy, seat, next_seat, cash, members, known, first_trade, income, last_year, month_income, net_worth, decisions, stances, month_acc, branch_acc, branch_last, next_id });
 use crate::far::FarState;
 keep!(FarState { need_acc, shares, prices, unit, c, journey, go, walk, by_journey, journey_weight, farm_alpha, year });
 use crate::peopling::Founding;
@@ -1357,7 +1369,7 @@ keep!(PortState { berth, year, traffic, works, built, begun, years });
 use crate::purse::PurseState;
 keep!(PurseState { treasury, rate, school_law, school_level, pension_age, pension_share, cut, schools_step, schools_year, pension_step, acts, teachers_want, teachers, pupils, pensioners, level_hist, month, now, base_last, base_hist, news, years, uni });
 use crate::record::Record;
-keep!(Record { n_years, N, T, layers, town_active, town_pop, town_urban, town_wage, town_y, town_know, firm_K, projects, town_harvest, harvest, town_layers, workings, town_bytes, rent_scale, ground_layers, way_goods, way_mode, squares, squares_first, sq_hold, sq_hold_first, way_log, way_first, rail_log, rail_first, hands, town_births, town_rent, town_y_raised, use_rungs, use_quality });
+keep!(Record { n_years, N, T, layers, town_active, town_pop, town_urban, town_wage, town_y, town_know, firm_K, projects, town_harvest, harvest, town_layers, workings, town_bytes, rent_scale, ground_layers, way_goods, way_mode, squares, squares_first, sq_hold, sq_hold_first, way_log, way_first, rail_log, rail_first, hands, town_births, town_rent, town_y_raised, use_rungs, use_quality, route_log, route_first, moves, moves_first });
 use crate::firms::SameCounts;
 keep!(SameCounts { w, rows });
 
@@ -1366,7 +1378,9 @@ keep!(Steps { first, more });
 use crate::observer::Series;
 keep!(Series { names, meta, data, index });
 use crate::traffic::TrafficState;
-keep!(TrafficState { goods, mode, through, years });
+keep!(TrafficState { goods, mode, through, years, routes });
+use crate::routes::RouteBook;
+keep!(RouteBook { trees, log, told });
 use crate::land::Uses;
 keep!(Uses { industry, urban, derelict, names, square, district });
 use crate::ways::WayBook;
@@ -1395,10 +1409,8 @@ use crate::canals::CanalYear;
 keep!(CanalYear { year, boarded, ton_cells, trade, land, works, busy_cells, cells, navvies });
 use crate::care::CareYear;
 keep!(CareYear { year, hands, spend, price_wage, price_goods, kept });
-use crate::families::Decision;
-keep!(Decision { id, prompt, member, options, default, due });
 use crate::gauges::GaugeYear;
-keep!(GaugeYear { year, work_gross, wear, work_net, invest_share, spend_work, spend_rent, spend_rest, basket_work, spend_by_pay, floor, presence_today, plant_years, rent_machines, rent_ground, labour_in_machinery, land_in_machinery, labour_in_plant, wage_index, price_made, price_raw, price_all, fork_made, fork_raw, fork_all, fork_room, hand_hours, new_work, lost_services, lost_all, families_works, families_land, goods, towns, chain_error });
+keep!(GaugeYear { year, work_gross, wear, work_net, invest_share, spend_work, spend_rent, spend_rest, basket_work, spend_by_pay, floor, presence_today, plant_years, rent_machines, rent_ground, labour_in_machinery, land_in_machinery, labour_in_plant, wage_index, price_made, price_raw, price_all, fork_made, fork_raw, fork_all, fork_room, hand_hours, new_work, lost_services, lost_all, goods, towns, chain_error });
 use crate::ground::GroundYear;
 keep!(GroundYear { year, burden, burden_largest, burden_worst, largest, dens_largest, dens_largest_max, rent_largest, town_cells, joined, joined_most, joined_farthest });
 use crate::goods_groups::GroupLine;
@@ -1429,16 +1441,12 @@ impl Keep for Improvement {
         Ok(Improvement { name, kind: if adds { "machine" } else { "improvement" }, known_by, lift, buys, adds, rides, priced })
     }
 }
-use crate::families::Income;
-keep!(Income { dividends, other_dividends, rents, sales, spending, invested });
 use crate::accounts::IslandYear;
-keep!(IslandYear { year, pay_works, pay_land, pay_projects, carting, managers, div_households, div_families, div_landlords, works_kept, merchants_div, merchants_kept, rent_farm, rent_pits, rent_sites, rent_town, rent_by_sector, issue, fund_div, pay_state, pensions, tax_pay, to_households, to_landlords, to_families, to_fund, spend_households, spend_landlords, spend_families, need_households, need_landlords, invest, projects, income, spending, share_work, share_works, share_merchants, share_land, pay_share, wage_bill, works_value, works_value_families, land_value, land_value_families, money, works_years, land_years, ownership_years, balance_goods, balance_goods_at, balance_goods_units, balance_income, balance_spending, oversold_share });
+keep!(IslandYear { year, pay_works, pay_land, pay_projects, carting, div_households, div_landlords, works_kept, merchants_div, merchants_kept, rent_farm, rent_pits, rent_sites, rent_town, rent_by_sector, issue, fund_div, pay_state, pensions, tax_pay, to_households, to_landlords, to_fund, spend_households, spend_landlords, need_households, need_landlords, invest, projects, income, spending, share_work, share_works, share_merchants, share_land, pay_share, wage_bill, works_value, land_value, money, works_years, land_years, ownership_years, balance_goods, balance_goods_at, balance_goods_units, balance_income, balance_spending, oversold_share });
 use crate::joint::JointYear;
 keep!(JointYear { year, thrown, offered });
 use crate::landcells::Landform;
 keep!(Landform { fine, fw, fh, height, rock, lake_id, flow, wet, rivers, oxbows, lakes, outlets, wind, drowned, h_ref, metres, lake, shore, lake_share, rain, runoff, estuary, discharge, basin, stream, power, floodplain, marsh, wetness, slope, relief, site_kind, site, wild, climate, deposits });
-use crate::families::Member;
-keep!(Member { first, born, age, skill, alive, town, post, educated, trade, next, parent, lifespan });
 use crate::owners::OwnersYear;
 keep!(OwnersYear { year, book, div, lords_income });
 use crate::courses::Planned;
@@ -1491,18 +1499,14 @@ use crate::edits::Pin;
 keep!(Pin { idea, year, when });
 use crate::linked::Sums;
 keep!(Sums { bought, price, island_price, made, months });
-use crate::families::DecisionOption;
-keep!(DecisionOption { label, choice });
 use crate::prospect::Deposits;
 keep!(Deposits { fine, fw, fh, kinds });
-use crate::accounts::FamilyIncome;
-keep!(FamilyIncome { dividends, rents });
 use crate::accounts::Flow;
 keep!(Flow { from, to, good, qty, value, carting });
 use crate::gauges::GoodCost;
 keep!(GoodCost { good, name, value, wages, rent, rest, inputs, wear, chain_wages, chain_rent, chain_rest, lost, hand_hours });
 use crate::accounts::Money;
-keep!(Money { households, landlords, merchants, works, families, projects, fund, treasury });
+keep!(Money { households, landlords, merchants, works, projects, fund, treasury });
 use crate::landcells::Outlet;
 keep!(Outlet { cell, area_km2, flow });
 use crate::landwater::Oxbow;
@@ -1512,7 +1516,7 @@ keep!(Quantities { length, climbed, fallen, cut, banked, steepest, held, structu
 use crate::ladder::RawRung;
 keep!(RawRung { idea, ceiling, source });
 use crate::preview_meals::Reading;
-keep!(Reading { people, opening, ordered, delivered, from_brewing, eaten, hungry, short, grain, meat, milk, lost, closing });
+keep!(Reading { people, heads, opening, ordered, delivered, eaten, hungry, short, staple, dearer, lost, closing });
 use crate::gauges::TownGauge;
 keep!(TownGauge { town, work_gross, spend_work });
 use crate::university::Uni;
@@ -1527,10 +1531,10 @@ use crate::landwater::River;
 keep!(River { x, y, width, level, flow, braided, end });
 use crate::prospect::Deposit;
 keep!(Deposit { ground, floor, nodes, grade, top_m, shown });
-use crate::preview_meals::GrainMarket;
-keep!(GrainMarket { town, stock, asked, arrived, sent });
+use crate::preview_meals::StapleMarket;
+keep!(StapleMarket { town, good, stock, asked, arrived, sent });
 use crate::preview_meals::ShortMeal;
-keep!(ShortMeal { town, budget, people, opening, ordered, delivered, from_brewing, eaten });
+keep!(ShortMeal { town, group, people, opening, ordered, delivered, eaten });
 use crate::rail_course::Structure;
 keep!(Structure { kind, from, length, height });
 use crate::canals::Link;

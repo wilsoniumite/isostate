@@ -11,6 +11,8 @@ use crate::{world, Data, Timeline};
 
 #[derive(Component)]
 struct Boat {
+    /// the harbour town it sails off, and which of its boats it is
+    of: (usize, usize),
     centre: Vec2,
     radius: Vec2,
     angle: f32,
@@ -24,8 +26,23 @@ struct BoatAssets {
     mat: Handle<StandardMaterial>,
 }
 
+/// For a script's print: the year the boats were last put out for, and of those out then, how
+/// many sailed on round their loops from the year before and how many were put out afresh.
+#[derive(Resource, Default)]
+pub struct BoatsOut {
+    year: Option<usize>,
+    on: usize,
+    fresh: usize,
+}
+
+impl BoatsOut {
+    pub fn said(&self) -> String {
+        format!("boats: out for year {:?}; {} sailed on from the year before, {} were put out afresh", self.year, self.on, self.fresh)
+    }
+}
+
 pub fn plugin(app: &mut App) {
-    app.add_systems(Startup, setup).add_systems(Update, (place, sail).chain());
+    app.init_resource::<BoatsOut>().add_systems(Startup, setup).add_systems(Update, (place, sail).chain());
 }
 
 pub(crate) fn boat_mesh(lk: &Look) -> Builder {
@@ -64,8 +81,12 @@ fn setup(mut commands: Commands, look: Res<TheLook>, mut meshes: ResMut<Assets<M
     commands.insert_resource(BoatAssets { mesh, mat });
 }
 
-/// Put boats off the harbours that are towns this year.
-fn place(mut commands: Commands, tl: Res<Timeline>, data: Res<Data>, assets: Option<Res<BoatAssets>>, old: Query<Entity, With<Boat>>, mut last: Local<Option<usize>>) {
+/// Put boats off the harbours that are towns this year. A boat that was
+/// already out off its harbour sails on round its loop at the year's turn; a
+/// harbour that has grown sends out one more, and one that has shrunk or is
+/// no longer a town calls its boats in. (Until 19 December 2026 every boat was
+/// put out afresh each year, at the start of its loop.)
+fn place(mut commands: Commands, tl: Res<Timeline>, data: Res<Data>, assets: Option<Res<BoatAssets>>, mut old: Query<(Entity, &mut Boat)>, mut last: Local<Option<usize>>, mut said: ResMut<BoatsOut>) {
     let _frames = crate::frames::span(crate::frames::Sys::Traffic);
     let Some(assets) = assets else { return };
     let r = &data.r;
@@ -74,14 +95,13 @@ fn place(mut commands: Commands, tl: Res<Timeline>, data: Res<Data>, assets: Opt
         return;
     }
     *last = Some(k);
-    for e in &old {
-        commands.entity(e).despawn();
-    }
+    *said = BoatsOut { year: Some(k), on: 0, fresh: 0 };
+    let mut out: std::collections::HashMap<(usize, usize), Entity> = old.iter().map(|(e, b)| (b.of, e)).collect();
     let g = &data.g;
     let sea_at = |x: f32, z: f32| world::height_at(g, x, z) < -0.03;
     // the harbours: each town on the shore, with boats by its size, and each fishing landing at work,
     // with a boat for each crew of four of its hands
-    let mut harbours: Vec<(usize, usize, i32)> = Vec::new();
+    let mut harbours: Vec<(usize, usize, usize)> = Vec::new();
     for t in 0..r.n_towns.min(r.header.towns.len()) {
         if r.town_active[k * r.n_towns + t] == 0 {
             continue;
@@ -97,11 +117,11 @@ fn place(mut commands: Commands, tl: Res<Timeline>, data: Res<Data>, assets: Opt
             continue;
         }
         let urban = r.town_urban[k * r.n_towns + t];
-        harbours.push((node, (1.0 + (urban / 6000.0).sqrt()).floor().clamp(1.0, 4.0) as usize, t as i32));
+        harbours.push((node, (1.0 + (urban / 6000.0).sqrt()).floor().clamp(1.0, 4.0) as usize, t));
     }
     for (i, w) in r.workings.get(k).into_iter().flatten().enumerate() {
         if w.water && w.hands >= 1.0 && (w.cell as usize) < data.cen.len() {
-            harbours.push((w.cell as usize, (w.hands / 4.0).ceil().clamp(1.0, 4.0) as usize, 100_000 + i as i32));
+            harbours.push((w.cell as usize, (w.hands / 4.0).ceil().clamp(1.0, 4.0) as usize, 100_000 + i));
         }
     }
     for (node, count, t) in harbours {
@@ -134,15 +154,28 @@ fn place(mut commands: Commands, tl: Res<Timeline>, data: Res<Data>, assets: Opt
                 }
             }
             let Some((centre, radius)) = placed else { continue };
+            // out already: on round its loop from where it is
+            if let Some(e) = out.remove(&(t, i)) {
+                if let Ok((_, mut b)) = old.get_mut(e) {
+                    (b.centre, b.radius) = (centre, radius);
+                    said.on += 1;
+                    continue;
+                }
+            }
+            said.fresh += 1;
             commands.spawn((
                 Mesh3d(assets.mesh.clone()),
                 MeshMaterial3d(assets.mat.clone()),
                 Transform::from_translation(Vec3::new(centre.x, 0.0, centre.y)),
                 bevy::light::NotShadowCaster,
-                Boat { centre, radius, angle: seed * std::f32::consts::TAU, speed: 0.10 + 0.06 * seed, seed },
+                Boat { of: (t, i), centre, radius, angle: seed * std::f32::consts::TAU, speed: 0.10 + 0.06 * seed, seed },
                 crate::follow::Followable { what: crate::follow::Kind::Boat, size: 0.03 },
             ));
         }
+    }
+    // the harbours that send out fewer boats this year, or none
+    for e in out.into_values() {
+        commands.entity(e).despawn();
     }
 }
 

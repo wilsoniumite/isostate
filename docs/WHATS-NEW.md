@@ -4,15 +4,95 @@ What changed for a player in each marked version, the newest first. The game sho
 
 ## 0.7.0-dev
 
+**Crops grow where the weather suits them.** Each square sows the cereal that pays best there, from wheat to rice. Cotton, flax and hemp have fields of their own. Cotton no longer grows in a shed with no land.
+
+**Fish from the sea and the rivers.** Boats fish within a day's sail of a shore or a bank. Each landing's boats sail off its shore. Fish a water too hard and next year's catch is thinner. The fish were not consulted.
+
+**Pits no longer dig faster with steel.** A colliery's pumps and wagonways no longer improve with every ton of steel poured. Coal now costs nearer what England's pitheads charged. A settled region grows a little slower to 1900. The hewers never did see what the steelworks had to do with their picks.
+
+**Ironmasters reckon their own ore.** A colony now digs iron ore decades sooner. A pit is reckoned at what the furnaces would pay for its ore. Planet 7's colony digs in the 1750s, not the 1820s. The bloomeries had been waiting for the ore to dig itself.
+
+**Canals end in a basin.** A canal no longer ends at the town's crossroads. It ends in a basin by the last street, and pays for any houses in its way. Universities now sit against their town, and towns far off show their streets. The woods have room to become forests.
+
+**Inventions keep history's calendar.** No invention comes before history had it. After its year it comes where the region makes what it needs, once its forerunners are known. A colony can run late, but never early. Nylon no longer turns up in 1804, to the hosiers' quiet relief.
+
+**Builders expect prices to fall.** A new factory now counts on its prices falling to what its goods cost to make. It reckons the years a gap lasts, as gaps have lasted in the region. Builders still think scarce goods are a gold mine, just a smaller one.
+
+**Factories grow on their own profits.** A factory pays for its own growth out of what it earns. The town's savers put their money into new factories and young ones. The savers find this very restful.
+
+**Medicine from what the region makes.** The germ theory comes once a region has gasworks and soda glass, as Koch's stains and slides did. Antibiotics wait on the power station, and modern medicine on the vacuum tube. Most regions now see germs around 1880, as Europe did. A region without electricity still waits for penicillin, so the germs have had a good run.
+
+**Universities with quads.** A university is now a campus of quads round lawns, along its own street. It gains a quad for every 500 students. The first are stone with a gate tower, later ones brick, then concrete. Old quads stay put, so the dons can find their rooms.
+
+**Churches stay put.** A railway now bends round a churchyard instead of moving the church. Factories keep off canals, and a growing factory keeps the buildings it has. The vicar has stopped packing.
+
+**Lines buy their stone where it is.** A railway buys each material in the towns along its way that have it. It no longer waits for years on one town's empty shelf. A line opens its own track while the line it joins is still building. The navvies had suspected the quarry next door all along.
+
+**Families count the children who live.** Where children still die young, schooled parents have more of them. A settled region has three and a half children a family in 1900, as England did. It grows until 1950, then loses two people in five by 2050, not two in three. The germ theory is late, so the storks work overtime.
+
+**Locks priced as Jessop paid.** A lock now costs what a canal's builders paid for one, so canals keep to the contour. A pound holds its level through a junction and cuts through a hillock. Roads cross canals on stone bridges, and canals cross rivers on aqueducts. The trees now keep to the bank, grumbling.
+
+**Prices follow what is made and kept.** Smiths open with bloomeries, and a works short of ore keeps asking for it. Ore, clay and bricks fetch at least what it costs to bring them. A full shelf no longer raises a price: it falls until the shelf clears. The merchants now know that hoarding is not a shortage.
+
+**Canals follow the ground.** A canal winds along the hillside where cutting straight would climb. It rises by locks and ends at a wharf in town. Its builders pay for every bend and every lock. The straight canal was a surveyor's dream, and the navvies' nightmare.
+
+**Fords on the books.** A road meets a river only where the carts pay to cross it. Each ford, ferry and bridge is where the road really runs. The fords nobody paid for have been sent the bill.
+
+**Canals on the map.** Canals show in every view now, not only on Traffic. An open canal is water between two towpaths. One being dug is a line of bare clay.
+
+**Fords look like fords.** A road that fords a river stops at the bank. Its gravel and stepping stones lie under the water between. Roads used to cross small rivers on nothing at all, which impressed the carters.
+
+**Water that looks like water.** Shallow water is greyer and greener, and the sand shows through it less. A lake is pale only along its shore. The region's swimming baths have closed.
+
+**Marsh is left wild.** Fields, farmsteads and woods keep off the marsh, so its reeds and pools show. Land farmed to its last field still farms its marsh. The frogs were not consulted, but seem pleased.
+
+**Turnips are not magic.** Husbandry no longer raises the farms' corn, which an acre never gave more of. Farm machinery lifts a farm by the hours an acre it saves. Wages and the living now grow at England's pace, and hunger comes more often. The turnip growers will have to stop exaggerating.
+
+**A labourer's living, as historians count it.** The game now prices Allen's bare-bones basket: oats, beans, a little meat and butter, soap, linen, candles, fuel. A worker of 1750 earns about one family's baskets a year, where history says two to four. What the poor buy first is not to blame. A load of meat costs sixteen of grain, and the butcher has some explaining to do.
+
+**Rivers run where the planet made them.** Every river now follows the course the planet's water wore. The start page no longer offers Add bends. Games saved earlier keep their bends. The rivers were not consulted, and seem fine with it.
+
+**Region, where the game means region.** The Rules panel, a tooltip and a few warnings said island for the region. They say region now. An island in the sea is still an island.
+
+**Leaving a game stops it at once.** Back at the menu, the game no longer plays out the months it had worked ahead. It saves where it was and stops.
+
+**Carts and boats carry on into January.** A cart on a road the new year still has goes on from where it was. Boats keep sailing their loops. The horses never cared much for New Year.
+
+**Ctrl+Z in the note line.** Ctrl+Z takes back the last word typed or erased. Ctrl+Y puts it back. The arrows move the caret, as before.
+
+**The dynamo arrives.** Copper wire, the telegraph and the dynamo are found now. With them come the power station, glass, concrete and the motor car. Nine inventions had each waited for another that waited for it, like two people holding a door.
+
+**The farm works as 1750's farms did.** A farm square takes as many hands as a real one did. A hand grows what a farmer of 1750 grew, and machines raise it. A month's wage buys about nine rations of grain, near history's eight. The ploughmen of 1850 have been sent back to wait their turn.
+
+**The graph draws more lines.** Market areas, town growth, residents, deposits and traffic now draw a line on the graph. Compare shows the older year's town discs on its side of the line. What's new shows its count again, having missed its own news for a day.
+
+**The great families have left.** No game began with them, and now they are gone for good. The map's Great families' land view went with them. Every works is held by the people who paid for it. The families left no forwarding address, and took their double fences.
+
+**What a thing costs to make.** Each year the game works out what each good costs each town to make, or to bring in. It splits that into hours of work, ground, waiting and carriage. A good's card shows it as Cost, and two maps show how far the price sits from it. In 1800 machinery sells for over thirty times what it costs to make, and no millwright has noticed.
+
+**Who earns.** Wives, daughters and children of ten work now, each at their own pay. A woman earns half a man's year, a child a quarter. Workers live on their pay, and the profits of works and shops go to the owners. Workers no longer find dividends in their pockets, and were never sure where those came from.
+
+**One budget for every need.** Each town has two groups now: workers on wages, owners on rent and dividends. Each spends its next shilling where it helps most, bread first and meat as money allows. When the bread runs out, its money stays in the purse for next month. A bad harvest takes the meat off the table before the bread, as any cook knows.
+
+**Grounds before you choose.** Under the planet's map, Grounds names which of six key grounds a region lacks. The globe says it too. Planet 7's start has all six. Nobody can say the planet didn't warn them.
+
+**Migration you can read.** Each pair of towns shows one arc, who left minus who came back. Only the largest are drawn. Each town wears a ring, green where it gained and rust where it lost. The map no longer looks like a plate of spaghetti.
+
+**One card while a planet is made.** The Loading alone says how far the planet has come. The planet's own title card no longer says it twice.
+
+**Two years, one map.** Compare puts a line across the map with an older year's colours on its left. Drag it to see what changed. The Sheet lays twelve years side by side; click one to go there.
+
+**Arrows to far towns.** An arc to a town off the screen ends in an arrow with its name. Clicking a firm's mark opens its page. Nobody has to wonder where Bramheath went.
+
+**Migration on the map.** Arcs show who moved from town to town each year, wide where they left. Settlers' arcs come in from the sea to the harbour they landed at. A new colony looks like a very popular ferry.
+
+**A good's routes.** The map draws the ways a good went by in a year. It leaves its fields and pits for market, then goes on from town to town. Marks move along them the way it went. Grain runs into Melbeck down every lane, and the carters finally get some credit.
+
 **Trade drawn from seller to buyer.** A good's trade between towns shows as arcs, wide at the seller and narrow at the buyer. Coal leaves the cheap west for the east, where it costs more. Works and pits show as small squares in their goods' colours.
 
 **Every number goes to the map.** A town's page, a square's and a good's card show a small Map mark by each figure. A click paints that figure over the whole region. People per km² and output per head are new. The map finally answers the question every town asks: am I the only one?
 
 **The map plays its years.** Shift and a click on the timeline holds a year. The colours then show what changed since, as a rate a year or in pounds. Drag along the graph to choose years, and Play shows them, up to ten a second. A century and a half takes fifteen seconds, less than a kettle.
-
-**Crops grow where the weather suits them.** Each square sows the cereal that pays best there, from wheat to rice. Cotton, flax and hemp have fields of their own. Cotton no longer grows in a shed with no land.
-
-**Fish from the sea and the rivers.** Boats fish within a day's sail of a shore or a bank. Each landing's boats sail off its shore. Fish a water too hard and next year's catch is thinner. The fish were not consulted.
 
 **Maps in layers, graphs on the timeline.** The map's column stacks views: price in colour, reach as contours, towns as discs. Each layer has its own weight, so the price of grain shows through the traffic. A strip over the timeline graphs a place, four pins or a drawn area against the region. The borders no longer pretend to be roads.
 

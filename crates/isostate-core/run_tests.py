@@ -63,8 +63,7 @@ QUICK_SKIPS = [
     'accounts::a_run_of_one_year_and_towns_not_yet_founded',
     'accounts::a_town_and_a_works_can_be_asked_for',
     'accounts::a_viewer_that_takes_the_months_as_they_come_is_told_the_years_figures',
-    'accounts::a_works_founded_at_the_years_end_is_in_that_years_books',
-    'accounts::the_books_agree_with_the_observer_and_the_families',
+    'accounts::every_works_standing_at_the_years_end_has_its_row_in_that_years_books',
     'accounts::the_books_are_ready_for_the_island_made_by_water',
     'accounts::the_books_are_the_same_books_however_the_game_was_reached',
     'accounts::the_books_balance_under_the_game',
@@ -73,7 +72,6 @@ QUICK_SKIPS = [
     'accounts::the_books_follow_what_a_player_does_between_years',
     'accounts::the_books_keep_up_with_the_mines_and_the_canals',
     'accounts::the_books_repeat_and_go_into_the_run_file_and_the_live_view',
-
 
     # births: islands played to 1790, 1880 and 1950 (4 December 2026)
     'births::births_are_the_formula_in_every_town_of_a_year_on_the_settled_island',
@@ -84,7 +82,7 @@ QUICK_SKIPS = [
     'canals::a_canal_is_surveyed_then_dug_then_copied',
     'canals::boats_carry_what_goes_far_and_the_railway_takes_it',
     'canals::canals_conserve_money_and_runs_are_deterministic',
-    'canals::in_company_with_six_families_canals_are_dug_and_money_is_conserved',
+    'canals::in_company_canals_are_dug_and_money_is_conserved',
     'canals::navvies_are_taken_on_and_let_go_by_degrees',
     'canals::switched_off_nothing_is_kept_or_recorded',
     'canals::the_links_are_the_network',
@@ -108,7 +106,7 @@ QUICK_SKIPS = [
     'chronicle::a_founding_redraws_only_the_districts_it_was_cut_from',
     'chronicle::a_live_games_marks_end_where_the_recorded_run_puts_them',
     'chronicle::a_run_from_1755_tells_its_decades_by_the_calendar',
-    'chronicle::a_run_without_families_has_its_history_too',
+    'chronicle::a_run_to_1900_has_its_history_too',
     'chronicle::a_works_ordered_by_hand_is_told_as_it_was',
     'chronicle::every_observer_item_says_why',
     'chronicle::every_town_has_its_milestones',
@@ -125,7 +123,6 @@ QUICK_SKIPS = [
 
     # edits
     'edits::a_failed_harvest_by_hand_is_that_years_harvest_and_draws_nothing',
-    'edits::a_familys_order_with_an_edit_waiting_is_tried_as_before',
     'edits::a_list_with_a_works_by_hand_is_played_before_january_and_refused_after',
     'edits::a_new_edit_refused_leaves_no_trace',
     'edits::a_refused_edit_leaves_no_trace',
@@ -151,25 +148,15 @@ QUICK_SKIPS = [
     'entry_sparse::the_sparse_weighing_chooses_what_the_full_one_does_landfall',
     'entry_sparse::the_sparse_weighing_chooses_what_the_full_one_does_settled',
 
-    # families
-    'families::a_passive_family_trains_its_children_in_different_trades',
-    'families::ai_families_play_by_the_same_rules',
-    'families::families_conserve_money_and_runs_are_deterministic',
-    'families::the_first_decision_waits_for_the_player',
-
-
     # gauges
     'gauges::runs_identical_with_the_gauges_on_and_off',
     'gauges::the_gauges_go_into_the_run_file_the_facts_and_the_live_view',
     'gauges::the_reckoning_adds_up',
     'gauges::without_the_books_the_gauges_do_nothing',
 
-
     # golden_game: the settled island, and landfall (one town in a corner)
     'seed_7_under_the_games_rules_is_unchanged',
     'landfall_seed_7_under_the_games_rules_is_unchanged',
-
-
 
     # hands
     'hands::a_town_short_of_hands_shares_out_the_hands_it_has',
@@ -183,7 +170,6 @@ QUICK_SKIPS = [
     'harvest::harvests_are_recorded_and_the_news_is_sparse',
     'harvest::money_is_conserved_and_runs_repeat_with_harvests_on',
     'harvest::no_weather_and_the_ports_prices_tell_no_dearth',
-    'harvest::with_families_money_holds_and_land_is_priced_on_an_average_year',
 
     # inspect
     'inspect::a_towns_ideas_are_every_idea_in_one_of_three_states_and_one_found_by_hand_is_known_there',
@@ -299,7 +285,6 @@ QUICK_SKIPS = [
     # save
     'save::a_decision_answered_late_in_the_year_takes_the_place_of_its_default',
     'save::a_game_to_2050_saved_after_1900_loads_again_to_the_same_island',
-    'save::a_game_with_as_many_families_as_there_are_names_starts_and_plays',
     'save::a_games_last_year_is_kept_in_its_save_and_checked',
     'save::a_month_at_a_time_is_the_same_game_as_a_year_at_a_time',
     'save::a_save_made_at_a_turn_before_its_orders_are_carried_out_keeps_them',
@@ -378,13 +363,11 @@ QUICK_SKIPS = [
     'woods::with_the_rule_off_it_is_never_sought_and_the_island_is_the_island_without_it',
 
     # works
-    'works::a_family_extends_the_works_it_has',
     'works::a_works_pays_for_its_order_before_its_owners',
     'works::the_life_cycle_conserves_money_and_is_deterministic',
     'works::the_works_of_1749_stand_on_cells_of_their_own',
     'works::works_grow_where_they_stand',
 ]
-
 
 def main(argv):
     release, profile_name, quick, slowest, timeout, passed_on = False, None, False, 0, 1800.0, []
@@ -525,7 +508,6 @@ def main(argv):
             os.remove(os.path.join(logs, f))
         os.rmdir(logs)
     return 1 if failed else 0
-
 
 if __name__ == "__main__":
     sys.exit(main(sys.argv[1:]))

@@ -4,7 +4,7 @@
 #![allow(non_snake_case)]
 
 use isostate_core::content::method_index;
-use isostate_core::families::Group;
+use isostate_core::trades::Trade;
 use isostate_core::content::DEFAULT_CONTENT_TOML;
 use isostate_core::tree;
 use isostate_core::test_params;
@@ -52,8 +52,8 @@ fn the_overlay_at_stage_six_parses_and_every_name_resolves() {
     assert_eq!(six.m_in[(st, six.gi("coal"))], 1.1);
     assert_eq!((six.m_heat[st], six.m_labor[st]), (0.0, 0.1));
     assert!(six.m_in[(ew, six.gi("steel"))] == 0.25 && six.m_in[(ew, six.gi("chemicals"))] == 0.1 && six.m_in[(ew, six.gi("glass"))] == 0.05);
-    assert_eq!(Group::of_method(&six, st), Some(Group::CoalMining));
-    assert_eq!(Group::of_method(&six, ew), Some(Group::Engineering));
+    assert_eq!(Trade::of_method(&six, st), Some(Trade::CoalMining));
+    assert_eq!(Trade::of_method(&six, ew), Some(Trade::Engineering));
     assert_eq!(six.tasks.method[st], [0.30, 0.50, 0.05, 0.15, 0.0]);
     assert_eq!(six.tasks.method[ew], [0.15, 0.55, 0.05, 0.25, 0.0]);
     for m in [st, ew] {

@@ -24,7 +24,7 @@
 //! times runs exactly as one that is never asked.
 
 use crate::edits::{self, Edit, Idea, PinWhen};
-use crate::families;
+use crate::trades::Trade;
 use crate::inspect::{and_list, lower, Learnt, KNOWS};
 use crate::sim::Sim;
 use crate::util::fmt_pct;
@@ -203,7 +203,7 @@ pub fn island_ideas(sim: &Sim, learnt: Option<&Learnt>) -> IslandIdeas {
         None => String::new(),
     };
     let history = |target: Option<i64>| target.map_or("The data gives it no year in our own history.".to_string(), |y| format!("Our own history had it in {y}."));
-    let mut tree: Vec<(Option<families::Group>, usize, IdeaRow)> = Vec::new();
+    let mut tree: Vec<(Option<Trade>, usize, IdeaRow)> = Vec::new();
     for k in 0..C.NT {
         let method = k < C.M;
         let kind = if method { "method" } else { "technique" };
@@ -242,7 +242,7 @@ pub fn island_ideas(sim: &Sim, learnt: Option<&Learnt>) -> IslandIdeas {
         // what it is and what it opens
         let opens = if method {
             let good = lower(&C.good_label[C.method_out[k]]);
-            let trade = families::Group::of_method(C, k).map_or(String::new(), |g| format!(", in {}", lower(g.label())));
+            let trade = Trade::of_method(C, k).map_or(String::new(), |g| format!(", in {}", lower(g.label())));
             let n = (0..st.F_count).filter(|&f| st.f_alive[f] && st.method(f) == k).count();
             let stand = match n {
                 0 => "none stands in the region now".to_string(),
@@ -273,16 +273,22 @@ pub fn island_ideas(sim: &Sim, learnt: Option<&Learnt>) -> IslandIdeas {
             (None, _) => {
                 said.push("Not yet found anywhere in the region.".to_string());
                 waits = crate::inspect::tree_waits(sim, k);
-                // the rule's own chance, as `tech::discovery` reckons it: a draw a year at
-                // rate p^4 / (1 + p^4), p the least of made over needed, which only rises as
-                // the island makes more; so the mean wait at today's chance is the longest
-                // the mean wait can be, and the year it gives is the latest it is likely by
+                // the rule's own chance, as `tech::discovery` reckons it: under
+                // `tree.causes` a draw a year at `discovery_rate` once the idea is
+                // `ready`; otherwise at rate p^4 / (1 + p^4), p the least of made over
+                // needed, which only rises as the island makes more; so the mean wait
+                // at today's chance is the longest the mean wait can be, and the year
+                // it gives is the latest it is likely by
                 let req: Vec<usize> = (0..C.G).filter(|&g| st.disc_X0[(k, g)] > 0.0).collect();
                 let sought = crate::woods::sought(C, P, k) && (!crate::tasks::idea_of_use(C, k) || crate::tasks::idea_sought(C, k)) && (!crate::care::is_idea(C, k) || crate::care::sought(P));
-                let after = crate::tech::sought_from(C, k);
-                if pin.is_none() && sought && now >= after && !req.is_empty() {
-                    let p = req.iter().map(|&g| crate::tech::made_for(st, C, k, g) / st.disc_X0[(k, g)]).fold(f64::INFINITY, f64::min).max(0.0);
-                    let hz = crate::tech::chance(P, p);
+                let after = crate::tech::sought_from(C, P, k);
+                if pin.is_none() && sought && now >= after && (C.causes || !req.is_empty()) {
+                    let p: f64 = if C.causes {
+                        if crate::tech::ready(st, C, P, k, now) { 1.0 } else { 0.0 }
+                    } else {
+                        req.iter().map(|&g| crate::tech::made_for(st, C, k, g) / st.disc_X0[(k, g)]).fold(f64::INFINITY, f64::min).max(0.0)
+                    };
+                    let hz: f64 = crate::tech::chance(P, p);
                     if hz >= 0.02 {
                         let wait = (1.0 / hz).round() as i64;
                         let by_year = now - 1 + wait.max(1);
@@ -344,21 +350,21 @@ pub fn island_ideas(sim: &Sim, learnt: Option<&Learnt>) -> IslandIdeas {
             drag,
             ladder: Vec::new(),
         };
-        tree.push((if method { families::Group::of_method(C, k) } else { None }, k, row));
+        tree.push((if method { Trade::of_method(C, k) } else { None }, k, row));
     }
     // each group in the atlas's order: history's year, then the year found, then the data's
     let order = |mut v: Vec<(usize, IdeaRow)>| -> Vec<IdeaRow> {
         v.sort_by_key(|(k, r)| (r.target.or(r.found).unwrap_or(end + 1), *k));
         v.into_iter().map(|(_, r)| r).collect()
     };
-    let take = |keep: &dyn Fn(Option<families::Group>, usize) -> bool| tree.iter().filter(|x| keep(x.0, x.1)).map(|x| (x.1, x.2.clone())).collect::<Vec<_>>();
+    let take = |keep: &dyn Fn(Option<Trade>, usize) -> bool| tree.iter().filter(|x| keep(x.0, x.1)).map(|x| (x.1, x.2.clone())).collect::<Vec<_>>();
     let mut groups = Vec::new();
     let mut push = |name: &str, rows: Vec<IdeaRow>| {
         if !rows.is_empty() {
             groups.push(IdeaGroup { name: name.to_string(), rows });
         }
     };
-    for g in families::Group::ALL {
+    for g in Trade::ALL {
         push(g.label(), order(take(&|grp, k| k < C.M && grp == Some(g))));
     }
     push("Other works", order(take(&|grp, k| k < C.M && grp.is_none())));

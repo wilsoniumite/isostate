@@ -341,18 +341,33 @@ impl Seen {
     }
 }
 
-/// How many entries, from the top, are new: those above the one last shown;
-/// if it is no longer there, those of a later day; and if none was ever
-/// shown, those of the last seven days (`today` and the six before, from
-/// `week_start`).
-pub fn new_count(entries: &[Entry], seen: Option<&Seen>, week_start: &str) -> usize {
+/// How many of the devlog's entries, from the top, are new: those above the
+/// one last shown; if it is no longer there, those of a later day; and if none
+/// was ever shown, none of them: a player's first game is told what the
+/// version changed (`count`), not a week of the log.
+pub fn new_count(entries: &[Entry], seen: Option<&Seen>) -> usize {
     match seen {
         Some(s) => match entries.iter().position(|e| e.day == s.day && e.title == s.title) {
             Some(i) => i,
             None => entries.iter().take_while(|e| e.day.as_str() > s.day.as_str()).count(),
         },
-        None => entries.iter().take_while(|e| e.day.as_str() >= week_start).count(),
+        None => 0,
     }
+}
+
+/// The figure on the chip and on the start page's button: the newest
+/// version's points where nothing was ever shown, else the devlog's new entries.
+pub fn count(new: usize, first: bool, version_points: usize) -> usize {
+    if first {
+        version_points
+    } else {
+        new
+    }
+}
+
+/// How many points the newest version's part of the player's page has.
+fn version_points() -> usize {
+    versions(VERSIONS_MD).first().map_or(0, |v| v.points.len())
 }
 
 /// What the reading thread hands over.
@@ -375,8 +390,10 @@ pub struct WhatsNew {
     /// the devlog has been read (or found missing)
     pub ready: bool,
     pub entries: Vec<Entry>,
-    /// how many from the top are new
+    /// how many of the devlog's entries from the top are new
     pub new: usize,
+    /// the figure on the chip and the start page's button (`count`)
+    pub count: usize,
     pub from: Option<Result<PathBuf, String>>,
     /// the card has been opened in this game, so the chip has gone
     pub looked: bool,
@@ -428,7 +445,21 @@ struct OlderRow;
 struct ShowOlder;
 
 pub fn plugin(app: &mut App) {
-    app.init_resource::<WhatsNew>().add_systems(Startup, begin).add_systems(PostStartup, spawn_card).add_systems(Update, (arrive, clicks, older, open_entries, lay_rows, draw).chain());
+    app.init_resource::<WhatsNew>().add_systems(Startup, begin).add_systems(PostStartup, spawn_card).add_systems(Update, (arrive, clicks, older, open_entries, lay_rows, draw, chip_shown).chain());
+}
+
+/// The chip at the map's top left is shown in a game while something is new and the card has not
+/// been opened, and nowhere else: not on the start page, which has a button of its own, nor in the
+/// showcase. Until 18 December 2026 it was shown once, when the devlog had been read, and the start
+/// page hid it while it stood; a game begun from the page, the devlog long read, never had it.
+fn chip_shown(wn: Res<WhatsNew>, program: Option<Res<State<crate::program::Program>>>, showcase: Option<Res<crate::showcase::stage::Showcase>>, mut chip: Query<&mut Visibility, With<StartChip>>) {
+    // (a program with no states, as a test's, is a game)
+    let playing = program.is_none_or(|p| *p.get() == crate::program::Program::Playing);
+    let shown = playing && showcase.is_none() && wn.ready && wn.count > 0 && !wn.looked;
+    let want = if shown { Visibility::Inherited } else { Visibility::Hidden };
+    for mut v in &mut chip {
+        v.set_if_neq(want);
+    }
 }
 
 /// Start reading the devlog on a thread of its own.
@@ -441,22 +472,20 @@ fn begin(mut commands: Commands, about: Option<Res<crate::note::About>>, attende
     wn.seen_at = seen_at.clone().filter(|_| attended.is_none_or(|a| a.0));
     let slot = Arc::new(Mutex::new(None));
     commands.insert_resource(Reading(slot.clone()));
-    let now = crate::saves::now();
-    let today = crate::note::day_and_time(now).0;
-    let week_start = crate::note::day_and_time(now.saturating_sub(6 * 86_400)).0;
     std::thread::spawn(move || {
         let t = std::time::Instant::now();
         let from = find_doc("DEVLOG.md").ok_or_else(|| "docs/DEVLOG.md is not beside the game here (it is looked for from the folder the game was started in, and beside the program)".to_string());
+        // (the path and the reason go to the console; the card says it plainly)
         let entries = match &from {
             Ok(p) => std::fs::read_to_string(p).map(|md| read(&md)).unwrap_or_default(),
             Err(_) => Vec::new(),
         };
         let seen = seen_at.as_ref().and_then(|p| std::fs::read_to_string(p).ok()).and_then(|t| Seen::from_text(&t));
-        let new = new_count(&entries, seen.as_ref(), &week_start);
+        let new = new_count(&entries, seen.as_ref());
         let took = t.elapsed().as_secs_f64() * 1000.0;
         let since = match &seen {
             Some(s) => format!("since \"{}\" of {}", s.title, s.day),
-            None => format!("of the seven days to {today}, as nothing has been shown before"),
+            None => "of the log, as nothing has been shown before: the newest version's points are what is new".to_string(),
         };
         match &from {
             Ok(p) => println!("what's new: {} entries read from {} in {took:.1} ms on a thread of their own; {new} new {since}", entries.len(), p.display()),
@@ -486,7 +515,7 @@ fn spawn_card(mut commands: Commands, font: Res<UiFont>) {
                         row.spawn(ui::text(f, "What's new", 22.0, INK));
                         ui::small_button(row, f, "Close", CloseCard);
                     });
-                    c.spawn((ui::text(f, "Reading docs/DEVLOG.md...", 13.0, MUTED), CardHead));
+                    c.spawn((ui::text(f, "What changed in this version, then the log day by day.", 13.0, MUTED), CardHead));
                     ui::scroll_list(c, card, Node { flex_grow: 1.0, flex_shrink: 1.0, ..default() }, Node { flex_grow: 1.0, row_gap: Val::Px(2.0), padding: UiRect::right(Val::Px(ui::THUMB_ROOM)), ..default() }, CardBody, |list| version_rows(list, f));
                 });
         });
@@ -530,39 +559,36 @@ fn version_rows(list: &mut bevy::ecs::hierarchy::ChildSpawnerCommands, f: &Handl
 }
 
 /// Take what the thread read, once it has.
-fn arrive(reading: Option<Res<Reading>>, mut wn: ResMut<WhatsNew>, mut head: Query<&mut Text, With<CardHead>>, mut count: Query<&mut Text, (With<StartCount>, Without<CardHead>)>, mut chip: Query<&mut Visibility, With<StartChip>>) {
+fn arrive(reading: Option<Res<Reading>>, mut wn: ResMut<WhatsNew>, mut head: Query<&mut Text, With<CardHead>>, mut count: Query<&mut Text, (With<StartCount>, Without<CardHead>)>) {
     if wn.ready {
         return;
     }
     let Some(ready) = reading.and_then(|r| r.0.lock().ok().and_then(|mut s| s.take())) else { return };
     wn.ready = true;
     wn.new = ready.new;
-    let said = match &ready.from {
-        Ok(_) => {
-            let since = if ready.first { "in the last seven days, as nothing has been shown here before" } else { "since you last looked" };
-            let new = match ready.new {
-                0 => format!("Nothing is new {since}."),
-                1 => format!("One is new {since}, marked so."),
-                n => format!("{n} are new {since}, marked so."),
-            };
-            format!("{} entries of docs/DEVLOG.md as it stood when the game began, the newest first. {new} A click on an entry opens it whole.", ready.entries.len())
-        }
-        Err(why) => format!("{why}, so there is nothing to show."),
-    };
+    wn.count = self::count(ready.new, ready.first, version_points());
+    let said = header(ready.from.is_ok(), ready.first, ready.new);
     for mut t in &mut head {
         t.0 = said.clone();
     }
     for mut t in &mut count {
-        t.0 = ready.new.to_string();
-    }
-    if ready.new > 0 && !wn.looked {
-        for mut v in &mut chip {
-            *v = Visibility::Inherited;
-        }
+        t.0 = wn.count.to_string();
     }
     wn.page = ready.new.max(FIRST_ROWS).min(ready.entries.len());
     wn.entries = ready.entries;
     wn.from = Some(ready.from);
+}
+
+/// The card's line under its title, in the player's words: what the version
+/// changed on a first game, then what is new since the card was last opened.
+pub fn header(read: bool, first: bool, new: usize) -> String {
+    match (read, first, new) {
+        (false, _, _) => "What changed in this version. The log day by day is not with this copy of the game.".to_string(),
+        (true, true, _) => "What changed in this version, then the log day by day. A click on an entry opens it.".to_string(),
+        (true, false, 0) => "Nothing new since you last looked. A click on an entry opens it.".to_string(),
+        (true, false, 1) => "One entry is new since you last looked, marked so. A click on an entry opens it.".to_string(),
+        (true, false, n) => format!("{n} entries are new since you last looked, marked so. A click on an entry opens it."),
+    }
 }
 
 /// Show older lists the next entries, laid a few a frame as the first were.
@@ -788,14 +814,27 @@ mod tests {
         let es = read(MD);
         let seen = Seen::of(&es[2]);
         assert_eq!(Seen::from_text(&seen.text()), Some(seen.clone()));
-        assert_eq!(new_count(&es, Some(&seen), "2026-11-20"), 2);
+        assert_eq!(new_count(&es, Some(&seen)), 2);
         // the newest shown: nothing is new
-        assert_eq!(new_count(&es, Some(&Seen::of(&es[0])), "2026-11-20"), 0);
+        assert_eq!(new_count(&es, Some(&Seen::of(&es[0]))), 0);
         // an entry shown that is no longer there: those of a later day
-        assert_eq!(new_count(&es, Some(&Seen { day: "2026-11-10".into(), title: "Gone".into() }), "2026-11-20"), 2);
-        // the first time: the last seven days
-        assert_eq!(new_count(&es, None, "2026-11-20"), 2);
-        assert_eq!(new_count(&es, None, "2026-11-04"), 5);
+        assert_eq!(new_count(&es, Some(&Seen { day: "2026-11-10".into(), title: "Gone".into() })), 2);
+        // the first time: no entry of the log is new, and the chip counts the newest version's points
+        assert_eq!(new_count(&es, None), 0);
+        assert_eq!((count(0, true, 4), count(2, false, 4), count(0, false, 4)), (4, 2, 0));
+        let points = versions(VERSIONS_MD)[0].points.len();
+        assert!(points > 0 && version_points() == points);
+        // the card's line names no file and keeps to the words' rules
+        for h in [header(true, true, 0), header(true, false, 0), header(true, false, 1), header(true, false, 12), header(false, true, 0)] {
+            assert!(!h.contains(".md") && !h.contains('/'), "{h}");
+            for s in sentences(&h) {
+                assert!(s.split_whitespace().count() <= 18, "{s}");
+            }
+            let lower = format!(" {} ", h.to_lowercase().replace(['.', ','], " "));
+            for w in crate::words::KEPT_OUT {
+                assert!(!lower.contains(&format!(" {w} ")), "{h} says {w}");
+            }
+        }
     }
 
     /// The real devlog, as it stands in the checkout: every dated section gives

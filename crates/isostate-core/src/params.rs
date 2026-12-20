@@ -84,8 +84,7 @@
 //! its own switch, and its names fixed when the island is made ([`Rule`]).
 //!
 //! The sweep can then set `--set canals.enabled=false` or `--set canals.cost=0.2,0.3,0.4`
-//! with no further wiring. The family fields below predate this convention and stay
-//! as they are.
+//! with no further wiring.
 
 use serde::{Deserialize, Serialize};
 
@@ -180,10 +179,11 @@ pub struct Params {
     pub pump_boost: f64,
     pub wagon_input: f64,
     pub wagon_boost: f64,
-    pub husbandry_boost: f64,
     pub farm_mach_boost: f64,
     pub farm_mach_input: f64,
     // land market
+    pub land_theta: f64,
+    pub land_adjust: f64,
     pub land_fixed_cost: f64,
     pub expect_rate: f64,
     // forests
@@ -205,62 +205,15 @@ pub struct Params {
     // detectors
     pub crossing_lo: f64,
     pub crossing_hi: f64,
-    // families. Each is written to params.json only when it
-    // differs from its default.
-    /// Number of families, the player's (index 0) included; 0 turns families off.
-    #[serde(skip_serializing_if = "is_zero")]
-    pub n_families: usize,
-    /// Cut in inputs, heat and labor per unit of a family's works in a group managed by a member of skill 1.
-    #[serde(skip_serializing_if = "is_default_bonus")]
-    pub family_bonus: f64,
-    /// Share of last month's dividends and rents a family spends.
-    #[serde(skip_serializing_if = "is_default_cons_income")]
-    pub family_cons_income: f64,
-    /// Share of its cash a family spends each month (land and works are not drawn on).
-    #[serde(skip_serializing_if = "is_default_cons_wealth")]
-    pub family_cons_wealth: f64,
-    /// Land sells at this many years of its rent.
+    /// Land sells at this many years of its rent (the books' value of the land).
     #[serde(skip_serializing_if = "is_default_years_purchase")]
     pub years_purchase: f64,
-    /// Rent counted for the price of land is at least this many town wages a month.
-    #[serde(skip_serializing_if = "is_default_rent_floor")]
-    pub land_rent_floor: f64,
-    /// Each AI family starts with this share of all rent (landed) or of all works' capital (industrial).
-    #[serde(skip_serializing_if = "is_default_start_share")]
-    pub family_start_share: f64,
-    /// Each family starts with this share of the money stock in cash.
-    #[serde(skip_serializing_if = "is_default_start_cash")]
-    pub family_start_cash: f64,
-    /// Growing branches keep this many months of the family's spending back as a cash reserve.
-    #[serde(skip_serializing_if = "is_default_reserve")]
-    pub family_reserve_months: f64,
-    /// AI families build only where the works' output is at most this share of the town's demand...
-    #[serde(skip_serializing_if = "is_default_max_share")]
-    pub family_max_share: f64,
-    /// ...and the good's price is at most this many times its base price.
-    #[serde(skip_serializing_if = "is_default_max_price_ratio")]
-    pub family_max_price_ratio: f64,
-    /// The head's bonus at the seat, at skill 1 (a manager's is `family_bonus`).
-    #[serde(skip_serializing_if = "is_default_seat_bonus")]
-    pub family_seat_bonus: f64,
-    /// Yearly chance that an adult of 22 to 42 has a child.
-    #[serde(skip_serializing_if = "is_default_birth_rate")]
-    pub family_birth_rate: f64,
-    /// Share of a family works' profit a hired manager takes when no branch runs it.
-    #[serde(skip_serializing_if = "is_default_absentee_cut")]
-    pub absentee_cut: f64,
-    /// Skill gained at university.
-    #[serde(skip_serializing_if = "is_default_university_gain")]
-    pub university_gain: f64,
     /// Last simulated year; `None` means the content's end year (1900 in `data/content.toml`).
     #[serde(skip_serializing_if = "Option::is_none")]
     pub end_year: Option<i64>,
     /// Merchants who mark prices with the stock they hold (see docs/rules/prices.md).
     #[serde(default, skip_serializing_if = "is_default")]
     pub prices: crate::prices::PriceParams,
-    /// An Engel curve in what households buy (see docs/rules/engel.md).
-    #[serde(default, skip_serializing_if = "is_default")]
-    pub engel: crate::engel::EngelParams,
     /// Machines bought where they pay, that improve, and steel that matters
     /// (see docs/rules/machines.md).
     #[serde(default, skip_serializing_if = "is_default")]
@@ -314,6 +267,11 @@ pub struct Params {
     /// books and not at the end, since it belongs with them.)
     #[serde(default, skip_serializing_if = "is_default")]
     pub gauges: crate::gauges::GaugesParams,
+    /// What each good costs to make or bring in each town, reckoned once a
+    /// year in hours, ground, waiting and carriage (see
+    /// docs/rules/reckoning.md). An observer, and it needs the books.
+    #[serde(default, skip_serializing_if = "is_default")]
+    pub reckoning: crate::reckoning::ReckoningParams,
     /// New money issued on the island's true total, at the rate it has had
     /// (see docs/rules/money.md).
     #[serde(default, skip_serializing_if = "is_default")]
@@ -462,10 +420,7 @@ impl Rule for Params {
         "T_max",
         "F_max",
         "warmup_years",
-        "n_families",
         "end_year",
-        "family_start_share",
-        "family_start_cash",
     ]);
 }
 
@@ -544,7 +499,6 @@ fn written_default<T: Default + Serialize>() -> serde_json::Value {
 /// written only in its own struct.
 pub const RULES: &[RuleSaid] = &[
     said::<crate::prices::PriceParams>("prices"),
-    said::<crate::engel::EngelParams>("engel"),
     said::<crate::machines::MachineParams>("machines"),
     said::<crate::harvest::HarvestParams>("harvest"),
     said::<crate::chronicle::ChronicleParams>("chronicle"),
@@ -559,6 +513,7 @@ pub const RULES: &[RuleSaid] = &[
     said::<crate::tree::TreeParams>("tree"),
     said::<crate::accounts::AccountsParams>("accounts"),
     said::<crate::gauges::GaugesParams>("gauges"),
+    said::<crate::reckoning::ReckoningParams>("reckoning"),
     said::<crate::money::MoneyParams>("money"),
     said::<crate::longrun::LongrunParams>("longrun"),
     said::<crate::tasks::TasksParams>("tasks"),
@@ -608,20 +563,7 @@ pub fn switches() -> Vec<String> {
     RULES.iter().filter_map(|r| own_switch(r.name)).collect()
 }
 
-const FAMILY_BONUS: f64 = 0.08;
-const FAMILY_CONS_INCOME: f64 = 0.7;
-const FAMILY_CONS_WEALTH: f64 = 0.01;
 const YEARS_PURCHASE: f64 = 25.0;
-const LAND_RENT_FLOOR: f64 = 0.5;
-const FAMILY_START_SHARE: f64 = 0.03;
-const FAMILY_START_CASH: f64 = 0.004;
-const FAMILY_RESERVE_MONTHS: f64 = 3.0;
-const FAMILY_MAX_SHARE: f64 = 0.25;
-const FAMILY_MAX_PRICE_RATIO: f64 = 3.0;
-const FAMILY_SEAT_BONUS: f64 = 0.12;
-const FAMILY_BIRTH_RATE: f64 = 0.15;
-const ABSENTEE_CUT: f64 = 0.2;
-const UNIVERSITY_GAIN: f64 = 0.25;
 
 /// For `skip_serializing_if` on a mechanism's field: true while it is switched
 /// off, so `params.json` does not mention a rule that is off.
@@ -629,50 +571,8 @@ pub(crate) fn is_default<T: Default + PartialEq>(v: &T) -> bool {
     *v == T::default()
 }
 
-fn is_zero(v: &usize) -> bool {
-    *v == 0
-}
-fn is_default_bonus(v: &f64) -> bool {
-    *v == FAMILY_BONUS
-}
-fn is_default_cons_income(v: &f64) -> bool {
-    *v == FAMILY_CONS_INCOME
-}
-fn is_default_cons_wealth(v: &f64) -> bool {
-    *v == FAMILY_CONS_WEALTH
-}
 fn is_default_years_purchase(v: &f64) -> bool {
     *v == YEARS_PURCHASE
-}
-fn is_default_rent_floor(v: &f64) -> bool {
-    *v == LAND_RENT_FLOOR
-}
-fn is_default_start_share(v: &f64) -> bool {
-    *v == FAMILY_START_SHARE
-}
-fn is_default_start_cash(v: &f64) -> bool {
-    *v == FAMILY_START_CASH
-}
-fn is_default_reserve(v: &f64) -> bool {
-    *v == FAMILY_RESERVE_MONTHS
-}
-fn is_default_max_share(v: &f64) -> bool {
-    *v == FAMILY_MAX_SHARE
-}
-fn is_default_max_price_ratio(v: &f64) -> bool {
-    *v == FAMILY_MAX_PRICE_RATIO
-}
-fn is_default_seat_bonus(v: &f64) -> bool {
-    *v == FAMILY_SEAT_BONUS
-}
-fn is_default_birth_rate(v: &f64) -> bool {
-    *v == FAMILY_BIRTH_RATE
-}
-fn is_default_absentee_cut(v: &f64) -> bool {
-    *v == ABSENTEE_CUT
-}
-fn is_default_university_gain(v: &f64) -> bool {
-    *v == UNIVERSITY_GAIN
 }
 
 /// THE TESTS' LAND: the game's rules on the small content (`test_params`)
@@ -723,8 +623,7 @@ pub fn test_land_on(P: &mut Params) {
 }
 
 /// The rules the game is played under: every rule of the game with its
-/// numbers. Families are not set here: how many there are is the caller's
-/// choice (`n_families`, 0 by default). The rules that are off (`commons`,
+/// numbers. The rules that are off (`commons`,
 /// `carriage`, and the start's own, `frontier` and `immigration`,
 /// which landfall turns on: docs/rules/landfall.md) keep their
 /// struct's `Default`.
@@ -792,10 +691,17 @@ pub fn default_params() -> Params {
         pump_boost: 2.0,
         wagon_input: 0.002,
         wagon_boost: 0.6,
-        husbandry_boost: 0.6,
-        farm_mach_boost: 0.8,
+        // farm machinery's lift on the farm, a unit of the machines' quality q above 1 (its
+        // line rides q - 1): at q = 1 a farm takes the hand's hours an acre and at the
+        // ceiling q = 4 a quarter of them (56 hours an acre of wheat in 1800 and 15 in 1900,
+        // Historical Statistics of the United States, series K 445, as the ceiling reads it,
+        // data/content.toml), and the same harvest on a quarter of the hours is 4^(1 - alpha)
+        // times the farm's make, the farm's alpha 0.2221 (matter's rent): (4^0.7779 - 1) / 3 = 0.6467
+        farm_mach_boost: 0.6467,
         farm_mach_input: 0.0004,
         // land market
+        land_theta: 3.0,
+        land_adjust: 0.2,
         land_fixed_cost: 0.15,
         expect_rate: 0.3,
         // forests
@@ -820,27 +726,9 @@ pub fn default_params() -> Params {
         // detectors
         crossing_lo: 0.45,
         crossing_hi: 0.55,
-        // families (off)
-        n_families: 0,
-        family_bonus: FAMILY_BONUS,
-        family_cons_income: FAMILY_CONS_INCOME,
-        family_cons_wealth: FAMILY_CONS_WEALTH,
         years_purchase: YEARS_PURCHASE,
-        land_rent_floor: LAND_RENT_FLOOR,
-        family_start_share: FAMILY_START_SHARE,
-        family_start_cash: FAMILY_START_CASH,
-        family_reserve_months: FAMILY_RESERVE_MONTHS,
-        family_max_share: FAMILY_MAX_SHARE,
-        family_max_price_ratio: FAMILY_MAX_PRICE_RATIO,
-        family_seat_bonus: FAMILY_SEAT_BONUS,
-        family_birth_rate: FAMILY_BIRTH_RATE,
-        absentee_cut: ABSENTEE_CUT,
-        university_gain: UNIVERSITY_GAIN,
         end_year: None,
         prices: crate::prices::PriceParams::game(),
-        // engel's lean (docs/rules/engel.md, "After 1900"): from 1901 a well-off household's
-        // further shilling leans from shelter and clothing to comfort, complete in 1970
-        engel: crate::engel::EngelParams::game(),
         machines: crate::machines::MachineParams::game(),
         harvest: crate::harvest::HarvestParams::game(),
         chronicle: crate::chronicle::ChronicleParams::game(),
@@ -855,6 +743,7 @@ pub fn default_params() -> Params {
         tree: crate::tree::TreeParams { causes: true, ..crate::tree::TreeParams::game() },
         accounts: crate::accounts::AccountsParams::game(),
         gauges: crate::gauges::GaugesParams::game(),
+        reckoning: crate::reckoning::ReckoningParams::game(),
         money: crate::money::MoneyParams::game(),
         longrun: crate::longrun::LongrunParams::game(),
         tasks: crate::tasks::TasksParams { rungs: true, ..crate::tasks::TasksParams::game() },
@@ -1049,23 +938,21 @@ pub const RETIRED: &[(&str, &str)] = &[
 /// On 17 December 2026 `machines.enabled` (off, the port's machines bought whatever they cost) and `machines.donor_stock` (always on) went.
 /// Also that day the works' own switch `works.enabled` (off, the port's works: no life cycle) and six lesser switches always on: `works.count_spread`, `works.family_extends`, `works.spread_first`, `works.keep_order`, `works.by_method` and `works.in_blocks`.
 /// Also that day `firms`, whose one switch `firms.by_month` was always on (each works reviewed in its own month), and `pace.enabled` (off, the port's quarter a month) with `pace.from`, which the review by month did not read.
-/// And `owners`, whose one switch `owners.enabled` was on (off, the port's works no family held paid all to the households).
+/// And `owners`, whose one switch `owners.enabled` was on (off, the port's works paid all to the households).
 /// And the mines' own switch `mines.enabled` (off, the port's pits bidding for surface like farms) with `mines.glut` and `mines.royalty_activity`, always on.
 /// And the tasks' own switch `tasks.enabled` (off, the port's hands without machines for tasks) with seven lesser switches always on: `tasks.land`, `tasks.computing`, `tasks.models`, `tasks.office_machines`, `tasks.lorry`, `tasks.own_run` and `tasks.whole` (a use of the tasks' file stands behind no switch since).
 /// Also that day the switches of the ways, the land, the woods, the ports and
 /// the state that were on in every game (the port's rail planner with
 /// `railways.enabled`, and its two numbers `rail_max_projects` and
-/// `spur_min_flow`). A name with a dot is a setting inside a rule's table.
-/// On 18 December 2026 `land_theta` and `land_adjust` went: the land market
-/// shared a square among the sectors by their bids to the third root and moved
-/// a fifth of the way there a year; a square now goes to the sector that pays
-/// most for it, each taking the land its planned make needs, at the sowing
-/// (`land::ration`).
+/// `spur_min_flow`). On 18 December 2026 the whole table `engel` went (its
+/// curve's `y_ref` and `strength` and its lean's `lean_from` and `lean_years`):
+/// what a household buys is the one rule for every need (docs/rules/wants.md).
+/// A name with a dot is a setting inside a rule's table.
 pub const FORGOTTEN: &[&str] = &[
     "decay", "cluster_K_mult", "railways.climb", "canals.climb", "canals.water", "roads", "ways.rail_bank_price", "ways.rail_route", "abroad",
     "state.book_file", "wants", "trade", "fuel.fallback", "works.order_queue", "works.build_extension", "prices.enabled", "prices.no_spoil_markup", "prices.spoils_unkept", "longrun.enabled",
     "money.true_total", "money_growth", "harvest.rent_as_paid",
-    "engel.enabled", "engel.lean", "engel.preview_meals", "agents",
+    "engel.enabled", "engel.lean", "engel.preview_meals", "engel", "agents",
     "fuel", "hands.ration", "hands.feasible_bids", "commons",
     "people.enabled", "people.shelves_go", "people.far_cost", "people.school_cut", "people.medicine", "growth_slope", "growth_base", "growth_cap", "found_activity", "found_distance", "towns.enabled", "towns.donor_wage", "towns.rent_floor", "urban_density0", "urban_density_growth", "carting.enabled", "carting.sourced", "ground.room", "ground.reach", "ground.fill", "ground.belt", "city.follow_jobs", "city.gather", "city.dear_room", "hands.short_rise", "hands",
     "machines.enabled", "machines.donor_stock",
@@ -1078,8 +965,10 @@ pub const FORGOTTEN: &[&str] = &[
     // the island maker's, gone on 17 December 2026 with its switches: there is one land; and the
     // railway's course, laid in every game since (its switch was off only on the island maker's land)
     "ways",
-    "land_theta", "land_adjust",
     "land.enabled", "land.globe.enabled", "land.fine", "land.land_fraction", "land.relief", "land.coarse_steps", "land.fine_steps", "land.erodibility", "land.deposition", "land.creep", "land.max_slope", "land.upland_lakes", "land.lowland_lake", "land.rain", "land.lakes",
+    // improved husbandry's free lift on farms and pastures, gone on 19 December 2026: the sources
+    // read give the corn an arable acre none and grass none (docs/designs/husbandry.md)
+    "husbandry_boost",
 ];
 
 /// `doc` (a document of settings, JSON or TOML read as JSON) without the
@@ -1261,9 +1150,8 @@ mod tests {
         P.immigration = crate::immigration::ImmigrationParams::game();
         P.tree.stage = 1;
         P.seed = 11;
-        P.n_families = 6;
         P.end_year = Some(2050);
-        P.family_bonus *= 2.0;
+        P.years_purchase *= 2.0;
         reads_back(&P, "a mix");
         // a few changes read over the game keep the rest of the game's rules
         let over = default_params().with_json_overrides(r#"{"canals": {"cost": 0.2}}"#).unwrap();

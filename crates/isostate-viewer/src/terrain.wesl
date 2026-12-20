@@ -107,10 +107,18 @@ struct PatchworkParams {
     base: f32,
     // 1 draws the Contours row's lines, from the third band of the overlay's texture
     contours: f32,
+    // the swipe of a comparison (swipe.rs): left of this x, in the window's pixels, the map
+    // view's wash is the other year's, from the fourth and fifth bands of the overlay's
+    // texture; below 0, no swipe
+    swipe: f32,
     // 1 on the new land, whose sea's shore is drawn smooth from `shore_tex`
     // (0 leaves the shore where the mesh crosses the tide)
     sea_shore: f32,
 }
+
+// 3 where this pixel lies on the compared year's side of the swipe, 0 elsewhere: the band of
+// the overlay's texture its tints are read from (set at the top of `fragment`)
+var<private> compare_band: i32 = 0;
 
 @group(constants::MATERIAL_BIND_GROUP) @binding(100) var<uniform> ground: PatchworkParams;
 // per parcel (eight texels in a row for each block of the field system), this
@@ -1129,6 +1137,9 @@ fn hedged(c0: vec3<f32>, sp: Spot) -> vec3<f32> {
     }
     var c = c0;
     let bl = sp.bl;
+    // nobody hedges a marsh: the hedge and its shadow stop where the marsh begins to be painted
+    // (from 0.3, `class_colour`), and do not fade on across it under the reeds
+    let dry = 1.0 - smoothstep(0.1, 0.3, sp.marsh);
     // the hedge or wall: uneven along its length and bushy up close
     let along = dot(sp.p, vec2<f32>(-sp.toward.y, sp.toward.x));
     let wall = sp.terr >= 3u || (sp.terr == 2u && hash3(bitcast<u32>(bl.i), bitcast<u32>(bl.j), 181u) < 0.65);
@@ -1141,7 +1152,7 @@ fn hedged(c0: vec3<f32>, sp: Spot) -> vec3<f32> {
     let shade_side = smoothstep(0.0, 0.35, dot(sp.toward, SUN_XZ));
     let sw = 1.2 * hw;
     let shadow = band(sp.edge, hw + sw, sp.foot) * shade_side;
-    c *= 1.0 - 0.18 * shadow * sp.enclosed;
+    c *= 1.0 - 0.18 * shadow * sp.enclosed * dry;
     let cover = band(sp.edge, hw, sp.foot);
     var hc = paint.hedge.rgb;
     hc = mix(hc, paint.hedge_autumn.rgb, 0.6 * bell(sp.ph, 0.84, 0.1));
@@ -1152,7 +1163,7 @@ fn hedged(c0: vec3<f32>, sp: Spot) -> vec3<f32> {
         hc = paint.field_wall.rgb * (1.0 + 0.1 * vnoise(along * 80.0, 3.0, 79) * detail(80.0, sp.foot));
     }
     hc = mix(hc, paint.snow.rgb, 0.35 * sp.snow);
-    return mix(c, hc, 0.92 * cover * sp.enclosed);
+    return mix(c, hc, 0.92 * cover * sp.enclosed * dry);
 }
 
 // ------------------------------------------------------------------ other ground
@@ -1937,15 +1948,21 @@ fn class_colour(cls: u32, sp: Spot) -> vec3<f32> {
             // how full the cell is, so an old middle is one mass and the young
             // ground at a town's edge is closes with a thread of roofs through
             // them. A town in the hills is slate over stone.
+            // The mass is the town's blocks, not its square: the streets between its closes
+            // are left the light of its ground, as a town plan draws them, some 12 m wide and
+            // never under half a pixel, so that from across the island a town is the shape of
+            // its streets and blocks and not a dark square for each 2 km it fills.
             let roofs = select(paint.town_roofs_far.rgb, paint.town_roofs_far_hills.rgb, sp.terr >= 2u);
             let mass = ground.town_kept * sp.far;
+            let street = band(cut_edge(sp.bl, sp.close), max(0.003, 0.5 * sp.foot), sp.foot) * mass;
             if (sp.town_open && sp.filled) {
                 // a filled square's park: from far off a deep green in the roofs
                 c = mix(park(sp), roofs, mass * 0.25);
             } else if (sp.town_open) {
-                c = mix(town_edge(sp), roofs, mass * 0.9 * sp.dense);
+                c = mix(town_edge(sp), roofs, mass * 0.9 * sp.dense * (1.0 - street));
             } else {
-                c = mix(town(sp), roofs, mass * (0.42 + 0.45 * sp.dense));
+                c = mix(town(sp), roofs, mass * (0.42 + 0.45 * sp.dense) * (1.0 - street));
+                c = mix(c, paint.cobbles.rgb, 0.8 * street);
             }
         }
         case DERELICT: { c = derelict(sp); }
@@ -1955,8 +1972,9 @@ fn class_colour(cls: u32, sp: Spot) -> vec3<f32> {
         }
         default: { c = rough(sp); }
     }
-    // marsh over the open land of its parcels, its hedges and walls with it: nobody fences a marsh
-    if (sp.marsh > 0.0 && (cls == FARM || cls == PASTURE || cls == HEATH)) {
+    // marsh over the open land of its parcels, its hedges and walls with it: nobody fences a marsh;
+    // and over a wood's floor, where no tree stands on it (scatter.rs)
+    if (sp.marsh > 0.0 && (cls == FARM || cls == PASTURE || cls == HEATH || cls == WOOD)) {
         c = mix(c, marsh_ground(sp), smoothstep(0.3, 0.75, sp.marsh));
     }
     // (the frost lies on a wood's floor, which the trees hide, and far off the canopy they were)
@@ -1999,7 +2017,7 @@ fn debug_colour(cls: u32) -> vec3<f32> {
 
 fn overlay_tap(c: vec2<i32>) -> vec4<f32> {
     let lim = vec2<i32>(i32(ground.width) - 1, i32(ground.height) - 1);
-    return textureLoad(overlay_cells, clamp(c, vec2<i32>(0), lim), 0);
+    return textureLoad(overlay_cells, clamp(c, vec2<i32>(0), lim) + vec2<i32>(0, compare_band * i32(ground.height)), 0);
 }
 
 // How a cell's tint lies (overlay.rs `Lie`), from the lower half of the
@@ -2008,7 +2026,7 @@ fn overlay_tap(c: vec2<i32>) -> vec4<f32> {
 // tint of the land under a built cell's tint, for ground there that is not built.
 fn overlay_lie(c: vec2<i32>) -> vec4<f32> {
     let lim = vec2<i32>(i32(ground.width) - 1, i32(ground.height) - 1);
-    return textureLoad(overlay_cells, clamp(c, vec2<i32>(0), lim) + vec2<i32>(0, i32(ground.height)), 0);
+    return textureLoad(overlay_cells, clamp(c, vec2<i32>(0), lim) + vec2<i32>(0, (1 + compare_band) * i32(ground.height)), 0);
 }
 
 // world::warp_raw: the warp that bends the squares into the shapes built
@@ -2255,6 +2273,8 @@ fn one_thread(rv: vec4<f32>, px: f32) -> f32 {
 fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> FragmentOutput {
     var pbr_input = pbr_input_from_standard_material(in, is_front);
     let p = in.world_position.xz;
+    // (the compared year's side of a swipe reads its tints from the texture's fourth band)
+    compare_band = select(0, 3, ground.swipe >= 0.0 && in.position.x < ground.swipe);
     // (the height as the rules read it: the same land whatever the relief drawn)
     let h = ruled_height(in.world_position.y, ground.relief);
 
@@ -2645,7 +2665,9 @@ fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragment
     }
     if (ground.contours > 0.0) {
         // in slate blue, apart from the markets' warm dashes and the traffic's browns (marks.rs `SLATE`)
-        col = mix(col, vec3<f32>(0.25, 0.31, 0.40), 0.85 * contour_ink(p) * landk * (1.0 - wetk));
+        // (the contours are the clock's year's: none on the compared year's side of a swipe)
+        let own_year = select(1.0, 0.0, compare_band != 0);
+        col = mix(col, vec3<f32>(0.25, 0.31, 0.40), 0.85 * contour_ink(p) * landk * (1.0 - wetk) * own_year);
     }
 
     pbr_input.material.base_color = vec4<f32>(srgb_to_linear(clamp(col, vec3<f32>(0.0), vec3<f32>(1.0))), 1.0);

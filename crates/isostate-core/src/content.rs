@@ -42,16 +42,9 @@ pub struct Content {
     pub service_name: Vec<String>,
     pub service_label: Vec<String>,
     pub subsistence: Vec<f64>,
-    pub shares: Vec<f64>,
-    pub lord_shares: Vec<f64>,
-    /// engel: the marginal shares of households far above subsistence (`engel.rs`;
-    /// read only when that mechanism is on). `shares_rich` in the services table,
-    /// or the mechanism's own set for the needs it knows by name.
-    pub shares_rich: Vec<f64>,
-    /// engel: the richer set once the lean after 1900 is complete (`engel::rich_now`;
-    /// read only when the lean is on). `shares_lean` in the services table, or
-    /// `shares_rich` itself, which leans nowhere.
-    pub shares_lean: Vec<f64>,
+    /// How much each need's good counts in the one rule for every need
+    /// (`wants::choose`, docs/rules/wants.md): weights, not shares of a budget.
+    pub weights: Vec<f64>,
     /// (G, S): how much of each service one unit of each good provides.
     pub props: Mat,
     /// For each need, the goods that serve it and how much, in goods order.
@@ -73,11 +66,6 @@ pub struct Content {
     pub sector_outputs: Vec<Outputs>,
     pub sector_alpha: Vec<f64>,
     pub sector_A: Vec<f64>,
-    /// The hands a whole square of the sector is worked by, the density its
-    /// `A` was set at: its row's own hectares where the row names them
-    /// (`hands` on its card), else 0, and the square is worked by the hands
-    /// that pay best at the year's prices (`land::sector_terms`).
-    pub sector_hands: Vec<f64>,
     pub sector_field: Vec<String>,
     /// The sector's pits go below ground: pumps and wagonways serve them, and
     /// no town spreads over their ground (`mine` on its card).
@@ -167,13 +155,17 @@ pub struct Content {
     /// is worth nothing (`[services] ends`); infinite where the content gives
     /// none. Read by the five kitchens (`preview_meals`).
     pub ends: Vec<f64>,
-    /// The family trade a method belongs to, by its name ("" where the content
-    /// does not say, and the families' own list of the port's methods is used).
+    /// The trade a method belongs to, by its name ("" where the content does
+    /// not say, and the trades' own list of the port's methods is used:
+    /// `trades::Trade::of_method`).
     pub method_group: Vec<String>,
     /// Built in 1750 where its good is wanted (the overlay's `seed = true`).
     pub method_seed: Vec<bool>,
-    /// The year an invention is aimed at (0: none). Read by nothing in the
-    /// engine: it is there for whoever fits thresholds and reads a run.
+    /// History's year of the idea (0: none): its first use anywhere, from the
+    /// world's `[history]` table (crates/isostate-matter/data/abroad_history.toml,
+    /// else matter's row, else the tree's own `target`). Under `tree.causes` no
+    /// idea is found before it, moved by `tree.pace` (`tech::sought_from`,
+    /// docs/designs/schedule.md); otherwise it is read by nothing in the engine.
     pub tech_target: Vec<i64>,
     /// The first year an invention may be found (the overlay's `found_after`;
     /// 0: any year). No number is drawn for it before then (`tech::discovery`).
@@ -185,6 +177,11 @@ pub struct Content {
     /// year's end. Said only by the ideas of step 4's first stage, the office
     /// machines' three, whose thresholds were a head as uses.
     pub tech_per_head: Vec<bool>,
+    /// The goods of each idea's practice (the overlay's `uses`, by place among
+    /// the goods): under `tree.causes` an idea is found only while the region
+    /// makes each of them, and the output of each parent that is a works
+    /// (`tech::precursors`, docs/designs/schedule.md). Named, never counted.
+    pub tech_uses: Vec<Vec<usize>>,
     /// Laid under step 4's first stage (`tree.causes`, docs/rules/tree.md):
     /// no idea has a floor year, each machine for tasks waits on an idea of its
     /// own and on no thresholds of its own (`tasks::table_from`).
@@ -381,7 +378,7 @@ impl Content {
 
     /// The sector tills its ground: its card's `field` is "fertility" (the
     /// farm's grain) or a crop of the table (cotton, flax, hemp: goods.md,
-    /// piece 5). Husbandry, farm machinery and nitrogen are for it, and the
+    /// piece 5). Farm machinery and nitrogen are for it, and the
     /// weather strikes it whole.
     pub fn tilled(&self, s: usize) -> bool {
         self.sector_field[s] == "fertility" || crate::world::is_crop(&self.sector_field[s])
@@ -399,7 +396,7 @@ impl Content {
     }
 
     /// The sector digs and is no mine (the quarry, the clay pit): it has the
-    /// quarry's machinery, and its families are the builders'.
+    /// quarry's machinery, and its trade is the builders'.
     pub fn quarried(&self, s: usize) -> bool {
         self.sector_digs[s] && !self.sector_mine[s]
     }
@@ -560,10 +557,7 @@ pub(crate) struct RawServices {
     pub(crate) names: Vec<String>,
     pub(crate) labels: Vec<String>,
     pub(crate) subsistence: Vec<f64>,
-    pub(crate) shares: Vec<f64>,
-    pub(crate) lord_shares: Option<Vec<f64>>,
-    pub(crate) shares_rich: Option<Vec<f64>>,
-    pub(crate) shares_lean: Option<Vec<f64>>,
+    pub(crate) weights: Vec<f64>,
     // tree
     pub(crate) theta: Option<Vec<f64>>,
     pub(crate) props: BTreeMap<String, BTreeMap<String, f64>>,
@@ -580,9 +574,6 @@ pub(crate) struct RawSector {
     pub(crate) alpha: f64,
     #[serde(rename = "A")]
     pub(crate) a: f64,
-    /// The hands a whole square is worked by (`Content::sector_hands`).
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub(crate) hands: Option<f64>,
     pub(crate) field: String,
     /// How the map draws it: a name of `record::DISP`.
     pub(crate) class: String,
@@ -671,6 +662,10 @@ pub(crate) struct RawMethod {
     pub(crate) found_after: Option<i64>,
     #[serde(default)]
     pub(crate) per_head: bool,
+    /// The goods of its practice, by name (`Content::tech_uses`): under
+    /// `tree.causes` it is found only while the region makes each of them.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub(crate) uses: Vec<String>,
     /// Its parents, by name (`Content::tech_needs`).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub(crate) needs: Vec<String>,
@@ -715,37 +710,12 @@ pub(crate) fn content_from_raw(raw: &RawContent) -> Result<Content, String> {
         }
     }
 
-    // engel: the richer set must be a set of shares over the same needs, adding up to the same
-    let shares_rich = match &svc.shares_rich {
-        None => crate::engel::default_shares_rich(&sname, &svc.shares),
-        Some(rich) => {
-            let (want, got) = (svc.shares.iter().sum::<f64>(), rich.iter().sum::<f64>());
-            if rich.len() != S || rich.iter().any(|&v| !(v >= 0.0)) {
-                return Err(format!("content: shares_rich must be {S} shares, none negative (one for each need)"));
-            }
-            if (got - want).abs() > 1e-9 {
-                return Err(format!("content: shares_rich adds up to {got}, but shares adds up to {want}"));
-            }
-            rich.clone()
-        }
-    };
-    // engel's lean: the same, and the richer set where there is none
-    let shares_lean = match &svc.shares_lean {
-        None => shares_rich.clone(),
-        Some(lean) => {
-            let (want, got) = (svc.shares.iter().sum::<f64>(), lean.iter().sum::<f64>());
-            if lean.len() != S || lean.iter().any(|&v| !(v >= 0.0)) {
-                return Err(format!("content: shares_lean must be {S} shares, none negative (one for each need)"));
-            }
-            if (got - want).abs() > 1e-9 {
-                return Err(format!("content: shares_lean adds up to {got}, but shares adds up to {want}"));
-            }
-            lean.clone()
-        }
-    };
+    if svc.weights.len() != S || svc.weights.iter().any(|&v| !(v >= 0.0)) {
+        return Err(format!("content: weights must be {S} weights, none negative (one for each need)"));
+    }
 
     // each need's end, above its floor; and where
-    // any need has one, some need with no end keeps a share in every set
+    // any need has one, some need with no end keeps a weight
     let mut ends = vec![f64::INFINITY; S];
     if let Some(e) = &svc.ends {
         for (name, &v) in e {
@@ -758,13 +728,8 @@ pub(crate) fn content_from_raw(raw: &RawContent) -> Result<Content, String> {
             ends[s] = v;
         }
     }
-    if ends.iter().any(|e| e.is_finite()) {
-        let lord = svc.lord_shares.clone().unwrap_or_else(|| svc.shares.clone());
-        for (what, set) in [("shares", &svc.shares), ("shares_rich", &shares_rich), ("shares_lean", &shares_lean), ("lord_shares", &lord)] {
-            if !(0..S).any(|s| !ends[s].is_finite() && set.get(s).is_some_and(|&v| v > 0.0)) {
-                return Err(format!("content: every need with a share in {what} has an end, so its money would have nowhere to go"));
-            }
-        }
+    if ends.iter().any(|e| e.is_finite()) && !(0..S).any(|s| !ends[s].is_finite() && svc.weights[s] > 0.0) {
+        return Err("content: every need with a weight has an end, so the money past them would have nowhere to go".to_string());
     }
 
     let mut heat = vec![0.0; G];
@@ -825,6 +790,13 @@ pub(crate) fn content_from_raw(raw: &RawContent) -> Result<Content, String> {
         tech_needs.push(ps);
     }
 
+    // the goods of each idea's practice (`tree::lay_raw` has dropped a good the
+    // content lacks)
+    let mut tech_uses = Vec::with_capacity(NT);
+    for (d, _) in &tech_list {
+        tech_uses.push(d.uses.iter().map(|g| good(g)).collect::<Result<Vec<usize>, String>>()?);
+    }
+
     let mut good_begins = Vec::with_capacity(G);
     for g in &goods {
         good_begins.push(match &g.begins {
@@ -873,10 +845,7 @@ pub(crate) fn content_from_raw(raw: &RawContent) -> Result<Content, String> {
         service_name: sname,
         service_label: svc.labels.clone(),
         subsistence: svc.subsistence.clone(),
-        shares: svc.shares.clone(),
-        lord_shares: svc.lord_shares.clone().unwrap_or_else(|| svc.shares.clone()),
-        shares_rich,
-        shares_lean,
+        weights: svc.weights.clone(),
         servers: (0..S).map(|s| (0..G).filter(|&g| props[(g, s)] > 0.0).map(|g| (g, props[(g, s)])).collect()).collect(),
         props,
         heat,
@@ -888,7 +857,6 @@ pub(crate) fn content_from_raw(raw: &RawContent) -> Result<Content, String> {
         sector_outputs: Vec::new(),
         sector_alpha: sectors.iter().map(|s| s.alpha).collect(),
         sector_A: sectors.iter().map(|s| s.a).collect(),
-        sector_hands: sectors.iter().map(|s| s.hands.unwrap_or(0.0)).collect(),
         sector_field: sectors.iter().map(|s| s.field.clone()).collect(),
         sector_mine: sectors.iter().map(|s| s.mine).collect(),
         sector_digs: sectors.iter().map(|s| s.digs).collect(),
@@ -932,6 +900,7 @@ pub(crate) fn content_from_raw(raw: &RawContent) -> Result<Content, String> {
         tech_target: tech_list.iter().map(|(d, _)| d.target.unwrap_or(0)).collect(),
         tech_after: tech_list.iter().map(|(d, _)| d.found_after.unwrap_or(0)).collect(),
         tech_per_head: tech_list.iter().map(|(d, _)| d.per_head).collect(),
+        tech_uses,
         causes: false,
         tech_needs,
         rungs: false,

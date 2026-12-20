@@ -212,13 +212,226 @@ pub fn town_value(r: &Replay, k: usize, m: M, which: usize, t: usize) -> Option<
     (row.at?)(r, k, which, c)
 }
 
-/// Whether the graph can follow a measure: it has a figure at a town or a square.
+/// Whether the graph can follow a measure: it has a figure at a town or a square, or the graph
+/// reads one of its own from the year (`reading`).
 pub fn follows(m: M) -> bool {
-    m.row().at.is_some() || m.row().town.is_some()
+    m.row().at.is_some() || m.row().town.is_some() || reading(m).is_some()
+}
+
+/// What the graph reads of a measure whose map has no one figure at a square or a town to
+/// follow: a year's figures at every square and every town, read in one pass, so that a place's
+/// 150 years are 150 passes and not 150 for each of its squares. The line may be another figure
+/// than the map's colours: Market areas colours each town's country, and its line is how large
+/// that country is; Town growth colours ground by the year it joined, and its line is how much
+/// town ground there is.
+#[derive(Clone, Copy)]
+pub struct Reading {
+    /// every square's figure in year `k` (NaN where none) and every town's (NaN where it has none
+    /// of its own, when a town reads its own square's)
+    pub year: fn(&Replay, usize, usize) -> Option<(Vec<f32>, Vec<f32>)>,
+    /// a square's figure alone in year `k`, where a town reads its own square's and the year's
+    /// whole pass would cost a frame: the line of a town or a square is then read from it
+    pub square: Option<fn(&Replay, usize, usize) -> Option<f32>>,
+    /// whether an area's figure is the sum of its parts
+    pub total: bool,
+    pub unit: &'static str,
+    pub tick: fn(f32) -> String,
+    /// what the line is, the first words of the strip's tooltip
+    pub says: &'static str,
+}
+
+/// The graph's own reading of the five views that have no figure at a square or a town.
+pub fn reading(m: M) -> Option<Reading> {
+    let km2 = |v: f32| crate::ui::thousands(v);
+    Some(match m {
+        M::AREAS => Reading { year: year_areas, square: None, total: true, unit: "km\u{00b2}", tick: km2, says: "The line is the land of each town's market area, and a square's is its market's." },
+        M::GROWTH => Reading { year: year_town_ground, square: None, total: true, unit: "km\u{00b2}", tick: km2, says: "The line is the town ground: a town's own, a square's from the year it joined." },
+        M::RESIDENTS => Reading { year: year_residents, square: None, total: true, unit: m.row().unit, tick: m.row().tick, says: "The line is the people living on town ground: on a square, or on all of a town's." },
+        M::DEPOSITS => Reading { year: year_deposits, square: None, total: false, unit: "of the richest", tick: |v| format!("{:.0}%", v * 100.0), says: "The line is how rich the ground is, 100% the richest there could be; a town's is its market area's mean." },
+        M::TRAFFIC => Reading { year: year_traffic, square: Some(through), total: true, unit: m.row().unit, tick: m.row().tick, says: "The line is what passed through each square in the year: half of what its eight ways carried, both ways together." },
+        _ => return None,
+    })
+}
+
+/// Why the graph draws no line for a measure, for its strip.
+fn why_none(m: M) -> &'static str {
+    match m {
+        M::WORKS => "Works and pits are marks on the map, with no one figure at a place for the graph to follow.",
+        _ => "What moves between towns has no one figure at a place for the graph to follow. A measure in the Colour row is drawn when one is on.",
+    }
+}
+
+/// Whether a place's figure is the sum of its parts, as the graph counts it.
+fn total(m: M) -> bool {
+    reading(m).map_or(m.row().total, |rd| rd.total)
+}
+
+/// A figure as the strip's scale and tooltip write it, and its unit.
+fn written(m: M, v: f32) -> String {
+    match reading(m) {
+        Some(rd) => (rd.tick)(v),
+        None if m.row().money => overlay::coin(v),
+        None => (m.row().tick)(v),
+    }
+}
+
+fn unit(m: M) -> &'static str {
+    reading(m).map_or(m.row().unit, |rd| rd.unit)
+}
+
+/// Market areas: the land of each town's market area, in km².
+fn year_areas(r: &Replay, k: usize, _: usize) -> Option<(Vec<f32>, Vec<f32>)> {
+    let mut towns = vec![0.0f32; r.header.towns.len()];
+    let mut any = false;
+    for c in (0..r.n).filter(|&c| overlay::land(r, c)) {
+        if let Some(t) = overlay::market(r, k, c) {
+            towns[t] += overlay::measure::SQUARE_KM2;
+            any = true;
+        }
+    }
+    // (a town with no market area has no figure, and reads none from its square)
+    any.then(|| (vec![f32::NAN; r.n], towns.into_iter().map(|v| if v > 0.0 { v } else { f32::NAN }).collect()))
+}
+
+/// Town ground, in km²: a square's whole square from the year it joined its town, and a town's
+/// the ground of its market area that has joined.
+fn year_town_ground(r: &Replay, k: usize, _: usize) -> Option<(Vec<f32>, Vec<f32>)> {
+    on_town_ground(r, k, |_| overlay::measure::SQUARE_KM2)
+}
+
+/// The residents of town ground: a square's, and the sum over a town's market area.
+fn year_residents(r: &Replay, k: usize, _: usize) -> Option<(Vec<f32>, Vec<f32>)> {
+    on_town_ground(r, k, |c| r.residents(k, c))
+}
+
+/// A figure on each square of town ground (nought on the rest of the land), and each town's sum
+/// over its market area. None where the record does not keep the towns' ground.
+fn on_town_ground(r: &Replay, k: usize, f: impl Fn(usize) -> f32) -> Option<(Vec<f32>, Vec<f32>)> {
+    if !r.kept() || k >= r.filled.min(r.ny) {
+        return None;
+    }
+    let mut cells = vec![f32::NAN; r.n];
+    let mut towns = vec![0.0f32; r.header.towns.len()];
+    for c in (0..r.n).filter(|&c| overlay::land(r, c)) {
+        let v = if r.joined(k, c).is_some() { f(c) } else { 0.0 };
+        cells[c] = v;
+        if let Some(t) = overlay::market(r, k, c) {
+            towns[t] += v;
+        }
+    }
+    Some((cells, towns))
+}
+
+/// Deposits: how rich each square's ground is of the kind shown, and a town's the mean over its
+/// market area.
+fn year_deposits(r: &Replay, k: usize, which: usize) -> Option<(Vec<f32>, Vec<f32>)> {
+    let g = overlay::ground_map(r, k, which.min(overlay::KINDS.len() - 1))?;
+    let mut cells = vec![f32::NAN; r.n];
+    let (mut sum, mut count) = (vec![0.0f32; r.header.towns.len()], vec![0u32; r.header.towns.len()]);
+    for c in (0..r.n).filter(|&c| overlay::land(r, c)) {
+        cells[c] = g.cells[c];
+        if let Some(t) = overlay::market(r, k, c) {
+            sum[t] += g.cells[c];
+            count[t] += 1;
+        }
+    }
+    Some((cells, sum.iter().zip(&count).map(|(s, &n)| if n > 0 { s / n as f32 } else { f32::NAN }).collect()))
+}
+
+/// Traffic: what passed through each square, half the weight over its eight ways (its own four
+/// links and its neighbours' four that end on it), so that the region's sum counts each way once.
+/// A town reads its own square's.
+fn year_traffic(r: &Replay, k: usize, _: usize) -> Option<(Vec<f32>, Vec<f32>)> {
+    let t = &r.traffic;
+    if !t.kept() || k >= r.filled.min(r.ny) {
+        return None;
+    }
+    let mut cells: Vec<f32> = (0..r.n).map(|c| if overlay::land(r, c) { 0.0 } else { f32::NAN }).collect();
+    for c in 0..r.n {
+        for s in 0..4 {
+            let w = t.weight(r.n, k, c, s);
+            if w <= 0.0 {
+                continue;
+            }
+            let (dx, dy) = isostate_core::traffic::SLOTS[s];
+            let (x, y) = ((c % r.w) as isize + dx, (c / r.w) as isize + dy);
+            let ends = [Some(c), (x >= 0 && y >= 0 && (x as usize) < r.w && (y as usize) < r.h).then(|| y as usize * r.w + x as usize)];
+            for e in ends.into_iter().flatten() {
+                // (a way along the shore or a sea lane counts at a sea square's end too)
+                cells[e] = cells[e].max(0.0) + 0.5 * w;
+            }
+        }
+    }
+    Some((cells, vec![f32::NAN; r.header.towns.len()]))
+}
+
+/// What passed through square `c` in year `k`: half the weight over its eight ways, as
+/// `year_traffic` counts it, read from those ways alone. (A town's line read through the whole
+/// year's ways took 37 ms on planet 7 in 1830, more than two frames.)
+fn through(r: &Replay, k: usize, c: usize) -> Option<f32> {
+    let t = &r.traffic;
+    if !t.kept() || k >= r.filled.min(r.ny) || c >= r.n {
+        return None;
+    }
+    let mut sum = 0.0f32;
+    for s in 0..4 {
+        // its own link this way, and the neighbour's that ends on it
+        sum += t.weight(r.n, k, c, s);
+        let (dx, dy) = isostate_core::traffic::SLOTS[s];
+        let (x, y) = ((c % r.w) as isize - dx, (c / r.w) as isize - dy);
+        if x >= 0 && y >= 0 && (x as usize) < r.w && (y as usize) < r.h {
+            sum += t.weight(r.n, k, y as usize * r.w + x as usize, s);
+        }
+    }
+    (overlay::land(r, c) || sum > 0.0).then_some(0.5 * sum)
+}
+
+/// A place's figure in year `k` from a year read whole: a town's own, or its square's; a square's
+/// own, or its market town's; an area's from its squares, the sum or the mean of those with a
+/// figure, or where none has one from the towns standing in it, the sum or their mean weighted
+/// by their people.
+fn from_year(r: &Replay, k: usize, total: bool, year: &(Vec<f32>, Vec<f32>), place: &Place) -> Option<f32> {
+    let (cells, towns) = year;
+    let ok = |v: Option<&f32>| v.copied().filter(|v| v.is_finite());
+    let over = |inside: &dyn Fn(usize) -> bool| -> Option<f32> {
+        let (mut sum, mut n) = (0.0f64, 0usize);
+        for c in (0..r.n).filter(|&c| inside(c)) {
+            if let Some(v) = ok(cells.get(c)) {
+                (sum, n) = (sum + v as f64, n + 1);
+            }
+        }
+        if n > 0 {
+            return Some(if total { sum } else { sum / n as f64 } as f32);
+        }
+        let (mut sum, mut weight, mut any) = (0.0f64, 0.0f64, false);
+        for t in (0..r.n_towns.min(r.header.towns.len())).filter(|&t| standing(r, k, t) && inside(r.header.towns[t].node)) {
+            let Some(v) = ok(towns.get(t)) else { continue };
+            let w = if total { 1.0 } else { r.town_pop.get(k * r.n_towns + t).copied().unwrap_or(0.0).max(0.0) as f64 };
+            (sum, weight, any) = (sum + v as f64 * w, weight + w, true);
+        }
+        match (any, total) {
+            (false, _) => None,
+            (true, true) => Some(sum as f32),
+            (true, false) => (weight > 0.0).then(|| (sum / weight) as f32),
+        }
+    };
+    match place {
+        Place::Town(t) => ok(towns.get(*t)).or_else(|| ok(cells.get(r.header.towns.get(*t)?.node))),
+        Place::Square(c) => ok(cells.get(*c)).or_else(|| ok(towns.get(overlay::market(r, k, *c)?))),
+        Place::Area(a) => over(&|c| a.holds(c)),
+        Place::Region => over(&|_| true),
+    }
 }
 
 /// How an area's figure is made of what lies in it, for the strip's tooltip.
 pub fn how(m: M) -> &'static str {
+    if let Some(rd) = reading(m) {
+        return match (rd.total, m) {
+            (true, M::AREAS) => "An area's figure is the sum of its towns'.",
+            (true, _) => "An area's figure is the sum of its squares'.",
+            (false, _) => "An area's figure is its squares' mean, each a square of ground.",
+        };
+    }
     match (m.row().total, m.row().town.is_some()) {
         (true, true) => "An area's figure is the sum of its towns'.",
         (true, false) => "An area's figure is the sum of its squares'.",
@@ -257,6 +470,18 @@ pub fn area_value(r: &Replay, k: usize, m: M, which: usize, inside: &dyn Fn(usiz
 
 /// A place's figures, one a year for the first `years`.
 pub fn series(r: &Replay, m: M, which: usize, place: &Place, years: usize) -> Vec<f32> {
+    if let Some(rd) = reading(m) {
+        // a town or a square read from its own square alone, where that is cheaper
+        let own = match (rd.square, place) {
+            (Some(f), Place::Square(c)) => Some((f, *c)),
+            (Some(f), Place::Town(t)) => r.header.towns.get(*t).map(|tw| (f, tw.node)),
+            _ => None,
+        };
+        if let Some((f, c)) = own {
+            return (0..years.min(r.ny)).map(|k| f(r, k, c).unwrap_or(f32::NAN)).collect();
+        }
+        return (0..years.min(r.ny)).map(|k| (rd.year)(r, k, which).and_then(|y| from_year(r, k, rd.total, &y, place)).unwrap_or(f32::NAN)).collect();
+    }
     let v = |k: usize| -> Option<f32> {
         match place {
             Place::Town(t) => town_value(r, k, m, which, *t),
@@ -697,17 +922,21 @@ fn paint(
             Takes::Ground => overlay::KINDS.get(which).map(|k| format!(" \u{00b7} {}", k.label.to_lowercase())).unwrap_or_default(),
             Takes::Nothing => String::new(),
         };
-        let unit = m.row().unit;
+        let unit = unit(m);
         commands.entity(e).with_children(|h| {
             let title = format!("{}{good}", m.row().term);
             let says = if follows {
-                format!("The figure at each place over the years played. {}", how(m))
+                match reading(m) {
+                    Some(rd) => format!("{} {}", rd.says, how(m)),
+                    None => format!("The figure at each place over the years played. {}", how(m)),
+                }
             } else {
-                "The graph follows rent, reach, prices, output, wages, workers and people.".to_string()
+                why_none(m).to_string()
             };
             h.spawn((text(&f, &title, 13.0, INK), TextLayout::default().with_no_wrap(), Interaction::default(), crate::tips::Tip::new(&title, crate::tips::TipBody { term: title.clone(), value: (!unit.is_empty()).then(|| unit.to_string()), says: crate::words::glossary().pieces(&says, None), ..default() })));
             if !follows {
-                h.spawn((text(&f, "No line for this measure", 12.0, MUTED), TextLayout::default().with_no_wrap()));
+                let none = "No line for this measure";
+                h.spawn((text(&f, none, 12.0, MUTED), TextLayout::default().with_no_wrap(), Interaction::default(), crate::tips::Tip::new(none, crate::tips::TipBody { term: none.into(), says: crate::words::glossary().pieces(why_none(m), None), ..default() })));
                 return;
             }
             for l in &want {
@@ -767,11 +996,11 @@ fn paint(
         drawn_lines.push((vals, l.col, l.width, l.alpha));
     }
     // the scale: from nought for a total, so an area and the region read against nothing
-    let rg = chart::range(&all).map(|(lo, hi)| if m.row().total && !log { (lo.min(0.0), hi) } else { (lo, hi) }).unwrap_or((0.0, 1.0));
+    let rg = chart::range(&all).map(|(lo, hi)| if total(m) && !log { (lo.min(0.0), hi) } else { (lo, hi) }).unwrap_or((0.0, 1.0));
     let strips: Vec<chart::StripLine> = drawn_lines.iter().map(|(v, c, w, a)| chart::StripLine { vals: v, col: *c, width: *w, alpha: *a }).collect();
     let p = chart::plot_strip(plot_w, PLOT_H, &strips, last, r.y0, rg);
     img.image = images.add(chart::image(&p));
-    let words = |v: f32| if m.row().money { overlay::coin(v) } else { (m.row().tick)(v) };
+    let words = |v: f32| written(m, v);
     let back = |v: f32| if log { v.exp() } else { v };
     let (hi, lo) = if all.is_empty() { (String::new(), String::new()) } else { (words(back(rg.1)), words(back(rg.0))) };
     for mut t in &mut ends.0 {

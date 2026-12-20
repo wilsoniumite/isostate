@@ -625,6 +625,39 @@ pub fn grounds_of(a: &Area) -> Vec<String> {
     out
 }
 
+/// The grounds a region cannot well start without, each with the word the
+/// pick of a start says it by: iron and coal for tools and fuel, copper for
+/// bronze and brass, salt to keep food, clay for firebrick and limestone for
+/// lime and flux. The planet stays as it is made: a region that lacks one is
+/// warned of where its start is chosen, as Dwarf Fortress warns of an
+/// embark, and no ore is ever put where the planet has none.
+pub const KEY_GROUNDS: [(&str, &str); 6] = [("iron", "iron"), ("coal", "coal"), ("copper", "copper"), ("salt", "salt and potash"), ("clay", "fireclay"), ("limestone", "limestone")];
+
+/// The grounds a world holds, as the mines will find them (`World::ores`,
+/// any square's field above nought), in the order of `data/deposits.toml`.
+pub fn grounds_held(world: &World) -> Vec<String> {
+    isostate_matter::crust::grounds().into_iter().filter(|g| world.ore_field(g).is_some_and(|f| f.iter().any(|&v| v > 0.0))).collect()
+}
+
+/// The key grounds a world lacks (`KEY_GROUNDS`), by their words.
+pub fn key_grounds_lacking(world: &World) -> Vec<&'static str> {
+    let held = grounds_held(world);
+    KEY_GROUNDS.iter().filter(|(_, g)| !held.iter().any(|h| h == g)).map(|(w, _)| *w).collect()
+}
+
+/// The grounds the region `a` of a worn planet holds and the key ones it lacks
+/// (`grounds_held`, `key_grounds_lacking`), as a game begun there under the
+/// game's rules would find them: the region laid flat and its land built, a
+/// second or two, for the planet's own view to say at the pick. (Here and not
+/// in planet.rs, whose code is the key of every kept planet: `maker.rs`.)
+pub fn grounds_of_region(seed: u64, p: &isostate_globe::Planet, w: &isostate_globe::Worn, a: &isostate_globe::area::Area) -> (Vec<String>, Vec<&'static str>) {
+    let f = isostate_globe::flat::hand_over(p, w, a, &isostate_globe::flat::Frame::CORE_GLOBE);
+    let area = Area::from_flat(p, w, &f);
+    let P = crate::params::default_params();
+    let world = build(&area, seed, P.W, P.H, P.n_towns, &P.land);
+    (grounds_held(&world), key_grounds_lacking(&world))
+}
+
 /// The world from a kept area.
 pub fn build(a: &Area, seed: u64, W: usize, H: usize, n_towns: usize, P: &LandParams) -> World {
     // (the water and the cells are in libm's maths, as the planet is, so that its land is the same everywhere)

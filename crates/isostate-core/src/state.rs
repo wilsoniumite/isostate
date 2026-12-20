@@ -10,7 +10,6 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use serde::Serialize;
 
-use crate::families::Family;
 use crate::mat::Mat;
 use crate::observer::{ObserverState, Series};
 use crate::transport::Graph;
@@ -49,7 +48,9 @@ pub struct Project {
     pub spur: bool,
     /// For a spur: the busy cell it serves.
     pub target: usize,
-    /// The town whose market supplies the materials.
+    /// The town whose market supplies the materials, and whose hands are the
+    /// navvies. A railway's or a canal's line buys each material where it can
+    /// be had along its way (`buy`), and this is the market town of its middle.
     pub town: usize,
     pub cells: Vec<usize>,
     pub new: Vec<usize>,
@@ -79,6 +80,26 @@ pub struct Project {
     /// The wages the project paid last month (canals: its navvies are hands
     /// taken from the town that supplies it).
     pub navvy_pay: f64,
+    // ---- buying along the way (docs/rules/railways.md, "Where a line buys")
+    /// Where this month's order of each material is bought: (good, town, share
+    /// of the month's order), chosen by `ways::choose_sellers` for a railway's
+    /// or a canal's line. A good not named is bought in `town`.
+    pub buy: Vec<(usize, usize, f64)>,
+}
+
+impl Project {
+    /// The towns good `g` is bought in this month, and the share of the
+    /// month's order bought in each.
+    pub fn sellers(&self, g: usize) -> Vec<(usize, f64)> {
+        let named: Vec<(usize, f64)> = self.buy.iter().filter(|b| b.0 == g).map(|b| (b.1, b.2)).collect();
+        if named.is_empty() { vec![(self.town, 1.0)] } else { named }
+    }
+
+    /// What a unit of each good costs as this month's order buys it: the
+    /// price in each town it is bought in, by the share bought there (length G).
+    pub fn prices(&self, price: &Mat) -> Vec<f64> {
+        (0..price.cols).map(|g| self.sellers(g).iter().map(|&(t, share)| share * price[(t, g)]).sum()).collect()
+    }
 }
 
 /// One opened line: (year, a, b, km) in Python; b is -1 for a spur.
@@ -114,9 +135,6 @@ pub struct Event {
     pub tech: Option<usize>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub firm: Option<usize>,
-    /// The family the news is about (`families`; never set without families).
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub family: Option<usize>,
     // chronicle: both absent unless `chronicle.enabled`
     /// Why this is news: the test, the number and what it was held against.
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -142,8 +160,6 @@ pub struct MonthStats {
     pub method_out: Vec<f64>,
     pub hh_got: Mat,
     pub lord_got: Mat,
-    /// (T, G * S): share of each service bought from each good, `share[t][g * S + s]`.
-    pub share: Mat,
     pub hh_spend: f64,
     pub lord_spend: f64,
     pub urban_rent: f64,
@@ -375,19 +391,6 @@ pub struct State {
     pub series: Series,
     pub obs: ObserverState,
 
-    // ---------------- families (all empty when `n_families` is 0)
-    pub families: Vec<Family>,
-    /// Owning family of each firm slot, or -1 for the anonymous small capital.
-    pub f_owner: Vec<i64>,
-    /// Money each family works has paid its family so far: dividends, and its
-    /// cash when it closed.
-    pub f_paid: Vec<f64>,
-    /// Owning family of each cell, or -1 for the anonymous gentry.
-    pub cell_owner: Vec<i64>,
-    /// Rent each cell has paid this year so far, whoever received it.
-    pub cell_rent_paid: Vec<f64>,
-    /// Rent each cell paid over the last complete year (what land is priced on).
-    pub cell_rent_year: Vec<f64>,
     /// (T, G): what each town's buyers asked for last month (households, landlords,
     /// works, mines, building and railway orders), whether or not they got it.
     pub requests: Mat,
@@ -451,7 +454,7 @@ pub struct State {
     pub harvest_dearth_year: i64,
 
     // ---------------- chronicle (empty unless `chronicle.enabled`)
-    /// What the chronicle remembers of towns and families between years.
+    /// What the chronicle remembers of towns between years.
     pub chron: crate::chronicle::ChronicleState,
 
     // ---------------- works: the life cycle
@@ -593,6 +596,10 @@ pub struct State {
     /// The gauges read off the books (docs/rules/gauges.md; empty while
     /// `gauges` is off). Nothing in the economy reads them either.
     pub gauges: crate::gauges::Gauges,
+    /// The reckoning: what each good costs to make or bring in each town, each
+    /// year (docs/rules/reckoning.md; empty while it is off). Nothing in the
+    /// economy reads it; the gauges do.
+    pub reckoning: crate::reckoning::Reckoning,
 
     /// crossings (docs/rules/crossings.md; empty while it does not act): the
     /// menders at work this month on the road works, by town (`crossings::take_menders`).

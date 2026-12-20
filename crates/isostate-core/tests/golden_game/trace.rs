@@ -145,7 +145,6 @@ impl History {
             ("fill", bits(&st.fill.data)),
             ("hh_cash", bits(&st.hh_cash)),
             ("merch_cash", bits(&st.merch_cash)),
-            ("family cash", fingerprint(st.families.iter().map(|f| f.cash.to_bits()))),
             ("F_count", n as u64),
             ("f_alive", fingerprint(st.f_alive[..n].iter().map(|&x| x as u64))),
             ("f_method", fingerprint((0..n).map(|f| st.method(f) as u64))),
@@ -186,7 +185,6 @@ impl History {
                     ("firms", x.firms != y.firms),
                     ("tech", x.tech != y.tech),
                     ("people", x.people != y.people),
-                    ("misc", x.misc != y.misc),
                     ("harvest", x.harvest != y.harvest),
                 ];
                 let names: Vec<_> = changed.iter().filter_map(|&(name, different)| different.then_some(name)).collect();

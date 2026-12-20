@@ -32,3 +32,56 @@ fn names_come_from_matters_keys_not_its_rows() {
         assert!(!(name.starts_with('m') && name[1..].chars().all(|c| c.is_ascii_digit())), "{name}");
     }
 }
+
+/// No idea waits on itself: the export refuses a ring of `needs`, and what it wrote has none. (Until 19
+/// December 2026 nine rings did, copper wire and the telegraph instrument among them: a works of old
+/// know-how waiting for its first buyer, and that buyer waiting for it.)
+#[test]
+fn no_idea_waits_on_itself() {
+    let ring: toml::Value = toml::from_str(
+        "[[method]]\nname = \"make_wire\"\nneeds = [\"make_telegraph\"]\n\n[[method]]\nname = \"make_telegraph\"\nneeds = [\"make_magnet\", \"make_wire\"]\n\n[[method]]\nname = \"make_magnet\"\n",
+    )
+    .unwrap();
+    let e = export::no_wait_in_a_ring(&ring).unwrap_err();
+    assert!(e.contains("make_telegraph -> make_wire -> make_telegraph"), "{e}");
+    let line: toml::Value = toml::from_str("[[method]]\nname = \"make_wire\"\n\n[[method]]\nname = \"make_telegraph\"\nneeds = [\"make_wire\"]\n").unwrap();
+    assert!(export::no_wait_in_a_ring(&line).is_ok());
+    let written = std::fs::read_to_string(export::root().join("data/matter/content.toml")).unwrap();
+    export::no_wait_in_a_ring(&toml::from_str(&written).unwrap()).unwrap();
+}
+
+/// History's year (docs/designs/schedule.md): the world written holds one table, `[history]`, with a year for every
+/// idea of the game not known in 1750, and history's own table's year wherever that has the idea; no idea of the
+/// world waits on a count of goods, only on goods named (`uses`).
+#[test]
+fn every_idea_has_historys_year_and_no_count() {
+    let root = export::root();
+    let written: toml::Value = toml::from_str(&std::fs::read_to_string(root.join("data/matter/content.toml")).unwrap()).unwrap();
+    let years: toml::Value = toml::from_str(&std::fs::read_to_string(root.join("crates/isostate-matter/data/abroad_history.toml")).unwrap()).unwrap();
+    let history = written["history"].as_table().expect("a [history] table");
+    // an entry laid later replaces an earlier one's table whole: the last `discover` written for a name is the one read
+    let mut last: std::collections::BTreeMap<&str, (bool, usize)> = std::collections::BTreeMap::new();
+    for t in ["method", "tech"].iter().flat_map(|k| written[*k].as_array().unwrap()) {
+        let name = t["name"].as_str().unwrap();
+        let idea = t.get("known").and_then(|k| k.as_bool()) == Some(false) || t.get("causes").is_some();
+        let e = last.entry(name).or_insert((false, 0));
+        e.0 |= idea;
+        if let Some(d) = t.get("discover").and_then(|d| d.as_table()) {
+            e.1 = d.len();
+        }
+        assert!(t.get("uses").is_none_or(|u| u.as_array().is_some_and(|u| u.iter().all(|g| g.is_str()))), "{name}: uses names goods");
+    }
+    let mut ideas = 0;
+    for (name, &(idea, counts)) in &last {
+        if !idea {
+            continue;
+        }
+        ideas += 1;
+        let y = history.get(*name).and_then(|y| y.as_integer()).unwrap_or_else(|| panic!("{name} has no year in [history]"));
+        if let Some(h) = years["idea"].get(*name).and_then(|v| v.as_integer()) {
+            assert_eq!(y, h, "{name}: history's table says {h}");
+        }
+        assert_eq!(counts, 0, "{name} waits on a count of goods");
+    }
+    assert!(ideas > 150, "{ideas} ideas");
+}

@@ -7,7 +7,7 @@
 //! For each planet and start it plays the game's rules a month at a time and, after
 //! every month, looks at every purse the money check counts: the households', the
 //! landlords' and the merchants' cash and incomes by town, each open works' cash,
-//! each line's or port's cash while it is built, each family's, the hauliers'
+//! each line's or port's cash while it is built, the hauliers'
 //! tills, the treasury and the common fund. For each kind it prints the months in
 //! which some purse of that kind stood below nothing, the first such month, and
 //! the worst month's sum of what they lacked as a share of the island's money.
@@ -22,17 +22,17 @@ use isostate_core::params::Rules;
 use isostate_core::money::Holder;
 use isostate_core::state::State;
 
-const KINDS: [&str; 11] =
-    ["households", "landlords", "merchants", "hh income", "lord income", "works", "projects", "families", "tills", "treasury", "fund"];
+const KINDS: [&str; 10] =
+    ["households", "landlords", "merchants", "hh income", "lord income", "works", "projects", "tills", "treasury", "fund"];
 
-fn below(st: &State) -> [(f64, usize); 11] {
+fn below(st: &State) -> [(f64, usize); 10] {
     let neg = |v: &mut (f64, usize), x: f64| {
         if x < 0.0 {
             v.0 -= x;
             v.1 += 1;
         }
     };
-    let mut out = [(0.0, 0usize); 11];
+    let mut out = [(0.0, 0usize); 10];
     for t in 0..st.hh_cash.len() {
         neg(&mut out[0], st.hh_cash[t]);
         neg(&mut out[1], st.lord_cash[t]);
@@ -48,14 +48,11 @@ fn below(st: &State) -> [(f64, usize); 11] {
     for pr in &st.projects {
         neg(&mut out[6], pr.cash);
     }
-    for fam in &st.families {
-        neg(&mut out[7], fam.cash);
-    }
     for &x in &st.tasks.cart_till {
-        neg(&mut out[8], x);
+        neg(&mut out[7], x);
     }
-    neg(&mut out[9], st.purse.treasury);
-    neg(&mut out[10], st.fund_cash);
+    neg(&mut out[8], st.purse.treasury);
+    neg(&mut out[9], st.fund_cash);
     out
 }
 
@@ -96,9 +93,9 @@ fn one(seed: u64, start: &str, end: i64) -> String {
         Ok(s) => s,
         Err(e) => return format!("planet {seed}, {start}: {e}"),
     };
-    let mut months = [0usize; 11];
-    let mut first: [Option<(i64, usize)>; 11] = [None; 11];
-    let mut worst = [(0.0f64, 0i64); 11];
+    let mut months = [0usize; 10];
+    let mut first: [Option<(i64, usize)>; 10] = [None; 10];
+    let mut worst = [(0.0f64, 0i64); 10];
     let mut hungry: Option<String> = None;
     let mut owe = [0.0f64; 2];
     let mut shown = 0;
@@ -161,9 +158,9 @@ fn one(seed: u64, start: &str, end: i64) -> String {
                     let grain = C.gi("grain");
                     let m = &st.engel.meals.month;
                     for s in m.short.iter().take(6) {
-                        eprintln!("  short: town {} ({}), fifth {}, {:.0} people, opening {:.3}, ordered {:.3}, delivered {:.3}, eaten {:.3}", s.town, st.town_name[s.town], s.budget, s.people, s.opening, s.ordered, s.delivered, s.eaten);
+                        eprintln!("  short: town {} ({}), group {}, {:.0} people, opening {:.3}, ordered {:.3}, delivered {:.3}, eaten {:.3}", s.town, st.town_name[s.town], s.group, s.people, s.opening, s.ordered, s.delivered, s.eaten);
                     }
-                    for g in &m.grain {
+                    for g in m.staple.iter().filter(|g| g.good == grain) {
                         let t = g.town;
                         let h = Holder::Merchants(t);
                         eprintln!(
@@ -187,7 +184,7 @@ fn one(seed: u64, start: &str, end: i64) -> String {
     }
     let mut out = format!("planet {seed}, {start}, to {end}{}\n", stopped.map(|e| format!(" (STOPPED: {e})")).unwrap_or_default());
     out += &format!("  {:<12} {:>7} {:>9} {:>12} {:>6}\n", "purse", "months", "first", "worst lack", "in");
-    for k in 0..11 {
+    for k in 0..10 {
         let f = first[k].map_or("-".into(), |(y, m)| format!("{y}-{m:02}"));
         out += &format!("  {:<12} {:>7} {:>9} {:>11.3}% {:>6}\n", KINDS[k], months[k], f, 100.0 * worst[k].0, if months[k] > 0 { worst[k].1.to_string() } else { "-".into() });
     }

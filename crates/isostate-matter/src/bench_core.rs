@@ -124,7 +124,7 @@
 //! of base. The brake falls on each output, and what the merchants refuse is thrown away at the
 //! works, neither stocked nor a cause of short time. A full site goes to the works that bid most (its
 //! surplus a unit of site at the month's prices), in that order, with no logit; its rent moves at the
-//! core's old speed for the land (`land_adjust`, 0.2, gone on 18 December 2026) toward the surplus a unit of site of the
+//! core's speed for the land (`land_adjust`, 0.2 a month) toward the surplus a unit of site of the
 //! last works served while the works ask for more of the site than it holds, and toward nought
 //! otherwise. It is never set against an importer.
 //!
@@ -207,8 +207,8 @@
 //! 0.15, closing after three; a use under 0.25 shrinks a works by 0.15; a return above 0.12 with a
 //! use above 0.65 grows it by K x min(0.5, 0.2 x return / 0.12). The use is the core's smoothed use
 //! (0.9 old, 0.1 new, of the use times the fill). Left out, each said so on the page: entry
-//! (`spawn_sister`, firms.rs :592), sister works, the town's room and the lease
-//! (`works::growth_allowed`, `cell_fits`, `max_K`), finance (`back_firm`, :324), the tasks' machines
+//! (`spawn_sister`, firms.rs :592), sister works, the town's room (gone from the core on
+//! 19 December 2026) and the lease (`cell_fits`, `max_K`), finance (`back_firm`, :324), the tasks' machines
 //! (`machines_a_unit`, :580), and trade between towns. Growth arrives at once, with no plant to order.
 //! - *The return* is the year's profit over the plant of the works' capacity, as the core reads it:
 //!   revenue less the spread, the inputs, the rent and the wages of its labour, its plant's own hours
@@ -230,7 +230,7 @@
 //! - Food is served by meat (the probe's mutton) and grain, clothing by wool and flax. The two needs'
 //!   subsistence, marginal shares and widths are the game's calibration, read from `data/content.toml`
 //!   at run time, the game's own stage (6), each change laid over the one before: food 1.0 and
-//!   clothing 0.03 a head a month, shares 0.25 and 0.17, widths 0.25 and 0.25 as the file now stands.
+//!   clothing 0.03 a head a month, weights 0.25 and 0.17, widths 2.0 and 0.25 as the file now stands (the game itself spends them by the one rule for every need, docs/rules/wants.md, not by this system).
 //!   The other needs are outside the case: their subsistence is left out and their marginal shares go
 //!   to them, spent outside the case. So the budget a head is what is left after the other needs'
 //!   subsistence.
@@ -405,8 +405,8 @@ pub const TARGET_MARGIN: f64 = 0.03;
 pub const BAND: f64 = 0.04;
 /// `depreciation`, params.rs :838: the wear of a year.
 pub const WEAR: f64 = 0.04;
-/// The core's `land_adjust` until 18 December 2026 (the land now changes its use whole at the
-/// sowing): the share of the way the land's use moved, the speed arm B's rent moves at.
+/// `land_adjust`, params.rs :853: the share of the way the land's use moves a month, the speed arm
+/// B's rent moves at.
 pub const LAND_ADJUST: f64 = 0.2;
 /// `expect_rate`, params.rs :855.
 pub const EXPECT_RATE: f64 = 0.3;
@@ -508,7 +508,7 @@ pub fn needs_from_content(text: &str, stage: i64, names: &[&str]) -> Result<Vec<
     let num = |x: &toml::Value| x.as_float().or_else(|| x.as_integer().map(|i| i as f64));
     let mut cur_names = list(svc, "names").ok_or("no services.names")?;
     let mut sub = list(svc, "subsistence").ok_or("no services.subsistence")?;
-    let mut shares = list(svc, "shares").ok_or("no services.shares")?;
+    let mut shares = list(svc, "weights").ok_or("no services.weights")?;
     let mut theta = list(svc, "theta");
     if let Some(changes) = svc.get("change").and_then(|c| c.as_array()) {
         for ch in changes {
@@ -521,7 +521,7 @@ pub fn needs_from_content(text: &str, stage: i64, names: &[&str]) -> Result<Vec<
             if let Some(x) = list(ch, "subsistence") {
                 sub = x;
             }
-            if let Some(x) = list(ch, "shares") {
+            if let Some(x) = list(ch, "weights") {
                 shares = x;
             }
             if let Some(x) = list(ch, "theta") {

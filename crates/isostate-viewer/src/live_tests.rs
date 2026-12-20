@@ -213,7 +213,6 @@ fn same(a: &Table, b: &Table, when: &str) {
         }
         assert!(x == y, "{when}: {name} differs");
     }
-    assert!(ra.owner == rb.owner, "{when}: who owns each square differs");
     // traffic (the core's docs/rules/traffic.md): what each way carried, and the trade between towns
     assert!(ra.traffic.goods == rb.traffic.goods && ra.traffic.mode == rb.traffic.mode, "{when}: what the ways carried differs");
     assert!(ra.traffic.pairs == rb.traffic.pairs, "{when}: the trade between towns differs");
@@ -245,7 +244,7 @@ fn same(a: &Table, b: &Table, when: &str) {
     // those founded in the months of the year in progress already, which a game watched is sent at
     // the year's end, and those closed in them; and with the town each works answers to now, where a game watched has the
     // town it answered to when it was sent
-    let firms = |r: &Replay| r.header.firms.iter().map(|f| format!("{} {} {} {} {:?}", f.name, f.method, f.cell, f.born, f.owner)).collect::<Vec<_>>();
+    let firms = |r: &Replay| r.header.firms.iter().map(|f| format!("{} {} {} {}", f.name, f.method, f.cell, f.born)).collect::<Vec<_>>();
     let (fa, fb) = (firms(ra), firms(rb));
     if let Some(at) = fa.iter().zip(&fb).position(|(x, y)| x != y) {
         panic!("{when}: works {at} is {} against {} ({} works against {}); the next: {:?} against {:?}", fa[at], fb[at], fa.len(), fb.len(), &fa[at + 1..(at + 4).min(fa.len())], &fb[at + 1..(at + 4).min(fb.len())]);
@@ -360,6 +359,10 @@ fn a_game_left_in_the_middle_of_a_year_is_gone_on_with_there() {
 
     // left with the clock in the middle of a year and nothing ordered since the turn: the months are kept all the same
     assert!(!a.month() && !a.month());
+    // (the turn's save is written on a thread of its own, as above: read at once, on a busy
+    // machine it was still June's, 20 December 2026; a month saved as played would be March's)
+    let turned = saves::waited_for(120.0, || saves::read(&file).is_ok_and(|s| (s.year, s.month) == (1754, 0)));
+    assert!(turned, "{}", saves::gave_up(120.0, "the turn was to be saved"));
     assert_eq!(saves::read(&file).unwrap().month, 0, "a month is not saved as it is played");
     // the clock stops: the interface asks for the months to be kept, and they are
     a.live.send(Cmd::Keep);
@@ -446,7 +449,7 @@ fn the_thread_tells_of_a_thing_what_a_game_played_to_the_same_month_tells() {
         assert!(!a.month());
     }
     let rules = isostate_core::params::Rules::Game;
-    let mut b = isostate_core::save::Game::under_to(rules, 7, 0, 0, isostate_core::save::content_last_year(rules)).unwrap();
+    let mut b = isostate_core::save::Game::under_to(rules, 7, 0, isostate_core::save::content_last_year(rules)).unwrap();
     // (a town's card dates its ideas by what is watched at each year's end, as the thread watches it)
     let mut learnt = isostate_core::inspect::Learnt::default();
     for _ in 0..10 {
@@ -658,7 +661,7 @@ fn a_game_that_is_played_holds_the_books_figures_of_its_years() {
     }
     assert_eq!((a.year(), a.live.months), (1752, 3));
     // the same island played by the simulation alone
-    let mut g = isostate_core::save::Game::new(7, 0, 0);
+    let mut g = isostate_core::save::Game::new(7, 0);
     for _ in 0..3 {
         g.year().unwrap();
         g.turn();
@@ -676,13 +679,18 @@ fn a_game_that_is_played_holds_the_books_figures_of_its_years() {
         let held = replay::monthly(&a.r, name, 0, 48);
         let there = st.series.get(name);
         for t in 0..36 {
-            assert!(held[t].is_finite(), "{name} has no figure in month {t}");
-            assert_eq!(held[t].to_bits(), (there[t] as f32).to_bits(), "{name} in month {t}");
+            // (what is inside machinery has no figure while no town can make it: the reckoning
+            // finds no way, docs/rules/gauges.md)
+            let unmade = name.ends_with("_in_machinery") && there[t].is_nan();
+            assert!(held[t].is_finite() || unmade && held[t].is_nan(), "{name} has no figure in month {t}");
+            if !unmade {
+                assert_eq!(held[t].to_bits(), (there[t] as f32).to_bits(), "{name} in month {t}");
+            }
         }
         assert!(held[36..].iter().all(|v| v.is_nan()) && there[36..48].iter().all(|v| v.is_nan()), "{name}: the year in progress has no figure yet");
         // (a gauge can read the same two years running, new work at nothing before anything is found,
         // and so can the years of school, two on an island too poor to buy more)
-        assert!(held[..12].windows(2).all(|w| w[0] == w[1]) && (held[11] != held[12] || name.starts_with("gauge_") || name.starts_with("ages_")), "{name}: a year's figure, the same in its twelve months");
+        assert!(held[..12].windows(2).all(|w| w[0].to_bits() == w[1].to_bits()) && (held[11] != held[12] || name.starts_with("gauge_") || name.starts_with("ages_")), "{name}: a year's figure, the same in its twelve months");
     }
     // which is the island's account of the year, and what a chart by the year shows
     let shares: Vec<f32> = st.acct.years.iter().map(|y| y.share_work as f32).collect();
@@ -1062,7 +1070,7 @@ fn a_new_game_is_on_the_one_land_and_a_save_of_another_is_not_gone_on_with() {
     assert!(a.live.kept);
     drop(a);
     let head = saves::read(&file).unwrap();
-    assert_eq!(head.land_model, iso::save::params(iso::params::Rules::Game, 7, 0).land.globe.model(), "the save says the land the game is on: {head:?}");
+    assert_eq!(head.land_model, iso::save::params(iso::params::Rules::Game, 7).land.globe.model(), "the save says the land the game is on: {head:?}");
 
     // gone on with as --load goes on with it, it is on the same land
     let b = Table::open(&Opening { load: Some(name.clone()), save: Some(name), ..default() });
@@ -1108,7 +1116,7 @@ fn the_work_charts_hold_what_the_core_kept() {
     // hauled by machine in the year after the hoist's find (1909).
     use crate::work_charts::{charts, MACHINE_ROWS, OWNED_ROWS};
     let t0 = std::time::Instant::now();
-    let mut game = Game::on_test_land(iso::params::Rules::Game, 7, 6, 0, 2050, false, Default::default(), &Default::default()).unwrap();
+    let mut game = Game::on_test_land(iso::params::Rules::Game, 7, 0, 2050, false, Default::default(), &Default::default()).unwrap();
     let p = &game.sim.params;
     assert!(p.accounts.enabled && p.gauges.enabled, "the case is played with the books and gauges on");
     let hoist = game.sim.content.tasks.uses.iter().position(|u| u.name == "hoist").expect("the hoist is a machine for a task");
@@ -1201,7 +1209,7 @@ fn made_here_draws_every_good_that_is_made_and_the_ground_is_held_year_by_year()
     // played eighty years under the game's rules, which keep the books and the
     // mines; it leans on no history, only on the books and the workings being kept.
     use crate::overlay::{self, M};
-    let mut game = isostate_core::save::Game::small(7, 0, 0);
+    let mut game = isostate_core::save::Game::small(7, 0);
     let p = &game.sim.params;
     assert!(p.accounts.enabled, "the case is played with the books on");
     let mut board = Board::new(&game.sim);
@@ -1256,7 +1264,7 @@ fn a_games_traffic_and_trade_between_towns_are_its_recordings() {
     // viewer from the books' tables (`traffic::pairs_of_books`). Island 7 under the
     // game's rules, which keep the traffic and the books, ten years; it leans on no
     // history, only on both being kept.
-    let mut game = isostate_core::save::Game::small(7, 0, 0);
+    let mut game = isostate_core::save::Game::small(7, 0);
     let p = &game.sim.params;
     assert!(p.traffic.enabled && p.accounts.enabled, "the case is played with the traffic and the books kept");
     let mut board = Board::new(&game.sim);
@@ -1301,7 +1309,7 @@ fn a_goods_arcs_add_up_to_each_towns_sent_and_received_in_the_books() {
     // year, a town's arcs out sum to what its books say it sent, its arcs in to what it received;
     // a game watched and its recording hold the same flows. Island 7 under the game's rules,
     // played to 1770.
-    let mut game = isostate_core::save::Game::small(7, 0, 0);
+    let mut game = isostate_core::save::Game::small(7, 0);
     let mut board = Board::new(&game.sim);
     while game.last_year() < 1770 {
         game.year().unwrap();
@@ -1330,6 +1338,80 @@ fn a_goods_arcs_add_up_to_each_towns_sent_and_received_in_the_books() {
 }
 
 #[test]
+fn a_games_routes_are_its_recordings_and_lay_its_trade_on_its_traffic() {
+    // The routes of a good (routes.rs): the steps of the towns' trees a game's thread hands
+    // over each year (`LiveYear::routes`) are what its recording keeps; on every link that
+    // carried trade alone, the books' trade laid on them is the traffic record to the byte's
+    // step; and a good's year laid on them reaches its towns. Island 7 under the game's rules,
+    // played to 1770.
+    let mut game = isostate_core::save::Game::small(7, 0);
+    let mut board = Board::new(&game.sim);
+    while game.last_year() < 1770 {
+        game.year().unwrap();
+        board.year(&game.sim);
+        game.turn();
+    }
+    let s = &game.sim;
+    let bytes = isostate_core::record::pack(&s.st, &s.content, &s.params, &s.events, &s.rec, "test", false);
+    let rec = replay::parse("test.bin", &bytes).expect("the game's record reads");
+    let r = &board.r;
+    let k = (game.last_year() - s.content.start_year) as usize;
+    assert!(r.traffic.routes.kept() && rec.traffic.routes.kept());
+    for j in 0..=k {
+        let (a, b) = (r.traffic.routes.bytes(j).unwrap(), rec.traffic.routes.bytes(j).unwrap());
+        assert!(a.1 == b.1, "year {j}: the routes the game handed over and those recorded");
+    }
+    for j in [k / 2, k] {
+        let c = crate::routes::check(&rec, j).expect("the year's routes and traffic are kept");
+        assert!(c.lost == 0.0 && c.laid > 0.0, "year {j}: {c:?}");
+        assert!(c.alone > 50 && c.agree == c.alone, "year {j}: {c:?}");
+    }
+    // a crop's year: from its fields to the markets, and on between towns
+    let most = (0..r.header.goods.len()).map(|g| crate::routes::carried(r, k, g).expect("routes").0.len()).max().unwrap_or(0);
+    assert!(most > 100, "no good went over more than {most} links");
+}
+
+#[test]
+fn the_settlers_arcs_from_the_sea_add_up_to_the_settlers_counted_and_who_moved_is_recorded() {
+    // Migration (arcs.rs `moves`): in a landfall game's first ten years, the settlers' arcs
+    // from the sea to the harbour add up, year by year, to the settlers the game counted
+    // (`ImmigrationState::years`); and who moved from town to town, as the thread hands it
+    // over each year, is what the recording keeps. Island 7 at landfall, on the tests' land.
+    let mut game = Game::on_test_land(iso::params::Rules::Game, 7, 0, 1900, true, Default::default(), &Default::default()).unwrap();
+    assert!(game.sim.params.immigration.enabled, "settlers come by sea at landfall");
+    let mut board = Board::new(&game.sim);
+    for _ in 0..10 {
+        game.year().unwrap();
+        board.year(&game.sim);
+        game.turn();
+    }
+    let s = &game.sim;
+    let bytes = iso::record::pack(&s.st, &s.content, &s.params, &s.events, &s.rec, "test", false);
+    let rec = replay::parse("test.bin", &bytes).expect("the game's record reads");
+    let y0 = s.content.start_year;
+    let (mut arcs, mut counted) = (0.0f64, 0.0f64);
+    for k in 0..10 {
+        assert_eq!(board.r.holds.moves[k], rec.holds.moves[k], "year {k}: who moved, as handed over and as recorded");
+        let by_sea: f64 = crate::arcs::moves(&rec, k).iter().filter(|m| m.0.is_none()).map(|m| m.2 as f64).sum();
+        let came: f64 = s.st.immigration.years.iter().filter(|y| y.0 == y0 + k as i64).map(|y| y.1).sum();
+        assert!((by_sea - came).abs() <= 1e-4 * came.max(1.0), "{}: the arcs from the sea carry {by_sea}, the game counted {came}", y0 + k as i64);
+        (arcs, counted) = (arcs + by_sea, counted + came);
+    }
+    assert!(counted > 100.0, "only {counted} settlers came in ten years");
+    // every settler came to a harbour: a town on the coast, from where its arc begins at sea
+    let ports: std::collections::BTreeSet<usize> = (0..10).flat_map(|k| crate::arcs::moves(&rec, k)).filter(|m| m.0.is_none()).map(|m| m.1).collect();
+    let cen: Vec<(f32, f32)> = (0..rec.n).map(|c| ((c % rec.w) as f32 + 0.5, (c / rec.w) as f32 + 0.5)).collect();
+    for t in ports {
+        assert!(s.st.world.coast[s.st.town_node[t]], "settlers to {t}, not on the coast");
+        // (the arc begins on the water off the port)
+        let p = crate::arcs::offshore(&rec, &cen, t).expect("the sea off a port");
+        let c = (p.y.clamp(0.0, rec.h as f32 - 1.0) as usize) * rec.w + p.x.clamp(0.0, rec.w as f32 - 1.0) as usize;
+        assert!(!crate::overlay::land(&rec, c), "the arc to {t} begins on land at {p}");
+    }
+    eprintln!("{arcs:.0} settlers by sea in ten years, {counted:.0} counted");
+}
+
+#[test]
 fn the_roads_drawn_are_those_the_carts_wore_and_close_few_squares() {
     // The roads the carts wore (`network::drawn_links`), measured on a recorded run:
     // island 7 under the game's rules, which keep the traffic, played forty years and
@@ -1340,7 +1422,7 @@ fn the_roads_drawn_are_those_the_carts_wore_and_close_few_squares() {
     // and with the rule off the picture is the one before. (The simulation's own log
     // keeps a made road drawn while it stays made, since 10 December 2026, so it is not
     // the carts' rule alone and is not set beside it.)
-    let mut game = isostate_core::save::Game::small(7, 0, 0);
+    let mut game = isostate_core::save::Game::small(7, 0);
     assert!(game.sim.params.traffic.enabled, "the case is played with the traffic kept");
     for _ in 0..40 {
         game.year().unwrap();
@@ -1389,7 +1471,7 @@ fn a_games_squares_are_its_recordings_and_the_books() {
     // squares the same game's `run.bin` makes when it is read, in every year, and those
     // of the last year are the simulation's own. Island 5 under the game's rules, which
     // keep the squares, twelve years; it leans on no history, only on something being built.
-    let mut game = isostate_core::save::Game::small(5, 0, 0);
+    let mut game = isostate_core::save::Game::small(5, 0);
     assert!(game.sim.params.squares.enabled, "the case is played with the squares kept");
     let mut board = Board::new(&game.sim);
     for _ in 0..12 {
@@ -1475,7 +1557,7 @@ fn a_towns_making_comes_from_the_thread_and_follows_the_year() {
     use isostate_core::inspect::Thing;
     let mut a = Table::open(&Opening { seed: 7, fresh: true, shots: true, advance: 9, ..default() });
     let rules = isostate_core::params::Rules::Game;
-    let mut b = isostate_core::save::Game::under_to(rules, 7, 0, 0, isostate_core::save::content_last_year(rules)).unwrap();
+    let mut b = isostate_core::save::Game::under_to(rules, 7, 0, isostate_core::save::content_last_year(rules)).unwrap();
     for _ in 0..10 {
         b.year().unwrap();
         b.turn();
@@ -1645,7 +1727,7 @@ fn a_stroke_of_the_brush_shows_in_the_years_ground_and_taken_back_leaves_the_unt
 /// rules, played to 1760 (the books kept, as the game keeps them).
 #[test]
 fn a_games_goods_figures_are_its_recordings() {
-    let mut game = isostate_core::save::Game::small(7, 0, 0);
+    let mut game = isostate_core::save::Game::small(7, 0);
     assert!(game.sim.params.accounts.enabled, "the case is played with the books kept");
     let mut board = Board::new(&game.sim);
     while game.last_year() < 1760 {

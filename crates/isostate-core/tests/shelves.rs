@@ -14,7 +14,6 @@ use isostate_core::*;
 fn island() -> (State, Content, Params) {
     let mut P = test_params();
     P.seed = 3;
-    P.n_families = 6;
     P.end_year = Some(1760);
     let r = sim::run_with(&P, test_content(), false, true).expect("the run finishes");
     let mut st = r.state;

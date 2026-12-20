@@ -1,12 +1,12 @@
 # The rules of a new game
 
-*17 December 2026, read from the code after the day's deletions. A new game is `params::default_params()` (crates/isostate-core/src/params.rs), the Matter content (`tree::content`, data/matter/*.toml, laid on stage 0 of data/content.toml) and, on the landing start, `landfall::landfall` (landfall.rs:84-90), which turns on `frontier` and `immigration` and sets `longrun.freight_from` to 1750. A game begins with no great families (save.rs:185-192). Paths are under crates/isostate-core/src/ unless they start with data/. Nothing was built or run to write this page.*
+*17 December 2026, read from the code after the day's deletions. A new game is `params::default_params()` (crates/isostate-core/src/params.rs), the Matter content (`tree::content`, data/matter/*.toml, laid on stage 0 of data/content.toml) and, on the landing start, `landfall::landfall` (landfall.rs:84-90), which turns on `frontier` and `immigration` and sets `longrun.freight_from` to 1750. Paths are under crates/isostate-core/src/ unless they start with data/. Nothing was built or run to write this page.*
 
 ## At a glance
 
-- **Rules running: 39 of the 44** that `params::RULES` lists (params.rs:551), on the settled start. Off: `frontier`, `immigration`, `joint`, `carriage`; `start` is the choice of start, not a rule. Of the 39, 8 only watch or keep records and move nothing: `chronicle`, `accounts`, `gauges`, `linked`, `pay`, `traffic`, `squares`, `rail_course` (`ways`). About fifteen more mechanisms run with no table of their own, on the plain fields at the top of `Params`; they have rows below.
-- **Numbers picked by hand: about 375.** Counted as: 69 plain numbers at the top of `Params` that a new game reads (params.rs:778-865, family fields and the two news detectors left out); 161 numbers in the tables of the 31 rules that move the game (`Default`/`game()`; the land maker's own numbers left out, as world making); 91 named `const`s in those rules' modules that set behaviour (indexes, unit conversions and drawing left out); and about 55 bare numbers written into rule code (the ones named in the tables below). Some of these carry a written source (the life table, births, the freight pence, the university and berth tables, the bridge spans); they are counted too. Content data (Matter's 113 discovery thresholds, the needs' shares in data/content.toml) is not counted.
-- **Calendar years that change behaviour: 13 places on the settled start, 14 on the landing.** Counted as each place in rule code or rule data where the year of the calendar, not a cause, decides what happens: ten single years (1792 and 1877 count as one rule), two dated tables, and one trend by the year. The list is at the foot of the page.
+- **Rules running: 40 of the 45** that `params::RULES` lists (params.rs:551), on the settled start. Off: `frontier`, `immigration`, `joint`, `carriage`; `start` is the choice of start, not a rule. Of the 40, 8 only watch or keep records and move nothing: `chronicle`, `accounts`, `gauges`, `linked`, `pay`, `traffic`, `squares`, `rail_course` (`ways`); `reckoning` watched until 19 December 2026, and the works' plans read it now. About fifteen more mechanisms run with no table of their own, on the plain fields at the top of `Params`; they have rows below.
+- **Numbers picked by hand: about 360** (365 on 17 December; `who_works` lost three on 18 December; on 19 December `husbandry_boost` went and `farm_mach_boost` was read from a source). Counted as: 69 plain numbers at the top of `Params` that a new game reads (params.rs:778-865, the two news detectors left out); 161 numbers in the tables of the 31 rules that move the game (`Default`/`game()`; the land maker's own numbers left out, as world making); 91 named `const`s in those rules' modules that set behaviour (indexes, unit conversions and drawing left out); and about 55 bare numbers written into rule code (the ones named in the tables below). Some of these carry a written source (the life table, births, the freight pence, the university and berth tables, the bridge spans); they are counted too. Content data (Matter's 113 discovery thresholds, the needs' shares in data/content.toml) is not counted.
+- **Calendar years that change behaviour: 12 places on the settled start, 13 on the landing.** Counted as each place in rule code or rule data where the year of the calendar, not a cause, decides what happens: nine single years (1792 and 1877 count as one rule), two dated tables, and one trend by the year. The list is at the foot of the page.
 
 Grades: **true** = a cause that holds for any good, town or person, numbers from a source or physics; **half** = a real cause with a shape or a number picked by hand carrying weight; **made up** = a cap, a fixed share, a smoothing, a named special case or a date in place of a cause.
 
@@ -16,17 +16,17 @@ Grades: **true** = a cause that holds for any good, town or person, numbers from
 |---|---|---|---|
 | Content laid: `tree`, tree.rs:849 | the Matter world: 221 goods, 242 methods, 8 sectors (data/matter/content.toml, written by `cargo run -p isostate-matter -- compile`) | half | `GAME_STAGE` 6 (tree.rs:40); `canal_stone` 0.35 (tree.rs:113); every number chosen for the goods themselves is listed in [designs/goods-choices.md](designs/goods-choices.md) |
 | Steel fixes, content.rs:1016-1059 | a converter costs what its steel can carry | made up | plant × 0.3, a steel rail worth 3 iron rails, five thresholds 2.8M/90k/3.3M/350k/150k; laid on stage 0, and the Matter world lays its own `bessemer` card over it |
-| Discovery, tech.rs:55-64 | making things leads to invention | half | once every threshold is met, `discovery_rate` 0.18 a year; Matter's 113 thresholds are "first estimates" (data/matter/README.md:154); know 0.25 in the finding town (tech.rs:199) |
+| Discovery, tech.rs (`discovery`, `ready`) | history's schedule: no idea before history's year, then found once its parents are known and the goods of its practice are made in the region | half | history's years read (`data/abroad_history.toml`, else matter's row, the export's `[history]`); parents read from history, each with its source (choices.toml, `[[idea]]`); `discovery_rate` 0.18 a year once ready, read off the band of the first adopters in the adoption lags of 31 technologies (designs/schedule.md); "in use" is more than a crumb made in the year, the crumb picked by hand; know 0.25 in the finding town picked by hand. `tree.pace` 0 moves every year at once. No counts: matter's 8,000 and 15,000 loads, the tree's years of 1750's making and science's lag of 27.69 years went on 19 December 2026 |
 | Diffusion, tech.rs:226-247 | knowledge spreads by contact | half | `diffusion_rate` 0.3, `diffusion_dist` 35, weight 0.7 on contact |
 | Learning by doing, firms.rs | experience curves | half | capped at `learn_cap` 4 |
 | Ideas found by causes: `tree.causes` on (params.rs:898) | no idea has a year before which it cannot be found | true | every `found_after` unlaid (tree.rs, `lay_all`; tasks.rs:476) |
-| Machines, machines.rs | machines bought where they pay, better with steel poured | half | `adopt_span` 6, `life_months` 96, `quality_Q0` 1M, `quality_b` 0.6, `quality_cap` 4, `quarry_reach` 1, `quarry_input` 0.001, `inherit` 0.5; mine and farm boosts `pump_input` 0.0004, `pump_boost` 2, `wagon_input` 0.002, `wagon_boost` 0.6, `husbandry_boost` 0.6, `farm_mach_boost` 0.8, `farm_mach_input` 0.0004, `tools_boost` 0.5, `tools_scale` 0.01 |
+| Machines, machines.rs | machines bought where they pay, better with steel poured | half | `adopt_span` 6, `life_months` 96, `quality_Q0` 1M, `quality_b` 0.6, `quality_cap` 4, `quarry_reach` 1, `quarry_input` 0.001, `inherit` 0.5; mine and farm boosts `pump_input` 0.0004, `pump_boost` 2, `wagon_input` 0.002, `wagon_boost` 0.6, `farm_mach_input` 0.0004 (`farm_mach_boost` 0.6467 is read at both ends of q, machines.md), `tools_boost` 0.5, `tools_scale` 0.01 |
 | Machines' ceiling ramp, machines.rs:105-119 | none: a date | made up | +0.1 a year from 1901 to 9 in 1950 |
 | Machines for tasks with rungs: `tasks`, `tasks.rungs` on (params.rs:903) | a machine takes a task when cheaper than hands | half | five fixed classes (`K` 5, tasks.rs:77); `adopt_years` 8, `dial` 1; `ladder::USE` 0.02 |
 | Harvest, harvest.rs | weather | half | `island_sd` 0.05, `district_sd` 0.05, `reach` 30, pasture 0.4, `foreseen` 0.5, `dearth_rise` 0.15; `LEAN_Z` 0.5, `LEAN_YEARS` 3, `DEARTH_QUIET` 3; news at z 1.8 / 2.3 |
 | Woods, woods.rs, land.rs | woods regrow and are managed | half | `forest_capacity` 1,635,448 loads, `forest_regrow` 0.12, `clearing_timber` 3000, managed `regrow` 3 |
 | Mines, mines.rs | deposits, depth, haulage; every ore dug by a mine on its ground (goods.md, piece 4) | half | a new mine's A from the iron mine's measured 1750 and its alpha the iron mine's (export.rs, `mine_of`); every ground but coal on iron's scale and floor; `reach` 2, `haul` 0.05, `sink` 40, `open_at` 10, `idle_years` 10, `memory` 0.3, `year_room` 0.15, `reserve` 2e7, 8000 hands a cell, `CELL_LIMIT` 0.5 of a cell, `FIRST_ROUNDS` 3 |
-| Fish, fish.rs, mines.rs ([fish.md](rules/fish.md)) | the water holds so many fish, and a stock fished hard gives less the year after | made up | every number: `BOAT_REACH` 5 squares, `SEA_T_KM2` 20, `RIVER_T_KM2` 30, `RIVER_WIDTH_M` 4, `REGROW` 0.5, `LEAST_STOCK` 0.02; the landing's A from the iron mine's measured 1750 |
+| Fish, fish.rs, mines.rs ([fish.md](rules/fish.md)) | the water holds so many fish, and a stock fished hard gives less the year after | made up | every number: `BOAT_REACH` 5 squares, `SEA_T_KM2` 48, `RIVER_T_KM2` 30, `RIVER_WIDTH_M` 4, `REGROW` 0.51, `LEAST_STOCK` 0.02; the landing's A from the iron mine's measured 1750 |
 | Crops from the climate, crop_climate.rs (matter), landcells.rs, globeland.rs ([land.md](rules/land.md)) | each crop grows where its year fits it, by FAO's EcoCrop | half | `NIGHT_BELOW_MEAN_C` 5; each cereal yields wheat's grain where it fits as well; the fibres' yields (goods-choices.md, "Crops") |
 | Surveys, market_news.rs:213-260, prospect.rs | prospecting | half | one test a town a month; every sector whose field is a ground; score divisor 10; depth bands 50/150/300 m (prospect.rs); a test proves a seam whose top is within 150 m (market_news.rs:265); `COAL_FLOOR` 0.18, `ORE_FLOOR` 0.15 |
 | The land, landform.rs, globeland.rs | a region of a made planet | true | the land maker's own numbers (not counted here) |
@@ -47,10 +47,10 @@ Grades: **true** = a cause that holds for any good, town or person, numbers from
 | Expected prices, econ.rs | adaptive expectations | made up | `expect_rate` 0.3 a month |
 | Smoothings, econ.rs:1352-1353, 1832 | none | made up | fill 0.7/0.3, use 0.9/0.1, sales 0.8/0.2 |
 | Merchants' and firms' cash, econ.rs | working capital | made up | firms keep `firm_buffer_months` 4, pay `firm_div_rate` 40% of the excess; merchants 2 months, 15% |
-| Money issue: `money`, money.rs:45 | new money | made up | 1.75% a year |
+| Money issue: `money`, money.rs:45 | new money, to the hands and the owners as far as each holds money | made up | 1.75% a year |
 | Paying and lending: `money::pay`, money.rs | nobody pays with money they lack | half | lenders the town's landlords and households, at no interest; a merchants' stock counted to `SELLABLE_MONTHS` 8 of its sales |
 | Common fund, commons.rs, econ.rs:1893 | rent shared by head | made up | pays 0.9 a month of what it holds, nothing while in debt |
-| Land market, land.rs | each square to the highest rent, each sector taking the land its town asks for at its row's yield, once a year at the sowing (von Thünen) | yes | `land_fixed_cost` 0.15 (the wild's bid) |
+| Land market, land.rs | land goes to the highest rent | half | logit `land_theta` 3, `land_adjust` 0.2 a year, `land_fixed_cost` 0.15 |
 | Pace of plant orders: `pace`, pace.rs | plant comes in over a year | half | one twelfth a month (`months` 12); the warm-up's quarter (`QUARTER_SHARE` 0.25) |
 
 ## Works and investment
@@ -62,9 +62,10 @@ Grades: **true** = a cause that holds for any good, town or person, numbers from
 | Labour adjusts partly, econ.rs | hiring takes time | made up | `labor_adjust_ex` 0.15, `labor_adjust_firm` 0.35 a month |
 | Entry: weighing sites, firms.rs:217-255, entry.rs | invest where the return is best | half | return 12 × (K × 0.85 × margin − rent)/capital; rent bid 1.25 × land rent, at least 0.01; delivered price ≥ 0.25 × town price; `candidates` 32; `agglo_same` 0.08; `entry_K_frac` 0.4, `footprint_K_mult` 4 |
 | Entry: hurdle, entry.rs:232, firms.rs:633 | cost of capital | made up | `hurdle` 12%, tripled past 2 + people/40,000 works of a method in a town; know > 0.02 (entry.rs:235) |
-| Entry: funds, firms.rs | savings finance works | made up | `invest_frac_hh` 8% of households' cash, `invest_frac_lord` 25% of landlords' |
+| Entry: funds, firms.rs | the owners' savings finance works; the hands, who live on their wages, put nothing in (18 December 2026) | made up | `invest_frac_lord` 25% of landlords' cash (`invest_frac_hh` 8% is now only the hands' put into the lorries' till, tasks.rs) |
 | Founding cost, firms.rs:593, works.rs:472 | founding costs more than plant | made up | 1.15 × the plant bill |
-| Year's room: `works`, works.rs | builders are limited | made up | new capacity ≤ `year_room` 0.15 of monthly trade a year; one works ≤ `room_share` 0.34 of it; a new works `entry_share` 0.10 of monthly trade; `built_share` 0.05; `keep` 0.8 |
+| Year's room: `works`, works.rs | builders are limited | made up | new capacity ≤ `year_room` 0.15 of monthly trade a year; one works ≤ `room_share` 0.34 of it; a new works `entry_share` 0.10 of monthly trade; `built_share` 0.05; `keep` 0.8; the room a stand-in until W3, plant that takes time to build (taken out and put back on 19 December 2026: devlog) |
+| What a plan reads: plans.rs | a plan earns a gap while it lasts and the rate after | half | the price faded to the reckoned at the region's own speed (one over the median spell, measured); `SPELL` 2, a gap's width that opens a spell, and `SITE_USE` 0.85, picked by hand |
 | Cell limit and sister works, works.rs | land holds so much plant | half | `cell_limit` 0.8 of a cell; `hands_per_cell` 2000 m² a hand; shops in blocks of `block_m2` 65, `block_weight` 4; `BUILD_YEARS` 6 |
 | Walk to work, works.rs | commuting costs | half | 2% more labour a unit of path (`walk`) |
 | Review: grow, shrink, close, firms.rs:705-719 | profits and losses | made up in form | grow if return > hurdle and use > 0.65; shrink to 0.85 below use 0.25; close on 3 loss years, cash < −max(6 months, 0.4 × capital), or size < 0.03 of K0 |
@@ -72,30 +73,26 @@ Grades: **true** = a cause that holds for any good, town or person, numbers from
 | Depreciation, by_month.rs | wear | half | `depreciation` 4% a year for every plant |
 | Owners' shares, owners.rs | who paid in is paid out | true | |
 | Fuel ration, fuel.rs | works burn the fuel that came | true | |
-| Opening works of 1750, sim.rs:300-304 | 1750's trades | made up | iron 0.55 × tools, charcoal 2.3 × iron, bricks 0.03 a head; 1.25 × need; the goods named |
-| Railways and canals: `railways`, `canals`, ways.rs | promoters build where the saving pays | half | top 30 town pairs (ways.rs:895); saving × `rail_induced` 2.5; hurdles `rail_hurdle` 0.06, canals 0.1; subscribed 35% of landlords' cash, 8% of households', refused under half (ways.rs:653-680); rail 5 × (40 rails, 30 timber, 30 stone) a cell; 24 months; `RULING` 1/100, `BANK` 1/37.7; 40 lines at once; branches: 8 districts, gaps 3 and 6, 5 years' rest; canals: a step 0.08 and the wharf 0.45 (history's, rules/modes.md; `cost` 0.13 and `wharf` 0.4 weigh only a journey's time), stone 150, bricks 80, timber 60, clay 200, `lock_cells` 80, `wages` 2, 36 months, 12 at once, navvies ≤ 0.2 of hands |
+| Opening works of 1750, sim.rs (`seed_firms`) | 1750's trades | half | the trades that feed them by the content's recipes (`opening_chain`); bricks 0.03 a head; 1.25 × need; the goods named |
+| Railways and canals: `railways`, `canals`, ways.rs | promoters build where the saving pays | half | top 30 town pairs (ways.rs:895); saving × `rail_induced` 2.5; hurdles `rail_hurdle` 0.06, canals 0.1; subscribed 35% of landlords' cash, 8% of households', refused under half (ways.rs:653-680); rail 5 × (40 rails, 30 timber, 30 stone) a cell; 24 months; `RULING` 1/100, `BANK` 1/37.7; 40 lines at once; branches: 8 districts, gaps 3 and 6, 5 years' rest; canals: a step 0.08 and the wharf 0.45 (history's, rules/modes.md; `cost` 0.13 and `wharf` 0.4 weigh only a journey's time), stone 150, bricks 80, timber 60, clay 200, `lock_cells` 218 (history: the Grantham Canal's locks against its cut), earth at 3½d a cubic yard on a cut 14 m wide with sides of 1.5 (`EARTH_CELLS`, `CUT_WIDTH_M`, `CUT_SLOPE`, `MAX_CUT_M` 18 m), `wages` 2, 36 months, 12 at once, navvies ≤ 0.2 of hands; a canal's course: a town's square `TOWN` 30, a cell of cut through houses billed as 30 more, its point `APART` 0.06 cell from the roads', a basin up to `BASIN_REACH` 0.5 cell past a town's cell (canals.rs) |
 
 ## People and wants
 
 | Rule, file | Cause | Grade | Numbers picked by hand |
 |---|---|---|---|
 | Household budget, econ.rs:557 | spending out of income and wealth | made up | `cons_income` 0.9 of last month's income + `cons_wealth` 0.035 of cash |
-| Landlords, econ.rs:571-579 | rent receivers | made up | `lord_share` 1% of each town's people; 0.75 / 0.04 |
-| Linear expenditure system, wants.rs | needs met first | half | floors and shares by hand in the content |
-| Goods chosen for a need, econ.rs:62-100 | households buy the goods that serve a need most cheaply, by a logit | made up in form | `logit_theta` 0.25, or the content's width for each need |
+| Owners, econ.rs (households) | those who live on rent, royalties, the works' and the shops' dividends and their part of the new money, among the town's people | made up | `lord_share` 1% of each town's people; 0.75 / 0.04 |
+| One rule for every need, wants.rs | the next shilling where it does most good; floors first, the cheapest way; some needs end | half | floors and weights by hand in the content; ends: food 1.7 (sourced in the content), drink 1.0 load |
+| Goods chosen for a need, wants.rs `Shop` | above its floor a need is bought by a logit over the goods that serve it | half | food's width 2.0 (fitted to Allen et al. 2009, data/content.toml); the others 0.25 and 2.0 by hand |
+| A town's market cleared with its households, wants.rs `clear_town` | one budget: every group chooses at the month's prices, and money a short good leaves stays in the purse | half: one round; the later rounds wait for the rate | |
 | Fuels chosen for heat, econ.rs:103 | buyers burn the fuels that give heat most cheaply, by a logit | made up in form | `heat_theta` 0.2 |
-| Engel's curve: `engel`, engel.rs | richer households buy differently | half | `y_ref` 2, `strength` 3 |
-| Engel's lean, engel.rs:81 | none: a date | made up | from 1900, complete in 1970 |
-| Five kitchens, preview_meals.rs | unequal incomes; food first | half | fifths at 0.375/0.525/0.8/1.25/2.05 of the mean; appetite 1.12, 4.28, 0.87, 24, 0.65, 1.35 |
-| Meat and milk by Matter key, preview_meals.rs:75-76 | dearer foods as income allows | made up | `m1698`, `m1705` meat, `m1699` milk; variety: meat peak 2.30, end 0.27, milk peak 1.05, end 0.30 (preview_meals.rs:96) |
-| Drink, preview_meals.rs:266, wants.rs:36-49 | a household drinks only so much | made up | the end is one load of grain or beer a head a month |
-| Landlords' food end, econ.rs:606 | satiation | half | 1.7 rations (data/content.toml:368) |
+| Kitchens, preview_meals.rs | each group eats from its cupboard and keeps the rest | half | appetite 1.12, 4.28, 0.87, 24, 0.65, 1.35 |
 | People by age, ages.rs | a people is its cohorts | true | |
 | Deaths, ages.rs | food and cures | half | life table `hazard` [0.0349, 0.0222, 0.1095] sourced; `food` [0.77, 0.57, 0.32], `food_full` 6, `toll` [1.6, 0.7, 1], `PROFILE` (17 values), `movers` 3, `dearth` 2 |
-| Births, ages/births.rs | living now against childhood, schooling | true | `RISE` 0.40, `TFR_LOW` 1.7, `LINE` sourced; `SCHOOL_YEARS_BACK` 10 has none |
+| Births, ages/births.rs | living now against childhood, schooling, the town's deaths | true | `RISE` 0.40, `TFR_LOW` 1.7, `LINE` sourced; `low` computed from `TFR_LOW` and the hazards; `SCHOOL_YEARS_BACK` 10 has none |
 | Crowding and dearth: `people`, peopling.rs | cities killed until drains; hunger | half | `town_deaths` 0.012 at `town_size` 10,000; drains from `clean_from` 4 over `clean_span` 6 baskets; dearth 1.0 to 0.6, 3% deaths, 2% leave; `y_still` 1.3 |
 | Migration, people.rs:90-94 | people go where living is better | half | `migration_rate` 5% a year, willingness ≤ 1, `exp(−cost/60)`; arrivals ≤ `arrivals_max` 10% of a town |
-| Who works: `who_works`, who_works.rs | children, students, the old work less | half | `child` 0.25, `working` 0.70, `old` 0.55, `pensioned` 0.08 (who_works.rs:62) |
+| Who works: `who_works`, who_works.rs | men, women and children work at history's rates by age and sex, each a hand at their pay over a man's; students and the old work less | half: sourced, but the rates of about 1800 hold to 2050 until hours are chosen ([designs/hours.md](designs/hours.md), piece 2) | `pensioned` 0.08; the rest sourced (docs/rules/hands.md): men 1 and old men 0.5, women 1, 1/6, 1/3 and 1/6 of a year (Horrell, Humphries and Weisdorf 2020), women's pay 0.5 (Humphries and Weisdorf 2016), boys 0.42 and girls 0.24 at ten to fourteen (Kirby 2003, the census of 1851), a child's pay 0.25 (read off Horrell and Humphries 2018) |
 | Carters are people: `carting`, carting.rs | carting takes hands | true | `labor` 1, ≤ `max_share` 0.5 of hands, `adjust` 0.25 |
 | The far cost, far.rs | goods carted to a farm cost more | true | `MOTOR` 0.127, `FAR` 20; journeys named |
 | Care: `care`, care.rs | the old and the rich buy care | made up | `base` 0, `per_old` 0.65, over-80s × 3, `cap` 0.5; `BASE_AFTER` 10 only dates a watched price (care.rs:233, 320) |
@@ -138,7 +135,7 @@ Grades: **true** = a cause that holds for any good, town or person, numbers from
 
 ## Rules that only watch
 
-`chronicle` (the news), `accounts` (the books), `gauges` (work's share and such), `linked` (a cost of living linked every 5 years), `pay`, `traffic` (each way's load), `squares` (125 m squares kept from 1750), `rail_course`. Two are read by another: `courses`, which prices trunk roads for `highways`, reads `traffic`'s cart weights at the year's end, and `rail_course` prices `squares`' house blocks and parks as town ground (rail_course.rs:343).
+`chronicle` (the news), `accounts` (the books), `gauges` (work's share and such, read through `reckoning`), `reckoning` (what each good costs to make or bring in each town; 12% on plant, `hurdle`, and two numbers of its own, `SETTLED` and `PASSES`, picked by hand; read by the plans since 19 December 2026), `linked` (a cost of living linked every 5 years), `pay`, `traffic` (each way's load), `squares` (125 m squares kept from 1750), `rail_course`. Two are read by another: `courses`, which prices trunk roads for `highways`, reads `traffic`'s cart weights at the year's end, and `rail_course` prices `squares`' house blocks and parks as town ground (rail_course.rs:343).
 
 ## Switches that may be off in a new game
 
@@ -155,7 +152,6 @@ All still in the code; each is off in `default_params` unless a start turns it o
 
 | Where | Year | What it does |
 |---|---|---|
-| engel.rs:81 | 1900, over 70 years | the richer set leans to comfort |
 | ground.rs:98-99 | 1900, over 20 years | rent clears room, reach, floors |
 | city.rs:70, 74 | 1900, over 10 years | people follow jobs; gains of size |
 | longrun.rs:71 | 1900 (settled) | freight rides on the cost of living |
@@ -177,7 +173,7 @@ Not counted: pace.rs:63 (1750, the first year of every game, so it changes nothi
 
 | Where | Name | What it does |
 |---|---|---|
-| sim.rs:186-190 | ideas `steam_pumping`, `wagonway`, `railway`, `improved_husbandry`, `farm_machinery` | the mine and farm boosts; panics if absent |
+| sim.rs:186-190 | ideas `steam_pumping`, `wagonway`, `railway`, `improved_husbandry`, `farm_machinery` | the mine and farm boosts (`improved_husbandry` lifts nothing since 19 December 2026); panics if absent |
 | sim.rs:300-304 | `iron`, `tools`, `charcoal`, `bricks`, `cloth`, `services` | the works of 1750 |
 | content.rs:381-392 | sector fields `fertility`, `pasture`, `forest` | which sectors till, graze, cut |
 | content.rs:1018-1050 | methods `bessemer`, `steel_rolling`; goods `steel`, `rails`, `machinery` | the steel fixes |
@@ -185,9 +181,6 @@ Not counted: pace.rs:63 (1750, the first year of every game, so it changes nothi
 | tasks.rs:87 | sectors `farm`, `pasture`, `forestry`, `quarry`, `claypit`, `ironmine`, `coalmine` | the land's tasks |
 | tasks.rs:426, 442, 1812 | `carting`; sector `farm` | lorries; the farm's machines |
 | market_news.rs:88-90 | sector fields `coal`, `ore` | the only deposits surveyed |
-| preview_meals.rs:75-76, 388-390, 459-460, 541-542 | `m1698`, `m1705`, `m1699`, `grain`; service `table` | meat, milk, the staple |
-| wants.rs:36, 42 | `grain`, `beer`; service `table` | the drink end |
-| econ.rs:1482 | `grain` | the short-grain mark |
 | railways.rs:114-116, 134 | `rails`, `timber`, `stone` | rail materials; the rails' order book |
 | canals.rs:245, 403 | idea `canal`; `stone`, `bricks`, `timber`, `clay` | canal materials |
 | canals.rs:285 | `coal`, `stone` | the old canal survey, not run under `tree.causes` |

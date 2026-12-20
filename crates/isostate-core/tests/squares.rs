@@ -6,8 +6,8 @@
 //! their year while it holds them, and nothing in the economy, the books, the
 //! news or the record moves with the switch.
 //!
-//! The cases are played under the whole of the game's rules (`test_params()`,
-//! six families), whatever they are as this is read: the squares read the
+//! The cases are played under the whole of the game's rules (`test_params()`),
+//! whatever they are as this is read: the squares read the
 //! books of every rule and are read by none, so no rule's switch is set here.
 #![allow(non_snake_case)]
 
@@ -20,7 +20,6 @@ use isostate_core::*;
 fn params(seed: u64, end_year: i64) -> Params {
     let mut P = test_params();
     P.seed = seed;
-    P.n_families = 6;
     P.end_year = Some(end_year);
     P
 }
@@ -118,8 +117,12 @@ fn a_works_keeps_its_first_square_while_it_stands() {
         }
     }
     // (282 since births answer the living the young grew up in, 4 December 2026: fewer people, fewer works;
-    // 245 on the planet made in libm's maths, 14 December 2026, another island 7 in its details)
-    assert!(first.len() > 200, "{} works with squares", first.len());
+    // 245 on the planet made in libm's maths, 14 December 2026, another island 7 in its details;
+    // 175 with the earners of 18 December 2026, when the works' pool became the owners' alone
+    // and the hands stopped putting their cash into works; 149 with the glut brake's
+    // refusal no longer read as a shortage, 19 December 2026: one history's count;
+    // 134 with the plans' path the same day, the year's room gone)
+    assert!(first.len() > 120, "{} works with squares", first.len());
 }
 
 #[test]
@@ -309,7 +312,7 @@ fn the_log_reads_back_what_was_written() {
 #[test]
 fn a_save_opens_with_its_squares_and_a_record_without_them_keeps_none() {
     // a game under the game's rules, three years, saved and opened
-    let mut g = save::Game::small(4, 6, 0);
+    let mut g = save::Game::small(4, 0);
     assert!(g.sim.params.squares.enabled);
     for _ in 0..3 {
         g.year().unwrap();

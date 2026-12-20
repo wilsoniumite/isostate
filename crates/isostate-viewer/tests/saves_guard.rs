@@ -404,7 +404,7 @@ fn a_game_begun_where_another_is_kept_says_what_becomes_of_that_one() {
     // a session with an edit by hand in it: the households' money doubled before the first year, and two years played
     let file = sessions(&saves).join("island-7.isosave");
     std::fs::create_dir_all(sessions(&saves)).unwrap();
-    let mut g = isostate_core::save::Game::begin_with(isostate_core::params::Rules::Game, 7, 0, 1_000, 2050, false, Default::default(), &Default::default()).unwrap();
+    let mut g = isostate_core::save::Game::begin_with(isostate_core::params::Rules::Game, 7, 1_000, 2050, false, Default::default(), &Default::default()).unwrap();
     let money = isostate_core::edits::Edit::Money { purse: isostate_core::edits::Purse::Households, town: None, factor: 2.0 };
     g.give(isostate_core::save::Order::ByHand { edit: money }).unwrap();
     g.year().unwrap();

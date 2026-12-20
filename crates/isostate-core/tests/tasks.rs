@@ -2,8 +2,7 @@
 //!
 //! The island runs here are played on island 7 to 1925 (to 1949 for the
 //! ceiling on yield, to 1959 for the office machines, to 1975 for office
-//! computing and to 2030 for models) under the game's rules with six
-//! families, with the lorry's roads (`lorry`) off and every other rule as the
+//! computing and to 2030 for models) under the game's rules, with the lorry's roads (`lorry`) off and every other rule as the
 //! game has it. What they check
 //! holds on any island's history (a run against another run, a new works
 //! against its town, shares within their bounds, money that adds up), so a
@@ -23,7 +22,6 @@ const END: i64 = 1925;
 fn params() -> Params {
     let mut P = test_params();
     P.seed = 7;
-    P.n_families = 6;
     P.end_year = Some(END);
     // played without the lorry's roads (docs/rules/tasks.md, "The lorry"), which came after:
     // no made road is kept whatever its traffic (a year never reached)

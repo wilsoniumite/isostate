@@ -417,8 +417,6 @@ pub enum Field {
     Isle(usize),
     /// one of the globe's knobs, by its place in `GLOBE_ON_PAGE`
     Knob(usize),
-    /// the rivers as the core meanders them or as the planet ran them (`Island::true_rivers`)
-    Rivers,
 }
 
 impl Field {
@@ -430,9 +428,6 @@ impl Field {
         let mut v = Vec::new();
         for (part, _) in GROUPS {
             v.extend((0..GLOBE_ON_PAGE.len()).filter(|&k| GLOBE_ON_PAGE[k].part == part).map(Field::Knob));
-            if part == Part::Land {
-                v.push(Field::Rivers);
-            }
             v.extend((0..SETTINGS.len()).filter(|&i| SETTINGS[i].part == part).map(Field::Isle));
         }
         v
@@ -441,7 +436,6 @@ impl Field {
     /// The group of the island's settings it is laid in, if it is one of them.
     pub fn part(self) -> Option<Part> {
         match self {
-            Field::Rivers => Some(Part::Land),
             Field::Knob(k) => Some(GLOBE_ON_PAGE[k].part),
             Field::Isle(i) => Some(SETTINGS[i].part),
             _ => None,
@@ -452,7 +446,6 @@ impl Field {
         match self {
             Field::Isle(i) => ON_PAGE[i.min(ON_PAGE.len() - 1)].label,
             Field::Knob(k) => knob(k).name,
-            Field::Rivers => "Rivers",
             Field::Start => "Start",
             Field::Seed => "Planet",
             Field::To => "Last year",
@@ -479,19 +472,18 @@ impl Field {
             // (a setting's tooltip is its term's, from the glossary: `setting_tip`)
             Field::Isle(i) => crate::words::glossary().get(ON_PAGE[i.min(ON_PAGE.len() - 1)].term).map_or("", |t| t.says.as_str()),
             Field::Knob(k) => GLOBE_ON_PAGE[k].says,
-            Field::Rivers => "Choose Add bends for more curves in local rivers. Original keeps the river courses from the planet map.",
         }
     }
 
     /// Whether its options are laid side by side (else it steps, with - and +).
     pub fn laid_out(self) -> bool {
-        matches!(self, Field::Start | Field::Season | Field::Relief | Field::Rivers)
+        matches!(self, Field::Start | Field::Season | Field::Relief)
     }
 
     /// The market towns are the settled island's. Landfall has one.
     pub fn shown(self, c: &Choices) -> bool {
         match self {
-            Field::Knob(_) | Field::Rivers => c.island.on_globe(),
+            Field::Knob(_) => c.island.on_globe(),
             Field::Isle(i) => match SETTINGS[i].part {
                 Part::People if SETTINGS[i].name == "towns" => !c.landfall(),
                 Part::People => true,
@@ -536,7 +528,6 @@ impl Choices {
             Field::Start => (starts().iter().map(|s| s.name.to_string()).collect(), self.start),
             Field::Season => (SEASONS.iter().map(|s| s.0.to_string()).collect(), self.season),
             Field::Relief => (RELIEFS.iter().map(|s| s.0.to_string()).collect(), self.relief),
-            Field::Rivers => (vec!["Add bends".into(), "Original".into()], (self.island.true_rivers == Some(true)) as usize),
             _ => (vec![self.value(f)], 0),
         }
     }
@@ -580,8 +571,6 @@ impl Choices {
             if isostate_core::globeland::check_at(self.island.lat, self.island.lon).is_ok() {
                 (out.lat, out.lon) = (self.island.lat, self.island.lon);
             }
-            // the rivers as the planet ran them, said only when on
-            out.true_rivers = self.island.true_rivers.filter(|&t| t);
         } else {
             out.globe = Some(false);
         }
@@ -629,7 +618,6 @@ impl Choices {
                     self.island.people = None;
                 }
             }
-            Field::Rivers => self.island.true_rivers = (i == 1).then_some(true),
             Field::Season => self.season = i.min(SEASONS.len() - 1),
             Field::Relief => self.relief = i.min(RELIEFS.len() - 1),
             _ => {}
@@ -765,7 +753,6 @@ impl Choices {
             Field::View => if self.view.is_none() { "Opens on the plain map.".into() } else { "Opens on this map view. M steps through them.".into() },
             // (a setting's row has no line under it: its tooltip says what it is)
             Field::Isle(_) | Field::Knob(_) => String::new(),
-            Field::Rivers => if self.island.true_rivers == Some(true) { "Each river on the course the planet's water wore.".into() } else { "The game's own bends laid on the planet's rivers.".into() },
         }
     }
 
@@ -943,7 +930,7 @@ pub struct Page {
     pub naming: Option<(usize, String)>,
     /// the arguments to start the program with, once chosen
     go: Option<Vec<String>>,
-    /// Begin was pressed with a game of the same island and families saved where the new one
+    /// Begin was pressed with a game of the same island saved where the new one
     /// would be kept: the saved one, by its place in `saves`, while the page asks (Lexi 85)
     pub confirm: Option<usize>,
     /// when the program started, for saying how long the page took
@@ -1185,6 +1172,9 @@ struct SaidText;
 /// planet, or how far the planet being made has gone.
 #[derive(Component)]
 struct PlanetLine;
+/// The region's key grounds under the map: those it lacks, or that it holds all six.
+#[derive(Component)]
+struct GroundsLine;
 /// A chip of the planet's views under the map, by its place in `island_map::PLANET_VIEWS`.
 #[derive(Component)]
 struct ViewChip(usize);
@@ -1307,7 +1297,7 @@ pub fn plugin(app: &mut App, asked: Option<Asked>, t0: std::time::Instant) {
         // (after the pointer's own pass over the buttons, so that a button Enter presses stays pressed for the cards to see)
         // (the page asleep while the globe is open in its window: the keys go to the globe alone)
         .add_systems(PreUpdate, keys.after(bevy::input::InputSystems).after(bevy::ui::UiSystems::Focus).after(crate::tips::escape).run_if(globe::awake).run_if(in_state(Program::Menu)))
-        .add_systems(Update, (ui::button_colours, ui::row_colours, ui::wheel_lists, ui::scroll_thumbs, (pointer, presses, map_click, draw, relist_saves).chain().run_if(globe::awake), save_titles, draw_island, map_ask, map_take, planet_buttons, fit, news_count, up_after, saved, go).chain().run_if(in_state(AtMenu)));
+        .add_systems(Update, (ui::button_colours, ui::row_colours, ui::wheel_lists, ui::scroll_thumbs, (pointer, presses, map_click, draw, relist_saves).chain().run_if(globe::awake), save_titles, draw_island, map_ask, map_take, grounds_take, planet_buttons, fit, news_count, up_after, saved, go).chain().run_if(in_state(AtMenu)));
     globe::plugin(app);
     if let Some(p) = picture {
         let globe = p.globe;
@@ -1618,6 +1608,7 @@ fn new_card(row: &mut ChildSpawnerCommands, f: &Handle<Font>) {
 /// What the tooltips of Reset, Area and Density say.
 pub const RESET_SAYS: &str = "Reset restores the default planet settings and clears the selected region. The planet number stays the same.";
 pub const AREA_SAYS: &str = "The area of dry land in the region. This excludes lakes and sea.";
+pub const GROUNDS_SAYS: &str = "A start leans on six grounds, which are iron, coal, copper, salt, clay and limestone. Nothing comes from beyond the region. A good that needs a ground it lacks is never made here.";
 pub const DENSITY_SAYS: &str = "People per km² of land in 1750. More people on the same land give each worker less land to farm.";
 /// What the tooltips of the planet's views and of Make planet say.
 pub const PLANET_SAYS: &str = "The map shows height, climate or coal across the planet. Click or drag to choose a region. A selection over water moves to the nearest coast.";
@@ -1700,6 +1691,11 @@ fn island_card(row: &mut ChildSpawnerCommands, f: &Handle<Font>, map: Handle<Ima
                         });
                     }
                 });
+                // the key grounds the region lacks, a warning: the planet is as it was made (globeland::KEY_GROUNDS)
+                m.spawn(Node { column_gap: Val::Px(6.0), align_items: AlignItems::Baseline, max_width: Val::Px(island_map::MAP_W as f32), ..default() }).with_children(|p| {
+                    p.spawn((ui::text(f, "Grounds", 13.5, MUTED), tip("Grounds", GROUNDS_SAYS)));
+                    p.spawn((ui::text(f, "\u{2026}", 14.0, INK), grounds_tip(&[], &[]), GroundsLine));
+                });
                 m.spawn((ui::text(f, "", 13.0, MUTED), Node { display: Display::None, max_width: Val::Px(island_map::MAP_W as f32), ..default() }, PlanetLine));
             });
         });
@@ -1720,7 +1716,6 @@ fn setting_row(p: &mut ChildSpawnerCommands, f: &Handle<Font>, field: Field) {
     let says = match field {
         Field::Isle(i) => setting_tip(i),
         Field::Knob(k) => knob_tip(k),
-        Field::Rivers => tip(field.label(), field.says()),
         _ => return,
     };
     p.spawn((
@@ -1879,7 +1874,7 @@ fn presses(mut page: ResMut<Page>, q: Query<(&Interaction, &Press), Changed<Inte
 
 /// Put in the saved game's name being typed, if any: kept by when its game began (`saves::names_in`),
 /// and the list read again. Nothing typed leaves the name as it was; its own name typed again (the
-/// family's, or the island's) lets it follow its own again.
+/// island's) lets it follow its own again.
 fn name_in(page: &mut Page) {
     let Some((i, typed)) = page.naming.take() else { return };
     let typed = typed.trim().to_string();
@@ -2361,6 +2356,9 @@ struct MapState {
     place: Option<String>,
     /// whether the map on show is of a region made, not of its planet waiting for Make planet
     made: bool,
+    /// the grounds the region on show holds, and the key ones it lacks (`MapPicture::held`, `lacks`)
+    held: Vec<String>,
+    lacks: Vec<&'static str>,
 }
 
 /// Ask for the map of `ask` unless it is the one asked for last.
@@ -2470,6 +2468,8 @@ fn map_take(mut map: ResMut<MapState>, mut images: ResMut<Assets<Image>>, mut no
         map.shown = Some((pic.turn, pic.whole));
         map.place = pic.place.clone();
         map.made = pic.made;
+        map.held = pic.held.clone();
+        map.lacks = pic.lacks.clone();
         for (mut t, which) in &mut numbers {
             let v = match which {
                 // (a region not made yet has no land to count)
@@ -2513,21 +2513,65 @@ fn map_take(mut map: ResMut<MapState>, mut images: ResMut<Assets<Image>>, mut no
     }
 }
 
-/// The count of what is new on What's new's button, once the devlog is read;
-/// the game's chip for it, which stands at the top right of a game, is not shown here.
-fn news_count(wn: Res<crate::whats_new::WhatsNew>, mut chip: Query<&mut Visibility, With<crate::whats_new::StartChip>>, mut count: Query<(&mut Node, &Children), With<NewCount>>, mut texts: Query<&mut Text>, mut done: Local<bool>) {
-    for mut v in &mut chip {
-        v.set_if_neq(Visibility::Hidden);
+/// The colour of a key ground the region lacks: a warning, not a fault.
+const LACKING: Color = Color::srgb(0.70, 0.28, 0.10);
+
+/// The words of the Grounds line: the key grounds the region lacks, or that it holds them all.
+pub fn grounds_words(made: bool, lacks: &[&str]) -> String {
+    if !made {
+        return "\u{2026}".to_string();
     }
+    if lacks.is_empty() {
+        return "all six key grounds".to_string();
+    }
+    lacks.iter().map(|g| format!("no {g}")).collect::<Vec<_>>().join(" \u{00b7} ")
+}
+
+/// The Grounds line's tooltip: what it means, and every ground the region holds.
+fn grounds_tip(held: &[String], lacks: &[&str]) -> crate::tips::Tip {
+    use crate::words::plain;
+    let g = crate::words::glossary();
+    let mut rows = Vec::new();
+    if !held.is_empty() {
+        rows.push((plain("Holds"), plain(held.join(", "))));
+    }
+    if !lacks.is_empty() {
+        rows.push((plain("Lacks"), plain(lacks.join(", "))));
+    }
+    crate::tips::Tip::new("Grounds", crate::tips::TipBody { term: "Grounds".to_string(), says: g.pieces(GROUNDS_SAYS, None), rows, ..default() })
+}
+
+/// The Grounds line follows the region on show.
+fn grounds_take(map: Res<MapState>, mut line: Query<(&mut Text, &mut TextColor, &mut crate::tips::Tip), With<GroundsLine>>) {
+    if !map.is_changed() {
+        return;
+    }
+    let made = map.made && map.shown.is_some_and(|(turn, _)| turn == map.turn);
+    let words = grounds_words(made, &map.lacks);
+    let colour = if made && !map.lacks.is_empty() { LACKING } else { INK };
+    for (mut t, mut c, mut tip) in &mut line {
+        if t.0 != words {
+            t.0 = words.clone();
+            *tip = if made { grounds_tip(&map.held, &map.lacks) } else { grounds_tip(&[], &[]) };
+        }
+        if c.0 != colour {
+            c.0 = colour;
+        }
+    }
+}
+
+/// The count of what is new on What's new's button, once the devlog is read;
+/// the game's chip for it, which stands at the map's top left in a game, is not shown here (whats_new.rs `chip_shown`).
+fn news_count(wn: Res<crate::whats_new::WhatsNew>, mut count: Query<(&mut Node, &Children), With<NewCount>>, mut texts: Query<&mut Text>, mut done: Local<bool>) {
     if *done || !wn.ready {
         return;
     }
     *done = true;
     for (mut n, children) in &mut count {
-        n.display = if wn.new > 0 { Display::Flex } else { Display::None };
+        n.display = if wn.count > 0 { Display::Flex } else { Display::None };
         for c in children.iter() {
             if let Ok(mut t) = texts.get_mut(c) {
-                t.0 = wn.new.to_string();
+                t.0 = wn.count.to_string();
             }
         }
     }
@@ -2833,8 +2877,6 @@ mod tests {
             // the island's settings, a row each (and every step of each below)
             // (a setting of the island maker's land is not said on a piece of a globe, whose land the planet makes)
             // the rivers as the planet ran them, said only when chosen, and off again says nothing
-            ("Rivers: Original", Box::new(|c| c.set(Field::Rivers, 1)), "--new --island true_rivers=1", |a| a.island.true_rivers == Some(true)),
-            ("Rivers: Original, then Add bends", Box::new(|c| { c.set(Field::Rivers, 1); c.step(Field::Rivers, 1); }), "--new", |a| a.island.plain()),
             ("Ore: ×0.25", Box::new(|c| c.island.ore = Some(0.25)), "--new --island ore=0.25", |a| a.island.ore == Some(0.25)),
             ("Stone: ×1.5", Box::new(|c| c.step(Field::Isle(2), 1)), "--new --island stone=1.5", |a| a.island.stone == Some(1.5)),
             ("Clay: ×0.75", Box::new(|c| c.step(Field::Isle(3), -1)), "--new --island clay=0.75", |a| a.island.clay == Some(0.75)),
@@ -2906,7 +2948,7 @@ mod tests {
         // development build's names before 0.7.0
         std::fs::create_dir_all(dir.join("sandbox")).unwrap();
         std::fs::create_dir_all(dir.join("trials")).unwrap();
-        let game = isostate_core::save::Game::small(11, 0, 0);
+        let game = isostate_core::save::Game::small(11, 0);
         let text = isostate_core::save::file_of(&game, "Planet 11", false, None, 0, &Default::default()).1;
         for name in ["island-11.isosave", "sandbox/island-11.isosave", "sandbox/island-11.1.isosave", "sandbox/island-11.previous.isosave", "sandbox/island-11-families-4.isosave", "notes.isosave"] {
             std::fs::write(dir.join(name), &text).unwrap();
@@ -3084,7 +3126,7 @@ mod tests {
             .chain(&Field::DISPLAY)
             .chain(&isle)
             .map(|f| (f.label(), f.says()))
-            .chain([("Saved games", GO_ON_SAYS), ("Reset", RESET_SAYS), ("Area", AREA_SAYS), ("Density", DENSITY_SAYS), ("Planet", PLANET_SAYS), ("Make planet", MAKE_SAYS), ("On the globe", globe::GLOBE_SAYS)])
+            .chain([("Saved games", GO_ON_SAYS), ("Reset", RESET_SAYS), ("Area", AREA_SAYS), ("Density", DENSITY_SAYS), ("Grounds", GROUNDS_SAYS), ("Planet", PLANET_SAYS), ("Make planet", MAKE_SAYS), ("On the globe", globe::GLOBE_SAYS)])
             .collect();
         // each of the island's settings is a term of the glossary, its label the term's name or another spelling of it
         let g = crate::words::glossary();

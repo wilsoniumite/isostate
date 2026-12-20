@@ -1,9 +1,10 @@
 //! Medicine as three ideas (docs/rules/people.md): a town's hazards read
 //! what it knows of them and its food, and nothing of the year, so the same
 //! knowledge and food give the same hazards in any year and any town; and
-//! `R0` and so the births are read with nothing known.
+//! `R0`, the old way's births, is read with nothing known (the schooled way's
+//! answer to the town's deaths, `births::low`).
 //!
-//! The island is island 7 under the game's rules with six families, played to
+//! The island is island 7 under the game's rules, played to
 //! 1760 with the people played and medicine as ideas. No test leans on its
 //! history: each sets the knowledge it reads by hand.
 #![allow(non_snake_case)]
@@ -14,7 +15,6 @@ use isostate_core::*;
 fn params() -> Params {
     let mut P = test_params();
     P.seed = 7;
-    P.n_families = 6;
     P.end_year = Some(1770);
     P
 }
@@ -94,7 +94,7 @@ fn the_same_knowledge_and_food_give_the_same_hazards() {
 }
 
 #[test]
-fn the_played_year_reads_what_each_town_knows_and_births_read_nothing_of_it() {
+fn the_played_year_reads_what_each_town_knows_and_the_old_ways_births_read_nothing_of_it() {
     // the year's step on two copies of the island, at four times its incomes so that
     // food is near full: on one every town knows the three ideas whole, on the other none
     let sim = island();
@@ -112,7 +112,36 @@ fn the_played_year_reads_what_each_town_knows_and_births_read_nothing_of_it() {
     let (k, n) = (known.ages.now.clone().unwrap(), none.ages.now.clone().unwrap());
     let dead = |s: &ages::YearSums| s.deaths.iter().sum::<f64>();
     assert!(dead(&k) < 0.9 * dead(&n), "known {} dead, none {}", dead(&k), dead(&n));
-    // R0, and so the births, are read with nothing known (docs/rules/births.md)
+    // R0, the old way's births, is read with nothing known (docs/rules/births.md): in 1760
+    // no woman has gone down the ramp, so the births are the same. (The schooled way's
+    // answer to the town's deaths, `births::low`; its own tests are in births.rs.)
+    let schooled = (0..sim.st.T_max).filter_map(|t| sim.st.ages.cohorts(t)).flat_map(|c| c.each().filter(|&(a, _, n, x)| (15..45).contains(&a) && n > 0.0 && x.school > ages::births::RAMP.0).collect::<Vec<_>>()).count();
+    assert_eq!(schooled, 0, "women down the ramp in 1760");
     assert_eq!(k.births, n.births);
 }
 
+
+#[test]
+fn in_the_game_each_idea_of_medicine_waits_on_the_ideas_it_waited_on_and_on_no_goods() {
+    // the Matter world lays each on its parents (crates/isostate-matter/data/choices.toml,
+    // [[idea]]) and history's year (docs/designs/schedule.md), and replaces the tree's thresholds, totals in the
+    // thirty goods' units, with none; a parent the content lacked would leave the idea out without a word
+    let P = Rules::Game.params();
+    let C = tree::content(&P, Rules::Game.content()).unwrap();
+    // (each list in the order of its names)
+    let want = [("germ_theory", ["gasworks", "sheet_glass"], 1865), ("antibiotics", ["coal_power_station", "germ_theory"], 1935), ("modern_medicine", ["antibiotics", "make_vacuum_tube"], 1962)];
+    assert_eq!(cures(&C).len(), want.len(), "the game has every idea of medicine");
+    for (name, parents, year) in want {
+        let t = C.tech_name.iter().position(|n| n == name).unwrap_or_else(|| panic!("{name} is laid"));
+        assert_eq!(C.tech_target[t], year, "{name}: history's year");
+        assert!(ages::is_cure(&C, t), "{name} carries its strengths");
+        let mut has: Vec<&str> = C.tech_needs[t].iter().map(|&p| C.tech_name[p].as_str()).collect();
+        has.sort();
+        assert_eq!(has, parents, "{name}'s parents");
+        assert!((0..C.G).all(|g| C.tech_disc[(t, g)] == 0.0), "{name} waits on no total of goods");
+        assert!(C.tech_uses[t].is_empty(), "{name} waits on no goods in use");
+    }
+    // and the tests' thirty goods keep the tree's own
+    let C = tree::content(&params(), test_content()).unwrap();
+    assert!(cures(&C).iter().all(|&t| C.tech_needs[t].is_empty() && (0..C.G).any(|g| C.tech_disc[(t, g)] > 0.0)));
+}

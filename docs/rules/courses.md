@@ -22,13 +22,17 @@ Found the year the link is first drawn (`find`, heaviest link first; `lay`), and
 
 Every straight piece is priced on the ground's metres along the line itself (`crossings::metres_at`), sampled every half square, never at squares' middles. A corner goes where the straight line past it costs less (`drop_corners`).
 
+### The line as it runs
+
+A course is drawn eased through its points (`eased`: points put in every `SPACING` along a long length and `CORNER` either side of a corner, and a chain of the railways' curves through them). The crossings read a link's water on that line ([crossings.md](crossings.md), "Read on the road's course"), and the viewer draws it by the same function, so the two agree to the bit.
+
 ### The carter's way
 
 A lane (`finder::walk`): length at rolling resistance r over `R_WAY` (worn 1, open 2, wet 4), half its rise and fall at 1/`R_WAY` (`Field::climb`). Ground steeper than `CART_LIMIT` is refused. A square within half a square of a kept course is worn, so lanes join.
 
 ### The builder's way
 
-A turnpike or trunk road (`finder::walk_built`) carries the formation's level, on a grid of `RES`, square by square. A piece costs its surface and haul (`ways_year`, `BuildStep::lp`) and its earth at `EARTH`, width `WIDTH`, side slopes `SIDE` (`earth_at`). The search is bound by the straight line's bill or the old course's. Quick searches near the ground, then four and sixteen times wider, give a guess that bounds the full search (`quick_guess`). A trunk road's link keeps a memo and a price bracket (`Memo`, `bracket`). The grader (`grade`) bills the course found, the straight line and the old course; the least is kept. A built road reads the ground as earlier formations left it (`CourseBook::made`).
+A turnpike or trunk road (`finder::walk_built`) carries the formation's level, on a grid of `RES`, square by square. A piece costs its surface and haul (`ways_year`, `BuildStep::lp`) and its earth at `EARTH`, width `WIDTH`, side slopes `SIDE` (`earth_at`). The search is bound by the straight line's bill or the old course's. Quick searches near the ground, then four and sixteen times wider, give a guess that bounds the full search (`quick_guess`); where no way comes under it, the quick search's way is laid, which the full search could not undercut (it was searched again with no bound, which once read 42 million levels for one link). A trunk road's link keeps a memo and a price bracket (`Memo`, `bracket`). The grader (`grade`) bills the course found, the straight line and the old course; the least is kept. A built road reads the ground as earlier formations left it (`CourseBook::made`).
 
 ### The trunk road's bill
 
@@ -66,7 +70,6 @@ The ways' log (`way_first`, `way_log`; `encode_year`, `decode_year`): places cho
 
 - The viewer keeps its own wear rule for old records (`network::wear_through`).
 - A town grown later where a place was chosen in the fields has its market and its ways apart.
-- The crossings table reads straight lines between meeting places; a course may cross water elsewhere ([crossings.md](crossings.md)).
 - Lanes zigzag on ground steeper than the cart's limit.
 
 None of this has its own piece in [ROADMAP.md](../ROADMAP.md); the look of the later centuries (section 3) is where the drawing of ways is next taken up.

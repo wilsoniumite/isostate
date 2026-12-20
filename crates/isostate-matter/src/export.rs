@@ -47,12 +47,14 @@ pub struct Choices {
     pub need: Needs,
     pub food: BTreeMap<String, f64>,
     pub group: Vec<GroupRule>,
-    pub discover: Discover,
     pub refuse: Refuse,
     #[serde(default)]
     pub task_use: Vec<TaskUse>,
     #[serde(default)]
     pub buyer: Vec<Buyer>,
+    #[serde(default)]
+    pub idea: Vec<Idea>,
+    pub hand: crate::hand_way::Rule,
 }
 
 #[derive(Clone, Debug, Deserialize)]
@@ -152,13 +154,6 @@ pub struct GroupRule {
 
 #[derive(Clone, Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
-pub struct Discover {
-    pub machinery: f64,
-    pub other: f64,
-}
-
-#[derive(Clone, Debug, Deserialize)]
-#[serde(deny_unknown_fields)]
 pub struct Refuse {
     pub mass_slack: f64,
     pub least_return: f64,
@@ -186,6 +181,23 @@ pub struct Buyer {
     pub who: String,
 }
 
+/// An idea of the tree (`data/content.toml`: a works, an invention or one of medicine's) as the Matter
+/// world finds it (docs/designs/schedule.md): not before history's year, after the ideas it waited on in
+/// history, which the export writes as its parents, and while the region makes the goods it waited on, which
+/// it names and never counts.
+#[derive(Clone, Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Idea {
+    pub name: String,
+    #[serde(default)]
+    pub needs: Vec<String>,
+    /// the goods of its practice, by name: found only while the region makes each of them
+    #[serde(default)]
+    pub uses: Vec<String>,
+    /// what history says it waited on, written above it in the world
+    pub why: String,
+}
+
 pub fn read_choices(text: &str) -> Result<Choices, String> {
     toml::from_str(text).map_err(|e| format!("data/choices.toml: {e}"))
 }
@@ -198,7 +210,7 @@ pub struct Export {
     pub notes: Vec<String>,
 }
 
-pub const WRITTEN: [&str; 5] = ["content.toml", "tasks.toml", "market_tasks.toml", "groups.toml", "markets.csv"];
+pub const WRITTEN: [&str; 6] = ["content.toml", "tasks.toml", "market_tasks.toml", "groups.toml", "markets.csv", "by_hand.toml"];
 
 /// The repository's root: the folder above `crates/` from this crate.
 pub fn root() -> PathBuf {
@@ -250,6 +262,16 @@ struct BaseWorld {
     game: Game,
     overlay: String,
     tasks: String,
+    /// the tree's inventions by name (`[[tech]]` of data/content.toml), which are ideas of the game as its
+    /// works are
+    techs: BTreeSet<String>,
+    /// those of them known in 1750
+    techs_known: BTreeSet<String>,
+    /// the year each of the tree's inventions says it is aimed at (`target`), the last it writes, and the first
+    /// decade of matter's row for each of the compile's works
+    tech_targets: BTreeMap<String, i64>,
+    /// history's year of first use of each idea it names (`data/abroad_history.toml`, `[idea]`)
+    abroad: BTreeMap<String, i64>,
 }
 
 fn base_world(mx: &mut Matter, root: &Path, ch: &Choices) -> Result<BaseWorld, String> {
@@ -285,7 +307,29 @@ fn base_world(mx: &mut Matter, root: &Path, ch: &Choices) -> Result<BaseWorld, S
     for t in std::mem::take(&mut h.technique) {
         t.add(mx, &mut traded, &mut h)?;
     }
-    Ok(BaseWorld { written, hand: h, game, overlay, tasks: ctasks })
+    let tree: Vec<toml::Value> = toml::from_str::<toml::Value>(&content).map_err(|e| format!("data/content.toml: {e}"))?.get("tech").and_then(|t| t.as_array()).cloned().unwrap_or_default();
+    let techs = tree.iter().filter_map(|t| t.get("name").and_then(|n| n.as_str()).map(str::to_string)).collect();
+    // the year each aims at, and whether it is known in 1750, as the last entry of its name says; and the first
+    // decade of matter's row for the compile's own works
+    let (mut tech_targets, mut known) = (BTreeMap::new(), BTreeMap::new());
+    for t in &tree {
+        let Some(n) = t.get("name").and_then(|n| n.as_str()) else { continue };
+        if let Some(y) = t.get("target").and_then(|y| y.as_integer()) {
+            tech_targets.insert(n.to_string(), y);
+        }
+        if let Some(k) = t.get("known").and_then(|k| k.as_bool()) {
+            known.insert(n.to_string(), k);
+        }
+    }
+    let techs: BTreeSet<String> = techs;
+    let techs_known: BTreeSet<String> = known.into_iter().filter(|(_, k)| *k).map(|(n, _)| n).collect();
+    for c in &written.cards {
+        tech_targets.entry(c.method.clone()).or_insert(c.year as i64);
+    }
+    let abroad: toml::Value = toml::from_str(&read(&data.join("abroad_history.toml"))?).map_err(|e| format!("data/abroad_history.toml: {e}"))?;
+    let abroad = abroad.get("idea").and_then(|t| t.as_table()).ok_or("data/abroad_history.toml: no [idea]")?.iter()
+        .map(|(n, y)| y.as_integer().map(|y| (n.clone(), y)).ok_or(format!("data/abroad_history.toml: {n} is no year"))).collect::<Result<_, _>>()?;
+    Ok(BaseWorld { written, hand: h, game, overlay, tasks: ctasks, techs, techs_known, tech_targets, abroad })
 }
 
 /// Lays an overlay's goods, sectors and methods over a game by name, as `tree.world` does.
@@ -723,7 +767,13 @@ pub fn export(root: &Path) -> Result<Export, String> {
     notes.push(format!("ores, broken ores and concentrates left as goods (each has two buyers or more): {}{}", steps.len(), if steps.is_empty() { String::new() } else { format!(": {}", steps.join(", ")) }));
 
     // ---- the files
-    let files = write(&mx, &ch, &base, &cards, &prices, &by, &sectors, &need)?;
+    let mut files = write(&mx, &ch, &base, &cards, &prices, &by, &sectors, &need)?;
+
+    // ---- the hand's way of every good a works makes (docs/designs/supply.md, piece 2)
+    let map = world_map(&mx, &base_map, &market, &loads)?;
+    let (by_hand, hand_notes) = hand_ways(&mx, &ch, &world, &map, tools_h, &cache)?;
+    files.push(("by_hand.toml".into(), by_hand));
+    notes.extend(hand_notes);
     Ok(Export { files, notes })
 }
 
@@ -1209,7 +1259,6 @@ fn write(mx: &Matter, ch: &Choices, base: &BaseWorld, cards: &BTreeMap<usize, Go
         let _ = writeln!(ct, "\n# {}: matter's {:?}; {:.4} hours a load, rent {:.4} hours; A at {at} (hand.toml). {}", l.sector, l.row, h, rent, l.why);
         let _ = writeln!(ct, "[[sector]]\nname = {:?}\nlabel = {:?}\ngood = {good:?}\nalpha = {}\nA = {}\nfield = {:?}\nclass = {:?}\nsquare = {:?}\ndistrict = {:?}",
             l.sector, l.label, fmt(*alpha), sig(*a, 5), l.field, l.class, l.square, l.district);
-        let _ = writeln!(ct, "hands = {}", fmt(*hands.as_ref().unwrap_or_else(|d| d)));
         if l.mine {
             let _ = writeln!(ct, "digs = true\nmine = true");
         }
@@ -1234,23 +1283,104 @@ fn write(mx: &Matter, ch: &Choices, base: &BaseWorld, cards: &BTreeMap<usize, Go
             let _ = writeln!(ct, "fixed_inputs = true");
         }
         if !c.known {
-            let mut parents: BTreeSet<String> = c.inputs.keys().filter_map(|k| names.values().find(|o| &o.name == k)).filter(|o| !o.known && o.land.is_none() && (o.year, o.g) < (c.year, c.g)).map(|o| method_name(&o.name)).collect();
+            // An input's works is a parent when it comes earlier in the order of finding; but not a works
+            // of old know-how that waits for this one as its first buyer (above): copper drawn into wire
+            // was made long before the telegraph, and is made for sale once the telegraph buys it, so it
+            // is found with the telegraph and cannot also be what the telegraph waits for. Until 19
+            // December 2026 it was both: nine such rings, and 71 ideas in or behind them never found.
+            let me = method_name(&c.name);
+            let mut parents: BTreeSet<String> = c.inputs.keys().filter_map(|k| names.values().find(|o| &o.name == k))
+                .filter(|o| !o.known && o.land.is_none() && (o.year, o.g) < (c.year, c.g) && !o.extra_needs.contains(&me)).map(|o| method_name(&o.name)).collect();
             let n = parents.len();
             parents.extend(c.extra_needs.iter().cloned());
             if !parents.is_empty() {
                 let _ = writeln!(ct, "needs = {:?}", parents.iter().collect::<Vec<_>>());
             }
-            // a works that waits on named ideas alone is found with the last of them
+            // a works that waits on named ideas alone is found with the last of them; any other uses the goods of
+            // its practice (docs/designs/schedule.md), named and never counted
             if n > 0 || c.extra_needs.is_empty() {
-                let practice = practice(c);
-                let t = if practice == "machinery" { ch.discover.machinery } else { ch.discover.other } * (1.0 + n as f64);
-                let _ = writeln!(ct, "discover = {{ {practice} = {} }}", fmt(t));
+                let _ = writeln!(ct, "uses = [{:?}]", practice(c));
             }
         }
     }
+    // the tree's ideas on their causes: their parents and the goods of their practice, and no count of goods (the
+    // tree's, in the thirty goods' units, is replaced whole); each parent must be an idea of the game not known in
+    // 1750, or the core would leave the idea out, or let it wait on nothing
+    let works: BTreeMap<String, bool> = base.game.methods.iter().map(|m| (m.name.clone(), m.known)).chain(cards.values().filter(|c| c.land.is_none()).map(|c| (method_name(&c.name), c.known))).collect();
+    let goods: BTreeSet<&str> = base.game.goods.iter().map(|g| g.name.as_str()).chain(cards.values().map(|c| c.name.as_str())).collect();
+    if !ch.idea.is_empty() {
+        let _ = writeln!(ct, "\n# The tree's ideas (data/content.toml), found as the world's own ideas are: not before history's year ([history],");
+        let _ = writeln!(ct, "# below), after the ideas each waited on in history, its parents, and while the region makes the goods of its");
+        let _ = writeln!(ct, "# practice (`uses`), never on a count of goods (crates/isostate-matter/data/choices.toml, [[idea]];");
+        let _ = writeln!(ct, "# docs/designs/schedule.md).");
+    }
+    let mut seen = BTreeSet::new();
+    for m in &ch.idea {
+        let tech = base.techs.contains(&m.name);
+        if !seen.insert(&m.name) || (!tech && !works.contains_key(&m.name)) {
+            return Err(format!("data/choices.toml: [[idea]] {:?} is no idea of the tree, or is written twice", m.name));
+        }
+        if tech && works.contains_key(&m.name) {
+            return Err(format!("data/choices.toml: [[idea]] {:?} is both a works and an invention", m.name));
+        }
+        if works.get(&m.name) == Some(&true) {
+            return Err(format!("data/choices.toml: [[idea]] {:?} is known in 1750", m.name));
+        }
+        if m.needs.is_empty() && m.uses.is_empty() {
+            return Err(format!("data/choices.toml: [[idea]] {} waits on nothing, and would be found at its year alone", m.name));
+        }
+        for p in &m.needs {
+            let idea = base.techs.contains(p) || works.contains_key(p);
+            if !idea {
+                return Err(format!("data/choices.toml: [[idea]] {} waits on {p:?}, which is no idea of the game", m.name));
+            }
+            if works.get(p) == Some(&true) {
+                return Err(format!("data/choices.toml: [[idea]] {} waits on {p:?}, which is known in 1750 and so no wait", m.name));
+            }
+        }
+        for g in &m.uses {
+            if !goods.contains(g.as_str()) {
+                return Err(format!("data/choices.toml: [[idea]] {} uses {g:?}, which is no good of the game", m.name));
+            }
+        }
+        ct.push('\n');
+        for line in m.why.trim().lines() {
+            let _ = writeln!(ct, "# {}", line.trim());
+        }
+        let _ = writeln!(ct, "[[{}]]\nname = {:?}\ncauses = true", if tech { "tech" } else { "method" }, m.name);
+        if !m.needs.is_empty() {
+            let _ = writeln!(ct, "needs = {:?}", m.needs);
+        }
+        // the tree's count, in the thirty goods' units, is cleared, and the goods are named
+        let _ = writeln!(ct, "discover = {{}}\nuses = {:?}", m.uses);
+    }
+    // history's year of every idea of the game not known in 1750 (docs/designs/schedule.md): no idea is found
+    // before it. From data/abroad_history.toml where it has the idea, else matter's row's first decade (or its
+    // first buyer's year, for a works that waits on one), else the year the tree's entry aims at
+    let row_year: BTreeMap<String, i64> = cards.values().filter(|c| c.land.is_none() && !c.known).map(|c| (method_name(&c.name), c.year as i64)).collect();
+    let target: BTreeMap<String, i64> = base.game.methods.iter().filter_map(|m| m.target.map(|y| (m.name.clone(), y))).chain(base.tech_targets.iter().map(|(n, y)| (n.clone(), *y))).collect();
+    let ideas: BTreeSet<String> = works.iter().filter(|(_, k)| !**k).map(|(n, _)| n.clone()).chain(base.techs.iter().filter(|n| !base.techs_known.contains(*n)).cloned()).collect();
+    let _ = writeln!(ct, "\n# History's year of each idea not known in 1750, before which no region finds it (docs/designs/schedule.md):");
+    let _ = writeln!(ct, "# crates/isostate-matter/data/abroad_history.toml's where it has the idea, else the first decade of matter's row");
+    let _ = writeln!(ct, "# (a works that waits on its first buyer: the buyer's), else the year the tree's entry aims at. One table, to be");
+    let _ = writeln!(ct, "# edited as one; `tree.pace` moves every year of it at once.\n[history]");
+    let mut none = Vec::new();
+    for n in &ideas {
+        match base.abroad.get(n).copied().or_else(|| row_year.get(n).copied()).or_else(|| target.get(n).copied()) {
+            Some(y) => {
+                let _ = writeln!(ct, "{n} = {y}");
+            }
+            None => none.push(n.as_str()),
+        }
+    }
+    if !none.is_empty() {
+        return Err(format!("the export has no year for the ideas {}: neither data/abroad_history.toml, matter's rows nor the tree gives one", none.join(", ")));
+    }
     let content = ct;
     // what the core will read must read
-    toml::from_str::<toml::Value>(&content).map_err(|e| format!("the export wrote a content.toml that does not read: {e}"))?;
+    let read = toml::from_str::<toml::Value>(&content).map_err(|e| format!("the export wrote a content.toml that does not read: {e}"))?;
+    // and no idea of it waits on itself
+    no_wait_in_a_ring(&read)?;
 
     // ---- tasks.toml: the compile's, the meadow beside the pasture, the machines the export's works make
     let mut tasks = base.tasks.replace("names = [\"pasture\"]", "names = [\"pasture\", \"meadow\"]").replace("\"pasture\", \"forestry\"", "\"pasture\", \"meadow\", \"forestry\"")
@@ -1368,6 +1498,39 @@ fn practice(c: &Good) -> &'static str {
     }
 }
 
+/// No idea of the content written waits on itself through its parents (`needs`), which would leave it never
+/// found, and every idea behind it. (Borrowed from the branch `who-knows-how`, 19 December 2026.)
+pub fn no_wait_in_a_ring(content: &toml::Value) -> Result<(), String> {
+    let mut needs: BTreeMap<&str, Vec<&str>> = BTreeMap::new();
+    for t in ["method", "tech"].iter().flat_map(|k| content.get(*k).and_then(|m| m.as_array()).into_iter().flatten()) {
+        if let Some(n) = t.get("name").and_then(|n| n.as_str()) {
+            let ps = needs.entry(n).or_default();
+            ps.extend(t.get("needs").and_then(|x| x.as_array()).into_iter().flatten().filter_map(|x| x.as_str()));
+        }
+    }
+    // the ideas reached from each, depth first; a name met again on the path is a ring
+    fn walk<'a>(n: &'a str, needs: &BTreeMap<&'a str, Vec<&'a str>>, path: &mut Vec<&'a str>, done: &mut BTreeSet<&'a str>) -> Result<(), String> {
+        if done.contains(n) {
+            return Ok(());
+        }
+        if let Some(i) = path.iter().position(|p| *p == n) {
+            return Err(format!("the export's ideas wait on each other in a ring: {} -> {n}", path[i..].join(" -> ")));
+        }
+        path.push(n);
+        for p in needs.get(n).into_iter().flatten() {
+            walk(p, needs, path, done)?;
+        }
+        path.pop();
+        done.insert(n);
+        Ok(())
+    }
+    let mut done = BTreeSet::new();
+    for n in needs.keys() {
+        walk(n, &needs, &mut Vec::new(), &mut done)?;
+    }
+    Ok(())
+}
+
 fn hls_to_rgb(h: f64, l: f64, s: f64) -> (f64, f64, f64) {
     let m2 = if l <= 0.5 { l * (1.0 + s) } else { l + s - l * s };
     let m1 = 2.0 * l - m2;
@@ -1402,4 +1565,179 @@ pub fn kind_of(mx: &Matter, g: usize) -> &'static str {
 /// The export's files against those in `data/matter/`: the names of those that differ.
 pub fn differ(root: &Path, files: &[(String, String)]) -> Vec<String> {
     files.iter().filter(|(n, text)| read(&root.join("data").join("matter").join(n)).ok().as_deref() != Some(text.as_str())).map(|(n, _)| n.clone()).collect()
+}
+
+// ------------------------------------------------------------------------------------------------ the hand's ways
+
+/// One good's hand's way, as `by_hand.toml` writes it.
+struct HandWay {
+    good: String,
+    year: i32,
+    row: String,
+    /// hours a load by hand: this step and the steps folded into it, matter's own, with the rents of their ground
+    hours: f64,
+    inputs: BTreeMap<String, f64>,
+    heat: f64,
+    tools: f64,
+    ground: BTreeMap<String, f64>,
+    /// hours a load made wholly by hand from what the ground gives, every step by hand (`hand_way::prices`)
+    whole: f64,
+    /// hours a load by matter's cheapest way in the same decade, by hand or not
+    cheapest: f64,
+    folds: Vec<String>,
+}
+
+/// The hand's way of every good a works of the world makes (docs/designs/supply.md, piece 2), and the file that
+/// writes them, `by_hand.toml`. For each such good: the first decade, from its own first year, in which a person with
+/// hand tools and a hearth could make it (`hand_way`); of matter's goods that stand for it, the one cheapest by hand
+/// then; its cheapest hand's way, and every good of matter it takes that is none of the world's folded through that
+/// good's own cheapest hand's way, as a card folds (`card`). What is a good of the world is bought. A good with no
+/// hand's way in any decade, or whose fold would need a step that is none, has none, and is listed.
+fn hand_ways(mx: &Matter, ch: &Choices, world: &Game, map: &Map, tools_h: f64, cache: &std::cell::RefCell<BTreeMap<i32, crate::solve::Prices>>)
+    -> Result<(String, Vec<String>), String> {
+    let marks = crate::hand_way::marks(&mx.hm, &ch.hand)?;
+    let hand_menu = crate::hand_way::menu(&mx.hm);
+    let n = mx.hm.rows.len();
+    // each decade: the rows it allows, its prices with the world's goods bought at matter's cheapest way of the
+    // decade and the rest made by hand, and the prices with everything made by hand
+    let decade: std::cell::RefCell<BTreeMap<i32, (Vec<bool>, crate::solve::Prices, crate::solve::Prices)>> = std::cell::RefCell::new(BTreeMap::new());
+    let at = |y: i32| -> std::cell::Ref<'_, (Vec<bool>, crate::solve::Prices, crate::solve::Prices)> {
+        if !decade.borrow().contains_key(&y) {
+            let cap = crate::history::capability(y, &mx.e.top);
+            let allowed = mx.hm.allowed(&cap);
+            let bought: Vec<(usize, f64)> = {
+                let p = mx.prices_at(cache, y);
+                map.of.keys().filter(|&&g| p.p[g].is_finite()).map(|&g| (g, p.p[g])).collect()
+            };
+            let mixed = crate::hand_way::prices(&hand_menu, &marks, &allowed, &mx.rents, &bought);
+            let whole = crate::hand_way::prices(&hand_menu, &marks, &allowed, &mx.rents, &[]);
+            decade.borrow_mut().insert(y, (allowed, mixed, whole));
+        }
+        std::cell::Ref::map(decade.borrow(), |c| &c[&y])
+    };
+    // the goods a works makes, each with the first year one of its works is known
+    let land: BTreeSet<&str> = world.sectors.iter().map(|s| s.good.as_str()).collect();
+    let mut made: BTreeMap<String, i32> = BTreeMap::new();
+    for m in world.methods.iter().filter(|m| !m.output.is_empty() && !land.contains(m.output.as_str())) {
+        let y = if m.known { 1750 } else { m.target.unwrap_or(1751) as i32 };
+        let e = made.entry(m.output.clone()).or_insert(y);
+        *e = (*e).min(y);
+    }
+    let mut stands: BTreeMap<&str, Vec<(usize, f64)>> = BTreeMap::new();
+    for (&g, (w, per)) in &map.of {
+        stands.entry(w.as_str()).or_default().push((g, *per));
+    }
+    let soil: BTreeSet<usize> = ["nat:N", "nat:K", "nat:P"].iter().filter_map(|k| mx.good(k)).collect();
+    let (mut ways, mut none) = (Vec::new(), Vec::new());
+    'good: for (w, &first) in &made {
+        let Some(gs) = stands.get(w.as_str()) else {
+            none.push(format!("{w} (no good of matter's stands for it)"));
+            continue;
+        };
+        let from = (first.max(1750) + 9) / 10 * 10;
+        for year in (from..=2050).step_by(10) {
+            let d = at(year);
+            let (allowed, mixed, whole_p) = (&d.0, &d.1, &d.2);
+            // of matter's goods that stand for it, the one cheapest a load by its best hand's way
+            let Some((g, per, r)) = gs.iter().filter(|(_, per)| *per > 0.0)
+                .filter_map(|&(g, per)| crate::hand_way::best_row(&mx.hm, &marks, allowed, &mixed.p, &mx.rents, g).map(|(r, c)| (g, per, r, c * per)))
+                .min_by(|a, b| a.3.total_cmp(&b.3)).map(|(g, per, r, _)| (g, per, r)) else { continue };
+            let fold: BTreeMap<usize, usize> = mixed.best.iter().enumerate().filter_map(|(i, b)| b.filter(|&b| b < n).map(|b| (i, b))).collect();
+            let whole = whole_p.p[g] * per;
+            let ph = mixed.p.clone();
+            drop(d);
+            let row = &mx.hm.rows[r];
+            let q = row.out_of(g) - row.in_of(g);
+            let s = per / q;
+            let f = Folder { mx, map, fold, count: BTreeMap::new(), depth: ch.load.fold_depth, year, best: cache, fold_inv: true, soil: soil.clone() };
+            let mut acc = Acc::default();
+            acc.add_row(mx, r, s);
+            for &(i, a) in &row.ins {
+                if i != g {
+                    f.take(&mut acc, i, a * s, false, 1);
+                }
+            }
+            // every step folded must be a hand's way: a good with none at the year fell back on matter's best
+            for (key, (rname, _)) in &acc.folds {
+                let ok = mx.good(key).and_then(|fg| f.fold.get(&fg)).is_some_and(|&fr| mx.hm.rows[fr].name == *rname);
+                if !ok {
+                    none.push(format!("{w} (its hand's way of {year} takes {key}, which no hand's way makes)"));
+                    continue 'good;
+                }
+            }
+            if !acc.dropped.is_empty() {
+                none.push(format!("{w} (its hand's way of {year} drops {})", acc.dropped.keys().cloned().collect::<Vec<_>>().join(", ")));
+                continue 'good;
+            }
+            // the row's other outputs take their share of its cost by their worth made by hand
+            let v_main = per * ph[g];
+            let v_other: f64 = row.outs.iter().filter(|o| o.0 != g && ph[o.0].is_finite()).map(|o| o.1 * s * ph[o.0]).sum();
+            let share = if v_other > 0.0 && v_main > 0.0 { v_main / (v_main + v_other) } else { 1.0 };
+            let hours = (acc.labour_h() + acc.rent) * share;
+            let inputs: BTreeMap<String, f64> = acc.inputs.iter().filter(|(_, v)| **v > 0.0).map(|(k, v)| (k.clone(), v * share)).collect();
+            let mut ground = BTreeMap::new();
+            for (site, amount) in &acc.sites {
+                *ground.entry(field_of(ch, site).unwrap_or_else(|| format!("?{site}"))).or_insert(0.0) += amount * share;
+            }
+            let cheapest = mx.prices_at(cache, year).p[g] * per;
+            ways.push(HandWay {
+                good: w.clone(), year, row: row.name.clone(), hours, inputs, heat: acc.heat * share, tools: hours * ch.load.tool_months / tools_h, ground, whole, cheapest,
+                folds: acc.folds.iter().map(|(k, (rn, a))| format!("{k} {} by {rn:?}", sig(*a, 5))).collect(),
+            });
+            continue 'good;
+        }
+        none.push(format!("{w} (no hand's way in any decade from {from})"));
+    }
+
+    // ---- the file
+    let in_1750: Vec<&String> = made.iter().filter(|(_, y)| **y <= 1750).map(|(w, _)| w).collect();
+    let by_hand_1750 = ways.iter().filter(|h| h.year == 1750 && in_1750.contains(&&h.good)).count();
+    let fmt = |x: f64| format!("{}", sig(x, 9));
+    let table = |m: &BTreeMap<String, f64>| format!("{{ {} }}", m.iter().filter(|(_, v)| **v > 0.0).map(|(k, v)| format!("{k} = {}", fmt(*v))).collect::<Vec<_>>().join(", "));
+    let mut t = String::new();
+    let _ = writeln!(t, "# MADE AT HOME: each good a works makes, made by hand (docs/designs/supply.md, piece 2). Written by the export; do not");
+    let _ = writeln!(t, "# edit it by hand:\n#\n#   cargo run -p isostate-matter -- compile\n#");
+    let _ = writeln!(t, "# A hand's way is a row of matter a person can work with hand tools and a hearth: no engine, no current, no heat over");
+    let _ = writeln!(t, "# {} C, no key but the hearth's crafts, no shaft or well, and the work of a wheel or a horse done by hand at {:?}", ch.hand.hearth_c, ch.hand.work_row);
+    let _ = writeln!(t, "# (crates/isostate-matter/src/hand_way.rs; the choices in data/choices.toml, [hand]). It has no plant bill and no least");
+    let _ = writeln!(t, "# size: a works' card is written for a works at its usual size, and this is not one. Each entry is a load of the good,");
+    let _ = writeln!(t, "# made in the first decade a hand could, from the good's first year:");
+    let _ = writeln!(t, "#   hours    matter's hours by hand, this step and every step of a good that is none of the world's, folded in");
+    let _ = writeln!(t, "#   labor    the same in worker-months ({HOURS_A_MONTH} hours a month)");
+    let _ = writeln!(t, "#   inputs   the world's goods it takes, bought; heat, the core's units of heat (timber's 1.0), at a hearth");
+    let _ = writeln!(t, "#   tools    the hands' tools it holds a load of monthly making: {} of their wages, as every works holds", if ch.load.tool_months == 1.0 { "a month".to_string() } else { format!("{} months", ch.load.tool_months) });
+    let _ = writeln!(t, "#   ground   what it digs or tills itself, by field");
+    let _ = writeln!(t, "#   whole    hours a load with every step from the ground by hand, rents in (matter's recursion over the hand's ways);");
+    let _ = writeln!(t, "#            none where some step down the chain has no hand's way (a crop ploughed by a beast)");
+    let _ = writeln!(t, "#   cheapest hours a load by matter's cheapest way in that decade, by hand or not, its plant charged as matter charges it");
+    let _ = writeln!(t, "#\n# Goods a works makes: {}; with a hand's way: {}. Known in 1750: {}; with a hand's way in 1750: {}.", made.len(), ways.len(), in_1750.len(), by_hand_1750);
+    let _ = writeln!(t, "# With none ({}):", none.len());
+    for n in &none {
+        let _ = writeln!(t, "#   {n}");
+    }
+    for h in &ways {
+        let _ = writeln!(t, "\n# {}: matter's {:?} ({}); by hand {:.4} hours a load, wholly by hand {:.4}, by the cheapest way {:.4}", h.good, h.row, h.year, h.hours, h.whole, h.cheapest);
+        if !h.folds.is_empty() {
+            let _ = writeln!(t, "# folded: {}", h.folds.join("; "));
+        }
+        let _ = writeln!(t, "[[hand]]\ngood = \"{}\"\nyear = {}\nhours = {}\nlabor = {}", h.good, h.year, fmt(h.hours), fmt(h.hours / HOURS_A_MONTH));
+        if h.inputs.values().any(|v| *v > 0.0) {
+            let _ = writeln!(t, "inputs = {}", table(&h.inputs));
+        }
+        if h.heat > 0.0 {
+            let _ = writeln!(t, "heat = {}", fmt(h.heat));
+        }
+        if h.tools > 0.0 && h.tools.is_finite() {
+            let _ = writeln!(t, "tools = {}", fmt(h.tools));
+        }
+        if !h.ground.is_empty() {
+            let _ = writeln!(t, "ground = {}", table(&h.ground));
+        }
+        if h.whole.is_finite() {
+            let _ = writeln!(t, "whole = {}", fmt(h.whole));
+        }
+        let _ = writeln!(t, "cheapest = {}", fmt(h.cheapest));
+    }
+    let notes = vec![format!("hand's ways: {} of the {} goods a works makes; {} of the {} known in 1750 ({} with none)", ways.len(), made.len(), by_hand_1750, in_1750.len(), none.len())];
+    Ok((t, notes))
 }

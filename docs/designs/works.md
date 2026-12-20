@@ -60,7 +60,7 @@ The answers drive every choice:
 - **A works at its yearly review** takes the best move open to it: more of a step it has, the step before, the step after, a use for its waste, or closing a step and buying instead.
 - **A discovery** changes the sums the year it arrives in town, so what is best changes with what is known.
 
-**One reckoning.** The same sum is made in two other places. The prices rule being built holds a stock's worth to what the cheapest maker would ask, and the gauges follow every good through its whole chain once a year ([rules/gauges.md](../rules/gauges.md)). Make it in one place, with the rate in it, and show it on the goods screen: what a good costs to make here, in hours, ground, waiting and carriage, beside what it sells for.
+**One reckoning.** The same sum is made in two other places. The prices rule being built holds a stock's worth to what the cheapest maker would ask, and the gauges follow every good through its whole chain once a year ([rules/gauges.md](../rules/gauges.md)). Make it in one place, with the rate in it, and show it on the goods screen: what a good costs to make here, in hours, ground, waiting and carriage, beside what it sells for. Since 18 December 2026 that one place has a page of its own, and is built first: [reckoning.md](reckoning.md).
 
 ## What ought to come out
 
@@ -70,6 +70,7 @@ Rulers for reading a run. None is a target, and no number is to be moved to reac
 - Ore is broken and dressed at the pit.
 - Iron moves from the woods to the coal as furnaces need less ore and charcoal for a ton. After the converter, furnace, converter and rolling mill stand together, because the metal stays hot. Electric furnaces fed on scrap stand alone again.
 - Coke ovens and gasworks throw their tar away until somebody finds a use for it.
+- Late in a history, when few new ideas come and the market grows no more, the largest concerns take their suppliers back under one roof for the sake of cost: Stella's third phase ("Made at home", below). A ruler for W5 and W6, read on the share of each chain under one concern by decade.
 
 ## Waste
 
@@ -145,6 +146,8 @@ Counting moves the islands 11, 7 and 2 per cent further than a change that means
 
 Slowest year: **7.02 s before (1960), 2.89 and 2.91 s after** (2000 and 1937), under the aim of 3 s by a hair. The whole 251 years: 734 s of processor time before, 344 after. People and works are the last year of each span; the people differ because the two are different histories, not because counting moved them (see the test).
 
+Measured again on 19 December 2026, when the great families left the core (no game the viewer begins had any, and a game without them is the same game to the bit): the same colony, landfall, 1750 to 2000, by `report --seeds 7 --start landfall --end-year 2000`. Slowest year **3.64 s of processor (1963)**, 1.56 s a year in 1900-1924, 3.21 in 1950-1974, 350 s for the 251 years; 2.30 million people and 42,044 works (shops counted one by one) in 2000. It is another history from the table's, after who earns and before the reckoning, and it was timed once on a machine shared with other builds, not a quiet one.
+
 What the time still goes on: before, the slowest year cost about 205 microseconds of processor for each works open; after, about 270 for each record. Part of a year does not scale with the works at all (the households, the land, the year's end), and is now a larger share of it. Counting by town and step alone would leave about a third as many records again; it was not done, for the reasons above.
 
 **The report**, `report --seeds 1-3 --start both --end-year 1900`, its 1900 row (people, real wage, output a head, towns, works, slowest year of processor time). "Works" counts shops after.
@@ -159,6 +162,34 @@ What the time still goes on: before, the slowest year cost about 205 microsecond
 | planet 3, landfall | 1,272,152; 0.35; 0.84; 32; 25,630; 4.84 s | 792,709; 1.38; 3.35; 30; 21,649; 2.34 s |
 
 Planet 3's landfall moves most, and it is the island a nudge moves most too (its people by 30 per cent). The money check held every month in all twelve.
+
+**The plant loop**, 19 December 2026. Built: the opening's trades follow the content's recipes (`opening_chain`), a works asks for what it would run if it had its inputs (rules/works.md, M), and a town's ceiling never stands under the reckoned cost (longrun.md). Not built, and found by the trace: a plant order still asks at any price (a part nobody makes is dear because nothing comes), and capacity comes by each delivery's share of the order's money, as before. W3's bills at their real size are where the machining rows' tools, a month of their hands' wages, should be read again.
+
+## Made at home, 19 December 2026
+
+Stella, 19 December 2026, spoken:
+
+> at the beginning, you have like just a dude in their house who like needs to eat. And in some sense, there's curiosity maybe. So like people just make stuff for the fun of it. And this is actually connects back to leisure time. So if they have leisure time, they might just like pick up some rocks from the nearby field and then turn them in their little workshop into just like things. And then through doing that, develop an ability to turn it into something more special.
+
+> the hope would be that in the start of the game, there's a lot of vertical integration to kickstart things. And then as industries really, really begin to grow, they begin to separate into competing industries that specialize. And then actually in the late part of the game, I wouldn't be surprised if like monopolies and very, very large companies go back towards vertical integration for need of efficiency.
+
+The rest of this heading is Claude's. The workshop she describes is the last way on every line of [supply.md](supply.md): "Made at home, by hand". Its piece 2 is matter's part, and was built the same day. The game's use of it, a way on the line that sets the price and starts a chain, is piece 3's. Her three phases are Stigler's rule run forwards and then back: the whole chain under one roof where the market is thin, trades split off as it grows, and the largest concerns taking their suppliers back once growth and discovery slow. The first two are what supply.md's line and W6's make-or-buy should give with no rule written for either. The third is a ruler for W5 and W6 ("What ought to come out", above).
+
+**Built.** Matter marks every row a person can work with hand tools and a hearth (`crates/isostate-matter/src/hand_way.rs`): no engine and no current, no heat over 1,200 C, no key but the hearth's crafts, no shaft or well, and the work of a wheel or a horse done by a person at matter's own row for a man's work. The choices are in `data/choices.toml`, `[hand]`, each with its reason. A hand's way has no plant bill and no least size; it holds its hands' tools. The export writes, for each good a works makes, the first decade from its own first year in which a hand could make it, the cheapest such way, and every good it takes that is none of the world's folded through that good's own hand's way (`data/matter/by_hand.toml`). The world's goods it takes are bought. Each entry has its hours, inputs, heat and tools, and two readings: the hours wholly by hand from the ground, and by matter's cheapest way.
+
+**The count.** 82 of the 209 goods a works makes have a hand's way; **65 of the 83 known in 1750**. The 18 of 1750 with none: beer, building, services, care and rails, for which no good of matter's stands; cast iron, porcelain, coke, zinc and a lining for 1,400 C, which want more heat, a coke oven or a retort; flax cloth, cotton and hemp, whose crops matter ploughs only with a beast; and the hand press, the slide rule, the seed drill, the stage coach and the coal cutter, whose rows need the key of their own idea.
+
+**Read against sources.** A day of ten hours, the hand file's (Rankine 1858). Matter's hours are those of its rows by hand in 1750.
+
+| | matter's hand's way | the source, read | matter against it |
+|---|---|---|---|
+| Yarn | wool 8 hours a kg, cotton 10 (`living.rs`) | commentators' "sturdy woman" spun a pound a day, 22 hours a kg; most spinners' own records show under half of that, over 44 (Humphries and Schneider 2019, Economic History Review 72:1, as the Economic History Society's summary gives it) | 2 to 5 times too quick |
+| Cloth, the weaving | 2.5 hours a m² | "a very good hand weaver" wove two pieces of 9/8 shirting a week, "each 24 yards long" (Baines 1835, p. 240): 45 m² a week, 1.3 to 1.9 hours a m² at 60 to 84 hours a week | 1.3 to 1.9 times slow |
+| Nails | the smith's wrought iron implement, 4.0 hours a kg of iron worked | a common smith 200 to 300 nails a day, a smith used to nails 800 to 1,000, boys who made nothing else over 2,300 (Smith 1776, I.1); a sixpenny nail at 7 lb a thousand (Jefferson's Farm Book, p. 110): 10.5 to 15.7, 3.1 to 3.9 and 1.4 hours a kg | between the common smith and the nailer |
+| Pins | none: matter has no pin, and its nearest step, iron wire drawn by hand, takes 0.28 hours a kg (0.46 wholly by hand) | ten men, twelve pounds a day, 18 hours a kg; one man alone "certainly could not make twenty" a day at 4,000 to the pound, over 4,400 (Smith 1776, I.1) | matter lacks the pinmaker's steps |
+| Bar iron | the bloomery, 0.54 hours a kg wholly by hand, with 1 kg of charcoal and 2.8 of ore a kg | 14.6 kg of charcoal and 12.3 of ore a kg of iron (Sim and Ridge, as Devereaux 2020 gives them); a cord of wood, about 254 kg of charcoal, takes a day to cut and three to ten to burn: 2.3 to 6.3 hours a kg of iron for its charcoal alone | 4 to 12 times too quick before the ore, the smelt and the forging |
+
+What it says, Claude's reading: matter's hand rows are too quick where they are not the main trade's own source (spinning, the bloomery and charcoal), and right for the smith. Against matter's cheapest way of 1750, bar iron wholly by hand costs 2.0 times as much (9.8 hours a load against 4.9), where Smith's nailers and pinmakers stood 3 to 240 times apart from the lone hand. If piece 3 reads these rows as they stand, the hand's way will undercut the bloomeries and the spinners far too often. The rows are to be mended in matter from the sources, before piece 3, and no factor put on them.
 
 ## What else it touches
 

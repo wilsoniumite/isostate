@@ -107,7 +107,7 @@ Why there and not a card beside the map: the column is the stack and its legends
 | Rent | Colour | the record's `rent`, `rent_scale` | yes |
 | Reach | Colour or Contours | the record's `dist` | yes |
 | Market areas | Borders | the record's `catch` | yes |
-| Owners | Borders | `owner` in a game being played; nothing in the record | to keep |
+| Owners | Borders | the record's `owner_log`, the squares whose great family changed | yes |
 | Residents, town growth | Colour | the record's `res`, `built` | yes |
 | Land value, how densely built | Colour | the record's `value`, `dens`, after 1900 | yes |
 | People | Symbols | the record's `town_pop` | yes |
@@ -121,10 +121,10 @@ Why there and not a card beside the map: the column is the stack and its legends
 | Surplus and shortage | Colour, diverging; Symbols | the books: sent less received; asked less bought | yes |
 | Stock | Symbols | the books' `stock` | yes |
 | Trade | Flows, arcs from seller to buyer | the books' trade by partner (`traffic::pairs`) | yes |
-| Routes of a good | Flows along the ways, moving marks | the books' flows laid on the paths the goods took | the paths, to keep |
+| Routes of a good | Flows along the ways, moving marks | the books' flows laid on the paths the goods took, the record's `route_log` | yes |
 | Traffic | Flows along the ways | the record's `way_goods`, `way_mode` | yes |
 | Firms and mines | Symbols, by goods group, sized by capacity or output | `firm_k`; the workings' `out`; the books by method | yes |
-| Migration | Flows, arcs; settlers from the sea | `State::migration_flow` and the year's settlers | to keep |
+| Migration | Flows, arcs; settlers from the sea | the record's `moves`: the largest of `State::migration_flow`, all who moved, the year's settlers | yes |
 
 Hunger is shortage of grain, with grain's trade. The post and who taught whom are after 1.0.
 
@@ -134,11 +134,11 @@ A sum on paper for a save in 1900: 150 years, about 10,000 squares of 2 km. The 
 
 | What | How | 1900 |
 |---|---|---|
-| The paths goods took | each year, the path between each pair of towns that traded, and each town's tree to its market area, as the core's walk laid them (`transport::pair_traffic`, `tree_traffic`, the haulage's jumps followed link by link); a year keeps only the paths that changed | about 1 MB |
-| Migration | each year's flows between towns above a floor, and the settlers by harbour | under 0.1 MB |
-| Owners | each year, the squares whose owner changed | under 0.1 MB |
+| The paths goods took | each year, the path between each pair of towns that traded, and each town's tree to its market area, as the core's walk laid them (`transport::pair_traffic`, `tree_traffic`, the haulage's jumps followed link by link); a year keeps only the paths that changed | about 1 MB; on planet 7, 0.19 MB (piece 7, the steps of each town's tree that carried anything) |
+| Migration | each year's flows between towns above a floor, and the settlers by harbour | under 0.1 MB; on planet 7, 0.04 MB (piece 8: sixty pairs a year) |
+| Owners | each year, the squares whose owner changed | under 0.1 MB; nothing where no great family holds land, as in every game begun today |
 
-About 1 MB in all. The save must lose 29 MB to come under 100, and that is the books' and the record's work ([saves.md](saves.md)). One thing here helps it: once the map and the panels read prices from the books, the record's `town_price`, a float for every town's place, good and year, can go. Both are the year's mean of the monthly prices. The books' leaves out the months a town had none, and carries the year's low and high beside it.
+About 1 MB in all; on planet 7, 0.23 MB. The save must lose 29 MB to come under 100, and that is the books' and the record's work ([saves.md](saves.md)). One thing here helps it: once the map and the panels read prices from the books, the record's `town_price`, a float for every town's place, good and year, can go. Both are the year's mean of the monthly prices. The books' leaves out the months a town had none, and carries the year's low and high beside it.
 
 A good's traffic on every link is not kept. A byte a link, good and year is 12 MB a year, and kept sparse it is still about half a megabyte. The paths and the books give the same for about a seventieth of the cost, and a test holds them to it: on every link that carries trade alone, the trade of all goods laid on the paths is the record's `way_goods`, within the byte's step. The districts' part is laid by the Output view's spread, exact for pits and mines and shared by class and soil for farms. If that proves too rough, a byte a square for each land good adds about 1.5 MB.
 
@@ -166,3 +166,7 @@ Each lands alone, and the game is whole after each.
 - One colour for two quantities, on a square key.
 
 The slice stays in [screens.md](screens.md), section 4.
+
+## Left, once all nine were built
+
+From 7 to 9: the great families' land shows in no game begun today, which has no great families; the sheet lays its twelve years on a scale of their own, not the legend's; the swipe compares the Colour row and the Towns row's discs, and the flows stay the clock's year's on both sides (the legend says so); the district goods' routes are laid by the Output view's spread, so a crop's paths from its fields are as rough as that spread; migration in a late year is a bundle of long straight arcs (being mended on `window-small`). From 1 to 3: the graph draws the Contours measure on no scale of its own yet; Market areas, Town growth, Residents, Deposits and Traffic are read by the graph from each year whole (`graph::reading`), market areas and town ground as land in km², and Trade, Routes, Migration and Works and pits say on the strip why they have no line; contours through figures that step at squares' edges run straight along them.

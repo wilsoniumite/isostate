@@ -22,7 +22,7 @@
 //! marked "tree" where it stands: decay and opening stock from the content
 //! (`decay`, `stock0`), a width of the logit for each need (`widths`), goods that
 //! are not carried between towns (`Content::traded`), the 1750 trades of the new
-//! goods (`seed_plan`), a family trade for each new method (`group` in the file),
+//! goods (`seed_plan`), a trade for each new method (`group` in the file),
 //! and the observer's shares taken from the content (`share_groups`).
 
 use std::collections::{BTreeMap, BTreeSet};
@@ -93,6 +93,12 @@ pub struct TreeParams {
     /// or read. Left out of the params' file while off.
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     pub causes: bool,
+    /// The world's pace, in years: under `causes` every idea's history's year
+    /// (`Content::tech_target`), before which it is not found, is moved by
+    /// this many, earlier for a number below nought (`tech::sought_from`,
+    /// docs/designs/schedule.md). 0, history's own pace, in the game. The
+    /// setting by which a world may run ahead of history or behind it.
+    pub pace: i64,
 }
 
 /// The tree's stage, its file, what it leaves out, its
@@ -106,7 +112,7 @@ impl crate::params::Rule for TreeParams {
 impl Default for TreeParams {
     /// Off: the content's stage 0 as it is.
     fn default() -> TreeParams {
-        TreeParams { stage: 0, file: String::new(), canal_stone: 1.0, leave_out: Vec::new(), world: String::new(), causes: false }
+        TreeParams { stage: 0, file: String::new(), canal_stone: 1.0, leave_out: Vec::new(), world: String::new(), causes: false, pace: 0 }
     }
 }
 
@@ -144,6 +150,11 @@ struct Overlay {
     /// as the news's are, and kept by every stage laid over it.
     goods_section: Vec<crate::goods_groups::SectionLine>,
     goods_group: Vec<crate::goods_groups::GroupLine>,
+    /// History's year of each idea, by name (`Content::tech_target`,
+    /// docs/designs/schedule.md): the Matter world's one table of them. Laid
+    /// with the file's last stage over every idea of that name the content
+    /// has; a name it lacks (left out, or of a later stage) is passed over.
+    history: BTreeMap<String, i64>,
 }
 
 #[derive(Default, Deserialize)]
@@ -189,10 +200,7 @@ struct OverServices {
     names: Option<Vec<String>>,
     labels: Option<Vec<String>>,
     subsistence: Option<Vec<f64>>,
-    shares: Option<Vec<f64>>,
-    shares_rich: Option<Vec<f64>>,
-    shares_lean: Option<Vec<f64>>,
-    lord_shares: Option<Vec<f64>>,
+    weights: Option<Vec<f64>>,
     theta: Option<Vec<f64>>,
     /// each need's end, by its name
     ends: Option<BTreeMap<String, f64>>,
@@ -210,7 +218,6 @@ struct OverSector {
     alpha: Option<f64>,
     #[serde(rename = "A")]
     a: Option<f64>,
-    hands: Option<f64>,
     field: Option<String>,
     class: Option<String>,
     digs: Option<bool>,
@@ -273,6 +280,10 @@ struct OverMethod {
     /// since the start over its people at the year's end
     /// (`Content::tech_per_head`).
     per_head: Option<bool>,
+    /// The goods of its practice, by name (`Content::tech_uses`): a list
+    /// written replaces the content's whole. Under `tree.causes` the idea is
+    /// found only while the region makes each of them.
+    uses: Option<Vec<String>>,
     /// An idea of medicine: how far it lowers the hazard of children, the
     /// working ages and the old (`Content::tech_medicine`). An entry that says
     /// it is laid only while the people are played (`lay_with`).
@@ -329,6 +340,7 @@ fn raw_of(C: &Content) -> RawContent {
             target: C.tech_target.get(t).copied().filter(|&y| y != 0),
             found_after: C.tech_after.get(t).copied().filter(|&y| y != 0),
             per_head: C.tech_per_head.get(t).copied().unwrap_or(false),
+            uses: C.tech_uses.get(t).map(|us| us.iter().map(|&g| C.good_name[g].clone()).collect()).unwrap_or_default(),
             needs: C.tech_needs.get(t).map(|ps| ps.iter().map(|&p| C.tech_name[p].clone()).collect()).unwrap_or_default(),
             medicine: C.tech_medicine.get(t).copied().filter(|m| m.iter().any(|&v| v != 0.0)),
             ground: m.and_then(|m| C.m_ground.get(m)).copied().filter(|&v| v != 0.0),
@@ -371,12 +383,7 @@ fn raw_of(C: &Content) -> RawContent {
             names: C.service_name.clone(),
             labels: C.service_label.clone(),
             subsistence: C.subsistence.clone(),
-            shares: C.shares.clone(),
-            lord_shares: Some(C.lord_shares.clone()),
-            shares_rich: Some(C.shares_rich.clone()),
-            // a lean that goes nowhere is left unwritten, so that an overlay that
-            // adds needs and a richer set for them need not write it too
-            shares_lean: (C.shares_lean != C.shares_rich).then(|| C.shares_lean.clone()),
+            weights: C.weights.clone(),
             theta: (!C.theta.is_empty()).then(|| C.theta.clone()),
             props: (0..C.G)
                 .filter_map(|g| {
@@ -398,7 +405,6 @@ fn raw_of(C: &Content) -> RawContent {
                 good: C.good_name[C.sector_good[s]].clone(),
                 alpha: C.sector_alpha[s],
                 a: C.sector_A[s],
-                hands: (C.sector_hands[s] > 0.0).then_some(C.sector_hands[s]),
                 field: C.sector_field[s].clone(),
                 class: crate::record::DISP[C.sector_class[s] as usize].to_string(),
                 digs: C.sector_digs[s],
@@ -486,7 +492,10 @@ pub fn lay_all(base: &Content, over: &str, stage: u32, (cures, causes, rungs): (
         // itself: whatever names it is dropped
         let gone: BTreeSet<String> =
             skip.iter().cloned().chain(over.meta.goods.iter().filter(|g| !raw.meta.goods.iter().any(|r| r.name == g.name)).map(|g| g.name.clone())).collect();
-        lay_raw(&mut raw, &world, (1, stage), 1, "world", (cures, causes, rungs), &BTreeSet::new(), &gone)?;
+        // medicine's ideas are laid only while the people are played, and not when left out: the world's
+        // word on them neither (the Matter world lays their parents, docs/rules/people.md)
+        let not_laid: BTreeSet<String> = over.tech.iter().filter(|o| o.medicine.is_some() && (!cures || skip.contains(&o.name))).map(|o| o.name.clone()).collect();
+        lay_raw(&mut raw, &world, (1, stage), 1, "world", (cures, causes, rungs), &not_laid, &gone)?;
         improvements = world.improvement;
     }
     // an idea whose parent the content lacks (left out, or of a later stage) is
@@ -499,7 +508,9 @@ pub fn lay_all(base: &Content, over: &str, stage: u32, (cures, causes, rungs): (
             break;
         }
     }
-    // causes: no idea has a year before which it may not be found, whoever wrote one
+    // causes: no idea has a year before which it may not be found but history's
+    // (`target`, the world's `[history]`), whoever wrote one; and none waits on a
+    // count of goods, only on goods named (`uses`, docs/designs/schedule.md)
     if causes {
         for r in raw.method.iter_mut().chain(raw.tech.iter_mut()) {
             r.found_after = None;
@@ -514,6 +525,12 @@ pub fn lay_all(base: &Content, over: &str, stage: u32, (cures, causes, rungs): (
     // methods by name, where the content laid over had it
     if !base.tasks.is_empty() {
         crate::tasks::fill(&mut C);
+    }
+    if causes {
+        if let Some(t) = (0..C.NT).find(|&t| !C.tech_known[t] && (0..C.G).any(|g| C.tech_disc[(t, g)] != 0.0)) {
+            let goods: Vec<&str> = (0..C.G).filter(|&g| C.tech_disc[(t, g)] != 0.0).map(|g| C.good_name[g].as_str()).collect();
+            return Err(format!("tree: under tree.causes the idea {:?} waits on a count of {}: name the goods of its practice in `uses`, and history's year in [history]", C.tech_name[t], goods.join(", ")));
+        }
     }
     Ok(C)
 }
@@ -532,10 +549,7 @@ pub(crate) fn content_of(text: &str) -> Result<Content, String> {
             names: Vec::new(),
             labels: Vec::new(),
             subsistence: Vec::new(),
-            shares: Vec::new(),
-            lord_shares: None,
-            shares_rich: None,
-            shares_lean: None,
+            weights: Vec::new(),
             theta: None,
             props: BTreeMap::new(),
             ends: None,
@@ -632,10 +646,7 @@ fn lay_raw(raw: &mut RawContent, over: &Overlay, (lo, hi): (u32, u32), bare: u32
     for (what, n) in if lo == 0 { Vec::new() } else { vec![
         ("labels", s.labels.len()),
         ("subsistence", s.subsistence.len()),
-        ("shares", s.shares.len()),
-        ("shares_rich", s.shares_rich.as_ref().map_or(S, |v| v.len())),
-        ("shares_lean", s.shares_lean.as_ref().map_or(S, |v| v.len())),
-        ("lord_shares", s.lord_shares.as_ref().map_or(S, |v| v.len())),
+        ("weights", s.weights.len()),
         ("theta", s.theta.as_ref().map_or(S, |v| v.len())),
     ] } {
         if n != S {
@@ -669,7 +680,6 @@ fn lay_raw(raw: &mut RawContent, over: &Overlay, (lo, hi): (u32, u32), bare: u32
                 r.field = o.field.clone().unwrap_or(std::mem::take(&mut r.field));
                 r.alpha = o.alpha.unwrap_or(r.alpha);
                 r.a = o.a.unwrap_or(r.a);
-                r.hands = o.hands.or(r.hands);
                 r.class = o.class.clone().unwrap_or(std::mem::take(&mut r.class));
                 r.digs = o.digs.unwrap_or(r.digs);
                 r.mine = o.mine.unwrap_or(r.mine);
@@ -683,7 +693,6 @@ fn lay_raw(raw: &mut RawContent, over: &Overlay, (lo, hi): (u32, u32), bare: u32
                 good: o.good.clone().ok_or_else(|| missing("sector", &o.name, "good"))?,
                 alpha: o.alpha.ok_or_else(|| missing("sector", &o.name, "alpha"))?,
                 a: o.a.ok_or_else(|| missing("sector", &o.name, "A"))?,
-                hands: o.hands,
                 field: o.field.clone().ok_or_else(|| missing("sector", &o.name, "field"))?,
                 class: o.class.clone().ok_or_else(|| missing("sector", &o.name, "class"))?,
                 digs: o.digs.unwrap_or(false),
@@ -756,6 +765,14 @@ fn lay_raw(raw: &mut RawContent, over: &Overlay, (lo, hi): (u32, u32), bare: u32
             r.target = o.target.or(r.target);
             r.found_after = o.found_after.or(r.found_after);
             r.per_head = o.per_head.unwrap_or(r.per_head);
+            if let Some(v) = &o.uses {
+                r.uses = Vec::new();
+                for g in v {
+                    if known(&what, g)? {
+                        r.uses.push(g.clone());
+                    }
+                }
+            }
             if let Some(v) = &o.needs {
                 r.needs = v.clone();
             }
@@ -772,10 +789,17 @@ fn lay_raw(raw: &mut RawContent, over: &Overlay, (lo, hi): (u32, u32), bare: u32
                 r.story = v.clone();
             }
             if let Some(g) = r.group.as_deref() {
-                if crate::families::Group::from_name(g).is_none() {
-                    return Err(format!("{who}: {what} is of the family trade {g:?}, which is not one of the six"));
+                if crate::trades::Trade::from_name(g).is_none() {
+                    return Err(format!("{who}: {what} is of the trade {g:?}, which is not one of the six"));
                 }
             }
+        }
+    }
+
+    // history's years, over the ideas the content has by these names
+    for (name, &y) in &over.history {
+        for r in raw.method.iter_mut().chain(raw.tech.iter_mut()).filter(|r| &r.name == name) {
+            r.target = Some(y);
         }
     }
 
@@ -812,17 +836,8 @@ fn lay_needs(s: &mut RawServices, o: &OverServices, laid: &dyn Fn(Option<u32>) -
         if let Some(v) = &o.subsistence {
             s.subsistence = v.clone();
         }
-        if let Some(v) = &o.shares {
-            s.shares = v.clone();
-        }
-        if let Some(v) = &o.shares_rich {
-            s.shares_rich = Some(v.clone());
-        }
-        if let Some(v) = &o.shares_lean {
-            s.shares_lean = Some(v.clone());
-        }
-        if let Some(v) = &o.lord_shares {
-            s.lord_shares = Some(v.clone());
+        if let Some(v) = &o.weights {
+            s.weights = v.clone();
         }
         if let Some(v) = &o.theta {
             s.theta = Some(v.clone());

@@ -118,7 +118,7 @@ impl TryFrom<PriceSettings> for PriceParams {
             }
         }
         if markup < 0.0 {
-            return Err(format!("prices.markup is {markup}, and a negative markup asks more as the shelves fill, which wrecks the island: give 0 (the port's rule) or more, 0.3 to 0.8 being where it steadies prices"));
+            return Err(format!("prices.markup is {markup}, and a negative markup asks more as the shelves fill, which wrecks the region's prices: give 0 (the port's rule) or more, 0.3 to 0.8 being where it steadies prices"));
         }
         if glut_months < 0.0 {
             return Err(format!("prices.glut_months is {glut_months}, and it has to be a number of months of stock, or 0 for merchants who always take all"));
@@ -219,9 +219,9 @@ pub fn unkept(decay: f64) -> bool {
 /// 1888, on an island where the machines have made grain three times cheaper,
 /// expected 1750's grain price, asked for thirty-five times the hands it had
 /// and paid them out of the landlords' purse: the wage doubled month after
-/// month and the island's prices quadrupled in five years (seed 6 with six
-/// families, found when the machines were merged; docs/rules/prices.md, "A
-/// new town's prices").
+/// month and the island's prices quadrupled in five years (seed 6, found
+/// when the machines were merged; docs/rules/prices.md, "A new town's
+/// prices").
 pub fn found_town(st: &mut State, C: &Content, P: &Params, n: usize, donor: usize, site: usize) {
     ensure_anchor(st);
     let far = if st.dcatch[site].is_finite() { st.dcatch[site] } else { 0.0 };
@@ -249,7 +249,7 @@ pub fn anchor_follows(st: &mut State, C: &Content, P: &Params, t: usize, g: usiz
         return;
     }
     ensure_anchor(st);
-    let (lo, hi) = (crate::longrun::floor(st, P, C, g), crate::longrun::ceiling(st, P, C, g));
+    let (lo, hi) = (crate::longrun::floor(st, P, C, g), crate::longrun::ceiling_at(st, P, C, t, g));
     st.price_anchor[(t, g)] = (st.price_anchor[(t, g)] * st.price[(t, g)] / was).clamp(lo, hi);
 }
 
@@ -356,6 +356,32 @@ pub fn take_from(pp: &PriceParams, stock: f64, outflow: f64, month: f64) -> f64 
     take_at(pp, stock, outflow)
 }
 
+/// The month's imbalance as the price rule reads it (`econ::step_month`,
+/// "prices respond"): a glut whole, and a shortage only as far as the town's
+/// merchants are taking what the makers bring ([`take_at`] at this stock and
+/// these sales and shipments).
+///
+/// The imbalance is the month's asking against what arrived. Past
+/// `glut_months` of stock the merchants turn the makers away, and what they
+/// turn away does not arrive: read whole, a glut locks. On a shelf of two
+/// years' sales the brake takes nothing, nothing arrives, every ask is sold off
+/// the shelf, and the imbalance reads a shortage as great as there can be (1).
+/// `price_flow` (0.08) then outweighs `price_speed` on the deepest glut (0.03),
+/// and the anchor climbs about five per cent a month to the ceiling. Tool steel
+/// on planet 1 stood so at 350 to 900 times its reckoned cost for up to a
+/// century (docs/rules/prices.md, "The brake is no shortage"). A shortage
+/// the merchants made by refusing the makers is none, so it is read only in
+/// the share they take: all of it under `glut_months`, none from
+/// `glut_stop_months`, and in a line between, as the brake itself goes. A
+/// crumb of stock (`UNIT_CRUMB`) is no glut, and a town with no brake turns
+/// nobody away.
+pub fn read_imbalance(pp: &PriceParams, imbalance: f64, stock: f64, outflow: f64) -> f64 {
+    if !(imbalance > 0.0) || !(pp.glut_months > 0.0) || stock < UNIT_CRUMB {
+        return imbalance;
+    }
+    imbalance * take_at(pp, stock, outflow)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -383,6 +409,22 @@ mod tests {
     /// two hundredths of a unit of building work on the shelves, sales of
     /// 1.5e-8 a month, against a builder that makes a hundred a month. A crumb,
     /// and no glut; a stock of a month's make that nobody buys is still one.
+    /// Wilport's tool steel in 1860 (planet 1, settled): 5.1 on the shelf
+    /// against 0.2 of sales a month, its works braked to nothing, 0.15 asked
+    /// and all of it sold off the shelf: against what arrived, a full
+    /// shortage, which the brake made.
+    #[test]
+    fn the_brake_is_no_shortage() {
+        let pp = PriceParams::game();
+        assert_eq!(read_imbalance(&pp, 1.0, 5.12, 0.204), 0.0, "past glut_stop_months the shortage is the brake's");
+        assert!((read_imbalance(&pp, 1.0, 6.0, 1.0) - 0.5).abs() < 1e-12, "halfway along the brake, half of it");
+        assert_eq!(read_imbalance(&pp, 0.4, 3.0, 1.0), 0.4, "under glut_months it is read whole");
+        assert_eq!(read_imbalance(&pp, -0.7, 50.0, 1.0), -0.7, "a glut is read whole");
+        assert_eq!(read_imbalance(&pp, 1.0, 0.005, 0.0), 1.0, "a crumb of stock is no glut");
+        let none = PriceParams { glut_months: 0.0, ..PriceParams::game() };
+        assert_eq!(read_imbalance(&none, 1.0, 50.0, 0.2), 1.0, "with no brake nobody is turned away");
+    }
+
     #[test]
     fn a_crumb_is_no_glut() {
         let pp = PriceParams::game();

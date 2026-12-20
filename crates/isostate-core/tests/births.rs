@@ -2,7 +2,7 @@
 //! year's births in every town are the formula's, read from its women of 15
 //! to 44, their schooling and the living each grew up in, to rounding.
 //!
-//! The runs are played on island 7 under the game's rules with six families.
+//! The runs are played on island 7 under the game's rules.
 //! They lean on no island's history: whatever the island has become, its
 //! births must be the formula's.
 #![allow(non_snake_case)]
@@ -13,7 +13,6 @@ use isostate_core::*;
 fn params(start: &str, end_year: i64) -> Params {
     let mut P = test_params();
     P.seed = 7;
-    P.n_families = 6;
     P.end_year = Some(end_year);
     landfall::set_start(&mut P, start).unwrap();
     P
@@ -38,9 +37,10 @@ fn r0(P: &Params) -> f64 {
 }
 
 /// The formula, written out: `sum over ages 15 to 44 of half the age's
-/// people x tfr_a / 30`, `tfr_a = max(0, [(1 - k_a) R0 lift + k_a tfr_low] x
-/// (1 + RISE (1 - raised_a / y)))`, `k_a = ramp(school_a, 3, 9)`.
-fn formula(c: &Cohorts, P: &Params, R0: f64, y: f64, lifted: f64) -> f64 {
+/// people x tfr_a / 30`, `tfr_a = max(0, [(1 - k_a) R0 lift + k_a low] x
+/// (1 + RISE (1 - raised_a / y)))`, `k_a = ramp(school_a, 3, 9)`, `low` the
+/// schooled way's children at the town's hazards.
+fn formula(c: &Cohorts, P: &Params, R0: f64, low: f64, y: f64, lifted: f64) -> f64 {
     let lift = 1.0 + P.frontier.births * lifted;
     let mut b = 0.0;
     for (age, years, n, carried) in c.each() {
@@ -50,7 +50,7 @@ fn formula(c: &Cohorts, P: &Params, R0: f64, y: f64, lifted: f64) -> f64 {
         }
         let k = ((carried.school - births::RAMP.0) / (births::RAMP.1 - births::RAMP.0)).clamp(0.0, 1.0);
         assert!(carried.raised > 0.0 || age < 15, "age {age} carries no living raised in");
-        let tfr = (((1.0 - k) * R0 * lift + k * births::TFR_LOW) * (1.0 + births::RISE * (1.0 - carried.raised / y))).max(0.0);
+        let tfr = (((1.0 - k) * R0 * lift + k * low) * (1.0 + births::RISE * (1.0 - carried.raised / y))).max(0.0);
         b += 0.5 * n * tfr / 30.0;
     }
     b
@@ -72,6 +72,10 @@ fn births_are_the_formula(start: &str, upto: i64, scale: f64) -> (usize, usize) 
     let y: Vec<f64> = st.y_ratio.iter().map(|v| v * scale).collect();
     let was: Vec<Option<Cohorts>> = (0..st.T_max).map(|t| st.ages.cohorts(t).cloned()).collect();
     let lifted: Vec<f64> = (0..st.T_max).map(|t| if P.frontier.enabled { st.frontier.lifted.get(t).copied().unwrap_or(0.0) } else { 0.0 }).collect();
+    // the schooled way's children at each town's hazards as the year begins, against a rich country's:
+    // TFR_LOW times the births that replace a people at each, the one over the other
+    let rich = ages::rich_hazards(&sim.content, &P);
+    let low: Vec<f64> = (0..st.T_max).map(|t| births::TFR_LOW * births::r0(&ages::town_hazards(&st, &sim.content, &P, t, y[t])) / births::r0(&rich)).collect();
     ages::year(&mut st, &sim.content, &P, &y, year);
     let R0 = r0(&P);
     let (mut towns, mut ramped, mut free) = (0, 0, 0);
@@ -80,7 +84,7 @@ fn births_are_the_formula(start: &str, upto: i64, scale: f64) -> (usize, usize) 
         if !st.town_active[t] || c.people() <= 0.0 {
             continue;
         }
-        let want = formula(c, &P, R0, y[t], lifted[t]);
+        let want = formula(c, &P, R0, low[t], y[t], lifted[t]);
         let (got, _) = st.ages.cohorts(t).unwrap().group_at(0);
         assert!((got - want).abs() <= 1e-12 * want.max(1.0), "{start} {year}, town {t}: {got} born, the formula {want}");
         towns += 1;

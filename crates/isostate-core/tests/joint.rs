@@ -15,7 +15,7 @@
 //!
 //! Played on the tests' land (`params::test_land`) under the game's
 //! rules as they stand on 15 December 2026, with the joint rule set by name
-//! and six families; the cases lean on the merchants' prices and their brake
+//! ; the cases lean on the merchants' prices and their brake
 //! (`prices`, on in the game) and the books (`accounts`), which are set by
 //! name too.
 #![allow(non_snake_case)]
@@ -54,12 +54,11 @@ fn sheep(pit: bool) -> Content {
     tree::lay(&default_content_of(&text).unwrap(), &text, tree::GAME_STAGE).unwrap()
 }
 
-/// The tests' land under the game's rules with six families, to `end`, the
+/// The tests' land under the game's rules, to `end`, the
 /// rule on or off, the merchants' prices and the books set as the game has them.
 fn params(on: bool, end: i64, landfall: bool) -> Params {
     let mut P = params::test_land();
     P.seed = 7;
-    P.n_families = 6;
     P.end_year = Some(end);
     P.prices = prices::PriceParams::game();
     P.accounts = accounts::AccountsParams::game();
@@ -175,6 +174,8 @@ fn the_flow_term_reads_what_was_offered() {
     let gap = tree::price_gap(C, P, iron, st.inv[(t, iron)], st.outflow[(t, iron)], r_, kept);
     let step = |arriving: f64| {
         let imbalance = if r_ + arriving > 1e-9 { (r_ - arriving) / (r_ + arriving).max(1e-9) } else { 0.0 };
+        // (and a shortage only in the share the brake takes, `prices::read_imbalance`)
+        let imbalance = prices::read_imbalance(&P.prices, imbalance, st.inv[(t, iron)], st.outflow[(t, iron)]);
         anchor0 * (P.price_speed * gap + P.price_flow * imbalance).clamp(-prices::MAX_STEP, prices::MAX_STEP).exp()
     };
     let (offered, today) = (step(kept + thrown + came), step(kept + came));

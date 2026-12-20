@@ -18,7 +18,6 @@ fn params(care_on: bool) -> Params {
     let mut P = test_params();
     isostate_core::params::test_land_on(&mut P);
     P.seed = 7;
-    P.n_families = 6;
     P.end_year = Some(TO);
     P.accounts.enabled = true;
     P.care = CareParams { enabled: care_on, ..CareParams::game() };
@@ -37,7 +36,7 @@ fn content(P: &Params) -> Content {
 fn the_want_makes_room_in_proportion() {
     let C = content(&params(true));
     let s = care::need(&C).unwrap();
-    let rich = C.shares_lean.clone();
+    let rich = C.weights.clone();
     let sum = |v: &[f64]| v.iter().sum::<f64>();
     for w in [0.0, 0.01, 0.1, 0.3, 0.5, 1.0] {
         let row = care::with_care(&rich, s, w);

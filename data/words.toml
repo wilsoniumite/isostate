@@ -71,6 +71,11 @@ also = ["prices"]
 see = ["market_town", "transport"]
 wiki = ["Price"]
 
+[term.cost_to_make]
+name = "Cost to make"
+says = "What a unit costs a town to make the least costly way, or to bring from another town. It is worked out each year from wages, rent, carriage and 12% a year on equipment. A price above it draws new firms, and a price below it closes them."
+see = ["price", "equipment", "ground_rent", "transport"]
+
 [term.margin]
 name = "Margin"
 says = "Price minus the cost of materials, heat and labour, for one unit. Ground rent is paid out of the margin."
@@ -293,7 +298,7 @@ wiki = ["Settler", "Immigration"]
 
 [term.abroad]
 name = "Abroad"
-says = "The countries across the sea. In Landfall, ships bring settlers to ports. Towns on the island discover and share technology themselves."
+says = "The countries across the sea. In Landfall, ships bring settlers to ports. Towns in the region discover and share technology themselves."
 see = ["settler", "technology"]
 
 [term.method]
@@ -399,8 +404,3 @@ see = ["transport", "market_town"]
 name = "Merchants' cut"
 says = "The share of the value of output that goes to the town's merchants. In the usual game they take 6%."
 see = ["price", "trade_between_towns"]
-
-[term.managers]
-name = "Managers"
-says = "The share of a firm's profit paid to the managers who run it."
-see = ["profit", "owner"]

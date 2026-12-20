@@ -6,7 +6,7 @@
 
 use isostate_core::content::method_index;
 use isostate_core::econ::{service_mix, service_mix_widths};
-use isostate_core::families::Group;
+use isostate_core::trades::Trade;
 use isostate_core::mat::Mat;
 use isostate_core::sim::{self, RunResult};
 use isostate_core::content::DEFAULT_CONTENT_TOML;
@@ -20,10 +20,9 @@ fn printed(C: &Content) -> String {
     format!("{C:?}")
 }
 
-fn game(seed: u64, families: usize, end_year: i64) -> Params {
+fn game(seed: u64, end_year: i64) -> Params {
     let mut P = test_params();
     P.seed = seed;
-    P.n_families = families;
     P.end_year = Some(end_year);
     P
 }
@@ -82,23 +81,22 @@ fn stage_one_adds_to_the_port_and_moves_nothing_of_it() {
     // household goods are less alike than fuels
     let widths = tree::widths(&C, &P);
     assert_eq!(widths[C.service_name.iter().position(|n| n == "wares").unwrap()], 2.0);
-    assert_eq!(widths[0], P.logit_theta);
+    // food's number for variety is fitted to Allen and others (data/content.toml)
+    assert_eq!(widths[0], 2.0);
     assert_eq!(tree::widths(&port, &P), vec![P.logit_theta; port.S]);
     // an entry that names a method of the port changes only what it writes
     let (old, new) = (method_index(&port, "smithy"), method_index(&C, "smithy"));
     assert_eq!((port.m_K0[old], C.m_K0[new]), (5.0, 10.0));
     assert_eq!(C.m_in.row(new)[..port.G], port.m_in.row(old)[..]);
     assert_eq!((C.m_labor[new], C.m_heat[new], C.method_label[new].as_str()), (port.m_labor[old], port.m_heat[old], port.method_label[old].as_str()));
-    // the shares of every need still add to one, at every income
-    for shares in [&C.shares, &C.shares_rich, &C.lord_shares] {
-        assert!((shares.iter().sum::<f64>() - 1.0).abs() < 1e-9 && shares.len() == C.S);
-    }
-    // each new works says whose trade it is, so a family can own one
-    assert_eq!(Group::of_method(&C, method_index(&C, "masons")), Some(Group::Building));
-    assert_eq!(Group::of_method(&C, method_index(&C, "gasworks")), Some(Group::CoalMining));
-    assert_eq!(Group::of_method(&C, method_index(&C, "brewhouse")), Some(Group::Estates));
-    assert_eq!(Group::of_method(&C, method_index(&C, "emporium")), None, "shops belong to no family trade");
-    assert_eq!(Group::of_method(&C, method_index(&C, "smithy")), Some(Group::Engineering), "the port's own are as they were");
+    // a weight for every need, none under nothing
+    assert!(C.weights.len() == C.S && C.weights.iter().all(|&w| w >= 0.0));
+    // each new works says whose trade it is
+    assert_eq!(Trade::of_method(&C, method_index(&C, "masons")), Some(Trade::Building));
+    assert_eq!(Trade::of_method(&C, method_index(&C, "gasworks")), Some(Trade::CoalMining));
+    assert_eq!(Trade::of_method(&C, method_index(&C, "brewhouse")), Some(Trade::Estates));
+    assert_eq!(Trade::of_method(&C, method_index(&C, "emporium")), None, "shops belong to no trade");
+    assert_eq!(Trade::of_method(&C, method_index(&C, "smithy")), Some(Trade::Engineering), "the port's own are as they were");
     for m in port.M..C.M {
         assert!(C.m_K0[m] > 0.0 && C.m_labor[m] > 0.0 && (0..C.G).any(|g| C.m_cap[(m, g)] > 0.0), "{}", C.method_name[m]);
         assert!(C.tech_known[m] || (0..C.G).any(|g| C.tech_disc[(m, g)] != 0.0), "{} can be found", C.method_name[m]);
@@ -184,7 +182,7 @@ fn an_overlay_that_is_wrong_says_so() {
     // needs that do not begin with the port's own, or lists of the wrong length
     assert!(bad("[services]\nnames = [\"warmth\", \"food\", \"shelter\", \"clothing\", \"implements\", \"comfort\"]\n").contains("needs"));
     assert!(bad("[services]\nnames = [\"food\", \"warmth\", \"shelter\", \"clothing\", \"implements\", \"comfort\", \"table\"]\n").contains("7 needs"));
-    // a key the loader does not know, and a family trade that is not one
+    // a key the loader does not know, and a trade that is not one
     assert!(bad("[[method]]\nname = \"smithy\"\nlabour = 2.0\n").contains("labour"));
     assert!(bad("[[method]]\nname = \"smithy\"\ngroup = \"alchemy\"\n").contains("alchemy"));
     // the port's file itself is not an overlay of anything missing: it lays cleanly over itself
@@ -223,11 +221,11 @@ fn the_island_opens_with_builders_and_they_take_the_quarries_work() {
     // stage 1 by name: the game's own ceiling, 6, adds the content after 1900;
     // and on the tests' land (the shares below were measured on the old island, which went
     // on 17 December 2026, and hold here too)
-    let mut Pon = game(3, 0, 1760);
+    let mut Pon = game(3, 1760);
     Pon.tree.stage = 1;
     isostate_core::params::test_land_on(&mut Pon);
     let on = run(&Pon);
-    let mut P = game(3, 0, 1760);
+    let mut P = game(3, 1760);
     P.tree.stage = 0;
     isostate_core::params::test_land_on(&mut P);
     let off = run(&P);
@@ -253,9 +251,9 @@ fn the_island_opens_with_builders_and_they_take_the_quarries_work() {
 
 #[test]
 fn money_is_conserved_and_runs_are_deterministic_with_the_tree_laid() {
-    // forty years with six families: the first inventions on the new goods are
-    // found and built, and families found works in the new trades
-    let (a, b) = (run(&game(5, 6, 1790)), run(&game(5, 6, 1790)));
+    // forty years: the first inventions on the new goods are found and built,
+    // and works are founded in the new trades
+    let (a, b) = (run(&game(5, 1790)), run(&game(5, 1790)));
     assert_eq!(a.state.series.names, b.state.series.names);
     for (k, name) in a.state.series.names.iter().enumerate() {
         let (x, y) = (&a.state.series.data[k], &b.state.series.data[k]);
@@ -293,7 +291,7 @@ fn without_a_stage_plant_waiting_does_nothing() {
     // waiting acts only with a stage laid, the canals' stone clock stays where
     // the game's rules put it, and the run is the same run to the last bit with
     // it put back (to 1780, by when the first canal has been surveyed and dug)
-    let mut with = game(4, 6, 1780);
+    let mut with = game(4, 1780);
     with.tree.stage = 0;
     assert!(with.tree.canal_stone < 1.0);
     let mut without = with.clone();
@@ -306,4 +304,39 @@ fn without_a_stage_plant_waiting_does_nothing() {
         assert!(x.iter().zip(y).all(|(p, q)| p.to_bits() == q.to_bits()), "series {name} differs");
     }
     assert_eq!(a.events.len(), b.events.len());
+}
+
+/// No idea waits on a count of goods in the game, and every idea not known at the start has history's year
+/// (docs/designs/schedule.md; crates/isostate-matter/data/choices.toml, `[[idea]]`, and the export's
+/// `[history]`): the tree's counts were in the thirty goods' units, which the 300 goods' islands meet by the
+/// size of their trades, and the region's own years of making in 1750 read its size again. Each waits on its
+/// year, its parents and the goods of its practice in use, at the one chance.
+#[test]
+fn in_the_game_no_idea_waits_on_a_count_and_each_has_historys_year() {
+    let P = isostate_core::params::Rules::Game.params();
+    let C = tree::content(&P, isostate_core::params::Rules::Game.content()).unwrap();
+    let tree: toml::Value = toml::from_str(DEFAULT_CONTENT_TOML).unwrap();
+    let names: std::collections::BTreeSet<&str> = ["method", "tech"].iter().flat_map(|k| tree[k].as_array().unwrap()).filter_map(|e| e.get("name").and_then(|n| n.as_str())).collect();
+    let mut laid = 0;
+    for t in (0..C.NT).filter(|&t| !C.tech_known[t]) {
+        laid += names.contains(C.tech_name[t].as_str()) as usize;
+        let counts: Vec<&str> = (0..C.G).filter(|&g| C.tech_disc[(t, g)] != 0.0).map(|g| C.good_name[g].as_str()).collect();
+        assert!(counts.is_empty(), "{} waits on a count of {counts:?}", C.tech_name[t]);
+        assert!(C.tech_target[t] >= 1600 && C.tech_target[t] <= 2050, "{} has history's year, not {}", C.tech_name[t], C.tech_target[t]);
+        assert!(!C.tech_needs[t].is_empty() || !C.tech_uses[t].is_empty(), "{} waits on its year alone", C.tech_name[t]);
+    }
+    assert!(laid > 70, "{laid} ideas of the tree in the game");
+    // history's table wins where it has the idea
+    let k = C.tech_name.iter().position(|n| n == "coal_power_station").unwrap();
+    assert_eq!(C.tech_target[k], 1879);
+    let engine = C.tech_name.iter().position(|n| n == "engine_works").unwrap();
+    let uses: Vec<&str> = C.tech_uses[engine].iter().map(|&g| C.good_name[g].as_str()).collect();
+    assert_eq!(uses, ["coal", "iron"]);
+    // the floor moves with the world's pace, and the chance once ready is the one chance
+    assert_eq!(isostate_core::tech::sought_from(&C, &P, k), 1879);
+    let mut early = P.clone();
+    early.tree.pace = -30;
+    assert_eq!(isostate_core::tech::sought_from(&C, &early, k), 1849);
+    assert_eq!(isostate_core::tech::chance(&P, 1.0), P.discovery_rate);
+    assert_eq!(isostate_core::tech::chance(&P, 0.0), 0.0);
 }

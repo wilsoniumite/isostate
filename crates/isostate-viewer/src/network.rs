@@ -784,7 +784,10 @@ fn fords_on(way: &Way, main: bool, crossed: Crossed) -> Vec<RoadFord> {
             // a road that crosses aslant has further to go from bank to bank (up to three times as far)
             let reach = half / along.perp_dot(river).abs().max(0.34) + 0.004;
             let ferry = crossed == Crossed::Ferry || (crossed == Crossed::Unbuilt && !fordable(half));
-            RoadFord { at, along, reach, surface: level.max(0.0) + 0.009, main, ferry }
+            // (the water's surface as the one ground draws it, `one_ground::LIFT` over the river's
+            // level: 0.009 over it, as the ribbons of water stood before the one ground, the ford's
+            // bar floated over the river as a road on nothing)
+            RoadFord { at, along, reach, surface: level.max(0.0) + crate::newland::one_ground::LIFT, main, ferry }
         })
         .collect()
 }
@@ -1054,6 +1057,9 @@ pub fn driven(g: &Ground, a: (f32, f32), b: (f32, f32), main: bool, crossed: Cro
     }
     let dir = (pb - pa) / len;
     let t_of = |p: Vec2| (p - pa).dot(dir) / len;
+    // (a cart drives a ford at the ribbon's height, though the ribbon drawn stops at its banks
+    // (`off_the_fords`): brought down to the ford's bar, it came off the bank by a step taller than
+    // a cart goes down (`trains::steps`), and the carters' rounds left every ford alone)
     let mut layers: Vec<Vec<(f32, f32)>> = vec![ribbon.iter().map(|p| (t_of(Vec2::new(p.x, p.z)), p.y)).collect()];
     for br in &bridges {
         layers.push(br.roadway(&height).into_iter().map(|(t, h)| (t_of(br.point(t)), h)).collect());
@@ -1103,6 +1109,7 @@ fn driven_round(g: &Ground, way: &Way, bridges: &[RoadBridge], fords: &[RoadFord
     };
     let height = |x: f32, z: f32| world::height_at(g, x, z);
     let ribbon = way_line(g, way);
+    // (at a ford the ribbon's height, as `driven` has it)
     let mut layers: Vec<Vec<(f32, f32)>> = vec![ribbon.iter().map(|p| (t_of(Vec2::new(p.x, p.z)), p.y)).collect()];
     for br in bridges {
         layers.push(br.roadway(&height).into_iter().map(|(t, h)| (t_of(br.point(t)), h)).collect());
@@ -1129,6 +1136,97 @@ fn driven_round(g: &Ground, way: &Way, bridges: &[RoadBridge], fords: &[RoadFord
         let p = at(t);
         Vec3::new(p.x, h, p.y)
     }).collect()
+}
+
+/// A road's ribbon as heights along it (`t`, 0 to 1, in order), cut where it fords water: the
+/// lengths outside each ford's span (`fords`, from bank to bank, either way round), each ending at
+/// the ford's bank (`off_the_fords`). Over a ford the road is the ford's bar, under the water.
+fn cut_layer(ribbon: &[(f32, f32)], fords: &[(f32, f32)]) -> Vec<Vec<(f32, f32)>> {
+    let spans: Vec<(f32, f32)> = fords.iter().map(|&(a, b)| (a.min(b), a.max(b))).collect();
+    let height = |t: f32| {
+        let i = ribbon.partition_point(|p| p.0 < t).clamp(1, ribbon.len().max(2) - 1);
+        let ((t0, h0), (t1, h1)) = (ribbon[i - 1], ribbon[i]);
+        if t1 - t0 > 1e-9 { h0 + (h1 - h0) * ((t - t0) / (t1 - t0)).clamp(0.0, 1.0) } else { h1 }
+    };
+    if ribbon.len() < 2 || spans.is_empty() {
+        return vec![ribbon.to_vec()];
+    }
+    let mut out = Vec::new();
+    let mut piece: Vec<(f32, f32)> = Vec::new();
+    let inside = |t: f32| spans.iter().any(|&(a, b)| t > a && t < b);
+    // the ribbon's own points, and the banks of every ford, in order
+    let mut ts: Vec<f32> = ribbon.iter().map(|p| p.0).chain(spans.iter().flat_map(|&(a, b)| [a, b])).filter(|&t| t >= ribbon[0].0 && t <= ribbon[ribbon.len() - 1].0).collect();
+    ts.sort_by(f32::total_cmp);
+    ts.dedup_by(|x, y| (*x - *y).abs() < 1e-9);
+    for t in ts {
+        if inside(t) {
+            if piece.len() > 1 {
+                out.push(std::mem::take(&mut piece));
+            }
+            piece.clear();
+            continue;
+        }
+        piece.push((t, height(t)));
+        // a bank where a ford begins ends the length
+        if spans.iter().any(|&(a, _)| (t - a).abs() < 1e-9) {
+            if piece.len() > 1 {
+                out.push(std::mem::take(&mut piece));
+            }
+            piece.clear();
+        }
+    }
+    if piece.len() > 1 {
+        out.push(piece);
+    }
+    out
+}
+
+/// The way's points cut where it fords water, as the ribbon of its road is laid: the lengths of
+/// the way up to each bank of each ford (`fords_on`), the ford's span left out. A road `width`
+/// wide that crosses aslant is cut so much further back that neither corner of its square end
+/// stands over the water.
+pub fn off_the_fords(way: &Way, width: f32) -> Vec<Vec<Vec2>> {
+    let pts = &way.pts;
+    if way.crossings.is_empty() || pts.len() < 2 {
+        return vec![pts.clone()];
+    }
+    let fords: Vec<RoadFord> = way
+        .crossings
+        .iter()
+        .zip(fords_on(way, false, Crossed::Ford))
+        .map(|(&(_, river, _, _, along), f)| {
+            let aslant = along.dot(river).abs() / along.perp_dot(river).abs().max(0.34);
+            RoadFord { reach: f.reach + 0.5 * width * aslant, ..f }
+        })
+        .collect();
+    let mut cum = vec![0.0f32];
+    for w in pts.windows(2) {
+        cum.push(cum[cum.len() - 1] + w[0].distance(w[1]));
+    }
+    let total = cum[cum.len() - 1].max(1e-6);
+    let t_of = |p: Vec2| {
+        let mut best = (f32::MAX, 0.0f32);
+        for i in 0..pts.len() - 1 {
+            let (q, r) = (pts[i], pts[i + 1]);
+            let u = ((p - q).dot(r - q) / q.distance_squared(r).max(1e-12)).clamp(0.0, 1.0);
+            let d = p.distance_squared(q.lerp(r, u));
+            if d < best.0 {
+                best = (d, cum[i] + u * (cum[i + 1] - cum[i]));
+            }
+        }
+        best.1 / total
+    };
+    let at = |t: f32| {
+        let s = t * total;
+        let i = cum.partition_point(|&c| c < s).clamp(1, pts.len() - 1);
+        let u = ((s - cum[i - 1]) / (cum[i] - cum[i - 1]).max(1e-9)).clamp(0.0, 1.0);
+        pts[i - 1].lerp(pts[i], u)
+    };
+    let layer: Vec<(f32, f32)> = cum.iter().map(|&c| (c / total, 0.0)).collect();
+    cut_layer(&layer, &fords.iter().map(|f| (t_of(f.point(0.0)), t_of(f.point(1.0)))).collect::<Vec<_>>())
+        .into_iter()
+        .map(|l| l.into_iter().map(|(t, _)| at(t)).collect())
+        .collect()
 }
 
 /// The top of several surfaces along a road, each given as heights at points
@@ -1913,6 +2011,15 @@ fn year_nets_inner(r: &Replay, g: &Ground, cen: &[(f32, f32)], k: usize, lk: &Lo
         // tideway, or over it on a causeway)
         let way = course(r, g, cen, c, m, k);
         if way.span == f32::INFINITY {
+            // (where it fords a river, or is ferried, the ribbon stops at each bank, and a ford's bar lies under
+            // the water between: laid on across, the ribbon stood over the water, and a ford read
+            // as a road that crossed the river on nothing)
+            if r.crossed(c, m, k) != Crossed::Bridge && !way.crossings.is_empty() {
+                for pts in off_the_fords(&way, road_width(lv)) {
+                    roads.ribbon(&way_line(g, &Way { pts, crossings: Vec::new(), water: way.water, span: way.span }), road_width(lv), colour);
+                }
+                continue;
+            }
             roads.ribbon(&way_line(g, &way), road_width(lv), colour);
             continue;
         }
@@ -1922,12 +2029,328 @@ fn year_nets_inner(r: &Replay, g: &Ground, cen: &[(f32, f32)], k: usize, lk: &Lo
             roads.ribbon(&drape(g, &pts, ROAD_LIFT), road_width(lv), colour);
         }
     }
+    canals(r, g, cen, k, lk, &mut roads);
     Nets { roads, rails }
+}
+
+/// How far a canal runs beside the roads' meeting place of each square it passes, in cells (some
+/// 180 m), so that it lies beside the roads between two squares and not under them.
+const CANAL_ASIDE: Vec2 = Vec2::new(0.065, 0.065);
+/// The width of a canal's water, and of its cut with a towpath either side, in cells (as wide as a
+/// lane, and a main road, as the view draws them: a canal was some 10 m of water and two paths).
+const CANAL_WATER: f32 = 0.016;
+const CANAL_CUT: f32 = 0.03;
+/// How far under the roads' ribbons a canal's lie, so that a road crosses over one as on a bridge.
+const CANAL_UNDER: f32 = 0.0008;
+
+/// The spots a canal between two squares is drawn through: from beside the meeting place of the
+/// one (`CANAL_ASIDE`) to beside the other's.
+pub fn canal_line(cen: &[(f32, f32)], a: usize, b: usize) -> (Vec2, Vec2) {
+    (Vec2::new(cen[a].0, cen[a].1) + CANAL_ASIDE, Vec2::new(cen[b].0, cen[b].1) + CANAL_ASIDE)
+}
+
+/// The canals of year `k` (the core's docs/rules/canals.md), on the ground in every view as the
+/// roads are, from the links the run keeps (`Header::canals`), never guessed between squares that
+/// both have one: each open link a cut with its water and a towpath either side, each link being
+/// dug its cut of bare clay, laid under the roads, and none on standing water. A link the run
+/// dug on a course runs on it (`canal_way`), with a lock wherever its water steps
+/// (`canal_locks`) and a wharf where it ends on a town's ground (`canal_wharf`); one with no
+/// course is drawn straight beside the roads (`canal_line`).
+fn canals(r: &Replay, g: &Ground, cen: &[(f32, f32)], k: usize, lk: &Look, b: &mut Builder) {
+    use crate::replay::CanalStands;
+    let year = r.y0 + k as i32;
+    for l in &r.header.canals.links {
+        let stands = l.stands(year);
+        if stands == CanalStands::No || l.a >= cen.len() || l.b >= cen.len() {
+            continue;
+        }
+        let line = canal_way(cen, l);
+        let (runs, aqueducts) = canal_runs(g, &line);
+        for pts in runs {
+            let cut = drape(g, &pts, ROAD_LIFT - 2.0 * CANAL_UNDER);
+            match stands {
+                CanalStands::Open => {
+                    b.ribbon(&cut, CANAL_CUT, *lk.ground.lane_dust);
+                    b.ribbon(&drape(g, &pts, ROAD_LIFT - CANAL_UNDER), CANAL_WATER, *lk.water.river);
+                }
+                _ => b.ribbon(&cut, CANAL_CUT, *lk.ground.spoil_clay),
+            }
+        }
+        for (p, q) in aqueducts {
+            canal_aqueduct(g, lk, b, p, q, stands == CanalStands::Open);
+        }
+        if stands != CanalStands::Open {
+            continue;
+        }
+        for (at, along) in canal_locks(l) {
+            if world::height_at(g, at.x, at.y) > 0.02 && world::water_dist(g, at.x, at.y) > 0.0 {
+                canal_lock(g, lk, b, at, along);
+            }
+        }
+        for (c, at, along) in [(l.a, line[0], line[1] - line[0]), (l.b, line[line.len() - 1], line[line.len() - 2] - line[line.len() - 1])] {
+            if town_ground(r, k, c) && world::height_at(g, at.x, at.y) > 0.02 {
+                canal_wharf(g, lk, b, at, along.normalize_or(Vec2::X));
+            }
+        }
+    }
+}
+
+/// The longest a canal is carried over a river on an aqueduct, in cells (some 600 m): a gap in its
+/// dry ground any longer is water it is let into, the sea, a lake or a river's mouth.
+const AQUEDUCT_MAX: f32 = 0.3;
+
+/// A canal's line cut into its dry lengths, where it is drawn on the ground, and the stretches
+/// between two of them where it crosses a river (`AQUEDUCT_MAX`), each from the last dry spot
+/// to the next. A canal ends where it meets the sea, a lake or a river it is let into.
+pub fn canal_runs(g: &Ground, line: &[Vec2]) -> (Vec<Vec<(f32, f32)>>, Vec<(Vec2, Vec2)>) {
+    let mut dense = vec![line[0]];
+    for w in line.windows(2) {
+        let n = ((w[0].distance(w[1]) / 0.02).ceil() as usize).max(1);
+        dense.extend((1..=n).map(|i| w[0].lerp(w[1], i as f32 / n as f32)));
+    }
+    let land = |at: Vec2| world::height_at(g, at.x, at.y) > 0.02;
+    let dry: Vec<bool> = dense.iter().map(|&at| land(at) && world::water_dist(g, at.x, at.y) > 0.0).collect();
+    let (mut runs, mut aqueducts) = (Vec::new(), Vec::new());
+    let mut i = 0;
+    while i < dense.len() {
+        let mut j = i;
+        while j < dense.len() && dry[j] == dry[i] {
+            j += 1;
+        }
+        if dry[i] {
+            if j - i > 1 {
+                runs.push(dense[i..j].iter().map(|p| (p.x, p.y)).collect());
+            }
+        } else if i > 0 && j < dense.len() && dense[i - 1].distance(dense[j]) <= AQUEDUCT_MAX && dense[i..j].iter().all(|&p| land(p)) {
+            aqueducts.push((dense[i - 1], dense[j]));
+        }
+        i = j;
+    }
+    (runs, aqueducts)
+}
+
+/// The canals of year `k`, each link's line as it is drawn (`canal_way`), and whether it is open:
+/// for what keeps off them (the trees and houses) and the roads' bridges over them. An open
+/// link's end on a town's ground has its basin (`canal_wharf`), as two lines more along its sides,
+/// which the trees and houses keep off and the roads are not bridged over.
+pub fn canal_lines(r: &Replay, cen: &[(f32, f32)], k: usize) -> Vec<(Vec<Vec2>, bool)> {
+    use crate::replay::CanalStands;
+    let year = r.y0 + k as i32;
+    let mut out = Vec::new();
+    for l in r.header.canals.links.iter().filter(|l| l.a < cen.len() && l.b < cen.len()) {
+        let stands = l.stands(year);
+        if stands == CanalStands::No {
+            continue;
+        }
+        let line = canal_way(cen, l);
+        if stands == CanalStands::Open && line.len() >= 2 {
+            let n = line.len();
+            for (c, at, along) in [(l.a, line[0], line[1] - line[0]), (l.b, line[n - 1], line[n - 2] - line[n - 1])] {
+                if town_ground(r, k, c) {
+                    let along = along.normalize_or(Vec2::X);
+                    let side = Vec2::new(-along.y, along.x) * 0.5 * (BASIN_WATER - CANAL_WATER);
+                    for s in [side, -side] {
+                        // (not open, so that no road is bridged over a basin's side)
+                        out.push((vec![at + s, at + s + along * BASIN_LONG], false));
+                    }
+                }
+            }
+        }
+        out.push((line, stands == CanalStands::Open));
+    }
+    out
+}
+
+/// The bridges that carry a road's way over the open canals of `lines` (`canal_lines`): one
+/// wherever the two cross on dry ground, a hump of stone over the cut, as a road's over a river.
+pub fn canal_bridges(g: &Ground, way: &Way, lines: &[(Vec<Vec2>, bool)], main: bool, detail: impl Fn(Vec2) -> Detail) -> Vec<RoadBridge> {
+    let mut out = Vec::new();
+    for w in way.pts.windows(2) {
+        let (a, b) = (w[0], w[1]);
+        let (lo, hi) = (a.min(b), a.max(b));
+        for (line, open) in lines {
+            if !open {
+                continue;
+            }
+            for c in line.windows(2) {
+                let (p, q) = (c[0], c[1]);
+                if p.min(q).cmpgt(hi).any() || p.max(q).cmplt(lo).any() {
+                    continue;
+                }
+                let (r_, s_) = (b - a, q - p);
+                let den = r_.perp_dot(s_);
+                if den.abs() < 1e-9 {
+                    continue;
+                }
+                let (t, u) = ((p - a).perp_dot(s_) / den, (p - a).perp_dot(r_) / den);
+                if !(0.0..=1.0).contains(&t) || !(0.0..=1.0).contains(&u) {
+                    continue;
+                }
+                let at = a + r_ * t;
+                if world::height_at(g, at.x, at.y) <= 0.02 || world::water_dist(g, at.x, at.y) <= 0.0 {
+                    continue;
+                }
+                let along = r_.normalize_or(Vec2::X);
+                // (a road that crosses aslant has further to go from side to side, up to three times as far)
+                let half = 0.5 * CANAL_CUT / along.perp_dot(s_.normalize_or(Vec2::X)).abs().max(0.34);
+                let level = world::height_at(g, at.x, at.y).max(0.0) + ROAD_LIFT - CANAL_UNDER;
+                out.push(RoadBridge { at, along, half, level, main, detail: detail(at) });
+            }
+        }
+    }
+    out
+}
+
+/// An aqueduct carrying a canal over a river from `p` to `q`, its last dry spots on either bank:
+/// a stone trough on piers at the higher bank's level, its water in it once the canal is open.
+fn canal_aqueduct(g: &Ground, lk: &Look, b: &mut Builder, p: Vec2, q: Vec2, open: bool) {
+    let along = (q - p).normalize_or(Vec2::X);
+    let (p, q) = (p - along * 0.01, q + along * 0.01);
+    let deck = world::height_at(g, p.x, p.y).max(world::height_at(g, q.x, q.y)).max(0.0) + ROAD_LIFT - CANAL_UNDER;
+    let side = Vec2::new(-along.y, along.x) * (0.5 * CANAL_WATER + 0.5 * LOCK_WALL);
+    let stone = *lk.rail.stone;
+    let (len, yaw) = (p.distance(q), along.y.atan2(along.x));
+    let mid = p.lerp(q, 0.5);
+    let wide = CANAL_WATER + 2.0 * LOCK_WALL;
+    // the trough's floor and its two walls
+    b.block(Vec3::new(mid.x, deck - 0.004, mid.y), len, wide, 0.004, -yaw, stone, Some(stone), 0.0);
+    for s in [side, -side] {
+        b.beam(Vec3::new(p.x + s.x, deck + 0.5 * LOCK_WALL, p.y + s.y), Vec3::new(q.x + s.x, deck + 0.5 * LOCK_WALL, q.y + s.y), LOCK_WALL, stone);
+    }
+    if open {
+        b.ribbon(&[Vec3::new(p.x, deck, p.y), Vec3::new(q.x, deck, q.y)], CANAL_WATER, *lk.water.river);
+    }
+    // its piers, standing in the river and on its banks
+    let n = ((len / 0.05).ceil() as usize).max(1);
+    for i in 0..=n {
+        let at = p.lerp(q, i as f32 / n as f32);
+        let foot = world::height_at(g, at.x, at.y).max(0.0) - 0.002;
+        if deck - 0.004 > foot {
+            b.block(Vec3::new(at.x, foot, at.y), 0.01, wide, deck - 0.004 - foot, -yaw, stone, Some(stone), 0.002);
+        }
+    }
+}
+
+/// The line a link of canal is drawn on: its course as the run dug it, eased as a road's is
+/// (the core's `courses::eased`), or, where it has none, straight beside the roads (`canal_line`).
+pub fn canal_way(cen: &[(f32, f32)], l: &crate::replay::CanalLink) -> Vec<Vec2> {
+    if l.pts.len() >= 2 {
+        let at: Vec<(f32, f32)> = l.pts.iter().map(|&p| isostate_core::courses::CourseBook::at(p)).collect();
+        isostate_core::courses::eased(&at).into_iter().map(|(x, y)| Vec2::new(x, y)).collect()
+    } else {
+        let (p, q) = canal_line(cen, l.a, l.b);
+        vec![p, q]
+    }
+}
+
+/// The locks of a link of canal: where its water steps (`CanalLink::levels`, one a point of
+/// the core's `courses::spaced` of its course), the spot and the way the canal runs there, as
+/// many as the step takes locks (`canals::lock_count`), in a flight.
+pub fn canal_locks(l: &crate::replay::CanalLink) -> Vec<(Vec2, Vec2)> {
+    let at: Vec<(f32, f32)> = l.pts.iter().map(|&p| isostate_core::courses::CourseBook::at(p)).collect();
+    if at.len() < 2 {
+        return Vec::new();
+    }
+    let sp: Vec<Vec2> = isostate_core::courses::spaced(&at).into_iter().map(|(x, y)| Vec2::new(x, y)).collect();
+    if sp.len() != l.levels.len() {
+        return Vec::new();
+    }
+    // (a step of more than a lock's rise is a flight, its locks a little apart along the canal,
+    // centred on the step's spot; a part of a lock is a whole one)
+    let rise = (isostate_core::canals::LOCK_RISE_M * 10.0).round() as i32;
+    let mut out = Vec::new();
+    for j in (1..sp.len()).filter(|&j| l.levels[j] != l.levels[j - 1]) {
+        let along = (sp[(j + 1).min(sp.len() - 1)] - sp[j - 1]).normalize_or(Vec2::X);
+        let n = ((l.levels[j] as i32 - l.levels[j - 1] as i32).abs() + rise - 1) / rise;
+        for i in 0..n.max(1) {
+            out.push((sp[j] + along * (LOCK_PITCH * (i as f32 - 0.5 * (n - 1) as f32)), along));
+        }
+    }
+    out
+}
+
+/// A lock's chamber, in cells: its length along the canal and its stone walls' height and
+/// thickness, the toy's own (a narrow lock was some 22 m by 2 m; the view draws the canal itself
+/// as wide as a lane).
+const LOCK_LEN: f32 = 0.03;
+const LOCK_WALL: f32 = 0.004;
+/// How far apart the locks of a flight stand, in cells: a short pound between each two, as at
+/// Caen Hill.
+const LOCK_PITCH: f32 = 0.045;
+
+/// A lock at `at` on a canal running along `along`: two stone walls either side of the water,
+/// a pair of timber gates at each end, and the beams across them.
+fn canal_lock(g: &Ground, lk: &Look, b: &mut Builder, at: Vec2, along: Vec2) {
+    let side = Vec2::new(-along.y, along.x) * (0.5 * CANAL_WATER + 0.5 * LOCK_WALL);
+    let half = along * (0.5 * LOCK_LEN);
+    let y = |p: Vec2| world::height_at(g, p.x, p.y).max(0.0) + ROAD_LIFT;
+    let v = |p: Vec2, up: f32| Vec3::new(p.x, y(p) + up, p.y);
+    for s in [side, -side] {
+        b.beam(v(at - half + s, 0.5 * LOCK_WALL), v(at + half + s, 0.5 * LOCK_WALL), LOCK_WALL, *lk.rail.stone);
+    }
+    for e in [at - half, at + half] {
+        b.beam(v(e + side, LOCK_WALL), v(e - side, LOCK_WALL), 0.5 * LOCK_WALL, *lk.timber.waterwheel);
+        // the balance beams, swung out over the towpath
+        for s in [side, -side] {
+            b.beam(v(e + s, 1.4 * LOCK_WALL), v(e + s + (e - at).normalize_or(along) * 0.012 + s * 0.6, 1.4 * LOCK_WALL), 0.35 * LOCK_WALL, *lk.timber.fence);
+        }
+    }
+}
+
+/// A town's basin, where a canal ends on a town's ground (the core puts it at the built ground's
+/// edge, `canals::basin`): the canal's water widened to this, in cells (some 70 m, as the
+/// Birmingham Canal's Old Wharf and Gas Street basins, from memory), for this length back along it
+/// (some 160 m), so that boats lay beside the quay and turned.
+const BASIN_WATER: f32 = 0.035;
+const BASIN_LONG: f32 = 0.08;
+
+/// A town's basin and its wharf where a canal ends on a town's ground: its water widened
+/// (`BASIN_WATER`) for a length back along the canal, in a cut as the canal's; a stone quay
+/// beside it along its length, and a heap of what it landed.
+fn canal_wharf(g: &Ground, lk: &Look, b: &mut Builder, at: Vec2, along: Vec2) {
+    let side = Vec2::new(-along.y, along.x);
+    let end = at + along * BASIN_LONG;
+    let pts = [(at.x, at.y), (end.x, end.y)];
+    b.ribbon(&drape(g, &pts, ROAD_LIFT - 2.0 * CANAL_UNDER), BASIN_WATER + CANAL_CUT - CANAL_WATER, *lk.ground.lane_dust);
+    b.ribbon(&drape(g, &pts, ROAD_LIFT - CANAL_UNDER), BASIN_WATER, *lk.water.river);
+    let quay = at + along * (0.5 * BASIN_LONG) + side * (0.5 * BASIN_WATER + 0.008);
+    let base = Vec3::new(quay.x, world::height_at(g, quay.x, quay.y).max(0.0) + ROAD_LIFT - 0.001, quay.y);
+    let yaw = along.y.atan2(along.x);
+    b.block(base, 0.04, 0.014, 0.003, -yaw, *lk.stone.yard_wall, Some(*lk.stone.yard_wall), 0.002);
+    let heap = quay + side * 0.003 + along * 0.008;
+    b.block(Vec3::new(heap.x, base.y + 0.003, heap.y), 0.008, 0.006, 0.004, -yaw, *lk.timber.planks, Some(*lk.timber.planks), 0.0);
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_ford_cuts_the_road_s_ribbon_at_its_banks_and_nowhere_else() {
+        let ribbon = [(0.0, 1.0), (0.5, 2.0), (1.0, 3.0)];
+        // a ford from 0.6 back to 0.4 (a way may cross either way round)
+        let cut = cut_layer(&ribbon, &[(0.6, 0.4)]);
+        assert_eq!(cut.len(), 2, "{cut:?}");
+        assert_eq!(cut[0].first(), Some(&(0.0, 1.0)));
+        let (end, start) = (cut[0].last().unwrap(), cut[1].first().unwrap());
+        assert!((end.0 - 0.4).abs() < 1e-6 && (end.1 - 1.8).abs() < 1e-5, "the first length ends at the near bank, on the ribbon: {end:?}");
+        assert!((start.0 - 0.6).abs() < 1e-6 && (start.1 - 2.2).abs() < 1e-5, "the second begins at the far bank: {start:?}");
+        assert_eq!(cut[1].last(), Some(&(1.0, 3.0)));
+        // no ford, the ribbon whole
+        assert_eq!(cut_layer(&ribbon, &[]), vec![ribbon.to_vec()]);
+        // a way cut so, as the road is laid: two lengths, from each end to a bank
+        let way = Way { pts: vec![Vec2::ZERO, Vec2::new(1.0, 0.0)], crossings: Vec::new(), water: OnWater::None, span: f32::INFINITY };
+        // (a river 0.05 wide either side of its middle at 0.5, square across the road; then aslant)
+        let square = Way { crossings: vec![(Vec2::new(0.5, 0.0), Vec2::Y, 0.05, 0.0, Vec2::X)], ..way.clone() };
+        let lengths = off_the_fords(&square, 0.02);
+        let bank = 0.05 + 0.004;
+        assert_eq!(lengths.len(), 2);
+        assert!(lengths[0].last().unwrap().distance(Vec2::new(0.5 - bank, 0.0)) < 1e-5 && lengths[1][0].distance(Vec2::new(0.5 + bank, 0.0)) < 1e-5, "{lengths:?}");
+        let aslant = Way { crossings: vec![(Vec2::new(0.5, 0.0), Vec2::new(1.0, 1.0).normalize(), 0.05, 0.0, Vec2::X)], ..way.clone() };
+        let cut = off_the_fords(&aslant, 0.02);
+        assert!(cut[0].last().unwrap().x < 0.5 - 0.05 * 2f32.sqrt() - 0.01, "cut back further, by half the road's width: {cut:?}");
+        assert_eq!(off_the_fords(&way, 0.02), vec![way.pts.clone()]);
+    }
 
     /// The roads the carts wore, measured on recorded runs: for each run
     /// named in `ISOSTATE_WORN_RUNS` (paths to `run.bin`, apart by `;`) and

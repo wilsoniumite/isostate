@@ -13,7 +13,8 @@
 //!
 //!     key:NAME        press a key for one frame (Space, Left, Right, Up, Down,
 //!                     PageUp, PageDown, Escape, Tab, a letter or a digit;
-//!                     Shift+M with Shift held)
+//!                     Shift+M with Shift held; Ctrl+Z with Control,
+//!                     Ctrl+Shift+Z with both; Home, End and Delete too)
 //!     hold:NAME       press a key and keep it down, until release:NAME lets it
 //!                     go (hold:w walks the view; key:tab puts the interface
 //!                     out of sight and back, bare.rs)
@@ -89,7 +90,8 @@
 //!                     the note's line (key:N opens it, key:Enter keeps the
 //!                     note, key:Escape drops it, key:Backspace takes a letter
 //!                     back: note.rs); settle waits for the note's picture
-//!     card:GROUP      open a goods group or a good by name, or card:back or card:close
+//!     card:GROUP      open a goods group or a good by name, or card:back or card:close;
+//!                     card:good:NAME the good alone where a group has its name (grain)
 //!     point:NAME      on a goods card, hover over a row or a method by label
 //!     point:NAME      in a sandbox's Making panel (town_flow.rs), rest the
 //!                     pointer on the box whose name starts so, or on the
@@ -131,7 +133,8 @@
 //!     chip:NAME       click a ready stack on the map's column: rent, areas,
 //!                     reach, price, made, wages, growth, residents, deposits,
 //!                     traffic, workers, market, methods, density, made_km2,
-//!                     made_head, trade, works, or plain (and pill, the
+//!                     made_head, trade, works, routes, migration, owners, cost,
+//!                     gap, or plain (and pill, the
 //!                     same) for the Plain map button
 //!     base:WORD       the base under the stack's rows: diorama, faded or paper
 //!     pin             pin the trail's place on the graph over the timeline
@@ -158,6 +161,13 @@
 //!     unit:own        the change in the measure's own unit, or (unit:rate)
 //!     unit:rate       in per cent a year: the legend's In chips
 //!     tradecheck:GOOD@YEAR  print how a good's arcs add up against the books
+//!     routecheck:YEAR  print how the trade laid on the kept paths meets the traffic record
+//!     swipe:YEAR      compare the Colour row with YEAR across the swipe (swipe.rs), as the
+//!     swipe:off       legend's Compare chip does with a year held; swipeat:SHARE stands the
+//!     swipeat:SHARE   line that share of the window's width from its left
+//!     sheet           open the sheet of years (sheet.rs), timed from now; sheet:off shuts
+//!     sheet:off       it, and sheet:time prints how long its maps took to lay
+//!     sheet:time
 //!     mark:TERM       press the map mark of a panel's row by its term
 //!     mark:shift:TERM (mark:Town on a town's page, mark:Rent on a square's,
 //!                     mark:Prices on a good's card); with shift: into Contours
@@ -199,6 +209,8 @@ use crate::{world, Data, MainCam, Orbit, Picked, Timeline};
 enum Step {
     /// the key, and whether Shift is held with it
     Key(KeyCode, bool),
+    /// the key with Control held (key:Ctrl+Z), and whether Shift is held too (key:Ctrl+Shift+Z)
+    Ctrl(KeyCode, bool),
     Click(String),
     Wait(f32),
     Frames(u32),
@@ -268,6 +280,12 @@ enum Step {
     Mark(String, bool),
     /// print how a good's arcs in a year add up against each town's books
     TradeCheck(String, i32),
+    RouteCheck(i32),
+    /// the year compared across the swipe, or none; and where the line stands
+    Swipe(Option<i32>),
+    SwipeAt(f32),
+    /// the sheet of years opened (timed), shut, or its time printed
+    Sheet(Option<bool>),
     /// a town among the movers on the legend card, by its place among them
     /// (0 to 2 rising, 3 to 5 falling)
     Mover(usize),
@@ -456,6 +474,11 @@ fn key_code(name: &str) -> Option<KeyCode> {
         "t" => KeyCode::KeyT,
         "w" => KeyCode::KeyW,
         "x" => KeyCode::KeyX,
+        "y" => KeyCode::KeyY,
+        "z" => KeyCode::KeyZ,
+        "home" => KeyCode::Home,
+        "end" => KeyCode::End,
+        "delete" | "del" => KeyCode::Delete,
         _ => return None,
     })
 }
@@ -467,6 +490,11 @@ fn parse(s: &str) -> Result<Vec<Step>, String> {
         let num = |what: &str| arg.parse::<f32>().map_err(|_| format!("{part}: {what} must be a number"));
         let nums = || arg.split(',').map(|v| v.trim().parse::<f32>()).collect::<Result<Vec<f32>, _>>().map_err(|_| format!("{part}: numbers separated by commas"));
         steps.push(match word {
+            "key" if arg.len() > 5 && arg[..5].eq_ignore_ascii_case("ctrl+") => {
+                let rest = &arg[5..];
+                let (shift, name) = if rest.len() > 6 && rest[..6].eq_ignore_ascii_case("shift+") { (true, &rest[6..]) } else { (false, rest) };
+                Step::Ctrl(key_code(name).ok_or_else(|| format!("{part}: no key called {name}"))?, shift)
+            }
             "key" => {
                 let (shift, name) = match arg.split_once('+') {
                     Some((with, name)) if with.eq_ignore_ascii_case("shift") => (true, name),
@@ -530,7 +558,7 @@ fn parse(s: &str) -> Result<Vec<Step>, String> {
                 None => return Err(format!("{part}: bare takes on (the island alone, nothing of the interface drawn) or off")),
             },
             "chip" if arg.eq_ignore_ascii_case("pill") || crate::overlay::is_word(arg) && !arg.contains(':') && !arg.contains('+') => Step::Chip(arg.to_ascii_lowercase()),
-            "chip" => return Err(format!("{part}: the chips are rent, areas, reach, price, made, wages, growth, residents, deposits, traffic, workers, market, methods, density, made_km2, made_head, trade, works, plain and pill")),
+            "chip" => return Err(format!("{part}: the chips are rent, areas, reach, price, made, wages, growth, residents, deposits, traffic, workers, market, methods, density, made_km2, made_head, trade, works, routes, migration, owners, cost, gap, plain and pill")),
             "search" if arg.eq_ignore_ascii_case("enter") => Step::Search(None),
             "search" => Step::Search(Some(arg.to_string())),
             "base" => Step::Base(match arg {
@@ -573,6 +601,14 @@ fn parse(s: &str) -> Result<Vec<Step>, String> {
                 Some((g, y)) => Step::TradeCheck(g, y),
                 None => return Err(format!("{part}: tradecheck:GOOD@YEAR, as tradecheck:coal@1850")),
             },
+            "routecheck" => Step::RouteCheck(num("a year")? as i32),
+            "swipe" if arg.eq_ignore_ascii_case("off") => Step::Swipe(None),
+            "swipe" => Step::Swipe(Some(num("a year")? as i32)),
+            "swipeat" => Step::SwipeAt(num("a share of the window's width")? as f32),
+            "sheet" if arg.is_empty() => Step::Sheet(Some(true)),
+            "sheet" if arg.eq_ignore_ascii_case("off") => Step::Sheet(Some(false)),
+            "sheet" if arg.eq_ignore_ascii_case("time") => Step::Sheet(None),
+            "sheet" => return Err(format!("{part}: sheet, sheet:off or sheet:time")),
             "mark" => match arg.strip_prefix("shift:") {
                 Some(t) => Step::Mark(t.to_string(), true),
                 None => Step::Mark(arg.to_string(), false),
@@ -932,6 +968,14 @@ fn print_state(world: &mut World, note: &str) {
         let made = world.get_resource::<crate::pick::Pits>().map_or(0.0, |p| p.took_ms);
         println!("script:   the pointer rests at {:.2},{:.2}, over {:?}; {}; the year's pits and works were listed for it in {made:.1} ms off the main thread", p.0, p.1, over, world.resource::<crate::cursor::HoverCost>().said());
     }
+    // the carts on the year's roads, and how many went on from the year before (carts.rs)
+    if let Some(roads) = world.get_resource::<crate::carts::Roads>() {
+        println!("script:   {}", roads.said());
+    }
+    // the boats off the harbours, and how many sailed on from the year before (boats.rs)
+    if let Some(boats) = world.get_resource::<crate::boats::BoatsOut>() {
+        println!("script:   {}", boats.said());
+    }
     // the hand's ticks on the timeline
     if world.contains_resource::<crate::sandbox::Sandbox>() {
         let ticks = crate::ui::hand_ticks(world);
@@ -1040,7 +1084,16 @@ fn print_map(world: &World, note: &str) {
     // and the graph on the timeline, while a view is on
     if ov.on() {
         let g = world.resource::<crate::graph::Graph>();
-        let lines: Vec<String> = g.drawn.iter().map(|l| l.place.name(&data.r)).collect();
+        // each line's name, and its figure in the newest year it has one
+        let m = ov.stack.main();
+        let lines: Vec<String> = g
+            .drawn
+            .iter()
+            .map(|l| {
+                let last = m.and_then(|m| crate::graph::series(&data.r, m, ov.which(m), &l.place, data.r.filled.min(data.r.ny)).into_iter().rev().find(|v| v.is_finite()));
+                format!("{} {}", l.place.name(&data.r), last.map_or("none".to_string(), |v| format!("{v:.4}")))
+            })
+            .collect();
         println!("script: graph: {} lines ({}), painted {} times, the last in {:.1} ms and the longest in {:.1} ms, {} pins", lines.len(), lines.join(", "), g.painted, g.paint_ms.0, g.paint_ms.1, g.pins.len());
     }
 }
@@ -1430,6 +1483,16 @@ fn step(world: &mut World, sc: &mut Script) {
                 if shift {
                     keys.press(KeyCode::ShiftLeft);
                     sc.keys.push(KeyCode::ShiftLeft);
+                }
+                keys.press(k);
+                sc.keys.push(k);
+                frame = true;
+            }
+            Step::Ctrl(k, shift) => {
+                let mut keys = world.resource_mut::<ButtonInput<KeyCode>>();
+                for held in [Some(KeyCode::ControlLeft), shift.then_some(KeyCode::ShiftLeft)].into_iter().flatten() {
+                    keys.press(held);
+                    sc.keys.push(held);
                 }
                 keys.press(k);
                 sc.keys.push(k);
@@ -1872,6 +1935,46 @@ fn step(world: &mut World, sc: &mut Script) {
                     }
                 }
             }
+            Step::Swipe(year) => {
+                let y0 = world.resource::<Data>().r.y0;
+                let k = year.map(|y| (y - y0).max(0) as usize);
+                world.resource_mut::<crate::overlay::MapOverlay>().set_compare(k);
+                frame = true;
+            }
+            Step::SwipeAt(share) => {
+                world.resource_mut::<crate::overlay::MapOverlay>().swipe_at = share.clamp(0.02, 0.98);
+                frame = true;
+            }
+            Step::Sheet(Some(true)) => {
+                crate::sheet::ask(world);
+                frame = true;
+            }
+            Step::Sheet(Some(false)) => {
+                world.resource_mut::<crate::overlay::MapOverlay>().set_sheet(false);
+                frame = true;
+            }
+            Step::Sheet(None) => match world.resource::<crate::sheet::Sheet>().ms {
+                Some(ms) => println!("script: sheet: its {} maps laid in {ms:.0} ms", crate::sheet::YEARS),
+                None => println!("script: sheet: not laid (no Colour row by a number, or the sheet is shut)"),
+            },
+            Step::RouteCheck(year) => {
+                let r = &world.resource::<Data>().r;
+                let k = (year - r.y0).max(0) as usize;
+                let t0 = std::time::Instant::now();
+                match crate::routes::check(r, k) {
+                    None => println!("script: routecheck {year}: the record keeps no routes or no traffic for the year"),
+                    Some(c) => println!(
+                        "script: routecheck {year}: {} links carried trade, {} of them trade alone, {} of those at the record's byte to its step (the farthest {} steps off); {:.0} of the trade's weight laid, {:.0} with no kept path; {:.0} ms",
+                        c.links,
+                        c.alone,
+                        c.agree,
+                        c.worst,
+                        c.laid,
+                        c.lost,
+                        t0.elapsed().as_secs_f64() * 1e3
+                    ),
+                }
+            }
             Step::Mark(term, shift) => {
                 // the mark of the row with that term, or of the good's card's Price and Output
                 let want = term.to_ascii_lowercase();
@@ -2125,9 +2228,10 @@ mod tests {
         assert_eq!(parse("bogus").err().unwrap(), "bogus: not a step (see the top of script.rs)");
         assert_eq!(parse("key:Nope").err().unwrap(), "key:Nope: no key called Nope");
         assert_eq!(parse("key:Shift+Nope").err().unwrap(), "key:Shift+Nope: no key called Nope");
+        assert_eq!(parse("key:Ctrl+Z;key:ctrl+shift+z;key:Home;key:Delete").unwrap(), [Step::Ctrl(KeyCode::KeyZ, false), Step::Ctrl(KeyCode::KeyZ, true), Step::Key(KeyCode::Home, false), Step::Key(KeyCode::Delete, false)]);
         assert_eq!(parse("wait:long").err().unwrap(), "wait:long: the seconds must be a number");
-        assert_eq!(parse("chip:rents").err().unwrap(), "chip:rents: the chips are rent, areas, reach, price, made, wages, growth, residents, deposits, traffic, workers, market, methods, density, made_km2, made_head, trade, works, plain and pill");
-        assert_eq!(parse("chip:price:coal").err().unwrap(), "chip:price:coal: the chips are rent, areas, reach, price, made, wages, growth, residents, deposits, traffic, workers, market, methods, density, made_km2, made_head, trade, works, plain and pill");
+        assert_eq!(parse("chip:rents").err().unwrap(), "chip:rents: the chips are rent, areas, reach, price, made, wages, growth, residents, deposits, traffic, workers, market, methods, density, made_km2, made_head, trade, works, routes, migration, owners, cost, gap, plain and pill");
+        assert_eq!(parse("chip:price:coal").err().unwrap(), "chip:price:coal: the chips are rent, areas, reach, price, made, wages, growth, residents, deposits, traffic, workers, market, methods, density, made_km2, made_head, trade, works, routes, migration, owners, cost, gap, plain and pill");
         assert_eq!(parse("range:ever").err().unwrap(), "range:ever: range:year, range:30 or range:all");
         assert_eq!(parse("scale:even;scale:ratio").unwrap(), [Step::Scale(true), Step::Scale(false)]);
         assert_eq!(parse("scale:log").err().unwrap(), "scale:log: scale:even or scale:ratio");

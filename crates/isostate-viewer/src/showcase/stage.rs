@@ -1,6 +1,6 @@
 //! The showcase in the game: the fair's things built and drawn, each block at
 //! the level of detail the game would draw it at from where the camera is; the
-//! labels over everything; and the card where the family's would be, with the
+//! labels over everything; and a card, with the
 //! seasons, the places to go, the labels and the tour. The game's clock, tabs,
 //! side panel, timeline and map views are hidden (`NotInShowcase`).
 //!

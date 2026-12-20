@@ -27,7 +27,7 @@ read from the older game, and the tag `v0.6.0` keeps that game whole.
 ## Taking the checksum again
 
 `crates/isostate-core/tests/golden_game.rs` plays planet 7 under the game's
-rules, with no great families, from each of the two starts, and compares four
+rules from each of the two starts, and compares four
 hashes of each (the economy, the books, the news and `run.bin`) with
 `golden_game.txt` and `golden_landfall.txt` beside it. The hashes say whether
 two machines play the same game; every change to the rules moves them, and
@@ -83,11 +83,13 @@ One line each: the name and its page.
 - **commons**: the common fund that carries its debt. [commons.md](commons.md)
 - **courses**: the ways the carts wore and the course they run. [courses.md](courses.md)
 - **crossings**: one bank, one bridge. [crossings.md](crossings.md)
-- **engel**: what a household buys: Engel's curve, the five kitchens and their drink, and the chained index. [engel.md](engel.md)
+- **wants**: what a household buys: the one rule for every need, the groups, the kitchens, and a town's market cleared with them within one budget. [wants.md](wants.md)
+- **engel**: what households spent, need by need, and the chained index. [engel.md](engel.md)
 - **far cost**: how much dearer the basket is on each land square. [far-cost.md](far-cost.md)
 - **frontier**: births that answer to free land, and hamlets. [frontier.md](frontier.md)
 - **fuel**: which fuels a works burns when some are short. [fuel.md](fuel.md)
 - **gauges**: shares of income and what a wage buys, read off the books; the linked measure of what a wage buys and of what is made. [gauges.md](gauges.md)
+- **reckoning**: what every good costs to make or bring in every town, each year, in hours, ground, waiting and carriage; it only watches, and the gauges read it. [reckoning.md](reckoning.md)
 - **ground**: the growing town after 1900: rent that clears, reach, building higher, people following jobs, gains of size. [ground.md](ground.md)
 - **hands**: how many of a town's people work, and that it cannot hire more. [hands.md](hands.md)
 - **harvest**: good years and bad. [harvest.md](harvest.md)

@@ -583,6 +583,9 @@ pub struct Land {
     /// its soil, both in 0..255
     pub ley: Vec<u8>,
     pub soil: Vec<u8>,
+    /// how much of it is painted as marsh (`marsh_share`; empty on the old island): its wild land
+    /// is heath, open wet ground, and never wood (`year_land`)
+    pub marsh: Vec<f32>,
     /// what has been worked out about the closes of town ground, which does
     /// not change and is asked for again every year (`town_ground`)
     pub closes: TownClosesKnown,
@@ -603,6 +606,37 @@ pub struct Land {
 /// Texels of the year's wood and heath fields (`YearLand::field`) to a cell,
 /// along each axis.
 pub const FIELD_RES: usize = 8;
+
+/// What a parcel wholly of drawn marsh adds to its measure of how wild it is (`build_land`):
+/// more than the steepest slope gives (1.5 times 1.6), so it ranks above any dry parcel round it.
+/// Picked by hand.
+const MARSH_WILD: f32 = 3.0;
+/// And to its measure of how much a top it is: enough that marsh among the wild land is heath,
+/// open wet ground, before it is wood. Picked by hand.
+const MARSH_MOOR: f32 = 2.0;
+
+/// How far a spot is painted as marsh, from the drawn marsh `m` there (0 to 1): as the shader
+/// lays it over open land (terrain.wesl, `class_colour`).
+pub fn marsh_painted(m: f32) -> f32 {
+    fields::smoothstep(0.3, 0.75, m)
+}
+
+/// How far the spot (x, z) is painted as marsh (`marsh_painted`), 0 off the new land.
+pub fn marsh_at(g: &Ground, x: f32, z: f32) -> f32 {
+    g.laid.as_ref().map_or(0.0, |l| marsh_painted(grid_at(&l.marsh, g.gw, g.gh, x, z)))
+}
+
+/// The share of the ground round a parcel's point `at` that is painted as marsh: a grid of five
+/// by five spots a fifth of a cell across, about the parcel's size (`fields::BLOCK` holds eight).
+fn marsh_share(marsh: &[f32], gw: usize, gh: usize, at: Vec2) -> f32 {
+    let mut sum = 0.0;
+    for j in -2..=2 {
+        for i in -2..=2 {
+            sum += marsh_painted(grid_at(marsh, gw, gh, at.x + 0.05 * i as f32, at.y + 0.05 * j as f32));
+        }
+    }
+    sum / 25.0
+}
 
 impl Land {
     /// The number of parcel `id` (8 to 15) of block (bi, bj).
@@ -711,6 +745,7 @@ fn build_land(r: &Replay, f: &Fields, quant: &[f32], cen: &[(f32, f32)]) -> Land
         open_until: i32,
         ley: u8,
         soil: u8,
+        marsh: f32,
     }
     let ones: Vec<One> = (0..bw * bh)
         .into_par_iter()
@@ -728,7 +763,7 @@ fn build_land(r: &Replay, f: &Fields, quant: &[f32], cen: &[(f32, f32)]) -> Land
                     (cell_of(bx, by + 1.0) as u32, (1.0 - tx) * ty),
                     (cell_of(bx + 1.0, by + 1.0) as u32, tx * ty),
                 ];
-                let mut one = One { at, area: 0.0, wcell: wcell as u32, sub: uniform(quant, sub_raw(x, y)) * 255.0, blend, raw: [0.0; 3], depth: 3, size: 3.0, open_until: 0, ley: 77, soil: 128 };
+                let mut one = One { at, area: 0.0, wcell: wcell as u32, sub: uniform(quant, sub_raw(x, y)) * 255.0, blend, raw: [0.0; 3], depth: 3, size: 3.0, open_until: 0, ley: 77, soil: 128, marsh: 0.0 };
                 if x < -0.5 || y < -0.5 || x > w as f32 + 0.5 || y > h as f32 + 0.5 {
                     return one;
                 }
@@ -751,9 +786,16 @@ fn build_land(r: &Replay, f: &Fields, quant: &[f32], cen: &[(f32, f32)]) -> Land
                 let top = ((hs[0] - grid_at(&smooth, f.gw, f.gh, x, y)) / 0.12).clamp(-1.5, 1.5);
                 let flood = grid_at(f.flood, f.gw, f.gh, x, y);
                 let stream = (1.0 - fields::smoothstep(0.02, 0.14, water_off(at))) * (1.0 - flood);
+                // how much of the parcel is marsh as it is drawn (`marsh_share`): the wildest land
+                // of all, and heath rather than wood, so that a district's fields and farmsteads
+                // stand on its dry ground and its marsh is the open land it leaves (the shader
+                // paints a marsh over heath); a district farmed to the last parcel still farms its
+                // marsh, as the simulation does
+                let marsh = f.laid.map_or(0.0, |l| marsh_share(&l.marsh, f.gw, f.gh, at));
+                one.marsh = marsh;
                 one.raw = [
-                    1.5 * steep + 0.8 * hm + 0.25 * top - 0.7 * flood + 0.35 * stream + 0.42 * country(x, y, 201),
-                    1.3 * hm + 0.55 * top - 0.8 * steep - 0.5 * stream - 0.6 * flood + 0.4 * country(x, y, 221),
+                    1.5 * steep + 0.8 * hm + 0.25 * top - 0.7 * flood + 0.35 * stream + 0.42 * country(x, y, 201) + MARSH_WILD * marsh,
+                    1.3 * hm + 0.55 * top - 0.8 * steep - 0.5 * stream - 0.6 * flood + 0.4 * country(x, y, 221) + MARSH_MOOR * marsh,
                     1.4 * flood + 0.9 * steep + 0.5 * hm - 0.25 * top + 0.42 * country(x, y, 241),
                 ];
                 // fields: small crooked closes in old-enclosed country, on the hill margins and
@@ -782,8 +824,10 @@ fn build_land(r: &Replay, f: &Fields, quant: &[f32], cen: &[(f32, f32)]) -> Land
         .collect();
     debug_assert_eq!(ones.len(), n);
 
-    // The ranks: each parcel's place among the dry parcels within two squares and a
-    // half of it, by area. First each measure has its trend across that country
+    // The ranks: each parcel's place among the dry parcels within five squares of
+    // it, by area (two and a half until 19 December 2026, which broke a forest the
+    // ground holds into woods of a few kilometres: every 5 km of country took its
+    // own share of wood on its own wildest parcels). First each measure has its trend across that country
     // taken out (a plane fitted to it there): a rank against one's neighbours is
     // only even where the measure has no drift, and on the flank of a mountain,
     // where everything to one side is higher, every parcel would otherwise rank
@@ -793,7 +837,7 @@ fn build_land(r: &Replay, f: &Fields, quant: &[f32], cen: &[(f32, f32)]) -> Land
     // parcel itself, so that they say nothing more about how wild it is (if they
     // did, the split of the wild land into wood and heath, and of the rest into
     // arable and pasture, would come out uneven).
-    const REACH: f32 = 2.6;
+    const REACH: f32 = 5.2;
     let mut buckets: Vec<Vec<u32>> = vec![Vec::new(); w * h];
     for (i, o) in ones.iter().enumerate() {
         if o.area > 0.0 {
@@ -803,8 +847,9 @@ fn build_land(r: &Replay, f: &Fields, quant: &[f32], cen: &[(f32, f32)]) -> Land
     let near = |i: usize, each: &mut dyn FnMut(usize)| {
         let p = ones[i].at;
         let (cx, cy) = (p.x.floor() as isize, p.y.floor() as isize);
-        for y in (cy - 3).max(0)..=(cy + 3).min(h as isize - 1) {
-            for x in (cx - 3).max(0)..=(cx + 3).min(w as isize - 1) {
+        let r = REACH.ceil() as isize;
+        for y in (cy - r).max(0)..=(cy + r).min(h as isize - 1) {
+            for x in (cx - r).max(0)..=(cx + r).min(w as isize - 1) {
                 for &j in &buckets[y as usize * w + x as usize] {
                     if ones[j as usize].at.distance_squared(p) < REACH * REACH {
                         each(j as usize);
@@ -904,7 +949,7 @@ fn build_land(r: &Replay, f: &Fields, quant: &[f32], cen: &[(f32, f32)]) -> Land
         .into_par_iter()
         .map(|t| {
             let (x, y) = (((t % tw) as f32 + 0.5) / FIELD_RES as f32, ((t / tw) as f32 + 0.5) / FIELD_RES as f32);
-            let slow = |s: i32, wide: f32, close: f32| wide * vnoise(x * 0.3 + 2.9, y * 0.3 + 7.3, s) + close * vnoise(x * 1.07 + 5.1, y * 1.07 + 0.7, s + 1);
+            let slow = |s: i32, wide: f32, close: f32| wide * vnoise(x * 0.15 + 2.9, y * 0.15 + 7.3, s) + close * vnoise(x * 1.07 + 5.1, y * 1.07 + 0.7, s + 1);
             // the woods' is strong enough to outweigh a parcel's own rank: a wood of a few
             // parcels and a forest some kilometres across in the same district
             [slow(477, 1.04, 0.48), slow(481, 0.26, 0.12)]
@@ -943,6 +988,7 @@ fn build_land(r: &Replay, f: &Fields, quant: &[f32], cen: &[(f32, f32)]) -> Land
         open_until: ones.iter().map(|o| o.open_until).collect(),
         ley: ones.iter().map(|o| o.ley).collect(),
         soil: ones.iter().map(|o| o.soil).collect(),
+        marsh: if f.laid.is_some() { ones.iter().map(|o| o.marsh).collect() } else { Vec::new() },
         closes: Default::default(),
     }
 }
@@ -1140,6 +1186,16 @@ pub fn year_land(r: &Replay, g: &Ground, k: usize) -> YearLand {
         } else {
             under[i]
         };
+        // a parcel mostly of marsh that is wild is heath, open wet ground on which the marsh is
+        // painted, and leans as surely to heath and away from wood: the woods' swell put trees over
+        // the marsh's reeds and pools (`land_field` keeps each district's wood elsewhere)
+        let m = l.marsh.get(i).copied().unwrap_or(0.0);
+        if m > 0.0 && wilds > 0.0 {
+            lean[i] = [lean[i][0] * (1.0 - m) - m, lean[i][1] * (1.0 - m) + m];
+            if class[i] == WOOD && m >= 0.5 {
+                class[i] = HEATH;
+            }
+        }
         // in a cell the towns' people do not wholly reach, a wild parcel's open spots (between its
         // woods and its heath) are open ground and not a farmed field with its strips and hedges:
         // nobody has fenced them (Lexi 66)
@@ -1192,8 +1248,10 @@ pub fn year_land(r: &Replay, g: &Ground, k: usize) -> YearLand {
 // the district's own proportion, which makes up for what they take of the
 // parcels beside them.
 
-/// The side of the districts the areas of wood and heath are kept over, in cells.
-const KEEP: usize = 3;
+/// The side of the districts the areas of wood and heath are kept over, in cells: 12 km, so
+/// that a forest the ground holds is drawn as large as it is (3 until 19 December 2026, when
+/// no wood was over a few kilometres across), and the view moves a wood some 6 km at most.
+const KEEP: usize = 6;
 
 /// How many times the districts' lines are drawn (`land_field`).
 const KEEP_ROUNDS: usize = 4;
@@ -2168,7 +2226,6 @@ pub(crate) mod tests {
             series: Vec::new(),
             series_len: 0,
             filled: 1,
-            owner: Vec::new(),
             built: Vec::new(),
             res: Vec::new(),
             works: Vec::new(),

@@ -165,16 +165,17 @@ const WAYS: [(isize, isize); 4] = [(1, 0), (0, 1), (-1, 0), (0, -1)];
 /// ways, and of the quarters that are, the one that keeps the churchyard
 /// nearest the middle of its square of the map is taken, as the works stand
 /// round the edge. Only a road that cuts across a quarter, which is rare, is
-/// a reason to take another, from the year it is first laid, and so is a
-/// railway laid through the churchyard (the line goes where the simulation
-/// has it, and the church gives way the year it is begun, and does not come
-/// back if the line as built misses the yard after all). A town with
+/// a reason to take another, from the year it is first laid. A railway is
+/// not: a church built where a line already ran was built clear of it, and a
+/// line laid through a town after its church goes round the churchyard
+/// (`rails::round_yards`), as the engineers took their lines round churches
+/// and pulled down streets of houses instead. A town with
 /// water in every quarter stands its church in one of the ways out, and one
 /// whose middle is drowned ground stands it further out the same way, on the
 /// nearest dry ground.
 ///
-/// `through` says which of the spots a church might take the railway has run
-/// through in any year so far (`rail_hits`, gathered by `Railways`).
+/// `through` says which of the spots a church might take the railway ran
+/// through before its town first stood (`before_town`).
 fn parish(r: &Replay, g: &Ground, cen: &[(f32, f32)], k: usize, through: u64, s: &Square) -> Parish {
     let t = s.town;
     // a big town's church was rebuilt bigger, and stays so; a small town's gets its spire in a year of its own
@@ -224,37 +225,46 @@ fn spot(ways: &[Vec2; 4], square: Vec2, i: usize, step: usize) -> (Vec2, f32, Ve
 /// What has been worked out about where the churches stand, kept because the
 /// works, which must know every churchyard of the record before they take
 /// their ground, ask for every year at once, and most years ask again for
-/// what an earlier one found. `hits`: the spots of a town the railway of one
-/// network runs through, by the town and the network (`rails::key`).
-/// `stands`: where a town's church stands, by the town, the spots the railway
-/// has run through so far, and the quarters a road has cut across so far.
+/// what an earlier one found. `hits`: the spots of a town the railway ran
+/// through before the town first stood, by the town, its market place, that
+/// year and the lines (`before_town`). `stands`: where a town's church
+/// stands, by the town, those spots, and the quarters a road has cut across so far.
 #[derive(Default)]
 struct Known {
-    hits: HashMap<(usize, [u32; 2], u64), u64>,
+    hits: HashMap<(usize, [u32; 2], usize, u64), u64>,
     stands: HashMap<(usize, [u32; 2], u64, u8), (Vec2, f32, u32)>,
 }
 
 static KNOWN: std::sync::Mutex<Option<Known>> = std::sync::Mutex::new(None);
 
-/// Which of town `t`'s spots the railway of year `y` (whose network is
-/// `rail_key`), laid or being laid, runs through: a bit for each.
-fn rail_hits(r: &Replay, g: &Ground, cen: &[(f32, f32)], y: usize, rail_key: u64, t: usize) -> u64 {
+/// Which of town `t`'s spots the railway ran through, laid or being laid, in
+/// the year the town first stood: a bit for each. Read off the simulation's
+/// courses (`rails::courses_by`), so that it waits on nothing the churches
+/// change. A settled start's towns stand from the first year, before any line.
+fn before_town(r: &Replay, g: &Ground, cen: &[(f32, f32)], t: usize) -> u64 {
+    let Some(first) = (0..r.filled.clamp(1, r.ny)).find(|&y| r.town_active[y * r.n_towns + t] != 0) else { return 0 };
     let square = v2(cen[r.header.towns[t].node]);
-    let key = (t, [square.x.to_bits(), square.y.to_bits()], rail_key);
+    // the furthest spot's yard ends well within a cell of the market place
+    let near: Vec<(Vec2, Vec2)> = crate::rails::courses_by(r, g, first)
+        .iter()
+        .flat_map(|c| c.windows(2).map(|w| (w[0], w[1])).collect::<Vec<_>>())
+        .filter(|&(a, b)| a.distance(square) <= a.distance(b) + 1.3)
+        .collect();
+    if near.is_empty() {
+        return 0;
+    }
+    let lines = near.iter().fold(1469598103934665603u64, |h, (a, b)| [a.x, a.y, b.x, b.y].iter().fold(h, |h, v| (h ^ v.to_bits() as u64).wrapping_mul(1099511628211)));
+    let key = (t, [square.x.to_bits(), square.y.to_bits()], first, lines);
     if let Some(&known) = KNOWN.lock().unwrap().as_ref().and_then(|m| m.hits.get(&key)) {
         return known;
     }
-    // the furthest spot's yard ends well within a cell of the market place
-    let near = railway_near(&crate::rails::year(r, g, cen, y), square, 1.3);
+    let ways = ways_out(r, cen, t);
     let mut hits = 0u64;
-    if !near.is_empty() {
-        let ways = ways_out(r, cen, t);
-        for step in 0..STEPS {
-            for i in 0..SPOTS {
-                let (_, _, at, yaw) = spot(&ways, square, i, step);
-                if railway_through(&near, &widest(), at, yaw, 0.01) {
-                    hits |= 1 << (step * SPOTS + i);
-                }
+    for step in 0..STEPS {
+        for i in 0..SPOTS {
+            let (_, _, at, yaw) = spot(&ways, square, i, step);
+            if railway_through(&near, &widest(), at, yaw, 0.01) {
+                hits |= 1 << (step * SPOTS + i);
             }
         }
     }
@@ -262,38 +272,21 @@ fn rail_hits(r: &Replay, g: &Ground, cen: &[(f32, f32)], y: usize, rail_key: u64
     hits
 }
 
-/// The railways of the years up to one, for the churches: which spots of
-/// each town a line has run through in any of those years.
-pub(super) struct Railways {
-    through: Vec<u64>,
-    last: Option<u64>,
-}
-
-impl Railways {
-    pub(super) fn new(r: &Replay) -> Railways {
-        Railways { through: vec![0; r.header.towns.len()], last: None }
-    }
-
-    /// Take in year `y`. The years are to be given in order, from the first.
-    pub(super) fn add(&mut self, r: &Replay, g: &Ground, cen: &[(f32, f32)], y: usize) {
-        let key = crate::rails::key(r, y);
-        if self.last == Some(key) {
-            return;
-        }
-        self.last = Some(key);
-        for (t, through) in self.through.iter_mut().enumerate() {
-            *through |= rail_hits(r, g, cen, y, key, t);
-        }
-    }
-
-    /// As they stand after every year up to `k`.
-    pub(super) fn up_to(r: &Replay, g: &Ground, cen: &[(f32, f32)], k: usize) -> Railways {
-        let mut all = Railways::new(r);
-        for y in 0..=k {
-            all.add(r, g, cen, y);
-        }
-        all
-    }
+/// The ground the railway of year `k` goes round (`rails::round_yards`): for
+/// each town's church, the yard the biggest church the town may come to have
+/// would have where it stands, and the way from its gate to the market
+/// place. So a line is moved the year it is laid and not again when the
+/// church is rebuilt bigger.
+pub(crate) fn kept_from_rails(r: &Replay, g: &Ground, cen: &[(f32, f32)], k: usize) -> Vec<crate::rails::KeepOut> {
+    squares(r, cen, k)
+        .iter()
+        .map(|s| {
+            let (bearing, out, _) = stand(r, g, cen, k, before_town(r, g, cen, s.town), s);
+            let (at, yaw) = widest().beside_square(s.at + bearing * out, bearing);
+            let (w, d) = widest().yard();
+            crate::rails::KeepOut { at, yaw, half: w * 0.5, back: d * 0.5, front: d * 0.5 + GATE_WAY }
+        })
+        .collect()
 }
 
 /// Which way from its market place a town's church stands in year `k`, how
@@ -421,16 +414,15 @@ fn yard_meets_box(church: &town::Church, at: Vec2, yaw: f32, way: f32, x: f32, z
 }
 
 /// Every churchyard of the record so far, with the years each is kept: a
-/// town's church stands where it stood unless a road or the railway moved it,
-/// and is rebuilt bigger when its town has grown.
+/// town's church stands where it stood unless a road moved it, and is
+/// rebuilt bigger when its town has grown.
 pub(super) fn churchyards(r: &Replay, g: &Ground, cen: &[(f32, f32)]) -> Vec<Churchyard> {
     let last = r.filled.clamp(1, r.ny);
     let mut out: Vec<Churchyard> = Vec::new();
-    let mut railways = Railways::new(r);
+    let through: Vec<u64> = (0..r.header.towns.len()).map(|t| if t < r.n_towns { before_town(r, g, cen, t) } else { 0 }).collect();
     for k in 0..last {
-        railways.add(r, g, cen, k);
         for s in squares(r, cen, k) {
-            let p = parish(r, g, cen, k, railways.through[s.town], &s);
+            let p = parish(r, g, cen, k, through[s.town], &s);
             match out.iter_mut().rev().find(|y| y.town == s.town) {
                 Some(y) if y.to == k && y.at == p.at && y.yaw == p.yaw && y.church.big == p.church.big => y.to = k + 1,
                 _ => out.push(Churchyard { town: s.town, church: p.church, at: p.at, yaw: p.yaw, from: k, to: k + 1 }),
@@ -443,12 +435,6 @@ pub(super) fn churchyards(r: &Replay, g: &Ground, cen: &[(f32, f32)]) -> Vec<Chu
         }
     }
     out
-}
-
-/// The lengths of railway, laid or being laid, that come within `reach` of a point.
-fn railway_near(rails: &crate::rails::RailYear, p: Vec2, reach: f32) -> Vec<(Vec2, Vec2)> {
-    let laid = rails.lines.iter().flat_map(|l| l.pts.windows(2).map(|w| (Vec2::new(w[0].x, w[0].z), Vec2::new(w[1].x, w[1].z))));
-    laid.chain(rails.building.iter().copied()).filter(|&(a, b)| a.distance(p) <= a.distance(b) + reach).collect()
 }
 
 /// Whether one of these lengths of railway runs through a churchyard whose
@@ -489,7 +475,6 @@ fn station_at(r: &Replay, g: &Ground, cen: &[(f32, f32)], k: usize, s: &Square) 
 pub(super) fn landmarks(r: &Replay, g: &Ground, cen: &[(f32, f32)], k: usize, lk: &Look, lod: &Lod, houses: &mut Builder, plots: &mut HashMap<usize, Vec<(f32, f32, f32, f32)>>) -> Vec<Parish> {
     let height = |x: f32, z: f32| world::height_at(g, x, z);
     let mut parishes = Vec::new();
-    let railways = Railways::up_to(r, g, cen, k);
     for s in squares(r, cen, k) {
         let node = r.header.towns[s.town].node;
         // the market place, paved, with a cross or a hall in the middle
@@ -512,7 +497,7 @@ pub(super) fn landmarks(r: &Replay, g: &Ground, cen: &[(f32, f32)], k: usize, lk
         } else {
             town::market_cross(houses, &Site::level(m, s.yaw), lod.at(m.x, m.z), lk);
         }
-        let p = parish(r, g, cen, k, railways.through[s.town], &s);
+        let p = parish(r, g, cen, k, before_town(r, g, cen, s.town), &s);
         town::church(houses, &Site::on(ground(g, p.at.x, p.at.y), p.yaw, &height), &p.church, lod.at(p.at.x, p.at.y), lk);
         if std::env::var_os("ISOSTATE_TIMING").is_some() {
             // a works whose yard (and the room kept round it) reaches into the churchyard: the works
@@ -521,7 +506,7 @@ pub(super) fn landmarks(r: &Replay, g: &Ground, cen: &[(f32, f32)], k: usize, lk
             // and the market places and stations of the towns before this one
             let crowded = plots.values().flatten().filter(|&&(x, z, hx, hz)| yard_meets_box(&p.church, p.at, p.yaw, 0.0, x, z, hx - 0.02, hz - 0.02)).count();
             if p.faults > 0 || crowded > 0 {
-                eprintln!("year {}: the church of town {} stands with faults {} (1 by a way out, 2 a corner of the yard on wet ground, 4 a road across, 8 the church on wet ground, 16 in a way out, 32 further out than the market place's edge, 64 the railway through the yard it may come to have) and {} works in its yard; it is at {:.2}, {:.2}, where the ground is {:.3} high and the water {:.3} off", r.y0 + k as i32, s.town, p.faults, crowded, p.at.x, p.at.y, world::height_at(g, p.at.x, p.at.y), world::water_dist(g, p.at.x, p.at.y));
+                eprintln!("year {}: the church of town {} stands with faults {} (1 by a way out, 2 a corner of the yard on wet ground, 4 a road across, 8 the church on wet ground, 16 in a way out, 32 further out than the market place's edge, 64 the railway through the yard it may come to have, laid before the town stood) and {} works in its yard; it is at {:.2}, {:.2}, where the ground is {:.3} high and the water {:.3} off", r.y0 + k as i32, s.town, p.faults, crowded, p.at.x, p.at.y, world::height_at(g, p.at.x, p.at.y), world::water_dist(g, p.at.x, p.at.y));
             }
         }
         parishes.push(p);
@@ -1072,7 +1057,6 @@ mod tests {
             series: Vec::new(),
             series_len: 0,
             filled: ny,
-            owner: Vec::new(),
             built: if kept { vec![0; ny * n] } else { Vec::new() },
             res: if kept { vec![0; ny * n] } else { Vec::new() },
             works: if kept { vec![0; ny * n] } else { Vec::new() },

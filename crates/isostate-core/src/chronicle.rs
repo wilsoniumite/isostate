@@ -1,15 +1,11 @@
 //! The chronicle: news that reads like a history. See
 //! `docs/rules/chronicle.md`.
 //!
-//! The observer and the families between them file well over a thousand items
-//! in a game, and the viewer used to call everything of weight 0.6 or more
-//! "major". With `chronicle.enabled` this module does five things, none of
-//! which the simulation ever reads:
+//! The observer files well over a thousand items in a game, and the viewer
+//! used to call everything of weight 0.6 or more "major". With
+//! `chronicle.enabled` this module does four things, none of which the
+//! simulation ever reads:
 //!
-//!   - the works a family's branches open on their own are told once, when a
-//!     trade first reaches a town, and otherwise in one summary a year; the
-//!     family's everyday news weighs less than its great moments, and a
-//!     succession is one item;
 //!   - every observer event says why it is news (`Event::why`), and so do
 //!     hunger and large closures;
 //!   - the few items of each decade that a history would keep are marked
@@ -17,20 +13,19 @@
 //!   - towns and districts get stories of their own: a coalfield boom, a town
 //!     in decline, one town overtaking another, the fastest-growing town of a
 //!     decade, a district whose works close together, a decade of new towns;
-//!   - three small faults of the observer are mended (later towns get their
-//!     milestones, doublings are measured from the first few years and not
-//!     from 1750 alone, a rival's "first of its kind" is its first ever).
+//!   - two small faults of the observer are mended (later towns get their
+//!     milestones, and doublings are measured from the first few years and not
+//!     from 1750 alone).
 //!
 //! Switched off, every function here returns at once and `State::chron` stays
 //! empty, so a port run's `events.json` does not change by a byte.
 
 use isostate_globe::m;
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::BTreeMap;
 
 use serde::{Deserialize, Serialize};
 
 use crate::content::Content;
-use crate::families::{self, Group};
 use crate::mat::Mat;
 use crate::observer::MILESTONE_CITY;
 use crate::params::Params;
@@ -56,19 +51,8 @@ pub struct ChronicleParams {
     /// And so are the turning points: the 1840s that saw more hands in workshops
     /// than on the land also saw rolling mills overtake the rail forges.
     pub turning_points: usize,
-    /// An item lighter than this is kept only to fill a thin decade. The
-    /// player's own place in the feed is kept at this weight and above, so it
-    /// has to stay under `own_great`, or the family's great moments lose their
-    /// place (`tests/chronicle.rs` holds that).
+    /// An item lighter than this is kept only to fill a thin decade.
     pub floor: f64,
-
-    // ---- the player's own news
-    /// Weight of the family's great moments: a new head, a new trade, the head's death.
-    pub own_great: f64,
-    /// Weight of its everyday news: births, birthdays, trainings, sales.
-    pub own_small: f64,
-    /// Weight of the yearly summary of what its branches opened.
-    pub own_summary: f64,
 
     // ---- regional stories
     /// A coalfield booms when it raises `boom_growth` times the coal of
@@ -120,9 +104,6 @@ impl Default for ChronicleParams {
             inventions: 2,
             turning_points: 2,
             floor: 0.6,
-            own_great: 0.7,
-            own_small: 0.5,
-            own_summary: 0.45,
             boom_years: 5,
             boom_growth: 1.5,
             boom_share: 0.15,
@@ -201,15 +182,6 @@ fn sig6(x: f64) -> f64 {
 /// What the chronicle remembers between years (`State::chron`).
 #[derive(Clone, Debug, Default)]
 pub struct ChronicleState {
-    /// (family, method) of every works a family has ever held.
-    pub kinds: BTreeSet<(usize, usize)>,
-    /// (family, trade, town) wherever a family has ever had works.
-    pub reached: BTreeSet<(usize, usize, usize)>,
-    /// The works the player's branches opened this year, and whether each was told on its own.
-    pub branch_opened: Vec<(usize, bool)>,
-    /// The works the player's branches extended this year, and what each extension cost
-    /// (empty without the life cycle for works).
-    pub branch_extended: Vec<(usize, f64)>,
     /// For each of `MILESTONE_CITY`, the towns that have passed it and the year.
     pub city_passed: Vec<Vec<(usize, i64)>>,
     /// One entry a year since the start, each a value per town: people in the
@@ -244,262 +216,6 @@ pub struct ChronicleState {
     /// that of a new town cut out of it), or the first year: nothing about a
     /// town is compared across that.
     pub redrawn: Vec<i64>,
-}
-
-/// The families' holdings at the start count as held, so a works given at the
-/// start is not "the first of its kind" when a second is built.
-pub fn init(st: &mut State, C: &Content, P: &Params) {
-    if !P.chronicle.enabled {
-        return;
-    }
-    note_holdings(st, C);
-}
-
-fn note_holdings(st: &mut State, C: &Content) {
-    if !families::active(st) {
-        return;
-    }
-    for f in 0..st.F_count {
-        let Some(k) = families::owner_of_firm(st, f) else { continue };
-        note_works(st, C, k, f);
-    }
-}
-
-fn note_works(st: &mut State, C: &Content, family: usize, f: usize) {
-    let m = st.method(f);
-    st.chron.kinds.insert((family, m));
-    if let Some(g) = Group::of_method(C, m) {
-        st.chron.reached.insert((family, g.index(), st.f_town[f]));
-    }
-}
-
-// ---------------------------------------------------------------- the families' works
-
-/// Whether `method` would be the family's first works of its kind: the port
-/// looks at what it owns today, so a rival that sold its only one has a
-/// "first" again; the chronicle remembers.
-pub fn first_of_kind(st: &State, P: &Params, family: usize, method: usize) -> bool {
-    !P.chronicle.enabled || !st.chron.kinds.contains(&(family, method))
-}
-
-/// The weight of one of the player's own items: its great moments are those a
-/// rival's would be news for too (`great`).
-pub fn own_weight(P: &Params, great: bool) -> f64 {
-    if !P.chronicle.enabled {
-        0.6
-    } else if great {
-        P.chronicle.own_great
-    } else {
-        P.chronicle.own_small
-    }
-}
-
-/// A family works has just been founded (`families::found_at`). Returns true
-/// if the chronicle has dealt with the news, so the port's item is not made:
-/// that is the case for a works one of the player's branches opened on its
-/// own. It is told at once if it takes the trade to a town where the family
-/// never had it, and otherwise waits for the year's summary.
-#[allow(clippy::too_many_arguments)]
-pub fn works_founded(st: &mut State, C: &Content, P: &Params, family: usize, fid: usize, by_hand: bool, cost: f64, roi: f64, year: i64, events: &mut Vec<Event>) -> bool {
-    if !P.chronicle.enabled {
-        return false;
-    }
-    let (m, i) = (st.method(fid), st.f_town[fid]);
-    let group = Group::of_method(C, m);
-    let new_here = group.is_some_and(|g| !st.chron.reached.contains(&(family, g.index(), i)));
-    note_works(st, C, family, fid);
-    if family != 0 || by_hand {
-        return false;
-    }
-    if new_here {
-        let surname = &st.families[family].surname;
-        let trade = trade_of(C, m).unwrap_or_else(|| "a new trade".to_string());
-        let mut e = Event::new(
-            year as f64 + 0.95,
-            "family",
-            0.6,
-            format!("The {surname} family sets up in {trade} at {}", st.town_name[i]),
-            if return_told(P, roi) {
-                format!(
-                    "{} is the first works the family has had in that trade there. It is built for {} and expects to return {:.0} per cent a year.",
-                    st.f_name[fid],
-                    fmt_thousands_f0(cost),
-                    100.0 * roi
-                )
-            } else {
-                format!("{} is the first works the family has had in that trade there. It is built for {}.", st.f_name[fid], fmt_thousands_f0(cost))
-            },
-        );
-        e.town = Some(i);
-        e.cell = Some(st.f_cell[fid]);
-        e.firm = Some(fid);
-        e.family = Some(family);
-        events.push(e);
-    }
-    st.chron.branch_opened.push((fid, new_here));
-    true
-}
-
-/// The trade a works of method `m` is told under in the chronicle's own
-/// sentences: its group's ("iron and steel"), except that charcoal burning,
-/// which the families count in coal and mining, is called what it is. In the
-/// 1770s charcoal and coal are rivals, and "sets up in coal and mining ...
-/// Ashby's Charcoal" reads as a mistake (docs/probes/news-read.md at v0.6.0, fault 21).
-/// Among the families' works it is the only one of that group (pits and
-/// mines are their land, not works), so "the first works in that trade" holds.
-fn trade_of(C: &Content, m: usize) -> Option<String> {
-    let group = Group::of_method(C, m)?;
-    Some(if C.method_name[m] == "charcoal_burning" { "charcoal burning".to_string() } else { group.label().to_lowercase() })
-}
-
-/// Whether a new works' expected return is told. The port always tells it;
-/// the chronicle leaves out a return of a hundred per cent a year or more. It
-/// is the investor's own sum for a small works and true to the model, but "a
-/// forge that expects to return 1288 per cent a year" reads as a mistake
-/// (docs/probes/news-read.md at v0.6.0, fault 7; its checker would leave the figure out
-/// rather than put it into words).
-pub fn return_told(P: &Params, roi: f64) -> bool {
-    !P.chronicle.enabled || (100.0 * roi).round() < 100.0
-}
-
-/// A branch of a family has ordered more capacity for a works it has
-/// (`works::extend_for_family`: with the life cycle for works a growing branch
-/// extends before it founds). Returns true if the chronicle has dealt with the
-/// news, so the works' own item is not made: an extension is the branch's own
-/// doing, as a works it opens is, and waits for the year's summary. Without
-/// this a player's branches file some 240 such items in a game, which is the
-/// flood over again.
-pub fn works_extended(st: &mut State, P: &Params, family: usize, fid: usize, cost: f64) -> bool {
-    if !P.chronicle.enabled || family != 0 {
-        return false;
-    }
-    st.chron.branch_extended.push((fid, cost));
-    true
-}
-
-/// One item for all that the player's branches did on their own this year
-/// (`families::yearly`, after the branches have run): the works they opened,
-/// unless each was told on its own, and the works they extended. It is light:
-/// it belongs in the family's news, not the island's.
-pub fn branch_summary(st: &mut State, C: &Content, P: &Params, family: usize, year: i64, events: &mut Vec<Event>) {
-    if !P.chronicle.enabled || family != 0 {
-        return;
-    }
-    let opened = std::mem::take(&mut st.chron.branch_opened);
-    let extended = std::mem::take(&mut st.chron.branch_extended);
-    // works that were each told on their own are not told again
-    let opened: Vec<usize> = if opened.iter().all(|&(_, told)| told) { Vec::new() } else { opened.iter().map(|&(f, _)| f).collect() };
-    if opened.is_empty() && extended.is_empty() {
-        return;
-    }
-    let surname = &st.families[family].surname;
-    let trade = |f: usize| trade_of(C, st.method(f)).unwrap_or_else(|| "other trades".to_string());
-    // "at Melbourne two in iron and steel and one in textiles; at Granness one in
-    // engineering": towns in the order the branches ran, trades in the order they built
-    let by_town = |works: &[usize]| -> String {
-        let mut towns: Vec<(usize, Vec<(String, usize)>)> = Vec::new();
-        for &f in works {
-            let t = st.f_town[f];
-            let at = match towns.iter().position(|(town, _)| *town == t) {
-                Some(at) => at,
-                None => {
-                    towns.push((t, Vec::new()));
-                    towns.len() - 1
-                }
-            };
-            let name = trade(f);
-            match towns[at].1.iter_mut().find(|(n, _)| *n == name) {
-                Some((_, n)) => *n += 1,
-                None => towns[at].1.push((name, 1)),
-            }
-        }
-        let per_town: Vec<String> = towns
-            .iter()
-            .map(|(t, trades)| {
-                let list: Vec<String> = trades.iter().map(|(name, n)| format!("{} in {name}", number(*n))).collect();
-                format!("at {} {}", st.town_name[*t], and_list(&list))
-            })
-            .collect();
-        per_town.join("; ")
-    };
-    let grown: Vec<usize> = extended.iter().map(|&(f, _)| f).collect();
-    let laid_out: f64 = extended.iter().map(|&(_, cost)| cost).sum();
-    let (title, text) = match (opened.len(), grown.len()) {
-        (1, 0) => {
-            let f = opened[0];
-            let roi = st.f_reason[f].roi;
-            (
-                format!("The {surname} branch at {} opens a works", st.town_name[st.f_town[f]]),
-                if return_told(P, roi) {
-                    format!("{}, in {}, expects to return {:.0} per cent a year.", st.f_name[f], trade(f), 100.0 * roi)
-                } else {
-                    format!("It is {}, in {}.", st.f_name[f], trade(f))
-                },
-            )
-        }
-        (n, 0) => (format!("The {surname} branches open {} works", number(n)), format!("{}.", capital(&by_town(&opened)))),
-        (0, 1) => {
-            let f = grown[0];
-            (
-                format!("The {surname} branch at {} extends a works", st.town_name[st.f_town[f]]),
-                format!("{}, in {}: more capacity is ordered for {}.", st.f_name[f], trade(f), fmt_thousands_f0(laid_out)),
-            )
-        }
-        (0, n) => (
-            format!("The {surname} branches extend {} works", number(n)),
-            format!("{}. More capacity is ordered for {} in all.", capital(&by_town(&grown)), fmt_thousands_f0(laid_out)),
-        ),
-        (a, b) => (
-            format!("The {surname} branches open {} works and extend {}", number(a), number(b)),
-            format!("{}. Extended, for {} in all: {}.", capital(&by_town(&opened)), fmt_thousands_f0(laid_out), by_town(&grown)),
-        ),
-    };
-    let first = *opened.first().or(grown.first()).expect("something was opened or extended");
-    let mut e = Event::new(year as f64 + 0.95, "family", P.chronicle.own_summary, title, text);
-    e.town = Some(st.f_town[first]);
-    e.family = Some(family);
-    events.push(e);
-}
-
-/// The head of a family who died this year, as `families::people` knew him
-/// when it wrote his burial: which of the year's items is the burial, and the
-/// facts the succession tells of him. Handed over as facts, so that the
-/// succession need not read them back out of the burial's sentence, and the
-/// burial's wording can change without the succession going quiet.
-pub struct Burial {
-    /// The burial's place among the year's items.
-    pub item: usize,
-    /// His first name and surname.
-    pub who: String,
-    pub age: i64,
-    /// The town he is buried at.
-    pub place: String,
-    /// Whether that town is the family's seat.
-    pub at_seat: bool,
-}
-
-/// A head of the player's family has died and another has taken over
-/// (`families::people`, with the year's family news before it is filed). The
-/// port files two items of the same weight, and a decade's place for the
-/// family went to the burial every time. Here the succession is the item a
-/// history keeps, and says whom the new head (`first`, by first name) follows;
-/// the burial stays in the family's own news. The last item is the
-/// succession; `burial` says which item is the burial and what to tell of
-/// him. Without one (a cousin who takes the name on when nobody is left buries
-/// nobody) nothing is done.
-pub fn succession(P: &Params, family: usize, items: &mut [Option<Event>], first: &str, burial: Option<&Burial>) {
-    if !P.chronicle.enabled || family != 0 {
-        return;
-    }
-    let Some(Burial { item, who, age, place, at_seat }) = burial else { return };
-    let Some((Some(heads), before)) = items.split_last_mut() else { return };
-    let Some(Some(buried)) = before.get_mut(*item) else { return };
-    heads.text = if *at_seat {
-        format!("{first} follows {who}, who died at {age} and is buried at {place}, the family's seat.")
-    } else {
-        format!("{first} follows {who}, who died at {age} and is buried at {place}. {}", heads.text)
-    };
-    buried.weight = P.chronicle.own_small;
 }
 
 // ---------------------------------------------------------------- the observer's faults
@@ -640,7 +356,6 @@ pub fn yearly(st: &mut State, C: &Content, P: &Params, year: i64, events: &mut V
         new_towns_of_decade(st, P, year, C.start_year, events);
     }
     st.chron = ch;
-    note_holdings(st, C);
     closure_provenance(st, C, P, year, events);
     rank(events, P, C.start_year, C.end_year, year);
 }
@@ -733,7 +448,7 @@ fn redrawn_towns(st: &State, year: i64) -> Vec<bool> {
 pub const REDRAWN_SHARE: f64 = 0.1;
 
 /// The towns `st.migration_flow` is indexed by, if it is this year's.
-fn movers(st: &State, year: i64) -> Option<Vec<usize>> {
+pub fn movers(st: &State, year: i64) -> Option<Vec<usize>> {
     let act: Vec<usize> = (0..st.T_max).filter(|&t| st.town_active[t] && st.town_founded[t] < year).collect();
     (st.migration_flow.rows == act.len() && st.migration_flow.cols == act.len() && act.len() >= 2).then_some(act)
 }
@@ -1402,7 +1117,7 @@ pub fn famine_provenance(st: &State, P: &Params, year: i64, events: &mut [Event]
 /// The town a works' name points at, if it was named after a town: works are
 /// named for the town whose district they were built in ("Mallowwick
 /// Brickworks"), and keep the name when a road or a new town puts their ground
-/// in another's district. A family's works are named for the family.
+/// in another's district.
 fn named_for(st: &State, C: &Content, f: usize) -> Option<usize> {
     let name = &st.f_name[f];
     // "Ulford Brickworks No. 3" is the third of that name
@@ -1460,7 +1175,6 @@ fn class(e: &Event) -> &str {
         "canal" | "canal_plan" => "canal",
         // the harvest's own news: a dearth is the price of a short crop
         "harvest" | "dearth" => "harvest",
-        "family" if e.family == Some(0) => "own",
         kind => kind,
     }
 }
@@ -1484,8 +1198,7 @@ fn standing(e: &Event) -> f64 {
 /// Within a decade the heaviest go first, with at most `per_kind` of a kind
 /// (`inventions` for discoveries, `turning_points` for crossings) and
 /// `per_decade` in all, and nothing lighter
-/// than `floor`. One place is the player's: the heaviest of the family's own
-/// items at `floor` or above is kept whatever else happened. A decade that is
+/// than `floor`. A decade that is
 /// over and still has fewer than `AT_LEAST` takes the best of what is left
 /// above `FILL_FLOOR`. An alarm gives way to the verdict that later dates its
 /// slump. Ties go to the earlier item.
@@ -1543,10 +1256,6 @@ pub fn rank(events: &mut [Event], P: &Params, start_year: i64, end_year: i64, up
             kept.push(i);
             true
         };
-        // the player's own great moment has its place
-        if let Some(&own) = items.iter().find(|&&i| class(&events[i]) == "own" && standing(&events[i]) >= Q.floor) {
-            keep(own, &mut kept, events);
-        }
         for &i in items.iter().filter(|&&i| standing(&events[i]) >= Q.floor) {
             keep(i, &mut kept, events);
         }
@@ -1725,17 +1434,6 @@ mod tests {
     }
 
     #[test]
-    fn a_return_of_a_hundred_per_cent_or_more_is_left_out_of_the_game_news() {
-        // (the chronicle off: until 3 December 2026, the port's rules)
-        let (port, game) = ({ let mut P = crate::params::default_params(); P.chronicle = ChronicleParams::default(); P }, crate::params::default_params());
-        // switched off, every return is told, as it was
-        assert!(return_told(&port, 0.13) && return_told(&port, 12.88));
-        // the game tells 13 and 99 per cent, and not what would print as 100 or 1288
-        assert!(return_told(&game, 0.13) && return_told(&game, 0.994));
-        assert!(!return_told(&game, 0.996) && !return_told(&game, 12.88));
-    }
-
-    #[test]
     fn grain_that_moved_with_the_weather_says_so() {
         let game = crate::params::default_params();
         assert!(game.harvest.enabled && game.chronicle.enabled);
@@ -1760,7 +1458,7 @@ mod tests {
     }
 
     #[test]
-    fn a_works_named_after_another_town_says_why_and_charcoal_is_not_coal() {
+    fn a_works_named_after_another_town_says_why() {
         let C = crate::content::default_content();
         let (game, port) = (crate::params::default_params(), { let mut P = crate::params::default_params(); P.chronicle = ChronicleParams::default(); P });
         let method = |name: &str| C.method_name.iter().position(|m| m == name).expect("a method of that name");
@@ -1791,10 +1489,6 @@ mod tests {
         assert_eq!(named_when(&st, &C, &game, 4, penmere), " and named when its ground was Sandmere's");
         // and the port says nothing
         assert_eq!(named_when(&st, &C, &port, 0, sandmere), "");
-
-        // charcoal burning is told as what it is; the other trades by their group
-        assert_eq!(trade_of(&C, charcoal).as_deref(), Some("charcoal burning"));
-        assert_eq!(trade_of(&C, bricks).as_deref(), Some("building materials"));
     }
 
     #[test]

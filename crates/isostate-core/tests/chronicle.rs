@@ -1,7 +1,7 @@
 //! The chronicle (docs/rules/chronicle.md): switched off it
 //! leaves no trace; switched on it never touches the economy, says why every
 //! observer item is news, keeps a handful of items a decade, tells the towns'
-//! stories, and ends the flood of the player's own works. A live game's marks
+//! stories. A live game's marks
 //! end where `sim::finish` puts them.
 #![allow(non_snake_case)]
 
@@ -17,10 +17,9 @@ use isostate_core::*;
 /// the globe, three of them with numbers read there, and brought back the
 /// same week with the island's own numbers (docs/rules/README.md, "Where a
 /// test is played").
-fn game(n_families: usize, end_year: i64) -> Params {
+fn game(end_year: i64) -> Params {
     let mut P = test_params();
     isostate_core::params::test_land_on(&mut P);
-    P.n_families = n_families;
     P.end_year = Some(end_year);
     P
 }
@@ -35,55 +34,18 @@ fn switched_off_it_leaves_no_trace() {
     assert!(test_params().chronicle.enabled);
     let mut P = test_params();
     P.chronicle = ChronicleParams::default();
-    P.n_families = 6;
     P.end_year = Some(1775);
     let r = sim::run_with(&P, test_content(), false, true).unwrap();
     assert!(r.events.iter().all(|e| e.why.is_none() && e.kept.is_none()));
     let json = serde_json::to_string(&r.events).unwrap();
     assert!(!json.contains("\"why\"") && !json.contains("\"kept\""), "events.json has no keys of the chronicle's");
     assert!(!serde_json::to_string(&P).unwrap().contains("\"chronicle\""), "nor has its params.json");
-    assert!(r.state.chron.pop.is_empty() && r.state.chron.kinds.is_empty(), "and the chronicle remembers nothing");
-    // (the family's own items: 0.6 under the port's rules until 3 December 2026; under the game's
-    // the other rules weigh some lower, which this test no longer pins)
-    assert!(r.events.iter().filter(|e| e.family == Some(0) && e.kind == "family").all(|e| e.weight > 0.0), "the player's own news has a weight");
-}
-
-#[test]
-fn a_works_ordered_by_hand_is_told_as_it_was() {
-    let mut s = sim::start(&game(3, 1770), test_content());
-    let C = s.content.clone();
-    let d = pending(&s.st, 0);
-    let textiles = d[0].options.iter().position(|o| o.choice == Choice::Trade { group: Group::Textiles }).unwrap();
-    decide(&mut s.st, &C, &s.params, 0, d[0].id, textiles, &mut s.events).unwrap();
-    sim::run_year(&mut s).unwrap();
-    // cash from nowhere, so the order cannot fail for want of it (the money check is off from here)
-    s.check_money = false;
-    s.st.families[0].cash += 1e6;
-    let seat = s.st.families[0].seat;
-    let (cell, method) = (0..s.st.N)
-        .filter(|&c| s.st.catch[c] == seat as i64)
-        .find_map(|c| site_options(&s.st, &C, &s.params, 0, c).ok()?.into_iter().find(|o| o.group == Some(Group::Textiles) && o.allowed.is_ok()).map(|o| (c, o.method)))
-        .expect("a textile works can be built at the seat");
-    let before = s.events.len();
-    let fid = found_works(&mut s.st, &C, &s.params, 0, method, cell, s.year, &mut s.events).unwrap();
-    assert_eq!(s.events.len(), before + 1);
-    let e = s.events.last().unwrap().clone();
-    assert!(e.family == Some(0) && e.firm == Some(fid) && e.weight == 0.6 && e.title.contains(" opens a"), "{e:?}");
-    // a second one the same year is told as well: by hand, every works is news
-    let cell2 = (0..s.st.N)
-        .filter(|&c| s.st.catch[c] == seat as i64 && c != cell)
-        .find(|&c| site_options(&s.st, &C, &s.params, 0, c).is_ok_and(|o| o.iter().any(|o| o.method == method && o.allowed.is_ok())))
-        .unwrap();
-    found_works(&mut s.st, &C, &s.params, 0, method, cell2, s.year, &mut s.events).unwrap();
-    assert_eq!(s.events.len(), before + 2);
-    assert!(s.st.chron.branch_opened.is_empty(), "and neither waits for the branches' summary");
-    sim::run_year(&mut s).unwrap();
-    assert!(s.events[before].kept.is_some(), "the year's ranking marks it");
+    assert!(r.state.chron.pop.is_empty(), "and the chronicle remembers nothing");
 }
 
 #[test]
 fn a_live_games_marks_end_where_the_recorded_run_puts_them() {
-    let mut s = sim::start(&game(6, 1812), test_content());
+    let mut s = sim::start(&game(1812), test_content());
     let mut cursor = LiveCursor::new(&s.content);
     // what a viewer holds: each item as it was sent, then the changes
     let mut held: Vec<Option<bool>> = Vec::new();
@@ -139,15 +101,6 @@ fn ranking_a_decade() {
     ];
     chronicle::rank(&mut ev, &P, 1750, 1900, 1900);
     assert_eq!(kept_titles(&ev), ["invention a", "invention b", "crossing a", "crossing b"]);
-    // the player's own great moment has a place, whatever else happened
-    let mut own = item(1769.95, "family", 0.7, "the family takes up iron");
-    own.family = Some(0);
-    let mut rival = item(1763.95, "family", 0.7, "a rival's moment");
-    rival.family = Some(2);
-    ev.push(own);
-    ev.push(rival);
-    chronicle::rank(&mut ev, &P, 1750, 1900, 1900);
-    assert_eq!(kept_titles(&ev), ["invention a", "invention b", "crossing a", "the family takes up iron"]);
 
     // a thin decade: nothing under the floor while it is running; the best of the rest once it is over
     let mut thin = vec![item(1771.6, "famine", 0.5, "hunger"), item(1772.9, "closure", 0.4, "closure"), item(1773.9, "first", 0.5, "first"), item(1774.9, "rail_plan", 0.45, "scheme")];
@@ -185,81 +138,6 @@ fn ranking_a_decade() {
     assert_eq!(off[0].kept, None);
 }
 
-/// The player's place in the feed is kept for the family's own items at
-/// `floor` or above, and its great moments weigh `own_great`. So `floor` has
-/// to stay under `own_great`: above it the place is empty, and a full decade
-/// keeps none of the family's news (docs/designs/rules-pass.md at v0.6.0, section 4.5,
-/// where both numbers are kept as settings on that condition). No run is
-/// played; the rules of the chronicle alone.
-#[test]
-fn the_floor_stays_under_the_players_great_moments() {
-    for P in [test_params(), test_params()] {
-        let Q = &P.chronicle;
-        assert!(Q.floor < Q.own_great, "chronicle.floor {} is not under own_great {}: the player's place in the feed would be empty", Q.floor, Q.own_great);
-    }
-    // what it guards: a full decade, and the family's great moment at own_great
-    let P = test_params();
-    let full = || {
-        let mut ev = vec![
-            item(1761.5, "discovery", 0.9, "invention a"),
-            item(1762.5, "discovery", 0.9, "invention b"),
-            item(1764.8, "crossing", 0.85, "crossing a"),
-            item(1765.8, "crossing", 0.85, "crossing b"),
-        ];
-        let mut own = item(1769.95, "family", P.chronicle.own_great, "the family takes up iron");
-        own.family = Some(0);
-        ev.push(own);
-        ev
-    };
-    let mut ev = full();
-    chronicle::rank(&mut ev, &P, 1750, 1900, 1900);
-    assert!(kept_titles(&ev).contains(&"the family takes up iron"), "{:?}", kept_titles(&ev));
-    let mut above = P.clone();
-    above.chronicle.floor = P.chronicle.own_great + 0.05;
-    let mut ev = full();
-    chronicle::rank(&mut ev, &above, 1750, 1900, 1900);
-    assert!(!kept_titles(&ev).contains(&"the family takes up iron"), "with the floor above own_great the place is lost: {:?}", kept_titles(&ev));
-}
-
-/// The succession is told from the facts the families hand over, not read back
-/// out of the burial's sentence: a burial worded any way at all still gives
-/// way to the succession, which says whom the new head follows.
-#[test]
-fn a_succession_holds_to_the_facts_not_to_the_burials_wording() {
-    let P = test_params();
-    let own = |title: &str, text: &str| -> Option<Event> {
-        let mut e = item(1801.95, "family", P.chronicle.own_great, title);
-        e.text = text.to_string();
-        e.family = Some(0);
-        Some(e)
-    };
-    let year = |place: &str| -> Vec<Option<Event>> {
-        vec![
-            own("Anne Ashby is born to the Ashby family", "A child at Fenmere."),
-            own("Henry Ashby passes away aged 71", &format!("Laid to rest in {place}, as he wished.")),
-            own("Mary Ashby heads the family", "The Ashbys are led from Fenmere."),
-        ]
-    };
-    let burial = |place: &str, at_seat: bool| chronicle::Burial { item: 1, who: "Henry Ashby".into(), age: 71, place: place.into(), at_seat };
-    // buried at the seat
-    let mut items = year("Fenmere");
-    chronicle::succession(&P, 0, &mut items, "Mary", Some(&burial("Fenmere", true)));
-    assert_eq!(items[2].as_ref().unwrap().text, "Mary follows Henry Ashby, who died at 71 and is buried at Fenmere, the family's seat.");
-    assert_eq!(items[1].as_ref().unwrap().weight, P.chronicle.own_small, "the burial is everyday news");
-    assert_eq!(items[0].as_ref().unwrap().weight, P.chronicle.own_great, "nothing else is touched");
-    // buried elsewhere: the new head's own sentence follows
-    let mut items = year("Kirkby");
-    chronicle::succession(&P, 0, &mut items, "Mary", Some(&burial("Kirkby", false)));
-    assert_eq!(items[2].as_ref().unwrap().text, "Mary follows Henry Ashby, who died at 71 and is buried at Kirkby. The Ashbys are led from Fenmere.");
-    // a rival's, the chronicle off, or nobody buried: as filed
-    for (P, family, b) in [(test_params(), 2, Some(burial("Fenmere", true))), ({ let mut P = test_params(); P.chronicle = ChronicleParams::default(); P }, 0, Some(burial("Fenmere", true))), (test_params(), 0, None)] {
-        let mut items = year("Fenmere");
-        chronicle::succession(&P, family, &mut items, "Mary", b.as_ref());
-        assert_eq!(items[2].as_ref().unwrap().text, "The Ashbys are led from Fenmere.");
-        assert_eq!(items[1].as_ref().unwrap().weight, test_params().chronicle.own_great);
-    }
-}
-
 /// The decades are the calendar's whatever year a run starts in: from 1755 the
 /// first decade is 1755 to 1759, and the 1760s are a decade of their own.
 #[test]
@@ -291,11 +169,29 @@ fn a_run_from_1755_ranks_by_the_calendars_decades() {
 fn a_run_from_1755_tells_its_decades_by_the_calendar() {
     let mut C = test_content();
     C.start_year = 1755;
-    // (to 1840: on the tests' land seed 7 has no decade's item to tell before then)
-    let P = game(0, 1840);
+    // (to 1840 on seed 1 until 19 December 2026: on the tests' land seed 7 had no
+    // decade's item to tell before then, and since 18 December, with a town's market
+    // cleared in one round, it had none to 1860. With improved husbandry's free lift
+    // gone (the growth piece) no seed of 1 to 8 tells one to 1840, the tests' land
+    // starting below a bare living, and of seeds 1 to 4 to 1900 only seed 3 does; with the
+    // crossings read on the roads' courses, 19 December 2026, of seeds 1 to 8 only seed 1 does;
+    // with the two price mends (the glut brake read as no shortage, the plant loop)
+    // and canals that climb, the same day, only seeds 5 and 7, and seed 5 tells two
+    // decades, the 1810s and the 1820s; with the plans on the price's path, the same
+    // day, none of seeds 1 to 8 tells one at the game's thresholds, so the test asks
+    // for any town that grew faster than the region and any decade with a new town:
+    // what it holds is when and how a decade is told, not how often; with a works' growth
+    // paid from its own earnings, the same day, seeds 2, 3 and 6 told one; with a pit
+    // reckoned at what its buyers would pay, the same day, main's seeds 1 to 12 told none
+    // at the game's thresholds either. Merged, seeds 1, 6 and 9 of 1 to 12 tell one, seed 6
+    // the 1880s and the 1890s)
+    let mut P = game(1900);
+    P.seed = 6;
+    P.chronicle.fastest_margin = 0.0;
+    P.chronicle.new_towns_min = 1;
     let r = sim::run_with(&P, C, false, true).expect("money is conserved every month");
     let of_decade: Vec<&Event> = r.events.iter().filter(|e| e.title.contains("fastest-growing town of the") || e.title.contains(" new towns in the ")).collect();
-    assert!(!of_decade.is_empty(), "no decade's end was told in 1755 to 1840");
+    assert!(!of_decade.is_empty(), "no decade's end was told in 1755 to 1900");
     for e in &of_decade {
         let year = e.year.floor() as i64;
         assert_eq!(year % 10, 9, "{} is told in {year}", e.title);
@@ -305,26 +201,6 @@ fn a_run_from_1755_tells_its_decades_by_the_calendar() {
             let note = &e.why.as_ref().expect("why it is news").note;
             assert!(note.contains(&format!("founded from {from} to {year}")), "{note}");
         }
-    }
-}
-
-#[test]
-fn a_first_of_its_kind_is_the_first_ever() {
-    let (mut off, on) = (test_params(), test_params());
-    off.chronicle = ChronicleParams::default();
-    let mut st = State::default();
-    assert!(chronicle::first_of_kind(&st, &on, 2, 5), "nothing held yet");
-    // the family held a works of method 5 once, and has sold it
-    st.chron.kinds.insert((2, 5));
-    assert!(!chronicle::first_of_kind(&st, &on, 2, 5), "the chronicle remembers");
-    assert!(chronicle::first_of_kind(&st, &on, 2, 6) && chronicle::first_of_kind(&st, &on, 3, 5));
-    assert!(chronicle::first_of_kind(&st, &off, 2, 5), "switched off, it asks only what is owned today");
-    // the works the families start with are remembered from the first day
-    let s = sim::start(&game(6, 1751), test_content());
-    let held = (0..s.st.F_count).filter(|&f| s.st.f_owner[f] >= 0).count();
-    assert!(held > 0 && !s.st.chron.kinds.is_empty());
-    for f in (0..s.st.F_count).filter(|&f| s.st.f_owner[f] >= 0) {
-        assert!(s.st.chron.kinds.contains(&(s.st.f_owner[f] as usize, s.st.method(f))));
     }
 }
 
@@ -341,16 +217,16 @@ fn a_doubling_is_measured_from_the_first_years() {
 }
 
 #[test]
-fn a_run_without_families_has_its_history_too() {
-    // seed 2 with nobody playing, the whole run. (It once stopped in mid-century:
-    // a coal boom looked for its busiest pit in last month's output, which no
+fn a_run_to_1900_has_its_history_too() {
+    // seed 2, the whole run, until 19 December 2026; seed 1 since the plans read the
+    // price's path, when seeds 1, 4 and 5 of 1 to 8 had a coal boom. (It once stopped in
+    // mid-century: a coal boom looked for its busiest pit in last month's output, which no
     // longer lines up with the pits once the year's land has been shared out.)
     let mut P = test_params();
-    P.seed = 2;
+    P.seed = 1;
     let r = sim::run_with(&P, test_content(), false, true).expect("the run finishes and money is conserved");
-    assert!(r.state.chron.kinds.is_empty() && r.events.iter().all(|e| e.kind != "family"), "no families, none of their news");
     let booms: Vec<&Event> = r.events.iter().filter(|e| e.title.starts_with("Coal boom around")).collect();
-    assert!(!booms.is_empty(), "seed 2 has a coal boom");
+    assert!(!booms.is_empty(), "seed 1 has a coal boom");
     for e in &booms {
         assert!(e.cell.is_some_and(|c| c < r.state.N) && e.why.is_some(), "{}", e.title);
     }

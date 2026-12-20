@@ -52,7 +52,6 @@ impl World {
         {
             return Err("expected Matter parameters for the gate with tree.world and tasks.file".into());
         }
-        p.n_families = 6;
         p.tree.world.clear();
         p.tasks.file.clear();
         p.check()?;
@@ -192,7 +191,7 @@ fn observe(p: &Params, c: &Content, months: &[f64]) -> Result<Vec<Observation>, 
 }
 
 fn measure(world: &World) -> Result<(String, String), String> {
-    let mut toml = format!("# Opening sales per resident for one month. Eight gate areas on each start, six families.\n\
+    let mut toml = format!("# Opening sales per resident for one month. Eight gate areas on each start.\n\
         # Equal weight per area and start. Each good's comment gives the two means and the range.\n\
         fingerprint = {:?}\n", world.fingerprint()?);
     let mut csv = String::from("start,seed,good,available,target_months,pilot_orders_per_head,replay_orders_per_head,sales_per_head,area_retries,good_restocks\n");

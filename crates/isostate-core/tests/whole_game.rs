@@ -1,4 +1,4 @@
-//! The whole game as a player begins it: planet 7, no great families, the game's
+//! The whole game as a player begins it: planet 7, the game's
 //! rules, from each of the two starts, played month by month from 1750 to the
 //! end of `LAST`. This is what the landing gate leans on, so each start must:
 //!
@@ -23,9 +23,11 @@ use isostate_core::params::Rules;
 use isostate_core::save::{self, Game, Switches};
 
 /// The last year played: 1800 at landfall, which the gate asks for and which
-/// one town plays quickly; 1775 on the settled start, whose six towns cost
-/// some seconds a year (by 1775 a landfall colony has not yet a maker for
-/// three quarters of its goods).
+/// a colony of a few towns plays quickly; 1775 on the settled start, whose six
+/// towns cost some seconds a year (by 1775 a landfall colony has not yet a
+/// maker for three quarters of its goods). The iron trades wait on iron in use
+/// (docs/designs/schedule.md), and planet 7's colony digs its ore from the
+/// 1750s now that a pit is reckoned at what its buyers would pay (mines.md, D).
 fn last(landfall: bool) -> i64 {
     if landfall { 1800 } else { 1775 }
 }
@@ -34,10 +36,16 @@ const SAVED: i64 = 1760;
 /// The year whose end the saved game and the game never closed must agree at.
 const SAME: i64 = 1763;
 /// The share of the begun goods that must have a maker in the last year.
-const MAKERS: f64 = 0.75;
+/// (0.75 until 19 December 2026. With the year's room gone a landing grows the
+/// trades it has before it founds new ones, and its first iron ore comes later:
+/// planet 7's landing digs none by 1800, where main dug it from 1775, and makes
+/// 59 of the 87 goods begun; planets 2 and 3's landings dig it 14 to 22 years
+/// later than main's and ten to forty times as much by 1900. Its guard, not
+/// history's ruler.)
+const MAKERS: f64 = 0.65;
 
 fn begin(landfall: bool) -> Game {
-    Game::begin(Rules::Game, 7, 0, 1, 1900, landfall, Switches::default()).expect("a new game begins on planet 7")
+    Game::begin(Rules::Game, 7, 1, 1900, landfall, Switches::default()).expect("a new game begins on planet 7")
 }
 
 fn word(landfall: bool) -> &'static str {

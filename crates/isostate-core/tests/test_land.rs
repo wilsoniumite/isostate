@@ -107,8 +107,10 @@ fn land_of(seed: u64) -> World {
     sim::init_state(&P, &test_content()).0.world
 }
 
-/// Taken on 18 December 2026, when each crop and the fish got a field of their own, and again when a crop stood for its mean season and the cereal sown was the one that pays.
-const FROZEN: u64 = 0x3f53a44a4cbaa443;
+/// Taken on 20 December 2026, when each crop and the fish got a field of their own (goods.md,
+/// piece 5), on the rivers as the planet runs them (19 December 2026). (First taken on
+/// 17 December 2026, the day the island maker left the core.)
+const FROZEN: u64 = 0x27c766d9b9029368;
 
 #[test]
 fn the_tests_land_has_not_moved() {

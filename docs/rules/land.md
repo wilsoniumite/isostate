@@ -6,7 +6,7 @@ The ground, water, climate and riches of the region a game is played on, cut fro
 
 **The planet** (crates/isostate-globe; `globeland/planet.rs`). `area` makes planet *n* for island *n* (`isostate_globe::make`, worn by `wear`), picks a region 240 by 168 km (`chosen`: as the game comes the area crossing the most climates, `flat::played`; or at the player's `lat`, `lon`, moved to the nearest place at least half land with some sea) and lays it flat on 84 by 120 cells of 2 km, nodes of 500 m. It is kept on disk (`cache_path`).
 
-**The ground and water** (`globeland::build`). The planet's sea is sea only where it reaches the map's edge; a closed pocket becomes a lake that spills or stands lower by its water balance (`Mended::of`). The coast's floor is laid as a wave-built shelf (`shelf`, `lake_shelf`). Then `landwater::draw_water` traces every stream as a line, wobbles and meanders it (`meander`, Howard and Knutson 1984), marks flood plain and marsh (`wet_ground`) and cuts the ground to the water. `to_the_edge` carries rivers to the map's edge; `to_the_sea` brings each river mouth down to sea level.
+**The ground and water** (`globeland::build`). The planet's sea is sea only where it reaches the map's edge; a closed pocket becomes a lake that spills or stands lower by its water balance (`Mended::of`). The coast's floor is laid as a wave-built shelf (`shelf`, `lake_shelf`). Then `landwater::draw_water` traces every stream as a line on the course the planet's water wore, smooths it and opens out any bend tighter than `bend_radius` (`meander`), marks flood plain and marsh (`wet_ground`) and cuts the ground to the water. `to_the_edge` carries rivers to the map's edge; `to_the_sea` brings each river mouth down to sea level.
 
 **Cells** (`landcells::make_world_in`). Half a cell dry is land; enclosed water is a lake cell (water to the economy) or an inlet (land). Tideways carry a river's flow to the sea, making `estuary`, `navigable` and `coast` cells. Terrain, grass and woods are read from each cell's year (`globeland::season`, `trees_grow`, `terrain`), and each crop's field from how well the year fits it (below, "Crops from the climate"); the fish from the water by each shore and bank ([fish.md](fish.md)); stone and clay from the rock; the grounds the mines dig (coal, iron, copper, the salts and the rest of `data/deposits.toml`'s grounds) are laid by matter's crust from the planet as the region is handed over (`isostate_matter::crust::region`, kept in the region's file), each node read at sixteen points of the worn planet as the globe reads its own riches, within a working's reach (300 m, a well's 2,000 m); each ground is a field a square (`World::ores`) and is kept node by node for prospecting (`prospect::Deposits`). The outer ring is wild frontier: woods only. First towns: `pick_sites` (fertile country, water, coast, estuary heads, confluences, lake outlets, gaps).
 
@@ -16,19 +16,11 @@ The ground, water, climate and riches of the region a game is played on, cut fro
 
 ### The island's settings
 
-`island.rs`: `--island` takes the globe's knobs (`isostate_globe::KNOBS`), `lat`, `lon`, `true_rivers`, and riches (`coal`, `ore`, `stone`, `clay`, `woods`), `people`, `towns`.
+`island.rs`: `--island` takes the globe's knobs (`isostate_globe::KNOBS`), `lat`, `lon`, and riches (`coal`, `ore`, `stone`, `clay`, `woods`), `people`, `towns`.
 
 ### The land market (land.rs)
 
-Land is rationed by its rent, as von Thünen's is. Once a year, at the sowing, each square goes to the sector that pays most for it, and each sector takes the land its planned make needs (`update_land_use`, `ration`).
-
-1. **What a square gives** (`sector_terms`). A sector whose card names the hands a square of its row (`hands`, matter's `hands_a_square`: the units a square of 400 hectares gives a month at the farmland a unit of the row takes with its folds, times the row's hours a unit) works a square by those hands, and its runs there are `A f D^(1 - alpha)`, at the square's field and the town's husbandry, tools and machines. Its A is set at that density, so a field gives what the row's hectares give: the farm 69.6 hands a square, the meadow 34.3, the pasture 104, the flax 51.7, the hemp 58.4, the cotton 35.7. A card that names none (the port's) works a square by the hands that pay best at the year's prices, no more than its town has.
-2. **What it can pay** (`Terms::rent`). A run's price at the town less its carting to market and its inputs, times the runs, less the bill for the work: `npr y - bill`.
-3. **What is asked** (`asks`). Each town's market area feeds its own buyers: a sector asks for the runs its town's buyers asked for last month, whether or not they got it (`State::requests`). The shelves are not counted, for a harvest is laid up once a year. A sector that digs asks for no surface (its workings are given theirs, [mines.md](mines.md)).
-4. **Who has which square** (`ration`, in each town's market area, `ration_towns`). Each sector's price a run is raised or lowered by `mu` until the squares where it pays most, `(npr + mu) y - bill`, give what is asked: the bids at those prices set where what is asked of the land equals its area. The squares a sector pays most for by the widest margin are its first; its last square is shared with the next bidder; what no sector pays more for than the wild's bid (`land_fixed_cost` × the town's wage) stays wild. A square that gives a sector under a hundredth of what its best square in the market gives is no field of its (`POOREST`), or a sector asked for more than its land can give would raise its price without end. Two sectors on a line of squares from a town give von Thünen's rings, the one dearer to cart nearest the town (`two_sectors_on_a_line_from_a_town_give_von_thunens_rings`). The rent a square pays and the map shows is what it earns at the year's prices, `npr y - bill` and never below nothing: `mu` says which squares a sector takes, and the market's prices, which move with what the fields bring in, pay for them.
-5. **The sowing.** A field is sown for a year: the land changes its use once a year, whole, and its hands go with it. A square a sector kept keeps its hands, as many more or fewer as its share changed; a square new to it is worked by as many a square as its land in the town had.
-
-Before anyone has asked for anything (the first allocation), each square goes to the sector that bids most for it. Clearing gives timber ([woods.md](woods.md)). Town ground pays at least what the plough would, the highest bid of the farm, the pasture and the wood on its square ([towns.md](towns.md)).
+Each year `sector_bids` prices the monthly rent each land sector could pay on each cell; `update_land_use` shares a cell by bid^(1/`land_theta`) against the wild's bid (`land_fixed_cost` × the town's wage) and moves the shares `land_adjust` of the way there. Clearing gives timber ([woods.md](woods.md)). Town ground: [towns.md](towns.md).
 
 ## Its numbers
 
@@ -39,7 +31,8 @@ Before anyone has asked for anything (the first allocation), each square goes to
 | `REGION_LAND`, `REGION_SEA` | 0.5, 0.02 | a placed region's least land, sea | by hand |
 | `river_flow`, `nav_flow`, `nav_slope` | 5, 12 m³/s, 0.0015 | river cell; boats | by hand |
 | `stream_flow` | 0.3 m³/s | least stream drawn | by hand |
-| `meander_steps`, `bend_radius`, `neck` | 260, 3, 2.5 widths | meanders | by hand |
+| `bend_radius` | 3 widths | the tightest bend | by hand |
+| `wander`, `meander_steps`, `neck` | 0; 260, 2.5 widths | the core's meanders (Howard and Knutson 1984), laid only in games saved before 19 December 2026 | by hand |
 | `river_width` | 11 √Q m | 2.5 × hydraulic geometry, to be seen | by hand |
 | `h_ref` | 1,500 m | 1 in `h` | by hand |
 | `MOUNTAIN_RELIEF_M`, `MOUNTAIN_SLOPE` | 260 m, 0.2 | mountains; also warmest month < 10 °C | by hand |
@@ -51,10 +44,7 @@ Before anyone has asked for anything (the first allocation), each square goes to
 | `COAL_SCALE`, `IRON_SCALE` | 2, 4; cut 0.18, 0.15 | grade to field: coal's for coal, iron's for every other ground (the only ore measured against the island) | by hand |
 | shelf | A 0.10 sand, 0.063 silt; 10 m closure | coast floor | Dean's profile |
 | `SITES_APART` | 17 cells | first towns apart | by hand |
-| `land_fixed_cost` | 0.15 of a month's wage | the wild's bid: the margin of cultivation | by hand |
-| a sector's `hands` | from its row's hectares | the hands a square, the density its A is set at | matter's rows (`hands_a_square`); the forest and the pits at the game's measured 1750 (hand.toml) |
-| `ROUNDS` | 60 | the land market's rounds a year; it settles in a few | by hand |
-| `POOREST` | 0.01 | the least a square gives a sector, against its market's best, to be its field | by hand |
+| `land_theta`, `land_adjust`, `land_fixed_cost` | 3, 0.2, 0.15 | land market | by hand |
 
 ## Crops from the climate
 
@@ -81,8 +71,7 @@ The farm's grain is the cereal that brings most (wheat, barley, oats, rye, maize
 - The region's size is World work in [ROADMAP.md](../ROADMAP.md): "regions half as long again" ([regions](../designs/regions.md)).
 - Every cereal yields as much grain as wheat where its year fits it as well: no source opened gave maize's, rice's or the millets' yields before 1900 beside wheat's. Rice's far heavier work an acre is not counted.
 - The potato, the crops of the table's other goods (sugar, tea, tobacco, the vine) and the orchards are not in the table.
-- Rivers are drawn 2.5 times too wide, and the core's meanders are laid on the planet's courses; [water-ground.md](../designs/water-ground.md).
-- A town's land feeds its own buyers: the market does not plan for what another town will buy of it, and the merchants carry what is over.
-- What is asked is one month's asking, December's: a good asked for by the season would be planned short or long.
-- The forest's density is the game's own measured 1750, not a row's: matter's "cut wood" counts the hectares felled, not those grown.
+- The crops share the ground by the logit above, so a crop's land does not follow what is asked of it: any crop with a bid holds some ground, and the farms' bushels an acre stand far under history's. What a square gives, and to whom, is the land's season: [supply.md](../designs/supply.md), piece 4.
+- Rivers are drawn 2.5 times too wide; [water-ground.md](../designs/water-ground.md). The core's meander code stays only for games saved before 19 December 2026, which keep their bends, and goes once their saves no longer open.
+- The land market's logit width and speed are picked by hand: ROADMAP "Prices that ration".
 - The tests' land is cut at today's cell size; when regions grow, it keeps its own size and needs no cutting again unless the cell does.

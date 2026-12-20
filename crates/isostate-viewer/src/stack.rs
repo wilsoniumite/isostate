@@ -132,7 +132,7 @@ const MARKET: Stack = Stack::PLAIN
     .with(Row::Labels, M::PRICE);
 
 /// The stacks ready made: today's ten views, in the order of their old chips, then the new.
-pub static READY: [Ready; 18] = [
+pub static READY: [Ready; 22] = [
     Ready { word: "rent", name: "Rent", stack: colour(M::RENT), range: None },
     Ready { word: "areas", name: "Market areas", stack: by_market(M::AREAS), range: None },
     Ready { word: "reach", name: "Reach", stack: colour(M::REACH), range: None },
@@ -154,6 +154,13 @@ pub static READY: [Ready; 18] = [
     // a good's trade as arcs from seller to buyer over its prices, and the works and pits
     Ready { word: "trade", name: "A good's trade", stack: Stack::PLAIN.on(Base::Faded).with(Row::Colour, M::PRICE).with(Row::Flows, M::TRADE), range: Some(Range::Year) },
     Ready { word: "works", name: "Works and pits", stack: Stack::PLAIN.on(Base::Faded).with(Row::Works, M::WORKS), range: None },
+    // the paths a good took, over its prices, with the towns that trade it
+    Ready { word: "routes", name: "A good's routes", stack: Stack::PLAIN.on(Base::Faded).with(Row::Colour, M::PRICE).with(Row::Flows, M::ROUTES).with(Row::Towns, M::PEOPLE), range: Some(Range::Year) },
+    // who moved from town to town, and who came by sea, with the towns by their people
+    Ready { word: "migration", name: "Migration", stack: Stack::PLAIN.on(Base::Faded).with(Row::Flows, M::MIGRATION).with(Row::Towns, M::PEOPLE), range: None },
+    // the reckoning: what a good costs each town to make or bring in, and its price over that
+    Ready { word: "cost", name: "Cost to make", stack: by_market(M::COST), range: None },
+    Ready { word: "gap", name: "Price over cost", stack: by_market(M::GAP), range: Some(Range::Year) },
 ];
 
 /// The ready stack a word names.

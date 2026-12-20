@@ -28,7 +28,7 @@
 //! turn (`Edit::at_turn`): a works built by hand (`BuildWorks`), paid for with
 //! money booked in the ledger, and a works closed by hand (`CloseWorks`).
 //! Given in the middle of a year such an edit is checked as the island stands
-//! (`check`), waits with the family's works and land, and is carried out in
+//! (`check`), waits, and is carried out in
 //! January after the books are closed. `works_offered` is the list the Works
 //! tool shows on a square, judged by the same function as the edit.
 
@@ -36,7 +36,7 @@ use isostate_globe::m;
 use serde::{Deserialize, Serialize};
 
 use crate::content::Content;
-use crate::families::{self, Group, SiteOption, SiteSums};
+use crate::trades::Trade;
 use crate::firms::{self, SiteEval};
 use crate::names;
 use crate::params::{self, AtStart, Params, Rule};
@@ -122,8 +122,8 @@ pub enum Edit {
     CloseUniversity { town: usize },
     // TOWN-FLOW-HAND (the hand on a town's making, docs/designs/sandbox.md at v0.6.0):
     /// A method (by `Content::method_name`) turned off in a town: no new works
-    /// of it may stand there, founded by the island, by a family, opened next
-    /// door as a sister or built by hand. The works of it standing keep it
+    /// of it may stand there, founded by the island, opened next door as a
+    /// sister or built by hand. The works of it standing keep it
     /// until they close. Carried out at once.
     Forbid { town: usize, method: String },
     /// A method turned off by hand in a town turned on again. At once.
@@ -226,8 +226,13 @@ pub fn find_pinned(st: &mut State, C: &Content, t: usize, year: i64, events: &mu
 /// The town a pin finds idea `t` of the tree in (`find_pinned`), which the
 /// island's timeline also finds it in when it is dragged to now
 /// (`island_ideas`): the town that handled most of the idea's goods last year,
-/// against their thresholds. It only reads.
+/// against their thresholds; under `tree.causes` the town the schedule would
+/// find it in (`tech::finding_town`). It only reads.
 pub fn pinned_town(st: &State, C: &Content, t: usize) -> Option<usize> {
+    if C.causes {
+        let act: Vec<usize> = (0..st.T_max).filter(|&i| st.town_active[i]).collect();
+        return (!act.is_empty()).then(|| crate::tech::finding_town(st, C, t, &act));
+    }
     let req: Vec<usize> = (0..C.G).filter(|&g| st.disc_X0[(t, g)] > 0.0).collect();
     let mut best: Option<(f64, usize)> = None;
     for i in (0..st.T_max).filter(|&i| st.town_active[i]) {
@@ -647,7 +652,7 @@ pub fn fixed_at_start(name: &str) -> bool {
 /// then `Params::check`, and the refusals of section 2.7 of the design.
 fn rule_set(params: &Params, name: &str, value: &serde_json::Value) -> Result<Params, String> {
     if fixed_at_start(name) {
-        return Err(format!("the rule {name} sizes the island or is read only as a run begins, and cannot be changed in the middle of one"));
+        return Err(format!("the rule {name} sizes the region or is read only as a run begins, and cannot be changed in the middle of one"));
     }
     if value.is_object() {
         return Err(format!("{name} cannot be set to {value}: set a rule's numbers one at a time"));
@@ -723,7 +728,7 @@ fn found_town(sim: &mut Sim, cell: usize) -> Result<(String, String, Option<usiz
 
 // ---------------------------------------------------------------- names (Lexi 22 and 25)
 
-/// The longest name a town or a family may be given, in characters.
+/// The longest name a town may be given, in characters.
 pub const NAME_LONGEST: usize = 32;
 
 /// A name as typed, trimmed and checked: letters (of any alphabet), spaces,
@@ -831,13 +836,13 @@ fn square_at(st: &State, cell: usize) -> String {
 }
 
 /// The town whose district a works built by hand on `cell` would trade in,
-/// or the square's own sentence saying why no works can stand there, as the
-/// families judge a square (`families::buildable`).
+/// or the square's own sentence saying why no works can stand there
+/// (`firms::buildable`).
 fn hand_square(st: &State, cell: usize) -> Result<usize, String> {
     if cell >= st.N {
         return Err(format!("there is no square {cell} in the region, which has {}", st.N));
     }
-    families::buildable(st, cell).map_err(|why| format!("no works can stand on the square at {}: {}", square_at(st, cell), why.replacen("the cell", "it", 1)))
+    firms::buildable(st, cell).map_err(|why| format!("no works can stand on the square at {}: {}", square_at(st, cell), why.replacen("the cell", "it", 1)))
 }
 
 /// A works as the hand would build it: its capacity, its site's sums and
@@ -856,10 +861,9 @@ struct HandWorks {
 ///
 /// Its size is what the island's own entrants build in that town under the
 /// works rule (`works::entry_K`), so that the room on the square and the depth
-/// of the market are judged as for any works. Its cost is what a family pays
-/// (`families::found_at`): the site's sums on the one square
-/// (`firms::evaluate_sites`), the plant and any machines at the town's
-/// capital-goods prices, plus 15 per cent, with no family's bonus.
+/// of the market are judged as for any works. Its cost is the site's sums on
+/// the one square (`firms::evaluate_sites`), the plant and any machines at the
+/// town's capital-goods prices, plus 15 per cent.
 fn hand_works(sim: &Sim, m: usize, cell: usize, i: usize) -> (Option<HandWorks>, Result<(), String>) {
     let (st, C, P) = (&sim.st, &sim.content, &sim.params);
     if !(st.know[(i, m)] > 0.02) {
@@ -868,11 +872,11 @@ fn hand_works(sim: &Sim, m: usize, cell: usize, i: usize) -> (Option<HandWorks>,
     let K = works::entry_K(st, C, P, i, m);
     // TOWN-FLOW-HAND: a method turned off here by hand is refused, as it is to the island's own entrants
     if forbidden(st, i, m) {
-        let ev = firms::evaluate_sites(st, C, P, i, m, &[cell], K, families::prices(st), families::wages(st));
+        let ev = firms::evaluate_sites(st, C, P, i, m, &[cell], K, firms::site_prices(st), firms::site_wages(st));
         let cost = ev.cap_cost * 1.15;
         return (Some(HandWorks { K, ev, cost }), Err(forbidden_words(st, C, i, m)));
     }
-    let ev = firms::evaluate_sites(st, C, P, i, m, &[cell], K, families::prices(st), families::wages(st));
+    let ev = firms::evaluate_sites(st, C, P, i, m, &[cell], K, firms::site_prices(st), firms::site_wages(st));
     let cost = ev.cap_cost * 1.15;
     let allowed = if st.F_count >= st.f_alive.len() {
         Err(format!("the works' table is full: all {} of its places are taken", fmt_thousands(st.f_alive.len() as i64)))
@@ -896,11 +900,90 @@ fn build_plan(sim: &Sim, method: &str, cell: usize) -> Result<(usize, usize, Han
     Ok((m, i, works.expect("a works that may be built is of a method known in the town")))
 }
 
-/// The sums of a works by hand, laid out as the land agent's list lays out a
-/// family's (`families::site_options`), with no bonus.
+/// The sums behind building one method on one square, per unit of output
+/// unless stated: the same numbers `firms::evaluate_sites` gives entry.
+#[derive(Clone, Debug, Serialize)]
+pub struct SiteSums {
+    /// The town whose market the works would trade in (the cell's catchment).
+    pub town: usize,
+    /// Capacity it would be built with.
+    pub K: f64,
+    /// What the output fetches at the works' gate: the town price less carting.
+    pub gate_price: f64,
+    /// Inputs: (good, units per unit of output, delivered price).
+    pub inputs: Vec<(usize, f64, f64)>,
+    pub input_cost: f64,
+    /// Heat per unit and the price of a unit of heat from the cheapest fuel mix.
+    pub heat: f64,
+    pub heat_price: f64,
+    pub heat_cost: f64,
+    /// Worker-months per unit and the town wage.
+    pub labor: f64,
+    pub wage: f64,
+    pub labor_cost: f64,
+    /// Gate price less input, heat and labor cost.
+    pub margin: f64,
+    /// Rent bid to take the cell from its current use, per month.
+    pub rent_bid: f64,
+    /// What founding it costs: the capacity at capital-goods prices, plus 15 per cent.
+    pub capital_cost: f64,
+    /// Expected yearly return on the capacity's cost (what entry compares with the
+    /// hurdle rate): a snapshot at last year's prices and 85 per cent utilisation.
+    pub expected_return: f64,
+    /// Agglomeration multiplier from works of the same kind nearby.
+    pub agglo: f64,
+    /// What the works would make in a month at 85 per cent of capacity.
+    pub output: f64,
+    /// What the town's buyers asked for of that good last month, got or not.
+    pub town_demand: f64,
+    /// What the town made of it last year, per month.
+    pub town_output: f64,
+    /// The new works' output over the town's demand: above a few tenths the works
+    /// would flood its market and its price.
+    pub market_share: f64,
+    /// The town's mean price of the good last year over its base price: far above
+    /// 1 the good is scarce, and the price will not last once someone makes it.
+    pub price_ratio: f64,
+}
+
+/// One method on one square, as the Works tool offers it.
+#[derive(Clone, Debug, Serialize)]
+pub struct SiteOption {
+    pub method: usize,
+    pub name: String,
+    pub label: String,
+    pub group: Option<Trade>,
+    pub sums: Result<SiteSums, String>,
+    /// Whether a `BuildWorks` would build it, or why not.
+    pub allowed: Result<(), String>,
+}
+
+/// How deep the market for method m's output is in town i, for a works of
+/// capacity K: (output a month, town demand a month, town output a month,
+/// market share, price ratio). The price ratio is the good's price over its base
+/// price, relative to the same ratio for the town's typical good (the median over
+/// the goods every run has from the start, `Begins::Start`), so a general rise in prices
+/// does not count as scarcity.
+pub fn market_depth(st: &State, C: &Content, i: usize, m: usize, K: f64) -> (f64, f64, f64, f64, f64) {
+    let g = C.method_out[m];
+    let output = 0.85 * K;
+    let demand = if st.requests.rows > 0 { st.requests[(i, g)] } else { 0.0 };
+    let made = if st.town_prod_year.rows > 0 { st.town_prod_year[(i, g)] / 12.0 } else { 0.0 };
+    let share = (output / demand.max(1e-9)).min(1e6);
+    let p = firms::site_prices(st);
+    // the typical good is the median of the goods every run has from the start, those
+    // with no `begins` (docs/rules/tree.md): a good that begins later, at its anchor or
+    // its ceiling before anybody makes it, would move the median by its place alone
+    let mut ratios: Vec<f64> = (0..C.G).filter(|&x| C.good_begins[x] == crate::content::Begins::Start).map(|x| p[(i, x)] / C.base_price[x]).collect();
+    ratios.sort_by(|a, b| a.total_cmp(b));
+    let typical = ratios[ratios.len() / 2].max(1e-9);
+    (output, demand, made, share, p[(i, g)] / C.base_price[g] / typical)
+}
+
+/// The sums of a works by hand, as the Works tool lists them.
 fn hand_sums(sim: &Sim, m: usize, i: usize, w: &HandWorks) -> SiteSums {
     let (st, C, ev) = (&sim.st, &sim.content, &w.ev);
-    let (output, town_demand, town_output, market_share, price_ratio) = families::market_depth(st, C, i, m, w.K);
+    let (output, town_demand, town_output, market_share, price_ratio) = market_depth(st, C, i, m, w.K);
     SiteSums {
         town: i,
         K: w.K,
@@ -911,13 +994,12 @@ fn hand_sums(sim: &Sim, m: usize, i: usize, w: &HandWorks) -> SiteSums {
         heat_price: ev.hunit[0],
         heat_cost: ev.heat_cost[0],
         labor: ev.l[0],
-        wage: families::wages(st)[i],
+        wage: firms::site_wages(st)[i],
         labor_cost: ev.labor_cost[0],
         margin: ev.margin[0],
         rent_bid: ev.rent_bid[0],
         capital_cost: w.cost,
         expected_return: ev.roi[0],
-        bonus: 0.0,
         agglo: ev.agglo[0],
         output,
         town_demand,
@@ -943,26 +1025,25 @@ pub fn works_offered(sim: &Sim, cell: usize) -> Result<Vec<SiteOption>, String> 
                 // (only a method the town does not know has none, and it is refused)
                 None => Err(allowed.clone().err().unwrap_or_default()),
             };
-            SiteOption { method: m, name: C.method_name[m].clone(), label: C.method_label[m].clone(), group: Group::of_method(C, m), sums, allowed }
+            SiteOption { method: m, name: C.method_name[m].clone(), label: C.method_label[m].clone(), group: Trade::of_method(C, m), sums, allowed }
         })
         .collect())
 }
 
-/// A works by hand is named as a family's would be, with the town's name
-/// where the family's surname goes ("Melbourne Brickworks"), and numbered on
-/// from the works of that very name: no draw.
+/// A works by hand is named after its town ("Melbourne Brickworks"), and
+/// numbered on from the works of that very name: no draw.
 fn hand_works_name(st: &State, C: &Content, m: usize, i: usize) -> String {
     let town = &st.town_name[i];
-    let base = names::family_firm_name(&C.method_name[m], town, town);
+    let base = names::one_name_works(&C.method_name[m], town, town);
     match names::works_of_name(&st.f_name, &base) {
         0 => base,
         n => format!("{base} No. {}", n + 1),
     }
 }
 
-/// A works built by hand at the turn: `create_firm` with its cost as its cash
-/// (as a family's works has), the cost booked as money made by hand, its
-/// reason kept with kind "hand". No family owns it; it is held
+/// A works built by hand at the turn: `create_firm` with its cost as its cash,
+/// the cost booked as money made by hand, its reason kept with kind "hand".
+/// It is held
 /// (docs/rules/owners.md) as a works the town's savers found that day is held, by the town's pool ratio (`owners::shares` sets it so). The
 /// title, text and town of the news, and the new works' slot.
 fn build_works(sim: &mut Sim, method: &str, cell: usize) -> Result<((String, String, Option<usize>), usize), String> {
@@ -985,7 +1066,7 @@ fn build_works(sim: &mut Sim, method: &str, cell: usize) -> Result<((String, Str
     let s = crate::owners::peek(st, P, fid);
     let held = format!("{place}'s landlords and households, {} and {}, as they would hold a works they had founded that day", fmt_pct(s[crate::owners::LANDLORDS], 0), fmt_pct(s[crate::owners::HOUSEHOLDS], 0));
     let text = format!(
-        "{} was built by hand, sized as the town's own new works are, to make up to {} {good} a month, and expecting to return {} a year at last year's prices. It cost {}, paid with money made by hand and booked as such; the works holds it as cash and buys its plant with it. No family owns it: it is held by {held}.",
+        "{} was built by hand, sized as the town's own new works are, to make up to {} {good} a month, and expecting to return {} a year at last year's prices. It cost {}, paid with money made by hand and booked as such; the works holds it as cash and buys its plant with it. It is held by {held}.",
         st.f_name[fid],
         fmt_thousands_f0(w.K),
         fmt_pct(w.ev.roi[0], 0),
@@ -1019,7 +1100,6 @@ fn close_works(sim: &mut Sim, works: usize) -> Result<(String, String, Option<us
     let Sim { st, content: C, params: P, .. } = sim;
     let (i, cash, cell, born) = (st.f_town[works], st.f_cash[works], st.f_cell[works], st.f_born[works]);
     let name = st.f_name[works].clone();
-    let owner = families::owner_of_firm(st, works);
     let shares = crate::owners::peek(st, P, works);
     firms::close_firm(st, C, P, works, year);
     sim::after_transport(st, C, P);
@@ -1027,18 +1107,13 @@ fn close_works(sim: &mut Sim, works: usize) -> Result<(String, String, Option<us
     let went = if cash < 0.0 {
         format!("its debt of {} fell on {place}'s merchants, as a creditor's loss", fmt_thousands_f0(-cash))
     } else {
-        match owner {
-            Some(k) => format!("its cash of {} went to the {} family", fmt_thousands_f0(cash), st.families[k].surname),
-            None => {
-                let lords = crate::owners::lords_part(&shares, cash);
-                format!(
-                    "its cash of {} went to {place}'s landlords ({}) and households ({}) by their shares",
-                    fmt_thousands_f0(cash),
-                    fmt_thousands_f0(lords),
-                    fmt_thousands_f0(cash - lords)
-                )
-            }
-        }
+        let lords = crate::owners::lords_part(&shares, cash);
+        format!(
+            "its cash of {} went to {place}'s landlords ({}) and households ({}) by their shares",
+            fmt_thousands_f0(cash),
+            fmt_thousands_f0(lords),
+            fmt_thousands_f0(cash - lords)
+        )
     };
     let what = C.method_label[st.method(works)].to_lowercase();
     let title = format!("By hand: {name} ({what}) at {}, in {place}'s district, closed; {went}", square_at(st, cell));
@@ -1123,7 +1198,7 @@ pub fn run_with(P: &Params, content: Content, edits: &[Dated]) -> Result<RunResu
 // A method turned off is kept in the ledger (`Ledger::forbidden`), and the
 // rules that found works ask `forbidden` before they weigh a method in a town:
 // the island's entrants (`firms::entry`), a works opening a sister next door
-// (`firms::spawn_sister`), the families (`families`), and the hand
+// (`firms::spawn_sister`), and the hand
 // (`hand_works`). The list is empty in every run with no such edit, so those
 // rules are the port's and the game's to the bit. A works keeps the method it
 // was built with all its life, so a method turned off stops new works of it;
@@ -1178,7 +1253,7 @@ fn method_here(sim: &mut Sim, t: usize, method: &str, off: bool) -> Result<((Str
         st.by_hand.forbidden.push((t, m));
         let title = format!("By hand: {label} turned off in {place}");
         let text = format!(
-            "{label} {was} turned off in {place} by hand: no new works of it may stand there, whether the town's savers would found it, a family, or the hand itself, nor may a works of it open another next door. {}",
+            "{label} {was} turned off in {place} by hand: no new works of it may stand there, whether the town's savers would found it or the hand itself, nor may a works of it open another next door. {}",
             match standing {
                 0 => "None of it stands there now.".to_string(),
                 1 => "The one works of it standing keeps the way it was built with until it closes.".to_string(),
@@ -1192,7 +1267,7 @@ fn method_here(sim: &mut Sim, t: usize, method: &str, off: bool) -> Result<((Str
         };
         st.by_hand.forbidden.remove(k);
         let title = format!("By hand: {label} turned on again in {place}");
-        let text = format!("{label} {was} turned on again in {place} by hand: new works of it may stand there again, as the region and its families judge them.");
+        let text = format!("{label} {was} turned on again in {place} by hand: new works of it may stand there again, as the region judges them.");
         Ok(((title, text, Some(t)), m))
     }
 }
@@ -1279,7 +1354,7 @@ pub fn best_build(sim: &Sim, t: usize, g: usize) -> Result<Offer, String> {
     let place = &st.town_name[t];
     let mut why: Vec<String> = Vec::new();
     let mut best: Option<Offer> = None;
-    let district: Vec<usize> = (0..st.N).filter(|&c| st.catch[c] == t as i64 && families::buildable(st, c).is_ok()).collect();
+    let district: Vec<usize> = (0..st.N).filter(|&c| st.catch[c] == t as i64 && firms::buildable(st, c).is_ok()).collect();
     for m in (0..C.M).filter(|&m| C.method_makes(m, g)) {
         if !(st.know[(t, m)] > 0.02) {
             why.push(format!("{} {} not known in {place} yet", C.method_label[m], C.agree(m, "is", "are")));
@@ -1295,7 +1370,7 @@ pub fn best_build(sim: &Sim, t: usize, g: usize) -> Result<Offer, String> {
             why.push(format!("no square of {place}'s district has room for {}", C.method_label[m].to_lowercase()));
             continue;
         }
-        let ev = firms::evaluate_sites(st, C, P, t, m, &cells, K, families::prices(st), families::wages(st));
+        let ev = firms::evaluate_sites(st, C, P, t, m, &cells, K, firms::site_prices(st), firms::site_wages(st));
         let cell = cells[crate::util::argmax(&ev.roi)];
         // the edit's own judgement on that square
         match build_plan(sim, &C.method_name[m], cell) {

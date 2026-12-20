@@ -55,14 +55,28 @@ fn req(keys: &[&str]) -> Req {
 /// the equivalent of 250 bushels of wheat per year", and for most tasks the labour followed total output rather than
 /// the acreage. At 300 days of 10 hours (the same chapter, p. 1) and 27.2 kg a bushel that is 441 hours a tonne
 /// of wheat-equivalent, all of a farm's work. The field's work here (120 hours a hectare and 30 a tonne at 1.5 t)
-/// and the horses' draught folded in come to 176 hours a tonne at the compile, of the row's units of 0.974 kg; 245 more a tonne of them make 441 a tonne of grain. Read as the
+/// and the horses' draught folded in come to 176 hours a tonne at the compile, of the row's units of 0.974 kg; 245
+/// more a tonne of them made 1850's 441 a tonne of grain (8.01 hours a unit of 18.1 kg). Read as the
 /// cereal's own hours, it takes the farm's average over all it grows (its cattle and sheep among them) as the
 /// cereal's: an estimate. The pasture's and the herd's rows count their own hours as well, so the cattle's share
-/// of it is counted twice (a want: the share is not known here). And it is 1850's figure, where 1750's farms
-/// probably took more hours a tonne (not read: an estimate). The sickle's row carries it whole; a method with machines carries it in the same proportion as its
+/// of it is counted twice (a want: the share is not known here).
+///
+/// The row is 1750's, so its hours are 1750's (19 December 2026). Output a day of farm work, 1850 against 1750:
+/// 1.81 against 1.50 (R. C. Allen, "English and Welsh agriculture, 1300-1850: output, inputs, and income", working
+/// paper, Nuffield College, January 2005, Table 15, "output/day"; read). So a tonne took 1.81 / 1.50 = 1.21 times
+/// 1850's hours: 9.66 hours a unit, and 330 here makes 9.68. The sources read disagree on the size of the rise:
+/// Clark's own series gives 1.10 (G. Clark, "The agricultural revolution and the industrial revolution: England,
+/// 1500-1912", working paper, UC Davis, June 2002, Table 5, real output a male farm worker 88.5 in 1750-9 and 97.2
+/// in 1850-9; read), Allen's output a farm family 1.25 (Table 15; read), and Apostolides, Broadberry, Campbell,
+/// Overton and van Leeuwen (2008) about 1.65 (0.37 and 0.63 per cent a year a worker, 1750-99 and 1800-49, as
+/// Wikipedia's "British Agricultural Revolution" quotes them; not opened). Allen 1994's "almost three times" from
+/// 1700 (as Crafts and Harley 2002 quote it) is his earlier estimate, which his 2005 tables replace. Allen's
+/// output a day is taken because matter counts hours, and it lies between the others (a choice: RULES.md). What
+/// raised it to 1850 is the game's to make: improved husbandry and farm machinery as they are found and taken up
+/// (`econ::sector_tfp`, `machines.rs`). The sickle's row carries it whole; a method with machines carries it in the same proportion as its
 /// own hours a tonne stand to the sickle's (`year_h_t`), since the thresher does the flail's work and the
 /// tractor the cart's.
-pub const WHEAT_YEAR_H_T: f64 = 245.0;
+pub const WHEAT_YEAR_H_T: f64 = 330.0;
 
 /// The year's work a tonne of wheat by a method that takes `h_t` hours a tonne in the field, where the plough
 /// and sickle take `sickle_h_t`: WHEAT_YEAR_H_T in the same proportion. The work that follows the crop

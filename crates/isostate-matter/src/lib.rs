@@ -44,6 +44,7 @@ pub mod labour;
 // the compile: matter writes today's goods, sectors and methods as a world the game plays (docs/worlds/matter.md at v0.6.0)
 pub mod compile;
 pub mod export;
+pub mod hand_way;
 pub mod catalogue;
 pub mod soap;
 

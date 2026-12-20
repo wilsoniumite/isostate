@@ -11,7 +11,6 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use crate::content::Content;
 use crate::econ::{firm_coefficients, heat_mix};
-use crate::families;
 use crate::mat::Mat;
 use crate::names::{self, firm_name};
 use crate::ndimage::{self, Mode};
@@ -168,16 +167,8 @@ pub struct SiteEval {
 }
 
 /// Return ROI and the accounting behind it for method m on candidate cells.
-pub fn evaluate_sites(st: &State, C: &Content, P: &Params, i: usize, m: usize, cells: &[usize], K: f64, pbar: &Mat, wbar: &[f64]) -> SiteEval {
-    evaluate_branch_sites(st, C, P, i, m, cells, K, pbar, wbar, 0.0)
-}
-
-/// With fixed materials a branch saves hands and heat before the machines
-/// are sized, as in the month. That keeps the recipe intact even when the
-/// machines take some of the same good. On other methods the family still
-/// applies its bonus to the finished sums in its own order.
 #[allow(clippy::too_many_arguments)]
-pub(crate) fn evaluate_branch_sites(st: &State, C: &Content, P: &Params, i: usize, m: usize, cells: &[usize], K: f64, pbar: &Mat, wbar: &[f64], bonus: f64) -> SiteEval {
+pub fn evaluate_sites(st: &State, C: &Content, P: &Params, i: usize, m: usize, cells: &[usize], K: f64, pbar: &Mat, wbar: &[f64]) -> SiteEval {
     let G = C.G;
     let A = st.method_A[m];
     let k = st.know[(i, m)];
@@ -188,15 +179,8 @@ pub(crate) fn evaluate_branch_sites(st: &State, C: &Content, P: &Params, i: usiz
     if let Some(s) = crate::city::scale(st, i) {
         prod.iter_mut().for_each(|p| *p *= s);
     }
-    let (mut a, mut h, mut l) = firm_coefficients(C, &vec![m; n], &vec![K; n], &prod);
+    let (mut a, h, mut l) = firm_coefficients(C, &vec![m; n], &vec![K; n], &prod);
     works::walk_to_work(st, P, cells, &mut l); // works: hands walk out from the town
-    if bonus > 0.0 && C.m_fixed_inputs[m] {
-        let e = 1.0 - bonus;
-        for j in 0..n {
-            h[j] *= e;
-            l[j] *= e;
-        }
-    }
     // tasks (docs/rules/tasks.md): a works built here has the town's machines:
     // fewer hands a unit and their minders, their run goods among its inputs,
     // and their plant in what its capacity costs (at the sites' mean hands)
@@ -212,10 +196,13 @@ pub(crate) fn evaluate_branch_sites(st: &State, C: &Content, P: &Params, i: usiz
             }
         }
     }
+    // reckoning, piece 2: what it buys and sells is read on the price's path,
+    // what its plant costs at the market's today
+    let flow = crate::plans::path_row(st, P, i, pbar);
     let mut pin = Mat::zeros(n, G);
     for (j, &c) in cells.iter().enumerate() {
         for g in 0..G {
-            pin[(j, g)] = (pbar[(i, g)] + st.delta[(g, c)]).max(0.25 * pbar[(i, g)]);
+            pin[(j, g)] = (flow[g] + st.delta[(g, c)]).max(0.25 * flow[g]);
         }
     }
     let fuels = &C.fuel_goods;
@@ -230,9 +217,9 @@ pub(crate) fn evaluate_branch_sites(st: &State, C: &Content, P: &Params, i: usiz
     // a run's revenue on each cell: each output's price less its carriage to market
     let outs = &C.method_outputs[m];
     // (joint, docs/rules/joint.md: at the merchants' take of each, as the town's land has it)
-    let mut pout: Vec<f64> = cells.iter().map(|&c| crate::joint::revenue(st, outs, i, |g| pbar[(i, g)] - crate::carriage::freight_at(st, P, i) * C.weight[g] * st.dcatch[c])).collect();
+    let mut pout: Vec<f64> = cells.iter().map(|&c| crate::joint::revenue(st, outs, i, |g| flow[g] - crate::carriage::freight_at(st, P, i) * C.weight[g] * st.dcatch[c])).collect();
     // works: the merchant's spread comes off the revenue at the price, as it will off the works'
-    let spread = works::entry_spread(P, crate::joint::revenue(st, outs, i, |g| pbar[(i, g)]));
+    let spread = works::entry_spread(P, crate::joint::revenue(st, outs, i, |g| flow[g]));
     if spread != 0.0 {
         pout.iter_mut().for_each(|p| *p -= spread);
     }
@@ -253,7 +240,7 @@ pub(crate) fn evaluate_branch_sites(st: &State, C: &Content, P: &Params, i: usiz
 /// The yearly return entry expects from a site: twelve months of output at 85 per
 /// cent of capacity times the unit margin, less the rent bid, over the capacity's cost.
 pub fn site_roi(K: f64, margin: f64, rent_bid: f64, cap_cost: f64) -> f64 {
-    12.0 * (K * 0.85 * margin - rent_bid) / cap_cost.max(1e-9)
+    12.0 * (K * crate::plans::SITE_USE * margin - rent_bid) / cap_cost.max(1e-9)
 }
 
 /// A cell a new works may stand on: not nine tenths built over, and neither
@@ -362,10 +349,6 @@ pub(crate) fn size_register(st: &mut State, n: usize) {
     ] {
         v.resize(n, 0.);
     }
-    if !st.f_owner.is_empty() {
-        st.f_owner.resize(n, -1);
-        st.f_paid.resize(n, 0.);
-    }
     if !st.works_lease.is_empty() {
         st.works_lease.resize(n, 0.);
     }
@@ -405,7 +388,7 @@ pub fn create_firm(
         return None;
     }
     st.F_count += 1;
-    // The family, sandbox and private investors check for room before
+    // The sandbox and private investors check for room before
     // drawing funds. Make space before any of them sees a full register.
     if P.F_max == 0 && st.F_count == st.f_alive.len() {
         size_register(st, st.F_count * 2);
@@ -479,52 +462,71 @@ pub fn reason_record(st: &State, i: usize, m: usize, cell: usize, ev: &SiteEval,
     }
 }
 
+/// What a town's savers offer to its works: the owners' offer alone. The hands,
+/// who live on their wages, put nothing into the works (docs/rules/owners.md),
+/// until saving comes with the rate (docs/designs/incomes.md, piece 4).
 pub fn town_pool(st: &State, P: &Params, i: usize) -> f64 {
-    P.invest_frac_hh * st.hh_cash[i].max(0.0) + P.invest_frac_lord * st.lord_cash[i].max(0.0)
+    P.invest_frac_lord * st.lord_cash[i].max(0.0)
 }
 
-/// Money for an existing firm: from the family that owns it (`families`), or else
-/// from its town's savers (`draw_pool_parts`), whose shares of the works move
-/// with what each of them paid (docs/rules/owners.md).
+/// Money for an existing firm: from its town's savers (`draw_pool_parts`),
+/// whose shares of the works move with what each of them paid
+/// (docs/rules/owners.md).
 pub fn back_firm(st: &mut State, C: &Content, P: &Params, fid: usize, amount: f64) -> f64 {
-    match families::owner_of_firm(st, fid) {
-        Some(k) => families::draw_cash(st, k, amount),
-        None => {
-            let (got, paid) = draw_pool_parts(st, P, st.f_town[fid], amount);
-            crate::owners::paid_in(st, C, P, fid, paid);
-            got
-        }
-    }
+    let (got, paid) = draw_pool_parts(st, P, st.f_town[fid], amount);
+    crate::owners::paid_in(st, C, P, fid, paid);
+    got
 }
 
-/// Take funding from a town's households and landlords in proportion to what they offered.
-pub fn draw_pool(st: &mut State, P: &Params, i: usize, amount: f64) -> f64 {
-    let hh = P.invest_frac_hh * st.hh_cash[i].max(0.0);
-    let lo = P.invest_frac_lord * st.lord_cash[i].max(0.0);
-    let tot = hh + lo;
-    if tot <= 0.0 {
-        return 0.0;
+/// The prices a site is judged at: last year's means, or today's before
+/// there are any.
+pub(crate) fn site_prices(st: &State) -> &Mat {
+    if st.pbar.rows > 0 { &st.pbar } else { &st.price }
+}
+
+/// The wages a site is judged at: last year's means, or today's before there
+/// are any.
+pub(crate) fn site_wages(st: &State) -> &[f64] {
+    if st.wbar.is_empty() { &st.wage } else { &st.wbar }
+}
+
+/// Why nothing can be built on a cell, if so; otherwise its town.
+pub(crate) fn buildable(st: &State, cell: usize) -> Result<usize, String> {
+    if cell >= st.N {
+        return Err(format!("cell {cell} is off the map"));
     }
-    let amount = amount.min(tot);
-    st.hh_cash[i] -= amount * hh / tot;
-    st.lord_cash[i] -= amount * lo / tot;
-    amount
+    if !st.world.land[cell] {
+        return Err("the cell is sea".to_string());
+    }
+    let t = st.catch[cell];
+    if t < 0 {
+        return Err("the cell is out of every town's reach".to_string());
+    }
+    if st.land_use[cell] == st.uses.derelict {
+        return Err("the cell is derelict ground".to_string());
+    }
+    if st.cell_K_share[cell] >= 0.9 {
+        return Err("the cell is already built up".to_string());
+    }
+    Ok(t as usize)
+}
+
+/// Take funding from a town's pool (`town_pool`), as far as it goes.
+pub fn draw_pool(st: &mut State, P: &Params, i: usize, amount: f64) -> f64 {
+    draw_pool_parts(st, P, i, amount).0
 }
 
 /// `draw_pool`, saying also how much came from each purse: the households',
 /// the landlords', the savers' fund's and the public's (owners, docs/rules/owners.md).
+/// The households' part is nothing: the pool is the owners' (`town_pool`).
 pub fn draw_pool_parts(st: &mut State, P: &Params, i: usize, amount: f64) -> (f64, [f64; 4]) {
-    let hh = P.invest_frac_hh * st.hh_cash[i].max(0.0);
-    let lo = P.invest_frac_lord * st.lord_cash[i].max(0.0);
-    let tot = hh + lo;
+    let tot = town_pool(st, P, i);
     if tot <= 0.0 {
         return (0.0, [0.0; 4]);
     }
     let amount = amount.min(tot);
-    let (from_hh, from_lords) = (amount * hh / tot, amount * lo / tot);
-    st.hh_cash[i] -= from_hh;
-    st.lord_cash[i] -= from_lords;
-    (amount, [from_hh, from_lords, 0.0, 0.0])
+    st.lord_cash[i] -= amount;
+    (amount, [0.0, amount, 0.0, 0.0])
 }
 
 /// A town's case for a new works of one method: its best site's return, the
@@ -673,7 +675,7 @@ pub(crate) fn proposals_full(st: &State, C: &Content, P: &Params, rng: &mut Rng,
             }
             let ev = evaluate_sites(st, C, P, i, m, &cells, K, pbar, wbar);
             let j = argmax(&ev.roi);
-            let need = P.hurdle * if n_tm[(i, m)] < cap_n { 1.0 } else { 3.0 };
+            let need = crate::plans::hurdle(P, crate::plans::SITE_USE, if n_tm[(i, m)] < cap_n { 1.0 } else { 3.0 });
             if ev.roi[j] > need {
                 proposals.push(Proposal { roi: ev.roi[j], i, m, cells, ev, j, at: j, K });
             }
@@ -716,8 +718,10 @@ fn review_these(st: &mut State, C: &Content, P: &Params, rng: &mut Rng, year: i6
         let machines = machines_a_unit(st, C, P, fid, pbar);
         let unit_cap_all = if machines > 0.0 { unit_cap + machines } else { unit_cap };
         let capval = K.max(1e-9) * unit_cap_all;
-        // by month: its own months' profit as a year's (the year's books while off)
-        let roi = crate::by_month::year_profit(st, fid) / capval.max(1e-9);
+        // by month: its own months' profit as a year's (the year's books while off),
+        // and what its year's make would have earned more or less with its goods
+        // read on the price's path (reckoning, piece 2)
+        let roi = (crate::by_month::year_profit(st, fid) + crate::by_month::year_out(st, fid) * path_gain(st, C, P, fid, pbar)) / capval.max(1e-9);
         let u = st.f_u[fid];
         // (works, L: a counted works' shops at work, whatever its new shops still build)
         let building = works::building(P, K, works::own_order(st, fid));
@@ -757,9 +761,14 @@ fn review_these(st: &mut State, C: &Content, P: &Params, rng: &mut Rng, year: i6
         if u < 0.25 && !building && K > 0.0 {
             st.f_K[fid] *= 0.85;
         }
-        if roi > P.hurdle && u > 0.65 && !building && K > 0.0 {
+        if u > 0.65 && !building && K > 0.0 {
+            crate::plans::note(st, C, P, crate::plans::Kind::Growth, year, i, m, roi, pbar);
+        }
+        // (its books are at the use it ran at, so the rate and its wear whole)
+        let need = crate::plans::hurdle(P, 1.0, 1.0);
+        if roi > need && u > 0.65 && !building && K > 0.0 {
             // works: no more than the year's room in this town and trade allows
-            let dK = works::growth_allowed(st, C, P, fid, K * 0.5f64.min(0.2 * roi / P.hurdle));
+            let dK = works::growth_allowed(st, C, P, fid, K * 0.5f64.min(0.2 * roi / need));
             if dK <= 0.0 {
                 // works: the room is taken; wait for next year
             } else if (K + dK) / st.shops(fid) > works::max_K(C, P, m) || !works::cell_fits(st, C, P, st.f_cell[fid], m, dK) {
@@ -770,11 +779,11 @@ fn review_these(st: &mut State, C: &Content, P: &Params, rng: &mut Rng, year: i6
                     spawn_sister(st, C, P, rng, &mut pools, fid, year, pbar, wbar, dK);
                 }
             } else {
+                // a works grows from its own earnings, ploughed back: the town's savers
+                // found new works and back a young one through its first years, but a
+                // standing works' growth is paid from what it holds (docs/rules/works.md,
+                // "The review"), as the mills grew mostly on their own profits
                 let cost = dK * unit_cap_all;
-                let short = cost * 1.1 - crate::money::net(st, works);
-                if short > 0.0 {
-                    st.f_cash[fid] += back_firm(st, C, P, fid, short);
-                }
                 if crate::money::net(st, works) > 0.5 * cost {
                     for g in 0..C.G {
                         st.f_order[(fid, g)] += dK * C.m_cap[(m, g)];
@@ -798,16 +807,37 @@ fn review_these(st: &mut State, C: &Content, P: &Params, rng: &mut Rng, year: i6
     closed
 }
 
-/// The branch staffing this works also staffs its sister of the same
-/// method and town. Only fixed recipes size the machines on the saved hands.
-fn fixed_branch_bonus(st: &State, C: &Content, P: &Params, f: usize) -> f64 {
-    let m = st.method(f);
-    if !C.m_fixed_inputs[m] {
-        return 0.0;
+/// What a run of works `fid` earns more on the price's path than at `pbar`
+/// (`plans::path`): its outputs, less the merchant's spread, its materials and
+/// its heat, each at the town's price.
+fn path_gain(st: &State, C: &Content, P: &Params, fid: usize, pbar: &Mat) -> f64 {
+    let (i, m) = (st.f_town[fid], st.method(fid));
+    let flow = crate::plans::path_row(st, P, i, pbar);
+    let outs = &C.method_outputs[m];
+    let sells = |p: &dyn Fn(usize) -> f64| {
+        let r = crate::joint::revenue(st, outs, i, p);
+        r - works::entry_spread(P, r)
+    };
+    let (a, h, _) = firm_coefficients(C, &[m], &[st.shop_K(fid)], &[st.f_prod[fid]]);
+    let fuels = &C.fuel_goods;
+    let heat_f: Vec<f64> = fuels.iter().map(|&g| C.heat[g]).collect();
+    let mut share = vec![0.0; fuels.len()];
+    let mut heat = |p: &dyn Fn(usize) -> f64| {
+        let fp: Vec<f64> = fuels.iter().map(|&g| if crate::prices::has_price(st, i, g) { p(g) } else { f64::INFINITY }).collect();
+        heat_mix(&fp, &heat_f, P.heat_theta, &mut share)
+    };
+    let (at_path, at_market) = (|g: usize| flow[g], |g: usize| pbar[(i, g)]);
+    let mut gain = sells(&at_path) - sells(&at_market);
+    for g in (0..C.G).filter(|&g| a[(0, g)] != 0.0) {
+        gain -= a[(0, g)] * (flow[g] - pbar[(i, g)]);
     }
-    let Some(k) = families::owner_of_firm(st, f) else { return 0.0 };
-    let Some(g) = families::Group::of_method(C, m) else { return 0.0 };
-    families::branch_bonus(&st.families[k], P, g, st.f_town[f])
+    if h[0] > 0.0 {
+        let d = heat(&at_path) - heat(&at_market);
+        if d.is_finite() {
+            gain -= h[0] * d;
+        }
+    }
+    gain
 }
 
 /// tasks (docs/rules/tasks.md): the plant of the machines a unit of works
@@ -818,10 +848,6 @@ fn machines_a_unit(st: &State, C: &Content, P: &Params, fid: usize, pbar: &Mat) 
     let Some(adj) = crate::tasks::at_target(st, C, P, i, m) else { return 0.0 };
     let (_, _, mut l) = firm_coefficients(C, &[m], &[st.shop_K(fid)], &[st.f_prod[fid]]);
     works::walk_to_work(st, P, &[st.f_cell[fid]], &mut l);
-    let b = fixed_branch_bonus(st, C, P, fid);
-    if b > 0.0 {
-        l[0] *= 1.0 - b;
-    }
     crate::tasks::plant_cost(&adj, l[0], &|g| pbar[(i, g)])
 }
 
@@ -830,9 +856,6 @@ fn machines_a_unit(st: &State, C: &Content, P: &Params, fid: usize, pbar: &Mat) 
 /// usual size).
 #[allow(clippy::too_many_arguments)]
 pub fn spawn_sister(st: &mut State, C: &Content, P: &Params, rng: &mut Rng, pools: &mut works::Pools, parent: usize, year: i64, pbar: &Mat, wbar: &[f64], dK: f64) -> Option<usize> {
-    if !families::may_spawn(st, C, parent) {
-        return None; // a family works opens sister works only under a growing branch
-    }
     let (i, m) = (st.f_town[parent], st.method(parent));
     // TOWN-FLOW-HAND: no sister of a method turned off here by hand
     if crate::edits::forbidden(st, i, m) {
@@ -861,48 +884,37 @@ pub fn spawn_sister(st: &mut State, C: &Content, P: &Params, rng: &mut Rng, pool
     if cand.is_empty() {
         return None;
     }
-    let ev = evaluate_branch_sites(st, C, P, i, m, &cand, K, pbar, wbar, fixed_branch_bonus(st, C, P, parent));
+    let ev = evaluate_sites(st, C, P, i, m, &cand, K, pbar, wbar);
     let j = argmax(&ev.roi);
-    if ev.roi[j] < P.hurdle {
+    crate::plans::note(st, C, P, crate::plans::Kind::Sister, year, i, m, ev.roi[j], pbar);
+    if ev.roi[j] < crate::plans::hurdle(P, crate::plans::SITE_USE, 1.0) {
         return None;
     }
     let mut cost = K * C.sum_goods(|g| C.m_cap[(m, g)] * pbar[(i, g)]) * 1.15;
     if ev.machines > 0.0 {
         cost += K * ev.machines * 1.15; // tasks: and its machines' plant
     }
-    let owner = families::owner_of_firm(st, parent);
     let mut fund = (st.f_cash[parent].max(0.0) * 0.8).min(cost);
     st.f_cash[parent] -= fund;
     // owners (docs/rules/owners.md): who paid for the sister works, purse by
     // purse: the part from the parent's cash as the parent is held, the rest
     // from the pool. The parent's own shares do not move.
-    let mut paid = None;
-    if owner.is_none() {
-        let s = crate::owners::shares(st, P, parent);
-        let mut x = s.map(|v| v * fund);
-        if fund < cost {
-            let (got, y) = draw_pool_parts(st, P, i, cost - fund);
-            fund += got;
-            (0..4).for_each(|h| x[h] += y[h]);
-        }
-        paid = Some(x);
-    } else if fund < cost {
-        fund += back_firm(st, C, P, parent, cost - fund);
+    let s = crate::owners::shares(st, P, parent);
+    let mut paid = s.map(|v| v * fund);
+    if fund < cost {
+        let (got, y) = draw_pool_parts(st, P, i, cost - fund);
+        fund += got;
+        (0..4).for_each(|h| paid[h] += y[h]);
     }
     if fund < 0.6 * cost || st.F_count >= st.f_alive.len() {
-        // a family keeps its own; the town's savers have it back as the
-        // sister works would have been held
-        if let Some(x) = paid {
-            crate::owners::pay_by(st, i, &x, fund);
-        } else if let Some(k) = owner {
-            st.families[k].cash += fund;
-        }
+        // the town's savers have it back as the sister works would have been held
+        crate::owners::pay_by(st, i, &paid, fund);
         return None;
     }
     // works (L): the town's shops of a counted trade grow as a shop that joins
     // those on the cell chosen, where there are some
-    if let (None, Some(f)) = (owner, pools.at(i, m, cand[j])) {
-        works::join(st, C, P, f, K, fund, paid.unwrap_or([0.0; 4]));
+    if let Some(f) = pools.at(i, m, cand[j]) {
+        works::join(st, C, P, f, K, fund, paid);
         return Some(f);
     }
     let rent_bid_one = ev.rent_bid[j];
@@ -915,12 +927,7 @@ pub fn spawn_sister(st: &mut State, C: &Content, P: &Params, rng: &mut Rng, pool
     let fid = create_firm(st, C, P, rng, i, m, cand[j], K, rent_bid_one, reason, year, fund, Some(name), Some(parent));
     if let Some(f) = fid {
         st.new_firms_year.push(f);
-        if let Some(k) = owner {
-            st.f_owner[f] = k as i64; // a family's works grow into the family's sister works
-        }
-        if let Some(x) = paid {
-            crate::owners::founded(st, f, x);
-        }
+        crate::owners::founded(st, f, paid);
         pools.opened(st, C, P, f);
     }
     fid
@@ -928,6 +935,7 @@ pub fn spawn_sister(st: &mut State, C: &Content, P: &Params, rng: &mut Rng, pool
 
 pub fn close_firm(st: &mut State, C: &Content, P: &Params, fid: usize, year: i64) {
     let i = st.f_town[fid];
+
     // money (docs/rules/money.md): its cash pays its lenders back first, all it
     // owes or all it holds, and what it still owes is struck out, which they
     // lose; then what is left of its cash is paid out to its owners, or what it
@@ -939,14 +947,8 @@ pub fn close_firm(st: &mut State, C: &Content, P: &Params, fid: usize, year: i64
     crate::money::write_off(st, works);
     let cash = st.f_cash[fid];
     if cash >= 0.0 {
-        match families::owner_of_firm(st, fid) {
-            Some(k) => {
-                st.families[k].cash += cash;
-                st.f_paid[fid] += cash;
-            }
-            // owners: paid out by its shares to the town it stands in
-            None => crate::owners::pay_out(st, P, fid, cash),
-        }
+        // owners: paid out by its shares to the town it stands in
+        crate::owners::pay_out(st, P, fid, cash);
     } else {
         // what they cannot pay or borrow stays on their purse, below nothing
         let paid = crate::money::pay(st, C, P, crate::money::Holder::Merchants(i), -cash);

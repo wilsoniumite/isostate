@@ -323,8 +323,7 @@ members = ["care"]
 names = ["food", "warmth", "shelter", "clothing", "implements", "comfort"]
 labels = ["Food", "Warmth", "Shelter", "Clothing", "Implements", "Comfort"]
 subsistence = [1.0, 0.25, 0.06, 0.03, 0.002, 0.0]   # per capita per month
-shares = [0.28, 0.14, 0.22, 0.19, 0.07, 0.10]       # marginal budget shares above subsistence
-lord_shares = [0.04, 0.08, 0.30, 0.22, 0.08, 0.28]  # landlords spend on comfort, not bread
+weights = [0.28, 0.14, 0.22, 0.19, 0.07, 0.10]      # how much each need's good counts above its floor (docs/rules/wants.md)
 stage = 0
 
 [services.props]
@@ -350,22 +349,29 @@ services = { comfort = 1.0 }
 names = ["food", "warmth", "shelter", "clothing", "implements", "comfort", "table", "wares"]
 labels = ["Food", "Fuel and light", "Shelter", "Clothing", "Implements", "Comfort", "Drink and groceries", "Household goods"]
 subsistence = [1.0, 0.25, 0.06, 0.03, 0.002, 0.0, 0.0, 0.0]   # per head per month; unchanged, none for the new needs
-shares = [0.25, 0.13, 0.2, 0.17, 0.07, 0.09, 0.06, 0.03]        # at subsistence and a bit (stage 0: 0.28, 0.14, 0.22, 0.19, 0.07, 0.10)
-shares_rich = [0.05, 0.06, 0.2, 0.17, 0.07, 0.28, 0.07, 0.1]   # far above it, for the Engel rule (its own six: 0.05, 0.06, 0.24, 0.22, 0.07, 0.36)
-# The Engel rule's lean after 1900 (docs/rules/engel.md, "After 1900: the lean toward services"): from
-# 1901 the richer set above moves a seventieth of the way each year to this one, which takes 0.20 of a
-# further shilling from shelter and clothing (bricks, stone, timber and wool) and gives it to comfort
-# (shops, trades and offices). The two experiments of 20 November 2026 moved the same 0.20 at once.
-# RUN: first 0.10 from each. On islands 1 to 8 that left building 0.039 of hands in 2050, under the real
-# band of 0.05 to 0.08, and the works that make at 0.22, over theirs; moved once to 0.06 from shelter and
-# 0.14 from clothing: building 0.055, land 0.127 for 0.147, the city and services as they were.
-shares_lean = [0.05, 0.06, 0.14, 0.03, 0.07, 0.48, 0.07, 0.1]
-lord_shares = [0.03, 0.07, 0.28, 0.19, 0.07, 0.24, 0.04, 0.08]   # (stage 0: 0.04, 0.08, 0.30, 0.22, 0.08, 0.28)
-theta = [0.25, 0.25, 0.25, 0.25, 0.25, 0.25, 0.25, 2.0]   # household goods are unlike each other: at 2.0 each keeps its share of the money
+# Each need's weight in the one rule for every need (docs/rules/wants.md): how much its good counts above
+# its floor, the same for every group and every year. They were the marginal budget shares of the linear
+# expenditure system at subsistence and a bit (stage 0: 0.28, 0.14, 0.22, 0.19, 0.07, 0.10), picked by hand;
+# with ends on food and drink they are no longer shares of anything. The richer set, its lean after 1900 and
+# the landlords' own set went on 18 December 2026.
+weights = [0.25, 0.13, 0.2, 0.17, 0.07, 0.09, 0.06, 0.03]
+# Each need's number for variety: the width of the logit over the goods that serve it above its floor (a good
+# a share dearer a unit gets exp(-share / width) of the cheapest's weight). Food's is 2.0, fitted to one source
+# opened on 18 December 2026: Allen, Bassino, Ma, Moll-Murata and van Zanden, "Wages, prices, and living
+# standards in China, 1738-1925" (LSE working paper 123/09, 2009), Tables 4 and 5. Above the bare-bones basket
+# (about 1,940 kcal a day of oats) the respectable European basket of 1750 adds about 560 kcal a day, of which
+# meat (26 kg a year, about 177 kcal a day) is about a third, while meat cost about 2.5 times bread a calorie at
+# London's prices (3.19 against 1.28 grams of silver a kg; about 2,480 and 2,450 kcal a kg). exp(-1.5 / w) =
+# 0.32 / 0.68 gives w = 2.0. The others are picked by hand: 0.25 where the goods are much alike (fuels, cloth,
+# building), 2.0 for household goods, which are unlike each other.
+theta = [2.0, 0.25, 0.25, 0.25, 0.25, 0.25, 0.25, 2.0]
 stage = 1
-# Needs with an end, read by the five kitchens (engel.preview_meals). Food's end is 1.7 a head a month: the
-# floor of 1.0 is 18.1 kg of grain, about 1,970 kcal a day, so 1.7 is about 3,350, the supply of a rich country today.
-ends = { food = 1.7 }
+# Needs with an end (docs/rules/wants.md): past it a further unit does no good. Food's end is 1.7 a head a
+# month: the floor of 1.0 is 18.1 kg of grain, about 1,970 kcal a day, so 1.7 is about 3,350, the supply of a
+# rich country today. Drink's end is one load of beer a head a month (picked by hand: it was the kitchens'
+# `DRINK_PER_HEAD`, where a load of grain brewed at home counted as one load too; now it is counted by what each
+# serves, so home brewing at 0.15 reaches it only with many loads).
+ends = { food = 1.7, table = 1.0 }
 
 [services.change.props]
 building = { shelter = 3.0 }   # stone, brick and timber put up by men who know how
@@ -405,11 +411,8 @@ stage = 6
 names = ["food", "warmth", "shelter", "clothing", "implements", "comfort", "table", "wares", "care"]
 labels = ["Food", "Fuel and light", "Shelter", "Clothing", "Implements", "Comfort", "Drink and groceries", "Household goods", "Care"]
 subsistence = [1.0, 0.25, 0.06, 0.03, 0.002, 0.0, 0.0, 0.0, 0.0]
-shares = [0.25, 0.13, 0.2, 0.17, 0.07, 0.09, 0.06, 0.03, 0.0]
-shares_rich = [0.05, 0.06, 0.2, 0.17, 0.07, 0.28, 0.07, 0.1, 0.0]
-shares_lean = [0.05, 0.06, 0.14, 0.03, 0.07, 0.48, 0.07, 0.1, 0.0]
-lord_shares = [0.03, 0.07, 0.28, 0.19, 0.07, 0.24, 0.04, 0.08, 0.0]
-theta = [0.25, 0.25, 0.25, 0.25, 0.25, 0.25, 0.25, 2.0, 0.25]
+weights = [0.25, 0.13, 0.2, 0.17, 0.07, 0.09, 0.06, 0.03, 0.0]
+theta = [2.0, 0.25, 0.25, 0.25, 0.25, 0.25, 0.25, 2.0, 0.25]
 
 # Heat value of fuels, used both by households (warmth) and industry (heat input).
 [heat]
@@ -827,7 +830,7 @@ stage = 0
 label = "Improved husbandry"
 discover = { grain = "x25", tools = "x30" }
 headline = "New rotations at {town}"
-story = "Farmers around {town} sow turnips and clover in place of fallow and keep more livestock through the winter. Yields climb."
+story = "Farmers around {town} sow turnips and clover in place of fallow and keep more livestock through the winter. The corn an acre stays as it was."
 
 # The land machines' quality (docs/rules/machines.md, "How it works"): a learning curve on all of `learns_on` ever
 # made, by any method, held under a ceiling. Under `machines.rungs` the ceiling is this ladder (step 4,
@@ -856,13 +859,17 @@ rungs = [
 #   buys      by good, what a farm or pit that keeps it up buys a unit of its output: a number, or a setting.
 # The four machines' numbers stay settings, since sweeps set them (`--set pump_boost=...`) and params.json
 # carries them.
+# The pits' pump and wagonway ride on no quality: q's one reading is an acre of wheat's hours (K 445, above),
+# and nothing ties a hewer's make to the steel poured. Coal at the pithead cost a building labourer 0.88 of
+# the 1750s' days' wages in the 1850s (Clark's prices and wages, 1209-1914, series "Coal pithead" and "Wage,
+# bldg laborer", as Lindert gives them, 2006), where riding q lifted a pit seventeen times by 1860 (the
+# devlog, 19 December 2026, "Why a settled region got rich too fast").
 [[improvement]]
 name = "pump"
 known_by = "steam_pumping"
 lift = { ironmine = "pump_boost", coalmine = "pump_boost" }
 buys = { machinery = "pump_input" }
 adds = true
-rides = "q"
 priced = false
 
 [[improvement]]
@@ -871,16 +878,17 @@ known_by = "wagonway"
 lift = { ironmine = "wagon_boost", coalmine = "wagon_boost" }
 buys = { rails = "wagon_input" }
 adds = true
-rides = "q"
 priced = false
 
+# Farm machinery rides q - 1: K 445's hours are the hand's at q = 1 (56 hours an acre in 1800) and a quarter of
+# them at the ceiling, so the lift is nothing at the first and 1.94 at the second (docs/rules/machines.md).
 [[improvement]]
 name = "farm machinery"
 known_by = "farm_machinery"
 lift = { farm = "farm_mach_boost" }
 buys = { machinery = "farm_mach_input" }
 adds = true
-rides = "q"
+rides = "q - 1"
 
 # the steam engine is what a quarry's cranes and a pit's pug mills run on
 [[improvement]]
@@ -2228,10 +2236,12 @@ story = "{who} opens wards and a home for the old at {town}, staffed by trained 
 # each with draws of its own (`rng::idea_stream`), so that every other idea is found when it was. Known in
 # a town as an invention is; a town's yearly hazard of death of children, the working ages and the old is
 # lowered by `exp(-medicine x know x food)` (`ages::hazards`), so a poor town gains less of it.
-# Each is found on one good, its threshold read once (4 December 2026) off a sweep of islands 1 to 8 with
-# the people played and the calendar's medicine (`--set people.played=true`, 6c16d7b), so that the median
-# island's expected year of finding under the tree's hazard is the idea's aim (`target`). The aims are
-# dates in another unit, of the tree's kind, for step 4 to make causes. The strengths are read as one
+# In the game the Matter world lays each on the ideas it waited on in history, its parents, and on no total
+# of goods (crates/isostate-matter/data/choices.toml, [[idea]], as every idea of this file the game plays; since 19 December 2026). The thresholds
+# below are the thirty goods' only, which the tests play: each on one good, read once (4 December 2026) off
+# a sweep of islands 1 to 8 with the people played and the calendar's medicine (`--set people.played=true`,
+# 6c16d7b), so that the median island's expected year of finding under the tree's hazard is the idea's aim
+# (`target`): dates in another unit, of the tree's kind. The 300 goods' islands met them in 1844 or never. The strengths are read as one
 # chain of life tables (docs/rules/people.md): each the log of the ratio of a broad group's hazard in one
 # table to the next, read as `ages.food` is, from Farr's healthy districts (West at life 49, the fed table)
 # to England and Wales 1930-32, 1950-52 and 2017-19 (the ONS's 2022-based period tables, both sexes).

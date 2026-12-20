@@ -1,6 +1,6 @@
 # Money: new money issued on the true total
 
-Each month the island's money grows by a fixed share, paid to the households by head; it stands for coin and credit that grow with trade.
+Each month the island's money grows by a fixed share, paid to the hands and the owners as far as each holds money; it stands for coin and credit that grow with trade.
 
 ## How it works
 
@@ -8,12 +8,16 @@ Code: `crates/isostate-core/src/money.rs`, used in `econ::step_month` (econ.rs).
 
 1. At the top of `econ::step_month`, before anything moves, `money::month_base` counts the money as it stands (`econ::money_total`). Money only moves between purses within a month, so this is all of it.
 2. Under "dividends, common fund, issuance", after the works', the merchants' and the common fund's dividends have left their purses, the month's issue is `money::rate(P) / 12` times that count.
-3. The issue and the fund's dividend are added to each town's household income by its share of the island's people, and reach the households' cash with the month's pay.
+3. The issue goes to each town's hands and owners as far as each holds money (`money::shares`): a purse's part is what it holds above nothing over what all the hands' and owners' purses of the island hold. The hands' part reaches their cash with the month's pay, the owners' with their rents. Where nobody holds any, the hands have it by head. The common fund's dividend goes to each town's hands by its share of the island's people.
+
+### Who the new money reaches
+
+Until 18 December 2026 the new money was the hands' by head: about a twentieth of their pay, which a labourer of 1750 never had. The rule now is the one that moves nothing: every holder's money grows at the one rate, so the issue changes no group's share of the money and nobody's living but through prices. Claude's reasoning, not a source: with no bank and no rate there is nobody the money is lent to. In history new money came as notes and deposits lent to merchants and makers by the country banks and the Bank of England, and as coin minted from the trade's bullion (remembered, not opened); that is the rule to come with the rate ([designs/rate.md](../designs/rate.md)), when a bank lends it and its interest is paid.
 4. `st.issued` keeps the sum. Each recorded month `sim::check_money` holds the money to what the island began with (`st.money_start`, counted as the warm-up ends), plus what was issued, plus what the player's edits made or unmade (`st.by_hand.money`), within a millionth.
 
 The issue runs in the warm-up too, so the money of January 1750 is the purses the island starts with, grown at the rate.
 
-`econ::money_total` counts the households', landlords', merchants' and works' cash, the common fund, projects' cash, this month's incomes not yet credited, the state's treasury, the hauliers' tills and the families' cash. A purse added anywhere must be added there.
+`econ::money_total` counts the households', landlords', merchants' and works' cash, the common fund, projects' cash, this month's incomes not yet credited, the state's treasury and the hauliers' tills. A purse added anywhere must be added there.
 
 ### Nobody pays with money they lack
 
@@ -22,7 +26,7 @@ Code: `money::pay`, `settle`, `write_off`, and `State::debts`.
 1. **One function pays.** `money::pay` takes what a purse holds. What it lacks it borrows, if the payer may: a town's merchants and its works borrow of the town's landlords and households (`lenders`), in proportion to what each may lend, as far as they may lend it and as far as the borrower's stock is worth (`limit`: the merchants' shelves, no more of each good than `SELLABLE_MONTHS` of its sales, and a works' plant, at the town's prices). Each loan is booked against its lender (`Debt`, in `st.debts`, in order of borrower and lender). It bears no interest. Nobody else borrows, and what a purse may not borrow it does not pay (`money::take`).
 2. **A lender lends what it will not spend.** A town's households and landlords lend only what they hold past what they would spend next month by their own rule of spending (`spends`: their cash, or a share of last month's income and of their cash, whichever is less), and past a loss of the month not yet taken from their purse (`spare`).
 3. **The month's make.** The merchants buy all their town's land and works make, and pay for it no more than they hold, take in from the town's buyers that month (the households, the landlords, the lorries, the works' and the land's purchases) and may borrow. Past it every works and every farm, pit and forest in the town is paid that share of what its make fetches (`paid_share` in `econ::step_month`, handed to the books by town and land use as `Month::paid`). The goods are the merchants' all the same, as a glut's are.
-4. **The land's loss.** The land pays its hands, its carting and its inputs out of what it was paid, and the rent is what is left: it goes unpaid first. A loss below nothing falls on the town's landlords, as far as they hold what they will not spend this month; past that, the land's hands and carters are paid short, all alike, by town (`hands_paid`, handed to the books as `Month::hands_paid`). (Only under the landlords' regime and with no great families, whose cells' rents go elsewhere.)
+4. **The land's loss.** The land pays its hands, its carting and its inputs out of what it was paid, and the rent is what is left: it goes unpaid first. A loss below nothing falls on the town's landlords, as far as they hold what they will not spend this month; past that, the land's hands and carters are paid short, all alike, by town (`hands_paid`, handed to the books as `Month::hands_paid`). (Only under the landlords' regime.)
 5. **What the makers expect.** A town's makers expect the price they were paid (`st.pexp` follows the price times `paid_share`), so a farm the merchants could not pay hires fewer hands the next month.
 6. **Imports.** Before the month's trade moves, a town's merchants bring in no more, goods and carriage, than they hold after the month's takings and may borrow; past it every load into the town is cut in the same proportion.
 7. **The month's end.** Once the merchants' takings and payments reach their purses, before prices move, each town's merchants `settle`: a purse below nothing borrows what it lacks, and a purse in debt pays it back, all of it or all it holds, each lender by what it is owed. Then, before the owners see any dividend, every works settles too. After the month's incomes reach the landlords and households, the merchants and the works that still lack borrow again of what their lenders may then lend.
@@ -45,9 +49,9 @@ Code: `money::pay`, `settle`, `write_off`, and `State::debts`.
 
 - The issue is reckoned on the money counted while nothing is between purses. The older count was taken when the month's incomes sat in a local vector of `econ::step_month` and were counted nowhere: the money grew slower than the setting, by a share that moved with what the merchants owed, and a month whose incomes were larger than the money issued less than nothing. A new purse that money_total does not count does the same.
 - So the money grows every month, and never goes below nothing by the issue (`tests/money.rs`, `the_issue_is_never_below_nothing`).
-- The money in every recorded month is what the island began with times (1 + 0.0175 / 12) to the power of the months since the warm-up began, to a thousand-millionth, with families or without (`the_level_of_money_is_what_the_island_began_with_grown_at_the_rate`), and the same rate on every island.
+- The money in every recorded month is what the island began with times (1 + 0.0175 / 12) to the power of the months since the warm-up began, to a thousand-millionth (`the_level_of_money_is_what_the_island_began_with_grown_at_the_rate`), and the same rate on every island.
 - An island that begins with every purse doubled has twice the money in every month after.
-- What the player does moves money between purses and makes none: a family's works and land are paid to other purses (`what_the_player_does_moves_money_between_purses_and_makes_none`). Edits that do make or unmake money book it in `st.by_hand.money`.
+- Edits that make or unmake money book it in `st.by_hand.money`.
 - **A debt is no money.** `econ::money_total` does not count `st.debts`: a loan moves cash from the lender's purse to the borrower's, its paying back moves it home, and striking it out moves nothing (`tests/money.rs`). A purse that borrows what it lacks stands at nothing to the last digit, not at a rounding below it, or the probe counts it.
 - **The rent goes unpaid first, then the landlords, then the hands.** Paid only the merchants' share of their produce, the landing's farms still paid their hands in full, and their landlords stood below nothing by four times the island's money (planet 3, 1787). Paying a farm at least its costs moved the loss onto the merchants instead, who then paid for produce nobody bought whatever they held. A farm's loss now falls on what its landlords will not spend, and past that its hands are paid short; and a farm that was paid less expects less, and hires fewer.
 - **A lender keeps what it will spend.** Until 18 December 2026, evening, a loan took all a town's households and landlords held, the month's wages included, at the month's end; their next month's spending is the smaller of their cash and their rule, so they bought next to nothing. The landing starved: planet 3 had 145,000 people in 1900 where it had 1.36 million, its merchants stood below nothing by 181 per cent of the money and its landlords by 145.
@@ -56,7 +60,7 @@ Code: `money::pay`, `settle`, `write_off`, and `State::debts`.
 
 ## What is wrong with it
 
-New money appears from nowhere at a rate picked by hand, and is handed out by head. Nothing issues it, and no rate of interest prices what is lent.
+New money appears from nowhere at a rate picked by hand, and is handed to whoever holds money. Nothing issues it, and no rate of interest prices what is lent.
 
 Purses still go below nothing, but by little (`examples/purses.rs`, planets 3, 7 and 11 on both starts to 1900, 18 December 2026): the landlords in no month; the merchants in 10 to 104 months of 1812, at worst 1.5 per cent of the island's money (planet 11's landing, 1755); the works in nearly every month, at worst 1.6 per cent. Main had the merchants at 4 to 69 per cent and the works at 1.4 to 12. A works pays its hands and inputs before it is paid, and a works with next to no plant may borrow next to nothing, so a month's loss leaves it below nothing until the review closes it. Where the merchants' few months come from is not traced. Each wants the payer refused at the moment it pays, and a price that says what a glut is worth: the rationing price of [designs/market.md](../designs/market.md). Hands paid short are paid less than the wage they were hired at, which the labour market does not yet know.
 

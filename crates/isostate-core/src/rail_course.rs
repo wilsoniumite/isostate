@@ -303,7 +303,7 @@ pub(crate) fn rail_card(st: &State, bx: &LandBox, lp: f32) -> crate::finder::Car
 /// A town's ground as the railway sees it, square by square: in a town's
 /// cell (its own two cells too), the house blocks and parks the squares hold
 /// (`squares`), or every square of the cell where the squares are not kept.
-fn rail_town(st: &State, bx: &mut LandBox) {
+pub(crate) fn rail_town(st: &State, bx: &mut LandBox) {
     let w = st.world.W;
     for i in 0..bx.lie.len() {
         let (sx, sy) = ((bx.x0 + (i % bx.nx) as isize) as usize, (bx.y0 + (i / bx.nx) as isize) as usize);
@@ -331,16 +331,27 @@ fn priced(st: &mut State, a: (f32, f32), b: (f32, f32), own: [usize; 2], lp: f32
 /// costing `LEAN` cells of open line. The meeting place where none is fit.
 fn choose_point(st: &mut State, c: usize, far: &[(f32, f32)]) -> (f32, f32) {
     let w = st.world.W;
-    let meet = courses::meeting(st, c);
     let (cx, cy) = ((c % w) as f32, (c / w) as f32);
     let (mut lo, mut hi) = ((cx, cy), (cx + 1.0, cy + 1.0));
     for o in far {
         (lo, hi) = ((lo.0.min(o.0), lo.1.min(o.1)), (hi.0.max(o.0), hi.1.max(o.1)));
     }
     let fd = priced(st, lo, hi, [usize::MAX; 2], 1.0, true);
-    let lf = st.world.landform.as_deref().expect("the new land");
-    let land = OnLand { lf, w, h: st.world.H };
-    let f = FINE as f32;
+    best_spot(st, c, far, &fd, 0.0)
+}
+
+/// Of cell `c`'s meeting place and the spots `courses::choose_place` tries,
+/// those that are dry, off a river's band, not on a town's square of `fd`'s
+/// and no steeper than a cart takes, and no nearer the meeting place than
+/// `apart` cells (a spot that is the meeting place itself is never nearer),
+/// the one where the straight lengths to `far` cost least on `fd`, each cell
+/// of distance from the meeting place costing `LEAN` cells of open way. The
+/// meeting place where none is fit. `fd` must hold the cell and `far` (`flat`
+/// is enough).
+pub(crate) fn best_spot(st: &State, c: usize, far: &[(f32, f32)], fd: &Field, apart: f32) -> (f32, f32) {
+    let w = st.world.W;
+    let meet = courses::meeting(st, c);
+    let (cx, cy) = ((c % w) as f32, (c / w) as f32);
     let mut spots = vec![meet];
     for j in 0..TRY {
         for i in 0..TRY {
@@ -348,8 +359,22 @@ fn choose_point(st: &mut State, c: usize, far: &[(f32, f32)]) -> (f32, f32) {
             spots.push((cx + at(i), cy + at(j)));
         }
     }
-    let mut best = (f32::INFINITY, meet);
-    for &p in &spots {
+    cheapest_spot(st, meet, &spots, far, fd, apart).unwrap_or(meet)
+}
+
+/// Of `spots`, those that are dry, off a river's band, not on a town's square
+/// of `fd`'s and no steeper than a cart takes, and no nearer `meet` (the
+/// cell's meeting place) than `apart` cells, the one where the straight
+/// lengths to `far` cost least on `fd`, each cell of distance from `meet`
+/// costing `LEAN` cells of open way (`best_spot`). None where none is fit
+/// or none costs less than without end.
+pub(crate) fn cheapest_spot(st: &State, meet: (f32, f32), spots: &[(f32, f32)], far: &[(f32, f32)], fd: &Field, apart: f32) -> Option<(f32, f32)> {
+    let w = st.world.W;
+    let lf = st.world.landform.as_deref().expect("the new land");
+    let land = OnLand { lf, w, h: st.world.H };
+    let f = FINE as f32;
+    let mut best: Option<(f32, (f32, f32))> = None;
+    for &p in spots {
         let (sx, sy) = (((p.0 * f) as isize).clamp(fd.x0, fd.x1), ((p.1 * f) as isize).clamp(fd.y0, fd.y1));
         let (fx, fy) = (sx as usize, sy as usize);
         let k = (sy - fd.y0) as usize * fd.nx + (sx - fd.x0) as usize;
@@ -362,13 +387,16 @@ fn choose_point(st: &mut State, c: usize, far: &[(f32, f32)]) -> (f32, f32) {
         if grade > CART_LIMIT {
             continue;
         }
+        if apart > 0.0 && m::hypotf(p.0 - meet.0, p.1 - meet.1) < apart {
+            continue;
+        }
         let ways: f32 = far.iter().map(|&o| fd.length_price(p, o).unwrap_or(f32::INFINITY)).sum();
         let cost = ways + LEAN * m::hypotf(p.0 - meet.0, p.1 - meet.1);
-        if cost < best.0 {
-            best = (cost, p);
+        if cost < best.map_or(f32::INFINITY, |b| b.0) {
+            best = Some((cost, p));
         }
     }
-    best.1
+    best.map(|b| b.1)
 }
 
 /// The points of a line's cells that have none, in the line's order, each

@@ -1,0 +1,131 @@
+# Supply: every way of getting a good, cheapest first
+
+Written on 19 December 2026 by Claude, with [given.md](given.md), after the zoom-out Stella asked for that day. She said of both: "I think you'd be right. Go ahead and send them." Piece 2 was built the same day ([works.md](works.md), "Made at home"); the rest is not. It takes up piece 2 of [reckoning.md](reckoning.md), which was tried twice, and comes before [market.md](market.md) returns.
+
+## Today
+
+**A price comes off the shelves.** Each month `prices::mark` moves an anchor by how far the stock is from two months of sales and by the month's asking against what arrived. It moves at most 12% a month, between a floor and a ceiling of forty times the good's base price. The code's own comment reads it as a control loop and gives its damping. Every number in it is picked by hand ([rules/prices.md](../rules/prices.md)).
+
+**A plan reads that price, faded.** Until 19 December a founder reckoned a new works at the mean of twelve months of the market's price, as if it would last. Since that evening a plan reads the market's price faded toward the reckoned price, at the speed the region's gaps have closed in its own past ([reckoning.md](reckoning.md), "Piece 2's first part"). The reckoning itself, built on 18 December, says what each good costs to make in each town.
+
+What that has cost, on 18 and 19 December:
+
+- **A price can stand far from any cost for decades.** Gaps over twice the reckoned price last four years at the median and 42 at the ninth tenth, after the glut brake's mend (ten and 53 before).
+- **So a plan read 250% to 1,050% a year at the median,** and soap boilers 800,000%. Nothing could then say what a loan is worth. The rate taken from those plans drowned the merchants, and the rate built without them stood at its floor.
+- **Read at the reckoned price instead, nobody builds.** The real wage of 1900 fell from 2.9 to 0.1 and no rail was laid.
+- **Read on a path between the two, the game plays better.** It landed late on 19 December. On the mean of six histories to 1900 there are more people, a higher real wage, half the hungry months and more rail than on main, and a works' growth reckons 8% to 18% a year, in history's band. A new works still reckons 190% to 450%: its good sells at 2.4 to 5.6 times the reckoned price on its path. The settled starts hold 0.60 to 0.86 of main's people in 2050. The year's room, picked by hand, went and came back the same day. The path's speed is measured and not picked, and it is still a speed: how fast a price is taken to come down, where this page has a founder read what his own works does to it.
+- **Five mends went in round the price rule in a day:** the brake's refusal read as no shortage, no ceiling under cost, asks grossed up by their fill, a prospect read at its buyers' bid, lines that buy along the way. Each was traced to the line and each was right. Each is one more case in or beside a rule whose own page calls its form made up.
+- **A chain does not start.** The colony's iron, tools and meat each traced to an empty loop: a works that waits on plant, which waits on a works.
+
+**Claude's reading.** The 12% is a brake. It keeps the month stable, and it is what lets a price sit where no cost put it. The ceiling, the glut brake, the year's room, the smoothed price that makers expect and the tripled hurdle are brakes too, and each holds the others up. That is why five truthful rules of 18 and 19 December each stood alone and failed in the game: with one brake taken out, the rest carry what they cannot. The path is the one that landed, and it kept a brake to do it: the year's room. They are one piece, and it goes in whole.
+
+## The idea
+
+**The price of a thing is the cost of the last unit needed.**
+
+For every good in every town there are ways of getting it:
+
+- **A works here,** each up to what it can make, at what a run costs it: its inputs, its heat and its hours. Its plant is built already, so it runs while the price covers the run.
+- **Brought** from another town, at the price there and the carriage, as far as that town has any to spare.
+- **From the shelf,** at what a kept load is worth ([market.md](market.md), "Keep it").
+- **Made at home, by hand,** by anybody with hand tools and a hearth: no plant, no least size, many hours ([works.md](works.md), "At home"). A man alone, Adam Smith wrote, "could scarce, perhaps, with his utmost industry, make one pin in a day", and ten men in a small works made upwards of 48,000 (*The Wealth of Nations*, book I, chapter 1; read on 19 December 2026).
+
+Line them up, cheapest first. Buyers are served down the line, and the price is the cost of the last way needed. Where the cheaper ways are full and buyers will not pay what the next way costs, the price is the one at which they want just what the cheaper ways make.
+
+What the ground gives follows the same rule on a slope where a made good has steps. Each further load of grain from the same fields takes more hours than the last, and the price is the cost of the last load. Rent is what the earlier loads leave over.
+
+So:
+
+- **Making by hand is the ceiling,** and it is a cause: nobody pays more for a thing than it costs to make it oneself. A good no hand can make and no works yet makes has no price, as now. Forty times the base goes.
+- **A run's cost is the floor.** A works stops when the price does not cover its run.
+- **A shortage is a way further down the line,** dearer and at once. Bread short in Garwick is bread at the cost of the next way of getting it there ([market.md](market.md)).
+- **Steady prices and moving prices both come out.** A good made by works with room to spare stands at their cost while what is asked moves. A good on the land's slope moves with every harvest. That is Hicks's fixprice and flexprice (from memory), with no list of which good is which. On 19 December Claude had proposed such a list, and this replaces it.
+
+**It is not anybody working out the whole economy.** Stella, 19 December 2026, of who sets a price: "maybe cost plus is the way to go", by agents with "a very small view", and none that tries "to simulate the whole economy". Here each maker knows its own cost and what it can make, and each buyer goes to the cheapest that still has some. The program works out a month of market days, as it already does for the wage.
+
+## A plan is reckoned at the price it leaves
+
+A founder looks at one good in one town: who supplies it now, at what cost, and how much. He adds his own works to the line and reads the price that would then stand. His return is what he would earn at that price, over his plant. He builds if it is over the rate ([given.md](given.md): 10%).
+
+- A works that would take the place of hand-making, in a trade many times its size, reads a high return, and should: so did the first mills. The second founder of the year reads the line with the first already on it. The return falls with every works on order and stops at the rate. No room for a year's building is picked by hand.
+- A works that would add to a trade already served by works reads the rate or less, and is not built.
+- What calls a builder is the dearer way his works would take the place of. What prices him is the line with him on it. No plan reads a price that will not be there.
+
+W3's ruler stands: no return over 100% lasts five years.
+
+## Why it should settle, and what is not known
+
+Claude's reasoning, to be tested and not believed:
+
+- **Costs pull prices together.** A cost passed down a chain shrinks at every step by the share that is hours and ground, so prices set from costs settle by themselves. It is the price system of Leontief and of Sraffa (from memory), and the ledger of Stella's paper. Prices set from shelves have no such pull: they are held by gains picked by hand.
+- **What is asked passes up a chain the same way,** and settles for the same reason.
+- **The month's answer is found, as the wage is.** Finding it is arithmetic and no rule of the game. The search may step as it likes, so long as the answer put back in holds: every way in use costs no more than the price, and every way left idle costs no less.
+
+Not known, in the order Claude fears them:
+
+1. **Steps.** A line of ways is a staircase. If the month's answer is not found exactly, a price can jump between two steps month after month.
+2. **Hands.** Making by hand takes many hours, and the wage is found from the hands asked. The two searches lean on each other.
+3. **A chain's ring,** ore dug with machinery made of iron made of ore, inside the month's search. The reckoning has a year for it.
+4. **Speed.** The slowest year is near 3 s to 1900 and about 10 s by 2050, against a bar of 6.
+5. **The noise.** Claude's guess is that two games a nudge apart draw closer, since prices no longer wander. A works built or not built is still a fork.
+6. **Whether a calmer economy is as good to watch.** Nobody knows without playing it.
+
+Claude was half wrong on 18 December. The reckoning worked as an instrument: it is what showed the plans' returns and how long gaps last. It failed the way Claude had plans read it. Weigh this page by that.
+
+## What it keeps
+
+- **The reckoning** is the line with every way built out: where a price ends. It stays as the ruler, and as the opening's resting state.
+- **Prices that ration.** Its three questions (here now, keep it, send it) are ways on the line, and its bench is the bench for what the ground gives.
+- **One budget.** Households choose at the prices they pay, as built.
+- **Make or buy, and one roof** ([works.md](works.md), W5 and W6). Making a thing oneself is one more way on the line.
+- **The artisan.** Stella, 19 December 2026: there is "just a dude in their house who needs to eat" who "might just pick up some rocks from the nearby field and then turn them in their little workshop into just like things". He is the last way on every line a hand can reach, and he is why a chain starts.
+- **The goods screen** gets its best answer to "why is that there?": a good's card shows its line in a town, who supplies it, at what cost, and which way sets the price.
+
+## What goes
+
+With piece 3, in the same commit: `price_speed`, `price_flow`, the markup and `MAX_STEP`; two months of stock as a rule of price; the ceiling of forty times and the floor; the glut brake and its months; the price rule's crumbs; the price held at the ceiling for a good with none; the plans' price on its path and the path's speed; the price makers expect, for works (`expect_rate`); the year's room and its shares; the hurdle's tripling; the operating rate's margin and band. With piece 4: `expect_rate` for the land, `trade_cap` and `trade_k`.
+
+## Pieces
+
+Each ends in something to look at.
+
+| | Piece | Done when |
+|---|---|---|
+| 1 | **Supply watches.** At each year's end, for every town and good: the ways there are, cheapest first, with what each can make and what each did supply. Three prices side by side: the market's, the line's and the reckoned. Every plan of the year read a second way, at the price it would leave. Then the quantities: at reckoned prices, what must be made where, against the plant and the hands that are there. It moves nothing. | A run with it on is the same run to the byte. The report has, for planets 1 to 3 and both starts to 1900: how far the market's price stands from the line's; the town-goods where no way is left; the plans' returns at the price they leave, by decade, beside what they reckoned |
+| 2 | **Made at home.** Matter marks every row that needs only hand tools and a hearth, with its hours, and no plant bill or least size. It can be built beside piece 1. | The export writes them. The count of 1750's goods with a hand's way is written down. Pins, yarn, cloth, nails and bar iron are read against a source. Piece 1's count of town-goods with no way left falls to what no hand can make |
+| 3 | **The turn.** For every made good the month's price is the cost of the last way needed. A plan reads the price it leaves. The rate is 10%. Everything under "What goes" is deleted in the same commit. One builder, alone on the Economy line, the whole of it on one branch, played on eight planets before it is judged. | The answer put back in holds every month, by a test. Money balances. The rulers below are read and written down, whatever they say. Two games a nudge apart are read at 1900 and the distance is written down. The slowest year is written down |
+| 4 | **What the ground gives.** The harvest at harvest, kept and sent, by the same rule on the land's slope. [market.md](market.md)'s bench passes in the game. | `expect_rate` is deleted. A harvest a tenth short raises grain by about three tenths |
+
+After them, in this order: hours chosen ([hours.md](hours.md), 1 and 2); plant at its real size (W3); one roof and make or buy (W5 and W6); the opening on the reckoning's resting state ([opening.md](opening.md)).
+
+**Piece 1 is a test that can fail.** Read it before anybody touches the month:
+
+- If no way is left for most town-goods even on a settled start in 1850, the turn hangs on the hand's ways alone, and piece 2 is the larger piece.
+- If plans read at the price they leave still reckon thousands of per cent in every decade, the fault is in the plant's bills, which are W3's, and no rule of price would have mended it.
+- If the works of one way in one town stand a hundred times apart in cost, the fault is in the content or in learning.
+- If the region cannot make what it asks at reckoned prices with the hands it has, the fault is in the goods themselves.
+
+Each of those says where to work next. If none holds, build piece 3.
+
+**While this is built, nothing more is mended in the old price rule,** its ceiling or its brake. A mend there is thrown away with piece 3, and moves every golden on the way.
+
+## Rulers
+
+To read beside a run, never to steer by. Each source is to be opened before its number is written down.
+
+- A new good's price falls toward its cost within a decade or two: fine cotton yarn, to about a tenth of its 1780s price by the 1830s (Ellison 1886, from memory).
+- The share of a trade still made by hand, by decade: Britain's hand-loom weavers, about 240,000 in the 1820s and a few tens of thousands by 1850 (Bythell 1969, from memory).
+- What a works earns, beside the profit rate of British industry (Allen 2009, Fig. 3, read for the devlog of 19 December).
+- How often a made good's price changes: about once a year in a modern survey (Blinder and others 1998, from memory). Grain's price climbs from harvest to harvest by the cost of keeping it ([market.md](market.md)).
+- Two games a nudge apart, at 1900.
+
+Rulers that need no history of 300 years come first: what pins, yarn, cloth, nails and bar iron cost in hours of work, by hand and by works, beside the sources. A history is chaotic; a cost is not.
+
+## What it touches
+
+- **Prices** ([rules/prices.md](../rules/prices.md), [rules/longrun.md](../rules/longrun.md)): replaced by piece 3 for made goods, and by piece 4 for the rest.
+- **The reckoning:** piece 1 is its other half. The path of [reckoning.md](reckoning.md)'s piece 2 landed on 19 December, and plans read it until piece 3 puts the line in its place. What it gave every good a works can make, a reckoned price, stays.
+- **The rate:** given ([given.md](given.md)). Nothing here waits on a rate that is found.
+- **Works:** entry, the review, the operating rate and the year's room read the line. W3 follows piece 3.
+- **Matter:** piece 2, and the mark for a good that cannot leave the yard.
+- **The window:** a good's line on its card, and a map measure for the way that sets each town's price.

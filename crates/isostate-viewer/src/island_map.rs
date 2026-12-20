@@ -91,6 +91,11 @@ pub struct MapPicture {
     /// planet, when the map shows the planet alone (if any region of it is
     /// kept) with the region asked for outlined
     pub made: bool,
+    /// the grounds the region holds, as its mines will find them
+    /// (`globeland::grounds_held`), and the key ones it lacks by their words
+    /// (`globeland::KEY_GROUNDS`); both empty until the region is made
+    pub held: Vec<String>,
+    pub lacks: Vec<&'static str>,
 }
 
 impl MapPicture {
@@ -102,7 +107,7 @@ impl MapPicture {
 
 /// The rules a new game with these choices begins on, as `Game::begin_with` lays them.
 pub fn params_for(ask: &MapAsk) -> Result<Params, String> {
-    let mut p = isostate_core::save::params(Rules::Game, ask.seed, 0);
+    let mut p = isostate_core::save::params(Rules::Game, ask.seed);
     if ask.landfall {
         isostate_core::landfall::landfall(&mut p);
     }
@@ -124,7 +129,7 @@ fn sited(p: &Params, mut world: World) -> (World, Vec<usize>) {
 /// the two threads asked, for a map that cannot be made.)
 pub fn make(ask: &MapAsk, turn: u64, whole: bool) -> MapPicture {
     let t0 = Instant::now();
-    let empty = |fault: String| MapPicture { turn, whole, rgba: vec![0; MAP_W * MAP_H * 4], land_km2: 0.0, people: 0.0, towns: 0, took: 0.0, fault: Some(fault), place: None, made: false };
+    let empty = |fault: String| MapPicture { turn, whole, rgba: vec![0; MAP_W * MAP_H * 4], land_km2: 0.0, people: 0.0, towns: 0, took: 0.0, fault: Some(fault), place: None, made: false, held: Vec::new(), lacks: Vec::new() };
     let p = match params_for(ask) {
         Ok(p) => p,
         Err(e) => return empty(e),
@@ -142,7 +147,7 @@ pub fn make(ask: &MapAsk, turn: u64, whole: bool) -> MapPicture {
             let outline = g.at().map(|(la, lo)| isostate_core::globeland::outline_at(la, lo, radius));
             draw_planet(&mut rgb, &map, outline.as_deref(), ask.view, isostate_core::globeland::planet_views(p.seed, g).as_ref());
         }
-        return MapPicture { turn, whole, rgba: to_rgba(&rgb), land_km2: 0.0, people: isostate_core::landfall::people(&p), towns: 0, took: t0.elapsed().as_secs_f32(), fault: None, place: None, made: false };
+        return MapPicture { turn, whole, rgba: to_rgba(&rgb), land_km2: 0.0, people: isostate_core::landfall::people(&p), towns: 0, took: t0.elapsed().as_secs_f32(), fault: None, place: None, made: false, held: Vec::new(), lacks: Vec::new() };
     }
     let area = match isostate_core::globeland::area(p.seed, g) {
         Ok(a) => a,
@@ -152,7 +157,8 @@ pub fn make(ask: &MapAsk, turn: u64, whole: bool) -> MapPicture {
     let views = if ask.view == PlanetView::Height { None } else { isostate_core::globeland::planet_views(p.seed, g) };
     let rgba = draw_globe(&world, &sites, &area, ask.view, views.as_ref());
     let land = world.land.iter().filter(|&&l| l).count() as f64 * CELL_KM2;
-    MapPicture { turn, whole: true, rgba, land_km2: land, people: isostate_core::landfall::people(&p), towns: sites.len(), took: t0.elapsed().as_secs_f32(), fault: None, place: Some(place_words(&area)), made: true }
+    let (held, lacks) = (isostate_core::globeland::grounds_held(&world), isostate_core::globeland::key_grounds_lacking(&world));
+    MapPicture { turn, whole: true, rgba, land_km2: land, people: isostate_core::landfall::people(&p), towns: sites.len(), took: t0.elapsed().as_secs_f32(), fault: None, place: Some(place_words(&area)), made: true, held, lacks }
 }
 
 /// Whether the map of `ask` waits for its planet to be made: a piece of a
@@ -608,6 +614,10 @@ mod tests {
         // island 7: about 23,000 km² of land, 135,000 people, near six a km²
         assert!((15_000.0..35_000.0).contains(&m.land_km2), "{}", m.land_km2);
         assert!((3.0..10.0).contains(&m.density()), "{}", m.density());
+        // the game's own start holds the six key grounds, and says which it holds
+        // (planets 2 and 3 lack copper where the game puts their regions: `examples/globe_areas.rs`)
+        assert!(m.lacks.is_empty(), "the default start lacks {:?}", m.lacks);
+        assert!(isostate_core::globeland::KEY_GROUNDS.iter().all(|(_, g)| m.held.iter().any(|h| h == g)), "{:?}", m.held);
         // sea and land both drawn: some pixels blue, some green
         let px: Vec<&[u8]> = m.rgba.chunks(4).collect();
         assert!(px.iter().any(|p| p[2] > p[1] && p[2] > p[0]));

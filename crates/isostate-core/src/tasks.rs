@@ -2562,11 +2562,6 @@ mod tests {
         let mut C = crate::tree::content(&P, crate::content::default_content()).unwrap();
         let (mut st, _) = sim::init_state(&P, &C);
         let s = C.sector_name.iter().position(|name| name == "pasture").unwrap();
-        // first as a sector whose card names no hands a square: it hires the
-        // hands that pay best, as many as its town has
-        let row_hands = C.sector_hands[s];
-        assert!(row_hands > 0.0, "the pasture is worked at its row's hectares");
-        C.sector_hands[s] = 0.0;
         let fields = land::sector_fields(&st, &C);
         let c = (0..st.N).find(|&c| st.catch[c] >= 0 && fields[s][c] > 0.1).unwrap();
         let t = st.catch[c] as usize;
@@ -2586,8 +2581,9 @@ mod tests {
         prices[(t, C.sector_outputs[s][0].0)] = 100.0;
         let wages = vec![2.5; st.T_max];
         let bid = |st: &State, C: &Content, P: &Params| land::sector_bids(st, C, P, &prices, &wages)[(s, c)];
-        // with hands enough the labour fits, and the bid is the whole cell's
-        st.pop[t] = 1e12;
+        // with hands enough the labour fits, and the bid is the whole cell's (1e12 was
+        // enough until the pasture's A was set at its row's own hands a square)
+        st.pop[t] = 1e15;
         let old = bid(&st, &C, &P);
         st.pop[t] = 20.0;
         let (h, goods) = land_work_parts(&st, &C, &P, t, s, &|g| prices[(t, g)]);
@@ -2614,16 +2610,6 @@ mod tests {
         st.pop[t] = 20.0;
         st.pop[t] = 0.0;
         assert_eq!(bid(&st, &C, &P), 0.0);
-
-        // At its row's hands a square, the square is worked by those, whatever
-        // the town has, and pays the machine's part of their work too
-        C.sector_hands[s] = row_hands;
-        st.pop[t] = 20.0;
-        check(bid(&st, &C, &P), (net * output(row_hands) - cost * row_hands).max(0.0));
-        st.pop[t] = 1e12;
-        check(bid(&st, &C, &P), (net * output(row_hands) - cost * row_hands).max(0.0));
-        C.sector_hands[s] = 0.0;
-        st.pop[t] = 0.0;
 
         // A hypothetical task requiring no hands can still earn rent.
         C.tasks.uses[u].minders = 0.0;

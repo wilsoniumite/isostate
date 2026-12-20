@@ -10,7 +10,7 @@
 //! - **Its month.** One byte a works (`f_month`). The works standing when the
 //!   recorded run opens in 1750 take their place in the works' table modulo 12,
 //!   so no draw is spent; a works founded later takes the month it was founded
-//!   in. A works founded at the year's end (the families, the hand's edits)
+//!   in. A works founded at the year's end (the hand's edits)
 //!   takes December, since the year's end follows December's month, so its
 //!   first review comes a whole twelve months later.
 //! - **Its books.** `f_profit_acc` is set back to nothing at founding and at each
@@ -46,7 +46,7 @@
 //! What stays yearly: the settling of ground, the year's lists
 //! (`new_firms_year`, `closed_year`, which the year's months fill and January
 //! clears), the counts of works nearby that entry reads (`same_counts`,
-//! `any_counts`), the families, and the warm-up, which never runs a month of
+//! `any_counts`), and the warm-up, which never runs a month of
 //! the recorded run and so reviews and enters at the year's end as before.
 
 use isostate_globe::m;
@@ -151,6 +151,15 @@ pub fn founded(st: &mut State, f: usize) {
 /// months as they stand when it holds twelve (and always while off).
 pub fn year_profit(st: &State, f: usize) -> f64 {
     let acc = st.f_profit_acc[f];
+    match st.bm.f_held.get(f) {
+        Some(&n) if n != 12 && n > 0 => acc * 12.0 / n as f64,
+        _ => acc,
+    }
+}
+
+/// A works' make over the months it holds, as a year's, as `year_profit`.
+pub fn year_out(st: &State, f: usize) -> f64 {
+    let acc = st.f_out_acc[f];
     match st.bm.f_held.get(f) {
         Some(&n) if n != 12 && n > 0 => acc * 12.0 / n as f64,
         _ => acc,
