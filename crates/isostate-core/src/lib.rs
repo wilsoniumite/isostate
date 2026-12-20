@@ -84,6 +84,7 @@ pub mod machines;
 pub mod market_news;
 pub mod mat;
 pub mod mines;
+pub mod fish;
 pub mod money;
 pub mod names;
 pub mod ndimage;
