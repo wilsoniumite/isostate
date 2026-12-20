@@ -1363,7 +1363,7 @@ mod tests {
     fn a_goods_step_is_one_more_than_its_deepest_input_by_its_shallowest_method() {
         let mut r = replay::made_up(1, 2, 2, vec![0; 4], vec![0; 4], vec![0; 4], vec![-1; 4], &[0], None);
         r.header.goods = goods(&["ore", "coal", "iron", "steel", "rails", "tool"]);
-        let m = |out: usize, inputs: Vec<(usize, f32)>| replay::Method { name: String::new(), label: String::new(), out, k0: 1.0, inputs: Some(inputs), heat: None, labor: None, capital: None };
+        let m = |out: usize, inputs: Vec<(usize, f32)>| replay::Method { name: String::new(), label: String::new(), out, k0: 1.0, inputs: Some(inputs), heat: None, labor: None, capital: None, hands: None };
         // iron from ore and coal; steel from iron; rails from steel, or (a short way) from iron;
         // tools from rails and from tools (a loop of their own)
         r.header.methods = vec![m(2, vec![(0, 1.0), (1, 1.0)]), m(3, vec![(2, 1.0)]), m(4, vec![(3, 1.0)]), m(4, vec![(2, 1.0)]), m(5, vec![(5, 1.0)])];

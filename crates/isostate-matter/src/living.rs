@@ -436,7 +436,8 @@ pub const SPIN_LINEN_H_KG: f64 = 13.0 / (19.0 * OZ_KG);
 /// per lb and the preparatory processes of picking, carding, and roving 9d per lb" (R. Guest, A Compendious
 /// History of the Cotton-Manufacture, 1823, pp. 10-11, as Humphries and Schneider 2020, p. 8, give it), at a
 /// like day's wage. Wool "was usually already combed when provided to spinners" (the same paper, note 27, after
-/// Styles), and flax came hackled; no source opened gives the hours of either, and they are left out.
+/// Styles), and flax came hackled by a trade of its own (from memory); no source opened gives the hours of either,
+/// and they are left out.
 pub const SPIN_COTTON_H_KG: f64 = 2.0 * 13.0 / (8.0 * OZ_KG);
 /// Silk is reeled from the cocoon, not spun: "the labour requirement was 1.33 man days per kg of raw silk"
 /// (Chandra Reddy 1993, as D. Elumalai and others give it, "Evaluation of charka and cottage reeling units in
