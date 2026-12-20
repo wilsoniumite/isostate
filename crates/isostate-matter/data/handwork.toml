@@ -188,12 +188,21 @@ name = "ironworks"
 rehandle = 1.0
 lead_m = 48.8
 [[kind]]
+name = "the bloomery"
+# as the ironworks, whose kind held the bloomery until 20 December 2026
+rehandle = 1.0
+lead_m = 48.8
+[[kind]]
 name = "lime and cement"
 # estimated, because no source read gives it: a kiln is charged at its top, as a furnace is
 rehandle = 1.0
 [[kind]]
 name = "charcoal and coke"
 # estimated, because no source read gives it: the wood is stacked into the clamp, the coal into the oven
+rehandle = 1.0
+[[kind]]
+name = "charcoal burning"
+# as charcoal and coke, whose kind held the colliers' heaps until 20 December 2026
 rehandle = 1.0
 [[kind]]
 name = "ceramics and glass"

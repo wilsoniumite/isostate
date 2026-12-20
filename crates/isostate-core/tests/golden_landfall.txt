@@ -12,9 +12,9 @@
 #   ISOSTATE_GOLDEN_WRITE="what moved them and why" cargo test -p isostate-core --test golden_game -- --nocapture
 # which writes the reason as the one line below (git keeps the earlier ones).
 # Taken: the region twice the area (120 by 168 cells) and the game's start
-# half settled, merged with main's crops, fish, goods window, globe, small
-# works in houses and supply watches (big-region, 20 December 2026)
-1750-1775 economy  0xaa19162b5c80c64d
-1750-1775 books    0x158a67807f238776
-1750-1775 news     0xb4f9bdbe9dd769ba
-1750-1775 run.bin  0x0a14d8edb8658a54
+# half settled, on main with the hand rows from their sources (big-region, 20
+# December 2026)
+1750-1775 economy  0xcd41e33cee269d8b
+1750-1775 books    0x47801b31e207e302
+1750-1775 news     0xfe17864a61026799
+1750-1775 run.bin  0x3894ae9e55443ec7

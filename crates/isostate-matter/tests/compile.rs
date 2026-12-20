@@ -71,10 +71,17 @@ fn a_plant_bill_prices_the_yard_in_loads_per_month_of_capacity() {
     assert_eq!(a.methods.len(), b.methods.len());
     // The clay shaft with its bellows and shelter (clay_shaft.toml) buys nothing a region without iron lacks,
     // where the ordinary bill is a share of a puddling works of iron and machines. At 260 kg a year it costs more
-    // a load of capacity than that large works' share, so its iron is dearer, by less than a tenth (0.1117 to
-    // 0.1214 on 18 December 2026).
+    // a load of capacity than that large works' share (until 20 December 2026 its iron was dearer by less than a
+    // tenth, 0.1117 to 0.1214 on 18 December; since the bloomery's hours were read from Cleere's smelt the finery
+    // sets bar iron's price, and the bill moves the bloomery's own plant alone).
+    let plant = |f: &compile::Game| -> f64 {
+        let m = f.methods.iter().find(|m| m.name == "bloomery").unwrap();
+        m.capital.iter().map(|(k, a)| a * f.good(k).unwrap().price).sum()
+    };
+    let (va, vb) = (plant(&a), plant(&b));
+    assert!(vb > va, "{va} {vb}");
     let (pa, pb) = (a.good("bar_iron").unwrap().price, b.good("bar_iron").unwrap().price);
-    assert!(pb > pa && pb < 1.1 * pa, "{pa} {pb}");
+    assert!(pb >= pa && pb < 1.1 * pa, "{pa} {pb}");
     let shaft_plant = &b.methods.iter().find(|m| m.name == "bloomery").unwrap().capital;
     assert!(shaft_plant.keys().all(|k| ["clay", "lumber", "timber"].contains(&k.as_str())), "{shaft_plant:?}");
     assert!(a.methods.iter().find(|m| m.name == "bloomery").unwrap().capital.keys().any(|k| ["iron", "bar_iron", "machinery"].contains(&k.as_str())));
@@ -238,7 +245,13 @@ fn the_bloomery_renews_clay_per_bar_without_buying_a_larger_furnace() {
     let written = b.methods.iter().find(|m| m.name == "bloomery").unwrap();
     assert!(written.fixed_inputs);
     assert!((written.inputs["clay"] * 36.3 / 18.1 - 14.0).abs() < 0.002);
-    assert!(b.good("bar_iron").unwrap().price > a.good("bar_iron").unwrap().price);
+    // the clay renewed makes the bloomery's inputs dearer; bar iron's price is the finery's since 20 December 2026
+    let inputs = |f: &compile::Game| -> f64 {
+        let m = f.methods.iter().find(|m| m.name == "bloomery").unwrap();
+        m.inputs.iter().map(|(k, a)| a * f.good(k).unwrap().price).sum()
+    };
+    assert!(inputs(&b) > inputs(&a));
+    assert!(b.good("bar_iron").unwrap().price >= a.good("bar_iron").unwrap().price);
     // Material already in the recipe is added to, not overwritten.
     let mixed = build(&RENEWED.replace("clay =", "stone ="));
     let e = mixed.cards.iter().find(|c| c.method == "bloomery").unwrap();

@@ -747,6 +747,11 @@ impl Board {
         let bytes = iso::record::pack(&sim.st, &sim.content, &sim.params, &sim.events, &sim.rec, "a saved game", false);
         let mut r = replay::parse("the saved game's record", &bytes)?;
         drop(bytes);
+        // what the ground holds node by node, which a record does not keep, from the game's own
+        // land, for the cut (cut.rs)
+        if let (Some(land), Some(lf)) = (r.land.as_mut().and_then(std::sync::Arc::get_mut), sim.st.world.landform.as_deref()) {
+            land.deposits = std::sync::Arc::new(lf.deposits.clone());
+        }
         // the books' years are the game's own, which the Markets panel asks the game's thread for
         // as it asks in any game played (`goods_card`): the record's index of them, which reads a
         // recorded run's file, is not wanted
@@ -2096,6 +2101,7 @@ pub fn apply_year(r: &mut Replay, y: &LiveYear) {
             .iter()
             .map(|w| replay::Working {
                 cell: w.cell as u32,
+                sector: w.sector as u16,
                 class: r.holds.sectors.get(w.sector).map_or_else(|| replay::Sector::of_old_record(w.sector, String::new(), 0).class, |s| s.class),
                 opened: w.opened,
                 hands: w.hands,

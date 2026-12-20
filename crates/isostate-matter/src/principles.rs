@@ -25,6 +25,10 @@ use crate::{generate, Data, World};
 /// history). The steps below are stand-ins and read no year; stage 3's run does: `history::capability`
 /// knows each key from its year on.
 pub const KEYS: &[(&str, &str, i32)] = &[
+    // a trade divided among hands, "about eighteen distinct operations" for a pin (Smith 1776, I.1): what a small
+    // works knows and a hearth does not (machines.rs, the pins; 20 December 2026). Its year is John Tilsley's pin
+    // works at Gloucester, from memory; any year before 1750 serves, since Smith saw such works at work
+    ("manufactory", "a trade divided among many hands in one shop, each at one operation", 1626),
     ("rotation", "a rotation of crops with clover, fixing nitrogen", 1730),
     ("crucible", "steel melted in clay crucibles", 1740),
     ("hydraulic_lime", "lime that sets under water", 1756),
@@ -113,7 +117,7 @@ pub fn steps() -> Vec<Capability> {
         }
     };
     let mut c = Capability::ancient(1600.0);
-    add(&mut c, &["condenser", "coking", "steam_engine", "acids", "crucible", "rotation"]);
+    add(&mut c, &["condenser", "coking", "steam_engine", "acids", "crucible", "rotation", "manufactory"]);
     add(&mut c, &["hearth_grate"]);
     c.engine_eff = 0.01;
     out.push(c.clone().named("1750"));

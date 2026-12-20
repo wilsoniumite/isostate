@@ -64,9 +64,11 @@ fn off_is_main() {
 // 9c0fbee9 (the tree without warmth): its coals, iron ores and 1993 types add 16 goods and 6 rows, and the sums move
 // only because they weight each input by its good's index, which the added goods shift; then from main at e007a20f
 // (the pit's machines, 2 goods and 2 rows more) with the deposits merged and warmth left out: the sums held;
-// then the fish of piece 5 (18 December 2026), a good of nature and the row that catches it, which shift the food sum
-const MAIN_GOODS: usize = 2617;
-const MAIN_ROWS: usize = 22469;
+// then the fish of piece 5 (18 December 2026), a good of nature and the row that catches it, which shift the food sum;
+// then matter's hand rows read from sources (20 December 2026): pins, a good and its two rows, and the fibre crops dug
+// with a spade, nine rows
+const MAIN_GOODS: usize = 2618;
+const MAIN_ROWS: usize = 22480;
 const MAIN_WARMTH: (usize, f64, f64) = (42, 19538.974568460926, 10.5);
 const MAIN_CUT: (f64, f64) = (0.0002, 0.009);
 const MAIN_FOOD: (usize, f64, f64) = (7, 7.590514673224, 0.09525882352941177);
