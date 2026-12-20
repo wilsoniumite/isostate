@@ -1027,6 +1027,8 @@ impl Replay {
 #[derive(Clone, Debug)]
 pub struct Working {
     pub cell: u32,
+    /// its sector, in the core's order (`Holds::sectors`), so the ground it digs
+    pub sector: u16,
     /// its display class (`world::QUARRY` .. `world::COALMINE`)
     pub class: u8,
     /// the year it was opened; 0 for one that lies abandoned
@@ -1288,6 +1290,7 @@ pub(crate) fn parse(path: &str, buf: &[u8]) -> Result<Replay, String> {
                 (a..b)
                     .map(|i| Working {
                         cell: cell[i] as u32,
+                        sector: sector[i] as u16,
                         class: sectors.get(sector[i] as usize).map_or_else(|| Sector::of_old_record(sector[i] as usize, String::new(), 0).class, |s| s.class),
                         opened: opened[i],
                         hands: hands[i],
@@ -1361,6 +1364,7 @@ pub(crate) fn parse(path: &str, buf: &[u8]) -> Result<Replay, String> {
                 shore: cell_flag("land_shore")?,
                 estuary: cell_flag("land_estuary")?,
                 middles: Default::default(),
+        deposits: Default::default(),
             }))
         }
         Some(_) => {

@@ -75,8 +75,8 @@ pub struct Kind {
     pub word: &'static str,
     pub label: &'static str,
     /// the ground's field it reads (`replay::Holds::fields`), or "cover" for the standing timber
-    field: &'static str,
-    stops: [u32; 5],
+    pub(crate) field: &'static str,
+    pub(crate) stops: [u32; 5],
 }
 
 /// Coal in soot, iron ore in haematite (a purple-red: until Lexi 26 it was rust,
@@ -341,6 +341,11 @@ pub struct MapOverlay {
     pub marks: Marks,
     /// the column lists the stacks (ready made and kept) in place of the rows of the one shown
     pub list: bool,
+    /// the column shows the stack's rows, its base and the legend's choices, to be changed one
+    /// by one (its Layers button); shut, it shows the view's key over the list of views
+    pub layers: bool,
+    /// the column's list shows the views folded under More views
+    pub more: bool,
     /// the row the column's search puts its answer in
     pub target: Row,
     /// each row's measure while the row is turned off, to come back when it is turned on
@@ -525,6 +530,8 @@ impl MapOverlay {
             preview: Preview::default(),
             marks: Marks::default(),
             list: false,
+            layers: false,
+            more: false,
             target: Row::Colour,
             off_rows: [None; NROWS],
             kept: Vec::new(),
@@ -667,6 +674,7 @@ impl MapOverlay {
     pub fn set(&mut self, ready: Option<usize>) {
         self.stack = ready.map_or(Stack::PLAIN, |i| READY[i].stack);
         self.list = false;
+        self.layers = false;
         self.target = Row::Colour;
         if let Some(i) = ready {
             self.last = i;
@@ -1691,9 +1699,14 @@ pub struct RowPick(pub Row);
 #[derive(Component, Clone, Copy)]
 pub struct BaseChip(pub Base);
 
-/// The column's Stacks: the list of stacks, or the rows of the one shown.
+/// The column's Layers: the rows of the view shown, its base and the legend's choices, or (Done)
+/// its key over the list of views again.
 #[derive(Component, Clone, Copy)]
-pub struct StacksButton;
+pub struct LayersButton;
+
+/// The column's More views, which unfolds the views that answer rarer questions.
+#[derive(Component)]
+pub struct MoreViews;
 
 /// The column's Keep: name the stack shown and keep it.
 #[derive(Component, Clone, Copy)]
@@ -1703,9 +1716,6 @@ pub struct KeepButton;
 #[derive(Component, Clone, Copy)]
 pub struct KeptChip(pub usize);
 
-/// The good before or after the one whose price is mapped (or the kind of ground).
-#[derive(Component, Clone, Copy)]
-pub struct GoodStep(pub i32);
 
 /// Choose how a measure's colours are spread.
 #[derive(Component, Clone, Copy)]
@@ -1914,10 +1924,11 @@ fn column_input(
     mut search: ResMut<crate::search::Search>,
     hits: Query<(&Interaction, &SearchHit), Changed<Interaction>>,
     rows: (Query<(&Interaction, &RowToggle), Changed<Interaction>>, Query<(&Interaction, &RowPick), Changed<Interaction>>, Query<(&Interaction, &BaseChip), Changed<Interaction>>),
-    buttons: (Query<&Interaction, (Changed<Interaction>, With<StacksButton>)>, Query<&Interaction, (Changed<Interaction>, With<KeepButton>)>, Query<(&Interaction, &KeptChip), Changed<Interaction>>),
+    buttons: (Query<&Interaction, (Changed<Interaction>, With<LayersButton>)>, Query<&Interaction, (Changed<Interaction>, With<KeepButton>)>, Query<(&Interaction, &KeptChip), Changed<Interaction>>),
+    more: Query<&Interaction, (Changed<Interaction>, With<MoreViews>)>,
 ) {
     // (the column is drawn again when what it shows changes here)
-    let before = (ov.stack, ov.list, ov.target);
+    let before = (ov.stack, ov.list, ov.target, ov.layers, ov.more);
     // the rows: on and off, the row the search fills, the base
     let (toggles, picks, bases) = rows;
     for (i, t) in &toggles {
@@ -1940,7 +1951,10 @@ fn column_input(
     // the list of stacks, keeping one, and one kept
     let (stacks, keeps, kepts) = buttons;
     if stacks.iter().any(|i| *i == Interaction::Pressed) {
-        ov.list = !ov.list;
+        ov.layers = !ov.layers;
+    }
+    if more.iter().any(|i| *i == Interaction::Pressed) {
+        ov.more = !ov.more;
     }
     if keeps.iter().any(|i| *i == Interaction::Pressed) {
         let name = ov.ready().map_or("", |i| READY[i].name).to_string();
@@ -1960,7 +1974,7 @@ fn column_input(
     }
     // an answer of the search, pressed or taken by Enter: the measure in the row the search
     // fills, or with the stacks listed or the map plain, on the map by itself; with its good
-    let fits = (!ov.list && ov.on()).then_some(ov.target);
+    let fits = (ov.layers && ov.on()).then_some(ov.target);
     let enter = search.enter.take();
     let mut hit = hits.iter().find(|(i, _)| **i == Interaction::Pressed).map(|(_, h)| *h);
     if enter == Some(crate::search::MAP) {
@@ -1991,7 +2005,7 @@ fn column_input(
         }
         search.clear(crate::search::NAME);
     }
-    if (ov.stack, ov.list, ov.target) != before {
+    if (ov.stack, ov.list, ov.target, ov.layers, ov.more) != before {
         ov.version += 1;
     }
 }
@@ -2002,7 +2016,6 @@ fn input(
     data: Res<Data>,
     mut ov: ResMut<MapOverlay>,
     chips: Query<(&Interaction, &StackChip), Changed<Interaction>>,
-    steps: Query<(&Interaction, &GoodStep), Changed<Interaction>>,
     ranges: Query<(&Interaction, &RangeChip), Changed<Interaction>>,
     scales: Query<(&Interaction, &ScaleChip), Changed<Interaction>>,
     trends: Query<(&Interaction, &TrendChip), Changed<Interaction>>,
@@ -2086,11 +2099,6 @@ fn input(
             // the stack shown, pressed again, leaves the map plain
             let want = if chip.0 == ov.ready() && ov.on() { None } else { chip.0 };
             ov.set(want);
-        }
-    }
-    for (i, s) in &steps {
-        if *i == Interaction::Pressed {
-            turn = s.0;
         }
     }
     for (i, c) in &ranges {
@@ -2640,6 +2648,19 @@ fn scale_tip() -> crate::tips::Tip {
 }
 
 #[allow(clippy::too_many_arguments)]
+/// The three questions the column asks first of the good in hand (the trail's): who makes it,
+/// where it goes, what it costs, each a ready stack by its word (Stella, 20 December 2026: "you
+/// have a good. What do you want to know? You want to know which cities produce that good. You
+/// want to see the trade flows. You want to see how much does it cost.").
+pub const GOOD_ASKS: [(&str, &str); 3] = [("makers", "Who makes it"), ("trade", "Where it goes"), ("costs", "What it costs")];
+
+/// The column's other groups of views, by the ready stacks' words; every other stack is under
+/// More views.
+pub const GROUPS: [(&str, &[&str]); 2] = [
+    ("The land", &["deposits", "rent", "reach", "workers", "areas", "traffic"]),
+    ("The people", &["residents", "growth", "wages", "density", "migration"]),
+];
+
 fn legend_card(
     mut commands: Commands,
     mut ov: ResMut<MapOverlay>,
@@ -2649,7 +2670,8 @@ fn legend_card(
     search: Res<crate::search::Search>,
     sheet: Option<Res<crate::shots::Sheet>>,
     layout: Res<crate::layout::Layout>,
-    mut drawn: Local<(f32, u64)>,
+    cut: Res<crate::cut::Cut>,
+    mut drawn: Local<(f32, u64, bool)>,
     mut card: Query<&mut Visibility, With<LegendCard>>,
     body: Query<(Entity, Option<&Children>), With<LegendBody>>,
 ) {
@@ -2664,14 +2686,14 @@ fn legend_card(
     }
     // the legend's figures are laid out to the column's width, which a narrower window narrows
     let card_w = (layout.rects.column.w - 2.0 * CARD_PAD).max(160.0);
-    if ov.card == Some(ov.version) && *drawn == (card_w, search.version) {
+    if ov.card == Some(ov.version) && *drawn == (card_w, search.version, cut.on) {
         return;
     }
     let (Ok(mut vis), Ok((e, children))) = (card.single_mut(), body.single()) else { return };
     // the standard shots are of the island: the map's column is left out of them while the map is plain, as the news is
     vis.set_if_neq(if sheet.is_some() && !ov.on() { Visibility::Hidden } else { Visibility::Inherited });
     ov.card = Some(ov.version);
-    *drawn = (card_w, search.version);
+    *drawn = (card_w, search.version, cut.on);
     if let Some(ch) = children {
         for c in ch.iter() {
             commands.entity(c).despawn();
@@ -2683,7 +2705,7 @@ fn legend_card(
     let ready = ov.ready();
     let typed = search.of(crate::search::MAP).trim().to_string();
     let naming = search.focus == Some(crate::search::NAME);
-    let rows_shown = ov.on() && !ov.list;
+    let rows_shown = ov.on() && ov.layers;
     let held = ov.since_year.map(|y| r.y0 + y as i32);
     let compare = ov.compare.map(|y| r.y0 + y as i32);
     let good_of = |m: M| match m.row().takes {
@@ -2698,11 +2720,31 @@ fn legend_card(
             row.spawn(text(&f, "Map", 19.0, INK));
             row.spawn(Node { flex_grow: 1.0, ..default() });
             ui::keycap(row, &f, "M");
+            // the cut through the land (cut.rs), lit while it is made
+            chip_button(row, &f, "Cut", cut.on, accent, crate::cut::CutButton);
+            ui::keycap(row, &f, "C");
             if ov.on() {
-                ui::small_button(row, &f, if ov.list { "Rows" } else { "Stacks" }, StacksButton);
                 ui::small_button(row, &f, "Plain map", StackChip(None));
             }
         });
+        if cut.on {
+            crate::cut::key(p, &f, r, card_w);
+        }
+        if ov.on() && !rows_shown {
+            // the view shown: its name, its key, and Layers to change it row by row
+            p.spawn(Node { width: Val::Px(card_w), align_items: AlignItems::Center, column_gap: Val::Px(6.0), margin: UiRect::top(Val::Px(2.0)), ..default() }).with_children(|row| {
+                let name = ready.map_or_else(|| ov.kept.iter().find(|k| k.stack == ov.stack).map_or("Own".to_string(), |k| k.name.clone()), |i| READY[i].name.to_string());
+                row.spawn((text(&f, &name, 15.0, INK), Node { flex_grow: 1.0, ..default() }));
+                ui::small_button(row, &f, "Layers", LayersButton);
+            });
+            let main = [Row::Colour, Row::Flows, Row::Works, Row::Towns].into_iter().find_map(|row| ov.stack.get(row).zip(ov.legends[row as usize].as_ref()));
+            if let Some((m, l)) = main {
+                let chosen_good = good_of(m).unwrap_or_default();
+                p.spawn((Node { flex_direction: FlexDirection::Column, row_gap: Val::Px(5.0), padding: UiRect::new(Val::Px(2.0), Val::Px(0.0), Val::Px(1.0), Val::Px(6.0)), ..default() }, Chosen)).with_children(|p| {
+                    legend_body(p, &f, m, l, card_w - 2.0, accent, ov.trend, held, compare, ov.sheet, &chosen_good, ov.stack.get(Row::Colour) == Some(m), false);
+                });
+            }
+        }
         if rows_shown {
             // the stack's name, and Keep, which names it and keeps it
             p.spawn(Node { width: Val::Px(card_w), align_items: AlignItems::Center, column_gap: Val::Px(6.0), ..default() }).with_children(|row| {
@@ -2712,6 +2754,7 @@ fn legend_card(
                 if !naming {
                     ui::small_button(row, &f, "Keep", KeepButton);
                 }
+                ui::small_button(row, &f, "Done", LayersButton);
             });
             if naming {
                 p.spawn(Node { margin: UiRect::vertical(Val::Px(2.0)), ..default() }).with_children(|row| {
@@ -2724,7 +2767,7 @@ fn legend_card(
         p.spawn(Node { margin: UiRect::vertical(Val::Px(3.0)), ..default() }).with_children(|row| {
             let hint = match fits {
                 Some(row) => format!("Search {}", row_word(row).to_lowercase()),
-                None => "Search measures".to_string(),
+                None => "Search a good or a view".to_string(),
             };
             crate::search::field(row, &f, crate::search::MAP, card_w, &hint, &search);
         });
@@ -2799,7 +2842,7 @@ fn legend_card(
                         if row == Row::Colour {
                             b.insert(Chosen);
                         }
-                        b.with_children(|p| legend_body(p, &f, m, l, card_w - 22.0, accent, if row == Row::Colour { ov.trend } else { None }, held, compare, ov.sheet, &chosen_good, row == Row::Colour));
+                        b.with_children(|p| legend_body(p, &f, m, l, card_w - 22.0, accent, if row == Row::Colour { ov.trend } else { None }, held, compare, ov.sheet, &chosen_good, row == Row::Colour, true));
                     }
                     Row::Contours if !l.low.is_empty() => {
                         p.spawn((text(&f, &l.low, 12.0, MUTED), Node { margin: UiRect::new(Val::Px(22.0), Val::Px(0.0), Val::Px(0.0), Val::Px(4.0)), ..default() }));
@@ -2836,10 +2879,49 @@ fn legend_card(
             });
             return;
         }
-        // the stacks: those ready made, then those the player kept
-        for i in 0..READY.len() {
-            let on = ov.on() && Some(i) == ready;
-            list_row(p, &f, card_w, accent, on, READY[i].name, StackChip(Some(i)));
+        // the views: three questions of the good in hand, the land, the people, the rest folded
+        // under More views; then those the player kept
+        let good = r.header.goods.get(ov.good).map_or(String::new(), |g| g.label.clone());
+        let head = |p: &mut bevy::ecs::hierarchy::ChildSpawnerCommands, words: &str| {
+            p.spawn((text(&f, words, 12.0, MUTED), Node { margin: UiRect::new(Val::Px(6.0), Val::Px(0.0), Val::Px(5.0), Val::Px(1.0)), ..default() }));
+        };
+        let mut listed = vec![false; READY.len()];
+        let mut item = |p: &mut bevy::ecs::hierarchy::ChildSpawnerCommands, word: &str, name: &str| {
+            if let Some(i) = stack::ready(word) {
+                listed[i] = true;
+                list_row(p, &f, card_w, accent, ov.on() && Some(i) == ready, name, StackChip(Some(i)));
+            }
+        };
+        head(p, &if good.is_empty() { "A good".to_string() } else { format!("A good: {}", good.to_lowercase()) });
+        for (word, name) in GOOD_ASKS {
+            item(p, word, name);
+        }
+        for (title, words) in GROUPS {
+            head(p, title);
+            for word in words {
+                let name = stack::ready(word).map_or("", |i| READY[i].name);
+                item(p, word, name);
+            }
+        }
+        let shown_more = ov.more || ready.is_some_and(|i| !listed[i]);
+        p.spawn((
+            Node { width: Val::Px(card_w), align_items: AlignItems::Center, column_gap: Val::Px(6.0), padding: UiRect::axes(Val::Px(6.0), Val::Px(3.0)), margin: UiRect::top(Val::Px(4.0)), border_radius: BorderRadius::all(Val::Px(8.0)), ..default() },
+            BackgroundColor(Color::NONE),
+            Interaction::default(),
+            FocusPolicy::Block,
+            ui::Hoverable,
+            ui::ClearAtRest,
+            MoreViews,
+        ))
+        .with_children(|row| {
+            row.spawn(text(&f, if shown_more { "Fewer views" } else { "More views" }, 13.0, MUTED));
+        });
+        if shown_more {
+            for i in 0..READY.len() {
+                if !listed[i] {
+                    list_row(p, &f, card_w, accent, ov.on() && Some(i) == ready, READY[i].name, StackChip(Some(i)));
+                }
+            }
         }
         if !ov.kept.is_empty() {
             p.spawn((text(&f, "Kept", 12.0, MUTED), Node { margin: UiRect::new(Val::Px(6.0), Val::Px(0.0), Val::Px(4.0), Val::Px(1.0)), ..default() }));
@@ -2937,16 +3019,18 @@ fn list_row<C: Component>(p: &mut bevy::ecs::hierarchy::ChildSpawnerCommands, f:
 #[allow(clippy::too_many_arguments)]
 #[allow(clippy::too_many_arguments)]
 #[allow(clippy::too_many_arguments)]
-fn legend_body(p: &mut bevy::ecs::hierarchy::ChildSpawnerCommands, f: &Handle<Font>, kind: M, l: &Legend, card_w: f32, accent: Color, trend_on: Option<Since>, held: Option<i32>, compare: Option<i32>, sheet: bool, chosen: &str, colour: bool) {
+fn legend_body(p: &mut bevy::ecs::hierarchy::ChildSpawnerCommands, f: &Handle<Font>, kind: M, l: &Legend, card_w: f32, accent: Color, trend_on: Option<Since>, held: Option<i32>, compare: Option<i32>, sheet: bool, chosen: &str, colour: bool, options: bool) {
     if kind.row().takes != Takes::Nothing {
-        // which good: one step back or on (the goods' page chooses it too)
-        p.spawn(Node { align_items: AlignItems::Center, column_gap: Val::Px(6.0), ..default() }).with_children(|row| {
-            ui::small_button(row, f, "Back", GoodStep(-1));
-            row.spawn(Node { width: Val::Px((card_w - 150.0).clamp(90.0, GOOD_BOX_W)), justify_content: JustifyContent::Center, overflow: Overflow::clip_x(), ..default() }).with_children(|name| {
+        // which good or ground: chosen in the goods list or the column's search, which reach
+        // three hundred goods where stepping one by one could not (Stella, 20 December 2026:
+        // "back and next when we have 300 goods ain't gonna work")
+        let (what, how) = if kind.row().takes == Takes::Ground { ("Ground", "Type a kind of ground in the search above, or press G for the next the region holds.") } else { ("Good", "Choose another in the goods list, or type its name in the search above.") };
+        let tip = crate::tips::Tip::new(what, crate::tips::TipBody { term: what.into(), says: crate::words::plain(how.to_string()), small: true, ..default() });
+        p.spawn((Node { align_items: AlignItems::Center, column_gap: Val::Px(6.0), ..default() }, Interaction::default(), tip)).with_children(|row| {
+            row.spawn(text(f, what, 12.0, MUTED));
+            row.spawn(Node { width: Val::Px((card_w - 60.0).clamp(90.0, GOOD_BOX_W + 60.0)), overflow: Overflow::clip_x(), ..default() }).with_children(|name| {
                 name.spawn((text(f, chosen, 14.0, INK), TextLayout::default().with_no_wrap()));
             });
-            ui::small_button(row, f, "Next", GoodStep(1));
-            ui::keycap(row, f, "G");
         });
     }
     if !l.ramp.is_empty() {
@@ -3033,6 +3117,9 @@ fn legend_body(p: &mut bevy::ecs::hierarchy::ChildSpawnerCommands, f: &Handle<Fo
     if kind.row().takes == Takes::Ground && colour {
         // in a game, the ground's brush (sandbox.rs draws it here)
         p.spawn((Node { flex_direction: FlexDirection::Column, ..default() }, crate::sandbox::BrushSlot));
+    }
+    if !options {
+        return;
     }
     if let Some(range) = l.range {
         // how the ends are taken: three small chips, the one in use lit

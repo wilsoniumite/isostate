@@ -33,6 +33,9 @@ pub type TreeMaterial = ExtendedMaterial<StandardMaterial, Fade>;
 pub struct Fade {
     #[uniform(100)]
     pub params: FadeParams,
+    /// the cut (cut.rs `Cut::uniform`): nothing is drawn on the side it takes away
+    #[uniform(130)]
+    pub cut: Vec4,
 }
 
 #[derive(Clone, Copy, Debug, Default, Reflect, ShaderType)]
@@ -74,7 +77,7 @@ pub fn material(mut base: StandardMaterial) -> TreeMaterial {
     // (a tree's colours are solid, so the mask cuts nothing of its own: it is there so that every
     // pass runs the fragment's fade)
     base.alpha_mode = AlphaMode::Mask(0.5);
-    TreeMaterial { base, extension: Fade { params: FadeParams { camera: Vec4::ZERO, band: Vec4::new(FADE_FROM, FADE_TO, PATCHES, 0.0) } } }
+    TreeMaterial { base, extension: Fade { params: FadeParams { camera: Vec4::ZERO, band: Vec4::new(FADE_FROM, FADE_TO, PATCHES, 0.0) }, cut: Vec4::ZERO } }
 }
 
 /// How wide a pixel is on the map, for each cell of distance from a camera of this vertical field

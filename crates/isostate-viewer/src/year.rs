@@ -238,7 +238,7 @@ pub fn hand_over(table: &[YearMesh], phase: f32, whole: bool) -> Vec<usize> {
 pub struct Materials {
     pub built: Handle<BuiltMaterial>,
     pub flat: Handle<BuiltMaterial>,
-    pub smoke: Handle<StandardMaterial>,
+    pub smoke: Handle<crate::cut::CutStandard>,
     pub evergreen: Handle<crate::tree_fade::TreeMaterial>,
     pub leaves: Handle<crate::tree_fade::TreeMaterial>,
     pub bare: Handle<crate::tree_fade::TreeMaterial>,

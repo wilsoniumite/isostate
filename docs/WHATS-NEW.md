@@ -4,6 +4,10 @@ What changed for a player in each marked version, the newest first. The game sho
 
 ## 0.7.0-dev
 
+**Cut the land to see the mines.** C cuts the land away along a line through the middle of the view. The face shows each deposit at its depth, and what the pits have taken. Headframes, shafts and galleries are drawn where pits are at work. The moles were not consulted.
+
+**The map asks three questions first.** Pick a good, then Who makes it, Where it goes or What it costs. The other views are grouped, and the rarer ones fold under More views. Layers opens the rows and the chips. Back and Next have gone, since the search finds any of 300 goods.
+
 **Ironmasters reckon their own ore.** A colony now digs iron ore decades sooner. A pit is reckoned at what the furnaces would pay for its ore. Planet 7's colony digs in the 1750s, not the 1820s. The bloomeries had been waiting for the ore to dig itself.
 
 **Canals end in a basin.** A canal no longer ends at the town's crossroads. It ends in a basin by the last street, and pays for any houses in its way. Universities now sit against their town, and towns far off show their streets. The woods have room to become forests.

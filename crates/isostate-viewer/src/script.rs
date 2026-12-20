@@ -134,7 +134,7 @@
 //!                     reach, price, made, wages, growth, residents, deposits,
 //!                     traffic, workers, market, methods, density, made_km2,
 //!                     made_head, trade, works, routes, migration, owners, cost,
-//!                     gap, or plain (and pill, the
+//!                     gap, makers, costs, or plain (and pill, the
 //!                     same) for the Plain map button
 //!     base:WORD       the base under the stack's rows: diorama, faded or paper
 //!     pin             pin the trail's place on the graph over the timeline
@@ -200,7 +200,7 @@ use bevy::ui::{FocusPolicy, ScrollPosition, UiSystems};
 
 use crate::game::Game;
 use crate::live::Live;
-use crate::overlay::{GoodStep, MapOverlay, StackChip};
+use crate::overlay::{MapOverlay, StackChip};
 use crate::ui::{self, GoodRow, MarketsChip, MarketsShow, UiState};
 use crate::program::Program;
 use crate::{world, Data, MainCam, Orbit, Picked, Timeline};
@@ -459,6 +459,7 @@ fn key_code(name: &str) -> Option<KeyCode> {
         "7" => KeyCode::Digit7,
         "8" => KeyCode::Digit8,
         "a" => KeyCode::KeyA,
+        "c" => KeyCode::KeyC,
         "d" => KeyCode::KeyD,
         "e" => KeyCode::KeyE,
         "f" => KeyCode::KeyF,
@@ -1861,10 +1862,14 @@ fn step(world: &mut World, sc: &mut Script) {
                 frame = true;
             }
             Step::Good(turn) => {
-                match find_marked::<GoodStep>(world, if turn < 0 { "good:back" } else { "good:next" }, |s| s.0 == turn) {
-                    Ok(e) => press(world, sc, e),
-                    Err(why) => println!("script: no click: {why}"),
+                // (the legend's Back and Next went on 20 December 2026: G steps on, Shift and G back)
+                let mut keys = world.resource_mut::<ButtonInput<KeyCode>>();
+                if turn < 0 {
+                    keys.press(KeyCode::ShiftLeft);
+                    sc.keys.push(KeyCode::ShiftLeft);
                 }
+                keys.press(KeyCode::KeyG);
+                sc.keys.push(KeyCode::KeyG);
                 frame = true;
             }
             Step::Range(range) => {
