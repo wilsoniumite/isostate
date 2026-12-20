@@ -191,6 +191,8 @@ The rest of this heading is Claude's. The workshop she describes is the last way
 
 What it says, Claude's reading: matter's hand rows are too quick where they are not the main trade's own source (spinning, the bloomery and charcoal), and right for the smith. Against matter's cheapest way of 1750, bar iron wholly by hand costs 2.0 times as much (9.8 hours a load against 4.9), where Smith's nailers and pinmakers stood 3 to 240 times apart from the lone hand. If piece 3 reads these rows as they stand, the hand's way will undercut the bloomeries and the spinners far too often. The rows are to be mended in matter from the sources, before piece 3, and no factor put on them.
 
+**Mended, 20 December 2026.** The rows were read again from these sources and others, in matter, with no factor (the devlog of that day has the table): spinning by Jefferson's trials, wool 30.6 hours a kg, flax and hemp 24.1, cotton 114.6 with its carding and roving (Guest 1823); silk reeled at 13.3 (Chandra Reddy 1993); the colliers at Devereaux's two and a half days a cord; the bloomery at Cleere's smelt of 1969 and the smith's 4.04 hours a kg, 15.2 hours and 14.6 kg of charcoal a kg of bar; pins in two rows, Smith's lone hand (4,409 hours a kg) and his small works (18.4, a key of its own, `manufactory`); flax, hemp and cotton dug with a spade; the hand press, the slide rule, the stage coach, the seed drill and the jenny counted as a hand's work. Bar iron wholly by hand now costs 61 times matter's cheapest way of 1750, and 70 of the 81 goods known in 1750 have a hand's way. Weaving, nails and the finery were not mended.
+
 ## Small works live in houses, 20 December 2026
 
 Stella, 20 December 2026, after a playtest:

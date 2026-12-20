@@ -26,7 +26,9 @@
 # is not wanted is waste. `extra` takes fixed kilograms of goods a kilogram (a reductant, an oxidant). The heat
 # (MJ a kg) is taken at the band of t_c; above 1000 C the charge also wears a furnace's lining (the furnace
 # goods of machines.rs). `ops` are unit operations of stage 1's measure (H_OP hours of labour and as many of
-# plant a tonne each); `keys` the know-how it needs (stage 1's keys and those of principles.rs).
+# plant a tonne each); `hours_kg`, where given, is the labour a kilogram written from a source in place of the
+# ops' (whose hours are a mechanised works' of about 1900); `keys` the know-how it needs (stage 1's keys and
+# those of principles.rs).
 #
 # Goods are named by key: el:SYM, min:NAME, cpd:FORMULA (a listed compound), ore:DEPOSIT and crushed:DEPOSIT
 # (that deposit type's shallowest typical ore), mat:KEY (a material here), work, electricity, air, water.
@@ -234,15 +236,35 @@ work = 0.7
 src = "H;B"
 note = "nearly pure iron with threads of slag: tough, forges and welds by hammer"
 comp = [["Fe", 0.997], ["C", 0.001], ["Fe2SiO4", 0.002]]
+# The bloomery, mended on 20 December 2026 from sources read that day (docs/DEVLOG.md, "Matter's hand rows"):
+# - Its charcoal: "about 1kg of finished iron might require 12.3kg of ore and 14.6kg of charcoal" (Sim and
+#   Ridge, Iron for the Eagles, 2002, as B. Devereaux gives them in "Iron, How Did They Make It? Part II, Trees
+#   for Blooms", A Collection of Unmitigated Pedantry, 25 September 2020). A bloomery's charcoal is its fuel
+#   and its reductant both, charged in with the ore: 14.6 kg of carbon a kilogram, and no heat from any other
+#   fuel. It was 1 kg of carbon and 25 MJ at 1,200 C, which matter's cheapest furnace raised from 5.1 kg of
+#   anthracite, a fuel no bloomery could burn.
+# - Its hours, 15.2 a kilogram of bar, written whole (`hours_kg`; data/kinds.toml, "the bloomery"). A smelt
+#   of 10.5 hours gave a bloom of 8.8 kg from 91 kg of ore and 98.6 kg of charcoal (Henry Cleere's smelt 2 of
+#   1969, Wealden Iron Research Group, wealdeniron.org.uk), and "the final mass of the billet consolidated
+#   from the bloom might be about half of the mass of the original bloom" (Sim and Ridge, as Devereaux's
+#   "Part III: Hammer-time", 2 October 2020, gives them): 4.4 kg of bar a smelt. The crew is estimated,
+#   because Cleere blew with an electric blower: three, two at the bellows by turns and one charging, 31.5
+#   hours. The bloom's smithing is estimated at the smith's own rate on the iron he works, 4.04 hours a
+#   kilogram (data/machines.toml, [tools], the Commissioner of Labor's mattocks), on 8.8 kg: 35.6 hours. So
+#   67.1 hours for 4.4 kg. It was the ops' 0.036, read as a blast furnace is kept: 0.032.
+# - The iron the smelt and the smithing lose to slag and scale is not counted: the ore is the bar's own iron.
+# A ruler, not a number used: "the production of one kilogram of fully smithed bar iron required about 100kg
+# of charcoal and about 25 man-day's work" (P. Crew, "The experimental production of prehistoric bar iron",
+# Historical Metallurgy 25 (1991), the abstract as the journal's page gives it), bog ore by prehistoric means.
 [[material.route]]
 name = "bloomery"
 t_c = 1200
-heat_mj = 25
 ops = 30
+hours_kg = 15.2
 from = [["min:hematite", "Fe"], ["min:quartz", "Si"], ["el:C", "C"]]
-extra = [["el:C", 1.0]]
+extra = [["el:C", 14.6]]
 src = "B;~"
-note = "a bloom from ore and charcoal, hammered: the old way, two to three times the charcoal of a blast furnace and finery"
+note = "a bloom from ore and charcoal in a clay shaft blown by hand, hammered into bar: the old way; its charcoal is its fuel and its reductant"
 [[material.route]]
 name = "finery"
 t_c = 1400

@@ -805,6 +805,14 @@ est = "estimated, because no hours are given"
 # twice, and both were mended here (git log shows the order).
 
 [[bill]]
+key = "the bloomery"
+kind = "the bloomery"
+unit = "kg of wrought iron"
+works = "the puddling furnace's share of a forge, which the bloomery took while it was read as an ironworks"
+from = "ironworks:wrought_iron"
+est = "estimated, because the bloomery left the ironworks' kind on 20 December 2026 (kinds.toml) and no source opened gives its bill as a works: it keeps the bill it had; in the export the clay shaft's own trial (data/trades/clay_shaft.toml) stands in its place"
+
+[[bill]]
 key = "lime and cement"
 kind = "lime and cement"
 unit = "kg of lime or cement"

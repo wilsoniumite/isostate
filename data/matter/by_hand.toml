@@ -17,8 +17,8 @@
 #            none where some step down the chain has no hand's way (a crop ploughed by a beast)
 #   cheapest hours a load by matter's cheapest way in that decade, by hand or not, its plant charged as matter charges it
 #
-# Goods a works makes: 207; with a hand's way: 83. Known in 1750: 81; with a hand's way in 1750: 66.
-# With none (124):
+# Goods a works makes: 207; with a hand's way: 88. Known in 1750: 81; with a hand's way in 1750: 70.
+# With none (119):
 #   air_conditioner (no hand's way in any decade from 1940)
 #   arithmometer (no hand's way in any decade from 1860)
 #   beer (no good of matter's stands for it)
@@ -53,7 +53,6 @@
 #   furnace_1600 (no hand's way in any decade from 1860)
 #   gas (no hand's way in any decade from 1820)
 #   gas_cooker (no hand's way in any decade from 1880)
-#   hand_press (no hand's way in any decade from 1750)
 #   hard_soap (no hand's way in any decade from 1760)
 #   heat_pump (no hand's way in any decade from 1950)
 #   high_pressure_engine (no hand's way in any decade from 1800)
@@ -119,14 +118,10 @@
 #   safety_bicycle (no hand's way in any decade from 1890)
 #   safety_lamp (no hand's way in any decade from 1820)
 #   screw_lathe (no hand's way in any decade from 1800)
-#   seed_drill (no hand's way in any decade from 1750)
 #   services (no good of matter's stands for it)
 #   sewing_machine (no hand's way in any decade from 1860)
-#   slide_rule (no hand's way in any decade from 1750)
 #   smartphone (no hand's way in any decade from 2010)
 #   solar_panel (no hand's way in any decade from 1990)
-#   spinning_jenny (no hand's way in any decade from 1770)
-#   stage_coach (no hand's way in any decade from 1750)
 #   steam_hammer (no hand's way in any decade from 1840)
 #   steam_shovel (no hand's way in any decade from 1840)
 #   telegraph_instrument (no hand's way in any decade from 1860)
@@ -144,17 +139,16 @@
 #   water_frame (no hand's way in any decade from 1780)
 #   wireless_telegraph (no hand's way in any decade from 1900)
 
-# bar_iron: matter's "wrought iron by bloomery" (1750); by hand 6.1105 hours a load, wholly by hand 9.7882, by the cheapest way 4.9140
-# folded: crushed:303 147.02 by "crush anthracite field ore, rich, 50 m"; crushed:45 91.918 by "crush banded iron formation ore, rich, 50 m"; heat:1200 452.5 by "burn anthracite (dry and ash-free) with cold blast in fireclay at 1200 C"; min:anthracite (dry and ash-free) 92.625 by "hand-pick coal of crushed anthracite field ore, rich, 50 m"; min:hematite 25.829 by "hand-sorting of crushed banded iron formation ore, rich, 50 m"; work 0.73874 by "a man's work"
+# bar_iron: matter's "wrought iron by bloomery" (1750); by hand 277.4490 hours a load, wholly by hand 301.0965, by the cheapest way 4.9140
+# folded: crushed:45 91.918 by "crush banded iron formation ore, rich, 50 m"; min:hematite 25.829 by "hand-sorting of crushed banded iron formation ore, rich, 50 m"; work 0.36899 by "a man's work"
 [[hand]]
 good = "bar_iron"
 year = 1750
-hours = 6.11049057
-labor = 0.0293773585
-inputs = { el_c = 1.001, furnace_1200 = 0.0242860191, iron_ore = 2.81094397, min_quartz = 0.000589710999 }
-heat = 12.1674837
-tools = 0.292137615
-whole = 9.78823463
+hours = 277.448972
+labor = 1.33388929
+inputs = { el_c = 14.601, furnace_1200 = 0.160286019, iron_ore = 2.81094397, min_quartz = 0.000589710999 }
+tools = 10.5629497
+whole = 301.096474
 cheapest = 4.91397879
 
 # beeswax: matter's "keep bees for their wax" (1750); by hand 597.3000 hours a load, wholly by hand 597.3000, by the cheapest way 608.1600
@@ -163,7 +157,7 @@ good = "beeswax"
 year = 1750
 hours = 597.3
 labor = 2.87163462
-tools = 28.5564301
+tools = 22.7402171
 ground = { land = 3.62 }
 whole = 597.3
 cheapest = 608.16
@@ -177,7 +171,7 @@ hours = 0.619797484
 labor = 0.0029797956
 inputs = { clay = 0.494796487, iron_ore = 0.157802518, min_quartz = 0.646835863 }
 heat = 1.26469488
-tools = 0.0296320167
+tools = 0.0235967342
 whole = 1.58801214
 cheapest = 0.946519077
 
@@ -188,7 +182,7 @@ year = 1750
 hours = 32.9701228
 labor = 0.158510206
 inputs = { envelope = 1.09553473, floor = 0.115226399, lumber = 0.0512118759 }
-tools = 1.57627492
+tools = 1.25522811
 ground = { land = 1.5022105 }
 whole = 34.2132315
 cheapest = 35.0301995
@@ -200,7 +194,7 @@ year = 1750
 hours = 3.09590476
 labor = 0.0148841575
 inputs = { envelope = 0.435002898, floor = 0.122007554, lumber = 0.464701258 }
-tools = 0.148012704
+tools = 0.117866309
 ground = { land = 0.132551388 }
 whole = 3.96805075
 cheapest = 5.01321337
@@ -212,7 +206,7 @@ year = 1750
 hours = 17.8050972
 labor = 0.0856014287
 inputs = { envelope = 0.776268401, floor = 0.123877498, lumber = 0.0829063867 }
-tools = 0.851247303
+tools = 0.677870041
 ground = { land = 0.80749759 }
 whole = 18.7636296
 cheapest = 19.7708498
@@ -224,7 +218,7 @@ year = 1750
 hours = 1.8964969
 labor = 0.00911777355
 inputs = { envelope = 0.392987988, floor = 0.117334599, lumber = 0.747509449 }
-tools = 0.0906699836
+tools = 0.0722028314
 ground = { land = 0.0764847589 }
 whole = 2.93444814
 cheapest = 3.89922787
@@ -236,7 +230,7 @@ year = 1750
 hours = 10.3781228
 labor = 0.0498948213
 inputs = { envelope = 0.664228054, floor = 0.142974066, lumber = 0.202108809 }
-tools = 0.496169663
+tools = 0.395112617
 ground = { land = 0.465989449 }
 whole = 11.2993832
 cheapest = 12.5268738
@@ -248,7 +242,7 @@ year = 1750
 hours = 1.17668926
 labor = 0.00565715992
 inputs = { envelope = 0.38115884, floor = 0.119589346, lumber = 1.61508796 }
-tools = 0.0562565624
+tools = 0.0447985423
 ground = { land = 0.0389772599 }
 whole = 2.85283091
 cheapest = 3.70122497
@@ -260,7 +254,7 @@ year = 1750
 hours = 5.07921514
 labor = 0.0244193036
 inputs = { envelope = 0.524967237, floor = 0.136871289, lumber = 0.354544694 }
-tools = 0.24283317
+tools = 0.193374276
 ground = { land = 0.22304946 }
 whole = 5.97010618
 cheapest = 7.15699507
@@ -272,7 +266,7 @@ year = 1750
 hours = 1.02802943
 labor = 0.0049424492
 inputs = { envelope = 0.38631554, floor = 0.1243692, lumber = 3.84317608 }
-tools = 0.0491492561
+tools = 0.0391388121
 ground = { land = 0.0202675689 }
 whole = 4.3781273
 cheapest = 4.89024755
@@ -285,30 +279,31 @@ year = 1750
 hours = 1.64752
 labor = 0.00792076921
 inputs = { crushed_limestone = 2.2675737 }
-tools = 0.0787665991
+tools = 0.0627238613
 whole = 3.04997309
 cheapest = 2.59853557
 
-# canvas: matter's "canvas of flax" (1750); by hand 5.9854 hours a load, wholly by hand inf, by the cheapest way 493.4670
+# canvas: matter's "canvas of flax" (1750); by hand 5.9854 hours a load, wholly by hand 710.2563, by the cheapest way 843.9152
 [[hand]]
 good = "canvas"
 year = 1750
 hours = 5.98544974
 labor = 0.0287762007
 inputs = { cloth_flax = 1 }
-tools = 0.286159513
-cheapest = 493.466969
+tools = 0.227876153
+whole = 710.256266
+cheapest = 843.915174
 
-# charcoal: matter's "burn wood to lump charcoal" (1750); by hand 0.3420 hours a load, wholly by hand 0.8636, by the cheapest way 1.4504
+# charcoal: matter's "burn wood to lump charcoal" (1750); by hand 0.8986 hours a load, wholly by hand 1.4202, by the cheapest way 2.0070
 [[hand]]
 good = "charcoal"
 year = 1750
-hours = 0.3419922
-labor = 0.00164419327
+hours = 0.898566703
+labor = 0.00432003223
 inputs = { timber = 2.24827586 }
-tools = 0.0163503706
-whole = 0.8635922
-cheapest = 1.4503922
+tools = 0.034209948
+whole = 1.4201667
+cheapest = 2.0069667
 
 # chemicals: matter's "burn wood and leach its ash for potash" (1750); by hand 32.6000 hours a load, wholly by hand 32.6000, by the cheapest way 39.1200
 [[hand]]
@@ -316,71 +311,75 @@ good = "chemicals"
 year = 1750
 hours = 32.6
 labor = 0.156730769
-tools = 1.55857965
+tools = 1.24113691
 ground = { wood = 3.26 }
 whole = 32.6
 cheapest = 39.12
 
-# cloth: matter's "wool spun and woven by hand" (1750); by hand 86.6946 hours a load, wholly by hand inf, by the cheapest way 134.2584
+# cloth: matter's "wool spun and woven by hand" (1750); by hand 209.4796 hours a load, wholly by hand inf, by the cheapest way 281.6004
 [[hand]]
 good = "cloth"
 year = 1750
-hours = 86.6946032
-labor = 0.416800977
+hours = 209.479576
+labor = 1.00711335
 inputs = { dye = 0.155428571, wool = 0.499082569 }
-tools = 4.14479889
-cheapest = 134.25842
+tools = 7.9752403
+cheapest = 281.600387
 
-# cloth_cotton: matter's "cotton spun and woven by hand" (1750); by hand 468.3016 hours a load, wholly by hand inf, by the cheapest way 593.0323
+# cloth_cotton: matter's "cotton spun and woven by hand" (1750); by hand 2362.2924 hours a load, wholly by hand 2395.9918, by the cheapest way 2865.8213
 [[hand]]
 good = "cloth_cotton"
 year = 1750
-hours = 468.301587
-labor = 2.25144994
+hours = 2362.2924
+labor = 11.357175
 inputs = { dye = 0.517142857, mat_cotton = 1 }
-tools = 22.3891203
-cheapest = 593.032342
+tools = 89.9364507
+whole = 2395.99182
+cheapest = 2865.82132
 
-# cloth_flax: matter's "flax spun and woven by hand" (1750); by hand 384.2180 hours a load, wholly by hand inf, by the cheapest way 486.2844
+# cloth_flax: matter's "flax spun and woven by hand" (1750); by hand 676.2582 hours a load, wholly by hand 704.2708, by the cheapest way 836.7326
 [[hand]]
 good = "cloth_flax"
 year = 1750
-hours = 384.217989
-labor = 1.84720187
+hours = 676.25816
+labor = 3.25124116
 inputs = { dye = 0.517142857, mat_flax = 1 }
-tools = 18.3691515
-cheapest = 486.284429
+tools = 25.7462873
+whole = 704.270816
+cheapest = 836.732634
 
-# cloth_hemp: matter's "hemp spun and woven by hand" (1750); by hand 252.2508 hours a load, wholly by hand inf, by the cheapest way 322.2658
+# cloth_hemp: matter's "hemp spun and woven by hand" (1750); by hand 580.4910 hours a load, wholly by hand 602.5584, by the cheapest way 716.1540
 [[hand]]
 good = "cloth_hemp"
 year = 1750
-hours = 252.250794
-labor = 1.2127442
+hours = 580.490965
+labor = 2.79082194
 inputs = { dye = 0.517142857, mat_hemp = 1 }
-tools = 12.0599065
-cheapest = 322.265769
+tools = 22.1002688
+whole = 602.558364
+cheapest = 716.153974
 
-# cloth_silk: matter's "silk spun and woven by hand" (1750); by hand 1737.8463 hours a load, wholly by hand inf, by the cheapest way 2636.7245
+# cloth_silk: matter's "silk spun and woven by hand" (1750); by hand 1942.3763 hours a load, wholly by hand inf, by the cheapest way 2882.1605
 # folded: mat:silk 18.1 by "rear silkworms on mulberry leaves"
 [[hand]]
 good = "cloth_silk"
 year = 1750
-hours = 1737.84626
-labor = 8.35503009
+hours = 1942.37626
+labor = 9.3383474
 inputs = { dye = 0.517142857, grass = 300 }
-tools = 83.0850248
-cheapest = 2636.72453
+tools = 73.9495359
+cheapest = 2882.16053
 
-# clothing: matter's "clothing of wool" (1750); by hand 19.1534 hours a load, wholly by hand inf, by the cheapest way 469.6895
+# clothing: matter's "clothing of wool" (1750); by hand 19.1534 hours a load, wholly by hand 1075.5597, by the cheapest way 959.9266
 [[hand]]
 good = "clothing"
 year = 1750
 hours = 19.1534392
 labor = 0.0920838421
 inputs = { cloth = 3.32720588 }
-tools = 0.915710442
-cheapest = 469.689533
+tools = 0.729203691
+whole = 1075.55966
+cheapest = 959.926592
 
 # cp_oxide_ca: matter's "roast gypsum bed ore, lean at 850 C" (1750); by hand 0.8226 hours a load, wholly by hand 0.9214, by the cheapest way 0.5642
 # folded: crushed:303 0.19138 by "crush anthracite field ore, rich, 50 m"; crushed:383 42.254 by "crush gypsum bed ore, lean"; heat:1000 0.90794 by "burn anthracite (dry and ash-free) with cold blast in fireclay at 1000 C"; min:anthracite (dry and ash-free) 0.12057 by "hand-pick coal of crushed anthracite field ore, rich, 50 m"; work 0.10033 by "a man's work"
@@ -391,7 +390,7 @@ hours = 0.822612142
 labor = 0.00395486607
 inputs = { ore_gypsum_bed_ore_lean = 2.33444755 }
 heat = 0.0158382084
-tools = 0.0393284215
+tools = 0.0313182299
 whole = 0.921449524
 cheapest = 0.564168977
 
@@ -403,7 +402,7 @@ year = 1910
 hours = 0.245479776
 labor = 0.00118019123
 inputs = { ore_bedded_barite_ore_rich_50_m = 1 }
-tools = 0.0117361897
+tools = 0.00934582858
 whole = 0.31170972
 cheapest = 0.118406015
 
@@ -415,7 +414,7 @@ year = 1910
 hours = 0.282112008
 labor = 0.00135630773
 inputs = { ore_cobalt_nickel_arsenide_and_silver_veins_ore_rich_50_m = 1 }
-tools = 0.013487547
+tools = 0.0107404793
 cheapest = 0.16025442
 
 # crushed_limestone: matter's "crush limestone ore, rich" (1750); by hand 0.5251 hours a load, wholly by hand 0.6185, by the cheapest way 0.2154
@@ -426,7 +425,7 @@ year = 1750
 hours = 0.525134761
 labor = 0.00252468635
 inputs = { stone = 1 }
-tools = 0.0251062684
+tools = 0.0199927649
 whole = 0.618481813
 cheapest = 0.215409118
 
@@ -438,19 +437,19 @@ year = 1760
 hours = 0.238219027
 labor = 0.00114528378
 inputs = { stone = 0.453634085 }
-tools = 0.0113890591
+tools = 0.00906939962
 whole = 0.280564431
 cheapest = 0.0977169182
 
-# die_soft: matter's "dies of tool steel (1.2% carbon, hardened)" (1750); by hand 74.6625 hours a load, wholly by hand 93.3259, by the cheapest way 85.1612
+# die_soft: matter's "dies of tool steel (1.2% carbon, hardened)" (1750); by hand 74.6625 hours a load, wholly by hand 381.6942, by the cheapest way 85.1612
 [[hand]]
 good = "die_soft"
 year = 1750
 hours = 74.6625
 labor = 0.358954327
 inputs = { mat_tool_steel = 1 }
-tools = 3.56955377
-whole = 93.3259083
+tools = 2.84252714
+whole = 381.694227
 cheapest = 85.1611905
 
 # dye: matter's "grow madder and woad for dye" (1750); by hand 10.5000 hours a load, wholly by hand 10.5000, by the cheapest way 12.5000
@@ -459,23 +458,23 @@ good = "dye"
 year = 1750
 hours = 10.5
 labor = 0.0504807692
-tools = 0.501996512
+tools = 0.399752686
 ground = { land = 0.00333333333 }
 whole = 10.5
 cheapest = 12.5
 
-# edge_wood: matter's "tool steel (1.2% carbon, hardened) edge" (1750); by hand 27.4338 hours a load, wholly by hand 46.0972, by the cheapest way 50.5182
+# edge_wood: matter's "tool steel (1.2% carbon, hardened) edge" (1750); by hand 27.4338 hours a load, wholly by hand 334.4655, by the cheapest way 50.5182
 [[hand]]
 good = "edge_wood"
 year = 1750
 hours = 27.433808
 labor = 0.131893308
 inputs = { mat_tool_steel = 1 }
-tools = 1.31158818
-whole = 46.0972163
+tools = 1.04445128
+whole = 334.465535
 cheapest = 50.5181525
 
-# el_ag: matter's "purify native silver" (1910); by hand 326.8899 hours a load, wholly by hand 177190.3617, by the cheapest way 59.5448
+# el_ag: matter's "purify native silver" (1910); by hand 326.8899 hours a load, wholly by hand 177223.2001, by the cheapest way 59.5448
 # folded: min:native silver 18.283 by "gravity separation of crushed cobalt, nickel, arsenide and silver veins ore, rich, 50 m"; work 82.968 by "a man's work"
 [[hand]]
 good = "el_ag"
@@ -483,8 +482,8 @@ year = 1910
 hours = 326.889851
 labor = 1.57158582
 inputs = { crushed_cobalt_nickel_arsenide_and_silver_veins_ore_rich_50_m = 280.583614 }
-tools = 15.6283395
-whole = 177190.362
+tools = 12.4452473
+whole = 177223.2
 cheapest = 59.5448099
 
 # el_au: matter's "cupel bullion from calaverite at 600 C" (1960); by hand 636508.7422 hours a load, wholly by hand inf, by the cheapest way 23229.0654
@@ -495,21 +494,21 @@ year = 1960
 hours = 636508.742
 labor = 3060.13818
 inputs = { el_c = 0.256205241, el_pb = 7.08921138, gas = 5.09977227, ore_epithermal_gold_and_silver_ore_rich_50_m = 358184.253 }
-tools = 30430.9684
+tools = 24232.96
 cheapest = 23229.0654
 
-# el_c: matter's "burn charcoal" (1750); by hand 0.3798 hours a load, wholly by hand 0.9590, by the cheapest way 0.7222
+# el_c: matter's "burn charcoal" (1750); by hand 0.9978 hours a load, wholly by hand 1.5770, by the cheapest way 0.7222
 [[hand]]
 good = "el_c"
 year = 1750
-hours = 0.379758209
-labor = 0.00182576062
+hours = 0.997794928
+labor = 0.004797091
 inputs = { timber = 2.49655172 }
-tools = 0.018155933
-whole = 0.958958209
+tools = 0.0379877336
+whole = 1.57699493
 cheapest = 0.722153295
 
-# el_co: matter's "reduce to a sponge CoO with carbon at 600 C" (1930); by hand 489.5534 hours a load, wholly by hand 1174.7201, by the cheapest way 65.4421
+# el_co: matter's "reduce to a sponge CoO with carbon at 600 C" (1930); by hand 489.5534 hours a load, wholly by hand 1174.8775, by the cheapest way 65.4421
 # folded: cp:Oxide:Co 28.767 by "roast cobaltite at 650 C"; heat:600 68.44 by "burn CH4 with cold blast in fireclay at 600 C"; min:cobaltite 63.697 by "gravity separation of crushed cobalt, nickel, arsenide and silver veins ore, rich, 50 m"; work 124.26 by "a man's work"
 [[hand]]
 good = "el_co"
@@ -517,11 +516,11 @@ year = 1930
 hours = 489.553431
 labor = 2.35362227
 inputs = { crushed_cobalt_nickel_arsenide_and_silver_veins_ore_rich_50_m = 420.21855, el_c = 0.254759642, gas = 0.994394521 }
-tools = 23.4051538
-whole = 1174.72007
+tools = 18.6381237
+whole = 1174.87752
 cheapest = 65.4421126
 
-# el_cu: matter's "fire-refine bullion from native copper at 600 C" (1750); by hand 30.5717 hours a load, wholly by hand 46.0089, by the cheapest way 10.2576
+# el_cu: matter's "fire-refine bullion from native copper at 600 C" (1750); by hand 30.5717 hours a load, wholly by hand 46.1281, by the cheapest way 10.2576
 # folded: crushed:303 16.267 by "crush anthracite field ore, rich, 50 m"; crushed:36 1248 by "crush native copper in basalt ore, rich, 50 m"; heat:1200 50.066 by "burn anthracite (dry and ash-free) with cold blast in fireclay at 1200 C"; min:anthracite (dry and ash-free) 10.248 by "hand-pick coal of crushed anthracite field ore, rich, 50 m"; min:native copper 18.719 by "hand-sorting of crushed native copper in basalt ore, rich, 50 m"; mix:CuMetal1.568328e1,AgMetal3.142942e-2 18.532 by "melt native copper"; work 4.5041 by "a man's work"
 [[hand]]
 good = "el_cu"
@@ -530,11 +529,11 @@ hours = 30.5717071
 labor = 0.146979361
 inputs = { ore_native_copper_in_basalt_ore_rich_50_m = 68.9481086 }
 heat = 1.34624498
-tools = 1.4616086
-whole = 46.0088993
+tools = 1.16391639
+whole = 46.1281001
 cheapest = 10.2576384
 
-# el_fe: matter's "smelt calcine of banded iron formation ore, rich, 50 m with carbon at 1200 C" (1750); by hand 1.9747 hours a load, wholly by hand 3.1284, by the cheapest way 1.6824
+# el_fe: matter's "smelt calcine of banded iron formation ore, rich, 50 m with carbon at 1200 C" (1750); by hand 1.9747 hours a load, wholly by hand 3.3318, by the cheapest way 1.6824
 # folded: crushed:303 35.016 by "crush anthracite field ore, rich, 50 m"; crushed:45 34.199 by "crush banded iron formation ore, rich, 50 m"; heat:1200 107.77 by "burn anthracite (dry and ash-free) with cold blast in fireclay at 1200 C"; heat:400 13.551 by "burn wood (air-dry) with cold blast in fireclay at 400 C"; min:anthracite (dry and ash-free) 22.06 by "hand-pick coal of crushed anthracite field ore, rich, 50 m"; mix:MgOxide1.037370e-1,AlOxide4.149478e-2,SiOxide3.708742e0,FeOxide9.654777e0 34.255 by "calcine banded iron formation ore, rich, 50 m at 400 C"; work 0.22535 by "a man's work"
 [[hand]]
 good = "el_fe"
@@ -543,11 +542,11 @@ hours = 1.97466302
 labor = 0.00949357222
 inputs = { cp_oxide_ca = 0.130091317, el_c = 0.329200173, iron_ore = 1.04585253 }
 heat = 2.98945694
-tools = 0.0944070428
-whole = 3.12837718
+tools = 0.0751787474
+whole = 3.33183498
 cheapest = 1.68237977
 
-# el_ni: matter's "reduce to a sponge calcine of garnierite with carbon at 1200 C" (1870); by hand 60.4212 hours a load, wholly by hand 69.2643, by the cheapest way 27.1703
+# el_ni: matter's "reduce to a sponge calcine of garnierite with carbon at 1200 C" (1870); by hand 60.4212 hours a load, wholly by hand 69.4224, by the cheapest way 27.1703
 # folded: crushed:303 59.821 by "crush anthracite field ore, rich, 50 m"; crushed:84 2534.1 by "crush nickel laterite ore, rich"; heat:1200 184.11 by "burn anthracite (dry and ash-free) with cold blast in fireclay at 1200 C"; heat:400 55.669 by "burn wood (air-dry) with cold blast in fireclay at 400 C"; min:anthracite (dry and ash-free) 37.687 by "hand-pick coal of crushed anthracite field ore, rich, 50 m"; min:garnierite 84.469 by "hand-sorting of crushed nickel laterite ore, rich"; mix:MgOxide5.125401e0,SiOxide6.833869e0,NiOxide5.125401e0 75.21 by "calcine garnierite at 400 C"; work 8.5855 by "a man's work"
 [[hand]]
 good = "el_ni"
@@ -556,11 +555,11 @@ hours = 60.4212399
 labor = 0.29048673
 inputs = { cp_oxide_ca = 0.769350689, el_c = 0.255801373, ore_nickel_laterite_ore_rich = 140.003919 }
 heat = 5.32687793
-tools = 2.88869064
-whole = 69.2643361
+tools = 2.30033838
+whole = 69.4224308
 cheapest = 27.1702938
 
-# el_pb: matter's "smelt PbO with carbon at 600 C" (1750); by hand 2.1456 hours a load, wholly by hand 33.2714, by the cheapest way 3.3657
+# el_pb: matter's "smelt PbO with carbon at 600 C" (1750); by hand 2.1456 hours a load, wholly by hand 33.3079, by the cheapest way 3.3657
 # folded: cp:Oxide:Pb 19.896 by "cupel bullion from calcine of layered intrusion chromite and platinum reef ore, rich, 50 m at 1200 C"; crushed:303 44.974 by "crush anthracite field ore, rich, 50 m"; crushed:87 20.942 by "crush layered intrusion chromite and platinum reef ore, rich, 50 m"; heat:1000 25.533 by "burn anthracite (dry and ash-free) with cold blast in fireclay at 1000 C"; heat:1200 115.67 by "burn anthracite (dry and ash-free) with cold blast in fireclay at 1200 C"; heat:600 22.359 by "burn wood (air-dry) with cold blast in fireclay at 600 C"; heat:800 12.883 by "burn anthracite (dry and ash-free) with cold blast in fireclay at 800 C"; min:anthracite (dry and ash-free) 28.334 by "hand-pick coal of crushed anthracite field ore, rich, 50 m"; mix:CrCarbide6.883884e0,FeMetal1.041571e1,CoMetal1.997418e-3,NiMetal8.768905e-2,RuMetal3.149177e-5,RhMetal5.992255e-7,PdMetal1.316458e-5,IrMetal1.997418e-7,PtMetal4.888792e-5 6.4805 by "reduce to a sponge calcine of layered intrusion chromite and platinum reef ore, rich, 50 m with carbon at 1200 C"; mix:MgOxide5.795145e-1,AlOxide2.788156e-1,SiOxide8.583301e-1,CaOxide1.394078e-1,CrOxide7.745510e0,FeOxide3.906466e0,CoOxide7.491421e-4,NiOxide3.288824e-2,RuOxide1.181115e-5,RhOxide2.247426e-7,PdMetal4.937444e-6,IrOxide7.491421e-8,PtMetal1.833567e-5 21.598 by "roast layered intrusion chromite and platinum reef ore, rich, 50 m at 650 C"; work 0.19053 by "a man's work"
 [[hand]]
 good = "el_pb"
@@ -569,8 +568,8 @@ hours = 2.14562216
 labor = 0.0103154912
 inputs = { cp_oxide_ca = 0.0347100808, el_c = 0.384145712, el_pb = 1.07411386, ore_layered_intrusion_chromite_and_platinum_reef_ore_rich_50_m = 1.15700269 }
 heat = 3.92454313
-tools = 0.102580461
-whole = 33.2713824
+tools = 0.0816874498
+whole = 33.30794
 cheapest = 3.36572813
 
 # el_pt: matter's "roast cooperite at 650 C" (1880); by hand 921620.1408 hours a load, wholly by hand inf, by the cheapest way 138315.4066
@@ -581,7 +580,7 @@ year = 1880
 hours = 921620.141
 labor = 4430.86606
 inputs = { ore_layered_intrusion_chromite_and_platinum_reef_ore_rich_50_m = 561357.141 }
-tools = 44061.9139
+tools = 35087.6312
 cheapest = 138315.407
 
 # el_s: matter's "purify native sulfur" (1860); by hand 0.8487 hours a load, wholly by hand inf, by the cheapest way 1.2381
@@ -592,7 +591,7 @@ year = 1860
 hours = 0.848694988
 labor = 0.00408026437
 inputs = { ore_native_sulfur_in_salt_domes_ore_rich_300_m = 4.04040404 }
-tools = 0.0405754213
+tools = 0.0323112478
 cheapest = 1.23806112
 
 # el_sb: matter's "smelt Sb2O3 with carbon at 800 C" (1750); by hand 13.2783 hours a load, wholly by hand inf, by the cheapest way 6.5945
@@ -604,10 +603,10 @@ hours = 13.2783283
 labor = 0.0638381169
 inputs = { el_c = 0.150987054, ore_antimony_vein_ore_rich_50_m = 28.4685162 }
 heat = 0.671087198
-tools = 0.634826143
+tools = 0.505528325
 cheapest = 6.59450712
 
-# el_sn: matter's "smelt cassiterite with carbon at 800 C" (1750); by hand 37.1252 hours a load, wholly by hand 2430.7061, by the cheapest way 11.7539
+# el_sn: matter's "smelt cassiterite with carbon at 800 C" (1750); by hand 37.1252 hours a load, wholly by hand 2430.8338, by the cheapest way 11.7539
 # folded: crushed:117 1447.4 by "crush lode tin ore, rich, 50 m"; crushed:303 7.633 by "crush anthracite field ore, rich, 50 m"; heat:800 48.933 by "burn anthracite (dry and ash-free) with cold blast in fireclay at 800 C"; min:anthracite (dry and ash-free) 4.8088 by "hand-pick coal of crushed anthracite field ore, rich, 50 m"; min:cassiterite 23.448 by "hand-sorting of crushed lode tin ore, rich, 50 m"; work 5.8677 by "a man's work"
 [[hand]]
 good = "el_sn"
@@ -616,8 +615,8 @@ hours = 37.1251565
 labor = 0.178486329
 inputs = { el_c = 0.206488458, ore_lode_tin_ore_rich_50_m = 79.9664674 }
 heat = 0.631699075
-tools = 1.77492372
-whole = 2430.70615
+tools = 1.41341724
+whole = 2430.83376
 cheapest = 11.7539424
 
 # el_w: matter's "reduce to a sponge scheelite with carbon at 1200 C" (1750); by hand 266.2815 hours a load, wholly by hand inf, by the cheapest way 39.8441
@@ -629,7 +628,7 @@ hours = 266.281548
 labor = 1.28019975
 inputs = { cp_oxide_ca = 0.114386831, el_c = 0.245002448, ore_tungsten_skarn_ore_rich_50_m = 154.350976 }
 heat = 3.12106504
-tools = 12.7307056
+tools = 10.1377871
 cheapest = 39.8440521
 
 # envelope: matter's "timber, softwood (pine, spruce) wall" (1750); by hand 0.0394 hours a load, wholly by hand 1.0047, by the cheapest way 0.6731
@@ -639,7 +638,7 @@ year = 1750
 hours = 0.03935664
 labor = 0.000189214615
 inputs = { lumber = 0.830275229 }
-tools = 0.00188160914
+tools = 0.00149837358
 whole = 1.00468997
 cheapest = 0.673068336
 
@@ -652,7 +651,7 @@ hours = 1.80534839
 labor = 0.00867955958
 inputs = { clay = 1.23797725, furnace_1200 = 0.0175814135, min_quartz = 0.640883978 }
 heat = 3.11917815
-tools = 0.0863122473
+tools = 0.0687326543
 whole = 3.18431879
 cheapest = 1.99042573
 
@@ -664,7 +663,7 @@ year = 1750
 hours = 0.0988262259
 labor = 0.000475126086
 inputs = { lumber = 0.830275229 }
-tools = 0.00472480197
+tools = 0.00376248089
 whole = 0.719397654
 cheapest = 2.44861889
 
@@ -675,7 +674,7 @@ year = 1750
 hours = 0.348076923
 labor = 0.00167344675
 inputs = { cp_chloride_na = 0.230769231, meat = 0.769230769 }
-tools = 0.0166412763
+tools = 0.0132518748
 cheapest = 11.4798409
 
 # furnace_1200: matter's "lined with firestone (dressed sandstone or ganister)" (1750); by hand 0.0299 hours a load, wholly by hand 1.2260, by the cheapest way 1.3224
@@ -685,7 +684,7 @@ year = 1750
 hours = 0.0299349867
 labor = 0.000143918205
 inputs = { mat_firestone = 1 }
-tools = 0.00143116751
+tools = 0.00113967537
 whole = 1.22595201
 cheapest = 1.32239542
 
@@ -696,8 +695,18 @@ year = 1860
 hours = 0.959782081
 labor = 0.00461433693
 inputs = { mat_glass = 1 }
-tools = 0.0458864054
+tools = 0.0365405205
 cheapest = 3.49655887
+
+# hand_press: matter's "a wooden hand press with its type" (1750); by hand 73.3061 hours a load, wholly by hand inf, by the cheapest way 644.8698
+[[hand]]
+good = "hand_press"
+year = 1750
+hours = 73.3060721
+labor = 0.352433039
+inputs = { bar_iron = 2.76243094, el_pb = 8.28729282, el_sb = 1.65745856, el_sn = 1.10497238, lumber = 22.9357798 }
+tools = 2.79088564
+cheapest = 644.869849
 
 # ice: matter's "cut and store ice" (1750); by hand 0.2082 hours a load, wholly by hand 0.2082, by the cheapest way 0.2444
 [[hand]]
@@ -705,7 +714,7 @@ good = "ice"
 year = 1750
 hours = 0.20815
 labor = 0.00100072115
-tools = 0.00995148323
+tools = 0.00792462111
 ground = { land = 0.000181 }
 whole = 0.20815
 cheapest = 0.24435
@@ -717,18 +726,19 @@ year = 1750
 hours = 0.133915803
 labor = 0.000643825975
 inputs = { lime = 0.756856341 }
-tools = 0.00640240627
+tools = 0.00509840018
 whole = 2.77076158
 cheapest = 2.00984078
 
-# line_house: matter's "iron (pure) wire in hemp" (1750); by hand 10.8473 hours a load, wholly by hand inf, by the cheapest way 123.1787
+# line_house: matter's "iron (pure) wire in hemp" (1750); by hand 10.8473 hours a load, wholly by hand 207.3001, by the cheapest way 123.1787
 [[hand]]
 good = "line_house"
 year = 1750
 hours = 10.8472626
 labor = 0.0521503011
 inputs = { mat_hemp = 3.78388411, mat_wire_iron = 15.6706379 }
-tools = 0.518598857
+tools = 0.412973559
+whole = 207.300146
 cheapest = 123.178701
 
 # lumber: matter's "grow, fell and pit-saw hardwood" (1750); by hand 0.7474 hours a load, wholly by hand 0.7474, by the cheapest way 0.2694
@@ -737,7 +747,7 @@ good = "lumber"
 year = 1750
 hours = 0.747428571
 labor = 0.00359340659
-tools = 0.0357339558
+tools = 0.0284558647
 ground = { wood = 0.00778571429 }
 whole = 0.747428571
 cheapest = 0.269385714
@@ -749,7 +759,7 @@ year = 1750
 hours = 14.9405556
 labor = 0.071829594
 inputs = { lumber = 0.311353211, mat_brass = 0.375, steel = 0.25 }
-tools = 0.714295883
+tools = 0.568812116
 cheapest = 134.10578
 
 # machine_typewriter: matter's "a Sholes and Glidden typewriter" (1750); by hand 5.0896 hours a load, wholly by hand inf, by the cheapest way 45.4474
@@ -759,7 +769,7 @@ year = 1750
 hours = 5.08962351
 labor = 0.0244693438
 inputs = { iron = 0.533333333, lumber = 0.166055046, steel = 0.266666667 }
-tools = 0.243330786
+tools = 0.19377054
 cheapest = 45.4473918
 
 # machinery: matter's "mill_gearing: timber frame, forgings of wrought iron, bearings of brass (copper and 30% zinc)" (1750); by hand 4.2574 hours a load, wholly by hand inf, by the cheapest way 9.4252
@@ -769,7 +779,7 @@ year = 1750
 hours = 4.25744402
 labor = 0.0204684809
 inputs = { bar_iron = 0.373972376, lumber = 0.523504274, machining_soft = 0.0000102374001, mat_brass = 0.0240883978, mat_leather = 0.0120441989 }
-tools = 0.203544957
+tools = 0.162088065
 cheapest = 9.42524147
 
 # machining_hard: matter's "cut with cemented carbide (tungsten carbide in cobalt)" (1930); by hand 59236.3636 hours a load, wholly by hand inf, by the cheapest way 88886.2294
@@ -779,29 +789,29 @@ year = 1930
 hours = 59236.3636
 labor = 284.79021
 inputs = { mat_carbide = 1 }
-tools = 2832.04266
+tools = 2255.22814
 cheapest = 88886.2294
 
-# machining_medium: matter's "cut with tool steel (1.2% carbon, hardened)" (1750); by hand 92672.0000 hours a load, wholly by hand 92690.6634, by the cheapest way 139017.3674
+# machining_medium: matter's "cut with tool steel (1.2% carbon, hardened)" (1750); by hand 92672.0000 hours a load, wholly by hand 92979.0317, by the cheapest way 139017.3674
 [[hand]]
 good = "machining_medium"
 year = 1750
 hours = 92672
 labor = 445.538462
 inputs = { mat_tool_steel = 1 }
-tools = 4430.5734
-whole = 92690.6634
+tools = 3528.17914
+whole = 92979.0317
 cheapest = 139017.367
 
-# machining_soft: matter's "cut with tungsten" (1750); by hand 8087.1214 hours a load, wholly by hand 22300.7953, by the cheapest way 12170.5262
+# machining_soft: matter's "cut with tungsten" (1750); by hand 8087.1214 hours a load, wholly by hand 22556.8502, by the cheapest way 12170.5262
 [[hand]]
 good = "machining_soft"
 year = 1750
 hours = 8087.12143
 labor = 38.8803915
 inputs = { el_w = 1 }
-tools = 386.638738
-whole = 22300.7953
+tools = 307.890335
+whole = 22556.8502
 cheapest = 12170.5262
 
 # mat_ashlar: matter's "mix stone masonry (dressed limestone in lime mortar)" (1750); by hand 0.2762 hours a load, wholly by hand 0.4073, by the cheapest way 0.3704
@@ -811,7 +821,7 @@ year = 1750
 hours = 0.276175833
 labor = 0.00132776843
 inputs = { lime = 0.0133088235, min_quartz = 0.05, stone = 0.417343358 }
-tools = 0.0132037433
+tools = 0.0105144792
 whole = 0.407312277
 cheapest = 0.37036321
 
@@ -824,7 +834,7 @@ hours = 0.722430154
 labor = 0.00347322189
 inputs = { el_cu = 0.7, el_zn = 0.3 }
 heat = 0.315737618
-tools = 0.0345388016
+tools = 0.0275041328
 cheapest = 9.19355927
 
 # mat_brickwork_cement: matter's "mix brickwork in cement mortar" (1830); by hand 0.0676 hours a load, wholly by hand inf, by the cheapest way 0.7179
@@ -834,7 +844,7 @@ year = 1830
 hours = 0.06762455
 labor = 0.000325118029
 inputs = { bricks = 0.499310345, lime = 0.0266176471, min_quartz = 0.14 }
-tools = 0.00323307507
+tools = 0.00257458053
 cheapest = 0.717925066
 
 # mat_brickwork_lime: matter's "mix brickwork in lime mortar" (1750); by hand 0.0676 hours a load, wholly by hand 1.0891, by the cheapest way 0.6976
@@ -844,11 +854,11 @@ year = 1750
 hours = 0.06762455
 labor = 0.000325118029
 inputs = { bricks = 0.499310345, lime = 0.0266176471, min_quartz = 0.14 }
-tools = 0.00323307507
+tools = 0.00257458053
 whole = 1.08913526
 cheapest = 0.697643292
 
-# mat_bronze: matter's "bronze (copper and 12% tin) by melt and cast" (1750); by hand 0.7681 hours a load, wholly by hand 333.0434, by the cheapest way 11.2043
+# mat_bronze: matter's "bronze (copper and 12% tin) by melt and cast" (1750); by hand 0.7681 hours a load, wholly by hand 333.1636, by the cheapest way 11.2043
 # folded: crushed:303 5.881 by "crush anthracite field ore, rich, 50 m"; heat:1200 18.1 by "burn anthracite (dry and ash-free) with cold blast in fireclay at 1200 C"; min:anthracite (dry and ash-free) 3.705 by "hand-pick coal of crushed anthracite field ore, rich, 50 m"; work 0.01479 by "a man's work"
 [[hand]]
 good = "mat_bronze"
@@ -857,8 +867,8 @@ hours = 0.768069977
 labor = 0.00369264412
 inputs = { el_cu = 0.88, el_sn = 0.12, furnace_1200 = 0.01 }
 heat = 0.486699349
-tools = 0.0367208047
-whole = 333.043409
+tools = 0.0292417178
+whole = 333.163619
 cheapest = 11.2043395
 
 # mat_concrete: matter's "mix concrete (Portland cement)" (1830); by hand 0.0623 hours a load, wholly by hand inf, by the cheapest way 0.5751
@@ -868,7 +878,7 @@ year = 1830
 hours = 0.0622893067
 labor = 0.000299467821
 inputs = { crushed_limestone_ore_typical = 0.5, lime = 0.0865073529, min_quartz = 0.3 }
-tools = 0.0029780014
+tools = 0.00237145883
 cheapest = 0.575118482
 
 # mat_firestone: matter's "firestone (dressed sandstone or ganister) by quarry and dress" (1750); by hand 0.0900 hours a load, wholly by hand 1.1960, by the cheapest way 0.8400
@@ -878,7 +888,7 @@ year = 1750
 hours = 0.0899551321
 labor = 0.000432476597
 inputs = { min_quartz = 1 }
-tools = 0.00430068215
+tools = 0.0034247434
 whole = 1.19601703
 cheapest = 0.839960435
 
@@ -890,7 +900,7 @@ year = 1750
 hours = 10.7019231
 labor = 0.0514515533
 inputs = { grass = 20 }
-tools = 0.511650291
+tools = 0.407440238
 ground = { wood = 0.0181 }
 cheapest = 59.3070482
 
@@ -901,7 +911,7 @@ year = 1760
 hours = 0.0623986468
 labor = 0.000299993494
 inputs = { crushed_limestone_ore_typical = 0.48, lime = 0.0998161765, min_quartz = 0.3 }
-tools = 0.00298322886
+tools = 0.00237562159
 cheapest = 0.555229849
 
 # mat_pewter: matter's "pewter (tin with antimony and copper) by melt and cast" (1750); by hand 0.6426 hours a load, wholly by hand inf, by the cheapest way 12.0800
@@ -913,10 +923,10 @@ hours = 0.642623489
 labor = 0.003089536
 inputs = { el_cu = 0.02, el_sb = 0.06, el_sn = 0.92 }
 heat = 0.0366933412
-tools = 0.0307233095
+tools = 0.0244657587
 cheapest = 12.0800414
 
-# mat_tool_steel: matter's "tool steel (1.2% carbon, hardened) by forge, quench and temper a high-carbon steel" (1750); by hand 0.7224 hours a load, wholly by hand 18.6634, by the cheapest way 9.3674
+# mat_tool_steel: matter's "tool steel (1.2% carbon, hardened) by forge, quench and temper a high-carbon steel" (1750); by hand 0.7224 hours a load, wholly by hand 307.0317, by the cheapest way 9.3674
 # folded: crushed:303 3.8152 by "crush anthracite field ore, rich, 50 m"; heat:1000 18.1 by "burn anthracite (dry and ash-free) with cold blast in fireclay at 1000 C"; min:anthracite (dry and ash-free) 2.4036 by "hand-pick coal of crushed anthracite field ore, rich, 50 m"; work 0.0095948 by "a man's work"
 [[hand]]
 good = "mat_tool_steel"
@@ -925,11 +935,11 @@ hours = 0.722430154
 labor = 0.00347322189
 inputs = { steel = 1 }
 heat = 0.315737618
-tools = 0.0345388016
-whole = 18.6634083
+tools = 0.0275041328
+whole = 307.031727
 cheapest = 9.36744046
 
-# mat_wire_copper: matter's "draw copper into wire" (1860); by hand 7.6914 hours a load, wholly by hand 55.0922, by the cheapest way 12.4948
+# mat_wire_copper: matter's "draw copper into wire" (1860); by hand 7.6914 hours a load, wholly by hand 55.2511, by the cheapest way 12.4948
 # folded: work 1.5629 by "a man's work"
 [[hand]]
 good = "mat_wire_copper"
@@ -937,11 +947,11 @@ year = 1860
 hours = 7.69141697
 labor = 0.0369779662
 inputs = { die_soft = 0.000125, el_cu = 1.03 }
-tools = 0.367720428
-whole = 55.092249
+tools = 0.2928252
+whole = 55.2510718
 cheapest = 12.4948215
 
-# mat_wire_iron: matter's "draw iron (pure) into wire" (1750); by hand 5.0395 hours a load, wholly by hand 8.2734, by the cheapest way 3.6757
+# mat_wire_iron: matter's "draw iron (pure) into wire" (1750); by hand 5.0395 hours a load, wholly by hand 8.5190, by the cheapest way 3.6757
 # folded: work 0.84687 by "a man's work"
 [[hand]]
 good = "mat_wire_iron"
@@ -949,8 +959,8 @@ year = 1750
 hours = 5.03954452
 labor = 0.0242285794
 inputs = { die_soft = 0.000125, el_fe = 1.03 }
-tools = 0.24093655
-whole = 8.27343876
+tools = 0.191863949
+whole = 8.51904633
 cheapest = 3.67573739
 
 # meat: matter's "keep a dairy cow (a year): its meat" (1750); by hand 2.0362 hours a load, wholly by hand inf, by the cheapest way 14.3620
@@ -960,7 +970,7 @@ year = 1750
 hours = 2.03625
 labor = 0.00978966346
 inputs = { grass = 6.5625 }
-tools = 0.0973514664
+tools = 0.0775234674
 cheapest = 14.3619785
 
 # milk: matter's "keep a dairy cow (a year): its milk" (1750); by hand 0.3041 hours a load, wholly by hand inf, by the cheapest way 2.1447
@@ -970,7 +980,7 @@ year = 1750
 hours = 0.30408
 labor = 0.00146192308
 inputs = { grass = 0.98 }
-tools = 0.014537819
+tools = 0.0115768378
 cheapest = 2.14472213
 
 # min_magnesite: matter's "hand-sorting of crushed magnesite ore, rich, 50 m" (1820); by hand 0.8587 hours a load, wholly by hand 1.0102, by the cheapest way 0.7426
@@ -981,7 +991,7 @@ year = 1820
 hours = 0.858654511
 labor = 0.00412814669
 inputs = { ore_magnesite_ore_rich_50_m = 2.22222222 }
-tools = 0.0410515781
+tools = 0.0326904236
 whole = 1.01021479
 cheapest = 0.742579977
 
@@ -993,11 +1003,11 @@ year = 1750
 hours = 1.04475705
 labor = 0.00502287045
 inputs = { stone = 1.00807574 }
-tools = 0.0499489902
+tools = 0.0397756608
 whole = 1.10606189
 cheapest = 0.677605303
 
-# paper: matter's "paper from linen rags" (1750); by hand 17.2872 hours a load, wholly by hand inf, by the cheapest way 30.1574
+# paper: matter's "paper from linen rags" (1750); by hand 17.2872 hours a load, wholly by hand 28.6261, by the cheapest way 30.1574
 # folded: heat:200 18.14 by "burn wood (air-dry) with cold blast in fireclay at 200 C"
 [[hand]]
 good = "paper"
@@ -1006,7 +1016,8 @@ hours = 17.2871811
 labor = 0.0831114477
 inputs = { mat_flax = 0.501104972 }
 heat = 0.0977446755
-tools = 0.826486155
+tools = 0.658152104
+whole = 28.626139
 cheapest = 30.1573514
 
 # pipe_water_main: matter's "timber, hardwood (oak) main" (1750); by hand 0.1327 hours a load, wholly by hand 2.4248, by the cheapest way 2.3914
@@ -1016,7 +1027,7 @@ year = 1750
 hours = 0.13267932
 labor = 0.000637881345
 inputs = { lumber = 3.06665558 }
-tools = 0.00634329102
+tools = 0.00505132519
 whole = 2.42478532
 cheapest = 2.39135877
 
@@ -1027,9 +1038,20 @@ year = 1750
 hours = 8.13238947
 labor = 0.0390980263
 inputs = { bricks = 0.624137931 }
-tools = 0.388802966
+tools = 0.309613765
 whole = 9.67787816
 cheapest = 9.11433181
+
+# seed_drill: matter's "a horse-drawn seed drill" (1750); by hand 9.1963 hours a load, wholly by hand 513.3941, by the cheapest way 79.1946
+[[hand]]
+good = "seed_drill"
+year = 1750
+hours = 9.19632996
+labor = 0.0442131248
+inputs = { bar_iron = 1.65745856, lumber = 6.88073394 }
+tools = 0.350119772
+whole = 513.394117
+cheapest = 79.1946176
 
 # shelter: matter's "42 storeys" (1750); by hand 2.4571 hours a load, wholly by hand 3.3977, by the cheapest way 3.9342
 # folded: prod:building:42 0.59226 by "42 storeys on timber, hardwood (oak), stairs"
@@ -1039,12 +1061,43 @@ year = 1750
 hours = 2.45713083
 labor = 0.011813129
 inputs = { envelope = 0.225632805, floor = 0.0709645693, lumber = 1.01309478 }
-tools = 0.117473439
+tools = 0.0935471095
 ground = { land = 0.0220277981 }
 whole = 3.39768887
 cheapest = 3.93417511
 
-# steel: matter's "steel, 1.2% carbon by cementation (blister steel)" (1760); by hand 5.1717 hours a load, wholly by hand 17.8907, by the cheapest way 8.6175
+# slide_rule: matter's "a slide rule" (1750); by hand 20.7430 hours a load, wholly by hand inf, by the cheapest way 186.3275
+[[hand]]
+good = "slide_rule"
+year = 1750
+hours = 20.742973
+labor = 0.0997258315
+inputs = { lumber = 0.754795663, mat_brass = 0.0909090909 }
+tools = 0.78971992
+cheapest = 186.327537
+
+# spinning_jenny: matter's "a spinning jenny of 16 spindles" (1770); by hand 10.6100 hours a load, wholly by hand 179.7045, by the cheapest way 44.3134
+[[hand]]
+good = "spinning_jenny"
+year = 1770
+hours = 10.6099614
+labor = 0.0510094299
+inputs = { bar_iron = 0.552486188, lumber = 3.66972477 }
+tools = 0.403939103
+whole = 179.704462
+cheapest = 44.3134383
+
+# stage_coach: matter's "a stage coach for six inside" (1750); by hand 137.0986 hours a load, wholly by hand inf, by the cheapest way 1216.6207
+[[hand]]
+good = "stage_coach"
+year = 1750
+hours = 137.098559
+labor = 0.659127688
+inputs = { bar_iron = 11.0497238, lumber = 27.5229358, mat_leather = 2.76243094, wool = 1.83486239 }
+tools = 5.21957307
+cheapest = 1216.62066
+
+# steel: matter's "steel, 1.2% carbon by cementation (blister steel)" (1760); by hand 5.1717 hours a load, wholly by hand 306.2590, by the cheapest way 8.6175
 # folded: crushed:303 228.91 by "crush anthracite field ore, rich, 50 m"; heat:1000 1086 by "burn anthracite (dry and ash-free) with cold blast in fireclay at 1000 C"; min:anthracite (dry and ash-free) 144.21 by "hand-pick coal of crushed anthracite field ore, rich, 50 m"; work 0.57569 by "a man's work"
 [[hand]]
 good = "steel"
@@ -1053,8 +1106,8 @@ hours = 5.17165211
 labor = 0.0248637121
 inputs = { bar_iron = 0.989884512, el_c = 0.0110101155 }
 heat = 18.9442571
-tools = 0.247252507
-whole = 17.8906577
+tools = 0.196893507
+whole = 306.258977
 cheapest = 8.61750254
 
 # tableware: matter's "pewter (tin with antimony and copper) ware" (1750); by hand 2.2625 hours a load, wholly by hand 145.1682, by the cheapest way 14.5688
@@ -1064,7 +1117,7 @@ year = 1750
 hours = 2.2625
 labor = 0.0108774038
 inputs = { mat_pewter = 1 }
-tools = 0.108168296
+tools = 0.086137186
 whole = 145.168172
 cheapest = 14.5687914
 
@@ -1075,7 +1128,7 @@ year = 1750
 hours = 2.172
 labor = 0.0104423077
 inputs = { grass = 7 }
-tools = 0.103841564
+tools = 0.0826916985
 cheapest = 15.3194438
 
 # tools: matter's "timber, hardwood (oak) implement" (1750); by hand 1.2446 hours a load, wholly by hand 1.4935, by the cheapest way 1.4899
@@ -1085,6 +1138,6 @@ year = 1750
 hours = 1.24457143
 labor = 0.00598351648
 inputs = { lumber = 0.333027523 }
-tools = 0.0595019539
+tools = 0.0473829307
 whole = 1.49348571
 cheapest = 1.48985571
