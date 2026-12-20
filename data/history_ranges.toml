@@ -18,7 +18,7 @@ year = 1900
 times_first = true
 low = 2.3
 high = 2.6
-source = "Britain's real wage rose about 2.3 to 2.6 times, 1750 to 1900, on the basket of 1750 (old scorecard, aim 5)"
+source = "Britain's real wage rose about 2.3 to 2.6 times, 1750 to 1900 (old scorecard, aim 5); read against the linked wage since 20 December 2026, the basket of 1750 being a price of timber after 1900 (docs/rules/gauges.md), and history's own cost-of-living indexes change their weights by period too (Feinstein 1998, Clark 2005; from memory)"
 
 # Added on 17 December 2026 from memory, as England's, to read the new content by: find the
 # source before leaning on one of them.

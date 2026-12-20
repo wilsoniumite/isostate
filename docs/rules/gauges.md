@@ -125,6 +125,12 @@ rules default to off and are on in `game()`.
   fast households leave what grew dear.
 - **The basket of 1750 misleads after 1900.** By then it is mostly a price
   of timber, and real output on it reads a depression every dear-timber year.
+  The report's real wage read it until 20 December 2026, and read planet 2's
+  colony at 0.03 in 2050 where its people lived on 3.6 baskets a head and
+  the linked wage read 0.20: timber, a fifth of that basket's cost in 1750,
+  was 84% of it in 1960, when nobody bought any. The report now reads the
+  linked wage, as the game's chart does, and keeps the basket of 1750 as a
+  column of its own (`report::BASKET`).
 - `linked.rs` tests: a new link has the old one's mean over its window;
   links begin every `link` years.
 - The input shares are G by G a year: the run file writes them a row at a

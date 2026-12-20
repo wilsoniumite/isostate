@@ -31,7 +31,10 @@ pub const USAGE: &str = "usage: isostate-core report [--seeds 1-8 | 1,2,5] [--st
 /// The island's settings every history of the run is played with (`--island`).
 static ISLAND: std::sync::OnceLock<crate::island::Island> = std::sync::OnceLock::new();
 
-/// The figures read every year, in the table's order: name, heading.
+/// The figures read every year, in the table's order: name, heading. The real
+/// wage is what a wage buys as the game's own chart shows it, the linked wage
+/// (`real_wage_linked`, docs/rules/gauges.md), whose basket follows what is
+/// bought; the basket fixed in 1750 is the twentieth column (`BASKET`).
 pub const FIGURES: [(&str, &str); 16] = [
     ("people", "people"),
     ("town_share", "in towns"),
@@ -66,11 +69,24 @@ pub const LAND: (&str, &str) = ("ag_share", "on land");
 /// game's own reading, a head's budget over the floors a head.
 pub const ALLEN: (&str, &str) = ("allen", "Allen ratio");
 
-/// One history's year: the figures of `FIGURES`, then grain a head, the share on the land and Allen's ratio.
+/// The wage over the basket the households and owners bought in the warm-up's
+/// last month, priced every month after (`real_wage`, observer.rs), the
+/// table's twentieth column. It was the table's real wage until 20 December
+/// 2026. After 1900 it is mostly a price of timber (docs/rules/gauges.md): on
+/// planet 2's landing, timber was a fifth of that basket's cost in 1750 and
+/// 84% of it in 1960, when nobody bought any, and the column read 0.05 where
+/// the people lived on nine baskets a head (devlog, 20 December 2026).
+pub const BASKET: (&str, &str) = ("basket_1750", "1750 basket");
+
+/// The table's columns after `FIGURES`, in order.
+pub const MORE: [&(&str, &str); 4] = [&GRAIN, &LAND, &ALLEN, &BASKET];
+
+/// One history's year: the figures of `FIGURES`, then grain a head, the share on the land, Allen's ratio
+/// and the wage over the basket of 1750.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Year {
     pub year: i64,
-    pub v: [f64; 19],
+    pub v: [f64; 20],
     pub cpu_seconds: Option<f64>,
 }
 
@@ -289,7 +305,7 @@ pub fn ranges() -> Vec<Range> {
 }
 
 fn index(figure: &str) -> Option<usize> {
-    FIGURES.iter().chain([&GRAIN, &LAND, &ALLEN]).position(|(n, _)| *n == figure)
+    FIGURES.iter().chain(MORE).position(|(n, _)| *n == figure)
 }
 
 /// The year just played, read off the state and the monthly series. `hungry` is
@@ -313,12 +329,15 @@ pub fn read_year(sim: &Sim, hungry: usize, baskets: &crate::basket::Sums, cpu_se
     // against their lenders (money::pay, docs/rules/money.md)
     let debt: f64 = st.merch_cash.iter().map(|&c| (-c).max(0.0)).sum::<f64>() + crate::money::merchants_owe(st).iter().sum::<f64>();
     let a_head = |name: &str| months(name).iter().sum::<f64>() / pop;
+    // what a wage buys, as the game's chart shows it: the linked wage, or the
+    // basket of 1750 in a run that keeps no linked one (`linked.enabled` off)
+    let real = if s.index.contains_key("real_wage_linked") { mean("real_wage_linked") } else { mean("real_wage") };
     Year {
         year: sim.year - 1,
         v: [
             last("pop"),
             mean("urban_share"),
-            mean("real_wage"),
+            real,
             mean("gdp_pc"),
             last("towns"),
             made.iter().filter(|&&m| m).count() as f64,
@@ -338,6 +357,7 @@ pub fn read_year(sim: &Sim, hungry: usize, baskets: &crate::basket::Sums, cpu_se
             a_head("out_grain"),
             mean("ag_share"),
             baskets.bare_ratio(),
+            mean("real_wage"),
         ],
         cpu_seconds,
     }
@@ -447,7 +467,7 @@ fn cell(k: usize, v: f64) -> String {
 /// The table of one history, with history's ranges where it has them.
 pub fn table(h: &History, ranges: &[Range]) -> String {
     let mut out = format!("planet {}, {}\n", h.seed, h.start);
-    let heads: Vec<&str> = FIGURES.iter().chain([&GRAIN, &LAND, &ALLEN]).map(|(_, head)| *head).collect();
+    let heads: Vec<&str> = FIGURES.iter().chain(MORE).map(|(_, head)| *head).collect();
     let _ = writeln!(out, "{:>5} {}", "year", heads.iter().map(|x| format!("{x:>12}")).collect::<String>());
     let marked = marks(&h.years);
     let mut from = 0;
@@ -666,7 +686,7 @@ pub fn reckoned(sim: &Sim) -> Option<String> {
 /// What all the histories come to: the last year's figures across them, and the slowest year.
 pub fn summary(hs: &[History]) -> String {
     let mut out = format!("{} histories, {} stopped\n", hs.len(), hs.iter().filter(|h| h.stopped.is_some()).count());
-    for (k, (name, _)) in FIGURES.iter().chain([&GRAIN, &LAND, &ALLEN]).enumerate() {
+    for (k, (name, _)) in FIGURES.iter().chain(MORE).enumerate() {
         let v: Vec<f64> = hs.iter().filter_map(|h| h.years.last()).map(|y| y.v[k]).filter(|x| x.is_finite()).collect();
         if v.is_empty() {
             continue;
@@ -693,7 +713,7 @@ pub fn summary(hs: &[History]) -> String {
 /// Every year of every history, one row each.
 pub fn csv(hs: &[History]) -> String {
     let mut out = String::from("seed,start,year");
-    for (name, _) in FIGURES.iter().chain([&GRAIN, &LAND, &ALLEN]) {
+    for (name, _) in FIGURES.iter().chain(MORE) {
         out.push(',');
         out.push_str(name);
     }
@@ -870,8 +890,12 @@ mod tests {
         assert_eq!(h.years.iter().map(|y| y.year).collect::<Vec<_>>(), vec![1750, 1751, 1752]);
         let y = &h.years[2];
         assert!(y.v[0] > 0.0 && y.v[4] >= 1.0 && y.v[6] >= 1.0, "{y:?}");
+        // the real wage (the linked one) and the wage over the basket of 1750 are both
+        // read, and both start near one
+        assert!((y.v[2] - 1.0).abs() < 0.5 && (y.v[19] - 1.0).abs() < 0.5, "{y:?}");
         let text = table(&h, &ranges());
         assert!(text.contains("planet 7, settled") && text.contains("money check held"), "{text}");
+        assert!(text.contains("real wage") && text.contains("1750 basket"), "{text}");
         assert_eq!(csv(std::slice::from_ref(&h)).lines().count(), 4);
         assert!(summary(&[h]).starts_with("1 histories, 0 stopped"));
     }
