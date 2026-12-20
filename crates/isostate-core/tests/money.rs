@@ -10,6 +10,9 @@ use isostate_core::*;
 fn params(seed: u64) -> Params {
     let mut P = test_params();
     P.seed = seed;
+    // the settled island, whose people are the same on every island: on the half-settled start,
+    // the game's since 20 December 2026, they are the old country's towns' share of them
+    landfall::set_start(&mut P, "settled").unwrap();
     P
 }
 

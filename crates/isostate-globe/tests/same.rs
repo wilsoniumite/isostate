@@ -124,7 +124,7 @@ fn the_same_hand_over_whatever_the_threads() {
     let p = make(3, &s);
     let w = wear(&p);
     let hf = |q: isostate_globe::grid::V3| p.height_at(q);
-    let (a, _) = area::best(&p.climate, &hf, p.settings.climate.lapse_c_km, 240.0, 168.0).expect("a played area");
+    let (a, _) = area::best(&p.climate, &hf, p.settings.climate.lapse_c_km, isostate_globe::flat::AREA_NS_KM, isostate_globe::flat::AREA_EW_KM).expect("a played area");
     let flat = |threads: usize| {
         let pool = rayon::ThreadPoolBuilder::new().num_threads(threads).build().unwrap();
         pool.install(|| hand_over(&p, &w, &a, &Frame::CORE).fingerprint())

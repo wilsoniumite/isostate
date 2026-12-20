@@ -499,8 +499,8 @@ pub fn now() -> u64 {
 /// (`--to`) is kept, so the new game runs to it; with none asked for it runs
 /// to 2050, as every new game does. The start is the button's (`landfall`,
 /// docs/rules/landfall.md): from landfall ends `--landfall`, and otherwise
-/// the new game begins on the settled island whatever the game on the table
-/// began from. The start's two switches go with the start, so `--settlers`
+/// the new game begins from the game's own start, half settled, whatever the
+/// game on the table began from. The start's two switches go with the start, so `--settlers`
 /// and `--ideas-by-sea` are left out too, and so are the island's settings
 /// (`--island`): a new game is the island as it comes.
 pub fn new_game_args(args: &[String], seed: u64, landfall: bool) -> Vec<String> {
@@ -514,8 +514,8 @@ pub fn new_game_args(args: &[String], seed: u64, landfall: bool) -> Vec<String> 
             // settings with the island, which the start page chooses)
             "--settlers" | "--ideas-by-sea" | "--island" => i += 1,
             "--new" | "--sandbox" => {}
-            // (the start is the button's: landfall, docs/rules/landfall.md, or the settled island)
-            "--landfall" => {}
+            // (the start is the button's: landfall, docs/rules/landfall.md, or the game's own)
+            "--landfall" | "--settled" => {}
             a => out.push(a.to_string()),
         }
         i += 1;
