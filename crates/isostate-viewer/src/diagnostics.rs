@@ -323,19 +323,16 @@ pub fn lately() -> Option<String> {
     Some(format!("the last {:.0} seconds: {} frames, {:.1} a second, median {:.1} ms, longest {:.1} ms", took, ms.len(), ms.len() as f32 / took, ms[(ms.len() - 1) / 2], ms[ms.len() - 1]))
 }
 
-/// What a game's frame was, for the log's line a minute (main.rs `diagnose` fills it each frame).
+/// What a game's frame was, for the log's line a minute (main.rs `diagnose` fills it each frame;
+/// the clock and the window are said only for the line, by `frame`'s `said`).
 pub struct Sample {
     /// how long the pause before the frame was, held back by the pace (pace.rs `paused_ms`), in
     /// milliseconds: the frame's own time is the time since the frame before, less it
     pub paused_ms: f32,
     /// the rate the frame was held to, a second, or None for the screen's own
     pub held_to: Option<f64>,
-    /// the clock: its date, and its speed or "stopped" ("March 1784, Brisk")
-    pub clock: String,
     /// how far the camera stands from what it looks at
     pub camera: f32,
-    /// the window: its size in pixels, full screen or not, and whether it is in front
-    pub window: String,
 }
 
 /// A spread of frames' own times: how many in each of a run of bins each 2 per cent wider than the
@@ -415,8 +412,10 @@ struct Meter {
     recent: std::collections::VecDeque<(Instant, f32)>,
 }
 
-/// Counts a game's frame, and writes the minute's line when a minute has gone by.
-pub fn frame(s: Sample) {
+/// Counts a game's frame, and writes the minute's line when a minute has gone by, with what `said`
+/// says then of the clock (its date, and its speed or "stopped": "March 1784, Brisk") and of the
+/// window (its size in pixels, full screen or not, and whether it is in front).
+pub fn frame(s: Sample, said: impl FnOnce() -> (String, String)) {
     if !kept() {
         return;
     }
@@ -443,7 +442,8 @@ pub fn frame(s: Sample) {
         m.held.sort_by_key(|h| std::cmp::Reverse(h.1));
         let held: Vec<String> = m.held.iter().map(|(r, n)| format!("{n} held to {}", r.map_or("the screen".to_string(), |r| r.to_string()))).collect();
         let memory = os::memory().map_or(String::new(), |b| format!(" | memory {}", bytes(b)));
-        let line = format!("frames, the last minute: {} ({}) | {} | camera {:.0} | {}{memory}", m.minute.said(took), held.join(", "), s.clock, s.camera, s.window);
+        let (clock, window) = said();
+        let line = format!("frames, the last minute: {} ({}) | {clock} | camera {:.0} | {window}{memory}", m.minute.said(took), held.join(", "), s.camera);
         m.minute = Spread::new();
         m.held.clear();
         m.minute_began = now;
@@ -562,6 +562,13 @@ mod os {
             }
         }
     }
+
+    /// How much memory the program holds (Linux: its resident set; macOS: not asked).
+    pub fn memory() -> Option<u64> {
+        let status = std::fs::read_to_string("/proc/self/status").ok()?;
+        let kb: u64 = status.lines().find_map(|l| l.strip_prefix("VmRSS:"))?.trim().strip_suffix("kB")?.trim().parse().ok()?;
+        Some(kb * 1024)
+    }
 }
 
 #[cfg(windows)]
@@ -588,10 +595,11 @@ mod os {
         quota_non_paged: usize,
         pagefile: usize,
         peak_pagefile: usize,
+        private: usize,
     }
 
-    // (the core's report declares one of these too, with a struct of its own)
-    #[allow(clashing_extern_declarations)]
+    // (back.rs `private_bytes` declares `K32GetProcessMemoryInfo` too: its counters are these, laid
+    // out alike, PROCESS_MEMORY_COUNTERS_EX, or the build warns that the two clash)
     #[link(name = "kernel32")]
     unsafe extern "system" {
         fn CreatePipe(read: *mut Handle, write: *mut Handle, attributes: *const core::ffi::c_void, size: u32) -> i32;
@@ -678,6 +686,13 @@ mod os {
         // SAFETY: as in `memory`
         (unsafe { K32GetProcessMemoryInfo(GetCurrentProcess(), &mut c, c.cb) } != 0).then_some(c.pagefile as u64)
     }
+}
+
+/// A window as the log and a note say it: its size in pixels, and whether it is in a window or full
+/// screen ("1200 by 860, in a window").
+pub fn window_said(w: &bevy::window::Window) -> String {
+    let how = if w.mode == bevy::window::WindowMode::Windowed { "in a window" } else { "full screen" };
+    format!("{} by {}, {how}", w.physical_width(), w.physical_height())
 }
 
 /// How much memory the program holds, and has taken for itself (on Windows its private bytes;
@@ -849,8 +864,7 @@ mod tests {
 
     #[test]
     fn the_newest_twenty_are_kept() {
-        let dir = std::env::temp_dir().join(format!("isostate-logs-{}", std::process::id()));
-        let _ = std::fs::remove_dir_all(&dir);
+        let dir = crate::saves::test_dir("logs");
         std::fs::create_dir_all(&dir).unwrap();
         for d in 1..=25 {
             std::fs::write(dir.join(format!("2026-12-{d:02} 101500.txt")), "x").unwrap();
