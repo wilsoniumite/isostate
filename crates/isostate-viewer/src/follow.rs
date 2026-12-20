@@ -73,6 +73,11 @@ pub struct Followable {
     pub size: f32,
 }
 
+/// What a thing that can be followed is called, where it has a name of its own beside its kind's
+/// (a real place's animal: "Following the khulan", not "the animal").
+#[derive(Component, Clone, Copy, Debug)]
+pub struct Called(pub &'static str);
+
 /// What the view follows, if anything, what it is, where it was last drawn, and where the view's
 /// middle was left on the level when it was last moved after it.
 #[derive(Resource, Default, Debug)]
@@ -117,10 +122,10 @@ pub fn plugin(app: &mut App) {
 
 /// The thing a click at `cursor` takes, if any, what it is and where it is drawn: the nearest on
 /// the screen whose middle lies within `REACH` pixels of the pointer, or within its own length on
-/// the screen, whichever is more. `fov` is the camera's field of view up and down, in radians.
-pub fn under<'a>(cam: &Camera, cam_t: &GlobalTransform, fov: f32, cursor: Vec2, things: impl Iterator<Item = (Entity, &'a GlobalTransform, &'a InheritedVisibility, &'a Followable)>) -> Option<(Entity, Kind, Vec3)> {
+/// the screen, whichever is more.
+pub fn under<'a>(cam: &Camera, cam_t: &GlobalTransform, proj: &Projection, cursor: Vec2, things: impl Iterator<Item = (Entity, &'a GlobalTransform, &'a InheritedVisibility, &'a Followable)>) -> Option<(Entity, Kind, Vec3)> {
     let eye = cam_t.translation();
-    let px_per_cell = 1.0 / crate::tree_fade::pixel_per_cell(fov, cam.logical_viewport_size().map_or(1000.0, |s| s.y));
+    let px_per_cell = 1.0 / crate::tree_fade::pixel_of(cam, proj);
     things
         .filter(|(_, _, v, _)| v.get())
         .filter_map(|(e, t, _, f)| {
@@ -192,6 +197,7 @@ pub fn click(
     mut following: ResMut<Following>,
     mut toasts: Option<ResMut<crate::Toasts>>,
     things: Query<(Entity, &GlobalTransform, &InheritedVisibility, &Followable)>,
+    called: Query<&Called>,
     mut right: Local<Option<f32>>,
 ) {
     if crate::right_click(&mut right, &buttons, motion.delta.length(), crate::may_right_click(&ui, brush.as_deref())) {
@@ -202,14 +208,11 @@ pub fn click(
     }
     let Some(cursor) = windows.single().ok().and_then(|w| w.cursor_position()) else { return };
     let Ok((cam, cam_t, proj)) = cams.single() else { return };
-    let fov = match proj {
-        Projection::Perspective(p) => p.fov,
-        _ => 30f32.to_radians(),
-    };
-    let Some((e, what, at)) = under(cam, cam_t, fov, cursor, things.iter()) else { return };
+    let Some((e, what, at)) = under(cam, cam_t, proj, cursor, things.iter()) else { return };
     if following.on != Some(e) {
         if let Some(t) = toasts.as_mut() {
-            t.say("follow", &format!("Following the {}", what.word()), "A right click lets go", time.elapsed_secs());
+            let name = called.get(e).map_or(what.word(), |c| c.0);
+            t.say("follow", &format!("Following the {name}"), "A right click lets go", time.elapsed_secs());
         }
     }
     following.take(e, what, at);

@@ -121,7 +121,7 @@ impl Since {
 pub fn parse_word(w: &str, y0: i32) -> Option<Option<Since>> {
     if let Some(y) = w.strip_prefix("since") {
         let y: i32 = y.trim().parse().ok()?;
-        return (y >= y0).then(|| Some(Since::year((y - y0) as usize)));
+        return (y >= y0).then(|| Some(Since::year(y.abs_diff(y0) as usize)));
     }
     let rest = w.strip_prefix("trend")?;
     if rest == "off" {

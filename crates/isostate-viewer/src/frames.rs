@@ -89,7 +89,7 @@
 //!     wait:SECONDS        let the game run
 //!     settle              wait until no year is being worked out and the scenery is current,
 //!                         and has been for four frames (the renderer takes a mesh in after it)
-//!     key:NAME            press a key for a frame (Space closes the opening card)
+//!     key:NAME            press a key for a frame (Space closes the opening card; C cuts the land)
 //!     play, pause         the clock
 //!     speed:fast          a speed by its button's name (slow, steady, brisk, fast, fastest),
 //!                         or years a second as a number
@@ -1495,6 +1495,7 @@ fn parse(s: &str) -> Result<Vec<Step>, String> {
                 "right" => KeyCode::ArrowRight,
                 "m" => KeyCode::KeyM,
                 "t" => KeyCode::KeyT,
+                "c" => KeyCode::KeyC,
                 "f3" => KeyCode::F3,
                 _ => return Err(format!("{part}: no key called {arg}")),
             }),

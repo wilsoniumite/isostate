@@ -40,6 +40,15 @@ struct WinterParams {
 
 @group(constants::MATERIAL_BIND_GROUP) @binding(100) var<uniform> winter: WinterParams;
 
+// cut.rs Cut::uniform: the plane's normal across the map in x and y, where it stands in z, 1 in
+// w while the land is cut
+@group(constants::MATERIAL_BIND_GROUP) @binding(130) var<uniform> cut_plane: vec4<f32>;
+
+// Whether a spot is on the side the cut takes away.
+fn cut_away(p: vec3<f32>) -> bool {
+    return cut_plane.w > 0.5 && dot(p.xz, cut_plane.xy) > cut_plane.z;
+}
+
 fn hash2(x: i32, y: i32, s: i32) -> f32 {
     var h = (bitcast<u32>(x) * 374761393u) ^ (bitcast<u32>(y) * 668265263u) ^ (bitcast<u32>(s) * 1442695041u);
     h = (h ^ (h >> 13u)) * 1274126177u;
@@ -71,6 +80,9 @@ fn calm(n: f32, cells: f32) -> f32 {
 
 @fragment
 fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> FragmentOutput {
+    if (cut_away(in.world_position.xyz)) {
+        discard;
+    }
     var pbr_input = pbr_input_from_standard_material(in, is_front);
     let base = pbr_input.material.base_color;
     var col = base.rgb;

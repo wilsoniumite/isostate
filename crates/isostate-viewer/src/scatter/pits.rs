@@ -283,7 +283,7 @@ mod tests {
     use super::*;
 
     fn working(cell: u32, class: u8, opened: i32) -> Working {
-        Working { cell, class, opened, hands: 10.0, water: false, out: 0.0, heap: 0.0, surface: 0.0 }
+        Working { cell, sector: 0, class, opened, hands: 10.0, water: false, out: 0.0, heap: 0.0, surface: 0.0 }
     }
 
     /// Three collieries of one square of the made-up island and a quarry

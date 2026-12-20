@@ -7,14 +7,14 @@ Stella liked this sketch on 17 December 2026 ("I actually really liked all your 
 ## Today
 
 - Menu, planet, Loading and game are states of one program in one window (`program.rs`). A state's end removes what it made. Piece 1 is built.
-- A planet is made by one call that hands back its film only at the end (`isostate-globe`, `plates.rs`, `make`: the frames are a local list). The page that makes a planet sends no frames and holds the lock the globe waits for.
+- A planet made in the view is watched as it forms (`isostate-globe`, `progress::watch`, Lexi's round 171): a picture of the plates after every step of every era, with each step's turn, is handed over while it is made, the planet the same to the bit. The film grows on the timeline and moves the crust between pictures as the plates moved it (`Film::between`). A planet kept or in hand has the eras' ends alone, moved by each era's turn.
 - The globe has nine layers, the plates' film, and a region picked by a click. Its settings are on another card, and nine of 25 are shown.
 - The only flat map is a thumbnail. Planets have no names: a hash, and the newest four are kept.
 
 ## To build, in this order
 
 1. **One window.** Menu, planet and game are states of one Bevy program. Startup systems move to the state's entry, and everything a state made goes when it ends. The planet view is already a plugin that lives in the page's window, which shows the way. The second program, its arguments passed on and the Copy command button go.
-2. **The plates move while they are made.** A callback, or a shared slot like `progress.rs`, hands each era's frame over as it is finished. The film grows on the timeline and can be dragged back while the rest is made. The planet must come out the same to the bit. Then the plates slide between eras (each plate's spin is known) where the film now fades.
+2. **The plates move while they are made.** Built (Lexi's round 171, landed 20 December 2026). A callback, or a shared slot like `progress.rs`, hands each era's frame over as it is finished. The film grows on the timeline and can be dragged back while the rest is made. The planet must come out the same to the bit. Then the plates slide between eras (each plate's spin is known) where the film now fades.
 3. **The planet page** as in the sketch: planets on the left, the globe or the flat map in the middle, settings and the region on the right, time along the bottom. Start here begins the game and asks for its name.
 4. **The flat map** is the whole ball laid out by latitude and longitude, with the same layers and the same click.
 5. **Named planets.** A planet is kept as a small file: its name, number, settings, the maker's version, and the planet it was made from. The globe's picture (about 14 MB) is kept beside it. A kept planet is never deleted by the game. When a new version would make it differently, the page says so and offers to make it again.

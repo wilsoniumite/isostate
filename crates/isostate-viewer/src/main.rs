@@ -37,6 +37,7 @@ mod chart;
 mod clock;
 mod conditions;
 mod course;
+mod cut;
 mod cursor;
 mod diagnostics;
 mod edit_here;
@@ -1077,11 +1078,11 @@ struct OwnYear(living::Leafing);
 struct SeasonMats {
     terrain: Handle<terrain::GroundMaterial>,
     trees: Handle<tree_fade::TreeMaterial>,
-    rivers: Handle<StandardMaterial>,
+    rivers: Handle<cut::CutStandard>,
     /// what houses and works are drawn in, and the yards and ponds that lie flat round
     /// them: winter lies on both (`built.rs`)
     built: [Handle<built::BuiltMaterial>; 2],
-    smoke: Handle<StandardMaterial>,
+    smoke: Handle<cut::CutStandard>,
     /// fixed phase of the year for stills (0 = midwinter, 0.5 = midsummer)
     forced: Option<f32>,
 }
@@ -1806,6 +1807,7 @@ fn run(start: Start) -> i32 {
     terrain::register(&mut app);
     built::register(&mut app);
     tree_fade::register(&mut app);
+    cut::register(&mut app);
     app.insert_resource(game::Attended(!headless));
     // a run that takes pictures watches the renderer's pipelines: it waits for them, and ends
     // with 1 where one could not be made
@@ -1872,6 +1874,8 @@ fn game_plugins(app: &mut App, scripted: bool, measure_plan: Option<String>, bar
     app.add_plugins(season_hold::plugin);
     app.add_systems(Update, tell_pace.after(advance_time));
     terrain::plugin(app);
+    // the land cut away to show what lies under it (cut.rs)
+    cut::plugin(app);
     app.add_plugins(ui::plugin)
         .add_plugins(layout::plugin)
         .add_plugins(trail::plugin)
@@ -1950,6 +1954,7 @@ fn game_resources(app: &mut App) {
     fresh::<naming::Outgoing>(app);
     fresh::<naming::SaveName>(app);
     fresh::<search::Search>(app);
+    fresh::<cut::Cut>(app);
     fresh::<graph::Graph>(app);
     fresh::<graph::Play>(app);
     fresh::<ground::Brush>(app);
@@ -1967,6 +1972,7 @@ fn game_resources(app: &mut App) {
     fresh::<season_hold::SeasonHold>(app);
     fresh::<showcase::stage::Levels>(app);
     fresh::<showcase::roam::Roaming>(app);
+    fresh::<showcase::what::Stands>(app);
     fresh::<bare::Hidden>(app);
     fresh::<layout::Layout>(app);
     fresh::<layout::PanelWidth>(app);
@@ -2058,18 +2064,15 @@ fn install(world: &mut World) {
 /// the rate it was held to (pace.rs), the clock's date and speed, how far off the camera stands,
 /// and the window.
 fn diagnose(pace: Option<Res<pace::Pace>>, tl: Option<Res<Timeline>>, data: Option<Res<Data>>, orbit: Option<Res<Orbit>>, windows: Query<&Window, With<bevy::window::PrimaryWindow>>) {
-    let clock = match (&tl, &data) {
-        (Some(tl), Some(d)) => {
-            let speed = clock::SPEEDS.iter().find(|s| s.rate == tl.speed).map_or(format!("{} years a second", tl.speed), |s| s.name.to_string());
-            format!("{}, {}", clock::month_year(clock::date(d.r.y0, tl.t)), if tl.playing { speed.as_str() } else { "stopped" })
-        }
-        _ => "no clock".to_string(),
-    };
-    let window = windows.single().map_or("no window".to_string(), |w| {
-        let how = if w.mode == bevy::window::WindowMode::Windowed { "in a window" } else { "full screen" };
-        format!("{} by {} {how}, {}", w.physical_width(), w.physical_height(), if w.focused { "in front" } else { "behind" })
+    let sample = diagnostics::Sample { paused_ms: pace.as_ref().map_or(0.0, |p| p.paused_ms), held_to: pace.as_ref().and_then(|p| p.now), camera: orbit.map_or(0.0, |o| o.dist) };
+    diagnostics::frame(sample, || {
+        let clock = match (&tl, &data) {
+            (Some(tl), Some(d)) => format!("{}, {}", clock::month_year(clock::date(d.r.y0, tl.t)), if tl.playing { clock::speed_said(tl.speed) } else { "stopped".to_string() }),
+            _ => "no clock".to_string(),
+        };
+        let window = windows.single().map_or("no window".to_string(), |w| format!("{}, {}", diagnostics::window_said(w), if w.focused { "in front" } else { "behind" }));
+        (clock, window)
     });
-    diagnostics::frame(diagnostics::Sample { paused_ms: pace.as_ref().map_or(0.0, |p| p.paused_ms), held_to: pace.as_ref().and_then(|p| p.now), clock, camera: orbit.map_or(0.0, |o| o.dist), window });
 }
 
 /// What a note typed at the window says of the game it was typed in, and
@@ -2342,6 +2345,7 @@ fn setup_world(
     mut built_mats: ResMut<Assets<built::BuiltMaterial>>,
     mut images: ResMut<Assets<Image>>,
     mut tree_mats: ResMut<Assets<tree_fade::TreeMaterial>>,
+    mut cut_mats: ResMut<Assets<cut::CutStandard>>,
 ) {
     let (r, g) = (&data.r, &data.g);
     let lk: &Look = &look;
@@ -2372,6 +2376,7 @@ fn setup_world(
             sites: images.add(terrain::sites_image(&g.sites)),
             floors: images.add(terrain::floors_image(&g.sites)),
             canopy: year_canopy.clone(),
+            cut: Vec4::ZERO,
         },
     });
     for chunk in terrain::terrain_chunks(g) {
@@ -2389,7 +2394,7 @@ fn setup_world(
     // (the sea's surface is terrain.rs's, with its own shader)
 
     // rivers do not change
-    let river_mat = materials.add(StandardMaterial { base_color: Color::WHITE, perceptual_roughness: lk.surfaces.river, reflectance: lk.surfaces.river_reflectance, ..default() });
+    let river_mat = cut_mats.add(cut::standard(StandardMaterial { base_color: Color::WHITE, perceptual_roughness: lk.surfaces.river, reflectance: lk.surfaces.river_reflectance, ..default() }));
     commands.spawn((Mesh3d(meshes.add(non_empty(network::rivers(g, lk)))), MeshMaterial3d(river_mat.clone()), bevy::light::NotShadowCaster));
 
     // year meshes start empty; rebuild_year fills them (`year::handles` makes their handles and
@@ -2416,7 +2421,7 @@ fn setup_world(
     // lane meets a road the two lie at one height, and which of two materials is drawn
     // over the other there is not the same from one run of the program to the next
     let yards_mat = built_mats.add(built::material(lk, phase, lk.surfaces.paths));
-    let smoke_mat = materials.add(smoke_material(lk));
+    let smoke_mat = cut_mats.add(cut::standard(smoke_material(lk)));
     // the year's entities go in three runs, with the season's materials and the train's queued
     // between them where they always were: the trees (made first), then the houses and the
     // works (made second and third), then the rest
@@ -2816,7 +2821,7 @@ fn seasons(
     clock: Res<SeasonClock>,
     sm: Res<SeasonMats>,
     look: Res<TheLook>,
-    mut materials: ResMut<Assets<StandardMaterial>>,
+    mut materials: ResMut<Assets<cut::CutStandard>>,
     mut ground_mats: ResMut<Assets<terrain::GroundMaterial>>,
     mut built_mats: ResMut<Assets<built::BuiltMaterial>>,
     mut tree_mats: ResMut<Assets<tree_fade::TreeMaterial>>,
@@ -2851,9 +2856,9 @@ fn seasons(
     }
     // and smoke stands a little fuller in the cold
     let full = built::smoke_fullness(&look, ph);
-    if materials.get(&sm.smoke).is_some_and(|m| m.base_color.alpha() != full) {
+    if materials.get(&sm.smoke).is_some_and(|m| m.base.base_color.alpha() != full) {
         if let Some(mut m) = materials.get_mut(&sm.smoke) {
-            m.base_color = Color::WHITE.with_alpha(full);
+            m.base.base_color = Color::WHITE.with_alpha(full);
         }
     }
     // the leaves turn: 0 midwinter, 0.25 spring, 0.5 summer, 0.75 autumn; and each group of
@@ -2867,7 +2872,7 @@ fn seasons(
     // the rivers go to steel in the depth of winter
     if let Some(mut m) = materials.get_mut(&sm.rivers) {
         let t = look.water.river_tint(ph);
-        m.base_color = Color::srgb(t[0], t[1], t[2]);
+        m.base.base_color = Color::srgb(t[0], t[1], t[2]);
     }
     // and the lakes with them, drawn in the sea's water
     if let Some(mut m) = lakes.and_then(|l| seas.get_mut(&l.0)) {

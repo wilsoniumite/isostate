@@ -314,6 +314,9 @@ pub struct Patchwork {
     /// between texels by the sites' sampler
     #[texture(118, dimension = "2d_array")]
     pub canopy: Handle<Image>,
+    /// the cut (cut.rs `Cut::uniform`): nothing is drawn on the side it takes away
+    #[uniform(130)]
+    pub cut: Vec4,
 }
 
 /// The ground worked out from the land's conditions as the ground's shader reads it (terrain.wesl
@@ -387,12 +390,18 @@ impl MaterialExtension for Patchwork {
     fn fragment_shader() -> ShaderRef {
         "embedded://isostate_viewer/terrain.wesl".into()
     }
+
+    // (the depth, normals and shadows go by the cut, cut.rs)
+    fn prepass_fragment_shader() -> ShaderRef {
+        "embedded://isostate_viewer/cut_prepass.wesl".into()
+    }
 }
 
 /// Embed the ground and sea shaders in the binary and register the materials.
 pub fn register(app: &mut App) {
     embedded_asset!(app, "terrain.wesl");
     embedded_asset!(app, "sea.wesl");
+    embedded_asset!(app, "cut_prepass.wesl");
     app.add_plugins(MaterialPlugin::<GroundMaterial>::default())
         .add_plugins(MaterialPlugin::<SeaMaterial>::default());
 }
@@ -463,6 +472,9 @@ pub struct Sea {
     /// by (`WaterClock`)
     #[uniform(105)]
     pub surface: crate::look::WaterSurfaceUniform,
+    /// the cut (cut.rs `Cut::uniform`): nothing is drawn on the side it takes away
+    #[uniform(130)]
+    pub cut: Vec4,
 }
 
 #[derive(Clone, Copy, Debug, Reflect, ShaderType)]
@@ -524,6 +536,7 @@ fn spawn_sea(mut commands: Commands, data: Res<crate::Data>, look: Res<crate::lo
             paint: look.sea.uniform(),
             shore,
             surface: look.water_surface.uniform(crate::look::FOLLOW_THE_GAME),
+            cut: Vec4::ZERO,
         },
     });
     commands.spawn((Mesh3d(meshes.add(plane(-4.0 * w, -4.0 * h, 5.0 * w, 5.0 * h, 0.0))), MeshMaterial3d(mat.clone()), bevy::light::NotShadowCaster));

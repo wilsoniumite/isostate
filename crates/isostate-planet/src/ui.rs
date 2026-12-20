@@ -619,6 +619,7 @@ pub(crate) fn texts(
     mut marker: Query<&mut Node, (With<TimeMarker>, Without<RegionCard>)>,
     mut region: Query<&mut Node, (With<RegionCard>, Without<TimeMarker>)>,
     ticks: Query<(Entity, Option<&Children>), With<Ticks>>,
+    mut laid: Local<Vec<usize>>,
 ) {
     let Some(view) = view else { return };
     let set = |t: &mut Text, s: String| {
@@ -682,14 +683,15 @@ pub(crate) fn texts(
         n.left = Val::Percent(100.0 * view.time / today);
     }
     // a tick at every era's end, and a wider one for today as worn
+    let at: Vec<usize> = view.film.as_ref().map_or(Vec::new(), |f| (0..=view.today() as usize).step_by(f.per_era.max(1)).collect());
     for (e, kids) in &ticks {
-        let want = view.film.as_ref().map_or(0, |f| f.frames.len() + 1);
-        if kids.map_or(0, |k| k.len()) == want {
+        if kids.map_or(0, |k| k.len()) == at.len() && *laid == at {
             continue;
         }
+        laid.clone_from(&at);
         commands.entity(e).despawn_children();
         commands.entity(e).with_children(|c| {
-            for k in 0..want {
+            for &k in &at {
                 let x = 100.0 * k as f32 / today;
                 c.spawn((Node { position_type: PositionType::Absolute, left: Val::Percent(x), width: Val::Px(2.0), height: Val::Percent(100.0), ..default() }, BackgroundColor(MUTED.with_alpha(0.6))));
             }
