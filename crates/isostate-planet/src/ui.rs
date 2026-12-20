@@ -18,6 +18,11 @@ pub const MUTED: Color = Color::srgb(0.47, 0.42, 0.36);
 pub const BTN: Color = Color::srgb(0.945, 0.905, 0.82);
 pub const BTN_HOVER: Color = Color::srgb(0.915, 0.86, 0.75);
 pub const BTN_ON: Color = Color::srgb(0.80, 0.70, 0.52);
+/// A setting turned but not yet made, as the start page marks what has the focus.
+pub const FOCUS: Color = Color::srgb(0.76, 0.40, 0.17);
+/// The one button that begins a game (Start here, Play here), in the start page's ink for what is chosen.
+pub const PRIMARY: Color = Color::srgb(0.13, 0.24, 0.45);
+pub const PRIMARY_HOVER: Color = Color::srgb(0.18, 0.31, 0.56);
 
 #[derive(Component)]
 pub(crate) struct LayerButton(Layer);
@@ -34,6 +39,99 @@ pub(crate) enum Act {
     GameRegion,
     /// A guest's way back to its host, with nothing chosen.
     Back,
+    /// The planet before or after this one by its number, or one drawn at random.
+    Planet(i32),
+    NewPlanet,
+    /// The settings card opened or closed, in place of the layers.
+    Settings,
+    /// The planet made again with the settings as the card has them, or the settings put back.
+    Make,
+    Usual,
+    /// The globe, or the planet drawn flat.
+    Globe,
+    Flat,
+    /// The start chosen beside the region (`Ask::starts`).
+    Start(usize),
+}
+
+/// A step along one of the settings' rows: its place in `SHOWN`, and the way.
+#[derive(Component, Clone, Copy)]
+pub(crate) struct KnobStep(usize, i32);
+/// A setting's row, and its value's text.
+#[derive(Component, Clone, Copy)]
+pub(crate) struct KnobRow(usize);
+#[derive(Component, Clone, Copy)]
+pub(crate) struct KnobValue(usize);
+/// The settings card, the layers' card it stands in place of, and the line that says what a setting does.
+#[derive(Component)]
+pub(crate) struct SettingsCard;
+#[derive(Component)]
+pub(crate) struct LayersCard;
+#[derive(Component)]
+pub(crate) struct KnobSays;
+
+/// One of the globe's knobs as the settings card offers it: its key, the
+/// values its steps go through (each inside the knob's range: a test says so),
+/// and what it does, in words (docs/designs/words.md). The planet's other
+/// knobs are said by name on the command line (`--knobs`, the game's `--island`).
+pub struct Shown {
+    pub key: &'static str,
+    pub steps: &'static [f64],
+    pub says: &'static str,
+}
+
+pub const SHOWN: [Shown; 9] = [
+    Shown { key: "radius", steps: &[150.0, 200.0, 250.0, 300.0, 350.0, 450.0, 600.0, 800.0, 1000.0, 1500.0], says: "The planet's radius. On a smaller planet a region spans more latitude, and it needs more land." },
+    Shown { key: "land", steps: &[0.1, 0.15, 0.2, 0.25, 0.3, 0.4, 0.5, 0.6, 0.75, 0.9], says: "The share of the planet covered by land. Small planets need more to fit a region." },
+    Shown { key: "warmth", steps: &[-20.0, -15.0, -10.0, -6.0, -3.0, 0.0, 3.0, 6.0, 10.0, 15.0, 20.0], says: "How much warmer or colder the planet is than an Earth-like world." },
+    Shown { key: "rain", steps: &[0.1, 0.25, 0.5, 0.75, 1.0, 1.25, 1.5, 2.0, 3.0, 4.0], says: "How much rain the air carries. Little makes deserts, much makes forest and wet tropics." },
+    Shown { key: "uplift", steps: &[0.0, 0.25, 0.5, 0.75, 1.0, 1.5, 2.0, 3.0], says: "How fast young ranges rise. At zero they wear down; higher makes taller, steeper mountains." },
+    Shown { key: "deep_time", steps: &[0.0, 0.25, 0.5, 0.75, 1.0, 1.25, 1.5, 2.0], says: "How long rivers wear the land each era. More wears mountains down and widens shallow seas." },
+    Shown { key: "stiff_crust", steps: &[0.25, 0.5, 0.75, 1.0, 1.5, 2.0, 3.0], says: "How widely the ground rises as rivers wear it. Low keeps old ranges rugged." },
+    Shown { key: "wander", steps: &[0.0, 0.25, 0.5, 1.0, 1.5, 2.0, 3.0, 4.0], says: "How rivers find their way downhill. Higher makes fewer rivers with more bends." },
+    Shown { key: "coal", steps: &[0.0, 0.25, 0.5, 0.75, 1.0, 1.5, 2.0, 3.0], says: "How much coal the old swamps laid down. None leaves industry without coal." },
+];
+
+/// What the settings card says with no row under the pointer.
+pub const SETTINGS_SAYS: &str = "Turn a setting, then Make planet. A new planet takes a minute or two to make.";
+
+/// The globe's knob of `SHOWN[k]`.
+pub fn knob(k: usize) -> &'static isostate_globe::knobs::Knob {
+    isostate_core::globeland::KNOBS.iter().find(|n| n.key == SHOWN[k].key).expect("a knob of the globe's")
+}
+
+/// A knob's value as the card shows it: "350 km", "30%", "+3 °C", "×1.5", "0.75".
+pub fn knob_words(k: usize, v: f64) -> String {
+    match knob(k).unit {
+        "km" => format!("{} km", layers::thousands(v)),
+        "share" => {
+            let percent = format!("{:.2}", v * 100.0);
+            format!("{}%", percent.trim_end_matches('0').trim_end_matches('.'))
+        }
+        "C" if v == 0.0 => "0 \u{00b0}C".to_string(),
+        "C" => format!("{v:+} \u{00b0}C"),
+        "times" => format!("\u{00d7}{v}"),
+        _ => format!("{v}"),
+    }
+}
+
+/// Knob `k` in `knobs`, or the planet's own value where it is not turned.
+pub fn knob_value(knobs: &std::collections::BTreeMap<String, f64>, k: usize) -> f64 {
+    knobs.get(SHOWN[k].key).copied().unwrap_or(knob(k).default)
+}
+
+/// Knob `k` one step along its steps from where it is (which may lie between two); at the
+/// planet's own value it is no longer said.
+pub fn step_knob(knobs: &mut std::collections::BTreeMap<String, f64>, k: usize, by: i32) {
+    let (steps, v) = (SHOWN[k].steps, knob_value(knobs, k));
+    let next = if by > 0 { steps.iter().copied().find(|&s| s > v + 1e-9) } else { steps.iter().rev().copied().find(|&s| s < v - 1e-9) };
+    if let Some(s) = next {
+        if s == knob(k).default {
+            knobs.remove(SHOWN[k].key);
+        } else {
+            knobs.insert(SHOWN[k].key.to_string(), s);
+        }
+    }
 }
 
 #[derive(Component)]
@@ -83,7 +181,8 @@ fn button(node: Node) -> impl Bundle {
 
 /// The view's cards, each laid on the view's own camera `cam` (so that a
 /// host's cards stay on the host's); a guest's with Back and Choose this region.
-pub(crate) fn spawn(commands: &mut Commands, f: &Handle<Font>, cam: Entity, guest: bool, watch: bool) {
+#[allow(clippy::too_many_arguments)]
+pub(crate) fn spawn(commands: &mut Commands, f: &Handle<Font>, cam: Entity, guest: bool, watch: bool, starts: &[String], flat_image: Handle<Image>) {
     let at = |top: Option<f32>, left: Option<f32>, right: Option<f32>, bottom: Option<f32>| Node {
         position_type: PositionType::Absolute,
         top: top.map_or(Val::Auto, Val::Px),
@@ -101,21 +200,82 @@ pub(crate) fn spawn(commands: &mut Commands, f: &Handle<Font>, cam: Entity, gues
     if watch {
         return;
     }
-    // the planet's name and what is being done; a guest's Back beside the name
-    commands.spawn((card(Node { max_width: Val::Px(560.0), ..at(Some(16.0), Some(16.0), None, None) }), on.clone())).with_children(|c| {
-        c.spawn(Node { column_gap: Val::Px(14.0), align_items: AlignItems::Center, ..default() }).with_children(|r| {
+    // the flat map, under every card, hidden while the globe is shown (flat.rs)
+    commands
+        .spawn((
+            Node { position_type: PositionType::Absolute, left: Val::Px(0.0), right: Val::Px(0.0), top: Val::Px(0.0), bottom: Val::Px(0.0), justify_content: JustifyContent::Center, align_items: AlignItems::Center, display: Display::None, ..default() },
+            BackgroundColor(crate::SPACE),
+            GlobalZIndex(-1),
+            crate::flat::FlatFrame,
+            Part,
+            on.clone(),
+        ))
+        .with_children(|c| {
+            c.spawn((ImageNode::new(flat_image), Node { width: Val::Percent(100.0), max_height: Val::Percent(100.0), aspect_ratio: Some(2.0), ..default() }, Interaction::default(), RelativeCursorPosition::default(), crate::flat::FlatMap, Part));
+        });
+    // the planet's name and what is being done; a guest's Back beside the name; the planet's
+    // number stepped, or drawn; the settings
+    commands.spawn((card(Node { max_width: Val::Px(600.0), ..at(Some(16.0), Some(16.0), None, None) }), on.clone())).with_children(|c| {
+        c.spawn(Node { column_gap: Val::Px(10.0), align_items: AlignItems::Center, ..default() }).with_children(|r| {
             if guest {
                 r.spawn((button(Node::default()), Act::Back)).with_children(|b| {
                     b.spawn(text(f, "Back", 16.0, INK));
                 });
             }
+            r.spawn((button(Node::default()), Act::Planet(-1))).with_children(|b| {
+                b.spawn(text(f, "\u{2212}", 16.0, INK));
+            });
             r.spawn((text(f, "Planet", 30.0, INK), Title));
+            r.spawn((button(Node::default()), Act::Planet(1))).with_children(|b| {
+                b.spawn(text(f, "+", 16.0, INK));
+            });
+            r.spawn((button(Node::default()), Act::NewPlanet)).with_children(|b| {
+                b.spawn(text(f, "New planet", 15.0, INK));
+            });
+            r.spawn((button(Node::default()), Act::Settings)).with_children(|b| {
+                b.spawn(text(f, "Settings", 15.0, INK));
+            });
         });
         c.spawn((text(f, "", 15.0, MUTED), Status));
         c.spawn((text(f, "", 15.0, INK), About));
     });
+    // the globe or the planet flat
+    commands.spawn((Node { position_type: PositionType::Absolute, top: Val::Px(16.0), left: Val::Px(0.0), right: Val::Px(0.0), justify_content: JustifyContent::Center, ..default() }, Part, on.clone())).with_children(|c| {
+        c.spawn(card(Node { column_gap: Val::Px(4.0), padding: UiRect::all(Val::Px(5.0)), ..default() })).with_children(|r| {
+            for (label, act) in [("Globe", Act::Globe), ("Flat map", Act::Flat)] {
+                r.spawn((button(Node::default()), act)).with_children(|b| {
+                    b.spawn(text(f, label, 16.0, INK));
+                });
+            }
+        });
+    });
+    // the settings, in the layers' place while open
+    commands.spawn((card(Node { display: Display::None, width: Val::Px(330.0), ..at(Some(150.0), Some(16.0), None, None) }), SettingsCard, on.clone())).with_children(|c| {
+        c.spawn(text(f, "Settings", 17.0, INK));
+        for k in 0..SHOWN.len() {
+            c.spawn((Node { column_gap: Val::Px(6.0), align_items: AlignItems::Center, ..default() }, Interaction::default(), KnobRow(k))).with_children(|r| {
+                r.spawn((text(f, knob(k).name, 15.0, MUTED), Node { width: Val::Px(140.0), ..default() }));
+                r.spawn((button(Node::default()), KnobStep(k, -1))).with_children(|b| {
+                    b.spawn(text(f, "\u{2212}", 15.0, INK));
+                });
+                r.spawn((text(f, "", 15.0, INK), Node { width: Val::Px(72.0), justify_content: JustifyContent::Center, ..default() }, KnobValue(k)));
+                r.spawn((button(Node::default()), KnobStep(k, 1))).with_children(|b| {
+                    b.spawn(text(f, "+", 15.0, INK));
+                });
+            });
+        }
+        c.spawn((text(f, SETTINGS_SAYS, 14.0, MUTED), Node { max_width: Val::Px(300.0), min_height: Val::Px(36.0), margin: UiRect::vertical(Val::Px(4.0)), ..default() }, KnobSays));
+        c.spawn(Node { column_gap: Val::Px(8.0), ..default() }).with_children(|r| {
+            r.spawn((button(Node::default()), Act::Make)).with_children(|b| {
+                b.spawn(text(f, "Make planet", 16.0, INK));
+            });
+            r.spawn((button(Node::default()), Act::Usual)).with_children(|b| {
+                b.spawn(text(f, "Usual", 16.0, INK));
+            });
+        });
+    });
     // the layers
-    commands.spawn((card(at(Some(150.0), Some(16.0), None, None)), on.clone())).with_children(|c| {
+    commands.spawn((card(at(Some(150.0), Some(16.0), None, None)), LayersCard, on.clone())).with_children(|c| {
         c.spawn(text(f, "Layers", 17.0, INK));
         for (k, l) in Layer::ALL.iter().enumerate() {
             c.spawn((button(Node { justify_content: JustifyContent::FlexStart, ..default() }), LayerButton(*l))).with_children(|b| {
@@ -144,10 +304,20 @@ pub(crate) fn spawn(commands: &mut Commands, f: &Handle<Font>, cam: Entity, gues
     // the region picked
     commands.spawn((card(Node { display: Display::None, width: Val::Px(360.0), ..at(Some(190.0), None, Some(16.0), None) }), RegionCard, on.clone())).with_children(|c| {
         c.spawn((text(f, "", 15.0, INK), RegionText));
+        // the host's starts, one chosen (a guest's: Settled, Landfall)
+        if !starts.is_empty() {
+            c.spawn(Node { column_gap: Val::Px(6.0), margin: UiRect::top(Val::Px(8.0)), flex_wrap: FlexWrap::Wrap, ..default() }).with_children(|r| {
+                for (i, name) in starts.iter().enumerate() {
+                    r.spawn((button(Node::default()), Act::Start(i))).with_children(|b| {
+                        b.spawn(text(f, name, 15.0, INK));
+                    });
+                }
+            });
+        }
         c.spawn(Node { column_gap: Val::Px(8.0), margin: UiRect::top(Val::Px(6.0)), ..default() }).with_children(|r| {
-            // (a guest's host begins the game: the region goes back to it)
-            r.spawn((button(Node::default()), Act::PlayHere)).with_children(|b| {
-                b.spawn(text(f, if guest { "Choose this region" } else { "Play here" }, 16.0, INK));
+            // (a guest's host begins the game there: the region goes back to it)
+            r.spawn((button(Node { padding: UiRect::axes(Val::Px(16.0), Val::Px(6.0)), ..default() }), Act::PlayHere)).with_children(|b| {
+                b.spawn(text(f, if guest { "Start here" } else { "Play here" }, 17.0, Color::WHITE));
             });
             r.spawn((button(Node::default()), Act::LetGo)).with_children(|b| {
                 b.spawn(text(f, "Clear", 16.0, INK));
@@ -210,10 +380,16 @@ pub(crate) fn buttons(
     mut orbit: ResMut<crate::Orbit>,
     layers_q: Query<(&Interaction, &LayerButton), Changed<Interaction>>,
     acts: Query<(&Interaction, &Act), Changed<Interaction>>,
+    steps: Query<(&Interaction, &KnobStep), Changed<Interaction>>,
     mut actions: Query<(&Act, &mut Node)>,
-    mut colours: Query<(&Interaction, &mut BackgroundColor, Option<&LayerButton>), With<Btn>>,
+    mut colours: Query<(&Interaction, &mut BackgroundColor, Option<&LayerButton>, Option<&Act>), With<Btn>>,
 ) {
     let Some(mut view) = view else { return };
+    for (i, s) in &steps {
+        if *i == Interaction::Pressed {
+            step_knob(&mut view.knobs, s.0, s.1);
+        }
+    }
     for (i, l) in &layers_q {
         if *i == Interaction::Pressed {
             crate::set_layer(&mut view, l.0);
@@ -237,11 +413,37 @@ pub(crate) fn buttons(
             }
             // With no playable pick, play_here would start the game at its default region.
             Act::PlayHere => match crate::picked_at(&view) {
-                Some(at) if ask.guest && view.at_today() => crate::leave_with(&mut view, Some(at)),
+                Some(at) if ask.guest && view.at_today() => crate::leave_with(&mut view, Some(at), true),
                 Some(_) if view.at_today() => crate::play_here(&ask, &mut view),
                 _ => {}
             },
-            Act::Back => crate::leave_with(&mut view, None),
+            Act::Back => crate::leave_with(&mut view, None, false),
+            Act::Planet(by) => {
+                let seed = (ask.seed as i64 + *by as i64).clamp(1, u32::MAX as i64) as u64;
+                let knobs = view.knobs.clone();
+                crate::ask_again(&mut view, &ask, seed, knobs);
+            }
+            Act::NewPlanet => {
+                let seed = crate::another_planet(ask.seed);
+                let knobs = view.knobs.clone();
+                crate::ask_again(&mut view, &ask, seed, knobs);
+            }
+            Act::Settings => view.settings_open = !view.settings_open,
+            Act::Make => {
+                if view.knobs != ask.globe.knobs {
+                    let knobs = view.knobs.clone();
+                    crate::ask_again(&mut view, &ask, ask.seed, knobs);
+                }
+            }
+            Act::Usual => view.knobs.clear(),
+            Act::Globe => view.flat = false,
+            Act::Flat => {
+                view.flat = true;
+                // (the flat map is today's land: the film plays on the globe)
+                let t = view.today();
+                crate::set_time(&mut view, t);
+            }
+            Act::Start(i) => view.start = *i,
             Act::LetGo => {
                 view.region = None;
                 view.redo.lines = true;
@@ -255,23 +457,84 @@ pub(crate) fn buttons(
             }
         }
     }
+    let pending = view.knobs != ask.globe.knobs;
     for (act, mut node) in &mut actions {
-        if matches!(act, Act::PlayHere) {
-            let display = if view.at_today() && crate::picked_at(&view).is_some() { Display::Flex } else { Display::None };
+        let shown = match act {
+            Act::PlayHere => Some(view.at_today() && crate::picked_at(&view).is_some()),
+            // (Make planet only while the settings differ from the planet's)
+            Act::Make => Some(pending),
+            _ => None,
+        };
+        if let Some(shown) = shown {
+            let display = if shown { Display::Flex } else { Display::None };
             if node.display != display {
                 node.display = display;
             }
         }
     }
     let layer = view.layer.shown(view.film.is_none() || view.at_today());
-    for (i, mut bg, l) in &mut colours {
-        let on = l.is_some_and(|l| l.0 == layer);
+    for (i, mut bg, l, act) in &mut colours {
+        if matches!(act, Some(Act::PlayHere)) {
+            bg.0 = if *i == Interaction::None { PRIMARY } else { PRIMARY_HOVER };
+            continue;
+        }
+        let on = l.is_some_and(|l| l.0 == layer)
+            || match act {
+                Some(Act::Start(k)) => *k == view.start,
+                Some(Act::Globe) => !view.flat,
+                Some(Act::Flat) => view.flat,
+                Some(Act::Settings) => view.settings_open,
+                Some(Act::Make) => true,
+                _ => false,
+            };
         bg.0 = match i {
             Interaction::Pressed => BTN_ON,
             Interaction::Hovered => BTN_HOVER,
             Interaction::None if on => BTN_ON,
             Interaction::None => BTN,
         };
+    }
+}
+
+/// The settings card in the layers' place while it is open, each setting's value as the card has
+/// it (a turned one in ink, as the planet has it muted), and what the setting under the pointer does.
+#[allow(clippy::type_complexity)]
+pub(crate) fn settings(
+    view: Option<Res<View>>,
+    ask: Res<Ask>,
+    mut cards: Query<(&mut Node, Has<SettingsCard>), Or<(With<SettingsCard>, With<LayersCard>)>>,
+    mut values: Query<(&KnobValue, &mut Text, &mut TextColor), Without<KnobSays>>,
+    rows: Query<(&Interaction, &KnobRow)>,
+    mut says: Query<&mut Text, (With<KnobSays>, Without<KnobValue>)>,
+) {
+    let Some(view) = view else { return };
+    for (mut n, is_settings) in &mut cards {
+        let d = if is_settings == view.settings_open { Display::Flex } else { Display::None };
+        if n.display != d {
+            n.display = d;
+        }
+    }
+    if !view.settings_open {
+        return;
+    }
+    for (k, mut t, mut c) in &mut values {
+        let v = knob_value(&view.knobs, k.0);
+        let w = knob_words(k.0, v);
+        if t.0 != w {
+            t.0 = w;
+        }
+        let made = knob_value(&ask.globe.knobs, k.0);
+        let ink = if v != made { crate::ui::FOCUS } else { INK };
+        if c.0 != ink {
+            c.0 = ink;
+        }
+    }
+    let hovered = rows.iter().find(|(i, _)| **i != Interaction::None).map(|(_, r)| r.0);
+    let line = hovered.map_or(SETTINGS_SAYS, |k| SHOWN[k].says);
+    for mut t in &mut says {
+        if t.0 != line {
+            t.0 = line.to_string();
+        }
     }
 }
 
@@ -357,6 +620,9 @@ pub(crate) fn texts(
         if r.area.is_some() && view.has_whole() {
             s.push('\n');
             s.push_str(&r.grounds.lock().ok().and_then(|g| g.clone()).unwrap_or_else(|| "reading its grounds\u{2026}".to_string()));
+        } else if r.area.is_some() && !ask.watch {
+            // (the planet behind a globe read from its file is being made: `start_making`)
+            s.push_str("\nits key grounds are read once the planet is made\u{2026}");
         }
         s
     });
@@ -440,5 +706,28 @@ pub(crate) fn legend(mut commands: Commands, view: Option<ResMut<View>>, font: R
                 }
             });
         });
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Each setting's steps lie inside its knob's range, rise, and step to the planet's own value
+    /// and away from it again; the planet's own value is never said.
+    #[test]
+    fn the_settings_steps_keep_inside_their_knobs() {
+        for (k, sh) in SHOWN.iter().enumerate() {
+            let n = knob(k);
+            assert!(sh.steps.windows(2).all(|w| w[0] < w[1]), "{}'s steps do not rise", sh.key);
+            assert!(sh.steps.iter().all(|v| (n.low..=n.high).contains(v)), "{}'s steps leave its range", sh.key);
+            assert!(sh.steps.contains(&n.default), "{}'s steps miss the planet's own value", sh.key);
+            let mut knobs = std::collections::BTreeMap::new();
+            step_knob(&mut knobs, k, 1);
+            assert!(knobs.get(sh.key).is_some_and(|&v| v > n.default) || n.default == *sh.steps.last().unwrap());
+            step_knob(&mut knobs, k, -1);
+            assert!(knobs.is_empty(), "{} stepped back to the planet's own value is still said", sh.key);
+            assert!(!knob_words(k, n.default).is_empty());
+        }
     }
 }
