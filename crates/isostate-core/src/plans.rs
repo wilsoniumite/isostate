@@ -69,6 +69,9 @@ pub struct Note {
     /// A unit of capacity's plant at the prices the plan read, and at the reckoned.
     pub plant: f64,
     pub plant_reckoned: f64,
+    /// The capacity a month the plan would add (a works' plan; NaN for a machine):
+    /// a new or sister works' size, a growth's step (`supply::plans_left`).
+    pub cap: f64,
 }
 
 thread_local! {
@@ -134,10 +137,11 @@ pub fn hurdle(P: &Params, used: f64, times: f64) -> f64 {
     used * (P.hurdle * times + P.depreciation)
 }
 
-/// A works' plan of method `m` in town `town`, which returns `roi` a year at
-/// `price` (what it sells on its path, `path`, where the plans read one).
+/// A works' plan of method `m` in town `town`, of capacity `cap` a month,
+/// which returns `roi` a year at `price` (what it sells on its path, `path`,
+/// where the plans read one).
 #[allow(clippy::too_many_arguments)]
-pub fn note(st: &State, C: &Content, P: &Params, kind: Kind, year: i64, town: usize, m: usize, roi: f64, price: &Mat) {
+pub fn note(st: &State, C: &Content, P: &Params, kind: Kind, year: i64, town: usize, m: usize, cap: f64, roi: f64, price: &Mat) {
     if !ON.get() {
         return;
     }
@@ -154,6 +158,7 @@ pub fn note(st: &State, C: &Content, P: &Params, kind: Kind, year: i64, town: us
         sells_reckoned: crate::content::revenue(outs, |g| reckoned(st, G, town, g)),
         plant: plant_at(&|g| price[(town, g)]),
         plant_reckoned: plant_at(&|g| reckoned(st, G, town, g)),
+        cap,
     };
     NOTES.with_borrow_mut(|v| v.push(n));
 }
@@ -177,7 +182,7 @@ pub fn note_machines(st: &State, C: &Content, P: &Params, year: i64, machines_pr
                     let sells = crate::content::revenue(&C.sector_outputs[s], p);
                     let sells_reckoned = crate::content::revenue(&C.sector_outputs[s], r);
                     let bill = |f: &dyn Fn(usize) -> f64| C.improvements[u.line].buys.iter().map(|&(g, x)| x.of(P) * f(g)).sum::<f64>();
-                    out.push(Note { year, kind: Kind::LandMachine, town: t, what: s, roi: u.gain / u.cost - 1.0, sells, sells_reckoned, plant: bill(&p), plant_reckoned: bill(&r) });
+                    out.push(Note { year, kind: Kind::LandMachine, town: t, what: s, roi: u.gain / u.cost - 1.0, sells, sells_reckoned, plant: bill(&p), plant_reckoned: bill(&r), cap: f64::NAN });
                 }
             }
         }
@@ -196,7 +201,7 @@ pub fn note_machines(st: &State, C: &Content, P: &Params, year: i64, machines_pr
             let (read, plant) = cost(&|g| st.price[(t, g)]);
             let (reck, plant_reckoned) = cost(&|g| reckoned(st, G, t, g));
             if read > 0.0 && reck > 0.0 {
-                out.push(Note { year, kind: Kind::TaskMachine, town: t, what: u, roi: read / reck - 1.0, sells: f64::NAN, sells_reckoned: f64::NAN, plant, plant_reckoned });
+                out.push(Note { year, kind: Kind::TaskMachine, town: t, what: u, roi: read / reck - 1.0, sells: f64::NAN, sells_reckoned: f64::NAN, plant, plant_reckoned, cap: f64::NAN });
             }
         }
     }
