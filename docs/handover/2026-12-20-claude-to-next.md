@@ -35,6 +35,7 @@ In flight, a row in BACKLOG:
   - *Rulers:* every half and settled start grows 1.35 to 1.69 times by 1800, against England's 1.5. Then they fall, to 0.38 to 1.39 times their 1750 by 1900. The years take 6 to 70 s, the line 68% to 79% of them.
   - *The trace* (planet 1, 1790 to 1840, against main): the fall is hunger in some towns, and the emigration it drives. The dearth toll exceeds 2 a thousand in 38 of 40 years. Yet food is 3% to 6% of the household budget, and under 4% of people are under the food line in any month: the food is cheap and does not reach those towns. My guess, that births fell early with a fast wage, was refuted.
   - *Round four:* find which towns starve and why, then the speed, with a hard bar of 6 s. Read `supply-turn-state.md` first.
+  - *Begun:* on 21 December the same builder started round four's first step, which towns starve and why, and was stopped when Stella closed the session. Whatever it found is at the top of `supply-turn-state.md`, and the branch may be past 6c3b2cda.
 - **Parked, not to land:**
   - `prices-ration` and `rate-season`, superseded by supply.md and given.md;
   - `who-knows-how` and `switches`, superseded by the schedule;
