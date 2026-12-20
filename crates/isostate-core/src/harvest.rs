@@ -552,7 +552,8 @@ fn news(st: &mut State, C: &Content, P: &Params, year: i64, events: &mut Vec<Eve
                 text += &format!(", after a harvest {} short", fmt_pct(1.0 - nation, 0));
             }
             text.push('.');
-            let wage = st.series.index.get("real_wage").map(|&k| &st.series.data[k]);
+            // what a wage buys, as the game's chart reads it (`observer::wage_series`)
+            let wage = st.series.index.get(crate::observer::wage_series(P, &st.series)).map(|&k| &st.series.data[k]);
             let fall = wage.map_or(f64::NAN, |w| 1.0 - annual(w, y0, year) / annual(w, y0, year - 1));
             if fall.is_finite() && fall >= 0.01 {
                 text += &format!(" A wage buys {} less than it did last year.", fmt_pct(fall, 0));
