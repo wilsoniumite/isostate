@@ -330,7 +330,9 @@ pub struct GroundField {
 
 #[derive(Clone, Copy, Debug, Reflect, ShaderType)]
 pub struct PatchworkParams {
-    /// phase of the year: 0 midwinter, 0.25 spring, 0.5 summer, 0.75 autumn
+    /// the date, the phase of the calendar's year (0 its turn, midwinter on the island): a place's
+    /// own months are read at it (the ground from its conditions); the island's looks read `isle`
+    /// and `cold`, the region's own year at it (region_year.rs)
     pub season: f32,
     /// map size in cells
     pub width: f32,
@@ -381,6 +383,12 @@ pub struct PatchworkParams {
     /// the swipe of a comparison (`swipe.rs`): left of this x, in the window's pixels, the wash
     /// is the compared year's (the overlay texture's fourth and fifth bands); below 0, none
     pub swipe: f32,
+    /// the phase of the island's year whose look of growing things the region has on the date
+    /// `season` (region_year.rs `isle`): the fields, the grass, the hedges, the heath, the gardens
+    pub isle: f32,
+    /// how deep in its winter's cold the region is, 0 to 1 (region_year.rs `cold`): the frost on
+    /// the ground, the snow line come down the hills, the pools frozen
+    pub cold: f32,
     /// 1 on the new land, whose sea's shore is drawn smooth from `shore` (`newland::shore`); 0
     /// leaves the shore where the mesh crosses the tide, as it was drawn before
     pub sea_shore: f32,
@@ -584,7 +592,8 @@ fn one_water(one: &crate::newland::one_ground::OneGround) -> Mesh {
 }
 
 pub fn patchwork_params(r: &Replay, g: &Ground, season: f32, debug: bool) -> PatchworkParams {
-    PatchworkParams { season, width: r.w as f32, height: r.h as f32, debug: debug as u32, year: r.y0 as f32, overlay: 0.0, overlay_soft: 0.06, overlay_lines: 0.0, block_i0: g.land.bi0, block_j0: g.land.bj0, town_kept: r.kept() as u8 as f32, soft_shore: g.laid.is_some() as u8 as f32, overlay_built: 0.0, sea_shore: smooth_shore(g), squares: Vec4::new(g.squares.lo.x, g.squares.lo.y, g.squares.hi.x, g.squares.hi.y), square_side: g.squares.side, relief: if g.laid.is_some() { crate::newland::relief() } else { 1.0 }, trees_hidden: 0.0, leaves: [Vec4::ZERO; crate::canopy::SLOTS], overlay_tint: 1.0, base: 0.0, contours: 0.0, swipe: -1.0 }
+    let year = crate::region_year::of(r);
+    PatchworkParams { season, isle: year.isle(season), cold: year.cold(season), width: r.w as f32, height: r.h as f32, debug: debug as u32, year: r.y0 as f32, overlay: 0.0, overlay_soft: 0.06, overlay_lines: 0.0, block_i0: g.land.bi0, block_j0: g.land.bj0, town_kept: r.kept() as u8 as f32, soft_shore: g.laid.is_some() as u8 as f32, overlay_built: 0.0, sea_shore: smooth_shore(g), squares: Vec4::new(g.squares.lo.x, g.squares.lo.y, g.squares.hi.x, g.squares.hi.y), square_side: g.squares.side, relief: if g.laid.is_some() { crate::newland::relief() } else { 1.0 }, trees_hidden: 0.0, leaves: [Vec4::ZERO; crate::canopy::SLOTS], overlay_tint: 1.0, base: 0.0, contours: 0.0, swipe: -1.0 }
 }
 
 /// 1 where the sea's shore is drawn smooth (`newland::shore`): on the new land, unless

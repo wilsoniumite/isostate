@@ -297,11 +297,12 @@ impl Years {
 
 /// What the ground is told of each slot's leaves at a phase of the year: their tint, linear (the
 /// leaves' material's: main.rs `leaf_tint`), and 1 while the group is in leaf, 0 while it shows
-/// its bare limbs (main.rs `tree_part_shown`), each by its own year where it has one.
-pub fn leaves_now(years: &Years, phase: f32, look: &crate::look::Look) -> [Vec4; SLOTS] {
+/// its bare limbs (main.rs `tree_part_shown`), each by its own year where it has one, and else by
+/// the region's (region_year.rs `leaves`); `phase` is the date.
+pub fn leaves_now(years: &Years, phase: f32, look: &crate::look::Look, region: &crate::region_year::RegionYear) -> [Vec4; SLOTS] {
     let mut out = [Vec4::ZERO; SLOTS];
     for (o, &(group, year)) in out.iter_mut().zip(&years.0) {
-        let ph = year.map_or(phase, |y| y.island_phase(phase));
+        let ph = year.map_or(region.leaves(phase), |y| y.island_phase(phase));
         let lin = crate::leaf_tint(look, ph).to_linear();
         *o = Vec4::new(lin.red, lin.green, lin.blue, if isostate_gen::trees::in_leaf(ph, group) { 1.0 } else { 0.0 });
     }
@@ -397,6 +398,7 @@ pub fn tell_ground(
     sm: Option<Res<crate::SeasonMats>>,
     look: Res<crate::look::TheLook>,
     years: Res<Years>,
+    data: Option<Res<crate::Data>>,
     ov: Res<crate::overlay::MapOverlay>,
     debug: Res<crate::GroundDebug>,
     mut ground: ResMut<Assets<crate::terrain::GroundMaterial>>,
@@ -412,7 +414,8 @@ pub fn tell_ground(
         return;
     }
     *last = Some(step);
-    let leaves = leaves_now(&years, ph, &look.0);
+    let region = data.map_or_else(crate::region_year::RegionYear::island, |d| crate::region_year::of(&d.r));
+    let leaves = leaves_now(&years, ph, &look.0, &region);
     if rebind || m.extension.params.leaves != leaves || m.extension.params.trees_hidden != hidden {
         if let Some(mut m) = ground.get_mut(&sm.terrain) {
             m.extension.params.leaves = leaves;
@@ -534,13 +537,13 @@ mod tests {
         let mut years = Years::default();
         assert_eq!(years.slot(2, None), 2);
         // midsummer: every group of the island's in leaf, in the summer's tint
-        let now = leaves_now(&years, 0.5, &look);
+        let now = leaves_now(&years, 0.5, &look, &crate::region_year::RegionYear::island());
         for (g, l) in now.iter().take(isostate_gen::trees::LEAF_GROUPS).enumerate() {
             assert_eq!(l.w, 1.0, "group {g}");
             assert!((l.x - crate::leaf_tint(&look, 0.5).to_linear().red).abs() < 1e-6);
         }
         // midwinter: none
-        assert!(leaves_now(&years, 0.0, &look).iter().take(isostate_gen::trees::LEAF_GROUPS).all(|l| l.w == 0.0));
+        assert!(leaves_now(&years, 0.0, &look, &crate::region_year::RegionYear::island()).iter().take(isostate_gen::trees::LEAF_GROUPS).all(|l| l.w == 0.0));
         // the slots past those there are say nothing
         assert!(now[years.0.len()..].iter().all(|l| *l == Vec4::ZERO));
     }

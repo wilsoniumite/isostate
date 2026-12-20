@@ -76,9 +76,9 @@ pub fn snow_and_frost(phase: f32) -> (f32, f32) {
     (1.0 - smooth(0.055, 0.125, from_midwinter), 1.0 - smooth(0.06, 0.2, from_midwinter))
 }
 
-/// The shader's numbers at a phase of the year.
-pub fn params(lk: &Look, phase: f32) -> WinterParams {
-    let (snow, frost) = snow_and_frost(phase);
+/// The shader's numbers with so much snow and frost (`snow_and_frost` at a phase of the island's
+/// year; a region's own, as deep as its winter: region_year.rs).
+pub fn params_at(lk: &Look, (snow, frost): (f32, f32)) -> WinterParams {
     let w = &lk.winter;
     let lin = |c: crate::look::Colour| Vec4::new(c[0], c[1], c[2], 1.0);
     WinterParams {
@@ -96,16 +96,26 @@ pub fn params(lk: &Look, phase: f32) -> WinterParams {
 /// The material itself, at a phase of the year: `rough` is how matt it is
 /// (`surfaces.buildings` for what stands, `surfaces.paths` for what lies flat).
 pub fn material(lk: &Look, phase: f32, rough: f32) -> BuiltMaterial {
+    material_at(lk, snow_and_frost(phase), rough)
+}
+
+/// The material with so much snow and frost on it (`params_at`).
+pub fn material_at(lk: &Look, amounts: (f32, f32), rough: f32) -> BuiltMaterial {
     BuiltMaterial {
         base: StandardMaterial { base_color: Color::WHITE, perceptual_roughness: rough, reflectance: lk.surfaces.painted_reflectance, ..default() },
-        extension: Winter { params: params(lk, phase), cut: Vec4::ZERO },
+        extension: Winter { params: params_at(lk, amounts), cut: Vec4::ZERO },
     }
 }
 
 /// How solid smoke is at a phase of the year, against midsummer: it stands
 /// fuller in cold air.
 pub fn smoke_fullness(lk: &Look, phase: f32) -> f32 {
-    1.0 + lk.winter.smoke_fuller * snow_and_frost(phase).1
+    smoke_fullness_at(lk, snow_and_frost(phase).1)
+}
+
+/// How solid smoke is with so much frost about (`snow_and_frost`'s second).
+pub fn smoke_fullness_at(lk: &Look, frost: f32) -> f32 {
+    1.0 + lk.winter.smoke_fuller * frost
 }
 
 #[cfg(test)]
@@ -153,7 +163,7 @@ mod tests {
     #[test]
     fn snow_is_drawn_brighter_than_a_paint_of_its_colour_and_brighter_than_frost() {
         let lk = Look::standard();
-        let p = params(&lk, 0.0);
+        let p = params_at(&lk, snow_and_frost(0.0));
         assert!(lk.winter.snow_bright > 1.0);
         for i in 0..3 {
             assert!((p.snow[i] - lk.winter.snow[i] * lk.winter.snow_bright).abs() < 1e-6);

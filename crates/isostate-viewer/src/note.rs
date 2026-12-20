@@ -525,6 +525,7 @@ pub struct Seen<'w, 's> {
     clock: Option<Res<'w, crate::SeasonClock>>,
     mats: Option<Res<'w, crate::SeasonMats>>,
     hold: Option<Res<'w, crate::season_hold::SeasonHold>>,
+    data: Option<Res<'w, crate::Data>>,
     hovered: Option<Res<'w, crate::cursor::Hovered>>,
     following: Option<Res<'w, crate::follow::Following>>,
     tilt: Option<Res<'w, crate::Tilt>>,
@@ -596,6 +597,12 @@ impl Where<'_, '_> {
                 Some(c) => (crate::season_phase(c, None), if c.follows { "the clock's date's" } else { "its own round (the clock shows no month, or goes too fast for the season to follow it)" }),
                 None => (0.55, "high summer, as a run opens"),
             },
+        };
+        // (the season of the region's own year, as `--season` takes it: the date drawn is the one it
+        // falls on, region_year.rs; the showcase's is the island's)
+        let season = match (&self.showcase, &seen.data) {
+            (None, Some(d)) => crate::region_year::of(&d.r).season_of(season),
+            _ => season,
         };
         let speed = if tl.playing { format!("running at {}", clock::speed_said(tl.speed)) } else { "stopped".to_string() };
         let following = seen.following.as_ref().and_then(|f| f.what()).map(|k| format!("{} {}", if k == crate::follow::Kind::Animal { "an" } else { "a" }, k.word()));

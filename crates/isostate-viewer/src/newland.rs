@@ -162,6 +162,10 @@ pub struct NewLand {
     /// what the ground holds, node by node, with the depth to its top (the core's
     /// `prospect::Deposits`), for the cut (cut.rs); none for a recorded run
     pub deposits: std::sync::Arc<isostate_core::prospect::Deposits>,
+    /// the region's own year, from the core's months of its land, in a game played on a planet
+    /// (`region_year::RegionYear::of_land`; laid by live.rs, which knows the planet's tilt); none
+    /// in a recorded run, whose record keeps no months, and the island's year is drawn
+    pub year: Option<crate::region_year::RegionYear>,
 }
 
 /// The core's code for a flood plain in `NewLand::wet` (`landwater::WET_PLAIN`).
@@ -287,6 +291,7 @@ impl NewLand {
             estuary: lf.estuary.clone(),
             middles: Default::default(),
             deposits: std::sync::Arc::new(lf.deposits.clone()),
+            year: None,
         }
     }
 
