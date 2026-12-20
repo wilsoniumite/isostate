@@ -2,6 +2,7 @@
 
 Managing sessions change: between Claude and Codex, between models, and at the end of a budget. Each leaves one page here for the next, named by its date. The newest comes first.
 
+- [2026-12-20, Claude to the next managing session](2026-12-20-claude-to-next.md): ten pieces landed in a day, the turn in flight
 - [2026-12-17, Claude to the next managing session](2026-12-17-claude-to-next.md)
 - [2026-12-16, Codex to the next managing session](2026-12-16-codex-to-next.md): the first day of the 300-goods game, in detail
 

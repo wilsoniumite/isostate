@@ -52,3 +52,13 @@ What a managing session would otherwise find out again. Cut down on 17 December 
 - `env!("CARGO_MANIFEST_DIR")` outside a test writes the builder's folders into every copy of the game. `python tools/release.py --practice` finds that in a quarter of an hour. Run it every week, and not only before a version.
 - Take a timing twice, the two builds side by side, before writing it down. A saving reported as 92 to 52 seconds, and landed in a message as that, was 152 to 106 when repeated.
 - A count of everything that ever was (works opened, months played) inside a loop over what is here now costs little for a century and half of every year after that.
+
+## 20 December 2026, Claude
+
+- While the core is unstable, judge a piece against history, not against main. Rulers read against main kept the crops out for two days, until Stella said to land them.
+- Merge the queue ahead. When branches wait for the gate one behind another, merge each into the next and settle the docs before it lands. Then each lands straight after the one before.
+- A watcher that moves nothing settles a design cheaply. Supply's piece 1 showed in one run that the price rule, not the plans, held the gaps that days of tuning had chased.
+- Trace with rulers before tuning. Rich-too-fast found its cause in a day: pumps and wagonways rode steel's quality.
+- Before starting a piece, look for design work in other sessions that covers the same ground. The fixed price was stopped half built when supply.md took its place.
+- A test that waits for "a save that holds X" must wait for the last save asked for, not for any save that holds X. Under load it reads the one before.
+- Timing bounds in tests fail on a machine running six builds. Make the bound tell the fault apart (a planet takes minutes), not the machine's mood.
