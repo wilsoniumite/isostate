@@ -1,6 +1,6 @@
 # Supply: every way of getting a good, cheapest first
 
-Written on 19 December 2026 by Claude, with [given.md](given.md), after the zoom-out Stella asked for that day. She said of both: "I think you'd be right. Go ahead and send them." Nothing here is built. It takes up piece 2 of [reckoning.md](reckoning.md), which was tried twice, and comes before [market.md](market.md) returns.
+Written on 19 December 2026 by Claude, with [given.md](given.md), after the zoom-out Stella asked for that day. She said of both: "I think you'd be right. Go ahead and send them." Piece 1 is built (below, "Piece 1, built"); the rest is not. It takes up piece 2 of [reckoning.md](reckoning.md), which was tried twice, and comes before [market.md](market.md) returns.
 
 ## Today
 
@@ -106,6 +106,24 @@ After them, in this order: hours chosen ([hours.md](hours.md), 1 and 2); plant a
 - If the region cannot make what it asks at reckoned prices with the hands it has, the fault is in the goods themselves.
 
 Each of those says where to work next. If none holds, build piece 3.
+
+**Piece 1, built on 20 December 2026: none of the three read holds; the fourth was not built.** `supply.rs` reads, at each year's end, every town's ways of getting each good, cheapest first, and the report prints them in 1760, every fiftieth year and the last (devlog, 20 December 2026). It moves nothing (`tests/supply.rs`). What was used where the brief did not fit the code:
+
+- **A works' run** is its recipe at its own shops' size and productivity, its hands walking to its cell and its machines as they hold (`econ::unit_factors`, `tasks::adjust`), its inputs and heat at the year's mean price and its hours at the town's mean wage. A run's carting is left out. **The land's** cost a unit is its wages, its carting and its machinery from the books, over what it made; its rent is not a cost of the last load, so it is left out, as a works' plant is.
+- **The shelf** is served first: what the merchants' stock fell by in the year was made before. Without it, grain and services in 1750 read "no way left" for want of a few per cent.
+- **Brought** is from each joined town at the price of its own ways (not of what it brings), which keeps a ring of towns from holding a price up; each town's spare is offered to every town joined to it, so it is counted more than once.
+- **A plan** (`plans::Note` now carries its capacity: a new or sister works' size, a growth's step) is run at the town's best cell's lift from works of its method already there. Its line clears where what is asked meets what the ways give: the works' asks as they were and the households' as `wants` would choose at that price, so that where the cheaper ways are full and buyers will not pay the next way's cost the price is where they want just what the cheaper ways make, as above. Its return is its margin over the run on what it sells there, over its plant and its machines at the year's prices.
+- **Not read:** no run of the game's content gave two goods on the six histories' lines, so no line needed a run's cost shared; goods that do not keep (electricity, 25 to 73 town-goods by 1900) and goods not carried (73 to 147) are read the same, the second with nothing brought. A reckoned price that leans on a borrowed market price is counted (60 to 202 town-goods in 1900).
+- **The quantities** (what must be made where at reckoned prices, against the hands and plant there) were not built: passed up every chain they are a piece of their own, and the three readings above already say where to work next.
+
+What it found, on planets 1 to 3, both starts, to 1900:
+
+- **No way is left** for under a half of one per cent of what was sold from 1800 on, and for 28 to 149 of 1,142 to 2,907 town-goods sold in 1850, most bought by the handful: dyes, tool steel, tin and antimony ores, machining, new machines in their first towns. A town-good with no way at all where the shelf gave all that was bought is counted apart (4 to 83 in 1850). The first way to fail does not hold, and piece 2 is not the larger piece; but the line has a ceiling only where it has a way, and the hand is that way.
+- **Plans at the price they leave** read 0% to 57% at the median in every decade, and nothing at all from the 1810s to the 1850s on: 18% to 69% would sell nothing (their run costs 1.19 to 1.27 times the price left, and 1.02 to 1.10 times the cheapest of their method's works already standing in the town, which have room), and most of the rest become the last way needed and earn only their run. The plans reckon 14% to 300% at the median. The ninth tenth still reads 800% to 3,300% until about 1800, and falls to 80% to 500% by the 1890s: works that would fill a shortage, priced where buyers want what the ways give. The highest are brickworks and care homes at tens of thousands of per cent, whose plant is near nothing beside their sales: W3. The second way to fail does not hold at the median; at the top it is W3's, as it says.
+- **Works of one method in one town** stand 1.01 to 1.29 apart in a run's cost at the median and 5.3 at the worst (services, silk cloth, beeswax, smithies): the third does not hold.
+- **The market's price stands above the line's** by more than a quarter for 54% to 67% of what was sold in 1850 and 64% to 85% in 1900, where in 1760 48% to 85% stood within a quarter of it. A price at the line pays nothing toward plant, so some of that is the plant's due. The line's price is 1.3 to 2.2 times the reckoned at the median, since a works runs on inputs bought at market prices and the reckoning at reckoned ones.
+
+Claude's reading: build piece 3, with piece 2 beside it. The rule gives prices from the ways there are, and plans read at the price they leave stop asking for works where works have room. What stays wrong at the top of the plans is the plant's bills.
 
 **While this is built, nothing more is mended in the old price rule,** its ceiling or its brake. A mend there is thrown away with piece 3, and moves every golden on the way.
 

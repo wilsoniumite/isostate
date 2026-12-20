@@ -38,7 +38,7 @@ pub const WITHIN: f64 = 0.25;
 
 /// Where a way on the line comes from.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum From {
+pub enum Origin {
     /// a works standing in the town (a counted record is one way, all its shops)
     Works(usize),
     /// the land's sector that made it in the town
@@ -52,7 +52,7 @@ pub enum From {
 /// One way of getting a good in a town.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Way {
-    pub from: From,
+    pub from: Origin,
     /// what a unit costs by this way
     pub cost: f64,
     /// what it can give in a year
@@ -101,11 +101,11 @@ pub fn price_at(ways: &[Way], q: f64) -> Option<f64> {
 
 /// Ways sorted cheapest first, the same at a tie on every machine.
 fn sort(ways: &mut [Way]) {
-    let key = |f: &From| match *f {
-        From::Works(x) => (0, x),
-        From::Sector(x) => (1, x),
-        From::Town(x) => (2, x),
-        From::Plan => (3, 0),
+    let key = |f: &Origin| match *f {
+        Origin::Works(x) => (0, x),
+        Origin::Sector(x) => (1, x),
+        Origin::Town(x) => (2, x),
+        Origin::Plan => (3, 0),
     };
     ways.sort_by(|a, b| a.cost.total_cmp(&b.cost).then(key(&a.from).cmp(&key(&b.from))));
 }
@@ -339,7 +339,7 @@ pub fn read(st: &State, C: &Content, P: &Params, year: i64) -> Option<Year> {
         let outs = &C.method_outputs[m];
         let joint = outs.iter().filter(|o| o.1 > 0.0).count() > 1;
         for (g, yld, sh) in shares_of(t, outs) {
-            y.lines[t * G + g].ways.push(Way { from: From::Works(fid), cost: cost * sh / yld, cap: 12.0 * st.f_K[fid] * yld, made: out * yld, joint });
+            y.lines[t * G + g].ways.push(Way { from: Origin::Works(fid), cost: cost * sh / yld, cap: 12.0 * st.f_K[fid] * yld, made: out * yld, joint });
         }
         // the spread among the works of one method in one town, a run's cost
         let e = by_tm.entry((t, m)).or_insert((f64::INFINITY, 0.0));
@@ -371,7 +371,7 @@ pub fn read(st: &State, C: &Content, P: &Params, year: i64) -> Option<Year> {
             let outs = &C.sector_outputs[s];
             let joint = outs.iter().filter(|o| o.1 > 0.0).count() > 1;
             for (g, yld, sh) in shares_of(t, outs) {
-                y.lines[t * G + g].ways.push(Way { from: From::Sector(s), cost: cost * sh / yld, cap: out * yld, made: out * yld, joint });
+                y.lines[t * G + g].ways.push(Way { from: Origin::Sector(s), cost: cost * sh / yld, cap: out * yld, made: out * yld, joint });
             }
         }
     }
@@ -397,7 +397,7 @@ pub fn read(st: &State, C: &Content, P: &Params, year: i64) -> Option<Year> {
                     continue;
                 }
                 let unit = p + P.handling * p + freight[s] * C.weight[g] * cost;
-                add.push(Way { from: From::Town(s), cost: unit, cap: spare, made: 0.0, joint: false });
+                add.push(Way { from: Origin::Town(s), cost: unit, cap: spare, made: 0.0, joint: false });
             }
             if !add.is_empty() {
                 let ways = &mut y.lines[t * G + g].ways;
@@ -616,7 +616,7 @@ pub fn plans_left(st: &State, C: &Content, P: &Params, y: &Year, notes: &[Note])
             let cap = 12.0 * K * yld;
             let line = &y.lines[k];
             let mut ways = line.ways.clone();
-            ways.push(Way { from: From::Plan, cost: c, cap, made: 0.0, joint: outs.len() > 1 });
+            ways.push(Way { from: Origin::Plan, cost: c, cap, made: 0.0, joint: outs.len() > 1 });
             sort(&mut ways);
             let market = y.market[k];
             // what is asked at a price: the works' asks as they were, the households' as

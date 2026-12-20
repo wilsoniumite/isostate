@@ -4,7 +4,7 @@
 //! one without it.
 #![allow(non_snake_case)]
 
-use isostate_core::supply::{self, From, Way};
+use isostate_core::supply::{self, Origin, Way};
 use isostate_core::*;
 
 const END: i64 = 1756;
@@ -57,10 +57,10 @@ fn a_run_with_the_watch_is_the_same_run() {
             for w in &l.ways {
                 assert!(w.cost.is_finite() && w.cap >= 0.0, "{w:?}");
                 match w.from {
-                    From::Works(_) => works += 1,
-                    From::Sector(_) => land += 1,
-                    From::Town(_) => brought += 1,
-                    From::Plan => panic!("no plan stands on the year's line"),
+                    Origin::Works(_) => works += 1,
+                    Origin::Sector(_) => land += 1,
+                    Origin::Town(_) => brought += 1,
+                    Origin::Plan => panic!("no plan stands on the year's line"),
                 }
             }
             // cheapest first, and the line's price is the cost of one of its ways
@@ -80,7 +80,7 @@ fn a_run_with_the_watch_is_the_same_run() {
 
 #[test]
 fn the_price_is_the_cost_of_the_last_way_needed() {
-    let way = |cost: f64, cap: f64| Way { from: From::Plan, cost, cap, made: 0.0, joint: false };
+    let way = |cost: f64, cap: f64| Way { from: Origin::Plan, cost, cap, made: 0.0, joint: false };
     let ways = [way(1.0, 10.0), way(2.0, 5.0), way(4.0, 5.0)];
     assert_eq!(supply::price_at(&ways, 0.0), Some(1.0), "nothing asked: the first unit's cost");
     assert_eq!(supply::price_at(&ways, 10.0), Some(1.0));
@@ -94,7 +94,7 @@ fn the_price_is_the_cost_of_the_last_way_needed() {
 /// last way needed, or where they want just what the cheaper ways give.
 #[test]
 fn a_line_clears_where_what_is_asked_meets_what_the_ways_give() {
-    let way = |cost: f64, cap: f64| Way { from: From::Plan, cost, cap, made: 0.0, joint: false };
+    let way = |cost: f64, cap: f64| Way { from: Origin::Plan, cost, cap, made: 0.0, joint: false };
     let asked = |p: f64| (20.0 - p).max(0.0);
     let near = |a: f64, b: f64| (a - b).abs() < 0.01;
     // the second way is needed: its cost
