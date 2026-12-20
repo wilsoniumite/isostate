@@ -142,7 +142,8 @@ pub fn standing(r: &Replay, slots: &Slots, k: usize) -> Vec<Standing> {
 
 fn firms_by_cell(r: &Replay, slots: &Slots) -> HashMap<usize, Vec<usize>> {
     let mut by: HashMap<usize, Vec<usize>> = HashMap::new();
-    for (f, firm) in r.header.firms.iter().enumerate().take(slots.firm_pos.len().min(slots.firm_plot.len())) {
+    // (the works that are buildings: shops in houses have no yard, `scatter::built_from`)
+    for (f, firm) in r.header.firms.iter().enumerate().take(slots.firm_pos.len().min(slots.firm_plot.len())).filter(|&(f, _)| crate::scatter::built_from(r, f).is_some()) {
         by.entry(firm.cell).or_default().push(f);
     }
     by
@@ -244,7 +245,7 @@ fn choose(r: &Replay, slots: &Slots, firms: &HashMap<usize, Vec<usize>>, key: Ke
                 continue;
             }
             if let Some(fs) = firms.get(&(zz as usize * r.w + xx as usize)) {
-                near_works.extend(fs.iter().copied().filter(|&f| replay::firm_k(r, f, k0) > 0.0));
+                near_works.extend(fs.iter().copied().filter(|&f| replay::firm_k(r, f, k0) > 0.0 && crate::scatter::stands(r, f, k0)));
             }
         }
     }

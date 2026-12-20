@@ -199,7 +199,7 @@ pub fn standard_views(r: &Replay, cen: &[(f32, f32)], slots: &scatter::Slots, ho
     let mut count = vec![0u32; r.n];
     let mut sum = vec![(0f32, 0f32); r.n];
     for (f, firm) in r.header.firms.iter().enumerate() {
-        if replay::firm_k(r, f, k_of(1900)) > 0.0 && r.header.methods[firm.method].name != "services" && firm.cell < r.n {
+        if replay::firm_k(r, f, k_of(1900)) > 0.0 && crate::scatter::stands(r, f, k_of(1900)) && r.header.methods[firm.method].name != "services" && firm.cell < r.n {
             if let Some(&(px, pz, _)) = slots.firm_pos.get(f) {
                 count[firm.cell] += 1;
                 sum[firm.cell].0 += px;

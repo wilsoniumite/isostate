@@ -105,7 +105,7 @@ pub fn pits_of(r: &Replay, slots: &Slots, k: usize) -> Vec<PitSpot> {
     // the works standing this year, by the cell each stands in, whose yards a pit keeps clear of
     let mut yards: HashMap<usize, Vec<usize>> = HashMap::new();
     for f in 0..r.header.firms.len().min(slots.firm_pos.len()) {
-        if replay::firm_k(r, f, k) > 0.0 {
+        if replay::firm_k(r, f, k) > 0.0 && scatter::stands(r, f, k) {
             yards.entry(r.header.firms[f].cell).or_default().push(f);
         }
     }
@@ -123,7 +123,7 @@ pub fn near_of(r: &Replay, slots: &Slots, k: usize) -> Near {
     let mut works: HashMap<usize, Vec<usize>> = HashMap::new();
     for (f, firm) in r.header.firms.iter().enumerate() {
         let (Some(&(px, pz, _)), Some(plot)) = (slots.firm_pos.get(f), slots.firm_plot.get(f)) else { continue };
-        if replay::firm_k(r, f, k) <= 0.0 || r.header.methods.get(firm.method).is_none_or(|m| m.name == "services") {
+        if replay::firm_k(r, f, k) <= 0.0 || !scatter::stands(r, f, k) || r.header.methods.get(firm.method).is_none_or(|m| m.name == "services") {
             continue;
         }
         // no plot reaches further from its middle than its corners
@@ -203,7 +203,8 @@ fn yard(r: &Replay, slots: &Slots, f: usize, k: usize) -> Plot {
 
 /// The outline of the ground works `f` is drawn on in year `k`, on the map.
 pub fn yard_outline(r: &Replay, slots: &Slots, f: usize, k: usize) -> Vec<(f32, f32)> {
-    if f >= slots.firm_pos.len() || f >= slots.firm_plot.len() {
+    // (shops in houses have no yard: `scatter::built_from`)
+    if f >= slots.firm_pos.len() || f >= slots.firm_plot.len() || !scatter::stands(r, f, k) {
         return Vec::new();
     }
     yard(r, slots, f, k).outline.iter().map(|&p| on_map(slots, f, p)).collect()
@@ -313,7 +314,9 @@ pub fn by_name(r: &Replay, pits: &[PitSpot], k: usize, what: &str) -> Result<Pic
 pub fn spot_of(r: &Replay, slots: &Slots, cen: &[(f32, f32)], pits: &[PitSpot], p: Pick) -> Option<(f32, f32)> {
     match p {
         Pick::Town(t) => cen.get(r.header.towns.get(t)?.node).copied(),
-        Pick::Firm(f) => slots.firm_pos.get(f).map(|q| (q.0, q.1)),
+        // (a works built has its yard; shops in houses are found at their square's middle)
+        Pick::Firm(f) if scatter::built_from(r, f).is_some() => slots.firm_pos.get(f).map(|q| (q.0, q.1)),
+        Pick::Firm(f) => r.header.firms.get(f).and_then(|firm| cen.get(firm.cell)).copied(),
         Pick::Pit { cell, class } => pits.iter().find(|q| q.cell == cell && q.class == class).map(|q| (q.x, q.z)),
         Pick::Place { x, z, .. } => Some((x, z)),
     }

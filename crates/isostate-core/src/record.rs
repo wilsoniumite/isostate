@@ -1211,8 +1211,12 @@ pub fn pack(st: &State, C: &Content, P: &Params, events: &[Event], rec: &Record,
             // heat and the labour they are the method's process, from which the viewer lays
             // a works out, so that a trade its art has never heard of gets a plan of its own)
             let capital: f64 = (0..C.G).map(|g| C.base_price[g] * C.m_cap[(m, g)]).sum();
+            // (and the hands a works of it has at its least size: the viewer draws no building for
+            // a works, or a town's shops of a step on one cell, until they have twenty hands, and
+            // till then they work in their makers' houses. Written from 20 December 2026)
             json!({"name": C.method_name[m], "label": C.method_label[m], "out": C.method_out[m], "inputs": inputs,
-                   "heat": C.m_heat[m], "labor": C.m_labor[m], "K0": C.m_K0[m], "capital": capital})
+                   "heat": C.m_heat[m], "labor": C.m_labor[m], "K0": C.m_K0[m], "capital": capital,
+                   "hands": crate::works::least_hands(C, m)})
         })
         .collect();
     let techs: Vec<Value> = (0..C.NT)
