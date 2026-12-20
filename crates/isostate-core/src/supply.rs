@@ -85,15 +85,22 @@ impl Line {
 /// The cost of the last way needed to give `q` (the first unit's where
 /// nothing is asked); None where every way together gives less.
 pub fn price_at(ways: &[Way], q: f64) -> Option<f64> {
-    let first = ways.first()?;
+    last_needed(ways, q).map(|i| ways[i].cost)
+}
+
+/// The way whose cost `price_at` reads: the last needed to give `q`.
+pub fn last_needed(ways: &[Way], q: f64) -> Option<usize> {
+    if ways.is_empty() {
+        return None;
+    }
     if !(q > 0.0) {
-        return Some(first.cost);
+        return Some(0);
     }
     let mut cum = 0.0;
-    for w in ways {
+    for (i, w) in ways.iter().enumerate() {
         cum += w.cap;
         if cum >= q * (1.0 - 1e-9) {
-            return Some(w.cost);
+            return Some(i);
         }
     }
     None
@@ -668,13 +675,30 @@ pub struct Watch {
     idle: (Vec<f64>, Vec<f64>),
     /// the last year read
     pub last: Option<Year>,
+    /// the year's new works' plans that reckoned most, the best of each method
+    top: Vec<Left>,
 }
+
+/// How many of the year's new works' plans that reckoned most the report reads on the line.
+pub const TOP: usize = 6;
 
 impl Watch {
     /// The year just closed: its lines, and its plans read on them.
     pub fn year(&mut self, st: &State, C: &Content, P: &Params, year: i64, notes: &[Note]) {
         let Some(y) = read(st, C, P, year) else { return };
-        for l in plans_left(st, C, P, &y, notes) {
+        let left = plans_left(st, C, P, &y, notes);
+        // the new works' plans that reckoned most: the best of each method
+        let mut best_new: BTreeMap<usize, Left> = BTreeMap::new();
+        for l in left.iter().filter(|l| l.note.kind == Kind::New) {
+            let e = best_new.entry(l.note.what).or_insert(*l);
+            if l.note.roi > e.note.roi {
+                *e = *l;
+            }
+        }
+        self.top = best_new.into_values().collect();
+        self.top.sort_by(|a, b| b.note.roi.total_cmp(&a.note.roi).then(a.note.what.cmp(&b.note.what)));
+        self.top.truncate(TOP);
+        for l in left {
             if !l.roi.is_finite() {
                 continue;
             }
@@ -790,6 +814,34 @@ impl Watch {
             let worst = v[v.len() - 1];
             let town = st.town_name.get(worst.0).map_or("?", |s| s.as_str());
             let _ = writeln!(out, "    a run's cost among works of one method in one town, dearest over cheapest: {} pairs, median {med:.2}, worst {:.2} ({} at {town})", v.len(), worst.2, C.method_name[worst.1]);
+        }
+        // the year's new works' plans that reckoned most: how far their good's market
+        // stands above the cost of the last way needed there, and which way that is
+        if !self.top.is_empty() {
+            let _ = writeln!(out, "    the new works' plans that reckoned most this year: their good's market price over the line's, and the way that sets the line");
+        }
+        for l in &self.top {
+            let (t, m) = (l.note.town, l.note.what);
+            let g = C.method_out[m];
+            let k = t * G + g;
+            let line = &y.lines[k];
+            let town = st.town_name.get(t).map_or("?", |s| s.as_str());
+            let way = match last_needed(&line.ways, line.need(line.bought)) {
+                Some(i) => {
+                    let w = &line.ways[i];
+                    let by = match w.from {
+                        Origin::Works(f) if f < st.F_count => format!("a {} works", C.method_name[st.method(f)]),
+                        Origin::Works(_) => "a works".to_string(),
+                        Origin::Sector(s) => C.sector_name.get(s).cloned().unwrap_or_default(),
+                        Origin::Town(s) => format!("brought from {}", st.town_name.get(s).map_or("?", |x| x.as_str())),
+                        Origin::Plan => "the plan".to_string(),
+                    };
+                    format!("{:.0}x the line's {:.4}, set by {by}, {} of {} ways", y.market[k] / y.line[k], y.line[k], i + 1, line.ways.len())
+                }
+                None => format!("no way left ({} ways give {:.0}% of what was bought)", line.ways.len(), 100.0 * line.ways.iter().map(|w| w.cap).sum::<f64>() / line.need(line.bought).max(1e-12)),
+            };
+            let left = if l.no_way { "no way left even with it".to_string() } else { format!("{:.0}% at the price left", 100.0 * l.roi) };
+            let _ = writeln!(out, "      {} ({}) at {town}: reckoned {:.0}%, {left}; market {:.4}, {way}", C.method_name[m], C.good_name[g], 100.0 * l.note.roi, y.market[k]);
         }
         out
     }
