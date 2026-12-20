@@ -567,7 +567,7 @@ fn make_in_turn(seed: u64, s: &Settings, at: Option<(f64, f64)>, turn: &Turn, pl
 /// The region of a worn planet laid flat on the core's grid: where the game
 /// puts it (`at` None) or with its middle at `at` (`chosen`).
 fn lay_flat(seed: u64, p: &isostate_globe::Planet, w: &Worn, at: Option<(f64, f64)>) -> Result<Area, String> {
-    let a = chosen(p, w, at).ok_or_else(|| format!("planet {seed} has no area of 240 by 168 km that is half land"))?;
+    let a = chosen(p, w, at).ok_or_else(|| format!("planet {seed} has no area of {} by {} km that is half land", flat::AREA_NS_KM, flat::AREA_EW_KM))?;
     let f = flat::hand_over(p, w, &a, &Frame::CORE_GLOBE);
     Ok(Area::from_flat(p, w, &f))
 }
@@ -859,7 +859,7 @@ pub fn make_carried(seed: u64, g: &GlobeParams) -> Result<[(String, Vec<u8>); 2]
     let s = g.settings()?;
     let p = isostate_globe::make(seed, &s);
     let w = isostate_globe::wear(&p);
-    let a = chosen(&p, &w, None).ok_or_else(|| format!("planet {seed} has no area of 240 by 168 km that is half land"))?;
+    let a = chosen(&p, &w, None).ok_or_else(|| format!("planet {seed} has no area of {} by {} km that is half land", flat::AREA_NS_KM, flat::AREA_EW_KM))?;
     let area = Area::from_flat(&p, &w, &flat::hand_over(&p, &w, &a, &Frame::CORE_GLOBE));
     let name = planet_name(seed, &GlobeParams { lat: None, lon: None, ..g.clone() })?;
     Ok([(format!("{name}.bin"), to_bytes(&area)), (format!("{name}.views"), views_to_bytes(&Views::of(&p, &w)))])

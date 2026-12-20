@@ -1,7 +1,7 @@
 //! Many histories side by side, read in a short table each.
 //!
 //! ```text
-//! isostate-core report [--seeds 1-8 | 1,2,5] [--start settled|landfall|both] [--end-year Y]
+//! isostate-core report [--seeds 1-8 | 1,2,5] [--start half|settled|landfall|both|all] [--end-year Y]
 //!                      [--jobs N] [--csv FILE] [--nudge X]
 //! ```
 //!
@@ -22,7 +22,7 @@ use serde::Deserialize;
 use crate::params::{Params, Rules};
 use crate::sim::{self, Sim};
 
-pub const USAGE: &str = "usage: isostate-core report [--seeds 1-8 | 1,2,5] [--start settled|landfall|both] [--end-year Y]
+pub const USAGE: &str = "usage: isostate-core report [--seeds 1-8 | 1,2,5] [--start half|settled|landfall|both|all] [--end-year Y]
                             [--jobs N] [--csv FILE] [--nudge X]
                          (plays the planets side by side and prints a short table of each history)";
 
@@ -628,7 +628,7 @@ pub fn parse_seeds(s: &str) -> Result<Vec<u64>, String> {
 }
 
 pub fn main_with_args(args: &[String]) -> Result<(), String> {
-    let (mut seeds, mut starts, mut end_year, mut csv_file) = (vec![7u64], vec!["settled".to_string()], None, None::<String>);
+    let (mut seeds, mut starts, mut end_year, mut csv_file) = (vec![7u64], vec!["half".to_string()], None, None::<String>);
     let mut jobs = std::thread::available_parallelism().map_or(4, |n| n.get());
     let mut it = args.iter();
     while let Some(a) = it.next() {
@@ -638,6 +638,7 @@ pub fn main_with_args(args: &[String]) -> Result<(), String> {
             "--start" => {
                 starts = match value("--start")?.as_str() {
                     "both" => vec!["settled".into(), "landfall".into()],
+                    "all" => crate::landfall::STARTS.iter().map(|w| w.to_string()).collect(),
                     w => vec![w.to_string()],
                 }
             }

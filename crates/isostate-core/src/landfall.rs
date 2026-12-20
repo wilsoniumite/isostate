@@ -1,8 +1,17 @@
-//! The two starts (`docs/rules/landfall.md`).
+//! The three starts (`docs/rules/landfall.md`).
 //!
-//! **The settled island** is the start every run has had: six towns where the
-//! land's makers would put them, 135,000 people shared among them by the
-//! fertile land round each, and the woods thinned round every one.
+//! **The settled island** is the start every run had until 20 December 2026:
+//! towns where the land's makers would put them (`n_towns`, twelve on the map
+//! of 120 by 168 cells), `pop0` people shared among them by the fertile land
+//! round each, and the woods thinned round every one.
+//!
+//! **Half settled**, the game's start since 20 December 2026 (`start.half`):
+//! the settled island's towns, people and woods on one half of the land, an
+//! old country reached by land from one end of the region (`halve`), and the
+//! other half empty land its people spread into by the frontier's rules
+//! (`frontier`: births that answer to free land, hamlets), the old country's
+//! land counted as taken from the first year. Nobody comes by sea: the
+//! region is an isolated state, and the new land is peopled from the old.
 //!
 //! **Landfall** is one town in a corner of the island, a harbour at the coast,
 //! with `people` settlers in it, and nobody and nothing else on the island: the
@@ -32,6 +41,10 @@ use crate::world::{MOUNTAINS, World};
 pub struct StartParams {
     /// One town in a corner in place of the settled island.
     pub landfall: bool,
+    /// Half settled: the settled island's towns on one half of the land, the
+    /// other half empty (`halve`). The game's start (`params::default_params`),
+    /// off in `Default` as every rule's default is.
+    pub half: bool,
     /// The settlers the one town begins with.
     ///
     /// 5,000: a colony some years after its first ships, as Pennsylvania was
@@ -51,7 +64,7 @@ impl crate::params::Rule for StartParams {
 impl Default for StartParams {
     /// The settled island.
     fn default() -> StartParams {
-        StartParams { landfall: false, people: 5_000.0 }
+        StartParams { landfall: false, half: false, people: 5_000.0 }
     }
 }
 
@@ -60,20 +73,58 @@ impl Default for StartParams {
 /// people does not cart at the coin price of 1750 (`longrun.freight_from`).
 pub const FREIGHT_FROM: i64 = 1750;
 
-/// The names of the two starts, as the command line takes them.
-pub const STARTS: [&str; 2] = ["settled", "landfall"];
+/// The names of the three starts, as the command line takes them: the
+/// game's own, half settled, first.
+pub const STARTS: [&str; 3] = ["half", "settled", "landfall"];
 
-/// `P` set to a start by its word: "settled" leaves it as it is; "landfall"
-/// takes the one town and the three rules that come with it.
+/// `P` set to a start by its word, from the game's parameters: "half" leaves
+/// them as they are (the half-settled start and the frontier's rules);
+/// "settled" takes the whole island settled, without the frontier's rules;
+/// "landfall" takes the one town and the three rules that come with it.
 pub fn set_start(P: &mut Params, word: &str) -> Result<(), String> {
     match word {
-        "settled" => Ok(()),
+        "half" => {
+            half(P);
+            Ok(())
+        }
+        "settled" => {
+            settled(P);
+            Ok(())
+        }
         "landfall" => {
             landfall(P);
             Ok(())
         }
-        w => Err(format!("--start {w:?}: the starts are {}", STARTS.join(" and "))),
+        w => Err(format!("--start {w:?}: the starts are {}", STARTS.join(", "))),
     }
+}
+
+/// The start's word, as `set_start` takes it.
+pub fn word(P: &Params) -> &'static str {
+    if P.start.landfall {
+        "landfall"
+    } else if P.start.half {
+        "half"
+    } else {
+        "settled"
+    }
+}
+
+/// The half-settled start and the rules that come with it: the frontier's
+/// (births that answer to free land, hamlets, land that stays taken). The
+/// game's parameters have them already (`params::default_params`).
+pub fn half(P: &mut Params) {
+    P.start.landfall = false;
+    P.start.half = true;
+    P.frontier = crate::frontier::FrontierParams::game();
+}
+
+/// The whole island settled, as every game began until 20 December 2026: no
+/// half left empty and no frontier.
+pub fn settled(P: &mut Params) {
+    P.start.landfall = false;
+    P.start.half = false;
+    P.frontier = crate::frontier::FrontierParams::default();
 }
 
 /// The landfall start and the rules that come with it: births that answer to
@@ -83,6 +134,7 @@ pub fn set_start(P: &mut Params, word: &str) -> Result<(), String> {
 /// starts (docs/rules/landfall.md, "The trap").
 pub fn landfall(P: &mut Params) {
     P.start.landfall = true;
+    P.start.half = false;
     P.frontier = crate::frontier::FrontierParams::game();
     P.immigration = crate::immigration::ImmigrationParams::game();
     // carriage that follows prices from 1750, a stopgap (docs/rules/landfall.md,
@@ -166,4 +218,84 @@ pub fn settle(world: &mut World) {
             world.forest_pot[i] * (1.0 - 0.85 * m::exp(-dist / 9.0))
         })
         .collect();
+}
+
+/// The half-settled start's island (`start.half`): the old country, half the
+/// land reached by land from the end of the region nearer the best town's
+/// site (the makers' first, `World::town_sites[0]`), keeps the settled
+/// island's towns that stand in it and the woods thinned round them; the
+/// rest is the land as the makers left it. Returns which cells are the old
+/// country's, and its towns' share of the settled island's people: each kept
+/// town has the people it has on the settled island (`sim::town_weights`).
+///
+/// The old country grows from the land of the region's northern or southern
+/// row (the map's long sides run north to south) through land, a step to
+/// each of eight neighbours at its length, nearest first, until it holds
+/// half the land inside the frontier's ring; land the growth cannot reach is
+/// taken up from the nearest row to that end. Nothing is drawn, so the island
+/// is the same island as the settled one.
+pub fn halve(world: &mut World) -> (Vec<bool>, f64) {
+    let (W, H) = (world.W, world.H);
+    let N = W * H;
+    let wild = |c: usize| world.landform.as_ref().is_some_and(|lf| lf.is_wild(c));
+    let open: Vec<bool> = (0..N).map(|c| world.land[c] && !wild(c)).collect();
+    let all = open.iter().filter(|&&o| o).count();
+    let mut old = vec![false; N];
+    let Some(&first) = world.town_sites.first() else { return (old, 0.0) };
+    let rows: Vec<usize> = (0..N).filter(|&c| open[c]).map(|c| c / W).collect();
+    let (Some(&y0), Some(&y1)) = (rows.iter().min(), rows.iter().max()) else { return (old, 0.0) };
+    // from the end nearer the best site
+    let north = (first / W) * 2 <= y0 + y1;
+    let from_end = |c: usize| if north { c / W - y0 } else { y1 - c / W };
+    // the length of a step, in thousandths of a cell, so that the order is whole numbers'
+    const STRAIGHT: u64 = 1000;
+    const DIAGONAL: u64 = 1414;
+    let mut heap: std::collections::BinaryHeap<std::cmp::Reverse<(u64, usize)>> = std::collections::BinaryHeap::new();
+    let mut best = vec![u64::MAX; N];
+    let mut taken = 0usize;
+    let mut base = 0u64;
+    while taken * 2 < all {
+        if heap.is_empty() {
+            // the land not yet reached nearest the end, taken up from there
+            let Some(row) = (0..N).filter(|&c| open[c] && !old[c]).map(from_end).min() else { break };
+            for c in (0..N).filter(|&c| open[c] && !old[c] && from_end(c) == row) {
+                best[c] = base;
+                heap.push(std::cmp::Reverse((base, c)));
+            }
+        }
+        let Some(std::cmp::Reverse((d, c))) = heap.pop() else { break };
+        if old[c] || d > best[c] {
+            continue;
+        }
+        old[c] = true;
+        taken += 1;
+        base = d;
+        let (y, x) = ((c / W) as isize, (c % W) as isize);
+        for (dy, dx) in [(-1isize, -1isize), (-1, 0), (-1, 1), (0, -1), (0, 1), (1, -1), (1, 0), (1, 1)] {
+            let (ny, nx) = (y + dy, x + dx);
+            if ny < 0 || nx < 0 || ny >= H as isize || nx >= W as isize {
+                continue;
+            }
+            let k = ny as usize * W + nx as usize;
+            let nd = d + if dy != 0 && dx != 0 { DIAGONAL } else { STRAIGHT };
+            if open[k] && !old[k] && nd < best[k] {
+                best[k] = nd;
+                heap.push(std::cmp::Reverse((nd, k)));
+            }
+        }
+    }
+    let weights = crate::sim::town_weights(world);
+    let sum: f64 = weights.iter().sum();
+    let kept: Vec<usize> = (0..world.town_sites.len()).filter(|&k| old[world.town_sites[k]]).collect();
+    let share = if sum > 0.0 { kept.iter().map(|&k| weights[k]).sum::<f64>() / sum } else { 0.0 };
+    world.town_sites = kept.iter().map(|&k| world.town_sites[k]).collect();
+    // the woods of 1750 thinned round the kept towns alone, as the makers thin them round every town
+    let sites = world.town_sites.clone();
+    world.forest0 = (0..N)
+        .map(|i| {
+            let near = sites.iter().map(|&c| m::exp(-m::hypot((i / W) as f64 - (c / W) as f64, (i % W) as f64 - (c % W) as f64) / 9.0)).fold(0.0, f64::max);
+            world.forest_pot[i] * (1.0 - 0.85 * near)
+        })
+        .collect();
+    (old, share)
 }

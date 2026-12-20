@@ -2,7 +2,7 @@
 
 Where land is free a son can clear a farm of his own, so people marry younger and have more children, and a few hundred settlers make a town.
 
-The rule is off on the settled start. The landfall start turns it on (`landfall::landfall` sets `FrontierParams::game()`, all three switches on; [landfall.md](landfall.md)). The code is `frontier.rs`.
+The rule is off on the settled start. The half-settled start, the game's own since 20 December 2026, and the landfall start turn it on (`FrontierParams::game()`, all three switches on; [landfall.md](landfall.md)); on the half-settled start the old country's land is counted as taken from the first year. The code is `frontier.rs`.
 
 ## How it works
 

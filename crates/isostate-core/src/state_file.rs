@@ -1061,7 +1061,7 @@ pub struct Head {
     pub land_model: u32,
     /// the region of the planet: where its piece is cut, in degrees
     pub region: String,
-    /// "settled" or "landfall"
+    /// "half", "settled" or "landfall" (`landfall::word`)
     pub start: String,
     /// the year and month the game stands at: the last year played and the
     /// months played of the next

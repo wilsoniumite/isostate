@@ -94,7 +94,7 @@ Grades: **true** = a cause that holds for any good, town or person, numbers from
 | Carters are people: `carting`, carting.rs | carting takes hands | true | `labor` 1, ≤ `max_share` 0.5 of hands, `adjust` 0.25 |
 | The far cost, far.rs | goods carted to a farm cost more | true | `MOTOR` 0.127, `FAR` 20; journeys named |
 | Care: `care`, care.rs | the old and the rich buy care | made up | `base` 0, `per_old` 0.65, over-80s × 3, `cap` 0.5; `BASE_AFTER` 10 only dates a watched price (care.rs:233, 320) |
-| First people, sim.rs, params.rs:779 | 1750's people where land is fertile | made up | `pop0` 135,000 on any map, `n_towns` 6 |
+| First people, sim.rs, params.rs | 1750's people where land is fertile | made up | `pop0` 135,000 and `n_towns` 6 to a map of 84 by 120 cells, times the map's area over that (`globeland::AREA_OVER_OLD`, 2 since 20 December 2026: 270,000 and 12); on the half-settled start, the game's, the towns on the old country's half and their people (landfall.rs, `halve`) |
 
 ## Towns
 
@@ -144,7 +144,7 @@ All still in the code; each is off in `default_params` unless a start turns it o
 - `machines.rungs` (machines.rs:98, off): the land machines' ceiling from their rungs in place of the 1901 ramp. Waits for the land's ramp to go, under "No dates left in the rules".
 - `lorry.from_motor` (lorry.rs:65, off): roads kept, and trunk roads begun, from the motor vehicle's discovery in place of 1901 and 1909. Waits for "No dates left in the rules".
 - `works.plant_parts` and `works.whole_plant` (works.rs:122-123, off): a works needs every part of its plant bill, and is built at its real least size. Wait for "W3 and W4: plant at its real size, savings and one rate of interest".
-- `frontier` and `immigration` (`::default()`, off): the landing start turns both on (landfall.rs:86-87), with frontier's hamlets and claimed land and immigration's shunning of hungry towns. Frontier: births 0.4 on free land, a cell full at 10 hands, farmers 0.5, hamlets of 500, claims forgotten over 30 years. Immigration: home's living 1.5, rising 1% a year from 1820, 400 ships, rate 0.015, at most 5% of a port's people, ages fixed (`AGES`, immigration.rs:47).
+- `frontier` (`::game()` since 20 December 2026, the half-settled start's; off on the settled start) and `immigration` (`::default()`, off): the landing start turns both on (landfall.rs), with frontier's hamlets and claimed land and immigration's shunning of hungry towns. Frontier: births 0.4 on free land, a cell full at 10 hands, farmers 0.5, hamlets of 500, claims forgotten over 30 years. Immigration: home's living 1.5, rising 1% a year from 1820, 400 ships, rate 0.015, at most 5% of a port's people, ages fixed (`AGES`, immigration.rs:47).
 
 ## Calendar years that change behaviour
 

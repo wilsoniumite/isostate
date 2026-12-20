@@ -1,16 +1,32 @@
-# Landfall: one town in a corner
+# The starts: half settled, settled, and landfall
 
-The second start: a colony of 5,000 settlers at one harbour near a corner of the land, and nobody else on it.
+Three starts. **Half settled**, the game's own since 20 December 2026: an old country of towns and farms on one half of the land, and empty land beside it that its people spread into. **Settled**: towns and farms across the whole region. **Landfall**: a colony of 5,000 settlers at one harbour near a corner of the land, and nobody else on it. The pages also call landfall the colony or the landing.
+
+## Half settled
+
+Asked for on 18 December 2026, in Stella's words: "Get a big set of cities that are already set up, and they can bounce some ideas, and they can represent England, and then the colony represents spreading, and then having both of them at the same time, like a start where it's 50% settled in the region and 50% new land". On 20 December she asked again for "a 50 percent settled game (and arguably this should be the default)". The reading is mine: one region, no outside world, the new land peopled from the old.
+
+1. **The word.** `--start half`, and the game's parameters as they come (`params::default_params` has `start.half` on and the frontier's rules at `FrontierParams::game()`). `landfall::half(P)` sets both; `landfall::settled(P)` takes both off again.
+2. **The old country** (`landfall::halve`, after the island is made). The land inside the frontier's ring is grown into from its northern or its southern row, whichever is nearer the makers' first town's site (the best of `pick_sites`), through land, each step to one of eight neighbours at its length, nearest first, until half that land is taken. Land the growth cannot reach (another island, a peninsula cut off by a lake) is taken up from its row nearest that end. The map is 168 cells north to south and 120 across, so the cut runs across the region. Nothing is drawn: the island is the settled island to the bit.
+3. **Its towns.** The settled island's towns (`n_towns`, twelve on the region of 120 by 168 cells) are picked as ever; those on the old country's land are kept, the others are not founded. Each kept town has the people it has on the settled island: the start's people are `pop0` times the kept towns' share of the corn land weights (`sim::town_weights`). On planets 1 to 3 that is 4 to 6 towns and 98,000 to 152,000 people. The woods of 1750 are thinned round the kept towns alone.
+4. **Land taken.** The old country's land is taken from the first year: every cell of it is remembered as holding `frontier.full` hands (`FrontierState::claimed`), so its towns' births are not lifted by land that is free only because nobody's hands were counted on it yet. The new half starts free.
+5. **The spreading.** The frontier's rules ([frontier.md](frontier.md)): births that answer to free land, hamlets founded at 500 people where a district's land is half free, and land that stays taken. No settlers come by sea (`immigration` stays off) and freight is in coins until 1900, as on the settled island.
+
+### Why the old country is half the land and an end of it
+
+Half because she asked for half. An end of the region and not a ring round the best town, so that the new land lies beyond the old as a colony beyond its country, with a frontier line between them that moves; a ring round the best town would leave a thin new land on every side, which reads as a border, not a colony. Reached by land and not by a straight line, so that a bay or a range does not put a stretch of the far coast in the old country.
+
+## Landfall
 
 ## How it works
 
 The code is `landfall.rs`; the rules that come with the start are [frontier.md](frontier.md) and [immigration.md](immigration.md).
 
-1. **The word.** `landfall::set_start(P, word)` takes `"settled"` (changes nothing) or `"landfall"`; any other word is refused. `--start landfall`, the viewer's `--landfall` and `save::Game::landfall_to` come here.
+1. **The word.** `landfall::set_start(P, word)` takes `"half"` (the game's parameters as they are), `"settled"` (the whole island settled, the frontier's rules off) or `"landfall"`; any other word is refused. `--start landfall`, the viewer's `--landfall` and `save::Game::landfall_to` come here. A save's head names its start by `landfall::word`; a save of before 20 December 2026 that says "settled" opens as the settled island it was.
 2. **The rules.** `landfall::landfall(P)` sets `start.landfall`, puts `frontier` and `immigration` at their `game()` values and sets `longrun.freight_from` to `FREIGHT_FROM`, 1750. `start.landfall` alone, by `--set`, is the one town with none of these.
 3. **The site.** `landfall::site(world)` takes the land's least box. A harbour is near a corner within 12 cells of the harbour nearest that corner. Of those below the mountains and off the map's edge it takes the best score: fertile land in an 11-cell square, plus 0.35 for navigable water, 0.25 for a river, 0.4 times the landform's site score. Nothing is drawn.
 4. **The island.** `landfall::settle(world)`, after the island is made, puts that site in place of the makers' and thins the woods of 1750 round it alone: `forest_pot × (1 − 0.85 e^(−d/9))`, `d` in cells.
-5. **The people.** `landfall::people(P)`: `start.people` here, `pop0` (135,000) on the settled island.
+5. **The people.** `landfall::people(P)`: `start.people` here, `pop0` on the settled island (270,000 on the region of 120 by 168 cells: 135,000 to the 84 by 120 cells it was set on, `globeland::AREA_OVER_OLD`), and the kept towns' share of it on the half-settled start.
 6. **The quay.** The harbour keeps an inherited quay (`ports.rs`).
 
 ### Their ages
@@ -33,9 +49,10 @@ The start is fixed when the island is made (`AtStart::Whole`). A game can no lon
 ## What must stay true
 
 - The island is the same island on both starts, to the bit: land, heights, soils and coast. Only the sites and the woods of 1750 differ (`tests/landfall.rs`, `landfall_is_one_harbour_in_a_corner_of_the_same_island`). `site` and `settle` draw nothing.
-- On the settled island `start`, `frontier` and `immigration` stay out of `params.json`; `set_start(P, "settled")` changes nothing.
+- `set_start(P, "half")` changes nothing of the game's parameters; on the settled island `frontier` and `immigration` are at their defaults.
+- The half-settled start's island is the settled island's, to the bit: only its towns, its people and the woods of 1750 differ, and the old country's land is taken.
 - The ages' rows add up to the towns' people every year, settlers included.
-- The golden test plays both starts (`golden_landfall.txt`).
+- The golden test plays the game's start, half settled (`golden_game.txt`), and landfall (`golden_landfall.txt`).
 - Where the land reaches every edge of the map, the harbour nearest a corner is a bay's, well inland. That is the rule working; the test uses islands 2, 4 and 7 for it.
 
 ### The trap

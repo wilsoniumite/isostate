@@ -83,7 +83,9 @@ fn people_conserve_money_and_runs_are_deterministic() {
     assert!(!st.pp_foundings.is_empty(), "sixty years and no town");
     assert!(st.pp_foundings.len() <= 60, "at most one a year");
     for f in &st.pp_foundings {
-        assert!(f.cells >= pp.found_cells && f.people >= pp.found_people, "{f:?}");
+        // (a hamlet of the frontier's rules, on the half-settled start since 20 December 2026, at its own size)
+        let least = if P.frontier.hamlets { pp.found_people.min(P.frontier.hamlet_people) } else { pp.found_people };
+        assert!(f.cells >= pp.found_cells && f.people >= least, "{f:?}");
         assert!(f.saving >= pp.found_saving, "{f:?}");
         for t in 0..st.T_max {
             if st.town_active[t] && t != f.town && st.town_founded[t] <= f.year {

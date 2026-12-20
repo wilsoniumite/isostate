@@ -205,14 +205,16 @@ pub struct StartKind {
 }
 
 /// The starts there are, as the simulation lists them
-/// (`isostate_core::landfall::STARTS`): the settled island, and landfall, one
-/// town in a corner (docs/rules/landfall.md, new on 26 November 2026). A start
-/// the page has no words or argument for is not offered (a test says so).
+/// (`isostate_core::landfall::STARTS`): half settled, the game's own since 20
+/// December 2026, and landfall, one town in a corner (docs/rules/landfall.md,
+/// new on 26 November 2026). A start the page has no words or argument for is
+/// not offered: the island settled whole has no argument of the command line
+/// yet (a new game without `--landfall` is the game's start, half settled).
 pub fn starts() -> Vec<StartKind> {
     isostate_core::landfall::STARTS
         .iter()
         .filter_map(|w| match *w {
-            "settled" => Some(StartKind { word: "settled", name: "Settled", line: "Towns and farms across the region in 1750.", arg: None }),
+            "half" => Some(StartKind { word: "half", name: "Half settled", line: "Towns and farms on half the region in 1750; the rest is empty land.", arg: None }),
             "landfall" => Some(StartKind { word: "landfall", name: "Landfall", line: "A single harbour town in 1750.", arg: Some("--landfall") }),
             _ => None,
         })
@@ -800,7 +802,7 @@ impl Choices {
 
     /// As the page keeps them between starts, a line a choice.
     pub fn to_text(&self) -> String {
-        let start = starts().get(self.start).map_or("settled", |s| s.word);
+        let start = starts().get(self.start).map_or("half", |s| s.word);
         format!(
             "The start page's last choices. Delete this file to forget them.\nstart: {start}\nseed: {}\nto: {}\nadvance: {}\nseason: {}\nrelief: {}\nsize: {}x{}\nview: {}\nisland: {}\n",
             self.seed,
@@ -2923,8 +2925,11 @@ mod tests {
             }
         }
         assert!(tried > 60, "{tried}");
-        // every start the simulation offers is on the page, with an argument the command line knows
-        assert_eq!(starts().iter().map(|s| s.word).collect::<Vec<_>>(), isostate_core::landfall::STARTS);
+        // the starts on the page are the simulation's, the game's own first, each with an argument the
+        // command line knows (the island settled whole is not offered: it has none yet, 20 December 2026)
+        let words: Vec<&str> = starts().iter().map(|s| s.word).collect();
+        assert_eq!(words, ["half", "landfall"]);
+        assert!(words.iter().all(|w| isostate_core::landfall::STARTS.contains(w)));
         for s in starts() {
             assert!(s.arg.is_none() || crate::USAGE.contains(s.arg.unwrap()), "{}", s.word);
         }

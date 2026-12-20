@@ -511,7 +511,7 @@ pub fn head(game: &Game, name: &str, auto: bool, now: u64) -> crate::state_file:
         settings: game.island(),
         land_model: P.land.globe.model(),
         region,
-        start: if game.at_landfall() { "landfall" } else { "settled" }.to_string(),
+        start: crate::landfall::word(&game.sim.params).to_string(),
         year: game.last_year(),
         month: game.month,
         to: game.to(),
@@ -581,9 +581,9 @@ pub fn file_of(game: &Game, name: &str, auto: bool, png: Option<&[u8]>, now: u64
 /// (`globeland::cached` of the seed and `land.globe`).
 pub fn head_params(head: &crate::state_file::Head) -> Result<Params, String> {
     let mut P = params_to(Rules::Game, head.planet, head.to)?;
-    if head.start == "landfall" {
-        crate::landfall::landfall(&mut P);
-    }
+    // a save's start by its word: "half", "settled" (every save before 20 December 2026 that was not
+    // landfall) or "landfall"
+    crate::landfall::set_start(&mut P, &head.start)?;
     head.settings.set(&mut P)?;
     P.land.globe.set_model(head.land_model)?;
     Ok(P)

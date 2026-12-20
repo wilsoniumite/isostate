@@ -168,7 +168,9 @@ fn the_journeys_path(start: &str) {
             exact += 1;
         }
     }
-    assert!(shorter > 50 && exact > 20, "{start}: {shorter} squares a journey shorter by the motor, {exact} steps on made road read");
+    // (more than 20 steps on made road until 20 December 2026; on the larger region planet 7's
+    // landing has 13 a year after landfall, each read to the bit)
+    assert!(shorter > 50 && exact >= 10, "{start}: {shorter} squares a journey shorter by the motor, {exact} steps on made road read");
 }
 
 #[test]

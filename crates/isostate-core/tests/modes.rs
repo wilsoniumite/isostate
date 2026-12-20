@@ -158,5 +158,7 @@ fn on_a_journey_on_the_water_takes_the_time_it_took() {
             by_water += 1;
         }
     }
-    assert!(by_ground > 500 && by_water > 20, "{by_ground} squares by ground, {by_water} by water and slower");
+    // (more than 500 by ground until 20 December 2026; on the larger region planet 7's landing
+    // stands where most of its market is reached over water, 48 squares by ground and 7,948 by water)
+    assert!(by_ground >= 40 && by_water > 20, "{by_ground} squares by ground, {by_water} by water and slower");
 }

@@ -4,7 +4,7 @@ The ground, water, climate and riches of the region a game is played on, cut fro
 
 ## How it works
 
-**The planet** (crates/isostate-globe; `globeland/planet.rs`). `area` makes planet *n* for island *n* (`isostate_globe::make`, worn by `wear`), picks a region 240 by 168 km (`chosen`: as the game comes the area crossing the most climates, `flat::played`; or at the player's `lat`, `lon`, moved to the nearest place at least half land with some sea) and lays it flat on 84 by 120 cells of 2 km, nodes of 500 m. It is kept on disk (`cache_path`).
+**The planet** (crates/isostate-globe; `globeland/planet.rs`). `area` makes planet *n* for island *n* (`isostate_globe::make`, worn by `wear`), picks a region 336 by 240 km (`chosen`: as the game comes the area crossing the most climates, `flat::played`; or at the player's `lat`, `lon`, moved to the nearest place at least half land with some sea) and lays it flat on 120 by 168 cells of 2 km, nodes of 500 m (84 by 120 until 20 December 2026: "The region's size", below). It is kept on disk (`cache_path`).
 
 **The ground and water** (`globeland::build`). The planet's sea is sea only where it reaches the map's edge; a closed pocket becomes a lake that spills or stands lower by its water balance (`Mended::of`). The coast's floor is laid as a wave-built shelf (`shelf`, `lake_shelf`). Then `landwater::draw_water` traces every stream as a line on the course the planet's water wore, smooths it and opens out any bend tighter than `bend_radius` (`meander`), marks flood plain and marsh (`wet_ground`) and cuts the ground to the water. `to_the_edge` carries rivers to the map's edge; `to_the_sea` brings each river mouth down to sea level.
 
@@ -13,6 +13,27 @@ The ground, water, climate and riches of the region a game is played on, cut fro
 ### What a way reads of the height
 
 `World::h` is height over `h_ref` and stops at 1. Ways, carts and canals read `landcells::way_heights`, which gives a cell above 1,500 m its metres over `h_ref`, so a climb onto a plateau costs.
+
+### The region's size
+
+Twice the area it was since 20 December 2026: 120 cells across by 168 down, 336 km north to south by 240 east to west (`flat::AREA_W`, `AREA_H`; the core's `globeland::GLOBE_W`, `GLOBE_H`), where it was 84 by 120. Asked for by Stella on 20 December: "I think increasing the region size to increase the chance we'll get deposits in of all the different materials, I think needs to come really early." The planet stays as it is made: no ore is put where it has none.
+
+Measured on planets 1 to 8, at the old size, at twice its area and at four times (`examples/globe_areas.rs --grounds`; the area search picks its place afresh at each size, so a larger region is not the smaller one grown):
+
+| | 84 by 120 | 120 by 168 | 168 by 240 |
+|---|---|---|---|
+| the crust's 49 grounds held, mean (least) | 29.4 (18), 60% | 34.4 (23), 70% | 39.2 (32), 80% |
+| goods the region can make, of 244, mean (least) | 158 (123), 65% | 169 (133), 69% | 189 (159), 77% |
+| regions lacking a key ground (iron, coal, copper, salt, fireclay, limestone) | 2 of 8 (copper) | none | none |
+| the slowest year to 1900, settled | SLOW1S | SLOW2S | SLOW4S |
+| the slowest year to 1900, landfall | SLOW1L | SLOW2L | SLOW4L |
+| the median year, settled | MED1S | MED2S | MED4S |
+
+(Processor seconds, all sixteen histories played at once on a machine shared with other builds, so each is longer than on a quiet machine: main's slowest is about 3 s alone.)
+
+Twice the area is taken. It holds every key ground on all eight planets where the old size lacked copper on two, and ten more points of the crust's grounds. Four times holds ten points more again, but SPEED4. The settled start's people, towns and room for towns go with the area (`globeland::AREA_OVER_OLD`: 270,000 people in twelve towns, room for 96), so a settled region is as thickly peopled as it was; the half-settled start, the game's own ([landfall.md](landfall.md)), has about the old numbers on the half it settles.
+
+**What grows with the area in a year.** A settled region of twice the area has twice the people, towns and works, and the settled year costs about three times as much (the median year 3.2 times main's). Not profiled; the likely cause is the work that goes town by town over every square, which grows as the towns times the squares, four times: each town's distance to every square (`st.dist`, `transport::distances`) and the market areas read from them (`transport::catchments`), the journeys (`far::journey_paths`), and the land market's bids on every square for every land sector (`land::sector_bids`). Filed in BACKLOG.md.
 
 ### The island's settings
 
@@ -26,7 +47,8 @@ Each year `sector_bids` prices the monthly rent each land sector could pay on ea
 
 | Name | Value | What it does | Source |
 |---|---|---|---|
-| region | 84 × 120 cells, nodes 500 m | the map | by hand |
+| region | 120 × 168 cells (336 × 240 km), nodes 500 m | the map; 84 × 120 until 20 December 2026 | by hand: twice the area, measured on planets 1 to 8 for the grounds it holds and the year's time ("The region's size") |
+| `AREA_OVER_OLD` | 2 | the settled start's people, towns and room for towns over the old map's (135,000, 6, 48) | the area's own ratio |
 | `WILD` | 1 cell | frontier ring | von Thünen |
 | `REGION_LAND`, `REGION_SEA` | 0.5, 0.02 | a placed region's least land, sea | by hand |
 | `river_flow`, `nav_flow`, `nav_slope` | 5, 12 m³/s, 0.0015 | river cell; boats | by hand |
@@ -62,7 +84,8 @@ Each year `sector_bids` prices the monthly rent each land sector could pay on ea
 
 ## What is wrong with it
 
-- Crops, ores and the region's size are World work in [ROADMAP.md](../ROADMAP.md): "Ores from the planet", "Crops from the climate, and fish", "regions half as long again" ([regions](../designs/regions.md)). Corn is one crop read against England's year.
+- Crops and ores are World work in [ROADMAP.md](../ROADMAP.md): "Ores from the planet", "Crops from the climate, and fish". Corn is one crop read against England's year. The region's size is twice what it was (20 December 2026), not yet four times: the year's work that goes town by town over every square stands in the way ("The region's size").
+- The area search places a larger region afresh, so a planet's region at twice the area is not its old region grown: planet 6's holds 28 grounds where its old one held 30.
 - Rivers are drawn 2.5 times too wide; [water-ground.md](../designs/water-ground.md). The core's meander code stays only for games saved before 19 December 2026, which keep their bends, and goes once their saves no longer open.
 - The land market's logit width and speed are picked by hand: ROADMAP "Prices that ration".
 - The tests' land is cut at today's cell size; when regions grow, it keeps its own size and needs no cutting again unless the cell does.

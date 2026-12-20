@@ -75,14 +75,18 @@ pub struct Setting {
 /// The settings, in the order they are written. The ranges are those every
 /// island 1 to 8 finished a run to 1900 at both ends of, on the start the
 /// setting applies to (docs/rules/land.md, "The island's settings").
+/// The map's area over the 84 by 120 cells the settled start's people and
+/// towns were set on (`globeland::AREA_OVER_OLD`).
+const F: f64 = crate::globeland::AREA_OVER_OLD;
+
 pub const SETTINGS: [Setting; 7] = [
     Setting { name: "coal", part: Part::Riches, term: "coal", unit: "times", default: 1.0, least: 0.25, most: 2.5, does: "How rich the coalfields are, and how far they reach (land.riches.coal)." },
     Setting { name: "ore", part: Part::Riches, term: "ore", unit: "times", default: 1.0, least: 0.25, most: 2.5, does: "How rich the ore bodies are, and how far they reach (land.riches.ore)." },
     Setting { name: "stone", part: Part::Riches, term: "stone", unit: "times", default: 1.0, least: 0.25, most: 2.5, does: "How much stone lies near the surface (land.riches.stone)." },
     Setting { name: "clay", part: Part::Riches, term: "clay", unit: "times", default: 1.0, least: 0.25, most: 2.5, does: "How much clay lies in the vales (land.riches.clay)." },
     Setting { name: "woods", part: Part::Riches, term: "woodland", unit: "times", default: 1.0, least: 0.25, most: 2.0, does: "How thick the woods would grow if left (land.riches.woods); every field stays at most full." },
-    Setting { name: "people", part: Part::People, term: "", unit: "people", default: 135_000.0, least: 30_000.0, most: 540_000.0, does: "The people of 1750 (pop0 on the settled island, start.people at landfall), shared among the first towns by the corn land round each." },
-    Setting { name: "towns", part: Part::People, term: "market_town", unit: "towns", default: 6.0, least: 1.0, most: 12.0, does: "The first towns of the settled island (n_towns); more than six stand closer than 17 cells. Landfall has one." },
+    Setting { name: "people", part: Part::People, term: "", unit: "people", default: 135_000.0 * F, least: 30_000.0 * F, most: 540_000.0 * F, does: "The people of 1750 (pop0 on the settled island, start.people at landfall), shared among the first towns by the corn land round each." },
+    Setting { name: "towns", part: Part::People, term: "market_town", unit: "towns", default: 6.0 * F, least: 1.0, most: 12.0 * F, does: "The first towns of the settled island (n_towns); more than six to a map of 84 by 120 cells stand closer than 17 cells. Landfall has one." },
 ];
 
 /// The people at landfall: as the start comes, and the range tried.
@@ -463,17 +467,18 @@ mod tests {
         assert!(Island::default().set(&mut Q).unwrap().plain());
         assert_eq!(Q, default_params());
         // nor does setting each to its default: the globe's knobs and what the island shares with it
-        let all = Island::parse("radius=350,land=0.3,rain=1,wander=1,coal=1,ore=1,stone=1,clay=1,woods=1,people=135000,towns=6").unwrap();
+        let all = Island::parse("radius=350,land=0.3,rain=1,wander=1,coal=1,ore=1,stone=1,clay=1,woods=1,people=270000,towns=12").unwrap();
         let mut R = default_params();
         assert!(all.set(&mut R).unwrap().plain());
         assert_eq!(R, default_params());
         assert_eq!(serde_json::to_string(&R).unwrap(), serde_json::to_string(&default_params()).unwrap());
-        // the tests' frozen land reads back as nothing set
+        // the tests' frozen land reads back as nothing set but its people and towns, which keep the
+        // numbers they were set with on the map of 84 by 120 cells (20 December 2026)
         let island = Island::parse("ore=1,stone=1,clay=1,woods=1,people=135000,towns=6").unwrap();
         let mut S = crate::params::test_land();
-        assert!(island.set(&mut S).unwrap().plain());
+        assert_eq!(island.set(&mut S).unwrap().words(), "people=135000,towns=6");
         assert_eq!(S, crate::params::test_land());
-        assert_eq!(serde_json::to_string(&Island::read(&S)).unwrap(), "{}");
+        assert_eq!(serde_json::to_string(&Island::read(&S)).unwrap(), r#"{"people":135000.0,"towns":6.0}"#);
     }
 
     #[test]
@@ -497,8 +502,9 @@ mod tests {
         let mut S = crate::params::test_land();
         assert!(Island::parse("radius=500").unwrap().set(&mut S).unwrap_err().contains("a knob of the globe's"));
         assert_eq!(S, crate::params::test_land());
-        // the words a land's settings are said in never name the land
-        assert_eq!(Island::read(&S).words(), "");
+        // the words a land's settings are said in never name the land (the tests' land says its people and
+        // towns, set on a map of 84 by 120 cells)
+        assert_eq!(Island::read(&S).words(), "people=135000,towns=6");
         // and the names a sentence lists are those a game can be given
         assert_eq!(names(), "coal, ore, stone, clay, woods, people, towns");
     }
@@ -533,28 +539,28 @@ mod tests {
     #[test]
     fn settings_are_said_and_read_back_the_same() {
         // on the tests' frozen land
-        let s = Island::parse("stone=0.5, people=270000,towns=8").unwrap();
+        let s = Island::parse("stone=0.5, people=300000,towns=8").unwrap();
         let mut P = crate::params::test_land();
         let read = s.set(&mut P).unwrap();
-        assert_eq!(read.words(), "stone=0.5,people=270000,towns=8");
+        assert_eq!(read.words(), "stone=0.5,people=300000,towns=8");
         assert_eq!((read.globe, read.knobs.len()), (None, 0));
-        assert_eq!((P.land.riches.stone, P.pop0, P.n_towns), (0.5, 270_000, 8));
+        assert_eq!((P.land.riches.stone, P.pop0, P.n_towns), (0.5, 300_000, 8));
         assert_eq!(Island::read(&P), read);
         // in JSON, only what is set
         assert_eq!(serde_json::to_string(&Island { stone: Some(0.5), ..Island::default() }).unwrap(), r#"{"stone":0.5}"#);
         // on the globe the shared names are its knobs
-        let g = Island::parse("rain=1.5,land=0.4,ore=2,people=270000").unwrap();
-        assert_eq!(g.words(), "land=0.4,rain=1.5,ore=2,people=270000");
+        let g = Island::parse("rain=1.5,land=0.4,ore=2,people=300000").unwrap();
+        assert_eq!(g.words(), "land=0.4,rain=1.5,ore=2,people=300000");
         let mut G = default_params();
         assert_eq!(g.set(&mut G).unwrap(), g);
-        assert_eq!((G.land.globe.knobs.get("rain"), G.land.riches.ore, G.W, G.H), (Some(&1.5), 2.0, 84, 120));
+        assert_eq!((G.land.globe.knobs.get("rain"), G.land.riches.ore, G.W, G.H), (Some(&1.5), 2.0, crate::globeland::GLOBE_W, crate::globeland::GLOBE_H));
         assert_eq!(Island::parse(&g.words()).unwrap(), g);
         // landfall's people are its own
         let mut L = default_params();
         crate::landfall::landfall(&mut L);
         let l = Island::parse("people=8000").unwrap();
         assert_eq!(l.set(&mut L).unwrap(), l);
-        assert_eq!((L.start.people, L.pop0), (8000.0, 135_000));
+        assert_eq!((L.start.people, L.pop0), (8000.0, 270_000));
     }
 
     #[test]
