@@ -31,7 +31,7 @@ fn main() {
     sim.st.watch_markets = true;
     let C = sim.content.clone();
     let G = C.G;
-    let foods: Vec<usize> = ["grain", "meat", "milk", "fish", "food_kept"].iter().filter_map(|n| C.good_index.get(*n).copied()).collect();
+    let foods: Vec<usize> = ["grain", "meat", "milk", "fish", "food_kept", "grass", "cp_chloride_na"].iter().filter_map(|n| C.good_index.get(*n).copied()).collect();
     let mut n = 0usize;
     while sim.year <= end {
         for month in 0..12 {
@@ -119,6 +119,26 @@ fn main() {
             };
             for &g in &foods {
                 println!("{}", say(g));
+            }
+            // the works of the foods: what the line gave them against what they made
+            for &g in &foods {
+                let (mut gave, mut cap, mut lab, mut fill, mut n) = (0.0, 0.0, 0.0, 0.0, 0usize);
+                for f in (0..st.F_count).filter(|&f| st.f_alive[f] && st.f_K[f] > 1e-9) {
+                    let m = st.method(f);
+                    if C.method_outputs[m].first().map(|x| x.0) != Some(g) {
+                        continue;
+                    }
+                    let yld = C.method_outputs[m][0].1;
+                    let fl = st.f_fill[f];
+                    gave += line.run.get(f).copied().unwrap_or(0.0) * st.f_K[f] * yld * fl;
+                    cap += st.f_K[f] * yld;
+                    lab += st.f_labor[f];
+                    fill += fl;
+                    n += 1;
+                }
+                if n > 0 {
+                    println!("      {} works {}: the line's run {:.1} of capacity {:.1}, hands {:.1}, mean fill {:.3}", C.good_name[g], n, gave, cap, lab, fill / n as f64);
+                }
             }
             let mut top: Vec<usize> = (0..G).filter(|&g| by_good[g] > 0.0 && !foods.contains(&g)).collect();
             top.sort_by(|&a, &b| by_good[b].total_cmp(&by_good[a]));

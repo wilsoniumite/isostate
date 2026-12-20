@@ -74,11 +74,6 @@ pub const SETTLED: f64 = 1e-6;
 /// at a hair's price leaves no price at which just the hours are asked).
 pub const HOME_HELD: f64 = 1e-3;
 
-/// A month at home's price is stepped only once no made good's price moved
-/// by more than this in a pass, in logs: the goods settle at a home price
-/// before it moves again. A search's pace, not a rule.
-pub const HOME_STEP: f64 = 1e-3;
-
 /// The most the search raises a month at home's price over its floor. Buyers
 /// who read the price ask for less long before it; only asks fixed for the
 /// month (a works' inputs as it asked them last month, plant on order) can
@@ -273,8 +268,12 @@ struct Run {
     cell: usize,
     good: usize,
     yld: f64,
-    /// what it can make this month: its capacity at its inputs' fill
+    /// what it can make this month: its capacity at its inputs' fill, as far as the
+    /// hands it had and those that come to it this month at the hiring's pace can work
     cap: f64,
+    /// its hands of last month, and its inputs' fill
+    had: f64,
+    fill: f64,
     inputs: Vec<(usize, f64)>,
     heat: f64,
     hours: f64,
@@ -316,7 +315,17 @@ fn run_of(st: &State, C: &Content, P: &Params, made: &[bool], f: usize, K: f64) 
     }
     let fill = st.f_fill.get(f).copied().unwrap_or(1.0).clamp(0.0, 1.0);
     let cart = crate::carriage::freight_at(st, P, t) * C.weight[g] * st.dcatch[cell];
-    Some(Run { f, town: t, cell, good: g, yld, cap: st.f_K[f] * yld * fill, inputs, heat, hours, cart: if cart.is_finite() { cart } else { 0.0 } })
+    // (a works' hands come to it at the hiring's pace, `labor_adjust_firm` of the gap a
+    // month, and it works up what they can: econ's `firm_demand` and `q_des`)
+    let had = st.f_labor.get(f).copied().unwrap_or(0.0).max(0.0);
+    let K = st.f_K[f];
+    let cap = if hours > 0.0 && fill > 0.0 {
+        let kf = P.labor_adjust_firm;
+        ((had + kf * (K * hours * fill - had)) / (hours * fill)).clamp(0.0, K) * yld * fill
+    } else {
+        K * yld * fill
+    };
+    Some(Run { f, town: t, cell, good: g, yld, cap, had, fill, inputs, heat, hours, cart: if cart.is_finite() { cart } else { 0.0 } })
 }
 
 /// The runs of the works standing that make a good the line prices.
@@ -967,10 +976,6 @@ fn heat_unit(st: &State, C: &Content, P: &Params, t: usize, cell: Option<usize>,
 pub fn month(st: &mut State, C: &Content, P: &Params, hh: Households) {
     let again = checking().then(|| hh.clone());
     let mut line = find(st, C, P, hh, None, None);
-    if std::env::var_os("ISOSTATE_LINE_SAY").is_some() {
-        let works = line.run.iter().filter(|&&r| r > 0.0).count();
-        eprintln!("line {} passes {} moved {:.2e} works running {}", st.engel.year_now, line.passes, line.moved, works);
-    }
     if let Some(hh) = again {
         line.held = Some(held(st, C, P, &line, hh));
     }
@@ -1110,6 +1115,10 @@ pub fn find(st: &State, C: &Content, P: &Params, hh: Households, start: Option<&
         _ => st.price.data[..T * G].to_vec(),
     };
     let runs = runs(st, C, P, &made);
+    let mut run_ix = vec![usize::MAX; st.F_count];
+    for (i, r) in runs.iter().enumerate() {
+        run_ix[r.f] = i;
+    }
     let mut by_good: Vec<Vec<usize>> = vec![Vec::new(); G];
     for (r, run) in runs.iter().enumerate() {
         by_good[run.good].push(r);
@@ -1169,9 +1178,8 @@ pub fn find(st: &State, C: &Content, P: &Params, hh: Households, start: Option<&
         }
     };
     let mut omega: Vec<f64> = (0..T).map(|t| if home[t] > 0.0 { was(t) } else { f64::NAN }).collect();
-    let mut om_lo: Vec<f64> = (0..T).map(|t| if home[t] > 0.0 { m::ln(home_floor[t]) } else { f64::NAN }).collect();
-    let mut om_hi = vec![f64::INFINITY; T];
-    let mut om_last: Vec<Option<(f64, f64)>> = vec![None; T];
+    let mut om_step = vec![1.0f64; T];
+    let mut om_sign = vec![0.0f64; T];
     let mut home_asked = vec![0.0; T];
     // the most the search raises a month at home's price over its floor: a bound on the
     // search, never met by buyers who read the price (`HOME_REACH`)
@@ -1297,12 +1305,25 @@ pub fn find(st: &State, C: &Content, P: &Params, hh: Households, start: Option<&
                     }
                     let mut cost = h.labor * omega[t];
                     let mut ok = true;
+                    // (of a good the line does not price, the land's or a mine's, that came short
+                    // last month, the hands make no more than what the town got of it allows:
+                    // salt the town lacks salts no meat however cheap its price)
+                    let mut cap = f64::INFINITY;
                     for &(k, q) in &h.inputs {
                         if !priced(t, k) {
                             ok = false;
                             break;
                         }
                         cost += q * p[t * G + k];
+                        if !made[k] && st.fill.rows > t && st.fill.cols > k && st.requests.rows > t && st.requests.cols > k && q > 0.0 {
+                            let got = st.fill[(t, k)].clamp(0.0, 1.0);
+                            if got < 1.0 {
+                                cap = cap.min(got * st.requests[(t, k)].max(0.0) / q);
+                            }
+                        }
+                    }
+                    if !(cap > 0.0) {
+                        ok = false;
                     }
                     if h.heat > 0.0 {
                         cost += h.heat * heat_unit(st, C, P, t, None, &p, &priced);
@@ -1313,7 +1334,7 @@ pub fn find(st: &State, C: &Content, P: &Params, hh: Households, start: Option<&
                     // 76,000 of them on planet 1 by 1775; see the state page)
                     if ok && unit.is_finite() && unit > 0.0 {
                         lists[t].push(ways.len());
-                        ways.push(Way { from: From::Hand, town: t, cost: unit, cap: f64::INFINITY });
+                        ways.push(Way { from: From::Hand, town: t, cost: unit, cap });
                     }
                 }
             }
@@ -1351,12 +1372,24 @@ pub fn find(st: &State, C: &Content, P: &Params, hh: Households, start: Option<&
             kept[j] = Some((solved, ways));
         }
         moved = 0.0f64;
+        let mut say: Vec<(f64, usize, usize, f64, f64)> = Vec::new();
         for &t in &active {
             for &g in &order {
                 let (a, b) = (before[t * G + g], p[t * G + g]);
                 if a > 0.0 && b > 0.0 && a.is_finite() && b.is_finite() {
                     moved = moved.max((m::ln(b) - m::ln(a)).abs());
+                    if passes >= PASSES - 1 && (m::ln(b) - m::ln(a)).abs() > 1e-3 {
+                        say.push(((m::ln(b) - m::ln(a)).abs(), t, g, a, b));
+                    }
                 }
+            }
+        }
+        if std::env::var_os("ISOSTATE_LINE_SAY").is_some() && !say.is_empty() {
+            say.sort_by(|x, y| y.0.total_cmp(&x.0));
+            let n = say.len();
+            for &(_, t, g, a, b) in say.iter().take(8) {
+                let set = kept[order.iter().position(|&k| k == g).unwrap()].as_ref().map(|(s, _)| s.set_by[t]).unwrap_or(99);
+                eprintln!("pass {passes} of {n}: town {t} {} {:.4} -> {:.4} set_by {set} asked fixed {:.1} hand_in {:.1}", C.good_name[g], a, b, asks[t * G + g].fixed, hand_in[t * G + g]);
             }
         }
         // the hours at home each town's buyers asked of its hands at the home's price,
@@ -1397,38 +1430,27 @@ pub fn find(st: &State, C: &Content, P: &Params, hh: Households, start: Option<&
         // (where a good's hand-made inputs turn back the way they came, as when the hands'
         // making of one good dears the next and its alternative wins it back, they move
         // half way: the passes close on the point the hands' way and its rival cost the same)
-        for (k, x) in new_in.iter_mut().enumerate() {
+        // (an input that moved by less than `HOME_HELD` of itself is held where it was, so that
+        // the passes end; were it followed by a hair, a good whose cheap way it fills to the brim
+        // would flip between that way's cost and the next's for ever)
+        for (k, x) in new_in.iter().enumerate() {
             let d = *x - hand_in[k];
-            if d * hand_dir[k] < 0.0 {
-                *x = hand_in[k] + 0.5 * d;
+            if !(d.abs() > HOME_HELD * x.abs().max(hand_in[k].abs()).max(1e-9)) {
+                continue;
             }
+            hand_in[k] = if d * hand_dir[k] < 0.0 { hand_in[k] + 0.5 * d } else { *x };
             hand_dir[k] = d;
+            hand_in_at[k % G] = stamp + 1;
+            any = true;
         }
-        for k in 0..G {
-            let shift = (0..T).any(|t| {
-                let (a, b) = (hand_in[t * G + k], new_in[t * G + k]);
-                (a - b).abs() > SETTLED * a.max(b).max(1e-9)
-            });
-            if shift {
-                hand_in_at[k] = stamp + 1;
-                any = true;
-            }
-        }
-        if std::env::var_os("ISOSTATE_LINE_SAY").is_some() && (passes == 25 || passes == 26) {
-            let mut d: Vec<(f64, usize, usize)> = (0..T * G).map(|k| ((new_in[k] - hand_in[k]).abs() * p[k].max(0.0), k / G, k % G)).filter(|x| x.0 > 0.0).collect();
-            d.sort_by(|a, b| b.0.total_cmp(&a.0));
-            for &(v, t, k) in d.iter().take(5) {
-                eprintln!("  hand_in town {t} {} was {:.1} now {:.1} worth {:.2}", C.good_name[k], hand_in[t * G + k], new_in[t * G + k], v);
-            }
-        }
-        hand_in = new_in;
-        // A month at home's price takes a step only once the goods have nearly settled at the
-        // price it stands at (`HOME_STEP`): a secant on the logs of the price and of the hours
-        // asked over the hours there are, kept inside the bracket the last steps found.
+        // A month at home's price steps each pass by the log of the hours asked over the hours
+        // there are (the step that would clear them were the buyers' spending on them to stay
+        // put), and each time the hours turn from too many to too few, or back, its steps are
+        // halved: so it closes on its place, even where a way of another kind takes over from
+        // the hand at a price and the hours asked leap there.
         let mut home_moved = 0.0f64;
-        let settled_here = moved < HOME_STEP;
         for &t in &active {
-            if !(home[t] > 0.0) || !settled_here {
+            if !(home[t] > 0.0) {
                 continue;
             }
             let (x, floor, top) = (m::ln(omega[t]), m::ln(home_floor[t]), om_top[t]);
@@ -1438,62 +1460,15 @@ pub fn find(st: &State, C: &Content, P: &Params, hh: Households, start: Option<&
             if !(over || under) {
                 continue;
             }
-            if over {
-                om_lo[t] = x;
-            } else {
-                om_hi[t] = x;
+            let ly = if r > 0.0 { m::ln(r) } else { floor - x };
+            if om_sign[t] != 0.0 && ly * om_sign[t] < 0.0 {
+                om_step[t] *= 0.5;
             }
-            if om_hi[t] - om_lo[t] < 2.0 * SETTLED {
-                // the bracket has closed: at a hair over its price too little is asked, at a hair
-                // under too much (a works or a way brought undercuts the hand there). The line
-                // keeps the price over it, where the hours are enough; were the other prices to
-                // have moved past it since, it is opened again on the side the hours point to.
-                if over {
-                    om_hi[t] = f64::INFINITY;
-                } else {
-                    om_lo[t] = floor;
-                    continue;
-                }
-            }
-            let ly = if r > 0.0 { m::ln(r) } else { f64::NEG_INFINITY };
-            // the secant through the last step's point, else the hours taken to fall as the price rises
-            let slope = match om_last[t] {
-                Some((x0, y0)) if (x - x0).abs() > 1e-12 && ly.is_finite() && y0.is_finite() => (ly - y0) / (x - x0),
-                _ => -1.0,
-            };
-            let mut next = if slope < -1e-9 && ly.is_finite() { x - ly / slope } else if over { x + std::f64::consts::LN_2 } else { floor };
-            let (lo, hi) = (om_lo[t], om_hi[t]);
-            if !(next > lo && next < hi) {
-                next = if hi.is_finite() { 0.5 * (lo + hi) } else { x + (2.0 * std::f64::consts::LN_2).min(ly.max(std::f64::consts::LN_2)) };
-            }
-            let next = next.clamp(floor, top);
-            om_last[t] = Some((x, ly));
+            om_sign[t] = ly.signum();
+            let next = (x + om_step[t] * ly).clamp(floor, top);
             if (next - x).abs() > 0.0 {
                 home_moved = home_moved.max((next - x).abs());
                 omega[t] = m::exp(next);
-            }
-        }
-        if std::env::var_os("ISOSTATE_LINE_SAY").is_some() {
-            let worst = active.iter().copied().filter(|&t| home[t] > 0.0).max_by(|&a, &b| (home_asked[a] / home[a]).total_cmp(&(home_asked[b] / home[b])));
-            if let Some(t) = worst {
-                eprintln!("pass {passes} home town {t} has {:.1} asked {:.1} price/floor {:.3e} moved {:.2e}", home[t], home_asked[t], omega[t] / home_floor[t], home_moved);
-                if passes == 25 || passes == 26 {
-                    let mut by: Vec<(f64, usize, f64)> = Vec::new();
-                    for (j, k) in kept.iter().enumerate() {
-                        let g = order[j];
-                        let (Some((solved, ways)), Some(h)) = (k, hand_of(C, g)) else { continue };
-                        for (w, way) in ways.iter().enumerate() {
-                            if way.from == From::Hand && way.town == t && solved.gives[w] > 0.0 {
-                                by.push((solved.gives[w] * h.labor, g, solved.gives[w]));
-                            }
-                        }
-                    }
-                    by.sort_by(|a, b| b.0.total_cmp(&a.0));
-                    for &(hrs, g, q) in by.iter().take(6) {
-                        let a = asks[t * G + g];
-                        eprintln!("    {} hours {:.1} gives {:.1} fixed {:.1} stock {:.1} price {:.4}", C.good_name[g], hrs, q, a.fixed, a.stock, p[t * G + g]);
-                    }
-                }
             }
         }
         if home_moved > 0.0 {
@@ -1524,9 +1499,19 @@ pub fn find(st: &State, C: &Content, P: &Params, hh: Households, start: Option<&
             for (w, way) in ways.iter().enumerate() {
                 match way.from {
                     From::Works(f) => {
-                        let cap = way.cap;
-                        if cap > 0.0 && f < line.run.len() {
-                            line.run[f] = (solved.gives[w] / cap).clamp(0.0, 1.0);
+                        // the share of its capacity it aims at so that the hands that come
+                        // to it at the hiring's pace work up what the line gives it
+                        if let Some(r) = run_ix.get(f).and_then(|&i| runs.get(i)) {
+                            let (K, kf) = (st.f_K[f], P.labor_adjust_firm);
+                            let x = solved.gives[w] / (r.yld * r.fill);
+                            let u = if r.hours > 0.0 && r.fill > 0.0 && kf > 0.0 && K > 0.0 {
+                                (r.had + (x * r.hours * r.fill - r.had) / kf) / (K * r.hours * r.fill)
+                            } else {
+                                x / K
+                            };
+                            if f < line.run.len() && u.is_finite() {
+                                line.run[f] = u.clamp(0.0, 1.0);
+                            }
                         }
                     }
                     From::Hand => {
