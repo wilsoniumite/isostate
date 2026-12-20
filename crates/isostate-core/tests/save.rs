@@ -268,7 +268,7 @@ fn every_saves_head_says_its_land_and_its_rules() {
     g.year().unwrap();
     let head = save::head(&g, "", false, 0);
     let model = isostate_core::globeland::GlobeParams::game().model();
-    assert_eq!((head.planet, head.land_model, head.start.as_str()), (7, model, "settled"));
+    assert_eq!((head.planet, head.land_model, head.start.as_str()), (7, model, "half"));
     assert!(head.settings.plain(), "a piece of a globe is the land as it comes: the head says nothing of it but the land's model");
     // what the Load page asks of a head, without opening it: the planet the game stands on
     assert_eq!(save::head_params(&head).unwrap().land.globe, g.sim.params.land.globe);

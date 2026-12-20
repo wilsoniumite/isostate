@@ -551,7 +551,7 @@ pub fn globe_tip(p: &isostate_core::globeland::Place) -> crate::tips::Tip {
     let g = crate::words::glossary();
     let (ns, ew) = (if p.lat_deg < 0.0 { "S" } else { "N" }, if p.lon_deg < 0.0 { "W" } else { "E" });
     let at = format!("{:.0}\u{00b0} {ns}, {:.0}\u{00b0} {ew}", p.lat_deg.abs(), p.lon_deg.abs());
-    let says = format!("A piece of a planet of {} km radius, 168 km by 240 km. The edge of the region is the frontier.", p.radius_km.round());
+    let says = format!("A piece of a planet of {} km radius, {} km by {} km. The edge of the region is the frontier.", p.radius_km.round(), 2 * isostate_core::globeland::GLOBE_W, 2 * isostate_core::globeland::GLOBE_H);
     crate::tips::Tip::new("Region", crate::tips::TipBody { term: "Region".to_string(), value: Some(at), says: g.pieces(&says, Some("region")), ..default() })
 }
 

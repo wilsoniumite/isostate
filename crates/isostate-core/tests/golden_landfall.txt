@@ -11,9 +11,10 @@
 # them again on the merged tree with
 #   ISOSTATE_GOLDEN_WRITE="what moved them and why" cargo test -p isostate-core --test golden_game -- --nocapture
 # which writes the reason as the one line below (git keeps the earlier ones).
-# Taken: matter's hand rows read from sources (DEVLOG, 20 December 2026),
-# merged with main's supply watches and small works in houses
-1750-1775 economy  0xe3591352cd3b0e8e
-1750-1775 books    0xfa4fc3d57402740a
-1750-1775 news     0x05e0c3d2b015831e
-1750-1775 run.bin  0x0b57d26efdd9694c
+# Taken: the region twice the area (120 by 168 cells) and the game's start
+# half settled, on main with the hand rows from their sources (big-region, 20
+# December 2026)
+1750-1775 economy  0xcd41e33cee269d8b
+1750-1775 books    0x47801b31e207e302
+1750-1775 news     0xfe17864a61026799
+1750-1775 run.bin  0x3894ae9e55443ec7

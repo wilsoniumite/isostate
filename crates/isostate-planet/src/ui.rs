@@ -326,7 +326,7 @@ pub(crate) fn spawn(commands: &mut Commands, f: &Handle<Font>, cam: Entity, gues
     commands.spawn((card(Node { display: Display::None, width: Val::Px(360.0), ..at(Some(190.0), None, Some(16.0), None) }), RegionCard, on.clone())).with_children(|c| {
         c.spawn((text(f, "", 15.0, INK), RegionText));
         c.spawn((text(f, "", 15.0, INK), GroundsText, Node { margin: UiRect::top(Val::Px(4.0)), ..default() }));
-        // the host's starts, one chosen (a guest's: Settled, Landfall)
+        // the host's starts, one chosen (a guest's: Half settled, Settled, Landfall)
         if !starts.is_empty() {
             c.spawn(Node { column_gap: Val::Px(6.0), margin: UiRect::top(Val::Px(8.0)), flex_wrap: FlexWrap::Wrap, ..default() }).with_children(|r| {
                 for (i, name) in starts.iter().enumerate() {

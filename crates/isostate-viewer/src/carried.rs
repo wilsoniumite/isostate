@@ -25,7 +25,8 @@ use isostate_core::globeland::{self, GlobeParams};
 
 /// The planets a release carries, each as the land comes with no knob turned:
 /// planet 7, which a game is on when nobody says (`--seed`) and which the
-/// start page offers first. Each adds its region (10.3 MB) and its globe
+/// start page offers first. Each adds its region (about 20 MB since the region
+/// is twice the area, 20 December 2026; 10.3 MB before) and its globe
 /// (12.5 MB, already deflated) to the folder, and about a minute to the making
 /// of a version.
 pub const PLANETS: [u64; 1] = [7];

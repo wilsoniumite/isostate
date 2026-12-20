@@ -35,15 +35,51 @@ pub fn init_state(P: &Params, C: &Content) -> (State, Rngs) {
     if P.start.landfall {
         crate::landfall::settle(&mut world);
     }
-    let (mut st, pbar, wbar) = init_before_firms(P, C, world, &mut rng);
+    // half settled (docs/rules/landfall.md): the settled island's towns on the old country's half alone,
+    // each with the people it has on the settled island
+    let half = (P.start.half && !P.start.landfall).then(|| crate::landfall::halve(&mut world));
+    let people = crate::landfall::people(P) * half.as_ref().map_or(1.0, |h| h.1);
+    let (mut st, pbar, wbar) = init_with(P, C, world, &mut rng, people);
+    // the old country's land is taken from the first year: no free land there for the frontier's births
+    if let Some((old, _)) = &half {
+        if P.frontier.claimed {
+            st.frontier.claimed = old.iter().map(|&o| if o { P.frontier.full } else { 0.0 }).collect();
+        }
+    }
     seed_firms(&mut st, C, P, &mut rng, &pbar, &wbar);
     (st, rng)
+}
+
+/// How the start's people are shared among the towns of `world.town_sites`:
+/// each site's weight, the fertility within 12 cells of it.
+pub fn town_weights(world: &World) -> Vec<f64> {
+    let (W, N) = (world.W, world.W * world.H);
+    world
+        .town_sites
+        .iter()
+        .map(|&c| {
+            let (ty, tx) = ((c / W) as f64, (c % W) as f64);
+            let masked: Vec<f64> = (0..N)
+                .map(|i| {
+                    let near = m::hypot((i / W) as f64 - ty, (i % W) as f64 - tx) < 12.0;
+                    world.fertility[i] * if near { 1.0 } else { 0.0 }
+                })
+                .collect();
+            pairwise_sum(&masked)
+        })
+        .collect()
 }
 
 /// Everything in `init_state` between generating the world and `seed_firms`:
 /// towns, the first roads and the first land allocation. Returns the state and
 /// the prices and wages the first firms are planned with.
 pub fn init_before_firms(P: &Params, C: &Content, world: World, rng: &mut Rngs) -> (State, Mat, Vec<f64>) {
+    let people = crate::landfall::people(P);
+    init_with(P, C, world, rng, people)
+}
+
+/// `init_before_firms` with `people` shared among the towns.
+fn init_with(P: &Params, C: &Content, world: World, rng: &mut Rngs, people: f64) -> (State, Mat, Vec<f64>) {
     let (W, H) = (world.W, world.H);
     let (N, T, G, Fm) = (W * H, P.T_max, C.G, P.F_max);
     let mut st = State { N, T_max: T, ..State::default() };
@@ -62,24 +98,11 @@ pub fn init_before_firms(P: &Params, C: &Content, world: World, rng: &mut Rngs) 
         st.town_name.push(name);
         st.town_founded[k] = C.start_year - 1;
     }
-    let wts: Vec<f64> = world
-        .town_sites
-        .iter()
-        .map(|&c| {
-            let (ty, tx) = ((c / W) as f64, (c % W) as f64);
-            let masked: Vec<f64> = (0..N)
-                .map(|i| {
-                    let near = m::hypot((i / W) as f64 - ty, (i % W) as f64 - tx) < 12.0;
-                    world.fertility[i] * if near { 1.0 } else { 0.0 }
-                })
-                .collect();
-            pairwise_sum(&masked)
-        })
-        .collect();
+    let wts = town_weights(&world);
     let wsum = pairwise_sum(&wts);
     st.pop = vec![0.0; T];
     for (k, &w) in wts.iter().enumerate() {
-        st.pop[k] = crate::landfall::people(P) * w / wsum;
+        st.pop[k] = people * w / wsum;
     }
     // people (docs/rules/people.md): each town's people by single years of age, before the warm-up
     crate::ages::make(&mut st, P, C.start_year);

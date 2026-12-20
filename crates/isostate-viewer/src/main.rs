@@ -201,6 +201,10 @@ struct Args {
     /// the new game begins at landfall, one town in a corner (`--landfall`;
     /// docs/rules/landfall.md)
     landfall: bool,
+    /// the new game begins on the island settled whole, every first town and
+    /// no half left empty (`--settled`; docs/rules/landfall.md); neither this
+    /// nor `landfall` is the game's own start, half settled
+    settled: bool,
     /// Both starts use their own fixed rules.
     switches: isostate_core::save::Switches,
     /// the new game's island's settings, where asked for (`--island hills=1400,rain=600`;
@@ -300,6 +304,9 @@ again).
   --new                a new game, whatever is saved (with nothing else asked for, the planet's
                        session is gone on with)
   --seed N             which planet (7); a new game
+  --settled            a new game begun on the region settled whole: every first town and its
+                       farms, where the game's own start settles half the land and leaves the
+                       rest empty (docs/rules/landfall.md). A saved game says its start itself
   --landfall           a new game begun at landfall: one town of 5,000 settlers in a corner of
                        the region, its people answering to the free land, and settlers coming
                        by sea (docs/rules/landfall.md). A saved game says its start itself
@@ -308,8 +315,9 @@ again).
                        made from the planet's number, and the planet's knobs are its settings:
                        radius (km, 350), land (the share of the planet that is land, 0.3), rain,
                        wander and coal (times as much, 1) and the rest; then ore, stone, clay
-                       and woods (times as rich, 1), people (in 1750: 135000, or 5000 at
-                       landfall) and towns (the first towns of a settled start, 6). Each has
+                       and woods (times as rich, 1), people (in 1750: 270000 on the region
+                       settled whole, or 5000 at landfall) and towns (the first towns of a
+                       settled start, 12; the half-settled start keeps those on its half). Each has
                        a range (docs/rules/land.md, \"The island's settings\"). lat and lon
                        (degrees north and east, both or neither) put the region's middle on the
                        planet, moved onto land where it would fall in the sea; left out, the
@@ -579,6 +587,7 @@ fn parse(v: &[String]) -> Result<Args, String> {
         advance: 0,
         fresh: false,
         landfall: false,
+        settled: false,
         switches: isostate_core::save::Switches::default(),
         island: isostate_core::island::Island::default(),
         load: None,
@@ -686,6 +695,7 @@ fn parse(v: &[String]) -> Result<Args, String> {
             // (until 0.3.0 `--old-land` began a game on the first island and `--new-land` did nothing)
             "--old-land" | "--new-land" => return Err(format!("{opt} is no longer an option: {}", isostate_core::island::ONE_LAND)),
             "--landfall" => { a.landfall = true; a.new = true; a.fresh = true; }
+            "--settled" => { a.settled = true; a.new = true; a.fresh = true; }
             "--island" => { a.island = a.island.and(&isostate_core::island::Island::parse(&next(i)?)?); a.new = true; a.fresh = true; i += 1; }
             "--load" => { a.load = Some(named(opt, next(i)?, "the name of a saved game")?); i += 1; }
             "--save" => { a.save = Some(named(opt, next(i)?, "the name of a file to keep the game in")?); i += 1; }
@@ -812,15 +822,19 @@ fn parse(v: &[String]) -> Result<Args, String> {
     if let (true, Some(file)) = (a.landfall, &a.load) {
         return Err(format!("--landfall starts a new game, and --load goes on with one: a saved game opens as it was left, from the start it was begun with, so leave --landfall out to go on with {file}"));
     }
+    if let (true, Some(file)) = (a.settled, &a.load) {
+        return Err(format!("--settled starts a new game, and --load goes on with one: a saved game opens as it was left, from the start it was begun with, so leave --settled out to go on with {file}"));
+    }
+    if a.settled && a.landfall {
+        return Err("--settled and --landfall are two starts: a new game begins from one of them, or from neither, half settled".to_string());
+    }
     if let (false, Some(file)) = (a.island.plain(), &a.load) {
         return Err(format!("--island makes a new island, and --load goes on with one: a saved game opens as it was left, on the island it was made with, so leave --island out to go on with {file}"));
     }
     // the island's settings are tried on the start asked for now, before an island is made for a range no game can have
     if !a.island.plain() {
         let mut p = isostate_core::save::params(isostate_core::params::Rules::Game, a.seed);
-        if a.landfall {
-            isostate_core::landfall::landfall(&mut p);
-        }
+        isostate_core::landfall::set_start(&mut p, start_word(a.landfall, a.settled))?;
         a.island.check(&p).map_err(|why| format!("--island: {why}"))?;
     }
     // options that only mean something beside another say so, rather than being passed over in silence
@@ -881,6 +895,18 @@ fn nobody_at_it(a: &Args) -> bool {
 /// on with it. The Opening says the rest (`plain`, `keeping`): a plain start
 /// goes on with the planet's session (`saves::session`), and any other start
 /// makes the region anew and keeps it there.
+/// The start's word (`isostate_core::landfall::STARTS`) a new game is begun from: landfall,
+/// the island settled whole, or the game's own, half settled.
+pub fn start_word(landfall: bool, settled: bool) -> &'static str {
+    if landfall {
+        "landfall"
+    } else if settled {
+        "settled"
+    } else {
+        isostate_core::landfall::STARTS[0]
+    }
+}
+
 fn opening(a: &Args) -> live::Opening {
     // the standard shots are pictures too
     let pictures = !a.views.is_empty() || a.shot.is_some() || a.describe.is_some() || a.class_map || a.shots.is_some();
@@ -897,6 +923,7 @@ fn opening(a: &Args) -> live::Opening {
         unattended: pictures || a.script.is_some(),
         keep: a.keep,
         landfall: a.landfall,
+        settled: a.settled,
         switches: a.switches,
         island: a.island.clone(),
         // every new game runs to 2050 unless --to says otherwise (and --shots plays to 1900)
@@ -1676,7 +1703,7 @@ fn prepare(args: &Args, look: Option<Arc<Look>>) -> Result<Prepared, Stopped> {
             if !args.island.plain() {
                 switches += &format!(", {}", args.island.words());
             }
-            format!("Planet {}{}{switches}, {} by {} pixels", args.seed, if args.landfall { ", from landfall" } else { "" }, args.size.0, args.size.1)
+            format!("Planet {}{}{switches}, {} by {} pixels", args.seed, if args.landfall { ", from landfall" } else if args.settled { ", settled whole" } else { "" }, args.size.0, args.size.1)
         } else {
             format!("{}, {} by {} pixels", args.run, args.size.0, args.size.1)
         };
@@ -2134,6 +2161,7 @@ fn town_named(towns: &[replay::Town], words: &str) -> Option<usize> {
 struct Begun {
     seed: u64,
     landfall: bool,
+    settled: bool,
     switches: isostate_core::save::Switches,
     island: isostate_core::island::Island,
     to: Option<i64>,
@@ -2143,7 +2171,7 @@ struct Begun {
 /// cannot be read.
 fn begun(args: &Args, seed: u64) -> Option<Begun> {
     if args.new {
-        return Some(Begun { seed: args.seed, landfall: args.landfall, switches: args.switches, island: args.island.clone(), to: args.to });
+        return Some(Begun { seed: args.seed, landfall: args.landfall, settled: args.settled, switches: args.switches, island: args.island.clone(), to: args.to });
     }
     let path = match opening(args).keeping() {
         live::Keeping::Named(p) => p,
@@ -2156,12 +2184,12 @@ fn begun(args: &Args, seed: u64) -> Option<Begun> {
 
 impl Begun {
     fn from_head(h: &isostate_core::state_file::Head) -> Begun {
-        Begun { seed: h.planet, landfall: h.start == "landfall", switches: h.switches(), island: h.settings.clone(), to: Some(h.to) }
+        Begun { seed: h.planet, landfall: h.start == "landfall", settled: h.start == "settled", switches: h.switches(), island: h.settings.clone(), to: Some(h.to) }
     }
 
     /// In words: "from landfall, rain=600,lakes=0, played to 1950".
     fn words(&self) -> String {
-        let mut w = vec![if self.landfall { "from landfall".to_string() } else { "settled".to_string() }];
+        let mut w = vec![if self.landfall { "from landfall" } else if self.settled { "settled whole" } else { "half settled" }.to_string()];
         w.extend(saves::switch_words(self.switches).into_iter().map(String::from));
         w.push(if self.island.plain() { "the land as it comes".into() } else { self.island.words() });
         if let Some(to) = self.to {
@@ -2175,6 +2203,9 @@ impl Begun {
         let mut c = format!("--new --seed {}", self.seed);
         if self.landfall {
             c.push_str(" --landfall");
+        }
+        if self.settled {
+            c.push_str(" --settled");
         }
         if !self.island.plain() {
             c.push_str(&format!(" --island {}", self.island.words()));
@@ -4884,6 +4915,11 @@ mod tests {
             assert!(args(retired).is_err(), "{retired}");
         }
         assert!(args("--landfall").unwrap().switches.plain() && args("--new").unwrap().switches.plain());
+        // the island settled whole is begun by --settled (20 December 2026), never beside landfall
+        let s = args("--settled").unwrap();
+        assert!(s.settled && s.new && !s.landfall && start_word(s.landfall, s.settled) == "settled");
+        assert_eq!(start_word(false, false), "half");
+        assert!(args("--settled --landfall").err().unwrap().contains("two starts"));
         // the island's settings (isostate_core::island) make a new game, are tried on the start
         // asked for before an island is made, and are refused beside --load
         // (the land is a piece of a globe: rain and coal are the planet's knobs)
@@ -5035,7 +5071,7 @@ mod tests {
         // asking for the list
         assert_eq!(args("--help").err().unwrap(), "");
         // the list names every option the reader knows
-        for opt in ["--new", "--seed", "--landfall", "--load", "--save", "--keep", "--sandbox", "--to", "--advance", "--year", "--size", "--at", "--look", "--yaw", "--pitch", "--dist", "--no-tilt", "--season", "--pick", "--overlay", "--describe", "--probe", "--xray", "--bare", "--town", "--view", "--shot", "--wait", "--frames", "--time", "--fps", "--measure", "--relief", "--strip", "--pan", "--crop", "--ground-debug", "--class-map", "--script", "--shots", "--land-shots", "--shots-compare", "--shots-note", "--compare-shots", "--compare", "--lab", "--out", "--tilt", "--loupe", "--turn", "--census", "--places", "--version", "--help", "--start-page", "--page-shot", "--carry-planets"] {
+        for opt in ["--new", "--seed", "--landfall", "--settled", "--load", "--save", "--keep", "--sandbox", "--to", "--advance", "--year", "--size", "--at", "--look", "--yaw", "--pitch", "--dist", "--no-tilt", "--season", "--pick", "--overlay", "--describe", "--probe", "--xray", "--bare", "--town", "--view", "--shot", "--wait", "--frames", "--time", "--fps", "--measure", "--relief", "--strip", "--pan", "--crop", "--ground-debug", "--class-map", "--script", "--shots", "--land-shots", "--shots-compare", "--shots-note", "--compare-shots", "--compare", "--lab", "--out", "--tilt", "--loupe", "--turn", "--census", "--places", "--version", "--help", "--start-page", "--page-shot", "--carry-planets"] {
             assert!(USAGE.contains(opt), "the usage text leaves out {opt}");
         }
     }
@@ -5128,8 +5164,12 @@ mod tests {
         assert_eq!(begun(&a2, 39), Some(b));
         // an island as it comes says so
         let plain = begun(&args("--new --seed 7").unwrap(), 7).unwrap();
-        assert_eq!(plain.words(), "settled, the land as it comes");
+        assert_eq!(plain.words(), "half settled, the land as it comes");
         assert_eq!(plain.command(), "--new --seed 7");
+        // the island settled whole says so, and its command begins it again (20 December 2026)
+        let whole = begun(&args("--new --seed 7 --settled").unwrap(), 7).unwrap();
+        assert_eq!(whole.words(), "settled whole, the land as it comes");
+        assert_eq!(begun(&args(&whole.command()).unwrap(), 7), Some(whole));
     }
 
     /// A town found by its name: whole first, then its start, then a part of it, in any case.

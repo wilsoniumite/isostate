@@ -126,7 +126,7 @@ impl Default for LandParams {
 impl LandParams {
     /// The game's land: since stage 5c2 a piece of a globe
     /// (`globeland::GlobeParams::game`; docs/rules/land.md), laid
-    /// on a map of 84 by 120 cells, which `default_params` sets beside it.
+    /// on a map of `globeland::GLOBE_W` by `GLOBE_H` cells (120 by 168), which `default_params` sets beside it.
     pub fn game() -> LandParams {
         LandParams { globe: crate::globeland::GlobeParams::game(), wander: 0.0, ..LandParams::default() }
     }

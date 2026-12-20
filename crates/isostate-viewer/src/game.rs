@@ -107,7 +107,7 @@ pub struct Welcome;
 #[derive(Component)]
 struct ContinueButton;
 /// A new game; `true` begins it at landfall, one town in a corner
-/// (docs/rules/landfall.md), `false` on the settled island.
+/// (docs/rules/landfall.md), `false` from the game's own start, half settled.
 #[derive(Component)]
 struct NewGameButton(bool);
 /// The small print under them, which also says if a new game could not be started.

@@ -1692,15 +1692,32 @@ mod tests {
         let (mut P, C) = (default_params(), default_content());
         P.canals.enabled = false;
         let canal = crate::canals::way(&st, &C, &P);
-        // the first town and the third, both inland: on the planet with the lowland (since 14
-        // December 2026) the first and the second are joined by water already, more cheaply than
-        // any canal could join them (6.64 apart with the canal and without it), where the first
-        // and the third come from 34.9 apart to 6.53 with it
-        let path = a_line_to(&st, &railway, 2);
+        // the first town and the first other one that a canal brings nearer: some pairs are
+        // joined by water already, more cheaply than any canal could join them (on the planet
+        // with the lowland, since 14 December 2026, the first and the second; on the larger
+        // region and the half-settled start, since 20 December 2026, the first and the third)
         let act: Vec<usize> = (0..st.T_max).filter(|&t| st.town_active[t]).collect();
-        let (a, b) = (act[0], act[2]);
-        let need = materials(&canal, &st.world, &path, &path);
         let W = st.world.W;
+        let from = |g: &tr::Graph, a: usize, b: usize| tr::distances(g, &[(st.town_node[a], 0.0)])[st.town_node[b]];
+        let route = build_graph(&st.world, &vec![false; st.N], &railway.build);
+        let k = (1..act.len())
+            .find(|&k| {
+                let (na, nb) = (st.town_node[act[0]], st.town_node[act[k]]);
+                let path = tr::path_cells(&tr::dijkstra(&route, &[(na, 0.0)], Some(nb)).pred, na, nb);
+                if path.len() <= 3 {
+                    return false;
+                }
+                let mut s2 = st.clone();
+                let need = materials(&canal, &s2.world, &path, &path);
+                s2.projects.push(project(&canal, SERVES_TRUNK, act[0], act[k], path[path.len() - 1], act[0], path.clone(), path.clone(), need, 0.0, Vec::new(), 1800, 0.1, 1.0, W));
+                let mut Q = P.clone();
+                Q.canals.enabled = true;
+                from(&Net::new(&s2, &Q, &railway).g, act[0], act[k]) < from(&st.graph, act[0], act[k])
+            })
+            .expect("a town a canal brings nearer the first");
+        let path = a_line_to(&st, &railway, k);
+        let (a, b) = (act[0], act[k]);
+        let need = materials(&canal, &st.world, &path, &path);
         st.projects.push(project(&canal, SERVES_TRUNK, a, b, path[path.len() - 1], a, path.clone(), path.clone(), need, 0.0, Vec::new(), 1800, 0.1, 1.0, W));
         // switched off, the graph is the island's own
         let net = Net::new(&st, &P, &railway);
