@@ -171,7 +171,7 @@ const M_PROFIT: usize = 11;
 const M_DIV: usize = 12;
 
 /// Per town, `[town * KT + column]`. Money is the year's total.
-pub const TOWN_FIELDS: [&str; 29] = [
+pub const TOWN_FIELDS: [&str; 30] = [
     "pop",             // at the year's end
     "wage",            // mean of the twelve months
     "supply",          // hands for hire (carters, sinkers and canal navvies already taken out), mean
@@ -183,6 +183,7 @@ pub const TOWN_FIELDS: [&str; 29] = [
     "pay_works",
     "pay_land",
     "pay_projects",    // navvies on the railways and canals
+    "pay_hand",        // making at home for the market, less the goods the making took (line.rs)
     "cart_works",      // carting for works, in and out
     "cart_land",       // carting of the land's produce
     "cart_trade",      // carting of what the town sent to other towns
@@ -217,25 +218,26 @@ const T_HANDS_WORKS: usize = 6;
 const T_PAY_WORKS: usize = 7;
 const T_PAY_LAND: usize = 8;
 const T_PAY_PROJ: usize = 9;
-const T_CART_WORKS: usize = 10;
-const T_CART_LAND: usize = 11;
-const T_CART_TRADE: usize = 12;
-const T_DIV_WORKS: usize = 13;
-const T_DIV_MERCH: usize = 14;
-const T_FUND: usize = 15;
-const T_ISSUE: usize = 16;
-const T_RENT_LAND: usize = 17;
-const T_RENT_SITES: usize = 18;
-const T_RENT_TOWN: usize = 19;
-const T_SPEND_HH: usize = 20;
-const T_SPEND_LORDS: usize = 21;
-const T_INVEST: usize = 22;
-const T_PROJECTS: usize = 23;
-const T_MERCH_NET: usize = 24;
-const T_STOCK_VALUE: usize = 25;
-const T_CASH_HH: usize = 26;
-const T_CASH_LORDS: usize = 27;
-const T_CASH_MERCH: usize = 28;
+const T_PAY_HAND: usize = 10;
+const T_CART_WORKS: usize = 11;
+const T_CART_LAND: usize = 12;
+const T_CART_TRADE: usize = 13;
+const T_DIV_WORKS: usize = 14;
+const T_DIV_MERCH: usize = 15;
+const T_FUND: usize = 16;
+const T_ISSUE: usize = 17;
+const T_RENT_LAND: usize = 18;
+const T_RENT_SITES: usize = 19;
+const T_RENT_TOWN: usize = 20;
+const T_SPEND_HH: usize = 21;
+const T_SPEND_LORDS: usize = 22;
+const T_INVEST: usize = 23;
+const T_PROJECTS: usize = 24;
+const T_MERCH_NET: usize = 25;
+const T_STOCK_VALUE: usize = 26;
+const T_CASH_HH: usize = 27;
+const T_CASH_LORDS: usize = 28;
+const T_CASH_MERCH: usize = 29;
 /// The household kinds, `T_PAY_WORKS..=T_ISSUE`: less `div_merchants`, which
 /// is the owners', they add up to what the town's households received.
 const HH_KINDS: std::ops::RangeInclusive<usize> = T_PAY_WORKS..=T_ISSUE;
@@ -316,6 +318,10 @@ pub struct IslandYear {
     pub pay_land: f64,
     /// Navvies on the railways and canals.
     pub pay_projects: f64,
+    /// What the households earned making at home for the market, less the
+    /// goods their making took (line.rs). Left out of the run file while it is nothing.
+    #[serde(skip_serializing_if = "is_nothing")]
+    pub pay_hand: f64,
     /// Carters' pay: produce to market, works' materials and output, trade between towns.
     pub carting: f64,
     // ---- to the owners of works
@@ -645,6 +651,10 @@ pub struct Month<'a> {
     /// The month's ledger of buyers: what each line got, and what each market
     /// was asked and sold, and at what fill.
     pub ledger: &'a Ledger,
+    /// The line (line.rs): by town, what the hands at home were paid for their
+    /// making less what its goods cost them; and (T by G) the fuel they burnt.
+    pub hand_pay: &'a [f64],
+    pub hand_fuel: &'a Mat,
     // markets
     pub prod_TG: &'a Mat,
     pub exports: &'a Mat,
@@ -1063,6 +1073,24 @@ pub fn note_month(st: &mut State, C: &Content, P: &Params, m: &Month) {
         }
     }
 
+    // ---- the hands at home (line.rs): the goods their making took, and their pay
+    if let Some(got) = lg.got((Buyer::Hands, Trade::Day)) {
+        for t in 0..T {
+            for g in 0..G {
+                let x = got[(t, g)];
+                if x != 0.0 {
+                    let fuel = if m.hand_fuel.rows > t && m.hand_fuel.cols == G { m.hand_fuel[(t, g)].min(x) } else { 0.0 };
+                    let k = (t * G + g) * KG;
+                    a.goods[k + G_INPUTS] += x - fuel;
+                    a.goods[k + G_FUEL] += fuel;
+                }
+            }
+        }
+    }
+    for t in 0..T.min(m.hand_pay.len()) {
+        mk[t * kinds + hk(T_PAY_HAND)] += m.hand_pay[t];
+    }
+
     // ---- works being built: their orders for capacity, and then (tasks) the
     // plant of their machines, which is building as a works' capacity is
     for l in [(Buyer::WorksOrders, Trade::Plant), (Buyer::WorksTasks, Trade::Plant)].into_iter().filter_map(|k| lg.line(k)) {
@@ -1397,6 +1425,7 @@ pub fn close_year(st: &mut State, C: &Content, P: &Params, year: i64) {
         y.pay_works += r[T_PAY_WORKS];
         y.pay_land += r[T_PAY_LAND];
         y.pay_projects += r[T_PAY_PROJ];
+        y.pay_hand += r[T_PAY_HAND];
         y.carting += r[T_CART_WORKS] + r[T_CART_LAND] + r[T_CART_TRADE];
         y.div_households += r[T_DIV_WORKS];
         y.merchants_div += r[T_DIV_MERCH];
@@ -1435,7 +1464,7 @@ pub fn close_year(st: &mut State, C: &Content, P: &Params, year: i64) {
     // ---- the headlines
     let rents = y.rent_farm + y.rent_pits + y.rent_sites + y.rent_town;
     let merchants = y.merchants_div + y.merchants_kept;
-    y.wage_bill = y.pay_works + y.pay_land + y.pay_projects + y.carting;
+    y.wage_bill = y.pay_works + y.pay_land + y.pay_projects + y.pay_hand + y.carting;
     y.spending = y.spend_households + y.spend_landlords + y.rent_town + y.invest + y.projects;
     // state: the teachers are paid for work, and the treasury bought their work
     if y.pay_state != 0.0 {

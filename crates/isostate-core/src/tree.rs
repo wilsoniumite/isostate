@@ -921,6 +921,9 @@ pub fn content(P: &Params, C: Content) -> Result<Content, String> {
             laid.tasks = crate::tasks::table_from(&laid, tasks)?;
         }
         crate::goods_groups::lay_matter(&mut laid)?;
+        // the hand's ways (docs/designs/supply.md, piece 2): what matter says a
+        // person makes at home with hand tools and a hearth
+        crate::line::lay_hands(&mut laid, include_str!("../../../data/matter/by_hand.toml"))?;
     }
     files(P, laid)
 }

@@ -146,9 +146,10 @@ struct Town {
     /// The price of heat on a site (the fuels' mix at their delivered
     /// prices there), the same for every method that burns.
     hunit: HashMap<usize, f64>,
-    /// Each good's price as a plan reads what it buys and sells, on its path
-    /// (`plans::path`; the year's mean where there is none).
+    /// Each good's price and the hands' wage as a plan reads what it buys:
+    /// the month's, as the month's line costs a run (docs/rules/prices.md).
     flow: Vec<f64>,
+    wage: f64,
 }
 
 impl Town {
@@ -156,8 +157,9 @@ impl Town {
         let cells = firms::standable_cells(st, i);
         let rent_low = cells.iter().map(|&c| st.land_rent_only[c]).fold(f64::INFINITY, f64::min);
         let near_ok = cells.iter().all(|&c| st.dcatch[c] >= 0.0);
-        let flow = crate::plans::path_row(st, P, i, pbar);
-        Town { i, cells, drawn: None, pin_low: vec![f64::NAN; C.G], rent_low, near_ok, cheapest: BTreeMap::new(), hunit: HashMap::new(), flow }
+        let _ = (P, pbar);
+        let flow = st.price.row(i).to_vec();
+        Town { i, cells, drawn: None, pin_low: vec![f64::NAN; C.G], rent_low, near_ok, cheapest: BTreeMap::new(), hunit: HashMap::new(), flow, wage: st.wage[i] }
     }
 
     /// Whether any works of method m stands near any site (its weights are
@@ -222,7 +224,7 @@ fn counted_methods(st: &State, C: &Content, year: i64) -> Vec<bool> {
 /// Every town's proposals in `year`, as `firms::proposals_full` makes them,
 /// and drawing the same numbers from `rng`.
 #[allow(clippy::too_many_arguments)]
-pub(crate) fn proposals(st: &State, C: &Content, P: &Params, rng: &mut Rng, year: i64, pbar: &Mat, wbar: &[f64], due: &dyn Fn(usize) -> bool, n_tm: &Mat) -> Vec<Proposal> {
+pub(crate) fn proposals(st: &State, C: &Content, P: &Params, rng: &mut Rng, year: i64, pbar: &Mat, wbar: &[f64], due: &dyn Fn(usize) -> bool) -> Vec<Proposal> {
     let check = checking();
     let care = crate::care::method(C);
     let counted = counted_methods(st, C, year);
@@ -233,7 +235,6 @@ pub(crate) fn proposals(st: &State, C: &Content, P: &Params, rng: &mut Rng, year
         if !st.town_active[i] || !due(i) {
             continue;
         }
-        let cap_n = 2.0 + st.pop[i] / 40000.0;
         let mut town: Option<Town> = None;
         for m in 0..C.M {
             if !(st.know[(i, m)] > 0.02) {
@@ -262,8 +263,8 @@ pub(crate) fn proposals(st: &State, C: &Content, P: &Params, rng: &mut Rng, year
             };
             let row = rows[m].get_or_insert_with(|| Row::new(C, m));
             let K = works::entry_K(st, C, P, i, m);
-            let need = crate::plans::hurdle(P, crate::plans::SITE_USE, if n_tm[(i, m)] < cap_n { 1.0 } else { 3.0 });
-            let bounded = !could_pay(st, C, P, town, row, care, m, K, need, most, pbar, wbar);
+            let need = crate::plans::hurdle(P);
+            let bounded = !could_pay(st, C, P, town, row, care, m, K, need, most, pbar);
             if bounded && !check {
                 n.bounded += 1;
                 continue;
@@ -336,7 +337,7 @@ pub(crate) fn proposals(st: &State, C: &Content, P: &Params, rng: &mut Rng, year
 /// site, falls short (by more than rounding could explain). `most` is the
 /// most works of method m near any site (`same_counts`).
 #[allow(clippy::too_many_arguments)]
-fn could_pay(st: &State, C: &Content, P: &Params, town: &mut Town, row: &Row, care: Option<usize>, m: usize, K: f64, need: f64, most: f64, pbar: &Mat, wbar: &[f64]) -> bool {
+fn could_pay(st: &State, C: &Content, P: &Params, town: &mut Town, row: &Row, care: Option<usize>, m: usize, K: f64, need: f64, most: f64, pbar: &Mat) -> bool {
     let i = town.i;
     let scale = crate::city::scale(st, i);
     // where the bound's reasoning does not hold, the method is weighed in full
@@ -349,7 +350,7 @@ fn could_pay(st: &State, C: &Content, P: &Params, town: &mut Town, row: &Row, ca
         || !(P.works.walk >= 0.0)
         || !(st.method_A[m] > 0.0)
         || scale.is_some_and(|s| !(s > 0.0))
-        || !(wbar[i] >= 0.0)
+        || !(town.wage >= 0.0)
         || !(crate::carriage::freight_at(st, P, i) >= 0.0)
     {
         return true;
@@ -381,18 +382,29 @@ fn could_pay(st: &State, C: &Content, P: &Params, town: &mut Town, row: &Row, ca
             hunit = hunit.min(town.pin_low(st, g) / C.heat[g]);
         }
     }
-    let rev = revenue(&C.method_outputs[m], |g| town.flow[g]);
+    // the most its good could fetch: where the line prices it, the most the
+    // price its works would leave could be (`line::Line::most`), and it sells
+    // no more than it makes; else the town's price, as `firms::site_return` reads it
+    let outs = &C.method_outputs[m];
+    let top = |g: usize| match outs[..] {
+        [(o, _)] if o == g => st.line.most(i, g, &st.line.orders_at(i, g)).unwrap_or(town.flow[g]),
+        _ => town.flow[g],
+    };
+    if outs.iter().any(|&(g, _)| !(top(g) >= town.flow[g]) && top(g).is_finite()) {
+        return true;
+    }
+    let rev = revenue(outs, top);
     let pout = rev - works::entry_spread(P, rev);
-    let costs = inputs + h * hunit + l * wbar[i];
-    let margin = pout - inputs - h * hunit - l * wbar[i];
+    let costs = inputs + h * hunit + l * town.wage;
+    let margin = pout - inputs - h * hunit - l * town.wage;
     let foot = works::land_take(C, P, m, K);
     if !(foot >= 0.0) {
         return true;
     }
     let rent = 0.01f64.max(1.25 * town.rent_low * foot);
     let cap = K * row.caps.iter().fold(0.0, |s, &(g, v)| s + v * pbar[(i, g)]);
-    let best = firms::site_roi(K, margin, rent, cap);
-    let slack = 1e-9 * 12.0 * (K * 0.85 * (pout.abs() + costs) + rent) / cap.max(1e-9) + 1e-12;
+    let best = firms::site_roi(K, 1.0, margin.max(0.0), rent, cap);
+    let slack = 1e-9 * 12.0 * (K * (pout.abs() + costs) + rent) / cap.max(1e-9) + 1e-12;
     !(best + slack < need)
 }
 
@@ -438,8 +450,7 @@ fn rois(st: &State, C: &Content, P: &Params, town: &mut Town, row: &Row, care: O
     let heat_f: Vec<f64> = fuels.iter().map(|&g| C.heat[g]).collect();
     let mut share = vec![0.0; fuels.len()];
     let mut fp = vec![0.0; fuels.len()];
-    let outs = &C.method_outputs[m];
-    let spread = works::entry_spread(P, revenue(outs, |g| flow[g]));
+    let wage = town.wage;
     let foot = works::land_take(C, P, m, K);
     let cap_cost = K * row.caps.iter().fold(0.0, |s, &(g, v)| s + v * pbar[(i, g)]);
     let pin = |g: usize, c: usize| (flow[g] + st.delta[(g, c)]).max(0.25 * flow[g]);
@@ -457,19 +468,15 @@ fn rois(st: &State, C: &Content, P: &Params, town: &mut Town, row: &Row, care: O
                     heat_mix(&fp, &heat_f, P.heat_theta, &mut share)
                 })
             };
-            let mut pout = revenue(outs, |g| flow[g] - crate::carriage::freight_at(st, P, i) * C.weight[g] * st.dcatch[c]);
-            if spread != 0.0 {
-                pout -= spread;
-            }
             let mut in_cost = 0.0;
             for &(g, v) in &row.inputs {
                 in_cost += v * f[j] * pin(g, c);
             }
             let heat_cost = h[j] * hunit;
-            let labor_cost = l[j] * wbar[i];
-            let margin = pout - in_cost - heat_cost - labor_cost;
+            let labor_cost = l[j] * wage;
             let rent_bid = 0.01f64.max(1.25 * st.land_rent_only[c] * foot);
-            firms::site_roi(K, margin, rent_bid, cap_cost)
+            let cart = |g: usize| crate::carriage::freight_at(st, P, i) * C.weight[g] * st.dcatch[c];
+            firms::site_return(st, C, P, i, m, K, in_cost + heat_cost + labor_cost, &cart, rent_bid, cap_cost, &|g| flow[g]).0
         })
         .collect()
 }
@@ -503,10 +510,10 @@ fn check_stream(full: &Rng, sparse: &Rng, year: i64) {
 /// random stream, then the sparse one on the stream itself; the run stops
 /// where their proposals or the streams differ.
 #[allow(clippy::too_many_arguments)]
-pub(crate) fn checked(st: &State, C: &Content, P: &Params, rng: &mut Rng, year: i64, pbar: &Mat, wbar: &[f64], due: &dyn Fn(usize) -> bool, n_tm: &Mat) -> Vec<Proposal> {
+pub(crate) fn checked(st: &State, C: &Content, P: &Params, rng: &mut Rng, year: i64, pbar: &Mat, wbar: &[f64], due: &dyn Fn(usize) -> bool) -> Vec<Proposal> {
     let mut copy = rng.clone();
-    let full = firms::proposals_full(st, C, P, &mut copy, pbar, wbar, due, n_tm);
-    let sparse = proposals(st, C, P, rng, year, pbar, wbar, due, n_tm);
+    let full = firms::proposals_full(st, C, P, &mut copy, pbar, wbar, due);
+    let sparse = proposals(st, C, P, rng, year, pbar, wbar, due);
     check_stream(&copy, rng, year);
     assert_eq!(full.len(), sparse.len(), "entry's sparse weighing made {} proposals where the full one made {}", sparse.len(), full.len());
     for (a, b) in full.iter().zip(&sparse) {

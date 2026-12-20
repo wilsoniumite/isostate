@@ -253,6 +253,10 @@ pub struct Content {
     /// or not; `goods_groups::Key::of` keeps what it has. No rule reads them.
     pub goods_sections: Vec<crate::goods_groups::SectionLine>,
     pub goods_groups: Vec<crate::goods_groups::GroupLine>,
+    /// THE HAND (docs/designs/supply.md, piece 2): each good's way of being
+    /// made at home by hand, where matter writes one (`data/matter/by_hand.toml`,
+    /// laid by `line::lay_hands` with the matter world); empty without it.
+    pub hand: Vec<Option<crate::line::Hand>>,
 }
 
 /// What a method or a sector gives in one run: each good and its yield, the
@@ -921,6 +925,7 @@ pub(crate) fn content_from_raw(raw: &RawContent) -> Result<Content, String> {
         news_crossings: raw.news.crossing.iter().map(|c| (c.group.clone(), c.member.clone(), c.title.clone(), c.text.clone())).collect(),
         goods_sections: raw.goods_section.clone(),
         goods_groups: raw.goods_group.clone(),
+        hand: Vec::new(),
     };
     for s in sectors {
         c.sector_good.push(good(&s.good)?);

@@ -153,19 +153,7 @@ pub struct Reckoning {
     pub from: Vec<u32>,
     /// The last year whole.
     pub last: Option<Year>,
-    /// The spells of the gaps (`SPELL`): for each town and good, `[T][G]`, the
-    /// first year of the spell open there, or -1.
-    pub open: Vec<i64>,
-    /// The years of every spell closed, in the order they closed.
-    pub closed: Vec<i64>,
-    /// The speed a gap closes at in the region, a year: one over the median
-    /// spell so far (`median_spell`), nought while none has been seen.
-    pub speed: f64,
 }
-
-/// A spell is the years a town's market price of a good stands above this
-/// many times its reckoned price (the report's measure since 19 December 2026).
-pub const SPELL: f64 = 2.0;
 
 impl Reckoning {
     /// Years kept.
@@ -220,58 +208,7 @@ pub fn close_year(st: &mut State, C: &Content, P: &Params, year: i64) {
         }
     }
     rk.from.extend_from_slice(&y.from);
-    // the spells: one opens where the market stands above `SPELL` times the
-    // reckoned price, and closes the first year it does not, or its town goes
-    if rk.open.len() != T * G {
-        rk.open = vec![-1; T * G];
-    }
-    for t in 0..T {
-        let active = st.town_active.get(t).copied().unwrap_or(false);
-        for g in 0..G {
-            let k = t * G + g;
-            let over = active && y.gap(G, t, g).is_some_and(|gap| gap > SPELL - 1.0);
-            if over && rk.open[k] < 0 {
-                rk.open[k] = year;
-            } else if !over && rk.open[k] >= 0 {
-                rk.closed.push(year - rk.open[k]);
-                rk.open[k] = -1;
-            }
-        }
-    }
-    rk.speed = median_spell(&rk.closed, rk.open.iter().filter(|&&f| f >= 0).map(|&f| year + 1 - f)).map_or(0.0, |m| 1.0 / m);
     rk.last = Some(y);
-}
-
-/// The median of the spells' years, the closed ones and the open ones counted
-/// to the year after the last (which are known only to last at least that
-/// long), by the product-limit (Kaplan and Meier's): the first length at which
-/// half the spells have closed. Where fewer than half have closed by the
-/// longest seen, that length. None where there are none.
-pub fn median_spell(closed: &[i64], open: impl Iterator<Item = i64>) -> Option<f64> {
-    // (length, closed) sorted by length, the closed first at a tie
-    let mut all: Vec<(i64, bool)> = closed.iter().map(|&n| (n, true)).chain(open.map(|n| (n, false))).collect();
-    if all.is_empty() {
-        return None;
-    }
-    all.sort_by(|a, b| a.0.cmp(&b.0).then(b.1.cmp(&a.1)));
-    let mut left = all.len() as f64;
-    let mut surviving = 1.0;
-    let mut i = 0;
-    while i < all.len() {
-        let n = all[i].0;
-        let (mut ended, mut here) = (0.0, 0.0);
-        while i < all.len() && all[i].0 == n {
-            ended += all[i].1 as u8 as f64;
-            here += 1.0;
-            i += 1;
-        }
-        surviving *= 1.0 - ended / left;
-        left -= here;
-        if surviving <= 0.5 {
-            return Some(n.max(1) as f64);
-        }
-    }
-    Some(all[all.len() - 1].0.max(1) as f64)
 }
 
 /// The goods a works in each town could make (a method the town knows makes
@@ -683,5 +620,5 @@ pub fn from_words(st: &State, C: &Content, code: u32) -> String {
 }
 
 // kept in a saved game (state_file.rs)
-crate::state_file::keep!(Reckoning { on, towns, goods, first, prices, shares, from, last, open, closed, speed });
+crate::state_file::keep!(Reckoning { on, towns, goods, first, prices, shares, from, last });
 crate::state_file::keep!(Year { year, price, parts, presence, from, market, passes });

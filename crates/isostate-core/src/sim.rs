@@ -587,7 +587,7 @@ pub fn yearly(st: &mut State, C: &Content, P: &Params, rng: &mut Rngs, year: i64
     // at the year's end, as ever.
     let by_month = !warm;
     let closed = if by_month {
-        crate::works::year_room(st, C, P);
+        crate::works::year_ground(st, C, P);
         st.bm.closed.clone()
     } else {
         st.new_firms_year.clear();

@@ -1,49 +1,17 @@
-//! Works bid for labour. Sellers choose routes from the prices the post
-//! brought them. Buyers decide how much they can sell.
+//! Sellers choose routes from the prices the post brought them, and buyers
+//! decide how much they can take: the merchants who send what the land gives
+//! (a made good goes where the month's line carried it, line.rs).
 
 use crate::mat::Mat;
 use crate::params::Params;
-use isostate_globe::m;
 
-/// Merchants divide exportable stock by the marginal return to each route,
-/// and works bid for labour with a falling marginal return to operating
-/// capacity: the numbers each leans on.
+/// Merchants divide exportable stock by the marginal return to each route:
+/// the numbers they lean on.
 pub(crate) fn check(p: &Params) -> Result<(), &'static str> {
     if !(0.0..=1.0).contains(&p.trade_cap) || !p.trade_k.is_finite() || p.trade_k < 0.0 {
         return Err("the merchants need trade_cap between zero and one and nonnegative trade_k");
     }
-    if !p.util_band.is_finite() || p.util_band <= 0.0 || !p.util_target_margin.is_finite() || p.util_target_margin >= 1.0 {
-        return Err("the works need a positive util_band and util_target_margin below one");
-    }
     Ok(())
-}
-
-/// Fraction to operate and derivative with respect to the log wage.
-/// At the target margin the plant runs at half capacity. Matching the
-/// old slope there fixes the elasticity, leaving the tails different.
-pub(crate) fn plant(p: &Params, revenue: f64, materials: f64, labour: f64, wage: f64) -> (f64, f64) {
-    let value = revenue * (1.0 - p.util_target_margin);
-    if value <= 0.0 {
-        return (0.0, 0.0);
-    }
-    let cost = materials + labour * wage;
-    if cost <= 0.0 {
-        return (1.0, 0.0);
-    }
-    let e = (1.0 - p.util_target_margin) / (4.0 * p.util_band);
-    let r = if e == 1.0 {
-        value / cost
-    } else if value == 1.0 {
-        m::powf(cost, -e)
-    } else {
-        m::powf(value / cost, e)
-    };
-    let q = r - 0.5;
-    if q <= 0.0 || q >= 1.0 {
-        (q.clamp(0.0, 1.0), 0.0)
-    } else {
-        (q, -r * e * labour * wage / cost)
-    }
 }
 
 struct Route {
@@ -177,8 +145,8 @@ mod tests {
         let p = default_params();
         assert_eq!(Params::from_json_str(&serde_json::to_string(&p).unwrap()).unwrap(), p);
         let mut both = p;
-        both.util_band = 0.0;
-        assert!(both.check().unwrap_err().contains("util_band"));
+        both.trade_cap = 2.0;
+        assert!(both.check().unwrap_err().contains("trade_cap"));
     }
 
     #[test]
@@ -204,20 +172,6 @@ mod tests {
         near(x[5 * c.G + s], 1.);
         near(x[2 * c.G + g], 1.);
         near(x[c.G + g], 0.);
-    }
-
-    #[test]
-    fn matched_wage_bid_has_the_right_slope_and_bounds() {
-        let p = default_params();
-        let bid = |w| plant(&p, 1.0, 0.37, 0.6, w);
-        let (q, slope) = bid(1.0);
-        near(q, 0.5);
-        near(slope, -0.6 / (4.0 * p.util_band));
-        near(slope, (bid(1.000001).0 - bid(0.999999).0) / 2e-6);
-        assert_eq!(bid(0.01), (1.0, 0.0));
-        assert_eq!(bid(100.0), (0.0, 0.0));
-        assert_eq!(plant(&p, -1.0, 0.0, 0.0, 1.0), (0.0, 0.0));
-        assert_eq!(plant(&p, 1.0, 0.0, 0.0, 1.0), (1.0, 0.0));
     }
 
     #[test]

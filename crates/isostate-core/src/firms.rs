@@ -164,11 +164,57 @@ pub struct SiteEval {
     /// tasks (docs/rules/tasks.md): the plant of the machines a unit of
     /// capacity takes at the town's target, at the town's prices (in `cap_cost`).
     pub machines: f64,
+    /// The line (docs/rules/prices.md, "A plan reads the price it leaves"):
+    /// on each site, what a unit of its good would cost at the town's market
+    /// (NaN for a good the line does not price), the price its works would
+    /// leave there, and the share of its capacity it would sell.
+    pub cost: Vec<f64>,
+    pub price: Vec<f64>,
+    pub used: Vec<f64>,
+}
+
+/// What a plan of method m in town i, of capacity K, earns on a site, as the
+/// month's line reads it (docs/rules/prices.md, "A plan reads the price it
+/// leaves"). `run` is a run's inputs, heat and hands at the site, `cart` the
+/// carting of a unit of each output to market (`carts`), `rent` the site's
+/// rent a month and `cap_cost` its plant; `price` the town's prices.
+/// Returns its return a year, a run's margin, a run's revenue, and a unit's
+/// cost at the market, the price it leaves and the share it sells (the last
+/// three as `SiteEval` keeps them). Where the line prices its good, the plan
+/// adds its works to the town's line and reads what it would sell there and
+/// at what price; a good the line does not price (the land's, until its
+/// season) it sells whole at the town's price.
+#[allow(clippy::too_many_arguments)]
+pub fn site_return(st: &State, C: &Content, P: &Params, i: usize, m: usize, K: f64, run: f64, cart: &dyn Fn(usize) -> f64, rent: f64, cap_cost: f64, price: &dyn Fn(usize) -> f64) -> (f64, f64, f64, f64, f64, f64) {
+    let outs = &C.method_outputs[m];
+    let spread = P.merchant_spread;
+    if let [(g, yld)] = outs[..] {
+        if yld > 0.0 && K > 0.0 {
+            let cost = (run / yld + cart(g)) / (1.0 - spread);
+            let orders = st.line.orders_at(i, g);
+            if let Some(left) = st.line.left(i, g, cost, K * yld, &orders) {
+                let used = (left.sold / (K * yld)).clamp(0.0, 1.0);
+                let pout = yld * (left.price * (1.0 - spread) - cart(g));
+                let margin = pout - run;
+                return (site_roi(K, used, margin, rent, cap_cost), margin, pout, cost, left.price, used);
+            }
+        }
+    }
+    // (joint, docs/rules/joint.md: at the merchants' take of each, as the town's land has it)
+    let rev = crate::joint::revenue(st, outs, i, |g| price(g) - cart(g));
+    let pout = rev - works::entry_spread(P, crate::joint::revenue(st, outs, i, price));
+    let margin = pout - run;
+    (site_roi(K, 1.0, margin, rent, cap_cost), margin, pout, f64::NAN, f64::NAN, 1.0)
 }
 
 /// Return ROI and the accounting behind it for method m on candidate cells.
+///
+/// The line (docs/rules/prices.md): what a works buys is read at the month's
+/// prices delivered to each site, and its hands at the month's wage, as the
+/// month's line costs a works' run; what it sells at the price it would leave
+/// (`site_return`). Its plant at `pbar`.
 #[allow(clippy::too_many_arguments)]
-pub fn evaluate_sites(st: &State, C: &Content, P: &Params, i: usize, m: usize, cells: &[usize], K: f64, pbar: &Mat, wbar: &[f64]) -> SiteEval {
+pub fn evaluate_sites(st: &State, C: &Content, P: &Params, i: usize, m: usize, cells: &[usize], K: f64, pbar: &Mat, _wbar: &[f64]) -> SiteEval {
     let G = C.G;
     let A = st.method_A[m];
     let k = st.know[(i, m)];
@@ -196,9 +242,9 @@ pub fn evaluate_sites(st: &State, C: &Content, P: &Params, i: usize, m: usize, c
             }
         }
     }
-    // reckoning, piece 2: what it buys and sells is read on the price's path,
-    // what its plant costs at the market's today
-    let flow = crate::plans::path_row(st, P, i, pbar);
+    // the month's prices and wage, as the line costs a run
+    let flow = st.price.row(i);
+    let wage = st.wage[i];
     let mut pin = Mat::zeros(n, G);
     for (j, &c) in cells.iter().enumerate() {
         for g in 0..G {
@@ -214,33 +260,30 @@ pub fn evaluate_sites(st: &State, C: &Content, P: &Params, i: usize, m: usize, c
             heat_mix(&fp, &heat_f, P.heat_theta, &mut share)
         })
         .collect();
-    // a run's revenue on each cell: each output's price less its carriage to market
-    let outs = &C.method_outputs[m];
-    // (joint, docs/rules/joint.md: at the merchants' take of each, as the town's land has it)
-    let mut pout: Vec<f64> = cells.iter().map(|&c| crate::joint::revenue(st, outs, i, |g| flow[g] - crate::carriage::freight_at(st, P, i) * C.weight[g] * st.dcatch[c])).collect();
-    // works: the merchant's spread comes off the revenue at the price, as it will off the works'
-    let spread = works::entry_spread(P, crate::joint::revenue(st, outs, i, |g| flow[g]));
-    if spread != 0.0 {
-        pout.iter_mut().for_each(|p| *p -= spread);
-    }
     let in_cost: Vec<f64> = (0..n).map(|j| C.sum_goods(|g| a[(j, g)] * pin[(j, g)])).collect();
     let heat_cost: Vec<f64> = (0..n).map(|j| h[j] * hunit[j]).collect();
-    let labor_cost: Vec<f64> = (0..n).map(|j| l[j] * wbar[i]).collect();
-    let margin: Vec<f64> = (0..n).map(|j| pout[j] - in_cost[j] - heat_cost[j] - labor_cost[j]).collect();
+    let labor_cost: Vec<f64> = (0..n).map(|j| l[j] * wage).collect();
     let foot = works::land_take(C, P, m, K);
     let rent_bid: Vec<f64> = cells.iter().map(|&c| 0.01f64.max(1.25 * st.land_rent_only[c] * foot)).collect();
     let mut cap_cost = K * C.sum_goods(|g| C.m_cap[(m, g)] * pbar[(i, g)]);
     if machines > 0.0 {
         cap_cost += K * machines;
     }
-    let roi: Vec<f64> = (0..n).map(|j| site_roi(K, margin[j], rent_bid[j], cap_cost)).collect();
-    SiteEval { roi, margin, pout, pin, a, h, hunit, l, rent_bid, cap_cost, agglo, in_cost, heat_cost, labor_cost, machines }
+    let mut ev = SiteEval { roi: vec![0.0; n], margin: vec![0.0; n], pout: vec![0.0; n], cost: vec![0.0; n], price: vec![0.0; n], used: vec![0.0; n], ..SiteEval::default() };
+    for (j, &c) in cells.iter().enumerate() {
+        let cart = |g: usize| crate::carriage::freight_at(st, P, i) * C.weight[g] * st.dcatch[c];
+        let run = in_cost[j] + heat_cost[j] + labor_cost[j];
+        let (roi, margin, pout, cost, price, used) = site_return(st, C, P, i, m, K, run, &cart, rent_bid[j], cap_cost, &|g| flow[g]);
+        (ev.roi[j], ev.margin[j], ev.pout[j], ev.cost[j], ev.price[j], ev.used[j]) = (roi, margin, pout, cost, price, used);
+    }
+    SiteEval { pin, a, h, hunit, l, rent_bid, cap_cost, agglo, in_cost, heat_cost, labor_cost, machines, ..ev }
 }
 
-/// The yearly return entry expects from a site: twelve months of output at 85 per
-/// cent of capacity times the unit margin, less the rent bid, over the capacity's cost.
-pub fn site_roi(K: f64, margin: f64, rent_bid: f64, cap_cost: f64) -> f64 {
-    12.0 * (K * crate::plans::SITE_USE * margin - rent_bid) / cap_cost.max(1e-9)
+/// The yearly return entry expects from a site: twelve months of output at
+/// the share `used` of capacity it would sell (`site_return`) times the unit
+/// margin, less the rent bid, over the capacity's cost.
+pub fn site_roi(K: f64, used: f64, margin: f64, rent_bid: f64, cap_cost: f64) -> f64 {
+    12.0 * (K * used * margin - rent_bid) / cap_cost.max(1e-9)
 }
 
 /// A cell a new works may stand on: not nine tenths built over, and neither
@@ -563,38 +606,39 @@ pub fn entry_month(st: &mut State, C: &Content, P: &Params, rng: &mut Rng, year:
 /// their return, drawing on its pool.
 #[allow(clippy::too_many_arguments)]
 fn entry_where(st: &mut State, C: &Content, P: &Params, rng: &mut Rng, year: i64, pbar: &Mat, wbar: &[f64], max_new: Option<usize>, due: &dyn Fn(usize) -> bool) -> usize {
-    let mut n_tm = Mat::zeros(st.T_max, C.M);
-    for f in 0..st.F_count {
-        if st.f_alive[f] {
-            n_tm[(st.f_town[f], st.method(f))] += st.shops(f); // works (L): a counted record, its shops
-        }
-    }
     // the sparse weighing (src/entry.rs), which proposes what the full one does
     let mut proposals = if crate::entry::checking() {
-        crate::entry::checked(st, C, P, rng, year, pbar, wbar, due, &n_tm)
+        crate::entry::checked(st, C, P, rng, year, pbar, wbar, due)
     } else {
-        crate::entry::proposals(st, C, P, rng, year, pbar, wbar, due, &n_tm)
+        crate::entry::proposals(st, C, P, rng, year, pbar, wbar, due)
     };
     crate::entry::print_counts(year);
     // a stable sort on -roi, as Python's list.sort
     proposals.sort_by(|a, b| b.roi.total_cmp(&a.roi));
+    // the line (docs/rules/prices.md, "A plan reads the price it leaves"): each
+    // works taken goes on the town's line, and a plan of the same good in the same
+    // town read before it is read again with it there, and taken only if it still
+    // returns more than the rate; a trade takes as many works as the line pays for
+    let need = crate::plans::hurdle(P);
+    let mut queue: Vec<(Proposal, u32)> = proposals.into_iter().map(|p| (p, 0)).collect();
+    let mut taken: BTreeMap<(usize, usize), u32> = BTreeMap::new();
     let mut made = 0;
-    let mut per_tm: BTreeMap<(usize, usize), usize> = BTreeMap::new();
     let mut used_cells: BTreeSet<(usize, usize)> = BTreeSet::new();
     // works (L): the counted shops already open, which a new shop on their cell joins
     let mut pools = works::Pools::new(st, C, P);
-    for pr in proposals {
-        let Proposal { roi, i, m, cells, ev, j, at, mut K } = pr;
-        // works: a works sized to its market comes one at a time and is not doubled
-        let sized = works::sized_entry(P);
-        let limit = if sized { 1 } else { 1 + (roi > 0.8) as usize };
-        if per_tm.get(&(i, m)).copied().unwrap_or(0) >= limit {
+    while !queue.is_empty() {
+        let (pr, seen) = queue.remove(0);
+        let Proposal { roi, i, m, cells, ev, j, at, K } = pr;
+        let g = C.method_out[m];
+        let now = taken.get(&(i, g)).copied().unwrap_or(0);
+        if seen != now {
+            // read again on the line as it stands now, on the sites still free
+            if let Some(again) = weigh_again(st, C, P, i, m, &cells, &used_cells, K, pbar, wbar, need) {
+                insert_by_roi(&mut queue, (again, now));
+            }
             continue;
         }
         let cell = cells[j];
-        if roi > 0.6 && !sized {
-            K *= 2.0;
-        }
         if used_cells.contains(&(cell, m)) || st.cell_K_share[cell] >= 0.9 || !works::cell_fits(st, C, P, cell, m, K) {
             continue;
         }
@@ -605,17 +649,26 @@ fn entry_where(st: &mut State, C: &Content, P: &Params, rng: &mut Rng, year: i64
         if town_pool(st, P, i) < cost || st.F_count >= st.f_alive.len() {
             continue;
         }
+        let _ = roi;
         // owners: what each purse paid is what it holds of the new works
         let (got, paid) = draw_pool_parts(st, P, i, cost);
+        // the line: its works is on order, and the next plan of its good here reads it
+        let on_line = |st: &mut State| {
+            if let Some(&(g, yld)) = C.method_outputs[m].first() {
+                st.line.order(i, g, ev.cost[at], K * yld);
+            }
+        };
         if let Some(f) = pools.at(i, m, cell) {
             // works (L): a shop of a counted trade joins those on its cell
             works::join(st, C, P, f, K, got, paid);
             used_cells.insert((cell, m));
-            *per_tm.entry((i, m)).or_insert(0) += 1;
+            on_line(st);
+            *taken.entry((i, g)).or_insert(0) += 1;
             made += 1;
             if max_new.is_some_and(|mx| made >= mx) {
                 break;
             }
+            requeue(st, C, P, &mut queue, &taken, &used_cells, i, m, &cells, K, pbar, wbar, need);
             continue;
         }
         let rent_bid_one = ev.rent_bid[at];
@@ -627,30 +680,62 @@ fn entry_where(st: &mut State, C: &Content, P: &Params, rng: &mut Rng, year: i64
         crate::owners::founded(st, fid, paid);
         pools.opened(st, C, P, fid);
         used_cells.insert((cell, m));
-        *per_tm.entry((i, m)).or_insert(0) += 1;
+        on_line(st);
+        *taken.entry((i, g)).or_insert(0) += 1;
         made += 1;
         st.new_firms_year.push(fid);
         if max_new.is_some_and(|mx| made >= mx) {
             break;
         }
+        requeue(st, C, P, &mut queue, &taken, &used_cells, i, m, &cells, K, pbar, wbar, need);
     }
     made
 }
 
+/// A plan taken, its trade may take another works this round: the same
+/// method weighed again on its sites still free, on the line with the works
+/// just taken, and queued where it still returns more than the rate (`need`).
+#[allow(clippy::too_many_arguments)]
+fn requeue(st: &State, C: &Content, P: &Params, queue: &mut Vec<(Proposal, u32)>, taken: &BTreeMap<(usize, usize), u32>, used: &BTreeSet<(usize, usize)>, i: usize, m: usize, cells: &[usize], K: f64, pbar: &Mat, wbar: &[f64], need: f64) {
+    let now = taken.get(&(i, C.method_out[m])).copied().unwrap_or(0);
+    if let Some(again) = weigh_again(st, C, P, i, m, cells, used, K, pbar, wbar, need) {
+        insert_by_roi(queue, (again, now));
+    }
+}
+
+/// Method m in town i weighed again on those of `cells` still free (`used`
+/// holds the sites taken this round), at the line as it stands: a proposal on
+/// its best site where that returns more than `need`.
+#[allow(clippy::too_many_arguments)]
+fn weigh_again(st: &State, C: &Content, P: &Params, i: usize, m: usize, cells: &[usize], used: &BTreeSet<(usize, usize)>, K: f64, pbar: &Mat, wbar: &[f64], need: f64) -> Option<Proposal> {
+    let free: Vec<usize> = cells.iter().copied().filter(|&c| !used.contains(&(c, m)) && works::cell_fits(st, C, P, c, m, K)).collect();
+    if free.is_empty() {
+        return None;
+    }
+    let ev = evaluate_sites(st, C, P, i, m, &free, K, pbar, wbar);
+    let j = argmax(&ev.roi);
+    (ev.roi[j] > need).then(|| Proposal { roi: ev.roi[j], i, m, cells: free, ev, j, at: j, K })
+}
+
+/// Into the queue, kept highest return first, after any of equal return.
+fn insert_by_roi(queue: &mut Vec<(Proposal, u32)>, x: (Proposal, u32)) {
+    let at = queue.partition_point(|q| q.0.roi >= x.0.roi);
+    queue.insert(at, x);
+}
+
 /// The full weighing: every method each town admitted by `due` knows, drawn,
 /// sized and weighed on every candidate site, and proposed where its best site
-/// passes the hurdle (three times it where the town already has 2 + pop/40,000
-/// works of the method). It is entry's definition; the sparse weighing
+/// returns more than the rate and its wear at the price it would leave. It is
+/// entry's definition; the sparse weighing
 /// (src/entry.rs) proposes the same to the bit and is what a run plays, and
 /// this is kept for its check (`entry::checked`).
 #[allow(clippy::too_many_arguments)]
-pub(crate) fn proposals_full(st: &State, C: &Content, P: &Params, rng: &mut Rng, pbar: &Mat, wbar: &[f64], due: &dyn Fn(usize) -> bool, n_tm: &Mat) -> Vec<Proposal> {
+pub(crate) fn proposals_full(st: &State, C: &Content, P: &Params, rng: &mut Rng, pbar: &Mat, wbar: &[f64], due: &dyn Fn(usize) -> bool) -> Vec<Proposal> {
     let mut proposals: Vec<Proposal> = Vec::new();
     for i in 0..st.T_max {
         if !st.town_active[i] || !due(i) {
             continue;
         }
-        let cap_n = 2.0 + st.pop[i] / 40000.0;
         for m in 0..C.M {
             if !(st.know[(i, m)] > 0.02) {
                 continue;
@@ -675,7 +760,7 @@ pub(crate) fn proposals_full(st: &State, C: &Content, P: &Params, rng: &mut Rng,
             }
             let ev = evaluate_sites(st, C, P, i, m, &cells, K, pbar, wbar);
             let j = argmax(&ev.roi);
-            let need = crate::plans::hurdle(P, crate::plans::SITE_USE, if n_tm[(i, m)] < cap_n { 1.0 } else { 3.0 });
+            let need = crate::plans::hurdle(P);
             if ev.roi[j] > need {
                 proposals.push(Proposal { roi: ev.roi[j], i, m, cells, ev, j, at: j, K });
             }
@@ -686,8 +771,8 @@ pub(crate) fn proposals_full(st: &State, C: &Content, P: &Params, rng: &mut Rng,
 
 /// Grow profitable firms, shrink idle ones, close the hopeless.
 pub fn review(st: &mut State, C: &Content, P: &Params, rng: &mut Rng, year: i64, pbar: &Mat, wbar: &[f64]) -> Vec<usize> {
-    let mut alive: Vec<usize> = (0..st.F_count).filter(|&f| st.f_alive[f]).collect();
-    works::new_year(st, C, P, pbar, &mut alive); // works: the year's room, the best earners served first
+    let alive: Vec<usize> = (0..st.F_count).filter(|&f| st.f_alive[f]).collect();
+    works::year_ground(st, C, P); // works: the ground works no longer need goes back
     review_these(st, C, P, rng, year, pbar, wbar, &alive)
 }
 
@@ -695,8 +780,7 @@ pub fn review(st: &mut State, C: &Content, P: &Params, rng: &mut Rng, year: i64,
 /// `month`, the best earners served first, at the ring's prices and wages.
 #[allow(clippy::too_many_arguments)]
 pub fn review_month(st: &mut State, C: &Content, P: &Params, rng: &mut Rng, year: i64, month: u8, pbar: &Mat, wbar: &[f64]) -> Vec<usize> {
-    let mut these: Vec<usize> = (0..st.F_count).filter(|&f| st.f_alive[f] && st.bm.f_month.get(f) == Some(&month)).collect();
-    works::best_first(st, C, P, pbar, &mut these);
+    let these: Vec<usize> = (0..st.F_count).filter(|&f| st.f_alive[f] && st.bm.f_month.get(f) == Some(&month)).collect();
     review_these(st, C, P, rng, year, pbar, wbar, &these)
 }
 
@@ -718,10 +802,8 @@ fn review_these(st: &mut State, C: &Content, P: &Params, rng: &mut Rng, year: i6
         let machines = machines_a_unit(st, C, P, fid, pbar);
         let unit_cap_all = if machines > 0.0 { unit_cap + machines } else { unit_cap };
         let capval = K.max(1e-9) * unit_cap_all;
-        // by month: its own months' profit as a year's (the year's books while off),
-        // and what its year's make would have earned more or less with its goods
-        // read on the price's path (reckoning, piece 2)
-        let roi = (crate::by_month::year_profit(st, fid) + crate::by_month::year_out(st, fid) * path_gain(st, C, P, fid, pbar)) / capval.max(1e-9);
+        // by month: its own months' profit as a year's (the year's books while off)
+        let roi = crate::by_month::year_profit(st, fid) / capval.max(1e-9);
         let u = st.f_u[fid];
         // (works, L: a counted works' shops at work, whatever its new shops still build)
         let building = works::building(P, K, works::own_order(st, fid));
@@ -761,19 +843,19 @@ fn review_these(st: &mut State, C: &Content, P: &Params, rng: &mut Rng, year: i6
         if u < 0.25 && !building && K > 0.0 {
             st.f_K[fid] *= 0.85;
         }
+        // the rate and its wear
+        let need = crate::plans::hurdle(P);
+        // the line (docs/rules/prices.md, "A plan reads the price it leaves"): its
+        // step, read on the town's line with the step on it at the works' own run's
+        // cost; it grows only where the step would earn the rate there too
+        let step = if K > 0.0 { K * 0.5f64.min(0.2 * roi / need) } else { 0.0 };
+        let step_roi = if u > 0.65 && !building && step > 0.0 { step_return(st, C, P, fid, step, unit_cap_all) } else { f64::NAN };
         if u > 0.65 && !building && K > 0.0 {
-            // (its step, as the growth below would ask it)
-            let step = K * 0.5f64.min(0.2 * roi / crate::plans::hurdle(P, 1.0, 1.0));
-            crate::plans::note(st, C, P, crate::plans::Kind::Growth, year, i, m, step, roi, pbar);
+            crate::plans::note(st, C, P, crate::plans::Kind::Growth, year, i, m, step, step_roi, pbar);
         }
-        // (its books are at the use it ran at, so the rate and its wear whole)
-        let need = crate::plans::hurdle(P, 1.0, 1.0);
-        if roi > need && u > 0.65 && !building && K > 0.0 {
-            // works: no more than the year's room in this town and trade allows
-            let dK = works::growth_allowed(st, C, P, fid, K * 0.5f64.min(0.2 * roi / need));
-            if dK <= 0.0 {
-                // works: the room is taken; wait for next year
-            } else if (K + dK) / st.shops(fid) > works::max_K(C, P, m) || !works::cell_fits(st, C, P, st.f_cell[fid], m, dK) {
+        if roi > need && step_roi > need && u > 0.65 && !building && K > 0.0 {
+            let dK = step;
+            if (K + dK) / st.shops(fid) > works::max_K(C, P, m) || !works::cell_fits(st, C, P, st.f_cell[fid], m, dK) {
                 // (works, L: a counted works' shops each stay within the largest a works
                 // grows where it stands; the cell's ground holds them all, `cell_fits`)
                 // works: a sister works it already has takes the growth, if one has room
@@ -791,7 +873,13 @@ fn review_these(st: &mut State, C: &Content, P: &Params, rng: &mut Rng, year: i6
                         st.f_order[(fid, g)] += dK * C.m_cap[(m, g)];
                     }
                     st.f_order_K[fid] += dK;
-                    works::ordered(st, C, P, fid, dK); // works: the year's room and the lease
+                    works::ordered(st, C, P, fid, dK); // works: the lease
+                    // the line: the step is on order, and the next plan of its good here reads it
+                    if let Some(&(g, yld)) = C.method_outputs[m].first() {
+                        if let Some(c) = st.line.cost_of(fid, g) {
+                            st.line.order(i, g, c, dK * yld);
+                        }
+                    }
                 }
             }
         }
@@ -809,37 +897,24 @@ fn review_these(st: &mut State, C: &Content, P: &Params, rng: &mut Rng, year: i6
     closed
 }
 
-/// What a run of works `fid` earns more on the price's path than at `pbar`
-/// (`plans::path`): its outputs, less the merchant's spread, its materials and
-/// its heat, each at the town's price.
-fn path_gain(st: &State, C: &Content, P: &Params, fid: usize, pbar: &Mat) -> f64 {
+/// What a step of `dK` more capacity at works `fid` would return a year on
+/// its plant (`unit_cap` a unit of capacity), read on the month's line
+/// (docs/rules/prices.md, "A plan reads the price it leaves"): the step at the
+/// works' own run's cost on its town's line, what it would sell there and the
+/// price it would leave. Nothing where the line did not cost the works' run;
+/// a works of a good the line does not price grows on its books alone.
+fn step_return(st: &State, C: &Content, P: &Params, fid: usize, dK: f64, unit_cap: f64) -> f64 {
     let (i, m) = (st.f_town[fid], st.method(fid));
-    let flow = crate::plans::path_row(st, P, i, pbar);
     let outs = &C.method_outputs[m];
-    let sells = |p: &dyn Fn(usize) -> f64| {
-        let r = crate::joint::revenue(st, outs, i, p);
-        r - works::entry_spread(P, r)
-    };
-    let (a, h, _) = firm_coefficients(C, &[m], &[st.shop_K(fid)], &[st.f_prod[fid]]);
-    let fuels = &C.fuel_goods;
-    let heat_f: Vec<f64> = fuels.iter().map(|&g| C.heat[g]).collect();
-    let mut share = vec![0.0; fuels.len()];
-    let mut heat = |p: &dyn Fn(usize) -> f64| {
-        let fp: Vec<f64> = fuels.iter().map(|&g| if crate::prices::has_price(st, i, g) { p(g) } else { f64::INFINITY }).collect();
-        heat_mix(&fp, &heat_f, P.heat_theta, &mut share)
-    };
-    let (at_path, at_market) = (|g: usize| flow[g], |g: usize| pbar[(i, g)]);
-    let mut gain = sells(&at_path) - sells(&at_market);
-    for g in (0..C.G).filter(|&g| a[(0, g)] != 0.0) {
-        gain -= a[(0, g)] * (flow[g] - pbar[(i, g)]);
+    let [(g, yld)] = outs[..] else { return f64::INFINITY };
+    if !st.line.on || !st.line.made.get(g).copied().unwrap_or(false) {
+        return f64::INFINITY;
     }
-    if h[0] > 0.0 {
-        let d = heat(&at_path) - heat(&at_market);
-        if d.is_finite() {
-            gain -= h[0] * d;
-        }
-    }
-    gain
+    let Some(cost) = st.line.cost_of(fid, g) else { return 0.0 };
+    let orders = st.line.orders_at(i, g);
+    let Some(left) = st.line.left(i, g, cost, dK * yld, &orders) else { return 0.0 };
+    let spread = P.merchant_spread;
+    12.0 * left.sold * (1.0 - spread) * (left.price - cost) / (dK * unit_cap).max(1e-9)
 }
 
 /// tasks (docs/rules/tasks.md): the plant of the machines a unit of works
@@ -879,9 +954,6 @@ pub fn spawn_sister(st: &mut State, C: &Content, P: &Params, rng: &mut Rng, pool
     }
     // works: a sister works the size of the growth step, on a cell with room for it
     let K = works::sister_K(C, P, m, dK);
-    if works::minimum(C, P, m) > 0.0 && works::room_left(st, C, P, i, m) < 0.999 * K {
-        return None;
-    }
     cand.retain(|&c| works::cell_fits(st, C, P, c, m, K));
     if cand.is_empty() {
         return None;
@@ -889,8 +961,12 @@ pub fn spawn_sister(st: &mut State, C: &Content, P: &Params, rng: &mut Rng, pool
     let ev = evaluate_sites(st, C, P, i, m, &cand, K, pbar, wbar);
     let j = argmax(&ev.roi);
     crate::plans::note(st, C, P, crate::plans::Kind::Sister, year, i, m, K, ev.roi[j], pbar);
-    if ev.roi[j] < crate::plans::hurdle(P, crate::plans::SITE_USE, 1.0) {
+    if ev.roi[j] < crate::plans::hurdle(P) {
         return None;
+    }
+    // the line: the sister is on order, and the next plan of its good here reads it
+    if let Some(&(g, yld)) = C.method_outputs[m].first() {
+        st.line.order(i, g, ev.cost[j], K * yld);
     }
     let mut cost = K * C.sum_goods(|g| C.m_cap[(m, g)] * pbar[(i, g)]) * 1.15;
     if ev.machines > 0.0 {

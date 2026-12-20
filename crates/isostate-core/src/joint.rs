@@ -157,14 +157,17 @@ pub fn check_content(C: &Content) -> Result<(), String> {
 }
 
 /// The share of a good made together that the merchants of town `t` take of
-/// a maker who makes `month` of it at full time: `prices::take_from` on the
-/// town's stock and sales of the good. One where the merchants' brake is off.
+/// a maker who makes `month` of it at full time: `prices::take_at` on the
+/// town's stock and sales of the good, a stock under a hundredth of `month`
+/// being no glut. One where the merchants' brake is off. (The works' own
+/// brake and its crumb went with the month's line on 20 December 2026; this
+/// switch, born off, keeps the pits' brake for what is made together.)
 fn take_for(st: &State, P: &Params, t: usize, g: usize, month: f64) -> f64 {
     let pp = &P.prices;
-    if pp.glut_months <= 0.0 {
+    if pp.glut_months <= 0.0 || st.inv[(t, g)] < 0.01 * month {
         return 1.0;
     }
-    crate::prices::take_from(pp, st.inv[(t, g)], st.outflow[(t, g)], month)
+    crate::prices::take_at(pp, st.inv[(t, g)], st.outflow[(t, g)])
 }
 
 /// The month's takes for the land, by town and good made together, into

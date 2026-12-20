@@ -496,7 +496,7 @@ fn reckon(st: &State, C: &Content, P: &Params, year: i64, ga: &mut Gauges) -> Ga
     let mut town_gauges = Vec::with_capacity(towns.len());
     // a town's income: what its households were paid for work, its works'
     // profit, its merchants' takings and the rents paid in it
-    let pay_cols: Vec<usize> = ["pay_works", "pay_land", "pay_projects", "cart_works", "cart_land", "cart_trade"].iter().map(|n| tcol(n)).collect();
+    let pay_cols: Vec<usize> = ["pay_works", "pay_land", "pay_projects", "pay_hand", "cart_works", "cart_land", "cart_trade"].iter().map(|n| tcol(n)).collect();
     let other_cols: Vec<usize> = ["merchants_net", "rent_land", "rent_sites", "rent_town"].iter().map(|n| tcol(n)).collect();
     for &t in &towns {
         let (mut spent, mut work) = (0.0, 0.0);

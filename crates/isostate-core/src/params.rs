@@ -164,11 +164,12 @@ pub struct Params {
     pub merch_div_rate: f64,
     pub merch_buffer_months: f64,
     // firms
+    /// The rate, given (docs/designs/given.md): what money is worth a year, which
+    /// a plan's return must pass with its plant's wear, a shelf's load pays a
+    /// month of, and the next works to be built charges its plant at.
     pub hurdle: f64,
     pub invest_frac_hh: f64,
     pub invest_frac_lord: f64,
-    pub util_target_margin: f64,
-    pub util_band: f64,
     pub depreciation: f64,
     pub entry_K_frac: f64,
     pub footprint_K_mult: f64,
@@ -676,11 +677,9 @@ pub fn default_params() -> Params {
         merch_div_rate: 0.15,
         merch_buffer_months: 2.0,
         // firms
-        hurdle: 0.12,
+        hurdle: 0.10,
         invest_frac_hh: 0.08,
         invest_frac_lord: 0.25,
-        util_target_margin: 0.03,
-        util_band: 0.04,
         depreciation: 0.04,
         entry_K_frac: 0.4,
         footprint_K_mult: 4.0,
@@ -969,6 +968,10 @@ pub const FORGOTTEN: &[&str] = &[
     // improved husbandry's free lift on farms and pastures, gone on 19 December 2026: the sources
     // read give the corn an arable acre none and grass none (docs/designs/husbandry.md)
     "husbandry_boost",
+    // the made goods' brakes, gone on 20 December 2026 with the month's line (docs/designs/supply.md,
+    // piece 3): a works' operating rate on its margin, the works' glut brake's crumb, and the year's
+    // room of each trade with its shares
+    "util_target_margin", "util_band", "prices.crumb", "works.year_room", "works.room_share", "works.entry_share",
 ];
 
 /// `doc` (a document of settings, JSON or TOML read as JSON) without the

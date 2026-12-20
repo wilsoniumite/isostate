@@ -124,11 +124,31 @@ impl Shop {
 /// the same to the bit everywhere. What rounding leaves goes to the needs with
 /// no end that took money, by their weights.
 pub fn choose(x: f64, needs: &[Need], weights: &[f64], shop: &Shop, held: &[f64], low: &mut [f64], more: &mut [f64]) {
+    choose_lam(x, needs, weights, shop, held, low, more);
+}
+
+/// What `choose` found besides the units: the worth of a shilling past the
+/// floors (`lam`; none where the money did not reach past them), and the share
+/// of the floors bought (`below`: 1 where the money reached them).
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Chose {
+    pub lam: f64,
+    pub below: f64,
+}
+
+impl Chose {
+    /// A household with no money: it buys nothing.
+    pub const NONE: Chose = Chose { lam: f64::NAN, below: 0.0 };
+}
+
+/// `choose`, saying also what it found (`Chose`): the line reads one good's
+/// demand from it with the worth of a shilling held (`one_good`).
+pub fn choose_lam(x: f64, needs: &[Need], weights: &[f64], shop: &Shop, held: &[f64], low: &mut [f64], more: &mut [f64]) -> Chose {
     let S = needs.len();
     low.iter_mut().for_each(|v| *v = 0.0);
     more.iter_mut().for_each(|v| *v = 0.0);
     if !(x > 0.0) {
-        return;
+        return Chose::NONE;
     }
     let mut floors = 0.0;
     for s in 0..S {
@@ -140,7 +160,7 @@ pub fn choose(x: f64, needs: &[Need], weights: &[f64], shop: &Shop, held: &[f64]
     if x <= floors {
         let f = x / floors;
         low.iter_mut().for_each(|v| *v *= f);
-        return;
+        return Chose { lam: f64::NAN, below: f };
     }
     let left = x - floors;
     let (mut b, mut c, mut o) = (vec![0.0; S], vec![0.0; S], vec![0.0; S]);
@@ -162,7 +182,7 @@ pub fn choose(x: f64, needs: &[Need], weights: &[f64], shop: &Shop, held: &[f64]
         b_all += b[s];
     }
     if !(b_all > 0.0) {
-        return;
+        return Chose { lam: f64::NAN, below: 1.0 };
     }
     let e = |lam: f64, s: usize| if b[s] > 0.0 { (b[s] / (lam + c[s]) - o[s]).max(0.0) } else { 0.0 };
     let total = |lam: f64| (0..S).map(|s| e(lam, s)).sum::<f64>();
@@ -198,6 +218,87 @@ pub fn choose(x: f64, needs: &[Need], weights: &[f64], shop: &Shop, held: &[f64]
             more[s] = ev[s] / shop.unit[s];
         }
     }
+    Chose { lam, below: 1.0 }
+}
+
+/// What a household that chose as `ch` says (money `x` a head, as `choose`
+/// had it) buys a head of good `g` were it to stand at `pg`, every other good
+/// at `price`, with the worth of a shilling held where it was: one good's
+/// demand, read along its own price. Only the needs `g` serves are read again
+/// (`of_g`, from `serving`). At `pg` equal to `price[g]` it is what `choose`
+/// bought, but for the rounding `choose` hands to the open needs.
+#[allow(clippy::too_many_arguments)]
+pub fn one_good(ch: Chose, x: f64, needs: &[Need], weights: &[f64], held: &[f64], servers: &[Vec<(usize, f64)>], of_g: &[usize], price: &[f64], g: usize, pg: f64) -> f64 {
+    if !(x > 0.0) || !(ch.below > 0.0) {
+        return 0.0;
+    }
+    let at = |k: usize| if k == g { pg } else { price[k] };
+    let mut q = 0.0;
+    for &s in of_g {
+        // the need's row of the shop at these prices
+        let mut smin = f64::INFINITY;
+        let mut cheap = (usize::MAX, 0.0);
+        for &(k, prop) in &servers[s] {
+            let v = at(k) / prop;
+            if prop > 0.0 && v.is_finite() && v < smin {
+                smin = v;
+                cheap = (k, 1.0 / prop);
+            }
+        }
+        if !smin.is_finite() {
+            continue;
+        }
+        let low = (needs[s].floor - held[s]).max(0.0);
+        if cheap.0 == g {
+            q += low * ch.below * cheap.1;
+        }
+        if ch.below < 1.0 || !ch.lam.is_finite() || !(weights[s] > 0.0) {
+            continue;
+        }
+        // the mix above the floor, and the need's cost a unit in it
+        let (unit, share_g) = if !(smin > 0.0) {
+            (smin, if cheap.0 == g { cheap.1 } else { 0.0 })
+        } else {
+            let theta = needs[s].width;
+            let (mut zsum, mut u, mut zg, mut prop_g) = (0.0, 0.0, 0.0, 0.0);
+            for &(k, prop) in &servers[s] {
+                let v = at(k) / prop;
+                if prop > 0.0 && v.is_finite() {
+                    let z = m::exp(-(v / smin - 1.0) / theta);
+                    zsum += z;
+                    u += z * at(k) / prop;
+                    if k == g {
+                        zg = z;
+                        prop_g = prop;
+                    }
+                }
+            }
+            (u / zsum, if prop_g > 0.0 { zg / zsum / prop_g } else { 0.0 })
+        };
+        if !(unit.is_finite() && unit > 0.0) || share_g == 0.0 {
+            continue;
+        }
+        let b = weights[s];
+        let room = needs[s].end - needs[s].floor;
+        let c = if room.is_finite() { b / (unit * room) } else { 0.0 };
+        let o = unit * (held[s] - needs[s].floor).max(0.0);
+        let e = (b / (ch.lam + c) - o).max(0.0);
+        q += e / unit * share_g;
+    }
+    q
+}
+
+/// The needs each good serves, by good: what `one_good` reads again.
+pub fn serving(servers: &[Vec<(usize, f64)>], G: usize) -> Vec<Vec<usize>> {
+    let mut out = vec![Vec::new(); G];
+    for (s, list) in servers.iter().enumerate() {
+        for &(g, prop) in list {
+            if g < G && prop > 0.0 && !out[g].contains(&s) {
+                out[g].push(s);
+            }
+        }
+    }
+    out
 }
 
 /// The goods of a choice, need by need: `(need, good, quantity, units of the

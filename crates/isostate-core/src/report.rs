@@ -640,16 +640,8 @@ pub fn reckoned(sim: &Sim) -> Option<String> {
         }
     }
     out.push('\n');
-    let rk = &st.reckoning;
     let (pairs, goods) = crate::reckoning::makeable_unpriced(st, C);
-    let _ = writeln!(
-        out,
-        "  gaps close at {:.3} a year (one over the median spell; {} closed, {} open); a plan earns {:.0}% of a gap; makeable with no reckoned price: {pairs} town-goods, {goods} goods",
-        rk.speed,
-        rk.closed.len(),
-        rk.open.iter().filter(|&&f| f >= 0).count(),
-        100.0 * crate::plans::gap_share(sim.params.hurdle, sim.params.depreciation, rk.speed)
-    );
+    let _ = writeln!(out, "  makeable with no reckoned price: {pairs} town-goods, {goods} goods");
     let gaps = crate::reckoning::widest_gaps(st, C, 5);
     if !gaps.is_empty() {
         let _ = write!(out, "  widest gaps {}:", y.year);
