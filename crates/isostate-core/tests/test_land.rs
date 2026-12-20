@@ -152,6 +152,8 @@ fn the_tests_land_holds_what_the_tests_lean_on_and_opens_at_once() {
         assert!(got >= least, "the tests' land has too little {what}: {says}");
     }
     assert_eq!(w.town_sites.len(), 6, "{says}");
-    // read and built in well under a second, with no planet made
-    assert!(read_s < 1.0, "the tests' land took {read_s:.2} s to read and build");
+    // read and built with no planet made. A planet takes far longer; the
+    // bound was 1 s until 20 December 2026, when the crops' fields came in and
+    // the gate, run beside six builds, read 1.20 s
+    assert!(read_s < 3.0, "the tests' land took {read_s:.2} s to read and build");
 }
