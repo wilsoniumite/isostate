@@ -69,8 +69,10 @@ pub const MAGIC: &[u8; 8] = b"ISOSAVE\n";
 /// and `fish_stock`: goods.md, piece 5;
 /// 26 the month's line, `State::hh_asked` and the content's `hand`, the books' `pay_hand`,
 /// and without the gaps' spells and speed, `Reckoning::open`, `closed` and `speed`, and the
-/// year's room, `works_added` and `ByMonth::room`: supply.md, piece 3.)
-pub const LAYOUT: u32 = 26;
+/// year's room, `works_added` and `ByMonth::room`: supply.md, piece 3;
+/// 27 the hours at home, `WhoState::home`, `home_hands`, `home_island` and
+/// `WhoYear::home`, `home_hands`, and the line's home hour: rules/hands.md.)
+pub const LAYOUT: u32 = 27;
 
 /// The fingerprint of what a game is kept as in this layout (`fingerprint`
 /// of `save::Game`). A test holds the two together: a change to what a
@@ -1391,7 +1393,7 @@ keep!(Uses { industry, urban, derelict, names, square, district });
 use crate::ways::WayBook;
 keep!(WayBook { links, pair_cooldown, spot_cooldown, lines, unreported, years });
 use crate::who_works::WhoState;
-keep!(WhoState { share, island, years });
+keep!(WhoState { share, island, years, home, home_hands, home_island });
 use crate::chronicle::Why;
 keep!(Why { test, series, value, threshold, baseline, note });
 use crate::world::World;
@@ -1489,7 +1491,7 @@ keep!(TrafficYear { year, weight_squares, trade_weight_squares, sent_district, s
 use crate::university::UniState;
 keep!(UniState { seat, seat_year, unis, book_step, share, students, staff_want, staff, rooms, been, month_pay, month_rooms, sum_pay, sum_rooms, sum_students, sum_staff, sum_months, years });
 use crate::who_works::WhoYear;
-keep!(WhoYear { year, people, hands, at_work, of_age, cost_school, cost_university, cost_pension, at_school, students, pensioned, working_free });
+keep!(WhoYear { year, people, hands, at_work, of_age, cost_school, cost_university, cost_pension, at_school, students, pensioned, working_free, home, home_hands });
 use crate::mines::Working;
 keep!(Working { cell, sector, opened, left, hands, out, heap, surface, royalty, cells });
 use crate::highways::Works;
