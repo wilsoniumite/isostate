@@ -76,13 +76,8 @@ pub fn snow_and_frost(phase: f32) -> (f32, f32) {
     (1.0 - smooth(0.055, 0.125, from_midwinter), 1.0 - smooth(0.06, 0.2, from_midwinter))
 }
 
-/// The shader's numbers at a phase of the island's year.
-pub fn params(lk: &Look, phase: f32) -> WinterParams {
-    params_at(lk, snow_and_frost(phase))
-}
-
-/// The shader's numbers with so much snow and frost (`snow_and_frost`; a region's own, as deep as
-/// its winter: region_year.rs).
+/// The shader's numbers with so much snow and frost (`snow_and_frost` at a phase of the island's
+/// year; a region's own, as deep as its winter: region_year.rs).
 pub fn params_at(lk: &Look, (snow, frost): (f32, f32)) -> WinterParams {
     let w = &lk.winter;
     let lin = |c: crate::look::Colour| Vec4::new(c[0], c[1], c[2], 1.0);
@@ -168,7 +163,7 @@ mod tests {
     #[test]
     fn snow_is_drawn_brighter_than_a_paint_of_its_colour_and_brighter_than_frost() {
         let lk = Look::standard();
-        let p = params(&lk, 0.0);
+        let p = params_at(&lk, snow_and_frost(0.0));
         assert!(lk.winter.snow_bright > 1.0);
         for i in 0..3 {
             assert!((p.snow[i] - lk.winter.snow[i] * lk.winter.snow_bright).abs() < 1e-6);

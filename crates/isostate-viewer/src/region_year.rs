@@ -9,14 +9,23 @@
 //! becomes the island's phase the region's own months say, three ways, each read from them:
 //!
 //! - **What grows** (`isle`): the fields' crops, the grass, the hedges, the woods' floor, the
-//!   heath, the gardens and the broadleaves. The region's year is moved round the calendar until
-//!   its growing year lines up with the island's: each month's growing is as far as it is warm
-//!   enough and has the water to grow in, as the ground's shader greens the ground from a place's
-//!   conditions (`living::warm_enough`, `Place::water_year`), and the two years are lined up by
-//!   their first harmonics. So a temperate region south of the equator is half a year from the
-//!   island, and where the winter is mild, which the warmth then hardly stops, its rains are its
-//!   summer and its dry season its rest: the wet and dry seasons of the tropics. A whole shift,
-//!   with no stretch, so that the island's own months give the island's own look to the day.
+//!   heath and the gardens. The region's year is moved round the calendar until
+//!   its year of growing lines up with the island's, the two lined up by their first harmonics.
+//!   Each month grows as far as it is warm enough and has the water to grow in, as the ground's
+//!   shader greens the ground from a place's conditions (`living::warm_enough`,
+//!   `Place::water_year`), and the faster the warmer it is (`drive`). So a temperate region south
+//!   of the equator is half a year from the island, and one whose winter is mild and whose wet
+//!   swings has its wet season for its summer and its dry season for its rest: the wet and dry
+//!   seasons of the tropics.
+//!   A whole shift, with no stretch, so that the island's own months give the island's own look to
+//!   the day.
+//! - **The broadleaves** (`leaves`): by Lexi's reading of the region's months
+//!   (`Place::leafing`, `Leafing::island_phase`), as her living land's trees go by each place's
+//!   own and the showcase's do: out, turning, gold and bare when its cold or its dry season says,
+//!   and in leaf the year round where neither falls far enough. Where her reading has no
+//!   broadleaves that shed at all (too dry for them, or too cold), the woods that stand there are
+//!   of the kinds that keep their leaves (holm oak, eucalyptus and olive in the dry, the conifers
+//!   in the cold), and are in leaf the year round too.
 //! - **The cold** (`cold`, `snow_and_frost`): the snow on the roofs and the frost round the
 //!   houses, the frost on the ground and the snow line come down the hills, the frozen pools,
 //!   the rivers' steel and the smoke's fullness. The island's winter, moved round to the region's
@@ -40,7 +49,7 @@
 //! own months at the date (`Leafing::island_phase`, the ground's conditions): the date stays the
 //! date for it, and what is here reads the island's looks only.
 
-use crate::living::{smoothstep, warm_enough, Biome, Place};
+use crate::living::{smoothstep, warm_enough, Biome, Leafing, Place};
 use isostate_core::globeland::{EARTH_TILT_DEG, ISLAND_LAT_DEG, ISLAND_RAIN_MM, ISLAND_TEMP_C};
 
 /// The coldest month's mean (°C) at which a region's winter is the island's whole winter: England's
@@ -55,14 +64,25 @@ pub const NO_WINTER_C: f32 = 10.0;
 
 /// How the broadleaves go through the region's year (Lexi's `Place::leafing`, as a place's own
 /// trees go in the showcase and on her living land).
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Copy, PartialEq)]
 enum Leaves {
-    /// with the rest of what grows (`isle`)
+    /// with the rest of what grows (`isle`): the island's own, where there are no months
     WithGrowth,
-    /// in leaf the year round: the cold and the dry season never fall as far as their turning
+    /// by the region's months, as Lexi reads a place's
+    Own(Leafing),
+    /// in leaf the year round: the cold and the dry season never fall as far as their turning, or
+    /// the year has no broadleaves that shed (the module's note)
     Evergreen,
-    /// never warm enough to come into leaf
-    Bare,
+}
+
+impl std::fmt::Debug for Leaves {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str(match self {
+            Leaves::WithGrowth => "WithGrowth",
+            Leaves::Own(_) => "Own",
+            Leaves::Evergreen => "Evergreen",
+        })
+    }
 }
 
 /// The region's year, as the seasons' looks read it (the module's note).
@@ -125,12 +145,22 @@ fn place_of(latitude: f32, temperature: [f32; 12], rain: [f32; 12]) -> Place {
     }
 }
 
-/// How far each month is one to grow in, 0 to 1: as far as it is warm enough and has the water to
-/// grow in, as the ground's shader greens a place's open ground (terrain.wesl `conditions_ground`).
-fn growing(place: &Place) -> [f32; 12] {
+/// How fast things grow in each month, against the other months: as far as it is warm enough to
+/// grow in and has the water to grow in (Lexi's readings, as the ground's shader greens a place's
+/// open ground from them: `living::warm_enough`, `Place::water_year`), and the faster the warmer
+/// (`Q10`). Where the winter is cold the warmth leads; where it is mild and the wet swings, the
+/// wet; where neither swings far, the warm season still grows the faster.
+fn drive(place: &Place) -> [f32; 12] {
     let water = place.water_year();
-    std::array::from_fn(|m| warm_enough(place.temperature[m]) * water[m])
+    std::array::from_fn(|m| {
+        let t = place.temperature[m];
+        warm_enough(t) * Q10.powf(t / 10.0) * water[m]
+    })
 }
+
+/// How many times faster things grow for being 10 °C warmer: the usual doubling of a living
+/// thing's rates for 10 °C (van 't Hoff's temperature coefficient, about 2 for most of them).
+const Q10: f32 = 2.0;
 
 /// The noon sun's height at a latitude on a planet of a tilt, at a phase of the year (0 midwinter in
 /// the north), degrees: 90 less how far the latitude is from the sun's (its declination).
@@ -151,20 +181,17 @@ impl RegionYear {
         let island = place_of(ISLAND_LAT_DEG, ISLAND_TEMP_C, ISLAND_RAIN_MM);
         let place = place_of(latitude, temperature, rain);
         let shift = |a: f32, b: f32| (a - b + 0.5).rem_euclid(1.0) - 0.5;
-        let growth = shift(peak(&growing(&island)).0, peak(&growing(&place)).0);
         // the cold goes by the warmth alone; a year whose warmth does not swing (a planet with no
         // tilt; a thousandth of a degree is the sums' own noise) has no cold to time, and is timed
         // by its side of the equator
         let (warm, swing) = peak(&temperature);
         let cold_shift = if swing > 1e-3 { shift(peak(&ISLAND_TEMP_C).0, warm) } else if latitude < 0.0 { 0.5 } else { 0.0 };
+        // and what grows by its growing, where it swings: a desert's, nothing in any month, has no
+        // season to time, and goes by the cold
+        let (grows, growing_swing) = peak(&drive(&place));
+        let growth = if growing_swing > 1e-3 { shift(peak(&drive(&island)).0, grows) } else { cold_shift };
         let coldest = temperature.iter().cloned().fold(f32::MAX, f32::min);
-        let leaves = if place.ever_in_leaf() {
-            Leaves::Evergreen
-        } else if place.leafing().is_none() {
-            Leaves::Bare
-        } else {
-            Leaves::WithGrowth
-        };
+        let leaves = place.leafing().map_or(Leaves::Evergreen, Leaves::Own);
         RegionYear { growth, leaves, cold_shift, depth: smoothstep(NO_WINTER_C, WHOLE_WINTER_C, coldest), latitude, tilt }
     }
 
@@ -190,13 +217,14 @@ impl RegionYear {
         (date + self.growth).rem_euclid(1.0)
     }
 
-    /// The phase of the island's year whose broadleaves the region's have at a date: with what
-    /// grows, or in summer's green the year round, or bare.
+    /// The phase of the island's year whose broadleaves the region's have at a date: as Lexi's
+    /// reading of its months has them, or in summer's green the year round, or with the rest of
+    /// what grows (`Leaves`).
     pub fn leaves(&self, date: f32) -> f32 {
         match self.leaves {
             Leaves::WithGrowth => self.isle(date),
+            Leaves::Own(l) => l.island_phase(date),
             Leaves::Evergreen => crate::living::Leafing::SUMMER,
-            Leaves::Bare => 0.0,
         }
     }
 
@@ -258,9 +286,13 @@ impl RegionYear {
         let (g, c) = self.shifts();
         let months = |s: f32| format!("{:+.1} months", 12.0 * s);
         let leaves = match self.leaves {
-            Leaves::WithGrowth => "with the rest",
-            Leaves::Evergreen => "in leaf the year round",
-            Leaves::Bare => "bare the year round",
+            Leaves::WithGrowth => "with the rest".to_string(),
+            Leaves::Own(l) => {
+                // (Lexi's phase is from the 21st of December, `living::middle_of`)
+                let month = |p: f32| ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"][(((p - 0.024).rem_euclid(1.0) * 12.0) as usize).min(11)];
+                format!("out in {}, turning in {}, bare in {}", month(l.out), month(l.turn), month(l.bare))
+            }
+            Leaves::Evergreen => "in leaf the year round".to_string(),
         };
         format!("the region's year at {:.1}°: what grows {} from the island's, the cold {}, its winter {:.0}% of the island's, its broadleaves {leaves}", self.latitude, months(g), months(c), 100.0 * self.depth)
     }
@@ -335,6 +367,23 @@ mod tests {
         }
         // its season, as a player names it, is still the warmth's: summer in July
         assert!((y.season_of(0.58) - 0.5).abs() < 0.1, "{}", y.season_of(0.58));
+    }
+
+    /// A year south of the equator whose winter is cold (planet 1's land's months' mean, 26.6° S,
+    /// its coldest month 4.9 °C): in January its summer, its fields' and its broadleaves', and a
+    /// high sun; in July nearly the island's whole winter, its broadleaves bare. Its July sun still
+    /// stands higher than the island's at the equinox, as at that latitude it does.
+    #[test]
+    fn a_cold_winter_south_of_the_equator_comes_in_july() {
+        let t = [21.7, 20.9, 18.0, 13.9, 9.6, 6.3, 4.9, 5.7, 8.5, 12.7, 16.9, 20.2];
+        let r = [68.4, 63.5, 50.6, 33.9, 23.7, 21.8, 21.5, 21.2, 23.1, 34.0, 51.0, 63.8];
+        let y = RegionYear::of(-26.6, EARTH_TILT_DEG as f32, t, r);
+        let summer = |q: f32| (q - 0.5).abs() < 0.1;
+        assert!(summer(y.isle(0.04)) && summer(y.season_of(0.04)), "{}", y.said());
+        assert!(isostate_gen::trees::in_leaf(y.leaves(0.04), 0) && !isostate_gen::trees::in_leaf(y.leaves(0.54), 0), "{}", y.said());
+        assert_eq!(y.snow_and_frost(0.04), (0.0, 0.0));
+        assert!(y.depth() > 0.85 && y.snow_and_frost(0.54).0 > 0.8);
+        assert!(y.sun_summer(0.04) > 0.99 && y.sun_summer(0.54) > 0.5 && y.sun_summer(0.54) < 0.7);
     }
 
     /// A winter colder than England's is the island's whole winter, and one between England's and
