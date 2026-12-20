@@ -1070,22 +1070,29 @@ pub fn town_paths(g: &Graph, town_nodes: &[usize], active: &[bool]) -> (Mat, Vec
 /// (`Paths::by`; handling, docs/rules/haulage.md): all empty unless the
 /// railway is a layer of its own.
 pub fn town_paths_by(g: &Graph, town_nodes: &[usize], active: &[bool]) -> (Mat, Vec<Vec<i64>>, Vec<Vec<u32>>, Vec<Vec<u8>>) {
+    use rayon::prelude::*;
     let T = town_nodes.len();
     let mut dist = Mat::filled(T, g.N, f64::INFINITY);
     let mut pred: Vec<Vec<i64>> = vec![Vec::new(); T];
     let mut order: Vec<Vec<u32>> = vec![Vec::new(); T];
-    let mut by: Vec<Vec<u8>> = if g.has_train() { vec![Vec::new(); T] } else { Vec::new() };
-    for i in 0..T {
-        if !active[i] {
-            continue;
-        }
-        let p = dijkstra(g, &[(town_nodes[i], 0.0)], None);
-        dist.row_mut(i).copy_from_slice(&p.dist);
-        pred[i] = p.pred;
-        order[i] = p.order;
-        if let Some(b) = by.get_mut(i) {
-            *b = p.by;
-        }
+    let mut by: Vec<Vec<u8>> = vec![Vec::new(); T];
+    // each town's search on a thread of its own (`threads`), written to its own row: the
+    // same paths on any number of threads
+    if g.N > 0 {
+        crate::threads::pool().install(|| {
+            dist.data.par_chunks_mut(g.N).zip(&mut pred).zip(&mut order).zip(&mut by).enumerate().for_each(|(i, (((row, pred), order), by))| {
+                if active[i] {
+                    let p = dijkstra(g, &[(town_nodes[i], 0.0)], None);
+                    row.copy_from_slice(&p.dist);
+                    *pred = p.pred;
+                    *order = p.order;
+                    *by = p.by;
+                }
+            })
+        });
+    }
+    if !g.has_train() {
+        by = Vec::new();
     }
     (dist, pred, order, by)
 }
