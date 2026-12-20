@@ -1552,6 +1552,8 @@ pub fn find(st: &State, C: &Content, P: &Params, hh: Households, start: Option<S
         let mut new_curve: Vec<Vec<Asked>> = vec![Vec::new(); T * G];
         let mut mix = vec![0.0; fuels_made.len()];
         let mut fp = vec![0.0; fuels_made.len()];
+        let mut mixed = vec![false; T];
+        let mut mixes = vec![0.0; T * fuels_made.len()];
         for (j, k) in kept.iter().enumerate() {
             let g = order[j];
             let Some((solved, ways)) = k else { continue };
@@ -1559,6 +1561,17 @@ pub fn find(st: &State, C: &Content, P: &Params, hh: Households, start: Option<S
             // (each town's buyers of the good who read its price: their share of what was
             // asked of it, and how fast their asking falls as it climbs, read once a town)
             let mut pace: Vec<Option<(f64, f64)>> = vec![None; T];
+            // (each town's ways with room left, cheapest first, for the rival of a way that
+            // sets the price)
+            let mut room_at: Vec<Vec<f64>> = vec![Vec::new(); T];
+            for (v, o) in ways.iter().enumerate() {
+                if o.cap - solved.gives[v] > 0.0 {
+                    room_at[o.town].push(o.cost);
+                }
+            }
+            for r in room_at.iter_mut() {
+                r.sort_by(|a, b| a.total_cmp(b));
+            }
             for (w, way) in ways.iter().enumerate() {
                 let q = solved.gives[w];
                 if !(q > 0.0) {
@@ -1590,11 +1603,9 @@ pub fn find(st: &State, C: &Content, P: &Params, hh: Households, start: Option<S
                 let rival = if !sets {
                     pb
                 } else {
-                    ways.iter()
-                        .enumerate()
-                        .filter(|&(v, o)| o.town == t && v != w && o.cost > way.cost * (1.0 + 1e-9) && o.cap - solved.gives[v] > 0.0)
-                        .map(|(_, o)| o.cost)
-                        .fold(f64::INFINITY, f64::min)
+                    let r = &room_at[t];
+                    let above = way.cost * (1.0 + 1e-9);
+                    r.get(r.partition_point(|&c| !(c > above))).copied().unwrap_or(f64::INFINITY)
                 };
                 let room = rival - way.cost;
                 let (share, e) = if sets && pb.is_finite() && pb > 0.0 && !serving[g].is_empty() && t < hh.towns.len() {
@@ -1623,23 +1634,26 @@ pub fn find(st: &State, C: &Content, P: &Params, hh: Households, start: Option<S
                 for &(k, v) in inputs {
                     add(k, x * v, v / per);
                 }
+                // (the heat in the mix the fuels' prices at the town's market make, read once a
+                // town and pass: a works' own cell moves its mix a little, and the month's asks
+                // follow it)
+                let _ = cell;
                 if heat > 0.0 && !fuels_made.is_empty() {
-                    for (i, &k) in fuels_made.iter().enumerate() {
-                        fp[i] = if !priced(t, k) {
-                            f64::INFINITY
-                        } else {
-                            match cell {
-                                Some(c) => (p[t * G + k] + st.delta[(k, c)]).max(0.25 * p[t * G + k]),
-                                None => p[t * G + k],
-                            }
-                        };
-                    }
-                    if fp.iter().any(|x| x.is_finite()) {
-                        crate::econ::heat_mix(&fp, &heat_of, P.heat_theta, &mut mix);
+                    let n = fuels_made.len();
+                    if !mixed[t] {
                         for (i, &k) in fuels_made.iter().enumerate() {
-                            if mix[i] > 0.0 {
-                                add(k, x * heat * mix[i] / heat_of[i], heat * mix[i] / heat_of[i] / per);
-                            }
+                            fp[i] = if priced(t, k) { p[t * G + k] } else { f64::INFINITY };
+                        }
+                        if fp.iter().any(|x| x.is_finite()) {
+                            crate::econ::heat_mix(&fp, &heat_of, P.heat_theta, &mut mix);
+                            mixes[t * n..(t + 1) * n].copy_from_slice(&mix);
+                        }
+                        mixed[t] = true;
+                    }
+                    for (i, &k) in fuels_made.iter().enumerate() {
+                        let share = mixes[t * n + i];
+                        if share > 0.0 {
+                            add(k, x * heat * share / heat_of[i], heat * share / heat_of[i] / per);
                         }
                     }
                 }
