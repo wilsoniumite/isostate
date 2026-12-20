@@ -11,8 +11,10 @@
 # them again on the merged tree with
 #   ISOSTATE_GOLDEN_WRITE="what moved them and why" cargo test -p isostate-core --test golden_game -- --nocapture
 # which writes the reason as the one line below (git keeps the earlier ones).
-# Taken: crops from the climate and fish landed on main (goods.md, piece 5)
-1750-1775 economy  0x7cb7ce1a327fef57
-1750-1775 books    0x87d5cb3d1c4a113e
-1750-1775 news     0x5e0fba0a6b54e4d7
-1750-1775 run.bin  0xcd0ef3238e95be4f
+# Taken: matter's hand rows read from sources: spinning, silk, the colliers
+# and the bloomery dearer, pins and spade rows added (docs/DEVLOG.md, 20
+# December 2026)
+1750-1775 economy  0x11c648e651c225a9
+1750-1775 books    0x049621747d9f5136
+1750-1775 news     0x873d9d5df20cb366
+1750-1775 run.bin  0xe0c7c0b4018a575c

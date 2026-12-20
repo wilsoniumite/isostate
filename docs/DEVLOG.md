@@ -4,7 +4,55 @@ What landed, newest first. [The road](ROADMAP.md) says what comes next. Days bef
 
 An entry is a bold title and a few lines. If a player can see or press it, the last sentence begins `In the game:` and says the way to it, in the words on the screen. The What's new card shows that sentence, so nothing follows it.
 
-## 2026-12-20: the globe is the planet screen, the goods window for 300 goods, crops from the climate land
+## 2026-12-20: matter's hand rows from sources, the globe is the planet screen, the goods window for 300 goods, crops from the climate land
+**Matter's hand rows, read from sources.** Supply.md's piece 3 will read `data/matter/by_hand.toml` as the price a household can make a good for itself, and matter's rows by hand were too quick for that (works.md, "Made at home"). They were read again from sources, in matter, with no factor; every number changed has its source beside it in the code. A day is ten hours (Rankine 1858) unless the source gives its own.
+- *Spinning* (`living.rs`). Jefferson set experienced spinners to each fibre: 19 ounces of linen a day, 15 of short wool, 8 of cotton, "spun all daylight hours, so 12-14 hours" (Humphries and Schneider 2020, "Losing the thread", p. 10 of the accepted version; read). At 13 hours: wool 30.6 hours a kg, flax and hemp 24.1, cotton 57.3, and cotton's picking, carding and roving as much again, as they cost what its spinning cost (Guest 1823, pp. 10-11, as the same paper gives him): 114.6. They are a maximum, "hard to maintain"; most spinners' own records show under half a pound a day (Humphries and Schneider 2019). Wool came already combed and flax hackled; no source opened gives those hours, and they are left out. Silk is reeled: 1.33 man-days a kg (Chandra Reddy 1993, as Elumalai and others 2020 give it; a modern Indian figure), 13.3 hours. The machines keep their old hours (not read here).
+- *Charcoal* (`rules.rs`, `machines.rs`). Devereaux's reading of the colliers (A Collection of Unmitigated Pedantry, "Iron, How Did They Make It? Part II", 25 September 2020): a cord of wood, about 1,814 kg, takes a day to cut; with cutters and colliers apart, three to four man-days a cord in all. The colliers' part, two and a half days a cord, is 0.055 hours a kg of charcoal at 4 kg of wood a kg. The coke ovens keep their numbers: charcoal is now a kind of its own in `kinds.toml` (a kind may name its rows), where it had been read as the coke works.
+- *The bloomery* (`materials.toml`, `hours_kg`). Cleere's second smelt of 1969 made a bloom of 8.8 kg from 91 kg of ore and 98.6 of charcoal in 10.5 hours (as the Wealden Iron Research Group's report gives it); a billet is about half its bloom (Sim and Ridge, as Devereaux's Part III gives them); a crew of three is taken, as Cleere blew with an electric fan; the smith works the bloom down at matter's 4.04 hours a kg. 67 hours for 4.4 kg of bar: 15.2 hours a kg, and 14.6 kg of charcoal (Sim and Ridge, by Devereaux's Part II). The far ruler is Crew's: about 100 kg of charcoal and 25 man-days a kg of fully smithed bar at a prehistoric furnace (Historical Metallurgy 25, 1991; the abstract read).
+- *Pins* (`machines.rs`). Smith's two (The Wealth of Nations, I.1; read): one hand "certainly could not make twenty" a day, at "upwards of four thousand pins of a middling size" a pound, 4,409 hours a kg, a hand's way; his ten men's twelve pounds a day, 18.4 hours a kg, which needs the manufactory's division of the trade, a key of its own (`manufactory`, 1626, from memory) and no hand's way. No good of the game's is a pin.
+- *A spade for the fibre crops* (`living.rs`). Ten or twelve men dug two thirds of an acre a day with the ordinary spade (Macdonald 1811, p. 151, as Jirlow and Whitaker, Scottish Studies 1, 1957, give him; read): 408 hours a hectare, beside the sickle's 120. Flax, hemp and cotton have a row by spade and sickle; wheat and hay do not, as the crops' table reads their operations by key.
+- *Five ideas a hand can build* (`choices.toml`, `[hand]`). The hand press, the slide rule, the stage coach, the seed drill and the spinning jenny are rows of wood, iron, brass, lead and leather whose one key is their own idea: they count as a hand's work.
+- A row of no hours whose every input is bought (linen called cloth) is no hand's way (`hand_way::best_row`): once spinning was mended, a load of the game's cloth came out cheapest as linen bought and renamed.
+- Left as they were, with what a hand's way would need: beer, a row of matter's for malting and brewing (grain, a hearth's heat, no key); the game's building, a line in `hand.toml` naming which of matter's houses it stands for (each of `building_1` to `building_80` has a hand's way); services and care, a row of hours alone, as they are people's time and not things; rails, a smith's row forging bar iron to rail at his 4.04 hours a kg. Cast iron, coke, zinc, porcelain, a lining for 1,400 C and the coal cutter stay without one by the rule: a hearth's 1,200 C, no machine.
+
+| Ruler, hours a unit | Before | After | The source |
+|---|---|---|---|
+| Pins, one hand, a kg | no row | 4,409 | over 4,400 (Smith: under 20 a day) |
+| Pins, a small works, a kg | no row | 18.4, and 0.1 drawing the wire | 18.4 (Smith: ten men, 12 lb a day) |
+| Yarn of wool by hand, a kg | 8 | 30.6 | 30.6 (Jefferson's 15 oz in 13 hours); most spinners over 44 |
+| Yarn of flax or hemp by hand, a kg | 8 and 6 | 24.1 | 24.1 (19 oz) |
+| Yarn of cotton by hand, a kg | 10 | 114.6 | 57.3 spun (8 oz), as much again carded and roved (Guest) |
+| Yarn of cotton by the mule, a kg | 1.0 | 1.0 | 6.6 for a fine yarn in the 1790s, 3.0 by the self-acting mule (Griffin 2010, p. 91, as Wikipedia gives it); not mended |
+| Cloth of wool by hand, a m² | 5.0 | 12.1 | its weaving 1.3 to 1.9 for a very good weaver (Baines 1835, p. 240); matter weaves at 2.5 |
+| Cloth of cotton by hand, a m² | 4.1 | 20.6 | |
+| Nails, a kg | 4.04 (the smith's implement) | 4.04 | 10.5 to 15.7 a common smith, 3.1 to 3.9 a nailer, 1.4 a boy (Smith; a sixpenny nail at 7 lb a thousand, Jefferson, as works.md reckoned them); not mended, no row of its own |
+| Bar iron by the bloomery, by hand, a kg | 0.34 | 15.3 | 15.2 (Cleere's smelt, the smith's hours) |
+| Bar iron wholly by hand, a kg | 0.54 | 16.6 | about 250 at a prehistoric furnace (Crew 1991) |
+| Bar iron by matter's cheapest way of 1750, a kg | 0.27 | 0.27 | |
+| Charcoal by hand, a kg | 0.021 | 0.055 | 0.055 (Devereaux: the colliers' two and a half days a cord, 4:1) |
+| Charcoal wholly by hand, with the cutting, a kg | 0.053 | 0.087 | 0.066 to 0.088 at 4:1 (three to four man-days a cord), 0.12 to 0.16 at 7:1 |
+| Goods of 1750 with a hand's way | 66 of 81 | 70 of 81 | |
+| Goods a works makes with a hand's way | 83 of 207 | 88 of 207 | |
+
+What moved in the game, played on 20 December: planets 1 to 8, both starts, main (90edc56c) to 1900 against the branch to 2050, means of the eight, hungry months summed. Each was played once, on a machine shared with other runs, so the seconds are rough.
+
+| Ruler | Branch | Main | History |
+|---|---|---|---|
+| Cloth reckoned in 1750, days of a town's wage a load | 28.0 | 13.0 | not read |
+| The same in 1800, the mills come | 8.2 | 8.0 | |
+| Cast iron reckoned in 1750, settled, days' wage | 6 to 170 (five of eight under 11) | 6 to 9 | |
+| Real wage (1750 = 1), settled, 1800 / 1850 / 1900 | 1.21 / 2.02 / 2.30 (1.68 to 2.75) | 0.90 / 1.43 / 3.09 (2.03 to 3.97) | about flat to 1800, 2.3 to 2.6 by 1900 (remembered) |
+| Real wage 1900, landfall | 1.02 (0.38 to 1.52) | 1.08 (0.42 to 1.47) | |
+| Output a head 1900, settled | 3.30 | 4.82 | |
+| People 1900, settled | 493,000 (473,000 to 519,000) | 474,000 (436,000 to 510,000) | 5 to 5.6 times 1750's 135,000 |
+| People 1900, landfall | 844,000 (429,000 to 1,380,000) | 885,000 (419,000 to 1,086,000) | |
+| Goods made 1900, settled / landfall | 118 / 128 | 116 / 130 | |
+| Hungry months 1750 to 1900, settled / landfall, all eight | 288 / 691 | 246 / 786 | |
+| The slowest year to 1900 | 6.31 s | 5.95 s | under 6 s |
+
+The real wage now ends in history's band in 1900, but it climbs too soon: the basket of 1750 holds cloth at twice main's price, and as the region's cloth gets cheaper the index rises, where Britain's stood about still to 1800 (remembered). The real wage is read on 1750's basket, so the dearer homespun is most of that move; it is not traced further. In three settled histories of eight the reckoning prices cast iron in 1750 at 28 days' wage or more (on planet 4, 14 a load, 96% of it hours): a furnace's plant is reckoned in wrought iron, and a town with no finery reckons its bar by the bloomery, now fifteen hours a kilogram; by 1800 it reads 1 to 2 days' wage, as main's. The bloomery is still at work in 1750 on every planet (the bloomeries of Sweden and America worked on, from memory). Bar iron's base price is now the finery's, 0.30 against cast iron's 0.29, where it had been the bloomery's 0.13, under its own pig; England's bar sold for two to three times its pig (from memory), and the finery's hours are the next row to read. Every history plays to 2050 with the money balanced every month; planet 2's colony again grows to 4.5 million people at a real wage of 0.04 in 2050, the fault the crops filed. The slowest year to 2050 was 13.8 s, planet 2's colony in 2020. `data/matter/by_hand.toml` keeps its fields: no key added or renamed. The goldens are taken again; nothing kept in a save changed.
+In the game: Goods, the prices of Cloth and Wrought iron.
+
 **Crops from the climate, landed.** Stella, 20 December 2026: "as far as I'm aware, the game is not stable right now. If we want crops climate in, which I think we do, I think it should go in now because anything we do to tune stuff is kind of lost on the fact that we don't have the important thing that we want to add later." So the crops and the fish of 18 December are on main: eleven crops read from FAO's EcoCrop against the planet's own months, the grain the cereal that pays best on each square, cotton, flax and hemp on fields of their own, and boats fishing a stock that grows back ([land.md](rules/land.md), [fish.md](rules/fish.md)). They land on the land rule they found, the logit of the sectors' bids. The third round, land rationed by its rent, stays on the branch (commit 10b8fa8a): its 1750 gave 16 to 20 bushels an acre, but its people went hungry 432 to 662 months a history to 1900, and what a square gives, and to whom, is the land's season's (supply.md, piece 4). Read against history on planets 1 to 8, both starts, to 1900; main's figures beside them for reference only:
 
 | Ruler | Crops | Main | History |
