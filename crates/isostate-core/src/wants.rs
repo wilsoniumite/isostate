@@ -395,14 +395,21 @@ impl Cleared {
 /// budget each. Every group chooses at the month's prices with its whole
 /// budget, and each good's stock is shared at one share over all who asked of
 /// it, the other buyers of the day's trade with them, as the market always
-/// shared it. What a group could not get leaves its money in the purse: it is
-/// not spent again this month. A second round, spending what a short good left
-/// on what is still there, doubled the households' spending in a new colony,
-/// where most shelves are bare, and with it the money wage, so that no working
-/// of ore paid (planet 7's landfall, 1751 to 1785); it waits for the rate,
-/// when money held has a worth of its own (docs/designs/market.md). Plant is
-/// served from what the day's trade leaves when it waits, else with the day's
-/// trade. Prices do not move here.
+/// shared it. What a group could not get of a good it seeks of the other goods
+/// that serve the same need and are still on the shelf, cheapest a unit of the
+/// need first, as far as the money it meant for the short good goes and no
+/// further than the need it left unmet: a ration not had of milk is sought of
+/// bread (round four of the supply turn, 20 December 2026: a town's whole
+/// floor of food goes to the one food cheapest a ration, and where that one ran
+/// short the town went hungry beside shelves of the others). What it still
+/// could not get leaves its money in the purse: it is not spent again this
+/// month. A second round spending everything a short good left on whatever is
+/// still there doubled the households' spending in a new colony, where most
+/// shelves are bare, and with it the money wage, so that no working of ore paid
+/// (planet 7's landfall, 1751 to 1785); it waits for the rate, when money held
+/// has a worth of its own (docs/designs/market.md). Plant is served from what
+/// the day's trade leaves when it waits, else with the day's trade. Prices do
+/// not move here.
 pub fn clear_town(mk: &Market, buyers: &[Buyer], needs: &[Need], servers: &[Vec<(usize, f64)>]) -> Cleared {
     let G = mk.price.len();
     let S = needs.len();
@@ -416,7 +423,7 @@ pub fn clear_town(mk: &Market, buyers: &[Buyer], needs: &[Need], servers: &[Vec<
     };
     let shop = Shop::at(mk.price, servers, needs);
     let (mut low, mut more) = (vec![0.0; S], vec![0.0; S]);
-    let mut parts: Vec<Vec<(usize, usize, f64)>> = vec![Vec::new(); K];
+    let mut parts: Vec<Vec<(usize, usize, f64, f64)>> = vec![Vec::new(); K];
     let mut each = Vec::new();
     let mut asked = vec![0.0; G];
     for (k, b) in buyers.iter().enumerate() {
@@ -426,11 +433,11 @@ pub fn clear_town(mk: &Market, buyers: &[Buyer], needs: &[Need], servers: &[Vec<
         }
         choose(cash / b.heads, needs, b.weights, &shop, b.held, &mut low, &mut more);
         goods_of(&shop, &low, &more, &mut each);
-        for &(s, g, q, _) in &each {
+        for &(s, g, q, prop) in &each {
             let a = q * b.heads;
             if a > 0.0 {
                 asked[g] += a;
-                parts[k].push((s, g, a));
+                parts[k].push((s, g, a, prop));
             }
         }
     }
@@ -445,12 +452,58 @@ pub fn clear_town(mk: &Market, buyers: &[Buyer], needs: &[Need], servers: &[Vec<
         out.fill[g] = if want > 1e-12 { (stock / want).min(1.0) } else { 1.0 };
         left[g] = (stock - out.fill[g] * want).max(0.0);
     }
+    // what each group did not get of each need, in units of the need, and the money it meant for it
+    let mut unmet = vec![vec![0.0; S]; K];
+    let mut meant = vec![vec![0.0; S]; K];
     for k in 0..K {
-        for &(s, g, a) in &parts[k] {
+        for &(s, g, a, prop) in &parts[k] {
             let got = a * out.fill[g];
             out.ask[k][g] += a;
             out.got[k][g] += got;
             out.spend[k][s] += got * mk.price[g];
+            if got < a {
+                unmet[k][s] += (a - got) * prop;
+                meant[k][s] += (a - got) * mk.price[g];
+            }
+        }
+    }
+    // sought of the other goods of the need still on the shelf, cheapest a unit of the need
+    // first, shared over the groups as they seek it
+    for s in 0..S {
+        if !(0..K).any(|k| unmet[k][s] > 0.0 && meant[k][s] > 0.0) {
+            continue;
+        }
+        let mut by: Vec<(f64, usize, f64)> = servers[s]
+            .iter()
+            .filter(|&&(g, prop)| g < G && prop > 0.0 && left[g] > 0.0 && mk.price[g].is_finite() && mk.price[g] >= 0.0)
+            .map(|&(g, prop)| (mk.price[g] / prop, g, prop))
+            .collect();
+        by.sort_by(|a, b| a.0.total_cmp(&b.0).then(a.1.cmp(&b.1)));
+        for &(_, g, prop) in &by {
+            let price = mk.price[g];
+            let seek: Vec<f64> = (0..K)
+                .map(|k| {
+                    let by_need = unmet[k][s] / prop;
+                    let by_money = if price > 0.0 { meant[k][s] / price } else { f64::INFINITY };
+                    by_need.min(by_money).max(0.0)
+                })
+                .collect();
+            let all: f64 = seek.iter().sum();
+            if !(all > 0.0) {
+                continue;
+            }
+            let share = (left[g] / all).min(1.0);
+            for k in 0..K {
+                let got = seek[k] * share;
+                if got > 0.0 {
+                    out.ask[k][g] += got;
+                    out.got[k][g] += got;
+                    out.spend[k][s] += got * price;
+                    unmet[k][s] = (unmet[k][s] - got * prop).max(0.0);
+                    meant[k][s] = (meant[k][s] - got * price).max(0.0);
+                }
+            }
+            left[g] = (left[g] - all * share).max(0.0);
         }
     }
     if mk.plant_waits {

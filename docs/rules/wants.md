@@ -31,10 +31,12 @@ With no further rule this gives bread first and meat when the money allows, a sm
 Each month, after every other buyer has asked (`clear_town`, called from the month's clearing):
 
 1. Every group chooses at the month's prices with its whole budget. Each good's stock is shared at one share over all who asked of it: the groups, the works, the land's machines. That share is the other buyers' fill.
-2. What a group could not get leaves its money in the purse. It is not spent again this month.
+2. What a group could not get of a good it seeks of the other goods that serve the same need and are still on the shelf, cheapest a unit of the need first, shared over the groups as they seek it: as far as the money it meant for the short good goes, and no further than the need it left unmet. What it still could not get leaves its money in the purse. It is not spent again this month.
 3. Orders for plant wait for the day's trade (tree: "plant waits") and share what is left.
 
 Prices do not move here. The price step reads everything the groups asked, the goods no shop had among them: that asking is what calls a maker to a good the town lacks.
+
+**A second round within the need, since 20 December 2026** (the supply turn's round four, not landed). A group's whole floor of food goes to the one food cheapest a ration, and the turn's line prices that food where the choice flips, so a town's month asked several times what its shelf held of it: on planet 1's half start Elmgate asked 105,322 of milk in July 1801 with 15,487 on the shelf, beside 12,600 of preserved food unsold, and from 1801 to 1812 a group somewhere went short in 56 town-months, 30 of them on milk. Sought of the need's other goods, 7 (4 of them groups of a few hundred), each where every food on the shelf ran out. It is the round dropped on 18 December, below, held to the need it left unmet; whether the colony now makes its iron is to be seen.
 
 **One round, not several.** Two ways to spend what a short good leaves were tried on 18 December 2026, and both are gone:
 - Later rounds that spent it on whatever was still on the shelves, or on the same need's goods still there. In a new colony most shelves are bare, so the households' spending and the money wage doubled, and no working of ore paid: planet 7's colony made no iron by 1800 (57 and then 52 goods of 87 in `tests/whole_game.rs`).
