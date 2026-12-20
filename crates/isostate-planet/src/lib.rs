@@ -168,8 +168,6 @@ enum Made {
     /// Everything the view draws; the planet itself where it was made here
     /// or is in hand.
     Globe(Box<Globe>, Option<Whole>),
-    /// The planet itself, made behind a globe read from its file (`start_making`).
-    Whole(Whole),
     Failed(String),
 }
 
@@ -191,15 +189,6 @@ struct Making {
     began: Instant,
     done: bool,
     from: Source,
-    /// Whether the view still wants what is being made: let go when the view is (`Drop`), so that a
-    /// planet behind a kept globe is not made for a view already gone.
-    wanted: Arc<std::sync::atomic::AtomicBool>,
-}
-
-impl Drop for Making {
-    fn drop(&mut self) {
-        self.wanted.store(false, std::sync::atomic::Ordering::Relaxed);
-    }
 }
 
 /// The globe of a planet made and worn: the game's own region found on it
@@ -217,23 +206,24 @@ fn globe_of(p: &Planet, w: &Worn, file: &Result<PathBuf, String>) -> Globe {
     g
 }
 
-/// The planet, read in turn from where its globe is kept; from the planet in
+/// The planet, read in turn from where its globe is kept (beside the game's
+/// planets, or carried by a release: `set_carried_dir`); from the planet in
 /// hand (the start page's), its film sent at once and its globe taken in
 /// seconds; or made, and given to the hand. A planet left before it is made
 /// is made all the same, given to the hand and kept, and what it sends falls
 /// on a closed channel.
 ///
-/// A globe read from its file has no planet behind it, and a region picked on
-/// it can neither say the key grounds it lacks (`globeland::grounds_of_region`)
-/// nor be laid flat for the game without one. So the planet itself is then made
-/// behind it while the view is open, as the game would make it when a region
-/// is chosen, and given to the hand: the grounds are said once it is in, and
-/// Start here finds it made. A view left before its turn comes makes nothing.
+/// A globe read from its file has no planet behind it, and none is made: a
+/// region picked on it reads its key grounds from the globe itself
+/// (`Globe::grounds`), and Start here has the game make the planet as it
+/// makes any it has not kept, on the loading screen.
 fn start_making(ask: &Ask) -> Making {
     let (tx, rx) = mpsc::channel();
     let ask = ask.clone();
-    let file = ask.name().map(|n| globe::path(&globeland::cache_dir(), &n));
-    let kept = !ask.fresh && file.as_ref().is_ok_and(|f| f.is_file());
+    let own = ask.name().map(|n| globe::path(&globeland::cache_dir(), &n));
+    let carried = ask.name().ok().and_then(|n| carried_globe(&n));
+    let kept = !ask.fresh && (own.as_ref().is_ok_and(|f| f.is_file()) || carried.is_some());
+    let file = own;
     let hand = || if ask.fresh { None } else { globeland::whole_in_hand(ask.seed, &ask.globe) };
     let from = if kept {
         Source::Kept
@@ -242,35 +232,15 @@ fn start_making(ask: &Ask) -> Making {
     } else {
         Source::Made
     };
-    let wanted = Arc::new(std::sync::atomic::AtomicBool::new(true));
-    let still = wanted.clone();
     let _ = std::thread::Builder::new().name("the planet".into()).spawn(move || {
         let hand = || if ask.fresh { None } else { globeland::whole_in_hand(ask.seed, &ask.globe) };
-        if kept && let Ok(f) = &file && let Some(g) = globe::read(f) {
-            let whole = hand();
-            let behind = whole.is_none() && !ask.watch;
-            let _ = tx.send(Made::Globe(Box::new(g), whole));
-            if !behind {
-                return;
-            }
-            // the planet behind the globe, made in its turn while the view still wants it
-            let Ok(s) = ask.globe.settings() else { return };
-            let _turn = globeland::making_turn();
-            if !still.load(std::sync::atomic::Ordering::Relaxed) {
-                return;
-            }
-            let whole = match hand() {
-                Some(w) => w,
-                None => {
-                    MADE.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
-                    let p = isostate_globe::make(ask.seed, &s);
-                    let w = isostate_globe::wear(&p);
-                    let whole: Whole = Arc::new((p, w));
-                    globeland::give_to_hand(ask.seed, &ask.globe, whole.clone());
-                    whole
-                }
-            };
-            let _ = tx.send(Made::Whole(whole));
+        // its own kept globe first, then the release's, read where it lies and never touched
+        let read = || {
+            let own = file.as_ref().ok().filter(|f| f.is_file()).and_then(|f| globe::read(f));
+            own.or_else(|| carried.as_ref().and_then(|f| std::fs::read(f).ok()).and_then(|b| globe::from_bytes(&b)))
+        };
+        if kept && let Some(g) = read() {
+            let _ = tx.send(Made::Globe(Box::new(g), hand()));
             return;
         }
         let from_hand = |w: Whole| {
@@ -312,7 +282,39 @@ fn start_making(ask: &Ask) -> Making {
         let g = globe_of(&whole.0, &whole.1, &file);
         let _ = tx.send(Made::Globe(Box::new(g), Some(whole)));
     });
-    Making { rx: Mutex::new(rx), began: Instant::now(), done: false, from, wanted }
+    Making { rx: Mutex::new(rx), began: Instant::now(), done: false, from }
+}
+
+static CARRIED: Mutex<Option<PathBuf>> = Mutex::new(None);
+
+/// Look in `dir` too for a planet's globe before one is made: the folder of
+/// planets a release carries beside the program (docs/RELEASING.md), as the
+/// core looks there for its regions (`globeland::set_carried_dir`). A carried
+/// globe is read where it lies, and only under the name this view gives it
+/// (`globe::path`): one made by other code is not found.
+pub fn set_carried_dir(dir: PathBuf) {
+    if let Ok(mut d) = CARRIED.lock() {
+        *d = Some(dir);
+    }
+}
+
+/// The carried globe of the planet named `planet`, if a release carries it.
+fn carried_globe(planet: &str) -> Option<PathBuf> {
+    let dir = CARRIED.lock().ok().and_then(|d| d.clone())?;
+    Some(globe::path(&dir, planet)).filter(|p| p.is_file())
+}
+
+/// What a release carries of planet `seed` under the knobs `g` (the viewer's `carried.rs`), from
+/// one making of the planet: its region where `g` puts it, laid flat as the game lays one it makes
+/// (`globeland::area`) and as the game keeps it (`globeland::to_bytes`), and its globe, so that the
+/// first game and the first visit to the globe open at once.
+pub fn make_carried(seed: u64, g: &GlobeParams) -> Result<(Vec<u8>, Globe), String> {
+    let s = g.settings()?;
+    let p = isostate_globe::make(seed, &s);
+    let w = isostate_globe::wear(&p);
+    let a = globeland::chosen(&p, &w, g.at()).ok_or_else(|| format!("planet {seed} has no area of 240 by 168 km that is half land"))?;
+    let area = globeland::Area::from_flat(&p, &w, &isostate_globe::flat::hand_over(&p, &w, &a, &isostate_globe::flat::Frame::CORE_GLOBE));
+    Ok((globeland::to_bytes(&area), globe_of(&p, &w, &Err(String::new()))))
 }
 
 /// What has to be laid again.
@@ -341,19 +343,48 @@ pub struct Region {
     pub area: Option<Frame>,
     /// What it holds, a few lines.
     pub facts: Vec<String>,
-    /// The key grounds it lacks, in a line, once read on a thread from the
-    /// planet in hand (`globeland::grounds_of_region`); None while it is
-    /// read, or where the planet is not in hand.
-    pub grounds: Arc<Mutex<Option<String>>>,
+    /// The key grounds it lacks, in a line, read from the globe at the pick
+    /// (`key_grounds_of`); None where no region will do.
+    pub grounds: Option<String>,
 }
 
-/// The line of a region's key grounds: those it lacks, a warning, or that it holds all six.
-pub fn grounds_line(lacks: &[&str]) -> String {
-    if lacks.is_empty() {
-        "holds all six key grounds: iron, coal, copper, salt, clay, limestone".to_string()
-    } else {
-        format!("lacks {}: goods that need it can never be made here", lacks.join(", "))
+/// How far from its floor the globe's reading of a key ground is sure, as a
+/// share of the floor: below the first the region lacks it, above the
+/// second it holds it, and between the two it holds little, which the game
+/// may find enough to mine or not. Over 160 regions of planets 7, 1, 2 and 3
+/// (20 December 2026, `examples/grounds_agree.rs`) the globe said what the
+/// game finds at 157; the three it missed, each a ground at its floor, are
+/// in the band, with six more. Outside it the card was never wrong: 36
+/// grounds lacking and 915 held, a ground at a time.
+pub const LITTLE: (f64, f64) = (0.5, 1.5);
+
+/// The key grounds a region lacks and those it holds little of, by their
+/// words, from each one's greatest field over the region (`key_grounds_of`)
+/// against its floor (`LITTLE`).
+pub fn grounds_words(fields: &[f64; globeland::KEY_N]) -> (Vec<&'static str>, Vec<&'static str>) {
+    let (mut lacks, mut little) = (Vec::new(), Vec::new());
+    for ((word, ground), &f) in globeland::KEY_GROUNDS.iter().zip(fields) {
+        let floor = isostate_core::prospect::floor_of(ground);
+        if f < LITTLE.0 * floor {
+            lacks.push(*word);
+        } else if f <= LITTLE.1 * floor {
+            little.push(*word);
+        }
     }
+    (lacks, little)
+}
+
+/// The line of a region's key grounds: those it lacks, a warning; those it
+/// holds little of, a caution; or that it holds all six.
+pub fn grounds_line(lacks: &[&str], little: &[&str]) -> String {
+    let mut out = Vec::new();
+    if !lacks.is_empty() {
+        out.push(format!("lacks {}: goods that need {} can never be made here", lacks.join(", "), if lacks.len() == 1 { "it" } else { "them" }));
+    }
+    if !little.is_empty() {
+        out.push(format!("{} {}: perhaps too little to mine", if out.is_empty() { "little" } else { "Little" }, little.join(", ")));
+    }
+    if out.is_empty() { "holds all six key grounds: iron, coal, copper, salt, clay, limestone".to_string() } else { out.join(". ") }
 }
 
 /// What the view shows.
@@ -390,10 +421,16 @@ pub struct View {
     remake: Option<Ask>,
     /// The planet drawn flat, by latitude and longitude, in place of the globe (flat.rs).
     pub flat: bool,
+    /// The view laid again for another planet, the camera kept where it looked (`Reopen`).
+    camera_kept: bool,
+    /// The flat map shows all it should: its layer, its rivers and the region picked
+    /// (`flat::draw`, which paints it on a thread of its own).
+    pub flat_drawn: bool,
 }
 
 impl View {
-    /// Whether the planet itself is in hand, and not its globe alone: a region's grounds can be read from it.
+    /// Whether the planet itself is in hand, and not its globe alone: a region picked is laid flat and
+    /// kept from it, so that the game begun there opens at once (`ready_to_play`).
     pub fn has_whole(&self) -> bool {
         self.whole.is_some()
     }
@@ -418,6 +455,8 @@ impl View {
             settings_open: false,
             remake: None,
             flat: false,
+            camera_kept: false,
+            flat_drawn: false,
         }
     }
 
@@ -548,7 +587,7 @@ impl Plugin for PlanetPlugin {
             .add_message::<PlanetDone>()
             .add_systems(Update, (enter, receive, ui::over_ui, input, turn_slowly, ui::buttons, ui::timeline_click, advance, draw_today, draw_film, draw_lines, ease_camera, ui::texts, ui::legend, busy, leave).chain().run_if(resource_exists::<Ask>))
             // (the flat map after the globe's own drawing; another planet asked for is laid last)
-            .add_systems(Update, (flat::draw, flat::click, ui::settings, remake).chain().after(leave).run_if(resource_exists::<Ask>));
+            .add_systems(Update, (flat::draw, flat::click, ui::settings, ui::grounds_and_keys, remake).chain().after(leave).run_if(resource_exists::<Ask>));
     }
 }
 
@@ -567,7 +606,8 @@ fn enter(mut commands: Commands, ask: Res<Ask>, view: Option<Res<View>>, making:
     }
     let font = host_font.map_or_else(|| fonts.add(Font::from_bytes(FREDOKA.to_vec())), |h| h.0.clone());
     commands.insert_resource(ui::UiFont(font.clone()));
-    let orbit = Orbit::at(20.0, 0.0, 3.2);
+    // a view laid again for another planet looks where the last one looked, from as far
+    let orbit = reopen.as_ref().and_then(|r| r.orbit).map_or(Orbit::at(20.0, 0.0, 3.2), |o| Orbit::at(o.to.0, o.to.1, o.to.2));
     let mut cam = commands.spawn((
         Part,
         PlanetCam,
@@ -601,7 +641,7 @@ fn enter(mut commands: Commands, ask: Res<Ask>, view: Option<Res<View>>, making:
     v.start = ask.start.min(ask.starts.len().saturating_sub(1));
     v.knobs = ask.globe.knobs.clone();
     if let Some(r) = reopen {
-        (v.flat, v.settings_open) = (r.flat, r.settings_open);
+        (v.flat, v.settings_open, v.camera_kept) = (r.flat, r.settings_open, r.orbit.is_some());
         commands.remove_resource::<Reopen>();
     }
     commands.insert_resource(v);
@@ -638,7 +678,8 @@ fn leave(world: &mut World) {
 fn remake(world: &mut World) {
     let Some(ask) = world.get_resource_mut::<View>().and_then(|mut v| v.remake.take()) else { return };
     let target = world.remove_resource::<shots::Target>();
-    let reopen = world.get_resource::<View>().map_or(Reopen { flat: false, settings_open: false }, |v| Reopen { flat: v.flat, settings_open: v.settings_open });
+    let orbit = world.get_resource::<Orbit>().copied();
+    let reopen = world.get_resource::<View>().map_or(Reopen { flat: false, settings_open: false, orbit: None }, |v| Reopen { flat: v.flat, settings_open: v.settings_open, orbit });
     take_away(world);
     if let Some(t) = target {
         world.insert_resource(t);
@@ -647,11 +688,13 @@ fn remake(world: &mut World) {
     world.insert_resource(reopen);
 }
 
-/// What a view laid again keeps of the one before it.
+/// What a view laid again keeps of the one before it: the flat map or the
+/// globe, the settings open or the layers, and where the camera looked from.
 #[derive(Resource)]
 struct Reopen {
     flat: bool,
     settings_open: bool,
+    orbit: Option<Orbit>,
 }
 
 /// Another planet's number, from the clock, not this one (as the start page's Randomise draws one).
@@ -697,11 +740,11 @@ pub fn take_away(world: &mut World) {
 }
 
 /// Whether the globe of this planet can be shown at once: kept beside the
-/// game's planets, or the planet in hand. One that is neither takes a minute
-/// to make.
+/// game's planets or carried by the release, or the planet in hand. One that
+/// is none of these takes a minute or more to make.
 pub fn at_hand(ask: &Ask) -> bool {
     let kept = ask.name().is_ok_and(|n| globe::path(&globeland::cache_dir(), &n).is_file());
-    kept || globeland::whole_in_hand(ask.seed, &ask.globe).is_some()
+    kept || ask.name().ok().and_then(|n| carried_globe(&n)).is_some() || globeland::whole_in_hand(ask.seed, &ask.globe).is_some()
 }
 
 /// Whether the view has its planet: the globe shown, or the making failed.
@@ -773,7 +816,8 @@ fn receive(mut commands: Commands, making: Option<ResMut<Making>>, view: Option<
                     view.time = view.today();
                     view.playing = false;
                 }
-                if let Some((la, lo)) = g.home {
+                // (turned to the game's region, unless it is another planet laid where the last was looked at)
+                if let Some((la, lo)) = g.home.filter(|_| !view.camera_kept) {
                     *orbit = Orbit { to: (la as f32, lo as f32, orbit.to.2), ..*orbit };
                 }
                 view.globe = Some(g);
@@ -786,13 +830,6 @@ fn receive(mut commands: Commands, making: Option<ResMut<Making>>, view: Option<
                     Source::Hand => format!("Opened planet in {secs:.1} s"),
                     Source::Kept => format!("Loaded planet in {secs:.1} s"),
                 };
-            }
-            Made::Whole(w) => {
-                view.whole = Some(w);
-                // a region picked before the planet was in has its grounds read now
-                if let Some(at) = view.region.as_ref().filter(|r| r.area.is_some()).map(|r| r.asked) {
-                    pick(&mut view, at.0, at.1);
-                }
             }
             Made::Failed(e) => {
                 view.said = format!("Could not create planet. {e}");
@@ -1331,19 +1368,29 @@ pub fn pick(view: &mut View, la: f64, lo: f64) {
     let land = |q: isostate_globe::grid::V3| g.land.get(lg.cell_of(q));
     let area = globeland::chosen_by(&land, g.radius_km, (la, lo));
     let facts = area.as_ref().map(|a| facts(&g, a)).unwrap_or_else(|| vec!["a region is 240 by 168 km, at least half land, with some sea".into()]);
-    // the key grounds, read on a thread from the planet in hand: a region laid flat takes a second or two
-    let grounds: Arc<Mutex<Option<String>>> = Arc::default();
-    if let (Some(a), Some(whole)) = (area.clone(), view.whole.clone()) {
-        let (out, seed) = (grounds.clone(), g.seed);
-        let _ = std::thread::Builder::new().name("the region's grounds".into()).spawn(move || {
-            let (_, lacks) = globeland::grounds_of_region(seed, &whole.0, &whole.1, &a);
-            if let Ok(mut o) = out.lock() {
-                *o = Some(grounds_line(&lacks));
-            }
-        });
-    }
+    // the key grounds, read from the globe as the game's mines will find them: some milliseconds
+    let grounds = area.as_ref().map(|a| {
+        let (lacks, little) = grounds_words(&key_grounds_of(&g, a));
+        grounds_line(&lacks, &little)
+    });
     view.region = Some(Region { asked: (la, lo), area, facts, grounds });
     view.redo.lines = true;
+}
+
+/// Each key ground's greatest field over the region `a` (`globeland::key_fields`), read from the
+/// globe node by node (`Globe::grounds_at`), as the game's mines will find them when the region is
+/// laid flat (`globeland::grounds_of_region`, which needs the planet itself).
+pub fn key_grounds_of(g: &Globe, a: &Frame) -> [f64; globeland::KEY_N] {
+    let (fw, fh) = globeland::region_nodes();
+    let nodes: Vec<globeland::KeyNode> = (0..fw * fh)
+        .into_par_iter()
+        .map(|k| {
+            let mut x = [0f32; globeland::KEY_N];
+            let water = g.grounds_at(globeland::node_point(a, k), &mut x);
+            globeland::KeyNode { water, x }
+        })
+        .collect();
+    globeland::key_fields(&nodes)
 }
 
 /// What a region holds, in a few lines: its land, its climates, its riches.
@@ -1364,10 +1411,11 @@ pub fn facts(g: &Globe, a: &Frame) -> Vec<String> {
         if let Some(k) = isostate_globe::Koppen::ALL.get(g.koppen[v] as usize) {
             groups[k.group() as usize] += 1;
         }
-        coal += (g.riches[v][0] > 0) as usize;
-        iron += (g.riches[v][1] > 0) as usize;
+        coal += (g.grounds[v][globe::COAL] > 0) as usize;
+        iron += (g.grounds[v][globe::IRON] > 0) as usize;
     }
-    let share = |k: usize| (100.0 * k as f64 / land.max(1) as f64).round() as i64;
+    // (a ground under some of the land, however little, is not said to lie under none of it)
+    let share = |k: usize| ((100.0 * k as f64 / land.max(1) as f64).round() as i64).max((k > 0) as i64);
     let mut climates: Vec<(usize, &str)> = [(groups[1], "tropical"), (groups[2], "dry"), (groups[3], "temperate"), (groups[4], "continental"), (groups[5], "polar")].into_iter().filter(|g| g.0 * 20 >= land.max(1)).collect();
     climates.sort_by(|a, b| b.0.cmp(&a.0));
     vec![
@@ -1585,7 +1633,7 @@ mod tests {
             climate_n: 2,
             climate: vec![14; 24],
             ice: vec![0; k],
-            riches: vec![[1, 2, 3, 4, 5, 6, 7, 8, 9]; k],
+            grounds: vec![[1, 2, 3, 4, 5, 6]; k],
             rivers: vec![globe::River { a: [1.0, 0.0, 0.0], b: [0.0, 1.0, 0.0], q: 12.5 }],
             plates: globe::Plates { n: 2, plate: vec![1; 24], age_myr: vec![30; 24], kind: vec![0; 24], boundary: vec![0; 24], hotspots: vec![[0.0, 0.0, 1.0]] },
             film: Film { n: 2, era_myr: 50.0, per_era: 1, total: 3, frames: vec![Arc::new(globe::Frame { height_m: vec![-3; 24], plate: vec![2; 24] }); 3], turns: Vec::new() },
@@ -1610,7 +1658,7 @@ mod tests {
     /// The planet's making, as the tests give it: a channel whose sender the test holds.
     fn given(app: &mut App) -> mpsc::Sender<Made> {
         let (tx, rx) = mpsc::channel();
-        app.insert_resource(Making { rx: Mutex::new(rx), began: Instant::now(), done: false, from: Source::Kept, wanted: Arc::default() });
+        app.insert_resource(Making { rx: Mutex::new(rx), began: Instant::now(), done: false, from: Source::Kept });
         tx
     }
 
@@ -1708,6 +1756,7 @@ mod tests {
         let mut ask = app.world().resource::<Ask>().clone();
         ask.starts = vec!["Settled".into(), "Landfall".into()];
         let knobs = app.world().resource::<View>().knobs.clone();
+        *app.world_mut().resource_mut::<Orbit>() = Orbit::at(40.0, -60.0, 2.0);
         ask_again(&mut app.world_mut().resource_mut::<View>(), &ask, 8, knobs);
         // (the planet is looked for again: given here, as the first was)
         app.update();
@@ -1721,6 +1770,9 @@ mod tests {
         assert!(a.guest && a.seed == 8 && a.globe.knobs.get("rain") == Some(&1.5) && a.globe.lat.is_none(), "{a:?}");
         let v = app.world().resource::<View>();
         assert!(v.flat && v.start == 1 && v.region.is_none() && v.globe.is_some());
+        // the camera where it looked, and not turned to the new planet's own region
+        let o = *app.world().resource::<Orbit>();
+        assert_eq!(o.to, (40.0, -60.0, 2.0), "the camera was not kept where it looked");
         assert_eq!(count::<Part>(&mut app), parts, "laid again, the view is not what it was");
         leave_with(&mut app.world_mut().resource_mut::<View>(), None, false);
         app.update();
@@ -1729,12 +1781,51 @@ mod tests {
         assert_eq!(left(&mut app), before);
     }
 
+    /// A region picked says at once the key grounds it lacks, read from the globe alone: the
+    /// grounds each point keeps, node by node, through the rule the game's mines are laid by
+    /// (`globeland::key_fields`), the sea's water at a shore with them.
+    #[test]
+    fn a_region_says_its_key_grounds_from_the_globe_alone() {
+        assert_eq!(globe::GROUNDS, globeland::KEY_GROUNDS.map(|(_, g)| g), "the globe keeps the core's key grounds, in its order");
+        assert_eq!((globe::GROUNDS[globe::IRON], globe::GROUNDS[globe::COAL]), ("iron", "coal"));
+        let mut g = tiny_globe();
+        // iron, copper, fireclay and limestone within reach everywhere, no coal, and no salt but the sea's
+        g.grounds = vec![[255, 0, 255, 0, 255, 255]; g.grounds.len()];
+        let place = |q: isostate_globe::grid::V3| (q[2].asin().to_degrees(), q[1].atan2(q[0]).to_degrees());
+        let (la, lo) = place(globe::vertex(g.n, 0, 2, 2));
+        let fields = key_grounds_of(&g, &region_frame(&g, la, lo));
+        assert_eq!(globeland::key_lacking(&fields), ["coal", "salt"]);
+        let (lacks, little) = grounds_words(&fields);
+        assert_eq!(grounds_line(&lacks, &little), "lacks coal, salt: goods that need them can never be made here");
+        // the sea across the region's east half: a shore, and the sea's water at hand for salt
+        let s = globe::side(g.n);
+        for j in 0..s {
+            for i in 3..s {
+                g.water[globe::index(g.n, 0, i, j)] = globe::SEA;
+            }
+        }
+        let (a, b) = (globe::vertex(g.n, 0, 2, 2), globe::vertex(g.n, 0, 3, 2));
+        let (la, lo) = place(isostate_globe::grid::unit([a[0] + b[0], a[1] + b[1], a[2] + b[2]]));
+        let frame = region_frame(&g, la, lo);
+        let (lacks, little) = grounds_words(&key_grounds_of(&g, &frame));
+        assert_eq!(grounds_line(&lacks, &little), "lacks coal: goods that need it can never be made here");
+        // coal at its floor (the grade 23 of 255 is 0.09, twice which is 0.18): little, and not lacking
+        for v in g.grounds.iter_mut() {
+            v[globe::COAL] = 23;
+        }
+        let (lacks, little) = grounds_words(&key_grounds_of(&g, &frame));
+        assert_eq!((lacks.as_slice(), little.as_slice()), ([].as_slice(), ["coal"].as_slice()));
+        assert_eq!(grounds_line(&lacks, &little), "little coal: perhaps too little to mine");
+        assert_eq!(grounds_line(&["copper"], &["coal", "iron"]), "lacks copper: goods that need it can never be made here. Little coal, iron: perhaps too little to mine");
+        assert_eq!(grounds_line(&[], &[]), "holds all six key grounds: iron, coal, copper, salt, clay, limestone");
+    }
+
     #[test]
     fn a_region_chosen_is_carried_as_the_command_line_rounds_it() {
         let mut view = View::new();
         let g = tiny_globe();
         assert_eq!(picked_at(&view), None);
-        view.region = Some(Region { asked: (12.3, -40.0), area: Some(region_frame(&g, 12.34567, -40.00049)), facts: Vec::new(), grounds: Arc::default() });
+        view.region = Some(Region { asked: (12.3, -40.0), area: Some(region_frame(&g, 12.34567, -40.00049)), facts: Vec::new(), grounds: None });
         let at = picked_at(&view).expect("a region picked");
         assert_eq!(at, (12.346, -40.0));
         let args = Ask::new(7).game_args(Some(at));

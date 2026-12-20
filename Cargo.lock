@@ -2965,6 +2965,7 @@ dependencies = [
  "bevy",
  "isostate-core",
  "isostate-globe",
+ "isostate-matter",
  "miniz_oxide 0.8.9",
  "rayon",
 ]

@@ -166,8 +166,6 @@ pub(super) struct GlobeShot {
     last: Option<std::time::Instant>,
     /// the picture being taken asked for
     asked: bool,
-    /// when the region was picked, for the wait for its grounds
-    picked: Option<std::time::Instant>,
 }
 
 #[derive(Default, Clone, Copy, PartialEq, Eq, Debug)]
@@ -207,8 +205,9 @@ fn beside(path: &str, word: &str) -> String {
 /// flat and with `settings` its settings open, with `time` the frames timed
 /// (`still`: the film paused; else playing), then the globe's picture; with
 /// `globe-pick` a region picked 3° east of the game's own and its picture
-/// (`PATH-pick.png`), then Start here pressed, the game begun there with a
-/// picture of its own (`PATH-game.png`).
+/// (`PATH-pick.png`), or one picked at `pick:LAT/LON` with the camera turned
+/// to it, then Start here pressed, the game begun there with a picture of its
+/// own (`PATH-game.png`), unless the page is to `stay`.
 #[allow(clippy::too_many_arguments)]
 pub(super) fn shoot(
     mut commands: Commands,
@@ -222,6 +221,7 @@ pub(super) fn shoot(
     mut exit: MessageWriter<AppExit>,
     mut loading: ResMut<crate::loading::Loading>,
     mut next: ResMut<NextState<crate::program::Program>>,
+    orbit: Option<ResMut<isostate_planet::Orbit>>,
 ) {
     s.frames += 1;
     let frames = s.frames;
@@ -335,6 +335,10 @@ pub(super) fn shoot(
             g.at = frames;
         }
         Stage::Shot => {
+            // (the flat map is painted on a thread of its own: the picture waits for it)
+            if s.ask.flat && !g.asked && view.as_ref().is_some_and(|v| !v.flat_drawn) {
+                return;
+            }
             let path = s.ask.path.clone();
             match taken(&mut g, &mut commands, &path, &mut exit) {
                 None => {}
@@ -346,26 +350,34 @@ pub(super) fn shoot(
                 Some(true) => {
                     let Some(mut view) = view else { return };
                     let home = view.globe.as_ref().and_then(|gl| gl.home).unwrap_or((0.0, 0.0));
-                    isostate_planet::pick(&mut view, home.0, home.1 + 3.0);
+                    let (la, lo) = s.ask.pick.unwrap_or((home.0, home.1 + 3.0));
+                    isostate_planet::pick(&mut view, la, lo);
+                    // a place named is looked at, at once, as far off as the camera was
+                    if s.ask.pick.is_some()
+                        && let Some(mut o) = orbit
+                    {
+                        let (la, lo) = (la as f32, lo as f32);
+                        *o = isostate_planet::Orbit { lat: la, lon: lo, to: (la, lo, o.dist), ..*o };
+                    }
                     g.stage = Stage::Picked;
                 }
             }
         }
         Stage::Picked => {
-            // (the region's key grounds are read on a thread from the planet in hand, a second or two,
-            // and a globe read from its file has its planet made behind it first: up to ten minutes)
-            let reading = view.as_ref().is_some_and(|v| !v.has_whole() || v.region.as_ref().is_some_and(|r| r.grounds.lock().is_ok_and(|g| g.is_none())));
-            let since = *g.picked.get_or_insert_with(std::time::Instant::now);
-            if reading && !g.asked && since.elapsed().as_secs_f32() < 600.0 {
-                if frames % 600 == 0 {
-                    eprintln!("the region picked at {secs:.1} s: its grounds not read yet");
-                }
+            if s.ask.flat && !g.asked && view.as_ref().is_some_and(|v| !v.flat_drawn) {
                 return;
+            }
+            if !g.asked && let Some(r) = view.as_ref().and_then(|v| v.region.clone()) {
+                eprintln!("the region picked at {secs:.1} s: {}", r.grounds.unwrap_or_else(|| "no region will do there".into()));
             }
             let path = beside(&s.ask.path, "pick");
             match taken(&mut g, &mut commands, &path, &mut exit) {
                 None => {}
                 Some(false) => g.stage = Stage::Done,
+                Some(true) if s.ask.stay => {
+                    g.stage = Stage::Done;
+                    exit.write(AppExit::Success);
+                }
                 Some(true) => {
                     // Start here, as a click would press it
                     let Some(mut view) = view else { return };
