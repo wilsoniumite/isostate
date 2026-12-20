@@ -143,6 +143,28 @@ impl Table {
         }
     }
 
+    /// Wait until the keeper has written every save the thread has asked of
+    /// it (`Tally`). A save is counted before the answer that called for it
+    /// comes, so after an answer the file holds what it answered, and not a
+    /// save before it that says the same: a wait on what the file said once
+    /// took the harvest's save for the cancel's (20 December 2026).
+    fn saved(&self) {
+        let written = saves::waited_for(120.0, || self.live.tally.all_written());
+        let (asked, done) = self.live.tally.counts();
+        assert!(written, "{} ({asked} saves asked for and {done} written)", saves::gave_up(120.0, "every save asked for was to be written"));
+    }
+
+    /// The clock stops, and the interface asks the thread to keep the months
+    /// since the last save (`Cmd::Keep`). The thread does not answer it: the
+    /// save it asks for is seen in the count, and waited for.
+    fn keep(&self) {
+        let (before, _) = self.live.tally.counts();
+        self.live.send(Cmd::Keep);
+        let kept = saves::waited_for(120.0, || self.live.tally.counts().0 > before && self.live.tally.all_written());
+        let (asked, done) = self.live.tally.counts();
+        assert!(kept, "{} ({before} saves asked for before, {asked} now, and {done} written)", saves::gave_up(120.0, "the months were to be kept when the clock stopped"));
+    }
+
     fn year(&self) -> i32 {
         self.r.y0 + self.r.filled as i32 - 1
     }
@@ -270,10 +292,6 @@ fn same(a: &Table, b: &Table, when: &str) {
 }
 
 #[test]
-// Set aside on 20 December 2026 (BACKLOG, Mend first): its wait for the edits' save is
-// met by the save after the harvest too, so on a loaded machine it reads before the
-// second works and the cancel are written, and loads two waiting. The game is sound.
-#[ignore = "races the keeper: the harvest's save meets the wait meant for the cancel's"]
 fn a_game_left_in_the_middle_of_a_year_is_gone_on_with_there() {
     let dir = saves::test_dir("midyear-test");
     let file = dir.join("game.json");
@@ -288,8 +306,8 @@ fn a_game_left_in_the_middle_of_a_year_is_gone_on_with_there() {
     }
     assert_eq!((a.year(), a.live.months, a.live.at_turn()), (1753, 0, true));
     // (the thread saves the year's end on a thread of its own, after it has sent the year)
-    let kept = saves::waited_for(120.0, || saves::read(&file).is_ok_and(|s| (s.year, s.month) == (1753, 0)));
-    assert!(kept, "{}", saves::gave_up(120.0, "the year was to be saved"));
+    a.saved();
+    assert_eq!(saved_at(&file), Some((1753, 0)), "the year's save");
     for m in 1..=5 {
         assert!(!a.month());
         assert_eq!((a.live.months, a.live.at_turn()), (m, false));
@@ -315,18 +333,13 @@ fn a_game_left_in_the_middle_of_a_year_is_gone_on_with_there() {
     assert!(stands.pegs.contains(&cell), "the works to be has its stake");
     assert!(crate::live::order_words(&stands.waiting[0], &a.r).contains(&format!("{}, {}", cell % a.r.w, cell / a.r.w)), "{}", crate::live::order_words(&stands.waiting[0], &a.r));
 
-    // the save was written with the last edit: the month, and what waits
-    let kept = saves::waited_for(120.0, || saves::read(&file).is_ok_and(|s| (s.year, s.month) == (1753, 5)));
-    assert!(kept, "{}", saves::gave_up(120.0, "the edits were to be saved"));
-    // (the last save asked for is the one written: wait for the thread to have written it)
-    let in_june = |g: &isostate_core::save::Game| g.orders.iter().filter(|o| (o.year, o.month) == (1753, 5)).count();
-    let settled = saves::waited_for(120.0, || {
-        let g = opened(&file);
-        g.waiting.len() == 1 && in_june(&g) == 1
-    });
+    // the save was written with the last edit: the month, what waits, and what was carried out in June.
+    // (The harvest's save holds the same two, so this waits on the keeper's count, not the file: on a
+    // busy machine a wait on the file met the harvest's, and the game loaded below had two waiting.)
+    a.saved();
     let saved = opened(&file);
-    assert!(settled, "{} (the save holds {} edits carried out, {} of them in June, and {} waiting)", saves::gave_up(120.0, "the last edit was to be saved"), saved.orders.len(), in_june(&saved), saved.waiting.len());
-    assert_eq!((saved.last_year(), saved.month, saved.waiting.len()), (1753, 5, 1));
+    let in_june = saved.orders.iter().filter(|o| (o.year, o.month) == (1753, 5)).count();
+    assert_eq!((saved.last_year(), saved.month, saved.waiting.len(), in_june), (1753, 5, 1, 1), "the year and month saved, the edits waiting, and those carried out in June");
     // the harvest has been carried out in June, and the works not (the edits before it are the
     // script's, at the turns, and the works that waited for them)
     assert!(matches!(&saved.orders.last().unwrap().order, Order::ByHand { edit: Edit::Harvest { .. } }), "{:?}", saved.orders.last());
@@ -365,13 +378,11 @@ fn a_game_left_in_the_middle_of_a_year_is_gone_on_with_there() {
     assert!(!a.month() && !a.month());
     // (the turn's save is written on a thread of its own, as above: read at once, on a busy
     // machine it was still June's, 20 December 2026; a month saved as played would be March's)
-    let turned = saves::waited_for(120.0, || saves::read(&file).is_ok_and(|s| (s.year, s.month) == (1754, 0)));
-    assert!(turned, "{}", saves::gave_up(120.0, "the turn was to be saved"));
-    assert_eq!(saves::read(&file).unwrap().month, 0, "a month is not saved as it is played");
+    a.saved();
+    assert_eq!(saved_at(&file), Some((1754, 0)), "a month is not saved as it is played");
     // the clock stops: the interface asks for the months to be kept, and they are
-    a.live.send(Cmd::Keep);
-    let kept = saves::waited_for(120.0, || saves::read(&file).is_ok_and(|s| (s.year, s.month) == (1754, 2)));
-    assert!(kept, "{}", saves::gave_up(120.0, "the months were to be saved when the clock stopped"));
+    a.keep();
+    assert_eq!(saved_at(&file), Some((1754, 2)), "the months are kept when the clock stops");
     // and one more month, saved by the thread on its way out
     assert!(!a.month());
     drop(a);
@@ -411,8 +422,8 @@ fn an_edit_by_hand_goes_through_the_thread_and_comes_back_from_the_save() {
     // a factor out of bounds is refused, and nothing is kept of it
     assert!(!a.order("by_hand", Cmd::ByHand(isostate_core::edits::Edit::People { town, factor: 50.0 })));
     // the edits are kept at once, dated in the month they were made
-    let kept = saves::waited_for(120.0, || saves::read(&file).is_ok_and(|s| s.edits == 2));
-    assert!(kept, "{}", saves::gave_up(120.0, "the edits were to be saved"));
+    a.saved();
+    assert_eq!(saves::read(&file).ok().map(|s| (s.year, s.month, s.edits)), Some((1752, 4, 2)), "the month saved and the edits in it");
     let saved = opened(&file);
     let edits: Vec<&isostate_core::save::Given> = saved.orders.iter().filter(|g| matches!(g.order, Order::ByHand { .. })).collect();
     assert_eq!(edits.len(), 2);
@@ -422,8 +433,8 @@ fn an_edit_by_hand_goes_through_the_thread_and_comes_back_from_the_save() {
     a.step();
     assert_eq!(a.year(), 1754);
     // (the thread writes the year's save after it has sent the year)
-    let kept = saves::waited_for(120.0, || saves::read(&file).is_ok_and(|s| s.year == 1754));
-    assert!(kept, "{}", saves::gave_up(120.0, "the year was to be saved"));
+    a.saved();
+    assert_eq!(saved_at(&file), Some((1754, 0)), "the year's save");
     let saved = opened(&file);
     assert_eq!(saved.orders.iter().filter(|g| matches!(g.order, Order::ByHand { .. })).count(), 2);
     let b = Table::open(&Opening { load: Some(name), shots: true, ..default() });
@@ -850,12 +861,16 @@ fn a_session_is_left_alone_by_pictures_and_scripts_and_a_spoiled_one_is_never_wr
     let file = saves::session(7);
     let kept_in = file.parent().unwrap().to_path_buf();
 
-    // a game played two years with edits, and let go
+    // a game played two years with edits, and let go. (Each year's save is waited for before the
+    // next year is played: a keeper still writing when the next year's end comes writes only that
+    // one, and the year before it is not kept beside the latest, as on a busy disk, 20 December 2026.)
     let mut a = Table::open(&Opening { seed: 7, ..default() });
     assert!(a.live.resumed.is_none());
     a.play_year();
     a.step();
+    a.saved();
     a.step();
+    a.saved();
     let orders = saves::read(&file).unwrap().edits;
     assert!(orders >= 1);
     drop(a);
@@ -950,8 +965,8 @@ fn a_session_is_left_alone_by_pictures_and_scripts_and_a_spoiled_one_is_never_wr
     // the first copy plays on and is saved as ever
     first.step();
     // (the thread hands the year over and then writes it)
-    let written = saves::waited_for(120.0, || saves::read(&file).is_ok_and(|s| s.year == 1753));
-    assert!(written, "{}", saves::gave_up(120.0, "the first copy's year was to be saved"));
+    first.saved();
+    assert_eq!(saves::read(&file).ok().map(|s| s.year), Some(1753), "the first copy's year is saved");
     // the game left (for the menu, or a new game) lets go of the place, and the next goes on with it
     drop(first);
     let next = Table::open(&Opening { seed: 7, ..default() });
@@ -990,6 +1005,8 @@ fn a_session_is_left_alone_by_pictures_and_scripts_and_a_spoiled_one_is_never_wr
     for _ in 0..2 {
         on.play_year();
         on.step();
+        // (each year's save written before the next is played, as above: the year before the latest is kept)
+        on.saved();
     }
     drop(on);
     let first_half = whole[..whole.len() / 2].to_vec();
@@ -1530,17 +1547,23 @@ fn a_square_for_a_works(a: &Table) -> (usize, String) {
         .expect("a square near the first town takes a works")
 }
 
-/// What the island holds as its save says: its `save::check`, once the save
-/// of the year and month asked for is written, opened.
-fn check_of_save(file: &std::path::Path, year: i64, month: usize) -> String {
-    let kept = saves::waited_for(120.0, || saves::read(file).is_ok_and(|s| s.year == year && s.month == month));
-    assert!(kept, "{}", saves::gave_up(120.0, &format!("{month} months into {} was to be saved", year + 1)));
+/// What the island holds as its save says: its `save::check`, once every
+/// save `t`'s game has asked for is written (`Table::saved`), opened. The save
+/// is of the year and month given.
+fn check_of_save(t: &Table, file: &std::path::Path, year: i64, month: usize) -> String {
+    t.saved();
+    assert_eq!(saved_at(file), Some((year, month)), "the save of {month} months into {}", year + 1);
     isostate_core::save::check(&opened(file).sim)
 }
 
 /// The game a save holds, opened.
 fn opened(file: &std::path::Path) -> isostate_core::save::Game {
     isostate_core::save::open_file(file).expect("the save opens").1
+}
+
+/// The year and month a save stands at, as its head says; None if it cannot be read.
+fn saved_at(file: &std::path::Path) -> Option<(i64, usize)> {
+    saves::read(file).ok().map(|s| (s.year, s.month))
 }
 
 #[test]
@@ -1674,7 +1697,7 @@ fn a_drag_on_the_ideas_timeline_goes_through_the_thread_and_taken_back_leaves_th
     }
     same(&a, &u, "five years after the hold was taken back");
     assert_eq!(crate::back::differ(&a.r, &u.r), Vec::<&str>::new());
-    assert_eq!(check_of_save(&file, 1795, 0), check_of_save(&untouched, 1795, 0), "the save five years after the take back");
+    assert_eq!(check_of_save(&a, &file, 1795, 0), check_of_save(&u, &untouched, 1795, 0), "the save five years after the take back");
     // the panel says why a find cannot be moved
     let back = a.ask(Thing::Ideas).unwrap().timeline.unwrap();
     let found = back.rows().find(|r| r.found.is_some() && !r.at_start && r.kind != "use").unwrap();

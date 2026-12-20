@@ -290,6 +290,22 @@ fn add(step: Step, secs: f64) {
     });
 }
 
+/// `secs` of `calls` calls added to `step`: time taken on another thread
+/// (the core's own, `threads::pool`) and added on the year's, whose timer
+/// keeps the year. The seconds of steps worked on several threads at once
+/// add up to more than the clock's (`courses: seek` and its like beside
+/// `courses: find`).
+pub fn add_calls(step: Step, secs: f64, calls: u32) {
+    if calls == 0 || !on() {
+        return;
+    }
+    YEAR.with(|y| {
+        let mut y = y.borrow_mut();
+        y.secs[step as usize] += secs;
+        y.calls[step as usize] += calls;
+    });
+}
+
 /// `f`, timed as `step` when the turn is timed.
 pub fn time<R>(step: Step, f: impl FnOnce() -> R) -> R {
     if !on() {

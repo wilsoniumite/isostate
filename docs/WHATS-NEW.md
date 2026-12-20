@@ -4,13 +4,15 @@ What changed for a player in each marked version, the newest first. The game sho
 
 ## 0.8.0-dev
 
+**The turnpike years catch up.** The years when the trusts rebuild many roads at once were the slowest. Those roads, the harbours and each place's prices now use all of the computer's cores. The slowest years take about a quarter less time, and every game plays out exactly as before. The surveyors have agreed to work side by side.
+
 **The land is alive.** Trees, flowers and animals of real kinds grow where the planet's weather suits them. A click on one names it. Hold O to see the ground as it was. Lexi made them, and thousands of animals now roam the land paying no rent.
 
 **The seasons keep the region's own calendar.** South of the equator, January is summer: the trees in leaf and the sun high. Snow lies on the roofs only where the winter is cold enough to keep it. Where the winter is mild, the fields follow the wet and dry seasons instead. The roofs had been keeping an English winter out of habit.
 
 **One measure of what a wage buys.** The News now reads the wage on the People page, not the basket of 1750. By 1900 that basket was mostly wool, services and timber that nobody bought. The index went on buying planks long after everyone else stopped.
 
-**Years on the bigger map run faster.** Most years on the bigger map take about a tenth less time. Harbours and the prices of goods at each place are worked out with less waste. Every game plays out exactly as before. The slowest years are still the turnpikes, which have always been slow.
+**Years on the bigger map run faster.** Most years on the bigger map take about a tenth less time. Harbours and the prices of goods at each place are worked out with less waste. Every game plays out exactly as before.
 
 **Prices come from what making costs.** A made good costs what the last maker it needs spends. Factories run as far as buyers need them, and new ones are built to fit. The merchants' guesswork retires on a modest pension.
 

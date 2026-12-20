@@ -102,11 +102,9 @@ impl LandBox {
     /// The box round `a` and `b` without its heights (`h2` empty): enough
     /// to price a straight length over it (`Field::length_price`), not to search.
     pub(crate) fn flat(st: &State, a: (f32, f32), b: (f32, f32), own: [usize; 2], town: &[bool]) -> LandBox {
-        let (w, h) = (st.world.W, st.world.H);
+        let w = st.world.W;
         let f = FINE as f32;
-        let (fw, fh) = ((w * FINE) as isize, (h * FINE) as isize);
-        let (x0, y0) = ((((a.0.min(b.0) - PAD) * f).floor() as isize).max(0), (((a.1.min(b.1) - PAD) * f).floor() as isize).max(0));
-        let (x1, y1) = ((((a.0.max(b.0) + PAD) * f).floor() as isize).min(fw - 1), (((a.1.max(b.1) + PAD) * f).floor() as isize).min(fh - 1));
+        let (x0, y0, x1, y1) = box_squares(st, a, b);
         let (nx, ny) = ((x1 - x0 + 1) as usize, (y1 - y0 + 1) as usize);
         let n = nx * ny;
         let sq = |i: usize| ((x0 + (i % nx) as isize) as usize, (y0 + (i / nx) as isize) as usize);
@@ -123,6 +121,16 @@ impl LandBox {
         };
         LandBox { x0, y0, x1, y1, nx, ny, lie, town, h2: Vec::new(), ends: [at(a), at(b)] }
     }
+}
+
+/// The squares of the map the box round `a` and `b` holds (`LandBox`): its
+/// first and last column and row, those within `PAD` of the two places.
+pub(crate) fn box_squares(st: &State, a: (f32, f32), b: (f32, f32)) -> (isize, isize, isize, isize) {
+    let f = FINE as f32;
+    let (fw, fh) = ((st.world.W * FINE) as isize, (st.world.H * FINE) as isize);
+    let (x0, y0) = ((((a.0.min(b.0) - PAD) * f).floor() as isize).max(0), (((a.1.min(b.1) - PAD) * f).floor() as isize).max(0));
+    let (x1, y1) = ((((a.0.max(b.0) + PAD) * f).floor() as isize).min(fw - 1), (((a.1.max(b.1) + PAD) * f).floor() as isize).min(fh - 1));
+    (x0, y0, x1, y1)
 }
 
 /// What a way does at standing water (the sea and the lakes).
@@ -489,14 +497,19 @@ pub(crate) struct Sought {
 /// the link's course kept before, where given. The box is handed back with it.
 pub(crate) fn seek(st: &State, fd: Field, a: (f32, f32), b: (f32, f32), old: Option<&[(f32, f32)]>) -> (Sought, Field) {
     let lf = st.world.landform.as_deref().expect("the new land");
-    let land = OnLand { lf, w: st.world.W, h: st.world.H };
+    seek_on(&OnLand { lf, w: st.world.W, h: st.world.H }, fd, a, b, old)
+}
+
+/// `seek` on the ground `land`, the land alone read: so that it can be worked
+/// out on a thread of its own while the book is written (`courses::find`).
+pub(crate) fn seek_on<L: Fine + ?Sized>(land: &L, fd: Field, a: (f32, f32), b: (f32, f32), old: Option<&[(f32, f32)]>) -> (Sought, Field) {
     let got = match &fd.card.build {
         Some(bs) => {
             // a built way's search is bound by the bill of the course kept before, graded
-            let known = old.and_then(|p| grade(&fd, &land, p, bs.g, None)).map_or(f32::INFINITY, |g| g.bill);
-            walk_built(&fd, &land, a, b, known)
+            let known = old.and_then(|p| grade(&fd, land, p, bs.g, None)).map_or(f32::INFINITY, |g| g.bill);
+            walk_built(&fd, land, a, b, known)
         }
-        None => walk(&fd, &land, a, b),
+        None => walk(&fd, land, a, b),
     };
     (got, fd)
 }

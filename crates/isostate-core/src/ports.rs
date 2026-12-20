@@ -542,32 +542,53 @@ pub fn yearly(st: &mut State, C: &Content, P: &Params, year: i64, warm: bool) {
     };
     // the cells with a canal, and room for the searches that better the costs (`ways::improve_into`)
     let boats = crate::ways::boat_cells(&g);
-    let mut room = crate::ways::Better::default();
+    // each town's trust prices its berths on a thread of its own (`threads`), on a copy of the
+    // graph of its own: the pricing reads nothing a trust's choice changes, so each town's list
+    // is the same on any number of threads, and the choices are made in the towns' order after
+    // (cell, kind, cost, what it saves a year over what it costs), and what the debug line says
+    type Priced = (Vec<(usize, u8, f64, f64)>, String);
+    let debug = std::env::var_os("ISOSTATE_PORTS_DEBUG").is_some();
+    let towns: Vec<(usize, &mut Vec<(usize, u8, f64)>)> = screen.iter_mut().enumerate().filter(|(_, s)| !s.is_empty()).collect();
+    let mut priced: Vec<Priced> = vec![(Vec::new(), String::new()); T];
+    let found: Vec<(usize, Priced)> = {
+        use rayon::prelude::*;
+        let st: &State = st;
+        let g = &g;
+        let (d0, from, boats) = (&d0, &from, &boats);
+        crate::threads::pool().install(|| {
+            towns.into_par_iter().map_init(|| (g.clone(), crate::ways::Better::default()), |(g, room), (t, list)| {
+                list.sort_by(|x, y| y.2.total_cmp(&x.2).then(x.0.cmp(&y.0)).then(x.1.cmp(&y.1)));
+                let mut best: Vec<(usize, u8, f64, f64)> = Vec::new();
+                let mut said = String::new();
+                let mut cells_priced = Vec::new();
+                for &(c, kind, _) in list.iter() {
+                    if !cells_priced.contains(&c) {
+                        if cells_priced.len() >= P.ports.priced {
+                            continue;
+                        }
+                        cells_priced.push(c);
+                    }
+                    let cost = cost_of(st, kind, t);
+                    let saves = saving(st, g, d0, from, boats, room, c, kind, year, freight);
+                    if debug {
+                        said += &format!("ports {year} town {t} cell {c} kind {kind}: weight {:.0}, own {:.1}, saves {:.1}, cost {:.1}, hurdle {:.1}, lords {:.1}\n", st.ports.traffic[c], freight * st.ports.traffic[c] * (charge(st.ports.berth[c], year) - charge(kind, year)), saves, cost, X.hurdle * cost, st.lord_cash[t]);
+                    }
+                    if saves >= X.hurdle * cost {
+                        best.push((c, kind, cost, saves / cost));
+                    }
+                }
+                (t, (best, said))
+            }).collect()
+        })
+    };
+    for (t, p) in found {
+        priced[t] = p;
+    }
     let mut new_works = Vec::new();
     for t in 0..T {
-        if screen[t].is_empty() {
-            continue;
-        }
-        let list = &mut screen[t];
-        list.sort_by(|x, y| y.2.total_cmp(&x.2).then(x.0.cmp(&y.0)).then(x.1.cmp(&y.1)));
-        // (cell, kind, cost, what it saves a year over what it costs)
-        let mut best: Vec<(usize, u8, f64, f64)> = Vec::new();
-        let mut cells_priced = Vec::new();
-        for &(c, kind, _) in list.iter() {
-            if !cells_priced.contains(&c) {
-                if cells_priced.len() >= P.ports.priced {
-                    continue;
-                }
-                cells_priced.push(c);
-            }
-            let cost = cost_of(st, kind, t);
-            let saves = saving(st, &mut g, &d0, &from, &boats, &mut room, c, kind, year, freight);
-            if std::env::var_os("ISOSTATE_PORTS_DEBUG").is_some() {
-                eprintln!("ports {year} town {t} cell {c} kind {kind}: weight {:.0}, own {:.1}, saves {:.1}, cost {:.1}, hurdle {:.1}, lords {:.1}", st.ports.traffic[c], freight * st.ports.traffic[c] * (charge(st.ports.berth[c], year) - charge(kind, year)), saves, cost, X.hurdle * cost, st.lord_cash[t]);
-            }
-            if saves >= X.hurdle * cost {
-                best.push((c, kind, cost, saves / cost));
-            }
+        let (mut best, said) = std::mem::take(&mut priced[t]);
+        if !said.is_empty() {
+            eprint!("{said}");
         }
         if best.is_empty() {
             continue;
