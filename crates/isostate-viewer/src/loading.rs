@@ -10,10 +10,10 @@
 //! Loading. The planet's own view stands behind it as a watched guest
 //! (`isostate_planet::Ask::watch`) where its globe can be had at once or must
 //! be made anyway: a planet that is not kept is made by the view, its film
-//! shown as soon as the plates are done, and the game, begun when the view
-//! has begun the planet, finds it in hand. A planet whose region is kept but
-//! whose globe is not is not made for the picture's sake: the Loading shows
-//! its card and bar alone.
+//! shown as the plates move, a picture after every step of every era, and
+//! the game, begun when the view has begun the planet, finds it in hand. A
+//! planet whose region is kept but whose globe is not is not made for the
+//! picture's sake: the Loading shows its card and bar alone.
 //!
 //! The game left before (for the menu, or Begin again) is still being saved
 //! on its own thread (`Leaving`): the new one waits for it, so that it finds

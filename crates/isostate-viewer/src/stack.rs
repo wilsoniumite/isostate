@@ -132,7 +132,7 @@ const MARKET: Stack = Stack::PLAIN
     .with(Row::Labels, M::PRICE);
 
 /// The stacks ready made: today's ten views, in the order of their old chips, then the new.
-pub static READY: [Ready; 22] = [
+pub static READY: [Ready; 24] = [
     Ready { word: "rent", name: "Rent", stack: colour(M::RENT), range: None },
     Ready { word: "areas", name: "Market areas", stack: by_market(M::AREAS), range: None },
     Ready { word: "reach", name: "Reach", stack: colour(M::REACH), range: None },
@@ -161,6 +161,10 @@ pub static READY: [Ready; 22] = [
     // the reckoning: what a good costs each town to make or bring in, and its price over that
     Ready { word: "cost", name: "Cost to make", stack: by_market(M::COST), range: None },
     Ready { word: "gap", name: "Price over cost", stack: by_market(M::GAP), range: Some(Range::Year) },
+    // the column's first questions of a good (20 December): who makes it, the towns sized by what
+    // they made with the figure under each name; what it costs, the price written under each
+    Ready { word: "makers", name: "Who makes it", stack: Stack::PLAIN.on(Base::Faded).with(Row::Colour, M::MADE).with(Row::Borders, M::AREAS).with(Row::Towns, M::MADE).with(Row::Labels, M::MADE), range: Some(Range::Year) },
+    Ready { word: "costs", name: "What it costs", stack: Stack::PLAIN.on(Base::Faded).with(Row::Colour, M::PRICE).with(Row::Borders, M::AREAS).with(Row::Labels, M::PRICE), range: Some(Range::Year) },
 ];
 
 /// The ready stack a word names.

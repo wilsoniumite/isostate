@@ -33,6 +33,9 @@ pub type TreeMaterial = ExtendedMaterial<StandardMaterial, Fade>;
 pub struct Fade {
     #[uniform(100)]
     pub params: FadeParams,
+    /// the cut (cut.rs `Cut::uniform`): nothing is drawn on the side it takes away
+    #[uniform(130)]
+    pub cut: Vec4,
 }
 
 #[derive(Clone, Copy, Debug, Default, Reflect, ShaderType)]
@@ -74,13 +77,28 @@ pub fn material(mut base: StandardMaterial) -> TreeMaterial {
     // (a tree's colours are solid, so the mask cuts nothing of its own: it is there so that every
     // pass runs the fragment's fade)
     base.alpha_mode = AlphaMode::Mask(0.5);
-    TreeMaterial { base, extension: Fade { params: FadeParams { camera: Vec4::ZERO, band: Vec4::new(FADE_FROM, FADE_TO, PATCHES, 0.0) } } }
+    TreeMaterial { base, extension: Fade { params: FadeParams { camera: Vec4::ZERO, band: Vec4::new(FADE_FROM, FADE_TO, PATCHES, 0.0) }, cut: Vec4::ZERO } }
 }
 
 /// How wide a pixel is on the map, for each cell of distance from a camera of this vertical field
 /// of view (radians) on a picture this many pixels high.
 pub fn pixel_per_cell(fov: f32, height: f32) -> f32 {
     2.0 * (0.5 * fov).tan() / height.max(1.0)
+}
+
+/// A camera's field of view up and down, in radians: 30 degrees where it does not draw in
+/// perspective.
+pub fn fov_of(proj: &Projection) -> f32 {
+    match proj {
+        Projection::Perspective(p) => p.fov,
+        _ => 30f32.to_radians(),
+    }
+}
+
+/// How wide a pixel is on the map for each cell of distance from a camera, on its picture as many
+/// logical pixels high as it has (`pixel_per_cell`), for a click's ray (follow.rs, showcase/what.rs).
+pub fn pixel_of(cam: &Camera, proj: &Projection) -> f32 {
+    pixel_per_cell(fov_of(proj), cam.logical_viewport_size().map_or(1000.0, |s| s.y))
 }
 
 /// How far from a camera of this vertical field of view (radians), on a picture this many pixels

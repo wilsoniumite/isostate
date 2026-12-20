@@ -1,6 +1,7 @@
-//! Pictures of a planet with no window (`--shots DIR`): every layer of
-//! today's globe, the game's region near, and the plates' film at its
-//! start, middle and end; then the program closes. For checking the view's
+//! Pictures of a planet with no window (`--shots DIR`): the planet forming,
+//! where it is made, as its film reaches a quarter, a half and three quarters
+//! of the way; every layer of today's globe, the game's region near, and the
+//! plates' film at its start, middle and end; then the program closes. For checking the view's
 //! look without anyone at a window, as the game's `--shots` is.
 
 use std::path::PathBuf;
@@ -60,6 +61,8 @@ struct Plan {
     /// The frame the picture was asked for at.
     asked: Option<u32>,
     set_at: Option<u32>,
+    /// The shares of the film at which the planet forming is pictured, those not yet taken.
+    forming: Vec<f32>,
 }
 
 fn list() -> Vec<Shot> {
@@ -91,7 +94,7 @@ pub fn plugin(app: &mut App, dir: PathBuf, _size: (u32, u32)) {
     if let Some(render) = app.get_sub_app_mut(RenderApp) {
         render.insert_resource(waiting).add_systems(Render, count_waiting.in_set(RenderSystems::Cleanup));
     }
-    app.insert_resource(Plan { dir, shots: list(), k: 0, frames: 0, asked: None, set_at: None });
+    app.insert_resource(Plan { dir, shots: list(), k: 0, frames: 0, asked: None, set_at: None, forming: vec![0.25, 0.5, 0.75] });
     app.add_systems(Update, shoot.after(crate::ui::legend));
 }
 
@@ -102,6 +105,18 @@ fn shoot(mut commands: Commands, ask: Res<crate::Ask>, mut plan: ResMut<Plan>, v
     let Some(g) = view.globe.clone() else {
         if plan.frames % 300 == 0 {
             eprintln!("{}", view.said);
+        }
+        // the planet forming, pictured as the film passes each share, while it goes on
+        if let Some(f) = view.film.clone()
+            && !f.done()
+            && let Some(&share) = plan.forming.first()
+            && view.time >= share * (f.total - 1) as f32
+        {
+            let path = plan.dir.join(format!("00-forming-{:02}.png", (share * 100.0).round()));
+            let _ = std::fs::create_dir_all(&plan.dir);
+            commands.spawn(Screenshot::image(target.0.clone())).observe(save_to_disk(path));
+            eprintln!("the planet forming: {} ({} of {} pictures in)", view.when(), f.frames.len(), f.total);
+            plan.forming.remove(0);
         }
         return;
     };
