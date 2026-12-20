@@ -1122,7 +1122,7 @@ pub fn draw(p: &mut ChildSpawnerCommands, cx: &Ctx, folds: &Folds, open: Option<
                     let mut tip = TipBody::term(g, "section", Some(sec.label.clone()), vec![row("Goods groups", groups.iter().map(|gr| gr.label.as_str()).collect::<Vec<_>>().join(" \u{b7} "))]);
                     tip.term = sec.label.clone();
                     let ink = if goods.is_empty() { MUTED } else { INK };
-                    p.spawn((row_node(0), Interaction::default(), FocusPolicy::Block, RowHover { open: false }, SectionRow(s))).with_children(|r| {
+                    p.spawn((row_node(0), Interaction::default(), FocusPolicy::Block, crate::tips::Beside, RowHover { open: false }, SectionRow(s))).with_children(|r| {
                         name(r, cx, &sec.label, 0, Some(open), None, Some(section_colour(key, s)), Some(tip), ink);
                         figures(r, cx, &sec.label, chain, fig, tips, ink);
                     });
@@ -1136,7 +1136,7 @@ pub fn draw(p: &mut ChildSpawnerCommands, cx: &Ctx, folds: &Folds, open: Option<
                         says: words::plain("A good no firm makes is the land's: the farms', the woods' and the pits'. One step made is made from those, and so on, by the shortest way the run knows."),
                         ..default()
                     };
-                    p.spawn((row_node(0), Interaction::default(), FocusPolicy::Block, RowHover { open: false }, StepRow(s))).with_children(|r| {
+                    p.spawn((row_node(0), Interaction::default(), FocusPolicy::Block, crate::tips::Beside, RowHover { open: false }, StepRow(s))).with_children(|r| {
                         name(r, cx, STEPS[s], 0, Some(open), Some(n), None, Some(tip), INK);
                     });
                 }
@@ -1157,7 +1157,7 @@ pub fn draw(p: &mut ChildSpawnerCommands, cx: &Ctx, folds: &Folds, open: Option<
                     let chain = Some(&cx.prices.ix.groups[gr]);
                     let tips = tips_of(cx, &group.label, Some(Spot::Group(gr)), chain, &group.goods, fig, y, kf);
                     let ink = if group.goods.iter().any(|&gd| made_now(&listed, y, gd)) { INK } else { MUTED };
-                    p.spawn((row_node(1), BackgroundColor(if opened { PAPER_2 } else { Color::NONE }), Interaction::default(), FocusPolicy::Block, RowHover { open: opened }, GroupRow(gr))).with_children(|r| {
+                    p.spawn((row_node(1), BackgroundColor(if opened { PAPER_2 } else { Color::NONE }), Interaction::default(), FocusPolicy::Block, crate::tips::Beside, RowHover { open: opened }, GroupRow(gr))).with_children(|r| {
                         name(r, cx, &group.label, 1, Some(opened), Some(n), None, Some(group_tip(book, gr, &listed)), ink);
                         figures(r, cx, &group.label, chain, fig, tips, ink);
                     });
@@ -1179,7 +1179,7 @@ pub fn draw(p: &mut ChildSpawnerCommands, cx: &Ctx, folds: &Folds, open: Option<
                     let tips = tips_of(cx, &label, Some(Spot::Good(gd)), chain, &[gd], fig, y, kf);
                     let ink = if made { INK } else { MUTED };
                     let tip = good_tip(cx, gd, &label, &listed, made);
-                    p.spawn((row_node(depth), BackgroundColor(if is_open { PAPER_2 } else { Color::NONE }), Interaction::default(), FocusPolicy::Block, RowHover { open: is_open }, crate::ui::GoodRow(gd))).with_children(|r| {
+                    p.spawn((row_node(depth), BackgroundColor(if is_open { PAPER_2 } else { Color::NONE }), Interaction::default(), FocusPolicy::Block, crate::tips::Beside, RowHover { open: is_open }, crate::ui::GoodRow(gd))).with_children(|r| {
                         name(r, cx, &label, depth, None, None, None, Some(tip), ink);
                         figures(r, cx, &label, chain, fig, tips, ink);
                     });

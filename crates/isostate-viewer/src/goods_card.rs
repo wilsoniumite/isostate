@@ -890,7 +890,7 @@ fn chain_links(p: &mut ChildSpawnerCommands, cx: &goods_list::Ctx, g: usize) {
         let goods: Vec<usize> = goods.into_iter().filter(|&x| listed.get(x).is_some_and(|l| *l != goods_list::Listed::No)).collect();
         p.spawn(Node { align_items: AlignItems::Start, ..line() }).with_children(|r| {
             r.spawn((text(f, name, SIZE, MUTED), Node { width: Val::Px(84.0), flex_shrink: 0.0, ..default() }));
-            r.spawn(Node { flex_wrap: FlexWrap::Wrap, column_gap: Val::Px(10.0), row_gap: Val::Px(1.0), ..column() }).with_children(|items| {
+            r.spawn(Node { flex_direction: FlexDirection::Row, flex_wrap: FlexWrap::Wrap, column_gap: Val::Px(10.0), row_gap: Val::Px(1.0), ..column() }).with_children(|items| {
                 if goods.is_empty() {
                     let none = if name == "Made from" { "the land: no firm makes it" } else { "nothing the run makes" };
                     items.spawn(text(f, none, SIZE, MUTED));

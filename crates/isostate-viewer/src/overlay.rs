@@ -1722,14 +1722,17 @@ fn open_goods_list(
     buttons: Query<&Interaction, (Changed<Interaction>, With<FindGood>)>,
     mut ui: ResMut<crate::ui::UiState>,
     mut search: ResMut<crate::search::Search>,
+    mut picked: ResMut<crate::Picked>,
 ) {
     let takes = ov.stack.main().map_or(Takes::Nothing, |m| m.row().takes);
     let key = keys.just_pressed(KeyCode::KeyG) && takes == Takes::Good && !cards.0;
     if key || buttons.iter().any(|i| *i == Interaction::Pressed) {
         ui.tab = Some(crate::ui::Tab::Markets);
         ui.markets = crate::ui::MarketsShow::Prices;
-        // (the card stands over the list: it closes, and a good chosen opens it again)
+        // (the card and the page of what was clicked stand over the list, as a press on the rail
+        // has them: they close, and a good chosen opens its card again)
         ui.card = default();
+        (picked.what, picked.at) = (None, None);
         ui.dirty += 1;
         search.focus = Some(crate::search::GOODS);
         search.version += 1;

@@ -192,7 +192,7 @@
 //!                     kept its height: a list that holds still while a run
 //!                     goes on says 0 moved
 //!     find:WORDS      type WORDS in the goods list's search; find:enter opens
-//!                     the first good found, as Enter does
+//!                     the first good found, as Enter does; find: alone empties it
 //!     by:kind         lay the goods list out by the key's sections, or by
 //!     by:chain        the steps of making between a good and the land
 //!     index:NAME      press a chip of the list's index: a section's or a
@@ -2180,9 +2180,10 @@ fn step(world: &mut World, sc: &mut Script) {
             Step::Find(words) => {
                 let mut s = world.resource_mut::<crate::search::Search>();
                 match words {
+                    // (words typed take the keyboard; none, as find: alone, empty the field and let it go)
                     Some(w) => {
                         s.set(crate::search::GOODS, &w);
-                        s.focus = Some(crate::search::GOODS);
+                        s.focus = (!w.is_empty()).then_some(crate::search::GOODS);
                     }
                     None => {
                         s.focus = None;

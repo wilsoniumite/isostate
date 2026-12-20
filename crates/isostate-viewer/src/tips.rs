@@ -195,6 +195,12 @@ struct LockDot;
 #[derive(Component)]
 pub struct LitRow;
 
+/// A node whose sources' tooltips stand beside it, not beside the source alone: a row of a list,
+/// so that a tooltip opened from a figure stands clear of the list and not over its other rows'
+/// figures (the goods list's rows).
+#[derive(Component)]
+pub struct Beside;
+
 /// The colour of a link.
 pub fn link_colour(l: &Link) -> Color {
     match l {
@@ -688,7 +694,7 @@ fn update(
     mut lock_dots: Query<(&ChildOf, &mut Visibility), (With<LockDot>, Without<TipCard>)>,
     parents: Query<&ChildOf>,
     (picked, orbit, ui, ov): (Option<ResMut<Picked>>, Option<ResMut<Orbit>>, Option<ResMut<UiState>>, Option<ResMut<crate::overlay::MapOverlay>>),
-    mut images: ResMut<Assets<Image>>,
+    (mut images, beside): (ResMut<Assets<Image>>, Query<(&ComputedNode, &UiGlobalTransform), With<Beside>>),
 ) {
     let t0 = Instant::now();
     let now = time.elapsed_secs();
@@ -709,7 +715,9 @@ fn update(
     let middle = std::mem::take(&mut tips.middle) || buttons.just_pressed(MouseButton::Middle);
     let left = buttons.just_pressed(MouseButton::Left);
     // the source under the pointer: in the topmost tooltip, a span before the node it lies in
-    let hit = pointer.and_then(|p| cands.iter().filter(|c| c.rect.contains(p) && c.clip.as_ref().is_none_or(|cl| cl.contains_point(p))).max_by_key(|c| (c.level, c.src.section != WHOLE)));
+    // (of two sources one inside the other, the inner: a row's figure before the row)
+    let area = |c: &Cand| c.rect.width() * c.rect.height();
+    let hit = pointer.and_then(|p| cands.iter().filter(|c| c.rect.contains(p) && c.clip.as_ref().is_none_or(|cl| cl.contains_point(p))).max_by(|a, b| (a.level, a.src.section != WHOLE).cmp(&(b.level, b.src.section != WHOLE)).then_with(|| area(b).total_cmp(&area(a)))));
     // which open tooltips the pointer is over
     let over: Vec<bool> = tips.stack.iter().map(|o| pointer.is_some_and(|p| cards.get(o.card).is_ok_and(|(_, _, n, gt, ..)| node_rect(n, gt).contains(p)))).collect();
     let hit_src = hit.map(|c| c.src);
@@ -759,7 +767,19 @@ fn update(
                 // the history, read from the run as it stands now (a start page has none)
                 let read = body.spark.as_ref().zip(island).and_then(|(sp, (data, k))| crate::spark::read(sp, &data.r, k));
                 let card = spawn_card(&mut commands, &font.0, icons.as_ref().map(|i| &i.out), &body, slot, read.as_ref().map(|rd| (&mut *images, rd)));
-                let rect = Rect { min: c.rect.min * c.inv, max: c.rect.max * c.inv };
+                let mut rect = Rect { min: c.rect.min * c.inv, max: c.rect.max * c.inv };
+                // a source in a row that keeps its tooltips beside it: as wide as that row
+                let mut up = Some(c.src.e);
+                for _ in 0..6 {
+                    let Some(e) = up else { break };
+                    if let Ok((nd, gt)) = beside.get(e) {
+                        let r = node_rect(nd, gt);
+                        rect.min.x = r.min.x * nd.inverse_scale_factor;
+                        rect.max.x = r.max.x * nd.inverse_scale_factor;
+                        break;
+                    }
+                    up = parents.get(e).ok().map(|p| p.parent());
+                }
                 tips.stack.push(Open { source: c.src, card, locked: false, away: None, rect, placed: false, words: body.words() });
             }
         }
