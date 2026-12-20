@@ -23,7 +23,9 @@ pub enum Layer {
     Climate,
     /// The rock at the surface, on a geological map's colours.
     Rock,
-    /// One of the riches within 300 m of the ground.
+    /// Coal or iron within a working's reach of the ground, as the game's
+    /// mines find it (`Globe::grounds`): the globe crate's own riches are not
+    /// what the game digs.
     Riches(Rich),
     /// Today's plates and the boundaries between them.
     Plates,
@@ -61,6 +63,15 @@ impl Layer {
     /// The film falls back to height without changing the choice for today.
     pub(crate) fn shown(self, today: bool) -> Self {
         if today || self.in_the_past() { self } else { Layer::Height }
+    }
+}
+
+/// The key ground a riches layer draws (`globe::GROUNDS`): coal and iron, the two the layers show.
+fn ground_of(r: Rich) -> Option<usize> {
+    match r {
+        Rich::Coal => Some(globe::COAL),
+        Rich::Iron => Some(globe::IRON),
+        _ => None,
     }
 }
 
@@ -191,8 +202,7 @@ pub fn colours(g: &Globe, layer: Layer) -> Vec<[u8; 3]> {
             }
             Layer::Rock => water_colour(g, v).unwrap_or_else(|| rock_colour(g.rock[v], g.rock_era[v], g.eras, g.era_myr)),
             Layer::Riches(r) => {
-                let k = Rich::ALL.iter().position(|&x| x == r).unwrap_or(0);
-                let grade = g.riches[v][k];
+                let grade = ground_of(r).map_or(0, |k| g.grounds[v][k]);
                 match water_colour(g, v) {
                     Some(c) => mix(c, [200, 200, 200], 0.5),
                     None if grade == 0 => [214, 210, 196],
@@ -313,7 +323,7 @@ pub fn legend(g: &Globe, layer: Layer) -> Vec<([u8; 3], String)> {
         Layer::Riches(r) => vec![
             (riches_colour(r), format!("{} near the surface", r.name())),
             (mix([214, 210, 196], riches_colour(r), 0.5), "some".into()),
-            ([214, 210, 196], "none within 300 m".into()),
+            ([214, 210, 196], "none a mine reaches".into()),
         ],
         Layer::Plates => vec![
             (boundary_colour(Boundary::Ridge).unwrap_or_default(), "ridge: sea floor parting".into()),

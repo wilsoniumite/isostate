@@ -781,9 +781,10 @@ fn pick_sites(world: &World, lf: &Landform, rng: &mut Rng, n: usize) -> Vec<usiz
             score[c] = f64::NEG_INFINITY;
         }
     }
-    // 17 cells apart, as the port's; more than six first towns (the island's
-    // setting `towns`) stand closer, so that each island still has room for them
-    let apart = SITES_APART * if n > 6 { (6.0 / n as f64).sqrt() } else { 1.0 };
+    // 17 cells apart, as the port's; more than six first towns to a map of 84 by 120
+    // cells (the island's setting `towns`) stand closer, so that each island still has room for them
+    let six = 6.0 * crate::globeland::AREA_OVER_OLD;
+    let apart = SITES_APART * if n as f64 > six { (six / n as f64).sqrt() } else { 1.0 };
     let mut sites = Vec::new();
     for _ in 0..n {
         let mut c = 0;

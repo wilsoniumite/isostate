@@ -1,6 +1,6 @@
 //! Stage 5a: the played area handed over. The area of a worn planet
 //! (`area::Area`, `wear::Worn`) laid flat onto a regular grid of the core's
-//! size and cell size (`Frame::CORE`: 120 by 84 cells of 2 km, four nodes of
+//! size and cell size (`Frame::CORE`: `AREA_H` by `AREA_W` cells of 2 km, four nodes of
 //! 500 m to a cell's side), as plain data the core can take in: heights and
 //! the sea, the core's seven rocks, the riches within a mine's reach, the
 //! water's ways and discharge, rivers as lines, lakes with their level and
@@ -41,10 +41,11 @@
 //! - **Climate** is read at each cell's middle and brought to the cell's mean
 //!   ground, as the area search reads it.
 //!
-//! The area is 240 km north to south by 168 east to west. Stage 5a laid it on
-//! the core's map of 240 km across by 168 down turned a quarter, its north to
+//! The area is `AREA_NS_KM` north to south by `AREA_EW_KM` east to west (336
+//! by 240 km since 20 December 2026; 240 by 168 before). Stage 5a laid it on
+//! the core's map turned a quarter, its north to
 //! the frame's left (`Frame::CORE`); since stage 5a2 the hand-over's own frame
-//! is the core's map stood on its side, 84 cells across by 120 down, so that
+//! is the core's map stood on its side, `AREA_W` cells across by `AREA_H` down, so that
 //! north is up (`Frame::CORE_GLOBE`, the default). Both are laid the same way
 //! (`Flat::north` says which).
 //!
@@ -79,14 +80,15 @@ pub struct Frame {
 }
 
 impl Frame {
-    /// The core's: `params::default_params()`'s W 120 and H 84, `landform::CELL_M`
-    /// 2,000 m, `LandParams::fine` 4. Landscape: the area is laid on it turned
-    /// a quarter, its north to the left (stage 5a).
-    pub const CORE: Frame = Frame { w: 120, h: 84, cell_m: 2000.0, fine: 4 };
-    /// The hand-over's own (stage 5a2): the core's cells and nodes, the frame
-    /// stood on its side, 84 cells across by 120 down, so that the area lies
-    /// on it north up. The core's W and H are settings; the globe sets them so.
-    pub const CORE_GLOBE: Frame = Frame { w: 84, h: 120, cell_m: 2000.0, fine: 4 };
+    /// The core's frame laid landscape (stage 5a): `AREA_H` cells across by
+    /// `AREA_W` down, `landform::CELL_M` 2,000 m, `LandParams::fine` 4; the area
+    /// is laid on it turned a quarter, its north to the left. Kept for the
+    /// tests that draw what stage 5a did.
+    pub const CORE: Frame = Frame { w: AREA_H, h: AREA_W, cell_m: 2000.0, fine: 4 };
+    /// The hand-over's own (stage 5a2): the core's cells and nodes, `AREA_W`
+    /// cells across by `AREA_H` down, so that the area lies on it north up.
+    /// The core's W and H are settings; the globe sets them so.
+    pub const CORE_GLOBE: Frame = Frame { w: AREA_W, h: AREA_H, cell_m: 2000.0, fine: 4 };
 
     pub fn nodes_w(&self) -> usize {
         self.w * self.fine
@@ -409,10 +411,17 @@ impl Default for Frame {
     }
 }
 
-/// The played area's size, km north to south and east to west: the core's
-/// map of 120 by 84 cells of 2 km.
-pub const AREA_NS_KM: f64 = 240.0;
-pub const AREA_EW_KM: f64 = 168.0;
+/// The played area's cells of 2 km, across (west to east) and down (north to
+/// south). 120 by 168 since 20 December 2026, twice the area of the 84 by 120
+/// before it, so that a region holds more of the crust's grounds (the
+/// big-region piece; docs/rules/land.md, "The region's size").
+pub const AREA_W: usize = 120;
+pub const AREA_H: usize = 168;
+
+/// The played area's size, km north to south and east to west: `AREA_H` and
+/// `AREA_W` cells of 2 km.
+pub const AREA_NS_KM: f64 = AREA_H as f64 * 2.0;
+pub const AREA_EW_KM: f64 = AREA_W as f64 * 2.0;
 
 /// The played area of a worn planet, as the game should choose it: the area
 /// search (`area::best`) run on the worn land, the ice on it, and the climate

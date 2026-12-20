@@ -23,6 +23,12 @@
 //! planet's grade of each coal cell (a cell's mean over its dry nodes, 0 to 1)
 //! by tenths of the cells, the share of them the scale holds at the field's
 //! most.
+//!
+//! `--grounds` prints, beside each planet's line, the grounds of matter's crust
+//! the region holds (`globeland::grounds_held`) out of all of them, those it
+//! lacks, and the goods it can ever make (`mines::makeable`) out of those a
+//! region holding every ground could: how much a region's size buys of the
+//! goods (the big-region piece, 20 December 2026).
 #![allow(non_snake_case)]
 use isostate_core::globeland;
 use isostate_core::params::default_params;
@@ -58,6 +64,9 @@ fn main() {
     let a: Vec<String> = std::env::args().skip(1).collect();
     let list = seeds(a.first().map_or("1-8", String::as_str));
     let coal = a.iter().any(|s| s == "--coal");
+    let grounds = a.iter().any(|s| s == "--grounds");
+    // the content a game is played on (`tree::content`: the Matter world's goods laid on the game's)
+    let content = isostate_core::tree::content(&default_params(), isostate_core::params::Rules::Game.content()).expect("the game's content");
     println!("planet\twhere\tland\tland %\tcoast\tA\tB\tC\tD\tE\tno trees %\tice % of land\tice % of area\trivers in\tmost m3/s\tmountains %\thills %\tcorn land\tover island's\tmean fertility\tcoal\tore\train 10/50/90\thighest m\tland over 3,277 m %\tlakes km2\tlargest lake km2\tkey grounds lacking");
     // `--knobs NAME=VALUE,...`: the globe's knobs for every planet asked for (island.rs)
     let knobs = a.iter().position(|s| s == "--knobs").and_then(|i| a.get(i + 1)).cloned();
@@ -139,6 +148,16 @@ fn main() {
             // the grounds a start cannot well do without that the region lacks (`globeland::KEY_GROUNDS`)
             Some(globeland::key_grounds_lacking(&w).join(", ")).filter(|s| !s.is_empty()).unwrap_or_else(|| "none".into()),
         );
+        if grounds {
+            let all = isostate_matter::crust::grounds();
+            let held = globeland::grounds_held(&w);
+            let lacking: Vec<&String> = all.iter().filter(|g| !held.contains(g)).collect();
+            let can = isostate_core::mines::makeable(Some(&w), &content).iter().filter(|&&b| b).count();
+            let could = isostate_core::mines::makeable(None, &content).iter().filter(|&&b| b).count();
+            println!("    grounds {} of {} ({:.0}%), goods makeable {} of {} ({:.0}%); lacking: {}", held.len(), all.len(), 100.0 * held.len() as f64 / all.len() as f64, can, could, 100.0 * can as f64 / could.max(1) as f64, lacking.iter().map(|s| s.as_str()).collect::<Vec<_>>().join(", "));
+            // the lakes, which the crossings number in 8 bits (`crossings::Fine::lake`, 255 at most)
+            println!("    lakes {} (the crossings tell 255 apart)", mended.lakes.len());
+        }
         if coal {
             coal_line("the field", &w);
             // the planet's own grade of each coal cell, before the scale

@@ -19,7 +19,8 @@ pub const CELL_KM2: f64 = 4.0;
 #[derive(Clone, Debug, PartialEq)]
 pub struct MapAsk {
     pub seed: u64,
-    pub landfall: bool,
+    /// the start, by its word (`isostate_core::landfall::STARTS`)
+    pub start: &'static str,
     /// the settings as the command line will say them (`Choices::island_said`)
     pub island: Island,
 }
@@ -27,9 +28,7 @@ pub struct MapAsk {
 /// The rules a new game with these choices begins on, as `Game::begin_with` lays them.
 pub fn params_for(ask: &MapAsk) -> Result<Params, String> {
     let mut p = isostate_core::save::params(Rules::Game, ask.seed);
-    if ask.landfall {
-        isostate_core::landfall::landfall(&mut p);
-    }
+    isostate_core::landfall::set_start(&mut p, ask.start)?;
     ask.island.set(&mut p)?;
     Ok(p)
 }
@@ -47,9 +46,14 @@ mod tests {
     /// The globe's knobs and the region's place go into the rules the game is laid on.
     #[test]
     fn the_choices_are_the_rules_the_game_is_laid_on() {
-        let ask = MapAsk { seed: 11, landfall: true, island: Island::parse("rain=1.5,lat=20,lon=-30").unwrap() };
+        let ask = MapAsk { seed: 11, start: "landfall", island: Island::parse("rain=1.5,lat=20,lon=-30").unwrap() };
         let p = params_for(&ask).unwrap();
         assert!(p.start.landfall && p.seed == 11);
+        // each start by its word (20 December 2026): the game's own, half settled, and the island settled whole
+        let half = params_for(&MapAsk { start: "half", ..ask.clone() }).unwrap();
+        assert!(half.start.half && !half.start.landfall && half.frontier.enabled);
+        let whole = params_for(&MapAsk { start: "settled", ..ask.clone() }).unwrap();
+        assert!(!whole.start.half && !whole.start.landfall && !whole.frontier.enabled);
         assert_eq!((p.land.globe.knobs.get("rain"), p.land.globe.lat, p.land.globe.lon), (Some(&1.5), Some(20.0), Some(-30.0)));
         assert_eq!(lat_lon_words(20.4, -30.6), "20\u{00b0} N, 31\u{00b0} W");
         assert_eq!(lat_lon_words(-0.2, 0.0), "0\u{00b0} S, 0\u{00b0} E");
