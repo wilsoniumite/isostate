@@ -18,16 +18,16 @@ Landed on 20 December, in this order. The devlog's 20 December has each, with St
 
 In flight, a row each in BACKLOG:
 
-- **`supply-turn`**: supply.md piece 3, the turn, is built on its branch (64419d5e) but not landed, because the rulers say no. Money balances on all sixteen histories, and plans reckon 15% to 30% a year, Allen's range. But the settled starts fall from 135,000 people to 3,000 to 83,000 by 1900, and few goods get a works. The brief and `supply-turn-state.md` are in `.claude/night/briefs/road/`. Two questions are open:
-  - **Whose hours do the hands at home work?** Taken first, they starved the fields; from unhired hours only, there are none. My view: the farm year's slack months, by-employment, which is how spinning and nailing were done in history (Mendels' proto-industry, de Vries' industrious household; from memory). That belongs with the land's season (piece 4) and hours.md, so the turn may need piece 4's calendar first.
-  - **Works whose plant is made of goods nobody makes yet are never built.** The hand's way should start those chains once hands have hours.
-
-  One builder alone on the Economy line. Judge it against history, not main.
+- **`supply-turn`**, round two, is running. Round one (64419d5e) built the line, but the settled starts lost their people. Round two's brief is `supply-turn-2.md`: hands at home work the farm year's slack months, from sources, and it is judged on the bigger region. Stella, 20 December: "so long as it's true to reality, that's the main thing I want in." It lands when the settled and half starts grow roughly as history did and nothing collapses. If the builder stopped early, read `supply-turn-state.md`. One builder alone on the Economy line.
 - **Landed after 0.7.0: the report's real wage was misread.** `colony-explodes` found that the report's real wage priced a basket fixed in 1750, which later people no longer buy (timber was 84% of planet 2's basket by 1960). The report and the news now read the linked wage. By it, the settled starts stand at **6.5 to 15 in 1900, against history's 2.3 to 2.6**, so "rich too fast" is open again. The in-band readings of the hand rows and of rich-too-fast were the basket's doing. Planet 2's colony never lived on a twentieth of a living: it grew fed, on a yield with no ceiling (piece 4), with births that ignore hunger (births.md), and on the bigger region it stalls poor instead.
-- **`biota`** holds all of `contrib/lexperimental` on main and waits for Stella's yes on pictures, which were sent on 20 December (`.claude/night/pictures/biota/sheet-*.png`). Whatever she says, three things come before it lands:
-  - main's ground the default, since she turned the ground painted from its conditions down on 14 December;
-  - main's calendar following the hemisphere;
-  - the year's 44,716 animals set out over several frames. Today they stall a year for 0.85 s, and a frame near the ground costs three times main's.
+- **Also landed after 0.7.0:** the seasons follow each region's own year (d0137d64), and the year at twice the area is faster with the same game (1fa231ca). The 12 s year was sixteen histories at once on a crowded machine: measured properly, its slowest years are 4.5 to 5.0 s, and those are the turnpikes upgrading many roads at once (BACKLOG).
+- **`biota`**, Lexi's land, has Stella's yes (20 December, quoted below) and is being finished on its branch:
+  - every living thing true to the generated planet's climate and history: no row without its limits, so no emus in the cold north;
+  - her ground kept as the default;
+  - the year's animals set out over several frames, so a frame near the ground costs well under 14 ms;
+  - its seasons agreeing with main's new region year.
+
+  It lands when those hold. The pictures are in `.claude/night/pictures/biota/`.
 - **Parked, not to land:**
   - `prices-ration` and `rate-season`, superseded by supply.md and given.md;
   - `who-knows-how` and `switches`, superseded by the schedule;
@@ -37,7 +37,7 @@ In flight, a row each in BACKLOG:
 
 ## Next
 
-1. **The year at twice the area** is about 12 s against a bar of 6 (BACKLOG, Mend first). Profile what grows with the area before the big play. I would put this straight after the turn.
+1. **The slowest years are the turnpikes' courses** (`courses: seek`): the bigger region upgrades two to three times as many roads in a year. The year's-end searches could run on several threads with the same results (BACKLOG).
 2. **Supply piece 4**, the land's season: yields, the fibres' land, the rent rule. Then **W3**, plant at its real size. The plans' thousands of per cent are thin plant bills, as the watch showed.
 3. **Stella's order of 20 December** (BACKLOG Notes, quoted):
    - matter's goods fully wired. These are goods.md's pieces 7 and 8. Joint goods lean on the old price rule, so they come after the turn.
@@ -54,6 +54,7 @@ These bind, and are not yet in a design:
   So since that day a piece true in its cause lands even when rulers worsen against main. It must still play to 2050 with the money balanced. Tests that encode old rulers may be loosened with a dated note; correctness tests stay.
 - **20 December:** "have fun with it most of all, and build something you think will be interesting. It doesn't need to be perfect rendition of history [...] for now, we're making kind of a fun sandbox [...] mostly stable and doesn't just explode."
 - **20 December, on the crops:** "If we want crops climate in, which I think we do, I think it should go in now because anything we do to tune stuff is kind of lost on the fact that we don't have the important thing that we want to add later."
+- **20 December, after the biota's pictures and the turn's failed rulers:** "You can bring Lexi's land in, just make sure it's following like the real climate and all the real planets and stuff. Like I like the look of her land fine. But so long as it's like, you know, true to the region it's in and from the generation setting and so on. The same then goes for all that stuff. And the market rework, I mean, so long as it's true to reality, that's the main thing I want in."
 
 ## Doubts
 
@@ -67,5 +68,5 @@ These bind, and are not yet in a design:
 
 - **Briefs** are in `.claude/night/briefs/road/`. `_playtest-common.md` holds the builders' environment and done-when.
 - **Pictures** are in `.claude/night/pictures/<piece>/`.
-- **Branches not on origin:** `supply-turn`, `colony-explodes` and `biota`, with their worktrees under `.claude/worktrees/`, and the parked ones.
+- **Branches not on origin:** `supply-turn` and `biota`, with their worktrees under `.claude/worktrees/`, and the parked ones.
 - **The gate's planets** are in `.git/gate/planets`. Every planet and globe was made again once on 20 December (Lexi's round 171, the globe's format 4).
