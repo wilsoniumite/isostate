@@ -306,8 +306,32 @@ const SHAFT: u32 = 0x1a1512;
 const TIMBER: u32 = 0x7a5534;
 const IRON_FRAME: u32 = 0x8a3a2a;
 
-/// The colour of a ground's deposit on the face: its colour on the Deposits view, deep; coal black.
+/// The fewest rows a deposit's band is drawn in, where the next deposit's top comes close under its
+/// own: 12 m, three rows.
+const THINNEST: usize = 3;
+
+/// The grounds whose colour on the Deposits view is their family's, shared with others that lie
+/// beside them in a face (that view shows one kind at a time; the face shows all at once), each
+/// in about the colour it has in a quarry's wall.
+const OWN: [(&str, u32); 10] = [
+    ("sand", 0xdcb866),
+    ("limestone", 0xe6e1d0),
+    ("fireclay", 0xc39a7a),
+    ("graphite", 0x4b5868),
+    ("gypsum", 0xf3f0ea),
+    ("dolomite", 0xd6bfae),
+    ("barite", 0xe9dccb),
+    ("celestine", 0xbfd2e3),
+    ("fluorspar", 0xa48cc6),
+    ("magnesite", 0xf0eadb),
+];
+
+/// The colour of a ground's deposit on the face: its colour on the Deposits view, deep, or its own
+/// where that colour is its family's (`OWN`); coal black.
 fn ground_colour(ground: &str) -> u32 {
+    if let Some((_, c)) = OWN.iter().find(|(g, _)| *g == ground) {
+        return *c;
+    }
     let field = if ground == isostate_core::world::IRON { "ore" } else { ground };
     crate::overlay::KINDS.iter().find(|k| k.field == field).map_or(0x7a6a5a, |k| k.stops[if ground == "coal" { 4 } else { 3 }])
 }
@@ -341,22 +365,33 @@ pub fn column(land: &NewLand, node: usize, cell: usize, left: &HashMap<(u32, u8)
     let mut row: Vec<u32> = vec![rock; rows];
     row[0] = SOIL;
     let at = |m: f32| ((m / ROW_M).round().max(0.0) as usize).min(rows);
-    for d in &land.deposits.kinds {
-        if !d.holds(node) {
-            continue;
-        }
-        let top = d.top_m(node);
-        if !top.is_finite() || top >= DEPTH_M {
-            continue;
-        }
-        let thick = band_m(d.grade(node));
-        let (a, b) = (at(top), at(top + thick).max(at(top) + 1).min(rows));
-        let worked = left_kind(&d.ground).and_then(|kind| left.get(&(cell as u32, kind))).map_or(0.0, |l| (1.0 - l).clamp(0.0, 1.0));
+    // the deposits the node holds, from the shallowest: (top's row, band's last row, colour, share worked)
+    let mut bands: Vec<(usize, usize, u32, f32)> = land
+        .deposits
+        .kinds
+        .iter()
+        .filter(|d| d.holds(node) && d.top_m(node).is_finite() && d.top_m(node) < DEPTH_M)
+        .map(|d| {
+            let top = d.top_m(node);
+            let worked = left_kind(&d.ground).and_then(|kind| left.get(&(cell as u32, kind))).map_or(0.0, |l| (1.0 - l).clamp(0.0, 1.0));
+            (at(top), at(top + band_m(d.grade(node))), ground_colour(&d.ground), worked)
+        })
+        .collect();
+    bands.sort_by_key(|b| b.0);
+    // a band's top is the deposit's, and its thickness only a symbol of its grade: where the next
+    // deposit's top lies inside a band, the band ends there, keeping `THINNEST` rows, so that two
+    // deposits at about one depth are both drawn and neither is painted over
+    let mut from = 0;
+    for i in 0..bands.len() {
+        let (top, bottom, colour, worked) = bands[i];
+        let a = top.max(from).min(rows);
+        let next = bands.get(i + 1).map_or(usize::MAX, |n| n.0);
+        let b = bottom.min(next).max(a + THINNEST).min(rows);
         let w = a + ((b - a) as f32 * worked).round() as usize;
-        let colour = ground_colour(&d.ground);
-        for (i, c) in row.iter_mut().enumerate().take(b).skip(a) {
-            *c = if i < w { WORKED } else { colour };
+        for (j, c) in row.iter_mut().enumerate().take(b).skip(a) {
+            *c = if j < w { WORKED } else { colour };
         }
+        from = b;
     }
     let mut out: Vec<Stretch> = Vec::new();
     for (i, &c) in row.iter().enumerate() {
@@ -600,11 +635,14 @@ pub fn key(p: &mut bevy::ecs::hierarchy::ChildSpawnerCommands, f: &Handle<Font>,
         })
         .collect();
     held.sort_by(|a, b| b.0.cmp(&a.0));
-    p.spawn(Node { align_items: AlignItems::Center, column_gap: Val::Px(6.0), row_gap: Val::Px(3.0), flex_wrap: FlexWrap::Wrap, width: Val::Px(card_w), margin: UiRect::bottom(Val::Px(4.0)), ..default() }).with_children(|row| {
+    p.spawn(Node { align_items: AlignItems::Center, row_gap: Val::Px(3.0), flex_wrap: FlexWrap::Wrap, width: Val::Px(card_w), margin: UiRect::bottom(Val::Px(4.0)), ..default() }).with_children(|row| {
+        // (a swatch and its words are one piece, so a line that wraps takes them together)
         let swatch = |row: &mut bevy::ecs::hierarchy::ChildSpawnerCommands, c: u32, words: &str| {
             let rgb = |s: u32| ((c >> s) & 0xff) as u8;
-            row.spawn((Node { width: Val::Px(14.0), height: Val::Px(10.0), border_radius: BorderRadius::all(Val::Px(3.0)), ..default() }, BackgroundColor(Color::srgb_u8(rgb(16), rgb(8), rgb(0)))));
-            row.spawn((text(f, words, 12.0, INK), Node { margin: UiRect::right(Val::Px(8.0)), ..default() }));
+            row.spawn(Node { align_items: AlignItems::Center, column_gap: Val::Px(6.0), margin: UiRect::right(Val::Px(8.0)), ..default() }).with_children(|one| {
+                one.spawn((Node { width: Val::Px(14.0), height: Val::Px(10.0), border_radius: BorderRadius::all(Val::Px(3.0)), ..default() }, BackgroundColor(Color::srgb_u8(rgb(16), rgb(8), rgb(0)))));
+                one.spawn((text(f, words, 12.0, INK), TextLayout::default().with_no_wrap()));
+            });
         };
         for (_, label, c) in held.iter().take(8) {
             swatch(row, *c, label);
@@ -626,6 +664,19 @@ mod tests {
             let src = plain(src);
             assert!(src.contains(&format!("@binding({CUT_BINDING}) var<uniform> cut_plane: vec4<f32>;")), "the plane's binding");
             assert_eq!(rule(&src), rule(&first));
+        }
+    }
+
+    #[test]
+    fn the_grounds_a_face_shows_together_are_told_apart() {
+        // (on the Deposits view sand, limestone, fireclay and graphite share their family's tan)
+        let mut seen = std::collections::HashSet::new();
+        for (g, _) in OWN {
+            assert!(crate::overlay::KINDS.iter().any(|k| k.field == g), "{g} is no kind of ground");
+            assert!(seen.insert(ground_colour(g)), "{g} shares its colour in the face");
+        }
+        for g in ["coal", isostate_core::world::IRON, "clay", "rock", "salt and potash", "uranium"] {
+            assert!(seen.insert(ground_colour(g)), "{g} shares its colour in the face");
         }
     }
 
@@ -685,5 +736,25 @@ mod tests {
         assert_eq!((worked.0, worked.1), (100.0, 120.0));
         // and a node that holds nothing is rock to the foot
         assert!(column(&land, 1, 0, &none).iter().all(|s| s.2 != ground_colour("coal") && s.2 != WORKED));
+        // two deposits 2 m apart are both drawn: the shallower keeps its top and three rows, and
+        // the deeper begins under it, where it would otherwise be painted over
+        let deposit = |ground: &str, top: f32| {
+            let mut d = isostate_core::prospect::Deposit::none(ground, 0.18);
+            d.set(0, 1.0, top, 0.0);
+            d
+        };
+        let with = |kinds: Vec<isostate_core::prospect::Deposit>| {
+            let mut l = land.clone();
+            l.deposits = std::sync::Arc::new(isostate_core::prospect::Deposits { fine: 4, fw: 4, fh: 4, kinds });
+            l
+        };
+        let of = |l: &NewLand, g: &str| column(l, 0, 0, &none).iter().filter(|s| s.2 == ground_colour(g)).map(|s| (s.0, s.1)).collect::<Vec<_>>();
+        let near = with(vec![deposit(isostate_core::world::IRON, 110.0), deposit("uranium", 108.0)]);
+        assert_eq!(of(&near, "uranium"), [(108.0, 120.0)]);
+        assert_eq!(of(&near, isostate_core::world::IRON), [(120.0, 152.0)]);
+        // and two far apart are each drawn whole, from its own top
+        let far = with(vec![deposit(isostate_core::world::IRON, 200.0), deposit("uranium", 100.0)]);
+        assert_eq!(of(&far, "uranium"), [(100.0, 140.0)]);
+        assert_eq!(of(&far, isostate_core::world::IRON), [(200.0, 240.0)]);
     }
 }
