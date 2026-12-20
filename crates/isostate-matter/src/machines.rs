@@ -141,10 +141,12 @@ pub fn write_blast_furnace(c: &mut Ctx) {
     let want = c.b.m.goods[charcoal].atoms.clone();
     if let Ok(ins) = crate::materials::supply(c, &want, &[(wood, ec)]) {
         // a quarter of the wood's weight comes out as charcoal in a collier's clamp: the rest, and the
-        // carbon beyond what the clamp keeps, goes up in smoke
+        // carbon beyond what the clamp keeps, goes up in smoke; the colliers' hours as stage 1's charcoal
+        // (rules::CHARCOAL_H_KG_WOOD, from Devereaux 2020 after Sim and Ridge)
         let mut ins = ins;
         ins[0].1 = 4.0;
-        c.make("fuel", "burn wood to lump charcoal".into(), ins, vec![(charcoal, 1.0)], crate::rules::Builder::hours(16.0, 4.0), vec![], Req::new(400.0, &[]), None);
+        let (_, p) = crate::rules::Builder::hours(16.0, 4.0);
+        c.make("fuel", "burn wood to lump charcoal".into(), ins, vec![(charcoal, 1.0)], (4.0 * crate::rules::CHARCOAL_H_KG_WOOD, p), vec![], Req::new(400.0, &[]), None);
     }
     if let Ok(mut ins) = crate::materials::supply(c, &want, &[(coal, ec)]) {
         ins[0].1 *= 1.3;
@@ -205,6 +207,7 @@ pub fn write(c: &mut Ctx) {
     write_lines(c);
     write_vessels(c);
     write_tools(c);
+    write_pins(c);
     write_engines(c);
     write_water_and_wind(c);
     write_light(c);
@@ -377,6 +380,30 @@ pub fn write_vessels(c: &mut Ctx) {
         let kg = PI * (1.0 + t) * t * m.rho;
         c.row("vessel", vessel, vec![(m.good, kg)], 0.0, build_hours(&m, kg), vec![], Req::default(), Some(mi), None, format!("{} vessel", m.name));
     }
+}
+
+/// Pins, a kilogram, from brass wire (20 December 2026; docs/designs/supply.md's ruler of a lone hand against a
+/// small works). Adam Smith, The Wealth of Nations (1776), book I, chapter 1, read 20 December 2026 at the
+/// Library of Economics and Liberty: a workman "not educated to this business" "could scarce, perhaps, with his
+/// utmost industry, make one pin in a day, and certainly could not make twenty"; in "a small manufactory of this
+/// kind where ten men only were employed" they "could, when they exerted themselves, make among them about
+/// twelve pounds of pins in a day", and "there are in a pound upwards of four thousand pins of a middling size".
+/// At the hand file's day of ten hours (Rankine 1858): one hand at twenty pins a day, the most Smith allows him,
+/// 4,409 hours a kilogram, a hand's way; ten men's hundred hours for twelve pounds, 18.4 hours a kilogram, which
+/// needs the manufactory's division of the trade into "about eighteen distinct operations" (`manufactory`), no
+/// craft of a hearth. Smith's ten men drew their own wire; here the wire is bought, its drawing a row of its own
+/// (0.1 hours a kilogram), so the works' hours count it twice. The pins' whitening with tin is left out: Smith
+/// names it and gives no amount. English pins were of brass (from memory). No good of the game's is a pin.
+pub fn write_pins(c: &mut Ctx) {
+    let Some(wire) = c.p.mat("wire_brass").map(|m| m.good) else { return };
+    let pin = c.product("pin", "pin".into(), "pins, a kg".into(), vec![]);
+    let lb = crate::draught::LB_KG;
+    let lone = 10.0 / (20.0 / 4000.0 * lb);
+    let ten = 10.0 * 10.0 / (12.0 * lb);
+    c.row("pin", pin, vec![(wire, 1.0)], 0.0, (lone, 0.0), vec![], Req::default(), None, None, "pins made by one hand".into());
+    // the works' plant estimated at a fifth of its hours, as the living rows' (living.rs, `h`): Smith says the ten
+    // were "indifferently accommodated with the necessary machinery" and gives no bill
+    c.row("pin", pin, vec![(wire, 1.0)], 0.0, (ten, 0.2 * ten), vec![], req(&["manufactory"]), None, None, "pins made in a small manufactory".into());
 }
 
 /// Tools and edges: an edge must be harder than what it cuts.
