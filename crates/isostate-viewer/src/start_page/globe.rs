@@ -44,12 +44,18 @@ pub(super) fn plugin(app: &mut App) {
     // (the planet's own plugin serves the Loading too, as a watched guest: loading.rs)
     app.add_plugins(isostate_planet::PlanetPlugin)
         .add_message::<Open>()
-        .add_systems(Update, (pressed, open.after(super::presses), back, shown, pace, follow).chain().run_if(in_state(crate::program::AtMenu)));
+        // (before the page's `go`: Start here's game begun in the frame the globe leaves must win over
+        // the Menu that `follow` asks for, or the Loading is never entered)
+        .add_systems(Update, (pressed, open.after(super::presses), back, shown, pace, follow).chain().before(super::go).run_if(in_state(crate::program::AtMenu)));
 }
 
-/// The program's state follows the globe: Planet while it is open over the page, Menu after.
-fn follow(ask: Option<Res<Ask>>, state: Res<State<crate::program::Program>>, mut next: ResMut<NextState<crate::program::Program>>) {
+/// The program's state follows the globe: Planet while it is open over the page, Menu after,
+/// unless a game is being begun (Start here), which the Loading takes from here.
+fn follow(ask: Option<Res<Ask>>, page: Res<Page>, state: Res<State<crate::program::Program>>, mut next: ResMut<NextState<crate::program::Program>>) {
     use crate::program::Program;
+    if ask.is_none() && page.go.is_some() {
+        return;
+    }
     let want = if ask.is_some() { Program::Planet } else { Program::Menu };
     if *state.get() != want {
         next.set(want);
@@ -160,6 +166,8 @@ pub(super) struct GlobeShot {
     last: Option<std::time::Instant>,
     /// the picture being taken asked for
     asked: bool,
+    /// when the region was picked, for the wait for its grounds
+    picked: Option<std::time::Instant>,
 }
 
 #[derive(Default, Clone, Copy, PartialEq, Eq, Debug)]
@@ -344,6 +352,16 @@ pub(super) fn shoot(
             }
         }
         Stage::Picked => {
+            // (the region's key grounds are read on a thread from the planet in hand, a second or two,
+            // and a globe read from its file has its planet made behind it first: up to ten minutes)
+            let reading = view.as_ref().is_some_and(|v| !v.has_whole() || v.region.as_ref().is_some_and(|r| r.grounds.lock().is_ok_and(|g| g.is_none())));
+            let since = *g.picked.get_or_insert_with(std::time::Instant::now);
+            if reading && !g.asked && since.elapsed().as_secs_f32() < 600.0 {
+                if frames % 600 == 0 {
+                    eprintln!("the region picked at {secs:.1} s: its grounds not read yet");
+                }
+                return;
+            }
             let path = beside(&s.ask.path, "pick");
             match taken(&mut g, &mut commands, &path, &mut exit) {
                 None => {}
@@ -477,6 +495,37 @@ mod tests {
         let go = after.go.clone().expect("Start here begins the game").join(" ");
         assert!(go.starts_with("--new") && go.contains("--seed 12") && go.contains("lat=5.5,lon=20"), "{go}");
         assert_eq!(after.choices.start, 0);
+    }
+
+    /// Start here: the globe gone and the game begun in the same frame. The page's `go` asks for the
+    /// Loading and the globe's `follow` for the menu, and the Loading must win, whatever order the
+    /// frame would run them in otherwise: it did not, and Start here began nothing.
+    #[test]
+    fn start_here_goes_to_the_loading_and_not_back_to_the_menu() {
+        use crate::program::Program;
+        let mut app = App::new();
+        app.add_plugins((MinimalPlugins, bevy::state::app::StatesPlugin));
+        crate::program::plugin(&mut app, Program::Planet);
+        app.init_resource::<crate::loading::Loading>();
+        app.insert_resource(crate::start_page::tests::page_of(Choices::default(), vec![]));
+        app.add_systems(Update, (follow.before(super::super::go), super::super::go));
+        for _ in 0..4 {
+            app.update();
+        }
+        assert_eq!(*app.world().resource::<State<Program>>().get(), Program::Menu, "no globe open: the menu");
+        app.insert_resource(Ask::new(7));
+        for _ in 0..4 {
+            app.update();
+        }
+        assert_eq!(*app.world().resource::<State<Program>>().get(), Program::Planet);
+        // the globe leaves with Start here: its ask gone and the game asked for, in one frame
+        app.world_mut().remove_resource::<Ask>();
+        let args = app.world().resource::<Page>().choices.args();
+        app.world_mut().resource_mut::<Page>().go = Some(args);
+        for _ in 0..4 {
+            app.update();
+        }
+        assert_eq!(*app.world().resource::<State<Program>>().get(), Program::Loading);
     }
 
     /// While the globe is busy (its film playing, its planet being made) the page keeps its full

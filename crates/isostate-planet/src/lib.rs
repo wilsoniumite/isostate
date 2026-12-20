@@ -164,6 +164,8 @@ enum Made {
     /// Everything the view draws; the planet itself where it was made here
     /// or is in hand.
     Globe(Box<Globe>, Option<Whole>),
+    /// The planet itself, made behind a globe read from its file (`start_making`).
+    Whole(Whole),
     Failed(String),
 }
 
@@ -185,6 +187,15 @@ struct Making {
     began: Instant,
     done: bool,
     from: Source,
+    /// Whether the view still wants what is being made: let go when the view is (`Drop`), so that a
+    /// planet behind a kept globe is not made for a view already gone.
+    wanted: Arc<std::sync::atomic::AtomicBool>,
+}
+
+impl Drop for Making {
+    fn drop(&mut self) {
+        self.wanted.store(false, std::sync::atomic::Ordering::Relaxed);
+    }
 }
 
 /// The globe of a planet made and worn: the game's own region found on it
@@ -207,6 +218,13 @@ fn globe_of(p: &Planet, w: &Worn, file: &Result<PathBuf, String>) -> Globe {
 /// seconds; or made, and given to the hand. A planet left before it is made
 /// is made all the same, given to the hand and kept, and what it sends falls
 /// on a closed channel.
+///
+/// A globe read from its file has no planet behind it, and a region picked on
+/// it can neither say the key grounds it lacks (`globeland::grounds_of_region`)
+/// nor be laid flat for the game without one. So the planet itself is then made
+/// behind it while the view is open, as the game would make it when a region
+/// is chosen, and given to the hand: the grounds are said once it is in, and
+/// Start here finds it made. A view left before its turn comes makes nothing.
 fn start_making(ask: &Ask) -> Making {
     let (tx, rx) = mpsc::channel();
     let ask = ask.clone();
@@ -220,10 +238,35 @@ fn start_making(ask: &Ask) -> Making {
     } else {
         Source::Made
     };
+    let wanted = Arc::new(std::sync::atomic::AtomicBool::new(true));
+    let still = wanted.clone();
     let _ = std::thread::Builder::new().name("the planet".into()).spawn(move || {
         let hand = || if ask.fresh { None } else { globeland::whole_in_hand(ask.seed, &ask.globe) };
         if kept && let Ok(f) = &file && let Some(g) = globe::read(f) {
-            let _ = tx.send(Made::Globe(Box::new(g), hand()));
+            let whole = hand();
+            let behind = whole.is_none() && !ask.watch;
+            let _ = tx.send(Made::Globe(Box::new(g), whole));
+            if !behind {
+                return;
+            }
+            // the planet behind the globe, made in its turn while the view still wants it
+            let Ok(s) = ask.globe.settings() else { return };
+            let _turn = globeland::making_turn();
+            if !still.load(std::sync::atomic::Ordering::Relaxed) {
+                return;
+            }
+            let whole = match hand() {
+                Some(w) => w,
+                None => {
+                    MADE.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+                    let p = isostate_globe::make(ask.seed, &s);
+                    let w = isostate_globe::wear(&p);
+                    let whole: Whole = Arc::new((p, w));
+                    globeland::give_to_hand(ask.seed, &ask.globe, whole.clone());
+                    whole
+                }
+            };
+            let _ = tx.send(Made::Whole(whole));
             return;
         }
         let from_hand = |w: Whole| {
@@ -259,7 +302,7 @@ fn start_making(ask: &Ask) -> Making {
         let g = globe_of(&whole.0, &whole.1, &file);
         let _ = tx.send(Made::Globe(Box::new(g), Some(whole)));
     });
-    Making { rx: Mutex::new(rx), began: Instant::now(), done: false, from }
+    Making { rx: Mutex::new(rx), began: Instant::now(), done: false, from, wanted }
 }
 
 /// What has to be laid again.
@@ -672,9 +715,6 @@ pub fn leave_with(view: &mut View, picked: Option<(f64, f64)>, begin: bool) {
 /// What the planet's making has sent: the film first, then the globe.
 fn receive(mut commands: Commands, making: Option<ResMut<Making>>, view: Option<ResMut<View>>, mut handles: ResMut<Handles>, mut meshes: ResMut<Assets<Mesh>>, mut orbit: ResMut<Orbit>) {
     let (Some(mut making), Some(mut view)) = (making, view) else { return };
-    if making.done {
-        return;
-    }
     let got: Vec<Made> = making.rx.lock().map(|rx| rx.try_iter().collect()).unwrap_or_default();
     for m in got {
         match m {
@@ -712,6 +752,13 @@ fn receive(mut commands: Commands, making: Option<ResMut<Making>>, view: Option<
                     Source::Hand => format!("Opened planet in {secs:.1} s"),
                     Source::Kept => format!("Loaded planet in {secs:.1} s"),
                 };
+            }
+            Made::Whole(w) => {
+                view.whole = Some(w);
+                // a region picked before the planet was in has its grounds read now
+                if let Some(at) = view.region.as_ref().filter(|r| r.area.is_some()).map(|r| r.asked) {
+                    pick(&mut view, at.0, at.1);
+                }
             }
             Made::Failed(e) => {
                 view.said = format!("Could not create planet. {e}");
@@ -1514,7 +1561,7 @@ mod tests {
     /// The planet's making, as the tests give it: a channel whose sender the test holds.
     fn given(app: &mut App) -> mpsc::Sender<Made> {
         let (tx, rx) = mpsc::channel();
-        app.insert_resource(Making { rx: Mutex::new(rx), began: Instant::now(), done: false, from: Source::Kept });
+        app.insert_resource(Making { rx: Mutex::new(rx), began: Instant::now(), done: false, from: Source::Kept, wanted: Arc::default() });
         tx
     }
 

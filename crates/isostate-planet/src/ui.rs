@@ -20,6 +20,9 @@ pub const BTN_HOVER: Color = Color::srgb(0.915, 0.86, 0.75);
 pub const BTN_ON: Color = Color::srgb(0.80, 0.70, 0.52);
 /// A setting turned but not yet made, as the start page marks what has the focus.
 pub const FOCUS: Color = Color::srgb(0.76, 0.40, 0.17);
+/// The one button that begins a game (Start here, Play here), in the start page's ink for what is chosen.
+pub const PRIMARY: Color = Color::srgb(0.13, 0.24, 0.45);
+pub const PRIMARY_HOVER: Color = Color::srgb(0.18, 0.31, 0.56);
 
 #[derive(Component)]
 pub(crate) struct LayerButton(Layer);
@@ -313,8 +316,8 @@ pub(crate) fn spawn(commands: &mut Commands, f: &Handle<Font>, cam: Entity, gues
         }
         c.spawn(Node { column_gap: Val::Px(8.0), margin: UiRect::top(Val::Px(6.0)), ..default() }).with_children(|r| {
             // (a guest's host begins the game there: the region goes back to it)
-            r.spawn((button(Node::default()), Act::PlayHere)).with_children(|b| {
-                b.spawn(text(f, if guest { "Start here" } else { "Play here" }, 17.0, INK));
+            r.spawn((button(Node { padding: UiRect::axes(Val::Px(16.0), Val::Px(6.0)), ..default() }), Act::PlayHere)).with_children(|b| {
+                b.spawn(text(f, if guest { "Start here" } else { "Play here" }, 17.0, Color::WHITE));
             });
             r.spawn((button(Node::default()), Act::LetGo)).with_children(|b| {
                 b.spawn(text(f, "Clear", 16.0, INK));
@@ -471,6 +474,10 @@ pub(crate) fn buttons(
     }
     let layer = view.layer.shown(view.film.is_none() || view.at_today());
     for (i, mut bg, l, act) in &mut colours {
+        if matches!(act, Some(Act::PlayHere)) {
+            bg.0 = if *i == Interaction::None { PRIMARY } else { PRIMARY_HOVER };
+            continue;
+        }
         let on = l.is_some_and(|l| l.0 == layer)
             || match act {
                 Some(Act::Start(k)) => *k == view.start,
@@ -613,6 +620,9 @@ pub(crate) fn texts(
         if r.area.is_some() && view.has_whole() {
             s.push('\n');
             s.push_str(&r.grounds.lock().ok().and_then(|g| g.clone()).unwrap_or_else(|| "reading its grounds\u{2026}".to_string()));
+        } else if r.area.is_some() && !ask.watch {
+            // (the planet behind a globe read from its file is being made: `start_making`)
+            s.push_str("\nits key grounds are read once the planet is made\u{2026}");
         }
         s
     });
