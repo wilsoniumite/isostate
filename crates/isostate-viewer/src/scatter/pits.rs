@@ -130,7 +130,8 @@ pub fn standing(r: &Replay, slots: &Slots, k: usize) -> Vec<Standing> {
     let mut out = Vec::new();
     for (w, key) in list.iter().zip(keys(list)) {
         let Some(key) = key else { continue };
-        if w.hands < 1.0 {
+        // a fishing landing has no pit: its boats are drawn on the water (boats.rs)
+        if w.hands < 1.0 || w.water {
             continue;
         }
         if let Some(at) = place(r, slots, &firms, &mut known, key) {
@@ -282,7 +283,7 @@ mod tests {
     use super::*;
 
     fn working(cell: u32, class: u8, opened: i32) -> Working {
-        Working { cell, class, opened, hands: 10.0, out: 0.0, heap: 0.0, surface: 0.0 }
+        Working { cell, class, opened, hands: 10.0, water: false, out: 0.0, heap: 0.0, surface: 0.0 }
     }
 
     /// Three collieries of one square of the made-up island and a quarry

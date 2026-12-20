@@ -44,7 +44,7 @@ It is not foresight. It uses this year's methods, wage, rent and rate, and knows
 ## Who reads it
 
 - **Merchants.** A kept sack is worth the reckoned price and the season's carrying, not this month's asking ([market.md](market.md), "Keep it").
-- **The land** sows and hires for a year's ask at the reckoned price (market.md, piece 5; [goods.md](goods.md), "Crops, parked").
+- **The land** sows and hires for a year's ask at the reckoned price (market.md, piece 5; [goods.md](goods.md), "Crops").
 - **Households** plan their year (hours, saving) at reckoned prices, and buy the month at market prices.
 - **A founder, and a works at its review.** The reckoned price holds the rate on the plant. So a new works pays where the market price stands above it, and a works should close where it stays below.
 - **Machines for tasks.** Their cost a unit is this sum already, with 12% where the rate will be.

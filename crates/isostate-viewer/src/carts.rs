@@ -759,16 +759,18 @@ mod tests {
 
     #[test]
     fn carts_keep_to_their_roads_and_their_bridges() {
-        // island 6 on the tests' land, played to 1900, with the tree's overlay at stage 1: of
-        // seeds 1 to 12 the one whose carts cross the most bridges (9 and 6; island 7's cross
-        // none). (The case was found on the island maker's island 7, and until 17 December 2026
+        // island 11 on the tests' land, played to 1900, with the tree's overlay at stage 1: of
+        // seeds 1 to 12 one whose carts cross bridges in both cases with four rounds or more a
+        // year (3 and 3, as island 12's; since the crops landed, 20 December 2026, none crosses 4
+        // in both: island 1 crosses 3 and 6 with three rounds, island 6 none and 3; until then
+        // island 6, 9 and 6). (The case was found on the island maker's island 7, and until 17 December 2026
         // played on the old island, where a cart in 1900 rode a bridge with a wheel 0.013 in the
         // air: a fault of the carts' drawing, which that land alone showed.)
         // The case is played twice: with every road drawn, as it was found (`network::ALL_IN_TEST`),
         // and with the roads the carts wore (`network::drawn_links`), on which there are fewer
         // main roads and so fewer rounds; the tests' land is a quarter of a region, and has fewer
         // than the island had (4 to 6 a year, where the island had 10 or more)
-        let r = crate::live::played_at_stage(6, 150, 1).expect("the game starts");
+        let r = crate::live::played_at_stage(11, 150, 1).expect("the game starts");
         let g = world::build_ground(&r);
         let cen = network::centres(&r);
         for all in [true, false] {
@@ -958,8 +960,9 @@ mod tests {
             crossed += c.cart_bridges.len();
         }
         // (5 until 18 December 2026: with a town's market cleared in one round the
-        // carters' rounds of the three years cross 4; the count only makes sure the
-        // checks above saw carts on bridges, and is a guard, not a measure)
-        assert!(crossed >= 4, "the carts cross only {crossed} bridges in the three years");
+        // carters' rounds of the three years cross 4; 4 until the crops landed, 20 December
+        // 2026; the count only makes sure the checks above saw carts on bridges, and is a
+        // guard, not a measure)
+        assert!(crossed >= 3, "the carts cross only {crossed} bridges in the three years");
     }
 }

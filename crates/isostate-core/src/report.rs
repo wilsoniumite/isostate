@@ -2,7 +2,7 @@
 //!
 //! ```text
 //! isostate-core report [--seeds 1-8 | 1,2,5] [--start settled|landfall|both] [--end-year Y]
-//!                      [--jobs N] [--csv FILE] [--nudge X]
+//!                      [--jobs N] [--csv FILE] [--nudge X] [--island NAME=VALUE,...]
 //! ```
 //!
 //! plays each planet on each start asked for, several at once, and prints for
@@ -23,8 +23,13 @@ use crate::params::{Params, Rules};
 use crate::sim::{self, Sim};
 
 pub const USAGE: &str = "usage: isostate-core report [--seeds 1-8 | 1,2,5] [--start settled|landfall|both] [--end-year Y]
-                            [--jobs N] [--csv FILE] [--nudge X]
-                         (plays the planets side by side and prints a short table of each history)";
+                            [--jobs N] [--csv FILE] [--nudge X] [--island NAME=VALUE[,NAME=VALUE...]]
+                         (plays the planets side by side and prints a short table of each history;
+                         --island lays the same settings on every planet, as lat=55,lon=10 puts each
+                         region's middle there: docs/rules/land.md, \"The island's settings\")";
+
+/// The island's settings every history of the run is played with (`--island`).
+static ISLAND: std::sync::OnceLock<crate::island::Island> = std::sync::OnceLock::new();
 
 /// The figures read every year, in the table's order: name, heading.
 pub const FIGURES: [(&str, &str); 16] = [
@@ -93,6 +98,77 @@ pub struct History {
     /// How long gaps last (`Spells`): the years of each spell over twice the
     /// reckoned price, the open ones counted to the last year.
     pub spells: Vec<i64>,
+    /// The crops and the fish (goods.md, piece 5) in the first year and the
+    /// last (`Crops`).
+    pub crops: Vec<Crops>,
+}
+
+/// What the land grew in a year (goods.md, piece 5): the squares each tilled
+/// sector and the boats worked, what each made, the cereals the grain's land
+/// grew, and the grain an acre in bushels, history's ruler.
+#[derive(Clone, Debug, Default)]
+pub struct Crops {
+    pub year: i64,
+    /// Each tilled sector and the fishery: its name, the squares of 2 km it
+    /// works (shares of squares summed; the fishery's landings), and the loads
+    /// its good made in the year.
+    pub sectors: Vec<(String, f64, f64)>,
+    /// The grain's land by the cereal that fits each square best, its share.
+    pub cereals: Vec<(String, f64)>,
+    /// The grain an acre of the grain's land, bushels of 27.2 kg (60 lb of wheat).
+    pub bushels_acre: f64,
+}
+
+/// Acres in a square of 2 km.
+const SQUARE_ACRES: f64 = 400.0 / 0.404_686;
+
+/// A bushel of wheat, kg (60 lb).
+const BUSHEL_KG: f64 = 27.216;
+
+impl Crops {
+    /// The year just played.
+    pub fn read(sim: &Sim) -> Crops {
+        let (st, c) = (&sim.st, &sim.content);
+        let made = |g: usize| (0..st.T_max).map(|t| st.town_prod_year[(t, g)]).sum::<f64>();
+        let mut out = Crops { year: sim.year - 1, ..Crops::default() };
+        let worked = |s: usize| (0..st.N).map(|cell| if st.lam.rows > s { st.lam[(s, cell)] } else { 0.0 }).sum::<f64>();
+        let crops = isostate_matter::crop_climate::crops();
+        let mut cereal = vec![0.0; crops.len()];
+        for s in (0..c.NS).filter(|&s| c.tilled(s) || c.sector_field[s] == crate::world::FISH) {
+            let g = c.sector_good[s];
+            let squares = if c.sector_field[s] == crate::world::FISH {
+                crate::mines::row(st, s).map_or(0.0, |r| (0..st.N).filter(|&cell| st.mine_opened[r * st.N + cell] != 0).count() as f64)
+            } else {
+                worked(s)
+            };
+            out.sectors.push((c.sector_name[s].clone(), squares, made(g)));
+            if c.sector_field[s] == "fertility" {
+                for cell in 0..st.N {
+                    let lam = if st.lam.rows > s { st.lam[(s, cell)] } else { 0.0 };
+                    let fits: Vec<f64> = st.world.crops.iter().map(|f| f.field[cell]).collect();
+                    if lam > 0.0 && fits.len() == crops.len() {
+                        if let (_, Some(k)) = crate::globeland::grain_climate(&fits) {
+                            cereal[k] += lam;
+                        }
+                    }
+                }
+                let acres = squares * SQUARE_ACRES;
+                let kg = made(g) * c.unit_t[g].unwrap_or(0.0181) * 1000.0;
+                out.bushels_acre = if acres > 0.0 { kg / BUSHEL_KG / acres } else { f64::NAN };
+            }
+        }
+        let all: f64 = cereal.iter().sum();
+        out.cereals = (0..crops.len()).filter(|&k| cereal[k] > 0.0).map(|k| (crops[k].name.clone(), cereal[k] / all)).collect();
+        out.cereals.sort_by(|a, b| b.1.total_cmp(&a.1));
+        out
+    }
+
+    /// The year's line.
+    pub fn line(&self) -> String {
+        let sectors: Vec<String> = self.sectors.iter().map(|(n, sq, q)| format!("{n} {sq:.0} sq {q:.0} loads")).collect();
+        let cereals: Vec<String> = self.cereals.iter().map(|(n, s)| format!("{n} {:.0}%", 100.0 * s)).collect();
+        format!("  crops {}: {}; the grain's land {}; grain {:.1} bushels an acre", self.year, sectors.join(", "), if cereals.is_empty() { "none".into() } else { cereals.join(", ") }, self.bushels_acre)
+    }
 }
 
 /// What the mines dug in a history, and what was made without them.
@@ -281,12 +357,15 @@ pub fn params(seed: u64, start: &str, end_year: Option<i64>) -> Result<Params, S
     if end_year.is_some() {
         P.end_year = end_year;
     }
+    if let Some(island) = ISLAND.get() {
+        let _ = island.set(&mut P)?;
+    }
     Ok(P)
 }
 
 /// One history, year by year.
 pub fn play(seed: u64, start: &str, end_year: Option<i64>) -> History {
-    let mut h = History { seed, start: start.to_string(), years: Vec::new(), stopped: None, ores: Ores::default(), reckoned: Vec::new(), roads: Vec::new(), plans: String::new(), spells: Vec::new(), medicine: String::new() };
+    let mut h = History { seed, start: start.to_string(), years: Vec::new(), stopped: None, ores: Ores::default(), crops: Vec::new(), reckoned: Vec::new(), roads: Vec::new(), plans: String::new(), spells: Vec::new(), medicine: String::new() };
     let run = || -> Result<(), String> {
         let P = params(seed, start, end_year)?;
         crate::plans::listen(true);
@@ -306,6 +385,9 @@ pub fn play(seed: u64, start: &str, end_year: Option<i64>) -> History {
             let cpu = thread_cpu_seconds().zip(cpu0).map(|(b, a)| b - a);
             h.years.push(read_year(&sim, hungry, &baskets, cpu));
             h.ores.read(&sim);
+            if h.crops.is_empty() || sim.year > sim.end_year {
+                h.crops.push(Crops::read(&sim));
+            }
             let year = sim.year - 1;
             crate::plans::note_machines(&sim.st, &sim.content, &sim.params, year, &sim.st.pexp);
             book.add(crate::plans::take());
@@ -382,6 +464,9 @@ pub fn table(h: &History, ranges: &[Range]) -> String {
     };
     let _ = writeln!(out, "  {money}; slowest year {}", slow.map_or("-".into(), |(s, y)| format!("{y}, {s:.2} s of processor")));
     let _ = writeln!(out, "{}", h.ores.line());
+    for c in &h.crops {
+        let _ = writeln!(out, "{}", c.line());
+    }
     for line in &h.roads {
         let _ = writeln!(out, "{line}");
     }
@@ -645,6 +730,10 @@ pub fn main_with_args(args: &[String]) -> Result<(), String> {
             "--end-year" => end_year = Some(value("--end-year")?.parse().map_err(|e| format!("--end-year: {e}"))?),
             "--jobs" => jobs = value("--jobs")?.parse().map_err(|e| format!("--jobs: {e}"))?,
             "--csv" => csv_file = Some(value("--csv")?),
+            "--island" => {
+                let island = crate::island::Island::parse(&value("--island")?)?;
+                ISLAND.set(island).map_err(|_| "--island is given once".to_string())?;
+            }
             "-h" | "--help" => {
                 println!("{USAGE}");
                 return Ok(());

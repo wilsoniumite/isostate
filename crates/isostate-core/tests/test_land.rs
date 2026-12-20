@@ -64,6 +64,12 @@ fn land_hash(w: &World) -> u64 {
     for field in [&w.fertility, &w.pasture, &w.forest_pot, &w.rock, &w.clay, &w.ore_or_zero("iron"), &w.ore_or_zero("coal"), &w.jitter, &w.forest0] {
         h.f64s(field);
     }
+    // the crops' fields and the fish (goods.md, piece 5)
+    for c in &w.crops {
+        h.bytes(c.crop.as_bytes());
+        h.f64s(&c.field);
+    }
+    h.f64s(&w.fish);
     w.town_sites.iter().for_each(|&c| h.word(c as u64));
     if let Some(lf) = &w.landform {
         h.word(lf.fine as u64);
@@ -101,10 +107,10 @@ fn land_of(seed: u64) -> World {
     sim::init_state(&P, &test_content()).0.world
 }
 
-/// Taken on 19 December 2026, when every river came to run as the planet ran it, with none of
-/// the core's meanders (`LandParams::game`, `land.wander` 0). (First taken on 17 December 2026,
-/// the day the island maker left the core.)
-const FROZEN: u64 = 0xe1c9c9a4500b8fd9;
+/// Taken on 20 December 2026, when each crop and the fish got a field of their own (goods.md,
+/// piece 5), on the rivers as the planet runs them (19 December 2026). (First taken on
+/// 17 December 2026, the day the island maker left the core.)
+const FROZEN: u64 = 0x27c766d9b9029368;
 
 #[test]
 fn the_tests_land_has_not_moved() {
@@ -146,6 +152,8 @@ fn the_tests_land_holds_what_the_tests_lean_on_and_opens_at_once() {
         assert!(got >= least, "the tests' land has too little {what}: {says}");
     }
     assert_eq!(w.town_sites.len(), 6, "{says}");
-    // read and built in well under a second, with no planet made
-    assert!(read_s < 1.0, "the tests' land took {read_s:.2} s to read and build");
+    // read and built with no planet made. A planet takes far longer; the
+    // bound was 1 s until 20 December 2026, when the crops' fields came in and
+    // the gate, run beside six builds, read 1.20 s
+    assert!(read_s < 3.0, "the tests' land took {read_s:.2} s to read and build");
 }

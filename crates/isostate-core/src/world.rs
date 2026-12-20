@@ -38,6 +38,17 @@ pub struct World {
     /// region holds, its field, 0 to 1 a square (`globeland::build`). A ground
     /// the region holds none of has no field here, and its mines dig nothing.
     pub ores: Vec<OreField>,
+    /// The crops (goods.md, piece 5): for each crop of the table
+    /// (`isostate_matter::crop_climate`), in its order, its field, 0 to 1 a
+    /// square: how well the square's year fits it, times its soil, its slope
+    /// and its silt (`landcells`). The farm's grain reads `fertility`, the
+    /// best of the cereals; a crop of its own (cotton, flax, hemp) is worked
+    /// by a sector whose card names the crop as its field.
+    pub crops: Vec<CropField>,
+    /// The fish the water by each land square holds unfished, against
+    /// `fish::FULL_T`, a straight shore's (`fish::field`): the field the boats
+    /// work (`FISH`).
+    pub fish: Vec<f64>,
     pub jitter: Vec<f64>,
     pub town_sites: Vec<usize>,
     pub forest0: Vec<f64>,
@@ -52,6 +63,18 @@ pub struct World {
 pub struct OreField {
     pub ground: String,
     pub field: Vec<f64>,
+}
+
+/// One crop's field (`World::crops`).
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct CropField {
+    pub crop: String,
+    pub field: Vec<f64>,
+}
+
+/// Whether a field's name is a crop of the table (`isostate_matter::crop_climate`).
+pub fn is_crop(name: &str) -> bool {
+    isostate_matter::crop_climate::crop(name).is_some()
 }
 
 /// The fields of the land the world makes, by the names a sector's card gives
@@ -77,6 +100,12 @@ pub fn grounds_kept() -> Vec<String> {
     isostate_matter::crust::grounds().into_iter().filter(|g| g != "coal" && g != IRON).collect()
 }
 
+/// The fields of the land beside its grounds that a record keeps by name
+/// (`record::field_names`): every crop of the table, and the fish.
+pub fn land_fields_kept() -> Vec<String> {
+    isostate_matter::crop_climate::crops().iter().map(|c| c.key.clone()).chain([FISH.to_string()]).collect()
+}
+
 /// Whether a field's name is a ground the mines dig.
 pub fn is_ground(name: &str) -> bool {
     let g = ground_of(name);
@@ -85,6 +114,10 @@ pub fn is_ground(name: &str) -> bool {
 
 /// The field a sector of the woods works: the state's tree cover.
 pub const FOREST: &str = "forest";
+
+/// The field the boats work: the fish the water holds, which the state keeps
+/// and the catch draws down (`fish.rs`).
+pub const FISH: &str = "fish";
 
 impl World {
     /// A resource field by its content name (`sector.field`), or None for a
@@ -97,8 +130,15 @@ impl World {
             "forest_pot" => &self.forest_pot,
             "rock" => &self.rock,
             "clay" => &self.clay,
+            FISH => &self.fish,
+            _ if is_crop(name) => return self.crop_field(name),
             _ => return self.ore_field(name),
         })
+    }
+
+    /// A crop's field, if the land has one (every land the globe lays does).
+    pub fn crop_field(&self, crop: &str) -> Option<&[f64]> {
+        self.crops.iter().find(|o| o.crop == crop).map(|o| o.field.as_slice())
     }
 
     /// A ground's field, if the region holds any of it ("ore" is iron).
@@ -134,9 +174,9 @@ impl World {
 /// Refused when a game is made: a content whose sector works a field the world
 /// does not make (`tree::files`).
 pub fn fields_made(C: &crate::content::Content) -> Result<(), String> {
-    match (0..C.NS).find(|&s| C.sector_field[s] != FOREST && !FIELDS.contains(&C.sector_field[s].as_str()) && !is_ground(&C.sector_field[s])) {
+    match (0..C.NS).find(|&s| C.sector_field[s] != FOREST && !FIELDS.contains(&C.sector_field[s].as_str()) && !is_ground(&C.sector_field[s]) && !is_crop(&C.sector_field[s]) && C.sector_field[s] != FISH) {
         Some(s) => Err(format!(
-            "content: the sector {:?} works the field {:?}, which the world does not make: the world makes {}, the woods' \"{FOREST}\", the tree cover, and the grounds of data/deposits.toml",
+            "content: the sector {:?} works the field {:?}, which the world does not make: the world makes {}, the woods' \"{FOREST}\", the tree cover, the crops of data/crop_climate.toml, the water's \"{FISH}\", and the grounds of data/deposits.toml",
             C.sector_name[s],
             C.sector_field[s],
             FIELDS.join(", ")

@@ -377,10 +377,11 @@ impl Content {
     }
 
     /// The sector tills its ground: its card's `field` is "fertility" (the
-    /// farm). Farm machinery and nitrogen are for it, and the
+    /// farm's grain) or a crop of the table (cotton, flax, hemp: goods.md,
+    /// piece 5). Farm machinery and nitrogen are for it, and the
     /// weather strikes it whole.
     pub fn tilled(&self, s: usize) -> bool {
-        self.sector_field[s] == "fertility"
+        self.sector_field[s] == "fertility" || crate::world::is_crop(&self.sector_field[s])
     }
 
     /// The sector grazes its ground: its card's `field` is "pasture".

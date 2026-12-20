@@ -30,7 +30,7 @@ Four lines of work that can go side by side. Within a line, in this order.
 **World** · [goods](designs/goods.md), [regions](designs/regions.md), [the opening](designs/opening.md)
 - [x] Honest goods: one command, real names, what is false refused
 - [x] Ores from the planet, and every ore dug from its deposit
-- [ ] Crops from the climate, and fish (built on its branch; waits for one budget and the land's season: [goods.md](designs/goods.md), "Crops, parked")
+- [x] Crops from the climate, and fish (20 December 2026; what a square gives, and to whom, waits on the land's season: [goods.md](designs/goods.md), "Crops")
 - [ ] Who knows how: one number for all ideas (built on its branch; waits for one budget: [goods.md](designs/goods.md), "Who knows how, parked")
 - [ ] The opening: a trial with nine times the people, which can be played now; then 1750 peopled as the land feeds, half of the land settled and half new, on towns by cause and the reckoning's resting state ([opening](designs/opening.md))
 - [ ] Towns by cause, then regions half as long again

@@ -4,9 +4,21 @@ What changed for a player in each marked version, the newest first. The game sho
 
 ## 0.7.0-dev
 
-**Small trades work from home.** A town no longer sprouts a factory for every smith and cobbler. Trades of fewer than twenty workers work in their makers' houses. Towns read as streets again, with the factories that matter. The smiths report that the commute has never been shorter.
+**Crops grow where the weather suits them.** Each square sows the cereal that pays best there, from wheat to rice. Cotton, flax and hemp have fields of their own. Cotton no longer grows in a shed with no land.
+
+**Fish from the sea and the rivers.** Boats fish within a day's sail of a shore or a bank. Each landing's boats sail off its shore. Fish a water too hard and next year's catch is thinner. The fish were not consulted.
 
 **Pits no longer dig faster with steel.** A colliery's pumps and wagonways no longer improve with every ton of steel poured. Coal now costs nearer what England's pitheads charged. A settled region grows a little slower to 1900. The hewers never did see what the steelworks had to do with their picks.
+
+**Graphs in the tooltips.** Rest on a price, a town's people or a wage to see its past. A click on a good opens its card alone, with no drawer under its row.
+
+**Find a good among hundreds.** The goods list has a search and an index of its sections. By chain sets each good at its step of making from the land. A good's card links what it is made from and what it goes into. The map's good is found there too: Back and Next have retired after 299 clicks.
+
+**The goods list holds still.** A good keeps its row as it comes into use and falls out of use. A good not made this year is grey, not gone. The list has stopped rearranging the furniture while you sit on it.
+
+**The globe is the planet screen.** On the globe opens the planet as a globe or a flat map. Click a region, choose a start, and Start here begins the game. Its Settings card replaces the planet settings screen. The button had been doing nothing for a while, very calmly.
+
+**Small trades work from home.** A town no longer sprouts a factory for every smith and cobbler. Trades of fewer than twenty workers work in their makers' houses. Towns read as streets again, with the factories that matter. The smiths report that the commute has never been shorter.
 
 **Ironmasters reckon their own ore.** A colony now digs iron ore decades sooner. A pit is reckoned at what the furnaces would pay for its ore. Planet 7's colony digs in the 1750s, not the 1820s. The bloomeries had been waiting for the ore to dig itself.
 
