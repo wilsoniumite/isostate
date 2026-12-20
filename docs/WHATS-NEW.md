@@ -2,6 +2,10 @@
 
 What changed for a player in each marked version, the newest first. The game shows the newest version's part at the head of its What's new card (H, then What's new), and the version's page on GitHub begins with it (docs/RELEASING.md). Each point is a bold lead and a few short sentences, in the interface's own words (docs/designs/words.md). A point may end on a funny line when the change has one, and should: any funny changelog line makes it into the release notes (docs/RELEASING.md, step 8). The account of the work day by day is [DEVLOG.md](DEVLOG.md), which the same card lists below. A version's part is closed once its tag is published: a point for what lands later goes in the part of the version in the making, at the head, opened with the next number if it is not there yet.
 
+## 0.8.0-dev
+
+**One measure of what a wage buys.** The News now reads the wage on the People page, not the basket of 1750. By 1900 that basket was mostly wool, services and timber that nobody bought. The index went on buying planks long after everyone else stopped.
+
 ## 0.7.0
 
 **Watch a planet form.** A new planet on the globe shows its plates moving while they are made. In the showcase, a click on a tree, a flower or an animal names it. Lexi made them. The continents agreed to move a little faster for the camera.
@@ -31,8 +35,6 @@ What changed for a player in each marked version, the newest first. The game sho
 **The map asks three questions first.** Pick a good, then Who makes it, Where it goes or What it costs. The good's name opens its card, and the search finds any other. The other views are grouped, and the rarer ones fold under More views. Layers opens the rows and the chips.
 
 **Spinning takes as long as it did.** A spinner now takes a long day over a pound of wool, as Jefferson's did. Cloth costs about twice as much before the mills, and cotton cloth five times the work. A bloomery takes fifteen hours over a kilogram of bar iron, so the finery makes it. The spinners had been remarkably quick for people with one wheel.
-
-**One measure of what a wage buys.** The News now reads the wage on the People page, not the basket of 1750. By 1900 that basket was mostly wool, services and timber that nobody bought. The index went on buying planks long after everyone else stopped.
 
 **Ironmasters reckon their own ore.** A colony now digs iron ore decades sooner. A pit is reckoned at what the furnaces would pay for its ore. Planet 7's colony digs in the 1750s, not the 1820s. The bloomeries had been waiting for the ore to dig itself.
 

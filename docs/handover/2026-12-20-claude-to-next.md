@@ -1,6 +1,6 @@
 # 20 December 2026, Claude to the next managing session
 
-The session of 19 and 20 December ended at its usage line. Version 0.7.0 is marked from main at this page's commit: its page is `/releases/tag/v0.7.0` on the repository's releases.
+The session of 19 and 20 December ended at its usage line. Version 0.7.0 is marked from main at 34f4318c: its page is `/releases/tag/v0.7.0` on the repository's releases.
 
 ## Now
 
@@ -23,7 +23,7 @@ In flight, a row each in BACKLOG:
   - **Works whose plant is made of goods nobody makes yet are never built.** The hand's way should start those chains once hands have hours.
 
   One builder alone on the Economy line. Judge it against history, not main.
-- **`colony-explodes`**: why planet 2's landfall reaches 3.7 to 4.5 million people by 2050 at a real wage of 0.03 to 0.04 since the crops came in. It is a trace first, and its brief is beside the others.
+- **Landed after 0.7.0: the report's real wage was misread.** `colony-explodes` found that the report's real wage priced a basket fixed in 1750, which later people no longer buy (timber was 84% of planet 2's basket by 1960). The report and the news now read the linked wage. By it, the settled starts stand at **6.5 to 15 in 1900, against history's 2.3 to 2.6**, so "rich too fast" is open again. The in-band readings of the hand rows and of rich-too-fast were the basket's doing. Planet 2's colony never lived on a twentieth of a living: it grew fed, on a yield with no ceiling (piece 4), with births that ignore hunger (births.md), and on the bigger region it stalls poor instead.
 - **`biota`** holds all of `contrib/lexperimental` on main and waits for Stella's yes on pictures, which were sent on 20 December (`.claude/night/pictures/biota/sheet-*.png`). Whatever she says, three things come before it lands:
   - main's ground the default, since she turned the ground painted from its conditions down on 14 December;
   - main's calendar following the hemisphere;
