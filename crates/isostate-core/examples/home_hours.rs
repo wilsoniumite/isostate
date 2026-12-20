@@ -88,6 +88,12 @@ fn main() {
                 line.passes,
                 line.moved
             );
+            for &(t, g, a, b) in &line.movers {
+                println!("    moved: town {t} {} {:.4} -> {:.4} set by {}", C.good_name[g], a, b, line.set_by[t * G + g]);
+            }
+            for w in &line.why {
+                println!("    why: {w}");
+            }
             let say = |g: usize| {
                 let (mut asked, mut sold) = (0.0, 0.0);
                 let mut set = [0usize; 7];
@@ -106,10 +112,14 @@ fn main() {
                     }
                 }
                 let hand_q: f64 = if line.on && line.goods == G { (0..line.towns).map(|t| line.hand[t * G + g]).sum() } else { 0.0 };
+                let need: f64 = if line.on && line.goods == G { (0..line.towns).map(|t| line.need[t * G + g]).sum() } else { 0.0 };
+                let stock: f64 = (0..T).map(|t| st.inv[(t, g)].max(0.0)).sum();
                 format!(
-                    "    {:<14} asked {:>12.1} got {:>5.1}% line {:>9.4} set none/works/brought/hand/buyers/next/shelf {:?} hand asked {:>10.1} ({:.0} hands)",
+                    "    {:<14} asked {:>12.1} (line's need {:.1}, stock {:.1}) got {:>5.1}% line {:>9.4} set none/works/brought/hand/buyers/next/shelf {:?} hand asked {:>10.1} ({:.0} hands)",
                     C.good_name[g],
                     asked,
+                    need,
+                    stock,
                     100.0 * sold / asked.max(1e-12),
                     if np > 0 { price / np as f64 } else { f64::NAN },
                     set,
@@ -119,6 +129,35 @@ fn main() {
             };
             for &g in &foods {
                 println!("{}", say(g));
+            }
+            if let Some(name) = arg("--towns") {
+                if let Some(&g) = C.good_index.get(&name) {
+                    for t in (0..T).filter(|&t| st.town_active[t]) {
+                        let k = t * G + g;
+                        let (lp, sb, nd) = if line.on && line.goods == G { (line.price[k], line.set_by[k], line.need[k]) } else { (f64::NAN, 0, 0.0) };
+                        let brought: f64 = if line.on { line.brought[k].iter().map(|x| x.1).sum() } else { 0.0 };
+                        let sent = if line.on { line.sent[k] } else { 0.0 };
+                        let mut parts = Vec::new();
+                        for kind in isostate_core::ledger::ORDER {
+                            if let Some(l) = ledger.line(kind) {
+                                let mut x = 0.0;
+                                for r in (0..l.ask.rows).filter(|&r| l.town[r] == t) {
+                                    for j in (0..l.ask.cols).filter(|&j| l.good(j) == g) {
+                                        x += l.ask[(r, j)];
+                                    }
+                                }
+                                if x > 0.0 {
+                                    parts.push(format!("{:?} {:.0}", kind.0, x));
+                                }
+                            }
+                        }
+                        let made_in = if line.on && line.inputs.len() == line.towns * G { line.inputs[k] } else { 0.0 };
+                        println!(
+                            "      {name} town {t:>2} pop {:>8.0} asked {:>9.1} sold {:>9.1} inv {:>9.1} line {:.4} set {} need {:.1} brought {:.1} sent {:.1} line's makers' ask {:.0} | {}",
+                            st.pop[t], st.month_requests[(t, g)], st.month_sold[(t, g)], st.inv[(t, g)], lp, sb, nd, brought, sent, made_in, parts.join(", ")
+                        );
+                    }
+                }
             }
             // the works of the foods: what the line gave them against what they made
             for &g in &foods {

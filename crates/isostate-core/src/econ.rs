@@ -847,7 +847,10 @@ pub fn month_ledger(st: &mut State, C: &Content, P: &Params) -> Ledger {
     #[cfg(feature = "wage-trace")]
     let nonlabor: Vec<f64> =
         (0..NFI).map(|i| sum_priced(i, &|g, pg| a[(i, g)] * pg) + h[i] * hunit[i]).collect();
-    let phi_prev: Vec<f64> = fi.iter().map(|&i| st.f_fill[i]).collect();
+    // (the fill each works expects: of the goods the land gives it, what its town got of them
+    // last month; of the made goods, all it asks, which the month's line asked of their makers)
+    let phi_prev: Vec<f64> = fi.iter().map(|&i| crate::line::give_share(st, i).1).collect();
+    let give: Vec<f64> = fi.iter().map(|&i| crate::line::give_share(st, i).0).collect();
 
     lap(&mut laps, Step::MonthFirms);
     // ---------------- labour market: one wage per town clears supply and demand
@@ -892,7 +895,8 @@ pub fn month_ledger(st: &mut State, C: &Content, P: &Params) -> Ledger {
 
     // the line (docs/rules/prices.md): each works runs at the share of its
     // capacity the month's line asked of it, set before the wage is sought; its
-    // hands come to it at the hiring's pace
+    // hands come to it at the hiring's pace. The line asked its inputs of their
+    // own lines, so it hires for a full fill: what the market gives it below
     let run: Vec<f64> = fi.iter().map(|&f| crate::line::run_share(st, f)).collect();
     let firm_demand = |_w: f64, i: usize| -> (f64, f64, f64) {
         let u = run[i];
@@ -1131,29 +1135,24 @@ pub fn month_ledger(st: &mut State, C: &Content, P: &Params) -> Ledger {
             A[u] * f[u] * (lam[u] * pow_ln(L / lam[u], 1.0 - alpha[u]))
         })
         .collect();
-    // what each works runs at most: what the hands it hired on its smoothed fill
-    // can work up, as much again as they fall short of the fill they expect
+    // what each works runs at most: what the hands it hired can work up at the fill it
+    // expects, and no more than the line asked of it (a works shedding hands keeps them
+    // idle until they go)
     let q_des: Vec<f64> = (0..NFI)
         .map(|i| {
             let q = if l[i] > 0.0 { Lf[i] / (l[i] * phi_prev[i].max(0.05)).max(1e-12) } else { 0.0 };
-            q.min(K[i])
+            q.min(K[i]).min(give[i] * K[i])
         })
         .collect();
-    // what each works' hands work up at a full fill (docs/rules/works.md, M)
-    let worked: Vec<f64> = (0..NFI).map(|i| if l[i] > 0.0 { Lf[i] / l[i] } else { 0.0 }).collect();
 
     lap(&mut laps, Step::MonthLabour);
     // ---------------- the asks of every buyer, line by line (ledger.rs)
     let mut req_f = Mat::zeros(NFI, G);
     for i in 0..NFI {
         for &g in &goods_of[i] {
-            // works (docs/rules/works.md, M): an input that came short last month is
-            // asked for grossed up by its own fill, so a works whose input never
-            // comes keeps asking for what its hands would use of it; the others as
-            // the hands it hired on its expected fill can use them (`q_des`)
-            let f = if st.fill.rows > ft[i] && st.fill.cols > g { st.fill[(ft[i], g)] } else { 1.0 };
-            let short = if worked[i] > 0.0 && f < 1.0 { (worked[i] / f.max(1e-12)).min(K[i]) } else { 0.0 };
-            req_f[(i, g)] = q_des[i].max(short) * a[(i, g)];
+            // works (docs/rules/works.md, M): its inputs for what its hands can work up, as
+            // the month's line asked them of their own lines (`q_des`)
+            req_f[(i, g)] = q_des[i] * a[(i, g)];
         }
         let heat_need = q_des[i] * h[i];
         for (k, &g) in fuels.iter().enumerate() {
@@ -1347,12 +1346,25 @@ pub fn month_ledger(st: &mut State, C: &Content, P: &Params) -> Ledger {
     for k in 0..T * G {
         ledger.asked.data[k] += hh_ask.data[k] + lord_ask.data[k];
     }
-    // (next month's line reads these along the households' choice, the rest as asked)
-    let mut both = hh_ask.clone();
-    for (v, x) in both.data.iter_mut().zip(&lord_ask.data) {
-        *v += *x;
+    // (next month's line asks the households along their choice, and the works and the
+    // hands at home for what it asks them to make; the rest it reads as they asked)
+    let mut fixed = ledger.asked.data.clone();
+    for (k, v) in fixed.iter_mut().enumerate() {
+        *v -= hh_ask.data[k] + lord_ask.data[k];
     }
-    st.hh_asked = both;
+    for kind in [(Buyer::Works, Trade::Day), (Buyer::Hands, Trade::Day)] {
+        if let Some(l) = ledger.line(kind) {
+            for (r, &t) in l.town.iter().enumerate() {
+                for j in 0..l.ask.cols {
+                    fixed[t * G + l.good(j)] -= l.ask[(r, j)];
+                }
+            }
+        }
+    }
+    for v in fixed.iter_mut() {
+        *v = v.max(0.0);
+    }
+    st.line_was.fixed = fixed;
     // every other line's got, at its trade's fill
     ledger.fill(fill, fill_plant);
     ledger.set_got((Buyer::Households, Trade::Day), hh_take);
