@@ -9,7 +9,7 @@ Stella, 18 December 2026, in a talk: "I think I've realized the map view for me,
 ![The map today, January 1795: the price of grain, one view of ten, and the region one colour](img/map-views-today.jpg)
 
 - **One view at a time.** The column is ten round buttons (`overlay.rs`, `Overlay::ALL`). Prices with traffic, or rent with reach, cannot be seen together. Traffic is a view of its own, so no wash lies under its ribbons.
-- **A good is stepped to.** Back and Next walk 300 goods one by one. The goods list sets the good too, but the map does not say so until the legend is read.
+- **A good is stepped to.** Back and Next walk 300 goods one by one. The goods list sets the good too, but the map does not say so until the legend is read. (Since 20 December the legend names its good on a button, Find or G, which opens the goods list's search, index and chain; Back and Next stay for the kinds of ground: goods_list.rs.)
 - **Totals painted over areas.** Output paints a town's whole output over its ground, so a large thin area looks important.
 - **No graph.** A square's figure is one row in the panel. To see how it moved you scrub the years and remember.
 - **Little time.** Five views have a Trend of 5, 10 or 30 years. Nothing counts change since a year you choose, plays the years on the map, or sets two years side by side.

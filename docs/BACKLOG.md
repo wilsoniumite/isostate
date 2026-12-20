@@ -14,6 +14,7 @@ The help card in the game (H, Backlog) reads three parts of this page, so their 
 | The rate, R1 | Economy | `rate-season` | parked: built, but the rate sits at the floor (1.75%) in every town, and taken from the plans' own returns (100% to 9,000%) it drowned the merchants. Comes back with R2 once plans read the reckoning (`rate-season-state.md`) |
 | Who knows how | World | `who-knows-how` | parked: who earns has landed. Since the schedule (19 December, [schedule.md](designs/schedule.md)) no idea is found before history's year and counts are refused, so its chance from work on an idea's goods would come after that year, in place of the one chance; comes back by order of work 3 ([goods.md](designs/goods.md), "Who knows how, parked") |
 | Prices that ration | Economy | `prices-ration` | parked: waits for the land's season and the reckoning ([market.md](designs/market.md), "What it needs first") |
+| The goods window for 300 goods | Interface | `goods-window` | built, for the gate: a good's row opens its card alone; any number with a history draws it in its tooltip (`spark.rs`); the goods list finds a good by search, by an index of its sections and by its step of making (By chain), and a card links what a good is made from and goes into; the map's Back and Next for a good became a Find button; every good known keeps its row, greyed when not made, so the list holds still while the clock runs (a script's `rows` step measures it). Stella's notes of 20 December on the goods were not in Notes; they are quoted in the devlog |
 
 ## The order of work
 
