@@ -2923,6 +2923,7 @@ dependencies = [
  "miniz_oxide 0.8.9",
  "rand",
  "rand_pcg",
+ "rayon",
  "serde",
  "serde_json",
  "toml",

@@ -13,6 +13,7 @@ use crate::params::Params;
 use crate::state::State;
 use crate::transport as tr;
 use crate::util::bool_f;
+use rayon::prelude::*;
 
 pub const USE_SEA: u8 = 0;
 pub const USE_WILD: u8 = 1;
@@ -168,37 +169,36 @@ pub fn delta_fields(st: &mut State, C: &Content, P: &Params) {
     // where a cell has no market (each the same number for every good and every cell)
     let island = crate::longrun::freight(st, P);
     let at_town: Vec<f64> = (0..st.T_max).map(|t| crate::carriage::freight_at(st, P, t)).collect();
-    let mut base = base0.clone();
-    for g in 0..G {
-        let searched = if !makers[g].is_empty() && read[g] {
+    // each good's row on a thread of its own (`threads`): a good's search reads only the
+    // graph and its own sources, so the rows are the same on any number of threads
+    let fill = |(g, (row, makers)): (usize, (&mut [f64], Vec<usize>))| {
+        let mut field = None;
+        if !makers.is_empty() && read[g] {
             // np.unique: ascending cells; only cells with a market
-            let mut s = std::mem::take(&mut makers[g]);
+            let mut s = makers;
             s.sort_unstable();
             s.dedup();
             s.retain(|&c| d[c].is_finite());
-            if s.is_empty() {
-                false
-            } else {
+            if !s.is_empty() {
                 let offsets: Vec<f64> = s.iter().map(|&c| -d[c]).collect();
-                let E = tr::multi_source_field(&st.graph, &s, &offsets);
-                for c in 0..N {
-                    let e = if E[c].is_finite() { E[c] } else { 1e6 };
-                    base[c] = base0[c].min(e);
+                let mut E = tr::multi_source_field(&st.graph, &s, &offsets);
+                for (e, &b0) in E.iter_mut().zip(&base0) {
+                    *e = b0.min(if e.is_finite() { *e } else { 1e6 });
                 }
-                true
+                field = Some(E);
             }
-        } else {
-            false
-        };
-        let b = if searched { &base } else { &base0 };
+        }
+        let b = field.as_deref().unwrap_or(&base0);
         let w = C.weight[g];
         let k = island * w;
-        let row = delta.row_mut(g);
         for c in 0..N {
             // carriage (docs/rules/carting.md): the cell's own market's wage under `carriage.wage = "town"`
             let kc = if st.catch[c] >= 0 { at_town[st.catch[c] as usize] * w } else { k };
             row[c] = kc * b[c];
         }
+    };
+    if N > 0 {
+        crate::threads::pool().install(|| delta.data.par_chunks_mut(N).zip(makers).enumerate().for_each(fill));
     }
     st.delta = delta;
 }
