@@ -58,9 +58,10 @@ Lexi keeps her branch in `C:\Isostate` and plays it from `Isostate.exe` in that 
 1. Ask Lexi to close the game if it is open (Windows will not replace a program that is running).
 2. Build it: `cargo build -p isostate-viewer --release`.
 3. Copy it over the old one: `Copy-Item target\release\isostate-viewer.exe C:\Isostate\Isostate.exe -Force`.
-4. Say which commit it was built from (`git log --oneline -1`).
+4. Make the planets it carries beside it (on `contrib/lexperimental`, since 16 December 2026; Lexi: "Yeah, have [Local Claude] make them each time"): `cd C:\Isostate; .\Isostate.exe --carry-planets planets`. It makes planet 7 and the start page's five ready-made planets into `C:\Isostate\planets`, where the game looks for them, so that a new game on any of them begins at once. A planet already there and whole is left, so this takes seconds unless the code that makes planets has changed, and then some ten minutes; the planets of older code are removed. It says of each ready planet whether it is still what it is named for: pass a `NO LONGER SO` line on to Lexi.
+5. Say which commit it was built from (`git log --oneline -1`).
 
-`Isostate.exe` is in `.gitignore`, so it never goes to GitHub. It runs from that folder as it is: the game carries its data inside it and reads only `docs\` beside it, for the backlog and What's new cards. A cloud session cannot reach the folder unless Lexi's PC is connected to it; if it is not, say so and do not claim the program was updated.
+`Isostate.exe` and `planets\` are in `.gitignore`, so they never go to GitHub. It runs from that folder as it is: the game carries its data inside it and reads only `docs\` beside it, for the backlog and What's new cards. A cloud session cannot reach the folder unless Lexi's PC is connected to it; if it is not, say so and do not claim the program was updated.
 
 ## What is yours to change
 

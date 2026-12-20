@@ -95,6 +95,7 @@ fn crop(a: &Area, x0: usize, y0: usize, w: usize, h: usize) -> Area {
         laid_m: pick_f32(&a.laid_m),
         ice_m: pick_f32(&a.ice_m),
         rock: nodes.iter().map(|&n| a.rock[n]).collect(),
+        lith: nodes.iter().map(|&n| a.lith[n]).collect(),
         dep_first,
         deposits,
         rcv,
@@ -105,6 +106,9 @@ fn crop(a: &Area, x0: usize, y0: usize, w: usize, h: usize) -> Area {
         area_km2: pick_f32(&a.area_km2),
         lake: nodes.iter().map(|&n| if a.lake[n] == NONE { NONE } else { lake_to[a.lake[n] as usize] }).collect(),
         lakes,
+        // (each river's months as it comes in, as shares of its mean flow: the mean the year
+        // round, as a region in format 4's layout reads)
+        inflow_year: vec![[1.0; 12]; inflow.len()],
         inflow: inflow.into_iter().collect(),
         months: Months {
             w,
@@ -114,7 +118,10 @@ fn crop(a: &Area, x0: usize, y0: usize, w: usize, h: usize) -> Area {
             runoff_mm: cells.iter().map(|&c| m.runoff_mm[c]).collect(),
             koppen: cells.iter().map(|&c| m.koppen[c]).collect(),
             lat_deg: cells.iter().map(|&c| m.lat_deg[c]).collect(),
+            station_m: cells.iter().map(|&c| m.station_m[c]).collect(),
         },
+        // each cell's node of the living things' history, which is the planet's and kept whole
+        node: cells.iter().map(|&c| a.node[c]).collect(),
         // the planet's small map is the viewer's, and no test's
         map_w: 0,
         map_h: 0,

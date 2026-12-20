@@ -16,8 +16,9 @@
 //!                     Shift+M with Shift held; Ctrl+Z with Control,
 //!                     Ctrl+Shift+Z with both; Home, End and Delete too)
 //!     hold:NAME       press a key and keep it down, until release:NAME lets it
-//!                     go (hold:w walks the view; key:tab puts the interface
-//!                     out of sight and back, bare.rs)
+//!                     go (hold:w walks the view; hold:o, the ground painted the
+//!                     old way: old_ground.rs; key:tab puts the interface out of
+//!                     sight and back, bare.rs)
 //!     click:LABEL     click the button that says LABEL (the smallest thing on
 //!                     screen holding that text; a card open over it stops the click)
 //!     wait:SECONDS    let the game run
@@ -492,6 +493,7 @@ fn key_code(name: &str) -> Option<KeyCode> {
         "h" => KeyCode::KeyH,
         "m" => KeyCode::KeyM,
         "n" => KeyCode::KeyN,
+        "o" => KeyCode::KeyO,
         "enter" | "return" => KeyCode::Enter,
         "backspace" => KeyCode::Backspace,
         "q" => KeyCode::KeyQ,

@@ -900,6 +900,8 @@ pub fn setup_hud(mut commands: Commands, font: Res<UiFont>, data: Res<Data>, ico
                             ("M", "Next map view. Shift+M goes back"),
                             ("G", "Find a good, or the next deposit. Shift+G goes back"),
                             ("T", "Toggle miniature focus"),
+                            // old_ground.rs: hers of 12 December, to set the two side by side
+                            ("O", "Hold to see the ground painted the old way, from each kind of land's own colours"),
                         ]);
                     });
                     both.spawn(column()).with_children(|right| {

@@ -4,7 +4,8 @@
 //! should always be the globe/flat view, the planet settings screen should
 //! go").
 //!
-//! **On the globe**, on the menu and on the new game's card, puts an
+//! **On the globe**, on the menu and on the new game's card, and a chip of the
+//! row of ready-made planets there (`planet_row`), put an
 //! `isostate_planet::Ask` in the page's world, from the page's choices, as a
 //! guest (`Ask::guest`), with the page's starts to choose from beside the
 //! region. While it is there the page sleeps: its root is not shown, its
@@ -86,7 +87,13 @@ pub(super) fn ask_of(page: &Page) -> Result<Ask, String> {
 /// The globe opened: its ask put in the world, drawing into the page's
 /// picture where the page takes one. The page is hidden by `shown`.
 fn open(mut commands: Commands, mut asked: MessageReader<Open>, mut page: ResMut<Page>, ask: Option<Res<Ask>>, shooting: Option<Res<Shooting>>) {
-    if asked.read().count() == 0 || ask.is_some() || page.go.is_some() {
+    // (or a ready planet's chip or New Planet pressed, which ask for it through the page: the row
+    // of planets leads into the globe, start_page.rs `planet_row`)
+    let by_row = page.open_globe;
+    if by_row {
+        page.open_globe = false;
+    }
+    if (asked.read().count() == 0 && !by_row) || ask.is_some() || page.go.is_some() {
         return;
     }
     match ask_of(&page) {

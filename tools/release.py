@@ -16,12 +16,14 @@ home folder and user name in the program and the zip, writes release notes from 
 prints the commands that would tag and publish the version. It runs neither: tagging and
 publishing are done by hand (docs/RELEASING.md).
 
-Every archive carries the first game's planet ready made (planets/ beside the program, inside the
-app on a Mac), so that a player's first game does not wait a minute while it is made. The built
-program makes it itself (--carry-planets), so that the planet has the name this program would
-look for (a key of the code that makes planets, taken when the program is built, the planet's
-number and its settings; not the version); and the trial stops if the unpacked game made a
-planet all the same, which would mean the carried one was not read.
+Every archive carries the first game's planet ready made, and the five the start page offers in
+a row of their own (planets/ beside the program, inside the app on a Mac), so that a player's
+first game does not wait a minute while its planet is made. The built program makes them itself
+(--carry-planets), so that each planet has the name this program would look for (a key of the
+code that makes planets, taken when the program is built, the planet's number and its settings;
+not the version), and says of each of the five whether it still has what it is named for; and
+the trial stops if the unpacked game made a planet all the same, which would mean the carried
+one was not read.
 
 The Mac and Linux builds are made on GitHub's machines by a workflow, once the version is
 published, with --ci: the same build, archive, search and trial for that platform, of the commit
@@ -266,7 +268,8 @@ def third_party(root, triples, newline):
 
 
 # what every README says of the first game and of saves made by the version before
-FIRST_GAME = """  Planet 7, the first game's, comes ready made. Any other planet takes a minute or more to
+FIRST_GAME = """  Planet 7, the first game's, comes ready made, and so do the five the start page offers in a
+  row: a game on any of them begins at once. Any other planet takes a minute or more to
   make the first time it is asked for, and is kept; the menu says how far it has got.
   Games saved by version 0.6 and before are played in the version that made them. This one
   keeps its games in a folder of their own.
@@ -317,7 +320,7 @@ WHERE YOUR GAMES ARE KEPT
 
 WHAT IS IN THE FOLDER
   isolated-state          the game
-  planets/                planet 7 ready made, so that the first game does not wait
+  planets/                planet 7 and the start page's five ready made, so that a game on them does not wait
   docs/WHATS-NEW.md       what this version changed, in a few lines
   docs/BACKLOG.md         the plan of work, for the backlog card
   docs/DEVLOG.md          what was done, newest first, for the What's new card
@@ -354,7 +357,7 @@ WHERE YOUR GAMES ARE KEPT
   of work as it stood when this version was made, and the devlog, what was done day by day.
 
 WHAT IS IN THE FOLDER
-  Isolated State.app      the game, with planet 7 ready made, the backlog, the devlog and what
+  Isolated State.app      the game, with its six planets ready made, the backlog, the devlog and what
                           this version changed inside it (in Contents/Resources: Control-click
                           the app, Show Package Contents)
 """ + licences
@@ -397,7 +400,7 @@ WHERE YOUR GAMES ARE KEPT
 
 WHAT IS IN THE FOLDER
   {program}               the game
-  planets\\                planet 7 ready made, so that the first game does not wait
+  planets\\                planet 7 and the start page's five ready made, so that a game on them does not wait
   docs\\WHATS-NEW.md       what this version changed, in a few lines
   docs\\BACKLOG.md         the plan of work, for the backlog card
   docs\\DEVLOG.md          what was done, newest first, for the What's new card

@@ -30,6 +30,7 @@ mod boats;
 mod tree_fade;
 mod built;
 mod canopy;
+mod old_ground;
 mod carried;
 mod census;
 mod carts;
@@ -56,6 +57,7 @@ mod inspector;
 // ISLAND-MAP: the start page's small map of a new island, made off the main thread (island_map.rs)
 mod island_map;
 mod lab;
+mod land_report;
 mod layout;
 mod live;
 mod loading;
@@ -77,6 +79,7 @@ mod plan;
 mod program;
 mod ranges;
 mod rails;
+mod lineages;
 mod replay;
 mod rivers;
 mod road_course;
@@ -112,6 +115,10 @@ mod trains;
 mod ui;
 // what's new, read from docs/DEVLOG.md (H, then What's new)
 mod whats_new;
+// what a click on a game's plant, flower or animal says it is
+mod what_here;
+mod wildlife;
+mod woods;
 mod work_charts;
 mod words;
 mod world;
@@ -225,6 +232,9 @@ struct Args {
     /// print what the showcase grows and keeps at each of its places, and stop
     /// (showcase/report.rs)
     places: bool,
+    /// print what a game's land grows and keeps, by biome, kind of ground, plant, flower and
+    /// animal, and stop (land_report.rs)
+    wilds: bool,
     /// the last year of a new game (`--to`); None: `isostate_core::save::LATEST_YEAR`
     to: Option<i64>,
     /// start with this spot clicked
@@ -324,6 +334,10 @@ again).
   --list               print everything at the showcase and where it is, and stop
   --places             print what the showcase grows and keeps at each of its places, the
                        months they go by, and what covers each kind of ground, and stop
+  --wilds              print what a new game's land grows and keeps: its biomes and kinds of
+                       ground, and the plants, flowers and animals on it, each with its share
+                       of the land, and stop, keeping no game (with --seed and --island for
+                       the planet)
   --go NAME            open the showcase with the camera on the thing NAME names: the first
                        whose name is NAME, or else the first whose name has every word of it
                        (\"coke furnace 1760 38\"; --list shows the names)
@@ -586,6 +600,7 @@ fn parse(v: &[String]) -> Result<Args, String> {
         town: None,
         list: false,
         places: false,
+        wilds: false,
         to: None,
         pick: None,
         ground_debug: false,
@@ -695,6 +710,7 @@ fn parse(v: &[String]) -> Result<Args, String> {
             "--town" => { a.town = Some(named(opt, next(i)?, "a town's name")?); i += 1; }
             "--list" => { a.list = true; a.showcase = true; }
             "--places" => { a.places = true; a.showcase = true; }
+            "--wilds" => { a.wilds = true; a.new = true; a.fresh = true; }
             "--advance" => { a.advance = number(opt, &next(i)?)?; i += 1; }
             "--to" => {
                 let to = number(opt, &next(i)?)?;
@@ -889,8 +905,9 @@ fn opening(a: &Args) -> live::Opening {
         // a scripted run is a check, not the player's game: it goes on with an autosave only
         // when ISOSTATE_SAVES names the folder to look in
         shots: pictures || (a.script.is_some() && std::env::var_os("ISOSTATE_SAVES").is_none_or(|v| v.is_empty())),
-        // and, like a run that takes pictures, it writes no game unless --save names the place
-        unattended: pictures || a.script.is_some(),
+        // and, like a run that takes pictures, it writes no game unless --save names the place; nor
+        // does a report of the land (--wilds), which would else write over the planet's session
+        unattended: pictures || a.script.is_some() || a.wilds,
         keep: a.keep,
         landfall: a.landfall,
         switches: a.switches,
@@ -933,6 +950,9 @@ struct Handles {
     year_field: Handle<Image>,
     /// the year's trees summed into the canopy they are far off (canopy.rs), read by the ground shader
     year_canopy: Handle<Image>,
+    /// on a planet's land, how far each spot is the woods' floor and how far the open ground, by
+    /// where the year's trees stand (`scatter::YearMeshes::floors`), read by the ground shader
+    year_floors: Handle<Image>,
     /// a year's meshes, one to each of the table's list (`year::list`)
     meshes: Vec<Handle<Mesh>>,
     /// the entities that draw them, and their pieces (`handover::feed`)
@@ -1065,7 +1085,8 @@ struct Evergreen;
 
 /// Leaves or bare limbs that go by a real place's year and not the island's (the showcase's
 /// Örnsköldsvik: `showcase::wilds`): they show as the island's do at `Leafing::island_phase`, and
-/// the leaves have a material of their own, tinted so (`showcase::stage::place_leaves`).
+/// the leaves have a material of their own, tinted so (`own_leaves`). A planet's land's go by its
+/// few years of the leaves, a group of the broadleaves to each (conditions.rs `LeafYears`).
 #[derive(Component, Clone)]
 struct OwnYear(living::Leafing);
 
@@ -1345,7 +1366,7 @@ fn main() {
     }
     // a run somebody is at keeps the sitting's log from here (diagnostics.rs): not the tools above,
     // nor a run that takes pictures or runs a script, nor the showcase's lists
-    if !nobody_at_it(&args) && !args.places && !args.list {
+    if !nobody_at_it(&args) && !args.places && !args.list && !args.wilds {
         diagnostics::begin(if args.showcase { "the showcase" } else if args.new { "a game" } else { "a recorded run" });
     }
     // the game made before the program's window opens, as the command line asks for it; the start
@@ -1499,11 +1520,60 @@ fn prepare(args: &Args, look: Option<Arc<Look>>) -> Result<Prepared, Stopped> {
     if let Some(show) = &showing {
         // the swatches squared, and the land of biomes' and the real places' ground from their
         // conditions
-        showcase::lay_ground(&show.fair, &mut g, &r);
+        showcase::lay_ground(&show.fair, &mut g, &r, &look);
         // the report of the real places asks for nothing more of the ground than that
         if args.places {
-            print!("{}", showcase::report::places(&show.fair, living::Catalogue::standard(), &look.palette, &g));
+            print!("{}", showcase::report::places(&show.fair, living::Catalogue::standard(), &look, &g));
             return Err(Stopped::done());
+        }
+    } else if let Some(cells) = r.land.as_ref().and_then(|l| l.living.clone()) {
+        // a game played on a planet: its land's conditions from what the core made each of its
+        // cells of, and its kinds of ground worked out over all of it (Pink 4)
+        let cat = living::Catalogue::standard();
+        g.conditions = world::timed("the land's conditions", || conditions::of_land(&cells, g.w, g.h, cat));
+        // and each cell's river whose floods reach it, of those whose stages the field keeps
+        if let Some(one) = &g.one {
+            let kept = g.conditions.stages.len() as u32;
+            g.conditions.floods = one.water.cell_rivers().into_iter().map(|l| if l <= kept { l } else { 0 }).collect();
+        }
+        g.sites = world::timed("the land's kinds of ground", || sites::SiteGrid::over_field(&g));
+        eprintln!("the land's conditions: {} places over {} cells", g.conditions.places.len(), g.conditions.cells.iter().flatten().count());
+        if args.wilds {
+            print!("{}", land_report::of(&g, cat));
+            return Err(Stopped::done());
+        }
+        // and what its waters do: how many of its cells a river's floods reach, the tides cover,
+        // or lie on a hardpan or the forest-steppe's, as far as their places say
+        let laid: Vec<&living::Place> = g.conditions.cells.iter().flatten().map(|&(k, _)| &g.conditions.places[k]).collect();
+        eprintln!(
+            "the land's waters: {} rivers' stages, floods reaching {} cells, tides covering {}, hardpan under {:.0} and forest-steppe on {:.0}",
+            g.conditions.stages.len(),
+            g.conditions.floods.iter().filter(|&&l| l > 0).count(),
+            laid.iter().filter(|p| p.tides).count(),
+            laid.iter().map(|p| p.pan).sum::<f32>(),
+            laid.iter().map(|p| p.steppe).sum::<f32>(),
+        );
+        if timing() {
+            // (and how much of the land goes under them, read four by four to a cell)
+            use rayon::prelude::*;
+            let n = 4;
+            let under: Vec<usize> = (0..g.w * g.h)
+                .into_par_iter()
+                .map(|c| (0..n * n).filter(|&s| sites::flooded(&g, (c % g.w) as f32 + ((s % n) as f32 + 0.5) / n as f32, (c / g.w) as f32 + ((s / n) as f32 + 0.5) / n as f32)).count())
+                .collect();
+            let mut most: Vec<usize> = (0..g.w * g.h).filter(|&c| under[c] > 0).collect();
+            most.sort_by_key(|&c| std::cmp::Reverse(under[c]));
+            let km2 = |s: usize| s as f32 * 4.0 / (n * n) as f32;
+            let at: Vec<String> = most
+                .iter()
+                .take(5)
+                .map(|&c| {
+                    let (x, z) = ((c % g.w) as f32 + 0.5, (c / g.w) as f32 + 0.5);
+                    let high = g.conditions.stages_at(x, z).map_or(0, |s| (0..12).max_by(|&a, &b| s[a].total_cmp(&s[b])).unwrap_or(0) + 1);
+                    format!("({x}, {z}) {:.1} km² high in month {high}", km2(under[c]))
+                })
+                .collect();
+            eprintln!("timing floods: {:.1} km² of the land goes under its rivers' floods in the year, the most in cells {}", km2(under.iter().sum()), at.join(", "));
         }
     }
     loading::say("Finding places for the scenery", 0.85);
@@ -1908,7 +1978,7 @@ fn game_plugins(app: &mut App, scripted: bool, measure_plan: Option<String>, bar
     // the seasons' clock is read by the ground, the trees, the sun and the date alike
     app.add_systems(Update, season_clock.after(advance_time).before(seasons));
     // which of the trees' meshes show is settled in one place, by the season and the map view together
-    app.add_systems(Update, show_trees.after(seasons));
+    app.add_systems(Update, (show_trees, own_leaves).after(seasons));
     // and the ground is told what of them it paints far off, where they have gone (canopy.rs)
     app.add_systems(Update, (canopy::compose, canopy::tell_ground).chain().after(seasons));
     // an edit taken back: what came after it is forgotten in the frame its answer is read, before the
@@ -1916,6 +1986,10 @@ fn game_plugins(app: &mut App, scripted: bool, measure_plan: Option<String>, bar
     app.add_systems(Update, back::taken_back.after(game::pump).before(rebuild_year).before(game::ask_site).run_if(resource_exists::<live::Live>));
     // the showcase, where it is what is shown
     app.add_plugins(showcase::stage::plugin);
+    // a game's animals, on a planet's land (the showcase's real places have their own)
+    app.add_plugins(wildlife::plugin);
+    // and what a click on one of a game's living things says it is, on its card
+    app.add_plugins(what_here::plugin);
     app.add_systems(Update, hide_all_but_ground.after(rebuild_year).run_if(|d: Option<Res<GroundDebug>>| d.is_some_and(|d| d.0)));
     // a picture of each view, where the game is there to take pictures
     app.add_systems(Update, take_shot.after(toasts).run_if(resource_exists::<ShotPlan>));
@@ -1923,6 +1997,7 @@ fn game_plugins(app: &mut App, scripted: bool, measure_plan: Option<String>, bar
     // nothing written where a scripted run or ISOSTATE_TIMING will ask what the frames cost
     frames::add(app, scripted || timing(), measure_plan);
     bare::add(app, bare);
+    old_ground::add(app);
 }
 
 /// What the game's plugins make as they are added: each made again when a
@@ -1964,6 +2039,10 @@ fn game_resources(app: &mut App) {
     fresh::<showcase::stage::Levels>(app);
     fresh::<showcase::roam::Roaming>(app);
     fresh::<showcase::what::Stands>(app);
+    fresh::<wildlife::OnLand>(app);
+    fresh::<what_here::Living>(app);
+    fresh::<what_here::Named>(app);
+    fresh::<old_ground::Old>(app);
     fresh::<bare::Hidden>(app);
     fresh::<layout::Layout>(app);
     fresh::<layout::PanelWidth>(app);
@@ -2348,6 +2427,9 @@ fn setup_world(
     let fixed_cells = images.add(terrain::parcel_image(g, terrain::fixed_parcels(r, g)));
     // (no trees yet: the year's are summed into it as they are built, `year::rebuild_year`)
     let year_canopy = images.add(canopy::Canopy::blank(g.w, g.h));
+    // (and on a planet's land no woods' floor laid yet: the mean all over, as each year's trees
+    // are, `year::rebuild_year`)
+    let year_floors = images.add(terrain::floors_image(&g.sites, crate::woods::on_planet(&g.conditions)));
     let terrain_mat = ground_mats.add(terrain::GroundMaterial {
         base: StandardMaterial { perceptual_roughness: lk.surfaces.ground, reflectance: lk.surfaces.ground_reflectance, ..default() },
         extension: terrain::Patchwork {
@@ -2364,7 +2446,7 @@ fn setup_world(
             conditions: terrain::GroundField { size: conditions::size(&g.conditions) },
             conditions_field: images.add(world::timed("the ground from its conditions", || conditions::image(&g.conditions, living::Catalogue::standard(), &lk.ground_cover))),
             sites: images.add(terrain::sites_image(&g.sites)),
-            floors: images.add(terrain::floors_image(&g.sites)),
+            floors: year_floors.clone(),
             canopy: year_canopy.clone(),
         },
     });
@@ -2398,7 +2480,6 @@ fn setup_world(
     let evergreen_mat = tree_mats.add(tree_fade::material(foliage()));
     let tree_mat = tree_mats.add(tree_fade::material(foliage()));
     let bare_mat = tree_mats.add(tree_fade::material(bare_limb_material(lk)));
-    commands.insert_resource(tree_fade::TreeMats(vec![evergreen_mat.clone(), tree_mat.clone(), bare_mat.clone()]));
     // houses and works (churches, farm buildings and bridges among them) are drawn in a
     // material that winter lies on; the trains keep the plain one, an engine being warm
     let phase = season_phase(&SeasonClock::default(), forced.0);
@@ -2414,7 +2495,21 @@ fn setup_world(
     // the year's entities go in three runs, with the season's materials and the train's queued
     // between them where they always were: the trees (made first), then the houses and the
     // works (made second and third), then the rest
-    let mats = year::Materials { built: built_mat.clone(), flat: yards_mat.clone(), smoke: smoke_mat.clone(), evergreen: evergreen_mat, leaves: tree_mat.clone(), bare: bare_mat };
+    // on a planet's land each group of the broadleaves goes by one of its years of the leaves
+    // (conditions.rs `LeafYears`), its leaves under a material of their own, tinted for it
+    // (`own_leaves`), and faded far off as the others are
+    let leaves_as_made = tree_mats.get(&tree_mat).cloned();
+    let own: Vec<(living::Leafing, Handle<tree_fade::TreeMaterial>)> = g.conditions.leaf.years.iter().filter_map(|&y| Some((y, tree_mats.add(leaves_as_made.clone()?)))).collect();
+    let mut fading = vec![evergreen_mat.clone(), tree_mat.clone(), bare_mat.clone()];
+    fading.extend(own.iter().map(|(_, m)| m.clone()));
+    commands.insert_resource(tree_fade::TreeMats(fading));
+    if !own.is_empty() {
+        eprintln!("the land's years of the leaves: {}", g.conditions.leaf.summary());
+    }
+    // (and the canopy the ground paints far off where the trees have gone goes by the same, a
+    // group's slot its number: canopy.rs `Years`, year.rs `tree_canopy`)
+    commands.insert_resource(canopy::Years((0..isostate_gen::trees::LEAF_GROUPS).map(|g| (g, own.get(g).map(|&(y, _)| y))).collect()));
+    let mats = year::Materials { built: built_mat.clone(), flat: yards_mat.clone(), smoke: smoke_mat.clone(), evergreen: evergreen_mat, leaves: tree_mat.clone(), bare: bare_mat, own };
     let mut drawers = handover::Drawers::default();
     year::spawn(&mut commands, &meshes_of_year, year::MESHES, &mats, ..1, &mut drawers);
     commands.insert_resource(SeasonMats { terrain: terrain_mat, trees: tree_mat, rivers: river_mat, built: [built_mat.clone(), yards_mat.clone()], smoke: smoke_mat.clone(), forced: forced.0 });
@@ -2422,7 +2517,7 @@ fn setup_world(
     commands.insert_resource(TrainAssets::new(lk, &mut meshes, vc.clone()));
     year::spawn(&mut commands, &meshes_of_year, year::MESHES, &mats, 3.., &mut drawers);
     commands.insert_resource(mats);
-    commands.insert_resource(Handles { year_cells, year_field, year_canopy, meshes: meshes_of_year, drawers });
+    commands.insert_resource(Handles { year_cells, year_field, year_canopy, year_floors, meshes: meshes_of_year, drawers });
 
     // a warm low sun from the south-west, and soft sky light; the seasons
     // move it from the first frame on, so this is only where it starts
@@ -2933,6 +3028,24 @@ fn show_trees(
         let ph = own.map_or(ph, |o| o.0.island_phase(ph));
         let far = matches!((reach, aabb), (Some((at, gone)), Some(b)) if tree_fade::out_of_reach(at, b, gone));
         vis.set_if_neq(if tree_part_shown(part, ph, aside) && !far { Visibility::Inherited } else { Visibility::Hidden });
+    }
+}
+
+/// The leaves of broadleaves that go by a year of their own (`OwnYear`: a showcase's real place's,
+/// a planet's land's) tinted for it: gold when its trees are, not when the island's are. Their
+/// showing and hiding is `show_trees`'s.
+fn own_leaves(clock: Res<SeasonClock>, sm: Option<Res<SeasonMats>>, look: Res<TheLook>, own: Query<(&OwnYear, &MeshMaterial3d<tree_fade::TreeMaterial>), With<Leaves>>, mut tree_mats: ResMut<Assets<tree_fade::TreeMaterial>>, mut last: Local<Option<i32>>) {
+    let ph = season_phase(&clock, sm.and_then(|sm| sm.forced));
+    // only when the season moves, as `seasons` does
+    let step = (ph * 192.0).floor() as i32;
+    if *last == Some(step) || own.is_empty() {
+        return;
+    }
+    *last = Some(step);
+    for (year, m) in &own {
+        if let Some(mut mat) = tree_mats.get_mut(&m.0) {
+            mat.base.base_color = leaf_tint(&look.0, year.0.island_phase(ph));
+        }
     }
 }
 
@@ -4229,7 +4342,7 @@ fn describe(r: &Replay, cen: &[(f32, f32)], what: Pick, k: usize) -> String {
     }
 }
 
-#[allow(clippy::too_many_arguments)]
+#[allow(clippy::too_many_arguments, clippy::type_complexity)]
 fn inspect_panel(
     mut commands: Commands,
     font: Res<UiFont>,
@@ -4242,10 +4355,11 @@ fn inspect_panel(
     txt: Query<Entity, (With<InspectText>, Without<InspectTitle>)>,
     mut title: Query<&mut Text, (With<InspectTitle>, Without<InspectText>)>,
     mut body: Query<&mut bevy::ui::ScrollPosition, With<InspectBody>>,
-    mut last: Local<Option<(Option<Pick>, usize, (overlay::Stack, usize, usize), Option<usize>, Option<overlay::trend::Since>)>>,
+    named: Res<what_here::Named>,
+    mut last: Local<Option<(Option<Pick>, usize, (overlay::Stack, usize, usize), Option<usize>, Option<overlay::trend::Since>, Option<showcase::what::Clicked>, u32)>>,
 ) {
     let k = (tl.t.floor() as usize).min(data.r.ny - 1);
-    let key = (picked.what, k, ov.seen(), ov.month(), ov.trend_shown());
+    let key = (picked.what, k, ov.seen(), ov.month(), ov.trend_shown(), named.what.as_ref().map(|n| n.0), named.said);
     if *last == Some(key) {
         return;
     }
@@ -4256,22 +4370,34 @@ fn inspect_panel(
         }
     }
     *last = Some(key);
+    let words = named.words();
     for mut v in &mut panel {
-        *v = if picked.what.is_some() { Visibility::Inherited } else { Visibility::Hidden };
+        *v = if picked.what.is_some() || words.is_some() { Visibility::Inherited } else { Visibility::Hidden };
     }
-    let Some(w) = picked.what else { return };
     // the title, and under it what the thing is, as terms and figures; a firm's figures are its
     // card's (firm_card.rs) and a town's its page's (town_page.rs), with the map view's line among them
-    let mut s = describe(&data.r, &data.cen, w, k);
-    if !matches!(w, Pick::Firm(_)) {
-        if let Some(line) = ov.said(&data.r, &months, k, pick_cell(&data.r, w)) {
-            s.push('\n');
-            s.push_str(&line);
+    let spot = picked.what.map(|w| {
+        let mut s = describe(&data.r, &data.cen, w, k);
+        if !matches!(w, Pick::Firm(_)) {
+            if let Some(line) = ov.said(&data.r, &months, k, pick_cell(&data.r, w)) {
+                s.push('\n');
+                s.push_str(&line);
+            }
         }
-    }
-    let (head, rest) = s.split_once('\n').unwrap_or((s.as_str(), ""));
+        s
+    });
+    // (or, where a click named one of a game's living things, its name, its words under it and the
+    // spot's under them: what_here.rs)
+    let (head, rest) = match (words, &spot) {
+        (Some(n), s) => (n.name.clone(), format!("{}\n{}", n.about, s.as_deref().unwrap_or(""))),
+        (None, Some(s)) => {
+            let (head, rest) = s.split_once('\n').unwrap_or((s.as_str(), ""));
+            (head.to_string(), rest.to_string())
+        }
+        (None, None) => return,
+    };
     for mut t in &mut title {
-        t.0 = head.to_string();
+        t.0 = head.clone();
     }
     let f = &font.0;
     for e in &txt {
@@ -5024,7 +5150,7 @@ mod tests {
         // asking for the list
         assert_eq!(args("--help").err().unwrap(), "");
         // the list names every option the reader knows
-        for opt in ["--new", "--seed", "--landfall", "--load", "--save", "--keep", "--sandbox", "--to", "--advance", "--year", "--size", "--at", "--look", "--yaw", "--pitch", "--dist", "--no-tilt", "--season", "--pick", "--overlay", "--describe", "--probe", "--xray", "--bare", "--town", "--view", "--shot", "--wait", "--frames", "--time", "--fps", "--measure", "--relief", "--strip", "--pan", "--crop", "--ground-debug", "--class-map", "--script", "--shots", "--land-shots", "--shots-compare", "--shots-note", "--compare-shots", "--compare", "--lab", "--out", "--tilt", "--loupe", "--turn", "--census", "--places", "--version", "--help", "--start-page", "--page-shot", "--carry-planets"] {
+        for opt in ["--new", "--seed", "--landfall", "--load", "--save", "--keep", "--sandbox", "--wilds", "--to", "--advance", "--year", "--size", "--at", "--look", "--yaw", "--pitch", "--dist", "--no-tilt", "--season", "--pick", "--overlay", "--describe", "--probe", "--xray", "--bare", "--town", "--view", "--shot", "--wait", "--frames", "--time", "--fps", "--measure", "--relief", "--strip", "--pan", "--crop", "--ground-debug", "--class-map", "--script", "--shots", "--land-shots", "--shots-compare", "--shots-note", "--compare-shots", "--compare", "--lab", "--out", "--tilt", "--loupe", "--turn", "--census", "--places", "--version", "--help", "--start-page", "--page-shot", "--carry-planets"] {
             assert!(USAGE.contains(opt), "the usage text leaves out {opt}");
         }
     }

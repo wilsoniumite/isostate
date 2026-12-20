@@ -855,14 +855,14 @@ pub(super) fn infill(r: &Replay, g: &Ground, k: usize, town: &world::TownGround,
             }
             let seed = Seed::new(world::hash2(c as i32, n as i32, 46), world::hash2(c as i32, n as i32, 47));
             let f = forms::Form { shape: a.shape, storeys: a.storeys, built: sq.year, ground, detail: into.lod.at(at.x, at.y), seed };
-            let leaves = leaf_group(seed.pick(43));
-            let mut m = Model { solid: std::mem::take(into.houses), smoke: std::mem::take(into.smoke), green: std::mem::take(&mut into.trees[leaves]), flat: Builder::default() };
+            let leaves = crate::woods::year_at(g, at.x, at.y, seed.pick(43));
+            let mut m = Model { solid: std::mem::take(into.houses), smoke: std::mem::take(into.smoke), green: Default::default(), flat: Builder::default() };
             forms::form(&mut m, &Site::on(super::ground(g, at.x, at.y), yaw, &height), &f, lk);
             let Model { mut solid, smoke, green, flat } = m;
             solid.append(flat);
             *into.houses = solid;
             *into.smoke = smoke;
-            into.trees[leaves] = green;
+            crate::woods::put(into.trees, leaves, green);
             // (and it is taken: the next close keeps its distance from it)
             near.entry(bucket(at)).or_default().push(at);
             note_tall(at, yaw, a.storeys, c);
@@ -897,15 +897,15 @@ pub(super) fn draw(g: &Ground, standing: &[Stood], first: usize, plots: usize, b
         let seed = Seed::new(world::hash2(id, a.index + i as i32, 41), world::hash2(id, a.index + i as i32, 42));
         let f = forms::Form { shape: b.shape, storeys: b.storeys, built: b.year, ground: (width / count as f32 * 0.96, depth), detail: into.lod.at(at.x, at.y), seed };
         out.push(Footprint { at, along, front: dir, half: (width / count as f32 * 0.48, depth * 0.5) });
-        let leaves = leaf_group(seed.pick(43));
-        let mut m = Model { solid: std::mem::take(into.houses), smoke: std::mem::take(into.smoke), green: std::mem::take(&mut into.trees[leaves]), flat: Builder::default() };
+        let leaves = crate::woods::year_at(g, at.x, at.y, seed.pick(43));
+        let mut m = Model { solid: std::mem::take(into.houses), smoke: std::mem::take(into.smoke), green: Default::default(), flat: Builder::default() };
         forms::form(&mut m, &Site::on(ground(g, at.x, at.y), a.yaw, &height), &f, lk);
         let Model { mut solid, smoke, green, flat } = m;
         // (what lies flat, a car park's or a yard's ground, goes in with the houses, as the lanes do)
         solid.append(flat);
         *into.houses = solid;
         *into.smoke = smoke;
-        into.trees[leaves] = green;
+        crate::woods::put(into.trees, leaves, green);
     }
     out
 }

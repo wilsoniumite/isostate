@@ -4,6 +4,8 @@ What changed for a player in each marked version, the newest first. The game sho
 
 ## 0.7.0-dev
 
+**The land is alive.** Trees, flowers and animals of real kinds grow where their weather suits them. A click on one names it. Hold O to see the ground as it was. Lexi made them, and thousands of animals now roam the land paying no rent.
+
 **Watch a planet form.** A new planet on the globe shows its plates moving while they are made. In the showcase, a click on a tree, a flower or an animal names it. Lexi made them. The continents agreed to move a little faster for the camera.
 
 **Crops grow where the weather suits them.** Each square sows the cereal that pays best there, from wheat to rice. Cotton, flax and hemp have fields of their own. Cotton no longer grows in a shed with no land.

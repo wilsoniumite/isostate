@@ -674,6 +674,7 @@ pub fn land(m: &Map, fair: &fair::Fair) -> NewLand {
         shore: vec![false; w * h],
         estuary: vec![false; w * h],
         middles: Default::default(),
+        living: None,
     }
 }
 
@@ -774,16 +775,17 @@ fn mostly(m: &Map, c: usize) -> char {
 /// The showcase's ground `g`, made of its run `r`, laid as the fair asks: each swatch of ground
 /// its own through and through, square to its straight edges; and the ground of the land of
 /// biomes and of each real place's land worked out from its conditions, each district's place's
-/// and each real place's, over its kinds of ground. As the showcase opens, and as `--places`
-/// and its test (report.rs) read it.
-pub fn lay_ground(fair: &fair::Fair, g: &mut world::Ground, r: &Replay) {
+/// and each real place's, over its kinds of ground, its woods' floors where its trees stand by the
+/// look's stands (`Look::stands`). As the showcase opens, and as `--places` and its test
+/// (report.rs) read it.
+pub fn lay_ground(fair: &fair::Fair, g: &mut world::Ground, r: &Replay, lk: &crate::look::Look) {
     fair::shape_swatches(fair, &mut g.land, r);
     g.squares = fair.squares();
     let cat = crate::living::Catalogue::standard();
     g.conditions = crate::conditions::Field::new(g.w, g.h);
     fair.biomes.lay(cat, &mut g.conditions);
     wilds::lay(&fair.wilds, cat, &mut g.conditions);
-    g.sites = wilds::sites_grid(&fair.wilds, cat, g);
+    g.sites = wilds::sites_grid(&fair.wilds, cat, &crate::woods::Standing::of(cat, lk), g);
 }
 
 /// The map made a run of one year, `YEAR`, with no economy: the land as

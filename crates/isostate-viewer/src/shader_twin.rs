@@ -644,6 +644,8 @@ fn builtin(name: &str, args: Vec<V>) -> Option<V> {
         "fract" => each(&args, &|a| back(&a[0], a[0].f() - a[0].f().floor())),
         "sqrt" => each(&args, &|a| back(&a[0], a[0].f().sqrt())),
         "exp" => each(&args, &|a| back(&a[0], a[0].f().exp())),
+        "exp2" => each(&args, &|a| back(&a[0], a[0].f().exp2())),
+        "log2" => each(&args, &|a| back(&a[0], a[0].f().log2())),
         "pow" => each(&args, &|a| back(&a[0], a[0].f().powf(a[1].f()))),
         "cos" => each(&args, &|a| back(&a[0], a[0].f().cos())),
         "sin" => each(&args, &|a| back(&a[0], a[0].f().sin())),
@@ -1060,6 +1062,10 @@ mod tests {
         V::Vec(vec![V::F(p.x), V::F(p.y)])
     }
 
+    fn v3(p: bevy::math::Vec3) -> V {
+        V::Vec(vec![V::F(p.x), V::F(p.y), V::F(p.z)])
+    }
+
     fn block(b: &fields::Block) -> V {
         V::S("Block".into(), vec![("i".into(), V::I(b.i)), ("j".into(), V::I(b.j)), ("uv".into(), v2(b.uv)), ("a".into(), v2(b.a)), ("b".into(), v2(b.b)), ("c".into(), v2(b.c)), ("d".into(), v2(b.d))])
     }
@@ -1091,6 +1097,35 @@ mod tests {
 
     fn vf(c: &[f32]) -> V {
         V::Vec(c.iter().map(|&x| V::F(x)).collect())
+    }
+
+    /// The ground's shader lays a kind of ground's covers by where the plants stand as the code
+    /// says each is laid (`laid_by`, conditions.rs `laid_by`): the plants' floors by the spot's
+    /// first number, the open ground's by its second, and the heath, the damp, the ice and the
+    /// mud not at all; and the three covers' shares are each so laid and sum to one again
+    /// (`laid_where`), as they were where the spot is at the mean, and where none of them is laid there.
+    #[test]
+    fn the_shader_lays_the_covers_by_where_the_plants_stand() {
+        use crate::conditions::laid_by;
+        use crate::living::Cover;
+        let p = shader();
+        let under = Vec2::new(2.5, 0.4);
+        for c in Cover::ALL {
+            let want = laid_by(c).map_or(1.0, |k| under[k]);
+            assert_eq!(p.call("laid_by", vec![V::I(c.index() as i32), v2(under)]).f(), want, "{c:?}");
+        }
+        let laid = |s: [f32; 2], covers: [Cover; 3], under: Vec2| p.call("laid_where", vec![v2(Vec2::from(s)), V::Vec(covers.iter().map(|c| V::I(c.index() as i32)).collect()), v2(under)]).v2();
+        let near = |a: [f32; 2], b: [f32; 2]| (a[0] - b[0]).abs() < 1e-6 && (a[1] - b[1]).abs() < 1e-6;
+        // a broadleaf wood's floor, the meadow and the heath, at a half, three tenths and the rest
+        let covers = [Cover::Woodland, Cover::Meadow, Cover::Heath];
+        let (s, at) = ([0.5, 0.3], |x: f32, y: f32| Vec2::new(x, y));
+        // (under trees, where the woods' floor is twice its mean and the open ground none: the
+        // wood's floor 1 to the heath's 0.2; in a gap, the meadow 0.3 by 2.5 to the heath's 0.2)
+        for (under, want) in [(at(1.0, 1.0), s), (at(2.0, 0.0), [1.0 / 1.2, 0.0]), (at(0.0, 2.5), [0.0, 0.75 / 0.95])] {
+            let got = laid(s, covers, under);
+            assert!(near(got, want), "{under:?}: {got:?}, not {want:?}");
+        }
+        assert!(near(laid(s, [Cover::Woodland, Cover::Moss, Cover::Forest], at(0.0, 2.0)), s), "none to be laid: as they were");
     }
 
     #[test]
@@ -1262,9 +1297,10 @@ mod tests {
 
     /// The ground's shader reads a real place's months as living.rs does (Pink 3): off the
     /// year's curve through them and how fast it rises (`year_curve`), how far the year is on its
-    /// rise and on its fall (`year_turn`, `rising`), how far a flower of the ground is in flower,
-    /// one that opens as the months warm and one that opens as they cool (`in_flower`,
-    /// `Place::bloom`), and one that comes out as the rains come (`rains_come`,
+    /// rise and on its fall and which way it is going (`year_turn`, `rising`, `heading`), how far
+    /// a flower of the ground is in flower, one that opens as the months warm, one that opens as
+    /// they cool (`in_flower`, `Place::bloom`) and one out across the warmest weeks
+    /// (`Place::across`), as the field lays their weeks (`conditions::weeks`), and one that comes out as the rains come (`rains_come`,
     /// `Place::rains_come`), and how far a kind of ground has the water to grow in (`water_on`,
     /// `Place::water_on`), and how far the snow lies, on level ground and on a hill four degrees
     /// colder (`snow_lying`, `Place::snow_at`), at each place and station of the catalogue
@@ -1276,16 +1312,19 @@ mod tests {
         let k = |n: &str| p.consts.get(n).unwrap_or_else(|| panic!("the shader has no const {n}")).f();
         assert_eq!([k("RISING"), k("SWING_FROM"), k("SWING_TO")], [living::RISING, living::SWING[0], living::SWING[1]]);
         assert_eq!(k("RAINS_COME"), living::RAINS_COME);
+        assert_eq!(k("FLOWER_DEEP"), crate::conditions::DEEP);
+        assert_eq!(k("FLOWER_ACROSS"), crate::conditions::ACROSS);
         let layer = |n: &str| p.consts.get(n).unwrap_or_else(|| panic!("the shader has no const {n}")).index();
-        use crate::conditions::{FLOWER, GREEN, REST, RISES};
+        use crate::conditions::{FLOWER, GREEN, PICKS, REST, RISES, ROCK};
+        use crate::living::Cover;
         assert_eq!(["FIELD_GREEN", "FIELD_REST", "FIELD_RISES", "FIELD_FLOWERS", "FLOWERS"].map(layer), [GREEN, REST, RISES, FLOWER, living::FLOWERS]);
+        // the kinds of ground's picks, the bare rock's colour, and the covers it reads by number
+        assert_eq!(["FIELD_PICKS", "FIELD_ROCK", "COVERS", "COVER_WOODLAND", "COVER_ROCK"].map(layer), [PICKS, ROCK, living::COVERS, Cover::Woodland.index(), Cover::Rock.index()]);
         let cat = Catalogue::standard();
-        // the catalogue's flowers' weeks, its plants' that go by the warmth, and the late summer's
-        let mut weeks: Vec<[f32; 2]> = cat.flowers.iter().map(|f| f.blooms).chain(cat.plants.iter().filter_map(|pl| pl.blooms)).filter_map(|b| match b {
-            Blooms::Warmth(w) => Some(w),
-            _ => None,
-        }).collect();
-        weeks.extend([[18.0, 11.0], [24.0, 16.0]]);
+        // the catalogue's flowers' weeks, its plants' that go by the warmth, the late summer's, and
+        // two across the warmest weeks, the higher first and the lower
+        let mut weeks: Vec<Blooms> = cat.flowers.iter().map(|f| f.blooms).chain(cat.plants.iter().filter_map(|pl| pl.blooms)).filter(|b| matches!(b, Blooms::Warmth(_) | Blooms::Across(_))).collect();
+        weeks.extend([Blooms::Warmth([18.0, 11.0]), Blooms::Warmth([24.0, 16.0]), Blooms::Across([14.0, 9.0]), Blooms::Across([8.0, 13.0])]);
         for place in cat.places.iter().chain(cat.stations.iter()) {
             let (t, r) = (vf(&place.temperature), vf(&place.rain));
             let water = place.water_year();
@@ -1297,8 +1336,9 @@ mod tests {
                 assert!((gpu[0] - cpu[0]).abs() < 1e-3 && (gpu[1] - cpu[1]).abs() < 1e-3, "the year's curve, {at}: the shader gives {gpu:?} and the Rust {cpu:?}");
                 let [warmth, slope] = gpu;
                 let turn = p.call("year_turn", vec![t.clone(), V::F(ph), V::F(slope)]);
-                let (gpu, cpu) = (turn.v2(), [living::rising(&place.temperature, ph, true), living::rising(&place.temperature, ph, false)]);
-                assert!((gpu[0] - cpu[0]).abs() < 1e-3 && (gpu[1] - cpu[1]).abs() < 1e-3, "the year's rise and fall, {at}: the shader gives {gpu:?} and the Rust {cpu:?}");
+                let [up, swung] = living::heading(&place.temperature, ph);
+                let (gpu, cpu) = (turn.v4(), [living::rising(&place.temperature, ph, true), living::rising(&place.temperature, ph, false), up, swung]);
+                assert!(gpu.iter().zip(cpu).all(|(g, c)| (g - c).abs() < 1e-3), "the year's rise and fall and which way it goes, {at}: the shader gives {gpu:?} and the Rust {cpu:?}");
                 let filling = living::year_curve(&water, ph)[1];
                 let climate = place.climate();
                 for site in [living::Site::Fresh, living::Site::Moist] {
@@ -1311,27 +1351,35 @@ mod tests {
                     assert!((gpu - cpu).abs() < 1e-3, "out as the rains come, {cold} °C up, {at}: the shader gives {gpu} and the Rust {cpu}");
                     let (gpu, cpu) = (p.call("snow_lying", vec![t.clone(), r.clone(), V::F(cold), V::F(ph), now.clone()]).f(), place.snow_at(ph, cold));
                     assert!((gpu - cpu).abs() < 1e-3, "the snow {cold} °C up, {at}: the shader gives {gpu} and the Rust {cpu}");
-                    for &[from, to] in &weeks {
+                    for &b in &weeks {
+                        let [from, to] = crate::conditions::weeks(b);
                         let gpu = p.call("in_flower", vec![turn.clone(), V::F(warmth), V::F(cold), V::F(from), V::F(to)]).f();
-                        let cpu = place.bloom([from, to], ph, cold);
-                        assert!((gpu - cpu).abs() < 1e-3, "in flower from {from} to {to} °C, {cold} °C up, {at}: the shader gives {gpu} and the Rust {cpu}");
+                        let cpu = place.shows(b, ph, cold);
+                        assert!((gpu - cpu).abs() < 1e-3, "in flower {b:?}, {cold} °C up, {at}: the shader gives {gpu} and the Rust {cpu}");
                     }
                 }
             }
         }
     }
 
-    /// The flowers of the ground are drawn in drifts of their colour all through
-    /// (`flower_drifts`, Considering 11), and not as a wash of it over the ground by
-    /// their share, which mixed a violet or a pink with the grass's green to a grey:
-    /// a value noise is over `over_on`'s line on as much of the ground as is asked,
-    /// within five per cent of it, from a fiftieth of the ground to nine-tenths, and
-    /// over none where none is; a flower's drifts cover as much of the ground as its
-    /// share asks, within a fifth of it here, where three thousand spots are counted,
-    /// and nine-tenths of what they cover up close is in drifts that cover it wholly;
-    /// and as they shrink below a pixel each spot takes the share.
+    /// The flowers of the ground are drawn in beds of their heads over their
+    /// leaves (`flower_drifts`, `flower_heads`, Lexi 161), and not as drifts of
+    /// their colour all through, which read beside the toy ground's blobs as a
+    /// patch of ground of another colour: a value noise is over `over_on`'s line
+    /// on as much of the ground as is asked, within five per cent of it, from a
+    /// fiftieth of the ground to nine-tenths, and over none where none is; a
+    /// flower's heads, all there, cover `FLOWER_HEAD_FILL` of the ground and a
+    /// bed is `FLOWER_BED_THICK` thick over its ground, within three per cent;
+    /// its heads cover as much of the ground as its share asks, within a sixth of
+    /// it here, where six thousand spots are counted, near and farther off alike;
+    /// up close three-quarters of what they cover is in heads that cover it
+    /// wholly, a head being only some four to fifteen pixels across, softened
+    /// over one;
+    /// in a bed's heart the ground shows between them, a third to two-thirds of it
+    /// covered, and they thin to its edge; and as the beds shrink below a pixel
+    /// each spot takes the share.
     #[test]
-    fn a_flower_is_drawn_in_drifts_of_its_colour_on_as_much_ground_as_it_carpets() {
+    fn a_flower_is_drawn_in_beds_of_its_heads_on_as_much_ground_as_it_carpets() {
         let p = shader();
         let many: Vec<Vec2> = (0..200_000u32).map(|k| Vec2::new(fields::hash3(k, 1, 31) * 900.0, fields::hash3(k, 2, 31) * 900.0)).collect();
         for area in [0.02, 0.05, 0.1, 0.3, 0.6, 0.9] {
@@ -1339,46 +1387,216 @@ mod tests {
             let over = many.iter().filter(|x| world::vnoise(x.x * 3.1, x.y * 3.1, 191) > line).count() as f32 / many.len() as f32;
             assert!((over / area - 1.0).abs() < 0.05, "a value noise is over over_on({area}), {line}, on {over} of the ground");
         }
-        assert!(p.call("over_on", vec![V::F(0.0)]).f() >= 1.0, "over_on(0) is under the noise's top, so drifts are drawn where none is asked");
-        let few = &many[..3000];
+        assert!(p.call("over_on", vec![V::F(0.0)]).f() >= 1.0, "over_on(0) is under the noise's top, so beds are drawn where none is asked");
+        let (fill, thick) = (p.consts["FLOWER_HEAD_FILL"].f(), p.consts["FLOWER_BED_THICK"].f());
+        let beds = p.consts["FLOWER_BEDS"].f();
+        let flat = v2(Vec2::ZERO);
+        let heads = many[..20_000].iter().map(|x| p.call("flower_heads", vec![v2(*x), V::F(4.0), V::I(300), V::F(1.0), V::F(1e-5), flat.clone(), V::F(0.0), v3(bevy::math::Vec3::new(0.0, 0.0, 1.0)), V::I(191)]).v4()[0]).sum::<f32>() / 20_000.0;
+        assert!((heads / fill - 1.0).abs() < 0.03, "a flower's heads, all there, cover {heads} of the ground, where FLOWER_HEAD_FILL says {fill}");
+        for a in [0.1, 0.3, 0.6] {
+            let (out, heart) = (p.call("over_on", vec![V::F(a)]).f(), p.call("over_on", vec![V::F(0.5 * a)]).f());
+            let mean = many.iter().map(|x| smoothstep(out, heart, world::vnoise(x.x * beds, x.y * beds, 191))).sum::<f32>() / many.len() as f32;
+            assert!((mean / a / thick - 1.0).abs() < 0.03, "beds on {a} of the ground are {} thick over it, where FLOWER_BED_THICK says {thick}", mean / a);
+        }
+        let few = &many[..6000];
         for f in 0..3 {
-            for area in [0.05, 0.2, 0.5] {
-                let (mut all, mut whole) = (0.0, 0.0);
+            for area in [0.05, 0.2] {
+                let (mut near, mut farther, mut whole, mut crisp) = (0.0, 0.0, 0.0, 0.0);
+                let (mut in_heart, mut hearts, mut at_edge, mut edges) = (0.0, 0, 0.0, 0);
                 for (k, x) in few.iter().enumerate() {
                     let (fine, speck) = (world::vnoise(x.x * 9.0, x.y * 9.0, 183), world::vnoise(x.x * 23.0, x.y * 23.0, 187));
-                    let drift = |foot: f32| p.call("flower_drifts", vec![v2(*x), V::I(f), V::F(area), V::F(fine), V::F(speck), V::F(foot)]).f();
-                    let c = drift(0.002);
-                    all += c;
-                    if c > 0.9 {
-                        whole += c;
+                    let drift = |foot: f32| {
+                        let b = p.call("flower_drifts", vec![v2(*x), V::I(f), V::F(area), V::F(fine), V::F(speck), V::F(foot), flat.clone()]);
+                        [field(&b, "heads").f(), field(&b, "leaves").f(), field(&b, "bright").f()]
+                    };
+                    let up_close = drift(1e-4);
+                    let c = drift(0.002)[0];
+                    near += c;
+                    farther += drift(0.03)[0];
+                    crisp += up_close[0];
+                    if up_close[0] > 0.9 {
+                        whole += up_close[0];
+                    }
+                    if up_close[1] > 0.99 {
+                        (in_heart, hearts) = (in_heart + c, hearts + 1);
+                    } else if up_close[1] > 0.0 && up_close[1] < 0.4 {
+                        (at_edge, edges) = (at_edge + c, edges + 1);
                     }
                     if k % 10 == 0 {
-                        close("the drifts a pixel a cell across", *x, drift(1.0), area, 1e-6);
+                        close("the beds a pixel a cell across", *x, drift(1.0)[0], area, 1e-6);
                     }
                 }
-                let mean = all / few.len() as f32;
-                assert!((mean / area - 1.0).abs() < 0.2, "the {f}th flower's drifts cover {mean} of the ground where {area} is asked");
-                assert!(whole / all > 0.9, "the {f}th flower's drifts on {area} of the ground cover only {} of it wholly", whole / all);
+                let n = few.len() as f32;
+                for (what, mean) in [("near", near / n), ("farther off", farther / n)] {
+                    assert!((mean / area - 1.0).abs() < 0.17, "the {f}th flower's heads {what} cover {mean} of the ground where {area} is asked");
+                }
+                assert!(whole / crisp > 0.75, "the {f}th flower's heads on {area} of the ground cover only {} of what they cover wholly up close", whole / crisp);
+                let (heart, edge) = (in_heart / hearts as f32, at_edge / edges as f32);
+                assert!(hearts > 20 && (0.33..0.67).contains(&heart), "the {f}th flower's heads cover {heart} of its beds' hearts, at {hearts} spots");
+                assert!(edges > 20 && edge < 0.5 * heart, "the {f}th flower's heads cover {edge} of its beds' edges, at {edges} spots, and {heart} of their hearts");
             }
         }
     }
 
-    /// A click on the ground finds a flower in its drift where the ground draws one
-    /// (showcase/what.rs `drift`, `bed_at`; Considering 8): the Rust's drift is the
-    /// shader's up close, its share of the ground the shader's, and its line the
-    /// shader's `over_on`.
+    /// Up close a flower's heads stand on their stalks (`flower_heads`,
+    /// Considering 7 of Lexi's lists of 14 December), and from afar they lie
+    /// flat as they did: lying, what the camera's slant does is nothing, at two
+    /// thousand spots; standing, the heads, each `FLOWER_HEAD_UP` as wide as
+    /// lying, cover no less of the ground than that share of what they do lying
+    /// twice over, less four per cent, and no more than lying, whether seen from
+    /// straight above or aslant, so that standing they are as many; from straight above no stalk
+    /// is seen, each under its head, and aslant the stalks cover between a
+    /// five-hundredth and a twentieth of the ground; their shadows lie on some
+    /// of it; and at every spot what is drawn is what every head, stalk and
+    /// shadow of the five squares each way about it makes, the nearer the
+    /// camera over the farther, so that the three squares the shader reads miss
+    /// none, even seen from low; and in beds, each head is there by where its
+    /// own foot is in its bed, so that none is drawn in part.
+    #[test]
+    fn a_flower_stands_up_close_and_lies_flat_from_afar() {
+        let p = shader();
+        let many: Vec<Vec2> = (0..2000u32).map(|k| Vec2::new(fields::hash3(k, 3, 37) * 16.0, fields::hash3(k, 4, 37) * 16.0)).collect();
+        let (stalk, stem, beds) = (p.consts["FLOWER_STALK"].f(), p.consts["FLOWER_STEM"].f(), p.consts["FLOWER_BEDS"].f());
+        let (head, up) = (p.consts["FLOWER_HEAD"].f(), p.consts["FLOWER_HEAD_UP"].f());
+        let sun = Vec2::from(p.consts["SUN_XZ"].v2());
+        // (a bed all there, every head of four in five at it, and one of some shares of the ground)
+        let all = bevy::math::Vec3::new(-9.0, -8.0, 0.8);
+        let (lo, hi) = (p.call("over_on", vec![V::F(0.3)]).f(), p.call("over_on", vec![V::F(0.15)]).f());
+        let some = bevy::math::Vec3::new(lo, hi, 1.0);
+        let o = p.consts["FLOWER_HEADS_MOST"].f().log2().round();
+        let heads = |x: Vec2, up: f32, lean: Vec2, bed: bevy::math::Vec3| p.call("flower_heads", vec![v2(x), V::F(o), V::I(300), V::F(0.8), V::F(1e-6), v2(lean), V::F(up), v3(bed), V::I(191)]).v4();
+        // lying, the slant changes nothing
+        let mut flat = 0.0;
+        for x in &many {
+            let lying = heads(*x, 0.0, Vec2::ZERO, all);
+            assert_eq!(heads(*x, 0.0, Vec2::new(0.7, 0.4), all), lying, "a flower's heads lying flat stand at ({}, {})", x.x, x.y);
+            flat += lying[0] / many.len() as f32;
+        }
+        let n = o.exp2();
+        for (bed, lean) in [(all, Vec2::ZERO), (all, Vec2::new(0.7, 0.4)), (all, Vec2::new(-2.0, 1.0)), (some, Vec2::new(0.7, 0.4))] {
+            let (mut cover, mut stalks, mut shaded) = (0.0, 0.0, 0.0);
+            for (k, x) in many.iter().enumerate() {
+                let got = heads(*x, 1.0, lean, bed);
+                cover += got[0];
+                stalks += got[2];
+                shaded += got[3];
+                if k % 4 != 0 {
+                    continue;
+                }
+                // what every head, stalk and shadow of the five squares each way makes
+                let wrap = (*x * 0.125).floor();
+                let q = (*x - 8.0 * wrap) * n;
+                let seed = 300i32.wrapping_add(13 * o as i32).wrapping_add(7919i32.wrapping_mul(wrap.x as i32)).wrapping_add(104729i32.wrapping_mul(wrap.y as i32));
+                let hash = |ix: i32, iy: i32, s: i32| p.call("hash2", vec![V::I(ix), V::I(iy), V::I(s)]).f();
+                let px = n * 1e-6;
+                let mut lift = stalk * lean;
+                lift *= (0.55 / lift.length().max(1e-6)).min(1.0);
+                let fall = -0.25 * sun;
+                let (mut first, mut second, mut shade) = ([1e9f32, 0.0, 0.0, 1.0], [1e9f32, 0.0, 0.0, 1.0], 0.0f32);
+                for j in -5..=5 {
+                    for i in -5..=5 {
+                        let at = q.floor() + Vec2::new(i as f32, j as f32);
+                        let (ix, iy) = (at.x as i32, at.y as i32);
+                        let mid = at + Vec2::new(hash(ix, iy, seed + 1), hash(ix, iy, seed + 2));
+                        let m = (mid / n + 8.0 * wrap) * beds;
+                        let there = bed.z * smoothstep(bed.x, bed.y, p.call("vnoise", vec![V::F(m.x), V::F(m.y), V::I(191)]).f());
+                        if hash(ix, iy, seed) >= there {
+                            continue;
+                        }
+                        let h = hash(ix, iy, seed + 3);
+                        let r = head * (0.7 + 0.3 * h) * up;
+                        let tall = 0.8 + 0.4 * (h * 3.7).fract();
+                        let top = mid + lift * tall;
+                        let kh = 1.0 - smoothstep(r - 0.5 * px, r + 0.5 * px, (q - top).length());
+                        let st = top - mid;
+                        let along = ((q - mid).dot(st) / st.dot(st).max(1e-6)).clamp(0.0, 1.0);
+                        let ks = (1.0 - smoothstep(0.5 * (stem - px), 0.5 * (stem + px), (q - mid - along * st).length())) * (1.0 - kh);
+                        shade = shade.max(1.0 - smoothstep(0.8 * r - px, 0.8 * r + px, (q - mid - fall * tall).length()));
+                        if kh + ks > 0.0 {
+                            let one = [mid.dot(lift), kh, ks, (0.86 + 0.28 * (h * 7.31).fract()) * (1.0 + 0.2 * (q - top).dot(sun) / r)];
+                            if one[0] < first[0] {
+                                second = first;
+                                first = one;
+                            } else if one[0] < second[0] {
+                                second = one;
+                            }
+                        }
+                    }
+                }
+                let behind = 1.0 - first[1] - first[2];
+                let (hd, sk) = (first[1] + behind * second[1], first[2] + behind * second[2]);
+                let want = [hd, sk, shade * (1.0 - hd - sk).max(0.0)];
+                for (what, g, w) in [("heads", got[0], want[0]), ("stalks", got[2], want[1]), ("shadows", got[3], want[2])] {
+                    assert!((g - w).abs() < 1e-4, "seen {lean} aslant, in the bed {bed}, the {what} at ({}, {}) are drawn {g} over the spot where the squares about it make {w}", x.x, x.y);
+                }
+            }
+            if bed != all {
+                continue;
+            }
+            let m = many.len() as f32;
+            let (cover, stalks, shaded) = (cover / m, stalks / m, shaded / m);
+            assert!((0.96 * up * up * flat..=flat).contains(&cover), "seen {lean} aslant, standing heads cover {cover} of the ground, where lying flat they cover {flat}");
+            if lean == Vec2::ZERO {
+                assert!(stalks < 1e-6, "from straight above, the stalks cover {stalks} of the ground");
+            } else {
+                assert!((0.002..0.05).contains(&stalks), "seen {lean} aslant, the stalks cover {stalks} of the ground");
+            }
+            assert!(shaded > 0.01, "seen {lean} aslant, the heads' shadows lie on {shaded} of the ground");
+        }
+    }
+
+    /// A click on the ground finds a flower in its bed where the ground draws one
+    /// (showcase/what.rs `drift`, `bed_at`; Considering 8): the Rust's bed is the
+    /// shader's, as thick as it is where it is seen whole, its numbers the shader's,
+    /// and its line the shader's `over_on`.
     #[test]
     fn a_click_finds_a_flower_where_the_ground_draws_its_drift() {
-        use crate::showcase::what::{drift, FLOWER_DRIFTS};
+        use crate::showcase::what::{drift, FLOWER_BEDS, FLOWER_BED_THICK, FLOWER_DRIFTS, FLOWER_HEAD_FILL};
         let p = shader();
         assert_eq!(p.consts["FLOWER_DRIFTS"].f(), FLOWER_DRIFTS);
+        assert_eq!(["FLOWER_BEDS", "FLOWER_HEAD_FILL", "FLOWER_BED_THICK"].map(|c| p.consts[c].f()), [FLOWER_BEDS, FLOWER_HEAD_FILL, FLOWER_BED_THICK]);
         for (k, at) in spots(900).into_iter().enumerate() {
             let (f, out) = (k % 3, (k % 23) as f32 / 22.0);
             let area = FLOWER_DRIFTS * out;
             close("over_on", at, p.call("over_on", vec![V::F(area)]).f(), world::over_on(area), 1e-6);
             let (fine, speck) = (world::vnoise(at.x * 9.0, at.y * 9.0, 183), world::vnoise(at.x * 23.0, at.y * 23.0, 187));
-            let gpu = p.call("flower_drifts", vec![v2(at), V::I(f as i32), V::F(area), V::F(fine), V::F(speck), V::F(0.0)]).f();
-            close("a flower's drift up close", at, gpu, drift(at, f, out), 1e-4);
+            // (from 0.03 a cell to a pixel its beds are seen whole and its heads lie flat,
+            // so a bed's leaves are as thick as it is)
+            let bed = p.call("flower_drifts", vec![v2(at), V::I(f as i32), V::F(area), V::F(fine), V::F(speck), V::F(0.03), v2(Vec2::ZERO)]);
+            close("a flower's bed", at, field(&bed, "leaves").f(), drift(at, f, out), 1e-4);
+        }
+    }
+
+    /// A click on a flower weighs it by each kind of ground's share of the spot as the ground's
+    /// shader lays them (showcase/what.rs `bed_on`; terrain.wesl `site_shares`, sites.rs `shares`):
+    /// the same shares, from the same numbers, summing to one.
+    #[test]
+    fn a_click_on_a_flower_takes_the_kinds_of_ground_as_the_ground_does() {
+        let p = shader();
+        for (k, at) in spots(600).into_iter().enumerate() {
+            let n = |s: i32| 0.5 + 0.5 * world::vnoise(at.x * 3.1, at.y * 3.1, s);
+            let (k4, marsh) = ([n(1) * 1.1, n(2), n(3), n(4) * 4.0], [0.0, n(5), 1.0][k % 3]);
+            let (rough, fine) = (world::vnoise(at.x * 2.3, at.y * 2.3, 181), world::vnoise(at.x * 9.0, at.y * 9.0, 183));
+            let V::Vec(gpu) = p.call("site_shares", vec![V::Vec(k4.iter().map(|&x| V::F(x)).collect()), V::F(marsh), V::F(rough), V::F(fine)]) else { panic!("site_shares gave no array") };
+            let cpu = crate::sites::shares(k4, marsh, rough, fine);
+            for s in 0..6 {
+                close("a kind of ground's share", at, gpu[s].f(), cpu[s], 1e-6);
+            }
+            close("the shares' sum", at, cpu.iter().sum::<f32>(), 1.0, 1e-5);
+        }
+    }
+
+    /// A click on a game's ground reads the place there where its ground's shader does (what_here.rs;
+    /// Considering 8): as far off the spot, by the same two noises of its own (terrain.wesl
+    /// `ragged_off`, conditions.rs `ragged_off`, which `Field::drawn_at` reads by).
+    #[test]
+    fn a_click_reads_a_game_s_place_as_far_off_as_its_ground_does() {
+        let p = shader();
+        for (k, at) in spots(600).into_iter().enumerate() {
+            let r = [crate::conditions::RAGGED, 1.0, 0.1][k % 3];
+            let (gpu, cpu) = (p.call("ragged_off", vec![v2(at), V::F(r)]).v2(), crate::conditions::ragged_off(at, r));
+            close("ragged_off, across", at, gpu[0], cpu.x, 1e-5);
+            close("ragged_off, down", at, gpu[1], cpu.y, 1e-5);
         }
     }
 
@@ -1690,74 +1908,6 @@ mod tests {
         }
     }
 
-    /// The words WGSL keeps for itself, as naga (the shader compiler under
-    /// bevy) has them (`naga::keywords::wgsl::RESERVED`, synced with the
-    /// WGSL draft of 9 August 2025): first the keywords, then the words
-    /// reserved for later.
-    const KEYWORDS: [&str; 26] = [
-        "alias", "break", "case", "const", "const_assert", "continue", "continuing", "default", "diagnostic", "discard", "else", "enable", "false", "fn", "for", "if", "let", "loop", "override", "requires", "return", "struct", "switch", "true", "var", "while",
-    ];
-    const RESERVED: [&str; 146] = [
-        "NULL", "Self", "abstract", "active", "alignas", "alignof", "as", "asm", "asm_fragment", "async", "attribute", "auto", "await", "become", "cast", "catch", "class", "co_await", "co_return", "co_yield", "coherent", "column_major",
-        "common", "compile", "compile_fragment", "concept", "const_cast", "consteval", "constexpr", "constinit", "crate", "debugger", "decltype", "delete", "demote", "demote_to_helper", "do", "dynamic_cast", "enum", "explicit", "export",
-        "extends", "extern", "external", "fallthrough", "filter", "final", "finally", "friend", "from", "fxgroup", "get", "goto", "groupshared", "highp", "impl", "implements", "import", "inline", "instanceof", "interface", "layout", "lowp",
-        "macro", "macro_rules", "match", "mediump", "meta", "mod", "module", "move", "mut", "mutable", "namespace", "new", "nil", "noexcept", "noinline", "nointerpolation", "non_coherent", "noncoherent", "noperspective", "null", "nullptr",
-        "of", "operator", "package", "packoffset", "partition", "pass", "patch", "pixelfragment", "precise", "precision", "premerge", "priv", "protected", "pub", "public", "readonly", "ref", "regardless", "register", "reinterpret_cast",
-        "require", "resource", "restrict", "self", "set", "shared", "sizeof", "smooth", "snorm", "static", "static_assert", "static_cast", "std", "subroutine", "super", "target", "template", "this", "thread_local", "throw", "trait", "try",
-        "type", "typedef", "typeid", "typename", "typeof", "union", "unless", "unorm", "unsafe", "unsized", "use", "using", "varying", "virtual", "volatile", "wgsl", "where", "with", "writeonly", "yield",
-    ];
-
-    /// The names a shader's source gives that WGSL refuses, in order: any
-    /// word reserved for later, any name beginning `__`,
-    /// and a keyword given as the name of a value, a parameter, a field, a
-    /// function or a struct. The WESL import at the head (`import a::{b};`,
-    /// where `as`, `self` and `super` are allowed) is left out.
-    fn misnamed(src: &str) -> Vec<String> {
-        let mut out = Vec::new();
-        let mut toks = lex(src);
-        // the import statements, from `import` to their `;`
-        while let Some(s) = toks.iter().position(|t| *t == Tok::Id("import".into())) {
-            let e = toks[s..].iter().position(|t| *t == Tok::P(";")).map_or(toks.len(), |e| s + e + 1);
-            toks.drain(s..e);
-        }
-        let named = |k: usize, w: &str| -> bool {
-            // the name after `let`, `var`, `const`, `fn`, `struct`, `alias` or `override`, and a
-            // name with its type after it (`x: f32`; not the `a::b` of a path, nor a switch's
-            // `default:`)
-            let before = k.checked_sub(1).map(|j| &toks[j]);
-            let after = |d: usize| toks.get(k + d);
-            matches!(before, Some(Tok::Id(b)) if ["let", "var", "const", "fn", "struct", "alias", "override"].contains(&b.as_str()))
-                || (w != "default" && after(1) == Some(&Tok::P(":")) && after(2) != Some(&Tok::P(":")) && before != Some(&Tok::P(":")))
-        };
-        for (k, t) in toks.iter().enumerate() {
-            let Tok::Id(w) = t else { continue };
-            if RESERVED.contains(&w.as_str()) || w.starts_with("__") || (named(k, w) && KEYWORDS.contains(&w.as_str())) {
-                out.push(w.clone());
-            }
-        }
-        out
-    }
-
-    /// Every shader of the viewer's (each `.wesl` and `.wgsl` file in its
-    /// source, so a new one is read too) names nothing WGSL keeps for
-    /// itself. A name such as `from` passes every other test here and only
-    /// fails when the renderer compiles the shader, after which the ground
-    /// is simply not drawn (the ninety-third round's `in_flower` had two
-    /// parameters called `from` and `to`; Next 7 of Lexi's lists of 12
-    /// December 2026).
-    #[test]
-    fn no_shader_names_a_word_wgsl_keeps_for_itself() {
-        // the check bites: a parameter called `from`, a value called `loop`, a field called `type`
-        assert_eq!(misnamed("fn f(from: f32, to: f32) -> f32 { let loop = 1.0; return from; }"), ["from", "loop", "from"]);
-        assert_eq!(misnamed("struct S { type: f32, __x: u32 }\nimport a::{self, b as c};"), ["type", "__x"]);
-        // ...and lets pass what is only near one: a path, a keyword in its place
-        assert!(misnamed("@group(constants::MATERIAL_BIND_GROUP) @binding(1) var<uniform> paint: Paint; fn g(k: i32) { for (var f = 0; f < 3; f++) { if (true) { break; } } switch k { case 1: { return; } default: { } } }").is_empty());
-        for (path, src) in shaders() {
-            let bad = misnamed(&src);
-            assert!(bad.is_empty(), "{} names {bad:?}, which WGSL keeps for itself: the renderer would refuse the shader and leave out what it draws", path.display());
-        }
-    }
-
     /// Every shader in the viewer's source, and its text: a new one is read too.
     fn shaders() -> Vec<(std::path::PathBuf, String)> {
         let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("src");
@@ -1773,6 +1923,45 @@ mod tests {
         found.sort();
         assert!(found.len() >= 5, "only {} shaders were found in {}", found.len(), dir.display());
         found
+    }
+
+    /// Every shader of the viewer's parses as the renderer parses it first,
+    /// with the parser bevy compiles a WESL shader with (`wesl`'s, as
+    /// `bevy_shader` reads a shader's imports), so a bracket missing, a word
+    /// out of place or a word WGSL keeps for itself fails here, with the line,
+    /// rather than leaving out what the shader draws when the renderer is
+    /// asked for it (Next 7 of Lexi's lists of 12 December 2026); and so does
+    /// a name beginning `__`, which the parser lets by. The names a shader
+    /// takes from bevy, and whether the types agree, are the renderer's to
+    /// find. (`contrib/lexi` reads the shaders for the words WGSL keeps with
+    /// the twin's own reader, as it has no parser: the parse here does that
+    /// and more.)
+    #[test]
+    fn every_shader_parses_as_the_renderer_parses_it() {
+        let parse = |src: &str| src.parse::<wesl::syntax::TranslationUnit>().map(|_| ()).map_err(|e| e.to_string());
+        // the check bites: the ninety-third round's parameter called `from`, a value called `loop`, a
+        // field called `type`, and a brace left open
+        let from = parse("fn f(from: f32) -> f32 { return from; }").expect_err("a parameter called `from`");
+        assert!(from.contains("reserved word"), "{from}");
+        assert!(parse("fn f(x: f32) -> f32 { let loop = x; return loop; }").is_err(), "a value called `loop`");
+        assert!(parse("struct S { type: f32 }").is_err(), "a field called `type`");
+        assert!(parse("fn f(x: f32) -> f32 { return x;").is_err());
+        // (and a name beginning `__`, which the parser lets by and the renderer refuses: read with
+        // the twin's own reader)
+        let doubled = |src: &str| lex(src).into_iter().filter_map(|t| if let Tok::Id(w) = t { w.starts_with("__").then_some(w) } else { None }).collect::<Vec<_>>();
+        assert_eq!(doubled("struct S { __x: f32, x__: f32 }"), ["__x"]);
+        assert_eq!(parse("import a::{b, c};\nfn f(x: f32) -> f32 { @if(SOME) { return x; } return 2.0 * x; }"), Ok(()));
+        for (path, src) in shaders() {
+            let src = src.replace("\r\n", "\n");
+            if let Err(e) = parse(&src) {
+                // the parser says where in characters; the line is easier to find
+                let at = e.split("chars ").nth(1).and_then(|r| r.split(|c: char| !c.is_ascii_digit()).next()).and_then(|n| n.parse::<usize>().ok());
+                let line = at.map(|c| src.chars().take(c).filter(|&ch| ch == '\n').count() + 1);
+                panic!("{} does not parse{}: {e}", path.display(), line.map_or(String::new(), |l| format!(" (line {l})")));
+            }
+            let bad = doubled(&src);
+            assert!(bad.is_empty(), "{} names {bad:?}: WGSL keeps the names beginning `__` for itself, and the renderer would refuse the shader", path.display());
+        }
     }
 
     impl V {

@@ -123,6 +123,7 @@ pub mod tree;
 pub mod turn_times;
 pub mod university;
 pub mod util;
+pub mod waters;
 pub mod ways;
 pub mod who_works;
 pub mod woods;

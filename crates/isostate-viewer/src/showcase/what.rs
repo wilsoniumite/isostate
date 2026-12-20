@@ -26,8 +26,8 @@
 //! the screen within `REACH` pixels, a small plant far off being hard to click on; none beyond
 //! the ground the ray meets, which hides them. A flower is found where the click meets the
 //! ground: of the place there, on the kind of ground there, each of its flowers out as far as it
-//! carpets that ground in its weeks, and in its drifts where the ground's shader draws them, by
-//! the same noises (`drift`).
+//! carpets that ground in its weeks, and in its beds where the ground's shader draws them, by the
+//! same noises (`drift`).
 
 use bevy::prelude::*;
 
@@ -41,11 +41,15 @@ use crate::world::{over_on, vnoise, Ground};
 /// click that falls on no plant to name it.
 pub const REACH: f32 = 8.0;
 
-/// The ground's shader's flowers' drifts (terrain.wesl `flower_drifts`, held to it by
+/// The ground's shader's flowers' beds (terrain.wesl `flower_drifts`, held to it by
 /// shader_twin.rs): the most of the ground a flower carpets, in the heart of its weeks
-/// (`FLOWER_DRIFTS`), and how many of its drifts there are to a cell across.
+/// (`FLOWER_DRIFTS`); how many of its beds there are to a cell across (`FLOWER_BEDS`); how much
+/// of a bed its heads cover where it is thick (`FLOWER_HEAD_FILL`), and how thick its leaves are
+/// in its heart (`FLOWER_BED_THICK`).
 pub const FLOWER_DRIFTS: f32 = 0.2;
-pub const DRIFTS_ACROSS: f32 = 3.1;
+pub const FLOWER_BEDS: f32 = 4.0;
+pub const FLOWER_HEAD_FILL: f32 = 0.471;
+pub const FLOWER_BED_THICK: f32 = 0.735;
 
 /// Every real place's plants as they are drawn (`Kept`).
 #[derive(Resource, Default)]
@@ -218,52 +222,70 @@ fn pass(o: Vec3, d: Vec3, s: &Stood) -> (f32, f32) {
     (t, (rel - flat * t).length())
 }
 
-/// How far a place's `f`th flower (`Catalogue::flowers_of`) covers a spot (in cells), 0 to 1, where
-/// it is out on `out` of the ground there (its share of the kinds of ground in its weeks), as the
-/// ground's shader draws its drifts up close (terrain.wesl `flower_drifts`): over half in one of
-/// its drifts, the noise over the line of its share, and none out of them.
+/// How thick a place's `f`th flower's bed (`Catalogue::flowers_of`) is at a spot (in cells), 0 to
+/// 1, where it is out on `out` of the ground there (its share of the kinds of ground in its weeks),
+/// as the ground's shader draws its beds where they are seen whole and its heads lie flat
+/// (terrain.wesl `flower_drifts`): thick in its heart, thinning to its edge, where the noise is
+/// over the line of all its share, and none out of them.
 pub fn drift(p: Vec2, f: usize, out: f32) -> f32 {
+    let a = (FLOWER_DRIFTS * out / (FLOWER_BED_THICK * FLOWER_HEAD_FILL)).min(1.0);
     let (fine, speck) = (vnoise(p.x * 9.0, p.y * 9.0, 183), vnoise(p.x * 23.0, p.y * 23.0, 187));
-    let q = (p + 0.06 * Vec2::new(fine, speck)) * DRIFTS_ACROSS;
-    let line = over_on(FLOWER_DRIFTS * out);
-    smoothstep(line - 0.01, line + 0.01, vnoise(q.x, q.y, 191 + 20 * f as i32))
+    let q = (p + 0.06 * Vec2::new(fine, speck)) * FLOWER_BEDS;
+    smoothstep(over_on(a), over_on(0.5 * a), vnoise(q.x, q.y, 191 + 20 * f as i32))
 }
 
 /// How far a flower has the water to grow in on a kind of ground at a phase of the year, as the
 /// ground's shader lets it carpet the ground (terrain.wesl `conditions_ground`): one that goes by
-/// the warmth as far as the ground has it (`Place::water_on`), one that goes by the rains wholly.
+/// the warmth as far as the ground has it (`Place::water_on`), but where its roots are deep
+/// (`Flower::deep`); one that goes by the rains wholly.
 fn water(place: &Place, f: &Flower, site: Site, phase: f32) -> f32 {
     match f.blooms {
-        Blooms::Warmth(_) => place.water_on(site, phase),
+        Blooms::Warmth(_) | Blooms::Across(_) if !f.deep => place.water_on(site, phase),
         _ => 1.0,
     }
 }
 
 /// The flower whose drift a click on the ground at a spot (in cells) falls in at a phase of the
-/// year, if any: of the place there (`conditions::Field::place_at`), on the kind of ground there
+/// year, if any: of the place there (`conditions::Field::drawn_at`), on the kind of ground there
 /// (sites.rs `site_at`), each of its flowers (`Catalogue::flowers_of`) out as far as it carpets
-/// that ground (`Catalogue::covering`) with the water to grow in, in its weeks on land as cold as
-/// the spot, on the woods' floor alone or the open ground alone as far as the spot is that
-/// (`sites::SiteGrid::floor_at`), as the ground's shader lays them (terrain.wesl
-/// `conditions_ground`, there by the shares of the kinds of ground round the spot, here by the one
-/// it is); and of two whose drifts meet there, the one drawn over the other, the later.
+/// the kinds of ground there by their shares (`Catalogue::covering`, `sites::shares_at`) with the
+/// water to grow in, in its weeks on land as cold as the spot, on the woods' floor alone or the
+/// open ground alone as far as the spot is that (`sites::SiteGrid::floor_at`, read a little way
+/// off by two noises of the spot's own, about a tree's spacing across), as the ground's shader
+/// lays them (terrain.wesl `conditions_ground`); and of two whose drifts meet there, the one drawn
+/// over the other, the later.
 pub fn bed_at(g: &Ground, cat: &Catalogue, x: f32, z: f32, phase: f32) -> Option<Bed> {
-    let k = g.conditions.place_at(x, z)?;
-    let place = &g.conditions.places[k];
+    bed_on(g, cat, x, z, phase, |x, z| g.sites.floor_at(x, z))
+}
+
+/// The flower whose drift a click at a spot falls in, as `bed_at` finds it, of the place the
+/// ground shows there (`conditions::Field::drawn_at`: on a game's land, ragged into its
+/// neighbours'; at the showcase, whose cells' sides are its land's, the cell's own), with how far
+/// the spot is the woods' floor and how far the open ground at a spot (`floor`): a game's year's
+/// (what_here.rs).
+pub fn bed_on(g: &Ground, cat: &Catalogue, x: f32, z: f32, phase: f32, floor: impl Fn(f32, f32) -> [f32; 2]) -> Option<Bed> {
+    let (k, _) = g.conditions.drawn_at(x, z)?;
+    let place = g.conditions.places.get(k)?;
     let site = crate::sites::site_at(g, x, z, place.waters())?;
     let cold = crate::sites::cold_at(g, x, z, Some(site), place.station());
     let covering = cat.covering(place);
-    let floor = g.sites.floor_at(x, z);
     let flowers = cat.flowers_of(place);
+    let shares = crate::sites::shares_at(g, x, z);
+    let fray = 0.07 * Vec2::new(vnoise(x * 5.0 + 2.3, z * 5.0 + 8.9, 241), vnoise(x * 5.0 + 6.7, z * 5.0 + 1.3, 243));
+    let floor = floor(x + fray.x, z + fray.y);
     let (_, &(f, _)) = flowers.iter().enumerate().rev().find(|(i, (f, _))| {
         let lies = match f.grows_in {
-            Grows::InWoods => floor[0],
+            Grows::InWoods | Grows::InShade => floor[0],
             Grows::InOpen => floor[1],
             Grows::Anywhere => 1.0,
         };
-        let share = (lies * covering[site.index()].flowers[*i] * water(place, f, site, phase)).min(1.0);
+        // (on the rock, the dry and the fresh ground with the water the months give, and on the
+        // moist, the wet and the shore with what a floodplain's has: `water`)
+        let (months, plain) = (water(place, f, Site::Fresh, phase), water(place, f, Site::Moist, phase));
+        let on = (0..6).map(|s| shares[s] * covering[s].flowers[*i] * if s < 3 { months } else { plain }).sum::<f32>();
+        let share = (lies * on).min(1.0);
         let out = share * place.shows(f.blooms, phase, cold);
-        out > 0.0 && drift(Vec2::new(x, z), *i, out) >= 0.5
+        out > 0.0 && drift(Vec2::new(x, z), *i, out) > 0.0
     })?;
     let flower = cat.flowers.iter().position(|c| std::ptr::eq(c, f))?;
     Some(Bed { place: k as u32, flower: flower as u16, site, cold: (cold * 10.0).round() as i16 })
@@ -332,6 +354,7 @@ pub fn plant_words(cat: &Catalogue, place: &Place, years: &[Leafing], s: &Stood,
         format!("Sheds its leaves, and is {now}")
     };
     about.push(match s.year {
+        Goes::Bare => "Bare the year round".to_string(),
         Goes::Kept => "Green the year round".to_string(),
         Goes::Place if place.ever_in_leaf() => "Green the year round".to_string(),
         Goes::Place => sheds(place.leafing()),
@@ -371,7 +394,7 @@ pub fn flower_words(cat: &Catalogue, place: &Place, bed: Bed, phase: f32, at: Op
         None => {}
     }
     match f.grows_in {
-        Grows::InWoods => about.push("On the woods' floor".to_string()),
+        Grows::InWoods | Grows::InShade => about.push("On the woods' floor".to_string()),
         Grows::InOpen => about.push("On the open ground".to_string()),
         Grows::Anywhere => {}
     }
@@ -570,7 +593,7 @@ mod tests {
         let cat = Catalogue::standard();
         let kind = cat.animals.iter().position(|a| a.name == "roe deer").unwrap();
         let place = cat.places.iter().position(|p| p.name == "Örnsköldsvik").unwrap();
-        let b = super::super::wilds::Beast { kind, form: cat.animals[kind].form, at: Vec2::ZERO, heading: 0.0, size: 1.0, male: true, winter: false, tint: 0.5, grazing: false, leader: None, offset: Vec2::ZERO, perched: None };
+        let b = super::super::wilds::Beast { kind, place, form: cat.animals[kind].form, at: Vec2::ZERO, heading: 0.0, size: 1.0, male: true, winter: false, tint: 0.5, grazing: false, leader: None, offset: Vec2::ZERO, perched: None };
         let seen = |b: super::super::wilds::Beast, lean: Option<bool>, year_round: bool, now: super::super::roam::Now| animal_words(cat, &cat.places[place], &Seen { b, place, lean, year_round, now }, Some("Örnsköldsvik"));
         use super::super::roam::Now;
         let buck = seen(b, Some(false), true, Now::Feeding);
@@ -597,7 +620,7 @@ mod tests {
             let fair = super::super::fair::plan(&m, &look.palette);
             let r = super::super::replay(&m, &fair);
             let mut g = crate::world::build_ground(&r);
-            super::super::lay_ground(&fair, &mut g, &r);
+            super::super::lay_ground(&fair, &mut g, &r, &look);
             g
         })
     }
@@ -622,9 +645,10 @@ mod tests {
         let beds: Vec<(Vec2, Bed)> = coal.iter().filter_map(|&p| bed_at(g, cat, p.x, p.y, may).map(|b| (p, b))).collect();
         let place = &g.conditions.places[beds.first().expect("some of Coalbrookdale's flowers are named in May").1.place as usize];
         let its: Vec<&str> = cat.flowers_of(place).iter().map(|(f, _)| f.name.as_str()).collect();
-        // (a flower's drifts cover at the most FLOWER_DRIFTS of the ground it carpets)
+        // (a flower's heads cover at the most FLOWER_DRIFTS of the ground it carpets, and its beds'
+        // leaves as much again of it as their heads leave bare)
         let share = beds.len() as f32 / coal.len() as f32;
-        assert!(share > 0.01 && share <= its.len() as f32 * FLOWER_DRIFTS, "{share} of Coalbrookdale's land named");
+        assert!(share > 0.01 && share <= its.len() as f32 * (FLOWER_DRIFTS / (FLOWER_BED_THICK * FLOWER_HEAD_FILL)).min(1.0), "{share} of Coalbrookdale's land named");
         for &(p, b) in &beds {
             let f = &cat.flowers[b.flower as usize];
             assert!(its.contains(&f.name.as_str()), "{} is not one of Coalbrookdale's flowers", f.name);

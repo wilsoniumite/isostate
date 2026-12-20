@@ -96,6 +96,9 @@ struct PatchworkParams {
     // 1 while the trees are not drawn (a map view): the canopy they would be is
     // painted near and far
     trees_hidden: f32,
+    // 1 while the ground is painted the old way, from the look file's colours of
+    // each kind of land and not from its conditions (old_ground.rs, Lexi 150)
+    old_ground: f32,
     // each year of the leaves the canopy goes by (canopy.rs Years): its tint,
     // linear, and 1 while it is in leaf, 0 while its limbs are bare
     leaves: array<vec4<f32>, 32>,
@@ -251,15 +254,17 @@ struct LandPaint {
 // (conditions.rs `image`): a texel to each of the map's cells, its first
 // number the row of its place's numbers below them, counted from one (nought
 // where the cell has none: `field_cell`), and under the map's cells a row to
-// each place, of 34 layers side by side (`field_layer`):
+// each place, of 50 layers side by side (`field_layer`):
 //   0      how far the ground is its own; where the place's waters rise over
 //          its land in a season (living.rs `Place::rises`: the Rio Negro's at
 //          Manaus), how high they stand at their highest, as drawn (newland
 //          `units`), nought where they do not; how many flowers it has (as
-//          many of 25-33 as are its); and whether the tides come (1), or it
+//          many of 25-36 as are its); and whether the tides come (1), or it
 //          is a desert, whose rivers water their floodplains the year round
 //          (-1: living.rs `DESERT`), or neither (0)
-//   1-3    the months' mean temperature, °C, four to a texel, January first
+//   1-3    the months' mean temperature, °C, four to a texel, January first,
+//          brought down to the sea (the kinds of ground say how much colder
+//          each spot is by its own height: sites.rs `SiteGrid`)
 //   4-6    their rain, mm
 //   7-9    how far each has the water to grow in, 0 to 1 (living.rs
 //          `Place::water_year`)
@@ -270,16 +275,26 @@ struct LandPaint {
 //   16-21  each one's colour at rest (`FIELD_REST`)
 //   22-24  how high its waters stand in each month, as drawn, four to a texel
 //          (`FIELD_RISES`)
-//   25-33  its flowers of the ground (living.rs `Catalogue::flowers_of`),
+//   25-36  its flowers of the ground (living.rs `Catalogue::flowers_of`),
 //          three layers to each (`FIELD_FLOWERS`), nought for each it has
 //          not: its colour and the temperature it comes into flower at; the
 //          temperature it is over by (the higher first where it flowers as
-//          the months cool, the same, nought, where it comes out as the rains
+//          the months cool, `FLOWER_ACROSS` more where it is out across the
+//          warmest weeks, the same, nought, where it comes out as the rains
 //          come: `rains_come`), and how far it carpets the rock, the dry ground
 //          and the fresh; and how far the moist, the wet and the shore, and
 //          whether it grows on the woods' floor alone (1), on the open ground
 //          alone (-1) or all over (0), drawn under the trees or in the gaps
-//          between them (`floor_tex`)
+//          between them (`floor_tex`), `FLOWER_DEEP` more where its roots are
+//          deep
+//   37-48  the covers each kind of ground is painted in near, a patch to each
+//          (`blob_colour`), two to each kind: the three most of it is, by
+//          their place in the covers' order (living.rs `Cover`), and the
+//          first one's share of the three as it grows; the second one's, and
+//          the first two's at rest (`FIELD_PICKS`)
+//   49     its bare rock's colour (`FIELD_ROCK`)
+// The covers' colours, as they grow and then at rest, are the look's, laid
+// once in a row between the map's cells and the places' rows (`cover_colour`).
 // It names no biome and no place, and has room for as many as the map has
 // cells: a new place, or a climate that changes across the land, is new
 // numbers and not new code here.
@@ -287,15 +302,74 @@ const FIELD_GREEN: i32 = 10;
 const FIELD_REST: i32 = 16;
 const FIELD_RISES: i32 = 22;
 const FIELD_FLOWERS: i32 = 25;
-const FLOWERS: i32 = 3;
-// How much of the ground a flower's drifts cover where it carpets all of it in
-// the heart of its weeks (`flower_drifts`): its drifts cover this much of the
-// ground by its share of it there, each in its own colour all through. The
-// look's, for Stella to change: more is more flowers, and as bright.
+const FLOWERS: i32 = 4;
+// What a flower's last number has added to it where its roots are deep enough
+// to keep it in flower however dry its ground (conditions.rs `DEEP`, living.rs
+// `Flower::deep`): its ground's water is then left out.
+const FLOWER_DEEP: f32 = 3.0;
+// What a flower's second temperature has added to it where it is out across
+// the warmest weeks, from the first to the second (conditions.rs `ACROSS`,
+// living.rs `Place::across`): more than twice as warm as any month is.
+const FLOWER_ACROSS: f32 = 100.0;
+const FIELD_PICKS: i32 = 37;
+const FIELD_ROCK: i32 = 49;
+// How many covers there are, and the woods' floor's and the bare rock's places
+// among them (living.rs `Cover`).
+const COVERS: i32 = 19;
+const COVER_WOODLAND: i32 = 3;
+const COVER_ROCK: i32 = 15;
+// The covers laid by where the plants stand (`laid_by`, `floor_tex`), a bit to
+// each by its number: the plants' floors (a broadleaf wood's, an evergreen
+// forest's and a conifer wood's), and the open ground's (its grasses, the
+// tundra's, the mire and the fen, the bare earths, the bare rock, and the reed
+// beds and the glassworts'). The rest,
+// the heath, the hollows' damp growth, the ice and the tides' mud, are neither
+// (conditions.rs `laid_by`).
+const COVERS_FLOOR: u32 = 56u;
+const COVERS_OPEN: u32 = 441735u;
+// How much of the ground a flower's heads cover where it carpets all of it in
+// the heart of its weeks (`flower_drifts`): its heads cover this much of the
+// ground by its share of it there, each in its own colour. The look's, for
+// Stella to change: more is more flowers, and as bright.
 const FLOWER_DRIFTS: f32 = 0.2;
+// How the flowers are drawn (`flower_drifts`, `flower_heads`), the look's too:
+// how many beds of a flower to a cell across; how many pixels apart its heads
+// are drawn, near or far, and how many to a cell at the least; how wide a head
+// is, as a share of the space between two; and how much darker and greener the
+// ground is under a bed's leaves, at the most, and in what colour.
+const FLOWER_BEDS: f32 = 4.0;
+const FLOWER_HEAD_PX: f32 = 9.0;
+const FLOWER_HEADS_LEAST: f32 = 10.0;
+const FLOWER_HEAD: f32 = 0.48;
+const FLOWER_LEAVES: f32 = 0.7;
+const FLOWER_LEAF_SHADE: vec3<f32> = vec3<f32>(0.74, 0.88, 0.64);
+// Worked out from those (and held to them by `shader_twin.rs`): how much of
+// a bed's heart its heads cover, the ground showing between them, and how
+// thick a bed is over all its ground, from its heart to its thinning edge.
+const FLOWER_HEAD_FILL: f32 = 0.471;
+const FLOWER_BED_THICK: f32 = 0.735;
+// How a flower stands up close (Considering 7 of Lexi's lists of 14 December), the
+// look's too: its heads no more than this many to a cell across, some 16 metres
+// apart, so that nearer than where they are drawn that far apart they grow with the
+// camera, as the trees do, and do not stay a few pixels wide; standing on stalks as
+// they grow, wholly once they are twice as wide on the screen as from afar, and
+// standing this much as wide as they lie, so that their stalks show; the stalks
+// this many of the spaces between two heads high, each a little more or less, this
+// wide, as a share of that space, and this much darker than the bed's leaves; and a
+// head's shadow on the ground this dark at the most.
+const FLOWER_HEADS_MOST: f32 = 128.0;
+const FLOWER_HEAD_UP: f32 = 0.7;
+const FLOWER_STALK: f32 = 0.8;
+const FLOWER_STEM: f32 = 0.08;
+const FLOWER_STEM_SHADE: f32 = 0.6;
+const FLOWER_SHADOW: f32 = 0.3;
 struct GroundField {
     // the map's cells across and down where it has conditions, nought where it
-    // has none
+    // has none; how far, in cells, each cell's conditions reach ragged into its
+    // neighbours'; and one where the land is farmed, its plough's fields and
+    // what is dug and built kept in their own classes' colours (a game's land),
+    // nought where every class of it is painted from its conditions (the
+    // showcase's lands, wild through and through)
     size: vec4<f32>,
 }
 
@@ -861,6 +935,10 @@ struct Spot {
     // 0 near, rising to 1 as the view draws so far off that trees and fields
     // are too small to see one by one
     far: f32,
+    // how far along the ground, away from the camera, a point a unit above it
+    // is seen: a flower standing up close is drawn as far from its foot
+    // (`flower_heads`)
+    lean: vec2<f32>,
     // (task A) town ground: the close the spot lies in (its parcel cut three
     // times more, world::CLOSE_LEVEL), and whether that close is open ground
     // at the town's edge and not built up (world::town_ground)
@@ -1558,28 +1636,121 @@ fn marsh_ground(sp: Spot) -> vec3<f32> {
     return mix(fen, sm, sp.salt);
 }
 
+// How far off a spot its place is read where the field's cells' sides are not
+// the land's (`field_cell`), `r` the most, by two noises of its own.
+fn ragged_off(p: vec2<f32>, r: f32) -> vec2<f32> {
+    return r * vec2<f32>(
+        0.67 * vnoise(p.x * 1.9, p.y * 1.9, 211) + 0.33 * vnoise(p.x * 6.1, p.y * 6.1, 213),
+        0.67 * vnoise(p.x * 1.9 + 9.2, p.y * 1.9 + 4.1, 217) + 0.33 * vnoise(p.x * 6.1 + 3.3, p.y * 6.1 + 7.7, 219),
+    );
+}
+
+// The row of the field's numbers of the cell a spot is in, or -1 where it has
+// none: kept in its first and third numbers, the remainder by 2048 and how many
+// times it goes in (conditions.rs `ROW_SPLIT`), each a whole number a half float
+// holds.
+fn field_row(p: vec2<f32>) -> i32 {
+    let t = textureLoad(field_tex, vec2<i32>(floor(p)), 0);
+    return i32(round(t.x)) + 2048 * i32(round(t.z)) - 1;
+}
+
 // The row of the field's numbers of the place whose conditions the cell a spot
 // is in has, or -1 across where the map has none there (conditions.rs `image`).
+// Where the field says its cells' sides are not the land's (a game's land, a
+// place to each cell: its third number, conditions.rs `Field::ragged`), the
+// spot is read a little way off, so that each cell's place reaches ragged into
+// its neighbours' and no straight side is drawn; but its own cell's where the
+// one read off has none (the sea). How far off, by two noises of the spot's
+// own (`ragged_off`), is what a click on a game's flowers reads too
+// (conditions.rs `Field::drawn_at`, held to this by shader_twin.rs).
 fn field_cell(p: vec2<f32>) -> vec2<i32> {
     if (ground_field.size.x <= 0.0 || p.x < 0.0 || p.y < 0.0 || p.x >= ground_field.size.x || p.y >= ground_field.size.y) {
         return vec2<i32>(-1, -1);
     }
-    let row = i32(round(textureLoad(field_tex, vec2<i32>(floor(p)), 0).x)) - 1;
+    var row = field_row(p);
+    let r = ground_field.size.z;
+    if (r > 0.0 && row >= 0) {
+        let q = clamp(p + ragged_off(p, r), vec2<f32>(0.0), ground_field.size.xy - vec2<f32>(0.001));
+        let there = field_row(q);
+        if (there >= 0) {
+            row = there;
+        }
+    }
     return vec2<i32>(row, row);
 }
 
-// A layer of a place's numbers in the field, by its row (`field_cell`).
-fn field_layer(c: vec2<i32>, l: i32) -> vec4<f32> {
-    return textureLoad(field_tex, vec2<i32>(l, i32(ground_field.size.y) + c.x), 0);
+// A game's land's river's floods at a spot (`h` its height as the rules read it) at a phase of the
+// year: how far they stand over the ground, and how deep they are over it; under nought where they
+// stand under it, as where no river's floods reach the spot's cell or the ground keeps no rivers'
+// levels (the showcase's lands, the old island). The river is the cell's (the field's second
+// number: conditions.rs `Field::floods`), its stage through the year its row at the foot of the
+// field (`Field::stages`), read off the year's curve; its level and its depth at its mean flow are
+// the mesh's, at each vertex the nearest river's (terrain.rs `one_chunks`). Ground lower than the
+// river's level is counted at it: under the floods while they stand over the level, and dry while
+// the river is low (newland/one_ground.rs `OneGround::flood_over`, which the kinds of ground read).
+// How deep the floods must stand over the ground for it to be under them: a tenth of a metre
+// (one_ground.rs `FLOOD_EDGE`), so that their edge lies where their depth fades through it and not
+// along the mesh's squares.
+const FLOOD_EDGE: f32 = 0.00015;
+
+fn river_flood(in: VertexOutput, p: vec2<f32>, h: f32, ph: f32) -> vec2<f32> {
+    var out = vec2<f32>(-1.0, 0.0);
+    @if(VERTEX_COLORS) {
+        let c = in.color;
+        let inside = p.x >= 0.0 && p.y >= 0.0 && p.x < ground_field.size.x && p.y < ground_field.size.y;
+        if (c.y > 0.0 && inside) {
+            let line = i32(round(textureLoad(field_tex, vec2<i32>(floor(p)), 0).y));
+            if (line > 0) {
+                let row = i32(textureDimensions(field_tex).y) - line;
+                var stage: array<f32, 12>;
+                for (var q = 0; q < 3; q++) {
+                    let s4 = textureLoad(field_tex, vec2<i32>(q, row), 0);
+                    stage[q * 4] = s4.x;
+                    stage[q * 4 + 1] = s4.y;
+                    stage[q * 4 + 2] = s4.z;
+                    stage[q * 4 + 3] = s4.w;
+                }
+                let rise = c.y * year_curve(stage, ph).x;
+                out = vec2<f32>(rise - max(h - c.x, 0.0) - FLOOD_EDGE, c.x + rise - h);
+            }
+        }
+    }
+    return out;
 }
 
-// A kind of ground of a cell (0 rock, 1 dry, 2 fresh, 3 moist, 4 wet, 5
-// shore), between its colour at rest and its green: by how green the open
-// ground is, and as far as it is a woods' floor by how green that is.
-fn kind_of_ground(c: vec2<i32>, k: i32, g_open: f32, g_woods: f32) -> vec3<f32> {
-    let green = field_layer(c, FIELD_GREEN + k);
-    let rest = field_layer(c, FIELD_REST + k);
-    return mix(rest.rgb, green.rgb, mix(g_open, g_woods, green.a));
+// A layer of a place's numbers in the field, by its row (`field_cell`): under
+// the map's cells and the covers' row.
+fn field_layer(c: vec2<i32>, l: i32) -> vec4<f32> {
+    return textureLoad(field_tex, vec2<i32>(l, i32(ground_field.size.y) + 1 + c.x), 0);
+}
+
+// A cover's colour as it grows, or at rest, the look's (`[ground_cover]`), from
+// the field's row of them under the map's cells (conditions.rs `image`); the
+// bare rock's the place's own (`FIELD_ROCK`).
+fn cover_colour(c: vec2<i32>, i: i32, at_rest: bool) -> vec3<f32> {
+    if (i == COVER_ROCK) {
+        return field_layer(c, FIELD_ROCK).rgb;
+    }
+    return textureLoad(field_tex, vec2<i32>(i + select(0, COVERS, at_rest), i32(ground_field.size.y)), 0).rgb;
+}
+
+// Each kind of ground's share of a spot (rock, dry, fresh, moist, wet, shore),
+// each laid over those before it (`laid`): fresh into dry into rock, with the
+// rock coming through in slabs; the moist hollows; the shore, and the marsh's
+// wet ground; from the kinds of ground's numbers there (`k`, sites.rs
+// `SiteGrid`), the marsh's, and two noises of the spot's own (`n`, `fine`).
+// A click on a flower reads them too (sites.rs `shares`, held to this by
+// shader_twin.rs).
+fn site_shares(k: vec4<f32>, marsh: f32, n: f32, fine: f32) -> array<f32, 6> {
+    let slabs = k.r + 0.35 * (fine - 0.5) + 0.15 * (n - 0.5);
+    var w: array<f32, 6>;
+    w[2] = 1.0;
+    w = laid(w, 1, smoothstep(0.1, 0.45, k.r + 0.2 * (n - 0.5)));
+    w = laid(w, 0, smoothstep(0.62, 0.8, slabs));
+    w = laid(w, 3, smoothstep(0.2, 0.7, k.g));
+    w = laid(w, 5, smoothstep(0.3, 0.8, k.b));
+    w = laid(w, 4, smoothstep(0.25, 0.6, marsh));
+    return w;
 }
 
 // Shares of the kinds of ground with one more of them, `k`, laid over the rest
@@ -1599,8 +1770,17 @@ fn laid(w: array<f32, 6>, k: i32, a: f32) -> array<f32, 6> {
 // through `opens` to `ends` while the year rises, coming out over its first two
 // degrees and over by the second; or, where `opens` is the higher, as they
 // cool through them while it falls, coming over its first two and gone by the
-// second, and later on the colder land (the late summer's flowers).
-fn in_flower(turn: vec2<f32>, at: f32, cold: f32, opens: f32, ends: f32) -> f32 {
+// second, and later on the colder land (the late summer's flowers); or, where
+// `ends` has `FLOWER_ACROSS` added to it, across the warmest weeks, from as
+// they warm through `opens` to as they cool through `ends` (less it), the mark
+// it is out over going from the one to the other as the year turns at its top
+// (`turn`'s third number), and later on the colder land at either end
+// (living.rs `Place::across`: the fireweed).
+fn in_flower(turn: vec4<f32>, at: f32, cold: f32, opens: f32, ends: f32) -> f32 {
+    if (ends > 0.5 * FLOWER_ACROSS) {
+        let mark = mix(ends - FLOWER_ACROSS, opens, turn.z);
+        return turn.w * smoothstep(mark, mark + 2.0, at - cold * (2.0 * turn.z - 1.0));
+    }
     if (opens > ends) {
         let t = at + cold;
         return turn.y * (1.0 - smoothstep(opens - 2.0, opens, t)) * smoothstep(ends, ends + 2.0, t);
@@ -1633,19 +1813,177 @@ fn water_on(wet: f32, watered: f32) -> f32 {
     return mix(wet, 1.0, watered);
 }
 
-// How far a place's `f`th flower covers a spot, where it is out on `area` of
-// the ground (its share of the kinds of ground there in its weeks, by
-// `FLOWER_DRIFTS`): in drifts of its own a third of a cell or so across, few
-// and small as it comes out and goes over and many and wide in the heart of its
-// weeks, each of the flower's colour all through, with a ragged edge (the
-// spot moved by the finer noises `fine` and `speck`, which keeps how much of
-// the ground the drifts cover); and the drifts' share of it as they shrink
-// below a pixel (`spots`). A wash of the flower's colour over the ground by its
-// share, as it was drawn before, mixed a violet or a pink with the grass's
-// green to a grey.
-fn flower_drifts(p: vec2<f32>, f: i32, area: f32, fine: f32, speck: f32, foot: f32) -> f32 {
-    let q = (p + 0.06 * vec2<f32>(fine, speck)) * 3.1;
-    return spots(vnoise(q.x, q.y, 191 + 20 * f), over_on(area), 0.01 + 2.0 * foot, detail(3.1, foot), area);
+// How a place's flower covers a spot (`flower_drifts`): how much its heads
+// cover; how thick its bed's leaves are under them; how bright the head over the
+// spot is, about its colour; how much its stalks cover, where it stands up close;
+// and how dark its heads' shadows are on the ground there.
+struct Bed {
+    heads: f32,
+    leaves: f32,
+    bright: f32,
+    stalks: f32,
+    shade: f32,
+}
+
+// How a place's `f`th flower covers a spot, where it is out on `area` of the
+// ground (its share of the kinds of ground there in its weeks, by
+// `FLOWER_DRIFTS`), seen from the camera as `lean` says (`Spot::lean`).
+// It grows in beds of its own, a quarter of a cell or so across (`FLOWER_BEDS`),
+// few and small as it comes out and goes over and many and wide in the heart
+// of its weeks, with a ragged edge (the spot moved by the finer noises `fine`
+// and `speck`); each bed is thick with heads in its heart and thins to none at
+// its edge, the ground showing between them (`flower_heads`), so that it reads
+// as a bed of flowers and not as a patch of ground of another colour, as the
+// drifts of the flower's colour all through did beside the toy ground's blobs
+// (Lexi 161); up close its heads grow with the camera and stand on their
+// stalks, a little narrower. Lying, as many heads cover as much of the ground
+// at every distance, and the beds' share of it as they shrink below a pixel.
+fn flower_drifts(p: vec2<f32>, f: i32, area: f32, fine: f32, speck: f32, foot: f32, lean: vec2<f32>) -> Bed {
+    let d = detail(FLOWER_BEDS, foot);
+    let a = min(area / (FLOWER_BED_THICK * FLOWER_HEAD_FILL), 1.0);
+    var near = Bed(0.0, 0.0, 1.0, 0.0, 0.0);
+    if (d > 0.0) {
+        // (the heads FLOWER_HEAD_PX apart, of two sizes, each twice the other, the
+        // larger going as the smaller come in as the camera nears, so that new heads
+        // come up among the old ones and none swims; nearer than where they are
+        // FLOWER_HEADS_MOST to a cell, those alone, growing with the camera, and
+        // standing up as they grow, wholly an octave nearer)
+        let fit = max(log2(1.0 / (FLOWER_HEAD_PX * max(foot, 1e-6))), log2(FLOWER_HEADS_LEAST));
+        let most = floor(log2(FLOWER_HEADS_MOST) + 0.5);
+        let lod = min(fit, most);
+        let up = clamp(fit - most, 0.0, 1.0);
+        let o = floor(lod);
+        let t = lod - o;
+        // (the bed's edge ragged with the finer noises, and drawn clean of them as the
+        // heads stand, so that each head is there or not by where its own foot is in
+        // the bed and is drawn whole)
+        let q = (p + (1.0 - up) * 0.06 * vec2<f32>(fine, speck)) * FLOWER_BEDS;
+        let lo = over_on(a);
+        let hi = over_on(0.5 * a);
+        // (thick where the noise is over the line of half the beds' share, and
+        // thinning from there to their edge, over the line of all of it)
+        let thick = smoothstep(lo, hi, vnoise(q.x, q.y, 191 + 20 * f));
+        // (a standing head is drawn up to a square from its foot, so a spot that far
+        // out of a bed may have one over it: the noise rises no faster than 3 a bed)
+        var reach = thick > 0.0;
+        if (up > 0.0) {
+            let c = p * FLOWER_BEDS;
+            reach = reach || vnoise(c.x, c.y, 191 + 20 * f) > lo - 3.0 * FLOWER_BEDS / exp2(o);
+        }
+        if (reach) {
+            let bed = vec3<f32>(lo, hi, 1.0 - t);
+            let big = flower_heads(p, o, 300 + 40 * f, thick * (1.0 - t), foot, lean, up, bed, 191 + 20 * f);
+            var small = vec4<f32>(0.0, 1.0, 0.0, 0.0);
+            if (t > 0.0) {
+                small = flower_heads(p, o + 1.0, 300 + 40 * f, thick * t, foot, lean, up, vec3<f32>(lo, hi, t), 191 + 20 * f);
+            }
+            near = Bed(min(big.x + small.x, 1.0), thick, select(big.y, small.y, small.x > big.x), min(big.z + small.z, 1.0), max(big.w, small.w));
+        }
+    }
+    return Bed(mix(area, near.heads, d), mix(FLOWER_BED_THICK * a, near.leaves, d), near.bright, near.stalks * d, near.shade * d);
+}
+
+// A flower's heads, 2^o of them to a cell across, each there as far as `there`
+// says (none where it is nought, all where it is one) and the same heads
+// always, each at a spot of its own in its square of the grid, of its own
+// width and brightness, and lit on its side toward the sun as a cushion of
+// petals is: how much they cover a spot (x), how bright the one over it is (y),
+// how much their stalks cover it (z) and how dark their shadows are on it (w);
+// below a pixel, their share of the ground (`FLOWER_HEAD_FILL` where all are
+// there). The grid starts again every eight cells, so that its numbers stay
+// small enough to be exact however fine it is.
+//
+// Up close, as far as `up` says, each stands on its stalk, `FLOWER_STALK` of a
+// square high and a little more or less, its head `FLOWER_HEAD_UP` as wide as
+// lying, and is drawn where the camera sees it,
+// `lean` along the ground from its foot for each of its height (no more than a
+// little over half a square, so that the three squares each way about the spot
+// reach every head, stalk and shadow over it: seen from low, the stalks are
+// drawn shorter); its stalk runs from its foot to it, and its shadow lies on the
+// ground a little way off its foot, away from the sun; of two over the spot, the
+// one nearer the camera is drawn over the other. A standing head is there as far
+// as its own foot is in its bed, by the noise `b` and the lines `bed` says (the
+// line of its edge, the line of its heart, and how much of the bed these heads
+// are), and not as far as the spot is, so that it is drawn whole or not at all.
+// Where it lies flat, it is as it was.
+fn flower_heads(p: vec2<f32>, o: f32, s: i32, there: f32, foot: f32, lean: vec2<f32>, up: f32, bed: vec3<f32>, b: i32) -> vec4<f32> {
+    let n = exp2(o);
+    let wrap = floor(p * 0.125);
+    let q = (p - 8.0 * wrap) * n;
+    let c = floor(q);
+    let seed = s + 13 * i32(o) + 7919 * i32(wrap.x) + 104729 * i32(wrap.y);
+    let px = n * foot;
+    let dt = detail(n, foot);
+    if (up <= 0.0) {
+        // (a head is never wider than half its square, so only the square the spot is
+        // in and the three on the side of it nearest the spot can reach it)
+        let toward = vec2<f32>(select(1.0, -1.0, q.x - c.x < 0.5), select(1.0, -1.0, q.y - c.y < 0.5));
+        var cover = 0.0;
+        var bright = 1.0;
+        for (var j = 0; j < 2; j++) {
+            for (var i = 0; i < 2; i++) {
+                let at = c + vec2<f32>(f32(i), f32(j)) * toward;
+                let ix = i32(at.x);
+                let iy = i32(at.y);
+                if (hash2(ix, iy, seed) < there) {
+                    let h = hash2(ix, iy, seed + 3);
+                    let r = FLOWER_HEAD * (0.7 + 0.3 * h);
+                    let mid = at + vec2<f32>(hash2(ix, iy, seed + 1), hash2(ix, iy, seed + 2));
+                    let k = 1.0 - smoothstep(r - 0.5 * px, r + 0.5 * px, length(q - mid));
+                    if (k > cover) {
+                        cover = k;
+                        bright = (0.86 + 0.28 * fract(h * 7.31)) * (1.0 + 0.2 * dot(q - mid, SUN_XZ) / r);
+                    }
+                }
+            }
+        }
+        return vec4<f32>(mix(there * FLOWER_HEAD_FILL, cover, dt), mix(1.0, bright, dt), 0.0, 0.0);
+    }
+    var lift = up * FLOWER_STALK * lean;
+    lift = lift * min(1.0, 0.55 / max(length(lift), 1e-6));
+    let fall = -0.25 * up * SUN_XZ;
+    let low = floor(q - 0.5 * lift) - vec2<f32>(1.0);
+    // (the two nearest the camera over the spot, each as how far from the camera
+    // its foot is along the view, how much its head and its stalk cover the spot,
+    // and how bright its head is there)
+    var first = vec4<f32>(1e9, 0.0, 0.0, 1.0);
+    var second = vec4<f32>(1e9, 0.0, 0.0, 1.0);
+    var shade = 0.0;
+    for (var j = 0; j < 3; j++) {
+        for (var i = 0; i < 3; i++) {
+            let at = low + vec2<f32>(f32(i), f32(j));
+            let ix = i32(at.x);
+            let iy = i32(at.y);
+            let mid = at + vec2<f32>(hash2(ix, iy, seed + 1), hash2(ix, iy, seed + 2));
+            let m = (mid / n + 8.0 * wrap) * FLOWER_BEDS;
+            let k = hash2(ix, iy, seed);
+            if (k < bed.z && k < bed.z * smoothstep(bed.x, bed.y, vnoise(m.x, m.y, b))) {
+                let h = hash2(ix, iy, seed + 3);
+                let r = FLOWER_HEAD * (0.7 + 0.3 * h) * mix(1.0, FLOWER_HEAD_UP, up);
+                let tall = 0.8 + 0.4 * fract(h * 3.7);
+                let top = mid + lift * tall;
+                let kh = 1.0 - smoothstep(r - 0.5 * px, r + 0.5 * px, length(q - top));
+                let stem = top - mid;
+                let along = clamp(dot(q - mid, stem) / max(dot(stem, stem), 1e-6), 0.0, 1.0);
+                let ks = (1.0 - smoothstep(0.5 * (FLOWER_STEM - px), 0.5 * (FLOWER_STEM + px), length(q - mid - along * stem))) * (1.0 - kh);
+                shade = max(shade, 1.0 - smoothstep(0.8 * r - px, 0.8 * r + px, length(q - mid - fall * tall)));
+                if (kh + ks > 0.0) {
+                    let one = vec4<f32>(dot(mid, lift), kh, ks, (0.86 + 0.28 * fract(h * 7.31)) * (1.0 + 0.2 * dot(q - top, SUN_XZ) / r));
+                    if (one.x < first.x) {
+                        second = first;
+                        first = one;
+                    } else if (one.x < second.x) {
+                        second = one;
+                    }
+                }
+            }
+        }
+    }
+    let behind = 1.0 - first.y - first.z;
+    let heads = first.y + behind * second.y;
+    let stalks = first.z + behind * second.z;
+    let bright = select(second.w, first.w, first.y >= behind * second.y);
+    return vec4<f32>(mix(there * FLOWER_HEAD_FILL, heads, dt), mix(1.0, bright, dt), stalks * dt, shade * max(1.0 - heads - stalks, 0.0) * dt);
 }
 
 // The year's curve through twelve months' values at a phase of the year (0
@@ -1690,9 +2028,11 @@ const SWING_TO: f32 = 1.5;
 // fall, each 0 to 1 (living.rs `rising`): on their first harmonic's rising
 // half, or its falling half, and a month either side of it, as fast as the
 // year's curve rises there, or falls, up to `RISING`; and as far as the year
-// swings at all. `slope` is the year's curve's own at `ph` (`year_curve`'s
-// second number), which the caller has worked out already.
-fn year_turn(months: array<f32, 12>, ph: f32, slope: f32) -> vec2<f32> {
+// swings at all. Then which way they are going, 1 rising and 0 falling, a half
+// where the year is level, and how far the year swings at all (living.rs
+// `heading`). `slope` is the year's curve's own at `ph` (`year_curve`'s second
+// number), which the caller has worked out already.
+fn year_turn(months: array<f32, 12>, ph: f32, slope: f32) -> vec4<f32> {
     var v = months;
     var c = 0.0;
     var s = 0.0;
@@ -1703,7 +2043,7 @@ fn year_turn(months: array<f32, 12>, ph: f32, slope: f32) -> vec2<f32> {
     }
     let since = fract(ph - atan2(s, c) / 6.2831855);
     let swung = smoothstep(SWING_FROM, SWING_TO, length(vec2<f32>(c, s)) / 6.0);
-    var turn = vec2<f32>(0.0, 0.0);
+    var turn = vec4<f32>(0.0, 0.0, smoothstep(-RISING, RISING, slope), swung);
     if (since >= 0.5 - 1.0 / 12.0 || since < 1.0 / 12.0) {
         turn.x = smoothstep(0.0, RISING, slope) * swung;
     }
@@ -1752,6 +2092,143 @@ fn snow_lying(temp: array<f32, 12>, rain: array<f32, 12>, cold: f32, ph: f32, no
     return smoothstep(1.0 + melt, -3.0 + melt, now.x - cold) * smoothstep(4.0, 24.0, fallen);
 }
 
+// ------------------------------------------------------------------ the ground in blobs
+
+// The ground its conditions say is painted as the old ground was, in blobs of clean colour (Lexi,
+// 12 December 2026, note 150: "The old ground looked better. We theorise that it looked more
+// toy-like instead of being faux-realistic. The variation in ground is good but the overall look
+// is not"; and the next day, "Both shapes and colours are off"): each blob one kind of ground of
+// those that lie there, and of its covers (the meadow, a woods' floor, the heath, the straw of a
+// dry summer) one, at one of four tones between its colour at rest and its green, with a clean
+// edge between one blob and the next; and not every kind and every cover mixed into every spot at
+// its own share, with soft blotches over it. Each is picked where a number that changes smoothly
+// over the ground (`even`) is under its share, so that the blobs are round and as much of the
+// ground is each kind and each cover as before, and as green: from far off, where the blobs are
+// smaller than a pixel or two, it is the mix it was (`detail`).
+//
+// How many blobs to a cell, near enough, each way: of the kinds of ground, of the covers, of the
+// tones and of the shades.
+const BLOB_KIND: f32 = 1.6;
+const BLOB_COVER: f32 = 1.2;
+const BLOB_TONE: f32 = 1.0;
+const BLOB_SHADE: f32 = 1.9;
+
+// A number from nought to one that changes smoothly over the ground, `f` blobs to a cell, as often
+// at each stretch of its range as at any other: the noise's own spread evened out by a curve fitted
+// to it (to within a hundredth; a share of a fifth of the ground is a fifth to within a five
+// hundredth), so that a cover with a fifth of the ground has a fifth of the blobs. It changes by
+// some 0.8 `f` over a cell, and by 1.5 `f` where it changes fastest of nine spots in ten.
+fn even(p: vec2<f32>, f: f32, s: i32) -> f32 {
+    let q = p * f;
+    let n = 0.7 * vnoise(q.x, q.y, s) + 0.3 * vnoise(q.x * 2.3 + 5.1, q.y * 2.3 + 1.7, s + 1);
+    let n2 = n * n;
+    return clamp(0.5 + n * (1.1024 + n2 * (-1.0473 + n2 * (0.4696 - 0.0102 * n2))), 0.0, 1.0);
+}
+
+// How far each kind of ground is the one a number `r` picks, against their shares `w`
+// laid end to end from nought to one: wholly the one whose stretch `r` is in, and between it and
+// the next over `fw` (a pixel's worth of `r`), so that the edge is clean.
+fn picked(w: array<f32, 6>, r: f32, fw: f32) -> array<f32, 6> {
+    var share = w;
+    var v: array<f32, 6>;
+    var upto = 0.0;
+    var below = 0.0;
+    for (var s = 0; s < 6; s++) {
+        upto += share[s];
+        let reach = select(band(r, upto, fw), 1.0, s == 5);
+        v[s] = reach - below;
+        below = reach;
+    }
+    return v;
+}
+
+// The same of a kind of ground's three covers, by their shares `s.x`, `s.y` and the rest.
+fn slots(s: vec2<f32>, r: f32, fw: f32) -> vec3<f32> {
+    let a = band(r, s.x, fw);
+    let b = band(r, s.x + s.y, fw);
+    return vec3<f32>(a, b - a, 1.0 - b);
+}
+
+// How far a cover is laid at a spot by where the plants stand there (`under`,
+// `floor_tex`: how far the spot is the woods' floor and how far the open
+// ground's, over their means): a plants' floor by the first, the open ground's
+// by the second, and the rest as they are (`COVERS_FLOOR`, `COVERS_OPEN`).
+fn laid_by(cover: i32, under: vec2<f32>) -> f32 {
+    let bit = 1u << u32(cover);
+    if ((COVERS_FLOOR & bit) != 0u) {
+        return under.x;
+    }
+    if ((COVERS_OPEN & bit) != 0u) {
+        return under.y;
+    }
+    return 1.0;
+}
+
+// A kind of ground's three covers' shares (`s`, the third the rest), each as
+// far as the spot is what it covers (`laid_by`), summing to one again: the
+// woods' floor under the trees and the open ground in the gaps between them;
+// as they are where none of the three is laid there. (Named apart from `laid`,
+// a toy island's kinds of ground laid one over another.)
+fn laid_where(s: vec2<f32>, covers: vec3<i32>, under: vec2<f32>) -> vec2<f32> {
+    let v = vec3<f32>(s.x, s.y, max(1.0 - s.x - s.y, 0.0)) * vec3<f32>(laid_by(covers.x, under), laid_by(covers.y, under), laid_by(covers.z, under));
+    let sum = v.x + v.y + v.z;
+    if (sum <= 0.0) {
+        return s;
+    }
+    return v.xy / sum;
+}
+
+// How green a blob is, as a step of four (nought, a third, two thirds, wholly), where the ground
+// is `g` green, the blob a little sooner or later than the rest by its number `r` (`fw` a pixel's
+// worth of it): half way through a season the ground is blobs of green and of straw and the two
+// tones between, and not all of it the olive between them.
+fn blob_green(g: f32, r: f32, fw: f32) -> f32 {
+    let s = clamp(g + 0.5 * (r - 0.5), 0.0, 1.0) * 3.0;
+    return (floor(s) + band(0.5, fract(s), max(1.5 * fw, 0.001))) / 3.0;
+}
+
+// The ground's colour in blobs at `p` (in cells, of the place whose row is `cell`): the kind of
+// ground picked there of the kinds' shares `w` (`picked`), and of its covers the one picked
+// (`slots`), as it grows and at rest, which may be another cover (the grass green in the rains is
+// straw out of them, an evergreen wood's dark floor its fallen leaves through a dry season); at the
+// tone it is at (`blob_green`, as green as `g` says: `g.x` the open ground's, `g.y` a woods'
+// floor's, which greens as the broadleaves leaf, and `g.zw` the same on the watered kinds); at one
+// of two shades; each cover as far as the spot is what it covers, by where the
+// plants stand (`laid_where`, `under`). `foot` is a pixel's footprint in cells.
+fn blob_colour(cell: vec2<i32>, p: vec2<f32>, w: array<f32, 6>, g: vec4<f32>, under: vec2<f32>, foot: f32) -> vec3<f32> {
+    // (each read a little way off by a slow noise, so that the blobs are lobed)
+    let q = p + 0.15 * vec2<f32>(vnoise(p.x * 0.9 + 1.9, p.y * 0.9 + 6.1, 223), vnoise(p.x * 0.9 + 7.3, p.y * 0.9 + 3.4, 225));
+    let f = vec4<f32>(BLOB_KIND, BLOB_TONE, BLOB_SHADE, BLOB_COVER);
+    let r = vec4<f32>(even(q, f.x, 231), even(q, f.y, 233), even(q, f.z, 235), even(q, f.w, 237));
+    let fw = max(1.5 * f * foot, vec4<f32>(0.0005));
+    let k = picked(w, r.x, fw.x);
+    var c = vec3<f32>(0.0);
+    for (var s = 0; s < 6; s++) {
+        if (k[s] > 0.0) {
+            let a = field_layer(cell, FIELD_PICKS + 2 * s);
+            let b = field_layer(cell, FIELD_PICKS + 2 * s + 1);
+            let covers = vec3<i32>(i32(round(a.x)), i32(round(a.y)), i32(round(a.z)));
+            let wg = slots(laid_where(vec2<f32>(a.w, b.x), covers, under), r.w, fw.w);
+            let wr = slots(laid_where(b.yz, covers, under), r.w, fw.w);
+            let gs = select(g.xy, g.zw, s >= 3);
+            var green = vec3<f32>(0.0);
+            var rest = vec3<f32>(0.0);
+            var grow = 0.0;
+            for (var j = 0; j < 3; j++) {
+                if (wg[j] > 0.0) {
+                    green += wg[j] * cover_colour(cell, covers[j], false);
+                    grow += wg[j] * select(gs.x, gs.y, covers[j] == COVER_WOODLAND);
+                }
+                if (wr[j] > 0.0) {
+                    rest += wr[j] * cover_colour(cell, covers[j], true);
+                }
+            }
+            c += k[s] * mix(rest, green, blob_green(grow, r.y, fw.y));
+        }
+    }
+    return c * (0.96 + 0.08 * band(0.5, r.z, fw.z));
+}
+
 // The ground of a cell with conditions, from them alone (conditions.rs): each
 // kind of ground where it lies (sites.rs), between its colour at rest and its
 // green by the month as cold as the spot is, over a little of the ground of its
@@ -1778,7 +2255,8 @@ fn snow_lying(temp: array<f32, 12>, rain: array<f32, 12>, cold: f32, ph: f32, no
 // April and May), or as they cool through it, as far as the year is falling
 // (the late summer's), on as much of each kind of ground as it carpets and as
 // far as that ground has the water to grow in (`year_turn`, `in_flower`,
-// `water_on`); or as the rains come (`rains_come`).
+// `water_on`), or however dry it is where its roots are deep (`FLOWER_DEEP`);
+// or as the rains come (`rains_come`).
 //
 // The snow is as deep as has fallen since the last month above freezing, and
 // lies where the month is below it: so up the hills it comes sooner and stays
@@ -1825,11 +2303,12 @@ fn conditions_ground(cell: vec2<i32>, head: vec4<f32>, lc: vec3<f32>, sp: Spot) 
     let warm = smoothstep(-2.0, 8.0, t);
     let grow = wet.x * warm;
     let snow = snow_lying(temp, rain, cold, sp.ph, now);
-    let snow_cover = clamp(1.2 * snow + 0.25 * vnoise(p.x * 4.1, p.y * 4.1, 185) - 0.12, 0.0, 1.0);
+    // (the snow's edge clean too, as the blobs' are)
+    let snow_soft = clamp(1.2 * snow + 0.25 * vnoise(p.x * 4.1, p.y * 4.1, 185) - 0.12, 0.0, 1.0);
+    let snow_cover = mix(snow_soft, band(0.5, snow_soft, max(4.0 * sp.foot, 0.0001)), detail(4.1, sp.foot));
     let n = vnoise(p.x * 2.3, p.y * 2.3, 181);
     let fine = vnoise(p.x * 9.0, p.y * 9.0, 183);
-    let speck = vnoise(p.x * 23.0, p.y * 23.0, 187);
-    let g_open = clamp(grow + 0.3 * (n - 0.5), 0.0, 1.0);
+    let g_open = clamp(grow, 0.0, 1.0);
     let leafing = smoothstep(5.0, 10.0, t + 1.5 * (n - 0.5));
     let g_woods = g_open * leafing;
     // (the moist ground, the wet and the shores of a place whose river waters its floodplain the
@@ -1839,28 +2318,37 @@ fn conditions_ground(cell: vec2<i32>, head: vec4<f32>, lc: vec3<f32>, sp: Spot) 
     let watered = max(-head.w, 0.0);
     let g_watered = mix(g_open, smoothstep(-2.0, 8.0, t + 3.0 * (n - 0.5)), watered);
     let g_watered_woods = g_watered * leafing;
-    // each kind of ground's share of the spot (rock, dry, fresh, moist, wet,
-    // shore), each laid over those before it: fresh into dry into rock, with
-    // the rock coming through in slabs; the moist hollows; the shore, and the
-    // marsh's wet ground
-    let slabs = k.r + 0.35 * (fine - 0.5) + 0.15 * (n - 0.5);
-    var w: array<f32, 6>;
-    w[2] = 1.0;
-    w = laid(w, 1, smoothstep(0.1, 0.45, k.r + 0.2 * (n - 0.5)));
-    w = laid(w, 0, smoothstep(0.62, 0.8, slabs));
-    w = laid(w, 3, smoothstep(0.2, 0.7, k.g));
-    w = laid(w, 5, smoothstep(0.3, 0.8, k.b));
-    w = laid(w, 4, smoothstep(0.25, 0.6, sp.marsh));
+    // each kind of ground's share of the spot (`site_shares`)
+    var w = site_shares(k, sp.marsh, n, fine);
     // their colours, the moist ground, the wet and the shore greening as
-    // watered
-    var col = vec3<f32>(0.0, 0.0, 0.0);
-    for (var s = 0; s < 6; s++) {
-        if (w[s] > 0.0) {
-            let watered = s >= 3;
-            col += w[s] * kind_of_ground(cell, s, select(g_open, g_watered, watered), select(g_woods, g_watered_woods, watered));
+    // watered: in blobs, each one cover of one kind at one tone
+    // (`blob_colour`), and far off, where the blobs are too small to see,
+    // mixed by their shares, only where the blobs are not wholly seen
+    // (gone by the time the kinds' blobs are some three pixels across)
+    let seen = detail(2.0 * BLOB_KIND, sp.foot);
+    var mixed = vec3<f32>(0.0, 0.0, 0.0);
+    if (seen < 1.0) {
+        for (var s = 0; s < 6; s++) {
+            if (w[s] > 0.0) {
+                let on_watered = s >= 3;
+                let gr = field_layer(cell, FIELD_GREEN + s);
+                let g = mix(select(g_open, g_watered, on_watered), select(g_woods, g_watered_woods, on_watered), gr.a);
+                mixed += w[s] * mix(field_layer(cell, FIELD_REST + s).rgb, gr.rgb, g);
+            }
         }
     }
-    // the place's flowers, each in drifts of its own of its colour all through
+    // (how far the spot is the woods' floor and how far the open ground, by where
+    // the plants stand: the showcase's real places' and a game's woods, sites.rs
+    // `SiteGrid::floors`; the mean elsewhere), read a little way off by a noise
+    // about a tree's spacing across, so that a gap between the trees is frayed
+    // and not a round spot)
+    let fray = 0.07 * vec2<f32>(vnoise(p.x * 5.0 + 2.3, p.y * 5.0 + 8.9, 241), vnoise(p.x * 5.0 + 6.7, p.y * 5.0 + 1.3, 243));
+    let under = textureSampleLevel(floor_tex, sites_sampler, (p + fray) / ground_field.size.xy, 0.0).xy;
+    var col = mixed;
+    if (seen > 0.0) {
+        col = mix(mixed, blob_colour(cell, p, w, vec4<f32>(g_open, g_woods, g_watered, g_watered_woods), under, sp.foot), seen);
+    }
+    // the place's flowers, each in beds of its own, its heads over its leaves
     // (`flower_drifts`), as many and as wide as it carpets the kinds of ground
     // here, in its weeks (`in_flower`), or as the rains come where its weeks are
     // its two temperatures the same (`rains_come`): as many as the place has
@@ -1871,8 +2359,10 @@ fn conditions_ground(cell: vec2<i32>, head: vec4<f32>, lc: vec3<f32>, sp: Spot) 
     // oaks and the buttercups between them, as many as before
     let flowers = i32(head.z);
     if (flowers > 0) {
+        // (their stalks, up close, the green of the ground's leaves, darker)
+        let stem = col * FLOWER_LEAF_SHADE * FLOWER_STEM_SHADE;
         let turn = year_turn(temp, sp.ph, now.y);
-        let floor = textureSampleLevel(floor_tex, sites_sampler, p / ground_field.size.xy, 0.0).xy;
+        let speck = vnoise(p.x * 23.0, p.y * 23.0, 187);
         for (var f = 0; f < FLOWERS; f++) {
             if (f >= flowers) {
                 break;
@@ -1881,27 +2371,35 @@ fn conditions_ground(cell: vec2<i32>, head: vec4<f32>, lc: vec3<f32>, sp: Spot) 
             let a = field_layer(cell, l);
             let b = field_layer(cell, l + 1);
             let e = field_layer(cell, l + 2);
-            let under = select(1.0, select(floor.y, floor.x, e.w > 0.0), e.w != 0.0);
+            let deep = e.w > 0.5 * FLOWER_DEEP;
+            let grows = e.w - select(0.0, FLOWER_DEEP, deep);
+            let lies = select(1.0, select(under.y, under.x, grows > 0.0), grows != 0.0);
             // (one that goes by the warmth only as far as its ground has the water to
             // grow in, the rock, the dry and the fresh ground as the months have it
             // and the moist, the wet and the shore as a desert's floodplain does:
-            // `water_on`; one that comes out as the rains come, with them)
+            // `water_on`, but where its roots are deep; one that comes out as the
+            // rains come, with them)
             var weeks: f32;
             var water = vec2<f32>(1.0, 1.0);
             if (a.w == b.x) {
                 weeks = rains_come(wet.y, warm);
             } else {
                 weeks = in_flower(turn, at, cold, a.w, b.x);
-                water = vec2<f32>(wet.x, water_on(wet.x, watered));
+                if (!deep) {
+                    water = vec2<f32>(wet.x, water_on(wet.x, watered));
+                }
             }
-            let share = min(under * ((w[0] * b.y + w[1] * b.z + w[2] * b.w) * water.x + (w[3] * e.x + w[4] * e.y + w[5] * e.z) * water.y), 1.0);
+            let share = min(lies * ((w[0] * b.y + w[1] * b.z + w[2] * b.w) * water.x + (w[3] * e.x + w[4] * e.y + w[5] * e.z) * water.y), 1.0);
             let out = share * weeks;
             if (out > 0.0) {
-                col = mix(col, a.rgb, flower_drifts(p, f, FLOWER_DRIFTS * out, fine, speck, sp.foot));
+                let fl = flower_drifts(p, f, FLOWER_DRIFTS * out, fine, speck, sp.foot, sp.lean);
+                col = mix(col, col * FLOWER_LEAF_SHADE, FLOWER_LEAVES * fl.leaves);
+                col *= 1.0 - FLOWER_SHADOW * fl.shade;
+                col = mix(col, stem, fl.stalks);
+                col = mix(col, a.rgb * fl.bright, fl.heads);
             }
         }
     }
-    col *= 1.0 + 0.08 * (n - 0.5) + 0.1 * (speck - 0.5) * detail(23.0, sp.foot);
     col = mix(lc, col, head.x);
     // the snow, a little less on the crests' bare rock, which the wind sweeps
     let swept = 1.0 - 0.4 * smoothstep(0.6, 0.9, k.r + 0.3 * (fine - 0.5));
@@ -2446,6 +2944,8 @@ fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragment
             tide_mud = field_layer(tc, FIELD_REST + 5).rgb * (1.0 + 0.06 * vnoise(p.x * 30.0, p.y * 30.0, 175));
         }
     }
+    // how far the ground here is painted from its conditions (below; the contour lines ask too)
+    var toned = 0.0;
     var col = select(
         mix(paint.seabed_shelf.rgb, paint.seabed_deep.rgb, min((depth_w - 0.12) / 0.6, 1.0)),
         mix(mix(paint.seabed_sand.rgb, 0.8 * tide_mud, tide), paint.seabed_shelf.rgb, depth_w / 0.12),
@@ -2513,6 +3013,8 @@ fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragment
             sp.enclosed = 1.0 - smoothstep(-0.1, -0.01, above);
             sp.climb = smoothstep(-0.3, 0.0, above);
             sp.far = far;
+            let ray = in.world_position.xyz - view.world_position;
+            sp.lean = ray.xz / max(-ray.y, 1e-3);
             // (task A) on town ground, the close and whether it is built up:
             // a bit for each of a parcel's eight closes, in the year's texture
             // (where a parcel of open land has what it is farmed as)
@@ -2524,10 +3026,17 @@ fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragment
                 sp.town_open = ((u32(round(yp.w * 255.0)) >> (sp.close.id & 7u)) & 1u) == 0u;
                 sp.filled = (depth_byte & 128u) != 0u;
             }
-            // (where the land has conditions, its ground worked out from them, as
-            // far as it is its own: the showcase's land of biomes and its real
-            // places' lands; conditions.rs)
-            let toned = head.x;
+            // (where the land has conditions, its ground worked out from them,
+            // as far as it is its own: the showcase's land of biomes and its
+            // real places' lands, a game's land; conditions.rs. On farmed land
+            // only what grows by itself, its woods, its heath and its pasture's
+            // grass: the plough's fields, and what is dug and built, keep their
+            // own; and none of it while the old ground is asked for, Lexi 150)
+            if (tc.x >= 0 && ground.old_ground < 0.5 && (ground_field.size.w < 0.5 || cls == WOOD || cls == HEATH || cls == PASTURE)) {
+                toned = head.x;
+            }
+            // (a wood's, under its trees, its floor as its conditions say, near
+            // and far: far off the canopy drawn from its trees is over it, below)
             var lc = vec3<f32>(0.0);
             if (toned < 1.0) {
                 lc = class_colour(cls, sp);
@@ -2566,9 +3075,15 @@ fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragment
     // faint contour lines on the open hillsides (heath and moor, rock and
     // snow), as on an engraved map; not across fields, where they would read as
     // marks on the crops. Gone before they crowd closer than a few pixels.
+    // Where the ground is painted from its conditions, heath, pasture and a wood's floor are one
+    // ground to the eye, and the lines between them, where the fields of heath and wood cross a
+    // half, are not to be seen: there the contours run over all of it, as an engraved map's run
+    // on through its woods; and nowhere over the crowns drawn where the trees have gone (Lexi 151:
+    // they stopped short in the middle of the grass, at such an unseen line, and read as a fault)
     let ci = h / 0.08;
     let cw = hf / 0.08;
-    let open_ground = select(0.0, 1.0, cls == HEATH || cls == DERELICT || terr >= 3u);
+    let class_open = select(0.0, 1.0, cls == HEATH || cls == DERELICT || terr >= 3u);
+    let open_ground = mix(class_open, 1.0, toned) * (1.0 - crowns_over.a);
     let contour = lines(ci, cw, contour_width(cw)) * smoothstep(0.45, 0.7, h) * (1.0 - smoothstep(0.12, 0.3, cw));
     col *= 1.0 - 0.15 * contour * landk * open_ground;
     // fine grain, gone before it gets smaller than a pixel
@@ -2625,33 +3140,41 @@ fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragment
     }
     // Where the place's waters rise over its land in a season (the field's layers 22 to 24:
     // living.rs `Place::rises`; the Rio Negro's and the Solimões' at Manaus, some ten metres from
-    // November to June, Lexi, 8 December 2026), the ground lower than they stand in the month is
-    // under them: painted as their water, in the colour the river's own channels are drawn in (the
-    // sea's shallows), over the ground, which it hides as it deepens to a metre or so (the black
-    // water and the white are both as dark as that), level and still. The trees stand up out of it,
-    // as the flooded forest's do.
-    if (tc.x >= 0 && sea_side < 1.0) {
-        let high = head.y;
-        if (high > 0.0 && h < high + hf) {
-            var level: array<f32, 12>;
-            for (var q = 0; q < 3; q++) {
-                let l4 = field_layer(tc, FIELD_RISES + q);
-                level[q * 4] = l4.x;
-                level[q * 4 + 1] = l4.y;
-                level[q * 4 + 2] = l4.z;
-                level[q * 4 + 3] = l4.w;
+    // November to June, Lexi, 8 December 2026), or on a game's land its river's floods in its own
+    // months (`river_flood`), the ground lower than they stand in the month is under them: painted
+    // as their water, in the colour the river's own channels are drawn in (the sea's shallows), over
+    // the ground, which it hides as it deepens to a metre or so (the black water and the white are
+    // both as dark as that), level and still. The trees stand up out of it, as the flooded forest's
+    // do; a town's streets and its works' yards are left dry, as their banks keep them.
+    if (sea_side < 1.0) {
+        // (how far over the ground they stand, as the rules read heights, and how deep)
+        var flood = vec2<f32>(-1.0, 0.0);
+        if (cls != URBAN && cls != WORKS) {
+            flood = river_flood(in, p, h, ph);
+        }
+        if (tc.x >= 0) {
+            let high = head.y;
+            if (high > 0.0 && h < high + hf) {
+                var level: array<f32, 12>;
+                for (var q = 0; q < 3; q++) {
+                    let l4 = field_layer(tc, FIELD_RISES + q);
+                    level[q * 4] = l4.x;
+                    level[q * 4 + 1] = l4.y;
+                    level[q * 4 + 2] = l4.z;
+                    level[q * 4 + 3] = l4.w;
+                }
+                // (off the year's curve through its months, as the ground's months are read)
+                flood = max(flood, vec2<f32>(year_curve(level, ph).x - h));
             }
-            // (off the year's curve through its months, as the ground's months are read)
-            let now = year_curve(level, ph).x;
-            let under = clamp((now - h) / hf + 0.5, 0.0, 1.0) * (1.0 - sea_side);
-            if (under > 0.0) {
-                let deep = smoothstep(0.0, FLOOD_METRE, now - h);
-                let water = mix(col, sea_paint.shallows.rgb, mix(surface.opacity_shallows, 1.0, deep));
-                col = mix(col, water, under);
-                // (and far off, where the trees have gone, the crowns they were over it)
-                col = mix(col, crowns_over.rgb, crowns_over.a * under);
-                pbr_input.N = normalize(mix(pbr_input.N, vec3<f32>(0.0, 1.0, 0.0), under));
-            }
+        }
+        let under = clamp(flood.x / hf + 0.5, 0.0, 1.0) * (1.0 - sea_side);
+        if (under > 0.0) {
+            let deep = smoothstep(0.0, FLOOD_METRE, flood.y);
+            let water = mix(col, sea_paint.shallows.rgb, mix(surface.opacity_shallows, 1.0, deep));
+            col = mix(col, water, under);
+            // (and far off, where the trees have gone, the crowns they were over it)
+            col = mix(col, crowns_over.rgb, crowns_over.a * under);
+            pbr_input.N = normalize(mix(pbr_input.N, vec3<f32>(0.0, 1.0, 0.0), under));
         }
     }
     // a map view, when one is chosen; without one nothing here runs

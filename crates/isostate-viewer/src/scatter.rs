@@ -12,7 +12,7 @@
 //! in the isostate-gen crate, called from here with the spot, the slot's
 //! fixed numbers and the look's palette.
 
-use bevy::math::Vec3;
+use bevy::math::{Vec2, Vec3};
 
 pub mod pits;
 pub mod towns;
@@ -20,14 +20,19 @@ pub mod towns;
 use isostate_gen::bridge::road_bridge;
 use isostate_gen::farm::{farmstead, Farmstead};
 use isostate_gen::houses::Detail;
-use isostate_gen::trees::{bush, hedge_tree, leaf_group, tree, Greenery, Species, Tree, LEAF_GROUPS};
+use isostate_gen::trees::{bush, hedge_tree, tree, Greenery, Species, Tree, LEAF_GROUPS};
 use isostate_gen::works::site::{self, Edge, Plot};
 use isostate_gen::works::{self, pit, Kind, Pit, PitKind, State};
 use isostate_gen::{Seed, Site};
 
 use crate::look::Look;
 use crate::meshkit::Builder;
+use crate::showcase::biomes::{under_at, UNDER};
+use crate::conditions::LeafYear;
+use crate::showcase::wilds::{Goes, Stood, Thicket};
+use crate::wildlife::WildLand;
 use crate::replay::{self, Replay};
+use crate::woods::{in_year, year_at, Grows, TYPICAL};
 use crate::world::{self, Ground};
 
 #[derive(Clone, Copy)]
@@ -1695,7 +1700,7 @@ pub fn make_slots(r: &Replay, g: &Ground) -> Slots {
 
 fn make_slots_inner(r: &Replay, g: &Ground) -> Slots {
     let mut slots = Slots {
-        trees: grid_slots(r, g, 7, 11, 0.9, true),
+        trees: grid_slots(r, g, TREE_SLOTS, 11, 0.9, true),
         houses: grid_slots(r, g, 7, 12, 0.7, false),
         farms: Vec::new(),
         mines: grid_slots(r, g, 2, 14, 0.7, false),
@@ -1951,6 +1956,48 @@ pub struct YearMeshes {
     pub smoke: Builder,
     /// what lies flat on the ground: farm lanes, and the yards of the works
     pub lanes: Builder,
+    /// for a game's animals on a planet's land (`build_year_wild`), where its trees stand and its
+    /// wild land (wildlife.rs)
+    pub wild: Option<(Thicket, WildLand)>,
+    /// and there, how far each spot of the year's wild land is the woods' floor and how far the
+    /// open ground, over their means, on the kinds of ground's grid (sites.rs `SiteGrid::floors`,
+    /// `lay_floors`): the woods' floor and its flowers under the trees, the open ground and its
+    /// flowers in the glades, the pastures and the heaths (terrain.wesl `conditions_ground`)
+    pub floors: Option<Vec<[f32; 2]>>,
+    /// and each of the catalogue's plants drawn there, by its place among the field's, as it is
+    /// drawn (`Clickable`), for a click to say what it is (what_here.rs)
+    pub stood: Option<Vec<(u32, Stood)>>,
+}
+
+/// A game's year's plants of the catalogue's as they are drawn (`wild`), for a click to say what
+/// each is (what_here.rs): where each stands, how tall it stands and how far round it it reaches
+/// in each band of its height, at its size (`showcase::wilds::shape`, each plant's worked out the
+/// first time it is drawn, `shapes`), which it is and the tree it stands under, and the year its
+/// leaves go by (`Goes`: of the land's years, `conditions::LeafYears::years`), each by its place
+/// among the field's (`Shape::stood`). A game's trees are drawn without their flowers (year.rs
+/// `MESHES`), so it keeps no spot's cold for them.
+#[derive(Default)]
+struct Clickable {
+    shapes: Vec<Option<crate::showcase::wilds::Shape>>,
+    stood: Vec<(u32, Stood)>,
+}
+
+impl Clickable {
+    #[allow(clippy::too_many_arguments)]
+    fn add(&mut self, place: usize, at: Vec3, which: usize, one: &isostate_gen::flora::Plant, over: Option<usize>, leaf: LeafYear, lk: &Look) {
+        if self.shapes.len() <= which {
+            self.shapes.resize(which + 1, None);
+        }
+        let shape = *self.shapes[which].get_or_insert_with(|| crate::showcase::wilds::shape(one.form, lk));
+        // (green the year round where it keeps its leaves, or is not of those that shed them)
+        let year = match leaf {
+            _ if !one.form.sheds() => Goes::Kept,
+            LeafYear::Always => Goes::Kept,
+            LeafYear::Group(k) => Goes::Own(k as u16),
+            LeafYear::Never => Goes::Bare,
+        };
+        self.stood.push((place as u32, shape.stood(at, one.size, which, over, None, year)));
+    }
 }
 
 pub fn build_year(r: &Replay, g: &Ground, slots: &Slots, cen: &[(f32, f32)], k: usize, lk: &Look, lod: &Lod) -> YearMeshes {
@@ -1962,11 +2009,19 @@ pub fn build_year(r: &Replay, g: &Ground, slots: &Slots, cen: &[(f32, f32)], k: 
 /// textures and the scenery.
 #[allow(clippy::too_many_arguments)]
 pub fn build_year_on(r: &Replay, g: &Ground, slots: &Slots, cen: &[(f32, f32)], k: usize, lk: &Look, lod: &Lod, land: &world::YearLand) -> YearMeshes {
-    world::timed("year scatter", || build_year_inner(r, g, slots, cen, k, lk, lod, land))
+    world::timed("year scatter", || build_year_inner(r, g, slots, cen, k, lk, lod, land, false))
+}
+
+/// `build_year_on`, and on a planet's land where its trees stand and its wild land, for its animals
+/// (`YearMeshes::wild`), and its woods' floor (`YearMeshes::floors`): a whole year's, not the
+/// houses' built again for the camera (year.rs).
+#[allow(clippy::too_many_arguments)]
+pub fn build_year_wild(r: &Replay, g: &Ground, slots: &Slots, cen: &[(f32, f32)], k: usize, lk: &Look, lod: &Lod, land: &world::YearLand) -> YearMeshes {
+    world::timed("year scatter", || build_year_inner(r, g, slots, cen, k, lk, lod, land, true))
 }
 
 #[allow(clippy::too_many_arguments)]
-fn build_year_inner(r: &Replay, g: &Ground, slots: &Slots, cen: &[(f32, f32)], k: usize, lk: &Look, lod: &Lod, land: &world::YearLand) -> YearMeshes {
+fn build_year_inner(r: &Replay, g: &Ground, slots: &Slots, cen: &[(f32, f32)], k: usize, lk: &Look, lod: &Lod, land: &world::YearLand, whole: bool) -> YearMeshes {
     let mut trees: [Greenery; LEAF_GROUPS] = Default::default();
     let mut houses = Builder::default();
     let mut works_b = Builder::default();
@@ -2112,16 +2167,26 @@ fn build_year_inner(r: &Replay, g: &Ground, slots: &Slots, cen: &[(f32, f32)], k
     // Trees stand in stands, taller in one and lower in the next, and the
     // conifers gather on high and poor ground, the broadleaves on the low.
     // ISOSTATE_TREES=1 counts them, and their vertices, by kind (`TreeCensus`).
+    // On a planet's land each is one of the catalogue's that grow on its ground at its place
+    // (woods.rs), its leaves by its place's year.
     let mut tally = TreeCensus::new(std::env::var_os("ISOSTATE_TREES").is_some());
-    for s in &slots.trees {
+    let mut woods = crate::woods::Woods::of(&g.conditions, crate::living::Catalogue::standard(), lk);
+    // and where each stands and how far round its lower parts reach, for the animals
+    let mut thicket = (whole && woods.is_some()).then(|| Thicket::over(Vec2::ZERO, Vec2::new(r.w as f32, r.h as f32)));
+    // and each of the catalogue's plants as it is drawn, for a click to say what it is
+    let mut clickable = (whole && woods.is_some()).then(Clickable::default);
+    // and how far each slot is the woods' floor and how far the open ground, by what stands on it,
+    // where a plant of the catalogue's does (`woods::Woods::floor_at`; `YearMeshes::floors`)
+    let mut laid: Vec<Option<[f32; 2]>> = if whole && woods.is_some() { vec![None; slots.trees.len()] } else { Vec::new() };
+    for (i, s) in slots.trees.iter().enumerate() {
         let (cls, margin) = land.at(s.place);
         if cls == world::URBAN && land.town.park.get(s.place.parcel as usize).is_some_and(|&m| m != 0) {
             // a filled square's park: trees in clumps and along its walks, none in its pond
             let (parcel, sub) = world::close_at(g, s.x, s.z);
             let clump = fields_smooth(0.5, 0.75, 0.5 + 0.5 * world::vnoise(s.x * 9.0, s.z * 9.0, 459));
             if land.town.park_at(parcel, sub) && s.u < 0.15 + 0.45 * clump && !near_plot(s.x, s.z) && world::water_dist(g, s.x, s.z) > 0.02 {
-                let p = ground(g, s.x, s.z);
-                tally.add(TreeKind::Field, &mut trees, |t| tree(&mut t[leaf_group(s.v)], &Site::level(p, 0.0), &Tree { species: Species::Broadleaf, size: 0.38 + 0.14 * s.v, tint: s.u, turn: s.yaw }, lk));
+                let (p, size) = (ground(g, s.x, s.z), 0.38 + 0.14 * s.v);
+                wild(&mut woods, &mut thicket, &mut clickable, g, s, p, Wild::Tree(size), TreeKind::Field, &mut tally, &mut trees, lk, |t| tree(t, &Site::level(p, 0.0), &Tree { species: Species::Broadleaf, size, tint: s.u, turn: s.yaw }, lk));
             }
             continue;
         }
@@ -2145,11 +2210,13 @@ fn build_year_inner(r: &Replay, g: &Ground, slots: &Slots, cen: &[(f32, f32)], k
         let (u2, u3) = ((s.v * 7.13).fract(), (s.u * 11.7).fract());
         let clump = fields_smooth(0.6, 0.78, 0.5 + 0.5 * world::vnoise(s.x * 5.1, s.z * 5.1, 451));
         let stand = 0.5 + 0.5 * world::vnoise(s.x * 2.9 + 3.1, s.z * 2.9 + 8.7, 457);
+        // a bush: the island's gorse or broom, or on a planet's land a low plant of the place's
+        let mut bush_at = |kind: TreeKind, tally: &mut TreeCensus, trees: &mut [Greenery; LEAF_GROUPS]| wild(&mut woods, &mut thicket, &mut clickable, g, s, p, Wild::Bush, kind, tally, trees, lk, |t| bush(t, &Site::level(p, 0.0), s.v, s.yaw, lk));
         let (grow, scale) = match cls {
             _ if margin => {
                 // scrub just outside a wood or a heath: bushes, and a low tree here and there
                 if u2 < 0.3 && !near_plot(s.x, s.z) {
-                    tally.add(TreeKind::ScrubBush, &mut trees, |t| bush(&mut t[0], &Site::level(p, 0.0), s.v, s.yaw, lk));
+                    lay(&mut laid, i, bush_at(TreeKind::ScrubBush, &mut tally, &mut trees));
                 }
                 (s.u < 0.1, 0.5 + 0.25 * s.v)
             }
@@ -2164,7 +2231,7 @@ fn build_year_inner(r: &Replay, g: &Ground, slots: &Slots, cen: &[(f32, f32)], k
             world::HEATH => {
                 // gorse and broom: low bushes, and the odd tree, more of them by a wood
                 if u2 < 0.16 && !near_plot(s.x, s.z) {
-                    tally.add(TreeKind::HeathBush, &mut trees, |t| bush(&mut t[0], &Site::level(p, 0.0), s.v, s.yaw, lk));
+                    lay(&mut laid, i, bush_at(TreeKind::HeathBush, &mut tally, &mut trees));
                 }
                 (s.u < 0.025 + by_wood * (0.03 + 0.3 * clump), 0.55 + 0.15 * stand + 0.25 * s.v)
             }
@@ -2188,8 +2255,22 @@ fn build_year_inner(r: &Replay, g: &Ground, slots: &Slots, cen: &[(f32, f32)], k
             _ if s.u < 0.012 => TreeKind::Field,
             _ => TreeKind::ByWood,
         };
-        tally.add(kind, &mut trees, |t| tree(&mut t[leaf_group(s.v)], &Site::level(p, 0.0), &Tree { species, size: scale, tint: s.u, turn: s.yaw }, lk));
+        let drew = wild(&mut woods, &mut thicket, &mut clickable, g, s, p, Wild::Tree(scale), kind, &mut tally, &mut trees, lk, |t| tree(t, &Site::level(p, 0.0), &Tree { species, size: scale, tint: s.u, turn: s.yaw }, lk));
+        lay(&mut laid, i, drew);
     }
+    // the woods' floor and the open ground over the year's wild land, whose ground is worked out
+    // from its conditions (its woods, its heaths and its pastures: terrain.wesl), each slot as what
+    // stands on it makes it, or as a gap
+    let floors = woods.as_mut().filter(|_| !laid.is_empty()).map(|w| {
+        let at: Vec<(Vec2, [f32; 2])> = slots
+            .trees
+            .iter()
+            .zip(&laid)
+            .filter(|(s, _)| matches!(land.at(s.place).0, world::WOOD | world::HEATH | world::PASTURE))
+            .filter_map(|(s, l)| Some((Vec2::new(s.x, s.z), l.or_else(|| w.gap_at(g, (s.x, s.z), place_coins(s)))?)))
+            .collect();
+        world::timed("year woods' floor", || crate::sites::lay_floors(&at, g.sites.w, g.sites.h, FLOOR_REACH))
+    });
 
     // (task A) the towns are handed the year's land, which says what town ground is built up
     let census = towns::houses(r, g, slots, cen, k, lk, &parishes, &near_plot_or_water, &land, &mut towns::Into { houses: &mut houses, smoke: &mut smoke, trees: &mut trees, lod });
@@ -2219,7 +2300,8 @@ fn build_year_inner(r: &Replay, g: &Ground, slots: &Slots, cen: &[(f32, f32)], k
         if (s.u * 13.37).fract() < world::above_tree_line(s.x, s.z, p.y) {
             continue;
         }
-        tally.add(TreeKind::Hedgerow, &mut trees, |t| hedge_tree(&mut t[leaf_group(s.v)], &Site::level(p, 0.0), 0.55 + 0.3 * s.v, s.u * 7.3, s.yaw, lk));
+        let size = 0.55 + 0.3 * s.v;
+        wild(&mut woods, &mut thicket, &mut clickable, g, s, p, Wild::Tree(size), TreeKind::Hedgerow, &mut tally, &mut trees, lk, |t| hedge_tree(t, &Site::level(p, 0.0), size, s.u * 7.3, s.yaw, lk));
     }
 
     // farmsteads among the fields, each with a lane to the nearest road (and for ISOSTATE_TIMING,
@@ -2247,7 +2329,7 @@ fn build_year_inner(r: &Replay, g: &Ground, slots: &Slots, cen: &[(f32, f32)], k
         // stone and slate in the hills
         let upland = r.terrain[c] >= 2;
         let site = Site::on(p, s.yaw, &height);
-        farmstead(&mut houses, &mut smoke, &mut trees[leaf_group(s.v)], &site, &Farmstead { arable: main == world::FARM, upland, detail: lod.at(s.x, s.z), seed: Seed::new(s.u, s.v) }, lk);
+        in_year(&mut trees, year_at(g, s.x, s.z, s.v), |t| farmstead(&mut houses, &mut smoke, t, &site, &Farmstead { arable: main == world::FARM, upland, detail: lod.at(s.x, s.z), seed: Seed::new(s.u, s.v) }, lk));
         let q = bevy::math::Quat::from_rotation_y(s.yaw);
         let gate = Vec3::new(s.x, 0.0, s.z) + q * Vec3::new(0.0, 0.0, -0.05);
         farms.0 += 1;
@@ -2298,7 +2380,34 @@ fn build_year_inner(r: &Replay, g: &Ground, slots: &Slots, cen: &[(f32, f32)], k
     }
 
     tally.report(r.y0 + k as i32, &trees);
-    YearMeshes { trees, houses, works: works_b, smoke, lanes }
+    // the year's wild land, for the animals: its woods and its heaths, off the works' yards, the
+    // churchyards and the railway, and away from the rivers (wildlife.rs)
+    let wild = thicket.map(|t| {
+        let open = |x: f32, z: f32| matches!(land.at(world::place_at(g, x, z)).0, world::WOOD | world::HEATH) && !near_plot(x, z) && world::water_dist(g, x, z) > crate::wildlife::RIVER;
+        (t, world::timed("year wild land", || WildLand::of(r.w, r.h, &open)))
+    });
+    YearMeshes { trees, houses, works: works_b, smoke, lanes, wild, floors, stood: clickable.map(|c| c.stood) }
+}
+
+/// How many slots for trees a cell has along each side (`Slots::trees`).
+const TREE_SLOTS: usize = 7;
+
+/// How far from a spot of a game's wild land the slot nearest it is looked for, for its woods'
+/// floor (`YearMeshes::floors`), in cells: half as far again as from one slot to the next, as on
+/// the showcase's real places (showcase/wilds.rs `FLOOR_REACH`).
+const FLOOR_REACH: f32 = 1.5 / TREE_SLOTS as f32;
+
+/// What a slot of the trees' says of the woods' floor, kept where a plant of the catalogue's was
+/// drawn on it (`wild`): a tree's over the bush under it.
+fn lay(laid: &mut [Option<[f32; 2]>], i: usize, drew: Option<[f32; 2]>) {
+    if let (Some(d), Some(l)) = (drew, laid.get_mut(i)) {
+        *l = Some(d);
+    }
+}
+
+/// The slot's own numbers for which place along a cell's ragged edge it is of (`woods::Woods::place_at`).
+fn place_coins(s: &Slot) -> (f32, f32) {
+    ((s.v * 3.17).fract(), (s.u * 5.31).fract())
 }
 
 /// The kinds of tree and bush the land puts out, for counting them
@@ -2325,19 +2434,113 @@ enum TreeKind {
 
 const TREE_KINDS: [&str; 9] = ["wood", "wood conifer", "field", "by a wood", "heath", "scrub", "scrub bush", "heath bush", "hedgerow"];
 
+/// What stands on a slot of the land that grows by itself (`wild`): a tree, at a size of the
+/// island's (scatter's own: 1 the woods' middling tree, `woods::TYPICAL`), or a bush.
+#[derive(Clone, Copy)]
+enum Wild {
+    Tree(f32),
+    Bush,
+}
+
+/// A tree or a bush on a slot at `p`: on a planet's land one of the catalogue's plants that grows
+/// on the slot's ground at its place (woods.rs), each as often as it grows there, a tree as much
+/// larger or smaller than its own middle size as the island's at the slot would be, by its place's
+/// year of the leaves; nothing where the place grows nothing of the kind on that ground; and the
+/// island's own (`island`, by the island's years or its place's) where the catalogue has nothing
+/// for the place, and on the island of old. The slot's own numbers say which place along a cell's
+/// ragged edge, which plant and how large. Under a wood's tree (`TreeKind::Wood`,
+/// `TreeKind::WoodConifer`) stands a plant of the woods' floor where its place grows one there
+/// (`woods::Woods::under`), beside its trunk as on the showcase's real places
+/// (`showcase::biomes::under_at`), by the slot's own numbers too. Where the catalogue has plants
+/// for the place, how far the slot is the woods' floor and how far the open ground, by what stands
+/// on it (`woods::Woods::floor_at`: nothing, where the place grows nothing of the kind there).
+#[allow(clippy::too_many_arguments)]
+fn wild(woods: &mut Option<crate::woods::Woods>, thicket: &mut Option<Thicket>, clickable: &mut Option<Clickable>, g: &Ground, s: &Slot, p: Vec3, what: Wild, kind: TreeKind, tally: &mut TreeCensus, trees: &mut [Greenery; LEAF_GROUPS], lk: &Look, island: impl FnOnce(&mut Greenery)) -> Option<[f32; 2]> {
+    // (how many corners the year's trees had before it, for where it stands: below)
+    let before = thicket.as_ref().map(|_| trees.each_ref().map(|t| t.parts().map(|b| b.pos.len())));
+    // (more of the slot's own numbers, for what stands under a wood's tree)
+    let coin = |k: u32| crate::fields::hash_at(s.x, s.z, k);
+    let (grows, under, laid) = woods.as_mut().map_or((Grows::Island, None, None), |w| {
+        let Some(place) = w.place_at(s.x, s.z, place_coins(s)) else { return (Grows::Island, None, None) };
+        let Some((site, sea)) = w.spot(g, s.x, s.z, place) else { return (Grows::Island, None, None) };
+        let grows = match what {
+            Wild::Tree(_) => w.tree(|a, b| crate::woods::of_a_piece(g, a, b), place, site, sea, (s.x, s.z), (s.u * 11.7).fract()),
+            Wild::Bush => w.bush(place, site, sea, (s.u * 17.3).fract()),
+        };
+        let under = match grows {
+            Grows::Plant { plant, place } if matches!(kind, TreeKind::Wood | TreeKind::WoodConifer) => w.under(place, site, sea, plant, |u| coin((UNDER + u as i32) as u32)),
+            _ => None,
+        };
+        let laid = match grows {
+            Grows::Plant { plant, place } => Some(w.floor_at(place, site, sea, Some(plant))),
+            Grows::Bare => Some(w.floor_at(place, site, sea, None)),
+            Grows::Island => None,
+        };
+        (grows, under, laid)
+    });
+    match (grows, woods.as_ref()) {
+        (Grows::Plant { plant: which, place }, Some(w)) => {
+            let (scale, coin_size) = match what {
+                Wild::Tree(scale) => (scale, (s.v * 3.7).fract()),
+                Wild::Bush => (TYPICAL, s.v),
+            };
+            // (in its own year: `Woods::year_of`, in leaf the year round where its row keeps its
+            // leaves by the slot's sixth number, else its place's trees' year by its eighth; the
+            // plant under it by its seventh and ninth; each kept as it is drawn, for a click,
+            // `Clickable`)
+            let mut put = |at: Vec3, which: usize, one: isostate_gen::flora::Plant, keep: f32, year: f32, over: Option<usize>| {
+                let leaf = w.year_of(which, keep, place, year);
+                if let Some(c) = clickable.as_mut() {
+                    c.add(place, at, which, &one, over, leaf, lk);
+                }
+                tally.add_form(kind, one.form, trees, |t| in_year(t, leaf, |t| w.draw(t, at, which, &one, lk)))
+            };
+            put(p, which, w.drawn(which, coin_size, scale, s.u, s.yaw), coin(6), coin(8), None);
+            // the woods' second layer, beside the trunk, at its own size, turned any way round
+            if let Some(u) = under {
+                let at = under_at(Vec2::new(p.x, p.z), coin(1), coin(2));
+                put(ground(g, at.x, at.y), u, w.drawn(u, coin(3), TYPICAL, coin(4), coin(5) * std::f32::consts::TAU), coin(7), coin(9), Some(which));
+            }
+        }
+        (Grows::Bare, _) => {}
+        // (the island's bushes are green the year round, and go with the first group's evergreens)
+        _ if matches!(what, Wild::Bush) => tally.add(kind, trees, |t| island(&mut t[0])),
+        _ => tally.add(kind, trees, |t| in_year(t, year_at(g, s.x, s.z, s.v), island)),
+    }
+    // where it stands and how far round its parts reach that are below an animal's back, from the
+    // corners it was drawn with (`wilds::reach_of`), for a game's animals to keep out of
+    if let (Some(th), Some(before)) = (thicket.as_mut(), before) {
+        let corners = trees.iter().zip(before).flat_map(|(t, n)| t.parts().into_iter().zip(n).flat_map(|(b, n)| &b.pos[n..])).map(|&q| Vec3::from(q) - p);
+        th.add(bevy::math::Vec2::new(p.x, p.z), crate::showcase::wilds::reach_of(corners));
+    }
+    laid
+}
+
 /// With ISOSTATE_TREES set, the year's trees and bushes counted by kind, with
 /// the vertices each kind adds (all three of a tree's buffers: its trunk, its
-/// crown and its bare limbs), printed as each year's scenery is built. Off,
-/// it counts nothing.
+/// crown and its bare limbs), and on a planet's land the catalogue's by form,
+/// printed as each year's scenery is built. Off, it counts nothing.
 struct TreeCensus {
     on: bool,
     count: [usize; 9],
     verts: [usize; 9],
+    forms: std::collections::BTreeMap<&'static str, (usize, usize)>,
 }
 
 impl TreeCensus {
     fn new(on: bool) -> TreeCensus {
-        TreeCensus { on, count: [0; 9], verts: [0; 9] }
+        TreeCensus { on, count: [0; 9], verts: [0; 9], forms: Default::default() }
+    }
+
+    /// Put out one of the catalogue's plants as a tree or bush of a kind, and count it by its form too.
+    fn add_form(&mut self, kind: TreeKind, form: isostate_gen::flora::Form, trees: &mut [Greenery; LEAF_GROUPS], put: impl FnOnce(&mut [Greenery; LEAF_GROUPS])) {
+        let before = self.verts[kind as usize];
+        self.add(kind, trees, put);
+        if self.on {
+            let f = self.forms.entry(form.name()).or_default();
+            f.0 += 1;
+            f.1 += self.verts[kind as usize] - before;
+        }
     }
 
     fn total(trees: &[Greenery; LEAF_GROUPS]) -> usize {
@@ -2364,6 +2567,12 @@ impl TreeCensus {
         let rest = all - self.verts.iter().sum::<usize>();
         let kinds: Vec<String> = (0..9).map(|k| format!("{} {} ({} vertices)", TREE_KINDS[k], self.count[k], self.verts[k])).collect();
         eprintln!("trees {year}: {all} vertices, {bare} of them bare limbs; {}; gardens, churchyards and farmsteads {rest} vertices", kinds.join(", "));
+        if !self.forms.is_empty() {
+            let mut forms: Vec<_> = self.forms.iter().collect();
+            forms.sort_by_key(|f| std::cmp::Reverse(f.1 .1));
+            let forms: Vec<String> = forms.iter().map(|(f, (n, v))| format!("{f} {n} ({v})")).collect();
+            eprintln!("trees {year} by the catalogue's forms: {}", forms.join(", "));
+        }
     }
 }
 

@@ -88,7 +88,10 @@ pub fn terrain_chunks(g: &Ground) -> Vec<Mesh> {
 
 /// The one ground's mesh in chunks of 8 by 8 cells, as `terrain_chunks` makes the regular one's
 /// (`newland::one_ground`): its own vertices and triangles, its normals from its triangles, and the
-/// valley floor and marsh read at each vertex from the grid.
+/// valley floor and marsh read at each vertex from the grid. On a game's land whose rivers keep
+/// their seasons (`conditions::Field::stages`), each vertex's colour is the nearest river's level
+/// and its depth at its mean flow, as the rules read heights (`newland::ruled`), for its floods
+/// (terrain.wesl `river_flood`).
 fn one_chunks(g: &Ground, one: &crate::newland::one_ground::OneGround) -> Vec<Mesh> {
     let normals = one.normals();
     let marsh = |x: f32, z: f32| g.laid.as_ref().map_or(0.0, |l| crate::world::grid_at(&l.marsh, g.gw, g.gh, x, z));
@@ -120,6 +123,14 @@ fn one_chunks(g: &Ground, one: &crate::newland::one_ground::OneGround) -> Vec<Me
             m.insert_attribute(Mesh::ATTRIBUTE_NORMAL, nrm);
             m.insert_attribute(Mesh::ATTRIBUTE_UV_0, uv);
             m.insert_attribute(Mesh::ATTRIBUTE_UV_1, water);
+            if !g.conditions.stages.is_empty() {
+                let ruled = crate::newland::ruled;
+                let floods: Vec<[f32; 4]> = used.iter().map(|&v| {
+                    let (level, depth) = (one.level[v as usize], one.depth[v as usize]);
+                    [ruled(level), ruled(level + depth) - ruled(level), 0.0, 1.0]
+                }).collect();
+                m.insert_attribute(Mesh::ATTRIBUTE_COLOR, floods);
+            }
             m.insert_indices(Indices::U32(idx));
             out.push(m);
         }
@@ -365,6 +376,9 @@ pub struct PatchworkParams {
     /// 1 while the trees are not drawn (a map view, `--ground-debug`): the ground then paints the
     /// canopy they would be near and far (canopy.rs)
     pub trees_hidden: f32,
+    /// 1 while the ground is painted the old way, from the look file's colours of each kind of land
+    /// and not from its conditions, to set beside the new (old_ground.rs; Lexi 150)
+    pub old_ground: f32,
     /// each year of the leaves the canopy goes by (`canopy::Years`): its tint, linear, and 1 while
     /// it is in leaf (`canopy::leaves_now`)
     pub leaves: [Vec4; crate::canopy::SLOTS],
@@ -571,7 +585,7 @@ fn one_water(one: &crate::newland::one_ground::OneGround) -> Mesh {
 }
 
 pub fn patchwork_params(r: &Replay, g: &Ground, season: f32, debug: bool) -> PatchworkParams {
-    PatchworkParams { season, width: r.w as f32, height: r.h as f32, debug: debug as u32, year: r.y0 as f32, overlay: 0.0, overlay_soft: 0.06, overlay_lines: 0.0, block_i0: g.land.bi0, block_j0: g.land.bj0, town_kept: r.kept() as u8 as f32, soft_shore: g.laid.is_some() as u8 as f32, overlay_built: 0.0, sea_shore: smooth_shore(g), squares: Vec4::new(g.squares.lo.x, g.squares.lo.y, g.squares.hi.x, g.squares.hi.y), square_side: g.squares.side, relief: if g.laid.is_some() { crate::newland::relief() } else { 1.0 }, trees_hidden: 0.0, leaves: [Vec4::ZERO; crate::canopy::SLOTS], overlay_tint: 1.0, base: 0.0, contours: 0.0, swipe: -1.0 }
+    PatchworkParams { season, width: r.w as f32, height: r.h as f32, debug: debug as u32, year: r.y0 as f32, overlay: 0.0, overlay_soft: 0.06, overlay_lines: 0.0, block_i0: g.land.bi0, block_j0: g.land.bj0, town_kept: r.kept() as u8 as f32, soft_shore: g.laid.is_some() as u8 as f32, overlay_built: 0.0, sea_shore: smooth_shore(g), squares: Vec4::new(g.squares.lo.x, g.squares.lo.y, g.squares.hi.x, g.squares.hi.y), square_side: g.squares.side, relief: if g.laid.is_some() { crate::newland::relief() } else { 1.0 }, trees_hidden: 0.0, old_ground: 0.0, leaves: [Vec4::ZERO; crate::canopy::SLOTS], overlay_tint: 1.0, base: 0.0, contours: 0.0, swipe: -1.0 }
 }
 
 /// 1 where the sea's shore is drawn smooth (`newland::shore`): on the new land, unless
@@ -611,12 +625,16 @@ pub fn sites_image(grid: &crate::sites::SiteGrid) -> Image {
 
 /// How far each spot of the real places' lands is the woods' floor and how far the open ground's
 /// grass, over their means, as the ground's shader reads them (`sites::SiteGrid::floors`), read
-/// between texels; one texel of each at its mean where they are not worked out.
-pub fn floors_image(grid: &crate::sites::SiteGrid) -> Image {
-    if grid.floors.is_empty() {
-        halves(1, 1, &[1.0; 2], TextureFormat::Rg16Float)
-    } else {
+/// between texels; one texel of each at its mean where they are not worked out. On a planet's land
+/// (`by_year`), whose are laid by each year's trees (`scatter::YearMeshes::floors`, written in by
+/// year.rs `rebuild_year`), as many texels as the kinds of ground's, each at the mean until then.
+pub fn floors_image(grid: &crate::sites::SiteGrid, by_year: bool) -> Image {
+    if !grid.floors.is_empty() {
         halves(grid.w, grid.h, grid.floors.as_flattened(), TextureFormat::Rg16Float)
+    } else if by_year && !grid.texels.is_empty() {
+        halves(grid.w, grid.h, &vec![1.0; 2 * grid.w * grid.h], TextureFormat::Rg16Float)
+    } else {
+        halves(1, 1, &[1.0; 2], TextureFormat::Rg16Float)
     }
 }
 

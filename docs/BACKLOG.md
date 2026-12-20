@@ -16,6 +16,7 @@ The help card in the game (H, Backlog) reads three parts of this page, so their 
 | One planet screen, the globe that works | Front door | `start-globe` | built, for the gate: On the globe opens again (a computed state's same-value change swept the globe away) and is on the menu and the new game's card; the planet settings screen is gone, the globe has a flat map, the planet's number, its settings and Make planet, and the region card has the starts and Start here, which begins the game. Half settled is the page's default once `big-region` lists it first |
 | Prices that ration | Economy | `prices-ration` | parked: waits for the land's season and the reckoning ([market.md](designs/market.md), "What it needs first") |
 | Lexi's rounds 166 to 171 | Front door | `lexi-in` | built, for the gate: `contrib/lexi` taken in; the plates move while a planet is made, inside the globe (front-door.md, 2); the showcase names a plant, an animal or a flower clicked. Kept planets and globes are made again once (the globe's code changed) |
+| The living land, Lexi's rounds 72 to 170 | World | `biota` | built, waits for Stella's yes on pictures: `contrib/lexperimental` taken in over `lexi-in`; trees, flowers and animals from the catalogue by each place's months and its lineages, the ground painted from its conditions (O held paints it as before), a click names a living thing. Not to land without her yes; the region's file goes to format 5 and a save's layout to 26 |
 | The goods window for 300 goods | Interface | `goods-window` | built, for the gate: a good's row opens its card alone; any number with a history draws it in its tooltip (`spark.rs`); the goods list finds a good by search, by an index of its sections and by its step of making (By chain), and a card links what a good is made from and goes into; the map's Back and Next for a good became a Find button; every good known keeps its row, greyed when not made, so the list holds still while the clock runs (a script's `rows` step measures it). Stella's notes of 20 December on the goods were not in Notes; they are quoted in the devlog |
 
 ## The order of work
@@ -100,7 +101,7 @@ Taken up when somebody is in the same files, or between large pieces. A fault is
 
 ## Waiting on Stella
 
-- **Lexi's looks:** which of the tries on `contrib/lexperimental` to take (stands of trees, fewer animals, flowers in beds), on pictures.
+- **Lexi's looks:** all of `contrib/lexperimental` is built on `biota` and shown beside main in five sheets (a wood, a coast, a town's edge, a cold north, a dry south, the card): yes or no on the pictures, and on the ground painted from its conditions, which O held paints as before.
 - **Defender and the builds:** a Windows Defender exclusion for the build folders would speed every build. Only she can set it.
 
 ## Notes

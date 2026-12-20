@@ -242,6 +242,10 @@ pub struct Materials {
     pub evergreen: Handle<crate::tree_fade::TreeMaterial>,
     pub leaves: Handle<crate::tree_fade::TreeMaterial>,
     pub bare: Handle<crate::tree_fade::TreeMaterial>,
+    /// on a planet's land, each group of the broadleaves' year of the leaves and its leaves'
+    /// material (conditions.rs `LeafYears`); none on the island of old, whose groups go by the
+    /// island's year
+    pub own: Vec<(crate::living::Leafing, Handle<crate::tree_fade::TreeMaterial>)>,
 }
 
 /// At the start: a handle for each of a year's meshes, holding a stand-in
@@ -279,8 +283,14 @@ pub fn spawn(commands: &mut Commands, handles: &[Handle<Mesh>], table: &[YearMes
         let (h, group) = (handles[i].clone(), parts[i].group);
         let e = match table[parts[i].row].drawn {
             Drawn::Evergreen => commands.spawn((Mesh3d(h), MeshMaterial3d(mats.evergreen.clone()), Evergreen, Whole)),
-            Drawn::Leaves => commands.spawn((Mesh3d(h), MeshMaterial3d(mats.leaves.clone()), Leaves(group), Whole)),
-            Drawn::Bare => commands.spawn((Mesh3d(h), MeshMaterial3d(mats.bare.clone()), BareLimbs(group), Visibility::Hidden, Whole)),
+            Drawn::Leaves => match mats.own.get(group) {
+                Some((year, m)) => commands.spawn((Mesh3d(h), MeshMaterial3d(m.clone()), Leaves(group), crate::OwnYear(*year), Whole)),
+                None => commands.spawn((Mesh3d(h), MeshMaterial3d(mats.leaves.clone()), Leaves(group), Whole)),
+            },
+            Drawn::Bare => match mats.own.get(group) {
+                Some((year, _)) => commands.spawn((Mesh3d(h), MeshMaterial3d(mats.bare.clone()), BareLimbs(group), crate::OwnYear(*year), Visibility::Hidden, Whole)),
+                None => commands.spawn((Mesh3d(h), MeshMaterial3d(mats.bare.clone()), BareLimbs(group), Visibility::Hidden, Whole)),
+            },
             Drawn::Built => commands.spawn((Mesh3d(h), MeshMaterial3d(mats.built.clone()), Whole)),
             Drawn::Smoke => commands.spawn((Mesh3d(h), MeshMaterial3d(mats.smoke.clone()), NotShadowCaster, Whole)),
             Drawn::Flat => commands.spawn((Mesh3d(h), MeshMaterial3d(mats.flat.clone()), NotShadowCaster, Whole)),
@@ -644,6 +654,9 @@ pub struct Scenery {
     /// mesh in its pieces, both in the order of the list; `meshes` is then empty
     sums: Vec<u64>,
     pieces: Vec<Vec<meshkit::Builder>>,
+    /// a game's animals on a planet's land, set down on the year's wild land (wildlife.rs), for a
+    /// whole year's build alone
+    animals: Option<crate::wildlife::YearAnimals>,
     /// the year's trees summed into the canopy they are far off (`tree_canopy`); and the canopy's
     /// texture with the showcase's own trees summed in, and those it was made with: each made by
     /// `with_canopy`, for a year that goes on screen whole, and none for one built again for the
@@ -651,6 +664,12 @@ pub struct Scenery {
     canopy: crate::canopy::Canopy,
     canopy_bytes: Vec<u8>,
     canopy_wild: Option<std::sync::Arc<crate::canopy::Canopy>>,
+    /// on a planet's land, a whole year's woods' floor (`scatter::YearMeshes::floors`), as the
+    /// ground's texture of it takes it (`terrain::floors_image`); empty for any other
+    floors: Vec<u8>,
+    /// and there its living things as they are drawn, for a click to say what each is
+    /// (what_here.rs); none for any other
+    living: Option<crate::what_here::Year>,
 }
 
 impl Scenery {
@@ -732,9 +751,10 @@ impl Shown {
     }
 }
 
-/// Build a year's scenery: the meshes `table` lists (the game's is `MESHES`).
+/// Build a year's scenery: the meshes `table` lists (the game's is `MESHES`), and with `whole`,
+/// for a whole year, its animals (wildlife.rs) and its trees' canopy (canopy.rs).
 #[allow(clippy::too_many_arguments)]
-pub(crate) fn build_scenery(table: &[YearMesh], r: &Replay, g: &Ground, slots: &scatter::Slots, cen: &[(f32, f32)], k: usize, lk: &Look, lod: scatter::Lod) -> Scenery {
+pub(crate) fn build_scenery(table: &[YearMesh], r: &Replay, g: &Ground, slots: &scatter::Slots, cen: &[(f32, f32)], k: usize, lk: &Look, lod: scatter::Lod, whole: bool) -> Scenery {
     let t0 = std::time::Instant::now();
     // the ways of the roads first drawn this year, found side by side and kept, so that all that
     // follows a road, here and on the main thread, reads them (`road_course::Courses::find_year`)
@@ -742,7 +762,11 @@ pub(crate) fn build_scenery(table: &[YearMesh], r: &Replay, g: &Ground, slots: &
     // (task C, the land) one reckoning of the year's land for the ground's textures and the scenery
     let land = world::timed("year land", || world::year_land(r, g, k));
     let cells = terrain::year_parcels(r, g, k, &land);
-    let mut ym = scatter::build_year_on(r, g, slots, cen, k, lk, &lod, &land);
+    let mut ym = if whole { scatter::build_year_wild(r, g, slots, cen, k, lk, &lod, &land) } else { scatter::build_year_on(r, g, slots, cen, k, lk, &lod, &land) };
+    let animals = ym.wild.take().map(|(thicket, wild)| world::timed("year animals", || crate::wildlife::set_down(&g.conditions, crate::living::Catalogue::standard(), g, wild, thicket)));
+    let grid = ym.floors.take();
+    let floors = grid.as_ref().map_or(Vec::new(), |f| crate::sites::half_bytes(f.iter().flatten().copied()));
+    let stood = ym.stood.take();
     let t1 = t0.elapsed().as_secs_f32();
     let mut nets = network::year_nets(r, g, cen, k, lk);
     let rails = trains::rail_paths(r, g, cen, k);
@@ -768,7 +792,12 @@ pub(crate) fn build_scenery(table: &[YearMesh], r: &Replay, g: &Ground, slots: &
     // (a scripted run that checks what is on screen: each mesh's fingerprint, taken here,
     // off the main thread, and kept as the record of what the renderer was handed)
     let prints = PRINT_YEAR_MESHES.load(std::sync::atomic::Ordering::Relaxed).then(|| meshes.iter().map(print_of).collect());
-    Scenery { k, lod, cells, field: land.field, meshes, rails, rounds, prints, sums: Vec::new(), pieces: Vec::new(), canopy: Default::default(), canopy_bytes: Vec::new(), canopy_wild: None }
+    // (a planet's year's living things, for a click: what_here.rs)
+    let (field, living) = match stood {
+        Some(stood) => (land.field.clone(), Some(world::timed("year living", || crate::what_here::Year::of(g, stood, grid.unwrap_or_default(), land)))),
+        None => (land.field, None),
+    };
+    Scenery { k, lod, cells, field, meshes, rails, rounds, prints, sums: Vec::new(), pieces: Vec::new(), animals, canopy: Default::default(), canopy_bytes: Vec::new(), canopy_wild: None, floors, living }
 }
 
 /// A year's trees summed into the canopy they are far off (canopy.rs): each group's evergreens,
@@ -880,7 +909,7 @@ pub fn rebuild_year(
         if for_camera {
             // the rest of what was built is not wanted. It is 300 MB of trees and more, and
             // letting go of it here cost the frame 10 ms: it is let go of off the main thread
-            let rest = (rest, sc.cells, sc.field, sc.rails, sc.rounds, sc.canopy, sc.canopy_bytes);
+            let rest = (rest, sc.cells, sc.field, sc.rails, sc.rounds, sc.canopy, sc.canopy_bytes, sc.floors, sc.living);
             AsyncComputeTaskPool::get().spawn(async move { drop(rest) }).detach();
         } else {
             // (what is not sent, being the same as on screen, is let go of off the main thread too)
@@ -894,6 +923,13 @@ pub fn rebuild_year(
             if let Some(mut img) = images.get_mut(&handles.year_field) {
                 img.data = Some(sc.field);
             }
+            // and on a planet's land its woods' floor, under the year's trees (bound anew with the
+            // canopy's texture, below: `canopy::Kept::write`)
+            if !sc.floors.is_empty() {
+                if let Some(mut img) = images.get_mut(&handles.year_floors) {
+                    img.data = Some(sc.floors);
+                }
+            }
             // and so does the canopy it paints far off, where the trees have gone (canopy.rs); if
             // the showcase has grown trees of its own since the year was begun, it is made again
             // with them (`canopy::compose`)
@@ -905,6 +941,18 @@ pub fn rebuild_year(
             canopies.year = Some(sc.canopy);
             // the carts go out on the year's roads as the roads go on screen (`carts::place`)
             carts.hand(sc.k, sc.rounds);
+            // and the year's animals on its wild land (wildlife.rs `arrive`)
+            if let Some(animals) = sc.animals {
+                commands.insert_resource(crate::wildlife::Arriving(animals));
+            }
+            // and its living things, for a click to say what each is (what_here.rs), the last
+            // year's let go of off the main thread: a hundred thousand plants and more
+            let living = sc.living;
+            commands.queue(move |world: &mut World| {
+                let mut on = world.get_resource_or_insert_with(crate::what_here::Living::default);
+                let gone = std::mem::replace(&mut on.0, living);
+                AsyncComputeTaskPool::get().spawn(async move { drop(gone) }).detach();
+            });
             // trains: one for every eight units of line, up to three, spread along it. While
             // the lines are as they were the trains run on from where they are: a new year
             // does not send every train back to where it started, nor does a year built
@@ -970,14 +1018,13 @@ pub fn rebuild_year(
     if tl.built != Some(k) && builds.task.is_none() && hand.year() != Some(k) && data.arriving.is_none() && !playing {
         let (r, g, slots, cen, lk) = (data.r.clone(), data.g.clone(), data.slots.clone(), data.cen.clone(), look.0.clone());
         let pieces = hand.in_pieces();
+        // (a year on screen whole already is built again for the camera's houses alone: its
+        // animals and its trees' canopy stay as they are)
+        let whole = shown.whole != Some((k, shown.run));
         let wild = canopies.wild.clone();
-        // (one built again for the camera alone, as it will be found to be when it is done, has the
-        // trees on screen, and keeps their canopy: no build of a year is begun while another is
-        // on its way, and an edit taken back lets go of the build)
-        let for_camera = shown.whole == Some((k, shown.run));
         let task = AsyncComputeTaskPool::get().spawn(async move {
-            let sc = build_scenery(MESHES, &r, &g, &slots, &cen, k, &lk, lod);
-            if for_camera { sc } else { sc.with_canopy(MESHES, &g, wild) }.cut_up(MESHES, pieces)
+            let sc = build_scenery(MESHES, &r, &g, &slots, &cen, k, &lk, lod, whole);
+            (if whole { sc.with_canopy(MESHES, &g, wild) } else { sc }).cut_up(MESHES, pieces)
         });
         builds.task = Some((k, shown.run, task));
     }
@@ -1047,7 +1094,7 @@ pub fn check_scenery(world: &mut World) -> Result<String, String> {
         return Err(format!("the scenery on screen is of {:?}, not of the year on the clock ({k}): settle first", tl.built));
     }
     let year = data.r.y0 + k as i32;
-    let fresh = build_scenery(MESHES, &data.r, &data.g, &data.slots, &data.cen, k, &look.0, lod);
+    let fresh = build_scenery(MESHES, &data.r, &data.g, &data.slots, &data.cen, k, &look.0, lod, false);
     let (handles, hand) = (world.resource::<Handles>(), world.resource::<handover::HandOver>());
     let (corners, wrong) = compare(MESHES, &fresh.meshes, &handles.meshes, &hand.on_screen);
     if wrong.is_empty() {
@@ -1165,6 +1212,42 @@ mod tests {
     /// Spawn a table's meshes into a world of their own: for each entity in the
     /// order it was spawned, the mesh's name, what it is drawn in and what it
     /// carries beside; and whether the meshes' handles were made in that order.
+    /// On a planet's land each group of the broadleaves goes by one of its years of the leaves
+    /// (conditions.rs `LeafYears`): the group's leaves and bare limbs carry it, for `show_trees`,
+    /// and its leaves are in a material of their own, for `own_leaves` to tint.
+    #[test]
+    fn each_group_of_a_planet_s_broadleaves_goes_by_its_own_year() {
+        use bevy::ecs::world::CommandQueue;
+        let cat = crate::living::Catalogue::standard();
+        let years: Vec<crate::living::Leafing> = ["Coalbrookdale", "Örnsköldsvik", "Ouro Preto", "Svalbard"].iter().map(|n| cat.places.iter().find(|p| p.name == *n).unwrap().leafing().unwrap()).collect();
+        let (mut meshes, mut plain, mut built, mut trees) = (Assets::<Mesh>::default(), Assets::<StandardMaterial>::default(), Assets::<BuiltMaterial>::default(), Assets::<crate::tree_fade::TreeMaterial>::default());
+        let lk = Look::standard();
+        let mut tree = || trees.add(crate::tree_fade::material(StandardMaterial::default()));
+        let (evergreen, leaves, bare) = (tree(), tree(), tree());
+        let own: Vec<_> = years.iter().map(|&y| (y, tree())).collect();
+        let mats = Materials { built: built.add(crate::built::material(&lk, 0.5, 0.4)), flat: built.add(crate::built::material(&lk, 0.5, 0.9)), smoke: plain.add(StandardMaterial::default()), evergreen, leaves, bare: bare.clone(), own: own.clone() };
+        let mut world = World::new();
+        let mut queue = CommandQueue::default();
+        let handles = super::handles(&mut meshes, MESHES);
+        spawn(&mut Commands::new(&mut queue, &world), &handles, MESHES, &mats, .., &mut handover::Drawers::default());
+        queue.apply(&mut world);
+        let (mut groups, mut limbs) = (0, 0);
+        for (l, b, year, mat) in world.query::<(Option<&Leaves>, Option<&BareLimbs>, Option<&crate::OwnYear>, &MeshMaterial3d<crate::tree_fade::TreeMaterial>)>().iter(&world) {
+            match (l, b) {
+                (Some(l), _) => {
+                    assert!(year.is_some_and(|y| y.0 == years[l.0]) && mat.0 == own[l.0].1, "group {}", l.0);
+                    groups += 1;
+                }
+                (_, Some(b)) => {
+                    assert!(year.is_some_and(|y| y.0 == years[b.0]) && mat.0 == bare, "group {}", b.0);
+                    limbs += 1;
+                }
+                _ => assert!(year.is_none()),
+            }
+        }
+        assert_eq!((groups, limbs), (LEAF_GROUPS, LEAF_GROUPS));
+    }
+
     pub(super) fn spawned(table: &[YearMesh]) -> (Vec<String>, bool, Vec<Handle<Mesh>>) {
         use bevy::ecs::world::CommandQueue;
         let mut world = World::new();
@@ -1178,6 +1261,7 @@ mod tests {
             evergreen: trees.add(crate::tree_fade::material(StandardMaterial::default())),
             leaves: trees.add(crate::tree_fade::material(StandardMaterial::default())),
             bare: trees.add(crate::tree_fade::material(StandardMaterial::default())),
+            own: Vec::new(),
         };
         let mut queue = CommandQueue::default();
         let handles = super::handles(&mut meshes, table);
@@ -1263,8 +1347,8 @@ mod tests {
         let g = crate::world::build_ground(&r);
         let (slots, cen, lk) = (scatter::make_slots(&r, &g), network::centres(&r), Look::standard());
         let lod = scatter::Lod::of_camera((1.0, 0.5), 14.0);
-        let sc = build_scenery(table, &r, &g, &slots, &cen, 0, &lk, lod);
-        let without = build_scenery(MESHES, &r, &g, &slots, &cen, 0, &lk, lod);
+        let sc = build_scenery(table, &r, &g, &slots, &cen, 0, &lk, lod, false);
+        let without = build_scenery(MESHES, &r, &g, &slots, &cen, 0, &lk, lod, false);
         assert_eq!(sc.meshes.len(), parts.len());
         assert_eq!(sc.meshes[at], canal(&Inputs { r: &r, g: &g, slots: &slots, cen: &cen, k: 0, lk: &lk, lod: &lod, land: &crate::world::year_land(&r, &g, 0) }, 0));
         assert_eq!(sc.meshes[..at], without.meshes[..]);

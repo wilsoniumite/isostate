@@ -412,7 +412,7 @@ pub fn rivers(l: &NewLand, terrain: &[u8]) -> Vec<River> {
 /// The core's lines as the viewer's rivers, as the core drew them.
 fn core_rivers(l: &NewLand) -> Vec<River> {
     let mut out = Vec::new();
-    for line in &l.lines {
+    for (n, line) in l.lines.iter().enumerate() {
         let Some(from) = line.flow.iter().position(|&q| q >= MIN_FLOW) else { continue };
         if line.pts.len() - from < 2 {
             continue;
@@ -425,7 +425,9 @@ fn core_rivers(l: &NewLand) -> Vec<River> {
             level[i] = level[i].min(level[i - 1]);
         }
         let len: f32 = pts.windows(2).map(|p| p[0].distance(p[1])).sum();
-        out.push(River { swing: vec![0.0; pts.len()], pts, half, level, mouth: line.end == super::End::Sea, coast: len });
+        // (its depth at its mean flow, as much over its level as it is drawn)
+        let depth = line.level[from..].iter().zip(&line.flow[from..]).map(|(&m, &q)| units(m + isostate_core::waters::depth_m(q)) - units(m)).collect();
+        out.push(River { swing: vec![0.0; pts.len()], pts, half, level, mouth: line.end == super::End::Sea, coast: len, depth, line: Some(n) });
     }
     out
 }

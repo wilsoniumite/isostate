@@ -45,9 +45,10 @@ use serde::{Deserialize, Serialize};
 
 use isostate_globe::flat;
 use isostate_globe::{Settings, m};
-/// The globe's knobs, what a knob is, and the planet's progress line, for the
-/// viewer, which reads the globe through the core.
-pub use isostate_globe::{KNOBS, knobs::Knob, progress};
+/// The globe's knobs, what a knob is, the living things' history
+/// (`lineage`), the planet's progress line, its grid and its pictures, for
+/// the viewer, which reads the globe through the core.
+pub use isostate_globe::{KNOBS, grid, knobs::Knob, lineage, picture, progress, rock};
 
 use crate::landform::{CELL_M, Design, Grid, LandParams, ROCK_SOFT, Relief, Routing, seed_of};
 use crate::landwater::{Lake, Water, draw_water};
@@ -61,6 +62,24 @@ mod planet;
 pub use planet::*;
 /// The key of the code that makes a planet, taken when the game is built.
 pub mod maker;
+
+/// `make_carried` for a region put where the knobs `g` say (`GlobeParams::at`):
+/// the region laid flat there as `area` lays it, under the name `cache_path`
+/// gives it (the planet's, with a key of the place after it), and the whole
+/// planet's views under the planet's own name, where the region's map looks
+/// for them (`planet_views`). A ready planet whose land is a region chosen
+/// by hand is carried so (the viewer's `carried.rs`). It is kept here and not
+/// in `planet.rs`, whose code is in the planet's key (`maker`), so that it
+/// moves no planet's name.
+pub fn make_carried_at(seed: u64, g: &GlobeParams) -> Result<[(String, Vec<u8>); 2], String> {
+    let s = g.settings()?;
+    let p = isostate_globe::make(seed, &s);
+    let w = isostate_globe::wear(&p);
+    let a = chosen(&p, &w, g.at()).ok_or_else(|| format!("planet {seed} has no area of 240 by 168 km that is half land"))?;
+    let area = Area::from_flat(&p, &w, &flat::hand_over(&p, &w, &a, &flat::Frame::CORE_GLOBE));
+    let file = cache_path(seed, g)?.file_name().map(|f| f.to_string_lossy().into_owned()).ok_or("a planet's file has no name")?;
+    Ok([(file, to_bytes(&area)), (format!("{}.views", planet_name(seed, g)?), views_to_bytes(&Views::of(&p, &w)))])
+}
 
 /// The map the globe's land is laid on: 84 cells across by 120 down, north
 /// up (`Frame::CORE_GLOBE`). The switch asks for it (`check`).
@@ -818,6 +837,10 @@ fn build_portably(a: &Area, seed: u64, W: usize, H: usize, n_towns: usize, P: &L
     }
     lf.deposits = ds;
     lf.climate = Some(Box::new(a.months.clone()));
+    lf.history = Some(Box::new(a.history.clone()));
+    lf.node = a.node.clone();
+    lf.lith = a.cell_lith();
+    lf.waters = Some(Box::new(crate::waters::of_area(a, &m, lf, P.globe.settings().map_or(EARTH_TILT_DEG, |s| s.climate.tilt_deg))));
     if let Ok(mut p) = PLACE.lock() {
         *p = Some(Place { lat_deg: a.lat_deg, lon_deg: a.lon_deg, radius_km: a.radius_km });
     }

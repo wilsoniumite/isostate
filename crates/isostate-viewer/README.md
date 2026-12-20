@@ -17,6 +17,8 @@ cargo run -p isostate-viewer --release -- --help                # every option
 
 With no arguments the start page opens (`src/start_page.rs`, `start_page/menu.rs`): Start game, Continue, On the globe, Load game, Settings, Credits. Start game opens the new game's card. **On the globe**, on the menu and on that card, opens the planet's own view in the same window (`start_page/globe.rs`, the `isostate-planet` crate): the only place a planet and its region are seen and chosen, as a globe or a flat map, with the planet's number and settings, and the start. Its **Start here** begins the game on the region picked. A game is begun in the same window (`program.rs`). `--start-page` opens the page from anywhere.
 
+On `contrib/lexperimental`, the setup screen begins with a row of **ready-made planets** (Lexi 171 and 173): round chips for the five a version carries (`carried::READY`: Average world, Mountainous, Lake, River and Archipelago), each beginning at once on a double click or Enter, and **New Planet** last, another number with Planet settings open. `carried::Trait` says why each was chosen and when to choose again; `--page-shot PATH,ready:N` takes the screen with the Nth chosen.
+
 ### Island settings
 
 The small map is made off the main thread (`island_map.rs`). While + and − are being clicked only sketches are made; the whole region is made once the settings have rested for a second, since making it beside the page lengthens the page's frames.
@@ -34,7 +36,7 @@ The small map is made off the main thread (`island_map.rs`). While + and − are
 | Q / E | turn the view |
 | R / F | nearer / further |
 | drag, right-drag, wheel | pan, turn and tilt, zoom on the pointer (Shift: on the middle) |
-| click, right click | what is there; a click on a train, an animal, a boat or a cart follows it, and a right click lets go. At the showcase a real place's plant or animal, or a flower whose drift the click falls in, is named on the card, with where it is in its year (`showcase/what.rs`) |
+| click, right click | what is there; a click on a train, an animal, a boat or a cart follows it, and a right click lets go. At the showcase a real place's plant or animal, or a flower whose drift the click falls in, is named on the card, with where it is in its year (`showcase/what.rs`); in a game, a plant of a planet's woods, a flower or an animal followed, at the head of the game's card (`what_here.rs`) |
 | 1 to 5 | panels: Hand, Rules, Markets, News, Towns (a recorded run: Markets, News, Towns) |
 | M, Shift+M | the map views (ten) |
 | G, Shift+G | the good shown, in Prices, Output and Deposits |
@@ -97,6 +99,8 @@ The view never waits for the simulation. Three things run apart:
 | The pace | `pace.rs` | a frame cap (30, 60 or the screen's), 30 a second when nothing moves, 10 behind other windows |
 
 `frames.rs` records frame times and answers one question: does the view wait?
+
+On `contrib/lexperimental`, a game's land lives as the showcase's real places do (docs/backlog/from-lexi.md, Pink 4): each cell with dry ground is a place of the catalogue of living things, from its months, the height they are reckoned at, its rock and what its waters do in a season (`conditions::of_land`; docs/rules/land.md, "What the living things read"); its trees are the catalogue's, in stands that follow the land (`woods.rs`), and its wild animals are set down and walk about as at the showcase (`wildlife.rs`); every row is of a lineage spread over the planet's own history (`lineages.rs`). `--wilds --seed N` prints what a new game's land grows and keeps (`land_report.rs`).
 
 ## How it is laid out
 
