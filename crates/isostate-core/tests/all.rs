@@ -107,6 +107,7 @@ mod state_file;
 mod supply;
 mod tasks;
 mod test_land;
+mod threads;
 mod town_hand;
 mod towns;
 mod tree;
