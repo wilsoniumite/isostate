@@ -1100,7 +1100,7 @@ fn held(st: &State, C: &Content, P: &Params, line: &Line, hh: Households) -> Hel
 
 /// The line on the state as it stands, its made goods' prices taken from
 /// `start` where given (else `st.price`), and a month at home's price from
-/// `start_home` where given (else last month's line's, or its floor), and
+/// `start_home` where given (else its floor), and
 /// found again until it settles.
 pub fn find(st: &State, C: &Content, P: &Params, hh: Households, start: Option<&[f64]>, start_home: Option<&[f64]>) -> Line {
     let (T, G) = (st.T_max.min(st.price.rows), C.G);
@@ -1163,16 +1163,10 @@ pub fn find(st: &State, C: &Content, P: &Params, hh: Households, start: Option<&
             home_floor[t] = st.wage[t] * hands / months;
         }
     }
+    // (each month's search starts at the floor, not at last month's price: a game saved
+    // and opened again keeps no line, and must play the same month)
     let was = |t: usize| -> f64 {
-        let from = match start_home {
-            Some(h) if h.len() == T => h.get(t).copied(),
-            _ if st.line.on && st.line.home_price.len() == T => st.line.home_price.get(t).copied(),
-            _ => None,
-        };
-        // (last month's price, carried at this month's wage)
-        let wage_was = if st.line.home_floor.len() == T { st.line.home_floor[t] } else { f64::NAN };
-        match from {
-            Some(x) if x.is_finite() && x > 0.0 && start_home.is_none() && wage_was > 0.0 => (x / wage_was * home_floor[t]).max(home_floor[t]),
+        match start_home.and_then(|h| h.get(t).copied()) {
             Some(x) if x.is_finite() && x > 0.0 => x.max(home_floor[t]),
             _ => home_floor[t],
         }
@@ -1305,9 +1299,9 @@ pub fn find(st: &State, C: &Content, P: &Params, hh: Households, start: Option<&
                     }
                     let mut cost = h.labor * omega[t];
                     let mut ok = true;
-                    // (of a good the line does not price, the land's or a mine's, that came short
-                    // last month, the hands make no more than what the town got of it allows:
-                    // salt the town lacks salts no meat however cheap its price)
+                    // (of a good it takes that came short last month, the hands make no more
+                    // than what the town got of it allows: salt the town lacks salts no meat,
+                    // and brass nobody made turns no slide rules, however cheap their prices)
                     let mut cap = f64::INFINITY;
                     for &(k, q) in &h.inputs {
                         if !priced(t, k) {
@@ -1315,7 +1309,7 @@ pub fn find(st: &State, C: &Content, P: &Params, hh: Households, start: Option<&
                             break;
                         }
                         cost += q * p[t * G + k];
-                        if !made[k] && st.fill.rows > t && st.fill.cols > k && st.requests.rows > t && st.requests.cols > k && q > 0.0 {
+                        if st.fill.rows > t && st.fill.cols > k && st.requests.rows > t && st.requests.cols > k && q > 0.0 {
                             let got = st.fill[(t, k)].clamp(0.0, 1.0);
                             if got < 1.0 {
                                 cap = cap.min(got * st.requests[(t, k)].max(0.0) / q);
