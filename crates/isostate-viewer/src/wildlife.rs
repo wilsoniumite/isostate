@@ -80,6 +80,11 @@ impl YearAnimals {
     }
 
     /// How many there are of each kind, the most first (for `ISOSTATE_TIMING`).
+    /// The same animals, each set cut into the pieces they are set out by (`pieces`).
+    pub fn in_pieces(self) -> YearAnimals {
+        YearAnimals { sets: pieces(self.sets), ..self }
+    }
+
     pub fn kinds(&self) -> String {
         let cat = Catalogue::standard();
         let mut n = vec![0usize; cat.animals.len()];
@@ -239,31 +244,63 @@ pub(crate) struct Coming {
 
 /// Each set cut into pieces of about `PIECE` animals, each group of them whole (a group's first
 /// comes before the rest in its set: `Beast::leader`), its leaders counted from the piece's first.
+/// The groups go into the pieces in the order of where their firsts stand along a curve through
+/// the land (`along`), so that a piece's animals stand near one another: `roam` passes over a piece
+/// too far off to make out whole, and a piece strewn across the land is never that far off.
 pub fn pieces(sets: Vec<(Shown, Vec<Beast>)>) -> Vec<(Shown, Vec<Beast>)> {
     let mut out = Vec::new();
     for (shown, beasts) in sets {
-        // the first of a group any animal from each on keeps with: a piece ends before one only
-        // where none after it keeps with one before it
-        let n = beasts.len();
-        let mut least = vec![usize::MAX; n + 1];
-        for i in (0..n).rev() {
-            least[i] = least[i + 1].min(beasts[i].leader.unwrap_or(i));
+        // each group's animals, its first first, in the order the set has them
+        let mut groups: Vec<Vec<usize>> = Vec::new();
+        let mut group_of = vec![usize::MAX; beasts.len()];
+        for (i, b) in beasts.iter().enumerate() {
+            let g = match b.leader.map(|l| group_of[l]) {
+                Some(g) if g != usize::MAX => g,
+                _ => {
+                    groups.push(Vec::new());
+                    groups.len() - 1
+                }
+            };
+            group_of[i] = g;
+            groups[g].push(i);
         }
-        let mut start = 0;
-        for i in 1..=n {
-            if i == n || (i - start >= PIECE && least[i] >= i) {
-                out.push((shown, beasts[start..i].iter().map(|b| Beast { leader: b.leader.map(|l| l - start), ..*b }).collect()));
-                start = i;
+        groups.sort_by_key(|g| along(beasts[g[0]].at));
+        let (mut piece, mut index) = (Vec::new(), vec![0usize; beasts.len()]);
+        for g in &groups {
+            for &i in g {
+                index[i] = piece.len();
+                piece.push(Beast { leader: beasts[i].leader.map(|l| index[l]), ..beasts[i] });
             }
+            if piece.len() >= PIECE {
+                out.push((shown, std::mem::take(&mut piece)));
+            }
+        }
+        if !piece.is_empty() {
+            out.push((shown, piece));
         }
     }
     out
 }
 
+/// How far along a curve through the land's half cells a spot is (the Z-order: each bit of its
+/// row and its column in turn), so that spots near one another along it stand near one another.
+pub fn along(at: Vec2) -> u64 {
+    let spread = |v: f32| {
+        let mut v = (v * 2.0).clamp(0.0, u16::MAX as f32) as u64;
+        v = (v | (v << 16)) & 0x0000_ffff_0000_ffff;
+        v = (v | (v << 8)) & 0x00ff_00ff_00ff_00ff;
+        v = (v | (v << 4)) & 0x0f0f_0f0f_0f0f_0f0f;
+        v = (v | (v << 2)) & 0x3333_3333_3333_3333;
+        (v | (v << 1)) & 0x5555_5555_5555_5555
+    };
+    spread(at.x) | spread(at.y) << 1
+}
+
 /// A year's animals put on screen: last year's taken off at once and despawned a few a frame
-/// (`Roaming::put_away`), and this year's set out a few pieces a frame (`pieces`, `SETTING_OUT_MS`),
-/// each spawned under one of its own, shown while it is out (`roam::animals_by_season`) and walking
-/// about (`roam::roam`), in a matt paint of their own.
+/// (`Roaming::put_away`), and this year's set out a few pieces a frame (`SETTING_OUT_MS`; the year
+/// cuts its sets into them as it is built, `YearAnimals::in_pieces`), each spawned under one of its
+/// own, shown while it is out (`roam::animals_by_season`) and walking about (`roam::roam`), in a
+/// matt paint of their own.
 #[allow(clippy::too_many_arguments)]
 fn arrive(mut commands: Commands, arriving: Option<ResMut<Arriving>>, mut coming: ResMut<Coming>, mut on: ResMut<OnLand>, mut roaming: ResMut<Roaming>, data: Res<crate::Data>, look: Res<crate::TheLook>, mut meshes: ResMut<Assets<Mesh>>, mut materials: ResMut<Assets<StandardMaterial>>, mut coat: Local<Option<Handle<StandardMaterial>>>) {
     let _t = crate::frames::span(crate::frames::Sys::Animals);
@@ -277,7 +314,7 @@ fn arrive(mut commands: Commands, arriving: Option<ResMut<Arriving>>, mut coming
         let said = std::env::var_os("ISOSTATE_TIMING").is_some().then(|| format!("{} animals in {} sets on {:.0} cells of wild land; {}", year.beasts(), year.sets.len(), year.land.cells(), year.kinds()));
         let range = roaming.land(Bounds::Land(year.land), year.thicket);
         on.0 = Some(range);
-        *coming = Coming { pieces: pieces(year.sets), next: 0, range, began: Some(began), frames: 0, longest_ms: 0.0, said };
+        *coming = Coming { pieces: year.sets, next: 0, range, began: Some(began), frames: 0, longest_ms: 0.0, said };
     }
     roaming.put_away(&mut commands, PUT_AWAY);
     if coming.next >= coming.pieces.len() {
@@ -366,40 +403,59 @@ mod tests {
         assert!(!wildebeest.is_empty() && wildebeest.iter().all(|b| b.place != west));
     }
 
-    /// A year's animals go out a few pieces a frame (`pieces`), each group whole in its piece: every
-    /// animal of its set in one, in the same order, keeping with the same first, and the pieces cut
-    /// only between groups, about `PIECE` animals each.
+    /// A year's animals go out a few pieces a frame (`pieces`), each group whole in its piece:
+    /// every animal of its set in one of the set's pieces, once, keeping with the same first, the
+    /// pieces cut only between groups, about `PIECE` animals each; and a piece's animals stand near
+    /// one another, though the set's groups were set down in no order across the land.
     #[test]
-    fn a_year_s_animals_go_out_in_pieces_each_group_whole() {
+    fn a_year_s_animals_go_out_in_pieces_each_group_whole_and_near() {
         let (_, year) = two_places();
         let one = year.sets.iter().flat_map(|(_, b)| b).next().copied().unwrap();
-        // groups of one to seven, the first of each first, as `set_down_on` sets them down
+        // four hundred groups of one to seven, the first of each first, as `set_down_on` sets them
+        // down, strewn over a land a hundred cells across
         let mut set = Vec::new();
-        for g in 0..400 {
+        for g in 0..400u32 {
             let first = set.len();
+            let at = Vec2::new((g * 37 % 100) as f32 + 0.3, (g * 53 % 100) as f32 + 0.6);
             for k in 0..1 + g % 7 {
-                set.push(Beast { leader: (k > 0).then_some(first), heading: g as f32, ..one });
+                set.push(Beast { leader: (k > 0).then_some(first), heading: g as f32, at: at + Vec2::splat(0.01 * k as f32), ..one });
             }
         }
-        let sets = vec![(Shown::Always, set.clone()), year.sets[0].clone()];
+        // each animal told by its shade of coat, its place in its set
+        let mut sets = vec![(Shown::Always, set), year.sets[0].clone()];
+        for (_, set) in &mut sets {
+            for (i, b) in set.iter_mut().enumerate() {
+                b.tint = i as f32;
+            }
+        }
         let ps = pieces(sets.clone());
-        let mut it = ps.iter();
         for (shown, set) in &sets {
-            let mut at = 0;
-            while at < set.len() {
-                let (s, piece) = it.next().expect("every animal in a piece");
-                assert_eq!(s, shown);
-                assert!(piece.len() <= PIECE + 6 && (piece.len() >= PIECE || at + piece.len() == set.len()), "a piece of {}", piece.len());
-                for (k, b) in piece.iter().enumerate() {
-                    let was = &set[at + k];
-                    assert_eq!((b.kind, b.at, b.heading), (was.kind, was.at, was.heading));
-                    assert_eq!(b.leader.map(|l| l + at), was.leader);
-                    assert!(b.leader.is_none_or(|l| l < k));
+            let mine: Vec<&Vec<Beast>> = ps.iter().filter(|(s, _)| s == shown).map(|(_, p)| p).collect();
+            let mut seen = vec![false; set.len()];
+            for (k, p) in mine.iter().enumerate() {
+                assert!(p.len() <= PIECE + 6 && (p.len() >= PIECE || k + 1 == mine.len()), "a piece of {}", p.len());
+                for (i, b) in p.iter().enumerate() {
+                    // itself, once, and the one it keeps with in the same piece, before it
+                    let w = b.tint as usize;
+                    assert!(!seen[w]);
+                    seen[w] = true;
+                    assert_eq!((b.kind, b.at, b.heading), (set[w].kind, set[w].at, set[w].heading));
+                    assert_eq!(b.leader.map(|l| (l < i, p[l].tint as usize)), set[w].leader.map(|l| (true, l)));
                 }
-                at += piece.len();
             }
+            assert!(seen.iter().all(|&s| s));
         }
-        assert!(it.next().is_none() && ps.len() > 2);
+        let set = &sets[0].1;
+        // the strewn set's pieces each over a part of its land, where as many cut in the order it
+        // was set down in would each lie over nearly all of it
+        let area = |p: &[Beast]| {
+            let (lo, hi) = p.iter().fold((Vec2::INFINITY, Vec2::NEG_INFINITY), |(lo, hi), b| (lo.min(b.at), hi.max(b.at)));
+            (hi - lo).x * (hi - lo).y
+        };
+        let strewn: Vec<&Vec<Beast>> = ps.iter().filter(|(s, _)| *s == Shown::Always).map(|(_, p)| p).collect();
+        let near = strewn.iter().map(|p| area(p)).sum::<f32>() / strewn.len() as f32;
+        let as_set = set.chunks(set.len().div_ceil(strewn.len())).map(area).sum::<f32>() / strewn.len() as f32;
+        assert!(strewn.len() >= 5 && near < 0.5 * as_set && as_set > 0.8 * 100.0 * 100.0, "{near} against {as_set}");
     }
 
     /// A game's animals are out in their own place's part of the year (`Shown`): the High Coast's

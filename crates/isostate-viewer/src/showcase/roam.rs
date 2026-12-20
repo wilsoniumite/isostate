@@ -669,6 +669,13 @@ fn may_walk(from: Vec2, to: Vec2, round: f32, length: f32, water: f32, covers: &
 /// faded out from 56 (`crate::tree_fade::gone_beyond`).
 pub const LEAST_PIXELS: f32 = 1.0;
 
+/// How many pixels long an animal is drawn before it walks about (`roam`): one shorter is drawn
+/// standing where it is, or a bird holding in the air, as one too small to make out stands. Its
+/// steps would be a fraction of a pixel a frame, and the walking of all a game's land's animals in
+/// sight, some thousands of specks from a camera near the ground, took most of a frame's time spent
+/// on them (20 December 2026). An elephant walks from some 25 cells off, a hare from 4.
+pub const WALK_PIXELS: f32 = 4.0;
+
 /// Whether an animal standing at `at` is too small to make out (`LEAST_PIXELS`) from a camera at
 /// `cam` whose pixels are `per` cells wide for each cell of distance
 /// (`crate::tree_fade::pixel_per_cell`).
@@ -682,8 +689,10 @@ fn out_of_sight(r: &Roamer, at: Vec3, cam: Vec3, per: f32) -> bool {
 /// hidden until they go down off it again: never drawn standing in the water (one up a tree stays
 /// there over it, and a bird flies over it). One too small to make out from the camera is left out
 /// of the drawing until it is near enough (`LEAST_PIXELS`), and stands where it is meanwhile, or a
-/// bird holds in the air where it is: a game's land has tens of thousands of animals, most of them
-/// far off (wildlife.rs), and they cost a frame nothing but the reckoning of how far off they are.
+/// bird holds in the air where it is, and one too small to see it walk is drawn standing
+/// (`WALK_PIXELS`): a game's land has tens of thousands of animals, most of them far off
+/// (wildlife.rs), and they cost a frame little but the reckoning of how far off they are; a set
+/// all of whose animals are left out and too far off is passed over whole.
 #[allow(clippy::too_many_arguments)]
 pub fn roam(time: Res<Time>, clock: Res<crate::SeasonClock>, sm: Option<Res<crate::SeasonMats>>, data: Res<crate::Data>, show: Option<Res<super::stage::Showcase>>, roaming: Option<ResMut<Roaming>>, cams: Query<(&GlobalTransform, &Projection, &Camera), With<crate::MainCam>>, mut drawn: Query<(&mut Transform, &mut Mesh3d, &mut Visibility), With<Walker>>) {
     let _t = crate::frames::span(crate::frames::Sys::Animals);
@@ -735,11 +744,13 @@ pub fn roam(time: Res<Time>, clock: Res<crate::SeasonClock>, sm: Option<Res<crat
         let walk = |from: Vec2, to: Vec2, round: f32, length: f32| may_walk(from, to, round, length, water, covers, g, thicket);
         for r in herd.beasts.iter_mut() {
             // hidden while the waters stand over it, shown again when they have gone down; and
-            // while it is too small to make out from the camera, standing where it is
+            // while it is too small to make out from the camera, standing where it is; drawn
+            // standing while it is too small to see it walk (`WALK_PIXELS`)
             let far = sight.is_some_and(|(cam, per)| out_of_sight(r, Vec3::new(r.at.x, r.y, r.at.y), cam, per));
             if far && r.hidden {
                 continue;
             }
+            let small = far || sight.is_some_and(|(cam, per)| Vec3::new(r.at.x, r.y, r.at.y).distance(cam) * per * WALK_PIXELS > r.length());
             let under = r.b.perched.is_none() && r.alt <= 0.0 && under_water(r.at, water, g);
             let Ok((mut t, mut mesh, mut vis)) = drawn.get_mut(r.entity) else { continue };
             if (under || far) != r.hidden {
@@ -751,7 +762,7 @@ pub fn roam(time: Res<Time>, clock: Res<crate::SeasonClock>, sm: Option<Res<crat
                     herd.drawn += 1;
                 }
             }
-            if under || far {
+            if under || small {
                 continue;
             }
             let before = (r.at, r.heading, r.head, r.alt);

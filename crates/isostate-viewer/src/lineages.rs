@@ -536,19 +536,24 @@ mod tests {
     /// Why a region has the trees it has (run by hand: `--ignored`, a minute or two to make the
     /// planet): of each lineage of the broadleaves and the conifers, how many of the region's nodes
     /// its rows suit, where it began and in which eras that land lay with the region's, and how far
-    /// it lives there with the rest and alone. Planet 7's north at 57° N, 120° E, or the region
-    /// `ISOSTATE_AUDIT_AT=lat,lon` of planet `ISOSTATE_AUDIT_SEED`. There (20 December 2026) the
-    /// pines, the spruces, the firs, the larches and the hemlocks suit half its nodes, but each
-    /// began on the southern land, which never lay with the north in any era, over a sea wider than
-    /// they cross: its conifers are the yews, which began in it, and its woods its birches and
-    /// alders. The planet's history, as the spreading means it.
+    /// it lives there with the rest and alone. Planet 7's region at 57° N, 120° E (it reaches from
+    /// 29° N to 85° N: the planet's radius is 350 km), or the region `ISOSTATE_AUDIT_AT=lat,lon` of
+    /// planet `ISOSTATE_AUDIT_SEED`, each the game's own planet. There (20 December 2026) the
+    /// pines, the spruces, the firs and the larches suit a quarter of its nodes, but each began on
+    /// the southern lands, at 50° to 60° S, which lay with the north only before they began; the
+    /// hemlocks, the cypresses and the oaks began at 35° to 38° N after its land had parted from
+    /// theirs, over a sea wider than they cross; and the yews began at 44° N while the lands were
+    /// one, and did not reach it over the land that suited them before they parted. Its conifers
+    /// are the junipers, which began on its own land, and its woods its alders, willows and
+    /// poplars. The planet's history, as the spreading means it.
     #[test]
     #[ignore]
     fn why_a_region_has_the_trees_it_has() {
         let cat = Catalogue::standard();
         let at = std::env::var("ISOSTATE_AUDIT_AT").ok().and_then(|s| s.split_once(',').map(|(a, b)| (a.parse::<f64>().unwrap(), b.parse::<f64>().unwrap()))).unwrap_or((57.0, 120.0));
         let seed: u64 = std::env::var("ISOSTATE_AUDIT_SEED").ok().and_then(|s| s.parse().ok()).unwrap_or(7);
-        let a = isostate_core::globeland::make_at(seed, &Default::default(), Some(at)).unwrap();
+        // the game's planet (`GlobeParams::game`: its lowland), not the plain one
+        let a = isostate_core::globeland::make_at(seed, &isostate_core::globeland::GlobeParams::game().settings().unwrap(), Some(at)).unwrap();
         let h = &a.history;
         let nodes = h.nodes();
         let mut here: Vec<usize> = a.node.iter().filter(|&&n| n != lineage::NONE && (n as usize) < nodes).map(|&n| n as usize).collect();
