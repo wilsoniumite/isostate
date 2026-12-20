@@ -4,7 +4,7 @@ What landed, newest first. [The road](ROADMAP.md) says what comes next. Days bef
 
 An entry is a bold title and a few lines. If a player can see or press it, the last sentence begins `In the game:` and says the way to it, in the words on the screen. The What's new card shows that sentence, so nothing follows it.
 
-## 2026-12-20: matter's hand rows from sources, the cut, and the map asks three questions, Lexi's rounds 166 to 171, supply watches, small works live in houses, the ore missing said at the click, the globe is the planet screen, the goods window for 300 goods, crops from the climate land
+## 2026-12-20: why planet 2's colony explodes, matter's hand rows from sources, the cut, and the map asks three questions, Lexi's rounds 166 to 171, supply watches, small works live in houses, the ore missing said at the click, the globe is the planet screen, the goods window for 300 goods, crops from the climate land
 **The ore missing, said at the click.** The region card names the key grounds a region lacks (Stella's wish of 18 December: "warn the player basically that a region is missing an important ore"), but on a globe read from its kept file the line waited for the view to make the planet behind it: 146 s after the click on this machine at a quiet hour, over ten minutes at a busy one, with every core at work while the globe was looked at.
 - *Each point's grounds in the globe:* the globe keeps, at each of its 1.58 million points, how much iron, coal, copper, salt and potash, fireclay and limestone lies within a mine's reach, read from matter's crust as the core reads a region's nodes (`globe::key_grounds`, six bytes a point). They replace the globe crate's nine riches, which the game no longer digs by, so the Coal and Iron layers and the card's coal and iron are now the grounds the game's mines find.
 - *The game's rule at the click:* a region picked reads its 161,280 nodes from the globe and puts them through the rule the game's mines are laid by (`globeland::key_fields`: a square's grade the mean of its dry nodes, the sea's water for salt at a shore, the wild edge left out), in 41 ms at the median. Over 160 regions of planets 7, 1, 2 and 3 (`examples/grounds_agree.rs`) the globe said what the game finds at 157, and the hand-over's own nodes through the same rule at all 160: the three are the globe's reading, each a ground at its floor. So the card says a ground is lacking, in red, below half its floor, and that there is little of it, in orange ("perhaps too little to mine"), up to half again over it. Read so, the card was never wrong over the 160: 36 grounds lacking and 915 held, with 9 said to be little, of which the game holds 6.
@@ -125,6 +125,88 @@ What moved in the game, played on 20 December: planets 1 to 8, both starts, main
 
 The real wage now ends in history's band in 1900, but it climbs too soon: the basket of 1750 holds cloth at twice main's price, and as the region's cloth gets cheaper the index rises, where Britain's stood about still to 1800 (remembered). The real wage is read on 1750's basket, so the dearer homespun is most of that move; it is not traced further. In three settled histories of eight the reckoning prices cast iron in 1750 at 28 days' wage or more (on planet 4, 14 a load, 96% of it hours): a furnace's plant is reckoned in wrought iron, and a town with no finery reckons its bar by the bloomery, now fifteen hours a kilogram; by 1800 it reads 1 to 2 days' wage, as main's. The bloomery is still at work in 1750 on every planet (the bloomeries of Sweden and America worked on, from memory). Bar iron's base price is now the finery's, 0.30 against cast iron's 0.29, where it had been the bloomery's 0.13, under its own pig; England's bar sold for two to three times its pig (from memory), and the finery's hours are the next row to read. Every history plays to 2050 with the money balanced every month; planet 2's colony again grows to 4.5 million people at a real wage of 0.04 in 2050, the fault the crops filed. The slowest year to 2050 was 13.8 s, planet 2's colony in 2020. `data/matter/by_hand.toml` keeps its fields: no key added or renamed. The goldens are taken again; nothing kept in a save changed.
 In the game: Goods, the prices of Cloth and Wrought iron.
+
+**Why planet 2's colony explodes.** It never lived on a twentieth of a living: its real wage of 0.03 was the report's basket of 1750, by then a price of timber that nobody bought. Since the crops landed, planet 2's landing had run to 3.66 million people in 2050 at a real wage of 0.03 (1750 = 1), and since the hand rows to 4.5 million at 0.03, where main before the crops reached 603,000 at 0.70. A people on a twentieth of a living does not multiply in history (Malthus; Wrigley and Schofield), so it was traced before anything was mended: planet 2's landing on main (a7414e10) to 2050, every tenth year from 1880, with `examples/hunger_trace.rs`. Flows are a thousand of the people a year; the people are at the year's close; the hungry months are those of the ten years to the line. The living is baskets a head, the hands' budget a head over the cost of the floors, which births and deaths read.
+
+| Year | People | Births | Deaths (the dearth's) | Came, left | Real wage: 1750 basket, linked | Living | Children, life | Hungry months | kcal a day | Farm squares | Acres a head | Bushels an acre | Food's share |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| 1880 | 806,027 | 34.7 | 18.0 (0.0) | 8.6, 0.0 | 0.44, 0.77 | 6.42 | 4.76, 46.4 | 1 | 2,013 | 391 | 0.48 | 17.5 | 19% |
+| 1890 | 1,051,895 | 34.6 | 13.2 (0.6) | 8.5, 0.4 | 0.48, 0.91 | 9.76 | 4.79, 54.1 | 0 | 2,120 | 396 | 0.37 | 25.2 | 9% |
+| 1900 | 1,419,115 | 31.4 | 10.5 (0.0) | 7.3, 0.0 | 0.38, 0.77 | 10.33 | 4.38, 59.3 | 3 | 2,182 | 427 | 0.30 | 31.0 | 6% |
+| 1910 | 1,831,571 | 28.8 | 12.0 (1.3) | 6.4, 0.9 | 0.15, 0.67 | 10.82 | 3.87, 56.3 | 11 | 2,195 | 367 | 0.20 | 51.0 | 6% |
+| 1920 | 2,315,963 | 28.6 | 11.0 (0.4) | 7.3, 0.3 | 0.14, 0.65 | 13.78 | 3.75, 58.5 | 6 | 2,196 | 323 | 0.14 | 73.1 | 2% |
+| 1930 | 2,921,671 | 26.2 | 10.9 (0.1) | 7.0, 0.1 | 0.12, 0.61 | 11.95 | 3.40, 59.0 | 3 | 2,202 | 276 | 0.09 | 112.1 | 2% |
+| 1940 | 3,544,978 | 24.3 | 11.2 (0.4) | 5.7, 0.3 | 0.08, 0.56 | 11.08 | 3.14, 58.8 | 7 | 2,198 | 216 | 0.06 | 176.7 | 2% |
+| 1950 | 4,105,111 | 21.0 | 12.3 (1.6) | 2.8, 1.1 | 0.06, 0.56 | 9.06 | 2.75, 57.6 | 9 | 2,191 | 186 | 0.04 | 224.8 | 5% |
+| 1960 | 4,601,898 | 21.8 | 10.6 (1.3) | 2.2, 0.9 | 0.05, 0.56 | 9.74 | 2.89, 63.1 | 25 | 2,186 | 161 | 0.03 | 292.5 | 3% |
+| 1970 | 5,097,382 | 21.1 | 10.4 (0.4) | 1.7, 0.3 | 0.05, 0.53 | 9.29 | 2.90, 65.7 | 11 | 2,189 | 161 | 0.03 | 312.4 | 4% |
+| 1980 | 5,436,701 | 19.0 | 8.7 (1.3) | 0.1, 0.9 | 0.04, 0.35 | 7.80 | 2.69, 69.9 | 36 | 2,175 | 157 | 0.03 | 359.4 | 8% |
+| 1990 | 5,252,336 | 14.8 | 11.6 (1.0) | 0.0, 0.7 | 0.03, 0.28 | 4.96 | 2.08, 66.8 | 60 | 2,108 | 164 | 0.03 | 281.8 | 19% |
+| 2000 | 5,347,979 | 18.2 | 14.4 (3.5) | 0.0, 2.3 | 0.03, 0.30 | 5.46 | 2.57, 62.3 | 37 | 2,155 | 162 | 0.03 | 322.9 | 19% |
+| 2010 | 5,484,205 | 17.6 | 15.5 (3.4) | 0.0, 2.3 | 0.03, 0.29 | 5.19 | 2.71, 61.8 | 22 | 2,160 | 174 | 0.03 | 284.5 | 20% |
+| 2020 | 5,410,041 | 18.4 | 15.4 (3.2) | 0.0, 2.1 | 0.03, 0.28 | 5.17 | 2.87, 62.2 | 54 | 2,135 | 176 | 0.03 | 283.6 | 19% |
+| 2030 | 5,249,586 | 18.1 | 19.8 (6.6) | 0.0, 4.4 | 0.03, 0.25 | 4.64 | 2.81, 54.0 | 65 | 2,109 | 185 | 0.03 | 208.7 | 20% |
+| 2040 | 5,003,816 | 18.0 | 24.5 (9.7) | 0.0, 6.4 | 0.03, 0.20 | 3.92 | 2.63, 47.2 | 81 | 2,091 | 192 | 0.04 | 212.1 | 27% |
+| 2050 | 4,503,744 | 18.3 | 21.5 (6.6) | 0.0, 4.4 | 0.03, 0.20 | 3.63 | 2.64, 50.9 | 89 | 2,026 | 230 | 0.05 | 160.3 | 28% |
+
+The colony was fed and well off for ninety years. From 1880 to 1970 it lived on 6 to 14 baskets a head, ate 2,000 to 2,200 kcal a day, and grew 2 to 3% a year to 1940 and 1% by the 1960s, on 21 to 35 births a thousand against 10 to 18 deaths and up to 9 settlers. The real wage of 0.03 is not what it lived on. It is the wage over the basket the colonists bought in the warm-up's last month, priced every month after (`real_wage`, `observer.rs`; the basket is set in `sim.rs`), and `report.rs` read it as the real wage. That basket was wool 29% of its cost, timber 19%, stone 18%, services 14%, grain 6% and coal 6%. By 1960 grain and wool sold at a fiftieth of their prices of 1750 and coal at a twentieth, but timber at 1.15 times; nobody bought timber, and it was 84% of the basket's cost. The linked wage, which the People page draws and pay reads (gauges.md), read 0.91 in 1890, 0.56 from 1940 to 1960 and 0.20 from 2040; the yearly chained one 0.65 in 1900 and 0.31 in 1960.
+
+Then the colony ran short. Its living fell from 9 baskets in 1970 to 5 in 1990 and 3.6 in 2050; the hungry months rose from 11 a decade to 89; life at birth fell from 70 in 1980 to 47 in 2040; from 2030 deaths were 20 to 25 a thousand, 7 to 10 of them the dearth's, and 2 to 6 a thousand took ship from 2000. The people fell from 5.5 million in 2010 to 4.5 million in 2050. So deaths answer to hunger, and the dearth sends some abroad (2% of its depth a year). Births answered to the living, from 35 a thousand to 15 by 1990, but not to the dearth: 18 a thousand from 2000 to 2050 through 37 to 89 hungry months a decade. They read the year's living against the yardstick and never the kitchens' hunger (`ages/births.rs`), where history's famines cut conceptions within months (births.md, "What is wrong with it", with its sources). A living abroad of 8 to 15 baskets after 1990, against the colony's 4 to 5, draws nobody away (immigration.md).
+
+How 5.4 million were fed on 157 squares: what a square gives has no ceiling. The farm made 31 bushels an acre in 1900, 112 in 1930, 225 in 1950 and 359 in 1980, with 34% to 44% of the hands on the land, where England's wheat gave 19 in 1700 (Allen 2005, Table 5) and about 28 by 1850, and the best today about 120 (both from memory). The land's make is `A f lam (work / lam)^(1 − alpha)` with the farm's `alpha` 0.22 (`econ.rs`), so ten times the hands on a square make 6 times as much. That is the land rule, written down for supply.md's piece 4 ("For piece 4"); nothing in it is mended here.
+
+The same readings where nothing explodes, and on the colony before the crops (main at 5ad7e1ae). The linked wages of planet 2's settled start and planet 7's landing are the report's, of the same games.
+
+| History, year | People | Births | Deaths (the dearth's) | Came, left | Real wage: 1750 basket, linked | Living | Children, life | Hungry months | kcal a day | Bushels an acre | Food's share |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| Planet 2 settled, 1900 | 476,812 | 20.3 | 12.4 (0.0) | 0.0, 0.0 | 1.66, 6.50 | 25.97 | 2.69, 59.5 | 2 | 2,176 | 8.5 | 4% |
+| 1950 | 517,810 | 12.7 | 16.2 (0.6) | 0.0, 0.4 | 1.40, 3.84 | 26.60 | 1.79, 60.8 | 4 | 2,203 | 18.6 | 1% |
+| 2000 | 434,137 | 10.7 | 13.2 (0.0) | 0.0, 0.0 | 3.53, 11.26 | 53.80 | 1.89, 80.5 | 0 | 2,205 | 12.6 | 0% |
+| 2050 | 357,049 | 9.6 | 15.3 (1.3) | 0.0, 0.8 | 3.76, 14.28 | 101.83 | 1.65, 75.3 | 1 | 2,204 | 9.2 | 0% |
+| Planet 7 landing, 1900 | 877,670 | 26.4 | 11.7 (0.8) | 5.0, 0.6 | 0.52, 5.33 | 24.89 | 3.55, 57.8 | 0 | 2,142 | 16.4 | 5% |
+| 1950 | 1,660,067 | 18.0 | 12.6 (0.0) | 3.0, 0.0 | 0.79, 8.74 | 45.59 | 2.41, 61.3 | 0 | 2,170 | 44.7 | 1% |
+| 2000 | 2,177,080 | 10.0 | 10.0 (0.0) | 5.1, 0.0 | 0.31, 4.24 | 28.19 | 1.51, 80.3 | 7 | 2,195 | 64.5 | 2% |
+| 2050 | 1,376,699 | 8.6 | 18.6 (1.6) | 4.2, 1.1 | 0.72, 9.64 | 35.70 | 1.65, 75.6 | 40 | 2,132 | 36.6 | 2% |
+| Planet 2 landing before the crops, 1900 | 1,274,825 | 29.1 | 10.4 (0.0) | 7.8, 0.0 | 0.58, 0.83 | 14.62 | 3.95, 59.5 | 0 | 2,206 | 20.8 | 2% |
+| 1950 | 3,498,830 | 20.7 | 10.8 (0.0) | 4.3, 0.0 | 0.07, 0.44 | 12.72 | 2.71, 62.3 | 5 | 2,203 | 98.6 | 1% |
+| 1960 | 3,687,862 | 16.7 | 11.8 (1.4) | 1.5, 1.0 | 0.05, 0.35 | 8.64 | 2.21, 62.2 | 20 | 2,178 | 125.6 | 5% |
+| 1980 | 2,779,002 | 7.6 | 16.4 (2.7) | 0.0, 1.8 | 0.04, 0.22 | 3.84 | 1.02, 58.0 | 41 | 2,027 | 40.5 | 38% |
+| 1990 | 2,166,360 | 5.3 | 28.1 (6.3) | 0.0, 4.2 | 0.05, 0.20 | 2.49 | 0.70, 45.1 | 29 | 1,924 | 25.2 | 55% |
+| 2010 | 1,340,088 | 9.9 | 47.3 (19.9) | 0.0, 13.2 | 0.20, 0.29 | 3.18 | 2.00, 31.3 | 57 | 1,908 | 14.8 | 52% |
+| 2020 | 892,526 | 10.9 | 41.6 (16.6) | 0.3, 11.0 | 0.31, 0.38 | 4.40 | 2.22, 33.7 | 114 | 1,752 | 11.5 | 44% |
+| 2050 | 603,197 | 12.9 | 15.2 (0.5) | 2.9, 0.3 | 0.70, 0.74 | 13.93 | 2.12, 76.4 | 11 | 2,099 | 9.7 | 11% |
+
+Planet 7's colony grows richer and has fewer children; planet 2's settled start stays small and rich. Before the crops, planet 2's colony was no healthier: it grew as fast, to 3.7 million in 1960, then its yield fell to 15 bushels an acre by 2010 and a famine took it to 603,000, with life at birth 31 to 34 and deaths of 42 to 47 a thousand. There births fell to 5 to 8 a thousand in 1980 and 1990, the living being a third to two fifths of what the women grew up on. Its 0.70 in 2050 is a colony after a famine.
+
+What was mended: the report's real wage is now the linked wage, as the People page draws it; the basket of 1750 is a column of its own, the twentieth (`report::BASKET`). The news reads the same wage (`observer::wage_series`): the real wage's milestones, and a dearth's "A wage buys 3% less than it did last year", which said 1% of the dearth of 1760 on planet 7's landing. Nothing the economy reads moves; landfall's golden news and run file were taken again for that line. The source is the game's own linked measure (gauges.md), whose basket follows what is bought, as history's cost-of-living indexes change their weights by period (Feinstein 1998; Clark 2005; from memory).
+
+The basket misled on the settled start too. On planet 1's settled start it read 2.42 in 1900, inside history's band of 2.3 to 2.6, where the linked wage read 14.8: wool and services, 42% of the basket in 1750 and nothing bought in 1900, were 69% of its cost, the households having turned from wool to cloth at a fifth of its old price. So the settled real wage inside history's band was the basket's doing. The eight settled starts read 6.5 to 15.1 on the linked wage in 1900, their Allen ratio rose 6 to 9 times from 1750, and planet 1's wage in grain 5.7 times, where Britain's real wage rose 2.3 to 2.6 times and its wage in grain about 5 times (`data/history_ranges.toml`).
+
+Not mended: births in a dearth (births.md), a door abroad for the poor (immigration.md) and the yield without a ceiling (supply.md, piece 4). Each needs a rule and a size from history, and none made the colony grow: it grew fed.
+
+The rulers, planets 1 to 8, both starts, to 2050, on the branch (the game is main's: nothing it reads moved). Money balanced every month in all sixteen. Each was played once, sixteen at a time on a shared machine, so the seconds are rough.
+
+| History | People 1900 | People 2050 | Real wage 1900, 2050 | The 1750 basket 1900, 2050 | Hungry months, 1750 to 2050 | The slowest year |
+|---|---|---|---|---|---|---|
+| Planet 1, landing | 661,942 | 1,267,026 | 7.38, 11.34 | 1.49, 1.82 | 187 | 6.97 s, 1947 |
+| Planet 1, settled | 501,539 | 278,257 | 14.76, 24.39 | 2.42, 4.41 | 305 | 6.48 s, 2014 |
+| Planet 2, landing | 1,379,596 | 4,538,108 | 0.77, 0.20 | 0.38, 0.03 | 564 | 13.14 s, 2004 |
+| Planet 2, settled | 473,054 | 359,376 | 6.50, 14.28 | 1.66, 3.76 | 123 | 7.09 s, 2006 |
+| Planet 3, landing | 1,021,457 | 1,806,669 | 3.80, 1.99 | 0.65, 0.51 | 491 | 12.31 s, 2003 |
+| Planet 3, settled | 491,746 | 378,238 | 12.58, 28.02 | 1.93, 4.21 | 114 | 6.02 s, 2039 |
+| Planet 4, landing | 941,739 | 1,158,584 | 8.38, 17.68 | 1.35, 2.57 | 127 | 6.11 s, 2050 |
+| Planet 4, settled | 478,766 | 336,304 | 14.79, 30.97 | 2.47, 5.23 | 114 | 5.95 s, 2023 |
+| Planet 5, landing | 589,572 | 1,762,149 | 5.81, 16.67 | 1.07, 1.96 | 176 | 8.22 s, 2030 |
+| Planet 5, settled | 502,624 | 385,240 | 14.98, 30.82 | 2.74, 5.55 | 102 | 6.20 s, 2046 |
+| Planet 6, landing | 429,297 | 714,120 | 7.43, 11.04 | 1.59, 2.66 | 116 | 6.42 s, 1994 |
+| Planet 6, settled | 472,677 | 314,402 | 10.25, 20.00 | 2.40, 4.61 | 130 | 7.09 s, 2008 |
+| Planet 7, landing | 861,003 | 1,386,114 | 5.33, 9.64 | 0.52, 0.72 | 329 | 9.38 s, 2038 |
+| Planet 7, settled | 500,812 | 347,797 | 9.81, 20.62 | 2.11, 4.41 | 104 | 6.09 s, 2035 |
+| Planet 8, landing | 866,190 | 2,087,488 | 6.79, 8.19 | 1.39, 1.39 | 136 | 5.58 s, 2007 |
+| Planet 8, settled | 518,921 | 360,812 | 15.13, 28.88 | 2.65, 5.39 | 126 | 6.25 s, 2007 |
+
+Against history: a settled start's people in 1900 are 3.5 to 3.8 times 1750's 135,000, where England's grew a little over five times; its real wage is 6.5 to 15.1 times 1750's, where Britain's rose 2.3 to 2.6 times. Two colonies grow poorer after 1900, planet 2's and planet 3's, and theirs are the slowest years, 13.1 s and 12.3 s of processor, where the bar is 6 s.
+In the game: News, A dearth of grain and The real wage doubles.
 
 ## 2026-12-19: why a settled region got rich too fast, made at home, iron that waits on itself, the map's third round of faults, ideas on history's schedule, the tree's ideas on their causes, plans read the price's path, the year's room stays until W3, the map's second five faults, medicine waits on what it waited on, lines buy along the way, schooled families count the children who live, locks priced as Jessop paid, prices together, crossings where the road runs, canals that take a course, the map's small faults, the great families leave, the farm's two faults, the window's small pieces, no idea waits on itself, the floors, the living's growth
 

@@ -30,6 +30,8 @@ What changed for a player in each marked version, the newest first. The game sho
 
 **Spinning takes as long as it did.** A spinner now takes a long day over a pound of wool, as Jefferson's did. Cloth costs about twice as much before the mills, and cotton cloth five times the work. A bloomery takes fifteen hours over a kilogram of bar iron, so the finery makes it. The spinners had been remarkably quick for people with one wheel.
 
+**One measure of what a wage buys.** The News now reads the wage on the People page, not the basket of 1750. By 1900 that basket was mostly wool, services and timber that nobody bought. The index went on buying planks long after everyone else stopped.
+
 **Ironmasters reckon their own ore.** A colony now digs iron ore decades sooner. A pit is reckoned at what the furnaces would pay for its ore. Planet 7's colony digs in the 1750s, not the 1820s. The bloomeries had been waiting for the ore to dig itself.
 
 **Canals end in a basin.** A canal no longer ends at the town's crossroads. It ends in a basin by the last street, and pays for any houses in its way. Universities now sit against their town, and towns far off show their streets. The woods have room to become forests.
