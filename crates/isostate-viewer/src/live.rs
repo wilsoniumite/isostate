@@ -340,6 +340,9 @@ pub struct Live {
     pub started: u64,
     /// the last picture taken of the window, for the saves (`Picture`)
     pub picture: Picture,
+    /// the saves asked of the keeper and written (`Tally`), for the tests to wait on
+    #[cfg(test)]
+    tally: std::sync::Arc<Tally>,
 }
 
 /// How going on with a saved game went.
@@ -1251,10 +1254,13 @@ pub fn start(o: &Opening) -> Result<(Replay, Live), String> {
     let for_saves = picture.clone();
     let leaving: std::sync::Arc<std::sync::atomic::AtomicBool> = Default::default();
     let stop = leaving.clone();
+    // the saves asked of the keeper and written, which the tests wait on
+    let tally: std::sync::Arc<Tally> = Default::default();
+    let count = tally.clone();
     let thread = std::thread::Builder::new()
         .name("isostate-sim".into())
         .spawn(move || {
-            let keeper = saver.map(|s| Keeper::new(s, packed, saved, tx_msg.clone(), for_saves));
+            let keeper = saver.map(|s| Keeper::new(s, packed, saved, tx_msg.clone(), for_saves, count));
             run_thread(game, cursor, learnt, keeper, begun, rx_cmd, tx_msg, &stop)
         })
         .map_err(|e| format!("cannot start the simulation thread: {e}"))?;
@@ -1282,6 +1288,8 @@ pub fn start(o: &Opening) -> Result<(Replay, Live), String> {
         months_kept: Some(months_kept),
         started,
         picture,
+        #[cfg(test)]
+        tally,
     };
     Ok((r, live))
 }
@@ -1306,15 +1314,59 @@ fn kept_of(game: &Game, packed: &mut iso::state_file::Packed, picture: Option<&[
 }
 
 /// What waits for the keeper: the latest copy of the game asked to be
-/// saved, whether a year ended among the saves asked for since the last was
-/// written (`Saver::write`), whether the place is to be looked at again at
-/// the next write (`Saver::look_again`), and whether the game is being left.
+/// saved and its number in the count (`Tally`), whether a year ended among
+/// the saves asked for since the last was written (`Saver::write`), whether
+/// the place is to be looked at again at the next write
+/// (`Saver::look_again`), and whether the game is being left.
 #[derive(Default)]
 struct Asked {
     game: Option<Box<Game>>,
+    number: u64,
     year_end: bool,
     look_again: bool,
     left: bool,
+}
+
+/// The keeper's count: the saves the game's thread has asked of it since the
+/// window opened, and the number of the last it has written. A save is
+/// counted as asked for before the answer that called for it goes to the
+/// window (`run_thread`), so that whoever has the answer knows its save is
+/// owed; once the two counts are the same, that save is in the file. A save
+/// let go for a later one before it was written (`Keeper`) is written with
+/// that one, which holds all it held. The tests wait on the count rather
+/// than on what the file says, since a save before the last can say the
+/// same (live_tests.rs, `Table::saved`).
+#[derive(Debug, Default)]
+struct Tally {
+    asked: std::sync::atomic::AtomicU64,
+    written: std::sync::atomic::AtomicU64,
+}
+
+impl Tally {
+    /// One more save asked for: its number.
+    fn owe(&self) -> u64 {
+        self.asked.fetch_add(1, std::sync::atomic::Ordering::SeqCst) + 1
+    }
+
+    /// The save of this number is written, and with it every one asked before it.
+    fn wrote(&self, number: u64) {
+        self.written.fetch_max(number, std::sync::atomic::Ordering::SeqCst);
+    }
+
+    /// The saves asked for, and the number of the last written.
+    #[cfg(test)]
+    fn counts(&self) -> (u64, u64) {
+        let asked = self.asked.load(std::sync::atomic::Ordering::SeqCst);
+        (asked, self.written.load(std::sync::atomic::Ordering::SeqCst))
+    }
+
+    /// Every save asked for is written. (The count asked is read first: a save
+    /// asked for and written after it only makes the written count larger.)
+    #[cfg(test)]
+    fn all_written(&self) -> bool {
+        let (asked, written) = self.counts();
+        written >= asked
+    }
 }
 
 /// Keeps the game saved, on a thread of its own: a save is packed and written
@@ -1325,9 +1377,10 @@ struct Asked {
 /// and the one that waits; about a gigabyte each in 1900), and a third only
 /// for the moment it takes the place of the one that waited. It
 /// tells the interface once when saving starts to fail and once when it works
-/// again.
+/// again, and counts the saves asked of it and written (`Tally`).
 struct Keeper {
     asked: std::sync::Arc<(Mutex<Asked>, std::sync::Condvar)>,
+    tally: std::sync::Arc<Tally>,
     thread: Option<std::thread::JoinHandle<()>>,
 }
 
@@ -1335,13 +1388,14 @@ impl Keeper {
     /// `saved`: whether the game's place could be written at all, so a failure
     /// is told once and not every year. `picture`: the last picture taken of
     /// the window, which goes in each save.
-    fn new(mut saver: Saver, mut packed: iso::state_file::Packed, mut saved: bool, tell: mpsc::Sender<Msg>, picture: Picture) -> Keeper {
+    fn new(mut saver: Saver, mut packed: iso::state_file::Packed, mut saved: bool, tell: mpsc::Sender<Msg>, picture: Picture, tally: std::sync::Arc<Tally>) -> Keeper {
         let asked: std::sync::Arc<(Mutex<Asked>, std::sync::Condvar)> = Default::default();
         let theirs = asked.clone();
+        let count = tally.clone();
         let thread = std::thread::Builder::new()
             .name("isostate-saves".into())
             .spawn(move || loop {
-                let (game, year_end, look_again, left) = {
+                let (game, number, year_end, look_again, left) = {
                     let (lock, wake) = &*theirs;
                     let Ok(mut a) = lock.lock() else { return };
                     while a.game.is_none() && !a.look_again && !a.left {
@@ -1349,7 +1403,7 @@ impl Keeper {
                         a = woken;
                     }
                     let a = &mut *a;
-                    (a.game.take(), std::mem::take(&mut a.year_end), std::mem::take(&mut a.look_again), a.left)
+                    (a.game.take(), a.number, std::mem::take(&mut a.year_end), std::mem::take(&mut a.look_again), a.left)
                 };
                 if look_again {
                     saver.look_again();
@@ -1357,6 +1411,10 @@ impl Keeper {
                 if let Some(game) = game {
                     let png = picture.lock().ok().and_then(|p| p.clone());
                     let now = saver.write(&kept_of(&game, &mut packed, png.as_deref()), year_end);
+                    // (written once it is in its place, before the copy is let go)
+                    if now.is_ok() {
+                        count.wrote(number);
+                    }
                     drop(game);
                     if let Err(e) = &now {
                         eprintln!("the game could not be saved: {e}");
@@ -1373,7 +1431,7 @@ impl Keeper {
                 }
             })
             .ok();
-        Keeper { asked, thread }
+        Keeper { asked, tally, thread }
     }
 
     fn ask(&self, with: impl FnOnce(&mut Asked)) {
@@ -1384,13 +1442,22 @@ impl Keeper {
         }
     }
 
-    /// Save the game as it stands: a copy of it is taken now, and written on
-    /// the keeper's thread. A copy that waited for it is let go.
-    fn keep(&self, game: &Game, year_end: bool) {
+    /// A save is to be asked for: counted now (`Tally`), so that it can be
+    /// counted before the answer that calls for it goes, and the copy taken
+    /// after. Its number, which `keep` is given with the copy.
+    fn owe(&self) -> u64 {
+        self.tally.owe()
+    }
+
+    /// Save the game as it stands, as the save numbered `number` (`owe`): a
+    /// copy of it is taken now, and written on the keeper's thread. A copy
+    /// that waited for it is let go.
+    fn keep(&self, game: &Game, year_end: bool, number: u64) {
         let copy = Box::new(game.clone());
         let mut before = None;
         self.ask(|a| {
             before = a.game.replace(copy);
+            a.number = number;
             a.year_end |= year_end;
         });
         // (the copy let go out of the lock)
@@ -1503,7 +1570,7 @@ fn run_thread(mut game: Game, mut cursor: LiveCursor, mut learnt: iso::inspect::
                 // the clock has stopped in the middle of a year: the months since the last save are kept
                 if std::mem::take(&mut unkept) {
                     if let Some(k) = &keeper {
-                        k.keep(&game, false);
+                        k.keep(&game, false, k.owe());
                     }
                 }
                 continue;
@@ -1590,13 +1657,16 @@ fn run_thread(mut game: Game, mut cursor: LiveCursor, mut learnt: iso::inspect::
         // order carried out or kept to wait and every edit taken back, so that nothing done by hand
         // waits for the year's end to be kept
         let changed = year_end || matches!(msg, Msg::Done { ok: true, .. } | Msg::TakenBack(_));
+        // (its save is counted before the answer goes, so that whoever has the answer knows the save
+        // is owed, and copied after it, so that the answer does not wait for the copy: `Tally`)
+        let owed = keeper.as_ref().filter(|_| changed).map(Keeper::owe);
         if tx.send(msg).is_err() {
             break;
         }
         if changed {
             unkept = false;
-            if let Some(k) = &keeper {
-                k.keep(&game, year_end);
+            if let (Some(k), Some(number)) = (&keeper, owed) {
+                k.keep(&game, year_end, number);
             }
         }
     }
@@ -1604,7 +1674,7 @@ fn run_thread(mut game: Game, mut cursor: LiveCursor, mut learnt: iso::inspect::
     // writes it before the thread ends
     if unkept {
         if let Some(k) = &keeper {
-            k.keep(&game, false);
+            k.keep(&game, false, k.owe());
         }
     }
     drop(keeper);
