@@ -7738,14 +7738,17 @@ mod tests {
             }
             out
         }
+        // the catalogue's text with its lines ended as `leave_out` and the rows below are written,
+        // whatever a checkout's line endings (a Windows one's are \r\n)
+        let standard = STANDARD.replace("\r\n", "\n");
         let cat = Catalogue::standard();
         let shade: Vec<usize> = (0..cat.plants.len()).filter(|&i| cat.plants[i].grows_in == Grows::InShade).collect();
         let rest: Vec<usize> = (0..cat.plants.len()).filter(|i| !shade.contains(i)).collect();
         // without their rows, and the two lineages they alone are of; and with them of the woods'
         // floor
-        let text = ["name = \"rainforest treelets\"\n", "name = \"gingers and heliconias\"\n"].iter().fold(leave_out(STANDARD, "plant", "in = \"shade\"\n"), |t, l| leave_out(&t, "lineage", l));
+        let text = ["name = \"rainforest treelets\"\n", "name = \"gingers and heliconias\"\n"].iter().fold(leave_out(&standard, "plant", "in = \"shade\"\n"), |t, l| leave_out(&t, "lineage", l));
         let without = Catalogue::read(&text).unwrap();
-        let woods = Catalogue::read(&STANDARD.replace("in = \"shade\"\n", "in = \"woods\"\n")).unwrap();
+        let woods = Catalogue::read(&standard.replace("in = \"shade\"\n", "in = \"woods\"\n")).unwrap();
         assert_eq!((shade.len(), without.plants.len()), (8, rest.len()));
         assert!(rest.iter().zip(&without.plants).all(|(&i, p)| cat.plants[i].name == p.name));
         let first = |chances: &[f32]| shares_of(chances).iter().zip(&cat.plants).filter(|(_, p)| habit(p.form).floors()).map(|(v, _)| v).sum::<f32>();
@@ -7767,8 +7770,8 @@ mod tests {
             assert!(thicker > 0.01, "{name}: its woods as thick of the woods' floor's rule, {thicker}");
         }
         // a flower said to grow in the shade is refused
-        let flower = STANDARD.replacen("name = \"wood anemones\"\nlineage = \"wood anemones\"\nsites = { fresh = 0.8, moist = 0.7 }\nin = \"woods\"\n", "name = \"wood anemones\"\nlineage = \"wood anemones\"\nsites = { fresh = 0.8, moist = 0.7 }\nin = \"shade\"\n", 1);
-        assert_ne!(flower, STANDARD);
+        let flower = standard.replacen("name = \"wood anemones\"\nlineage = \"wood anemones\"\nsites = { fresh = 0.8, moist = 0.7 }\nin = \"woods\"\n", "name = \"wood anemones\"\nlineage = \"wood anemones\"\nsites = { fresh = 0.8, moist = 0.7 }\nin = \"shade\"\n", 1);
+        assert_ne!(flower, standard);
         assert!(Catalogue::read(&flower).unwrap_err().contains("wood anemones"));
     }
 
