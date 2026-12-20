@@ -409,9 +409,244 @@ pub fn dijkstra(g: &Graph, sources: &[(usize, f64)], target: Option<usize>) -> P
     }
     // canals (docs/rules/canals.md): with a canal open the search has two layers
     if g.has_boats() {
+        if let Some(span) = boats_span(g) {
+            return dijkstra_boats_buckets(g, sources, target, span);
+        }
+        return dijkstra_boats(g, sources, target);
+    }
+    if g.min_w > 0.0 && g.max_w / g.min_w < 65_536.0 {
+        return dijkstra_heap_buckets(g, sources, target);
+    }
+    dijkstra_heap(g, sources, target)
+}
+
+/// `dijkstra` on the binary heap alone, as it was searched until 20 December
+/// 2026: what the tests hold the bucket queue's order to.
+#[cfg(test)]
+pub(crate) fn dijkstra_on_heap(g: &Graph, sources: &[(usize, f64)], target: Option<usize>) -> Paths {
+    if g.has_train() {
+        return dijkstra_layers(g, sources, target);
+    }
+    if g.has_boats() {
         return dijkstra_boats(g, sources, target);
     }
     dijkstra_heap(g, sources, target)
+}
+
+/// The cheapest and the dearest step of a graph with canals (an edge of the
+/// ground, a link of water, the wharf), where a bucket queue may order its
+/// search: None where they span too wide a range.
+fn boats_span(g: &Graph) -> Option<(f64, f64)> {
+    let (mut lo, mut hi) = (g.min_w.min(g.wharf), g.max_w.max(g.wharf));
+    for links in &g.boat {
+        for &(_, w) in links {
+            lo = lo.min(w);
+            hi = hi.max(w);
+        }
+    }
+    (lo > 0.0 && hi / lo < 65_536.0).then_some((lo, hi))
+}
+
+/// The heap's order within a bucket of `dijkstra_heap_buckets` and
+/// `dijkstra_boats_buckets`: the nodes not yet settled, by their cost (`at`),
+/// and at equal cost the higher node first, each once.
+fn heap_order(items: &mut Vec<u32>, settled: impl Fn(usize) -> bool, at: impl Fn(usize) -> f64) {
+    items.retain(|&u| !settled(u as usize));
+    items.sort_unstable_by(|&a, &b| at(a as usize).to_bits().cmp(&at(b as usize).to_bits()).then(b.cmp(&a)));
+    items.dedup();
+}
+
+/// `dijkstra_heap` on the bucket queue of `dijkstra_buckets`, each bucket
+/// settled in the heap's order: by distance, and at equal distance the higher
+/// cell first. Nothing in a bucket can shorten anything else in it, so its
+/// cells and their distances are known once the sweep reaches it; settled in
+/// the heap's order they relax their neighbours in the heap's order, and the
+/// distances, the predecessors and the order are the heap's to the bit. The
+/// sources are entered at their starting distances at once, as the heap
+/// enters them, and queued when the sweep reaches them. About twice as quick
+/// as the heap on the region's cost graph (speed-2x, 20 December 2026).
+fn dijkstra_heap_buckets(g: &Graph, sources: &[(usize, f64)], target: Option<usize>) -> Paths {
+    let N = g.N;
+    let mut dist = vec![f64::INFINITY; N];
+    let mut pred = vec![NO_PRED; N];
+    let mut done = vec![false; N];
+    let mut order: Vec<u32> = Vec::with_capacity(N);
+    // a step of one cheapest edge moves at least 1 + 1e-9 buckets, far more than rounding
+    let per_width = 1.0 / (g.min_w * (1.0 - 1e-9));
+    let bucket = |d: f64| (d * per_width) as usize;
+    let ring = ((g.max_w * per_width) as usize + 2).next_power_of_two();
+    let mask = ring - 1;
+    let mut buckets: Vec<Vec<u32>> = vec![Vec::new(); ring];
+    for &(s, d0) in sources {
+        debug_assert!(d0 >= 0.0);
+        if d0 < dist[s] {
+            dist[s] = d0;
+        }
+    }
+    let mut srcs: Vec<(usize, f64)> = sources.iter().copied().filter(|&(s, d0)| d0 == dist[s]).collect();
+    srcs.sort_unstable_by(|a, b| a.1.total_cmp(&b.1).then(a.0.cmp(&b.0)));
+    let mut next_src = 0;
+    let mut queued = 0usize;
+    let mut cur = match srcs.first() {
+        Some(&(_, d0)) => bucket(d0),
+        None => return Paths { dist, pred, order, by: Vec::new() },
+    };
+    loop {
+        while next_src < srcs.len() && bucket(srcs[next_src].1) <= cur {
+            buckets[cur & mask].push(srcs[next_src].0 as u32);
+            queued += 1;
+            next_src += 1;
+        }
+        if queued == 0 {
+            match srcs.get(next_src) {
+                Some(&(_, d0)) => {
+                    cur = bucket(d0);
+                    continue;
+                }
+                None => break,
+            }
+        }
+        let mut items = std::mem::take(&mut buckets[cur & mask]);
+        queued -= items.len();
+        heap_order(&mut items, |u| done[u], |u| dist[u]);
+        for &u in &items {
+            let u = u as usize;
+            done[u] = true;
+            order.push(u as u32);
+            if target == Some(u) {
+                return Paths { dist, pred, order, by: Vec::new() };
+            }
+            let du = dist[u];
+            for_each_edge(g, u, |k, v| {
+                if done[v] {
+                    return;
+                }
+                let nd = du + g.w[u * 8 + k];
+                if nd < dist[v] {
+                    dist[v] = nd;
+                    pred[v] = u as i64;
+                    buckets[bucket(nd) & mask].push(v as u32);
+                    queued += 1;
+                }
+            });
+        }
+        items.clear();
+        buckets[cur & mask] = items; // keep the allocation
+        cur += 1;
+    }
+    Paths { dist, pred, order, by: Vec::new() }
+}
+
+/// `dijkstra_boats` on the bucket queue, each bucket settled in the heap's
+/// order (node c the ground of cell c, N + c its water; at equal cost the
+/// higher node first), as `dijkstra_heap_buckets` settles the ground's: the
+/// same distances, predecessors, order and boats' loadings to the bit. `span`
+/// is the cheapest and dearest step (`boats_span`).
+fn dijkstra_boats_buckets(g: &Graph, sources: &[(usize, f64)], target: Option<usize>, span: (f64, f64)) -> Paths {
+    let N = g.N;
+    let mut dist = vec![f64::INFINITY; N];
+    let mut pred = vec![NO_PRED; N];
+    let mut done = vec![false; N];
+    let mut order: Vec<u32> = Vec::with_capacity(N);
+    // the water: cost of being afloat at each cell, and where that boat was loaded
+    let mut afloat = vec![f64::INFINITY; N];
+    let mut loaded = vec![0u32; N];
+    let mut done_w = vec![false; N];
+    let per_width = 1.0 / (span.0 * (1.0 - 1e-9));
+    let bucket = |d: f64| (d * per_width) as usize;
+    let ring = ((span.1 * per_width) as usize + 2).next_power_of_two();
+    let mask = ring - 1;
+    let mut buckets: Vec<Vec<u32>> = vec![Vec::new(); ring];
+    for &(s, d0) in sources {
+        debug_assert!(d0 >= 0.0);
+        if d0 < dist[s] {
+            dist[s] = d0;
+        }
+    }
+    let mut srcs: Vec<(usize, f64)> = sources.iter().copied().filter(|&(s, d0)| d0 == dist[s]).collect();
+    srcs.sort_unstable_by(|a, b| a.1.total_cmp(&b.1).then(a.0.cmp(&b.0)));
+    let mut next_src = 0;
+    let mut queued = 0usize;
+    let mut cur = match srcs.first() {
+        Some(&(_, d0)) => bucket(d0),
+        None => return Paths { dist, pred, order, by: Vec::new() },
+    };
+    loop {
+        while next_src < srcs.len() && bucket(srcs[next_src].1) <= cur {
+            buckets[cur & mask].push(srcs[next_src].0 as u32);
+            queued += 1;
+            next_src += 1;
+        }
+        if queued == 0 {
+            match srcs.get(next_src) {
+                Some(&(_, d0)) => {
+                    cur = bucket(d0);
+                    continue;
+                }
+                None => break,
+            }
+        }
+        let mut items = std::mem::take(&mut buckets[cur & mask]);
+        queued -= items.len();
+        heap_order(&mut items, |n| if n < N { done[n] } else { done_w[n - N] }, |n| if n < N { dist[n] } else { afloat[n - N] });
+        for &node in &items {
+            let node = node as usize;
+            if node < N {
+                let u = node;
+                let d = dist[u];
+                done[u] = true;
+                order.push(u as u32);
+                if target == Some(u) {
+                    return Paths { dist, pred, order, by: Vec::new() };
+                }
+                for_each_edge(g, u, |k, v| {
+                    if done[v] {
+                        return;
+                    }
+                    let nd = d + g.w[u * 8 + k];
+                    if nd < dist[v] {
+                        dist[v] = nd;
+                        pred[v] = u as i64;
+                        buckets[bucket(nd) & mask].push(v as u32);
+                        queued += 1;
+                    }
+                });
+                // on to a boat here
+                if !g.boat[u].is_empty() && !done_w[u] && d + g.wharf < afloat[u] {
+                    afloat[u] = d + g.wharf;
+                    loaded[u] = u as u32;
+                    buckets[bucket(afloat[u]) & mask].push((N + u) as u32);
+                    queued += 1;
+                }
+            } else {
+                let u = node - N;
+                let d = afloat[u];
+                done_w[u] = true;
+                for &(v, w) in &g.boat[u] {
+                    let v = v as usize;
+                    let nd = d + w;
+                    if !done_w[v] && nd < afloat[v] {
+                        afloat[v] = nd;
+                        loaded[v] = loaded[u];
+                        buckets[bucket(nd) & mask].push((N + v) as u32);
+                        queued += 1;
+                    }
+                }
+                // off the boat here (never where it was loaded: that would be a round trip)
+                let nd = d + g.wharf;
+                if loaded[u] as usize != u && !done[u] && nd < dist[u] {
+                    dist[u] = nd;
+                    pred[u] = loaded[u] as i64;
+                    buckets[bucket(nd) & mask].push(u as u32);
+                    queued += 1;
+                }
+            }
+        }
+        items.clear();
+        buckets[cur & mask] = items;
+        cur += 1;
+    }
+    Paths { dist, pred, order, by: Vec::new() }
 }
 
 /// Path costs only, from one or more sources entered at starting distances. Several

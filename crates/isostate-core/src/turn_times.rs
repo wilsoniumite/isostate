@@ -133,9 +133,53 @@ pub enum Step {
     /// `by_month::month` whole: the month's review and entry (also timed
     /// as `review` and `entry`) and the room and the rings they read.
     MonthByMonth,
+    // The yearly step (`sim::yearly`), part by part, so that what is left of
+    // `yearly` beside them is small
+    /// `people::growth` and `people::migration`.
+    YearlyPeople,
+    /// `tech::discovery` and `tech::diffusion`.
+    YearlyTech,
+    /// `sim::update_roads`: the year's carting laid on the ways, and the roads it wears.
+    YearlyRoads,
+    /// `traffic::year`.
+    YearlyTraffic,
+    /// `crossings::yearly`.
+    YearlyCrossings,
+    /// `ports::yearly`.
+    YearlyPorts,
+    /// `highways::yearly`.
+    YearlyHighways,
+    /// `canals::year_traffic` and `canals::plan`.
+    YearlyCanals,
+    /// `peopling::found_towns` and `peopling::move_with_cells`.
+    YearlyFounding,
+    /// `sim::after_transport`, both calls.
+    YearlyAfterTransport,
+    /// `far::year`.
+    YearlyFar,
+    /// `harvest::yearly`.
+    YearlyHarvest,
+    // The land's use, inside `land use`
+    /// `land::sector_bids`: every land sector's bid on every square.
+    LandBids,
+    /// `towns::update_urban`.
+    LandUrban,
+    /// `mines::review`.
+    LandMines,
+    /// `land::delta_fields`: each good's delivered price on every square.
+    LandDelta,
+    // The courses (`end: courses`), inside it
+    /// `courses::find`: places for the year's new links, and a course for each.
+    CoursesFind,
+    /// Inside it: each link's box laid and priced (`courses::priced`).
+    CoursesBox,
+    /// Each link's search (`finder::seek`).
+    CoursesSeek,
+    /// Each built course graded (`finder::grade`, three a link).
+    CoursesGrade,
 }
 
-const N: usize = 43;
+const N: usize = 63;
 const NAMES: [&str; N] = [
     "months",
     "year's end",
@@ -180,6 +224,26 @@ const NAMES: [&str; N] = [
     "month: bookkeeping",
     "month: after",
     "month: by month",
+    "yearly: people",
+    "yearly: tech",
+    "yearly: roads",
+    "yearly: traffic",
+    "yearly: crossings",
+    "yearly: ports",
+    "yearly: highways",
+    "yearly: canals",
+    "yearly: founding",
+    "yearly: after transport",
+    "yearly: far",
+    "yearly: harvest",
+    "land: bids",
+    "land: urban",
+    "land: mines",
+    "land: delta",
+    "courses: find",
+    "courses: box",
+    "courses: seek",
+    "courses: grade",
 ];
 
 /// Whether the turn is timed (read once from `ISOSTATE_TURN_TIMES`).
@@ -206,6 +270,28 @@ thread_local! {
     // thread keeps its own year and run
     static YEAR: RefCell<Sums> = RefCell::new(Sums::default());
     static RUN: RefCell<Sums> = RefCell::new(Sums::default());
+    static SCRATCH: RefCell<Vec<(&'static str, f64, u32)>> = const { RefCell::new(Vec::new()) };
+}
+
+/// SCRATCH: `f`, timed under `name` when the turn is timed.
+pub fn scratch<R>(name: &'static str, f: impl FnOnce() -> R) -> R {
+    if !on() {
+        return f();
+    }
+    let t0 = Instant::now();
+    let r = f();
+    let dt = t0.elapsed().as_secs_f64();
+    SCRATCH.with(|v| {
+        let mut v = v.borrow_mut();
+        match v.iter_mut().find(|x| x.0 == name) {
+            Some(x) => {
+                x.1 += dt;
+                x.2 += 1;
+            }
+            None => v.push((name, dt, 1)),
+        }
+    });
+    r
 }
 
 fn add(step: Step, secs: f64) {
@@ -296,7 +382,15 @@ pub fn year_done(year: i64) {
         return;
     }
     let y = YEAR.with(|y| std::mem::take(&mut *y.borrow_mut()));
-    eprintln!("{}", line(&format!("turn {year}"), &y));
+    let mut out = line(&format!("turn {year}"), &y);
+    let total = y.secs[Step::Months as usize] + y.secs[Step::YearEnd as usize];
+    SCRATCH.with(|v| {
+        for (name, secs, calls) in v.borrow_mut().drain(..) {
+            let share = if total > 0.0 { 100.0 * secs / total } else { 0.0 };
+            out.push_str(&format!(" {name} {secs:.4} ({share:.1}%, {calls} calls)"));
+        }
+    });
+    eprintln!("{out}");
     RUN.with(|r| {
         let mut r = r.borrow_mut();
         for k in 0..N {

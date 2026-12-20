@@ -366,36 +366,141 @@ fn take_up(g: &mut tr::Graph, laid: &Laid) {
 /// cheaper. Only what a cheaper edge can reach more cheaply is visited, so
 /// reckoning a short branch costs a search over its own neighbourhood and not
 /// over the whole map. The result is what a search from scratch would give.
+/// (`improve_into` gives the cells bettered alone, which is what the
+/// promoters and the harbour trusts read.)
+#[cfg(test)]
 pub(crate) fn improve(g: &tr::Graph, base: &[f64], changed: &[(usize, f64)]) -> Vec<f64> {
-    use std::cmp::Reverse;
-    use std::collections::BinaryHeap;
-    if g.has_boats() {
-        return improve_boats(g, base, changed);
-    }
+    let mut room = Better::default();
+    improve_into(g, base, changed, &boat_cells(g), &mut room, f64::INFINITY);
     let mut d = base.to_vec();
-    let mut heap: BinaryHeap<(Reverse<u64>, u32)> = BinaryHeap::new();
-    let relax = |d: &mut Vec<f64>, heap: &mut BinaryHeap<(Reverse<u64>, u32)>, u: usize, k: usize| {
-        if let Some(v) = tr::neighbour(g.H, g.W, u, k) {
-            let nd = d[u] + g.w[u * 8 + k];
-            if nd < d[v] {
-                d[v] = nd;
-                heap.push((Reverse(nd.to_bits()), v as u32));
-            }
-        }
-    };
-    for &(e, _) in changed {
-        relax(&mut d, &mut heap, e / 8, e % 8);
-    }
-    while let Some((Reverse(bits), u)) = heap.pop() {
-        let u = u as usize;
-        if f64::from_bits(bits) > d[u] {
-            continue;
-        }
-        for k in 0..8 {
-            relax(&mut d, &mut heap, u, k);
-        }
+    for &(c, v) in room.bettered() {
+        d[c as usize] = v;
     }
     d
+}
+
+/// The cells of `g` with a canal (a link of water from them), for `improve_into`.
+pub(crate) fn boat_cells(g: &tr::Graph) -> Vec<u32> {
+    if !g.has_boats() {
+        return Vec::new();
+    }
+    (0..g.N).filter(|&c| !g.boat[c].is_empty()).map(|c| c as u32).collect()
+}
+
+/// What `improve_into` works in, kept from one call to the next so that a
+/// call costs what it visits and not the map: each cell's cost where the
+/// search bettered it (NaN where `base` stands), and the cells it bettered;
+/// on a graph with canals the same for the water.
+#[derive(Default)]
+pub(crate) struct Better {
+    d: Vec<f64>,
+    cells: Vec<u32>,
+    afloat: Vec<f64>,
+    floated: Vec<u32>,
+    /// The cells bettered, each once and in order, with their costs (`bettered`).
+    out: Vec<(u32, f64)>,
+}
+
+impl Better {
+    fn ready(&mut self, n: usize) {
+        if self.d.len() != n {
+            self.d = vec![f64::NAN; n];
+            self.afloat = vec![f64::INFINITY; n];
+        }
+        for &c in &self.cells {
+            self.d[c as usize] = f64::NAN;
+        }
+        for &c in &self.floated {
+            self.afloat[c as usize] = f64::INFINITY;
+        }
+        self.cells.clear();
+        self.floated.clear();
+        self.out.clear();
+    }
+
+    /// Cell c's cost on `base` as the search has bettered it.
+    #[inline]
+    fn get(&self, base: &[f64], c: usize) -> f64 {
+        let v = self.d[c];
+        if v.is_nan() { base[c] } else { v }
+    }
+
+    #[inline]
+    fn set(&mut self, c: usize, v: f64) {
+        if self.d[c].is_nan() {
+            self.cells.push(c as u32);
+        }
+        self.d[c] = v;
+    }
+
+    #[inline]
+    fn set_afloat(&mut self, c: usize, v: f64) {
+        if self.afloat[c] == f64::INFINITY {
+            self.floated.push(c as u32);
+        }
+        self.afloat[c] = v;
+    }
+
+    /// The cells the last `improve_into` bettered, each once, by cell, with
+    /// their new costs: every other cell's is `base`'s.
+    pub(crate) fn bettered(&self) -> &[(u32, f64)] {
+        &self.out
+    }
+
+    /// Cell c's cost after the last `improve_into` on `base`.
+    pub(crate) fn at(&self, base: &[f64], c: usize) -> f64 {
+        self.get(base, c)
+    }
+}
+
+/// `improve`, the cells it betters left in `room` (`Better::bettered`,
+/// `Better::at`) and the rest standing in `base`: the same search, read and
+/// written through the room, so that each cell's cost is the one `improve`
+/// gives to the bit. `boats` are `g`'s cells with a canal (`boat_cells`).
+///
+/// With `stop` finite the search ends once all it has still to settle costs
+/// `stop` or more: a cell whose cost in `base` is no more than `stop` then
+/// reads its cost after the change to the bit (bettered below `stop`, it was
+/// settled before the end; one not yet bettered cannot be bettered below its
+/// cost in `base`), and the rest are not to be read. A reckoning that reads
+/// only some cells (the towns a town trades with) stops at the dearest of them.
+pub(crate) fn improve_into(g: &tr::Graph, base: &[f64], changed: &[(usize, f64)], boats: &[u32], room: &mut Better, stop: f64) {
+    use std::cmp::Reverse;
+    use std::collections::BinaryHeap;
+    room.ready(g.N);
+    if g.has_boats() {
+        improve_boats(g, base, changed, boats, room, stop);
+    } else {
+        let mut heap: BinaryHeap<(Reverse<u64>, u32)> = BinaryHeap::new();
+        let relax = |room: &mut Better, heap: &mut BinaryHeap<(Reverse<u64>, u32)>, u: usize, k: usize| {
+            if let Some(v) = tr::neighbour(g.H, g.W, u, k) {
+                let nd = room.get(base, u) + g.w[u * 8 + k];
+                if nd < room.get(base, v) {
+                    room.set(v, nd);
+                    heap.push((Reverse(nd.to_bits()), v as u32));
+                }
+            }
+        };
+        for &(e, _) in changed {
+            relax(room, &mut heap, e / 8, e % 8);
+        }
+        while let Some((Reverse(bits), u)) = heap.pop() {
+            let u = u as usize;
+            if f64::from_bits(bits) >= stop {
+                break;
+            }
+            if f64::from_bits(bits) > room.get(base, u) {
+                continue;
+            }
+            for k in 0..8 {
+                relax(room, &mut heap, u, k);
+            }
+        }
+    }
+    let mut out = std::mem::take(&mut room.out);
+    out.extend(room.cells.iter().map(|&c| (c, room.d[c as usize])));
+    out.sort_unstable_by_key(|x| x.0);
+    room.out = out;
 }
 
 /// `improve` on a graph with canals (`transport::dijkstra_boats` has the two
@@ -403,69 +508,71 @@ pub(crate) fn improve(g: &tr::Graph, base: &[f64], changed: &[(usize, f64)]) -> 
 /// again from every cell with a canal; that is a search over the canals alone,
 /// and then the ground is visited only where a cheaper edge or a boat improves
 /// on it. The result is again what a search from scratch would give.
-fn improve_boats(g: &tr::Graph, base: &[f64], changed: &[(usize, f64)]) -> Vec<f64> {
+fn improve_boats(g: &tr::Graph, base: &[f64], changed: &[(usize, f64)], boats: &[u32], room: &mut Better, stop: f64) {
     use std::cmp::Reverse;
     use std::collections::BinaryHeap;
     let N = g.N;
-    let mut d = base.to_vec();
-    let mut afloat = vec![f64::INFINITY; N];
     // node c is the ground of cell c, node N + c its water
     let mut heap: BinaryHeap<(Reverse<u64>, u32)> = BinaryHeap::new();
-    for c in 0..N {
-        if !g.boat[c].is_empty() && d[c].is_finite() {
-            afloat[c] = d[c] + g.wharf;
-            heap.push((Reverse(afloat[c].to_bits()), (N + c) as u32));
+    for &c in boats {
+        let c = c as usize;
+        let dc = room.get(base, c);
+        if dc.is_finite() {
+            room.set_afloat(c, dc + g.wharf);
+            heap.push((Reverse(room.afloat[c].to_bits()), (N + c) as u32));
         }
     }
     for &(e, _) in changed {
         let (u, k) = (e / 8, e % 8);
         if let Some(v) = tr::neighbour(g.H, g.W, u, k) {
-            let nd = d[u] + g.w[e];
-            if nd < d[v] {
-                d[v] = nd;
+            let nd = room.get(base, u) + g.w[e];
+            if nd < room.get(base, v) {
+                room.set(v, nd);
                 heap.push((Reverse(nd.to_bits()), v as u32));
             }
         }
     }
     while let Some((Reverse(bits), node)) = heap.pop() {
         let at = f64::from_bits(bits);
+        if at >= stop {
+            break;
+        }
         if (node as usize) < N {
             let u = node as usize;
-            if at > d[u] {
+            if at > room.get(base, u) {
                 continue;
             }
             for k in 0..8 {
                 if let Some(v) = tr::neighbour(g.H, g.W, u, k) {
                     let nd = at + g.w[u * 8 + k];
-                    if nd < d[v] {
-                        d[v] = nd;
+                    if nd < room.get(base, v) {
+                        room.set(v, nd);
                         heap.push((Reverse(nd.to_bits()), v as u32));
                     }
                 }
             }
-            if !g.boat[u].is_empty() && at + g.wharf < afloat[u] {
-                afloat[u] = at + g.wharf;
-                heap.push((Reverse(afloat[u].to_bits()), (N + u) as u32));
+            if !g.boat[u].is_empty() && at + g.wharf < room.afloat[u] {
+                room.set_afloat(u, at + g.wharf);
+                heap.push((Reverse(room.afloat[u].to_bits()), (N + u) as u32));
             }
         } else {
             let u = node as usize - N;
-            if at > afloat[u] {
+            if at > room.afloat[u] {
                 continue;
             }
             for &(v, w) in &g.boat[u] {
                 let v = v as usize;
-                if at + w < afloat[v] {
-                    afloat[v] = at + w;
-                    heap.push((Reverse(afloat[v].to_bits()), (N + v) as u32));
+                if at + w < room.afloat[v] {
+                    room.set_afloat(v, at + w);
+                    heap.push((Reverse(room.afloat[v].to_bits()), (N + v) as u32));
                 }
             }
-            if at + g.wharf < d[u] {
-                d[u] = at + g.wharf;
-                heap.push((Reverse(d[u].to_bits()), u as u32));
+            if at + g.wharf < room.get(base, u) {
+                room.set(u, at + g.wharf);
+                heap.push((Reverse(room.get(base, u).to_bits()), u as u32));
             }
         }
     }
-    d
 }
 
 /// The network as the promoters reckon with it this year: what is laid and what
@@ -489,6 +596,8 @@ struct Net {
     /// The route graph, and the cheapest route from the network to every cell.
     route: tr::Graph,
     reach: Option<tr::Paths>,
+    /// Room for the searches that better the costs (`improve_into`).
+    room: Better,
 }
 
 impl Net {
@@ -519,7 +628,7 @@ impl Net {
         let route = build_graph(&st.world, &laid, &way.build);
         let heads = way.heads.map_or_else(Vec::new, |heads| heads(st));
         let any = laid.iter().any(|&l| l) || !heads.is_empty();
-        Net { laid, any, heads, g, act, d, from_town: BTreeMap::new(), route, reach: None }
+        Net { laid, any, heads, g, act, d, from_town: BTreeMap::new(), route, reach: None, room: Better::default() }
     }
 
     /// The cheapest route from any point of the network to `target`: its cells
@@ -559,24 +668,36 @@ impl Net {
         }
         let line = lay_line(&mut self.g, &st.world, way, &self.laid, path, new_cells);
         let changed = &line.edges;
-        let d1 = improve(&self.g, &self.d, changed);
+        // only the cells the line makes cheaper are read: every other cell's saving is nothing,
+        // which adds nothing to the sum (`improve_into`)
+        let boats = boat_cells(&self.g);
+        let room = &mut self.room;
+        improve_into(&self.g, &self.d, changed, &boats, room, f64::INFINITY);
         let mut local = 0.0;
-        for c in 0..st.N {
-            let f = st.cell_flow_year[c];
-            if f > 0.0 && self.d[c].is_finite() && d1[c].is_finite() {
-                local += f * (self.d[c] - d1[c]).max(0.0);
+        for &(c, d1) in room.bettered() {
+            let (c, f) = (c as usize, st.cell_flow_year[c as usize]);
+            if f > 0.0 && self.d[c].is_finite() && d1.is_finite() {
+                local += f * (self.d[c] - d1).max(0.0);
             }
         }
         let F = &st.trade_F_year;
         let mut trade = 0.0;
         for (n, &t) in towns.iter().enumerate() {
             let c0 = &self.from_town[&t];
-            let c1 = improve(&self.g, c0, changed);
+            // the towns its trade is reckoned with: the search need settle no further than the
+            // dearest of them, and none at all where it trades with none (a pair that does not
+            // trade adds nothing to the sum)
+            let with = |j: usize| j != t && !towns[..n].contains(&j) && F[(t, j)] + F[(j, t)] != 0.0 && c0[st.town_node[j]].is_finite();
+            let stop = self.act.iter().filter(|&&j| with(j)).map(|&j| c0[st.town_node[j]]).fold(f64::NEG_INFINITY, f64::max);
+            if stop == f64::NEG_INFINITY {
+                continue;
+            }
+            improve_into(&self.g, c0, changed, &boats, room, stop);
             for &j in &self.act {
-                if j == t || towns[..n].contains(&j) {
+                if !with(j) {
                     continue;
                 }
-                let (was, now) = (c0[st.town_node[j]], c1[st.town_node[j]]);
+                let (was, now) = (c0[st.town_node[j]], room.at(c0, st.town_node[j]));
                 if was.is_finite() && now.is_finite() && now < was {
                     trade += (F[(t, j)] + F[(j, t)]) * (was - now);
                 }
@@ -1610,6 +1731,46 @@ mod tests {
         // and taking it up again leaves the graph as it was
         unlay(&mut g, &changed);
         assert!(g.w.iter().zip(&before).all(|(x, y)| x.to_bits() == y.to_bits()));
+    }
+
+    /// The searches on the bucket queue settle every cell as the heap settles it
+    /// (speed-2x, 20 December 2026): the same costs, predecessors and order, to the
+    /// bit, on the land's cost graph and on it with a canal dug, from one town, from
+    /// all of them, and toward a target.
+    #[test]
+    fn the_bucket_queue_settles_as_the_heap() {
+        let (st, _) = island();
+        let (P, C) = (default_params(), default_content());
+        let canal = crate::canals::way(&st, &C, &P);
+        let act: Vec<usize> = (0..st.T_max).filter(|&t| st.town_active[t]).collect();
+        let towns: Vec<(usize, f64)> = act.iter().map(|&t| (st.town_node[t], 0.0)).collect();
+        let same = |g: &tr::Graph, sources: &[(usize, f64)], target: Option<usize>| {
+            let (a, b) = (tr::dijkstra(g, sources, target), tr::dijkstra_on_heap(g, sources, target));
+            assert!(a.dist.iter().zip(&b.dist).all(|(x, y)| x.to_bits() == y.to_bits()), "the costs");
+            assert_eq!(a.pred, b.pred, "the predecessors");
+            assert_eq!(a.order, b.order, "the order");
+        };
+        // a canal along the route between the first two towns
+        let route = build_graph(&st.world, &vec![false; st.N], &canal.build);
+        let (na, nb) = (st.town_node[act[0]], st.town_node[act[1]]);
+        let path = tr::path_cells(&tr::dijkstra(&route, &[(na, 0.0)], Some(nb)).pred, na, nb);
+        let mut laid = vec![false; st.N];
+        for &c in &path {
+            laid[c] = true;
+        }
+        let mut dug = st.graph.clone();
+        lay_line(&mut dug, &st.world, &canal, &laid, &path, &path);
+        assert!(!st.graph.has_boats() && dug.has_boats());
+        for g in [&st.graph, &dug] {
+            for &t in &towns {
+                same(g, &[t], None);
+            }
+            same(g, &towns, None);
+            same(g, &[towns[0]], Some(towns[towns.len() - 1].0));
+            // sources entered at starting distances, one of them twice
+            let staggered: Vec<(usize, f64)> = towns.iter().enumerate().map(|(i, &(n, _))| (n, 0.37 * i as f64)).chain([(towns[0].0, 0.1)]).collect();
+            same(g, &staggered, None);
+        }
     }
 
     /// The same for a way that floats, and for a railway laid where a canal is.

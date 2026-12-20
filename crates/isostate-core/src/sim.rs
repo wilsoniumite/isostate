@@ -543,11 +543,15 @@ pub fn yearly(st: &mut State, C: &Content, P: &Params, rng: &mut Rngs, year: i64
     st.ind_labor = bincount(&st.f_town, &ind_w, T);
     st.cell_labor = bincount(&st.ex_cell, &st.ex_labor, N);
 
+    // the turn timed (`turn_times`, off unless asked): the yearly step part by part
+    use crate::turn_times::{time, Step};
     let mut founded = Vec::new();
     if !warm {
-        people::growth(st, C, P, year, events);
-        people::migration(st, C, P, year);
-        tech::discovery(st, C, P, &mut rng.tech, year, events);
+        time(Step::YearlyPeople, || {
+            people::growth(st, C, P, year, events);
+            people::migration(st, C, P, year);
+        });
+        time(Step::YearlyTech, || tech::discovery(st, C, P, &mut rng.tech, year, events));
         // towns founded (docs/rules/towns-founded.md): the founding rule runs below, once the year's roads are known
     } else {
         st.y_ratio = st.y_acc.iter().map(|v| v / 12.0).collect();
@@ -555,22 +559,22 @@ pub fn yearly(st: &mut State, C: &Content, P: &Params, rng: &mut Rngs, year: i64
         st.food_min_acc.iter_mut().for_each(|v| *v = 9.0);
         st.engel.meals.new_year();
     }
-    tech::diffusion(st, C, P);
+    time(Step::YearlyTech, || tech::diffusion(st, C, P));
     st.cell_flow_year = st.cell_flow.clone();
-    update_roads(st, C, P, year);
+    time(Step::YearlyRoads, || update_roads(st, C, P, year));
     // traffic (docs/rules/traffic.md): the same carting once more, link by link; it only watches
-    crate::traffic::year(st, P, year, warm);
+    time(Step::YearlyTraffic, || crate::traffic::year(st, P, year, warm));
     // crossings (docs/rules/crossings.md): the year's traffic over water, and the bridges it pays for
-    crate::crossings::yearly(st, C, P, year, warm);
+    time(Step::YearlyCrossings, || crate::crossings::yearly(st, C, P, year, warm));
     // ports (docs/rules/ports.md): the year's weight through the shore, and the berths it pays for
-    crate::ports::yearly(st, C, P, year, warm);
+    time(Step::YearlyPorts, || crate::ports::yearly(st, C, P, year, warm));
     // highways (docs/rules/highways.md): the year's through traffic, and the state's ways that pay
-    crate::highways::yearly(st, C, P, year, warm);
+    time(Step::YearlyHighways, || crate::highways::yearly(st, C, P, year, warm));
     // canals (docs/rules/canals.md): what the year's goods put on the water, on the
     // paths they took (before the paths are worked out again)
-    crate::canals::year_traffic(st, C, P, year, warm);
+    time(Step::YearlyCanals, || crate::turn_times::scratch("canals: traffic", || crate::canals::year_traffic(st, C, P, year, warm)));
     if !warm {
-        founded = crate::peopling::found_towns(st, C, P, year, events);
+        founded = time(Step::YearlyFounding, || crate::turn_times::scratch("founding: found", || crate::peopling::found_towns(st, C, P, year, events)));
         // people: what each cell paid to reach its market, before the paths are worked out again
         st.pp_dcatch_was = st.dcatch.clone();
     }
@@ -586,9 +590,9 @@ pub fn yearly(st: &mut State, C: &Content, P: &Params, rng: &mut Rngs, year: i64
     land::update_transport(st, C, P);
     // people: households go with their cells every year, not only at a founding
     if !warm {
-        crate::peopling::move_with_cells(st, C, P);
+        time(Step::YearlyFounding, || crate::peopling::move_with_cells(st, C, P));
     }
-    after_transport(st, C, P);
+    time(Step::YearlyAfterTransport, || after_transport(st, C, P));
     // city (docs/rules/ground.md): after 1900, works are more productive in larger towns
     crate::city::year_scale(st, P, year);
     crate::turn_times::time(crate::turn_times::Step::Productivity, || firms::update_productivity(st, C, P));
@@ -599,10 +603,10 @@ pub fn yearly(st: &mut State, C: &Content, P: &Params, rng: &mut Rngs, year: i64
     }
     crate::turn_times::time(crate::turn_times::Step::LandUse, || {
         land::update_land_use(st, C, P, year, &pbar, &wbar, false);
-        land::delta_fields(st, C, P);
+        time(Step::LandDelta, || land::delta_fields(st, C, P));
     });
     // the far cost (docs/rules/far-cost.md): c on every land square, read by nothing (nothing while off)
-    crate::far::year(st, C, P, year, &pbar, &wbar);
+    time(Step::YearlyFar, || crate::far::year(st, C, P, year, &pbar, &wbar));
     // by month (src/by_month.rs): each works was reviewed, and each town's
     // entrants came, in its own month, and the year's lists hold what its months
     // did; only the ground turns here (and the year's tally of what was added,
@@ -620,14 +624,14 @@ pub fn yearly(st: &mut State, C: &Content, P: &Params, rng: &mut Rngs, year: i64
     if !by_month {
         crate::turn_times::time(crate::turn_times::Step::Entry, || firms::entry(st, C, P, &mut rng.firms, year, &pbar, &wbar, None));
     }
-    after_transport(st, C, P);
+    time(Step::YearlyAfterTransport, || after_transport(st, C, P));
     // harvest: the books close on the year's crop and the coming year's weather is
     // drawn, on the land as it has just been shared out
-    harvest::yearly(st, C, P, &mut rng.harvest, year, events, warm);
+    time(Step::YearlyHarvest, || harvest::yearly(st, C, P, &mut rng.harvest, year, events, warm));
     if !warm {
         crate::turn_times::time(crate::turn_times::Step::RailPlan, || crate::railways::plan(st, C, P, year, &pbar, events));
         // canals (docs/rules/canals.md): their promoters look round too
-        crate::canals::plan(st, C, P, year, &pbar, events);
+        time(Step::YearlyCanals, || crate::turn_times::scratch("canals: plan", || crate::canals::plan(st, C, P, year, &pbar, events)));
         notable_closures(st, C, P, &closed, year, events);
     }
 }

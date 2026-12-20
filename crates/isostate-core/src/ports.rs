@@ -373,7 +373,8 @@ fn shore_traffic(st: &State) -> Vec<f64> {
 /// the berth laid, the carting between every cell and its market (`d0`, each
 /// cell's cost to its cheapest market on `g`) and on the trade between every
 /// pair of towns (`from`, each active town's cost to every cell).
-fn saving(st: &State, g: &mut tr::Graph, d0: &[f64], from: &[(usize, Vec<f64>)], cell: usize, kind: u8, year: i64, freight: f64) -> f64 {
+#[allow(clippy::too_many_arguments)]
+fn saving(st: &State, g: &mut tr::Graph, d0: &[f64], from: &[(usize, &[f64])], boats: &[u32], room: &mut crate::ways::Better, cell: usize, kind: u8, year: i64, freight: f64) -> f64 {
     let (H, W) = (st.world.H, st.world.W);
     let new = charge(kind, year).max(1e-3);
     let mut changed = Vec::new();
@@ -393,23 +394,36 @@ fn saving(st: &State, g: &mut tr::Graph, d0: &[f64], from: &[(usize, Vec<f64>)],
     if changed.is_empty() {
         return 0.0;
     }
-    let d1 = crate::ways::improve(g, d0, &changed);
+    // only the cells the berth makes cheaper are read: every other cell's saving is nothing,
+    // which adds nothing to the sum (`ways::improve_into`)
+    crate::ways::improve_into(g, d0, &changed, boats, room, f64::INFINITY);
     let mut local = 0.0;
-    for c in 0..st.N {
-        let f = st.cell_flow_year[c];
-        if f > 0.0 && d0[c].is_finite() && d1[c].is_finite() {
-            local += f * (d0[c] - d1[c]).max(0.0);
+    for &(c, d1) in room.bettered() {
+        let (c, f) = (c as usize, st.cell_flow_year[c as usize]);
+        if f > 0.0 && d0[c].is_finite() && d1.is_finite() {
+            local += f * (d0[c] - d1).max(0.0);
         }
     }
     let F = &st.trade_F_year;
     let mut trade = 0.0;
     if F.rows == st.T_max {
-        for (n, (t, c0)) in from.iter().enumerate() {
-            let c1 = crate::ways::improve(g, c0, &changed);
-            for (j, _) in &from[n + 1..] {
-                let (was, now) = (c0[st.town_node[*j]], c1[st.town_node[*j]]);
+        for (n, &(t, c0)) in from.iter().enumerate() {
+            // the towns its trade is reckoned with: the search need settle no further than the
+            // dearest of them, and none at all where it trades with none (a pair that does not
+            // trade adds nothing to the sum)
+            let with = |j: usize| F[(t, j)] + F[(j, t)] != 0.0 && c0[st.town_node[j]].is_finite();
+            let stop = from[n + 1..].iter().filter(|&&(j, _)| with(j)).map(|&(j, _)| c0[st.town_node[j]]).fold(f64::NEG_INFINITY, f64::max);
+            if stop == f64::NEG_INFINITY {
+                continue;
+            }
+            crate::ways::improve_into(g, c0, &changed, boats, room, stop);
+            for &(j, _) in &from[n + 1..] {
+                if !with(j) {
+                    continue;
+                }
+                let (was, now) = (c0[st.town_node[j]], room.at(c0, st.town_node[j]));
                 if was.is_finite() && now.is_finite() && now < was {
-                    trade += (F[(*t, *j)] + F[(*j, *t)]) * (was - now);
+                    trade += (F[(t, j)] + F[(j, t)]) * (was - now);
                 }
             }
         }
@@ -438,7 +452,7 @@ fn cost_of(st: &State, kind: u8, t: usize) -> f64 {
 /// town's harbour trust puts the best berth that would pay for itself in hand.
 pub fn yearly(st: &mut State, C: &Content, P: &Params, year: i64, warm: bool) {
     ensure(st);
-    st.ports.traffic = shore_traffic(st);
+    st.ports.traffic = crate::turn_times::scratch("ports: shore", || shore_traffic(st));
     if warm {
         return;
     }
@@ -499,11 +513,47 @@ pub fn yearly(st: &mut State, C: &Content, P: &Params, year: i64, warm: bool) {
     }
     // the graph the trusts reckon on: the year's, with the railway put back on the ground
     let mut g = st.graph.clone();
+    let layered = g.has_train();
     g.flatten_train();
     let act: Vec<usize> = (0..T).filter(|&t| st.town_active[t]).collect();
-    let nodes: Vec<(usize, f64)> = act.iter().map(|&t| (st.town_node[t], 0.0)).collect();
-    let d0 = tr::distances(&g, &nodes);
-    let from: Vec<(usize, Vec<f64>)> = act.iter().map(|&t| (t, tr::distances(&g, &[(st.town_node[t], 0.0)]))).collect();
+    // each active town's cost to every cell, and each cell's to its cheapest town: where the
+    // railway is not a layer of its own (up to 1900) the graph is the year's own, and these are
+    // the year's paths (`State::dist`, worked out on it by `land::update_transport`), the same
+    // costs to the bit as a search afresh gives them (until 20 December 2026 they were searched
+    // again here, a search for every town: speed-2x)
+    let year_paths = !layered && st.dist.rows == T && st.dist.cols == st.N;
+    let made: Vec<Vec<f64>> = if year_paths { Vec::new() } else { act.iter().map(|&t| tr::distances(&g, &[(st.town_node[t], 0.0)])).collect() };
+    let (d0, from): (Vec<f64>, Vec<(usize, &[f64])>) = crate::turn_times::scratch("ports: from", || {
+        if year_paths {
+            let from: Vec<(usize, &[f64])> = act.iter().map(|&t| (t, st.dist.row(t))).collect();
+            let mut d0 = vec![f64::INFINITY; st.N];
+            for (_, row) in &from {
+                for (d, &x) in d0.iter_mut().zip(row.iter()) {
+                    if x < *d {
+                        *d = x;
+                    }
+                }
+            }
+            (d0, from)
+        } else {
+            let nodes: Vec<(usize, f64)> = act.iter().map(|&t| (st.town_node[t], 0.0)).collect();
+            (tr::distances(&g, &nodes), act.iter().zip(&made).map(|(&t, row)| (t, &row[..])).collect())
+        }
+    });
+    // SCRATCH: the year's paths against a search afresh, to the bit
+    if year_paths && std::env::var_os("SPEED_CHECK").is_some() {
+        let nodes: Vec<(usize, f64)> = act.iter().map(|&t| (st.town_node[t], 0.0)).collect();
+        let fresh = tr::distances(&g, &nodes);
+        assert!(fresh.iter().zip(&d0).all(|(x, y)| x.to_bits() == y.to_bits()), "ports d0 differs in {year}");
+        for &(t, row) in &from {
+            let f = tr::distances(&g, &[(st.town_node[t], 0.0)]);
+            assert!(f.iter().zip(row.iter()).all(|(x, y)| x.to_bits() == y.to_bits()), "ports from town {t} differs in {year}");
+        }
+        eprintln!("SPEED_CHECK ports {year}: {} towns the same", from.len());
+    }
+    // the cells with a canal, and room for the searches that better the costs (`ways::improve_into`)
+    let boats = crate::ways::boat_cells(&g);
+    let mut room = crate::ways::Better::default();
     let mut new_works = Vec::new();
     for t in 0..T {
         if screen[t].is_empty() {
@@ -522,7 +572,7 @@ pub fn yearly(st: &mut State, C: &Content, P: &Params, year: i64, warm: bool) {
                 cells_priced.push(c);
             }
             let cost = cost_of(st, kind, t);
-            let saves = saving(st, &mut g, &d0, &from, c, kind, year, freight);
+            let saves = crate::turn_times::scratch("ports: saving", || saving(st, &mut g, &d0, &from, &boats, &mut room, c, kind, year, freight));
             if std::env::var_os("ISOSTATE_PORTS_DEBUG").is_some() {
                 eprintln!("ports {year} town {t} cell {c} kind {kind}: weight {:.0}, own {:.1}, saves {:.1}, cost {:.1}, hurdle {:.1}, lords {:.1}", st.ports.traffic[c], freight * st.ports.traffic[c] * (charge(st.ports.berth[c], year) - charge(kind, year)), saves, cost, X.hurdle * cost, st.lord_cash[t]);
             }
