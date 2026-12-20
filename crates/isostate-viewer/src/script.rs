@@ -879,7 +879,7 @@ fn clock_year(world: &World) -> (usize, usize) {
 fn season(world: &World) -> f32 {
     let forced = world.get_resource::<crate::SeasonMats>().and_then(|m| m.forced);
     let date = crate::season_phase(world.resource::<crate::SeasonClock>(), forced);
-    crate::region_year::of(&world.resource::<Data>().r).season_of(date)
+    world.get_resource::<Data>().map_or(date, |d| crate::region_year::of(&d.r).season_of(date))
 }
 
 fn date_text(world: &mut World) -> String {

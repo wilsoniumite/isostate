@@ -113,15 +113,15 @@ struct PatchworkParams {
     // view's wash is the other year's, from the fourth and fifth bands of the overlay's
     // texture; below 0, no swipe
     swipe: f32,
-    // 1 on the new land, whose sea's shore is drawn smooth from `shore_tex`
-    // (0 leaves the shore where the mesh crosses the tide)
-    sea_shore: f32,
     // the phase of the island's year whose look of growing things the region has on the date
     // `season` (region_year.rs `isle`): the fields, the grass, the hedges, the heath, the gardens
     isle: f32,
     // how deep in its winter's cold the region is, 0 to 1 (region_year.rs `cold`): the frost on
     // the ground, the snow line come down the hills, the pools frozen
     cold: f32,
+    // 1 on the new land, whose sea's shore is drawn smooth from `shore_tex`
+    // (0 leaves the shore where the mesh crosses the tide)
+    sea_shore: f32,
 }
 
 // 3 where this pixel lies on the compared year's side of the swipe, 0 elsewhere: the band of
