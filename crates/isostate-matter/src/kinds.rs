@@ -1,8 +1,8 @@
 //! Kinds of process (docs/designs/matter-era.md at v0.6.0): every row the three stages write has exactly one kind,
 //! read from `data/kinds.toml`. A kind holds rows by their class, refined where one class holds different
 //! work (mine rows by their deposit's method, dressing rows by their method, material rows by what they
-//! make, and one class name used by nature's rules and the templates for different work by the layer that
-//! wrote it). Each kind names its nearest kind or land sector of the game's `data/tasks.toml`, and is
+//! make, one class name used by nature's rules and the templates for different work by the layer that
+//! wrote it, and a single row worked unlike the rest of its class by its name). Each kind names its nearest kind or land sector of the game's `data/tasks.toml`, and is
 //! flagged `schedule` (machines will take its hours through the copied tasks rule) or `keyed` (its rows
 //! already come in hand and machine variants). The task margin is keyed to these kinds, not to the names
 //! of rows.
@@ -45,6 +45,11 @@ pub struct ProcessKind {
     /// the inventions); empty for either
     #[serde(default)]
     pub layer: String,
+    /// refines its classes to the rows of these exact names, where one row of a class is worked unlike the
+    /// rest (the bloomery among the ironworks, the colliers' heaps beside the coke oven); a kind that names a
+    /// row wins over every kind that holds it by class
+    #[serde(default)]
+    pub rows: Vec<String>,
     /// its nearest kind or land sector of the game's `data/tasks.toml`
     pub neighbour: String,
     pub flag: Flag,
@@ -107,6 +112,9 @@ fn class_ok(k: &ProcessKind, m: &Menu, d: &Data, pr: &Principles, r: usize) -> b
     if !k.classes.iter().any(|c| c == row.class) {
         return false;
     }
+    if !k.rows.is_empty() && !k.rows.iter().any(|n| *n == row.name) {
+        return false;
+    }
     if !k.methods.is_empty() {
         if let Some(mm) = method_of(m, d, r) {
             if !k.methods.contains(&mm) {
@@ -129,11 +137,16 @@ fn names_key(e: &str, key: &str) -> bool {
     }
 }
 
-/// Every kind a row fits. A kind with `makes` fits a material row by key before any fits it by family:
-/// where some kind names the row's material by key, only those count. A correct file gives one.
+/// Every kind a row fits. A kind that names the row (`rows`) fits it before any other. A kind with `makes`
+/// fits a material row by key before any fits it by family: where some kind names the row's material by
+/// key, only those count. A correct file gives one.
 pub fn candidates(m: &Menu, d: &Data, pr: &Principles, r: usize) -> Vec<usize> {
     let ks = all();
     let base: Vec<usize> = (0..ks.len()).filter(|&i| class_ok(&ks[i], m, d, pr, r)).collect();
+    let named: Vec<usize> = base.iter().copied().filter(|&i| !ks[i].rows.is_empty()).collect();
+    if !named.is_empty() {
+        return named;
+    }
     let Some((key, fam)) = makes_of(pr, r) else {
         return base;
     };

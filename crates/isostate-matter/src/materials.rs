@@ -40,6 +40,10 @@ pub struct RouteSpec {
     pub elec_mj: f64,
     #[serde(default)]
     pub ops: f64,
+    /// hours of labour a kilogram of the material, written from a source where the ops' measure (a
+    /// mechanised works of about 1900) does not stand for the work: none where nought
+    #[serde(default)]
+    pub hours_kg: f64,
     #[serde(default)]
     pub keys: Vec<String>,
     #[serde(default)]
@@ -594,6 +598,7 @@ pub fn write_route(c: &mut Ctx, mi: usize, r: &RouteSpec) -> Option<usize> {
         ins.push((e, r.elec_mj));
     }
     let (l, p) = crate::rules::Builder::hours(r.ops, charge);
+    let l = if r.hours_kg > 0.0 { r.hours_kg } else { l };
     let mut keys: Vec<&'static str> = r.keys.iter().map(|k| key(k)).collect();
     keys.extend(m.keys.iter().copied());
     keys.sort();
