@@ -77,3 +77,7 @@ isostate-matter = { path = "../isostate-matter" }
 # the tests' land is a planet's region deflated (`globeland::frozen`): already in the build, under
 # the planet's view and the pictures' png
 miniz_oxide = "0.8.9"
+# the year's searches that read nothing of each other's on several threads at once, each worked out
+# on its own and laid on the state in one order, so the game is the same on any number of threads
+# (threads.rs); already in the build, under the globe
+rayon = "1.12.0"

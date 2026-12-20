@@ -46,11 +46,12 @@
 use isostate_globe::m;
 use std::collections::BTreeMap;
 
+
 use serde::{Deserialize, Serialize};
 
 use crate::content::Content;
 use crate::crossings::{self, Fine, OnLand};
-use crate::finder::{grade, pull, seek, BuildStep, Card, Field, Graded, LandBox, Water};
+use crate::finder::{grade, pull, seek, BuildStep, Card, Field, Graded, LandBox, Sought, Water};
 use crate::params::Params;
 use crate::state::State;
 use crate::traffic;
@@ -1127,7 +1128,29 @@ pub fn plan(st: &mut State, links: &[usize]) {
     }
 }
 
+/// How near two links' boxes may come, in squares, before the second's search
+/// may read what the first laid: a course and its formation lie in their own
+/// box, the squares it wears within half a square of it, and a search reads
+/// the formations and worn ways within half a square of its box. Two squares
+/// each way are more than that.
+const APART: isize = 2;
+
 /// Places for the cells of `links` that have none, then a course for each link.
+///
+/// The links are laid heaviest first, each on the roads the ones before it
+/// left: a search reads the formations, the courses and the worn squares in
+/// and about its box (`road_card`), and nothing else that a link before it
+/// changes. So a link whose box keeps `APART` from the boxes of every link
+/// before it reads nothing they lay, and needs only those that come nearer
+/// laid before it is sought. Each link's box is priced on the year's own
+/// thread once those are laid, its search worked out on the core's threads
+/// (`threads::pool`) while others are, and what it lays for the searches
+/// after it laid by the year's thread as each search comes back; the rest
+/// (the bills, the crossings and the counts) is laid in the links' order at
+/// the end. Every search reads the book its search would have read in turn,
+/// so the courses are the same to the bit on any number of threads, and as
+/// they were when they were found one after another (the roads' courses at
+/// speed, 20 December 2026).
 fn find(st: &mut State, P: &Params, links: &[usize], year: i16) {
     if links.is_empty() {
         return;
@@ -1167,28 +1190,127 @@ fn find(st: &mut State, P: &Params, links: &[usize], year: i16) {
         Some(lf) if crossings::active(st, P) => crossings::river_index(&OnLand { lf, w, h }),
         _ => Vec::new(),
     };
+    // each link's kind, and the course the treasury paid for where it is laid on that: a trunk
+    // road's link put in hand is laid on the course it was priced on (`plan`)
+    let mut jobs: Vec<(usize, u8)> = Vec::with_capacity(links.len());
+    let mut planned: Vec<Option<Planned>> = Vec::with_capacity(links.len());
     for &l in links {
         let (c, m) = (l / 4, other(l));
         let lv = st.road[c].min(3).min(st.road[m].min(3));
         let kind = kind_of(st, c, m, lv);
-        // the trunk road's bill: a link the treasury paid for is laid on the course it paid for
-        let laid = match st.wc.planned.remove(&(l as u32)).filter(|p| kind == TRUNK && p.course.pts.first() == Some(&st.wc.place[c]) && p.course.pts.last() == Some(&st.wc.place[m])) {
-            Some(p) => Laid { course: Course { year, ..p.course }, built: Some((Bill { year, ..p.bill }, p.samples)), dropped: 0, edge: false },
-            None => lay(st, l, kind, year, &town),
-        };
-        st.wc.dropped += laid.dropped;
-        st.wc.edge += laid.edge as usize;
-        if let Some((bill, samples)) = laid.built {
-            st.wc.bills.push(bill);
-            st.wc.made.insert(l as u32, samples);
+        jobs.push((l, kind));
+        planned.push(st.wc.planned.remove(&(l as u32)).filter(|p| kind == TRUNK && p.course.pts.first() == Some(&st.wc.place[c]) && p.course.pts.last() == Some(&st.wc.place[m])));
+    }
+    let n = jobs.len();
+    // the ground of every box searched, read before the searches share the book
+    let ends = |st: &State, l: usize| (CourseBook::at(st.wc.place[l / 4]), CourseBook::at(st.wc.place[other(l)]));
+    for (&(l, _), p) in jobs.iter().zip(&planned) {
+        if p.is_none() {
+            let (a, b) = ends(st, l);
+            know(st, (a.0.min(b.0) - PAD, a.1.min(b.1) - PAD), (a.0.max(b.0) + PAD, a.1.max(b.1) + PAD));
         }
-        wear_course(&mut st.wc, w, h, &laid.course.pts);
+    }
+    // which links before each it waits on: those whose boxes come within `APART` of its own
+    let boxes: Vec<(isize, isize, isize, isize)> = jobs.iter().map(|&(l, _)| {
+        let (a, b) = ends(st, l);
+        crate::finder::box_squares(st, a, b)
+    }).collect();
+    let near = |p: &(isize, isize, isize, isize), q: &(isize, isize, isize, isize)| p.0 - APART <= q.2 + APART && q.0 - APART <= p.2 + APART && p.1 - APART <= q.3 + APART && q.1 - APART <= p.3 + APART;
+    let mut waits = vec![0usize; n];
+    let mut after: Vec<Vec<usize>> = vec![Vec::new(); n];
+    for i in 0..n {
+        for j in 0..i {
+            if near(&boxes[i], &boxes[j]) {
+                waits[i] += 1;
+                after[j].push(i);
+            }
+        }
+    }
+    // what each link leaves for the order's pass: its bill, and its corners dropped and edge
+    let mut left: Vec<Option<(Option<Bill>, usize, bool)>> = vec![None; n];
+    let before = st.wc.new_courses.len();
+    {
+        // a link laid: what the searches after it read (its formation, the squares it wears
+        // and its course), and the links that waited on it and wait on nothing else now
+        let mut lay_down = |st: &mut CourseBook, i: usize, laid: Laid, ready: &mut std::collections::VecDeque<usize>, waits: &mut [usize]| {
+            let l = jobs[i].0;
+            let bill = laid.built.map(|(bill, samples)| {
+                st.made.insert(l as u32, samples);
+                bill
+            });
+            wear_course(st, w, h, &laid.course.pts);
+            st.courses.insert(l as u32, laid.course);
+            st.new_courses.push(l as u32);
+            left[i] = Some((bill, laid.dropped, laid.edge));
+            for &d in &after[i] {
+                waits[d] -= 1;
+                if waits[d] == 0 {
+                    ready.push_back(d);
+                }
+            }
+        };
+        type Back = (usize, std::thread::Result<(Sought, Field)>, f64);
+        let (tx, rx) = std::sync::mpsc::channel::<Back>();
+        crate::threads::pool().in_place_scope(|scope| {
+            let lf = st.world.landform.as_deref().expect("the new land");
+            let mut ready: std::collections::VecDeque<usize> = (0..n).filter(|&i| waits[i] == 0).collect();
+            let mut pending: Vec<Option<Pending>> = (0..n).map(|_| None).collect();
+            let mut out = 0usize;
+            loop {
+                while let Some(i) = ready.pop_front() {
+                    let (l, kind) = jobs[i];
+                    if let Some(p) = planned[i].take() {
+                        let laid = Laid { course: Course { year, ..p.course }, built: Some((Bill { year, ..p.bill }, p.samples)), dropped: 0, edge: false };
+                        lay_down(&mut st.wc, i, laid, &mut ready, &mut waits);
+                        continue;
+                    }
+                    match prepare(st, l, kind, year, &town) {
+                        Prepared::Done(found) => {
+                            let laid = book(&mut st.wc, kind, found);
+                            lay_down(&mut st.wc, i, laid, &mut ready, &mut waits);
+                        }
+                        Prepared::Seek(p, fd) => {
+                            let (a, b, old) = (p.a, p.b, p.old.clone());
+                            pending[i] = Some(p);
+                            let tx = tx.clone();
+                            out += 1;
+                            scope.spawn(move |_| {
+                                let t = std::time::Instant::now();
+                                let got = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| crate::finder::seek_on(&OnLand { lf, w, h }, fd, a, b, old.as_deref())));
+                                let _ = tx.send((i, got, t.elapsed().as_secs_f64()));
+                            });
+                        }
+                    }
+                }
+                if out == 0 {
+                    break;
+                }
+                let (i, got, secs) = rx.recv().expect("a search comes back");
+                let (got, fd) = got.unwrap_or_else(|e| std::panic::resume_unwind(e));
+                out -= 1;
+                let p = pending[i].take().expect("a search was sent for it");
+                let kind = jobs[i].1;
+                let found = finish(st, p, got, fd, secs, &town);
+                let laid = book(&mut st.wc, kind, found);
+                lay_down(&mut st.wc, i, laid, &mut ready, &mut waits);
+            }
+        });
+    }
+    // the rest in the links' order: the bills, the water each course crosses and the counts
+    st.wc.new_courses.truncate(before);
+    for (i, &(l, _)) in jobs.iter().enumerate() {
+        let (bill, dropped, edge) = left[i].take().expect("every link laid");
+        let (c, m) = (l / 4, other(l));
+        st.wc.dropped += dropped;
+        st.wc.edge += edge as usize;
+        if let Some(bill) = bill {
+            st.wc.bills.push(bill);
+        }
         // the water the course crosses, as it runs: the link's crossings from now on
         if !rivers.is_empty() {
-            let line = eased(&laid.course.pts.iter().map(|&p| CourseBook::at(p)).collect::<Vec<_>>());
+            let line = eased(&st.wc.courses[&(l as u32)].pts.iter().map(|&p| CourseBook::at(p)).collect::<Vec<_>>());
             crossings::read_course(st, P, &rivers, c, m, &line);
         }
-        st.wc.courses.insert(l as u32, laid.course);
         st.wc.new_courses.push(l as u32);
         st.wc.found.1 += 1;
     }
@@ -1204,83 +1326,196 @@ struct Laid {
     edge: bool,
 }
 
+/// What one link's search found, and what it leaves in the book beside the
+/// course (`book`): the trunk road's memo, the refusals it lifted, the
+/// measure of its kind, and the timer's seconds.
+struct LinkSearch {
+    laid: Laid,
+    /// The trunk road's memo for the link, where the search leaves a new one.
+    memo: Option<(u32, Remembered)>,
+    lifted: (usize, usize),
+    /// What it adds to its kind's `Searched`.
+    searched: Searched,
+    /// `courses: box`, `courses: seek` and `courses: grade`: seconds and calls.
+    clock: [(f64, u32); 3],
+}
+
+/// A link's search between its box and its way (`prepare`, then `seek_on`
+/// on a thread of its own, then `finish`).
+struct Pending {
+    l: usize,
+    kind: u8,
+    year: i16,
+    a: (f32, f32),
+    b: (f32, f32),
+    weight: f32,
+    old: Option<Vec<(f32, f32)>>,
+    key: Option<Vec<u32>>,
+    seen: Vec<(f32, Option<Vec<(u32, i32)>>)>,
+    lp: f32,
+    searched: Searched,
+    clock: [(f64, u32); 3],
+    /// the seconds `prepare` took
+    secs: f64,
+}
+
+/// A link's box laid and priced: its course found already (the trunk road's
+/// memo or a bracket of its prices), or a search to make.
+enum Prepared {
+    Done(LinkSearch),
+    Seek(Pending, Field),
+}
+
 /// The course of link `l` (`c * 4 + slot`) for a road of `kind`, found in the
-/// year `year` between its two cells' places, which must be chosen. Touches
-/// the book only to read the ground (`know`) and count the refusals lifted.
+/// year `year` between its two cells' places, which must be chosen: the
+/// search and its book-keeping at once, for a link sought alone (`price_trunk`).
 fn lay(st: &mut State, l: usize, kind: u8, year: i16, town: &[bool]) -> Laid {
     let (w, h) = (st.world.W, st.world.H);
     let (c, m) = (l / 4, traffic::other_end(w, h, l / 4, l % 4).expect("a link on the map"));
     let (a, b) = (CourseBook::at(st.wc.place[c]), CourseBook::at(st.wc.place[m]));
     know(st, (a.0.min(b.0) - PAD, a.1.min(b.1) - PAD), (a.0.max(b.0) + PAD, a.1.max(b.1) + PAD));
     ensure_worn(st);
+    let found = match prepare(st, l, kind, year, town) {
+        Prepared::Done(found) => found,
+        Prepared::Seek(p, fd) => {
+            let t = std::time::Instant::now();
+            let (got, fd) = seek(st, fd, p.a, p.b, p.old.as_deref());
+            let secs = t.elapsed().as_secs_f64();
+            finish(st, p, got, fd, secs, town)
+        }
+    };
+    book(&mut st.wc, kind, found)
+}
+
+/// What a link's search leaves in the book beside its course: the trunk
+/// road's memo, the refusals lifted, the measure and the timer. The course.
+fn book(wc: &mut CourseBook, kind: u8, found: LinkSearch) -> Laid {
+    let LinkSearch { laid, memo, lifted, searched, clock } = found;
+    wc.lifted.0 += lifted.0;
+    wc.lifted.1 += lifted.1;
+    let s = &mut wc.searched[(kind as usize).min(2)];
+    s.links += searched.links;
+    s.states += searched.states;
+    s.secs += searched.secs;
+    s.remembered += searched.remembered;
+    s.bracketed += searched.bracketed;
+    if let Some((l, e)) = memo {
+        wc.memo.0.insert(l, e);
+    }
+    use crate::turn_times::{add_calls, Step};
+    for (step, (secs, calls)) in [Step::CoursesBox, Step::CoursesSeek, Step::CoursesGrade].into_iter().zip(clock) {
+        add_calls(step, secs, calls);
+    }
+    laid
+}
+
+/// The box of link `l` (`c * 4 + slot`) for a road of `kind`, in the year
+/// `year`, laid between its two cells' places (which must be chosen) and
+/// priced on the book as it stands, on the ground read for it (`know`) and the
+/// worn squares laid (`ensure_worn`); and its course where the trunk road's
+/// memo or a bracket of its prices has it unsought. Reads the book and
+/// changes nothing: what the search leaves there is `book`'s.
+fn prepare(st: &State, l: usize, kind: u8, year: i16, town: &[bool]) -> Prepared {
+    let (w, h) = (st.world.W, st.world.H);
+    let (c, m) = (l / 4, traffic::other_end(w, h, l / 4, l % 4).expect("a link on the map"));
+    let (a, b) = (CourseBook::at(st.wc.place[c]), CourseBook::at(st.wc.place[m]));
     let weight = st.tf.goods.get(l).copied().unwrap_or(0.0);
     let t0 = std::time::Instant::now();
+    // the turn's timer, read here and added on the year's thread (`book`)
+    let timed = crate::turn_times::on();
+    let mut clock = [(0.0f64, 0u32); 3];
+    let mut searched = Searched::default();
     let at = |p: &[[u16; 2]]| p.iter().map(|&q| CourseBook::at(q)).collect::<Vec<(f32, f32)>>();
     let old = st.wc.courses.get(&(l as u32)).map(|old| at(&old.pts));
-    let mut fd = crate::turn_times::time(crate::turn_times::Step::CoursesBox, || priced(st, a, b, kind, [c, m], town, 0, weight));
+    let mut fd = priced(st, a, b, kind, [c, m], town, 0, weight);
+    if timed {
+        clock[0] = (t0.elapsed().as_secs_f64(), 1);
+    }
     // a trunk road's link priced again with nothing its search reads changed is laid on
     // the course it was found before (`Memo`)
     let key = (kind == TRUNK && !st.wc.plain).then(|| memo_key(&fd, a, b, old.as_deref(), weight));
+    let entry = st.wc.memo.0.get(&(l as u32));
     if let Some(k) = &key {
-        if let Some(e) = st.wc.memo.0.get(&(l as u32)).filter(|e| &e.key == k) {
+        if let Some(e) = entry.filter(|e| &e.key == k) {
             let mut laid = e.laid.clone();
             laid.course.year = year;
             if let Some((bill, _)) = &mut laid.built {
                 bill.year = year;
             }
-            st.wc.lifted.0 += e.lifted.0;
-            st.wc.lifted.1 += e.lifted.1;
-            st.wc.searched[TRUNK as usize].remembered += 1;
-            return laid;
+            searched.remembered = 1;
+            return Prepared::Done(LinkSearch { laid, memo: None, lifted: e.lifted, searched, clock });
         }
-        if let Some(e) = st.wc.memo.0.get(&(l as u32)) {
+        if let Some(e) = entry {
             fd.along = e.along.clone();
         }
     }
     // the ways found for the link at other prices, all else as now (`Remembered::seen`)
-    let mut seen = match (&key, st.wc.memo.0.get_mut(&(l as u32))) {
-        (Some(k), Some(e)) if same_but_price(k, &e.key) => std::mem::take(&mut e.seen),
+    let seen = match (&key, entry) {
+        (Some(k), Some(e)) if same_but_price(k, &e.key) => e.seen.clone(),
         _ => Vec::new(),
     };
     let lp = fd.card.build.map_or(f32::NAN, |bs| bs.lp);
-    let lifted = st.wc.lifted;
-    let (mut got, mut fd) = match bracket(&seen, lp) {
+    let p = Pending { l, kind, year, a, b, weight, old, key, seen, lp, searched, clock, secs: 0.0 };
+    match bracket(&p.seen, lp) {
         Some(path) => {
             // the way found at the nearest price below and the nearest above is the way at
             // every price between: it is laid unsought, pulled taut at this year's
             let lf = st.world.landform.as_deref().expect("the new land");
             let land = OnLand { lf, w, h };
             let path: Vec<(usize, i32)> = path.iter().map(|&(i, k)| (i as usize, k)).collect();
-            st.wc.searched[TRUNK as usize].bracketed += 1;
-            (pull(&fd, &land, a, b, &path, fd.card.build.expect("a built way's box").g, false, 0), fd)
+            let got = pull(&fd, &land, a, b, &path, fd.card.build.expect("a built way's box").g, false, 0);
+            let mut p = p;
+            p.searched.bracketed = 1;
+            p.secs = t0.elapsed().as_secs_f64();
+            Prepared::Done(finish(st, p, got, fd, 0.0, town))
         }
-        None => crate::turn_times::time(crate::turn_times::Step::CoursesSeek, || seek(st, fd, a, b, old.as_deref())),
-    };
+        None => {
+            let mut p = p;
+            p.secs = t0.elapsed().as_secs_f64();
+            Prepared::Seek(p, fd)
+        }
+    }
+}
+
+/// The rest of a link's search once its way is sought (`prepare`, `seek_on`,
+/// which took `secs`): sought again with the refusals lifted where none was
+/// found, the course graded, and the memo the search leaves. Reads the book
+/// and changes nothing.
+#[allow(clippy::too_many_arguments)]
+fn finish(st: &State, p: Pending, mut got: Sought, mut fd: Field, secs: f64, town: &[bool]) -> LinkSearch {
+    let Pending { l, kind, year, a, b, weight, old, key, mut seen, lp, mut searched, mut clock, secs: before } = p;
+    let (w, h) = (st.world.W, st.world.H);
+    let (c, m) = (l / 4, traffic::other_end(w, h, l / 4, l % 4).expect("a link on the map"));
+    let timed = crate::turn_times::on();
+    if timed && searched.bracketed == 0 {
+        clock[1] = (secs, 1);
+    }
+    let t0 = std::time::Instant::now();
+    let at = |p: &[[u16; 2]]| p.iter().map(|&q| CourseBook::at(q)).collect::<Vec<(f32, f32)>>();
     if key.is_some() {
         let way = (got.found && !got.steep && !got.path.is_empty()).then(|| got.path.clone());
         let at = seen.partition_point(|x| x.0 < lp);
         seen.insert(at, (lp, way));
     }
     let along = std::mem::take(&mut got.squares);
+    let mut lifted = (0, 0);
     if !got.found {
         // no way within the carter's refusals: sought again over ground steeper than
         // the cart takes (a built way's search knows no cart), and then across water,
         // crossing as little of it as can be
         if kind == LANE {
             (got, fd) = seek(st, priced(st, a, b, kind, [c, m], town, 1, weight), a, b, None);
-            st.wc.lifted.0 += 1;
+            lifted.0 += 1;
         }
         if !got.found {
             let states = got.states;
             (got, fd) = seek(st, priced(st, a, b, kind, [c, m], town, 2, weight), a, b, None);
             got.states += states;
-            st.wc.lifted.1 += 1;
+            lifted.1 += 1;
         }
     }
-    let s = &mut st.wc.searched[(kind as usize).min(2)];
-    s.links += 1;
-    s.states += got.states;
-    s.secs += t0.elapsed().as_secs_f64();
+    searched.links = 1;
+    searched.states = got.states;
     let mut pts = vec![st.wc.place[c]];
     pts.extend(got.mid.into_iter().map(quant));
     pts.push(st.wc.place[m]);
@@ -1300,7 +1535,12 @@ fn lay(st: &mut State, l: usize, kind: u8, year: i16, town: &[bool]) -> Laid {
         for i in 0..3 {
             if let Some(p) = &cands[i] {
                 let pins = (i == 0 && got.ks.len() == p.len()).then_some(&got.ks[..]);
-                graded[i] = crate::turn_times::time(crate::turn_times::Step::CoursesGrade, || grade(&fd, &land, p, got.g, pins));
+                let t = std::time::Instant::now();
+                graded[i] = grade(&fd, &land, p, got.g, pins);
+                if timed {
+                    clock[2].0 += t.elapsed().as_secs_f64();
+                    clock[2].1 += 1;
+                }
                 bill[i] = graded[i].as_ref().map_or(f32::NAN, |g| g.bill);
             }
         }
@@ -1317,12 +1557,10 @@ fn lay(st: &mut State, l: usize, kind: u8, year: i16, town: &[bool]) -> Laid {
     if levels.len() != pts.len() {
         levels.clear();
     }
+    searched.secs = before + secs + t0.elapsed().as_secs_f64();
     let laid = Laid { course: Course { year, kind, pts, levels }, built, dropped: got.dropped, edge: got.edge };
-    if let Some(key) = key {
-        let lifted = (st.wc.lifted.0 - lifted.0, st.wc.lifted.1 - lifted.1);
-        st.wc.memo.0.insert(l as u32, Remembered { key, laid: laid.clone(), lifted, along, seen });
-    }
-    laid
+    let memo = key.map(|key| (l as u32, Remembered { key, laid: laid.clone(), lifted, along, seen }));
+    LinkSearch { laid, memo, lifted, searched, clock }
 }
 
 /// Everything a built way's search and its grader read, as bits: the two
