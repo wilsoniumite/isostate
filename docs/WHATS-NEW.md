@@ -4,7 +4,7 @@ What changed for a player in each marked version, the newest first. The game sho
 
 ## 0.7.0-dev
 
-**Small trades work from home.** A town no longer sprouts a works for every smith and cobbler. A trade with fewer than twenty hands works in its makers' houses. It gets buildings of its own once it has twenty. Towns read as streets again, with the works that matter. The smiths report that the commute has never been shorter.
+**Small trades work from home.** A town no longer sprouts a factory for every smith and cobbler. Trades of fewer than twenty workers work in their makers' houses. Towns read as streets again, with the factories that matter. The smiths report that the commute has never been shorter.
 
 **Pits no longer dig faster with steel.** A colliery's pumps and wagonways no longer improve with every ton of steel poured. Coal now costs nearer what England's pitheads charged. A settled region grows a little slower to 1900. The hewers never did see what the steelworks had to do with their picks.
 
