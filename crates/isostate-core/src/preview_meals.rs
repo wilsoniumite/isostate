@@ -132,7 +132,7 @@ pub(crate) struct Brought<'a> {
 }
 
 impl Meals {
-    pub(crate) fn peak_dearth(&self, t: usize) -> f64 {
+    pub fn peak_dearth(&self, t: usize) -> f64 {
         self.peak_dearth.get(t).copied().unwrap_or(0.)
     }
 
