@@ -22,7 +22,7 @@ What changed for a player in each marked version, the newest first. The game sho
 
 **A tax on rent, and poor relief.** On the Laws tab, Tax base says whether schools and pensions are paid from wages or from rent. Poor relief gives workers short of food the money to buy it, out of their town's rent. Coverage, beside the rent dividend, says how much of a modest living for everybody the rent could pay. Where the granary is empty, the parish's shillings feed nobody.
 
-**Saves from 0.8 stay in 0.8.** A save now holds the treasury's rate on rent and the parish's relief. A game saved by 0.8.0 no longer opens here; finish it in 0.8.0.
+**Saves from 0.8 stay in 0.8.** A save now holds the treasury's rate on rent, the parish's relief and the laws by voice. A game saved by 0.8.0 no longer opens here; finish it in 0.8.0.
 
 **A good's map reads at a glance.** Who makes it is a disc at each town, as large as its output. Where it goes is a line from seller to buyer along its road, narrowing toward the buyer. Search a good and these come on with its price beneath, each with a key. The brown that once covered a whole market area has been given notice.
 
@@ -39,6 +39,8 @@ What changed for a player in each marked version, the newest first. The game sho
 **The game ends with its own history.** Chronicle, in the News panel's head, tells the whole game on one page. It sets the first year beside today, then lists the news a history keeps, your edits among them. It opens by itself when the last year is played, and Keep a picture saves it whole. Three hundred years now fit on one page, to the historians' quiet fury.
 
 **Take back says what it costs.** Taking back an edit over a year old asks first, and says how many years replay. The game before it is saved on the Load page under its month. An edit's toast names the old answer and the new: none to 25%. Twenty-five years no longer vanish to one stray Ctrl+Z.
+
+**Laws can come by voice, a first cut.** By the book stays the default; By voice changes a law its voters gain from. The owners alone never pass anything that costs them. Under a vote of everybody, all the rent goes by head in twelve years, then nothing more. Democracy, it turns out, has one item on its agenda.
 
 ## 0.8.0
 

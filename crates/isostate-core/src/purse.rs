@@ -104,15 +104,29 @@ pub struct StateParams {
     /// The default book meets no act before this year (`book::FROM`, 1900).
     pub book_from: i64,
     /// What the state taxes (docs/rules/state.md, "The rate on rent"): 0 pay, 1 the
-    /// land's rent first and pay for what the rent cannot bear. Read as the year
-    /// closes, for the next. Left out of the written rules while it is pay.
-    #[serde(skip_serializing_if = "is_nothing")]
+    /// land's rent first and pay for what the rent cannot bear; below nothing
+    /// Automatic (pay under the book, the voice's under laws by voice). Read as
+    /// the year closes, for the next. Left out of the written rules while it is
+    /// Automatic.
+    #[serde(skip_serializing_if = "crate::params::is_automatic")]
     pub tax: f64,
     /// Who is fed when they cannot buy (docs/rules/relief.md): 0 nobody, 1 the
-    /// parish, out of a rate on the town's rent. Read as the year closes, for the
-    /// next. Left out of the written rules while it is nobody.
-    #[serde(skip_serializing_if = "is_nothing")]
+    /// parish, out of a rate on the town's rent; below nothing Automatic (nobody
+    /// under the book). Read as the year closes, for the next. Left out of the
+    /// written rules while it is Automatic.
+    #[serde(skip_serializing_if = "crate::params::is_automatic")]
     pub relief: f64,
+    /// How the laws left to Automatic come (docs/rules/voice.md): 0 by the book
+    /// of acts, 1 by voice. Read as the year closes. Left out of the written
+    /// rules while it is the book.
+    #[serde(skip_serializing_if = "is_nothing")]
+    pub voice: f64,
+    /// Who has a voice (docs/rules/voice.md): 0 the owners, 1 and the town
+    /// householders, 2 every householder, 3 everybody; below nothing Automatic
+    /// (the owners, until those with a voice widen it). Read only by voice.
+    /// Left out of the written rules while it is Automatic.
+    #[serde(skip_serializing_if = "crate::params::is_automatic")]
+    pub vote: f64,
 }
 
 fn is_nothing(v: &f64) -> bool {
@@ -144,8 +158,10 @@ impl Default for StateParams {
             university_hands: 0.15,
             university_rooms: 60.0,
             book_from: book::FROM,
-            tax: 0.0,
-            relief: 0.0,
+            tax: -1.0,
+            relief: -1.0,
+            voice: 0.0,
+            vote: -1.0,
         }
     }
 }
@@ -883,6 +899,12 @@ pub fn close_year(st: &mut State, C: &Content, P: &Params, year: i64) {
         }
     }
     st.purse.years.push(row);
+    // laws by voice (docs/rules/voice.md): the laws left to Automatic weighed on the
+    // year just put away, before the laws are read; nothing while laws come by the book
+    let mut voiced = Vec::new();
+    crate::voice::weigh(st, P, year, &mut voiced);
+    st.purse.news.extend(voiced);
+    let voice = crate::voice::on(P);
     let base_now = sums.base - sums.base_schools;
     st.purse.base_last = base_now;
     st.purse.base_hist.push(base_now);
@@ -907,7 +929,7 @@ pub fn close_year(st: &mut State, C: &Content, P: &Params, year: i64) {
 
     // ---- the book: the acts met this year
     // the default's: on the island's facts, from `book_from`
-    let now = (sp.book == Book::Default && year >= sp.book_from).then(|| island_now(st));
+    let now = (sp.book == Book::Default && year >= sp.book_from && !voice).then(|| island_now(st));
     let p = &mut st.purse;
     if let Some((towns, old, baskets)) = now {
         let mut said: Vec<(String, String)> = Vec::new();
@@ -949,13 +971,24 @@ pub fn close_year(st: &mut State, C: &Content, P: &Params, year: i64) {
             p.news.push((0.7, title, text));
         }
     }
-    // the laws: the book's, or a chip's from the year it is set
+    // the laws: the book's (or the voice's), or a chip's from the year it is set
     let book_years = if p.schools_step > 0 { book::SCHOOL_STEPS[p.schools_step - 1] } else { 0.0 };
     let (book_age, book_share) = match p.pension_step {
         0 => (0.0, 0.0),
         1 => book::PENSION_FIRST,
         _ => book::PENSION_LATER,
     };
+    let (book_years, book_age, book_share) = if voice {
+        let share = crate::voice::answer(st, "state.pension_share");
+        (crate::voice::answer(st, "state.school_years"), if share > 0.0 { crate::voice::answer(st, "state.pension_age") } else { 0.0 }, share)
+    } else {
+        (book_years, book_age, book_share)
+    };
+    // what the state taxes and the parish's relief: a chip's, or Automatic's (the book's
+    // pay and nobody, or the voice's)
+    let auto = |name: &str| if voice { crate::voice::answer(st, name) } else { 0.0 };
+    let (tax_law, relief_law) = (if sp.tax >= 0.0 { sp.tax } else { auto("state.tax") }, if sp.relief >= 0.0 { sp.relief } else { auto("state.relief") });
+    let p = &mut st.purse;
     p.school_law = if sp.school_years >= 0.0 { sp.school_years } else { book_years };
     p.pension_age = if sp.pension_age >= 0.0 { sp.pension_age } else { book_age };
     p.pension_share = if sp.pension_share >= 0.0 { sp.pension_share } else { book_share };
@@ -1023,7 +1056,7 @@ pub fn close_year(st: &mut State, C: &Content, P: &Params, year: i64) {
     // what the state taxes (docs/rules/state.md, "The rate on rent"): under rent,
     // the land's rent bears what it can at a rate up to all of it, grown as pay
     // grows, and pay the rest
-    let rent_room = if sp.tax >= 1.0 { sums.rent.max(0.0) * (1.0 + g) } else { 0.0 };
+    let rent_room = if tax_law >= 1.0 { sums.rent.max(0.0) * (1.0 + g) } else { 0.0 };
     let (mut rate, mut cut, mut rent_rate) = (0.0, 1.0, 0.0);
     if spend_next > 0.0 && base_next > 0.0 {
         let need = spend_next * (1.0 + keep) - p.treasury;
@@ -1052,9 +1085,9 @@ pub fn close_year(st: &mut State, C: &Content, P: &Params, year: i64) {
     p.rate = rate;
     p.cut = cut;
     p.rent_rate = rent_rate;
-    p.tax = if sp.tax >= 1.0 { 1.0 } else { 0.0 };
+    p.tax = if tax_law >= 1.0 { 1.0 } else { 0.0 };
     // the parish's relief, as the law stands at the year's close (docs/rules/relief.md)
-    p.relief = if sp.relief >= 1.0 { 1.0 } else { 0.0 };
+    p.relief = if relief_law >= 1.0 { 1.0 } else { 0.0 };
     for t in 0..T {
         p.teachers_want[t] = p.pupils[t] * sp.school_hands * cut;
     }

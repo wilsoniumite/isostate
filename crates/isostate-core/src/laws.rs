@@ -73,6 +73,9 @@ pub struct Sheet {
     pub given_up_what: &'static str,
     /// the people of each group: workers, owners
     pub people: [f64; 2],
+    /// each group's income in the year: the workers' pay, dividends, the fund's
+    /// dividend, new money, pensions and relief; the owners' rents and dividends
+    pub income: [f64; 2],
     /// why nothing would have moved, where nothing would have
     pub idle: Option<&'static str>,
 }
@@ -107,6 +110,30 @@ impl Sheet {
         }
     }
 
+    /// What the answer would have moved of a group's income, a share: its net
+    /// a head over its income a head (nothing for a group a farthing a head
+    /// leaves neither for nor against, or with no income).
+    pub fn share(&self, who: Who) -> f64 {
+        let k = match who {
+            Who::Workers => 0,
+            Who::Owners => 1,
+            Who::Treasury => return 0.0,
+        };
+        if self.stand(who) == 0 || !(self.income[k] > 0.0) {
+            return 0.0;
+        }
+        self.net(who) / self.income[k]
+    }
+
+    /// The money the answer would have moved between hands in the year: half of
+    /// every flow to or from the workers and the owners, the treasury's left out
+    /// (it passes on what it takes). A group can pay and be paid the same sum, as
+    /// the workers are for a pension under the rate on pay: its net is then
+    /// nothing while this is not.
+    pub fn moved(&self) -> f64 {
+        0.5 * self.lines.iter().filter(|l| l.who != Who::Treasury).map(|l| l.total.abs()).sum::<f64>()
+    }
+
     /// The flows added up: nothing, to rounding.
     pub fn sum(&self) -> f64 {
         self.lines.iter().map(|l| l.total).sum()
@@ -125,6 +152,8 @@ pub enum By {
     Book(String),
     /// an edit
     Edit,
+    /// the voice (docs/rules/voice.md): who carried it, against whom, in a sentence
+    Voice(String),
 }
 
 /// One law as it stands.
@@ -145,10 +174,26 @@ pub struct Law {
     /// for each of the law's answers (`rulebook::FIGURES`, in order) its value and,
     /// for one not in force, its sheet (none before a year has closed)
     pub answers: Vec<(f64, Option<Sheet>)>,
+    /// under laws by voice, for a law left to Automatic: each group's voice
+    /// (workers, owners), and for each answer (as `answers`) the years its
+    /// support has held above nothing (docs/rules/voice.md)
+    pub weigh: Option<Weigh>,
     /// the figures shown beside the law, each with the series that holds its past:
     /// coverage beside the rent dividend, the two rates beside the tax base, the
     /// relief paid beside poor relief
     pub figures: Vec<Figure>,
+}
+
+/// How a law left to Automatic is weighed under laws by voice.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Weigh {
+    /// each group's voice, nothing to one: workers, owners
+    pub voices: [f64; 2],
+    /// the years each answer's support has held above nothing, as `Law::answers`:
+    /// None for an answer that is not one step from the voice's, which is not weighed
+    pub held: Vec<Option<u32>>,
+    /// the years a step must hold its support to be made
+    pub span: u32,
 }
 
 /// A figure beside a law: a share, now, and the series of its past.
@@ -169,19 +214,19 @@ pub fn laws(sim: &Sim, orders: &[Given]) -> Vec<Law> {
     if !sim.params.state.enabled {
         return Vec::new();
     }
-    let books = Books::read(sim);
-    LAWS.iter().map(|&(name, _)| law(sim, orders, books.as_ref(), name)).collect()
+    let books = Books::read(&sim.st, &sim.params);
+    LAWS.iter().filter(|&&(name, _)| name != "state.voice").map(|&(name, _)| law(sim, orders, books.as_ref(), name)).collect()
 }
 
 /// The figures a sheet is reckoned from: last year's books, and the people by
 /// age as they are now.
-struct Books {
+pub(crate) struct Books {
     year: i64,
     /// each town's people and mean monthly wage in that year, its people by age now
     towns: Vec<(f64, f64, [f64; GROUPS])>,
     /// the land's rent paid in the year: farms, pits, sites and town houses
     rent: f64,
-    people: [f64; 2],
+    pub(crate) people: [f64; 2],
     /// the university: what a student cost the treasury, and the students
     per_student: f64,
     students: f64,
@@ -196,11 +241,12 @@ struct Books {
     on_rent: bool,
     relief: f64,
     relief_want: f64,
+    /// each group's income in the year (`Sheet::income`)
+    pub(crate) income: [f64; 2],
 }
 
 impl Books {
-    fn read(sim: &Sim) -> Option<Books> {
-        let (st, P) = (&sim.st, &sim.params);
+    pub(crate) fn read(st: &State, P: &Params) -> Option<Books> {
         let iy = crate::accounts::island_year(st)?;
         let k = st.acct.hist.n.checked_sub(1)?;
         let rec = st.acct.year(k)?;
@@ -243,6 +289,7 @@ impl Books {
             on_rent: st.purse.tax >= 1.0,
             relief,
             relief_want,
+            income: [iy.to_households + iy.pensions + iy.relief, iy.to_landlords],
         })
     }
 
@@ -265,7 +312,10 @@ impl Books {
             return;
         }
         let by_head = self.part * total;
-        s.lines.push(Line { who: Who::Owners, what, total: -(total - by_head) });
+        // (with all the rent by head the owners bear none of it: no line of nothing)
+        if by_head != total {
+            s.lines.push(Line { who: Who::Owners, what, total: -(total - by_head) });
+        }
         if by_head != 0.0 {
             s.lines.push(Line { who: Who::Workers, what, total: -by_head });
         }
@@ -275,7 +325,7 @@ impl Books {
     }
 
     fn sheet(&self) -> Sheet {
-        Sheet { year: self.year, lines: Vec::new(), given_up: 0.0, given_up_what: "", people: self.people, idle: None }
+        Sheet { year: self.year, lines: Vec::new(), given_up: 0.0, given_up_what: "", people: self.people, income: self.income, idle: None }
     }
 
     /// The wage-weighted sum over the towns of `f(row)` a month, for a year.
@@ -356,6 +406,44 @@ fn book_now(st: &State) -> (f64, (f64, f64)) {
 /// A chip's value as the law it would make: below nothing, the book's.
 fn as_law(v: f64, book: f64) -> f64 {
     if v < 0.0 { book } else { v }
+}
+
+/// What Automatic makes of a law in `year`: the voice's answer under laws by
+/// voice (docs/rules/voice.md), else the book's.
+fn automatic(st: &State, P: &Params, year: i64, name: &str) -> f64 {
+    if crate::voice::on(P) {
+        return crate::voice::answer(st, name);
+    }
+    let (years, pension) = book_now(st);
+    match name {
+        "state.school_years" => years,
+        "state.pension_age" => pension.0,
+        "state.pension_share" => pension.1,
+        "state.university_share" => crate::university::book_share(year),
+        _ => 0.0,
+    }
+}
+
+/// Last year's books read as if law `name` had answer `v` (below nothing,
+/// Automatic's), against the laws in force: the Laws tab's sheet, and what the
+/// voice weighs (`voice::weigh`).
+pub(crate) fn sheet_for(b: &Books, st: &State, P: &Params, year: i64, name: &str, v: f64) -> Sheet {
+    let p = &st.purse;
+    let sp = &P.state;
+    let v = as_law(v, automatic(st, P, year, name));
+    match name {
+        "rent_by_head" => rent_sheet(b, P.rent_part(), v),
+        "state.tax" => tax_sheet(b, v),
+        "state.relief" => relief_sheet(b, v),
+        "state.school_years" => school_sheet(b, P, p.school_law, v),
+        "state.pension_age" => pension_sheet(b, P, (p.pension_age, p.pension_share), (v, p.pension_share)),
+        "state.pension_share" => {
+            // a pension with no age in force is paid from the age Automatic or the chip gives
+            let age = if p.pension_age > 0.0 { p.pension_age } else { as_law(sp.pension_age, automatic(st, P, year, "state.pension_age")) };
+            pension_sheet(b, P, (p.pension_age, p.pension_share), (age, v))
+        }
+        _ => university_sheet(b, st, P, p.uni.share, v),
+    }
 }
 
 fn school_sheet(b: &Books, P: &Params, now: f64, alt: f64) -> Sheet {
@@ -495,10 +583,12 @@ fn law(sim: &Sim, orders: &[Given], books: Option<&Books>, name: &str) -> Law {
     let sp = &P.state;
     let start = sim.content.start_year;
     let table = FIGURES.iter().find(|f| f.0 == name).map_or(&[][..], |f| f.1);
-    let (book_years, book_pension) = book_now(st);
+    let voiced = crate::voice::on(P);
     // the chip in force, the answer in force as a label, and the year and who of it
     let (value, now) = match name {
-        "rent_by_head" => (P.rent_part(), share_word(P.rent_part())),
+        "state.vote" => (sp.vote, crate::voice::word(name, crate::voice::vote(st, P))),
+        // the chip: all under the old commons, else the rule's own (below nothing, Automatic)
+        "rent_by_head" => (if P.rent_regime == crate::params::RentRegime::Commons { 1.0 } else { P.rent_by_head }, share_word(P.rent_part())),
         "state.school_years" => (sp.school_years, if p.school_law > 0.0 { format!("{} years", p.school_law) } else { "None".to_string() }),
         "state.pension_age" => (sp.pension_age, if p.pension_share > 0.0 { format!("{}", p.pension_age) } else { "None".to_string() }),
         "state.pension_share" => (sp.pension_share, share_word(p.pension_share)),
@@ -524,42 +614,66 @@ fn law(sim: &Sim, orders: &[Given], books: Option<&Books>, name: &str) -> Law {
     };
     let booked = match name {
         _ if held >= 0.0 => None,
-        "state.school_years" => book_act(sim, "schools"),
-        "state.pension_age" | "state.pension_share" => book_act(sim, "pension"),
+        _ if voiced || name == "state.vote" => crate::voice::last_act(st, name).map(|(y, why)| (y, By::Voice(why))),
+        "state.school_years" => book_act(sim, "schools").map(|(y, why)| (y, By::Book(why))),
+        "state.pension_age" | "state.pension_share" => book_act(sim, "pension").map(|(y, why)| (y, By::Book(why))),
         "state.university_share" => p.uni.unis.iter().filter(|u| !u.by_hand).map(|u| u.founded + 1).min().map(|y| {
             let at = sim.year.max(y);
-            (y, format!("The book follows history's share of each age group at university, {} in {at}.", share_word(crate::university::book_share(at))))
+            (y, By::Book(format!("The book follows history's share of each age group at university, {} in {at}.", share_word(crate::university::book_share(at)))))
         }),
         _ => None,
     };
     let (since, by) = match (edited, booked) {
-        (Some(e), Some((b, why))) if b > e => (b, By::Book(why)),
+        (Some(e), Some((b, by))) if b > e => (b, by),
         (Some(e), _) => (e, By::Edit),
-        (None, Some((b, why))) => (b, By::Book(why)),
+        (None, Some((b, by))) => (b, by),
         (None, None) => (start, By::Start),
     };
-    // each answer's sheet, against the law in force
+    // each answer's sheet, against the law in force (the vote moves no money: it has none)
     let answers = table
         .iter()
         .map(|&(_, v)| {
-            let sheet = books.filter(|_| v != value).map(|b| match name {
-                "rent_by_head" => rent_sheet(b, P.rent_part(), v),
-                "state.tax" => tax_sheet(b, v),
-                "state.relief" => relief_sheet(b, v),
-                "state.school_years" => school_sheet(b, P, p.school_law, as_law(v, book_years)),
-                "state.pension_age" => pension_sheet(b, P, (p.pension_age, p.pension_share), (as_law(v, book_pension.0), p.pension_share)),
-                "state.pension_share" => {
-                    // a pension by hand with no age from the book is paid from the book's first age
-                    let share = as_law(v, book_pension.1);
-                    let age = if p.pension_age > 0.0 { p.pension_age } else if sp.pension_age >= 0.0 { sp.pension_age } else { book_pension.0 };
-                    pension_sheet(b, P, (p.pension_age, p.pension_share), (age, share))
+            let sheet = books.filter(|_| v != value && name != "state.vote").map(|b| {
+                let mut s = sheet_for(b, st, P, sim.year, name, v);
+                // a chip that names the answer Automatic has put in force reads nothing: say so
+                if s.idle.is_none() && v >= 0.0 && Some(v) == in_force(st, P, name) {
+                    s.idle = Some("This is the answer in force now, so nothing would move.");
                 }
-                _ => university_sheet(b, st, P, p.uni.share, as_law(v, crate::university::book_share(sim.year))),
+                s
             });
             (v, sheet)
         })
         .collect();
-    Law { name: name.to_string(), now, value, since, by, pending, answers, figures: figures(sim, name) }
+    // under laws by voice, how a law left to Automatic is weighed
+    let weigh = (voiced && held < 0.0 && name != "state.vote").then(|| {
+        let i = crate::voice::WEIGHED.iter().position(|n| *n == name);
+        let list = crate::voice::steps(name);
+        let at = crate::voice::answer(st, name);
+        let k = list.iter().position(|&x| x == at);
+        let held_of = |v: f64| -> Option<u32> {
+            let (Some(i), Some(k), Some(j)) = (i, k, list.iter().position(|&x| x == v)) else { return None };
+            let dir = if j + 1 == k { 0 } else if j == k + 1 { 1 } else { return None };
+            Some(st.voice.held.get(i).map_or(0, |h| h[dir]))
+        };
+        Weigh { voices: crate::voice::voices_now(st, P), held: table.iter().map(|&(_, v)| held_of(v)).collect(), span: crate::voice::SPAN }
+    });
+    Law { name: name.to_string(), now, value, since, by, pending, answers, weigh, figures: figures(sim, name) }
+}
+
+/// The answer in force of law `name`, as its chip's value (None where the
+/// answers cannot be told apart by it).
+fn in_force(st: &State, P: &Params, name: &str) -> Option<f64> {
+    let p = &st.purse;
+    match name {
+        "rent_by_head" => Some(P.rent_part()),
+        "state.school_years" => Some(p.school_law),
+        "state.pension_age" if p.pension_share > 0.0 => Some(p.pension_age),
+        "state.pension_share" => Some(p.pension_share),
+        "state.university_share" => Some(p.uni.share),
+        "state.tax" => Some(if p.tax >= 1.0 { 1.0 } else { 0.0 }),
+        "state.relief" => Some(if p.relief >= 1.0 { 1.0 } else { 0.0 }),
+        _ => None,
+    }
 }
 
 /// The figures beside a law (`Figure`).
@@ -601,6 +715,7 @@ mod tests {
             on_rent: false,
             relief: 0.0,
             relief_want: 250.0,
+            income: [3000.0, 6000.0],
         }
     }
 
@@ -675,6 +790,35 @@ mod tests {
         // the owners' part is three quarters of what the rent bore
         let owners: f64 = s.lines.iter().filter(|l| l.who == Who::Owners).map(|l| l.total).sum();
         assert!((owners + 0.75 * on_rent).abs() < 1e-9);
+    }
+
+    /// Under the rate on pay the workers pay their own pension: their net is the
+    /// wages of the old at every share, and what moves is the pension's cost
+    /// (laws-truth, fault 1: 20%, 25% and 40% read the same).
+    #[test]
+    fn a_pensions_share_moves_its_cost_though_the_workers_net_stands() {
+        let b = books();
+        let P = crate::params::default_params();
+        let s: Vec<Sheet> = [0.2, 0.25, 0.4].iter().map(|&x| pension_sheet(&b, &P, (0.0, 0.0), (65.0, x))).collect();
+        assert!((s[0].net(Who::Workers) - s[2].net(Who::Workers)).abs() < 1e-9);
+        let cost = |x: f64| pension_cost(&b, &P, 65.0, x).0;
+        for (k, x) in [0.2, 0.25, 0.4].into_iter().enumerate() {
+            assert!((s[k].moved() - cost(x)).abs() < 1e-9 * cost(x), "{} {}", s[k].moved(), cost(x));
+        }
+        assert!(s[2].moved() > s[1].moved() && s[1].moved() > s[0].moved());
+        // the rent dividend moves the rent it pays
+        assert_eq!(rent_sheet(&b, 0.0, 0.5).moved(), 0.5 * b.rent);
+    }
+
+    /// With all the rent paid by head a tax on rent falls on the common fund: the
+    /// workers are spared the rate on pay and pay it of their dividend, and both
+    /// sides net nothing while the take moves (laws-truth, fault 2).
+    #[test]
+    fn a_tax_on_rent_paid_by_head_moves_the_take_and_nets_nothing() {
+        let b = Books { part: 1.0, ..books() };
+        let s = tax_sheet(&b, 1.0);
+        assert_eq!((s.net(Who::Workers), s.net(Who::Owners)), (0.0, 0.0));
+        assert_eq!(s.moved(), 600.0);
     }
 
     #[test]
