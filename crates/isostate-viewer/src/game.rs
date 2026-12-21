@@ -106,10 +106,10 @@ pub struct Welcome;
 /// On the opening card of a game gone on with: carry on, or start again.
 #[derive(Component)]
 struct ContinueButton;
-/// A new game; `true` begins it at landfall, one town in a corner
-/// (docs/rules/landfall.md), `false` from the game's own start, half settled.
+/// A new game, begun from the start the game on the table began from, by its word
+/// (`landfall::word`: half settled, settled whole or at landfall; docs/rules/landfall.md).
 #[derive(Component)]
-struct NewGameButton(bool);
+struct NewGameButton(&'static str);
 /// The small print under them, which also says if a new game could not be started.
 #[derive(Component)]
 struct WelcomeHint;
@@ -734,11 +734,11 @@ pub fn resumed_note(back: &live::Resumed) -> Option<String> {
 /// abroad", "Settled island · rain 600 mm/yr · coal ×2". None for a start as
 /// it comes on the usual island, which the card says nothing of.
 pub fn begun_line(back: &live::Resumed) -> Option<String> {
-    let words: Vec<String> = crate::saves::switch_words(back.switches).into_iter().map(String::from).chain(crate::saves::island_words(&back.island)).collect();
+    let words: Vec<String> = crate::saves::switch_words(back.switches).into_iter().map(String::from).chain(crate::saves::island_words(&back.island, back.start)).collect();
     if words.is_empty() {
         return None;
     }
-    let start = if back.landfall { "Landfall" } else { "Settled" };
+    let start = crate::saves::start_name(back.start);
     Some(std::iter::once(start.to_string()).chain(words).collect::<Vec<_>>().join(" \u{00b7} "))
 }
 
@@ -827,7 +827,7 @@ fn session_card(commands: &mut Commands, f: &Handle<Font>, seed: u64, name: &str
                         Interaction::default(),
                         FocusPolicy::Block,
                         crate::ui::Hoverable,
-                        NewGameButton(false),
+                        NewGameButton(back.start),
                     ))
                     .with_children(|b| {
                         b.spawn(text(f, "Begin again", 15.0, INK));
@@ -851,8 +851,7 @@ fn press_unattended(
     }
     let button = match std::env::var("ISOSTATE_WELCOME").as_deref() {
         Ok("continue") => go_on.single_mut().ok(),
-        // (the plain new game, not the one from landfall)
-        Ok("new") => new_game.iter_mut().find(|(_, b)| !b.0).map(|(i, _)| i),
+        Ok("new") => new_game.iter_mut().next().map(|(i, _)| i),
         _ => return,
     };
     if let Some(mut i) = button {
@@ -871,11 +870,11 @@ fn new_game_clicks(
     mut loading: ResMut<crate::loading::Loading>,
     mut next: ResMut<NextState<crate::program::Program>>,
 ) {
-    let Some(landfall) = q.iter().find(|(i, _)| **i == Interaction::Pressed).map(|(_, b)| b.0) else {
+    let Some(start) = q.iter().find(|(i, _)| **i == Interaction::Pressed).map(|(_, b)| b.0) else {
         return;
     };
     // on the island on the table: a save that was loaded may be of another than the arguments name
-    let args = crate::saves::new_game_args(&begun.args, data.r.header.meta.seed, landfall);
+    let args = crate::saves::new_game_args(&begun.args, data.r.header.meta.seed, start);
     eprintln!("Begin again: a new game, {}", args.join(" "));
     crate::loading::begin(&mut loading, &mut next, args, false);
 }
@@ -925,7 +924,7 @@ mod tests {
     fn only_a_clean_menu_load_skips_the_welcome() {
         let back = live::Resumed {
             year: 1790, month: 5, orders: 2, passed_over: 0, by_hand: 1,
-            landfall: true, switches: Default::default(), island: Default::default(), anew: None, same_land: true,
+            start: "landfall", switches: Default::default(), island: Default::default(), anew: None, same_land: true,
         };
         assert!(direct_resume(true, Some(&back)));
         assert!(!direct_resume(false, Some(&back)));

@@ -219,6 +219,10 @@ fn same_months(a: &Table, b: &Table, ts: impl Iterator<Item = usize>, when: &str
 fn same(a: &Table, b: &Table, when: &str) {
     let (ra, rb) = (&a.r, &b.r);
     assert_eq!(ra.filled, rb.filled, "{when}: years played");
+    // what the ground is painted from: the land's own living things, its deposits and its year
+    // (a game opened from a save painted its ground by its classes alone until 21 December 2026)
+    let land = |r: &Replay| r.land.as_deref().map(|l| (l.living.is_some(), l.deposits.kinds.len(), l.year.is_some()));
+    assert_eq!(land(ra), land(rb), "{when}: what the land is painted from (living things, deposits, the region's year)");
     for (name, x, y) in [
         ("land use", &ra.use_, &rb.use_),
         ("intensity", &ra.inten, &rb.inten),
@@ -392,7 +396,7 @@ fn a_game_left_in_the_middle_of_a_year_is_gone_on_with_there() {
     let c = Table::open(&Opening { load: Some(name), shots: true, ..default() });
     assert_eq!(c.live.resumed.as_ref().unwrap().date(false), "April 1755");
     // a game that is over has no January after its last year
-    assert_eq!(Resumed { year: 1900, month: 0, orders: 0, passed_over: 0, by_hand: 0, landfall: false, switches: Default::default(), island: Default::default(), anew: None, same_land: true }.date(true), "1900");
+    assert_eq!(Resumed { year: 1900, month: 0, orders: 0, passed_over: 0, by_hand: 0, start: "half", switches: Default::default(), island: Default::default(), anew: None, same_land: true }.date(true), "1900");
     drop(c);
     let _ = std::fs::remove_dir_all(&dir);
 }
@@ -688,8 +692,9 @@ fn a_game_that_is_played_holds_the_books_figures_of_its_years() {
     // (the reckoning of pay, counted among the books' own, has no figure before 1900: docs/rules/pay.md)
     let own: Vec<&String> = a.r.series_names.iter().filter(|n| isostate_core::accounts::own_series(n) && !n.starts_with("pay_")).collect();
     // the books' eight, and the gauges' read off them (docs/rules/gauges.md), which come the same way,
-    // and the reckoning of the people's ages (docs/rules/people.md)
-    assert_eq!(own.len(), 8 + isostate_core::gauges::SERIES.len() + isostate_core::ages::N_SERIES);
+    // and the reckoning of the people's ages (docs/rules/people.md), and coverage and the rent
+    // over the floors, the purse's (docs/rules/gauges.md, "Coverage")
+    assert_eq!(own.len(), 8 + isostate_core::gauges::SERIES.len() + isostate_core::ages::N_SERIES + 2);
     for name in own {
         let held = replay::monthly(&a.r, name, 0, 48);
         let there = st.series.get(name);
@@ -721,12 +726,12 @@ fn a_game_that_is_played_holds_the_books_figures_of_its_years() {
 
 #[test]
 fn the_card_says_what_could_not_be_brought_back() {
-    let back = Resumed { year: 1779, month: 0, orders: 41, passed_over: 0, by_hand: 41, landfall: false, switches: Default::default(), island: Default::default(), anew: None, same_land: true };
+    let back = Resumed { year: 1779, month: 0, orders: 41, passed_over: 0, by_hand: 41, start: "half", switches: Default::default(), island: Default::default(), anew: None, same_land: true };
     // a save opens as the game it was: nothing to say of it, but that it is an earlier one than the last
     assert_eq!(crate::game::resumed_note(&back), None);
     assert_eq!(crate::game::resumed_note(&Resumed { passed_over: 1, ..back }).unwrap(), "The last save could not be read, so this is an earlier one, from 1779.");
     // the session's card: where it was left and what was done by hand in it, and what Begin again leaves
-    let session = |month, by_hand| Resumed { year: 1790, month, orders: by_hand, passed_over: 0, by_hand, landfall: false, switches: Default::default(), island: Default::default(), anew: None, same_land: true };
+    let session = |month, by_hand| Resumed { year: 1790, month, orders: by_hand, passed_over: 0, by_hand, start: "half", switches: Default::default(), island: Default::default(), anew: None, same_land: true };
     assert_eq!(crate::game::session_left_words(&session(2, 2), false), "As you left it in March 1791, with two edits by hand.");
     assert_eq!(crate::game::session_left_words(&session(0, 1), false), "As you left it in January 1791, with one edit by hand.");
     assert_eq!(crate::game::session_left_words(&session(0, 0), false), "As you left it in January 1791, with nothing done by hand.");
@@ -877,7 +882,7 @@ fn a_session_is_left_alone_by_pictures_and_scripts_and_a_spoiled_one_is_never_wr
 
     // a plain start goes on with it
     let b = Table::open(&Opening { seed: 7, ..default() });
-    assert_eq!(b.live.resumed, Some(Resumed { year: 1752, month: 0, orders, passed_over: 0, by_hand: orders, landfall: false, switches: Default::default(), island: Default::default(), anew: None, same_land: true }));
+    assert_eq!(b.live.resumed, Some(Resumed { year: 1752, month: 0, orders, passed_over: 0, by_hand: orders, start: "half", switches: Default::default(), island: Default::default(), anew: None, same_land: true }));
     assert!(b.live.kept);
     assert_eq!(b.year(), 1752);
     drop(b);

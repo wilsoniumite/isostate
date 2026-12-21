@@ -576,3 +576,115 @@ fn a_game_killed_a_dozen_times_as_it_plays_is_gone_on_with_each_time() {
     assert_eq!((back.year, back.month, &back.check, back.edits, &back.mark), (last.year, last.month, &last.check, last.edits, &last.mark));
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+/// Start the game as a helper that lost its `ISOSTATE_SAVES` would (21 December 2026): no folder
+/// is named, so the player's own is the system's usual place, which the variables it is found by
+/// point at `player` here, and the folder for temporary files at `temp`. Never the real player's.
+fn start_with_no_folder(player: &Path, temp: &Path, args: &[&str]) -> Started {
+    static N: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+    let n = N.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+    let logs = player.parent().unwrap().join("said");
+    std::fs::create_dir_all(&logs).unwrap();
+    let (out, err) = (logs.join(format!("away{n}.out.txt")), logs.join(format!("away{n}.err.txt")));
+    let mut cmd = Command::new(env!("CARGO_BIN_EXE_isostate-viewer"));
+    // (no folder of planets named either: where the planet is looked for is part of the check)
+    cmd.env_remove("ISOSTATE_GLOBE_CACHE");
+    for name in ["APPDATA", "LOCALAPPDATA", "HOME", "XDG_DATA_HOME", "USERPROFILE"] {
+        cmd.env(name, player);
+    }
+    for name in ["TMP", "TEMP", "TMPDIR"] {
+        cmd.env(name, temp);
+    }
+    let child = cmd
+        .args(args)
+        .env_remove("ISOSTATE_SAVES")
+        .env_remove("ISOSTATE_HELP")
+        .env_remove("ISOSTATE_WELCOME")
+        .stdin(Stdio::null())
+        .stdout(std::fs::File::create(&out).unwrap())
+        .stderr(std::fs::File::create(&err).unwrap())
+        .spawn()
+        .expect("the viewer starts");
+    Started { child, out, err, began: Instant::now() }
+}
+
+/// Every file under `dir`, with its length and when it was last written.
+fn everything(dir: &Path) -> Vec<(PathBuf, u64, std::time::SystemTime)> {
+    let mut out = Vec::new();
+    for e in std::fs::read_dir(dir).into_iter().flatten().flatten() {
+        let (path, meta) = (e.path(), e.metadata().unwrap());
+        if meta.is_dir() {
+            out.extend(everything(&path));
+        } else {
+            out.push((path, meta.len(), meta.modified().unwrap()));
+        }
+    }
+    out.sort();
+    out
+}
+
+/// A player's folder as a played game leaves it: the start page's choices, a session, and planet
+/// 7 as the game makes it, which the run would read and mark played if it looked there. The
+/// planet is put in `temp`'s folder of planets too, where the run is to look, so that neither has
+/// to make it (`globeland::cache_path`, read from the folder of planets the tests are given).
+fn a_players_folder(dir: &Path, temp: &Path) -> PathBuf {
+    let player = dir.join("player");
+    let saves = player.join("Isolated State").join("matter-saves");
+    for (name, what) in [("start-page.txt", "seed 7\n"), ("sandbox/island-7.isosave", "the player's game")] {
+        std::fs::create_dir_all(saves.join(name).parent().unwrap()).unwrap();
+        std::fs::write(saves.join(name), what).unwrap();
+    }
+    if std::env::var_os("ISOSTATE_GLOBE_CACHE").is_none_or(|d| d.is_empty()) {
+        isostate_core::globeland::set_cache_dir(std::env::temp_dir().join("isostate-globe-tests"));
+    }
+    let planet = isostate_core::globeland::cache_path(7, &isostate_core::save::params(isostate_core::params::Rules::Game, 7).land.globe).unwrap();
+    assert!(planet.is_file(), "planet 7 is not kept at {}: play a game on it once with this folder of planets", planet.display());
+    for to in [saves.join("planets"), temp.join("isostate-globe")] {
+        std::fs::create_dir_all(&to).unwrap();
+        for ext in ["bin", "views"] {
+            let from = planet.with_extension(ext);
+            if from.is_file() {
+                std::fs::copy(&from, to.join(from.file_name().unwrap())).unwrap();
+            }
+        }
+    }
+    // (the same folder found on a Mac and on Linux)
+    for other in [player.join("Library").join("Application Support"), player.join("isolated-state")] {
+        std::fs::create_dir_all(&other).unwrap();
+    }
+    player
+}
+
+/// A run nobody is at, started with no `ISOSTATE_SAVES`, reads and writes nothing in the player's
+/// own folder: it says where it keeps its files instead, and the folder is as it was, to the
+/// byte and the moment of each file's last write (saves.rs, `aside`).
+#[test]
+fn a_run_nobody_is_at_leaves_the_players_folder_as_it_found_it() {
+    let dir = scratch("away");
+    let temp = dir.join("temp");
+    let player = a_players_folder(&dir, &temp);
+    let before = everything(&player);
+    let ran = start_with_no_folder(&player, &temp, &["--new", "--seed", "7", "--describe", "30,30"]).end(600.0);
+    assert_eq!(ran.code, Some(0), "{}", ran.err);
+    assert!(ran.err.contains("Nobody is at this run and ISOSTATE_SAVES names no folder"), "{}", ran.err);
+    assert_eq!(everything(&player), before, "the run changed the player's folder:\n{}", ran.err);
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+/// The same for a scripted run that plays, saves nowhere, takes a picture and leaves for the start
+/// page: the run of 21 December 2026 that wrote a planet's lock and the page's choices there.
+#[test]
+#[ignore = "plays the game with --script, which needs a graphics adapter: run with -- --ignored --test-threads 1"]
+fn a_scripted_run_with_no_folder_leaves_the_players_folder_as_it_found_it() {
+    let dir = scratch("away-script");
+    let temp = dir.join("temp");
+    let player = a_players_folder(&dir, &temp);
+    let before = everything(&player);
+    let shot = dir.join("a.png");
+    let script = format!("settle;key:Space;wait:2;settle;key:N;type:a note;key:Enter;settle;shot:{};menu", text(&shot));
+    let ran = start_with_no_folder(&player, &temp, &["--new", "--seed", "7", "--size", "640x400", "--script", &script]).end(1800.0);
+    assert_eq!(ran.code, Some(0), "{}", ran.err);
+    assert!(shot.exists(), "{}", ran.err);
+    assert_eq!(everything(&player), before, "the run changed the player's folder:\n{}", ran.err);
+    let _ = std::fs::remove_dir_all(&dir);
+}
