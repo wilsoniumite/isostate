@@ -14,7 +14,10 @@
 //!   they pay the land), its carriage and the goods it buys;
 //! - a unit's hands move `labor_adjust_ex` of the way from what it had to what
 //!   it wants, as the month moves them: a price cannot empty the fields in a
-//!   month, nor fill them;
+//!   month, nor fill them. Below the price that keeps its hands the land's
+//!   ways carry what it brings this month all the same; above it they carry
+//!   what it gives once the hands that price calls have come, at that price
+//!   (`Slope::steps`), as a works' way is its run at its cost;
 //! - the town's wage is found as the month finds it, between half and twice
 //!   last month's: where the hands its growing land wants are the hands it
 //!   has for it, those it had there and those the town had idle. The works'
@@ -110,6 +113,48 @@ const RISE: [(f64, f64); 3] = [(1.25, 1.02), (2.0, 1.06), (f64::INFINITY, 1.25)]
 /// it brings is reckoned unit by unit; the steps between are read off a
 /// straight line in logs. A search's fineness again.
 const AT: [f64; 8] = [1.05, 1.12, 1.25, 1.5, 2.0, 3.0, 6.0, 20.0];
+
+/// Where the slope is a wall: a price that doubles brings under this share
+/// more, and the steps end. The bound is the land's own (its hands are all on
+/// it); this is how finely the search reads it, picked by hand.
+const WALL: f64 = 0.01;
+
+/// The months of a glut the shelf's ladder tells apart: a load that would
+/// wait longer is offered with the last of them. A step's fineness, picked by
+/// hand as `RISE` and `AT` are: two years of keeping is two fifths off grain.
+pub(super) const LADDER: usize = 24;
+
+/// A shelf's surplus, load by load (`Slope::ladder`): `over` months of asking
+/// held past next month's, drawn month by month as the hands that made the
+/// good leave at `pace` a month and their make falls with them (to the power
+/// `one_less`, the hands' share), what is kept spoiling the while (`keep` a
+/// month is left). `out[n - 1]` is what of today's loads the `n`th month
+/// draws: the loads that would wait `n` months, and are worth that many
+/// months' keeping less. They sum to `over`. With `pace` 1 the town has no
+/// land for the good and every month draws a month's asking.
+pub(super) fn ladder(over: f64, keep: f64, pace: f64, one_less: f64, out: &mut Vec<f64>) {
+    out.clear();
+    if !(over > 0.0) || !over.is_finite() {
+        return;
+    }
+    let keep = keep.clamp(0.0, 1.0);
+    // (`worth`: what a load of today is of a load in month n)
+    let (mut left, mut hands, mut worth) = (over, 1.0f64, 1.0f64);
+    while left > 0.0 && out.len() < LADDER {
+        hands *= (1.0 - pace).clamp(0.0, 1.0);
+        worth *= keep;
+        // what the month's make leaves short of its asking
+        let short = if hands > 0.0 { 1.0 - crate::util::pow_ln(hands, one_less) } else { 1.0 };
+        let draw = if worth > 0.0 { (short / worth).min(left) } else { left };
+        out.push(draw);
+        left -= draw;
+    }
+    if left > 0.0 {
+        if let Some(x) = out.last_mut() {
+            *x += left;
+        }
+    }
+}
 
 impl Slope {
     /// The growing land of every town, for the goods `land` (G) the line prices.
@@ -224,11 +269,14 @@ impl Slope {
         if net > 0.0 { x.want * crate::util::pow_ln(x.worth * net, x.inv_alpha) } else { 0.0 }
     }
 
-    /// What town `t`'s land brings to market of good `g` this month, hiring at
-    /// the price `p` for it (`pe` the price it expected, every other good's as
-    /// expected), at the wage that clears the town's hands on its growing
-    /// land. `buf` is the caller's, to keep the units' wants in.
-    pub(super) fn gives(&self, t: usize, g: usize, p: f64, pe: f64, buf: &mut Vec<f64>) -> f64 {
+    /// What town `t`'s land brings to market of good `g`, hiring at the price
+    /// `p` for it (`pe` the price it expected, every other good's as expected),
+    /// at the wage that clears the town's hands on its growing land, with each
+    /// unit's hands moved `pace` of the way from those it had to those it
+    /// wants: the month's own pace (`Slope::pace`) for what it brings this
+    /// month, 1 for what it brings once its hands have come. `buf` is the
+    /// caller's, to keep the units' wants in.
+    pub(super) fn gives(&self, t: usize, g: usize, p: f64, pe: f64, pace: f64, buf: &mut Vec<f64>) -> f64 {
         let list = &self.of[t * self.G + g];
         let uses = &self.uses[t];
         let [w0, lo, hi, room] = self.wage[t];
@@ -249,7 +297,6 @@ impl Slope {
             }
             want[k] += v;
         }
-        let pace = self.pace;
         let mut hands = |w: f64| uses.iter().zip(&want).map(|(x, &v)| x.had + pace * (v * x.at(w0, w) - x.had)).sum::<f64>();
         // the wage: the least while hands are idle at it, the most (and every unit
         // cut alike) where more are wanted even there, and between where they meet
@@ -304,10 +351,18 @@ impl Slope {
             }
             (v, dv)
         };
-        // Newton's steps in the price's log, kept between a price too low and one too high
+        // Newton's steps on the hands' log against the price's log, kept between a
+        // price too low and one too high. The hands wanted are near a power of
+        // what a run nets, so in logs they are near a straight line. (Until the
+        // evening of 21 December 2026 the step was taken on the hands themselves:
+        // where the land wanted a millionth of the hands it had, as it does the
+        // month after a price falls to a tenth, the step from below was the hands
+        // over a slope of nearly nothing, the price's log went up by 1e32, and
+        // the land's first way stood at 1e34: flax on the game's content, the
+        // third month of the warm-up.)
         let (mut lo, mut hi) = (m::ln(least), f64::INFINITY);
         let mut x = m::ln(pe.max(least * 1.02));
-        for _ in 0..40 {
+        for _ in 0..60 {
             let (v, dv) = wanted(m::exp(x));
             if (v - had).abs() <= 1e-6 * had {
                 break;
@@ -317,8 +372,8 @@ impl Slope {
             } else {
                 lo = x;
             }
-            let step = if dv > 0.0 && v > 0.0 { x + (had - v) / dv } else { f64::NAN };
-            // (hands wanted bend upward in the price: a step from below can overshoot)
+            // (d ln v / d ln p is dv / v)
+            let step = if dv > 0.0 && v > 0.0 { x + m::ln(had / v) * v / dv } else { f64::NAN };
             x = if step.is_finite() && step > lo && step < hi {
                 step
             } else if hi.is_finite() {
@@ -327,54 +382,95 @@ impl Slope {
                 x + m::ln(2.0)
             };
         }
-        Some(m::exp(x))
+        let p = m::exp(x);
+        (p.is_finite() && p > 0.0).then_some(p)
     }
 
-    /// The months a glut lasts: the shelf holds `over` months of asking past
-    /// next month's, hands leave the land at the hiring's pace, what they make
-    /// falls with them, and what is kept spoils (`keep` a month is left).
-    pub(super) fn glut(&self, t: usize, g: usize, over: f64, keep: f64) -> u32 {
+    /// A glut, load by load: the shelf holds `over` months of asking past next
+    /// month's, hands leave the land at the hiring's pace, what they make falls
+    /// with them, and what is kept spoils (`keep` a month is left). `out[n - 1]`
+    /// is what of today's surplus the glut's `n`th month draws, in months of
+    /// asking: the loads that would wait `n` months (`ladder`).
+    pub(super) fn ladder(&self, t: usize, g: usize, over: f64, keep: f64, out: &mut Vec<f64>) {
         let one_less = self.of[t * self.G + g].first().map_or(0.75, |&(u, _)| self.units[u as usize].one_less);
-        if !(self.pace > 0.0) && !(keep < 1.0) {
-            return 1;
-        }
-        let (mut stock, mut hands, mut n) = (over, 1.0, 0u32);
-        while stock > 0.0 && n < 120 {
-            hands *= 1.0 - self.pace;
-            stock = stock * keep - (1.0 - crate::util::pow_ln(hands, one_less));
-            n += 1;
-        }
-        n
+        ladder(over, keep, self.pace, one_less, out)
     }
 
     /// Town `t`'s ways of good `g` from its land this month, cheapest first,
-    /// each `(price, load)`: the first at the least anybody sells at, what the
-    /// land's price is worth kept for the `months` a glut lasts (`kept` a month:
-    /// what does not spoil, less a month's interest), and a step for each small
-    /// rise from there, until the town has no more hands to give. It answers
-    /// that least price (none where the land gives none of the good).
-    pub(super) fn steps(&self, t: usize, g: usize, pe: f64, kept: f64, months: u32, out: &mut Vec<(f64, f64)>, buf: &mut Vec<f64>) -> Option<f64> {
+    /// each `(price, load)`: the first at the least anybody sells at, the price
+    /// that keeps its hands (a month's keeping less in a `glut`, where the shelf
+    /// already holds next month's asking and more: `kept` a month is what does
+    /// not spoil, less a month's interest), and a step for each small
+    /// rise from there, until the town has no more hands to give, and none
+    /// dearer than `reach` (or than the keeping price, where that is dearer):
+    /// what a load kept from last month is worth this month. The land's price
+    /// climbs no faster than that. A dearth that asks more is the kitchens' to
+    /// pay for on the shelf (`Line::shelf_price`), and an ask that reads no
+    /// price is short and learns it; neither moves what the land hires on by
+    /// more than a month's keeping. (Without it one month's asks could take the
+    /// land's price to the top of its slope, twenty times, the land would hire
+    /// on that at once, as hands wanted go with the price to the power of four
+    /// or five, and the town's wage would double month after month behind it.)
+    /// It answers the price that keeps the land's hands (none where the land
+    /// gives none of the good), and whether the reach ended the steps: false
+    /// where the land itself did, with every hand on it.
+    ///
+    /// (Until the night of 21 December 2026 a glut's whole make stood at the
+    /// keeping price less every month the glut would last, beside the whole of
+    /// the shelf's surplus: one block at one price, 14% under the month before's
+    /// where the shelf held under three months. Every town fetched it or shunned
+    /// it in the same month: an exporter sent nothing one month and 1.4 million
+    /// loads the next, and its price went up and down with them. The surplus is
+    /// now a ladder by depth (`ladder`), and the month's make stands a month's
+    /// keeping under at most.)
+    #[allow(clippy::too_many_arguments)]
+    pub(super) fn steps(&self, t: usize, g: usize, pe: f64, kept: f64, glut: bool, reach: f64, out: &mut Vec<(f64, f64)>, buf: &mut Vec<f64>) -> Option<(f64, bool)> {
         out.clear();
         let hold = self.hold(t, g, pe)?;
-        let mut floor = hold;
-        for _ in 0..months {
-            floor *= kept.clamp(0.0, 1.0);
-        }
+        let floor = if glut { hold * kept.clamp(0.0, 1.0) } else { hold };
         if !(floor > 0.0 && floor.is_finite()) {
             return None;
         }
-        // what the land brings at the floor, at the price that keeps its hands, and above
-        let mut pts: Vec<(f64, f64)> = vec![(floor, self.gives(t, g, floor, pe, buf))];
-        let over = std::iter::once(1.0).filter(|_| months > 0).chain(AT);
-        for k in over {
-            let p = hold * k;
-            let y = self.gives(t, g, p, pe, buf);
-            let last = pts[pts.len() - 1].1;
-            if !(y > last * (1.0 + 1e-6)) && last > 0.0 {
-                // (every hand the town has for it is on it: no price brings more this month)
+        // what the land brings this month at the floor and at the price that keeps
+        // its hands: the hands are there, and leave only at the hiring's pace
+        let mut pts: Vec<(f64, f64)> = vec![(floor, self.gives(t, g, floor, pe, self.pace, buf))];
+        if floor < hold {
+            let y = self.gives(t, g, hold, pe, self.pace, buf);
+            pts.push((hold, y.max(pts[0].1)));
+        }
+        // above it, what the land gives at each price once its hands have come. A
+        // dearer price calls hands that come at the hiring's pace, a share a month,
+        // so this month's own slope above the keeping price is a wall: read off it,
+        // the last tenth of a load costs twenty times the rest, an ask that reads
+        // no price (a maker's for its input) pays that, and with nothing carried
+        // over but last month's price the next month begins from there: a ratchet
+        // (fodder on the game's content, a warm-up year from the start: 6e7 against
+        // 0.04, 21 December 2026). A way's cost is what the load costs to bring, as
+        // a works' run is: so the steps are the land's with its hands come, and
+        // what the month's hands leave short of them is short for all who were to
+        // have it (`econ::month_ledger`, the trade), not priced.
+        let reach = if reach > hold { reach } else { hold };
+        let mut cut = false;
+        for k in AT {
+            // (the last step stands at the reach itself)
+            let (p, ends) = if hold * k >= reach { (reach, true) } else { (hold * k, false) };
+            let (pl, last) = pts[pts.len() - 1];
+            if !(p > pl) {
+                cut = ends;
+                break;
+            }
+            let y = self.gives(t, g, p, pe, 1.0, buf);
+            // (the steps end where the land itself ends them: every hand the town
+            // has for it is on it, and a price that doubles brings under a
+            // hundredth more)
+            if last > 0.0 && !(y > last * (1.0 + WALL * m::ln(p / pl) / std::f64::consts::LN_2)) {
                 break;
             }
             pts.push((p, y.max(last)));
+            if ends {
+                cut = true;
+                break;
+            }
         }
         if pts[0].1 > 0.0 {
             out.push(pts[0]);
@@ -398,7 +494,7 @@ impl Slope {
                 }
             }
         }
-        Some(floor)
+        Some((hold, cut))
     }
 }
 
@@ -438,8 +534,12 @@ mod tests {
         for t in (0..st.T_max).filter(|&t| st.town_active[t] && slope.has(t, grain)) {
             let pe = st.pexp[(t, grain)];
             let Some(hold) = slope.hold(t, grain, pe) else { continue };
-            let at = |x: f64, buf: &mut Vec<f64>| slope.gives(t, grain, hold * x, pe, buf);
+            // this month, at the hiring's pace; and once the hands have come
+            let at = |x: f64, buf: &mut Vec<f64>| slope.gives(t, grain, hold * x, pe, slope.pace, buf);
+            let come = |x: f64, buf: &mut Vec<f64>| slope.gives(t, grain, hold * x, pe, 1.0, buf);
             let (less, same, more, most) = (at(0.9, &mut buf), at(1.0, &mut buf), at(1.1, &mut buf), at(1e6, &mut buf));
+            assert!(come(1.1, &mut buf) >= more * (1.0 - 1e-9) && come(0.9, &mut buf) <= less * (1.0 + 1e-9), "town {t}: the hands come and go further than a month takes them");
+            let wall = come(1e6, &mut buf);
             if !(same > 0.0) {
                 continue;
             }
@@ -452,29 +552,62 @@ mod tests {
             // nor fill them past the hands the town has for its growing land
             let hands: f64 = slope.uses[t].iter().map(|x| x.had).sum();
             assert!(slope.wage[t][3] >= hands * (1.0 - 1e-12), "town {t}: fewer hands for the land than it had");
-            slope.steps(t, grain, pe, 0.96, 0, &mut steps, &mut buf);
+            slope.steps(t, grain, pe, 0.96, false, f64::INFINITY, &mut steps, &mut buf);
             assert!(!steps.is_empty(), "town {t}: no way from the land");
             assert!(steps.windows(2).all(|w| w[1].0 > w[0].0), "town {t}: the steps do not rise");
             assert!(steps.iter().all(|x| x.1 > 0.0 && x.0 > 0.0));
             assert!((steps[0].0 / hold - 1.0).abs() < 1e-9, "town {t}: the first step stands at the price that keeps the hands");
             let all: f64 = steps.iter().map(|x| x.1).sum();
-            assert!(all <= most * (1.0 + 1e-9) && all >= same, "town {t}: the steps give {all}, the dearest price {most}");
+            assert!(all <= wall * (1.0 + 1e-9) && all >= same * (1.0 - 1e-9), "town {t}: the steps give {all}, the dearest price {wall} with its hands come, the keeping price {same}");
             // a glut's floor: a kept load's worth beneath
-            slope.steps(t, grain, pe, 0.96, 3, &mut steps, &mut buf);
-            assert!((steps[0].0 / (hold * 0.96 * 0.96 * 0.96) - 1.0).abs() < 1e-9, "town {t}: three months' keeping beneath");
+            slope.steps(t, grain, pe, 0.96, true, f64::INFINITY, &mut steps, &mut buf);
+            assert!((steps[0].0 / (hold * 0.96) - 1.0).abs() < 1e-9, "town {t}: a month's keeping beneath in a glut");
+            // no step dearer than the reach: the land's price climbs by a month's keeping
+            slope.steps(t, grain, pe, 0.96, false, hold * 1.03, &mut steps, &mut buf);
+            assert!(steps.iter().all(|x| x.0 <= hold * 1.03 * (1.0 + 1e-12)), "town {t}: a step past the reach");
+            slope.steps(t, grain, pe, 0.96, false, hold * 0.5, &mut steps, &mut buf);
+            assert!(steps.len() == 1 && (steps[0].0 / hold - 1.0).abs() < 1e-9, "town {t}: the keeping price is always to be had");
+            assert_eq!(slope.steps(t, grain, pe, 0.96, false, hold * 1.03, &mut steps, &mut buf).map(|x| x.1), Some(true), "town {t}: the reach ended the steps");
+            // the keeping price is found from far off: the price a tenth of it, and ten times it
+            for far in [0.1, 10.0] {
+                let again = slope.hold(t, grain, pe * far).expect("a keeping price");
+                let wanted_at = |p: f64| slope.of[t * slope.G + grain].iter().map(|&(u, more)| slope.wants(u, more, p - pe * far)).sum::<f64>();
+                let had: f64 = slope.of[t * slope.G + grain].iter().map(|&(u, _)| slope.units[u as usize].had).sum();
+                assert!(again.is_finite() && again > 0.0 && (wanted_at(again) / had - 1.0).abs() < 1e-3, "town {t}: from a price {far} times off the land keeps {} of its hands at {again}", wanted_at(again) / had);
+            }
         }
         assert!(towns > 0, "no town's land gives grain");
     }
 
-    /// A glut is over sooner where less is held past next month's asking.
+    /// A shelf's surplus is a ladder by depth: every load of it on a rung, more
+    /// rungs where more is held, later months drawing more as the hands leave,
+    /// and a town with no land for the good drawing a month's asking a month.
     #[test]
-    fn a_glut_lasts_as_long_as_the_shelf_takes_to_empty() {
+    fn a_surplus_is_a_ladder_by_the_months_its_loads_would_wait() {
         let s = played();
         let land = land_goods(&s.content);
         let grain = s.content.gi("grain");
         let slope = Slope::lay(&s.st, &s.content, &s.params, &land);
         let t = (0..s.st.T_max).find(|&t| slope.has(t, grain)).expect("a town whose land gives grain");
-        let (few, more, many) = (slope.glut(t, grain, 0.05, 0.97), slope.glut(t, grain, 0.5, 0.97), slope.glut(t, grain, 3.0, 0.97));
-        assert!(few >= 1 && few <= more && more <= many && many < 120, "{few} {more} {many}");
+        let (mut few, mut more, mut many) = (Vec::new(), Vec::new(), Vec::new());
+        slope.ladder(t, grain, 0.05, 0.97, &mut few);
+        slope.ladder(t, grain, 0.5, 0.97, &mut more);
+        slope.ladder(t, grain, 3.0, 0.97, &mut many);
+        assert!(!few.is_empty() && few.len() <= more.len() && more.len() <= many.len() && many.len() < LADDER, "{} {} {}", few.len(), more.len(), many.len());
+        for (v, over) in [(&few, 0.05), (&more, 0.5), (&many, 3.0)] {
+            assert!((v.iter().sum::<f64>() / over - 1.0).abs() < 1e-12 && v.iter().all(|&x| x >= 0.0), "{v:?} is not {over}");
+        }
+        // (but for the last, which takes what is left)
+        assert!(many[..many.len() - 1].windows(2).all(|w| w[1] > w[0]), "a later month draws more: {many:?}");
+        let mut none = Vec::new();
+        ladder(0.0, 0.97, slope.pace, 0.75, &mut none);
+        assert!(none.is_empty());
+        // no land for it: a month's asking a month, spoilage counted
+        ladder(2.5, 0.9, 1.0, 1.0, &mut none);
+        assert_eq!(none.len(), 3);
+        assert!((none[0] - 1.0 / 0.9).abs() < 1e-12 && (none[1] - 1.0 / 0.81).abs() < 1e-12 && (none.iter().sum::<f64>() - 2.5).abs() < 1e-12, "{none:?}");
+        // a pile no ladder reaches the end of: the rest with the last rung
+        ladder(1e6, 0.97, slope.pace, 0.75, &mut none);
+        assert!(none.len() == LADDER && (none.iter().sum::<f64>() / 1e6 - 1.0).abs() < 1e-12);
     }
 }

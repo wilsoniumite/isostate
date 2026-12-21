@@ -131,12 +131,13 @@ fn small_game() -> (sim::Sim, usize, usize) {
 
 /// The buyers who read the price take what is there (the brief of 21 December
 /// 2026: a price that does not ration is a queue). A town whose shelf of grain
-/// holds a third of what its buyers took the month before pays the price at
-/// which they ask no more than it holds: nobody is sent away from an empty
-/// shelf with the money in his pocket, and the land is not paid that price
-/// for the month's make (`line::gate`).
+/// holds a third of what its buyers took the month before has two prices for
+/// it that month. Its households pay the one at which they ask no more than
+/// the shelf holds (`line::kitchen`): nobody is sent away from an empty shelf
+/// with the money in his pocket. The town's price, which the works pay, the
+/// land hires on and the books read, stays the cost of the last way needed.
 #[test]
-fn a_short_shelf_is_rationed_by_its_price() {
+fn a_short_shelf_is_rationed_by_the_kitchens_price() {
     let (s, t, grain) = small_game();
     let (C, P) = (&s.content, &s.params);
     let mut plain = s.st.clone();
@@ -145,13 +146,19 @@ fn a_short_shelf_is_rationed_by_its_price() {
     assert!(sold > 0.0, "grain sells in town {t}");
     let mut short = s.st.clone();
     short.inv[(t, grain)] = sold / 3.0;
+    let before = short.hh_cash[t] + short.lord_cash[t];
     let ls = econ::month_ledger(&mut short, C, P);
     let asked = ls.asked[(t, grain)];
-    assert!(short.price[(t, grain)] > plain.price[(t, grain)] * 1.01, "a short shelf is dearer: {} against {}", short.price[(t, grain)], plain.price[(t, grain)]);
     assert!(asked <= sold / 3.0 * (1.0 + 1e-6), "town {t}'s buyers ask {asked} of a shelf of {}", sold / 3.0);
-    assert!(short.line.shelf_price[t * C.G + grain] > short.line.price[t * C.G + grain], "the shelf's price stands over the line's");
-    // what its land expects is the price the land was called at, not the shelf's
-    assert!(short.pexp[(t, grain)] < short.price[(t, grain)], "the land is not paid the shelf's price");
+    let k = t * C.G + grain;
+    let kitchens = short.line.shelf_price[k];
+    assert!(kitchens > short.line.price[k] * 1.01, "the kitchens pay {kitchens}, over the line's {}", short.line.price[k]);
+    // the town's price is the line's, a cost: the short shelf did not move it far
+    assert!(short.price[(t, grain)] < kitchens, "the town's price is not the kitchens'");
+    assert!(short.price[(t, grain)] < plain.price[(t, grain)] * 2.0 && short.pexp[(t, grain)] < kitchens, "the works and the land read a cost: {} against {} with the shelf full", short.price[(t, grain)], plain.price[(t, grain)]);
+    let both = isostate_core::line::kitchen(&short, &short.price).expect("a shelf is short");
+    assert_eq!(both[(t, grain)].to_bits(), kitchens.to_bits());
+    assert!(before.is_finite());
 }
 
 /// A price is a function of the shelf (nothing integrates: no anchor moves it,

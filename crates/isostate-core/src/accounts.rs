@@ -677,10 +677,6 @@ pub struct Month<'a> {
     /// fetched, less the merchants' spread, that they paid (money.md); empty where
     /// they paid all of it everywhere.
     pub paid: &'a [f64],
-    /// The prices the month's make was bought at, where they are not the towns'
-    /// (`line::gate`: a short shelf's buyers paid more than the land was called
-    /// at); none where they are.
-    pub gate: Option<&'a Mat>,
     /// By town, the share of their wage and carting the land's hands and carters
     /// were paid (money.md: where the land fetched less than it cost and its
     /// landlords could not bear the loss); all ones elsewhere.
@@ -987,8 +983,7 @@ pub fn note_month(st: &mut State, C: &Content, P: &Params, m: &Month) {
             let r = &ml[(t * NS + s) * ML..][..ML];
             let (out, hands, cart) = (r[0], r[1], r[2]);
             // (joint, docs/rules/joint.md: of what the merchants took)
-            // (at the gate's prices, where a short shelf's buyers paid more: `line::gate`)
-            let value = crate::joint::sector_revenue(st, C, s, t, m.gate.unwrap_or(p)) * out;
+            let value = crate::joint::sector_revenue(st, C, s, t, p) * out;
             // (money.md: what the merchants paid for it, where they could not pay all)
             let paid = value * m.paid.get(t * NS + s).copied().unwrap_or(1.0);
             let wages = m.w[t] * hands * m.hands_paid.get(t).copied().unwrap_or(1.0);
