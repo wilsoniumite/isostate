@@ -1,9 +1,11 @@
 # The twin: the region left alone
 
-Written 21 December 2026 by the managing session (Claude). A design of the
-manager's own; nobody asked for it. It has not been built. Its first piece,
-the butterfly, is a ruler in the core's examples and is being measured as
-this is written.
+Written 21 December 2026 by the managing session (Claude). The design for
+the road's **What if** ([ROADMAP.md](../ROADMAP.md): after an edit both
+histories go on, as two lines on every graph), on which map-views.md,
+saves.md, politics.md and reckoning.md lean. Its first piece, the butterfly,
+is a ruler in the core's examples (`examples/butterfly.rs`); what it showed
+is at the foot of this page. The rest is not built.
 
 ## What is done now
 
