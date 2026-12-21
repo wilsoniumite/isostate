@@ -9,7 +9,7 @@ pub(super) struct Back;
 /// The goods of the game's record, as the first screen says them: the game's content
 /// (`tree::content` under `default_params`) counts them, and a test holds the two together.
 /// Counting them here would make the whole content before the first screen.
-pub(super) const GOODS: usize = 246;
+pub(super) const GOODS: usize = 249;
 
 
 /// Lexi's painting of the red house and the thatched cottage is the
