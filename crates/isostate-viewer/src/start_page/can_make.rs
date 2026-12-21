@@ -5,7 +5,7 @@
 //! manager's decision of 18 December 2026, which Stella had left to it), and
 //! the game warns at the pick (her wish of that day: "warn the player
 //! basically that a region is missing an important ore"). Planet 7, the
-//! default, can make 151 of 249 and is the poorest of fourteen counted.
+//! default, can make 145 of 237 and is the poorest of fourteen counted.
 //!
 //! The planets a release carries are said from `CARRIED` at once, which a
 //! test holds to the core's reading; any other region is read on a thread
@@ -22,15 +22,15 @@ use super::*;
 /// What each planet a release carries can make (carried.rs: the first
 /// game's, then `READY`), by its number and knobs: the goods its ground can
 /// ever make, and each ground it lacks with the goods that hang on it, the
-/// most first, as `can_make::of_kept` read them on 21 December 2026. The test
+/// most first, as `can_make::of_kept` read them on 21 December 2026 (after the market's rework: 237 goods). The test
 /// `the_carried_planets_say_what_the_core_reads` holds them to it.
 pub(super) const CARRIED: [(u64, &str, usize, &[(&str, usize)]); 6] = [
-    (7, "", 151, &[("gas", 27), ("sulfur", 21), ("cryolite", 7), ("tin", 5), ("tungsten", 4), ("cobalt arsenide", 3), ("nickel", 2), ("platinum", 2), ("gold", 2), ("chromite", 1)]),
-    (30, "", 171, &[("gas", 47), ("sulfur", 26), ("cryolite", 7), ("cobalt arsenide", 6), ("tin", 5)]),
-    (21, "", 216, &[("gas", 30)]),
-    (34, "", 190, &[("gas", 13), ("cobalt arsenide", 8), ("nickel", 4), ("barite", 3), ("platinum", 2), ("gold", 2), ("lead and zinc", 1)]),
-    (11, "", 192, &[("gas", 41), ("sulfur", 19), ("barite", 2)]),
-    (3, "lat=32.75,lon=-5.7", 167, &[("gas", 48), ("sulfur", 26), ("copper and zinc", 16), ("zinc oxide", 16)]),
+    (7, "", 145, &[("gas", 26), ("sulfur", 20), ("cryolite", 7), ("tin", 4), ("tungsten", 4), ("nickel", 2), ("platinum", 2), ("gold", 2), ("cobalt arsenide", 2), ("chromite", 1)]),
+    (30, "", 165, &[("gas", 46), ("sulfur", 25), ("cryolite", 7), ("tin", 4), ("cobalt arsenide", 4)]),
+    (21, "", 205, &[("gas", 29)]),
+    (34, "", 182, &[("gas", 13), ("cobalt arsenide", 5), ("nickel", 4), ("barite", 3), ("platinum", 2), ("gold", 2), ("lead and zinc", 1)]),
+    (11, "", 183, &[("gas", 40), ("sulfur", 18), ("barite", 2)]),
+    (3, "lat=32.75,lon=-5.7", 158, &[("gas", 45), ("sulfur", 24), ("copper and zinc", 14), ("zinc oxide", 14), ("oil", 2)]),
 ];
 
 /// What the row says of the region chosen.
@@ -227,11 +227,11 @@ mod tests {
     fn the_row_says_a_count_and_the_grounds_lacking() {
         let s = carried(7, &Island::default()).unwrap();
         let (fig, line, rows) = words(&Reading::Read(s));
-        assert_eq!(fig, "151 of 249 goods");
+        assert_eq!(fig, "145 of 237 goods");
         assert_eq!(line, "No gas, sulfur, cryolite, tin and more.");
-        assert_eq!(rows[..2], [("No gas".to_string(), "27 goods".to_string()), ("No sulfur".to_string(), "21 goods".to_string())]);
+        assert_eq!(rows[..2], [("No gas".to_string(), "26 goods".to_string()), ("No sulfur".to_string(), "20 goods".to_string())]);
         assert_eq!(crate::words::sentences(CAN_MAKE_SAYS).len(), 3);
         // the page's default choices are planet 7's own region
-        assert_eq!(carried(land_of(&Choices::default()).0, &land_of(&Choices::default()).1).map(|s| s.can), Some(151));
+        assert_eq!(carried(land_of(&Choices::default()).0, &land_of(&Choices::default()).1).map(|s| s.can), Some(145));
     }
 }

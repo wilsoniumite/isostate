@@ -37,9 +37,9 @@ fn planet_7s_ground_reaches_three_fifths_of_the_goods_and_lacks_gas_sulphur_tin_
     let t = std::time::Instant::now();
     let said = can_make::of_kept(7, &Default::default()).expect("planet 7 reads").expect("planet 7's region is kept");
     println!("of_kept read planet 7 in {:.1} s", t.elapsed().as_secs_f64());
-    assert_eq!(said, can_make::Said { can: 151, of: 249, lacks: lacks.clone() });
+    assert_eq!(said, can_make::Said { can: 145, of: 237, lacks: lacks.clone() });
     println!("planet 7 lacks {lacks:?}");
-    assert_eq!(lacks.first().map(|(w, n)| (w.as_str(), *n)), Some(("gas", 27)));
+    assert_eq!(lacks.first().map(|(w, n)| (w.as_str(), *n)), Some(("gas", 26)));
     let words: Vec<&str> = lacks.iter().map(|(w, _)| w.as_str()).collect();
     assert_eq!(words.iter().filter(|&&w| w == "tin").count(), 1, "tin is named once: {words:?}");
     // a good the region cannot make says which ground it waits on
