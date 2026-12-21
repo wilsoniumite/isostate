@@ -44,10 +44,53 @@ pub fn timed<T>(what: &str, f: impl FnOnce() -> T) -> T {
     if !*ON.get_or_init(|| std::env::var_os("ISOSTATE_TIMING").is_some()) {
         return f();
     }
+    // (`ISOSTATE_TIMING=cpu` adds this thread's processor time, which on a busy machine is the
+    // work where the clock is the wait; run on a pool of one thread it is all of it: plan.rs
+    // `maybe_bench_land`)
+    static CPU: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+    let cpu = *CPU.get_or_init(|| std::env::var("ISOSTATE_TIMING").is_ok_and(|v| v == "cpu"));
+    let c0 = if cpu { isostate_core::report::thread_cpu_seconds() } else { None };
     let t0 = std::time::Instant::now();
     let out = f();
-    eprintln!("timing {what}: {:.1} ms", t0.elapsed().as_secs_f64() * 1000.0);
+    match (c0, isostate_core::report::thread_cpu_seconds().filter(|_| cpu)) {
+        (Some(a), Some(b)) => eprintln!("timing {what}: {:.1} ms ({:.1} ms of this thread's processor)", t0.elapsed().as_secs_f64() * 1000.0, (b - a) * 1000.0),
+        _ => eprintln!("timing {what}: {:.1} ms", t0.elapsed().as_secs_f64() * 1000.0),
+    }
     out
+}
+
+/// The parts of a long piece of work one after another, for `ISOSTATE_TIMING`: each `at` closes
+/// the part before and names the next, and `said` prints them, on the clock and in this
+/// thread's processor time.
+pub struct Laps {
+    on: bool,
+    last: (std::time::Instant, f64, &'static str),
+    done: Vec<(&'static str, f64, f64)>,
+}
+
+impl Laps {
+    pub fn new(first: &'static str) -> Laps {
+        let cpu = isostate_core::report::thread_cpu_seconds().unwrap_or(0.0);
+        Laps { on: std::env::var_os("ISOSTATE_TIMING").is_some(), last: (std::time::Instant::now(), cpu, first), done: Vec::new() }
+    }
+
+    pub fn at(&mut self, next: &'static str) {
+        if !self.on {
+            return;
+        }
+        let cpu = isostate_core::report::thread_cpu_seconds().unwrap_or(0.0);
+        let (t, c, name) = self.last;
+        self.done.push((name, t.elapsed().as_secs_f64() * 1e3, (cpu - c) * 1e3));
+        self.last = (std::time::Instant::now(), cpu, next);
+    }
+
+    pub fn said(mut self, what: &str) {
+        if !self.on {
+            return;
+        }
+        self.at("");
+        eprintln!("timing {what}, in parts (ms on the clock / of this thread's processor): {}", self.done.iter().map(|(n, t, c)| format!("{n} {t:.0}/{c:.0}")).collect::<Vec<_>>().join(", "));
+    }
 }
 
 /// The hash every fixed choice hangs on. It lives with the generators, which

@@ -14,7 +14,7 @@ What changed for a player in each marked version, the newest first. The game sho
 
 **What holds the wage.** People now opens with the wage card. It marks the wage at which each task goes to a machine, and who does the work. A click on a town's Wage opens that town's own. The wage finally has to explain itself.
 
-**The view goes first at top speed.** The year's work now waits for the picture, never the other way round. At Fastest the line under the date says the pace reached, such as a year every 3 seconds. A region picked on the globe starts its planet at once, while you look. The settings card no longer promises a minute or two; a planet takes minutes, and says each step.
+**The view goes first at top speed.** The year's work now waits for the picture, and the woods, fields and towns of each year come before the next year's work. At Fastest the line under the date says the pace reached, such as a year every 3 seconds. A region picked on the globe starts its planet at once, while you look. The settings card no longer promises a minute or two; a planet takes minutes, and says each step.
 
 ## 0.8.0
 

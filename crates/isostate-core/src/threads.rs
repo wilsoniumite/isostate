@@ -58,8 +58,9 @@ fn made(n: usize) -> rayon::ThreadPool {
 /// normal priority, so that where the processor's threads are all asked for at
 /// once, the window's frame (its main thread, its render thread and the
 /// engine's own pool, all at the normal priority) runs first, and the work
-/// behind it (the year, its searches, the scenery built off the frame) takes
-/// what the frame leaves. On a machine with threads to spare it changes
+/// behind it (the year and its searches) takes what the frame leaves. The
+/// viewer's scenery, built off the frame, stands between: at the normal
+/// priority on all but two of the machine's threads (its `scenery_ahead`). On a machine with threads to spare it changes
 /// nothing: a thread that is ready runs at once at any priority. Nor does it
 /// change the game: only when a thread runs, never what it works out.
 ///
@@ -70,7 +71,8 @@ fn made(n: usize) -> rayon::ThreadPool {
 /// planet 7, on a busy machine; docs/DEVLOG.md, 21 December 2026).
 ///
 /// On Windows and Linux; elsewhere it does nothing. `ISOSTATE_BEHIND=off`
-/// leaves every thread at the normal priority, as before, to measure against.
+/// leaves every thread at the normal priority, as before, to measure against;
+/// `ISOSTATE_BEHIND=all` puts the viewer's scenery behind too.
 pub fn behind() {
     if std::env::var("ISOSTATE_BEHIND").is_ok_and(|v| v == "off") {
         return;

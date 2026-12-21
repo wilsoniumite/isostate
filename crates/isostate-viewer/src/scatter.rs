@@ -1795,7 +1795,7 @@ fn make_slots_inner(r: &Replay, g: &Ground) -> Slots {
 
 /// The measuring tools that environment variables ask for, in this order:
 /// ISOSTATE_AREAS (plan.rs), ISOSTATE_RAIL_CHECK (rails.rs), ISOSTATE_PLAN
-/// (plan.rs), ISOSTATE_TOWNS=years and ISOSTATE_BENCH (plan.rs). The first one asked for does its
+/// (plan.rs), ISOSTATE_TOWNS=years, ISOSTATE_BENCH_LAND and ISOSTATE_BENCH (plan.rs). The first one asked for does its
 /// work and prints what it found, and the answer is whether one did, for the
 /// program to stop. Called where the options are read, and not from
 /// `make_slots`, so that nothing else that makes the slots can end the program.
@@ -1805,7 +1805,7 @@ pub fn measure(r: &Replay, g: &Ground, slots: &Slots, cen: &[(f32, f32)]) -> boo
     }
     // (task A) ISOSTATE_TOWNS=years: every year's towns laid out in turn and counted (it stops the program itself)
     towns::maybe_years(r, g, slots);
-    crate::plan::maybe_bench(r, g, slots, cen)
+    crate::plan::maybe_bench_land(r, g, slots, cen) || crate::plan::maybe_bench(r, g, slots, cen)
 }
 
 /// Spots on the hedges: a grid of candidates in every land cell, each moved
@@ -2089,6 +2089,7 @@ pub fn build_year_wild(r: &Replay, g: &Ground, slots: &Slots, cen: &[(f32, f32)]
 
 #[allow(clippy::too_many_arguments)]
 fn build_year_inner(r: &Replay, g: &Ground, slots: &Slots, cen: &[(f32, f32)], k: usize, lk: &Look, lod: &Lod, land: &world::YearLand, whole: bool) -> YearMeshes {
+    let mut laps = world::Laps::new("the works");
     let mut trees: [Greenery; LEAF_GROUPS] = Default::default();
     let mut houses = Builder::default();
     let mut works_b = Builder::default();
@@ -2190,6 +2191,7 @@ fn build_year_inner(r: &Replay, g: &Ground, slots: &Slots, cen: &[(f32, f32)], k
     }
     // the railway's banks, viaducts, portals and bridges and what stands by it, and a
     // bridge wherever a road crosses a river
+    laps.at("the railway, the bridges");
     let rail_year = crate::rails::year(r, g, cen, k);
     works_b.append(crate::rails::structures(&rail_year, g, lk));
     crate::rails::standing(&rail_year, lod, lk, &mut works_b, &mut smoke);
@@ -2214,6 +2216,7 @@ fn build_year_inner(r: &Replay, g: &Ground, slots: &Slots, cen: &[(f32, f32)], k
         }
         causeway(&mut works_b, lk, g, &way, lv == 3, lod);
     }
+    laps.at("the landmarks");
     let parishes = towns::landmarks(r, g, cen, k, lk, lod, &mut houses, &mut plots);
     // near a works or a market place, in a churchyard, or on the railway or its banks
     let near_plot = |x: f32, z: f32| -> bool {
@@ -2236,6 +2239,7 @@ fn build_year_inner(r: &Replay, g: &Ground, slots: &Slots, cen: &[(f32, f32)], k
     // ISOSTATE_TREES=1 counts them, and their vertices, by kind (`TreeCensus`).
     // On a planet's land each is one of the catalogue's that grow on its ground at its place
     // (woods.rs), its leaves by its place's year.
+    laps.at("the trees");
     let mut tally = TreeCensus::new(std::env::var_os("ISOSTATE_TREES").is_some());
     let mut woods = crate::woods::Woods::of(&g.conditions, crate::living::Catalogue::standard(), lk);
     // and where each stands and how far round its lower parts reach, for the animals
@@ -2328,6 +2332,7 @@ fn build_year_inner(r: &Replay, g: &Ground, slots: &Slots, cen: &[(f32, f32)], k
     // the woods' floor and the open ground over the year's wild land, whose ground is worked out
     // from its conditions (its woods, its heaths and its pastures: terrain.wesl), each slot as what
     // stands on it makes it, or as a gap
+    laps.at("the woods' floor");
     let floors = woods.as_mut().filter(|_| !laid.is_empty()).map(|w| {
         let at: Vec<(Vec2, [f32; 2])> = slots
             .trees
@@ -2340,6 +2345,7 @@ fn build_year_inner(r: &Replay, g: &Ground, slots: &Slots, cen: &[(f32, f32)], k
     });
 
     // (task A) the towns are handed the year's land, which says what town ground is built up
+    laps.at("the towns");
     let census = towns::houses(r, g, slots, cen, k, lk, &parishes, &near_plot_or_water, &land, &mut towns::Into { houses: &mut houses, smoke: &mut smoke, trees: &mut trees, lod });
     if let Some(c) = census.filter(|_| std::env::var_os("ISOSTATE_TOWNS").is_some()) {
         eprintln!(
@@ -2350,6 +2356,7 @@ fn build_year_inner(r: &Replay, g: &Ground, slots: &Slots, cen: &[(f32, f32)], k
 
     // hedgerow trees, once the fields are enclosed, and never in a road
     let year = r.y0 + k as i32;
+    laps.at("the hedgerows");
     let roads = RoadIndex::new(r, g, cen, k);
     for (s, &open) in slots.hedge.iter().zip(&slots.hedge_open) {
         if year < open {
@@ -2373,6 +2380,7 @@ fn build_year_inner(r: &Replay, g: &Ground, slots: &Slots, cen: &[(f32, f32)], k
 
     // farmsteads among the fields, each with a lane to the nearest road (and for ISOSTATE_TIMING,
     // how many stand, how many have a lane, and how many more would at 0.8 of a square)
+    laps.at("the farms");
     let mut farms = (0usize, 0usize, 0usize);
     for (s, &open) in slots.farms.iter().zip(&slots.farm_open) {
         let c = s.wcell as usize;
@@ -2425,6 +2433,7 @@ fn build_year_inner(r: &Replay, g: &Ground, slots: &Slots, cen: &[(f32, f32)], k
     // drawn to their size; one a works' yard covers this year is not drawn.
     // Otherwise the pits are read off the land mix, a pit on every spot the mix
     // paints as diggings.
+    laps.at("the pits");
     let year_workings = r.workings.get(k).filter(|w| !w.is_empty());
     if year_workings.is_some() {
         for p in pits::standing(r, slots, k) {
@@ -2446,6 +2455,7 @@ fn build_year_inner(r: &Replay, g: &Ground, slots: &Slots, cen: &[(f32, f32)], k
         }
     }
 
+    laps.at("the wild land");
     tally.report(r.y0 + k as i32, &trees);
     // the year's wild land, for the animals: its woods and its heaths, off the works' yards, the
     // churchyards and the railway, and away from the rivers (wildlife.rs)
@@ -2453,6 +2463,7 @@ fn build_year_inner(r: &Replay, g: &Ground, slots: &Slots, cen: &[(f32, f32)], k
         let open = |x: f32, z: f32| matches!(land.at(world::place_at(g, x, z)).0, world::WOOD | world::HEATH) && !near_plot(x, z) && world::water_dist(g, x, z) > crate::wildlife::RIVER;
         (t, world::timed("year wild land", || WildLand::of(r.w, r.h, &open)))
     });
+    laps.said("year scatter");
     YearMeshes { trees, houses, works: works_b, smoke, lanes, wild, floors, stood: clickable.map(|c| c.stood) }
 }
 

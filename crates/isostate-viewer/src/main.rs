@@ -1294,9 +1294,11 @@ fn main() {
         diagnostics::watch_big();
     }
     let t_start = std::time::Instant::now();
-    // the threads that build a year's scenery off the frame (rayon's own pool) stand behind the
-    // window's, as the year's do (isostate_core::threads::behind)
-    let _ = rayon::ThreadPoolBuilder::new().start_handler(|_| isostate_core::threads::behind()).build_global();
+    // the threads that build a year's scenery off the frame (rayon's own pool) leave two of the
+    // machine's threads to the window's main and render threads, and stand ahead of the year's,
+    // which are behind them all (`scenery_ahead`)
+    let machine = std::thread::available_parallelism().map_or(4, |n| n.get());
+    let _ = rayon::ThreadPoolBuilder::new().num_threads(machine.saturating_sub(2).max(1)).start_handler(|_| scenery_ahead()).build_global();
     console::take_words();
     // the planets of pieces of a globe are kept beside the saved games, unless the environment says where
     if std::env::var_os("ISOSTATE_GLOBE_CACHE").is_none_or(|d| d.is_empty()) {
@@ -1849,13 +1851,24 @@ fn prepare(args: &Args, look: Option<Arc<Look>>) -> Result<Prepared, Stopped> {
     })
 }
 
+/// The threads that build the year's scenery, off the frame (rayon's own pool and Bevy's async
+/// compute pool, which also works out the charts' series and the map views' ends), stay at the
+/// normal priority, ahead of the year's own, which stand behind (isostate_core::threads::behind).
+/// They stood behind with the year's for a morning, and on a busy machine the year's scenery then
+/// waited for the processor where the core had it: 0.15 s of the wood and heath's work took 1 to
+/// 23 s, and a whole year of 4.7 processor seconds a minute and more (docs/DEVLOG.md, 21 December
+/// 2026). `ISOSTATE_BEHIND=all` puts them behind as well, to measure against.
+fn scenery_ahead() {
+    if std::env::var("ISOSTATE_BEHIND").is_ok_and(|v| v == "all") {
+        isostate_core::threads::behind();
+    }
+}
+
 /// The engine's pools, as they come, but for the one that works off the frame (Bevy's async
-/// compute pool: the year's scenery, the charts' series, the map views' ends), whose threads stand
-/// behind the window's (isostate_core::threads::behind). The compute pool, which the frame's own
-/// systems hand their work out to, stays at the normal priority.
+/// compute pool), whose threads are the scenery's (`scenery_ahead`).
 fn behind_pools() -> bevy::app::TaskPoolPlugin {
     let mut o = bevy::app::TaskPoolOptions::default();
-    o.async_compute.on_thread_spawn = Some(std::sync::Arc::new(isostate_core::threads::behind));
+    o.async_compute.on_thread_spawn = Some(std::sync::Arc::new(scenery_ahead));
     bevy::app::TaskPoolPlugin { task_pool_options: o }
 }
 

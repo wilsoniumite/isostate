@@ -216,6 +216,33 @@ static RENDER: Mutex<RenderSide> = Mutex::new(RenderSide { frame: 0, stamps: [No
 pub fn thread_cpu_ns() -> u64 {
     isostate_core::report::thread_cpu_seconds().map_or(0, |s| (s * 1e9) as u64)
 }
+
+/// The processor time the whole program has had, in seconds, on every thread (Windows; elsewhere
+/// nought): plan.rs `maybe_bench_land`.
+#[cfg(windows)]
+pub fn process_cpu_seconds() -> f64 {
+    #[repr(C)]
+    #[derive(Default)]
+    struct FileTime {
+        low: u32,
+        high: u32,
+    }
+    #[link(name = "kernel32")]
+    unsafe extern "system" {
+        fn GetCurrentProcess() -> *mut std::ffi::c_void;
+        fn GetProcessTimes(process: *mut std::ffi::c_void, created: *mut FileTime, ended: *mut FileTime, system: *mut FileTime, user: *mut FileTime) -> i32;
+    }
+    let (mut c, mut e, mut s, mut u) = (FileTime::default(), FileTime::default(), FileTime::default(), FileTime::default());
+    // SAFETY: the handle is this process's own pseudo-handle, and the four times are ours for the call
+    let ok = unsafe { GetProcessTimes(GetCurrentProcess(), &mut c, &mut e, &mut s, &mut u) };
+    let secs = |f: &FileTime| ((u64::from(f.high) << 32) | u64::from(f.low)) as f64 * 1e-7;
+    if ok != 0 { secs(&s) + secs(&u) } else { 0.0 }
+}
+
+#[cfg(not(windows))]
+pub fn process_cpu_seconds() -> f64 {
+    0.0
+}
 /// The main frame in hand, for the extract to hand to the render thread.
 static FRAME: AtomicU64 = AtomicU64::new(0);
 /// Nanoseconds in the last extract itself, and in the wait and the extract together.
