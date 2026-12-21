@@ -293,11 +293,21 @@ pub(crate) fn proposals(st: &State, C: &Content, P: &Params, rng: &mut Rng, year
                 continue;
             }
             n.weighed += 1;
-            let roi = rois(st, C, P, town, row, care, m, &cells, K, pbar, wbar);
+            let Some((roi, weighed)) = rois(st, C, P, town, row, care, m, &cells, K, pbar, wbar, need) else {
+                if check {
+                    // the check: the full weighing would not have proposed it
+                    let full = firms::evaluate_sites(st, C, P, i, m, &cells, K, pbar, wbar).roi;
+                    let j = argmax(&full);
+                    assert!(!(full[j] > need), "the sites' bound passed over {} in town {i}, which returns {} against a hurdle of {need}", C.method_name[m], full[j]);
+                }
+                continue;
+            };
             if check {
+                // the check: the full weighing takes the same site at the same return
                 let full = firms::evaluate_sites(st, C, P, i, m, &cells, K, pbar, wbar).roi;
-                let same = roi.len() == full.len() && roi.iter().zip(&full).all(|(a, b)| a.to_bits() == b.to_bits());
-                assert!(same, "entry's returns for {} in town {i} differ from the full weighing's: {roi:?} against {full:?}", C.method_name[m]);
+                let (j, k) = (argmax(&full), argmax(&roi));
+                let same = roi.len() == full.len() && j == k && roi[k].to_bits() == full[j].to_bits();
+                assert!(same, "entry's best site for {} in town {i} differs from the full weighing's: site {k} at {} against site {j} at {}", C.method_name[m], roi[k], full[j]);
             }
             let j = argmax(&roi);
             if !(roi[j] > need) {
@@ -317,7 +327,8 @@ pub(crate) fn proposals(st: &State, C: &Content, P: &Params, rng: &mut Rng, year
                 }
                 out.push(Proposal { roi: roi[j], i, m, cells, ev, j, at: 0, K });
             } else {
-                let ev = firms::evaluate_sites(st, C, P, i, m, &cells, K, pbar, wbar);
+                // (the full weighing `rois` made, where it made one: the same sums)
+                let ev = weighed.unwrap_or_else(|| firms::evaluate_sites(st, C, P, i, m, &cells, K, pbar, wbar));
                 out.push(Proposal { roi: ev.roi[j], i, m, cells, ev, j, at: j, K });
             }
         }
@@ -411,15 +422,20 @@ fn could_pay(st: &State, C: &Content, P: &Params, town: &mut Town, row: &Row, ca
     !(best + slack < need)
 }
 
-/// `evaluate_sites(..).roi` for method m on `cells`, worked out over the goods
-/// the method uses: the same sums in the same order, so the same numbers to
-/// the bit (a good it does not use adds nothing to a sum). A method whose
-/// hands the tasks' machines change is weighed in full.
+/// The returns of method m on `cells`, as `evaluate_sites(..).roi` has the
+/// best site's: worked out over the goods the method uses, the same sums in
+/// the same order, so the same number to the bit (a good it does not use adds
+/// nothing to a sum); every other site's return is given as less than
+/// nothing, the line being read for as few sites as settle which is best
+/// (`firms::best_site`). A method whose hands the tasks' machines change is
+/// weighed by `firms::evaluate_sites_over`, and that weighing is given back
+/// with its returns. None where no site returns more than `need`.
 #[allow(clippy::too_many_arguments)]
-fn rois(st: &State, C: &Content, P: &Params, town: &mut Town, row: &Row, care: Option<usize>, m: usize, cells: &[usize], K: f64, pbar: &Mat, wbar: &[f64]) -> Vec<f64> {
+fn rois(st: &State, C: &Content, P: &Params, town: &mut Town, row: &Row, care: Option<usize>, m: usize, cells: &[usize], K: f64, pbar: &Mat, wbar: &[f64], need: f64) -> Option<(Vec<f64>, Option<firms::SiteEval>)> {
     let i = town.i;
     if row.tasks && crate::tasks::at_target(st, C, P, i, m).is_some() {
-        return firms::evaluate_sites(st, C, P, i, m, cells, K, pbar, wbar).roi;
+        let ev = firms::evaluate_sites_over(st, C, P, i, m, cells, K, pbar, wbar, need)?;
+        return Some((ev.roi.clone(), Some(ev)));
     }
     let A = st.method_A[m];
     let k = st.know[(i, m)];
@@ -457,7 +473,8 @@ fn rois(st: &State, C: &Content, P: &Params, town: &mut Town, row: &Row, care: O
     let foot = works::land_take(C, P, m, K);
     let cap_cost = K * row.caps.iter().fold(0.0, |s, &(g, v)| s + v * pbar[(i, g)]);
     let pin = |g: usize, c: usize| (flow[g] + st.delta[(g, c)]).max(0.25 * flow[g]);
-    cells
+    // each site's run and rent, then the bound, then the line read site by site
+    let sums: Vec<(f64, f64)> = cells
         .iter()
         .enumerate()
         .map(|(j, &c)| {
@@ -478,10 +495,19 @@ fn rois(st: &State, C: &Content, P: &Params, town: &mut Town, row: &Row, care: O
             let heat_cost = h[j] * hunit;
             let labor_cost = l[j] * wage;
             let rent_bid = 0.01f64.max(1.25 * st.land_rent_only[c] * foot);
-            let cart = |g: usize| crate::carriage::freight_at(st, P, i) * C.weight[g] * st.dcatch[c];
-            firms::site_return(st, C, P, i, m, K, in_cost + heat_cost + labor_cost, &cart, rent_bid, cap_cost, &|g| flow[g]).0
+            (in_cost + heat_cost + labor_cost, rent_bid)
         })
-        .collect()
+        .collect();
+    let site = |j: usize| (cells[j], sums[j].0, sums[j].1);
+    let mut weigh = |j: usize| -> firms::Six {
+        let c = cells[j];
+        let cart = |g: usize| crate::carriage::freight_at(st, P, i) * C.weight[g] * st.dcatch[c];
+        firms::site_return(st, C, P, i, m, K, sums[j].0, &cart, sums[j].1, cap_cost, &|g| flow[g])
+    };
+    let (j, six) = firms::best_site(st, C, P, i, m, K, cells.len(), &site, cap_cost, need, &mut weigh)?;
+    let mut roi = vec![f64::NEG_INFINITY; cells.len()];
+    roi[j] = six.0;
+    Some((roi, None))
 }
 
 /// Whether `a`'s sums on site `ja` are `b`'s on site `jb`, to the bit.

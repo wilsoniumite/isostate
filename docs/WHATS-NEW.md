@@ -14,7 +14,9 @@ What changed for a player in each marked version, the newest first. The game sho
 
 **Women, children and the old work at home.** Spinning, sewing and salting fill the hours the market does not buy. Their goods cost those hours at what home work earns. A town short of salt salts no meat, however cheap salt is said to be.
 
-**A works is at least one pair of hands.** Nothing smaller is built. A works its town has not needed for three years closes. The poorest buy the cheapest few foods, not the one cheapest. The ironworks with half a hand has gone to look for the other half.
+**A firm is at least one worker.** Nothing smaller is founded. A firm its town has not needed for three years closes. The poorest buy the few foods at the lowest prices, not one alone. The ironworks with half a worker has gone to look for the other half.
+
+**The towns are smaller for now.** Most goods are made at home, where wood costs nothing. No saw pit or smithy can compete, so fewer people leave the land. By 1900 about a sixth live in towns, where a quarter did. The fix needs the forests to send a bill.
 
 ## 0.8.0
 

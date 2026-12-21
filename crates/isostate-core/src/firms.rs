@@ -222,6 +222,121 @@ pub fn site_return(st: &State, C: &Content, P: &Params, i: usize, m: usize, K: f
 /// (`site_return`). Its plant at `pbar`.
 #[allow(clippy::too_many_arguments)]
 pub fn evaluate_sites(st: &State, C: &Content, P: &Params, i: usize, m: usize, cells: &[usize], K: f64, pbar: &Mat, wbar: &[f64]) -> SiteEval {
+    weigh_sites(st, C, P, i, m, cells, K, pbar, wbar, None).expect("with no rate to beat every site is weighed")
+}
+
+/// `evaluate_sites` for a plan that is taken only where its best site
+/// returns more than `need`: None where no site does, else the weighing with
+/// its best site's sums as `evaluate_sites` has them, to the bit, and every
+/// other site's return at less than nothing (`best_site`: the line is read
+/// for as few sites as settle which is best, where the sites' weighing reads
+/// it for each).
+#[allow(clippy::too_many_arguments)]
+pub fn evaluate_sites_over(st: &State, C: &Content, P: &Params, i: usize, m: usize, cells: &[usize], K: f64, pbar: &Mat, wbar: &[f64], need: f64) -> Option<SiteEval> {
+    let ev = weigh_sites(st, C, P, i, m, cells, K, pbar, wbar, Some(need));
+    if crate::entry::checking() {
+        // the check: the full weighing takes the same site at the same return, or none
+        let full = evaluate_sites(st, C, P, i, m, cells, K, pbar, wbar);
+        let j = argmax(&full.roi);
+        match &ev {
+            None => assert!(!(full.roi[j] > need), "the sites' bound passed over {} in town {i}, which returns {} against a rate of {need}", C.method_name[m], full.roi[j]),
+            Some(ev) => {
+                let k = argmax(&ev.roi);
+                assert!(k == j && ev.roi[k].to_bits() == full.roi[j].to_bits(), "the best site of {} in town {i} is site {k} at {} by the bound, site {j} at {} by the full weighing", C.method_name[m], ev.roi[k], full.roi[j]);
+            }
+        }
+    }
+    ev
+}
+
+/// What `site_return` gives of one site: its return a year, a run's margin
+/// and revenue, a unit's cost at the market, the price left and the share sold.
+pub(crate) type Six = (f64, f64, f64, f64, f64, f64);
+
+/// The site of `n` that returns most to a plan of method m in town i of
+/// capacity K, and what `site_return` gives of it, where that is more than
+/// `need` a year: the first of the greatest, as `argmax` of every site's
+/// return has it. `site` gives a site's cell, what a run costs there and its
+/// rent; `weigh` is `site_return` of it; `cap_cost` is the plant's bill.
+///
+/// The line is read for as few sites as settle it. With a plan on it the
+/// line's price is the middle of three: the plan's own cost a unit, the price
+/// with its load on the line at no cost, and the price without it
+/// (`line::Line::left`: the plan is one more way in its place by its cost).
+/// So of two sites the one whose unit costs more at the market sells no
+/// more, and leaves a price no higher than the greater of the other's and its
+/// own cost. The sites are read cheapest first, and one that could not beat
+/// the best so far (nor `need`), at the share the last one read sells and the
+/// most its price could stand over its own cost, is passed over without
+/// reading the line (by more than rounding could explain).
+///
+/// Every site is weighed where the reasoning does not hold: a method of
+/// several goods, a good the line does not price, a `need` under nought.
+#[allow(clippy::too_many_arguments)]
+pub(crate) fn best_site(st: &State, C: &Content, P: &Params, i: usize, m: usize, K: f64, n: usize, site: &dyn Fn(usize) -> (usize, f64, f64), cap_cost: f64, need: f64, weigh: &mut dyn FnMut(usize) -> Six) -> Option<(usize, Six)> {
+    // every site weighed (but one already read), the first of the greatest taken
+    let plain = |weigh: &mut dyn FnMut(usize) -> Six, known: Option<(usize, Six)>| -> Option<(usize, Six)> {
+        let mut best: Option<(usize, Six)> = None;
+        for j in 0..n {
+            let r = match known {
+                Some((k, r)) if k == j => r,
+                _ => weigh(j),
+            };
+            if best.as_ref().is_none_or(|b| r.0 > b.1.0) {
+                best = Some((j, r));
+            }
+        }
+        best.filter(|b| b.1.0 > need)
+    };
+    let spread = P.merchant_spread;
+    let (g, yld) = match C.method_outputs[m][..] {
+        [(g, yld)] if yld > 0.0 && K > 0.0 && n > 1 && need >= 0.0 && spread < 1.0 && cap_cost >= 0.0 && crate::line::land_share_of(st, C, i, m) > 1e-6 => (g, yld),
+        _ => return plain(weigh, None),
+    };
+    // each site's unit cost at the market, as `site_return` reckons it, cheapest first
+    let freight = crate::carriage::freight_at(st, P, i);
+    let mut order: Vec<(f64, usize)> = Vec::with_capacity(n);
+    for j in 0..n {
+        let (c, run, rent) = site(j);
+        let cost = (run / yld + freight * C.weight[g] * st.dcatch[c]) / (1.0 - spread);
+        if !(cost > 0.0 && cost.is_finite() && run > 0.0 && rent >= 0.0 && rent.is_finite()) {
+            return plain(weigh, None);
+        }
+        order.push((cost, j));
+    }
+    order.sort_by(|a, b| a.0.total_cmp(&b.0).then(a.1.cmp(&b.1)));
+    let mut best: Option<(usize, Six)> = None;
+    // the dearest site read so far: the price it leaves and the share it sells
+    let mut last: Option<(f64, f64)> = None;
+    for &(cost, j) in &order {
+        if let Some((price, used)) = last {
+            let (_, run, rent) = site(j);
+            let margin = (yld * (1.0 - spread) * (price.max(cost) - cost)).max(0.0);
+            let cap = plant_worth(cap_cost, K * run);
+            let most = site_roi(K, used, margin, rent, cap);
+            let slack = 1e-9 * (most.abs() + 12.0 * (K * yld * price.abs() + rent) / cap.max(1e-9)) + 1e-12;
+            let to_beat = best.as_ref().map_or(need, |b| b.1.0.max(need));
+            if most + slack < to_beat {
+                continue;
+            }
+        }
+        let r = weigh(j);
+        if !(r.4.is_finite() && r.5.is_finite() && r.0.is_finite() && r.3.to_bits() == cost.to_bits()) {
+            // the line does not price its good here, or the site is not costed as above
+            return plain(weigh, Some((j, r)));
+        }
+        last = Some((r.4, r.5));
+        if best.as_ref().is_none_or(|b| r.0 > b.1.0 || (r.0 == b.1.0 && j < b.0)) {
+            best = Some((j, r));
+        }
+    }
+    best.filter(|b| b.1.0 > need)
+}
+
+/// The sites' weighing (`evaluate_sites`), and with a rate to beat, the best
+/// site alone, or None where no site beats it (`best_site`).
+#[allow(clippy::too_many_arguments)]
+fn weigh_sites(st: &State, C: &Content, P: &Params, i: usize, m: usize, cells: &[usize], K: f64, pbar: &Mat, wbar: &[f64], need: Option<f64>) -> Option<SiteEval> {
     let _timer = crate::turn_times::timer(crate::turn_times::Step::EntrySites);
     let G = C.G;
     let A = st.method_A[m];
@@ -278,14 +393,31 @@ pub fn evaluate_sites(st: &State, C: &Content, P: &Params, i: usize, m: usize, c
     if machines > 0.0 {
         cap_cost += K * machines;
     }
-    let mut ev = SiteEval { roi: vec![0.0; n], margin: vec![0.0; n], pout: vec![0.0; n], cost: vec![0.0; n], price: vec![0.0; n], used: vec![0.0; n], ..SiteEval::default() };
-    for (j, &c) in cells.iter().enumerate() {
+    let mut weigh = |j: usize| -> Six {
+        let c = cells[j];
         let cart = |g: usize| crate::carriage::freight_at(st, P, i) * C.weight[g] * st.dcatch[c];
         let run = in_cost[j] + heat_cost[j] + labor_cost[j];
-        let (roi, margin, pout, cost, price, used) = site_return(st, C, P, i, m, K, run, &cart, rent_bid[j], cap_cost, &|g| flow[g]);
-        (ev.roi[j], ev.margin[j], ev.pout[j], ev.cost[j], ev.price[j], ev.used[j]) = (roi, margin, pout, cost, price, used);
+        site_return(st, C, P, i, m, K, run, &cart, rent_bid[j], cap_cost, &|g| flow[g])
+    };
+    let mut ev = SiteEval { roi: vec![0.0; n], margin: vec![0.0; n], pout: vec![0.0; n], cost: vec![0.0; n], price: vec![0.0; n], used: vec![0.0; n], ..SiteEval::default() };
+    match need {
+        None => {
+            for j in 0..n {
+                (ev.roi[j], ev.margin[j], ev.pout[j], ev.cost[j], ev.price[j], ev.used[j]) = weigh(j);
+            }
+        }
+        Some(need) => {
+            // the best site alone, where it returns more than the rate: the rest at less than nothing
+            let site = |j: usize| (cells[j], in_cost[j] + heat_cost[j] + labor_cost[j], rent_bid[j]);
+            let (j, six) = best_site(st, C, P, i, m, K, n, &site, cap_cost, need, &mut weigh)?;
+            ev.roi = vec![f64::NEG_INFINITY; n];
+            for v in [&mut ev.margin, &mut ev.pout, &mut ev.cost, &mut ev.price, &mut ev.used] {
+                v.iter_mut().for_each(|x| *x = f64::NAN);
+            }
+            (ev.roi[j], ev.margin[j], ev.pout[j], ev.cost[j], ev.price[j], ev.used[j]) = six;
+        }
     }
-    SiteEval { pin, a, h, hunit, l, rent_bid, cap_cost, agglo, in_cost, heat_cost, labor_cost, machines, ..ev }
+    Some(SiteEval { pin, a, h, hunit, l, rent_bid, cap_cost, agglo, in_cost, heat_cost, labor_cost, machines, ..ev })
 }
 
 /// The years of its run's cost a works' plant is reckoned at where its bill
@@ -780,7 +912,8 @@ fn weigh_again(st: &State, C: &Content, P: &Params, i: usize, m: usize, cells: &
     if free.is_empty() {
         return None;
     }
-    let ev = evaluate_sites(st, C, P, i, m, &free, K, pbar, wbar);
+    // (the line read for as few sites as settle which is best: `best_site`)
+    let ev = evaluate_sites_over(st, C, P, i, m, &free, K, pbar, wbar, need)?;
     let j = argmax(&ev.roi);
     (ev.roi[j] > need).then(|| Proposal { roi: ev.roi[j], i, m, cells: free, ev, j, at: j, K })
 }

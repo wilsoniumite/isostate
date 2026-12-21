@@ -7,7 +7,7 @@
 //! steps are printed to stderr as any run prints them (turn_times.rs), the
 //! month's line and the works' entry part by part among them.
 //!
-//!     cargo run --profile work -p isostate-core --example speed -- save --seed 2 --start half --at 1800,1870 --dir DIR
+//!     cargo run --profile work -p isostate-core --example speed -- save --seed 2 --start half --at 1800,1870 --dir DIR [--end 2050]
 //!     cargo run --profile work -p isostate-core --example speed -- play DIR/p2-half-1870.isosave --years 2
 #![allow(non_snake_case)]
 use std::time::Instant;
@@ -64,7 +64,9 @@ fn main() {
             let dir = std::path::PathBuf::from(arg("--dir").unwrap_or_else(|| ".".into()));
             std::fs::create_dir_all(&dir).expect("the folder");
             let last = *at.last().expect("a year");
-            let mut g = Game::begin_with(Rules::Game, seed, 0, last.max(1900), &start, Switches::default(), &Default::default()).expect("a start");
+            // (`--end`: the last year the saved game may be played to; 1900, or the last save's year)
+            let end: i64 = arg("--end").map_or(last.max(1900), |s| s.parse().expect("a year"));
+            let mut g = Game::begin_with(Rules::Game, seed, 0, end.max(last), &start, Switches::default(), &Default::default()).expect("a start");
             let t0 = Instant::now();
             for &year in &at {
                 while g.last_year() + 1 < year {
@@ -924,6 +926,176 @@ fn main() {
                 worst.sort_by(|a, b| b.0.total_cmp(&a.0));
                 println!("    owing most of what they may: {}", worst.iter().take(6).map(|&(r, t)| format!("{} {:.2} ({:.0}, short {})", st.town_name[t], r, owed(t), short[t])).collect::<Vec<_>>().join("; "));
                 short.iter_mut().for_each(|x| *x = 0);
+            }
+        }
+        Some("rents") => {
+            // what the buyers pay over what their goods cost to make: a month played from a
+            // save, and for the goods the line prices, every load the line gave, at the
+            // price of the town that took it and at what its way's unit cost delivered
+            // there, the works' loads and the hands' apart; then which way set the price,
+            // by the value sold at it; the price of a month at home beside its floor; and
+            // the goods that sold most, each with its works' cost over its price
+            let path = args.get(1).expect("a save");
+            let (_, mut g, _): (_, Game, Packed) = save::open_file(std::path::Path::new(path)).expect("the save");
+            // (`--skip N`: N years played first)
+            for _ in 0..arg("--skip").map_or(0, |s| s.parse::<usize>().expect("a count of years")) {
+                g.year().expect("a year");
+                g.turn();
+            }
+            g.month().expect("a month");
+            let st = &g.sim.st;
+            let C = &g.sim.content;
+            let line = &st.line;
+            let (T, G) = (line.towns, line.goods);
+            // (works, hand): value at the price, value at the delivered cost, value at the dearest cost any load of the good cost there
+            let mut by = [(0.0f64, 0.0f64); 2];
+            let mut set = [0.0f64; 7];
+            let mut rows: Vec<(f64, String)> = Vec::new();
+            // the share of the works' sales by how far the price stands over the load's cost
+            let mut over = [0.0f64; 5];
+            for gd in 0..G {
+                if !line.made[gd] {
+                    continue;
+                }
+                let (mut val, mut cost, mut hand) = (0.0, 0.0, 0.0);
+                for &(w, t, load, d) in &line.takes[gd] {
+                    let p = line.price[t * G + gd];
+                    if !(p.is_finite() && p > 0.0 && load > 0.0 && d.is_finite()) {
+                        continue;
+                    }
+                    set[(line.set_by[t * G + gd] as usize).min(6)] += p * load;
+                    match line.ways[gd][w].from {
+                        isostate_core::line::From::Works(_) => {
+                            by[0].0 += p * load;
+                            by[0].1 += d * load;
+                            val += p * load;
+                            cost += d * load;
+                            let r = p / d;
+                            over[if r < 1.05 { 0 } else if r < 1.25 { 1 } else if r < 2.0 { 2 } else if r < 5.0 { 3 } else { 4 }] += p * load;
+                        }
+                        isostate_core::line::From::Hand => {
+                            by[1].0 += p * load;
+                            by[1].1 += d * load;
+                            hand += p * load;
+                        }
+                        _ => {}
+                    }
+                }
+                if val + hand > 0.0 {
+                    rows.push((val + hand, format!("    {:<26} {:>12.0} sold, {:.3} of it by hand; the works' loads cost {:.3} of their price", C.good_name[gd], val + hand, hand / (val + hand), if val > 0.0 { cost / val } else { f64::NAN })));
+                }
+            }
+            let all = by[0].0 + by[1].0;
+            println!("{path}: {:.0} people, {} works; the line sold {:.0} of made goods in the month", people(&g), works(&g), all);
+            println!("  the works' loads: {:.0} at the price, {:.0} at their cost delivered ({:.3} of the price)", by[0].0, by[0].1, by[0].1 / by[0].0.max(1e-9));
+            println!("  the hands' loads: {:.0} at the price ({:.3} of all sold), {:.0} at their cost", by[1].0, by[1].0 / all.max(1e-9), by[1].1);
+            let w = by[0].0.max(1e-9);
+            println!("  of the works' sales, the price over the load's cost: under 1.05 {:.3}, to 1.25 {:.3}, to 2 {:.3}, to 5 {:.3}, over 5 {:.3}", over[0] / w, over[1] / w, over[2] / w, over[3] / w, over[4] / w);
+            let s: f64 = set.iter().sum::<f64>().max(1e-9);
+            println!("  the price set by: no way {:.3}, a works {:.3}, brought {:.3}, the hand {:.3}, the buyers between two ways {:.3}, a works to be built {:.3}, the shelf {:.3}", set[0] / s, set[1] / s, set[2] / s, set[3] / s, set[4] / s, set[5] / s, set[6] / s);
+            let towns: Vec<usize> = (0..T.min(st.T_max)).filter(|&t| st.town_active[t] && line.home.get(t).is_some_and(|h| *h > 0.0)).collect();
+            let (mut asked, mut there, mut at_floor) = (0.0, 0.0, 0usize);
+            let mut ratio: Vec<f64> = Vec::new();
+            for &t in &towns {
+                asked += line.home_asked[t];
+                there += line.home[t];
+                let r = line.home_price[t] / line.home_floor[t].max(1e-12);
+                if r < 1.001 {
+                    at_floor += 1;
+                }
+                ratio.push(line.home_price[t] / st.wage[t].max(1e-12));
+            }
+            ratio.sort_by(|a, b| a.total_cmp(b));
+            if args.iter().any(|a| a == "--towns") {
+                for &t in &towns {
+                    println!("    town {t}: {:.0} people, wage {:.3}, a month at home {:.3} (floor {:.3}), {:.0} months asked of {:.0}", st.pop[t], st.wage[t], line.home_price[t], line.home_floor[t], line.home_asked[t], line.home[t]);
+                }
+            }
+            println!(
+                "  home: {:.0} months asked of {:.0} there are ({:.3}); a month at home's price at its floor in {} of {} towns; over the town's wage: least {:.3}, median {:.3}, most {:.3}",
+                asked,
+                there,
+                asked / there.max(1e-9),
+                at_floor,
+                towns.len(),
+                ratio.first().copied().unwrap_or(f64::NAN),
+                ratio.get(ratio.len() / 2).copied().unwrap_or(f64::NAN),
+                ratio.last().copied().unwrap_or(f64::NAN)
+            );
+            rows.sort_by(|a, b| b.0.total_cmp(&a.0));
+            for (_, r) in rows.iter().take(arg("--top").map_or(25, |s| s.parse().expect("a count"))) {
+                println!("{r}");
+            }
+        }
+        Some("way") => {
+            // one good in one town after a month played from a save: its price and what
+            // set it, a unit by hand, every way the line had for it that gave the town a
+            // load or stands in it, the works of the good standing there, and what a plan
+            // of each method that makes it would read on its best site
+            let path = args.get(1).expect("a save");
+            let name = arg("--good").expect("--good NAME");
+            let (_, mut g, _): (_, Game, Packed) = save::open_file(std::path::Path::new(path)).expect("the save");
+            for _ in 0..arg("--skip").map_or(0, |s| s.parse::<usize>().expect("a count of years")) {
+                g.year().expect("a year");
+                g.turn();
+            }
+            g.month().expect("a month");
+            let mut rng = g.sim.rngs.firms.clone();
+            let st = &g.sim.st;
+            let C = &g.sim.content;
+            let P = &g.sim.params;
+            let line = &st.line;
+            let G = line.goods;
+            let gd = C.good_name.iter().position(|n| *n == name).expect("a good of that name");
+            let t: usize = arg("--town").map_or_else(|| (0..st.T_max).filter(|&t| st.town_active[t]).max_by(|&a, &b| st.pop[a].total_cmp(&st.pop[b])).expect("a town"), |s| s.parse().expect("a town"));
+            let k = t * G + gd;
+            println!(
+                "{name} in town {t} ({:.0} people, wage {:.3}): price {:.4} set by {}, {:.1} asked of the makers; a unit by hand {:.4}, the hand asked for {:.1}; a month at home {:.3} (floor {:.3}), {:.0} months asked of {:.0}",
+                st.pop[t], st.wage[t], line.price[k], line.set_by[k], line.need[k], line.hand_cost[k], line.hand[k], line.home_price[t], line.home_floor[t], line.home_asked[t], line.home[t]
+            );
+            if let Some(h) = isostate_core::line::hand_of(C, gd) {
+                println!("  by hand: takes {}", h.inputs.iter().map(|&(i, q)| format!("{} {:.4} at {:.4}", C.good_name[i], q, st.price[(t, i)])).collect::<Vec<_>>().join(", "));
+            }
+            let mut here = vec![0.0; line.ways[gd].len()];
+            for &(w, to, load, _) in &line.takes[gd] {
+                if to == t {
+                    here[w] += load;
+                }
+            }
+            let mut rows: Vec<usize> = (0..line.ways[gd].len()).filter(|&w| line.ways[gd][w].town == t || here[w] > 0.0).collect();
+            rows.sort_by(|&a, &b| line.ways[gd][a].cost.total_cmp(&line.ways[gd][b].cost));
+            println!("  {} ways stand in the town or gave it a load ({} of the good in all):", rows.len(), line.ways[gd].len());
+            for &w in rows.iter().take(arg("--show").map_or(24, |s| s.parse().expect("a count"))) {
+                let way = &line.ways[gd][w];
+                let what = match way.from {
+                    isostate_core::line::From::Works(f) => format!("works {f} ({}, K {:.2}, {:.2} hands, skill {:.3})", C.method_name[st.method(f)], st.f_K[f], st.f_labor[f], st.f_prod[f]),
+                    isostate_core::line::From::Hand => "the hand".to_string(),
+                    other => format!("{other:?}"),
+                };
+                println!("    town {:>2} cost {:>10.4} can give {:>10.2}, gave {:>10.2} in all, {:>10.2} here: {what}", way.town, way.cost, way.cap, line.gives[gd][w], here[w]);
+            }
+            let hurdle = isostate_core::plans::hurdle(P);
+            println!("  plans (the rate to beat {hurdle:.3}; the town's purses hold {:.0}):", isostate_core::firms::town_pool(st, P, t));
+            for m in (0..C.M).filter(|&m| C.method_makes(m, gd)) {
+                let know = st.know[(t, m)];
+                let source = isostate_core::prices::can_source(st, C, t, m);
+                let K = isostate_core::works::entry_K(st, C, P, t, m);
+                let cells = isostate_core::firms::candidate_cells(st, C, P, t, m, &mut rng);
+                let n = cells.len();
+                let cells = isostate_core::works::sites_with_room(st, C, P, t, m, K, cells);
+                let mut said = format!("    {:<44} known {:.3}, sources {}, sites {} of {}, K {:.3}, land's share {:.3}", C.method_name[m], know, source, cells.len(), n, K, isostate_core::line::land_share_of(st, C, t, m));
+                if !cells.is_empty() && know > 0.0 {
+                    // (the prices and wages a site is judged at: last year's means, as `firms::site_prices`)
+                    let pbar = if st.pbar.rows > 0 { &st.pbar } else { &st.price };
+                    let wbar: &[f64] = if st.wbar.is_empty() { &st.wage } else { &st.wbar };
+                    let ev = isostate_core::firms::evaluate_sites(st, C, P, t, m, &cells, K, pbar, wbar);
+                    let j = (0..cells.len()).max_by(|&a, &b| ev.roi[a].total_cmp(&ev.roi[b])).unwrap();
+                    said += &format!(
+                        "; best site returns {:.3}: a unit costs {:.4} at the market (goods {:.4}, heat {:.4}, hands {:.4} a unit of capacity; {:.3} hands), leaves the price at {:.4}, sells {:.3} of its capacity; plant {:.2}, rent {:.3}",
+                        ev.roi[j], ev.cost[j], ev.in_cost[j], ev.heat_cost[j], ev.labor_cost[j], K * ev.l[j], ev.price[j], ev.used[j], ev.cap_cost, ev.rent_bid[j]
+                    );
+                }
+                println!("{said}");
             }
         }
         Some("money") => {
