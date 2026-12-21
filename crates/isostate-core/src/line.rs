@@ -366,6 +366,24 @@ fn run_of(st: &State, C: &Content, P: &Params, made: &[bool], f: usize, K: f64) 
     Some(Run { f, town: t, cell, good: g, yld, cap, had, fill, inputs, heat, hours, cart: if cart.is_finite() { cart } else { 0.0 } })
 }
 
+/// FOR ROUND FIVE'S TRIALS: `ISOSTATE_HELD_PRICES=1` has a town's merchants
+/// post the price of each made good once a year, in the good's month there
+/// (`posting_month`), at the year's mean of what the line found it to cost
+/// (`Line::price_year`), and hold it till the next. Buyers and makers read the
+/// posted price all month: the month's line finds what the ways must give at
+/// it and what the last way needed costs, and searches for no price.
+pub fn held_prices() -> bool {
+    static ON: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+    *ON.get_or_init(|| std::env::var("ISOSTATE_HELD_PRICES").is_ok_and(|v| v.trim() == "1"))
+}
+
+/// The month in which town `t`'s merchants post good `g`'s price: the town's
+/// own month (`by_month::town_month`) and the good's place after it, so that a
+/// twelfth of a town's list is gone through each month.
+pub fn posting_month(t: usize, g: usize) -> u8 {
+    ((crate::by_month::town_month(t) as usize + g) % 12) as u8
+}
+
 /// FOR ROUND FIVE'S TRIALS: `ISOSTATE_POSTED=1` has a works post its price:
 /// at its yearly review it sets what it asks a unit of its good at its town's
 /// market, its year's cost (with what it asks over its run under `full_cost`),
@@ -768,6 +786,10 @@ pub struct Line {
     pub hand_year: Vec<f64>,
     pub fixed_year: Vec<f64>,
     pub sent_year: Vec<f64>,
+    /// (T * G, `held_prices`): the year's mean of the line's price of each made
+    /// good in each town, a twelfth of the way each month, which the town's
+    /// merchants post once a year
+    pub price_year: Vec<f64>,
     /// (F, `posted`): what each works asks a unit of its good at its town's
     /// market, set at its yearly review and held till the next (`post_asks`);
     /// not a number where it has posted none yet
@@ -1372,7 +1394,18 @@ pub fn month(st: &mut State, C: &Content, P: &Params, hh: Households) {
     let G = C.G;
     for t in 0..st.T_max.min(st.price.rows) {
         for g in (0..G).filter(|&g| line.made[g]) {
-            let p = line.price[t * G + g];
+            let mut p = line.price[t * G + g];
+            if held_prices() && p.is_finite() && p > 0.0 {
+                // a posted price stands until the good's month in the town, and is then
+                // set to the year's mean of what the line found; a good with none takes
+                // the month's
+                let old = st.price[(t, g)];
+                let due = posting_month(t, g) == ((st.bm.month as usize + 1) % 12) as u8;
+                let year = line.price_year.get(t * G + g).copied().unwrap_or(f64::NAN);
+                if old.is_finite() && old > 0.0 && crate::prices::has_price(st, t, g) {
+                    p = if due && year.is_finite() && year > 0.0 { year } else { old };
+                }
+            }
             if p.is_finite() && p > 0.0 && crate::prices::has_price(st, t, g) {
                 st.price[(t, g)] = p;
                 st.pexp[(t, g)] = p;
@@ -1793,7 +1826,11 @@ pub fn find(st: &State, C: &Content, P: &Params, hh: Households, start: Option<S
                 let k = t * G + g;
                 (priced(t, g) && st.town_active[t]).then(|| Ask { fixed: asks[k].fixed + if curved { 0.0 } else { made_in[k] }, ..asks[k] })
             };
-            let works_at = |t: usize, x: f64| -> f64 { if curved { curve[t * G + g].at(x) } else { 0.0 } };
+            // (under `held_prices` the buyers and the makers read the posted price, whatever the line tries)
+            let held = held_prices();
+            let posted_at: Vec<f64> = (0..T).map(|t| if held { p[t * G + g] } else { f64::NAN }).collect();
+            let read = |t: usize, x: f64| if posted_at[t].is_finite() && posted_at[t] > 0.0 { posted_at[t] } else { x };
+            let works_at = |t: usize, x: f64| -> f64 { if curved { curve[t * G + g].at(read(t, x)) } else { 0.0 } };
             let reach = |s: usize, t: usize| {
                 let c = st.town_cost[(s, t)];
                 c.is_finite().then(|| (P.handling, freight[s] * C.weight[g] * c))
@@ -1802,12 +1839,12 @@ pub fn find(st: &State, C: &Content, P: &Params, hh: Households, start: Option<S
             let mut hh_at = |t: usize, x: f64| match &chosen[t] {
                 Some(c) if timed => {
                     let t0 = std::time::Instant::now();
-                    let q = hh.one(t, c, &serving[g], row_of(t), g, x);
+                    let q = hh.one(t, c, &serving[g], row_of(t), g, read(t, x));
                     hh_secs.set(hh_secs.get() + t0.elapsed().as_secs_f64());
                     hh_calls.set(hh_calls.get() + 1);
                     q
                 }
-                Some(c) => hh.one(t, c, &serving[g], row_of(t), g, x),
+                Some(c) => hh.one(t, c, &serving[g], row_of(t), g, read(t, x)),
                 None => 0.0,
             };
             let next = |t: usize| next_works(st, C, P, t, g, &p, spread, &priced);
@@ -1821,6 +1858,9 @@ pub fn find(st: &State, C: &Content, P: &Params, hh: Households, start: Option<S
                 let x = solved.price[t];
                 if x.is_finite() && x > 0.0 && priced(t, g) {
                     let a = p[t * G + g];
+                    if held && a > 0.0 && a.is_finite() {
+                        continue; // the posted price stands
+                    }
                     most = most.max(if a > 0.0 && a.is_finite() { (m::ln(x) - m::ln(a)).abs() } else { f64::INFINITY });
                     p[t * G + g] = x;
                     offered[t * G + g] = x;
@@ -2197,6 +2237,7 @@ pub fn find(st: &State, C: &Content, P: &Params, hh: Households, start: Option<S
         line.hand_year = (0..T * G).map(|k| mean(was.hand_year.get(k), line.hand_cost[k])).collect();
         line.fixed_year = (0..T * G).map(|k| mean(was.fixed_year.get(k), line.asks[k].fixed)).collect();
         line.sent_year = (0..T * G).map(|k| mean(was.sent_year.get(k), line.sent[k])).collect();
+        line.price_year = (0..T * G).map(|k| mean(was.price_year.get(k), line.price[k])).collect();
     }
     line.inputs = made_in;
     line.offered = offered_of(&p);

@@ -955,9 +955,12 @@ fn main() {
                         let row: Vec<String> = (0..T).filter(|&t| st.town_active[t]).take(8).map(|t| format!("{:.3} w{:.0} l{:.0}", st.wage[t], works_l[t], land_l[t])).collect();
                         println!("    {}-{:02} {}", g.sim.year, g.month, row.join(" | "));
                     }
+                    // (the price the town's buyers pay: the line's, or under the held-prices trial the posted one)
+                    let goods = st.price.cols;
+                    let paid: Vec<f64> = (0..n).map(|k| if line.price[k].is_finite() && k / goods < st.price.rows { st.price[(k / goods, k % goods)] } else { f64::NAN }).collect();
                     if was.len() == n {
                         for k in 0..n {
-                            let (a, b) = (was[k], line.price[k]);
+                            let (a, b) = (was[k], paid[k]);
                             if a.is_finite() && b.is_finite() && a > 0.0 && b > 0.0 {
                                 moves.push(m::ln(b / a).abs());
                                 by_kind[line.set_by[k] as usize % 7].push(m::ln(b / a).abs());
@@ -979,7 +982,7 @@ fn main() {
                     for k in 0..n {
                         kinds[k] = [line.set_by[k], kinds[k][0], kinds[k][1]];
                     }
-                    was = line.price.clone();
+                    was = paid;
                     if turned {
                         break;
                     }
