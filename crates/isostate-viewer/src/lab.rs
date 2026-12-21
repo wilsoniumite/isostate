@@ -410,7 +410,7 @@ fn step(
             let orbit = Orbit { target: view.target, yaw: 0.0, pitch: shots::PLAY_PITCH.to_radians(), dist: view.dist, floor: 0.0 };
             for (mut tf, mut fog, dof) in &mut cams {
                 *tf = crate::orbit_transform(&orbit);
-                fog.falloff = crate::haze_falloff(lk, tf.translation.y);
+                fog.falloff = crate::haze_falloff(lk, tf.translation.y, view.dist);
                 if let Some(mut d) = dof {
                     *d = crate::tilt_shift(lk, view.dist);
                 }
