@@ -1567,8 +1567,15 @@ pub fn month_ledger(st: &mut State, C: &Content, P: &Params) -> Ledger {
 
     // land-based enterprises: what their make is worth, and what they pay the merchants for
     let p = &st.price;
+    // the line (docs/rules/prices.md, "What the land grows"): the month's make is
+    // bought at the gate, at the price the land was called at; where a short shelf's
+    // buyers pay more this month, that stays with the merchants who hold the shelf
+    let gate = crate::line::gate(st, &pe);
     // (joint: of what the merchants take)
-    let value: Vec<f64> = (0..NE).map(|u| crate::joint::sector_revenue(st, C, sec[u], et[u], p) * Y[u]).collect();
+    let value: Vec<f64> = {
+        let at_gate = gate.as_ref().unwrap_or(&st.price);
+        (0..NE).map(|u| crate::joint::sector_revenue(st, C, sec[u], et[u], at_gate) * Y[u]).collect()
+    };
     let mut in_paid: Vec<f64> = (0..NE)
         .map(|u| {
             let mut paid = 0.0;
@@ -1969,7 +1976,8 @@ pub fn month_ledger(st: &mut State, C: &Content, P: &Params) -> Ledger {
         // carried: nothing is wanted of it and it is left out of the sums. Under
         // the port every good is carried and `tg` is all of them in their order
         let tg = crate::tree::traded_goods(C);
-        let p = &st.price;
+        // (a load fetched from another town is paid for at its gate: `line::gate`)
+        let p = gate.as_ref().unwrap_or(&st.price);
         // Both sorts of merchant see the same post. A missing edition
         // gives neither merchant the current price in the other town.
         let destination = |src: usize, dst: usize, g: usize| match &st.market_news {
@@ -1992,7 +2000,7 @@ pub fn month_ledger(st: &mut State, C: &Content, P: &Params) -> Ledger {
         let line_on = st.line.on && made.len() == G;
         let tg_land: Vec<usize> = tg.iter().copied().filter(|&g| !(line_on && made[g])).collect();
         crate::agents::shipments(P, &A_idx, &tg_land, p, &st.inv, &tau, &mut want, destination);
-        let p = &st.price;
+        let p = gate.as_ref().unwrap_or(&st.price);
         let mut scale = vec![0.0; na * G];
         for i in 0..na {
             for &g in &tg_land {
@@ -2019,9 +2027,23 @@ pub fn month_ledger(st: &mut State, C: &Content, P: &Params) -> Ledger {
                 at[t] = i;
             }
             let mut sent = vec![0.0; na * G];
+            // (a good of the land's: what the land did not bring in of what the line
+            // reckoned is short for all who were to have it alike, the town itself
+            // and the towns it sends to)
+            // (what went from the shelf's surplus goes whole)
+            let (reck, shelf_sent, all_sent) = (&st.line.land_reck, &st.line.shelf_sent, &st.line.sent);
             for &(s, t, g, q) in &st.line.flows {
                 let (i, j) = (at[s], at[t]);
                 if i != usize::MAX && j != usize::MAX && i != j && q > 0.0 {
+                    let k = s * G + g;
+                    let q = match (reck.get(k), all_sent.get(k)) {
+                        (Some(&r), Some(&all)) if r > 0.0 && all > 0.0 => {
+                            let came = (prod_TG[(s, g)] / r).clamp(0.0, 1.0);
+                            let shelf = shelf_sent.get(k).copied().unwrap_or(0.0).clamp(0.0, all);
+                            q * (shelf + (all - shelf) * came) / all
+                        }
+                        _ => q,
+                    };
                     qt[(i * na + j) * G + g] += q;
                     sent[i * G + g] += q;
                 }
@@ -2118,7 +2140,7 @@ pub fn month_ledger(st: &mut State, C: &Content, P: &Params) -> Ledger {
         crate::canals::note_trade(st, C, P, &A_idx, &qt);
         st.m_trade_value = pairwise_sum(&pay.data);
         // accounts: what went from each town to each other, and the carting paid on it
-        crate::accounts::note_trade(&mut st.acct, &A_idx, &qt, &tau, &st.price);
+        crate::accounts::note_trade(&mut st.acct, &A_idx, &qt, &tau, gate.as_ref().unwrap_or(&st.price));
     } else {
         st.m_trade_value = 0.0;
     }
@@ -2163,6 +2185,7 @@ pub fn month_ledger(st: &mut State, C: &Content, P: &Params) -> Ledger {
             ledger: &ledger,
             prod_TG: &prod_TG, exports: &exports, imports: &imports, w: &w, supply: &supply,
             paid: &land_paid,
+            gate: gate.as_ref(),
             hands_paid: &hands_paid,
             hand_pay: &hand_pay,
             hand_fuel: &hand_fuel,
@@ -2211,7 +2234,8 @@ pub fn month_ledger(st: &mut State, C: &Content, P: &Params) -> Ledger {
             // goods keep this rule until the land's season
             if line_made[g] {
                 if st.town_active[t] && prices::has_price(st, t, g) {
-                    st.pexp[(t, g)] = st.price[(t, g)] * paid_share[t];
+                    // (what its makers were paid: the gate's price, `line::gate`)
+                    st.pexp[(t, g)] = gate.as_ref().map_or(st.price[(t, g)], |x| x[(t, g)]) * paid_share[t];
                 }
                 continue;
             }
@@ -2355,7 +2379,9 @@ pub fn month_ledger(st: &mut State, C: &Content, P: &Params) -> Ledger {
         st.food_min_acc[t] = st.food_min_acc[t].min(fr);
         st.wage_acc[t] += w[t];
         for g in 0..G {
-            st.price_acc[(t, g)] += st.price[(t, g)];
+            // (the year's mean a plan and the land's bids read is of what the makers
+            // were paid: the gate's price, `line::gate`)
+            st.price_acc[(t, g)] += gate.as_ref().map_or(st.price[(t, g)], |x| x[(t, g)]);
             st.town_prod[(t, g)] += prod_TG[(t, g)];
         }
     }

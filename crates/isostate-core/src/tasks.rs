@@ -1668,6 +1668,38 @@ pub fn land_month(st: &mut State, C: &Content, P: &Params, price: &Mat, ex: &[us
     Some(LandMonth { mix, aim, hands })
 }
 
+/// The land's month as the month's line reads it, before `land_month` has run
+/// and with no change to the state: the mixture where the plant that was in
+/// place last month holds some part of a sector's work (`land_held` as the
+/// last month left it), at prices `price`. The line costs the land's month up
+/// its slope with it (`line::land`), a month before the land hires; what the
+/// plant has gained or lost since shows a month late there.
+pub(crate) fn land_month_read(st: &State, C: &Content, P: &Params, price: &Mat, sec: &[usize], et: &[usize]) -> Option<LandMonth> {
+    let (T, NS) = (st.T_max, C.NS);
+    if !active(st) || st.tasks.land_auto.is_empty() {
+        return None;
+    }
+    let mut mix: Vec<Option<Mix>> = vec![None; T * NS];
+    let mut any = false;
+    for t in (0..T).filter(|&t| st.town_active[t]) {
+        for s in 0..NS {
+            let Some(held) = st.tasks.land_held.get(t).and_then(|r| r.get(s)) else { continue };
+            let planned = st.tasks.land_run_fill.get(t).and_then(|r| r.get(s)).copied().unwrap_or(1.0);
+            mix[t * NS + s] = mix_with(st, C, P, t, s, held, &|g| price[(t, g)]).map(|mut m| {
+                m.planned = planned;
+                m.hands += m.machine_work * (1.0 - planned);
+                m
+            });
+            any |= mix[t * NS + s].is_some();
+        }
+    }
+    if !any {
+        return None;
+    }
+    let hands: Vec<f64> = (0..sec.len()).map(|u| mix[et[u] * NS + sec[u]].as_ref().map_or(1.0, |m| m.hands)).collect();
+    Some(LandMonth { mix, aim: vec![None; T * NS], hands })
+}
+
 /// The land machines' goods asked for in a month, by town and sector
 /// (`t * NS + s`, rows of the matrices), and the work each was asked for.
 pub struct LandBuy {
