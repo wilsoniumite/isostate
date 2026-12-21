@@ -167,6 +167,12 @@ struct Year {
     works: f64,
     largest: f64,
     towns: usize,
+    /// the share of the people in towns of 10,000 or more
+    in_towns: f64,
+    /// how many goods some works standing makes
+    made: f64,
+    /// each town's people (by its slot)
+    pops: Vec<f64>,
     /// the whole game's bytes' fingerprint at the year's end (the controls')
     mark: u64,
 }
@@ -187,6 +193,9 @@ struct Run {
     decades: Vec<Decade>,
     /// the parts' fingerprints just after the edit (index 0) and after each month played
     months: Vec<Vec<(&'static str, u64)>>,
+    /// the news from FROM on: (year, kind, title), and the towns' names by slot
+    news: Vec<(f64, String, String)>,
+    names: Vec<String>,
     /// the game's bytes' fingerprint at the end, unclocked (the untouched game and the controls only)
     last: Option<u64>,
     cpu: f64,
@@ -210,6 +219,18 @@ fn read_year(g: &Game) -> Year {
         works: (0..st.F_count).filter(|&f| st.f_alive[f]).count() as f64,
         largest: active.iter().map(|&t| st.pop[t]).fold(0.0, f64::max),
         towns: active.len(),
+        in_towns: active.iter().map(|&t| st.pop[t]).filter(|&n| n >= 10_000.0).sum::<f64>() / active.iter().map(|&t| st.pop[t]).sum::<f64>().max(1e-9),
+        made: {
+            let C = &g.sim.content;
+            let mut is_made = vec![false; C.G];
+            for f in (0..st.f_alive.len()).filter(|&f| st.f_alive[f] && st.f_K[f] > 0.0) {
+                for &(gd, _) in &C.method_outputs[st.method(f)] {
+                    is_made[gd] = true;
+                }
+            }
+            is_made.iter().filter(|&&m| m).count() as f64
+        },
+        pops: (0..st.pop.len()).map(|t| if st.town_active.get(t).copied().unwrap_or(false) { st.pop[t] } else { 0.0 }).collect(),
         mark: 0,
     }
 }
@@ -224,7 +245,7 @@ fn read_decade(g: &Game) -> Decade {
 /// Play a copy from the turn into FROM to the end of TO, reading it as it goes.
 fn play(name: String, mut g: Game, from: i64, to: i64, watch: usize, whole: bool) -> Run {
     let c0 = Instant::now();
-    let mut run = Run { name, years: Vec::new(), decades: Vec::new(), months: vec![part_marks(&mut g)], last: None, cpu: 0.0 };
+    let mut run = Run { name, years: Vec::new(), decades: Vec::new(), months: vec![part_marks(&mut g)], news: Vec::new(), names: Vec::new(), last: None, cpu: 0.0 };
     let mut played = 0usize;
     while g.last_year() < to {
         let ended = g.month().unwrap_or_else(|e| panic!("{}: {e}", run.name));
@@ -247,6 +268,8 @@ fn play(name: String, mut g: Game, from: i64, to: i64, watch: usize, whole: bool
     if whole {
         run.last = Some(game_mark(&mut g));
     }
+    run.news = g.sim.events.iter().filter(|e| e.year >= from as f64).map(|e| (e.year, e.kind.clone(), e.title.clone())).collect();
+    run.names = g.sim.st.town_name.clone();
     run.cpu = c0.elapsed().as_secs_f64();
     eprintln!("{} played {from}-{to} in {:.0} s by the clock", run.name, run.cpu);
     run
@@ -385,8 +408,16 @@ fn main() {
         jobs.push((2, "control: saved and opened".into(), Make::Opened(path.clone()), true));
     }
     for e in &edits {
+        // `coinK`: the K-th largest town's households' purse (coin1 is `coin`)
+        let kth = |k: usize| {
+            let st = &g.sim.st;
+            let mut t: Vec<usize> = (0..st.T_max).filter(|&t| st.town_active[t] && st.hh_cash[t] > 0.0).collect();
+            t.sort_by(|&a, &b| st.pop[b].total_cmp(&st.pop[a]));
+            *t.get(k - 1).unwrap_or_else(|| panic!("no {k}-th town"))
+        };
         let edit = match e.as_str() {
             "coin" => Edit::Money { purse: Purse::Households, town: Some(largest), factor: 1.0 + f64::EPSILON },
+            c if c.starts_with("coin") => Edit::Money { purse: Purse::Households, town: Some(kth(c[4..].parse().expect("coinK"))), factor: 1.0 + f64::EPSILON },
             "law" => Edit::Rule { name: "rent_by_head".into(), value: serde_json::json!(0.25) },
             "people" => Edit::People { town: largest, factor: 1.01 },
             other => panic!("no edit {other}: coin, law or people"),
@@ -529,6 +560,78 @@ fn main() {
         }
     }
 
+    // ---- the band: every coin against the untouched game, by decade, least, median and most
+    let coins: Vec<&Run> = runs.iter().filter(|r| r.name.starts_with("coin")).collect();
+    if coins.len() >= 2 {
+        println!();
+        println!("== the band: {} coins, each against the untouched game; least / median / most of the relative difference (the share in towns of 10,000 in points, goods made in goods)", coins.len());
+        println!("{:>5} {:>26} {:>26} {:>26} {:>20}", "year", "people", "what the wage buys", "in towns of 10,000", "goods made");
+        let pick = |v: &mut Vec<f64>| {
+            v.sort_by(f64::total_cmp);
+            (v[0], v[v.len() / 2], v[v.len() - 1])
+        };
+        let years: Vec<i64> = base.years.iter().map(|y| y.year).filter(|y| (y + 1 - from) % 10 == 0 || *y == to).collect();
+        for &year in &years {
+            let b = base.years.iter().find(|y| y.year == year).unwrap();
+            let of = |f: &dyn Fn(&Year, &Year) -> f64| -> (f64, f64, f64) {
+                let mut v: Vec<f64> = coins.iter().filter_map(|r| r.years.iter().find(|y| y.year == year)).map(|a| f(a, b)).collect();
+                pick(&mut v)
+            };
+            let (p, w, u, m) = (of(&|a, b| 100.0 * rel(a.people, b.people)), of(&|a, b| 100.0 * rel(a.real, b.real)), of(&|a, b| 100.0 * (a.in_towns - b.in_towns)), of(&|a, b| a.made - b.made));
+            println!("{year:>5} {:>+7.2}% {:>+7.2}% {:>+7.2}% {:>+7.2}% {:>+7.2}% {:>+7.2}% {:>+7.2} {:>+7.2} {:>+7.2} {:>+6.0} {:>+6.0} {:>+6.0}", p.0, p.1, p.2, w.0, w.1, w.2, u.0, u.1, u.2, m.0, m.1, m.2);
+        }
+        // the spread of what the wage buys at the end, ten years' means, and how many histories a 10% difference needs
+        let end10 = |r: &Run| {
+            let v: Vec<f64> = r.years.iter().filter(|y| y.year > to - 10).map(|y| y.real).collect();
+            v.iter().sum::<f64>() / v.len().max(1) as f64
+        };
+        let d: Vec<f64> = coins.iter().map(|r| rel(end10(r), end10(base))).collect();
+        let mean = d.iter().sum::<f64>() / d.len() as f64;
+        // one history's spread about the region's own mean: the coins and the untouched game are all draws of it
+        let all: Vec<f64> = coins.iter().map(|r| end10(r)).chain(std::iter::once(end10(base))).collect();
+        let m_all = all.iter().sum::<f64>() / all.len() as f64;
+        let sd = (all.iter().map(|x| (x / m_all - 1.0) * (x / m_all - 1.0)).sum::<f64>() / (all.len() - 1) as f64).sqrt();
+        // two groups of n histories each: a difference of their means stands two standard errors clear
+        let n10 = (2.0 * 2.0 * 2.0 * sd * sd / (0.10 * 0.10)).ceil();
+        println!(
+            "what the wage buys over the last ten years: the coins {:+.1}% at the mean against the untouched game; one history's spread about the {} histories' mean {:.1}%; a difference of 10% between two groups of n histories each stands two standard errors clear at n = {n10:.0}",
+            100.0 * mean,
+            all.len(),
+            100.0 * sd
+        );
+        // ---- where the wage parts: the coin furthest from the untouched game at the end
+        if let Some(r) = coins.iter().max_by(|a, b| rel(end10(a), end10(base)).abs().total_cmp(&rel(end10(b), end10(base)).abs())) {
+            let first = r.years.iter().zip(&base.years).find(|(a, b)| rel(a.real, b.real).abs() > 0.02).map(|(a, _)| a.year);
+            let ten = |run: &Run, y: i64| {
+                let v: Vec<f64> = run.years.iter().filter(|x| x.year > y - 10 && x.year <= y).map(|x| x.real).collect();
+                if v.len() < 10 { f64::NAN } else { v.iter().sum::<f64>() / 10.0 }
+            };
+            // from where the ten years' mean parts by 2% and stays parted
+            let stays = (from + 9..=to).find(|&y| (y..=to).all(|z| rel(ten(r, z), ten(base, z)).abs() > 0.02));
+            println!();
+            println!("== where the wage parts: {} (its ten years' mean {:+.1}% at the end)", r.name, 100.0 * rel(end10(r), end10(base)));
+            println!("first year what the wage buys differs by more than 2%: {}; the ten years' mean parted by 2% for good from {}", first.map_or("never".into(), |y| y.to_string()), stays.map_or("never".into(), |y| y.to_string()));
+            for &y in first.iter().chain(stays.iter()) {
+                // the towns that differ most that year, and the news of that year and the two before in one and not the other
+                let (a, b) = (r.years.iter().find(|x| x.year == y).unwrap(), base.years.iter().find(|x| x.year == y).unwrap());
+                let mut td: Vec<(usize, f64, f64)> = (0..a.pops.len().max(b.pops.len())).map(|t| (t, a.pops.get(t).copied().unwrap_or(0.0), b.pops.get(t).copied().unwrap_or(0.0))).collect();
+                td.sort_by(|x, z| (z.1 - z.2).abs().total_cmp(&(x.1 - x.2).abs()));
+                println!("  {y}: wage buys {:+.1}%; the towns that differ most (coin / untouched): {}", 100.0 * rel(a.real, b.real), td.iter().take(4).map(|&(t, x, z)| format!("{} {:.0} / {:.0}", r.names.get(t).or(base.names.get(t)).map_or("?", |s| s.as_str()), x, z)).collect::<Vec<_>>().join(", "));
+                let window = |run: &Run| -> Vec<(i64, String, String)> { run.news.iter().filter(|e| e.0 >= (y - 2) as f64 && e.0 < (y + 1) as f64 && e.1 != "hand").map(|e| (e.0.floor() as i64, e.1.clone(), e.2.clone())).collect() };
+                let (na, nb) = (window(r), window(base));
+                let only = |x: &[(i64, String, String)], z: &[(i64, String, String)]| -> Vec<String> { x.iter().filter(|e| !z.contains(e)).map(|e| format!("{} {}: {}", e.0, e.1, e.2)).collect() };
+                println!("    news in {} and not the untouched game, {}-{}:", r.name, y - 2, y);
+                for l in only(&na, &nb).iter().take(14) {
+                    println!("      {l}");
+                }
+                println!("    news in the untouched game and not {}:", r.name);
+                for l in only(&nb, &na).iter().take(14) {
+                    println!("      {l}");
+                }
+            }
+        }
+    }
+
     // ---- the ruler's reading
     println!();
     let at = |r: &Run, n: i64| {
@@ -569,10 +672,10 @@ fn main() {
     }
     // `csv=PATH`: every copy's every year
     if let Some(csv) = named("csv") {
-        let mut out = String::from("copy,year,people,wage,real,grain,works,largest,towns\n");
+        let mut out = String::from("copy,year,people,wage,real,grain,works,largest,towns,in_towns,made\n");
         for r in &runs {
             for y in &r.years {
-                out.push_str(&format!("{},{},{},{},{},{},{},{},{}\n", r.name, y.year, y.people, y.wage, y.real, y.grain, y.works, y.largest, y.towns));
+                out.push_str(&format!("{},{},{},{},{},{},{},{},{},{},{}\n", r.name, y.year, y.people, y.wage, y.real, y.grain, y.works, y.largest, y.towns, y.in_towns, y.made));
             }
         }
         std::fs::write(&csv, out).expect("the csv");
