@@ -77,9 +77,14 @@ pub struct Reached {
     held: bool,
 }
 
-/// How far back the pace reached is read, in seconds: long enough to take in a
-/// year's turn, at which the clock stands while the year is worked out.
-pub const REACHED_OVER: f64 = 4.0;
+/// How far back the pace reached is read, in seconds: long enough to take in
+/// several years' turns, at which the clock stands while the year is worked
+/// out (a year of 2000 took 3 s on a quiet machine and 20 on a busy one); over
+/// a few seconds the clock reads as either its rush through the months or its
+/// stand at the turn.
+pub const REACHED_OVER: f64 = 30.0;
+/// The least the pace reached is read over, in seconds.
+pub const REACHED_LEAST: f64 = 4.0;
 /// The line says the pace reached once the clock goes slower than this share
 /// of the speed asked, and the button's pace again once it is back above `KEPT`.
 const SLOWER: f32 = 0.85;
@@ -112,10 +117,10 @@ impl Reached {
         self.held = false;
     }
 
-    /// Years a second over the last `REACHED_OVER` seconds, once that long has been seen.
+    /// Years a second over the last `REACHED_OVER` seconds, once `REACHED_LEAST` have been seen.
     pub fn rate(&self) -> Option<f32> {
         let (&(s0, t0), &(s1, t1)) = (self.seen.front()?, self.seen.back()?);
-        (s1 - s0 >= REACHED_OVER * 0.75).then(|| (t1 - t0) / (s1 - s0) as f32)
+        (s1 - s0 >= REACHED_LEAST).then(|| (t1 - t0) / (s1 - s0) as f32)
     }
 
     /// The pace reached, in words, where the simulation holds the clock back: "a year every 3.1
@@ -292,7 +297,7 @@ mod tests {
         // runs the year's months at two years a second, then stands at the turn
         let mut r = Reached::default();
         let (mut secs, mut t) = (0.0f64, 0.0f32);
-        for _ in 0..(20 * 60) {
+        for _ in 0..(60 * 60) {
             secs += 1.0 / 60.0;
             let into = (secs % 3.0) as f32;
             t = (secs / 3.0).floor() as f32 + (into * 2.0).min(1.0);

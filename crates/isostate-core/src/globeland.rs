@@ -60,6 +60,10 @@ use crate::world::World;
 /// the file's name (`planet.rs`); all of it is this module's too.
 mod planet;
 pub use planet::*;
+/// A planet begun ahead of being asked for (`make_ahead`), outside `planet.rs`
+/// so that the planet's key (`maker`) does not move with it.
+mod ahead;
+pub use ahead::*;
 /// The key of the code that makes a planet, taken when the game is built.
 pub mod maker;
 

@@ -1493,8 +1493,7 @@ fn held(world: &World) -> String {
 
 /// What the largest things the window holds take, each counted as the bytes a copy of it asks
 /// the allocator for (`diagnostics::in_use`, before and after the copy): the run (the record of
-/// every year so far, its series and its maps), the plots the scenery is built on, and whether a
-/// planet is held in hand (`globeland::hold_planets`, about a gigabyte). Other threads go on
+/// every year so far, its series and its maps) and the plots the scenery is built on. Other threads go on
 /// asking for memory meanwhile, so each is near and not exact. (A step of a script, with the
 /// clock stopped, where a copy of some hundreds of megabytes costs nobody a frame.)
 fn parts(world: &World) -> String {
@@ -1508,8 +1507,7 @@ fn parts(world: &World) -> String {
     };
     let r = size(&|| Box::new((*data.r).clone()));
     let slots = size(&|| Box::new((*data.slots).clone()));
-    let hand = isostate_core::globeland::planets_in_hand();
-    format!("the run {r} ({} years of {}), the plots {slots}, a planet in hand: {}", data.r.filled, data.r.ny, if hand { "yes" } else { "no" })
+    format!("the run {r} ({} years of {}), the plots {slots}", data.r.filled, data.r.ny)
 }
 
 /// Whether the program stands at the start page, with nothing left of the game being saved.
