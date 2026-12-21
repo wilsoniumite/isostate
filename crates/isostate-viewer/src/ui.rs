@@ -1723,8 +1723,8 @@ fn topbar_text(
     let r = &data.r;
     let k = (tl.t.floor() as usize).min(r.ny - 1);
     let year = r.y0 + k as i32;
-    // the month and the year, where the clock stands in a month; the year alone
-    // where it stands on a year gone by (and in every still). A still of a
+    // the month and the year, where the clock stands in a month or on a year's
+    // turn; the year alone after the last year (and in every still). A still of a
     // chosen season names the season, which is the phase the ground, the trees
     // and the sun are showing: the region's own (region_year.rs), so that
     // January south of the equator is summer.
@@ -1732,6 +1732,9 @@ fn topbar_text(
     let s = match (forced, crate::shown_date(&tl, &data, live.as_deref(), stills.is_some())) {
         (Some(_), _) => format!("{} {}", season_name(crate::region_year::of(r).season_of(crate::season_phase(&clock, forced))), year),
         (None, Some(d)) => clock::month_year(d),
+        // the turn of a year gone by, where the knob was sent: the January it stands at, as at the
+        // present's turn (21 December 2026: sent to 1925, the bar said 1924, the year the map is of)
+        (None, None) if stills.is_none() && clock::on_turn(tl.t) && k + 1 < r.ny => clock::month_year(clock::date(r.y0, tl.t)),
         (None, None) => format!("{year}"),
     };
     for mut t in &mut date {

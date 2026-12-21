@@ -91,6 +91,7 @@ mod planet_key;
 mod played;
 mod ports;
 mod power;
+mod purse_rent;
 mod prices;
 mod reckoning;
 mod retired;

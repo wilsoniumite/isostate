@@ -87,6 +87,32 @@ pub fn price_items(C: &Content, items: &[Item], price: &[f64], warmth: f64, out:
     }
 }
 
+/// A respectable living for everybody this month: each town's people times a
+/// head's share of a family's respectable baskets (a man, a woman and two
+/// young children, `FAMILY` over four) at the town's prices, summed over the
+/// towns. Coverage's denominator, the nearest the game comes to the support
+/// line a head of *Pinning the Wage to Scarcity and Technology*
+/// (docs/rules/gauges.md, "Coverage").
+pub fn respectable_living(st: &State, C: &Content, P: &Params) -> f64 {
+    let Some(warmth) = C.service_name.iter().position(|n| n == "warmth") else { return 0.0 };
+    let offered = crate::prices::offered(st);
+    let servers = C.household_servers(&st.tech_year).into_owned();
+    let needs = crate::wants::needs(C, P);
+    let mut r = vec![0.0; RESPECTABLE.len()];
+    let mut all = 0.0;
+    for t in 0..st.pop.len().min(st.town_active.len()) {
+        let n = st.pop[t];
+        if !(n > 0.0) || !st.town_active[t] {
+            continue;
+        }
+        let row = offered.row(t);
+        let shop = crate::wants::Shop::at(row, &servers, &needs);
+        price_items(C, &RESPECTABLE, row, shop.least[warmth], &mut r);
+        all += n * FAMILY / 4.0 * r.iter().filter(|x| x.is_finite()).sum::<f64>();
+    }
+    all
+}
+
 /// A month's sums over the island's towns, each weighted by its people: the
 /// wage, grain's price, the floors by need, and the two baskets by item.
 #[derive(Clone, Debug, Default)]
