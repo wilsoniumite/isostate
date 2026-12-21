@@ -10,13 +10,27 @@ Stella, 21 December 2026, of the year's end: "spreading it across the months wou
 - **The turn met "who goes first" itself.** Handing the hours at home out as the sweep went was tried and taken out: "the hours going to the goods found first", and ten to twelve hungry months a year (`sweep.rs`, at `BASIS`). One price that cuts every good alike took its place. That is this page's "no queue", found by the builder the hard way.
 - **The reviews have run together further.** On the turn's game, by `examples/review_months.rs`: 34% of works are reviewed in their town's own month in 1751, 83% in 1775, 95% in 1800, 94% in 1850 and 98% in 1900 (14,653 of 14,992), with 98% of the plant. Each works in its own month has become each town in its own month.
 
-The year's time and the wage's step into January have not been read again on the turn's game as this is written.
+**The same rulers on the turn's game** (planet 7, half settled, 1750 to 2050, one history, the same machine; `examples/january_step.rs`):
+
+| years | a year | its twelve months | the year's end | December's call over an ordinary month's | the wage's step into January | into March to December |
+|---|---|---|---|---|---|---|
+| 1751-99 | 1.2 s | 0.70 | 0.49 (41%) | 10 | 2.9% | 0.9% |
+| 1800-49 | 2.9 s | 1.91 | 1.00 (34%) | 7 | 13.4% | 1.3% |
+| 1850-99 | 4.5 s | 3.37 | 1.14 (25%) | 5 | 21.7% | 1.7% |
+| 1900-49 | 7.9 s | 6.50 | 1.39 (18%) | 3.5 | 16.8% | 1.5% |
+| 1950-99 | 10.0 s | 8.41 | 1.62 (16%) | 3.3 | 15.2% | 1.3% |
+| 2000-50 | 9.6 s | 7.96 | 1.61 (17%) | 3.4 | 16.7% | 1.4% |
+
+- **The year's end** costs a little more than before the turn and is a smaller share after 1900, because the months have grown. Late, the month's line is 1.9 s a year and review and entry 1.75 s. The slowest year is 11.8 s and the slowest year's end, after 1750's, 2.1 s.
+- **The wage's step into January is three times what it was.** Over the game the mean wage rises in 284 of 300 Januaries, by 14.4% on the mean, and January holds 77% of all its movement from month to month, where it held 40%. Then it falls in every other month: from 1850 to 1899 the wage stands 14% over its year's mean in January and 8% under it in December. The real wage does the same (17.4% into January against 1.6%), and the price level falls in three Januaries of four.
+- **The first suspect is the land.** This is a reading of the series and no trace. The land's share of the hands at work rises in January and falls in every other month, and the works' does the opposite. From 1850 to 1899 the land holds 55.4% of the hands in December and 57.9% in January, the works 19.4% and 17.3%. Before the turn it was the same and smaller: 27.7% to 29.6%, and 21.9% to 20.9%. The land's part of each square is set once a year (`land::update_land_use`); the works hire, grow and are founded by the month. So one side of the pull for hands answers every month and the other once a year, and the wage carries the difference.
+- The count of works steps hardly further into January than into another month (0.42% against 0.34%), as before.
 
 ## In short
 
 - The year's end is a fifth to a quarter of a year's time, and a third before 1800. The twelve months are the rest.
 - It is felt at Brisk and above. At Slow and Steady the clock asks for December early and never stands.
-- The lump is not only time. The mean wage steps up in 88 Januaries of a hundred, by 6% on the mean, and February gives most of it back. The count of works, which goes by month already, has no January step.
+- The lump is not only time. The mean wage steps up in 88 Januaries of a hundred, by 6% on the mean, and February gives most of it back. On the turn's game it is 95 of a hundred and 14%, given back over the whole year. The count of works, which goes by month already, has no January step. What steps is, most likely, the land.
 - Works are reviewed by month, but a new works takes its town's month. Within a town the reviews have run together again: 84% of works by 1850.
 - The idea: every rule keeps its own period (a month for a town's market, a year for a review), and every actor gets its own date on a finer clock, four ticks a month and 48 a year. The same work, and no rule's number changes.
 - Before the turn the market could not be dealt finer than a town, since one wage and one share cleared each town. Since the turn a made good is found for all towns at once, and what can be cut is the month's own order (piece 2). [pops.md](pops.md) is about slicing the wage.
@@ -108,7 +122,7 @@ Each figure is the median size of the step, in logs.
 - A town's people change once a year, so their series is a stair with every step in January.
 - **It is not the weather.** The year's weather is drawn at the turn and half of it is seen at hiring ([harvest.md](../rules/harvest.md)), so some step is honest. With the weather off, to 1900: 2.5% into January against 0.9%, up in 67% of Januaries, and January holds 30% of the movement. With it on, the same years: 2.9% against 0.9%, 77% and 45%.
 
-What steps it was not traced. That January everything changes at once is known: the people and who works, the land's units (made anew each year), the market areas, the works' productivity, the machines found.
+What steps it was not traced on this game (the block at the head has a first suspect, the land). That January everything changes at once is known: the people and who works, the land's units (made anew each year), the market areas, the works' productivity, the machines found.
 
 ## The idea
 
@@ -151,7 +165,7 @@ Stella's is the first. I would leave the second until a named thing is shown to 
 **1. The yearly rules on the wheel**, the surest first. Each moves every history, so each goes through the gate and is read with the twin ([twin.md](twin.md)).
 
 1. A works' review on a date of its own, keyed by the works, no longer its town's. Rulers: the share of a town's plant reviewed in its fullest month (74% in 1850 today), and bricks' and timber's swings.
-2. A trace of what steps the wage in January. No rule changes.
+2. A trace of what steps the wage in January, beginning at the land (the block at the head). No rule changes.
 3. People by the month: births, deaths and moving a twelfth at a time, on the month's own wage. Then `arrivals_max` is tried without, since a cap is what holds moving today ([who-moves.md](who-moves.md)).
 4. The watchers out of the turn: the courses, the squares, the traffic and the rest worked a part at each tick. No rule reads them, so the game is the same and only the day a picture is ready moves.
 5. The rules left, each on its actor's date: each harbour trust, each promoter, each town's paths, a twelfth of the goods' delivered prices, each town's land.
@@ -181,7 +195,7 @@ Done when: the year's end holds the books' close, the record's snapshot and the 
 - The clock is a model. Nobody watched a window.
 - The seconds are another machine's.
 - Works are not the whole of a town's cost in a month (the land's units count too), so the packing is a first reading.
-- What steps the wage in January is not known. If it is one fault in one rule, mending it is worth more than this page's first piece.
+- What steps the wage in January is not traced. The series point at the land, set once a year while the works move by the month. If it is one fault in one rule, mending it is worth more than this page's first piece.
 
 ## How it was measured
 

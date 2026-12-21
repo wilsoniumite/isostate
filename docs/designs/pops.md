@@ -18,17 +18,24 @@ Her reply to the first writing of this page, the same day:
 - **Sex:** "lets split by sex, that's an important historic dimension."
 - **What people can do:** "Too coarse will be bad, as will too fine, and being coarse about where you can get experience may also be a problem. my feeling is five classes of task and two ways to get capability is too few on both fronts." Her sketch is under "What a person can do", with her warning: "please don't take this as gospel, lets talk about it".
 
+Her second reply, the same evening:
+
+- **On adaptive as what is taught against what is learnt by doing:** "Yes I suppose so. The book teaches you black scholes, but then you use quantlib and never write black scholes anyways."
+- **On innate, a spread or a gate:** "Perhaps both? I hate to say it but i feel like there are some things some people never learn, so it could compress years: say everyone can keep 5 years of learning at a time, but someone three times faster is the only one who can maintain a 15 year level difficulty adaptive task, compressing those 15 years to five or fewer. a 15 year non adaptive task takes 15 years for the first person and 5 for the second, but only the second can do the 15 year adaptive task."
+- **On the trades kept in a table beside the pops:** "I'm not sure how your idea would work really, but perhaps otherwise pops will be computationally impossible?"
+
 ## Where it stands
 
-- **Hers, settled:** what they own is the fourth slice. People are split by sex. A generation is kept by its years of birth.
+- **Hers, settled:** what they own is the fourth slice. People are split by sex. A generation is kept by its years of birth. Adaptive is what is learnt by doing, against what is taught. Innate is both a spread and a gate, from one speed of learning ("Speed, and what must be kept up").
 - **Hers, leaning:** ten years to a generation.
-- **Open between us:** the kinds of work and how each is learned. Whether a player sees pops.
+- **Changed by her doubt:** the trade a head has learnt is part of the pop's key, and no table beside it.
+- **Open between us:** how long the window is and how wide the spread. How many classes and years. Whether a player sees pops.
 
 ## In short
 
-- A pop is **the households of one kind and one ten years of birth in one town**, with a purse of its own. Its people are counted by sex and by single years of age inside it.
+- A pop is **the households of one kind and one ten years of birth in one town**, with a purse of its own. A hand's kind is how long the work took to learn and, where the years are in one kind of work, the trade. Its people are counted by sex, by single years of age and by their own trade inside it.
 - A pop is a cell of a table whose shape is fixed when a game opens. It is never a thing that is made, split or joined. That is my answer to the cost, and it has a price: every move averages what it carries.
-- Measured on the turn's game: as the month is written, one more purse a town costs 0.29 s a year by 1900, because the market reads every purse about 1,100 times a town-month. Forty pops a town would cost nearly twice what the whole year does now. The cure is to read their sum, and it is the first thing to prove.
+- Measured on the turn's game: as the month is written, one more purse a town costs 0.29 s a year by 1900, because the market reads every purse about 1,100 times a town-month. Forty pops a town would cost nearly twice what the whole year does now. On a bench the cure holds: with the shop's part reckoned once, 300 purses are read at 1.4 µs where they cost 134, to the same digits; in sixteen classes by money a head the cost does not grow with the pops at all. So pops are not too dear, and the trade can go in the key.
 - What people can do: the game's five classes say what kind of doer a task needs. Stella's ladder of years says how long a person takes to learn it. A task needs both, and the ladder is what the game lacks.
 
 ## What the game keeps today
@@ -66,7 +73,7 @@ Here a pop is a cell of a grid: town, kind, ten years of birth. The grid's shape
 
 - Moving house, changing kind and dying are sums between two cells. Nothing is made, sought or joined, the order is the table's own on every machine, and the count cannot grow.
 - **The price is averaging.** Whatever arrives in a cell is averaged with what is there. So the key must hold whatever must not blur, and that is the whole use of "when a trait is a bucket" below.
-- **A trait with many values never enters the key.** Which trade a person has learnt has sixty values; in the key it would multiply every pop by sixty. It gets a table of its own, by town and kind of work, joined to the pops by counts. That is the second way, used on purpose.
+- **A trait enters the key only where something is paid by it,** and then only with the values a town has. The trade a hand has learnt is such a trait: pay goes by it, and of matter's sixty kinds of work a town holds those it has works for. In the first writing of this page it was kept in a table beside the pops, for the cost. Stella doubted it. The cost turned out to lie elsewhere (below), and a table beside the pops cannot show what the game most asks: the households of one trade going short when a method takes their work. They would share a purse with every other trade of their years, and the weaver's hunger would be lost in the fitter's plenty. So a pop's key is its head's kind and trade, and everybody else under the roof is counted by their own trade inside it, as they are by sex and age.
 
 **What a purse costs, measured** on the turn's game (planet 7, half settled; a probe not kept, with a counter in `line.rs`). Timed in the largest town at 1800, 1850 and 1900, and counted over 1891 to 1900, when the region has 48 towns:
 
@@ -78,9 +85,21 @@ Here a pop is a cell of a grid: town, kind, ten years of birth. The grid's shape
 
 So a purse is about half a millisecond a town-month, nearly all of it the last row: the line reads the households' demand at every price it tries, and each reading asks every purse. Over 48 towns that is 0.29 s a year for each purse a town holds. The two of today are 0.58 s, half of what the month's line costs (1.14 s). Forty would be 11.7 s, beside a year that took 6.4 s on that machine in the 1890s.
 
-The cure is in the shape of `one_good`. Most of it is the shop's row at the price tried (the cheapest good of each need, and the mix about it), which is the same for every purse. A purse adds a few numbers of its own: what it holds, its floors met, the worth of its next shilling. Reckon the row once at each price and a purse costs a few multiplications; or sum the purses into one curve for each good as the month opens, and the market never asks a purse again. Neither is built or timed. **Until one is, pops are not affordable, and this is the first thing to prove.**
+The cure is in the shape of `one_good`. Most of it is the shop's row at the price tried (the cheapest good of each need, and the mix about it), which is the same for every purse. A purse adds a few numbers of its own: what it holds, its floors met, the worth of its next shilling. Reckon the row once at each price and a purse costs a few multiplications; or sum the purses into one curve for each good as the month opens, and the market never asks a purse again. **Both, on a bench** (`examples/purse_sum.rs`: planet 7's largest town in 1900, the 81 goods its households buy, fourteen prices tried of each; microseconds a reading of all the purses):
 
-The rest is small. A year's moves between forty pops in sixty towns are sums over a table. Forty pops of 160 counts and a dozen carried numbers each are a few megabytes in a save.
+| purses | as now | the shop's row once | in sixteen classes by money a head |
+|---|---|---|---|
+| 2 | 0.90 | 0.45 | 0.45 |
+| 16 | 7.1 | 0.52 | 0.51 |
+| 50 | 22 | 0.62 | 0.51 |
+| 300 | 134 | 1.43 | 0.53 |
+
+- **The row once** gives what `one_good` gives, to the last digit (they differ by 4 parts in ten thousand million million at most, the order of a product). Each purse past the first costs about 3 nanoseconds. It would halve the reading for today's two purses as well.
+- **In classes** the purses are put into sixteen by their money a head and each class is read as one purse. The cost does not grow with the pops. It is off by 0.02% of all that is bought, and by 0.7% at the worst single reading.
+
+By the year, at 1900's 48 towns and 1,100 readings a town-month: today's two purses cost the line 0.57 s. Three hundred pops a town read exactly would cost it 0.9 s, and their own monthly choices and clearing 1.4 s more at today's cost of each. In sixteen classes, choosing and clearing by class too, it is about 0.4 s for any number of pops. **So the market's cost need not follow the pops,** and what a town's pops cost is their bookkeeping. This is a bench in one town. The month itself still reads two purses, written as two, and what classes do to the count of the hungry is not looked at.
+
+The rest is small. A year's moves between a few hundred pops in sixty towns are sums over a table, and a few hundred pops of 160 counts and a dozen carried numbers each are tens of megabytes in a save at most.
 
 ## When a trait is a bucket
 
@@ -102,9 +121,9 @@ By these:
 
 **The households of one kind and one ten years of birth in one town.**
 
-- **Kind:** what the household lives on. Today's two; in time the six of incomes.md, with the hands told apart by how long their work took to learn.
+- **Kind:** what the household's head lives on. Today's two; in time the six of incomes.md, with the hands told apart by how long their work took to learn and, where the years are in one kind of work, by trade.
 - **Generation:** the ten years its heads were born in. The youngest fills for ten years as its people set up house, then the next opens. Inside, heads are counted by single years, since births, school and deaths read them and they cost a few numbers.
-- **It carries:** its people by sex and single year of age; what each sex and age carries (years of school; years at work, in the trades' table); its households; its purse and what it owns; its room.
+- **It carries:** its people by sex and single year of age; what each sex and age carries (years of school, and years at each kind of work they have done); its households; its purse and what it owns; its room.
 - A town's people are its pops' sum, as they are its rows' sum today.
 
 What moves between pops, each for a cause, each taking its people, what they carry and their part of the purse:
@@ -116,7 +135,7 @@ What moves between pops, each for a cause, each taking its people, what they car
 - the old who cannot keep a home join a child's, where no pension reaches them;
 - at death what is left goes to the children's generation.
 
-**How many.** Eight generations of heads and five to seven kinds are 40 to 56 pops a town: 2,400 to 3,400 in a region of sixty towns, with two rows for the sexes in each.
+**How many.** Eight generations of heads and five to seven kinds are 40 to 56 pops a town before trades are told apart. With them, about two more kinds for every trade a town holds: some 300 pops in a town of fifteen trades, most of them small. An empty one costs nothing.
 
 ## Sex
 
@@ -164,9 +183,30 @@ So I would keep the five classes as the machine's question and add her ladder as
 | The trade itself | what is learnt by doing: good in that kind of work | a works of that kind in the town, and a place in it |
 | Hours kept ([hours.md](hours.md)) | what is taught, slowly | to read, and hours to spare |
 
+Stella's example, the same evening: "The book teaches you black scholes, but then you use quantlib and never write black scholes anyways." So the taught part of a job does not only go to a machine. It leaves the job. The years a job asks are the years of the tasks a person still does, and they fall as tools take the taught ones. With the years kept on tasks, that needs no rule of its own.
+
 **Where experience comes from** is her third worry, and the class answers part of it. Clerking is the same in any office. Tending is not: a puddler's years are no use at a loom. So years at tending are kept by kind of work, and matter already sorts every process into sixty kinds by what is done, not by what is made ("firing", "roasting and smelting", "forming ware", "cloth", "tools and dies": `kinds.toml`). Kinds near each other share part of their years; how near is for matter to say, as [goods.md](goods.md)'s "who knows how" already asks of ideas (work on "the steps that use the same materials and heat"). A town then breeds a trade only where it has the works, and a new town must draw its skilled hands from an old one.
 
-**Innate is a spread among people, and no class of task.** People learn at different speeds. At a year's learning it hardly shows. At fifteen years a slow learner never earns it back, so only some take it up, more of them when it pays more. That gates the high jobs and no others, as she guessed, with one number for the spread. It is wanted in any case: without it a whole generation changes trade at once.
+**Speed, and what must be kept up.** Stella's rule, in her words at the head of this page. As I read it:
+
+- Every person has a speed: how much of a standard year's learning they make in a year. It is drawn at birth.
+- **What is taught keeps.** A task of fifteen taught years takes a person of speed one fifteen years and a person of speed three five, and either gets there.
+- **What is learnt by doing must be kept up.** A person holds of it only what they can renew in a window of their own years, five in her sketch. So the deepest task of that kind a person can hold is their speed times the window: five years' depth at speed one, fifteen at speed three.
+
+So it is both, as she says, from one trait: a spread in how soon, and for the deepest work learnt by doing a gate on who. And it is the line between taught and learnt by doing once more. What is taught can be kept outside the head, in the book and then in the tool. What is learnt by doing is kept only in the person, so it fades unless it is used.
+
+What follows from it, with no further rule:
+
+- **What pins pay.** Work by rule is open to anyone with the years, so its pay settles where the years and the rate say. The deepest work learnt by doing is closed to most. Nothing pins its pay from below but how few can do it, and from above only the machine that could: the paper's ceiling. When models come, that is the pay they take.
+- **Time away.** A year out of the work loses a part of it, one in the window's length. That is the cost of years spent minding children, and of a long spell without work, from the same number.
+- **Waste.** A fast learner in a household that cannot spare the years, or a girl a trade is shut to, is lost to the deepest work. What opening a school or a trade gains is then a thing the game can count (from memory: Hsieh, Hurst, Jones and Klenow 2019).
+
+What I would hold it to:
+
+- **How tight the gate is** has a ruler. Professional work was a few per cent of the occupied in the census of 1911 and is a fifth or more now (from memory). Most of what kept people out was a shut door and no slow head. So the gate must be loose enough for today's share, and it should bind late in a game if at all.
+- **The window** is probably longer than five years for most work. Studies of time out of work put the loss at a few per cent of pay a year (from memory: Mincer and Ofek 1982), which is a window nearer twenty years. Five is what is said of an engineer's knowledge in a field that moves fast (often quoted; not opened). So the window may go by how fast a kind of work changes.
+- **Speed is drawn alike** for every sex, town and kind of household. That is my assumption, made so that the game says nothing it need not say. With it, where the deep work goes is all doors and purses.
+- **It is no bucket.** It acts when a generation chooses its work: the share above each depth is read off the spread, and after that a pop carries the bounds of who went where.
 
 **Physical is the body.** Not quite "anyone": it goes by age, sex and food, and that is where those slices earn their keep.
 
@@ -201,13 +241,13 @@ What it shows: most of the old trades were taken by a new method, not by a machi
 
 ## Pieces
 
-1. **The sum of the purses, proved.** A town's market read with forty purses at about the cost of two. A bench on the turn's own month; nothing of the game changes. If it cannot be done, the rest of this page is too dear.
+1. **The sum of the purses.** Its bench is `examples/purse_sum.rs`, and it holds (above). Left to do: the same inside the month (`line::Households` and the town's clearing), and what reading in classes does to the count of the hungry.
 2. **The kinds of work, on paper.** The sources opened, twenty jobs sorted, and the classes and years fixed with Stella.
 3. **The ladder on a bench.** One town, hours by class and years, people choosing what to learn at the rate. Does the premium settle near what the years and the rate say? Who loses when a method takes a five-year trade?
 4. **In the game:** the town's row split by kind and sex, a purse to each kind, a wage to each kind of hour. `pay.rs` goes. This finishes incomes.md's piece 1.
 5. **Households:** who heads one, who shares one, who stays home, from the ages and the sexes. Hours chosen by household.
 6. **Generations,** when saving lands ([rate.md](rate.md), R2).
-7. **The trades' table:** years by kind of work, by town; skilled hands who move; a works' size and its jobs.
+7. **Trades in the key:** years by kind of work; skilled hands who move town; a works' size and its jobs.
 
 ## Now
 
@@ -238,14 +278,14 @@ From memory; each to be opened before its number is written down.
 
 ## Open, for Stella
 
-- Is "taught, or learnt by doing" what she means by adaptive?
-- Is innate a spread in how fast people learn, or a gate of its own?
-- Which trade a person has learnt, kept in a table of its own and not in the pop: is the blur that costs acceptable? It cannot say that the skilled of one trade are older or richer than the skilled of another.
+- The window: five years for all work learnt by doing, or by how fast a kind of work changes?
+- Speed drawn alike for everybody at birth: is that the assumption she wants?
 - Whether a player sees pops, as a list to click, or only rows on the People screen.
 
 ## Doubts
 
-- The cost above is of the month as it is written, in one town, by a probe that was not kept. The cure is a reading of the code and no trial.
+- The cost above is of the month as it is written, by a probe that was not kept. The cure is on a bench in one town and not in the month.
+- Some 300 pops a town is a count from fifteen trades, which is a guess: nobody has counted the kinds of work a town holds.
 - Ten-year generations blur a decade's schooling into one mean. "The children's generation" knows no family, so an inheritance is spread over everybody a generation younger of the same kind and town.
 - The richest and the poorest of a pop share one purse.
 - Nine or ten wages a town, each found every month, is new. If they chase each other the bench will show it first.
