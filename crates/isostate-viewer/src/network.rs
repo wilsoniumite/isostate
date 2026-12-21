@@ -2065,6 +2065,28 @@ pub fn year_nets(r: &Replay, g: &Ground, cen: &[(f32, f32)], k: usize, lk: &Look
     world::timed("year nets", || year_nets_inner(r, g, cen, k, lk))
 }
 
+/// How far from its end a road begins to narrow, in cells: most of its last link. Its load begins in
+/// the square it ends in, a little from each field, so a road of full width cut off there looked
+/// broken off (21 December 2026). Picked by hand.
+const TAPER: f32 = 0.8;
+
+/// A road's width `d` cells from an end of it: a path's at the end itself, its own from `TAPER` on.
+fn tapered(width: f32, d: f32) -> f32 {
+    let t = (d / TAPER).clamp(0.0, 1.0);
+    road_width(PATH) + (width - road_width(PATH)) * t
+}
+
+/// The squares where a road ends: one drawn road comes to them and no more, off town ground, whose
+/// streets take it on.
+fn road_ends(r: &Replay, k: usize, drawn: &[(usize, usize, u8)]) -> std::collections::HashSet<usize> {
+    let mut meet: std::collections::HashMap<usize, u32> = std::collections::HashMap::new();
+    for &(c, m, _) in drawn.iter().filter(|l| l.2 != PATH) {
+        *meet.entry(c).or_default() += 1;
+        *meet.entry(m).or_default() += 1;
+    }
+    meet.into_iter().filter(|&(c, n)| n == 1 && !town_ground(r, k, c)).map(|(c, _)| c).collect()
+}
+
 fn year_nets_inner(r: &Replay, g: &Ground, cen: &[(f32, f32)], k: usize, lk: &Look) -> Nets {
     let (mut roads, mut paths) = (Builder::default(), Builder::default());
     // the railways are graded curves with their own works (rails.rs)
@@ -2074,7 +2096,9 @@ fn year_nets_inner(r: &Replay, g: &Ground, cen: &[(f32, f32)], k: usize, lk: &Lo
     // square 64 and a bypass's 128; a link between two such squares is drawn in
     // tarmac, a bypass's paler, until their look is drawn (a later piece)
     let tr = &r.trans[k * r.n..(k + 1) * r.n];
-    for (c, m, lv) in drawn_links(r, &g.worn, k) {
+    let drawn = drawn_links(r, &g.worn, k);
+    let ends = road_ends(r, k, &drawn);
+    for (c, m, lv) in drawn {
         let b = if lv == PATH { &mut paths } else { &mut roads };
         let trunk = tr[c] & 64 != 0 && tr[m] & 64 != 0;
         let colour = match (trunk, tr[c] & 128 != 0 || tr[m] & 128 != 0) {
@@ -2087,23 +2111,40 @@ fn year_nets_inner(r: &Replay, g: &Ground, cen: &[(f32, f32)], k: usize, lk: &Lo
         // or round the meanders its straight line cuts; on the new land round a lake or a
         // tideway, or over it on a causeway)
         let way = course(r, g, cen, c, m, k);
+        // (a road narrows to a path's width where it ends, `TAPER`)
+        let tips: Vec<Vec2> = [c, m]
+            .into_iter()
+            .filter(|e| lv != PATH && ends.contains(e))
+            .filter_map(|e| {
+                // (the end of its course that lies in that square)
+                let mid = Vec2::new(cen[e].0, cen[e].1);
+                [way.pts.first()?, way.pts.last()?].into_iter().min_by(|p, q| p.distance(mid).total_cmp(&q.distance(mid))).copied()
+            })
+            .collect();
+        let lay = |b: &mut Builder, line: &[Vec3], colour| {
+            if tips.is_empty() {
+                return b.ribbon(line, road_width(lv), colour);
+            }
+            let widths: Vec<f32> = line.iter().map(|p| tapered(road_width(lv), tips.iter().map(|t| t.distance(Vec2::new(p.x, p.z))).fold(f32::INFINITY, f32::min))).collect();
+            b.ribbon_var(line, &widths, colour);
+        };
         if way.span == f32::INFINITY {
             // (where it fords a river, or is ferried, the ribbon stops at each bank, and a ford's bar lies under
             // the water between: laid on across, the ribbon stood over the water, and a ford read
             // as a road that crossed the river on nothing)
             if r.crossed(c, m, k) != Crossed::Bridge && !way.crossings.is_empty() {
                 for pts in off_the_fords(&way, road_width(lv)) {
-                    b.ribbon(&way_line(g, &Way { pts, crossings: Vec::new(), water: way.water, span: way.span }), road_width(lv), colour);
+                    lay(b, &way_line(g, &Way { pts, crossings: Vec::new(), water: way.water, span: way.span }), colour);
                 }
                 continue;
             }
-            b.ribbon(&way_line(g, &way), road_width(lv), colour);
+            lay(b, &way_line(g, &way), colour);
             continue;
         }
         // (a way that meets standing water: no road is laid on the water a ferry crosses)
         for pts in dry_lengths(g, &way) {
             let pts: Vec<(f32, f32)> = pts.iter().map(|p| (p.x, p.y)).collect();
-            b.ribbon(&drape(g, &pts, ROAD_LIFT), road_width(lv), colour);
+            lay(b, &drape(g, &pts, ROAD_LIFT), colour);
         }
     }
     canals(r, g, cen, k, lk, &mut roads);
@@ -2492,6 +2533,14 @@ fn canal_wharf(g: &Ground, lk: &Look, b: &mut Builder, at: Vec2, along: Vec2) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_road_narrows_to_a_path_where_it_ends() {
+        assert_eq!(tapered(road_width(3), 0.0), road_width(PATH));
+        assert_eq!(tapered(road_width(3), TAPER), road_width(3));
+        assert_eq!(tapered(road_width(2), 5.0), road_width(2));
+        assert!(tapered(road_width(3), 0.3) < tapered(road_width(3), 0.6));
+    }
 
     #[test]
     fn a_climb_of_many_locks_is_drawn_as_a_few_and_a_small_one_as_none() {

@@ -18,7 +18,7 @@ The core keeps the course of every link that is drawn above; the view then sorts
 - from `PATH_CARRIES`, a **path**: a thin line, no carts, drawn only while the camera is within `PATHS_FROM` cells of what it looks at (`year::show_near`);
 - under that, nothing. The course and the wear are kept, so the road is back when its traffic is.
 
-A trunk road, a bypass and a street between two squares of town ground are always roads. The two loads are the core's own for a track first trodden and a road made good (`road_thresholds`, 1,500 and 40,000); 20,000 and 12,000 were tried for the road and left the country between towns nearly as full as before. Nothing in the core reads any of this, and the Traffic view still shows every worn link (`worn_links`).
+A road that ends off town ground narrows over its last `TAPER` to a path's width (`road_ends`, `tapered`): its load begins there, a little from each field. A trunk road, a bypass and a street between two squares of town ground are always roads. The two loads are the core's own for a track first trodden and a road made good (`road_thresholds`, 1,500 and 40,000); 20,000 and 12,000 were tried for the road and left the country between towns nearly as full as before. Nothing in the core reads any of this, and the Traffic view still shows every worn link (`worn_links`).
 
 | planet 7 / planet 12, half settled | 1750 | 1800 | 1850 |
 |---|---|---|---|
@@ -67,7 +67,7 @@ The ways' log (`way_first`, `way_log`; `encode_year`, `decode_year`): places cho
 |---|---|---|---|
 | `WORN_WEIGHT`, `WORN_YEARS`/`WORN_WINDOW`, `WORN_HEAVY`/`HEAVY_COUNTS`, `WORN_FADE` | 1,500; 10 of 20; 40,000 counts 5; 1 | wear | picked by hand (the viewer's) |
 | `ROAD_CARRIES`, `PATH_CARRIES` (the view's) | 40,000; 1,500 weight a year | what is drawn as a road, as a path | the core's `road_thresholds`, chosen by hand from pictures |
-| `LOOK_BACK`, `PATHS_FROM`, a path's width (the view's) | 5 years; 22 cells; 0.009 cell | see In the picture | picked by hand |
+| `LOOK_BACK`, `PATHS_FROM`, `TAPER`, a path's width (the view's) | 5 years; 22 cells; 0.8 cell; 0.009 cell | see In the picture | picked by hand |
 | `R_WAY`, `R_OPEN`, `R_WET` | 1/20, 1/10, 1/5 | rolling resistance | Byrne, *Modern Road Construction* (1917), Table I; wet: Baker (1903), second-hand |
 | `CART_LIMIT` | 0.15 | steepest a lane | Byrne (1917) |
 | `EARTH` | 1/110 hand-month a m3 | earthwork | 5 m3 a man-day: Gillespie, *Road-Making* (1847); FAO field manual |
@@ -92,7 +92,7 @@ The ways' log (`way_first`, `way_log`; `encode_year`, `decode_year`): places cho
 
 - The viewer keeps its own wear rule for old records (`network::wear_through`).
 - A town grown later where a place was chosen in the fields has its market and its ways apart.
-- A drawn road can end in a field: its load begins in that cell, and what goes on from there is a path, unseen from far.
+- A drawn road can end in a field, narrowed: its load begins in that cell, and what goes on from there is a path, unseen from far.
 - Lanes zigzag on ground steeper than the cart's limit.
 
 None of this has its own piece in [ROADMAP.md](../ROADMAP.md); the look of the later centuries (section 3) is where the drawing of ways is next taken up.
