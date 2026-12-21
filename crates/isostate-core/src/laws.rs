@@ -1,0 +1,492 @@
+//! The laws: the questions a region has settled, the answer in force, who
+//! put it there, and for each other answer who would have paid and who would
+//! have got, read from last year's books. `docs/rules/laws.md` is the account;
+//! `docs/designs/politics.md`, pieces 1 and 2, the design.
+//!
+//! - **The laws** are the rules of `rulebook::LAWS`: who receives the land's
+//!   rent (`rent_by_head`, read in `econ::pay_rent`), and the state's school,
+//!   pension and university (`purse`, `university`). An edit sets each, as it
+//!   sets any rule.
+//! - **Who changed it.** The year a law last changed and whether the book of
+//!   acts (`purse::Act`, with the condition it met and its numbers as they
+//!   stood) or an edit in the game's list of orders put it there.
+//! - **Who pays and who gets** (a [`Sheet`] for each answer not in force):
+//!   last year's books read as if that answer had been in force, the flows
+//!   moved at last year's wages and numbers and nothing played again. The
+//!   groups are the workers (the town's households) and the owners (the
+//!   landlords, `lord_share` of the people); the treasury stands between.
+//!   The lines of a sheet add up to nothing. What workers would no longer
+//!   earn (children at school, the old on a pension, students) is no one's
+//!   gain, and stands apart from the lines.
+//!
+//! It reads; it changes nothing. It is worked out on the game's thread when
+//! the view asks for the rules (`live::Cmd::Rules`), from what a game keeps
+//! already: the books' last year, the people by age, the purse and the record.
+//! A game saved before it opens and plays the same.
+
+use crate::ages::GROUPS;
+use crate::params::Params;
+use crate::purse::{self, book};
+use crate::rulebook::{FIGURES, LAWS};
+use crate::save::Given;
+use crate::sim::Sim;
+use crate::state::State;
+
+/// A side in a sheet.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Who {
+    Workers,
+    Owners,
+    Treasury,
+}
+
+impl Who {
+    pub fn word(self) -> &'static str {
+        match self {
+            Who::Workers => "Workers",
+            Who::Owners => "Owners",
+            Who::Treasury => "Treasury",
+        }
+    }
+}
+
+/// One flow of a sheet: what one side would have got (above nothing) or paid
+/// (below) in the year, in money.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Line {
+    pub who: Who,
+    /// the flow, a term: "Rate on pay", "Land rent"
+    pub what: &'static str,
+    pub total: f64,
+}
+
+/// Last year's books read as if one answer had been in force.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Sheet {
+    /// the year whose books are read
+    pub year: i64,
+    /// the flows between the sides; they add up to nothing
+    pub lines: Vec<Line>,
+    /// wages the workers would have earned and no longer would (below nothing:
+    /// wages earned again), which no side gets; and what they are
+    pub given_up: f64,
+    pub given_up_what: &'static str,
+    /// the people of each group: workers, owners
+    pub people: [f64; 2],
+    /// why nothing would have moved, where nothing would have
+    pub idle: Option<&'static str>,
+}
+
+impl Sheet {
+    /// What a side would have got in all, its given-up wages counted.
+    pub fn net(&self, who: Who) -> f64 {
+        let flows: f64 = self.lines.iter().filter(|l| l.who == who).map(|l| l.total).sum();
+        if who == Who::Workers { flows - self.given_up } else { flows }
+    }
+
+    /// The same a head of the group (the treasury's whole).
+    pub fn per_head(&self, who: Who) -> f64 {
+        let n = match who {
+            Who::Workers => self.people[0],
+            Who::Owners => self.people[1],
+            Who::Treasury => 1.0,
+        };
+        if n > 0.0 { self.net(who) / n } else { 0.0 }
+    }
+
+    /// For (1), against (-1) or neither (0): a group is for what would have left
+    /// it better off, by a farthing a head or more.
+    pub fn stand(&self, who: Who) -> i8 {
+        let x = self.per_head(who);
+        if x >= FARTHING {
+            1
+        } else if x <= -FARTHING {
+            -1
+        } else {
+            0
+        }
+    }
+
+    /// The flows added up: nothing, to rounding.
+    pub fn sum(&self) -> f64 {
+        self.lines.iter().map(|l| l.total).sum()
+    }
+}
+
+/// A quarter of a penny: less a head than this is neither for nor against.
+pub const FARTHING: f64 = 1.0 / 960.0;
+
+/// Who put the answer in force.
+#[derive(Clone, Debug, PartialEq)]
+pub enum By {
+    /// it has stood since the game began
+    Start,
+    /// the book of acts, meeting a condition: the condition in a sentence, with its numbers
+    Book(String),
+    /// an edit
+    Edit,
+}
+
+/// One law as it stands.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Law {
+    /// the rule's name an edit sets (`rent_by_head`, `state.school_years`)
+    pub name: String,
+    /// the answer in force, as a label ("50%", "6 years", "None")
+    pub now: String,
+    /// the chip's value in force: the rule's own (-1 where the book decides)
+    pub value: f64,
+    /// the year the answer in force took force, and who put it there
+    pub since: i64,
+    pub by: By,
+    /// an answer set by an edit that takes force on 1 January of a year to come:
+    /// the answer as a label, and the year
+    pub pending: Option<(String, i64)>,
+    /// for each of the law's answers (`rulebook::FIGURES`, in order) its value and,
+    /// for one not in force, its sheet (none before a year has closed)
+    pub answers: Vec<(f64, Option<Sheet>)>,
+}
+
+/// Every law, in the order of `rulebook::LAWS`. Empty while the state's purse is off.
+pub fn laws(sim: &Sim, orders: &[Given]) -> Vec<Law> {
+    if !sim.params.state.enabled {
+        return Vec::new();
+    }
+    let books = Books::read(sim);
+    LAWS.iter().map(|&(name, _)| law(sim, orders, books.as_ref(), name)).collect()
+}
+
+/// The figures a sheet is reckoned from: last year's books, and the people by
+/// age as they are now.
+struct Books {
+    year: i64,
+    /// each town's people and mean monthly wage in that year, its people by age now
+    towns: Vec<(f64, f64, [f64; GROUPS])>,
+    /// the land's rent paid in the year: farms, pits, sites and town houses
+    rent: f64,
+    people: [f64; 2],
+    /// the university: what a student cost the treasury, and the students
+    per_student: f64,
+    students: f64,
+}
+
+impl Books {
+    fn read(sim: &Sim) -> Option<Books> {
+        let (st, P) = (&sim.st, &sim.params);
+        let iy = crate::accounts::island_year(st)?;
+        let k = st.acct.hist.n.checked_sub(1)?;
+        let rec = st.acct.year(k)?;
+        let kt = crate::accounts::KT;
+        let col = |name: &str| crate::accounts::TOWN_FIELDS.iter().position(|f| *f == name);
+        let (cp, cw) = (col("pop")?, col("wage")?);
+        let T = rec.towns.len() / kt;
+        let mut towns = Vec::new();
+        for t in 0..T.min(st.T_max) {
+            let (pop, wage) = (rec.towns[t * kt + cp] as f64, rec.towns[t * kt + cw] as f64);
+            if !(pop > 0.0) || !st.town_active[t] {
+                continue;
+            }
+            let Some(row) = st.ages.row(t) else { continue };
+            towns.push((pop, wage.max(0.0), row));
+        }
+        let all: f64 = towns.iter().map(|x| x.0).sum();
+        let owners = P.lord_share * all;
+        let rent = iy.rent_farm + iy.rent_pits + iy.rent_sites + iy.rent_town;
+        // the university's last year: what the treasury paid a student
+        let uy = st.purse.uni.years.last();
+        let wage_mean = if all > 0.0 { towns.iter().map(|x| x.0 * x.1).sum::<f64>() / all } else { 0.0 };
+        let (per_student, students) = match uy {
+            Some(u) if u.students > 0.0 => ((u.staff_pay + u.rooms_paid) / u.students, u.students),
+            _ => (P.state.university_hands * 12.0 * wage_mean, 0.0),
+        };
+        Some(Books { year: iy.year, towns, rent, people: [all - owners, owners], per_student, students })
+    }
+
+    fn sheet(&self) -> Sheet {
+        Sheet { year: self.year, lines: Vec::new(), given_up: 0.0, given_up_what: "", people: self.people, idle: None }
+    }
+
+    /// The wage-weighted sum over the towns of `f(row)` a month, for a year.
+    fn year_of(&self, f: impl Fn(&[f64; GROUPS]) -> f64) -> f64 {
+        self.towns.iter().map(|(_, w, row)| 12.0 * w * f(row)).sum()
+    }
+}
+
+/// A programme of the state's moved by `cost` a year: the rate on pay takes it
+/// from the workers, the treasury passes it on, and `to` is what it buys, paid to
+/// workers (teachers, pensioners, the university's staff).
+fn programme(s: &mut Sheet, cost: f64, to: &'static str) {
+    if cost == 0.0 {
+        return;
+    }
+    s.lines.push(Line { who: Who::Workers, what: "Rate on pay", total: -cost });
+    s.lines.push(Line { who: Who::Treasury, what: "Rate on pay", total: cost });
+    s.lines.push(Line { who: Who::Treasury, what: to, total: -cost });
+    s.lines.push(Line { who: Who::Workers, what: to, total: cost });
+}
+
+/// The share of age `a` at school under `years` of it from five.
+fn at_school(years: f64, a: usize) -> f64 {
+    (years - (a as f64 - purse::SCHOOL_FROM)).clamp(0.0, 1.0)
+}
+
+/// The book's laws now: years of school, and the pension's age and share.
+fn book_now(st: &State) -> (f64, (f64, f64)) {
+    let p = &st.purse;
+    let years = if p.schools_step > 0 { book::SCHOOL_STEPS[p.schools_step - 1] } else { 0.0 };
+    let pension = match p.pension_step {
+        0 => (0.0, 0.0),
+        1 => book::PENSION_FIRST,
+        _ => book::PENSION_LATER,
+    };
+    (years, pension)
+}
+
+/// A chip's value as the law it would make: below nothing, the book's.
+fn as_law(v: f64, book: f64) -> f64 {
+    if v < 0.0 { book } else { v }
+}
+
+fn school_sheet(b: &Books, P: &Params, now: f64, alt: f64) -> Sheet {
+    let mut s = b.sheet();
+    let hands = P.state.school_hands;
+    let cost = b.year_of(|r| (purse::pupils(r, alt) - purse::pupils(r, now)) * hands);
+    programme(&mut s, cost, "Teachers' pay");
+    // children and the young at school earn nothing: ten to nineteen, at their ages' rates
+    s.given_up = b.year_of(|r| (10..20).map(|a| (at_school(alt, a) - at_school(now, a)) * r[a / 5] / 5.0 * P.who_works.rate(a / 5)).sum());
+    s.given_up_what = "Children's wages";
+    s
+}
+
+/// What a pension costs a year, and the wages it takes out of work.
+fn pension_cost(b: &Books, P: &Params, age: f64, share: f64) -> (f64, f64) {
+    if !(share > 0.0) {
+        return (0.0, 0.0);
+    }
+    let age = if age > 0.0 { age } else { book::PENSION_FIRST.0 };
+    let paid = b.year_of(|r| purse::over(r, age) * share);
+    let left = P.who_works.pensioned_rate();
+    let work = b.year_of(|r| (0..GROUPS).map(|g| r[g] * purse::above(g, age) * (P.who_works.rate(g) - left).max(0.0)).sum());
+    (paid, work)
+}
+
+fn pension_sheet(b: &Books, P: &Params, now: (f64, f64), alt: (f64, f64)) -> Sheet {
+    let mut s = b.sheet();
+    let (c0, w0) = pension_cost(b, P, now.0, now.1);
+    let (c1, w1) = pension_cost(b, P, alt.0, alt.1);
+    if !(now.1 > 0.0) && !(alt.1 > 0.0) {
+        s.idle = Some("No pension is paid. An age sets nothing until a pension is.");
+    }
+    programme(&mut s, c1 - c0, "Pensions");
+    s.given_up = w1 - w0;
+    s.given_up_what = "Wages of the old";
+    s
+}
+
+fn university_sheet(b: &Books, st: &State, P: &Params, now: f64, alt: f64) -> Sheet {
+    let mut s = b.sheet();
+    if !st.purse.uni.unis.iter().any(|u| u.open() && st.town_active.get(u.town).copied().unwrap_or(false)) {
+        s.idle = Some("No university is open. A share of places sets nothing until one is founded.");
+        return s;
+    }
+    // students as last year's, at the other share; or a cohort of eighteen-year-olds for each year taught
+    let years = P.state.university_years.round().max(1.0);
+    let cohort: f64 = b.towns.iter().map(|(_, _, r)| r[3] / 5.0).sum();
+    let at = |share: f64| if now > 0.0 && b.students > 0.0 { b.students * share / now } else { share * cohort * years };
+    let more = at(alt) - at(now);
+    programme(&mut s, more * b.per_student, "University");
+    let wage = b.year_of(|r| r[3] / 5.0) / cohort.max(1e-9);
+    s.given_up = more * wage * P.who_works.rate(3);
+    s.given_up_what = "Students' wages";
+    s
+}
+
+fn rent_sheet(b: &Books, now: f64, alt: f64) -> Sheet {
+    let mut s = b.sheet();
+    let moved = (alt - now) * b.rent;
+    if moved != 0.0 {
+        s.lines.push(Line { who: Who::Owners, what: "Land rent", total: -moved });
+        s.lines.push(Line { who: Who::Workers, what: "Rent dividend", total: moved });
+    }
+    s
+}
+
+/// The edits that set one of `names`, each with the calendar year it was given in, in order.
+fn edits_of<'a>(orders: &'a [Given], names: &'a [&'a str]) -> impl DoubleEndedIterator<Item = (i64, &'a serde_json::Value)> + 'a {
+    orders.iter().filter_map(move |g| match g.order.edit() {
+        crate::edits::Edit::Rule { name, value } if names.contains(&name.as_str()) => Some((g.year + 1, value)),
+        _ => None,
+    })
+}
+
+/// The share of the people in towns, and spending a head in baskets, as the year `year` closed.
+fn towns_and_baskets(sim: &Sim, year: i64) -> Option<(f64, f64)> {
+    let rec = &sim.rec;
+    let T = sim.st.T_max;
+    let k = usize::try_from(year - sim.content.start_year).ok()?;
+    let at = |v: &Vec<f32>, t: usize| v.get(k * T + t).copied().unwrap_or(0.0) as f64;
+    let (mut pop, mut urban, mut y) = (0.0, 0.0, 0.0);
+    for t in 0..T {
+        let p = at(&rec.town_pop, t);
+        pop += p;
+        urban += at(&rec.town_urban, t);
+        y += p * at(&rec.town_y, t);
+    }
+    (pop > 0.0).then(|| (urban / pop, y / pop))
+}
+
+/// The book's last act on `what` ("schools" or "pension"), with the condition it met.
+fn book_act(sim: &Sim, what: &str) -> Option<(i64, String)> {
+    let acts = &sim.st.purse.acts;
+    let (i, act) = acts.iter().enumerate().filter(|(_, a)| a.what == what).last()?;
+    let nth = acts[..i].iter().filter(|a| a.what == what).count();
+    let y = act.year;
+    let pct = |x: f64| format!("{:.0}%", 100.0 * x);
+    let why = match (what, nth) {
+        ("schools", 0) => match towns_and_baskets(sim, y) {
+            Some((towns, _)) => format!("Towns held {} of the people in {y}, past the book's {}.", pct(towns), pct(book::SCHOOLS_TOWNS)),
+            None => format!("Towns held more than {} of the people in {y}.", pct(book::SCHOOLS_TOWNS)),
+        },
+        ("schools", _) => format!("A generation, {} years, had passed since the last schools act in {y}.", book::GENERATION),
+        (_, 0) => {
+            let old = sim.st.ages.years.iter().find(|a| a.year == y).map(|a| a.over64);
+            match old {
+                Some(o) => format!("People over 64 were {:.1}% of all in {y}, past the book's {:.1}%.", 100.0 * o, 100.0 * book::PENSION_OLD),
+                None => format!("People over 64 passed {:.1}% of all in {y}.", 100.0 * book::PENSION_OLD),
+            }
+        }
+        _ => match towns_and_baskets(sim, y) {
+            Some((_, baskets)) => format!("Spending reached {baskets:.1} baskets per head in {y}, past the book's {}.", book::PENSION_RICH),
+            None => format!("Spending passed {} baskets per head in {y}.", book::PENSION_RICH),
+        },
+    };
+    // an act met as a year closes takes force on 1 January after it
+    Some((y + 1, why))
+}
+
+/// A share as a label: "None", "All" or "25%".
+fn share_word(x: f64) -> String {
+    if x <= 0.0 {
+        "None".to_string()
+    } else if x >= 1.0 {
+        "All".to_string()
+    } else {
+        format!("{}%", (1000.0 * x).round() / 10.0)
+    }
+}
+
+fn law(sim: &Sim, orders: &[Given], books: Option<&Books>, name: &str) -> Law {
+    let (st, P) = (&sim.st, &sim.params);
+    let p = &st.purse;
+    let sp = &P.state;
+    let start = sim.content.start_year;
+    let table = FIGURES.iter().find(|f| f.0 == name).map_or(&[][..], |f| f.1);
+    let (book_years, book_pension) = book_now(st);
+    // the chip in force, the answer in force as a label, and the year and who of it
+    let (value, now) = match name {
+        "rent_by_head" => (P.rent_part(), share_word(P.rent_part())),
+        "state.school_years" => (sp.school_years, if p.school_law > 0.0 { format!("{} years", p.school_law) } else { "None".to_string() }),
+        "state.pension_age" => (sp.pension_age, if p.pension_share > 0.0 { format!("{}", p.pension_age) } else { "None".to_string() }),
+        "state.pension_share" => (sp.pension_share, share_word(p.pension_share)),
+        _ => (sp.university_share, share_word(p.uni.share)),
+    };
+    // the year each edit takes force: the rent's in the month it is given, the state's on
+    // 1 January after, as the year closes; one still to come is pending
+    let rent_names = ["rent_by_head", "rent_regime"];
+    let names: &[&str] = if name == "rent_by_head" { &rent_names } else { std::slice::from_ref(&name) };
+    let lag = if name == "rent_by_head" { 0 } else { 1 };
+    let edited = edits_of(orders, names).map(|(y, _)| y + lag).filter(|&y| y <= sim.year).next_back();
+    let pending = edits_of(orders, names).next_back().filter(|(y, _)| y + lag > sim.year).map(|(y, v)| {
+        let word = table.iter().find(|f| v.as_f64() == Some(f.1)).map_or_else(|| crate::rulebook::display_value(name, v), |f| if f.0 == "The book" { "Automatic".to_string() } else { f.0.to_string() });
+        (word, y + lag)
+    });
+    // the chip in force until a pending edit takes force: the edit before it, or the game's
+    // own, the book's (below nothing)
+    let held = match &pending {
+        Some(_) => edits_of(orders, names).rev().nth(1).and_then(|(_, v)| v.as_f64()).unwrap_or(-1.0),
+        None => value,
+    };
+    let booked = match name {
+        _ if held >= 0.0 => None,
+        "state.school_years" => book_act(sim, "schools"),
+        "state.pension_age" | "state.pension_share" => book_act(sim, "pension"),
+        "state.university_share" => p.uni.unis.iter().filter(|u| !u.by_hand).map(|u| u.founded + 1).min().map(|y| {
+            let at = sim.year.max(y);
+            (y, format!("The book follows history's share of each age group at university: {} in {at}.", share_word(crate::university::book_share(at))))
+        }),
+        _ => None,
+    };
+    let (since, by) = match (edited, booked) {
+        (Some(e), Some((b, why))) if b > e => (b, By::Book(why)),
+        (Some(e), _) => (e, By::Edit),
+        (None, Some((b, why))) => (b, By::Book(why)),
+        (None, None) => (start, By::Start),
+    };
+    // each answer's sheet, against the law in force
+    let answers = table
+        .iter()
+        .map(|&(_, v)| {
+            let sheet = books.filter(|_| v != value).map(|b| match name {
+                "rent_by_head" => rent_sheet(b, P.rent_part(), v),
+                "state.school_years" => school_sheet(b, P, p.school_law, as_law(v, book_years)),
+                "state.pension_age" => pension_sheet(b, P, (p.pension_age, p.pension_share), (as_law(v, book_pension.0), p.pension_share)),
+                "state.pension_share" => {
+                    // a pension by hand with no age from the book is paid from the book's first age
+                    let share = as_law(v, book_pension.1);
+                    let age = if p.pension_age > 0.0 { p.pension_age } else if sp.pension_age >= 0.0 { sp.pension_age } else { book_pension.0 };
+                    pension_sheet(b, P, (p.pension_age, p.pension_share), (age, share))
+                }
+                _ => university_sheet(b, st, P, p.uni.share, as_law(v, crate::university::book_share(sim.year))),
+            });
+            (v, sheet)
+        })
+        .collect();
+    Law { name: name.to_string(), now, value, since, by, pending, answers }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn books() -> Books {
+        let mut row = [0.0; GROUPS];
+        row.iter_mut().enumerate().for_each(|(g, v)| *v = 100.0 - 5.0 * g as f64);
+        Books { year: 1900, towns: vec![(1000.0, 2.0, row), (500.0, 3.0, row)], rent: 4800.0, people: [1485.0, 15.0], per_student: 30.0, students: 0.0 }
+    }
+
+    #[test]
+    fn the_flows_of_every_sheet_add_up_to_nothing() {
+        let b = books();
+        let P = crate::params::default_params();
+        for s in [rent_sheet(&b, 0.0, 0.5), rent_sheet(&b, 1.0, 0.25), school_sheet(&b, &P, 0.0, 9.0), school_sheet(&b, &P, 11.0, 6.0), pension_sheet(&b, &P, (0.0, 0.0), (65.0, 0.25)), pension_sheet(&b, &P, (70.0, 0.2), (60.0, 0.2))] {
+            assert!(s.sum().abs() < 1e-9 * s.lines.iter().map(|l| l.total.abs()).sum::<f64>().max(1.0), "{s:?}");
+        }
+    }
+
+    #[test]
+    fn all_the_rent_by_head_takes_the_years_rent_from_the_owners() {
+        let b = books();
+        let s = rent_sheet(&b, 0.0, 1.0);
+        assert_eq!(s.net(Who::Owners), -b.rent);
+        assert_eq!(s.net(Who::Workers), b.rent);
+        assert_eq!((s.stand(Who::Owners), s.stand(Who::Workers)), (-1, 1));
+    }
+
+    #[test]
+    fn a_longer_school_shows_the_rate_on_pay_and_the_childrens_wages() {
+        let b = books();
+        let P = crate::params::default_params();
+        let s = school_sheet(&b, &P, 6.0, 9.0);
+        let rate: f64 = s.lines.iter().filter(|l| l.who == Who::Workers && l.what == "Rate on pay").map(|l| l.total).sum();
+        // three more years of pupils, at a tenth of a hand a pupil, at each town's wage
+        let pupils = |r: &[f64; GROUPS]| purse::pupils(r, 9.0) - purse::pupils(r, 6.0);
+        let want: f64 = b.towns.iter().map(|(_, w, r)| 12.0 * w * pupils(r) * P.state.school_hands).sum();
+        assert!(rate < 0.0 && (rate + want).abs() < 1e-9, "{rate} {want}");
+        // ages eleven to thirteen leave work, at a child's rate
+        let kids: f64 = b.towns.iter().map(|(_, w, r)| 12.0 * w * 3.0 * r[2] / 5.0 * P.who_works.rate(2)).sum();
+        assert!(s.given_up > 0.0 && (s.given_up - kids).abs() < 1e-9, "{} {kids}", s.given_up);
+        // the owners pay nothing toward it: the rate is on pay
+        assert_eq!(s.net(Who::Owners), 0.0);
+        assert_eq!(s.stand(Who::Workers), -1);
+    }
+}

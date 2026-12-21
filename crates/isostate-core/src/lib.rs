@@ -69,6 +69,7 @@ pub mod island_ideas;
 pub mod joint;
 pub mod wants;
 pub mod ladder;
+pub mod laws;
 pub mod making;
 pub mod land;
 pub mod landfall;
