@@ -1210,8 +1210,8 @@ fn a_delivered_quote_prices_the_good_without_suppressing_its_domestic_method() {
 
 #[test]
 fn every_arm_writes_a_world_and_today_s_prices_are_today_s() {
-    for arm in [Arm { methods: true, land: false, prices: Prices::Compiled, ..Arm::default() }, Arm { methods: false, land: true, prices: Prices::Compiled },
-        Arm { methods: true, land: true, prices: Prices::Today }] {
+    for arm in [Arm { methods: true, land: false, prices: Prices::Compiled, ..Arm::default() }, Arm { methods: false, land: true, prices: Prices::Compiled, sizes: None },
+        Arm { methods: true, land: true, prices: Prices::Today, sizes: None }] {
         let w = world(&arm);
         assert_eq!(w.files.len(), 4);
         let content = &w.files.iter().find(|f| f.0 == "content.toml").unwrap().1;
