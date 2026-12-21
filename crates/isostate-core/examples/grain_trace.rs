@@ -243,7 +243,7 @@ fn main() {
                     let a = C.sector_alpha[s];
                     let cost = (hands * st.wage[t] + machine).max(1e-6);
                     let npr = rev - bill.cost;
-                    let bid = a * ((1.0 - a) / cost).powf((1.0 - a) / a) * (C.sector_A[s] * mult * npr.max(0.0)).powf(1.0 / a);
+                    let bid = a * isostate_globe::m::powf((1.0 - a) / cost, (1.0 - a) / a) * isostate_globe::m::powf(C.sector_A[s] * mult * npr.max(0.0), 1.0 / a);
                     // over the town's squares that hold farm or pasture: the field, the carriage a unit over its revenue,
                     // the far cost, and the bid the year set, each a mean weighted by the two uses' share of the square
                     let fields = isostate_core::land::sector_fields(st, &C);
