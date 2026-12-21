@@ -14,6 +14,17 @@ Code: `crates/isostate-core/src/line.rs`, called from `econ::month_ledger` after
 6. **A plan reads the price it leaves** (`Line::left`). A plan of a works is read at the price the town's line would stand at with it there, and the plans taken before it this month on order (`Line::order`). Its return passes the rate and its plant's wear. A new works is built to the load that earns most over its run, its plant and its ground (`Line::size`), as far as its cell holds and its town's purses reach, never under its trade's least size. The review grows a works by a step only where the step returns more than the rate at the price it leaves.
 7. **The answer put back in holds** (`Line::held`, `tests/line.rs`): every load a town took cost it no more than its price, every way with some left costs no less than the price of any town it reaches, and the line found again from its own prices finds them within a ten-thousandth.
 
+### The month as one sweep (a trial, 21 December 2026; off unless `ISOSTATE_LINE_SWEEP` is set)
+
+Code: `crates/isostate-core/src/line/sweep.rs`, called from `line::find` in the place of the passes. Nothing is found twice in a month:
+
+1. **Costs are known when the month opens.** Every way's cost reads what its maker reckons it pays for each made good, not the month's price: the reckoning moves a third of the way (`BASIS`, picked by hand) from what it stood at to each month's price, kept in the save as `State::price_anchor`. The goods the land gives are reckoned at their price, the hours at this month's wage, a month at home at the price the last month left.
+2. **The households choose once,** at the prices the last month left.
+3. **Each good is found once,** the goods the households buy first, then what their makers take, back to the raw. When a good's line is found its makers' runs are known, and what they take of each input is summed before that input's own line is found. Where the order turns back on itself (a ring: coke burnt in making charcoal burnt in making coke), the maker found later is taken to ask what the hands it had last month work up.
+4. **A month at home's price moves once,** `HOME_STEP` (0.15, picked by hand) of the step in logs toward where the hours asked of the town meet the hours it has; the month cuts each good's making alike where they do not meet (`take_hands`).
+
+What it keeps of the answer put back in: every load a town took cost it no more than its price and every way with some left costs no less, at the month's own costs (`tests/line.rs`, `a_month_of_the_sweep_holds_at_its_own_costs`); a game saved and opened plays on as the same game. What it gives up on purpose: the line found again from its own prices is the next month's line, so prices follow costs down a chain a stage a month.
+
 Gone with it on the same day: the works' glut brake and its crumb, the operating rate's margin and band, the year's room and its shares, the hurdle's tripling, the port's doubling, the plans' path and its speed, `expect_rate` for works. The rate is given at 10% a year (`hurdle`, [given.md](../designs/given.md)).
 
 ## The land's goods: merchants who mark prices with the stock they hold

@@ -6,8 +6,11 @@
 //! at once. The sweep does not look for that month. It plays the month in the
 //! order things happen, once:
 //!
-//! 1. every way's cost is reckoned from the prices the last month left and
-//!    this month's wage, and nothing found this month changes a cost this month;
+//! 1. every way's cost is reckoned when the month opens: its made goods at what
+//!    its maker reckons it pays (`BASIS`: a third of the way from what it
+//!    reckoned to each month's price, kept in `State::price_anchor`), the land's
+//!    goods at their price, its hours at this month's wage; nothing found this
+//!    month changes a cost this month;
 //! 2. the households choose once, at those prices;
 //! 3. each good is found once, the goods the households buy first and then
 //!    what their makers take, back to the raw: when a good's line is found its
@@ -15,9 +18,9 @@
 //!    an input's own line is found. Where the goods' order turns back on itself
 //!    (a ring: coke burnt to make charcoal burnt to make coke), the maker found
 //!    later asks what its hands of last month worked up;
-//! 4. a month at home's price moves once, half the step toward where the hours
-//!    asked of a town meet the hours it has; the month cuts the making alike
-//!    where they do not meet (`take_hands`).
+//! 4. a month at home's price moves once, `HOME_STEP` of the step toward where
+//!    the hours asked of a town meet the hours it has; the month cuts the making
+//!    alike where they do not meet (`take_hands`).
 //!
 //! Prices so follow costs down a chain a stage a month, and what the month
 //! leaves the next month's costs read.
@@ -62,17 +65,15 @@ pub fn basis_share() -> f64 {
     *X.get_or_init(|| std::env::var("ISOSTATE_SWEEP_BASIS").ok().and_then(|v| v.trim().parse().ok()).filter(|&x: &f64| x > 0.0 && x <= 1.0).unwrap_or(BASIS))
 }
 
-/// FOR THE TRIAL: `ISOSTATE_SWEEP_STEP` in the place of `HOME_STEP`, and
-/// `ISOSTATE_SWEEP_POOL=1` for the hours at home handed out as the sweep goes
-/// (tried and worse: 10 to 12 hungry months a year on planet 2's half start
-/// from 1800, the hours going to the goods found first).
-fn trial() -> (f64, bool) {
-    static X: std::sync::OnceLock<(f64, bool)> = std::sync::OnceLock::new();
-    *X.get_or_init(|| {
-        let step = std::env::var("ISOSTATE_SWEEP_STEP").ok().and_then(|v| v.trim().parse().ok()).filter(|&x: &f64| x > 0.0 && x <= 1.0).unwrap_or(HOME_STEP);
-        let pool = std::env::var("ISOSTATE_SWEEP_POOL").is_ok_and(|v| !v.is_empty() && v != "0");
-        (step, pool)
-    })
+/// `HOME_STEP`, or for a trial `ISOSTATE_SWEEP_STEP` in its place. (Tried and
+/// taken out, 21 December 2026: the hours at home handed out as the sweep goes,
+/// each good's hand capped by the hours left, a month at home's price moved
+/// toward the least the last hour would have fetched. Planet 2's half start from
+/// 1800 had 10 and 12 hungry months a year, the hours going to the goods found
+/// first.)
+fn home_step() -> f64 {
+    static X: std::sync::OnceLock<f64> = std::sync::OnceLock::new();
+    *X.get_or_init(|| std::env::var("ISOSTATE_SWEEP_STEP").ok().and_then(|v| v.trim().parse().ok()).filter(|&x: &f64| x > 0.0 && x <= 1.0).unwrap_or(HOME_STEP))
 }
 
 /// What `find` has laid out before its search, for the sweep to read.
@@ -174,11 +175,7 @@ pub(super) fn sweep(st: &State, C: &Content, P: &Params, hh: &Households, L: &La
     let mut made_in = vec![0.0; T * G];
     let mut home_asked = vec![0.0; T];
     let mut kept: Vec<Option<(Solved, Vec<Way>)>> = (0..L.order.len()).map(|_| None).collect();
-    let (step, pool) = trial();
-    // (the pool: the hours each town has left as the sweep hands them out, and the
-    // least an hour would have fetched where a good wanted more of them than were left)
-    let mut hours_left: Vec<f64> = L.home.to_vec();
-    let mut short_worth = vec![f64::INFINITY; T];
+    let step = home_step();
     // 3. each good once, the households' first and back to the raw
     for (j, &g) in L.order.iter().enumerate().rev() {
         let mut ways: Vec<Way> = Vec::new();
@@ -193,7 +190,6 @@ pub(super) fn sweep(st: &State, C: &Content, P: &Params, hh: &Households, L: &La
             lists[t].push(ways.len());
             ways.push(Way { from: From::Works(run.f), town: t, cost: unit, cap: run.cap });
         }
-        let mut hand_unit = vec![f64::NAN; T];
         if L.hand_ok[g] {
             let h = hand_of(C, g).unwrap();
             for &t in L.active {
@@ -224,15 +220,9 @@ pub(super) fn sweep(st: &State, C: &Content, P: &Params, hh: &Households, L: &La
                     cost += h.heat * heat_unit(st, C, P, t, None, p, priced);
                 }
                 let unit = cost / (1.0 - L.spread);
-                if pool {
-                    cap = cap.min(hours_left[t].max(0.0) / h.labor.max(1e-300));
-                }
-                if ok && unit.is_finite() && unit > 0.0 && cap > 0.0 {
+                if ok && unit.is_finite() && unit > 0.0 {
                     lists[t].push(ways.len());
                     ways.push(Way { from: From::Hand, town: t, cost: unit, cap });
-                }
-                if pool && ok && unit.is_finite() && unit > 0.0 {
-                    hand_unit[t] = unit;
                 }
             }
         }
@@ -288,23 +278,6 @@ pub(super) fn sweep(st: &State, C: &Content, P: &Params, hh: &Households, L: &La
                 }
             }
         }
-        if pool && L.hand_ok[g] {
-            let h = hand_of(C, g).unwrap();
-            for &t in L.active {
-                let (c, x) = (hand_unit[t], solved.price[t]);
-                // a good whose hand would have made more at its price than the hours left allowed
-                let full = ways.iter().enumerate().any(|(w, o)| o.from == From::Hand && o.town == t && solved.gives[w] >= o.cap * (1.0 - 1e-9));
-                let none = !ways.iter().any(|o| o.from == From::Hand && o.town == t);
-                if c.is_finite() && x.is_finite() && x > c && (full || (none && !(hours_left[t] > 0.0))) && h.labor > 0.0 {
-                    short_worth[t] = short_worth[t].min(omega_was[t] + (x - c) * (1.0 - L.spread) / h.labor);
-                }
-                for (w, o) in ways.iter().enumerate() {
-                    if o.from == From::Hand && o.town == t {
-                        hours_left[t] -= solved.gives[w] * h.labor;
-                    }
-                }
-            }
-        }
         kept[j] = Some((solved, ways));
     }
     // 4. a month at home's price moves once
@@ -315,11 +288,6 @@ pub(super) fn sweep(st: &State, C: &Content, P: &Params, hh: &Households, L: &La
         }
         let (x, floor, top) = (m::ln(omega[t]), m::ln(L.home_floor[t]), L.om_top[t]);
         let r = home_asked[t] / L.home[t];
-        if pool && short_worth[t].is_finite() && short_worth[t] > omega[t] {
-            // the hours ran out: toward the least the last hour would have fetched
-            omega[t] = m::exp((x + step * (m::ln(short_worth[t]) - x)).clamp(floor, top));
-            continue;
-        }
         let over = r > 1.0 + HOME_HELD;
         let under = r < 1.0 - HOME_HELD && x > floor + 1e-12;
         if !(over || under) {
