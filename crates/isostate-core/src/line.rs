@@ -33,20 +33,21 @@
 //! where the households want no more than is left below it; nothing comes of
 //! that way this month, and the market's fill shares out what there is.
 //!
-//! A works and a hand ask for the goods their making takes as the line asks
-//! them to make: a works whose inputs are dear costs more a run, is needed
-//! less, and asks for less of them, all inside the month's passes. So what is
-//! asked of every good answers its price down to the households, who choose
-//! by price.
+//! The month is played once, in the order things happen (`sweep`): every
+//! way is costed when the month opens, from what its maker reckons it pays;
+//! the households choose once; each good is found once, the goods the
+//! households buy first and then what their makers take, back to the raw, so
+//! that a maker's asks for its inputs are known before an input's line is
+//! found. Nothing is found twice: what a month's prices do to costs the next
+//! month reads, and prices follow costs down a chain a stage a month, with
+//! the merchants' shelves between.
 //!
-//! The costs read the prices the line sets, so the line is found again until
-//! nothing moves (`PASSES`, `SETTLED`): the answer put back in gives the same
-//! answer (`tests/line.rs`). What it found is the month's: the works run at
-//! the share asked of them (`Line::run`), the hands make what is asked of
-//! them (`Line::hand`), and the merchants send what the line carried between
-//! towns (`Line::flows`). A plan reads the price it would leave on the same
-//! line (`Line::left`). The line itself is kept in no save; the next month's
-//! starts from what it leaves (`Was`), which is kept.
+//! What it found is the month's: the works run at the share asked of them
+//! (`Line::run`), the hands make what is asked of them (`Line::hand`), and
+//! the merchants send what the line carried between towns (`Line::flows`). A
+//! plan reads the price it would leave on the year's line (`Line::left`). The
+//! line itself is kept in no save; the next month's starts from what it
+//! leaves (`Was`), which is kept.
 //!
 //! The goods the land gives keep their own rule until the land's season
 //! (supply.md, piece 4): their prices move at the month's end, as before.
@@ -64,59 +65,47 @@ use crate::wants::{Chose, Need};
 
 pub mod sweep;
 
-/// The most times the line is found again in a month before it is taken as it
-/// stands; a search's bound, not a rule. A pass finds again only the goods
-/// whose inputs, substitutes or buyers' choice moved since they were found.
-/// Each month starts from last month's line (`Was`), so a few passes carry it
-/// to the month's; what they leave unsettled the merchants' shelves hold
-/// until the next month's passes go on from it, as real prices moved over
-/// months with stocks between.
-pub const PASSES: usize = 30;
-
-/// FOR ROUND FIVE'S TRIALS, to go before it lands: `ISOSTATE_LINE_PASSES` in
-/// the environment in the place of `PASSES`.
-fn passes_most() -> usize {
-    static N: std::sync::OnceLock<usize> = std::sync::OnceLock::new();
-    *N.get_or_init(|| std::env::var("ISOSTATE_LINE_PASSES").ok().and_then(|v| v.trim().parse().ok()).filter(|&n| n > 0).unwrap_or(PASSES))
-}
-
 /// What a month's line leaves the next (kept in a save, so that a game opened
 /// plays the month it would have played): a month at home's price in each
-/// town, the goods the works and the hands at home took for their making as
-/// the line asked them, and what the month's other buyers asked, which reads
-/// no price of the line's (the land's machines, the orders for plant, the
-/// railways and canals, the lorries).
+/// town; what the month's other buyers asked, which reads no price of the
+/// line's (the land's machines, the orders for plant, the railways and
+/// canals, the lorries); the year's line, which a plan and the yearly review
+/// read (`Line::cost_year` and the three beside it); and what each town's
+/// works expect to get of each good of the land's (`land_share`).
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Was {
     /// (T)
     pub home_price: Vec<f64>,
     /// (T * G)
-    pub inputs: Vec<f64>,
-    /// (T * G)
     pub fixed: Vec<f64>,
+    /// (F)
+    pub cost_year: Vec<f64>,
+    /// (T * G)
+    pub hand_year: Vec<f64>,
+    /// (T * G)
+    pub fixed_year: Vec<f64>,
+    /// (T * G)
+    pub sent_year: Vec<f64>,
+    /// (T * G)
+    pub land_expect: Vec<f64>,
 }
 
-/// The line has settled when no price moved by more than this, in logs, and
-/// no town's households' choice moved by more than this, since the goods that
-/// read them were found: the search's tolerance. (A floor two goods serve at
-/// a hair's difference in price flips from one to the other, and the two can
-/// swing by a few parts in ten million for ever; a millionth sits above it.
-/// A ten-thousandth was tried in round three to find fewer goods again: on
-/// planet 2's half start the output a head of 1750 read 32 against 2.3.)
-pub const SETTLED: f64 = 1e-6;
-
 /// The hours at home asked of a town are its own when they are within this
-/// share of the hours it has: the search's tolerance for a home hour's price,
-/// which no price moves by a millionth (a hand's way that a works undercuts
-/// at a hair's price leaves no price at which just the hours are asked).
+/// share of the hours it has: within it a month at home's price stands where
+/// it is.
 pub const HOME_HELD: f64 = 1e-3;
 
-/// The most the search raises a month at home's price over its floor. Buyers
-/// who read the price ask for less long before it; only asks fixed for the
-/// month (plant on order, the land's machines) can hold it there, and then
-/// the month cuts each good's making alike to the hours the town has
-/// (`take_hands`). A search's bound, not a rule.
+/// The most a month at home's price stands over its floor. Buyers who read
+/// the price ask for less long before it; only asks fixed for the month
+/// (plant on order, the land's machines) can hold it there, and then the
+/// month cuts each good's making alike to the hours the town has
+/// (`take_hands`). A bound, not a rule.
 pub const HOME_REACH: f64 = 1e3;
+
+/// A year in months: the year's line moves a twelfth of the way to each
+/// month's (`find`), so that what a plan and the yearly review read is the
+/// last twelve months' and not the last one's.
+const YEAR: f64 = 12.0;
 
 // ---------------------------------------------------------------- the hand's ways
 
@@ -368,98 +357,19 @@ fn run_of(st: &State, C: &Content, P: &Params, made: &[bool], f: usize, K: f64) 
     Some(Run { f, town: t, cell, good: g, yld, cap, had, fill, inputs, heat, hours, cart: if cart.is_finite() { cart } else { 0.0 } })
 }
 
-/// FOR ROUND FIVE'S TRIALS: `ISOSTATE_HELD_PRICES=1` has a town's merchants
-/// post the price of each made good once a year, in the good's month there
-/// (`posting_month`), at the year's mean of what the line found it to cost
-/// (`Line::price_year`), and hold it till the next. Buyers and makers read the
-/// posted price all month: the month's line finds what the ways must give at
-/// it and what the last way needed costs, and searches for no price.
-pub fn held_prices() -> bool {
-    static ON: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
-    *ON.get_or_init(|| std::env::var("ISOSTATE_HELD_PRICES").is_ok_and(|v| v.trim() == "1"))
-}
-
-/// The month in which town `t`'s merchants post good `g`'s price: the town's
-/// own month (`by_month::town_month`) and the good's place after it, so that a
-/// twelfth of a town's list is gone through each month.
-pub fn posting_month(t: usize, g: usize) -> u8 {
-    ((crate::by_month::town_month(t) as usize + g) % 12) as u8
-}
-
-/// The first step of the makers' asking of a good from where last month left
-/// it, as a share of it, where the passes have not yet held it between a more
-/// and a less (`find`, under the bracket trial): a twentieth, doubled each
-/// pass. A step of the search's, not a rule of the game.
-const ASK_STEP: f64 = 0.05;
-
-/// FOR ROUND FIVE'S TRIALS: `ISOSTATE_CARRY=1` starts a month's search from
-/// the whole of what last month's left: the makers' asks along each good's
-/// price as its last pass had them (`Line::curves`), where the first pass
-/// asked last month's loads at any price, and a month at home's price at twice
-/// the step its search ended on (`Line::home_step`), where each month began
-/// with a whole step. The first pass of every month threw the prices of two
-/// thousand town-goods by up to twenty-five times (the trail of January to
-/// March 1800 on planet 2's half start), and the passes after it spent the
-/// month finding their way back.
-pub fn carry() -> bool {
-    static ON: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
-    *ON.get_or_init(|| std::env::var("ISOSTATE_CARRY").is_ok_and(|v| v.trim() == "1"))
-}
-
-/// FOR ROUND FIVE'S TRIALS: `ISOSTATE_POSTED=1` has a works post its price:
-/// at its yearly review it sets what it asks a unit of its good at its town's
-/// market, its year's cost (with what it asks over its run under `full_cost`),
-/// and holds it till the next review (`post_asks`). On the line it stands at
-/// its ask, and never under the month's cost of its run. Where it is off, a
-/// works stands at the month's cost.
-pub fn posted() -> bool {
-    static ON: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
-    *ON.get_or_init(|| std::env::var("ISOSTATE_POSTED").is_ok_and(|v| v.trim() == "1"))
-}
-
-/// Each works' ask at the start of a month (`Line::posted`): a works reviewed
-/// at the close of last month, or with none yet, posts its year's cost a unit
-/// (`Line::cost_year`); the others hold theirs.
-fn post_asks(st: &State) -> Vec<f64> {
-    let was = &st.line.posted;
-    (0..st.f_alive.len())
-        .map(|f| {
-            if !st.f_alive[f] {
-                return f64::NAN;
-            }
-            let old = was.get(f).copied().unwrap_or(f64::NAN);
-            let due = st.bm.f_month.get(f) == Some(&st.bm.month);
-            if old.is_finite() && !due {
-                return old;
-            }
-            match st.line.cost_year.get(f) {
-                Some(&c) if c.is_finite() && c > 0.0 => c,
-                _ => old,
-            }
-        })
-        .collect()
-}
-
-/// FOR ROUND FIVE'S TRIALS: `ISOSTATE_LAND_FILL=1` has a town's works expect
-/// of each good of the land's what the town has lately got of what it asked
-/// (`learn_land`), where the old rule read last month alone. Last month alone
-/// flips: works that got no ore stand off the line the next month, ask none,
-/// and a month in which nothing was asked reads as all of it got.
-pub fn land_fill() -> bool {
-    static ON: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
-    *ON.get_or_init(|| std::env::var("ISOSTATE_LAND_FILL").is_ok_and(|v| v.trim() == "1"))
-}
-
 /// How much of a month's news of a good of the land's a town's works take in:
 /// the weight a works' own "supplied" gives its last month (`econ.rs`, `f_fill`).
 const LAND_LEARN: f64 = 0.3;
 
 /// The share of what they ask of good `k` of the land's that town `t`'s works
-/// expect to get: what the town got last month, or under `land_fill` what it
-/// has lately got.
+/// expect to get: what the town has lately got of what it asked
+/// (`learn_land`). Last month alone flips: works that got no ore stand off the
+/// line the next month and ask none, and a month in which nothing was asked
+/// reads as all of it got (iron ore at Carstrand, planet 2's half start, 1800:
+/// forty-three works on the line and off it by turns).
 pub fn land_share(st: &State, t: usize, k: usize) -> f64 {
-    if land_fill() {
-        if let Some(&e) = st.line.land_expect.get(t * st.price.cols + k) {
+    if let Some(&e) = st.line_was.land_expect.get(t * st.price.cols + k) {
+        if e.is_finite() {
             return e.clamp(0.0, 1.0);
         }
     }
@@ -469,20 +379,17 @@ pub fn land_share(st: &State, t: usize, k: usize) -> f64 {
 /// The least of `land_share` over the goods of the land's a run of method `m`
 /// takes in town `t`: what a plan expects its plant to work at for want of them.
 pub fn land_share_of(st: &State, C: &Content, t: usize, m: usize) -> f64 {
-    if !land_fill() {
-        return 1.0;
-    }
     (0..C.G).filter(|&k| C.m_in[(m, k)] > 0.0 && !st.line.made.get(k).copied().unwrap_or(false)).map(|k| land_share(st, t, k)).fold(1.0f64, f64::min)
 }
 
 /// What each town's works expect of each good at the start of a month
-/// (`Line::land_expect`): three tenths of the way from what they expected to
+/// (`Was::land_expect`): three tenths of the way from what they expected to
 /// the share the town got last month of what it asked; a month in which
 /// nothing was asked teaches nothing, unless the good stands on the merchants'
 /// shelf, which a town takes as to be had.
 fn learn_land(st: &State) -> Vec<f64> {
     let (T, G) = (st.price.rows, st.price.cols);
-    let was = &st.line.land_expect;
+    let was = &st.line_was.land_expect;
     let crumb = crate::prices::UNIT_CRUMB;
     (0..T * G)
         .map(|i| {
@@ -503,36 +410,6 @@ fn learn_land(st: &State) -> Vec<f64> {
 /// The runs of the works standing that make a good the line prices.
 fn runs(st: &State, C: &Content, P: &Params, made: &[bool]) -> Vec<Run> {
     (0..st.F_count).filter(|&f| st.f_alive[f] && st.f_K[f] > 1e-9).filter_map(|f| run_of(st, C, P, made, f, st.shop_K(f))).collect()
-}
-
-/// FOR ROUND FIVE'S TRIALS: `ISOSTATE_FULL_COST=1` has a works ask its full
-/// cost on the line: its run and, over it, its plant at the rate and its wear
-/// and its ground's rent at full use (`over_run`).
-pub fn full_cost() -> bool {
-    static ON: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
-    *ON.get_or_init(|| std::env::var("ISOSTATE_FULL_COST").is_ok_and(|v| v.trim() == "1"))
-}
-
-/// What a works asks a unit of its good over its run's cost `unit` at the
-/// market: its plant at the rate and its wear and its ground's rent, spread
-/// over all its plant can make. `bill` is the plant a unit of capacity takes,
-/// at the year's prices. Nothing unless `full_cost`.
-fn over_run(st: &State, P: &Params, run: &Run, unit: f64, bill: f64, spread: f64) -> f64 {
-    if !full_cost() {
-        return 0.0;
-    }
-    let worth = crate::firms::plant_worth(bill, unit * run.yld * (1.0 - spread));
-    let K = if st.f_K[run.f] > 1e-9 { st.f_K[run.f] } else { st.f_order_K.get(run.f).copied().unwrap_or(0.0) };
-    let rent = if K > 1e-9 { st.f_rent[run.f] / K } else { 0.0 };
-    let over = (worth * (P.hurdle + P.depreciation) / 12.0 + rent) / run.yld / (1.0 - spread);
-    if over.is_finite() && over > 0.0 { over } else { 0.0 }
-}
-
-/// The plant a unit of works `f`'s capacity takes, at the year's prices.
-fn plant_bill(st: &State, C: &Content, f: usize) -> f64 {
-    let (t, m) = (st.f_town[f], st.method(f));
-    let prices = crate::firms::site_prices(st);
-    (0..C.G).filter(|&k| C.m_cap[(m, k)] > 0.0).map(|k| C.m_cap[(m, k)] * prices[(t, k)]).sum()
 }
 
 /// A run's cost a unit of its good at its town's market, at the prices `p`
@@ -583,26 +460,6 @@ struct Chosen {
     ch: [Chose; 2],
 }
 
-impl Chosen {
-    /// How far two choices stand apart, in logs of the worth of a shilling and
-    /// in the share of the floors bought: infinite where one was not made.
-    fn apart(a: Option<&Chosen>, b: Option<&Chosen>) -> f64 {
-        match (a, b) {
-            (None, None) => 0.0,
-            (Some(a), Some(b)) => (0..2).fold(0.0f64, |most, k| {
-                let (x, y) = (a.ch[k], b.ch[k]);
-                let lam = match (x.lam.is_finite() && x.lam > 0.0, y.lam.is_finite() && y.lam > 0.0) {
-                    (true, true) => (m::ln(x.lam) - m::ln(y.lam)).abs(),
-                    (false, false) => 0.0,
-                    _ => f64::INFINITY,
-                };
-                most.max(lam).max((x.below - y.below).abs())
-            }),
-            _ => f64::INFINITY,
-        }
-    }
-}
-
 impl Households {
     /// What a town's households buy of good `g` at `x`, every other good at
     /// `row`, the worth of a shilling held at what they chose at `row`.
@@ -640,9 +497,9 @@ impl Households {
 
 /// What a town's buyers ask of one good at a price: the asks that do not read
 /// the price (`fixed`: the land's, the orders for plant and the ways' as they
-/// asked last month, and the works' and the hands' as the line's last pass
-/// asked them to make) and the households' along their choice, less what the
-/// merchants' shelf holds past a month of it, as far as it keeps (`keep`).
+/// asked last month, and the works' and the hands' for what the month's line
+/// has asked them to make) and the households' along their choice, less what
+/// the merchants' shelf holds past a month of it, as far as it keeps (`keep`).
 #[derive(Clone, Copy, Debug)]
 struct Ask {
     fixed: f64,
@@ -655,77 +512,6 @@ impl Ask {
     /// buyers will want, less the stock that will be left of this month's.
     fn need(&self, d: f64) -> f64 {
         (d - (self.stock - d).max(0.0) * self.keep).max(0.0)
-    }
-}
-
-/// What a maker of another good asks of a good for its making, as the price of
-/// the good moves (`at`): what the last pass gave it, `q`; nothing past `top`,
-/// the price at which its unit would cost more than the way that would take
-/// its place; and where it is the way that sets its own good's price, which
-/// then climbs with this good's (`slope` a unit, from `pb` at the price `pa`),
-/// the share `s` of its good's buyers who read that price buy less of it, at
-/// their own pace `e` (the households' choice, read at the pass's prices).
-#[derive(Clone, Copy, Debug)]
-struct Asked {
-    q: f64,
-    top: f64,
-    slope: f64,
-    pa: f64,
-    pb: f64,
-    s: f64,
-    e: f64,
-}
-
-impl Asked {
-    /// (Below the price the last pass read, the maker asks what it gave: what more
-    /// a cheaper good would call for is the next pass's to find, from its own line.)
-    fn at(&self, x: f64) -> f64 {
-        if x > self.top {
-            return 0.0;
-        }
-        if self.s > 0.0 && self.e > 0.0 && self.pb > 0.0 && x > self.pa {
-            let pb = self.pb + self.slope * (x - self.pa);
-            self.q * (1.0 - self.s + self.s * m::powf(pb / self.pb, -self.e))
-        } else {
-            self.q
-        }
-    }
-}
-
-/// What all the makers in a town ask of a good along its price: those who ask
-/// what they gave until a price and nothing past it, sorted by that price with
-/// what they ask from each on (`tops`, `from`), and those whose asking falls
-/// with the price (`falls`).
-#[derive(Clone, Debug, Default)]
-struct Curve {
-    tops: Vec<f64>,
-    from: Vec<f64>,
-    falls: Vec<Asked>,
-}
-
-impl Curve {
-    fn of(list: Vec<Asked>) -> Curve {
-        let mut c = Curve::default();
-        let mut steps: Vec<(f64, f64)> = Vec::new();
-        for a in list {
-            if a.s > 0.0 && a.e > 0.0 && a.pb > 0.0 {
-                c.falls.push(a);
-            } else {
-                steps.push((a.top, a.q));
-            }
-        }
-        steps.sort_by(|a, b| a.0.total_cmp(&b.0));
-        c.from = vec![0.0; steps.len() + 1];
-        for i in (0..steps.len()).rev() {
-            c.from[i] = c.from[i + 1] + steps[i].1;
-        }
-        c.tops = steps.into_iter().map(|x| x.0).collect();
-        c
-    }
-
-    fn at(&self, x: f64) -> f64 {
-        let i = self.tops.partition_point(|&t| t < x);
-        self.from.get(i).copied().unwrap_or(0.0) + self.falls.iter().map(|a| a.at(x)).sum::<f64>()
     }
 }
 
@@ -799,52 +585,21 @@ pub struct Line {
     /// (`plan_cap`), where the month's line has only what the hands it has and
     /// those the hiring's pace brings can work up
     pub plant: Vec<f64>,
-    /// The year's line, which a plan reads (`plan_ways`, `plan_need`): each
-    /// works' unit cost at its town's market (F), a unit by hand (T * G), the
-    /// asks that do not read the price (T * G) and what each town's ways sent
-    /// away (T * G), each a mean over a year: a twelfth of the way from last
-    /// month's mean to the month's
+    /// The year's line, which a plan and the yearly review read (`plan_ways`,
+    /// `plan_need`, `needed`): each works' unit cost at its town's market (F),
+    /// a unit by hand (T * G), the asks that do not read the price (T * G) and
+    /// what each town's ways sent away (T * G), each a mean over a year: a
+    /// twelfth of the way from last month's mean to the month's. A save keeps
+    /// them (`Was`).
     pub cost_year: Vec<f64>,
     pub hand_year: Vec<f64>,
     pub fixed_year: Vec<f64>,
     pub sent_year: Vec<f64>,
-    /// (T * G, `held_prices`): the year's mean of the line's price of each made
-    /// good in each town, a twelfth of the way each month, which the town's
-    /// merchants post once a year
-    pub price_year: Vec<f64>,
-    /// (F, `posted`): what each works asks a unit of its good at its town's
-    /// market, set at its yearly review and held till the next (`post_asks`);
-    /// not a number where it has posted none yet
-    pub posted: Vec<f64>,
-    /// (T * G, `land_fill`): the share of what they ask of each good of the
-    /// land's that a town's works expect to get (`land_share`), learnt month by
-    /// month from what the town got (`learn_land`)
-    pub land_expect: Vec<f64>,
-    /// (T * G, `carry`): what the makers asked of each good along its price as
-    /// the last pass left it, and (T) each town's step of a month at home's
-    /// price: next month's first pass starts from them
-    curves: Vec<Curve>,
-    home_step: Vec<f64>,
     /// (F): the wage at which each works' run would just pay at what its good
     /// fetches where the line sold it: its town's wage and what its unit costs
     /// under the price, in its hours (infinite: the line costed no run of it,
     /// or its run takes no hours)
     pub bid: Vec<f64>,
-    /// (F): what each works asked a unit over its run (`over_run`; nothing unless `full_cost`)
-    pub charge: Vec<f64>,
-    /// how the search went: the passes it took, and the most a price moved in the last
-    pub passes: usize,
-    pub moved: f64,
-    /// the prices that moved most in the last pass: (town, good, before, after)
-    pub movers: Vec<(usize, usize, f64, f64)>,
-    /// (T * G, for the probes): what the line took each town's buyers to ask at
-    /// its price: the households' along their choice, the fixed asks (the makers'
-    /// among them) and the stock it read
-    pub took: Vec<(f64, f64, f64)>,
-    /// for a probe: what the town of each of the first movers asked of its good
-    pub why: Vec<String>,
-    /// for a probe (`set_trail`): how each pass of the search went
-    pub trail: Vec<Pass>,
     /// (T): the hours at home each town has this month, in working months
     /// (`who_works::home`); the least a working month at home is paid (its
     /// people's pay over a man's, at the town's wage); the price of a month
@@ -853,9 +608,6 @@ pub struct Line {
     pub home_floor: Vec<f64>,
     pub home_price: Vec<f64>,
     pub home_asked: Vec<f64>,
-    /// (T * G): the goods the works and the hands at home take for what the
-    /// line asked them to make
-    pub inputs: Vec<f64>,
 }
 
 /// A town's line of one good as a plan reads it (`Line::left`): the town's
@@ -1133,8 +885,7 @@ struct Solved {
 }
 
 /// The line of one good: `ways` with their towns, `lists[s]` the ways of town
-/// s cheapest first, `asks` by town, `works(t, x)` what town t's works ask of
-/// it for their making at the price `x`, `carried` whether it goes between towns,
+/// s cheapest first, `asks` by town, `carried` whether it goes between towns,
 /// `reach(s, t)` what a unit's carriage costs from s to t over a unit's cost
 /// (`(handling, freight)`: delivered = cost * (1 + handling) + freight), and
 /// `hh(t, x)` the households' asking at `x` (None where they buy none).
@@ -1145,7 +896,6 @@ fn solve(
     lists: &[Vec<usize>],
     active: &[usize],
     asks: &dyn Fn(usize) -> Option<Ask>,
-    works: &dyn Fn(usize, f64) -> f64,
     carried: bool,
     reach: &dyn Fn(usize, usize) -> Option<(f64, f64)>,
     hh: &mut dyn FnMut(usize, f64) -> f64,
@@ -1165,7 +915,7 @@ fn solve(
     // what a town would ask at `x`
     let need_at = |t: usize, x: f64, hh: &mut dyn FnMut(usize, f64) -> f64| -> f64 {
         let a = ask[t].unwrap();
-        let d = a.fixed + works(t, x) + if buys(t) { hh(t, x) } else { 0.0 };
+        let d = a.fixed + if buys(t) { hh(t, x) } else { 0.0 };
         a.need(d)
     };
     // the first way of s's list from index i on that has some left and may go to t
@@ -1402,44 +1152,28 @@ fn heat_unit(st: &State, C: &Content, P: &Params, t: usize, cell: Option<usize>,
 /// town where it has one is set in `st.price` (and what its makers expect,
 /// `st.pexp`), and what the month asks of each way is kept in `st.line`.
 pub fn month(st: &mut State, C: &Content, P: &Params, hh: Households) {
-    let again = checking().then(|| hh.clone());
-    if land_fill() {
-        st.line.land_expect = learn_land(st);
+    st.line_was.land_expect = learn_land(st);
+    let mut line = find(st, C, P, hh);
+    if checking() {
+        line.held = Some(held(st, C, P, &line));
     }
-    if posted() {
-        st.line.posted = post_asks(st);
-    }
-    let mut line = find(st, C, P, hh, None);
-    if let Some(hh) = again {
-        line.held = Some(held(st, C, P, &line, hh));
-    }
-    line.land_expect = std::mem::take(&mut st.line.land_expect);
-    line.posted = std::mem::take(&mut st.line.posted);
-    // (next month's passes start from this month's line)
+    // (what next month's line starts from, and the year's line: `Was`)
     st.line_was.home_price = line.home_price.clone();
-    st.line_was.inputs = line.inputs.clone();
+    st.line_was.cost_year = line.cost_year.clone();
+    st.line_was.hand_year = line.hand_year.clone();
+    st.line_was.fixed_year = line.fixed_year.clone();
+    st.line_was.sent_year = line.sent_year.clone();
     let G = C.G;
     for t in 0..st.T_max.min(st.price.rows) {
         for g in (0..G).filter(|&g| line.made[g]) {
-            let mut p = line.price[t * G + g];
-            if held_prices() && p.is_finite() && p > 0.0 {
-                // a posted price stands until the good's month in the town, and is then
-                // set to the year's mean of what the line found; a good with none takes
-                // the month's
-                let old = st.price[(t, g)];
-                let due = posting_month(t, g) == ((st.bm.month as usize + 1) % 12) as u8;
-                let year = line.price_year.get(t * G + g).copied().unwrap_or(f64::NAN);
-                if old.is_finite() && old > 0.0 && crate::prices::has_price(st, t, g) {
-                    p = if due && year.is_finite() && year > 0.0 { year } else { old };
-                }
-            }
+            let p = line.price[t * G + g];
             if p.is_finite() && p > 0.0 && crate::prices::has_price(st, t, g) {
                 st.price[(t, g)] = p;
                 st.pexp[(t, g)] = p;
                 if st.price_anchor.data.len() == st.price.data.len() {
-                    // (the sweep's trial: what the works reckon they pay, moved toward the price)
-                    let (a, b) = (st.price_anchor[(t, g)], sweep::basis_share());
-                    st.price_anchor[(t, g)] = if sweep::on() && b < 1.0 && a.is_finite() && a > 0.0 { m::exp(m::ln(a) + b * (m::ln(p) - m::ln(a))) } else { p };
+                    // what the works reckon they pay moves a share of the way to the month's price (`sweep::BASIS`)
+                    let a = st.price_anchor[(t, g)];
+                    st.price_anchor[(t, g)] = if a.is_finite() && a > 0.0 { m::exp(m::ln(a) + sweep::BASIS * (m::ln(p) - m::ln(a))) } else { p };
                 }
             }
         }
@@ -1449,28 +1183,6 @@ pub fn month(st: &mut State, C: &Content, P: &Params, hh: Households) {
 
 thread_local! {
     static CHECK: std::cell::Cell<bool> = std::cell::Cell::new(std::env::var("ISOSTATE_LINE_CHECK").is_ok_and(|v| !v.is_empty() && v != "0"));
-    static TRAIL: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
-}
-
-/// One pass of the line's search, for a probe: the goods found again, the
-/// most a price moved in logs and how many town-goods moved at all, the most
-/// a month at home's price moved, the town-goods whose makers' asks moved,
-/// the towns whose households' choice moved since the pass before, and the
-/// prices that moved most: (town, good, before, after, what set it).
-#[derive(Clone, Debug, Default)]
-pub struct Pass {
-    pub found: usize,
-    pub moved: f64,
-    pub movers: usize,
-    pub home: f64,
-    pub inputs: usize,
-    pub chose: usize,
-    pub top: Vec<(usize, usize, f64, f64, u8)>,
-}
-
-/// Every month's line on this thread from now keeps how each pass went (`Line::trail`).
-pub fn set_trail(on: bool) {
-    TRAIL.set(on);
 }
 
 /// Every month's line on this thread from now is checked against itself
@@ -1483,20 +1195,17 @@ pub fn checking() -> bool {
     CHECK.get()
 }
 
-/// What the line found, against itself (supply.md: "the answer put back in
-/// holds: every way in use costs no more than the price, and every way left
-/// idle costs no less"), as shares of the price.
+/// What the line found, against itself at the month's own costs (supply.md:
+/// "every way in use costs no more than the price, and every way left idle
+/// costs no less"), as shares of the price.
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub struct Held {
     /// The most a load a town took cost over its price there.
     pub used: f64,
     /// The most a way with some left cost under the price of a town it reaches.
     pub idle: f64,
-    /// The most a price moved when the line was found again from its own prices.
-    pub again: f64,
-    /// How many prices the line set, and how many it found in the most passes.
+    /// How many prices the line set.
     pub prices: usize,
-    pub unsettled: usize,
     /// The most a town's hands at home were asked over the hours it has, as a
     /// share of them; and the most a home month's price stood over its floor
     /// in a town whose hands were asked for less than its hours, in logs.
@@ -1505,7 +1214,7 @@ pub struct Held {
 }
 
 /// The line `line`, found on `st` this month, checked against itself.
-fn held(st: &State, C: &Content, P: &Params, line: &Line, hh: Households) -> Held {
+fn held(st: &State, C: &Content, P: &Params, line: &Line) -> Held {
     let (T, G) = (line.towns, line.goods);
     let mut h = Held::default();
     let freight: Vec<f64> = (0..T).map(|s| if st.town_active[s] { crate::carriage::freight_at(st, P, s) } else { 0.0 }).collect();
@@ -1542,22 +1251,7 @@ fn held(st: &State, C: &Content, P: &Params, line: &Line, hh: Households) -> Hel
             }
         }
     }
-    // put back in: the line found again from its own prices
-    let mut start = st.price.data[..T * G].to_vec();
-    for k in 0..T * G {
-        if line.made[k % G] && line.price[k].is_finite() && line.price[k] > 0.0 {
-            start[k] = line.price[k];
-        }
-    }
-    let again = find(st, C, P, hh, Some(Start { price: &start, home: &line.home_price, inputs: &line.inputs, curves: &line.curves, home_step: &line.home_step }));
-    for k in (0..T * G).filter(|&k| line.made[k % G]) {
-        let (a, b) = (line.price[k], again.price[k]);
-        if a.is_finite() && a > 0.0 {
-            h.prices += 1;
-            h.again = h.again.max(if b.is_finite() { ((b - a) / a).abs() } else { f64::INFINITY });
-        }
-    }
-    h.unsettled = usize::from(line.passes >= passes_most());
+    h.prices = (0..T * G).filter(|&k| line.made[k % G] && line.price[k].is_finite() && line.price[k] > 0.0).count();
     for t in 0..T.min(line.home.len()) {
         let has = line.home[t];
         if !(has > 0.0) {
@@ -1572,25 +1266,12 @@ fn held(st: &State, C: &Content, P: &Params, line: &Line, hh: Households) -> Hel
     h
 }
 
-/// Where a line's search starts: the made goods' prices (T * G), a month at
-/// home's price (T) and the goods the makers take (T * G).
-#[derive(Clone, Copy)]
-pub struct Start<'a> {
-    pub price: &'a [f64],
-    pub home: &'a [f64],
-    pub inputs: &'a [f64],
-    pub(crate) curves: &'a [Curve],
-    pub(crate) home_step: &'a [f64],
-}
-
-/// The line on the state as it stands, found again until it settles, or for
-/// `PASSES`: from `start` where given, else from the month's prices and what
-/// last month's line left (`State::line_was`).
-pub fn find(st: &State, C: &Content, P: &Params, hh: Households, start: Option<Start>) -> Line {
+/// The month's line on the state as it stands: laid out here, played as one
+/// sweep (`sweep::sweep`) from the prices the last month left and what last
+/// month's line left (`State::line_was`), and read off for the month.
+pub fn find(st: &State, C: &Content, P: &Params, hh: Households) -> Line {
     use crate::turn_times::{lap, Step};
     let mut laps = crate::turn_times::laps();
-    let timed = laps.is_some();
-    let (hh_secs, hh_calls, pops) = (std::cell::Cell::new(0.0f64), std::cell::Cell::new(0u32), std::cell::Cell::new(0u32));
     let (T, G) = (st.T_max.min(st.price.rows), C.G);
     let made = made_goods(C);
     let (order, mut reads) = upstream_first(C, &made);
@@ -1598,8 +1279,7 @@ pub fn find(st: &State, C: &Content, P: &Params, hh: Households, start: Option<S
     let spread = P.merchant_spread.clamp(0.0, 0.99);
     let active: Vec<usize> = (0..T).filter(|&t| st.town_active[t]).collect();
     let priced = |t: usize, g: usize| crate::prices::has_price(st, t, g);
-    let start = start.unwrap_or(Start { price: &st.price.data, home: &st.line_was.home_price, inputs: &st.line_was.inputs, curves: &st.line.curves, home_step: &st.line.home_step });
-    let mut p: Vec<f64> = if start.price.len() >= T * G { start.price[..T * G].to_vec() } else { st.price.data[..T * G].to_vec() };
+    let p: Vec<f64> = st.price.data[..T * G].to_vec();
     let runs = runs(st, C, P, &made);
     // what each works' plant can give with all its hands come (`Line::plant`)
     let mut plant = vec![0.0; st.f_alive.len()];
@@ -1612,11 +1292,6 @@ pub fn find(st: &State, C: &Content, P: &Params, hh: Households, start: Option<S
     for (i, r) in runs.iter().enumerate() {
         run_ix[r.f] = i;
     }
-    // what each works asks over its run (`over_run`): its plant's bill, and the ask as last costed
-    let bills: Vec<f64> = if full_cost() { runs.iter().map(|r| plant_bill(st, C, r.f)).collect() } else { vec![0.0; runs.len()] };
-    let mut over = vec![0.0; runs.len()];
-    // (what a unit of each works' good costs it this month, with what it asks over its run)
-    let mut full = vec![f64::NAN; runs.len()];
     let mut by_good: Vec<Vec<usize>> = vec![Vec::new(); G];
     for (r, run) in runs.iter().enumerate() {
         by_good[run.good].push(r);
@@ -1658,52 +1333,16 @@ pub fn find(st: &State, C: &Content, P: &Params, hh: Households, start: Option<S
             home_floor[t] = st.wage[t] * hands / months;
         }
     }
-    // (each month's search starts at last month's price, never under the floor)
+    // (a month at home's price starts at last month's, never under the floor)
     let was = |t: usize| -> f64 {
-        match start.home.get(t).copied() {
+        match st.line_was.home_price.get(t).copied() {
             Some(x) if x.is_finite() && x > 0.0 => x.max(home_floor[t]),
             _ => home_floor[t],
         }
     };
-    let mut omega: Vec<f64> = (0..T).map(|t| if home[t] > 0.0 { was(t) } else { f64::NAN }).collect();
-    let mut om_step = vec![1.0f64; T];
-    if carry() && start.home_step.len() == T {
-        for t in 0..T {
-            let s = start.home_step[t];
-            if s.is_finite() && s > 0.0 {
-                om_step[t] = (2.0 * s).min(1.0);
-            }
-        }
-    }
-    let mut om_sign = vec![0.0f64; T];
-    let mut home_asked = vec![0.0; T];
-    // the most the search raises a month at home's price over its floor: a bound on the
-    // search, never met by buyers who read the price (`HOME_REACH`)
+    let omega: Vec<f64> = (0..T).map(|t| if home[t] > 0.0 { was(t) } else { f64::NAN }).collect();
+    // the most a month at home's price stands over its floor (`HOME_REACH`)
     let om_top: Vec<f64> = (0..T).map(|t| if home[t] > 0.0 { m::ln(home_floor[t] * HOME_REACH) } else { f64::NAN }).collect();
-    // the goods the works' and the hands' making takes, as the last pass asked it of them
-    // (T * G; the first pass reads last month's), and when each good's last moved
-    let mut made_in = if start.inputs.len() == T * G { start.inputs.to_vec() } else { vec![0.0; T * G] };
-    let mut in_dir = vec![0.0; T * G];
-    // FOR ROUND FIVE'S TRIALS (`ISOSTATE_ASK_BRACKET=1`): the makers' asking of a good is
-    // closed on between the most it was held at and still asked for more (`in_lo`) and the
-    // least it was held at and asked for less (`in_hi`), by halves, where the old step went
-    // half way once and then all the way
-    static BRACKET: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
-    let bracket = *BRACKET.get_or_init(|| std::env::var("ISOSTATE_ASK_BRACKET").is_ok_and(|v| v.trim() == "1"));
-    let mut in_lo = vec![f64::NAN; if bracket { T * G } else { 0 }];
-    let mut in_hi = vec![f64::NAN; if bracket { T * G } else { 0 }];
-    // (until it is held between the two it steps from last month's asking by a twentieth,
-    // then twice that, and so on: next month's asking is mostly this month's)
-    let mut in_step = vec![ASK_STEP; if bracket { T * G } else { 0 }];
-    let mut in_at = vec![0usize; G];
-    // what the makers ask of each good in each town along its price (T * G), as the last
-    // pass gave them their making (none before the first pass, which reads last month's)
-    let mut curve: Vec<Curve> = vec![Curve::default(); T * G];
-    let mut curved = false;
-    if carry() && start.curves.len() == T * G {
-        curve = start.curves.to_vec();
-        curved = true;
-    }
     let fuels_made: Vec<usize> = C.fuel_goods.clone();
     let heat_of: Vec<f64> = fuels_made.iter().map(|&k| C.heat[k]).collect();
     let mut line = Line {
@@ -1732,25 +1371,13 @@ pub fn find(st: &State, C: &Content, P: &Params, hh: Households, start: Option<S
         home_floor: home_floor.clone(),
         way_of: vec![u32::MAX; st.f_alive.len()],
         bid: vec![f64::INFINITY; st.f_alive.len()],
-        charge: vec![0.0; st.f_alive.len()],
         plant,
         ..Line::default()
     };
     let traded: Vec<bool> = (0..G).map(|g| C.traded.get(g).copied().unwrap_or(true)).collect();
     let freight: Vec<f64> = (0..T).map(|s| if st.town_active[s] { crate::carriage::freight_at(st, P, s) } else { 0.0 }).collect();
-    let mut chosen: Vec<Option<Chosen>> = vec![None; T];
-    // each good's last finding, kept until something it reads moves; a count
-    // of findings stamps when each good was found and when each price, and
-    // each town's choice, last moved
-    let mut kept: Vec<Option<(Solved, Vec<Way>)>> = (0..order.len()).map(|_| None).collect();
-    let (mut stamp, mut found_at, mut moved_at, mut chose_at, mut home_at) = (0usize, vec![0usize; G], vec![0usize; G], 0usize, 0usize);
-    let mut chose_was: Vec<Option<Chosen>> = vec![None; T];
-    // each town's worth of a shilling, in logs, as the last plain passes chose it
-    let mut lams: Vec<Vec<[f64; 4]>> = vec![Vec::new(); T];
-    let mut moved = f64::INFINITY;
-    let mut passes = 0;
-    let offered_of = |p: &[f64]| -> Vec<f64> {
-        let mut o = p.to_vec();
+    let offered = {
+        let mut o = p.clone();
         for t in 0..T {
             for g in 0..G {
                 if !priced(t, g) {
@@ -1761,458 +1388,40 @@ pub fn find(st: &State, C: &Content, P: &Params, hh: Households, start: Option<S
         o
     };
     lap(&mut laps, Step::LineSetup);
-    let trail = TRAIL.get();
-    // (the month played as one sweep, a trial: sweep.rs)
-    let sweeping = sweep::on();
-    if sweeping {
-        let laid = sweep::Laid { T, G, order: &order, runs: &runs, run_ix: &run_ix, by_good: &by_good, asks: &asks, hand_ok: &hand_ok, home: &home, home_floor: &home_floor, om_top: &om_top, active: &active, serving: &serving, traded: &traded, freight: &freight, fuels: &fuels_made, heat_of: &heat_of, spread, shelf: line.shelf };
-        let basis: Vec<f64> = (0..T * G).map(|k| match st.price_anchor.data.get(k) {
-            Some(&a) if made[k % G] && sweep::basis_share() < 1.0 && a.is_finite() && a > 0.0 && st.price_anchor.data.len() == st.price.data.len() => a,
+    // every way costed from what its maker reckons it pays for the made goods
+    // (`State::price_anchor`, `sweep::BASIS`), the land's goods at their price
+    let basis: Vec<f64> = (0..T * G)
+        .map(|k| match st.price_anchor.data.get(k) {
+            Some(&a) if made[k % G] && a.is_finite() && a > 0.0 && st.price_anchor.data.len() == st.price.data.len() => a,
             _ => p[k],
-        }).collect();
-        let s = sweep::sweep(st, C, P, &hh, &laid, &basis, &offered_of(&p), &omega, &priced);
-        (kept, chosen, made_in, home_asked, omega, passes, moved) = (s.kept, s.chosen, s.made_in, s.home_asked, s.omega, 1, 0.0);
-        lap(&mut laps, Step::LineSolve);
-    }
-    while !sweeping && passes < passes_most() {
-        passes += 1;
-        let mut pass = Pass::default();
-        let before = p.clone();
-        // the households' choice at the prices as they stand
-        let mut offered = offered_of(&p);
-        stamp += 1;
-        for &t in &active {
-            chosen[t] = (t < hh.towns.len()).then(|| hh.choose(t, &offered[t * G..(t + 1) * G]));
-            // A price the households hold up creeps to its place a pass at a time: what they
-            // chose (the worth of a shilling, or the share of the floors their money reaches)
-            // moves the price, and the price what they choose, each by a steady share of the
-            // last move. Where three plain passes show such a creep, the choice is carried to
-            // where it leads (Aitken's), and the passes go on from there.
-            if let Some(c) = chosen[t].as_mut() {
-                let lg = |x: f64| if x.is_finite() && x > 0.0 { m::ln(x) } else { f64::NAN };
-                lams[t].push([lg(c.ch[0].lam), lg(c.ch[1].lam), lg(c.ch[0].below), lg(c.ch[1].below)]);
-                if lams[t].len() == 3 {
-                    let h = std::mem::take(&mut lams[t]);
-                    for k in 0..4 {
-                        let (d1, d2) = (h[1][k] - h[0][k], h[2][k] - h[1][k]);
-                        let r = d2 / d1;
-                        if d1.is_finite() && d2.is_finite() && d1 != 0.0 && r.abs() < 0.95 && r != 0.0 {
-                            let x = m::exp(h[2][k] + d2 * r / (1.0 - r));
-                            match k {
-                                0 | 1 => c.ch[k].lam = x,
-                                _ => c.ch[k - 2].below = x.min(1.0),
-                            }
-                        }
-                    }
-                }
-            }
-            if Chosen::apart(chose_was[t].as_ref(), chosen[t].as_ref()) > SETTLED {
-                chose_at = stamp;
-                pass.chose += 1;
-            }
-            chose_was[t] = chosen[t].clone();
-        }
-        lap(&mut laps, Step::LineChoose);
-        let mut any = false;
-        for (j, &g) in order.iter().enumerate() {
-            let stale = kept[j].is_none() || reads[g].iter().any(|&k| moved_at[k] > found_at[g]) || (!serving[g].is_empty() && chose_at > found_at[g]) || (hand_ok[g] && home_at > found_at[g]) || in_at[g] > found_at[g];
-            if !stale {
-                continue;
-            }
-            any = true;
-            stamp += 1;
-            found_at[g] = stamp;
-            pass.found += 1;
-            // the ways, at the prices as they stand
-            let mut ways: Vec<Way> = Vec::new();
-            let mut lists: Vec<Vec<usize>> = vec![Vec::new(); T];
-            for &r in &by_good[g] {
-                let run = &runs[r];
-                let t = run.town;
-                if !(run.cap > 0.0) || !priced(t, g) {
-                    continue;
-                }
-                let Some(unit) = unit_cost(st, C, P, run, &p, &priced, spread) else { continue };
-                full[r] = unit + over_run(st, P, run, unit, bills[r], spread);
-                // (a works that has posted its price stands at it, and never under its run's cost)
-                let ask = match st.line.posted.get(run.f) {
-                    Some(&a) if posted() && a.is_finite() => a.max(unit),
-                    _ => full[r],
-                };
-                over[r] = ask - unit;
-                lists[t].push(ways.len());
-                ways.push(Way { from: From::Works(run.f), town: t, cost: ask, cap: run.cap });
-            }
-            if hand_ok[g] {
-                let h = hand_of(C, g).unwrap();
-                for &t in &active {
-                    if !priced(t, g) || !(home[t] > 0.0 && omega[t] > 0.0) {
-                        continue;
-                    }
-                    let mut cost = h.labor * omega[t];
-                    let mut ok = true;
-                    // (of a good it takes that came short last month, the hands make no more
-                    // than what the town got of it allows: salt the town lacks salts no meat,
-                    // and brass nobody made turns no slide rules, however cheap their prices)
-                    let mut cap = f64::INFINITY;
-                    for &(k, q) in &h.inputs {
-                        if !priced(t, k) {
-                            ok = false;
-                            break;
-                        }
-                        cost += q * p[t * G + k];
-                        if st.fill.rows > t && st.fill.cols > k && st.requests.rows > t && st.requests.cols > k && q > 0.0 {
-                            let got = st.fill[(t, k)].clamp(0.0, 1.0);
-                            if got < 1.0 {
-                                cap = cap.min(got * st.requests[(t, k)].max(0.0) / q);
-                            }
-                        }
-                    }
-                    if !(cap > 0.0) {
-                        ok = false;
-                    }
-                    if h.heat > 0.0 {
-                        cost += h.heat * heat_unit(st, C, P, t, None, &p, &priced);
-                    }
-                    let unit = cost / (1.0 - spread);
-                    // (a works that could be built for less capping the hand's price was tried on
-                    // 20 December 2026: with no hand below it, works were asked for without end,
-                    // 76,000 of them on planet 1 by 1775; see the state page)
-                    if ok && unit.is_finite() && unit > 0.0 {
-                        lists[t].push(ways.len());
-                        ways.push(Way { from: From::Hand, town: t, cost: unit, cap });
-                    }
-                }
-            }
-            for list in lists.iter_mut() {
-                list.sort_by(|&a, &b| ways[a].cost.total_cmp(&ways[b].cost).then(a.cmp(&b)));
-            }
-            let row_of = |t: usize| &offered[t * G..(t + 1) * G];
-            let ask_of = |t: usize| {
-                let k = t * G + g;
-                (priced(t, g) && st.town_active[t]).then(|| Ask { fixed: asks[k].fixed + if curved { 0.0 } else { made_in[k] }, ..asks[k] })
-            };
-            // (under `held_prices` the buyers and the makers read the posted price, whatever the line tries)
-            let held = held_prices();
-            let posted_at: Vec<f64> = (0..T).map(|t| if held { p[t * G + g] } else { f64::NAN }).collect();
-            let read = |t: usize, x: f64| if posted_at[t].is_finite() && posted_at[t] > 0.0 { posted_at[t] } else { x };
-            let works_at = |t: usize, x: f64| -> f64 { if curved { curve[t * G + g].at(read(t, x)) } else { 0.0 } };
-            let reach = |s: usize, t: usize| {
-                let c = st.town_cost[(s, t)];
-                c.is_finite().then(|| (P.handling, freight[s] * C.weight[g] * c))
-            };
-            let buys = |t: usize| !serving[g].is_empty() && chosen[t].is_some() && t < hh.towns.len();
-            let mut hh_at = |t: usize, x: f64| match &chosen[t] {
-                Some(c) if timed => {
-                    let t0 = std::time::Instant::now();
-                    let q = hh.one(t, c, &serving[g], row_of(t), g, read(t, x));
-                    hh_secs.set(hh_secs.get() + t0.elapsed().as_secs_f64());
-                    hh_calls.set(hh_calls.get() + 1);
-                    q
-                }
-                Some(c) => hh.one(t, c, &serving[g], row_of(t), g, read(t, x)),
-                None => 0.0,
-            };
-            let next = |t: usize| next_works(st, C, P, t, g, &p, spread, &priced);
-            lap(&mut laps, Step::LineWays);
-            let solved = solve(T, &ways, &lists, &active, &ask_of, &works_at, traded[g], &reach, &mut hh_at, &buys, &next, line.shelf);
-            pops.set(pops.get() + solved.pops);
-            lap(&mut laps, Step::LineSolve);
-            // (the goods after it, and the households' choice among them, read it at once)
-            let mut most = 0.0f64;
-            for &t in &active {
-                let x = solved.price[t];
-                if x.is_finite() && x > 0.0 && priced(t, g) {
-                    let a = p[t * G + g];
-                    if held && a > 0.0 && a.is_finite() {
-                        continue; // the posted price stands
-                    }
-                    most = most.max(if a > 0.0 && a.is_finite() { (m::ln(x) - m::ln(a)).abs() } else { f64::INFINITY });
-                    p[t * G + g] = x;
-                    offered[t * G + g] = x;
-                }
-            }
-            if most > SETTLED {
-                moved_at[g] = stamp;
-            }
-
-            kept[j] = Some((solved, ways));
-        }
-        moved = 0.0f64;
-        let mut movers: Vec<(usize, usize, f64, f64)> = Vec::new();
-        for &t in &active {
-            for &g in &order {
-                let (a, b) = (before[t * G + g], p[t * G + g]);
-                if a > 0.0 && b > 0.0 && a.is_finite() && b.is_finite() {
-                    let d = (m::ln(b) - m::ln(a)).abs();
-                    moved = moved.max(d);
-                    if d > SETTLED {
-                        movers.push((t, g, a, b));
-                    }
-                }
-            }
-        }
-        movers.sort_by(|x, y| (m::ln(y.3) - m::ln(y.2)).abs().total_cmp(&(m::ln(x.3) - m::ln(x.2)).abs()).then(x.0.cmp(&y.0)).then(x.1.cmp(&y.1)));
-        pass.moved = moved;
-        pass.movers = movers.len();
-        movers.truncate(6);
-        if trail {
-            pass.top = movers.iter().map(|&(t, g, a, b)| (t, g, a, b, order.iter().position(|&x| x == g).and_then(|j| kept[j].as_ref()).map_or(0, |k| k.0.set_by[t]))).collect();
-        }
-        line.why = movers
-            .iter()
-            .take(2)
-            .map(|&(t, g, _, _)| {
-                let k = t * G + g;
-                let c: Vec<Asked> = curve[k].falls.clone();
-                let ways: Vec<String> = kept[order.iter().position(|&x| x == g).unwrap()]
-                    .as_ref()
-                    .map(|(sv, ws)| ws.iter().enumerate().filter(|(_, w)| w.town == t).map(|(v, w)| format!("{:?} {:.3}x{:.1} gave {:.1}", w.from, w.cost, w.cap.min(1e9), sv.gives[v])).collect())
-                    .unwrap_or_default();
-                format!(
-                    "{} town {t}: fixed {:.1} stock {:.1} made_in {:.1} curve {:?} ways {:?}",
-                    C.good_name[g],
-                    asks[k].fixed,
-                    asks[k].stock,
-                    made_in[k],
-                    c.iter().take(8).map(|x| format!("{:.1} to {:.3} s {:.2} e {:.2}", x.q, x.top, x.s, x.e)).collect::<Vec<_>>(),
-                    ways
-                )
-            })
-            .collect();
-        line.movers = movers;
-        // the hours at home each town's buyers asked of its hands at the home's price, and
-        // the goods the works' and the hands' making takes for what the line gave of them,
-        // each along the good's price
-        home_asked.iter_mut().for_each(|x| *x = 0.0);
-        let mut new_in = vec![0.0; T * G];
-        let mut new_curve: Vec<Vec<Asked>> = vec![Vec::new(); T * G];
-        let mut mix = vec![0.0; fuels_made.len()];
-        let mut fp = vec![0.0; fuels_made.len()];
-        for (j, k) in kept.iter().enumerate() {
-            let g = order[j];
-            let Some((solved, ways)) = k else { continue };
-            let h = hand_of(C, g);
-            // (each town's buyers of the good who read its price: their share of what was
-            // asked of it, and how fast their asking falls as it climbs, read once a town)
-            let mut pace: Vec<Option<(f64, f64)>> = vec![None; T];
-            // (each town's ways with room left, cheapest first, for the rival of a way that
-            // sets the price)
-            let mut room_at: Vec<Vec<f64>> = vec![Vec::new(); T];
-            for (v, o) in ways.iter().enumerate() {
-                if o.cap - solved.gives[v] > 0.0 && !o.cost.is_nan() {
-                    room_at[o.town].push(o.cost);
-                }
-            }
-            for r in room_at.iter_mut() {
-                r.sort_by(|a, b| a.total_cmp(b));
-            }
-            for (w, way) in ways.iter().enumerate() {
-                let q = solved.gives[w];
-                if !(q > 0.0) {
-                    continue;
-                }
-                let t = way.town;
-                // what a unit of the good costs this way, the way's runs that give `q`, and
-                // the goods and heat a run takes
-                let (x, per, inputs, heat, cell): (f64, f64, &[(usize, f64)], f64, Option<usize>) = match (way.from, h) {
-                    (From::Works(f), _) => {
-                        // a works asks for its run's goods and heat for the runs that give what
-                        // the line gave of it, as the month's hiring will ask them (econ's
-                        // `q_des`), its heat in the mix its fuels' prices at its cell make
-                        let Some(r) = run_ix.get(f).and_then(|&i| runs.get(i)) else { continue };
-                        (q / (r.yld * r.fill.max(0.05)), r.yld * (1.0 - spread), &r.inputs, r.heat, Some(r.cell))
-                    }
-                    (From::Hand, Some(h)) => {
-                        home_asked[t] += q * h.labor;
-                        (q, 1.0 - spread, &h.inputs, h.heat, None)
-                    }
-                    _ => continue,
-                };
-                // the most a unit can cost and still be needed: the town's price where it costs
-                // less (then it stops past it), and where it sets the price, the next way of the
-                // town's with room to take its place (none: it is kept at any cost), while the
-                // buyers who read the price climbing with its cost buy less
-                let pb = solved.price[t];
-                let sets = !(pb > way.cost * (1.0 + 1e-9));
-                let rival = if !sets {
-                    pb
-                } else {
-                    let r = &room_at[t];
-                    let above = way.cost * (1.0 + 1e-9);
-                    r.get(r.partition_point(|&c| !(c > above))).copied().unwrap_or(f64::INFINITY)
-                };
-                let room = rival - way.cost;
-                let (share, e) = if sets && pb.is_finite() && pb > 0.0 && !serving[g].is_empty() && t < hh.towns.len() {
-                    *pace[t].get_or_insert_with(|| match &chosen[t] {
-                        Some(c) => {
-                            let row = &offered[t * G..(t + 1) * G];
-                            let d0 = hh.one(t, c, &serving[g], row, g, pb);
-                            let d1 = hh.one(t, c, &serving[g], row, g, pb * 1.05);
-                            let all = solved.need[t].max(d0);
-                            if d0 > 0.0 && d1 > 0.0 && all > 0.0 {
-                                ((d0 / all).clamp(0.0, 1.0), (m::ln(d0) - m::ln(d1)).max(0.0) / m::ln(1.05))
-                            } else {
-                                (0.0, 0.0)
-                            }
-                        }
-                        None => (0.0, 0.0),
-                    })
-                } else {
-                    (0.0, 0.0)
-                };
-                let mut add = |k: usize, ask: f64, slope: f64| {
-                    new_in[t * G + k] += ask;
-                    let top = if slope > 0.0 && room.is_finite() { p[t * G + k] + room / slope } else { f64::INFINITY };
-                    new_curve[t * G + k].push(Asked { q: ask, top, slope, pa: p[t * G + k], pb: way.cost, s: share, e });
-                };
-                for &(k, v) in inputs {
-                    add(k, x * v, v / per);
-                }
-                if heat > 0.0 && !fuels_made.is_empty() {
-                    for (i, &k) in fuels_made.iter().enumerate() {
-                        fp[i] = if !priced(t, k) {
-                            f64::INFINITY
-                        } else {
-                            match cell {
-                                Some(c) => (p[t * G + k] + st.delta[(k, c)]).max(0.25 * p[t * G + k]),
-                                None => p[t * G + k],
-                            }
-                        };
-                    }
-                    if fp.iter().any(|x| x.is_finite()) {
-                        crate::econ::heat_mix(&fp, &heat_of, P.heat_theta, &mut mix);
-                        for (i, &k) in fuels_made.iter().enumerate() {
-                            if mix[i] > 0.0 {
-                                add(k, x * heat * mix[i] / heat_of[i], heat * mix[i] / heat_of[i] / per);
-                            }
-                        }
-                    }
-                }
-            }
-        }
-        // (where a good's inputs asked turn back the way they came, as when the making of one
-        // good dears the next and its rival way wins it back, they move half way: the passes
-        // close on the point the two ways cost the same)
-        // (an input that moved by less than `HOME_HELD` of itself is held where it was, so that
-        // the passes end; were it followed by a hair, a good whose cheap way it fills to the brim
-        // would flip between that way's cost and the next's for ever)
-        for (k, x) in new_in.iter().enumerate() {
-            let d = *x - made_in[k];
-            if !(d.abs() > HOME_HELD * x.abs().max(made_in[k].abs()).max(1e-9)) {
-                continue;
-            }
-            if bracket {
-                // (held at `m0` the makers asked for more, or for less: the asking that holds
-                // lies on that side of it. A bound it has since crossed is forgotten.)
-                let m0 = made_in[k];
-                if d > 0.0 {
-                    if in_hi[k].is_finite() && m0 >= in_hi[k] {
-                        in_hi[k] = f64::NAN;
-                    }
-                    in_lo[k] = if in_lo[k].is_finite() { in_lo[k].max(m0) } else { m0 };
-                } else {
-                    if in_lo[k].is_finite() && m0 <= in_lo[k] {
-                        in_lo[k] = f64::NAN;
-                    }
-                    in_hi[k] = if in_hi[k].is_finite() { in_hi[k].min(m0) } else { m0 };
-                }
-                let last = passes + 1 >= passes_most();
-                let next = if in_lo[k].is_finite() && in_hi[k].is_finite() {
-                    let (lo, hi) = (in_lo[k], in_hi[k]);
-                    if last || hi - lo <= HOME_HELD * hi.abs().max(1e-9) {
-                        lo // closed, or the last pass to come: it stands at the most the good's price bears
-                    } else if *x > lo && *x < hi {
-                        *x
-                    } else {
-                        0.5 * (lo + hi)
-                    }
-                } else if !(m0 > crate::prices::UNIT_CRUMB) {
-                    *x // from nothing: there is no asking to step from
-                } else {
-                    let s = in_step[k];
-                    in_step[k] = (2.0 * s).min(1e6);
-                    if d > 0.0 { x.min(m0 * (1.0 + s)) } else { x.max(m0 / (1.0 + s)) }
-                };
-                in_dir[k] = d;
-                if next != m0 {
-                    made_in[k] = next;
-                    in_at[k % G] = stamp + 1;
-                    any = true;
-                    pass.inputs += 1;
-                }
-                continue;
-            }
-            made_in[k] = if d * in_dir[k] < 0.0 { made_in[k] + 0.5 * d } else { *x };
-            in_dir[k] = d;
-            in_at[k % G] = stamp + 1;
-            any = true;
-            pass.inputs += 1;
-        }
-        // the makers' asks along the price, each in its share of what the passes hold them at
-        for (k, c) in new_curve.iter_mut().enumerate() {
-            let raw: f64 = c.iter().map(|x| x.q).sum();
-            if raw > 0.0 {
-                let f = made_in[k] / raw;
-                c.iter_mut().for_each(|x| x.q *= f);
-            } else if made_in[k] > 0.0 {
-                c.push(Asked { q: made_in[k], top: f64::INFINITY, slope: 0.0, pa: 0.0, pb: 0.0, s: 0.0, e: 0.0 });
-            }
-        }
-        curve = new_curve.into_iter().map(Curve::of).collect();
-        curved = true;
-        // A month at home's price steps each pass by the log of the hours asked over the hours
-        // there are (the step that would clear them were the buyers' spending on them to stay
-        // put), and each time the hours turn from too many to too few, or back, its steps are
-        // halved: so it closes on its place, even where a way of another kind takes over from
-        // the hand at a price and the hours asked leap there.
-        let mut home_moved = 0.0f64;
-        for &t in &active {
-            if !(home[t] > 0.0) {
-                continue;
-            }
-            let (x, floor, top) = (m::ln(omega[t]), m::ln(home_floor[t]), om_top[t]);
-            let r = home_asked[t] / home[t];
-            let over = r > 1.0 + HOME_HELD;
-            let under = r < 1.0 - HOME_HELD && x > floor + 1e-12;
-            if !(over || under) {
-                continue;
-            }
-            let ly = if r > 0.0 { m::ln(r) } else { floor - x };
-            if om_sign[t] != 0.0 && ly * om_sign[t] < 0.0 {
-                om_step[t] *= 0.5;
-            }
-            om_sign[t] = ly.signum();
-            let next = (x + om_step[t] * ly).clamp(floor, top);
-            if (next - x).abs() > 0.0 {
-                home_moved = home_moved.max((next - x).abs());
-                omega[t] = m::exp(next);
-            }
-        }
-        if home_moved > 0.0 {
-            stamp += 1;
-            home_at = stamp;
-            moved = moved.max(home_moved);
-            any = true;
-        } else if any {
-            stamp += 1;
-        }
-        lap(&mut laps, Step::LineAsks);
-        if trail {
-            pass.home = home_moved;
-            line.trail.push(pass);
-        }
-        if !any {
-            break;
-        }
-    }
+        })
+        .collect();
+    let laid = sweep::Laid {
+        T,
+        G,
+        order: &order,
+        runs: &runs,
+        run_ix: &run_ix,
+        by_good: &by_good,
+        asks: &asks,
+        hand_ok: &hand_ok,
+        home: &home,
+        home_floor: &home_floor,
+        om_top: &om_top,
+        active: &active,
+        serving: &serving,
+        traded: &traded,
+        freight: &freight,
+        fuels: &fuels_made,
+        heat_of: &heat_of,
+        spread,
+        shelf: line.shelf,
+    };
+    let sweep::Swept { kept, chosen, made_in, home_asked, omega, pops } = sweep::sweep(st, C, P, &hh, &laid, &basis, &offered, &omega, &priced);
+    lap(&mut laps, Step::LineSolve);
     let last: Option<Vec<(Solved, Vec<Way>)>> = kept.into_iter().collect();
-    line.passes = passes;
-    line.moved = moved;
-    // what the line asks of every way, as the last pass found it
+    // what the line asks of every way
     if let Some(all) = last {
-        let row = offered_of(&p);
-        line.took = vec![(0.0, 0.0, 0.0); T * G];
         for (j, (solved, ways)) in all.into_iter().enumerate() {
             let g = order[j];
             for &t in &active {
@@ -2220,12 +1429,6 @@ pub fn find(st: &State, C: &Content, P: &Params, hh: Households, start: Option<S
                 line.price[k] = solved.price[t];
                 line.need[k] = solved.need[t];
                 line.set_by[k] = solved.set_by[t];
-                let x = solved.price[t];
-                let theirs = match chosen.get(t).and_then(|c| c.as_ref()) {
-                    Some(c) if !serving[g].is_empty() && t < hh.towns.len() && x.is_finite() && x > 0.0 => hh.one(t, c, &serving[g], &row[t * G..(t + 1) * G], g, x),
-                    _ => 0.0,
-                };
-                line.took[k] = (theirs, asks[k].fixed + made_in[k], asks[k].stock);
             }
             // what each way's unit cost under the price where it sold best, at its own town
             let mut room_w = vec![f64::NEG_INFINITY; ways.len()];
@@ -2240,9 +1443,7 @@ pub fn find(st: &State, C: &Content, P: &Params, hh: Households, start: Option<S
                 if let From::Works(f) = way.from {
                     if let Some(r) = run_ix.get(f).and_then(|&i| runs.get(i)) {
                         if f < line.bid.len() && r.hours > 0.0 && room_w[w].is_finite() {
-                            // (under `posted` its hands are worth to it all its good fetches over its run, its ask's part over the run too)
-                            let own = if posted() { run_ix.get(f).and_then(|&i| over.get(i)).copied().unwrap_or(0.0) } else { 0.0 };
-                            let b = st.wage[r.town] + (room_w[w].max(0.0) + own) * (1.0 - spread) * r.yld / r.hours;
+                            let b = st.wage[r.town] + room_w[w].max(0.0) * (1.0 - spread) * r.yld / r.hours;
                             line.bid[f] = if line.bid[f].is_finite() { line.bid[f].max(b) } else { b };
                         }
                     }
@@ -2309,55 +1510,46 @@ pub fn find(st: &State, C: &Content, P: &Params, hh: Households, start: Option<S
         let K = if st.f_K[f] > 1e-9 { st.shop_K(f) } else { st.f_order_K[f] };
         let Some(run) = run_of(st, C, P, &made, f, K) else { continue };
         if let Some(c) = unit_cost(st, C, P, &run, &p, &priced, spread) {
-            let c = c + if full_cost() { over_run(st, P, &run, c, plant_bill(st, C, f), spread) } else { 0.0 };
             line.pending.push((run.town, run.good, c, st.f_order_K[f] * run.yld));
             line.pending_at.entry((run.town, run.good)).or_default().push((c, st.f_order_K[f] * run.yld));
         }
     }
     line.home_price = omega;
     line.home_asked = home_asked;
-    // (a plan reads the works' and the hands' inputs among the asks, as the passes did)
+    // (a plan reads the works' and the hands' inputs among the asks)
     for (a, x) in line.asks.iter_mut().zip(&made_in) {
         a.fixed += x;
     }
-    for (i, r) in runs.iter().enumerate() {
-        if r.f < line.charge.len() {
-            line.charge[r.f] = over[i];
-        }
-    }
-    // the year's line: a twelfth of the way from last month's means to this month's
+    // the year's line: a twelfth of the way from last month's means to this month's.
+    // A works that stands no more keeps none; one the month did not cost keeps its year's.
     {
-        let was = &st.line;
+        let was = &st.line_was;
         let mean = |old: Option<&f64>, new: f64| match old {
-            Some(&y) if y.is_finite() && new.is_finite() => y + (new - y) / 12.0,
+            Some(&y) if y.is_finite() && new.is_finite() => y + (new - y) / YEAR,
             Some(&y) if y.is_finite() => y,
             _ => new,
         };
-        let cost_now: Vec<f64> = (0..st.f_alive.len())
-            .map(|f| match run_ix.get(f).and_then(|&i| runs.get(i).map(|r| (i, r))) {
-                Some((i, _)) if posted() => full[i],
-                Some((_, r)) => line.cost_of(f, r.good).unwrap_or(f64::NAN),
-                None => f64::NAN,
+        line.cost_year = (0..st.f_alive.len())
+            .map(|f| {
+                if !st.f_alive[f] {
+                    return f64::NAN;
+                }
+                let now = match run_ix.get(f).and_then(|&i| runs.get(i)) {
+                    Some(r) => line.cost_of(f, r.good).unwrap_or(f64::NAN),
+                    None => f64::NAN,
+                };
+                mean(was.cost_year.get(f), now)
             })
             .collect();
-        line.cost_year = (0..cost_now.len()).map(|f| mean(was.cost_year.get(f), cost_now[f])).collect();
         line.hand_year = (0..T * G).map(|k| mean(was.hand_year.get(k), line.hand_cost[k])).collect();
         line.fixed_year = (0..T * G).map(|k| mean(was.fixed_year.get(k), line.asks[k].fixed)).collect();
         line.sent_year = (0..T * G).map(|k| mean(was.sent_year.get(k), line.sent[k])).collect();
-        line.price_year = (0..T * G).map(|k| mean(was.price_year.get(k), line.price[k])).collect();
     }
-    line.inputs = made_in;
-    if carry() {
-        line.curves = curve;
-        line.home_step = om_step;
-    }
-    line.offered = offered_of(&p);
+    line.offered = offered;
     line.chosen = chosen;
     line.hh = hh;
     lap(&mut laps, Step::LineEnd);
-    crate::turn_times::add_calls(Step::LineHouseholds, hh_secs.get(), hh_calls.get());
-    crate::turn_times::add_calls(Step::LinePasses, 0.0, passes as u32);
-    crate::turn_times::add_calls(Step::LinePops, 0.0, pops.get());
+    crate::turn_times::add_calls(Step::LinePops, 0.0, pops);
     line
 }
 
@@ -2371,34 +1563,12 @@ pub struct Left {
     pub sold: f64,
 }
 
-/// FOR ROUND FIVE'S TRIALS: `ISOSTATE_PLAN_YEAR=1` has a plan read the year's
-/// line (`Line::plan_ways`, `Line::plan_need`) in the place of the month's.
-pub fn year_view() -> bool {
-    static YEAR: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
-    *YEAR.get_or_init(|| std::env::var("ISOSTATE_PLAN_YEAR").is_ok_and(|v| v.trim() == "1"))
-}
-
 impl Line {
-    /// What town `t`'s buyers ask of the makers of good `g` at the price `x`,
-    /// as a plan reads them: the month's asks, the households along their
-    /// choice, and the loads the town's ways sent to other towns.
-    fn asked_at(&self, t: usize, g: usize, x: f64) -> f64 {
-        let G = self.goods;
-        let k = t * G + g;
-        let a = self.asks[k];
-        let buys = !self.serving[g].is_empty() && self.chosen.get(t).is_some_and(|c| c.is_some()) && t < self.hh.towns.len();
-        let hh = if buys { self.hh.one(t, self.chosen[t].as_ref().unwrap(), &self.serving[g], &self.offered[t * G..(t + 1) * G], g, x) } else { 0.0 };
-        a.need(a.fixed + hh) + self.sent[k]
-    }
-
     /// What a plan reads a way of the month's line to give: a standing works at
     /// its plant, since by the time a plan's works opens its hands have come.
-    /// FOR ROUND FIVE'S TRIALS: on with `ISOSTATE_PLAN_PLANT=1` or the year's view.
     fn plan_cap(&self, w: &Way) -> f64 {
-        static PLANT: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
-        let at_plant = year_view() || *PLANT.get_or_init(|| std::env::var("ISOSTATE_PLAN_PLANT").is_ok_and(|v| v.trim() == "1"));
         match w.from {
-            From::Works(f) if at_plant => self.plant.get(f).copied().unwrap_or(0.0).max(w.cap),
+            From::Works(f) => self.plant.get(f).copied().unwrap_or(0.0).max(w.cap),
             _ => w.cap,
         }
     }
@@ -2416,13 +1586,11 @@ impl Line {
     /// One of a town's ways as a plan reads it, (cost, load) (`plan_ways`);
     /// `k` is the town's and the good's place.
     fn plan_way(&self, k: usize, w: &Way) -> (f64, f64) {
-        let year = year_view();
         let kept = |v: Option<&f64>, now: f64| match v {
-            Some(&c) if year && c.is_finite() && c > 0.0 => c,
+            Some(&c) if c.is_finite() && c > 0.0 => c,
             _ => now,
         };
         let cost = match w.from {
-            From::Works(_) if posted() => w.cost,
             From::Works(f) => kept(self.cost_year.get(f), w.cost),
             From::Hand => kept(self.hand_year.get(k), w.cost),
             _ => w.cost,
@@ -2431,14 +1599,11 @@ impl Line {
     }
 
     /// What town `t`'s buyers ask of the makers of good `g` at the price `x`
-    /// as a plan reads them: on the year's view, the year's asks that do not
-    /// read the price, the households along the month's choice and what the
-    /// town's ways sent away over the year, with nothing taken off for the
-    /// shelf (over a year what is bought is made); else the month's (`asked_at`).
+    /// as a plan reads them: the year's asks that do not read the price, the
+    /// households along the month's choice and what the town's ways sent away
+    /// over the year, with nothing taken off for the shelf (over a year what
+    /// is bought is made).
     fn plan_need(&self, t: usize, g: usize, x: f64) -> f64 {
-        if !year_view() {
-            return self.asked_at(t, g, x);
-        }
         let G = self.goods;
         let k = t * G + g;
         let buys = !self.serving[g].is_empty() && self.chosen.get(t).is_some_and(|c| c.is_some()) && t < self.hh.towns.len();
@@ -2449,11 +1614,11 @@ impl Line {
     }
 
     /// What a unit of works `f`'s good costs it at the market as a plan of
-    /// its own reads it: over the year on the year's view, else the month's.
+    /// its own reads it: over the year, or the month's where it has no year yet.
     pub fn plan_cost_of(&self, f: usize, g: usize) -> Option<f64> {
         let now = self.cost_of(f, g)?;
         Some(match self.cost_year.get(f) {
-            Some(&c) if year_view() && c.is_finite() && c > 0.0 => c,
+            Some(&c) if c.is_finite() && c > 0.0 => c,
             _ => now,
         })
     }
@@ -2710,11 +1875,6 @@ impl Line {
     pub fn cost_of(&self, f: usize, g: usize) -> Option<f64> {
         let w = self.ways.get(g)?.get(*self.way_of.get(f)? as usize)?;
         (w.from == From::Works(f)).then_some(w.cost)
-    }
-
-    /// What works `f` asked a unit over its run this month (`over_run`).
-    pub fn over_of(&self, f: usize) -> f64 {
-        self.charge.get(f).copied().unwrap_or(0.0)
     }
 
     /// The price the line set for good `g` in town `t` (NaN: none).

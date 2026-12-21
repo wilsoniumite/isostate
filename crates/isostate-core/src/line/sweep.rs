@@ -1,17 +1,14 @@
-//! The month played as one sweep (a trial beside the passes, chosen by
-//! `ISOSTATE_LINE_SWEEP`; off unless set).
+//! The month played as one sweep (docs/rules/prices.md, "The month's line").
 //!
-//! The passes look for prices at which every good's line, every maker's ask
-//! for its inputs, the households' choice and each town's hours at home agree
-//! at once. The sweep does not look for that month. It plays the month in the
-//! order things happen, once:
+//! Nothing is found twice in a month. The month is played in the order things
+//! happen, once:
 //!
 //! 1. every way's cost is reckoned when the month opens: its made goods at what
 //!    its maker reckons it pays (`BASIS`: a third of the way from what it
 //!    reckoned to each month's price, kept in `State::price_anchor`), the land's
 //!    goods at their price, its hours at this month's wage; nothing found this
 //!    month changes a cost this month;
-//! 2. the households choose once, at those prices;
+//! 2. the households choose once, at the prices the last month left;
 //! 3. each good is found once, the goods the households buy first and then
 //!    what their makers take, back to the raw: when a good's line is found its
 //!    makers' runs are known, so their asks for their inputs are summed before
@@ -23,24 +20,14 @@
 //!    alike where they do not meet (`take_hands`).
 //!
 //! Prices so follow costs down a chain a stage a month, and what the month
-//! leaves the next month's costs read.
+//! leaves the next month's costs read. Until 21 December 2026 the month's line
+//! was searched for: found again, pass after pass, until every good's line,
+//! every maker's ask, the households' choice and each town's hours at home
+//! agreed at once. After thirty passes a third of the town-goods still moved,
+//! and the first pass of every month threw two thousand prices by up to
+//! twenty-five times (docs/DEVLOG.md, 21 December 2026).
 
 use super::*;
-
-thread_local! {
-    static SWEEP: std::cell::Cell<bool> = std::cell::Cell::new(std::env::var("ISOSTATE_LINE_SWEEP").is_ok_and(|v| !v.is_empty() && v != "0"));
-}
-
-/// Whether this thread's months are played as one sweep.
-pub fn on() -> bool {
-    SWEEP.get()
-}
-
-/// Every month's line on this thread from now is played as one sweep, or found
-/// by the passes; `ISOSTATE_LINE_SWEEP` sets it for a whole run.
-pub fn set(on: bool) {
-    SWEEP.set(on);
-}
 
 /// The share of the step toward where the hours asked of a town meet the hours
 /// it has that a month at home's price takes each month: picked by hand (0.5
@@ -55,28 +42,13 @@ pub const HOME_STEP: f64 = 0.15;
 /// alone. Picked by hand: at the whole way (the last month's price) a maker
 /// whose input's price jumps between the shelf and the hand when it stops and
 /// starts asking for it stops and starts every other month (tin on planet 2's
-/// half start, 1800: 0.5 and 12 by turns), 21 December 2026.
+/// half start, 1800: 0.5 and 12 by turns), 21 December 2026. (Tried and taken
+/// out the same day: the hours at home handed out as the sweep goes, each
+/// good's hand capped by the hours left. Planet 2's half start from 1800 had
+/// 10 and 12 hungry months a year, the hours going to the goods found first.)
 pub const BASIS: f64 = 1.0 / 3.0;
 
-/// `BASIS`, or for a trial `ISOSTATE_SWEEP_BASIS` in its place (1: the
-/// last month's price).
-pub fn basis_share() -> f64 {
-    static X: std::sync::OnceLock<f64> = std::sync::OnceLock::new();
-    *X.get_or_init(|| std::env::var("ISOSTATE_SWEEP_BASIS").ok().and_then(|v| v.trim().parse().ok()).filter(|&x: &f64| x > 0.0 && x <= 1.0).unwrap_or(BASIS))
-}
-
-/// `HOME_STEP`, or for a trial `ISOSTATE_SWEEP_STEP` in its place. (Tried and
-/// taken out, 21 December 2026: the hours at home handed out as the sweep goes,
-/// each good's hand capped by the hours left, a month at home's price moved
-/// toward the least the last hour would have fetched. Planet 2's half start from
-/// 1800 had 10 and 12 hungry months a year, the hours going to the goods found
-/// first.)
-fn home_step() -> f64 {
-    static X: std::sync::OnceLock<f64> = std::sync::OnceLock::new();
-    *X.get_or_init(|| std::env::var("ISOSTATE_SWEEP_STEP").ok().and_then(|v| v.trim().parse().ok()).filter(|&x: &f64| x > 0.0 && x <= 1.0).unwrap_or(HOME_STEP))
-}
-
-/// What `find` has laid out before its search, for the sweep to read.
+/// What `find` has laid out, for the sweep to read.
 pub(super) struct Laid<'a> {
     pub T: usize,
     pub G: usize,
@@ -99,13 +71,17 @@ pub(super) struct Laid<'a> {
     pub shelf: f64,
 }
 
-/// What the sweep leaves for `find` to read off as the passes' last would.
+/// What the sweep leaves for `find` to read off: each good's line, what the
+/// households chose, what the makers take of each good (T * G), the hours at
+/// home asked of each town and a month at home's price there, and the heap's
+/// entries taken, for the turn's timer.
 pub(super) struct Swept {
     pub kept: Vec<Option<(Solved, Vec<Way>)>>,
     pub chosen: Vec<Option<Chosen>>,
     pub made_in: Vec<f64>,
     pub home_asked: Vec<f64>,
     pub omega: Vec<f64>,
+    pub pops: u32,
 }
 
 /// The goods a unit of a way's making takes: its goods, and its heat in the mix
@@ -175,7 +151,7 @@ pub(super) fn sweep(st: &State, C: &Content, P: &Params, hh: &Households, L: &La
     let mut made_in = vec![0.0; T * G];
     let mut home_asked = vec![0.0; T];
     let mut kept: Vec<Option<(Solved, Vec<Way>)>> = (0..L.order.len()).map(|_| None).collect();
-    let step = home_step();
+    let mut pops = 0u32;
     // 3. each good once, the households' first and back to the raw
     for (j, &g) in L.order.iter().enumerate().rev() {
         let mut ways: Vec<Way> = Vec::new();
@@ -234,7 +210,6 @@ pub(super) fn sweep(st: &State, C: &Content, P: &Params, hh: &Households, L: &La
             let k = t * G + g;
             (priced(t, g) && st.town_active[t]).then(|| Ask { fixed: L.asks[k].fixed + ahead[k] + back[k], ..L.asks[k] })
         };
-        let works_at = |_: usize, _: f64| -> f64 { 0.0 };
         let reach = |s: usize, t: usize| {
             let c = st.town_cost[(s, t)];
             c.is_finite().then(|| (P.handling, L.freight[s] * C.weight[g] * c))
@@ -246,7 +221,8 @@ pub(super) fn sweep(st: &State, C: &Content, P: &Params, hh: &Households, L: &La
             None => 0.0,
         };
         let next = |t: usize| next_works(st, C, P, t, g, p, L.spread, priced);
-        let solved = solve(T, &ways, &lists, L.active, &ask_of, &works_at, L.traded[g], &reach, &mut hh_at, &buys, &next, L.shelf);
+        let solved = solve(T, &ways, &lists, L.active, &ask_of, L.traded[g], &reach, &mut hh_at, &buys, &next, L.shelf);
+        pops += solved.pops;
         // its makers' runs are known: what they take of their inputs
         let h = hand_of(C, g);
         for (w, way) in ways.iter().enumerate() {
@@ -294,7 +270,7 @@ pub(super) fn sweep(st: &State, C: &Content, P: &Params, hh: &Households, L: &La
             continue;
         }
         let ly = if r > 0.0 { m::ln(r) } else { floor - x };
-        omega[t] = m::exp((x + step * ly).clamp(floor, top));
+        omega[t] = m::exp((x + HOME_STEP * ly).clamp(floor, top));
     }
-    Swept { kept, chosen, made_in, home_asked, omega }
+    Swept { kept, chosen, made_in, home_asked, omega, pops }
 }

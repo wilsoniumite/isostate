@@ -77,8 +77,11 @@ pub const MAGIC: &[u8; 8] = b"ISOSAVE\n";
 /// 28 the hours at home, `WhoState::home`, `home_hands`, `home_island` and
 /// `WhoYear::home`, `home_hands`, and the line's home hour: rules/hands.md;
 /// 29 what a month's line leaves the next, `State::line_was` in the place of `hh_asked`:
-/// rules/prices.md.)
-pub const LAYOUT: u32 = 29;
+/// rules/prices.md;
+/// 30 the year's line and what a town's works expect of the land's goods, `Was::cost_year`,
+/// `hand_year`, `fixed_year`, `sent_year` and `land_expect`, and without `Was::inputs`, which
+/// the month played as one sweep does not read: rules/prices.md.)
+pub const LAYOUT: u32 = 30;
 
 /// The fingerprint of what a game is kept as in this layout (`fingerprint`
 /// of `save::Game`). A test holds the two together: a change to what a
@@ -1348,7 +1351,7 @@ keep!(CityState { hands_was, scale });
 use crate::content::Content;
 use crate::line::{Hand, Was};
 keep!(Hand { year, labor, inputs, heat });
-keep!(Was { home_price, inputs, fixed });
+keep!(Was { home_price, fixed, cost_year, hand_year, fixed_year, sent_year, land_expect });
 keep!(Content { start_year, end_year, G, good_begins, shop_when_known, good_name, good_label, good_color, good_index, weight, base_price, unit_t, no_mass, S, service_name, service_label, subsistence, weights, props, servers, heat, fuel_goods, NS, sector_name, sector_label, sector_good, sector_outputs, sector_alpha, sector_A, sector_field, sector_mine, sector_digs, sector_class, sector_square, sector_district, sector_trade, M, method_name, method_label, method_out, method_outputs, m_in, m_heat, m_labor, m_cap, m_K0, m_min_capacity, m_A0, m_Q0, m_b, NT, tech_name, tech_label, tech_kind, tech_known, tech_plural, tech_disc, tech_headline, tech_story, stage, decay, stock0, traded, stock_months, opens_dear, theta, ends, method_group, method_seed, tech_target, tech_after, tech_per_head, tech_uses, causes, tech_needs, rungs, tech_medicine, m_ground, m_ground_history, m_water_kw, m_fixed_inputs, tasks, improvements, improvement_lines, land_goods, land_learns_on, land_rungs, land_machines, news_groups, news_crossings, goods_sections, goods_groups, hand });
 use crate::crossings::CrossingState;
 keep!(CrossingState { table, built, traffic, works, bridges, begun });

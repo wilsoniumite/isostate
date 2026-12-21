@@ -158,10 +158,9 @@ impl Town {
         let rent_low = cells.iter().map(|&c| st.land_rent_only[c]).fold(f64::INFINITY, f64::min);
         let near_ok = cells.iter().all(|&c| st.dcatch[c] >= 0.0);
         let _ = P;
-        // (as `firms::evaluate_sites` reads them: the month's, or the year's on the year's view)
-        let year_view = crate::line::year_view();
-        let flow = if year_view { pbar.row(i).to_vec() } else { st.price.row(i).to_vec() };
-        let wage = if year_view { wbar.get(i).copied().filter(|w| w.is_finite() && *w > 0.0).unwrap_or(st.wage[i]) } else { st.wage[i] };
+        // (as `firms::evaluate_sites` reads them: the year's)
+        let flow = pbar.row(i).to_vec();
+        let wage = wbar.get(i).copied().filter(|w| w.is_finite() && *w > 0.0).unwrap_or(st.wage[i]);
         Town { i, cells, drawn: None, pin_low: vec![f64::NAN; C.G], rent_low, near_ok, cheapest: BTreeMap::new(), hunit: HashMap::new(), flow, wage }
     }
 

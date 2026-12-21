@@ -616,13 +616,6 @@ pub fn minimum(C: &Content, P: &Params, m: usize) -> f64 {
     if P.works.whole_plant { C.m_min_capacity[m] } else { 0.0 }
 }
 
-/// FOR ROUND FIVE'S TRIALS: `ISOSTATE_LEAST_HAND=1` gives a works a least size
-/// of one pair of hands (`least_K`).
-pub fn least_hand() -> bool {
-    static ON: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
-    *ON.get_or_init(|| std::env::var("ISOSTATE_LEAST_HAND").is_ok_and(|v| v.trim() == "1"))
-}
-
 /// The least a works of method m is built to: the capacity one pair of hands
 /// works at the method's book labour. A works is someone's whole trade; what
 /// would keep less than one pair of hands is by-work at home, the hand's way
@@ -630,7 +623,7 @@ pub fn least_hand() -> bool {
 /// (docs/designs/matter-plant-bills.md, W3), which is larger. Nothing for a
 /// method that takes no hands.
 pub fn least_K(C: &Content, m: usize) -> f64 {
-    if least_hand() && C.m_labor[m] > 0.0 { 1.0 / C.m_labor[m] } else { 0.0 }
+    if C.m_labor[m] > 0.0 { 1.0 / C.m_labor[m] } else { 0.0 }
 }
 
 /// The share of its least size (`least_K`) under which a works' plant has

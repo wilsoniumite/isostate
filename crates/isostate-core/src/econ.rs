@@ -901,11 +901,8 @@ pub fn month_ledger(st: &mut State, C: &Content, P: &Params) -> Ledger {
     // The hands' line: a works asks for the hands of its run while the wage leaves the run
     // paying at the month's prices, and for none past the wage at which it just pays
     // (`Line::bid`): the hands go to the employers who can pay most, and the last of them
-    // served, whose run just pays, takes what is left. FOR ROUND FIVE'S TRIALS the old
-    // asking at any wage is `ISOSTATE_HANDS_LINE=0`.
-    static HANDS_LINE: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
-    let hands_line = *HANDS_LINE.get_or_init(|| !std::env::var("ISOSTATE_HANDS_LINE").is_ok_and(|v| v.trim() == "0"));
-    let bid: Vec<f64> = fi.iter().map(|&f| if hands_line { crate::line::bid_wage(st, f) } else { f64::INFINITY }).collect();
+    // served, whose run just pays, takes what is left.
+    let bid: Vec<f64> = fi.iter().map(|&f| crate::line::bid_wage(st, f)).collect();
     const BID_WIDTH: f64 = 1e-6;
     let firm_demand = |w: f64, i: usize| -> (f64, f64, f64) {
         let (th, dth) = if bid[i].is_finite() && bid[i] > 0.0 {
@@ -1752,18 +1749,16 @@ pub fn month_ledger(st: &mut State, C: &Content, P: &Params) -> Ledger {
         } else {
             plant.who.iter().zip(&plant.town).map(|(&i, &t)| C.sum_goods(|g| st.f_order[(i, g)] * p[(t, g)])).collect()
         };
-        // FOR ROUND FIVE'S TRIALS (`ISOSTATE_ORDER_LAPSE=1`): a standing works gives up
-        // the part of a month's instalment that did not come, so that its order runs
-        // down at the pace it was asked at whether or not the builders could meet it.
-        // A works whose first plant is still coming (under its least size, or nothing
-        // built) waits for all of it, as long as the review lets it stand.
-        static LAPSE: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
-        let lapse_on = *LAPSE.get_or_init(|| std::env::var("ISOSTATE_ORDER_LAPSE").is_ok_and(|v| v.trim() == "1"));
+        // A standing works gives up the part of a month's instalment that did not come
+        // (docs/rules/works.md, "An order lapses"), so that its order runs down at the pace
+        // it was asked at whether or not the builders could meet it. A works whose first
+        // plant is still coming (under its least size, or nothing built) waits for all of
+        // it, as long as the review lets it stand.
         let kept = 1.0 - crate::pace::share(st, P);
         for (r, &i) in plant.who.iter().enumerate() {
             let m = st.method(i);
             let order_was = st.f_order_K[i];
-            let lapse = lapse_on && st.f_K[i] > 1e-9 && st.f_K[i] >= crate::works::least_K(C, m) * st.shops(i);
+            let lapse = st.f_K[i] > 1e-9 && st.f_K[i] >= crate::works::least_K(C, m) * st.shops(i);
             let left = st.f_order.row_mut(i);
             for (j, &got) in plant.got.row(r).iter().enumerate() {
                 let g = plant.good(j);

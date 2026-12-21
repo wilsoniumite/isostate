@@ -404,15 +404,13 @@ fn main() {
                         .collect();
                     println!("    a unit takes: {}", takes.join("; "));
                     let kind = ["none", "works", "brought", "hand", "buyers", "to build", "shelf"];
-                    let took = line.took.get(k).copied().unwrap_or((f64::NAN, f64::NAN, f64::NAN));
                     println!(
-                        "    {}'s line there: price {:.4} set by {}, households ask {:.3}, the others {:.3}, on the shelf {:.3}",
+                        "    {}'s line there: price {:.4} set by {}, the makers asked for {:.3}, on the shelf {:.3}",
                         C.good_name[good],
                         line.price[k],
                         kind[line.set_by[k] as usize % 7],
-                        took.0,
-                        took.1,
-                        took.2
+                        line.need[k],
+                        st.inv[(t, good)]
                     );
                     let mut ways: Vec<(f64, String)> = line.ways[good]
                         .iter()
@@ -1027,28 +1025,8 @@ fn main() {
         Some("play") => {
             let path = std::path::PathBuf::from(args.get(1).expect("a save"));
             let years: i64 = arg("--years").map_or(1, |s| s.parse().expect("a count"));
-            // `--trail N`: the first N months' lines pass by pass, and no more is played
-            let trail: usize = arg("--trail").map_or(0, |s| s.parse().expect("a count of months"));
             let (head, mut g, _) = save::open_file(&path).expect("the save opens");
             println!("{}: planet {} {} at the turn into {}, {:.0} people, {} works", path.display(), head.planet, head.start, g.last_year() + 1, people(&g), works(&g));
-            if trail > 0 {
-                isostate_core::line::set_trail(true);
-                let C = g.sim.content.clone();
-                for _ in 0..trail {
-                    g.month().unwrap_or_else(|e| panic!("{}: {e}", g.last_year()));
-                    let line = &g.sim.st.line;
-                    println!("{}-{:02}: {} passes, moved {:.2e} in the last", g.sim.year, g.month, line.passes, line.moved);
-                    let kind = ["none", "works", "brought", "hand", "buyers", "to build", "shelf"];
-                    for (i, p) in line.trail.iter().enumerate() {
-                        let top: Vec<String> = p.top.iter().take(4).map(|&(t, k, a, b, by)| format!("{}@{t} {a:.4}>{b:.4} {}", C.good_name[k], kind[by as usize % 7])).collect();
-                        println!("  pass {:>2}: found {:>3}, moved {:>4} by at most {:.2e}, home {:.2e}, asks moved {:>4}, towns' choice {:>2} | {}", i + 1, p.found, p.movers, p.moved, p.home, p.inputs, p.chose, top.join("; "));
-                    }
-                    for w in &line.why {
-                        println!("  why: {w}");
-                    }
-                }
-                return;
-            }
             let mut slowest = 0.0f64;
             // two rulers that need no 300 years (the brief of round five): how far each made
             // good's price in each town moved since the month before, in logs, and the flips,
@@ -1074,7 +1052,7 @@ fn main() {
                     let st = &g.sim.st;
                     let line = &st.line;
                     let n = line.price.len();
-                    passes += line.passes;
+                    passes += 1;
                     if !st.engel.meals.month.short.is_empty() {
                         hungry += 1;
                     }

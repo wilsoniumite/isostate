@@ -73,7 +73,7 @@ fn main() {
             }
             let wage: f64 = (0..T).filter(|&t| st.town_active[t]).map(|t| st.wage[t] * supply[t]).sum::<f64>() / hands.max(1.0);
             println!(
-                "{}-{:02} people {:.0} hands {:.0} land {:.0} works {:.0} | home has {:.0} asked {:.0} ({:.1}% of hands), its price {:.3} of its floor, floor {:.3} of the wage | passes {} moved {:.1e}",
+                "{}-{:02} people {:.0} hands {:.0} land {:.0} works {:.0} | home has {:.0} asked {:.0} ({:.1}% of hands), its price {:.3} of its floor, floor {:.3} of the wage",
                 sim.year - i64::from(month == 11),
                 month + 1,
                 people,
@@ -84,16 +84,8 @@ fn main() {
                 home,
                 100.0 * home / hands.max(1.0),
                 pw / fw.max(1e-300),
-                fw / has.max(1e-300) / wage.max(1e-300),
-                line.passes,
-                line.moved
+                fw / has.max(1e-300) / wage.max(1e-300)
             );
-            for &(t, g, a, b) in &line.movers {
-                println!("    moved: town {t} {} {:.4} -> {:.4} set by {}", C.good_name[g], a, b, line.set_by[t * G + g]);
-            }
-            for w in &line.why {
-                println!("    why: {w}");
-            }
             let say = |g: usize| {
                 let (mut asked, mut sold) = (0.0, 0.0);
                 let mut set = [0usize; 7];
@@ -151,11 +143,9 @@ fn main() {
                                 }
                             }
                         }
-                        let made_in = if line.on && line.inputs.len() == line.towns * G { line.inputs[k] } else { 0.0 };
-                        let took = if line.on && line.took.len() == line.towns * G { line.took[k] } else { (0.0, 0.0, 0.0) };
                         println!(
-                            "      {name} town {t:>2} pop {:>8.0} asked {:>9.1} sold {:>9.1} inv {:>9.1} line {:.4} set {} need {:.1} brought {:.1} sent {:.1} line's makers' ask {:.0} took (households {:.0}, fixed {:.0}, stock {:.0}) | {}",
-                            st.pop[t], st.month_requests[(t, g)], st.month_sold[(t, g)], st.inv[(t, g)], lp, sb, nd, brought, sent, made_in, took.0, took.1, took.2, parts.join(", ")
+                            "      {name} town {t:>2} pop {:>8.0} asked {:>9.1} sold {:>9.1} inv {:>9.1} line {:.4} set {} need {:.1} brought {:.1} sent {:.1} | {}",
+                            st.pop[t], st.month_requests[(t, g)], st.month_sold[(t, g)], st.inv[(t, g)], lp, sb, nd, brought, sent, parts.join(", ")
                         );
                     }
                 }
