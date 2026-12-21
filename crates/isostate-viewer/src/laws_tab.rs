@@ -55,10 +55,13 @@ fn how(name: &str, s: &Sheet) -> &'static str {
     let on_rent = s.lines.iter().any(|l| l.what == "Rate on rent");
     match name {
         "rent_by_head" => "Rent paid by head goes from the owners to every worker through the common fund.",
+        // rent paid by head bears its part of a rate on rent: the workers pay it out of
+        // their dividend, and with all the rent by head they pay what they are spared
+        "state.tax" if s.lines.iter().any(|l| l.who == Who::Workers && l.what == "Rate on rent") => "With rent paid by head, the rate on rent falls on the workers' dividend too.",
         "state.tax" => "The treasury's take moves between the land's rent and the workers' pay.",
         "state.relief" => "The parish raises a poor rate on each town's rent for workers short of food.",
         _ if on_rent => "The rate on rent falls on the owners first, and pay bears what rent cannot.",
-        _ => "The rate on pay falls on wages alone, so the owners pay nothing toward it.",
+        _ => "Workers pay it through the rate on pay and get it back; owners pay nothing.",
     }
 }
 
@@ -76,8 +79,14 @@ fn figure_word(x: &Figure) -> String {
 
 /// A figure's tooltip, with its past drawn under it.
 pub fn figure_tip(x: &Figure) -> TipBody {
+    // coverage above all of the living is the measure's own reading, not a fault: say it in words
+    let over;
     let says = match x.label {
-        "Coverage" => "How much of a modest living for everybody the land's rent could pay. The living is a working family's bread, meat, milk, beer, cloth, soap, light and fuel. In the United States it was near 30% in 2025, and near 5% in the 1950s.",
+        "Coverage" if x.value >= 1.0 => {
+            over = format!("The year's rent over a modest 1750 living for everybody: bread, meat, milk, beer, cloth, soap, light, fuel. The rent alone could have paid that living {:.1} times over. The United States stood near 30% in 2025, and near 5% in the 1950s.", x.value);
+            over.as_str()
+        }
+        "Coverage" => "The year's rent over a modest 1750 living for everybody: bread, meat, milk, beer, cloth, soap, light, fuel. Above 100%, the rent alone could pay that living. The United States stood near 30% in 2025, and near 5% in the 1950s.",
         "Rate on rent" => "The share of the land's rent the treasury takes this year. Under a tax on rent it is set so that the budget balances.",
         "Rate on pay" => "The share of pay the treasury takes this year. Under a tax on rent it covers only what the rent cannot.",
         _ => "Poor relief paid last year, over the region's income. The parish gives workers short of food the money to buy it.",
@@ -159,7 +168,9 @@ pub fn sheet_tip(law: &str, word: &str, sheet: Option<&Sheet>, weigh: Option<(&W
     } else {
         says.push_str(" Nothing would have moved.");
     }
-    let mut rows = Vec::new();
+    // what moves between hands first: a group can pay and be paid the same sum, and then
+    // its net alone would read the same under every answer
+    let mut rows = vec![row("Moves".to_string(), format!("{}/yr", money(s.moved())))];
     for who in [Who::Workers, Who::Owners] {
         rows.push(row(format!("{} · {}", who.word(), stand_word(s.stand(who))), format!("{} per head", a_year(s.per_head(who)))));
     }
@@ -317,7 +328,7 @@ pub fn said(world: &World) -> Vec<String> {
             .iter()
             .filter_map(|(v, s)| {
                 let s = s.as_ref()?;
-                Some(format!("{v}: workers {} {}, owners {} {}", a_year(s.per_head(Who::Workers)), stand_word(s.stand(Who::Workers)), a_year(s.per_head(Who::Owners)), stand_word(s.stand(Who::Owners))))
+                Some(format!("{v}: moves {}/yr, workers {} {}, owners {} {}", money(s.moved()), a_year(s.per_head(Who::Workers)), stand_word(s.stand(Who::Workers)), a_year(s.per_head(Who::Owners)), stand_word(s.stand(Who::Owners))))
             })
             .collect();
         let mut pending = law.pending.as_ref().map_or(String::new(), |(w, y)| format!(", {w} from {y}"));
@@ -383,6 +394,60 @@ mod tests {
         for s in parts {
             assert!(s.split_whitespace().count() <= 18, "{s}");
         }
+    }
+
+    /// A pension under the rate on pay: the workers pay it and get it, so their net
+    /// is the same at every share (laws-truth, fault 1). The tooltip and the
+    /// print must still move with the answer.
+    #[test]
+    fn a_pensions_tooltip_moves_with_its_share() {
+        let at = |cost: f64| Sheet {
+            lines: vec![
+                Line { who: Who::Workers, what: "Rate on pay", total: -cost },
+                Line { who: Who::Treasury, what: "Rate on pay", total: cost },
+                Line { who: Who::Treasury, what: "Pensions", total: -cost },
+                Line { who: Who::Workers, what: "Pensions", total: cost },
+            ],
+            given_up: 80.0,
+            given_up_what: "Wages of the old",
+            ..sheet()
+        };
+        let (low, high) = (at(1000.0), at(2000.0));
+        assert_eq!(low.per_head(Who::Workers), high.per_head(Who::Workers));
+        let (a, b) = (sheet_tip("state.pension_share", "20%", Some(&low), None).words(), sheet_tip("state.pension_share", "40%", Some(&high), None).words());
+        assert!(a.contains("Moves: £1,000/yr"), "{a}");
+        assert_ne!(a.replace("20%", ""), b.replace("40%", ""));
+    }
+
+    /// A tax on rent with all the rent paid by head: the workers are spared the
+    /// rate on pay and pay the rate on rent out of their dividend, so both sides
+    /// net nothing (laws-truth, fault 2: "Rent reads £0.00 on both sides"). The
+    /// tooltip says why, and what moves.
+    #[test]
+    fn a_tax_on_rent_paid_by_head_says_the_workers_pay_it() {
+        let s = Sheet {
+            lines: vec![
+                Line { who: Who::Workers, what: "Rate on pay", total: 600.0 },
+                Line { who: Who::Treasury, what: "Rate on pay", total: -600.0 },
+                Line { who: Who::Owners, what: "Rate on rent", total: 0.0 },
+                Line { who: Who::Workers, what: "Rate on rent", total: -600.0 },
+                Line { who: Who::Treasury, what: "Rate on rent", total: 600.0 },
+            ],
+            given_up: 0.0,
+            given_up_what: "",
+            ..sheet()
+        };
+        assert_eq!((s.stand(Who::Workers), s.stand(Who::Owners)), (0, 0));
+        let said = sheet_tip("state.tax", "Rent", Some(&s), None).words();
+        assert!(said.contains("Moves: £600.00/yr") && said.contains("workers' dividend"), "{said}");
+    }
+
+    /// Coverage above all of the living is said in a sentence, with how many times over (fault 3).
+    #[test]
+    fn coverage_above_the_whole_living_says_so() {
+        let body = figure_tip(&Figure { label: "Coverage", value: 2.32, year: 1924, series: "state_coverage" });
+        let said = body.words();
+        assert!(said.contains("2.3 times over"), "{said}");
     }
 
     #[test]

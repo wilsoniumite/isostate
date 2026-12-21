@@ -28,6 +28,8 @@ Code: `crates/isostate-core/src/laws.rs` (it only reads), the rent's part in `ec
    - Poor relief: under the parish, what it would have paid last year (`PurseYear::relief_want`), raised of the owners' and the fund's rent and given to the workers; under none, last year's relief undone. The treasury takes no part.
    - The cost of school: the pupils between the two laws' years from five, at `school_hands` a pupil, at each town's mean wage of the year. Of a pension: those over the age at the share of the town's wage. Of the university: last year's students at the other share, at what a student cost the treasury last year (staff and rooms); with none, a cohort of eighteen-year-olds for each year taught at `university_hands` a student.
    - **Wages given up** stand apart: children at school (ten to nineteen, at their ages' rates in `who_works`), the old a pension takes out of work, students. Nobody gets them. They count in the workers' net, and not in the flows.
+   - **What moves** (`Sheet::moved`): half of every flow to or from the workers and the owners, the treasury's left out. A group can pay and be paid the same sum: under the tax on pay the workers pay their own pension, so their net is the wages of the old at every share, and with all the rent by head a tax on rent falls on the fund, so both groups net nothing. The tooltip leads with what moves, and the print of a script with it, so an answer that changes only who inside a group pays reads apart from its neighbours (21 December, `laws-truth`: pension 20%, 25% and 40% had read the same, and the tax on rent £0.00 on both sides).
+   - **The answer in force by Automatic.** A chip that names the answer the book or the voice has put in force (a pension of 25% while the book's is 25%) reads nothing, and says that it is the answer in force.
 5. **For or against.** A group is for an answer that would have left it better off a head by a farthing or more, against one that would have left it worse off, and neither between.
 
 6. **Figures beside a law** (`laws::Figure`): coverage beside the rent dividend ([gauges.md](gauges.md), "Coverage"), the rates on rent and on pay beside the tax base, and last year's relief over the region's income beside poor relief. Each tooltip draws the figure's series.
@@ -47,6 +49,7 @@ The rest are the state's and `who_works`' own numbers, read where they stand.
 
 - The flows of every sheet add up to nothing (`laws::tests`, `the_flows_of_every_sheet_add_up_to_nothing`).
 - The owners' row for all the rent by head, from none, is the year's rent (`all_the_rent_by_head_takes_the_years_rent_from_the_owners`), and in a played game it is the rent the books record (`tests/laws.rs`).
+- A pension's share moves its cost though the workers' net stands (`a_pensions_share_moves_its_cost_though_the_workers_net_stands`), and a tax on rent paid by head moves the take and nets nothing (`a_tax_on_rent_paid_by_head_moves_the_take_and_nets_nothing`).
 - A longer school shows what the workers pay in the rate on pay and the children's wages (`a_longer_school_shows_the_rate_on_pay_and_the_childrens_wages`).
 - None and all are the landlords and the commons to the bit (`tests/laws.rs`), and a part between pays the fund and the owners what they had before between them.
 

@@ -125,6 +125,15 @@ impl Sheet {
         self.net(who) / self.income[k]
     }
 
+    /// The money the answer would have moved between hands in the year: half of
+    /// every flow to or from the workers and the owners, the treasury's left out
+    /// (it passes on what it takes). A group can pay and be paid the same sum, as
+    /// the workers are for a pension under the rate on pay: its net is then
+    /// nothing while this is not.
+    pub fn moved(&self) -> f64 {
+        0.5 * self.lines.iter().filter(|l| l.who != Who::Treasury).map(|l| l.total.abs()).sum::<f64>()
+    }
+
     /// The flows added up: nothing, to rounding.
     pub fn sum(&self) -> f64 {
         self.lines.iter().map(|l| l.total).sum()
@@ -303,7 +312,10 @@ impl Books {
             return;
         }
         let by_head = self.part * total;
-        s.lines.push(Line { who: Who::Owners, what, total: -(total - by_head) });
+        // (with all the rent by head the owners bear none of it: no line of nothing)
+        if by_head != total {
+            s.lines.push(Line { who: Who::Owners, what, total: -(total - by_head) });
+        }
         if by_head != 0.0 {
             s.lines.push(Line { who: Who::Workers, what, total: -by_head });
         }
@@ -621,7 +633,14 @@ fn law(sim: &Sim, orders: &[Given], books: Option<&Books>, name: &str) -> Law {
     let answers = table
         .iter()
         .map(|&(_, v)| {
-            let sheet = books.filter(|_| v != value && name != "state.vote").map(|b| sheet_for(b, st, P, sim.year, name, v));
+            let sheet = books.filter(|_| v != value && name != "state.vote").map(|b| {
+                let mut s = sheet_for(b, st, P, sim.year, name, v);
+                // a chip that names the answer Automatic has put in force reads nothing: say so
+                if s.idle.is_none() && v >= 0.0 && Some(v) == in_force(st, P, name) {
+                    s.idle = Some("This is the answer in force now, so nothing would move.");
+                }
+                s
+            });
             (v, sheet)
         })
         .collect();
@@ -639,6 +658,22 @@ fn law(sim: &Sim, orders: &[Given], books: Option<&Books>, name: &str) -> Law {
         Weigh { voices: crate::voice::voices_now(st, P), held: table.iter().map(|&(_, v)| held_of(v)).collect(), span: crate::voice::SPAN }
     });
     Law { name: name.to_string(), now, value, since, by, pending, answers, weigh, figures: figures(sim, name) }
+}
+
+/// The answer in force of law `name`, as its chip's value (None where the
+/// answers cannot be told apart by it).
+fn in_force(st: &State, P: &Params, name: &str) -> Option<f64> {
+    let p = &st.purse;
+    match name {
+        "rent_by_head" => Some(P.rent_part()),
+        "state.school_years" => Some(p.school_law),
+        "state.pension_age" if p.pension_share > 0.0 => Some(p.pension_age),
+        "state.pension_share" => Some(p.pension_share),
+        "state.university_share" => Some(p.uni.share),
+        "state.tax" => Some(if p.tax >= 1.0 { 1.0 } else { 0.0 }),
+        "state.relief" => Some(if p.relief >= 1.0 { 1.0 } else { 0.0 }),
+        _ => None,
+    }
 }
 
 /// The figures beside a law (`Figure`).
@@ -755,6 +790,35 @@ mod tests {
         // the owners' part is three quarters of what the rent bore
         let owners: f64 = s.lines.iter().filter(|l| l.who == Who::Owners).map(|l| l.total).sum();
         assert!((owners + 0.75 * on_rent).abs() < 1e-9);
+    }
+
+    /// Under the rate on pay the workers pay their own pension: their net is the
+    /// wages of the old at every share, and what moves is the pension's cost
+    /// (laws-truth, fault 1: 20%, 25% and 40% read the same).
+    #[test]
+    fn a_pensions_share_moves_its_cost_though_the_workers_net_stands() {
+        let b = books();
+        let P = crate::params::default_params();
+        let s: Vec<Sheet> = [0.2, 0.25, 0.4].iter().map(|&x| pension_sheet(&b, &P, (0.0, 0.0), (65.0, x))).collect();
+        assert!((s[0].net(Who::Workers) - s[2].net(Who::Workers)).abs() < 1e-9);
+        let cost = |x: f64| pension_cost(&b, &P, 65.0, x).0;
+        for (k, x) in [0.2, 0.25, 0.4].into_iter().enumerate() {
+            assert!((s[k].moved() - cost(x)).abs() < 1e-9 * cost(x), "{} {}", s[k].moved(), cost(x));
+        }
+        assert!(s[2].moved() > s[1].moved() && s[1].moved() > s[0].moved());
+        // the rent dividend moves the rent it pays
+        assert_eq!(rent_sheet(&b, 0.0, 0.5).moved(), 0.5 * b.rent);
+    }
+
+    /// With all the rent paid by head a tax on rent falls on the common fund: the
+    /// workers are spared the rate on pay and pay it of their dividend, and both
+    /// sides net nothing while the take moves (laws-truth, fault 2).
+    #[test]
+    fn a_tax_on_rent_paid_by_head_moves_the_take_and_nets_nothing() {
+        let b = Books { part: 1.0, ..books() };
+        let s = tax_sheet(&b, 1.0);
+        assert_eq!((s.net(Who::Workers), s.net(Who::Owners)), (0.0, 0.0));
+        assert_eq!(s.moved(), 600.0);
     }
 
     #[test]
