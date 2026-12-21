@@ -1921,7 +1921,13 @@ pub fn kinds_check(r: &Replay, worn: &Worn, k: usize) -> String {
     let under: Vec<String> = [1.0, 1500.0, 3000.0, 4000.0, 6000.0, 9000.0, 12_000.0, 20_000.0, 40_000.0, 80_000.0, 200_000.0].iter().map(|&w| format!("{:.0}: {:.0}%", w, 100.0 * carries.iter().filter(|&&x| x < w).count() as f32 / n)).collect();
     // (of those that carry nothing by cart, how many carry by another way in the year)
     let other = all.iter().zip(&carries).filter(|&(&(c, m, _), &x)| x < 1.0 && isostate_core::traffic::link(r.w, c.min(m), c.max(m)).is_some_and(|(o, s)| r.traffic.weight(r.n, k, o, s) > 0.0)).count();
-    format!("kinds {}: {} links worn, {other} of them with loads by boat or rail and none by cart; {} drawn as roads ({:.0}%), {paths} as paths ({:.0}%), {} not drawn ({:.0}%); links carrying less by cart a year than {}", r.y0 + k as i32, all.len(), drawn.len() - paths, 100.0 * (drawn.len() - paths) as f32 / n, 100.0 * paths as f32 / n, all.len() - drawn.len(), 100.0 * (all.len() - drawn.len()) as f32 / n, under.join(", "))
+    // (and the parishes' bridges over rivers, which stand for good, by what is drawn over them now)
+    let level: std::collections::HashMap<(usize, usize), u8> = drawn.iter().map(|&(c, m, lv)| ((c, m), lv)).collect();
+    let mut bridged = [0usize; 3];
+    for &(c, m, _) in all.iter().filter(|l| r.crossed(l.0, l.1, k) == Crossed::Bridge) {
+        bridged[match level.get(&(c, m)) { Some(&PATH) => 1, Some(_) => 0, None => 2 }] += 1;
+    }
+    format!("kinds {}: river bridges on roads, paths and links not drawn {bridged:?}; {} links worn, {other} of them with loads by boat or rail and none by cart; {} drawn as roads ({:.0}%), {paths} as paths ({:.0}%), {} not drawn ({:.0}%); links carrying less by cart a year than {}", r.y0 + k as i32, all.len(), drawn.len() - paths, 100.0 * (drawn.len() - paths) as f32 / n, 100.0 * paths as f32 / n, all.len() - drawn.len(), 100.0 * (all.len() - drawn.len()) as f32 / n, under.join(", "))
 }
 
 /// Where the railway has sidings in year `k`: two at a big town's station,

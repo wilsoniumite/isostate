@@ -2211,9 +2211,11 @@ fn build_year_inner(r: &Replay, g: &Ground, slots: &Slots, cen: &[(f32, f32)], k
         for bridge in crate::network::bridges_of(&way, lv == 3, crossed, |at| lod.at(at.x, at.y)) {
             road_bridge(&mut works_b, &bridge, &height, lk);
         }
-        // a bridge wherever the road crosses an open canal
+        // a bridge wherever the road crosses an open canal, and a footbridge where a path does: the
+        // run bills none of these (the river's above are the parish's own, paid for and kept)
+        let over = if lv == crate::network::PATH { isostate_gen::bridge::foot_bridge } else { road_bridge };
         for bridge in crate::network::canal_bridges(g, &way, &canal_lines, lv == 3, |at| lod.at(at.x, at.y)) {
-            road_bridge(&mut works_b, &bridge, &height, lk);
+            over(&mut works_b, &bridge, &height, lk);
         }
         for ford in crate::network::fords_of(&way, lv == 3, crossed) {
             isostate_gen::bridge::road_ford(&mut works_b, &ford, lk);

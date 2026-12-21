@@ -29,6 +29,8 @@ The simulation's locks lift some 2.5 m each, and the ground is drawn `RELIEF` (3
 | locks in the simulation | 4,428 / 5,831 | 10,144 / 14,246 |
 | climbs drawn with three locks or fewer | 99.5% / 98.7% | 98.9% / 98.0% |
 
+**Bridges over a canal** are the view's alone (`network::canal_bridges`): one wherever a drawn way crosses an open canal, a stone one under a road and a small timber footbridge under a path (`bridge::foot_bridge`). A bridge over a river is another thing: the parish builds it, pays for it and keeps it for good ([crossings.md](crossings.md)), so it stays stone when its road has dwindled to a path.
+
 `ISOSTATE_ROADS=1800` with a saved game prints the climbs (`network::climbs_check`).
 
 ## Its numbers
@@ -80,6 +82,7 @@ The simulation's locks lift some 2.5 m each, and the ground is drawn `RELIEF` (3
 - A wharf founds no town: **Towns by cause**.
 - The viewer draws an aqueduct where a canal's course crosses a river (`network::canal_aqueduct`), but the core bills no aqueduct: its banks across the valley are billed as earth, and the arch over the water is not. A canal is not refused a river it cannot span.
 - The canals climb some 3 to 6 locks a kilometre by 1900 on planets 1 to 3 and 7 (planet 7, settled: 3.0, and 7.3 m of rise and fall a km), where England's network has about half a lock a km (the Canal & River Trust's 1,582 locks on 1,588 miles of canal and 465 of river, its fact sheet of 2018; the Kennet and Avon 105 locks on 140 km; read). The lock is history's price and the pounds hold their level where the ground lets them; what is left is the ground, since nine tenths of the water's rise and fall is net from one point to the next. The boats pay no time in the locks beyond what the canal's rate already holds for England's half a lock a km (`modes.md`), and the route asks no water of a summit: both would keep canals off the hills.
+- The bill has no bridge for the roads and tracks a canal cuts, though the view draws them. History's canal companies had to build them, for farms too, so a canal costs less here than it did.
 - A cut through houses is billed for them, but the town's squares keep them (a way takes no square, `squares.rs`), so its people are not moved and its room is not lost; the viewer only keeps its houses off the cut.
 - The boats pay the cells' steps, not the course's length.
 - `canals.discover_coal`, `discover_stone` and `tree.canal_stone` feed only the old survey, which does not run under `tree.causes`.
