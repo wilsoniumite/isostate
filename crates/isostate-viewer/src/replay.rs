@@ -1902,6 +1902,17 @@ pub fn year_newest(r: &Replay, name: &str, k: usize) -> Option<f32> {
     row.get((k * 12).min(row.len())..((k + 1) * 12).min(row.len()))?.iter().rev().find(|v| v.is_finite()).copied()
 }
 
+/// A count that stands at a moment as it stood when the clock was at `t` (the clock's whole
+/// numbers are years' ends: 15.0 is January after year 15, 15.5 six months into the year after):
+/// the newest month played by then, no more than a year back. What the region's card says, which
+/// is asked of the game as it stands.
+pub fn count_at(r: &Replay, name: &str, t: f32) -> Option<f32> {
+    let i = r.series_names.iter().position(|s| s == name)?;
+    let row = &r.series[i * r.series_len..(i + 1) * r.series_len];
+    let last = (((t.max(0.0) + 1.0) * 12.0 + 1e-3).floor() as usize).checked_sub(1)?;
+    (last.saturating_sub(12)..=last).rev().find_map(|m| row.get(m).copied().filter(|v| v.is_finite()))
+}
+
 /// `n` months of a named series from month `first` of the run (0 is the first
 /// January), for a chart: NaN where there is no figure (a month a game has not
 /// reached), and empty if the run has no such series.

@@ -153,7 +153,7 @@ pub fn since_words(lost: usize, kept: Option<&str>) -> Option<String> {
     let span = span_words(lost);
     let are = if lost == 1 || lost == 12 { "is" } else { "are" };
     Some(match kept {
-        Some(name) if lost > ASK_PAST => format!("The {span} played since {are} kept as the save \u{201c}{name}\u{201d}."),
+        Some(name) if lost > ASK_PAST => format!("The {span} played since {are} saved as \u{201c}{name}\u{201d}."),
         _ if lost > ASK_PAST => format!("The {span} played since {are} lost, since this game is not saved."),
         _ => format!("The {span} played since {are} lost."),
     })
@@ -165,7 +165,7 @@ pub fn since_words(lost: usize, kept: Option<&str>) -> Option<String> {
 pub fn standing_words(n: usize) -> (String, String) {
     let edits = if n == 1 { "1 edit".to_string() } else { format!("{n} edits") };
     (
-        format!("Saved game \u{b7} {edits} \u{b7} they stand"),
+        format!("Saved game \u{b7} {edits} \u{b7} in force"),
         format!("The saved game holds {edits} made before it was opened. They stay in force and cannot be taken back. Only an edit made since the game was opened can be taken back."),
     )
 }
@@ -524,8 +524,8 @@ mod tests {
         assert!(asks_first(&s, now));
         let (title, lines) = card_words(&s, now, true).unwrap();
         assert_eq!(title, "Take back 25 years of play?");
-        assert_eq!(lines, ["Edit · Rent dividend changed from none to 25%", "Back to January 1850 · 25 years to play again", "The 25 years played since are kept as the save “Before taking back, January 1875”."]);
-        let kept = "The 25 years played since are kept as the save “Before taking back, January 1875”.";
+        assert_eq!(lines, ["Edit · Rent dividend changed from none to 25%", "Back to January 1850 · 25 years to play again", "The 25 years played since are saved as “Before taking back, January 1875”."]);
+        let kept = "The 25 years played since are saved as “Before taking back, January 1875”.";
         assert_eq!(tray_line(&s, now, true).unwrap(), format!("Last edit · Rent dividend changed from none to 25%\nTaking it back restores January 1850. {kept}"));
         assert_eq!(taken_back_words("January 1850", "the Rent dividend was set to 25%", 300, Some("Before taking back, January 1875")), format!("Taken back to January 1850, before the Rent dividend was set to 25%. {kept} Clock paused."));
         // a game that is not being saved says so, and keeps nothing

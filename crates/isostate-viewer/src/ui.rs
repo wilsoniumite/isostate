@@ -1762,7 +1762,7 @@ fn topbar_text(
     if sandbox.is_some() {
         title(typed.clone().unwrap_or_else(|| format!("Simulation \u{00b7} {}", crate::saves::save_name(given.as_deref(), r.header.meta.seed))));
     }
-    let vals = island_figures(r, k);
+    let vals = island_figures(r, k, tl.t);
     for (mut t, slot) in &mut slots {
         if let Some(v) = vals.get(slot.0) {
             if t.0 != *v {
@@ -1790,9 +1790,13 @@ fn crest_number_size(number: &str) -> f32 {
 
 /// The figures on the island's card for year `k`, from the record: its
 /// people, and its works standing (the record's yearly count of works).
-pub fn island_figures(r: &Replay, k: usize) -> [String; 2] {
-    let people = replay::annual(r, "pop", k).unwrap_or(0.0);
-    let works = replay::annual(r, "firms", k).unwrap_or(0.0);
+pub fn island_figures(r: &Replay, k: usize, t: f32) -> [String; 2] {
+    // (as they stood at the newest month played by the clock, as the region's card says them; a
+    // year's mean of its months is a count of no one moment: 21 December 2026, an explorer read
+    // 731,085 here and 736,939 on the card)
+    let at = |name: &str| replay::count_at(r, name, t).or_else(|| replay::annual(r, name, k));
+    let people = at("pop").unwrap_or(0.0);
+    let works = at("firms").unwrap_or(0.0);
     // bare numbers beside their icons
     [crate::fmt_pop(people), thousands(works.round())]
 }
