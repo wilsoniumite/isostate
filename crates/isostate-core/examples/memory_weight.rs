@@ -64,7 +64,6 @@ fn main() {
     if let Some(d) = args.get(3) {
         island = isostate_core::island::Island::parse(&format!("density={d}")).expect("an island's settings");
     }
-    let last_year = *years.iter().max().unwrap();
     let t0 = Instant::now();
     let mut g = Game::begin_with(Rules::Game, 7, 0, isostate_core::save::LATEST_YEAR, &start, Switches::default(), &island).unwrap();
     let (p, w) = private_bytes();
