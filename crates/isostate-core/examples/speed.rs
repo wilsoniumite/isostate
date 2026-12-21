@@ -15,6 +15,7 @@ use std::time::Instant;
 use isostate_core::params::Rules;
 use isostate_core::save::{self, Game, Switches};
 use isostate_core::state_file::Packed;
+use isostate_globe::m;
 
 fn people(g: &Game) -> f64 {
     g.sim.st.pop.iter().sum::<f64>()
@@ -50,6 +51,55 @@ fn main() {
                 save::write_file(&path, &g, "speed", false, None, 0, &Packed::default()).expect("a save");
                 println!("saved {} at the turn into {year}, {:.0} s played", path.display(), t0.elapsed().as_secs_f64());
             }
+        }
+        Some("works") => {
+            // the works of a save after a month played: how many the line ran, how big they
+            // are, how old, and the methods with most of them
+            let path = args.get(1).expect("a save");
+            let (_, mut g, _): (_, Game, Packed) = save::open_file(std::path::Path::new(path)).expect("the save");
+            g.month().expect("a month");
+            let st = &g.sim.st;
+            let C = &g.sim.content;
+            let alive: Vec<usize> = (0..st.F_count).filter(|&f| st.f_alive[f]).collect();
+            let ran = |f: usize| st.line.give.get(f).copied().unwrap_or(0.0);
+            let n = alive.len().max(1) as f64;
+            let share = |lo: f64, hi: f64| alive.iter().filter(|&&f| ran(f) > lo && ran(f) <= hi).count() as f64 / n;
+            println!(
+                "{} works of {:.0} people; the line gave none to {:.3} of them, up to a tenth of its capacity to {:.3}, up to a half to {:.3}, up to 0.99 to {:.3}, all to {:.3}",
+                alive.len(),
+                people(&g),
+                alive.iter().filter(|&&f| !(ran(f) > 0.0)).count() as f64 / n,
+                share(0.0, 0.1),
+                share(0.1, 0.5),
+                share(0.5, 0.99),
+                share(0.99, 2.0)
+            );
+            let cap: f64 = alive.iter().map(|&f| st.f_K[f]).sum();
+            let used: f64 = alive.iter().map(|&f| st.f_K[f] * ran(f)).sum();
+            let hands: f64 = alive.iter().map(|&f| st.f_labor[f]).sum();
+            println!("capacity in use {:.3}; hands in works {:.0}, {:.1} a works", used / cap.max(1e-12), hands, hands / n);
+            let mut size: Vec<f64> = alive.iter().map(|&f| st.f_labor[f]).collect();
+            size.sort_by(|a, b| a.total_cmp(b));
+            let at = |q: f64| size[((size.len() - 1) as f64 * q) as usize];
+            println!("hands a works: 10th {:.2} median {:.2} 90th {:.2} 99th {:.2}", at(0.1), at(0.5), at(0.9), at(0.99));
+            let mut age: Vec<i64> = alive.iter().map(|&f| g.sim.year - st.f_born[f]).collect();
+            age.sort_unstable();
+            println!("years old: 10th {} median {} 90th {}", age[age.len() / 10], age[age.len() / 2], age[age.len() * 9 / 10]);
+            let mut by: std::collections::BTreeMap<usize, (usize, usize, f64)> = Default::default();
+            for &f in &alive {
+                let e = by.entry(st.method(f)).or_default();
+                *e = (e.0 + 1, e.1 + usize::from(ran(f) > 0.0), e.2 + st.f_labor[f]);
+            }
+            let mut rows: Vec<(usize, usize, usize, f64)> = by.into_iter().map(|(m, (c, r, l))| (c, r, m, l)).collect();
+            rows.sort_by(|a, b| b.0.cmp(&a.0));
+            for (c, r, m, l) in rows.iter().take(25) {
+                println!("  {:>6} works, {:>6} of them run, {:>8.0} hands: {}", c, r, l, C.method_name[*m]);
+            }
+            let mut cells: std::collections::BTreeMap<(usize, usize), usize> = Default::default();
+            for &f in &alive {
+                *cells.entry((st.f_cell[f], st.method(f))).or_default() += 1;
+            }
+            println!("{} cells with a method, {:.2} works of one method on a cell; {} towns", cells.len(), n / cells.len().max(1) as f64, st.town_active.iter().filter(|&&a| a).count());
         }
         Some("play") => {
             let path = std::path::PathBuf::from(args.get(1).expect("a save"));
@@ -89,6 +139,8 @@ fn main() {
                 let mut by_kind: Vec<Vec<f64>> = vec![Vec::new(); 7];
                 // (the moves where the kind of the last way needed stayed, and where it changed)
                 let (mut stayed, mut turned_kind): (Vec<f64>, Vec<f64>) = (Vec::new(), Vec::new());
+                // (from which kind to which, the count and the sum of the moves)
+                let mut turns = [[(0usize, 0.0f64); 7]; 7];
                 let mut home_moves: Vec<f64> = Vec::new();
                 let mut wage_moves: Vec<f64> = Vec::new();
                 let (mut flips, mut seen, mut hungry, mut passes) = (0usize, 0usize, 0usize, 0usize);
@@ -105,11 +157,11 @@ fn main() {
                         for t in 0..home_was.len() {
                             let (a, b) = (home_was[t], line.home_price[t]);
                             if a.is_finite() && b.is_finite() && a > 0.0 && b > 0.0 {
-                                home_moves.push((b / a).ln().abs());
+                                home_moves.push(m::ln(b / a).abs());
                             }
                             let (a, b) = (wage_was[t], st.wage[t]);
                             if a.is_finite() && b.is_finite() && a > 0.0 && b > 0.0 && st.town_active[t] {
-                                wage_moves.push((b / a).ln().abs());
+                                wage_moves.push(m::ln(b / a).abs());
                             }
                         }
                     }
@@ -133,15 +185,17 @@ fn main() {
                         for k in 0..n {
                             let (a, b) = (was[k], line.price[k]);
                             if a.is_finite() && b.is_finite() && a > 0.0 && b > 0.0 {
-                                moves.push((b / a).ln().abs());
-                                by_kind[line.set_by[k] as usize % 7].push((b / a).ln().abs());
+                                moves.push(m::ln(b / a).abs());
+                                by_kind[line.set_by[k] as usize % 7].push(m::ln(b / a).abs());
                                 seen += 1;
                                 let (now, h) = (line.set_by[k], kinds[k]);
                                 if now != h[0] && h[0] != 0 && (now == h[1] || now == h[2]) {
                                     flips += 1;
                                 }
                                 if h[0] != 0 {
-                                    if now == h[0] { stayed.push((b / a).ln().abs()) } else { turned_kind.push((b / a).ln().abs()) }
+                                    if now == h[0] { stayed.push(m::ln(b / a).abs()) } else { turned_kind.push(m::ln(b / a).abs()) }
+                                    let cell = &mut turns[h[0] as usize % 7][now as usize % 7];
+                                    *cell = (cell.0 + 1, cell.1 + m::ln(b / a).abs());
                                 }
                             }
                         }
@@ -184,6 +238,18 @@ fn main() {
                     let parts: Vec<String> = (0..7).map(|k| format!("{} {:.2} of them, median {:.4} 90th {:.4}", kind[k], by_kind[k].len() as f64 / all, med(&mut by_kind[k], 0.5), med(&mut by_kind[k], 0.9))).collect();
                     println!("    by what set the price: {}", parts.join("; "));
                     let both = (stayed.len() + turned_kind.len()).max(1) as f64;
+                    let mut pairs: Vec<(usize, f64, usize, usize)> = Vec::new();
+                    for a in 0..7 {
+                        for b in a + 1..7 {
+                            let (n, sum) = (turns[a][b].0 + turns[b][a].0, turns[a][b].1 + turns[b][a].1);
+                            if n > 0 {
+                                pairs.push((n, sum / n as f64, a, b));
+                            }
+                        }
+                    }
+                    pairs.sort_by(|x, y| y.0.cmp(&x.0));
+                    let changes: usize = pairs.iter().map(|p| p.0).sum();
+                    println!("    the kinds it changed between: {}", pairs.iter().take(8).map(|&(n, mean, a, b)| format!("{} and {} {:.2} (mean move {:.3})", kind[a], kind[b], n as f64 / changes.max(1) as f64, mean)).collect::<Vec<_>>().join("; "));
                     println!(
                         "    the kind of the last way needed stayed in {:.3} of them, median {:.4} 90th {:.4}; changed in {:.3}, median {:.4} 90th {:.4}",
                         stayed.len() as f64 / both,
