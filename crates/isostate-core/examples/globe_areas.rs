@@ -33,6 +33,11 @@
 //! `--months` prints, beside each planet's line, the land's mean temperature and rain month by
 //! month and its mean latitude: the region's year the view's seasons read (the hemisphere piece,
 //! 20 December 2026).
+//!
+//! `--depths` prints, beside each planet's line, for each ground the region holds, its squares and
+//! how they can come to be known (docs/rules/market-news.md): where a node shows it, and else by the
+//! least depth to the top of a node holding it, in the bands of the survey's tools (`market_news`'s
+//! `rods_m` and `bores`: by rods, by deep boring, by the cable tool, and deeper).
 #![allow(non_snake_case)]
 use isostate_core::globeland;
 use isostate_core::params::default_params;
@@ -64,12 +69,47 @@ fn coal_line(name: &str, w: &World) {
     println!("    {name}: coal cells {}, their field by tenths (10, 25, 50, 75, 90): {}; at the field's most {:.0}%; summed {:.0}", v.len(), tenths(v.clone()), 100.0 * full as f64 / v.len().max(1) as f64, v.iter().sum::<f64>());
 }
 
+/// For each ground `w` holds: its squares, those where a node shows it, and the rest by the least
+/// depth to the top of a node holding it, against the survey's tools' reach.
+fn depth_lines(w: &World, P: &isostate_core::params::Params) {
+    let lf = w.landform.as_deref().unwrap();
+    let ds = &lf.deposits;
+    let mn = &P.market_news;
+    let mut reach: Vec<(String, f64)> = vec![("rods".into(), mn.rods_m)];
+    let mut tools: Vec<(&String, &f64)> = mn.bores.iter().collect();
+    tools.sort_by(|a, b| a.1.total_cmp(b.1));
+    reach.extend(tools.into_iter().map(|(n, &m)| (n.clone(), m)));
+    let head: Vec<String> = reach.iter().map(|(n, m)| format!("{n} {m:.0} m")).collect();
+    println!("    ground: squares, shown, then the rest by the least top within: {}, deeper", head.join(", "));
+    for o in &w.ores {
+        let Some(d) = ds.kind(&o.ground) else { continue };
+        let (mut squares, mut shown, mut band) = (0usize, 0usize, vec![0usize; reach.len() + 1]);
+        let mut tops = Vec::new();
+        for c in 0..o.field.len() {
+            if o.field[c] <= 0.0 {
+                continue;
+            }
+            squares += 1;
+            if ds.nodes(c, w.W).any(|k| d.shows(k)) {
+                shown += 1;
+                continue;
+            }
+            let top = ds.nodes(c, w.W).filter(|&k| d.holds(k)).map(|k| d.top_m(k) as f64).fold(f64::INFINITY, f64::min);
+            tops.push(top);
+            band[reach.iter().position(|r| top <= r.1).unwrap_or(reach.len())] += 1;
+        }
+        let tops = if tops.is_empty() { "none".to_string() } else { tenths(tops.into_iter().filter(|t| t.is_finite()).collect()) };
+        println!("    {}: {squares}, shown {shown}, {}; hidden tops by tenths (10 25 50 75 90) {tops}", o.ground, band.iter().map(|b| b.to_string()).collect::<Vec<_>>().join(" / "));
+    }
+}
+
 fn main() {
     let a: Vec<String> = std::env::args().skip(1).collect();
     let list = seeds(a.first().map_or("1-8", String::as_str));
     let coal = a.iter().any(|s| s == "--coal");
     let grounds = a.iter().any(|s| s == "--grounds");
     let months = a.iter().any(|s| s == "--months");
+    let depths = a.iter().any(|s| s == "--depths");
     // the content a game is played on (`tree::content`: the Matter world's goods laid on the game's)
     let content = isostate_core::tree::content(&default_params(), isostate_core::params::Rules::Game.content()).expect("the game's content");
     println!("planet\twhere\tland\tland %\tcoast\tA\tB\tC\tD\tE\tno trees %\tice % of land\tice % of area\trivers in\tmost m3/s\tmountains %\thills %\tcorn land\tover island's\tmean fertility\tcoal\tore\train 10/50/90\thighest m\tland over 3,277 m %\tlakes km2\tlargest lake km2\tkey grounds lacking");
@@ -173,6 +213,9 @@ fn main() {
             println!("    grounds {} of {} ({:.0}%), goods makeable {} of {} ({:.0}%); lacking: {}", held.len(), all.len(), 100.0 * held.len() as f64 / all.len() as f64, can, could, 100.0 * can as f64 / could.max(1) as f64, lacking.iter().map(|s| s.as_str()).collect::<Vec<_>>().join(", "));
             // the lakes, which the crossings number in 8 bits (`crossings::Fine::lake`, 255 at most)
             println!("    lakes {} (the crossings tell 255 apart)", mended.lakes.len());
+        }
+        if depths {
+            depth_lines(&w, &P);
         }
         if coal {
             coal_line("the field", &w);

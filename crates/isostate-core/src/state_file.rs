@@ -75,8 +75,10 @@ pub const MAGIC: &[u8; 8] = b"ISOSAVE\n";
 /// and `rent_town`, their sums in `Month`, `YearSums` and `PurseYear`, the ages' deaths of a dearth, the books' `tax_rent`
 /// and `relief`, the kitchens' `Reading::hands_short`, and coverage's two sums, `YearSums::floors` and
 /// `living`: docs/rules/state.md, relief.md and gauges.md;
-/// 28 laws by voice, `State::voice`: docs/rules/voice.md.)
-pub const LAYOUT: u32 = 28;
+/// 28 laws by voice, `State::voice`: docs/rules/voice.md;
+/// 29 how deep each square was tested, `market_news::Surveys::tested`, in place of
+/// whether it was: docs/rules/market-news.md.)
+pub const LAYOUT: u32 = 29;
 
 /// The fingerprint of what a game is kept as in this layout (`fingerprint`
 /// of `save::Game`). A test holds the two together: a change to what a
@@ -85,7 +87,7 @@ pub const LAYOUT: u32 = 28;
 /// as a type moved to another module of the same name, or a new compiler's
 /// way of naming a type, is set here without changing `LAYOUT`.) A save's
 /// head carries it, and a save whose fingerprint is another is not opened.
-pub const SHAPE: u64 = 0xe278_894a_083f_9867;
+pub const SHAPE: u64 = 0xcabf_52fd_bf19_4931;
 
 // ---------------------------------------------------------------- writing and reading
 

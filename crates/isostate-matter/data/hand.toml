@@ -196,7 +196,7 @@ why = "no counterpart: motors, lamps and sets are matter's inventions, not a goo
 
 [good.oil]
 counterpart = "cpd:C16H34"
-why = "oil as a heavy oil. On this island it comes from coal. Ports bring ideas and no cargo of crude oil."
+why = "oil as a heavy oil. It comes from coal (the tree's oil from coal) and, where a region has an oil field, from crude by the export's refinery (choices.toml, [[way]] crude, 21 December 2026). Ports bring ideas and no cargo of crude oil."
 
 [good.fertiliser]
 counterpart = "cpd:NH3"

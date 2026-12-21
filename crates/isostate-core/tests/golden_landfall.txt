@@ -11,10 +11,10 @@
 # them again on the merged tree with
 #   ISOSTATE_GOLDEN_WRITE="what moved them and why" cargo test -p isostate-core --test golden_game -- --nocapture
 # which writes the reason as the one line below (git keeps the earlier ones).
-# Taken: carting costs hands at the town's wage from 1750 on every start
-# (0.015 / 4.49 hands a unit), the coin freight and the station's year gone;
-# on the new metals' routes
-1750-1775 economy  0xcdb7f0c496ab7fdd
-1750-1775 books    0xbbca68ddbb50b2a8
-1750-1775 news     0xe0a970f1a7c89253
-1750-1775 run.bin  0x24759a9ded6d6d23
+# Taken: A district changing its market town is news, and a founding says that
+# nobody moves: the news and the run's file, on the history with wells bored
+# deeper
+1750-1775 economy  0xda8f79cd2a9a7a5d
+1750-1775 books    0x16df7127dcb93608
+1750-1775 news     0x06becc9ecc1d452b
+1750-1775 run.bin  0x3b0a40237bd9a4ea
