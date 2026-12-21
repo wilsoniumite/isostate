@@ -4,6 +4,8 @@ What changed for a player in each marked version, the newest first. The game sho
 
 ## 0.9.0-dev
 
+**Wells are bored deeper as the years go.** A town's surveyors prove the ground as deep as their tools reach. Rods reach 183 m, the deep bore of 1841 reaches 548 m. The drilling rig of 1859 reaches 2,251 m, where the oil and gas lie. An oil field found that way is refined into oil and lamp oil. Lamp oil lights houses beside tallow and beeswax. The candle-makers have been informed.
+
 **Saving takes a ninth of the time.** The game saves each year in a ninth of the work it took. A save of 1900 is about a sixth larger. Saves made before open as ever. The disk has agreed to make room.
 
 **The whole region from far off.** Zoom out and the whole region is drawn, its town names no longer piled up. A game loaded from a save shows its fields and woods as played. The cut shows a lake's water, names each layer and fills the screen. The fog has agreed to stand further back.

@@ -75,7 +75,7 @@ fn both_starts_use_the_same_world_and_a_save_plays_the_next_month_the_same() -> 
         let mut game = Game::begin(Rules::Game, 7, 123, 1900, landfall, Switches::default())?;
         let p = &game.sim.params;
         let c = &game.sim.content;
-        assert_eq!((c.G, c.M), (249, 245));
+        assert_eq!((c.G, c.M), (251, 249));
         let hay = c.gi("grass");
         let meadow = c.sector_name.iter().position(|s| s == "meadow").unwrap();
         assert!(c.grazed(meadow) && !c.sector_digs[meadow]);
