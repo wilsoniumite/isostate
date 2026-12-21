@@ -4,7 +4,7 @@ What changed for a player in each marked version, the newest first. The game sho
 
 ## 0.9.0-dev
 
-**What holds the wage.** People now opens with the wage card. It marks the wage at which each kind of task goes to a machine. It shows who does the work and where spending ends up. A click on a town's Wage opens that town's own. The wage finally has to explain itself.
+**What holds the wage.** People now opens with the wage card. It marks the wage at which each task goes to a machine, and who does the work. A click on a town's Wage opens that town's own. The wage finally has to explain itself.
 
 **The laws have a tab of their own.** Laws holds the rent dividend, public schooling, the pension and university places. Each law shows the year it took force, and whether the book or an edit put it there. Rest on another answer to see who would have paid and who would have got last year. The owners have read the rows on schooling and find them very fair.
 

@@ -228,7 +228,7 @@ pub fn card(p: &mut ChildSpawnerCommands, f: &Handle<Font>, images: &mut Assets<
         };
         if town.is_none() {
             for (i, (label, says)) in [
-                ("Real wage, made goods", "What a month's wage buys of the goods made in works, against 1750."),
+                ("Real wage, made goods", "What a month's wage buys of the goods firms make, against 1750."),
                 ("Real wage, land goods", "What a month's wage buys of the land's goods, against 1750."),
                 ("Real wage, all goods", "What a month's wage buys of all the goods households buy, against 1750."),
             ]
@@ -359,7 +359,7 @@ fn work(p: &mut ChildSpawnerCommands, f: &Handle<Font>, y: &Year, town: Option<u
         tip(
             "Who does the work",
             Some(crate::ui::thousands(all as f32)),
-            "Work in the works by class of task, as the workers it would take without machines. The bar is the share machines do. The tick is the share the works mean them to do.",
+            "Work in firms by class of task, as the workers it would take without machines. The bar is the share machines do. The tick is the share the firms mean them to do.",
             Vec::new(),
         ),
     );
@@ -376,7 +376,7 @@ fn work(p: &mut ChildSpawnerCommands, f: &Handle<Font>, y: &Year, town: Option<u
         let says = if k == PRESENCE {
             "Work only a person may do. No machine takes it."
         } else {
-            "The workers at this class of task in the works. Machines take the easiest tasks first."
+            "The workers at this class of task in firms. Machines take the easiest tasks first."
         };
         let t = tip(label, Some(workers.clone()), says, rows);
         p.spawn((Node { align_items: AlignItems::Center, column_gap: Val::Px(8.0), ..default() }, Interaction::default(), t)).with_children(|row| {
@@ -395,7 +395,7 @@ fn work(p: &mut ChildSpawnerCommands, f: &Handle<Font>, y: &Year, town: Option<u
     // the works whose method names no class of task
     if other > 0.5 {
         let workers = crate::ui::thousands(other as f32);
-        let t = tip("Other work", Some(workers.clone()), "Work in works whose method is not split into classes of task. No machine takes it.", Vec::new());
+        let t = tip("Other work", Some(workers.clone()), "Work in firms whose method is not split into classes of task. No machine takes it.", Vec::new());
         p.spawn((Node { align_items: AlignItems::Center, column_gap: Val::Px(8.0), ..default() }, Interaction::default(), t)).with_children(|row| {
             row.spawn((text(f, "Other work", 13.5, MUTED), Node { width: Val::Px(70.0), flex_shrink: 0.0, ..default() }));
             row.spawn((text(f, &workers, 13.5, INK), TextLayout::justify(Justify::Right), Node { width: Val::Px(62.0), flex_shrink: 0.0, ..default() }));
