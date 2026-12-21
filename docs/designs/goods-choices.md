@@ -80,6 +80,25 @@ Mended in matter (`crates/isostate-matter/data/plant.toml`, `src/plant_bills.rs`
 
 After: landfall 91 of 102 by 1800 on planet 7, every metal above made; the settled start 94 of 111 by 1775. Still unmade at landfall: gas, electricity, electricals, oil, fertiliser (main leaves them unmade too), calcium carbonate, aluminium, porcelain, a furnace lining of 1,400 C, twenty- and forty-storey floors.
 
+## The other ways (21 December 2026, ores-and-metals)
+
+The export wrote one card a good, matter's first row, so a metal history won from five ores came from one, and a region without that one ground never made it: 116 of 246 goods were never made in earnest on planets 1 and 7 (the late-industry report of that day). Now `choices.toml`'s `[[way]]` writes further methods for a good the export already makes (`make_<good>_<name>`): matter's row for the good, with the goods named in `fold` made by the rows named there in place of the cheapest. The ores a way takes are dug by mines of their own, as every ore is. Its year is the first of matter's decades whose know-how allows its rows, or history's year from its source (`year`) if that is later; a way of a good whose first card waits for its first buyer waits with it. Each way's source is written above its method.
+
+What the kept planets' regions hold (`globe_areas -- 1-8 --grounds`): the volcanogenic massive sulphide ("copper and zinc"), bauxite and salt are on all eight; the platinum reef on none; cryolite on 2, 3 and 4; lead and zinc on 1, 2 and 5; tin lodes on 1 to 4 and 8, tin placers on 1 to 4; gold placers on 1 and 3 to 6; gas on 1 to 4 and 8; fluorspar on 1 to 5. The ways:
+
+| Way | Ground | Year | Source |
+|---|---|---|---|
+| Lead from the massive sulphide's galena | copper and zinc | 1750 | Wikipedia, "Volcanogenic massive sulfide ore deposit" |
+| Zinc from its blende, floated, roasted and distilled | copper and zinc | 1910 (flotation) | the same, and "Zinc smelting" |
+| Gold from its free gold, and gold washed from placers | copper and zinc; gold placer | with the first gold card (its first buyer) | the same; the placer picked by hand |
+| Platinum washed from the gold placers | gold placer | with the first platinum card | Wikipedia, "Platinum" |
+| Tin streamed from placers | tin placer | 1750 | Wikipedia, "Cassiterite" |
+| Aluminium by sodium (Deville) | bauxite, salt | 1940 (matter's sodium cell and argon) | Wikipedia, "Deville process" |
+| Aluminium in the cell on cryolite made from fluorspar | bauxite, fluorspar, oil | 1870 | Wikipedia, "Hall-Heroult process", "Cryolite" |
+| Sulphur from natural gas (Claus) | gas | 1883 | Wikipedia, "Claus process" |
+
+Picked by hand: the zinc and sodium ways take their low heat from coal, as the first cards do, where matter's cheapest heat of their decade is natural gas; the sodium of the molten salt's cell stands for Deville's chemical sodium. Not done: sulphuric acid from pyrite (making the massive sulphide's pyrite a valuable mineral, with a reaction burning it, moved sulphuric acid's first decade from 1860 to 1910 and the acids behind it later still, untraced), lead and zinc from the lead-and-zinc-in-limestone ore (the same ground as the sediment-hosted ore, so it reaches no new region), and copper from the massive sulphide (every kept region has a copper ground).
+
 ## The usual size (18 December 2026)
 
 A works' usual size (K0) was matter's least works for its own row, where its bill gave one, and was held under `most_value`, 2,250 hours of output a month at the game's price: a cap. Its reason was that matter's least works were "today's". Traced, they were not: `plant` divided the bill's least works, a year's output, by a month's, so that every least works was twelve times its source's. Mended, and the cap taken out. Taken out alone, with no other change, landfall made 72 of 103 goods and the settled start 84 of 108: the least works that remain too large are estimates (one furnace of the copper works taken for a tin smelter; a brick moulder's yard copied for a pottery). So the rule now: the usual size is the least works a source names at work in its time; where the least is estimated or copied from another kind's bill, nobody saw that works, and the card takes the usual rule, as many loads as are worth `usual_value` (450) hours at the game's own price. That rule had read matter's price of the first decade, which for a floor of a house was a twentieth of the game's. No number was added; `usual_value`, `least_k0` and `most_k0` stand as before (above), and the cap is gone.
