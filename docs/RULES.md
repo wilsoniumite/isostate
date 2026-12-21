@@ -133,6 +133,8 @@ Grades: **true** = a cause that holds for any good, town or person, numbers from
 | The book of acts, purse.rs:136-151 | schools and pensions met by the island | made up in timing | none before 1900; schools when towns hold 30%, then 6, 9, 11 years each 25 years; pension when over-64s pass 5.5% (70, 0.2 of the wage), later at 12 baskets a head (65, 0.25); teachers `school_hands` 0.1 a pupil, ≤ 0.25 of the hands left after carters, sinkers, navvies and menders (purse.rs:150, 353); school from 5 |
 | The university, university.rs | higher schooling paid by the treasury | half | first 5 years after the first schools act, second 50 after; intake by the table of years 1900-2050 (sourced); 3 years; staff 0.15 a student, two thirds teaching; rooms 60 a student, wear 0.02; ≤ 0.25 of the hands the teachers leave (university.rs:89, 555); a sixth of the treasury a month |
 | Pay by class: `pay`, pay.rs | (watches only) | | `bend` 0.3, `follow_years` 10 move nothing |
+| The rent dividend, econ.rs (`pay_rent`), [laws.md](rules/laws.md) | a part of the rent paid by head through the fund | made up: a law with no cause yet | the chips none, 25%, 50%, all; the game plays at none |
+| Who pays and who gets, laws.rs ([laws.md](rules/laws.md)) | last year's books read under each other answer (watches only) | | a farthing a head is neither for nor against |
 
 ## Rules that only watch
 

@@ -6,7 +6,7 @@ Under the commons, the rent of land goes into one fund that pays it out to every
 
 Code: `crates/isostate-core/src/commons.rs` (one function), used in `econ::step_month`. The game plays under the landlords (`rent_regime` = `Landlords`), where the fund never holds a penny. The commons is the other choice: `isostate-core run --regime commons`, or `rent_regime = "commons"` in a parameters file.
 
-1. `econ::pay_rent` takes the month's land rents of farms, works and town ground. Under the landlords they go to each town's landlords. Under the commons they all go into `st.fund_cash`.
+1. `econ::pay_rent` takes the month's land rents of farms, works and town ground. Under the landlords they go to each town's landlords. Under the commons they all go into `st.fund_cash`. Between the two, the rent dividend (`rent_by_head`, [laws.md](laws.md)) sends its part of each town's rent to the fund and the rest to the town's landlords.
 2. Under "dividends, common fund, issuance", `commons::fund_to_share` gives what the fund has to share: what it holds, and never less than nothing. Nine tenths of that leave the fund.
 3. That dividend, with the month's new money ([money.md](money.md)), is added to each town's household income by its share of the island's people.
 

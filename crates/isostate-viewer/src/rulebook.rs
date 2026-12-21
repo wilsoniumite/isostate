@@ -116,6 +116,11 @@ impl Known {
         self.out = true;
     }
 
+    /// The laws, empty before the first answer.
+    pub fn laws(&self) -> &[isostate_core::laws::Law] {
+        self.now.as_ref().map_or(&[], |n| &n.laws)
+    }
+
     pub fn entry(&self, name: &str) -> Option<&Entry> {
         self.entries().iter().find(|e| e.name == name)
     }
@@ -150,6 +155,13 @@ pub struct RuleChip {
     acts: bool,
 }
 
+impl RuleChip {
+    /// A chip of the Laws tab (laws_tab.rs), which the same clicks send.
+    pub fn new(name: &str, word: &str, value: Value, acts: bool) -> RuleChip {
+        RuleChip { name: name.to_string(), word: word.to_string(), value, acts }
+    }
+}
+
 pub fn plugin(app: &mut App) {
     app.init_resource::<Known>().add_systems(
         Update,
@@ -168,7 +180,7 @@ pub fn plugin(app: &mut App) {
 /// The rules are asked for when the tab opens and after any order's answer
 /// (`Game::answered`), and the tab is drawn again when the answer kept changes.
 fn ask(live: Res<Live>, game: Res<Game>, mut known: ResMut<Known>, mut ui: ResMut<UiState>, mut asked: Local<Option<u64>>, mut drawn: Local<u64>) {
-    if ui.tab != Some(crate::ui::Tab::Rules) {
+    if !matches!(ui.tab, Some(crate::ui::Tab::Rules) | Some(crate::ui::Tab::Laws)) {
         // asked afresh when the tab opens again
         *asked = None;
         return;
@@ -421,7 +433,7 @@ mod tests {
 
     fn tab(params: &isostate_core::params::Params) -> Known {
         let mut known = Known::default();
-        known.keep(RulesNow { entries: rulebook(params), unfound: Vec::new() });
+        known.keep(RulesNow { entries: rulebook(params), unfound: Vec::new(), laws: Vec::new() });
         known
     }
 
@@ -476,7 +488,7 @@ mod tests {
         let name = "money.growth";
         known.open_rule(&known.entry(name).unwrap().rule.clone());
         p.money.growth *= 2.0;
-        known.keep(RulesNow { entries: rulebook(&p), unfound: vec![("glass".into(), "Glass".into())] });
+        known.keep(RulesNow { entries: rulebook(&p), unfound: vec![("glass".into(), "Glass".into())], laws: Vec::new() });
         assert_eq!(known.open(), Some("Money and trade"));
         assert!(differs(known.entry(name).unwrap()));
         assert_eq!(known.entries().iter().filter(|e| differs(e)).count(), 1);

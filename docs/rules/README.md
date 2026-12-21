@@ -98,6 +98,7 @@ One line each: the name and its page.
 - **immigration**: settlers from abroad. [immigration.md](immigration.md)
 - **joint**: goods made together, a co-product's market. [joint.md](joint.md)
 - **land**: the land, made by water, a piece of a planet. [land.md](land.md)
+- **laws**: the laws on the screen, who put each in force, and who would pay and get under the others; the rent dividend's part. [laws.md](laws.md)
 - **landfall**: the second start, one town in a corner. [landfall.md](landfall.md)
 - **longrun**: bounds and freight that ride on the cost of living. [longrun.md](longrun.md)
 - **machines**: machinery bought where it pays. [machines.md](machines.md)
