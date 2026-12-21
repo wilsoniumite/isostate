@@ -71,16 +71,19 @@ pub const MAGIC: &[u8; 8] = b"ISOSAVE\n";
 /// planet's history and each cell's node of it, the planet's rock and what the waters do,
 /// `Landform::history`, `node`, `lith` and `waters`: docs/rules/land.md, "What the living
 /// things read";
-/// 27 the month's line, `State::hh_asked` and the content's `hand`, the books' `pay_hand`,
-/// and without the gaps' spells and speed, `Reckoning::open`, `closed` and `speed`, and the
-/// year's room, `works_added` and `ByMonth::room`: supply.md, piece 3;
-/// 28 the hours at home, `WhoState::home`, `home_hands`, `home_island` and
-/// `WhoYear::home`, `home_hands`, and the line's home hour: rules/hands.md;
-/// 29 what a month's line leaves the next, `State::line_was` in the place of `hh_asked`:
-/// rules/prices.md;
-/// 30 the year's line and what a town's works expect of the land's goods, `Was::cost_year`,
-/// `hand_year`, `fixed_year`, `sent_year` and `land_expect`, and without `Was::inputs`, which
-/// the month played as one sweep does not read: rules/prices.md.)
+/// 27 the rate on rent and the parish's relief, `PurseState::tax`, `rent_rate`, `relief`
+/// and `rent_town`, their sums in `Month`, `YearSums` and `PurseYear`, the ages' deaths of a dearth, the books' `tax_rent`
+/// and `relief`, the kitchens' `Reading::hands_short`, and coverage's two sums, `YearSums::floors` and
+/// `living`: docs/rules/state.md, relief.md and gauges.md;
+/// 28 to 30 the month's line (supply.md, piece 3; 28 and 29 were steps on its branch and
+/// no game of theirs left it): the content's `hand` and the books' `pay_hand`; the hours
+/// at home, `WhoState::home`, `home_hands`, `home_island` and `WhoYear::home`,
+/// `home_hands`, and the line's home hour (rules/hands.md); what a month's line leaves
+/// the next, `State::line_was`, with the year's line and what a town's works expect of
+/// the land's goods, `Was::cost_year`, `hand_year`, `fixed_year`, `sent_year` and
+/// `land_expect` (rules/prices.md); and without the gaps' spells and speed,
+/// `Reckoning::open`, `closed` and `speed`, and the year's room, `works_added` and
+/// `ByMonth::room`.)
 pub const LAYOUT: u32 = 30;
 
 /// The fingerprint of what a game is kept as in this layout (`fingerprint`
