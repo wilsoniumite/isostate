@@ -16,7 +16,7 @@ Planet 1's ground can make 220 goods. By 2050 it makes 162, never makes 78, and 
 
 ## The table by cause (planet 7)
 
-**The ground has none** (Stella decided on 18 December 2026 that a region is not given what it lacks). These are honest. History's regions without these grounds bought them, and here nothing comes from outside.
+**The ground has none** (a region is not given what it lacks: the manager's decision of 18 December 2026, which Stella had left to it, saying "it would be kind of nice to be able to have a truly isolated state"). These are honest. History's regions without these grounds bought them, and here nothing comes from outside.
 
 - Ores: nickel laterite, platinum reef, podiform chromite, gold placer, tin placer, lode tin, tungsten skarn, lead and zinc in limestone, the lead, zinc and silver ore, zinc oxide ore, epithermal gold and silver, cobalt arsenide, rare-metal pegmatite, carbonatite, rare-earth clay, natural gas, fluorspar, native sulphur, cryolite (19).
 

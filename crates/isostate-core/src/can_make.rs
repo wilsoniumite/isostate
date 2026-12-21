@@ -9,9 +9,11 @@
 //! method's own outputs do not count against it, and a method that burns
 //! needs one fuel had), until nothing more is added. Every idea is taken as
 //! found: a good counted here may still wait on its idea, its price or a
-//! buyer in a history. A region is not given what it lacks, and the game
-//! warns at the pick (Stella's decision of 18 December 2026): this is the
-//! count the warning reads.
+//! buyer in a history. A region is not given what it lacks (the manager's
+//! decision of 18 December 2026, which Stella had left to it), and the game
+//! warns at the pick (her wish of that day: "warn the player basically that
+//! a region is missing an important ore"): this is the count the warning
+//! reads.
 
 use crate::content::Content;
 use crate::state::State;
