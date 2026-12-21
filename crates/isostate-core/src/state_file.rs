@@ -73,7 +73,8 @@ pub const MAGIC: &[u8; 8] = b"ISOSAVE\n";
 /// things read";
 /// 27 the rate on rent and the parish's relief, `PurseState::tax`, `rent_rate`, `relief`
 /// and `rent_town`, their sums in `Month`, `YearSums` and `PurseYear`, the ages' deaths of a dearth, the books' `tax_rent`
-/// and `relief`, and the kitchens' `Reading::hands_short`: docs/rules/state.md and relief.md.)
+/// and `relief`, the kitchens' `Reading::hands_short`, and coverage's two sums, `YearSums::floors` and
+/// `living`: docs/rules/state.md, relief.md and gauges.md.)
 pub const LAYOUT: u32 = 27;
 
 /// The fingerprint of what a game is kept as in this layout (`fingerprint`
@@ -83,7 +84,7 @@ pub const LAYOUT: u32 = 27;
 /// as a type moved to another module of the same name, or a new compiler's
 /// way of naming a type, is set here without changing `LAYOUT`.) A save's
 /// head carries it, and a save whose fingerprint is another is not opened.
-pub const SHAPE: u64 = 0x7341_db6b_5f4e_7490;
+pub const SHAPE: u64 = 0xcef8_b900_4412_ac81;
 
 // ---------------------------------------------------------------- writing and reading
 
@@ -1472,7 +1473,7 @@ keep!(ProjectSnap { a, b, done });
 use crate::rail_course::Promoted;
 keep!(Promoted { year, new_cells, paid, links });
 use crate::purse::PurseYear;
-keep!(PurseYear { year, rate, tax, schools, pensions, base, treasury, months_held, income, teachers, teachers_want, hands, pensioners, pupils, school_law, school_level, pension_age, pension_share, cut, short_months, university, net_old_many, net_old_few, net_pupils_many, net_pupils_few, services_share, rent_rate, rent_tax, rent_tax_owners, rent, coverage, relief_law, relief, relief_owners, relief_want, relief_months });
+keep!(PurseYear { year, rate, tax, schools, pensions, base, treasury, months_held, income, teachers, teachers_want, hands, pensioners, pupils, school_law, school_level, pension_age, pension_share, cut, short_months, university, net_old_many, net_old_few, net_pupils_many, net_pupils_few, services_share, rent_rate, rent_tax, rent_tax_owners, rent, coverage, over_floors, relief_law, relief, relief_owners, relief_want, relief_months });
 use crate::rail_course::RailCourse;
 keep!(RailCourse { year, pts, levels, q });
 use crate::machines::RawLandMachines;

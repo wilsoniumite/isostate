@@ -34,8 +34,9 @@
 //!   and the rate taken of it in `month`.
 //! - **The parish** (`state.relief`, docs/rules/relief.md): after the month
 //!   (`rents`), workers short of food are given the money to buy it, out of a
-//!   rate on their town's rent. And coverage, the year's rent over everybody's
-//!   bare living (docs/rules/gauges.md, "Coverage").
+//!   rate on their town's rent. And coverage, the year's rent over a
+//!   respectable living for everybody, and beside it the rent over everybody's
+//!   floors (docs/rules/gauges.md, "Coverage").
 //!
 //! Not built, and where each will hang: the tax on spending (as households
 //! and landlords settle, beside `hh_spend` in `econ::step_month`); the
@@ -250,9 +251,12 @@ pub struct YearSums {
     pub relief: f64,
     pub relief_owners: f64,
     pub relief_want: f64,
-    /// the bare living of everybody: each month's cost of the floors a head
-    /// (`State::subcost`) times the people, summed (coverage's denominator)
+    /// everybody's floors: each month's cost of the floors a head
+    /// (`State::subcost`) times the people, summed
     pub floors: f64,
+    /// a respectable living for everybody: each month's
+    /// `basket::respectable_living`, summed (coverage's denominator)
+    pub living: f64,
     /// months in which some town's workers were given relief
     pub relief_months: usize,
 }
@@ -307,9 +311,13 @@ pub struct PurseYear {
     pub rent_tax_owners: f64,
     /// the land's rent of the year, its towns' above nothing
     pub rent: f64,
-    /// coverage: the year's rent over the bare living of everybody for the year
+    /// coverage: the year's rent over a respectable living for everybody for
+    /// the year, Allen's respectable basket a head of a family of four
     /// (docs/rules/gauges.md, "Coverage")
     pub coverage: f64,
+    /// the year's rent over everybody's floors for the year, the least a head
+    /// needs bought the cheapest way
+    pub over_floors: f64,
     /// the parish's relief (docs/rules/relief.md): the law in force, what it
     /// paid, the owners' part of the poor rate, what it would have paid under the
     /// parish, and the months it paid in
@@ -629,7 +637,8 @@ fn ration_prices(st: &State, C: &Content) -> Vec<f64> {
 /// Both fall on the rent where it went: the owners' part out of the owners'
 /// purse, the part paid by head out of the common fund. The relief goes into
 /// the workers' purse and counts as the month's income, as a pension does. And
-/// the bare living of everybody this month, for coverage.
+/// everybody's floors and a respectable living for everybody this month, for
+/// coverage.
 pub fn rents(st: &mut State, C: &Content, P: &Params) {
     if !on(P) {
         return;
@@ -638,6 +647,7 @@ pub fn rents(st: &mut State, C: &Content, P: &Params) {
     let T = st.T_max.min(st.hh_cash.len()).min(st.lord_cash.len());
     let part = P.rent_part();
     let floors: f64 = (0..T).filter(|&t| st.town_active[t]).map(|t| st.subcost.get(t).copied().unwrap_or(0.0) * st.pop[t]).sum();
+    let living = crate::basket::respectable_living(st, C, P);
     let short = std::mem::take(&mut st.engel.meals.month.hands_short);
     let price = if short.iter().any(|&x| x > 0.0) { ration_prices(st, C) } else { Vec::new() };
     let (rate, relieve) = (st.purse.rent_rate, st.purse.relief > 0.0);
@@ -679,6 +689,7 @@ pub fn rents(st: &mut State, C: &Content, P: &Params) {
     s.relief_owners += m.relief_owners;
     s.relief_want += m.relief_want;
     s.floors += floors;
+    s.living += living;
     if m.relief > 0.0 {
         s.relief_months += 1;
     }
@@ -686,13 +697,15 @@ pub fn rents(st: &mut State, C: &Content, P: &Params) {
     (p.month.relief, p.month.relief_owners, p.month.relief_want) = (m.relief, m.relief_owners, m.relief_want);
 }
 
-/// The coverage of every closed year, as (place in the series registry, the
-/// year's figure), for the viewer (`live::LiveYear::year_series`).
+/// Coverage and the rent over everybody's floors in a closed year, as (place
+/// in the series registry, the year's figure), for the viewer
+/// (`live::LiveYear::year_series`).
 pub fn year_series(st: &State, year: i64) -> Vec<(usize, f64)> {
-    match (st.series.index.get("state_coverage"), st.purse.years.iter().rev().find(|y| y.year == year)) {
-        (Some(&s), Some(y)) => vec![(s, y.coverage)],
-        _ => Vec::new(),
-    }
+    let Some(y) = st.purse.years.iter().rev().find(|y| y.year == year) else { return Vec::new() };
+    [("state_coverage", y.coverage), ("state_rent_over_floors", y.over_floors)]
+        .into_iter()
+        .filter_map(|(name, v)| st.series.index.get(name).map(|&s| (s, v)))
+        .collect()
 }
 
 /// What the state bought this month (the teachers, and the university's staff
@@ -722,7 +735,8 @@ pub fn add_series(reg: &mut Series, P: &Params, n_months: usize) {
     reg.add("state_relief_share", "Poor relief over income", "state", "share", n_months);
     // coverage (docs/rules/gauges.md, "Coverage"): the year's figure in its twelve
     // months, written as the year closes, as the gauges' are
-    reg.add("state_coverage", "Rent over the bare living of everybody", "distribution", "share", n_months);
+    reg.add("state_coverage", "Coverage: rent over a respectable living for everybody", "distribution", "share", n_months);
+    reg.add("state_rent_over_floors", "Rent over everybody's floors", "distribution", "share", n_months);
 }
 
 /// The month's figures (`observer::record_month`), with `gdp` the month's output.
@@ -851,18 +865,21 @@ pub fn close_year(st: &mut State, C: &Content, P: &Params, year: i64) {
         rent_tax: sums.rent_tax,
         rent_tax_owners: sums.rent_tax_owners,
         rent: sums.rent,
-        coverage: if sums.floors > 0.0 { sums.rent / sums.floors } else { f64::NAN },
+        coverage: if sums.living > 0.0 { sums.rent / sums.living } else { f64::NAN },
+        over_floors: if sums.floors > 0.0 { sums.rent / sums.floors } else { f64::NAN },
         relief_law: p.relief,
         relief: sums.relief,
         relief_owners: sums.relief_owners,
         relief_want: sums.relief_want,
         relief_months: sums.relief_months,
     };
-    // coverage, the year's figure in its twelve months
-    if let Some(&k) = st.series.index.get("state_coverage") {
-        let k0 = ((year - C.start_year).max(0) as usize) * 12;
-        for d in st.series.data[k].iter_mut().skip(k0).take(12) {
-            *d = row.coverage;
+    // coverage and the rent over the floors, the year's figures in its twelve months
+    for (name, v) in [("state_coverage", row.coverage), ("state_rent_over_floors", row.over_floors)] {
+        if let Some(&k) = st.series.index.get(name) {
+            let k0 = ((year - C.start_year).max(0) as usize) * 12;
+            for d in st.series.data[k].iter_mut().skip(k0).take(12) {
+                *d = v;
+            }
         }
     }
     st.purse.years.push(row);
@@ -1101,4 +1118,4 @@ mod tests {
 crate::state_file::keep!(Month { tax, schools, pensions, teachers, pensioners, base, university, rent, rent_tax, rent_tax_owners, relief, relief_owners, relief_want });
 
 // kept in a saved game (state_file.rs)
-crate::state_file::keep!(YearSums { tax, schools, pensions, base, base_schools, university, teachers, teachers_want, pensioners, pupils, hands, months, short_months, town_before, town_net, rent, rent_tax, rent_tax_owners, relief, relief_owners, relief_want, floors, relief_months });
+crate::state_file::keep!(YearSums { tax, schools, pensions, base, base_schools, university, teachers, teachers_want, pensioners, pupils, hands, months, short_months, town_before, town_net, rent, rent_tax, rent_tax_owners, relief, relief_owners, relief_want, floors, living, relief_months });

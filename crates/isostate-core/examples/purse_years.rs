@@ -33,7 +33,7 @@ fn main() {
             g.give(Order::ByHand { edit: Edit::Rule { name: name.into(), value: json!(1.0) } }).expect(name);
         }
     }
-    println!("year,people,dearth_k,rent,coverage,rent_rate,pay_rate,rent_tax,rent_tax_owners,relief,relief_want,relief_owners,relief_months,income");
+    println!("year,people,dearth_k,rent,coverage,over_floors,rent_rate,pay_rate,rent_tax,rent_tax_owners,relief,relief_want,relief_owners,relief_months,income");
     let trace: Option<i64> = args.iter().find_map(|a| a.strip_prefix("trace=")).and_then(|y| y.parse().ok());
     let mut said = 0;
     loop {
@@ -66,12 +66,13 @@ fn main() {
         for y in &st.purse.years[said..] {
             let a = st.ages.years.iter().find(|a| a.year == y.year);
             println!(
-                "{},{:.0},{:.3},{:.6e},{:.5},{:.5},{:.5},{:.6e},{:.6e},{:.6e},{:.6e},{:.6e},{},{:.6e}",
+                "{},{:.0},{:.3},{:.6e},{:.5},{:.5},{:.5},{:.5},{:.6e},{:.6e},{:.6e},{:.6e},{:.6e},{},{:.6e}",
                 y.year,
                 a.map_or(f64::NAN, |a| a.people),
                 a.map_or(f64::NAN, |a| a.dearth_k),
                 y.rent,
                 y.coverage,
+                y.over_floors,
                 y.rent_rate,
                 y.rate,
                 y.rent_tax,

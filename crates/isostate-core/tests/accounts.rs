@@ -558,8 +558,8 @@ fn a_viewer_that_takes_the_months_as_they_come_is_told_the_years_figures() {
     let own: Vec<usize> = (0..stat.series.len()).filter(|&i| accounts::own_series(&stat.series[i].name) && !stat.series[i].name.starts_with("pay_")).collect();
     // the books' eight, and the gauges' that are read off them (docs/rules/gauges.md), which come the same way,
     // and the reckoning of the people's ages (docs/rules/people.md), which comes the same way too,
-    // and coverage, the purse's (docs/rules/gauges.md, "Coverage")
-    assert_eq!(own.len(), 8 + isostate_core::gauges::SERIES.len() + isostate_core::ages::N_SERIES + 1);
+    // and coverage and the rent over the floors, the purse's (docs/rules/gauges.md, "Coverage")
+    assert_eq!(own.len(), 8 + isostate_core::gauges::SERIES.len() + isostate_core::ages::N_SERIES + 2);
     let mut cursor = live::LiveCursor::new(&C);
     let mut held = vec![vec![f64::NAN; 36]; stat.series.len()];
     // the last year's month-end prices as they were sent, `[month][town * G + good]`

@@ -77,7 +77,7 @@ fn figure_word(x: &Figure) -> String {
 /// A figure's tooltip, with its past drawn under it.
 pub fn figure_tip(x: &Figure) -> TipBody {
     let says = match x.label {
-        "Coverage" => "The land's rent over what a bare living costs everybody in the region. It is how much of everybody's living the rent could pay. In the United States it was near 30% in 2025, and near 5% in the 1950s.",
+        "Coverage" => "How much of a modest living for everybody the land's rent could pay. The living is a working family's bread, meat, milk, beer, cloth, soap, light and fuel. In the United States it was near 30% in 2025, and near 5% in the 1950s.",
         "Rate on rent" => "The share of the land's rent the treasury takes this year. Under a tax on rent it is set so that the budget balances.",
         "Rate on pay" => "The share of pay the treasury takes this year. Under a tax on rent it covers only what the rent cannot.",
         _ => "Poor relief paid last year, over the region's income. The parish gives workers short of food the money to buy it.",

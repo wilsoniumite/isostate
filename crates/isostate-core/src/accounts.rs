@@ -1637,7 +1637,7 @@ pub fn own_series(name: &str) -> bool {
     // reckonings of pay by class and of the people's ages, which only watch:
     // docs/rules/pay.md, docs/rules/people.md; and births' watcher, docs/rules/births.md;
     // and coverage, the purse's year figure: docs/rules/gauges.md, "Coverage")
-    name.starts_with("acct_") || name.starts_with("gauge_") || name.starts_with("pay_") || name.starts_with("ages_") || name == "births_y_raised" || name == "state_coverage"
+    name.starts_with("acct_") || name.starts_with("gauge_") || name.starts_with("pay_") || name.starts_with("ages_") || name == "births_y_raised" || name == "state_coverage" || name == "state_rent_over_floors"
 }
 
 /// The headline series, added after everyone else's so those keep their places
