@@ -188,3 +188,14 @@ how far the butterfly had drifted by then, and past fifty years the honest
 picture is the band. A copy is about 400 MB in memory and 65 to 73 MB on
 disk; a clone takes a fifth of a second and an open under one second on a
 quiet machine.
+
+Seven coins on planet 7 (main of the same day, later: the metals' routes)
+make a band. In 1900 the coins stand +0.3% to +2.8% in people and −15% to
++9% in what the wage buys against the untouched game; the law stands +4.6%
+and −5.9%, outside the band in people and inside it in the wage. One
+history's real wage lies about 10% from the mean of eight, so a 10%
+difference at a hundred years wants nine histories a side to mean
+anything. The wage parts where a town is founded in one history and not
+the other (in 1817, on the pair that parted most), and the railways and
+works follow the town. That is why the coin's line is drawn and not a
+number from this table: the weather is the region's own, year by year.

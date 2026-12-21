@@ -40,7 +40,14 @@ cargo run --profile work -p isostate-core --example butterfly -- 2 half density=
    more than 5% and by more than 20% (a price standing in one and not the
    other counts as both); the share of works, a method on a square, that
    stand in one and not the other; and the towns.
-5. One line at the end, the ruler's reading: at 10, 25, 50 and 100 years,
+5. With several coins (`edit=coin1,coin2,...`, the K-th largest town's
+   households' purse each), the band: least, median and most of the
+   coins' differences by decade, the spread of one history's real wage, and
+   how many histories a 10% difference needs; and for the coin that parted
+   most, the first year its wage differs by 2%, the towns that differ most
+   that year and the news of that year and the two before in one history
+   and not the other.
+6. One line at the end, the ruler's reading: at 10, 25, 50 and 100 years,
    the butterfly's difference in people and in what the wage buys, beside
    the law's.
 
@@ -121,3 +128,66 @@ save up to 10 s and an open up to 3.6 s when the machine was most crowded).
 A history's year cost 5 to 6 processor seconds with the ruler's own reading
 (each part's bytes each month of the first years, and each year's whole game
 for the controls).
+
+## The band: seven coins
+
+Played on 21 December 2026 on main as it stood at d27d1e04 (the metals'
+routes; the region's 1800 differs from the table's above: 1,405,354 people
+in 13 towns): planet 7, the half start at the full default, from 1800 to
+1900, the untouched game, a coin moved in each of the seven largest towns'
+households' purses (`edit=coin1,...,coin7`) and the rent dividend at a
+quarter by head. Each coin against the untouched game, least / median /
+most of the relative difference:
+
+| Year | People | What the wage buys | Goods made |
+|---|---|---|---|
+| 1809 | −0.03% / +0.02% / +0.08% | −2.0% / +0.4% / +1.3% | 0 / 0 / 0 |
+| 1829 | −0.56% / −0.51% / −0.13% | −6.1% / −4.3% / −1.8% | −1 / 0 / 0 |
+| 1849 | −0.10% / +0.81% / +1.42% | −3.0% / +0.8% / +5.8% | 0 / +1 / +1 |
+| 1869 | +0.03% / +1.09% / +2.46% | −2.6% / +1.1% / +6.5% | −2 / −1 / 0 |
+| 1889 | −0.07% / +1.58% / +3.01% | −15.1% / −4.8% / +22.8% | −3 / 0 / +2 |
+| 1900 | +0.27% / +1.88% / +2.78% | −15.2% / −5.3% / +8.7% | −4 / +1 / +2 |
+| The law, 1900 | +4.58% | −5.9% | |
+
+(The share of the people in towns of 10,000 or more was read too, and is
+no measure at the full default: every town of planet 7 is over 10,000 from
+1800, in every history.)
+
+**How to read it.** The untouched game is one draw of the weather like any
+coin: here the seven coins stand +1.9% in people at the median against it
+in 1900, so the band's middle is not nothing. An edit is told from the
+weather only where it stands outside the band: the law's +4.6% in people
+does, by 1.8 points; its −5.9% in what the wage buys stands inside a band
+of −15% to +9%. Over the last ten years' means, one history's real wage
+lies 10.2% from the eight histories' mean (their standard deviation), so a
+difference of 10% between two groups of histories stands two standard
+errors clear only with **nine histories on each side**; one history beside
+one other tells a 10% difference at a hundred years from nothing at all
+only by luck.
+
+## Where the wage parts
+
+The coin that parted most (the fifth largest town's, +16.4% in the ten
+years' mean of 1891 to 1900) first differs by more than 2% in what the wage
+buys in 1819, and parts for good from 1847. In 1817 the untouched game
+founds a town, Ormbourne, and the coin's history does not; by 1819
+Ormbourne holds 123,000 people in the one and none in the other, the
+railways promoted in 1819 run to Stratborough in the one and to Salby in
+the other, and a canal opens from Melness in one alone. By 1847 the towns
+have traded places: Marheath 161,000 in the coin's history and 65,000 in
+the untouched game, Kelthorpe 49,000 and 128,000. In six of the seven coins
+the count of towns first differs before the wage parts by 2% (in 1806 or
+1817; the seventh in 1825, after it): the lump is a town founded in one
+history and not the other, and the ways and works that follow it. That is
+a finding about the market, filed in the backlog.
+
+## How long it takes
+
+The region played to 1800 costs 90 to 130 processor seconds (two to ten
+minutes by the clock); a history of a hundred years, 4.4 to 6 processor
+seconds a year with the ruler's own readings, which is 7 to 17 minutes by
+the clock on a quiet machine and 25 to 50 on a crowded one. Each history
+holds about 400 MB, and the ruler holds the game at FROM besides, so nine
+histories two at a time need about 2 GB; `reuse=yes` opens the save of an
+earlier run at FROM in place of playing to it. The band above, nine
+histories two at a time: 4,025 processor seconds, about 45 minutes.
