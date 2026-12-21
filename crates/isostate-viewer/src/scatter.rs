@@ -2198,23 +2198,48 @@ fn build_year_inner(r: &Replay, g: &Ground, slots: &Slots, cen: &[(f32, f32)], k
     // (both found in network.rs, where a cart on the road reads them too)
     let canal_lines = crate::network::canal_lines(r, cen, k);
     let canals = RoadIndex::of_lines(r.w, r.h, canal_lines.iter().map(|(line, _)| line.as_slice()));
-    for (c, m, lv) in crate::network::drawn_links(r, &g.worn, k) {
+    // (for ISOSTATE_TIMING: the links, and the clock in each part of their crossings)
+    let mut parts = [std::time::Duration::ZERO; 6];
+    let mut lap = |i: usize, t: &mut std::time::Instant| {
+        let now = std::time::Instant::now();
+        parts[i] += now - *t;
+        *t = now;
+    };
+    let links = crate::network::drawn_links(r, &g.worn, k);
+    for &(c, m, lv) in &links {
+        let mut t = std::time::Instant::now();
         // crossings (the core's docs/rules/crossings.md): a bridge only where the run built one, else a
         // ford or a ferry, on the road's course where it crosses the water (`network::course`)
         let crossed = r.crossed(c, m, k);
         let way = crate::network::course(r, g, cen, c, m, k);
+        lap(0, &mut t);
         crate::network::ferry_landings(&mut works_b, lk, g, &way, lv == 3);
+        lap(1, &mut t);
         for bridge in crate::network::bridges_of(&way, lv == 3, crossed, |at| lod.at(at.x, at.y)) {
             road_bridge(&mut works_b, &bridge, &height, lk);
         }
+        lap(2, &mut t);
         // a bridge wherever the road crosses an open canal
         for bridge in crate::network::canal_bridges(g, &way, &canal_lines, lv == 3, |at| lod.at(at.x, at.y)) {
             road_bridge(&mut works_b, &bridge, &height, lk);
         }
+        lap(3, &mut t);
         for ford in crate::network::fords_of(&way, lv == 3, crossed) {
             isostate_gen::bridge::road_ford(&mut works_b, &ford, lk);
         }
+        lap(4, &mut t);
         causeway(&mut works_b, lk, g, &way, lv == 3, lod);
+        lap(5, &mut t);
+    }
+    if std::env::var_os("ISOSTATE_TIMING").is_some() {
+        let ms = |i: usize| parts[i].as_secs_f64() * 1e3;
+        eprintln!(
+            "timing year crossings: {} links, {} canal lines of {} lengths; ms: the ways {:.0}, ferries {:.0}, bridges {:.0}, canal bridges {:.0}, fords {:.0}, causeways {:.0}",
+            links.len(),
+            canal_lines.len(),
+            canal_lines.iter().map(|l| l.0.len().saturating_sub(1)).sum::<usize>(),
+            ms(0), ms(1), ms(2), ms(3), ms(4), ms(5)
+        );
     }
     laps.at("the landmarks");
     let parishes = towns::landmarks(r, g, cen, k, lk, lod, &mut houses, &mut plots);

@@ -1308,7 +1308,7 @@ fn main() {
     // the threads that build a year's scenery off the frame (rayon's own pool) leave two of the
     // machine's threads to the window's main and render threads, and stand ahead of the year's,
     // which are behind them all (`scenery_ahead`)
-    let machine = std::thread::available_parallelism().map_or(4, |n| n.get());
+    let machine = isostate_core::threads::processors();
     let _ = rayon::ThreadPoolBuilder::new().num_threads(machine.saturating_sub(2).max(1)).start_handler(|_| scenery_ahead()).build_global();
     console::take_words();
     // the planets of pieces of a globe are kept beside the saved games, unless the environment says where
@@ -1876,11 +1876,50 @@ fn scenery_ahead() {
 }
 
 /// The engine's pools, as they come, but for the one that works off the frame (Bevy's async
-/// compute pool), whose threads are the scenery's (`scenery_ahead`).
+/// compute pool), whose threads are the scenery's (`scenery_ahead`), and the one the frame's own
+/// systems run on (its compute pool), whose threads are the window's (`window_ahead`).
 fn behind_pools() -> bevy::app::TaskPoolPlugin {
     let mut o = bevy::app::TaskPoolOptions::default();
     o.async_compute.on_thread_spawn = Some(std::sync::Arc::new(scenery_ahead));
+    o.compute.on_thread_spawn = Some(std::sync::Arc::new(window_ahead));
+    // as many threads in all as the processors the program may run on (`processors`)
+    o.max_total_threads = isostate_core::threads::processors();
     bevy::app::TaskPoolPlugin { task_pool_options: o }
+}
+
+/// Put the thread this is called on ahead of the normal priority: the window's main thread, its
+/// render thread and the pool their systems run on. They do a frame's work and then wait, so
+/// ahead they take a processor at once when a frame is due and give it back within the frame,
+/// where at the normal priority they queued with every other program's threads for one. A
+/// frame of the game held up for one to eleven seconds while the main and the render thread
+/// had 0 to 110 ms of the processor in it: on a busy machine they waited, they did not work
+/// (docs/DEVLOG.md, 21 December 2026). `ISOSTATE_AHEAD=off` leaves them at the normal priority,
+/// to measure against. On Windows; elsewhere a program may not raise its own threads.
+fn window_ahead() {
+    if std::env::var("ISOSTATE_AHEAD").is_ok_and(|v| v == "off") {
+        return;
+    }
+    #[cfg(windows)]
+    {
+        // kernel32's own: THREAD_PRIORITY_ABOVE_NORMAL is 1
+        #[link(name = "kernel32")]
+        unsafe extern "system" {
+            fn GetCurrentThread() -> *mut std::ffi::c_void;
+            fn SetThreadPriority(thread: *mut std::ffi::c_void, priority: i32) -> i32;
+        }
+        // SAFETY: the calling thread's own pseudo-handle, and a priority the system knows
+        unsafe {
+            SetThreadPriority(GetCurrentThread(), 1);
+        }
+    }
+}
+
+/// The render thread put ahead (`window_ahead`), once, from its own schedule: an exclusive
+/// system runs on the thread that runs the schedule.
+fn render_ahead(_: &mut World, mut done: Local<bool>) {
+    if !std::mem::replace(&mut *done, true) {
+        window_ahead();
+    }
 }
 
 /// How the program begins: on the start page, or on a game made from its command line.
@@ -1892,6 +1931,7 @@ enum Start {
 /// The program's one window (or none, for pictures and scripts) and every
 /// state it goes through, run to its end; what it ends with.
 fn run(start: Start) -> i32 {
+    window_ahead();
     let mut app = App::new();
     let (headless, size, fps, measure) = match &start {
         Start::Page(asked, _) => {
@@ -1938,6 +1978,9 @@ fn run(start: Start) -> i32 {
         // the game's icon on the window's title bar and in Alt+Tab, on Windows (window_icon.rs)
         app.add_plugins(window_icon::plugin);
     }
+    if let Some(render) = app.get_sub_app_mut(bevy::render::RenderApp) {
+        render.add_systems(bevy::render::Render, render_ahead.in_set(bevy::render::RenderSystems::Cleanup));
+    }
     // fewer frames: a cap, fewer while nothing moves and while the window is behind (pace.rs; Lexi 109)
     // (a measure is of the frames as fast as they come: no cap, and nobody's hand to wait for)
     pace::plugin(&mut app, fps, !headless && !measure);
@@ -1976,7 +2019,7 @@ fn run(start: Start) -> i32 {
         Start::Game(g) => (g.bare, g.measure.then(|| frames::measure_plan_of(&g.data, g.showing.is_some()))),
         Start::Page(..) => (false, None),
     };
-    program::game_part(&mut app, |app| game_plugins(app, script.is_some(), measure_plan, bare));
+    program::game_part(&mut app, |app| game_plugins(app, measure_plan, bare));
     game_resources(&mut app);
     let unsorted = program::unsorted(&app);
     if !unsorted.is_empty() {
@@ -2009,7 +2052,7 @@ fn run(start: Start) -> i32 {
 /// The game's plugins and systems, added inside `program::game_part`: they
 /// run only while a game is played, and what they do at startup is done as
 /// each game begins.
-fn game_plugins(app: &mut App, scripted: bool, measure_plan: Option<String>, bare: bool) {
+fn game_plugins(app: &mut App, measure_plan: Option<String>, bare: bool) {
     // the island's season held by hand, from the help card (season_hold.rs; Lexi 114)
     app.add_plugins(season_hold::plugin);
     app.add_systems(Update, tell_pace.after(advance_time));
@@ -2073,8 +2116,9 @@ fn game_plugins(app: &mut App, scripted: bool, measure_plan: Option<String>, bar
     // a picture of each view, where the game is there to take pictures
     app.add_systems(Update, take_shot.after(toasts).run_if(resource_exists::<ShotPlan>));
     // the frame recorder (frames.rs): asked for by ISOSTATE_FRAMES, and kept as a meter with
-    // nothing written where a scripted run or ISOSTATE_TIMING will ask what the frames cost
-    frames::add(app, scripted || timing(), measure_plan);
+    // nothing written in every other run, so that a scripted run and ISOSTATE_TIMING can ask
+    // what the frames cost, and a game's long frames go in its log with what held them
+    frames::add(app, measure_plan);
     bare::add(app, bare);
     old_ground::add(app);
 }

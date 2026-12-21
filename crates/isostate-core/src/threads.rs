@@ -44,7 +44,7 @@ pub fn pool() -> &'static rayon::ThreadPool {
     }
     static POOL: OnceLock<rayon::ThreadPool> = OnceLock::new();
     POOL.get_or_init(|| {
-        let machine = std::thread::available_parallelism().map_or(4, |n| n.get());
+        let machine = processors();
         let n = std::env::var("ISOSTATE_THREADS").ok().and_then(|v| v.trim().parse::<usize>().ok()).filter(|&n| n > 0).unwrap_or(machine.saturating_sub(1).max(1));
         made(n)
     })
@@ -52,6 +52,33 @@ pub fn pool() -> &'static rayon::ThreadPool {
 
 fn made(n: usize) -> rayon::ThreadPool {
     rayon::ThreadPoolBuilder::new().num_threads(n).thread_name(|i| format!("isostate-core {i}")).start_handler(|_| behind()).build().expect("the core's threads")
+}
+
+/// The processor threads this program may run on: the machine's, or fewer where the program is
+/// held to some of them (on Windows its affinity, which `start /affinity` and the Task Manager
+/// set, and which the standard library's count leaves out). The pools are sized from it, so a
+/// program held to four processors makes the threads a machine of four would, not a machine of
+/// forty-eight's crowded onto four (docs/DEVLOG.md, 21 December 2026).
+pub fn processors() -> usize {
+    let machine = std::thread::available_parallelism().map_or(4, |n| n.get());
+    #[cfg(windows)]
+    {
+        #[link(name = "kernel32")]
+        unsafe extern "system" {
+            fn GetCurrentProcess() -> *mut std::ffi::c_void;
+            fn GetProcessAffinityMask(process: *mut std::ffi::c_void, mine: *mut usize, system: *mut usize) -> i32;
+        }
+        let (mut mine, mut system) = (0usize, 0usize);
+        // SAFETY: the process's own pseudo-handle, and two words for the call to write
+        let ok = unsafe { GetProcessAffinityMask(GetCurrentProcess(), &mut mine, &mut system) };
+        // (a mask of nought, or a machine of more than one group of processors, where the mask
+        // is of one group only: the machine's count stands)
+        let allowed = mine.count_ones() as usize;
+        if ok != 0 && allowed > 0 && mine != system {
+            return allowed.min(machine);
+        }
+    }
+    machine
 }
 
 /// Put the thread this is called on behind the window's: a step below the
