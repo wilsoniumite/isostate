@@ -1,0 +1,75 @@
+# What the game holds in memory
+
+Measured on 21 December 2026, on main at d27d1e04, by the piece `memory`. The default game is planet 7, half settled, played with no window at the fastest the simulation goes. *Own use* is what the program's code holds, counted by its allocator (`diagnostics::in_use`, the script's `memory` step). *Private* is what the system says the program has taken: own use, the graphics driver's memory, and what the heap keeps for later. The peak is the highest private bytes between two marks, sampled every five seconds from outside.
+
+## By decade, from outside (the default game, before the mends)
+
+| Year | Own use | Private | Peak private since the last mark | Working set |
+|---|---|---|---|---|
+| start | 2.71 GB | 4.92 GB | 4.56 GB | 1.72 GB |
+| 1760 | 2.77 | 5.10 | 5.80 | 2.21 |
+| 1800 | 3.01 | 5.71 | 7.26 | 2.92 |
+| 1850 | 3.40 | 6.38 | 8.04 | 3.55 |
+| 1900 | 3.78 | 7.19 | 8.90 | 4.43 |
+| 1920 | 3.96 | 7.73 | 9.27 | 4.78 |
+
+**The game does not grow half a gigabyte a year.** Played from 1750 its own use grows 6 to 10 MB a year, and its private bytes 12 to 25. It *stands* high from the first frame, and it *spikes* about 2 GB above where it stands. The +2.1 GB in four years measured on `smooth` came after a game was opened from a save of 1900. Opened from a save, a game gains 0.9 GB of its own in its first ten years, which is not a year's growth. The books' history (`accounts::Hist`) is read back with room only for the years it holds, and its next year asks for room to 2050, about 0.57 GB, as a game begun in 1750 does at its start. The run's holds are laid out for 301 years again at the first year that comes (0.19 GB). Most of that room is not written before its year: the system counts it as taken, but it is not in the working set.
+
+The Thin country (`--island density=9.08`) stands where the full one does: 2.73 GB own use and 5.06 GB private at its start, 2.99 and 5.90 in 1800, 3.10 and 6.08 in 1825. What is held is nearly all laid out by the region and the years, not by the people.
+
+## By owner, from inside
+
+**The core alone** (`cargo run --profile work -p isostate-core --example memory_weight -- half 1751,1800,1900`): 0.91 GB private at its start; 1.07 in 1800, 1.43 in 1910 and 1.45 in 1920, about 3 MB a year. A game played to 2050 opens with 1.40 GB, not 0.83: the books' dense tables are reserved for every year to 2050 when the books open (`accounts::Hist`), which the system counts as taken though nothing is written in them yet. The parts of the game as they stand, in 1920:
+
+| Part | MB | A year, about |
+|---|---|---|
+| the books (`st.acct`, its history shared between copies) | 616 | 3.7 |
+| the gauges' years | 85 | 0.5 |
+| the reckoning | 48 | 0.3 |
+| the paths' costs (`st.delta`) | 38 | stands |
+| the chronicle | 32 | 0.2 |
+| the record's layers | 30 | stands |
+| the squares | 25 | 0.1 |
+| the world | 22 | stands |
+| everything else | 338 | 1 |
+
+**The window's own owners** (the `memory` step with `ISOSTATE_OWNERS`, 1825 on the Thin country, out of 3.10 GB own use): the run 448 MB (laid out for 301 years from the first: its holds 237, the header 61, the layers 52, the towns' builds 31, the traffic 29), the months' prices and wages 94 MB, the meshes in hand 89, the plots 66, the pictures 44. The rest, about 2.35 GB, is the game on the simulation's thread (0.5 to 1 GB), the planet the start page held, about 1 GB, which `smooth` lets go of when the game begins, and the renderer's own.
+
+**Copies of the game.** The game's thread holds the game. Take back holds one more after an edit by hand. The keeper held the one it was writing and the one asked for meanwhile: at the fastest pace a year of 1900 takes 5 to 9 seconds and its save 20 seconds of a processor, so from 1850 both were always held, about a gigabyte each in 1900. That is most of the spikes. The run itself is copied for each year as it comes in (`game::arrive`), off the main thread, and the old one let go.
+
+## What grows
+
+- The books' history: 3.7 MB a year in 1900, reserved ahead in the core and shared between the copies. Every chart's reach back to 1750 reads it. It stays.
+- The months' figures in the window (`live::Months`): every town's price of every good and its wage, every month, 3.5 MB a year in 1825 on the Thin country and rising with the towns. **Mended:** the last ten years are kept (`live::MONTHS_KEPT`), so the months hold about 50 MB at the most. A map of an older month shows its year's figures, as a game opened from a save always did for the years before it.
+- The gauges, the reckoning, the chronicle and the squares: a few MB a year together. They stay.
+
+## What was mended
+
+1. **A save is copied only when the keeper is free.** A save asked for while another is written is owed, and the game's thread copies the game for it once the keeper is done. One copy at the most, not two.
+2. **A save is made by the clock, not by the year** ([saves](saves.md), "How often"): at a year's end once two minutes of the clock have passed since the last, and at once when the clock is stopped after play, on an edit, and on leaving.
+3. **The months' figures keep ten years.**
+
+A save of 1900 opened and played to 1950 at the fastest pace:
+
+| | main | the saves mended | and the months |
+|---|---|---|---|
+| processor seconds over the fifty years | 2088 | 1398 | 1293 |
+| peak private | 11.18 GB | 10.83 | 9.91 |
+| mean private | 8.76 GB | 8.34 | 8.09 |
+| own use in 1950 | 4.44 GB | 4.41 | 4.05 |
+| own use a year, 1910 to 1950 | 15.9 MB | 16.7 | 7.6 |
+| the newest save at the oldest | 104 s | 176 | 176 |
+
+The newest save is older at the worst because a year of 1940 and its save are longer than the early years'.
+
+Before and after, the new default game from 1750 to 1790 at the fastest pace: peak private 7.53 GB before and 6.16 GB after; 449 processor seconds before and 297 after, for the same forty years; the newest save at most 108 s old before and 144 s after. The bound is the stretch, plus one year played, plus one save.
+
+## What remains
+
+- **The standing memory.** At its first frame the game holds 2.7 GB of its own, and the system counts 4.9 GB. The run is laid out for all 301 years from the first (the `holds`' hands alone are 232 MB), and the books for every year to 2050. Neither is touched before its year, so neither is in the working set, but both count against a machine's commit. Laying them out as the years come would cut about 0.8 GB from the start. That is filed, not done: the run's layout is read in many places.
+- **The graphics' 1.6 to 2 GB** in private bytes is the driver's.
+- **The bar.** The default game stays over 6 GB private from about 1850, and Thin never comes under 2 GB. A player with 8 GB should expect the game to hold 5 to 7 GB, on either country.
+
+## The save's 168 MB
+
+year-fast laid it out by part. A save of 1900 is 1.26 GB before it is packed, and the books are 573 MB of that. Its pack level went from 6 to 1 on that branch, so a save of 1900 now costs 4.4 processor seconds where it cost 19.7. Nothing of the save's layout changes here.

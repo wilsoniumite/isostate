@@ -935,6 +935,7 @@ fn opening(a: &Args) -> live::Opening {
     let pictures = !a.views.is_empty() || a.shot.is_some() || a.describe.is_some() || a.class_map || a.shots.is_some();
     live::Opening {
         seed: a.seed,
+        save_every: None,
         advance: a.advance,
         load: a.load.clone(),
         save: a.save.clone(),
@@ -3939,7 +3940,8 @@ fn toasts(
             let founded = e.kind == "town";
             toast.with_children(|q| {
                 q.spawn(text(f, &format!("{} \u{00b7} {}", kind_label(&e.kind), e.when), 13.0, kind_colour(&e.kind)));
-                q.spawn(text(f, &e.title, if founded { 23.0 } else { 18.0 }, INK));
+                let title = if e.kind == "hand" { ui::spoken(&e.title) } else { e.title.clone() };
+                q.spawn(text(f, &title, if founded { 23.0 } else { 18.0 }, INK));
                 if founded && e.cell.is_some_and(|c| c < r.n) {
                     q.spawn(text(f, "Click to go and see it.", 12.5, MUTED));
                 }
