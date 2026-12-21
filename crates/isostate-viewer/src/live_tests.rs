@@ -24,6 +24,8 @@ struct Table {
 
 impl Table {
     fn open(o: &Opening) -> Table {
+        // (each year's end saved, whatever the clock says between: the tests wait on each year's save)
+        let o = &Opening { save_every: Some(std::time::Duration::ZERO), ..o.clone() };
         let (r, mut live) = start(o).expect("the game starts");
         // (`game::pump` takes the months the books kept on its first call)
         let months = live.months_kept.take().expect("the months the books kept, for the maps");
@@ -1572,6 +1574,43 @@ fn saved_at(file: &std::path::Path) -> Option<(i64, usize)> {
     saves::read(file).ok().map(|s| (s.year, s.month))
 }
 
+/// A take back over more than a year of play keeps the game as it stood first, as a save of its
+/// own in the Load page's list, which opens as that game; within a year it keeps nothing, as before
+/// (a playtester lost 25 years to one press, 21 December 2026).
+#[test]
+fn a_take_back_over_more_than_a_year_keeps_the_game_as_it_stood_in_the_load_list() {
+    let _held = saves_folder_held();
+    let dir = saves::test_dir("kept-before-take-back");
+    unsafe { std::env::set_var("ISOSTATE_SAVES", &dir) };
+    let mut a = Table::open(&Opening { seed: 7, fresh: true, ..default() });
+    assert!(a.live.kept);
+    let town = a.towns()[0];
+    let copies = || saves::listed_in(&dir).into_iter().filter(|l| l.copy).collect::<Vec<_>>();
+    // within a year: taken back at once, and nothing kept
+    assert!(a.edit("people", Edit::People { town, factor: 0.5 }), "{}", a.said);
+    for _ in 0..3 {
+        a.month();
+    }
+    assert_eq!(a.take_back().expect("taken back").kept_as, None);
+    assert!(copies().is_empty(), "nothing is kept within a year");
+    // past a year: the game as it stands is kept under its name, and then taken back
+    assert!(a.edit("people", Edit::People { town, factor: 0.5 }), "{}", a.said);
+    a.step();
+    a.step();
+    let (year, edits) = (a.year() as i64, 1);
+    let to = a.take_back().expect("taken back");
+    let name = crate::take_back::kept_name((year, 0));
+    assert_eq!(to.kept_as.as_deref(), Some(name.as_str()));
+    assert_eq!(a.year() as i64, year - 2, "the game went back");
+    let kept = copies();
+    assert_eq!(kept.iter().map(|l| (l.name.as_str(), l.year, l.month)).collect::<Vec<_>>(), [(name.as_str(), year, 0)], "the kept save is in the list by its name");
+    let game = opened(&kept[0].path);
+    assert_eq!((game.last_year(), game.month, game.orders.len()), (year, 0, edits), "it opens as the game of {}", year + 1);
+    drop(a);
+    unsafe { std::env::remove_var("ISOSTATE_SAVES") };
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
 #[test]
 fn taking_back_a_rename_shows_the_original_town_name() {
     let mut a = Table::open(&Opening { seed: 7, fresh: true, shots: true, ..default() });
@@ -1807,4 +1846,31 @@ fn a_games_goods_figures_are_its_recordings() {
         std::hint::black_box(goods_year(s));
     }
     eprintln!("goods_year: {:.3} ms a year", t.elapsed().as_secs_f64() * 1000.0 / 20.0);
+}
+
+/// The months' figures keep the last ten years, the oldest year going as a new one comes past
+/// them; a month gone gives none, and the newest are as they came (docs/designs/memory.md).
+#[test]
+fn the_months_keep_the_last_ten_years() {
+    let mut months = Months::default();
+    let (nt, ng) = (3, 2);
+    for t in 0..MONTHS_KEPT + 30 {
+        let m = isostate_core::LiveMonth {
+            year: 1750 + (t / 12) as i64,
+            month: t % 12,
+            index: t,
+            series: Vec::new(),
+            wage: vec![t as f32; nt],
+            price: (0..nt * ng).map(|k| (t * 100 + k) as f32).collect(),
+            events: Vec::new(),
+        };
+        months.add(&m);
+    }
+    let last = MONTHS_KEPT + 29;
+    assert_eq!(months.wage(last, 1), Some(last as f32));
+    assert_eq!(months.price(last, 2, 1), Some((last * 100 + 5) as f32));
+    assert_eq!(months.wage(0, 0), None, "1750's months are no longer held");
+    assert!(months.wage(last + 1 - MONTHS_KEPT, 0).is_some(), "the last ten years are");
+    assert!(months.bytes() <= ((MONTHS_KEPT + 12) * nt * (ng + 1) * 4 * 2) as u64);
+    assert_eq!(months.town_tail(0, 0, 5).last().map(|m| m.0), Some(last));
 }

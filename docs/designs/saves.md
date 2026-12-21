@@ -41,6 +41,17 @@ Counting the shops ([works](works.md), W2) will take most of the works' part awa
 1. **The picture of the world.** One module in the core, `state_file.rs`: a small writer and reader for numbers, strings, lists, options, maps and the state's structs, every number as its bits. A field left out must not compile. Everything a run needs goes in: the state, the random streams, the books, the record, the news, the rules it was begun under, and a copy of the content, so that a later "Edit physics" world can be opened too.
 2. **The file.** A short readable head (game version, planet, region, name, date, people, a small picture), then the two parts packed: the closed years, a block for each, and the living state. A closed year never changes, so its block is written once and copied as it is from then on. Only the living state is packed anew. That keeps an autosave in 1900 to about 45 MB of work. Saves have names the player gives. The old list of edits stays inside it, for the undo and for a note of what was done.
 3. **Autosave** each January, on a thread of its own, without a hitch on the screen. The last three are kept.
+
+### How often (21 December 2026)
+
+A save protects the player's time, and the player's time is the clock's, not the game's years. At Fastest a year of 1900 takes 5 to 9 seconds and its save 20 seconds of a processor, so a save each January kept the keeper always at work and a whole copy of the game, about a gigabyte in 1900, always in memory, with a second waiting behind it ([memory](memory.md)). Since 21 December 2026 the game is saved:
+
+- at a year's end, once two minutes of the clock have passed since the last save (`live::AUTOSAVE_EVERY`, picked by hand);
+- when the clock is stopped after months played unsaved, so a game paused on a decision is saved at once;
+- after every edit by hand, kept to wait or carried out, and every take back;
+- as the game is left.
+
+The game is copied for a save only when the keeper is free: a save asked for while another is being written is owed, and the game's thread copies the game for it once the keeper is done, as the game then stands, which holds all the owed save would have. So no more than one copy is held besides the game. An owed save is meant to stand in the month it was copied, mid-year as often as not: a save opens in the month it was left, and the year's end it was owed for is in it. The two earlier saves kept beside the latest are kept a stretch apart, not a year apart. The tests' table saves every year's end, to wait on each.
 4. **Opening.** Straight into the month it was left. A save made by another version opens if every part can be read. If not, the game says so in one sentence.
 5. **One test holds it all:** save in any month, open, play five years, and compare with the game that was never closed. Both starts, at 1751, 1800 and June 1800, and once at 1900 by hand.
 6. Then delete the replaying: `save::load`'s months, "drifted", the waiting card and its words.

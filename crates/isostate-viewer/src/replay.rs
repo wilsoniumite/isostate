@@ -1913,6 +1913,43 @@ pub fn yearly(r: &Replay, name: &str) -> Vec<f32> {
         .collect()
 }
 
+/// A count that stands at a moment (the people, the works, the railway's length) in year `k` as it
+/// stood after the newest month of it played: what the region's card says of the year on the clock,
+/// where `yearly`'s mean of its months is a figure of no one month (21 December 2026: the People
+/// panel said 898,375 for 1750 and the region's card 916,605).
+pub fn year_newest(r: &Replay, name: &str, k: usize) -> Option<f32> {
+    let i = r.series_names.iter().position(|s| s == name)?;
+    let row = &r.series[i * r.series_len..(i + 1) * r.series_len];
+    row.get((k * 12).min(row.len())..((k + 1) * 12).min(row.len()))?.iter().rev().find(|v| v.is_finite()).copied()
+}
+
+/// A count that stands at a moment as it stood when the clock was at `t` (the clock's whole
+/// numbers are years' ends: 15.0 is January after year 15, 15.5 six months into the year after):
+/// the newest month played by then, no more than a year back. What the region's card says, which
+/// is asked of the game as it stands.
+pub fn count_at(r: &Replay, name: &str, t: f32) -> Option<f32> {
+    let i = r.series_names.iter().position(|s| s == name)?;
+    let row = &r.series[i * r.series_len..(i + 1) * r.series_len];
+    let last = (((t.max(0.0) + 1.0) * 12.0 + 1e-3).floor() as usize).checked_sub(1)?;
+    (last.saturating_sub(12)..=last).rev().find_map(|m| row.get(m).copied().filter(|v| v.is_finite()))
+}
+
+/// The region's people as they stood when the clock was at `t`, as the region's card counts them
+/// (every town's market area). On a year's turn, the year's own count of its towns, taken after
+/// the year's end (its births, deaths and those who came or left), which the series' December,
+/// recorded before the year's end, is not: 21 December 2026, 179,675 on the clock's card against
+/// 183,890 on the region's in January 1751. Within a year, the newest month played (`count_at`).
+pub fn people_at(r: &Replay, t: f32) -> Option<f32> {
+    let k = t.max(0.0).floor() as usize;
+    let on_turn = t - t.floor() < 1e-4;
+    if on_turn && k < r.filled.min(r.ny) && r.n_towns > 0 {
+        let row = r.town_pop.get(k * r.n_towns..(k + 1) * r.n_towns)?;
+        let active = r.town_active.get(k * r.n_towns..(k + 1) * r.n_towns)?;
+        return Some(row.iter().zip(active).filter(|(_, a)| **a != 0).map(|(p, _)| *p as f64).sum::<f64>() as f32);
+    }
+    count_at(r, "pop", t)
+}
+
 /// `n` months of a named series from month `first` of the run (0 is the first
 /// January), for a chart: NaN where there is no figure (a month a game has not
 /// reached), and empty if the run has no such series.

@@ -691,7 +691,7 @@ impl Hist {
 }
 
 /// Kept in a saved game (state_file.rs), the two large tables as they are kept
-/// in memory, sparse, since layout 28; a save of an earlier layout kept them
+/// in memory, sparse, since layout 29; a save of an earlier layout kept them
 /// laid out whole, and is read into the sparse form here.
 impl crate::state_file::Keep for Hist {
     fn put(&self, w: &mut crate::state_file::Writer) {
@@ -723,7 +723,7 @@ impl crate::state_file::Keep for Hist {
         let at = |f: &'static str| move |e: String| format!("Hist.{f}: {e}");
         let n: usize = Keep::get(r).map_err(at("n"))?;
         let (goods, methods, land, towns, needs) = if r.layout < crate::state_file::SPARSE_BOOKS {
-            // laid out whole, every year one after another, as layout 27 and before kept them
+            // laid out whole, every year one after another, as layout 28 and before kept them
             let goods: Vec<f32> = Keep::get(r).map_err(at("goods"))?;
             let land: Vec<f32> = Keep::get(r).map_err(at("land"))?;
             let methods: Vec<f32> = Keep::get(r).map_err(at("methods"))?;
@@ -813,7 +813,7 @@ crate::state_file::keep!(Sparse { width, len, base, row_off, val_off, rows, bits
 
 /// A flow between towns, or what a method used, kept field by field; a list
 /// of them (the books' `trade` and `uses`, a million rows by 1900) is kept a
-/// column at a time since layout 28, each column one number after another,
+/// column at a time since layout 29, each column one number after another,
 /// which packs to about half of what the rows did (docs/designs/memory.md,
 /// "The save").
 macro_rules! keep_by_columns {

@@ -2442,20 +2442,7 @@ pub fn close_year(st: &mut State, C: &Content, P: &Params, year: i64) {
     let mean2 = |v: &[[f64; 2]; K]| std::array::from_fn(|k| if v[k][1] > 0.0 { v[k][0] / v[k][1] } else { f64::NAN });
     let book: f64 = (0..st.F_count.min(st.tasks.f_mach.len())).filter(|&f| st.f_alive[f]).map(|f| st.tasks.f_mach[f]).sum();
     // the wage card's marks above the wage, by town, and the region's over the wage
-    let town_next: Vec<[Option<Next>; K]> = (0..st.T_max).map(|t| std::array::from_fn(|k| next_task(st, C, P, t, k))).collect();
-    let next_over: [f64; K] = std::array::from_fn(|k| {
-        let (mut a, mut b) = (0.0, 0.0);
-        for (t, row) in town_next.iter().enumerate() {
-            let work = acc.town_work.get(t).map_or(0.0, |r| r[k]);
-            if let Some(x) = &row[k] {
-                if work > 0.0 && x.now > 0.0 {
-                    a += work * x.wage / x.now;
-                    b += work;
-                }
-            }
-        }
-        ratio(a, b)
-    });
+    let (town_next, next_over) = marks(st, C, P, &acc.town_work);
     st.tasks.years.push(TasksYear {
         year,
         work: acc.work.map(|v| v / n),
@@ -2561,6 +2548,28 @@ pub fn close_year(st: &mut State, C: &Content, P: &Params, year: i64) {
         let tq: Vec<Vec<f64>> = (0..T).map(|t| C.tasks.uses.iter().map(|us| crate::ladder::ceiling(&us.rungs, |i| st.know[(t, i)])).collect()).collect();
         st.tasks.town_quality = tq;
     }
+}
+
+/// The wage card's marks from the state as it stands: each town's `next_task` by class, and the
+/// region's mark over the wage, the towns' weighted by `town_work` (the year's work by town and
+/// class). `close_year` keeps them in the year; a game opened from a save has them again from here
+/// for its last year, since a save keeps none.
+pub fn marks(st: &State, C: &Content, P: &Params, town_work: &[[f64; K]]) -> (Vec<[Option<Next>; K]>, [f64; K]) {
+    let town_next: Vec<[Option<Next>; K]> = (0..st.T_max).map(|t| std::array::from_fn(|k| next_task(st, C, P, t, k))).collect();
+    let next_over: [f64; K] = std::array::from_fn(|k| {
+        let (mut a, mut b) = (0.0, 0.0);
+        for (t, row) in town_next.iter().enumerate() {
+            let work = town_work.get(t).map_or(0.0, |r| r[k]);
+            if let Some(x) = &row[k] {
+                if work > 0.0 && x.now > 0.0 {
+                    a += work * x.wage / x.now;
+                    b += work;
+                }
+            }
+        }
+        ratio(a, b)
+    });
+    (town_next, next_over)
 }
 
 /// The machine that would take the next task of class `k` in town `t`'s works, at this

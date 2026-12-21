@@ -1559,6 +1559,113 @@ fn parts(world: &World) -> String {
     format!("the run {r} ({} years of {}), the plots {slots}", data.r.filled, data.r.ny)
 }
 
+/// What the window's own large owners hold, each by copying it and counting what the copy asked
+/// for (`diagnostics::in_use`; a copy's lists are as long as they are, so the room a list keeps
+/// past its length is not counted), the largest first: the run by its large fields, the plots,
+/// the ground, the months' figures, and the meshes and pictures in hand. Other threads ask for
+/// memory meanwhile, so each is near and not exact. For `memory` with `ISOSTATE_OWNERS` set
+/// (docs/designs/memory.md); the clock should stand still.
+fn owners(world: &World) -> String {
+    fn size(copy: &dyn Fn() -> Box<dyn std::any::Any>) -> u64 {
+        let before = crate::diagnostics::in_use();
+        let c = copy();
+        let after = crate::diagnostics::in_use();
+        drop(c);
+        after.saturating_sub(before)
+    }
+    let mut out: Vec<(String, u64)> = Vec::new();
+    if let Some(data) = world.get_resource::<crate::Data>() {
+        let r = &*data.r;
+        let mut run: Vec<(&str, u64)> = vec![
+            ("header", size(&|| Box::new(r.header.clone()))),
+            ("layers", size(&|| Box::new((r.use_.clone(), r.inten.clone(), r.trans.clone(), r.catch.clone(), r.rent.clone(), r.dist.clone(), r.mix_a.clone(), r.mix_b.clone(), r.mix_s.clone())))),
+            ("towns' ground", size(&|| Box::new((r.built.clone(), r.res.clone(), r.works.clone())))),
+            ("towns", size(&|| Box::new((r.town_active.clone(), r.town_pop.clone(), r.town_urban.clone(), r.town_wage.clone())))),
+            ("works", size(&|| Box::new((r.firm_first.clone(), r.firm_len.clone(), r.firm_off.clone(), r.firm_k.clone(), r.workings.clone())))),
+            ("series", size(&|| Box::new((r.series.clone(), r.series_names.clone())))),
+            ("land", size(&|| Box::new((r.elev.clone(), r.terrain.clone(), r.river.clone(), r.down.clone())))),
+            ("holds", size(&|| Box::new(r.holds.clone()))),
+            ("builds", size(&|| Box::new(r.builds.clone()))),
+            ("traffic", size(&|| Box::new(r.traffic.clone()))),
+            ("goods", size(&|| Box::new(r.goods.clone()))),
+            ("wages", size(&|| Box::new(r.wages.clone()))),
+        ];
+        run.sort_by_key(|p| std::cmp::Reverse(p.1));
+        let total: u64 = run.iter().map(|p| p.1).sum();
+        out.push((format!("the run ({} years of {}: {})", r.filled, r.ny, run.iter().filter(|p| p.1 >= 1 << 20).map(|(n, b)| format!("{n} {}", mb(Some(*b)))).collect::<Vec<_>>().join(", ")), total));
+        out.push(("the plots".into(), size(&|| Box::new((*data.slots).clone()))));
+        out.push(("the run's land".into(), r.land.as_ref().map_or(0, |l| size(&|| Box::new((**l).clone())))));
+    }
+    if let Some(m) = world.get_resource::<crate::live::Months>() {
+        out.push(("the months".into(), m.bytes()));
+    }
+    if let Some(meshes) = world.get_resource::<Assets<Mesh>>() {
+        // (a mesh handed to the renderer alone keeps nothing here: its bytes are the renderer's)
+        let bytes: usize = meshes.iter().map(|(_, m)| m.try_attributes().map_or(0, |a| a.map(|(_, v)| v.get_bytes().len()).sum::<usize>()) + m.try_indices_option().ok().flatten().map_or(0, |i| i.len() * 4)).sum();
+        out.push((format!("{} meshes in hand", meshes.len()), bytes as u64));
+    }
+    if let Some(images) = world.get_resource::<Assets<Image>>() {
+        let bytes: usize = images.iter().map(|(_, i)| i.data.as_ref().map_or(0, |d| d.len())).sum();
+        out.push((format!("{} pictures in hand", images.len()), bytes as u64));
+    }
+    out.sort_by_key(|p| std::cmp::Reverse(p.1));
+    let named: u64 = out.iter().map(|p| p.1).sum();
+    format!("{} named of {} in use: {}{}", mb(Some(named)), mb(Some(crate::diagnostics::in_use())), out.iter().map(|(n, b)| format!("{n} {}", mb(Some(*b)))).collect::<Vec<_>>().join("; "), graphics(world))
+}
+
+/// What the graphics hold, as the pictures and meshes say of themselves: each
+/// picture by its size and kind, as the card is given it (its mip levels and
+/// layers counted), whether or not a copy is kept in hand, the largest kinds
+/// first; and the meshes by their make (what each vertex carries), with their
+/// vertices and bytes, of those whose bytes are still in hand. What the driver
+/// keeps beside them is not seen here (docs/designs/memory.md, "The graphics").
+fn graphics(world: &World) -> String {
+    let mut out = String::new();
+    if let Some(images) = world.get_resource::<Assets<Image>>() {
+        let mut by: std::collections::BTreeMap<(u32, u32, u32, String), (usize, u64)> = Default::default();
+        for (_, i) in images.iter() {
+            let d = &i.texture_descriptor;
+            let texel = d.format.block_copy_size(None).unwrap_or(4) as u64;
+            let mut bytes = 0u64;
+            for level in 0..d.mip_level_count.max(1) {
+                bytes += ((d.size.width >> level).max(1) as u64) * ((d.size.height >> level).max(1) as u64) * texel;
+            }
+            bytes *= d.size.depth_or_array_layers.max(1) as u64;
+            let e = by.entry((d.size.width, d.size.height, d.size.depth_or_array_layers, format!("{:?}{}", d.format, if i.data.is_some() { "" } else { ", none in hand" }))).or_default();
+            e.0 += 1;
+            e.1 += bytes;
+        }
+        let total: u64 = by.values().map(|v| v.1).sum();
+        let mut v: Vec<_> = by.into_iter().collect();
+        v.sort_by_key(|p| std::cmp::Reverse(p.1 .1));
+        out += &format!("; pictures on the card {} ({})", mb(Some(total)), v.iter().take(8).map(|((w, h, l, f), (n, b))| format!("{n} of {w}x{h}x{l} {f} {}", mb(Some(*b)))).collect::<Vec<_>>().join(", "));
+    }
+    if let Some(meshes) = world.get_resource::<Assets<Mesh>>() {
+        let mut by: std::collections::BTreeMap<String, (usize, usize, u64)> = Default::default();
+        let mut gone = 0;
+        for (_, m) in meshes.iter() {
+            let Ok(attrs) = m.try_attributes() else {
+                gone += 1;
+                continue;
+            };
+            let (mut names, mut bytes) = (Vec::new(), 0usize);
+            for (a, v) in attrs {
+                names.push(a.name.trim_start_matches("Vertex_").to_string());
+                bytes += v.get_bytes().len();
+            }
+            bytes += m.try_indices_option().ok().flatten().map_or(0, |i| i.len() * 4);
+            let e = by.entry(names.join("+")).or_default();
+            e.0 += 1;
+            e.1 += m.count_vertices();
+            e.2 += bytes as u64;
+        }
+        let mut v: Vec<_> = by.into_iter().collect();
+        v.sort_by_key(|p| std::cmp::Reverse(p.1 .2));
+        out += &format!("; meshes by make, {gone} handed to the card alone ({})", v.iter().take(6).map(|(k, (n, vx, b))| format!("{n} of {k}, {vx} vertices, {}", mb(Some(*b)))).collect::<Vec<_>>().join(", "));
+    }
+    out
+}
+
 /// Whether the program stands at the start page, with nothing left of the game being saved.
 fn round_at_menu(world: &World) -> bool {
     let menu = world.get_resource::<State<Program>>().is_some_and(|s| *s.get() == Program::Menu);
@@ -1795,7 +1902,7 @@ fn step(world: &mut World, sc: &mut Script) {
             Step::Back => {
                 // the tray's chip, as a player presses it (take_back.rs: it stops the clock and sends the
                 // order once no month is on its way); with nothing to take back the tray has no chip
-                let has = world.get_resource::<Live>().is_some_and(|l| crate::take_back::tray_line(&l.standing).is_some());
+                let has = world.get_resource::<Live>().is_some_and(|l| crate::take_back::last_edit(&l.standing).is_some());
                 if !has {
                     println!("script: no take back: the tray has no {} chip, since there is nothing to take back (no edit since the window opened, or the last was taken back already)", crate::take_back::TRAY_CHIP);
                 } else {
@@ -1888,6 +1995,9 @@ fn step(world: &mut World, sc: &mut Script) {
                 let (held, taken) = crate::diagnostics::memory();
                 println!("script: memory{}: {} held, {} taken; {}", if note.is_empty() { String::new() } else { format!(" ({note})") }, mb(held), mb(taken), self::held(world));
                 println!("script: memory, in parts: {}", parts(world));
+                if std::env::var_os("ISOSTATE_OWNERS").is_some() {
+                    println!("script: owners{}: {}", if note.is_empty() { String::new() } else { format!(" ({note})") }, owners(world));
+                }
             }
             Step::Rounds(n) => {
                 if !sc.begun {
