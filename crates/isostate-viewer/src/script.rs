@@ -41,7 +41,8 @@
 //!                     outside tooltips, the news, help and the cards that
 //!                     open and close a game (docs/designs/screens.md: a term
 //!                     and a number on a panel, sentences in tooltips)
-//!     print[:NOTE]    print the clock and its date, the cards (the opening card
+//!     print[:NOTE]    print the clock and its date, the game and how it was
+//!                     begun (as a note says it), the cards (the opening card
 //!                     in its own words), the edits that wait for the year's
 //!                     turn, what scenery is on screen and
 //!                     what putting it there cost, the side panel's title and
