@@ -48,6 +48,8 @@ What changed for a player in each marked version, the newest first. The game sho
 
 **The towns are smaller for now.** Most goods are made at home, where wood costs nothing. No saw pit or smithy can compete, so fewer people leave the land. By 1900 about a sixth live in towns, where a quarter did. The fix needs the forests to send a bill.
 
+**Works are founded at a real size.** A smithy now opens with two hands, a furnace or a mill with sixteen or more. Works no longer wait years for bricks and tools that nobody can make. The forge used to be a tenth of a blacksmith.
+
 ## 0.8.0
 
 **Saves from 0.7 stay in 0.7.** Each save now holds more of its land: floods, tides, rock and the planet's history. A game saved by 0.7.0 no longer opens here; finish it in 0.7.0. A planet made by 0.7.0 is made again once, the first time you choose it. The rock had a lot to say.

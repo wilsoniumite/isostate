@@ -222,6 +222,37 @@ The rest of this heading is Claude's. The map drew a building for every record t
 
 **Not done.** No sign of a trade on a house: a smith's chimney or a sign board would need the houses to know which trade is theirs, which they do not, and a sign on a house picked at random would say nothing true. The ground the core counts under works (`Replay::works`) is still drawn as yard ground where a works stood: with the shops in houses, some of it lies bare between the town's streets in 1900 (Glenwick's south-east). Either the houses take works ground no works stands on, or the ground follows the yards drawn.
 
+## W3's numbers: least sizes and the gain from size, 21 December 2026
+
+Claude's (least-sizes). **Built:** every row's least works (`K0`) is now a source's or a rule from one ([goods-choices.md](goods-choices.md), "The least works in hands"); the measures are in the devlog of that day. **Proposed, not built:** the form of the gain from size, which lies in `econ::unit_factors` (`econ.rs`, another builder's while the market is reworked).
+
+**What a unit of a trade's own size is.** K, and K0 with it, is loads of the trade's good a month of capacity; matter's bill is goods for each such unit. A card's labour is written so that a works at K0, at the skill it is found with (A0), spends matter's own hours a load (`compile::labour_at_usual_size`: hours over a month's hours, times A0 over 1.8; `unit_factors` gives 1.8 at K0). So the hands of a works at its own size are K0 times matter's hand-months a load. Until 21 December 2026 K0 was a value (450 hours' worth of output a month) with no tie to the hands: a trade whose load takes little work (bricks, 0.0007 hand-months a load) had a least works of a tenth of a hand, one whose load takes much (medium machining, 247) of 890 hands. Since then K0 is set from the hands (or a source's plant), so the factor of `unit_factors` reads against a works somebody worked.
+
+**What it is today.** A works of capacity K pays `1 + 0.8 r` times its book labour, `1 + 0.2 r` its heat and `1 + 0.1 r` its inputs, r = sqrt(K0/K) capped at 10. At K0 that is 1.8 times; at four times K0, 1.4; with no end, 1. Picked by hand.
+
+**What the sources say.**
+
+1. *Plant.* A process plant's cost grows as the 0.6 power of its capacity: R. Williams Jr., "'Six-tenths factor' aids in approximating costs", *Chemical Engineering* 54 (12), December 1947, and F. T. Moore, "Economies of scale: some statistical evidence", *Quarterly Journal of Economics* 73 (1959), pp. 232-245, both as Wikipedia's "Economies of scale" gives them (read 21 December 2026; the papers themselves were not opened). The exponent for coal-fired power stations is 0.7 to 0.9 and for nuclear ones 0.4 to 0.6 (D. L. Phung, *Theory and evidence for using the economy-of-scale law in power plant economics*, ORNL/TM-10195, 1987, abstract read).
+2. *Labour in a process plant* (chemicals, refining, cement, paper) is "not greatly influenced by changes in plant capacity" (the same Wikipedia article, read; its source not opened). The 0.2 to 0.25 power often quoted for a chemical plant's operating labour is from memory, not opened.
+3. *Labour in manufacture.* In American establishments of 1850 to 1880, with capital a worker held fixed, labour productivity in a steam-powered establishment rose 0.011 in logs for every ten workers more (standard error 0.004), and a steam factory of 16 hands or more stood 0.140 above a shop of the same power (Atack, Bateman and Margo 2008, Table 3, column 3 and 4, p. 193; establishments over 1,000 left out). Among shops of the hand the gains of dividing work "were exhausted at relatively low levels of output" (p. 187, after Sokoloff).
+
+**Proposed form, by kind of plant,** for the builder of `econ.rs`, with s = K/K0 (and no gain or loss beyond what is written):
+
+| Kind | Labour a unit | Plant a unit | Source |
+|---|---|---|---|
+| A shop of the hand (no plant bill, worked by hand) | 1 at every size | 1 | ABM 2008 p. 187 |
+| A factory (plant bill, or needs an engine or current) | s^-0.15 from K0 to 60 × K0, then flat | s^-0.2 | ABM 2008 Table 3: 0.011 a ten hands from 16 to 500 hands is a factor of e^0.53, about s^-0.15; plant from Phung's 0.8 |
+| A process plant (furnace, kiln, chemical works, power station, gasworks) | s^-0.75 (labour as the 0.25 power: from memory, so picked by hand within source 2) | s^-0.4 (the six-tenths rule) | Williams 1947, Moore 1959 via Wikipedia |
+
+Under K0 the curve goes on as written (a works at half its least size pays 2^0.15 = 1.11 times a factory's labour a unit), with no cap of 10 and no 1.8 at K0: a works at its least size pays its book. The kinds can be read from matter: the plant bill and `hand_way`'s marks say shop or factory (`compile::Sizes`), and the process rows are those whose bill's kind is a furnace, kiln, oven, works of chemistry or a power station.
+
+**What the founding and growth rules need of these sizes** (`works.rs`, `plans.rs`, `firms.rs`; not changed here):
+
+- *Found at the least works, or not at all, where the plant cannot be divided.* `entry_K` founds at a tenth of the town's trade and never under 0.4 × K0. A factory of 16 hands founded at 6 is a shell that pays 1.26 times its labour today; under the form above it would pay 1.15. A works that cannot be divided (the bill's plant) should be founded whole or wait.
+- *Growth by the works' own earnings, not by the town's room.* The year's room (`year_room` 0.15 × `room_share` 0.34 = 5% of a month's trade a year for one works) holds a leader down while new small works take the trade. With least sizes of 16 and more, the room's floor of "one smallest works" grows; the room should go, as the design says, once plant is paid for as it rises.
+- *Close what never reached its least.* A shop under 0.03 × K0 closes; with K0 counted in hands that is half a hand for a factory, so the rule keeps its sense, but the review should also close a works that stays under its least size and loses.
+- *Count hands by the shop, not by the record.* Least sizes over `counted_hands` (20) turn rows into named works (fewer, larger records); the speed bar should be read again after this lands.
+
 ## What else it touches
 
 - **Honest goods** ([goods.md](goods.md)) supplies the steps. A good that cannot leave the yard has no market, so the count of goods follows from matter.

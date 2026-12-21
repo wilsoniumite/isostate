@@ -193,9 +193,10 @@ impl State {
 
 /// The hands a works of method `m` has at its least size: the content's `K0`
 /// (which matter's export writes as the least works of the row's plant bill,
-/// `plant_bills.rs` `least`, where a source names one, and otherwise as the
-/// usual size: `isostate-matter` `export::plant`) times its hands a unit at
-/// that size and at a skill of one (`econ::unit_factors`).
+/// `plant_bills.rs` `least`, where a source names one, and otherwise as a shop
+/// of the hand or the least factory, in hands: `isostate-matter`
+/// `compile::Sizes`) times its hands a unit at that size and at a skill of one
+/// (`econ::unit_factors`).
 pub fn least_hands(C: &Content, m: usize) -> f64 {
     let K0 = C.m_K0[m];
     K0 * crate::econ::unit_factors(C, crate::care::method(C), m, K0, 1.0).2
@@ -616,14 +617,18 @@ pub fn minimum(C: &Content, P: &Params, m: usize) -> f64 {
     if P.works.whole_plant { C.m_min_capacity[m] } else { 0.0 }
 }
 
-/// The least a works of method m is built to: the capacity one pair of hands
-/// works at the method's book labour. A works is someone's whole trade; what
-/// would keep less than one pair of hands is by-work at home, the hand's way
-/// (`line.rs`). It stands until matter gives each method its least plant
-/// (docs/designs/matter-plant-bills.md, W3), which is larger. Nothing for a
-/// method that takes no hands.
+/// The least a works of method m is built to: its trade's least works, the
+/// content's `K0` (a source's least plant where matter has one, else a shop of
+/// two hands or the least factory of sixteen: docs/designs/goods-choices.md,
+/// "The least works in hands"), and never less than the capacity one pair of
+/// hands works at the method's book labour. A works is someone's whole trade;
+/// what would keep less than one pair of hands is by-work at home, the hand's
+/// way (`line.rs`). Until 21 December 2026 a new works was built at
+/// `entry_K_frac`, two fifths, of K0: a factory of sixteen hands founded at
+/// six, which stood and ran at a fifth (docs/rules/works.md).
 pub fn least_K(C: &Content, m: usize) -> f64 {
-    if C.m_labor[m] > 0.0 { 1.0 / C.m_labor[m] } else { 0.0 }
+    let hands = if C.m_labor[m] > 0.0 { 1.0 / C.m_labor[m] } else { 0.0 };
+    C.m_K0[m].max(hands)
 }
 
 /// The share of its least size (`least_K`) under which a works' plant has
@@ -631,9 +636,10 @@ pub fn least_K(C: &Content, m: usize) -> f64 {
 /// built at its least does not close at its first year's wear).
 pub const WORN_OUT: f64 = 0.5;
 
-/// The ordinary smallest order may already be larger than one plant.
+/// The smallest works anyone builds: the trade's least (`least_K`), or the
+/// first plant that will work at a new site where that is larger (`minimum`).
 fn entry_floor(C: &Content, P: &Params, m: usize) -> f64 {
-    (P.entry_K_frac * C.m_K0[m]).max(minimum(C, P, m)).max(least_K(C, m))
+    minimum(C, P, m).max(least_K(C, m))
 }
 
 /// The capacity of a sister works that stands in for a growth step of dK: the
@@ -835,10 +841,10 @@ pub fn walk_to_work(st: &State, P: &Params, cells: &[usize], l: &mut [f64]) {
 
 // ---------------------------------------------------------------- D. the size of a new works
 
-/// The capacity a new works of method m in town i is built with: the usual
-/// size (`entry_K_frac` of the method's), and never below its least. How many
-/// a trade takes is the line's to say (docs/rules/prices.md, "A plan reads the
-/// price it leaves"), not the size of one.
+/// The capacity a new works of method m in town i is built with: its trade's
+/// least works (`least_K`). How many a trade takes is the line's to say
+/// (docs/rules/prices.md, "A plan reads the price it leaves"), not the size of
+/// one.
 pub fn entry_K(_st: &State, C: &Content, P: &Params, _i: usize, m: usize) -> f64 {
     entry_floor(C, P, m)
 }

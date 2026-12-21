@@ -85,16 +85,24 @@ massless_hours = 1.0
 # export's first estimates; no source read).
 decay = 0.004
 food_decay = 0.04
-# A works' usual size (K0, loads a month) where no source names its least works (matter's bill for its row gives
-# none, or an estimated one, or one copied from another kind's bill): as many loads as are worth 450 hours at the
-# game's price, between 2 and 3,200 (make_world.py's rule, kept; at the game's price since 18 December 2026). Where a
-# source names the least works at work in its time, that is the usual size. The cap that stood beside this until
-# 18 December 2026 (`most_value`, never more loads than 2,250 hours' worth) is gone: it held under it the least works
-# of estimated bills, twelve times too large by a slip that divided a year's least by a month's output
-# (docs/designs/goods-choices.md, "The usual size").
-least_k0 = 2.0
-most_k0 = 3200.0
-usual_value = 450.0
+# A works' usual size (K0, loads a month) is its least works at work in its time. Where a source names it, that
+# is the size: the trial plant priced for the row (data/plant_trials) where its output is not from memory, or
+# the row's own bill's least where the bill names an opened source for it, estimates nothing in it and copies no
+# other kind's bill (an estimated least, one furnace of a copper works taken for a platinum works, made a works
+# of 231,000 hands). Where none does, the least works is counted in hands at the skill it is found
+# with, by its plant:
+# - a shop of the hand, 2 hands, where matter has no plant bill for the row (a trade of the hand, below) and a
+#   person can work it with hand tools and a hearth (`hand_way`, [hand] below): "the entrepreneur and perhaps an assistant or two" of Sokoloff's artisan shop,
+#   and the artisan plough shop where "two men" made a plough (J. Atack, F. Bateman and R. A. Margo, "Steam power,
+#   establishment size, and labor productivity growth in nineteenth century American manufacturing",
+#   Explorations in Economic History 45 (2008), pp. 185 and 187, read 21 December 2026);
+# - the least factory, 16 hands, for every other row (a kiln, a furnace, a mill, or a trade that needs an engine
+#   or a current): the same paper's (and Sokoloff's) line between a factory and a shop, "16 or
+#   more employees" (p. 186), the size at which work divided among hands and power was taken up.
+# Until 21 December 2026 it was as many loads as were worth 450 hours at the game's price, between 2 and 3,200
+# (make_world.py's rule): that held 204 of the 255 rows' least works under one hand, a Bessemer works among them.
+shop_hands = 2.0
+factory_hands = 16.0
 # A works whose own row matter has no plant bill for is a trade of the hand. Its capital was mostly its materials
 # in hand, so it holds a stock of its own inputs as plant, as many months of them as the core's merchants aim to
 # keep on the shelf (`price_target_months`, crates/isostate-core/src/params.rs), and its hands' tools.
@@ -152,9 +160,17 @@ keys = ["prod:edge:wood", "prod:machining:soft", "prod:machining:medium", "prod:
 [[pick]]
 need = "comfort"
 why = "the things that carry journeys, messages, news and pictures. The services themselves (a journey, a message, the news, a film show, bookkeeping, laundry, light) and freight are no goods: a good changes hands and can leave the yard (goods.md, 'What a good is'); they are left to the game's carriage and shops (goods.md, piece 7)"
-keys = ["prod:inv:slide_rule", "prod:inv:stage_coach", "prod:inv:hand_press", "prod:inv:penny_post", "prod:inv:telegraph_instrument",
-  "prod:inv:telephone", "prod:inv:safety_bicycle", "prod:inv:phonograph", "prod:inv:wireless_telegraph", "prod:inv:motor_car",
-  "prod:inv:motor_bus", "prod:inv:motor_ship", "prod:inv:mass_car", "prod:inv:electric_tram", "prod:inv:cinema", "prod:inv:film_print",
+# Only what a household keeps and uses itself. Until 21 December 2026 the list also named the plant of the
+# services: the stage coach, the hand press, the penny post's sorting office, the telegraph instrument, the
+# wireless station, the motor bus, the motor ship, the tram, the cinema and its film print. Households bought
+# sorting offices for comfort, and by 1899 planet 1 had 1,757 of them holding 110,000 of 196,000 hands in works
+# (3.3% of the people; the market's builder, supply-turn). Each is a works' plant: its own way in
+# inventions.toml takes a millionth of one or less a use (a letter 5e-9 of an office, a seat-km 1e-7 of a bus),
+# where a household's own thing takes a hundred thousandth or more (a car 1e-5 a km, a radio 1e-4 an hour). The
+# test `a_comfort_pick_names_no_plant_of_a_service` (tests/export.rs) holds the line.
+keys = ["prod:inv:slide_rule",
+  "prod:inv:telephone", "prod:inv:safety_bicycle", "prod:inv:phonograph", "prod:inv:motor_car",
+  "prod:inv:mass_car",
   "prod:inv:radio_set", "prod:inv:television_set", "prod:inv:transistor_radio", "prod:inv:colour_television", "prod:inv:personal_computer",
   "prod:inv:mobile_phone", "prod:inv:modern_car", "prod:inv:flat_television", "prod:inv:laptop", "prod:inv:smartphone", "prod:inv:electric_car"]
 
@@ -165,8 +181,8 @@ keys = ["nat:milk", "nat:meat", "prod:food:kept", "nat:fish"]
 
 [[pick]]
 need = "works"
-why = "machines works and carters buy (the tasks' table, below): the steam hoist and the lorry"
-keys = ["prod:machine:hoist", "prod:machine:lorry"]
+why = "machines works and carters buy (the tasks' table, below): the steam hoist and the lorry; and the dynamo, which the comfort pick reached only through the tram and the wireless station until 21 December 2026, and which the electrical works' idea waits on"
+keys = ["prod:machine:hoist", "prod:machine:lorry", "prod:inv:dynamo"]
 
 # Never a market: free goods and energy are the rows' own; the explosives, nuclear fuel and medicines were left
 # out of the first export and nothing yet buys them; land and the soil's nutrients belong to the land.

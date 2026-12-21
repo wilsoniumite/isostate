@@ -127,7 +127,10 @@ fn whole_plant_is_a_starting_rule_and_a_size_separate_from_running_costs() {
     // (the year's room, which a works of the least size once filled, went on 20
     // December 2026 with the month's line: docs/designs/supply.md, piece 3)
     let st = State { outflow: Mat::zeros(1, C.G), cell_K_share: vec![0.0], ..State::default() };
-    assert_eq!(works::entry_K(&st, &C, &off, 0, m), off.entry_K_frac * C.m_K0[m]);
+    // (two fifths of the usual size until 21 December 2026; the trade's least works since,
+    // `works::least_K`, docs/rules/works.md)
+    assert_eq!(works::entry_K(&st, &C, &off, 0, m), works::least_K(&C, m));
+    assert!(works::least_K(&C, m) >= C.m_K0[m]);
     assert_eq!(works::entry_K(&st, &C, &on, 0, m), 3181.0);
     assert_eq!(works::sister_K(&C, &on, m, 500.0), 3181.0);
     assert_eq!(works::sites_with_room(&st, &C, &on, 0, m, 3181.0, vec![0]), vec![0]);
@@ -472,7 +475,7 @@ fn the_sums_of_the_life_cycle() {
     assert!(limit > 4.0 * K0, "the cell is a looser limit than four usual sizes");
     // a sister works is the size of the growth it stands in for, never under the smallest works built
     assert_eq!(works::sister_K(&C, &on, m, 3.0 * K0), 3.0 * K0);
-    assert_eq!(works::sister_K(&C, &on, m, 0.01), on.entry_K_frac * K0);
+    assert_eq!(works::sister_K(&C, &on, m, 0.01), works::least_K(&C, m).max(works::minimum(&C, &on, m)));
 
     // C. the spread comes off the price entry reckons with
     assert!((works::entry_spread(&on, 2.0) - 2.0 * on.merchant_spread).abs() < 1e-12);
@@ -500,7 +503,9 @@ fn a_newcomer_is_the_smallest_works_of_its_trade() {
     let (mut st, i, _, _) = a_town(&on, &C);
     let m = method(&C, "smithy");
     let g = C.method_out[m];
-    let base = on.entry_K_frac * C.m_K0[m];
+    // (two fifths of the usual size until 21 December 2026: the trade's least works since)
+    let base = works::least_K(&C, m);
+    assert!(base >= C.m_K0[m]);
     let cells = st.town_cells[i].clone();
     for sold in [0.0, 100.0 * C.m_K0[m], 1e9] {
         st.outflow[(i, g)] = sold;
