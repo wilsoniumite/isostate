@@ -4,6 +4,14 @@ Written on 21 December 2026 by Claude, in a session with Stella away from the ma
 
 Stella, 21 December 2026, of the year's end: "spreading it across the months would be really nice", so that "in general there's no big end of year computations". Of who acts first: "decision makers can act in some random order that might give them one-time advantages, but they're never guaranteed to be the first one to act next time." Later the same day: "I really would like weekly", and "standardize as much stuff as possible towards weekly", though "that doesn't mean that we have to compute the whole game every week": a thing may still be worked out once a month, "but then you spread them out over a week or even days." Spreading, she said, would "perhaps give kind of a front-running advantage", and though "it's an estimation trick, it actually might help a lot". My reading of that: whoever acts later in a round sees what the earlier ones did.
 
+**After the turn** (fce0873, the evening of 21 December; this block and piece 2 were written then). What is measured below is main before the turn, at afb3888. The turn changes three things here.
+
+- **The month is no longer cleared town by town.** A made good's line is found once a month for every town together, cheapest way first, and the goods are found in one order, from what households buy back to the raw (`line::sweep`). So what this page says of towns being nearly apart within a month holds for the wage, the households' choice and the land's goods, and no longer for made goods. Piece 2 is written again below.
+- **The turn met "who goes first" itself.** Handing the hours at home out as the sweep went was tried and taken out: "the hours going to the goods found first", and ten to twelve hungry months a year (`sweep.rs`, at `BASIS`). One price that cuts every good alike took its place. That is this page's "no queue", found by the builder the hard way.
+- **The reviews have run together further.** On the turn's game, by `examples/review_months.rs`: 34% of works are reviewed in their town's own month in 1751, 83% in 1775, 95% in 1800, 94% in 1850 and 98% in 1900 (14,653 of 14,992), with 98% of the plant. Each works in its own month has become each town in its own month.
+
+The year's time and the wage's step into January have not been read again on the turn's game as this is written.
+
 ## In short
 
 - The year's end is a fifth to a quarter of a year's time, and a third before 1800. The twelve months are the rest.
@@ -11,7 +19,7 @@ Stella, 21 December 2026, of the year's end: "spreading it across the months wou
 - The lump is not only time. The mean wage steps up in 88 Januaries of a hundred, by 6% on the mean, and February gives most of it back. The count of works, which goes by month already, has no January step.
 - Works are reviewed by month, but a new works takes its town's month. Within a town the reviews have run together again: 84% of works by 1850.
 - The idea: every rule keeps its own period (a month for a town's market, a year for a review), and every actor gets its own date on a finer clock, four ticks a month and 48 a year. The same work, and no rule's number changes.
-- The market cannot be dealt finer than a town, since one wage and one share clear each town. [pops.md](pops.md) is about slicing that wage; it does not change this.
+- Before the turn the market could not be dealt finer than a town, since one wage and one share cleared each town. Since the turn a made good is found for all towns at once, and what can be cut is the month's own order (piece 2). [pops.md](pops.md) is about slicing the wage.
 
 ## What was measured
 
@@ -106,12 +114,12 @@ What steps it was not traced. That January everything changes at once is known: 
 
 Two things can be meant by weekly, and they cost very differently.
 
-1. **A finer clock to hang things on.** Every rule keeps its period and gets a date on it. A town's market still clears once a month, in that town's week. A works is still reviewed once a year, in that works' week of the 48. The work of a year is the same and no rate is re-tuned.
+1. **A finer clock to hang things on.** Every rule keeps its period and gets a date on it. The month's market is still found once a month, a part of it at each tick. A works is still reviewed once a year, in that works' week of the 48. The work of a year is the same and no rate is re-tuned.
 2. **The market itself stepped weekly.** Four times the part that is four fifths of a late year, and every monthly rate (how far a price answers its stock, pace's share, a works' move toward its hands) turned into a weekly one and its behaviour read again.
 
 Stella's is the first. I would leave the second until a named thing is shown to need it.
 
-**What allows it.**
+**What allowed it, before the turn.** These four are of the month as it was at afb3888, kept for what they measured. Since the turn the first two no longer hold for made goods (the block at the head), and the packing of towns into weeks serves only what is still by town.
 
 - Within a month the towns are nearly apart. What households want, the wage and the clearing are by town; the coefficients, the asks and the make are by works. speed.md lists the sections one by one for the threads, and the same list serves here.
 - Only trade crosses between towns, and a town already trades on another's posted price, which may be old (`market_news`, `quote`). A town whose week comes third reads its neighbour's price of the first week through the same door.
@@ -150,14 +158,14 @@ Stella's is the first. I would leave the second until a named thing is shown to 
 
 Done when: the year's end holds the books' close, the record's snapshot and the chronicle and nothing else; December's call is within a tenth of any other month's; and the wage steps no further into January than into another month, the weather apart.
 
-**2. A town's month in its own week.** It needs the month cut by town, which is the cut speed.md's threads need, and `supply-turn` is rewriting the month now. So the ask of that rework is one line: a town's month can be called alone. Then the region-wide parts get their homes, trade reads posted prices, and the towns are dealt to the four weeks by their works.
+**2. The month in four parts, in its own order** (written again after the turn; before it this piece was "a town's month in its own week"). The month is now played once, in the order things happen: costs are reckoned as it opens, the households choose once, each good is found once, a month at home's price moves once (`line::sweep`). Nothing found in a month changes a cost in that month. So the month can be stopped and gone on with: a part at each tick, the same sums in the same order. I expect the same game to the bit; that is a reading of `sweep.rs` and no trial. It asks nothing of the rules, only that the month can keep its place between ticks. A town clearing in a week of its own is no longer the piece: a made good's ways are shared out over all the towns at once, and a way must not be counted twice.
 
 **3. Only then:** what should have a week as its period.
 
 ## What it touches
 
-- **The market's rework** (`supply-turn`): piece 2 lives inside it. Piece 4's founding across the ladders is where the order of towns first matters, so the shuffle belongs there.
-- **Speed** ([speed.md](speed.md)): the same cut by town. Threads shorten a tick and the wheel evens the ticks. They do not compete.
+- **The market's rework** (landed as the turn; its piece 4 is next): piece 2 above is a cut of its month. Founding across the ladders, in piece 4, is where the order of towns first matters, so the shuffle belongs there.
+- **Speed** ([speed.md](speed.md)): threads shorten a tick and the wheel evens the ticks. They do not compete. speed.md's cut by town was drawn for the month before the turn.
 - **Pops** ([pops.md](pops.md)): many more deciders, each deciding on a date of its own. The town stays the market's smallest part.
 - **The clock** (`clock.rs`): "The simulation has months and nothing shorter", and the clock never names a week or a day. The first stops being true at piece 0.
 - **Saves:** each town's week and each works' date are kept; a new layout.
