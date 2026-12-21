@@ -24,12 +24,17 @@ Her second reply, the same evening:
 - **On innate, a spread or a gate:** "Perhaps both? I hate to say it but i feel like there are some things some people never learn, so it could compress years: say everyone can keep 5 years of learning at a time, but someone three times faster is the only one who can maintain a 15 year level difficulty adaptive task, compressing those 15 years to five or fewer. a 15 year non adaptive task takes 15 years for the first person and 5 for the second, but only the second can do the 15 year adaptive task."
 - **On the trades kept in a table beside the pops:** "I'm not sure how your idea would work really, but perhaps otherwise pops will be computationally impossible?"
 
+Her third reply, the same evening:
+
+- **On the window, one length or by how fast a kind of work changes:** "yeah I guess it should be fixed because if learning rate is variable across people, then like, scale that and capacity up at the same time?"
+- **On speed drawn alike for every sex, town and kind of household:** "yeah".
+
 ## Where it stands
 
-- **Hers, settled:** what they own is the fourth slice. People are split by sex. A generation is kept by its years of birth. Adaptive is what is learnt by doing, against what is taught. Innate is both a spread and a gate, from one speed of learning ("Speed, and what must be kept up").
+- **Hers, settled:** what they own is the fourth slice. People are split by sex. A generation is kept by its years of birth. Adaptive is what is learnt by doing, against what is taught. Innate is both a spread and a gate, from one speed of learning ("Speed, and what must be kept up"). The window is one length for everybody and for all work learnt by doing, and a person's speed scales how fast they learn and how much they hold together. Speed is drawn alike for every sex, town and kind of household.
 - **Hers, leaning:** ten years to a generation.
 - **Changed by her doubt:** the trade a head has learnt is part of the pop's key, and no table beside it.
-- **Open between us:** how long the window is and how wide the spread. How many classes and years. Whether a player sees pops.
+- **Open between us:** how wide the spread of speed is, which is one number. Whether the five years are one budget for all a person has learnt by doing. How many classes and years. Whether a player sees pops.
 
 ## In short
 
@@ -37,6 +42,7 @@ Her second reply, the same evening:
 - A pop is a cell of a table whose shape is fixed when a game opens. It is never a thing that is made, split or joined. That is my answer to the cost, and it has a price: every move averages what it carries.
 - Measured on the turn's game: as the month is written, one more purse a town costs 0.29 s a year by 1900, because the market reads every purse about 1,100 times a town-month. Forty pops a town would cost nearly twice what the whole year does now. On a bench the cure holds: with the shop's part reckoned once, 300 purses are read at 1.4 µs where they cost 134, to the same digits; in sixteen classes by money a head the cost does not grow with the pops at all. So pops are not too dear, and the trade can go in the key.
 - What people can do: the game's five classes say what kind of doer a task needs. Stella's ladder of years says how long a person takes to learn it. A task needs both, and the ladder is what the game lacks.
+- People differ in one thing, how fast they learn, drawn alike for everybody. What is taught keeps. What is learnt by doing is held only as far as a person's speed times five years, which gates the deepest work and nothing else.
 
 ## What the game keeps today
 
@@ -171,7 +177,7 @@ So I would keep the five classes as the machine's question and add her ladder as
 
 **Why the ladder is the right thing to add.** One number, the years, does three things, and none of them is picked by hand.
 
-- **The premium.** Years of learning are years of low pay, and pay after must make them good at the rate. At the game's 10% that is about 1.6 times for five years and several times for fifteen, before the short life of 1750 is counted. A craftsman was paid about half as much again as his labourer for centuries (from memory: van Zanden 2009, who ties the premium to the rate of interest).
+- **The premium.** Years of learning are years of low pay, and pay after must make them good at the rate. At the game's 10% that is about 1.6 times for five years and several times for fifteen, before the short life of 1750 is counted. A craftsman was paid about half as much again as his labourer for centuries: that figure, and its tie to the rate of interest, are from memory of van Zanden (2009). His abstract, read on 21 December 2026, gives no figure. It says the premium in western Europe had fallen sharply by the late Middle Ages and stayed far below most of the world's, and it names factor proportions, institutions and demand.
 - **The wait.** No more fitters come than began five years ago. A shortage of a hard trade lasts as long as it takes to learn, and can overshoot (from memory: Freeman 1976, on engineers).
 - **Her software rule.** A rule that takes a person fifteen years to learn takes long to write down too. A machine learns it once, in its making, where each person learns it again. So how far a machine reaches into rule work should grow with the years put into writing it. Today that reach is a fixed number in the data (office machines a quarter of clerking, office computing all of it).
 
@@ -187,26 +193,37 @@ Stella's example, the same evening: "The book teaches you black scholes, but the
 
 **Where experience comes from** is her third worry, and the class answers part of it. Clerking is the same in any office. Tending is not: a puddler's years are no use at a loom. So years at tending are kept by kind of work, and matter already sorts every process into sixty kinds by what is done, not by what is made ("firing", "roasting and smelting", "forming ware", "cloth", "tools and dies": `kinds.toml`). Kinds near each other share part of their years; how near is for matter to say, as [goods.md](goods.md)'s "who knows how" already asks of ideas (work on "the steps that use the same materials and heat"). A town then breeds a trade only where it has the works, and a new town must draw its skilled hands from an old one.
 
-**Speed, and what must be kept up.** Stella's rule, in her words at the head of this page. As I read it:
+**Speed, and what must be kept up.** Stella's rule, in her words at the head of this page. As it stands after her third reply:
 
-- Every person has a speed: how much of a standard year's learning they make in a year. It is drawn at birth.
+- **Every person has a speed:** how many years of a standard learner's progress they make in a year. It is drawn at birth, alike for every sex, town and kind of household. So where the deep work goes is all doors and purses, and the game says nothing of who is quick.
 - **What is taught keeps.** A task of fifteen taught years takes a person of speed one fifteen years and a person of speed three five, and either gets there.
-- **What is learnt by doing must be kept up.** A person holds of it only what they can renew in a window of their own years, five in her sketch. So the deepest task of that kind a person can hold is their speed times the window: five years' depth at speed one, fifteen at speed three.
+- **What is learnt by doing must be kept up.** A person holds of it only what they can renew in a window of their own years. The window is one length, for everybody and for all such work: five years in her sketch. Speed scales how fast a person learns and how much they can hold together. So the deepest task of that kind a person can hold is their speed times five: five years' depth at speed one, fifteen at speed three.
 
 So it is both, as she says, from one trait: a spread in how soon, and for the deepest work learnt by doing a gate on who. And it is the line between taught and learnt by doing once more. What is taught can be kept outside the head, in the book and then in the tool. What is learnt by doing is kept only in the person, so it fades unless it is used.
 
-What follows from it, with no further rule:
+Three readings of mine that her words leave room for:
 
-- **What pins pay.** Work by rule is open to anyone with the years, so its pay settles where the years and the rate say. The deepest work learnt by doing is closed to most. Nothing pins its pay from below but how few can do it, and from above only the machine that could: the paper's ceiling. When models come, that is the pay they take.
-- **Time away.** A year out of the work loses a part of it, one in the window's length. That is the cost of years spent minding children, and of a long spell without work, from the same number.
-- **Waste.** A fast learner in a household that cannot spare the years, or a girl a trade is shut to, is lost to the deepest work. What opening a school or a trade gains is then a thing the game can count (from memory: Hsieh, Hurst, Jones and Klenow 2019).
+- **One budget.** "Everyone can keep 5 years of learning at a time": I take the five years as all a person holds of what is learnt by doing, over every kind of work. A second trade then crowds the first, and trades near each other, which share part of their years, are cheaper to hold together.
+- **Fading.** What is not used goes at a fifth of what is held a year, so the window is also how fast a skill is lost. At a person's limit a year away then takes a year to win back, at any speed.
+- **Everybody holds five.** Speed runs from one upward, and one number says how the quick thin out: the share of people at speed x or more is x to the power minus a.
+
+| a | the middle person's speed | can hold ten years by doing | can hold fifteen |
+|---|---|---|---|
+| 2 | 1.41 | 25% | 11% |
+| 3 | 1.26 | 12.5% | 3.7% |
+| 4 | 1.19 | 6.2% | 1.2% |
+
+What follows from the rule, with no further one:
+
+- **What pins pay.** Work by rule is open to anyone with the years, so its pay settles where the years and the rate say: at 10%, five years repay a learner of speed one at 1.61 times the unlearnt and the middle learner of a = 3 at 1.46. The deepest work learnt by doing is closed to most. Nothing pins its pay from below but how few can do it, and from above only the machine that could: the paper's ceiling. When models come, that is the pay they take.
+- **Time away.** A year out of the work loses a fifth of it. With pay by the years at 10% that is 2% of pay for work of a year's learning, 9% for a five-year trade and 25% for fifteen. It is the cost of years spent minding children, and of a long spell without work, from the same number.
+- **Waste.** A fast learner in a household that cannot spare the years, or a girl a trade is shut to, is lost to the deepest work. What opening a school or a trade gains is then a thing the game can count. Hsieh, Hurst, Jones and Klenow (2019) put between a fifth and two fifths of the growth in output a person in the United States from 1960 to 2010 down to it (their working paper's abstract, as a search returned it on 21 December 2026).
 
 What I would hold it to:
 
-- **How tight the gate is** has a ruler. Professional work was a few per cent of the occupied in the census of 1911 and is a fifth or more now (from memory). Most of what kept people out was a shut door and no slow head. So the gate must be loose enough for today's share, and it should bind late in a game if at all.
-- **The window** is probably longer than five years for most work. Studies of time out of work put the loss at a few per cent of pay a year (from memory: Mincer and Ofek 1982), which is a window nearer twenty years. Five is what is said of an engineer's knowledge in a field that moves fast (often quoted; not opened). So the window may go by how fast a kind of work changes.
-- **Speed is drawn alike** for every sex, town and kind of household. That is my assumption, made so that the game says nothing it need not say. With it, where the deep work goes is all doors and purses.
-- **It is no bucket.** It acts when a generation chooses its work: the share above each depth is read off the spread, and after that a pop carries the bounds of who went where.
+- **How tight the gate is** has a ruler. In the census of 2021, 20.2% of those at work in England and Wales were in professional occupations, the largest of the nine groups, and 13.2% in associate professional and technical ones (ONS, "Industry and occupation, England and Wales: Census 2021", read 21 December 2026). In 1911 professional work was a few per cent (from memory of Routh's tables, which are in a book and were not opened). Most of what kept people out was a shut door and no slow head. So a must leave room for today's share of the deepest work, which is some part of that fifth, and the gate should bind late in a game if at all.
+- **The window against what is measured.** In the first writing of this section I set five years against studies of time out of work and called it too short. That was wrong: I had set a window against a loss of pay. By the rule the loss goes by depth, 2% a year for work of a year's learning, and the married women of the study I had in mind (Mincer and Ofek 1982) were, I think, mostly in such work. Its figures could not be opened: the paper's copy refused the request on 21 December 2026. What a search returned of it agrees in shape: pay is lower on coming back, lower the longer away, and recovers fast. The size is still to be read against it.
+- **It is no bucket.** Speed acts when a generation chooses its work: the share above each depth is read off the spread, and after that a pop carries the bounds of who went where.
 
 **Physical is the body.** Not quite "anyone": it goes by age, sex and food, and that is where those slices earn their keep.
 
@@ -235,7 +252,7 @@ What I would hold it to:
 
 What it shows: most of the old trades were taken by a new method, not by a machine for a task, so the years belong on each method's hours; and the losers were those whose years were in one kind of work.
 
-**Where the numbers would come from** (from memory, to be opened). The American *Dictionary of Occupational Titles* rates every occupation by the time it takes to learn, in nine steps from a short showing to over ten years (specific vocational preparation), and by the schooling it asks (general educational development). HISCLASS sorts historical occupations into unskilled, lower, medium and higher skilled from the same (van Leeuwen and Maas 2011). Autor, Levy and Murnane (2003) score work by rule against work that meets each case fresh.
+**Where the numbers would come from.** The American *Dictionary of Occupational Titles* rates every occupation by the time it takes to learn (specific vocational preparation), in nine steps: a short demonstration only; up to a month; one to three months; three to six; six months to a year; one to two years; two to four; four to ten; over ten years. It counts vocational schooling, apprenticeship, training in the plant and on the job, and experience in other jobs that lead to this one, and it keeps general schooling on a scale of its own (the fourth edition's Appendix C on the Department of Labor's site, read 21 December 2026). Stella's ladder sits on it: next to nothing is steps 1 to 3, a year steps 4 to 6, five years steps 7 and 8, fifteen step 9. From memory, to be opened: HISCLASS sorts historical occupations into unskilled, lower, medium and higher skilled from the same (van Leeuwen and Maas 2011), and Autor, Levy and Murnane (2003) score work by rule against work that meets each case fresh.
 
 **A job as a mix** needs one more thing, later. A small shop's one man does every task and must have learnt the hardest; a large works gives each task to whoever is cheapest for it (Babbage 1832). So the data should hold tasks, and a works makes its jobs by its size.
 
@@ -243,7 +260,7 @@ What it shows: most of the old trades were taken by a new method, not by a machi
 
 1. **The sum of the purses.** Its bench is `examples/purse_sum.rs`, and it holds (above). Left to do: the same inside the month (`line::Households` and the town's clearing), and what reading in classes does to the count of the hungry.
 2. **The kinds of work, on paper.** The sources opened, twenty jobs sorted, and the classes and years fixed with Stella.
-3. **The ladder on a bench.** One town, hours by class and years, people choosing what to learn at the rate. Does the premium settle near what the years and the rate say? Who loses when a method takes a five-year trade?
+3. **The ladder on a bench.** One town, hours by class and years, people choosing what to learn at the rate, each at their speed and within what they can hold. Does the premium settle near what the years and the rate say? Who loses when a method takes a five-year trade?
 4. **In the game:** the town's row split by kind and sex, a purse to each kind, a wage to each kind of hour. `pay.rs` goes. This finishes incomes.md's piece 1.
 5. **Households:** who heads one, who shares one, who stays home, from the ages and the sexes. Hours chosen by household.
 6. **Generations,** when saving lands ([rate.md](rate.md), R2).
@@ -256,9 +273,11 @@ What it shows: most of the old trades were taken by a new method, not by a machi
 
 ## Rulers
 
-From memory; each to be opened before its number is written down.
+From memory unless it says read; each to be opened before its number is written down.
 
-- A craftsman's pay over his labourer's, about one and a half for centuries (van Zanden 2009); the schooled over the plain, 1750 to 1900 (Williamson 1985, disputed by Feinstein 1988).
+- A craftsman's pay over his labourer's, about one and a half for centuries (van Zanden 2009, whose abstract gives no figure); the schooled over the plain, 1750 to 1900 (Williamson 1985, disputed by Feinstein 1988).
+- The share of those at work in professional occupations: 20.2% in England and Wales in 2021 (ONS, read); a few per cent in 1911 (Routh).
+- What a year out of work costs in pay, by how long the work took to learn (Mincer and Ofek 1982, not opened).
 - A woman's pay over a man's, and the share of women in paid work, 1750 to 2000 (Humphries and Weisdorf 2016; Goldin 1990).
 - Children at work by age, 1750 to 1900 (Horrell and Humphries; the census of 1851).
 - People to a household, about 4.75 in England from the sixteenth century to the early twentieth (Laslett 1972); the age of leaving home, and the share living as servants in another's house (Kussmaul 1981).
@@ -278,8 +297,7 @@ From memory; each to be opened before its number is written down.
 
 ## Open, for Stella
 
-- The window: five years for all work learnt by doing, or by how fast a kind of work changes?
-- Speed drawn alike for everybody at birth: is that the assumption she wants?
+- The five years as one budget for everything a person has learnt by doing, so that a second trade crowds the first: is that what "at a time" means?
 - Whether a player sees pops, as a list to click, or only rows on the People screen.
 
 ## Doubts
@@ -290,4 +308,5 @@ From memory; each to be opened before its number is written down.
 - The richest and the poorest of a pop share one purse.
 - Nine or ten wages a town, each found every month, is new. If they chase each other the bench will show it first.
 - The years to learn are measured for occupations of about 1970 in one country. What a hand-loom weaver's years were is a historian's reading.
-- Every source on this page is from memory.
+- Three sources were opened on 21 December 2026: the Dictionary's appendix, the census of 2021 and van Zanden's abstract, which does not carry the figure this page leans on. Mincer and Ofek's paper refused the request, and Routh's tables are in a book. The rest is from memory.
+- The number a is not set. Three is where the table's middle row stands and nothing more.
