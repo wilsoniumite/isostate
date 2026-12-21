@@ -12,8 +12,9 @@ use isostate_core::params::Rules;
 use isostate_core::{report, sim};
 use std::collections::BTreeMap;
 
-/// Services, offices and builders: not making works (as the late-industry report counted).
-const NOT_MAKING: [&str; 6] = ["care_homes", "services", "offices", "make_penny_post", "masons", "contract_builders"];
+/// Services, offices, shops and builders: not making works (the late-industry report's list, with the
+/// emporium and the trades of building).
+const NOT_MAKING: [&str; 9] = ["care_homes", "services", "offices", "emporium", "make_penny_post", "masons", "bricklayers", "carpenters", "contract_builders"];
 
 fn median(v: &mut [(f64, f64)]) -> f64 {
     if v.is_empty() {

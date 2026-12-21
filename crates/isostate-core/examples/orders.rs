@@ -6,7 +6,7 @@
 //! for each good the waiting works wait for (by what is still on order): the amount on order, the year's
 //! make of it, its makers (works, hands, and how many of them wait themselves), and their inputs not made.
 //!
-//!     cargo run --profile work -p isostate-core --example orders -- --seed 2 --start half --at 1760,1800
+//!     cargo run --profile work -p isostate-core --example orders -- --seed 2 --start half --at 1760,1800 [--set name=value]
 #![allow(non_snake_case)]
 use isostate_core::params::Rules;
 use isostate_core::{goods_groups, report, sim};
@@ -36,7 +36,14 @@ fn main() {
     let start = arg("--start").unwrap_or_else(|| "half".into());
     let at: Vec<i64> = arg("--at").unwrap_or_else(|| "1760,1800".into()).split(',').map(|s| s.parse().expect("a year")).collect();
     let end = *at.iter().max().expect("a year");
-    let P = report::params(seed, &start, Some(end)).expect("the planet");
+    let mut P = report::params(seed, &start, Some(end)).expect("the planet");
+    // `--set name=value`, as often as wanted: a rule's number changed from the start (`params::set_field`)
+    for (i, a) in args.iter().enumerate() {
+        if a == "--set" {
+            let (k, v) = args[i + 1].split_once('=').expect("--set name=value");
+            P = isostate_core::params::set_field(&P, k, &isostate_core::params::parse_value(v)).unwrap_or_else(|e| panic!("{e}"));
+        }
+    }
     let mut sim = sim::try_start(&P, Rules::Game.content()).expect("a start");
     println!("planet {seed}, {start}");
     // months each works has held an order over a twentieth of its plant, without a break
