@@ -451,7 +451,8 @@ pub static MEASURES: [Measure; 24] = [
         sample: sample_workers,
         paint: paint_workers,
         said: said_workers,
-        tick: |v| format!("{v:.0}"),
+        // (to two figures below 10: a colony's land holds under one worker a km², which whole numbers write as 0)
+        tick: amount,
         trend: None,
     },
     Measure {
@@ -855,6 +856,31 @@ impl Ctx<'_> {
             missing: Vec::new(),
             shapes: Vec::new(),
         }
+    }
+}
+
+/// The unit a view's scale is read in, written beside its ends (docs/designs/words.md: units as
+/// symbols): the table's `unit` with what it is counted over, a site of 4 km² or a market area.
+/// Empty where the figures are years or names.
+pub fn unit_words(m: M) -> &'static str {
+    match m.word() {
+        "rent" => "\u{a3}/yr per site",
+        "reach" => "km",
+        "price" | "cost" => "\u{a3} per unit",
+        "made" => "units/yr per site",
+        "wages" => "\u{a3}/mo",
+        "residents" => "people per site",
+        "deposits" => "richness",
+        "traffic" | "trade" | "routes" => "units/yr",
+        "workers" => "workers/km\u{b2}",
+        "people" | "urban" => "people",
+        "methods" => "methods",
+        "density" => "people/km\u{b2}",
+        "made_km2" => "units/yr per km\u{b2}",
+        "made_head" => "units/yr per head",
+        "migration" => "people/yr",
+        "gap" => "%",
+        _ => "",
     }
 }
 

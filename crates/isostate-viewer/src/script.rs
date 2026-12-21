@@ -1681,7 +1681,10 @@ fn step(world: &mut World, sc: &mut Script) {
                 let undoing = world.get_resource::<crate::take_back::Undo>().is_some_and(|u| u.out());
                 // (and a note's picture written, and every shader the renderer has been asked for made)
                 let shaders = world.get_resource::<crate::PipelinesWaiting>().is_none_or(|w| w.pending() == 0);
-                let quiet = still && shaders && !crate::note::writing() && !stepping(world) && !game.busy && game.follow.is_none() && !running && !asking && !undoing && crate::scenery_ready(world.resource::<Timeline>(), world.resource::<Data>());
+                // (and the ideas panel's chart painted, off the main thread, where it is open)
+                let frame = world.get_resource::<bevy::diagnostic::FrameCount>().map_or(u32::MAX, |f| f.0);
+                let ideas = world.get_resource::<crate::ideas_plate::Plate>().is_none_or(|p| p.painted(frame));
+                let quiet = still && shaders && ideas && !crate::note::writing() && !stepping(world) && !game.busy && game.follow.is_none() && !running && !asking && !undoing && crate::scenery_ready(world.resource::<Timeline>(), world.resource::<Data>());
                 if !quiet && now >= sc.until {
                     fail("the game did not settle in two minutes");
                 }

@@ -74,7 +74,7 @@ It draws the Colour measure, and the Contours measure on a scale of its own at t
 - at up to four pinned places, each a line and a numbered mark on the map;
 - for the whole region, faintly, so every place is read against it.
 
-An area's figure is the sum for a total, and for a rate the mean weighted by ground or by people. The tooltip says which. The timeline spans the years played and a quarter more, so a game in 1840 fills it; 2050 stays written at its end, and a press past the present still runs on.
+An area's figure is the sum for a total, and for a rate the mean weighted by ground or by people. The tooltip says which. The timeline spans the years played and a quarter more, so a game in 1840 fills it. Its right end is labelled with the year it stands for, which grows as the game goes on, and a press past the present still runs on.
 
 Why there and not a card beside the map: the column is the stack and its legends, a graph of 300 years wants width, and one axis of time wants one knob.
 

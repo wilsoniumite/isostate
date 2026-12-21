@@ -19,6 +19,10 @@ fn params(end_year: i64) -> Params {
     let mut P = test_params();
     P.people = PeopleParams { y_still: 1.5, ..PeopleParams::game() };
     P.end_year = Some(end_year);
+    // the thin half start of before 21 December 2026 (`start.density` nothing: the kept towns' share of
+    // `pop0`, about 9 a km2), which these numbers were read on: as full as England the small content's planet 7 founds
+    // no town by 1809, and the test reads how towns are founded, not how soon
+    P.start.density = 0.0;
     P
 }
 
