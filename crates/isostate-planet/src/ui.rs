@@ -167,6 +167,9 @@ pub(crate) struct RegionText;
 /// The region's key grounds, under its facts: a warning where it lacks one.
 #[derive(Component)]
 pub(crate) struct GroundsText;
+/// What the region picked can make, under its key grounds (`CanMake`).
+#[derive(Component)]
+pub(crate) struct CanMakeText;
 /// The keys' line at the foot, which says the globe's keys or the flat map's.
 #[derive(Component)]
 pub(crate) struct KeysText;
@@ -326,6 +329,7 @@ pub(crate) fn spawn(commands: &mut Commands, f: &Handle<Font>, cam: Entity, gues
     commands.spawn((card(Node { display: Display::None, width: Val::Px(360.0), ..at(Some(190.0), None, Some(16.0), None) }), RegionCard, on.clone())).with_children(|c| {
         c.spawn((text(f, "", 15.0, INK), RegionText));
         c.spawn((text(f, "", 15.0, INK), GroundsText, Node { margin: UiRect::top(Val::Px(4.0)), ..default() }));
+        c.spawn((text(f, "", 15.0, INK), CanMakeText, Node { margin: UiRect::top(Val::Px(4.0)), display: Display::None, ..default() }));
         // the host's starts, one chosen (a guest's: Half settled, Settled, Landfall)
         if !starts.is_empty() {
             c.spawn(Node { column_gap: Val::Px(6.0), margin: UiRect::top(Val::Px(8.0)), flex_wrap: FlexWrap::Wrap, ..default() }).with_children(|r| {
@@ -583,6 +587,81 @@ pub(crate) fn grounds_and_keys(view: Option<Res<View>>, ask: Res<Ask>, mut groun
     for mut t in &mut keys {
         if t.0 != words {
             t.0 = words.clone();
+        }
+    }
+}
+
+/// What the region picked can make, by its ground (the core's `can_make`): the
+/// count of the game's goods and the grounds it lacks. The globe keeps only six
+/// key grounds a point, too few for the count (planet 7 lacks gas, sulphur and
+/// tin, none of them among the six), so it is read from the region's land where
+/// that is made already: the planet's own region, carried or kept, and one a
+/// game was begun on before. A region not yet made says nothing here; the new
+/// game's card says it once Start here has made it. Read on a thread, in a few
+/// seconds, and the card fills in.
+#[derive(Resource, Default)]
+pub struct CanMake {
+    /// the planet, its knobs and the region read, and its line once read
+    on: Option<(u64, String, Option<(f64, f64)>)>,
+    line: Option<String>,
+    rx: Option<std::sync::Mutex<std::sync::mpsc::Receiver<((u64, String, Option<(f64, f64)>), Option<String>)>>>,
+}
+
+impl CanMake {
+    /// Whether a reading is on its thread (a picture waits for it).
+    pub fn pending(&self) -> bool {
+        self.rx.is_some()
+    }
+}
+
+/// The card's line for what a region can make: the count, then the grounds it lacks, four at most.
+pub fn can_make_line(s: &isostate_core::can_make::Said) -> String {
+    let names: Vec<&str> = s.lacks.iter().take(4).map(|(w, _)| w.as_str()).collect();
+    let more = if s.lacks.len() > names.len() { " and more" } else { "" };
+    if names.is_empty() { format!("can make all {} of the game's goods", s.of) } else { format!("can make {} of {} goods: no {}{more}", s.can, s.of, names.join(", ")) }
+}
+
+/// Read what the region picked can make where its land is made, and say it on the card.
+#[allow(clippy::type_complexity)]
+pub(crate) fn can_make(view: Option<Res<View>>, ask: Res<Ask>, mut cm: ResMut<CanMake>, mut q: Query<(&mut Text, &mut Node), With<CanMakeText>>) {
+    let Some(view) = view else { return };
+    // the region picked, at the place the game is told; none for the planet's own (its home)
+    let home = view.globe.as_ref().and_then(|g| g.home).map(|(la, lo)| (crate::round_to(la, 3), crate::round_to(lo, 3)));
+    let on = crate::picked_at(&view).map(|at| (ask.seed, format!("{:?}", ask.globe.knobs), if Some(at) == home { None } else { Some(at) }));
+    if on != cm.on {
+        cm.on = on.clone();
+        cm.line = None;
+        cm.rx = None;
+        if let Some(asked) = on {
+            let mut g = ask.globe.clone();
+            (g.lat, g.lon) = (asked.2.map(|a| a.0), asked.2.map(|a| a.1));
+            let (tx, rx) = std::sync::mpsc::channel();
+            let seed = ask.seed;
+            std::thread::Builder::new()
+                .name("can make".into())
+                .spawn(move || {
+                    let line = isostate_core::can_make::of_kept_globe(seed, &g).ok().flatten().map(|s| can_make_line(&s));
+                    let _ = tx.send((asked, line));
+                })
+                .ok();
+            cm.rx = Some(std::sync::Mutex::new(rx));
+        }
+    }
+    let got = cm.rx.as_ref().and_then(|rx| rx.lock().ok()?.try_recv().ok());
+    if let Some((asked, line)) = got {
+        cm.rx = None;
+        if Some(&asked) == cm.on.as_ref() {
+            cm.line = line;
+        }
+    }
+    for (mut t, mut n) in &mut q {
+        let words = cm.line.clone().unwrap_or_default();
+        if t.0 != words {
+            t.0 = words;
+        }
+        let d = if cm.line.is_some() { Display::Flex } else { Display::None };
+        if n.display != d {
+            n.display = d;
         }
     }
 }

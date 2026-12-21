@@ -229,6 +229,7 @@ pub(super) fn shoot(
     mut loading: ResMut<crate::loading::Loading>,
     mut next: ResMut<NextState<crate::program::Program>>,
     orbit: Option<ResMut<isostate_planet::Orbit>>,
+    can_make: Option<Res<isostate_planet::CanMake>>,
 ) {
     s.frames += 1;
     let frames = s.frames;
@@ -357,10 +358,10 @@ pub(super) fn shoot(
                 Some(true) => {
                     let Some(mut view) = view else { return };
                     let home = view.globe.as_ref().and_then(|gl| gl.home).unwrap_or((0.0, 0.0));
-                    let (la, lo) = s.ask.pick.unwrap_or((home.0, home.1 + 3.0));
+                    let (la, lo) = if s.ask.pick_home { home } else { s.ask.pick.unwrap_or((home.0, home.1 + 3.0)) };
                     isostate_planet::pick(&mut view, la, lo);
                     // a place named is looked at, at once, as far off as the camera was
-                    if s.ask.pick.is_some()
+                    if (s.ask.pick.is_some() || s.ask.pick_home)
                         && let Some(mut o) = orbit
                     {
                         let (la, lo) = (la as f32, lo as f32);
@@ -372,6 +373,10 @@ pub(super) fn shoot(
         }
         Stage::Picked => {
             if s.ask.flat && !g.asked && view.as_ref().is_some_and(|v| !v.flat_drawn) {
+                return;
+            }
+            // (what the region can make is read on a thread: the picture waits for it, to a minute from the start)
+            if !g.asked && can_make.as_ref().is_some_and(|c| c.pending()) && secs < 60.0 {
                 return;
             }
             if !g.asked && let Some(r) = view.as_ref().and_then(|v| v.region.clone()) {
