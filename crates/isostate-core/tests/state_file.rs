@@ -92,6 +92,35 @@ fn game(landfall: bool) -> Game {
     Game::begin(Rules::Game, 7, 5, 1900, landfall, Switches::default()).unwrap()
 }
 
+/// A save of the layout before this one (`state_file::LAYOUT_BEFORE`, whose
+/// books kept their two large tables laid out whole) opens, is the game that
+/// was saved, and plays on five years as the game that was never closed.
+#[test]
+fn a_save_of_the_layout_before_opens_as_the_same_game() {
+    let mut g = Game::small(7, 0);
+    play_to(&mut g, 1758, 4);
+    assert!(g.sim.st.acct.hist.n >= 5, "a game with years in its books");
+    let dir = folder("before");
+    let path = dir.join("before.isosave");
+    state_file::write_before(&path, &save::head(&g, "before", false, 0), &g).unwrap();
+    let raw = std::fs::read(&path).unwrap();
+    assert_eq!(u32::from_le_bytes(raw[8..12].try_into().unwrap()), state_file::LAYOUT_BEFORE);
+    let (_, mut h, _) = save::open_file(&path).unwrap();
+    assert_eq!(bytes(&g), bytes(&h), "read back from the layout before, the game is not the bytes it was");
+    let (a, b) = (&g.sim.st.acct.hist, &h.sim.st.acct.hist);
+    assert_eq!((a.last_goods.iter().map(|v| v.to_bits()).collect::<Vec<_>>(), a.last_methods.len()), (b.last_goods.iter().map(|v| v.to_bits()).collect::<Vec<_>>(), b.last_methods.len()), "the last year laid out again");
+    // and saved again it is a save of this layout, which opens as the same game
+    let again = dir.join("again.isosave");
+    save::write_file(&again, &h, "again", false, None, 0, &Packed::default()).unwrap();
+    let (_, k, _) = save::open_file(&again).unwrap();
+    assert_eq!(bytes(&h), bytes(&k));
+    five_years(&mut g);
+    five_years(&mut h);
+    assert_eq!(save::check(&g.sim), save::check(&h.sim), "five years on, the history differs");
+    assert_eq!(bytes(&g), bytes(&h), "five years on, the game differs: {:?}", differing(&g, &h));
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
 #[test]
 fn a_small_game_is_the_same_bytes_read_back_and_five_years_on() {
     let mut g = Game::small(7, 0);

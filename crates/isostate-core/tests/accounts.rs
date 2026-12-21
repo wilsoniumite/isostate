@@ -84,7 +84,7 @@ fn switched_off_no_books_are_kept() {
     P.gauges.enabled = false;
     let r = run(Rules::Game, &P);
     let b = &r.state.acct;
-    assert!(!b.on && b.years.is_empty() && b.hist.n == 0 && b.hist.goods.capacity() == 0 && b.last_months.is_empty() && b.seconds == 0.0);
+    assert!(!b.on && b.years.is_empty() && b.hist.n == 0 && b.hist.goods.vals.capacity() == 0 && b.hist.goods.base.is_empty() && b.last_months.is_empty() && b.seconds == 0.0);
     assert!(r.state.series.names.iter().all(|n| !n.starts_with("acct_")));
     assert!(accounts::town_books(&r.state, &r.content, 0, None).is_none());
     assert!(accounts::works_books(&r.state, &r.content, 0).is_none());
@@ -228,7 +228,9 @@ fn a_game_opened_has_its_books_again() {
     let (was, now) = (&g.sim.st.acct, &again.sim.st.acct);
     assert_eq!(was.years.len(), 4);
     assert_eq!(was.years, now.years);
-    assert_eq!(was.hist.goods.iter().map(|v| v.to_bits()).collect::<Vec<_>>(), now.hist.goods.iter().map(|v| v.to_bits()).collect::<Vec<_>>());
+    let rows = g.sim.st.T_max * g.sim.content.G;
+    assert_eq!(was.hist.goods.dense(rows).iter().map(|v| v.to_bits()).collect::<Vec<_>>(), now.hist.goods.dense(rows).iter().map(|v| v.to_bits()).collect::<Vec<_>>());
+    assert_eq!(was.hist.last_goods.iter().map(|v| v.to_bits()).collect::<Vec<_>>(), now.hist.last_goods.iter().map(|v| v.to_bits()).collect::<Vec<_>>(), "the last year laid out again");
 }
 
 /// Everything the books publish of two games, and every series, is the same to the last bit.
@@ -240,10 +242,14 @@ fn same_books(a: &sim::Sim, b: &sim::Sim, when: &str) {
     assert_eq!(format!("{:?}", x.years), format!("{:?}", y.years), "{when}: the island's account");
     let (h, k) = (&x.hist, &y.hist);
     assert_eq!(h.n, k.n, "{when}: years put away");
+    let (T, G, M) = (a.st.T_max, a.content.G, a.content.M);
+    let (hg, kg, hm, km) = (h.goods.dense(T * G), k.goods.dense(T * G), h.methods.dense(T * M), k.methods.dense(T * M));
     for (name, p, q) in [
-        ("goods", &h.goods, &k.goods),
+        ("goods", &hg, &kg),
         ("land", &h.land, &k.land),
-        ("methods", &h.methods, &k.methods),
+        ("methods", &hm, &km),
+        ("the last year's goods", &h.last_goods, &k.last_goods),
+        ("the last year's methods", &h.last_methods, &k.last_methods),
         ("towns", &h.towns, &k.towns),
         ("needs", &h.needs, &k.needs),
         ("works", &h.works, &k.works),
@@ -477,10 +483,11 @@ fn a_copy_of_the_island_shares_the_years_put_away() {
             g.turn();
         }
     }
-    // (the tables by town are reserved for the whole run; the works' grow by doubling, and may move)
-    let room = |s: &sim::Sim| (s.st.acct.hist.goods.as_ptr(), s.st.acct.hist.goods.capacity(), s.st.acct.hist.methods.as_ptr());
+    // (nothing is reserved for the years to come: the tables grow in steps of an eighth as the years are put away)
+    let room = |s: &sim::Sim| (s.st.acct.hist.goods.vals.as_ptr(), s.st.acct.hist.goods.vals.capacity(), s.st.acct.hist.methods.vals.as_ptr());
     let before = room(&g.sim);
-    assert!(before.1 >= 151 * g.sim.st.T_max * g.sim.content.G * KG, "room for every year of the run");
+    let goods = &g.sim.st.acct.hist.goods;
+    assert!(before.1 <= goods.vals.len() + goods.vals.len() / 8 + g.sim.st.T_max * g.sim.content.G * KG, "no room taken for years not yet played: {} numbers for {}", before.1, goods.vals.len());
     // The current year and last year's months do go with a copy. At 300
     // goods on this island, keeping a row per possible input and trade
     // would cost another 127 MB before counting any individual firms.
@@ -635,7 +642,8 @@ fn a_run_of_one_year_and_towns_not_yet_founded() {
     assert!(accounts::town_books(st, C, empty, None).is_none(), "and the viewer is not handed them");
     // every number kept is a number
     let h = &st.acct.hist;
-    for (name, table) in [("goods", &h.goods), ("land", &h.land), ("methods", &h.methods), ("towns", &h.towns), ("needs", &h.needs), ("works", &h.works)] {
+    let (goods, methods) = (h.goods.dense(st.T_max * C.G), h.methods.dense(st.T_max * C.M));
+    for (name, table) in [("goods", &goods), ("land", &h.land), ("methods", &methods), ("towns", &h.towns), ("needs", &h.needs), ("works", &h.works)] {
         assert!(table.iter().all(|v| v.is_finite()), "the {name} table holds something that is not a number");
     }
 }

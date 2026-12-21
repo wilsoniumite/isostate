@@ -1860,9 +1860,9 @@ pub fn holds_year(sim: &iso::Sim) -> replay::HoldsYear {
     let h = &st.acct.hist;
     let (ng, kg) = (content.G, iso::accounts::KG);
     let col = |name: &str| iso::accounts::GOODS_FIELDS.iter().position(|&c| c == name).unwrap_or(0);
-    if st.acct.on && h.n > 0 && ng > 0 && h.goods.len() % (h.n * ng * kg) == 0 {
-        let slots = h.goods.len() / (h.n * ng * kg);
-        let year = &h.goods[(h.n - 1) * slots * ng * kg..h.n * slots * ng * kg];
+    if st.acct.on && h.n > 0 && ng > 0 && h.last_goods.len() == h.slots(ng) * ng * kg {
+        let slots = h.slots(ng);
+        let year = &h.last_goods[..];
         // every town slot, as a game's replay keeps its towns (`apply_year`)
         let of = |c: usize| (0..slots * ng).map(|i| year[i * kg + c]).collect::<Vec<f32>>();
         (made, price, sent, received) = (of(col("made")), of(col("price")), of(col("sent")), of(col("received")));
