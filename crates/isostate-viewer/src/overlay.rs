@@ -1222,6 +1222,14 @@ pub struct GroundMap {
 /// What the ground holds of kind `i` (`KINDS`) in year `k`. None where the
 /// run keeps nothing of it.
 pub fn ground_map(r: &Replay, k: usize, i: usize) -> Option<GroundMap> {
+    ground_map_worn(r, k, i, true)
+}
+
+/// The same, with the deposits as the hands have worn them (`worn`), or as
+/// the island was made with the hand's strokes laid over it, before any
+/// working: the ground the core's brush reckons on (`edits::ground_plan`
+/// reads the world's field, which wear does not touch).
+fn ground_map_worn(r: &Replay, k: usize, i: usize, worn: bool) -> Option<GroundMap> {
     let kind = KINDS.get(i)?;
     let h = &r.holds;
     let mut cells = vec![0.0f32; r.n];
@@ -1241,7 +1249,7 @@ pub fn ground_map(r: &Replay, k: usize, i: usize) -> Option<GroundMap> {
     let deposit = replay::DEPOSIT_FIELDS.iter().position(|&f| f == kind.field);
     let left_known = deposit.is_some() && !h.left.is_empty();
     let mut left = vec![1.0f32; r.n];
-    if let (Some(d), Some(year)) = (deposit, h.left.get(k)) {
+    if let (Some(d), Some(year)) = (deposit.filter(|_| worn), h.left.get(k)) {
         for &(c, kd, b) in year {
             if kd as usize == d && (c as usize) < r.n {
                 left[c as usize] = b as f32 / 255.0;
@@ -1282,7 +1290,10 @@ pub fn ground_map(r: &Replay, k: usize, i: usize) -> Option<GroundMap> {
 /// island's own.
 #[allow(clippy::too_many_arguments)]
 pub fn preview_stroke(r: &Replay, k: usize, i: usize, preview: &Preview, lay: bool, size: u8, squares: &[usize], rich: Option<f64>) -> Option<(Vec<(usize, f32)>, f64)> {
-    let g = ground_map(r, k, i)?;
+    // the ground as the core's brush reckons on it: as made, with the hand's strokes, unworn (until
+    // 21 December 2026 the worn ground, whose richest squares the pits had dug down, so the preview
+    // laid poorer than the year did once carting in hands set more pits going)
+    let g = ground_map_worn(r, k, i, false)?;
     let mut old: Vec<f64> = g.cells.iter().map(|&v| v as f64).collect();
     if k >= preview.from {
         for &(_, c, v) in preview.cells.iter().filter(|x| x.0 == i && x.1 < r.n) {
