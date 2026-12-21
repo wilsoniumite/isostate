@@ -47,7 +47,8 @@
 //!                     outside tooltips, the news, help and the cards that
 //!                     open and close a game (docs/designs/screens.md: a term
 //!                     and a number on a panel, sentences in tooltips)
-//!     print[:NOTE]    print the clock and its date, the cards (the opening card
+//!     print[:NOTE]    print the clock and its date, the game and how it was
+//!                     begun (as a note says it), the cards (the opening card
 //!                     in its own words), the edits that wait for the year's
 //!                     turn, what scenery is on screen and
 //!                     what putting it there cost, the side panel's title and
@@ -958,6 +959,11 @@ fn print_state(world: &mut World, note: &str) {
     let ph = season(world);
     println!("script: {}{}; {}; date \"{}\"; season {:.3}", if note.is_empty() { String::new() } else { format!("[{note}] ") }, clock, sim, date, ph);
     println!("script:   {cards}");
+    // the game in a line, as a note says it: its planet and how it was begun (the half start's
+    // old country among its settings, where it is not England's)
+    if let Some(about) = world.get_resource::<crate::note::About>() {
+        println!("script:   the game: {}; begun {}", about.island, about.settings);
+    }
     if let Some(line) = world.get_resource::<crate::note::NoteLine>() {
         println!("script:   the note's line: {}{}", line.said(), line.last.as_ref().map(|p| format!("; the last note kept: {}", p.display())).unwrap_or_default());
     }
@@ -1534,6 +1540,25 @@ fn held(world: &World) -> String {
     ) + &gpu
 }
 
+/// What the largest things the window holds take, each counted as the bytes a copy of it asks
+/// the allocator for (`diagnostics::in_use`, before and after the copy): the run (the record of
+/// every year so far, its series and its maps) and the plots the scenery is built on. Other threads go on
+/// asking for memory meanwhile, so each is near and not exact. (A step of a script, with the
+/// clock stopped, where a copy of some hundreds of megabytes costs nobody a frame.)
+fn parts(world: &World) -> String {
+    let Some(data) = world.get_resource::<crate::Data>() else { return "no game".into() };
+    let size = |copy: &dyn Fn() -> Box<dyn std::any::Any>| {
+        let before = crate::diagnostics::in_use();
+        let c = copy();
+        let after = crate::diagnostics::in_use();
+        drop(c);
+        mb(Some(after.saturating_sub(before)))
+    };
+    let r = size(&|| Box::new((*data.r).clone()));
+    let slots = size(&|| Box::new((*data.slots).clone()));
+    format!("the run {r} ({} years of {}), the plots {slots}", data.r.filled, data.r.ny)
+}
+
 /// Whether the program stands at the start page, with nothing left of the game being saved.
 fn round_at_menu(world: &World) -> bool {
     let menu = world.get_resource::<State<Program>>().is_some_and(|s| *s.get() == Program::Menu);
@@ -1862,6 +1887,7 @@ fn step(world: &mut World, sc: &mut Script) {
                 WANT_BLOCKS.store(true, std::sync::atomic::Ordering::Relaxed);
                 let (held, taken) = crate::diagnostics::memory();
                 println!("script: memory{}: {} held, {} taken; {}", if note.is_empty() { String::new() } else { format!(" ({note})") }, mb(held), mb(taken), self::held(world));
+                println!("script: memory, in parts: {}", parts(world));
             }
             Step::Rounds(n) => {
                 if !sc.begun {

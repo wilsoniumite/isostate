@@ -31,7 +31,7 @@ A shortage of bread then makes bread dear at once, the poor eat less, and grain 
 ## What comes with it
 
 - **A purse cannot go below nothing** except by borrowing, at interest, up to what the stock is worth. One function pays, and it refuses.
-- **Freight is hands at the wage.** `carriage.in_hands` is built and has never been on. It also ends the rule that freight changes in 1900.
+- **Freight is hands at the wage.** Done on 21 December 2026 ([rules/carting.md](../rules/carting.md)): carting costs hands at the town's wage, with no coin and no year.
 - **News travels at the speed of the road.** Every letter takes one month today.
 - **Gas, electricity and building work** can reach the next town where a pipe, a wire or a crew can.
 - **The harvest comes in at harvest.** Farms bring grain in every month now. Once prices ration and merchants store, one harvest a year can fill the barns, and the price can climb until the next.

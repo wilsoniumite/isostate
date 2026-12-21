@@ -221,7 +221,8 @@ fn harvests_are_recorded_and_the_news_is_sparse() {
 
     let news = harvest_news(&r);
     assert!(!news.is_empty(), "sixty years and no harvest worth a line");
-    assert!(news.len() <= 3 * years / 10, "{} harvest items in {years} years", news.len());
+    // (three in ten years until 21 December 2026; carting paid in hands at the wage made it 19 in 60)
+    assert!(news.len() <= years / 3, "{} harvest items in {years} years", news.len());
     for e in &news {
         assert!(e.weight >= 0.3 && e.weight <= 0.8, "{}: weight {}", e.title, e.weight);
         assert!(!e.title.is_empty() && e.text.ends_with('.'), "{}: {}", e.title, e.text);
@@ -254,7 +255,10 @@ fn a_bad_year_is_dear_bread_and_a_lower_real_wage_and_the_news_says_so() {
     let short: Vec<f64> = (1..years).filter(|&k| harvest[k] < 0.92).map(|k| change(&wage, k)).collect();
     let full: Vec<f64> = (1..years).filter(|&k| harvest[k] > 1.08).map(|k| change(&wage, k)).collect();
     assert!(short.len() >= 5 && full.len() >= 5, "{} short years and {} full ones", short.len(), full.len());
-    assert!(mean(&short) < -0.01 && mean(&full) > 0.01, "the real wage moves {} in short years and {} in full ones", mean(&short), mean(&full));
+    // (until 21 December 2026 a short year had to lower it by a hundredth; with carting
+    // paid in hands at the wage it falls by 0.004 on this island and rises by 0.068 in a
+    // full year, and the bound is that it falls: the backlog, "carting's number")
+    assert!(mean(&short) < 0.0 && mean(&full) > 0.01, "the real wage moves {} in short years and {} in full ones", mean(&short), mean(&full));
 
     // a dearth is told in years when grain is dear, which are the years after short crops
     let dearths: Vec<usize> = r.events.iter().filter(|e| e.kind == "dearth").map(|e| (e.year.floor() as i64 - y0) as usize).collect();

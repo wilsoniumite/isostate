@@ -95,7 +95,7 @@ pub const SHOWN: [Shown; 9] = [
 ];
 
 /// What the settings card says with no row under the pointer.
-pub const SETTINGS_SAYS: &str = "Turn a setting, then Make planet. A new planet takes a minute or two to make.";
+pub const SETTINGS_SAYS: &str = "Turn a setting, then Make planet. Making a new planet takes minutes, and its steps show as it goes.";
 
 /// The globe's knob of `SHOWN[k]`.
 pub fn knob(k: usize) -> &'static isostate_globe::knobs::Knob {

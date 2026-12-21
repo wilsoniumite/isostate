@@ -253,19 +253,27 @@ fn draw(mut loading: ResMut<Loading>, ask: Option<Res<isostate_planet::Ask>>, vi
     }
 }
 
-/// How far the planet's making has gone, by what it says (`progress`): the plates
-/// most of the first half, the rivers' wear the rest.
+/// How far the planet's making has gone, by what it says (`progress`), as a share of its time:
+/// each step is said as it begins, so a step's share is filled once the next is said. The shares
+/// were measured on planet 7 (the wear example, 21 December 2026): the plates 159 of the 430
+/// processor seconds, about 0.37; then the rivers' wear on three grids, the first 5% of the
+/// wear's time, the second 27% and the third 53%, and the ice, the climate again and the water
+/// the last 16%. They were half and half, a third to each grid, until then.
 fn planet_part(said: &str) -> f32 {
-    let of = |s: &str| -> Option<f32> {
+    const PLATES: f32 = 0.37;
+    // where each of the wear's three grids begins, as a share of the wear's time
+    const GRIDS: [f32; 3] = [0.0, 0.047, 0.317];
+    let of = |s: &str| -> Option<(f32, f32)> {
         let tail = s.rsplit(", ").next()?;
         let mut w = tail.split_whitespace();
         let (_, i, _, n) = (w.next()?, w.next()?.parse::<f32>().ok()?, w.next()?, w.next()?.parse::<f32>().ok()?);
-        Some(i / n.max(1.0))
+        Some((i, n.max(1.0)))
     };
     if said.starts_with("the plates") {
-        0.05 + 0.45 * of(said).unwrap_or(0.0)
+        0.02 + (PLATES - 0.02) * of(said).map_or(0.0, |(i, n)| (i - 1.0).max(0.0) / n)
     } else if said.starts_with("the rivers' wear") {
-        0.5 + 0.45 * of(said).unwrap_or(0.0)
+        let begun = of(said).map_or(0.0, |(i, n)| if n == 3.0 { GRIDS[(i as usize).clamp(1, 3) - 1] } else { (i - 1.0).max(0.0) / n });
+        PLATES + (0.97 - PLATES) * begun
     } else if said.is_empty() {
         0.0
     } else {
@@ -293,7 +301,9 @@ mod tests {
         let steps = ["", "the plates", "the plates, era 1 of 5", "the plates, era 5 of 5", "the rivers' wear", "the rivers' wear, grid 2 of 3", "the game's region"];
         let parts: Vec<f32> = steps.iter().map(|s| planet_part(s)).collect();
         assert!(parts.windows(2).all(|w| w[0] <= w[1]), "{parts:?}");
-        assert!((planet_part("the plates, era 5 of 5") - 0.5).abs() < 1e-6);
+        // the plates' share of the planet's time, measured (`planet_part`)
+        assert!((planet_part("the rivers' wear") - 0.37).abs() < 1e-6);
+        assert!(planet_part("the rivers' wear, grid 3 of 3") > planet_part("the rivers' wear, grid 2 of 3") + 0.1);
         assert!(parts.iter().all(|p| (0.0..=1.0).contains(p)));
     }
 }

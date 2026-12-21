@@ -59,6 +59,12 @@ impl WildLand {
         q.x >= 0.0 && q.y >= 0.0 && (q.x as usize) < self.w && (q.y as usize) < self.h && self.open[q.y as usize * self.w + q.x as usize]
     }
 
+    /// How many of its squares are wild in one year and not in the other, and how many squares
+    /// there are (plan.rs `maybe_bench_land`).
+    pub fn changed(&self, o: &WildLand) -> (usize, usize) {
+        (self.open.iter().zip(&o.open).filter(|(a, b)| a != b).count(), self.open.len())
+    }
+
     /// How much of it there is, in cells.
     pub fn cells(&self) -> f32 {
         self.open.iter().filter(|&&o| o).count() as f32 / (PER_CELL * PER_CELL) as f32
