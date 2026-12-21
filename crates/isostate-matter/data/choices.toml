@@ -85,16 +85,24 @@ massless_hours = 1.0
 # export's first estimates; no source read).
 decay = 0.004
 food_decay = 0.04
-# A works' usual size (K0, loads a month) where no source names its least works (matter's bill for its row gives
-# none, or an estimated one, or one copied from another kind's bill): as many loads as are worth 450 hours at the
-# game's price, between 2 and 3,200 (make_world.py's rule, kept; at the game's price since 18 December 2026). Where a
-# source names the least works at work in its time, that is the usual size. The cap that stood beside this until
-# 18 December 2026 (`most_value`, never more loads than 2,250 hours' worth) is gone: it held under it the least works
-# of estimated bills, twelve times too large by a slip that divided a year's least by a month's output
-# (docs/designs/goods-choices.md, "The usual size").
-least_k0 = 2.0
-most_k0 = 3200.0
-usual_value = 450.0
+# A works' usual size (K0, loads a month) is its least works at work in its time. Where a source names it, that
+# is the size: the trial plant priced for the row (data/plant_trials) where its output is not from memory, or
+# the row's own bill's least where the bill names an opened source for it, estimates nothing in it and copies no
+# other kind's bill (an estimated least, one furnace of a copper works taken for a platinum works, made a works
+# of 231,000 hands). Where none does, the least works is counted in hands at the skill it is found
+# with, by its plant:
+# - a shop of the hand, 2 hands, where matter has no plant bill for the row (a trade of the hand, below) and a
+#   person can work it with hand tools and a hearth (`hand_way`, [hand] below): "the entrepreneur and perhaps an assistant or two" of Sokoloff's artisan shop,
+#   and the artisan plough shop where "two men" made a plough (J. Atack, F. Bateman and R. A. Margo, "Steam power,
+#   establishment size, and labor productivity growth in nineteenth century American manufacturing",
+#   Explorations in Economic History 45 (2008), pp. 185 and 187, read 21 December 2026);
+# - the least factory, 16 hands, for every other row (a kiln, a furnace, a mill, or a trade that needs an engine
+#   or a current): the same paper's (and Sokoloff's) line between a factory and a shop, "16 or
+#   more employees" (p. 186), the size at which work divided among hands and power was taken up.
+# Until 21 December 2026 it was as many loads as were worth 450 hours at the game's price, between 2 and 3,200
+# (make_world.py's rule): that held 204 of the 255 rows' least works under one hand, a Bessemer works among them.
+shop_hands = 2.0
+factory_hands = 16.0
 # A works whose own row matter has no plant bill for is a trade of the hand. Its capital was mostly its materials
 # in hand, so it holds a stock of its own inputs as plant, as many months of them as the core's merchants aim to
 # keep on the shelf (`price_target_months`, crates/isostate-core/src/params.rs), and its hands' tools.

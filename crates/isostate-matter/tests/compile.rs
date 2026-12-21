@@ -1090,7 +1090,7 @@ fn local_delivery_prices_wood_once_and_keeps_the_fellers_hours() {
     assert!((price(&old, "timber") - cut.h / compile::HOURS_A_MONTH * hand.chosen.wage / (1.0 - cut.alpha)).abs() < 1e-6);
     assert!(price(&w, "charcoal") > price(&old, "charcoal"));
     assert_eq!(price(&w, "grain"), price(&old, "grain"));
-    for arm in [Arm { methods: true, land: false, prices: Prices::Compiled }, Arm { prices: Prices::Today, ..Arm::default() }] {
+    for arm in [Arm { methods: true, land: false, prices: Prices::Compiled, ..Arm::default() }, Arm { prices: Prices::Today, ..Arm::default() }] {
         assert_eq!(price(&world(&arm), "timber"), game.good("timber").unwrap().price);
     }
 }
@@ -1120,7 +1120,7 @@ fn only_the_land_compile_sets_the_stock_of_wood_per_cell() {
     let kg = compile::read_game(&t.content).unwrap().unit_kg("timber").unwrap();
     let stock = capacity(&world(&Arm::default())).unwrap();
     assert!((stock * kg / 1000.0 / 400.0 - 118.57).abs() < 1e-6);
-    assert_eq!(capacity(&world(&Arm { land: true, methods: false, prices: Prices::Today })), Some(stock));
+    assert_eq!(capacity(&world(&Arm { land: true, methods: false, prices: Prices::Today, ..Arm::default() })), Some(stock));
     assert_eq!(capacity(&world(&Arm { land: false, ..Arm::default() })), None);
     let field = "standing_timber_t_ha = 118.57";
     let compile_with = |value: &str| compile::compile(matter(), &t.content, &t.tasks, &t.hand.replace(field, value), &Arm::default(), &t.commit);
@@ -1210,7 +1210,7 @@ fn a_delivered_quote_prices_the_good_without_suppressing_its_domestic_method() {
 
 #[test]
 fn every_arm_writes_a_world_and_today_s_prices_are_today_s() {
-    for arm in [Arm { methods: true, land: false, prices: Prices::Compiled }, Arm { methods: false, land: true, prices: Prices::Compiled },
+    for arm in [Arm { methods: true, land: false, prices: Prices::Compiled, ..Arm::default() }, Arm { methods: false, land: true, prices: Prices::Compiled },
         Arm { methods: true, land: true, prices: Prices::Today }] {
         let w = world(&arm);
         assert_eq!(w.files.len(), 4);
