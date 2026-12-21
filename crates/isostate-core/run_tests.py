@@ -55,6 +55,8 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 # runs in the quick set until its name is put here; a name here that is no longer a test leaves
 # nothing out.
 QUICK_SKIPS = [
+    # can_make: planet 7's start, about 15 s
+    'can_make::planet_7_makes_151_of_its_goods_and_lacks_gas_sulphur_tin_tungsten_nickel_and_platinum',
     # accounts
     'accounts::a_copy_of_the_island_shares_the_years_put_away',
     'accounts::a_game_gone_on_with_has_the_months_it_did_not_watch',
