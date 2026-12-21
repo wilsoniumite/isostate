@@ -52,7 +52,7 @@ fn the_settled_island_is_the_game_as_it_was() {
 }
 
 /// Half settled (the big-region piece, 20 December 2026): the settled island, its towns on the
-/// old country's half of the land alone, each with its people, and that half's land taken.
+/// old country's half of the land alone, as full as England (since 21 December 2026), and that half's land taken.
 #[test]
 fn half_settled_is_the_settled_island_on_one_half_of_its_land() {
     let P = test_params();
@@ -74,16 +74,30 @@ fn half_settled_is_the_settled_island_on_one_half_of_its_land() {
     assert_eq!(world.town_sites, kept);
     assert!(!kept.is_empty() && kept.len() < settled.town_sites.len(), "{} of {}", kept.len(), settled.town_sites.len());
     assert!(share > 0.0 && share < 1.0);
-    // a game begins with each kept town as many people as it has on the settled island, and the
-    // old country's land taken
+    // a game begins with the old country as full as England (`start.density`, since 21 December
+    // 2026: before then each kept town had the people it has on the settled island), shared among
+    // its towns as the settled island shares its people, and the old country's land taken
     let C = test_content();
     let (st, _) = sim::init_state(&P, &C);
     let mut S = P.clone();
     landfall::set_start(&mut S, "settled").unwrap();
     let (ss, _) = sim::init_state(&S, &C);
+    let all: f64 = (0..st.T_max).filter(|&t| st.town_active[t]).map(|t| st.pop[t]).sum();
+    let want = P.start.density * landfall::SQUARE_KM2 * n_old as f64;
+    assert!((all - want).abs() < 1e-9 * want, "{all} people against {want}");
+    assert!((P.start.density - landfall::ENGLAND_1751).abs() < 1e-12);
+    let kept_settled: f64 = (0..ss.T_max).filter(|&u| ss.town_active[u] && old[ss.town_node[u]]).map(|u| ss.pop[u]).sum();
     for t in (0..st.T_max).filter(|&t| st.town_active[t]) {
         let u = (0..ss.T_max).find(|&u| ss.town_active[u] && ss.town_node[u] == st.town_node[t]).expect("a settled town");
-        assert!((st.pop[t] - ss.pop[u]).abs() < 1e-9 * ss.pop[u], "{} against {}", st.pop[t], ss.pop[u]);
+        assert!((st.pop[t] / all - ss.pop[u] / kept_settled).abs() < 1e-9, "{} of {all} against {} of {kept_settled}", st.pop[t], ss.pop[u]);
+    }
+    // and before then, with no density, the kept towns' share of `pop0`: a start of a game saved then
+    let mut O = P.clone();
+    O.start.density = 0.0;
+    let (so, _) = sim::init_state(&O, &C);
+    for t in (0..so.T_max).filter(|&t| so.town_active[t]) {
+        let u = (0..ss.T_max).find(|&u| ss.town_active[u] && ss.town_node[u] == so.town_node[t]).expect("a settled town");
+        assert!((so.pop[t] - ss.pop[u]).abs() < 1e-9 * ss.pop[u], "{} against {}", so.pop[t], ss.pop[u]);
     }
     assert!((0..st.N).all(|c| st.frontier.claimed[c] == if old[c] { P.frontier.full } else { 0.0 }));
 }

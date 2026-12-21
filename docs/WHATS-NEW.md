@@ -4,6 +4,8 @@ What changed for a player in each marked version, the newest first. The game sho
 
 ## 0.9.0-dev
 
+**The old country is as full as England.** A half-settled game opens with close to a million people in the old country. That is England's crowding of 1751, five times the towns' people before. A wage now buys about the grain it bought there. The new land is as empty as ever, which suits the younger sons.
+
 **Every computer plays the same game.** A game plays out alike on one core or on many. Each version is now checked for that, year by year, to the last digit. The surveyors working side by side must now keep their elbows in.
 
 ## 0.8.0

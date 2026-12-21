@@ -132,6 +132,30 @@ What it says:
 
 The opening now grows at about history's pace to 1900 at England's density, a little under it before 1850, and hungrier, because the island buys no grain. Meat and milk stay dear for a reason outside the farm: their works wait on tools for their plant, and tools on an empty loop of smithies, bloomeries and saw pits (the devlog; the backlog, Mend first). Piece 2 is not changed by this: births still equal deaths near a living of 1.3 a head.
 
+**Since: the old country as full as England (21 December 2026)** ([DEVLOG.md](../DEVLOG.md)). The half start had opened its old country at about 9 people a km² of its land (8.2 to 10.2 by planet), a fifth of England's. It now opens at England's: 5.92 million in 1751 (Wrigley and others 1997, p. 614) on England's 130,310 km² of land (ONS Standard Area Measurements, December 2023), 45.4 a km² of the old country's open land, `start.density`, a setting of the island ([rules/landfall.md](../rules/landfall.md), "Half settled"). `pop0` no longer decides the half start's people. Measured before it was built, with the old country at 44 a km² (`examples/living.rs --density`), the half start on planets 1, 2, 3 and 7 to 1900, means:
+
+| | Today's (8.9 a km²) | Half (22) | England's (44) | History |
+|---|---|---|---|---|
+| People 1750 / 1900 | 183,000 / 713,000 | 462,000 / 1.90 m | 923,000 / 3.63 m | 5.0 to 5.6 times |
+| Towns 1750 / 1900; the largest in 1750 | 8.5 / 36; 31,500 | 8.8 / 37.5; 76,000 | 8.8 / 35; 155,000 | |
+| Living a head, 1750 / 1800 / 1850 / 1900 | 6.2 / 7.1 / 11.1 / 25.5 | 5.4 / 5.4 / 8.2 / 18.5 | 4.7 / 4.3 / 6.6 / 14.6 | 4.0 / 5.0 / 6.4 / 11.2 |
+| Allen's ratio, 1750 | 1.85 | 1.42 | 1.14 | 1.9 to 4.0 |
+| Food's share of the hands' budget, 1750 / 1900 | 16% / 4% | 20% / 6% | 24% / 7% | 50 to 70% / 35 to 60% |
+| Wage in grain, 1750 / 1900 | 14.9 / 93 | 12.0 / 70 | 9.8 / 55 | 8 to 10 / 40 to 55 |
+| Hands on the land, 1750 / 1900 | 45% / 30% | 46% / 34% | 50% / 35% | 40 to 50% / 8 to 15% |
+| Bushels an acre of farm, 1750 | 2.6 | 5.4 | 9.4 | 20.8 |
+| Births and deaths a thousand, 1750 | 41 / 19 | 41 / 21 | 40 / 22 | about 34 / 27 (remembered) |
+| Children a woman, 1850 / 1900 | 3.8 / 3.1 | 4.0 / 3.3 | 4.2 / 3.5 | 4.6 to 5.0 / 3.3 to 3.7 |
+| Linked real wage, 1900 over 1750 | 10.0 | 7.1 | 5.8 | 2.3 to 2.6 on a fixed basket |
+| Hungry months, four histories to 1900 | 314 | 337 | 288 | |
+| Planet 1 alone: the median year, the slowest | 1.25 s, 2.36 s | | 1.95 s, 3.84 s | |
+
+What it says:
+- **The opening's figures come into history's band with the people.** The wage in grain, the hands on the land, the living a head and children a woman of 1900 do. The wage in grain differs by planet, 8.9 and 9.2 on planets 1 and 3 and 11.6 and 12.8 on planets 2 and 7, whose land is richer.
+- **The first ten years rest in the wage and climb in people.** At England's density the living a head and the wage in grain hold level (planet 1: 3.86 then 3.79, and 8.9 then 9.0) while the people grow about 1% a year, births 37 and deaths 25 a thousand. England grew too.
+- **Piece 2 cannot be read as births equal to deaths.** Under today's births rule they are equal at a living of 1.3 a head (`people.y_still`). The dense start sits at 3.9 to 4.7 and the living a head falls with the density only as its power -0.17 (the wage in grain as -0.27 to -0.31, the land's share), so a resting start would want thousands of times England's people. The rule's still point and England's living of 1750 are not one place; the opening is given as England's density, and what is wrong in it is mended where it starts (the backlog: food's share and Allen's ratio, births that fall too early, bushels an acre).
+- **Not the density that gives England's wage in grain.** Fitted on the three densities, that wants 56 and 59 a km² on planets 1 and 3 and 141 and 184 on planets 2 and 7, past what was played, and it would make history's ruler a setting fitted to each planet.
+
 ## Speed
 
 A full old country makes the first years cost what the colony's later years cost today. That is one to three seconds of processor time a year by the timings in [works.md](works.md). It is Claude's estimate, not measured. Shops are counted already, and the cost follows the records far more than the heads.

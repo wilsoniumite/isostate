@@ -16,7 +16,8 @@
 //!
 //!     cargo run -p isostate-core --release --example living -- --seed 1 --start settled --end-year 1850 [--people N]
 //!
-//! `--people` sets the people of 1750 past the island setting's range (a trial of
+//! `--density D` sets the half start's old country at D people a km2 of its open
+//! land (`start.density`; England's of 1751 as the game comes). `--people` sets the people of 1750 past the island setting's range (a trial of
 //! the start's density, not a setting a player has). `--set name=value`, as
 //! often as wanted, changes a rule's number for a trial (`params::set_field`).
 #![allow(non_snake_case)]
@@ -42,23 +43,24 @@ fn main() {
     let every: i64 = arg("--every").map_or(10, |s| s.parse().expect("years"));
     // every year printed to `--first` (the first ten years' reading)
     let first: i64 = arg("--first").map_or(1760, |s| s.parse().expect("a year"));
+    // `--lands FROM`: from that year on, a line a year of the squares each sector holds, the town ground and the grain made
+    let lands_from: i64 = arg("--lands").map_or(i64::MAX, |s| s.parse().expect("a year"));
     let mut P = report::params(seed, &start, Some(end)).expect("the planet");
-    // the half start's old country: its open land, and its towns' share of `pop0` (`landfall::halve`)
-    let (old_mask, share) = if P.start.half && !P.start.landfall {
+    // `--density D`: the half start's old country at D people a km2 of its open land (`start.density`)
+    if let Some(d) = arg("--density") {
+        P.start.density = d.parse().expect("people a km2");
+    }
+    // the half start's old country: its open land, as `landfall::halve` cuts it
+    let old_mask = if P.start.half && !P.start.landfall {
         let mut world = isostate_core::landcells::generate_land(P.seed, P.W, P.H, P.n_towns, &P.land);
-        isostate_core::landfall::halve(&mut world)
+        let (old, share) = isostate_core::landfall::halve(&mut world);
+        let n = isostate_core::landfall::half_people(&P, &old, share);
+        println!("old country: {} open squares of 4 km2, {n:.0} people at {:.1} a km2", old.iter().filter(|&&o| o).count(), P.start.density);
+        old
     } else {
-        (Vec::new(), 1.0)
+        Vec::new()
     };
     let old_cells = if old_mask.is_empty() { f64::NAN } else { old_mask.iter().filter(|&&o| o).count() as f64 };
-    println!("old country: {old_cells} open squares of 4 km2, its towns' share of pop0 {share:.3}; today {:.0} people, {:.1} a km2", P.pop0 as f64 * share, P.pop0 as f64 * share / (4.0 * old_cells));
-    // `--density D`: the old country's people at D a km2 of its open land (a trial, dense-1750)
-    if let Some(d) = arg("--density") {
-        let d: f64 = d.parse().expect("people a km2");
-        assert!(old_cells > 0.0 && share > 0.0, "--density wants the half start");
-        P.pop0 = (d * 4.0 * old_cells / share).round() as i64;
-        println!("density {d} a km2: {:.0} people in the old country, pop0 {}", d * 4.0 * old_cells, P.pop0);
-    }
     if let Some(n) = arg("--people") {
         let n: f64 = n.parse().expect("people");
         if P.start.landfall {
@@ -136,6 +138,12 @@ fn main() {
         }
         hungry_total += hungry;
         let year = sim.year;
+        if year >= lands_from {
+            let st = &sim.st;
+            let rows: Vec<String> = (0..C.NS.min(st.lam.rows)).map(|s| (C.sector_name[s].clone(), (0..st.N).map(|c| st.lam[(s, c)]).sum::<f64>())).filter(|(_, v)| *v > 0.5).map(|(n, v)| format!("{n} {v:.0}")).collect();
+            let urban = st.urban.iter().filter(|&&u| u).count();
+            println!("lands {year}: {} | town squares {urban} | grain made {:.0} | pop {:.0}", rows.join(", "), (0..st.T_max).map(|t| st.town_prod_year[(t, grain)]).sum::<f64>(), st.pop.iter().sum::<f64>());
+        }
         // the dearth's toll, as `ages::year` takes it: deaths a head in a complete dearth times the
         // worst month's depth, over the towns' people (read before the year's end clears it)
         let toll: f64 = (0..sim.st.pop.len())
