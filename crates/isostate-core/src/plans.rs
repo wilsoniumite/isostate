@@ -1,12 +1,10 @@
-//! What a plan reads, and what it reckons (docs/rules/works.md, "What a plan
-//! reads"; docs/rules/reckoning.md, "Spells and their speed").
+//! What a plan reckons (docs/rules/works.md, "What a plan reads";
+//! docs/rules/prices.md, "A plan reads the price it leaves").
 //!
-//! **The price's path.** A works' plan (a new works, a sister works, a works'
-//! growth) reads what it buys and sells on the path the price will take: the
-//! market price, faded to the reckoned price at the speed a gap closes in the
-//! region, over the plant's life, discounted at the rate (`path`,
-//! `gap_share`). Its plant it buys at today's market price. Its hurdle is
-//! the reckoning's own terms (`hurdle`).
+//! **What a plan must return.** A works' plan (a new works, a sister works, a
+//! works' growth) reads the price its works would leave on the month's line
+//! (`line::Line::left`, `firms::site_return`), and is taken where its return
+//! a year on its plant passes the rate, given, and its plant's wear (`hurdle`).
 //!
 //! **The notes.** What every plan reckons it will earn in a year, and the
 //! machines' sums, at the prices each read. The report listens (`listen`); a
@@ -98,50 +96,16 @@ fn reckoned(st: &State, G: usize, t: usize, g: usize) -> f64 {
     crate::reckoning::last(st).and_then(|y| y.at(G, t, g)).unwrap_or(f64::NAN)
 }
 
-/// The share of a gap a plan earns, over a plant's life, as a year's: a price
-/// `p` that fades to the reckoned price `r` at `speed` a year, `r + (p - r)
-/// exp(-speed y)`, earned on plant that wears at `wear` and discounted at
-/// `rate`, is worth what `r + (p - r) k` would be for ever, with
-/// `k = (rate + wear) / (rate + wear + speed)`.
-pub fn gap_share(rate: f64, wear: f64, speed: f64) -> f64 {
-    if speed > 0.0 { (rate + wear) / (rate + wear + speed) } else { 1.0 }
-}
-
-/// The price a plan reads for good `g` in town `t` whose market stands at
-/// `p`: on its path to the reckoned price (`gap_share`), at the speed gaps
-/// close in the region (`reckoning::Reckoning::speed`). The market's own
-/// where the town has no reckoned price of it, or before any gap was seen.
-pub fn path(st: &State, P: &Params, t: usize, g: usize, p: f64) -> f64 {
-    if !p.is_finite() {
-        return p;
-    }
-    let rk = &st.reckoning;
-    let Some(r) = rk.last.as_ref().and_then(|y| y.at(rk.goods, t, g)) else { return p };
-    r + (p - r) * gap_share(P.hurdle, P.depreciation, rk.speed)
-}
-
-/// Town `t`'s row of `price` on its path (`path`), every good.
-pub fn path_row(st: &State, P: &Params, t: usize, price: &Mat) -> Vec<f64> {
-    (0..price.cols).map(|g| path(st, P, t, g, price[(t, g)])).collect()
-}
-
-/// The use a site's plan reckons its works at (`firms::site_roi`).
-pub const SITE_USE: f64 = 0.85;
-
-/// What a plan must return a year, in its own terms. The reckoning prices a
-/// way with its plant at full use paying the rate and its wear, so where a
-/// site reads the reckoned prices its gross return is `use` times rate and
-/// wear: the hurdle is that, with the rate `times` over where the town has
-/// many works of the method.
-pub fn hurdle(P: &Params, used: f64, times: f64) -> f64 {
-    used * (P.hurdle * times + P.depreciation)
+/// What a plan must return a year on its plant: the rate, given (`hurdle`,
+/// docs/designs/given.md), and its plant's wear.
+pub fn hurdle(P: &Params) -> f64 {
+    P.hurdle + P.depreciation
 }
 
 /// A works' plan of method `m` in town `town`, of capacity `cap` a month,
-/// which returns `roi` a year at `price` (what it sells on its path, `path`,
-/// where the plans read one).
+/// which returns `roi` a year, read with the town's prices `price`.
 #[allow(clippy::too_many_arguments)]
-pub fn note(st: &State, C: &Content, P: &Params, kind: Kind, year: i64, town: usize, m: usize, cap: f64, roi: f64, price: &Mat) {
+pub fn note(st: &State, C: &Content, _P: &Params, kind: Kind, year: i64, town: usize, m: usize, cap: f64, roi: f64, price: &Mat) {
     if !ON.get() {
         return;
     }
@@ -154,7 +118,7 @@ pub fn note(st: &State, C: &Content, P: &Params, kind: Kind, year: i64, town: us
         town,
         what: m,
         roi,
-        sells: crate::content::revenue(outs, |g| path(st, P, town, g, price[(town, g)])),
+        sells: crate::content::revenue(outs, |g| price[(town, g)]),
         sells_reckoned: crate::content::revenue(outs, |g| reckoned(st, G, town, g)),
         plant: plant_at(&|g| price[(town, g)]),
         plant_reckoned: plant_at(&|g| reckoned(st, G, town, g)),

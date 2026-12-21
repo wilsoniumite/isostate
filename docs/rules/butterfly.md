@@ -170,8 +170,10 @@ only by luck.
 The coin that parted most (the fifth largest town's, +16.4% in the ten
 years' mean of 1891 to 1900) first differs by more than 2% in what the wage
 buys in 1819, and parts for good from 1847. In 1817 the untouched game
-founds a town, Ormbourne, and the coin's history does not; by 1819
-Ormbourne holds 123,000 people in the one and none in the other, the
+founds a town, Ormbourne, and the coin's history does not (its district
+held 109,580 people at its founding, counted in its market area without
+anybody moving; 11,335 moved in during its first year:
+[designs/who-moves.md](../designs/who-moves.md)), the
 railways promoted in 1819 run to Stratborough in the one and to Salby in
 the other, and a canal opens from Melness in one alone. By 1847 the towns
 have traded places: Marheath 161,000 in the coin's history and 65,000 in

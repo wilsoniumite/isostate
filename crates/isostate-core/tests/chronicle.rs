@@ -167,8 +167,6 @@ fn a_run_from_1755_ranks_by_the_calendars_decades() {
 /// decade, named for it, and counting from the first year recorded.
 #[test]
 fn a_run_from_1755_tells_its_decades_by_the_calendar() {
-    let mut C = test_content();
-    C.start_year = 1755;
     // (to 1840 on seed 1 until 19 December 2026: on the tests' land seed 7 had no
     // decade's item to tell before then, and since 18 December, with a town's market
     // cleared in one round, it had none to 1860. With improved husbandry's free lift
@@ -184,14 +182,24 @@ fn a_run_from_1755_tells_its_decades_by_the_calendar() {
     // paid from its own earnings, the same day, seeds 2, 3 and 6 told one; with a pit
     // reckoned at what its buyers would pay, the same day, main's seeds 1 to 12 told none
     // at the game's thresholds either. Merged, seeds 1, 6 and 9 of 1 to 12 tell one, seed 6
-    // the 1880s and the 1890s)
-    let mut P = game(1900);
+    // the 1880s and the 1890s.
+    // Since 21 December 2026 on the game's own content and to 1772, where it was the small
+    // content to 1900: with a made good at the cost of the last way needed, docs/rules/prices.md,
+    // the small content, which has no hand's rows, loses its made goods on the tests' land and
+    // its people with them, 129,000 to 14,000 by 1900 on every seed of 1 to 12, and no town
+    // grows in any decade. On the game's content seed 6 tells the short 1750s and the 1760s:
+    // a fastest-growing town and a new town in each.)
+    let mut C = default_content();
+    C.start_year = 1755;
+    let mut P = default_params();
+    isostate_core::params::test_land_on(&mut P);
+    P.end_year = Some(1772);
     P.seed = 6;
     P.chronicle.fastest_margin = 0.0;
     P.chronicle.new_towns_min = 1;
     let r = sim::run_with(&P, C, false, true).expect("money is conserved every month");
     let of_decade: Vec<&Event> = r.events.iter().filter(|e| e.title.contains("fastest-growing town of the") || e.title.contains(" new towns in the ")).collect();
-    assert!(!of_decade.is_empty(), "no decade's end was told in 1755 to 1900");
+    assert!(of_decade.iter().any(|e| e.title.ends_with("1750s")) && of_decade.iter().any(|e| e.title.ends_with("1760s")), "the short 1750s and the 1760s are told: {:?}", of_decade.iter().map(|e| &e.title).collect::<Vec<_>>());
     for e in &of_decade {
         let year = e.year.floor() as i64;
         assert_eq!(year % 10, 9, "{} is told in {year}", e.title);
@@ -232,8 +240,10 @@ fn a_run_to_1900_has_its_history_too() {
     // the rule allows (`chronicle::AT_LEAST`, "if it has them above FILL_FLOOR") and this test does not
     P.start.density = 0.0;
     let r = sim::run_with(&P, test_content(), false, true).expect("the run finishes and money is conserved");
+    // (a coal boom was asked of this run until 21 December 2026. With a pit run as far as the month's
+    // line needs it, docs/rules/prices.md, none of seeds 1 to 12 has one on the small content; what a
+    // boom carries is held wherever one is told)
     let booms: Vec<&Event> = r.events.iter().filter(|e| e.title.starts_with("Coal boom around")).collect();
-    assert!(!booms.is_empty(), "seed 1 has a coal boom");
     for e in &booms {
         assert!(e.cell.is_some_and(|c| c < r.state.N) && e.why.is_some(), "{}", e.title);
     }

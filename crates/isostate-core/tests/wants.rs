@@ -59,7 +59,16 @@ fn poor_middling_and_rich_in_a_good_year_and_a_dear_one() {
     for &g in &foods {
         assert!(g == grain || a_ration(&dear, grain) < a_ration(&dear, g), "in the dear year {} is cheaper a ration than bread", C.good_name[g]);
     }
-    let dearer: Vec<usize> = foods.iter().copied().filter(|&g| g != grain).collect();
+    // the staple is the floor's mix (docs/rules/wants.md, "Floors first, the cheapest ways",
+    // 21 December 2026): bread and the foods that cost nearly the same a ration, milk at these
+    // prices, and the dearer foods are the rest. (Bread alone until then, with every other food
+    // counted dearer: a dear year in which grain rises more than milk moves part of the floor
+    // from bread to milk, which read as the poor eating 1.23 times the dearer foods.)
+    let needs = wants::needs(&C, &P);
+    let servers = C.household_servers(&vec![-1; C.NT]).into_owned();
+    let staple: Vec<usize> = Shop::at(&good, &servers, &needs).floor[food].iter().map(|&(g, _)| g).collect();
+    assert!(staple.contains(&grain) && staple.len() < foods.len(), "the floor's foods: {:?}", staple.iter().map(|&g| &C.good_name[g]).collect::<Vec<_>>());
+    let dearer: Vec<usize> = foods.iter().copied().filter(|g| !staple.contains(g)).collect();
     let base = floors(&C, &P, &good);
     let mut last_share = [f64::INFINITY; 2];
     for (who, times) in [("poor", 1.3), ("middling", 3.0), ("rich", 15.0)] {
@@ -91,17 +100,17 @@ fn poor_middling_and_rich_in_a_good_year_and_a_dear_one() {
         }
         // a dear year cuts the dearer foods before bread: the staple falls by
         // less than they do (and is not cut at all at the floor)
-        let fell = |q: &[f64], set: &[usize]| set.iter().map(|&g| q[g]).sum::<f64>();
-        let (b0, b1) = (q_good[grain], q_dear[grain]);
+        let fell = |q: &[f64], set: &[usize]| set.iter().map(|&g| q[g] * C.props[(g, food)]).sum::<f64>();
+        let (b0, b1) = (fell(&q_good, &staple), fell(&q_dear, &staple));
         let (m0, m1) = (fell(&q_good, &dearer), fell(&q_dear, &dearer));
         if times >= 10.0 {
             // near food's end a dear year only changes the mix a little: the rich eat as before
             assert!((m1 / m0 - 1.0).abs() < 0.1 && (b1 / b0 - 1.0).abs() < 0.1, "{who}: {} and {}", m1 / m0, b1 / b0);
         } else if m0 > 0.0 {
-            assert!(m1 / m0 < b1 / b0, "{who}: the dearer foods fell to {} of a good year's, bread to {}", m1 / m0, b1 / b0);
+            assert!(m1 / m0 < b1 / b0, "{who}: the dearer foods fell to {} of a good year's, the staple to {}", m1 / m0, b1 / b0);
         }
         eprintln!(
-            "{who:9} x {x:.4}: food {:.1}% good, {:.1}% dear; bread {:.3} -> {:.3}, other food {:.4} -> {:.4}",
+            "{who:9} x {x:.4}: food {:.1}% good, {:.1}% dear; the staple {:.3} -> {:.3} rations, other food {:.4} -> {:.4}",
             100.0 * paid_good[food] / x, 100.0 * paid_dear[food] / x, b0, b1, m0, m1
         );
     }
@@ -190,7 +199,7 @@ fn a_dear_harvest_cuts_meat_before_bread() {
 }
 
 #[test]
-fn a_loaf_that_is_not_there_leaves_its_shilling_in_the_purse() {
+fn a_loaf_that_is_not_there_is_sought_of_the_other_foods_on_the_shelf() {
     let price = [1.0, 2.5, 1.0];
     let plenty = town(&price, &[1e9; 3]);
     // half the bread the town would buy is on the shelves
@@ -198,14 +207,18 @@ fn a_loaf_that_is_not_there_leaves_its_shilling_in_the_purse() {
     let short = town(&price, &[0.5 * want, 1e9, 1e9]);
     // the shelves are emptied of bread and no more is sold than there was
     assert!((total(&short, BREAD) - 0.5 * want).abs() < 1e-9 * want);
-    // the hands' shilling for the bread not there stays in the purse: no more
-    // meat and no more cloth than with plenty (the second round waits for the
-    // rate, docs/designs/market.md)
-    for g in [MEAT, CLOTH] {
-        assert!((short.got[0][g] - plenty.got[0][g]).abs() < 1e-9 * plenty.got[0][g], "good {g}");
-    }
+    // the hands' shilling for the bread not there buys meat, the food still on
+    // the shelf, as far as it goes and no further than the food left unmet;
+    // cloth, another need, gets no more, and what is left stays in the purse.
+    // (Until 20 December 2026 it all stayed in the purse: no more meat than
+    // with plenty. The supply turn's round four found towns hungry beside
+    // shelves of other foods: rules/wants.md.)
+    let meant = 0.5 * plenty.got[0][BREAD] * price[BREAD];
+    let more_meat = short.got[0][MEAT] - plenty.got[0][MEAT];
+    assert!(more_meat > 0.0 && more_meat * price[MEAT] <= meant * (1.0 + 1e-9), "meat {more_meat}");
+    assert!((short.got[0][CLOTH] - plenty.got[0][CLOTH]).abs() < 1e-9 * plenty.got[0][CLOTH], "cloth");
     let held = 180.0 - short.spend[0].iter().sum::<f64>();
-    assert!((held - 0.5 * plenty.got[0][BREAD] * price[BREAD]).abs() < 1e-9 * 180.0, "held {held}");
+    assert!((held - (meant - more_meat * price[MEAT])).abs() < 1e-9 * 180.0, "held {held}");
     // with no food at all on the shelves, the food money is held, not spent on cloth
     let bare = town(&price, &[0.0, 0.0, 1e9]);
     assert!((bare.got[0][CLOTH] - plenty.got[0][CLOTH]).abs() < 1e-9 * plenty.got[0][CLOTH]);

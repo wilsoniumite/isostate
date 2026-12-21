@@ -42,7 +42,11 @@ const SAME: i64 = 1763;
 /// 59 of the 87 goods begun; planets 2 and 3's landings dig it 14 to 22 years
 /// later than main's and ten to forty times as much by 1900. Its guard, not
 /// history's ruler.)
-const MAKERS: f64 = 0.65;
+/// (0.65 until 21 December 2026. With works at their trades' least sizes and no
+/// price for a good whose makers cannot get their run and plant, planet 7's
+/// settled start makes 63 of the 98 goods begun by 1775: the small towns of
+/// a settled start are under the least works of many trades.)
+const MAKERS: f64 = 0.6;
 
 fn begin(landfall: bool) -> Game {
     Game::begin(Rules::Game, 7, 1, 1900, landfall, Switches::default()).expect("a new game begins on planet 7")

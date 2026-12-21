@@ -394,6 +394,14 @@ pub struct State {
     /// (T, G): what each town's buyers asked for last month (households, landlords,
     /// works, mines, building and railway orders), whether or not they got it.
     pub requests: Mat,
+    /// What the month's line leaves the next (docs/rules/prices.md): a month at
+    /// home's price, the year's line (a year's means of what each works' run
+    /// cost, of the hand's and the fixed ways, and of what was sent between
+    /// towns), and what each town's works expect of the land's goods.
+    pub line_was: crate::line::Was,
+    /// The month's line (docs/rules/prices.md): made at the start of every
+    /// month from what is and what the last left (`line_was`), and kept in no save.
+    pub line: crate::line::Line,
 
     // ---------------- prices (see prices.rs). The anchors, and the rest for
     // probes and tests.
@@ -458,9 +466,6 @@ pub struct State {
     pub chron: crate::chronicle::ChronicleState,
 
     // ---------------- works: the life cycle
-    /// (T, M): capacity each method in each town has ordered so far this year
-    /// (growth, sister works, new works), against the year's room.
-    pub works_added: Mat,
     /// The share of its cell each works pays rent on: the most land it has taken so far.
     pub works_lease: Vec<f64>,
     /// The share of its plant's hands each works keeps ground for, with the
