@@ -815,7 +815,7 @@ fn body(p: &mut ChildSpawnerCommands, cx: &goods_list::Ctx, c: &Card, walk: &Wal
             let says = format!("This region's ground holds no {lacks}, and nothing comes from outside, so this good can never be made here. A works that needs it stands idle.");
             let tip = TipBody { term: "Never made".into(), says: crate::words::plain(says), small: true, ..default() };
             p.spawn((line(), Interaction::default(), Tip::new("Never made", tip))).with_children(|r| {
-                r.spawn(text(f, "Never made", SIZE, MUTED));
+                r.spawn((text(f, "Never made", SIZE, MUTED), Node { width: Val::Px(84.0), flex_shrink: 0.0, ..default() }));
                 r.spawn(text(f, &format!("no {lacks} in this region"), SIZE, INK));
             });
         }

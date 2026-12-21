@@ -69,6 +69,13 @@ pub(super) struct Row {
     rx: Option<std::sync::Mutex<Receiver<((u64, Island), Reading)>>>,
 }
 
+impl Row {
+    /// Whether the reading is on its thread (a picture of the page waits for it).
+    pub(super) fn pending(&self) -> bool {
+        self.rx.is_some()
+    }
+}
+
 /// The row's figure, its line under it, and its tooltip's rows: each ground
 /// lacking, with the goods that wait on it.
 pub(super) fn words(r: &Reading) -> (String, String, Vec<(String, String)>) {

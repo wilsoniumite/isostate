@@ -93,6 +93,8 @@ pub struct PictureAsk {
     /// with `globe-pick`, the region picked there (`pick:LAT/LON`, degrees north and east), and not
     /// beside the game's own
     pub pick: Option<(f64, f64)>,
+    /// `pick:home`: the game's own region picked, where the game puts it
+    pub pick_home: bool,
     /// with `globe-pick`, `stay`: the program closes after the region's picture, and Start here is
     /// not pressed (a game away from a kept region waits for its planet to be made)
     pub stay: bool,
@@ -148,6 +150,12 @@ pub fn wanted(argv: &[String], set: &[String]) -> Result<Option<Asked>, String> 
                             let n: usize = w["ready:".len()..].parse().map_err(|_| format!("--page-shot: {w} needs the ready planet's place in the row after ready:"))?;
                             pic.ready = Some(n.checked_sub(1).filter(|&k| k < crate::carried::READY.len()).ok_or_else(|| format!("--page-shot: {w}: the row has ready planets 1 to {}", crate::carried::READY.len()))?);
                         }
+                        // the game's own region, picked where the game puts it
+                        "pick:home" => {
+                            pic.pick_home = true;
+                            pic.globe = true;
+                            pic.globe_pick = true;
+                        }
                         w if w.starts_with("pick:") => {
                             let place = w["pick:".len()..].split_once('/').and_then(|(a, b)| Some((a.parse::<f64>().ok()?, b.parse::<f64>().ok()?)));
                             pic.pick = Some(place.filter(|(la, lo)| la.abs() <= 90.0 && lo.abs() <= 180.0).ok_or_else(|| format!("--page-shot: {w} needs a place after pick:, degrees north and east (pick:12.5/-40)"))?);
@@ -161,7 +169,7 @@ pub fn wanted(argv: &[String], set: &[String]) -> Result<Option<Asked>, String> 
                             pic.old = Some(n.checked_sub(1).filter(|&k| k < OLD_COUNTRY.len()).ok_or_else(|| format!("--page-shot: {w}: the old country has stops 1 to {}", OLD_COUNTRY.len()))?);
                         }
                         w if w.starts_with("start:") && starts().iter().any(|s| s.word == &w["start:".len()..]) => pic.start = Some(w["start:".len()..].to_string()),
-                        w => return Err(format!("--page-shot: {w} is not a word it takes: new, load, settings, credits, begin, seed:N, ready:N, globe (or planet), globe-pick, pick:LAT/LON, stay, flat, time, still, tip:NAME, old:N or start:WORD ({})", isostate_core::landfall::STARTS.join(", "))),
+                        w => return Err(format!("--page-shot: {w} is not a word it takes: new, load, settings, credits, begin, seed:N, ready:N, globe (or planet), globe-pick, pick:LAT/LON, pick:home, stay, flat, time, still, tip:NAME, old:N or start:WORD ({})", isostate_core::landfall::STARTS.join(", "))),
                     }
                 }
                 asked.mode = Mode::Picture(pic);
@@ -2192,7 +2200,7 @@ struct Shooting {
 /// shaders made and What's new read, take its picture, and with `begin` press
 /// Begin, starting the game it would start with a picture of its own.
 #[allow(clippy::too_many_arguments)]
-fn shoot(mut commands: Commands, mut s: ResMut<Shooting>, mut page: ResMut<Page>, wn: Res<crate::whats_new::WhatsNew>, waiting: Res<crate::PipelinesWaiting>, mut tips: ResMut<crate::tips::Tips>, mut exit: MessageWriter<AppExit>, mut loading: ResMut<crate::loading::Loading>, mut next: ResMut<NextState<crate::program::Program>>) {
+fn shoot(mut commands: Commands, mut s: ResMut<Shooting>, mut page: ResMut<Page>, wn: Res<crate::whats_new::WhatsNew>, waiting: Res<crate::PipelinesWaiting>, mut tips: ResMut<crate::tips::Tips>, mut exit: MessageWriter<AppExit>, mut loading: ResMut<crate::loading::Loading>, mut next: ResMut<NextState<crate::program::Program>>, can_make: Res<can_make::Row>) {
     s.frames += 1;
     // the pointer rests on a name, as a script's does (tips.rs), long enough for its tooltip to lock
     if tips.aim.is_none() {
@@ -2203,7 +2211,8 @@ fn shoot(mut commands: Commands, mut s: ResMut<Shooting>, mut page: ResMut<Page>
         None => {
             let held = *s.held.get_or_insert_with(std::time::Instant::now);
             let pending = waiting.pending();
-            let ready = (wn.ready || held.elapsed().as_secs_f32() > 10.0) && pending == 0 && (s.ask.tip.is_none() || held.elapsed().as_secs_f32() > 2.5);
+            // (and what the region can make, read on a thread for a planet not carried: can_make.rs)
+            let ready = (wn.ready || held.elapsed().as_secs_f32() > 10.0) && pending == 0 && (s.ask.tip.is_none() || held.elapsed().as_secs_f32() > 2.5) && !can_make.pending();
             if s.frames < 20 || (!ready && held.elapsed().as_secs_f32() < 45.0) {
                 return;
             }

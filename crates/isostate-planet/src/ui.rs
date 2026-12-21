@@ -600,11 +600,18 @@ pub(crate) fn grounds_and_keys(view: Option<Res<View>>, ask: Res<Ask>, mut groun
 /// game's card says it once Start here has made it. Read on a thread, in a few
 /// seconds, and the card fills in.
 #[derive(Resource, Default)]
-pub(crate) struct CanMake {
+pub struct CanMake {
     /// the planet, its knobs and the region read, and its line once read
     on: Option<(u64, String, Option<(f64, f64)>)>,
     line: Option<String>,
     rx: Option<std::sync::Mutex<std::sync::mpsc::Receiver<((u64, String, Option<(f64, f64)>), Option<String>)>>>,
+}
+
+impl CanMake {
+    /// Whether a reading is on its thread (a picture waits for it).
+    pub fn pending(&self) -> bool {
+        self.rx.is_some()
+    }
 }
 
 /// The card's line for what a region can make: the count, then the grounds it lacks, four at most.

@@ -32,6 +32,7 @@ pub mod layers;
 pub mod mesh;
 mod shots;
 mod ui;
+pub use ui::CanMake;
 
 /// The picture the view's camera draws into, in place of a window: its own
 /// pictures', or a host's that takes its pictures with none (the start page's).
