@@ -4,8 +4,6 @@ What changed for a player in each marked version, the newest first. The game sho
 
 ## 0.9.0-dev
 
-**The view goes first at top speed.** The year's work now waits for the picture, never the other way round. At Fastest the line under the date says the pace reached, such as a year every 3 seconds. A region picked on the globe starts its planet at once, while you look. The settings card no longer promises a minute or two; a planet takes minutes, and says each step.
-
 **The laws have a tab of their own.** Laws holds the rent dividend, public schooling, the pension and university places. Each law shows the year it took force, and whether the book or an edit put it there. Rest on another answer to see who would have paid and who would have got last year. The owners have read the rows on schooling and find them very fair.
 
 **The old country is as full as England.** A half-settled game opens with close to a million people in the old country. That is England's crowding of 1751, five times the towns' people before. A wage now buys about the grain it bought there. The new land is as empty as ever, which suits the younger sons.
@@ -15,6 +13,8 @@ What changed for a player in each marked version, the newest first. The game sho
 **The screens say what is so.** A works from before 1750 shows its sums at the market's prices. The timeline's end names its year, and every map legend its unit. Deposits lists its grounds as chips, and every discovery in the News has a headline. The furnace had been losing 253% a year on paper while banking its profits.
 
 **What holds the wage.** People now opens with the wage card. It marks the wage at which each task goes to a machine, and who does the work. A click on a town's Wage opens that town's own. The wage finally has to explain itself.
+
+**The view goes first at top speed.** The year's work now waits for the picture, never the other way round. At Fastest the line under the date says the pace reached, such as a year every 3 seconds. A region picked on the globe starts its planet at once, while you look. The settings card no longer promises a minute or two; a planet takes minutes, and says each step.
 
 ## 0.8.0
 
