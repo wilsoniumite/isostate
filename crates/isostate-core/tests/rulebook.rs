@@ -96,8 +96,10 @@ fn a_name_fixed_when_the_island_is_made_offers_nothing() {
         assert!(edits::rule_refused(&test_params(), &e.name, &e.value).is_some(), "{} is fixed and an edit of it is not refused", e.name);
     }
     // a number that is nothing under the game's rules offers nothing, and so do lists and words
+    // (but a law, whose answers are figures of its own: the rent dividend's none is the game's)
     for e in &book {
-        if e.kind == Kind::Number && e.game.as_f64() == Some(0.0) || e.kind == Kind::Other {
+        let figures = isostate_core::rulebook::FIGURES.iter().any(|f| f.0 == e.name);
+        if e.kind == Kind::Number && e.game.as_f64() == Some(0.0) && !figures || e.kind == Kind::Other {
             assert!(e.offers.is_empty(), "{} offers {:?}", e.name, e.offers);
         }
     }

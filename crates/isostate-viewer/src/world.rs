@@ -2255,6 +2255,7 @@ pub(crate) mod tests {
             land: None,
             holds: Default::default(),
             traffic: Default::default(),
+            wages: Default::default(),
             goods: Default::default(),
         };
         for c in (0..n).filter(|&c| land(c)) {

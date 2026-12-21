@@ -61,7 +61,44 @@ pub const GAMES_KEPT: usize = 3;
 /// for a program's own files. The new economy keeps its own saves
 /// apart from 0.6. A local folder is the fallback without a home directory.
 pub fn folder() -> PathBuf {
+    if let Some(dir) = ASIDE.get() {
+        return dir.clone();
+    }
     folder_from(|name| std::env::var_os(name).filter(|v| !v.is_empty()).map(PathBuf::from))
+}
+
+/// The folder a run nobody is at keeps what it writes in, where `ISOSTATE_SAVES` names none
+/// (`aside`): set once, at the start of the program, before anything is written.
+static ASIDE: std::sync::OnceLock<PathBuf> = std::sync::OnceLock::new();
+
+/// The options that make a run one nobody is at: a script, pictures, a report of the land. Such a
+/// run is a check, not the player's game.
+const NOBODY_AT_IT: [&str; 9] = ["--script", "--view", "--shots", "--shot", "--land-shots", "--describe", "--class-map", "--page-shot", "--wilds"];
+
+/// Where a run nobody is at keeps what it writes, where `ISOSTATE_SAVES` names no folder: its
+/// saved games, its notes and its files of the window in `isostate-unattended`, and a planet it
+/// must make in `isostate-globe` (the core's own, `globeland::cache_dir`), both in the system's
+/// folder for temporary files. The player's own folder is not read or written by such a run, so
+/// a helper that loses its `ISOSTATE_SAVES` cannot reach the player's games (21 December 2026: a
+/// scripted run wrote a planet's lock and the start page's choices there). None for a run
+/// somebody is at, or one whose folder is named. The planets go where `ISOSTATE_GLOBE_CACHE`
+/// says, if it says.
+pub fn aside(argv: &[String], var: impl Fn(&str) -> Option<PathBuf>, temp: &Path) -> Option<(PathBuf, PathBuf)> {
+    if var("ISOSTATE_SAVES").is_some() || !argv.iter().any(|a| NOBODY_AT_IT.contains(&a.as_str())) {
+        return None;
+    }
+    Some((temp.join("isostate-unattended"), var("ISOSTATE_GLOBE_CACHE").unwrap_or_else(|| temp.join("isostate-globe"))))
+}
+
+/// Keep this run's files in `dir` (`aside`). Called once, before anything is read or written.
+pub fn keep_aside(dir: PathBuf) {
+    let _ = ASIDE.set(dir);
+}
+
+/// Whether this run keeps its files aside (`aside`): its planets then go to the core's own folder,
+/// never to one beside the saved games.
+pub fn kept_aside() -> bool {
+    ASIDE.get().is_some()
 }
 
 /// `folder`, given how to look up an environment variable.
@@ -292,6 +329,14 @@ fn copy_whole(from: &Path, to: &Path) -> std::io::Result<()> {
     copied
 }
 
+/// The files a write to `path` makes for a moment and renames (`Saver::write`, `copy_whole`): the
+/// new save under its writing name, and the copies of the latest as the year before and as the
+/// game before. A program stopped in the middle of a write, by a crash or by a script that cannot
+/// go on, leaves one there; the next copy that takes the place clears them (`Saver::claim`).
+fn left_half_done(path: &Path) -> [PathBuf; 3] {
+    [beside(path, "writing"), beside(&earlier(path, 1), "copying"), beside(&previous(path), "copying")]
+}
+
 /// Writes one game's saves to one place.
 pub struct Saver {
     pub path: PathBuf,
@@ -329,6 +374,11 @@ impl Saver {
                 if file.metadata().is_ok_and(|m| m.len() == 0) {
                     use std::io::Write;
                     let _ = (&file).write_all(LOCK_WORDS.as_bytes());
+                }
+                // what a write stopped by a crash left half done: no other copy can be in the middle
+                // of one while this holds the lock, and the save itself is whole either way
+                for left in left_half_done(&path) {
+                    let _ = std::fs::remove_file(left);
                 }
                 Ok(Saver { _lock: Some(file), ..Saver::new(path) })
             }
@@ -497,13 +547,13 @@ pub fn now() -> u64 {
 /// island of the game on the table (a save that was loaded may be of another
 /// island than the one the arguments name). The last year that was asked for
 /// (`--to`) is kept, so the new game runs to it; with none asked for it runs
-/// to 2050, as every new game does. The start is the button's (`landfall`,
-/// docs/rules/landfall.md): from landfall ends `--landfall`, and otherwise
-/// the new game begins from the game's own start, half settled, whatever the
-/// game on the table began from. The start's two switches go with the start, so `--settlers`
+/// to 2050, as every new game does. The start is the button's (`start`, by its
+/// word: docs/rules/landfall.md), the one the game on the table began from:
+/// `--landfall` or `--settled` for those, and nothing for the game's own,
+/// half settled. The start's two switches go with the start, so `--settlers`
 /// and `--ideas-by-sea` are left out too, and so are the island's settings
 /// (`--island`): a new game is the island as it comes.
-pub fn new_game_args(args: &[String], seed: u64, landfall: bool) -> Vec<String> {
+pub fn new_game_args(args: &[String], seed: u64, start: &str) -> Vec<String> {
     let mut out = Vec::new();
     let mut i = 0;
     while i < args.len() {
@@ -521,8 +571,10 @@ pub fn new_game_args(args: &[String], seed: u64, landfall: bool) -> Vec<String> 
         i += 1;
     }
     out.extend(["--seed".to_string(), seed.to_string(), "--new".to_string()]);
-    if landfall {
-        out.push("--landfall".to_string());
+    match start {
+        "landfall" => out.push("--landfall".to_string()),
+        "settled" => out.push("--settled".to_string()),
+        _ => {}
     }
     out
 }
@@ -564,17 +616,38 @@ pub fn sentence(why: &str) -> String {
 /// 270,000", in the order of the settings, with the start page's own labels
 /// and numbers. Nothing for the usual island. The start page's list of saved
 /// games and the card of a game gone on with say these.
-pub fn island_words(island: &isostate_core::island::Island) -> Vec<String> {
+///
+/// The people of 1750 are set as the island settled whole has them (`pop0`): a half-settled game
+/// keeps those of its half's towns (`landfall::halve`), so its card says the figure is the whole
+/// island's. `start` is the game's start by its word (`start_word`).
+pub fn island_words(island: &isostate_core::island::Island, start: &str) -> Vec<String> {
     // (the globe's knobs by their names, then the island's settings)
     let knobs = isostate_core::globeland::KNOBS.iter().filter_map(|k| island.knobs.get(k.key).map(|v| format!("{} {v}", k.name.to_lowercase())));
+    let whole = |i: usize| if start == "half" && isostate_core::island::SETTINGS[i].name == "people" { " settled whole" } else { "" };
     knobs
-        .chain((0..isostate_core::island::SETTINGS.len()).filter_map(|i| island.get(i).map(|v| format!("{} {}", SETTING_LABELS.get(i).copied().unwrap_or(isostate_core::island::SETTINGS[i].name), setting_words(i, v)))))
+        .chain((0..isostate_core::island::SETTINGS.len()).filter_map(|i| island.get(i).map(|v| format!("{} {}{}", SETTING_LABELS.get(i).copied().unwrap_or(isostate_core::island::SETTINGS[i].name), setting_words(i, v), whole(i)))))
         .collect()
+}
+
+/// A start by the word a save keeps (`landfall::STARTS`), as a word of the program's own: a save
+/// that names none, or one this version does not know, began on the settled island, as every game
+/// did until 20 December 2026.
+pub fn start_word(saved: &str) -> &'static str {
+    isostate_core::landfall::STARTS.iter().copied().find(|w| *w == saved).unwrap_or("settled")
+}
+
+/// A start's name on a card: Half settled, Settled or Landfall (the start page's names).
+pub fn start_name(start: &str) -> &'static str {
+    match start {
+        "half" => "Half settled",
+        "landfall" => "Landfall",
+        _ => "Settled",
+    }
 }
 
 /// The island's settings by the names the start page gave them while it offered them (until 20
 /// December 2026), in the order of `isostate_core::island::SETTINGS`: a game made with them says them so.
-const SETTING_LABELS: [&str; 7] = ["coal", "ore", "stone", "clay", "woodland", "population", "market towns"];
+const SETTING_LABELS: [&str; 8] = ["coal", "ore", "stone", "clay", "woodland", "population", "market towns", "old country"];
 
 /// A setting's value as the page showed it: "×1.5", "135,000", "6".
 fn setting_words(i: usize, v: f64) -> String {
@@ -582,6 +655,7 @@ fn setting_words(i: usize, v: f64) -> String {
         "m" => format!("{} m", crate::ui::thousands(v as f32)),
         "mm a year" => format!("{} mm/yr", crate::ui::thousands(v as f32)),
         "times" => format!("\u{00d7}{v}"),
+        "a km2" => format!("{v:.0} a km\u{00b2}"),
         _ => crate::ui::thousands(v as f32),
     }
 }
@@ -605,8 +679,9 @@ pub struct Listed {
     /// no longer makes (`Save::refused`: a save of 0.2 or before). The start page lists it
     /// still, says so on its row, and does not start it
     pub refused: Option<&'static str>,
-    /// begun at landfall, one town in a corner (docs/rules/landfall.md)
-    pub landfall: bool,
+    /// the start it was begun from, by its word (`start_word`: "half", "settled" or "landfall";
+    /// docs/rules/landfall.md)
+    pub start: &'static str,
     /// the start's two switches, where it was begun with either otherwise than its start has them
     pub switches: isostate_core::save::Switches,
     /// the island's settings, where any is not the usual island's (`Save::island`)
@@ -682,7 +757,7 @@ pub fn listed_in(folder: &Path) -> Vec<Listed> {
                 month: s.month,
                 to: s.to,
                 refused: None,
-                landfall: s.start == "landfall",
+                start: start_word(&s.start),
                 switches: s.switches(),
                 island: s.settings.clone(),
                 when,
@@ -972,6 +1047,27 @@ mod tests {
         }
         // a folder that was named wins
         assert_eq!(folder_from(env(&[("ISOSTATE_SAVES", "D:/games"), ("APPDATA", "D:/roaming")])), PathBuf::from("D:/games"));
+    }
+
+    /// A run nobody is at, with no folder named, keeps its files and its planets in the folder for
+    /// temporary files, never under the player's own (`aside`).
+    #[test]
+    fn a_run_nobody_is_at_keeps_out_of_the_players_folder() {
+        let env = |pairs: &'static [(&'static str, &'static str)]| move |name: &str| pairs.iter().find(|(k, _)| *k == name).map(|(_, v)| PathBuf::from(v));
+        let line = |s: &str| s.split_whitespace().map(String::from).collect::<Vec<_>>();
+        let temp = Path::new("T:/temp");
+        let player = env(&[("APPDATA", "D:/roaming"), ("HOME", "/home/x"), ("XDG_DATA_HOME", "/data/x")]);
+        for nobody in ["--new --script settle", "--view markets", "--shots out", "--load a.json --shot a.png", "--page-shot p.png", "--wilds"] {
+            let (saves, planets) = aside(&line(nobody), &player, temp).unwrap_or_else(|| panic!("{nobody}"));
+            assert_eq!((saves.as_path(), planets.as_path()), (temp.join("isostate-unattended").as_path(), temp.join("isostate-globe").as_path()), "{nobody}");
+            assert!(!saves.starts_with(folder_from(&player)) && !planets.starts_with(folder_from(&player)), "{nobody}");
+        }
+        // a folder of planets that was named is used, as ever
+        assert_eq!(aside(&line("--script settle"), env(&[("ISOSTATE_GLOBE_CACHE", "E:/planets")]), temp).unwrap().1, PathBuf::from("E:/planets"));
+        // the player's game, and a run whose folder is named, keep theirs
+        assert_eq!(aside(&line("--new --seed 4"), &player, temp), None);
+        assert_eq!(aside(&[], &player, temp), None);
+        assert_eq!(aside(&line("--script settle"), env(&[("ISOSTATE_SAVES", "E:/saves")]), temp), None);
     }
 
     #[test]
@@ -1387,6 +1483,20 @@ mod tests {
             other => panic!("a place inside a file was taken: {:?}", other.map(|s| s.path)),
         }
         drop(third);
+        // a write stopped half done (21 December 2026: a script stopped in the middle of a year's
+        // save left game.writing.json and game.1.copying.json): the second copy may not touch them
+        // while the first holds the place, and the next copy to take it clears them, the save whole
+        let fourth = Saver::claim(path.clone()).unwrap();
+        for left in left_half_done(&path) {
+            std::fs::write(&left, "half").unwrap();
+        }
+        assert_eq!(Saver::claim(path.clone()).err(), Some(Held::ByAnother));
+        assert!(left_half_done(&path).iter().all(|p| p.exists()));
+        drop(fourth);
+        let fifth = Saver::claim(path.clone()).unwrap();
+        assert!(left_half_done(&path).iter().all(|p| !p.exists()), "{:?}", files(path.parent().unwrap()));
+        assert_eq!(read(&path).unwrap(), save(1, 1750));
+        drop(fifth);
         let _ = std::fs::remove_dir_all(&dir);
     }
 
@@ -1605,24 +1715,25 @@ mod tests {
     fn a_new_game_starts_the_program_again_without_the_save() {
         // the save that was loaded is of island 11, whatever the arguments said
         let args: Vec<String> = ["--load", "a b.json", "--size", "1280x800", "--advance", "5"].iter().map(|s| s.to_string()).collect();
-        assert_eq!(new_game_args(&args, 11, false), ["--size", "1280x800", "--seed", "11", "--new"]);
-        assert_eq!(new_game_args(&["--new".to_string()], 7, false), ["--seed", "7", "--new"]);
+        assert_eq!(new_game_args(&args, 11, "half"), ["--size", "1280x800", "--seed", "11", "--new"]);
+        assert_eq!(new_game_args(&["--new".to_string()], 7, "half"), ["--seed", "7", "--new"]);
         // a script is of the game on the table, and --sandbox is asked for no more
         let args: Vec<String> = ["--sandbox", "--keep", "--script", "click:Begin again", "--size", "900x600"].iter().map(|s| s.to_string()).collect();
-        assert_eq!(new_game_args(&args, 7, false), ["--keep", "--size", "900x600", "--seed", "7", "--new"]);
+        assert_eq!(new_game_args(&args, 7, "half"), ["--keep", "--size", "900x600", "--seed", "7", "--new"]);
         // a place that was named goes on being the place
         let args: Vec<String> = ["--save", "mine.json", "--seed", "9"].iter().map(|s| s.to_string()).collect();
-        assert_eq!(new_game_args(&args, 9, false), ["--save", "mine.json", "--seed", "9", "--new"]);
+        assert_eq!(new_game_args(&args, 9, "half"), ["--save", "mine.json", "--seed", "9", "--new"]);
         // and the last year that was asked for goes on being asked for (with none, a new game runs to 2050)
         let args: Vec<String> = ["--to", "1950", "--load", "old.json"].iter().map(|s| s.to_string()).collect();
-        assert_eq!(new_game_args(&args, 7, false), ["--to", "1950", "--seed", "7", "--new"]);
-        // the start is the button's: from landfall, or the settled island whatever the game on the table began from
+        assert_eq!(new_game_args(&args, 7, "half"), ["--to", "1950", "--seed", "7", "--new"]);
+        // the start is the button's, the one the game on the table began from: landfall, settled whole or half settled
         let args: Vec<String> = ["--landfall", "--to", "1950"].iter().map(|s| s.to_string()).collect();
-        assert_eq!(new_game_args(&args, 7, true), ["--to", "1950", "--seed", "7", "--new", "--landfall"]);
-        assert_eq!(new_game_args(&args, 7, false), ["--to", "1950", "--seed", "7", "--new"]);
+        assert_eq!(new_game_args(&args, 7, "landfall"), ["--to", "1950", "--seed", "7", "--new", "--landfall"]);
+        assert_eq!(new_game_args(&args, 7, "half"), ["--to", "1950", "--seed", "7", "--new"]);
+        assert_eq!(new_game_args(&args, 7, "settled"), ["--to", "1950", "--seed", "7", "--new", "--settled"]);
         // and the start's switches go with the start: a colony alone begun again is a colony as it comes
         let alone: Vec<String> = ["--landfall", "--settlers", "off", "--ideas-by-sea", "off", "--size", "1280x720"].iter().map(|s| s.to_string()).collect();
-        assert_eq!(new_game_args(&alone, 7, true), ["--size", "1280x720", "--seed", "7", "--new", "--landfall"]);
+        assert_eq!(new_game_args(&alone, 7, "landfall"), ["--size", "1280x720", "--seed", "7", "--new", "--landfall"]);
         assert_eq!(switch_words(isostate_core::save::Switches { settlers: Some(false), ideas_by_sea: Some(false), experimental: false }), ["no settlers", "no technology from abroad"]);
         assert_eq!(switch_words(isostate_core::save::Switches { experimental: true, ..Default::default() }), ["experimental rules"]);
         assert!(switch_words(isostate_core::save::Switches::default()).is_empty());

@@ -39,7 +39,11 @@ reads either, and neither draws a random number.
 5. From the chain: the share of spending paid out as wages, rent and the
    rest, each town's spending through its own chain; the households' basket
    alone; the floor (below); labour inside machinery and inside new plant;
-   each town's two gauges (`TownGauge`).
+   each town's gauges (`TownGauge`): pay over income, and the shares of what
+   was bought in the town that come to rest as wages, rent (house rent among
+   it) and the rest, which add to one. The last two are the wage card's and
+   are not kept in a save (`state_file`): a game opened from a save has them
+   for the years played since.
 6. **What a wage buys.** The people-weighted mean wage over the first year's,
    over chained Fisher indexes of what households bought, a link a year on
    the goods bought in both years: made goods, the land's goods (a good some
@@ -60,6 +64,63 @@ all of it). Each good's price falls by the free work through its chain;
 rent, the rest and the recipe a unit stay in money, and spending keeps its
 money shares good by good. The floor is the share of that spending still
 paid as presence wages. `presence_today` is the same work at today's prices.
+
+### Coverage
+
+How much of everybody's living the land's rent could pay, each year, after the
+coverage ratio of *Pinning the Wage to Scarcity and Technology*: the year's rent over what a modest living for every person costs.
+The paper's figures for the United States are 0.30 in 2025 (0.15 to 0.59 by its
+specifications) and about 0.05 in the 1950s.
+
+**What the paper divides by.** A fixed bundle of goods, priced at each year's
+prices: the poverty line Mollie Orshansky drew in 1963, for one person living
+alone or a head of a family of four, times the people. It is not a living of the
+day; it is a 1963 living carried forward at the day's prices. As a share of
+income a head in 2025 it is about a ninth (a head of a family of four) to a
+fifth (one person alone), against personal income a head (estimated, from the
+census's thresholds and the national accounts as remembered, not looked up); so the paper's 0.30
+says the rent was about 3 to 7% of income.
+
+**The game's nearest.** The game has one priced bundle of a decent working
+living: Allen's respectable basket ([engel.md](engel.md), "Allen's reading";
+`basket.rs`), a man's year of bread, beans, meat, eggs, butter, cheese, beer,
+soap, linen, light and fuel, at each town's prices. Coverage takes a head's share of
+a family's baskets (a man, a woman and two young children: three baskets and 5%
+for rent, over four), as the paper takes a head of a family of four, and every
+town's people: `basket::respectable_living`, read each month in `purse::rents`
+and summed. Like the paper's line it is a fixed bundle at the day's prices; it is
+a living of 1750, where the paper's is one of 1963. The year's rent is every
+town's above nothing, as `econ::pay_rent` paid it out. `purse::close_year`
+divides the two sums: `PurseYear::coverage` and the series `state_coverage`, the
+year's figure in its twelve months as the gauges' are. It stands on the Laws tab
+beside the rent dividend, with its graph in the tooltip. It watches only.
+
+**And the rent over the floors.** Beside it the purse keeps the rent over
+everybody's floors: each need's floor a head at the cheapest good that serves
+it (`State::subcost`) times the people. It is the least a head can live on in
+the game, not a living anyone would choose: `PurseYear::over_floors` and the
+series `state_rent_over_floors`. It is not on the Laws tab.
+
+**What they read.** Planets 1 and 7, half settled at England's density (21
+December 2026):
+
+| year | coverage, 1 | coverage, 7 | rent over the floors, 1 | rent over the floors, 7 | the basket's share of income a head, 1 | rent over income, 1 |
+|---|---|---|---|---|---|---|
+| 1750 | 0.13 | 0.14 | 0.61 | 0.63 | 1.2 | 0.16 |
+| 1800 | 0.15 | 0.21 | 0.63 | 0.79 | 0.84 | 0.13 |
+| 1850 | 0.59 | 0.42 | 1.1 | 1.0 | 0.16 | 0.10 |
+| 1900 | 1.4 | 1.2 | 3.0 | 3.6 | 0.07 | 0.09 |
+| 1950 | 0.15 | 1.8 | 0.77 | 5.2 | 0.18 | 0.03 |
+
+In 1750 a respectable living for everybody costs about all the region's income
+(1.2 and 0.95 of it), and the rent would pay a seventh of it. The paper's 1950s
+figure is near the game's 1750. By 1850 the basket is a sixth of income, the
+share the paper's line is in 2025, and coverage is 0.4 to 0.6, above the
+paper's 0.30 because the game's rent is a tenth of income where the paper's is
+3 to 7%. By 1900 the basket of 1750 is 7% of income, and coverage passes one. That the game passes one by 1900, where the United States stands at 0.30 in 2025, is the game's people growing rich too early ([opening.md](../designs/opening.md)), not a fault of the gauge: read it as a ruler. Planet 7 goes on rising, to 2.4 by 1974. Planet 1 turns down after 1930: its rent falls from 7% of income to 3% and its people from 4.7 million to 3.6 million by 1974, through dearths every few years, and its coverage of 0.06 to 0.15 from 1950 lies near the paper's for the 1950s for a reason the paper's does not share.
+After that it says how cheap 1750's living became; to read the paper's question
+in the game's later years, the basket would have to be one of the day, which the
+game does not draw (the backlog's item on coverage).
 
 ### The linked measure
 
