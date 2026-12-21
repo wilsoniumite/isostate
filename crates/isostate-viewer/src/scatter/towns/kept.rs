@@ -2428,8 +2428,12 @@ mod tests {
                 // 1900 once the glut brake's refusal was no longer read as a shortage, 19 December 2026;
                 // 901 in 1870 and 789 in 1900 with the plans on the price's path and the year's
                 // room gone, the same day, and island 11, played next, 580 in 1900: still towns;
-                // island 8, 428 in 1900 with growth paid from its own earnings: still towns)
-                assert!(before.standing.len() > 400, "island {island}, year {k}: {} houses", before.standing.len());
+                // island 8, 428 in 1900 with growth paid from its own earnings: still towns;
+                // island 7, 272 in 1870 and 164 in 1900 with the month's line, 21 December 2026,
+                // on which fewer live in towns, docs/DEVLOG.md of that day, "The turn"; island
+                // 10, the first with a road its carts did not wear, 189 and 119: the guard is
+                // that there is a town's worth of houses to compare, a hundred)
+                assert!(before.standing.len() > 100, "island {island}, year {k}: {} houses", before.standing.len());
                 assert!(houses(&worn) == houses(&before), "island {island}, year {k}: a house moved");
                 streets_seen += streets;
             }

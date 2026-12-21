@@ -88,7 +88,9 @@ fn the_book_holds_every_year_on_islands_1_to_8() {
     });
     for (seed, c) in &found {
         // something is built on every island, and the houses outnumber the works in 1790
-        assert!(c.tables > 50 && c.works > 500 && c.houses > c.works, "island {seed}: {c:?}");
+        // (over 500 squares of works until 21 December 2026: no works is under one pair of
+        // hands since, docs/rules/works.md, and the islands' 108 to 250 works hold 235 to 793)
+        assert!(c.tables > 50 && c.works > 100 && c.houses > c.works, "island {seed}: {c:?}");
         // a works in more than one piece is one that was closed in (check allows only those):
         // a twentieth of them or so in 1790 (22 of 436 on island 1 on 26 November 2026)
         println!("island {seed}, 1790: {c:?}");
@@ -125,8 +127,9 @@ fn a_works_keeps_its_first_square_while_it_stands() {
     // 175 with the earners of 18 December 2026, when the works' pool became the owners' alone
     // and the hands stopped putting their cash into works; 149 with the glut brake's
     // refusal no longer read as a shortage, 19 December 2026: one history's count;
-    // 134 with the plans' path the same day, the year's room gone)
-    assert!(first.len() > 120, "{} works with squares", first.len());
+    // 134 with the plans' path the same day, the year's room gone; 99 with the month's line and
+    // the hours at home, 20 December 2026: a works runs only at what its hands can make)
+    assert!(first.len() > 90, "{} works with squares", first.len());
 }
 
 #[test]

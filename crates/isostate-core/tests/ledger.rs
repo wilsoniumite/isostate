@@ -124,10 +124,21 @@ fn check_month(sim: &sim::Sim, year: i64) -> Vec<String> {
         let (g, t) = sim.st.acct.year_so_far();
         (g.to_vec(), t.to_vec())
     };
-    // everything bought is paid at the prices the month began with
-    let price = sim.st.price.clone();
+    // everything bought is paid at the prices the month began with: the land's goods' as
+    // they stood, a made good's at the month's line, set as the month begins (since 20
+    // December 2026), which is its price at the month's end too
+    let before = sim.st.price.clone();
     let lg = econ::month_ledger(&mut sim.st, &sim.content, &sim.params);
     let st = &sim.st;
+    let mut price = before.clone();
+    let made = isostate_core::line::made_goods(&sim.content);
+    for t in 0..price.rows {
+        for g in (0..price.cols).filter(|&g| made[g] && st.line.on) {
+            if st.line.price.get(t * st.line.goods + g).is_some_and(|x| x.is_finite() && *x > 0.0) {
+                price[(t, g)] = st.price[(t, g)];
+            }
+        }
+    }
     let (g1, t1) = st.acct.year_so_far();
     let book = |t: usize, g: usize, c: &str| g1[(t * G + g) * KG + gcol(c)] - g0[(t * G + g) * KG + gcol(c)];
     let book_total = |t: usize, g: usize, c: &str| g1[(t * G + g) * KG + gcol(c)].abs();

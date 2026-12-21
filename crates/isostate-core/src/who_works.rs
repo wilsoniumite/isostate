@@ -33,6 +33,16 @@
 //! children; they are the same in 2050 until households choose their hours
 //! (docs/designs/hours.md, piece 2). docs/rules/hands.md has the sources.
 //!
+//! **The hours at home** are counted with them: of each person's working year,
+//! what the market does not take and the house does not take is the
+//! household's own (`home`). The house's own work falls on the women and the
+//! girls (`house`, a share of a working year). Those hours make at home what
+//! the month's line asks of the hands (`line.rs`), outside the market, each
+//! at its pay over a man's: a married woman's, a child's, an old man's. The
+//! vast majority of hand spinners were women and children, "whose husbands
+//! and fathers worked in other jobs and sectors" (Humphries and Schneider
+//! 2018), and spinning was "readily combined with domestic responsibilities".
+//!
 //! It is read in the labour supply (`econ::step_month`, [`supply`]) and in the
 //! two places that turn the works' hands into townsfolk (`towns::update_urban`
 //! and `land::update_urban`, [`hands`]). Every run keeps its people by age
@@ -74,6 +84,11 @@ pub struct WhoWorksParams {
     pub old_women: f64,
     /// Of those a pension reaches, the share who work on.
     pub pensioned: f64,
+    /// The house's own work (fetching, cooking, washing, minding), a share of
+    /// a working year, done by the women and the girls: what of a woman's year
+    /// the market does not take, less this, is the household's own to make
+    /// with at home (`home_rate`).
+    pub house: f64,
 }
 
 impl crate::params::Rule for WhoWorksParams {}
@@ -91,6 +106,10 @@ impl Default for WhoWorksParams {
             old_men: 0.5,
             old_women: 1.0 / 6.0,
             pensioned: 0.08,
+            // London women's unpaid work, 1,086 hours a year in 1748 to 1761 (Sheng 2023,
+            // Continuity and Change 38, Table 13, all cases), over a working year of 2,496
+            // hours (a hand-month is 26 days of 8, matter's `HOURS_A_MONTH`)
+            house: 1086.0 / 2496.0,
         }
     }
 }
@@ -119,6 +138,35 @@ impl WhoWorksParams {
     /// of the women, each at their pay.
     pub fn pensioned_rate(&self) -> f64 {
         0.5 * self.pensioned * (1.0 + self.women_pay)
+    }
+
+    /// The hours at home a head of a group of age `g` not at school, half men
+    /// and half women: each one's working year less what the market takes,
+    /// and for the women and the girls less the house's own work too. In
+    /// working years a head, and in a man's pay (hands) a head.
+    pub fn home_rate(&self, g: usize) -> (f64, f64) {
+        let (men, women, men_pay, women_pay) = if g < CHILDREN {
+            return (0.0, 0.0);
+        } else if g == CHILDREN {
+            (self.boys, self.girls, self.child_pay, self.child_pay)
+        } else if g < OLD.start {
+            let stage = WOMEN_FROM.iter().rposition(|&from| g >= from).unwrap_or(0);
+            (self.men, self.women[stage], 1.0, self.women_pay)
+        } else {
+            (self.old_men, self.old_women, 1.0, self.women_pay)
+        };
+        self.home_of(men, women, men_pay, women_pay)
+    }
+
+    /// The same for those a pension reaches, who work `pensioned` of a year.
+    pub fn home_pensioned(&self) -> (f64, f64) {
+        self.home_of(self.pensioned, self.pensioned, 1.0, self.women_pay)
+    }
+
+    fn home_of(&self, men: f64, women: f64, men_pay: f64, women_pay: f64) -> (f64, f64) {
+        let m = (1.0 - men).max(0.0);
+        let w = (1.0 - women - self.house).max(0.0);
+        (0.5 * (m + w), 0.5 * (m * men_pay + w * women_pay))
     }
 }
 
@@ -153,6 +201,9 @@ pub struct WhoYear {
     /// the working ages' people free to work: not at school, the university
     /// or on a pension
     pub working_free: f64,
+    /// the hours at home, in working years and in hands (`Count::home`)
+    pub home: f64,
+    pub home_hands: f64,
 }
 
 /// What the rule keeps (`st.who_works`). Empty while the game's people are off.
@@ -165,6 +216,13 @@ pub struct WhoState {
     /// The island's share in work this year.
     pub island: f64,
     pub years: Vec<WhoYear>,
+    /// Each town's hours at home a head this year (`Count::home`), in working
+    /// years, and in hands: below nothing for a town with no count (the
+    /// island's is read).
+    pub home: Vec<f64>,
+    pub home_hands: Vec<f64>,
+    /// The island's hours at home a head, in working years and in hands.
+    pub home_island: [f64; 2],
 }
 
 /// Whether the count acts this year: each town's share is set.
@@ -201,6 +259,21 @@ pub fn hands(st: &State, P: &Params, t: usize) -> f64 {
     share_of(st, t) * st.pop[t]
 }
 
+/// Town `t`'s hours at home this month: its people's working months that the
+/// market and the house leave them (`Count::home`), and the same in hands,
+/// each at their pay over a man's. Nothing while the count does not act.
+pub fn home(st: &State, P: &Params, t: usize) -> (f64, f64) {
+    if !acting(st, P) || t >= st.pop.len() {
+        return (0.0, 0.0);
+    }
+    let w = &st.who_works;
+    let of = |v: &[f64], island: f64| match v.get(t) {
+        Some(&x) if x >= 0.0 => x,
+        _ => island,
+    };
+    (of(&w.home, w.home_island[0]) * st.pop[t], of(&w.home_hands, w.home_island[1]) * st.pop[t])
+}
+
 /// The share of a single year of age `a` at school, with `years` of school from five.
 fn at_school(years: f64, a: usize) -> f64 {
     (years - (a as f64 - crate::purse::SCHOOL_FROM)).clamp(0.0, 1.0)
@@ -221,6 +294,10 @@ pub struct Count {
     pub students: f64,
     pub pensioned: f64,
     pub working_free: f64,
+    /// the hours at home by group, in working years, and in hands (each at
+    /// their pay over a man's): what the market and the house leave
+    pub home: [f64; GROUPS],
+    pub home_hands: [f64; GROUPS],
 }
 
 pub fn count(wp: &WhoWorksParams, row: &[f64; GROUPS], years: f64, students: f64, pension_age: f64, reach: f64) -> Count {
@@ -256,6 +333,9 @@ pub fn count(wp: &WhoWorksParams, row: &[f64; GROUPS], years: f64, students: f64
         // those a pension reaches leave work, all but `pensioned` of them
         let covered = if reach > 0.0 { free * crate::purse::above(g, pension_age) * reach } else { 0.0 };
         let work = rate * (free - covered) + wp.pensioned_rate() * covered;
+        let ((h, hh), (hp, hhp)) = (wp.home_rate(g), wp.home_pensioned());
+        c.home[g] = h * (free - covered) + hp * covered;
+        c.home_hands[g] = hh * (free - covered) + hhp * covered;
         if covered > 0.0 {
             c.pensioned += covered;
             c.pension += (rate - wp.pensioned_rate()) * covered;
@@ -288,7 +368,7 @@ pub const BANDS: [std::ops::Range<usize>; 4] = [0..3, 3..5, 5..13, 13..17];
 /// Every town counted on its ages as they stand, for `year`: each town's
 /// share of its people in work (below nothing for a town with no people or
 /// no row), and the island's sums.
-fn count_towns(st: &State, P: &Params, year: i64) -> (Vec<f64>, WhoYear) {
+fn count_towns(st: &State, P: &Params, year: i64) -> (Vec<f64>, WhoYear, [Vec<f64>; 2]) {
     let T = st.T_max;
     let wp = &P.who_works;
     let purse = &st.purse;
@@ -296,6 +376,7 @@ fn count_towns(st: &State, P: &Params, year: i64) -> (Vec<f64>, WhoYear) {
     let (pension_age, reach) = if P.state.enabled && purse.pension_share > 0.0 { (purse.pension_age, purse.cut.clamp(0.0, 1.0)) } else { (0.0, 0.0) };
     let mut row_y = WhoYear { year, ..WhoYear::default() };
     let mut counted = vec![-1.0; T];
+    let mut home = [vec![-1.0; T], vec![-1.0; T]];
     for t in 0..T {
         if !st.town_active[t] {
             continue;
@@ -310,6 +391,10 @@ fn count_towns(st: &State, P: &Params, year: i64) -> (Vec<f64>, WhoYear) {
         let c = count(wp, &r, years, students, pension_age, reach);
         let work: f64 = c.at_work.iter().sum();
         counted[t] = work / n;
+        home[0][t] = c.home.iter().sum::<f64>() / n;
+        home[1][t] = c.home_hands.iter().sum::<f64>() / n;
+        row_y.home += c.home.iter().sum::<f64>();
+        row_y.home_hands += c.home_hands.iter().sum::<f64>();
         row_y.people += n;
         row_y.hands += work;
         for (k, band) in BANDS.iter().enumerate() {
@@ -324,16 +409,22 @@ fn count_towns(st: &State, P: &Params, year: i64) -> (Vec<f64>, WhoYear) {
         row_y.pensioned += c.pensioned;
         row_y.working_free += c.working_free;
     }
-    (counted, row_y)
+    (counted, row_y, home)
 }
 
 /// The count set: each town's share in work its count. The island's is its
 /// count, or what it was where it has nobody to count.
-fn set_counted(st: &mut State, counted: Vec<f64>, row_y: WhoYear) {
+fn set_counted(st: &mut State, counted: Vec<f64>, row_y: WhoYear, home: [Vec<f64>; 2]) {
     let w = &mut st.who_works;
     let island = if row_y.people > 0.0 { row_y.hands / row_y.people } else { w.island };
+    if row_y.people > 0.0 {
+        w.home_island = [row_y.home / row_y.people, row_y.home_hands / row_y.people];
+    }
     w.share = counted;
     w.island = island;
+    let [home, home_hands] = home;
+    w.home = home;
+    w.home_hands = home_hands;
     w.years.push(row_y);
 }
 
@@ -344,16 +435,16 @@ fn set_counted(st: &mut State, counted: Vec<f64>, row_y: WhoYear) {
 /// with the second, so that the first year the facts read is the run's own.
 /// The ages are made just before (`ages::make`), a row for every town.
 pub fn start(st: &mut State, P: &Params, year: i64) {
-    let (counted, row_y) = count_towns(st, P, year);
+    let (counted, row_y, home) = count_towns(st, P, year);
     st.who_works.years.clear();
-    set_counted(st, counted, row_y);
+    set_counted(st, counted, row_y, home);
 }
 
 /// At a year's end (`sim::end_year`, after the purse has set next year's laws
 /// and the university its students): each town counted for the year to come.
 pub fn close_year(st: &mut State, P: &Params, year: i64) {
-    let (counted, row_y) = count_towns(st, P, year + 1);
-    set_counted(st, counted, row_y);
+    let (counted, row_y, home) = count_towns(st, P, year + 1);
+    set_counted(st, counted, row_y, home);
 }
 
 /// The rule's series, after the others: the hands a head (a man's year of work

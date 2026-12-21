@@ -140,46 +140,48 @@ fn sheep_run(end: i64) -> (sim::RunResult, Fall) {
     (sim::finish(s), fall)
 }
 
-/// The price step reads what was offered: for iron, made together (the coke
-/// furnace's named output beside its slag) and partly refused, the month's
+/// The price step reads what was offered: for wool, made together (the
+/// pasture's named good beside its mutton) and partly refused, the month's
 /// imbalance sets what its buyers asked against all that was made, kept and
-/// thrown, plus what came in; the stock takes only what was kept. (Iron, not
-/// slag: nobody asks for slag, so its imbalance is -1 on either reading.)
+/// thrown, plus what came in; the stock takes only what was kept. (Read on
+/// iron, the coke furnace's named output beside its slag, until 21 December
+/// 2026. A made good's price is the month's line since, docs/rules/prices.md,
+/// and this step is the land's goods' alone until the land's season.)
 #[test]
 fn the_flow_term_reads_what_was_offered() {
-    let (r, _) = sheep_run(1830);
+    let (r, _) = sheep_run(1760);
     let (C, P) = (&r.content, &r.params);
-    let iron = C.gi("iron");
-    let furnace = C.method_name.iter().position(|n| n == "coke_furnace").unwrap();
-    let t = (0..r.state.F_count).find(|&f| r.state.f_alive[f] && r.state.method(f) == furnace && r.state.f_K[f] > 1e-9).map(|f| r.state.f_town[f]).expect("a coke furnace by 1830");
+    let wool = C.gi("wool");
+    assert!(!isostate_core::line::made_goods(C)[wool], "wool is a good of the land's, which the line does not price");
+    let t = (0..r.state.T_max).filter(|&t| r.state.town_active[t]).max_by(|&a, &b| r.state.outflow[(a, wool)].total_cmp(&r.state.outflow[(b, wool)])).expect("a town");
     let mut st = r.state.clone();
     // six months of sales on the shelves, of which the brake takes half (all up to four,
     // none from eight)
-    assert!(st.outflow[(t, iron)] > 0.0, "iron sells in town {t}");
-    st.inv[(t, iron)] = 6.0 * st.outflow[(t, iron)];
-    let anchor0 = st.price_anchor[(t, iron)];
-    let (thrown0, offered0) = (st.joint.thrown[(t, iron)], st.joint.offered[(t, iron)]);
+    assert!(st.outflow[(t, wool)] > 0.0, "wool sells in town {t}");
+    st.inv[(t, wool)] = 6.0 * st.outflow[(t, wool)];
+    let anchor0 = st.price_anchor[(t, wool)];
+    let (thrown0, offered0) = (st.joint.thrown[(t, wool)], st.joint.offered[(t, wool)]);
     let (books0, _) = st.acct.year_so_far();
-    let k = (t * C.G + iron) * accounts::KG;
+    let k = (t * C.G + wool) * accounts::KG;
     let recv = accounts::GOODS_FIELDS.iter().position(|f| *f == "received").unwrap();
     let (made0, recv0) = (books0[k], books0[k + recv]);
     let ledger = econ::month_ledger(&mut st, C, P);
     let (books, _) = st.acct.year_so_far();
     let (kept, came) = (books[k] - made0, books[k + recv] - recv0);
-    let thrown = st.joint.thrown[(t, iron)] - thrown0;
+    let thrown = st.joint.thrown[(t, wool)] - thrown0;
     assert!(thrown > 0.0 && kept > 0.0, "partly refused: kept {kept}, thrown {thrown}");
-    assert!((st.joint.offered[(t, iron)] - offered0 - kept - thrown).abs() < 1e-9 * (kept + thrown));
+    assert!((st.joint.offered[(t, wool)] - offered0 - kept - thrown).abs() < 1e-9 * (kept + thrown));
     // the anchor's step, as `prices::mark` takes it, on the gap and the imbalance
-    let r_ = ledger.asked[(t, iron)];
-    let gap = tree::price_gap(C, P, iron, st.inv[(t, iron)], st.outflow[(t, iron)], r_, kept);
+    let r_ = ledger.asked[(t, wool)];
+    let gap = tree::price_gap(C, P, wool, st.inv[(t, wool)], st.outflow[(t, wool)], r_, kept);
     let step = |arriving: f64| {
         let imbalance = if r_ + arriving > 1e-9 { (r_ - arriving) / (r_ + arriving).max(1e-9) } else { 0.0 };
         // (and a shortage only in the share the brake takes, `prices::read_imbalance`)
-        let imbalance = prices::read_imbalance(&P.prices, imbalance, st.inv[(t, iron)], st.outflow[(t, iron)]);
+        let imbalance = prices::read_imbalance(&P.prices, imbalance, st.inv[(t, wool)], st.outflow[(t, wool)]);
         anchor0 * (P.price_speed * gap + P.price_flow * imbalance).clamp(-prices::MAX_STEP, prices::MAX_STEP).exp()
     };
     let (offered, today) = (step(kept + thrown + came), step(kept + came));
-    let got = st.price_anchor[(t, iron)];
+    let got = st.price_anchor[(t, wool)];
     assert!((got - offered).abs() <= 1e-12 * offered, "the anchor went to {got}, where the offered reading gives {offered} (and today's {today})");
     assert!((got - today).abs() > 1e-6 * today, "the test tells the readings apart: {got} against {today}");
 }
