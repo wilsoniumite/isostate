@@ -224,6 +224,13 @@ fn a_run_to_1900_has_its_history_too() {
     // longer lines up with the pits once the year's land has been shared out.)
     let mut P = test_params();
     P.seed = 1;
+    // the thin half start of before 21 December 2026 (`start.density` nothing: the kept towns' share of
+    // `pop0`), the history this was written on. As full as England, seed 1's 1860s have nothing above the
+    // chronicle's fill floor but a year's emigration (about 300 people leave the region each year, one kept
+    // of the kind) and single closures of masons' yards and forges (0.4, under the floor): no town is
+    // founded, nothing is first made, no boom, dearth or turning point, so the decade keeps one item, as
+    // the rule allows (`chronicle::AT_LEAST`, "if it has them above FILL_FLOOR") and this test does not
+    P.start.density = 0.0;
     let r = sim::run_with(&P, test_content(), false, true).expect("the run finishes and money is conserved");
     let booms: Vec<&Event> = r.events.iter().filter(|e| e.title.starts_with("Coal boom around")).collect();
     assert!(!booms.is_empty(), "seed 1 has a coal boom");
