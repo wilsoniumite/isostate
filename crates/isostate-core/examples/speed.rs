@@ -142,6 +142,30 @@ fn main() {
                 }
                 println!();
             }
+            // the land's goods a works takes: the share of each the town got last month (what
+            // the line reads a works' capacity at), the least over its inputs
+            let land_fill = |f: usize| -> f64 {
+                let (t, m) = (st.f_town[f], st.method(f));
+                (0..C.G)
+                    .filter(|&k| C.m_in[(m, k)] > 0.0 && !st.line.made.get(k).copied().unwrap_or(false))
+                    .map(|k| if st.fill.rows > t && st.fill.cols > k { st.fill[(t, k)].clamp(0.0, 1.0) } else { 1.0 })
+                    .fold(1.0f64, f64::min)
+            };
+            let takes_land = |f: usize| (0..C.G).any(|k| C.m_in[(st.method(f), k)] > 0.0 && !st.line.made.get(k).copied().unwrap_or(false));
+            let landed: Vec<usize> = alive.iter().copied().filter(|&f| takes_land(f)).collect();
+            let hands_of = |v: &[usize]| v.iter().map(|&f| st.f_K[f] * C.m_labor[st.method(f)]).sum::<f64>();
+            let under = |x: f64| landed.iter().copied().filter(|&f| land_fill(f) < x).collect::<Vec<usize>>();
+            println!(
+                "{} works take a good of the land ({:.0} hands at full run); the town got under a tenth of one of them for {} ({:.0} hands), under a half for {} ({:.0}), under 0.99 for {} ({:.0})",
+                landed.len(),
+                hands_of(&landed),
+                under(0.1).len(),
+                hands_of(&under(0.1)),
+                under(0.5).len(),
+                hands_of(&under(0.5)),
+                under(0.99).len(),
+                hands_of(&under(0.99))
+            );
             // the works still building: how many hold an order, how old they are, how much of
             // what they will be stands, and how many of the idle they are
             let order = |f: usize| st.f_order_K.get(f).copied().unwrap_or(0.0);
@@ -336,6 +360,23 @@ fn main() {
                         r.labor[1]
                     );
                     println!("    standing there: {} works of it, capacity {:.3}, {} given a run, {:.3} of the capacity used", standing.len(), stand_K, stand_ran, stand_use / stand_K.max(1e-12));
+                    // what a unit of it takes, and what the town got of each last month
+                    let takes: Vec<String> = (0..G)
+                        .filter(|&x| C.m_in[(m, x)] > 0.0)
+                        .map(|x| {
+                            format!(
+                                "{} {:.3} ({}, price {:.4}, asked {:.1}, got {:.2}, on the shelf {:.1})",
+                                C.good_name[x],
+                                C.m_in[(m, x)],
+                                if line.made.get(x).copied().unwrap_or(false) { "made" } else { "the land's" },
+                                st.price[(t, x)],
+                                if st.requests.rows > t { st.requests[(t, x)] } else { 0.0 },
+                                if st.fill.rows > t { st.fill[(t, x)] } else { 1.0 },
+                                st.inv[(t, x)]
+                            )
+                        })
+                        .collect();
+                    println!("    a unit takes: {}", takes.join("; "));
                     let kind = ["none", "works", "brought", "hand", "buyers", "to build", "shelf"];
                     let took = line.took.get(k).copied().unwrap_or((f64::NAN, f64::NAN, f64::NAN));
                     println!(
@@ -429,6 +470,209 @@ fn main() {
             }
             for r in &rows {
                 println!("  {:.4} years: {} ({} works, {:.0} hands, mean size {:.1} of the trade's own)", r.0, C.method_name[r.1], r.2, r.3, r.4);
+            }
+        }
+        Some("good") => {
+            // one good of the land's in one town, month by month: its price, what was asked
+            // and got, the merchants' shelf and sales, and the works there that take it
+            // (how many stand, how many the line gave a way and a run, what they made)
+            let path = args.get(1).expect("a save");
+            let months: usize = arg("--months").map_or(24, |s| s.parse().expect("a count of months"));
+            let (_, mut g, _): (_, Game, Packed) = save::open_file(std::path::Path::new(path)).expect("the save");
+            let name = arg("--good").expect("--good NAME");
+            let town = arg("--town").expect("--town NAME");
+            let k = g.sim.content.good_name.iter().position(|n| *n == name).expect("a good of that name");
+            let t = g.sim.st.town_name.iter().position(|n| *n == town).expect("a town of that name");
+            for _ in 0..months {
+                let turned = g.month().expect("a month");
+                let st = &g.sim.st;
+                let C = &g.sim.content;
+                let line = &st.line;
+                let takers: Vec<usize> = (0..st.f_alive.len()).filter(|&f| st.f_alive[f] && st.f_town[f] == t && C.m_in[(st.method(f), k)] > 0.0).collect();
+                let built = takers.iter().filter(|&&f| st.f_K[f] > 1e-9).count();
+                let on_line = takers
+                    .iter()
+                    .filter(|&&f| C.method_outputs[st.method(f)].first().is_some_and(|&(out, _)| line.ways[out].iter().any(|w| w.from == isostate_core::line::From::Works(f))))
+                    .count();
+                let ran = takers.iter().filter(|&&f| line.give.get(f).copied().unwrap_or(0.0) > 0.0).count();
+                let want: f64 = takers.iter().map(|&f| st.f_K[f] * C.m_in[(st.method(f), k)]).sum();
+                let hands: f64 = takers.iter().map(|&f| st.f_labor[f]).sum();
+                println!(
+                    "{}-{:02} {} at {}: price {:.4}, asked {:.1}, got {:.2}, on the shelf {:.1}, sold a month {:.1}; {} works take it ({} built, {:.1} a month at full run), {} on the line, {} given a run, {:.1} hands",
+                    g.sim.year,
+                    g.month,
+                    name,
+                    town,
+                    st.price[(t, k)],
+                    st.requests[(t, k)],
+                    st.fill[(t, k)],
+                    st.inv[(t, k)],
+                    st.outflow[(t, k)],
+                    takers.len(),
+                    built,
+                    want,
+                    on_line,
+                    ran,
+                    hands
+                );
+                if turned {
+                    g.turn();
+                }
+            }
+        }
+        Some("short") => {
+            // the land's goods the works could not get: two months played from a save, and for
+            // every good of the land's the towns where under a tenth of what was asked came
+            // in either month, with the works there that take it
+            let path = args.get(1).expect("a save");
+            let (_, mut g, _): (_, Game, Packed) = save::open_file(std::path::Path::new(path)).expect("the save");
+            let (T, G) = (g.sim.st.price.rows, g.sim.content.G);
+            let mut least = vec![1.0f64; T * G];
+            let mut asked = vec![0.0f64; T * G];
+            for _ in 0..2 {
+                let turned = g.month().expect("a month");
+                let st = &g.sim.st;
+                for t in 0..T.min(st.fill.rows) {
+                    for k in 0..G {
+                        least[t * G + k] = least[t * G + k].min(st.fill[(t, k)].clamp(0.0, 1.0));
+                        asked[t * G + k] = asked[t * G + k].max(st.requests[(t, k)]);
+                    }
+                }
+                if turned {
+                    g.turn();
+                }
+            }
+            let st = &g.sim.st;
+            let C = &g.sim.content;
+            let P = &g.sim.params;
+            let alive: Vec<usize> = (0..st.f_alive.len()).filter(|&f| st.f_alive[f]).collect();
+            let towns: Vec<usize> = (0..T).filter(|&t| st.town_active[t]).collect();
+            let land = |k: usize| !st.line.made.get(k).copied().unwrap_or(false);
+            let hands = |f: usize| st.f_K[f] * C.m_labor[st.method(f)];
+            let stuck = |f: usize| (0..G).any(|k| land(k) && C.m_in[(st.method(f), k)] > 0.0 && least[st.f_town[f] * G + k] < 0.1);
+            let takers: Vec<usize> = alive.iter().copied().filter(|&f| (0..G).any(|k| land(k) && C.m_in[(st.method(f), k)] > 0.0)).collect();
+            let n_stuck: Vec<usize> = takers.iter().copied().filter(|&f| stuck(f)).collect();
+            println!(
+                "{} works of {} take a good of the land ({:.0} hands at full run); for {} of them ({:.0} hands) the town got under a tenth of one in one of two months",
+                takers.len(),
+                alive.len(),
+                takers.iter().map(|&f| hands(f)).sum::<f64>(),
+                n_stuck.len(),
+                n_stuck.iter().map(|&f| hands(f)).sum::<f64>()
+            );
+            let mut rows: Vec<(usize, String)> = Vec::new();
+            for k in (0..G).filter(|&k| land(k)) {
+                let short: Vec<usize> = towns.iter().copied().filter(|&t| least[t * G + k] < 0.1 && asked[t * G + k] > 0.0).collect();
+                if short.is_empty() {
+                    continue;
+                }
+                let works: Vec<usize> = alive.iter().copied().filter(|&f| C.m_in[(st.method(f), k)] > 0.0 && short.contains(&st.f_town[f])).collect();
+                let mut prices: Vec<f64> = towns.iter().map(|&t| st.price[(t, k)]).filter(|p| p.is_finite()).collect();
+                prices.sort_by(|a, b| a.total_cmp(b));
+                let at_top = short.iter().filter(|&&t| st.price[(t, k)] >= 0.98 * isostate_core::longrun::ceiling_at(st, P, C, t, k)).count();
+                let served = towns.iter().filter(|&&t| least[t * G + k] >= 0.5 && asked[t * G + k] > 0.0).count();
+                let on_shelf = towns.iter().filter(|&&t| st.inv[(t, k)] > 0.0).count();
+                rows.push((
+                    works.len(),
+                    format!(
+                        "{:>28}: short in {} towns ({} of them at the price's ceiling), half or more came in {}, on a shelf in {}; {} works there take it ({:.0} hands); price least {:.4} median {:.4} most {:.4}",
+                        C.good_name[k],
+                        short.len(),
+                        at_top,
+                        served,
+                        on_shelf,
+                        works.len(),
+                        works.iter().map(|&f| hands(f)).sum::<f64>(),
+                        prices.first().copied().unwrap_or(f64::NAN),
+                        prices.get(prices.len() / 2).copied().unwrap_or(f64::NAN),
+                        prices.last().copied().unwrap_or(f64::NAN)
+                    ),
+                ));
+            }
+            rows.sort_by(|a, b| b.0.cmp(&a.0));
+            for r in rows.iter().take(30) {
+                println!("{}", r.1);
+            }
+        }
+        Some("hands") => {
+            // the hands' ways on the line, month by month from a save: for every town and
+            // good a hand can make, whether the hand stood on the line each month; how many
+            // came and went, and what set the price in the months it stood and did not
+            let path = args.get(1).expect("a save");
+            let months: usize = arg("--months").map_or(12, |s| s.parse().expect("a count of months"));
+            let (_, mut g, _): (_, Game, Packed) = save::open_file(std::path::Path::new(path)).expect("the save");
+            let (T, G) = (g.sim.st.price.rows, g.sim.content.G);
+            // (stood, the price, what set it, the least an input's fill was) each month
+            let mut seen: Vec<Vec<(bool, f64, u8, f64)>> = vec![Vec::new(); T * G];
+            for _ in 0..months {
+                let turned = g.month().expect("a month");
+                let st = &g.sim.st;
+                let C = &g.sim.content;
+                let line = &st.line;
+                for good in 0..G {
+                    let Some(h) = isostate_core::line::hand_of(C, good) else { continue };
+                    let mut stood = vec![false; T];
+                    for w in line.ways[good].iter().filter(|w| w.from == isostate_core::line::From::Hand) {
+                        stood[w.town] = true;
+                    }
+                    for t in (0..T).filter(|&t| st.town_active[t]) {
+                        let least = h.inputs.iter().map(|&(k, _)| if st.fill.rows > t { st.fill[(t, k)].clamp(0.0, 1.0) } else { 1.0 }).fold(1.0f64, f64::min);
+                        seen[t * G + good].push((stood[t], line.price[t * G + good], line.set_by[t * G + good], least));
+                    }
+                }
+                if turned {
+                    g.turn();
+                }
+            }
+            let C = &g.sim.content;
+            let (mut all, mut always, mut never, mut flips, mut short_flips) = (0usize, 0usize, 0usize, 0usize, 0usize);
+            let mut months_on = 0usize;
+            let mut months_all = 0usize;
+            let mut turns = 0usize;
+            let mut by_good: std::collections::BTreeMap<usize, (usize, usize)> = Default::default();
+            let mut moves: Vec<f64> = Vec::new();
+            for (i, v) in seen.iter().enumerate().filter(|(_, v)| v.len() >= 3) {
+                all += 1;
+                let on = v.iter().filter(|x| x.0).count();
+                months_on += on;
+                months_all += v.len();
+                if on == v.len() {
+                    always += 1;
+                } else if on == 0 {
+                    never += 1;
+                }
+                // a turn: the hand stood, did not the month after, and stood again (or the other way)
+                let n = (0..v.len() - 2).filter(|&j| v[j].0 != v[j + 1].0 && v[j].0 == v[j + 2].0).count();
+                turns += n;
+                if n * 2 >= v.len() - 2 {
+                    flips += 1;
+                    let e = by_good.entry(i % G).or_default();
+                    e.0 += 1;
+                    if v.iter().any(|x| x.3 < 0.1) {
+                        short_flips += 1;
+                        e.1 += 1;
+                    }
+                    for j in 0..v.len() - 1 {
+                        if v[j].1 > 0.0 && v[j + 1].1 > 0.0 && v[j].1.is_finite() && v[j + 1].1.is_finite() {
+                            moves.push((v[j + 1].1 / v[j].1).ln().abs());
+                        }
+                    }
+                }
+            }
+            moves.sort_by(|a, b| a.total_cmp(b));
+            println!(
+                "{all} towns' goods a hand can make; the hand stood on the line every month in {always}, in none in {never}, {:.3} of the months in all; it came and went and came (or went, came and went) {turns} times",
+                months_on as f64 / months_all.max(1) as f64
+            );
+            println!(
+                "  in {flips} of them it turned every other month or oftener, {short_flips} of those with a good it takes got under a tenth in some month; their price moved {:.3} a month at the median",
+                moves.get(moves.len() / 2).copied().unwrap_or(f64::NAN)
+            );
+            let mut rows: Vec<(usize, usize, usize)> = by_good.iter().map(|(&g, &(n, s))| (n, s, g)).collect();
+            rows.sort_by(|a, b| b.0.cmp(&a.0));
+            for (n, s, good) in rows.iter().take(16) {
+                let h = isostate_core::line::hand_of(C, *good).unwrap();
+                println!("    {}: {} towns ({} short of a good it takes); takes {}", C.good_name[*good], n, s, h.inputs.iter().map(|&(k, q)| format!("{} {:.3}", C.good_name[k], q)).collect::<Vec<_>>().join(", "));
             }
         }
         Some("orders") => {

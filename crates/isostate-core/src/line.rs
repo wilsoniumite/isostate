@@ -351,11 +351,7 @@ fn run_of(st: &State, C: &Content, P: &Params, made: &[bool], f: usize, K: f64) 
     // (the line asks a works' made inputs of their own lines, and only the goods the land gives
     // keep their own rule: a works expects of these the share the town got of each last month,
     // and of the rest all it asks; what the month's market gives it then limits what it makes)
-    let fill = inputs
-        .iter()
-        .filter(|&&(k, q)| q > 0.0 && !made[k])
-        .map(|&(k, _)| if st.fill.rows > t && st.fill.cols > k { st.fill[(t, k)].clamp(0.0, 1.0) } else { 1.0 })
-        .fold(1.0f64, f64::min);
+    let fill = inputs.iter().filter(|&&(k, q)| q > 0.0 && !made[k]).map(|&(k, _)| land_share(st, t, k)).fold(1.0f64, f64::min);
     let cart = crate::carriage::freight_at(st, P, t) * C.weight[g] * st.dcatch[cell];
     // (a works' hands come to it at the hiring's pace, `labor_adjust_firm` of the gap a
     // month, and it works up what they can: econ's `firm_demand` and `q_des`)
@@ -368,6 +364,66 @@ fn run_of(st: &State, C: &Content, P: &Params, made: &[bool], f: usize, K: f64) 
         K * yld * fill
     };
     Some(Run { f, town: t, cell, good: g, yld, cap, had, fill, inputs, heat, hours, cart: if cart.is_finite() { cart } else { 0.0 } })
+}
+
+/// FOR ROUND FIVE'S TRIALS: `ISOSTATE_LAND_FILL=1` has a town's works expect
+/// of each good of the land's what the town has lately got of what it asked
+/// (`learn_land`), where the old rule read last month alone. Last month alone
+/// flips: works that got no ore stand off the line the next month, ask none,
+/// and a month in which nothing was asked reads as all of it got.
+pub fn land_fill() -> bool {
+    static ON: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+    *ON.get_or_init(|| std::env::var("ISOSTATE_LAND_FILL").is_ok_and(|v| v.trim() == "1"))
+}
+
+/// How much of a month's news of a good of the land's a town's works take in:
+/// the weight a works' own "supplied" gives its last month (`econ.rs`, `f_fill`).
+const LAND_LEARN: f64 = 0.3;
+
+/// The share of what they ask of good `k` of the land's that town `t`'s works
+/// expect to get: what the town got last month, or under `land_fill` what it
+/// has lately got.
+pub fn land_share(st: &State, t: usize, k: usize) -> f64 {
+    if land_fill() {
+        if let Some(&e) = st.line.land_expect.get(t * st.price.cols + k) {
+            return e.clamp(0.0, 1.0);
+        }
+    }
+    if st.fill.rows > t && st.fill.cols > k { st.fill[(t, k)].clamp(0.0, 1.0) } else { 1.0 }
+}
+
+/// The least of `land_share` over the goods of the land's a run of method `m`
+/// takes in town `t`: what a plan expects its plant to work at for want of them.
+pub fn land_share_of(st: &State, C: &Content, t: usize, m: usize) -> f64 {
+    if !land_fill() {
+        return 1.0;
+    }
+    (0..C.G).filter(|&k| C.m_in[(m, k)] > 0.0 && !st.line.made.get(k).copied().unwrap_or(false)).map(|k| land_share(st, t, k)).fold(1.0f64, f64::min)
+}
+
+/// What each town's works expect of each good at the start of a month
+/// (`Line::land_expect`): three tenths of the way from what they expected to
+/// the share the town got last month of what it asked; a month in which
+/// nothing was asked teaches nothing, unless the good stands on the merchants'
+/// shelf, which a town takes as to be had.
+fn learn_land(st: &State) -> Vec<f64> {
+    let (T, G) = (st.price.rows, st.price.cols);
+    let was = &st.line.land_expect;
+    let crumb = crate::prices::UNIT_CRUMB;
+    (0..T * G)
+        .map(|i| {
+            let (t, k) = (i / G, i % G);
+            let got = if st.fill.rows > t && st.fill.cols > k { st.fill[(t, k)].clamp(0.0, 1.0) } else { 1.0 };
+            let asked = if st.requests.rows > t && st.requests.cols > k { st.requests[(t, k)] } else { 0.0 };
+            let shelf = if st.inv.rows > t && st.inv.cols > k { st.inv[(t, k)] } else { 0.0 };
+            match was.get(i).copied().filter(|e| e.is_finite()) {
+                None => got,
+                Some(e) if asked > crumb => e + LAND_LEARN * (got - e),
+                Some(e) if shelf > crumb => e + LAND_LEARN * (1.0 - e),
+                Some(e) => e,
+            }
+        })
+        .collect()
 }
 
 /// The runs of the works standing that make a good the line prices.
@@ -678,6 +734,10 @@ pub struct Line {
     pub hand_year: Vec<f64>,
     pub fixed_year: Vec<f64>,
     pub sent_year: Vec<f64>,
+    /// (T * G, `land_fill`): the share of what they ask of each good of the
+    /// land's that a town's works expect to get (`land_share`), learnt month by
+    /// month from what the town got (`learn_land`)
+    pub land_expect: Vec<f64>,
     /// (F): the wage at which each works' run would just pay at what its good
     /// fetches where the line sold it: its town's wage and what its unit costs
     /// under the price, in its hours (infinite: the line costed no run of it,
@@ -1256,10 +1316,14 @@ fn heat_unit(st: &State, C: &Content, P: &Params, t: usize, cell: Option<usize>,
 /// `st.pexp`), and what the month asks of each way is kept in `st.line`.
 pub fn month(st: &mut State, C: &Content, P: &Params, hh: Households) {
     let again = checking().then(|| hh.clone());
+    if land_fill() {
+        st.line.land_expect = learn_land(st);
+    }
     let mut line = find(st, C, P, hh, None);
     if let Some(hh) = again {
         line.held = Some(held(st, C, P, &line, hh));
     }
+    line.land_expect = std::mem::take(&mut st.line.land_expect);
     // (next month's passes start from this month's line)
     st.line_was.home_price = line.home_price.clone();
     st.line_was.inputs = line.inputs.clone();

@@ -194,7 +194,13 @@ pub fn site_return(st: &State, C: &Content, P: &Params, i: usize, m: usize, K: f
         if yld > 0.0 && K > 0.0 {
             // (where a works asks its full cost, `line::full_cost`, the plan stands on the line at its own)
             let cost = (run / yld + cart(g)) / (1.0 - spread) + ask_over_run(P, cap_cost, rent, K, yld);
-            if let Some(left) = crate::turn_times::time(crate::turn_times::Step::EntryLeft, || st.line.left(i, g, cost, K * yld)) {
+            // (its plant works as far as the town gets the land's goods its run takes: `line::land_share_of`)
+            let share = crate::line::land_share_of(st, C, i, m);
+            if !(share > 1e-6) {
+                let pout = yld * (price(g) * (1.0 - spread) - cart(g));
+                return (site_roi(K, 0.0, pout - run, rent, cap_cost), pout - run, pout, cost, f64::NAN, 0.0);
+            }
+            if let Some(left) = crate::turn_times::time(crate::turn_times::Step::EntryLeft, || st.line.left(i, g, cost, K * yld * share)) {
                 let used = (left.sold / (K * yld)).clamp(0.0, 1.0);
                 let pout = yld * (left.price * (1.0 - spread) - cart(g));
                 let margin = pout - run;
@@ -706,7 +712,7 @@ fn entry_where(st: &mut State, C: &Content, P: &Params, rng: &mut Rng, year: i64
             // the line: its works is on order, and the next plan of its good here reads it
             let on_line = |st: &mut State| {
                 if let Some(&(g, yld)) = C.method_outputs[m].first() {
-                    st.line.order(i, g, ev.cost[at], K * yld);
+                    st.line.order(i, g, ev.cost[at], K * yld * crate::line::land_share_of(st, C, i, m));
                 }
             };
             // works (L): a shop of a counted trade joins those on its cell
@@ -727,6 +733,8 @@ fn entry_where(st: &mut State, C: &Content, P: &Params, rng: &mut Rng, year: i64
         // never less than the smallest works of its trade
         let (K, cost) = match C.method_outputs[m].first() {
             Some(&(g, yld)) if yld > 0.0 && ev.cost[at].is_finite() => {
+                // (a unit of plant gives what the land's goods it takes let it: `line::land_share_of`)
+                let yld = yld * crate::line::land_share_of(st, C, i, m).max(1e-6);
                 let worth = plant_worth(ev.cap_cost, K * (ev.in_cost[at] + ev.heat_cost[at] + ev.labor_cost[at]));
                 let charge = (worth / K * need / 12.0 + ev.rent_bid[at] / K) / yld;
                 let most = works::max_K(C, P, m) * yld;
@@ -749,7 +757,7 @@ fn entry_where(st: &mut State, C: &Content, P: &Params, rng: &mut Rng, year: i64
         let (got, paid) = draw_pool_parts(st, P, i, cost);
         let on_line = |st: &mut State| {
             if let Some(&(g, yld)) = C.method_outputs[m].first() {
-                st.line.order(i, g, ev.cost[at], K * yld);
+                st.line.order(i, g, ev.cost[at], K * yld * crate::line::land_share_of(st, C, i, m));
             }
         };
         let rent_bid_one = ev.rent_bid[at] * K / pr_K;
