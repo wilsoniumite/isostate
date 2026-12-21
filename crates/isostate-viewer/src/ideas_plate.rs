@@ -144,8 +144,8 @@ pub struct Plate {
     /// what the picture shows, once painted: the plan's generation and what is lit
     painted: Option<(u64, Lit)>,
     painting: Option<(u64, Lit, Task<Vec<u8>>, Instant)>,
-    /// the frame the last painting was laid into the chart's image
-    landed: u32,
+    /// the frame and the moment the last painting was laid into the chart's image
+    landed: (u32, Option<Instant>),
     /// a script's step for the panel (`ideas:...`, script.rs)
     pub script: Option<String>,
     /// a script's pointer, on a row by its name, in place of the mouse
@@ -161,17 +161,21 @@ impl Plate {
     }
 
     /// Nothing left to draw by frame `now`: the panel shut, or its chart painted for the plan it
-    /// shows, no painting under way, and the painting laid in `ON_SCREEN` frames ago. A script's
-    /// `settle` waits for it: a picture taken sooner showed the chart's bare ground, as the
-    /// pictures of a game played front to back did in every year (21 December 2026). A picture
-    /// the height of the whole list takes some frames to reach the screen.
+    /// shows, no painting under way, and the painting laid in `ON_SCREEN` frames and seconds
+    /// ago. A script's `settle` waits for it: a picture taken sooner showed the chart's bare
+    /// ground, as the pictures of a game played front to back did in every year (21 December
+    /// 2026). The first picture of the whole list, 19 MB, was seen to take about two seconds to
+    /// reach the screen, ten frames not being enough; folded small, it came at once.
     pub fn painted(&self, now: u32) -> bool {
-        !self.open || self.plan.is_none() || (self.painting.is_none() && self.painted.is_some_and(|(g, _)| g == self.generation) && now >= self.landed + ON_SCREEN)
+        let (frame, at) = self.landed;
+        let long_enough = now >= frame + ON_SCREEN && at.is_none_or(|t| t.elapsed().as_secs_f32() >= ON_SCREEN_S);
+        !self.open || self.plan.is_none() || (self.painting.is_none() && self.painted.is_some_and(|(g, _)| g == self.generation) && long_enough)
     }
 }
 
-/// Frames after a painting is laid in before a script takes the chart as on the screen.
+/// Frames, and seconds, after a painting is laid in before a script takes the chart as on the screen.
 const ON_SCREEN: u32 = 10;
+const ON_SCREEN_S: f32 = 2.5;
 
 pub fn plugin(app: &mut App) {
     app.init_resource::<Plate>().add_systems(Startup, spawn_panel).add_systems(
@@ -1241,7 +1245,7 @@ fn painter(mut plate: ResMut<Plate>, mut images: ResMut<Assets<Image>>, frame: O
             img.data = Some(px);
         }
         plate.painted = Some((generation, lit));
-        plate.landed = frame.map_or(0, |f| f.0);
+        plate.landed = (frame.map_or(0, |f| f.0), Some(Instant::now()));
         println!("ideas: painted in {ms:.1} ms, off the main thread");
     }
     let Some(pl) = plate.plan.clone() else { return };
