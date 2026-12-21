@@ -2131,6 +2131,20 @@ pub struct TownBooks {
     pub months: Option<Vec<Vec<[f64; KMO]>>>,
 }
 
+/// The region's hands in `year`, the year's means summed over the towns, as shares of all at
+/// work on the land, in the works and carting (`TOWN_FIELDS`' `hands_land`, `hands_works` and
+/// `carters`; the navvies counted in the whole). None when the books are off, the year is not
+/// complete, or nobody worked.
+pub fn hands_split(st: &State, year: i64) -> Option<[f64; 3]> {
+    let b = &st.acct;
+    let rec = b.year(usize::try_from(year - b.start_year).ok()?)?;
+    let T = b.dims.0;
+    let col = |c: usize| (0..T).map(|t| rec.towns[t * KT + c] as f64).sum::<f64>();
+    let (land, works, carts, navvies) = (col(T_HANDS_LAND), col(T_HANDS_WORKS), col(T_CARTERS), col(T_NAVVIES));
+    let all = land + works + carts + navvies;
+    (all > 0.0).then(|| [land / all, works / all, carts / all])
+}
+
 /// One town's books for `year` (None: the last complete year). None when the
 /// books are off, the year is not yet complete, or there is no such town.
 pub fn town_books(st: &State, C: &Content, town: usize, year: Option<i64>) -> Option<TownBooks> {

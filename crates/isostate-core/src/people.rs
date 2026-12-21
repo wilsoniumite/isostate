@@ -67,6 +67,40 @@ pub fn growth(st: &mut State, C: &Content, P: &Params, year: i64, events: &mut V
     g
 }
 
+/// How long before a hunger item's year its hands are set against: fifty years, or the books'
+/// first year where the game is younger. Picked by hand, as long as the Chronicle's half-centuries.
+pub const FAMINE_BEFORE: i64 = 50;
+
+/// The year's hunger says where the region's hands were that year against fifty years before
+/// (21 December 2026: "Bread runs short across the country" was the whole reason given, in a
+/// region whose real wage read 22.9 times 1750's). Read from the year's books once they close
+/// (`accounts::hands_split`): the shares at work on the land, in the works and carting. The item
+/// names no cause: a lorry branch that took carting off the roads starved its towns all the same
+/// (the manager's note of 21 December 2026), so it says what the books show and no more.
+pub fn famine_hands(st: &State, year: i64, events: &mut [Event]) {
+    if !events.iter().any(|e| e.kind == "famine" && e.year.floor() as i64 == year) {
+        return;
+    }
+    let Some(now) = crate::accounts::hands_split(st, year) else { return };
+    let then_year = (year - FAMINE_BEFORE).max(st.acct.start_year);
+    if then_year >= year {
+        return;
+    }
+    let Some(then) = crate::accounts::hands_split(st, then_year) else { return };
+    let line = format!(
+        " Of the region's hands {} work the land, {} the works and {} the carts, against {}, {} and {} in {then_year}.",
+        fmt_pct(now[0], 0),
+        fmt_pct(now[1], 0),
+        fmt_pct(now[2], 0),
+        fmt_pct(then[0], 0),
+        fmt_pct(then[1], 0),
+        fmt_pct(then[2], 0)
+    );
+    for e in events.iter_mut().filter(|e| e.kind == "famine" && e.year.floor() as i64 == year) {
+        e.text.push_str(&line);
+    }
+}
+
 pub fn migration(st: &mut State, _C: &Content, P: &Params, year: i64) {
     let act: Vec<usize> = (0..st.T_max).filter(|&t| st.town_active[t]).collect();
     // city (docs/rules/ground.md): after 1900 people follow jobs, the wage and the works' new hands

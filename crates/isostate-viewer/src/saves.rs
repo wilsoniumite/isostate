@@ -657,7 +657,12 @@ fn setting_words(i: usize, v: f64) -> String {
         "m" => format!("{} m", crate::ui::thousands(v as f32)),
         "mm a year" => format!("{} mm/yr", crate::ui::thousands(v as f32)),
         "times" => format!("\u{00d7}{v}"),
-        "a km2" => format!("{v:.0} a km\u{00b2}"),
+        // the old country by the term the new game's card gave it, where it is one of its stops
+        // (21 December 2026: the welcome card said "9 a km²" where the card had said Thin)
+        "a km2" => match crate::start_page::OLD_COUNTRY.iter().find(|(_, d)| (d - v).abs() < 0.01) {
+            Some((term, _)) => term.to_string(),
+            None => format!("{v:.0} a km\u{00b2}"),
+        },
         _ => crate::ui::thousands(v as f32),
     }
 }

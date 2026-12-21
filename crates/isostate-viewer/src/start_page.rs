@@ -249,6 +249,13 @@ pub fn starts() -> Vec<StartKind> {
         .collect()
 }
 
+/// The people the settled start opens 1750 with: the island's `people` setting where it is set,
+/// else its default (`isostate_core::island::SETTINGS`, `pop0`).
+pub fn settled_people(island: &isostate_core::island::Island) -> f64 {
+    let i = isostate_core::island::SETTINGS.iter().position(|s| s.name == "people").expect("the people setting");
+    island.get(i).unwrap_or(isostate_core::island::SETTINGS[i].default).round()
+}
+
 /// The place of the start `word` among the page's starts (0, the game's own, where it is not offered).
 pub fn start_at(word: &str) -> usize {
     starts().iter().position(|s| s.word == word).unwrap_or(0)
@@ -598,6 +605,9 @@ impl Choices {
     pub fn line(&self, f: Field) -> String {
         match f {
             Field::Start if self.landfall() => format!("One harbour town with {} people.", ui::thousands(isostate_core::island::LANDFALL_PEOPLE.0 as f32)),
+            // the settled start's people, as the island's setting has them (21 December 2026: it
+            // opens with a third of the half start's people, and the card said nothing of it)
+            Field::Start if self.start_word() == "settled" => format!("Towns across the region with {} people.", ui::thousands(settled_people(&self.island) as f32)),
             Field::Start => starts().get(self.start).map_or(String::new(), |s| s.line.to_string()),
             Field::OldCountry => match self.old_country() {
                 i if i + 1 == OLD_COUNTRY.len() => "People a km\u{00b2}, as in England in 1751. Slowest after 1900.".into(),
@@ -2610,6 +2620,10 @@ mod tests {
         assert!(c.line(Field::Start).contains("5,000"));
         assert!(!Field::Start.says().contains("5,000"));
         assert!(!c.line(Field::Start).contains("settlers"));
+        // the settled start says its people too
+        c.set(Field::Start, start_at("settled"));
+        assert_eq!(c.line(Field::Start), format!("Towns across the region with {} people.", ui::thousands(settled_people(&c.island) as f32)));
+        assert!(settled_people(&c.island) > 100_000.0);
     }
 
     #[test]

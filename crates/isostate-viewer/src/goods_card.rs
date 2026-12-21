@@ -859,7 +859,7 @@ fn body(p: &mut ChildSpawnerCommands, cx: &goods_list::Ctx, c: &Card, walk: &Wal
                 });
                 let (seen, hidden) = fold(col, walk.more[side]);
                 for &(who, v) in seen {
-                    transaction(p, cx, c, group, who, v);
+                    transaction(p, cx, c, set, group, who, v);
                 }
                 if col.len() > SHOWN {
                     let caption = if hidden.is_empty() { "Show fewer".to_string() } else { format!("and {} more", hidden.len()) };
@@ -872,7 +872,7 @@ fn body(p: &mut ChildSpawnerCommands, cx: &goods_list::Ctx, c: &Card, walk: &Wal
                     });
                 }
                 if side == 0 && c.store < -0.5 {
-                    transaction(p, cx, c, group, Who::Stock, -c.store);
+                    transaction(p, cx, c, set, group, Who::Stock, -c.store);
                 }
                 if side == 1 {
                     between(p, f, c, match set {
@@ -982,10 +982,23 @@ fn fold<T>(rows: &[T], more: bool) -> (&[T], &[T]) {
     rows.split_at(if more { rows.len() } else { SHOWN.min(rows.len()) })
 }
 
-fn transaction(p: &mut ChildSpawnerCommands, cx: &goods_list::Ctx, c: &Card, group: usize, who: Who, value: f64) {
+fn transaction(p: &mut ChildSpawnerCommands, cx: &goods_list::Ctx, c: &Card, set: Set, group: usize, who: Who, value: f64) {
     let gl = words::glossary();
     let f = cx.f;
     let (label, tip, next) = match who {
+        // a good's inputs by the goods of the group it is made from, where its methods name them
+        // (21 December 2026: cloth's card gave its input as "Wool and cloth", beside "Made from Wool")
+        Who::Input(Source::Group(gr)) if made_from_in(cx, set, gr).is_some() => {
+            let goods = made_from_in(cx, set, gr).unwrap_or_default();
+            let labels: Vec<&str> = goods.iter().map(|&x| cx.book.labels[x].as_str()).collect();
+            let label = match labels.split_last() {
+                Some((last, rest)) if !rest.is_empty() => format!("{} and {last}", rest.join(", ")),
+                _ => labels.concat(),
+            };
+            let tip = if gr == group { Some(TipBody::term(gl, "own_use", Some(money_short(value)), vec![])) } else { crate::firm_card::group_tip(cx.r, gr) };
+            let next = if goods.len() == 1 { Set::Good(goods[0]) } else { Set::Group(gr) };
+            (label, tip, Some(next))
+        }
         Who::Buyer(Buyer::Works(gr)) | Who::Input(Source::Group(gr)) => {
             let tip = if gr == group { Some(TipBody::term(gl, "own_use", Some(money_short(value)), vec![])) } else { crate::firm_card::group_tip(cx.r, gr) };
             (cx.book.key.groups[gr].label.clone(), tip, Some(Set::Group(gr)))
@@ -1028,6 +1041,14 @@ fn transaction(p: &mut ChildSpawnerCommands, cx: &goods_list::Ctx, c: &Card, gro
         fill(r);
         r.spawn((text(f, &money_short(value), SIZE, INK), TextLayout::default().with_no_wrap()));
     });
+}
+
+/// The goods of group `gr` a good's methods are made from (`goods_list::chain_of`), on a good's
+/// card; None on a group's card, or where its methods name none of the group's.
+fn made_from_in(cx: &goods_list::Ctx, set: Set, gr: usize) -> Option<Vec<usize>> {
+    let Set::Good(g) = set else { return None };
+    let goods: Vec<usize> = goods_list::chain_of(cx.book, cx.r, g).0.into_iter().filter(|&x| cx.book.key.group_of.get(x) == Some(&gr)).collect();
+    (!goods.is_empty()).then_some(goods)
 }
 
 fn signed_full(v: f64) -> String {

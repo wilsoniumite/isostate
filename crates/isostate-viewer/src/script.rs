@@ -942,7 +942,15 @@ fn print_state(world: &mut World, note: &str) {
     let (tl, data) = (world.resource::<Timeline>(), world.resource::<Data>());
     let y0 = data.r.y0;
     let d = crate::clock::date(y0, tl.t);
-    let speed = crate::clock::speed_at(tl.speed).map_or(format!("{} years a second", tl.speed), |s| format!("{} ({})", s.name, s.pace));
+    // the speed asked, and where the simulation holds the clock back the pace reached, as the
+    // line under the date says it (21 December 2026: "Fastest (two years a second)" where a
+    // year took 90 s)
+    let reached = crate::clock::speed_at(tl.speed).filter(|s| tl.playing && !under.is_empty() && under != s.pace && under.contains("second"));
+    let speed = match (crate::clock::speed_at(tl.speed), reached) {
+        (Some(s), Some(_)) => format!("{} (asked {}, reached {under})", s.name, s.pace),
+        (Some(s), None) => format!("{} ({})", s.name, s.pace),
+        (None, _) => format!("{} years a second", tl.speed),
+    };
     let clock = format!("clock {:.3} ({} {}, {:.0}% through; the map is of {}), {} at {}", tl.t, crate::clock::MONTHS[d.month], d.year, d.part * 100.0, y0 + k as i32, if tl.playing { "playing" } else { "paused" }, speed);
     let live = world.get_resource::<Live>();
     let sim = format!(

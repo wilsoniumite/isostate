@@ -1016,7 +1016,13 @@ fn paint(
     img.image = images.add(chart::image(&p));
     let words = |v: f32| written(m, v);
     let back = |v: f32| if log { v.exp() } else { v };
-    let (hi, lo) = if all.is_empty() { (String::new(), String::new()) } else { (words(back(rg.1)), words(back(rg.0))) };
+    // (two ends that the figure's words give alike are written with the places that tell them apart)
+    let (hi, lo) = if all.is_empty() {
+        (String::new(), String::new())
+    } else {
+        let (lo, hi) = chart::ends_apart(back(rg.0), back(rg.1), &words);
+        (hi, lo)
+    };
     for mut t in &mut ends.0 {
         t.0 = hi.clone();
     }
