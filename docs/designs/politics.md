@@ -1,6 +1,6 @@
 # Politics: the book of laws, and who wants what
 
-Written on 21 December 2026 by Claude. Stella, that day: "Starting to think about the game part of it, like the politics part, if you want to. That's like really fun." The page is Claude's, except where her words are quoted. Nothing here is built.
+Written on 21 December 2026 by Claude. Stella, that day: "Starting to think about the game part of it, like the politics part, if you want to. That's like really fun." The page is Claude's, except where her words are quoted. Pieces 1 to 4 are built (the table of pieces says where).
 
 ## Today
 
@@ -31,8 +31,8 @@ One list of the questions a region has settled, each with a few plain answers. *
 | Question | Answers | What reads it |
 |---|---|---|
 | Who receives the land's rent | the landlords; a part to everybody by head; all of it by head | `rent_regime`, built. The part is new |
-| What the state taxes | pay; rent; what is spent; what works return | the rate on pay is built. `purse.rs` names the others as not built |
-| Who is fed when they cannot buy | nobody; the parish, in a dearth; the workhouse; everybody, by head | not built. The dearth's toll would read it |
+| What the state taxes | pay; rent; what is spent; what works return | pay and rent are built (`state.tax`). `purse.rs` names the others as not built |
+| Who is fed when they cannot buy | nobody; the parish, in a dearth; the workhouse; everybody, by head | nobody and the parish are built (`state.relief`). The dearth's toll reads what was eaten |
 | Common land | open; enclosed | not built. Work on land without rent is what a hand can do other than hire out ([hours.md](hours.md), piece 3) |
 | Children's work | any age; none under ten; none under fourteen | `who_works`, as a fixed rate today |
 | School | bought; the parish's, to ten; free, to twelve, fourteen, sixteen | the book's school years, built |
@@ -83,8 +83,8 @@ Each ends in something to look at. Pieces 1 to 4 can be built beside the market'
 |---|---|---|
 | 1 | **The book on the screen.** The rows of the Rules tab that are laws (who receives the rent, school, the pension, the university) become a Laws tab: each a question, its answers, the year it last changed, and whether the book's own condition or the player changed it. Rent by head gets its part: none, a quarter, a half, all. | A picture of the tab in 1750 and in 1950. The chips work as before. A saved game opens the same |
 | 2 | **Who pays and who gets.** For every answer not in force, last year's books read as if it were: shillings a head to each group, as rows in the answer's tooltip, with for or against beside each group. | The rows of each answer add up to nothing. The landlords' row for rent by head equals the year's rent |
-| 3 | **Relief.** The first new cause: a parish that feeds those under the floor in a dearth, from a rate on rent. The dearth's toll reads what was fed. | One dearth year played with and without: the toll, the rate, and what the landlords paid, side by side |
-| 4 | **What the state taxes.** A rate on rent beside the rate on pay. With rent by head it is the paper's tax on rent and payment to all. The gauge beside it is coverage: the region's rent over a bare living for everybody. | Coverage is drawn from 1750 to 2050 on two planets, beside the paper's own measure for the United States (0.30 in 2025, about 0.05 in the 1950s) |
+| 3 | **Relief.** *Built 21 December 2026: `state.relief`, [rules/relief.md](../rules/relief.md).* The first new cause: a parish that feeds those under the floor in a dearth, from a rate on rent. The dearth's toll reads what was fed. | One dearth year played with and without: the toll, the rate, and what the landlords paid, side by side |
+| 4 | **What the state taxes.** *Built 21 December 2026: `state.tax` and coverage, [rules/state.md](../rules/state.md), "The rate on rent", and [rules/gauges.md](../rules/gauges.md), "Coverage".* A rate on rent beside the rate on pay. With rent by head it is the paper's tax on rent and payment to all. The gauge beside it is coverage: the region's rent over a bare living for everybody. | Coverage is drawn from 1750 to 2050 on two planets, beside the paper's own measure for the United States (0.30 in 2025, about 0.05 in the 1950s) |
 | 5 | **Laws by cause.** Each year every group weighs the answers next to the one in force by piece 2's rows and its voice. A change that keeps its majority is made, and the News says who carried it and against whom. The book's thresholds and its 1900 go in the same commit. | No threshold of `book` is left. On eight planets the years of the first school act and the first pension are written down beside England's 1870 and 1908, whatever they are |
 | 6 | **Voice.** Who has a voice becomes a question. Strikes, riots and leaving are what those without one weigh with. | A reform comes on some planets and not on others, and the News says why |
 | 7 | **The questions that wait on a cause:** children's work, the working day, common land, combining, work kept for people, roads. Each when its rule is built ([hours.md](hours.md), 2 and 3; pay by class paid). | For each, one pair of histories that differ only in that answer |

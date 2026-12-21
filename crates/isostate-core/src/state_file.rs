@@ -75,8 +75,7 @@ pub const MAGIC: &[u8; 8] = b"ISOSAVE\n";
 /// and `rent_town`, their sums in `Month`, `YearSums` and `PurseYear`, the ages' deaths of a dearth, the books' `tax_rent`
 /// and `relief`, the kitchens' `Reading::hands_short`, and coverage's two sums, `YearSums::floors` and
 /// `living`: docs/rules/state.md, relief.md and gauges.md;
-/// 28 to 30 the month's line (supply.md, piece 3; 28 and 29 were steps on its branch and
-/// no game of theirs left it): the content's `hand` and the books' `pay_hand`; the hours
+/// 28 the month's line (supply.md, piece 3): the content's `hand` and the books' `pay_hand`; the hours
 /// at home, `WhoState::home`, `home_hands`, `home_island` and `WhoYear::home`,
 /// `home_hands`, and the line's home hour (rules/hands.md); what a month's line leaves
 /// the next, `State::line_was`, with the year's line and what a town's works expect of
@@ -84,7 +83,7 @@ pub const MAGIC: &[u8; 8] = b"ISOSAVE\n";
 /// `land_expect` (rules/prices.md); and without the gaps' spells and speed,
 /// `Reckoning::open`, `closed` and `speed`, and the year's room, `works_added` and
 /// `ByMonth::room`.)
-pub const LAYOUT: u32 = 30;
+pub const LAYOUT: u32 = 28;
 
 /// The fingerprint of what a game is kept as in this layout (`fingerprint`
 /// of `save::Game`). A test holds the two together: a change to what a
@@ -93,7 +92,7 @@ pub const LAYOUT: u32 = 30;
 /// as a type moved to another module of the same name, or a new compiler's
 /// way of naming a type, is set here without changing `LAYOUT`.) A save's
 /// head carries it, and a save whose fingerprint is another is not opened.
-pub const SHAPE: u64 = 0xe7b1_19e4_0a5d_9ef2;
+pub const SHAPE: u64 = 0xaa12_f7c3_d7b1_7158;
 
 // ---------------------------------------------------------------- writing and reading
 
@@ -1387,7 +1386,7 @@ keep!(ObserverState { cross_state, milestones, last_alarm, peak, in_slump, slump
 use crate::ports::PortState;
 keep!(PortState { berth, year, traffic, works, built, begun, years });
 use crate::purse::PurseState;
-keep!(PurseState { treasury, rate, school_law, school_level, pension_age, pension_share, cut, schools_step, schools_year, pension_step, acts, teachers_want, teachers, pupils, pensioners, level_hist, month, now, base_last, base_hist, news, years, uni });
+keep!(PurseState { treasury, rate, school_law, school_level, pension_age, pension_share, cut, schools_step, schools_year, pension_step, acts, teachers_want, teachers, pupils, pensioners, level_hist, month, now, base_last, base_hist, news, years, uni, tax, rent_rate, relief, rent_town });
 use crate::record::Record;
 keep!(Record { n_years, N, T, layers, town_active, town_pop, town_urban, town_wage, town_y, town_know, firm_K, projects, town_harvest, harvest, town_layers, workings, town_bytes, rent_scale, ground_layers, way_goods, way_mode, squares, squares_first, sq_hold, sq_hold_first, way_log, way_first, rail_log, rail_first, hands, town_births, town_rent, town_y_raised, use_rungs, use_quality, route_log, route_first, moves, moves_first });
 use crate::firms::SameCounts;
@@ -1420,7 +1419,7 @@ keep!(Ledger { money, people, count, pins, forbidden, ground });
 use crate::purse::Act;
 keep!(Act { year, what, at, share });
 use crate::ages::AgesYear;
-keep!(AgesYear { year, people, groups, births_k, deaths_k, children, life, under15, working, over64, school });
+keep!(AgesYear { year, people, groups, births_k, deaths_k, dearth_k, children, life, under15, working, over64, school });
 use crate::courses::BuildPrices;
 keep!(BuildPrices { surface, haul });
 use crate::highways::Bypass;
@@ -1462,7 +1461,7 @@ impl Keep for Improvement {
     }
 }
 use crate::accounts::IslandYear;
-keep!(IslandYear { year, pay_works, pay_land, pay_projects, pay_hand, carting, div_households, div_landlords, works_kept, merchants_div, merchants_kept, rent_farm, rent_pits, rent_sites, rent_town, rent_by_sector, issue, fund_div, pay_state, pensions, tax_pay, to_households, to_landlords, to_fund, spend_households, spend_landlords, need_households, need_landlords, invest, projects, income, spending, share_work, share_works, share_merchants, share_land, pay_share, wage_bill, works_value, land_value, money, works_years, land_years, ownership_years, balance_goods, balance_goods_at, balance_goods_units, balance_income, balance_spending, oversold_share });
+keep!(IslandYear { year, pay_works, pay_land, pay_projects, pay_hand, carting, div_households, div_landlords, works_kept, merchants_div, merchants_kept, rent_farm, rent_pits, rent_sites, rent_town, rent_by_sector, issue, fund_div, pay_state, pensions, tax_pay, tax_rent, relief, to_households, to_landlords, to_fund, spend_households, spend_landlords, need_households, need_landlords, invest, projects, income, spending, share_work, share_works, share_merchants, share_land, pay_share, wage_bill, works_value, land_value, money, works_years, land_years, ownership_years, balance_goods, balance_goods_at, balance_goods_units, balance_income, balance_spending, oversold_share });
 use crate::joint::JointYear;
 keep!(JointYear { year, thrown, offered });
 use crate::landcells::Landform;
@@ -1485,7 +1484,7 @@ keep!(ProjectSnap { a, b, done });
 use crate::rail_course::Promoted;
 keep!(Promoted { year, new_cells, paid, links });
 use crate::purse::PurseYear;
-keep!(PurseYear { year, rate, tax, schools, pensions, base, treasury, months_held, income, teachers, teachers_want, hands, pensioners, pupils, school_law, school_level, pension_age, pension_share, cut, short_months, university, net_old_many, net_old_few, net_pupils_many, net_pupils_few, services_share });
+keep!(PurseYear { year, rate, tax, schools, pensions, base, treasury, months_held, income, teachers, teachers_want, hands, pensioners, pupils, school_law, school_level, pension_age, pension_share, cut, short_months, university, net_old_many, net_old_few, net_pupils_many, net_pupils_few, services_share, rent_rate, rent_tax, rent_tax_owners, rent, coverage, over_floors, relief_law, relief, relief_owners, relief_want, relief_months });
 use crate::rail_course::RailCourse;
 keep!(RailCourse { year, pts, levels, q });
 use crate::machines::RawLandMachines;
@@ -1543,7 +1542,7 @@ keep!(Quantities { length, climbed, fallen, cut, banked, steepest, held, structu
 use crate::ladder::RawRung;
 keep!(RawRung { idea, ceiling, source });
 use crate::preview_meals::Reading;
-keep!(Reading { people, heads, opening, ordered, delivered, eaten, hungry, short, staple, dearer, lost, closing });
+keep!(Reading { people, heads, opening, ordered, delivered, eaten, hungry, short, staple, dearer, lost, closing, hands_short });
 use crate::gauges::TownGauge;
 keep!(TownGauge { town, work_gross, spend_work } else { spend_rent, spend_rest });
 use crate::university::Uni;

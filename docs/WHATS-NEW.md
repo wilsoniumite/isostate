@@ -14,6 +14,10 @@ What changed for a player in each marked version, the newest first. The game sho
 
 **What holds the wage.** People now opens with the wage card. It marks the wage at which each task goes to a machine, and who does the work. A click on a town's Wage opens that town's own. The wage finally has to explain itself.
 
+**A tax on rent, and poor relief.** On the Laws tab, Tax base says whether schools and pensions are paid from wages or from rent. Poor relief gives workers short of food the money to buy it, out of their town's rent. Coverage, beside the rent dividend, says how much of a modest living for everybody the rent could pay. Where the granary is empty, the parish's shillings feed nobody.
+
+**Saves from 0.8 stay in 0.8.** A save now holds the treasury's rate on rent and the parish's relief. A game saved by 0.8.0 no longer opens here; finish it in 0.8.0.
+
 **Prices come from what making costs.** A made good costs what the last maker it needs spends. Factories run as far as buyers need them, and new ones are built to fit. The merchants' guesswork retires on a modest pension.
 
 **Women, children and the old work at home.** Spinning, sewing and salting fill the hours the market does not buy. Their goods cost those hours at what home work earns. A town short of salt salts no meat, however cheap salt is said to be.

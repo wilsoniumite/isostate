@@ -1098,6 +1098,13 @@ fn main() {
                 println!("{said}");
             }
         }
+        Some("shape") => {
+            // speed shape: the fingerprint of what a game is kept as, beside the one
+            // `state_file::SHAPE` holds: after a merge that changes what a save keeps,
+            // the number to set there without waiting for the tests to say it
+            let now = isostate_core::state_file::fingerprint::<isostate_core::save::Game>();
+            println!("layout {}, fingerprint {now:#018x}, state_file::SHAPE {:#018x}{}", isostate_core::state_file::LAYOUT, isostate_core::state_file::SHAPE, if now == isostate_core::state_file::SHAPE { "" } else { " (differs)" });
+        }
         Some("money") => {
             // history's ruler for money (the turn's bar, 21 December 2026): a save played on
             // with every purse times `--times` (2: doubled), or with the issue of money at

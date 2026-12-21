@@ -367,6 +367,13 @@ pub struct IslandYear {
     /// The rate on pay, taken from households.
     #[serde(skip_serializing_if = "is_nothing")]
     pub tax_pay: f64,
+    /// The rate on rent, taken from the landlords and the fund (docs/rules/state.md).
+    #[serde(skip_serializing_if = "is_nothing")]
+    pub tax_rent: f64,
+    /// The parish's relief, from the landlords and the fund to the households
+    /// (docs/rules/relief.md).
+    #[serde(skip_serializing_if = "is_nothing")]
+    pub relief: f64,
     // ---- who received it
     /// Pay, dividends, the fund's dividend and new money.
     pub to_households: f64,
@@ -554,6 +561,11 @@ struct Acc {
     state_pay: f64,
     state_pensions: f64,
     state_tax: f64,
+    /// The rate on rent (docs/rules/state.md) and the parish's relief
+    /// (docs/rules/relief.md), each as the landlords' part and the fund's: the
+    /// tax leaves them for the treasury, the relief reaches the households.
+    rent_tax: [f64; 2],
+    relief: [f64; 2],
     /// The worst month's income check.
     income_err: f64,
 }
@@ -812,6 +824,7 @@ fn reset(a: &mut Acc, dims: (usize, usize, usize, usize, usize), F: usize) {
     (a.fund_in, a.lords_in, a.hh_in, a.fund_div, a.issue, a.income_err) = (0.0, 0.0, 0.0, 0.0, 0.0, 0.0);
     a.lords_div = 0.0;
     (a.state_pay, a.state_pensions, a.state_tax) = (0.0, 0.0, 0.0);
+    (a.rent_tax, a.relief) = ([0.0; 2], [0.0; 2]);
 }
 
 /// Make room for newly founded works, leaving each input list empty
@@ -1240,6 +1253,19 @@ pub fn note_state(st: &mut State, pay: f64, pensions: f64, tax: f64) {
     }
 }
 
+/// The rate on rent and the parish's relief of the month (docs/rules/state.md,
+/// docs/rules/relief.md), each as the landlords' part and the fund's, taken out
+/// of the rents after the month's incomes were checked.
+pub fn note_rent_flows(st: &mut State, tax: [f64; 2], relief: [f64; 2]) {
+    if st.acct.on {
+        let a = &mut st.acct.cur;
+        for k in 0..2 {
+            a.rent_tax[k] += tax[k];
+            a.relief[k] += relief[k];
+        }
+    }
+}
+
 /// The month's incomes, once dividends are declared and new money issued and
 /// before the purses are credited: `merch` is each town's merchants' takings
 /// less what they paid out, `hh_inc` everything its households are about to
@@ -1460,6 +1486,15 @@ pub fn close_year(st: &mut State, C: &Content, P: &Params, year: i64) {
     if y.pay_state != 0.0 || y.pensions != 0.0 || y.tax_pay != 0.0 {
         y.to_households += y.pay_state + y.pensions - y.tax_pay;
     }
+    // the rate on rent leaves the landlords and the fund for the treasury, and the
+    // parish's relief goes from them to the households; nothing while neither acts
+    y.tax_rent = a.rent_tax[0] + a.rent_tax[1];
+    y.relief = a.relief[0] + a.relief[1];
+    if y.tax_rent != 0.0 || y.relief != 0.0 {
+        y.to_landlords -= a.rent_tax[0] + a.relief[0];
+        y.to_fund -= a.rent_tax[1] + a.relief[1];
+        y.to_households += y.relief;
+    }
 
     // ---- the headlines
     let rents = y.rent_farm + y.rent_pits + y.rent_sites + y.rent_town;
@@ -1629,8 +1664,9 @@ pub fn year_series(st: &State, year: i64) -> Vec<(usize, f64)> {
 pub fn own_series(name: &str) -> bool {
     // (the gauges', read off the books, are theirs too: docs/rules/gauges.md; and the
     // reckonings of pay by class and of the people's ages, which only watch:
-    // docs/rules/pay.md, docs/rules/people.md; and births' watcher, docs/rules/births.md)
-    name.starts_with("acct_") || name.starts_with("gauge_") || name.starts_with("pay_") || name.starts_with("ages_") || name == "births_y_raised"
+    // docs/rules/pay.md, docs/rules/people.md; and births' watcher, docs/rules/births.md;
+    // and coverage, the purse's year figure: docs/rules/gauges.md, "Coverage")
+    name.starts_with("acct_") || name.starts_with("gauge_") || name.starts_with("pay_") || name.starts_with("ages_") || name == "births_y_raised" || name == "state_coverage" || name == "state_rent_over_floors"
 }
 
 /// The headline series, added after everyone else's so those keep their places
@@ -2110,4 +2146,4 @@ pub fn header(st: &State) -> Option<Value> {
 crate::state_file::keep!(Books { on, start_year, dims, cur, stock, mk, ml, mgoods, digs, div, fund_open, m_rents, years, hist, last_months, last_works_in, last_wages, seconds });
 
 // kept in a saved game (state_file.rs)
-crate::state_file::keep!(Acc { goods, land, methods, towns, needs, trade, uses, keep_works, works, works_in, months, wages, month, rent_sector, fund_in, lords_in, lords_div, hh_in, fund_div, issue, state_pay, state_pensions, state_tax, income_err });
+crate::state_file::keep!(Acc { goods, land, methods, towns, needs, trade, uses, keep_works, works, works_in, months, wages, month, rent_sector, fund_in, lords_in, lords_div, hh_in, fund_div, issue, state_pay, state_pensions, state_tax, rent_tax, relief, income_err });

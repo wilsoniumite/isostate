@@ -139,6 +139,9 @@ Grades: **true** = a cause that holds for any good, town or person, numbers from
 | Pay by class: `pay`, pay.rs | (watches only) | | `bend` 0.3, `follow_years` 10 move nothing |
 | The rent dividend, econ.rs (`pay_rent`), [laws.md](rules/laws.md) | a part of the rent paid by head through the fund | made up: a law with no cause yet | the chips none, 25%, 50%, all; the game plays at none |
 | Who pays and who gets, laws.rs ([laws.md](rules/laws.md)) | last year's books read under each other answer (watches only) | | a farthing a head is neither for nor against |
+| The rate on rent: `state.tax`, purse.rs ([state.md](rules/state.md)) | the budget laid on the land's rent first, pay for the rest | made up: a law with no cause yet | the answers pay and rent; the game plays at pay; the rent's growth taken as pay's |
+| Poor relief: `state.relief`, purse.rs ([relief.md](rules/relief.md)) | the workers short of food given the money to buy it, out of a rate on the town's rent | made up: a law with no cause yet | the answers none and the parish; the game plays at none; fills to `dearth_from`, the dearth's line |
+| Coverage, purse.rs ([gauges.md](rules/gauges.md)) | the year's rent over a modest living for everybody, Allen's respectable basket a head; beside it the rent over everybody's floors (watches only) | | none |
 
 ## Rules that only watch
 

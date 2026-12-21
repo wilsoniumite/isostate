@@ -810,6 +810,8 @@ pub fn start_from(P: &Params, content: Content, mut st: State, mut rngs: Rngs) -
     crate::by_month::start(&mut st, &C, P);
     st.money_start = econ::money_total(&st);
     st.issued = 0.0;
+    // state: the warm-up's rents are nobody's to tax
+    st.purse.rent_town.clear();
     // the turn timed (`turn_times`, off unless asked): from the first recorded month
     crate::turn_times::start_run();
     // engel: the lean's date (the warm-up's months ran with none, and lean nowhere)
@@ -836,6 +838,9 @@ pub fn run_month_ledger(sim: &mut Sim, month: usize) -> Result<crate::ledger::Le
         crate::purse::announce(st, P, *year, events);
     }
     let ledger = econ::month_ledger(st, C, P);
+    // state (docs/rules/state.md, "The rate on rent"; docs/rules/relief.md): the rate on
+    // rent and the parish's poor rate, each taken of the month's rents
+    crate::purse::rents(st, C, P);
     // the turn timed (`turn_times`, off unless asked): what follows the market, apart
     let mut laps = crate::turn_times::laps();
     // longrun (docs/rules/longrun.md): the month goes into the year's link of the
