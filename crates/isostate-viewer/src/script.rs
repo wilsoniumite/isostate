@@ -404,6 +404,9 @@ struct Tally {
     last_season: i32,
     /// start the clock again once a card that stopped it has gone
     resume: bool,
+    /// how long the clock stood, by the wall's clock, and when the counting began by it
+    stands: crate::clock::Stands,
+    real0: f64,
 }
 
 #[derive(Resource)]
@@ -1322,7 +1325,12 @@ fn sample(world: &mut World, t: &mut Tally) {
     (t.last_filled, t.last_built, t.last_months, t.last_season) = (filled, built, months, season_step);
     t.frames += 1;
     let step = stepping(world);
+    let real = world.resource::<Time<Real>>().elapsed_secs_f64();
+    if t.frames == 1 {
+        t.real0 = real;
+    }
     if world.resource::<Timeline>().playing {
+        t.stands.feed(real, now_t);
         t.playing += 1;
         t.stepping += step as u32;
         t.waited += (step && t.frames > 1 && now_t == t.last_t) as u32;
@@ -1378,6 +1386,15 @@ fn print_tally(world: &World, t: &Tally, secs: f32) {
         t.season_jump,
         t.dates.len(),
         t.dates.iter().take(14).cloned().collect::<Vec<_>>().join(", ") + if t.dates.len() > 14 { ", \u{2026}" } else { "" }
+    );
+    // the clock's stands: the most real time over a tenth of a month (`clock::Stands`)
+    let (real, went) = (world.resource::<Time<Real>>().elapsed_secs_f64() - t.real0, world.resource::<Timeline>().t - t.t0);
+    let y0 = world.resource::<Data>().r.y0;
+    println!(
+        "script:   the clock went {went:.2} years in {real:.1} s of real time; its longest stand was {:.2} s, in {}; by year: {}",
+        t.stands.longest.0,
+        crate::clock::month_year(crate::clock::date(y0, t.stands.longest.1)),
+        t.stands.by_year.iter().map(|(k, s)| format!("{} {s:.2}", y0 + *k as i32 + 1)).collect::<Vec<_>>().join(", ")
     );
     print_work(t);
 }

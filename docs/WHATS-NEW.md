@@ -22,6 +22,8 @@ What changed for a player in each marked version, the newest first. The game sho
 
 **The wage buys no more, for now.** Most made goods are still priced by the work done at home. Machines, gas and oil are short, and their prices cannot say so. So fewer people leave the land than history's did, and some towns go cold or hungry. Three fixes are planned; the first is a price that says when a good is short.
 
+**The clock no longer stands in December.** At Brisk and faster, the clock used to stop at each year's end and wait. It now slows to the pace the work can keep, and rolls through. The line under the date says that pace from the start. Father Time now walks, where he used to sprint and sulk.
+
 **Saves from 0.9.0 stay in 0.9.0.** A save now holds how deep each square has been bored. It also holds what each month's prices leave for the next. A game saved by 0.9.0 no longer opens here; finish it in 0.9.0.
 
 ## 0.9.0

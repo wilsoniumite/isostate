@@ -3250,10 +3250,16 @@ fn advance_time(time: Res<Time>, mut tl: ResMut<Timeline>, data: Res<Data>, game
         return;
     }
     // a live game runs into the first month still to come and waits inside it
-    // until that month arrives, and at December's end until the year does
+    // until that month arrives, and at December's end until the year does; where
+    // the speed asked cannot be kept it goes at the pace that reaches December's
+    // end as the year does, so that it rolls and does not stand (`clock::paced`)
     let end = (data.r.ny - 1) as f32;
-    let cap = if data.r.filled < data.r.ny { clock::frontier(data.latest(), live.map_or(11, |l| l.months)) } else { end };
-    tl.t = (tl.t + time.delta_secs() * tl.speed).min(cap);
+    let (cap, rate) = match live.as_deref() {
+        Some(l) if data.r.filled < data.r.ny => (clock::frontier(data.latest(), l.months), l.pace(tl.speed, tl.t, data.latest())),
+        None if data.r.filled < data.r.ny => (clock::frontier(data.latest(), 11), tl.speed),
+        _ => (end, tl.speed),
+    };
+    tl.t = (tl.t + time.delta_secs() * rate).min(cap);
     if tl.t >= end {
         tl.playing = false;
     }

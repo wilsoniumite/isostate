@@ -320,6 +320,8 @@ pub struct Live {
     /// its December, in seconds
     pub month_took: Option<f32>,
     pub turn_took: Option<f32>,
+    /// how long each month of the last year took, by which the clock is paced (`clock::paced`)
+    work: crate::clock::YearWork,
     /// what waits for the year's end
     pub standing: Standing,
     /// the thread has stopped and that has been reported
@@ -441,6 +443,19 @@ impl Live {
         self.asked >= 12
     }
 
+    /// Seconds until the year in progress should be worked out, going by the last one.
+    fn year_left(&self) -> f32 {
+        // when the work in hand began: when it was asked for, or when the month before it was done
+        let began = self.turn_began.or_else(|| self.sent.front().map(|&t0| self.came.map_or(t0, |c| c.max(t0))));
+        self.work.left(self.months, began.map_or(0.0, |b| b.elapsed().as_secs_f32()))
+    }
+
+    /// How fast the clock goes at the speed `asked` where it stands at `t`, the newest year's end
+    /// being `latest` (an index): `clock::paced`.
+    pub fn pace(&self, asked: f32, t: f32, latest: usize) -> f32 {
+        crate::clock::paced(asked, t - latest as f32, self.year_left())
+    }
+
     /// Ask for the next month, if the year has one left to ask for.
     pub fn step(&mut self) {
         if self.asked < 12 {
@@ -458,7 +473,9 @@ impl Live {
         self.months = (self.months + 1).min(12);
         if self.months < 12 {
             if let Some(b) = began {
-                self.month_took = Some((now - b).as_secs_f32());
+                let took = (now - b).as_secs_f32();
+                self.month_took = Some(took);
+                self.work.timed(self.months - 1, took);
             }
         } else {
             self.turn_began = began;
@@ -470,7 +487,9 @@ impl Live {
     pub fn year_came(&mut self) {
         let now = std::time::Instant::now();
         if let Some(b) = self.turn_began.take() {
-            self.turn_took = Some((now - b).as_secs_f32());
+            let took = (now - b).as_secs_f32();
+            self.turn_took = Some(took);
+            self.work.timed(11, took);
         }
         self.came = Some(now);
         (self.asked, self.months) = (0, 0);
@@ -1311,6 +1330,7 @@ pub fn start(o: &Opening) -> Result<(Replay, Live), String> {
         turn_began: None,
         month_took: None,
         turn_took: None,
+        work: Default::default(),
         standing: stands,
         gone: std::sync::atomic::AtomicBool::new(false),
         resumed,
