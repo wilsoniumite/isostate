@@ -66,6 +66,26 @@ fn main() {
     parts.sort_by(|a, b| b.1.cmp(&a.1));
     println!("  the state {:.1} MB raw; the works' records (f_*) {:.1} MB; the rest of the game {:.1} MB", state as f64 / 1e6, works as f64 / 1e6, (raw - state) as f64 / 1e6);
     println!("  the heaviest: {}", parts.iter().take(16).map(|(n, b)| format!("{n} {:.1}", *b as f64 / 1e6)).collect::<Vec<_>>().join(", "));
+    // the books' history (accounts::Hist), part by part, in MB, and how much of it is nought
+    let h = &st.acct.hist;
+    let mb = |n: usize, each: usize| (n * each) as f64 / 1e6;
+    let zero = |v: &[f32]| v.iter().filter(|&&x| x == 0.0).count() as f64 / v.len().max(1) as f64;
+    println!(
+        "  the books' {} years: by town and good {:.1} MB ({:.0}% nought), by town and sector {:.1}, by town and method {:.1} ({:.0}% nought), by town {:.1}, needs {:.1}, trade {:.1} ({} flows), uses {:.1} ({} rows), works {:.1} (the last year's only)",
+        h.n,
+        mb(h.goods.len(), 4),
+        100.0 * zero(&h.goods),
+        mb(h.land.len(), 4),
+        mb(h.methods.len(), 4),
+        100.0 * zero(&h.methods),
+        mb(h.towns.len(), 4),
+        mb(h.needs.len(), 4),
+        mb(h.trade.len(), std::mem::size_of::<isostate_core::accounts::Flow>()),
+        h.trade.len(),
+        mb(h.uses.len(), std::mem::size_of::<isostate_core::accounts::Use>()),
+        h.uses.len(),
+        mb(h.works.len(), 4)
+    );
     let sim: Vec<(&'static str, usize)> = g.sim.parts().into_iter().map(|(n, b)| (n, b.len())).collect();
     println!("  the run: {}", sim.iter().map(|(n, b)| format!("{n} {:.1}", *b as f64 / 1e6)).collect::<Vec<_>>().join(", "));
 }

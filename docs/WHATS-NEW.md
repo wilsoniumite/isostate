@@ -4,6 +4,9 @@ What changed for a player in each marked version, the newest first. The game sho
 
 ## 0.9.0-dev
 
+**Saving takes a ninth of the time.** A save takes a ninth of the work it took. A save of 1900 is about a sixth larger. Saves made before open as ever. The disk has agreed to make room.
+
+**The game saves by the clock.** At Fastest the game saved every January and held two copies of itself in memory. It now saves every two minutes, and at once when you pause, edit or leave. The game takes about a gigabyte less at its worst. The saver no longer queues behind itself.
 **Wells are bored deeper as the years go.** Surveyors prove the ground as deep as their town's tools reach. The deep bore of 1841 reaches 548 m, the drilling rig of 1859 2,251 m. Oil fields found so are refined into oil, and lamp oil lights houses beside tallow. The candle-makers have been informed.
 
 **Saving takes a ninth of the time.** The game saves each year in a ninth of the work it took. A save of 1900 is about a sixth larger. Saves made before open as ever. The disk has agreed to make room.
@@ -37,6 +40,8 @@ What changed for a player in each marked version, the newest first. The game sho
 **Transport costs workers, not coins.** A cartload takes workers for a month, paid the town's wage, as it did by the turnpikes. Full countries no longer starve after 1900, when moving grain came to cost more than the grain. A region whose money stops growing now lives on. The carters have stopped asking to be paid in 1750's shillings.
 
 **The game ends with its own history.** Chronicle, in the News panel's head, tells the whole game on one page. It sets the first year beside today, then lists the news a history keeps, your edits among them. It opens by itself when the last year is played, and Keep a picture saves it whole. Three hundred years now fit on one page, to the historians' quiet fury.
+
+**Take back says what it costs.** Taking back an edit over a year old asks first, and says how many years replay. The game before it is saved on the Load page under its month. An edit's toast names the old answer and the new: none to 25%. Twenty-five years no longer vanish to one stray Ctrl+Z.
 
 ## 0.8.0
 

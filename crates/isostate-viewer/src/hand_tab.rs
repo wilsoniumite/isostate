@@ -311,7 +311,7 @@ pub fn panel(p: &mut ChildSpawnerCommands, f: &Handle<Font>, r: &Replay, _k: usi
         shown += 1;
         p.spawn((Node { flex_direction: FlexDirection::Column, padding: UiRect::axes(Val::Px(6.0), Val::Px(5.0)), border: UiRect::bottom(Val::Px(1.0)), ..default() }, BorderColor::all(RULE))).with_children(|col| {
             col.spawn(text(f, &clock::news_month(*when), 12.0, HAND_INK));
-            col.spawn(text(f, line, 15.0, INK));
+            col.spawn(text(f, &crate::ui::spoken(line), 15.0, INK));
         });
     }
     for e in done_by_hand(r) {
@@ -323,7 +323,7 @@ pub fn panel(p: &mut ChildSpawnerCommands, f: &Handle<Font>, r: &Replay, _k: usi
         }
         row.with_children(|col| {
             col.spawn(text(f, &clock::news_month(e.year), 12.0, HAND_INK));
-            col.spawn(text(f, &e.title, 15.0, INK));
+            col.spawn(text(f, &crate::ui::spoken(&e.title), 15.0, INK));
         });
     }
     if shown == 0 {
