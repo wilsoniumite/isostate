@@ -359,3 +359,16 @@ pub fn diffusion(st: &mut State, C: &Content, P: &Params) {
         }
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::plain_headline;
+
+    /// A discovery whose idea has no headline is told by its label, never left blank.
+    #[test]
+    fn a_discovery_without_a_headline_is_told_by_its_label() {
+        assert_eq!(plain_headline("Rolling mill", false), "First rolling mill at {town}");
+        assert_eq!(plain_headline("Masons and carpenters", true), "Masons and carpenters begin at {town}");
+        assert_eq!(plain_headline("AC motor works", false), "First AC motor works at {town}");
+    }
+}
