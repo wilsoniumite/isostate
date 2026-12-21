@@ -13,8 +13,9 @@
 # which writes the reason as the one line below (git keeps the earlier ones).
 # Taken: The turn (supply, piece 3): a made good's price is the month's line,
 # played once (line::sweep), with the works' six rules, the floor's mix and
-# the hand's ways; taken on the tree merged with main at 88765ec1
-1750-1775 economy  0x47a3a4ec202ec04e
-1750-1775 books    0xb2b53caf542f7842
+# the hand's ways; taken on the tree merged with main at deffeffa (the rate on
+# rent, the parish's relief and coverage)
+1750-1775 economy  0xf3b1e9841766d46b
+1750-1775 books    0x596af3a85531ae04
 1750-1775 news     0xe1a60bd057a093e7
-1750-1775 run.bin  0xfa2d710eee7f8463
+1750-1775 run.bin  0xc5929f679c628604
