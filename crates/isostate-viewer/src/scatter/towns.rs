@@ -1066,6 +1066,7 @@ mod tests {
             land: None,
             holds: Default::default(),
             traffic: Default::default(),
+            wages: Default::default(),
             goods: Default::default(),
         };
         for k in 0..ny {

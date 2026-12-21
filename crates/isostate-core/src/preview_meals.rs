@@ -94,6 +94,10 @@ pub struct Reading {
     pub dearer: ByGroup,
     pub lost: f64,
     pub closing: f64,
+    /// Each town's workers' rations short of a full one (`dearth_from`, where a
+    /// dearth begins), summed over their heads: what the parish's relief reads
+    /// (docs/rules/relief.md).
+    pub hands_short: Vec<f64>,
 }
 
 impl Reading {
@@ -132,7 +136,7 @@ pub(crate) struct Brought<'a> {
 }
 
 impl Meals {
-    pub(crate) fn peak_dearth(&self, t: usize) -> f64 {
+    pub fn peak_dearth(&self, t: usize) -> f64 {
         self.peak_dearth.get(t).copied().unwrap_or(0.)
     }
 
@@ -186,7 +190,7 @@ impl Meals {
     pub(crate) fn receive(&mut self, c: &Content, pp: &PeopleParams, towns: &[Brought], decay: &[f64]) -> Vec<f64> {
         let T = towns.len();
         assert_eq!(self.pantry.len(), T, "each town needs a cupboard for every group");
-        let mut month = Reading::default();
+        let mut month = Reading { hands_short: vec![0.; T], ..Reading::default() };
         let mut ratio = vec![0.; T];
         self.peak_dearth.resize(T, 0.);
         let foods = &c.servers[0];
@@ -225,6 +229,9 @@ impl Meals {
                         });
                     }
                     depth += heads * dearth_depth(pp, eat);
+                    if i == crate::wants::HANDS {
+                        month.hands_short[t] += heads * (pp.dearth_from - eat).max(0.);
+                    }
                     eaten += heads * eat;
                     if available > 0. {
                         keep = (1. - heads * eat / available).max(0.);

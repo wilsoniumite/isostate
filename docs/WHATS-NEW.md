@@ -4,11 +4,23 @@ What changed for a player in each marked version, the newest first. The game sho
 
 ## 0.9.0-dev
 
-**Metals come from more than one ore.** Lead, zinc and gold can be won from massive sulphide ore. Tin and platinum can be washed from placers. Aluminium can be made with sodium, or with cryolite made from fluorspar. Sulphur can come from natural gas. A region without one ore may now have another. The lead miners of planet 7 have stopped waiting for a kind of rock that was never coming.
-
 **The laws have a tab of their own.** Laws holds the rent dividend, public schooling, the pension and university places. Each law shows the year it took force, and whether the book or an edit put it there. Rest on another answer to see who would have paid and who would have got last year. The owners have read the rows on schooling and find them very fair.
 
+**The old country is as full as England.** A half-settled game opens with close to a million people in the old country. That is England's crowding of 1751, five times the towns' people before. A wage now buys about the grain it bought there. The new land is as empty as ever, which suits the younger sons.
+
 **Every computer plays the same game.** A game plays out alike on one core or on many. Each version is now checked for that, year by year, to the last digit. The surveyors working side by side must now keep their elbows in.
+
+**The screens say what is so.** A works from before 1750 shows its sums at the market's prices. The timeline's end names its year, and every map legend its unit. Deposits lists its grounds as chips, and every discovery in the News has a headline. The furnace had been losing 253% a year on paper while banking its profits.
+
+**What holds the wage.** People now opens with the wage card. It marks the wage at which each task goes to a machine, and who does the work. A click on a town's Wage opens that town's own. The wage finally has to explain itself.
+
+**A tax on rent, and poor relief.** On the Laws tab, Tax base says whether schools and pensions are paid from wages or from rent. Poor relief gives workers short of food the money to buy it, out of their town's rent. Coverage, beside the rent dividend, says how much of a modest living for everybody the rent could pay. Where the granary is empty, the parish's shillings feed nobody.
+
+**Saves from 0.8 stay in 0.8.** A save now holds the treasury's rate on rent and the parish's relief. A game saved by 0.8.0 no longer opens here; finish it in 0.8.0.
+
+**A good's map reads at a glance.** Who makes it is a disc at each town, as large as its output. Where it goes is a line from seller to buyer along its road, narrowing toward the buyer. Search a good and these come on with its price beneath, each with a key. The brown that once covered a whole market area has been given notice.
+
+**Metals come from more than one ore.** Lead, zinc and gold can be won from massive sulphide ore, which every planet has. Tin and platinum can be washed from placers, and aluminium made with sodium. A region without one ore may now have another. The lead miners of planet 7 have stopped waiting for a rock that was never coming.
 
 ## 0.8.0
 

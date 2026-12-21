@@ -783,6 +783,9 @@ impl Board {
             let tasks = sim.st.tasks.years.iter().find(|y| y.year == year);
             let owners = sim.st.owners.years.iter().find(|y| y.year == year);
             crate::work_charts::take(&mut r, k, tasks, owners);
+            // and what the wage card reads (wage_card.rs)
+            let gauges = sim.st.gauges.years.iter().find(|y| y.year == year);
+            crate::wage_card::take(&mut r, k, tasks, gauges);
         }
         // the trade between towns year by year, from the books, as a game watched has it
         // (`traffic::year_pairs`; a recorded run sums the record's tables otherwise)
@@ -1816,6 +1819,7 @@ fn shell(stat: &LiveStatic, content: &iso::content::Content, seed: u64) -> Repla
         },
         // traffic: what each link carried, by the year (`apply_year`)
         traffic: Default::default(),
+        wages: Default::default(),
         // the goods by group; their figures by the year (`goods_year`)
         goods,
     }
@@ -1842,7 +1846,7 @@ pub fn holds_year(sim: &iso::Sim) -> replay::HoldsYear {
     let n = st.N;
     // what each town made, its prices, and what it sent and received: the books' last closed
     // year, for the towns there are
-    let (mut made, mut price, mut sent, mut received) = (Vec::new(), Vec::new(), Vec::new(), Vec::new());
+    let (mut made, mut price, mut sent, mut received, mut used) = (Vec::new(), Vec::new(), Vec::new(), Vec::new(), Vec::new());
     let h = &st.acct.hist;
     let (ng, kg) = (content.G, iso::accounts::KG);
     let col = |name: &str| iso::accounts::GOODS_FIELDS.iter().position(|&c| c == name).unwrap_or(0);
@@ -1852,6 +1856,9 @@ pub fn holds_year(sim: &iso::Sim) -> replay::HoldsYear {
         // every town slot, as a game's replay keeps its towns (`apply_year`)
         let of = |c: usize| (0..slots * ng).map(|i| year[i * kg + c]).collect::<Vec<f32>>();
         (made, price, sent, received) = (of(col("made")), of(col("price")), of(col("sent")), of(col("received")));
+        // what the town's buyers bought: the books' columns of households, landlords, works and farms
+        let cols: Vec<usize> = replay::USED_FIELDS.iter().map(|c| col(c)).collect();
+        used = (0..slots * ng).map(|i| cols.iter().map(|&c| year[i * kg + c]).sum()).collect();
     }
     // the reckoning of the same year, laid out as the books' table: what each good cost to make or
     // bring in each town, its four parts as shares and where it came from (the core's `reckoning.rs`)
@@ -1894,7 +1901,7 @@ pub fn holds_year(sim: &iso::Sim) -> replay::HoldsYear {
     }
     // the year's flows between towns, for the Trade measure's arcs
     let flows = if st.acct.on && h.n > 0 { st.acct.year(h.n - 1).map(|y| crate::arcs::flows_of(y.trade)).unwrap_or_default() } else { Vec::new() };
-    replay::HoldsYear { made, price, sent, received, reckoned, reckoned_parts, reckoned_from, flows, cover, left, now }
+    replay::HoldsYear { made, price, sent, received, used, reckoned, reckoned_parts, reckoned_from, flows, cover, left, now }
 }
 
 /// Add news to the run's list, each item with its place in the simulation's list.
@@ -2175,6 +2182,7 @@ pub fn apply_year(r: &mut Replay, y: &LiveYear) {
         }
     }
     crate::work_charts::take_year(r, y);
+    crate::wage_card::take(r, y.index, y.tasks.as_ref(), y.gauges.as_ref());
 
     // the year's quarries, pits and mines, where the rules keep them as workings
     if !y.workings.is_empty() {

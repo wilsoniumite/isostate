@@ -782,7 +782,8 @@ pub fn default_params() -> Params {
         highways: crate::highways::HighwayParams::game(),
         // half settled, the game's start since 20 December 2026, and the frontier's rules that come
         // with it (`landfall::half`; docs/rules/landfall.md)
-        start: crate::landfall::StartParams { half: true, ..crate::landfall::StartParams::default() },
+        // with its old country as full as England's land was in 1751 (since 21 December 2026, `start.density`)
+        start: crate::landfall::StartParams { half: true, density: crate::landfall::ENGLAND_1751, ..crate::landfall::StartParams::default() },
         frontier: crate::frontier::FrontierParams::game(),
         immigration: crate::immigration::ImmigrationParams::default(),
         care: crate::care::CareParams::game(),
@@ -1082,6 +1083,11 @@ impl Params {
     pub fn check(&self) -> Result<(), String> {
         if !(0.0..=1.0).contains(&self.rent_by_head) {
             return Err(format!("params: rent_by_head is a part of the rent, 0 to 1, not {}", self.rent_by_head));
+        }
+        for (name, v) in [("state.tax", self.state.tax), ("state.relief", self.state.relief)] {
+            if v != 0.0 && v != 1.0 {
+                return Err(format!("params: {name} is one of two answers, 0 or 1, not {v}"));
+            }
         }
         crate::prices::check(self).map_err(|e| format!("params: {e}"))?;
         crate::tasks::check(self).map_err(|e| format!("params: {e}"))?;

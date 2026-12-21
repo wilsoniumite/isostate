@@ -454,7 +454,7 @@ mod tests {
     }
 
     #[test]
-    fn both_starts_offer_the_same_eighteen_choices_once_without_system_switches() {
+    fn both_starts_offer_the_same_twenty_choices_once_without_system_switches() {
         for landfall in [false, true] {
             let mut p = default_params();
             if landfall {
@@ -462,7 +462,7 @@ mod tests {
             }
             let known = tab(&p);
             let rows = known.entries();
-            assert_eq!(rows.len(), 18);
+            assert_eq!(rows.len(), 20);
             assert_eq!(known.open(), Some("Food and towns"));
             for &(group, names) in GROUPS {
                 assert_eq!(rows.iter().filter(|e| e.rule == group).count(), names.len());

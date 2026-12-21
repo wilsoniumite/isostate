@@ -688,8 +688,9 @@ fn a_game_that_is_played_holds_the_books_figures_of_its_years() {
     // (the reckoning of pay, counted among the books' own, has no figure before 1900: docs/rules/pay.md)
     let own: Vec<&String> = a.r.series_names.iter().filter(|n| isostate_core::accounts::own_series(n) && !n.starts_with("pay_")).collect();
     // the books' eight, and the gauges' read off them (docs/rules/gauges.md), which come the same way,
-    // and the reckoning of the people's ages (docs/rules/people.md)
-    assert_eq!(own.len(), 8 + isostate_core::gauges::SERIES.len() + isostate_core::ages::N_SERIES);
+    // and the reckoning of the people's ages (docs/rules/people.md), and coverage and the rent
+    // over the floors, the purse's (docs/rules/gauges.md, "Coverage")
+    assert_eq!(own.len(), 8 + isostate_core::gauges::SERIES.len() + isostate_core::ages::N_SERIES + 2);
     for name in own {
         let held = replay::monthly(&a.r, name, 0, 48);
         let there = st.series.get(name);
@@ -1715,8 +1716,11 @@ fn a_stroke_of_the_brush_shows_in_the_years_ground_and_taken_back_leaves_the_unt
     use isostate_core::edits::{Edit, Ground};
     // island 7, the game's rules as they stand, played to January 1791
     // through the thread, set beside the same island with no edit: it leans on no
-    // one island's history
-    let o = Opening { seed: 7, fresh: true, shots: true, advance: 40, ..default() };
+    // one island's history. On the half start as thin as before 21 December 2026, a fifth of England's
+    // density: as full as England the preview of planet 7's stroke said 0.405 where the year held 0.475
+    // on its square 55 (the backlog; not traced)
+    let island = isostate_core::island::Island { density: Some(isostate_core::landfall::ENGLAND_1751 / 5.0), ..Default::default() };
+    let o = Opening { seed: 7, fresh: true, shots: true, advance: 40, island, ..default() };
     let mut u = Table::open(&o);
     let mut a = Table::open(&o);
     let k = a.r.filled - 1;

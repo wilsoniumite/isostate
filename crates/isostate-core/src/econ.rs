@@ -253,7 +253,9 @@ pub fn sector_revenue(C: &Content, sec: usize, town: usize, price: &Mat) -> f64 
 
 /// Land rent goes to the landlords of a town, or to the common fund, or a part
 /// to each (`Params::rent_part`, docs/rules/laws.md): the fund pays its part out
-/// by head. The two ends are the landlords and the commons, to the bit.
+/// by head. The two ends are the landlords and the commons, to the bit. The
+/// purse notes each town's rent, for the rate on rent and the poor rate it takes
+/// after the month (`purse::rents`).
 pub fn pay_rent(st: &mut State, P: &Params, amount: &[f64]) {
     let total = pairwise_sum(amount);
     let part = P.rent_part();
@@ -274,6 +276,9 @@ pub fn pay_rent(st: &mut State, P: &Params, amount: &[f64]) {
         st.fund_cash += fund;
     }
     st.m_rent += total;
+    // state (docs/rules/state.md, "The rate on rent"; docs/rules/relief.md): each
+    // town's rent of the month, which the rate on rent and the poor rate are taken of
+    crate::purse::note_rent(st, P, amount);
 }
 
 /// Midpoints this close to the root of excess demand are evaluated, not predicted.

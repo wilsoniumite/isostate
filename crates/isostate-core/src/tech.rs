@@ -291,7 +291,13 @@ pub fn discovery(st: &mut State, C: &Content, P: &Params, tech_rng: &mut Rng, ye
             let who = format!("{} {}", FIRST_NAMES[choice_index(rng, FIRST_NAMES.len())], surname(rng));
             let town = st.town_name[i].clone();
             let fill = |s: &str| s.replace("{town}", &town).replace("{who}", &who);
-            let mut ev = Event::new(year as f64 + 0.5, "discovery", 0.9, fill(&C.tech_headline[t]), fill(&C.tech_story[t]));
+            // an idea the books wrote no headline for (most of matter's) is told by its label
+            let (head, story) = if C.tech_headline[t].trim().is_empty() {
+                (plain_headline(&C.tech_label[t], C.tech_plural[t]), "{who} is the first in the region to try it.".to_string())
+            } else {
+                (C.tech_headline[t].clone(), C.tech_story[t].clone())
+            };
+            let mut ev = Event::new(year as f64 + 0.5, "discovery", 0.9, fill(&head), fill(&story));
             ev.town = Some(i);
             ev.cell = Some(st.town_node[i]);
             ev.tech = Some(t);
@@ -300,6 +306,21 @@ pub fn discovery(st: &mut State, C: &Content, P: &Params, tech_rng: &mut Rng, ye
         }
     }
     found
+}
+
+/// The headline of a discovery whose idea has none of its own, from its label:
+/// "First rolling mill at {town}", "Railways begin at {town}".
+pub fn plain_headline(label: &str, plural: bool) -> String {
+    if plural {
+        return format!("{label} begin at {{town}}");
+    }
+    let mut cs = label.chars();
+    let lower = match (cs.next(), cs.clone().next()) {
+        // (an initialism such as "AC" keeps its capitals)
+        (Some(a), Some(b)) if !b.is_uppercase() => a.to_lowercase().chain(cs).collect::<String>(),
+        _ => label.to_string(),
+    };
+    format!("First {lower} at {{town}}")
 }
 
 pub fn diffusion(st: &mut State, C: &Content, P: &Params) {
@@ -336,5 +357,18 @@ pub fn diffusion(st: &mut State, C: &Content, P: &Params) {
             let on = if discovered[t] && act[i] { 1.0 } else { 0.0 };
             st.know[(i, t)] = (kv + dk * on).clamp(0.0, 1.0);
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::plain_headline;
+
+    /// A discovery whose idea has no headline is told by its label, never left blank.
+    #[test]
+    fn a_discovery_without_a_headline_is_told_by_its_label() {
+        assert_eq!(plain_headline("Rolling mill", false), "First rolling mill at {town}");
+        assert_eq!(plain_headline("Masons and carpenters", true), "Masons and carpenters begin at {town}");
+        assert_eq!(plain_headline("AC motor works", false), "First AC motor works at {town}");
     }
 }
