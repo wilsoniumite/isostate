@@ -22,6 +22,10 @@ What changed for a player in each marked version, the newest first. The game sho
 
 **The wage buys no more, for now.** Most made goods are still priced by the work done at home. Machines, gas and oil are short, and their prices cannot say so. So fewer people leave the land than history's did, and some towns go cold or hungry. Three fixes are planned; the first is a price that says when a good is short.
 
+**Roads show the traffic they carry.** Busy roads look as they did. A quiet one is now a thin path, seen from near, with no carts. Roads nobody uses are not drawn. Three in four roads turned out to be a farmer's shortcut.
+
+**Canals climb by a few large locks.** A long flight is drawn as one to three big locks. A rise under 5 m has none. The boats still pay for every lock. Lock-keepers may now meet their neighbours.
+
 **Saves from 0.9.0 stay in 0.9.0.** A save now holds how deep each square has been bored. It also holds what each month's prices leave for the next. A game saved by 0.9.0 no longer opens here; finish it in 0.9.0.
 
 ## 0.9.0
