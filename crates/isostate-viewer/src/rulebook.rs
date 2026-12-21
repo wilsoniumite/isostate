@@ -48,7 +48,7 @@ pub struct RulesParams<'w> {
 
 /// The name a rule was set by the last edit by hand, while it can be taken
 /// back, and the month the island would go back to.
-fn set_last(rules: &RulesParams) -> Option<(String, String)> {
+pub(crate) fn set_last(rules: &RulesParams) -> Option<(String, String)> {
     let s = &rules.live.as_ref()?.standing;
     match crate::take_back::last_edit(s)? {
         Edit::Rule { name, .. } => Some((name.clone(), crate::take_back::date_of(s.back?))),
@@ -57,7 +57,7 @@ fn set_last(rules: &RulesParams) -> Option<(String, String)> {
 }
 
 /// Take it back, under the row of the name the last edit by hand set.
-fn back_row(p: &mut ChildSpawnerCommands, f: &Handle<Font>, name: &str, undo: Option<&(String, String)>) {
+pub(crate) fn back_row(p: &mut ChildSpawnerCommands, f: &Handle<Font>, name: &str, undo: Option<&(String, String)>) {
     let Some((_, date)) = undo.filter(|u| u.0 == name) else { return };
     p.spawn(Node { flex_direction: FlexDirection::Row, align_items: AlignItems::Center, column_gap: Val::Px(8.0), flex_wrap: FlexWrap::Wrap, padding: UiRect::axes(Val::Px(6.0), Val::Px(2.0)), ..default() }).with_children(|row| {
         chip_button(row, f, crate::take_back::CARD_CHIP, false, HAND_INK, crate::take_back::TakeBackChip);

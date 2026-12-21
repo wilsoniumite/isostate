@@ -10,6 +10,8 @@ What changed for a player in each marked version, the newest first. The game sho
 
 **Saves from 0.9.0 stay in 0.9.0.** A save now holds how deep each square has been bored. A game saved by 0.9.0 no longer opens here; finish it in 0.9.0.
 
+**Fastest stops promising two years a second.** Each speed is now at most its pace, and the line under the date gives the pace reached. A hunger item says what moving goods added to what the hungry towns bought. The Chronicle gives a figure's highest year where it has fallen far below it. The button now knows it is a ceiling.
+
 ## 0.9.0
 
 **The old country is as full as England.** A half-settled game opens with close to a million people, England's crowding of 1751. A wage now buys about the grain it bought there. The new game's card lets you pick a thinner country; a fuller one plays slower after 1900. The new land is as empty as ever, which suits the younger sons.

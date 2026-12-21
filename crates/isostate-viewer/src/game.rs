@@ -590,6 +590,9 @@ fn step_note(live: Res<Live>, data: Res<Data>, tl: Res<Timeline>, real: Res<Time
         "looking back".to_string()
     } else if live.at_turn() {
         "the year's turn".to_string()
+    } else if live.standing.waiting.is_empty() {
+        // (nothing waits for the hand: the line names no month it would act in, 21 December 2026)
+        String::new()
     } else {
         // the month the simulation has reached, dated as an edit's answer is (sandbox.rs, `answers`)
         format!("the hand acts in {}", clock::month_year(clock::date(r.y0, clock::at(data.latest(), live.months.min(11)))))

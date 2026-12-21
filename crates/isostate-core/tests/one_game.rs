@@ -143,7 +143,7 @@ fn both_starts_use_the_same_world_and_a_save_plays_the_next_month_the_same() -> 
                 let rows = &told.groups.iter().find(|g| g.name == "Money and prices").unwrap().rows;
                 let no_news = month == 0 || landfall;
                 assert_eq!(rows.iter().any(|(k, v)| k == "grain prices by post" && v == "none received"), no_news);
-                assert_eq!(rows.iter().any(|(k, _)| k == "lowest before freight"), !no_news);
+                assert_eq!(rows.iter().any(|(k, _)| k == "the lowest, before carting"), !no_news);
             }
             let n = st.f_alive.len();
             assert!(n > st.F_count);

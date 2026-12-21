@@ -773,6 +773,11 @@ pub fn move_with_cells(st: &mut State, C: &Content, P: &Params) -> Vec<(usize, u
 /// where the move is a story by the chronicle's own measure: at least
 /// `chronicle::REDRAWN_SHARE` of the giver's people, and a thousandth of the
 /// region's (the floor the sailings' news has). One item for each pair of towns.
+/// Where in its year a district's change of market is dated: at the very end of December, after
+/// the last month's works (a berth finished in a month is dated at its middle, `sim::run_month`'s
+/// `ports::month`, so December's at 11.5 / 12).
+pub const DISTRICT_NEWS_AT: f64 = 11.9 / 12.0;
+
 pub fn district_news(st: &State, P: &Params, year: i64, changed: &[(usize, usize, f64, usize)], events: &mut Vec<Event>) {
     let island = pairwise_sum(&st.pop);
     for &(i, j, people, squares) in changed {
@@ -795,7 +800,10 @@ pub fn district_news(st: &State, P: &Params, year: i64, changed: &[(usize, usize
         };
         let place = if squares == 1 { "one square".to_string() } else { format!("{} squares", fmt_thousands_f0(squares as f64)) };
         let mut ev = Event::new(
-            year as f64 + 0.9,
+            // dated at the year's end, when the squares change market: after the quay, road or canal
+            // finished in the year that made the other market the cheaper, which is dated by its month
+            // (at 0.9, November, it listed before the December quay that caused it, 21 December 2026)
+            year as f64 + DISTRICT_NEWS_AT,
             // as much a story as a founding, which is the same act (its weight)
             "region",
             0.6,
