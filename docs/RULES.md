@@ -105,7 +105,7 @@ Grades: **true** = a cause that holds for any good, town or person, numbers from
 |---|---|---|---|
 | Market areas, land.rs, transport.rs | each farm trades at its cheapest market | true | |
 | First towns, landcells.rs:923-945 | fertile, watered sites | half | 6 towns, `SITES_APART` 17 cells |
-| New towns, peopling.rs:367-650 | a market where carting costs too much | half | one a year; 6 peaks 5 cells apart; 2 tries; `found_saving` 8% of wages; `found_cells` 40; `found_people` 3000; `found_spacing` 8; `donor_max` 0.2; `donor_rest` 8 years; site +0.3 river, +0.3 coast, −0.2 a step of terrain; `T_max` 48 towns ever |
+| New towns, peopling.rs:367-650 | a market where carting costs too much | half | one a year; 6 peaks 5 cells apart; 2 tries; `found_saving` 8% of wages; `found_cells` 40; `found_people` 3000; `found_spacing` 8; `donor_max` 0.2; `donor_rest` 8 years; site +0.3 river, +0.3 coast, −0.2 a step of terrain; `T_max` 48 towns ever; a district's change of market told in the news from a tenth of the giver's people and a thousandth of the region's (the chronicle's and the sailings' floors) |
 | Town ground, towns.rs | towns grow out from their centres | half | `d_new` 300, `d_old` 530 + `d_old_growth` 6 a year since the start (towns.rs:124); `tau` 30; `works_room` 0.5; `smooth` 0.5; decline after `DECLINE_YEARS` 15 below `empty` 0.6; `back_years` 60, `BACK_SPAN` 40 |
 | Townsfolk share, towns.rs:297 | industry lives in towns | made up | 0.04 + 0.8 × industry share, clamped 0.06-0.95 |
 | House rent before 1900, econ.rs:566 | rent falls from the centre | half | `urban_rent_rate` 0.12; rent ≤ half the budget |
