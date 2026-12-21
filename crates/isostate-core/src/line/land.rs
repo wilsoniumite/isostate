@@ -10,7 +10,8 @@
 //! is read here off the terms the land's month will hire on, before it hires:
 //!
 //! - what a run nets is its revenue at the prices expected, the one good's at
-//!   the price asked about, less its carriage and the goods it buys;
+//!   the price asked about, less the merchants' spread (they keep it of what
+//!   they pay the land), its carriage and the goods it buys;
 //! - a unit's hands move `labor_adjust_ex` of the way from what it had to what
 //!   it wants, as the month moves them: a price cannot empty the fields in a
 //!   month, nor fill them;
@@ -35,8 +36,8 @@ use super::*;
 
 /// One unit of the land (a use on a square) as the month will hire it.
 struct Unit {
-    /// what a run nets at the prices expected: its revenue less its carriage
-    /// to market and the goods it buys
+    /// what a run nets at the prices expected: its revenue less the merchants'
+    /// spread, its carriage to market and the goods it buys
     net: f64,
     /// what a hand's last load is worth for a unit of net: `(1 - alpha) A f`,
     /// and what was foreseen of the year's weather
@@ -86,8 +87,8 @@ impl Use {
 pub(super) struct Slope {
     units: Vec<Unit>,
     /// by town and good (`t * G + g`): the units that give the good there, and
-    /// what a unit of its price adds to a run's revenue (its yield, at the
-    /// merchants' take of it)
+    /// what a unit of its price adds to what a run nets (its yield, at the
+    /// merchants' take of it and less their spread)
     of: Vec<Vec<(u32, f64)>>,
     /// by town: its growing uses
     uses: Vec<Vec<Use>>,
@@ -128,6 +129,8 @@ impl Slope {
         let tau = crate::joint::land_tau(st, C, P, ex, sec);
         let weather = P.harvest.enabled && !st.harvest_mult.data.is_empty();
         let foreseen = P.harvest.foreseen.clamp(0.0, 1.0);
+        // what the land has of a sale: the merchants keep their spread of what they pay it
+        let kept_of_sale = 1.0 - P.merchant_spread;
         // by town and sector: the machines' lift, what a run's bought goods cost, a
         // run's revenue; and which of the town's uses it is
         let mut terms: Vec<Option<(f64, f64, f64)>> = vec![None; T * NS];
@@ -155,7 +158,7 @@ impl Slope {
             slope.uses[t][of_use as usize].had += was;
             let f = if s == st.forestry_sector { st.cover[c] } else { st.ex_field[u] };
             let (lam, w) = (st.ex_lam[u], st.wage[t]);
-            let net = revenue - tau.as_ref().map_or(st.ex_tau[u], |v| v[u]) - bill;
+            let net = kept_of_sale * revenue - tau.as_ref().map_or(st.ex_tau[u], |v| v[u]) - bill;
             if !(f > 0.0 && lam > 0.0 && w > 0.0 && net.is_finite() && mult > 0.0) {
                 continue;
             }
@@ -187,7 +190,7 @@ impl Slope {
                 // (a run's revenue is a sum over its goods, each at the merchants' take of it)
                 let more = crate::joint::revenue(st, outs, t, |k| if k == g { pe[(t, k)] + 1.0 } else { pe[(t, k)] }) - revenue;
                 let more = if more.is_finite() && more > 0.0 { more } else { y };
-                slope.of[t * G + g].push((i, more));
+                slope.of[t * G + g].push((i, kept_of_sale * more));
             }
         }
         // the town's wage as the month will seek it, and the hands its growing land

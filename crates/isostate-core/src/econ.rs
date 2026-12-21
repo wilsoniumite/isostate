@@ -752,9 +752,13 @@ pub fn month_ledger(st: &mut State, C: &Content, P: &Params) -> Ledger {
             bill_unit[(u, c)] = bill.units[c];
         }
         A[u] = C.sector_A[s] * mult;
-        // a run's revenue at the town's price, less its carriage to market (`ex_tau`);
-        // under joint, of what the merchants take
-        let npr = crate::joint::sector_revenue(st, C, s, t, &pe) - ex_tau[u] - in_unit;
+        // a run's revenue at the town's price less the merchant's spread, which the
+        // merchants keep of what they pay the land (below), less its carriage to market
+        // (`ex_tau`); under joint, of what the merchants take. (Until 21 December 2026
+        // the hands were hired at the whole price, so a sector whose land's share is
+        // under the spread paid its hands more than its make fetched and its rent was
+        // always below nothing: docs/designs/coal.md.)
+        let npr = (1.0 - P.merchant_spread) * crate::joint::sector_revenue(st, C, s, t, &pe) - ex_tau[u] - in_unit;
         Cc[u] = if npr > 0.0 && f[u] > 0.0 { (1.0 - alpha[u]) * A[u] * f[u] * npr } else { 0.0 };
     }
     // harvest: what can be seen of the year's weather when the hands are hired
