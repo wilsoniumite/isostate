@@ -48,6 +48,15 @@ fn knowing_how_to_haul_does_not_give_a_town_the_plant() -> Result<(), String> {
                 }
             }
         }
+        // (An order whether or not the plant could be had, until 21 December 2026: a good
+        // no maker can get its run and plant for has no price, docs/rules/prices.md, "No
+        // price without a maker". For a few hours the test then held that nobody orders
+        // a machine that has no price. That is not what the core does: the tasks choose
+        // by `st.price`, where a good with no price is held at its ceiling
+        // (`prices::hold_unpriced`), and with a burner counting each fuel by what its
+        // town got a hoist pays its user even at that. The order is never filled, which
+        // the lines below hold. Filed in docs/BACKLOG.md, "The turn": the tasks should
+        // read `State::priced`.)
         for m in 0..12 {
             sim::run_month(&mut s, m)?;
         }
@@ -58,7 +67,10 @@ fn knowing_how_to_haul_does_not_give_a_town_the_plant() -> Result<(), String> {
         let st = &s.st;
         let column = |name| c.tasks.plant_goods.iter().position(|&g| g == c.gi(name)).unwrap();
         let (crane, truck) = (column("machine_hoist"), column("machine_lorry"));
-        assert!(st.tasks.f_order.iter().any(|r| r[crane] > 0.0));
+        let hoist = c.gi("machine_hoist");
+        let priced = (0..st.T_max).any(|t| st.town_active[t] && isostate_core::prices::has_price(st, t, hoist));
+        assert!(priced || !supplied, "a hoist on the shelf has a price");
+        assert!(!supplied || st.tasks.f_order.iter().any(|r| r[crane] > 0.0) || st.tasks.f_plant.iter().any(|r| r[crane] > 0.0), "a hoist on the shelf is ordered or held");
         assert_eq!(st.tasks.f_plant.iter().any(|r| r[crane] > 0.0), supplied);
         assert_eq!(st.tasks.cart_plant.iter().any(|r| r[truck] > 0.0), supplied);
         assert_eq!(st.tasks.cart_held.iter().any(|r| r[HAUL] > 0.0), supplied);
@@ -75,7 +87,12 @@ fn both_starts_use_the_same_world_and_a_save_plays_the_next_month_the_same() -> 
         let mut game = Game::begin(Rules::Game, 7, 123, 1900, landfall, Switches::default())?;
         let p = &game.sim.params;
         let c = &game.sim.content;
-        assert_eq!((c.G, c.M), (251, 249));
+        // (fourteen goods and seventeen ways under the content's own count since 21 December
+        // 2026: the comfort pick names only what a household keeps, so the stage coach, the
+        // hand press, the penny post, the telegraph's instrument and the wireless, the motor
+        // bus and ship, the electric tram, the cinema and its film left the game, and with
+        // them what only they took: the diesel engine, silver, antimony and the caliche)
+        assert_eq!((c.G, c.M), (237, 236));
         let hay = c.gi("grass");
         let meadow = c.sector_name.iter().position(|s| s == "meadow").unwrap();
         assert!(c.grazed(meadow) && !c.sector_digs[meadow]);
@@ -100,7 +117,9 @@ fn both_starts_use_the_same_world_and_a_save_plays_the_next_month_the_same() -> 
         // The schedule applies only to hours that Matter leaves to be
         // divided. Keyed recipes already account for their machines.
         let craft: Vec<_> = c.method_name.iter().enumerate().filter(|(_, n)| n.starts_with("make_")).collect();
-        assert_eq!(craft.len(), 191);
+        // (thirteen recipes fewer since 21 December 2026: those that left with the comfort
+        // pick, above, the motor ship's among those kept as written)
+        assert_eq!(craft.len(), 178);
         let kept = include_str!("../../../data/matter/market_tasks.toml");
         let mut scheduled = 0;
         for (m, name) in craft {
@@ -112,7 +131,7 @@ fn both_starts_use_the_same_world_and_a_save_plays_the_next_month_the_same() -> 
                 assert!(kept.contains(&format!("# {name} kept as written")), "missing tasks for {name}");
             }
         }
-        assert_eq!(scheduled, 181);
+        assert_eq!(scheduled, 169);
         // The last unrecorded December and the first January must agree on
         // what was put away. Every food is eaten, lost or kept.
         // Even a very rich landlord cannot eat or brew an unlimited
