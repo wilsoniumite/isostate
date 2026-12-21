@@ -56,6 +56,7 @@
 //!                     standing works by the start of its name, pick:pit:KIND
 //!                     the first pit at work of stone, clay, iron or coal
 //!                     (pick:pit:coal:3 the third), and fly the camera to it
+//!                     (pick:town:@largest the town with the most people)
 //!     hover:X,Z       rest the pointer on this spot of the map, which lights
 //!                     what is under it (cursor.rs); hover:none gives it back
 //!                     to the mouse. print says what it rests on and what
@@ -983,6 +984,12 @@ fn print_state(world: &mut World, note: &str) {
         }
         // the island half's people by age (docs/rules/people.md), as its chart draws them
         if tab == ui::Tab::Markets && world.resource::<UiState>().markets == MarketsShow::Island {
+            // the wage card, the region's and its largest town's (wage_card.rs)
+            let r = &world.resource::<Data>().r;
+            println!("script:   {}", crate::wage_card::said(r, k, None));
+            if let Some(t) = crate::wage_card::largest(r, k) {
+                println!("script:   {}", crate::wage_card::said(r, k, Some(t)));
+            }
             if let Some(line) = crate::ages_chart::said(&world.resource::<Data>().r, k) {
                 println!("script:   {line}");
             }

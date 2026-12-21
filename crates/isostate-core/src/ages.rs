@@ -178,6 +178,8 @@ pub struct YearSums {
     pub raised_held: f64,
     /// The island's people after the year's step.
     pub after: f64,
+    /// Of the deaths, those of a dearth (`PeopleParams::dearth` times its depth).
+    pub dearth: f64,
 }
 
 /// One year of the reckoning, for the island.
@@ -189,6 +191,9 @@ pub struct AgesYear {
     pub groups: Vec<f64>,
     pub births_k: f64,
     pub deaths_k: f64,
+    /// Of the deaths a thousand people, those of a dearth (docs/rules/people.md;
+    /// docs/rules/relief.md reads it).
+    pub dearth_k: f64,
     /// Children a woman at the year's rates: births over the women of 15 to
     /// 44, times thirty.
     pub children: f64,
@@ -562,6 +567,7 @@ pub fn year(st: &mut State, C: &Content, P: &Params, y: &[f64], _year: i64) {
         let mut dead = c.deaths(&h);
         let x = P.people.dearth * crate::peopling::town_dearth(st, P, t) * n0;
         let more = c.more_deaths(&dead, x, ap.dearth, frail);
+        sums.dearth += more.iter().sum::<f64>();
         for (d, m) in dead.iter_mut().zip(&more) {
             *d += m;
         }
@@ -771,6 +777,7 @@ fn figures(st: &mut State, C: &Content, year: i64) {
         groups: n.to_vec(),
         births_k: k(sums.births),
         deaths_k: k(sum(&sums.deaths)),
+        dearth_k: k(sums.dearth),
         children: if sums.women > 0.0 { births::MOTHERS.len() as f64 * sums.births / sums.women } else { f64::NAN },
         // no deaths among nobody is no hazard: life is not read while any group holds nobody (docs/rules/people.md, "What must stay true")
         life: if sums.people.iter().all(|&p| p > 0.0) { life_at_birth(&h) } else { f64::NAN },
@@ -854,4 +861,4 @@ mod tests {
 crate::state_file::keep!(AgesState { rows, ybar, left, came, came_school, came_raised, rent_acc, acc_months, town_births, town_rent, town_y_raised, now, years });
 
 // kept in a saved game (state_file.rs)
-crate::state_file::keep!(YearSums { people, deaths, births, left, came, women, raised_women, raised_held, after });
+crate::state_file::keep!(YearSums { people, deaths, births, left, came, women, raised_women, raised_held, after, dearth });

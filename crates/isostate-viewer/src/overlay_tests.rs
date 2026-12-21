@@ -70,6 +70,7 @@ fn strip() -> Replay {
         // grain in both towns; coal only at Brill (the books' prices)
         holds: replay::Holds { made_towns: 2, price: vec![1.0, 0.0, 1.5, 0.8], ..Default::default() },
         traffic: Default::default(),
+        wages: Default::default(),
         goods: Default::default(),
     }
 }
