@@ -24,6 +24,8 @@ What changed for a player in each marked version, the newest first. The game sho
 
 **The clock names the January you chose.** Sent back to 1925, the date reads January 1925, not 1924. Begin again starts a game the way the last one began. A town that trades with nobody says none. The accountants have stopped writing minus nothing.
 
+**Metals come from more than one ore.** Lead, zinc and gold can be won from massive sulphide ore, which every planet has. Tin and platinum can be washed from placers, and aluminium made with sodium. A region without one ore may now have another. The lead miners of planet 7 have stopped waiting for a rock that was never coming.
+
 **Transport costs workers, not coins.** A cartload takes workers for a month, paid the town's wage, as it did by the turnpikes. Full countries no longer starve after 1900, when moving grain came to cost more than the grain. A region whose money stops growing now lives on. The carters have stopped asking to be paid in 1750's shillings.
 
 ## 0.8.0

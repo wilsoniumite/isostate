@@ -54,6 +54,8 @@ pub struct Choices {
     pub buyer: Vec<Buyer>,
     #[serde(default)]
     pub idea: Vec<Idea>,
+    #[serde(default)]
+    pub way: Vec<Way>,
     pub hand: crate::hand_way::Rule,
 }
 
@@ -195,6 +197,31 @@ pub struct Idea {
     #[serde(default)]
     pub uses: Vec<String>,
     /// what history says it waited on, written above it in the world
+    pub why: String,
+}
+
+/// Another way of making a good the export already writes (the ores-and-metals piece, 21 December 2026): matter's
+/// row `row` for the good, with the goods named in `fold` made by the rows named there in place of the cheapest.
+/// A metal history won from several ores is a works for each ore, so a region that holds any of them can make
+/// it. The way is written as the method `make_<good>_<name>`; the ores it takes are dug by mines of their own.
+#[derive(Clone, Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Way {
+    /// matter's key of the good it makes ("el:Pb")
+    pub good: String,
+    /// the method's name after the good's ("make_el_pb_" and this)
+    pub name: String,
+    /// the works' label
+    pub label: String,
+    /// matter's row that makes the good
+    pub row: String,
+    /// matter's key of a good on the way down, and the row of matter's that makes it in this works
+    #[serde(default)]
+    pub fold: BTreeMap<String, String>,
+    /// history's year of the way, from its source, where matter's rows allow it earlier: not found before it
+    #[serde(default)]
+    pub year: Option<i32>,
+    /// the source, opened and named, or the words "picked by hand": written above the method
     pub why: String,
 }
 
@@ -442,6 +469,18 @@ pub struct Good {
     /// matter has no plant bill for the works: its plant is so many months of its output (`no_bill_months`)
     pub no_bill: bool,
     pub extra_needs: Vec<String>,
+    /// another way of making the good (`[[way]]`): its method's name and label, and its source
+    pub way: Option<(String, String, String)>,
+}
+
+impl Good {
+    /// The name of the method that makes it by this card.
+    pub fn method(&self) -> String {
+        match &self.way {
+            Some((m, _, _)) => m.clone(),
+            None => method_name(&self.name),
+        }
+    }
 }
 
 /// Each of matter's goods' first decade and row: the first decade whose cost recursion makes it, by its best
@@ -530,6 +569,51 @@ pub fn export(root: &Path) -> Result<Export, String> {
             todo.push(i);
         }
     }
+    // ---- the other ways of making a good (choices.toml, [[way]]): each its row, its folds by name, and its year,
+    // the first decade whose know-how allows them all; and every ore on its way down, dug by a mine of its own
+    let mut ways: Vec<(&Way, usize, usize, BTreeMap<usize, usize>, i32)> = Vec::new();
+    for w in &ch.way {
+        let who = format!("data/choices.toml: [[way]] {} {}", w.good, w.name);
+        let g = mx.good(&w.good).ok_or_else(|| format!("{who}: no good {:?} in matter", w.good))?;
+        let r = mx.row(&w.row).ok_or_else(|| format!("{who}: no row {:?} in matter", w.row))?;
+        if mx.hm.rows[r].out_of(g) - mx.hm.rows[r].in_of(g) <= 0.0 {
+            return Err(format!("{who}: the row {:?} does not make it", w.row));
+        }
+        let mut fold = BTreeMap::new();
+        let mut year = mx.first_year(r).ok_or_else(|| format!("{who}: no decade allows the row {:?}", w.row))?;
+        for (k, row) in &w.fold {
+            let i = mx.good(k).ok_or_else(|| format!("{who}: no good {k:?} in matter"))?;
+            let fr = mx.row(row).ok_or_else(|| format!("{who}: no row {row:?} in matter"))?;
+            if mx.hm.rows[fr].out_of(i) - mx.hm.rows[fr].in_of(i) <= 0.0 {
+                return Err(format!("{who}: the row {row:?} does not make {k:?}"));
+            }
+            year = year.max(mx.first_year(fr).ok_or_else(|| format!("{who}: no decade allows the row {row:?}"))?);
+            fold.insert(i, fr);
+        }
+        year = year.max(w.year.unwrap_or(1750));
+        // the ores on its way down: the folds' rows where it names them, else each good's first row
+        let mut seen = BTreeSet::new();
+        let mut stack = vec![(r, 0usize)];
+        while let Some((x, depth)) = stack.pop() {
+            for &(i, _) in &mx.hm.rows[x].ins {
+                if !seen.insert(i) || base_map.of.contains_key(&i) || skipped(&mx, &ch, i) {
+                    continue;
+                }
+                if mx.key(i).starts_with("ore:") {
+                    if first.contains_key(&i) {
+                        market.insert(i);
+                    }
+                    continue;
+                }
+                let next = fold.get(&i).copied().or_else(|| first.get(&i).map(|&(fr, _)| fr));
+                if let Some(fr) = next.filter(|_| depth < ch.load.fold_depth) {
+                    stack.push((fr, depth + 1));
+                }
+            }
+        }
+        ways.push((w, g, r, fold, year));
+    }
+
     // ---- every ore dug from a deposit is a good of its own, dug by a mine on its deposit (goods.md, piece
     // 4): it leaves the pit, so it changes hands, and the works that smelts or burns it buys it there. Folded
     // into its buyer it would make that works dig, and a shipyard that folded magnesite would stand on it.
@@ -596,7 +680,7 @@ pub fn export(root: &Path) -> Result<Export, String> {
             }
         }
         for &g in &market {
-            cards.insert(g, card(&mx, &ch, &map, &unit_kg, tools_h, &cache, &market, g, row_of(&lands, g).ok_or_else(|| format!("{}: no row", mx.key(g)))?, need.get(&g), lands.get(&g))?);
+            cards.insert(g, card(&mx, &ch, &map, &unit_kg, tools_h, &cache, &market, g, row_of(&lands, g).ok_or_else(|| format!("{}: no row", mx.key(g)))?, need.get(&g), lands.get(&g), &BTreeMap::new())?);
         }
         // (what lies below the soil's nutrients, a crop's spread of nitrate, phosphate rock or potash, is folded
         // however many buy it: it prices what the soil gives, `Folder::soil`)
@@ -615,6 +699,31 @@ pub fn export(root: &Path) -> Result<Export, String> {
         }
         for g in one {
             market.remove(&g);
+        }
+    }
+
+    // ---- the other ways' cards: folded as a card is, but through the rows each names, which no market may stand in
+    // for (a good it folds by name is made in the works, even where the world buys it elsewhere)
+    let mut way_cards: Vec<Good> = Vec::new();
+    {
+        let map = world_map(&mx, &base_map, &market, &loads)?;
+        let mut unit_kg: BTreeMap<String, f64> = base.game.goods.iter().filter_map(|x| x.unit_t.map(|t| (x.name.clone(), t * 1000.0))).collect();
+        for &g in &market {
+            if let (_, Some(kg)) = loads[&g] {
+                unit_kg.insert(game_name(&mx, g), kg);
+            }
+        }
+        for (w, g, r, fold, year) in &ways {
+            let main = cards.get(g).ok_or_else(|| format!("data/choices.toml: [[way]] {} {}: the export writes no good {}", w.good, w.name, w.good))?;
+            let own = compile::Map { of: map.of.iter().filter(|(i, _)| !fold.contains_key(i)).map(|(i, v)| (*i, v.clone())).collect(), fuel: map.fuel.clone() };
+            let mut c = card(&mx, &ch, &own, &unit_kg, tools_h, &cache, &market, *g, (*r, *year), None, None, fold)?;
+            let method = format!("{}_{}", method_name(&main.name), w.name);
+            if cards.values().any(|o| o.method() == method) || way_cards.iter().any(|o| o.method() == method) {
+                return Err(format!("data/choices.toml: [[way]] {}: the method {method} is written twice", w.name));
+            }
+            c.label = main.label.clone();
+            c.way = Some((method, w.label.clone(), w.why.clone()));
+            way_cards.push(c);
         }
     }
 
@@ -671,8 +780,19 @@ pub fn export(root: &Path) -> Result<Export, String> {
         }
     }
 
+    // ---- another way waits as its good's first card waits for its first buyer: a metal smelted from a second ore
+    // is not made for sale before the first is
+    for c in &mut way_cards {
+        let main = &cards[&c.g];
+        if !main.extra_needs.is_empty() {
+            c.known = false;
+            c.year = c.year.max(main.year);
+            c.extra_needs = main.extra_needs.clone();
+        }
+    }
+
     // ---- a mine whose ore nobody known in 1750 buys begins with its first buyer, as a works does above
-    let known: BTreeMap<String, (bool, i32)> = cards.values().filter(|c| c.land.is_none()).map(|c| (method_name(&c.name), (c.known, c.year))).collect();
+    let known: BTreeMap<String, (bool, i32)> = cards.values().chain(way_cards.iter()).filter(|c| c.land.is_none()).map(|c| (c.method(), (c.known, c.year))).collect();
     let mut begins: Vec<(usize, String)> = Vec::new();
     for c in cards.values().filter(|c| c.land.as_ref().is_some_and(|l| l.mine)) {
         let buys = |m: &GMethod| m.inputs.contains_key(&c.name) || m.capital.contains_key(&c.name);
@@ -681,11 +801,11 @@ pub fn export(root: &Path) -> Result<Export, String> {
         }
         let mut first: Option<(i32, String)> = None;
         let mut any_known = false;
-        for o in cards.values().filter(|o| o.g != c.g && o.land.is_none() && (o.inputs.contains_key(&c.name) || o.capital.contains_key(&c.name))) {
-            let (k, y) = known[&method_name(&o.name)];
+        for o in cards.values().chain(way_cards.iter()).filter(|o| o.g != c.g && o.land.is_none() && (o.inputs.contains_key(&c.name) || o.capital.contains_key(&c.name))) {
+            let (k, y) = known[&o.method()];
             any_known |= k;
-            if first.as_ref().is_none_or(|f| (y, method_name(&o.name)) < *f) {
-                first = Some((y, method_name(&o.name)));
+            if first.as_ref().is_none_or(|f| (y, o.method()) < *f) {
+                first = Some((y, o.method()));
             }
         }
         if let (false, Some((_, by))) = (any_known, first) {
@@ -710,6 +830,12 @@ pub fn export(root: &Path) -> Result<Export, String> {
         }
         world.methods.push(GMethod {
             name: method_name(&c.name), output: c.name.clone(), inputs: c.inputs.clone(), fixed_inputs: true, heat: c.heat, labor: c.labor,
+            capital: c.capital.clone(), min_capacity: 0.0, k0: c.k0, known: c.known, a0: 1.0, target: Some(c.year as i64),
+        });
+    }
+    for c in &way_cards {
+        world.methods.push(GMethod {
+            name: c.method(), output: c.name.clone(), inputs: c.inputs.clone(), fixed_inputs: true, heat: c.heat, labor: c.labor,
             capital: c.capital.clone(), min_capacity: 0.0, k0: c.k0, known: c.known, a0: 1.0, target: Some(c.year as i64),
         });
     }
@@ -746,7 +872,7 @@ pub fn export(root: &Path) -> Result<Export, String> {
         world.sectors.push(GSector { name: l.sector.clone(), good: c.name.clone(), alpha, a });
     }
     let (prices, by) = compile::recursion(&world, &fixed, rule);
-    for c in cards.values_mut() {
+    for c in cards.values_mut().chain(way_cards.iter_mut()) {
         c.price = prices[&c.name];
         // the usual size where no source names the least works: as many loads as are worth `usual_value` hours at the
         // game's own price (until 18 December 2026 at matter's first decade's, which for a floor of a house was a
@@ -758,7 +884,7 @@ pub fn export(root: &Path) -> Result<Export, String> {
     }
 
     // ---- the refusals
-    let refusals = refuse(&mx, &ch, &world, &cards, (&prices, &by), rule, &need, &bought_outside, &base);
+    let refusals = refuse(&mx, &ch, &world, &cards, &way_cards, (&prices, &by), rule, &need, &bought_outside, &base);
     if !refusals.is_empty() {
         return Err(format!("the export refuses {} things:\n  {}", refusals.len(), refusals.join("\n  ")));
     }
@@ -767,7 +893,7 @@ pub fn export(root: &Path) -> Result<Export, String> {
     notes.push(format!("ores, broken ores and concentrates left as goods (each has two buyers or more): {}{}", steps.len(), if steps.is_empty() { String::new() } else { format!(": {}", steps.join(", ")) }));
 
     // ---- the files
-    let mut files = write(&mx, &ch, &base, &cards, &prices, &by, &sectors, &need)?;
+    let mut files = write(&mx, &ch, &base, &cards, &way_cards, &prices, &by, &sectors, &need)?;
 
     // ---- the hand's way of every good a works makes (docs/designs/supply.md, piece 2)
     let map = world_map(&mx, &base_map, &market, &loads)?;
@@ -837,7 +963,7 @@ fn map_load(map: &Map, unit_kg: &BTreeMap<String, f64>, g: usize, mx: &Matter) -
 /// The card of one good: matter's row folded to the world's goods, for one load.
 #[allow(clippy::too_many_arguments)]
 fn card(mx: &Matter, ch: &Choices, map: &Map, unit_kg: &BTreeMap<String, f64>, tools_h: f64, cache: &std::cell::RefCell<BTreeMap<i32, crate::solve::Prices>>, market: &BTreeSet<usize>, g: usize, (r, year): (usize, i32),
-    need: Option<&String>, land: Option<&LandGood>) -> Result<Good, String> {
+    need: Option<&String>, land: Option<&LandGood>, fold: &BTreeMap<usize, usize>) -> Result<Good, String> {
     let row = &mx.hm.rows[r];
     let q = row.out_of(g) - row.in_of(g);
     let (per, kg) = map_load(map, unit_kg, g, mx);
@@ -849,7 +975,7 @@ fn card(mx: &Matter, ch: &Choices, map: &Map, unit_kg: &BTreeMap<String, f64>, t
         let rows = &mx.hm.rows;
         soil.extend((0..mx.hm.goods.len()).filter(|&o| o != g && mx.key(o).starts_with("ore:") && rows.iter().any(|r| r.main == o && r.sites.iter().any(|(s, _)| deposit_of(&mx.hm.sites[*s].name).is_some_and(|t| t.ground == l.field)))));
     }
-    let f = Folder { mx, map, fold: BTreeMap::new(), count: BTreeMap::new(), depth: ch.load.fold_depth, year, best: cache, fold_inv: true, soil };
+    let f = Folder { mx, map, fold: fold.clone(), count: BTreeMap::new(), depth: ch.load.fold_depth, year, best: cache, fold_inv: true, soil };
     let mut acc = Acc::default();
     acc.add_row(mx, r, s);
     let mut inputs: BTreeMap<String, f64> = BTreeMap::new();
@@ -918,7 +1044,7 @@ fn card(mx: &Matter, ch: &Choices, map: &Map, unit_kg: &BTreeMap<String, f64>, t
     let label = ch.label.get(&name).cloned().unwrap_or_else(|| display(mx, g));
     Ok(Good {
         g, key: mx.key(g), name, label, year, row: r, per, kg, need: need.cloned(), land: land.cloned(), acc, labor, inputs, heat, capital, bill, k0, share, others,
-        ground, kg_in, kg_out, kg_ground, price: f64::NAN, known: year <= 1750, no_bill, extra_needs: Vec::new(),
+        ground, kg_in, kg_out, kg_ground, price: f64::NAN, known: year <= 1750, no_bill, extra_needs: Vec::new(), way: None,
     })
 }
 
@@ -1083,7 +1209,7 @@ fn display(mx: &Matter, g: usize) -> String {
 // ------------------------------------------------------------------------------------------------ refusals
 
 #[allow(clippy::too_many_arguments)]
-fn refuse(mx: &Matter, ch: &Choices, world: &Game, cards: &BTreeMap<usize, Good>, (prices, by): (&BTreeMap<String, f64>, &BTreeMap<String, String>), rule: Rule, need: &BTreeMap<usize, String>,
+fn refuse(mx: &Matter, ch: &Choices, world: &Game, cards: &BTreeMap<usize, Good>, ways: &[Good], (prices, by): (&BTreeMap<String, f64>, &BTreeMap<String, String>), rule: Rule, need: &BTreeMap<usize, String>,
     outside: &BTreeSet<usize>, base: &BaseWorld) -> Vec<String> {
     let mut out = Vec::new();
     let names: BTreeSet<&String> = world.goods.iter().map(|g| &g.name).collect();
@@ -1141,6 +1267,38 @@ fn refuse(mx: &Matter, ch: &Choices, world: &Game, cards: &BTreeMap<usize, Good>
         }
         let _ = mx;
     }
+    // the other ways: their recipes whole, their mass held, their ground named; known in 1750, a dearer way beside the
+    // first opens no works then, so only a return above the band is refused
+    for c in ways {
+        let who = format!("{} ({}, the way {})", c.label, c.name, c.method());
+        for k in c.inputs.keys().chain(c.capital.keys()) {
+            if !names.contains(k) {
+                out.push(format!("{who}: takes {k}, which is no good of the world"));
+            }
+        }
+        if c.kg.is_some() && mx.kg(c.g) > 0.0 && c.kg_out > (c.kg_in + c.kg_ground) * (1.0 + ch.refuse.mass_slack) {
+            out.push(format!("{who}: makes mass: {:.2} kg out of {:.2} kg in and {:.2} kg dug", c.kg_out, c.kg_in, c.kg_ground));
+        }
+        let lost: Vec<&String> = c.acc.dropped.keys().filter(|k| !k.contains("a loop")).collect();
+        if !lost.is_empty() {
+            out.push(format!("{who}: its recipe loses {}", lost.iter().map(|s| s.as_str()).collect::<Vec<_>>().join("; ")));
+        }
+        if c.inputs.is_empty() && c.ground.is_empty() {
+            out.push(format!("{who}: a raw good with no ground under it"));
+        }
+        for f in c.ground.keys().filter(|f| f.starts_with('?')) {
+            out.push(format!("{who}: digs {}, which data/choices.toml gives no field", &f[1..]));
+        }
+        if c.known {
+            let m = world.methods.iter().find(|m| m.name == c.method()).unwrap();
+            let (ret, plant) = opening_return(m, prices, rule, world);
+            if plant <= 0.0 {
+                out.push(format!("{who}: no plant at all ({})", c.bill));
+            } else if ret > ch.refuse.most_return {
+                out.push(format!("{who}: returns {:.0} per cent a year on {:.4} of plant in 1750", 100.0 * ret, plant));
+            }
+        }
+    }
     // the compile's own cards, known in 1750, under the same band; a loss is refused only for the method that
     // prices its good, since a dearer method known beside it opens no works in 1750 and has no return then (the
     // finery beside the bloomery)
@@ -1169,7 +1327,7 @@ fn opening_return(m: &GMethod, p: &BTreeMap<String, f64>, rule: Rule, world: &Ga
 // ------------------------------------------------------------------------------------------------ writing
 
 #[allow(clippy::too_many_arguments)]
-fn write(mx: &Matter, ch: &Choices, base: &BaseWorld, cards: &BTreeMap<usize, Good>, prices: &BTreeMap<String, f64>, by: &BTreeMap<String, String>,
+fn write(mx: &Matter, ch: &Choices, base: &BaseWorld, cards: &BTreeMap<usize, Good>, ways: &[Good], prices: &BTreeMap<String, f64>, by: &BTreeMap<String, String>,
     sectors: &[(LandGood, String, f64, f64, f64, f64, Result<f64, f64>)], need: &BTreeMap<usize, String>) -> Result<Vec<(String, String)>, String> {
     let names: BTreeMap<usize, &Good> = cards.iter().map(|(&g, c)| (g, c)).collect();
     let fmt = |x: f64| format!("{}", sig(x, 9));
@@ -1263,7 +1421,13 @@ fn write(mx: &Matter, ch: &Choices, base: &BaseWorld, cards: &BTreeMap<usize, Go
             let _ = writeln!(ct, "digs = true\nmine = true");
         }
     }
-    for c in cards.values().filter(|c| c.land.is_none()) {
+    for c in cards.values().chain(ways.iter()).filter(|c| c.land.is_none()) {
+        if let Some((_, _, why)) = &c.way {
+            ct.push('\n');
+            for line in why.trim().lines() {
+                let _ = writeln!(ct, "# {}", line.trim());
+            }
+        }
         let folds: Vec<String> = c.acc.folds.iter().map(|(g, (r, q))| format!("{g} {q:.4} by {r:?}")).collect();
         let _ = writeln!(ct, "\n# {}: matter's {:?} (from {}), {} of its units a load; {:.4} hours a load{}", c.key, mx.hm.rows[c.row].name, c.year, fmt(c.per), c.acc.labour_h(),
             if c.share < 1.0 { format!("; {:.1} per cent of the row's cost, beside {}", 100.0 * c.share, c.others.join(", ")) } else { String::new() });
@@ -1278,7 +1442,7 @@ fn write(mx: &Matter, ch: &Choices, base: &BaseWorld, cards: &BTreeMap<usize, Go
         }
         let _ = writeln!(ct, "# plant: {}", c.bill);
         let _ = writeln!(ct, "[[method]]\nname = {:?}\nlabel = {:?}\noutput = {:?}\ninputs = {}\nheat = {}\nlabor = {}\ncapital = {}\nK0 = {}\nA0 = 1.0\nknown = {}\ngroup = {:?}",
-            method_name(&c.name), format!("{} works", c.label), c.name, table(&c.inputs), fmt(c.heat), fmt(c.labor.max(1e-5)), table(&c.capital), fmt(c.k0), c.known, method_group(c));
+            c.method(), c.way.as_ref().map_or_else(|| format!("{} works", c.label), |w| w.1.clone()), c.name, table(&c.inputs), fmt(c.heat), fmt(c.labor.max(1e-5)), table(&c.capital), fmt(c.k0), c.known, method_group(c));
         if !c.inputs.is_empty() {
             let _ = writeln!(ct, "fixed_inputs = true");
         }
@@ -1288,7 +1452,7 @@ fn write(mx: &Matter, ch: &Choices, base: &BaseWorld, cards: &BTreeMap<usize, Go
             // was made long before the telegraph, and is made for sale once the telegraph buys it, so it
             // is found with the telegraph and cannot also be what the telegraph waits for. Until 19
             // December 2026 it was both: nine such rings, and 71 ideas in or behind them never found.
-            let me = method_name(&c.name);
+            let me = c.method();
             let mut parents: BTreeSet<String> = c.inputs.keys().filter_map(|k| names.values().find(|o| &o.name == k))
                 .filter(|o| !o.known && o.land.is_none() && (o.year, o.g) < (c.year, c.g) && !o.extra_needs.contains(&me)).map(|o| method_name(&o.name)).collect();
             let n = parents.len();
@@ -1306,7 +1470,7 @@ fn write(mx: &Matter, ch: &Choices, base: &BaseWorld, cards: &BTreeMap<usize, Go
     // the tree's ideas on their causes: their parents and the goods of their practice, and no count of goods (the
     // tree's, in the thirty goods' units, is replaced whole); each parent must be an idea of the game not known in
     // 1750, or the core would leave the idea out, or let it wait on nothing
-    let works: BTreeMap<String, bool> = base.game.methods.iter().map(|m| (m.name.clone(), m.known)).chain(cards.values().filter(|c| c.land.is_none()).map(|c| (method_name(&c.name), c.known))).collect();
+    let works: BTreeMap<String, bool> = base.game.methods.iter().map(|m| (m.name.clone(), m.known)).chain(cards.values().chain(ways.iter()).filter(|c| c.land.is_none()).map(|c| (c.method(), c.known))).collect();
     let goods: BTreeSet<&str> = base.game.goods.iter().map(|g| g.name.as_str()).chain(cards.values().map(|c| c.name.as_str())).collect();
     if !ch.idea.is_empty() {
         let _ = writeln!(ct, "\n# The tree's ideas (data/content.toml), found as the world's own ideas are: not before history's year ([history],");
@@ -1357,7 +1521,7 @@ fn write(mx: &Matter, ch: &Choices, base: &BaseWorld, cards: &BTreeMap<usize, Go
     // history's year of every idea of the game not known in 1750 (docs/designs/schedule.md): no idea is found
     // before it. From data/abroad_history.toml where it has the idea, else matter's row's first decade (or its
     // first buyer's year, for a works that waits on one), else the year the tree's entry aims at
-    let row_year: BTreeMap<String, i64> = cards.values().filter(|c| c.land.is_none() && !c.known).map(|c| (method_name(&c.name), c.year as i64)).collect();
+    let row_year: BTreeMap<String, i64> = cards.values().chain(ways.iter()).filter(|c| c.land.is_none() && !c.known).map(|c| (c.method(), c.year as i64)).collect();
     let target: BTreeMap<String, i64> = base.game.methods.iter().filter_map(|m| m.target.map(|y| (m.name.clone(), y))).chain(base.tech_targets.iter().map(|(n, y)| (n.clone(), *y))).collect();
     let ideas: BTreeSet<String> = works.iter().filter(|(_, k)| !**k).map(|(n, _)| n.clone()).chain(base.techs.iter().filter(|n| !base.techs_known.contains(*n)).cloned()).collect();
     let _ = writeln!(ct, "\n# History's year of each idea not known in 1750, before which no region finds it (docs/designs/schedule.md):");
@@ -1405,12 +1569,12 @@ fn write(mx: &Matter, ch: &Choices, base: &BaseWorld, cards: &BTreeMap<usize, Go
     }
     // ---- market_tasks.toml: each export method's hours by class
     let mut mt = String::from("# Written by the export (cargo run -p isostate-matter -- compile) from matter's hours by class at 1750.\n# Shares in order of haul, tend, clerk, judge and presence.\n\n");
-    for c in cards.values() {
+    for c in cards.values().chain(ways.iter()) {
         if let Some(l) = &c.land {
             let _ = writeln!(mt, "# {} grown on land (sector {})", c.name, l.sector);
             continue;
         }
-        let m = method_name(&c.name);
+        let m = c.method();
         let hours = &mx.split[c.row];
         let keyed = hours.kind.map(|k| !crate::labour::through_rule(&crate::kinds::all()[k]));
         match keyed {
