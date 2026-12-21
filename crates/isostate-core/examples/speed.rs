@@ -1164,6 +1164,59 @@ fn main() {
                 println!("    {:<40} {n:>6} records in {in_towns:>2} towns ({:.0} shops), capacity {:.0}, hands {:.1}, {} without hands; least size {:.1} hands{}", C.method_name[m], v.1, v.2, v.3, v.4, isostate_core::works::least_hands(C, m), if isostate_core::works::counted(C, P, m) { ", counted" } else { "" });
             }
         }
+        Some("years") => {
+            // speed years --seed S --start START --end YEAR: a history played as the report
+            // plays it (`report::play`), a line a year when it is done: the clock's seconds
+            // and the processor's on its own thread, the people, the share in towns, the
+            // shops of works, the months somebody somewhere went hungry, the hands on the
+            // land and the months of grain a month's wage buys; then the decades: the
+            // middle year's seconds, and the hungry months added up
+            let seed: u64 = arg("--seed").map_or(1, |s| s.parse().expect("a seed"));
+            let start = arg("--start").unwrap_or_else(|| "half".into());
+            let end: i64 = arg("--end").map_or(1900, |s| s.parse().expect("a year"));
+            let h = isostate_core::report::play(seed, &start, Some(end));
+            for y in &h.years {
+                println!(
+                    "{} clock {:.2} cpu {:.2} people {:.0} towns {:.1}% shops {:.0} hungry {:.0} land {:.1}% wage/grain {:.2} goods {:.0} living {:.2}",
+                    y.year,
+                    y.clock_seconds.unwrap_or(f64::NAN),
+                    y.cpu_seconds.unwrap_or(f64::NAN),
+                    y.v[0],
+                    100.0 * y.v[1],
+                    y.v[6],
+                    y.v[7],
+                    100.0 * y.v[17],
+                    y.v[12],
+                    y.v[5],
+                    y.v[11]
+                );
+            }
+            match &h.stopped {
+                Some(e) => println!("STOPPED: {e}"),
+                None => println!("the money check held every month"),
+            }
+            let middle = |mut v: Vec<f64>| -> f64 {
+                v.retain(|x| x.is_finite());
+                v.sort_by(|a, b| a.total_cmp(b));
+                v.get(v.len() / 2).copied().unwrap_or(f64::NAN)
+            };
+            let first = h.years.first().map_or(1750, |y| y.year);
+            let mut lo = first - first.rem_euclid(10);
+            while h.years.iter().any(|y| y.year >= lo) {
+                let ys: Vec<&isostate_core::report::Year> = h.years.iter().filter(|y| y.year >= lo && y.year < lo + 10).collect();
+                if !ys.is_empty() {
+                    println!(
+                        "decade {lo}: processor {:.2} s a year at the middle, most {:.2}; clock {:.2}, most {:.2}; hungry months {:.0}",
+                        middle(ys.iter().map(|y| y.cpu_seconds.unwrap_or(f64::NAN)).collect()),
+                        ys.iter().filter_map(|y| y.cpu_seconds).fold(0.0, f64::max),
+                        middle(ys.iter().map(|y| y.clock_seconds.unwrap_or(f64::NAN)).collect()),
+                        ys.iter().filter_map(|y| y.clock_seconds).fold(0.0, f64::max),
+                        ys.iter().map(|y| y.v[7]).sum::<f64>()
+                    );
+                }
+                lo += 10;
+            }
+        }
         Some("shape") => {
             // speed shape: the fingerprint of what a game is kept as, beside the one
             // `state_file::SHAPE` holds: after a merge that changes what a save keeps,
