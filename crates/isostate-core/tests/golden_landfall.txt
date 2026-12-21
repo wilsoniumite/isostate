@@ -11,10 +11,9 @@
 # them again on the merged tree with
 #   ISOSTATE_GOLDEN_WRITE="what moved them and why" cargo test -p isostate-core --test golden_game -- --nocapture
 # which writes the reason as the one line below (git keeps the earlier ones).
-# Taken: the-purse: three new series of the state's (the rate on rent, poor
-# relief over income, coverage) and coverage among the books' own; the news,
-# and so the history, unmoved
-1750-1775 economy  0x0b5aac7fd0838412
-1750-1775 books    0x350e33341ca3e91e
-1750-1775 news     0x3c7f07065ca0c493
-1750-1775 run.bin  0x96ea69dc3c2c711f
+# Taken: the old works' sums counted at the warm-up's prices (run.bin) and a
+# headline for every discovery (news), ui-truth, merged with main's laws
+1750-1775 economy  0xcd41e33cee269d8b
+1750-1775 books    0x47801b31e207e302
+1750-1775 news     0xbe487481654b1aa0
+1750-1775 run.bin  0x03d25fa9eacfca14

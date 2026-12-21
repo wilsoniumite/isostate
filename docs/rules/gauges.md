@@ -113,7 +113,7 @@ In 1750 a respectable living for everybody costs about all the region's income
 figure is near the game's 1750. By 1850 the basket is a sixth of income, the
 share the paper's line is in 2025, and coverage is 0.4 to 0.6, above the
 paper's 0.30 because the game's rent is a tenth of income where the paper's is
-3 to 7%. By 1900 the basket of 1750 is 7% of income, and coverage passes one. Planet 7 goes on rising, to 2.4 by 1974. Planet 1 turns down after 1930: its rent falls from 7% of income to 3% and its people from 4.7 million to 3.6 million by 1974, through dearths every few years, and its coverage of 0.06 to 0.15 from 1950 lies near the paper's for the 1950s for a reason the paper's does not share.
+3 to 7%. By 1900 the basket of 1750 is 7% of income, and coverage passes one. That the game passes one by 1900, where the United States stands at 0.30 in 2025, is the game's people growing rich too early ([opening.md](../designs/opening.md)), not a fault of the gauge: read it as a ruler. Planet 7 goes on rising, to 2.4 by 1974. Planet 1 turns down after 1930: its rent falls from 7% of income to 3% and its people from 4.7 million to 3.6 million by 1974, through dearths every few years, and its coverage of 0.06 to 0.15 from 1950 lies near the paper's for the 1950s for a reason the paper's does not share.
 After that it says how cheap 1750's living became; to read the paper's question
 in the game's later years, the basket would have to be one of the day, which the
 game does not draw (the backlog's item on coverage).
