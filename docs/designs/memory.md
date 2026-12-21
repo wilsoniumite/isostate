@@ -13,7 +13,7 @@ Measured on 21 December 2026, on main at d27d1e04, by the piece `memory`. The de
 | 1900 | 3.78 | 7.19 | 8.90 | 4.43 |
 | 1920 | 3.96 | 7.73 | 9.27 | 4.78 |
 
-**The game does not grow half a gigabyte a year.** Played from 1750 its own use grows 6 to 10 MB a year, and its private bytes 12 to 25. It *stands* high from the first frame, and it *spikes* about 2 GB above where it stands. The +2.1 GB in four years measured on `smooth` was after a game was opened from a save of 1900: the run's years, the scenery and the copies of the game filling in after opening, not a year's growth.
+**The game does not grow half a gigabyte a year.** Played from 1750 its own use grows 6 to 10 MB a year, and its private bytes 12 to 25. It *stands* high from the first frame, and it *spikes* about 2 GB above where it stands. The +2.1 GB in four years measured on `smooth` came after a game was opened from a save of 1900. Opened from a save, a game gains 0.9 GB of its own in its first ten years, which is not a year's growth. The books' history (`accounts::Hist`) is read back with room only for the years it holds, and its next year asks for room to 2050, about 0.57 GB, as a game begun in 1750 does at its start. The run's holds are laid out for 301 years again at the first year that comes (0.19 GB). Most of that room is not written before its year: the system counts it as taken, but it is not in the working set.
 
 The Thin country (`--island density=9.08`) stands where the full one does: 2.73 GB own use and 5.06 GB private at its start, 2.99 and 5.90 in 1800, 3.10 and 6.08 in 1825. What is held is nearly all laid out by the region and the years, not by the people.
 
@@ -48,6 +48,19 @@ The Thin country (`--island density=9.08`) stands where the full one does: 2.73 
 1. **A save is copied only when the keeper is free.** A save asked for while another is written is owed, and the game's thread copies the game for it once the keeper is done. One copy at the most, not two.
 2. **A save is made by the clock, not by the year** ([saves](saves.md), "How often"): at a year's end once two minutes of the clock have passed since the last, and at once when the clock is stopped after play, on an edit, and on leaving.
 3. **The months' figures keep ten years.**
+
+A save of 1900 opened and played to 1950 at the fastest pace:
+
+| | main | the saves mended | and the months |
+|---|---|---|---|
+| processor seconds over the fifty years | 2088 | 1398 | 1293 |
+| peak private | 11.18 GB | 10.83 | 9.91 |
+| mean private | 8.76 GB | 8.34 | 8.09 |
+| own use in 1950 | 4.44 GB | 4.41 | 4.05 |
+| own use a year, 1910 to 1950 | 15.9 MB | 16.7 | 7.6 |
+| the newest save at the oldest | 104 s | 176 | 176 |
+
+The newest save is older at the worst because a year of 1940 and its save are longer than the early years'.
 
 Before and after, the new default game from 1750 to 1790 at the fastest pace: peak private 7.53 GB before and 6.16 GB after; 449 processor seconds before and 297 after, for the same forty years; the newest save at most 108 s old before and 144 s after. The bound is the stretch, plus one year played, plus one save.
 
