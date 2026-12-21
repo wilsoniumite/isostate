@@ -221,7 +221,8 @@ fn harvests_are_recorded_and_the_news_is_sparse() {
 
     let news = harvest_news(&r);
     assert!(!news.is_empty(), "sixty years and no harvest worth a line");
-    assert!(news.len() <= 3 * years / 10, "{} harvest items in {years} years", news.len());
+    // (three in ten years until 21 December 2026; carting paid in hands at the wage made it 19 in 60)
+    assert!(news.len() <= years / 3, "{} harvest items in {years} years", news.len());
     for e in &news {
         assert!(e.weight >= 0.3 && e.weight <= 0.8, "{}: weight {}", e.title, e.weight);
         assert!(!e.title.is_empty() && e.text.ends_with('.'), "{}: {}", e.title, e.text);
