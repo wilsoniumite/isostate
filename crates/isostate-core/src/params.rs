@@ -160,10 +160,17 @@ pub struct Params {
     /// The part of the land's rent paid out by head through the common fund,
     /// 0 to 1; the rest goes to the town's owners (docs/rules/laws.md). Under
     /// `rent_regime` commons it is all of it, whatever this says
-    /// (`Params::rent_part`). Left out of the written rules while it is
-    /// nothing, so a game written before it reads the same.
-    #[serde(skip_serializing_if = "is_nothing")]
+    /// (`Params::rent_part`). Below nothing, Automatic: none under the book,
+    /// the voice's under laws by voice (`rent_voice`, docs/rules/voice.md).
+    /// Left out of the written rules while it is Automatic, so a game written
+    /// before it (when nothing was left out) reads the same.
+    #[serde(skip_serializing_if = "is_automatic")]
     pub rent_by_head: f64,
+    /// The part of the rent the voice has carried while `rent_by_head` is
+    /// Automatic and laws come by voice: set on 1 January by `voice::mirror`,
+    /// never by an edit. Left out of the written rules while it is nothing.
+    #[serde(skip_serializing_if = "is_nothing")]
+    pub rent_voice: f64,
     pub firm_div_rate: f64,
     pub firm_buffer_months: f64,
     pub merchant_spread: f64,
@@ -581,6 +588,11 @@ fn is_nothing(v: &f64) -> bool {
     *v == 0.0
 }
 
+/// A law left to Automatic (below nothing), as it stands by default.
+pub(crate) fn is_automatic(v: &f64) -> bool {
+    *v == -1.0
+}
+
 fn is_default_years_purchase(v: &f64) -> bool {
     *v == YEARS_PURCHASE
 }
@@ -686,7 +698,8 @@ pub fn default_params() -> Params {
         tools_scale: 0.01,
         // money and ownership
         rent_regime: RentRegime::Landlords, // or Commons: land rent paid out as an equal dividend
-        rent_by_head: 0.0,
+        rent_by_head: -1.0,
+        rent_voice: 0.0,
         firm_div_rate: 0.4,
         firm_buffer_months: 4.0,
         merchant_spread: 0.06,
@@ -1068,6 +1081,7 @@ impl Params {
     pub fn rent_part(&self) -> f64 {
         match self.rent_regime {
             RentRegime::Commons => 1.0,
+            RentRegime::Landlords if self.rent_by_head < 0.0 => self.rent_voice.clamp(0.0, 1.0),
             RentRegime::Landlords => self.rent_by_head.clamp(0.0, 1.0),
         }
     }
@@ -1079,13 +1093,19 @@ impl Params {
     /// port's stock target and cap on shipments). Called by every reader in
     /// this file. A `Params` built in code is not checked.
     pub fn check(&self) -> Result<(), String> {
-        if !(0.0..=1.0).contains(&self.rent_by_head) {
-            return Err(format!("params: rent_by_head is a part of the rent, 0 to 1, not {}", self.rent_by_head));
+        if !(0.0..=1.0).contains(&self.rent_by_head) && self.rent_by_head != -1.0 {
+            return Err(format!("params: rent_by_head is a part of the rent, 0 to 1, or -1 for Automatic, not {}", self.rent_by_head));
         }
-        for (name, v) in [("state.tax", self.state.tax), ("state.relief", self.state.relief)] {
-            if v != 0.0 && v != 1.0 {
-                return Err(format!("params: {name} is one of two answers, 0 or 1, not {v}"));
+        if !(0.0..=1.0).contains(&self.rent_voice) {
+            return Err(format!("params: rent_voice is a part of the rent, 0 to 1, not {}", self.rent_voice));
+        }
+        for (name, v) in [("state.tax", self.state.tax), ("state.relief", self.state.relief), ("state.voice", self.state.voice)] {
+            if v != 0.0 && v != 1.0 && !(v == -1.0 && name != "state.voice") {
+                return Err(format!("params: {name} is one of two answers, 0 or 1 (or -1, Automatic), not {v}"));
             }
+        }
+        if !matches!(self.state.vote, -1.0 | 0.0 | 1.0 | 2.0 | 3.0) {
+            return Err(format!("params: state.vote is -1 (Automatic) or 0 to 3, not {}", self.state.vote));
         }
         crate::prices::check(self).map_err(|e| format!("params: {e}"))?;
         crate::tasks::check(self).map_err(|e| format!("params: {e}"))?;
