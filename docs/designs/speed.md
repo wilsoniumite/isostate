@@ -18,7 +18,7 @@ The 310 s a year once seen on planet 8 near 1884 was the crowded machine's clock
 
 A works costs the year about 0.2 ms, on main and with carting in hands, at 10,000 works and at 47,000. The market's month is about 60% of a late year, and entry another 10 to 12%. The cures are therefore fewer works for the same make, and the month worked on several threads. Both belong to the market's rework (`supply-turn`); both are designed below.
 
-**The save was the largest single cost** (16.9 to 34 processor seconds a year). It is cut by a ninth, and that cut has landed.
+**The save was the largest single cost** (16.9 to 34 processor seconds a year). Packing now costs a ninth of what it did (`state_file::LEVEL`, below).
 
 ## The measure
 
