@@ -1540,6 +1540,25 @@ fn held(world: &World) -> String {
     ) + &gpu
 }
 
+/// What the largest things the window holds take, each counted as the bytes a copy of it asks
+/// the allocator for (`diagnostics::in_use`, before and after the copy): the run (the record of
+/// every year so far, its series and its maps) and the plots the scenery is built on. Other threads go on
+/// asking for memory meanwhile, so each is near and not exact. (A step of a script, with the
+/// clock stopped, where a copy of some hundreds of megabytes costs nobody a frame.)
+fn parts(world: &World) -> String {
+    let Some(data) = world.get_resource::<crate::Data>() else { return "no game".into() };
+    let size = |copy: &dyn Fn() -> Box<dyn std::any::Any>| {
+        let before = crate::diagnostics::in_use();
+        let c = copy();
+        let after = crate::diagnostics::in_use();
+        drop(c);
+        mb(Some(after.saturating_sub(before)))
+    };
+    let r = size(&|| Box::new((*data.r).clone()));
+    let slots = size(&|| Box::new((*data.slots).clone()));
+    format!("the run {r} ({} years of {}), the plots {slots}", data.r.filled, data.r.ny)
+}
+
 /// Whether the program stands at the start page, with nothing left of the game being saved.
 fn round_at_menu(world: &World) -> bool {
     let menu = world.get_resource::<State<Program>>().is_some_and(|s| *s.get() == Program::Menu);
@@ -1868,6 +1887,7 @@ fn step(world: &mut World, sc: &mut Script) {
                 WANT_BLOCKS.store(true, std::sync::atomic::Ordering::Relaxed);
                 let (held, taken) = crate::diagnostics::memory();
                 println!("script: memory{}: {} held, {} taken; {}", if note.is_empty() { String::new() } else { format!(" ({note})") }, mb(held), mb(taken), self::held(world));
+                println!("script: memory, in parts: {}", parts(world));
             }
             Step::Rounds(n) => {
                 if !sc.begun {

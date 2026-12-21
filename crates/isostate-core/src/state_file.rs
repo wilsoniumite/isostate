@@ -925,8 +925,13 @@ fn fnv(bytes: &[u8]) -> u64 {
     h
 }
 
-/// How hard a block is packed: deflate's sixth of nine, its usual.
-const LEVEL: u32 = 6;
+/// How hard a block is packed: deflate's first of nine, its fastest. A save
+/// of 1900 is 1.26 GB of bytes before it is packed: at the sixth, deflate's
+/// usual, it packed to 155 MB in 16.9 processor seconds, more than the year
+/// it follows took to play, and at the first to 183 MB in 2.6 (year-fast, 21
+/// December 2026, docs/designs/speed.md). Any level reads back with the same
+/// unpacking, so a save written at one opens in a build that writes at another.
+const LEVEL: u32 = 1;
 
 fn pack(raw: &[u8]) -> Vec<u8> {
     let mut e = flate2::write::DeflateEncoder::new(Vec::with_capacity(raw.len() / 4), flate2::Compression::new(LEVEL));

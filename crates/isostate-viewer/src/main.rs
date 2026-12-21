@@ -35,6 +35,8 @@ mod carried;
 mod census;
 mod carts;
 mod chart;
+// the Chronicle: the game told on a page of its own, and at its end (chronicle_page.rs)
+mod chronicle_page;
 mod clock;
 mod conditions;
 mod course;
@@ -1302,6 +1304,11 @@ fn main() {
         diagnostics::watch_big();
     }
     let t_start = std::time::Instant::now();
+    // the threads that build a year's scenery off the frame (rayon's own pool) leave two of the
+    // machine's threads to the window's main and render threads, and stand ahead of the year's,
+    // which are behind them all (`scenery_ahead`)
+    let machine = std::thread::available_parallelism().map_or(4, |n| n.get());
+    let _ = rayon::ThreadPoolBuilder::new().num_threads(machine.saturating_sub(2).max(1)).start_handler(|_| scenery_ahead()).build_global();
     console::take_words();
     // the planets of pieces of a globe are kept beside the saved games, unless the environment says where
     if std::env::var_os("ISOSTATE_GLOBE_CACHE").is_none_or(|d| d.is_empty()) && !saves::kept_aside() {
@@ -1649,7 +1656,7 @@ fn prepare(args: &Args, look: Option<Arc<Look>>) -> Result<Prepared, Stopped> {
     if live.is_some() && left > 0 {
         // how long the game's years take at each of the clock's speeds, if nothing stops it
         let speeds: Vec<String> = clock::SPEEDS.iter().map(|s| format!("{} ({}; {})", s.name, s.pace, clock::length_words(clock::crossing(left, s.rate)))).collect();
-        eprintln!("the clock's speeds, with how long the {} to {} would take: {}", clock::count(left, "year"), r.y0 + r.ny as i32 - 1, speeds.join(", "));
+        eprintln!("the clock's speeds, with how long the {} to {} would take where every year is worked out in time (the line under the date says the pace reached): {}", clock::count(left, "year"), r.y0 + r.ny as i32 - 1, speeds.join(", "));
     }
     // a recorded run's map views, now its goods are known (a game's were checked before its island
     // was made, and are checked again against the goods it has)
@@ -1854,6 +1861,27 @@ fn prepare(args: &Args, look: Option<Arc<Look>>) -> Result<Prepared, Stopped> {
     })
 }
 
+/// The threads that build the year's scenery, off the frame (rayon's own pool and Bevy's async
+/// compute pool, which also works out the charts' series and the map views' ends), stay at the
+/// normal priority, ahead of the year's own, which stand behind (isostate_core::threads::behind).
+/// They stood behind with the year's for a morning, and on a busy machine the year's scenery then
+/// waited for the processor where the core had it: 0.15 s of the wood and heath's work took 1 to
+/// 23 s, and a whole year of 4.7 processor seconds a minute and more (docs/DEVLOG.md, 21 December
+/// 2026). `ISOSTATE_BEHIND=all` puts them behind as well, to measure against.
+fn scenery_ahead() {
+    if std::env::var("ISOSTATE_BEHIND").is_ok_and(|v| v == "all") {
+        isostate_core::threads::behind();
+    }
+}
+
+/// The engine's pools, as they come, but for the one that works off the frame (Bevy's async
+/// compute pool), whose threads are the scenery's (`scenery_ahead`).
+fn behind_pools() -> bevy::app::TaskPoolPlugin {
+    let mut o = bevy::app::TaskPoolOptions::default();
+    o.async_compute.on_thread_spawn = Some(std::sync::Arc::new(scenery_ahead));
+    bevy::app::TaskPoolPlugin { task_pool_options: o }
+}
+
 /// How the program begins: on the start page, or on a game made from its command line.
 enum Start {
     Page(start_page::Asked, std::time::Instant),
@@ -1887,12 +1915,13 @@ fn run(start: Start) -> i32 {
         app.add_plugins(
             DefaultPlugins
                 .set(render)
+                .set(behind_pools())
                 .set(WindowPlugin { primary_window: None, exit_condition: ExitCondition::DontExit, ..default() })
                 .disable::<WinitPlugin>(),
         )
         .add_plugins(ScheduleRunnerPlugin::run_loop(wait));
     } else {
-        app.add_plugins(DefaultPlugins.set(render).set(WindowPlugin {
+        app.add_plugins(DefaultPlugins.set(render).set(behind_pools()).set(WindowPlugin {
             primary_window: Some(Window {
                 title: build_line(),
                 resolution: WindowResolution::new(size.0, size.1),
@@ -2019,6 +2048,7 @@ fn game_plugins(app: &mut App, scripted: bool, measure_plan: Option<String>, bar
         .add_plugins(boats::plugin)
         .add_plugins(carts::plugin)
         .add_plugins(note::plugin)
+        .add_plugins(chronicle_page::plugin)
         .add_plugins(start_page::game_plugin)
         .add_plugins(window_memory::game_plugin)
         .add_systems(Startup, (setup_world, setup_ui, icons::setup).chain());
@@ -2083,6 +2113,7 @@ fn game_resources(app: &mut App) {
     fresh::<carts::Roads>(app);
     fresh::<boats::BoatsOut>(app);
     fresh::<note::NoteLine>(app);
+    fresh::<chronicle_page::Chronicle>(app);
     fresh::<follow::Following>(app);
     fresh::<terrain::WaterClock>(app);
     fresh::<season_hold::SeasonHold>(app);
