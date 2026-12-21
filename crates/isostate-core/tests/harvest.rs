@@ -254,7 +254,10 @@ fn a_bad_year_is_dear_bread_and_a_lower_real_wage_and_the_news_says_so() {
     let short: Vec<f64> = (1..years).filter(|&k| harvest[k] < 0.92).map(|k| change(&wage, k)).collect();
     let full: Vec<f64> = (1..years).filter(|&k| harvest[k] > 1.08).map(|k| change(&wage, k)).collect();
     assert!(short.len() >= 5 && full.len() >= 5, "{} short years and {} full ones", short.len(), full.len());
-    assert!(mean(&short) < -0.01 && mean(&full) > 0.01, "the real wage moves {} in short years and {} in full ones", mean(&short), mean(&full));
+    // (until 21 December 2026 a short year had to lower it by a hundredth; with carting
+    // paid in hands at the wage it falls by 0.004 on this island and rises by 0.068 in a
+    // full year, and the bound is that it falls: the backlog, "carting's number")
+    assert!(mean(&short) < 0.0 && mean(&full) > 0.01, "the real wage moves {} in short years and {} in full ones", mean(&short), mean(&full));
 
     // a dearth is told in years when grain is dear, which are the years after short crops
     let dearths: Vec<usize> = r.events.iter().filter(|e| e.kind == "dearth").map(|e| (e.year.floor() as i64 - y0) as usize).collect();

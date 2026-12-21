@@ -11,9 +11,9 @@
 # them again on the merged tree with
 #   ISOSTATE_GOLDEN_WRITE="what moved them and why" cargo test -p isostate-core --test golden_game -- --nocapture
 # which writes the reason as the one line below (git keeps the earlier ones).
-# Taken: the old works' sums counted at the warm-up's prices (run.bin) and a
-# headline for every discovery (news), ui-truth, merged with main's laws
-1750-1775 economy  0xcd41e33cee269d8b
-1750-1775 books    0x47801b31e207e302
-1750-1775 news     0xbe487481654b1aa0
-1750-1775 run.bin  0x03d25fa9eacfca14
+# Taken: carting costs hands at the town's wage from 1750 on every start, the
+# coin freight and the station's year gone
+1750-1775 economy  0xa3ae1e10aaad1e00
+1750-1775 books    0xc70416d75199a0b6
+1750-1775 news     0x4886f589e128ad7c
+1750-1775 run.bin  0x68ad796781022637

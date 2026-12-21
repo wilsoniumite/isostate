@@ -9,14 +9,16 @@ use isostate_core::*;
 
 /// A day's wage a ton-mile (Bogart and others' 11.2 pence by wagon on a low
 /// road, Clark's 10.3 pence a day), made hand-months a unit of weight (18.1
-/// kg) over a cell (2 km) at 25 days a month: about 0.00096.
+/// kg) over a cell (2 km) at 25 days a month: about 0.00096, the sources'
+/// number; the game's is still the old coin over 1750's wage, 0.0033.
 #[test]
 fn the_hands_a_load_takes_are_a_days_wage_a_ton_mile() {
     let day_a_ton_mile = carriage::PENCE_A_TON_MILE / carriage::PENCE_A_DAY;
     assert!((day_a_ton_mile - 1.087).abs() < 1e-3);
     let tkm = 1.016_047 * 1.609_344;
-    assert!((carriage::HANDS - day_a_ton_mile / tkm / 25.0 * 0.0362).abs() < 1e-15);
-    assert!(carriage::HANDS > 0.00095 && carriage::HANDS < 0.00097, "{}", carriage::HANDS);
+    assert!((carriage::SOURCED - day_a_ton_mile / tkm / 25.0 * 0.0362).abs() < 1e-15);
+    assert!(carriage::SOURCED > 0.00095 && carriage::SOURCED < 0.00097, "{}", carriage::SOURCED);
+    assert_eq!(carriage::HANDS, 0.015 / 4.49);
     assert_eq!(test_params().carriage.hands, carriage::HANDS);
 }
 

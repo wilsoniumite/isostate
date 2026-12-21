@@ -53,12 +53,19 @@ const KM_A_MILE: f64 = 1.609_344;
 /// unit of path (a cell, 2 km), in tonne-kilometres.
 pub const UNIT_TKM: f64 = 0.0181 * 2.0;
 
+/// What the sources give: a day's wage a ton-mile (11.2 pence over 10.3),
+/// made hand-months a tonne-kilometre and then a unit of weight over a cell.
+/// About 0.00096, a third of `HANDS`. Not yet the game's number: at it seven of
+/// the core's tests moved (bridges built, the rent's fall with distance, the
+/// harvest's real wage, merchants' stocks, the chronicle's decades), and it
+/// waits for its own piece (docs/rules/carting.md, "What is wrong").
+pub const SOURCED: f64 = PENCE_A_TON_MILE / PENCE_A_DAY / (TONNE_A_TON * KM_A_MILE) / DAYS_A_MONTH * UNIT_TKM;
+
 /// The hands a unit of weight takes for a month over a unit of the path's
-/// cost: a day's wage a ton-mile (11.2 pence over 10.3), made hand-months a
-/// tonne-kilometre and then a unit of weight over a cell. About 0.00096; the
-/// coin it replaces, 0.015 over 1750's mean wage of 4.49 a month, was 0.0033,
-/// three and a half times as dear, and had no source.
-pub const HANDS: f64 = PENCE_A_TON_MILE / PENCE_A_DAY / (TONNE_A_TON * KM_A_MILE) / DAYS_A_MONTH * UNIT_TKM;
+/// cost: 0.015 / 4.49, the old coin freight over the settled island's mean
+/// wage of 1750, so that carting cost in 1750 what it cost before 21 December
+/// 2026. Picked by hand; `SOURCED` is what the sources give.
+pub const HANDS: f64 = 0.015 / 4.49;
 
 /// Whose wage a load's hands are paid.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
