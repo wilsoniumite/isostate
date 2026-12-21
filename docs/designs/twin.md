@@ -109,4 +109,31 @@ same game with or without it.
 
 ## What the butterfly showed
 
-(To be filled in by its builder, with the numbers.)
+Measured on 21 December 2026 by its builder (`examples/butterfly.rs`;
+[rules/butterfly.md](../rules/butterfly.md) has the whole of it). The half
+start from 1800; the smallest edit, the largest town's households' purse
+times 1 + 2⁻⁵² (the edits cannot move one coin between purses), beside the
+rent dividend at a quarter by head. A copy in memory and a copy saved and
+opened play the same game to the byte to 1900.
+
+People / what the wage buys, the ten years' means ending there, against the
+region left alone:
+
+| | 10 years | 25 years | 50 years | 100 years |
+|---|---|---|---|---|
+| Planet 7, full: butterfly | 0.0% / 0.0% | +0.2% / +2.3% | −0.1% / −0.5% | −0.2% / +18.0% |
+| Planet 7, full: law | +0.4% / +0.4% | +1.4% / −0.1% | +1.1% / −3.5% | +2.4% / +10.6% |
+| Planet 2, full: butterfly | +0.1% / −0.2% | +0.8% / +0.8% | +0.1% / 0.0% | +1.3% / +15.1% |
+| Planet 2, full: law | +0.5% / −0.1% | +1.7% / +0.3% | +4.5% / −3.0% | +6.9% / −1.5% |
+| Planet 2, thin: butterfly | 0.0% / +0.2% | +0.1% / −0.4% | −1.5% / +1.5% | −2.0% / +0.5% |
+| Planet 2, thin: law | +0.5% / −0.5% | +1.6% / −0.9% | −0.2% / +2.3% | −0.4% / −7.5% |
+
+The people hold and a law's effect on them stands out at the full default;
+what the wage buys holds for about fifty years and then parts as far as a
+law moves it; the map (which works stand on which square, prices town by
+town) is three-quarters another region by 1900. So the twin's line is worth
+drawing for the region's totals and its first decades, the card should say
+how far the butterfly had drifted by then, and past fifty years the honest
+picture is the band. A copy is about 400 MB in memory and 65 to 73 MB on
+disk; a clone takes a fifth of a second and an open under one second on a
+quiet machine.

@@ -49,4 +49,75 @@ and packed on disk) and how long a clone, a save and an open take.
 
 ## What it showed
 
-(Filled in below with the numbers of 21 December 2026.)
+Played on 21 December 2026, the half start from 1800 to 1900: planets 7 and 2
+at the full default (England's density) and planet 2 thin (`density=9.08`),
+two histories at a time on a machine shared with many other builds.
+
+**The controls are nothing.** On planet 7 a clone and a saved and opened
+copy were the untouched game to the byte at every year's end to 1900, read
+unclocked. Read with the clock's seconds, both differ from the first month,
+in the books' `seconds` alone. Opened again from its save, the ruler's planet
+7 plays every figure of its first run again.
+
+**The butterfly.** The largest town's households' purse times 1 + 2⁻⁵²: about
+a billionth of a pound, 3 × 10⁻¹⁷ of the money in the three purses of every
+town. It reaches the books and the debts in the first month, the works' cash
+in the third, the prices, the works' output and the merchants' and landlords'
+purses in the eighth (32 parts of 253), the land, the roads and the ages at
+the year's end, the wage in the eighteenth month and the people in the
+twenty-fourth: everything creeps, through money to prices to works to land.
+
+The relative difference against the untouched game, a year's reading (and
+the difference of the ten years' means ending there):
+
+| Years from 1800 | | 10 | 25 | 50 | 100 |
+|---|---|---|---|---|---|
+| Planet 7, full | butterfly, people | 0.00% | +0.53% | +0.33% | −0.39% |
+| | law, people | +0.65% | +1.85% | +1.10% | +2.23% |
+| | butterfly, what the wage buys | +0.01% | +11.2% (+2.3%) | −0.05% (−0.5%) | +17.5% (+18.0%) |
+| | law, what the wage buys | +2.7% | +2.9% (−0.1%) | −3.9% (−3.5%) | +15.3% (+10.6%) |
+| Planet 2, full | butterfly, people | +0.20% | +0.86% | −0.20% | +1.10% |
+| | law, people | +0.87% | +2.06% | +4.76% | +7.05% |
+| | butterfly, what the wage buys | −1.0% | −1.0% (+0.8%) | −0.7% (0.0%) | +14.2% (+15.1%) |
+| | law, what the wage buys | −0.8% | −2.5% (+0.3%) | −4.4% (−3.0%) | +2.4% (−1.5%) |
+| Planet 2, thin | butterfly, people | +0.12% | −0.31% | −1.47% | −2.34% |
+| | law, people | +0.98% | +1.86% | −0.34% | −0.69% |
+| | butterfly, what the wage buys | +1.9% | −0.7% (−0.4%) | +4.9% (+1.5%) | −1.4% (+0.5%) |
+| | law, what the wage buys | +1.3% | −2.5% (−0.9%) | +4.6% (+2.3%) | −8.0% (−7.5%) |
+
+What it says:
+
+- **The people hold.** The butterfly moves them by 0.0% to 0.5% on planet 7
+  and up to 1.1% on planet 2 in a century; the law by 1% to 2% on planet 7
+  and 5% to 7% on planet 2. At the full default a law's effect on the people
+  stands out of the weather; on the thin start (butterfly −2.3%, law −0.7%
+  at 100 years) it does not.
+- **What the wage buys holds for about fifty years, then not.** The ten
+  years' means stay within 2.3% for the butterfly to 1850, where the law
+  moves them 3.0% to 3.5%; a single year's reading swings with the region's
+  own year to year (a median of 2.9% a year, a tenth of years over 6.6%, on
+  planet 7), so a year's reading at 25 years is the swing's phase. By 1900
+  the butterfly's ten years' mean is 15% to 18% apart on both planets at the
+  full default, as large as the law's or larger.
+- **The map does not hold.** By 1900 77% of the works (a method on a square)
+  stand in one history and not in the other, 35% to 40% of the (town, good)
+  prices differ by more than a fifth, in the butterfly as in the law; the
+  butterfly's largest town is 36% to 103% apart in 1900 (planet 7's 125% in
+  1889). The works standing differ by 2% to
+  5%: as many works, on other squares.
+
+So a twin's line can carry a law's effect on the people, and on the wage for
+a few decades; past about fifty years, and on any map of where, one twin is
+weather, and the honest picture is a band of several (designs/twin.md, "What
+I weighed and left"). Why the wage parts late was not traced: the largest
+town's swing (planet 7's +125% in 1889) says one city grows in one history
+and not the other, likely a decision that flips and is kept.
+
+**What a copy costs** (planet 7 in 1800, 1.38 million people): 403 MB more
+in memory for a clone, 583 MB as its save's bytes stand, 65 MB packed on
+disk. A clone takes 0.10 to 0.18 s, a save 1.3 to 2.2 s and an open 0.3 to
+0.6 s by the clock on a busy machine (planet 2: 413 MB, 73 MB on disk, a
+save up to 10 s and an open up to 3.6 s when the machine was most crowded).
+A history's year cost 5 to 6 processor seconds with the ruler's own reading
+(each part's bytes each month of the first years, and each year's whole game
+for the controls).
