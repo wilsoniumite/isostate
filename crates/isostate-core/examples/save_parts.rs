@@ -69,15 +69,16 @@ fn main() {
     // the books' history (accounts::Hist), part by part, in MB, and how much of it is nought
     let h = &st.acct.hist;
     let mb = |n: usize, each: usize| (n * each) as f64 / 1e6;
-    let zero = |v: &[f32]| v.iter().filter(|&&x| x == 0.0).count() as f64 / v.len().max(1) as f64;
+    // (the two large tables are kept sparse, accounts::Sparse: what they hold, and what they would laid out whole)
+    let kept = |s: &isostate_core::accounts::Sparse| (s.bytes().0 as f64 / 1e6, (s.years() * s.len * 4) as f64 / 1e6);
     println!(
-        "  the books' {} years: by town and good {:.1} MB ({:.0}% nought), by town and sector {:.1}, by town and method {:.1} ({:.0}% nought), by town {:.1}, needs {:.1}, trade {:.1} ({} flows), uses {:.1} ({} rows), works {:.1} (the last year's only)",
+        "  the books' {} years: by town and good {:.1} MB (laid out whole {:.1}), by town and sector {:.1}, by town and method {:.1} (laid out whole {:.1}), by town {:.1}, needs {:.1}, trade {:.1} ({} flows), uses {:.1} ({} rows), works {:.1} (the last year's only)",
         h.n,
-        mb(h.goods.len(), 4),
-        100.0 * zero(&h.goods),
+        kept(&h.goods).0,
+        kept(&h.goods).1,
         mb(h.land.len(), 4),
-        mb(h.methods.len(), 4),
-        100.0 * zero(&h.methods),
+        kept(&h.methods).0,
+        kept(&h.methods).1,
         mb(h.towns.len(), 4),
         mb(h.needs.len(), 4),
         mb(h.trade.len(), std::mem::size_of::<isostate_core::accounts::Flow>()),
