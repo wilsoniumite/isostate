@@ -286,9 +286,10 @@ pub fn lead_years(took: Option<f32>, guess: f32, rate: f32) -> f32 {
 }
 
 /// December's call, which brings the year's end with it, in ordinary months, before one has been
-/// timed: 3.6 to 9 were measured on planet 7, 4 to 5 of them from 1800 to 2000
-/// (docs/DEVLOG.md, 21 December 2026, "The clock rolls").
-const TURN_MONTHS: f32 = 4.0;
+/// timed: 3.6 to 9 on planet 7 on a cloud machine, 5 to 9 through the window on eight processors
+/// (docs/DEVLOG.md, 21 December 2026, "The clock rolls"). Rather too long than too short: a year
+/// done early costs the clock nothing, and one done late leaves it standing.
+const TURN_MONTHS: f32 = 6.0;
 
 /// The part of a piece of work's length that is taken as still to do while it runs over the time
 /// it was given, so that the clock slows into the end of December and does not run into it and
@@ -585,9 +586,9 @@ mod tests {
         let mut w = YearWork::default();
         // nothing timed: the guesses, by which January is no longer than another month
         assert!((w.pace(9.0, 0.0, 0, 0.0) - 1.0 / (11.0 * MONTH_GUESS + TURN_GUESS)).abs() < 1e-3);
-        // a month timed stands for the rest, and December for four of them
+        // a month timed stands for the rest, and December for six of them
         w.timed(0, 0.4);
-        assert!((w.pace(9.0, 1.0 / 12.0, 1, 0.0) - (11.0 / 12.0) / (10.0 * 0.4 + 4.0 * 0.4)).abs() < 1e-3);
+        assert!((w.pace(9.0, 1.0 / 12.0, 1, 0.0) - (11.0 / 12.0) / (10.0 * 0.4 + 6.0 * 0.4)).abs() < 1e-3);
         for m in 0..12 {
             w.timed(m, if m < 11 { 0.4 } else { 1.6 });
         }
