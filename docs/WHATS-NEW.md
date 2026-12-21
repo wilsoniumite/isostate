@@ -24,6 +24,8 @@ What changed for a player in each marked version, the newest first. The game sho
 
 **The clock names the January you chose.** Sent back to 1925, the date reads January 1925, not 1924. Begin again starts a game the way the last one began. A town that trades with nobody says none. The accountants have stopped writing minus nothing.
 
+**Metals come from more than one ore.** Lead, zinc and gold can be won from massive sulphide ore, which every planet has. Tin and platinum can be washed from placers, and aluminium made with sodium. A region without one ore may now have another. The lead miners of planet 7 have stopped waiting for a rock that was never coming.
+
 **Choose how full the old country is.** A half-settled game now lets you pick its old country on the new game's card. Thin has 9 people a km², Full has England's 45 of 1751. A fuller country plays slower after 1900. Crowding, it turns out, is a choice.
 
 ## 0.8.0
