@@ -36,9 +36,13 @@ pub fn init_state(P: &Params, C: &Content) -> (State, Rngs) {
         crate::landfall::settle(&mut world);
     }
     // half settled (docs/rules/landfall.md): the settled island's towns on the old country's half alone,
-    // each with the people it has on the settled island
+    // its people England's to the km² of its open land (`start.density`), shared among its towns as on the
+    // settled island
     let half = (P.start.half && !P.start.landfall).then(|| crate::landfall::halve(&mut world));
-    let people = crate::landfall::people(P) * half.as_ref().map_or(1.0, |h| h.1);
+    let people = match &half {
+        Some((old, share)) => crate::landfall::half_people(P, old, *share),
+        None => crate::landfall::people(P),
+    };
     let (mut st, pbar, wbar) = init_with(P, C, world, &mut rng, people);
     // the old country's land is taken from the first year: no free land there for the frontier's births
     if let Some((old, _)) = &half {

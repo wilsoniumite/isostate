@@ -647,7 +647,7 @@ pub fn start_name(start: &str) -> &'static str {
 
 /// The island's settings by the names the start page gave them while it offered them (until 20
 /// December 2026), in the order of `isostate_core::island::SETTINGS`: a game made with them says them so.
-const SETTING_LABELS: [&str; 7] = ["coal", "ore", "stone", "clay", "woodland", "population", "market towns"];
+const SETTING_LABELS: [&str; 8] = ["coal", "ore", "stone", "clay", "woodland", "population", "market towns", "old country"];
 
 /// A setting's value as the page showed it: "×1.5", "135,000", "6".
 fn setting_words(i: usize, v: f64) -> String {
@@ -655,6 +655,7 @@ fn setting_words(i: usize, v: f64) -> String {
         "m" => format!("{} m", crate::ui::thousands(v as f32)),
         "mm a year" => format!("{} mm/yr", crate::ui::thousands(v as f32)),
         "times" => format!("\u{00d7}{v}"),
+        "a km2" => format!("{v:.0} a km\u{00b2}"),
         _ => crate::ui::thousands(v as f32),
     }
 }
