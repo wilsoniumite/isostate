@@ -71,6 +71,7 @@ mod land;
 mod land_century;
 mod land_rungs;
 mod landfall;
+mod laws;
 mod ledger;
 mod longrun;
 mod machines;
