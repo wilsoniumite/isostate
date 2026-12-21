@@ -10,10 +10,10 @@
 //!   with room;
 //! - C. entry counts the merchant's spread, so the return a site promises is
 //!   the return a works there gets;
-//! - D. each trade in each town has a year's room for new capacity, a share
-//!   `year_room` of the town's monthly trade in the good: the works already
-//!   there take it first, the best earners at the head of the queue, and a new
-//!   works takes what is left;
+//! - D. (gone on 20 December 2026: a year's room for new capacity in each
+//!   trade of each town; a plan now reads the price it would leave on the
+//!   month's line, docs/rules/prices.md, and a trade takes as many works as
+//!   the line pays for);
 //! - E. (gone on 19 December 2026: a growing branch of works under one owner
 //!   extended a works it had before it founded another);
 //! - F. hands walk to work: labour per unit rises by `walk` for each unit of
@@ -51,7 +51,6 @@ use serde::{Deserialize, Serialize};
 
 use crate::content::Content;
 use crate::firms;
-use crate::mat::Mat;
 use crate::params::Params;
 use crate::state::State;
 
@@ -68,15 +67,6 @@ pub struct WorksParams {
     pub hands_per_cell: f64,
     /// B. A works grows where it stands until it would take this much of its cell.
     pub cell_limit: f64,
-    /// D. The capacity one trade in one town may add in a year, as a share of the
-    /// town's monthly trade in the good (never less than one smallest works). 0: no limit.
-    pub year_room: f64,
-    /// D. The most of a year's room one works' growth may take.
-    pub room_share: f64,
-    /// D. A new works is sized at this share of the town's monthly trade in the good,
-    /// within the room left and the cell (never below the smallest works). 0: the
-    /// port's size, doubled where the promise is high.
-    pub entry_share: f64,
     /// F. Labour per unit rises by this for each unit of path cost from the works
     /// to its market. 0: hands cost the same anywhere.
     pub walk: f64,
@@ -119,9 +109,6 @@ impl Default for WorksParams {
             built_share: 0.05,
             hands_per_cell: 2000.0,
             cell_limit: 0.8,
-            year_room: 0.15,
-            room_share: 0.34,
-            entry_share: 0.10,
             walk: 0.02,
             keep: 0.8,
             block_m2: 65.0,
@@ -206,9 +193,10 @@ impl State {
 
 /// The hands a works of method `m` has at its least size: the content's `K0`
 /// (which matter's export writes as the least works of the row's plant bill,
-/// `plant_bills.rs` `least`, where a source names one, and otherwise as the
-/// usual size: `isostate-matter` `export::plant`) times its hands a unit at
-/// that size and at a skill of one (`econ::unit_factors`).
+/// `plant_bills.rs` `least`, where a source names one, and otherwise as a shop
+/// of the hand or the least factory, in hands: `isostate-matter`
+/// `compile::Sizes`) times its hands a unit at that size and at a skill of one
+/// (`econ::unit_factors`).
 pub fn least_hands(C: &Content, m: usize) -> f64 {
     let K0 = C.m_K0[m];
     K0 * crate::econ::unit_factors(C, crate::care::method(C), m, K0, 1.0).2
@@ -344,7 +332,6 @@ pub const CELL_M2: f64 = 4.0e6;
 /// The state's two tables, sized once the run knows its towns and methods
 /// (`sim::init_before_firms`).
 pub fn init(st: &mut State, C: &Content, P: &Params) {
-    st.works_added = Mat::zeros(st.T_max, C.M);
     // no works stands yet when a run starts; a state that takes the life cycle
     // up part-way (`new_year` calls this then) has works already on their land,
     // and their leases cover it
@@ -630,9 +617,29 @@ pub fn minimum(C: &Content, P: &Params, m: usize) -> f64 {
     if P.works.whole_plant { C.m_min_capacity[m] } else { 0.0 }
 }
 
-/// The ordinary smallest order may already be larger than one plant.
+/// The least a works of method m is built to: its trade's least works, the
+/// content's `K0` (a source's least plant where matter has one, else a shop of
+/// two hands or the least factory of sixteen: docs/designs/goods-choices.md,
+/// "The least works in hands"), and never less than the capacity one pair of
+/// hands works at the method's book labour. A works is someone's whole trade;
+/// what would keep less than one pair of hands is by-work at home, the hand's
+/// way (`line.rs`). Until 21 December 2026 a new works was built at
+/// `entry_K_frac`, two fifths, of K0: a factory of sixteen hands founded at
+/// six, which stood and ran at a fifth (docs/rules/works.md).
+pub fn least_K(C: &Content, m: usize) -> f64 {
+    let hands = if C.m_labor[m] > 0.0 { 1.0 / C.m_labor[m] } else { 0.0 };
+    C.m_K0[m].max(hands)
+}
+
+/// The share of its least size (`least_K`) under which a works' plant has
+/// worn out and it closes (picked by hand: under the least, so that a works
+/// built at its least does not close at its first year's wear).
+pub const WORN_OUT: f64 = 0.5;
+
+/// The smallest works anyone builds: the trade's least (`least_K`), or the
+/// first plant that will work at a new site where that is larger (`minimum`).
 fn entry_floor(C: &Content, P: &Params, m: usize) -> f64 {
-    (P.entry_K_frac * C.m_K0[m]).max(minimum(C, P, m))
+    minimum(C, P, m).max(least_K(C, m))
 }
 
 /// The capacity of a sister works that stands in for a growth step of dK: the
@@ -832,129 +839,45 @@ pub fn walk_to_work(st: &State, P: &Params, cells: &[usize], l: &mut [f64]) {
     }
 }
 
-// ---------------------------------------------------------------- D. the year's room
+// ---------------------------------------------------------------- D. the size of a new works
 
-pub(crate) fn rationed(P: &Params) -> bool {
-    P.works.year_room > 0.0
+/// The capacity a new works of method m in town i is built with: its trade's
+/// least works (`least_K`). How many a trade takes is the line's to say
+/// (docs/rules/prices.md, "A plan reads the price it leaves"), not the size of
+/// one.
+pub fn entry_K(_st: &State, C: &Content, P: &Params, _i: usize, m: usize) -> f64 {
+    entry_floor(C, P, m)
 }
 
-/// Whether new works are sized to their market (and so come one at a time, with
-/// no doubling where the promise is high).
-pub fn sized_entry(P: &Params) -> bool {
-    P.works.entry_share > 0.0
-}
-
-/// The town's monthly trade in what method m makes: what its market sold and
-/// shipped out, smoothed over the last months (`st.outflow`).
-pub fn town_trade(st: &State, C: &Content, i: usize, m: usize) -> f64 {
-    st.outflow[(i, C.method_out[m])]
-}
-
-/// The capacity method m may add in town i in a year: `year_room` of the trade,
-/// and never less than one smallest works, so a trade nobody is in yet can start.
-pub fn year_budget(st: &State, C: &Content, P: &Params, i: usize, m: usize) -> f64 {
-    (P.works.year_room * town_trade(st, C, i, m)).max(entry_floor(C, P, m))
-}
-
-/// What is left of the year's room (without limit under the port). By month
-/// (src/by_month.rs), what the room's store holds.
-pub fn room_left(st: &State, C: &Content, P: &Params, i: usize, m: usize) -> f64 {
-    if rationed(P) && st.bm.room.rows > 0 {
-        st.bm.room[(i, m)].max(0.0)
-    } else if rationed(P) && st.works_added.rows > 0 {
-        (year_budget(st, C, P, i, m) - st.works_added[(i, m)]).max(0.0)
-    } else {
-        f64::INFINITY
-    }
-}
-
-/// The capacity a new works of method m in town i is built with. Under the port,
-/// `entry_K_frac` of the usual size; here a share of the town's trade in the good,
-/// within the year's room and what a cell holds, and never below the port's size.
-pub fn entry_K(st: &State, C: &Content, P: &Params, i: usize, m: usize) -> f64 {
-    let base = entry_floor(C, P, m);
-    if sized_entry(P) {
-        (P.works.entry_share * town_trade(st, C, i, m)).min(room_left(st, C, P, i, m)).min(max_K(C, P, m)).max(base)
-    } else {
-        base
-    }
-}
-
-/// The candidate cells entry may propose a works of capacity K on: none if the
-/// works already there took the year's room, otherwise those with room for it.
-pub fn sites_with_room(st: &State, C: &Content, P: &Params, i: usize, m: usize, K: f64, mut cells: Vec<usize>) -> Vec<usize> {
-    if room_left(st, C, P, i, m) < (0.999 * P.entry_K_frac * C.m_K0[m]).max(0.999 * minimum(C, P, m)) {
-        cells.clear();
-    } else {
-        cells.retain(|&c| cell_fits(st, C, P, c, m, K));
-    }
+/// The candidate cells entry may propose a works of capacity K on: those
+/// whose ground holds it (`cell_fits`).
+pub fn sites_with_room(st: &State, C: &Content, P: &Params, _i: usize, m: usize, K: f64, mut cells: Vec<usize>) -> Vec<usize> {
+    cells.retain(|&c| cell_fits(st, C, P, c, m, K));
     cells
 }
 
-/// The start of the yearly review: the year's room is whole again, and the
-/// works are put in the order they will be served, the best return on capacity
-/// over the past year first (the port reviews them in the order they were founded).
-pub fn new_year(st: &mut State, C: &Content, P: &Params, pbar: &Mat, alive: &mut [usize]) {
-    year_room(st, C, P);
-    best_first(st, C, P, pbar, alive);
-}
-
-/// The year's turn for the works' room: the year's room is whole again, and
-/// the ground works no longer need goes back (part I). With the review by
-/// month (src/by_month.rs) this alone stays at the year's end.
-pub fn year_room(st: &mut State, C: &Content, P: &Params) {
-    if st.works_added.rows != st.T_max || st.works_lease.len() != st.f_alive.len() {
+/// The year's turn for the works' ground: the ground works no longer need
+/// goes back (part I). With the review by month (src/by_month.rs) this alone
+/// stays at the year's end.
+pub fn year_ground(st: &mut State, C: &Content, P: &Params) {
+    if st.works_lease.len() != st.f_alive.len() {
         init(st, C, P);
     }
-    st.works_added.fill(0.0);
     // I. the ground works no longer need goes back before anyone asks for more
     settle_ground(st, C, P);
 }
 
-/// The works to be reviewed put in the order they will be served, the best
-/// return on capacity over the books they hold first (the port reviews them
-/// in the order they were founded).
-pub fn best_first(st: &State, C: &Content, P: &Params, pbar: &Mat, alive: &mut [usize]) {
-    if !rationed(P) {
-        return;
-    }
-    let mut r = vec![0.0; st.f_alive.len()];
-    for &f in alive.iter() {
-        let unit_cap = C.sum_goods(|g| C.m_cap[(st.method(f), g)] * pbar[(st.f_town[f], g)]);
-        r[f] = st.f_profit_acc[f] / (st.f_K[f].max(1e-9) * unit_cap).max(1e-9);
-    }
-    alive.sort_by(|&a, &b| r[b].total_cmp(&r[a]).then(a.cmp(&b)));
-}
-
-/// The growth a works may order this year when it would like dK more: what the
-/// year's room in its town and trade still allows, and no more than `room_share`
-/// of the whole room. Zero when that is nothing worth an order.
-pub fn growth_allowed(st: &State, C: &Content, P: &Params, f: usize, dK: f64) -> f64 {
-    if !rationed(P) {
-        return dK;
-    }
-    let (i, m) = (st.f_town[f], st.method(f));
-    // (L: a counted works takes the shares its shops would each take)
-    let share = (P.works.room_share * st.shops(f)).min(1.0);
-    let allowed = dK.min(room_left(st, C, P, i, m)).min(share * year_budget(st, C, P, i, m));
-    if allowed < 1e-6 * st.f_K[f] { 0.0 } else { allowed }
-}
-
-/// A works was opened with capacity K on order: the capacity counts against
-/// the year's room, and its lease covers the land that capacity takes.
+/// A works was opened with capacity K on order: its lease covers the land
+/// that capacity takes.
 pub fn opened(st: &mut State, C: &Content, P: &Params, f: usize, K: f64) {
-    let (i, m) = (st.f_town[f], st.method(f));
-    if st.works_added.rows > 0 {
-        st.works_added[(i, m)] += K;
-    }
-    crate::by_month::draw_room(st, i, m, K); // by month: the room's store
+    let m = st.method(f);
     if f < st.works_lease.len() {
         st.works_lease[f] = land_take(C, P, m, K);
     }
 }
 
-/// A standing works ordered dK more capacity: it counts against the year's
-/// room, and if the works now needs more land than its lease covers, it rents
+/// A standing works ordered dK more capacity: if the works now needs more
+/// land than its lease covers, it rents
 /// the rest at what the cell's land earns this year (the same bid a new works
 /// makes, without its floor), and never for less than it pays for the ground
 /// it has: once the works have taken most of a cell no other use is left there
@@ -966,11 +889,7 @@ pub fn opened(st: &mut State, C: &Content, P: &Params, f: usize, K: f64) {
 /// and stay away, and a standing one extends its lease at the rate it already
 /// pays.
 pub fn ordered(st: &mut State, C: &Content, P: &Params, f: usize, dK: f64) {
-    let (i, m, c) = (st.f_town[f], st.method(f), st.f_cell[f]);
-    if st.works_added.rows > 0 {
-        st.works_added[(i, m)] += dK;
-    }
-    crate::by_month::draw_room(st, i, m, dK); // by month: the room's store
+    let (m, c) = (st.method(f), st.f_cell[f]);
     // the ground is taken now, so the next works to ask this year finds the cell
     // that much fuller; a works that kept ground while its hands left (I) builds
     // on that first

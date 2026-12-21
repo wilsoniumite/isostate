@@ -55,7 +55,9 @@ fn the_freight_is_the_hands_at_a_wage_on_both_starts() {
     // (until 21 December 2026 the bands were on the first year's freight at the old
     // coin's hands, 0.011 to 0.020 settled and 0.015 to 0.040 at landfall; the same
     // bands on the wage itself are those over 0.015 / 4.49)
-    for (start, first) in [("settled", (3.3, 6.0)), ("landfall", (4.5, 12.0))] {
+    // (landfall's from 4.5 until 21 December 2026: on the month's line, with works at their
+    // trades' least sizes, the colony's warm-up ends at a wage of 4.20; a guard still)
+    for (start, first) in [("settled", (3.3, 6.0)), ("landfall", (3.3, 12.0))] {
         let r = run_on(start, carriage::Wage::Town);
         let (st, P) = (&r.state, &r.params);
         let w = carriage::island_wage(st);

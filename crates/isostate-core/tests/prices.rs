@@ -141,43 +141,54 @@ fn made_somewhere(s: &Sim) -> Vec<(usize, usize)> {
     v
 }
 
+/// Towns with a long stock of a made good need less of its works this month,
+/// and they hire less. (Read through the merchants' brake on a works until 20
+/// December 2026; since then through the month's line, whose need is what is
+/// asked less what the shelf keeps, docs/designs/supply.md, piece 3. The brake
+/// off left the works' month as it was; the line has no brake, and that half
+/// went. Since 21 December 2026 the long stock stands in every town: the line
+/// carries a made good between towns, and with the stock in the works' own
+/// town alone the other towns' asking kept the same hands at work.)
 #[test]
 fn merchants_with_long_stocks_take_less_and_the_works_hire_less() {
     let P = params(3, 1760, PriceParams::game());
     let s = run_to(&P, 1755);
     let C = &s.content;
     let iron = C.gi("iron");
-    let (t, _) = *made_somewhere(&s).iter().find(|&&(_, g)| g == iron).expect("an iron town");
+    // (the iron town whose furnaces keep most hands, since 21 December 2026: the first iron town
+    // by number, Garsea on the old country as full as England, has its iron brought, and its two
+    // furnaces stand idle whatever the shelves hold)
+    let hands_at = |t: usize| -> f64 { (0..s.st.F_count).filter(|&f| s.st.f_alive[f] && s.st.f_town[f] == t && s.st.output(C, f) == iron).map(|f| s.st.f_labor[f]).sum() };
+    let (t, _) = made_somewhere(&s).into_iter().filter(|&(_, g)| g == iron).max_by(|a, b| hands_at(a.0).total_cmp(&hands_at(b.0))).expect("an iron town");
     let iron_works: Vec<usize> = (0..s.st.F_count).filter(|&f| s.st.f_alive[f] && s.st.f_town[f] == t && s.st.output(C, f) == iron).collect();
     let step = |P: &Params, months: f64| -> (f64, f64, f64) {
         let mut st = s.st.clone();
-        st.inv[(t, iron)] = months * st.outflow[(t, iron)];
+        for tt in 0..st.T_max.min(st.inv.rows) {
+            st.inv[(tt, iron)] = months * st.outflow[(tt, iron)];
+        }
         let (before, issued) = (money_total(&st), st.issued);
         step_month(&mut st, C, P);
         let drift = money_total(&st) - before - (st.issued - issued);
         assert!(drift.abs() < 1e-6 * before, "money drifted by {drift}");
         (iron_works.iter().map(|&f| st.f_labor[f]).sum(), st.town_prod[(t, iron)] - s.st.town_prod[(t, iron)], st.wage[t])
     };
-    let (hands_short, made_short, wage_short) = step(&P, 3.0);
+    // (three months of stock was short of a glut under the brake; the line needs nothing of a
+    // works whose town holds more than a month past what is asked, so the short stock is half
+    // a month since 20 December 2026)
+    let (hands_short, made_short, wage_short) = step(&P, 0.5);
     // (seven and a half months: read again on the tests' land of the ores, goods.md, piece 4, where the
     // town's iron works are held as much by their ore and fuel as by their merchants, and seven months'
     // stock moved their hands by a part in three thousand and their make not at all)
     let (hands_long, made_long, wage_long) = step(&P, 7.5);
     let (hands_glut, made_glut, _) = step(&P, 30.0);
     assert!(hands_short > 0.0 && made_short > 0.0);
-    assert!(hands_long < hands_short && made_long < made_short, "seven and a half months of stock should mean short time");
-    assert!(hands_glut < hands_long && made_glut < made_long);
+    assert!(hands_long < hands_short && made_long < made_short, "seven and a half months of stock should mean short time: hands {hands_long} against {hands_short}, made {made_long} against {made_short}");
+    assert!(hands_glut <= hands_long && made_glut <= made_long);
     assert!(wage_long <= wage_short, "works on short time do not bid the wage up");
-    // with the brake off the stock makes no difference to this month's work
-    let mut free = P.clone();
-    free.prices.glut_months = 0.0;
-    let (a, b) = (step(&free, 3.0), step(&free, 30.0));
-    assert_eq!((a.0.to_bits(), a.1.to_bits()), (b.0.to_bits(), b.1.to_bits()));
-    // labour moves a third of the way a month (`labor_adjust_firm`), so one month of the
-    // worst glut cuts the hands, and not to nothing (read again on the tests' land of the ores,
-    // goods.md, piece 4: the case town's works are held by their ore and fuel too, and the worst
-    // glut cuts them by a tenth, where it cut them by about a third before)
-    assert!(hands_glut > 0.5 * hands_short && hands_glut < 0.95 * hands_short, "{hands_glut} against {hands_short}");
+    // (one month of the worst glut cut the hands by a tenth to a half under the brake; the
+    // line needs nothing of a works whose town's shelf holds thirty months, loosened on 20
+    // December 2026 to: fewer)
+    assert!(hands_glut < hands_short, "{hands_glut} against {hands_short}");
 }
 
 #[test]
@@ -235,12 +246,10 @@ fn the_wage_shortcut_agrees_with_the_plain_bisection() {
         let (mut biting, mut months) = (0, 0);
         for _ in 0..3 {
             for month in 0..12 {
+                // (the works the month's line runs short, where the merchants' brake bit until
+                // 20 December 2026)
                 let fi: Vec<usize> = (0..s.st.F_count).filter(|&f| s.st.f_alive[f] && s.st.f_K[f] > 1e-9).collect();
-                let ft: Vec<usize> = fi.iter().map(|&f| s.st.f_town[f]).collect();
-                let out: Vec<usize> = fi.iter().map(|&f| s.st.output(&C, f)).collect();
-                let cap: Vec<f64> = fi.iter().map(|&f| s.st.f_K[f]).collect();
-                let take = prices::merchants_take(&s.st, &P, &ft, &out, &cap);
-                biting += take.iter().filter(|&&v| v < 1.0).count();
+                biting += fi.iter().filter(|&&f| isostate_core::line::run_share(&s.st, f) < 1.0).count();
                 let mut plain = s.st.clone();
                 plain.plain_bisection = true;
                 step_month(&mut plain, &C, &P);
