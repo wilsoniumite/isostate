@@ -362,9 +362,10 @@ pub struct Resumed {
     pub passed_over: usize,
     /// the edits made by hand: what the session's card counts
     pub by_hand: usize,
-    /// begun at landfall, and with the start's two switches otherwise than
-    /// its start has them, as the save says: what the card says of the game
-    pub landfall: bool,
+    /// the start it was begun from, by its word (`landfall::word`: "half", "settled" or
+    /// "landfall"), and the start's two switches where they are otherwise than its start has
+    /// them, as the save says: what the card says of the game, and what Begin again begins
+    pub start: &'static str,
     pub switches: isostate_core::save::Switches,
     /// the island's settings the save says, where any is not the usual island's
     pub island: isostate_core::island::Island,
@@ -755,9 +756,14 @@ impl Board {
         let mut r = replay::parse("the saved game's record", &bytes)?;
         drop(bytes);
         // what the ground holds node by node, which a record does not keep, from the game's own
-        // land, for the cut (cut.rs)
+        // land, for the cut (cut.rs); and what each cell's living things grow from, which paints
+        // its crops, its grass and its woods as their months have them (conditions.rs `of_land`).
+        // Until 21 December 2026 a game opened from a save had none of the second, and its ground
+        // was painted by its classes alone, as a recorded run's is: the same July as played had
+        // yellow fields and thin woods, and green fields and thick dark woods once it was loaded
         if let (Some(land), Some(lf)) = (r.land.as_mut().and_then(std::sync::Arc::get_mut), sim.st.world.landform.as_deref()) {
             land.deposits = std::sync::Arc::new(lf.deposits.clone());
+            land.living = crate::newland::Living::of(lf, land.w, land.h);
         }
         // and the region's own year, which a record keeps no months for
         lay_year(&mut r, sim);
@@ -1115,7 +1121,7 @@ pub fn start(o: &Opening) -> Result<(Replay, Live), String> {
                 orders: game.orders.len(),
                 passed_over,
                 by_hand: game.orders.len(),
-                landfall: game.at_landfall(),
+                start: iso::landfall::word(&game.sim.params),
                 switches: game.begun,
                 island: game.island(),
                 anew: None,

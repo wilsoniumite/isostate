@@ -186,6 +186,20 @@ pub struct Living {
     pub waters: isostate_core::waters::Waters,
 }
 
+impl Living {
+    /// What the core made each cell's living things grow from, in a game played on its land of
+    /// `w` by `h` cells; None where the land keeps no climate.
+    pub fn of(lf: &isostate_core::landcells::Landform, w: usize, h: usize) -> Option<std::sync::Arc<Living>> {
+        match (&lf.climate, &lf.history) {
+            (Some(months), Some(history)) if lf.lith.len() == w * h && lf.node.len() == w * h => {
+                let waters = lf.waters.as_deref().cloned().unwrap_or_default();
+                Some(std::sync::Arc::new(Living { months: (**months).clone(), history: (**history).clone(), node: lf.node.clone(), lith: lf.lith.clone(), waters }))
+            }
+            _ => None,
+        }
+    }
+}
+
 /// The core's code for a flood plain in `NewLand::wet` (`landwater::WET_PLAIN`).
 pub const WET_PLAIN: u8 = 1;
 
@@ -308,13 +322,7 @@ impl NewLand {
             shore: lf.shore.clone(),
             estuary: lf.estuary.clone(),
             middles: Default::default(),
-            living: match (&lf.climate, &lf.history) {
-                (Some(months), Some(history)) if lf.lith.len() == w * h && lf.node.len() == w * h => {
-                    let waters = lf.waters.as_deref().cloned().unwrap_or_default();
-                    Some(std::sync::Arc::new(Living { months: (**months).clone(), history: (**history).clone(), node: lf.node.clone(), lith: lf.lith.clone(), waters }))
-                }
-                _ => None,
-            },
+            living: Living::of(lf, w, h),
             deposits: std::sync::Arc::new(lf.deposits.clone()),
             year: None,
         }

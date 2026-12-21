@@ -1253,14 +1253,14 @@ fn save_row(p: &mut ChildSpawnerCommands, f: &Handle<Font>, i: usize, s: &Listed
     let island = ui::island_name(s.seed);
     let mut details = if s.name == island { vec![] } else { vec![island] };
     details.extend([save_date(s), format!("{} people", crate::ui::thousands(s.people as f32)), format!("to {}", s.to)]);
-    if s.landfall {
+    if s.start == "landfall" {
         details.push("Landfall".into());
     }
     if !s.switches.plain() {
         details.push("Custom rules".into());
     }
     // where its island's settings differ from the usual island's
-    details.extend(saves::island_words(&s.island));
+    details.extend(saves::island_words(&s.island, s.start));
     // a game of an earlier version whose planet this version makes anew, and a game whose
     // planet is not stored yet, which the first Go on makes (a minute or more: `go`)
     if let Some(version) = &s.anew {
@@ -2337,7 +2337,7 @@ mod tests {
     #[test]
     fn a_saved_game_is_gone_on_with_by_name_and_kept_where_it_was() {
         let dir = saves::test_dir("start-page-saves");
-        let listed = |path: &str| Listed { has_orders: false, path: PathBuf::from(path), seed: 11, year: 1800, month: 3, to: 2050, refused: None, landfall: false, switches: Default::default(), island: Default::default(), when: 0, started: 0, name: "Planet 11".into(), anew: None, planet: None, people: 0, picture: None, copy: false };
+        let listed = |path: &str| Listed { has_orders: false, path: PathBuf::from(path), seed: 11, year: 1800, month: 3, to: 2050, refused: None, start: "half", switches: Default::default(), island: Default::default(), when: 0, started: 0, name: "Planet 11".into(), anew: None, planet: None, people: 0, picture: None, copy: false };
         let sb = crate::parse(&listed("s/sandbox/island-11.json").args()).unwrap();
         assert!(sb.sandbox && sb.load.as_deref() == Some("s/sandbox/island-11.json"));
         assert_eq!(crate::opening(&sb).keeping(), crate::live::Keeping::Session);
@@ -2440,7 +2440,7 @@ mod tests {
     /// all of them and round, and Left or Right changes every field.
     #[test]
     fn every_choice_is_reached_without_the_mouse() {
-        let listed = Listed { has_orders: false, path: PathBuf::from("x.json"), seed: 7, year: 1790, month: 0, to: 2050, refused: None, landfall: false, switches: Default::default(), island: Default::default(), when: 0, started: 0, name: "Planet 7".into(), anew: None, planet: None, people: 0, picture: None, copy: false };
+        let listed = Listed { has_orders: false, path: PathBuf::from("x.json"), seed: 7, year: 1790, month: 0, to: 2050, refused: None, start: "half", switches: Default::default(), island: Default::default(), when: 0, started: 0, name: "Planet 7".into(), anew: None, planet: None, people: 0, picture: None, copy: false };
         let mut page = page_of(Choices::default(), vec![listed.clone(), listed]);
         for (screen, start) in [(Screen::Home, 0), (Screen::NewGame, 0), (Screen::NewGame, 1), (Screen::Settings, 0), (Screen::Load, 0), (Screen::Credits, 0)] {
             page.show(screen);
@@ -2513,7 +2513,9 @@ mod tests {
         }
         // the tooltips keep the glossary's rules (docs/designs/words.md): three sentences, 18 words each
         let says: Vec<(&str, &str)> = Field::NEW.iter().chain(&Field::DISPLAY).map(|f| (f.label(), f.says())).chain([("Saved games", GO_ON_SAYS), ("On the globe", globe::GLOBE_SAYS)]).collect();
-        assert_eq!(saves::island_words(&Island::parse("ore=2,woods=0.5,people=270000").unwrap()), ["ore \u{00d7}2", "woodland \u{00d7}0.5", "population 270,000"]);
+        assert_eq!(saves::island_words(&Island::parse("ore=2,woods=0.5,people=270000").unwrap(), "settled"), ["ore \u{00d7}2", "woodland \u{00d7}0.5", "population 270,000"]);
+        // a half-settled game's people are those of the island settled whole, of which it keeps its half's
+        assert_eq!(saves::island_words(&Island::parse("people=135000").unwrap(), "half"), ["population 135,000 settled whole"]);
         assert_eq!(saves::sentence("made by an earlier version on a land this version no longer makes"), "Made by an earlier version on a land this version no longer makes.");
         for (name, text) in says {
             assert_eq!(crate::words::label_fault(name), None);
@@ -2584,7 +2586,7 @@ mod tests {
 
     #[test]
     fn a_new_island_in_a_saved_games_place_is_asked_about_first() {
-        let saved = |seed: u64| Listed { has_orders: false, path: PathBuf::from("x.json"), seed, year: 1790, month: 2, to: 2050, refused: None, landfall: false, switches: Default::default(), island: Default::default(), when: 0, started: 0, name: format!("Planet {seed}"), anew: None, planet: None, people: 0, picture: None, copy: false };
+        let saved = |seed: u64| Listed { has_orders: false, path: PathBuf::from("x.json"), seed, year: 1790, month: 2, to: 2050, refused: None, start: "half", switches: Default::default(), island: Default::default(), when: 0, started: 0, name: format!("Planet {seed}"), anew: None, planet: None, people: 0, picture: None, copy: false };
         let mut page = page_of(Choices { seed: 7, ..Choices::default() }, vec![saved(7), saved(9)]);
         page.naming = Some((1, "West".into()));
         act(&mut page, Press::Rename(1));
@@ -2618,7 +2620,7 @@ mod tests {
     /// twelve words a sentence at most, none of the words kept out.
     #[test]
     fn the_pages_card_lines_keep_to_twelve_words() {
-        let saved = Listed { has_orders: true, path: PathBuf::from("island-7.json"), seed: 7, year: 1790, month: 2, to: 2050, refused: None, landfall: false, switches: Default::default(), island: Default::default(), when: 0, started: 0, name: "Planet 7".into(), anew: None, planet: None, people: 0, picture: None, copy: false };
+        let saved = Listed { has_orders: true, path: PathBuf::from("island-7.json"), seed: 7, year: 1790, month: 2, to: 2050, refused: None, start: "half", switches: Default::default(), island: Default::default(), when: 0, started: 0, name: "Planet 7".into(), anew: None, planet: None, people: 0, picture: None, copy: false };
         let mut page = page_of(Choices { seed: 7, ..Choices::default() }, vec![saved]);
         let backed_up = page.clash_words(0);
         page.saves[0].has_orders = false;
