@@ -62,6 +62,8 @@ use crate::params::Params;
 use crate::state::State;
 use crate::wants::{Chose, Need};
 
+pub mod sweep;
+
 /// The most times the line is found again in a month before it is taken as it
 /// stands; a search's bound, not a rule. A pass finds again only the goods
 /// whose inputs, substitutes or buyers' choice moved since they were found.
@@ -1435,7 +1437,9 @@ pub fn month(st: &mut State, C: &Content, P: &Params, hh: Households) {
                 st.price[(t, g)] = p;
                 st.pexp[(t, g)] = p;
                 if st.price_anchor.data.len() == st.price.data.len() {
-                    st.price_anchor[(t, g)] = p;
+                    // (the sweep's trial: what the works reckon they pay, moved toward the price)
+                    let (a, b) = (st.price_anchor[(t, g)], sweep::basis_share());
+                    st.price_anchor[(t, g)] = if sweep::on() && b < 1.0 && a.is_finite() && a > 0.0 { m::exp(m::ln(a) + b * (m::ln(p) - m::ln(a))) } else { p };
                 }
             }
         }
@@ -1758,7 +1762,19 @@ pub fn find(st: &State, C: &Content, P: &Params, hh: Households, start: Option<S
     };
     lap(&mut laps, Step::LineSetup);
     let trail = TRAIL.get();
-    while passes < passes_most() {
+    // (the month played as one sweep, a trial: sweep.rs)
+    let sweeping = sweep::on();
+    if sweeping {
+        let laid = sweep::Laid { T, G, order: &order, runs: &runs, run_ix: &run_ix, by_good: &by_good, asks: &asks, hand_ok: &hand_ok, home: &home, home_floor: &home_floor, om_top: &om_top, active: &active, serving: &serving, traded: &traded, freight: &freight, fuels: &fuels_made, heat_of: &heat_of, spread, shelf: line.shelf };
+        let basis: Vec<f64> = (0..T * G).map(|k| match st.price_anchor.data.get(k) {
+            Some(&a) if made[k % G] && sweep::basis_share() < 1.0 && a.is_finite() && a > 0.0 && st.price_anchor.data.len() == st.price.data.len() => a,
+            _ => p[k],
+        }).collect();
+        let s = sweep::sweep(st, C, P, &hh, &laid, &basis, &offered_of(&p), &omega, &priced);
+        (kept, chosen, made_in, home_asked, omega, passes, moved) = (s.kept, s.chosen, s.made_in, s.home_asked, s.omega, 1, 0.0);
+        lap(&mut laps, Step::LineSolve);
+    }
+    while !sweeping && passes < passes_most() {
         passes += 1;
         let mut pass = Pass::default();
         let before = p.clone();
