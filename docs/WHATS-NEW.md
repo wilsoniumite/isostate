@@ -4,6 +4,8 @@ What changed for a player in each marked version, the newest first. The game sho
 
 ## 0.9.0-dev
 
+**Metals come from more than one ore.** Lead, zinc and gold can be won from massive sulphide ore. Tin and platinum can be washed from placers. Aluminium can be made with sodium, or with cryolite made from fluorspar. Sulphur can come from natural gas. A region without one ore may now have another. The lead miners of planet 7 have stopped waiting for a kind of rock that was never coming.
+
 **The laws have a tab of their own.** Laws holds the rent dividend, public schooling, the pension and university places. Each law shows the year it took force, and whether the book or an edit put it there. Rest on another answer to see who would have paid and who would have got last year. The owners have read the rows on schooling and find them very fair.
 
 **Every computer plays the same game.** A game plays out alike on one core or on many. Each version is now checked for that, year by year, to the last digit. The surveyors working side by side must now keep their elbows in.
