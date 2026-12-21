@@ -84,7 +84,7 @@ fn main() {
             );
         }
         said = st.purse.years.len();
-        if g.last_year() >= to {
+        if g.last_year() >= to || trace.is_some_and(|y| g.last_year() >= y) {
             break;
         }
     }

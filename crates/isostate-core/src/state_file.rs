@@ -72,7 +72,7 @@ pub const MAGIC: &[u8; 8] = b"ISOSAVE\n";
 /// `Landform::history`, `node`, `lith` and `waters`: docs/rules/land.md, "What the living
 /// things read";
 /// 27 the rate on rent and the parish's relief, `PurseState::tax`, `rent_rate`, `relief`
-/// and `rent_town`, their sums in `Month`, `YearSums` and `PurseYear`, the books' `tax_rent`
+/// and `rent_town`, their sums in `Month`, `YearSums` and `PurseYear`, the ages' deaths of a dearth, the books' `tax_rent`
 /// and `relief`, and the kitchens' `Reading::hands_short`: docs/rules/state.md and relief.md.)
 pub const LAYOUT: u32 = 27;
 
@@ -83,7 +83,7 @@ pub const LAYOUT: u32 = 27;
 /// as a type moved to another module of the same name, or a new compiler's
 /// way of naming a type, is set here without changing `LAYOUT`.) A save's
 /// head carries it, and a save whose fingerprint is another is not opened.
-pub const SHAPE: u64 = 0x6468_2448_18b4_ca24;
+pub const SHAPE: u64 = 0x7341_db6b_5f4e_7490;
 
 // ---------------------------------------------------------------- writing and reading
 

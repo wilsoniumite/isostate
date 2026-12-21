@@ -13,6 +13,7 @@ The help card in the game (H, Backlog) reads three parts of this page, so their 
 | The rate, R1 | Economy | `rate-season` | parked: built, but the rate sits at the floor (1.75%) in every town, and taken from the plans' own returns (100% to 9,000%) it drowned the merchants. Comes back with R2 once plans read the reckoning (`rate-season-state.md`) |
 | Who knows how | World | `who-knows-how` | parked: who earns has landed. Since the schedule (19 December, [schedule.md](designs/schedule.md)) no idea is found before history's year and counts are refused, so its chance from work on an idea's goods would come after that year, in place of the one chance; comes back by order of work 3 ([goods.md](designs/goods.md), "Who knows how, parked") |
 | The book on the screen, politics pieces 1 and 2 ([politics.md](designs/politics.md)) | Player | `the-book` | built, waiting to land: the Laws tab, the rent dividend's part (`rent_by_head`, read in `econ::pay_rent`), and who pays and who gets under each answer (`laws.rs`, [laws.md](rules/laws.md)). Pieces 3 to 6 are the next builder's |
+| What the state taxes and poor relief, politics pieces 4 and 3 ([politics.md](designs/politics.md)) | Player | `the-purse` | built, waiting to land: `state.tax` (pay, or rent first and pay for the rest) and `state.relief` (none, or the parish out of a rate on the town's rent) on the Laws tab with their sheets; coverage beside the rent dividend. Layout 27: saves of 0.8 no longer open |
 | Prices that ration | Economy | `prices-ration` | parked: waits for the land's season and the reckoning ([market.md](designs/market.md), "What it needs first") |
 
 ## The order of work
@@ -107,6 +108,9 @@ Taken up when somebody is in the same files, or between large pieces. A fault is
 - The licences of every crate the download carries.
 - A graphics card that drops out should not cost the session.
 - The Mac and Linux builds, played once at a real desk.
+- The parish's relief is a month late (the-purse, 21 December): `purse::rents` runs after `econ::step_month`, so money given for a month's shortfall is spent the next month. Paid before the month's buying (beside `hh_spend` in `econ::step_month`) it would feed a dearth's first month too; that file is the market's rework's.
+- Coverage runs from 0.7 in 1750 to 5 to 10 by 1950 to 2050 on planets 1 and 7, against the paper's 0.05 to 0.30 for the United States (the-purse, 21 December): the bare living (`State::subcost`, every need's floor at the cheapest good serving it, `content.subsistence`) is the 1750 floor at ever cheaper goods and falls below 1% of income a head. A bare living that is what a person can live on in their own time and town (room, warmth, care, school) would answer the paper's measure; it waits for the floors to be read from the time's own living.
+- In planet 7's dearth of 1752 the hungry towns' staple markets held a quarter to a third of what was asked (the-purse, 21 December): relief of £13,751 (0.6% of income, a poor rate of 5% on the rent) left the toll at 9.2 a thousand. A dearth in the game is the shelf's, not the purse's; trade does not bring grain to a famine town within the month.
 
 ## Waiting on Stella
 

@@ -6,6 +6,10 @@ What changed for a player in each marked version, the newest first. The game sho
 
 **The laws have a tab of their own.** Laws holds the rent dividend, public schooling, the pension and university places. Each law shows the year it took force, and whether the book or an edit put it there. Rest on another answer to see who would have paid and who would have got last year. The owners have read the rows on schooling and find them very fair.
 
+**A tax on rent, and poor relief.** Two new laws sit on the Laws tab. Tax base says whether schools and pensions are paid from wages or from the land's rent. Poor relief gives workers short of food the money to buy it, out of their town's rent. Coverage, beside the rent dividend, says how much of everybody's bare living the rent could pay. Where the granary is empty, the parish's shillings feed nobody.
+
+**Saves from 0.8 stay in 0.8.** A save now holds the treasury's rate on rent and the parish's relief. A game saved by 0.8.0 no longer opens here; finish it in 0.8.0.
+
 **Every computer plays the same game.** A game plays out alike on one core or on many. Each version is now checked for that, year by year, to the last digit. The surveyors working side by side must now keep their elbows in.
 
 ## 0.8.0

@@ -76,6 +76,16 @@ the series `state_coverage`, the year's figure in its twelve months as the
 gauges' are, and it stands on the Laws tab beside the rent dividend, with its
 graph in the tooltip. It watches only. Its numbers are the game's own.
 
+Read beside the paper's, it is far too high. On planets 1 and 7, half settled,
+it is 0.78 and 0.75 in 1750, 0.98 and 1.23 in 1800, 2.0 and 2.5 in 1850, 5.0
+and 6.9 in 1900, 5.9 and 7.2 in 1950, 7.9 and 9.8 in 2000, and 5.6 and 10.5 in
+2050 (21 December 2026). The rent is a tenth of income or less, as history's;
+the bare living is what is wrong: it is 1750's floor of each need at the
+cheapest good that serves it, about a sixth of income in 1750 and under one
+hundredth by 2000. The paper's bare living is what a person can live on in their
+own time. Until the floors are read from the time's living, coverage tells how
+cheap the oldest floor became, not what rent could pay.
+
 ### The linked measure
 
 1. `linked::start` (from `sim::start_from`, once the warm-up is over) makes
