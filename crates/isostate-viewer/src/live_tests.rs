@@ -219,6 +219,10 @@ fn same_months(a: &Table, b: &Table, ts: impl Iterator<Item = usize>, when: &str
 fn same(a: &Table, b: &Table, when: &str) {
     let (ra, rb) = (&a.r, &b.r);
     assert_eq!(ra.filled, rb.filled, "{when}: years played");
+    // what the ground is painted from: the land's own living things, its deposits and its year
+    // (a game opened from a save painted its ground by its classes alone until 21 December 2026)
+    let land = |r: &Replay| r.land.as_deref().map(|l| (l.living.is_some(), l.deposits.kinds.len(), l.year.is_some()));
+    assert_eq!(land(ra), land(rb), "{when}: what the land is painted from (living things, deposits, the region's year)");
     for (name, x, y) in [
         ("land use", &ra.use_, &rb.use_),
         ("intensity", &ra.inten, &rb.inten),
