@@ -95,8 +95,10 @@ The default game, planet 7, half settled, played at the fastest pace with no win
 | start | 1.58 GB | 3.76 GB | 2.71 | 4.92 |
 | 1800 | 1.88 | 4.64 | 3.01 | 5.71 |
 | 1900 | 2.74 | 6.28 | 3.78 | 7.19 |
+| 1950 | 3.33 | 7.77 | | |
+| the peak, to 1950 | | 9.36 | | 9.27, to 1920 |
 
-The first frame is 1.16 GB lower, and 1800 and 1900 about 1 GB. The bar's first frame under 3 GB is not reached: the graphics hold 1.25 GB of their own (below), and the window's run, plots and meshes in hand some 0.4. 1950 and the peak to 2050 were not measured here (a run to 1900 took an hour and a half beside the tests); the Thin country was not measured again.
+The first frame is 1.16 GB lower, and 1800 and 1900 about 1 GB. The bar's first frame under 3 GB is not reached: the graphics hold 1.25 GB of their own (below), and the window's run, plots and meshes in hand some 0.4. Nor is the bar's never over 6 GB: the peak to 1950 is 9.4 GB, the spikes of a year and its save on top of what stands, as before. The window's run grows to 691 MB by 1950, its header (the news, the works' list) 326 MB of it, and the tables by town and good reach in 2050 what they took from the first frame before. 2050 was not played here (1950 took two hours beside the tests), and the Thin country was not measured again.
 
 ## The graphics (books-sparse)
 
