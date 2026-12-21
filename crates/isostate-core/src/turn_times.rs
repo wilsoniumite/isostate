@@ -146,8 +146,10 @@ pub enum Step {
     /// ways' works, the money counted and checked, the observer.
     MonthAfter,
     /// `by_month::month` whole: the month's review and entry (also timed
-    /// as `review` and `entry`) and the room and the rings they read.
+    /// as `review` and `entry`) and the rings they read.
     MonthByMonth,
+    /// The month's line (`line::month`), inside `month: households`.
+    MonthLine,
     // The yearly step (`sim::yearly`), part by part, so that what is left of
     // `yearly` beside them is small
     /// `people::growth` and `people::migration`.
@@ -192,9 +194,32 @@ pub enum Step {
     CoursesSeek,
     /// Each built course graded (`finder::grade`, three a link).
     CoursesGrade,
+    // The month's line (`line::find`), part by part
+    /// Before the sweep: the works' runs, the asks, the hours at home.
+    LineSetup,
+    /// The sweep (`line::sweep`): the households' choice, every good's ways
+    /// costed and its line found over every town (`line::solve`).
+    LineSolve,
+    /// After the sweep: what the line asks of every way, the works to be built.
+    LineEnd,
+    /// The heap's entries taken in `line::solve`, counted (no seconds).
+    LinePops,
+    // The works' entry (`firms::entry_where`), part by part
+    /// The towns' proposals (`entry::proposals`).
+    EntryPropose,
+    /// The proposals taken in turn, each trade weighed again as works go on the line.
+    EntryQueue,
+    /// `firms::evaluate_sites`, every call.
+    EntrySites,
+    /// A plan read on the line (`Line::left`), every call.
+    EntryLeft,
+    /// The load a plan is built to (`Line::size`), every call.
+    EntrySize,
+    /// `works::Pools::new`.
+    EntryPools,
 }
 
-const N: usize = 63;
+const N: usize = 74;
 const NAMES: [&str; N] = [
     "months",
     "year's end",
@@ -239,6 +264,7 @@ const NAMES: [&str; N] = [
     "month: bookkeeping",
     "month: after",
     "month: by month",
+    "month: line",
     "yearly: people",
     "yearly: tech",
     "yearly: roads",
@@ -259,6 +285,16 @@ const NAMES: [&str; N] = [
     "courses: box",
     "courses: seek",
     "courses: grade",
+    "line: setup",
+    "line: solve",
+    "line: end",
+    "line: pops",
+    "entry: propose",
+    "entry: queue",
+    "entry: sites",
+    "entry: left",
+    "entry: size",
+    "entry: pools",
 ];
 
 /// Whether the turn is timed (read once from `ISOSTATE_TURN_TIMES`).

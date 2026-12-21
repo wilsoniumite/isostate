@@ -69,11 +69,15 @@ fn the_rate_is_1_764_per_cent_a_year_on_every_island() {
         let rate = money[12 * (y + 1)] / money[12 * y] - 1.0;
         assert!((rate - want).abs() < 1e-9, "year {y}: {rate}");
     }
-    // the same money on two islands, month for month: each begins with the
-    // same purses for the same people, and nothing but the rule moves the total
+    // the same growth on two islands, month for month: nothing but the rule moves the total
+    // (the same money, until 21 December 2026: each island began with the same purses for the
+    // same people while every trade opened in every town. A trade too small for a works of
+    // its least size now opens with none, `sim::seed_firms`, and an opening works begins
+    // with six months of its sales, so two islands begin a thousandth apart)
     let (_, other) = money_by_month(&params(2), 4, 1.0);
+    assert!(rel(money[0], other[0]) < 0.01, "the two islands begin with {:.9e} and {:.9e}", money[0], other[0]);
     for (k, (a, b)) in money.iter().zip(&other).enumerate() {
-        assert!(rel(*a, *b) < 1e-9, "month {k}: {a:.9e} on island 1 and {b:.9e} on island 2");
+        assert!(rel(*a / money[0], *b / other[0]) < 1e-9, "month {k}: {a:.9e} on island 1 and {b:.9e} on island 2");
     }
 }
 

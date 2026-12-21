@@ -1218,7 +1218,10 @@ inputs = { timber = 1.4 }
 heat = 0.0
 labor = 0.28
 capital = { timber = 2, tools = 0.05 }
-K0 = 60.0
+# K0: a shop of the hand, 2 hands at its A0 (2 / (1.8 x labor)); no plant bill, worked by hand. Source: Atack, Bateman
+# and Margo (2008), EEH 45, p. 185, the artisan shop (crates/isostate-matter/data/choices.toml, [load]). Until 21 December
+# 2026 60.0, picked by hand (30 hands).
+K0 = 3.97
 known = true
 seed = true
 group = "building"
@@ -1306,7 +1309,10 @@ inputs = { grain = 1.2 }
 heat = 0.4
 labor = 0.1
 capital = { timber = 3, bricks = 2, stone = 1 }
-K0 = 300.0
+# K0: a shop of the hand, 2 hands at its A0 (2 / (1.8 x labor)); no plant bill, worked by hand. Source: Atack, Bateman
+# and Margo (2008), EEH 45, p. 185, the artisan shop (crates/isostate-matter/data/choices.toml, [load]). Until 21 December
+# 2026 300.0, picked by hand (54 hands).
+K0 = 11.11
 known = true
 seed = true
 group = "estates"
@@ -1625,7 +1631,10 @@ inputs = { timber = 2.5 }
 heat = 1.0
 labor = 0.45
 capital = { timber = 4, bricks = 2 }
-K0 = 40.0
+# K0: a shop of the hand, 2 hands at its A0 (2 / (1.8 x labor)); no plant bill, worked by hand. Source: Atack, Bateman
+# and Margo (2008), EEH 45, p. 185, the artisan shop (crates/isostate-matter/data/choices.toml, [load]). Until 21 December
+# 2026 40.0, picked by hand (32 hands).
+K0 = 2.47
 known = true
 seed = true
 group = "coal"

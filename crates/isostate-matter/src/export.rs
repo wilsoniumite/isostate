@@ -79,9 +79,10 @@ pub struct Load {
     pub massless_hours: f64,
     pub decay: f64,
     pub food_decay: f64,
-    pub least_k0: f64,
-    pub most_k0: f64,
-    pub usual_value: f64,
+    /// the least works of a row whose plant no source sizes, in hands at the skill it is found with: a shop
+    /// where a hand can work the row (`hand_way::marks`), else a factory (`compile::Sizes`)
+    pub shop_hands: f64,
+    pub factory_hands: f64,
     /// months of its hands' wages a trade of the hand holds in tools
     pub tool_months: f64,
 }
@@ -315,7 +316,7 @@ fn base_world(mx: &mut Matter, root: &Path, ch: &Choices) -> Result<BaseWorld, S
     if compile::read_hand(&hand)?.trade.iter().any(|t| t.row == crate::soap::ROW) {
         crate::soap::add(mx)?;
     }
-    let arm = Arm::default();
+    let arm = Arm { sizes: Some(sizes(mx, ch)?), ..Arm::default() };
     let written = compile::compile_with_opening(mx, &content, &tasks, &hand, &arm, "(the tree's own)", None).map_err(|e| format!("the compile: {e}"))?;
     let file = |n: &str| written.files.iter().find(|(k, _)| k == n).map(|(_, t)| t.clone()).ok_or(format!("the compile wrote no {n}"));
     let overlay = file("content.toml")?;
@@ -880,14 +881,19 @@ pub fn export(root: &Path) -> Result<Export, String> {
         world.sectors.push(GSector { name: l.sector.clone(), good: c.name.clone(), alpha, a });
     }
     let (prices, by) = compile::recursion(&world, &fixed, rule);
+    let sizes = sizes(&mx, &ch)?;
     for c in cards.values_mut().chain(way_cards.iter_mut()) {
         c.price = prices[&c.name];
-        // the usual size where no source names the least works: as many loads as are worth `usual_value` hours at the
-        // game's own price (until 18 December 2026 at matter's first decade's, which for a floor of a house was a
-        // twentieth of the game's, and then held under `most_value` hours at the game's price: a cap)
+        // the least works where no source names it: a shop of the hand or the least factory, in hands (until
+        // 21 December 2026 as many loads as were worth 450 hours at the game's price, which held 204 of the 255
+        // rows' least works under one hand)
         if c.k0.is_nan() {
-            let worth_h = c.price / hand.chosen.wage * HOURS_A_MONTH;
-            c.k0 = sig((ch.load.usual_value / worth_h.max(1e-9)).clamp(ch.load.least_k0, ch.load.most_k0), 3);
+            if let Some((k, words)) = sizes.k0(Some(c.row), !c.no_bill, c.labor, 1.0) {
+                c.k0 = k;
+                let _ = write!(c.bill, "; K0 from {words}");
+            }
+        } else {
+            c.bill.push_str("; K0 from its own bill's least works");
         }
     }
 
@@ -1149,7 +1155,7 @@ fn plant(mx: &Matter, ch: &Choices, f: &Folder, acc: &Acc, tools_h: f64, labor: 
                     let read = crate::plant_bills::data_of(&b.key)
                         .is_none_or(|d| d.from.is_none() && d.least.as_ref().is_some_and(|l| !l.src.is_empty() && l.est.is_empty()));
                     if read && b.least > 0.0 && b.least.is_finite() {
-                        k0 = Some((b.least / a_year).clamp(ch.load.least_k0, ch.load.most_k0));
+                        k0 = Some(b.least / a_year);
                     }
                     named.insert(0, format!("{} (life {} years{})", b.key, b.life_years, if b.estimated { ", estimated" } else { "" }));
                 } else if !named.iter().any(|n: &String| n.starts_with(&b.key)) {
@@ -1919,4 +1925,9 @@ fn hand_ways(mx: &Matter, ch: &Choices, world: &Game, map: &Map, tools_h: f64, c
     }
     let notes = vec![format!("hand's ways: {} of the {} goods a works makes; {} of the {} known in 1750 ({} with none)", ways.len(), made.len(), by_hand_1750, in_1750.len(), none.len())];
     Ok((t, notes))
+}
+
+/// The least works where no source names it (`compile::Sizes`): matter's marks of the rows a hand can work.
+fn sizes(mx: &Matter, ch: &Choices) -> Result<compile::Sizes, String> {
+    Ok(compile::Sizes { by_hand: crate::hand_way::marks(&mx.hm, &ch.hand)?, shop_hands: ch.load.shop_hands, factory_hands: ch.load.factory_hands })
 }
