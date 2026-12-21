@@ -20,6 +20,7 @@
 | [supply.md](supply.md) | Every way of getting a good, cheapest first: the price as the cost of the last unit needed, and a plan read at the price it leaves. Written 19 December |
 | [regions.md](regions.md) | Bigger regions, more towns |
 | [schedule.md](schedule.md) | Ideas on history's schedule: no idea before history's year, then found where its precursors are in use. Written 19 December |
+| [speed.md](speed.md) | Where a late year's time goes, by part; what a save costs; the month on threads and works pooled, designed. Written 21 December |
 | [politics.md](politics.md) | The book of laws, and who wants what: every law a cause the rules read, a group's stand reckoned from the books, laws that come by voice and not by date. Written 21 December |
 | [twin.md](twin.md) | The region left alone: the same region played again from before the first edit, dashed on every chart, and the butterfly that says how far to trust the gap. Written 21 December |
 
