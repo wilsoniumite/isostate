@@ -232,9 +232,8 @@ fn the_island_opens_with_builders_and_they_take_the_quarries_work() {
     assert_eq!((off.content.G, on.content.G), (16, 25));
     assert!(!off.state.series.index.contains_key("out_building"), "without the tree a run does not know of building work");
     // 1750 opens with the trades in place: builders, sawyers, lime burners, brewers, potters
-    for good in ["building", "lumber", "lime", "beer", "pottery", "chemicals", "glass", "paper"] {
-        assert!(year_mean(&on, &format!("out_{good}"), 1750) > 0.0, "{good} is made in 1750");
-    }
+    let unmade: Vec<&str> = ["building", "lumber", "lime", "beer", "pottery", "chemicals", "glass", "paper"].into_iter().filter(|good| !(year_mean(&on, &format!("out_{good}"), 1750) > 0.0)).collect();
+    assert!(unmade.is_empty(), "not made in 1750: {unmade:?}");
     assert_eq!(year_mean(&on, "out_gas", 1759), 0.0, "nobody knows how to make gas yet");
     // households buy their shelter from builders, and the island digs less stone for it
     // (over 0.8 until 21 December 2026; 0.78 with a made good at the cost of the last way

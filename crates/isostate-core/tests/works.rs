@@ -283,6 +283,9 @@ fn plant_parts_are_paid_on_receipt_and_abandoned_when_the_works_closes() {
     C.m_cap.row_mut(m).fill(0.0);
     C.m_cap[(m, stone)] = 3.0;
     C.m_cap[(m, iron)] = 1.0e-8;
+    // (21 December 2026: a works under half its trade's least size is closed at the review,
+    // `works::least_K`, so the test's smithy of 4 is of a trade whose least works is 4)
+    C.m_K0[m] = 4.0;
     let (mut st, mut streams) = init_state(&P, &C);
     let t = st.town_active.iter().position(|&a| a).unwrap();
     let cell = st.town_node[t];

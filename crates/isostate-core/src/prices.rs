@@ -453,11 +453,26 @@ mod tests {
 // works is proposed that would need it, its price does not move, and no screen
 // shows one. A good carried between towns has a price in every town if it has
 // one in any, since the merchants could bring it.
+//
+// A maker is one that can get what it needs. A method a town knows makes its
+// goods there only where every good of its run and its plant has a price in the
+// town, and a fuel if it burns any (`can_source`, the test entry already made
+// of a plan); a hand, where the goods it buys have. Until 21 December 2026 a
+// method known was a maker whatever it needed: zinc had a price wherever its
+// works on zinc ore were known, on a planet with no such ore, so brass had one,
+// and works of slide rules, water frames and phonographs were founded to wait
+// for brass that nobody could make (1,098 slide-rule works without a hand on
+// planet 7's half start in 1900, docs/DEVLOG.md of that day).
+
+/// Whether a maker that needs the goods `needs`, and burns fuel if `burns`,
+/// can get them where the goods of `row` have a price.
+fn can_get(C: &Content, row: &[bool], needs: &[usize], burns: bool) -> bool {
+    needs.iter().all(|&g| row[g]) && (!burns || C.fuel_goods.iter().any(|&g| row[g]))
+}
 
 /// Whether each good has a price in each town, by town and then good (`t * G + g`).
 pub fn priced(st: &State, C: &Content) -> Vec<bool> {
     let (T, G) = (st.price.rows, C.G);
-    let mut out = vec![false; T * G];
     // what the land gives, it gives in every town; a mine gives only where the
     // region holds its ground (goods.md, piece 4): an ore of a ground the planet
     // laid none of here has no maker, nor a crop no square's year fits, nor
@@ -473,35 +488,71 @@ pub fn priced(st: &State, C: &Content) -> Vec<bool> {
             land[g] = true;
         }
     }
-    for t in 0..T {
-        let row = &mut out[t * G..(t + 1) * G];
-        for g in 0..G {
-            row[g] = land[g] || st.inv[(t, g)] > 0.0;
-        }
-    }
-    for m in 0..C.M {
+    // what each method needs to run and to be built, and each hand to work
+    let needs: Vec<Vec<usize>> = (0..C.M).map(|m| (0..G).filter(|&g| C.m_in[(m, g)] > 0.0 || C.m_cap[(m, g)] > 0.0).collect()).collect();
+    // a good a hand can make at home has a maker in every town (docs/designs/supply.md)
+    let year = crate::line::year_of(st, C);
+    let hands: Vec<(usize, Vec<usize>, bool)> = (0..G)
+        .filter(|&g| crate::line::hand_can(C, st, g, year))
+        .map(|g| {
+            let h = crate::line::hand_of(C, g).expect("a hand that can has a way");
+            (g, h.inputs.iter().map(|x| x.0).collect(), h.heat > 0.0)
+        })
+        .collect();
+    let known: Vec<Vec<usize>> = (0..T).map(|t| (0..C.M).filter(|&m| st.know[(t, m)] > crate::prices::KNOWN).collect()).collect();
+    let traded: Vec<usize> = (0..G).filter(|&g| C.traded.get(g).copied().unwrap_or(true)).collect();
+    // every method known and every hand begins as a maker; those that cannot get
+    // what they need are taken away, and the goods only they made with them, until
+    // none goes. (Taken away, not added from nothing: makers that need each
+    // other's goods, the furnace whose plant is of iron, keep each other.)
+    let mut makes: Vec<Vec<bool>> = known.iter().map(|ms| vec![true; ms.len()]).collect();
+    let mut works: Vec<Vec<bool>> = (0..T).map(|_| vec![true; hands.len()]).collect();
+    loop {
+        let mut out = vec![false; T * G];
         for t in 0..T {
-            if st.know[(t, m)] > crate::prices::KNOWN {
-                for &(g, _) in &C.method_outputs[m] {
-                    out[t * G + g] = true;
+            let row = &mut out[t * G..(t + 1) * G];
+            for g in 0..G {
+                row[g] = land[g] || st.inv[(t, g)] > 0.0;
+            }
+            for (i, &m) in known[t].iter().enumerate() {
+                if makes[t][i] {
+                    for &(g, _) in &C.method_outputs[m] {
+                        row[g] = true;
+                    }
+                }
+            }
+            for (i, h) in hands.iter().enumerate() {
+                if works[t][i] {
+                    row[h.0] = true;
                 }
             }
         }
-    }
-    // a good a hand can make at home has a maker in every town (docs/designs/supply.md)
-    let year = crate::line::year_of(st, C);
-    for g in (0..G).filter(|&g| crate::line::hand_can(C, st, g, year)) {
+        for &g in &traded {
+            let anywhere = (0..T).any(|t| st.town_active[t] && out[t * G + g]);
+            for t in 0..T {
+                out[t * G + g] = anywhere;
+            }
+        }
+        let mut gone = false;
         for t in 0..T {
-            out[t * G + g] = true;
+            let row = &out[t * G..(t + 1) * G];
+            for (i, &m) in known[t].iter().enumerate() {
+                if makes[t][i] && !can_get(C, row, &needs[m], C.m_heat[m] > 0.0) {
+                    makes[t][i] = false;
+                    gone = true;
+                }
+            }
+            for (i, h) in hands.iter().enumerate() {
+                if works[t][i] && !can_get(C, row, &h.1, h.2) {
+                    works[t][i] = false;
+                    gone = true;
+                }
+            }
+        }
+        if !gone {
+            return out;
         }
     }
-    for g in (0..G).filter(|&g| C.traded.get(g).copied().unwrap_or(true)) {
-        let anywhere = (0..T).any(|t| st.town_active[t] && out[t * G + g]);
-        for t in 0..T {
-            out[t * G + g] = anywhere;
-        }
-    }
-    out
 }
 
 /// A quantity of a good smaller than this, in its own units, is a crumb, and

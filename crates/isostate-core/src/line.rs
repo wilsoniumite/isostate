@@ -1613,6 +1613,23 @@ impl Line {
         fixed + hh + sent
     }
 
+    /// A plan's reading of town `t`'s buyers of good `g` at the price `x`, by
+    /// part, for a trace (`plan_need` is their sum): the year's asks that do
+    /// not read the price, the households at `x`, and what the town's ways
+    /// sent away over the year.
+    pub fn plan_reads(&self, t: usize, g: usize, x: f64) -> (f64, f64, f64) {
+        let k = t * self.goods + g;
+        let fixed = self.fixed_year.get(k).copied().filter(|v| v.is_finite()).unwrap_or(self.asks[k].fixed);
+        let sent = self.sent_year.get(k).copied().filter(|v| v.is_finite()).unwrap_or(self.sent[k]);
+        (fixed, self.plan_need(t, g, x) - fixed - sent, sent)
+    }
+
+    /// Town `t`'s ways of good `g` as a plan reads them, for a trace: (cost,
+    /// load), its own at their plant and what came in (`plan_ways`).
+    pub fn plan_reads_ways(&self, t: usize, g: usize) -> Vec<(f64, f64)> {
+        self.plan_ways(t, g)
+    }
+
     /// What a unit of works `f`'s good costs it at the market as a plan of
     /// its own reads it: over the year, or the month's where it has no year yet.
     pub fn plan_cost_of(&self, f: usize, g: usize) -> Option<f64> {

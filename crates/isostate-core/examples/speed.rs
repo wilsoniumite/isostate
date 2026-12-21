@@ -1074,6 +1074,32 @@ fn main() {
                 };
                 println!("    town {:>2} cost {:>10.4} can give {:>10.2}, gave {:>10.2} in all, {:>10.2} here: {what}", way.town, way.cost, way.cap, line.gives[gd][w], here[w]);
             }
+            // what a plan reads there: the ways at their plant, what is on order, and the
+            // buyers at a few prices, by part
+            {
+                let mut ways = line.plan_reads_ways(t, gd);
+                ways.sort_by(|a, b| a.0.total_cmp(&b.0));
+                let orders = line.orders_at(t, gd);
+                let own: f64 = line.ways[gd].iter().filter(|w| w.town == t && matches!(w.from, isostate_core::line::From::Works(_))).map(|w| w.cap).sum();
+                let plant: f64 = line.ways[gd].iter().filter(|w| w.town == t).filter_map(|w| match w.from { isostate_core::line::From::Works(f) => Some(line.plant[f].max(w.cap)), _ => None }).sum();
+                println!("  a plan reads: the town's works can give {own:.1} this month and {plant:.1} at their plant; {} loads on order, {:.1} a month in all; brought {:.1}", orders.len(), orders.iter().map(|o| o.1).sum::<f64>(), line.brought[k].iter().map(|b| b.1).sum::<f64>());
+                let mut o = orders.clone();
+                o.sort_by(|a, b| a.0.total_cmp(&b.0));
+                for (c, q) in o.iter().take(12) {
+                    println!("    on order: cost {c:>10.4}, {q:>10.2} a month");
+                }
+                let mut at: Vec<f64> = ways.iter().map(|w| w.0).chain(o.iter().map(|x| x.0)).filter(|c| c.is_finite()).collect();
+                at.push(line.price[k]);
+                at.sort_by(|a, b| a.total_cmp(b));
+                at.dedup_by(|a, b| (*a - *b).abs() < 1e-9 * b.abs());
+                let n = at.len();
+                let pick: Vec<f64> = if n <= 8 { at.clone() } else { (0..8).map(|i| at[i * (n - 1) / 7]).collect() };
+                for x in pick {
+                    let (fixed, hh, sent) = line.plan_reads(t, gd, x);
+                    let below: f64 = ways.iter().chain(o.iter()).filter(|w| w.0 <= x).map(|w| w.1).sum();
+                    println!("    at {x:>10.4}: the year's asks that do not read the price {fixed:>12.1}, households {hh:>12.1}, sent away {sent:>12.1}; the ways and orders at or under it give {below:>12.1}");
+                }
+            }
             let hurdle = isostate_core::plans::hurdle(P);
             println!("  plans (the rate to beat {hurdle:.3}; the town's purses hold {:.0}):", isostate_core::firms::town_pool(st, P, t));
             for m in (0..C.M).filter(|&m| C.method_makes(m, gd)) {
@@ -1217,118 +1243,74 @@ fn main() {
                 lo += 10;
             }
         }
-        Some("retake") => {
-            // speed retake --seed S --start START --end YEAR [--saves DIR --at 1900,1950]: the
-            // rulers a landing is read by, on one history played as the report plays it, month
-            // by month. A line a year: the processor's seconds (the whole program's, every
-            // thread: run it with ISOSTATE_THREADS=1, as docs/designs/speed.md's tables were),
-            // the clock's, the people, the works' records alive and their shops, the towns, the
-            // months somebody somewhere went hungry, what the wage buys (the game's chart) and
-            // the months of grain a month's wage buys, the share in towns, the hands on the
-            // land, the goods made, the made goods' unmet share by the year's books (the Goods
-            // panel's, at the towns' prices) and the works that have held an order over a
-            // twentieth of their plant for a year or more. Then the half-centuries: the people
-            // at the mark, the hungry months in it, and the middle and slowest year's seconds
-            let seed: u64 = arg("--seed").map_or(7, |s| s.parse().expect("a seed"));
-            let start = arg("--start").unwrap_or_else(|| "half".into());
-            let end: i64 = arg("--end").map_or(2050, |s| s.parse().expect("a year"));
-            let saves = arg("--saves").map(std::path::PathBuf::from);
-            let at: Vec<i64> = arg("--at").map_or_else(Vec::new, |s| s.split(',').map(|y| y.parse().expect("a year")).collect());
-            let mut g = Game::begin_with(Rules::Game, seed, 0, end, &start, Switches::default(), &Default::default()).expect("a start");
-            let key = isostate_core::goods_groups::Key::of(&g.sim.content);
-            let by_works: Vec<bool> = (0..g.sim.content.G).map(|k| g.sim.content.method_out.contains(&k)).collect();
-            // months each works has held an order over a twentieth of its plant, without a break
-            let mut waited: Vec<u32> = Vec::new();
-            // (year, cpu, clock, people, hungry)
-            let mut rows: Vec<(i64, f64, f64, f64, f64)> = Vec::new();
-            let mut stopped = None;
-            'years: while g.last_year() < end {
-                let (c0, t0) = (cpu_seconds(), Instant::now());
-                let mut hungry = 0usize;
-                let mut baskets = isostate_core::basket::Sums::default();
-                loop {
-                    let done = match g.month() {
-                        Ok(d) => d,
-                        Err(e) => {
-                            stopped = Some(format!("{}: {e}", g.last_year() + 1));
-                            break 'years;
-                        }
-                    };
-                    let st = &g.sim.st;
-                    hungry += (st.engel.meals.month.hungry > 0.0) as usize;
-                    baskets.add_month(st, &g.sim.content, &g.sim.params);
-                    waited.resize(st.F_count, 0);
-                    for f in 0..st.F_count {
-                        let o = st.f_order_K.get(f).copied().unwrap_or(0.0);
-                        waited[f] = if st.f_alive[f] && o > 0.05 * (st.f_K[f] + o) { waited[f] + 1 } else { 0 };
+        Some("makers") => {
+            // speed makers SAVE: the goods that have a price in the save (`State::priced`, as
+            // its last month left it) and none by the rule as it is built here
+            // (`prices::priced`: a maker is one that can get what it needs), and the works
+            // standing that make them or need them: how many, their hands, their plant on
+            // order. Read on a save made before the rule, it counts the works the rule
+            // would not have founded
+            let path = args.get(1).expect("a save");
+            let (_, g, _): (_, Game, Packed) = save::open_file(std::path::Path::new(path)).expect("the save");
+            let (st, C) = (&g.sim.st, &g.sim.content);
+            let (T, G) = (st.price.rows, C.G);
+            let now = isostate_core::prices::priced(st, C);
+            let any = |v: &[bool], k: usize| (0..T).any(|t| st.town_active[t] && v.get(t * G + k).copied().unwrap_or(false));
+            let lost: Vec<usize> = (0..G).filter(|&k| any(&st.priced, k) && !any(&now, k)).collect();
+            println!("{}: {} goods have a price somewhere in the save, {} by the rule here; {} lose theirs:", g.last_year() + 1, (0..G).filter(|&k| any(&st.priced, k)).count(), (0..G).filter(|&k| any(&now, k)).count(), lost.len());
+            let alive: Vec<usize> = (0..st.F_count).filter(|&f| st.f_alive[f]).collect();
+            let (mut makers, mut users) = (vec![false; alive.len()], vec![false; alive.len()]);
+            for &k in &lost {
+                let mut make = (0usize, 0.0f64, 0.0f64);
+                let mut need = (0usize, 0.0f64, 0.0f64);
+                for (i, &f) in alive.iter().enumerate() {
+                    let m = st.method(f);
+                    if C.method_outputs[m].iter().any(|o| o.0 == k) {
+                        make = (make.0 + 1, make.1 + st.f_labor[f], make.2 + st.f_order_K[f]);
+                        makers[i] = true;
                     }
-                    if done {
-                        break;
+                    if C.m_in[(m, k)] > 0.0 || C.m_cap[(m, k)] > 0.0 {
+                        need = (need.0 + 1, need.1 + st.f_labor[f], need.2 + st.f_order_K[f]);
+                        users[i] = true;
                     }
                 }
-                g.turn();
-                let (cpu, clock) = (cpu_seconds() - c0, t0.elapsed().as_secs_f64());
-                let y = isostate_core::report::read_year(&g.sim, hungry, &baskets, Some(cpu));
-                let (st, C) = (&g.sim.st, &g.sim.content);
-                let alive: Vec<usize> = (0..st.F_count).filter(|&f| st.f_alive[f]).collect();
-                let long = alive.iter().filter(|&&f| waited.get(f).copied().unwrap_or(0) >= 12).count();
-                let idle = alive.iter().filter(|&&f| st.f_labor[f] < 1.0).count();
-                let unmet = isostate_core::goods_groups::year_of_books(&key, C, &st.acct.hist, st.acct.hist.n.saturating_sub(1)).map_or(f64::NAN, |b| {
-                    let (u, d) = (0..C.G).filter(|&k| by_works[k]).fold((0.0, 0.0), |(u, d), k| (u + b.goods[k].unmet, d + b.goods[k].demand));
-                    if d > 0.0 { u / d } else { f64::NAN }
-                });
-                println!(
-                    "{} cpu {cpu:.2} clock {clock:.2} people {:.0} records {} shops {:.0} towns {:.0} hungry {hungry} real {:.3} wage/grain {:.2} urban {:.1}% land {:.1}% goods {:.0} unmet {:.1}% waiting {long} underone {idle} living {:.2} allen {:.2}",
-                    y.year,
-                    y.v[0],
-                    alive.len(),
-                    y.v[6],
-                    y.v[4],
-                    y.v[2],
-                    y.v[12],
-                    100.0 * y.v[1],
-                    100.0 * y.v[17],
-                    y.v[5],
-                    100.0 * unmet,
-                    y.v[11],
-                    y.v[18]
-                );
-                rows.push((y.year, cpu, clock, y.v[0], hungry as f64));
-                if let Some(dir) = &saves {
-                    if at.contains(&y.year) {
-                        std::fs::create_dir_all(dir).expect("the saves' folder");
-                        let path = dir.join(format!("p{seed}-{start}-{}.isosave", y.year));
-                        save::write_file(&path, &g, "speed", false, None, 0, &Packed::default()).expect("a save");
-                    }
-                }
+                println!("  {:<34} held {:>10.1}; made by {:>5} works with {:>8.1} hands; needed by {:>5} works with {:>9.1} hands", C.good_name[k], (0..T).map(|t| st.inv[(t, k)]).sum::<f64>(), make.0, make.1, need.0, need.1);
             }
-            match &stopped {
-                Some(e) => println!("STOPPED: {e}"),
-                None => println!("the money check held every month"),
-            }
-            let middle = |mut v: Vec<f64>| -> f64 {
-                v.retain(|x| x.is_finite());
-                v.sort_by(|a, b| a.total_cmp(b));
-                v.get(v.len() / 2).copied().unwrap_or(f64::NAN)
-            };
-            let mut lo = 1750;
-            while rows.iter().any(|r| r.0 > lo) {
-                // (the half-century to a mark: the years after the last mark, to it)
-                let ys: Vec<&(i64, f64, f64, f64, f64)> = rows.iter().filter(|r| if lo == 1750 { r.0 <= 1800 } else { r.0 > lo && r.0 <= lo + 50 }).collect();
-                if let Some(last) = ys.last() {
-                    let slow = ys.iter().fold((0.0f64, 0i64), |a, r| if r.1 > a.0 { (r.1, r.0) } else { a });
-                    println!(
-                        "to {}: people {:.0}; hungry months {:.0}; processor {:.2} s a year at the middle, slowest {:.2} ({}); clock {:.2} at the middle",
-                        last.0,
-                        last.3,
-                        ys.iter().map(|r| r.4).sum::<f64>(),
-                        middle(ys.iter().map(|r| r.1).collect()),
-                        slow.0,
-                        slow.1,
-                        middle(ys.iter().map(|r| r.2).collect())
-                    );
+            let hit: Vec<usize> = (0..alive.len()).filter(|&i| makers[i] || users[i]).collect();
+            let hands: f64 = hit.iter().map(|&i| st.f_labor[alive[i]]).sum();
+            let all: f64 = alive.iter().map(|&f| st.f_labor[f]).sum();
+            println!("works that make or need a good with no maker: {} of {} standing, with {:.0} of {:.0} hands; {} of them hold under a hundredth of a hand", hit.len(), alive.len(), hands, all, hit.iter().filter(|&&i| st.f_labor[alive[i]] < 0.01).count());
+            let idle = alive.iter().filter(|&&f| st.f_labor[f] < 0.01).count();
+            println!("works under a hundredth of a hand, all: {idle}");
+        }
+        Some("series") => {
+            // speed series SAVE [--like TEXT] [--names a,b,c --at 1800,1850]: the monthly
+            // series a save carries from its first year. With no names, their list (those
+            // whose name holds TEXT); with names, each one's mean over the years asked,
+            // a year a column
+            let path = args.get(1).expect("a save");
+            let (_, g, _): (_, Game, Packed) = save::open_file(std::path::Path::new(path)).expect("the save");
+            let s = &g.sim.st.series;
+            let y0 = g.sim.content.start_year;
+            match arg("--names") {
+                None => {
+                    let like = arg("--like").unwrap_or_default();
+                    for (i, n) in s.names.iter().enumerate().filter(|(_, n)| n.contains(&like)) {
+                        println!("{n}\t{}\t{}\t{}", s.meta[i].label, s.meta[i].group, s.meta[i].unit);
+                    }
                 }
-                lo += 50;
+                Some(names) => {
+                    let at: Vec<i64> = arg("--at").unwrap_or_else(|| "1800,1850,1900,1950".into()).split(',').map(|y| y.parse().expect("a year")).collect();
+                    println!("{:<34}{}", "series", at.iter().map(|y| format!("{y:>12}")).collect::<String>());
+                    for n in names.split(',') {
+                        let Some(&k) = s.index.get(n) else {
+                            println!("{n:<34} (no such series)");
+                            continue;
+                        };
+                        let row: String = at.iter().map(|&y| format!("{:>12.4}", isostate_core::observer::annual(&s.data[k], y0, y))).collect();
+                        println!("{n:<34}{row}");
+                    }
+                }
             }
         }
         Some("shape") => {

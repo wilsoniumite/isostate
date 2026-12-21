@@ -58,7 +58,13 @@ fn knowing_how_to_haul_does_not_give_a_town_the_plant() -> Result<(), String> {
         let st = &s.st;
         let column = |name| c.tasks.plant_goods.iter().position(|&g| g == c.gi(name)).unwrap();
         let (crane, truck) = (column("machine_hoist"), column("machine_lorry"));
-        assert!(st.tasks.f_order.iter().any(|r| r[crane] > 0.0));
+        // (an order whether or not the plant could be had, until 21 December 2026: a good
+        // no maker can get its run and plant for has no price, docs/rules/prices.md, "No
+        // price without a maker", and nobody orders a machine that has none)
+        let hoist = c.gi("machine_hoist");
+        let priced = (0..st.T_max).any(|t| st.town_active[t] && isostate_core::prices::has_price(st, t, hoist));
+        assert!(priced || !supplied, "a hoist on the shelf has a price");
+        assert_eq!(st.tasks.f_order.iter().any(|r| r[crane] > 0.0), priced);
         assert_eq!(st.tasks.f_plant.iter().any(|r| r[crane] > 0.0), supplied);
         assert_eq!(st.tasks.cart_plant.iter().any(|r| r[truck] > 0.0), supplied);
         assert_eq!(st.tasks.cart_held.iter().any(|r| r[HAUL] > 0.0), supplied);
@@ -75,7 +81,12 @@ fn both_starts_use_the_same_world_and_a_save_plays_the_next_month_the_same() -> 
         let mut game = Game::begin(Rules::Game, 7, 123, 1900, landfall, Switches::default())?;
         let p = &game.sim.params;
         let c = &game.sim.content;
-        assert_eq!((c.G, c.M), (249, 245));
+        // (249 and 245 until 21 December 2026: the comfort pick names only what a household
+        // keeps, so the stage coach, the hand press, the penny post, the telegraph's
+        // instrument and the wireless, the motor bus and ship, the electric tram, the cinema
+        // and its film left the game, and with them what only they took: the diesel engine,
+        // silver, antimony and the caliche)
+        assert_eq!((c.G, c.M), (235, 232));
         let hay = c.gi("grass");
         let meadow = c.sector_name.iter().position(|s| s == "meadow").unwrap();
         assert!(c.grazed(meadow) && !c.sector_digs[meadow]);
