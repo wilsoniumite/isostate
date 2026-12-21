@@ -1322,6 +1322,11 @@ fn sample(world: &mut World, t: &mut Tally) {
             );
         }
     }
+    if t.frames > 0 && filled != t.last_filled {
+        if let Some(live) = world.get_resource::<Live>() {
+            println!("script:   a year came: its months took, in seconds, December's with the year's end: {}", live.work.said());
+        }
+    }
     (t.last_filled, t.last_built, t.last_months, t.last_season) = (filled, built, months, season_step);
     t.frames += 1;
     let step = stepping(world);

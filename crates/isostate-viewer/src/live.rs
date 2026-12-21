@@ -320,8 +320,8 @@ pub struct Live {
     /// its December, in seconds
     pub month_took: Option<f32>,
     pub turn_took: Option<f32>,
-    /// how long each month of the last year took, by which the clock is paced (`clock::paced`)
-    work: crate::clock::YearWork,
+    /// how long each month of the last year took, by which the clock is paced (`YearWork::pace`)
+    pub work: crate::clock::YearWork,
     /// what waits for the year's end
     pub standing: Standing,
     /// the thread has stopped and that has been reported
@@ -443,17 +443,22 @@ impl Live {
         self.asked >= 12
     }
 
-    /// Seconds until the year in progress should be worked out, going by the last one.
-    fn year_left(&self) -> f32 {
-        // when the work in hand began: when it was asked for, or when the month before it was done
+    /// Seconds gone on the month, or the year's end, being worked out.
+    fn spent(&self) -> f32 {
+        // the work in hand began when it was asked for, or when the month before it was done
         let began = self.turn_began.or_else(|| self.sent.front().map(|&t0| self.came.map_or(t0, |c| c.max(t0))));
-        self.work.left(self.months, began.map_or(0.0, |b| b.elapsed().as_secs_f32()))
+        began.map_or(0.0, |b| b.elapsed().as_secs_f32())
     }
 
     /// How fast the clock goes at the speed `asked` where it stands at `t`, the newest year's end
-    /// being `latest` (an index): `clock::paced`.
+    /// being `latest` (an index): `YearWork::pace`.
     pub fn pace(&self, asked: f32, t: f32, latest: usize) -> f32 {
-        crate::clock::paced(asked, t - latest as f32, self.year_left())
+        self.work.pace(asked, t - latest as f32, self.months, self.spent())
+    }
+
+    /// Where the clock stands `dt` seconds after it stood at `t`: `YearWork::roll`.
+    pub fn roll(&self, asked: f32, t: f32, latest: usize, dt: f32) -> f32 {
+        latest as f32 + self.work.roll(asked, t - latest as f32, dt, self.months, self.spent())
     }
 
     /// Ask for the next month, if the year has one left to ask for.

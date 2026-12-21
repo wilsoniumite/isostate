@@ -984,15 +984,16 @@ mod tests {
         }
         /// How many of those years had a stand of over half a second.
         fn stood(&self, from: usize) -> usize {
-            self.stands.by_year.range(from..).filter(|(_, &s)| s > 0.5).count()
+            self.stands.by_year.range(from..).filter(|(_, s)| **s > 0.5).count()
         }
     }
 
     /// The clock and the simulation thread in miniature, at 30 frames a second: each of `years`
-    /// takes so many seconds to work out a month and so many more for its year's end. `paced` is
-    /// the clock as it goes (`clock::paced`); without it, the clock as it went until 21 December
+    /// takes so many seconds to work out a month (`january` times that for its first) and so many
+    /// more for its year's end. `paced` is
+    /// the clock as it goes (`YearWork::pace`); without it, the clock as it went until 21 December
     /// 2026, at the speed asked until it stood.
-    fn play(speed: f32, years: &[(f32, f32)], paced: bool) -> Played {
+    fn play(speed: f32, years: &[(f32, f32)], january: f32, paced: bool) -> Played {
         let dt = 1.0 / 30.0;
         let mut seen = Played::default();
         let (mut t, mut latest, mut months, mut asked) = (0.0f32, 0usize, 0usize, 0usize);
@@ -1008,7 +1009,7 @@ mod tests {
             // what was asked for arrives
             while due.front().is_some_and(|&(_, d)| now >= d) {
                 due.pop_front();
-                let took = month_secs + if months == 11 { turn_secs } else { 0.0 };
+                let took = month_secs * if months == 0 { january } else { 1.0 } + if months == 11 { turn_secs } else { 0.0 };
                 work.timed(months, took);
                 months += 1;
                 if months == 12 {
@@ -1023,20 +1024,21 @@ mod tests {
             }
             let (month_secs, turn_secs) = years[latest];
             // the clock runs, and waits inside the first month still to come
-            let left = work.left(months, due.front().map_or(0.0, |&(b, _)| (now - b).max(0.0)));
-            let rate = if paced { clock::paced(speed, t - latest as f32, left) } else { speed };
+            let spent = due.front().map_or(0.0, |&(b, _)| (now - b).max(0.0));
+            let rate = if paced { work.pace(speed, t - latest as f32, months, spent) } else { speed };
             let cap = clock::frontier(latest, months);
-            if t + dt * rate > cap {
+            let to = if paced { latest as f32 + work.roll(speed, t - latest as f32, dt, months, spent) } else { t + dt * speed };
+            if to > cap {
                 if months == 11 { seen.waited_turn += 1 } else { seen.waited_month += 1 }
             }
-            t = (t + dt * rate).min(cap);
+            t = to.min(cap);
             seen.stands.feed(now as f64, t);
             let want = clock::months_due(t - latest as f32, clock::lead_years(month_took, clock::MONTH_GUESS, speed), clock::lead_years(turn_took, clock::TURN_GUESS, speed));
             let want = if rate < speed { want.max((months + 2).min(12)) } else { want };
             while asked < want {
                 asked += 1;
                 let begun = busy_until.max(now);
-                busy_until = begun + month_secs + if asked == 12 { turn_secs } else { 0.0 };
+                busy_until = begun + month_secs * if asked == 1 { january } else { 1.0 } + if asked == 12 { turn_secs } else { 0.0 };
                 due.push_back((begun, busy_until));
             }
             frames += 1;
@@ -1052,7 +1054,7 @@ mod tests {
         // a month takes 15 ms to work out and the year's end a quarter of a second more
         for s in clock::SPEEDS {
             let years = if s.rate < 0.2 { 4 } else { 20 };
-            let p = play(s.rate, &vec![(0.015, 0.25); years], true);
+            let p = play(s.rate, &vec![(0.015, 0.25); years], 1.0, true);
             if s.rate <= 1.0 {
                 // (before a month or a year has been timed the clock goes by a guess of how long they take)
                 assert!(p.waited_month <= 2, "{}: the clock stood {} frames at a month's end", s.name, p.waited_month);
@@ -1084,18 +1086,20 @@ mod tests {
 
     #[test]
     fn the_clock_rolls_through_the_years_end_and_does_not_stand() {
-        // years like the one before, and years whose ends are up to a fifth longer or shorter
-        for (uneven, most) in [(0.0f32, 0.25f32), (0.2, 0.5)] {
-            let years = measured(uneven);
+        // years like the one before, years whose ends are up to a fifth longer or shorter, and years
+        // whose January takes as long as three months (the year's scenery is built beside it), and
+        // all of it on a machine three times as slow
+        for (uneven, january, slow, most) in [(0.0f32, 1.0, 1.0, 0.25f32), (0.2, 1.0, 1.0, 0.3), (0.0, 3.0, 1.0, 0.4), (0.0, 2.0, 3.0, 0.6)] {
+            let years: Vec<(f32, f32)> = measured(uneven).into_iter().map(|(m, e)| (m * slow, e * slow)).collect();
             for s in clock::SPEEDS {
-                let (was, is) = (play(s.rate, &years, false), play(s.rate, &years, true));
+                let (was, is) = (play(s.rate, &years, january, false), play(s.rate, &years, january, true));
                 println!(
-                    "{:8} years' ends {:.0}% uneven: the longest stand {:.2} s before, {:.2} s now; years with one over half a second {} and {} of {}; all of it in {:.1} s and {:.1} s",
+                    "{:8} years' ends {:.0}% uneven, January of {january} months, {slow} times the work: the longest stand {:.2} s before, {:.2} s now; years with one over half a second {} and {} of {}; all of it in {:.1} s and {:.1} s",
                     s.name, uneven * 100.0, was.longest(1), is.longest(1), was.stood(1), is.stood(1), years.len(), was.secs, is.secs
                 );
-                // (the first year is timed by a guess; a tenth of a month at Slow is a fifth of a
-                // second, and its years stand no longer than they did)
-                assert!(is.longest(1) <= most.max(was.longest(1) + 0.07), "{}: the clock stood {:.2} s", s.name, is.longest(1));
+                // (the first year is timed by a guess, and a tenth of a month at Slow is a fifth of a
+                // second)
+                assert!(is.longest(1) <= most, "{}: the clock stood {:.2} s", s.name, is.longest(1));
                 // and the years go by about as fast as they did
                 assert!(is.secs <= was.secs * 1.03, "{}: {:.1} s where it was {:.1}", s.name, is.secs, was.secs);
             }
