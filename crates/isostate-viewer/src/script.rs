@@ -7,7 +7,10 @@
 //! in the island's autosave, which is for checks of the saving itself and
 //! wants `ISOSTATE_SAVES` to name the folder. Where `ISOSTATE_SAVES` names a
 //! folder a script goes on with the autosave it finds there, as a player's
-//! start would, and shows the card for it.
+//! start would, and shows the card for it. Where it names none, the run
+//! writes nothing in the player's own folder and reads nothing there: its
+//! files and any planet it must make go to the folder for temporary files,
+//! and it says so (saves.rs, `aside`).
 //!
 //! Steps, separated by semicolons:
 //!
@@ -26,7 +29,10 @@
 //!     settle          wait until nothing is being worked out (the renderer's
 //!                     shaders too), no order is out,
 //!                     the scenery shows the year on the clock and the camera
-//!                     has come to rest where it was sent
+//!                     has come to rest where it was sent; it stops the run
+//!                     after two minutes in which no month or year came, and
+//!                     at once if the welcome card holds a run on (a script
+//!                     that cannot go on says what stands in its way)
 //!     sample:SECONDS  let the game run and count, frame by frame, where the
 //!                     clock stood, how far the season moved and how long the
 //!                     frames' work took (those a month or a year came in apart)
@@ -41,7 +47,8 @@
 //!                     outside tooltips, the news, help and the cards that
 //!                     open and close a game (docs/designs/screens.md: a term
 //!                     and a number on a panel, sentences in tooltips)
-//!     print[:NOTE]    print the clock and its date, the cards (the opening card
+//!     print[:NOTE]    print the clock and its date, the game and how it was
+//!                     begun (as a note says it), the cards (the opening card
 //!                     in its own words), the edits that wait for the year's
 //!                     turn, what scenery is on screen and
 //!                     what putting it there cost, the side panel's title and
@@ -424,7 +431,8 @@ pub struct Script {
     round: Round,
     /// the goods list's rows as the last `rows` found them: each row's name and its top on screen,
     /// and the panels' heights
-    rows: Option<(Vec<(String, f32)>, Vec<f32>)>,
+    rows: Option<(Vec<(String, f32)>, Vec<f32>)>,    /// the year and month worked out when `settle` last saw one come (its two minutes run from then)
+    worked: Option<(usize, usize)>,
 }
 
 /// Where a round to the menu and back has got (`menu`, `again`, `rounds`).
@@ -469,6 +477,11 @@ const EYE_STILL: f32 = 1e-4;
 /// on the disk two or three frames after the frame it was taken of, which is the frame the step
 /// began in, whatever the steps after it do.
 const SHOT_WAIT: u32 = 8;
+
+/// How long `settle` waits, on the wall's clock, with nothing worked out (no month and no year
+/// come) before it stops the run: two minutes, many times the slowest year seen (15 s, a
+/// landfall region in the 1960s, 21 December 2026), so that only a game that hangs is stopped.
+const SETTLE_GIVE_UP: f32 = 120.0;
 
 fn key_code(name: &str) -> Option<KeyCode> {
     let n = name.to_ascii_lowercase();
@@ -733,7 +746,7 @@ pub fn add(app: &mut App, script: &str, size: (u32, u32), crop: Option<crate::Cr
     if let Some(render) = app.get_sub_app_mut(bevy::render::RenderApp) {
         render.add_systems(bevy::render::Render, render_held.in_set(bevy::render::RenderSystems::Cleanup));
     }
-    app.insert_resource(Script { steps, at: 0, begun: false, until: 0.0, frames: 0, keys: Vec::new(), clicked: None, tally: Tally::default(), image: Handle::default(), closing: None, crop, written: Default::default(), eye_was: None, round: Round::default(), rows: None })
+    app.insert_resource(Script { steps, at: 0, begun: false, until: 0.0, frames: 0, keys: Vec::new(), clicked: None, tally: Tally::default(), image: Handle::default(), closing: None, crop, written: Default::default(), eye_was: None, round: Round::default(), rows: None, worked: None })
         .add_systems(PostStartup, move |mut images: ResMut<Assets<Image>>, mut sc: ResMut<Script>| {
             // with no window, the camera draws into a picture the shot step can save
             let mut img = Image::new_target_texture(size.0, size.1, TextureFormat::Rgba8UnormSrgb, None);
@@ -838,8 +851,19 @@ fn long_texts(world: &mut World) -> Vec<String> {
     out
 }
 
+/// Whether a piece of the interface is on screen: it and every piece it stands in are displayed
+/// and visible. (`Display::None` on a panel hides what is in it without touching their
+/// `InheritedVisibility`, so each piece above is looked at: on 21 December 2026 a click on a
+/// town's page pressed the hidden Edit page's chip of the same words.)
 fn shown(world: &World, e: Entity) -> bool {
-    world.get::<InheritedVisibility>(e).is_none_or(|v| v.get()) && world.get::<Node>(e).is_none_or(|n| n.display != Display::None)
+    let mut at = Some(e);
+    while let Some(e) = at {
+        if world.get::<InheritedVisibility>(e).is_some_and(|v| !v.get()) || world.get::<Node>(e).is_some_and(|n| n.display == Display::None) {
+            return false;
+        }
+        at = world.get::<ChildOf>(e).map(|c| c.parent());
+    }
+    true
 }
 
 /// The layer of the topmost card that covers the whole screen and takes the
@@ -935,6 +959,11 @@ fn print_state(world: &mut World, note: &str) {
     let ph = season(world);
     println!("script: {}{}; {}; date \"{}\"; season {:.3}", if note.is_empty() { String::new() } else { format!("[{note}] ") }, clock, sim, date, ph);
     println!("script:   {cards}");
+    // the game in a line, as a note says it: its planet and how it was begun (the half start's
+    // old country among its settings, where it is not England's)
+    if let Some(about) = world.get_resource::<crate::note::About>() {
+        println!("script:   the game: {}; begun {}", about.island, about.settings);
+    }
     if let Some(line) = world.get_resource::<crate::note::NoteLine>() {
         println!("script:   the note's line: {}{}", line.said(), line.last.as_ref().map(|p| format!("; the last note kept: {}", p.display())).unwrap_or_default());
     }
@@ -1406,6 +1435,9 @@ fn goto(world: &mut World, year: i32) {
         Some(at) if world.contains_resource::<crate::sandbox::Sandbox>() => {
             let now = world.resource::<Time>().elapsed_secs();
             let going = world.resource_scope(|world, mut sb: Mut<crate::sandbox::Sandbox>| sb.run_to(&mut world.resource_mut::<Timeline>(), at, k, None, now));
+            if going && world.resource::<Game>().modal() {
+                fail(&format!("goto:{year}: the welcome card is up and the clock waits behind it, so the run on cannot begin (click:Go on first)"));
+            }
             if going {
                 let cut = if k > at.last { format!(" (January {year} is past the run's last year, {}, and the run on stops at its end)", y0 + at.last as i32) } else { String::new() };
                 println!("script: goto:{year}: running on to {}{cut}", to(k.min(at.last)));
@@ -1506,6 +1538,79 @@ fn held(world: &World) -> String {
         r.3,
         r.2
     ) + &gpu
+}
+
+/// What the largest things the window holds take, each counted as the bytes a copy of it asks
+/// the allocator for (`diagnostics::in_use`, before and after the copy): the run (the record of
+/// every year so far, its series and its maps) and the plots the scenery is built on. Other threads go on
+/// asking for memory meanwhile, so each is near and not exact. (A step of a script, with the
+/// clock stopped, where a copy of some hundreds of megabytes costs nobody a frame.)
+fn parts(world: &World) -> String {
+    let Some(data) = world.get_resource::<crate::Data>() else { return "no game".into() };
+    let size = |copy: &dyn Fn() -> Box<dyn std::any::Any>| {
+        let before = crate::diagnostics::in_use();
+        let c = copy();
+        let after = crate::diagnostics::in_use();
+        drop(c);
+        mb(Some(after.saturating_sub(before)))
+    };
+    let r = size(&|| Box::new((*data.r).clone()));
+    let slots = size(&|| Box::new((*data.slots).clone()));
+    format!("the run {r} ({} years of {}), the plots {slots}", data.r.filled, data.r.ny)
+}
+
+/// What the window's own large owners hold, each by copying it and counting what the copy asked
+/// for (`diagnostics::in_use`; a copy's lists are as long as they are, so the room a list keeps
+/// past its length is not counted), the largest first: the run by its large fields, the plots,
+/// the ground, the months' figures, and the meshes and pictures in hand. Other threads ask for
+/// memory meanwhile, so each is near and not exact. For `memory` with `ISOSTATE_OWNERS` set
+/// (docs/designs/memory.md); the clock should stand still.
+fn owners(world: &World) -> String {
+    fn size(copy: &dyn Fn() -> Box<dyn std::any::Any>) -> u64 {
+        let before = crate::diagnostics::in_use();
+        let c = copy();
+        let after = crate::diagnostics::in_use();
+        drop(c);
+        after.saturating_sub(before)
+    }
+    let mut out: Vec<(String, u64)> = Vec::new();
+    if let Some(data) = world.get_resource::<crate::Data>() {
+        let r = &*data.r;
+        let mut run: Vec<(&str, u64)> = vec![
+            ("header", size(&|| Box::new(r.header.clone()))),
+            ("layers", size(&|| Box::new((r.use_.clone(), r.inten.clone(), r.trans.clone(), r.catch.clone(), r.rent.clone(), r.dist.clone(), r.mix_a.clone(), r.mix_b.clone(), r.mix_s.clone())))),
+            ("towns' ground", size(&|| Box::new((r.built.clone(), r.res.clone(), r.works.clone())))),
+            ("towns", size(&|| Box::new((r.town_active.clone(), r.town_pop.clone(), r.town_urban.clone(), r.town_wage.clone())))),
+            ("works", size(&|| Box::new((r.firm_first.clone(), r.firm_len.clone(), r.firm_off.clone(), r.firm_k.clone(), r.workings.clone())))),
+            ("series", size(&|| Box::new((r.series.clone(), r.series_names.clone())))),
+            ("land", size(&|| Box::new((r.elev.clone(), r.terrain.clone(), r.river.clone(), r.down.clone())))),
+            ("holds", size(&|| Box::new(r.holds.clone()))),
+            ("builds", size(&|| Box::new(r.builds.clone()))),
+            ("traffic", size(&|| Box::new(r.traffic.clone()))),
+            ("goods", size(&|| Box::new(r.goods.clone()))),
+            ("wages", size(&|| Box::new(r.wages.clone()))),
+        ];
+        run.sort_by_key(|p| std::cmp::Reverse(p.1));
+        let total: u64 = run.iter().map(|p| p.1).sum();
+        out.push((format!("the run ({} years of {}: {})", r.filled, r.ny, run.iter().filter(|p| p.1 >= 1 << 20).map(|(n, b)| format!("{n} {}", mb(Some(*b)))).collect::<Vec<_>>().join(", ")), total));
+        out.push(("the plots".into(), size(&|| Box::new((*data.slots).clone()))));
+        out.push(("the run's land".into(), r.land.as_ref().map_or(0, |l| size(&|| Box::new((**l).clone())))));
+    }
+    if let Some(m) = world.get_resource::<crate::live::Months>() {
+        out.push(("the months".into(), m.bytes()));
+    }
+    if let Some(meshes) = world.get_resource::<Assets<Mesh>>() {
+        // (a mesh handed to the renderer alone keeps nothing here: its bytes are the renderer's)
+        let bytes: usize = meshes.iter().map(|(_, m)| m.try_attributes().map_or(0, |a| a.map(|(_, v)| v.get_bytes().len()).sum::<usize>()) + m.try_indices_option().ok().flatten().map_or(0, |i| i.len() * 4)).sum();
+        out.push((format!("{} meshes in hand", meshes.len()), bytes as u64));
+    }
+    if let Some(images) = world.get_resource::<Assets<Image>>() {
+        let bytes: usize = images.iter().map(|(_, i)| i.data.as_ref().map_or(0, |d| d.len())).sum();
+        out.push((format!("{} pictures in hand", images.len()), bytes as u64));
+    }
+    out.sort_by_key(|p| std::cmp::Reverse(p.1));
+    let named: u64 = out.iter().map(|p| p.1).sum();
+    format!("{} named of {} in use: {}", mb(Some(named)), mb(Some(crate::diagnostics::in_use())), out.iter().map(|(n, b)| format!("{n} {}", mb(Some(*b)))).collect::<Vec<_>>().join("; "))
 }
 
 /// Whether the program stands at the start page, with nothing left of the game being saved.
@@ -1665,9 +1770,19 @@ fn step(world: &mut World, sc: &mut Script) {
                 sc.frames = sc.frames.saturating_sub(1);
             }
             Step::Settle => {
-                if !sc.begun {
+                // the two minutes are counted on the wall's clock from the last month or year worked
+                // out, so a long run on that is still going is waited for (the game's own clock
+                // gives a slow frame a quarter of a second at most, which stretched them to half an hour)
+                let real = world.resource::<Time<Real>>().elapsed_secs();
+                let worked = world.get_resource::<Live>().map(|live| crate::sandbox::Present::of(world.resource::<Data>(), live)).map(|p| (p.latest, p.months));
+                if !sc.begun || worked != sc.worked {
                     sc.begun = true;
-                    sc.until = now + 120.0;
+                    sc.until = real + SETTLE_GIVE_UP;
+                    sc.worked = worked;
+                }
+                // a card that wants an answer holds the clock: a run on asked for behind it never comes
+                if world.resource::<Game>().modal() && world.get_resource::<crate::sandbox::Sandbox>().is_some_and(|s| s.running()) {
+                    fail("the game cannot settle: the welcome card is up and the run on waits behind it (click:Go on first)");
                 }
                 // (the camera come to rest where it was sent)
                 // (the way it looks, as a unit vector, which a turn moves by its angle in radians)
@@ -1692,8 +1807,8 @@ fn step(world: &mut World, sc: &mut Script) {
                 let frame = world.get_resource::<bevy::diagnostic::FrameCount>().map_or(u32::MAX, |f| f.0);
                 let ideas = world.get_resource::<crate::ideas_plate::Plate>().is_none_or(|p| p.painted(frame));
                 let quiet = still && shaders && ideas && !crate::note::writing() && !stepping(world) && !game.busy && game.follow.is_none() && !running && !asking && !undoing && crate::scenery_ready(world.resource::<Timeline>(), world.resource::<Data>());
-                if !quiet && now >= sc.until {
-                    fail("the game did not settle in two minutes");
+                if !quiet && real >= sc.until {
+                    fail("the game did not settle: nothing was worked out for two minutes");
                 }
                 done = quiet;
             }
@@ -1734,7 +1849,7 @@ fn step(world: &mut World, sc: &mut Script) {
             Step::Back => {
                 // the tray's chip, as a player presses it (take_back.rs: it stops the clock and sends the
                 // order once no month is on its way); with nothing to take back the tray has no chip
-                let has = world.get_resource::<Live>().is_some_and(|l| crate::take_back::tray_line(&l.standing).is_some());
+                let has = world.get_resource::<Live>().is_some_and(|l| crate::take_back::last_edit(&l.standing).is_some());
                 if !has {
                     println!("script: no take back: the tray has no {} chip, since there is nothing to take back (no edit since the window opened, or the last was taken back already)", crate::take_back::TRAY_CHIP);
                 } else {
@@ -1826,6 +1941,10 @@ fn step(world: &mut World, sc: &mut Script) {
                 WANT_BLOCKS.store(true, std::sync::atomic::Ordering::Relaxed);
                 let (held, taken) = crate::diagnostics::memory();
                 println!("script: memory{}: {} held, {} taken; {}", if note.is_empty() { String::new() } else { format!(" ({note})") }, mb(held), mb(taken), self::held(world));
+                println!("script: memory, in parts: {}", parts(world));
+                if std::env::var_os("ISOSTATE_OWNERS").is_some() {
+                    println!("script: owners{}: {}", if note.is_empty() { String::new() } else { format!(" ({note})") }, owners(world));
+                }
             }
             Step::Rounds(n) => {
                 if !sc.begun {

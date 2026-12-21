@@ -1222,6 +1222,14 @@ pub struct GroundMap {
 /// What the ground holds of kind `i` (`KINDS`) in year `k`. None where the
 /// run keeps nothing of it.
 pub fn ground_map(r: &Replay, k: usize, i: usize) -> Option<GroundMap> {
+    ground_map_worn(r, k, i, true)
+}
+
+/// The same, with the deposits as the hands have worn them (`worn`), or as
+/// the island was made with the hand's strokes laid over it, before any
+/// working: the ground the core's brush reckons on (`edits::ground_plan`
+/// reads the world's field, which wear does not touch).
+fn ground_map_worn(r: &Replay, k: usize, i: usize, worn: bool) -> Option<GroundMap> {
     let kind = KINDS.get(i)?;
     let h = &r.holds;
     let mut cells = vec![0.0f32; r.n];
@@ -1241,7 +1249,7 @@ pub fn ground_map(r: &Replay, k: usize, i: usize) -> Option<GroundMap> {
     let deposit = replay::DEPOSIT_FIELDS.iter().position(|&f| f == kind.field);
     let left_known = deposit.is_some() && !h.left.is_empty();
     let mut left = vec![1.0f32; r.n];
-    if let (Some(d), Some(year)) = (deposit, h.left.get(k)) {
+    if let (Some(d), Some(year)) = (deposit.filter(|_| worn), h.left.get(k)) {
         for &(c, kd, b) in year {
             if kd as usize == d && (c as usize) < r.n {
                 left[c as usize] = b as f32 / 255.0;
@@ -1282,7 +1290,10 @@ pub fn ground_map(r: &Replay, k: usize, i: usize) -> Option<GroundMap> {
 /// island's own.
 #[allow(clippy::too_many_arguments)]
 pub fn preview_stroke(r: &Replay, k: usize, i: usize, preview: &Preview, lay: bool, size: u8, squares: &[usize], rich: Option<f64>) -> Option<(Vec<(usize, f32)>, f64)> {
-    let g = ground_map(r, k, i)?;
+    // the ground as the core's brush reckons on it: as made, with the hand's strokes, unworn (until
+    // 21 December 2026 the worn ground, whose richest squares the pits had dug down, so the preview
+    // laid poorer than the year did once carting in hands set more pits going)
+    let g = ground_map_worn(r, k, i, false)?;
     let mut old: Vec<f64> = g.cells.iter().map(|&v| v as f64).collect();
     if k >= preview.from {
         for &(_, c, v) in preview.cells.iter().filter(|x| x.0 == i && x.1 < r.n) {
@@ -2024,7 +2035,8 @@ fn reveal(
     mut pending: Local<bool>,
     mut last_h: Local<f32>,
     chosen: Query<(&ComputedNode, &bevy::ui::UiGlobalTransform), (With<Chosen>, Without<LegendBody>)>,
-    mut body: Query<(&mut bevy::ui::ScrollPosition, &ComputedNode, &bevy::ui::UiGlobalTransform), With<LegendBody>>,
+    mut body: Query<(&mut bevy::ui::ScrollPosition, &ComputedNode, &bevy::ui::UiGlobalTransform, Option<&Children>), With<LegendBody>>,
+    pieces: Query<(&ComputedNode, Has<Chosen>), Without<LegendBody>>,
 ) {
     if Some(ov.stack) != *last {
         *last = Some(ov.stack);
@@ -2034,7 +2046,12 @@ fn reveal(
     if !ov.on() {
         return;
     }
-    let Ok((mut s, list, at)) = body.single_mut() else { return };
+    let Ok((mut s, list, at, children)) = body.single_mut() else { return };
+    // what stands above the view's legend where the legend leads the list: the head, Map and its
+    // buttons, the cut's key if it is on, and the view's name (`legend_card`); none where the first
+    // piece chosen is further down, a row of the list
+    let lead: Vec<(f32, bool)> = children.map_or(Vec::new(), |c| c.iter().take(4).filter_map(|h| pieces.get(h).ok()).map(|(n, chosen)| (n.size().y, chosen)).collect());
+    let head = lead.iter().position(|l| l.1).map_or(f32::NEG_INFINITY, |at| lead[..at].iter().map(|l| l.0).sum());
     let spans: Vec<(f32, f32)> = chosen.iter().filter(|(c, _)| c.size().y > 0.0).map(|(c, t)| (t.translation.y - c.size().y / 2.0, t.translation.y + c.size().y / 2.0)).collect();
     // (laid out the frame after the card was made again)
     if spans.len() < 2 || list.size().y <= 0.0 {
@@ -2052,6 +2069,10 @@ fn reveal(
     let now = list.scroll_position.y;
     // in the list's own pixels, from the top of what it holds
     let (top, bottom) = (top - view_top + now, bottom - view_top + now);
+    // a legend that stands right under the head and the view's name is shown with them: the list
+    // is not scrolled past its own title to show it (21 December 2026: at 1280 by 720 the card lost
+    // "Map" and the view's name that way)
+    let top = if top <= head + 24.0 { 0.0 } else { top };
     let most = (list.content_size().y - room).max(0.0);
     let want = now.max(bottom - room).min(top).clamp(0.0, most);
     if (want - now).abs() > 0.5 {

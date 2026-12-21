@@ -172,7 +172,14 @@ pub fn as_of(sim: &Sim) -> String {
 // ---------------------------------------------------------------- figures in words
 
 /// A count or a large sum of money, in whole units with thousands marked.
+///
+/// Less than half a unit either way is "0", never "-0": a sum of nothing is minus nought in
+/// floating point (Rust's `sum` of an empty list of `f64`), which printed "-0" on a town's
+/// trade with no partner (21 December 2026).
 pub(crate) fn whole(x: f64) -> String {
+    if x.abs() < 0.5 {
+        return "0".to_string();
+    }
     fmt_thousands_f0(x)
 }
 
@@ -399,9 +406,11 @@ fn trade(sim: &Sim, t: usize) -> Option<Group> {
     };
     let towns = |n: usize| if n == 1 { "1 town".to_string() } else { format!("{n} towns") };
     let (inv, inc) = (tb.received.iter().map(|f| f.value).sum::<f64>(), tb.received.iter().map(|f| f.carting).sum::<f64>());
-    g.row("came in, worth where it left", format!("{}: from {}; {} paid to carry it", whole(inv), towns(partners(&tb.received)), whole(inc)));
+    // (nothing at all came or went: "none", as the ledger says of the hand's figures)
+    let (came, went) = (partners(&tb.received), partners(&tb.sent));
+    g.row("came in, worth where it left", if came == 0 && whole(inv) == "0" { "none".to_string() } else { format!("{}: from {}; {} paid to carry it", whole(inv), towns(came), whole(inc)) });
     let (outv, outc) = (tb.sent.iter().map(|f| f.value).sum::<f64>(), tb.sent.iter().map(|f| f.carting).sum::<f64>());
-    g.row("went out, at the prices here", format!("{}: to {}; its carters paid {}", whole(outv), towns(partners(&tb.sent)), whole(outc)));
+    g.row("went out, at the prices here", if went == 0 && whole(outv) == "0" { "none".to_string() } else { format!("{}: to {}; its carters paid {}", whole(outv), towns(went), whole(outc)) });
     Some(g)
 }
 
@@ -537,7 +546,7 @@ fn cell(sim: &Sim, c: usize) -> Result<(String, Vec<Group>), String> {
             let km = d * crate::landform::CELL_M / 1000.0;
             g.row("the way to market", if d < 0.05 { "none: the market is here".to_string() } else { format!("as costly as {km:.0} km of open lowland") });
             if let Some(&grain) = C.good_index.get("grain") {
-                g.row("carting grain there", format!("{} a unit", amount(P.freight * C.weight[grain] * d)));
+                g.row("carting grain there", format!("{} a unit", amount(crate::carriage::freight_at(st, P, t) * C.weight[grain] * d)));
             }
         }
         None => g.row("its market town", "none: no market reaches it"),
@@ -1325,4 +1334,17 @@ pub(crate) fn tree_waits(sim: &Sim, k: usize) -> String {
         out.push_str(&format!(" As things stand a draw at the year's end finds it with a chance of {chance} a year{met}."));
     }
     out
+}
+
+#[cfg(test)]
+mod figures {
+    /// A sum of nothing reads 0, never -0: the trade of a town with no partner (21 December 2026).
+    #[test]
+    fn nothing_has_no_sign() {
+        let none: f64 = std::iter::empty::<f64>().sum();
+        assert_eq!(super::whole(none), "0");
+        assert_eq!(super::whole(-0.4), "0");
+        assert_eq!(super::whole(-1234.0), "-1,234");
+        assert_eq!(super::whole(12_345.6), "12,346");
+    }
 }

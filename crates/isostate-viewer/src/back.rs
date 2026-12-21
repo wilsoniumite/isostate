@@ -304,6 +304,7 @@ pub(crate) fn taken_back(
 
     months.forget_from(to.t);
     live.taken_back(latest, to.months, to.standing.clone());
+    live.kept_as = to.kept_as.clone();
 
     // the clock at the moment the copy stands at, stopped
     tl.t = crate::clock::at(latest, to.months.min(11));

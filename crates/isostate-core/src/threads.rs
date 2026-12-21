@@ -51,7 +51,55 @@ pub fn pool() -> &'static rayon::ThreadPool {
 }
 
 fn made(n: usize) -> rayon::ThreadPool {
-    rayon::ThreadPoolBuilder::new().num_threads(n).thread_name(|i| format!("isostate-core {i}")).build().expect("the core's threads")
+    rayon::ThreadPoolBuilder::new().num_threads(n).thread_name(|i| format!("isostate-core {i}")).start_handler(|_| behind()).build().expect("the core's threads")
+}
+
+/// Put the thread this is called on behind the window's: a step below the
+/// normal priority, so that where the processor's threads are all asked for at
+/// once, the window's frame (its main thread, its render thread and the
+/// engine's own pool, all at the normal priority) runs first, and the work
+/// behind it (the year and its searches) takes what the frame leaves. The
+/// viewer's scenery, built off the frame, stands between: at the normal
+/// priority on all but two of the machine's threads (its `scenery_ahead`). On a machine with threads to spare it changes
+/// nothing: a thread that is ready runs at once at any priority. Nor does it
+/// change the game: only when a thread runs, never what it works out.
+///
+/// The year's own thread and the core's threads were the window's equals
+/// until 21 December 2026, and the year of 1750, whose road courses are sought
+/// on every thread, held a frame up three times as long at the top speed as
+/// paused (the frame recorder's `work_ms`, 62 against 24 ms in the middle,
+/// planet 7, on a busy machine; docs/DEVLOG.md, 21 December 2026).
+///
+/// On Windows and Linux; elsewhere it does nothing. `ISOSTATE_BEHIND=off`
+/// leaves every thread at the normal priority, as before, to measure against;
+/// `ISOSTATE_BEHIND=all` puts the viewer's scenery behind too.
+pub fn behind() {
+    if std::env::var("ISOSTATE_BEHIND").is_ok_and(|v| v == "off") {
+        return;
+    }
+    #[cfg(windows)]
+    {
+        // kernel32's own: THREAD_PRIORITY_BELOW_NORMAL is -1
+        #[link(name = "kernel32")]
+        unsafe extern "system" {
+            fn GetCurrentThread() -> *mut std::ffi::c_void;
+            fn SetThreadPriority(thread: *mut std::ffi::c_void, priority: i32) -> i32;
+        }
+        unsafe {
+            SetThreadPriority(GetCurrentThread(), -1);
+        }
+    }
+    #[cfg(target_os = "linux")]
+    {
+        // a thread's own niceness: 5, about what a step below normal is on Windows
+        unsafe extern "C" {
+            fn setpriority(which: i32, who: u32, prio: i32) -> i32;
+            fn gettid() -> i32;
+        }
+        unsafe {
+            setpriority(0, gettid() as u32, 5);
+        }
+    }
 }
 
 /// A pool of `n` threads, made the first time a test asks for one of that

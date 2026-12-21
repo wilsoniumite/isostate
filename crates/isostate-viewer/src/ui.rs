@@ -1723,8 +1723,8 @@ fn topbar_text(
     let r = &data.r;
     let k = (tl.t.floor() as usize).min(r.ny - 1);
     let year = r.y0 + k as i32;
-    // the month and the year, where the clock stands in a month; the year alone
-    // where it stands on a year gone by (and in every still). A still of a
+    // the month and the year, where the clock stands in a month or on a year's
+    // turn; the year alone after the last year (and in every still). A still of a
     // chosen season names the season, which is the phase the ground, the trees
     // and the sun are showing: the region's own (region_year.rs), so that
     // January south of the equator is summer.
@@ -1732,6 +1732,9 @@ fn topbar_text(
     let s = match (forced, crate::shown_date(&tl, &data, live.as_deref(), stills.is_some())) {
         (Some(_), _) => format!("{} {}", season_name(crate::region_year::of(r).season_of(crate::season_phase(&clock, forced))), year),
         (None, Some(d)) => clock::month_year(d),
+        // the turn of a year gone by, where the knob was sent: the January it stands at, as at the
+        // present's turn (21 December 2026: sent to 1925, the bar said 1924, the year the map is of)
+        (None, None) if stills.is_none() && clock::on_turn(tl.t) && k + 1 < r.ny => clock::month_year(clock::date(r.y0, tl.t)),
         (None, None) => format!("{year}"),
     };
     for mut t in &mut date {
@@ -1759,7 +1762,7 @@ fn topbar_text(
     if sandbox.is_some() {
         title(typed.clone().unwrap_or_else(|| format!("Simulation \u{00b7} {}", crate::saves::save_name(given.as_deref(), r.header.meta.seed))));
     }
-    let vals = island_figures(r, k);
+    let vals = island_figures(r, k, tl.t);
     for (mut t, slot) in &mut slots {
         if let Some(v) = vals.get(slot.0) {
             if t.0 != *v {
@@ -1787,9 +1790,13 @@ fn crest_number_size(number: &str) -> f32 {
 
 /// The figures on the island's card for year `k`, from the record: its
 /// people, and its works standing (the record's yearly count of works).
-pub fn island_figures(r: &Replay, k: usize) -> [String; 2] {
-    let people = replay::annual(r, "pop", k).unwrap_or(0.0);
-    let works = replay::annual(r, "firms", k).unwrap_or(0.0);
+pub fn island_figures(r: &Replay, k: usize, t: f32) -> [String; 2] {
+    // (as they stood at the newest month played by the clock, as the region's card says them; a
+    // year's mean of its months is a count of no one moment: 21 December 2026, an explorer read
+    // 731,085 here and 736,939 on the card)
+    let at = |name: &str| replay::count_at(r, name, t).or_else(|| replay::annual(r, name, k));
+    let people = at("pop").unwrap_or(0.0);
+    let works = at("firms").unwrap_or(0.0);
     // bare numbers beside their icons
     [crate::fmt_pop(people), thousands(works.round())]
 }
@@ -2021,6 +2028,23 @@ pub fn kind_label(kind: &str) -> &'static str {
     }
 }
 
+/// An edit's line as a toast says it, under the head "By hand": a fragment a person would say.
+/// The core's line ("By hand: Rent dividend, none to 25%") is kept as it is in the news, and the
+/// toasts know an edit's own toast from its news by it; here "By hand" goes, since the head says
+/// it, and a change from one figure to another reads "Rent dividend changed from none to 25%". A
+/// line of another shape is only given its capital.
+pub fn spoken(title: &str) -> String {
+    let Some(rest) = title.strip_prefix("By hand: ") else { return title.to_string() };
+    let changed = rest.rfind(", ").and_then(|at| {
+        let (what, change) = (&rest[..at], &rest[at + 2..]);
+        let (from, _) = change.split_once(" to ")?;
+        (!from.is_empty() && !from.contains(' ')).then(|| format!("{what} changed from {change}"))
+    });
+    let line = changed.unwrap_or_else(|| rest.to_string());
+    let mut c = line.chars();
+    c.next().map_or(line.clone(), |first| first.to_uppercase().chain(c).collect())
+}
+
 fn chip(p: &mut ChildSpawnerCommands, c: Color) {
     p.spawn((Node { width: Val::Px(9.0), height: Val::Px(9.0), margin: UiRect::top(Val::Px(5.0)), border_radius: BorderRadius::all(Val::Px(5.0)), flex_shrink: 0.0, ..default() }, BackgroundColor(c)));
 }
@@ -2160,7 +2184,11 @@ fn news_head(p: &mut ChildSpawnerCommands, f: &Handle<Font>, r: &Replay, year: i
             NewsShow::Major => "Showing major",
             NewsShow::All => "Showing all",
         };
-        small_button(row, f, label, NewsFilter);
+        row.spawn(Node { column_gap: Val::Px(4.0), ..default() }).with_children(|b| {
+            // the whole game told on a page of its own (chronicle_page.rs)
+            small_button(b, f, "Chronicle", crate::chronicle_page::OpenChronicle);
+            small_button(b, f, label, NewsFilter);
+        });
     });
 }
 
@@ -2325,7 +2353,11 @@ fn island_charts(p: &mut ChildSpawnerCommands, f: &Handle<Font>, images: &mut As
         p.spawn(Node { flex_direction: FlexDirection::Column, row_gap: Val::Px(3.0), margin: UiRect::top(Val::Px(8.0)), ..default() }).with_children(|col| {
             col.spawn(Node { justify_content: JustifyContent::SpaceBetween, align_items: AlignItems::Baseline, padding: UiRect::right(Val::Px(4.0)), ..default() }).with_children(|row| {
                 row.spawn(text(f, label, 15.0, INK));
-                row.spawn(text(f, &vals.get(mark).filter(|v| v.is_finite()).map(|&v| now(v)).unwrap_or_default(), 15.0, INK));
+                // a count that stands at a moment is said as it stood after the newest month of the
+                // year, as the region's card says it; the chart's line keeps the years' means
+                let stock = span.is_none() && matches!(name, "pop" | "firms" | "rail_km");
+                let at = if stock { replay::year_newest(r, name, k) } else { vals.get(mark).copied() };
+                row.spawn(text(f, &at.filter(|v| v.is_finite()).map(now).unwrap_or_default(), 15.0, INK));
             });
             let c = crate::chart::Chart { width: CHART_W, height: 58.0, line: &vals, second: None, accent: [acc[0], acc[1], acc[2]], mark, years: vals.len(), first_year, months: span.is_some() };
             crate::chart::spawn(col, f, images, &c, side, side);

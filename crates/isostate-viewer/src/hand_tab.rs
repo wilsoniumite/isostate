@@ -85,9 +85,12 @@ pub struct Pending {
 }
 
 impl Pending {
-    /// An edit taken back (back.rs): no edit is waiting for its news.
+    /// An edit taken back (back.rs): the last edit, whose line is the newest here if its news has
+    /// not come, is gone; the edits made before it stand and keep their lines until their news
+    /// comes. (Until 21 December 2026 every line went, and the Edit page said "No edits yet" under
+    /// a rule changed that same month.)
     pub fn forget(&mut self) {
-        self.rows.clear();
+        self.rows.pop();
         (self.out, self.last) = (false, None);
     }
 
@@ -308,7 +311,7 @@ pub fn panel(p: &mut ChildSpawnerCommands, f: &Handle<Font>, r: &Replay, _k: usi
         shown += 1;
         p.spawn((Node { flex_direction: FlexDirection::Column, padding: UiRect::axes(Val::Px(6.0), Val::Px(5.0)), border: UiRect::bottom(Val::Px(1.0)), ..default() }, BorderColor::all(RULE))).with_children(|col| {
             col.spawn(text(f, &clock::news_month(*when), 12.0, HAND_INK));
-            col.spawn(text(f, line, 15.0, INK));
+            col.spawn(text(f, &crate::ui::spoken(line), 15.0, INK));
         });
     }
     for e in done_by_hand(r) {
@@ -320,7 +323,7 @@ pub fn panel(p: &mut ChildSpawnerCommands, f: &Handle<Font>, r: &Replay, _k: usi
         }
         row.with_children(|col| {
             col.spawn(text(f, &clock::news_month(e.year), 12.0, HAND_INK));
-            col.spawn(text(f, &e.title, 15.0, INK));
+            col.spawn(text(f, &crate::ui::spoken(&e.title), 15.0, INK));
         });
     }
     if shown == 0 {

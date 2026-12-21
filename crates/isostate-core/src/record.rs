@@ -1258,7 +1258,7 @@ pub fn pack(st: &State, C: &Content, P: &Params, events: &[Event], rec: &Record,
         "meta": {
             "label": label, "lite": lite, "seed": P.seed, "W": W, "H": H, "start_year": y0,
             "end_year": C.end_year, "n_years": n_years, "rent_regime": P.rent_regime.as_str(),
-            "generated": today(), "freight": P.freight, "km_per_cell": 2.0,
+            "generated": today(), "carriage_hands": P.carriage.hands, "km_per_cell": 2.0,
             // the hands' layer's scale: byte b > 0 is 2^((b - 1) / steps) / floor_inverse hands
             "hands": {"floor_inverse": 1.0 / HANDS_FLOOR, "steps": HANDS_STEPS},
         },

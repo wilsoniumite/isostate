@@ -677,7 +677,7 @@ impl Scenery {
     /// (canopy.rs), and its texture made with `wild`, the trees the showcase grows of its own
     /// (`canopy::Kept`), off the main thread. Not for a year built again for the camera alone,
     /// whose trees are those on screen (`rebuild_year`).
-    fn with_canopy(mut self, table: &[YearMesh], g: &Ground, wild: Option<std::sync::Arc<crate::canopy::Canopy>>) -> Scenery {
+    pub(crate) fn with_canopy(mut self, table: &[YearMesh], g: &Ground, wild: Option<std::sync::Arc<crate::canopy::Canopy>>) -> Scenery {
         self.canopy = world::timed("year canopy", || tree_canopy(table, &self.meshes, g));
         self.canopy_bytes = world::timed("year canopy's texture", || self.canopy.bytes_with(wild.as_deref()));
         self.canopy_wild = wild;
@@ -688,7 +688,7 @@ impl Scenery {
     /// fingerprint taken, and each mesh that goes in pieces in a game cut
     /// into them (`in_pieces`, `cut`); with `pieces` false (stills) every mesh
     /// is one piece, itself.
-    fn cut_up(mut self, table: &[YearMesh], pieces: bool) -> Scenery {
+    pub(crate) fn cut_up(mut self, table: &[YearMesh], pieces: bool) -> Scenery {
         use rayon::prelude::*;
         let parts = list(table);
         let meshes = std::mem::take(&mut self.meshes);
@@ -756,19 +756,24 @@ impl Shown {
 #[allow(clippy::too_many_arguments)]
 pub(crate) fn build_scenery(table: &[YearMesh], r: &Replay, g: &Ground, slots: &scatter::Slots, cen: &[(f32, f32)], k: usize, lk: &Look, lod: scatter::Lod, whole: bool) -> Scenery {
     let t0 = std::time::Instant::now();
+    let mut laps = world::Laps::new("the ways");
     // the ways of the roads first drawn this year, found side by side and kept, so that all that
     // follows a road, here and on the main thread, reads them (`road_course::Courses::find_year`)
     world::timed("year ways", || g.courses.find_year(r, g, cen, k));
     // (task C, the land) one reckoning of the year's land for the ground's textures and the scenery
     let land = world::timed("year land", || world::year_land(r, g, k));
+    laps.at("the parcels");
     let cells = terrain::year_parcels(r, g, k, &land);
+    laps.at("the scatter");
     let mut ym = if whole { scatter::build_year_wild(r, g, slots, cen, k, lk, &lod, &land) } else { scatter::build_year_on(r, g, slots, cen, k, lk, &lod, &land) };
     // (each set cut into the pieces it is set out by here, off the main thread: `wildlife::pieces`)
     let animals = ym.wild.take().map(|(thicket, wild)| world::timed("year animals", || crate::wildlife::set_down(&g.conditions, crate::living::Catalogue::standard(), g, wild, thicket).in_pieces()));
+    laps.at("the floors");
     let grid = ym.floors.take();
     let floors = grid.as_ref().map_or(Vec::new(), |f| crate::sites::half_bytes(f.iter().flatten().copied()));
     let stood = ym.stood.take();
     let t1 = t0.elapsed().as_secs_f32();
+    laps.at("the networks");
     let mut nets = network::year_nets(r, g, cen, k, lk);
     let rails = trains::rail_paths(r, g, cen, k);
     // the carters' rounds, along the roads just drawn, for the carts to take with the year
@@ -777,6 +782,7 @@ pub(crate) fn build_scenery(table: &[YearMesh], r: &Replay, g: &Ground, slots: &
         eprintln!("year {}: scatter {:.0} ms, networks {:.0} ms (off the main thread); {} vertices of houses for a camera {:.1} off", r.y0 + k as i32, t1 * 1e3, (t0.elapsed().as_secs_f32() - t1) * 1e3, ym.houses.pos.len(), lod.dist);
     }
     // each mesh the table lists, taken from what the makers made, or made by its own maker
+    laps.at("the meshes");
     let meshes = take(table, &mut ym, &mut nets, &Inputs { r, g, slots, cen, k, lk, lod: &lod, land: &land });
     if std::env::var_os("ISOSTATE_MESH_SUMS").is_some() {
         // a fingerprint of the year's geometry: two builds of the viewer that print the
@@ -792,12 +798,14 @@ pub(crate) fn build_scenery(table: &[YearMesh], r: &Replay, g: &Ground, slots: &
     }
     // (a scripted run that checks what is on screen: each mesh's fingerprint, taken here,
     // off the main thread, and kept as the record of what the renderer was handed)
+    laps.at("the living");
     let prints = PRINT_YEAR_MESHES.load(std::sync::atomic::Ordering::Relaxed).then(|| meshes.iter().map(print_of).collect());
     // (a planet's year's living things, for a click: what_here.rs)
     let (field, living) = match stood {
         Some(stood) => (land.field.clone(), Some(world::timed("year living", || crate::what_here::Year::of(g, stood, grid.unwrap_or_default(), land)))),
         None => (land.field, None),
     };
+    laps.said("the year's scenery");
     Scenery { k, lod, cells, field, meshes, rails, rounds, prints, sums: Vec::new(), pieces: Vec::new(), animals, canopy: Default::default(), canopy_bytes: Vec::new(), canopy_wild: None, floors, living }
 }
 
