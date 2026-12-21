@@ -8,9 +8,13 @@ What changed for a player in each marked version, the newest first. The game sho
 
 **The old country is as full as England.** A half-settled game opens with close to a million people in the old country. That is England's crowding of 1751, five times the towns' people before. A wage now buys about the grain it bought there. The new land is as empty as ever, which suits the younger sons.
 
-**Works are founded at a real size.** A trade's smallest works now has as many hands as history gives it. A smithy has two, and a furnace or a mill has sixteen or more. Works no longer wait years for bricks and tools that nobody can make. The forge used to be a tenth of a blacksmith.
-
 **Every computer plays the same game.** A game plays out alike on one core or on many. Each version is now checked for that, year by year, to the last digit. The surveyors working side by side must now keep their elbows in.
+
+**The screens say what is so.** A works from before 1750 shows its sums at the market's prices. The timeline's end names its year, and every map legend its unit. Deposits lists its grounds as chips, and every discovery in the News has a headline. The furnace had been losing 253% a year on paper while banking its profits.
+
+**What holds the wage.** People now opens with the wage card. It marks the wage at which each task goes to a machine, and who does the work. A click on a town's Wage opens that town's own. The wage finally has to explain itself.
+
+**Works are founded at a real size.** A smithy now opens with two hands, a furnace or a mill with sixteen or more. Works no longer wait years for bricks and tools that nobody can make. The forge used to be a tenth of a blacksmith.
 
 ## 0.8.0
 

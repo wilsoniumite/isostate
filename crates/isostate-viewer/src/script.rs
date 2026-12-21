@@ -56,6 +56,7 @@
 //!                     standing works by the start of its name, pick:pit:KIND
 //!                     the first pit at work of stone, clay, iron or coal
 //!                     (pick:pit:coal:3 the third), and fly the camera to it
+//!                     (pick:town:@largest the town with the most people)
 //!     hover:X,Z       rest the pointer on this spot of the map, which lights
 //!                     what is under it (cursor.rs); hover:none gives it back
 //!                     to the mouse. print says what it rests on and what
@@ -973,6 +974,12 @@ fn print_state(world: &mut World, note: &str) {
         }
         // the island half's people by age (docs/rules/people.md), as its chart draws them
         if tab == ui::Tab::Markets && world.resource::<UiState>().markets == MarketsShow::Island {
+            // the wage card, the region's and its largest town's (wage_card.rs)
+            let r = &world.resource::<Data>().r;
+            println!("script:   {}", crate::wage_card::said(r, k, None));
+            if let Some(t) = crate::wage_card::largest(r, k) {
+                println!("script:   {}", crate::wage_card::said(r, k, Some(t)));
+            }
             if let Some(line) = crate::ages_chart::said(&world.resource::<Data>().r, k) {
                 println!("script:   {line}");
             }
@@ -1671,7 +1678,10 @@ fn step(world: &mut World, sc: &mut Script) {
                 let undoing = world.get_resource::<crate::take_back::Undo>().is_some_and(|u| u.out());
                 // (and a note's picture written, and every shader the renderer has been asked for made)
                 let shaders = world.get_resource::<crate::PipelinesWaiting>().is_none_or(|w| w.pending() == 0);
-                let quiet = still && shaders && !crate::note::writing() && !stepping(world) && !game.busy && game.follow.is_none() && !running && !asking && !undoing && crate::scenery_ready(world.resource::<Timeline>(), world.resource::<Data>());
+                // (and the ideas panel's chart painted, off the main thread, where it is open)
+                let frame = world.get_resource::<bevy::diagnostic::FrameCount>().map_or(u32::MAX, |f| f.0);
+                let ideas = world.get_resource::<crate::ideas_plate::Plate>().is_none_or(|p| p.painted(frame));
+                let quiet = still && shaders && ideas && !crate::note::writing() && !stepping(world) && !game.busy && game.follow.is_none() && !running && !asking && !undoing && crate::scenery_ready(world.resource::<Timeline>(), world.resource::<Data>());
                 if !quiet && now >= sc.until {
                     fail("the game did not settle in two minutes");
                 }

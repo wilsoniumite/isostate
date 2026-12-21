@@ -389,6 +389,9 @@ pub struct Replay {
     /// The goods by goods group, and each year's figures of the books by
     /// good, group and section, for the Markets panel (goods_list.rs).
     pub goods: crate::goods_list::Book,
+    /// What the wage card reads of each year (wage_card.rs): the core's, a year at a time in
+    /// a game; empty in a recorded run.
+    pub wages: crate::wage_card::Book,
 }
 
 /// `ISOSTATE_LOOK=plain`: draw a town after 1900 as it was drawn before the
@@ -1651,6 +1654,7 @@ pub(crate) fn parse(path: &str, buf: &[u8]) -> Result<Replay, String> {
     }
     let mut r = Replay {
         traffic,
+        wages: Default::default(),
         builds,
         goods: goods_book,
         w,
@@ -2620,6 +2624,7 @@ pub fn made_up(seed: u64, w: usize, h: usize, terrain: Vec<u8>, elev: Vec<u8>, r
         land: land.map(std::sync::Arc::new),
         holds: Default::default(),
         traffic: Default::default(),
+        wages: Default::default(),
         goods: Default::default(),
     }
 }

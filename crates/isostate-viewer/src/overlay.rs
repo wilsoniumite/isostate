@@ -1689,8 +1689,6 @@ struct LegendBody;
 #[derive(Component)]
 struct Chosen;
 
-/// Room for a good's name between Back and Next on the price map's card: a label of 24 characters.
-const GOOD_BOX_W: f32 = 172.0;
 /// The card's padding either side: its figures are laid out to the column's width less this.
 const CARD_PAD: f32 = 14.0;
 
@@ -1731,9 +1729,19 @@ pub struct KeepButton;
 #[derive(Component, Clone, Copy)]
 pub struct KeptChip(pub usize);
 
-/// The kind of ground before or after the one mapped.
+/// A kind of ground the Deposits view can map, by its place in `KINDS`: a press maps it.
 #[derive(Component, Clone, Copy)]
-pub struct GoodStep(pub i32);
+pub struct GroundChip(pub usize);
+
+/// Where the crops and the fish begin in `KINDS`: before them the land's own fields and the mines.
+fn crops_from() -> usize {
+    KINDS.iter().position(|k| k.word == "wheat").unwrap_or(KINDS.len())
+}
+
+/// The kinds of ground the region holds, by their places in `KINDS`.
+pub fn grounds_held(r: &Replay) -> Vec<usize> {
+    (0..KINDS.len()).filter(|&i| kind_held(r, i)).collect()
+}
 
 /// The good the map's column asks of, named over its three questions as a button: it opens the
 /// good's card over the goods list (goods_card.rs), whose Made from and Goes into walk the chain
@@ -2092,7 +2100,7 @@ fn input(
     units: Query<(&Interaction, &UnitChip), Changed<Interaction>>,
     since_chips: Query<(&Interaction, Option<&SinceChip>, Option<&SinceOff>), (Changed<Interaction>, Or<(With<SinceChip>, With<SinceOff>)>)>,
     mut movers: Query<(&Interaction, &MoverRow, &mut BackgroundColor), Changed<Interaction>>,
-    steps: Query<(&Interaction, &GoodStep), Changed<Interaction>>,
+    ground_chips: Query<(&Interaction, &GroundChip), Changed<Interaction>>,
     cards: Res<crate::game::CardOpen>,
     tl: Res<Timeline>,
     mut o: ResMut<crate::Orbit>,
@@ -2162,13 +2170,13 @@ fn input(
     let takes = main.map_or(Takes::Nothing, |m| m.row().takes);
     let mut turn = 0;
     // G steps the good named at the column's head, or the kind of ground a view of the ground
-    // maps, and Shift and G back; the ground's Back and Next do the same
+    // maps, and Shift and G back
     if keys.just_pressed(KeyCode::KeyG) && !cards.0 {
         turn = if shift { -1 } else { 1 };
     }
-    for (i, s) in &steps {
-        if *i == Interaction::Pressed {
-            turn = s.0;
+    for (i, g) in &ground_chips {
+        if *i == Interaction::Pressed && ov.deposit != g.0 {
+            ov.deposit = g.0;
         }
     }
     for (i, chip) in &chips {
@@ -2785,6 +2793,7 @@ fn legend_card(
     let rows_shown = ov.on() && ov.layers;
     let held = ov.since_year.map(|y| r.y0 + y as i32);
     let compare = ov.compare.map(|y| r.y0 + y as i32);
+    let grounds = grounds_held(r);
     let good_of = |m: M| match m.row().takes {
         Takes::Ground => KINDS.get(ov.deposit).map(|k| k.label.to_string()),
         Takes::Good => r.header.goods.get(ov.good).map(|g| g.label.clone()),
@@ -2820,7 +2829,7 @@ fn legend_card(
             if let Some((m, l)) = main {
                 let chosen_good = good_of(m).unwrap_or_default();
                 p.spawn((Node { flex_direction: FlexDirection::Column, row_gap: Val::Px(5.0), padding: UiRect::new(Val::Px(2.0), Val::Px(0.0), Val::Px(1.0), Val::Px(6.0)), ..default() }, Chosen)).with_children(|p| {
-                    legend_body(p, &f, m, l, card_w - 2.0, accent, ov.trend, held, compare, ov.sheet, &chosen_good, ov.stack.get(Row::Colour) == Some(m), false);
+                    legend_body(p, &f, m, l, card_w - 2.0, accent, ov.trend, held, compare, ov.sheet, &chosen_good, ov.stack.get(Row::Colour) == Some(m), false, &grounds);
                 });
             }
         }
@@ -2921,7 +2930,7 @@ fn legend_card(
                         if row == Row::Colour {
                             b.insert(Chosen);
                         }
-                        b.with_children(|p| legend_body(p, &f, m, l, card_w - 22.0, accent, if row == Row::Colour { ov.trend } else { None }, held, compare, ov.sheet, &chosen_good, row == Row::Colour, true));
+                        b.with_children(|p| legend_body(p, &f, m, l, card_w - 22.0, accent, if row == Row::Colour { ov.trend } else { None }, held, compare, ov.sheet, &chosen_good, row == Row::Colour, true, &grounds));
                     }
                     Row::Contours if !l.low.is_empty() => {
                         p.spawn((text(&f, &l.low, 12.0, MUTED), Node { margin: UiRect::new(Val::Px(22.0), Val::Px(0.0), Val::Px(0.0), Val::Px(4.0)), ..default() }));
@@ -3101,7 +3110,7 @@ fn list_row<C: Component>(p: &mut bevy::ecs::hierarchy::ChildSpawnerCommands, f:
 /// Under the view shown: its scale, the words of its tints, the movers, and
 /// the chips for how its colours are taken and which good it maps.
 #[allow(clippy::too_many_arguments)]
-fn legend_body(p: &mut bevy::ecs::hierarchy::ChildSpawnerCommands, f: &Handle<Font>, kind: M, l: &Legend, card_w: f32, accent: Color, trend_on: Option<Since>, held: Option<i32>, compare: Option<i32>, sheet: bool, chosen: &str, colour: bool, options: bool) {
+fn legend_body(p: &mut bevy::ecs::hierarchy::ChildSpawnerCommands, f: &Handle<Font>, kind: M, l: &Legend, card_w: f32, accent: Color, trend_on: Option<Since>, held: Option<i32>, compare: Option<i32>, sheet: bool, chosen: &str, colour: bool, options: bool, grounds: &[usize]) {
     if kind.row().takes == Takes::Good && options {
         // which good, where the rows are laid out (the list that names it otherwise is put away)
         p.spawn(Node { align_items: AlignItems::Center, column_gap: Val::Px(6.0), ..default() }).with_children(|row| {
@@ -3110,16 +3119,23 @@ fn legend_body(p: &mut bevy::ecs::hierarchy::ChildSpawnerCommands, f: &Handle<Fo
         });
     }
     if kind.row().takes == Takes::Ground {
-        // which kind of ground: a step back or on, as G and Shift and G (a good is named in the
-        // column's list, and found from there: `good_button`)
-        let tip = small_tip("Ground", "G steps to the next kind of ground the region holds, Shift and G back.");
-        p.spawn((Node { align_items: AlignItems::Center, column_gap: Val::Px(6.0), ..default() }, Interaction::default(), tip)).with_children(|row| {
-            ui::small_button(row, f, "Back", GoodStep(-1));
-            row.spawn(Node { width: Val::Px((card_w - 150.0).clamp(90.0, GOOD_BOX_W)), justify_content: JustifyContent::Center, overflow: Overflow::clip_x(), ..default() }).with_children(|name| {
-                name.spawn((text(f, chosen, 14.0, INK), TextLayout::default().with_no_wrap()));
+        // which kind of ground: each kind the region holds a chip, in three groups, the one mapped
+        // lit (in place of a step back and a step on: Stella, 20 December 2026, "back and next when
+        // we have 300 goods ain't gonna work"); G and Shift and G still step
+        let crops = crops_from();
+        for (head, part) in [("Land", 0..7), ("Mines", 7..crops), ("Crops", crops..KINDS.len())] {
+            let these: Vec<usize> = grounds.iter().copied().filter(|i| part.contains(i)).collect();
+            if these.is_empty() {
+                continue;
+            }
+            p.spawn(Node { width: Val::Px(card_w), flex_wrap: FlexWrap::Wrap, align_items: AlignItems::Center, column_gap: Val::Px(4.0), row_gap: Val::Px(3.0), ..default() }).with_children(|row| {
+                row.spawn((text(f, head, 12.0, MUTED), Node { margin: UiRect::right(Val::Px(2.0)), ..default() }));
+                for i in these {
+                    let label = KINDS[i].label;
+                    chip_button(row, f, label, label == chosen, accent, GroundChip(i));
+                }
             });
-            ui::small_button(row, f, "Next", GoodStep(1));
-        });
+        }
     }
     if !l.ramp.is_empty() {
         // the scale: the tints as they lie on the map, a fine mark at each round figure,
@@ -3150,6 +3166,11 @@ fn legend_body(p: &mut bevy::ecs::hierarchy::ChildSpawnerCommands, f: &Handle<Fo
         });
         p.spawn(Node { width: Val::Px(card_w), justify_content: JustifyContent::SpaceBetween, ..default() }).with_children(|ends| {
             ends.spawn(text(f, &l.low, 11.5, MUTED));
+            // the unit the figures are read in, between the ends (a trend's figures carry their own)
+            let unit = if trend_on.is_none() { measure::unit_words(kind) } else { "" };
+            if !unit.is_empty() {
+                ends.spawn(text(f, unit, 11.5, INK));
+            }
             ends.spawn(text(f, &l.high, 11.5, MUTED));
         });
     }
