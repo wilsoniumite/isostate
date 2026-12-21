@@ -129,7 +129,7 @@ fn a_game_saved_under_the_rate_on_rent_and_the_parish_opens_the_same() {
 #[test]
 fn rules_written_before_read_as_the_tax_on_pay_and_no_relief() {
     let P = isostate_core::params::default_params();
-    assert_eq!((P.state.tax, P.state.relief), (0.0, 0.0));
+    assert_eq!((P.state.tax, P.state.relief), (-1.0, -1.0));
     // and the two are not written while they stand at their old answers
     let written = serde_json::to_string(&P.state).unwrap();
     assert!(!written.contains("\"tax\"") && !written.contains("relief"), "{written}");

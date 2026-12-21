@@ -15,7 +15,7 @@
 
 use bevy::ecs::hierarchy::ChildSpawnerCommands;
 use bevy::prelude::*;
-use isostate_core::laws::{By, Figure, Law, Sheet, Who};
+use isostate_core::laws::{By, Figure, Law, Sheet, Weigh, Who};
 use isostate_core::rulebook::{label as plain, Entry};
 
 use crate::firm_card::money;
@@ -99,8 +99,31 @@ fn given_up(what: &str, more: bool) -> &'static str {
     }
 }
 
-/// The tooltip of an answer not in force: what last year's books say it would have moved.
-pub fn sheet_tip(law: &str, word: &str, sheet: Option<&Sheet>) -> TipBody {
+/// A share with its sign: `+1.2%`, `−20%`.
+fn signed_share(x: f64) -> String {
+    let p = 100.0 * x.abs();
+    let n = if p < 9.95 { format!("{p:.1}%") } else { format!("{p:.0}%") };
+    if x > 0.0 { format!("+{n}") } else if x < 0.0 { format!("−{n}") } else { "0%".to_string() }
+}
+
+/// The weighing's rows under laws by voice: each group's voice and the share of
+/// its income the answer moves, then the support and the years it has held.
+fn weigh_rows(s: &Sheet, w: &Weigh, held: u32) -> Vec<(Vec<words::Piece>, Vec<words::Piece>)> {
+    let mut rows = Vec::new();
+    for (k, who) in [Who::Workers, Who::Owners].into_iter().enumerate() {
+        rows.push(row(format!("{} · voice {:.0}%", who.word(), 100.0 * w.voices[k]), format!("{} of income", signed_share(s.share(who)))));
+    }
+    let support = isostate_core::voice::support(s, w.voices);
+    let years = if support > 0.0 { format!(" · {} of {} yr", held.min(w.span), w.span) } else { String::new() };
+    let n = support.abs();
+    let n = if n >= 100.0 { format!("{n:.0}") } else if n >= 1.0 { format!("{n:.1}") } else { format!("{n:.3}") };
+    rows.push(row("Support".to_string(), format!("{}{n}{years}", if support > 0.0 { "+" } else if support < 0.0 { "−" } else { "" })));
+    rows
+}
+
+/// The tooltip of an answer not in force: what last year's books say it would have moved,
+/// and under laws by voice the weighing's rows.
+pub fn sheet_tip(law: &str, word: &str, sheet: Option<&Sheet>, weigh: Option<(&Weigh, u32)>) -> TipBody {
     let term = format!("{}: {}", plain(law), chip_word(word));
     let Some(s) = sheet else {
         return TipBody { term, says: words::plain("No year has closed yet. The books of a whole year are needed."), ..default() };
@@ -129,6 +152,10 @@ pub fn sheet_tip(law: &str, word: &str, sheet: Option<&Sheet>) -> TipBody {
     if s.given_up.abs() >= 0.005 {
         rows.push(row(format!("Workers · {}", s.given_up_what.to_lowercase()), a_year(-s.given_up)));
     }
+    if let Some((w, held)) = weigh {
+        says = format!("Last year's books, {}, read as if this answer had been in force. Support is each group's voters times the share of income moved. A step with support above nothing for {} years is made.", s.year, w.span);
+        rows.extend(weigh_rows(s, w, held));
+    }
     TipBody { term, says: words::plain(&says), rows, ..default() }
 }
 
@@ -139,6 +166,7 @@ fn since_tip(law: &Law) -> TipBody {
         By::Book(why) => format!("The book of acts put this answer in force on 1 January {}. {why}", law.since),
         By::Edit if law.name == "rent_by_head" => format!("An edit put this answer in force in {}.", law.since),
         By::Edit => format!("An edit put this answer in force on 1 January {}.", law.since),
+        By::Voice(why) => format!("A vote put this answer in force on 1 January {}. {why}", law.since),
     };
     TipBody { term: format!("{} since {}", plain(&law.name), law.since), says: words::plain(&says), ..default() }
 }
@@ -148,6 +176,7 @@ fn by_word(by: &By) -> &'static str {
         By::Start => "Start",
         By::Book(_) => "Book",
         By::Edit => "Edit",
+        By::Voice(_) => "By voice",
     }
 }
 
@@ -196,15 +225,46 @@ fn law_row(p: &mut ChildSpawnerCommands, f: &Handle<Font>, law: &Law, e: Option<
                 if on {
                     chip_button(chips, f, word, true, HAND_INK, chip);
                 } else {
-                    let sheet = law.answers.iter().find(|a| a.0 == v).and_then(|a| a.1.as_ref());
+                    let at = law.answers.iter().position(|a| a.0 == v);
+                    let sheet = at.and_then(|i| law.answers[i].1.as_ref());
+                    let weigh = law.weigh.as_ref().filter(|_| v >= 0.0).map(|w| (w, at.and_then(|i| w.held.get(i).copied()).unwrap_or(0)));
                     let label = format!("{}: {word}", plain(&law.name));
-                    let tip = Tip { body: std::sync::Arc::new(sheet_tip(&law.name, &o.word, sheet)), id: format!("law:{}:{}", law.name, o.word), label };
+                    let tip = Tip { body: std::sync::Arc::new(sheet_tip(&law.name, &o.word, sheet, weigh)), id: format!("law:{}:{}", law.name, o.word), label };
                     chip_button(chips, f, word, false, HAND_INK, (chip, tip));
                 }
             }
         });
     });
 }
+
+/// The setting over the laws: how the laws left to Automatic come.
+fn setting_row(p: &mut ChildSpawnerCommands, f: &Handle<Font>, e: &Entry) {
+    let now = e.value.as_f64().unwrap_or(0.0);
+    let body = TipBody {
+        term: "Laws come".to_string(),
+        value: Some(if now >= 1.0 { "By voice" } else { "By the book" }.to_string()),
+        says: words::plain(VOICE_SAYS),
+        ..default()
+    };
+    p.spawn((Node { flex_direction: FlexDirection::Column, row_gap: Val::Px(4.0), padding: UiRect::axes(Val::Px(8.0), Val::Px(8.0)), border: UiRect::bottom(Val::Px(1.0)), ..default() }, BorderColor::all(RULE))).with_children(|col| {
+        col.spawn((Node { align_self: AlignSelf::FlexStart, ..default() }, Interaction::default(), Tip { body: std::sync::Arc::new(body), label: "Laws come".to_string(), id: "law:state.voice".to_string() })).with_children(|t| {
+            t.spawn(text(f, "Laws come", 14.0, INK));
+        });
+        col.spawn(Node { flex_direction: FlexDirection::Row, flex_wrap: FlexWrap::Wrap, column_gap: Val::Px(4.0), row_gap: Val::Px(4.0), ..default() }).with_children(|chips| {
+            for o in &e.offers {
+                let v = o.value.as_f64().unwrap_or(f64::NAN);
+                let on = v == now;
+                if o.refused.is_some() && !on {
+                    continue;
+                }
+                chip_button(chips, f, &o.word, on, HAND_INK, RuleChip::new("state.voice", &o.word, o.value.clone(), !on));
+            }
+        });
+    });
+}
+
+/// The tooltip of the setting.
+const VOICE_SAYS: &str = "By the book, laws left to Automatic follow fixed conditions and dates. By voice, each group weighs last year's gains and losses by its vote. A step that keeps its support for some years is made.";
 
 /// The Laws tab's body.
 pub fn panel(p: &mut ChildSpawnerCommands, f: &Handle<Font>, rules: &RulesParams) {
@@ -221,6 +281,9 @@ pub fn panel(p: &mut ChildSpawnerCommands, f: &Handle<Font>, rules: &RulesParams
         return;
     }
     p.spawn(text(f, ABOUT, 12.5, MUTED));
+    if let Some(e) = known.entry("state.voice") {
+        setting_row(p, f, e);
+    }
     for law in known.laws() {
         law_row(p, f, law, known.entry(&law.name));
     }
@@ -266,13 +329,14 @@ mod tests {
             given_up: 300.0,
             given_up_what: "Children's wages",
             people: [990.0, 10.0],
+            income: [99000.0, 5000.0],
             idle: None,
         }
     }
 
     #[test]
     fn an_answers_tooltip_keeps_the_rules_of_words() {
-        let body = sheet_tip("state.school_years", "9 years", Some(&sheet()));
+        let body = sheet_tip("state.school_years", "9 years", Some(&sheet()), None);
         let said = body.words();
         assert!(said.contains("Workers · against") && said.contains("Owners · neither"), "{said}");
         assert!(said.contains("Workers · children's wages: −£300.00/yr"), "{said}");
@@ -284,6 +348,21 @@ mod tests {
         }
         for banned in ["a head", "by hand", "hand"] {
             assert!(!said.to_lowercase().contains(banned), "{banned}: {said}");
+        }
+    }
+
+    #[test]
+    fn a_weighed_tooltip_shows_each_voice_and_the_support() {
+        let w = Weigh { voices: [2.0 / 3.0, 1.0], held: Vec::new(), span: 4 };
+        let body = sheet_tip("state.school_years", "9 years", Some(&sheet()), Some((&w, 2)));
+        let said = body.words();
+        assert!(said.contains("Workers · voice 67%: −0.3% of income") && said.contains("Owners · voice 100%: 0% of income"), "{said}");
+        assert!(said.contains("Support: −"), "{said}");
+        let sentences: String = body.says.iter().map(|p| p.text()).collect();
+        let parts: Vec<&str> = sentences.split(". ").collect();
+        assert!(parts.len() <= 3, "{sentences}");
+        for s in parts {
+            assert!(s.split_whitespace().count() <= 18, "{s}");
         }
     }
 

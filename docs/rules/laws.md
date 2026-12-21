@@ -6,20 +6,21 @@ The questions a region has settled, each with its answer in force, the year it t
 
 Code: `crates/isostate-core/src/laws.rs` (it only reads), the rent's part in `econ::pay_rent`, the laws' list in `rulebook::LAWS`, and the Laws tab in `crates/isostate-viewer/src/laws_tab.rs`.
 
-1. **The laws** are seven rules an edit sets, as it sets any rule (`Edit::Rule`):
+1. **The laws** are eight rules an edit sets, as it sets any rule (`Edit::Rule`), under a setting of their own, **Laws come**: by the book, or by voice ([voice.md](voice.md)). Every law's first answer, the book's, shows as Automatic: the book of acts' under the book, the voice's under voice.
 
    | Law | The rule | Answers |
    |---|---|---|
-   | Rent dividend | `rent_by_head`, read by `econ::pay_rent` | none, 25%, 50%, all |
+   | The vote | `state.vote`, read by the voice alone ([voice.md](voice.md)) | Automatic (the owners until widened), owners, town householders, householders, everybody |
+   | Rent dividend | `rent_by_head`, read by `econ::pay_rent` | Automatic (none by the book), none, 25%, 50%, all |
    | Public schooling | `state.school_years` ([state.md](state.md)) | the book's, none, 6, 9, 11, 13 years |
    | Pension age | `state.pension_age` | the book's, 60, 65, 70 |
    | Pension | `state.pension_share` | the book's, none, 20%, 25%, 40% of the town's wage |
    | University places | `state.university_share` | the book's (history's table), none, 5%, 15%, 33%, 50% |
-   | Tax base | `state.tax` ([state.md](state.md), "The rate on rent") | pay, rent |
-   | Poor relief | `state.relief` ([relief.md](relief.md)) | none, the parish |
+   | Tax base | `state.tax` ([state.md](state.md), "The rate on rent") | Automatic (pay by the book), pay, rent |
+   | Poor relief | `state.relief` ([relief.md](relief.md)) | Automatic (none by the book), none, the parish |
 
 2. **The rent dividend.** `pay_rent` pays `Params::rent_part` of each town's land rent into the common fund, which pays it out by head ([commons.md](commons.md)), and the rest to the town's owners. Its two ends are the two old answers: none is the landlords, all is the commons (`rent_regime`). A game whose rules say commons pays all of it whatever `rent_by_head` says, so a game saved before opens the same. An edit that sets all of it sets the commons too, so that a loss on the land falls on the fund and not on the owners, as under the commons; any less sets the landlords. It takes force in the month it is set. The state's four take force on 1 January after, as they did.
-3. **Who put it there.** The last edit that set the law (the game's list of orders), or the book's last act on it (`purse::Act`), whichever is later; and the act's condition with its numbers as they stood: the towns' share of the people, the share over 64, or spending a head in baskets, read from the record and the people by age of the act's year. A law nobody changed has stood since the game began. The university's book is history's table of shares, in force from the year after the book's first university was founded.
+3. **Who put it there.** The last edit that set the law (the game's list of orders), or the book's last act on it (`purse::Act`), or under laws by voice the voice's last step on it (`voice::VoiceAct`, shown as By voice), whichever is later; and the act's condition with its numbers as they stood: the towns' share of the people, the share over 64, or spending a head in baskets, read from the record and the people by age of the act's year. A law nobody changed has stood since the game began. The university's book is history's table of shares, in force from the year after the book's first university was founded.
 4. **Who pays and who gets** (`laws::Sheet`). For each answer not in force, the last complete year's books read as if it had been: the flows moved at that year's wages and numbers and nothing played again (the design's "small view"). The groups are the workers, the towns' households, and the owners, `lord_share` of the people. The treasury stands between them.
    - Rent dividend: the owners pay the change in the part times the year's land rent (farms, pits, works' sites and town houses, what `pay_rent` paid), and the workers get it.
    - A state programme moved by a cost: the tax in force takes it (`Books::levy`), the treasury passes it on, and the workers get it again as teachers' pay, pensions, or the university's staff and rooms. Under the tax on pay the workers pay it all and the owners nothing. Under the tax on rent last year's rent bears it as far as it has room after last year's take, the owners their part and the workers, through the fund, the part paid by head; pay bears the rest.

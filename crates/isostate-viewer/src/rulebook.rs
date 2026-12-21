@@ -177,16 +177,19 @@ pub fn plugin(app: &mut App) {
     );
 }
 
-/// The rules are asked for when the tab opens and after any order's answer
-/// (`Game::answered`), and the tab is drawn again when the answer kept changes.
-fn ask(live: Res<Live>, game: Res<Game>, mut known: ResMut<Known>, mut ui: ResMut<UiState>, mut asked: Local<Option<u64>>, mut drawn: Local<u64>) {
+/// The rules are asked for when the tab opens, after any order's answer
+/// (`Game::answered`) and as each year comes in (`Data`'s years filled: the laws'
+/// sheets read the last year's books, and by voice a law may change at the year's
+/// close), and the tab is drawn again when the answer kept changes.
+fn ask(live: Res<Live>, game: Res<Game>, data: Res<Data>, mut known: ResMut<Known>, mut ui: ResMut<UiState>, mut asked: Local<Option<(u64, usize)>>, mut drawn: Local<u64>) {
     if !matches!(ui.tab, Some(crate::ui::Tab::Rules) | Some(crate::ui::Tab::Laws)) {
         // asked afresh when the tab opens again
         *asked = None;
         return;
     }
-    if *asked != Some(game.answered) {
-        *asked = Some(game.answered);
+    let key = (game.answered, data.r.filled);
+    if *asked != Some(key) {
+        *asked = Some(key);
         known.ask(&live);
     }
     if *drawn != known.version {
