@@ -47,7 +47,8 @@
 //!                     outside tooltips, the news, help and the cards that
 //!                     open and close a game (docs/designs/screens.md: a term
 //!                     and a number on a panel, sentences in tooltips)
-//!     print[:NOTE]    print the clock and its date, the cards (the opening card
+//!     print[:NOTE]    print the clock and its date, the game and how it was
+//!                     begun (as a note says it), the cards (the opening card
 //!                     in its own words), the edits that wait for the year's
 //!                     turn, what scenery is on screen and
 //!                     what putting it there cost, the side panel's title and
@@ -958,6 +959,11 @@ fn print_state(world: &mut World, note: &str) {
     let ph = season(world);
     println!("script: {}{}; {}; date \"{}\"; season {:.3}", if note.is_empty() { String::new() } else { format!("[{note}] ") }, clock, sim, date, ph);
     println!("script:   {cards}");
+    // the game in a line, as a note says it: its planet and how it was begun (the half start's
+    // old country among its settings, where it is not England's)
+    if let Some(about) = world.get_resource::<crate::note::About>() {
+        println!("script:   the game: {}; begun {}", about.island, about.settings);
+    }
     if let Some(line) = world.get_resource::<crate::note::NoteLine>() {
         println!("script:   the note's line: {}{}", line.said(), line.last.as_ref().map(|p| format!("; the last note kept: {}", p.display())).unwrap_or_default());
     }

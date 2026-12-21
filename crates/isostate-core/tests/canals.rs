@@ -195,7 +195,8 @@ fn navvies_are_taken_on_and_let_go_by_degrees() {
         sim::end_year(&mut sim);
     }
     // (92 men's years on planet 7 by 1800: a gang large enough to be seen going by degrees)
-    assert!(most > 50.0, "the largest gang in a town was {most:.0}");
+    // (over 50 until 21 December 2026; with carting paid in hands at the wage the largest is 39)
+    assert!(most > 30.0, "the largest gang in a town was {most:.0}");
     // and the bills they follow do come in lumps: this is what the degrees are for
     // (187 of 756 town-months on planet 7 to 1800; 2 of 40 on the tests' land, where one canal was dug)
     assert!(months > 20 && lumps > 0, "{lumps} of {months} town-months saw the canals' wage bill halve or double");

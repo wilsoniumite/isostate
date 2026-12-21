@@ -7,7 +7,7 @@ From 1901 a load pays a station to be put on a train and taken off, and a road i
 The code is `haulage.rs`, with the searches in `transport.rs`.
 
 1. **The year** (`haulage::year`, from `sim::yearly`) is noted before the year's cost graph is made at its close.
-2. **The graph** (`haulage::build_graph`, from `land::update_transport`). Before `handling_from` it is the plain graph, where a railed edge costs 0.07 a cell for everybody. From then on (`haulage::on`) `transport::build_graph_carried` makes the railway a layer of its own, as a canal is: a load is on the ground or on a train, and pays `haulage::station` to board and again to leave. A train runs between neighbouring cells with track at `RAIL_COST`; the ground between them costs what the ground costs. Every cell with track is a station.
+2. **The graph** (`haulage::build_graph`, from `land::update_transport`). From the first year `transport::build_graph_carried` makes the railway a layer of its own, as a canal is: a load is on the ground or on a train, and pays `haulage::station` to board and again to leave. A train runs between neighbouring cells with track at `RAIL_COST`; the ground between them costs what the ground costs. Every cell with track is a station.
 3. **The trees** stay trees over cells. Where the cheapest way to a cell ends on a train, its predecessor is the cell where the train was boarded, and the search says so (`transport::Paths::by`, `BY_TRAIN`, kept per town in `State::hl`). `haulage::aboard` reads it.
 4. **The walk** (`haulage::wear`, from `sim::update_roads`). `haulage::step` names each step of a tree: by train (`Rails`, along the cheapest way by track), by boat (`canals::Water`) or by the ground. The weight of a stretch by train is laid on every cell it passes, so `traffic`, on which the railway's fares are reckoned, still counts every way. From `wear_from` it also returns what wears each cell: what leaves it toward its market by road and, at a town's own cell, what arrives there by road; the trade between towns the same. Trains, boats and ships wear no road.
 5. **The promoters** of lines, canals and berths reckon on the graph with the railway put back on the ground (`Graph::flatten_train`, `ways::Net`).
@@ -16,13 +16,12 @@ The station's charge is carting: it is in each load's carting bill and every del
 
 ### The years
 
-`handling_from` and `wear_from` are settings, each `haulage::FROM`, 1901, so that the years to 1900 stand as they were ([years.md](years.md)). Under carriage in hands (`carriage.in_hands`, off in the game) the charge is laid on a train's edges and `handling_from` is not read.
+`wear_from` is a setting, `haulage::FROM`, 1901, so that the years to 1900 stand as they were ([years.md](years.md)). The station had its year too, `handling_from`, until 21 December 2026: while carting cost coins the graph waited for 1901 with a railed edge at 0.07 a cell for everybody. With carting in hands ([carting.md](carting.md)) the charge is laid on a train's edges alone and needs no year.
 
 ## Its numbers
 
 | name | value | what it does | from |
 |---|---|---|---|
-| `handling_from` | 1901 | first year at whose close the graph has the station | a date |
 | `wear_from` | 1901 | first year a road is worn by road traffic alone | a date |
 | station | 0.45 | on to a train, and again off | history's charge between road and water, 13.9d a ton ([modes.md](modes.md)); the canal's wharf by the same rule |
 | `RAIL_COST` | 0.07 | a cell by train | by hand ([modes.md](modes.md)) |

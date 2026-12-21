@@ -41,7 +41,7 @@ pub const GROUPS: &[(&str, Rows)] = &[
     ]),
     ("Money and trade", &[
         ("money.growth", "Annual growth of the money supply"),
-        ("freight", "Cost of moving goods"),
+        ("carriage.hands", "Cost of moving goods"),
         ("trade_cap", "Share of stocks merchants can ship"),
     ]),
     ("Industry and transport", &[
@@ -358,10 +358,10 @@ pub fn player_rules(run: &Params) -> Vec<Entry> {
             }
             let (Some(value), Some(default)) = (current.remove(name), game.remove(name)) else { continue };
             let mut e = entry(run, name.into(), value, default, group.into());
-            // Zero freight or required returns can leave a zero divisor.
+            // Zero carriage or required returns can leave a zero divisor.
             // Very large machine multipliers are for sweeps.
             e.offers.retain(|o| match name {
-                "freight" | "hurdle" | "rail_hurdle" | "canals.hurdle" => o.value.as_f64() != Some(0.0),
+                "carriage.hands" | "hurdle" | "rail_hurdle" | "canals.hurdle" => o.value.as_f64() != Some(0.0),
                 "tasks.dial" => o.value.as_f64().is_some_and(|x| (0.3..=3.0).contains(&x)),
                 _ => true,
             });

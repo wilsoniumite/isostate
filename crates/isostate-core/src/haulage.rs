@@ -33,11 +33,6 @@ use crate::transport as tr;
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(default, deny_unknown_fields)]
 pub struct HaulageParams {
-    /// The first year at whose close the cost graph has the station: the
-    /// railway is a layer of its own in the cost graph, and a load pays
-    /// `station` to be put on a train and again to be taken off (not read
-    /// under carriage in hands, which lays the charge on a train's edges alone).
-    pub handling_from: i64,
     /// The first year at whose close a road is worn by the weight that goes
     /// over it by road alone.
     pub wear_from: i64,
@@ -48,7 +43,7 @@ impl crate::params::Rule for HaulageParams {}
 impl Default for HaulageParams {
     /// The game's.
     fn default() -> HaulageParams {
-        HaulageParams { handling_from: FROM, wear_from: FROM }
+        HaulageParams { wear_from: FROM }
     }
 }
 
@@ -59,9 +54,8 @@ impl HaulageParams {
     }
 }
 
-/// The year both begin in unless set otherwise (`handling_from`, `wear_from`):
-/// the first year at whose close the cost graph has the station and the roads
-/// are worn by their own traffic, so that 1750 to 1900 stood as it was while
+/// The year the roads' wear begins in unless set otherwise (`wear_from`): the
+/// first year at whose close the roads are worn by their own traffic, so that 1750 to 1900 stood as it was while
 /// the run to 2050 was built (docs/rules/haulage.md, "The years").
 pub const FROM: i64 = 1901;
 
@@ -90,19 +84,14 @@ pub fn year(st: &mut State, year: i64) {
     st.hl.year = year;
 }
 
-/// Whether the cost graph being made has the station.
-pub fn on(st: &State, P: &Params) -> bool {
-    // carriage in hands (docs/rules/carting.md): the charge is laid only on a
-    // train's edges, so it needs no year of its own
-    P.carriage.in_hands || st.hl.year >= P.haulage.handling_from
-}
-
-/// The year's cost graph (`land::update_transport`): the railway on the ground, or from 1901
-/// (`haulage.handling_from`) the one whose railway is a layer of its own.
+/// The year's cost graph (`land::update_transport`): the railway a layer of
+/// its own, with the station's charge laid on a train's edges alone. (Until
+/// 21 December 2026 the station waited for 1901 while carting cost coins;
+/// carting in hands, docs/rules/carting.md, needs no year for it.)
 pub fn build_graph(st: &State, P: &Params, port: &[bool], road_mult: &[f64; 4]) -> tr::Graph {
     // (docs/rules/modes.md: the river, the sea and the harbour at history's costs)
     let carry = crate::carting::carry(P);
-    let mut g = tr::build_graph_carried(&st.world, &st.road, &st.rail, port, &st.cover, road_mult, on(st, P).then(|| station(P)), &carry);
+    let mut g = tr::build_graph_carried(&st.world, &st.road, &st.rail, port, &st.cover, road_mult, Some(station(P)), &carry);
     // highways (docs/rules/highways.md): a trunk road's squares cheaper, a town's streets slow
     crate::highways::graph(st, &mut g, road_mult);
     g
