@@ -38,7 +38,7 @@ pub struct Carry {
     /// A step of canal.
     pub canal: f64,
     /// Putting a load on a canal's boat, and again taking it off (and on a
-    /// train from `haulage.handling_from`, by the same rule).
+    /// train, by the same rule, `haulage::station`).
     pub wharf: f64,
     /// Putting a load on a ship, or taking it off, at a shore with no
     /// harbour: a landing, where boats carry it to a ship lying off.

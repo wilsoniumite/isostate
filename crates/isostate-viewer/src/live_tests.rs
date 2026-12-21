@@ -1571,6 +1571,43 @@ fn saved_at(file: &std::path::Path) -> Option<(i64, usize)> {
     saves::read(file).ok().map(|s| (s.year, s.month))
 }
 
+/// A take back over more than a year of play keeps the game as it stood first, as a save of its
+/// own in the Load page's list, which opens as that game; within a year it keeps nothing, as before
+/// (a playtester lost 25 years to one press, 21 December 2026).
+#[test]
+fn a_take_back_over_more_than_a_year_keeps_the_game_as_it_stood_in_the_load_list() {
+    let _held = saves_folder_held();
+    let dir = saves::test_dir("kept-before-take-back");
+    unsafe { std::env::set_var("ISOSTATE_SAVES", &dir) };
+    let mut a = Table::open(&Opening { seed: 7, fresh: true, ..default() });
+    assert!(a.live.kept);
+    let town = a.towns()[0];
+    let copies = || saves::listed_in(&dir).into_iter().filter(|l| l.copy).collect::<Vec<_>>();
+    // within a year: taken back at once, and nothing kept
+    assert!(a.edit("people", Edit::People { town, factor: 0.5 }), "{}", a.said);
+    for _ in 0..3 {
+        a.month();
+    }
+    assert_eq!(a.take_back().expect("taken back").kept_as, None);
+    assert!(copies().is_empty(), "nothing is kept within a year");
+    // past a year: the game as it stands is kept under its name, and then taken back
+    assert!(a.edit("people", Edit::People { town, factor: 0.5 }), "{}", a.said);
+    a.step();
+    a.step();
+    let (year, edits) = (a.year() as i64, 1);
+    let to = a.take_back().expect("taken back");
+    let name = crate::take_back::kept_name((year, 0));
+    assert_eq!(to.kept_as.as_deref(), Some(name.as_str()));
+    assert_eq!(a.year() as i64, year - 2, "the game went back");
+    let kept = copies();
+    assert_eq!(kept.iter().map(|l| (l.name.as_str(), l.year, l.month)).collect::<Vec<_>>(), [(name.as_str(), year, 0)], "the kept save is in the list by its name");
+    let game = opened(&kept[0].path);
+    assert_eq!((game.last_year(), game.month, game.orders.len()), (year, 0, edits), "it opens as the game of {}", year + 1);
+    drop(a);
+    unsafe { std::env::remove_var("ISOSTATE_SAVES") };
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
 #[test]
 fn taking_back_a_rename_shows_the_original_town_name() {
     let mut a = Table::open(&Opening { seed: 7, fresh: true, shots: true, ..default() });
@@ -1720,11 +1757,10 @@ fn a_stroke_of_the_brush_shows_in_the_years_ground_and_taken_back_leaves_the_unt
     use isostate_core::edits::{Edit, Ground};
     // island 7, the game's rules as they stand, played to January 1791
     // through the thread, set beside the same island with no edit: it leans on no
-    // one island's history. On the half start as thin as before 21 December 2026, a fifth of England's
-    // density: as full as England the preview of planet 7's stroke said 0.405 where the year held 0.475
-    // on its square 55 (the backlog; not traced)
-    let island = isostate_core::island::Island { density: Some(isostate_core::landfall::ENGLAND_1751 / 5.0), ..Default::default() };
-    let o = Opening { seed: 7, fresh: true, shots: true, advance: 40, island, ..default() };
+    // one island's history. The game's own start, as full as England: until
+    // 21 December 2026 the preview reckoned on the ground the pits had worn and the core on the ground as
+    // made, so where the richest coal had been dug the preview laid poorer than the year did
+    let o = Opening { seed: 7, fresh: true, shots: true, advance: 40, ..default() };
     let mut u = Table::open(&o);
     let mut a = Table::open(&o);
     let k = a.r.filled - 1;

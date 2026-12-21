@@ -100,9 +100,22 @@ impl Cut {
         Cut { on: true, n, d: n.dot(target.xz()), stretch: 1.0 }
     }
 
-    /// The same cut, seen from a camera `dist` cells from what it looks at (`stretch_for`).
-    pub fn seen_from(self, dist: f32) -> Cut {
-        Cut { stretch: stretch_for(dist), ..self }
+    /// The cut a camera makes: through what it looks at, and from far off nearer the camera
+    /// (`NEARER`), drawn deeper as the section of the land on the screen is long (`stretch_for`).
+    /// `half_wide` is half the view's width at what it looks at, in cells; `w` and `h` the map's.
+    pub fn of_view(target: Vec3, yaw: f32, dist: f32, half_wide: f32, w: f32, h: f32) -> Cut {
+        let mut cut = Cut::through(target, yaw);
+        let far = ((dist - NEARER.0) / (NEARER.1 - NEARER.0)).clamp(0.0, 1.0);
+        // (and never past half way to the map's nearest corner, so that it still crosses the land)
+        let room = [(0.0, 0.0), (w, 0.0), (0.0, h), (w, h)].iter().map(|&(x, z)| cut.n.dot(Vec2::new(x, z)) - cut.d).fold(0.0f32, f32::max);
+        cut.d += (far * far * (3.0 - 2.0 * far) * NEARER.2 * dist).min(0.5 * room);
+        // the length of the line on the screen: the stretch of it over the map, as much as the
+        // view is wide
+        let t = Vec2::new(-cut.n.y, cut.n.x);
+        let mid = t.dot(target.xz());
+        let long = span(w, h, &cut).map_or(0.0, |(a, b)| (b.min(mid + half_wide) - a.max(mid - half_wide)).max(0.0));
+        cut.stretch = stretch_for(long);
+        cut
     }
 
     /// How far under the ground `m` metres are drawn on the face, in cells: as the hills are
@@ -112,20 +125,38 @@ impl Cut {
     }
 }
 
-/// How much of the camera's distance the known ground under the face (`DEPTH_M`) is drawn as, in
-/// cells: from the cut's tilt, the face from the ground at the middle of the view down to the
-/// foot of the window is some 0.36 of the distance, and this is two thirds of it (picked by
-/// hand from pictures of planet 7, 21 December 2026).
-const KNOWN_PER_DIST: f32 = 0.24;
+/// How deep the known ground under the face (`DEPTH_M`) is drawn, as a share of the length of the
+/// line on the screen: a section belongs to the land it is cut from, as an atlas draws one, so
+/// that from far off it is a ribbon under a small region and close up, where the line runs the
+/// width of the view, a face over half the height under the middle (picked by hand from
+/// pictures of planets 5 and 7, 21 December 2026).
+const KNOWN_PER_LENGTH: f32 = 0.2;
 
-/// How many times deeper than the hills the face draws what lies under the ground, seen from
-/// `dist` cells: so that the 400 m known take two thirds of the face's height on the screen,
-/// and never less than the hills' own (Stella: the core is true and the view exaggerates). It goes
-/// in steps of an eighth of a doubling, so that the face is built again only every tenth or so
-/// of the camera's distance as it draws in or out.
-pub fn stretch_for(dist: f32) -> f32 {
-    let raw = (KNOWN_PER_DIST * dist / crate::newland::rise(DEPTH_M)).max(1.0);
+/// From far off the line stands nearer the camera than what it looks at, so that the cut takes
+/// the near part of the land and not the half: from no nearer at `.0` cells of distance, easing
+/// to `.2` of the distance at `.1` (picked by hand).
+const NEARER: (f32, f32, f32) = (30.0, 150.0, 0.3);
+
+/// The rock drawn under what is known, as a share of the known's depth: a narrow base that says
+/// what lies there is not known.
+const BASE: f32 = 0.2;
+
+/// How many times deeper than the hills the face draws what lies under the ground, for a line
+/// `long` cells long on the screen (`KNOWN_PER_LENGTH`), and never less than the hills' own
+/// (Stella: the core is true and the view exaggerates). It goes in steps of an eighth of a
+/// doubling, so that the face is built again only every tenth or so of a change.
+pub fn stretch_for(long: f32) -> f32 {
+    let raw = (KNOWN_PER_LENGTH * long / crate::newland::rise(DEPTH_M)).max(1.0);
     ((raw.log2() * 8.0).round() / 8.0).exp2().max(1.0)
+}
+
+/// Half the width of the view at what it looks at, in cells, `dist` off, for the main camera.
+fn half_wide(cams: &Query<(&Camera, &Projection), With<crate::MainCam>>, dist: f32) -> f32 {
+    let (fov, aspect) = cams.iter().next().map_or((crate::FOV_DEG.to_radians(), 16.0 / 9.0), |(c, p)| {
+        let fov = if let Projection::Perspective(p) = p { p.fov } else { crate::FOV_DEG.to_radians() };
+        (fov, c.logical_viewport_size().map_or(16.0 / 9.0, |s| s.x / s.y.max(1.0)))
+    });
+    dist * (0.5 * fov).tan() * aspect
 }
 
 /// Press the Cut button.
@@ -180,10 +211,11 @@ pub fn plugin(app: &mut App) {
 /// from higher the face is seen edge on.
 const CUT_PITCH: f32 = 0.5;
 
-fn toggle(keys: Res<ButtonInput<KeyCode>>, cards: Res<crate::game::CardOpen>, buttons: Query<&Interaction, (Changed<Interaction>, With<CutButton>)>, mut orbit: ResMut<crate::Orbit>, mut cut: ResMut<Cut>) {
+#[allow(clippy::too_many_arguments)]
+fn toggle(keys: Res<ButtonInput<KeyCode>>, cards: Res<crate::game::CardOpen>, buttons: Query<&Interaction, (Changed<Interaction>, With<CutButton>)>, data: Res<crate::Data>, cams: Query<(&Camera, &Projection), With<crate::MainCam>>, mut orbit: ResMut<crate::Orbit>, mut cut: ResMut<Cut>) {
     let pressed = buttons.iter().any(|i| *i == Interaction::Pressed);
     if pressed || (keys.just_pressed(KeyCode::KeyC) && !cards.0) {
-        *cut = if cut.on { Cut::default() } else { Cut::through(orbit.target, orbit.yaw).seen_from(orbit.dist) };
+        *cut = if cut.on { Cut::default() } else { Cut::of_view(orbit.target, orbit.yaw, orbit.dist, half_wide(&cams, orbit.dist), data.r.w as f32, data.r.h as f32) };
         if cut.on && orbit.pitch > CUT_PITCH {
             orbit.pitch = CUT_PITCH;
         }
@@ -191,11 +223,11 @@ fn toggle(keys: Res<ButtonInput<KeyCode>>, cards: Res<crate::game::CardOpen>, bu
 }
 
 /// The cut goes with the camera.
-fn follow(orbit: Res<crate::Orbit>, mut cut: ResMut<Cut>) {
+fn follow(orbit: Res<crate::Orbit>, data: Res<crate::Data>, cams: Query<(&Camera, &Projection), With<crate::MainCam>>, mut cut: ResMut<Cut>) {
     if !cut.on {
         return;
     }
-    let now = Cut::through(orbit.target, orbit.yaw).seen_from(orbit.dist);
+    let now = Cut::of_view(orbit.target, orbit.yaw, orbit.dist, half_wide(&cams, orbit.dist), data.r.w as f32, data.r.h as f32);
     if (now.n - cut.n).length() > 1e-4 || (now.d - cut.d).abs() > 1e-4 || now.stretch != cut.stretch {
         *cut = now;
     }
@@ -651,7 +683,6 @@ pub fn face(r: &Replay, g: &Ground, slots: &crate::scatter::Slots, k: usize, cut
         let p = at(s0 + i as f32 * step);
         section_at(g, p.x, p.y)
     }).collect();
-    let floor = -foot_depth(r.w, r.h);
     let v = |s: f32, y: f32| {
         let p = at(s);
         Vec3::new(p.x, y, p.y)
@@ -660,8 +691,12 @@ pub fn face(r: &Replay, g: &Ground, slots: &crate::scatter::Slots, k: usize, cut
         let (sa, sb) = (s0 + i as f32 * step, (s0 + (i + 1) as f32 * step).min(s1));
         // (the depth of water stretched as the ground's is: the water's surface stays where it is
         // drawn, and its bed goes down)
-        let wet = |(h, w): (f32, Option<f32>)| (w.map_or(h, |w| w - (w - h).max(0.0) * cut.stretch.max(1.0)), w);
-        let ((ha, wa), (hb, wb)) = (wet(line[i]), wet(line[i + 1]));
+        let wet = |s: f32, (h, w): (f32, Option<f32>)| {
+            let Some(w) = w else { return (h, None) };
+            let p = at(s);
+            (w - cut.down(water_depth_m(land, w, h, p.x, p.y)), Some(w))
+        };
+        let ((ha, wa), (hb, wb)) = (wet(sa, line[i]), wet(sb, line[i + 1]));
         let mid = at(0.5 * (sa + sb));
         let (fx, fz) = ((mid.x * land.fine as f32).floor(), (mid.y * land.fine as f32).floor());
         if fx < 0.0 || fz < 0.0 || fx as usize >= land.fw || fz as usize >= land.fh {
@@ -702,11 +737,11 @@ pub fn face(r: &Replay, g: &Ground, slots: &crate::scatter::Slots, k: usize, cut
                 b.quad_toward([v(sa, ta) + lift, v(sa + HATCH, ta) + lift, v(sb, tb) + lift, v(sb - HATCH, tb) + lift], [hex(SHAFT); 4], toward);
             }
         }
-        // under the deepest of what is drawn, the rock of the surface, darker, down as far as the
-        // camera can see from its furthest: what lies there is not known, and the face fills the
-        // view rather than end in a slab over nothing
+        // under the deepest of what is drawn, a narrow base of the rock of the surface, darker:
+        // what lies there is not known (until the afternoon of 21 December 2026 it ran down as far
+        // as the camera could see, and from far off was a grey slab to the window's foot)
         let rock = ROCK.get(land.rock.get(node).copied().unwrap_or(0) as usize).copied().unwrap_or(ROCK[0]);
-        quad(&mut b, ha - deep, hb - deep, floor, floor, darker(rock));
+        quad(&mut b, ha - deep, hb - deep, ha - deep * (1.0 + BASE), hb - deep * (1.0 + BASE), darker(rock));
         // a fine line every hundred metres down, for the scale, and a firmer one at the foot of
         // what is known
         for m in [100.0, 200.0, 300.0] {
@@ -733,11 +768,16 @@ fn section_at(g: &Ground, x: f32, z: f32) -> (f32, Option<f32>) {
     (h, (h < 0.0).then_some(0.0))
 }
 
-/// How deep under the sea's level the face's foot reaches, in cells: as deep as the camera sees
-/// from its furthest over the region (`shots::furthest`), when it looks across at the most a
-/// cut allows, so that the face fills the view down to its foot from any distance.
-fn foot_depth(w: usize, h: usize) -> f32 {
-    0.5 * crate::shots::furthest(w, h)
+/// How deep a lake's or the sea's water is at a spot, in metres, its surface `w` and its bed `h`
+/// as drawn: the core's own heights of the land (`NewLand::metres_at`), as deep as the water is
+/// known to stand there, and no deeper than the ground that is known (`DEPTH_M`), so that the sea
+/// off the land is a band as deep as the rock beside it at the most and never a wall. Where the
+/// core's heights stand at the water's surface (a lake filled to its level), its drawn depth.
+fn water_depth_m(land: &NewLand, w: f32, h: f32, x: f32, z: f32) -> f32 {
+    let surface = crate::newland::metres(w);
+    let core = surface - land.metres_at(x, z);
+    let depth = if core > 1.0 { core } else { surface - crate::newland::metres(h) };
+    depth.clamp(0.0, DEPTH_M)
 }
 
 /// The half of a deposit's edge, in cells, and how far apart the hatching of what is worked out
@@ -878,7 +918,7 @@ pub fn key(p: &mut bevy::ecs::hierarchy::ChildSpawnerCommands, f: &Handle<Font>,
     });
     let depth_tip = crate::tips::Tip::new(
         "Depth",
-        crate::tips::TipBody { term: "Depth".into(), says: crate::words::plain("How many times its size a depth under the ground is drawn on the face. The figure grows as the camera draws back, so the known ground fills the face. The names give each depth in metres.".to_string()), ..default() },
+        crate::tips::TipBody { term: "Depth".into(), says: crate::words::plain("How many times its size a depth under the ground is drawn on the face. The figure follows the length of the cut on the screen, as an atlas draws a section. The names give each depth in metres.".to_string()), ..default() },
     );
     p.spawn((Node { width: Val::Px(card_w), ..default() }, Interaction::default(), depth_tip)).with_children(|row| {
         row.spawn((text(f, "Depth ×1", 12.0, MUTED), DepthScale));

@@ -4,6 +4,8 @@ What changed for a player in each marked version, the newest first. The game sho
 
 ## 0.9.0-dev
 
+**Saving takes a ninth of the time.** The game saves each year in a ninth of the work it took. A save of 1900 is about a sixth larger. Saves made before open as ever. The disk has agreed to make room.
+
 **The whole region from far off.** Zoom out and the whole region is drawn, its town names no longer piled up. A game loaded from a save shows its fields and woods as played. The cut shows a lake's water, names each layer and fills the screen. The fog has agreed to stand further back.
 
 **The laws have a tab of their own.** Laws holds the rent dividend, public schooling, the pension and university places. Each law shows the year it took force, and whether the book or an edit put it there. Rest on another answer to see who would have paid and who would have got last year. The owners have read the rows on schooling and find them very fair.
@@ -26,7 +28,17 @@ What changed for a player in each marked version, the newest first. The game sho
 
 **Metals come from more than one ore.** Lead, zinc and gold can be won from massive sulphide ore, which every planet has. Tin and platinum can be washed from placers, and aluminium made with sodium. A region without one ore may now have another. The lead miners of planet 7 have stopped waiting for a rock that was never coming.
 
-**Laws can come by voice.** Laws come, on the Laws tab, is By the book or By voice. By voice, a law left to Automatic changes once its voters gain from it four years running. The vote widens when holding the others down costs more than giving way. So far the owners always find giving way dearer.
+**Choose how full the old country is.** A half-settled game now lets you pick its old country on the new game's card. Thin has 9 people a km², Full has England's 45 of 1751. A fuller country plays slower after 1900. Crowding, it turns out, is a choice.
+
+**The view goes first at top speed.** The year's work now waits for the picture, and each year's woods come first. At Fastest the line under the date says the pace reached, such as a year every 3 seconds. A region picked on the globe starts its planet at once, while you look. A planet takes minutes, and the settings card now says so.
+
+**Transport costs workers, not coins.** A cartload takes workers for a month, paid the town's wage, as it did by the turnpikes. Full countries no longer starve after 1900, when moving grain came to cost more than the grain. A region whose money stops growing now lives on. The carters have stopped asking to be paid in 1750's shillings.
+
+**The game ends with its own history.** Chronicle, in the News panel's head, tells the whole game on one page. It sets the first year beside today, then lists the news a history keeps, your edits among them. It opens by itself when the last year is played, and Keep a picture saves it whole. Three hundred years now fit on one page, to the historians' quiet fury.
+
+**Take back says what it costs.** Taking back an edit over a year old asks first, and says how many years replay. The game before it is saved on the Load page under its month. An edit's toast names the old answer and the new: none to 25%. Twenty-five years no longer vanish to one stray Ctrl+Z.
+
+**Laws can come by voice, a first cut.** By the book stays the default; By voice changes a law its voters gain from. The owners alone never pass anything that costs them. Under a vote of everybody, all the rent goes by head in twelve years, then nothing more. Democracy, it turns out, has one item on its agenda.
 
 ## 0.8.0
 

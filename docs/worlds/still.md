@@ -17,19 +17,18 @@ acts beside it, `data/worlds/still/book.toml`, which its params name as `state.b
 - `money.growth = 0`: money does not grow its 1.75 per cent a year.
 - `urban_density_growth = 0` and `towns.d_old_growth = 0`: the towns do not
   thicken by the year.
-- Ten gates of the calendar set to the year 100000: the schools and pension
+- Nine gates of the calendar set to the year 100000: the schools and pension
   acts (`state.book_from`), the city's rules (`city.from`), room counted by what
   is built (`ground.from`), tastes that move (`engel.lean_from`), the machines'
-  ramp (`machines.ramp_from`), the station's charge and the roads' wear
-  (`haulage.handling_from`, `wear_from`), roads kept (`lorry.keep_from`), plant
+  ramp (`machines.ramp_from`), the roads' wear (`haulage.wear_from`; the
+  station's charge, `handling_from`, had its year until 21 December 2026), roads kept (`lorry.keep_from`), plant
   over a year (`pace.from`) and the trunk roads (`highways.trunk_from`).
 - **The book of acts waits.** Under the default book (docs/rules/state.md) its acts wait for
   `state.book_from`. The world is played under the default book, as the game's rules have it.
 
-One rule of the calendar is left: carting's cost in coin rides on the cost of
-living from 1900 (`longrun.freight_from`). In a world whose money does not grow
-that changes little, and it is the better rule for a long one: held at the coin
-of 1750 while prices fall, carting would grow dearer for a thousand years. The
+Carting's cost in coin rode on the cost of living from 1900
+(`longrun.freight_from`) until 21 December 2026; it is hands at the wage now,
+which grows dearer only as hands do (docs/rules/carting.md). The
 university's table needs the schools acts and adds nothing: schooling stays at
 two years throughout.
 

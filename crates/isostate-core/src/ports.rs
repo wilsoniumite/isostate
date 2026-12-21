@@ -522,7 +522,16 @@ pub fn yearly(st: &mut State, C: &Content, P: &Params, year: i64, warm: bool) {
     // costs to the bit as a search afresh gives them (until 20 December 2026 they were searched
     // again here, a search for every town: speed-2x)
     let year_paths = !layered && st.dist.rows == T && st.dist.cols == st.N;
-    let made: Vec<Vec<f64>> = if year_paths { Vec::new() } else { act.iter().map(|&t| tr::distances(&g, &[(st.town_node[t], 0.0)])).collect() };
+    // (from 1901 each town's costs searched afresh, each search on a thread of its own
+    // (`threads`): a town's row reads only the graph, and the rows come back in the towns'
+    // order, so they are the same on any number of threads; year-fast, 21 December 2026)
+    let made: Vec<Vec<f64>> = if year_paths {
+        Vec::new()
+    } else {
+        use rayon::prelude::*;
+        let (g, st) = (&g, &*st);
+        crate::threads::pool().install(|| act.par_iter().map(|&t| tr::distances(g, &[(st.town_node[t], 0.0)])).collect())
+    };
     let (d0, from): (Vec<f64>, Vec<(usize, &[f64])>) = if year_paths {
         // the cheapest from any town is the least of the towns' rows: the costs are
         // sums along paths, the same sums whichever search finds them

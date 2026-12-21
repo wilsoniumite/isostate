@@ -252,7 +252,9 @@ struct Land {
 }
 
 /// What a game's land grows, by place and kind of ground, worked out as the year's trees are
-/// placed and kept for the rest of them.
+/// placed and kept for the rest of them. (A copy is for a piece of the year's trees worked out
+/// beside the others: scatter.rs `tree_piece`.)
+#[derive(Clone)]
 pub struct Woods<'a> {
     field: &'a Field,
     cat: &'a Catalogue,
@@ -396,6 +398,7 @@ fn kind_coin(st: &Stands, (u, v): (u32, u32), coin: f32) -> f32 {
 /// Which of a catalogue's plants are trees (`TALL`), and how the trees stand together (`Stands`):
 /// what a game's woods (`Woods`) and the showcase's real places (showcase/wilds.rs `each_slot`)
 /// share.
+#[derive(Clone)]
 pub struct Standing {
     pub stands: Stands,
     pub tall: Vec<bool>,

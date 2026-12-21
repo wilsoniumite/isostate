@@ -565,9 +565,14 @@ fn next_clicks(
 
 /// The line under the date: what the clock is doing, and when an order given
 /// now would be carried out (in a sandbox, the month the hand acts in).
-fn step_note(live: Res<Live>, data: Res<Data>, tl: Res<Timeline>, mut q: Query<&mut Text, With<crate::ui::StepNote>>) {
+fn step_note(live: Res<Live>, data: Res<Data>, tl: Res<Timeline>, real: Res<Time<Real>>, mut reached: Local<clock::Reached>, mut q: Query<&mut Text, With<crate::ui::StepNote>>) {
     let r = &data.r;
     let when = now(&tl, &data, &live);
+    if tl.playing && when != Now::Past {
+        reached.feed(real.elapsed_secs_f64(), tl.t, tl.speed);
+    } else {
+        reached.forget();
+    }
     let s = if live.unsaved.is_some() {
         // the terminal has the reason; here it must not pass unseen
         "the game could not be saved".to_string()
@@ -575,8 +580,10 @@ fn step_note(live: Res<Live>, data: Res<Data>, tl: Res<Timeline>, mut q: Query<&
         "the last year is over".to_string()
     } else if tl.playing {
         // (the pace and nothing else while the clock runs: at a year a second the year is
-        // turning for half of every second, and a line that said so would flicker)
-        clock::speed_at(tl.speed).map_or(String::new(), |s| s.pace.to_string())
+        // turning for half of every second, and a line that said so would flicker). Where the
+        // simulation holds the clock back, the pace it reaches over the last few seconds, and
+        // not the button's (`clock::Reached`)
+        reached.words().unwrap_or_else(|| clock::speed_at(tl.speed).map_or(String::new(), |s| s.pace.to_string()))
     } else if live.turning() {
         "the year is turning\u{2026}".to_string()
     } else if when == Now::Past {

@@ -587,7 +587,8 @@ impl Plugin for PlanetPlugin {
             .add_message::<PlanetDone>()
             .add_systems(Update, (enter, receive, ui::over_ui, input, turn_slowly, ui::buttons, ui::timeline_click, advance, draw_today, draw_film, draw_lines, ease_camera, ui::texts, ui::legend, busy, leave).chain().run_if(resource_exists::<Ask>))
             // (the flat map after the globe's own drawing; another planet asked for is laid last)
-            .add_systems(Update, (flat::draw, flat::click, ui::settings, ui::grounds_and_keys, remake).chain().after(leave).run_if(resource_exists::<Ask>));
+            .add_systems(Update, (flat::draw, flat::click, ui::settings, ui::grounds_and_keys, remake).chain().after(leave).run_if(resource_exists::<Ask>))
+            .add_systems(Update, ahead.after(leave).run_if(resource_exists::<Ask>));
     }
 }
 
@@ -1358,6 +1359,30 @@ pub fn outline(a: &Frame) -> Vec<isostate_globe::grid::V3> {
         }
     }
     out
+}
+
+/// A region picked on a globe read from its file, which has no planet behind
+/// it, and not kept already: the planet is begun on a thread behind the
+/// window's, so that Start here finds as much of it made as the player's look
+/// at the globe allowed (`globeland::make_ahead`). Picking the game's own region,
+/// or one kept, begins nothing.
+fn ahead(ask: Res<Ask>, view: Option<Res<View>>, mut seen: Local<Option<(f64, f64)>>) {
+    let Some(view) = view else { return };
+    if !view.is_changed() || ask.watch || view.whole.is_some() {
+        return;
+    }
+    let Some((la, lo)) = picked_at(&view) else { return };
+    // (once a pick: the files are looked for when the pick changes)
+    if *seen == Some((la, lo)) {
+        return;
+    }
+    *seen = Some((la, lo));
+    let mut g = ask.globe.clone();
+    g.lat = Some(la);
+    g.lon = Some(lo);
+    if !globeland::cached(ask.seed, &g) && !globeland::planet_in_hand(ask.seed, &ask.globe) {
+        globeland::make_ahead(ask.seed, &ask.globe);
+    }
 }
 
 /// A region picked at `la`, `lo` degrees: where the game will play it, and
