@@ -108,7 +108,8 @@ fn takes_of(st: &State, P: &Params, L: &Laid, p: &[f64], priced: &dyn Fn(usize, 
             .collect();
         if fp.iter().any(|x| x.is_finite()) {
             let mut mix = vec![0.0; L.fuels.len()];
-            crate::econ::heat_mix(&fp, L.heat_of, P.heat_theta, &mut mix);
+            let had: Vec<f64> = L.fuels.iter().map(|&k| super::land_share(st, t, k)).collect();
+            crate::econ::heat_mix_had(&fp, L.heat_of, P.heat_theta, &had, &mut mix);
             for (i, &k) in L.fuels.iter().enumerate() {
                 if mix[i] > 0.0 {
                     out.push((k, heat * mix[i] / L.heat_of[i]));

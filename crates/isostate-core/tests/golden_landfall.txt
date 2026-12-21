@@ -11,10 +11,10 @@
 # them again on the merged tree with
 #   ISOSTATE_GOLDEN_WRITE="what moved them and why" cargo test -p isostate-core --test golden_game -- --nocapture
 # which writes the reason as the one line below (git keeps the earlier ones).
-# Taken: the turn with main's 0.9.0 merged (carting in hands, laws by voice),
-# works at their trades' least sizes, and no price without a maker that can
-# get its run and plant (21 December 2026)
-1750-1775 economy  0xfb2a78ab3e036a41
-1750-1775 books    0xeeceb287bff32370
-1750-1775 news     0xb73c2e921e409552
-1750-1775 run.bin  0x5bd91e4db67fce51
+# Taken: Main's wells and oil merged (915bea24b), and a burner counts each
+# fuel by what its town got: docs/rules/prices.md, A burner burns what is to
+# be had
+1750-1775 economy  0x5fb106be5ad51f6e
+1750-1775 books    0x438efb39c7ee0a30
+1750-1775 news     0x414a5eb80df22b02
+1750-1775 run.bin  0x651655e5bb139877

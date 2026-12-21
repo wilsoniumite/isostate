@@ -641,6 +641,7 @@ pub fn open_new(st: &mut State, C: &Content, P: &Params, was: &[bool]) {
         return;
     }
     let fuels = &C.fuel_goods;
+    let made = crate::line::made_goods(C);
     for t in 0..st.price.rows {
         for g in 0..G {
             let k = t * G + g;
@@ -694,6 +695,12 @@ pub fn open_new(st: &mut State, C: &Content, P: &Params, was: &[bool]) {
                     st.price_anchor[(t, g)] = best;
                 }
                 st.pexp[(t, g)] = best;
+            }
+            // a made fuel that has a price here for the first time is not yet to be had: a
+            // burner counts on none of it until the town is seen to get some (`line::fuels_had`,
+            // learned from what the town's buyers ask and get, or from the merchants' shelf)
+            if C.heat[g] > 0.0 && made[g] && st.line_was.land_expect.len() == st.price.data.len() {
+                st.line_was.land_expect[k] = 0.0;
             }
         }
     }

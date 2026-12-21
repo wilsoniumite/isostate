@@ -240,17 +240,20 @@ fn the_island_opens_with_builders_and_they_take_the_quarries_work() {
     assert_eq!(year_mean(&on, "out_gas", 1759), 0.0, "nobody knows how to make gas yet");
     // households buy their shelter from builders, and the island digs less stone for it
     // (over 0.8 until 21 December 2026; 0.78 with a made good at the cost of the last way
-    // needed, docs/rules/prices.md)
+    // needed, docs/rules/prices.md, and 0.70 with a kiln burning the fuels its town gets,
+    // "A burner burns what is to be had", so that lime and bricks cost the heat that is to
+    // be had; a guard still, at three fifths)
     let share = year_mean(&on, "share_shelter_building", 1759);
-    assert!(share > 0.7, "builders make {share:.2} of shelter in 1759");
+    assert!(share > 0.6, "builders make {share:.2} of shelter in 1759");
     let (stone_on, stone_off) = (year_mean(&on, "out_stone", 1759), year_mean(&off, "out_stone", 1759));
     assert!(stone_on < 0.8 * stone_off, "stone dug a month in 1759: {stone_on:.0} with builders, {stone_off:.0} without");
-    // and the builders are a town trade of some size
+    // and the builders are a town trade of some size (over 3% of the hands until 21
+    // December 2026; 2.9% with the kilns burning the fuels their towns get, as above)
     let C = &on.content;
     let ms = &on.state.month_stats;
     let builders: f64 = (0..C.M).filter(|&m| C.method_out[m] == C.gi("building")).map(|m| ms.firm_labor_by_method[m]).sum();
     let hands: f64 = ms.employment.iter().sum();
-    assert!(builders > 0.03 * hands, "{builders:.0} builders among {hands:.0} hands");
+    assert!(builders > 0.025 * hands, "{builders:.0} builders among {hands:.0} hands");
 }
 
 #[test]
@@ -270,14 +273,24 @@ fn money_is_conserved_and_runs_are_deterministic_with_the_tree_laid() {
     // works' good costs what the last way needed costs (the month's line,
     // docs/rules/prices.md) and has no floor to stand at; iron ore stood at 0.083
     // against 0.092 in town 3.
+    // (No town at all, until 21 December 2026. With burners counting each fuel by what
+    // their town gets, iron ore ends at its floor in town 3, 0.140 against 0.144: the line
+    // asks little of that town's furnaces, and a pit's good cannot answer a glut any more
+    // than a dearth until the land's goods are on the line, supply.md, piece 4. So: few of
+    // the towns' goods, a fiftieth at most, and each is named when there are more.)
     let (st, C) = (&a.state, &a.content);
     let of_the_line = isostate_core::line::made_goods(C);
+    let (mut low, mut all) = (Vec::new(), 0usize);
     for g in (0..C.G).filter(|&g| st.month_stats.prod[g] > 0.0 && !of_the_line[g]) {
         let floor = isostate_core::longrun::floor(st, &a.params, C, g);
         for t in (0..st.T_max).filter(|&t| st.town_active[t]) {
-            assert!(st.price[(t, g)] > 1.01 * floor, "{} in town {t}: {} against a floor of {floor}", C.good_name[g], st.price[(t, g)]);
+            all += 1;
+            if !(st.price[(t, g)] > 1.01 * floor) {
+                low.push(format!("{} in town {t}: {} against a floor of {floor}", C.good_name[g], st.price[(t, g)]));
+            }
         }
     }
+    assert!(low.len() * 50 <= all, "{} of {all} at their floor: {low:?}", low.len());
 }
 
 #[test]

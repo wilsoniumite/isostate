@@ -376,6 +376,19 @@ pub fn land_share(st: &State, t: usize, k: usize) -> f64 {
     if st.fill.rows > t && st.fill.cols > k { st.fill[(t, k)].clamp(0.0, 1.0) } else { 1.0 }
 }
 
+/// What town `t`'s burners count on of each fuel, in `C.fuel_goods`' order: the
+/// share of what the town asked of it that the town has lately got, the same
+/// expectation a works has of a good of the land's (`land_share`). A made
+/// fuel's price can be the cost of a works not yet built, and then it does not
+/// say that none of the fuel comes; a burner's mix counts a fuel by this
+/// (`econ::heat_mix_had`; docs/rules/prices.md, "A burner burns what is to be
+/// had"). It reads what a save keeps and nothing else (`Was::land_expect`, and
+/// before the first line the month's fill, which opens at all of every good), so
+/// that a game opened from a save burns as the game that wrote it.
+pub fn fuels_had(st: &State, C: &Content, t: usize) -> Vec<f64> {
+    C.fuel_goods.iter().map(|&k| land_share(st, t, k)).collect()
+}
+
 /// The least of `land_share` over the goods of the land's a run of method `m`
 /// takes in town `t`: what a plan expects its plant to work at for want of them.
 pub fn land_share_of(st: &State, C: &Content, t: usize, m: usize) -> f64 {
@@ -707,7 +720,7 @@ pub fn take_hands(st: &State, C: &Content, P: &Params) -> AtHome {
         let fp: Vec<f64> = fuels.iter().map(|&k| if crate::prices::has_price(st, t, k) { st.price[(t, k)] } else { f64::INFINITY }).collect();
         let burns = fp.iter().any(|p| p.is_finite());
         if burns {
-            crate::econ::heat_mix(&fp, &heat_f, P.heat_theta, &mut share);
+            crate::econ::heat_mix_had(&fp, &heat_f, P.heat_theta, &fuels_had(st, C, t), &mut share);
         }
         for g in 0..G {
             let q = st.line.hand[t * G + g] * cut;
@@ -1145,7 +1158,7 @@ fn heat_unit(st: &State, C: &Content, P: &Params, t: usize, cell: Option<usize>,
     }
     let hf: Vec<f64> = fuels.iter().map(|&k| C.heat[k]).collect();
     let mut share = vec![0.0; fuels.len()];
-    crate::econ::heat_mix(&fp, &hf, P.heat_theta, &mut share)
+    crate::econ::heat_mix_had(&fp, &hf, P.heat_theta, &fuels_had(st, C, t), &mut share)
 }
 
 /// The month's line, found at its start: every made good's price in every

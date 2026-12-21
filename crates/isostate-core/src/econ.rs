@@ -126,6 +126,25 @@ pub fn heat_mix(fuel_price: &[f64], heatval: &[f64], theta: f64, share: &mut [f6
     pairwise_sum_by(n, |k| if share[k] > 0.0 { share[k] * s[k] } else { 0.0 })
 }
 
+/// A burner's mix of fuels: `heat_mix`'s, with each fuel counted by `had`, the
+/// share of what its town asked of that fuel that the town has lately got
+/// (`line::fuels_had`). Nobody fires a furnace on a fuel that is quoted and not
+/// to be had (docs/rules/prices.md, "A burner burns what is to be had"). Where
+/// nothing was to be had of any fuel the prices alone say. Writes the shares,
+/// returns the price of one unit of heat at them.
+pub fn heat_mix_had(fuel_price: &[f64], heatval: &[f64], theta: f64, had: &[f64], share: &mut [f64]) -> f64 {
+    let unit = heat_mix(fuel_price, heatval, theta, share);
+    let n = fuel_price.len();
+    let sum = pairwise_sum_by(n, |k| share[k] * had[k]);
+    if !(sum > 0.0) {
+        return unit;
+    }
+    for k in 0..n {
+        share[k] = share[k] * had[k] / sum;
+    }
+    pairwise_sum_by(n, |k| if share[k] > 0.0 { share[k] * fuel_price[k] / heatval[k] } else { 0.0 })
+}
+
 /// Linear expenditure system over services with a subsistence floor.
 /// Returns quantities (T, S) and the cost of the subsistence bundle per head.
 pub fn les(budget_pc: &[f64], unit: &Mat, gamma: &[f64], beta: &[f64]) -> (Mat, Vec<f64>) {
@@ -843,12 +862,14 @@ pub fn month_ledger(st: &mut State, C: &Content, P: &Params) -> Ledger {
     let mut hshare = Mat::zeros(NFI, NF);
     let mut hunit = vec![0.0; NFI];
     let mut fuel_price = vec![0.0; NF];
+    // (each fuel counted by what the town has lately got of it: `heat_mix_had`)
+    let fuels_had: Vec<Vec<f64>> = (0..T).map(|t| crate::line::fuels_had(st, C, t)).collect();
     for i in 0..NFI {
         for (k, &g) in fuels.iter().enumerate() {
             // (a fuel with no price in the town is none of the works')
             fuel_price[k] = if prices::has_price(st, ft[i], g) { pin.at(i, g, &st.delta) } else { f64::INFINITY };
         }
-        hunit[i] = heat_mix(&fuel_price, &heat_f, P.heat_theta, hshare.row_mut(i));
+        hunit[i] = heat_mix_had(&fuel_price, &heat_f, P.heat_theta, &fuels_had[ft[i]], hshare.row_mut(i));
     }
     // a run's revenue at the works: each output's price less its carriage to market
     let mut pout: Vec<f64> = (0..NFI)

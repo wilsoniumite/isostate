@@ -10,7 +10,7 @@ use isostate_globe::m;
 use std::collections::{BTreeMap, BTreeSet};
 
 use crate::content::Content;
-use crate::econ::{firm_coefficients, heat_mix};
+use crate::econ::firm_coefficients;
 use crate::mat::Mat;
 use crate::names::{self, firm_name};
 use crate::ndimage::{self, Mode};
@@ -378,10 +378,11 @@ fn weigh_sites(st: &State, C: &Content, P: &Params, i: usize, m: usize, cells: &
     let fuels = &C.fuel_goods;
     let heat_f: Vec<f64> = fuels.iter().map(|&g| C.heat[g]).collect();
     let mut share = vec![0.0; fuels.len()];
+    let had = crate::line::fuels_had(st, C, i);
     let hunit: Vec<f64> = (0..n)
         .map(|j| {
             let fp: Vec<f64> = fuels.iter().map(|&g| if crate::prices::has_price(st, i, g) { pin[(j, g)] } else { f64::INFINITY }).collect();
-            heat_mix(&fp, &heat_f, P.heat_theta, &mut share)
+            crate::econ::heat_mix_had(&fp, &heat_f, P.heat_theta, &had, &mut share)
         })
         .collect();
     let in_cost: Vec<f64> = (0..n).map(|j| C.sum_goods(|g| a[(j, g)] * pin[(j, g)])).collect();

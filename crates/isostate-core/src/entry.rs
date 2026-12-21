@@ -45,7 +45,7 @@ use std::collections::{BTreeMap, BTreeSet, HashMap};
 use isostate_globe::m;
 
 use crate::content::{Content, revenue};
-use crate::econ::{heat_mix, unit_factors};
+use crate::econ::unit_factors;
 use crate::firms::{self, Proposal};
 use crate::mat::Mat;
 use crate::params::Params;
@@ -467,6 +467,7 @@ fn rois(st: &State, C: &Content, P: &Params, town: &mut Town, row: &Row, care: O
     let flow = &town.flow;
     let no_heat = C.m_heat[m] == 0.0 && P.heat_theta > 0.0 && fuels.iter().all(|&g| flow[g] > 0.0 && flow[g].is_finite() && C.heat[g] > 0.0 && C.heat[g].is_finite());
     let heat_f: Vec<f64> = fuels.iter().map(|&g| C.heat[g]).collect();
+    let had = crate::line::fuels_had(st, C, i);
     let mut share = vec![0.0; fuels.len()];
     let mut fp = vec![0.0; fuels.len()];
     let wage = town.wage;
@@ -485,7 +486,7 @@ fn rois(st: &State, C: &Content, P: &Params, town: &mut Town, row: &Row, care: O
                     for (x, &g) in fp.iter_mut().zip(fuels) {
                         *x = if crate::prices::has_price(st, i, g) { pin(g, c) } else { f64::INFINITY };
                     }
-                    heat_mix(&fp, &heat_f, P.heat_theta, &mut share)
+                    crate::econ::heat_mix_had(&fp, &heat_f, P.heat_theta, &had, &mut share)
                 })
             };
             let mut in_cost = 0.0;
