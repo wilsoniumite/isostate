@@ -180,8 +180,9 @@ pub struct Law {
 pub struct Weigh {
     /// each group's voice, nothing to one: workers, owners
     pub voices: [f64; 2],
-    /// the years each answer's support has held above nothing, as `Law::answers`
-    pub held: Vec<u32>,
+    /// the years each answer's support has held above nothing, as `Law::answers`:
+    /// None for an answer that is not one step from the voice's, which is not weighed
+    pub held: Vec<Option<u32>>,
     /// the years a step must hold its support to be made
     pub span: u32,
 }
@@ -630,10 +631,10 @@ fn law(sim: &Sim, orders: &[Given], books: Option<&Books>, name: &str) -> Law {
         let list = crate::voice::steps(name);
         let at = crate::voice::answer(st, name);
         let k = list.iter().position(|&x| x == at);
-        let held_of = |v: f64| -> u32 {
-            let (Some(i), Some(k), Some(j)) = (i, k, list.iter().position(|&x| x == v)) else { return 0 };
-            let dir = if j + 1 == k { 0 } else if j == k + 1 { 1 } else { return 0 };
-            st.voice.held.get(i).map_or(0, |h| h[dir])
+        let held_of = |v: f64| -> Option<u32> {
+            let (Some(i), Some(k), Some(j)) = (i, k, list.iter().position(|&x| x == v)) else { return None };
+            let dir = if j + 1 == k { 0 } else if j == k + 1 { 1 } else { return None };
+            Some(st.voice.held.get(i).map_or(0, |h| h[dir]))
         };
         Weigh { voices: crate::voice::voices_now(st, P), held: table.iter().map(|&(_, v)| held_of(v)).collect(), span: crate::voice::SPAN }
     });

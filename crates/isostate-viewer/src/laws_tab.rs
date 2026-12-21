@@ -106,24 +106,41 @@ fn signed_share(x: f64) -> String {
     if x > 0.0 { format!("+{n}") } else if x < 0.0 { format!("−{n}") } else { "0%".to_string() }
 }
 
+/// A whole number with its thousands separated: `163,649`.
+fn thousands(n: u64) -> String {
+    let s = n.to_string();
+    let mut out = String::new();
+    for (i, c) in s.chars().enumerate() {
+        if i > 0 && (s.len() - i) % 3 == 0 {
+            out.push(',');
+        }
+        out.push(c);
+    }
+    out
+}
+
 /// The weighing's rows under laws by voice: each group's voice and the share of
 /// its income the answer moves, then the support and the years it has held.
-fn weigh_rows(s: &Sheet, w: &Weigh, held: u32) -> Vec<(Vec<words::Piece>, Vec<words::Piece>)> {
+fn weigh_rows(s: &Sheet, w: &Weigh, held: Option<u32>) -> Vec<(Vec<words::Piece>, Vec<words::Piece>)> {
     let mut rows = Vec::new();
     for (k, who) in [Who::Workers, Who::Owners].into_iter().enumerate() {
         rows.push(row(format!("{} · voice {:.0}%", who.word(), 100.0 * w.voices[k]), format!("{} of income", signed_share(s.share(who)))));
     }
     let support = isostate_core::voice::support(s, w.voices);
-    let years = if support > 0.0 { format!(" · {} of {} yr", held.min(w.span), w.span) } else { String::new() };
+    let years = match held {
+        Some(h) if support > 0.0 => format!(" · {} of {} yr", h.min(w.span), w.span),
+        Some(_) => String::new(),
+        None => " · not weighed".to_string(),
+    };
     let n = support.abs();
-    let n = if n >= 100.0 { format!("{n:.0}") } else if n >= 1.0 { format!("{n:.1}") } else { format!("{n:.3}") };
+    let n = if n >= 100.0 { thousands(n.round() as u64) } else if n >= 1.0 { format!("{n:.1}") } else { format!("{n:.3}") };
     rows.push(row("Support".to_string(), format!("{}{n}{years}", if support > 0.0 { "+" } else if support < 0.0 { "−" } else { "" })));
     rows
 }
 
 /// The tooltip of an answer not in force: what last year's books say it would have moved,
 /// and under laws by voice the weighing's rows.
-pub fn sheet_tip(law: &str, word: &str, sheet: Option<&Sheet>, weigh: Option<(&Weigh, u32)>) -> TipBody {
+pub fn sheet_tip(law: &str, word: &str, sheet: Option<&Sheet>, weigh: Option<(&Weigh, Option<u32>)>) -> TipBody {
     let term = format!("{}: {}", plain(law), chip_word(word));
     let Some(s) = sheet else {
         return TipBody { term, says: words::plain("No year has closed yet. The books of a whole year are needed."), ..default() };
@@ -227,7 +244,7 @@ fn law_row(p: &mut ChildSpawnerCommands, f: &Handle<Font>, law: &Law, e: Option<
                 } else {
                     let at = law.answers.iter().position(|a| a.0 == v);
                     let sheet = at.and_then(|i| law.answers[i].1.as_ref());
-                    let weigh = law.weigh.as_ref().filter(|_| v >= 0.0).map(|w| (w, at.and_then(|i| w.held.get(i).copied()).unwrap_or(0)));
+                    let weigh = law.weigh.as_ref().filter(|_| v >= 0.0).map(|w| (w, at.and_then(|i| w.held.get(i).copied()).flatten()));
                     let label = format!("{}: {word}", plain(&law.name));
                     let tip = Tip { body: std::sync::Arc::new(sheet_tip(&law.name, &o.word, sheet, weigh)), id: format!("law:{}:{}", law.name, o.word), label };
                     chip_button(chips, f, word, false, HAND_INK, (chip, tip));
@@ -354,7 +371,9 @@ mod tests {
     #[test]
     fn a_weighed_tooltip_shows_each_voice_and_the_support() {
         let w = Weigh { voices: [2.0 / 3.0, 1.0], held: Vec::new(), span: 4 };
-        let body = sheet_tip("state.school_years", "9 years", Some(&sheet()), Some((&w, 2)));
+        let body = sheet_tip("state.school_years", "9 years", Some(&sheet()), Some((&w, Some(2))));
+        assert_eq!(thousands(163649), "163,649");
+        assert_eq!(thousands(999), "999");
         let said = body.words();
         assert!(said.contains("Workers · voice 67%: −0.3% of income") && said.contains("Owners · voice 100%: 0% of income"), "{said}");
         assert!(said.contains("Support: −"), "{said}");
