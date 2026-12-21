@@ -142,6 +142,26 @@ fn main() {
                 }
                 println!();
             }
+            // the works still building: how many hold an order, how old they are, how much of
+            // what they will be stands, and how many of the idle they are
+            let order = |f: usize| st.f_order_K.get(f).copied().unwrap_or(0.0);
+            let building: Vec<usize> = alive.iter().copied().filter(|&f| order(f) > 0.05 * (st.f_K[f] + order(f))).collect();
+            let mut ages: Vec<i64> = building.iter().map(|&f| g.sim.year - st.f_born[f]).collect();
+            ages.sort_unstable();
+            let aq = |q: f64| if ages.is_empty() { -1 } else { ages[((ages.len() - 1) as f64 * q) as usize] };
+            let built: f64 = building.iter().map(|&f| st.f_K[f] * C.m_labor[st.method(f)]).sum();
+            let to_come: f64 = building.iter().map(|&f| order(f) * C.m_labor[st.method(f)]).sum();
+            println!(
+                "{} works hold an order for more than a twentieth of their plant ({} of them with no plant yet, {} of those given no run): years old median {} 90th {} most {}; {:.0} hands at full run built, {:.0} on order",
+                building.len(),
+                building.iter().filter(|&&f| !(st.f_K[f] > 1e-9)).count(),
+                building.iter().filter(|&&f| !(ran(f) > 0.0)).count(),
+                aq(0.5),
+                aq(0.9),
+                aq(1.0),
+                built,
+                to_come
+            );
             // how big the works stand beside their trade's own size: the factor the size puts
             // on the book's hands a unit and on its inputs (`econ::unit_factors`), by the hands
             // at full run
@@ -409,6 +429,62 @@ fn main() {
             }
             for r in &rows {
                 println!("  {:.4} years: {} ({} works, {:.0} hands, mean size {:.1} of the trade's own)", r.0, C.method_name[r.1], r.2, r.3, r.4);
+            }
+        }
+        Some("orders") => {
+            // the plant on order, by good: how much the works wait for (at the town's prices),
+            // what they asked of it in a month (a twelfth of what is to come) and what came
+            let path = args.get(1).expect("a save");
+            let (_, mut g, _): (_, Game, Packed) = save::open_file(std::path::Path::new(path)).expect("the save");
+            for _ in 0..arg("--skip").map_or(0, |s| s.parse::<usize>().expect("a count of years")) {
+                g.year().expect("a year");
+                g.turn();
+            }
+            g.month().expect("a month");
+            let G = g.sim.content.G;
+            let due = |g: &Game| -> (Vec<f64>, Vec<f64>) {
+                let st = &g.sim.st;
+                let (mut q, mut v) = (vec![0.0; G], vec![0.0; G]);
+                for f in (0..st.F_count).filter(|&f| st.f_alive[f] && st.f_order_K[f] > 0.0) {
+                    let t = st.f_town[f];
+                    for (k, &x) in st.f_order.row(f).iter().enumerate() {
+                        q[k] += x;
+                        v[k] += x * st.price[(t, k)];
+                    }
+                }
+                (q, v)
+            };
+            let (before, worth) = due(&g);
+            let fresh: Vec<usize> = (0..g.sim.st.F_count).filter(|&f| g.sim.st.f_alive[f]).collect();
+            g.month().expect("a month");
+            let (after, _) = due(&g);
+            let _ = fresh;
+            let C = &g.sim.content;
+            let st = &g.sim.st;
+            let mut rows: Vec<(f64, usize)> = (0..G).filter(|&k| worth[k] > 0.0).map(|k| (worth[k], k)).collect();
+            rows.sort_by(|a, b| b.0.total_cmp(&a.0));
+            let all: f64 = worth.iter().sum();
+            println!("plant on order worth {:.0} in all, in {} goods; a month's sales of goods {:.0}", all, rows.len(), st.m_trade_value);
+            for &(w, k) in rows.iter().take(14) {
+                // (orders added in the month make `after` larger: a floor on what came)
+                let came = (before[k] - after[k]).max(0.0);
+                let kinds: Vec<u8> = (0..st.T_max).filter(|&t| st.town_active[t]).map(|t| st.line.set_by.get(t * G + k).copied().unwrap_or(0)).collect();
+                let count = |x: u8| kinds.iter().filter(|&&y| y == x).count();
+                println!(
+                    "  {:>14}: worth {:>9.0} ({:.3} of all), {:.1} units to come; of a twelfth asked, at least {:.2} came in the month; towns by what set its price: works {} brought {} hand {} buyers {} to build {} shelf {} none {}",
+                    C.good_name[k],
+                    w,
+                    w / all,
+                    before[k],
+                    came / (before[k] / 12.0).max(1e-12),
+                    count(1),
+                    count(2),
+                    count(3),
+                    count(4),
+                    count(5),
+                    count(6),
+                    count(0)
+                );
             }
         }
         Some("churn") => {

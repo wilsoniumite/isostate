@@ -1752,12 +1752,26 @@ pub fn month_ledger(st: &mut State, C: &Content, P: &Params) -> Ledger {
         } else {
             plant.who.iter().zip(&plant.town).map(|(&i, &t)| C.sum_goods(|g| st.f_order[(i, g)] * p[(t, g)])).collect()
         };
+        // FOR ROUND FIVE'S TRIALS (`ISOSTATE_ORDER_LAPSE=1`): a standing works gives up
+        // the part of a month's instalment that did not come, so that its order runs
+        // down at the pace it was asked at whether or not the builders could meet it.
+        // A works whose first plant is still coming (under its least size, or nothing
+        // built) waits for all of it, as long as the review lets it stand.
+        static LAPSE: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+        let lapse_on = *LAPSE.get_or_init(|| std::env::var("ISOSTATE_ORDER_LAPSE").is_ok_and(|v| v.trim() == "1"));
+        let kept = 1.0 - crate::pace::share(st, P);
         for (r, &i) in plant.who.iter().enumerate() {
             let m = st.method(i);
+            let order_was = st.f_order_K[i];
+            let lapse = lapse_on && st.f_K[i] > 1e-9 && st.f_K[i] >= crate::works::least_K(C, m) * st.shops(i);
             let left = st.f_order.row_mut(i);
             for (j, &got) in plant.got.row(r).iter().enumerate() {
                 let g = plant.good(j);
-                left[g] = (left[g] - got).max(0.0);
+                let was = left[g];
+                left[g] = (was - got).max(0.0);
+                if lapse {
+                    left[g] = left[g].min(was * kept);
+                }
             }
             let min = crate::works::minimum(C, P, m);
             let addK = if min > 0.0 && st.f_K[i] == 0.0 {
@@ -1771,6 +1785,9 @@ pub fn month_ledger(st: &mut State, C: &Content, P: &Params) -> Ledger {
             let before = st.f_order_K[i];
             st.f_K[i] += addK;
             st.f_order_K[i] -= addK;
+            if lapse && !(parts || min > 0.0) {
+                st.f_order_K[i] = st.f_order_K[i].min(order_was * kept);
+            }
             // A very small quantity can still hold up a whole works.
             let done = if parts || min > 0.0 { st.f_order_K[i] <= 1e-9 } else { C.sum_goods_of(left) < 1e-6 || st.f_order_K[i] < 1e-9 };
             if done {

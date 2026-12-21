@@ -192,7 +192,8 @@ pub fn site_return(st: &State, C: &Content, P: &Params, i: usize, m: usize, K: f
     let cap_cost = plant_worth(cap_cost, K * run);
     if let [(g, yld)] = outs[..] {
         if yld > 0.0 && K > 0.0 {
-            let cost = (run / yld + cart(g)) / (1.0 - spread);
+            // (where a works asks its full cost, `line::full_cost`, the plan stands on the line at its own)
+            let cost = (run / yld + cart(g)) / (1.0 - spread) + ask_over_run(P, cap_cost, rent, K, yld);
             if let Some(left) = crate::turn_times::time(crate::turn_times::Step::EntryLeft, || st.line.left(i, g, cost, K * yld)) {
                 let used = (left.sold / (K * yld)).clamp(0.0, 1.0);
                 let pout = yld * (left.price * (1.0 - spread) - cart(g));
@@ -289,6 +290,18 @@ pub fn evaluate_sites(st: &State, C: &Content, P: &Params, i: usize, m: usize, c
 pub fn plant_years() -> f64 {
     static YEARS: std::sync::OnceLock<f64> = std::sync::OnceLock::new();
     *YEARS.get_or_init(|| std::env::var("ISOSTATE_PLANT_YEARS").ok().and_then(|v| v.trim().parse().ok()).filter(|&x: &f64| x >= 0.0).unwrap_or(0.0))
+}
+
+/// What a works of capacity `K`, whose plant is worth `plant` in all and whose
+/// ground costs `rent` a month, asks a unit of its good over its run at the
+/// market where a works asks its full cost (`line::full_cost`; nothing
+/// otherwise): its plant at the rate and its wear and its rent, at full use.
+pub fn ask_over_run(P: &Params, plant: f64, rent: f64, K: f64, yld: f64) -> f64 {
+    if !crate::line::full_cost() || !(K > 0.0 && yld > 0.0) {
+        return 0.0;
+    }
+    let over = (plant * crate::plans::hurdle(P) / 12.0 + rent) / (K * yld) / (1.0 - P.merchant_spread);
+    if over.is_finite() && over > 0.0 { over } else { 0.0 }
 }
 
 /// FOR ROUND FIVE'S TRIALS: `ISOSTATE_EXIT_YEAR` in the environment, the years
@@ -718,7 +731,9 @@ fn entry_where(st: &mut State, C: &Content, P: &Params, rng: &mut Rng, year: i64
                 let charge = (worth / K * need / 12.0 + ev.rent_bid[at] / K) / yld;
                 let most = works::max_K(C, P, m) * yld;
                 let orders = st.line.orders_at(i, g);
-                match crate::turn_times::time(crate::turn_times::Step::EntrySize, || st.line.size(i, g, ev.cost[at], charge, most, &orders)) {
+                // (`ev.cost` is the plan's ask: its run's cost is that less what it asks over it)
+                let run_cost = ev.cost[at] - ask_over_run(P, worth, ev.rent_bid[at], K, yld);
+                match crate::turn_times::time(crate::turn_times::Step::EntrySize, || st.line.size(i, g, run_cost, charge, most, &orders)) {
                     Some(load) if load / yld > K => {
                         let mut big = load / yld;
                         while big > K && !(works::cell_fits(st, C, P, cell, m, big) && town_pool(st, P, i) >= cost * big / K) {
@@ -871,7 +886,7 @@ fn review_these(st: &mut State, C: &Content, P: &Params, rng: &mut Rng, year: i6
         // (the plant its return is reckoned on: no less than history's capital to output,
         // `plant_worth`, at what a unit of its good costs it on the month's line)
         let unit_worth = match C.method_outputs[m].first() {
-            Some(&(g, yld)) if yld > 0.0 => plant_worth(unit_cap_all, st.line.cost_of(fid, g).map_or(0.0, |c| c * yld * (1.0 - P.merchant_spread))),
+            Some(&(g, yld)) if yld > 0.0 => plant_worth(unit_cap_all, st.line.cost_of(fid, g).map_or(0.0, |c| (c - st.line.over_of(fid)).max(0.0) * yld * (1.0 - P.merchant_spread))),
             _ => unit_cap_all,
         };
         // by month: its own months' profit as a year's (the year's books while off)
@@ -892,10 +907,10 @@ fn review_these(st: &mut State, C: &Content, P: &Params, rng: &mut Rng, year: i6
         // a year of loss is one in which the year's line had no need of the works at any
         // price that would pay its keep, its ground's rent and its plant's wear (`Line::needed`)
         let short = match C.method_outputs[m].first() {
-            Some(&(g, _)) if exit_years() > 0 && !building && K > 0.0 => {
+            Some(&(g, _)) if exit_years() > 0 && K > 0.0 => {
                 let cap = st.line.plant.get(fid).copied().unwrap_or(0.0);
                 let keep = if cap > 0.0 { (st.f_rent[fid] + P.depreciation * K * unit_worth / 12.0) / (cap * (1.0 - P.merchant_spread)) } else { 0.0 };
-                st.line.needed(i, g, fid, keep).map(|share| share <= 0.0)
+                st.line.needed(i, g, fid, keep - st.line.over_of(fid)).map(|share| share <= 0.0)
             }
             _ => None,
         };
@@ -911,8 +926,11 @@ fn review_these(st: &mut State, C: &Content, P: &Params, rng: &mut Rng, year: i6
         let loss_most = if short.is_some() { exit_years() } else { 3 };
         let insolvent = crate::money::net(st, works) < -(6.0 * st.f_cost_m[fid]).max(0.4 * capval) - 1.0;
         // (a counted works' shops, each: `shop_K`)
-        // (or its plant, with what it has on order, under half its least size a shop: `works::least_K`)
-        let tiny = (st.shop_K(fid) < 0.03 * C.m_K0[m] && !building) || (st.f_K[fid] + st.f_order_K[fid]) / st.shops(fid) < works::WORN_OUT * works::least_K(C, m);
+        // (or its plant under half its least size a shop, `works::least_K`: with what it has
+        // on order while it may still be building its first, and what stands after that)
+        let young = !works::unbuilt_too_long(year - st.f_born[fid]);
+        let whole = if young { st.f_K[fid] + st.f_order_K[fid] } else { st.f_K[fid] };
+        let tiny = (st.shop_K(fid) < 0.03 * C.m_K0[m] && !building) || whole / st.shops(fid) < works::WORN_OUT * works::least_K(C, m);
         let stale = building && K <= 0.0 && works::unbuilt_too_long(year - st.f_born[fid]);
         // works (L): the shops of a counted works close as a flow while it loses,
         // as each would after three years of loss with their years spread: a
@@ -1002,7 +1020,8 @@ fn step_return(st: &State, C: &Content, P: &Params, fid: usize, dK: f64, unit_ca
     let Some(cost) = st.line.plan_cost_of(fid, g) else { return 0.0 };
     let Some(left) = st.line.left(i, g, cost, dK * yld) else { return 0.0 };
     let spread = P.merchant_spread;
-    12.0 * left.sold * (1.0 - spread) * (left.price - cost) / (dK * unit_cap).max(1e-9)
+    // (over its run's cost: its ask less what it asks over its run)
+    12.0 * left.sold * (1.0 - spread) * (left.price - cost + st.line.over_of(fid)) / (dK * unit_cap).max(1e-9)
 }
 
 /// tasks (docs/rules/tasks.md): the plant of the machines a unit of works

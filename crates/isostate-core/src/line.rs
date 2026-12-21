@@ -375,6 +375,36 @@ fn runs(st: &State, C: &Content, P: &Params, made: &[bool]) -> Vec<Run> {
     (0..st.F_count).filter(|&f| st.f_alive[f] && st.f_K[f] > 1e-9).filter_map(|f| run_of(st, C, P, made, f, st.shop_K(f))).collect()
 }
 
+/// FOR ROUND FIVE'S TRIALS: `ISOSTATE_FULL_COST=1` has a works ask its full
+/// cost on the line: its run and, over it, its plant at the rate and its wear
+/// and its ground's rent at full use (`over_run`).
+pub fn full_cost() -> bool {
+    static ON: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+    *ON.get_or_init(|| std::env::var("ISOSTATE_FULL_COST").is_ok_and(|v| v.trim() == "1"))
+}
+
+/// What a works asks a unit of its good over its run's cost `unit` at the
+/// market: its plant at the rate and its wear and its ground's rent, spread
+/// over all its plant can make. `bill` is the plant a unit of capacity takes,
+/// at the year's prices. Nothing unless `full_cost`.
+fn over_run(st: &State, P: &Params, run: &Run, unit: f64, bill: f64, spread: f64) -> f64 {
+    if !full_cost() {
+        return 0.0;
+    }
+    let worth = crate::firms::plant_worth(bill, unit * run.yld * (1.0 - spread));
+    let K = if st.f_K[run.f] > 1e-9 { st.f_K[run.f] } else { st.f_order_K.get(run.f).copied().unwrap_or(0.0) };
+    let rent = if K > 1e-9 { st.f_rent[run.f] / K } else { 0.0 };
+    let over = (worth * (P.hurdle + P.depreciation) / 12.0 + rent) / run.yld / (1.0 - spread);
+    if over.is_finite() && over > 0.0 { over } else { 0.0 }
+}
+
+/// The plant a unit of works `f`'s capacity takes, at the year's prices.
+fn plant_bill(st: &State, C: &Content, f: usize) -> f64 {
+    let (t, m) = (st.f_town[f], st.method(f));
+    let prices = crate::firms::site_prices(st);
+    (0..C.G).filter(|&k| C.m_cap[(m, k)] > 0.0).map(|k| C.m_cap[(m, k)] * prices[(t, k)]).sum()
+}
+
 /// A run's cost a unit of its good at its town's market, at the prices `p`
 /// (T * G) and the town's wage: its inputs delivered to its cell, its heat
 /// there, its hours, its carting to market and the merchants' spread. None
@@ -653,6 +683,8 @@ pub struct Line {
     /// under the price, in its hours (infinite: the line costed no run of it,
     /// or its run takes no hours)
     pub bid: Vec<f64>,
+    /// (F): what each works asked a unit over its run (`over_run`; nothing unless `full_cost`)
+    pub charge: Vec<f64>,
     /// how the search went: the passes it took, and the most a price moved in the last
     pub passes: usize,
     pub moved: f64,
@@ -1410,6 +1442,9 @@ pub fn find(st: &State, C: &Content, P: &Params, hh: Households, start: Option<S
     for (i, r) in runs.iter().enumerate() {
         run_ix[r.f] = i;
     }
+    // what each works asks over its run (`over_run`): its plant's bill, and the ask as last costed
+    let bills: Vec<f64> = if full_cost() { runs.iter().map(|r| plant_bill(st, C, r.f)).collect() } else { vec![0.0; runs.len()] };
+    let mut over = vec![0.0; runs.len()];
     let mut by_good: Vec<Vec<usize>> = vec![Vec::new(); G];
     for (r, run) in runs.iter().enumerate() {
         by_good[run.good].push(r);
@@ -1502,6 +1537,7 @@ pub fn find(st: &State, C: &Content, P: &Params, hh: Households, start: Option<S
         home_floor: home_floor.clone(),
         way_of: vec![u32::MAX; st.f_alive.len()],
         bid: vec![f64::INFINITY; st.f_alive.len()],
+        charge: vec![0.0; st.f_alive.len()],
         plant,
         ..Line::default()
     };
@@ -1590,8 +1626,9 @@ pub fn find(st: &State, C: &Content, P: &Params, hh: Households, start: Option<S
                     continue;
                 }
                 let Some(unit) = unit_cost(st, C, P, run, &p, &priced, spread) else { continue };
+                over[r] = over_run(st, P, run, unit, bills[r], spread);
                 lists[t].push(ways.len());
-                ways.push(Way { from: From::Works(run.f), town: t, cost: unit, cap: run.cap });
+                ways.push(Way { from: From::Works(run.f), town: t, cost: unit + over[r], cap: run.cap });
             }
             if hand_ok[g] {
                 let h = hand_of(C, g).unwrap();
@@ -2009,6 +2046,7 @@ pub fn find(st: &State, C: &Content, P: &Params, hh: Households, start: Option<S
         let K = if st.f_K[f] > 1e-9 { st.shop_K(f) } else { st.f_order_K[f] };
         let Some(run) = run_of(st, C, P, &made, f, K) else { continue };
         if let Some(c) = unit_cost(st, C, P, &run, &p, &priced, spread) {
+            let c = c + if full_cost() { over_run(st, P, &run, c, plant_bill(st, C, f), spread) } else { 0.0 };
             line.pending.push((run.town, run.good, c, st.f_order_K[f] * run.yld));
             line.pending_at.entry((run.town, run.good)).or_default().push((c, st.f_order_K[f] * run.yld));
         }
@@ -2018,6 +2056,11 @@ pub fn find(st: &State, C: &Content, P: &Params, hh: Households, start: Option<S
     // (a plan reads the works' and the hands' inputs among the asks, as the passes did)
     for (a, x) in line.asks.iter_mut().zip(&made_in) {
         a.fixed += x;
+    }
+    for (i, r) in runs.iter().enumerate() {
+        if r.f < line.charge.len() {
+            line.charge[r.f] = over[i];
+        }
     }
     // the year's line: a twelfth of the way from last month's means to this month's
     {
@@ -2183,7 +2226,7 @@ impl Line {
                 }
             }
         }
-        let at = self.plan_need(t, g, cost + keep.max(0.0));
+        let at = self.plan_need(t, g, (cost + keep).max(0.0));
         Some(((at - before) / cap).clamp(0.0, 1.0))
     }
 
@@ -2397,6 +2440,11 @@ impl Line {
     pub fn cost_of(&self, f: usize, g: usize) -> Option<f64> {
         let w = self.ways.get(g)?.get(*self.way_of.get(f)? as usize)?;
         (w.from == From::Works(f)).then_some(w.cost)
+    }
+
+    /// What works `f` asked a unit over its run this month (`over_run`).
+    pub fn over_of(&self, f: usize) -> f64 {
+        self.charge.get(f).copied().unwrap_or(0.0)
     }
 
     /// The price the line set for good `g` in town `t` (NaN: none).
