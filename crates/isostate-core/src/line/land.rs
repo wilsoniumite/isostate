@@ -222,7 +222,11 @@ impl Slope {
                 had: was,
                 per_work: (unit_hands * far_work).max(1e-12),
                 lam,
-                make: A * f * lam * sky,
+                // (what is foreseen of the crop, as the hiring itself reckons: the line's
+                // price forms as the month opens, and the weather not yet seen must not
+                // reach the hands through it. What the sky then gives or withholds parts
+                // from the reckoning, and is short for all alike or stays on the shelf)
+                make: A * f * lam * seen,
                 of_use,
             };
             let i = slope.units.len() as u32;
@@ -567,7 +571,10 @@ mod tests {
             assert!(steps.iter().all(|x| x.0 <= hold * 1.03 * (1.0 + 1e-12)), "town {t}: a step past the reach");
             slope.steps(t, grain, pe, 0.96, false, hold * 0.5, &mut steps, &mut buf);
             assert!(steps.len() == 1 && (steps[0].0 / hold - 1.0).abs() < 1e-9, "town {t}: the keeping price is always to be had");
-            assert_eq!(slope.steps(t, grain, pe, 0.96, false, hold * 1.03, &mut steps, &mut buf).map(|x| x.1), Some(true), "town {t}: the reach ended the steps");
+            // the reach ended them, unless the land did first with every hand on the good
+            let cut = slope.steps(t, grain, pe, 0.96, false, hold * 1.03, &mut steps, &mut buf).map(|x| x.1);
+            let top = steps.last().map_or(0.0, |x| x.0);
+            assert_eq!(cut, Some(top >= hold * 1.03 * (1.0 - 1e-12)), "town {t}: the reach ended the steps where the top step stands at it ({top} of {})", hold * 1.03);
             // the keeping price is found from far off: the price a tenth of it, and ten times it
             for far in [0.1, 10.0] {
                 let again = slope.hold(t, grain, pe * far).expect("a keeping price");

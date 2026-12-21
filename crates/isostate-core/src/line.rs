@@ -354,7 +354,7 @@ struct Run {
 /// Works `f`'s run as the line costs it, at shops of capacity `K` (its own
 /// where it stands, what it has on order where nothing stands yet): None
 /// where it makes no good the line prices.
-fn run_of(st: &State, C: &Content, P: &Params, made: &[bool], f: usize, K: f64) -> Option<Run> {
+fn run_of(st: &State, C: &Content, P: &Params, made: &[bool], land: &[bool], f: usize, K: f64) -> Option<Run> {
     let care = crate::care::method(C);
     let (t, m) = (st.f_town[f], st.method(f));
     if !st.town_active.get(t).copied().unwrap_or(false) {
@@ -388,9 +388,10 @@ fn run_of(st: &State, C: &Content, P: &Params, made: &[bool], f: usize, K: f64) 
     // the land gives the share the town got of it last month, and of the rest all it asks;
     // what the month's market gives it then limits what it makes. What the land grows is on
     // the line since 21 December 2026 and a works still expects of it what the town got: its
-    // price climbs by a month's keeping, and a shortage can last)
-    let grown = |k: usize| st.line.land.get(k).copied().unwrap_or(false);
-    let fill = inputs.iter().filter(|&&(k, q)| q > 0.0 && (!made[k] || grown(k))).map(|&(k, _)| land_share(st, t, k)).fold(1.0f64, f64::min);
+    // price climbs by a month's keeping, and a shortage can last. Which goods the land
+    // grows is read from the content (`land`), never from last month's line: a save keeps
+    // no line, and a game opened from one must play as the game that wrote it)
+    let fill = inputs.iter().filter(|&&(k, q)| q > 0.0 && (!made[k] || land.get(k).copied().unwrap_or(false))).map(|&(k, _)| land_share(st, t, k)).fold(1.0f64, f64::min);
     let cart = crate::carriage::freight_at(st, P, t) * C.weight[g] * st.dcatch[cell];
     // (a works' hands come to it at the hiring's pace, `labor_adjust_firm` of the gap a
     // month, and it works up what they can: econ's `firm_demand` and `q_des`)
@@ -439,9 +440,14 @@ pub fn fuels_had(st: &State, C: &Content, t: usize) -> Vec<f64> {
 
 /// The least of `land_share` over the goods of the land's a run of method `m`
 /// takes in town `t`: what a plan expects its plant to work at for want of them.
+/// The goods are told from the content alone (what a land use gives, and what
+/// no method and no hand makes), never from last month's line: a save keeps no
+/// line, and a game opened from one must plan as the game that wrote it.
 pub fn land_share_of(st: &State, C: &Content, t: usize, m: usize) -> f64 {
-    let own_rule = |k: usize| !st.line.made.get(k).copied().unwrap_or(false) || st.line.land.get(k).copied().unwrap_or(false);
-    (0..C.G).filter(|&k| C.m_in[(m, k)] > 0.0 && own_rule(k)).map(|k| land_share(st, t, k)).fold(1.0f64, f64::min)
+    let of_the_land = |k: usize| {
+        C.sector_outputs.iter().any(|outs| outs.iter().any(|&(g, _)| g == k)) || !(C.method_outputs.iter().any(|outs| outs.iter().any(|&(g, y)| g == k && y > 0.0)) || hand_of(C, k).is_some())
+    };
+    (0..C.G).filter(|&k| C.m_in[(m, k)] > 0.0 && of_the_land(k)).map(|k| land_share(st, t, k)).fold(1.0f64, f64::min)
 }
 
 /// What each town's works expect of each good at the start of a month
@@ -470,8 +476,8 @@ fn learn_land(st: &State) -> Vec<f64> {
 }
 
 /// The runs of the works standing that make a good the line prices.
-fn runs(st: &State, C: &Content, P: &Params, made: &[bool]) -> Vec<Run> {
-    (0..st.F_count).filter(|&f| st.f_alive[f] && st.f_K[f] > 1e-9).filter_map(|f| run_of(st, C, P, made, f, st.shop_K(f))).collect()
+fn runs(st: &State, C: &Content, P: &Params, made: &[bool], land: &[bool]) -> Vec<Run> {
+    (0..st.F_count).filter(|&f| st.f_alive[f] && st.f_K[f] > 1e-9).filter_map(|f| run_of(st, C, P, made, land, f, st.shop_K(f))).collect()
 }
 
 /// A run's cost a unit of its good at its town's market, at the prices `p`
@@ -1618,7 +1624,9 @@ pub fn find(st: &State, C: &Content, P: &Params, hh: Households) -> Line {
     let active: Vec<usize> = (0..T).filter(|&t| st.town_active[t]).collect();
     let priced = |t: usize, g: usize| crate::prices::has_price(st, t, g);
     let p: Vec<f64> = st.price.data[..T * G].to_vec();
-    let runs = runs(st, C, P, &made);
+    // the land's goods on the line
+    let land = land_goods(C);
+    let runs = runs(st, C, P, &made, &land);
     // what each works' plant can give with all its hands come (`Line::plant`)
     let mut plant = vec![0.0; st.f_alive.len()];
     for r in &runs {
@@ -1636,8 +1644,7 @@ pub fn find(st: &State, C: &Content, P: &Params, hh: Households) -> Line {
     }
     let loss = crate::tree::month_loss(C, P);
     let serving = crate::wants::serving(&hh.servers, G);
-    // the land's goods on the line, and the land's month up its slope
-    let land = land_goods(C);
+    // the land's month up its slope
     let slope = land.iter().any(|&x| x).then(|| land::Slope::lay(st, C, P, &land));
     // what a good's line reads beside its inputs and fuels: the goods that serve
     // a need with it
@@ -1874,7 +1881,7 @@ pub fn find(st: &State, C: &Content, P: &Params, hh: Households) -> Line {
     // the capacity on order, at what a run of the works that ordered it will cost
     for f in (0..st.F_count).filter(|&f| st.f_alive[f] && st.f_order_K.get(f).is_some_and(|&k| k > 1e-9)) {
         let K = if st.f_K[f] > 1e-9 { st.shop_K(f) } else { st.f_order_K[f] };
-        let Some(run) = run_of(st, C, P, &made, f, K) else { continue };
+        let Some(run) = run_of(st, C, P, &made, &land, f, K) else { continue };
         if let Some(c) = unit_cost(st, C, P, &run, &basis, &priced, spread) {
             line.pending.push((run.town, run.good, c, st.f_order_K[f] * run.yld));
             line.pending_at.entry((run.town, run.good)).or_default().push((c, st.f_order_K[f] * run.yld));
