@@ -898,10 +898,25 @@ pub fn month_ledger(st: &mut State, C: &Content, P: &Params) -> Ledger {
     // hands come to it at the hiring's pace. The line asked its inputs of their
     // own lines, so it hires for a full fill: what the market gives it below
     let run: Vec<f64> = fi.iter().map(|&f| crate::line::run_share(st, f)).collect();
-    let firm_demand = |_w: f64, i: usize| -> (f64, f64, f64) {
-        let u = run[i];
+    // The hands' line: a works asks for the hands of its run while the wage leaves the run
+    // paying at the month's prices, and for none past the wage at which it just pays
+    // (`Line::bid`): the hands go to the employers who can pay most, and the last of them
+    // served, whose run just pays, takes what is left. FOR ROUND FIVE'S TRIALS the old
+    // asking at any wage is `ISOSTATE_HANDS_LINE=0`.
+    static HANDS_LINE: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+    let hands_line = *HANDS_LINE.get_or_init(|| !std::env::var("ISOSTATE_HANDS_LINE").is_ok_and(|v| v.trim() == "0"));
+    let bid: Vec<f64> = fi.iter().map(|&f| if hands_line { crate::line::bid_wage(st, f) } else { f64::INFINITY }).collect();
+    const BID_WIDTH: f64 = 1e-6;
+    let firm_demand = |w: f64, i: usize| -> (f64, f64, f64) {
+        let (th, dth) = if bid[i].is_finite() && bid[i] > 0.0 {
+            let x = (bid[i] * (1.0 + BID_WIDTH) - w) / (bid[i] * BID_WIDTH);
+            (x.clamp(0.0, 1.0), if x > 0.0 && x < 1.0 { -w / (bid[i] * BID_WIDTH) } else { 0.0 })
+        } else {
+            (1.0, 0.0)
+        };
+        let u = run[i] * th;
         let Lf = Lprev_f[i] + kf * (K[i] * u * l[i] * phi_prev[i] - Lprev_f[i]);
-        (Lf.max(0.0), u, 0.0)
+        (Lf.max(0.0), u, run[i] * dth)
     };
 
     // The bisection asks 40 times per town whether demand exceeds supply. The land part,

@@ -191,8 +191,7 @@ pub fn site_return(st: &State, C: &Content, P: &Params, i: usize, m: usize, K: f
     if let [(g, yld)] = outs[..] {
         if yld > 0.0 && K > 0.0 {
             let cost = (run / yld + cart(g)) / (1.0 - spread);
-            let orders = st.line.orders_at(i, g);
-            if let Some(left) = st.line.left(i, g, cost, K * yld, &orders) {
+            if let Some(left) = crate::turn_times::time(crate::turn_times::Step::EntryLeft, || st.line.left(i, g, cost, K * yld)) {
                 let used = (left.sold / (K * yld)).clamp(0.0, 1.0);
                 let pout = yld * (left.price * (1.0 - spread) - cart(g));
                 let margin = pout - run;
@@ -215,6 +214,7 @@ pub fn site_return(st: &State, C: &Content, P: &Params, i: usize, m: usize, K: f
 /// (`site_return`). Its plant at `pbar`.
 #[allow(clippy::too_many_arguments)]
 pub fn evaluate_sites(st: &State, C: &Content, P: &Params, i: usize, m: usize, cells: &[usize], K: f64, pbar: &Mat, _wbar: &[f64]) -> SiteEval {
+    let _timer = crate::turn_times::timer(crate::turn_times::Step::EntrySites);
     let G = C.G;
     let A = st.method_A[m];
     let k = st.know[(i, m)];
@@ -607,11 +607,13 @@ pub fn entry_month(st: &mut State, C: &Content, P: &Params, rng: &mut Rng, year:
 #[allow(clippy::too_many_arguments)]
 fn entry_where(st: &mut State, C: &Content, P: &Params, rng: &mut Rng, year: i64, pbar: &Mat, wbar: &[f64], max_new: Option<usize>, due: &dyn Fn(usize) -> bool) -> usize {
     // the sparse weighing (src/entry.rs), which proposes what the full one does
+    let mut laps = crate::turn_times::laps();
     let mut proposals = if crate::entry::checking() {
         crate::entry::checked(st, C, P, rng, year, pbar, wbar, due)
     } else {
         crate::entry::proposals(st, C, P, rng, year, pbar, wbar, due)
     };
+    crate::turn_times::lap(&mut laps, crate::turn_times::Step::EntryPropose);
     crate::entry::print_counts(year);
     // a stable sort on -roi, as Python's list.sort
     proposals.sort_by(|a, b| b.roi.total_cmp(&a.roi));
@@ -626,6 +628,8 @@ fn entry_where(st: &mut State, C: &Content, P: &Params, rng: &mut Rng, year: i64
     let mut used_cells: BTreeSet<(usize, usize)> = BTreeSet::new();
     // works (L): the counted shops already open, which a new shop on their cell joins
     let mut pools = works::Pools::new(st, C, P);
+    crate::turn_times::lap(&mut laps, crate::turn_times::Step::EntryPools);
+    let _queue = crate::turn_times::timer(crate::turn_times::Step::EntryQueue);
     while !queue.is_empty() {
         let (pr, seen) = queue.remove(0);
         let Proposal { roi, i, m, cells, ev, j, at, K } = pr;
@@ -681,7 +685,7 @@ fn entry_where(st: &mut State, C: &Content, P: &Params, rng: &mut Rng, year: i64
                 let charge = (ev.cap_cost / K * need / 12.0 + ev.rent_bid[at] / K) / yld;
                 let most = works::max_K(C, P, m) * yld;
                 let orders = st.line.orders_at(i, g);
-                match st.line.size(i, g, ev.cost[at], charge, most, &orders) {
+                match crate::turn_times::time(crate::turn_times::Step::EntrySize, || st.line.size(i, g, ev.cost[at], charge, most, &orders)) {
                     Some(load) if load / yld > K => {
                         let mut big = load / yld;
                         while big > K && !(works::cell_fits(st, C, P, cell, m, big) && town_pool(st, P, i) >= cost * big / K) {
@@ -940,8 +944,7 @@ fn step_return(st: &State, C: &Content, P: &Params, fid: usize, dK: f64, unit_ca
         return f64::INFINITY;
     }
     let Some(cost) = st.line.cost_of(fid, g) else { return 0.0 };
-    let orders = st.line.orders_at(i, g);
-    let Some(left) = st.line.left(i, g, cost, dK * yld, &orders) else { return 0.0 };
+    let Some(left) = st.line.left(i, g, cost, dK * yld) else { return 0.0 };
     let spread = P.merchant_spread;
     12.0 * left.sold * (1.0 - spread) * (left.price - cost) / (dK * unit_cap).max(1e-9)
 }

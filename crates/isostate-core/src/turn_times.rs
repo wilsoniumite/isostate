@@ -186,9 +186,43 @@ pub enum Step {
     CoursesSeek,
     /// Each built course graded (`finder::grade`, three a link).
     CoursesGrade,
+    // The month's line (`line::find`), part by part
+    /// Before the passes: the works' runs, the asks, the hours at home.
+    LineSetup,
+    /// Each pass's households' choice at the prices as they stand.
+    LineChoose,
+    /// A good's ways costed and sorted at the prices as they stand.
+    LineWays,
+    /// A good's line found over every town (`line::solve`), the households'
+    /// asking read along the way (`line: households`) included.
+    LineSolve,
+    /// Inside `line: solve`: the households' asking of one good at a price
+    /// (`Households::one`), every call.
+    LineHouseholds,
+    /// A pass's end: the movers, and what the makers ask of their inputs.
+    LineAsks,
+    /// After the passes: what the line asks of every way, the works to be built.
+    LineEnd,
+    /// The line's passes, counted (no seconds).
+    LinePasses,
+    /// The heap's entries taken in `line::solve`, counted (no seconds).
+    LinePops,
+    // The works' entry (`firms::entry_where`), part by part
+    /// The towns' proposals (`entry::proposals`).
+    EntryPropose,
+    /// The proposals taken in turn, each trade weighed again as works go on the line.
+    EntryQueue,
+    /// `firms::evaluate_sites`, every call.
+    EntrySites,
+    /// A plan read on the line (`Line::left`), every call.
+    EntryLeft,
+    /// The load a plan is built to (`Line::size`), every call.
+    EntrySize,
+    /// `works::Pools::new`.
+    EntryPools,
 }
 
-const N: usize = 64;
+const N: usize = 79;
 const NAMES: [&str; N] = [
     "months",
     "year's end",
@@ -254,6 +288,21 @@ const NAMES: [&str; N] = [
     "courses: box",
     "courses: seek",
     "courses: grade",
+    "line: setup",
+    "line: choose",
+    "line: ways",
+    "line: solve",
+    "line: households",
+    "line: asks",
+    "line: end",
+    "line: passes",
+    "line: pops",
+    "entry: propose",
+    "entry: queue",
+    "entry: sites",
+    "entry: left",
+    "entry: size",
+    "entry: pools",
 ];
 
 /// Whether the turn is timed (read once from `ISOSTATE_TURN_TIMES`).

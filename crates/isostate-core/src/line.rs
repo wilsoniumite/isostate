@@ -71,6 +71,13 @@ use crate::wants::{Chose, Need};
 /// months with stocks between.
 pub const PASSES: usize = 30;
 
+/// FOR ROUND FIVE'S TRIALS, to go before it lands: `ISOSTATE_LINE_PASSES` in
+/// the environment in the place of `PASSES`.
+fn passes_most() -> usize {
+    static N: std::sync::OnceLock<usize> = std::sync::OnceLock::new();
+    *N.get_or_init(|| std::env::var("ISOSTATE_LINE_PASSES").ok().and_then(|v| v.trim().parse().ok()).filter(|&n| n > 0).unwrap_or(PASSES))
+}
+
 /// What a month's line leaves the next (kept in a save, so that a game opened
 /// plays the month it would have played): a month at home's price in each
 /// town, the goods the works and the hands at home took for their making as
@@ -622,6 +629,16 @@ pub struct Line {
     pending: Vec<(usize, usize, f64, f64)>,
     /// the same by town and good
     pending_at: BTreeMap<(usize, usize), Vec<(f64, f64)>>,
+    /// each town's line of a good walked down with no plan on it (`walk`), kept
+    /// from the first plan that reads it until an order is added there
+    walks: Walks,
+    /// (F): where each works' way stands among its good's (`ways`; none: `u32::MAX`)
+    way_of: Vec<u32>,
+    /// (F): the wage at which each works' run would just pay at what its good
+    /// fetches where the line sold it: its town's wage and what its unit costs
+    /// under the price, in its hours (infinite: the line costed no run of it,
+    /// or its run takes no hours)
+    pub bid: Vec<f64>,
     /// how the search went: the passes it took, and the most a price moved in the last
     pub passes: usize,
     pub moved: f64,
@@ -633,6 +650,8 @@ pub struct Line {
     pub took: Vec<(f64, f64, f64)>,
     /// for a probe: what the town of each of the first movers asked of its good
     pub why: Vec<String>,
+    /// for a probe (`set_trail`): how each pass of the search went
+    pub trail: Vec<Pass>,
     /// (T): the hours at home each town has this month, in working months
     /// (`who_works::home`); the least a working month at home is paid (its
     /// people's pay over a man's, at the town's wage); the price of a month
@@ -646,7 +665,32 @@ pub struct Line {
     pub inputs: Vec<f64>,
 }
 
-/// What the line asks of works `f` this month, as a share of its capacity at its fill.
+/// A town's line of one good as a plan reads it (`Line::left`): the town's
+/// ways (its own, what came in, what is on order), cheapest first, walked down
+/// with no plan among them. `before[i]` is what the buyers had been served,
+/// the cost of the last way taken (NaN: none) and what they asked there when
+/// the walk came to way `i`; `need[i]` what they ask at way `i`'s cost (NaN
+/// where the walk did not read it); `end` the way at which the walk ended and
+/// `price` the price there (every way full: the ways' count, and NaN).
+#[derive(Clone, Debug, Default)]
+struct Walk {
+    ways: Vec<(f64, f64)>,
+    before: Vec<(f64, f64, f64)>,
+    need: Vec<f64>,
+    end: usize,
+    price: f64,
+}
+
+/// The walks kept (`Line::walks`). A copy of a line starts with none.
+#[derive(Debug, Default)]
+struct Walks(std::sync::Mutex<BTreeMap<(usize, usize), std::sync::Arc<Walk>>>);
+
+impl Clone for Walks {
+    fn clone(&self) -> Walks {
+        Walks::default()
+    }
+}
+
 /// What the line asks works `f` to make this month, as a share of its
 /// capacity, and the fill it expects of the goods the land gives it.
 pub fn give_share(st: &State, f: usize) -> (f64, f64) {
@@ -654,6 +698,15 @@ pub fn give_share(st: &State, f: usize) -> (f64, f64) {
         return (1.0, st.f_fill.get(f).copied().unwrap_or(1.0));
     }
     (st.line.give.get(f).copied().unwrap_or(0.0), st.line.fill.get(f).copied().unwrap_or(1.0))
+}
+
+/// The wage at which works `f`'s run just pays at the month's prices
+/// (`Line::bid`): infinite where the line gives none.
+pub fn bid_wage(st: &State, f: usize) -> f64 {
+    if !st.line.on {
+        return f64::INFINITY;
+    }
+    st.line.bid.get(f).copied().unwrap_or(f64::INFINITY)
 }
 
 pub fn run_share(st: &State, f: usize) -> f64 {
@@ -881,6 +934,8 @@ struct Solved {
     moved: Vec<(usize, usize, f64, f64)>,
     /// (way, to, load, delivered cost): every take, the town's own included
     takes: Vec<(usize, usize, f64, f64)>,
+    /// the heap's entries taken, for the turn's timer
+    pops: u32,
 }
 
 /// The line of one good: `ways` with their towns, `lists[s]` the ways of town
@@ -904,7 +959,7 @@ fn solve(
     next_works: &dyn Fn(usize) -> f64,
     shelf: f64,
 ) -> Solved {
-    let mut out = Solved { price: vec![f64::NAN; T], set_by: vec![0; T], need: vec![0.0; T], gives: vec![0.0; ways.len()], moved: Vec::new(), takes: Vec::new() };
+    let mut out = Solved { price: vec![f64::NAN; T], set_by: vec![0; T], need: vec![0.0; T], gives: vec![0.0; ways.len()], moved: Vec::new(), takes: Vec::new(), pops: 0 };
     let mut left: Vec<f64> = ways.iter().map(|w| w.cap).collect();
     let mut served = vec![0.0f64; T];
     let mut level = vec![f64::NAN; T];
@@ -960,6 +1015,7 @@ fn solve(
     }
     while let Some(Pair { d, s, t, i }) = heap.pop() {
         let (s, t, i) = (s as usize, t as usize, i as usize);
+        out.pops += 1;
         if !open[t] {
             continue;
         }
@@ -1053,27 +1109,71 @@ fn kind_of(w: &Way, s: usize, t: usize) -> u8 {
 /// The price between `lo` and `hi` at which a town's asking `need(x)`, which
 /// falls with the price, is `have`: `lo` where it is no more already, `hi`
 /// where it is still more there.
+///
+/// The search is in logs and keeps the price between one at which more is
+/// asked and one at which no more is, until the two are within `ROOT_HELD`;
+/// it answers the upper one, so the asking at the answer is never over `have`.
+/// Each step tries where a straight line between the two would cross, pulled
+/// toward the middle and never further from it than leaves the halvings'
+/// count of steps and one more (Oliveira and Takahashi 2020, "An enhancement
+/// of the bisection method average performance preserving minmax optimality",
+/// from memory): about eight readings of the asking where it bends smoothly,
+/// and no more than halving takes where it jumps.
 fn root(lo: f64, hi: f64, have: f64, need: &mut dyn FnMut(f64) -> f64) -> f64 {
     if !(lo > 0.0) || !(hi > lo) {
         return hi.max(lo);
     }
-    if need(lo) <= have {
+    let mut fa = need(lo) - have;
+    if !(fa > 0.0) {
         return lo;
     }
-    if need(hi) > have {
+    let mut fb = need(hi) - have;
+    if fb > 0.0 {
         return hi;
     }
     let (mut a, mut b) = (m::ln(lo), m::ln(hi));
-    for _ in 0..48 {
-        let mid = 0.5 * (a + b);
-        if need(m::exp(mid)) > have {
-            a = mid;
-        } else {
-            b = mid;
+    let wide = b - a;
+    if !(wide > 0.0) || !fa.is_finite() || !fb.is_finite() {
+        return hi;
+    }
+    // the halvings that would do it, and one step more allowed
+    let (mut halvings, mut w) = (0u32, wide);
+    while w > ROOT_HELD && halvings < 80 {
+        w *= 0.5;
+        halvings += 1;
+    }
+    let mut span = 0.5 * ROOT_HELD;
+    for _ in 0..halvings + 1 {
+        span *= 2.0;
+    }
+    let pull = 0.2 / wide;
+    for _ in 0..halvings + 2 {
+        if !(b - a > ROOT_HELD) {
+            break;
         }
+        let mid = 0.5 * (a + b);
+        let reach = span - 0.5 * (b - a);
+        let straight = (fb * a - fa * b) / (fb - fa);
+        let side = if mid >= straight { 1.0 } else { -1.0 };
+        let by = pull * (b - a) * (b - a);
+        let pulled = if by <= (mid - straight).abs() { straight + side * by } else { mid };
+        let x = if (pulled - mid).abs() <= reach { pulled } else { mid - side * reach };
+        let y = need(m::exp(x)) - have;
+        if y > 0.0 {
+            a = x;
+            fa = y;
+        } else {
+            b = x;
+            fb = y;
+        }
+        span *= 0.5;
     }
     m::exp(b)
 }
+
+/// How near the two ends of `root`'s search come, in logs of the price: a
+/// search's tolerance, a millionth of `SETTLED`.
+const ROOT_HELD: f64 = 1e-12;
 
 /// The prices of heat in town `t` at the market (`cell` None) or delivered to
 /// a cell, at the prices `p` (infinite where no fuel has a price).
@@ -1134,6 +1234,28 @@ pub fn month(st: &mut State, C: &Content, P: &Params, hh: Households) {
 
 thread_local! {
     static CHECK: std::cell::Cell<bool> = std::cell::Cell::new(std::env::var("ISOSTATE_LINE_CHECK").is_ok_and(|v| !v.is_empty() && v != "0"));
+    static TRAIL: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+}
+
+/// One pass of the line's search, for a probe: the goods found again, the
+/// most a price moved in logs and how many town-goods moved at all, the most
+/// a month at home's price moved, the town-goods whose makers' asks moved,
+/// the towns whose households' choice moved since the pass before, and the
+/// prices that moved most: (town, good, before, after, what set it).
+#[derive(Clone, Debug, Default)]
+pub struct Pass {
+    pub found: usize,
+    pub moved: f64,
+    pub movers: usize,
+    pub home: f64,
+    pub inputs: usize,
+    pub chose: usize,
+    pub top: Vec<(usize, usize, f64, f64, u8)>,
+}
+
+/// Every month's line on this thread from now keeps how each pass went (`Line::trail`).
+pub fn set_trail(on: bool) {
+    TRAIL.set(on);
 }
 
 /// Every month's line on this thread from now is checked against itself
@@ -1220,7 +1342,7 @@ fn held(st: &State, C: &Content, P: &Params, line: &Line, hh: Households) -> Hel
             h.again = h.again.max(if b.is_finite() { ((b - a) / a).abs() } else { f64::INFINITY });
         }
     }
-    h.unsettled = usize::from(line.passes >= PASSES);
+    h.unsettled = usize::from(line.passes >= passes_most());
     for t in 0..T.min(line.home.len()) {
         let has = line.home[t];
         if !(has > 0.0) {
@@ -1248,6 +1370,10 @@ pub struct Start<'a> {
 /// `PASSES`: from `start` where given, else from the month's prices and what
 /// last month's line left (`State::line_was`).
 pub fn find(st: &State, C: &Content, P: &Params, hh: Households, start: Option<Start>) -> Line {
+    use crate::turn_times::{lap, Step};
+    let mut laps = crate::turn_times::laps();
+    let timed = laps.is_some();
+    let (hh_secs, hh_calls, pops) = (std::cell::Cell::new(0.0f64), std::cell::Cell::new(0u32), std::cell::Cell::new(0u32));
     let (T, G) = (st.T_max.min(st.price.rows), C.G);
     let made = made_goods(C);
     let (order, mut reads) = upstream_first(C, &made);
@@ -1352,6 +1478,8 @@ pub fn find(st: &State, C: &Content, P: &Params, hh: Households, start: Option<S
         shelf: 1.0 / (1.0 + P.hurdle / 12.0),
         home: home.clone(),
         home_floor: home_floor.clone(),
+        way_of: vec![u32::MAX; st.f_alive.len()],
+        bid: vec![f64::INFINITY; st.f_alive.len()],
         ..Line::default()
     };
     let traded: Vec<bool> = (0..G).map(|g| C.traded.get(g).copied().unwrap_or(true)).collect();
@@ -1378,8 +1506,11 @@ pub fn find(st: &State, C: &Content, P: &Params, hh: Households, start: Option<S
         }
         o
     };
-    while passes < PASSES {
+    lap(&mut laps, Step::LineSetup);
+    let trail = TRAIL.get();
+    while passes < passes_most() {
         passes += 1;
+        let mut pass = Pass::default();
         let before = p.clone();
         // the households' choice at the prices as they stand
         let mut offered = offered_of(&p);
@@ -1411,9 +1542,11 @@ pub fn find(st: &State, C: &Content, P: &Params, hh: Households, start: Option<S
             }
             if Chosen::apart(chose_was[t].as_ref(), chosen[t].as_ref()) > SETTLED {
                 chose_at = stamp;
+                pass.chose += 1;
             }
             chose_was[t] = chosen[t].clone();
         }
+        lap(&mut laps, Step::LineChoose);
         let mut any = false;
         for (j, &g) in order.iter().enumerate() {
             let stale = kept[j].is_none() || reads[g].iter().any(|&k| moved_at[k] > found_at[g]) || (!serving[g].is_empty() && chose_at > found_at[g]) || (hand_ok[g] && home_at > found_at[g]) || in_at[g] > found_at[g];
@@ -1423,6 +1556,7 @@ pub fn find(st: &State, C: &Content, P: &Params, hh: Households, start: Option<S
             any = true;
             stamp += 1;
             found_at[g] = stamp;
+            pass.found += 1;
             // the ways, at the prices as they stand
             let mut ways: Vec<Way> = Vec::new();
             let mut lists: Vec<Vec<usize>> = vec![Vec::new(); T];
@@ -1492,11 +1626,21 @@ pub fn find(st: &State, C: &Content, P: &Params, hh: Households, start: Option<S
             };
             let buys = |t: usize| !serving[g].is_empty() && chosen[t].is_some() && t < hh.towns.len();
             let mut hh_at = |t: usize, x: f64| match &chosen[t] {
+                Some(c) if timed => {
+                    let t0 = std::time::Instant::now();
+                    let q = hh.one(t, c, &serving[g], row_of(t), g, x);
+                    hh_secs.set(hh_secs.get() + t0.elapsed().as_secs_f64());
+                    hh_calls.set(hh_calls.get() + 1);
+                    q
+                }
                 Some(c) => hh.one(t, c, &serving[g], row_of(t), g, x),
                 None => 0.0,
             };
             let next = |t: usize| next_works(st, C, P, t, g, &p, spread, &priced);
+            lap(&mut laps, Step::LineWays);
             let solved = solve(T, &ways, &lists, &active, &ask_of, &works_at, traded[g], &reach, &mut hh_at, &buys, &next, line.shelf);
+            pops.set(pops.get() + solved.pops);
+            lap(&mut laps, Step::LineSolve);
             // (the goods after it, and the households' choice among them, read it at once)
             let mut most = 0.0f64;
             for &t in &active {
@@ -1529,7 +1673,12 @@ pub fn find(st: &State, C: &Content, P: &Params, hh: Households, start: Option<S
             }
         }
         movers.sort_by(|x, y| (m::ln(y.3) - m::ln(y.2)).abs().total_cmp(&(m::ln(x.3) - m::ln(x.2)).abs()).then(x.0.cmp(&y.0)).then(x.1.cmp(&y.1)));
+        pass.moved = moved;
+        pass.movers = movers.len();
         movers.truncate(6);
+        if trail {
+            pass.top = movers.iter().map(|&(t, g, a, b)| (t, g, a, b, order.iter().position(|&x| x == g).and_then(|j| kept[j].as_ref()).map_or(0, |k| k.0.set_by[t]))).collect();
+        }
         line.why = movers
             .iter()
             .take(2)
@@ -1677,6 +1826,7 @@ pub fn find(st: &State, C: &Content, P: &Params, hh: Households, start: Option<S
             in_dir[k] = d;
             in_at[k % G] = stamp + 1;
             any = true;
+            pass.inputs += 1;
         }
         // the makers' asks along the price, each in its share of what the passes hold them at
         for (k, c) in new_curve.iter_mut().enumerate() {
@@ -1726,6 +1876,11 @@ pub fn find(st: &State, C: &Content, P: &Params, hh: Households, start: Option<S
         } else if any {
             stamp += 1;
         }
+        lap(&mut laps, Step::LineAsks);
+        if trail {
+            pass.home = home_moved;
+            line.trail.push(pass);
+        }
         if !any {
             break;
         }
@@ -1751,6 +1906,25 @@ pub fn find(st: &State, C: &Content, P: &Params, hh: Households, start: Option<S
                 };
                 line.took[k] = (theirs, asks[k].fixed + made_in[k], asks[k].stock);
             }
+            // what each way's unit cost under the price where it sold best, at its own town
+            let mut room_w = vec![f64::NEG_INFINITY; ways.len()];
+            for &(w, t, q, d) in &solved.takes {
+                let x = solved.price[t];
+                if q > 0.0 && x.is_finite() {
+                    let r = if t == ways[w].town { x - d } else { (x - d) / (1.0 + P.handling) };
+                    room_w[w] = room_w[w].max(r);
+                }
+            }
+            for (w, way) in ways.iter().enumerate() {
+                if let From::Works(f) = way.from {
+                    if let Some(r) = run_ix.get(f).and_then(|&i| runs.get(i)) {
+                        if f < line.bid.len() && r.hours > 0.0 && room_w[w].is_finite() {
+                            let b = st.wage[r.town] + room_w[w].max(0.0) * (1.0 - spread) * r.yld / r.hours;
+                            line.bid[f] = if line.bid[f].is_finite() { line.bid[f].max(b) } else { b };
+                        }
+                    }
+                }
+            }
             for (w, way) in ways.iter().enumerate() {
                 match way.from {
                     From::Works(f) => {
@@ -1760,7 +1934,8 @@ pub fn find(st: &State, C: &Content, P: &Params, hh: Households, start: Option<S
                         // hiring's pace
                         if let Some(r) = run_ix.get(f).and_then(|&i| runs.get(i)) {
                             let (K, kf) = (st.f_K[f], P.labor_adjust_firm);
-                            let x = if r.fill > 0.0 { solved.gives[w] / (r.yld * r.fill) } else { 0.0 };
+                            let gave = solved.gives[w];
+                            let x = if r.fill > 0.0 { gave / (r.yld * r.fill) } else { 0.0 };
                             let u = if r.hours > 0.0 && r.fill > 0.0 && kf > 0.0 && K > 0.0 && x * r.hours * r.fill > r.had {
                                 (r.had + (x * r.hours * r.fill - r.had) / kf) / (K * r.hours * r.fill)
                             } else {
@@ -1791,6 +1966,13 @@ pub fn find(st: &State, C: &Content, P: &Params, hh: Households, start: Option<S
             }
             line.takes[g] = solved.takes;
             line.gives[g] = solved.gives;
+            for (w, way) in ways.iter().enumerate() {
+                if let From::Works(f) = way.from {
+                    if f < line.way_of.len() && line.way_of[f] == u32::MAX {
+                        line.way_of[f] = w as u32;
+                    }
+                }
+            }
             line.ways[g] = ways;
         }
     }
@@ -1818,6 +2000,10 @@ pub fn find(st: &State, C: &Content, P: &Params, hh: Households, start: Option<S
     line.offered = offered_of(&p);
     line.chosen = chosen;
     line.hh = hh;
+    lap(&mut laps, Step::LineEnd);
+    crate::turn_times::add_calls(Step::LineHouseholds, hh_secs.get(), hh_calls.get());
+    crate::turn_times::add_calls(Step::LinePasses, 0.0, passes as u32);
+    crate::turn_times::add_calls(Step::LinePops, 0.0, pops.get());
     line
 }
 
@@ -1832,15 +2018,77 @@ pub struct Left {
 }
 
 impl Line {
+    /// What town `t`'s buyers ask of the makers of good `g` at the price `x`,
+    /// as a plan reads them: the month's asks, the households along their
+    /// choice, and the loads the town's ways sent to other towns.
+    fn asked_at(&self, t: usize, g: usize, x: f64) -> f64 {
+        let G = self.goods;
+        let k = t * G + g;
+        let a = self.asks[k];
+        let buys = !self.serving[g].is_empty() && self.chosen.get(t).is_some_and(|c| c.is_some()) && t < self.hh.towns.len();
+        let hh = if buys { self.hh.one(t, self.chosen[t].as_ref().unwrap(), &self.serving[g], &self.offered[t * G..(t + 1) * G], g, x) } else { 0.0 };
+        a.need(a.fixed + hh) + self.sent[k]
+    }
+
+    /// Town `t`'s line of good `g` walked down with no plan on it (`Walk`),
+    /// as it stands with the capacity on order there.
+    fn walk(&self, t: usize, g: usize) -> std::sync::Arc<Walk> {
+        if let Some(w) = self.walks.0.lock().unwrap_or_else(|e| e.into_inner()).get(&(t, g)) {
+            return w.clone();
+        }
+        let k = t * self.goods + g;
+        let mut ways: Vec<(f64, f64)> = self.ways[g].iter().filter(|w| w.town == t).map(|w| (w.cost, w.cap)).collect();
+        ways.extend(self.brought[k].iter().copied());
+        if let Some(orders) = self.pending_at.get(&(t, g)) {
+            ways.extend(orders.iter().copied().filter(|&(c, q)| c.is_finite() && c > 0.0 && q > 0.0));
+        }
+        ways.sort_by(|a, b| a.0.total_cmp(&b.0));
+        let n = ways.len();
+        let a = self.asks[k];
+        let mut need = |x: f64| self.asked_at(t, g, x);
+        let mut walk = Walk { before: Vec::with_capacity(n + 1), need: vec![f64::NAN; n], end: n, price: f64::NAN, ways: Vec::new() };
+        let (mut served, mut level, mut want) = (0.0, f64::NAN, 0.0);
+        for (i, &(c, q)) in ways.iter().enumerate() {
+            walk.before.push((served, level, want));
+            if !(c <= level) {
+                let at = need(c);
+                walk.need[i] = at;
+                if at <= served * (1.0 + 1e-12) + 1e-15 {
+                    walk.price = if level.is_nan() { root(c * a.keep * self.shelf, c, 0.0, &mut need) } else { root(level, c, served, &mut need) };
+                    walk.end = i;
+                    break;
+                }
+                level = c;
+                want = at;
+            }
+            let take = q.min(want - served).max(0.0);
+            served += take;
+            if want - served <= want * 1e-12 {
+                walk.price = c;
+                walk.end = i;
+                break;
+            }
+        }
+        if walk.end == n {
+            walk.before.push((served, level, want));
+        }
+        walk.ways = ways;
+        let walk = std::sync::Arc::new(walk);
+        self.walks.0.lock().unwrap_or_else(|e| e.into_inner()).insert((t, g), walk.clone());
+        walk
+    }
+
     /// The price a works of good `g` in town `t` would leave, costing `cost` a
     /// unit at the town's market and giving `cap` a month, and what it would
     /// sell there: the town's line as the month found it, with the capacity
-    /// on order in the town (`orders`, at the cost of a run of the works that
-    /// ordered it) and this plan on it. The town's buyers are those of the
-    /// month and the loads its ways sent to other towns; the households are
-    /// read along their choice. None where the line does not price the good
-    /// there.
-    pub fn left(&self, t: usize, g: usize, cost: f64, cap: f64, orders: &[(f64, f64)]) -> Option<Left> {
+    /// on order in the town (at the cost of a run of the works that ordered
+    /// it) and this plan on it, one more way in its place by its cost. The
+    /// town's buyers are those of the month and the loads its ways sent to
+    /// other towns; the households are read along their choice. The line
+    /// below the plan's place is walked once for all the plans that read it
+    /// (`walk`), and each plan read from its place on. None where the line
+    /// does not price the good there.
+    pub fn left(&self, t: usize, g: usize, cost: f64, cap: f64) -> Option<Left> {
         let (T, G) = (self.towns, self.goods);
         if !self.on || t >= T || g >= G || !self.made[g] || !(cost.is_finite() && cost > 0.0 && cap > 0.0) {
             return None;
@@ -1849,62 +2097,53 @@ impl Line {
         if !self.price[k].is_finite() {
             return None;
         }
-        // the town's ways: its own, what came in, what is on order, and the plan
-        let mut ways: Vec<(f64, f64, bool)> = Vec::new();
-        for w in self.ways[g].iter().filter(|w| w.town == t) {
-            ways.push((w.cost, w.cap, false));
+        let walk = self.walk(t, g);
+        // the plan's place: after every way that costs no more
+        let j = walk.ways.partition_point(|w| w.0 <= cost);
+        if walk.end < j {
+            // the buyers are served before the line comes to it
+            return walk.price.is_finite().then_some(Left { price: walk.price, sold: 0.0 });
         }
-        for &(d, q) in &self.brought[k] {
-            ways.push((d, q, false));
-        }
-        for &(c, q) in orders {
-            if c.is_finite() && c > 0.0 && q > 0.0 {
-                ways.push((c, q, false));
-            }
-        }
-        ways.push((cost, cap, true));
-        ways.sort_by(|a, b| a.0.total_cmp(&b.0).then(a.2.cmp(&b.2)));
         let a = self.asks[k];
-        let sent = self.sent[k];
-        let buys = !self.serving[g].is_empty() && self.chosen.get(t).is_some_and(|c| c.is_some()) && t < self.hh.towns.len();
-        let row = &self.offered[t * G..(t + 1) * G];
-        let need = |x: f64| -> f64 {
-            let hh = if buys { self.hh.one(t, self.chosen[t].as_ref().unwrap(), &self.serving[g], row, g, x) } else { 0.0 };
-            a.need(a.fixed + hh) + sent
-        };
-        let mut served = 0.0;
-        let mut level = f64::NAN;
+        let mut need = |x: f64| self.asked_at(t, g, x);
+        let (mut served, mut level, mut want) = walk.before[j];
         let mut mine = 0.0;
-        let mut want = 0.0;
-        let mut price = f64::NAN;
-        for &(c, q, plan) in &ways {
-            if !(c <= level) {
-                let n = need(c);
-                if n <= served * (1.0 + 1e-12) + 1e-15 {
-                    let mut f = |x: f64| need(x);
-                    price = if level.is_nan() { root(c * a.keep * self.shelf, c, 0.0, &mut f) } else { root(level, c, served, &mut f) };
-                    break;
+        let price = 'walk: {
+            if !(cost <= level) {
+                let at = need(cost);
+                if at <= served * (1.0 + 1e-12) + 1e-15 {
+                    break 'walk if level.is_nan() { root(cost * a.keep * self.shelf, cost, 0.0, &mut need) } else { root(level, cost, served, &mut need) };
                 }
-                level = c;
-                want = n;
+                level = cost;
+                want = at;
             }
-            let take = q.min(want - served).max(0.0);
+            let take = cap.min(want - served).max(0.0);
             served += take;
-            if plan {
-                mine += take;
-            }
+            mine += take;
             if want - served <= want * 1e-12 {
-                price = c;
-                break;
+                break 'walk cost;
             }
-        }
-        if price.is_nan() {
+            for (i, &(c, q)) in walk.ways.iter().enumerate().skip(j) {
+                if !(c <= level) {
+                    let at = if walk.need[i].is_nan() { need(c) } else { walk.need[i] };
+                    if at <= served * (1.0 + 1e-12) + 1e-15 {
+                        break 'walk root(level, c, served, &mut need);
+                    }
+                    level = c;
+                    want = at;
+                }
+                let take = q.min(want - served).max(0.0);
+                served += take;
+                if want - served <= want * 1e-12 {
+                    break 'walk c;
+                }
+            }
             // every way full: the price stands at the next works to be built, as the month's did
             let top = self.next[k];
             let top = if top > level { top } else { level };
-            let mut f = |x: f64| need(x);
-            price = if buys && f(top) <= served { root(level, top, served, &mut f) } else { top };
-        }
+            let buys = !self.serving[g].is_empty() && self.chosen.get(t).is_some_and(|c| c.is_some()) && t < self.hh.towns.len();
+            if buys && need(top) <= served { root(level, top, served, &mut need) } else { top }
+        };
         price.is_finite().then_some(Left { price, sold: mine })
     }
 
@@ -1971,6 +2210,7 @@ impl Line {
         if self.on && cost.is_finite() && cost > 0.0 && cap > 0.0 {
             self.pending.push((t, g, cost, cap));
             self.pending_at.entry((t, g)).or_default().push((cost, cap));
+            self.walks.0.get_mut().unwrap_or_else(|e| e.into_inner()).remove(&(t, g));
         }
     }
 
@@ -2005,7 +2245,8 @@ impl Line {
     /// What a unit of works `f`'s good cost it at the market, as the month's
     /// line costed its run (None where the line did not cost it).
     pub fn cost_of(&self, f: usize, g: usize) -> Option<f64> {
-        self.ways.get(g)?.iter().find(|w| w.from == From::Works(f)).map(|w| w.cost)
+        let w = self.ways.get(g)?.get(*self.way_of.get(f)? as usize)?;
+        (w.from == From::Works(f)).then_some(w.cost)
     }
 
     /// The price the line set for good `g` in town `t` (NaN: none).
