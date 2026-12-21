@@ -131,9 +131,11 @@ fn page(p: &mut ChildSpawnerCommands, f: &Handle<Font>, images: &mut Assets<Imag
     term_tip(p, f, "Town", &crate::fmt_pop(r.town_urban.get(i).copied().unwrap_or(0.0)), Some(people("Town", "Those who live on its built ground.", TownOf::Dwellers)));
     if let Some(w) = r.town_wage.get(i).copied().filter(|w| w.is_finite() && *w > 0.0) {
         // a click opens the wage card under the row (wage_card.rs); the figure is the year's mean,
-        // named, since the card under the page gives the month's with its own date
+        // named so, since the card under it gives December's and the town's small lines the
+        // month on the clock (until 21 December 2026 it read "£6.24 · 1899" beside a card's
+        // £6.35 and a month's £6.46, three wages for one town)
         let tip = people("Wage", "What a month's work paid in the town and its market area, on the mean of the year. A click opens what holds it.", TownOf::Wage);
-        crate::wage_card::wage_row(p, f, &format!("{} \u{b7} {year}", crate::overlay::coin(w)), tip, wage_open);
+        crate::wage_card::wage_row(p, f, &format!("{} \u{b7} mean of {year}", crate::overlay::coin(w)), tip, wage_open);
     }
     if let Some((here, all)) = crate::goods_card::methods_count(r, k, t) {
         p.spawn((Node { justify_content: JustifyContent::SpaceBetween, align_items: AlignItems::Center, column_gap: Val::Px(10.0), ..default() }, tip("Methods", "The methods known in this town, of those known anywhere in the region that year."), crate::overlay::MarkRow)).with_children(|row| {
