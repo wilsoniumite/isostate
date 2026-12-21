@@ -135,8 +135,8 @@ pub fn maker(root: &Path, rustc: &str) -> Result<Maker, String> {
 }
 
 /// The files hashed, sorted: the globe crate's `Cargo.toml` and every file
-/// under its `src`, whatever its kind, but the one that only shows the wear (`WATCHING`), the core's `planet.rs` and what it
-/// takes of matter's (`MATTER`).
+/// under its `src`, whatever its kind, but the one that only shows the wear
+/// (`WATCHING`), the core's `planet.rs` and what it takes of matter's (`MATTER`).
 pub fn files(root: &Path) -> Result<Vec<String>, String> {
     let mut out = vec![format!("{GLOBE}/Cargo.toml"), PLANET_RS.to_string()];
     out.extend(MATTER.iter().map(|f| f.to_string()));
