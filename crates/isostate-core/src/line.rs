@@ -634,6 +634,20 @@ pub struct Line {
     walks: Walks,
     /// (F): where each works' way stands among its good's (`ways`; none: `u32::MAX`)
     way_of: Vec<u32>,
+    /// (F): what each works' plant can give a month with all its hands come
+    /// (its capacity, its yield and its fill): what a plan reads of it
+    /// (`plan_cap`), where the month's line has only what the hands it has and
+    /// those the hiring's pace brings can work up
+    pub plant: Vec<f64>,
+    /// The year's line, which a plan reads (`plan_ways`, `plan_need`): each
+    /// works' unit cost at its town's market (F), a unit by hand (T * G), the
+    /// asks that do not read the price (T * G) and what each town's ways sent
+    /// away (T * G), each a mean over a year: a twelfth of the way from last
+    /// month's mean to the month's
+    pub cost_year: Vec<f64>,
+    pub hand_year: Vec<f64>,
+    pub fixed_year: Vec<f64>,
+    pub sent_year: Vec<f64>,
     /// (F): the wage at which each works' run would just pay at what its good
     /// fetches where the line sold it: its town's wage and what its unit costs
     /// under the price, in its hours (infinite: the line costed no run of it,
@@ -886,6 +900,7 @@ fn next_works(st: &State, C: &Content, P: &Params, t: usize, g: usize, p: &[f64]
             run += h[0] * heat;
         }
         let bill: f64 = (0..G).filter(|&k| C.m_cap[(m, k)] > 0.0).map(|k| C.m_cap[(m, k)] * p[t * G + k]).sum();
+        let bill = crate::firms::plant_worth(bill, run);
         let v = (run + bill * (P.hurdle + P.depreciation) / 12.0) / y / (1.0 - spread);
         if v.is_finite() && v > 0.0 && !(v >= best) {
             best = v;
@@ -1384,6 +1399,13 @@ pub fn find(st: &State, C: &Content, P: &Params, hh: Households, start: Option<S
     let start = start.unwrap_or(Start { price: &st.price.data, home: &st.line_was.home_price, inputs: &st.line_was.inputs });
     let mut p: Vec<f64> = if start.price.len() >= T * G { start.price[..T * G].to_vec() } else { st.price.data[..T * G].to_vec() };
     let runs = runs(st, C, P, &made);
+    // what each works' plant can give with all its hands come (`Line::plant`)
+    let mut plant = vec![0.0; st.f_alive.len()];
+    for r in &runs {
+        if r.f < plant.len() {
+            plant[r.f] = st.f_K[r.f] * r.yld * r.fill;
+        }
+    }
     let mut run_ix = vec![usize::MAX; st.F_count];
     for (i, r) in runs.iter().enumerate() {
         run_ix[r.f] = i;
@@ -1480,6 +1502,7 @@ pub fn find(st: &State, C: &Content, P: &Params, hh: Households, start: Option<S
         home_floor: home_floor.clone(),
         way_of: vec![u32::MAX; st.f_alive.len()],
         bid: vec![f64::INFINITY; st.f_alive.len()],
+        plant,
         ..Line::default()
     };
     let traded: Vec<bool> = (0..G).map(|g| C.traded.get(g).copied().unwrap_or(true)).collect();
@@ -1996,6 +2019,25 @@ pub fn find(st: &State, C: &Content, P: &Params, hh: Households, start: Option<S
     for (a, x) in line.asks.iter_mut().zip(&made_in) {
         a.fixed += x;
     }
+    // the year's line: a twelfth of the way from last month's means to this month's
+    {
+        let was = &st.line;
+        let mean = |old: Option<&f64>, new: f64| match old {
+            Some(&y) if y.is_finite() && new.is_finite() => y + (new - y) / 12.0,
+            Some(&y) if y.is_finite() => y,
+            _ => new,
+        };
+        let cost_now: Vec<f64> = (0..st.f_alive.len())
+            .map(|f| match run_ix.get(f).and_then(|&i| runs.get(i)) {
+                Some(r) => line.cost_of(f, r.good).unwrap_or(f64::NAN),
+                None => f64::NAN,
+            })
+            .collect();
+        line.cost_year = (0..cost_now.len()).map(|f| mean(was.cost_year.get(f), cost_now[f])).collect();
+        line.hand_year = (0..T * G).map(|k| mean(was.hand_year.get(k), line.hand_cost[k])).collect();
+        line.fixed_year = (0..T * G).map(|k| mean(was.fixed_year.get(k), line.asks[k].fixed)).collect();
+        line.sent_year = (0..T * G).map(|k| mean(was.sent_year.get(k), line.sent[k])).collect();
+    }
     line.inputs = made_in;
     line.offered = offered_of(&p);
     line.chosen = chosen;
@@ -2017,6 +2059,13 @@ pub struct Left {
     pub sold: f64,
 }
 
+/// FOR ROUND FIVE'S TRIALS: `ISOSTATE_PLAN_YEAR=1` has a plan read the year's
+/// line (`Line::plan_ways`, `Line::plan_need`) in the place of the month's.
+pub fn year_view() -> bool {
+    static YEAR: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+    *YEAR.get_or_init(|| std::env::var("ISOSTATE_PLAN_YEAR").is_ok_and(|v| v.trim() == "1"))
+}
+
 impl Line {
     /// What town `t`'s buyers ask of the makers of good `g` at the price `x`,
     /// as a plan reads them: the month's asks, the households along their
@@ -2030,6 +2079,114 @@ impl Line {
         a.need(a.fixed + hh) + self.sent[k]
     }
 
+    /// What a plan reads a way of the month's line to give: a standing works at
+    /// its plant, since by the time a plan's works opens its hands have come.
+    /// FOR ROUND FIVE'S TRIALS: on with `ISOSTATE_PLAN_PLANT=1` or the year's view.
+    fn plan_cap(&self, w: &Way) -> f64 {
+        static PLANT: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+        let at_plant = year_view() || *PLANT.get_or_init(|| std::env::var("ISOSTATE_PLAN_PLANT").is_ok_and(|v| v.trim() == "1"));
+        match w.from {
+            From::Works(f) if at_plant => self.plant.get(f).copied().unwrap_or(0.0).max(w.cap),
+            _ => w.cap,
+        }
+    }
+
+    /// Town `t`'s ways of good `g` as a plan reads them, (cost, load): its
+    /// works at their plant and at what a unit cost them over the year, its
+    /// hands at the year's cost, and what was brought this month.
+    fn plan_ways(&self, t: usize, g: usize) -> Vec<(f64, f64)> {
+        let k = t * self.goods + g;
+        let mut ways: Vec<(f64, f64)> = self.ways[g].iter().filter(|w| w.town == t).map(|w| self.plan_way(k, w)).collect();
+        ways.extend(self.brought[k].iter().copied());
+        ways
+    }
+
+    /// One of a town's ways as a plan reads it, (cost, load) (`plan_ways`);
+    /// `k` is the town's and the good's place.
+    fn plan_way(&self, k: usize, w: &Way) -> (f64, f64) {
+        let year = year_view();
+        let kept = |v: Option<&f64>, now: f64| match v {
+            Some(&c) if year && c.is_finite() && c > 0.0 => c,
+            _ => now,
+        };
+        let cost = match w.from {
+            From::Works(f) => kept(self.cost_year.get(f), w.cost),
+            From::Hand => kept(self.hand_year.get(k), w.cost),
+            _ => w.cost,
+        };
+        (cost, self.plan_cap(w))
+    }
+
+    /// What town `t`'s buyers ask of the makers of good `g` at the price `x`
+    /// as a plan reads them: on the year's view, the year's asks that do not
+    /// read the price, the households along the month's choice and what the
+    /// town's ways sent away over the year, with nothing taken off for the
+    /// shelf (over a year what is bought is made); else the month's (`asked_at`).
+    fn plan_need(&self, t: usize, g: usize, x: f64) -> f64 {
+        if !year_view() {
+            return self.asked_at(t, g, x);
+        }
+        let G = self.goods;
+        let k = t * G + g;
+        let buys = !self.serving[g].is_empty() && self.chosen.get(t).is_some_and(|c| c.is_some()) && t < self.hh.towns.len();
+        let hh = if buys { self.hh.one(t, self.chosen[t].as_ref().unwrap(), &self.serving[g], &self.offered[t * G..(t + 1) * G], g, x) } else { 0.0 };
+        let fixed = self.fixed_year.get(k).copied().filter(|v| v.is_finite()).unwrap_or(self.asks[k].fixed);
+        let sent = self.sent_year.get(k).copied().filter(|v| v.is_finite()).unwrap_or(self.sent[k]);
+        fixed + hh + sent
+    }
+
+    /// What a unit of works `f`'s good costs it at the market as a plan of
+    /// its own reads it: over the year on the year's view, else the month's.
+    pub fn plan_cost_of(&self, f: usize, g: usize) -> Option<f64> {
+        let now = self.cost_of(f, g)?;
+        Some(match self.cost_year.get(f) {
+            Some(&c) if year_view() && c.is_finite() && c > 0.0 => c,
+            _ => now,
+        })
+    }
+
+    /// The share of works `f`'s plant that its town `t`'s year's line of its
+    /// good `g` has need of at the lowest price that pays its keep, `keep` a
+    /// unit over its run: what the buyers ask at that price, past what the
+    /// ways before it on the line can give (every way that costs less, the
+    /// works of its own cost that stand before it, and the capacity on order
+    /// at less), as a share of what its plant gives. Nought: the buyers are
+    /// served before the line comes to it at any price that would keep it.
+    /// None where the line did not cost it or prices no such good there.
+    pub fn needed(&self, t: usize, g: usize, f: usize, keep: f64) -> Option<f64> {
+        if !self.on || t >= self.towns || g >= self.goods || !self.made[g] || !self.price[t * self.goods + g].is_finite() {
+            return None;
+        }
+        let cost = self.plan_cost_of(f, g)?;
+        let cap = self.plant.get(f).copied().filter(|&c| c > 0.0)?;
+        let k = t * self.goods + g;
+        let (mut before, mut seen) = (0.0, false);
+        for w in self.ways[g].iter().filter(|w| w.town == t) {
+            if w.from == From::Works(f) {
+                seen = true;
+                continue;
+            }
+            let (c, q) = self.plan_way(k, w);
+            if c < cost || (c == cost && !seen) {
+                before += q;
+            }
+        }
+        for &(c, q) in &self.brought[k] {
+            if c < cost {
+                before += q;
+            }
+        }
+        if let Some(orders) = self.pending_at.get(&(t, g)) {
+            for &(c, q) in orders {
+                if c < cost && q > 0.0 {
+                    before += q;
+                }
+            }
+        }
+        let at = self.plan_need(t, g, cost + keep.max(0.0));
+        Some(((at - before) / cap).clamp(0.0, 1.0))
+    }
+
     /// Town `t`'s line of good `g` walked down with no plan on it (`Walk`),
     /// as it stands with the capacity on order there.
     fn walk(&self, t: usize, g: usize) -> std::sync::Arc<Walk> {
@@ -2037,15 +2194,14 @@ impl Line {
             return w.clone();
         }
         let k = t * self.goods + g;
-        let mut ways: Vec<(f64, f64)> = self.ways[g].iter().filter(|w| w.town == t).map(|w| (w.cost, w.cap)).collect();
-        ways.extend(self.brought[k].iter().copied());
+        let mut ways = self.plan_ways(t, g);
         if let Some(orders) = self.pending_at.get(&(t, g)) {
             ways.extend(orders.iter().copied().filter(|&(c, q)| c.is_finite() && c > 0.0 && q > 0.0));
         }
         ways.sort_by(|a, b| a.0.total_cmp(&b.0));
         let n = ways.len();
         let a = self.asks[k];
-        let mut need = |x: f64| self.asked_at(t, g, x);
+        let mut need = |x: f64| self.plan_need(t, g, x);
         let mut walk = Walk { before: Vec::with_capacity(n + 1), need: vec![f64::NAN; n], end: n, price: f64::NAN, ways: Vec::new() };
         let (mut served, mut level, mut want) = (0.0, f64::NAN, 0.0);
         for (i, &(c, q)) in ways.iter().enumerate() {
@@ -2105,7 +2261,7 @@ impl Line {
             return walk.price.is_finite().then_some(Left { price: walk.price, sold: 0.0 });
         }
         let a = self.asks[k];
-        let mut need = |x: f64| self.asked_at(t, g, x);
+        let mut need = |x: f64| self.plan_need(t, g, x);
         let (mut served, mut level, mut want) = walk.before[j];
         let mut mine = 0.0;
         let price = 'walk: {
@@ -2160,18 +2316,10 @@ impl Line {
             return None;
         }
         let k = t * G + g;
-        let mut ways: Vec<(f64, f64)> = self.ways[g].iter().filter(|w| w.town == t).map(|w| (w.cost, w.cap)).collect();
-        ways.extend(self.brought[k].iter().copied());
+        let mut ways = self.plan_ways(t, g);
         ways.extend(orders.iter().copied().filter(|&(c, q)| c.is_finite() && c > 0.0 && q > 0.0));
         ways.sort_by(|a, b| a.0.total_cmp(&b.0));
-        let a = self.asks[k];
-        let sent = self.sent[k];
-        let buys = !self.serving[g].is_empty() && self.chosen.get(t).is_some_and(|c| c.is_some()) && t < self.hh.towns.len();
-        let row = &self.offered[t * G..(t + 1) * G];
-        let need = |x: f64| -> f64 {
-            let hh = if buys { self.hh.one(t, self.chosen[t].as_ref().unwrap(), &self.serving[g], row, g, x) } else { 0.0 };
-            a.need(a.fixed + hh) + sent
-        };
+        let need = |x: f64| -> f64 { self.plan_need(t, g, x) };
         let (mut best, mut below) = ((0.0f64, 0.0f64), 0.0);
         let mut weigh = |w: f64, below: f64| {
             if w > cost + charge {
@@ -2225,11 +2373,13 @@ impl Line {
         }
         let k = t * G + g;
         let mut top = self.price[k];
+        for &(c, _) in &self.plan_ways(t, g) {
+            if c.is_finite() {
+                top = top.max(c);
+            }
+        }
         for w in self.ways[g].iter().filter(|w| w.town == t) {
             top = top.max(w.cost);
-        }
-        for &(d, _) in &self.brought[k] {
-            top = top.max(d);
         }
         for &(c, _) in orders {
             if c.is_finite() {

@@ -616,9 +616,31 @@ pub fn minimum(C: &Content, P: &Params, m: usize) -> f64 {
     if P.works.whole_plant { C.m_min_capacity[m] } else { 0.0 }
 }
 
+/// FOR ROUND FIVE'S TRIALS: `ISOSTATE_LEAST_HAND=1` gives a works a least size
+/// of one pair of hands (`least_K`).
+pub fn least_hand() -> bool {
+    static ON: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+    *ON.get_or_init(|| std::env::var("ISOSTATE_LEAST_HAND").is_ok_and(|v| v.trim() == "1"))
+}
+
+/// The least a works of method m is built to: the capacity one pair of hands
+/// works at the method's book labour. A works is someone's whole trade; what
+/// would keep less than one pair of hands is by-work at home, the hand's way
+/// (`line.rs`). It stands until matter gives each method its least plant
+/// (docs/designs/matter-plant-bills.md, W3), which is larger. Nothing for a
+/// method that takes no hands.
+pub fn least_K(C: &Content, m: usize) -> f64 {
+    if least_hand() && C.m_labor[m] > 0.0 { 1.0 / C.m_labor[m] } else { 0.0 }
+}
+
+/// The share of its least size (`least_K`) under which a works' plant has
+/// worn out and it closes (picked by hand: under the least, so that a works
+/// built at its least does not close at its first year's wear).
+pub const WORN_OUT: f64 = 0.5;
+
 /// The ordinary smallest order may already be larger than one plant.
 fn entry_floor(C: &Content, P: &Params, m: usize) -> f64 {
-    (P.entry_K_frac * C.m_K0[m]).max(minimum(C, P, m))
+    (P.entry_K_frac * C.m_K0[m]).max(minimum(C, P, m)).max(least_K(C, m))
 }
 
 /// The capacity of a sister works that stands in for a growth step of dK: the

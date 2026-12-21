@@ -388,11 +388,12 @@ pub fn seed_firms(st: &mut State, C: &Content, P: &Params, rng: &mut Rngs, pbar:
             for &m in &meths {
                 // Split the opening trade between fewer sites where needed.
                 // Never give the town extra plant to meet a method's floor.
-                let min = works::minimum(C, P, m);
+                // (a trade too small for a works' least size opens with none: `works::least_K`)
+                let min = works::minimum(C, P, m).max(works::least_K(C, m));
                 if target < min {
                     continue;
                 }
-                let mut n = (target / (2.0 * C.m_K0[m])).ceil().clamp(1.0, 6.0) as usize;
+                let mut n = (target / (2.0 * C.m_K0[m].max(min))).ceil().clamp(1.0, 6.0) as usize;
                 while n > 1 && target / (n as f64) < min {
                     n -= 1;
                 }

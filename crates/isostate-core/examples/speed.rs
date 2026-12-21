@@ -57,6 +57,11 @@ fn main() {
             // are, how old, and the methods with most of them
             let path = args.get(1).expect("a save");
             let (_, mut g, _): (_, Game, Packed) = save::open_file(std::path::Path::new(path)).expect("the save");
+            // (`--skip N`: N years played first)
+            for _ in 0..arg("--skip").map_or(0, |s| s.parse::<usize>().expect("a count of years")) {
+                g.year().expect("a year");
+                g.turn();
+            }
             g.month().expect("a month");
             let st = &g.sim.st;
             let C = &g.sim.content;
@@ -95,11 +100,90 @@ fn main() {
             for (c, r, m, l) in rows.iter().take(25) {
                 println!("  {:>6} works, {:>6} of them run, {:>8.0} hands: {}", c, r, l, C.method_name[*m]);
             }
+            // why the idle stand: their ground's rent, their years of loss, how much they ran
+            // of late (`f_u`), and what their books hold
+            let idle: Vec<usize> = alive.iter().copied().filter(|&f| !(ran(f) > 0.0)).collect();
+            let ni = idle.len().max(1) as f64;
+            let loss = |n: i32| idle.iter().filter(|&&f| st.f_loss_years[f] == n as i64).count() as f64 / ni;
+            let mut us: Vec<f64> = idle.iter().map(|&f| st.f_u[f]).collect();
+            us.sort_by(|a, b| a.total_cmp(b));
+            let uq = |q: f64| if us.is_empty() { f64::NAN } else { us[((us.len() - 1) as f64 * q) as usize] };
+            println!(
+                "the {} given no run: no rent on {:.3} of them, no plant yet on {:.3}; years of loss none {:.3}, one {:.3}, two {:.3}; ran of late (f_u) median {:.3} 90th {:.3}; books in the red {:.3}, at nought {:.3}",
+                idle.len(),
+                idle.iter().filter(|&&f| !(st.f_rent[f] > 0.0)).count() as f64 / ni,
+                idle.iter().filter(|&&f| !(st.f_K[f] > 1e-9)).count() as f64 / ni,
+                loss(0),
+                loss(1),
+                loss(2),
+                uq(0.5),
+                uq(0.9),
+                idle.iter().filter(|&&f| st.f_profit_acc[f] < 0.0).count() as f64 / ni,
+                idle.iter().filter(|&&f| st.f_profit_acc[f] == 0.0).count() as f64 / ni
+            );
             let mut cells: std::collections::BTreeMap<(usize, usize), usize> = Default::default();
             for &f in &alive {
                 *cells.entry((st.f_cell[f], st.method(f))).or_default() += 1;
             }
             println!("{} cells with a method, {:.2} works of one method on a cell; {} towns", cells.len(), n / cells.len().max(1) as f64, st.town_active.iter().filter(|&&a| a).count());
+            // by size, in hands at full run by the book: how many records, and what share
+            // of all the hands at full run they hold; counted trades (shops) and named apart
+            let P = &g.sim.params;
+            let full = |f: usize| st.f_K[f] * C.m_labor[st.method(f)];
+            let all: f64 = alive.iter().map(|&f| full(f)).sum();
+            let bins = [0.0, 0.1, 0.5, 1.0, 5.0, 20.0, 100.0, f64::INFINITY];
+            for (name, pick) in [("counted", true), ("named", false)] {
+                let these: Vec<usize> = alive.iter().copied().filter(|&f| isostate_core::works::is_counted(st, C, P, f) == pick).collect();
+                let shops: f64 = these.iter().map(|&f| st.shops(f)).sum();
+                print!("{name}: {} records of {:.0} shops, {:.0} hands at full run;", these.len(), shops, these.iter().map(|&f| full(f)).sum::<f64>());
+                for w in bins.windows(2) {
+                    let inn: Vec<usize> = these.iter().copied().filter(|&f| full(f) >= w[0] && full(f) < w[1]).collect();
+                    print!(" under {}: {} ({:.3} of all hands)", w[1], inn.len(), inn.iter().map(|&f| full(f)).sum::<f64>() / all.max(1e-12));
+                }
+                println!();
+            }
+            // how big the works stand beside their trade's own size: the factor the size puts
+            // on the book's hands a unit and on its inputs (`econ::unit_factors`), by the hands
+            // at full run
+            let (mut lab, mut inp) = (0.0, 0.0);
+            let mut rs: Vec<(f64, f64)> = Vec::new();
+            for &f in alive.iter().filter(|&&f| st.f_K[f] > 0.0) {
+                let r = (C.m_K0[st.method(f)] / st.shop_K(f).max(1e-9)).sqrt().min(10.0);
+                lab += full(f) * (1.0 + 0.8 * r);
+                inp += full(f) * (1.0 + 0.1 * r);
+                rs.push((r, full(f)));
+            }
+            rs.sort_by(|a, b| a.0.total_cmp(&b.0));
+            let (mut acc, mut med) = (0.0, f64::NAN);
+            for &(r, w) in &rs {
+                acc += w;
+                if acc >= 0.5 * all {
+                    med = r;
+                    break;
+                }
+            }
+            println!(
+                "by the hands at full run: the size's factor on the book's hands a unit {:.3}, on its inputs {:.3}; the median works at {:.2} of its trade's own size",
+                lab / all.max(1e-12),
+                inp / all.max(1e-12),
+                1.0 / (med * med).max(1e-12)
+            );
+            let mut pairs: std::collections::BTreeMap<(usize, usize), (usize, f64)> = Default::default();
+            for &f in &alive {
+                let e = pairs.entry((st.f_town[f], st.method(f))).or_default();
+                *e = (e.0 + 1, e.1 + full(f));
+            }
+            let mut per: Vec<usize> = pairs.values().map(|v| v.0).collect();
+            per.sort_unstable();
+            let small = pairs.values().filter(|v| v.1 < 1.0).count();
+            println!(
+                "{} towns' trades (a town and a method); records in one: median {} 90th {} most {}; {} of them hold under one hand at full run in all",
+                pairs.len(),
+                per[per.len() / 2],
+                per[per.len() * 9 / 10],
+                per[per.len() - 1],
+                small
+            );
         }
         Some("entries") => {
             // the works founded in a year played from a save: how many, of which methods,
@@ -107,6 +191,11 @@ fn main() {
             // of their method already standing in their town were running
             let path = args.get(1).expect("a save");
             let (_, mut g, _): (_, Game, Packed) = save::open_file(std::path::Path::new(path)).expect("the save");
+            // (`--skip N`: N years played first)
+            for _ in 0..arg("--skip").map_or(0, |s| s.parse::<usize>().expect("a count of years")) {
+                g.year().expect("a year");
+                g.turn();
+            }
             let before: Vec<bool> = g.sim.st.f_alive.clone();
             let mut new: Vec<usize> = Vec::new();
             loop {
@@ -158,6 +247,208 @@ fn main() {
                     old_ran,
                     old_room / old_cap.max(1e-12)
                 );
+            }
+        }
+        Some("trace") => {
+            // one trade's entries, month by month from a save: each works founded of
+            // `--method`, what it reckoned, its plant's bill, and its good's line in its
+            // town that month; then how each ran in the months after
+            let path = args.get(1).expect("a save");
+            let months: usize = arg("--months").map_or(24, |s| s.parse().expect("a count of months"));
+            let show: usize = arg("--show").map_or(12, |s| s.parse().expect("a count of works"));
+            let (_, mut g, _): (_, Game, Packed) = save::open_file(std::path::Path::new(path)).expect("the save");
+            let name = arg("--method").expect("--method NAME");
+            let m = g.sim.content.method_name.iter().position(|n| *n == name).expect("a method of that name");
+            let good = g.sim.content.method_out[m];
+            let mut seen: Vec<bool> = g.sim.st.f_alive.clone();
+            // (works, the month it was founded, the months it was given a run, the months since)
+            let mut traced: Vec<(usize, usize, usize, usize)> = Vec::new();
+            let mut shown = 0;
+            for month in 0..months {
+                let turned = g.month().expect("a month");
+                let st = &g.sim.st;
+                let C = &g.sim.content;
+                let G = C.G;
+                let line = &st.line;
+                for t in traced.iter_mut() {
+                    t.3 += 1;
+                    if st.f_alive[t.0] && line.give.get(t.0).copied().unwrap_or(0.0) > 0.0 {
+                        t.2 += 1;
+                    }
+                }
+                seen.resize(st.f_alive.len(), false);
+                for f in 0..st.f_alive.len() {
+                    if !st.f_alive[f] || seen[f] {
+                        continue;
+                    }
+                    seen[f] = true;
+                    if st.method(f) != m {
+                        continue;
+                    }
+                    traced.push((f, month, 0, 0));
+                    if shown >= show {
+                        continue;
+                    }
+                    shown += 1;
+                    let (t, r) = (st.f_town[f], &st.f_reason[f]);
+                    let k = t * G + good;
+                    let unit_cap: f64 = (0..G).map(|x| C.m_cap[(m, x)] * st.price[(t, x)]).filter(|v| v.is_finite()).sum();
+                    let standing: Vec<usize> = (0..st.f_alive.len()).filter(|&x| x != f && st.f_alive[x] && st.method(x) == m && st.f_town[x] == t).collect();
+                    let stand_K: f64 = standing.iter().map(|&x| st.f_K[x]).sum();
+                    let stand_ran = standing.iter().filter(|&&x| line.give.get(x).copied().unwrap_or(0.0) > 0.0).count();
+                    let stand_use: f64 = standing.iter().map(|&x| st.f_K[x] * line.give.get(x).copied().unwrap_or(0.0)).sum();
+                    println!(
+                        "{}-{:02} {} at {} ({}): size {:.4} ({:.2} of the trade's own), reckoned {:.2} a year, a unit sells for {:.4} and leaves {:.4} over its run; plant's bill {:.4} ({:.4} a unit of capacity), ground {:.4}; {:.2} hands at full run, wage {:.3}",
+                        g.sim.year,
+                        g.month,
+                        name,
+                        st.town_name[t],
+                        r.kind,
+                        r.K,
+                        r.K / C.m_K0[m],
+                        r.roi,
+                        r.pout,
+                        r.margin,
+                        unit_cap * r.K,
+                        unit_cap,
+                        r.rent,
+                        r.K * r.labor[0],
+                        r.labor[1]
+                    );
+                    println!("    standing there: {} works of it, capacity {:.3}, {} given a run, {:.3} of the capacity used", standing.len(), stand_K, stand_ran, stand_use / stand_K.max(1e-12));
+                    let kind = ["none", "works", "brought", "hand", "buyers", "to build", "shelf"];
+                    let took = line.took.get(k).copied().unwrap_or((f64::NAN, f64::NAN, f64::NAN));
+                    println!(
+                        "    {}'s line there: price {:.4} set by {}, households ask {:.3}, the others {:.3}, on the shelf {:.3}",
+                        C.good_name[good],
+                        line.price[k],
+                        kind[line.set_by[k] as usize % 7],
+                        took.0,
+                        took.1,
+                        took.2
+                    );
+                    let mut ways: Vec<(f64, String)> = line.ways[good]
+                        .iter()
+                        .enumerate()
+                        .filter(|(_, w)| w.town == t)
+                        .map(|(i, w)| (w.cost, format!("{:?} {:.4} x {:.3} gave {:.3}", w.from, w.cost, w.cap, line.gives[good][i])))
+                        .collect();
+                    ways.sort_by(|a, b| a.0.total_cmp(&b.0));
+                    println!("    its ways: {}", ways.iter().take(14).map(|w| w.1.clone()).collect::<Vec<_>>().join("; "));
+                    let mut brought = line.brought[k].clone();
+                    brought.sort_by(|a, b| a.0.total_cmp(&b.0));
+                    println!("    brought: {}", brought.iter().take(8).map(|b| format!("{:.4} x {:.3}", b.0, b.1)).collect::<Vec<_>>().join("; "));
+                }
+                if turned {
+                    g.turn();
+                }
+            }
+            let st = &g.sim.st;
+            println!("{} works of {} founded in {} months", traced.len(), name, months);
+            let alive = traced.iter().filter(|t| st.f_alive[t.0]).count();
+            let never = traced.iter().filter(|t| t.2 == 0 && t.3 >= 6).count();
+            let old = traced.iter().filter(|t| t.3 >= 6).count();
+            let share: f64 = traced.iter().filter(|t| t.3 >= 6).map(|t| t.2 as f64 / t.3 as f64).sum::<f64>() / old.max(1) as f64;
+            println!("  {alive} of them still stand; of the {old} six months old or more, {never} were never given a run, and they ran {share:.2} of their months at the mean");
+        }
+        Some("plant") => {
+            // each method's plant against its make: the plant's bill a unit of monthly capacity
+            // at a town's prices over a year of its output there, the median town of those
+            // where it stands (how many years of output its plant is worth)
+            let path = args.get(1).expect("a save");
+            let (_, mut g, _): (_, Game, Packed) = save::open_file(std::path::Path::new(path)).expect("the save");
+            g.month().expect("a month");
+            let st = &g.sim.st;
+            let C = &g.sim.content;
+            let G = C.G;
+            // the trade's own size in hands, by the book: how many methods' usual works
+            // hold under a hand, and how many would be founded (at 0.4 of it) under one
+            let usual: Vec<f64> = (0..C.M).map(|m| C.m_K0[m] * C.m_labor[m]).collect();
+            let under = |x: f64| usual.iter().filter(|&&h| h < x).count();
+            println!(
+                "{} methods; the usual works by the book holds under 0.1 hand in {}, under 1 in {}, under 2.5 (founded under one) in {}, under 20 (counted) in {}; no hands at all in {}",
+                C.M,
+                under(0.1),
+                under(1.0),
+                under(2.5),
+                under(20.0),
+                usual.iter().filter(|&&h| h <= 0.0).count()
+            );
+            let mut rows: Vec<(f64, usize, usize, f64, f64)> = Vec::new();
+            for m in 0..C.M {
+                let Some(&(good, yld)) = C.method_outputs[m].first() else { continue };
+                let works: Vec<usize> = (0..st.f_alive.len()).filter(|&f| st.f_alive[f] && st.method(f) == m).collect();
+                if works.is_empty() || !(yld > 0.0) {
+                    continue;
+                }
+                let mut towns: Vec<usize> = works.iter().map(|&f| st.f_town[f]).collect();
+                towns.sort_unstable();
+                towns.dedup();
+                let mut ratios: Vec<f64> = towns
+                    .iter()
+                    .filter_map(|&t| {
+                        let bill: f64 = (0..G).map(|k| C.m_cap[(m, k)] * st.price[(t, k)]).filter(|v| v.is_finite()).sum();
+                        let out = 12.0 * yld * st.price[(t, good)];
+                        (out.is_finite() && out > 0.0).then_some(bill / out)
+                    })
+                    .collect();
+                if ratios.is_empty() {
+                    continue;
+                }
+                ratios.sort_by(|a, b| a.total_cmp(b));
+                let hands: f64 = works.iter().map(|&f| st.f_labor[f]).sum();
+                let cap: f64 = works.iter().map(|&f| st.f_K[f]).sum();
+                rows.push((ratios[ratios.len() / 2], m, works.len(), hands, cap / works.len() as f64 / C.m_K0[m]));
+            }
+            rows.sort_by(|a, b| a.0.total_cmp(&b.0));
+            let n = rows.len();
+            let q = |x: f64| rows[((n - 1) as f64 * x) as usize].0;
+            println!("{} methods standing: years of output their plant is worth, 10th {:.4} median {:.4} 90th {:.4} most {:.4}", n, q(0.1), q(0.5), q(0.9), q(1.0));
+            for b in [0.01, 0.03, 0.1, 0.3, 1.0] {
+                println!("  under {b} of a year: {} methods, {} works", rows.iter().filter(|r| r.0 < b).count(), rows.iter().filter(|r| r.0 < b).map(|r| r.2).sum::<usize>());
+            }
+            for r in &rows {
+                println!("  {:.4} years: {} ({} works, {:.0} hands, mean size {:.1} of the trade's own)", r.0, C.method_name[r.1], r.2, r.3, r.4);
+            }
+        }
+        Some("churn") => {
+            // a year from a save, by the works: how many stood, were founded and closed, how
+            // many of those standing a year grew, kept their size or shrank, and the hands
+            // at full run (capacity times the hands a unit) each of those groups held
+            let path = args.get(1).expect("a save");
+            let years: usize = arg("--years").map_or(1, |s| s.parse().expect("a count of years"));
+            let (_, mut g, _): (_, Game, Packed) = save::open_file(std::path::Path::new(path)).expect("the save");
+            for _ in 0..years {
+                let hands_of = |g: &Game, f: usize| {
+                    let (st, C) = (&g.sim.st, &g.sim.content);
+                    st.f_K[f] * C.m_labor[st.method(f)]
+                };
+                let before: Vec<(bool, f64)> = (0..g.sim.st.f_alive.len()).map(|f| (g.sim.st.f_alive[f], if g.sim.st.f_alive[f] { hands_of(&g, f) } else { 0.0 })).collect();
+                loop {
+                    if g.month().expect("a month") {
+                        break;
+                    }
+                }
+                let st = &g.sim.st;
+                let n = st.f_alive.len();
+                let (mut grew, mut same, mut shrank, mut closed, mut new) = ((0usize, 0.0f64, 0.0f64), (0usize, 0.0f64, 0.0f64), (0usize, 0.0f64, 0.0f64), (0usize, 0.0f64), (0usize, 0.0f64));
+                for f in 0..n {
+                    let was = before.get(f).copied().unwrap_or((false, 0.0));
+                    let now = if st.f_alive[f] { hands_of(&g, f) } else { 0.0 };
+                    match (was.0, st.f_alive[f]) {
+                        (true, true) if now > was.1 * 1.001 => grew = (grew.0 + 1, grew.1 + was.1, grew.2 + now),
+                        (true, true) if now < was.1 * 0.999 => shrank = (shrank.0 + 1, shrank.1 + was.1, shrank.2 + now),
+                        (true, true) => same = (same.0 + 1, same.1 + was.1, same.2 + now),
+                        (true, false) => closed = (closed.0 + 1, closed.1 + was.1),
+                        (false, true) => new = (new.0 + 1, new.1 + now),
+                        _ => {}
+                    }
+                }
+                println!(
+                    "{}: grew {} works ({:.0} to {:.0} hands at full run), kept {} ({:.0}), shrank {} ({:.0} to {:.0}), closed {} ({:.0}), founded {} ({:.0}); {} stand",
+                    g.sim.year, grew.0, grew.1, grew.2, same.0, same.1, shrank.0, shrank.1, shrank.2, closed.0, closed.1, new.0, new.1, works(&g)
+                );
+                g.turn();
             }
         }
         Some("play") => {
