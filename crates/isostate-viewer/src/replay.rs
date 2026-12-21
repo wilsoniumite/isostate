@@ -1892,6 +1892,16 @@ pub fn yearly(r: &Replay, name: &str) -> Vec<f32> {
         .collect()
 }
 
+/// A count that stands at a moment (the people, the works, the railway's length) in year `k` as it
+/// stood after the newest month of it played: what the region's card says of the year on the clock,
+/// where `yearly`'s mean of its months is a figure of no one month (21 December 2026: the People
+/// panel said 898,375 for 1750 and the region's card 916,605).
+pub fn year_newest(r: &Replay, name: &str, k: usize) -> Option<f32> {
+    let i = r.series_names.iter().position(|s| s == name)?;
+    let row = &r.series[i * r.series_len..(i + 1) * r.series_len];
+    row.get((k * 12).min(row.len())..((k + 1) * 12).min(row.len()))?.iter().rev().find(|v| v.is_finite()).copied()
+}
+
 /// `n` months of a named series from month `first` of the run (0 is the first
 /// January), for a chart: NaN where there is no figure (a month a game has not
 /// reached), and empty if the run has no such series.

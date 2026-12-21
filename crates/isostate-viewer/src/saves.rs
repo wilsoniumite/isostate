@@ -807,6 +807,40 @@ pub fn copy_save(folder: &Path, s: &Listed) -> Result<PathBuf, String> {
     Ok(to)
 }
 
+/// Keep a save ready to be written in the folder of copies (`COPIES`) under `name`, where the Load
+/// page lists it by that name: the game as it stood before a take back over more than a year
+/// (take_back.rs). A name taken already gets " (2)" and on. Written whole under another name and
+/// renamed into place, as a save is. Says the name it went under.
+pub fn keep_copy(folder: &Path, name: &str, kept: &Kept) -> Result<String, String> {
+    let dir = folder.join(COPIES);
+    std::fs::create_dir_all(&dir).map_err(|e| format!("{}: {}", dir.display(), plainly(&e)))?;
+    // (a name a file may have on every system: letters, digits, spaces and a few marks)
+    let plain: String = name.chars().map(|c| if c.is_alphanumeric() || " -_(),".contains(c) { c } else { '-' }).collect();
+    let plain = plain.trim().to_string();
+    let mut named = plain.clone();
+    for n in 2.. {
+        if !dir.join(format!("{named}.{EXT}")).exists() {
+            break;
+        }
+        named = format!("{plain} ({n})");
+    }
+    let to = dir.join(format!("{named}.{EXT}"));
+    let by = beside(&to, "copying");
+    let written = (|| {
+        use std::io::Write;
+        let mut f = std::fs::File::create(&by)?;
+        f.write_all(&kept.bytes)?;
+        f.sync_all()?;
+        drop(f);
+        std::fs::rename(&by, &to)
+    })();
+    if let Err(e) = written {
+        let _ = std::fs::remove_file(&by);
+        return Err(format!("{}: {}", to.display(), plainly(&e)));
+    }
+    Ok(named)
+}
+
 /// Delete a saved game from the Load page: a copy, or a planet's session
 /// with the autosaves kept beside it (the games set aside before it stay,
 /// for `--load`). It cannot be had back.

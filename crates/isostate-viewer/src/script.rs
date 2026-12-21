@@ -1776,7 +1776,7 @@ fn step(world: &mut World, sc: &mut Script) {
             Step::Back => {
                 // the tray's chip, as a player presses it (take_back.rs: it stops the clock and sends the
                 // order once no month is on its way); with nothing to take back the tray has no chip
-                let has = world.get_resource::<Live>().is_some_and(|l| crate::take_back::tray_line(&l.standing).is_some());
+                let has = world.get_resource::<Live>().is_some_and(|l| crate::take_back::last_edit(&l.standing).is_some());
                 if !has {
                     println!("script: no take back: the tray has no {} chip, since there is nothing to take back (no edit since the window opened, or the last was taken back already)", crate::take_back::TRAY_CHIP);
                 } else {

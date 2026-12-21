@@ -23,6 +23,7 @@ The help card in the game (H, Backlog) reads three parts of this page, so their 
 | Ores and metals: every metal from every ore history won it from | World | `ores-and-metals` | built, waiting to land: the export writes other ways of a good (`[[way]]` in choices.toml); lead, zinc and gold from the massive sulphide on every planet, tin and platinum from placers, aluminium by sodium and on made cryolite, sulphur from natural gas ([goods-choices.md](designs/goods-choices.md), "The other ways") |
 | Prices that ration | Economy | `prices-ration` | parked: waits for the land's season and the reckoning ([market.md](designs/market.md), "What it needs first") |
 | The wage card ([tasks.md](rules/tasks.md), "What holds the wage") | Player | `the-wage` | built, waiting to land: a card for the region (first in People) and for a town (a click on its Wage row): the wage, each class's mark above it, who does the work, where spending comes to rest, and the work inside machines |
+| Take back says what it costs, and three things a playtester tripped on | Player | `ui-truth-3` | items 1 and 2 built: a take back past a year asks first and keeps the game as a save in the copies; a saved game's edits shown as standing; an edit's toast names old and new. Items 3 (two counts of the people) and 4 (the dividend seen working) in hand |
 
 ## The order of work
 

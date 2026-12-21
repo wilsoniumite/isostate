@@ -27,6 +27,7 @@ What changed for a player in each marked version, the newest first. The game sho
 **Metals come from more than one ore.** Lead, zinc and gold can be won from massive sulphide ore, which every planet has. Tin and platinum can be washed from placers, and aluminium made with sodium. A region without one ore may now have another. The lead miners of planet 7 have stopped waiting for a rock that was never coming.
 
 **Choose how full the old country is.** A half-settled game now lets you pick its old country on the new game's card. Thin has 9 people a km², Full has England's 45 of 1751. A fuller country plays slower after 1900. Crowding, it turns out, is a choice.
+**Take back says what it costs.** Taking back an edit more than a year old now asks first. It says where the game returns to and how many years are played again. The game as it stood is kept as a save on the Load page, named for its month. A saved game's own edits are shown as standing. An edit's toast names the old answer and the new: none to 25%. Twenty-five years no longer vanish to one stray Ctrl+Z.
 
 ## 0.8.0
 

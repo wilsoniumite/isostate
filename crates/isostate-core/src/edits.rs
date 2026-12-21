@@ -685,9 +685,21 @@ fn rule(sim: &mut Sim, name: &str, value: &serde_json::Value) -> Result<(String,
     // the value before, as the rules write it (a rule that stands at its
     // default is not written out, so its numbers are not there to read), and
     // the value as it was given
-    let at = |doc: &serde_json::Value| name.split('.').try_fold(doc, |at, part| at.get(part)).map(|v| crate::rulebook::display_value(name, v));
-    let old = serde_json::to_value(&sim.params).ok().as_ref().and_then(at).unwrap_or_else(|| "its default".to_string());
-    let new = crate::rulebook::display_value(name, value);
+    // (a law's answer by the word the Laws tab names it with, "none" and "25%"; a word in
+    // small letters, since it stands inside a line)
+    let word = |v: &serde_json::Value| {
+        let w = crate::rulebook::FIGURES.iter().find(|f| f.0 == name).and_then(|f| f.1.iter().find(|o| v.as_f64() == Some(o.1))).map_or_else(|| crate::rulebook::display_value(name, v), |o| if o.0 == "The book" { "Automatic".to_string() } else { o.0.to_string() });
+        if w.chars().all(|c| c.is_alphabetic() || c == ' ') { w.to_lowercase() } else { w }
+    };
+    let at = |doc: &serde_json::Value| name.split('.').try_fold(doc, |at, part| at.get(part)).map(word);
+    // (one standing at its default is read from the rules as the Rules tab reads them)
+    let old = serde_json::to_value(&sim.params)
+        .ok()
+        .as_ref()
+        .and_then(at)
+        .or_else(|| crate::rulebook::player_rules(&sim.params).into_iter().find(|e| e.name == name).map(|e| word(&e.value)))
+        .unwrap_or_else(|| "its default".to_string());
+    let new = word(value);
     let label = crate::rulebook::label(name);
     sim.params = P;
     let title = format!("By hand: {label}, {old} to {new}");
