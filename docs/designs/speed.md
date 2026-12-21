@@ -4,6 +4,22 @@ Written on 21 December 2026 by Claude (piece `year-fast`). This page answers two
 
 Stella, 21 December 2026: "The biggest challenge right now is stabilizing the market and making it good, and also making the game run smooth." The bar is the manager's reading, not her words: the slowest year of a whole game under six seconds on her machine, and three as the aim.
 
+## In short
+
+**The late years are slow because of the number of works, each at main's cost.** This was timed with carting paid in hands (branch `freight-in-hands` at 7527e702, which cures the full countries' famine), half start, one core thread, in processor seconds:
+
+| planet | 1946-50 | 1996-2000 | slowest year | works then | towns then |
+|---|---|---|---|---|---|
+| 7 | 5.9 | 10.5 | 12.8 (2033) | 21,000 | 66 |
+| 1 | 8.5 | 13.4 | 17.4 (2004) | 37,900 | 64 |
+| 8 | 11.0 | 13.8 | 21.5 (2032) | 46,700 | 74 |
+
+The 310 s a year once seen on planet 8 near 1884 was the crowded machine's clock: that year now takes about 6 processor seconds.
+
+A works costs the year about 0.2 ms, on main and with carting in hands, at 10,000 works and at 47,000. The market's month is about 60% of a late year, and entry another 10 to 12%. The cures are therefore fewer works for the same make, and the month worked on several threads. Both belong to the market's rework (`supply-turn`); both are designed below.
+
+**The save was the largest single cost** (16.9 to 34 processor seconds a year). Packing now costs a ninth of what it did (`state_file::LEVEL`, below).
+
 ## The measure
 
 The turn's timer (`turn_times.rs`, `ISOSTATE_TURN_TIMES`) now keeps two figures for every step:
@@ -127,6 +143,19 @@ By the clock:
 
 It held 28,284 works, 4,410 of them with no hands.
 
+### Routes: what is done again, and what moved
+
+Each year the cost graph is built afresh, and every town's costs to every square are searched on it (`land::update_transport`). A search repeated on an unchanged graph would be a cut that changes nothing, so `examples/graph_moves.rs` played planet 7 on from its saves and compared each year with the year before:
+
+- 1851 to 1854: 1,300 to 1,600 of 161,280 edges moved (about 1%), and the railway's edges moved every year. That changed 16 to 18% of the 1.9 million costs from a town to a square.
+- 1951 to 1953: 240 to 330 edges moved (0.2%), the canals' boats once, and 22 to 24% of the costs.
+
+So nothing comes round the same: the year's searches are not repeated work, and no year can keep the last.
+
+What remains is incremental work. A search from last year's costs over the edges that moved touches about a fifth of the squares, not all of them. `ways::improve_into` already does that where edges only grow cheaper, but a road that wears or a charge that rises makes an edge dearer, and that needs the squares behind it searched again. There is a second difficulty. A cost found by another path of the same length can differ in its last digit (a sum taken in another order), so an incremental search must be shown to give the same bits as a fresh one before it can be called a cut. It is a design for after the rework, not a cut for today.
+
+The searches of the harbour trusts and of the promoters are repeats of a kind: each searches each town's costs on its own graph (the year's with the railway flattened, the promoters' with their own line and rivals laid), so they cannot share the year's paths. They now run on the core's threads.
+
 ### The closed records
 
 By 2050, 85% of the works' records are of closed works: 98,600 records, 15,000 of them alive.
@@ -189,6 +218,26 @@ The game played is the same in both (the same people, works and records each yea
 - the layout stays 27.
 
 Deflate unpacks every level alike, so a save made before opens after, and a save made after opens in the build before. Blocks copied from the last save keep whatever level they were packed at.
+
+**What the books keep** (`accounts::Hist`, planet 7 in 2000, 251 years kept). Every year adds a full table, at four bytes a number:
+
+| table | MB | nought |
+|---|---|---|
+| by town and good, 21 columns | 504 | 82% |
+| by town and method | 307 | 92% |
+| trade between towns (3.6 million flows) | 71 | none: kept as a list of what moved |
+| what each works' method used (1.9 million rows) | 37 | none: a list |
+| by town and sector | 28 | |
+| by town, and needs | 4.5 | |
+| by works | 1.1 | the last year's only |
+
+The two tables by town are laid out for every town's place (`T_max`) and every good or method, whether the town stood or made it. Most of their bytes are noughts. Trade and uses are already kept as lists of what moved.
+
+**Who reads the old years.** The rules do not: the gauges and the reckoning read only the year just closed (`Books::year(n - 1)`). The old years are read by the screens (a good's card and charts, the towns' cards in `inspect.rs`, the laws' tab) and by the report.
+
+**What a thinner keeping would cost.** Keep the two tables as the trade is kept: per year, the rows that are not all nought, each with its town and good. In 2000 they would shrink from 811 MB to about 100 MB, and the save from 1.87 GB unpacked to about 1.1. The screens would read a year through `Books::year` as now, from rows found by a search in place of an index. Those reads happen once per chart drawn, not once per month. The layout would move (a new number, and the reader keeping the old form) and the screens' readers would need one pass. It is worth it once a save's size or the keeper's copies are the next thing to cut. Filed in the backlog.
+
+The works' closed records are the same question on a smaller scale (see "The closed records"): 4% of a save, read by the chronicle, the cards, Take back and the owners. They are not worth moving before the books are.
 
 **Not cut, and worth a piece.** The books are half a save, and most of them are past years that never change again. The blocks are cut where the bytes say (a rolling hash), so an unchanged stretch should be copied from the last save. Yet a save of 1850 played on a year and saved again cost 10 to 14 s of 14, so little was copied. Two readings fit, and neither was checked: the year's tables are interleaved with the past years' (each row grows by a year), or a count early in the stream moves every block after it. If the books' past years were written so that they stood still from save to save, a yearly save would pack only the year's new bytes.
 
