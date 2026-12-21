@@ -39,7 +39,11 @@ reads either, and neither draws a random number.
 5. From the chain: the share of spending paid out as wages, rent and the
    rest, each town's spending through its own chain; the households' basket
    alone; the floor (below); labour inside machinery and inside new plant;
-   each town's two gauges (`TownGauge`).
+   each town's gauges (`TownGauge`): pay over income, and the shares of what
+   was bought in the town that come to rest as wages, rent (house rent among
+   it) and the rest, which add to one. The last two are the wage card's and
+   are not kept in a save (`state_file`): a game opened from a save has them
+   for the years played since.
 6. **What a wage buys.** The people-weighted mean wage over the first year's,
    over chained Fisher indexes of what households bought, a link a year on
    the goods bought in both years: made goods, the land's goods (a good some
