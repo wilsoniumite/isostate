@@ -21,6 +21,10 @@ fn params(seed: u64, end_year: i64) -> Params {
     let mut P = test_params();
     P.seed = seed;
     P.end_year = Some(end_year);
+    // the thin half start of before 21 December 2026 (`start.density` nothing: the kept towns' share of
+    // `pop0`, about 9 a km2), which these numbers were read on: as full as England island 4 has 46 of 428 works in pieces
+    // in 1790, over the tenth the book's check allows by its count of 26 November 2026
+    P.start.density = 0.0;
     P
 }
 

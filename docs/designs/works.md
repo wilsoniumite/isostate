@@ -226,6 +226,8 @@ The rest of this heading is Claude's. The map drew a building for every record t
 
 Claude's (least-sizes). **Built:** every row's least works (`K0`) is now a source's or a rule from one ([goods-choices.md](goods-choices.md), "The least works in hands"); the measures are in the devlog of that day. **Proposed, not built:** the form of the gain from size, which lies in `econ::unit_factors` (`econ.rs`, another builder's while the market is reworked).
 
+**What a unit of a trade's own size is.** K, and K0 with it, is loads of the trade's good a month of capacity; matter's bill is goods for each such unit. A card's labour is written so that a works at K0, at the skill it is found with (A0), spends matter's own hours a load (`compile::labour_at_usual_size`: hours over a month's hours, times A0 over 1.8; `unit_factors` gives 1.8 at K0). So the hands of a works at its own size are K0 times matter's hand-months a load. Until 21 December 2026 K0 was a value (450 hours' worth of output a month) with no tie to the hands: a trade whose load takes little work (bricks, 0.0007 hand-months a load) had a least works of a tenth of a hand, one whose load takes much (medium machining, 247) of 890 hands. Since then K0 is set from the hands (or a source's plant), so the factor of `unit_factors` reads against a works somebody worked.
+
 **What it is today.** A works of capacity K pays `1 + 0.8 r` times its book labour, `1 + 0.2 r` its heat and `1 + 0.1 r` its inputs, r = sqrt(K0/K) capped at 10. At K0 that is 1.8 times; at four times K0, 1.4; with no end, 1. Picked by hand.
 
 **What the sources say.**

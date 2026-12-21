@@ -16,7 +16,8 @@
 //!
 //!     cargo run -p isostate-core --release --example living -- --seed 1 --start settled --end-year 1850 [--people N]
 //!
-//! `--people` sets the people of 1750 past the island setting's range (a trial of
+//! `--density D` sets the half start's old country at D people a km2 of its open
+//! land (`start.density`; England's of 1751 as the game comes). `--people` sets the people of 1750 past the island setting's range (a trial of
 //! the start's density, not a setting a player has). `--set name=value`, as
 //! often as wanted, changes a rule's number for a trial (`params::set_field`).
 #![allow(non_snake_case)]
@@ -40,7 +41,26 @@ fn main() {
     let start = arg("--start").unwrap_or_else(|| "settled".into());
     let end: i64 = arg("--end-year").map_or(1900, |s| s.parse().expect("a year"));
     let every: i64 = arg("--every").map_or(10, |s| s.parse().expect("years"));
+    // every year printed to `--first` (the first ten years' reading)
+    let first: i64 = arg("--first").map_or(1760, |s| s.parse().expect("a year"));
+    // `--lands FROM`: from that year on, a line a year of the squares each sector holds, the town ground and the grain made
+    let lands_from: i64 = arg("--lands").map_or(i64::MAX, |s| s.parse().expect("a year"));
     let mut P = report::params(seed, &start, Some(end)).expect("the planet");
+    // `--density D`: the half start's old country at D people a km2 of its open land (`start.density`)
+    if let Some(d) = arg("--density") {
+        P.start.density = d.parse().expect("people a km2");
+    }
+    // the half start's old country: its open land, as `landfall::halve` cuts it
+    let old_mask = if P.start.half && !P.start.landfall {
+        let mut world = isostate_core::landcells::generate_land(P.seed, P.W, P.H, P.n_towns, &P.land);
+        let (old, share) = isostate_core::landfall::halve(&mut world);
+        let n = isostate_core::landfall::half_people(&P, &old, share);
+        println!("old country: {} open squares of 4 km2, {n:.0} people at {:.1} a km2", old.iter().filter(|&&o| o).count(), P.start.density);
+        old
+    } else {
+        Vec::new()
+    };
+    let old_cells = if old_mask.is_empty() { f64::NAN } else { old_mask.iter().filter(|&&o| o).count() as f64 };
     if let Some(n) = arg("--people") {
         let n: f64 = n.parse().expect("people");
         if P.start.landfall {
@@ -65,8 +85,8 @@ fn main() {
     let land_cells = sim.st.world.land.iter().filter(|&&l| l).count() as f64;
     println!("planet {seed}, {start}, {} people in 1750 on {land_cells} land squares of 4 km2", P.pop0);
     println!(
-        "{:>5} {:>9} {:>6} {:>7} {:>6} {:>7} {:>6} {:>6} {:>6} {:>7} {:>7} {:>7} {:>5} {:>5} {:>6} {:>6} {:>5} {:>6} {:>6} {:>5} {:>5} {:>5} {:>5} {:>5} {:>5} {:>5} {:>5} {:>5} {:>5} {:>5}",
-        "year", "people", "a km2", "living", "allen", "wage/gr", "wk/hd", "farm%", "land%", "make/hd", "L/sq", "farmsq", "bu/ac", "ac/hd", "food%", "rwage", "hungr", "wage", "school", "kids", "bth/k", "dth/k", "life", "spd/w", "inc/w", "div/w", "mer/w", "new/w", "goods", "secs"
+        "{:>5} {:>9} {:>6} {:>7} {:>6} {:>7} {:>6} {:>6} {:>6} {:>7} {:>7} {:>7} {:>5} {:>5} {:>6} {:>6} {:>5} {:>6} {:>6} {:>5} {:>5} {:>5} {:>5} {:>5} {:>5} {:>5} {:>5} {:>5} {:>5} {:>5} {:>5} {:>7} {:>7} {:>5} {:>6} {:>7} {:>6}",
+        "year", "people", "a km2", "living", "allen", "wage/gr", "wk/hd", "farm%", "land%", "make/hd", "L/sq", "farmsq", "bu/ac", "ac/hd", "food%", "rwage", "hungr", "wage", "school", "kids", "bth/k", "dth/k", "life", "spd/w", "inc/w", "div/w", "mer/w", "new/w", "goods", "secs", "towns", "largst", "old/km2", "new%", "linked", "works", "toll/k"
     );
     let mut slowest = (0.0f64, 0i64);
     let mut hungry_total = 0usize;
@@ -118,6 +138,18 @@ fn main() {
         }
         hungry_total += hungry;
         let year = sim.year;
+        if year >= lands_from {
+            let st = &sim.st;
+            let rows: Vec<String> = (0..C.NS.min(st.lam.rows)).map(|s| (C.sector_name[s].clone(), (0..st.N).map(|c| st.lam[(s, c)]).sum::<f64>())).filter(|(_, v)| *v > 0.5).map(|(n, v)| format!("{n} {v:.0}")).collect();
+            let urban = st.urban.iter().filter(|&&u| u).count();
+            println!("lands {year}: {} | town squares {urban} | grain made {:.0} | pop {:.0}", rows.join(", "), (0..st.T_max).map(|t| st.town_prod_year[(t, grain)]).sum::<f64>(), st.pop.iter().sum::<f64>());
+        }
+        // the dearth's toll, as `ages::year` takes it: deaths a head in a complete dearth times the
+        // worst month's depth, over the towns' people (read before the year's end clears it)
+        let toll: f64 = (0..sim.st.pop.len())
+            .filter(|&t| sim.st.town_active.get(t).copied().unwrap_or(false))
+            .map(|t| sim.params.people.dearth * isostate_core::peopling::town_dearth(&sim.st, &sim.params, t) * sim.st.pop[t])
+            .sum();
         sim::end_year(&mut sim);
         // (by the clock: the core works part of a year on threads of its own, `threads`)
         let secs = t0.elapsed().as_secs_f64();
@@ -144,7 +176,14 @@ fn main() {
             }
         }
         let made = is_made.iter().filter(|&&m| m).count();
-        if (year - 1750) % every == 0 || year == end {
+        // the towns, the largest, the old country's people and the new land's share of them
+        let active: Vec<usize> = (0..st.pop.len().min(st.town_active.len())).filter(|&t| st.town_active[t] && st.pop[t] > 0.0).collect();
+        let largest = active.iter().map(|&t| st.pop[t]).fold(0.0, f64::max);
+        let all_pop: f64 = active.iter().map(|&t| st.pop[t]).sum();
+        let old_pop: f64 = if old_mask.is_empty() { all_pop } else { active.iter().filter(|&&t| old_mask.get(st.town_node[t]).copied().unwrap_or(false)).map(|&t| st.pop[t]).sum() };
+        let works: f64 = (0..st.F_count).filter(|&f| st.f_alive[f]).map(|f| st.shops(f)).sum();
+        let linked = mean(isostate_core::observer::wage_series(&sim.params, &st.series));
+        if (year - 1750) % every == 0 || year == end || year <= first {
             // the baskets in rations of grain a head a month, and Allen's welfare ratio: a hand's
             // pay for a year over three baskets and 5% for rent, a family's (FAMILY)
             let gr = |v: f64| sums.rations(v);
@@ -186,7 +225,7 @@ fn main() {
             line.push_str(&WATCH.iter().filter(|n| C.good_index.get(**n).is_some_and(|&g| is_made[g])).copied().collect::<Vec<_>>().join(" "));
             lines.push(line);
             println!(
-                "{:>5} {:>9.0} {:>6.1} {:>7.2} {:>6.2} {:>7.2} {:>6.3} {:>6.1} {:>6.1} {:>7.1} {:>7.1} {:>7.0} {:>5.1} {:>5.1} {:>6.1} {:>6.2} {:>5} {:>6.2} {:>6.1} {:>5.2} {:>5.1} {:>5.1} {:>5.1} {:>5.2} {:>5.2} {:>5.2} {:>5.2} {:>5.2} {:>5} {:>5.2}",
+                "{:>5} {:>9.0} {:>6.1} {:>7.2} {:>6.2} {:>7.2} {:>6.3} {:>6.1} {:>6.1} {:>7.1} {:>7.1} {:>7.0} {:>5.1} {:>5.1} {:>6.1} {:>6.2} {:>5} {:>6.2} {:>6.1} {:>5.2} {:>5.1} {:>5.1} {:>5.1} {:>5.2} {:>5.2} {:>5.2} {:>5.2} {:>5.2} {:>5} {:>5.2} {:>5} {:>7.0} {:>7.1} {:>5.1} {:>6.2} {:>7.0} {:>6.2}",
                 year,
                 pop,
                 pop / (4.0 * land_cells),
@@ -217,6 +256,13 @@ fn main() {
                 part(|y| y.issue + y.fund_div),
                 made,
                 secs,
+                active.len(),
+                largest,
+                old_pop / (4.0 * old_cells),
+                100.0 * (1.0 - old_pop / all_pop.max(1e-9)),
+                linked,
+                works,
+                1000.0 * toll / all_pop.max(1e-9),
             );
         }
     }
