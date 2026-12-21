@@ -51,8 +51,16 @@ fn chip_word(word: &str) -> &str {
 }
 
 /// The sentence that says what moves, by the law and by what the sheet moves.
-fn how(name: &str, s: &Sheet) -> &'static str {
+fn how(name: &str, s: &Sheet) -> String {
     let on_rent = s.lines.iter().any(|l| l.what == "Rate on rent");
+    // a programme that grows to its law: the sheet reads its full reach
+    if let Some(n) = s.reach {
+        return if on_rent {
+            format!("The rate on rent falls on the owners first; schools grow to this over {n} years.")
+        } else {
+            format!("Workers pay it through the rate on pay; schools grow to this over {n} years.")
+        };
+    }
     match name {
         "rent_by_head" => "Rent paid by head goes from the owners to every worker through the common fund.",
         // rent paid by head bears its part of a rate on rent: the workers pay it out of
@@ -63,6 +71,7 @@ fn how(name: &str, s: &Sheet) -> &'static str {
         _ if on_rent => "The rate on rent falls on the owners first, and pay bears what rent cannot.",
         _ => "Workers pay it through the rate on pay and get it back; owners pay nothing.",
     }
+    .to_string()
 }
 
 /// A figure beside a law, as a label: `Coverage 4.2%`.
@@ -160,7 +169,7 @@ pub fn sheet_tip(law: &str, word: &str, sheet: Option<&Sheet>, weigh: Option<(&W
         says.push_str(idle);
     } else if !s.lines.is_empty() || s.given_up != 0.0 {
         says.push(' ');
-        says.push_str(how(law, s));
+        says.push_str(&how(law, s));
         if s.given_up.abs() >= 0.005 {
             says.push(' ');
             says.push_str(given_up(s.given_up_what, s.given_up > 0.0));
@@ -359,13 +368,15 @@ mod tests {
             people: [990.0, 10.0],
             income: [99000.0, 5000.0],
             idle: None,
+            reach: None,
         }
     }
 
     #[test]
     fn an_answers_tooltip_keeps_the_rules_of_words() {
-        let body = sheet_tip("state.school_years", "9 years", Some(&sheet()), None);
+        let body = sheet_tip("state.school_years", "9 years", Some(&Sheet { reach: Some(7), ..sheet() }), None);
         let said = body.words();
+        assert!(said.contains("grow to this over 7 years"), "{said}");
         assert!(said.contains("Workers · against") && said.contains("Owners · neither"), "{said}");
         assert!(said.contains("Workers · children's wages: −£300.00/yr"), "{said}");
         let sentences: String = body.says.iter().map(|p| p.text()).collect();
