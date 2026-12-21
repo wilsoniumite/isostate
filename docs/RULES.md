@@ -1,6 +1,6 @@
 # The rules of a new game
 
-*17 December 2026, read from the code after the day's deletions. A new game is `params::default_params()` (crates/isostate-core/src/params.rs), the Matter content (`tree::content`, data/matter/*.toml, laid on stage 0 of data/content.toml) and, on the landing start, `landfall::landfall` (landfall.rs:84-90), which turns on `frontier` and `immigration` and sets `longrun.freight_from` to 1750. Paths are under crates/isostate-core/src/ unless they start with data/. Nothing was built or run to write this page.*
+*17 December 2026, read from the code after the day's deletions. A new game is `params::default_params()` (crates/isostate-core/src/params.rs), the Matter content (`tree::content`, data/matter/*.toml, laid on stage 0 of data/content.toml) and, on the landing start, `landfall::landfall` (landfall.rs:84-90), which turns on `frontier` and `immigration` (it also set `longrun.freight_from` to 1750 until 21 December 2026, when carting became hands at the wage). Paths are under crates/isostate-core/src/ unless they start with data/. Nothing was built or run to write this page.*
 
 ## At a glance
 
@@ -39,7 +39,7 @@ Grades: **true** = a cause that holds for any good, town or person, numbers from
 | Goods that spoil not stocked, prices.rs:180 | services and town gas cannot be kept | true | cut at `SPOILS` 0.1 a month |
 | Ceiling and floor, longrun.rs | none: a numeric guard | made up | `price_ceiling` 40×, `price_floor` 0.05× the base; the ceiling rides on the higher of the cost of living and the wage scale, the floor on the cost of living, over `anchor_years` 5 (longrun.rs:122-140) |
 | Wage search, econ.rs, longrun.rs:39-40 | the labour market clears | half | within half to twice last month's; `WAGE_LO` 0.02, `WAGE_HI` 500 × the higher of the anchor and the wage scale (longrun.rs:144) |
-| Freight on the cost of living, longrun.rs:71 | carriage costs hands | made up | `freight` 0.015 fixed until 1900 (settled), from 1750 (landing, landfall.rs:61); `handling` 3% of the price a shipment |
+| Carting in hands, carriage.rs | carriage costs hands | half | `carriage.hands` 0.0033 hands a month a unit of weight (18.1 kg) over a cell (2 km), picked by hand (the old coin over 1750's wage); the sources give 0.00096, a day's wage a ton-mile (Bogart and others, multi-modal model, Table 1, after Gerhold 2005; Clark, farm wages 1670-1850, p. 13), not yet landed; paid at the town's wage; no coin and no year (until 21 December 2026, `freight` 0.015 coins fixed until 1900); `handling` 3% of the price a shipment |
 | Cost graph, transport.rs:14-79 | carriage costs by ground, road, water, rail | half | `TERRAIN_COST` [0, 1, 1.7, 3.2], `ROAD_MULT` [1, 0.7, 0.45, 0.3], `RAIL_COST` 0.07, `RIVER_COST` 0.3, `SEA_COST` 0.22, `PORT_COST` 0.6, `BEACH_COST` 4, `SLOPE_K` 8; the pence (7.5, 2, 0.168, 22.9, 13.9, 24.1) are sourced |
 | Merchants' trade, agents.rs, econ.rs:1709 | arbitrage over freight | half | ship `trade_k` 0.6 × (value/cost − 1) of stock; all routes out of a town ≤ `trade_cap` 30% of its stock a month; `merchant_spread` 6% |
 | Buyer's room, agents.rs:150-151 | a buyer orders what it can sell | half | a month's sales + the reserve − stock |
@@ -150,7 +150,6 @@ Rulers in the core's examples watch from outside and change nothing; one has a p
 All still in the code; each is off in `default_params` unless a start turns it on.
 
 - `joint.enabled` (joint.rs:67, off): several goods from one run. Waits for the rules for goods made together, which the road does not name.
-- `carriage.in_hands` (carriage.rs:78, off): freight paid as hands at the wage. Waits for carriage in hands to be woken, which the road does not name.
 - `machines.rungs` (machines.rs:98, off): the land machines' ceiling from their rungs in place of the 1901 ramp. Waits for the land's ramp to go, under "No dates left in the rules".
 - `lorry.from_motor` (lorry.rs:65, off): roads kept, and trunk roads begun, from the motor vehicle's discovery in place of 1901 and 1909. Waits for "No dates left in the rules".
 - `works.plant_parts` and `works.whole_plant` (works.rs:122-123, off): a works needs every part of its plant bill, and is built at its real least size. Wait for "W3 and W4: plant at its real size, savings and one rate of interest".
