@@ -18,6 +18,8 @@ What changed for a player in each marked version, the newest first. The game sho
 
 **Saves from 0.8 stay in 0.8.** A save now holds the treasury's rate on rent and the parish's relief. A game saved by 0.8.0 no longer opens here; finish it in 0.8.0.
 
+**A good's map reads at a glance.** Who makes it is a disc at each town, as large as its output. Where it goes is a line from seller to buyer along its road, narrowing toward the buyer. Search a good and these come on with its price beneath, each with a key. The brown that once covered a whole market area has been given notice.
+
 **Prices come from what making costs.** A made good costs what the last maker it needs spends. Factories run as far as buyers need them, and new ones are built to fit. The merchants' guesswork retires on a modest pension.
 
 **Women, children and the old work at home.** Spinning, sewing and salting fill the hours the market does not buy. Their goods cost those hours at what home work earns. A town short of salt salts no meat, however cheap salt is said to be.

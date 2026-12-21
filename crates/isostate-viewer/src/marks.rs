@@ -45,6 +45,9 @@ pub fn plugin(app: &mut App) {
 /// The Migration's rings: a town that gained people, and one that lost them.
 pub const GAINED: Color = Color::srgba(0.12, 0.52, 0.45, 0.9);
 pub const LOST: Color = Color::srgba(0.72, 0.30, 0.12, 0.9);
+/// The rings of a good's use: the trade lines' umber (`arcs::INK`), darker, and their width.
+pub const USE_INK: Color = Color::srgba(0.22, 0.14, 0.09, 0.9);
+pub const USE_RING: f32 = 2.0;
 /// The paper of the marks.
 const PAPER: Color = Color::srgba(0.99, 0.97, 0.92, 0.88);
 /// The contours' ink, as the ground's shader draws their lines (terrain.wesl).
@@ -92,6 +95,32 @@ fn make(mut commands: Commands, ov: Res<MapOverlay>, data: Res<Data>, font: Res<
         commands.spawn((
             Node { position_type: PositionType::Absolute, width: Val::Px(d), height: Val::Px(d), border: UiRect::all(Val::Px(width)), border_radius: BorderRadius::all(Val::Px(radius)), ..default() },
             BorderColor::all(if gained { GAINED } else { LOST }),
+            Visibility::Hidden,
+            GlobalZIndex(-2),
+            At { p: ground(x, z), half: Vec2::splat(radius) },
+        ));
+    }
+    // a good's discs at its works and pits, where the camera is near (`MapOverlay::near`)
+    for &(c, radius) in &ov.marks.spots {
+        let Some(&(x, z)) = data.cen.get(c) else { continue };
+        let d = 2.0 * radius;
+        commands.spawn((
+            Node { position_type: PositionType::Absolute, width: Val::Px(d), height: Val::Px(d), border: UiRect::all(Val::Px(1.5)), border_radius: BorderRadius::all(Val::Px(radius)), ..default() },
+            BackgroundColor(Color::srgba(1.0, 1.0, 1.0, 0.78)),
+            BorderColor::all(INK.with_alpha(0.85)),
+            Visibility::Hidden,
+            GlobalZIndex(-2),
+            At { p: ground(x, z), half: Vec2::splat(radius) },
+        ));
+    }
+    // Where it goes's rings: at each town that used the good, as large in area as its use, in the
+    // trade lines' ink
+    for &(t, radius) in &ov.marks.uses {
+        let Some(&(x, z)) = r.header.towns.get(t).and_then(|tw| data.cen.get(tw.node)) else { continue };
+        let d = 2.0 * radius;
+        commands.spawn((
+            Node { position_type: PositionType::Absolute, width: Val::Px(d), height: Val::Px(d), border: UiRect::all(Val::Px(USE_RING)), border_radius: BorderRadius::all(Val::Px(radius)), ..default() },
+            BorderColor::all(USE_INK),
             Visibility::Hidden,
             GlobalZIndex(-2),
             At { p: ground(x, z), half: Vec2::splat(radius) },
