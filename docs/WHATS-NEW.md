@@ -12,6 +12,8 @@ What changed for a player in each marked version, the newest first. The game sho
 
 **The screens say what is so.** A works from before 1750 shows its sums at the market's prices. The timeline's end names its year, and every map legend its unit. Deposits lists its grounds as chips, and every discovery in the News has a headline. The furnace had been losing 253% a year on paper while banking its profits.
 
+**What holds the wage.** People now opens with the wage card. It marks the wage at which each task goes to a machine, and who does the work. A click on a town's Wage opens that town's own. The wage finally has to explain itself.
+
 **The game ends with its own history.** Chronicle, in the News panel's head, tells the whole game on one page. It sets the first year beside today, then lists the news a history keeps, your edits among them. It opens by itself when the last year is played, and Keep a picture saves it whole. Three hundred years now fit on one page, to the historians' quiet fury.
 
 ## 0.8.0
