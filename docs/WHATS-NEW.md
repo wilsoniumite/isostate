@@ -18,6 +18,8 @@ What changed for a player in each marked version, the newest first. The game sho
 
 **Saves from 0.8 stay in 0.8.** A save now holds the treasury's rate on rent and the parish's relief. A game saved by 0.8.0 no longer opens here; finish it in 0.8.0.
 
+**A good's map reads at a glance.** Who makes it is a disc at each town, as large as its output. Where it goes is a line from seller to buyer along its road, narrowing toward the buyer. Search a good and these come on with its price beneath, each with a key. The brown that once covered a whole market area has been given notice.
+
 ## 0.8.0
 
 **Saves from 0.7 stay in 0.7.** Each save now holds more of its land: floods, tides, rock and the planet's history. A game saved by 0.7.0 no longer opens here; finish it in 0.7.0. A planet made by 0.7.0 is made again once, the first time you choose it. The rock had a lot to say.

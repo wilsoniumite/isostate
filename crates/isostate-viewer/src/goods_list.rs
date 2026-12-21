@@ -91,7 +91,7 @@ pub fn known_group(name: &str) -> bool {
 }
 
 /// A unit's mass in kilograms by the good's name, as the game's content says it.
-fn unit_kg(name: &str) -> Option<f64> {
+pub fn unit_kg(name: &str) -> Option<f64> {
     static UNITS: std::sync::OnceLock<Vec<(String, Option<f64>)>> = std::sync::OnceLock::new();
     let units = UNITS.get_or_init(|| {
         let c = isostate_core::tree::game_content_at(isostate_core::tree::GAME_STAGE);
