@@ -894,23 +894,6 @@ fn find_button(world: &mut World, label: &str) -> Result<Entity, String> {
             best = Some((t.len(), e));
         }
     }
-    // (no text says it whole: a chip that says it and then its figure, "Thin 9" for click:Thin,
-    // 21 December 2026, the new game card's old country)
-    if best.is_none() {
-        let mut q = world.query_filtered::<Entity, With<Interaction>>();
-        let all: Vec<Entity> = q.iter(world).collect();
-        for e in all {
-            if !shown(world, e) {
-                continue;
-            }
-            let mut t = Vec::new();
-            texts(world, e, &mut t);
-            let figure = |s: &str| plain(s).strip_prefix(&format!("{want} ")).is_some_and(|rest| !rest.is_empty() && rest.chars().all(|c| c.is_ascii_digit() || c == ',' || c == '.'));
-            if t.iter().any(|s| figure(s)) && best.is_none_or(|b| t.len() < b.0) {
-                best = Some((t.len(), e));
-            }
-        }
-    }
     let Some((_, e)) = best else { return Err(format!("nothing on screen says \"{label}\"")) };
     if root_z(world, e) < cover_z(world) {
         return Err(format!("\"{label}\" is under an open card and cannot be clicked"));
