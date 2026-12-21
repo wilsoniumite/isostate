@@ -2481,7 +2481,7 @@ fn markets_panel(p: &mut ChildSpawnerCommands, f: &Handle<Font>, images: &mut As
     let mut rows: Vec<(usize, usize, f32)> = by_method.into_iter().map(|(m, (n, s))| (m, n, s / n.max(1) as f32)).collect();
     rows.sort_by(|a, b| biggest_first(a.2, b.2));
     p.spawn((text(f, "What investors are building", 17.0, INK), Node { margin: UiRect::top(Val::Px(14.0)), ..default() }));
-    p.spawn(text(f, &format!("New works since {}, with the return their backers expected.", year - 4), 13.0, MUTED));
+    p.spawn(text(f, &format!("New works since {}, with their expected returns.", year - 4), 13.0, MUTED));
     if rows.is_empty() {
         p.spawn(text(f, "No new works in the last five years.", 14.0, MUTED));
     }
