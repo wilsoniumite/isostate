@@ -60,6 +60,10 @@ use crate::world::World;
 /// the file's name (`planet.rs`); all of it is this module's too.
 mod planet;
 pub use planet::*;
+/// A planet begun ahead of being asked for (`make_ahead`), outside `planet.rs`
+/// so that the planet's key (`maker`) does not move with it.
+mod ahead;
+pub use ahead::*;
 /// The key of the code that makes a planet, taken when the game is built.
 pub mod maker;
 
@@ -512,8 +516,8 @@ pub fn wait_line(to_make: &[(u64, &Params)]) -> Option<String> {
     let list = seeds.iter().map(|s| s.to_string()).collect::<Vec<_>>().join(", ");
     match seeds.len() {
         0 => None,
-        1 => Some(format!("planet {list} is not kept yet: making it takes a minute or more, once (kept in {})", cache_dir().display())),
-        n => Some(format!("planets {list} are not kept yet: making them takes a minute or more each, once ({n} planets, one at a time; kept in {})", cache_dir().display())),
+        1 => Some(format!("planet {list} is not kept yet: it is made once, in minutes, the plates and then the rivers' wear (kept in {})", cache_dir().display())),
+        n => Some(format!("planets {list} are not kept yet: each is made once, in minutes ({n} planets, one at a time; kept in {})", cache_dir().display())),
     }
 }
 

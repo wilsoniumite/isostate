@@ -1277,6 +1277,8 @@ pub fn start(o: &Opening) -> Result<(Replay, Live), String> {
     let thread = std::thread::Builder::new()
         .name("isostate-sim".into())
         .spawn(move || {
+            // the year stands behind the window's frame (isostate_core::threads::behind)
+            isostate_core::threads::behind();
             let keeper = saver.map(|s| Keeper::new(s, packed, saved, tx_msg.clone(), for_saves, count));
             run_thread(game, cursor, learnt, keeper, begun, rx_cmd, tx_msg, &stop, every)
         })
@@ -1421,7 +1423,9 @@ impl Keeper {
         let count = tally.clone();
         let thread = std::thread::Builder::new()
             .name("isostate-saves".into())
-            .spawn(move || loop {
+            .spawn(move || {
+                isostate_core::threads::behind();
+                loop {
                 let (game, number, year_end, look_again, left) = {
                     let (lock, wake) = &*theirs;
                     let Ok(mut a) = lock.lock() else { return };
@@ -1460,7 +1464,7 @@ impl Keeper {
                 if left {
                     return;
                 }
-            })
+            }})
             .ok();
         Keeper { asked, tally, thread }
     }

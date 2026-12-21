@@ -98,11 +98,6 @@ pub fn half_people(P: &Params, old: &[bool], share: f64) -> f64 {
     }
 }
 
-/// The first year whose freight follows the price level on the landfall start:
-/// the first year of the run, so a colony whose money cannot keep up with its
-/// people does not cart at the coin price of 1750 (`longrun.freight_from`).
-pub const FREIGHT_FROM: i64 = 1750;
-
 /// The names of the three starts, as the command line takes them: the
 /// game's own, half settled, first.
 pub const STARTS: [&str; 3] = ["half", "settled", "landfall"];
@@ -161,8 +156,7 @@ pub fn settled(P: &mut Params) {
 }
 
 /// The landfall start and the rules that come with it: births that answer to
-/// free land, hamlets, settlers from abroad, carriage that follows prices from
-/// 1750, land that stays taken, no settlers
+/// free land, hamlets, settlers from abroad, land that stays taken, no settlers
 /// to a hungry port. The hands' rule is the game's on both
 /// starts (docs/rules/landfall.md, "The trap").
 pub fn landfall(P: &mut Params) {
@@ -171,9 +165,6 @@ pub fn landfall(P: &mut Params) {
     P.start.density = 0.0;
     P.frontier = crate::frontier::FrontierParams::game();
     P.immigration = crate::immigration::ImmigrationParams::game();
-    // carriage that follows prices from 1750, a stopgap (docs/rules/landfall.md,
-    // "Carriage that follows prices"); `--set longrun.freight_from=1900` puts it back
-    P.longrun.freight_from = FREIGHT_FROM;
     // The ships bring settlers. Knowledge travels between towns on this island.
 }
 

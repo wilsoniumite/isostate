@@ -132,7 +132,6 @@ pub struct Params {
     pub migration_rate: f64,
     pub migration_dist: f64,
     // transport
-    pub freight: f64,
     pub handling: f64,
     pub trade_k: f64,
     pub trade_cap: f64,
@@ -284,7 +283,7 @@ pub struct Params {
     #[serde(default, skip_serializing_if = "is_default")]
     pub money: crate::money::MoneyParams,
     /// An island that can last three centuries: the bounds on prices and the
-    /// wage, and the freight, ride on a cost of living the simulation keeps
+    /// wage ride on a cost of living the simulation keeps
     /// (see docs/rules/longrun.md).
     #[serde(default, skip_serializing_if = "is_default")]
     pub longrun: crate::longrun::LongrunParams,
@@ -396,7 +395,7 @@ pub struct Params {
     #[serde(default, skip_serializing_if = "is_default")]
     pub courses: crate::courses::CourseParams,
     /// Carriage in hands: a load takes hands and they are paid a wage
-    /// (off under every set of rules for now; see docs/rules/carting.md).
+    /// (docs/rules/carting.md).
     #[serde(default, skip_serializing_if = "is_default")]
     pub carriage: crate::carriage::CarriageParams,
     /// Ports as built: every shore cell a berth, and quays, docks and
@@ -662,7 +661,6 @@ pub fn default_params() -> Params {
         migration_rate: 0.05,
         migration_dist: 60.0,
         // transport
-        freight: 0.015,
         handling: 0.03,
         trade_k: 0.6,
         trade_cap: 0.3,
@@ -764,7 +762,7 @@ pub fn default_params() -> Params {
         gauges: crate::gauges::GaugesParams::game(),
         reckoning: crate::reckoning::ReckoningParams::game(),
         money: crate::money::MoneyParams::game(),
-        longrun: crate::longrun::LongrunParams::game(),
+        longrun: crate::longrun::LongrunParams::default(),
         tasks: crate::tasks::TasksParams { rungs: true, ..crate::tasks::TasksParams::game() },
         woods: crate::woods::WoodsParams::game(),
         crossings: crate::crossings::CrossingParams::game(),

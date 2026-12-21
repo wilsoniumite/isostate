@@ -41,7 +41,6 @@ lean_from = 100000
 [machines]
 ramp_from = 100000
 [haulage]
-handling_from = 100000
 wear_from = 100000
 [lorry]
 keep_from = 100000

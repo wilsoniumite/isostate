@@ -14,8 +14,6 @@ fn years(P: &Params) -> Vec<(&'static str, i64)> {
     vec![
         ("ground.from", P.ground.from),
         ("city.from", P.city.from),
-        ("longrun.freight_from", P.longrun.freight_from),
-        ("haulage.handling_from", P.haulage.handling_from),
         ("haulage.wear_from", P.haulage.wear_from),
         ("lorry.keep_from", P.lorry.keep_from),
         ("machines.ramp_from", P.machines.ramp_from),
@@ -28,7 +26,7 @@ fn years(P: &Params) -> Vec<(&'static str, i64)> {
 /// can set each by its name.
 #[test]
 fn every_year_is_a_setting_at_its_old_value() {
-    let want = [1900, 1900, 1900, 1901, 1901, 1901, 1901, 1909, 1900];
+    let want = [1900, 1900, 1901, 1901, 1901, 1909, 1900];
     let P = test_params();
     let got = years(&P);
     assert_eq!(got.iter().map(|x| x.1).collect::<Vec<_>>(), want, "{got:?}");

@@ -1722,11 +1722,10 @@ fn a_stroke_of_the_brush_shows_in_the_years_ground_and_taken_back_leaves_the_unt
     use isostate_core::edits::{Edit, Ground};
     // island 7, the game's rules as they stand, played to January 1791
     // through the thread, set beside the same island with no edit: it leans on no
-    // one island's history. On the half start as thin as before 21 December 2026, a fifth of England's
-    // density: as full as England the preview of planet 7's stroke said 0.405 where the year held 0.475
-    // on its square 55 (the backlog; not traced)
-    let island = isostate_core::island::Island { density: Some(isostate_core::landfall::ENGLAND_1751 / 5.0), ..Default::default() };
-    let o = Opening { seed: 7, fresh: true, shots: true, advance: 40, island, ..default() };
+    // one island's history. The game's own start, as full as England: until
+    // 21 December 2026 the preview reckoned on the ground the pits had worn and the core on the ground as
+    // made, so where the richest coal had been dug the preview laid poorer than the year did
+    let o = Opening { seed: 7, fresh: true, shots: true, advance: 40, ..default() };
     let mut u = Table::open(&o);
     let mut a = Table::open(&o);
     let k = a.r.filled - 1;
