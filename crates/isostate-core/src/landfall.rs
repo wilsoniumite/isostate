@@ -45,6 +45,13 @@ pub struct StartParams {
     /// other half empty (`halve`). The game's start (`params::default_params`),
     /// off in `Default` as every rule's default is.
     pub half: bool,
+    /// Half settled: the old country's people in 1750, a km² of its open
+    /// land (`halve`'s cells), since 21 December 2026 in place of `pop0`'s
+    /// share. The game's is England's (`ENGLAND_1751`). Nothing, 0, is the
+    /// rule before then, the kept towns' share of `pop0`: what a game saved
+    /// before then says, since its parameters do not name it (it opens with
+    /// the people it was saved with either way; this decides only a start).
+    pub density: f64,
     /// The settlers the one town begins with.
     ///
     /// 5,000: a colony some years after its first ships, as Pennsylvania was
@@ -64,7 +71,30 @@ impl crate::params::Rule for StartParams {
 impl Default for StartParams {
     /// The settled island.
     fn default() -> StartParams {
-        StartParams { landfall: false, half: false, people: 5_000.0 }
+        StartParams { landfall: false, half: false, density: 0.0, people: 5_000.0 }
+    }
+}
+
+/// England's people a km² of its land in 1751: 5.92 million (Wrigley and
+/// others 1997, p. 614, as docs/designs/opening.md reads them) on 130,310
+/// km², England's land without its inland water (the Office for National
+/// Statistics' Standard Area Measurements, December 2023, as the article
+/// "Geography of England" quotes it, read 21 December 2026): 45.43, taken to
+/// the tenth, so that the rules read back as written in every form (params.json
+/// keeps fewer figures than a quotient has).
+pub const ENGLAND_1751: f64 = 45.4;
+
+/// A square's area, km²: 2 km a side (`landform::CELL_M`).
+pub const SQUARE_KM2: f64 = (crate::landform::CELL_M / 1000.0) * (crate::landform::CELL_M / 1000.0);
+
+/// The half start's people in 1750: `density` a km² of the old country's
+/// open land (`old`, `halve`'s), or before 21 December 2026, with `density`
+/// nothing, the kept towns' `share` of `pop0`.
+pub fn half_people(P: &Params, old: &[bool], share: f64) -> f64 {
+    if P.start.density > 0.0 {
+        P.start.density * SQUARE_KM2 * old.iter().filter(|&&o| o).count() as f64
+    } else {
+        people(P) * share
     }
 }
 
@@ -110,12 +140,14 @@ pub fn word(P: &Params) -> &'static str {
     }
 }
 
-/// The half-settled start and the rules that come with it: the frontier's
+/// The half-settled start, its old country as full as England (`start.density`), and the rules that come with it: the frontier's
 /// (births that answer to free land, hamlets, land that stays taken). The
 /// game's parameters have them already (`params::default_params`).
 pub fn half(P: &mut Params) {
     P.start.landfall = false;
     P.start.half = true;
+    // its old country as full as England (since 21 December 2026); the island's `density` may change it after
+    P.start.density = ENGLAND_1751;
     P.frontier = crate::frontier::FrontierParams::game();
 }
 
@@ -124,6 +156,7 @@ pub fn half(P: &mut Params) {
 pub fn settled(P: &mut Params) {
     P.start.landfall = false;
     P.start.half = false;
+    P.start.density = 0.0;
     P.frontier = crate::frontier::FrontierParams::default();
 }
 
@@ -135,6 +168,7 @@ pub fn settled(P: &mut Params) {
 pub fn landfall(P: &mut Params) {
     P.start.landfall = true;
     P.start.half = false;
+    P.start.density = 0.0;
     P.frontier = crate::frontier::FrontierParams::game();
     P.immigration = crate::immigration::ImmigrationParams::game();
     // carriage that follows prices from 1750, a stopgap (docs/rules/landfall.md,
@@ -143,7 +177,8 @@ pub fn landfall(P: &mut Params) {
     // The ships bring settlers. Knowledge travels between towns on this island.
 }
 
-/// The people the start shares among its towns.
+/// The people the start shares among its towns, on the settled island and at
+/// landfall (the half start's are `half_people`).
 pub fn people(P: &Params) -> f64 {
     if P.start.landfall { P.start.people } else { P.pop0 as f64 }
 }

@@ -16,6 +16,10 @@ fn params(seed: u64, end_year: i64) -> Params {
     let mut P = test_params();
     P.seed = seed;
     P.end_year = Some(end_year);
+    // the thin half start of before 21 December 2026 (`start.density` nothing: the kept towns' share of
+    // `pop0`, about 9 a km2), which these numbers were read on: as full as England the largest working of island 3
+    // takes half its cell by 1760, and these tests read how workings are kept, not how large they grow
+    P.start.density = 0.0;
     P
 }
 
@@ -33,6 +37,10 @@ fn commons(seed: u64, end_year: i64) -> Params {
     P.seed = seed;
     P.end_year = Some(end_year);
     P.rent_regime = RentRegime::Commons;
+    // the thin half start of before 21 December 2026 (`start.density` nothing: the kept towns' share of
+    // `pop0`, about 9 a km2), which these numbers were read on: as full as England island 7's fund is never in debt in
+    // 1752 once put there by hand, and the test reads the repayment from rents
+    P.start.density = 0.0;
     P
 }
 
