@@ -287,10 +287,8 @@ fn a_file_that_is_wrong_is_refused_before_anything_is_played() {
     };
     let said = try_file("later.isosave", Some(with_layout(layout + 1)));
     assert!(said.contains(&format!("saved by a later version of the game (layout {}; this one reads layout {layout})", layout + 1)), "{said}");
-    // (the layout just before, `LAYOUT_BEFORE`, opens: the core's tests/state_file.rs holds that)
-    let earlier = isostate_core::state_file::LAYOUT_BEFORE - 1;
-    let said = try_file("earlier.isosave", Some(with_layout(earlier)));
-    assert!(said.contains(&format!("saved by an earlier version of the game in layout {earlier}, which this one does not open")), "{said}");
+    let said = try_file("earlier.isosave", Some(with_layout(layout - 1)));
+    assert!(said.contains(&format!("saved by an earlier version of the game in layout {}, which this one does not open", layout - 1)), "{said}");
     // a folder: said in the game's words, not the system's
     std::fs::create_dir_all(dir.join("folder.isosave")).unwrap();
     let said = try_file("folder.isosave", None);

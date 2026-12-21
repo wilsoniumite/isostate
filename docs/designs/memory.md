@@ -82,8 +82,6 @@ Before and after, the new default game from 1750 to 1790 at the fastest pace: pe
 
 The memory falls six times over, the file hardly at all: deflate packed the noughts to nothing already, and what is left are the numbers themselves, which are as many as they were. Of a save of 2000 the books are still 200 MB packed (at deflate's sixth level, `save_weight`): their flows between towns 82 MB, the goods table 54, the uses 32, the methods 31. Kept a column at a time, the flows and uses pack a little better (layout 29). Keeping each number as its difference from the year before (XORed with it) packs to 8% less, not worth a year laid out again from every year before it; keeping each table against the year before, not the first, would keep 125 MB in place of 156, at the same price.
 
-**A save of the layout before opens** (layout 28, `state_file::LAYOUT_BEFORE`): its books are read laid out whole and kept sparse as they are read. `tests/state_file.rs` writes a game in the layout before, opens it, and plays both five years.
-
 **The run's tables by town and good** (the window's `Holds`: made, price, sent, received, used, reckoned, 232 MB laid out for 301 years from the first year) now hold the years played and grow as they come; a year not yet played reads as nought, as before. The run at the first frame is 167 MB where it was 448.
 
 ## From outside, after (books-sparse)

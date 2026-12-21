@@ -42,7 +42,7 @@ What changed for a player in each marked version, the newest first. The game sho
 
 **Saves from 0.8 stay in 0.8.** A save now holds the treasury's rate on rent, the parish's relief and the laws by voice. A game saved by 0.8.0 no longer opens here; finish it in 0.8.0.
 
-**Less memory, and the books kept lean.** A new game takes 3.8 GB at its first frame, not 4.9. The books keep only what changed, a sixth of what they held. Saves from the version before still open. The ledgers have stopped hoarding noughts.
+**Less memory; saves barely smaller.** A new game takes 3.8 GB at its first frame, not 4.9. The books keep only what changed, a sixth of what they held. Saves shrink by a twentieth: the noughts had packed to nothing already. The ledgers have stopped hoarding noughts, which were never the heavy part.
 
 ## 0.8.0
 

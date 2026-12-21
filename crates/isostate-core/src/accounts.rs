@@ -691,22 +691,15 @@ impl Hist {
 }
 
 /// Kept in a saved game (state_file.rs), the two large tables as they are kept
-/// in memory, sparse, since layout 29; a save of an earlier layout kept them
-/// laid out whole, and is read into the sparse form here.
+/// in memory, sparse (since layout 29), and the last year laid out whole again
+/// when the save is opened.
 impl crate::state_file::Keep for Hist {
     fn put(&self, w: &mut crate::state_file::Writer) {
         let Hist { n, goods, methods, last_goods: _, last_methods: _, land, towns, needs, trade_off, trade, use_off, uses, works_off, works_id, works } = self;
         n.put(w);
-        if w.layout < crate::state_file::SPARSE_BOOKS {
-            // (the tests' save of the layout before, `state_file::write_before`: laid out whole)
-            goods.dense(goods.len / KG).put(w);
-            land.put(w);
-            methods.dense(methods.len / KM).put(w);
-        } else {
-            goods.put(w);
-            methods.put(w);
-            land.put(w);
-        }
+        goods.put(w);
+        methods.put(w);
+        land.put(w);
         towns.put(w);
         needs.put(w);
         trade_off.put(w);
@@ -722,30 +715,9 @@ impl crate::state_file::Keep for Hist {
         use crate::state_file::Keep;
         let at = |f: &'static str| move |e: String| format!("Hist.{f}: {e}");
         let n: usize = Keep::get(r).map_err(at("n"))?;
-        let (goods, methods, land, towns, needs) = if r.layout < crate::state_file::SPARSE_BOOKS {
-            // laid out whole, every year one after another, as layout 28 and before kept them
-            let goods: Vec<f32> = Keep::get(r).map_err(at("goods"))?;
-            let land: Vec<f32> = Keep::get(r).map_err(at("land"))?;
-            let methods: Vec<f32> = Keep::get(r).map_err(at("methods"))?;
-            let (towns, needs): (Vec<f32>, Vec<f32>) = (Keep::get(r).map_err(at("towns"))?, Keep::get(r).map_err(at("needs"))?);
-            let sparse = |all: &[f32], width: usize| -> Result<Sparse, String> {
-                let mut s = Sparse::new(width);
-                if n > 0 {
-                    if all.len() % n != 0 || (all.len() / n) % width != 0 {
-                        return Err(format!("Hist: a table of {} numbers is not {n} years of rows of {width}", all.len()));
-                    }
-                    for year in all.chunks_exact(all.len() / n) {
-                        s.push(year);
-                    }
-                }
-                Ok(s)
-            };
-            (sparse(&goods, KG)?, sparse(&methods, KM)?, land, towns, needs)
-        } else {
-            let goods: Sparse = Keep::get(r).map_err(at("goods"))?;
-            let methods: Sparse = Keep::get(r).map_err(at("methods"))?;
-            (goods, methods, Keep::get(r).map_err(at("land"))?, Keep::get(r).map_err(at("towns"))?, Keep::get(r).map_err(at("needs"))?)
-        };
+        let goods: Sparse = Keep::get(r).map_err(at("goods"))?;
+        let methods: Sparse = Keep::get(r).map_err(at("methods"))?;
+        let (land, towns, needs) = (Keep::get(r).map_err(at("land"))?, Keep::get(r).map_err(at("towns"))?, Keep::get(r).map_err(at("needs"))?);
         let mut h = Hist {
             n,
             goods,
@@ -832,18 +804,9 @@ macro_rules! keep_by_columns {
                 }
             }
             fn put_many(xs: &[Self], w: &mut crate::state_file::Writer) {
-                if w.layout < crate::state_file::SPARSE_BOOKS {
-                    for x in xs {
-                        x.put(w);
-                    }
-                    return;
-                }
                 $( <$ft as crate::state_file::Keep>::put_many(&xs.iter().map(|x| x.$f).collect::<Vec<$ft>>(), w); )*
             }
             fn get_many(r: &mut crate::state_file::Reader, n: usize) -> Result<Vec<Self>, String> {
-                if r.layout < crate::state_file::SPARSE_BOOKS {
-                    return (0..n).map(|_| Self::get(r)).collect();
-                }
                 $( let $f: Vec<$ft> = <$ft as crate::state_file::Keep>::get_many(r, n).map_err(|e| format!("{}.{}: {e}", stringify!($t), stringify!($f)))?; )*
                 Ok((0..n).map(|i| $t { $( $f: $f[i], )* }).collect())
             }

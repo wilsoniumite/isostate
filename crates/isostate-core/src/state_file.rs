@@ -80,16 +80,6 @@ pub const MAGIC: &[u8; 8] = b"ISOSAVE\n";
 /// column at a time (docs/designs/memory.md, "The books").)
 pub const LAYOUT: u32 = 29;
 
-/// The layout before this one, and its fingerprint: a save of it is opened
-/// too, read into this layout's form where the two differ (`Reader::layout`).
-/// The only difference is the books' history (`accounts::Hist`), whose two
-/// large tables that layout kept laid out whole, and its lists by row.
-pub const LAYOUT_BEFORE: u32 = 28;
-pub const SHAPE_BEFORE: u64 = 0xe278_894a_083f_9867;
-
-/// The first layout to keep the books' large tables sparse (`accounts::Sparse`).
-pub const SPARSE_BOOKS: u32 = 29;
-
 /// The fingerprint of what a game is kept as in this layout (`fingerprint`
 /// of `save::Game`). A test holds the two together: a change to what a
 /// struct keeps changes the fingerprint, and then `LAYOUT` is changed too and
@@ -111,9 +101,6 @@ pub struct Writer<'a> {
     out: Box<dyn FnMut(Vec<u8>) + 'a>,
     /// bytes written so far, cut or not
     pub written: u64,
-    /// the layout written (`LAYOUT`; `LAYOUT_BEFORE` only for the tests that
-    /// hold that a save of the layout before opens, `write_in`)
-    pub layout: u32,
 }
 
 /// The least, usual and greatest length of a block (bytes as they stand).
@@ -142,7 +129,7 @@ const GEAR: [u64; 256] = {
 impl<'a> Writer<'a> {
     /// A writer that hands every block it cuts to `out`, in order.
     pub fn new(out: impl FnMut(Vec<u8>) + 'a) -> Writer<'a> {
-        Writer { buf: Vec::with_capacity(SPILL + BLOCK_MAX), scanned: 0, roll: 0, out: Box::new(out), written: 0, layout: LAYOUT }
+        Writer { buf: Vec::with_capacity(SPILL + BLOCK_MAX), scanned: 0, roll: 0, out: Box::new(out), written: 0 }
     }
 
     pub fn bytes(&mut self, b: &[u8]) {
@@ -200,16 +187,12 @@ pub struct Reader<'a> {
     next: Box<dyn FnMut() -> Option<Result<Vec<u8>, String>> + 'a>,
     /// bytes not yet read, in this block and those to come
     left: u64,
-    /// the layout the bytes were written in (`LAYOUT`, or `LAYOUT_BEFORE`
-    /// for a save of the layout before, which a part kept otherwise now reads
-    /// in its old form)
-    pub layout: u32,
 }
 
 impl<'a> Reader<'a> {
     /// A reader of `total` bytes that come in blocks from `next`.
     pub fn new(total: u64, next: impl FnMut() -> Option<Result<Vec<u8>, String>> + 'a) -> Reader<'a> {
-        Reader { cur: Vec::new(), pos: 0, next: Box::new(next), left: total, layout: LAYOUT }
+        Reader { cur: Vec::new(), pos: 0, next: Box::new(next), left: total }
     }
 
     /// A reader of bytes in hand.
@@ -971,11 +954,6 @@ fn threads() -> usize {
 /// Keep `value`, cut into blocks and packed on every processor, each block
 /// that `last` already holds copied from it.
 pub fn pack_value<T: Keep>(value: &T, last: &Packed) -> (Vec<Block>, u64) {
-    pack_value_in(value, last, LAYOUT)
-}
-
-/// `pack_value` in `layout`.
-fn pack_value_in<T: Keep>(value: &T, last: &Packed, layout: u32) -> (Vec<Block>, u64) {
     let n = threads();
     std::thread::scope(|s| {
         let (jobs_tx, jobs_rx) = mpsc::sync_channel::<(usize, Vec<u8>)>(n * 2);
@@ -1005,7 +983,6 @@ fn pack_value_in<T: Keep>(value: &T, last: &Packed, layout: u32) -> (Vec<Block>,
                 jobs_tx.send((count, block)).expect("the packers wait");
                 count += 1;
             });
-            w.layout = layout;
             value.put(&mut w);
             w.finish()
         };
@@ -1025,11 +1002,6 @@ fn pack_value_in<T: Keep>(value: &T, last: &Packed, layout: u32) -> (Vec<Block>,
 /// processor, so that no more than a few blocks are in hand beside the value
 /// being made.
 pub fn unpack_value<T: Keep>(blocks: &[Block]) -> Result<T, String> {
-    unpack_value_of(blocks, LAYOUT)
-}
-
-/// `unpack_value` of blocks written in `layout`.
-pub fn unpack_value_of<T: Keep>(blocks: &[Block], layout: u32) -> Result<T, String> {
     let n = threads();
     let ahead = n * 2;
     let total: u64 = blocks.iter().map(|b| b.raw as u64).sum();
@@ -1072,7 +1044,6 @@ pub fn unpack_value_of<T: Keep>(blocks: &[Block], layout: u32) -> Result<T, Stri
                 ask(&mut waiting);
                 Some(got)
             });
-            r.layout = layout;
             let v = T::get(&mut r)?;
             if !r.done() {
                 return Err("the file goes on after the game".to_string());
@@ -1168,14 +1139,14 @@ fn u32_of(r: &mut impl Read) -> Result<u32, String> {
 }
 
 /// The file's start: the head and the picture, and where the index begins.
-fn read_start(r: &mut impl Read) -> Result<(Head, Option<Vec<u8>>, u32), String> {
+fn read_start(r: &mut impl Read) -> Result<(Head, Option<Vec<u8>>), String> {
     let mut magic = [0u8; 8];
     r.read_exact(&mut magic).map_err(|_| "not a saved game: the file is too short".to_string())?;
     if &magic != MAGIC {
         return Err("not a saved game of this kind".to_string());
     }
     let layout = u32_of(r)?;
-    if layout != LAYOUT && layout != LAYOUT_BEFORE {
+    if layout != LAYOUT {
         return Err(if layout > LAYOUT {
             format!("saved by a later version of the game (layout {layout}; this one reads layout {LAYOUT})")
         } else {
@@ -1195,7 +1166,7 @@ fn read_start(r: &mut impl Read) -> Result<(Head, Option<Vec<u8>>, u32), String>
     }
     let mut png = vec![0u8; n];
     r.read_exact(&mut png).map_err(|_| "the file ends in its picture".to_string())?;
-    Ok((head, (n > 0).then_some(png), layout))
+    Ok((head, (n > 0).then_some(png)))
 }
 
 /// Why a file could not be opened or read, in a clause (the caller names the
@@ -1214,7 +1185,7 @@ pub fn read_head(path: &Path) -> Result<(Head, Option<Vec<u8>>), String> {
     let f = std::fs::File::open(path).map_err(|e| cannot("opened", &e))?;
     let len = f.metadata().map_err(|e| cannot("opened", &e))?.len();
     let mut r = std::io::BufReader::new(f);
-    let (head, png, _) = read_start(&mut r)?;
+    let (head, png) = read_start(&mut r)?;
     let n = u32_of(&mut r)? as u64;
     let mut body = 0u64;
     for _ in 0..n {
@@ -1231,16 +1202,12 @@ pub fn read_head(path: &Path) -> Result<(Head, Option<Vec<u8>>), String> {
 
 /// A save file's bytes: the head, the picture and the blocks.
 pub fn file_bytes(head: &Head, png: Option<&[u8]>, blocks: &[Block]) -> Vec<u8> {
-    file_bytes_in(head, png, blocks, LAYOUT)
-}
-
-fn file_bytes_in(head: &Head, png: Option<&[u8]>, blocks: &[Block], layout: u32) -> Vec<u8> {
     let head = serde_json::to_string(head).expect("a head is plain data");
     let png = png.unwrap_or(&[]);
     let body: usize = blocks.iter().map(|b| b.packed.len()).sum();
     let mut out = Vec::with_capacity(32 + head.len() + png.len() + blocks.len() * 20 + body);
     out.extend_from_slice(MAGIC);
-    out.extend_from_slice(&layout.to_le_bytes());
+    out.extend_from_slice(&LAYOUT.to_le_bytes());
     out.extend_from_slice(&(head.len() as u32).to_le_bytes());
     out.extend_from_slice(head.as_bytes());
     out.extend_from_slice(&(png.len() as u32).to_le_bytes());
@@ -1258,11 +1225,11 @@ fn file_bytes_in(head: &Head, png: Option<&[u8]>, blocks: &[Block], layout: u32)
     out
 }
 
-/// The head, the picture and the blocks of a file's bytes, and the layout
-/// they were written in. The blocks are pieces of `bytes`, which they keep.
-pub fn split_file(bytes: Arc<[u8]>) -> Result<(Head, Option<Vec<u8>>, Vec<Block>, u32), String> {
+/// The head, the picture and the blocks of a file's bytes. The blocks are
+/// pieces of `bytes`, which they keep.
+pub fn split_file(bytes: Arc<[u8]>) -> Result<(Head, Option<Vec<u8>>, Vec<Block>), String> {
     let mut r: &[u8] = &bytes;
-    let (head, png, layout) = read_start(&mut r)?;
+    let (head, png) = read_start(&mut r)?;
     let n = u32_of(&mut r)? as usize;
     if n.saturating_mul(20) > r.len() {
         return Err("an index longer than the file".to_string());
@@ -1288,7 +1255,7 @@ pub fn split_file(bytes: Arc<[u8]>) -> Result<(Head, Option<Vec<u8>>, Vec<Block>
     if at != bytes.len() {
         return Err("the file goes on after its last block".to_string());
     }
-    Ok((head, png, blocks, layout))
+    Ok((head, png, blocks))
 }
 
 /// Write `bytes` to `path`: beside it first, then renamed into place, so that
@@ -1319,27 +1286,16 @@ pub fn write<T: Keep>(path: &Path, head: &Head, png: Option<&[u8]>, value: &T, l
     Ok(Packed::of(&blocks))
 }
 
-/// FOR THE TESTS: `write` in the layout before (`LAYOUT_BEFORE`), with that
-/// layout's fingerprint in the head, as a save of the version before wrote
-/// it: to hold that such a save opens and plays on as the same game.
-pub fn write_before<T: Keep>(path: &Path, head: &Head, value: &T) -> Result<(), String> {
-    let (blocks, _) = pack_value_in(value, &Packed::default(), LAYOUT_BEFORE);
-    let head = Head { shape: format!("{SHAPE_BEFORE:016x}"), ..head.clone() };
-    write_beside(path, &file_bytes_in(&head, None, &blocks, LAYOUT_BEFORE))
-}
-
 /// Read a save written by `write`: its head, its picture, the value, and its
 /// blocks to copy from when it is next saved.
 pub fn read<T: Keep>(path: &Path) -> Result<(Head, Option<Vec<u8>>, T, Packed), String> {
     let bytes: Arc<[u8]> = std::fs::read(path).map_err(|e| cannot("read", &e))?.into();
-    let (head, png, blocks, layout) = split_file(bytes)?;
-    // (a head with no fingerprint was written before heads carried one; a save
-    // of the layout before carries that layout's)
-    let shape = if layout == LAYOUT { fingerprint::<T>() } else { SHAPE_BEFORE };
-    if !head.shape.is_empty() && head.shape != format!("{shape:016x}") {
+    let (head, png, blocks) = split_file(bytes)?;
+    // (a head with no fingerprint was written before heads carried one)
+    if !head.shape.is_empty() && head.shape != format!("{:016x}", fingerprint::<T>()) {
         return Err(format!("saved by version {}, which keeps a game otherwise than this one does in the same layout, so it is not opened", head.version));
     }
-    let value = unpack_value_of(&blocks, layout)?;
+    let value = unpack_value(&blocks)?;
     Ok((head, png, value, Packed::of(&blocks)))
 }
 
