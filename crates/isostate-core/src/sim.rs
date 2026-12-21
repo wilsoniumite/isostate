@@ -595,7 +595,9 @@ pub fn yearly(st: &mut State, C: &Content, P: &Params, rng: &mut Rngs, year: i64
     land::update_transport(st, C, P);
     // people: households go with their cells every year, not only at a founding
     if !warm {
-        time(Step::YearlyFounding, || crate::peopling::move_with_cells(st, C, P));
+        let changed = time(Step::YearlyFounding, || crate::peopling::move_with_cells(st, C, P));
+        // the news when a district changes its market town (docs/rules/towns-founded.md)
+        crate::peopling::district_news(st, P, year, &changed, events);
     }
     time(Step::YearlyAfterTransport, || after_transport(st, C, P));
     // city (docs/rules/ground.md): after 1900, works are more productive in larger towns

@@ -50,6 +50,11 @@ tasks = [0.4045, 0.5449, 0.0506, 0.0000, 0.0000]
 methods = ["make_crushed_bedded_barite_ore_rich_50_m"]
 
 [[kind]]
+name = "make_min_crude_oil"
+tasks = [0.0000, 0.8969, 0.1031, 0.0000, 0.0000]
+methods = ["make_min_crude_oil"]
+
+[[kind]]
 name = "make_min_quartz"
 tasks = [0.2182, 0.7347, 0.0198, 0.0273, 0.0000]
 methods = ["make_min_quartz"]
@@ -58,6 +63,11 @@ methods = ["make_min_quartz"]
 name = "make_min_magnesite"
 tasks = [0.2182, 0.7347, 0.0198, 0.0273, 0.0000]
 methods = ["make_min_magnesite"]
+
+[[kind]]
+name = "make_cpd_c12h26"
+tasks = [0.2422, 0.4446, 0.3132, 0.0000, 0.0000]
+methods = ["make_cpd_c12h26"]
 
 [[kind]]
 name = "make_el_s"
@@ -868,3 +878,13 @@ methods = ["make_el_al_made_cryolite"]
 name = "make_el_s_claus"
 tasks = [0.1167, 0.8022, 0.0811, 0.0000, 0.0000]
 methods = ["make_el_s_claus"]
+
+[[kind]]
+name = "make_oil_crude"
+tasks = [0.2422, 0.4446, 0.3132, 0.0000, 0.0000]
+methods = ["make_oil_crude"]
+
+[[kind]]
+name = "make_gas_natural"
+tasks = [0.0000, 0.9858, 0.0142, 0.0000, 0.0000]
+methods = ["make_gas_natural"]

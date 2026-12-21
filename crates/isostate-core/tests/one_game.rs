@@ -81,12 +81,12 @@ fn both_starts_use_the_same_world_and_a_save_plays_the_next_month_the_same() -> 
         let mut game = Game::begin(Rules::Game, 7, 123, 1900, landfall, Switches::default())?;
         let p = &game.sim.params;
         let c = &game.sim.content;
-        // (249 and 245 until 21 December 2026: the comfort pick names only what a household
-        // keeps, so the stage coach, the hand press, the penny post, the telegraph's
-        // instrument and the wireless, the motor bus and ship, the electric tram, the cinema
-        // and its film left the game, and with them what only they took: the diesel engine,
-        // silver, antimony and the caliche)
-        assert_eq!((c.G, c.M), (235, 232));
+        // (fourteen goods and seventeen ways under the content's own count since 21 December
+        // 2026: the comfort pick names only what a household keeps, so the stage coach, the
+        // hand press, the penny post, the telegraph's instrument and the wireless, the motor
+        // bus and ship, the electric tram, the cinema and its film left the game, and with
+        // them what only they took: the diesel engine, silver, antimony and the caliche)
+        assert_eq!((c.G, c.M), (237, 236));
         let hay = c.gi("grass");
         let meadow = c.sector_name.iter().position(|s| s == "meadow").unwrap();
         assert!(c.grazed(meadow) && !c.sector_digs[meadow]);
@@ -111,9 +111,9 @@ fn both_starts_use_the_same_world_and_a_save_plays_the_next_month_the_same() -> 
         // The schedule applies only to hours that Matter leaves to be
         // divided. Keyed recipes already account for their machines.
         let craft: Vec<_> = c.method_name.iter().enumerate().filter(|(_, n)| n.starts_with("make_")).collect();
-        // (187 and 177 until 21 December 2026: the thirteen recipes that left with the comfort
+        // (thirteen recipes fewer since 21 December 2026: those that left with the comfort
         // pick, above, the motor ship's among those kept as written)
-        assert_eq!(craft.len(), 174);
+        assert_eq!(craft.len(), 178);
         let kept = include_str!("../../../data/matter/market_tasks.toml");
         let mut scheduled = 0;
         for (m, name) in craft {
@@ -125,7 +125,7 @@ fn both_starts_use_the_same_world_and_a_save_plays_the_next_month_the_same() -> 
                 assert!(kept.contains(&format!("# {name} kept as written")), "missing tasks for {name}");
             }
         }
-        assert_eq!(scheduled, 165);
+        assert_eq!(scheduled, 169);
         // The last unrecorded December and the first January must agree on
         // what was put away. Every food is eaten, lost or kept.
         // Even a very rich landlord cannot eat or brew an unlimited

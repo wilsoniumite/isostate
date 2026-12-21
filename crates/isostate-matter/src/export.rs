@@ -715,14 +715,21 @@ pub fn export(root: &Path) -> Result<Export, String> {
             }
         }
         for (w, g, r, fold, year) in &ways {
-            let main = cards.get(g).ok_or_else(|| format!("data/choices.toml: [[way]] {} {}: the export writes no good {}", w.good, w.name, w.good))?;
+            // the good's first card, or the tree's good it stands for (the compile's counterpart: the tree's oil is
+            // matter's heavy oil), whose way is a works beside the tree's own
+            let (main_name, main_label) = match (cards.get(g), base_map.of.get(g)) {
+                (Some(main), _) => (main.name.clone(), main.label.clone()),
+                (None, Some((tree, _))) => (tree.clone(), upper_first(tree)),
+                (None, None) => return Err(format!("data/choices.toml: [[way]] {} {}: the export writes no good {}", w.good, w.name, w.good)),
+            };
             let own = compile::Map { of: map.of.iter().filter(|(i, _)| !fold.contains_key(i)).map(|(i, v)| (*i, v.clone())).collect(), fuel: map.fuel.clone() };
             let mut c = card(&mx, &ch, &own, &unit_kg, tools_h, &cache, &market, *g, (*r, *year), None, None, fold)?;
-            let method = format!("{}_{}", method_name(&main.name), w.name);
+            c.name = main_name.clone();
+            let method = format!("{}_{}", method_name(&main_name), w.name);
             if cards.values().any(|o| o.method() == method) || way_cards.iter().any(|o| o.method() == method) {
                 return Err(format!("data/choices.toml: [[way]] {}: the method {method} is written twice", w.name));
             }
-            c.label = main.label.clone();
+            c.label = main_label;
             c.way = Some((method, w.label.clone(), w.why.clone()));
             way_cards.push(c);
         }
@@ -784,7 +791,8 @@ pub fn export(root: &Path) -> Result<Export, String> {
     // ---- another way waits as its good's first card waits for its first buyer: a metal smelted from a second ore
     // is not made for sale before the first is
     for c in &mut way_cards {
-        let main = &cards[&c.g];
+        // (a way of a tree's good waits on nobody's first card)
+        let Some(main) = cards.get(&c.g) else { continue };
         if !main.extra_needs.is_empty() {
             c.known = false;
             c.year = c.year.max(main.year);
@@ -1321,7 +1329,10 @@ fn refuse(mx: &Matter, ch: &Choices, world: &Game, cards: &BTreeMap<usize, Good>
 /// A works' yearly return on its plant at the opening prices: what is left of a load's price after labour,
 /// inputs and heat, twelve months of a load's capacity, over the plant's value a load of monthly capacity.
 fn opening_return(m: &GMethod, p: &BTreeMap<String, f64>, rule: Rule, world: &Game) -> (f64, f64) {
-    let ph = world.goods.iter().filter(|g| g.heat > 0.0).map(|g| p[&g.name] / g.heat).fold(f64::INFINITY, f64::min);
+    // the cheapest heat of 1750: a fuel some sector or works known then makes (oil, which a refinery makes cheaply
+    // from 1860, is no fuel of 1750's)
+    let of_1750 = |n: &str| world.sectors.iter().any(|x| x.good == n) || world.methods.iter().any(|x| x.known && x.output == n);
+    let ph = world.goods.iter().filter(|g| g.heat > 0.0 && of_1750(&g.name)).map(|g| p[&g.name] / g.heat).fold(f64::INFINITY, f64::min);
     let mut cost = m.labor / m.a0 * rule.wage + m.heat / m.a0.sqrt() * ph;
     for (k, q) in &m.inputs {
         cost += if m.fixed_inputs { *q } else { q / m.a0.powf(0.35) } * p[k];

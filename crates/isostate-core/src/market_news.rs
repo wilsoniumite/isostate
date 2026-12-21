@@ -9,10 +9,30 @@ use crate::{
 };
 use serde::{Deserialize, Serialize};
 
-#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(default, deny_unknown_fields)]
 pub struct MarketNewsParams {
     pub enabled: bool,
+    /// How deep a test proves the ground with boring rods turned by hand, m:
+    /// the art every coalfield knew long before 1750, and every town has.
+    /// The deepest bores of the north of England in 1765, 600 feet (Jars, as
+    /// Galloway's *Annals of Coal Mining*, 1898, p. 283, gives him).
+    pub rods_m: f64,
+    /// How deep a test proves the ground with each later way of boring, m, by
+    /// the name of its idea: a town bores as deep as the deepest of these it
+    /// knows (docs/rules/market-news.md has each depth's source). An idea the
+    /// content lacks is passed over.
+    pub bores: std::collections::BTreeMap<String, f64>,
+}
+
+impl Default for MarketNewsParams {
+    fn default() -> Self {
+        Self {
+            enabled: false,
+            rods_m: 183.,
+            bores: [("deep_boring", 548.), ("cable_tool", 2251.)].into_iter().map(|(n, m)| (n.to_string(), m)).collect(),
+        }
+    }
 }
 
 impl Rule for MarketNewsParams {
@@ -23,7 +43,26 @@ impl Rule for MarketNewsParams {
 
 impl MarketNewsParams {
     pub fn game() -> Self {
-        Self { enabled: true }
+        Self { enabled: true, ..Self::default() }
+    }
+
+    /// How deep each active town's tests prove the ground this month, m: the
+    /// rods', or the deepest way of boring the town knows (`inspect::KNOWS`,
+    /// the know from which a town may build a works of an idea).
+    pub fn reach(&self, st: &State, c: &Content) -> Vec<f64> {
+        let tools: Vec<(usize, f64)> = self
+            .bores
+            .iter()
+            .filter_map(|(name, &m)| c.tech_name.iter().position(|n| n == name).map(|t| (t, m)))
+            .collect();
+        (0..st.T_max)
+            .map(|i| {
+                tools
+                    .iter()
+                    .filter(|&&(t, _)| st.know.rows > i && st.know[(i, t)] > crate::inspect::KNOWS)
+                    .fold(self.rods_m, |r, &(_, m)| r.max(m))
+            })
+            .collect()
     }
 }
 
@@ -60,7 +99,9 @@ struct Mineral {
 #[derive(Clone, Debug, Default, PartialEq)]
 struct Surveys {
     rocks: Vec<usize>,
-    tested: Vec<bool>,
+    /// How deep each square has been tested, m: 0 where it never was. A
+    /// square is tested again once its town can bore deeper.
+    tested: Vec<f64>,
     minerals: Vec<Mineral>,
     local: Vec<Log>,
 }
@@ -110,7 +151,7 @@ pub fn start(st: &mut State, c: &Content) {
         }
         if !news.surveys.minerals.is_empty() {
             news.surveys.local = vec![Log::default(); n];
-            news.surveys.tested = vec![false; st.N];
+            news.surveys.tested = vec![0.; st.N];
             news.surveys.rocks = (0..st.N)
                 .map(|cell| {
                     let mut count = [0; crate::landform::ROCK_NAMES.len()];
@@ -127,11 +168,12 @@ pub fn start(st: &mut State, c: &Content) {
     st.market_news = Some(Box::new(news));
 }
 
-pub fn exchange(st: &mut State) {
+pub fn exchange(st: &mut State, c: &Content, p: &MarketNewsParams) {
     if let Some(mut news) = st.market_news.take() {
         news.deliver(st);
         if !news.surveys.minerals.is_empty() {
-            news.survey(st);
+            let reach = p.reach(st, c);
+            news.survey(st, &reach);
         }
         st.market_news = Some(news);
     }
@@ -211,7 +253,9 @@ impl MarketNews {
         total
     }
 
-    fn survey(&mut self, st: &State) {
+    /// Each active town tests one square a month, as deep as `reach` (m, a
+    /// town's) says it can bore.
+    fn survey(&mut self, st: &State, reach: &[f64]) {
         let mut counts = vec![Log::default(); self.towns];
         for (i, total) in counts.iter_mut().enumerate() {
             if st.town_active[i] {
@@ -226,13 +270,12 @@ impl MarketNews {
             if st.catch[cell] < 0
                 || !st.world.land[cell]
                 || st.urban[cell]
-                || s.tested[cell]
                 || s.minerals.iter().all(|m| m.public[cell])
             {
                 continue;
             }
             let i = st.catch[cell] as usize;
-            if !st.town_active[i] {
+            if !st.town_active[i] || s.tested[cell] >= reach[i] {
                 continue;
             }
             let sample = counts[i][s.rocks[cell]];
@@ -249,7 +292,8 @@ impl MarketNews {
             if score <= 0. {
                 continue;
             }
-            s.tested[cell] = true;
+            let deep = reach[town];
+            s.tested[cell] = deep;
             let mut hit = false;
             for m in &mut s.minerals {
                 if m.public[cell] {
@@ -259,7 +303,7 @@ impl MarketNews {
                 if field[cell] > 0.
                     && ds
                         .nodes(cell, st.world.W)
-                        .any(|k| d.holds(k) && d.top_m(k) <= 150.)
+                        .any(|k| d.holds(k) && f64::from(d.top_m(k)) <= deep)
                 {
                     m.public[cell] = true;
                     hit = true;

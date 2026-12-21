@@ -17,8 +17,8 @@
 #            none where some step down the chain has no hand's way (a crop ploughed by a beast)
 #   cheapest hours a load by matter's cheapest way in that decade, by hand or not, its plant charged as matter charges it
 #
-# Goods a works makes: 194; with a hand's way: 84. Known in 1750: 78; with a hand's way in 1750: 67.
-# With none (110):
+# Goods a works makes: 196; with a hand's way: 84. Known in 1750: 78; with a hand's way in 1750: 67.
+# With none (112):
 #   air_conditioner (no hand's way in any decade from 1940)
 #   arithmometer (no hand's way in any decade from 1860)
 #   beer (no good of matter's stands for it)
@@ -30,6 +30,7 @@
 #   colour_television (no hand's way in any decade from 1970)
 #   combine_harvester (no hand's way in any decade from 1950)
 #   cotton_gin (no hand's way in any decade from 1800)
+#   cpd_c12h26 (no hand's way in any decade from 1860)
 #   cpd_c2h6 (no hand's way in any decade from 1890)
 #   cpd_h2so4 (no hand's way in any decade from 1860)
 #   cpd_hcl (no hand's way in any decade from 1860)
@@ -95,11 +96,12 @@
 #   microprocessor (no hand's way in any decade from 1980)
 #   microwave_oven (no hand's way in any decade from 1970)
 #   milking_machine (no hand's way in any decade from 1920)
+#   min_crude_oil (no hand's way in any decade from 1860)
 #   mobile_phone (no hand's way in any decade from 2000)
 #   modern_car (no hand's way in any decade from 1990)
 #   modern_processor (no hand's way in any decade from 2010)
 #   motor_car (no hand's way in any decade from 1910)
-#   oil (no hand's way in any decade from 1930)
+#   oil (no hand's way in any decade from 1860)
 #   personal_computer (no hand's way in any decade from 1990)
 #   phonograph (no hand's way in any decade from 1890)
 #   power_loom (no hand's way in any decade from 1830)

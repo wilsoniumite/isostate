@@ -2339,6 +2339,37 @@ stage = 1
 headline = "A steam winder at the pit head at {town}"
 story = "{who} sets a rotary engine over the shaft at {town} to wind the coal and lift the stone. The horse gin is broken up, and the cage comes up three times as often."
 
+# Boring: how deep a town's tests prove the ground (docs/rules/market-news.md). Every town bores with rods turned by
+# hand, the coalfields' art since about 1618, to the 600 feet of the north of England's deepest bores in 1765
+# (`market_news.rods_m`). These two bore deeper, and a town that knows one tests its ground to that one's depth
+# (`market_news.bores`). Stage 1, as the canal is. Neither waits on a count: the Matter world says what each waits
+# on (crates/isostate-matter/data/choices.toml, [[idea]]), and history's year is its floor (`target`, and
+# crates/isostate-matter/data/abroad_history.toml).
+
+# Deep boring: iron rods lifted and dropped from a frame by a gang or a horse gin, the chisel striking the rock and
+# the hole cleared between blows. Mulot's bore at Grenelle, begun in 1833, struck water at 548 m on 26 February
+# 1841 (fr.wikipedia, "Puits de Grenelle"; en.wikipedia, "Fontaine du Puits de Grenelle", read 21 December 2026).
+[[tech]]
+name = "deep_boring"
+label = "Deep boring"
+causes = true
+target = 1841
+stage = 1
+headline = "A deep bore goes down at {town}"
+story = "{who} raises a frame over a field near {town} and drops a chisel on iron rods a hundred thousand times. The rods go down eighteen hundred feet, three times as deep as any borer's before, and what lies under the cover is known at last."
+
+# The cable tool: the chisel hung on a rope from a walking beam and lifted by a steam engine, the way of the salt
+# wells of the Kanawha. Drake's well at Titusville struck oil at 21 m on 27 August 1859 with a 6 hp engine; the
+# Goff well in West Virginia was taken to 2,251 m with cable tools in 1918 (crates/isostate-matter/data/reach.toml).
+[[tech]]
+name = "cable_tool"
+label = "The cable tool"
+causes = true
+target = 1859
+stage = 1
+headline = "A drilling rig at {town}"
+story = "{who} sets a steam engine and a walking beam over a well at {town}, and the tools rise and fall on a rope all day and all night. A rig goes down in a month where the rods took years, and the ground is proved to a depth no shaft will ever reach."
+
 [[tech]]
 name = "electric_drive"
 label = "The electric drive"
