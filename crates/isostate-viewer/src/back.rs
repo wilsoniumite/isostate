@@ -158,6 +158,7 @@ fn cut_years(r: &mut Replay, kept: usize) {
         r.town_pop[kept * nt..].fill(0.0);
         r.town_urban[kept * nt..].fill(0.0);
         r.town_wage[kept * nt..].fill(0.0);
+        r.town_living[kept * nt..].fill(0.0);
     }
     // what the ground holds and each town made
     let h = &mut r.holds;
@@ -391,7 +392,7 @@ pub(crate) fn differ(a: &Replay, b: &Replay) -> Vec<&'static str> {
     macro_rules! same_bits {
         ($($f:ident),*) => { $( if bits(&a.$f) != bits(&b.$f) { out.push(stringify!($f)); } )* };
     }
-    same_bits!(town_pop, town_urban, town_wage, firm_k, series, rent_scale);
+    same_bits!(town_pop, town_urban, town_wage, town_living, firm_k, series, rent_scale);
     macro_rules! same_print {
         ($($f:ident),*) => { $( if print_sum(&a.$f) != print_sum(&b.$f) { out.push(stringify!($f)); } )* };
     }

@@ -340,6 +340,9 @@ pub struct Replay {
     pub town_urban: Vec<f32>,
     /// the year's mean wage in every town, `[year, town]`; empty if the run has none
     pub town_wage: Vec<f32>,
+    /// each town's real income in the year, `[year, town]` (the record's `town_y`, the core's
+    /// `State::y_ratio`); empty if the run has none
+    pub town_living: Vec<f32>,
     /// One contiguous row of capacities per works, starting at its first
     /// recorded year. In a live game only years alive at year-end take space.
     pub firm_first: Vec<i32>,
@@ -1251,6 +1254,7 @@ pub(crate) fn parse(path: &str, buf: &[u8]) -> Result<Replay, String> {
     let rent_scale = if has("rent_scale") { f32s("rent_scale")? } else { Vec::new() };
     let dist = if has("dist") { u8s("dist")? } else { Vec::new() };
     let town_wage = if has("town_wage") { f32s("town_wage")? } else { Vec::new() };
+    let town_living = if has("town_y") { f32s("town_y")? } else { Vec::new() };
     // the three layers of town ground that is kept: all of them or none
     let (built, res, works) = if has("built") && has("res") && has("works") { (u8s("built")?, u8s("res")?, u8s("works")?) } else { (Vec::new(), Vec::new(), Vec::new()) };
     let use_ = u8s("use")?;
@@ -1697,6 +1701,7 @@ pub(crate) fn parse(path: &str, buf: &[u8]) -> Result<Replay, String> {
         town_pop: f32s("town_pop")?,
         town_urban: f32s("town_urban")?,
         town_wage,
+        town_living,
         firm_first: i32s("firm_first")?,
         firm_len: i32s("firm_len")?,
         firm_off: i32s("firm_off")?,
@@ -2660,6 +2665,7 @@ pub fn made_up(seed: u64, w: usize, h: usize, terrain: Vec<u8>, elev: Vec<u8>, r
         town_pop: vec![2000.0; nt],
         town_urban: vec![800.0; nt],
         town_wage: Vec::new(),
+        town_living: Vec::new(),
         firm_first: Vec::new(),
         firm_len: Vec::new(),
         firm_off: Vec::new(),

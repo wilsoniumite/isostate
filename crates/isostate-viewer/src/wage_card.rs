@@ -226,6 +226,10 @@ pub fn card(p: &mut ChildSpawnerCommands, f: &Handle<Font>, images: &mut Assets<
             let says = "What a month's work pays, the mean of the towns weighted by their people over the year.";
             line(p, f, "Wage", &format!("{}/mo", crate::overlay::coin(w)), tip("Wage", Some(format!("{}/mo", crate::overlay::coin(w))), says, Vec::new()));
         }
+        // and for a town what its households can buy, against the region
+        if let Some(t) = town {
+            crate::town_page::living(p, f, r, k, t);
+        }
         let Some(y) = y else {
             p.spawn(text(f, "No figures for this year", 13.0, MUTED));
             return;

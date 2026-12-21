@@ -22,6 +22,10 @@ What changed for a player in each marked version, the newest first. The game sho
 
 **The wage buys no more, for now.** Most made goods are still priced by the work done at home. Machines, gas and oil are short, and their prices cannot say so. So fewer people leave the land than history's did, and some towns go cold or hungry. Three fixes are planned; the first is a price that says when a good is short.
 
+**What a month's pay buys, town by town.** A town's card and its wage card now show Real income beside the region's. It is what a household can spend after rent, over the cost of a bare living there. It also has a map, and the Migration key gives it at both ends of the largest moves. A town on £1.58 a month turns out to be the place to be.
+
+**The map's keys reach the lowest town.** The keys of Wages and Prices now begin at the lowest town and give its figure. A good's Cost is now Cost floor, the least it could cost anywhere. Unit cost above it is what the good's firms really pay. The two had been introduced at parties as the same person.
+
 **Saves from 0.9.0 stay in 0.9.0.** A save now holds how deep each square has been bored. It also holds what each month's prices leave for the next. A game saved by 0.9.0 no longer opens here; finish it in 0.9.0.
 
 **Fastest stops promising two years a second.** Each speed is now at most its pace, and the line under the date gives the pace reached. A hunger item says where the region's workers were, against fifty years before. Take back now sits under a law set on the Laws tab. The button now knows it is a ceiling.

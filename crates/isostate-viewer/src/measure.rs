@@ -44,6 +44,7 @@ impl M {
     pub const GAP: M = M(22);
     #[allow(dead_code)]
     pub const USED: M = M(23);
+    pub const LIVING: M = M(24);
 
     /// Its row of the table.
     pub fn row(self) -> &'static Measure {
@@ -66,6 +67,15 @@ impl M {
 
     pub fn spec(self) -> Spec {
         self.row().spec.unwrap_or(Spec { log: false, pinned: None })
+    }
+
+    /// Whether its scale begins at the year's lowest town, and its key says what that is: the
+    /// figures of towns that lie evenly and are never below nothing, so that the lowest can add
+    /// no more than itself to the scale's length, where the highest could flatten the rest of it
+    /// (21 December 2026: the Wages key ended at "£5.00 and below", and the largest town's £1.58
+    /// read as £4).
+    pub fn from_lowest(self) -> bool {
+        matches!(self, M::PRICE | M::WAGES | M::COST | M::LIVING)
     }
 
     /// Whether the legend offers to lay its figures evenly in place of by
@@ -194,7 +204,7 @@ pub struct Measure {
 /// (the people of the town itself, the methods known), and the totals as a
 /// rate of ground or of people, which the Colour row can wash (people and
 /// output per km², output per head).
-pub static MEASURES: [Measure; 24] = [
+pub static MEASURES: [Measure; 25] = [
     Measure {
         word: "rent",
         at: Some(|r, k, _, c| rent_year(r, k, c)),
@@ -699,7 +709,7 @@ pub static MEASURES: [Measure; 24] = [
         rows: &[Row::Colour, Row::Labels],
         grid: None,
         town: Some(|r, k, g, t| r.holds.reckoned(k, t, g, r.header.goods.len())),
-        term: "Cost to make",
+        term: "Cost floor",
         of: Of::Area,
         unit: "£",
         total: false,
@@ -715,8 +725,8 @@ pub static MEASURES: [Measure; 24] = [
         tick: money_tick,
         trend: Some(Trend {
             figures: figures_cost,
-            what: |label| format!("What {label} costs to make"),
-            lead: |label, year, y0, _| format!("What {label} cost to make or bring in each town in {year} against {y0}"),
+            what: |label| format!("The cost floor of {label}"),
+            lead: |label, year, y0, _| format!("The least {label} could cost to make or bring in each town in {year} against {y0}"),
             soft: 0.06,
             lie: TrendLie::Land,
         }),
@@ -727,7 +737,7 @@ pub static MEASURES: [Measure; 24] = [
         rows: &[Row::Colour, Row::Labels],
         grid: None,
         town: Some(|r, k, g, t| r.holds.gap(k, t, g, r.header.goods.len()).map(|v| 100.0 * v)),
-        term: "Price over cost",
+        term: "Price over floor",
         of: Of::Area,
         unit: "%",
         total: false,
@@ -774,7 +784,41 @@ pub static MEASURES: [Measure; 24] = [
         tick: amount,
         trend: None,
     },
+    // what draws people from town to town (docs/rules/people.md, Migration), in Wages' style
+    Measure {
+        word: "income",
+        at: None,
+        rows: &[Row::Colour, Row::Labels],
+        grid: None,
+        town: Some(|r, k, _, t| living(r, k, t)),
+        term: "Real income",
+        of: Of::Area,
+        unit: "\u{00d7} bare living",
+        total: false,
+        takes: Takes::Nothing,
+        spec: Some(Spec { log: false, pinned: None }),
+        range: Range::Year,
+        money: false,
+        towns: true,
+        monthly: false,
+        sample: |r, k, _| towns_sample(r, k, |t| living(r, k, t)),
+        paint: |x| by_town(x, &MULBERRY, format!("Real income in {}", x.year()), &format!("What a worker's household can spend after house rent, over the cost of a bare living at the town's prices. {}", why_move(x.r, x.k))),
+        said: |r, k, c, _, _| said_by_town(r, k, c, "Real income", |t| living(r, k, t), times),
+        tick: times,
+        trend: Some(Trend {
+            figures: |r, k, _| (!r.town_living.is_empty()).then(|| towns_figures(r, k, |t| living(r, k, t))),
+            what: |_| "Real income".into(),
+            lead: |_, year, y0, _| format!("What a household can spend over the cost of a bare living in each town in {year} against {y0}, across its market area"),
+            soft: 0.06,
+            lie: TrendLie::Land,
+        }),
+    },
 ];
+
+/// So many times: "3.10×".
+pub fn times(v: f32) -> String {
+    format!("{v:.2}\u{00d7}")
+}
 
 /// A good's unit on the map, and how many of it one of the good's own units is: tonnes where a
 /// load has a mass (`docs/designs/units.md`), else the good's own units.
@@ -868,6 +912,7 @@ impl Ctx<'_> {
             ratio: self.m.switches_scale().then_some(self.scaling.log),
             missing: Vec::new(),
             shapes: Vec::new(),
+            ways: Default::default(),
         }
     }
 }
@@ -882,6 +927,7 @@ pub fn unit_words(m: M) -> &'static str {
         "price" | "cost" => "\u{a3} per unit",
         "made" => "units/yr per site",
         "wages" => "\u{a3}/mo",
+        "income" => "\u{d7} bare living",
         "residents" => "people per site",
         "deposits" => "richness",
         "traffic" | "trade" | "routes" => "units/yr",
@@ -899,7 +945,7 @@ pub fn unit_words(m: M) -> &'static str {
 
 /// A legend with no scale: a title and its tooltip.
 pub fn no_scale(title: String, note: String) -> Legend {
-    Legend { title, note, ramp: Vec::new(), ticks: Vec::new(), low: String::new(), high: String::new(), ends: String::new(), range: None, keys: Vec::new(), movers: None, ratio: None, missing: Vec::new(), shapes: Vec::new() }
+    Legend { title, note, ramp: Vec::new(), ticks: Vec::new(), low: String::new(), high: String::new(), ends: String::new(), range: None, keys: Vec::new(), movers: None, ratio: None, missing: Vec::new(), shapes: Vec::new(), ways: Default::default() }
 }
 
 fn wash_of(cells: Vec<u8>, under: Vec<u8>, legend: Legend, soft: f32, lines: bool) -> Wash {
@@ -1038,6 +1084,30 @@ pub fn wage(r: &Replay, k: usize, t: usize) -> Option<f32> {
     r.town_wage.get(k * r.n_towns + t).copied().filter(|w| w.is_finite() && *w > 0.0)
 }
 
+/// Town `t`'s real income in year `k`: what a worker's household has to spend a head after house
+/// rent, over the cost of a bare living at the town's prices, the year's mean. The number
+/// `people::migration` weighs (the core's `State::y_ratio`), read and not reckoned.
+pub fn living(r: &Replay, k: usize, t: usize) -> Option<f32> {
+    r.town_living.get(k * r.n_towns + t).copied().filter(|v| v.is_finite() && *v > 0.0)
+}
+
+/// The region's real income in year `k`: its towns' weighted by their people.
+pub fn living_region(r: &Replay, k: usize) -> Option<f32> {
+    let (sum, n) = (0..r.n_towns).filter_map(|t| Some((living(r, k, t)?, people(r, k, 0, t)?))).fold((0.0f64, 0.0f64), |a, (v, p)| (a.0 + f64::from(v * p), a.1 + f64::from(p)));
+    (n > 0.0).then(|| (sum / n) as f32)
+}
+
+/// Whether people follow real income in year `k`, or (after `CityParams::from`) wages and new
+/// jobs (`city::pull`).
+pub fn income_draws(r: &Replay, k: usize) -> bool {
+    i64::from(r.y0) + k as i64 <= isostate_core::city::CityParams::default().from
+}
+
+/// Why people move, in the year on the clock.
+pub fn why_move(r: &Replay, k: usize) -> &'static str {
+    if income_draws(r, k) { "People move toward towns where it is higher, sooner to near ones." } else { "Since 1900 people follow wages and new jobs instead." }
+}
+
 fn sample_price(r: &Replay, k: usize, which: usize) -> Option<Vec<f32>> {
     if !made(r, k, which, None) {
         return None;
@@ -1106,7 +1176,7 @@ fn prices_or_wages(x: &Ctx, is_price: bool) -> Wash {
     } else {
         format!("{lead} The lowest pay is at {}, {}, the highest at {}, {}.", town_name(r, lo.0), coin(lo.1), town_name(r, hi.0), coin(hi.1))
     };
-    wash_of(cells, Vec::new(), x.legend(title, note, stops, &sc, None), 0.06, false)
+    wash_of(cells, Vec::new(), x.legend(title, note, stops, &sc, Some(&format!("lowest {}", coin(lo.1)))), 0.06, false)
 }
 
 fn said_price(r: &Replay, k: usize, c: usize, good: usize, month: Option<&Month>) -> Option<String> {
@@ -1204,7 +1274,7 @@ fn cost_or_gap(x: &Ctx, gap: bool) -> Wash {
     let good = x.which;
     let label = r.header.goods.get(good).map_or("goods".to_string(), |g| g.label.to_lowercase());
     let value = |t: usize| if gap { r.holds.gap(k, t, good, ng).map(|v| 100.0 * v) } else { r.holds.reckoned(k, t, good, ng) };
-    let title = if gap { format!("The price of {label} over its cost in {}", x.year()) } else { format!("What {label} costs to make in {}", x.year()) };
+    let title = if gap { format!("The price of {label} over its cost floor in {}", x.year()) } else { format!("The cost floor of {label} in {}", x.year()) };
     let towns: Vec<(usize, f32)> = markets(r, k).into_iter().filter_map(|t| value(t).map(|v| (t, v))).collect();
     let lo = towns.iter().copied().min_by(|a, b| a.1.total_cmp(&b.1));
     let hi = towns.iter().copied().max_by(|a, b| a.1.total_cmp(&b.1));
@@ -1223,9 +1293,9 @@ fn cost_or_gap(x: &Ctx, gap: bool) -> Wash {
     }
     let words = |v: f32| if gap { (MEASURES[M::GAP.0 as usize].tick)(v) } else { coin(v) };
     let lead = if gap {
-        "Each market area takes its town's price of the year over what the good cost to make there or to bring in, less one: blue where it sells for more than it costs, red where it sells for less. A gap above draws new firms; a gap below closes them."
+        "Each market area takes its town's price of the year over the good's cost floor there, less one: blue where it sells for more, red where it sells for less. Firms pay market prices for materials, so a gap is not all profit."
     } else {
-        "Each market area takes what the good cost its town to make, by the least costly way the town knows, at the year's wage and rent and 12% a year on the equipment, or to bring in from the town where it cost least. It changes nothing in the game."
+        "Each market area takes the least a unit could cost its town: made by the least costly way the town knows, every material at its own cost floor, with 12% a year on the equipment, or brought from the town where it costs least. Firms pay market prices for materials, so none makes it for this."
     };
     let note = if lo.0 == hi.0 {
         format!("{lead} {} at {}.", words(lo.1), town_name(r, lo.0))
@@ -1234,7 +1304,8 @@ fn cost_or_gap(x: &Ctx, gap: bool) -> Wash {
     } else {
         format!("{lead} Lowest at {}, {}; highest at {}, {}.", town_name(r, lo.0), words(lo.1), town_name(r, hi.0), words(hi.1))
     };
-    let mut legend = x.legend(title, note, &MADDER, &sc, None);
+    let lowest = format!("lowest {}", words(lo.1));
+    let mut legend = x.legend(title, note, &MADDER, &sc, x.m.from_lowest().then_some(lowest.as_str()));
     if gap {
         legend.ramp = (0..24).map(|i| diverge(i as f32 / 23.0)).collect();
     }
@@ -1244,7 +1315,7 @@ fn cost_or_gap(x: &Ctx, gap: bool) -> Wash {
 fn said_cost(r: &Replay, k: usize, c: usize, good: usize, _: Option<&Month>) -> Option<String> {
     let g = r.header.goods.get(good)?;
     let ng = r.header.goods.len();
-    let term = format!("Cost of {}", g.label.to_lowercase());
+    let term = format!("Cost floor of {}", g.label.to_lowercase());
     let t = market(r, k, c)?;
     Some(match r.holds.reckoned_parts(k, t, good, ng) {
         Some((parts, from)) => {
@@ -1260,7 +1331,7 @@ fn said_gap(r: &Replay, k: usize, c: usize, good: usize, _: Option<&Month>) -> O
     let g = r.header.goods.get(good)?;
     let ng = r.header.goods.len();
     let t = market(r, k, c)?;
-    let term = format!("Price of {} over cost", g.label.to_lowercase());
+    let term = format!("Price of {} over floor", g.label.to_lowercase());
     Some(match (r.holds.price(k, t, good, ng), r.holds.reckoned(k, t, good, ng)) {
         (Some(p), Some(q)) => format!("{term}\t{:+.0}% at {}: {} against {}", 100.0 * (p / q - 1.0), town_name(r, t), coin(p), coin(q)),
         _ => format!("{term}\tnone at {}", town_name(r, t)),
@@ -1772,7 +1843,8 @@ fn by_town(x: &Ctx, stops: &[u32; 5], title: String, lead: &str) -> Wash {
     }
     let words = x.m.row().tick;
     let note = if lo.0 == hi.0 { format!("{lead} {} at {}.", words(lo.1), town_name(r, lo.0)) } else { format!("{lead} The least is at {}, {}, the most at {}, {}.", town_name(r, lo.0), words(lo.1), town_name(r, hi.0), words(hi.1)) };
-    wash_of(cells, Vec::new(), x.legend(title, note, stops, &sc, None), 0.06, false)
+    let lowest = format!("lowest {}", words(lo.1));
+    wash_of(cells, Vec::new(), x.legend(title, note, stops, &sc, x.m.from_lowest().then_some(lowest.as_str())), 0.06, false)
 }
 
 /// What a measure of towns says of a square: its market town's figure.
@@ -1821,6 +1893,7 @@ pub fn of_term(r: &Replay, term: &str) -> Option<(M, Option<usize>)> {
         "Rent" => M::RENT,
         "Way to market" => M::REACH,
         "Wage" | "Wages" => M::WAGES,
+        "Real income" => M::LIVING,
         "Workers on the land" => M::WORKERS,
         "Residents" => M::RESIDENTS,
         "Town ground" => M::GROWTH,
@@ -1836,7 +1909,7 @@ pub fn sends_term(term: &str) -> bool {
     let head = term.split(',').next().unwrap_or(term).trim();
     ["Price of ", "Output of ", "Busiest way", "Next way"].iter().any(|p| head.starts_with(p))
         || KINDS.iter().any(|k| k.label.eq_ignore_ascii_case(head))
-        || matches!(head, "Market area" | "People" | "people in its market area" | "Town" | "Town people" | "people in the town" | "Methods" | "Methods known" | "Market" | "Rent" | "Way to market" | "Wage" | "Wages" | "Workers on the land" | "Residents" | "Town ground" | "People per km\u{00b2}")
+        || matches!(head, "Market area" | "People" | "people in its market area" | "Town" | "Town people" | "people in the town" | "Methods" | "Methods known" | "Market" | "Rent" | "Way to market" | "Wage" | "Wages" | "Real income" | "Workers on the land" | "Residents" | "Town ground" | "People per km\u{00b2}")
 }
 
 // ------------------------------------------------------------------ trade between towns
@@ -1922,7 +1995,8 @@ fn paint_migration(x: &Ctx) -> Wash {
     let everyone = crate::arcs::all_moved(r, k).max(between);
     let drawn = crate::arcs::people_drawn(&all);
     let mut note = format!(
-        "Each arc is what one town lost to another in the year, those who went each way set against each other: wide where they left, narrow where they arrived. The largest are drawn, until they carry half of it. Each town's ring is what it gained, in green, or lost, in rust. {} moved between towns, {} of them net along {} arcs.",
+        "{} Each arc is what one town lost to another in the year, those who went each way set against each other: wide where they left, narrow where they arrived. The largest are drawn, until they carry half of it. Each town's ring is what it gained, in green, or lost, in rust. {} moved between towns, {} of them net along {} arcs.",
+        if income_draws(r, k) { "People move toward towns where real income is higher, sooner to near ones." } else { "People move toward towns where the wage is higher and firms take on workers." },
         ui::thousands(everyone),
         ui::thousands(drawn.iter().map(|m| m.2).sum::<f32>()),
         drawn.len()
@@ -1942,8 +2016,19 @@ fn paint_migration(x: &Ctx) -> Wash {
         [(s.red * 255.0) as u8, (s.green * 255.0) as u8, (s.blue * 255.0) as u8]
     };
     l.keys = vec![(ink(crate::marks::GAINED), "gained".to_string()), (ink(crate::marks::LOST), "lost".to_string())];
+    // why: what draws people, at the two ends of the largest arcs
+    l.ways = (if income_draws(r, k) { "Real income" } else { "Wage" }.to_string(), drawn.iter().rev().take(WAYS_SHOWN).filter_map(|&(a, b, _)| Some((format!("{} \u{2192} {}", town_name(r, a), town_name(r, b)), format!("{} \u{2192} {}", draws(r, k, a)?, draws(r, k, b)?)))).collect());
     l.ends = if by_sea > 0.0 { format!("{} moved, {} by sea", ui::thousands(everyone), ui::thousands(by_sea)) } else { format!("{} moved", ui::thousands(everyone)) };
     wash_of(cells, Vec::new(), l, 0.5, false)
+}
+
+/// How many of the largest arcs the Migration key gives the reason of.
+const WAYS_SHOWN: usize = 5;
+
+/// What draws people to town `t` in year `k`, as a figure: its real income, or after 1900 its wage
+/// (`city::pull` raises that by the works' new hands, which the record does not hold by town).
+fn draws(r: &Replay, k: usize, t: usize) -> Option<String> {
+    if income_draws(r, k) { living(r, k, t).map(times) } else { wage(r, k, t).map(coin) }
 }
 
 /// Who came to the square's town in the year and who left it, in the moves the arcs draw.
@@ -1952,7 +2037,11 @@ fn said_migration(r: &Replay, k: usize, c: usize, _: usize, _: Option<&Month>) -
     let all = crate::arcs::moves(r, k);
     let came: f32 = all.iter().filter(|m| m.1 == t).map(|m| m.2).sum();
     let left: f32 = all.iter().filter(|m| m.0 == Some(t)).map(|m| m.2).sum();
-    Some(format!("Arcs\t{} came, {} left", ui::thousands(came), ui::thousands(left)))
+    let arcs = format!("Arcs\t{} came, {} left", ui::thousands(came), ui::thousands(left));
+    Some(match draws(r, k, t) {
+        Some(v) => format!("{arcs}\n{}\t{v} at {}", if income_draws(r, k) { "Real income" } else { "Wage" }, town_name(r, t)),
+        None => arcs,
+    })
 }
 
 /// What the square's town sent of the good to other towns and received from them, by the books.

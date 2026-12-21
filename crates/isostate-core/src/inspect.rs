@@ -161,7 +161,14 @@ fn goods_card(sim: &Sim, set: crate::goods_groups::Set, k: usize) -> Result<crat
     // For an earlier year use what was known then. The record rounds a
     // town's share to a byte. Use the same threshold here and in replays.
     let known = crate::goods_groups::methods_known(k, st.T_max, C.NT, C.M, &sim.rec.town_active, &sim.rec.town_know);
-    crate::goods_groups::card_of_books(&key, C, h, j as usize, set, sim.params.merchant_spread, known.as_deref()).ok_or_else(|| "That goods group or good is not in this game's goods.".to_string())
+    let mut card = crate::goods_groups::card_of_books(&key, C, h, j as usize, set, sim.params.merchant_spread, known.as_deref()).ok_or_else(|| "That goods group or good is not in this game's goods.".to_string())?;
+    // what a unit costs the works that make it now: the year's line, which only the present has
+    if let (crate::goods_groups::Set::Good(g), true) = (set, j as usize + 1 == h.n) {
+        let makes = |f: usize| f < st.F_count && st.f_alive[f] && C.method_out[st.method(f)] == g;
+        let works = accounts::works_made(st).into_iter().filter(|w| makes(w.0));
+        card.unit_cost = crate::goods_groups::UnitCost::of(works.map(|(f, made)| (st.f_town[f], st.line_was.cost_year.get(f).copied().unwrap_or(f64::NAN), made)));
+    }
+    Ok(card)
 }
 
 /// The month about to be played, from the months played so far.
@@ -452,6 +459,9 @@ fn works(sim: &Sim, f: usize) -> Result<(String, Vec<Group>), String> {
     g.row("Utilisation", pct(st.f_u[f]));
     g.row("Supplied", pct(st.f_fill[f]));
     g.row("Value", money(crate::owners::works_value(st, C, f)));
+    if let Some(&c) = st.line_was.cost_year.get(f).filter(|c| c.is_finite() && **c > 0.0) {
+        g.row("Unit cost", money(c));
+    }
     g.row("Workers", whole(st.f_labor[f]));
     g.row("Cash", money(st.f_cash[f]));
     g.row("Ground rent", format!("{}/mo", money(st.f_rent[f])));

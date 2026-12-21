@@ -72,9 +72,15 @@ see = ["market_town", "transport"]
 wiki = ["Price"]
 
 [term.cost_to_make]
-name = "Cost to make"
+name = "Cost floor"
 says = "What a unit would cost made the least costly way, with every material at its own cost. It counts wages, rent, transport and 12% a year on equipment, or bringing it from another town. Firms pay market prices for materials, so a price far above it is not all profit."
 see = ["price", "equipment", "ground_rent", "transport"]
+
+[term.unit_cost]
+name = "Unit cost"
+says = "What a unit costs the firm that makes it, averaged over about a year. It counts materials and heat at market prices, wages, transport and the merchants' margin. Rent and equipment come on top."
+see = ["price", "materials", "labour", "cost_to_make"]
+wiki = ["Unit cost"]
 
 [term.margin]
 name = "Margin"
@@ -123,6 +129,12 @@ name = "Real wage"
 says = "What a month's wage buys at current prices. A real wage of 2 means twice the purchasing power of 1750."
 see = ["wage", "price"]
 wiki = ["Real wages"]
+
+[term.real_income]
+name = "Real income"
+says = "What a worker's household can spend after house rent, over the cost of a bare living at the town's prices. Until 1900 people move toward towns where it is higher. After 1900 they follow wages and new jobs."
+see = ["wage", "real_wage", "price"]
+wiki = ["Real income"]
 
 [term.output]
 name = "Output"

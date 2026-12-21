@@ -638,6 +638,34 @@ pub struct Card {
     /// Methods making the set's goods that some town knows and none used this
     /// year; None where what the towns know was not given.
     pub possible: Option<Vec<usize>>,
+    /// What a unit costs the works that make the good now (`inspect.rs` puts it in, from the
+    /// year's line): for a good alone, in the last year the books closed. The books of an
+    /// earlier year do not hold it, and nor does a recording.
+    pub unit_cost: Option<UnitCost>,
+}
+
+/// What a unit of a good costs the works that make it (`line::Was::cost_year`, the mean of
+/// about a year that a plan reads), each works weighted by what it made in the last closed year.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct UnitCost {
+    pub mean: f64,
+    /// each town's works': (town, cost, made), the town that made most first
+    pub towns: Vec<(usize, f64, f64)>,
+}
+
+impl UnitCost {
+    /// From each works' town, cost a unit and output; None where no works both made the good and has a cost.
+    pub fn of(works: impl Iterator<Item = (usize, f64, f64)>) -> Option<UnitCost> {
+        let mut by: std::collections::BTreeMap<usize, (f64, f64)> = Default::default();
+        for (t, cost, made) in works.filter(|w| w.1.is_finite() && w.1 > 0.0 && w.2 > 0.0) {
+            let e = by.entry(t).or_default();
+            *e = (e.0 + cost * made, e.1 + made);
+        }
+        let (worth, made) = by.values().fold((0.0, 0.0), |a, v| (a.0 + v.0, a.1 + v.1));
+        let mut towns: Vec<_> = by.into_iter().map(|(t, (w, q))| (t, w / q, q)).collect();
+        towns.sort_by(|a, b| b.2.total_cmp(&a.2).then(a.0.cmp(&b.0)));
+        (made > 0.0).then(|| UnitCost { mean: worth / made, towns })
+    }
 }
 
 impl Card {
