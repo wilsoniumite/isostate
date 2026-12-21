@@ -35,13 +35,41 @@ pub struct Need {
     pub width: f64,
 }
 
+/// FOR ROUND FIVE'S TRIALS: `ISOSTATE_FLOOR_MIX=1` has a need's floor bought
+/// of the goods that cost nearly the same a unit of it (`FLOOR_WIDTH`), where
+/// the rule gave all of it to the one cheapest by a hair: at the price where
+/// two foods cost the same a ration a whole town's floor went from one to the
+/// other, and no line could price either steadily (the state page, round four).
+pub fn floor_mix() -> bool {
+    static ON: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+    *ON.get_or_init(|| std::env::var("ISOSTATE_FLOOR_MIX").is_ok_and(|v| v.trim() == "1"))
+}
+
+/// The logit's width over the goods that serve a need at its floor: two goods
+/// a tenth apart in what a unit of the need costs are bought about three to
+/// one, and one half as dear again hardly at all. Picked by hand.
+pub const FLOOR_WIDTH: f64 = 0.1;
+/// A good with less than this weight beside the cheapest is left out of the floor.
+const FLOOR_LEAST: f64 = 1e-3;
+
+/// Good by good, each one's weight in a need's floor where a unit of the need
+/// costs `v` of it and `smin` of the cheapest (nothing past `FLOOR_LEAST`).
+fn floor_weight(v: f64, smin: f64) -> f64 {
+    let z = m::exp(-(v / smin - 1.0) / FLOOR_WIDTH);
+    if z >= FLOOR_LEAST { z } else { 0.0 }
+}
+
 /// What a town's shops offer for each need at the prices a household faces.
 #[derive(Clone, Debug, Default)]
 pub struct Shop {
-    /// The cost of a unit at the cheapest good that serves it (infinite: none).
+    /// The cost of a unit of the floor: at the cheapest good that serves it
+    /// (infinite: none), or under `floor_mix` in the floor's mix.
     pub least: Vec<f64>,
-    /// That good, and how many of it make a unit of the need.
+    /// The cheapest good, and how many of it make a unit of the need.
     pub cheap: Vec<(usize, f64)>,
+    /// The floor's mix: each good's quantity in a unit of the need at its floor
+    /// (the cheapest alone, unless `floor_mix`).
+    pub floor: Vec<Vec<(usize, f64)>>,
     /// The cost of a unit in the mix.
     pub unit: Vec<f64>,
     /// The mix: each good's quantity in a unit of the need.
@@ -57,6 +85,7 @@ impl Shop {
         let mut shop = Shop {
             least: vec![f64::INFINITY; S],
             cheap: vec![(usize::MAX, 0.0); S],
+            floor: vec![Vec::new(); S],
             unit: vec![f64::INFINITY; S],
             mix: vec![Vec::new(); S],
         };
@@ -77,7 +106,30 @@ impl Shop {
                 // a good for nothing: the mix is that good alone
                 shop.unit[s] = smin;
                 shop.mix[s].push(shop.cheap[s]);
+                shop.floor[s].push(shop.cheap[s]);
                 continue;
+            }
+            if floor_mix() {
+                let (mut zsum, mut u) = (0.0, 0.0);
+                for &(g, prop) in &servers[s] {
+                    let v = price[g] / prop;
+                    if prop > 0.0 && v.is_finite() {
+                        zsum += floor_weight(v, smin);
+                    }
+                }
+                for &(g, prop) in &servers[s] {
+                    let v = price[g] / prop;
+                    if prop > 0.0 && v.is_finite() {
+                        let sh = floor_weight(v, smin) / zsum;
+                        if sh > 0.0 {
+                            u += sh * v;
+                            shop.floor[s].push((g, sh / prop));
+                        }
+                    }
+                }
+                shop.least[s] = u;
+            } else {
+                shop.floor[s].push(shop.cheap[s]);
             }
             let theta = needs[s].width;
             let mut zsum = 0.0;
@@ -249,7 +301,23 @@ pub fn one_good(ch: Chose, x: f64, needs: &[Need], weights: &[f64], held: &[f64]
             continue;
         }
         let low = (needs[s].floor - held[s]).max(0.0);
-        if cheap.0 == g {
+        if floor_mix() && smin > 0.0 {
+            let (mut zsum, mut zg, mut prop_g) = (0.0, 0.0, 0.0);
+            for &(k, prop) in &servers[s] {
+                let v = at(k) / prop;
+                if prop > 0.0 && v.is_finite() {
+                    let z = floor_weight(v, smin);
+                    zsum += z;
+                    if k == g {
+                        zg = z;
+                        prop_g = prop;
+                    }
+                }
+            }
+            if prop_g > 0.0 && zsum > 0.0 {
+                q += low * ch.below * zg / zsum / prop_g;
+            }
+        } else if cheap.0 == g {
             q += low * ch.below * cheap.1;
         }
         if ch.below < 1.0 || !ch.lam.is_finite() || !(weights[s] > 0.0) {
@@ -307,8 +375,9 @@ pub fn goods_of(shop: &Shop, low: &[f64], more: &[f64], out: &mut Vec<(usize, us
     out.clear();
     for s in 0..low.len() {
         if low[s] > 0.0 {
-            let (g, per) = shop.cheap[s];
-            out.push((s, g, low[s] * per, 1.0 / per));
+            for &(g, per) in &shop.floor[s] {
+                out.push((s, g, low[s] * per, 1.0 / per));
+            }
         }
         if more[s] > 0.0 {
             for &(g, per) in &shop.mix[s] {

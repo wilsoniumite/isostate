@@ -779,6 +779,129 @@ fn main() {
             );
             println!("  hands asked at full fill and hands in works, month by month: {}", hired.iter().map(|(a, l)| format!("{a:.0}/{l:.0}")).collect::<Vec<_>>().join(" "));
         }
+        Some("food") => {
+            // one town's foods month by month from a save: the shelf as the month began, what
+            // was asked and sold, the shelf after, what the town made in the month (a year's
+            // count so far, less last month's), and the line: its price, what set it, what it
+            // asked the makers for, and what each of the town's ways and each town that sent
+            // any gave
+            let path = args.get(1).expect("a save");
+            let months: usize = arg("--months").map_or(12, |s| s.parse().expect("a count of months"));
+            let skip: usize = arg("--skip").map_or(0, |s| s.parse().expect("a count of months"));
+            let (_, mut g, _): (_, Game, Packed) = save::open_file(std::path::Path::new(path)).expect("the save");
+            let town = arg("--town").expect("--town NAME");
+            let t = g.sim.st.town_name.iter().position(|n| *n == town).expect("a town of that name");
+            g.sim.st.watch_markets = true;
+            let G = g.sim.content.G;
+            let foods: Vec<usize> = g.sim.content.servers[0].iter().map(|&(x, _)| x).filter(|&x| x < G).collect();
+            let kind = ["none", "works", "brought", "hand", "buyers", "to build", "shelf"];
+            for month in 0..skip + months {
+                let inv0 = g.sim.st.inv.clone();
+                let made0 = g.sim.st.town_prod.clone();
+                let turned = g.month().expect("a month");
+                if month >= skip {
+                    let st = &g.sim.st;
+                    let C = &g.sim.content;
+                    let line = &st.line;
+                    println!("{}-{:02} {} pop {:.0}, wage {:.3}, a month at home's price {:.3}", g.sim.year, g.month, town, st.pop[t], st.wage[t], line.home_price.get(t).copied().unwrap_or(f64::NAN));
+                    for &good in &foods {
+                        let k = t * G + good;
+                        let made = st.town_prod[(t, good)] - if made0.rows > t && st.town_prod[(t, good)] >= made0[(t, good)] { made0[(t, good)] } else { 0.0 };
+                        let ways: Vec<String> = line.ways[good]
+                            .iter()
+                            .enumerate()
+                            .filter(|(_, w)| w.town == t)
+                            .map(|(i, w)| format!("{:?} {:.3}x{:.0} gave {:.0}", w.from, w.cost, w.cap.min(1e9), line.gives[good][i]))
+                            .collect();
+                        let came: Vec<String> = line.flows.iter().filter(|f| f.1 == t && f.2 == good).map(|f| format!("{} {:.0}", st.town_name[f.0], f.3)).collect();
+                        let went: f64 = line.flows.iter().filter(|f| f.0 == t && f.2 == good).map(|f| f.3).sum();
+                        println!(
+                            "    {:<10} shelf {:>8.0} asked {:>8.0} sold {:>8.0} after {:>8.0} made {:>8.0} | line {:.4} by {} need {:.0} | ways: {} | the line brought: {} | sent {:.0}",
+                            C.good_name[good],
+                            inv0[(t, good)],
+                            st.month_requests[(t, good)],
+                            st.month_sold[(t, good)],
+                            st.inv[(t, good)],
+                            made,
+                            line.price[k],
+                            kind[line.set_by[k] as usize % 7],
+                            line.need[k],
+                            ways.iter().take(6).cloned().collect::<Vec<_>>().join("; "),
+                            came.iter().take(6).cloned().collect::<Vec<_>>().join(", "),
+                            went
+                        );
+                    }
+                    for s in st.engel.meals.month.staple.iter().filter(|s| s.town == t) {
+                        println!("    staple {}: stock {:.0} asked {:.0} arrived {:.0} sent {:.0}", C.good_name[s.good], s.stock, s.asked, s.arrived, s.sent);
+                    }
+                    for s in st.engel.meals.month.short.iter().filter(|s| s.town == t) {
+                        println!("    SHORT group {} {:.0} people held {:.2} ordered {:.2} got {:.2} ate {:.2}", s.group, s.people, s.opening, s.ordered, s.delivered, s.eaten);
+                    }
+                }
+                if turned {
+                    g.turn();
+                }
+            }
+        }
+        Some("merchants") => {
+            // the merchants' books year by year from a save: for `--town` and for all the
+            // towns together, what they took in less what they paid out, their dividend,
+            // their stock's worth and cash at the year's end, what they owe and may owe,
+            // and the months a group went short of food
+            let path = args.get(1).expect("a save");
+            let years: usize = arg("--years").map_or(10, |s| s.parse().expect("a count of years"));
+            let (_, mut g, _): (_, Game, Packed) = save::open_file(std::path::Path::new(path)).expect("the save");
+            let town = arg("--town");
+            let pick = town.as_ref().map(|n| g.sim.st.town_name.iter().position(|x| x == n).expect("a town of that name"));
+            let mut done = 0;
+            let mut short = vec![0usize; g.sim.st.price.rows];
+            while done < years {
+                let turned = g.month().expect("a month");
+                for s in &g.sim.st.engel.meals.month.short {
+                    if s.town < short.len() && s.group == 0 {
+                        short[s.town] += 1;
+                    }
+                }
+                if !turned {
+                    continue;
+                }
+                let year = g.sim.year;
+                g.turn();
+                done += 1;
+                let st = &g.sim.st;
+                let C = &g.sim.content;
+                let towns: Vec<usize> = (0..st.price.rows).filter(|&t| st.town_active[t]).collect();
+                let fig = |t: usize, name: &str| -> f64 {
+                    isostate_core::accounts::town_books(st, C, t, None).and_then(|b| b.figures.iter().find(|f| f.0 == name).map(|f| f.1)).unwrap_or(f64::NAN)
+                };
+                let owed = |t: usize| isostate_core::money::owed(st, isostate_core::money::Holder::Merchants(t));
+                let limit = |t: usize| isostate_core::money::limit(st, C, isostate_core::money::Holder::Merchants(t));
+                let row = |name: &str, ts: &[usize]| {
+                    let sum = |f: &str| ts.iter().map(|&t| fig(t, f)).filter(|v| v.is_finite()).sum::<f64>();
+                    println!(
+                        "{year} {name}: people {:.0}, households and owners spent {:.0}, merchants' net {:.0}, their dividend {:.0}, stock {:.0}, cash {:.0}, owed {:.0}, may owe {:.0}, months the hands went short {}",
+                        ts.iter().map(|&t| st.pop[t]).sum::<f64>(),
+                        sum("spend_households") + sum("spend_landlords"),
+                        sum("merchants_net"),
+                        sum("div_merchants"),
+                        sum("stock_value"),
+                        ts.iter().map(|&t| st.merch_cash[t]).sum::<f64>(),
+                        ts.iter().map(|&t| owed(t)).sum::<f64>(),
+                        ts.iter().map(|&t| limit(t)).sum::<f64>(),
+                        ts.iter().map(|&t| short[t]).sum::<usize>()
+                    );
+                };
+                row("all towns", &towns);
+                if let Some(t) = pick {
+                    row(&st.town_name[t], &[t]);
+                }
+                // the towns that owe most against what they may
+                let mut worst: Vec<(f64, usize)> = towns.iter().map(|&t| (owed(t) / limit(t).max(1e-9), t)).filter(|x| owed(x.1) > 0.0).collect();
+                worst.sort_by(|a, b| b.0.total_cmp(&a.0));
+                println!("    owing most of what they may: {}", worst.iter().take(6).map(|&(r, t)| format!("{} {:.2} ({:.0}, short {})", st.town_name[t], r, owed(t), short[t])).collect::<Vec<_>>().join("; "));
+                short.iter_mut().for_each(|x| *x = 0);
+            }
+        }
         Some("orders") => {
             // the plant on order, by good: how much the works wait for (at the town's prices),
             // what they asked of it in a month (a twelfth of what is to come) and what came

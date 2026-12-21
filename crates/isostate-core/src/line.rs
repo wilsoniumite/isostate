@@ -384,6 +384,26 @@ pub fn posting_month(t: usize, g: usize) -> u8 {
     ((crate::by_month::town_month(t) as usize + g) % 12) as u8
 }
 
+/// The first step of the makers' asking of a good from where last month left
+/// it, as a share of it, where the passes have not yet held it between a more
+/// and a less (`find`, under the bracket trial): a twentieth, doubled each
+/// pass. A step of the search's, not a rule of the game.
+const ASK_STEP: f64 = 0.05;
+
+/// FOR ROUND FIVE'S TRIALS: `ISOSTATE_CARRY=1` starts a month's search from
+/// the whole of what last month's left: the makers' asks along each good's
+/// price as its last pass had them (`Line::curves`), where the first pass
+/// asked last month's loads at any price, and a month at home's price at twice
+/// the step its search ended on (`Line::home_step`), where each month began
+/// with a whole step. The first pass of every month threw the prices of two
+/// thousand town-goods by up to twenty-five times (the trail of January to
+/// March 1800 on planet 2's half start), and the passes after it spent the
+/// month finding their way back.
+pub fn carry() -> bool {
+    static ON: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+    *ON.get_or_init(|| std::env::var("ISOSTATE_CARRY").is_ok_and(|v| v.trim() == "1"))
+}
+
 /// FOR ROUND FIVE'S TRIALS: `ISOSTATE_POSTED=1` has a works post its price:
 /// at its yearly review it sets what it asks a unit of its good at its town's
 /// market, its year's cost (with what it asks over its run under `full_cost`),
@@ -798,6 +818,11 @@ pub struct Line {
     /// land's that a town's works expect to get (`land_share`), learnt month by
     /// month from what the town got (`learn_land`)
     pub land_expect: Vec<f64>,
+    /// (T * G, `carry`): what the makers asked of each good along its price as
+    /// the last pass left it, and (T) each town's step of a month at home's
+    /// price: next month's first pass starts from them
+    curves: Vec<Curve>,
+    home_step: Vec<f64>,
     /// (F): the wage at which each works' run would just pay at what its good
     /// fetches where the line sold it: its town's wage and what its unit costs
     /// under the price, in its hours (infinite: the line costed no run of it,
@@ -1520,7 +1545,7 @@ fn held(st: &State, C: &Content, P: &Params, line: &Line, hh: Households) -> Hel
             start[k] = line.price[k];
         }
     }
-    let again = find(st, C, P, hh, Some(Start { price: &start, home: &line.home_price, inputs: &line.inputs }));
+    let again = find(st, C, P, hh, Some(Start { price: &start, home: &line.home_price, inputs: &line.inputs, curves: &line.curves, home_step: &line.home_step }));
     for k in (0..T * G).filter(|&k| line.made[k % G]) {
         let (a, b) = (line.price[k], again.price[k]);
         if a.is_finite() && a > 0.0 {
@@ -1550,6 +1575,8 @@ pub struct Start<'a> {
     pub price: &'a [f64],
     pub home: &'a [f64],
     pub inputs: &'a [f64],
+    pub(crate) curves: &'a [Curve],
+    pub(crate) home_step: &'a [f64],
 }
 
 /// The line on the state as it stands, found again until it settles, or for
@@ -1567,7 +1594,7 @@ pub fn find(st: &State, C: &Content, P: &Params, hh: Households, start: Option<S
     let spread = P.merchant_spread.clamp(0.0, 0.99);
     let active: Vec<usize> = (0..T).filter(|&t| st.town_active[t]).collect();
     let priced = |t: usize, g: usize| crate::prices::has_price(st, t, g);
-    let start = start.unwrap_or(Start { price: &st.price.data, home: &st.line_was.home_price, inputs: &st.line_was.inputs });
+    let start = start.unwrap_or(Start { price: &st.price.data, home: &st.line_was.home_price, inputs: &st.line_was.inputs, curves: &st.line.curves, home_step: &st.line.home_step });
     let mut p: Vec<f64> = if start.price.len() >= T * G { start.price[..T * G].to_vec() } else { st.price.data[..T * G].to_vec() };
     let runs = runs(st, C, P, &made);
     // what each works' plant can give with all its hands come (`Line::plant`)
@@ -1636,6 +1663,14 @@ pub fn find(st: &State, C: &Content, P: &Params, hh: Households, start: Option<S
     };
     let mut omega: Vec<f64> = (0..T).map(|t| if home[t] > 0.0 { was(t) } else { f64::NAN }).collect();
     let mut om_step = vec![1.0f64; T];
+    if carry() && start.home_step.len() == T {
+        for t in 0..T {
+            let s = start.home_step[t];
+            if s.is_finite() && s > 0.0 {
+                om_step[t] = (2.0 * s).min(1.0);
+            }
+        }
+    }
     let mut om_sign = vec![0.0f64; T];
     let mut home_asked = vec![0.0; T];
     // the most the search raises a month at home's price over its floor: a bound on the
@@ -1645,11 +1680,26 @@ pub fn find(st: &State, C: &Content, P: &Params, hh: Households, start: Option<S
     // (T * G; the first pass reads last month's), and when each good's last moved
     let mut made_in = if start.inputs.len() == T * G { start.inputs.to_vec() } else { vec![0.0; T * G] };
     let mut in_dir = vec![0.0; T * G];
+    // FOR ROUND FIVE'S TRIALS (`ISOSTATE_ASK_BRACKET=1`): the makers' asking of a good is
+    // closed on between the most it was held at and still asked for more (`in_lo`) and the
+    // least it was held at and asked for less (`in_hi`), by halves, where the old step went
+    // half way once and then all the way
+    static BRACKET: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+    let bracket = *BRACKET.get_or_init(|| std::env::var("ISOSTATE_ASK_BRACKET").is_ok_and(|v| v.trim() == "1"));
+    let mut in_lo = vec![f64::NAN; if bracket { T * G } else { 0 }];
+    let mut in_hi = vec![f64::NAN; if bracket { T * G } else { 0 }];
+    // (until it is held between the two it steps from last month's asking by a twentieth,
+    // then twice that, and so on: next month's asking is mostly this month's)
+    let mut in_step = vec![ASK_STEP; if bracket { T * G } else { 0 }];
     let mut in_at = vec![0usize; G];
     // what the makers ask of each good in each town along its price (T * G), as the last
     // pass gave them their making (none before the first pass, which reads last month's)
     let mut curve: Vec<Curve> = vec![Curve::default(); T * G];
     let mut curved = false;
+    if carry() && start.curves.len() == T * G {
+        curve = start.curves.to_vec();
+        curved = true;
+    }
     let fuels_made: Vec<usize> = C.fuel_goods.clone();
     let heat_of: Vec<f64> = fuels_made.iter().map(|&k| C.heat[k]).collect();
     let mut line = Line {
@@ -2036,6 +2086,47 @@ pub fn find(st: &State, C: &Content, P: &Params, hh: Households, start: Option<S
             if !(d.abs() > HOME_HELD * x.abs().max(made_in[k].abs()).max(1e-9)) {
                 continue;
             }
+            if bracket {
+                // (held at `m0` the makers asked for more, or for less: the asking that holds
+                // lies on that side of it. A bound it has since crossed is forgotten.)
+                let m0 = made_in[k];
+                if d > 0.0 {
+                    if in_hi[k].is_finite() && m0 >= in_hi[k] {
+                        in_hi[k] = f64::NAN;
+                    }
+                    in_lo[k] = if in_lo[k].is_finite() { in_lo[k].max(m0) } else { m0 };
+                } else {
+                    if in_lo[k].is_finite() && m0 <= in_lo[k] {
+                        in_lo[k] = f64::NAN;
+                    }
+                    in_hi[k] = if in_hi[k].is_finite() { in_hi[k].min(m0) } else { m0 };
+                }
+                let last = passes + 1 >= passes_most();
+                let next = if in_lo[k].is_finite() && in_hi[k].is_finite() {
+                    let (lo, hi) = (in_lo[k], in_hi[k]);
+                    if last || hi - lo <= HOME_HELD * hi.abs().max(1e-9) {
+                        lo // closed, or the last pass to come: it stands at the most the good's price bears
+                    } else if *x > lo && *x < hi {
+                        *x
+                    } else {
+                        0.5 * (lo + hi)
+                    }
+                } else if !(m0 > crate::prices::UNIT_CRUMB) {
+                    *x // from nothing: there is no asking to step from
+                } else {
+                    let s = in_step[k];
+                    in_step[k] = (2.0 * s).min(1e6);
+                    if d > 0.0 { x.min(m0 * (1.0 + s)) } else { x.max(m0 / (1.0 + s)) }
+                };
+                in_dir[k] = d;
+                if next != m0 {
+                    made_in[k] = next;
+                    in_at[k % G] = stamp + 1;
+                    any = true;
+                    pass.inputs += 1;
+                }
+                continue;
+            }
             made_in[k] = if d * in_dir[k] < 0.0 { made_in[k] + 0.5 * d } else { *x };
             in_dir[k] = d;
             in_at[k % G] = stamp + 1;
@@ -2240,6 +2331,10 @@ pub fn find(st: &State, C: &Content, P: &Params, hh: Households, start: Option<S
         line.price_year = (0..T * G).map(|k| mean(was.price_year.get(k), line.price[k])).collect();
     }
     line.inputs = made_in;
+    if carry() {
+        line.curves = curve;
+        line.home_step = om_step;
+    }
     line.offered = offered_of(&p);
     line.chosen = chosen;
     line.hh = hh;
