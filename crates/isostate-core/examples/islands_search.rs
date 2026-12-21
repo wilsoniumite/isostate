@@ -105,7 +105,7 @@ fn main() {
         let dlat = (step / r).to_degrees();
         let mut lat: f64 = -lim;
         while lat <= lim {
-            let dlon = (step / (r * lat.to_radians().cos().max(0.05))).to_degrees();
+            let dlon = (step / (r * isostate_globe::m::cos(lat.to_radians()).max(0.05))).to_degrees();
             let mut lon: f64 = -180.0;
             while lon < 180.0 {
                 let fr = isostate_globe::area::Area { lat: lat.to_radians(), lon: lon.to_radians(), ns_km: ns, ew_km: ew, radius_km: r };
@@ -142,7 +142,7 @@ fn main() {
             }
             let near = taken.iter().any(|&(la, lo)| {
                 let dy = (la - lat).to_radians() * r;
-                let dx = (lo - lon).to_radians() * r * lat.to_radians().cos();
+                let dx = (lo - lon).to_radians() * r * isostate_globe::m::cos(lat.to_radians());
                 (dx * dx + dy * dy).sqrt() < 80.0
             });
             if near {

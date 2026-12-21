@@ -27,10 +27,10 @@ use super::*;
 pub(super) const CARRIED: [(u64, &str, usize, &[(&str, usize)]); 6] = [
     (7, "", 145, &[("gas", 26), ("sulfur", 20), ("cryolite", 7), ("tin", 4), ("tungsten", 4), ("nickel", 2), ("platinum", 2), ("gold", 2), ("cobalt arsenide", 2), ("chromite", 1)]),
     (30, "", 165, &[("gas", 46), ("sulfur", 25), ("cryolite", 7), ("tin", 4), ("cobalt arsenide", 4)]),
-    (21, "", 205, &[("gas", 29)]),
+    (1, "", 212, &[("cobalt arsenide", 10), ("barite", 7), ("carbonatite", 1)]),
     (34, "", 182, &[("gas", 13), ("cobalt arsenide", 5), ("nickel", 4), ("barite", 3), ("platinum", 2), ("gold", 2), ("lead and zinc", 1)]),
-    (11, "", 183, &[("gas", 40), ("sulfur", 18), ("barite", 2)]),
-    (3, "lat=32.75,lon=-5.7", 158, &[("gas", 45), ("sulfur", 24), ("copper and zinc", 14), ("zinc oxide", 14), ("oil", 2)]),
+    (38, "", 189, &[("gas", 14), ("cobalt arsenide", 5), ("nickel", 4), ("barite", 3)]),
+    (39, "", 174, &[("gas", 49), ("sulfur", 26), ("oil", 2)]),
 ];
 
 /// What the row says of the region chosen.
