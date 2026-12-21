@@ -347,7 +347,10 @@ fn book_act(sim: &Sim, what: &str) -> Option<(i64, String)> {
             Some((towns, _)) => format!("Towns held {} of the people in {y}, past the book's {}.", pct(towns), pct(book::SCHOOLS_TOWNS)),
             None => format!("Towns held more than {} of the people in {y}.", pct(book::SCHOOLS_TOWNS)),
         },
-        ("schools", _) => format!("A generation, {} years, had passed since the last schools act in {y}.", book::GENERATION),
+        ("schools", _) => {
+            let before = acts[..i].iter().filter(|a| a.what == what).map(|a| a.year).next_back().unwrap_or(y);
+            format!("A generation, {} years, had passed since the schools act of {before}.", y - before)
+        }
         (_, 0) => {
             let old = sim.st.ages.years.iter().find(|a| a.year == y).map(|a| a.over64);
             match old {
