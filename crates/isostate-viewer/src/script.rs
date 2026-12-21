@@ -1475,11 +1475,16 @@ fn render_held(world: &mut World) {
     let report = world.get_resource::<bevy::render::renderer::RenderDevice>().and_then(|d| d.wgpu_device().generate_allocator_report());
     let gpu = report.as_ref().map(|r| (r.total_reserved_bytes, r.total_allocated_bytes));
     if let Some(r) = report.filter(|_| std::env::var_os("ISOSTATE_GPU_BLOCKS").is_some() && WANT_BLOCKS.swap(false, std::sync::atomic::Ordering::Relaxed)) {
-        let mut names: std::collections::BTreeMap<&str, usize> = Default::default();
+        // (by name, with their bytes, the largest first: what holds the graphics memory)
+        let mut names: std::collections::BTreeMap<&str, (usize, u64)> = Default::default();
         for a in &r.allocations {
-            *names.entry(a.name.as_str()).or_default() += 1;
+            let e = names.entry(a.name.as_str()).or_default();
+            e.0 += 1;
+            e.1 += a.size;
         }
-        eprintln!("gpu allocations by name: {names:?}");
+        let mut names: Vec<_> = names.into_iter().collect();
+        names.sort_by_key(|n| std::cmp::Reverse(n.1 .1));
+        eprintln!("gpu allocations by name: {}", names.iter().map(|(n, (k, b))| format!("{} x{k} {} MB", if n.is_empty() { "(unnamed)" } else { n }, b >> 20)).collect::<Vec<_>>().join("; "));
         let views: Vec<String> = world.query::<&bevy::render::view::ExtractedView>().iter(world).map(|v| format!("{:?}", v.retained_view_entity)).collect();
         eprintln!("views drawn: {}", views.join(", "));
         use bevy::render::render_phase::ViewBinnedRenderPhases;

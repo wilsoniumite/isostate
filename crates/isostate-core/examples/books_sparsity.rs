@@ -30,6 +30,7 @@ fn main() {
             println!("  part {n}: {:.1} MB, packed {:.1} MB", *raw as f64 * 1e-6, *p as f64 * 1e-6);
         }
     }
+    println!("the books kept for {:.1} s of the clock", b.seconds);
     println!("{path}: {n} years, {T} town slots, {} named, {} active now", st.town_name.len(), st.town_active.iter().filter(|&&a| a).count());
     for (name, width, per_town) in [("goods", KG, C.G), ("methods", KM, C.M), ("land", KL, C.NS)] {
         let (mut rows, mut live_rows, mut cells, mut live, mut empty_slot_live) = (0usize, 0usize, 0usize, 0usize, 0usize);
