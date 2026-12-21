@@ -3614,7 +3614,8 @@ fn legend_body(p: &mut bevy::ecs::hierarchy::ChildSpawnerCommands, f: &Handle<Fo
             for (ground, stops) in &l.missing {
                 let term = ground.chars().next().map_or(String::new(), |c| c.to_uppercase().chain(ground.chars().skip(1)).collect());
                 let says = format!("The region holds no {ground} within a working's reach, so it goes without {}.", stops.join(", ").to_lowercase());
-                let body = crate::tips::TipBody { term: term.clone(), says: crate::words::plain(says), small: true, ..default() };
+                // (its value the count the new game's card summed, start_page/can_make.rs)
+                let body = crate::tips::TipBody { term: term.clone(), value: Some(crate::clock::count(stops.len(), "good")), says: crate::words::plain(says), small: true, ..default() };
                 row.spawn((text(f, &term, 12.5, INK), Interaction::default(), crate::tips::Tip::new(format!("missing {ground}"), body)));
             }
         });

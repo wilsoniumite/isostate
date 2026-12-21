@@ -693,9 +693,13 @@ pub struct Holds {
     /// The fields of the ground by name (`isostate_core::record::STATIC_FIELDS`:
     /// fertility, ore, coal, rock, clay, pasture, forest_pot), 0 to 255 a cell.
     pub fields: Vec<(String, Vec<u8>)>,
-    /// The grounds the region lacks that stop a good, each with the goods it
-    /// stops (`isostate_core::mines::missing`); empty for a recorded run.
+    /// The grounds the region lacks that stop a good, each with the goods that
+    /// hang on it, the most first (`isostate_core::can_make::lacks_goods`);
+    /// empty for a recorded run.
     pub missing: Vec<(String, Vec<String>)>,
+    /// By good: the ground the region lacks that it waits on, for a good the
+    /// region can never make (`can_make::wanting`); empty for a recorded run.
+    pub wanting: Vec<Option<String>>,
     /// What each town made of each good in a year, `[year, town, good]`, with
     /// `made_towns` towns to a year; empty for a run that kept no books.
     pub made: Vec<f32>,

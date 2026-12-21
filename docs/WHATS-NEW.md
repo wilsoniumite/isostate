@@ -4,6 +4,8 @@ What changed for a player in each marked version, the newest first. The game sho
 
 ## 0.9.0-dev
 
+**The start says what a region can make.** Can make counts the goods its ground can ever give, and names what it lacks. The ready planets and the globe say theirs. A good the region can never make says why on its card. Planet 7, the game's own, has been found out: 151.
+
 **Saving takes a ninth of the time.** A save takes a ninth of the work it took. A save of 1900 is about a sixth larger. Saves made before open as ever. The disk has agreed to make room.
 
 **The game saves by the clock.** At Fastest the game saved every January and held two copies of itself in memory. It now saves every two minutes, and at once when you pause, edit or leave. The game takes about a gigabyte less at its worst. The saver no longer queues behind itself.

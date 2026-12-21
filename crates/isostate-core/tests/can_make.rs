@@ -25,4 +25,24 @@ fn planet_7_makes_151_of_its_goods_and_lacks_gas_sulphur_tin_tungsten_nickel_and
     let known = can_make::region_known(st, C);
     assert!(known.count <= r.count);
     assert!((0..C.G).all(|g| !known.can[g] || r.can[g]));
+    // the land alone, before a start is built, reads the same (the start page's and the globe's)
+    let land = isostate_core::landcells::generate_land(g.sim.params.seed, g.sim.params.W, g.sim.params.H, g.sim.params.n_towns, &g.sim.params.land);
+    assert_eq!(can_make::of_world(&land, C), r, "the land laid and the start built read alike");
+    // the card's words: each ground once, the most first
+    let lacks = can_make::lacks(&r, C);
+    let t = std::time::Instant::now();
+    let said = can_make::of_kept(7, &Default::default()).expect("planet 7 reads").expect("planet 7's region is kept");
+    println!("of_kept read planet 7 in {:.1} s", t.elapsed().as_secs_f64());
+    assert_eq!(said, can_make::Said { can: 151, of: 249, lacks: lacks.clone() });
+    println!("planet 7 lacks {lacks:?}");
+    assert_eq!(lacks.first().map(|(w, n)| (w.as_str(), *n)), Some(("gas", 27)));
+    let words: Vec<&str> = lacks.iter().map(|(w, _)| w.as_str()).collect();
+    assert_eq!(words.iter().filter(|&&w| w == "tin").count(), 1, "tin is named once: {words:?}");
+    // a good the region cannot make says which ground it waits on
+    let wanting = can_make::wanting(&r, C);
+    assert!((0..C.G).all(|x| !r.can[x] || wanting[x].is_none()));
+    let tin = (0..C.G).find(|&x| C.good_name[x] == "el_sn").or_else(|| (0..C.G).find(|&x| C.good_label[x].eq_ignore_ascii_case("tin")));
+    if let Some(tin) = tin {
+        assert_eq!(wanting[tin].as_deref(), Some("tin"));
+    }
 }

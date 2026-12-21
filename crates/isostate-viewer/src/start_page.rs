@@ -47,6 +47,7 @@ use crate::saves::{self, Listed};
 use crate::ui::{self, BTN, INK, MUTED, RULE};
 use crate::UiFont;
 
+mod can_make;
 mod globe;
 mod menu;
 
@@ -1092,12 +1093,13 @@ pub fn plugin(app: &mut App, asked: Option<Asked>, t0: std::time::Instant) {
     if let Some(a) = &asked {
         app.insert_resource(page_for(a.mode.clone(), t0));
     }
+    app.init_resource::<can_make::Row>();
     app.insert_resource(PageSize(asked.as_ref().map_or(SIZE, window_size)))
         .add_systems(OnEnter(AtMenu), (enter, setup).chain())
         // (after the pointer's own pass over the buttons, so that a button Enter presses stays pressed for the cards to see)
         // (the page asleep while the globe is open in its window: the keys go to the globe alone)
         .add_systems(PreUpdate, keys.after(bevy::input::InputSystems).after(bevy::ui::UiSystems::Focus).after(crate::tips::escape).run_if(globe::awake).run_if(in_state(Program::Menu)))
-        .add_systems(Update, (ui::button_colours, ui::row_colours, ui::wheel_lists, ui::scroll_thumbs, (pointer, presses, draw, relist_saves, draw_ready).chain().run_if(globe::awake), save_titles, draw_screens, fit, news_count, up_after, saved, go).chain().run_if(in_state(AtMenu)));
+        .add_systems(Update, (ui::button_colours, ui::row_colours, ui::wheel_lists, ui::scroll_thumbs, (pointer, presses, draw, relist_saves, draw_ready, can_make::draw_row).chain().run_if(globe::awake), save_titles, draw_screens, fit, news_count, up_after, saved, go).chain().run_if(in_state(AtMenu)));
     globe::plugin(app);
     if let Some(p) = picture {
         let globe = p.globe;
@@ -1406,7 +1408,17 @@ fn planet_row(c: &mut ChildSpawnerCommands, f: &Handle<Font>) {
             let r = ready.get(i);
             let (focus, press) = if r.is_some() { (Focus::Ready(i), Press::Ready(i)) } else { (Focus::NewPlanet, Press::NewPlanet) };
             let (name, says) = r.map_or(("New Planet", NEW_PLANET_SAYS), |r| (r.name, r.says));
-            row.spawn((Node { flex_direction: FlexDirection::Column, align_items: AlignItems::Center, row_gap: Val::Px(5.0), width: Val::Px(80.0), ..default() }, Interaction::default(), FocusPolicy::Block, press, tip(name, says)))
+            // a ready planet's tooltip says what its region can make (can_make.rs)
+            let mut chip_tip = tip(name, says);
+            if let Some(said) = r.and_then(|r| Island::parse(r.knobs).ok().and_then(|i| can_make::carried(r.seed, &i))) {
+                let mut body = (*chip_tip.body).clone();
+                body.rows = std::iter::once(("Can make".to_string(), format!("{} of {} goods", said.can, said.of)))
+                    .chain(said.lacks.iter().take(3).map(|(w, n)| (format!("No {w}"), crate::clock::count(*n, "good"))))
+                    .map(|(a, b)| (crate::words::plain(a), crate::words::plain(b)))
+                    .collect();
+                chip_tip.body = std::sync::Arc::new(body);
+            }
+            row.spawn((Node { flex_direction: FlexDirection::Column, align_items: AlignItems::Center, row_gap: Val::Px(5.0), width: Val::Px(80.0), ..default() }, Interaction::default(), FocusPolicy::Block, press, chip_tip))
                 .with_children(|ch| {
                     ch.spawn((
                         Node { width: Val::Px(50.0), height: Val::Px(50.0), border: UiRect::all(Val::Px(2.0)), border_radius: BorderRadius::MAX, justify_content: JustifyContent::Center, align_items: AlignItems::Center, ..default() },
@@ -1456,6 +1468,10 @@ fn new_card(row: &mut ChildSpawnerCommands, f: &Handle<Font>) {
         planet_row(c, f);
         for field in Field::NEW {
             field_row(c, f, field);
+            // what the planet's region can make, under the planet (can_make.rs)
+            if field == Field::Seed {
+                can_make::row(c, f);
+            }
         }
         c.spawn(Node { margin: UiRect::top(Val::Px(10.0)), column_gap: Val::Px(10.0), align_items: AlignItems::Center, ..default() }).with_children(|b| {
             b.spawn((
