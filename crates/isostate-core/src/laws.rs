@@ -78,6 +78,10 @@ pub struct Sheet {
     pub income: [f64; 2],
     /// why nothing would have moved, where nothing would have
     pub idle: Option<&'static str>,
+    /// the years a programme takes to grow to what the sheet reads, where it
+    /// does not come all at once (schools grow by `year_room` of the law a year:
+    /// the sheet reads the law at its full reach, the first year a part of it)
+    pub reach: Option<u32>,
 }
 
 impl Sheet {
@@ -325,7 +329,7 @@ impl Books {
     }
 
     fn sheet(&self) -> Sheet {
-        Sheet { year: self.year, lines: Vec::new(), given_up: 0.0, given_up_what: "", people: self.people, income: self.income, idle: None }
+        Sheet { year: self.year, lines: Vec::new(), given_up: 0.0, given_up_what: "", people: self.people, income: self.income, idle: None, reach: None }
     }
 
     /// The wage-weighted sum over the towns of `f(row)` a month, for a year.
@@ -451,6 +455,10 @@ fn school_sheet(b: &Books, P: &Params, now: f64, alt: f64) -> Sheet {
     let hands = P.state.school_hands;
     let cost = b.year_of(|r| (purse::pupils(r, alt) - purse::pupils(r, now)) * hands);
     programme(&mut s, b, cost, "Teachers' pay");
+    // more school comes by `year_room` of the law a year (`purse::close_year`)
+    if cost > 0.0 && P.state.year_room > 0.0 && P.state.year_room < 1.0 {
+        s.reach = Some((1.0 / P.state.year_room).ceil() as u32);
+    }
     // children and the young at school earn nothing: ten to nineteen, at their ages' rates
     s.given_up = b.year_of(|r| (10..20).map(|a| (at_school(alt, a) - at_school(now, a)) * r[a / 5] / 5.0 * P.who_works.rate(a / 5)).sum());
     s.given_up_what = "Children's wages";
@@ -772,6 +780,9 @@ mod tests {
         assert!(s.given_up > 0.0 && (s.given_up - kids).abs() < 1e-9, "{} {kids}", s.given_up);
         // the owners pay nothing toward it: the rate is on pay
         assert_eq!(s.net(Who::Owners), 0.0);
+        // and it is the law at its full reach, which schools grow to by `year_room` a year
+        // (laws-truth: six years read £543k in 1850, and the books paid £88k the year after)
+        assert_eq!(s.reach, Some((1.0 / P.state.year_room).ceil() as u32));
         assert_eq!(s.stand(Who::Workers), -1);
     }
 
