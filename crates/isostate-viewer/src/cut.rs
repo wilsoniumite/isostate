@@ -77,6 +77,9 @@ pub struct Cut {
     pub n: Vec2,
     /// and where it stands: a spot p is taken away where n · p > d
     pub d: f32,
+    /// how many times deeper the face draws what lies under the ground than the hills are drawn
+    /// (`stretch_for`); nought where nobody has said, which is once
+    pub stretch: f32,
 }
 
 impl Cut {
@@ -94,8 +97,35 @@ impl Cut {
     /// The cut through `target`, seen from a camera turned `yaw` about it.
     pub fn through(target: Vec3, yaw: f32) -> Cut {
         let n = Vec2::new(yaw.sin(), yaw.cos());
-        Cut { on: true, n, d: n.dot(target.xz()) }
+        Cut { on: true, n, d: n.dot(target.xz()), stretch: 1.0 }
     }
+
+    /// The same cut, seen from a camera `dist` cells from what it looks at (`stretch_for`).
+    pub fn seen_from(self, dist: f32) -> Cut {
+        Cut { stretch: stretch_for(dist), ..self }
+    }
+
+    /// How far under the ground `m` metres are drawn on the face, in cells: as the hills are
+    /// (`newland::rise`), times the cut's stretch.
+    pub fn down(&self, m: f32) -> f32 {
+        crate::newland::rise(m) * self.stretch.max(1.0)
+    }
+}
+
+/// How much of the camera's distance the known ground under the face (`DEPTH_M`) is drawn as, in
+/// cells: from the cut's tilt, the face from the ground at the middle of the view down to the
+/// foot of the window is some 0.36 of the distance, and this is two thirds of it (picked by
+/// hand from pictures of planet 7, 21 December 2026).
+const KNOWN_PER_DIST: f32 = 0.24;
+
+/// How many times deeper than the hills the face draws what lies under the ground, seen from
+/// `dist` cells: so that the 400 m known take two thirds of the face's height on the screen,
+/// and never less than the hills' own (Stella: the core is true and the view exaggerates). It goes
+/// in steps of an eighth of a doubling, so that the face is built again only every tenth or so
+/// of the camera's distance as it draws in or out.
+pub fn stretch_for(dist: f32) -> f32 {
+    let raw = (KNOWN_PER_DIST * dist / crate::newland::rise(DEPTH_M)).max(1.0);
+    ((raw.log2() * 8.0).round() / 8.0).exp2().max(1.0)
 }
 
 /// Press the Cut button.
@@ -143,7 +173,7 @@ pub fn register(app: &mut App) {
 
 /// The cut's systems, for the game.
 pub fn plugin(app: &mut App) {
-    app.init_resource::<Cut>().add_systems(Update, (toggle, follow, (to_materials, hide_movers, build_face, name_layers)).chain());
+    app.init_resource::<Cut>().add_systems(Update, (toggle, follow, (to_materials, hide_movers, build_face, name_layers, show_stretch)).chain());
 }
 
 /// How steeply the camera looks down at most once the land is cut, radians (some 29 degrees):
@@ -153,7 +183,7 @@ const CUT_PITCH: f32 = 0.5;
 fn toggle(keys: Res<ButtonInput<KeyCode>>, cards: Res<crate::game::CardOpen>, buttons: Query<&Interaction, (Changed<Interaction>, With<CutButton>)>, mut orbit: ResMut<crate::Orbit>, mut cut: ResMut<Cut>) {
     let pressed = buttons.iter().any(|i| *i == Interaction::Pressed);
     if pressed || (keys.just_pressed(KeyCode::KeyC) && !cards.0) {
-        *cut = if cut.on { Cut::default() } else { Cut::through(orbit.target, orbit.yaw) };
+        *cut = if cut.on { Cut::default() } else { Cut::through(orbit.target, orbit.yaw).seen_from(orbit.dist) };
         if cut.on && orbit.pitch > CUT_PITCH {
             orbit.pitch = CUT_PITCH;
         }
@@ -165,8 +195,8 @@ fn follow(orbit: Res<crate::Orbit>, mut cut: ResMut<Cut>) {
     if !cut.on {
         return;
     }
-    let now = Cut::through(orbit.target, orbit.yaw);
-    if (now.n - cut.n).length() > 1e-4 || (now.d - cut.d).abs() > 1e-4 {
+    let now = Cut::through(orbit.target, orbit.yaw).seen_from(orbit.dist);
+    if (now.n - cut.n).length() > 1e-4 || (now.d - cut.d).abs() > 1e-4 || now.stretch != cut.stretch {
         *cut = now;
     }
 }
@@ -290,6 +320,26 @@ fn build_face(
     }
 }
 
+/// The key's figure of how many times its size the face draws a depth (`show_stretch`).
+#[derive(Component)]
+pub struct DepthScale;
+
+/// How many times its size a depth under the ground is drawn on the face: the hills' own times
+/// the cut's stretch.
+fn depth_times(cut: &Cut) -> f32 {
+    crate::newland::RELIEF * crate::newland::relief() * cut.stretch.max(1.0)
+}
+
+/// The key's "Depth ×N", as the camera draws in and out.
+fn show_stretch(cut: Res<Cut>, mut texts: Query<&mut Text, With<DepthScale>>) {
+    let words = format!("Depth ×{:.0}", depth_times(&cut));
+    for mut t in &mut texts {
+        if t.0 != words {
+            t.0 = words.clone();
+        }
+    }
+}
+
 /// One of the names on the face's edge (`name_layers`).
 #[derive(Component)]
 struct LayerName(usize);
@@ -384,7 +434,7 @@ fn edge_names(r: &Replay, g: &Ground, tl: &crate::Timeline, cut: &Cut, cam: &Cam
     let cell = (p.y.floor() as usize).min(r.h - 1) * r.w + (p.x.floor() as usize).min(r.w - 1);
     let k = (tl.t.floor().max(0.0) as usize).min(r.ny.saturating_sub(1));
     let (ground, _) = section_at(g, p.x, p.y);
-    let at_depth = |m: f32| cam.world_to_viewport(cam_at, Vec3::new(p.x, ground - crate::newland::rise(m), p.y)).ok();
+    let at_depth = |m: f32| cam.world_to_viewport(cam_at, Vec3::new(p.x, ground - cut.down(m), p.y)).ok();
     let rock_kind = land.rock.get(node).copied().unwrap_or(0) as usize;
     let mut out: Vec<(String, f32, f32)> = Vec::new();
     let mut last_y = f32::MIN;
@@ -593,7 +643,7 @@ pub fn face(r: &Replay, g: &Ground, slots: &crate::scatter::Slots, k: usize, cut
     let at = |s: f32| foot + t * s;
     let toward = Vec3::new(cut.n.x, 0.0, cut.n.y);
     let left = lefts(r, k);
-    let deep = crate::newland::rise(DEPTH_M);
+    let deep = cut.down(DEPTH_M);
     let step = 1.0 / land.fine as f32;
     // the flat foot of the face, under the deepest of what is drawn
     let n = ((s1 - s0) / step).ceil() as usize;
@@ -608,7 +658,10 @@ pub fn face(r: &Replay, g: &Ground, slots: &crate::scatter::Slots, k: usize, cut
     };
     for i in 0..n {
         let (sa, sb) = (s0 + i as f32 * step, (s0 + (i + 1) as f32 * step).min(s1));
-        let ((ha, wa), (hb, wb)) = (line[i], line[i + 1]);
+        // (the depth of water stretched as the ground's is: the water's surface stays where it is
+        // drawn, and its bed goes down)
+        let wet = |(h, w): (f32, Option<f32>)| (w.map_or(h, |w| w - (w - h).max(0.0) * cut.stretch.max(1.0)), w);
+        let ((ha, wa), (hb, wb)) = (wet(line[i]), wet(line[i + 1]));
         let mid = at(0.5 * (sa + sb));
         let (fx, fz) = ((mid.x * land.fine as f32).floor(), (mid.y * land.fine as f32).floor());
         if fx < 0.0 || fz < 0.0 || fx as usize >= land.fw || fz as usize >= land.fh {
@@ -628,11 +681,17 @@ pub fn face(r: &Replay, g: &Ground, slots: &crate::scatter::Slots, k: usize, cut
         let fine_line = |b: &mut Builder, ya: f32, yb: f32, half: f32, c: [f32; 4]| {
             b.quad_toward([v(sa, ya + half) + lift, v(sb, yb + half) + lift, v(sb, yb - half) + lift, v(sa, ya - half) + lift], [c; 4], toward);
         };
-        let rise = crate::newland::rise;
+        let rise = |m: f32| cut.down(m);
+        let pale = pale_rock();
         for (from, to, c) in column(land, node, cell, &left) {
-            quad(&mut b, ha - rise(from), hb - rise(from), ha - rise(to), hb - rise(to), c);
+            let drawn = if pale && is_rock(c) && c != SOIL { paler(c) } else { c };
+            quad(&mut b, ha - rise(from), hb - rise(from), ha - rise(to), hb - rise(to), drawn);
             // a deposit and what is worked of it stand apart from the plain rock: edged in a fine
-            // line of its own colour, darker, and what is worked out hatched
+            // line of its own colour, darker, and what is worked out hatched (or, the other look,
+            // the plain rock paled and nothing edged)
+            if pale {
+                continue;
+            }
             if c == WORKED || !is_rock(c) {
                 let edge = hex(darker(darker(c)));
                 fine_line(&mut b, ha - rise(from), hb - rise(from), EDGE, edge);
@@ -691,6 +750,20 @@ fn is_rock(c: u32) -> bool {
     c == SOIL || ROCK.contains(&c)
 }
 
+/// `ISOSTATE_CUT_LOOK=pale`: the face's other look, set beside the one chosen for Stella's
+/// pictures (21 December 2026): the plain rock paled toward the paper, and no deposit edged or
+/// worked ground hatched.
+fn pale_rock() -> bool {
+    static PALE: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+    *PALE.get_or_init(|| std::env::var("ISOSTATE_CUT_LOOK").as_deref() == Ok("pale"))
+}
+
+/// A colour half way to the paper.
+fn paler(c: u32) -> u32 {
+    let ch = |s: u32, paper: u32| (((c >> s) & 0xff) + paper) / 2;
+    (ch(16, 0xf4) << 16) | (ch(8, 0xee) << 8) | ch(0, 0xe2)
+}
+
 fn darker(c: u32) -> u32 {
     let ch = |s: u32| ((((c >> s) & 0xff) as f32) * 0.72) as u32;
     (ch(16) << 16) | (ch(8) << 8) | ch(0)
@@ -708,7 +781,7 @@ fn pits(b: &mut Builder, r: &Replay, g: &Ground, slots: &crate::scatter::Slots, 
         let q = cut.n * (cut.d - BEHIND) + t * s;
         Vec3::new(q.x, y, q.y) + lift
     };
-    let rise = crate::newland::rise;
+    let rise = |m: f32| cut.down(m);
     let sectors = &r.holds.sectors;
     let list = r.workings.get(k);
     for pit in crate::scatter::pits::standing(r, slots, k) {
@@ -796,12 +869,19 @@ fn pits(b: &mut Builder, r: &Replay, g: &Ground, slots: &crate::scatter::Slots, 
 pub fn key(p: &mut bevy::ecs::hierarchy::ChildSpawnerCommands, f: &Handle<Font>, r: &Replay, card_w: f32) {
     use crate::ui::{text, INK, MUTED};
     let says = format!(
-        "The land is cut along a line through what the camera looks at; turn or move the camera to move it. Each deposit is a band at its depth; its thickness shows its richness, not its metres. The upper part of a band is what the pits have taken. Depths are drawn {:.0} times, as the hills are; the lines are every 100 m. The rock is the one at the surface.",
+        "The land is cut along a line through what the camera looks at; turn or move the camera to move it. Each deposit is a band at its depth; its thickness shows its richness, not its metres. The upper part of a band is what the pits have taken. The hills are drawn {:.0} times their height. Depths under the ground are drawn deeper still, as Depth says, so that the seams can be seen. The lines are every 100 m. The rock is the one at the surface.",
         crate::newland::RELIEF * crate::newland::relief()
     );
     let tip = crate::tips::Tip::new("Under the ground", crate::tips::TipBody { term: "Under the ground".into(), says: crate::words::plain(says), ..default() });
     p.spawn((Node { width: Val::Px(card_w), margin: UiRect::top(Val::Px(3.0)), ..default() }, Interaction::default(), tip)).with_children(|row| {
         row.spawn(text(f, "Under the ground", 13.5, INK));
+    });
+    let depth_tip = crate::tips::Tip::new(
+        "Depth",
+        crate::tips::TipBody { term: "Depth".into(), says: crate::words::plain("How many times its size a depth under the ground is drawn on the face. The figure grows as the camera draws back, so the known ground fills the face. The names give each depth in metres.".to_string()), ..default() },
+    );
+    p.spawn((Node { width: Val::Px(card_w), ..default() }, Interaction::default(), depth_tip)).with_children(|row| {
+        row.spawn((text(f, "Depth ×1", 12.0, MUTED), DepthScale));
     });
     let Some(land) = r.land.as_deref() else {
         p.spawn(text(f, "No deposits known", 12.0, MUTED));
