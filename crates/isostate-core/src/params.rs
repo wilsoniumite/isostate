@@ -782,7 +782,8 @@ pub fn default_params() -> Params {
         highways: crate::highways::HighwayParams::game(),
         // half settled, the game's start since 20 December 2026, and the frontier's rules that come
         // with it (`landfall::half`; docs/rules/landfall.md)
-        start: crate::landfall::StartParams { half: true, ..crate::landfall::StartParams::default() },
+        // with its old country as full as England's land was in 1751 (since 21 December 2026, `start.density`)
+        start: crate::landfall::StartParams { half: true, density: crate::landfall::ENGLAND_1751, ..crate::landfall::StartParams::default() },
         frontier: crate::frontier::FrontierParams::game(),
         immigration: crate::immigration::ImmigrationParams::default(),
         care: crate::care::CareParams::game(),
