@@ -4,6 +4,22 @@ Written on 21 December 2026 by Claude (piece `year-fast`). This page answers two
 
 Stella, 21 December 2026: "The biggest challenge right now is stabilizing the market and making it good, and also making the game run smooth." The bar is the manager's reading, not her words: the slowest year of a whole game under six seconds on her machine, and three as the aim.
 
+## In short
+
+**The late years are slow because of the number of works, each at main's cost.** This was timed with carting paid in hands (branch `freight-in-hands` at 7527e702, which cures the full countries' famine), half start, one core thread, in processor seconds:
+
+| planet | 1946-50 | 1996-2000 | slowest year | works then | towns then |
+|---|---|---|---|---|---|
+| 7 | 5.9 | 10.5 | 12.8 (2033) | 21,000 | 66 |
+| 1 | 8.5 | 13.4 | 17.4 (2004) | 37,900 | 64 |
+| 8 | 11.0 | 13.8 | 21.5 (2032) | 46,700 | 74 |
+
+The 310 s a year once seen on planet 8 near 1884 was the crowded machine's clock: that year now takes about 6 processor seconds.
+
+A works costs the year about 0.2 ms, on main and with carting in hands, at 10,000 works and at 47,000. The market's month is about 60% of a late year, and entry another 10 to 12%. The cures are therefore fewer works for the same make, and the month worked on several threads. Both belong to the market's rework (`supply-turn`); both are designed below.
+
+**The save was the largest single cost** (16.9 to 34 processor seconds a year). It is cut by a ninth, and that cut has landed.
+
 ## The measure
 
 The turn's timer (`turn_times.rs`, `ISOSTATE_TURN_TIMES`) now keeps two figures for every step:
