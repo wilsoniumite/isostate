@@ -133,9 +133,6 @@ fn page(p: &mut ChildSpawnerCommands, f: &Handle<Font>, images: &mut Assets<Imag
         // a click opens the wage card under the row (wage_card.rs)
         let tip = people("Wage", "What a month's work pays in the town and its market area, on the mean. A click opens what holds it.", TownOf::Wage);
         crate::wage_card::wage_row(p, f, &crate::overlay::coin(w), tip, wage_open);
-        if wage_open {
-            crate::wage_card::card(p, f, images, r, k, Some(t));
-        }
     }
     if let Some((here, all)) = crate::goods_card::methods_count(r, k, t) {
         p.spawn((Node { justify_content: JustifyContent::SpaceBetween, align_items: AlignItems::Center, column_gap: Val::Px(10.0), ..default() }, tip("Methods", "The methods known in this town, of those known anywhere in the region that year."), crate::overlay::MarkRow)).with_children(|row| {
@@ -147,6 +144,10 @@ fn page(p: &mut ChildSpawnerCommands, f: &Handle<Font>, images: &mut Assets<Imag
                 r.spawn((text(f, &format!("{here}/{all}"), 14.0, INK), TextLayout::default().with_no_wrap()));
             });
         });
+    }
+    // the wage card, opened by the Wage row, under the town's figures (wage_card.rs)
+    if wage_open {
+        crate::wage_card::card(p, f, images, r, k, Some(t));
     }
     trade(p, f, r, k, t, year);
 }

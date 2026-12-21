@@ -1485,7 +1485,7 @@ keep!(SeriesMeta { label, group, unit });
 use crate::tasks::TaskTable;
 keep!(TaskTable { spread, closed, method, sector, carting, uses, plant_goods, whole_method, whole_sector, whole_carting });
 use crate::tasks::TasksYear;
-keep!(TasksYear { year, work, held, aim, hands, minders, target, waterline, margin_gap, book, wear, town_work, town_held, town_wage, land_work, land_held, land_aim, land_hands, land_minders, carters, land_return, land_book, run_used, use_run, use_at_one, farm_out, farm_hands, nitrogen_out, breeding_out, land_ceiling, cart_work, cart_held, cart_aim, cart_hands, cart_kappa, cart_book } else { town_aim, town_next, next_over });
+keep!(TasksYear { year, work, held, aim, hands, minders, target, waterline, margin_gap, book, wear, town_work, town_held, town_wage, land_work, land_held, land_aim, land_hands, land_minders, carters, land_return, land_book, run_used, use_run, use_at_one, farm_out, farm_hands, nitrogen_out, breeding_out, land_ceiling, cart_work, cart_held, cart_aim, cart_hands, cart_kappa, cart_book } else { town_aim, town_next, next_over, town_unsplit });
 use crate::squares::Took;
 keep!(Took { cell, pit, id, fresh, along, squares });
 use crate::record::TownBytes;

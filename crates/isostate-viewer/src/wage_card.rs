@@ -55,6 +55,8 @@ pub struct TownYear {
     pub meant: [f64; K],
     /// The mark above the wage, each class.
     pub next: [Option<Next>; K],
+    /// Workers in works whose method names no class of task.
+    pub other: f64,
     /// Wages, rent and the rest of what was bought in the town (None for a year played
     /// before a saved game was opened).
     pub spend: Option<[f64; 3]>,
@@ -66,6 +68,8 @@ pub struct Year {
     pub work: [f64; K],
     pub by_machine: [f64; K],
     pub meant: [f64; K],
+    /// Workers in works whose method names no class of task, every town's.
+    pub other: f64,
     /// Each class's mark over the wage, the towns' weighted by their work (NaN with none).
     pub next_over: [f64; K],
     pub spend: [f64; 3],
@@ -132,10 +136,12 @@ pub fn year_of(tasks: Option<&TasksYear>, gauges: Option<&GaugeYear>) -> Option<
                     by_machine: std::array::from_fn(|k| share(held[k], work[k])),
                     meant: t.town_aim.get(i).copied().unwrap_or([f64::NAN; K]),
                     next: t.town_next.get(i).cloned().unwrap_or_default(),
+                    other: t.town_unsplit.get(i).copied().unwrap_or(0.0),
                     spend: None,
                 }
             })
             .collect();
+        y.other = t.town_unsplit.iter().sum();
     }
     if let Some(g) = gauges {
         y.spend = [g.spend_work, g.spend_rent, g.spend_rest];
@@ -209,15 +215,11 @@ pub fn card(p: &mut ChildSpawnerCommands, f: &Handle<Font>, images: &mut Assets<
     let y = at(r, k);
     let w = wage(r, k, town);
     p.spawn(Node { flex_direction: FlexDirection::Column, row_gap: Val::Px(2.0), margin: UiRect::vertical(Val::Px(4.0)), ..default() }).with_children(|p| {
-        if town.is_none() {
-            heading(p, f, &format!("The wage, {year}"), tip("The wage", None, "What a month's work pays, what holds it, who does the work, and where spending comes to rest.", Vec::new()));
-        }
-        // 1. the wage, and for the region what it buys against 1750
-        if let Some(w) = w {
-            let says = match town {
-                Some(_) => "What a month's work pays in the town and its market area, on the mean over the year.",
-                None => "What a month's work pays, the mean of the towns weighted by their people over the year.",
-            };
+        heading(p, f, &format!("The wage, {year}"), tip("The wage", None, "What a month's work pays, what holds it, who does the work, and where spending comes to rest.", Vec::new()));
+        // 1. the wage (a town's stands in its page's Wage row above), and for the region what it
+        // buys against 1750
+        if let (Some(w), None) = (w, town) {
+            let says = "What a month's work pays, the mean of the towns weighted by their people over the year.";
             line(p, f, "Wage", &format!("{}/mo", crate::overlay::coin(w)), tip("Wage", Some(format!("{}/mo", crate::overlay::coin(w))), says, Vec::new()));
         }
         let Some(y) = y else {
@@ -240,7 +242,7 @@ pub fn card(p: &mut ChildSpawnerCommands, f: &Handle<Font>, images: &mut Assets<
                 }
             }
         }
-        holds(p, f, y, town, w);
+        holds(p, f, r, k, y, town);
         work(p, f, y, town);
         rest(p, f, images, r, k, y, town);
         machines(p, f, y);
@@ -248,7 +250,7 @@ pub fn card(p: &mut ChildSpawnerCommands, f: &Handle<Font>, images: &mut Assets<
 }
 
 /// 2. What holds it: one scale in money a month, the wage marked, and above it each class's mark.
-fn holds(p: &mut ChildSpawnerCommands, f: &Handle<Font>, y: &Year, town: Option<usize>, w: Option<f32>) {
+fn holds(p: &mut ChildSpawnerCommands, f: &Handle<Font>, r: &Replay, k: usize, y: &Year, town: Option<usize>) {
     heading(
         p,
         f,
@@ -256,17 +258,25 @@ fn holds(p: &mut ChildSpawnerCommands, f: &Handle<Font>, y: &Year, town: Option<
         tip(
             "What holds it",
             None,
-            "A wage cannot stay above what a machine costs for the last task still done by hand. Each mark is the wage at which a class's next task goes to a machine. No figure holds the wage up from below.",
+            "A wage cannot stay above what a machine costs for the last task still done by a worker. Each mark is the wage at which a class's next task goes to a machine. No figure holds the wage up from below.",
             Vec::new(),
         ),
     );
-    let Some(w) = w.map(f64::from) else { return };
+    // the marks are December's: the town's wage then, or the region's (the core's series' December)
+    let w = match town {
+        Some(t) => y.towns.get(t).and_then(|ty| ty.next.iter().flatten().next()).map(|n| n.now),
+        None => replay::monthly(r, "wage", k * 12 + 11, 1).first().map(|&v| f64::from(v)),
+    };
+    let Some(w) = w.filter(|w| w.is_finite() && *w > 0.0) else {
+        p.spawn(text(f, "No machine found for any task", 13.0, MUTED));
+        return;
+    };
     // each class's mark, in money a month, with its machine where the town's year names one
     let marks: Vec<(usize, f64, Option<&Next>)> = (0..K)
-        .filter(|&k| k != PRESENCE)
-        .filter_map(|k| match town {
-            Some(t) => y.towns.get(t).and_then(|ty| ty.next[k].as_ref()).map(|n| (k, n.wage, Some(n))),
-            None => Some(y.next_over[k]).filter(|v| v.is_finite()).map(|v| (k, v * w, None)),
+        .filter(|&c| c != PRESENCE)
+        .filter_map(|c| match town {
+            Some(t) => y.towns.get(t).and_then(|ty| ty.next[c].as_ref()).map(|n| (c, n.wage, Some(n))),
+            None => Some(y.next_over[c]).filter(|v| v.is_finite()).map(|v| (c, v * w, None)),
         })
         .collect();
     if marks.is_empty() {
@@ -295,12 +305,12 @@ fn holds(p: &mut ChildSpawnerCommands, f: &Handle<Font>, y: &Year, town: Option<
         });
     };
     let coin = |v: f64| format!("{}/mo", crate::overlay::coin(v as f32));
-    row(p, "Wage", None, &coin(w), tip("Wage", Some(coin(w)), "The line across the scale. Each dot above it is a class's mark.", Vec::new()));
+    row(p, "December", None, &coin(w), tip("December", Some(coin(w)), "The wage in December, the line across the scale. Each dot is a class's mark at December's prices.", Vec::new()));
     let mut marks = marks;
     marks.sort_by(|a, b| a.1.total_cmp(&b.1));
     for (k, v, next) in marks {
         let label = CLASS_LABELS[k];
-        let at_wage = (v - w).abs() <= 1e-3 * w;
+        let at_wage = (v - w).abs() <= 1e-4 * w;
         let value = if at_wage { "at the wage".to_string() } else { coin(v) };
         let mut rows = Vec::new();
         if let Some(n) = next {
@@ -311,9 +321,9 @@ fn holds(p: &mut ChildSpawnerCommands, f: &Handle<Font>, y: &Year, town: Option<
             rows.push(("Over the wage".to_string(), format!("{:.2}\u{00d7}", v / w)));
         }
         let says = if at_wage {
-            "Machines take this class's tasks up to the wage. The wage holds where the next task costs the same by hand and by machine."
+            "Machines take this class's tasks up to the wage. The wage holds where a worker and a machine cost the same for the next task."
         } else {
-            "The wage at which the next task of this class goes to a machine. Below it hands do the task for less."
+            "The wage at which the next task of this class goes to a machine. Below it, workers do the task for less."
         };
         row(p, label, Some(v), &value, tip(label, Some(value.clone()), says, rows));
     }
@@ -331,14 +341,14 @@ pub fn machine_word(name: &str) -> String {
 
 /// 3. Who does the work: five rows, one a class.
 fn work(p: &mut ChildSpawnerCommands, f: &Handle<Font>, y: &Year, town: Option<usize>) {
-    let (wk, by, meant, next) = match town {
+    let (wk, by, meant, next, other) = match town {
         Some(t) => match y.towns.get(t) {
-            Some(ty) => (ty.work, ty.by_machine, ty.meant, Some(&ty.next)),
+            Some(ty) => (ty.work, ty.by_machine, ty.meant, Some(&ty.next), ty.other),
             None => return,
         },
-        None => (y.work, y.by_machine, y.meant, None),
+        None => (y.work, y.by_machine, y.meant, None, y.other),
     };
-    let all: f64 = wk.iter().sum();
+    let all: f64 = wk.iter().sum::<f64>() + other;
     if !(all > 0.0) {
         return;
     }
@@ -349,7 +359,7 @@ fn work(p: &mut ChildSpawnerCommands, f: &Handle<Font>, y: &Year, town: Option<u
         tip(
             "Who does the work",
             Some(crate::ui::thousands(all as f32)),
-            "The work in works by class of task, in workers. The bar is the share machines do. The tick is the share the works mean them to do.",
+            "Work in the works by class of task, as the workers it would take without machines. The bar is the share machines do. The tick is the share the works mean them to do.",
             Vec::new(),
         ),
     );
@@ -366,7 +376,7 @@ fn work(p: &mut ChildSpawnerCommands, f: &Handle<Font>, y: &Year, town: Option<u
         let says = if k == PRESENCE {
             "Work only a person may do. No machine takes it."
         } else {
-            "The share of this class of task done in works. Machines take the easiest tasks first."
+            "The workers at this class of task in the works. Machines take the easiest tasks first."
         };
         let t = tip(label, Some(workers.clone()), says, rows);
         p.spawn((Node { align_items: AlignItems::Center, column_gap: Val::Px(8.0), ..default() }, Interaction::default(), t)).with_children(|row| {
@@ -380,6 +390,15 @@ fn work(p: &mut ChildSpawnerCommands, f: &Handle<Font>, y: &Year, town: Option<u
             });
             let fig = if k == PRESENCE { "–".to_string() } else { pct(by_m) };
             row.spawn((text(f, &fig, 13.5, INK), TextLayout::default().with_no_wrap()));
+        });
+    }
+    // the works whose method names no class of task
+    if other > 0.5 {
+        let workers = crate::ui::thousands(other as f32);
+        let t = tip("Other work", Some(workers.clone()), "Work in works whose method is not split into classes of task. No machine takes it.", Vec::new());
+        p.spawn((Node { align_items: AlignItems::Center, column_gap: Val::Px(8.0), ..default() }, Interaction::default(), t)).with_children(|row| {
+            row.spawn((text(f, "Other work", 13.5, MUTED), Node { width: Val::Px(70.0), flex_shrink: 0.0, ..default() }));
+            row.spawn((text(f, &workers, 13.5, INK), TextLayout::justify(Justify::Right), Node { width: Val::Px(62.0), flex_shrink: 0.0, ..default() }));
         });
     }
 }
@@ -428,7 +447,7 @@ fn rest(p: &mut ChildSpawnerCommands, f: &Handle<Font>, images: &mut Assets<Imag
         tip(
             "Where spending comes to rest",
             None,
-            "Of everything bought, the share that ends as wages, as rent and as profit on what was put in. Each good is followed back through everything it was made from. The three add to one.",
+            "Of everything bought, the share that ends as wages, as rent and as profit. Each good is followed back through everything it was made from. The three add to one.",
             Vec::new(),
         ),
     );
@@ -471,7 +490,7 @@ fn machines(p: &mut ChildSpawnerCommands, f: &Handle<Font>, y: &Year) {
     heading(p, f, "Work inside machines", tip("Work inside machines", None, "The region's figures. Machines are made by work too, and some work no machine may do.", Vec::new()));
     if y.labour_in_machinery.is_finite() {
         let v = pct(y.labour_in_machinery);
-        line(p, f, "Labour in machinery", &v, tip("Labour in machinery", Some(v.clone()), "Of the price of machinery, the share that ends as wages, followed back through everything it is made from.", Vec::new()));
+        line(p, f, "Labour in machinery", &v, tip("Labour in machinery", Some(v.clone()), "Of the price of machinery, the share that ends as wages, through everything it is made from.", Vec::new()));
     }
     if y.floor.is_finite() {
         let v = pct(y.floor);
@@ -499,8 +518,8 @@ pub fn said(r: &Replay, k: usize, town: Option<usize>) -> String {
         .filter(|&c| c != PRESENCE)
         .map(|c| {
             let m = match town {
-                Some(t) => y.towns.get(t).and_then(|ty| ty.next[c].as_ref()).map(|n| format!("{} {} ({})", fig(n.wage), n.name, fig(n.cost))),
-                None => w.filter(|_| y.next_over[c].is_finite()).map(|w| fig(y.next_over[c] * w)),
+                Some(t) => y.towns.get(t).and_then(|ty| ty.next[c].as_ref()).map(|n| format!("{} at December's {} by {} (unit {})", fig(n.wage), fig(n.now), n.name, fig(n.cost))),
+                None => Some(y.next_over[c]).filter(|v| v.is_finite()).map(|v| format!("x{} December's", fig(v))),
             };
             format!("{} {}", CLASS_LABELS[c].to_lowercase(), m.unwrap_or("none".to_string()))
         })

@@ -804,6 +804,10 @@ pub struct TasksYear {
     /// weighted by the class's work in its works (NaN where no town has a mark).
     #[serde(skip)]
     pub next_over: [f64; K],
+    /// By town, the hands a month of the works whose method names no class of task
+    /// (`TaskTable::method` all nothing): work the classes leave out. The year's mean.
+    #[serde(skip)]
+    pub town_unsplit: Vec<f64>,
 }
 
 /// What it takes for a machine to take the next task of a class in a town's works: the
@@ -817,6 +821,8 @@ pub struct Next {
     /// The wage a month at which the next task is cheaper done by the machine: the
     /// wage itself where machines already hold the class up to the wage's own task.
     pub wage: f64,
+    /// The town's wage the mark was worked out at: December's.
+    pub now: f64,
 }
 
 /// The year so far.
@@ -859,6 +865,10 @@ struct Acc {
     /// the part meant, and the work beside it (both from the same months, so that a year
     /// begun before a save was opened reads true).
     town_aim: Vec<[[f64; 2]; K]>,
+    /// For the wage card, not kept: by town, the hands of the works whose method names no
+    /// class of task, and the months summed.
+    town_unsplit: Vec<f64>,
+    unsplit_months: f64,
 }
 
 /// What the rule keeps (`st.tasks`). Empty while it is off.
@@ -969,6 +979,9 @@ pub struct TasksState {
     /// Every year's record.
     pub years: Vec<TasksYear>,
     acc: Acc,
+    /// For the wage card, not kept: by town, the wage this month's costs and shares were
+    /// worked out at (`end_month`), which `next_task` reads at the year's end.
+    wage_at_cost: Vec<f64>,
 }
 
 fn active(st: &State) -> bool {
@@ -1789,6 +1802,11 @@ pub fn end_month(st: &mut State, C: &Content, P: &Params) {
                 st.tasks.cost[t][u] = c;
                 st.tasks.share[t][u] = x;
             }
+            // (the wage they were worked out at, for the wage card)
+            if st.tasks.wage_at_cost.len() != T {
+                st.tasks.wage_at_cost = vec![f64::NAN; T];
+            }
+            st.tasks.wage_at_cost[t] = st.wage[t];
             for k in 0..K {
                 let ps = work_out_parts(st, C, t, k, &|u| u.on_works);
                 st.tasks.target[t][k] = ps.iter().map(|p| p.2).fold(0.0, f64::max);
@@ -1823,6 +1841,10 @@ pub fn end_month(st: &mut State, C: &Content, P: &Params) {
     if acc.town_aim.len() != T {
         acc.town_aim.resize(T, [[0.0; 2]; K]);
     }
+    if acc.town_unsplit.len() != T {
+        acc.town_unsplit.resize(T, 0.0);
+    }
+    acc.unsplit_months += 1.0;
     if acc.run_used.len() != C.G {
         acc.run_used.resize(C.G, 0.0);
     }
@@ -1866,6 +1888,10 @@ pub fn end_month(st: &mut State, C: &Content, P: &Params) {
         }
         let (t, m) = (st.f_town[f], st.method(f));
         let sh = tb.method.get(m).copied().unwrap_or([0.0; K]);
+        // (a method the file names no class for: its hands, for the wage card)
+        if sh.iter().sum::<f64>() <= 0.0 {
+            acc.town_unsplit[t] += st.f_labor[f];
+        }
         // what the works did this month, by class: its hands over its hands a unit's
         // factor; what its machines in place did, and what it meant them to
         let base = st.f_labor[f] / st.tasks.f_factor[f].max(1e-12);
@@ -2422,8 +2448,8 @@ pub fn close_year(st: &mut State, C: &Content, P: &Params, year: i64) {
         for (t, row) in town_next.iter().enumerate() {
             let work = acc.town_work.get(t).map_or(0.0, |r| r[k]);
             if let Some(x) = &row[k] {
-                if work > 0.0 && st.wage[t] > 0.0 {
-                    a += work * x.wage / st.wage[t];
+                if work > 0.0 && x.now > 0.0 {
+                    a += work * x.wage / x.now;
                     b += work;
                 }
             }
@@ -2470,6 +2496,7 @@ pub fn close_year(st: &mut State, C: &Content, P: &Params, year: i64) {
         town_aim: acc.town_aim.iter().map(|r| r.map(|a| if a[1] > 0.0 { a[0] / a[1] } else { f64::NAN })).collect(),
         town_next,
         next_over,
+        town_unsplit: acc.town_unsplit.iter().map(|v| v / acc.unsplit_months.max(1.0)).collect(),
     });
     // the lorry (docs/rules/tasks.md, "The lorry"): the cost of an hour of the carting's work
     // over the wage this year, which next year's cost graph reads
@@ -2551,7 +2578,9 @@ pub fn next_task(st: &State, C: &Content, P: &Params, t: usize, k: usize) -> Opt
         return None;
     }
     let s = &st.tasks;
-    let (w, target) = (st.wage[t], s.target.get(t)?[k]);
+    // (the wage the month's costs were worked out at: the year's end may have moved it since)
+    let w = s.wage_at_cost.get(t).copied().filter(|w| w.is_finite()).unwrap_or(st.wage[t]);
+    let target = s.target.get(t)?[k];
     if !(w > 0.0) {
         return None;
     }
@@ -2570,7 +2599,7 @@ pub fn next_task(st: &State, C: &Content, P: &Params, t: usize, k: usize) -> Opt
         // (an interior target is where the wage buys a hand's worth: the next task goes at it)
         let wage = if (wage - w).abs() <= 1e-6 * w { w } else { wage };
         if wage.is_finite() && best.as_ref().is_none_or(|b| wage < b.wage) {
-            best = Some(Next { name: us.name.clone(), cost, wage });
+            best = Some(Next { name: us.name.clone(), cost, wage, now: w });
         }
     }
     best
@@ -2786,11 +2815,11 @@ mod tests {
 }
 
 // kept in a saved game (state_file.rs)
-crate::state_file::keep!(TasksState { found, quality, town_quality, cost, share, target, f_auto, f_mach, f_held, f_plant, f_order, f_fill, f_factor, f_run_fill, parts, land_target, land_parts, land_auto, land_held, land_plant, land_fill, land_run_fill, land_work, land_share_found, cart_target, cart_parts, cart_auto, cart_held, cart_plant, cart_fill, cart_run_fill, cart_work, cart_hands, cart_cost, cart_paid_run, cart_paid_plant, cart_till, cart_split, cart_kappa, years, acc });
+crate::state_file::keep!(TasksState { found, quality, town_quality, cost, share, target, f_auto, f_mach, f_held, f_plant, f_order, f_fill, f_factor, f_run_fill, parts, land_target, land_parts, land_auto, land_held, land_plant, land_fill, land_run_fill, land_work, land_share_found, cart_target, cart_parts, cart_auto, cart_held, cart_plant, cart_fill, cart_run_fill, cart_work, cart_hands, cart_cost, cart_paid_run, cart_paid_plant, cart_till, cart_split, cart_kappa, years, acc } else { wage_at_cost });
 
 // kept in a saved game (state_file.rs)
 // (the wage card's sums are not kept: a game saved before opens as it was)
-crate::state_file::keep!(Acc { months, work, held, aim, hands, minders, target, water, gap, wear, town_work, town_held, town_wage, land_work, land_held, land_aim, land_hands, land_minders, carters, land_return, run_used, use_run, use_one, farm, land_ceiling, cart } else { town_aim });
+crate::state_file::keep!(Acc { months, work, held, aim, hands, minders, target, water, gap, wear, town_work, town_held, town_wage, land_work, land_held, land_aim, land_hands, land_minders, carters, land_return, run_used, use_run, use_one, farm, land_ceiling, cart } else { town_aim, town_unsplit, unsplit_months });
 
 // kept in a saved game (state_file.rs)
 crate::state_file::keep!(Use { name, class, from, reach, on_works, on_sector, on_carting, plant, run, minders, life, pace, cap, rungs, found_after, target, plural, discover, discover_per_head, scale, replaces, idea, needs });
