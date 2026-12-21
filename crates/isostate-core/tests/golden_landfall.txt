@@ -11,9 +11,10 @@
 # them again on the merged tree with
 #   ISOSTATE_GOLDEN_WRITE="what moved them and why" cargo test -p isostate-core --test golden_game -- --nocapture
 # which writes the reason as the one line below (git keeps the earlier ones).
-# Taken: the old works' sums counted at the warm-up's prices (run.bin) and a
-# headline for every discovery (news), ui-truth, merged with main's laws
-1750-1775 economy  0xcd41e33cee269d8b
-1750-1775 books    0x47801b31e207e302
-1750-1775 news     0xbe487481654b1aa0
-1750-1775 run.bin  0x03d25fa9eacfca14
+# Taken: The turn (supply, piece 3): a made good's price is the month's line,
+# played once (line::sweep), with the works' six rules, the floor's mix and
+# the hand's ways; taken on the tree merged with main at 88765ec1
+1750-1775 economy  0x47a3a4ec202ec04e
+1750-1775 books    0xb2b53caf542f7842
+1750-1775 news     0xe1a60bd057a093e7
+1750-1775 run.bin  0xfa2d710eee7f8463
