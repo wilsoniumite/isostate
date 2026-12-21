@@ -11,9 +11,10 @@
 # them again on the merged tree with
 #   ISOSTATE_GOLDEN_WRITE="what moved them and why" cargo test -p isostate-core --test golden_game -- --nocapture
 # which writes the reason as the one line below (git keeps the earlier ones).
-# Taken: the old works' sums counted at the warm-up's prices (run.bin) and a
-# headline for every discovery (news), ui-truth, merged with main's laws
-1750-1775 economy  0xcd41e33cee269d8b
-1750-1775 books    0x47801b31e207e302
-1750-1775 news     0xbe487481654b1aa0
-1750-1775 run.bin  0x03d25fa9eacfca14
+# Taken: least-sizes: every trade's least works (K0) from a source or counted
+# in hands (a shop of 2, the least factory of 16), so the works are founded at
+# another size and the runs move
+1750-1775 economy  0x58de54ffbe89d5fc
+1750-1775 books    0xc949db6f6e436506
+1750-1775 news     0xa77264899a6cd8ac
+1750-1775 run.bin  0xacaf0f23682fa2ac
