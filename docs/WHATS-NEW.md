@@ -4,6 +4,8 @@ What changed for a player in each marked version, the newest first. The game sho
 
 ## 0.9.1-dev
 
+**Saves from 0.9.0 stay in 0.9.0.** A save now holds how deep each square has been bored. A save made by 0.9.0 does not open in this version.
+
 **Wells are bored deeper as the years go.** Surveyors prove the ground as deep as their town's tools reach. The deep bore of 1841 reaches 548 m, the drilling rig of 1859 2,251 m. Oil fields found so are refined into oil, and lamp oil lights houses beside tallow. The candle-makers have been informed.
 
 ## 0.9.0
