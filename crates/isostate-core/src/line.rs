@@ -366,6 +366,40 @@ fn run_of(st: &State, C: &Content, P: &Params, made: &[bool], f: usize, K: f64) 
     Some(Run { f, town: t, cell, good: g, yld, cap, had, fill, inputs, heat, hours, cart: if cart.is_finite() { cart } else { 0.0 } })
 }
 
+/// FOR ROUND FIVE'S TRIALS: `ISOSTATE_POSTED=1` has a works post its price:
+/// at its yearly review it sets what it asks a unit of its good at its town's
+/// market, its year's cost (with what it asks over its run under `full_cost`),
+/// and holds it till the next review (`post_asks`). On the line it stands at
+/// its ask, and never under the month's cost of its run. Where it is off, a
+/// works stands at the month's cost.
+pub fn posted() -> bool {
+    static ON: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+    *ON.get_or_init(|| std::env::var("ISOSTATE_POSTED").is_ok_and(|v| v.trim() == "1"))
+}
+
+/// Each works' ask at the start of a month (`Line::posted`): a works reviewed
+/// at the close of last month, or with none yet, posts its year's cost a unit
+/// (`Line::cost_year`); the others hold theirs.
+fn post_asks(st: &State) -> Vec<f64> {
+    let was = &st.line.posted;
+    (0..st.f_alive.len())
+        .map(|f| {
+            if !st.f_alive[f] {
+                return f64::NAN;
+            }
+            let old = was.get(f).copied().unwrap_or(f64::NAN);
+            let due = st.bm.f_month.get(f) == Some(&st.bm.month);
+            if old.is_finite() && !due {
+                return old;
+            }
+            match st.line.cost_year.get(f) {
+                Some(&c) if c.is_finite() && c > 0.0 => c,
+                _ => old,
+            }
+        })
+        .collect()
+}
+
 /// FOR ROUND FIVE'S TRIALS: `ISOSTATE_LAND_FILL=1` has a town's works expect
 /// of each good of the land's what the town has lately got of what it asked
 /// (`learn_land`), where the old rule read last month alone. Last month alone
@@ -734,6 +768,10 @@ pub struct Line {
     pub hand_year: Vec<f64>,
     pub fixed_year: Vec<f64>,
     pub sent_year: Vec<f64>,
+    /// (F, `posted`): what each works asks a unit of its good at its town's
+    /// market, set at its yearly review and held till the next (`post_asks`);
+    /// not a number where it has posted none yet
+    pub posted: Vec<f64>,
     /// (T * G, `land_fill`): the share of what they ask of each good of the
     /// land's that a town's works expect to get (`land_share`), learnt month by
     /// month from what the town got (`learn_land`)
@@ -1319,11 +1357,15 @@ pub fn month(st: &mut State, C: &Content, P: &Params, hh: Households) {
     if land_fill() {
         st.line.land_expect = learn_land(st);
     }
+    if posted() {
+        st.line.posted = post_asks(st);
+    }
     let mut line = find(st, C, P, hh, None);
     if let Some(hh) = again {
         line.held = Some(held(st, C, P, &line, hh));
     }
     line.land_expect = std::mem::take(&mut st.line.land_expect);
+    line.posted = std::mem::take(&mut st.line.posted);
     // (next month's passes start from this month's line)
     st.line_was.home_price = line.home_price.clone();
     st.line_was.inputs = line.inputs.clone();
@@ -1509,6 +1551,8 @@ pub fn find(st: &State, C: &Content, P: &Params, hh: Households, start: Option<S
     // what each works asks over its run (`over_run`): its plant's bill, and the ask as last costed
     let bills: Vec<f64> = if full_cost() { runs.iter().map(|r| plant_bill(st, C, r.f)).collect() } else { vec![0.0; runs.len()] };
     let mut over = vec![0.0; runs.len()];
+    // (what a unit of each works' good costs it this month, with what it asks over its run)
+    let mut full = vec![f64::NAN; runs.len()];
     let mut by_good: Vec<Vec<usize>> = vec![Vec::new(); G];
     for (r, run) in runs.iter().enumerate() {
         by_good[run.good].push(r);
@@ -1690,9 +1734,15 @@ pub fn find(st: &State, C: &Content, P: &Params, hh: Households, start: Option<S
                     continue;
                 }
                 let Some(unit) = unit_cost(st, C, P, run, &p, &priced, spread) else { continue };
-                over[r] = over_run(st, P, run, unit, bills[r], spread);
+                full[r] = unit + over_run(st, P, run, unit, bills[r], spread);
+                // (a works that has posted its price stands at it, and never under its run's cost)
+                let ask = match st.line.posted.get(run.f) {
+                    Some(&a) if posted() && a.is_finite() => a.max(unit),
+                    _ => full[r],
+                };
+                over[r] = ask - unit;
                 lists[t].push(ways.len());
-                ways.push(Way { from: From::Works(run.f), town: t, cost: unit + over[r], cap: run.cap });
+                ways.push(Way { from: From::Works(run.f), town: t, cost: ask, cap: run.cap });
             }
             if hand_ok[g] {
                 let h = hand_of(C, g).unwrap();
@@ -2043,7 +2093,9 @@ pub fn find(st: &State, C: &Content, P: &Params, hh: Households, start: Option<S
                 if let From::Works(f) = way.from {
                     if let Some(r) = run_ix.get(f).and_then(|&i| runs.get(i)) {
                         if f < line.bid.len() && r.hours > 0.0 && room_w[w].is_finite() {
-                            let b = st.wage[r.town] + room_w[w].max(0.0) * (1.0 - spread) * r.yld / r.hours;
+                            // (under `posted` its hands are worth to it all its good fetches over its run, its ask's part over the run too)
+                            let own = if posted() { run_ix.get(f).and_then(|&i| over.get(i)).copied().unwrap_or(0.0) } else { 0.0 };
+                            let b = st.wage[r.town] + (room_w[w].max(0.0) + own) * (1.0 - spread) * r.yld / r.hours;
                             line.bid[f] = if line.bid[f].is_finite() { line.bid[f].max(b) } else { b };
                         }
                     }
@@ -2135,8 +2187,9 @@ pub fn find(st: &State, C: &Content, P: &Params, hh: Households, start: Option<S
             _ => new,
         };
         let cost_now: Vec<f64> = (0..st.f_alive.len())
-            .map(|f| match run_ix.get(f).and_then(|&i| runs.get(i)) {
-                Some(r) => line.cost_of(f, r.good).unwrap_or(f64::NAN),
+            .map(|f| match run_ix.get(f).and_then(|&i| runs.get(i).map(|r| (i, r))) {
+                Some((i, _)) if posted() => full[i],
+                Some((_, r)) => line.cost_of(f, r.good).unwrap_or(f64::NAN),
                 None => f64::NAN,
             })
             .collect();
@@ -2217,6 +2270,7 @@ impl Line {
             _ => now,
         };
         let cost = match w.from {
+            From::Works(_) if posted() => w.cost,
             From::Works(f) => kept(self.cost_year.get(f), w.cost),
             From::Hand => kept(self.hand_year.get(k), w.cost),
             _ => w.cost,

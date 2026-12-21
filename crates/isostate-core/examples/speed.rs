@@ -675,6 +675,110 @@ fn main() {
                 println!("    {}: {} towns ({} short of a good it takes); takes {}", C.good_name[*good], n, s, h.inputs.iter().map(|&(k, q)| format!("{} {:.3}", C.good_name[k], q)).collect::<Vec<_>>().join(", "));
             }
         }
+        Some("runs") => {
+            // how steady the works' runs are, month by month from a save: the share of its
+            // capacity the line asks of each works (`give`), how far it moves from one
+            // month to the next by the hands at full run, and how far the whole of a
+            // town's trade moves (all its works of one good together)
+            let path = args.get(1).expect("a save");
+            let months: usize = arg("--months").map_or(12, |s| s.parse().expect("a count of months"));
+            let (_, mut g, _): (_, Game, Packed) = save::open_file(std::path::Path::new(path)).expect("the save");
+            let G = g.sim.content.G;
+            let mut was: Vec<f64> = Vec::new();
+            let mut was_trade: std::collections::BTreeMap<(usize, usize), (f64, f64)> = Default::default();
+            let mut was_good: std::collections::BTreeMap<usize, (f64, f64)> = Default::default();
+            let (mut whole, mut whole_w) = (0.0, 0.0);
+            let mut wages: Vec<Vec<f64>> = Vec::new();
+            // by the hands at full run: the moves of one works' share, and of a trade's
+            let (mut own, mut own_w, mut trade, mut trade_w) = (0.0, 0.0, 0.0, 0.0);
+            let (mut on_off, mut works_months) = (0usize, 0usize);
+            let mut hired: Vec<(f64, f64)> = Vec::new();
+            for month in 0..months {
+                let turned = g.month().expect("a month");
+                let st = &g.sim.st;
+                let C = &g.sim.content;
+                let give: Vec<f64> = (0..st.f_alive.len()).map(|f| if st.f_alive[f] { st.line.give.get(f).copied().unwrap_or(0.0) } else { f64::NAN }).collect();
+                let mut now_trade: std::collections::BTreeMap<(usize, usize), (f64, f64)> = Default::default();
+                let mut now_good: std::collections::BTreeMap<usize, (f64, f64)> = Default::default();
+                wages.push((0..st.price.rows).filter(|&t| st.town_active[t]).map(|t| st.wage[t]).collect());
+                for f in (0..st.f_alive.len()).filter(|&f| st.f_alive[f] && st.f_K[f] > 1e-9) {
+                    let m = st.method(f);
+                    let Some(&(good, _)) = C.method_outputs[m].first() else { continue };
+                    let hands = st.f_K[f] * C.m_labor[m];
+                    let e = now_trade.entry((st.f_town[f], good)).or_default();
+                    e.0 += give[f] * hands;
+                    e.1 += hands;
+                    let e = now_good.entry(good).or_default();
+                    e.0 += give[f] * hands;
+                    e.1 += hands;
+                    if month > 0 {
+                        if let Some(&w) = was.get(f).filter(|w| w.is_finite()) {
+                            own += (give[f] - w).abs() * hands;
+                            own_w += hands;
+                            works_months += 1;
+                            if (w > 0.0) != (give[f] > 0.0) {
+                                on_off += 1;
+                            }
+                        }
+                    }
+                }
+                if month > 0 {
+                    for (k, &(x, h)) in &now_trade {
+                        if let Some(&(x0, h0)) = was_trade.get(k) {
+                            let hh = 0.5 * (h + h0);
+                            trade += (x / h.max(1e-12) - x0 / h0.max(1e-12)).abs() * hh;
+                            trade_w += hh;
+                        }
+                    }
+                }
+                if month > 0 {
+                    for (k, &(x, h)) in &now_good {
+                        if let Some(&(x0, h0)) = was_good.get(k) {
+                            let hh = 0.5 * (h + h0);
+                            whole += (x / h.max(1e-12) - x0 / h0.max(1e-12)).abs() * hh;
+                            whole_w += hh;
+                        }
+                    }
+                }
+                was_good = now_good;
+                let ind: f64 = st.f_labor.iter().zip(&st.f_alive).filter(|&(_, &a)| a).map(|(l, _)| *l).sum();
+                let asked: f64 = now_trade.values().map(|v| v.0).sum();
+                hired.push((asked, ind));
+                was = give;
+                was_trade = now_trade;
+                let _ = G;
+                if turned {
+                    g.turn();
+                }
+            }
+            println!(
+                "over {} months: a works' share of its capacity asked moved {:.4} a month by the hands at full run; a town's trade as a whole {:.4}; a works was given a run one month and none the next (or the other way) in {:.4} of works' months",
+                months,
+                own / own_w.max(1e-12),
+                trade / trade_w.max(1e-12),
+                on_off as f64 / works_months.max(1) as f64
+            );
+            println!("  all the towns' works of one good together moved {:.4} a month", whole / whole_w.max(1e-12));
+            // the towns' wages against one another: how far a town's wage over the towns' mean moves in a month
+            let mut rel: Vec<f64> = Vec::new();
+            for j in 1..wages.len() {
+                if wages[j].len() != wages[j - 1].len() || wages[j].is_empty() {
+                    continue;
+                }
+                let mean = |v: &Vec<f64>| v.iter().sum::<f64>() / v.len() as f64;
+                let (m0, m1) = (mean(&wages[j - 1]), mean(&wages[j]));
+                for t in 0..wages[j].len() {
+                    rel.push(((wages[j][t] / m1) / (wages[j - 1][t] / m0)).ln().abs());
+                }
+            }
+            rel.sort_by(|a, b| a.total_cmp(b));
+            println!(
+                "  a town's wage over the towns' mean moved {:.4} a month at the median, {:.4} at the 90th",
+                rel.get(rel.len() / 2).copied().unwrap_or(f64::NAN),
+                rel.get(rel.len() * 9 / 10).copied().unwrap_or(f64::NAN)
+            );
+            println!("  hands asked at full fill and hands in works, month by month: {}", hired.iter().map(|(a, l)| format!("{a:.0}/{l:.0}")).collect::<Vec<_>>().join(" "));
+        }
         Some("orders") => {
             // the plant on order, by good: how much the works wait for (at the town's prices),
             // what they asked of it in a month (a twelfth of what is to come) and what came
