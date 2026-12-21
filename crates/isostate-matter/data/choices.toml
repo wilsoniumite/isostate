@@ -1133,18 +1133,20 @@ good = "el:Au"
 name = "massive_sulphide"
 label = "Gold works on massive sulphide"
 row = "part dore from crushed porphyry copper ore, rich, 50 m"
-fold = { "mix:AgMetal1.116383e0,AuMetal4.465532e0" = "melt native gold", "min:native gold" = "gravity separation of crushed volcanogenic massive sulfide ore, rich, 50 m" }
+fold = { "mix:AgMetal1.116383e0,AuMetal4.465532e0" = "melt native gold", "cpd:HNO3" = "the Ostwald process", "cpd:NH3" = "the Haber-Bosch process", "el:H" = "water gas", "heat:200" = "burn anthracite (dry and ash-free) with cold blast in fireclay at 200 C", "min:native gold" = "gravity separation of crushed volcanogenic massive sulfide ore, rich, 50 m" }
 why = """Gold from the free gold of the volcanogenic massive sulphide, two grams a tonne in matter's assemblage
 (data/deposits.toml): the deposit's page (read 21 December 2026) names gold among the ores it is a source of. The
 gold is melted to a bullion of gold and silver and parted with nitric acid by matter's row for the same bullion
-(written under porphyry copper's name; the bullion is the same good)."""
+(written under porphyry copper's name; the bullion is the same good). The acid is the Ostwald process's, of ammonia
+from water gas, and the parting's low heat from coal (picked by hand: matter's cheapest acid of 1960 is of Chile's
+nitrate and its heat of natural gas, grounds the works does not need)."""
 
 [[way]]
 good = "el:Au"
 name = "placer"
 label = "Gold washing"
 row = "part dore from crushed porphyry copper ore, rich, 50 m"
-fold = { "mix:AgMetal1.116383e0,AuMetal4.465532e0" = "melt native gold", "min:native gold" = "gravity separation of crushed gold placer ore, rich" }
+fold = { "mix:AgMetal1.116383e0,AuMetal4.465532e0" = "melt native gold", "cpd:HNO3" = "the Ostwald process", "cpd:NH3" = "the Haber-Bosch process", "el:H" = "water gas", "heat:200" = "burn anthracite (dry and ash-free) with cold blast in fireclay at 200 C", "min:native gold" = "gravity separation of crushed gold placer ore, rich" }
 why = """Gold washed from placers: the oldest gold of all, a ground of its own in matter's crust. Picked by hand that
 it is a way of the game's; matter's rows for the washing, the melt and the parting (as the way above)."""
 
@@ -1153,10 +1155,11 @@ good = "el:Pt"
 name = "placer"
 label = "Platinum washing"
 row = "part mixed platinum metals from bullion from native platinum at 600 C"
-fold = { "min:native platinum" = "gravity separation of crushed gold placer ore, rich" }
+fold = { "min:native platinum" = "gravity separation of crushed gold placer ore, rich", "cpd:HNO3" = "the Ostwald process", "cpd:NH3" = "the Haber-Bosch process", "el:H" = "water gas", "heat:200" = "burn anthracite (dry and ash-free) with cold blast in fireclay at 200 C" }
 why = """Platinum washed from the gold placers, where matter's assemblage holds a tenth as much platinum as gold.
 Wikipedia, "Platinum" (read 21 December 2026): it "occurs naturally in the alluvial sands of various rivers", the
-Choco's and the Urals', the source of the metal until nickel's by-product. No planet's crust lays the platinum reef."""
+Choco's and the Urals', the source of the metal until nickel's by-product. No planet's crust lays the platinum reef.
+Its acid and heat as the gold ways' (picked by hand)."""
 
 [[way]]
 good = "el:Sn"

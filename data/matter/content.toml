@@ -84,7 +84,7 @@ goods = [
   { name = "ore_carbonatite_ore_rich_50_m", label = "Carbonatite ore", weight = 1, price = 0.000846584635, color = "#cdba85", decay = 0.004, stock0 = 0.0, unit_t = 0.0181, begins = "make_mat_ndfeb" },  # ore:231; price by the cards' recursion (land)
   { name = "ore_ion_adsorption_clay_ore_rich", label = "Ion-adsorption clay ore", weight = 1, price = 0.000674520737, color = "#c8a579", decay = 0.004, stock0 = 0.0, unit_t = 0.0181, begins = "make_colour_television" },  # ore:237; price by the cards' recursion (land)
   { name = "ore_lithium_brine_ore_rich_50_m", label = "Lithium brine", weight = 1, price = 0.00000683237098, color = "#b18a48", decay = 0.004, stock0 = 0.0, unit_t = 0.0181, begins = "make_mat_ndfeb" },  # ore:261; price by the cards' recursion (land)
-  { name = "ore_nitrate_caliche_ore_rich", label = "Nitrate caliche ore", weight = 1, price = 0.000950087549, color = "#bd945f", decay = 0.004, stock0 = 0.0, unit_t = 0.0181, begins = "make_el_pt_placer" },  # ore:270; price by the cards' recursion (land)
+  { name = "ore_nitrate_caliche_ore_rich", label = "Nitrate caliche ore", weight = 1, price = 0.000950087549, color = "#bd945f", decay = 0.004, stock0 = 0.0, unit_t = 0.0181, begins = "make_film_print" },  # ore:270; price by the cards' recursion (land)
   { name = "ore_oil_field_ore_rich_60_m", label = "Oil field ore", weight = 1, price = 0.00125741201, color = "#b89a53", decay = 0.004, stock0 = 0.0, unit_t = 0.0181, begins = "make_el_al" },  # ore:318; price by the cards' recursion (land)
   { name = "ore_natural_gas_field_ore_rich_54_m", label = "Gas deposit", weight = 1, price = 0.0000168903786, color = "#bd8a5f", decay = 0.004, stock0 = 0.0, unit_t = 0.0181, begins = "make_el_s_claus" },  # ore:333; price by the cards' recursion (land)
   { name = "ore_fluorspar_vein_ore_rich_50_m", label = "Fluorspar vein ore", weight = 1, price = 0.00132801723, color = "#b89353", decay = 0.004, stock0 = 0.0, unit_t = 0.0181, begins = "make_cpd_hf" },  # ore:360; price by the cards' recursion (land)
@@ -4655,74 +4655,71 @@ uses = ["iron"]
 # Gold from the free gold of the volcanogenic massive sulphide, two grams a tonne in matter's assemblage
 # (data/deposits.toml): the deposit's page (read 21 December 2026) names gold among the ores it is a source of. The
 # gold is melted to a bullion of gold and silver and parted with nitric acid by matter's row for the same bullion
-# (written under porphyry copper's name; the bullion is the same good).
+# (written under porphyry copper's name; the bullion is the same good). The acid is the Ostwald process's, of ammonia
+# from water gas, and the parting's low heat from coal (picked by hand: matter's cheapest acid of 1960 is of Chile's
+# nitrate and its heat of natural gas, grounds the works does not need).
 
-# el:Au: matter's "part dore from crushed porphyry copper ore, rich, 50 m" (from 1960), 18.1 of its units a load; 43445.3784 hours a load; 100.0 per cent of the row's cost, beside el:Ag 2.4781
-# folded: cpd:HNO3 24.9432 by "nitric acid from saltpetre"; cpd:NaNO3 33.6447 by "purify nitratine to NaNO3"; crushed:270 490.4472 by "crush nitrate caliche ore, rich"; crushed:303 6.7179 by "crush anthracite field ore, rich, 50 m"; crushed:9 5832200.2276 by "crush volcanogenic massive sulfide ore, rich, 50 m"; heat:1200 25.1779 by "burn anthracite (dry and ash-free) with cold blast in fireclay at 1200 C"; heat:200 11.7814 by "burn anthracite (dry and ash-free) with cold blast in fireclay at 200 C"; min:anthracite (dry and ash-free) 5.8043 by "wash coal of crushed anthracite field ore, rich, 50 m"; min:native gold 20.9959 by "gravity separation of crushed volcanogenic massive sulfide ore, rich, 50 m"; min:nitratine 34.3313 by "hand-sorting of crushed nitrate caliche ore, rich"; mix:AgMetal1.116383e0,AuMetal4.465532e0 20.7860 by "melt native gold"; work 127801.9685 by "a water wheel"
-# ground: water 21712872.6597
-# plant: no bill of matter's for its own row: 2 months of its inputs in stock; the folded rows' heavy chemicals, salt works, crushing:timber stamps; its hands' tools, a month of their wages; left out: 13998.8279 hours to build and erect a load of monthly capacity
+# el:Au: matter's "part dore from crushed porphyry copper ore, rich, 50 m" (from 1960), 18.1 of its units a load; 43401.7251 hours a load; 100.0 per cent of the row's cost, beside el:Ag 2.4781
+# folded: cpd:HNO3 24.9432 by "the Ostwald process"; cpd:NH3 6.7417 by "the Haber-Bosch process"; crushed:303 0.1129 by "crush anthracite field ore, rich, 50 m"; crushed:9 5832200.2276 by "crush volcanogenic massive sulfide ore, rich, 50 m"; el:H 1.1970 by "water gas"; el:N 5.5446 by "liquefy and distil air"; heat:1000 121.6493 by "electric heat at 1000 C"; heat:1200 25.1779 by "electric heat at 1200 C"; heat:200 1.7668 by "burn anthracite (dry and ash-free) with cold blast in fireclay at 200 C"; min:anthracite (dry and ash-free) 0.0976 by "wash coal of crushed anthracite field ore, rich, 50 m"; min:native gold 20.9959 by "gravity separation of crushed volcanogenic massive sulfide ore, rich, 50 m"; mix:AgMetal1.116383e0,AuMetal4.465532e0 20.7860 by "melt native gold"; work 127825.8957 by "a motor"
+# plant: no bill of matter's for its own row: 2 months of its inputs in stock; the folded rows' heavy chemicals, crushing, salt works; its hands' tools, a month of their wages; left out: 7456.1931 hours to build and erect a load of monthly capacity
 [[method]]
 name = "make_el_au_massive_sulphide"
 label = "Gold works on massive sulphide"
 output = "el_au"
-inputs = { cpd_h2so4 = 1.07230675, ore_nitrate_caliche_ore_rich = 27.09369, ore_volcanogenic_massive_sulfide_ore_rich_50_m = 322187.233 }
-heat = 0.463258325
-labor = 116.027844
-capital = { bar_iron = 515.543516, bricks = 2.21395189, cpd_h2so4 = 2.1446135, el_pb = 0.596231743, iron = 12888.5879, lumber = 27109.7046, machinery = 0.0257082393, ore_nitrate_caliche_ore_rich = 54.1873799, ore_volcanogenic_massive_sulfide_ore_rich_50_m = 644374.466, tools = 918.814092 }
+inputs = { el_c = 0.393883295, electricity = 153.044027, ore_volcanogenic_massive_sulfide_ore_rich_50_m = 322107.961 }
+heat = 0.831822307
+labor = 115.882741
+capital = { bricks = 0.845255484, el_c = 0.78776659, el_pb = 0.889700351, electricity = 306.088054, iron = 4260.75785, lumber = 2948.33313, machinery = 0.00981504177, mat_concrete = 8343.98412, ore_volcanogenic_massive_sulfide_ore_rich_50_m = 644215.923, steel = 1448.65767, tools = 917.66504 }
 K0 = 2
 A0 = 1.0
 known = false
 group = "iron"
 fixed_inputs = true
-needs = ["make_cpd_h2so4", "make_integrated_circuit"]
-uses = ["iron"]
+needs = ["make_integrated_circuit"]
 
 # Gold washed from placers: the oldest gold of all, a ground of its own in matter's crust. Picked by hand that
 # it is a way of the game's; matter's rows for the washing, the melt and the parting (as the way above).
 
-# el:Au: matter's "part dore from crushed porphyry copper ore, rich, 50 m" (from 1960), 18.1 of its units a load; 164585.8207 hours a load; 100.0 per cent of the row's cost, beside el:Ag 2.4781
-# folded: cpd:HNO3 24.9432 by "nitric acid from saltpetre"; cpd:NaNO3 33.6447 by "purify nitratine to NaNO3"; crushed:108 22100969.2837 by "crush gold placer ore, rich"; crushed:270 490.4472 by "crush nitrate caliche ore, rich"; crushed:303 6.7179 by "crush anthracite field ore, rich, 50 m"; heat:1200 25.1779 by "burn anthracite (dry and ash-free) with cold blast in fireclay at 1200 C"; heat:200 11.7814 by "burn anthracite (dry and ash-free) with cold blast in fireclay at 200 C"; min:anthracite (dry and ash-free) 5.8043 by "wash coal of crushed anthracite field ore, rich, 50 m"; min:native gold 20.9959 by "gravity separation of crushed gold placer ore, rich"; min:nitratine 34.3313 by "hand-sorting of crushed nitrate caliche ore, rich"; mix:AgMetal1.116383e0,AuMetal4.465532e0 20.7860 by "melt native gold"; work 561196.1531 by "a water wheel"
-# ground: water 95344232.5973
-# plant: no bill of matter's for its own row: 2 months of its inputs in stock; the folded rows' heavy chemicals, salt works, crushing:timber stamps; its hands' tools, a month of their wages; left out: 53039.7811 hours to build and erect a load of monthly capacity
+# el:Au: matter's "part dore from crushed porphyry copper ore, rich, 50 m" (from 1960), 18.1 of its units a load; 164412.1491 hours a load; 100.0 per cent of the row's cost, beside el:Ag 2.4781
+# folded: cpd:HNO3 24.9432 by "the Ostwald process"; cpd:NH3 6.7417 by "the Haber-Bosch process"; crushed:108 22100969.2837 by "crush gold placer ore, rich"; crushed:303 0.1129 by "crush anthracite field ore, rich, 50 m"; el:H 1.1970 by "water gas"; el:N 5.5446 by "liquefy and distil air"; heat:1000 121.6493 by "electric heat at 1000 C"; heat:1200 25.1779 by "electric heat at 1200 C"; heat:200 1.7668 by "burn anthracite (dry and ash-free) with cold blast in fireclay at 200 C"; min:anthracite (dry and ash-free) 0.0976 by "wash coal of crushed anthracite field ore, rich, 50 m"; min:native gold 20.9959 by "gravity separation of crushed gold placer ore, rich"; mix:AgMetal1.116383e0,AuMetal4.465532e0 20.7860 by "melt native gold"; work 561220.0803 by "a motor"
+# plant: no bill of matter's for its own row: 2 months of its inputs in stock; the folded rows' heavy chemicals, crushing, salt works; its hands' tools, a month of their wages; left out: 28251.4567 hours to build and erect a load of monthly capacity
 [[method]]
 name = "make_el_au_placer"
 label = "Gold washing"
 output = "el_au"
-inputs = { cpd_h2so4 = 1.07230675, ore_gold_placer_ore_rich = 1220920.04, ore_nitrate_caliche_ore_rich = 27.09369 }
-heat = 0.463258325
-labor = 439.552803
-capital = { bar_iron = 1953.51601, bricks = 2.21395189, cpd_h2so4 = 2.1446135, el_pb = 0.596231743, iron = 48837.9002, lumber = 102724.191, machinery = 0.0257082393, ore_gold_placer_ore_rich = 2441840.08, ore_nitrate_caliche_ore_rich = 54.1873799, tools = 3480.77924 }
+inputs = { el_c = 0.393883295, electricity = 671.940384, ore_gold_placer_ore_rich = 1220619.64 }
+heat = 0.831822307
+labor = 438.98095
+capital = { bricks = 0.845255484, el_c = 0.78776659, el_pb = 0.889700351, electricity = 1343.88077, iron = 16146.0295, lumber = 11171.7053, machinery = 0.00981504177, mat_concrete = 31619.3078, ore_gold_placer_ore_rich = 2441239.29, steel = 5489.65004, tools = 3476.2508 }
 K0 = 2
 A0 = 1.0
 known = false
 group = "iron"
 fixed_inputs = true
-needs = ["make_cpd_h2so4", "make_integrated_circuit"]
-uses = ["iron"]
+needs = ["make_integrated_circuit"]
 
 # Platinum washed from the gold placers, where matter's assemblage holds a tenth as much platinum as gold.
 # Wikipedia, "Platinum" (read 21 December 2026): it "occurs naturally in the alluvial sands of various rivers", the
 # Choco's and the Urals', the source of the metal until nickel's by-product. No planet's crust lays the platinum reef.
+# Its acid and heat as the gold ways' (picked by hand).
 
-# el:Pt: matter's "part mixed platinum metals from bullion from native platinum at 600 C" (from 1880), 18.1 of its units a load; 2017616.6760 hours a load
-# folded: cpd:HNO3 48.4211 by "nitric acid from saltpetre"; cpd:NaNO3 65.3130 by "purify nitratine to NaNO3"; crushed:108 270940684.3566 by "crush gold placer ore, rich"; crushed:270 952.0852 by "crush nitrate caliche ore, rich"; crushed:303 2.3949 by "crush anthracite field ore, rich, 50 m"; heat:200 22.8707 by "burn anthracite (dry and ash-free) with cold blast in fireclay at 200 C"; heat:800 8.2062 by "burn anthracite (dry and ash-free) with cold blast in fireclay at 800 C"; min:anthracite (dry and ash-free) 2.0692 by "wash coal of crushed anthracite field ore, rich, 50 m"; min:native platinum 25.7394 by "gravity separation of crushed gold placer ore, rich"; min:nitratine 66.6460 by "hand-sorting of crushed nitrate caliche ore, rich"; mix:FeMetal4.485220e-1,RuMetal5.606525e-2,RhMetal1.121305e-1,PdMetal1.681958e-1,OsMetal5.606525e-2,IrMetal1.681958e-1,PtMetal4.597351e0 20.5915 by "reduce to a sponge native platinum with carbon at 800 C"; mix:RhMetal1.156836e-1,PdMetal1.735255e-1,OsMetal5.784182e-2,IrMetal1.735255e-1,PtMetal4.743029e0 19.7594 by "part bullion from native platinum at 800 C"; work 6879809.6015 by "a water wheel"
-# ground: water 1168842949.6327
-# plant: no bill of matter's for its own row: 2 months of its inputs in stock; the folded rows' heavy chemicals, salt works, crushing:timber stamps, roasting and smelting; its hands' tools, a month of their wages; left out: 650264.1947 hours to build and erect a load of monthly capacity
+# el:Pt: matter's "part mixed platinum metals from bullion from native platinum at 600 C" (from 1920), 18.1 of its units a load; 1628722.1759 hours a load; 4.6 per cent of the row's cost, beside el:Rh 0.2329, el:Pd 0.3612, el:Os 0.2152, el:Ir 0.6525
+# folded: cpd:HNO3 48.4211 by "the Ostwald process"; cpd:NH3 13.0874 by "the Haber-Bosch process"; crushed:108 218941967.1569 by "crush gold placer ore, rich"; crushed:303 0.2192 by "crush anthracite field ore, rich, 50 m"; el:H 2.3238 by "water gas"; el:N 10.7636 by "liquefy and distil air"; heat:1000 236.1528 by "electric heat at 1000 C"; heat:200 3.4298 by "burn anthracite (dry and ash-free) with cold blast in fireclay at 200 C"; heat:2000 40.2470 by "electric heat at 2000 C"; min:anthracite (dry and ash-free) 0.1894 by "wash coal of crushed anthracite field ore, rich, 50 m"; min:native platinum 20.7995 by "gravity separation of crushed gold placer ore, rich"; mix:FeMetal4.485220e-1,RuMetal5.606525e-2,RhMetal1.121305e-1,PdMetal1.681958e-1,OsMetal5.606525e-2,IrMetal1.681958e-1,PtMetal4.597351e0 20.5915 by "melt native platinum"; mix:RhMetal1.156836e-1,PdMetal1.735255e-1,OsMetal5.784182e-2,IrMetal1.735255e-1,PtMetal4.743029e0 19.7594 by "part bullion from native platinum at 800 C"; work 5559489.2776 by "a motor"
+# plant: no bill of matter's for its own row: 2 months of its inputs in stock; the folded rows' heavy chemicals, crushing, salt works; its hands' tools, a month of their wages; left out: 12936.6829 hours to build and erect a load of monthly capacity
 [[method]]
 name = "make_el_pt_placer"
 label = "Platinum washing"
 output = "el_pt"
-inputs = { cpd_h2so4 = 2.0818437, el_c = 0.185777845, ore_gold_placer_ore_rich = 14969098.6, ore_nitrate_caliche_ore_rich = 52.6013919 }
-heat = 0.165168277
-labor = 5388.93343
-capital = { bar_iron = 23950.6421, bricks = 2.65686932, cpd_h2so4 = 4.16368739, el_c = 0.371555691, el_pb = 1.15756177, iron = 598766.848, lumber = 1259423.43, machinery = 0.0308513626, mat_brickwork_lime = 3.97519713, ore_gold_placer_ore_rich = 29938197.2, ore_nitrate_caliche_ore_rich = 105.202784, tools = 42674.4808 }
+inputs = { el_c = 0.0353453386, electricity = 307.690061, ore_gold_placer_ore_rich = 558957.874 }
+heat = 0.0724052136
+labor = 201.020249
+capital = { bricks = 0.0387067512, el_c = 0.0706906772, el_pb = 0.0798377605, electricity = 615.380122, iron = 7393.74492, lumber = 5115.73042, machinery = 0.000449459822, mat_concrete = 14479.4171, ore_gold_placer_ore_rich = 1117915.75, steel = 2513.87327, tools = 1591.86133 }
 K0 = 2
 A0 = 1.0
 known = false
 group = "iron"
 fixed_inputs = true
-needs = ["make_cpd_h2so4", "make_incandescent_lamp"]
-uses = ["iron"]
+needs = ["make_incandescent_lamp"]
 
 # Tin streamed from placers as well as dug from lodes. Wikipedia, "Cassiterite" (read 21 December 2026): "Most
 # sources of cassiterite today are found in alluvial or placer deposits", and Cornwall shows "a hydraulic mining method
@@ -5440,7 +5437,7 @@ make_el_cr = 1860
 make_el_in = 1860
 make_el_ni = 1870
 make_el_pt = 1880
-make_el_pt_placer = 1880
+make_el_pt_placer = 1920
 make_el_s = 1860
 make_el_s_claus = 1883
 make_el_zn_massive_sulphide = 1910
