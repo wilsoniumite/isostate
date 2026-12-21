@@ -4,7 +4,9 @@ What changed for a player in each marked version, the newest first. The game sho
 
 ## 0.9.0-dev
 
-**Saving takes a ninth of the time.** The game saves each year in a ninth of the work it took. A save of 1900 is about a sixth larger. Saves made before open as ever. The disk has agreed to make room.
+**Saving takes a ninth of the time.** A save takes a ninth of the work it took. A save of 1900 is about a sixth larger. Saves made before open as ever. The disk has agreed to make room.
+
+**The game saves by the clock.** At Fastest the game saved every January and held two copies of itself in memory. It now saves every two minutes, and at once when you pause, edit or leave. The game takes about a gigabyte less at its worst. The saver no longer queues behind itself.
 
 **The whole region from far off.** Zoom out and the whole region is drawn, its town names no longer piled up. A game loaded from a save shows its fields and woods as played. The cut shows a lake's water, names each layer and fills the screen. The fog has agreed to stand further back.
 
