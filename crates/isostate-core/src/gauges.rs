@@ -119,6 +119,13 @@ pub struct TownGauge {
     /// The share of what was bought in the town that comes to rest as wages,
     /// through the town's own chain (the reckoning's).
     pub spend_work: f64,
+    /// The same for rent and for the rest, beside `spend_work` they add to one: the wage
+    /// card's (docs/rules/gauges.md). Not kept in a save, so that a game saved before
+    /// opens as it was: None for a year played before the save was opened.
+    #[serde(skip)]
+    pub spend_rent: Option<f64>,
+    #[serde(skip)]
+    pub spend_rest: Option<f64>,
 }
 
 /// The gauges of one year. Shares are of the year's totals.
@@ -499,7 +506,7 @@ fn reckon(st: &State, C: &Content, P: &Params, year: i64, ga: &mut Gauges) -> Ga
     let pay_cols: Vec<usize> = ["pay_works", "pay_land", "pay_projects", "pay_hand", "cart_works", "cart_land", "cart_trade"].iter().map(|n| tcol(n)).collect();
     let other_cols: Vec<usize> = ["merchants_net", "rent_land", "rent_sites", "rent_town"].iter().map(|n| tcol(n)).collect();
     for &t in &towns {
-        let (mut spent, mut work) = (0.0, 0.0);
+        let (mut spent, mut work, mut rent, mut rest) = (0.0, 0.0, 0.0, 0.0);
         for g in 0..G {
             let p = price(t, g);
             let x = share(t, g);
@@ -510,6 +517,8 @@ fn reckon(st: &State, C: &Content, P: &Params, year: i64, ga: &mut Gauges) -> Ga
             build_g[g] += good(t, g, g_build) * p;
             spent += v;
             work += v * x[0];
+            rent += v * x[1];
+            rest += v * x[2];
             for j in 0..3 {
                 sp[j] += v * x[j];
             }
@@ -543,7 +552,15 @@ fn reckon(st: &State, C: &Content, P: &Params, year: i64, ga: &mut Gauges) -> Ga
         let pay: f64 = pay_cols.iter().map(|&c| tf(t, c)).sum();
         let profit: f64 = (0..M).map(|m| f(rec.methods[(t * M + m) * KM + mcol("profit")])).sum();
         let others: f64 = other_cols.iter().map(|&c| tf(t, c)).sum::<f64>() + profit;
-        town_gauges.push(TownGauge { town: t, work_gross: ratio(pay, pay + others), spend_work: ratio(work + nv, spent + nv + hr) });
+        // (the navvies' pay is work, and house rent rent, as in the island's shares below)
+        let all = spent + nv + hr;
+        town_gauges.push(TownGauge {
+            town: t,
+            work_gross: ratio(pay, pay + others),
+            spend_work: ratio(work + nv, all),
+            spend_rent: Some(ratio(rent + hr, all)),
+            spend_rest: Some(ratio(rest, all)),
+        });
     }
     let chain: Vec<[f64; 4]> = (0..G)
         .map(|g| {

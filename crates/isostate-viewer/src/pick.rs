@@ -299,6 +299,8 @@ pub fn at_cell(c: usize, w: usize) -> Pick {
 pub fn by_name(r: &Replay, pits: &[PitSpot], k: usize, what: &str) -> Result<Pick, String> {
     let starts = |name: &str, with: &str| name.to_lowercase().starts_with(&with.trim().to_lowercase());
     match what.split_once(':') {
+        // (town:@largest, the town with the most people in its market area that year)
+        Some(("town", "@largest")) => crate::wage_card::largest(r, k).map(Pick::Town).ok_or_else(|| "no town stands".to_string()),
         Some(("town", name)) => r.header.towns.iter().position(|t| starts(&t.name, name)).map(Pick::Town).ok_or_else(|| format!("no town is called {name}")),
         Some(("works", name)) => r.header.firms.iter().enumerate().find(|(f, firm)| starts(&firm.name, name) && replay::firm_k(r, *f, k) > 0.0).map(|(f, _)| Pick::Firm(f)).ok_or_else(|| format!("no works standing in {} is called {name}", r.y0 + k as i32)),
         Some(("pit", kind)) => {

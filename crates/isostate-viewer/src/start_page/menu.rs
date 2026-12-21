@@ -6,6 +6,11 @@ use super::*;
 #[derive(Component)]
 pub(super) struct Back;
 
+/// The goods of the game's record, as the first screen says them: the game's content
+/// (`tree::content` under `default_params`) counts them, and a test holds the two together.
+/// Counting them here would make the whole content before the first screen.
+pub(super) const GOODS: usize = 246;
+
 
 /// Lexi's painting of the red house and the thatched cottage is the
 /// largest entry in the game's icon, stored as a 256-pixel PNG.
@@ -38,7 +43,7 @@ pub(super) fn home(root: &mut ChildSpawnerCommands, f: &Handle<Font>, page: &Pag
             .with_children(|title| {
                 title.spawn((ImageNode::new(art), Node { width: Val::Px(256.0), height: Val::Px(256.0), border_radius: BorderRadius::all(Val::Px(28.0)), ..default() }));
                 title.spawn(ui::text(f, "Isolated State", 44.0, INK));
-                title.spawn(ui::text(f, "Development build · 300 goods", 15.0, MUTED));
+                title.spawn(ui::text(f, &format!("Development build \u{b7} {GOODS} goods"), 15.0, MUTED));
             });
         c.spawn(Node { flex_direction: FlexDirection::Column, width: Val::Px(330.0), row_gap: Val::Px(9.0), ..default() }).with_children(|items| {
             let recent = page.latest().map(|i| {
@@ -130,4 +135,15 @@ pub(super) fn credits(root: &mut ChildSpawnerCommands, f: &Handle<Font>) {
         foot_button(row, f, "Notes folder", Focus::Notes, Press::Notes);
         });
     });
+}
+
+#[cfg(test)]
+mod tests {
+    /// The first screen's count of goods is the game's own.
+    #[test]
+    fn the_count_of_goods_is_the_games() {
+        let p = isostate_core::params::default_params();
+        let c = isostate_core::tree::content(&p, isostate_core::default_content()).expect("the game's content lays");
+        assert_eq!(super::GOODS, c.G, "the first screen says {} goods; the game has {}", super::GOODS, c.G);
+    }
 }
