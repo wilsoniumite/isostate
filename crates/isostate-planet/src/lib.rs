@@ -1030,7 +1030,7 @@ fn receive(mut commands: Commands, ask: Res<Ask>, making: Option<ResMut<Making>>
     }
     if !making.done {
         let now = isostate_globe::progress::now();
-        view.said = format!("Creating planet · {:.0} s", making.began.elapsed().as_secs_f32());
+        view.said = format!("Creating planet · {} s", making.began.elapsed().as_secs());
         // (a globe read back or taken from the hand is there in a moment: no card for it)
         if making.from == Source::Made {
             let says = MakingSays { words: making_words(&now, view.wear.as_ref()), share: making_share(&now, view.wear.as_ref()), secs: Some(making.began.elapsed().as_secs() as u32) };
