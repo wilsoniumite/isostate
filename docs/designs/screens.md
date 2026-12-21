@@ -55,7 +55,7 @@ A wide card over the map, as What's new and the help card are, that tells the ga
 - **Then and now:** six terms, each with the first year's figure and the present one, read where the panels read them: People (the clock's card), Towns and Largest town (the Towns tab), Real wage (the Markets panel's first chart), Labour share (its Work half) and Goods with output (the goods list). A term the run does not keep is left out.
 - **One chart** of the people and the real wage over every year played, with a tick in its kind's ink for every item below, and the edits' in the hand's.
 - **The chronicle:** a heading for each half-century, and under it the items a history keeps (the core's chronicle, [rules/chronicle.md](../rules/chronicle.md)) in order, as the News writes them, with every edit among them in the hand's ink, in the words the Hand tab uses.
-- **At the foot:** Keep a picture, which writes the whole page as a PNG into the saves' folder and says where in a toast; Close; and when the game is over, Begin again, to the start page.
+- **At the foot,** under the list and always in sight, so that three hundred years need no scrolling to reach it: Keep a picture, which writes the whole page as a PNG into the saves' folder and says where in a toast; Close; and when the game is over, Begin again, to the start page.
 
 It reads only the run the view holds, so it never waits for the game.
 

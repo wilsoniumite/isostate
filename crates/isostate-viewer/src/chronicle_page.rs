@@ -61,6 +61,9 @@ struct PageRoot;
 struct PageHead;
 #[derive(Component)]
 struct PageBody;
+/// The card's foot, under the list and always in sight.
+#[derive(Component)]
+struct PageFoot;
 #[derive(Component)]
 struct ClosePage;
 #[derive(Component)]
@@ -316,6 +319,7 @@ fn spawn_card(mut commands: Commands, font: Res<UiFont>) {
                     });
                     c.spawn((Node { flex_direction: FlexDirection::Column, row_gap: Val::Px(6.0), flex_shrink: 0.0, ..default() }, PageHead));
                     ui::scroll_list(c, card, Node { flex_grow: 1.0, flex_shrink: 1.0, ..default() }, Node { flex_grow: 1.0, row_gap: Val::Px(4.0), padding: UiRect::right(Val::Px(ui::THUMB_ROOM)), ..default() }, PageBody, |_| {});
+                    c.spawn((Node { flex_shrink: 0.0, border: UiRect::top(Val::Px(1.0)), ..default() }, BorderColor::all(RULE), PageFoot));
                 });
         });
 }
@@ -383,6 +387,7 @@ fn rebuild(
     mut images: ResMut<Assets<Image>>,
     mut body: Query<(Entity, &mut ScrollPosition), With<PageBody>>,
     head: Query<Entity, With<PageHead>>,
+    foot_row: Query<Entity, With<PageFoot>>,
 ) {
     if !ch.open {
         return;
@@ -410,8 +415,12 @@ fn rebuild(
     commands.entity(b).despawn_children();
     commands.entity(b).with_children(|p| {
         spawn_body(p, f, &mut images, &pg);
-        foot(p, f, over && data.live);
     });
+    // (the foot stays under the list, so that 300 years need no scrolling to reach it)
+    if let Ok(e) = foot_row.single() {
+        commands.entity(e).despawn_children();
+        commands.entity(e).with_children(|p| foot(p, f, over && data.live));
+    }
 }
 
 fn draw(ch: Res<Chronicle>, mut root: Query<&mut Visibility, With<PageRoot>>, mut drawn: Local<Option<u64>>) {
@@ -528,9 +537,9 @@ fn spawn_body(p: &mut ChildSpawnerCommands, f: &Handle<Font>, images: &mut Asset
     }
 }
 
-/// The foot of the card: Keep a picture and Close, and Begin again when the game is over.
+/// The foot of the card, under its list: Keep a picture and Close, and Begin again when the game is over.
 fn foot(p: &mut ChildSpawnerCommands, f: &Handle<Font>, over: bool) {
-    p.spawn(Node { column_gap: Val::Px(8.0), justify_content: JustifyContent::End, align_items: AlignItems::Center, margin: UiRect::vertical(Val::Px(12.0)), ..default() }).with_children(|row| {
+    p.spawn(Node { column_gap: Val::Px(8.0), justify_content: JustifyContent::End, align_items: AlignItems::Center, flex_grow: 1.0, margin: UiRect::top(Val::Px(10.0)), ..default() }).with_children(|row| {
         ui::small_button(row, f, "Keep a picture", KeepPicture);
         if over {
             // (to the start page as its own button does: start_page::back_to_page)
