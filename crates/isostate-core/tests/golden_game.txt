@@ -11,10 +11,10 @@
 # them again on the merged tree with
 #   ISOSTATE_GOLDEN_WRITE="what moved them and why" cargo test -p isostate-core --test golden_game -- --nocapture
 # which writes the reason as the one line below (git keeps the earlier ones).
-# Taken: the survey proves ground as deep as a town's boring reaches (rods 183
-# m, deep boring 1841 548 m, cable tool 1859 2,251 m); oil from an oil field
-# by the refinery from 1860, lamp oil a household's ware, gas from a gas field
+# Taken: A district changing its market town is news, and a founding says that
+# nobody moves: the news and the run's file, on the history with wells bored
+# deeper
 1750-1775 economy  0xca9bb93ced7fb55b
 1750-1775 books    0xec87133ba10e920c
-1750-1775 news     0x7d80784914d3c7aa
-1750-1775 run.bin  0x219783be79123542
+1750-1775 news     0xcf9fc44f2ced7f7e
+1750-1775 run.bin  0xaa42e53e9e624af5
