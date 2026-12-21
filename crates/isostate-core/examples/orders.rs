@@ -11,6 +11,24 @@
 use isostate_core::params::Rules;
 use isostate_core::{goods_groups, report, sim};
 
+/// The processor's seconds this process has spent, on every thread (Windows' `GetProcessTimes`; NaN elsewhere).
+#[cfg(windows)]
+fn processor_seconds() -> f64 {
+    #[link(name = "kernel32")]
+    unsafe extern "system" {
+        fn GetCurrentProcess() -> isize;
+        fn GetProcessTimes(h: isize, created: *mut u64, exited: *mut u64, kernel: *mut u64, user: *mut u64) -> i32;
+    }
+    let (mut c, mut e, mut k, mut u) = (0u64, 0u64, 0u64, 0u64);
+    // SAFETY: the four pointers are to live u64s, the layout of a FILETIME
+    let ok = unsafe { GetProcessTimes(GetCurrentProcess(), &mut c, &mut e, &mut k, &mut u) };
+    if ok == 0 { f64::NAN } else { (k + u) as f64 * 1e-7 }
+}
+#[cfg(not(windows))]
+fn processor_seconds() -> f64 {
+    f64::NAN
+}
+
 fn main() {
     let args: Vec<String> = std::env::args().skip(1).collect();
     let arg = |name: &str| args.iter().position(|a| a == name).and_then(|i| args.get(i + 1)).cloned();
@@ -23,10 +41,17 @@ fn main() {
     println!("planet {seed}, {start}");
     // months each works has held an order over a twentieth of its plant, without a break
     let mut waited: Vec<u32> = Vec::new();
+    let (mut rwage0, mut slowest, mut hungry) = (f64::NAN, (0.0f64, 0i64), 0usize);
     while sim.year <= end {
+        let cpu0 = processor_seconds();
+        let (mut emp, mut ag) = (0.0, 0.0);
         for month in 0..12 {
             sim::run_month(&mut sim, month).expect("a month");
             let st = &sim.st;
+            hungry += (st.engel.meals.month.hungry > 0.0) as usize;
+            let ms = &st.month_stats;
+            emp += ms.employment.iter().sum::<f64>();
+            ag += ms.ex_labor_by_sector.iter().zip(&sim.content.sector_digs).filter_map(|(&h, &d)| (!d).then_some(h)).sum::<f64>();
             waited.resize(st.F_count, 0);
             for f in 0..st.F_count {
                 let o = st.f_order_K.get(f).copied().unwrap_or(0.0);
@@ -35,6 +60,16 @@ fn main() {
         }
         let year = sim.year;
         sim::end_year(&mut sim);
+        let cpu = processor_seconds() - cpu0;
+        if cpu > slowest.0 {
+            slowest = (cpu, year);
+        }
+        if year == 1750 {
+            let st = &sim.st;
+            let v = st.series.get("real_wage");
+            let y: Vec<f64> = v[sim.t.saturating_sub(12)..sim.t.min(v.len())].iter().copied().filter(|x| x.is_finite()).collect();
+            rwage0 = y.iter().sum::<f64>() / y.len().max(1) as f64;
+        }
         if !at.contains(&year) {
             continue;
         }
@@ -70,6 +105,17 @@ fn main() {
             use_,
             100.0 * unmet,
         );
+        println!(
+            "RULERS {year}: wage in grain {:.2} (history 8 to 10); hands on the land {:.0}%; living a head {:.2}; real wage {:.2} of 1750's; hungry months since the last {hungry}; this year {:.1} processor seconds, the slowest so far {:.1} ({})",
+            mean("wage") / (mean("price_grain") * C.subsistence[0]),
+            100.0 * ag / emp.max(1e-9),
+            mean("real_income"),
+            mean("real_wage") / rwage0,
+            cpu,
+            slowest.0,
+            slowest.1,
+        );
+        hungry = 0;
         // what the year-long waiters wait for, by good: the amount on order, and the works whose largest
         // missing part (by the bill's share still owed) it is
         let mut on = vec![0.0; C.G];
