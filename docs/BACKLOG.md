@@ -105,6 +105,9 @@ Taken up when somebody is in the same files, or between large pieces. A fault is
 - The strip writes a good's quantities in its own units (Output · cast iron, 131,307) while the map's keys write tonnes (`graph::written` reads the measure's `tick`; `measure::good_unit` is the map's): one of them should follow the other.
 - Routes and Works and pits still have no line on the strip (`graph::why_none`): a line of what passed through a square of the good's routes, as Traffic's, would follow.
 - Near a town the good's discs stand at its firms and pits, but a crop has none and keeps its towns' discs; a farm's output by square (`overlay::made_map`) could be drawn as discs too, at a coarser grid.
+- Traffic's strip is empty and its paint almost blank on a game loaded at 1950 on planet 7 (picture `traffic` of the map-read run): the loaded record may keep no traffic for its years, or the strip may read a year not yet laid (`graph::reading` for `M::TRAFFIC`, `year_traffic`).
+- Market areas' strip draws one line at 40,565 with no word for what it counts (`graph::line_term`): squares, people or something else, a reader cannot tell.
+- A good's labels under each town read "0.00 t" where a town made a crumb of it (`measure::good_amount`): below the smallest figure written, the label could say "under 0.01 t" or be left off.
 - A good's lines along the ways overlap where several pairs share a road, and their see-through ink darkens there (`arcs::lay`); a road shared by many reads darker than the widths say.
 
 **In the box**
