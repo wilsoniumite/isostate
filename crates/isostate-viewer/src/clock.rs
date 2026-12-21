@@ -61,6 +61,87 @@ pub fn step_speed(rate: f32, faster: bool) -> f32 {
     }
 }
 
+/// How fast the clock has gone lately, against the speed asked of it: the
+/// line under the date says the pace of the speed's button while the clock
+/// keeps it, and the pace it reaches when the simulation holds it back (21
+/// December 2026: Fastest said "two years a second" where a year of 2000 took
+/// three). Fed each frame the clock runs (`feed`), forgotten when it stops or
+/// jumps (`forget`).
+#[derive(Default, Debug, Clone)]
+pub struct Reached {
+    /// (seconds of real time, the clock) at each frame lately, oldest first
+    seen: std::collections::VecDeque<(f64, f32)>,
+    /// the speed it was asked for
+    asked: f32,
+    /// whether the line says the pace reached
+    held: bool,
+}
+
+/// How far back the pace reached is read, in seconds: long enough to take in a
+/// year's turn, at which the clock stands while the year is worked out.
+pub const REACHED_OVER: f64 = 4.0;
+/// The line says the pace reached once the clock goes slower than this share
+/// of the speed asked, and the button's pace again once it is back above `KEPT`.
+const SLOWER: f32 = 0.85;
+const KEPT: f32 = 0.95;
+
+impl Reached {
+    /// The clock at `t` after `secs` of real time, running at `asked` years a second.
+    pub fn feed(&mut self, secs: f64, t: f32, asked: f32) {
+        let jumped = self.seen.back().is_some_and(|&(_, last)| t < last || t - last > 1.0);
+        if (asked - self.asked).abs() > 1e-6 || jumped {
+            self.forget();
+            self.asked = asked;
+        }
+        self.seen.push_back((secs, t));
+        while self.seen.len() > 2 && secs - self.seen[1].0 >= REACHED_OVER {
+            self.seen.pop_front();
+        }
+        if let Some(rate) = self.rate() {
+            if rate < SLOWER * asked {
+                self.held = true;
+            } else if rate > KEPT * asked {
+                self.held = false;
+            }
+        }
+    }
+
+    /// The clock stopped, or was put somewhere: what was seen goes.
+    pub fn forget(&mut self) {
+        self.seen.clear();
+        self.held = false;
+    }
+
+    /// Years a second over the last `REACHED_OVER` seconds, once that long has been seen.
+    pub fn rate(&self) -> Option<f32> {
+        let (&(s0, t0), &(s1, t1)) = (self.seen.front()?, self.seen.back()?);
+        (s1 - s0 >= REACHED_OVER * 0.75).then(|| (t1 - t0) / (s1 - s0) as f32)
+    }
+
+    /// The pace reached, in words, where the simulation holds the clock back: "a year every 3.1
+    /// seconds", "1.4 years a second"; None while the clock keeps the speed asked.
+    pub fn words(&self) -> Option<String> {
+        if !self.held {
+            return None;
+        }
+        self.rate().map(pace_words)
+    }
+}
+
+/// A pace in years a second, in words, as the line under the date says it.
+pub fn pace_words(rate: f32) -> String {
+    if rate >= 0.995 {
+        let r = (rate * 10.0).round() / 10.0;
+        if r == 1.0 { "a year a second".to_string() } else { format!("{r} years a second") }
+    } else if rate > 0.0 {
+        let every = 1.0 / rate;
+        let n = if every < 10.0 { format!("{:.1}", (every * 10.0).round() / 10.0) } else { format!("{}", every.round()) };
+        format!("a year every {n} seconds")
+    } else {
+        "waiting for the year".to_string()
+    }
+}
+
 /// How long the clock takes over `years` at a speed, in seconds, if the
 /// simulation keeps up and nothing stops it.
 pub fn crossing(years: usize, rate: f32) -> f32 {
@@ -204,6 +285,36 @@ pub const FOLLOW_YEAR_SECS: f32 = 12.0;
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_line_says_the_pace_the_clock_reaches() {
+        // at Fastest, two years a second, where a year takes three seconds to work out: the clock
+        // runs the year's months at two years a second, then stands at the turn
+        let mut r = Reached::default();
+        let (mut secs, mut t) = (0.0f64, 0.0f32);
+        for _ in 0..(20 * 60) {
+            secs += 1.0 / 60.0;
+            let into = (secs % 3.0) as f32;
+            t = (secs / 3.0).floor() as f32 + (into * 2.0).min(1.0);
+            r.feed(secs, t, 2.0);
+        }
+        let rate = r.rate().unwrap();
+        assert!((rate - 1.0 / 3.0).abs() < 0.1, "{rate}");
+        assert_eq!(r.words().as_deref(), Some("a year every 3.0 seconds"));
+        // a clock that keeps its speed says the button's own pace
+        let mut k = Reached::default();
+        for i in 0..600 {
+            k.feed(i as f64 / 60.0, i as f32 / 60.0 / 12.0, 1.0 / 12.0);
+        }
+        assert_eq!(k.words(), None);
+        // and a jump back forgets what was seen
+        k.feed(10.1, 0.0, 1.0 / 12.0);
+        assert_eq!(k.rate(), None);
+        assert_eq!(pace_words(1.42), "1.4 years a second");
+        assert_eq!(pace_words(1.0), "a year a second");
+        assert_eq!(pace_words(0.05), "a year every 20 seconds");
+        let _ = t;
+    }
 
     #[test]
     fn the_clock_reads_as_a_month_and_a_year() {

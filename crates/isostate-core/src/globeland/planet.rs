@@ -760,6 +760,73 @@ pub fn making_turn() -> std::sync::MutexGuard<'static, ()> {
     MAKING.lock().unwrap_or_else(|e| e.into_inner())
 }
 
+/// The planet being made ahead (`make_ahead`), by its name, while it is.
+static AHEAD: Mutex<Option<String>> = Mutex::new(None);
+
+/// Begin making the planet of island `seed` under the knobs `g` on a thread of
+/// its own, behind the window's (`threads::behind`), and put it in hand when
+/// it is made, where holding is on (`hold_planets`). The planet's own view asks
+/// for it when a region is picked on a globe read from its file, which has no
+/// planet behind it: the region is laid flat from the planet in hand, so the
+/// longer the player looks at the globe, the less of the planet's making is left
+/// when Start here is pressed (`area` waits for it and finds it in hand). Until
+/// 21 December 2026 the planet was begun only then: 114 s on the loading screen
+/// for a region picked away from the game's own (the playtest of that day).
+/// Nothing is begun where the planet is in hand already, or is being made.
+pub fn make_ahead(seed: u64, g: &GlobeParams) {
+    if !HOLDING.load(std::sync::atomic::Ordering::Relaxed) || g.frozen.is_some() {
+        return;
+    }
+    let (Ok(name), Ok(s)) = (planet_name(seed, g), g.settings()) else { return };
+    if in_hand(&name).is_some() {
+        return;
+    }
+    {
+        let Ok(mut a) = AHEAD.lock() else { return };
+        if a.is_some() {
+            return;
+        }
+        *a = Some(name.clone());
+    }
+    let begun = std::thread::Builder::new().name("the planet, ahead".into()).spawn(move || {
+        crate::threads::behind();
+        {
+            let _making = MAKING.lock().unwrap_or_else(|e| e.into_inner());
+            if in_hand(&name).is_none() {
+                if let Ok(mut h) = IN_HAND.lock() {
+                    *h = None;
+                }
+                isostate_globe::progress::say("the plates");
+                MADE.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+                let p = isostate_globe::make(seed, &s);
+                isostate_globe::progress::say("the rivers' wear");
+                let w = isostate_globe::wear(&p);
+                let _ = write_bytes(&cache_dir().join(format!("{name}.views")), &views_to_bytes(&Views::of(&p, &w)));
+                hold(name, std::sync::Arc::new((p, w)));
+                isostate_globe::progress::say("");
+            }
+        }
+        if let Ok(mut a) = AHEAD.lock() {
+            *a = None;
+        }
+    });
+    if begun.is_err()
+        && let Ok(mut a) = AHEAD.lock()
+    {
+        *a = None;
+    }
+}
+
+/// Whether any planet is held in hand (`hold_planets`), about a gigabyte.
+pub fn planets_in_hand() -> bool {
+    IN_HAND.lock().is_ok_and(|h| h.is_some())
+}
+
+/// Whether a planet is being made ahead (`make_ahead`).
+pub fn making_ahead() -> bool {
+    AHEAD.lock().is_ok_and(|a| a.is_some())
+}
+
 static MADE: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
 
 /// How many planets this program has made here (`make_in_turn`), for a

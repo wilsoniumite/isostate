@@ -1293,6 +1293,9 @@ fn main() {
         diagnostics::watch_big();
     }
     let t_start = std::time::Instant::now();
+    // the threads that build a year's scenery off the frame (rayon's own pool) stand behind the
+    // window's, as the year's do (isostate_core::threads::behind)
+    let _ = rayon::ThreadPoolBuilder::new().start_handler(|_| isostate_core::threads::behind()).build_global();
     console::take_words();
     // the planets of pieces of a globe are kept beside the saved games, unless the environment says where
     if std::env::var_os("ISOSTATE_GLOBE_CACHE").is_none_or(|d| d.is_empty()) {
@@ -1640,7 +1643,7 @@ fn prepare(args: &Args, look: Option<Arc<Look>>) -> Result<Prepared, Stopped> {
     if live.is_some() && left > 0 {
         // how long the game's years take at each of the clock's speeds, if nothing stops it
         let speeds: Vec<String> = clock::SPEEDS.iter().map(|s| format!("{} ({}; {})", s.name, s.pace, clock::length_words(clock::crossing(left, s.rate)))).collect();
-        eprintln!("the clock's speeds, with how long the {} to {} would take: {}", clock::count(left, "year"), r.y0 + r.ny as i32 - 1, speeds.join(", "));
+        eprintln!("the clock's speeds, with how long the {} to {} would take where every year is worked out in time (the line under the date says the pace reached): {}", clock::count(left, "year"), r.y0 + r.ny as i32 - 1, speeds.join(", "));
     }
     // a recorded run's map views, now its goods are known (a game's were checked before its island
     // was made, and are checked again against the goods it has)
@@ -1845,6 +1848,16 @@ fn prepare(args: &Args, look: Option<Arc<Look>>) -> Result<Prepared, Stopped> {
     })
 }
 
+/// The engine's pools, as they come, but for the one that works off the frame (Bevy's async
+/// compute pool: the year's scenery, the charts' series, the map views' ends), whose threads stand
+/// behind the window's (isostate_core::threads::behind). The compute pool, which the frame's own
+/// systems hand their work out to, stays at the normal priority.
+fn behind_pools() -> bevy::app::TaskPoolPlugin {
+    let mut o = bevy::app::TaskPoolOptions::default();
+    o.async_compute.on_thread_spawn = Some(std::sync::Arc::new(isostate_core::threads::behind));
+    bevy::app::TaskPoolPlugin { task_pool_options: o }
+}
+
 /// How the program begins: on the start page, or on a game made from its command line.
 enum Start {
     Page(start_page::Asked, std::time::Instant),
@@ -1878,12 +1891,13 @@ fn run(start: Start) -> i32 {
         app.add_plugins(
             DefaultPlugins
                 .set(render)
+                .set(behind_pools())
                 .set(WindowPlugin { primary_window: None, exit_condition: ExitCondition::DontExit, ..default() })
                 .disable::<WinitPlugin>(),
         )
         .add_plugins(ScheduleRunnerPlugin::run_loop(wait));
     } else {
-        app.add_plugins(DefaultPlugins.set(render).set(WindowPlugin {
+        app.add_plugins(DefaultPlugins.set(render).set(behind_pools()).set(WindowPlugin {
             primary_window: Some(Window {
                 title: build_line(),
                 resolution: WindowResolution::new(size.0, size.1),
