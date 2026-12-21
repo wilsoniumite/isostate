@@ -108,6 +108,11 @@ fn main() {
         writeln!(file).unwrap();
         file.flush().unwrap();
         println!("{year}: {cpu:.2} s of processor, {clock:.2} s by the clock, {people:.0} people, {alive} works of {} records, {towns} towns; saved {save_col}", st.F_count);
+        if years.is_some() && g.last_year() == last {
+            // the history's fingerprint (`save::check`), to hold two builds to the same game
+            let h = save::check(&g.sim).bytes().fold(0xcbf2_9ce4_8422_2325u64, |h, b| (h ^ b as u64).wrapping_mul(0x0000_0100_0000_01b3));
+            println!("check {h:016x}");
+        }
         if cpu > cap {
             println!("stopped: {year} took {cpu:.1} processor seconds, over the cap of {cap}");
             break;

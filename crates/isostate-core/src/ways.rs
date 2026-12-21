@@ -658,9 +658,17 @@ impl Net {
     /// and the carting on the trade of each town in `towns` with every other town.
     fn sums(&mut self, st: &State, P: &Params, way: &Way, path: &[usize], new_cells: &[usize], towns: &[usize]) -> (f64, f64) {
         // each served town's cost to every cell, on the network as it stands
-        for &t in towns {
+        // (the towns not yet searched, each on a thread of its own (`threads`): a town's row
+        // reads only the graph as it stands, and the rows are kept by town, so they are the
+        // same on any number of threads; year-fast, 21 December 2026)
+        let mut need: Vec<usize> = towns.iter().copied().filter(|t| !self.from_town.contains_key(t)).collect();
+        need.sort_unstable();
+        need.dedup();
+        if !need.is_empty() {
+            use rayon::prelude::*;
             let g = &self.g;
-            self.from_town.entry(t).or_insert_with(|| tr::distances(g, &[(st.town_node[t], 0.0)]));
+            let rows: Vec<Vec<f64>> = crate::threads::pool().install(|| need.par_iter().map(|&t| tr::distances(g, &[(st.town_node[t], 0.0)])).collect());
+            self.from_town.extend(need.into_iter().zip(rows));
         }
         // lay the line on the graph for the length of this sum
         for &c in new_cells {

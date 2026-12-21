@@ -17,6 +17,7 @@ use std::collections::BTreeMap;
 
 use isostate_core::save::{self, Game};
 use isostate_core::state_file::Packed;
+use isostate_globe::m;
 
 fn main() {
     for path in std::env::args().skip(1) {
@@ -26,15 +27,18 @@ fn main() {
         let n = alive.len();
         let idle = alive.iter().filter(|&&f| !(st.f_labor[f] > 0.0)).count();
         let shops: f64 = alive.iter().map(|&f| st.f_shops[f]).sum();
-        let step = |k: f64, b: f64| if k > 0.0 { (k.ln() / b.ln()).floor() as i64 } else { i64::MIN };
+        let step = |k: f64, b: f64| if k > 0.0 { (m::ln(k) / m::ln(b)).floor() as i64 } else { i64::MIN };
         let mut strict: BTreeMap<(usize, usize, usize, i64, u64, u64), usize> = BTreeMap::new();
         let mut middle: BTreeMap<(usize, usize, i64, i64), usize> = BTreeMap::new();
         let mut loose: BTreeMap<(usize, usize, i64, i64), usize> = BTreeMap::new();
+        // (and on one square: the same town, method, square and year, any plant)
+        let mut square: BTreeMap<(usize, usize, usize, i64), usize> = BTreeMap::new();
         for &f in &alive {
             let (t, m, b, K) = (st.f_town[f], st.method(f), st.f_born[f], st.f_K[f]);
             *strict.entry((t, m, st.f_cell[f], b, K.to_bits(), st.f_shops[f].to_bits())).or_default() += 1;
             *middle.entry((t, m, b, step(K, 1.1))).or_default() += 1;
             *loose.entry((t, m, b.div_euclid(10), step(K, 2.0))).or_default() += 1;
+            *square.entry((t, m, st.f_cell[f], b)).or_default() += 1;
         }
         let kinds: BTreeMap<(usize, usize), usize> = alive.iter().fold(BTreeMap::new(), |mut a, &f| {
             *a.entry((st.f_town[f], st.method(f))).or_default() += 1;
@@ -60,6 +64,7 @@ fn main() {
             n as f64 / loose.len().max(1) as f64,
             big(&|| loose.values().copied().collect()),
         );
+        println!("  on one square, founded the same year, any plant: {} pools ({:.2} a pool, largest {})", square.len(), n as f64 / square.len().max(1) as f64, big(&|| square.values().copied().collect()));
         // the land's units, and the delivered prices' searches: how many goods share their
         // makers' squares with another (`land::delta_fields` searches once a good)
         let C = &g.sim.content;
