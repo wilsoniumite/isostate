@@ -56,6 +56,19 @@ fn main() {
         }
     }
     let C = game.sim.content.clone();
+    {
+        // what a load costs over a unit of path, against what the hands it takes would be paid
+        let (st, P) = (&game.sim.st, &game.sim.params);
+        let f = isostate_core::longrun::freight(st, P);
+        let w = isostate_core::carriage::island_wage(st);
+        println!(
+            "at {}: freight {f:.4} a unit over a unit of path; the island's wage {w:.3}; freight over the hands' pay (carriage.hands at that wage) {:.2}; the cost of living {:.3}, the wage scale {:.3}",
+            game.sim.year,
+            f / (isostate_core::carriage::HANDS * w),
+            isostate_core::longrun::anchor(st, P),
+            st.longrun.wage_scale
+        );
+    }
     let sec = |n: &str| C.sector_name.iter().position(|x| x == n);
     let farm = sec("farm").expect("a farm");
     let pasture = sec("pasture");
