@@ -21,7 +21,13 @@ const CHART_W: f32 = 342.0;
 /// nothing (under the default book no act is met before 1900, under history's
 /// the first is the start's first line; docs/rules/state.md). None before it.
 pub fn first_act(r: &Replay) -> Option<usize> {
-    replay::yearly(r, "state_rate").iter().position(|&v| v > 0.0)
+    // (or the rate on rent's, under the tax on rent: docs/rules/state.md, "The rate on rent")
+    let pay = replay::yearly(r, "state_rate").iter().position(|&v| v > 0.0);
+    let rent = replay::yearly(r, "state_rent_rate").iter().position(|&v| v > 0.0);
+    match (pay, rent) {
+        (Some(a), Some(b)) => Some(a.min(b)),
+        (a, b) => a.or(b),
+    }
 }
 
 fn u8s(c: Color) -> [u8; 3] {
@@ -33,6 +39,8 @@ fn u8s(c: Color) -> [u8; 3] {
 /// it, and its year: None in a run without them or before its first act.
 pub struct Purse {
     pub rate: Vec<f32>,
+    /// the rate on rent, empty in a run without it or that never taxed rent
+    pub rent: Vec<f32>,
     pub schools: Vec<f32>,
     pub pensions: Vec<f32>,
     pub held: Vec<f32>,
@@ -47,6 +55,8 @@ pub fn read(r: &Replay, k: usize) -> Option<Purse> {
     }
     let cut = |name: &str| -> Vec<f32> { replay::yearly(r, name).into_iter().skip(from).collect() };
     let rate = cut("state_rate");
+    let rent = cut("state_rent_rate");
+    let rent = if rent.iter().any(|&v| v > 0.0) { rent } else { Vec::new() };
     let mark = k - from;
     if mark >= rate.len() {
         return None;
@@ -62,7 +72,7 @@ pub fn read(r: &Replay, k: usize) -> Option<Purse> {
             *months = f32::NAN;
         }
     }
-    Some(Purse { rate, schools, pensions, held, mark, first_year: r.y0 + from as i32 })
+    Some(Purse { rate, rent, schools, pensions, held, mark, first_year: r.y0 + from as i32 })
 }
 
 /// The figure for a share: per cent to one place.
@@ -95,6 +105,7 @@ pub fn spawn(p: &mut ChildSpawnerCommands, f: &Handle<Font>, images: &mut Assets
     let Some(pu) = read(r, k) else { return };
     let at = |v: &[f32]| v.get(pu.mark).copied().unwrap_or(f32::NAN);
     let (c_rate, c_school, c_pens) = (INK_U8, u8s(CHEAPER), u8s(GOOD));
+    let c_rent = u8s(crate::sandbox::HAND_INK);
     let ink = |c: [u8; 3]| Color::srgb_u8(c[0], c[1], c[2]);
     p.spawn(Node { flex_direction: FlexDirection::Column, row_gap: Val::Px(3.0), margin: UiRect::top(Val::Px(12.0)), ..default() }).with_children(|col| {
         col.spawn(Node { justify_content: JustifyContent::SpaceBetween, align_items: AlignItems::Baseline, padding: UiRect::right(Val::Px(4.0)), ..default() }).with_children(|row| {
@@ -104,11 +115,18 @@ pub fn spawn(p: &mut ChildSpawnerCommands, f: &Handle<Font>, images: &mut Assets
             row.spawn(text(f, &said, 13.0, MUTED));
         });
         col.spawn(Node { flex_wrap: FlexWrap::Wrap, column_gap: Val::Px(12.0), padding: UiRect::left(Val::Px(4.0)), ..default() }).with_children(|keys| {
-            for (words, v, c) in [("Tax on wages", at(&pu.rate), c_rate), ("Schools / income", at(&pu.schools), c_school), ("Pensions / income", at(&pu.pensions), c_pens)] {
+            let mut keyed = vec![("Tax on wages", at(&pu.rate), c_rate), ("Schools / income", at(&pu.schools), c_school), ("Pensions / income", at(&pu.pensions), c_pens)];
+            if !pu.rent.is_empty() {
+                keyed.insert(1, ("Tax on rent", at(&pu.rent), c_rent));
+            }
+            for (words, v, c) in keyed {
                 keys.spawn(text(f, &format!("{words} {}", if v.is_finite() { pct(v) } else { "\u{2014}".into() }), 13.0, ink(c)));
             }
         });
-        let lines: Vec<(&[f32], [u8; 3])> = vec![(&pu.rate[..], c_rate), (&pu.schools[..], c_school), (&pu.pensions[..], c_pens)];
+        let mut lines: Vec<(&[f32], [u8; 3])> = vec![(&pu.rate[..], c_rate), (&pu.schools[..], c_school), (&pu.pensions[..], c_pens)];
+        if !pu.rent.is_empty() {
+            lines.push((&pu.rent[..], c_rent));
+        }
         let c = Lines { width: CHART_W, height: 70.0, lines: &lines, mark: pu.mark, years: pu.rate.len(), first_year: pu.first_year, from_zero: true };
         chart::spawn_lines(col, f, images, &c, &pct);
     });

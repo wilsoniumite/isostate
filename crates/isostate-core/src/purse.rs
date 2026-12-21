@@ -1,4 +1,4 @@
-//! The state's purse: a treasury that balances by rule, one tax on pay, and
+//! The state's purse: a treasury that balances by rule, a tax on pay or rent, and
 //! two programmes, schools and pensions, under a book of acts the island meets
 //! by itself. `docs/rules/state.md` is the longer account.
 //!
@@ -28,12 +28,21 @@
 //!   none before 1900. Three chips (`school_years`, `pension_age`,
 //!   `pension_share`) override it from the year they are set.
 //!
+//! - **What it taxes** (`state.tax`, docs/rules/state.md "The rate on rent"):
+//!   pay, or the land's rent first and pay for what the rent cannot bear. The
+//!   rent is noted town by town as `econ::pay_rent` pays it out (`note_rent`)
+//!   and the rate taken of it in `month`.
+//! - **The parish** (`state.relief`, docs/rules/relief.md): after the month
+//!   (`rents`), workers short of food are given the money to buy it, out of a
+//!   rate on their town's rent. And coverage, the year's rent over everybody's
+//!   bare living (docs/rules/gauges.md, "Coverage").
+//!
 //! Not built, and where each will hang: the tax on spending (as households
 //! and landlords settle, beside `hh_spend` in `econ::step_month`); the
 //! tax on returns with expensing and the fund's stake (`firms::entry`,
 //! `works::review`, the works' dividend line); the tax on rent's growth
-//! (`econ::pay_cell_rents`, `pay_rent`); the fund and its dividend (beside
-//! `fund_div`); relief, health and public works (programmes in `Law`, bought as
+//! (beside the rate on rent, `month`); the fund and its dividend (beside
+//! `fund_div`); health and public works (programmes in `Law`, bought as
 //! the schools are); statutes as orders (`edits`, replayed as the player's).
 //!
 //! With `state.enabled` off every hook returns at once and nothing is drawn:
@@ -93,6 +102,20 @@ pub struct StateParams {
     pub university_rooms: f64,
     /// The default book meets no act before this year (`book::FROM`, 1900).
     pub book_from: i64,
+    /// What the state taxes (docs/rules/state.md, "The rate on rent"): 0 pay, 1 the
+    /// land's rent first and pay for what the rent cannot bear. Read as the year
+    /// closes, for the next. Left out of the written rules while it is pay.
+    #[serde(skip_serializing_if = "is_nothing")]
+    pub tax: f64,
+    /// Who is fed when they cannot buy (docs/rules/relief.md): 0 nobody, 1 the
+    /// parish, out of a rate on the town's rent. Read as the year closes, for the
+    /// next. Left out of the written rules while it is nobody.
+    #[serde(skip_serializing_if = "is_nothing")]
+    pub relief: f64,
+}
+
+fn is_nothing(v: &f64) -> bool {
+    *v == 0.0
 }
 
 /// The state's purse: its treasury and its book are kept from the start, so
@@ -120,6 +143,8 @@ impl Default for StateParams {
             university_hands: 0.15,
             university_rooms: 60.0,
             book_from: book::FROM,
+            tax: 0.0,
+            relief: 0.0,
         }
     }
 }
@@ -182,6 +207,16 @@ pub struct Month {
     pub base: f64,
     /// the university's staff's pay (docs/rules/state.md, "The university")
     pub university: f64,
+    /// the land's rent of the month (its towns' above nothing), the rate on rent
+    /// taken of it, and the owners' part of that
+    pub rent: f64,
+    pub rent_tax: f64,
+    pub rent_tax_owners: f64,
+    /// the parish's relief paid, the owners' part of the poor rate that paid it,
+    /// and what it would have paid under the parish whatever the law
+    pub relief: f64,
+    pub relief_owners: f64,
+    pub relief_want: f64,
 }
 
 /// The year's sums, from January to the year's close.
@@ -206,6 +241,20 @@ pub struct YearSums {
     /// each town's households' income before the state's flows, and the state's net flow to them
     pub town_before: Vec<f64>,
     pub town_net: Vec<f64>,
+    /// the land's rent, the rate on rent taken and the owners' part of it, the
+    /// relief and the owners' part of it, and the relief the parish would have
+    /// paid (`Month`'s)
+    pub rent: f64,
+    pub rent_tax: f64,
+    pub rent_tax_owners: f64,
+    pub relief: f64,
+    pub relief_owners: f64,
+    pub relief_want: f64,
+    /// the bare living of everybody: each month's cost of the floors a head
+    /// (`State::subcost`) times the people, summed (coverage's denominator)
+    pub floors: f64,
+    /// months in which some town's workers were given relief
+    pub relief_months: usize,
 }
 
 /// One year of the purse.
@@ -251,6 +300,24 @@ pub struct PurseYear {
     /// hands making services (shops, trades and offices) over all hands at
     /// work, in December: beside the teachers, the other services
     pub services_share: f64,
+    /// the rate on rent in force through the year, what it took, and the owners'
+    /// part of that (docs/rules/state.md, "The rate on rent")
+    pub rent_rate: f64,
+    pub rent_tax: f64,
+    pub rent_tax_owners: f64,
+    /// the land's rent of the year, its towns' above nothing
+    pub rent: f64,
+    /// coverage: the year's rent over the bare living of everybody for the year
+    /// (docs/rules/gauges.md, "Coverage")
+    pub coverage: f64,
+    /// the parish's relief (docs/rules/relief.md): the law in force, what it
+    /// paid, the owners' part of the poor rate, what it would have paid under the
+    /// parish, and the months it paid in
+    pub relief_law: f64,
+    pub relief: f64,
+    pub relief_owners: f64,
+    pub relief_want: f64,
+    pub relief_months: usize,
 }
 
 /// What the purse keeps (`st.purse`). Empty while it is off.
@@ -290,6 +357,15 @@ pub struct PurseState {
     pub years: Vec<PurseYear>,
     /// the seat and the university (docs/rules/state.md, "The university")
     pub uni: crate::university::UniState,
+    /// what the state taxes in force (0 pay, 1 rent) and the rate on rent in
+    /// force (docs/rules/state.md, "The rate on rent"), and the parish's relief
+    /// in force (1) or not (0), each set as the year closes
+    pub tax: f64,
+    pub rent_rate: f64,
+    pub relief: f64,
+    /// each town's land rent so far this month, as `econ::pay_rent` paid it out;
+    /// taken and emptied by `month`
+    pub rent_town: Vec<f64>,
 }
 
 fn on(P: &Params) -> bool {
@@ -417,7 +493,29 @@ pub fn month(st: &mut State, P: &Params, w: &[f64], pay: &[f64], hh_inc: &mut [f
         .collect();
     let base: Vec<f64> = (0..T).map(|t| if uni[t] != 0.0 { pay[t].max(0.0) + teach[t] + uni[t] } else { pay[t].max(0.0) + teach[t] }).collect();
     let tax: Vec<f64> = base.iter().map(|b| p.rate * b).collect();
+    // the rate on rent (docs/rules/state.md, "The rate on rent"): the year's rate
+    // taken of each town's rent of the month above nothing, as the rent went, the
+    // owners' part out of their income and the part paid by head out of the fund
+    let part = P.rent_part();
+    let (mut rent_all, mut rent_owners) = (0.0, 0.0);
+    if p.rent_rate > 0.0 {
+        for t in 0..T.min(p.rent_town.len()) {
+            let r = p.rent_town[t];
+            if !(r > 0.0) || !st.town_active[t] {
+                continue;
+            }
+            let x = p.rent_rate * r;
+            let by_head = part * x;
+            st.lord_income[t] -= x - by_head;
+            st.fund_cash -= by_head;
+            rent_all += x;
+            rent_owners += x - by_head;
+        }
+    }
+    m.rent_tax = rent_all;
+    m.rent_tax_owners = rent_owners;
     let (all_teach, all_pens, all_tax): (f64, f64, f64) = (teach.iter().sum(), pens.iter().sum(), tax.iter().sum());
+    let all_tax = if rent_all != 0.0 { all_tax + rent_all } else { all_tax };
     let all_uni: f64 = uni.iter().sum();
     let all_teach = if all_uni != 0.0 { all_teach + all_uni } else { all_teach };
     // no debt: the treasury pays what it holds, the teachers first
@@ -452,7 +550,7 @@ pub fn month(st: &mut State, P: &Params, w: &[f64], pay: &[f64], hh_inc: &mut [f
     if !(m.pensions > 0.0) {
         m.pensioners = 0.0;
     }
-    p.treasury += m.tax - m.schools - m.pensions - m.university;
+    p.treasury += m.tax + m.rent_tax - m.schools - m.pensions - m.university;
     if p.treasury < 0.0 && p.treasury > -1e-9 * cash.abs().max(1.0) {
         p.treasury = 0.0;
     }
@@ -463,6 +561,8 @@ pub fn month(st: &mut State, P: &Params, w: &[f64], pay: &[f64], hh_inc: &mut [f
     s.base += m.base;
     s.base_schools += all_teach;
     s.university += m.university;
+    s.rent_tax += m.rent_tax;
+    s.rent_tax_owners += m.rent_tax_owners;
     s.teachers += m.teachers;
     s.teachers_want += p.teachers_want.iter().sum::<f64>();
     s.pensioners += m.pensioners;
@@ -476,6 +576,123 @@ pub fn month(st: &mut State, P: &Params, w: &[f64], pay: &[f64], hh_inc: &mut [f
     let (sch, pen, tx) = (st.purse.month.schools, st.purse.month.pensions, st.purse.month.tax);
     let sch = if paid != 0.0 { sch + paid } else { sch };
     crate::accounts::note_state(st, sch, pen, tx);
+    let (rt, ro) = (st.purse.month.rent_tax, st.purse.month.rent_tax_owners);
+    if rt != 0.0 {
+        crate::accounts::note_rent_flows(st, [ro, rt - ro], [0.0; 2]);
+    }
+}
+
+/// Each town's rent as `econ::pay_rent` pays it out, summed over the month
+/// (`purse::rents` takes it).
+pub fn note_rent(st: &mut State, P: &Params, amount: &[f64]) {
+    if !on(P) {
+        return;
+    }
+    let r = &mut st.purse.rent_town;
+    if r.len() < amount.len() {
+        r.resize(amount.len(), 0.0);
+    }
+    for (x, a) in r.iter_mut().zip(amount) {
+        *x += a;
+    }
+}
+
+/// What a ration costs in each town at the prices its households will meet
+/// next month: the food that gives a ration for least (nothing where no food
+/// has a price).
+fn ration_prices(st: &State, C: &Content) -> Vec<f64> {
+    let offered = crate::prices::offered(st);
+    let ration = C.subsistence[0];
+    (0..offered.rows)
+        .map(|t| {
+            let least = C.servers[0]
+                .iter()
+                .filter(|&&(_, prop)| prop > 0.0)
+                .map(|&(g, prop)| offered[(t, g)] * ration / prop)
+                .filter(|v| v.is_finite() && *v >= 0.0)
+                .fold(f64::INFINITY, f64::min);
+            if least.is_finite() { least } else { 0.0 }
+        })
+        .collect()
+}
+
+/// The month's rates on the land's rent, after the month (`sim::run_month`,
+/// once the economy's month is played and before the money is checked):
+///
+/// - **the rate on rent** (docs/rules/state.md, "The rate on rent"): the year's
+///   rate, taken of each town's rent above nothing, into the treasury;
+/// - **the poor rate** (docs/rules/relief.md): where the parish's relief is in
+///   force, each town whose workers ate short of a full ration is given what
+///   they lacked to buy it at the next month's prices, out of a rate on that
+///   town's rent, as far as what the rate on rent leaves of the rent bears it.
+///
+/// Both fall on the rent where it went: the owners' part out of the owners'
+/// purse, the part paid by head out of the common fund. The relief goes into
+/// the workers' purse and counts as the month's income, as a pension does. And
+/// the bare living of everybody this month, for coverage.
+pub fn rents(st: &mut State, C: &Content, P: &Params) {
+    if !on(P) {
+        return;
+    }
+    let rent = std::mem::take(&mut st.purse.rent_town);
+    let T = st.T_max.min(st.hh_cash.len()).min(st.lord_cash.len());
+    let part = P.rent_part();
+    let floors: f64 = (0..T).filter(|&t| st.town_active[t]).map(|t| st.subcost.get(t).copied().unwrap_or(0.0) * st.pop[t]).sum();
+    let short = std::mem::take(&mut st.engel.meals.month.hands_short);
+    let price = if short.iter().any(|&x| x > 0.0) { ration_prices(st, C) } else { Vec::new() };
+    let (rate, relieve) = (st.purse.rent_rate, st.purse.relief > 0.0);
+    let mut m = Month::default();
+    let mut relief_fund = 0.0;
+    for t in 0..T {
+        let r = rent.get(t).copied().unwrap_or(0.0);
+        if !(r > 0.0) || !st.town_active[t] {
+            continue;
+        }
+        m.rent += r;
+        // (the rate on rent was taken in the month, `month`)
+        let tax = rate * r;
+        let lack = short.get(t).copied().unwrap_or(0.0) * price.get(t).copied().unwrap_or(0.0);
+        // the parish's rate bears what the rate on rent leaves of the rent, and no more
+        let want = lack.min(r - tax).max(0.0);
+        let relief = if relieve { want } else { 0.0 };
+        m.relief_want += want;
+        if relief > 0.0 {
+            let fund = part * relief;
+            let owners = relief - fund;
+            st.lord_cash[t] -= owners;
+            st.lord_income_prev[t] -= owners;
+            st.fund_cash -= fund;
+            st.hh_cash[t] += relief;
+            st.hh_income_prev[t] += relief;
+            m.relief += relief;
+            m.relief_owners += owners;
+            relief_fund += fund;
+        }
+    }
+    if m.relief != 0.0 {
+        crate::accounts::note_rent_flows(st, [0.0; 2], [m.relief_owners, relief_fund]);
+    }
+    let p = &mut st.purse;
+    let s = &mut p.now;
+    s.rent += m.rent;
+    s.relief += m.relief;
+    s.relief_owners += m.relief_owners;
+    s.relief_want += m.relief_want;
+    s.floors += floors;
+    if m.relief > 0.0 {
+        s.relief_months += 1;
+    }
+    p.month.rent = m.rent;
+    (p.month.relief, p.month.relief_owners, p.month.relief_want) = (m.relief, m.relief_owners, m.relief_want);
+}
+
+/// The coverage of every closed year, as (place in the series registry, the
+/// year's figure), for the viewer (`live::LiveYear::year_series`).
+pub fn year_series(st: &State, year: i64) -> Vec<(usize, f64)> {
+    match (st.series.index.get("state_coverage"), st.purse.years.iter().rev().find(|y| y.year == year)) {
+        (Some(&s), Some(y)) => vec![(s, y.coverage)],
+        _ => Vec::new(),
+    }
 }
 
 /// What the state bought this month (the teachers, and the university's staff
@@ -501,6 +718,11 @@ pub fn add_series(reg: &mut Series, P: &Params, n_months: usize) {
     reg.add("state_pensioners", "Pensioners", "state", "people", n_months);
     reg.add("state_university_share", "The university over income", "state", "share", n_months);
     reg.add("state_students", "Students at the university", "state", "people", n_months);
+    reg.add("state_rent_rate", "The rate on rent", "state", "share", n_months);
+    reg.add("state_relief_share", "Poor relief over income", "state", "share", n_months);
+    // coverage (docs/rules/gauges.md, "Coverage"): the year's figure in its twelve
+    // months, written as the year closes, as the gauges' are
+    reg.add("state_coverage", "Rent over the bare living of everybody", "distribution", "share", n_months);
 }
 
 /// The month's figures (`observer::record_month`), with `gdp` the month's output.
@@ -521,6 +743,8 @@ pub fn record_month(st: &State, P: &Params, s: &mut Series, t: usize, gdp: f64) 
     s.set("state_pensioners", t, m.pensioners);
     s.set("state_university_share", t, share(m.university + p.uni.month_rooms));
     s.set("state_students", t, p.uni.students.iter().sum());
+    s.set("state_rent_rate", t, p.rent_rate);
+    s.set("state_relief_share", t, share(m.relief));
 }
 
 /// The island's people's share in towns, its share over 64 and its baskets a
@@ -623,7 +847,24 @@ pub fn close_year(st: &mut State, C: &Content, P: &Params, year: i64) {
         net_pupils_few: pupils_few,
         services_share,
         university: uni_year,
+        rent_rate: p.rent_rate,
+        rent_tax: sums.rent_tax,
+        rent_tax_owners: sums.rent_tax_owners,
+        rent: sums.rent,
+        coverage: if sums.floors > 0.0 { sums.rent / sums.floors } else { f64::NAN },
+        relief_law: p.relief,
+        relief: sums.relief,
+        relief_owners: sums.relief_owners,
+        relief_want: sums.relief_want,
+        relief_months: sums.relief_months,
     };
+    // coverage, the year's figure in its twelve months
+    if let Some(&k) = st.series.index.get("state_coverage") {
+        let k0 = ((year - C.start_year).max(0) as usize) * 12;
+        for d in st.series.data[k].iter_mut().skip(k0).take(12) {
+            *d = row.coverage;
+        }
+    }
     st.purse.years.push(row);
     let base_now = sums.base - sums.base_schools;
     st.purse.base_last = base_now;
@@ -762,19 +1003,28 @@ pub fn close_year(st: &mut State, C: &Content, P: &Params, year: i64) {
     let spend_next = if works_next != 0.0 { spend_next + works_next * (1.0 + g) } else { spend_next };
     let base_next = base_now * (1.0 + g) + teach_next;
     let keep = sp.reserve_months / 12.0;
-    let (mut rate, mut cut) = (0.0, 1.0);
+    // what the state taxes (docs/rules/state.md, "The rate on rent"): under rent,
+    // the land's rent bears what it can at a rate up to all of it, grown as pay
+    // grows, and pay the rest
+    let rent_room = if sp.tax >= 1.0 { sums.rent.max(0.0) * (1.0 + g) } else { 0.0 };
+    let (mut rate, mut cut, mut rent_rate) = (0.0, 1.0, 0.0);
     if spend_next > 0.0 && base_next > 0.0 {
-        rate = (spend_next * (1.0 + keep) - p.treasury) / base_next;
+        let need = spend_next * (1.0 + keep) - p.treasury;
+        let on_rent = need.clamp(0.0, rent_room);
+        if rent_room > 0.0 {
+            rent_rate = on_rent / rent_room;
+        }
+        rate = (need - on_rent) / base_next;
         if rate > sp.rate_cap {
             // the programmes cut in proportion, so that the cap covers them and the reserve
-            cut = ((sp.rate_cap * base_next + p.treasury) / (spend_next * (1.0 + keep))).clamp(0.0, 1.0);
+            cut = ((sp.rate_cap * base_next + rent_room + p.treasury) / (spend_next * (1.0 + keep))).clamp(0.0, 1.0);
             rate = sp.rate_cap;
             p.news.push((
                 0.8,
                 "The programmes are cut".to_string(),
                 format!(
                     "Paying for the schools and pensions in full would want a rate of {:.0} in a hundred on pay, more than the {:.0} the treasury may take. Every programme is cut to {:.0} in a hundred of its law for the coming year.",
-                    100.0 * (spend_next * (1.0 + keep) - p.treasury) / base_next,
+                    100.0 * (spend_next * (1.0 + keep) - rent_room - p.treasury) / base_next,
                     100.0 * sp.rate_cap,
                     100.0 * cut
                 ),
@@ -784,6 +1034,10 @@ pub fn close_year(st: &mut State, C: &Content, P: &Params, year: i64) {
     }
     p.rate = rate;
     p.cut = cut;
+    p.rent_rate = rent_rate;
+    p.tax = if sp.tax >= 1.0 { 1.0 } else { 0.0 };
+    // the parish's relief, as the law stands at the year's close (docs/rules/relief.md)
+    p.relief = if sp.relief >= 1.0 { 1.0 } else { 0.0 };
     for t in 0..T {
         p.teachers_want[t] = p.pupils[t] * sp.school_hands * cut;
     }
@@ -844,7 +1098,7 @@ mod tests {
 }
 
 // kept in a saved game (state_file.rs)
-crate::state_file::keep!(Month { tax, schools, pensions, teachers, pensioners, base, university });
+crate::state_file::keep!(Month { tax, schools, pensions, teachers, pensioners, base, university, rent, rent_tax, rent_tax_owners, relief, relief_owners, relief_want });
 
 // kept in a saved game (state_file.rs)
-crate::state_file::keep!(YearSums { tax, schools, pensions, base, base_schools, university, teachers, teachers_want, pensioners, pupils, hands, months, short_months, town_before, town_net });
+crate::state_file::keep!(YearSums { tax, schools, pensions, base, base_schools, university, teachers, teachers_want, pensioners, pupils, hands, months, short_months, town_before, town_net, rent, rent_tax, rent_tax_owners, relief, relief_owners, relief_want, floors, relief_months });

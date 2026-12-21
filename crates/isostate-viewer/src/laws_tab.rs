@@ -15,7 +15,7 @@
 
 use bevy::ecs::hierarchy::ChildSpawnerCommands;
 use bevy::prelude::*;
-use isostate_core::laws::{By, Law, Sheet, Who};
+use isostate_core::laws::{By, Figure, Law, Sheet, Who};
 use isostate_core::rulebook::{label as plain, Entry};
 
 use crate::firm_card::money;
@@ -50,13 +50,41 @@ fn chip_word(word: &str) -> &str {
     if word == "The book" { "Automatic" } else { word }
 }
 
-/// The sentence that says what moves, by the law.
-fn how(name: &str) -> &'static str {
-    if name == "rent_by_head" {
-        "Rent paid by head goes from the owners to every worker through the common fund."
-    } else {
-        "The rate on pay falls on wages alone, so the owners pay nothing toward it."
+/// The sentence that says what moves, by the law and by what the sheet moves.
+fn how(name: &str, s: &Sheet) -> &'static str {
+    let on_rent = s.lines.iter().any(|l| l.what == "Rate on rent");
+    match name {
+        "rent_by_head" => "Rent paid by head goes from the owners to every worker through the common fund.",
+        "state.tax" => "The treasury's take moves between the land's rent and the workers' pay.",
+        "state.relief" => "The parish raises a poor rate on each town's rent for workers short of food.",
+        _ if on_rent => "The rate on rent falls on the owners first, and pay bears what rent cannot.",
+        _ => "The rate on pay falls on wages alone, so the owners pay nothing toward it.",
     }
+}
+
+/// A figure beside a law, as a label: `Coverage 4.2%`.
+fn figure_word(x: &Figure) -> String {
+    let v = if !x.value.is_finite() {
+        "—".to_string()
+    } else if x.value.abs() < 0.0995 && x.value != 0.0 {
+        format!("{:.1}%", 100.0 * x.value)
+    } else {
+        format!("{:.0}%", 100.0 * x.value)
+    };
+    format!("{} {v}", x.label)
+}
+
+/// A figure's tooltip, with its past drawn under it.
+pub fn figure_tip(x: &Figure) -> TipBody {
+    let says = match x.label {
+        "Coverage" => "The land's rent over what a bare living costs everybody in the region. It is how much of everybody's living the rent could pay. In the United States it was near 30% in 2025, and near 5% in the 1950s.",
+        "Rate on rent" => "The share of the land's rent the treasury takes this year. Under a tax on rent it is set so that the budget balances.",
+        "Rate on pay" => "The share of pay the treasury takes this year. Under a tax on rent it covers only what the rent cannot.",
+        _ => "Poor relief paid last year, over the region's income. The parish gives workers short of food the money to buy it.",
+    };
+    let term = if x.label == "Relief" { format!("Relief in {}", x.year) } else if x.label == "Coverage" { format!("Coverage in {}", x.year) } else { format!("{} in {}", x.label, x.year) };
+    TipBody { term, value: Some(figure_word(x).trim_start_matches(x.label).trim().to_string()), says: words::plain(says), ..default() }
+        .with_spark(crate::spark::Spark::one(crate::spark::Src::Series(x.series.to_string(), crate::spark::Fig::Share)))
 }
 
 /// The sentence for what workers would no longer earn.
@@ -83,7 +111,7 @@ pub fn sheet_tip(law: &str, word: &str, sheet: Option<&Sheet>) -> TipBody {
         says.push_str(idle);
     } else if !s.lines.is_empty() || s.given_up != 0.0 {
         says.push(' ');
-        says.push_str(how(law));
+        says.push_str(how(law, s));
         if s.given_up.abs() >= 0.005 {
             says.push(' ');
             says.push_str(given_up(s.given_up_what, s.given_up > 0.0));
@@ -138,6 +166,16 @@ fn law_row(p: &mut ChildSpawnerCommands, f: &Handle<Font>, law: &Law, e: Option<
         .with_children(|t| {
             t.spawn(text(f, &format!("Since {} · {}", law.since, by_word(&law.by)), 11.5, MUTED));
         });
+        if !law.figures.is_empty() {
+            col.spawn(Node { flex_direction: FlexDirection::Row, column_gap: Val::Px(12.0), ..default() }).with_children(|line| {
+                for x in &law.figures {
+                    let tip = Tip { body: std::sync::Arc::new(figure_tip(x)), label: x.label.to_string(), id: format!("law:{}:{}", law.name, x.label) };
+                    line.spawn((Node::default(), Interaction::default(), tip)).with_children(|t| {
+                        t.spawn(text(f, &figure_word(x), 11.5, INK));
+                    });
+                }
+            });
+        }
         if let Some((word, year)) = &law.pending {
             let body = TipBody { term: format!("{} from {year}", plain(&law.name)), says: words::plain(&format!("An edit sets this law to {word} on 1 January {year}. Until then the answer above holds.")), ..default() };
             col.spawn((Node { align_self: AlignSelf::FlexStart, ..default() }, Interaction::default(), Tip { body: std::sync::Arc::new(body), label: format!("{} from", plain(&law.name)), id: format!("law:{}:from", law.name) }))
@@ -202,7 +240,10 @@ pub fn said(world: &World) -> Vec<String> {
                 Some(format!("{v}: workers {} {}, owners {} {}", a_year(s.per_head(Who::Workers)), stand_word(s.stand(Who::Workers)), a_year(s.per_head(Who::Owners)), stand_word(s.stand(Who::Owners))))
             })
             .collect();
-        let pending = law.pending.as_ref().map_or(String::new(), |(w, y)| format!(", {w} from {y}"));
+        let mut pending = law.pending.as_ref().map_or(String::new(), |(w, y)| format!(", {w} from {y}"));
+        for x in &law.figures {
+            pending.push_str(&format!(", {}", figure_word(x)));
+        }
         out.push(format!("law {}: {} since {} by {}{pending}; {}", law.name, law.now, law.since, by_word(&law.by), if others.is_empty() { "no sheets".to_string() } else { others.join("; ") }));
     }
     out
@@ -243,6 +284,24 @@ mod tests {
         }
         for banned in ["a head", "by hand", "hand"] {
             assert!(!said.to_lowercase().contains(banned), "{banned}: {said}");
+        }
+    }
+
+    #[test]
+    fn a_figures_tooltip_keeps_the_rules_of_words() {
+        for label in ["Coverage", "Rate on rent", "Rate on pay", "Relief"] {
+            let body = figure_tip(&Figure { label, value: 0.042, year: 1850, series: "state_coverage" });
+            let said = body.words();
+            assert!(said.contains("4.2%"), "{said}");
+            let sentences: String = body.says.iter().map(|p| p.text()).collect();
+            let parts: Vec<&str> = sentences.split(". ").collect();
+            assert!(parts.len() <= 3, "{sentences}");
+            for s in parts {
+                assert!(s.split_whitespace().count() <= 18, "{s}");
+            }
+            for banned in ["a head", "by hand", "hand", "stood", "kept", "there is no"] {
+                assert!(!said.to_lowercase().contains(banned), "{banned}: {said}");
+            }
         }
     }
 }

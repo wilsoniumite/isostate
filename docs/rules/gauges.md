@@ -61,6 +61,21 @@ rent, the rest and the recipe a unit stay in money, and spending keeps its
 money shares good by good. The floor is the share of that spending still
 paid as presence wages. `presence_today` is the same work at today's prices.
 
+### Coverage
+
+The region's rent over a bare living for everybody, each year: the paper's
+measure of how much of everybody's living the land's rent could pay (Wilson and
+Båge, *Pinning the Wage to Scarcity and Technology*: 0.30 for the United States
+in 2025, about 0.05 in the 1950s, by the paper's own figures). It is kept by the
+state's purse and not by the gauges, because it needs no books: `purse::rents`
+adds each month's rent (every town's above nothing, as `econ::pay_rent` paid it
+out) and each month's bare living (`State::subcost`, the cost of every need's
+floor a head at the cheapest good that serves it, times each town's people);
+`purse::close_year` divides the year's two sums. It is `PurseYear::coverage` and
+the series `state_coverage`, the year's figure in its twelve months as the
+gauges' are, and it stands on the Laws tab beside the rent dividend, with its
+graph in the tooltip. It watches only. Its numbers are the game's own.
+
 ### The linked measure
 
 1. `linked::start` (from `sim::start_from`, once the warm-up is over) makes
