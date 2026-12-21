@@ -1794,22 +1794,18 @@ pub struct TownBooks {
     pub months: Option<Vec<Vec<[f64; KMO]>>>,
 }
 
-/// What came into each town from the others in `year`, by town: its worth at
-/// the senders' prices and the carting paid on it, the two sums a town's card
-/// reads in its row "came in, worth where it left" (`inspect::trade`, from
-/// `town_books`' `received`). None when the books are off or the year is not complete.
-pub fn carted_in(st: &State, year: i64) -> Option<Vec<(f64, f64)>> {
+/// The region's hands in `year`, the year's means summed over the towns, as shares of all at
+/// work on the land, in the works and carting (`TOWN_FIELDS`' `hands_land`, `hands_works` and
+/// `carters`; the navvies counted in the whole). None when the books are off, the year is not
+/// complete, or nobody worked.
+pub fn hands_split(st: &State, year: i64) -> Option<[f64; 3]> {
     let b = &st.acct;
     let rec = b.year(usize::try_from(year - b.start_year).ok()?)?;
     let T = b.dims.0;
-    let mut v = vec![(0.0, 0.0); T];
-    for fl in rec.trade {
-        if let Some(t) = v.get_mut(fl.to as usize) {
-            t.0 += fl.value as f64;
-            t.1 += fl.carting as f64;
-        }
-    }
-    Some(v)
+    let col = |c: usize| (0..T).map(|t| rec.towns[t * KT + c] as f64).sum::<f64>();
+    let (land, works, carts, navvies) = (col(T_HANDS_LAND), col(T_HANDS_WORKS), col(T_CARTERS), col(T_NAVVIES));
+    let all = land + works + carts + navvies;
+    (all > 0.0).then(|| [land / all, works / all, carts / all])
 }
 
 /// One town's books for `year` (None: the last complete year). None when the

@@ -168,7 +168,9 @@ pub struct Page {
 }
 
 /// The tooltips of Then and now: what each term is, and where its figure comes from in the game.
-pub const PEOPLE_SAYS: &str = "Everyone in the region. The clock's card shows the same figure.";
+/// (the year's mean, `replay::annual`: 898,375 for 1750 where the clock's card read 917,421 in
+/// January 1751, which the tooltip said was the same figure, 21 December 2026)
+pub const PEOPLE_SAYS: &str = "Everyone in the region, the mean over the year's months. The clock's card shows the people of the month on the clock.";
 pub const TOWNS_SAYS: &str = "The towns with a market of their own. The Towns tab lists them.";
 pub const WAGE_SAYS: &str = "What a month's wage buys against the first year. The Markets panel charts it.";
 pub const SHARE_SAYS: &str = "Wages as a share of the region's income. The Work half of the Markets panel charts it.";
