@@ -6,11 +6,14 @@ name = "make_el_c"
 tasks = [0.3515, 0.5148, 0.0537, 0.0800, 0.0000]
 methods = ["make_el_c"]
 
+# ore_volcanogenic_massive_sulfide_ore_rich_50_m grown on land (sector mine_volcanogenic_massive_sulfide)
 # ore_native_copper_in_basalt_ore_rich_50_m grown on land (sector mine_native_copper_in_basalt)
 # ore_nickel_laterite_ore_rich grown on land (sector mine_nickel_laterite)
 # ore_layered_intrusion_chromite_and_platinum_reef_ore_rich_50_m grown on land (sector mine_layered_intrusion_chromite_and_platinum_reef)
 # ore_podiform_chromite_ore_rich_50_m grown on land (sector mine_podiform_chromite)
 # ore_bauxite_ore_rich grown on land (sector mine_bauxite)
+# ore_gold_placer_ore_rich grown on land (sector mine_gold_placer)
+# ore_tin_placer_ore_rich grown on land (sector mine_tin_placer)
 # ore_lode_tin_ore_rich_50_m grown on land (sector mine_lode_tin)
 # ore_tungsten_skarn_ore_rich_50_m grown on land (sector mine_tungsten_skarn)
 # ore_lead_and_zinc_in_limestone_ore_rich_50_m grown on land (sector mine_lead_and_zinc_in_limestone)
@@ -882,3 +885,48 @@ methods = ["make_modern_car"]
 name = "make_electric_car"
 tasks = [0.3366, 0.5500, 0.1134, 0.0000, 0.0000]
 methods = ["make_electric_car"]
+
+[[kind]]
+name = "make_el_pb_massive_sulphide"
+tasks = [0.1489, 0.8015, 0.0496, 0.0000, 0.0000]
+methods = ["make_el_pb_massive_sulphide"]
+
+[[kind]]
+name = "make_el_zn_massive_sulphide"
+tasks = [0.1491, 0.8014, 0.0495, 0.0000, 0.0000]
+methods = ["make_el_zn_massive_sulphide"]
+
+[[kind]]
+name = "make_el_au_massive_sulphide"
+tasks = [0.0635, 0.9024, 0.0341, 0.0000, 0.0000]
+methods = ["make_el_au_massive_sulphide"]
+
+[[kind]]
+name = "make_el_au_placer"
+tasks = [0.0635, 0.9024, 0.0341, 0.0000, 0.0000]
+methods = ["make_el_au_placer"]
+
+[[kind]]
+name = "make_el_pt_placer"
+tasks = [0.0635, 0.9024, 0.0341, 0.0000, 0.0000]
+methods = ["make_el_pt_placer"]
+
+[[kind]]
+name = "make_el_sn_placer"
+tasks = [0.3979, 0.5626, 0.0395, 0.0000, 0.0000]
+methods = ["make_el_sn_placer"]
+
+[[kind]]
+name = "make_el_al_sodium"
+tasks = [0.0297, 0.9603, 0.0100, 0.0000, 0.0000]
+methods = ["make_el_al_sodium"]
+
+[[kind]]
+name = "make_el_al_made_cryolite"
+tasks = [0.0804, 0.8933, 0.0263, 0.0000, 0.0000]
+methods = ["make_el_al_made_cryolite"]
+
+[[kind]]
+name = "make_el_s_claus"
+tasks = [0.1167, 0.8022, 0.0811, 0.0000, 0.0000]
+methods = ["make_el_s_claus"]
