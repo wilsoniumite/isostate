@@ -362,9 +362,10 @@ pub struct Resumed {
     pub passed_over: usize,
     /// the edits made by hand: what the session's card counts
     pub by_hand: usize,
-    /// begun at landfall, and with the start's two switches otherwise than
-    /// its start has them, as the save says: what the card says of the game
-    pub landfall: bool,
+    /// the start it was begun from, by its word (`landfall::word`: "half", "settled" or
+    /// "landfall"), and the start's two switches where they are otherwise than its start has
+    /// them, as the save says: what the card says of the game, and what Begin again begins
+    pub start: &'static str,
     pub switches: isostate_core::save::Switches,
     /// the island's settings the save says, where any is not the usual island's
     pub island: isostate_core::island::Island,
@@ -1120,7 +1121,7 @@ pub fn start(o: &Opening) -> Result<(Replay, Live), String> {
                 orders: game.orders.len(),
                 passed_over,
                 by_hand: game.orders.len(),
-                landfall: game.at_landfall(),
+                start: iso::landfall::word(&game.sim.params),
                 switches: game.begun,
                 island: game.island(),
                 anew: None,
