@@ -783,6 +783,9 @@ impl Board {
             let tasks = sim.st.tasks.years.iter().find(|y| y.year == year);
             let owners = sim.st.owners.years.iter().find(|y| y.year == year);
             crate::work_charts::take(&mut r, k, tasks, owners);
+            // and what the wage card reads (wage_card.rs)
+            let gauges = sim.st.gauges.years.iter().find(|y| y.year == year);
+            crate::wage_card::take(&mut r, k, tasks, gauges);
         }
         // the trade between towns year by year, from the books, as a game watched has it
         // (`traffic::year_pairs`; a recorded run sums the record's tables otherwise)
@@ -1820,6 +1823,7 @@ fn shell(stat: &LiveStatic, content: &iso::content::Content, seed: u64) -> Repla
         },
         // traffic: what each link carried, by the year (`apply_year`)
         traffic: Default::default(),
+        wages: Default::default(),
         // the goods by group; their figures by the year (`goods_year`)
         goods,
     }
@@ -2179,6 +2183,7 @@ pub fn apply_year(r: &mut Replay, y: &LiveYear) {
         }
     }
     crate::work_charts::take_year(r, y);
+    crate::wage_card::take(r, y.index, y.tasks.as_ref(), y.gauges.as_ref());
 
     // the year's quarries, pits and mines, where the rules keep them as workings
     if !y.workings.is_empty() {

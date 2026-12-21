@@ -123,6 +123,7 @@ mod whats_new;
 mod what_here;
 mod wildlife;
 mod woods;
+mod wage_card;
 mod work_charts;
 mod words;
 mod world;
@@ -2066,6 +2067,7 @@ fn game_resources(app: &mut App) {
     fresh::<inspector::Answers>(app);
     fresh::<town_ideas::Chosen>(app);
     fresh::<town_flow::Flow>(app);
+    fresh::<wage_card::WageOpen>(app);
     fresh::<goods_card::Ready>(app);
     fresh::<ideas_plate::Plate>(app);
     fresh::<rulebook::Known>(app);
