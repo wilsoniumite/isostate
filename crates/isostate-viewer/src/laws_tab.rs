@@ -83,10 +83,10 @@ pub fn figure_tip(x: &Figure) -> TipBody {
     let over;
     let says = match x.label {
         "Coverage" if x.value >= 1.0 => {
-            over = format!("The year's rent over a modest 1750 living for everybody: bread, meat, milk, beer, cloth, soap, light, fuel. The rent alone could have paid that living {:.1} times over. The United States stood near 30% in 2025, and near 5% in the 1950s.", x.value);
+            over = format!("The year's rent over a modest 1750 living for everybody: bread, meat, milk, beer, cloth, soap, light, fuel. The rent alone could have paid that living {:.1} times over. The United States was near 30% in 2025, and near 5% in the 1950s.", x.value);
             over.as_str()
         }
-        "Coverage" => "The year's rent over a modest 1750 living for everybody: bread, meat, milk, beer, cloth, soap, light, fuel. Above 100%, the rent alone could pay that living. The United States stood near 30% in 2025, and near 5% in the 1950s.",
+        "Coverage" => "The year's rent over a modest 1750 living for everybody: bread, meat, milk, beer, cloth, soap, light, fuel. Above 100%, the rent alone could pay that living. The United States was near 30% in 2025, and near 5% in the 1950s.",
         "Rate on rent" => "The share of the land's rent the treasury takes this year. Under a tax on rent it is set so that the budget balances.",
         "Rate on pay" => "The share of pay the treasury takes this year. Under a tax on rent it covers only what the rent cannot.",
         _ => "Poor relief paid last year, over the region's income. The parish gives workers short of food the money to buy it.",
