@@ -143,7 +143,14 @@ fn the_first_cast_can_buy_its_stack_and_kilns_without_castings_or_machinery() {
     ] {
         let before = a.methods.iter().find(|m| m.name == name).unwrap();
         let after = b.methods.iter().find(|m| m.name == name).unwrap();
-        assert_eq!(before.k0, after.k0);
+        // the trial plant is the least works a source names (least-sizes, 21 December 2026): for a row of the
+        // game's own its year's make over twelve months, in loads, is K0 (with no trial the row kept today's); the
+        // firebrick kiln is a trade, sized by its trade's own rule before and after
+        if name == "firebrick_kiln" {
+            assert_eq!(before.k0, after.k0);
+        } else {
+            assert_eq!(after.k0, compile::sig3(annual / (12.0 * output)), "{name}");
+        }
         assert_eq!(after.capital.len(), materials.len());
         let card = new.cards.iter().find(|c| c.method == name).unwrap();
         let bill = card.capital.as_ref().unwrap();
