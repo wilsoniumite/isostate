@@ -789,9 +789,16 @@ impl Board {
             let tasks = sim.st.tasks.years.iter().find(|y| y.year == year);
             let owners = sim.st.owners.years.iter().find(|y| y.year == year);
             crate::work_charts::take(&mut r, k, tasks, owners);
-            // and what the wage card reads (wage_card.rs)
+            // and what the wage card reads (wage_card.rs). A save keeps no marks above the wage: the
+            // last year's are worked out again from the game as it stood at that year's end, which
+            // is how the save holds it (the years before keep none, and the card says so)
             let gauges = sim.st.gauges.years.iter().find(|y| y.year == year);
-            crate::wage_card::take(&mut r, k, tasks, gauges);
+            let again = tasks.filter(|ty| ty.town_next.is_empty() && year + 1 == sim.year).map(|ty| {
+                let mut ty = ty.clone();
+                (ty.town_next, ty.next_over) = iso::tasks::marks(&sim.st, &sim.content, &sim.params, &ty.town_work);
+                ty
+            });
+            crate::wage_card::take(&mut r, k, again.as_ref().or(tasks), gauges);
         }
         // the trade between towns year by year, from the books, as a game watched has it
         // (`traffic::year_pairs`; a recorded run sums the record's tables otherwise)
