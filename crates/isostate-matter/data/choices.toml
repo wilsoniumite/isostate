@@ -119,7 +119,7 @@ why = "household wares: crockery, glass, metal and stone things for the house, m
 # Creamware and china are the game's pottery, tumblers and sheet glass its glass (hand.toml): no second market.
 keys = ["prod:tableware", "prod:canvas",
   "mat:leather", "mat:pewter", "mat:porcelain", "mat:bronze", "mat:brass", "mat:stainless",
-  "nat:beeswax", "nat:tallow", "nat:ice",
+  "nat:beeswax", "nat:tallow", "nat:ice", "cpd:C12H26",
   "prod:inv:incandescent_lamp", "prod:inv:gas_cooker", "prod:inv:tungsten_lamp", "prod:inv:vacuum_cleaner",
   "prod:inv:refrigerator", "prod:inv:air_conditioner", "prod:inv:washing_machine", "prod:inv:heat_pump", "prod:inv:microwave_oven"]
 
@@ -280,6 +280,7 @@ whales = "sea"
 # hand (make_world.py and stage-final.py, 16 December 2026), kept by matter's key, and a few for goods new to
 # this export. Every other label is matter's name, cut as make_world.py's `display` cut it.
 [label]
+cpd_c12h26 = "Lamp oil"  # cpd:C12H26: kerosene, the paraffin of the lamps
 ore_cobalt_nickel_arsenide_and_silver_veins_ore_rich_50_m = "Cobalt arsenide ore"  # ore:195
 ore_sedimentary_exhalative_lead_zinc_and_silver_ore_rich_50_m = "Lead, zinc and silver ore"  # ore:153
 ore_zinc_oxide_ore_ore_rich = "Zinc oxide ore"  # ore:162
@@ -672,6 +673,23 @@ needs = ["engine_works"]
 why = """
 The steam winder, a rotary engine winding coal at Hartley Colliery in 1763 (Kanefsky's Early Engine Database,
 record 408, in data/abroad_history.toml), was the pumping engine turned to winding: it waits on the engine works."""
+
+[[idea]]
+name = "deep_boring"
+uses = ["iron"]
+why = """
+Deep boring, Mulot's at Grenelle of 1833 to 1841 (data/abroad_history.toml), dropped a chisel of iron on rods of
+iron hundreds of metres long: it waits on iron made in the region, and on nothing else, as the rods were lifted by a
+gang or a horse gin."""
+
+[[idea]]
+name = "cable_tool"
+needs = ["engine_works"]
+uses = ["iron"]
+why = """
+The cable tool, Drake's at Titusville in 1859 (data/abroad_history.toml), lifted the tools on a rope by a steam
+engine and walking beam, the salt borers' way with an engine in place of a man's leg: it waits on the engine works
+and on iron made in the region."""
 
 [[idea]]
 name = "steam_brewery"
@@ -1204,3 +1222,27 @@ year = 1883
 why = """Sulphur from the hydrogen sulphide of natural gas. Wikipedia, "Claus process" (read 21 December 2026): "First
 patented in 1883 by the chemist Carl Friedrich Claus", recovering sulphur from gas "containing hydrogen sulfide",
 which "may begin as raw natural gas". Matter's row is allowed in 1750; the patent's year is the way's."""
+
+[[way]]
+good = "cpd:C16H34"
+name = "crude"
+label = "Oil refinery"
+row = "refine crude oil"
+fold = { "min:crude oil" = "separate oil from water of oil field ore, rich, 60 m", "heat:400" = "burn anthracite (dry and ash-free) with cold blast in fireclay at 400 C" }
+why = """The game's oil (a heavy oil, matter's C16H34) distilled from crude, beside the tree's oil from coal. Wikipedia,
+"Oil refinery" (read 21 December 2026): "America's first oil refinery" was Samuel Kier's at Pittsburgh in 1853, and
+"the first large refinery opened at Ploiesti, Romania, in 1856-1857"; refineries ran "primarily to recover the
+kerosene". Matter's row is its still of the 1860s, its lamp oil, petrol, wax and coke split off by value. The crude
+is the oil field's, separated from its water; the still's heat from coal (picked by hand, as the metals' ways:
+matter's cheapest heat of 1900 is natural gas, a ground the works does not need)."""
+
+[[way]]
+good = "cpd:CH4"
+name = "natural"
+label = "Gas works on natural gas"
+row = "purify methane to CH4"
+fold = { "min:methane" = "gas plant of natural gas field ore, rich, 54 m" }
+why = """The game's gas (methane, as the gasworks' coal gas is written) from a gas field, beside the gas made from coal.
+Matter's gas plant parts the field's methane from its ethane, propane and hydrogen sulphide, and matter dates it
+from its own decades; natural gas was piped to lamps and stoves in towns where wells struck it (from memory:
+Fredonia, New York, 1821; Pittsburgh in the 1880s)."""

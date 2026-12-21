@@ -243,6 +243,20 @@ pub fn weigh(st: &mut State, P: &Params, year: i64, news: &mut Vec<(f64, String,
     if !st.voice.begun {
         begin(st, P);
     }
+    // a law a chip holds: its support starts again, and the voice holds the answer in
+    // force, so that a law given back to Automatic goes on from where it stands and
+    // not from the voice's answer of before the chip (the-voice's doubt, mended in laws-truth)
+    let v = &mut st.voice;
+    for (i, held) in v.held.iter_mut().enumerate() {
+        let c = chip(P, WEIGHED[i]);
+        if c >= 0.0 {
+            *held = [0, 0];
+            let list = steps(WEIGHED[i]);
+            if !list.is_empty() {
+                v.answers[i] = list[nearest(&list, c)];
+            }
+        }
+    }
     let Some(b) = laws::Books::read(st, P) else {
         st.voice.gone_last = st.pp_emigrants;
         return;
@@ -278,11 +292,6 @@ pub fn weigh(st: &mut State, P: &Params, year: i64, news: &mut Vec<(f64, String,
     // the years each has held, and the steps made
     let v = &mut st.voice;
     let mut made: Vec<Step> = Vec::new();
-    for (i, held) in v.held.iter_mut().enumerate() {
-        if chip(P, WEIGHED[i]) >= 0.0 {
-            *held = [0, 0];
-        }
-    }
     for &(i, dir, to, sup, shares) in &weighed {
         let h = &mut v.held[i][dir];
         *h = if sup > 0.0 { *h + 1 } else { 0 };
@@ -433,6 +442,7 @@ mod tests {
             people: [990.0, 10.0],
             income: [9900.0, 5000.0],
             idle: None,
+            reach: None,
         }
     }
 
@@ -451,6 +461,24 @@ mod tests {
     fn a_group_left_neither_for_nor_against_weighs_nothing() {
         let s = sheet([0.0001, 0.0]);
         assert_eq!(support(&s, [1.0, 1.0]), 0.0);
+    }
+
+    /// A law a chip holds is held by the voice at the chip's answer, so that given
+    /// back to Automatic it goes on from where it stands (the-voice's doubt).
+    #[test]
+    fn a_law_given_back_to_automatic_goes_on_from_the_answer_in_force() {
+        let mut P = crate::params::default_params();
+        P.state.enabled = true;
+        P.state.voice = 1.0;
+        let mut st = State::default();
+        let mut news = Vec::new();
+        weigh(&mut st, &P, 1900, &mut news);
+        let i = WEIGHED.iter().position(|n| *n == "state.pension_share").unwrap();
+        assert_eq!(st.voice.answers[i], 0.0);
+        P.state.pension_share = 0.4;
+        weigh(&mut st, &P, 1901, &mut news);
+        P.state.pension_share = -1.0;
+        assert_eq!(answer(&st, "state.pension_share"), 0.4);
     }
 
     #[test]
