@@ -2118,6 +2118,53 @@ fn snow_lying(temp: array<f32, 12>, rain: array<f32, 12>, cold: f32, ph: f32, no
     return smoothstep(1.0 + melt, -3.0 + melt, now.x - cold) * smoothstep(4.0, 24.0, fallen);
 }
 
+// How far the snow that lies at a spot (`snow_lying`) covers it, 0 to 1: its edge clean, as the
+// ground's blobs' are, and a little less on the crests' bare rock (`crest`, the kinds of ground's
+// first number there), which the wind sweeps. `fine` is the spot's fine noise
+// (`conditions_ground`'s).
+fn snow_cover(snow: f32, sp: Spot, crest: f32, fine: f32) -> f32 {
+    let p = sp.p;
+    let soft = clamp(1.2 * snow + 0.25 * vnoise(p.x * 4.1, p.y * 4.1, 185) - 0.12, 0.0, 1.0);
+    let cover = mix(soft, band(0.5, soft, max(4.0 * sp.foot, 0.0001)), detail(4.1, sp.foot));
+    let swept = 1.0 - 0.4 * smoothstep(0.6, 0.9, crest + 0.3 * (fine - 0.5));
+    return cover * swept;
+}
+
+// From how many degrees over freezing, on the year's curve through the months, no snow lies at
+// all: `snow_lying`'s thaw melts it from four degrees over at most (held by shader_twin.rs).
+const SNOW_NONE_OVER: f32 = 5.0;
+
+// The snow a place's months lay at a spot of its cell (`cell`), as far as it covers it
+// (`snow_lying`, `snow_cover`), as `conditions_ground` lays it: for a farmed land's ground the
+// game farms, digs and builds on, which is not drawn from them, so that its arable is under the
+// same snow as the pasture, the heath and the wood beside it, and not the region's snow line's
+// (in January on planet 7 at 56° north the pastures lay white and the arable between them bare).
+// Where the month is too warm for any, its rain is not read.
+fn place_snow(cell: vec2<i32>, sp: Spot) -> f32 {
+    let k = textureSampleLevel(sites_tex, sites_sampler, sp.p / ground_field.size.xy, 0.0);
+    var temp: array<f32, 12>;
+    for (var q = 0; q < 3; q++) {
+        let t4 = field_layer(cell, 1 + q);
+        temp[q * 4] = t4.x;
+        temp[q * 4 + 1] = t4.y;
+        temp[q * 4 + 2] = t4.z;
+        temp[q * 4 + 3] = t4.w;
+    }
+    let now = year_curve(temp, sp.ph);
+    if (now.x - k.a >= SNOW_NONE_OVER) {
+        return 0.0;
+    }
+    var rain: array<f32, 12>;
+    for (var q = 0; q < 3; q++) {
+        let r4 = field_layer(cell, 4 + q);
+        rain[q * 4] = r4.x;
+        rain[q * 4 + 1] = r4.y;
+        rain[q * 4 + 2] = r4.z;
+        rain[q * 4 + 3] = r4.w;
+    }
+    return snow_cover(snow_lying(temp, rain, k.a, sp.ph, now), sp, k.r, vnoise(sp.p.x * 9.0, sp.p.y * 9.0, 183));
+}
+
 // ------------------------------------------------------------------ the ground in blobs
 
 // The ground its conditions say is painted as the old ground was, in blobs of clean colour (Lexi,
@@ -2297,7 +2344,10 @@ fn blob_colour(cell: vec2<i32>, p: vec2<f32>, w: array<f32, 6>, g: vec4<f32>, un
 // above freezing (four, for some 250 mm of water in it, as a Swedish coast's
 // winter has), and the month the thaw is in still counts the winter's snow
 // before it, as far as the year warms (`snow_lying`).
-fn conditions_ground(cell: vec2<i32>, head: vec4<f32>, lc: vec3<f32>, sp: Spot) -> vec3<f32> {
+//
+// Its fourth number is how far the snow covers the spot (`snow_cover`), for the walls and hedges
+// drawn over it.
+fn conditions_ground(cell: vec2<i32>, head: vec4<f32>, lc: vec3<f32>, sp: Spot) -> vec4<f32> {
     let p = sp.p;
     let k = textureSampleLevel(sites_tex, sites_sampler, p / ground_field.size.xy, 0.0);
     let cold = k.a;
@@ -2329,9 +2379,6 @@ fn conditions_ground(cell: vec2<i32>, head: vec4<f32>, lc: vec3<f32>, sp: Spot) 
     let warm = smoothstep(-2.0, 8.0, t);
     let grow = wet.x * warm;
     let snow = snow_lying(temp, rain, cold, sp.ph, now);
-    // (the snow's edge clean too, as the blobs' are)
-    let snow_soft = clamp(1.2 * snow + 0.25 * vnoise(p.x * 4.1, p.y * 4.1, 185) - 0.12, 0.0, 1.0);
-    let snow_cover = mix(snow_soft, band(0.5, snow_soft, max(4.0 * sp.foot, 0.0001)), detail(4.1, sp.foot));
     let n = vnoise(p.x * 2.3, p.y * 2.3, 181);
     let fine = vnoise(p.x * 9.0, p.y * 9.0, 183);
     let g_open = clamp(grow, 0.0, 1.0);
@@ -2427,9 +2474,8 @@ fn conditions_ground(cell: vec2<i32>, head: vec4<f32>, lc: vec3<f32>, sp: Spot) 
         }
     }
     col = mix(lc, col, head.x);
-    // the snow, a little less on the crests' bare rock, which the wind sweeps
-    let swept = 1.0 - 0.4 * smoothstep(0.6, 0.9, k.r + 0.3 * (fine - 0.5));
-    return mix(col, paint.snow.rgb, snow_cover * swept);
+    let white = snow_cover(snow, sp, k.r, fine);
+    return vec4<f32>(mix(col, paint.snow.rgb, white), white);
 }
 
 fn class_colour(cls: u32, sp: Spot) -> vec3<f32> {
@@ -3077,6 +3123,12 @@ fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragment
             // walls and hedges of a parcel walled stand over that ground whole, as
             // an arable field's do, and not under it; living-mend)
             let farmed = ground_field.size.w >= 0.5;
+            // (and the rest of a farmed land's ground, which keeps its own look, its arable and
+            // what is dug and built, under the snow its place's months lay, as the pasture and
+            // the heath beside it are, where it laid the region's snow line's; the January snow)
+            if (tc.x >= 0 && ground.old_ground < 0.5 && farmed && toned <= 0.0) {
+                sp.snow = place_snow(tc, sp);
+            }
             let fenced = toned > 0.0 && farmed && sp.walled;
             var unfenced = sp;
             unfenced.walled = sp.walled && !fenced;
@@ -3086,7 +3138,10 @@ fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragment
             }
             if (toned > 0.0) {
                 let grazed = farmed && cls == PASTURE;
-                lc = conditions_ground(tc, select(head, vec4<f32>(head.xy, 0.0, head.w), grazed), lc, sp);
+                let g = conditions_ground(tc, select(head, vec4<f32>(head.xy, 0.0, head.w), grazed), lc, sp);
+                lc = g.rgb;
+                // (its walls and hedges under the same snow)
+                sp.snow = g.a;
             }
             if (fenced) {
                 lc = hedged(lc, sp);

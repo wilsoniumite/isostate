@@ -1362,6 +1362,36 @@ mod tests {
         }
     }
 
+    /// No snow lies from `SNOW_NONE_OVER` degrees over freezing on the year's curve through the
+    /// months (`snow_lying`), so that a farmed land's arable reads no rain for its snow there
+    /// (`place_snow`): at each place and station of the catalogue through its year, on ground from
+    /// six degrees warmer than its months to ten colder. Some snow lies above two degrees over, in
+    /// a thaw, so the margin is wanted.
+    #[test]
+    fn no_snow_lies_from_five_degrees_over_freezing() {
+        use crate::living::Catalogue;
+        let p = shader();
+        let over = p.consts.get("SNOW_NONE_OVER").expect("the shader has no const SNOW_NONE_OVER").f();
+        let cat = Catalogue::standard();
+        let mut highest = f32::NEG_INFINITY;
+        for place in cat.places.iter().chain(cat.stations.iter()) {
+            let (t, r) = (vf(&place.temperature), vf(&place.rain));
+            for step in 0..61 {
+                let ph = step as f32 / 61.0;
+                let now = p.call("year_curve", vec![t.clone(), V::F(ph)]);
+                for cold in (-6..=10).step_by(2).map(|c| c as f32) {
+                    let snow = p.call("snow_lying", vec![t.clone(), r.clone(), V::F(cold), V::F(ph), now.clone()]).f();
+                    let warmth = now.v2()[0] - cold;
+                    if snow > 0.0 {
+                        highest = highest.max(warmth);
+                    }
+                    assert!(warmth < over || snow == 0.0, "{} at {ph:.3}, {cold} °C up: {snow} of snow lies at {warmth:.2} °C over freezing", place.name);
+                }
+            }
+        }
+        assert!(highest > 2.0 && highest < over, "snow lies up to {highest:.2} °C over freezing");
+    }
+
     /// The flowers of the ground are drawn in beds of their heads over their
     /// leaves (`flower_drifts`, `flower_heads`, Lexi 161), and not as drifts of
     /// their colour all through, which read beside the toy ground's blobs as a
