@@ -2717,7 +2717,7 @@ needs = ["diesel_lorry"]
 target = 1964
 stage = 6
 headline = "Articulated lorries at {town}"
-story = "{who} sends a tractor unit and a long trailer out of {town} with twenty tons aboard. The trailer is left to load while the unit goes on."
+story = "{who} at {town} hitches a tractor unit to a trailer that takes twenty tons. The trailer is left to load while the unit goes on."
 
 [[tech]]
 name = "container"

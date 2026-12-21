@@ -7,7 +7,10 @@
 //! in the island's autosave, which is for checks of the saving itself and
 //! wants `ISOSTATE_SAVES` to name the folder. Where `ISOSTATE_SAVES` names a
 //! folder a script goes on with the autosave it finds there, as a player's
-//! start would, and shows the card for it.
+//! start would, and shows the card for it. Where it names none, the run
+//! writes nothing in the player's own folder and reads nothing there: its
+//! files and any planet it must make go to the folder for temporary files,
+//! and it says so (saves.rs, `aside`).
 //!
 //! Steps, separated by semicolons:
 //!
@@ -26,7 +29,10 @@
 //!     settle          wait until nothing is being worked out (the renderer's
 //!                     shaders too), no order is out,
 //!                     the scenery shows the year on the clock and the camera
-//!                     has come to rest where it was sent
+//!                     has come to rest where it was sent; it stops the run
+//!                     after two minutes in which no month or year came, and
+//!                     at once if the welcome card holds a run on (a script
+//!                     that cannot go on says what stands in its way)
 //!     sample:SECONDS  let the game run and count, frame by frame, where the
 //!                     clock stood, how far the season moved and how long the
 //!                     frames' work took (those a month or a year came in apart)
@@ -417,7 +423,8 @@ pub struct Script {
     round: Round,
     /// the goods list's rows as the last `rows` found them: each row's name and its top on screen,
     /// and the panels' heights
-    rows: Option<(Vec<(String, f32)>, Vec<f32>)>,
+    rows: Option<(Vec<(String, f32)>, Vec<f32>)>,    /// the year and month worked out when `settle` last saw one come (its two minutes run from then)
+    worked: Option<(usize, usize)>,
 }
 
 /// Where a round to the menu and back has got (`menu`, `again`, `rounds`).
@@ -462,6 +469,11 @@ const EYE_STILL: f32 = 1e-4;
 /// on the disk two or three frames after the frame it was taken of, which is the frame the step
 /// began in, whatever the steps after it do.
 const SHOT_WAIT: u32 = 8;
+
+/// How long `settle` waits, on the wall's clock, with nothing worked out (no month and no year
+/// come) before it stops the run: two minutes, many times the slowest year seen (15 s, a
+/// landfall region in the 1960s, 21 December 2026), so that only a game that hangs is stopped.
+const SETTLE_GIVE_UP: f32 = 120.0;
 
 fn key_code(name: &str) -> Option<KeyCode> {
     let n = name.to_ascii_lowercase();
@@ -722,7 +734,7 @@ pub fn add(app: &mut App, script: &str, size: (u32, u32), crop: Option<crate::Cr
     if let Some(render) = app.get_sub_app_mut(bevy::render::RenderApp) {
         render.add_systems(bevy::render::Render, render_held.in_set(bevy::render::RenderSystems::Cleanup));
     }
-    app.insert_resource(Script { steps, at: 0, begun: false, until: 0.0, frames: 0, keys: Vec::new(), clicked: None, tally: Tally::default(), image: Handle::default(), closing: None, crop, written: Default::default(), eye_was: None, round: Round::default(), rows: None })
+    app.insert_resource(Script { steps, at: 0, begun: false, until: 0.0, frames: 0, keys: Vec::new(), clicked: None, tally: Tally::default(), image: Handle::default(), closing: None, crop, written: Default::default(), eye_was: None, round: Round::default(), rows: None, worked: None })
         .add_systems(PostStartup, move |mut images: ResMut<Assets<Image>>, mut sc: ResMut<Script>| {
             // with no window, the camera draws into a picture the shot step can save
             let mut img = Image::new_target_texture(size.0, size.1, TextureFormat::Rgba8UnormSrgb, None);
@@ -827,8 +839,19 @@ fn long_texts(world: &mut World) -> Vec<String> {
     out
 }
 
+/// Whether a piece of the interface is on screen: it and every piece it stands in are displayed
+/// and visible. (`Display::None` on a panel hides what is in it without touching their
+/// `InheritedVisibility`, so each piece above is looked at: on 21 December 2026 a click on a
+/// town's page pressed the hidden Edit page's chip of the same words.)
 fn shown(world: &World, e: Entity) -> bool {
-    world.get::<InheritedVisibility>(e).is_none_or(|v| v.get()) && world.get::<Node>(e).is_none_or(|n| n.display != Display::None)
+    let mut at = Some(e);
+    while let Some(e) = at {
+        if world.get::<InheritedVisibility>(e).is_some_and(|v| !v.get()) || world.get::<Node>(e).is_some_and(|n| n.display == Display::None) {
+            return false;
+        }
+        at = world.get::<ChildOf>(e).map(|c| c.parent());
+    }
+    true
 }
 
 /// The layer of the topmost card that covers the whole screen and takes the
@@ -1389,6 +1412,9 @@ fn goto(world: &mut World, year: i32) {
         Some(at) if world.contains_resource::<crate::sandbox::Sandbox>() => {
             let now = world.resource::<Time>().elapsed_secs();
             let going = world.resource_scope(|world, mut sb: Mut<crate::sandbox::Sandbox>| sb.run_to(&mut world.resource_mut::<Timeline>(), at, k, None, now));
+            if going && world.resource::<Game>().modal() {
+                fail(&format!("goto:{year}: the welcome card is up and the clock waits behind it, so the run on cannot begin (click:Go on first)"));
+            }
             if going {
                 let cut = if k > at.last { format!(" (January {year} is past the run's last year, {}, and the run on stops at its end)", y0 + at.last as i32) } else { String::new() };
                 println!("script: goto:{year}: running on to {}{cut}", to(k.min(at.last)));
@@ -1648,9 +1674,19 @@ fn step(world: &mut World, sc: &mut Script) {
                 sc.frames = sc.frames.saturating_sub(1);
             }
             Step::Settle => {
-                if !sc.begun {
+                // the two minutes are counted on the wall's clock from the last month or year worked
+                // out, so a long run on that is still going is waited for (the game's own clock
+                // gives a slow frame a quarter of a second at most, which stretched them to half an hour)
+                let real = world.resource::<Time<Real>>().elapsed_secs();
+                let worked = world.get_resource::<Live>().map(|live| crate::sandbox::Present::of(world.resource::<Data>(), live)).map(|p| (p.latest, p.months));
+                if !sc.begun || worked != sc.worked {
                     sc.begun = true;
-                    sc.until = now + 120.0;
+                    sc.until = real + SETTLE_GIVE_UP;
+                    sc.worked = worked;
+                }
+                // a card that wants an answer holds the clock: a run on asked for behind it never comes
+                if world.resource::<Game>().modal() && world.get_resource::<crate::sandbox::Sandbox>().is_some_and(|s| s.running()) {
+                    fail("the game cannot settle: the welcome card is up and the run on waits behind it (click:Go on first)");
                 }
                 // (the camera come to rest where it was sent)
                 // (the way it looks, as a unit vector, which a turn moves by its angle in radians)
@@ -1672,8 +1708,8 @@ fn step(world: &mut World, sc: &mut Script) {
                 // (and a note's picture written, and every shader the renderer has been asked for made)
                 let shaders = world.get_resource::<crate::PipelinesWaiting>().is_none_or(|w| w.pending() == 0);
                 let quiet = still && shaders && !crate::note::writing() && !stepping(world) && !game.busy && game.follow.is_none() && !running && !asking && !undoing && crate::scenery_ready(world.resource::<Timeline>(), world.resource::<Data>());
-                if !quiet && now >= sc.until {
-                    fail("the game did not settle in two minutes");
+                if !quiet && real >= sc.until {
+                    fail("the game did not settle: nothing was worked out for two minutes");
                 }
                 done = quiet;
             }

@@ -1289,13 +1289,21 @@ static ALLOCATOR: diagnostics::Counted = diagnostics::Counted;
 static FREDOKA: &[u8] = include_bytes!("../assets/fonts/Fredoka.ttf");
 
 fn main() {
+    // a run nobody is at, with no folder named for it, keeps out of the player's own: before
+    // anything below reads or writes there (saves.rs, `aside`)
+    let var = |name: &str| std::env::var_os(name).filter(|v| !v.is_empty()).map(std::path::PathBuf::from);
+    if let Some((files, planets)) = saves::aside(&command_line(), var, &std::env::temp_dir()) {
+        eprintln!("Nobody is at this run and ISOSTATE_SAVES names no folder: it keeps its files in {} and its planets in {}, not in the player's own folder.", files.display(), planets.display());
+        // (the planets then go where the core keeps them with no folder set: `globeland::cache_dir`)
+        saves::keep_aside(files);
+    }
     if std::env::var_os("ISOSTATE_WATCH_BIG").is_some() {
         diagnostics::watch_big();
     }
     let t_start = std::time::Instant::now();
     console::take_words();
     // the planets of pieces of a globe are kept beside the saved games, unless the environment says where
-    if std::env::var_os("ISOSTATE_GLOBE_CACHE").is_none_or(|d| d.is_empty()) {
+    if std::env::var_os("ISOSTATE_GLOBE_CACHE").is_none_or(|d| d.is_empty()) && !saves::kept_aside() {
         isostate_core::globeland::set_cache_dir(saves::folder().join("planets"));
     }
     // a marked version carries the first game's planet beside the program, so that it does not wait

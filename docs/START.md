@@ -29,7 +29,7 @@ python tools/gate.py BRANCH -m "subject"     # take a branch to main
 python tools/expedition.py                   # roll something to try that no test would think of
 ```
 
-The viewer plays without a window too, which is how you check a screen: `--view` and `--shots` take pictures, and `--script "settle;tab:markets;shot:a.png"` presses keys and clicks and takes pictures as it goes (`crates/isostate-viewer/src/script.rs` lists the steps). Look at every picture yourself before you call a piece done. When ideas run short, roll an expedition and play it: go somewhere, change something, take pictures, and write down what you saw. `ISOSTATE_SAVES` points a trial's saves at a folder of its own.
+The viewer plays without a window too, which is how you check a screen: `--view` and `--shots` take pictures, and `--script "settle;tab:markets;shot:a.png"` presses keys and clicks and takes pictures as it goes (`crates/isostate-viewer/src/script.rs` lists the steps). Look at every picture yourself before you call a piece done. When ideas run short, roll an expedition and play it: go somewhere, change something, take pictures, and write down what you saw. `ISOSTATE_SAVES` points a trial's saves at a folder of its own; a run nobody is at that names none keeps everything it writes, and any planet it makes, in the system's folder for temporary files, never in the player's own.
 
 ## How a piece goes
 

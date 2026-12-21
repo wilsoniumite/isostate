@@ -1944,7 +1944,8 @@ fn reveal(
     mut pending: Local<bool>,
     mut last_h: Local<f32>,
     chosen: Query<(&ComputedNode, &bevy::ui::UiGlobalTransform), (With<Chosen>, Without<LegendBody>)>,
-    mut body: Query<(&mut bevy::ui::ScrollPosition, &ComputedNode, &bevy::ui::UiGlobalTransform), With<LegendBody>>,
+    mut body: Query<(&mut bevy::ui::ScrollPosition, &ComputedNode, &bevy::ui::UiGlobalTransform, Option<&Children>), With<LegendBody>>,
+    pieces: Query<(&ComputedNode, Has<Chosen>), Without<LegendBody>>,
 ) {
     if Some(ov.stack) != *last {
         *last = Some(ov.stack);
@@ -1954,7 +1955,12 @@ fn reveal(
     if !ov.on() {
         return;
     }
-    let Ok((mut s, list, at)) = body.single_mut() else { return };
+    let Ok((mut s, list, at, children)) = body.single_mut() else { return };
+    // what stands above the view's legend where the legend leads the list: the head, Map and its
+    // buttons, the cut's key if it is on, and the view's name (`legend_card`); none where the first
+    // piece chosen is further down, a row of the list
+    let lead: Vec<(f32, bool)> = children.map_or(Vec::new(), |c| c.iter().take(4).filter_map(|h| pieces.get(h).ok()).map(|(n, chosen)| (n.size().y, chosen)).collect());
+    let head = lead.iter().position(|l| l.1).map_or(f32::NEG_INFINITY, |at| lead[..at].iter().map(|l| l.0).sum());
     let spans: Vec<(f32, f32)> = chosen.iter().filter(|(c, _)| c.size().y > 0.0).map(|(c, t)| (t.translation.y - c.size().y / 2.0, t.translation.y + c.size().y / 2.0)).collect();
     // (laid out the frame after the card was made again)
     if spans.len() < 2 || list.size().y <= 0.0 {
@@ -1972,6 +1978,10 @@ fn reveal(
     let now = list.scroll_position.y;
     // in the list's own pixels, from the top of what it holds
     let (top, bottom) = (top - view_top + now, bottom - view_top + now);
+    // a legend that stands right under the head and the view's name is shown with them: the list
+    // is not scrolled past its own title to show it (21 December 2026: at 1280 by 720 the card lost
+    // "Map" and the view's name that way)
+    let top = if top <= head + 24.0 { 0.0 } else { top };
     let most = (list.content_size().y - room).max(0.0);
     let want = now.max(bottom - room).min(top).clamp(0.0, most);
     if (want - now).abs() > 0.5 {

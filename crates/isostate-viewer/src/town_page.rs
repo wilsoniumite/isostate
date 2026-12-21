@@ -129,7 +129,8 @@ fn page(p: &mut ChildSpawnerCommands, f: &Handle<Font>, r: &Replay, k: usize, t:
     term_tip(p, f, "Market area", &crate::fmt_pop(r.town_pop.get(i).copied().unwrap_or(0.0)), Some(people("Market area", "Everyone who buys and sells at the town's market, in the town and the country round it.", TownOf::People)));
     term_tip(p, f, "Town", &crate::fmt_pop(r.town_urban.get(i).copied().unwrap_or(0.0)), Some(people("Town", "Those who live on its built ground.", TownOf::Dwellers)));
     if let Some(w) = r.town_wage.get(i).copied().filter(|w| w.is_finite() && *w > 0.0) {
-        term_tip(p, f, "Wage", &crate::overlay::coin(w), Some(people("Wage", "What a month's work pays in the town and its market area, on the mean.", TownOf::Wage)));
+        // (the year's mean, named: the card under the page gives the month's, with its own date)
+        term_tip(p, f, "Wage", &format!("{} \u{b7} {year}", crate::overlay::coin(w)), Some(people("Wage", "What a month's work paid in the town and its market area, on the mean of the year.", TownOf::Wage)));
     }
     if let Some((here, all)) = crate::goods_card::methods_count(r, k, t) {
         p.spawn((Node { justify_content: JustifyContent::SpaceBetween, align_items: AlignItems::Center, column_gap: Val::Px(10.0), ..default() }, tip("Methods", "The methods known in this town, of those known anywhere in the region that year."), crate::overlay::MarkRow)).with_children(|row| {
