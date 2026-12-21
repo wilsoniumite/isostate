@@ -28,7 +28,7 @@ What changed for a player in each marked version, the newest first. The game sho
 
 **Choose how full the old country is.** A half-settled game now lets you pick its old country on the new game's card. Thin has 9 people a km², Full has England's 45 of 1751. A fuller country plays slower after 1900. Crowding, it turns out, is a choice.
 
-**The view goes first at top speed.** The year's work now waits for the picture, and the woods, fields and towns of each year come before the next year's work. At Fastest the line under the date says the pace reached, such as a year every 3 seconds. A region picked on the globe starts its planet at once, while you look. The settings card no longer promises a minute or two; a planet takes minutes, and says each step.
+**The view goes first at top speed.** The year's work now waits for the picture, and each year's woods come first. At Fastest the line under the date says the pace reached, such as a year every 3 seconds. A region picked on the globe starts its planet at once, while you look. A planet takes minutes, and the settings card now says so.
 
 ## 0.8.0
 
