@@ -147,7 +147,7 @@ pub const TOWNS_SAYS: &str = "The towns with a market of their own. The Towns ta
 pub const WAGE_SAYS: &str = "What a month's wage buys against the first year. The Markets panel charts it.";
 pub const SHARE_SAYS: &str = "Wages as a share of the region's income. The Work half of the Markets panel charts it.";
 pub const GOODS_SAYS: &str = "The goods with output by the year's end. The goods list shows the rest greyed.";
-pub const LARGEST_SAYS: &str = "The town with the most people in its market area.";
+pub const LARGEST_SAYS: &str = "The town with the most people in its market area, the town and its country. The Towns tab lists both counts.";
 /// The head's badge when the last year has been played.
 pub const OVER_SAYS: &str = "The game ends with its last year. Begin again opens the start page for a new game.";
 /// The chart's How to read it.
@@ -222,7 +222,7 @@ pub fn rows(r: &Replay, k: usize) -> Vec<Row> {
     // the Towns tab's first row
     let largest = |v: &[(usize, f32)]| v.first().and_then(|&(t, p)| r.header.towns.get(t).map(|town| format!("{} {}", town.name, people_words(p))));
     if let Some((then, now)) = both(largest(&t0), largest(&tk)) {
-        out.push(Row { term: "Largest town", then, now, says: LARGEST_SAYS });
+        out.push(Row { term: "Largest market area", then, now, says: LARGEST_SAYS });
     }
     out
 }
@@ -761,7 +761,7 @@ mod tests {
         let said = rows(&r, 9);
         let terms: Vec<&str> = said.iter().map(|r| r.term).collect();
         // (the tiny run's goods list is empty: that row is left out)
-        assert_eq!(terms, ["People", "Towns", "Real wage", "Labour share", "Largest town"]);
+        assert_eq!(terms, ["People", "Towns", "Real wage", "Labour share", "Largest market area"]);
         let at = |t: &str| said.iter().find(|r| r.term == t).unwrap();
         // the clock's card's people
         assert_eq!((at("People").then.as_str(), at("People").now.as_str()), ("1,000", "1,900"));
@@ -769,7 +769,7 @@ mod tests {
         // the Towns tab's towns standing, and its first row
         assert_eq!((at("Towns").then.as_str(), at("Towns").now.as_str()), ("1", "2"));
         assert_eq!(ui::towns_by_size(&r, 9).len(), 2);
-        assert_eq!((at("Largest town").then.as_str(), at("Largest town").now.as_str()), ("Ashby 500", "Barrow 900"));
+        assert_eq!((at("Largest market area").then.as_str(), at("Largest market area").now.as_str()), ("Ashby 500", "Barrow 900"));
         // the Markets panel's wage over its first year
         assert_eq!((at("Real wage").then.as_str(), at("Real wage").now.as_str()), ("1.00", "1.45"));
         assert_eq!(format!("{:.2}", crate::work_charts::true_wage(&r, None).unwrap()[9]), "1.45");

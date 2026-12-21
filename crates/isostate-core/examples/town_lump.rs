@@ -174,6 +174,10 @@ fn main() {
         }
         g.turn();
     }
+    // the news of the foundings and of districts that changed market
+    for e in g.sim.events.iter().filter(|e| e.title.contains("takes a district") || e.title.ends_with(" founded")) {
+        println!("NEWS {:.0}: {} | {}", e.year.floor(), e.title, e.text);
+    }
     let st = &g.sim.st;
     history.push((g.sim.year, st.pop.clone(), st.urban_pop.clone()));
     println!("\nfoundings, the town's people (townsfolk) in January after 1, 2, 5 and 10 years:");

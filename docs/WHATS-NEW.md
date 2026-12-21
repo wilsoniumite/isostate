@@ -4,6 +4,8 @@ What changed for a player in each marked version, the newest first. The game sho
 
 ## 0.9.0-dev
 
+**A town's people, counted honestly.** The Towns tab shows each town's people in town beside its market area. The News says when a district changes its market town, and that nobody moves. A new town's first people were its district's all along. They never packed a single trunk.
+
 **Saving takes a ninth of the time.** A save takes a ninth of the work it took. A save of 1900 is about a sixth larger. Saves made before open as ever. The disk has agreed to make room.
 
 **The game saves by the clock.** At Fastest the game saved every January and held two copies of itself in memory. It now saves every two minutes, and at once when you pause, edit or leave. The game takes about a gigabyte less at its worst. The saver no longer queues behind itself.
