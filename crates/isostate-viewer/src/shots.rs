@@ -35,8 +35,19 @@ pub const NEAREST_DIST: f32 = 0.4;
 pub const CLOSE_DIST: f32 = 1.5;
 /// The distance a new game opens at, over the home town.
 pub const PLAY_DIST: f32 = 14.0;
-/// The furthest the camera goes.
+/// The furthest the camera goes over a region the size of the old island (some 110 cells
+/// across); a larger region lets it further (`furthest`).
 pub const FURTHEST_DIST: f32 = 220.0;
+/// How far back the camera may go for each cell of the region's longer side: from 1.8 times it a
+/// region stands whole in a window of 1280 by 720 at the play tilt, clear of the panels (picked by
+/// hand from pictures of planets 6 and 7, 21 December 2026).
+const FURTHEST_PER_CELL: f32 = 1.8;
+
+/// The furthest the camera goes over a region of `w` by `h` cells: far enough to see it whole,
+/// and never less than `FURTHEST_DIST`.
+pub fn furthest(w: usize, h: usize) -> f32 {
+    FURTHEST_DIST.max(FURTHEST_PER_CELL * w.max(h) as f32)
+}
 /// About half way out from play distance to the whole island, which fills a
 /// picture of 1600 by 1000 from about 134 on island 7 (`island_view`).
 pub const FAR_DIST: f32 = 70.0;

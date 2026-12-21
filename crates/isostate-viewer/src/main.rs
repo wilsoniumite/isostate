@@ -123,6 +123,7 @@ mod whats_new;
 mod what_here;
 mod wildlife;
 mod woods;
+mod wage_card;
 mod work_charts;
 mod words;
 mod world;
@@ -1289,13 +1290,21 @@ static ALLOCATOR: diagnostics::Counted = diagnostics::Counted;
 static FREDOKA: &[u8] = include_bytes!("../assets/fonts/Fredoka.ttf");
 
 fn main() {
+    // a run nobody is at, with no folder named for it, keeps out of the player's own: before
+    // anything below reads or writes there (saves.rs, `aside`)
+    let var = |name: &str| std::env::var_os(name).filter(|v| !v.is_empty()).map(std::path::PathBuf::from);
+    if let Some((files, planets)) = saves::aside(&command_line(), var, &std::env::temp_dir()) {
+        eprintln!("Nobody is at this run and ISOSTATE_SAVES names no folder: it keeps its files in {} and its planets in {}, not in the player's own folder.", files.display(), planets.display());
+        // (the planets then go where the core keeps them with no folder set: `globeland::cache_dir`)
+        saves::keep_aside(files);
+    }
     if std::env::var_os("ISOSTATE_WATCH_BIG").is_some() {
         diagnostics::watch_big();
     }
     let t_start = std::time::Instant::now();
     console::take_words();
     // the planets of pieces of a globe are kept beside the saved games, unless the environment says where
-    if std::env::var_os("ISOSTATE_GLOBE_CACHE").is_none_or(|d| d.is_empty()) {
+    if std::env::var_os("ISOSTATE_GLOBE_CACHE").is_none_or(|d| d.is_empty()) && !saves::kept_aside() {
         isostate_core::globeland::set_cache_dir(saves::folder().join("planets"));
     }
     // a marked version carries the first game's planet beside the program, so that it does not wait
@@ -2052,6 +2061,7 @@ fn game_resources(app: &mut App) {
     fresh::<inspector::Answers>(app);
     fresh::<town_ideas::Chosen>(app);
     fresh::<town_flow::Flow>(app);
+    fresh::<wage_card::WageOpen>(app);
     fresh::<goods_card::Ready>(app);
     fresh::<ideas_plate::Plate>(app);
     fresh::<rulebook::Known>(app);
@@ -2511,11 +2521,13 @@ fn setup_world(
     // and the ground beyond the map's edge, down to the deep floor (Lexi 122)
     commands.spawn((Mesh3d(meshes.add(terrain::edge_apron(g))), MeshMaterial3d(terrain_mat.clone()), GroundMesh));
 
-    // the sea: a deep floor beyond the map, under the sea's surface
+    // the sea: a deep floor beyond the map, under the sea's surface. It is cut with the rest (cut.rs):
+    // until 21 December 2026 it was not, and on the camera's side it hid the cut's face below it,
+    // so that the face ended in a straight edge over a field of blue
     let (w, h) = (r.w as f32, r.h as f32);
     commands.spawn((
         Mesh3d(meshes.add(terrain::plane(-4.0 * w, -4.0 * h, 5.0 * w, 5.0 * h, terrain::SEA_FLOOR))),
-        MeshMaterial3d(materials.add(StandardMaterial { base_color: lk.water.sea_floor.color(), perceptual_roughness: 1.0, ..default() })),
+        MeshMaterial3d(cut_mats.add(cut::standard(StandardMaterial { base_color: lk.water.sea_floor.color(), perceptual_roughness: 1.0, ..default() }))),
     ));
     // (the sea's surface is terrain.rs's, with its own shader)
 
@@ -2668,7 +2680,7 @@ fn spawn_view_camera<'a>(commands: &'a mut Commands, lk: &Look, orbit: &Orbit, t
             color: lk.haze.colour.color(),
             directional_light_color: lk.haze.sun_glow.color().with_alpha(lk.haze.sun_glow_strength),
             directional_light_exponent: lk.haze.sun_glow_tightness,
-            falloff: haze_falloff(lk, orbit_transform(orbit).translation.y),
+            falloff: haze_falloff(lk, orbit_transform(orbit).translation.y, orbit.dist),
         },
         orbit_transform(orbit),
     ));
@@ -2746,10 +2758,23 @@ fn tonemapping(t: look::Tonemap) -> Tonemapping {
 /// camera: the renderer measures it from the camera straight, so each is put as far from the
 /// camera as a spot on the sea's level that many cells across lies (`height` the camera's over
 /// the sea). Everything on the map stands near that level, so for it this is the same.
-fn haze_falloff(lk: &Look, height: f32) -> FogFalloff {
+///
+/// From far off it begins and ends no nearer than `HAZE_START_PER_DIST` and `HAZE_END_PER_DIST`
+/// times the camera's distance (`dist`) from what it looks at. Until 21 December 2026 the cells
+/// alone held there too: from the furthest the camera went the middle of the view stood some
+/// 135 cells across, half way into the haze, and a region larger than the old island was drawn
+/// as a corner of land in a blue field, its far half gone into the haze whole.
+fn haze_falloff(lk: &Look, height: f32, dist: f32) -> FogFalloff {
     let at = |across: f32| across.hypot(height.max(0.0));
-    FogFalloff::Linear { start: at(lk.haze.start), end: at(lk.haze.end) }
+    let (start, end) = (lk.haze.start.max(HAZE_START_PER_DIST * dist), lk.haze.end.max(HAZE_END_PER_DIST * dist));
+    FogFalloff::Linear { start: at(start), end: at(end) }
 }
+
+/// The haze from far off, in times the camera's distance (`haze_falloff`): where it begins and
+/// where it is complete. The rule it had at every distance until 30 November 2026 (picked by hand
+/// then), kept for the far views, where it hazes the horizon and nothing the view looks at.
+const HAZE_START_PER_DIST: f32 = 1.2;
+const HAZE_END_PER_DIST: f32 = 4.0;
 
 /// How much of a cell the camera's eye keeps above the ground drawn, for a picture
 /// (`clear_pitch`).
@@ -3262,6 +3287,7 @@ fn camera_input(
     let fwd = Vec3::new(-o.yaw.sin(), 0.0, -o.yaw.cos());
     let right = Vec3::new(o.yaw.cos(), 0.0, -o.yaw.sin());
     let pan = o.dist * 0.0016;
+    let furthest = shots::furthest(data.r.w, data.r.h);
     let cam = cams.iter().next();
     let mut window = windows.single_mut().ok();
     let pointer = window.as_ref().and_then(|(w, _)| w.cursor_position());
@@ -3350,7 +3376,7 @@ fn camera_input(
             (Some(cam), Some(at)) if !shift => orbit_ray(&o, cam, at).and_then(|r| ground_hit(&data.g, r)).map(|p| (cam, at, p)),
             _ => None,
         };
-        o.dist = wheel_zoom(o.dist, lines);
+        o.dist = wheel_zoom(o.dist, lines, furthest);
         if let Some((cam, at, p)) = spot {
             if let Some(now) = orbit_ray(&o, cam, at).and_then(|r| on_level(r, p.y)) {
                 let shift = p - now;
@@ -3374,8 +3400,8 @@ fn camera_input(
     }
     if keys.pressed(KeyCode::KeyQ) { o.yaw += 1.2 * dt; }
     if keys.pressed(KeyCode::KeyE) { o.yaw -= 1.2 * dt; }
-    if keys.pressed(KeyCode::KeyR) { o.dist = key_zoom(o.dist, -dt); }
-    if keys.pressed(KeyCode::KeyF) { o.dist = key_zoom(o.dist, dt); }
+    if keys.pressed(KeyCode::KeyR) { o.dist = key_zoom(o.dist, -dt, furthest); }
+    if keys.pressed(KeyCode::KeyF) { o.dist = key_zoom(o.dist, dt, furthest); }
     let (w, h) = (data.r.w as f32, data.r.h as f32);
     o.target.x = o.target.x.clamp(-10.0, w + 10.0);
     o.target.z = o.target.z.clamp(-10.0, h + 10.0);
@@ -3390,19 +3416,19 @@ fn camera_input(
 }
 
 /// The camera's distance after the wheel is turned `lines` toward the player (nearer), or away,
-/// from the nearest (`shots::NEAREST_DIST`) to the furthest.
-fn wheel_zoom(dist: f32, lines: f32) -> f32 {
-    (dist * (-lines * 0.12).exp()).clamp(shots::NEAREST_DIST, shots::FURTHEST_DIST)
+/// from the nearest (`shots::NEAREST_DIST`) to the region's furthest (`shots::furthest`).
+fn wheel_zoom(dist: f32, lines: f32, furthest: f32) -> f32 {
+    (dist * (-lines * 0.12).exp()).clamp(shots::NEAREST_DIST, furthest)
 }
 
 /// The camera's distance after R (`secs` under nought: nearer, as far as the nearest) or F
 /// (further, as far as the furthest) has been held so long.
-fn key_zoom(dist: f32, secs: f32) -> f32 {
+fn key_zoom(dist: f32, secs: f32, furthest: f32) -> f32 {
     let d = dist * (1.0 + 1.5 * secs);
     if secs < 0.0 {
         d.max(shots::NEAREST_DIST)
     } else {
-        d.min(shots::FURTHEST_DIST)
+        d.min(furthest)
     }
 }
 
@@ -3470,7 +3496,7 @@ fn apply_camera(
     }
     for (e, mut t, mut fog, dof) in &mut cams {
         *t = orbit_transform(&o);
-        fog.falloff = haze_falloff(&look, t.translation.y);
+        fog.falloff = haze_falloff(&look, t.translation.y, o.dist);
         match (tilt.0, dof) {
             (true, Some(mut d)) => {
                 d.focal_distance = o.dist;
@@ -3612,6 +3638,14 @@ fn setup_ui(mut commands: Commands, font: Res<UiFont>, data: Res<Data>) {
     }
 }
 
+/// How far over its town's middle a town's label stands, in pixels, and how much further a map
+/// view's figure under the name lifts it.
+const LABEL_LIFT: f32 = 34.0;
+const LABEL_FIGURE_LIFT: f32 = 15.0;
+/// The least room between two town labels, in pixels: closer than this the smaller town's is left
+/// out (`labels`).
+const LABEL_GAP: f32 = 2.0;
+
 /// A town's label, hidden until `labels` places it.
 fn town_label(commands: &mut Commands, f: &Handle<Font>, t: usize, name: &str) {
     commands
@@ -3672,6 +3706,8 @@ fn labels(
     mut pills: Query<&mut BackgroundColor, With<LabelPill>>,
     mut texts: Query<&mut Text, Without<LabelFigure>>,
     mut figures: Query<(&mut Text, &mut Node, &mut TextColor), (With<LabelFigure>, Without<TownLabel>)>,
+    laid: Query<(&LabelPill, &ComputedNode)>,
+    cut: Option<Res<cut::Cut>>,
 ) {
     let _frames = frames::span(frames::Sys::Hud);
     let r = &data.r;
@@ -3688,6 +3724,32 @@ fn labels(
     // a map view that goes by market towns names every one of them
     let max_shown = if ov.names_towns() { 99 } else if o.dist > 90.0 { 9 } else if o.dist > 45.0 { 16 } else { 99 };
     let biggest = order.first().map(|x| x.1).unwrap_or(1.0).max(1.0);
+    // the labels set as a map sets them: the largest town's first, and one that would cover a
+    // label already set is left out until the camera comes nearer and they stand apart (each
+    // label's box as it was laid out the frame before)
+    let boxes_laid: std::collections::HashMap<usize, Vec2> = laid.iter().map(|(p, c)| (p.0, c.size() * c.inverse_scale_factor())).collect();
+    let mut set: Vec<Rect> = Vec::new();
+    let mut room = vec![false; r.n_towns.max(r.header.towns.len())];
+    for &(t, _) in order.iter().take(max_shown) {
+        let (x, z) = data.cen[r.header.towns[t].node];
+        // (a town on the side the cut takes away is not named over the face)
+        if cut.as_ref().is_some_and(|c| c.away(x, z)) {
+            continue;
+        }
+        let p = Vec3::new(x, world::height_at(&data.g, x, z).max(0.0) + 0.35, z);
+        let Ok(v) = cam.world_to_viewport(cam_t, p) else { continue };
+        let figure = ov.marks.figures.iter().any(|f| f.0 == t);
+        let size = boxes_laid.get(&t).copied().unwrap_or(Vec2::ZERO);
+        let top = v.y - LABEL_LIFT - if figure { LABEL_FIGURE_LIFT } else { 0.0 };
+        let b = Rect::new(v.x - 0.5 * size.x - LABEL_GAP, top - LABEL_GAP, v.x + 0.5 * size.x + LABEL_GAP, top + size.y + LABEL_GAP);
+        if set.iter().any(|s| !s.intersect(b).is_empty()) {
+            continue;
+        }
+        set.push(b);
+        if let Some(c) = room.get_mut(t) {
+            *c = true;
+        }
+    }
     for (lab, mut node, mut vis, children) in &mut q {
         let t = lab.0;
         let rank = order.iter().position(|x| x.0 == t);
@@ -3695,7 +3757,7 @@ fn labels(
             vis.set_if_neq(Visibility::Hidden);
             continue;
         };
-        if rank >= max_shown {
+        if rank >= max_shown || !room.get(t).copied().unwrap_or(false) {
             vis.set_if_neq(Visibility::Hidden);
             continue;
         }
@@ -3707,7 +3769,7 @@ fn labels(
                 // the map view's figure for the town, under its name, lifts the label by a line
                 let figure = ov.marks.figures.iter().find(|f| f.0 == t).map(|f| f.1.as_str());
                 ui::put(&mut node, |n| &mut n.left, Val::Px(v.x - 110.0));
-                ui::put(&mut node, |n| &mut n.top, Val::Px(v.y - 34.0 - if figure.is_some() { 15.0 } else { 0.0 }));
+                ui::put(&mut node, |n| &mut n.top, Val::Px(v.y - LABEL_LIFT - if figure.is_some() { LABEL_FIGURE_LIFT } else { 0.0 }));
                 vis.set_if_neq(Visibility::Visible);
                 // a city's name stands out: larger, and white on the ink (Lexi 54)
                 let city = ui::is_city(order[rank].1);
@@ -4637,26 +4699,30 @@ mod tests {
     #[test]
     fn the_wheel_and_r_come_nearer_than_the_close_view_and_stop_at_the_nearest() {
         // (Lexi, 7 December 2026: "Let the player zoom in even closer")
+        const F: f32 = shots::FURTHEST_DIST;
         assert!(shots::NEAREST_DIST < shots::CLOSE_DIST);
         // a turn of the wheel from the close view goes nearer, as it did not before
-        assert!(wheel_zoom(shots::CLOSE_DIST, 1.0) < shots::CLOSE_DIST);
+        assert!(wheel_zoom(shots::CLOSE_DIST, 1.0, F) < shots::CLOSE_DIST);
         // from play distance enough turns come to the nearest, and no nearer
         let mut d = shots::PLAY_DIST;
         for _ in 0..60 {
-            d = wheel_zoom(d, 1.0);
+            d = wheel_zoom(d, 1.0, F);
         }
         assert_eq!(d, shots::NEAREST_DIST);
         // and R held does the same, a frame at a time
         let mut d = shots::PLAY_DIST;
         for _ in 0..600 {
-            d = key_zoom(d, -1.0 / 60.0);
+            d = key_zoom(d, -1.0 / 60.0, F);
         }
         assert_eq!(d, shots::NEAREST_DIST);
         // from there the wheel the other way and F draw back out, as far as the furthest
-        assert!(wheel_zoom(shots::NEAREST_DIST, -1.0) > shots::NEAREST_DIST);
-        assert!(key_zoom(shots::NEAREST_DIST, 1.0 / 60.0) > shots::NEAREST_DIST);
-        assert_eq!(wheel_zoom(shots::FURTHEST_DIST, -1.0), shots::FURTHEST_DIST);
-        assert_eq!(key_zoom(shots::FURTHEST_DIST, 1.0 / 60.0), shots::FURTHEST_DIST);
+        assert!(wheel_zoom(shots::NEAREST_DIST, -1.0, F) > shots::NEAREST_DIST);
+        assert!(key_zoom(shots::NEAREST_DIST, 1.0 / 60.0, F) > shots::NEAREST_DIST);
+        assert_eq!(wheel_zoom(F, -1.0, F), F);
+        assert_eq!(key_zoom(F, 1.0 / 60.0, F), F);
+        // a region larger than the old island lets the camera further back, to see it whole
+        assert_eq!(shots::furthest(110, 110), shots::FURTHEST_DIST);
+        assert!(shots::furthest(240, 260) > 400.0);
         // nearer than the close view the look is scaled with the distance, and not from it out
         assert_eq!(shots::near_scale(shots::CLOSE_DIST), 1.0);
         assert_eq!(shots::near_scale(shots::PLAY_DIST), 1.0);

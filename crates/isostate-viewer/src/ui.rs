@@ -465,6 +465,9 @@ pub struct NewsMore;
 pub struct TimelineTrack;
 #[derive(Component)]
 pub struct TimelineKnob;
+/// The year written at the timeline's right end: the last year its track spans.
+#[derive(Component)]
+pub struct TimelineEnd;
 #[derive(Component)]
 pub struct HelpCard;
 /// Holds the timeline's news ticks.
@@ -1041,7 +1044,8 @@ pub fn setup_hud(mut commands: Commands, font: Res<UiFont>, data: Res<Data>, ico
                     TimelineKnob,
                 ));
             });
-            tlb.spawn(text(f, &format!("{}", r.y0 + r.ny as i32 - 1), 13.0, MUTED));
+            // (the year the track's end stands for, which grows as a game goes on: timeline_knob)
+            tlb.spawn((text(f, &format!("{}", r.y0 + timeline_last(&data) as i32), 13.0, MUTED), TimelineEnd));
         });
 }
 
@@ -1603,8 +1607,16 @@ fn timeline_knob(
     mut q: Query<&mut Node, (With<TimelineKnob>, Without<TimelineFill>, Without<RunOnMark>)>,
     mut fill: Query<&mut Node, (With<TimelineFill>, Without<TimelineKnob>, Without<RunOnMark>)>,
     mut mark: Query<&mut Node, (With<RunOnMark>, Without<TimelineKnob>, Without<TimelineFill>)>,
+    mut end: Query<&mut Text, With<TimelineEnd>>,
 ) {
     let last = timeline_last(&data) as f32;
+    // the right end says the year it stands for, so that 1800 sits where the scale puts it
+    let words = format!("{}", data.r.y0 + last as i32);
+    for mut t in &mut end {
+        if t.0 != words {
+            t.0 = words.clone();
+        }
+    }
     for mut n in &mut q {
         put(&mut n, |n| &mut n.left, Val::Percent((tl.t / last * 100.0).clamp(0.0, 100.0)));
     }
@@ -1711,8 +1723,8 @@ fn topbar_text(
     let r = &data.r;
     let k = (tl.t.floor() as usize).min(r.ny - 1);
     let year = r.y0 + k as i32;
-    // the month and the year, where the clock stands in a month; the year alone
-    // where it stands on a year gone by (and in every still). A still of a
+    // the month and the year, where the clock stands in a month or on a year's
+    // turn; the year alone after the last year (and in every still). A still of a
     // chosen season names the season, which is the phase the ground, the trees
     // and the sun are showing: the region's own (region_year.rs), so that
     // January south of the equator is summer.
@@ -1720,6 +1732,9 @@ fn topbar_text(
     let s = match (forced, crate::shown_date(&tl, &data, live.as_deref(), stills.is_some())) {
         (Some(_), _) => format!("{} {}", season_name(crate::region_year::of(r).season_of(crate::season_phase(&clock, forced))), year),
         (None, Some(d)) => clock::month_year(d),
+        // the turn of a year gone by, where the knob was sent: the January it stands at, as at the
+        // present's turn (21 December 2026: sent to 1925, the bar said 1924, the year the map is of)
+        (None, None) if stills.is_none() && clock::on_turn(tl.t) && k + 1 < r.ny => clock::month_year(clock::date(r.y0, tl.t)),
         (None, None) => format!("{year}"),
     };
     for mut t in &mut date {
@@ -2072,7 +2087,8 @@ fn towns_panel(p: &mut ChildSpawnerCommands, f: &Handle<Font>, r: &Replay, k: us
     let towns = towns_by_size(r, k);
     let year = r.y0 + k as i32;
     p.spawn(Node { justify_content: JustifyContent::SpaceBetween, ..default() }).with_children(|row| {
-        row.spawn(text(f, &format!("{} towns \u{00b7} {year}", towns.len()), 13.0, MUTED));
+        // (each town's figure is its market area's people, not the town's own: the town's page has both)
+        row.spawn(text(f, &format!("{} towns \u{00b7} {year} \u{00b7} market area people", towns.len()), 13.0, MUTED));
         how_to_read(row, f, "The biggest first. Click one to open its page and light it on the map; Go there on its page takes the view to it.");
     });
     for (rank, (t, people)) in towns.into_iter().enumerate() {
@@ -2385,6 +2401,8 @@ fn markets_panel(p: &mut ChildSpawnerCommands, f: &Handle<Font>, images: &mut As
     }
     match show {
         MarketsShow::Island => {
+            // the wage card stands first (wage_card.rs)
+            crate::wage_card::card(p, f, images, r, k, None);
             if let Some(meals) = meals {
                 meals_row(p, f, meals);
             }

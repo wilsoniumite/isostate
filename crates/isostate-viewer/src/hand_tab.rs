@@ -85,9 +85,12 @@ pub struct Pending {
 }
 
 impl Pending {
-    /// An edit taken back (back.rs): no edit is waiting for its news.
+    /// An edit taken back (back.rs): the last edit, whose line is the newest here if its news has
+    /// not come, is gone; the edits made before it stand and keep their lines until their news
+    /// comes. (Until 21 December 2026 every line went, and the Edit page said "No edits yet" under
+    /// a rule changed that same month.)
     pub fn forget(&mut self) {
-        self.rows.clear();
+        self.rows.pop();
         (self.out, self.last) = (false, None);
     }
 

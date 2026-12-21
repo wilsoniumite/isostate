@@ -11,9 +11,10 @@
 # them again on the merged tree with
 #   ISOSTATE_GOLDEN_WRITE="what moved them and why" cargo test -p isostate-core --test golden_game -- --nocapture
 # which writes the reason as the one line below (git keeps the earlier ones).
-# Taken: the half start's old country as full as England, 45.4 people a km2 of
-# its land (dense-1750, 21 December 2026)
-1750-1775 economy  0x75bfcba87c5d41ed
-1750-1775 books    0x49d73ef2119f7792
-1750-1775 news     0x304b12f7c543644a
-1750-1775 run.bin  0x33f265d9fd0e33fe
+# Taken: ores-and-metals: other ways of making lead, zinc, gold, tin,
+# platinum, aluminium and sulphur (three new ores and their mines, nine new
+# methods), merged with main at 4f37da83
+1750-1775 economy  0x6b28852fd4487509
+1750-1775 books    0xc941e8574f115638
+1750-1775 news     0x8cf75a8b2487dde2
+1750-1775 run.bin  0x10b4e88856f6fa3b

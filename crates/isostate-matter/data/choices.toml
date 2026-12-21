@@ -1094,3 +1094,113 @@ keys = ["bellows", "fire_refining", "cupellation", "amalgamation", "hearth_grate
     "inv:hand_press", "inv:slide_rule", "inv:stage_coach", "inv:seed_drill", "inv:spinning_jenny"]
 # The work of a wheel, a windmill, a horse or an engine is done by hand at matter's row for a person's work.
 work_row = "a man's work"
+
+# ------------------------------------------------------------------------------------------------ the other ways
+# A metal history won from several ores is made by a works for each ore it is written for here, beside its first card
+# (the export's [[way]]; the ores-and-metals piece, 21 December 2026). Each names matter's row for the good and, in
+# `fold`, the rows that make goods on its way down in place of the cheapest: so a lead works can stand on the massive
+# sulphide where the region has no lead-and-zinc ground. The planet stays honest: a way only digs a ground the region's
+# crust lays, and nothing is brought from outside. Each way's year is the first of matter's decades whose know-how
+# allows its rows. Which grounds planets 1 to 8 hold: `cargo run -p isostate-core --example globe_areas -- 1-8 --grounds`.
+
+[[way]]
+good = "el:Pb"
+name = "massive_sulphide"
+label = "Lead works on massive sulphide"
+row = "fire-refine bullion from calcine of galena at 600 C"
+fold = { "min:galena" = "gravity separation of crushed volcanogenic massive sulfide ore, rich, 50 m" }
+why = """Lead from the galena of the volcanogenic massive sulphide, a ground the crust lays on all eight kept planets.
+Wikipedia, "Volcanogenic massive sulfide ore deposit" (read 21 December 2026): such deposits "represent a significant
+source of the world's copper, zinc, lead, gold and silver ores". The works is matter's own lead row; only the ore it
+concentrates is named."""
+
+[[way]]
+good = "el:Zn"
+name = "massive_sulphide"
+label = "Zinc works on massive sulphide"
+row = "fire-refine condensate from calcine of sphalerite"
+fold = { "min:sphalerite" = "froth flotation of crushed volcanogenic massive sulfide ore, rich, 50 m", "heat:600" = "burn anthracite (dry and ash-free) with cold blast in fireclay at 600 C" }
+why = """Zinc from the sphalerite (zinc blende) of the volcanogenic massive sulphide, roasted, reduced and distilled in
+retorts: Wikipedia, "Zinc smelting" (read 21 December 2026) names the Belgian retort of Dony, "introduced 1805-1810",
+and the deposit's page the zinc of the massive sulphides (as the lead works above). The blende is parted from the
+pyrite by froth flotation (the zinc smelting page: sphalerite is concentrated by flotation today), which no gravity
+table can do, so the way waits for matter's flotation. Matter's rows for each step; its roasting heat from coal, as
+the first zinc card's (picked by hand: matter's cheapest heat of 1910 is natural gas, which would bind the works to a
+ground it does not need)."""
+
+[[way]]
+good = "el:Au"
+name = "massive_sulphide"
+label = "Gold works on massive sulphide"
+row = "part dore from crushed porphyry copper ore, rich, 50 m"
+fold = { "mix:AgMetal1.116383e0,AuMetal4.465532e0" = "melt native gold", "cpd:HNO3" = "the Ostwald process", "cpd:NH3" = "the Haber-Bosch process", "el:H" = "water gas", "heat:200" = "burn anthracite (dry and ash-free) with cold blast in fireclay at 200 C", "min:native gold" = "gravity separation of crushed volcanogenic massive sulfide ore, rich, 50 m" }
+why = """Gold from the free gold of the volcanogenic massive sulphide, two grams a tonne in matter's assemblage
+(data/deposits.toml): the deposit's page (read 21 December 2026) names gold among the ores it is a source of. The
+gold is melted to a bullion of gold and silver and parted with nitric acid by matter's row for the same bullion
+(written under porphyry copper's name; the bullion is the same good). The acid is the Ostwald process's, of ammonia
+from water gas, and the parting's low heat from coal (picked by hand: matter's cheapest acid of 1960 is of Chile's
+nitrate and its heat of natural gas, grounds the works does not need)."""
+
+[[way]]
+good = "el:Au"
+name = "placer"
+label = "Gold washing"
+row = "part dore from crushed porphyry copper ore, rich, 50 m"
+fold = { "mix:AgMetal1.116383e0,AuMetal4.465532e0" = "melt native gold", "cpd:HNO3" = "the Ostwald process", "cpd:NH3" = "the Haber-Bosch process", "el:H" = "water gas", "heat:200" = "burn anthracite (dry and ash-free) with cold blast in fireclay at 200 C", "min:native gold" = "gravity separation of crushed gold placer ore, rich" }
+why = """Gold washed from placers: the oldest gold of all, a ground of its own in matter's crust. Picked by hand that
+it is a way of the game's; matter's rows for the washing, the melt and the parting (as the way above)."""
+
+[[way]]
+good = "el:Pt"
+name = "placer"
+label = "Platinum washing"
+row = "part mixed platinum metals from bullion from native platinum at 600 C"
+fold = { "min:native platinum" = "gravity separation of crushed gold placer ore, rich", "cpd:HNO3" = "the Ostwald process", "cpd:NH3" = "the Haber-Bosch process", "el:H" = "water gas", "heat:200" = "burn anthracite (dry and ash-free) with cold blast in fireclay at 200 C" }
+why = """Platinum washed from the gold placers, where matter's assemblage holds a tenth as much platinum as gold.
+Wikipedia, "Platinum" (read 21 December 2026): it "occurs naturally in the alluvial sands of various rivers", the
+Choco's and the Urals', the source of the metal until nickel's by-product. No planet's crust lays the platinum reef.
+Its acid and heat as the gold ways' (picked by hand)."""
+
+[[way]]
+good = "el:Sn"
+name = "placer"
+label = "Tin streaming"
+row = "smelt cassiterite with carbon at 800 C"
+fold = { "min:cassiterite" = "gravity separation of crushed tin placer ore, rich" }
+why = """Tin streamed from placers as well as dug from lodes. Wikipedia, "Cassiterite" (read 21 December 2026): "Most
+sources of cassiterite today are found in alluvial or placer deposits", and Cornwall shows "a hydraulic mining method
+known as streaming"."""
+
+[[way]]
+good = "el:Al"
+name = "sodium"
+label = "Aluminium works by sodium"
+row = "reduce AlCl3 with sodium at 600 C"
+fold = { "cp:Chloride:Al" = "chlorinate Al2O3", "el:Na" = "electrolyse molten NaCl", "heat:400" = "burn anthracite (dry and ash-free) with cold blast in fireclay at 400 C" }
+why = """Aluminium by Deville's way, before the cell: Wikipedia, "Deville process" (read 21 December 2026), "developed by
+Henri Etienne Sainte-Claire Deville in 1854", reacting "sodium metal with aluminium chloride". It wants no cryolite,
+so a region with bauxite and salt makes aluminium dearly without it. Deville's sodium was chemical; matter's row for
+sodium by the molten salt's cell stands in for it (picked by hand), and matter's row keeps the metal under argon, as a
+modern works does; both date the way later than 1854. Its calcining heat from coal, as the zinc way's (picked by
+hand)."""
+
+[[way]]
+good = "el:Al"
+name = "made_cryolite"
+label = "Aluminium works on made cryolite"
+row = "electrolyse Al2O3 in molten fluoride"
+fold = { "cpd:Na3AlF6" = "cryolite" }
+why = """The Hall-Heroult cell with cryolite made from fluorspar, not dug. Wikipedia, "Hall-Heroult process" (read 21
+December 2026): the alumina "is dissolved in molten synthetic cryolite"; "Cryolite" (the same day): synthetic sodium
+aluminium fluoride "is produced from the common mineral fluorite" (no date given). Matter's named reaction "cryolite"
+makes it of hydrogen fluoride, alumina's hydroxide and soda."""
+
+[[way]]
+good = "el:S"
+name = "claus"
+label = "Sulphur works on natural gas"
+row = "the Claus process"
+year = 1883
+why = """Sulphur from the hydrogen sulphide of natural gas. Wikipedia, "Claus process" (read 21 December 2026): "First
+patented in 1883 by the chemist Carl Friedrich Claus", recovering sulphur from gas "containing hydrogen sulfide",
+which "may begin as raw natural gas". Matter's row is allowed in 1750; the patent's year is the way's."""

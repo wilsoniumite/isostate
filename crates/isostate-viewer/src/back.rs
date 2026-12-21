@@ -162,7 +162,7 @@ fn cut_years(r: &mut Replay, kept: usize) {
     // what the ground holds and each town made
     let h = &mut r.holds;
     let made = h.made_towns * r.header.goods.len();
-    for v in [&mut h.made, &mut h.price, &mut h.sent, &mut h.received] {
+    for v in [&mut h.made, &mut h.price, &mut h.sent, &mut h.received, &mut h.used] {
         if v.len() > kept * made {
             v[kept * made..].fill(0.0);
         }

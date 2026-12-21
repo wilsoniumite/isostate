@@ -145,6 +145,23 @@ pub struct Law {
     /// for each of the law's answers (`rulebook::FIGURES`, in order) its value and,
     /// for one not in force, its sheet (none before a year has closed)
     pub answers: Vec<(f64, Option<Sheet>)>,
+    /// the figures shown beside the law, each with the series that holds its past:
+    /// coverage beside the rent dividend, the two rates beside the tax base, the
+    /// relief paid beside poor relief
+    pub figures: Vec<Figure>,
+}
+
+/// A figure beside a law: a share, now, and the series of its past.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Figure {
+    /// the term: "Coverage", "Rate on rent"
+    pub label: &'static str,
+    /// its value, a share: the last closed year's, or the rate in force
+    pub value: f64,
+    /// the year it is of
+    pub year: i64,
+    /// the series of its past (`observer::Series`)
+    pub series: &'static str,
 }
 
 /// Every law, in the order of `rulebook::LAWS`. Empty while the state's purse is off.
@@ -168,6 +185,17 @@ struct Books {
     /// the university: what a student cost the treasury, and the students
     per_student: f64,
     students: f64,
+    /// the part of the rent paid by head (`Params::rent_part`)
+    part: f64,
+    /// the purse's last year: the rent the rate on rent is taken of, the rate on
+    /// rent's take and the rate on pay's, what the state taxes in force (rent or
+    /// not), and the relief paid and the relief the parish would have paid
+    purse_rent: f64,
+    took_rent: f64,
+    took_pay: f64,
+    on_rent: bool,
+    relief: f64,
+    relief_want: f64,
 }
 
 impl Books {
@@ -199,7 +227,51 @@ impl Books {
             Some(u) if u.students > 0.0 => ((u.staff_pay + u.rooms_paid) / u.students, u.students),
             _ => (P.state.university_hands * 12.0 * wage_mean, 0.0),
         };
-        Some(Books { year: iy.year, towns, rent, people: [all - owners, owners], per_student, students })
+        let py = st.purse.years.iter().rev().find(|y| y.year == iy.year);
+        let (purse_rent, took_rent, took_pay, relief, relief_want) = py.map_or((0.0, 0.0, 0.0, 0.0, 0.0), |y| (y.rent, y.rent_tax, y.tax, y.relief, y.relief_want));
+        Some(Books {
+            year: iy.year,
+            towns,
+            rent,
+            people: [all - owners, owners],
+            per_student,
+            students,
+            part: P.rent_part(),
+            purse_rent,
+            took_rent,
+            took_pay,
+            on_rent: st.purse.tax >= 1.0,
+            relief,
+            relief_want,
+        })
+    }
+
+    /// How the treasury's take moves by `more` a year under the tax in force: all
+    /// on pay, or under rent on the rent as far as it bears and the rest on pay.
+    /// Gives the moves on rent and on pay; they add up to `more`.
+    fn levy(&self, more: f64) -> (f64, f64) {
+        if !self.on_rent {
+            return (0.0, more);
+        }
+        let total = self.took_rent + self.took_pay + more;
+        let on_rent = total.clamp(0.0, self.purse_rent.max(0.0));
+        (on_rent - self.took_rent, total - on_rent - self.took_pay)
+    }
+
+    /// A move of the rate on rent's take: the owners pay their part of the rent's,
+    /// the workers through the common fund the part paid by head.
+    fn rent_lines(&self, s: &mut Sheet, what: &'static str, to_treasury: bool, total: f64) {
+        if total == 0.0 {
+            return;
+        }
+        let by_head = self.part * total;
+        s.lines.push(Line { who: Who::Owners, what, total: -(total - by_head) });
+        if by_head != 0.0 {
+            s.lines.push(Line { who: Who::Workers, what, total: -by_head });
+        }
+        if to_treasury {
+            s.lines.push(Line { who: Who::Treasury, what, total });
+        }
     }
 
     fn sheet(&self) -> Sheet {
@@ -212,17 +284,56 @@ impl Books {
     }
 }
 
-/// A programme of the state's moved by `cost` a year: the rate on pay takes it
-/// from the workers, the treasury passes it on, and `to` is what it buys, paid to
-/// workers (teachers, pensioners, the university's staff).
-fn programme(s: &mut Sheet, cost: f64, to: &'static str) {
+/// A programme of the state's moved by `cost` a year: the tax in force takes it
+/// (`Books::levy`: the rate on pay from the workers, or under rent the rate on
+/// rent from the owners and the fund first), the treasury passes it on, and `to`
+/// is what it buys, paid to workers (teachers, pensioners, the university's staff).
+fn programme(s: &mut Sheet, b: &Books, cost: f64, to: &'static str) {
     if cost == 0.0 {
         return;
     }
-    s.lines.push(Line { who: Who::Workers, what: "Rate on pay", total: -cost });
-    s.lines.push(Line { who: Who::Treasury, what: "Rate on pay", total: cost });
+    let (on_rent, on_pay) = b.levy(cost);
+    if on_pay != 0.0 {
+        s.lines.push(Line { who: Who::Workers, what: "Rate on pay", total: -on_pay });
+        s.lines.push(Line { who: Who::Treasury, what: "Rate on pay", total: on_pay });
+    }
+    b.rent_lines(s, "Rate on rent", true, on_rent);
     s.lines.push(Line { who: Who::Treasury, what: to, total: -cost });
     s.lines.push(Line { who: Who::Workers, what: to, total: cost });
+}
+
+/// What the state taxes, read as the other answer: last year's take laid on rent
+/// as far as it bears and the rest on pay, or all of it on pay.
+fn tax_sheet(b: &Books, alt: f64) -> Sheet {
+    let mut s = b.sheet();
+    let take = b.took_rent + b.took_pay;
+    if !(take > 0.0) {
+        s.idle = Some("The treasury took nothing last year. A tax base sets nothing until the state spends.");
+        return s;
+    }
+    let on_rent = if alt >= 1.0 { take.min(b.purse_rent.max(0.0)) } else { 0.0 };
+    let (d_rent, d_pay) = (on_rent - b.took_rent, take - on_rent - b.took_pay);
+    if d_pay != 0.0 {
+        s.lines.push(Line { who: Who::Workers, what: "Rate on pay", total: -d_pay });
+        s.lines.push(Line { who: Who::Treasury, what: "Rate on pay", total: d_pay });
+    }
+    b.rent_lines(&mut s, "Rate on rent", true, d_rent);
+    s
+}
+
+/// Poor relief read as the other answer: under the parish, the relief it would
+/// have paid, raised by a rate on each town's rent; under none, the relief paid
+/// last year undone.
+fn relief_sheet(b: &Books, alt: f64) -> Sheet {
+    let mut s = b.sheet();
+    let moved = if alt >= 1.0 { b.relief_want - b.relief } else { -b.relief };
+    if moved == 0.0 {
+        s.idle = Some("No workers went short of food last year. The parish would have paid nothing.");
+        return s;
+    }
+    b.rent_lines(&mut s, "Poor rate", false, moved);
+    s.lines.push(Line { who: Who::Workers, what: "Poor relief", total: moved });
+    s
 }
 
 /// The share of age `a` at school under `years` of it from five.
@@ -251,7 +362,7 @@ fn school_sheet(b: &Books, P: &Params, now: f64, alt: f64) -> Sheet {
     let mut s = b.sheet();
     let hands = P.state.school_hands;
     let cost = b.year_of(|r| (purse::pupils(r, alt) - purse::pupils(r, now)) * hands);
-    programme(&mut s, cost, "Teachers' pay");
+    programme(&mut s, b, cost, "Teachers' pay");
     // children and the young at school earn nothing: ten to nineteen, at their ages' rates
     s.given_up = b.year_of(|r| (10..20).map(|a| (at_school(alt, a) - at_school(now, a)) * r[a / 5] / 5.0 * P.who_works.rate(a / 5)).sum());
     s.given_up_what = "Children's wages";
@@ -277,7 +388,7 @@ fn pension_sheet(b: &Books, P: &Params, now: (f64, f64), alt: (f64, f64)) -> She
     if !(now.1 > 0.0) && !(alt.1 > 0.0) {
         s.idle = Some("No pension is paid. An age sets nothing until a pension is.");
     }
-    programme(&mut s, c1 - c0, "Pensions");
+    programme(&mut s, b, c1 - c0, "Pensions");
     s.given_up = w1 - w0;
     s.given_up_what = "Wages of the old";
     s
@@ -294,7 +405,7 @@ fn university_sheet(b: &Books, st: &State, P: &Params, now: f64, alt: f64) -> Sh
     let cohort: f64 = b.towns.iter().map(|(_, _, r)| r[3] / 5.0).sum();
     let at = |share: f64| if now > 0.0 && b.students > 0.0 { b.students * share / now } else { share * cohort * years };
     let more = at(alt) - at(now);
-    programme(&mut s, more * b.per_student, "University");
+    programme(&mut s, b, more * b.per_student, "University");
     let wage = b.year_of(|r| r[3] / 5.0) / cohort.max(1e-9);
     s.given_up = more * wage * P.who_works.rate(3);
     s.given_up_what = "Students' wages";
@@ -391,6 +502,8 @@ fn law(sim: &Sim, orders: &[Given], books: Option<&Books>, name: &str) -> Law {
         "state.school_years" => (sp.school_years, if p.school_law > 0.0 { format!("{} years", p.school_law) } else { "None".to_string() }),
         "state.pension_age" => (sp.pension_age, if p.pension_share > 0.0 { format!("{}", p.pension_age) } else { "None".to_string() }),
         "state.pension_share" => (sp.pension_share, share_word(p.pension_share)),
+        "state.tax" => (sp.tax, if p.tax >= 1.0 { "Rent".to_string() } else { "Pay".to_string() }),
+        "state.relief" => (sp.relief, if p.relief >= 1.0 { "Parish".to_string() } else { "None".to_string() }),
         _ => (sp.university_share, share_word(p.uni.share)),
     };
     // the year each edit takes force: the rent's in the month it is given, the state's on
@@ -431,6 +544,8 @@ fn law(sim: &Sim, orders: &[Given], books: Option<&Books>, name: &str) -> Law {
         .map(|&(_, v)| {
             let sheet = books.filter(|_| v != value).map(|b| match name {
                 "rent_by_head" => rent_sheet(b, P.rent_part(), v),
+                "state.tax" => tax_sheet(b, v),
+                "state.relief" => relief_sheet(b, v),
                 "state.school_years" => school_sheet(b, P, p.school_law, as_law(v, book_years)),
                 "state.pension_age" => pension_sheet(b, P, (p.pension_age, p.pension_share), (as_law(v, book_pension.0), p.pension_share)),
                 "state.pension_share" => {
@@ -444,7 +559,25 @@ fn law(sim: &Sim, orders: &[Given], books: Option<&Books>, name: &str) -> Law {
             (v, sheet)
         })
         .collect();
-    Law { name: name.to_string(), now, value, since, by, pending, answers }
+    Law { name: name.to_string(), now, value, since, by, pending, answers, figures: figures(sim, name) }
+}
+
+/// The figures beside a law (`Figure`).
+fn figures(sim: &Sim, name: &str) -> Vec<Figure> {
+    let p = &sim.st.purse;
+    let last = p.years.last();
+    let year = last.map_or(sim.year, |y| y.year);
+    let fig = |label, value, series| Figure { label, value, year, series };
+    match name {
+        "rent_by_head" => last.map(|y| fig("Coverage", y.coverage, "state_coverage")).into_iter().collect(),
+        // the rates in force this year
+        "state.tax" => vec![
+            Figure { label: "Rate on rent", value: p.rent_rate, year: sim.year, series: "state_rent_rate" },
+            Figure { label: "Rate on pay", value: p.rate, year: sim.year, series: "state_rate" },
+        ],
+        "state.relief" => last.map(|y| fig("Relief", if y.income > 0.0 { y.relief / y.income } else { 0.0 }, "state_relief_share")).into_iter().collect(),
+        _ => Vec::new(),
+    }
 }
 
 #[cfg(test)]
@@ -454,14 +587,48 @@ mod tests {
     fn books() -> Books {
         let mut row = [0.0; GROUPS];
         row.iter_mut().enumerate().for_each(|(g, v)| *v = 100.0 - 5.0 * g as f64);
-        Books { year: 1900, towns: vec![(1000.0, 2.0, row), (500.0, 3.0, row)], rent: 4800.0, people: [1485.0, 15.0], per_student: 30.0, students: 0.0 }
+        Books {
+            year: 1900,
+            towns: vec![(1000.0, 2.0, row), (500.0, 3.0, row)],
+            rent: 4800.0,
+            people: [1485.0, 15.0],
+            per_student: 30.0,
+            students: 0.0,
+            part: 0.0,
+            purse_rent: 4800.0,
+            took_rent: 0.0,
+            took_pay: 600.0,
+            on_rent: false,
+            relief: 0.0,
+            relief_want: 250.0,
+        }
+    }
+
+    /// The same books under the rate on rent, a quarter of the rent paid by head.
+    fn books_on_rent() -> Books {
+        Books { on_rent: true, part: 0.25, took_rent: 600.0, took_pay: 0.0, ..books() }
     }
 
     #[test]
     fn the_flows_of_every_sheet_add_up_to_nothing() {
         let b = books();
         let P = crate::params::default_params();
-        for s in [rent_sheet(&b, 0.0, 0.5), rent_sheet(&b, 1.0, 0.25), school_sheet(&b, &P, 0.0, 9.0), school_sheet(&b, &P, 11.0, 6.0), pension_sheet(&b, &P, (0.0, 0.0), (65.0, 0.25)), pension_sheet(&b, &P, (70.0, 0.2), (60.0, 0.2))] {
+        let r = books_on_rent();
+        for s in [
+            rent_sheet(&b, 0.0, 0.5),
+            rent_sheet(&b, 1.0, 0.25),
+            school_sheet(&b, &P, 0.0, 9.0),
+            school_sheet(&b, &P, 11.0, 6.0),
+            pension_sheet(&b, &P, (0.0, 0.0), (65.0, 0.25)),
+            pension_sheet(&b, &P, (70.0, 0.2), (60.0, 0.2)),
+            tax_sheet(&b, 1.0),
+            tax_sheet(&r, 0.0),
+            relief_sheet(&b, 1.0),
+            relief_sheet(&r, 1.0),
+            school_sheet(&r, &P, 0.0, 9.0),
+            school_sheet(&r, &P, 11.0, 0.0),
+            pension_sheet(&r, &P, (0.0, 0.0), (65.0, 0.25)),
+        ] {
             assert!(s.sum().abs() < 1e-9 * s.lines.iter().map(|l| l.total.abs()).sum::<f64>().max(1.0), "{s:?}");
         }
     }
@@ -491,5 +658,34 @@ mod tests {
         // the owners pay nothing toward it: the rate is on pay
         assert_eq!(s.net(Who::Owners), 0.0);
         assert_eq!(s.stand(Who::Workers), -1);
+    }
+
+    #[test]
+    fn under_the_rate_on_rent_the_owners_pay_for_school_until_the_rent_runs_out() {
+        let P = crate::params::default_params();
+        let r = books_on_rent();
+        let s = school_sheet(&r, &P, 6.0, 9.0);
+        let cost: f64 = s.lines.iter().filter(|l| l.who == Who::Treasury && l.what == "Teachers' pay").map(|l| -l.total).sum();
+        assert!(cost > 0.0);
+        let on_rent: f64 = s.lines.iter().filter(|l| l.what == "Rate on rent" && l.who != Who::Treasury).map(|l| -l.total).sum();
+        let on_pay: f64 = s.lines.iter().filter(|l| l.what == "Rate on pay" && l.who == Who::Workers).map(|l| -l.total).sum();
+        // the rent had 4,200 of room left; what it cannot bear falls on pay
+        assert!((on_rent - cost.min(4200.0)).abs() < 1e-9 && (on_pay - (cost - 4200.0).max(0.0)).abs() < 1e-9, "{cost} {on_rent} {on_pay}");
+        assert_eq!(s.stand(Who::Owners), -1);
+        // the owners' part is three quarters of what the rent bore
+        let owners: f64 = s.lines.iter().filter(|l| l.who == Who::Owners).map(|l| l.total).sum();
+        assert!((owners + 0.75 * on_rent).abs() < 1e-9);
+    }
+
+    #[test]
+    fn the_tax_on_rent_moves_last_years_take_from_pay_to_the_owners() {
+        let b = books();
+        let s = tax_sheet(&b, 1.0);
+        assert_eq!(s.net(Who::Owners), -600.0);
+        assert_eq!(s.net(Who::Workers), 600.0);
+        assert_eq!(s.net(Who::Treasury), 0.0);
+        // and the parish: the relief it would have paid, raised of the owners' rent
+        let p = relief_sheet(&b, 1.0);
+        assert_eq!((p.net(Who::Owners), p.net(Who::Workers), p.net(Who::Treasury)), (-250.0, 250.0, 0.0));
     }
 }

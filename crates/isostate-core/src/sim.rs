@@ -694,6 +694,24 @@ pub struct Sim {
     pub check_money: bool,
 }
 
+/// The founders' sums of each works at work at the start, counted again at the
+/// warm-up's last year of prices and wages (`st.pbar`, `st.wbar`) on its own site
+/// and capacity. Only the card reads them: nothing in the history moves.
+fn reprice_old_reasons(st: &mut State, C: &Content, P: &Params) {
+    if st.pbar.rows != st.T_max || st.wbar.len() != st.T_max {
+        return;
+    }
+    let (pbar, wbar) = (st.pbar.clone(), st.wbar.clone());
+    for f in 0..st.f_alive.len() {
+        if !st.f_alive[f] || st.f_reason[f].kind != "old" || st.f_K[f] <= 0.0 {
+            continue;
+        }
+        let (i, m, cell, K) = (st.f_town[f], st.method(f), st.f_cell[f], st.f_K[f]);
+        let ev = firms::evaluate_sites(st, C, P, i, m, &[cell], K, &pbar, &wbar);
+        st.f_reason[f] = firms::reason_record(st, i, m, cell, &ev, 0, K, C.start_year - 1, "old");
+    }
+}
+
 /// World, warm-up and the 1750 baselines: everything before the first recorded month.
 /// Panics where `try_start` refuses.
 pub fn start(P: &Params, content: Content) -> Sim {
@@ -725,6 +743,10 @@ pub fn start_from(P: &Params, content: Content, mut st: State, mut rngs: Rngs) -
         yearly(&mut st, &C, P, &mut rngs, y0 - P.warmup_years + wy, &mut Vec::new(), true);
     }
     st.cumprod_1750 = st.cumprod.clone();
+    // the works at work in 1750 were placed on the start's table, where a good
+    // nobody had yet traded is priced at nothing; their sums shown on a works'
+    // card are counted again at the warm-up's last prices, as the market had them
+    reprice_old_reasons(&mut st, &C, P);
     // joint: the warm-up threw nothing away that any year counts
     crate::joint::after_warmup(&mut st);
     let rate: Vec<f64> = st.cumprod.iter().map(|v| v / P.warmup_years.max(1) as f64).collect();
@@ -787,6 +809,8 @@ pub fn start_from(P: &Params, content: Content, mut st: State, mut rngs: Rngs) -
     crate::by_month::start(&mut st, &C, P);
     st.money_start = econ::money_total(&st);
     st.issued = 0.0;
+    // state: the warm-up's rents are nobody's to tax
+    st.purse.rent_town.clear();
     // the turn timed (`turn_times`, off unless asked): from the first recorded month
     crate::turn_times::start_run();
     // engel: the lean's date (the warm-up's months ran with none, and lean nowhere)
@@ -813,6 +837,9 @@ pub fn run_month_ledger(sim: &mut Sim, month: usize) -> Result<crate::ledger::Le
         crate::purse::announce(st, P, *year, events);
     }
     let ledger = econ::month_ledger(st, C, P);
+    // state (docs/rules/state.md, "The rate on rent"; docs/rules/relief.md): the rate on
+    // rent and the parish's poor rate, each taken of the month's rents
+    crate::purse::rents(st, C, P);
     // the turn timed (`turn_times`, off unless asked): what follows the market, apart
     let mut laps = crate::turn_times::laps();
     // longrun (docs/rules/longrun.md): the month goes into the year's link of the

@@ -11,10 +11,10 @@
 # them again on the merged tree with
 #   ISOSTATE_GOLDEN_WRITE="what moved them and why" cargo test -p isostate-core --test golden_game -- --nocapture
 # which writes the reason as the one line below (git keeps the earlier ones).
-# Taken: the news reads what a wage buys on the linked wage, as the People
-# page draws it (DEVLOG, 20 December 2026, why planet 2's colony explodes),
-# merged with main's bigger region begun half settled
-1750-1775 economy  0xcd41e33cee269d8b
-1750-1775 books    0x47801b31e207e302
-1750-1775 news     0x3c7f07065ca0c493
-1750-1775 run.bin  0x98db447bf1343729
+# Taken: ores-and-metals: other ways of making lead, zinc, gold, tin,
+# platinum, aluminium and sulphur (three new ores and their mines, nine new
+# methods), merged with main at 4f37da83
+1750-1775 economy  0xd823576cf285a94c
+1750-1775 books    0xd798e59244838b08
+1750-1775 news     0x610d8b06af720715
+1750-1775 run.bin  0x13d18a817b5644c6
