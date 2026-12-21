@@ -34,6 +34,8 @@ What changed for a player in each marked version, the newest first. The game sho
 
 **Transport costs workers, not coins.** A cartload takes workers for a month, paid the town's wage, as it did by the turnpikes. Full countries no longer starve after 1900, when moving grain came to cost more than the grain. A region whose money stops growing now lives on. The carters have stopped asking to be paid in 1750's shillings.
 
+**The game ends with its own history.** Chronicle, in the News panel's head, tells the whole game on one page. It sets the first year beside today, then lists the news a history keeps, your edits among them. It opens by itself when the last year is played, and Keep a picture saves it whole. Three hundred years now fit on one page, to the historians' quiet fury.
+
 ## 0.8.0
 
 **Saves from 0.7 stay in 0.7.** Each save now holds more of its land: floods, tides, rock and the planet's history. A game saved by 0.7.0 no longer opens here; finish it in 0.7.0. A planet made by 0.7.0 is made again once, the first time you choose it. The rock had a lot to say.

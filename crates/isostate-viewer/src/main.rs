@@ -35,6 +35,8 @@ mod carried;
 mod census;
 mod carts;
 mod chart;
+// the Chronicle: the game told on a page of its own, and at its end (chronicle_page.rs)
+mod chronicle_page;
 mod clock;
 mod conditions;
 mod course;
@@ -2046,6 +2048,7 @@ fn game_plugins(app: &mut App, scripted: bool, measure_plan: Option<String>, bar
         .add_plugins(boats::plugin)
         .add_plugins(carts::plugin)
         .add_plugins(note::plugin)
+        .add_plugins(chronicle_page::plugin)
         .add_plugins(start_page::game_plugin)
         .add_plugins(window_memory::game_plugin)
         .add_systems(Startup, (setup_world, setup_ui, icons::setup).chain());
@@ -2110,6 +2113,7 @@ fn game_resources(app: &mut App) {
     fresh::<carts::Roads>(app);
     fresh::<boats::BoatsOut>(app);
     fresh::<note::NoteLine>(app);
+    fresh::<chronicle_page::Chronicle>(app);
     fresh::<follow::Following>(app);
     fresh::<terrain::WaterClock>(app);
     fresh::<season_hold::SeasonHold>(app);
