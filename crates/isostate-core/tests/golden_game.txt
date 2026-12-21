@@ -11,9 +11,9 @@
 # them again on the merged tree with
 #   ISOSTATE_GOLDEN_WRITE="what moved them and why" cargo test -p isostate-core --test golden_game -- --nocapture
 # which writes the reason as the one line below (git keeps the earlier ones).
-# Taken: the old works' sums counted at the warm-up's prices (run.bin) and a
-# headline for every discovery (news), ui-truth, merged with main's laws
-1750-1775 economy  0xbd4f6851a8accbd7
-1750-1775 books    0x00d7785cd3b840be
-1750-1775 news     0x3b4e6cbc65fe7664
-1750-1775 run.bin  0xcba6524ee1c9a669
+# Taken: the half start's old country as full as England, 45.4 people a km2 of
+# its land (dense-1750, 21 December 2026)
+1750-1775 economy  0x75bfcba87c5d41ed
+1750-1775 books    0x49d73ef2119f7792
+1750-1775 news     0x304b12f7c543644a
+1750-1775 run.bin  0x33f265d9fd0e33fe
