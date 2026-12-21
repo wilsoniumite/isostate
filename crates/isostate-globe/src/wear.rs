@@ -38,6 +38,10 @@
 //! before it, and the flood and the passes along the drainage run in one
 //! order, so the same planet comes out in any number of threads.
 
+/// The land shown as it is worn: read from the wear, and no part of the planet's key
+/// (the core's `globeland/maker.rs`, `WATCHING`).
+pub mod shown;
+
 use std::cmp::Reverse;
 use std::collections::{BTreeMap, BinaryHeap, VecDeque};
 use std::time::Instant;
@@ -2590,6 +2594,8 @@ pub fn wear(p: &Planet) -> Worn {
                 }
             }
         };
+        // the land shown as it is worn, to whoever watches (`shown`)
+        let mut to_film: Vec<u32> = Vec::new();
         for (si, &g) in sched.iter().enumerate() {
             if g != glacial {
                 if g {
@@ -2672,6 +2678,7 @@ pub fn wear(p: &Planet) -> Worn {
                     erode(&mut cur, &rr, &erod, ws, dt, None);
                     rebound(&mut cur, &z_step);
                 }
+                shown::step(p, &cur, &rr, &mut to_film, (li + 1, plan.len()), (si + 1, sched.len()), glacial);
                 r = Some(rr);
                 continue;
             }
@@ -2746,6 +2753,7 @@ pub fn wear(p: &Planet) -> Worn {
             if steps > 0 && dt > 0.0 {
                 rebound(&mut cur, &z_step);
             }
+            shown::step(p, &cur, &rr, &mut to_film, (li + 1, plan.len()), (si + 1, sched.len()), glacial);
             r = Some(rr);
         }
         times.push((format!("wear at n {n}"), tl.elapsed().as_secs_f64()));

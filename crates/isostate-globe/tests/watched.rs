@@ -3,13 +3,16 @@
 //! made") is the same planet to the bit, and is sent a picture after every step
 //! of every era, the eras' ends its own film's; and the crust moved a share of
 //! the way from one picture to the next (`Turn::part`, by the rule a step moves
-//! it by) comes to stand where the next picture has it. In a file of its own:
+//! it by) comes to stand where the next picture has it. And so for its wear
+//! (`wear::shown::watch`): watched, the land is worn the same to the bit, and
+//! is sent after every step of every grid. In a file of its own:
 //! the watcher is the program's one, and no other test's planet may reach it.
 
 use std::sync::{Arc, Mutex};
 
 use isostate_globe::plates::Frame;
-use isostate_globe::{Settings, Turn, make, progress};
+use isostate_globe::wear::shown;
+use isostate_globe::{Settings, Turn, make, progress, wear};
 
 /// How many cells of `a` hold the plate `b` has there, as a share.
 fn alike(a: &[u16], b: &[u16]) -> f64 {
@@ -85,4 +88,35 @@ fn a_planet_watched_is_the_same_and_is_sent_a_picture_after_every_step() {
         let (s0, s1, none) = moved(&watched.turns[e], grid, &watched.frames[e], &watched.frames[e + 1]);
         assert!(none && s1 > 0.97 && s1 > s0 + 0.1, "era {e}: moved {s1:.3}, still {s0:.3}");
     }
+}
+
+/// The wear watched is the wear unwatched, to the bit, on the grids with ice and the one without;
+/// and it is seen after each of its steps in order, on the film's grid, with the rivers asked for.
+#[test]
+fn a_wear_watched_is_the_same_and_is_seen_after_every_step() {
+    let mut s = Settings { n: 48, eras: 3, steps: 4, ..Settings::default() };
+    (s.wear.n_mid, s.wear.n_fine) = (64, 96);
+    let p = make(3, &s);
+    let plain = wear(&p);
+    let got = Arc::new(Mutex::new(Vec::new()));
+    let g = got.clone();
+    shown::watch(12.0, move |shot| g.lock().unwrap().push(shot));
+    let watched = wear(&p);
+    shown::unwatch();
+    assert_eq!(plain.fingerprint(), watched.fingerprint());
+    assert!(plain.height_m.iter().zip(&watched.height_m).all(|(a, b)| a.to_bits() == b.to_bits()));
+    assert!(plain.ice_m == watched.ice_m && plain.rock == watched.rock);
+    let shots = got.lock().unwrap();
+    let steps = [s.wear.steps_coarse, s.wear.steps_mid, s.wear.steps_fine];
+    let want: Vec<(usize, usize)> = steps.iter().enumerate().flat_map(|(g, &n)| (1..=n).map(move |k| (g + 1, k))).collect();
+    assert_eq!(shots.iter().map(|x| (x.grid, x.step)).collect::<Vec<_>>(), want);
+    for x in shots.iter() {
+        assert_eq!((x.grids, x.steps, x.height_m.len()), (3, steps[x.grid - 1], p.frame_grid.cells()));
+        assert!(x.rivers.iter().all(|r| r.q >= 12.0));
+    }
+    assert!(shots.iter().any(|x| x.ice_age) && !shots.last().unwrap().rivers.is_empty());
+    // what is seen last is the land as it came out: its cells' means are of the worn heights
+    let mean = |v: &[i16]| v.iter().map(|&h| h as f64).sum::<f64>() / v.len() as f64;
+    let worn = watched.height_m.iter().map(|&h| h as f64).sum::<f64>() / watched.height_m.len() as f64;
+    assert!((mean(&shots.last().unwrap().height_m) - worn).abs() < 60.0, "{} against {worn}", mean(&shots.last().unwrap().height_m));
 }

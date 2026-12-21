@@ -18,8 +18,13 @@
 //! The planet is made on a thread, as the game makes it (`isostate_globe::make`
 //! and `wear`, the same settings, so the same planet to the bit): about a
 //! minute, the plates' film shown as they move, a picture after every step of
-//! every era (`isostate_globe::progress::watch`), and shown again while the
-//! rivers wear the land. What the view draws is then kept beside the game's
+//! every era (`isostate_globe::progress::watch`), and then the land as the
+//! rivers wear it, after every step of the wear, its rivers with it
+//! (`isostate_globe::wear::shown::watch`; Stella, 21 December 2026: "it's
+//! unclear when the rivers wear is running in the background, either we need
+//! some way to visualize which would be my favourite, or just put up a fat
+//! loading bar in the middle"). A card says what is being made and how far it
+//! has gone until the planet is done (`View::making`). What the view draws is then kept beside the game's
 //! planets (`globe::keep`), so a planet seen before opens at once.
 
 // Bevy 0.20 marks `Interaction` as on its way out, for picking's `Hovered` and
@@ -57,6 +62,7 @@ use isostate_core::globeland::{self, GlobeParams};
 use isostate_globe::area::Area as Frame;
 use isostate_globe::grid::from_lat_lon;
 use isostate_globe::progress::Shot;
+use isostate_globe::wear::shown;
 use isostate_globe::{Grid, Planet, Worn};
 use rayon::prelude::*;
 
@@ -163,8 +169,10 @@ pub fn planets_made() -> usize {
 enum Made {
     /// The plates after a step of an era, as they are being made.
     Shot(Box<Shot>),
-    /// The plates are done: their film, while the rivers wear the land.
+    /// The plates are done: their film.
     Film(Film),
+    /// The land after a step of the rivers' wear.
+    Wear(Box<shown::Shot>),
     /// Everything the view draws; the planet itself where it was made here
     /// or is in hand.
     Globe(Box<Globe>, Option<Whole>),
@@ -276,7 +284,13 @@ fn start_making(ask: &Ask) -> Making {
         isostate_globe::progress::unwatch();
         let _ = tx.send(Made::Film(Film::of(&p)));
         isostate_globe::progress::say("the rivers' wear");
+        // the land watched as it is worn: a picture after every step, the planet the same to the bit
+        let shots = tx.clone();
+        isostate_globe::wear::shown::watch(RIVER_SHOWN_Q, move |shot| {
+            let _ = shots.send(Made::Wear(Box::new(shot)));
+        });
         let w = isostate_globe::wear(&p);
+        isostate_globe::wear::shown::unwatch();
         let whole: Whole = Arc::new((p, w));
         globeland::give_to_hand(ask.seed, &ask.globe, whole.clone());
         let g = globe_of(&whole.0, &whole.1, &file);
@@ -315,6 +329,108 @@ pub fn make_carried(seed: u64, g: &GlobeParams) -> Result<(Vec<u8>, Globe), Stri
     let a = globeland::chosen(&p, &w, g.at()).ok_or_else(|| format!("planet {seed} has no area of 240 by 168 km that is half land"))?;
     let area = globeland::Area::from_flat(&p, &w, &isostate_globe::flat::hand_over(&p, &w, &a, &isostate_globe::flat::Frame::CORE_GLOBE));
     Ok((globeland::to_bytes(&area), globe_of(&p, &w, &Err(String::new()))))
+}
+
+/// The land as the rivers wear it, after the step last sent (`Made::Wear`).
+#[derive(Clone, Debug)]
+pub struct Wearing {
+    /// Which picture of the wear this is, from 1.
+    pub count: usize,
+    /// The grid of the wear and the step on it, from 1, and of how many.
+    pub grid: (usize, usize),
+    pub step: (usize, usize),
+    pub ice_age: bool,
+    /// The worn heights on the film's grid, and the plates' today.
+    pub frame: Arc<globe::Frame>,
+    pub rivers: Arc<Vec<shown::River>>,
+}
+
+/// Where each of the wear's three grids begins, as a share of the wear's time,
+/// and where the third ends: the rest is the climate and the water on the worn
+/// land. Measured on planet 7 (the wear example, 21 December 2026).
+const GRIDS: [f32; 4] = [0.0, 0.047, 0.317, 0.84];
+
+/// The plates' share of the planet's making, measured with `GRIDS`: 159 of
+/// the 430 processor seconds.
+const PLATES: f32 = 0.37;
+
+impl Wearing {
+    /// How much of the wear's time has gone, 0 to 1.
+    pub fn share(&self) -> f32 {
+        let (g, of) = self.grid;
+        let done = self.step.0 as f32 / self.step.1.max(1) as f32;
+        if of == 3 {
+            let k = g.clamp(1, 3) - 1;
+            GRIDS[k] + (GRIDS[k + 1] - GRIDS[k]) * done
+        } else {
+            GRIDS[3] * (g.saturating_sub(1) as f32 + done) / of.max(1) as f32
+        }
+    }
+
+    /// Whether the last step is done, and the climate and the water are being worked out on the worn land.
+    pub fn over(&self) -> bool {
+        self.grid.0 >= self.grid.1 && self.step.0 >= self.step.1
+    }
+}
+
+/// How far a planet's making has gone, 0 to 1, by what it says
+/// (`isostate_globe::progress::now`) and the wear's step last seen, where the
+/// wear is watched: each era or grid is said as it begins, so unwatched its
+/// share is filled once the next is said.
+pub fn making_share(said: &str, wear: Option<&Wearing>) -> f32 {
+    let of = |s: &str| -> Option<(f32, f32)> {
+        let tail = s.rsplit(", ").next()?;
+        let mut w = tail.split_whitespace();
+        let (_, i, _, n) = (w.next()?, w.next()?.parse::<f32>().ok()?, w.next()?, w.next()?.parse::<f32>().ok()?);
+        Some((i, n.max(1.0)))
+    };
+    if said.starts_with("the plates") {
+        0.02 + (PLATES - 0.02) * of(said).map_or(0.0, |(i, n)| (i - 1.0).max(0.0) / n)
+    } else if said.starts_with("the rivers' wear") {
+        let begun = of(said).map_or(0.0, |(i, n)| if n == 3.0 { GRIDS[(i as usize).clamp(1, 3) - 1] } else { (i - 1.0).max(0.0) / n });
+        PLATES + (0.97 - PLATES) * begun.max(wear.map_or(0.0, |w| w.share()))
+    } else if said.is_empty() {
+        0.0
+    } else {
+        0.97
+    }
+}
+
+/// What a planet's making is doing, in the words of its card, from what it says and the wear last seen.
+pub fn making_words(said: &str, wear: Option<&Wearing>) -> String {
+    match wear {
+        _ if said.is_empty() => "Starting".into(),
+        Some(w) if said.starts_with("the rivers' wear") && w.over() => "Climate and water on the worn land".into(),
+        Some(w) if said.starts_with("the rivers' wear") => {
+            format!("Rivers wearing the land · grid {} of {}, step {} of {}{}", w.grid.0, w.grid.1, w.step.0, w.step.1, if w.ice_age { " · ice age, sea lower" } else { "" })
+        }
+        _ if said.starts_with("the rivers' wear") => said.replacen("the rivers' wear", "Rivers wearing the land", 1).replacen(", ", " · ", 1),
+        _ if said.starts_with("the plates") => said.replacen("the plates", "Plates moving", 1).replacen(", ", " · ", 1),
+        _ => {
+            let mut c = said.chars();
+            c.next().map_or(String::new(), |f| f.to_uppercase().collect::<String>() + c.as_str())
+        }
+    }
+}
+
+/// What the making's card says: its words, how far the making has gone (0 to 1), and for how
+/// long, s; with no clock where the planet is made behind a globe that is there already, for the
+/// region picked on it (`ahead`).
+#[derive(Clone, Debug, PartialEq)]
+pub struct MakingSays {
+    pub words: String,
+    pub share: f32,
+    pub secs: Option<u32>,
+}
+
+impl MakingSays {
+    fn heading(&self) -> String {
+        let percent = (100.0 * self.share).round() as u32;
+        match self.secs {
+            Some(s) => format!("Creating planet · {percent}% · {s} s"),
+            None => format!("Preparing region · {percent}%"),
+        }
+    }
 }
 
 /// What has to be laid again.
@@ -392,6 +508,10 @@ pub fn grounds_line(lacks: &[&str], little: &[&str]) -> String {
 pub struct View {
     pub globe: Option<Arc<Globe>>,
     pub film: Option<Arc<Film>>,
+    /// The land as the rivers wear it, while the planet is being made here.
+    pub wear: Option<Wearing>,
+    /// What the making's card says, while the planet is being made here (`ui::making`).
+    pub making: Option<MakingSays>,
     whole: Option<Whole>,
     pub layer: Layer,
     pub factor: f32,
@@ -426,6 +546,8 @@ pub struct View {
     /// The flat map shows all it should: its layer, its rivers and the region picked
     /// (`flat::draw`, which paints it on a thread of its own).
     pub flat_drawn: bool,
+    /// The flat map shows the film, or the land being worn, and covers the globe (`flat::draw`).
+    film_flat: bool,
 }
 
 impl View {
@@ -439,6 +561,8 @@ impl View {
         View {
             globe: None,
             film: None,
+            wear: None,
+            making: None,
             whole: None,
             layer: Layer::Ground,
             factor: mesh::FACTOR_DEFAULT,
@@ -457,6 +581,7 @@ impl View {
             flat: false,
             camera_kept: false,
             flat_drawn: false,
+            film_flat: false,
         }
     }
 
@@ -470,11 +595,40 @@ impl View {
         self.globe.is_some() && self.time >= self.today() - 0.001
     }
 
+    /// The plates' today on the timeline: the film's last picture.
+    fn plates_today(&self) -> f32 {
+        self.film.as_ref().map_or(0.0, |f| f.total.saturating_sub(1) as f32)
+    }
+
+    /// How far along the timeline there is anything to show: today once the
+    /// planet is made; the plates' newest picture while they move; and between
+    /// the two, as far into the timeline's last era as the wear has gone.
+    pub fn reach(&self) -> f32 {
+        let Some(f) = &self.film else { return 0.0 };
+        if self.globe.is_some() {
+            self.today()
+        } else if !f.done() {
+            f.frames.len().saturating_sub(1) as f32
+        } else {
+            self.plates_today() + f.per_era as f32 * self.wear.as_ref().map_or(0.0, |w| w.share())
+        }
+    }
+
+    /// The land as the rivers wear it, where that is what is shown: the
+    /// timeline past the plates' today while the planet is not done.
+    pub fn wear_shown(&self) -> Option<&Wearing> {
+        let past = self.film.as_ref().is_some_and(|f| f.done()) && self.time > self.plates_today() + 1e-4;
+        self.wear.as_ref().filter(|_| self.globe.is_none() && past)
+    }
+
     /// The words for a place on the timeline.
     pub fn when(&self) -> String {
         let Some(f) = &self.film else { return String::new() };
-        if self.time >= self.today() - 0.001 {
+        if self.at_today() {
             return "Today, worn by the rivers and the ice".into();
+        }
+        if self.wear_shown().is_some() {
+            return "Today's land, being worn by the rivers and the ice".into();
         }
         // the picture nearest: between two the crust is on its way from one to the next (`draw_film`)
         let last = f.total.saturating_sub(1);
@@ -506,6 +660,10 @@ struct FilmFace;
 #[derive(Component)]
 struct Rivers;
 
+/// The rivers of the land being worn (`View::wear_shown`).
+#[derive(Component)]
+struct WearRivers;
+
 #[derive(Component, Clone, Copy, PartialEq, Eq)]
 enum Outline {
     /// Where the game puts the region.
@@ -528,11 +686,12 @@ struct Handles {
     /// Each film point's way out from the middle, in Bevy's axes.
     film_dirs: Arc<Vec<Vec3>>,
     /// The film's frame being laid on a thread (`draw_film`), and the one last laid.
-    film_job: Option<Mutex<mpsc::Receiver<Vec<FaceLaid>>>>,
+    film_job: Option<Mutex<mpsc::Receiver<FilmLaid>>>,
     film_laid: Option<FilmKey>,
     ground: Handle<StandardMaterial>,
     lines: Handle<StandardMaterial>,
     rivers: Option<Handle<Mesh>>,
+    wear_rivers: Option<Handle<Mesh>>,
     outlines: Vec<(Outline, Handle<Mesh>)>,
 }
 
@@ -585,7 +744,7 @@ impl Plugin for PlanetPlugin {
             .init_resource::<OverUi>()
             .init_resource::<Busy>()
             .add_message::<PlanetDone>()
-            .add_systems(Update, (enter, receive, ui::over_ui, input, turn_slowly, ui::buttons, ui::timeline_click, advance, draw_today, draw_film, draw_lines, ease_camera, ui::texts, ui::legend, busy, leave).chain().run_if(resource_exists::<Ask>))
+            .add_systems(Update, (enter, receive, ui::over_ui, input, turn_slowly, ui::buttons, ui::timeline_click, advance, draw_today, draw_film, draw_lines, ease_camera, ui::texts, ui::making, ui::legend, busy, leave).chain().run_if(resource_exists::<Ask>))
             // (the flat map after the globe's own drawing; another planet asked for is laid last)
             .add_systems(Update, (flat::draw, flat::click, ui::settings, ui::grounds_and_keys, remake).chain().after(leave).run_if(resource_exists::<Ask>))
             .add_systems(Update, ahead.after(leave).run_if(resource_exists::<Ask>));
@@ -753,12 +912,25 @@ pub fn has_planet(view: &View) -> bool {
     view.globe.is_some() || view.said.starts_with("Could not create planet")
 }
 
-/// A watched view turns slowly by itself, a turn in a minute.
-fn turn_slowly(ask: Res<Ask>, time: Res<Time>, press: Res<Press>, mut orbit: ResMut<Orbit>) {
+/// A watched view turns slowly by itself, 6 degrees a second, and lingers
+/// where the region the game will play faces the viewer (`linger`): Stella, 21
+/// December 2026: "love the loading screen spinning the world! It didn't show
+/// the region I chose though".
+fn turn_slowly(ask: Res<Ask>, time: Res<Time>, press: Res<Press>, view: Option<Res<View>>, mut orbit: ResMut<Orbit>) {
     if ask.watch && press.down.is_none() {
-        orbit.to.1 += 6.0 * time.delta_secs();
+        let region = view.as_ref().and_then(|v| v.region.as_ref().and_then(|r| r.area.as_ref()).map(|a| a.lon.to_degrees() as f32).or_else(|| v.globe.as_ref().and_then(|g| g.home).map(|h| h.1 as f32)));
+        let pace = region.map_or(1.0, |lon| linger(orbit.lon - lon));
+        orbit.to.1 += 6.0 * pace * time.delta_secs();
         orbit.lon = orbit.to.1;
     }
+}
+
+/// The pace of a watched globe's turning with its region `off` degrees round
+/// from the viewer: a fifth where the region faces the viewer, whole at its
+/// back (picked by hand).
+fn linger(off: f32) -> f32 {
+    let s = (off.to_radians() / 2.0).sin();
+    0.2 + 0.8 * s * s
 }
 
 /// The region picked, its middle rounded to a thousandth of a degree, as the
@@ -773,8 +945,9 @@ pub fn leave_with(view: &mut View, picked: Option<(f64, f64)>, begin: bool) {
     view.leaving = Some(PlanetDone { picked, seed: 0, globe: GlobeParams::default(), start: view.start, begin });
 }
 
-/// What the planet's making has sent: the film first, then the globe.
-fn receive(mut commands: Commands, making: Option<ResMut<Making>>, view: Option<ResMut<View>>, mut handles: ResMut<Handles>, mut meshes: ResMut<Assets<Mesh>>, mut orbit: ResMut<Orbit>) {
+/// What the planet's making has sent: the film first, then the land as it is worn, then the globe.
+#[allow(clippy::too_many_arguments)]
+fn receive(mut commands: Commands, ask: Res<Ask>, making: Option<ResMut<Making>>, view: Option<ResMut<View>>, mut handles: ResMut<Handles>, mut meshes: ResMut<Assets<Mesh>>, mut orbit: ResMut<Orbit>) {
     let (Some(mut making), Some(mut view)) = (making, view) else { return };
     let got: Vec<Made> = making.rx.lock().map(|rx| rx.try_iter().collect()).unwrap_or_default();
     for m in got {
@@ -804,8 +977,16 @@ fn receive(mut commands: Commands, making: Option<ResMut<Making>>, view: Option<
                 view.playing = true;
                 view.redo.film = true;
             }
+            Made::Wear(shot) => {
+                let Some(plate) = view.film.as_ref().and_then(|f| f.frames.last()).map(|f| f.plate.clone()) else { continue };
+                let count = view.wear.as_ref().map_or(0, |w| w.count) + 1;
+                let shown::Shot { grid, grids, step, steps, ice_age, height_m, rivers } = *shot;
+                view.wear = Some(Wearing { count, grid: (grid, grids), step: (step, steps), ice_age, frame: Arc::new(globe::Frame { height_m, plate }), rivers: Arc::new(rivers) });
+                view.redo.film = true;
+            }
             Made::Globe(g, whole) => {
                 let g = Arc::new(*g);
+                view.wear = None;
                 if view.film.is_none() {
                     let f = Arc::new(g.film.clone());
                     spawn_film(&mut commands, &mut handles, &mut meshes, &f);
@@ -820,6 +1001,15 @@ fn receive(mut commands: Commands, making: Option<ResMut<Making>>, view: Option<
                 // (turned to the game's region, unless it is another planet laid where the last was looked at)
                 if let Some((la, lo)) = g.home.filter(|_| !view.camera_kept) {
                     *orbit = Orbit { to: (la as f32, lo as f32, orbit.to.2), ..*orbit };
+                }
+                // a watched globe shows the region its game will play, and turns to it at once
+                if ask.watch
+                    && let (Some(la), Some(lo)) = (ask.globe.lat, ask.globe.lon)
+                    && let Some(area) = area_at(&g, la, lo)
+                {
+                    let (rla, rlo) = (area.lat.to_degrees() as f32, area.lon.to_degrees() as f32);
+                    *orbit = Orbit::at(rla, rlo, orbit.to.2);
+                    view.region = Some(Region { asked: (la, lo), area: Some(area), facts: Vec::new(), grounds: None });
                 }
                 view.globe = Some(g);
                 view.whole = whole;
@@ -840,7 +1030,21 @@ fn receive(mut commands: Commands, making: Option<ResMut<Making>>, view: Option<
     }
     if !making.done {
         let now = isostate_globe::progress::now();
-        view.said = format!("Creating planet · {} · {:.0} s", if now.is_empty() { "starting".into() } else { now }, making.began.elapsed().as_secs_f32());
+        view.said = format!("Creating planet · {:.0} s", making.began.elapsed().as_secs_f32());
+        // (a globe read back or taken from the hand is there in a moment: no card for it)
+        if making.from == Source::Made {
+            let says = MakingSays { words: making_words(&now, view.wear.as_ref()), share: making_share(&now, view.wear.as_ref()), secs: Some(making.began.elapsed().as_secs() as u32) };
+            view.making = Some(says);
+        }
+    } else {
+        // the planet made behind a globe read from its file, for the region picked on it (`ahead`)
+        let behind = (view.region.is_some() && globeland::making_ahead()).then(|| {
+            let now = isostate_globe::progress::now();
+            MakingSays { words: making_words(&now, None), share: making_share(&now, None), secs: None }
+        });
+        if view.making != behind {
+            view.making = behind;
+        }
     }
 }
 
@@ -892,6 +1096,9 @@ fn spawn_film(commands: &mut Commands, handles: &mut Handles, meshes: &mut Asset
             h
         })
         .collect();
+    let rivers = meshes.add(mesh::lines(Vec::new(), Vec::new()));
+    commands.spawn((Part, WearRivers, Mesh3d(rivers.clone()), MeshMaterial3d(handles.lines.clone()), Transform::default(), Visibility::Hidden));
+    handles.wear_rivers = Some(rivers);
 }
 
 /// The pointer and the keys: the globe turned and zoomed, a region picked,
@@ -1065,14 +1272,23 @@ pub fn step_factor(view: &mut View, by: i32) {
     }
 }
 
+/// The planet drawn flat, or as the globe: the timeline stays where it is, the film playing or the
+/// land being worn on either (Stella, 21 December 2026: "would it be possible to have the flat map
+/// be an option whilst computing/animating/watching as well?").
+pub fn show_flat(view: &mut View, flat: bool) {
+    view.flat = flat;
+    view.redo.film = true;
+}
+
 pub fn play(view: &mut View) {
     if view.film.is_none() {
         return;
     }
-    if view.playing {
+    // (the land being worn is shown as it comes, and is not paused: Play there shows the film again)
+    if view.playing && view.wear_shown().is_none() {
         view.playing = false;
     } else {
-        if view.time >= view.today() - 0.01 {
+        if view.time >= view.reach() - 0.01 {
             view.time = 0.0;
         }
         view.playing = true;
@@ -1081,13 +1297,16 @@ pub fn play(view: &mut View) {
 }
 
 pub fn set_time(view: &mut View, t: f32) {
-    let t = t.clamp(0.0, view.today());
+    // nothing is shown before it is made; at the newest there is, the view goes on with the making
+    let reach = view.reach();
+    let newest = view.globe.is_none() && t >= reach - 1e-3;
+    let t = t.clamp(0.0, reach);
     if (t - view.time).abs() > 1e-4 {
         view.time = t;
         view.redo.film = true;
         view.redo.lines = true;
     }
-    view.playing = false;
+    view.playing = newest && view.film.is_some();
 }
 
 /// The film plays at an era every this many seconds, its steps shared out
@@ -1095,9 +1314,10 @@ pub fn set_time(view: &mut View, t: f32) {
 const ERA_S: f32 = 1.1;
 
 /// The film played on: while the plates still move, as far as their newest
-/// picture, slowing as it nears it; then to the plates' today, held there a
-/// beat an era long, and again from the start while the rivers wear the land.
-fn advance(time: Res<Time>, view: Option<ResMut<View>>, making: Option<Res<Making>>) {
+/// picture, slowing as it nears it; then to the plates' today, and on through
+/// the timeline's last era as far as the rivers have worn the land, whose
+/// steps are shown as they are done, until the planet is.
+fn advance(time: Res<Time>, view: Option<ResMut<View>>) {
     let Some(mut view) = view else { return };
     if !view.playing {
         return;
@@ -1120,10 +1340,13 @@ fn advance(time: Res<Time>, view: Option<ResMut<View>>, making: Option<Res<Makin
             view.played_once = true;
             view.redo.lines = true;
         } else {
-            // still being worn: the film again, from the start, after a beat on today
-            let wrap = making.is_some_and(|m| !m.done);
-            view.time = if wrap && t > today { 0.0 } else { t.min(today - 1e-3) };
+            // still being worn: as far as the wear has gone, and no further
+            let reach = view.reach();
             view.played_once = true;
+            if view.time == reach {
+                return;
+            }
+            view.time = reach;
         }
     } else {
         view.time = t;
@@ -1164,14 +1387,44 @@ fn draw_today(mut view: Option<ResMut<View>>, handles: Res<Handles>, mut meshes:
 /// A face of the film laid: its points, their normals and colours.
 type FaceLaid = (Vec<[f32; 3]>, Vec<[f32; 3]>, Vec<[f32; 4]>);
 
+/// A frame of the film laid: its faces, and the rivers' points and colours where it is the land being worn.
+type FilmLaid = (Vec<FaceLaid>, Option<(Vec<[f32; 3]>, Vec<[f32; 4]>)>);
+
 /// What a frame of the film is laid from: the picture, the share of the way
 /// to the next in 256ths, the plates' colours or the height's, and the factor.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 struct FilmKey {
     k: usize,
     s: u16,
+    /// the picture of the wear shown in place of the film's (`Wearing::count`), or 0
+    wear: usize,
     plates: bool,
     factor: u32,
+}
+
+/// What the film shows at the timeline's place, on the globe or flat (`flat::draw`): None at
+/// today, or with no picture yet.
+fn film_key(view: &View) -> Option<FilmKey> {
+    let film = view.film.as_ref().filter(|f| !f.frames.is_empty() && !view.at_today())?;
+    let last = film.frames.len() - 1;
+    let t = view.time.clamp(0.0, last as f32);
+    let k = (t.floor() as usize).min(last);
+    let s = ((t - k as f32) * 256.0).round() as u16;
+    Some(FilmKey { k, s, wear: view.wear_shown().map_or(0, |w| w.count), plates: view.layer == Layer::Plates, factor: view.factor.to_bits() })
+}
+
+/// The heights and the plates `key` shows, on the film's grid: the land being worn, or the film's.
+fn film_land(film: &Film, grid: &Grid, wear: Option<&Wearing>, key: FilmKey) -> (Vec<i16>, Vec<u16>) {
+    match wear {
+        Some(w) => (w.frame.height_m.clone(), w.frame.plate.clone()),
+        None => film.between(grid, key.k, key.s as f32 / 256.0),
+    }
+}
+
+/// A river's colour by its water: the great rivers the deepest blue.
+fn river_rgb(q: f32) -> [u8; 3] {
+    let t = ((q / RIVER_SHOWN_Q).ln() / 5.0).clamp(0.0, 1.0);
+    [(120.0 - 90.0 * t) as u8, (170.0 - 90.0 * t) as u8, (225.0 - 40.0 * t) as u8]
 }
 
 /// The film's frame for the timeline's place, laid on the film's faces:
@@ -1181,13 +1434,23 @@ struct FilmKey {
 /// laying is done on the pool's threads and put on the faces in the frame
 /// after it is done, so that the view never waits for it (her rule of the
 /// view that never waits): while one is being laid the film shows the last,
-/// and a place already laid lays nothing.
-fn draw_film(mut view: Option<ResMut<View>>, mut handles: ResMut<Handles>, mut meshes: ResMut<Assets<Mesh>>) {
+/// and a place already laid lays nothing. While the rivers wear the land, the
+/// land as last worn is laid the same way, its rivers over it.
+fn draw_film(mut view: Option<ResMut<View>>, mut handles: ResMut<Handles>, mut meshes: ResMut<Assets<Mesh>>, mut rivers: Query<&mut Visibility, With<WearRivers>>) {
     let Some(view) = view.as_mut() else { return };
+    let shown = view.rivers && view.wear_shown().is_some();
+    for mut v in &mut rivers {
+        v.set_if_neq(if shown { Visibility::Inherited } else { Visibility::Hidden });
+    }
     // a frame laid on the threads, put on the faces
     let laid = handles.film_job.as_ref().and_then(|j| j.lock().ok().and_then(|rx| rx.try_recv().ok()));
-    if let Some(faces) = laid {
+    if let Some((faces, lines)) = laid {
         handles.film_job = None;
+        if let (Some((pts, col)), Some(h)) = (lines, &handles.wear_rivers)
+            && let Some(mut m) = meshes.get_mut(h)
+        {
+            *m = mesh::lines(pts, col);
+        }
         for (f, (pos, nrm, col)) in faces.into_iter().enumerate() {
             let Some(hd) = handles.film.get(f) else { continue };
             let Some(mut m) = meshes.get_mut(hd) else { continue };
@@ -1207,14 +1470,14 @@ fn draw_film(mut view: Option<ResMut<View>>, mut handles: ResMut<Handles>, mut m
         view.redo.film = false;
         return;
     };
-    if view.at_today() || film.frames.is_empty() || handles.film_stencils.is_empty() {
+    let Some(key) = film_key(view).filter(|_| !handles.film_stencils.is_empty()) else {
         view.redo.film = false;
         return;
+    };
+    // (the flat map hangs over the globe: the globe is laid when it is turned back to)
+    if view.flat && view.film_flat {
+        return;
     }
-    let last = film.frames.len() - 1;
-    let t = view.time.clamp(0.0, last as f32);
-    let k = (t.floor() as usize).min(last);
-    let key = FilmKey { k, s: ((t - k as f32) * 256.0).round() as u16, plates: view.layer == Layer::Plates, factor: view.factor.to_bits() };
     if handles.film_laid == Some(key) {
         view.redo.film = false;
         return;
@@ -1229,8 +1492,9 @@ fn draw_film(mut view: Option<ResMut<View>>, mut handles: ResMut<Handles>, mut m
     handles.film_job = Some(Mutex::new(rx));
     let (st, dirs) = (handles.film_stencils.clone(), handles.film_dirs.clone());
     let radius_km = view.globe.as_ref().map_or(350.0, |g| g.radius_km);
+    let wear = view.wear_shown().cloned();
     rayon::spawn(move || {
-        let (height, plates) = film.between(&grid, key.k, key.s as f32 / 256.0);
+        let (height, plates) = film_land(&film, &grid, wear.as_ref(), key);
         let (n, sd) = (film.n, globe::side(film.n));
         let fac = f32::from_bits(key.factor);
         let laid: Vec<([f32; 3], [f32; 4])> = st
@@ -1258,7 +1522,18 @@ fn draw_film(mut view: Option<ResMut<View>>, mut handles: ResMut<Handles>, mut m
             })
             .map(|(nrm, pos, col)| (pos, nrm, col))
             .collect();
-        let _ = tx.send(faces);
+        // the rivers over the land as it is drawn, which is the film's grid and not their valleys' floors
+        let lines = wear.map(|w| {
+            let height: Vec<f32> = height.iter().map(|&h| h as f32).collect();
+            let at = |p: [f32; 3]| {
+                let q = [p[0] as f64, p[1] as f64, p[2] as f64];
+                (mesh::to_bevy(q) * (1.0 + grid.sample(&height, q).max(0.0) / (radius_km as f32 * 1000.0) * fac + LIFT)).to_array()
+            };
+            let pts = w.rivers.par_iter().flat_map_iter(|r| [at(r.a), at(r.b)]).collect();
+            let col = w.rivers.iter().flat_map(|r| [mesh::linear(river_rgb(r.q)); 2]).collect();
+            (pts, col)
+        });
+        let _ = tx.send((faces, lines));
     });
 }
 
@@ -1266,7 +1541,8 @@ fn draw_film(mut view: Option<ResMut<View>>, mut handles: ResMut<Handles>, mut m
 const LIFT: f32 = 0.0012;
 
 /// The rivers and the regions' outlines.
-fn draw_lines(mut view: Option<ResMut<View>>, handles: Res<Handles>, mut meshes: ResMut<Assets<Mesh>>, mut rivers: Query<&mut Visibility, (With<Rivers>, Without<Outline>)>, mut outlines: Query<(&Outline, &mut Visibility), Without<Rivers>>) {
+#[allow(clippy::type_complexity)]
+fn draw_lines(ask: Res<Ask>, mut view: Option<ResMut<View>>, handles: Res<Handles>, mut meshes: ResMut<Assets<Mesh>>, mut rivers: Query<&mut Visibility, (With<Rivers>, Without<Outline>)>, mut outlines: Query<(&Outline, &mut Visibility), Without<Rivers>>) {
     let Some(view) = view.as_mut() else { return };
     let Some(g) = view.globe.clone() else { return };
     let today = view.at_today();
@@ -1276,7 +1552,8 @@ fn draw_lines(mut view: Option<ResMut<View>>, handles: Res<Handles>, mut meshes:
     for (o, mut v) in &mut outlines {
         let shown = today
             && match o {
-                Outline::Home => g.home.is_some(),
+                // (a watched globe with a region chosen shows that one alone)
+                Outline::Home => g.home.is_some() && !(ask.watch && view.region.is_some()),
                 Outline::Picked => view.region.as_ref().is_some_and(|r| r.area.is_some()),
             };
         v.set_if_neq(if shown { Visibility::Inherited } else { Visibility::Hidden });
@@ -1298,9 +1575,7 @@ fn draw_lines(mut view: Option<ResMut<View>>, handles: Res<Handles>, mut meshes:
         let col: Vec<[f32; 4]> = shown
             .iter()
             .flat_map(|r| {
-                // the great rivers the deepest blue
-                let t = ((r.q / RIVER_SHOWN_Q).ln() / 5.0).clamp(0.0, 1.0);
-                let c = mesh::linear([(120.0 - 90.0 * t) as u8, (170.0 - 90.0 * t) as u8, (225.0 - 40.0 * t) as u8]);
+                let c = mesh::linear(river_rgb(r.q));
                 [c, c]
             })
             .collect();
@@ -1385,13 +1660,18 @@ fn ahead(ask: Res<Ask>, view: Option<Res<View>>, mut seen: Local<Option<(f64, f6
     }
 }
 
+/// The region the game plays when it is asked for one at `la`, `lo` degrees (`globeland::chosen_by`).
+fn area_at(g: &Globe, la: f64, lo: f64) -> Option<Frame> {
+    let lg = g.land_grid();
+    let land = |q: isostate_globe::grid::V3| g.land.get(lg.cell_of(q));
+    globeland::chosen_by(&land, g.radius_km, (la, lo))
+}
+
 /// A region picked at `la`, `lo` degrees: where the game will play it, and
 /// what it holds.
 pub fn pick(view: &mut View, la: f64, lo: f64) {
     let Some(g) = view.globe.clone() else { return };
-    let lg = g.land_grid();
-    let land = |q: isostate_globe::grid::V3| g.land.get(lg.cell_of(q));
-    let area = globeland::chosen_by(&land, g.radius_km, (la, lo));
+    let area = area_at(&g, la, lo);
     let facts = area.as_ref().map(|a| facts(&g, a)).unwrap_or_else(|| vec![format!("a region is {} by {} km, at least half land, with some sea", isostate_globe::flat::AREA_NS_KM, isostate_globe::flat::AREA_EW_KM)]);
     // the key grounds, read from the globe as the game's mines will find them: some milliseconds
     let grounds = area.as_ref().map(|a| {
@@ -1804,6 +2084,110 @@ mod tests {
         let d = done(&mut app);
         assert_eq!((d[0].seed, d[0].globe.knobs.get("rain"), d[0].start), (8, Some(&1.5), 1));
         assert_eq!(left(&mut app), before);
+    }
+
+    /// While the rivers wear the land the view shows it as it is worn, and never says it is today:
+    /// the timeline goes as far as the wear has gone, the card says what runs, and the flat map
+    /// shows it too; and all of that gives way to today once the planet is in.
+    #[test]
+    fn the_land_being_worn_is_shown_and_never_as_done() {
+        let mut app = host();
+        let tx = given(&mut app);
+        app.world_mut().resource_mut::<Making>().from = Source::Made;
+        let mut ask = Ask::new(7);
+        ask.guest = true;
+        app.insert_resource(ask);
+        app.update();
+        let film = tiny_globe().film;
+        let last = (film.total - 1) as f32;
+        let _ = tx.send(Made::Film(film));
+        app.update();
+        app.world_mut().resource_mut::<View>().time = last;
+        app.update();
+        app.update();
+        let shot = |grid: usize, step: usize| Made::Wear(Box::new(shown::Shot { grid, grids: 3, step, steps: 4, ice_age: false, height_m: vec![200; 24], rivers: vec![shown::River { a: [1.0, 0.0, 0.0], b: [0.0, 1.0, 0.0], q: 40.0 }] }));
+        let mut before = 0.0;
+        for (grid, step) in [(1, 1), (1, 4), (2, 2), (3, 4)] {
+            let _ = tx.send(shot(grid, step));
+            // (Flat map pressed halfway: the timeline stays where it is)
+            if grid == 2 {
+                show_flat(&mut app.world_mut().resource_mut::<View>(), true);
+            }
+            app.update();
+            app.update();
+            let v = app.world().resource::<View>();
+            let w = v.wear_shown().expect("the land being worn is shown");
+            assert_eq!((w.grid.0, w.step.0), (grid, step));
+            assert!(v.time > last && v.time < v.today() && !v.at_today(), "{} of {}", v.time, v.today());
+            assert!(w.share() > before && w.share() < 1.0);
+            before = w.share();
+            assert!(v.when().contains("being worn"), "{}", v.when());
+            assert!(v.making.is_some(), "no card says the planet is being made");
+            assert!(app.world().resource::<Busy>().0);
+        }
+        // Today asked for early goes as far as the wear has gone; Play shows the film again
+        let mut v = app.world_mut().resource_mut::<View>();
+        let today = v.today();
+        set_time(&mut v, today);
+        assert!(v.time < today && v.playing);
+        play(&mut v);
+        assert!(v.time == 0.0 && v.playing && v.wear_shown().is_none());
+        // the flat map is painted off its thread and hangs over the globe
+        for _ in 0..600 {
+            app.update();
+            if app.world().resource::<View>().film_flat {
+                break;
+            }
+            std::thread::sleep(std::time::Duration::from_millis(10));
+        }
+        assert!(app.world().resource::<View>().film_flat, "the flat map does not show the film");
+        // the planet in: today, and nothing left of the making
+        let _ = tx.send(Made::Globe(Box::new(tiny_globe()), None));
+        app.update();
+        app.update();
+        let v = app.world().resource::<View>();
+        assert!(v.at_today() && v.wear.is_none() && v.making.is_none() && v.flat);
+    }
+
+    /// A watched view shows the region its game will play, outlined and turned to the viewer, and
+    /// lingers there.
+    #[test]
+    fn a_watched_globe_shows_the_region_chosen() {
+        let mut app = host();
+        let tx = given(&mut app);
+        let mut ask = Ask::new(7);
+        (ask.guest, ask.watch) = (true, true);
+        (ask.globe.lat, ask.globe.lon) = (Some(-20.0), Some(100.0));
+        app.insert_resource(ask);
+        app.update();
+        // (land with sea enough about every place: each other cell)
+        let mut g = tiny_globe();
+        g.land.bits = vec![0x5555_5555_5555_5555; 1];
+        let _ = tx.send(Made::Globe(Box::new(g), None));
+        app.update();
+        app.update();
+        let at = picked_at(app.world().resource::<View>()).expect("the region chosen is shown");
+        let o = *app.world().resource::<Orbit>();
+        assert!((o.lat as f64 - at.0).abs() < 1.0 && (o.lon as f64 - at.1).abs() < 1.0, "looks at {}, {} and the region is at {at:?}", o.lat, o.lon);
+        let seen = |app: &mut App, which: Outline| app.world_mut().query::<(&Outline, &Visibility)>().iter(app.world()).any(|(o, v)| *o == which && *v == Visibility::Inherited);
+        assert!(seen(&mut app, Outline::Picked) && !seen(&mut app, Outline::Home));
+        assert!((linger(0.0) - 0.2).abs() < 1e-6 && (linger(180.0) - 1.0).abs() < 1e-6 && linger(-30.0) == linger(30.0));
+    }
+
+    #[test]
+    fn the_making_fills_its_bar_in_order_and_says_what_runs() {
+        let wear = |grid: usize, step: usize, steps: usize| Wearing { count: 1, grid: (grid, 3), step: (step, steps), ice_age: grid > 1, frame: Arc::new(globe::Frame { height_m: vec![], plate: vec![] }), rivers: Arc::new(vec![]) };
+        let mut parts = vec![making_share("", None), making_share("the plates", None), making_share("the plates, era 5 of 5", None), making_share("the rivers' wear", None)];
+        for (g, k, n) in [(1, 1, 30), (1, 30, 30), (2, 6, 12), (2, 12, 12), (3, 1, 8), (3, 8, 8)] {
+            parts.push(making_share(&format!("the rivers' wear, grid {g} of 3"), Some(&wear(g, k, n))));
+        }
+        parts.push(making_share("the game's region", None));
+        assert!(parts.windows(2).all(|w| w[0] < w[1]), "{parts:?}");
+        assert!(parts.iter().all(|p| (0.0..1.0).contains(p)));
+        assert_eq!(making_words("the plates, era 3 of 5", None), "Plates moving · era 3 of 5");
+        assert_eq!(making_words("the rivers' wear, grid 2 of 3", Some(&wear(2, 5, 12))), "Rivers wearing the land · grid 2 of 3, step 5 of 12 · ice age, sea lower");
+        assert_eq!(making_words("the rivers' wear, grid 3 of 3", Some(&wear(3, 8, 8))), "Climate and water on the worn land");
+        assert_eq!(making_words("the layers", None), "The layers");
     }
 
     /// A region picked says at once the key grounds it lacks, read from the globe alone: the

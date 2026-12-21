@@ -8,7 +8,8 @@
 //! planet laid flat, made from the planet's number and its settings by:
 //!
 //! - the globe crate, every file of it (`crates/isostate-globe/src`, and its
-//!   `Cargo.toml`, which says which crates it uses);
+//!   `Cargo.toml`, which says which crates it uses) but what only shows the
+//!   wear to a screen (`WATCHING`);
 //! - the core's `globeland/planet.rs`, which calls the globe crate, lays the
 //!   region flat, draws the small map and writes the file, and calls nothing
 //!   else of the core's (the test `tests/planet_key.rs` holds it to that);
@@ -61,6 +62,31 @@ pub const NOT_IN_THE_KEY: [(&str, &str); 3] = [
     ("getrandom", "the system's randomness, which a planet never asks for: every random number of a planet comes from a generator seeded by its number"),
 ];
 
+/// The globe crate's file that only shows a planet's wear to whoever watches
+/// it (`isostate_globe::wear::shown`), and the lines of the crate that call
+/// it, each as it stands but for its indent: left out of the key, since they
+/// read the land as it is worn and write none of it, so that a change of what
+/// is shown does not make every planet again. `step` is handed the land by
+/// shared references and gives nothing back; the globe's `tests/watched.rs`
+/// holds a planet watched to be the same to the bit as one that is not. Any
+/// other line, and one of these changed by a character, is in the key.
+pub const WATCHING: (&str, [&str; 3]) = (
+    "crates/isostate-globe/src/wear/shown.rs",
+    [
+        "pub mod shown;",
+        "let mut to_film: Vec<u32> = Vec::new();",
+        "shown::step(p, &cur, &rr, &mut to_film, (li + 1, plan.len()), (si + 1, sched.len()), glacial);",
+    ],
+);
+
+/// The globe's file `f` without the lines that only show it (`WATCHING`).
+fn without_watching(f: &str, text: String) -> String {
+    if !f.starts_with(GLOBE) {
+        return text;
+    }
+    text.lines().filter(|l| !WATCHING.1.contains(&l.trim())).collect::<Vec<_>>().join("\n")
+}
+
 /// What the key was taken from.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Maker {
@@ -96,7 +122,7 @@ pub fn maker(root: &Path, rustc: &str) -> Result<Maker, String> {
         let text = String::from_utf8(text).map_err(|e| format!("{f}: {e}"))?;
         h = fnv(f.as_bytes(), h);
         h = fnv(b"\0", h);
-        h = fnv(code(&text).as_bytes(), h);
+        h = fnv(code(&without_watching(f, text)).as_bytes(), h);
         h = fnv(b"\0", h);
     }
     for c in &crates {
@@ -109,7 +135,7 @@ pub fn maker(root: &Path, rustc: &str) -> Result<Maker, String> {
 }
 
 /// The files hashed, sorted: the globe crate's `Cargo.toml` and every file
-/// under its `src`, whatever its kind, the core's `planet.rs` and what it
+/// under its `src`, whatever its kind, but the one that only shows the wear (`WATCHING`), the core's `planet.rs` and what it
 /// takes of matter's (`MATTER`).
 pub fn files(root: &Path) -> Result<Vec<String>, String> {
     let mut out = vec![format!("{GLOBE}/Cargo.toml"), PLANET_RS.to_string()];
@@ -123,7 +149,7 @@ pub fn files(root: &Path) -> Result<Vec<String>, String> {
             let rel = format!("{d}/{name}");
             if e.file_type().map_err(|e| format!("{rel}: {e}"))?.is_dir() {
                 dirs.push(rel);
-            } else {
+            } else if rel != WATCHING.0 {
                 out.push(rel);
             }
         }
