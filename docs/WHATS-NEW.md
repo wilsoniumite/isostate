@@ -4,6 +4,8 @@ What changed for a player in each marked version, the newest first. The game sho
 
 ## 0.9.0-dev
 
+**The game saves by the clock.** At Fastest the game saved every January and kept two copies of itself in memory. It now saves every two minutes, and at once when you pause, edit or leave. The game takes about a gigabyte less at its worst. The saver no longer queues behind itself.
+
 **The whole region from far off.** Zoom out and the whole region is drawn, its town names no longer piled up. A game loaded from a save shows its fields and woods as played. The cut shows a lake's water, names each layer and fills the screen. The fog has agreed to stand further back.
 
 **The laws have a tab of their own.** Laws holds the rent dividend, public schooling, the pension and university places. Each law shows the year it took force, and whether the book or an edit put it there. Rest on another answer to see who would have paid and who would have got last year. The owners have read the rows on schooling and find them very fair.

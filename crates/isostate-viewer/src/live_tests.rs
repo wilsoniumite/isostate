@@ -1810,3 +1810,30 @@ fn a_games_goods_figures_are_its_recordings() {
     }
     eprintln!("goods_year: {:.3} ms a year", t.elapsed().as_secs_f64() * 1000.0 / 20.0);
 }
+
+/// The months' figures keep the last ten years, the oldest year going as a new one comes past
+/// them; a month gone gives none, and the newest are as they came (docs/designs/memory.md).
+#[test]
+fn the_months_keep_the_last_ten_years() {
+    let mut months = Months::default();
+    let (nt, ng) = (3, 2);
+    for t in 0..MONTHS_KEPT + 30 {
+        let m = isostate_core::LiveMonth {
+            year: 1750 + (t / 12) as i64,
+            month: t % 12,
+            index: t,
+            series: Vec::new(),
+            wage: vec![t as f32; nt],
+            price: (0..nt * ng).map(|k| (t * 100 + k) as f32).collect(),
+            events: Vec::new(),
+        };
+        months.add(&m);
+    }
+    let last = MONTHS_KEPT + 29;
+    assert_eq!(months.wage(last, 1), Some(last as f32));
+    assert_eq!(months.price(last, 2, 1), Some((last * 100 + 5) as f32));
+    assert_eq!(months.wage(0, 0), None, "1750's months are no longer held");
+    assert!(months.wage(last + 1 - MONTHS_KEPT, 0).is_some(), "the last ten years are");
+    assert!(months.bytes() <= ((MONTHS_KEPT + 12) * nt * (ng + 1) * 4 * 2) as u64);
+    assert_eq!(months.town_tail(0, 0, 5).last().map(|m| m.0), Some(last));
+}

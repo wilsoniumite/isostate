@@ -51,7 +51,7 @@ A save protects the player's time, and the player's time is the clock's, not the
 - after every edit by hand, kept to wait or carried out, and every take back;
 - as the game is left.
 
-The game is copied for a save only when the keeper is free: a save asked for while another is being written is owed, and the game's thread copies the game for it once the keeper is done, as the game then stands, which holds all the owed save would have. So no more than one copy is held besides the game. The two earlier saves kept beside the latest are kept a stretch apart, not a year apart. The tests' table saves every year's end, to wait on each.
+The game is copied for a save only when the keeper is free: a save asked for while another is being written is owed, and the game's thread copies the game for it once the keeper is done, as the game then stands, which holds all the owed save would have. So no more than one copy is held besides the game. An owed save is meant to stand in the month it was copied, mid-year as often as not: a save opens in the month it was left, and the year's end it was owed for is in it. The two earlier saves kept beside the latest are kept a stretch apart, not a year apart. The tests' table saves every year's end, to wait on each.
 4. **Opening.** Straight into the month it was left. A save made by another version opens if every part can be read. If not, the game says so in one sentence.
 5. **One test holds it all:** save in any month, open, play five years, and compare with the game that was never closed. Both starts, at 1751, 1800 and June 1800, and once at 1900 by hand.
 6. Then delete the replaying: `save::load`'s months, "drifted", the waiting card and its words.

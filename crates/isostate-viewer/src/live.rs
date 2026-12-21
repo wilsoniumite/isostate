@@ -2042,6 +2042,14 @@ pub fn apply_month(r: &mut Replay, m: &LiveMonth) {
 /// before there was a window). The run's own tables hold a year's averages,
 /// which is all a recorded run has; with these the price and wage maps can
 /// show a month.
+/// The months the viewer keeps of the price and wage of every town and good:
+/// the last ten years (docs/designs/memory.md). Picked by hand: the inspector
+/// draws five (`inspector::MONTHS_SHOWN`), and the maps fall back to a year's
+/// figures for a month not held. Every month of the game was kept until 21
+/// December 2026, some 5 MB a year of play in 1900, and a game opened from a
+/// save held none before it.
+pub const MONTHS_KEPT: usize = 120;
+
 #[derive(Resource, Default)]
 pub struct Months {
     /// towns and goods in each month's row
@@ -2062,6 +2070,16 @@ impl Months {
         }
         self.wage.extend_from_slice(&m.wage);
         self.price.extend_from_slice(&m.price);
+        // the oldest year goes once a year more than `MONTHS_KEPT` months is held, so that the
+        // last `MONTHS_KEPT` always are: a map of an older month shows its year's figures, as a
+        // game opened from a save does for the years before it
+        let held = self.wage.len() / nt.max(1);
+        if held >= MONTHS_KEPT + 12 {
+            let gone = 12.min(held);
+            self.wage.drain(..gone * nt);
+            self.price.drain(..gone * nt * ng);
+            self.first += gone;
+        }
     }
 
     /// What the months' figures hold, in bytes, with the room their lists keep (script.rs `owners`).
