@@ -2160,7 +2160,11 @@ fn news_head(p: &mut ChildSpawnerCommands, f: &Handle<Font>, r: &Replay, year: i
             NewsShow::Major => "Showing major",
             NewsShow::All => "Showing all",
         };
-        small_button(row, f, label, NewsFilter);
+        row.spawn(Node { column_gap: Val::Px(4.0), ..default() }).with_children(|b| {
+            // the whole game told on a page of its own (chronicle_page.rs)
+            small_button(b, f, "Chronicle", crate::chronicle_page::OpenChronicle);
+            small_button(b, f, label, NewsFilter);
+        });
     });
 }
 
