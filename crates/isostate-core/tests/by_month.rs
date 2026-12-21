@@ -80,12 +80,16 @@ fn reviewed_in_their_months(seed: u64, start: &str) -> Vec<f64> {
 }
 
 /// The settled island (island 3): about a twelfth of the works standing are
-/// due in each month, and never fewer than half that or more than twice.
+/// due in each month, and never fewer than half that or more than three times.
+/// (Twice until 21 December 2026. A works is reviewed in the month it was
+/// founded in and a town founds in its own month; with no works under one pair
+/// of hands the island's works are fewer, and the largest town's month of the
+/// first year holds 18.7% of them.)
 #[test]
 fn each_works_is_reviewed_in_its_month_on_its_own_twelve_months() {
     let shares = reviewed_in_their_months(3, "settled");
     let mean = shares.iter().sum::<f64>() / shares.len() as f64;
-    assert!(shares.iter().all(|&x| x > 1.0 / 24.0 && x < 1.0 / 6.0), "{shares:?}");
+    assert!(shares.iter().all(|&x| x > 1.0 / 24.0 && x < 1.0 / 4.0), "{shares:?}");
     assert!((mean - 1.0 / 12.0).abs() < 0.02, "mean share due {mean}");
 }
 

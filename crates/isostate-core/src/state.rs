@@ -395,8 +395,9 @@ pub struct State {
     /// works, mines, building and railway orders), whether or not they got it.
     pub requests: Mat,
     /// What the month's line leaves the next (docs/rules/prices.md): a month at
-    /// home's price, the makers' inputs as it asked them, and what the buyers
-    /// who read no price of the line's asked.
+    /// home's price, the year's line (a year's means of what each works' run
+    /// cost, of the hand's and the fixed ways, and of what was sent between
+    /// towns), and what each town's works expect of the land's goods.
     pub line_was: crate::line::Was,
     /// The month's line (docs/rules/prices.md): made at the start of every
     /// month from what is and what the last left (`line_was`), and kept in no save.

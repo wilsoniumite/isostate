@@ -155,12 +155,16 @@ fn merchants_with_long_stocks_take_less_and_the_works_hire_less() {
     let s = run_to(&P, 1755);
     let C = &s.content;
     let iron = C.gi("iron");
-    let (t, _) = *made_somewhere(&s).iter().find(|&&(_, g)| g == iron).expect("an iron town");
+    // (the iron town whose furnaces keep most hands, since 21 December 2026: the first iron town
+    // by number, Garsea on the old country as full as England, has its iron brought, and its two
+    // furnaces stand idle whatever the shelves hold)
+    let hands_at = |t: usize| -> f64 { (0..s.st.F_count).filter(|&f| s.st.f_alive[f] && s.st.f_town[f] == t && s.st.output(C, f) == iron).map(|f| s.st.f_labor[f]).sum() };
+    let (t, _) = made_somewhere(&s).into_iter().filter(|&(_, g)| g == iron).max_by(|a, b| hands_at(a.0).total_cmp(&hands_at(b.0))).expect("an iron town");
     let iron_works: Vec<usize> = (0..s.st.F_count).filter(|&f| s.st.f_alive[f] && s.st.f_town[f] == t && s.st.output(C, f) == iron).collect();
     let step = |P: &Params, months: f64| -> (f64, f64, f64) {
         let mut st = s.st.clone();
         for tt in 0..st.T_max.min(st.inv.rows) {
-            st.inv[(tt, iron)] = months * st.outflow[(tt, iron)].max(st.outflow[(t, iron)]);
+            st.inv[(tt, iron)] = months * st.outflow[(tt, iron)];
         }
         let (before, issued) = (money_total(&st), st.issued);
         step_month(&mut st, C, P);

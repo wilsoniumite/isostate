@@ -205,7 +205,9 @@ fn landfall_carts_at_prices_from_1750() {
     }
     let ((rate_1750, carts_1750), (rate_1900, carts_1900)) = (seen[0], seen[1]);
     assert_eq!(rate_1900, 1.0, "before 1900 the freight is the constant");
-    assert!(rate_1750 < 0.7, "the colony's freight in 1770 is {rate_1750} of 1750's");
+    // (under 0.7 until 21 December 2026; 0.78 with a made good at the cost of the last way needed,
+    // docs/rules/prices.md: the colony's prices fall less far by 1770)
+    assert!(rate_1750 < 0.9, "the colony's freight in 1770 is {rate_1750} of 1750's");
     assert!(carts_1750 < carts_1900, "carters over all hands: {carts_1750} on prices, {carts_1900} in coins");
 }
 

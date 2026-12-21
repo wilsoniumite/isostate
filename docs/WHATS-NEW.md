@@ -10,6 +10,12 @@ What changed for a player in each marked version, the newest first. The game sho
 
 **Every computer plays the same game.** A game plays out alike on one core or on many. Each version is now checked for that, year by year, to the last digit. The surveyors working side by side must now keep their elbows in.
 
+**Prices come from what making costs.** A made good costs what the last maker it needs spends. Factories run as far as buyers need them, and new ones are built to fit. The merchants' guesswork retires on a modest pension.
+
+**Women, children and the old work at home.** Spinning, sewing and salting fill the hours the market does not buy. Their goods cost those hours at what home work earns. A town short of salt salts no meat, however cheap salt is said to be.
+
+**A works is at least one pair of hands.** Nothing smaller is built. A works its town has not needed for three years closes. The poorest buy the cheapest few foods, not the one cheapest. The ironworks with half a hand has gone to look for the other half.
+
 ## 0.8.0
 
 **Saves from 0.7 stay in 0.7.** Each save now holds more of its land: floods, tides, rock and the planet's history. A game saved by 0.7.0 no longer opens here; finish it in 0.7.0. A planet made by 0.7.0 is made again once, the first time you choose it. The rock had a lot to say.
@@ -23,10 +29,6 @@ What changed for a player in each marked version, the newest first. The game sho
 **One measure of what a wage buys.** The News now reads the wage on the People page, not the basket of 1750. By 1900 that basket was mostly wool, services and timber that nobody bought. The index went on buying planks long after everyone else stopped.
 
 **Years on the bigger map run faster.** Most years on the bigger map take about a tenth less time. Harbours and the prices of goods at each place are worked out with less waste. Every game plays out exactly as before.
-
-**Prices come from what making costs.** A made good costs what the last maker it needs spends. Factories run as far as buyers need them, and new ones are built to fit. The merchants' guesswork retires on a modest pension.
-
-**Women, children and the old work at home.** Spinning, sewing and salting fill the hours the market does not buy. Their goods cost those hours at what home work earns. A town short of salt salts no meat, however cheap salt is said to be.
 
 ## 0.7.0
 

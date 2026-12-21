@@ -88,7 +88,9 @@ fn the_book_holds_every_year_on_islands_1_to_8() {
     });
     for (seed, c) in &found {
         // something is built on every island, and the houses outnumber the works in 1790
-        assert!(c.tables > 50 && c.works > 500 && c.houses > c.works, "island {seed}: {c:?}");
+        // (over 500 squares of works until 21 December 2026: no works is under one pair of
+        // hands since, docs/rules/works.md, and the islands' 108 to 250 works hold 235 to 793)
+        assert!(c.tables > 50 && c.works > 100 && c.houses > c.works, "island {seed}: {c:?}");
         // a works in more than one piece is one that was closed in (check allows only those):
         // a twentieth of them or so in 1790 (22 of 436 on island 1 on 26 November 2026)
         println!("island {seed}, 1790: {c:?}");

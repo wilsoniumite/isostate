@@ -926,6 +926,99 @@ fn main() {
                 short.iter_mut().for_each(|x| *x = 0);
             }
         }
+        Some("money") => {
+            // history's ruler for money (the turn's bar, 21 December 2026): a save played on
+            // with every purse times `--times` (2: doubled), or with the issue of money at
+            // `--growth` a year (0: none), to set beside the same save played as it is. Every
+            // `--every` years: the people, the money, the wage, the cost of living's anchor,
+            // every priced town-good's price beside what it was when the save opened (the
+            // median of the ratios), the staple, the merchants' debt and the hungry months
+            let path = args.get(1).expect("a save");
+            let years: usize = arg("--years").map_or(50, |s| s.parse().expect("a count of years"));
+            let every: usize = arg("--every").map_or(5, |s| s.parse().expect("a count of years"));
+            let times: f64 = arg("--times").map_or(1.0, |s| s.parse().expect("a number"));
+            let (_, mut g, _): (_, Game, Packed) = save::open_file(std::path::Path::new(path)).expect("the save");
+            if let Some(x) = arg("--growth") {
+                g.sim.params.money.growth = x.parse().expect("a rate a year");
+            }
+            if times != 1.0 {
+                let st = &mut g.sim.st;
+                let before = isostate_core::econ::money_total(st);
+                for v in [&mut st.hh_cash, &mut st.lord_cash, &mut st.merch_cash, &mut st.f_cash, &mut st.hh_income, &mut st.lord_income, &mut st.tasks.cart_till] {
+                    v.iter_mut().for_each(|x| *x *= times);
+                }
+                st.fund_cash *= times;
+                st.purse.treasury *= times;
+                st.projects.iter_mut().for_each(|p| p.cash *= times);
+                // (the hand's account of money, as an edit keeps it: the month's check reads it)
+                st.by_hand.money += isostate_core::econ::money_total(st) - before;
+            }
+            let wage = |st: &isostate_core::state::State| {
+                let (mut w, mut n) = (0.0, 0.0);
+                for t in (0..st.price.rows).filter(|&t| st.town_active[t]) {
+                    w += st.wage[t] * st.pop[t];
+                    n += st.pop[t];
+                }
+                w / n.max(1e-9)
+            };
+            let price0 = g.sim.st.price.clone();
+            let priced0 = g.sim.st.priced.clone();
+            let wage0 = wage(&g.sim.st);
+            let grain = g.sim.content.gi("grain");
+            println!("{}: every purse times {times}, the issue {} a year; money {:.0}, wage {:.3}", path, g.sim.params.money.growth, isostate_core::econ::money_total(&g.sim.st), wage0);
+            let (mut done, mut hungry) = (0usize, 0usize);
+            while done < years {
+                let turned = g.month().unwrap_or_else(|e| panic!("{}: {e}", g.last_year()));
+                hungry += g.sim.st.engel.meals.month.short.iter().filter(|s| s.group == 0).count();
+                if !turned {
+                    continue;
+                }
+                let year = g.sim.year;
+                g.turn();
+                done += 1;
+                if done % every != 0 && done != years {
+                    continue;
+                }
+                let st = &g.sim.st;
+                let P = &g.sim.params;
+                let G = g.sim.content.G;
+                let towns: Vec<usize> = (0..st.price.rows).filter(|&t| st.town_active[t]).collect();
+                let mut ratios: Vec<f64> = Vec::new();
+                for &t in &towns {
+                    for k in 0..G {
+                        let i = t * G + k;
+                        if priced0.get(i).copied().unwrap_or(false) && st.priced.get(i).copied().unwrap_or(false) && price0[(t, k)] > 0.0 && st.price[(t, k)] > 0.0 {
+                            ratios.push(st.price[(t, k)] / price0[(t, k)]);
+                        }
+                    }
+                }
+                ratios.sort_by(|a, b| a.total_cmp(b));
+                let q = |x: f64| if ratios.is_empty() { f64::NAN } else { ratios[((ratios.len() - 1) as f64 * x) as usize] };
+                let owed: f64 = towns.iter().map(|&t| isostate_core::money::owed(st, isostate_core::money::Holder::Merchants(t))).sum();
+                let money = isostate_core::econ::money_total(st);
+                let (mut gp, mut gn) = (0.0, 0.0);
+                for &t in &towns {
+                    gp += st.price[(t, grain)] * st.pop[t];
+                    gn += st.pop[t];
+                }
+                println!(
+                    "{year}: people {:.0}, money {:.0}, wage {:.3} ({:.2} of the opening), anchor {:.3}, prices over the opening: tenth {:.2}, median {:.2}, ninth tenth {:.2} (of {}), grain {:.3}, merchants owe {:.1}% of the money, months the hands went short {hungry}, works {}",
+                    people(&g),
+                    money,
+                    wage(st),
+                    wage(st) / wage0,
+                    isostate_core::longrun::anchor(st, P),
+                    q(0.1),
+                    q(0.5),
+                    q(0.9),
+                    ratios.len(),
+                    gp / gn.max(1e-9),
+                    100.0 * owed / money.max(1e-9),
+                    works(&g)
+                );
+                hungry = 0;
+            }
+        }
         Some("orders") => {
             // the plant on order, by good: how much the works wait for (at the town's prices),
             // what they asked of it in a month (a twelfth of what is to come) and what came

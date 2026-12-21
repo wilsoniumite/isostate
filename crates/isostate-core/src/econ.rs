@@ -1764,22 +1764,26 @@ pub fn month_ledger(st: &mut State, C: &Content, P: &Params) -> Ledger {
         // (docs/rules/works.md, "An order lapses"), so that its order runs down at the pace
         // it was asked at whether or not the builders could meet it. A works whose first
         // plant is still coming (under its least size, or nothing built) waits for all of
-        // it, as long as the review lets it stand.
+        // it, as long as the review lets it stand. Where plant is built by the worth of
+        // what came, each good's part still to come lapses; where every part is needed
+        // (`plant_parts`, `whole_plant`), the capacity on order lapses and no part is owed
+        // for capacity no longer on order, so that a part given up never counts as come.
         let kept = 1.0 - crate::pace::share(st, P);
         for (r, &i) in plant.who.iter().enumerate() {
             let m = st.method(i);
             let order_was = st.f_order_K[i];
             let lapse = st.f_K[i] > 1e-9 && st.f_K[i] >= crate::works::least_K(C, m) * st.shops(i);
+            let min = crate::works::minimum(C, P, m);
+            let by_worth = !(parts || min > 0.0);
             let left = st.f_order.row_mut(i);
             for (j, &got) in plant.got.row(r).iter().enumerate() {
                 let g = plant.good(j);
                 let was = left[g];
                 left[g] = (was - got).max(0.0);
-                if lapse {
+                if lapse && by_worth {
                     left[g] = left[g].min(was * kept);
                 }
             }
-            let min = crate::works::minimum(C, P, m);
             let addK = if min > 0.0 && st.f_K[i] == 0.0 {
                 crate::works::first_ready(min, st.f_order_K[i], C.m_cap.row(m), left)
             } else if parts || min > 0.0 {
@@ -1791,8 +1795,13 @@ pub fn month_ledger(st: &mut State, C: &Content, P: &Params) -> Ledger {
             let before = st.f_order_K[i];
             st.f_K[i] += addK;
             st.f_order_K[i] -= addK;
-            if lapse && !(parts || min > 0.0) {
-                st.f_order_K[i] = st.f_order_K[i].min(order_was * kept);
+            if lapse && st.f_order_K[i] > order_was * kept {
+                st.f_order_K[i] = order_was * kept;
+                if !by_worth {
+                    for (due, &part) in left.iter_mut().zip(C.m_cap.row(m)) {
+                        *due = due.min(st.f_order_K[i] * part);
+                    }
+                }
             }
             // A very small quantity can still hold up a whole works.
             let done = if parts || min > 0.0 { st.f_order_K[i] <= 1e-9 } else { C.sum_goods_of(left) < 1e-6 || st.f_order_K[i] < 1e-9 };

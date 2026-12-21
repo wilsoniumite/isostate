@@ -237,8 +237,10 @@ fn the_island_opens_with_builders_and_they_take_the_quarries_work() {
     }
     assert_eq!(year_mean(&on, "out_gas", 1759), 0.0, "nobody knows how to make gas yet");
     // households buy their shelter from builders, and the island digs less stone for it
+    // (over 0.8 until 21 December 2026; 0.78 with a made good at the cost of the last way
+    // needed, docs/rules/prices.md)
     let share = year_mean(&on, "share_shelter_building", 1759);
-    assert!(share > 0.8, "builders make {share:.2} of shelter in 1759");
+    assert!(share > 0.7, "builders make {share:.2} of shelter in 1759");
     let (stone_on, stone_off) = (year_mean(&on, "out_stone", 1759), year_mean(&off, "out_stone", 1759));
     assert!(stone_on < 0.8 * stone_off, "stone dug a month in 1759: {stone_on:.0} with builders, {stone_off:.0} without");
     // and the builders are a town trade of some size
@@ -262,9 +264,13 @@ fn money_is_conserved_and_runs_are_deterministic_with_the_tree_laid() {
     assert_eq!(a.events.len(), b.events.len());
     // no price of a good that is made stands at its floor at the end (the floor as
     // the run has it: under longrun it rides on the island's cost of living,
-    // docs/rules/longrun.md)
+    // docs/rules/longrun.md). Of the land's goods alone since 21 December 2026: a
+    // works' good costs what the last way needed costs (the month's line,
+    // docs/rules/prices.md) and has no floor to stand at; iron ore stood at 0.083
+    // against 0.092 in town 3.
     let (st, C) = (&a.state, &a.content);
-    for g in (0..C.G).filter(|&g| st.month_stats.prod[g] > 0.0) {
+    let of_the_line = isostate_core::line::made_goods(C);
+    for g in (0..C.G).filter(|&g| st.month_stats.prod[g] > 0.0 && !of_the_line[g]) {
         let floor = isostate_core::longrun::floor(st, &a.params, C, g);
         for t in (0..st.T_max).filter(|&t| st.town_active[t]) {
             assert!(st.price[(t, g)] > 1.01 * floor, "{} in town {t}: {} against a floor of {floor}", C.good_name[g], st.price[(t, g)]);

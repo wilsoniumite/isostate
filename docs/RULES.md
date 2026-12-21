@@ -142,7 +142,7 @@ Grades: **true** = a cause that holds for any good, town or person, numbers from
 
 ## Rules that only watch
 
-`chronicle` (the news), `accounts` (the books), `gauges` (work's share and such, read through `reckoning`), `reckoning` (what each good costs to make or bring in each town; 12% on plant, `hurdle`, and two numbers of its own, `SETTLED` and `PASSES`, picked by hand; read by the plans since 19 December 2026), `linked` (a cost of living linked every 5 years), `pay`, `traffic` (each way's load), `squares` (125 m squares kept from 1750), `rail_course`. Two are read by another: `courses`, which prices trunk roads for `highways`, reads `traffic`'s cart weights at the year's end, and `rail_course` prices `squares`' house blocks and parks as town ground (rail_course.rs:343).
+`chronicle` (the news), `accounts` (the books), `gauges` (work's share and such, read through `reckoning`), `reckoning` (what each good costs to make or bring in each town; the rate on plant, `hurdle`, 10% and given, and two numbers of its own, `SETTLED` and `PASSES`, picked by hand; read by the plans since 19 December 2026), `linked` (a cost of living linked every 5 years), `pay`, `traffic` (each way's load), `squares` (125 m squares kept from 1750), `rail_course`. Two are read by another: `courses`, which prices trunk roads for `highways`, reads `traffic`'s cart weights at the year's end, and `rail_course` prices `squares`' house blocks and parks as town ground (rail_course.rs:343).
 
 ## Switches that may be off in a new game
 

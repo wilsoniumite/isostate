@@ -1116,7 +1116,7 @@ fn root(lo: f64, hi: f64, have: f64, need: &mut dyn FnMut(f64) -> f64) -> f64 {
 }
 
 /// How near the two ends of `root`'s search come, in logs of the price: a
-/// search's tolerance, a millionth of `SETTLED`.
+/// search's tolerance.
 const ROOT_HELD: f64 = 1e-12;
 
 /// The prices of heat in town `t` at the market (`cell` None) or delivered to
