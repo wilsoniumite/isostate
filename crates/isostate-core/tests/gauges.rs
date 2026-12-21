@@ -69,3 +69,50 @@ fn the_gauges_go_into_the_run_file_the_facts_and_the_live_view() {
     assert_eq!(gauges::year_series(&r.state, 1760).len(), SERIES.len());
     assert_eq!(gauges::gauge_year(&r.state).unwrap().year, 1760);
 }
+
+/// The wage card's figures (docs/rules/tasks.md, "What holds the wage"): each town's
+/// shares of spending, wages, rent and the rest, add to one; the towns' work by class adds
+/// to the region's; and the five classes' work, less what machines did, with the minders,
+/// is the works' hands, month by month as the market hired them, from the second year.
+#[test]
+fn the_wage_card_adds_up() {
+    let mut P = test_params();
+    P.end_year = Some(1752);
+    let mut s = sim::start(&P, tree::content(&P, test_content()).expect("the game's tree lays"));
+    let mut hired = Vec::new();
+    while s.year <= s.end_year {
+        let mut months = 0.0;
+        for month in 0..12 {
+            sim::run_month(&mut s, month).expect("money is conserved every month");
+            months += s.st.month_stats.firm_labor_by_town.iter().sum::<f64>();
+        }
+        hired.push((s.year, months / 12.0));
+        sim::end_year(&mut s);
+    }
+    let st = &s.st;
+    for (year, hands) in hired {
+        let t = st.tasks.years.iter().find(|y| y.year == year).expect("the year's work by class");
+        // (with the works whose method names no class)
+        let classes: f64 = (0..tasks::K).map(|k| t.hands[k]).sum::<f64>() + t.minders + t.town_unsplit.iter().sum::<f64>();
+        // (the first year's means take in the warm-up's months too: docs/BACKLOG.md)
+        if year > s.content.start_year {
+            assert!((classes - hands).abs() <= 1e-6 * hands.max(1.0), "{year}: the classes' hands {classes} against the works' {hands}");
+        }
+        for k in 0..tasks::K {
+            let towns: f64 = t.town_work.iter().map(|r| r[k]).sum();
+            assert!((towns - t.work[k]).abs() <= 1e-9 * t.work[k].max(1.0), "{year}: class {k}'s towns {towns} against the region's {}", t.work[k]);
+        }
+        let g = st.gauges.years.iter().find(|y| y.year == year).expect("the year's gauges");
+        assert!((g.spend_work + g.spend_rent + g.spend_rest - 1.0).abs() < 1e-6, "{year}: the region's shares");
+        let mut split = 0;
+        for tg in &g.towns {
+            if let (Some(rent), Some(rest)) = (tg.spend_rent, tg.spend_rest) {
+                if tg.spend_work.is_finite() {
+                    assert!((tg.spend_work + rent + rest - 1.0).abs() < 1e-6, "{year}: town {}'s shares {} {rent} {rest}", tg.town, tg.spend_work);
+                    split += 1;
+                }
+            }
+        }
+        assert!(split > 0, "{year}: no town's spending was split");
+    }
+}

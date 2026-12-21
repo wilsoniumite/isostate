@@ -7,7 +7,10 @@
 //! in the island's autosave, which is for checks of the saving itself and
 //! wants `ISOSTATE_SAVES` to name the folder. Where `ISOSTATE_SAVES` names a
 //! folder a script goes on with the autosave it finds there, as a player's
-//! start would, and shows the card for it.
+//! start would, and shows the card for it. Where it names none, the run
+//! writes nothing in the player's own folder and reads nothing there: its
+//! files and any planet it must make go to the folder for temporary files,
+//! and it says so (saves.rs, `aside`).
 //!
 //! Steps, separated by semicolons:
 //!
@@ -26,7 +29,10 @@
 //!     settle          wait until nothing is being worked out (the renderer's
 //!                     shaders too), no order is out,
 //!                     the scenery shows the year on the clock and the camera
-//!                     has come to rest where it was sent
+//!                     has come to rest where it was sent; it stops the run
+//!                     after two minutes in which no month or year came, and
+//!                     at once if the welcome card holds a run on (a script
+//!                     that cannot go on says what stands in its way)
 //!     sample:SECONDS  let the game run and count, frame by frame, where the
 //!                     clock stood, how far the season moved and how long the
 //!                     frames' work took (those a month or a year came in apart)
@@ -56,6 +62,7 @@
 //!                     standing works by the start of its name, pick:pit:KIND
 //!                     the first pit at work of stone, clay, iron or coal
 //!                     (pick:pit:coal:3 the third), and fly the camera to it
+//!                     (pick:town:@largest the town with the most people)
 //!     hover:X,Z       rest the pointer on this spot of the map, which lights
 //!                     what is under it (cursor.rs); hover:none gives it back
 //!                     to the mouse. print says what it rests on and what
@@ -135,7 +142,7 @@
 //!                     reach, price, made, wages, growth, residents, deposits,
 //!                     traffic, workers, market, methods, density, made_km2,
 //!                     made_head, trade, works, routes, migration, owners, cost,
-//!                     gap, makers, costs, or plain (and pill, the
+//!                     gap, makers, costs, good, or plain (and pill, the
 //!                     same) for the Plain map button
 //!     base:WORD       the base under the stack's rows: diorama, faded or paper
 //!     pin             pin the trail's place on the graph over the timeline
@@ -200,6 +207,10 @@
 //!                     step's name, or all
 //!     findgood        press the good's name in the map's column, which opens
 //!                     its card over the goods list
+//!     part:WORD       tick or untick one of the good's three questions on the
+//!                     map's column: makers (who makes it), trade (where it
+//!                     goes) or costs (what it costs); chip:good puts all three
+//!                     on, as a good found by the column's search does
 //!
 //! The lines it prints start with "script:" and go to standard output.
 
@@ -317,6 +328,8 @@ enum Step {
     Index(String),
     /// the good's button on the map's legend, which opens the goods list to find one
     FindGood,
+    /// one of a good's three questions on the map's column, by its place in `GOOD_ASKS`
+    Part(usize),
     /// the Rules tab's chip: a name and the word on its chip
     Rule(String, String),
     /// take the last edit by hand back
@@ -417,7 +430,8 @@ pub struct Script {
     round: Round,
     /// the goods list's rows as the last `rows` found them: each row's name and its top on screen,
     /// and the panels' heights
-    rows: Option<(Vec<(String, f32)>, Vec<f32>)>,
+    rows: Option<(Vec<(String, f32)>, Vec<f32>)>,    /// the year and month worked out when `settle` last saw one come (its two minutes run from then)
+    worked: Option<(usize, usize)>,
 }
 
 /// Where a round to the menu and back has got (`menu`, `again`, `rounds`).
@@ -463,6 +477,11 @@ const EYE_STILL: f32 = 1e-4;
 /// began in, whatever the steps after it do.
 const SHOT_WAIT: u32 = 8;
 
+/// How long `settle` waits, on the wall's clock, with nothing worked out (no month and no year
+/// come) before it stops the run: two minutes, many times the slowest year seen (15 s, a
+/// landfall region in the 1960s, 21 December 2026), so that only a game that hangs is stopped.
+const SETTLE_GIVE_UP: f32 = 120.0;
+
 fn key_code(name: &str) -> Option<KeyCode> {
     let n = name.to_ascii_lowercase();
     Some(match n.as_str() {
@@ -485,6 +504,7 @@ fn key_code(name: &str) -> Option<KeyCode> {
         "6" => KeyCode::Digit6,
         "7" => KeyCode::Digit7,
         "8" => KeyCode::Digit8,
+        "9" => KeyCode::Digit9,
         "a" => KeyCode::KeyA,
         "c" => KeyCode::KeyC,
         "d" => KeyCode::KeyD,
@@ -671,6 +691,10 @@ fn parse(s: &str) -> Result<Vec<Step>, String> {
             },
             "index" if !arg.is_empty() => Step::Index(arg.to_string()),
             "findgood" => Step::FindGood,
+            "part" => Step::Part(match crate::overlay::GOOD_ASKS.iter().position(|a| a.0.eq_ignore_ascii_case(arg)) {
+                Some(i) => i,
+                None => return Err(format!("{part}: the parts of a good are makers, trade and costs")),
+            }),
             // GROUND-BRUSH: the brush drawn from spot to spot (ground.rs)
             "stroke" => match nums()?.as_slice() {
                 v if !v.is_empty() && v.len() % 2 == 0 => Step::Stroke(v.chunks(2).map(|p| (p[0], p[1])).collect()),
@@ -721,7 +745,7 @@ pub fn add(app: &mut App, script: &str, size: (u32, u32), crop: Option<crate::Cr
     if let Some(render) = app.get_sub_app_mut(bevy::render::RenderApp) {
         render.add_systems(bevy::render::Render, render_held.in_set(bevy::render::RenderSystems::Cleanup));
     }
-    app.insert_resource(Script { steps, at: 0, begun: false, until: 0.0, frames: 0, keys: Vec::new(), clicked: None, tally: Tally::default(), image: Handle::default(), closing: None, crop, written: Default::default(), eye_was: None, round: Round::default(), rows: None })
+    app.insert_resource(Script { steps, at: 0, begun: false, until: 0.0, frames: 0, keys: Vec::new(), clicked: None, tally: Tally::default(), image: Handle::default(), closing: None, crop, written: Default::default(), eye_was: None, round: Round::default(), rows: None, worked: None })
         .add_systems(PostStartup, move |mut images: ResMut<Assets<Image>>, mut sc: ResMut<Script>| {
             // with no window, the camera draws into a picture the shot step can save
             let mut img = Image::new_target_texture(size.0, size.1, TextureFormat::Rgba8UnormSrgb, None);
@@ -826,8 +850,19 @@ fn long_texts(world: &mut World) -> Vec<String> {
     out
 }
 
+/// Whether a piece of the interface is on screen: it and every piece it stands in are displayed
+/// and visible. (`Display::None` on a panel hides what is in it without touching their
+/// `InheritedVisibility`, so each piece above is looked at: on 21 December 2026 a click on a
+/// town's page pressed the hidden Edit page's chip of the same words.)
 fn shown(world: &World, e: Entity) -> bool {
-    world.get::<InheritedVisibility>(e).is_none_or(|v| v.get()) && world.get::<Node>(e).is_none_or(|n| n.display != Display::None)
+    let mut at = Some(e);
+    while let Some(e) = at {
+        if world.get::<InheritedVisibility>(e).is_some_and(|v| !v.get()) || world.get::<Node>(e).is_some_and(|n| n.display == Display::None) {
+            return false;
+        }
+        at = world.get::<ChildOf>(e).map(|c| c.parent());
+    }
+    true
 }
 
 /// The layer of the topmost card that covers the whole screen and takes the
@@ -972,6 +1007,12 @@ fn print_state(world: &mut World, note: &str) {
         }
         // the island half's people by age (docs/rules/people.md), as its chart draws them
         if tab == ui::Tab::Markets && world.resource::<UiState>().markets == MarketsShow::Island {
+            // the wage card, the region's and its largest town's (wage_card.rs)
+            let r = &world.resource::<Data>().r;
+            println!("script:   {}", crate::wage_card::said(r, k, None));
+            if let Some(t) = crate::wage_card::largest(r, k) {
+                println!("script:   {}", crate::wage_card::said(r, k, Some(t)));
+            }
             if let Some(line) = crate::ages_chart::said(&world.resource::<Data>().r, k) {
                 println!("script:   {line}");
             }
@@ -1026,6 +1067,11 @@ fn print_state(world: &mut World, note: &str) {
                 println!("script:   {line}");
             }
         }
+        if world.resource::<UiState>().tab == Some(ui::Tab::Laws) {
+            for line in crate::laws_tab::said(world) {
+                println!("script:   {line}");
+            }
+        }
         // the island's money from the record, each December of the last dozen years and the
         // newest month there is, so that a rule of money set by hand can be read in a log
         let r = &world.resource::<Data>().r;
@@ -1061,8 +1107,10 @@ fn rule_chip(world: &mut World, name: &str, word: &str) -> Result<Option<Entity>
     if !world.contains_resource::<crate::sandbox::Sandbox>() {
         return Err("the Rules tab is a sandbox's".to_string());
     }
-    if world.resource::<UiState>().tab != Some(ui::Tab::Rules) {
-        world.resource_mut::<UiState>().tab = Some(ui::Tab::Rules);
+    // a law's chips are on the Laws tab, the rest on the Rules tab
+    let tab = if isostate_core::rulebook::LAWS.iter().any(|l| l.0 == name) { ui::Tab::Laws } else { ui::Tab::Rules };
+    if world.resource::<UiState>().tab != Some(tab) {
+        world.resource_mut::<UiState>().tab = Some(tab);
         return Ok(None);
     }
     let known = world.resource::<crate::rulebook::Known>();
@@ -1381,6 +1429,9 @@ fn goto(world: &mut World, year: i32) {
         Some(at) if world.contains_resource::<crate::sandbox::Sandbox>() => {
             let now = world.resource::<Time>().elapsed_secs();
             let going = world.resource_scope(|world, mut sb: Mut<crate::sandbox::Sandbox>| sb.run_to(&mut world.resource_mut::<Timeline>(), at, k, None, now));
+            if going && world.resource::<Game>().modal() {
+                fail(&format!("goto:{year}: the welcome card is up and the clock waits behind it, so the run on cannot begin (click:Go on first)"));
+            }
             if going {
                 let cut = if k > at.last { format!(" (January {year} is past the run's last year, {}, and the run on stops at its end)", y0 + at.last as i32) } else { String::new() };
                 println!("script: goto:{year}: running on to {}{cut}", to(k.min(at.last)));
@@ -1640,9 +1691,19 @@ fn step(world: &mut World, sc: &mut Script) {
                 sc.frames = sc.frames.saturating_sub(1);
             }
             Step::Settle => {
-                if !sc.begun {
+                // the two minutes are counted on the wall's clock from the last month or year worked
+                // out, so a long run on that is still going is waited for (the game's own clock
+                // gives a slow frame a quarter of a second at most, which stretched them to half an hour)
+                let real = world.resource::<Time<Real>>().elapsed_secs();
+                let worked = world.get_resource::<Live>().map(|live| crate::sandbox::Present::of(world.resource::<Data>(), live)).map(|p| (p.latest, p.months));
+                if !sc.begun || worked != sc.worked {
                     sc.begun = true;
-                    sc.until = now + 120.0;
+                    sc.until = real + SETTLE_GIVE_UP;
+                    sc.worked = worked;
+                }
+                // a card that wants an answer holds the clock: a run on asked for behind it never comes
+                if world.resource::<Game>().modal() && world.get_resource::<crate::sandbox::Sandbox>().is_some_and(|s| s.running()) {
+                    fail("the game cannot settle: the welcome card is up and the run on waits behind it (click:Go on first)");
                 }
                 // (the camera come to rest where it was sent)
                 // (the way it looks, as a unit vector, which a turn moves by its angle in radians)
@@ -1663,9 +1724,12 @@ fn step(world: &mut World, sc: &mut Script) {
                 let undoing = world.get_resource::<crate::take_back::Undo>().is_some_and(|u| u.out());
                 // (and a note's picture written, and every shader the renderer has been asked for made)
                 let shaders = world.get_resource::<crate::PipelinesWaiting>().is_none_or(|w| w.pending() == 0);
-                let quiet = still && shaders && !crate::note::writing() && !stepping(world) && !game.busy && game.follow.is_none() && !running && !asking && !undoing && crate::scenery_ready(world.resource::<Timeline>(), world.resource::<Data>());
-                if !quiet && now >= sc.until {
-                    fail("the game did not settle in two minutes");
+                // (and the ideas panel's chart painted, off the main thread, where it is open)
+                let frame = world.get_resource::<bevy::diagnostic::FrameCount>().map_or(u32::MAX, |f| f.0);
+                let ideas = world.get_resource::<crate::ideas_plate::Plate>().is_none_or(|p| p.painted(frame));
+                let quiet = still && shaders && ideas && !crate::note::writing() && !stepping(world) && !game.busy && game.follow.is_none() && !running && !asking && !undoing && crate::scenery_ready(world.resource::<Timeline>(), world.resource::<Data>());
+                if !quiet && real >= sc.until {
+                    fail("the game did not settle: nothing was worked out for two minutes");
                 }
                 done = quiet;
             }
@@ -1919,7 +1983,11 @@ fn step(world: &mut World, sc: &mut Script) {
             Step::Chip(name) => {
                 // Plain map and the pill are the same chip: the one that asks for no overlay
                 let want: Option<usize> = crate::overlay::parse(&name, &world.resource::<Data>().r).and_then(|p| p.stack);
+                // a good's parts are boxes on the column, not chips (part:WORD presses them): its
+                // stacks are put on the map as a chip would
+                let good_part = want.is_some_and(|i| crate::overlay::stack::good_parts(&crate::overlay::READY[i].stack).is_some());
                 match find_marked::<StackChip>(world, &format!("chip:{name}"), |c| c.0 == want) {
+                    _ if good_part => world.resource_mut::<MapOverlay>().set(want),
                     Ok(e) => press(world, sc, e),
                     // while a stack's rows show, the stacks are behind the column's Stacks button:
                     // it is pressed, and the chip a few frames after
@@ -2224,6 +2292,13 @@ fn step(world: &mut World, sc: &mut Script) {
                         Err(why) => println!("script: no click: {why}"),
                     },
                     None => println!("script: no click: index:{words}: no section or step of that name"),
+                }
+                frame = true;
+            }
+            Step::Part(i) => {
+                match find_marked::<crate::overlay::GoodPart>(world, "part", |p| p.0 == i) {
+                    Ok(e) => press(world, sc, e),
+                    Err(why) => println!("script: no click: {why}"),
                 }
                 frame = true;
             }

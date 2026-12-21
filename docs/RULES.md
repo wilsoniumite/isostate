@@ -8,7 +8,7 @@
 - **Numbers picked by hand: about 360** (365 on 17 December; `who_works` lost three on 18 December; on 19 December `husbandry_boost` went and `farm_mach_boost` was read from a source). Counted as: 69 plain numbers at the top of `Params` that a new game reads (params.rs:778-865, the two news detectors left out); 161 numbers in the tables of the 31 rules that move the game (`Default`/`game()`; the land maker's own numbers left out, as world making); 91 named `const`s in those rules' modules that set behaviour (indexes, unit conversions and drawing left out); and about 55 bare numbers written into rule code (the ones named in the tables below). Some of these carry a written source (the life table, births, the freight pence, the university and berth tables, the bridge spans); they are counted too. Content data (Matter's 113 discovery thresholds, the needs' shares in data/content.toml) is not counted.
 - **Calendar years that change behaviour: 12 places on the settled start, 13 on the landing.** Counted as each place in rule code or rule data where the year of the calendar, not a cause, decides what happens: nine single years (1792 and 1877 count as one rule), two dated tables, and one trend by the year. The list is at the foot of the page.
 
-Grades: **true** = a cause that holds for any good, town or person, numbers from a source or physics; **half** = a real cause with a shape or a number picked by hand carrying weight; **made up** = a cap, a fixed share, a smoothing, a named special case or a date in place of a cause.
+Grades: **true** = a cause that holds for any good, town or person, numbers from a source or physics; **half** = a real cause with a shape or a number picked by hand carrying weight; **made up** = a cap, a fixed share, a smoothing, a named special case or a date in place of a cause; **given** = the state of 1750 taken from history with its source, as the game's opening and not a rule of its running ([designs/given.md](designs/given.md)).
 
 ## Goods and knowledge
 
@@ -96,7 +96,8 @@ Grades: **true** = a cause that holds for any good, town or person, numbers from
 | Carters are people: `carting`, carting.rs | carting takes hands | true | `labor` 1, ≤ `max_share` 0.5 of hands, `adjust` 0.25 |
 | The far cost, far.rs | goods carted to a farm cost more | true | `MOTOR` 0.127, `FAR` 20; journeys named |
 | Care: `care`, care.rs | the old and the rich buy care | made up | `base` 0, `per_old` 0.65, over-80s × 3, `cap` 0.5; `BASE_AFTER` 10 only dates a watched price (care.rs:233, 320) |
-| First people, sim.rs, params.rs | 1750's people where land is fertile | made up | `pop0` 135,000 and `n_towns` 6 to a map of 84 by 120 cells, times the map's area over that (`globeland::AREA_OVER_OLD`, 2 since 20 December 2026: 270,000 and 12); on the half-settled start, the game's, the towns on the old country's half and their people (landfall.rs, `halve`) |
+| First people, sim.rs, params.rs | 1750's people where land is fertile, on the settled start | made up | `pop0` 135,000 and `n_towns` 6 to a map of 84 by 120 cells, times the map's area over that (`globeland::AREA_OVER_OLD`, 2 since 20 December 2026: 270,000 and 12); the towns of the half-settled start too, those on the old country's half (landfall.rs, `halve`) |
+| The old country's people, landfall.rs (`half_people`), the half-settled start, the game's | as full as England in 1751, shared among the old country's towns by the corn land round each | given | `start.density` 45.4 a km² of the old country's open land (`ENGLAND_1751`): 5.92 million people (Wrigley and others 1997, p. 614) on England's 130,310 km² of land (ONS Standard Area Measurements, December 2023); the island's setting `density` takes a fifth to all of it ([rules/landfall.md](rules/landfall.md), "Half settled"). Since 21 December 2026, in place of `pop0`'s share |
 
 ## Towns
 
@@ -132,6 +133,11 @@ Grades: **true** = a cause that holds for any good, town or person, numbers from
 | The book of acts, purse.rs:136-151 | schools and pensions met by the island | made up in timing | none before 1900; schools when towns hold 30%, then 6, 9, 11 years each 25 years; pension when over-64s pass 5.5% (70, 0.2 of the wage), later at 12 baskets a head (65, 0.25); teachers `school_hands` 0.1 a pupil, ≤ 0.25 of the hands left after carters, sinkers, navvies and menders (purse.rs:150, 353); school from 5 |
 | The university, university.rs | higher schooling paid by the treasury | half | first 5 years after the first schools act, second 50 after; intake by the table of years 1900-2050 (sourced); 3 years; staff 0.15 a student, two thirds teaching; rooms 60 a student, wear 0.02; ≤ 0.25 of the hands the teachers leave (university.rs:89, 555); a sixth of the treasury a month |
 | Pay by class: `pay`, pay.rs | (watches only) | | `bend` 0.3, `follow_years` 10 move nothing |
+| The rent dividend, econ.rs (`pay_rent`), [laws.md](rules/laws.md) | a part of the rent paid by head through the fund | made up: a law with no cause yet | the chips none, 25%, 50%, all; the game plays at none |
+| Who pays and who gets, laws.rs ([laws.md](rules/laws.md)) | last year's books read under each other answer (watches only) | | a farthing a head is neither for nor against |
+| The rate on rent: `state.tax`, purse.rs ([state.md](rules/state.md)) | the budget laid on the land's rent first, pay for the rest | made up: a law with no cause yet | the answers pay and rent; the game plays at pay; the rent's growth taken as pay's |
+| Poor relief: `state.relief`, purse.rs ([relief.md](rules/relief.md)) | the workers short of food given the money to buy it, out of a rate on the town's rent | made up: a law with no cause yet | the answers none and the parish; the game plays at none; fills to `dearth_from`, the dearth's line |
+| Coverage, purse.rs ([gauges.md](rules/gauges.md)) | the year's rent over a modest living for everybody, Allen's respectable basket a head; beside it the rent over everybody's floors (watches only) | | none |
 
 ## Rules that only watch
 

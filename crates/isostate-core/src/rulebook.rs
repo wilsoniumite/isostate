@@ -41,7 +41,6 @@ pub const GROUPS: &[(&str, Rows)] = &[
     ]),
     ("Money and trade", &[
         ("money.growth", "Annual growth of the money supply"),
-        ("rent_regime", "Recipient of land rent"),
         ("freight", "Cost of moving goods"),
         ("trade_cap", "Share of stocks merchants can ship"),
     ]),
@@ -51,26 +50,40 @@ pub const GROUPS: &[(&str, Rows)] = &[
         ("canals.hurdle", "Return needed to build a canal"),
         ("rail_hurdle", "Return needed to build a railway"),
     ]),
-    ("Ideas and education", &[
+    ("Ideas", &[
         ("discovery_rate", "Chance of discovery once ready"),
         ("diffusion_rate", "Speed of learning from other towns"),
-        ("state.school_years", "Years of public schooling"),
-        ("state.university_share", "Share of students going to university"),
-    ]),
-    ("Work and pensions", &[
-        ("state.pension_age", "Retirement age"),
-        ("state.pension_share", "Pension as a share of the local wage"),
     ]),
 ];
+
+/// The laws (docs/rules/laws.md): the questions a region has settled, on the
+/// Laws tab and not the Rules tab. Each is a name an edit sets, as a rule's is.
+pub const LAWS: Rows = &[
+    ("rent_by_head", "Rent dividend"),
+    ("state.school_years", "Public schooling"),
+    ("state.pension_age", "Pension age"),
+    ("state.pension_share", "Pension"),
+    ("state.university_share", "University places"),
+    ("state.tax", "Tax base"),
+    ("state.relief", "Poor relief"),
+];
+
+/// The group the laws' entries carry (`Entry::rule`).
+pub const LAWS_GROUP: &str = "Laws";
 
 /// The small list used by games, in display order. Research tools can
 /// still inspect the whole parameter set through `rulebook`.
 pub fn player_names() -> impl Iterator<Item = &'static str> {
-    GROUPS.iter().flat_map(|(_, rows)| rows.iter().map(|r| r.0))
+    groups().flat_map(|(_, rows)| rows.iter().map(|r| r.0))
+}
+
+/// The Rules tab's groups, then the laws as one more.
+fn groups() -> impl Iterator<Item = (&'static str, Rows)> {
+    GROUPS.iter().copied().chain(std::iter::once((LAWS_GROUP, LAWS)))
 }
 
 pub fn label(name: &str) -> &str {
-    GROUPS.iter().flat_map(|(_, rows)| rows.iter()).find(|r| r.0 == name).map_or(name, |r| r.1)
+    groups().flat_map(|(_, rows)| rows.iter()).find(|r| r.0 == name).map_or(name, |r| r.1)
 }
 
 /// Use the same units in the panel, the news, the order and its undo.
@@ -84,21 +97,27 @@ pub fn display_value(name: &str, value: &Value) -> String {
     let rounded = |n: f64| (n * 1e6).round() / 1e6;
     match name {
         "money.growth" | "hurdle" | "canals.hurdle" | "rail_hurdle" | "state.pension_share"
-        | "state.university_share" | "harvest.foreseen" | "discovery_rate" | "trade_cap" => format!("{}%", rounded(100.0 * x)),
+        | "state.university_share" | "harvest.foreseen" | "discovery_rate" | "trade_cap" | "rent_by_head" => format!("{}%", rounded(100.0 * x)),
         "state.school_years" => format!("{} years", rounded(x)),
+        // the laws of two answers, by their words
+        "state.tax" | "state.relief" => FIGURES.iter().find(|f| f.0 == name).and_then(|f| f.1.iter().find(|o| o.1 == x)).map_or_else(|| rounded(x).to_string(), |o| o.0.to_string()),
         _ => rounded(x).to_string(),
     }
 }
 
 /// Numbers offered at figures of their own rather than as shares of the game's:
-/// the state's four chips (docs/rules/state.md). "The book" (below nothing)
-/// leaves the law to the book of acts; any other figure overrides it from the
-/// year it is set.
-pub const FIGURES: [(&str, &[(&str, f64)]); 4] = [
+/// the laws' answers (docs/rules/laws.md). For the state's four, "The book"
+/// (below nothing) leaves the law to the book of acts; any other figure
+/// overrides it from the year it is set (docs/rules/state.md). The rent
+/// dividend's ends are the two old answers, the landlords and the commons.
+pub const FIGURES: [(&str, &[(&str, f64)]); 7] = [
+    ("rent_by_head", &[("None", 0.0), ("25%", 0.25), ("50%", 0.5), ("All", 1.0)]),
     ("state.school_years", &[("The book", -1.0), ("None", 0.0), ("6 years", 6.0), ("9 years", 9.0), ("11 years", 11.0), ("13 years", 13.0)]),
     ("state.pension_age", &[("The book", -1.0), ("60", 60.0), ("65", 65.0), ("70", 70.0)]),
-    ("state.pension_share", &[("The book", -1.0), ("None", 0.0), ("A fifth", 0.2), ("A quarter", 0.25), ("Two fifths", 0.4)]),
-    ("state.university_share", &[("The book", -1.0), ("None", 0.0), ("A twentieth", 0.05), ("A sixth", 0.15), ("A third", 0.33), ("Half", 0.5)]),
+    ("state.pension_share", &[("The book", -1.0), ("None", 0.0), ("20%", 0.2), ("25%", 0.25), ("40%", 0.4)]),
+    ("state.university_share", &[("The book", -1.0), ("None", 0.0), ("5%", 0.05), ("15%", 0.15), ("33%", 0.33), ("50%", 0.5)]),
+    ("state.tax", &[("Pay", 0.0), ("Rent", 1.0)]),
+    ("state.relief", &[("None", 0.0), ("Parish", 1.0)]),
 ];
 
 /// The word a name fixed when the island is made carries in place of offers.
@@ -187,6 +206,7 @@ fn to_json<T: Serialize>(x: &T) -> Option<Value> {
 fn skipped(P: &Params, name: &str) -> Option<Value> {
     match name {
         "years_purchase" => to_json(&P.years_purchase),
+        "rent_by_head" => to_json(&P.rent_by_head),
         "end_year" => to_json(&P.end_year),
         _ => params::rule_named(name).map(|r| (r.default)()),
     }
@@ -199,6 +219,7 @@ fn skipped_inside(P: &Params, rule: &str) -> Vec<(&'static str, Value)> {
         "works" => vec![
             ("plant_parts", json!(P.works.plant_parts)), ("whole_plant", json!(P.works.whole_plant)),
         ],
+        "state" => vec![("tax", json!(P.state.tax)), ("relief", json!(P.state.relief))],
         _ => Vec::new(),
     }
 }
@@ -330,7 +351,7 @@ pub fn player_rules(run: &Params) -> Vec<Entry> {
     let mut game: HashMap<_, _> = flat(&default_params()).into_iter().collect();
     let mut current: HashMap<_, _> = flat(run).into_iter().collect();
     let mut out = Vec::new();
-    for &(group, rows) in GROUPS {
+    for (group, rows) in groups() {
         for &(name, _) in rows {
             if edits::fixed_by_game(name) {
                 continue;

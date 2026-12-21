@@ -375,6 +375,8 @@ pub struct MapOverlay {
     pub swipe_at: f32,
     /// the sheet of years side by side is open (sheet.rs)
     pub sheet: bool,
+    /// the camera is near enough to tell a town's works apart (`NEAR`)
+    pub near: bool,
 }
 
 /// A stack the player kept under a name (`KEPT_FILE`).
@@ -462,10 +464,24 @@ pub struct Marks {
     /// the Migration's rings: each town that gained or lost people in the year, the ring's width
     /// in pixels, and whether it gained (`arcs::rings`)
     pub rings: Vec<(usize, f32, bool)>,
+    /// discs at squares in place of towns, where the camera is near enough to tell a town's works
+    /// apart (`MapOverlay::near`): the square and the radius in pixels
+    pub spots: Vec<(usize, f32)>,
+    /// Where it goes's rings: each town that used the good, and the ring's radius in pixels, on
+    /// one scale with the discs
+    pub uses: Vec<(usize, f32)>,
 }
 
 /// The widest a town's disc is drawn, in pixels: the radius of the greatest figure on its scale.
 pub const DISC_MAX: f32 = 24.0;
+/// The least a disc or a ring is drawn, in pixels, however small its figure.
+pub const DISC_LEAST: f32 = 3.0;
+/// Nearer than this many squares the camera tells a town's works apart, and a good's discs stand
+/// at its works and pits; farther than `FAR_AGAIN` they go back to the towns (between, they stay
+/// as they were, so a camera resting at the line does not flicker). Picked by hand: at 40 squares
+/// a square is some 30 pixels across in a window 1,000 high.
+pub const NEAR: f32 = 40.0;
+pub const FAR_AGAIN: f32 = 46.0;
 /// Half the side of the greatest works' symbol, in pixels.
 pub const WORKS_MAX: f32 = 9.0;
 
@@ -484,6 +500,7 @@ struct Painted {
     span: Option<Since>,
     ends: u64,
     compare: Option<usize>,
+    near: bool,
 }
 
 /// What the brush has painted since the last year came, until the next one
@@ -554,6 +571,7 @@ impl MapOverlay {
             compare: None,
             swipe_at: 0.5,
             sheet: false,
+            near: false,
         }
     }
 
@@ -696,6 +714,22 @@ impl MapOverlay {
         }
     }
 
+    /// One of a good's parts turned on or off (`GOOD_ASKS`), the others staying; from a view that
+    /// is not the good's, the part alone. With none left on, the map is plain.
+    pub fn toggle_part(&mut self, i: usize) {
+        let mut parts = stack::good_parts(&self.stack).filter(|_| self.on()).unwrap_or([false; stack::GOOD_PARTS]);
+        if let Some(p) = parts.get_mut(i) {
+            *p = !*p;
+        }
+        self.stack = if parts.contains(&true) { stack::good_stack(parts) } else { Stack::PLAIN };
+        self.list = false;
+        self.layers = false;
+        self.target = Row::Colour;
+        if let Some(j) = self.ready() {
+            self.last = j;
+        }
+    }
+
     /// The column lists the stacks, as its Stacks button does.
     pub fn list_stacks(&mut self) {
         if !self.list {
@@ -760,7 +794,7 @@ impl MapOverlay {
 
     /// The range a measure's colours are spread over now.
     pub fn range(&self, kind: M) -> Range {
-        let stack = self.ready().filter(|_| self.stack.get(Row::Colour) == Some(kind)).and_then(|i| READY[i].range);
+        let stack = self.ready().filter(|_| self.stack.get(Row::Colour) == Some(kind)).and_then(|i| READY[i].range).or_else(|| stack::good_parts(&self.stack).map(|_| Range::Year));
         self.ranges.get(&kind).copied().or(stack).unwrap_or(kind.row().range)
     }
 
@@ -1395,6 +1429,22 @@ pub struct Legend {
     /// the Deposits view's "Missing": each ground the region lacks that stops
     /// a good, and the goods it stops (`Holds::missing`)
     pub missing: Vec<(String, Vec<String>)>,
+    /// the marks a row puts on the map at three sizes, as large as they are drawn, each with the
+    /// figure it stands for: the discs' and rings' radius, the lines' width, in pixels
+    pub shapes: Vec<(Shape, f32, String)>,
+}
+
+/// A mark of the map as its legend shows it.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Shape {
+    /// a white disc with an ink edge, as large in area as its figure (a town's or a works' output)
+    Disc,
+    /// a ring, as large in area as its figure (what a town used)
+    Ring,
+    /// a line, as wide as its figure (what went from one town to another)
+    Line,
+    /// a line of people who moved, in the migration's ink
+    Moves,
 }
 
 /// A legend of the Deposits view, with the grounds the region lacks below it.
@@ -1661,6 +1711,7 @@ pub fn trend_wash(r: &Replay, k: usize, kind: M, which: usize, since: impl Into<
         movers: Some(trend::movers(r, &m)),
         ratio: None,
         missing: Vec::new(),
+        shapes: Vec::new(),
     };
     Wash { under, cells, legend, soft, lines }
 }
@@ -1689,8 +1740,6 @@ struct LegendBody;
 #[derive(Component)]
 struct Chosen;
 
-/// Room for a good's name between Back and Next on the price map's card: a label of 24 characters.
-const GOOD_BOX_W: f32 = 172.0;
 /// The card's padding either side: its figures are laid out to the column's width less this.
 const CARD_PAD: f32 = 14.0;
 
@@ -1698,9 +1747,17 @@ const CARD_PAD: f32 = 14.0;
 #[derive(Component, Clone, Copy)]
 pub struct StackChip(pub Option<usize>);
 
-/// An answer of the column's search: a measure, and the good or kind of ground it takes.
-#[derive(Component, Clone, Copy)]
-pub struct SearchHit(pub M, pub Option<usize>);
+/// An answer of the column's search: a measure, and the good or kind of ground it takes; or with
+/// `Whole`, a good's whole map, its three forms at once (`stack::good_stack`).
+#[derive(Component, Clone, Copy, PartialEq, Debug)]
+pub struct SearchHit(pub M, pub Option<usize>, pub Answer);
+
+/// What an answer of the search puts on the map.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum Answer {
+    Measure,
+    Whole,
+}
 
 /// A row of the stack turned on or off.
 #[derive(Component, Clone, Copy)]
@@ -1731,9 +1788,24 @@ pub struct KeepButton;
 #[derive(Component, Clone, Copy)]
 pub struct KeptChip(pub usize);
 
-/// The kind of ground before or after the one mapped.
+/// A kind of ground the Deposits view can map, by its place in `KINDS`: a press maps it.
 #[derive(Component, Clone, Copy)]
-pub struct GoodStep(pub i32);
+pub struct GroundChip(pub usize);
+
+/// Where the crops and the fish begin in `KINDS`: before them the land's own fields and the mines.
+fn crops_from() -> usize {
+    KINDS.iter().position(|k| k.word == "wheat").unwrap_or(KINDS.len())
+}
+
+/// The kinds of ground the region holds, by their places in `KINDS`.
+pub fn grounds_held(r: &Replay) -> Vec<usize> {
+    (0..KINDS.len()).filter(|&i| kind_held(r, i)).collect()
+}
+
+/// One of a good's three questions on the column (`GOOD_ASKS`), by its place: a press turns its
+/// form on the map on or off, the others staying as they are.
+#[derive(Component, Clone, Copy)]
+pub struct GoodPart(pub usize);
 
 /// The good the map's column asks of, named over its three questions as a button: it opens the
 /// good's card over the goods list (goods_card.rs), whose Made from and Goes into walk the chain
@@ -1891,7 +1963,15 @@ pub struct MoverRow(pub usize);
 
 pub fn plugin(app: &mut App) {
     app.add_systems(Update, map_marks.before(paint));
-    app.add_systems(PostStartup, setup).add_systems(Update, (follow_trail, column_input, input, open_good_card, paint, base_scenery, legend_card, reveal).chain());
+    app.add_systems(PostStartup, setup).add_systems(Update, (follow_trail, watch_near, column_input, input, open_good_card, paint, base_scenery, legend_card, reveal).chain());
+}
+
+/// Whether the camera is near enough to tell a town's works apart (`NEAR`, `FAR_AGAIN`).
+fn watch_near(orbit: Res<crate::Orbit>, mut ov: ResMut<MapOverlay>) {
+    let near = if ov.near { orbit.dist < FAR_AGAIN } else { orbit.dist < NEAR };
+    if near != ov.near {
+        ov.near = near;
+    }
 }
 
 /// The good follows the trail (docs/designs/map-views.md, "One state"): a
@@ -1944,7 +2024,8 @@ fn reveal(
     mut pending: Local<bool>,
     mut last_h: Local<f32>,
     chosen: Query<(&ComputedNode, &bevy::ui::UiGlobalTransform), (With<Chosen>, Without<LegendBody>)>,
-    mut body: Query<(&mut bevy::ui::ScrollPosition, &ComputedNode, &bevy::ui::UiGlobalTransform), With<LegendBody>>,
+    mut body: Query<(&mut bevy::ui::ScrollPosition, &ComputedNode, &bevy::ui::UiGlobalTransform, Option<&Children>), With<LegendBody>>,
+    pieces: Query<(&ComputedNode, Has<Chosen>), Without<LegendBody>>,
 ) {
     if Some(ov.stack) != *last {
         *last = Some(ov.stack);
@@ -1954,7 +2035,12 @@ fn reveal(
     if !ov.on() {
         return;
     }
-    let Ok((mut s, list, at)) = body.single_mut() else { return };
+    let Ok((mut s, list, at, children)) = body.single_mut() else { return };
+    // what stands above the view's legend where the legend leads the list: the head, Map and its
+    // buttons, the cut's key if it is on, and the view's name (`legend_card`); none where the first
+    // piece chosen is further down, a row of the list
+    let lead: Vec<(f32, bool)> = children.map_or(Vec::new(), |c| c.iter().take(4).filter_map(|h| pieces.get(h).ok()).map(|(n, chosen)| (n.size().y, chosen)).collect());
+    let head = lead.iter().position(|l| l.1).map_or(f32::NEG_INFINITY, |at| lead[..at].iter().map(|l| l.0).sum());
     let spans: Vec<(f32, f32)> = chosen.iter().filter(|(c, _)| c.size().y > 0.0).map(|(c, t)| (t.translation.y - c.size().y / 2.0, t.translation.y + c.size().y / 2.0)).collect();
     // (laid out the frame after the card was made again)
     if spans.len() < 2 || list.size().y <= 0.0 {
@@ -1972,6 +2058,10 @@ fn reveal(
     let now = list.scroll_position.y;
     // in the list's own pixels, from the top of what it holds
     let (top, bottom) = (top - view_top + now, bottom - view_top + now);
+    // a legend that stands right under the head and the view's name is shown with them: the list
+    // is not scrolled past its own title to show it (21 December 2026: at 1280 by 720 the card lost
+    // "Map" and the view's name that way)
+    let top = if top <= head + 24.0 { 0.0 } else { top };
     let most = (list.content_size().y - room).max(0.0);
     let want = now.max(bottom - room).min(top).clamp(0.0, most);
     if (want - now).abs() > 0.5 {
@@ -1995,6 +2085,7 @@ fn column_input(
     rows: (Query<(&Interaction, &RowToggle), Changed<Interaction>>, Query<(&Interaction, &RowPick), Changed<Interaction>>, Query<(&Interaction, &BaseChip), Changed<Interaction>>),
     buttons: (Query<&Interaction, (Changed<Interaction>, With<LayersButton>)>, Query<&Interaction, (Changed<Interaction>, With<KeepButton>)>, Query<(&Interaction, &KeptChip), Changed<Interaction>>),
     more: Query<&Interaction, (Changed<Interaction>, With<MoreViews>)>,
+    good_parts: Query<(&Interaction, &GoodPart), Changed<Interaction>>,
 ) {
     // (the column is drawn again when what it shows changes here)
     let before = (ov.stack, ov.list, ov.target, ov.layers, ov.more);
@@ -2025,6 +2116,11 @@ fn column_input(
     if more.iter().any(|i| *i == Interaction::Pressed) {
         ov.more = !ov.more;
     }
+    for (i, part) in &good_parts {
+        if *i == Interaction::Pressed {
+            ov.toggle_part(part.0);
+        }
+    }
     if keeps.iter().any(|i| *i == Interaction::Pressed) {
         let name = ov.ready().map_or("", |i| READY[i].name).to_string();
         search.set(crate::search::NAME, &name);
@@ -2049,10 +2145,11 @@ fn column_input(
     if enter == Some(crate::search::MAP) {
         hit = hit.or_else(|| search_hits(&data.r, search.of(crate::search::MAP), fits).first().copied());
     }
-    if let Some(SearchHit(m, which)) = hit {
-        match fits {
-            Some(row) => ov.stack.set(row, Some(m)),
-            None => ov.show(m),
+    if let Some(SearchHit(m, which, answer)) = hit {
+        match (fits, answer) {
+            (_, Answer::Whole) => ov.set(stack::ready("good")),
+            (Some(row), _) => ov.stack.set(row, Some(m)),
+            (None, _) => ov.show(m),
         }
         match (m.row().takes, which) {
             (Takes::Good, Some(g)) => ov.good = g,
@@ -2092,7 +2189,7 @@ fn input(
     units: Query<(&Interaction, &UnitChip), Changed<Interaction>>,
     since_chips: Query<(&Interaction, Option<&SinceChip>, Option<&SinceOff>), (Changed<Interaction>, Or<(With<SinceChip>, With<SinceOff>)>)>,
     mut movers: Query<(&Interaction, &MoverRow, &mut BackgroundColor), Changed<Interaction>>,
-    steps: Query<(&Interaction, &GoodStep), Changed<Interaction>>,
+    ground_chips: Query<(&Interaction, &GroundChip), Changed<Interaction>>,
     cards: Res<crate::game::CardOpen>,
     tl: Res<Timeline>,
     mut o: ResMut<crate::Orbit>,
@@ -2162,13 +2259,13 @@ fn input(
     let takes = main.map_or(Takes::Nothing, |m| m.row().takes);
     let mut turn = 0;
     // G steps the good named at the column's head, or the kind of ground a view of the ground
-    // maps, and Shift and G back; the ground's Back and Next do the same
+    // maps, and Shift and G back
     if keys.just_pressed(KeyCode::KeyG) && !cards.0 {
         turn = if shift { -1 } else { 1 };
     }
-    for (i, s) in &steps {
-        if *i == Interaction::Pressed {
-            turn = s.0;
+    for (i, g) in &ground_chips {
+        if *i == Interaction::Pressed && ov.deposit != g.0 {
+            ov.deposit = g.0;
         }
     }
     for (i, chip) in &chips {
@@ -2223,14 +2320,22 @@ pub fn search_hits(r: &Replay, words: &str, fits: Option<Row>) -> Vec<SearchHit>
     }
     let mut out = search_all(r, words);
     if let Some(row) = fits {
-        out.retain(|h| h.0.row().rows.contains(&row));
+        out.retain(|h| h.2 == Answer::Measure && h.0.row().rows.contains(&row));
     }
     out.truncate(HITS);
     out
 }
 
 fn search_all(r: &Replay, words: &str) -> Vec<SearchHit> {
-    let mut out: Vec<SearchHit> = M::all().filter(|m| crate::search::matches(words, m.row().term) || crate::search::matches(words, m.word())).map(|m| SearchHit(m, None)).collect();
+    let mut out: Vec<SearchHit> = M::all().filter(|m| crate::search::matches(words, m.row().term) || crate::search::matches(words, m.word())).map(|m| SearchHit(m, None, Answer::Measure)).collect();
+    // a good named alone: first its whole map, who makes it, where it goes and what it costs
+    if out.is_empty() {
+        for (g, good) in r.header.goods.iter().enumerate() {
+            if crate::search::matches(words, &good.label) || crate::search::matches(words, &good.name) {
+                out.push(SearchHit(M::MADE, Some(g), Answer::Whole));
+            }
+        }
+    }
     // the words may name the measure and the good together ("price coal"), or the good alone
     let split = |m: M| -> Vec<String> {
         let mut rest = Vec::new();
@@ -2250,7 +2355,7 @@ fn search_all(r: &Replay, words: &str) -> Vec<SearchHit> {
             Takes::Good => {
                 for (g, good) in r.header.goods.iter().enumerate() {
                     if crate::search::matches(&rest, &good.label) || crate::search::matches(&rest, &good.name) {
-                        out.push(SearchHit(m, Some(g)));
+                        out.push(SearchHit(m, Some(g), Answer::Measure));
                     }
                 }
             }
@@ -2258,7 +2363,7 @@ fn search_all(r: &Replay, words: &str) -> Vec<SearchHit> {
                 // (the grounds the region holds: a region holds a few of them)
                 for (i, k) in KINDS.iter().enumerate().filter(|&(i, _)| kind_held(r, i)) {
                     if crate::search::matches(&rest, k.label) {
-                        out.push(SearchHit(m, Some(i)));
+                        out.push(SearchHit(m, Some(i), Answer::Measure));
                     }
                 }
             }
@@ -2274,6 +2379,9 @@ pub const HITS: usize = 8;
 /// An answer's words: the measure's term, and the good or kind it takes.
 pub fn hit_words(r: &Replay, h: &SearchHit) -> String {
     let term = h.0.row().term;
+    if let (Answer::Whole, Some(g)) = (h.2, h.1) {
+        return r.header.goods.get(g).map_or(String::new(), |g| g.label.clone());
+    }
     match (h.0.row().takes, h.1) {
         (Takes::Good, Some(g)) => format!("{term} \u{00b7} {}", r.header.goods.get(g).map_or("", |g| g.label.as_str())),
         (Takes::Ground, Some(i)) => format!("{term} \u{00b7} {}", KINDS.get(i).map_or("", |k| k.label)),
@@ -2408,6 +2516,7 @@ pub(crate) fn paint(
         span,
         ends: ov.ends.version,
         compare: ov.compare,
+        near: ov.near && stack.get(Row::Towns) == Some(M::MADE),
     };
     if ov.painted == Some(key(&ov)) {
         return;
@@ -2420,6 +2529,9 @@ pub(crate) fn paint(
     let mut other: Option<Wash> = None;
     let mut marks = Marks::default();
     let mut band: Option<Vec<u8>> = None;
+    // a good's discs and rings, on one scale (map-read): what each town made, or each works where
+    // the camera is near, and what each town used
+    let good = GoodMarks::of(r, k, good, stack.get(Row::Towns) == Some(M::MADE), stack.get(Row::Flows) == Some(M::TRADE), ov.near);
     for (row, m) in stack.layers() {
         let which = ov.which(m);
         let here = |want: bool| if want { month.as_ref() } else { None };
@@ -2484,6 +2596,14 @@ pub(crate) fn paint(
                     Takes::Good => format!("{} \u{00b7} {label}", m.row().term),
                     _ => m.row().term.to_string(),
                 };
+                if row == Row::Towns && m == M::MADE && then.is_none() {
+                    if let Some(gm) = good.as_ref() {
+                        marks.discs = gm.discs.clone();
+                        marks.spots = gm.spots.clone();
+                        legends[row as usize] = Some(gm.disc_legend(r, k));
+                        continue;
+                    }
+                }
                 if row == Row::Towns {
                     // a disc's area is its figure: the greatest this year is the widest, or of
                     // either year where two are compared, so a disc's size is one figure on both sides
@@ -2500,7 +2620,7 @@ pub(crate) fn paint(
                     let sizes = vec![(DISC_MAX * 0.5, tick(hi / 4.0)), (DISC_MAX, tick(hi))];
                     legends[row as usize] = Some(Legend { ticks: sizes.iter().map(|s| (s.0, s.1.clone())).collect(), ends: format!("{} to {}", tick(hi / 4.0), tick(hi)), ..measure::no_scale(term, note) });
                 } else {
-                    let words = |v: f32| if m.row().money { coin(v) } else { (m.row().tick)(v) };
+                    let words = |v: f32| if m.row().money { coin(v) } else if m.row().takes == Takes::Good { measure::good_amount(r, which, v) } else { (m.row().tick)(v) };
                     marks.figures = values.iter().map(|&(t, v)| (t, words(v))).collect();
                     let note = format!("{term}, written under each town's name.");
                     legends[row as usize] = Some(measure::no_scale(term, note));
@@ -2528,6 +2648,12 @@ pub(crate) fn paint(
                 let mut l = painted.legend;
                 if row == Row::Flows && m == M::MIGRATION {
                     marks.rings = crate::arcs::rings(r, k);
+                }
+                if row == Row::Flows && m == M::TRADE {
+                    if let Some(gm) = good.as_ref() {
+                        marks.uses = gm.uses.clone();
+                        l = gm.line_legend(r, k, l, stack.get(Row::Towns) == Some(M::MADE));
+                    }
                 }
                 // (the flows are laid on the ground as meshes of the year on the clock, and are
                 // not cut at the swipe's line as the ground's tints and the towns' discs are)
@@ -2626,8 +2752,167 @@ pub(crate) fn paint(
     }
 }
 
+/// A figure rounded down to one, two or five times a power of ten: the smaller discs' and lines'
+/// of a legend.
+pub fn round_down(v: f32) -> f32 {
+    if !(v > 0.0) || !v.is_finite() {
+        return 0.0;
+    }
+    let p = 10f32.powf(v.log10().floor());
+    [5.0, 2.0, 1.0].into_iter().map(|m| m * p).find(|&x| x <= v * 1.0001).unwrap_or(p)
+}
+
+/// A good's discs and rings of a year, on one scale: the discs at the towns by their output, or
+/// at the works and pits where the camera is near, and the rings at the towns by their use
+/// (docs/designs/map-views.md, "A good's map"). Their figures are in the good's unit on the map (`good_unit`).
+pub struct GoodMarks {
+    pub g: usize,
+    /// the greatest figure, rounded up: a disc or ring of it is `DISC_MAX` in radius, in the unit on the map
+    pub hi: f32,
+    pub discs: Vec<(usize, f32)>,
+    pub spots: Vec<(usize, f32)>,
+    pub uses: Vec<(usize, f32)>,
+    /// the year's whole output and use, in the unit on the map, the towns making and using, and
+    /// the works and pits drawn
+    pub made: f32,
+    pub used: f32,
+    pub makers: usize,
+    pub users: usize,
+    pub works: usize,
+    /// whether the rings are on
+    pub show_used: bool,
+}
+
+impl GoodMarks {
+    pub fn of(r: &Replay, k: usize, g: usize, show_made: bool, show_used: bool, near: bool) -> Option<GoodMarks> {
+        if !show_made && !show_used || g >= r.header.goods.len() {
+            return None;
+        }
+        let ng = r.header.goods.len();
+        let (_, per) = measure::good_unit(r, g);
+        let active = |t: usize| r.town_active.get(k * r.n_towns + t).is_some_and(|&a| a > 0);
+        let towns = 0..r.n_towns.min(r.header.towns.len());
+        let made: Vec<(usize, f32)> = towns.clone().filter(|&t| active(t)).filter_map(|t| r.holds.made(k, t, g, ng).filter(|v| v.is_finite() && *v > 0.0).map(|v| (t, v * per))).collect();
+        let used: Vec<(usize, f32)> = towns.filter(|&t| active(t)).filter_map(|t| r.holds.used(k, t, g, ng).filter(|v| v.is_finite() && *v > 0.0).map(|v| (t, v * per))).collect();
+        let spots: Vec<(usize, f32)> = if near && show_made { works_making(r, k, g).into_iter().map(|(c, v)| (c, v * per)).collect() } else { Vec::new() };
+        let mut top = 0.0f32;
+        // (near, the discs are the firms' and pits', on a scale of their own with the rings)
+        if show_made {
+            top = if spots.is_empty() { &made } else { &spots }.iter().map(|v| v.1).fold(top, f32::max);
+        }
+        if show_used {
+            top = used.iter().map(|v| v.1).fold(top, f32::max);
+        }
+        let hi = round_up(top);
+        let radius = |v: f32| (DISC_MAX * (v / hi.max(1e-9)).sqrt()).max(DISC_LEAST);
+        let sized = |v: &[(usize, f32)]| v.iter().map(|&(t, q)| (t, radius(q))).collect::<Vec<_>>();
+        Some(GoodMarks {
+            g,
+            hi,
+            discs: if show_made && spots.is_empty() { sized(&made) } else { Vec::new() },
+            spots: sized(&spots),
+            uses: if show_used { sized(&used) } else { Vec::new() },
+            made: made.iter().map(|v| v.1).sum(),
+            used: used.iter().map(|v| v.1).sum(),
+            makers: made.len(),
+            users: used.len(),
+            works: spots.len(),
+            show_used,
+        })
+    }
+
+    /// Three figures of the discs' scale, the greatest first, each with its radius in pixels.
+    fn sizes(&self, r: &Replay) -> Vec<(f32, String)> {
+        let (unit, _) = measure::good_unit(r, self.g);
+        [self.hi, round_down(self.hi / 4.0), round_down(self.hi / 20.0)].into_iter().map(|v| ((DISC_MAX * (v / self.hi.max(1e-9)).sqrt()).max(DISC_LEAST), format!("{} {unit}", amount(v)))).collect()
+    }
+
+    /// The Towns row's legend: three nested discs with their figures.
+    pub fn disc_legend(&self, r: &Replay, k: usize) -> Legend {
+        let label = measure::good_label(r, self.g);
+        let (unit, _) = measure::good_unit(r, self.g);
+        let year = r.y0 + k as i32;
+        let title = format!("Output \u{00b7} {unit} /yr \u{00b7} {year}");
+        let mut note = if self.spots.is_empty() {
+            format!("A disc at each town that made {label} in {year}, its area the town's output in the year. {} towns made {} {unit} in all.", self.makers, amount(self.made))
+        } else {
+            format!("A disc at each firm and pit that made {label} in {year}, its area the output in the year. A town's output is shared among its firms by their capacity.")
+        };
+        if self.show_used {
+            note += " The rings of use are on the same scale.";
+        }
+        let shapes = self.sizes(r).into_iter().map(|(rad, w)| (Shape::Disc, rad, w)).collect();
+        Legend { shapes, ends: format!("{} towns, {} works, widest {}", self.makers, self.works, amount(self.hi)), ..measure::no_scale(title, note) }
+    }
+
+    /// The Flows row's legend of the trade: three line widths, and the rings, nested where no
+    /// discs show their scale.
+    pub fn line_legend(&self, r: &Replay, k: usize, l: Legend, discs_shown: bool) -> Legend {
+        let (unit, per) = measure::good_unit(r, self.g);
+        let year = r.y0 + k as i32;
+        let label = measure::good_label(r, self.g);
+        let mut shapes = Vec::new();
+        if let Some(hi) = crate::arcs::trade_hi(r, k, self.g) {
+            let hi = hi * per;
+            for v in [hi, round_down(hi / 2.0), round_down(hi / 10.0)] {
+                shapes.push((Shape::Line, (crate::arcs::LINE_MAX * v / hi).max(crate::arcs::LINE_LEAST), format!("{} {unit}", amount(v))));
+            }
+        }
+        if discs_shown {
+            // one ring says the rings share the discs' scale
+            shapes.push((Shape::Ring, DISC_MAX * 0.5, "Use".to_string()));
+        } else {
+            shapes.extend(self.sizes(r).into_iter().map(|(rad, w)| (Shape::Ring, rad, w)));
+        }
+        let note = format!("{} A ring at each town that used {label}, its area what the town's households, firms and farms bought in the year. {} towns used {} {unit} in all.", l.note, self.users, amount(self.used));
+        Legend { title: format!("Trade \u{00b7} {unit} /yr \u{00b7} {year}"), note, shapes, ..l }
+    }
+}
+
+/// The works and pits that made good `g` in year `k`, each square's with what it made, in the
+/// good's own units: a town's output shared among its works of the good by their capacity, and a
+/// pit's own raising.
+pub fn works_making(r: &Replay, k: usize, g: usize) -> Vec<(usize, f32)> {
+    let ng = r.header.goods.len();
+    let mut by: std::collections::BTreeMap<usize, f32> = Default::default();
+    // the works: each one's capacity, by its town
+    let mut cap: Vec<(usize, usize, f32)> = Vec::new();
+    for (f, firm) in r.header.firms.iter().enumerate() {
+        if r.header.methods.get(firm.method).map(|m| m.out) != Some(g) {
+            continue;
+        }
+        let (Some(&first), Some(&len), Some(&off)) = (r.firm_first.get(f), r.firm_len.get(f), r.firm_off.get(f)) else { continue };
+        if (k as i32) < first || k as i32 >= first + len {
+            continue;
+        }
+        let Some(&c) = r.firm_k.get(off.max(0) as usize + (k as i32 - first) as usize) else { continue };
+        let Some(t) = market(r, k, firm.cell) else { continue };
+        if c > 0.0 {
+            cap.push((firm.cell, t, c));
+        }
+    }
+    let mut town_cap: std::collections::BTreeMap<usize, f32> = Default::default();
+    for &(_, t, c) in &cap {
+        *town_cap.entry(t).or_default() += c;
+    }
+    for &(cell, t, c) in &cap {
+        let made = r.holds.made(k, t, g, ng).unwrap_or(0.0).max(0.0);
+        if made > 0.0 {
+            *by.entry(cell).or_default() += made * c / town_cap[&t];
+        }
+    }
+    // the pits, quarries and mines: their own raising
+    let year = r.y0 + k as i32;
+    for sector in r.holds.sectors.iter().filter(|s| s.good == g && s.digs) {
+        for w in r.workings.get(k).into_iter().flatten().filter(|w| w.class == sector.class && w.opened > 0 && w.opened <= year && w.out > 0.0) {
+            *by.entry(w.cell as usize).or_default() += w.out;
+        }
+    }
+    by.into_iter().filter(|v| v.1 > 0.0).collect()
+}
+
 /// A figure rounded up to one, two or five times a power of ten: the widest disc's.
-fn round_up(v: f32) -> f32 {
+pub fn round_up(v: f32) -> f32 {
     if !(v > 0.0) || !v.is_finite() {
         return 1.0;
     }
@@ -2783,8 +3068,11 @@ fn legend_card(
     let typed = search.of(crate::search::MAP).trim().to_string();
     let naming = search.focus == Some(crate::search::NAME);
     let rows_shown = ov.on() && ov.layers;
+    // a good's parts on the map, where the stack is made of them alone
+    let parts = stack::good_parts(&ov.stack);
     let held = ov.since_year.map(|y| r.y0 + y as i32);
     let compare = ov.compare.map(|y| r.y0 + y as i32);
+    let grounds = grounds_held(r);
     let good_of = |m: M| match m.row().takes {
         Takes::Ground => KINDS.get(ov.deposit).map(|k| k.label.to_string()),
         Takes::Good => r.header.goods.get(ov.good).map(|g| g.label.clone()),
@@ -2812,15 +3100,35 @@ fn legend_card(
         if ov.on() && !rows_shown {
             // the view shown: its name, its key, and Layers to change it row by row
             p.spawn(Node { width: Val::Px(card_w), align_items: AlignItems::Center, column_gap: Val::Px(6.0), margin: UiRect::top(Val::Px(2.0)), ..default() }).with_children(|row| {
-                let name = ready.map_or_else(|| ov.kept.iter().find(|k| k.stack == ov.stack).map_or("Own".to_string(), |k| k.name.clone()), |i| READY[i].name.to_string());
+                // (a good's map is named by its good: its parts are ticked in the list below)
+                let name = match parts {
+                    Some(_) => r.header.goods.get(ov.good).map_or(String::new(), |g| g.label.clone()),
+                    None => ready.map_or_else(|| ov.kept.iter().find(|k| k.stack == ov.stack).map_or("Own".to_string(), |k| k.name.clone()), |i| READY[i].name.to_string()),
+                };
                 row.spawn((text(&f, &name, 15.0, INK), Node { flex_grow: 1.0, ..default() }));
                 ui::small_button(row, &f, "Layers", LayersButton);
             });
             let main = [Row::Colour, Row::Flows, Row::Works, Row::Towns].into_iter().find_map(|row| ov.stack.get(row).zip(ov.legends[row as usize].as_ref()));
-            if let Some((m, l)) = main {
+            if parts.is_some() {
+                // a good's map: each form's key, the paint's, the lines', the discs', from the bottom
+                p.spawn((Node { flex_direction: FlexDirection::Column, row_gap: Val::Px(4.0), padding: UiRect::new(Val::Px(2.0), Val::Px(0.0), Val::Px(1.0), Val::Px(6.0)), ..default() }, Chosen)).with_children(|p| {
+                    for row in [Row::Colour, Row::Flows, Row::Towns] {
+                        let (Some(m), Some(l)) = (ov.stack.get(row), ov.legends[row as usize].as_ref()) else { continue };
+                        legend_head(p, &f, l);
+                        if row == Row::Colour {
+                            legend_body(p, &f, m, l, card_w - 2.0, accent, ov.trend, held, compare, ov.sheet, "", true, false, &grounds);
+                        } else {
+                            legend_shapes(p, &f, l, card_w - 2.0);
+                        }
+                    }
+                });
+            } else if let Some((m, l)) = main {
                 let chosen_good = good_of(m).unwrap_or_default();
                 p.spawn((Node { flex_direction: FlexDirection::Column, row_gap: Val::Px(5.0), padding: UiRect::new(Val::Px(2.0), Val::Px(0.0), Val::Px(1.0), Val::Px(6.0)), ..default() }, Chosen)).with_children(|p| {
-                    legend_body(p, &f, m, l, card_w - 2.0, accent, ov.trend, held, compare, ov.sheet, &chosen_good, ov.stack.get(Row::Colour) == Some(m), false);
+                    // what the key counts and in which year: its title, its sentences in the tooltip
+                    legend_head(p, &f, l);
+                    legend_body(p, &f, m, l, card_w - 2.0, accent, ov.trend, held, compare, ov.sheet, &chosen_good, ov.stack.get(Row::Colour) == Some(m), false, &grounds);
+                    legend_shapes(p, &f, l, card_w - 2.0);
                 });
             }
         }
@@ -2921,7 +3229,10 @@ fn legend_card(
                         if row == Row::Colour {
                             b.insert(Chosen);
                         }
-                        b.with_children(|p| legend_body(p, &f, m, l, card_w - 22.0, accent, if row == Row::Colour { ov.trend } else { None }, held, compare, ov.sheet, &chosen_good, row == Row::Colour, true));
+                        b.with_children(|p| {
+                            legend_body(p, &f, m, l, card_w - 22.0, accent, if row == Row::Colour { ov.trend } else { None }, held, compare, ov.sheet, &chosen_good, row == Row::Colour, true, &grounds);
+                            legend_shapes(p, &f, l, card_w - 22.0);
+                        });
                     }
                     Row::Contours if !l.low.is_empty() => {
                         p.spawn((text(&f, &l.low, 12.0, MUTED), Node { margin: UiRect::new(Val::Px(22.0), Val::Px(0.0), Val::Px(0.0), Val::Px(4.0)), ..default() }));
@@ -2935,6 +3246,9 @@ fn legend_card(
                                 row.spawn((text(&f, words, 12.0, INK), Node { margin: UiRect::right(Val::Px(6.0)), ..default() }));
                             }
                         });
+                    }
+                    Row::Towns if !l.shapes.is_empty() => {
+                        p.spawn(Node { flex_direction: FlexDirection::Column, margin: UiRect::new(Val::Px(22.0), Val::Px(0.0), Val::Px(1.0), Val::Px(5.0)), ..default() }).with_children(|p| legend_shapes(p, &f, l, card_w - 22.0));
                     }
                     Row::Towns => {
                         // two discs, as large as the figures they stand for
@@ -2965,6 +3279,12 @@ fn legend_card(
             p.spawn((text(&f, words, 12.0, MUTED), Node { margin: UiRect::new(Val::Px(6.0), Val::Px(0.0), Val::Px(5.0), Val::Px(1.0)), ..default() }));
         };
         let mut listed = vec![false; READY.len()];
+        // (a good's stacks are its parts' boxes, not rows of the list)
+        for word in GOOD_ASKS.iter().map(|a| a.0).chain(["good"]) {
+            if let Some(j) = stack::ready(word) {
+                listed[j] = true;
+            }
+        }
         let mut item = |p: &mut bevy::ecs::hierarchy::ChildSpawnerCommands, word: &str, name: &str| {
             if let Some(i) = stack::ready(word) {
                 listed[i] = true;
@@ -2977,8 +3297,9 @@ fn legend_card(
                 good_button(row, &f, &good);
             }
         });
-        for (word, name) in GOOD_ASKS {
-            item(p, word, name);
+        // the good's three questions: boxes, each a form on the map that can be on with the others
+        for (i, (_, name)) in GOOD_ASKS.iter().enumerate() {
+            part_row(p, &f, card_w, accent, ov.on() && parts.is_some_and(|x| x[i]), name, GoodPart(i));
         }
         for (title, words) in GROUPS {
             head(p, title);
@@ -3074,6 +3395,107 @@ pub fn row_word(row: Row) -> &'static str {
     }
 }
 
+/// One of a good's three questions on the column's list: a box, ticked where its form is on the
+/// map, and its name.
+fn part_row<C: Component>(p: &mut bevy::ecs::hierarchy::ChildSpawnerCommands, f: &Handle<Font>, card_w: f32, accent: Color, on: bool, name: &str, marker: C) {
+    let mut row = p.spawn((
+        Node { width: Val::Px(card_w), align_items: AlignItems::Center, column_gap: Val::Px(8.0), padding: UiRect::axes(Val::Px(6.0), Val::Px(2.0)), border_radius: BorderRadius::all(Val::Px(8.0)), ..default() },
+        BackgroundColor(Color::NONE),
+        Interaction::default(),
+        FocusPolicy::Block,
+        ui::Hoverable,
+        ui::ClearAtRest,
+        marker,
+    ));
+    row.with_children(|row| {
+        row.spawn((
+            Node { width: Val::Px(12.0), height: Val::Px(12.0), border: UiRect::all(Val::Px(2.0)), border_radius: BorderRadius::all(Val::Px(3.0)), ..default() },
+            BackgroundColor(if on { accent } else { Color::NONE }),
+            BorderColor::all(if on { accent } else { MUTED }),
+        ));
+        row.spawn((text(f, name, 14.0, INK), Node { flex_shrink: 1.0, ..default() }));
+    });
+}
+
+/// A key's head: its title, what it counts and the year, with its sentences in the tooltip.
+fn legend_head(p: &mut bevy::ecs::hierarchy::ChildSpawnerCommands, f: &Handle<Font>, l: &Legend) {
+    if l.title.is_empty() {
+        return;
+    }
+    let tip = crate::tips::Tip::new(&l.title, crate::tips::TipBody { term: l.title.clone(), says: crate::words::glossary().pieces(&l.note, None), ..default() });
+    p.spawn((text(f, &l.title, 12.0, MUTED), Interaction::default(), tip, Node { margin: UiRect::top(Val::Px(3.0)), ..default() }));
+}
+
+/// A legend's marks at their sizes on the map (`Legend::shapes`): the discs and rings nested,
+/// each figure on a short line from its top; the lines one over another, each beside its figure.
+fn legend_shapes(p: &mut bevy::ecs::hierarchy::ChildSpawnerCommands, f: &Handle<Font>, l: &Legend, card_w: f32) {
+    let is_line = |s: &&(Shape, f32, String)| matches!(s.0, Shape::Line | Shape::Moves);
+    let round: Vec<&(Shape, f32, String)> = l.shapes.iter().filter(|s| !is_line(s)).collect();
+    let lines: Vec<&(Shape, f32, String)> = l.shapes.iter().filter(is_line).collect();
+    if !lines.is_empty() {
+        p.spawn(Node { flex_direction: FlexDirection::Column, row_gap: Val::Px(3.0), margin: UiRect::vertical(Val::Px(2.0)), ..default() }).with_children(|col| {
+            for (shape, w, words) in &lines {
+                col.spawn(Node { align_items: AlignItems::Center, column_gap: Val::Px(8.0), height: Val::Px(w.max(14.0)), ..default() }).with_children(|row| {
+                    // tapered as on the map: full width where it leaves, a fifth where it arrives
+                    row.spawn(Node { width: Val::Px(LEGEND_LINE), height: Val::Px(*w), ..default() }).with_children(|bar| {
+                        bar.spawn((Node { width: Val::Percent(100.0), height: Val::Percent(100.0), border_radius: BorderRadius::all(Val::Px(w / 2.0)), ..default() }, BackgroundColor(line_ink(*shape))));
+                    });
+                    row.spawn((text(f, words, 12.0, INK), TextLayout::default().with_no_wrap()));
+                });
+            }
+        });
+    }
+    if round.len() == 1 {
+        // one ring alone: the rings lie on the discs' scale
+        let (shape, rad, words) = round[0];
+        p.spawn(Node { align_items: AlignItems::Center, column_gap: Val::Px(8.0), margin: UiRect::vertical(Val::Px(2.0)), ..default() }).with_children(|row| {
+            row.spawn(circle(*shape, *rad));
+            row.spawn((text(f, words, 12.0, INK), TextLayout::default().with_no_wrap()));
+        });
+    } else if !round.is_empty() {
+        let big = round.iter().map(|s| s.1).fold(0.0f32, f32::max);
+        let (w, h) = ((card_w - 4.0).max(2.0 * big + 80.0), 2.0 * big + 2.0);
+        p.spawn(Node { width: Val::Px(w), height: Val::Px(h), margin: UiRect::vertical(Val::Px(3.0)), ..default() }).with_children(|b| {
+            let mut last_top = f32::MIN;
+            for (shape, rad, words) in &round {
+                let top = h - 1.0 - 2.0 * rad;
+                let (mut node, bg, edge) = circle(*shape, *rad);
+                (node.position_type, node.left, node.top) = (PositionType::Absolute, Val::Px(big - rad), Val::Px(top));
+                b.spawn((node, bg, edge));
+                // a fine line from the circle's top to its figure (a figure that would touch the
+                // one above it is left out; its circle stays)
+                let y = top.max(last_top + 13.0);
+                if y > h - 8.0 {
+                    continue;
+                }
+                last_top = y;
+                b.spawn((Node { position_type: PositionType::Absolute, left: Val::Px(big), top: Val::Px(top), width: Val::Px(big + 10.0), height: Val::Px(1.0), ..default() }, BackgroundColor(INK.with_alpha(0.45))));
+                b.spawn((Node { position_type: PositionType::Absolute, left: Val::Px(2.0 * big + 14.0), top: Val::Px(y - 7.0), ..default() },)).with_children(|t| {
+                    t.spawn((text(f, words, 12.0, INK), TextLayout::default().with_no_wrap()));
+                });
+            }
+        });
+    }
+}
+
+/// How long a line of the legend is drawn, in pixels.
+const LEGEND_LINE: f32 = 44.0;
+
+/// The lines' ink on the legend, as the map draws them over the paper: the trade's, or the people's.
+fn line_ink(shape: Shape) -> Color {
+    let i = if shape == Shape::Moves { crate::arcs::PEOPLE_INK } else { crate::arcs::INK };
+    Color::srgba(i[0], i[1], i[2], i[3])
+}
+
+/// A disc or a ring of the legend, of this radius in pixels.
+fn circle(shape: Shape, rad: f32) -> (Node, BackgroundColor, BorderColor) {
+    let d = 2.0 * rad;
+    match shape {
+        Shape::Ring => (Node { width: Val::Px(d), height: Val::Px(d), border: UiRect::all(Val::Px(crate::marks::USE_RING)), border_radius: BorderRadius::all(Val::Px(rad)), ..default() }, BackgroundColor(Color::NONE), BorderColor::all(crate::marks::USE_INK)),
+        _ => (Node { width: Val::Px(d), height: Val::Px(d), border: UiRect::all(Val::Px(1.5)), border_radius: BorderRadius::all(Val::Px(rad)), ..default() }, BackgroundColor(Color::srgba(1.0, 1.0, 1.0, 0.78)), BorderColor::all(INK.with_alpha(0.85))),
+    }
+}
+
 /// A stack on the column's list: a dot, lit where it is the one shown, and its name.
 fn list_row<C: Component>(p: &mut bevy::ecs::hierarchy::ChildSpawnerCommands, f: &Handle<Font>, card_w: f32, accent: Color, on: bool, name: &str, marker: C) {
     let mut row = p.spawn((
@@ -3101,7 +3523,7 @@ fn list_row<C: Component>(p: &mut bevy::ecs::hierarchy::ChildSpawnerCommands, f:
 /// Under the view shown: its scale, the words of its tints, the movers, and
 /// the chips for how its colours are taken and which good it maps.
 #[allow(clippy::too_many_arguments)]
-fn legend_body(p: &mut bevy::ecs::hierarchy::ChildSpawnerCommands, f: &Handle<Font>, kind: M, l: &Legend, card_w: f32, accent: Color, trend_on: Option<Since>, held: Option<i32>, compare: Option<i32>, sheet: bool, chosen: &str, colour: bool, options: bool) {
+fn legend_body(p: &mut bevy::ecs::hierarchy::ChildSpawnerCommands, f: &Handle<Font>, kind: M, l: &Legend, card_w: f32, accent: Color, trend_on: Option<Since>, held: Option<i32>, compare: Option<i32>, sheet: bool, chosen: &str, colour: bool, options: bool, grounds: &[usize]) {
     if kind.row().takes == Takes::Good && options {
         // which good, where the rows are laid out (the list that names it otherwise is put away)
         p.spawn(Node { align_items: AlignItems::Center, column_gap: Val::Px(6.0), ..default() }).with_children(|row| {
@@ -3110,16 +3532,23 @@ fn legend_body(p: &mut bevy::ecs::hierarchy::ChildSpawnerCommands, f: &Handle<Fo
         });
     }
     if kind.row().takes == Takes::Ground {
-        // which kind of ground: a step back or on, as G and Shift and G (a good is named in the
-        // column's list, and found from there: `good_button`)
-        let tip = small_tip("Ground", "G steps to the next kind of ground the region holds, Shift and G back.");
-        p.spawn((Node { align_items: AlignItems::Center, column_gap: Val::Px(6.0), ..default() }, Interaction::default(), tip)).with_children(|row| {
-            ui::small_button(row, f, "Back", GoodStep(-1));
-            row.spawn(Node { width: Val::Px((card_w - 150.0).clamp(90.0, GOOD_BOX_W)), justify_content: JustifyContent::Center, overflow: Overflow::clip_x(), ..default() }).with_children(|name| {
-                name.spawn((text(f, chosen, 14.0, INK), TextLayout::default().with_no_wrap()));
+        // which kind of ground: each kind the region holds a chip, in three groups, the one mapped
+        // lit (in place of a step back and a step on: Stella, 20 December 2026, "back and next when
+        // we have 300 goods ain't gonna work"); G and Shift and G still step
+        let crops = crops_from();
+        for (head, part) in [("Land", 0..7), ("Mines", 7..crops), ("Crops", crops..KINDS.len())] {
+            let these: Vec<usize> = grounds.iter().copied().filter(|i| part.contains(i)).collect();
+            if these.is_empty() {
+                continue;
+            }
+            p.spawn(Node { width: Val::Px(card_w), flex_wrap: FlexWrap::Wrap, align_items: AlignItems::Center, column_gap: Val::Px(4.0), row_gap: Val::Px(3.0), ..default() }).with_children(|row| {
+                row.spawn((text(f, head, 12.0, MUTED), Node { margin: UiRect::right(Val::Px(2.0)), ..default() }));
+                for i in these {
+                    let label = KINDS[i].label;
+                    chip_button(row, f, label, label == chosen, accent, GroundChip(i));
+                }
             });
-            ui::small_button(row, f, "Next", GoodStep(1));
-        });
+        }
     }
     if !l.ramp.is_empty() {
         // the scale: the tints as they lie on the map, a fine mark at each round figure,
@@ -3150,6 +3579,11 @@ fn legend_body(p: &mut bevy::ecs::hierarchy::ChildSpawnerCommands, f: &Handle<Fo
         });
         p.spawn(Node { width: Val::Px(card_w), justify_content: JustifyContent::SpaceBetween, ..default() }).with_children(|ends| {
             ends.spawn(text(f, &l.low, 11.5, MUTED));
+            // the unit the figures are read in, between the ends (a trend's figures carry their own)
+            let unit = if trend_on.is_none() { measure::unit_words(kind) } else { "" };
+            if !unit.is_empty() {
+                ends.spawn(text(f, unit, 11.5, INK));
+            }
             ends.spawn(text(f, &l.high, 11.5, MUTED));
         });
     }

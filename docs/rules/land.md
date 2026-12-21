@@ -43,7 +43,7 @@ Twice the area is taken. It holds every key ground on all eight planets where th
 
 ### The island's settings
 
-`island.rs`: `--island` takes the globe's knobs (`isostate_globe::KNOBS`), `lat`, `lon`, and riches (`coal`, `ore`, `stone`, `clay`, `woods`), `people`, `towns`.
+`island.rs`: `--island` takes the globe's knobs (`isostate_globe::KNOBS`), `lat`, `lon`, and riches (`coal`, `ore`, `stone`, `clay`, `woods`), `people`, `towns`, and `density`, the half start's old country's people a km² of its open land (9.1 to 45.4, England's of 1751 as it comes; [landfall.md](landfall.md), "Half settled"). On the half start `people` is the rule before 21 December 2026, the kept towns' share of `pop0`, which a game saved then reads back as; it and `density` are not given together.
 
 ### The land market (land.rs)
 
@@ -103,4 +103,5 @@ The farm's grain is the cereal that brings most (wheat, barley, oats, rye, maize
 - The crops share the ground by the logit above, so a crop's land does not follow what is asked of it: any crop with a bid holds some ground, and the farms' bushels an acre stand far under history's. What a square gives, and to whom, is the land's season: [supply.md](../designs/supply.md), piece 4.
 - Rivers are drawn 2.5 times too wide; [water-ground.md](../designs/water-ground.md). The core's meander code stays only for games saved before 19 December 2026, which keep their bends, and goes once their saves no longer open.
 - The land market's logit width and speed are picked by hand: ROADMAP "Prices that ration".
+- A bid takes the carriage to market off what a load fetches (`sector_bids`), and from 1900 the carriage rides on the cost of living (`longrun::freight`), not on the hands a cart takes. Where made goods carry the cost of living up and the wage down, grain, heavy for its price, loses its squares to pasture: on planet 1 at England's density grain's carriage goes from a fifth or a third of what it fetches in 1925 to two thirds to 1.4 times in 1965, and the farm squares from 726 to 180 (grain-short, 21 December 2026; the devlog). The cure is carting.md's carriage in hands, not a change here.
 - The tests' land is cut at today's cell size; when regions grow, it keeps its own size and needs no cutting again unless the cell does.

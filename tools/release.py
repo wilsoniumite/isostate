@@ -271,7 +271,7 @@ def third_party(root, triples, newline):
 FIRST_GAME = """  Planet 7, the first game's, comes ready made, and so do the five the start page offers in a
   row: a game on any of them begins at once. Any other planet takes a minute or more to
   make the first time it is asked for, and is kept; the menu says how far it has got.
-  Games saved by version 0.6 and before are played in the version that made them. This one
+  Games saved by version 0.7 and before are played in the version that made them. This one
   keeps its games in a folder of their own.
 """
 

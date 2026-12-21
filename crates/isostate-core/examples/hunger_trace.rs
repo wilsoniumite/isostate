@@ -63,7 +63,7 @@ fn main() {
     let mut left0 = sim.st.pp_emigrants;
     let mut people0 = sim.st.pop.iter().sum::<f64>();
     while sim.year <= end {
-        let cpu0 = report::thread_cpu_seconds();
+        let t0 = std::time::Instant::now();
         let (mut h_share, mut ate) = (0.0, 0.0);
         let mut h_months = 0;
         for month in 0..12 {
@@ -88,7 +88,8 @@ fn main() {
         let food_min: Vec<f64> = st.food_min_acc.clone();
         let year = sim.year;
         sim::end_year(&mut sim);
-        let secs = report::thread_cpu_seconds().zip(cpu0).map_or(f64::NAN, |(b, a)| b - a);
+        // (by the clock: the core works part of a year on threads of its own, `threads`)
+        let secs = t0.elapsed().as_secs_f64();
         let st = &sim.st;
         let people: f64 = st.pop.iter().sum();
         let mid = 0.5 * (people0 + people).max(1.0);

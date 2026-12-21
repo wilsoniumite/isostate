@@ -140,6 +140,13 @@ fn keys(mut typed: MessageReader<KeyboardInput>, mut keys: ResMut<ButtonInput<Ke
     if naming.target.is_none() {
         return;
     }
+    // a script presses keys without the keyboard's messages (script.rs, `key:`), as note.rs reads them
+    let mut pressed = pressed;
+    for (code, key) in [(KeyCode::Backspace, Key::Backspace), (KeyCode::Enter, Key::Enter), (KeyCode::Escape, Key::Escape)] {
+        if keys.just_pressed(code) && !pressed.contains(&key) {
+            pressed.push(key);
+        }
+    }
     for k in pressed {
         match k {
             Key::Character(c) => {

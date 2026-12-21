@@ -1117,6 +1117,10 @@ pub fn ground_as(l: &NewLand, terrain: &[u8], one: bool) -> Made {
             let white: Vec<bool> = rivers.iter().flat_map(|rv| crate::rivers::falls(rv, 0, rv.pts.len()).into_iter().map(move |(t, f)| crate::rivers::sheer(rv, t, f))).collect();
             let falls = white.iter().filter(|&&s| s).count();
             eprintln!("rivers: {} drawn, {falls} waterfalls, {} rapids", rivers.len(), white.len() - falls);
+            // (and the largest lakes, where a picture of one is wanted: the cut's, cut.rs)
+            let mut lakes: Vec<&super::Lake> = l.lakes.iter().collect();
+            lakes.sort_by(|a, b| b.area_km2.total_cmp(&a.area_km2));
+            eprintln!("lakes: {}; the largest {}", lakes.len(), lakes.iter().take(3).map(|k| format!("{:.0} km2 at {:.1},{:.1}", k.area_km2, k.x, k.y)).collect::<Vec<_>>().join(", "));
             // (the one ground cuts each river's channel itself, to the river's own width: one_ground.rs)
             if !one {
                 bed(&rivers, &mut hgt, gw, gh);

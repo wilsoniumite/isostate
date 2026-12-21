@@ -618,6 +618,11 @@ pub(crate) fn road_card(st: &State, bx: &LandBox, kind: u8, lift: u8, weight: f3
         let k = kind as usize;
         card.build = Some(BuildStep { lp: 2.0 * (bp.surface[k] + weight.max(0.0) * bp.haul[k]), surface: 2.0 * bp.surface[k], b: WIDTH[k], g: 1.0 / ruling(kind), tunnel: f32::INFINITY, cover: 0.0, viaduct: f32::INFINITY });
     }
+    // what the card read of the book held to the box, in a debug build or where a test asks:
+    // the rule that lets links far apart be sought at once (`find`)
+    if crate::threads::checked() {
+        reads_held((x0, y0, x1, y1), &card);
+    }
     card
 }
 
@@ -1135,6 +1140,64 @@ pub fn plan(st: &mut State, links: &[usize]) {
 /// each way are more than that.
 const APART: isize = 2;
 
+/// A box of squares of the map, `(x0, y0, x1, y1)`, the last column and row in it.
+type Squares = (isize, isize, isize, isize);
+
+/// The squares a link's search may read of the book, and its laying write
+/// there: its box (`finder::box_squares`) and `APART` squares about it. A
+/// link waits on every link before it whose reach shares a square with its
+/// own (`find`).
+fn reach(bx: Squares) -> Squares {
+    (bx.0 - APART, bx.1 - APART, bx.2 + APART, bx.3 + APART)
+}
+
+/// The squares from `p` to `q` (in cells), `more` squares wider each way.
+fn squares_of(p: (f32, f32), q: (f32, f32), more: isize) -> Squares {
+    let sq = |v: f32| (v * FINE as f32).floor() as isize;
+    (sq(p.0.min(q.0)) - more, sq(p.1.min(q.1)) - more, sq(p.0.max(q.0)) + more, sq(p.1.max(q.1)) + more)
+}
+
+/// Whether two boxes of squares share a square.
+fn share(a: Squares, b: Squares) -> bool {
+    a.0 <= b.2 && b.0 <= a.2 && a.1 <= b.3 && b.1 <= a.3
+}
+
+/// Whether box `a` lies within box `r`.
+fn within(a: Squares, r: Squares) -> bool {
+    a.0 >= r.0 && a.1 >= r.1 && a.2 <= r.2 && a.3 <= r.3
+}
+
+/// The rule that lets links be sought at once, held where it is read
+/// (`threads::checked`): everything the roads' card hands a search from the
+/// book, the kept courses' straight lengths and the formations, comes within
+/// `APART` squares of its box `bx`, and its worn squares are the box's own.
+/// A card that came to read anything else of the book would want it held here.
+fn reads_held(bx: Squares, card: &Card) {
+    let r = reach(bx);
+    for s in &card.segs {
+        assert!(share(squares_of((s[0], s[1]), (s[2], s[3]), 0), r), "a search of the box {bx:?} reads a course's length {s:?}, further than {APART} squares from its box: links far apart would find other courses on other numbers of threads (courses::find)");
+    }
+    for p in &card.made {
+        assert!(share(squares_of((p[0], p[1]), (p[3], p[4]), 0), r), "a search of the box {bx:?} reads a formation {p:?}, further than {APART} squares from its box: links far apart would find other courses on other numbers of threads (courses::find)");
+    }
+    assert_eq!(card.worn_sq.len(), ((bx.2 - bx.0 + 1) * (bx.3 - bx.1 + 1)) as usize, "a search reads the worn squares of its box alone");
+}
+
+/// The rule's other half, held where a link is laid (`threads::checked`):
+/// what it writes in the book, its course, the squares that wears (within
+/// half a square of it, `wear_course`) and its formation, lies within `APART`
+/// squares of its box `bx`.
+fn writes_held(l: usize, bx: Squares, course: &Course, samples: Option<&[[f32; 3]]>) {
+    let r = reach(bx);
+    for pair in course.pts.windows(2) {
+        let (p, q) = (CourseBook::at(pair[0]), CourseBook::at(pair[1]));
+        assert!(within(squares_of(p, q, 1), r), "link {l}'s course runs from {p:?} to {q:?}, further than {APART} squares from its box {bx:?}: links far apart would find other courses on other numbers of threads (courses::find)");
+    }
+    for s in samples.into_iter().flatten() {
+        assert!(within(squares_of((s[0], s[1]), (s[0], s[1]), 0), r), "link {l}'s formation stands at {s:?}, further than {APART} squares from its box {bx:?} (courses::find)");
+    }
+}
+
 /// Places for the cells of `links` that have none, then a course for each link.
 ///
 /// The links are laid heaviest first, each on the roads the ones before it
@@ -1211,21 +1274,25 @@ fn find(st: &mut State, P: &Params, links: &[usize], year: i16) {
         }
     }
     // which links before each it waits on: those whose boxes come within `APART` of its own
-    let boxes: Vec<(isize, isize, isize, isize)> = jobs.iter().map(|&(l, _)| {
+    // (whose reaches share a square), or, where a test asks for the links sought in turn
+    // (`threads::in_turn`), the one before it
+    let boxes: Vec<Squares> = jobs.iter().map(|&(l, _)| {
         let (a, b) = ends(st, l);
         crate::finder::box_squares(st, a, b)
     }).collect();
-    let near = |p: &(isize, isize, isize, isize), q: &(isize, isize, isize, isize)| p.0 - APART <= q.2 + APART && q.0 - APART <= p.2 + APART && p.1 - APART <= q.3 + APART && q.1 - APART <= p.3 + APART;
+    let in_turn = crate::threads::sought_in_turn();
     let mut waits = vec![0usize; n];
     let mut after: Vec<Vec<usize>> = vec![Vec::new(); n];
     for i in 0..n {
         for j in 0..i {
-            if near(&boxes[i], &boxes[j]) {
+            if if in_turn { j + 1 == i } else { share(reach(boxes[i]), reach(boxes[j])) } {
                 waits[i] += 1;
                 after[j].push(i);
             }
         }
     }
+    // the rule held as it goes, in a debug build or where a test asks (`threads::checked`)
+    let checked = crate::threads::checked();
     // what each link leaves for the order's pass: its bill, and its corners dropped and edge
     let mut left: Vec<Option<(Option<Bill>, usize, bool)>> = vec![None; n];
     let before = st.wc.new_courses.len();
@@ -1234,6 +1301,9 @@ fn find(st: &mut State, P: &Params, links: &[usize], year: i16) {
         // and its course), and the links that waited on it and wait on nothing else now
         let mut lay_down = |st: &mut CourseBook, i: usize, laid: Laid, ready: &mut std::collections::VecDeque<usize>, waits: &mut [usize]| {
             let l = jobs[i].0;
+            if checked {
+                writes_held(l, boxes[i], &laid.course, laid.built.as_ref().map(|b| &b.1[..]));
+            }
             let bill = laid.built.map(|(bill, samples)| {
                 st.made.insert(l as u32, samples);
                 bill
@@ -1270,6 +1340,8 @@ fn find(st: &mut State, P: &Params, links: &[usize], year: i16) {
                             lay_down(&mut st.wc, i, laid, &mut ready, &mut waits);
                         }
                         Prepared::Seek(p, fd) => {
+                            // (the box searched is the one it waits by, and its card is held to it: `road_card`)
+                            assert!(!checked || (fd.x0, fd.y0, fd.x1, fd.y1) == boxes[i], "link {l} is searched over the box {:?} and waits by the box {:?} (courses::find)", (fd.x0, fd.y0, fd.x1, fd.y1), boxes[i]);
                             let (a, b, old) = (p.a, p.b, p.old.clone());
                             pending[i] = Some(p);
                             let tx = tx.clone();
