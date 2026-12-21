@@ -190,6 +190,26 @@ The game played is the same in both (the same people, works and records each yea
 
 Deflate unpacks every level alike, so a save made before opens after, and a save made after opens in the build before. Blocks copied from the last save keep whatever level they were packed at.
 
+**What the books keep** (`accounts::Hist`, planet 7 in 2000, 251 years kept). Every year adds a full table, at four bytes a number:
+
+| table | MB | nought |
+|---|---|---|
+| by town and good, 21 columns | 504 | 82% |
+| by town and method | 307 | 92% |
+| trade between towns (3.6 million flows) | 71 | none: kept as a list of what moved |
+| what each works' method used (1.9 million rows) | 37 | none: a list |
+| by town and sector | 28 | |
+| by town, and needs | 4.5 | |
+| by works | 1.1 | the last year's only |
+
+The two tables by town are laid out for every town's place (`T_max`) and every good or method, whether the town stood or made it. Most of their bytes are noughts. Trade and uses are already kept as lists of what moved.
+
+**Who reads the old years.** The rules do not: the gauges and the reckoning read only the year just closed (`Books::year(n - 1)`). The old years are read by the screens (a good's card and charts, the towns' cards in `inspect.rs`, the laws' tab) and by the report.
+
+**What a thinner keeping would cost.** Keep the two tables as the trade is kept: per year, the rows that are not all nought, each with its town and good. In 2000 they would shrink from 811 MB to about 100 MB, and the save from 1.87 GB unpacked to about 1.1. The screens would read a year through `Books::year` as now, from rows found by a search in place of an index. Those reads happen once per chart drawn, not once per month. The layout would move (a new number, and the reader keeping the old form) and the screens' readers would need one pass. It is worth it once a save's size or the keeper's copies are the next thing to cut. Filed in the backlog.
+
+The works' closed records are the same question on a smaller scale (see "The closed records"): 4% of a save, read by the chronicle, the cards, Take back and the owners. They are not worth moving before the books are.
+
 **Not cut, and worth a piece.** The books are half a save, and most of them are past years that never change again. The blocks are cut where the bytes say (a rolling hash), so an unchanged stretch should be copied from the last save. Yet a save of 1850 played on a year and saved again cost 10 to 14 s of 14, so little was copied. Two readings fit, and neither was checked: the year's tables are interleaved with the past years' (each row grows by a year), or a count early in the stream moves every block after it. If the books' past years were written so that they stood still from save to save, a yearly save would pack only the year's new bytes.
 
 ## Cut
