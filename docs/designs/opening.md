@@ -157,6 +157,12 @@ What it says:
 - **After 1900 it starves on three planets of five.** Played to 2050 (planets 1, 2, 3, 7 and 8), planets 1, 3 and 8 starve from about 1940 to 1955, planet 1 down to 120,000 people by 2040, its farms' land gone to pasture; at a fifth of England's density none of the three does. The opening is truer and the land market is not yet one that keeps a full country fed (the backlog, Mend first).
 - **Not the density that gives England's wage in grain.** Fitted on the three densities, that wants 56 and 59 a km² on planets 1 and 3 and 141 and 184 on planets 2 and 7, past what was played, and it would make history's ruler a setting fitted to each planet.
 
+## On the start page: how full the old country is
+
+Since 21 December 2026 the new game's card has a row **Old country** under Start, shown only on the half-settled start: the settled start fills the region and landfall has no old country, so their people are their own and the row is hidden there. Three chips, each a term and people a km² of the old country's open land in 1750: **Thin 9**, **Middling 23** and **Full 45** (a fifth, a half and all of England's 45.4 of 1751; the island's `density`, `start.density`). Its line says what the stop is and that the full one is slowest after 1900; its tooltip says what it is and what it costs.
+
+The choice is the island's `density`: kept in the page's remembered choices (`island: density=9.08`), said on the command line the page begins (`--island density=9.08`) and so in the save's head and in a note's and a script's `print` line ("begun half settled, density=9.08, ..."). England's is the core's own and is said by nothing, as every setting as it comes. Which stop a new game opens on when nobody chooses is `OLD_COUNTRY_USUAL` in `start_page.rs`: the release decides it, and it is the full country as main has it.
+
 ## Speed
 
 A full old country makes the first years cost what the colony's later years cost today. That is one to three seconds of processor time a year by the timings in [works.md](works.md). It is Claude's estimate, not measured. Shops are counted already, and the cost follows the records far more than the heads.

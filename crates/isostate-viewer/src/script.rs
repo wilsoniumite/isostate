@@ -925,6 +925,11 @@ fn print_state(world: &mut World, note: &str) {
     let ph = season(world);
     println!("script: {}{}; {}; date \"{}\"; season {:.3}", if note.is_empty() { String::new() } else { format!("[{note}] ") }, clock, sim, date, ph);
     println!("script:   {cards}");
+    // the game in a line, as a note says it: its planet and how it was begun (the half start's
+    // old country among its settings, where it is not England's)
+    if let Some(about) = world.get_resource::<crate::note::About>() {
+        println!("script:   the game: {}; begun {}", about.island, about.settings);
+    }
     if let Some(line) = world.get_resource::<crate::note::NoteLine>() {
         println!("script:   the note's line: {}{}", line.said(), line.last.as_ref().map(|p| format!("; the last note kept: {}", p.display())).unwrap_or_default());
     }

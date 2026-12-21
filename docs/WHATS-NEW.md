@@ -14,6 +14,8 @@ What changed for a player in each marked version, the newest first. The game sho
 
 **What holds the wage.** People now opens with the wage card. It marks the wage at which each task goes to a machine, and who does the work. A click on a town's Wage opens that town's own. The wage finally has to explain itself.
 
+**Choose how full the old country is.** A half-settled game now lets you pick its old country on the new game's card. Thin has 9 people a km², Full has England's 45 of 1751. A fuller country plays slower after 1900. Crowding, it turns out, is a choice.
+
 ## 0.8.0
 
 **Saves from 0.7 stay in 0.7.** Each save now holds more of its land: floods, tides, rock and the planet's history. A game saved by 0.7.0 no longer opens here; finish it in 0.7.0. A planet made by 0.7.0 is made again once, the first time you choose it. The rock had a lot to say.
