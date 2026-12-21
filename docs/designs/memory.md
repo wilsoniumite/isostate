@@ -73,7 +73,7 @@ Before and after, the new default game from 1750 to 1790 at the fastest pace: pe
 | A save of the default game | 1800 | 1900 | 2000 |
 |---|---|---|---|
 | the two tables laid out whole | 162 MB | 485 MB | 808 MB |
-| kept so now (`examples/books_sparsity.rs`) | 18 MB | 70 MB | 156 MB |
+| kept so now (`examples/books_sparsity.rs`) | 18 MB | 74 MB | 156 MB |
 | the save before, on the disk | 78.9 MB | 209.3 MB | 422.3 MB |
 | the save now | 74.1 MB | 195.0 MB | 397.7 MB |
 | the save as it stands, before packing: before, now | 672, 531 MB | 1,270, 862 MB | 1,933, 1,284 MB |
@@ -94,7 +94,9 @@ The default game, planet 7, half settled, played at the fastest pace with no win
 |---|---|---|---|---|
 | start | 1.58 GB | 3.76 GB | 2.71 | 4.92 |
 | 1800 | 1.88 | 4.64 | 3.01 | 5.71 |
-FROM_OUTSIDE_MORE
+| 1900 | 2.74 | 6.28 | 3.78 | 7.19 |
+
+The first frame is 1.16 GB lower, and 1800 and 1900 about 1 GB. The bar's first frame under 3 GB is not reached: the graphics hold 1.25 GB of their own (below), and the window's run, plots and meshes in hand some 0.4. 1950 and the peak to 2050 were not measured here (a run to 1900 took an hour and a half beside the tests); the Thin country was not measured again.
 
 ## The graphics (books-sparse)
 
@@ -102,7 +104,7 @@ At the first frame wgpu's allocator holds 1,246 MB of graphics memory, 1,085 MB 
 
 - **Pictures on the card: 171 MB**, 60 of them. The largest are the window's own: two 1920x2688 Rgba16Float targets (79 MB), one Rgba8 of the same size (20), one at half size (10); then 17 pictures of 512x512 (17 MB), a 480x672 of four layers in Rgba16Float (13), and the terrain's and overlay's of the region's size (5 to 7 each). None is kept at a size no view shows: the largest follow the window, and the region's follow its cells.
 - **Meshes: 87 MB kept in hand** by 1,266 meshes at the start, besides what the card holds: 189 of the scenery's make (position, normal, two maps, colour; 870,000 vertices, 66 MB), 6 of the land's (12 MB), 661 of the plain coloured make (9 MB); 407 more were handed to the card alone. A mesh kept in hand after it is drawn is kept twice. Whether each of the 189 is read again after it is drawn (a pick, an edit, a year's change) is not known here, so they are left as they are and filed.
-- **The rest, about 1 GB** of the allocator's, is not pictures or meshes the game names: the renderer's own buffers, the meshes' slabs and what the allocator keeps in blocks. `ISOSTATE_GPU_BLOCKS` with the `memory` step now lists the allocations by name with their bytes, the largest first; GPU_NAMES_LINE
+- **The meshes on the card: about 700 MB.** `ISOSTATE_GPU_BLOCKS` with the `memory` step now lists the allocations by name with their bytes, the largest first. At the first frame: the meshes' vertex slab 511 MB, their index slab 129, two more vertex slabs 57 and 18; the pictures 175; the sun's shadow map 48, the lamps' 24; the window's targets, the depth and the screen-space shading's about 60 together. Bevy keeps meshes in slabs of up to 512 MB that grow by half again and never shrink; tried with slabs of at most 64 MB, they came out full, eight of 63 MB, and the allocator held 1,372 MB in place of 1,246. So the slab is not room kept empty: some 500 MB of vertices of the scenery are on the card, most of them meshes handed to it alone. That is the scenery's detail, the look's, and it is left as it is, filed.
 
 What is a matter of the look (shadows, the window's sampling, the scenery's detail) is left: the look is Stella's.
 
