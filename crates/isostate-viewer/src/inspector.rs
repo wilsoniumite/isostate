@@ -413,8 +413,12 @@ fn small_lines(p: &mut ChildSpawnerCommands, f: &Handle<Font>, images: &mut Asse
         col.spawn(text(f, &head, 13.5, INK));
         let ink = HAND_INK.to_srgba();
         let tick = [(ink.red * 255.0) as u8, (ink.green * 255.0) as u8, (ink.blue * 255.0) as u8];
+        // (the last figure's month named: the town page's Wage is the year's mean, its wage card's
+        // December's, and this the month on the clock)
+        let last = l.start + l.wage.len().saturating_sub(1);
+        let to = format!(", to {} {}", crate::clock::MONTHS[last % 12], y0 + (last / 12) as i32);
         for (name, vals) in [("the wage, a month", &l.wage), ("the price of grain, a unit", &l.price)] {
-            col.spawn(text(f, name, 12.5, MUTED));
+            col.spawn(text(f, &format!("{name}{to}"), 12.5, MUTED));
             let c = chart::Chart {
                 width: LINES_W,
                 height: 34.0,
