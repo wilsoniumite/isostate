@@ -207,6 +207,9 @@ pub struct RulesNow {
     pub entries: Vec<iso::rulebook::Entry>,
     /// the name and label of each method and technique not yet found
     pub unfound: Vec<(String, String)>,
+    /// the laws: the answer in force, who put it there, and who would pay and
+    /// get under each other answer (`isostate_core::laws`)
+    pub laws: Vec<iso::laws::Law>,
 }
 
 /// What waits for the year's turn, as the interface shows it.
@@ -1565,7 +1568,7 @@ fn run_thread(mut game: Game, mut cursor: LiveCursor, mut learnt: iso::inspect::
             // (a town's card dates its ideas by what the thread has watched: `inspect::Learnt`)
             Cmd::Ask(thing) => Msg::Told { thing, told: iso::inspect::tell_with(&game.sim, thing, Some(&learnt)) },
             // (it only reads, as Ask does; the walk takes a few milliseconds)
-            Cmd::Rules => Msg::Rules(Box::new(RulesNow { entries: iso::rulebook::player_rules(&game.sim.params), unfound: iso::rulebook::unfound(&game.sim) })),
+            Cmd::Rules => Msg::Rules(Box::new(RulesNow { entries: iso::rulebook::player_rules(&game.sim.params), unfound: iso::rulebook::unfound(&game.sim), laws: iso::laws::laws(&game.sim, &game.orders) })),
             Cmd::Keep => {
                 // the clock has stopped in the middle of a year: the months since the last save are kept
                 if std::mem::take(&mut unkept) {
