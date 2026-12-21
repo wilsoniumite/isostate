@@ -76,7 +76,7 @@ fn survey_choices_see_reports_but_only_the_probe_sees_the_seam() {
     let coal = c.sector_field.iter().position(|f| f == "coal").unwrap();
     let mut st = pair();
     let mut ds = Deposits::none(1, 4, 1);
-    for (k, top) in [151., 150., 3., 100.].into_iter().enumerate() {
+    for (k, top) in [184., 183., 3., 100.].into_iter().enumerate() {
         ds.kind_mut("coal").set(k, 1., top, if k == 2 { 1. } else { 0. });
     }
     st.N = 4;
@@ -114,16 +114,67 @@ fn survey_choices_see_reports_but_only_the_probe_sees_the_seam() {
     });
     let mut local = st.clone();
     local.town_cost[(0, 1)] = f64::INFINITY;
-    exchange(&mut local);
+    let p = MarketNewsParams::game();
+    exchange(&mut local, &c, &p);
     let alone = local.market_news.as_ref().unwrap();
-    assert_eq!(alone.surveys.tested, vec![true, false, false, false]);
+    assert_eq!(alone.surveys.tested, vec![183., 0., 0., 0.]);
     assert!(!alone.proved(0, 0));
     assert_eq!(alone.surveys.local[0][1], Sample { tests: 1, hits: 0 });
-    exchange(&mut st);
+    exchange(&mut st, &c, &p);
     let informed = st.market_news.as_ref().unwrap();
-    assert_eq!(informed.surveys.tested, vec![false, true, false, false]);
+    assert_eq!(informed.surveys.tested, vec![0., 183., 0., 0.]);
     assert!(informed.proved(0, 1));
     assert_eq!(informed.surveys.local[0][2], Sample { tests: 1, hits: 1 });
+}
+
+/// A town tests as deep as the deepest way of boring it knows, and tests a
+/// square again once it can bore deeper than it did (docs/rules/market-news.md).
+#[test]
+fn a_town_bores_as_deep_as_the_deepest_way_it_knows_and_tests_again() {
+    let c = default_content();
+    let coal = c.sector_field.iter().position(|f| f == "coal").unwrap();
+    // a way of boring named for an idea the content has, and one it lacks
+    let rail = c.tech_name.iter().position(|n| n == "railway").unwrap();
+    let mut p = MarketNewsParams::game();
+    p.bores = [("railway".to_string(), 548.), ("no such idea".to_string(), 9000.)].into_iter().collect();
+    let mut st = pair();
+    st.know = Mat::zeros(2, c.NT);
+    let mut ds = Deposits::none(1, 1, 1);
+    ds.kind_mut("coal").set(0, 1., 400., 0.);
+    st.N = 1;
+    st.world = World {
+        W: 1,
+        H: 1,
+        land: vec![true],
+        ores: vec![crate::world::OreField { ground: "coal".into(), field: vec![1.] }],
+        landform: Some(Box::new(Landform { rock: vec![1], height: vec![1.], lake_id: vec![0], deposits: ds, ..Landform::default() })),
+        ..World::default()
+    };
+    st.mine_sectors = vec![coal];
+    st.mine_head = vec![-1];
+    st.mine_opened = vec![0];
+    st.mine_promise = Mat::filled(1, 1, 0.);
+    st.catch = vec![0];
+    st.dcatch = vec![0.];
+    st.urban = vec![false];
+    start(&mut st, &c);
+    assert_eq!(p.reach(&st, &c), vec![183., 183.]);
+    exchange(&mut st, &c, &p);
+    let news = st.market_news.as_ref().unwrap();
+    assert_eq!(news.surveys.tested, vec![183.]);
+    assert!(!news.proved(0, 0));
+    // the rods' town cannot test it again
+    exchange(&mut st, &c, &p);
+    assert_eq!(st.market_news.as_ref().unwrap().surveys.local[0][1].tests, 1);
+    // a crumb of the idea is not knowing it; past `inspect::KNOWS` the town bores to 548 m
+    st.know[(0, rail)] = crate::inspect::KNOWS;
+    assert_eq!(p.reach(&st, &c), vec![183., 183.]);
+    st.know[(0, rail)] = 0.25;
+    assert_eq!(p.reach(&st, &c), vec![548., 183.]);
+    exchange(&mut st, &c, &p);
+    let news = st.market_news.as_ref().unwrap();
+    assert_eq!(news.surveys.tested, vec![548.]);
+    assert!(news.proved(0, 0));
 }
 
 #[test]
@@ -151,7 +202,7 @@ fn ground_laid_by_hand_is_public_without_a_survey() {
         let news = s.market_news.as_ref().unwrap();
         assert!(news.proved(coal, cell));
         assert_eq!(news.proved(ore, cell), kind == Ground::IronOre);
-        assert!(!news.surveys.tested[cell]);
+        assert_eq!(news.surveys.tested[cell], 0.);
         assert_eq!(news.surveys.local, before);
     }
 
@@ -177,7 +228,7 @@ fn off_is_absent_and_round_trips() {
             .contains("\"market_news\"")
     );
     let mut st = State::default();
-    exchange(&mut st);
+    exchange(&mut st, &default_content(), &off.market_news);
     assert!(st.market_news.is_none());
 }
 

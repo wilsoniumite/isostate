@@ -2,6 +2,14 @@
 
 What changed for a player in each marked version, the newest first. The game shows the newest version's part at the head of its What's new card (H, then What's new), and the version's page on GitHub begins with it (docs/RELEASING.md). Each point is a bold lead and a few short sentences, in the interface's own words (docs/designs/words.md). A point may end on a funny line when the change has one, and should: any funny changelog line makes it into the release notes (docs/RELEASING.md, step 8). The account of the work day by day is [DEVLOG.md](DEVLOG.md), which the same card lists below. A version's part is closed once its tag is published: a point for what lands later goes in the part of the version in the making, at the head, opened with the next number if it is not there yet.
 
+## 0.9.1-dev
+
+**Wells are bored deeper as the years go.** Surveyors prove the ground as deep as their town's tools reach. The deep bore of 1841 reaches 548 m, the drilling rig of 1859 2,251 m. Oil fields found so are refined into oil, and lamp oil lights houses beside tallow. The candle-makers have been informed.
+
+**A town's people, counted honestly.** The Towns tab shows each town's people in town beside its market area. The News says when a district changes its market town, and that nobody moves. A new town's first people were its district's all along. They never packed a single trunk.
+
+**Saves from 0.9.0 stay in 0.9.0.** A save now holds how deep each square has been bored. A game saved by 0.9.0 no longer opens here; finish it in 0.9.0.
+
 ## 0.9.0
 
 **The old country is as full as England.** A half-settled game opens with close to a million people, England's crowding of 1751. A wage now buys about the grain it bought there. The new game's card lets you pick a thinner country; a fuller one plays slower after 1900. The new land is as empty as ever, which suits the younger sons.

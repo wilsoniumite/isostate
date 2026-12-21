@@ -307,7 +307,7 @@ const USAGE: &str = "Isolated State: the game, and a viewer for recorded runs.
   isostate-viewer [RUN.bin] [options]
 
 With no arguments the main menu opens. Start game uses the last planet and region chosen.
-Generate planet opens the map with a fresh number. Continue resumes the newest compatible
+On the globe opens a planet to choose a region on. Continue resumes the newest compatible
 save. Load game lets you choose a save. The game shows any replay warnings before play.
 
 A game is played on a region of a small planet, which the planet's number (--seed) makes.

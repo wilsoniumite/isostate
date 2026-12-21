@@ -20,7 +20,7 @@ members = ["mat_natural_rubber", "mat_synthetic_rubber", "mat_pvc", "mat_polyeth
 name = "matter_salts_and_acids"
 label = "Salts and acids"
 section = "chemicals"
-members = ["cpd_h2so4", "cp_chloride_na", "cpd_hcl", "cpd_hf", "cpd_c2h6", "calcium_carbonate"]
+members = ["cpd_c12h26", "cpd_h2so4", "cp_chloride_na", "cpd_hcl", "cpd_hf", "cpd_c2h6", "calcium_carbonate"]
 
 [[goods_group]]
 name = "matter_livestock_and_food"
@@ -134,7 +134,7 @@ members = ["mat_firestone", "mat_brickwork_lime", "mat_brickwork_cement", "mat_a
 name = "matter_minerals"
 label = "Minerals"
 section = "stone_clay"
-members = ["min_quartz", "min_magnesite", "crushed_limestone"]
+members = ["min_crude_oil", "min_quartz", "min_magnesite", "crushed_limestone"]
 
 [[goods_group]]
 name = "matter_fabrics_and_dress"
