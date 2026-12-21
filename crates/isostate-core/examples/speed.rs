@@ -1098,6 +1098,72 @@ fn main() {
                 println!("{said}");
             }
         }
+        Some("records") => {
+            // speed records SAVE [--top N]: the works' table as a save has it: how many
+            // records stand and how many shops they are, the counted trades' and the
+            // named apart; how many pairs of a town and a trade, and how many grounds a
+            // pair stands on; how many have hands; when they were founded; and the
+            // trades with most records. (What every part of a month costs by.)
+            let path = args.get(1).expect("a save");
+            let (_, g, _): (_, Game, Packed) = save::open_file(std::path::Path::new(path)).expect("the save");
+            let st = &g.sim.st;
+            let C = &g.sim.content;
+            let P = &g.sim.params;
+            let top: usize = arg("--top").map_or(16, |s| s.parse().expect("a count"));
+            let alive: Vec<usize> = (0..st.F_count).filter(|&f| st.f_alive[f]).collect();
+            let year = g.sim.year;
+            let (mut counted, mut shops, mut named) = (0usize, 0.0f64, 0usize);
+            let mut pairs: std::collections::BTreeMap<(usize, usize), (usize, f64, f64, f64)> = Default::default();
+            // by trade: records, shops, capacity, hands, records without a hundredth of a hand
+            let mut by_m: std::collections::BTreeMap<usize, (usize, f64, f64, f64, usize)> = Default::default();
+            let mut hands = [0usize; 4];
+            let mut born = [0usize; 5];
+            let mut idle = [0usize; 4];
+            let mut labor = 0.0;
+            for &f in &alive {
+                let m = st.method(f);
+                if isostate_core::works::is_counted(st, C, P, f) {
+                    counted += 1;
+                    shops += st.shops(f);
+                } else {
+                    named += 1;
+                }
+                let l = st.f_labor[f].max(0.0);
+                labor += l;
+                hands[if l < 0.01 { 0 } else if l < 1.0 { 1 } else if l < 10.0 { 2 } else { 3 }] += 1;
+                let age = year - st.f_born[f];
+                born[if age <= 1 { 0 } else if age <= 3 { 1 } else if age <= 10 { 2 } else if age <= 30 { 3 } else { 4 }] += 1;
+                idle[(st.f_loss_years[f].max(0) as usize).min(3)] += 1;
+                let e = pairs.entry((st.f_town[f], m)).or_default();
+                e.0 += 1;
+                e.1 += st.f_K[f];
+                e.2 += l;
+                e.3 += st.shops(f);
+                let e = by_m.entry(m).or_default();
+                e.0 += 1;
+                e.1 += st.shops(f);
+                e.2 += st.f_K[f];
+                e.3 += l;
+                if l < 0.01 {
+                    e.4 += 1;
+                }
+            }
+            let towns = (0..st.T_max).filter(|&t| st.town_active[t]).count();
+            println!("{year}: {} records stand in {towns} towns with {labor:.0} hands: {counted} of counted trades (standing for {shops:.0} shops) and {named} named", alive.len());
+            let most = pairs.values().map(|v| v.0).max().unwrap_or(0);
+            let over = [1usize, 2, 5, 10, 20].map(|n| pairs.values().filter(|v| v.0 >= n).count());
+            println!("  pairs of a town and a trade: {} of {} trades; records a pair: mean {:.1}, most {most}; pairs with 2 or more {}, 5 or more {}, 10 or more {}, 20 or more {}", pairs.len(), by_m.len(), alive.len() as f64 / pairs.len().max(1) as f64, over[1], over[2], over[3], over[4]);
+            println!("  hands: {} records under a hundredth of a hand, {} under one, {} under ten, {} of ten or more", hands[0], hands[1], hands[2], hands[3]);
+            println!("  founded: {} in the last year, {} two or three years ago, {} within ten, {} within thirty, {} older", born[0], born[1], born[2], born[3], born[4]);
+            println!("  years of loss on the books (`f_loss_years`): none {}, one {}, two {}, three or more {}", idle[0], idle[1], idle[2], idle[3]);
+            let mut rows: Vec<(usize, usize)> = by_m.iter().map(|(&m, v)| (v.0, m)).collect();
+            rows.sort_by(|a, b| b.cmp(a));
+            for &(n, m) in rows.iter().take(top) {
+                let v = by_m[&m];
+                let in_towns = pairs.keys().filter(|k| k.1 == m).count();
+                println!("    {:<40} {n:>6} records in {in_towns:>2} towns ({:.0} shops), capacity {:.0}, hands {:.1}, {} without hands; least size {:.1} hands{}", C.method_name[m], v.1, v.2, v.3, v.4, isostate_core::works::least_hands(C, m), if isostate_core::works::counted(C, P, m) { ", counted" } else { "" });
+            }
+        }
         Some("shape") => {
             // speed shape: the fingerprint of what a game is kept as, beside the one
             // `state_file::SHAPE` holds: after a merge that changes what a save keeps,
