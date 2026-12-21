@@ -5,9 +5,11 @@
 //!
 //! A game is kept as its planet's session (docs/designs/sandbox.md at v0.6.0, 6.8), in
 //! a folder `sandbox` in a folder of the player's own: one session to a
-//! planet, `sandbox/island-7.isosave`. It is saved each January, on a thread
-//! of its own from a copy of the game (`live::Keeper`), and when the game is
-//! left. Beside it are the autosaves it replaced (`.1.isosave` the newest)
+//! planet, `sandbox/island-7.isosave`. It is saved at a year's end once two
+//! minutes of the clock have passed since the last save, when the clock is
+//! stopped after months played, after an edit by hand, and when the game is
+//! left (`live::AUTOSAVE_EVERY`), on a thread of its own from a copy of the
+//! game (`live::Keeper`). Beside it are the autosaves it replaced (`.1.isosave` the newest)
 //! and, once a new game has been started on the same planet, the game before
 //! it (`.previous.isosave`) and the few before that (`.previous.2.isosave`
 //! and on). A file found in the session's place that cannot be read is set

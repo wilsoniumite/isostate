@@ -24,6 +24,8 @@ struct Table {
 
 impl Table {
     fn open(o: &Opening) -> Table {
+        // (each year's end saved, whatever the clock says between: the tests wait on each year's save)
+        let o = &Opening { save_every: Some(std::time::Duration::ZERO), ..o.clone() };
         let (r, mut live) = start(o).expect("the game starts");
         // (`game::pump` takes the months the books kept on its first call)
         let months = live.months_kept.take().expect("the months the books kept, for the maps");

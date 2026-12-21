@@ -933,6 +933,7 @@ fn opening(a: &Args) -> live::Opening {
     let pictures = !a.views.is_empty() || a.shot.is_some() || a.describe.is_some() || a.class_map || a.shots.is_some();
     live::Opening {
         seed: a.seed,
+        save_every: None,
         advance: a.advance,
         load: a.load.clone(),
         save: a.save.clone(),
