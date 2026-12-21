@@ -116,33 +116,143 @@ pub fn sums(r: &Replay, k: usize, g: usize) -> Vec<(f64, f64)> {
     out
 }
 
-/// The widest an arc is drawn where it leaves, over the whole region, in squares; the narrowest.
-const WIDE: f32 = 0.55;
-const NARROW: f32 = 0.05;
 /// How much of an arc's width is left where it arrives.
 const ARRIVES: f32 = 0.18;
 /// How far an arc bows to its right, as a share of its length.
 const BOW: f32 = 0.16;
-/// How far above the ground an arc lies, over the traffic's ribbons, and how high its middle rises
-/// as a share of its length.
+/// How far above the ground an arc lies, over the traffic's ribbons.
 const LIFT: f32 = 0.05;
-const RISE: f32 = 0.05;
 /// How many lengths an arc is drawn in.
 const PIECES: usize = 24;
-/// The arcs' ink: a dark umber, half see-through, so the colour under them reads.
-const INK: [f32; 4] = [0.22, 0.14, 0.09, 0.55];
+/// The trade's ink: a dark umber, half see-through, so the colour under them reads.
+pub const INK: [f32; 4] = [0.22, 0.14, 0.09, 0.55];
 /// The migration's ink: people, not goods, in a dark slate, as see-through; and over the sea,
 /// where a dark ink is lost, the settlers' in a pale sail's.
-const PEOPLE_INK: [f32; 4] = [0.15, 0.21, 0.32, 0.6];
+pub const PEOPLE_INK: [f32; 4] = [0.15, 0.21, 0.32, 0.6];
 const SAIL_INK: [f32; 4] = [0.98, 0.95, 0.86, 0.85];
-/// People's arcs are fewer than a good's, and drawn wider.
-const PEOPLE_WIDE: f32 = 1.1;
 
-/// The arcs of good `g` in year `k`, `near` times as wide as over the whole region.
-pub fn lay(r: &Replay, g: &world::Ground, cen: &[(f32, f32)], k: usize, good: usize, near: f32) -> Builder {
-    let at = |t: usize| town_at(r, cen, t);
-    let arcs = drawn(arcs(r, k, good)).into_iter().filter_map(|(a, b, q)| Some((at(a)?, at(b)?, q, INK))).collect();
-    lay_arcs(g, arcs, near, WIDE)
+/// The widest a trade's line is drawn where it leaves its seller, in pixels: the width of the
+/// greatest figure on its scale (`trade_hi`). A line is as wide as what it carried, and never
+/// narrower than `LINE_LEAST`. Both picked by hand, a line a little narrower than the widest disc.
+pub const LINE_MAX: f32 = 12.0;
+pub const LINE_LEAST: f32 = 1.0;
+
+/// The figure the widest trade line of good `g` in year `k` stands for, in the good's own units:
+/// the year's largest flow between two towns, rounded up to a round figure in the unit on the map.
+pub fn trade_hi(r: &Replay, k: usize, g: usize) -> Option<f32> {
+    let top = arcs(r, k, g).iter().map(|a| a.2).fold(0.0f32, f32::max);
+    if top <= 0.0 {
+        return None;
+    }
+    let (_, per) = crate::overlay::measure::good_unit(r, g);
+    Some(crate::overlay::round_up(top * per) / per)
+}
+
+/// The way each of good `g`'s lines of year `k` went, square by square from the seller to the
+/// buyer, along the roads, rivers and railways the core's paths took (routes.rs); None for a
+/// pair whose path the record does not keep, which is drawn straight.
+pub fn ways(r: &Replay, k: usize, good: usize) -> Vec<((usize, usize), Option<Vec<usize>>)> {
+    let trees = crate::routes::trees_at(r, k);
+    drawn(arcs(r, k, good))
+        .into_iter()
+        .map(|(a, b, _)| {
+            let way = trees.as_ref().and_then(|trees| {
+                let (root, to) = (r.header.towns.get(a)?.node, r.header.towns.get(b)?.node);
+                let mut sq = vec![to];
+                let reached = trees.walk(a, to, root, |x, y| {
+                    if sq.last() != Some(&x) {
+                        sq.push(x);
+                    }
+                    sq.push(y);
+                });
+                sq.dedup();
+                (reached && sq.len() >= 2).then(|| {
+                    sq.reverse();
+                    sq
+                })
+            });
+            ((a, b), way)
+        })
+        .collect()
+}
+
+/// The trade lines of good `g` in year `k`, `px` world units to a pixel at the view's middle, so
+/// that a line is as many pixels wide as the legend says: along the way each went where `ways`
+/// knows it, straight and bowed otherwise.
+pub fn lay(r: &Replay, g: &world::Ground, cen: &[(f32, f32)], k: usize, good: usize, px: f32, ways: &[((usize, usize), Option<Vec<usize>>)]) -> Builder {
+    let mut b = Builder::default();
+    let Some(hi) = trade_hi(r, k, good) else { return b };
+    for (i, (a, c, q)) in drawn(arcs(r, k, good)).into_iter().enumerate() {
+        let (Some(p0), Some(p1)) = (town_at(r, cen, a), town_at(r, cen, c)) else { continue };
+        let w0 = LINE_MAX * q / hi;
+        let way = ways.iter().find(|w| w.0 == (a, c)).and_then(|w| w.1.as_ref());
+        let pts: Vec<Vec2> = match way {
+            Some(sq) if along_ways() => smooth(sq.iter().filter_map(|&s| cen.get(s)).map(|&(x, z)| Vec2::new(x, z)).collect()),
+            _ => bowed(p0, p1),
+        };
+        ribbon(&mut b, g, &pts, |t| (w0 * (1.0 - (1.0 - ARRIVES) * t)).max(LINE_LEAST) * px, INK, i);
+    }
+    b
+}
+
+/// Whether a trade's line follows the way it went (true) or runs straight from town to town.
+// TEMPORARY for the two forms' pictures: ISOSTATE_STRAIGHT draws them straight
+fn along_ways() -> bool {
+    std::env::var_os("ISOSTATE_STRAIGHT").is_none()
+}
+
+/// A straight line from `p0` to `p1`, bowed a little to its right so that the two ways between a
+/// pair lie apart.
+fn bowed(p0: Vec2, p1: Vec2) -> Vec<Vec2> {
+    let d = p1 - p0;
+    let len = d.length();
+    if len < 1e-3 {
+        return Vec::new();
+    }
+    let right = Vec2::new(-d.y, d.x) / len;
+    let mid = (p0 + p1) * 0.5 + right * (BOW * len);
+    (0..=PIECES).map(|j| j as f32 / PIECES as f32).map(|t| p0 * (1.0 - t) * (1.0 - t) + mid * 2.0 * t * (1.0 - t) + p1 * t * t).collect()
+}
+
+/// A way of squares' middles with its corners cut twice (Chaikin's), so that it bends as a road does.
+fn smooth(mut pts: Vec<Vec2>) -> Vec<Vec2> {
+    for _ in 0..2 {
+        if pts.len() < 3 {
+            return pts;
+        }
+        let mut out = vec![pts[0]];
+        for w in pts.windows(2) {
+            out.push(w[0] * 0.75 + w[1] * 0.25);
+            out.push(w[0] * 0.25 + w[1] * 0.75);
+        }
+        out.push(*pts.last().unwrap());
+        pts = out;
+    }
+    pts
+}
+
+/// A ribbon along `pts` over the ground, `width(t)` wide at the share `t` of its length.
+fn ribbon(b: &mut Builder, g: &world::Ground, pts: &[Vec2], width: impl Fn(f32) -> f32, ink: [f32; 4], i: usize) {
+    if pts.len() < 2 {
+        return;
+    }
+    let mut along = vec![0.0f32];
+    for w in pts.windows(2) {
+        along.push(along.last().unwrap() + (w[1] - w[0]).length());
+    }
+    let len = along.last().copied().unwrap_or(0.0).max(1e-6);
+    let at = |n: usize| {
+        let p = pts[n];
+        // (each a hair over the one before, so that two never fight for the same pixels)
+        Vec3::new(p.x, world::height_at(g, p.x, p.y).max(0.0) + LIFT + 1e-4 * i as f32, p.y)
+    };
+    for i in 0..pts.len() - 1 {
+        let (a, c) = (at(i), at(i + 1));
+        let dir = (c - a).with_y(0.0).normalize_or_zero();
+        let side = Vec3::new(-dir.z, 0.0, dir.x);
+        let (wa, wc) = (width(along[i] / len), width(along[i + 1] / len));
+        b.quad(a - side * wa * 0.5, c - side * wc * 0.5, c + side * wc * 0.5, a + side * wa * 0.5, ink);
+    }
 }
 
 /// The towns at the ends of the trade's arcs drawn in year `k`, with what each carries and the
@@ -258,52 +368,28 @@ pub fn offshore(r: &Replay, cen: &[(f32, f32)], t: usize) -> Option<Vec2> {
     Some(at + dir * OFFSHORE)
 }
 
+/// The figure the widest migration arc of year `k` stands for: its largest arc, between towns
+/// or from the sea, rounded up to a round figure. None in a year nobody moved.
+pub fn people_hi(r: &Replay, k: usize) -> Option<f32> {
+    let all = moves(r, k);
+    let top = people_drawn(&all).iter().map(|m| m.2).chain(all.iter().filter(|m| m.0.is_none()).map(|m| m.2)).fold(0.0f32, f32::max);
+    (top > 0.0).then(|| crate::overlay::round_up(top))
+}
+
 /// The migration's arcs of year `k`: the largest net moves between towns (`people_drawn`), and
-/// every port's settlers from the sea, `near` times as wide as over the whole region.
-pub fn lay_moves(r: &Replay, g: &world::Ground, cen: &[(f32, f32)], k: usize, near: f32) -> Builder {
+/// every port's settlers from the sea, as many pixels wide as the legend says at the view's
+/// middle (`px` world units to a pixel), on the trade's scale of widths.
+pub fn lay_moves(r: &Replay, g: &world::Ground, cen: &[(f32, f32)], k: usize, px: f32) -> Builder {
+    let mut b = Builder::default();
+    let Some(hi) = people_hi(r, k) else { return b };
     let all = moves(r, k);
     let between = people_drawn(&all);
     let mut arcs: Vec<(Vec2, Vec2, f32, [f32; 4])> = between.into_iter().filter_map(|(a, b, q)| Some((town_at(r, cen, a)?, town_at(r, cen, b)?, q, PEOPLE_INK))).collect();
     arcs.extend(all.iter().filter(|m| m.0.is_none()).filter_map(|&(_, b, q)| Some((offshore(r, cen, b)?, town_at(r, cen, b)?, q, SAIL_INK))));
     arcs.sort_by(|x, y| x.2.total_cmp(&y.2));
-    lay_arcs(g, arcs, near, PEOPLE_WIDE)
-}
-
-/// Arcs from `p0` to `p1` carrying `q`, smallest first, tapered and bowed, each in its ink, the
-/// largest `wide` across over the whole region.
-fn lay_arcs(g: &world::Ground, arcs: Vec<(Vec2, Vec2, f32, [f32; 4])>, near: f32, wide: f32) -> Builder {
-    let mut b = Builder::default();
-    let top = arcs.iter().map(|a| a.2).fold(0.0f32, f32::max);
-    if top <= 0.0 {
-        return b;
-    }
     for (i, (p0, p1, q, ink)) in arcs.into_iter().enumerate() {
-        let d = p1 - p0;
-        let len = d.length();
-        if len < 1e-3 {
-            continue;
-        }
-        let right = Vec2::new(-d.y, d.x) / len;
-        let mid = (p0 + p1) * 0.5 + right * (BOW * len);
-        let w0 = (NARROW + (wide - NARROW) * (q / top).sqrt()) * near;
-        let up = 1e-5 * i as f32;
-        let pts: Vec<(Vec3, f32)> = (0..=PIECES)
-            .map(|j| {
-                let t = j as f32 / PIECES as f32;
-                // a quadratic curve through the bowed middle
-                let p = p0 * (1.0 - t) * (1.0 - t) + mid * 2.0 * t * (1.0 - t) + p1 * t * t;
-                let y = world::height_at(g, p.x, p.y).max(0.0) + LIFT + RISE * len * 4.0 * t * (1.0 - t) + up;
-                (Vec3::new(p.x, y, p.y), w0 * (1.0 - (1.0 - ARRIVES) * t))
-            })
-            .collect();
-        for j in 0..PIECES {
-            let ((a, wa), (c, wc)) = (pts[j], pts[j + 1]);
-            let dir = (c - a).with_y(0.0).normalize_or_zero();
-            let side = Vec3::new(-dir.z, 0.0, dir.x);
-            let (a0, a1) = (a - side * wa * 0.5, a + side * wa * 0.5);
-            let (c0, c1) = (c - side * wc * 0.5, c + side * wc * 0.5);
-            b.quad(a0, c0, c1, a1, ink);
-        }
+        let w0 = LINE_MAX * q / hi;
+        ribbon(&mut b, g, &bowed(p0, p1), |t| (w0 * (1.0 - (1.0 - ARRIVES) * t)).max(LINE_LEAST) * px, ink, i);
     }
     b
 }
@@ -333,6 +419,8 @@ fn draw(
     mut meshes: ResMut<Assets<Mesh>>,
     mut q: Query<(&Mesh3d, &mut Visibility), With<Arcs>>,
     mut drawn: Local<Option<(usize, usize, usize, i32)>>,
+    mut ways_of: Local<Option<((usize, usize, usize), Vec<((usize, usize), Option<Vec<usize>>)>)>>,
+    cams: Query<(&Projection, &Camera), With<crate::MainCam>>,
     mut reach: ResMut<crate::edges::Reach>,
 ) {
     let _frames = crate::frames::span(crate::frames::Sys::MapView);
@@ -348,13 +436,19 @@ fn draw(
     }
     let r = &data.r;
     let k = (tl.t.floor() as usize).min(r.ny - 1);
-    let (step, near) = crate::traffic::nearer(orbit.dist);
+    // a trade's lines are as wide in pixels as the legend says, at the view's middle: laid again
+    // when the camera has come an eighth of a doubling nearer or farther
+    let px = cams.iter().next().map_or(0.002, |(p, c)| crate::tree_fade::pixel_per_cell(crate::tree_fade::fov_of(p), c.physical_viewport_size().map_or(1000.0, |s| s.y as f32))) * orbit.dist.max(1.0);
+    let step = (8.0 * px.log2()).round() as i32;
     // (the good is no matter to the migration; usize::MAX stands for it)
     let key = (k, if flows == Some(M::TRADE) { ov.good } else { usize::MAX }, r.filled, step);
     if *drawn != Some(key) {
         *drawn = Some(key);
+        if flows == Some(M::TRADE) && ways_of.as_ref().map(|w| w.0) != Some((k, ov.good, r.filled)) {
+            *ways_of = Some(((k, ov.good, r.filled), ways(r, k, ov.good)));
+        }
         if let Some(mut m) = meshes.get_mut(&mesh.0) {
-            *m = meshkit::into_mesh(if flows == Some(M::TRADE) { lay(r, &data.g, &data.cen, k, ov.good, near) } else { lay_moves(r, &data.g, &data.cen, k, near) });
+            *m = meshkit::into_mesh(if flows == Some(M::TRADE) { lay(r, &data.g, &data.cen, k, ov.good, 2f32.powf(step as f32 / 8.0), ways_of.as_ref().map_or(&[], |w| &w.1)) } else { lay_moves(r, &data.g, &data.cen, k, 2f32.powf(step as f32 / 8.0)) });
         }
         reach.0 = if flows == Some(M::TRADE) { reached(r, &data.cen, k, ov.good) } else { reached_moves(r, &data.cen, k) };
     }

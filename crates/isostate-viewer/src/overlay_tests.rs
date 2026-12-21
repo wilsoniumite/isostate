@@ -269,9 +269,10 @@ fn the_key_steps_through_every_ready_stack_and_back_to_the_plain_map() {
 fn todays_ten_views_are_ten_rows_and_ready_stacks_and_workers_on_the_land_is_one_more() {
     // the table's words are the ready stacks' and the command line's, each once
     let words: Vec<&str> = M::all().map(|m| m.word()).collect();
-    assert_eq!(words, ["rent", "areas", "reach", "price", "made", "wages", "growth", "residents", "deposits", "traffic", "workers", "people", "urban", "methods", "density", "made_km2", "made_head", "trade", "works", "routes", "migration", "cost", "gap"]);
-    // (a good's trade and its routes lie over its prices: their stacks' first row is the Colour's)
-    for m in M::all().filter(|&m| m != M::PEOPLE && m != M::URBAN && m != M::TRADE && m != M::ROUTES) {
+    assert_eq!(words, ["rent", "areas", "reach", "price", "made", "wages", "growth", "residents", "deposits", "traffic", "workers", "people", "urban", "methods", "density", "made_km2", "made_head", "trade", "works", "routes", "migration", "cost", "gap", "used"]);
+    // (a good's routes lie over its prices: its stack's first row is the Colour's; a town's use is
+    // the rings of Where it goes)
+    for m in M::all().filter(|&m| m != M::PEOPLE && m != M::URBAN && m != M::ROUTES && m != M::USED) {
         let i = stack::ready(m.word()).unwrap_or_else(|| panic!("{m:?}"));
         assert_eq!(READY[i].stack.main(), Some(m));
         assert!(is_word(m.word()), "{m:?}");
@@ -305,7 +306,8 @@ fn the_search_finds_measures_and_a_measure_with_its_good() {
     assert_eq!(words("work land"), ["Workers on the land"]);
     // (the price over its cost is found by its price too)
     assert_eq!(words("price coal"), ["Prices \u{00b7} Coal", "Price over cost \u{00b7} Coal"]);
-    assert_eq!(words("coal"), ["Prices \u{00b7} Coal", "Output \u{00b7} Coal", "Deposits \u{00b7} Coal", "Output per km\u{00b2} \u{00b7} Coal", "Output per head \u{00b7} Coal", "Trade \u{00b7} Coal", "Routes \u{00b7} Coal", "Cost to make \u{00b7} Coal"]);
+    // (a good named alone is first its whole map)
+    assert_eq!(words("coal"), ["Coal", "Prices \u{00b7} Coal", "Output \u{00b7} Coal", "Deposits \u{00b7} Coal", "Output per km\u{00b2} \u{00b7} Coal", "Output per head \u{00b7} Coal", "Trade \u{00b7} Coal", "Routes \u{00b7} Coal"]);
     assert!(words("").is_empty() && words("gin").is_empty());
     // an answer puts its measure on the map: the ready stack whose first measure it is
     let mut ov = MapOverlay::new(None, 0);
@@ -886,4 +888,38 @@ fn migration_draws_each_pairs_net_and_rings_the_rest_round_its_towns() {
     assert_eq!((rings[0].0, rings[0].2), (0, false));
     assert_eq!((rings[1].0, rings[1].1, rings[1].2), (1, crate::arcs::RING_MAX, true));
     assert!(rings[0].1 < rings[1].1 && rings[0].1 > 0.0);
+}
+
+#[test]
+fn a_goods_parts_turn_on_and_off_and_its_discs_and_rings_lie_on_one_scale() {
+    // the three parts: any of them alone or together, and none is the plain map
+    assert_eq!(stack::good_parts(&stack::good_stack([true, false, true])), Some([true, false, true]));
+    assert_eq!(stack::good_parts(&READY[stack::ready("market").unwrap()].stack), None);
+    let mut ov = MapOverlay::new(stack::ready("good"), 0);
+    ov.toggle_part(1);
+    assert_eq!(stack::good_parts(&ov.stack), Some([true, false, true]));
+    ov.toggle_part(0);
+    ov.toggle_part(2);
+    assert!(!ov.on());
+    // from another view, a part comes alone
+    ov.set(stack::ready("rent"));
+    ov.toggle_part(0);
+    assert_eq!(ov.ready(), stack::ready("makers"));
+    // grain made 30 and 12 in the two towns, and used 20 and 22: one scale for the discs and the
+    // rings, so a disc of 30 is sqrt(30 / 22) as wide as a ring of 22
+    let mut r = strip();
+    r.holds.used = (0..r.ny).flat_map(|_| [20.0, 3.0, 22.0, 2.0]).collect();
+    let gm = GoodMarks::of(&r, 0, 0, true, true, false).unwrap();
+    let (_, per) = measure::good_unit(&r, 0);
+    assert_eq!(gm.hi, round_up(30.0 * per));
+    let (disc, ring) = (gm.discs.iter().find(|d| d.0 == 0).unwrap().1, gm.uses.iter().find(|d| d.0 == 1).unwrap().1);
+    assert!((disc / ring - (30.0f32 / 22.0).sqrt()).abs() < 1e-4, "{disc} {ring}");
+    assert!((gm.made - 42.0 * per).abs() < 1e-3 && (gm.used - 42.0 * per).abs() < 1e-3);
+    // the legend's three discs, the greatest first, and its title says the unit and the year
+    let l = gm.disc_legend(&r, 0);
+    assert_eq!(l.shapes.len(), 3);
+    assert!(l.shapes[0].1 > l.shapes[1].1 && l.shapes[1].1 > l.shapes[2].1);
+    assert!(l.title.starts_with("Output \u{00b7} ") && l.title.ends_with(" /yr \u{00b7} 1750"), "{}", l.title);
+    // a legend's smaller figures are round
+    assert_eq!((round_down(2500.0), round_down(450.0), round_down(1.0)), (2000.0, 200.0, 1.0));
 }

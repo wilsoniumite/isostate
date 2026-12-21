@@ -42,6 +42,8 @@ impl M {
     pub const MIGRATION: M = M(20);
     pub const COST: M = M(21);
     pub const GAP: M = M(22);
+    #[allow(dead_code)]
+    pub const USED: M = M(23);
 
     /// Its row of the table.
     pub fn row(self) -> &'static Measure {
@@ -192,7 +194,7 @@ pub struct Measure {
 /// (the people of the town itself, the methods known), and the totals as a
 /// rate of ground or of people, which the Colour row can wash (people and
 /// output per km², output per head).
-pub static MEASURES: [Measure; 23] = [
+pub static MEASURES: [Measure; 24] = [
     Measure {
         word: "rent",
         at: Some(|r, k, _, c| rent_year(r, k, c)),
@@ -599,7 +601,8 @@ pub static MEASURES: [Measure; 23] = [
         at: None,
         rows: &[Row::Flows],
         grid: None,
-        town: None,
+        // (the strip's line: what a town received from other towns, the region's all that went between them)
+        town: Some(|r, k, g, t| r.holds.sent(k, t, g, r.header.goods.len()).map(|s| s.1).filter(|&v| v > 0.0)),
         term: "Trade",
         of: Of::Way,
         unit: "/yr",
@@ -665,7 +668,8 @@ pub static MEASURES: [Measure; 23] = [
         at: None,
         rows: &[Row::Flows],
         grid: None,
-        town: None,
+        // (the strip's line: who came to a town in the year, from another town or by sea)
+        town: Some(|r, k, _, t| Some(crate::arcs::moves(r, k).iter().filter(|m| m.1 == t && m.0 != Some(t)).map(|m| m.2).sum::<f32>()).filter(|&v| v > 0.0)),
         term: "Migration",
         of: Of::Way,
         unit: "people /yr",
@@ -734,7 +738,53 @@ pub static MEASURES: [Measure; 23] = [
         tick: |v| if v.abs() < 0.5 { "0%".into() } else { format!("{v:+.0}%") },
         trend: None,
     },
+    // what each town's households, landlords, works and farms bought of a good in the year: the
+    // rings of Where it goes, and a town's disc where a player puts it in the Towns row
+    Measure {
+        word: "used",
+        at: None,
+        rows: &[Row::Towns, Row::Labels],
+        grid: None,
+        town: Some(|r, k, g, t| r.holds.used(k, t, g, r.header.goods.len()).filter(|&v| v > 0.0)),
+        term: "Use",
+        of: Of::Town,
+        unit: "/yr",
+        total: true,
+        takes: Takes::Good,
+        spec: None,
+        range: Range::Year,
+        money: false,
+        towns: true,
+        monthly: false,
+        sample: |r, k, g| towns_sample(r, k, |t| r.holds.used(k, t, g, r.header.goods.len()).filter(|&v| v > 0.0)),
+        paint: |x| {
+            let label = good_label(x.r, x.which);
+            towns_only(x, &format!("Use of {label}"), &format!("What each town's households, firms and farms bought of {label} in the year, as discs sized by it."))
+        },
+        said: |r, k, c, g, _| {
+            let t = market(r, k, c)?;
+            let ng = r.header.goods.len();
+            Some(format!("Use of {}\t{} at {}", good_label(r, g), good_amount(r, g, r.holds.used(k, t, g, ng)?), town_name(r, t)))
+        },
+        tick: amount,
+        trend: None,
+    },
 ];
+
+/// A good's unit on the map, and how many of it one of the good's own units is: tonnes where a
+/// load has a mass (`docs/designs/units.md`), else the good's own units.
+pub fn good_unit(r: &Replay, g: usize) -> (&'static str, f32) {
+    match r.header.goods.get(g).and_then(|g| crate::goods_list::unit_kg(&g.name)) {
+        Some(kg) if kg > 0.0 => ("t", (kg / 1000.0) as f32),
+        _ => ("units", 1.0),
+    }
+}
+
+/// An amount of a good in its unit on the map, with the unit: "3,400 t", "12 units".
+pub fn good_amount(r: &Replay, g: usize, q: f32) -> String {
+    let (unit, per) = good_unit(r, g);
+    format!("{} {unit}", amount(q * per))
+}
 
 /// A sum of money's round figure on a legend: whole pounds without pence.
 pub fn money_tick(v: f32) -> String {
@@ -803,13 +853,14 @@ impl Ctx<'_> {
             movers: None,
             ratio: self.m.switches_scale().then_some(self.scaling.log),
             missing: Vec::new(),
+            shapes: Vec::new(),
         }
     }
 }
 
 /// A legend with no scale: a title and its tooltip.
 pub fn no_scale(title: String, note: String) -> Legend {
-    Legend { title, note, ramp: Vec::new(), ticks: Vec::new(), low: String::new(), high: String::new(), ends: String::new(), range: None, keys: Vec::new(), movers: None, ratio: None, missing: Vec::new() }
+    Legend { title, note, ramp: Vec::new(), ticks: Vec::new(), low: String::new(), high: String::new(), ends: String::new(), range: None, keys: Vec::new(), movers: None, ratio: None, missing: Vec::new(), shapes: Vec::new() }
 }
 
 fn wash_of(cells: Vec<u8>, under: Vec<u8>, legend: Legend, soft: f32, lines: bool) -> Wash {
@@ -1641,7 +1692,7 @@ fn per_km2_words(v: f32) -> String {
     if v < 10.0 { format!("{v:.1}") } else { format!("{v:.0}") }
 }
 
-fn good_label(r: &Replay, g: usize) -> String {
+pub fn good_label(r: &Replay, g: usize) -> String {
     r.header.goods.get(g).map_or("goods".to_string(), |g| g.label.to_lowercase())
 }
 
@@ -1777,12 +1828,12 @@ fn paint_trade(x: &Ctx) -> Wash {
     let shown = crate::arcs::drawn(arcs.clone());
     let share = shown.iter().map(|a| a.2).sum::<f32>() / total.max(1e-9);
     let note = format!(
-        "Each arc is {label} one town sold another in the year, wide where it leaves the seller and narrow where it reaches the buyer, as wide as the square root of the quantity. {} pairs of towns traded {} in all; the {} largest arcs are drawn, {:.0} in a hundred of it, and the widest carried {}.",
+        "Each line is {label} one town sold another in the year, along the way it went. A line is as wide as the quantity where it leaves the seller, and narrows toward the buyer. {} pairs of towns traded {} in all. The {} largest lines are drawn, {:.0}% of it, and the widest carried {}.",
         arcs.len(),
-        amount(total),
+        good_amount(r, g, total),
         shown.len(),
         share * 100.0,
-        amount(top)
+        good_amount(r, g, top)
     );
     let mut l = no_scale(title, note);
     l.ends = format!("{} arcs, widest {}", arcs.len(), amount(top));
@@ -1840,7 +1891,18 @@ fn paint_migration(x: &Ctx) -> Wash {
     if by_sea > 0.0 {
         note += &format!(" {} came by ship, drawn from the sea to the port they landed at.", ui::thousands(by_sea));
     }
-    let mut l = no_scale(title, note);
+    let mut l = no_scale(format!("Migration \u{00b7} people /yr \u{00b7} {}", x.year()), note);
+    // the arcs' three widths, and the rings' two inks
+    if let Some(hi) = crate::arcs::people_hi(r, k) {
+        for v in [hi, round_down(hi / 2.0), round_down(hi / 10.0)] {
+            l.shapes.push((Shape::Moves, (crate::arcs::LINE_MAX * v / hi).max(crate::arcs::LINE_LEAST), format!("{} people", ui::thousands(v))));
+        }
+    }
+    let ink = |c: Color| {
+        let s = c.to_srgba();
+        [(s.red * 255.0) as u8, (s.green * 255.0) as u8, (s.blue * 255.0) as u8]
+    };
+    l.keys = vec![(ink(crate::marks::GAINED), "gained".to_string()), (ink(crate::marks::LOST), "lost".to_string())];
     l.ends = if by_sea > 0.0 { format!("{} moved, {} by sea", ui::thousands(everyone), ui::thousands(by_sea)) } else { format!("{} moved", ui::thousands(everyone)) };
     wash_of(cells, Vec::new(), l, 0.5, false)
 }

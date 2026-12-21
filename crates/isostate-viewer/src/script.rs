@@ -135,7 +135,7 @@
 //!                     reach, price, made, wages, growth, residents, deposits,
 //!                     traffic, workers, market, methods, density, made_km2,
 //!                     made_head, trade, works, routes, migration, owners, cost,
-//!                     gap, makers, costs, or plain (and pill, the
+//!                     gap, makers, costs, good, or plain (and pill, the
 //!                     same) for the Plain map button
 //!     base:WORD       the base under the stack's rows: diorama, faded or paper
 //!     pin             pin the trail's place on the graph over the timeline
@@ -200,6 +200,10 @@
 //!                     step's name, or all
 //!     findgood        press the good's name in the map's column, which opens
 //!                     its card over the goods list
+//!     part:WORD       tick or untick one of the good's three questions on the
+//!                     map's column: makers (who makes it), trade (where it
+//!                     goes) or costs (what it costs); chip:good puts all three
+//!                     on, as a good found by the column's search does
 //!
 //! The lines it prints start with "script:" and go to standard output.
 
@@ -317,6 +321,8 @@ enum Step {
     Index(String),
     /// the good's button on the map's legend, which opens the goods list to find one
     FindGood,
+    /// one of a good's three questions on the map's column, by its place in `GOOD_ASKS`
+    Part(usize),
     /// the Rules tab's chip: a name and the word on its chip
     Rule(String, String),
     /// take the last edit by hand back
@@ -672,6 +678,10 @@ fn parse(s: &str) -> Result<Vec<Step>, String> {
             },
             "index" if !arg.is_empty() => Step::Index(arg.to_string()),
             "findgood" => Step::FindGood,
+            "part" => Step::Part(match crate::overlay::GOOD_ASKS.iter().position(|a| a.0.eq_ignore_ascii_case(arg)) {
+                Some(i) => i,
+                None => return Err(format!("{part}: the parts of a good are makers, trade and costs")),
+            }),
             // GROUND-BRUSH: the brush drawn from spot to spot (ground.rs)
             "stroke" => match nums()?.as_slice() {
                 v if !v.is_empty() && v.len() % 2 == 0 => Step::Stroke(v.chunks(2).map(|p| (p[0], p[1])).collect()),
@@ -1927,7 +1937,11 @@ fn step(world: &mut World, sc: &mut Script) {
             Step::Chip(name) => {
                 // Plain map and the pill are the same chip: the one that asks for no overlay
                 let want: Option<usize> = crate::overlay::parse(&name, &world.resource::<Data>().r).and_then(|p| p.stack);
+                // a good's parts are boxes on the column, not chips (part:WORD presses them): its
+                // stacks are put on the map as a chip would
+                let good_part = want.is_some_and(|i| crate::overlay::stack::good_parts(&crate::overlay::READY[i].stack).is_some());
                 match find_marked::<StackChip>(world, &format!("chip:{name}"), |c| c.0 == want) {
+                    _ if good_part => world.resource_mut::<MapOverlay>().set(want),
                     Ok(e) => press(world, sc, e),
                     // while a stack's rows show, the stacks are behind the column's Stacks button:
                     // it is pressed, and the chip a few frames after
@@ -2232,6 +2246,13 @@ fn step(world: &mut World, sc: &mut Script) {
                         Err(why) => println!("script: no click: {why}"),
                     },
                     None => println!("script: no click: index:{words}: no section or step of that name"),
+                }
+                frame = true;
+            }
+            Step::Part(i) => {
+                match find_marked::<crate::overlay::GoodPart>(world, "part", |p| p.0 == i) {
+                    Ok(e) => press(world, sc, e),
+                    Err(why) => println!("script: no click: {why}"),
                 }
                 frame = true;
             }

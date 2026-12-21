@@ -182,3 +182,17 @@ Stella played on 20 December and found the map views "really hard to use". Read 
 - **The keys in the tooltips.** The head is Map, Cut and, with a view on, Plain map; M and C are told when the pointer rests on them.
 
 Nothing of the stacks themselves changed, so every view of the list paints what it painted.
+
+## A good's map, 21 December 2026
+
+A playtester found the three questions of a good hard to read: Who makes it painted a town's whole market area one flat brown, the legends' figures had no unit, and Where it goes was the trade's arcs over the price, so it looked like What it costs. All three were paint on the land. Each question has its own form on a map, and the three now read as one picture: paint beneath, lines over it, discs on top (`stack::good_stack`, `overlay::GoodMarks`, `arcs::lay`, marks.rs).
+
+- **Who makes it** is a white disc with an ink edge at each town that made the good, its area the town's output in the year. Nothing is painted on the land. Nearer than 40 squares (`NEAR`) the discs stand at the firms and pits instead, a town's output shared among its firms of the good by their capacity, and a pit's its own raising (`works_making`). A crop has no firms, and keeps its towns' discs.
+- **Where it goes** is a line from each seller to each buyer, as wide as what went in the year where it leaves the seller and a fifth of that where it reaches the buyer, so its direction reads without an arrow. It runs along the way the core's paths took (the routes' trees, as the Routes view lays them), and straight where the record keeps no path. A ring at each town that used the good is as large in area as what the town's households, landlords, firms and farms bought (`Holds::used`, the books' seven columns of buyers). Discs and rings are on one scale, so a disc larger than its ring is a town that sends the good away.
+- **What it costs** paints the price over each market area, as before, with the areas ruled round and the price under each town's name.
+
+The column's three questions are boxes: any of them may be on with the others, and Layers still opens the rows. A good found by the column's search opens all three (`Answer::Whole`). Each form's key is under the good's name: the price's ramp, three line widths, three nested discs, each headed by its measure, its unit a year and the year shown.
+
+**Sizes.** A disc's area is its figure, the year's greatest rounded up to 1, 2 or 5 times a power of ten drawn 24 pixels in radius (`DISC_MAX`), none under 3. A line's width is its figure, the year's largest flow rounded up drawn 12 pixels wide (`arcs::LINE_MAX`), none under 1; until today they were as wide as the square root, in squares of the map, so no legend could give their width. The lines are laid again whenever the camera comes an eighth of a doubling nearer or farther, so a line is as many pixels wide as its legend at the view's middle. Migration's arcs take the same widths. All four numbers are picked by hand, for the eye.
+
+**Units.** A good's quantities are in tonnes where its unit has a mass ([units.md](units.md)), and in its own units where it has none (`measure::good_unit`). For the 122 products whose 18.1 kg is written in place of a mass, the tonnes are as made up as units.md says.

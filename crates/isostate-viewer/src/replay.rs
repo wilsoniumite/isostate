@@ -705,6 +705,10 @@ pub struct Holds {
     /// them, laid out as `made` (the books' `sent` and `received`).
     pub sent: Vec<f32>,
     pub received: Vec<f32>,
+    /// What each town's buyers bought of each good in a year, laid out as `made`: the books'
+    /// households, landlords, works' inputs and fuel, farms' and pits' equipment, building and
+    /// projects together (`USED_FIELDS`).
+    pub used: Vec<f32>,
     /// The reckoning (the core's `reckoning.rs`): what each good cost to make
     /// or bring in each town in a year, laid out as `made` (NaN for none);
     /// its four parts, hours, ground, waiting and carriage, as shares of it
@@ -740,6 +744,9 @@ pub struct Holds {
     pub moves: Vec<Vec<(u16, u16, f32)>>,
 }
 
+/// The books' columns of a town's buyers, whose sum is what the town used of a good (`Holds::used`).
+pub const USED_FIELDS: [&str; 7] = ["households", "landlords", "works_inputs", "works_fuel", "land", "building", "projects"];
+
 /// The fields that are deposits, in the order `Holds::left` numbers them.
 pub const DEPOSIT_FIELDS: [&str; 4] = ["coal", "ore", "clay", "rock"];
 
@@ -758,6 +765,11 @@ impl Holds {
     /// What town `t` made of good `g` in year `k`, if the run kept it.
     pub fn made(&self, k: usize, t: usize, g: usize, ng: usize) -> Option<f32> {
         self.books(&self.made, k, t, g, ng)
+    }
+
+    /// What town `t`'s buyers bought of good `g` in year `k`, if the run kept it.
+    pub fn used(&self, k: usize, t: usize, g: usize, ng: usize) -> Option<f32> {
+        self.books(&self.used, k, t, g, ng)
     }
 
     /// The year's price of good `g` in town `t` in year `k`, if it had one.
@@ -810,7 +822,7 @@ impl Holds {
                 self.made_towns = nt;
             }
             self.made[k * nt * ng..(k + 1) * nt * ng].copy_from_slice(&y.made);
-            for (all, year) in [(&mut self.price, &y.price), (&mut self.sent, &y.sent), (&mut self.received, &y.received), (&mut self.reckoned, &y.reckoned)] {
+            for (all, year) in [(&mut self.price, &y.price), (&mut self.sent, &y.sent), (&mut self.received, &y.received), (&mut self.used, &y.used), (&mut self.reckoned, &y.reckoned)] {
                 if year.len() == nt * ng {
                     if all.len() != ny * nt * ng {
                         *all = vec![0.0; ny * nt * ng];
@@ -862,6 +874,8 @@ pub struct HoldsYear {
     pub price: Vec<f32>,
     pub sent: Vec<f32>,
     pub received: Vec<f32>,
+    /// what each town's buyers bought, `[town, good]` as `made` (`Holds::used`)
+    pub used: Vec<f32>,
     /// the reckoning's price, parts and source, `[town, good]` as `made` (`Holds::reckoned`)
     pub reckoned: Vec<f32>,
     pub reckoned_parts: Vec<u8>,
@@ -1445,12 +1459,14 @@ pub(crate) fn parse(path: &str, buf: &[u8]) -> Result<Replay, String> {
             let table = f32s("acct_goods")?;
             let nt = shape[1];
             if table.len() == shape[0] * nt * ng * kg {
-                for v in [&mut holds.made, &mut holds.price, &mut holds.sent, &mut holds.received] {
+                for v in [&mut holds.made, &mut holds.price, &mut holds.sent, &mut holds.received, &mut holds.used] {
                     *v = vec![0.0; ny * nt * ng];
                 }
                 holds.made_towns = nt;
+                let used_cols: Vec<usize> = USED_FIELDS.iter().map(|c| col(c)).collect();
                 for (i, row) in table.chunks_exact(kg).enumerate() {
                     (holds.made[i], holds.price[i], holds.sent[i], holds.received[i]) = (row[made_col], row[price_col], row[sent_col], row[recv_col]);
+                    holds.used[i] = used_cols.iter().map(|&c| row[c]).sum();
                 }
             }
         }
