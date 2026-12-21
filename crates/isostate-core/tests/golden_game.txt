@@ -11,10 +11,10 @@
 # them again on the merged tree with
 #   ISOSTATE_GOLDEN_WRITE="what moved them and why" cargo test -p isostate-core --test golden_game -- --nocapture
 # which writes the reason as the one line below (git keeps the earlier ones).
-# Taken: ui-truth-4: a hunger item says what carting added to what the hungry
-# towns bought, and a district's change of market is dated at the end of
+# Taken: ui-truth-4: a hunger item says where the region's hands were against
+# fifty years before, and a district's change of market is dated at the end of
 # December; the economy and the books are unchanged
 1750-1775 economy  0xca9bb93ced7fb55b
 1750-1775 books    0xec87133ba10e920c
-1750-1775 news     0x9b9f7d02cb28a6af
-1750-1775 run.bin  0x54ee07aae39fff08
+1750-1775 news     0xd2f9ec66649abafa
+1750-1775 run.bin  0x8b0e1e72d676a4fb

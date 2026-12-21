@@ -10,7 +10,7 @@ What changed for a player in each marked version, the newest first. The game sho
 
 **Saves from 0.9.0 stay in 0.9.0.** A save now holds how deep each square has been bored. A game saved by 0.9.0 no longer opens here; finish it in 0.9.0.
 
-**Fastest stops promising two years a second.** Each speed is now at most its pace, and the line under the date gives the pace reached. A hunger item says what moving goods added to what the hungry towns bought. The Chronicle gives a figure's highest year where it has fallen far below it. The button now knows it is a ceiling.
+**Fastest stops promising two years a second.** Each speed is now at most its pace, and the line under the date gives the pace reached. A hunger item says where the region's workers were, against fifty years before. Take back now sits under a law set on the Laws tab. The button now knows it is a ceiling.
 
 ## 0.9.0
 
