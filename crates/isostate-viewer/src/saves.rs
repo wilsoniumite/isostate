@@ -745,7 +745,8 @@ pub fn listed_in(folder: &Path) -> Vec<Listed> {
     let names = names_in(folder);
     // each planet's session, and the copies kept of saved games (`copy_save`), each by its own name
     let sessions = std::fs::read_dir(folder.join("sandbox")).into_iter().flatten().flatten().filter(|e| named_for(&e.file_name().to_string_lossy()).is_some());
-    let copies = std::fs::read_dir(folder.join(COPIES)).into_iter().flatten().flatten().filter(|e| e.path().extension().is_some_and(|x| x == EXT));
+    // (a copy cut short by a crash, `NAME.copying.isosave`, is not a game: `copy_whole`, `keep_copy`)
+    let copies = std::fs::read_dir(folder.join(COPIES)).into_iter().flatten().flatten().filter(|e| e.path().extension().is_some_and(|x| x == EXT) && !e.path().file_stem().is_some_and(|s| s.to_string_lossy().ends_with(".copying")));
     for (entry, copy) in sessions.map(|e| (e, false)).chain(copies.map(|e| (e, true))) {
         let path = entry.path();
         let when = entry.metadata().ok().and_then(|m| m.modified().ok()).and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok()).map_or(0, |d| d.as_secs());
