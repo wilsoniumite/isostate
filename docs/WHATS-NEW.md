@@ -4,6 +4,8 @@ What changed for a player in each marked version, the newest first. The game sho
 
 ## 0.9.1-dev
 
+**A town's houses come when you do.** Roll in on a large town of 1950 and its houses stand in about 5 seconds, not 30. A jump back to 1805 takes about 6 seconds, not 12. Those were timed on four cores, on one planet. Every road used to ask every canal in the country whether they had met.
+
 **Wells are bored deeper as the years go.** Surveyors prove the ground as deep as their town's tools reach. The deep bore of 1841 reaches 548 m, the drilling rig of 1859 2,251 m. Oil fields found so are refined into oil, and lamp oil lights houses beside tallow. The candle-makers have been informed.
 
 **A town's people, counted honestly.** The Towns tab shows each town's people in town beside its market area. The News says when a district changes its market town, and that nobody moves. A new town's first people were its district's all along. They never packed a single trunk.
