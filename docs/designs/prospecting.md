@@ -65,10 +65,10 @@ The globe reads each node's column once. For each of its nine riches, `isostate_
 The region reads the deposits through a simpler rule than the bore above, in `crates/isostate-core/src/market_news.rs` (`docs/rules/market-news.md`), on under `market_news.enabled`:
 
 - At the start, a square's coal or ore is known where a lease already stands or a node shows it (`market_news::start`). Everything else is hidden from the mines: `mines::review` reads a field only where `MarketNews::proved` says so.
-- Each month each active town tests one untested land square in its catchment, chosen by `(1 + hits) / (2 + tests) / (1 + cartage / 10)` for the square's main rock, counting its own tests and those the post brought. A test strikes where a node holds the kind within 150 m.
+- Each month each active town tests one untested land square in its catchment, chosen by `(1 + hits) / (2 + tests) / (1 + cartage / 10)` for the square's main rock, counting its own tests and those the post brought. A test strikes where a node holds the kind within the town's reach: rods by hand to 183 m, and, once the town knows them, deep boring to 548 m and the cable tool to 2,251 m (since 21 December 2026, `docs/rules/market-news.md`).
 - A deposit laid by the sandbox's brush is known at once (`MarketNews::laid`).
 
-It costs no work, has no reason to look (every town tests a square a month whatever its known stock), uses the catchment for charted ground, and its 150 m is fixed. Claude's view: one square a town a month is a fixed rate of the kind the road's test refuses. The bore's rule replaces the choosing of squares; the belief and the post's sharing can stay.
+It costs no work, has no reason to look (every town tests a square a month whatever its known stock), uses the catchment for charted ground, and its reach is the boring the town knows, not its cost. Claude's view: one square a town a month is a fixed rate of the kind the road's test refuses. The bore's rule replaces the choosing of squares; the belief and the post's sharing can stay.
 
 ### What is not built
 

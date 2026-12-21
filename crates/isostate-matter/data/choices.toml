@@ -674,6 +674,23 @@ The steam winder, a rotary engine winding coal at Hartley Colliery in 1763 (Kane
 record 408, in data/abroad_history.toml), was the pumping engine turned to winding: it waits on the engine works."""
 
 [[idea]]
+name = "deep_boring"
+uses = ["iron"]
+why = """
+Deep boring, Mulot's at Grenelle of 1833 to 1841 (data/abroad_history.toml), dropped a chisel of iron on rods of
+iron hundreds of metres long: it waits on iron made in the region, and on nothing else, as the rods were lifted by a
+gang or a horse gin."""
+
+[[idea]]
+name = "cable_tool"
+needs = ["engine_works"]
+uses = ["iron"]
+why = """
+The cable tool, Drake's at Titusville in 1859 (data/abroad_history.toml), lifted the tools on a rope by a steam
+engine and walking beam, the salt borers' way with an engine in place of a man's leg: it waits on the engine works
+and on iron made in the region."""
+
+[[idea]]
 name = "steam_brewery"
 needs = ["engine_works", "hoist"]
 why = """

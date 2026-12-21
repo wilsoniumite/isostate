@@ -74,8 +74,10 @@ pub const MAGIC: &[u8; 8] = b"ISOSAVE\n";
 /// 27 the rate on rent and the parish's relief, `PurseState::tax`, `rent_rate`, `relief`
 /// and `rent_town`, their sums in `Month`, `YearSums` and `PurseYear`, the ages' deaths of a dearth, the books' `tax_rent`
 /// and `relief`, the kitchens' `Reading::hands_short`, and coverage's two sums, `YearSums::floors` and
-/// `living`: docs/rules/state.md, relief.md and gauges.md.)
-pub const LAYOUT: u32 = 27;
+/// `living`: docs/rules/state.md, relief.md and gauges.md;
+/// 28 how deep each square was tested, `market_news::Surveys::tested`, in place of
+/// whether it was: docs/rules/market-news.md.)
+pub const LAYOUT: u32 = 28;
 
 /// The fingerprint of what a game is kept as in this layout (`fingerprint`
 /// of `save::Game`). A test holds the two together: a change to what a

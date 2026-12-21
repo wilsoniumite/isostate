@@ -584,7 +584,7 @@ impl<'a> Pin<'a> {
 /// each line asked and got, and what each market was asked and sold. For a
 /// test that the ledger agrees with the books (`tests/ledger.rs`).
 pub fn month_ledger(st: &mut State, C: &Content, P: &Params) -> Ledger {
-    crate::market_news::exchange(st);
+    crate::market_news::exchange(st, C, &P.market_news);
     // the turn timed (`turn_times`, off unless asked): each section of the month on its own
     use crate::turn_times::{lap, Step};
     let mut laps = crate::turn_times::laps();

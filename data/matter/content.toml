@@ -4872,6 +4872,25 @@ needs = ["engine_works"]
 discover = {}
 uses = []
 
+# Deep boring, Mulot's at Grenelle of 1833 to 1841 (data/abroad_history.toml), dropped a chisel of iron on rods of
+# iron hundreds of metres long: it waits on iron made in the region, and on nothing else, as the rods were lifted by a
+# gang or a horse gin.
+[[tech]]
+name = "deep_boring"
+causes = true
+discover = {}
+uses = ["iron"]
+
+# The cable tool, Drake's at Titusville in 1859 (data/abroad_history.toml), lifted the tools on a rope by a steam
+# engine and walking beam, the salt borers' way with an engine in place of a man's leg: it waits on the engine works
+# and on iron made in the region.
+[[tech]]
+name = "cable_tool"
+causes = true
+needs = ["engine_works"]
+discover = {}
+uses = ["iron"]
+
 # The first engine in a brewery, Goodwyn's in 1784 and Whitbread's in 1785 (data/abroad_history.toml), turned the
 # mash and pumped the liquor: it waited on the engine and on an engine that turned a shaft, which in the game is the
 # winder's idea.
@@ -5368,6 +5387,7 @@ articulated_lorry = 1964
 automatic_machine = 1952
 bessemer = 1858
 breeding = 1925
+cable_tool = 1859
 canal = 1600
 care_homes = 1836
 cement_works = 1825
@@ -5383,6 +5403,7 @@ contract_builders = 1815
 corn_head = 1954
 crucible_steel = 1740
 cutter = 1887
+deep_boring = 1841
 desk_computer = 1979
 diesel_lorry = 1924
 edge_tool_works = 1795
