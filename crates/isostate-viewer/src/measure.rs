@@ -330,7 +330,9 @@ pub static MEASURES: [Measure; 24] = [
         total: false,
         takes: Takes::Nothing,
         spec: Some(Spec { log: false, pinned: None }),
-        range: Range::Thirty,
+        // (the year's own spread: under inflation wages run away from a range held over thirty
+        // years, and the land went one flat colour)
+        range: Range::Year,
         money: true,
         towns: true,
         monthly: true,

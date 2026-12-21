@@ -197,4 +197,6 @@ The column's three questions are boxes: any of them may be on with the others, a
 
 **Along the way or straight.** Both were drawn on planet 1 in 1900 for grain. Straight lines from seller to buyer were a tangle of some sixty crossing curves that buried the towns and their rings, and lines to towns beyond the region ran out over the sea. Along the ways, the same flows lie on the roads and railways they used: the network reads, the towns stay clear, and a road that carries many towns' grain shows darker. Lines along the way are kept. What they lose is the pair: where two flows share a road, the eye cannot follow either to its end, and the overlap darkens by the ink's sum, not by what passed (filed in the backlog).
 
+**Wages over the year's spread.** Wages' colours were laid over thirty years' range, and under inflation the wage ran away from it so the land went one flat colour (an explorer's finding, 21 December). They are now laid over the year's own spread (`Range::Year` on the measure); 30 years and Whole run remain on the chips.
+
 **Units.** A good's quantities are in tonnes where its unit has a mass ([units.md](units.md)), and in its own units where it has none (`measure::good_unit`). For the 122 products whose 18.1 kg is written in place of a mass, the tonnes are as made up as units.md says.
