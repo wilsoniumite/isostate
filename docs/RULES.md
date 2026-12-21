@@ -140,6 +140,8 @@ Grades: **true** = a cause that holds for any good, town or person, numbers from
 
 `chronicle` (the news), `accounts` (the books), `gauges` (work's share and such, read through `reckoning`), `reckoning` (what each good costs to make or bring in each town; 12% on plant, `hurdle`, and two numbers of its own, `SETTLED` and `PASSES`, picked by hand; read by the plans since 19 December 2026), `linked` (a cost of living linked every 5 years), `pay`, `traffic` (each way's load), `squares` (125 m squares kept from 1750), `rail_course`. Two are read by another: `courses`, which prices trunk roads for `highways`, reads `traffic`'s cart weights at the year's end, and `rail_course` prices `squares`' house blocks and parks as town ground (rail_course.rs:343).
 
+Rulers in the core's examples watch from outside and change nothing; one has a page, [the butterfly](rules/butterfly.md) (`examples/butterfly.rs`): how far the smallest change moves a region, against a law's, and whether a copy and a save play the same game.
+
 ## Switches that may be off in a new game
 
 All still in the code; each is off in `default_params` unless a start turns it on.

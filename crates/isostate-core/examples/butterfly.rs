@@ -7,7 +7,8 @@
 //! - **two controls**, which must come out at nothing: a copy made by `clone`,
 //!   and a copy written as a save and opened again (`save::write_file`,
 //!   `open_file`). Each is held to the untouched game to the byte (the save's
-//!   own bytes, `state_file::bytes_of`) at every year's end;
+//!   own bytes, `state_file::bytes_of`, with the seconds the measures took on
+//!   the clock read as nothing: `unclocked`) at every year's end;
 //! - **the butterfly** (`coin`): the households' purse of the largest town
 //!   multiplied by 1 + 2^-52, the smallest factor that changes a purse at all
 //!   (the edits by hand cannot move one coin between two purses: `Edit::Money`
@@ -32,7 +33,9 @@
 //! `edit=` names the copies besides the controls (`coin`, `law`, `people`, or
 //! `none` for the controls alone; all three where it is not given).
 //! `controls=no` leaves the controls out. `at-once=N` plays N histories at once
-//! (2 where not given). Saves go to `ISOSTATE_SAVES` (the system's temporary
+//! (2 where not given). `reuse=yes` opens the save an earlier run wrote at FROM
+//! (same planet, start, settings and years) in place of playing to FROM again.
+//! `csv=PATH` writes every copy's every year. Saves go to `ISOSTATE_SAVES` (the system's temporary
 //! folder where it is not set). Times are the process's processor seconds and
 //! the clock's both.
 #![allow(non_snake_case)]
@@ -114,9 +117,43 @@ mod sys {
 }
 use sys::cpu_s as cpu_secs;
 
-/// Each part of the state (and of the run around it) by name, with its fingerprint.
-fn part_marks(g: &Game) -> Vec<(&'static str, u64)> {
-    g.sim.st.parts().into_iter().chain(g.sim.parts().into_iter().filter(|p| p.0 != "st")).map(|(n, b)| (n, fnv(&b))).collect()
+/// Read a game with the seconds its measures took on this machine set to
+/// nothing (the books' `seconds`, the courses' searches' `secs`, the railways'
+/// `secs`): they are the clock's, no part of the region, and two copies played
+/// alike differ in them (tests/threads.rs reads a game the same way).
+fn unclocked<R>(g: &mut Game, read: impl FnOnce(&Game) -> R) -> R {
+    let st = &mut g.sim.st;
+    let clocked = (st.acct.seconds, st.wc.searched.map(|x| x.secs), st.rc.secs);
+    st.acct.seconds = 0.0;
+    st.wc.searched.iter_mut().for_each(|x| x.secs = 0.0);
+    st.rc.secs = 0.0;
+    let r = read(g);
+    let st = &mut g.sim.st;
+    st.acct.seconds = clocked.0;
+    st.wc.searched.iter_mut().zip(clocked.1).for_each(|(x, secs)| x.secs = secs);
+    st.rc.secs = clocked.2;
+    r
+}
+
+/// The whole game's bytes' fingerprint, unclocked, hashed as they are written.
+fn game_mark(g: &mut Game) -> u64 {
+    unclocked(g, |g| {
+        let mut h: u64 = 0xcbf29ce484222325;
+        let mut w = state_file::Writer::new(|b| {
+            for &x in &b {
+                h ^= x as u64;
+                h = h.wrapping_mul(0x100000001b3);
+            }
+        });
+        g.put(&mut w);
+        w.finish();
+        h
+    })
+}
+
+/// Each part of the state (and of the run around it) by name, with its fingerprint, unclocked.
+fn part_marks(g: &mut Game) -> Vec<(&'static str, u64)> {
+    unclocked(g, |g| g.sim.st.parts().into_iter().chain(g.sim.parts().into_iter().filter(|p| p.0 != "st")).map(|(n, b)| (n, fnv(&b))).collect())
 }
 
 /// A year's reading of one copy.
@@ -150,8 +187,8 @@ struct Run {
     decades: Vec<Decade>,
     /// the parts' fingerprints just after the edit (index 0) and after each month played
     months: Vec<Vec<(&'static str, u64)>>,
-    /// the game's bytes at the end (the untouched game and the controls only)
-    last: Option<Vec<u8>>,
+    /// the game's bytes' fingerprint at the end, unclocked (the untouched game and the controls only)
+    last: Option<u64>,
     cpu: f64,
 }
 
@@ -187,19 +224,19 @@ fn read_decade(g: &Game) -> Decade {
 /// Play a copy from the turn into FROM to the end of TO, reading it as it goes.
 fn play(name: String, mut g: Game, from: i64, to: i64, watch: usize, whole: bool) -> Run {
     let c0 = Instant::now();
-    let mut run = Run { name, years: Vec::new(), decades: Vec::new(), months: vec![part_marks(&g)], last: None, cpu: 0.0 };
+    let mut run = Run { name, years: Vec::new(), decades: Vec::new(), months: vec![part_marks(&mut g)], last: None, cpu: 0.0 };
     let mut played = 0usize;
     while g.last_year() < to {
         let ended = g.month().unwrap_or_else(|e| panic!("{}: {e}", run.name));
         played += 1;
         if played <= watch {
-            run.months.push(part_marks(&g));
+            run.months.push(part_marks(&mut g));
         }
         if ended {
             g.turn();
             let mut y = read_year(&g);
             if whole {
-                y.mark = fnv(&state_file::bytes_of(&g));
+                y.mark = game_mark(&mut g);
             }
             run.years.push(y);
             if (g.last_year() + 1 - from) % 10 == 0 || g.last_year() == to {
@@ -208,7 +245,7 @@ fn play(name: String, mut g: Game, from: i64, to: i64, watch: usize, whole: bool
         }
     }
     if whole {
-        run.last = Some(state_file::bytes_of(&g));
+        run.last = Some(game_mark(&mut g));
     }
     run.cpu = c0.elapsed().as_secs_f64();
     eprintln!("{} played {from}-{to} in {:.0} s by the clock", run.name, run.cpu);
@@ -267,7 +304,7 @@ fn main() {
     let args: Vec<String> = std::env::args().skip(1).collect();
     let named = |key: &str| args.iter().find_map(|a| a.strip_prefix(&format!("{key}=")).map(str::to_string));
     let plain: Vec<&String> = args.iter().filter(|a| !a.contains('=')).collect();
-    let settings: Vec<&String> = args.iter().filter(|a| a.contains('=') && !["edit=", "controls=", "at-once=", "watch="].iter().any(|k| a.starts_with(k))).collect();
+    let settings: Vec<&String> = args.iter().filter(|a| a.contains('=') && !["edit=", "controls=", "at-once=", "watch=", "reuse=", "csv="].iter().any(|k| a.starts_with(k))).collect();
     let usage = "butterfly SEED START [setting=value ...] FROM TO [edit=coin,law,people] [controls=no] [at-once=N] [watch=MONTHS]";
     let seed: u64 = plain.first().expect(usage).parse().expect("a seed");
     let start = plain.get(1).expect(usage).to_string();
@@ -280,11 +317,23 @@ fn main() {
     let island = isostate_core::island::Island::parse(&settings.iter().map(|s| s.as_str()).collect::<Vec<_>>().join(" ")).unwrap_or_else(|e| panic!("{e}"));
 
     let (cpu0, clock0) = (cpu_secs(), Instant::now());
-    let mut g = Game::begin_with(Rules::Game, seed, 0, to.max(1900), &start, Switches::default(), &island).unwrap_or_else(|e| panic!("{e}"));
-    while g.sim.year < from {
-        g.year().expect("a year");
-        g.turn();
-    }
+    let dir = std::env::var_os("ISOSTATE_SAVES").map(std::path::PathBuf::from).unwrap_or_else(std::env::temp_dir).join("butterfly");
+    std::fs::create_dir_all(&dir).expect("the saves' folder");
+    let tag: String = settings.iter().map(|s| format!("-{}", s.replace(['=', '.'], "_"))).collect();
+    let path = dir.join(format!("p{seed}-{start}{tag}-{from}-to{to}.isosave"));
+    // `reuse=yes`: the save this ruler wrote at FROM before, where there is one, in place of playing to FROM again
+    let reuse = named("reuse").as_deref() == Some("yes") && path.exists();
+    let g = if reuse {
+        println!("(the game at FROM opened from {}, written by an earlier run)", path.file_name().unwrap().to_string_lossy());
+        save::open_file(&path).expect("the save opens").1
+    } else {
+        let mut g = Game::begin_with(Rules::Game, seed, 0, to.max(1900), &start, Switches::default(), &island).unwrap_or_else(|e| panic!("{e}"));
+        while g.sim.year < from {
+            g.year().expect("a year");
+            g.turn();
+        }
+        g
+    };
     println!("planet {seed}, {start} {}, played to January {from} in {:.0} processor s ({:.0} s by the clock); {:.0} people, {} towns",
         settings.iter().map(|s| s.as_str()).collect::<Vec<_>>().join(" "), cpu_secs() - cpu0, clock0.elapsed().as_secs_f64(), read_year(&g).people, read_year(&g).towns);
 
@@ -296,9 +345,6 @@ fn main() {
     let cloned = g.clone();
     let clone_secs = t.elapsed().as_secs_f64();
     let clone_mb = sys::mb() - mb0;
-    let dir = std::env::var_os("ISOSTATE_SAVES").map(std::path::PathBuf::from).unwrap_or_else(std::env::temp_dir).join("butterfly");
-    std::fs::create_dir_all(&dir).expect("the saves' folder");
-    let path = dir.join(format!("p{seed}-{start}-{from}.isosave"));
     let t = Instant::now();
     save::write_file(&path, &g, "butterfly", false, None, 0, &Packed::default()).expect("a save");
     let write_secs = t.elapsed().as_secs_f64();
@@ -311,66 +357,92 @@ fn main() {
         bytes.len() as f64 / 1e6,
         file as f64 / 1e6
     );
-    println!("controls at the start: the clone the same to the byte: {}; the opened save the same to the byte: {}", state_file::bytes_of(&cloned) == bytes, state_file::bytes_of(&opened) == bytes);
-    if state_file::bytes_of(&opened) != bytes {
+    let (same_clone, same_opened) = (state_file::bytes_of(&cloned) == bytes, state_file::bytes_of(&opened) == bytes);
+    println!("controls at the start: the clone the same to the byte: {same_clone}; the opened save the same to the byte: {same_opened}");
+    if !same_opened {
         let a = g.sim.st.parts();
         let b = opened.sim.st.parts();
         let differ: Vec<&str> = a.iter().zip(&b).filter(|(x, y)| x.1 != y.1).map(|(x, _)| x.0).collect();
         println!("  the opened save differs before a month is played, in: {}", differ.join(", "));
     }
+    drop((cloned, opened, bytes));
 
-    // ---- the copies
+    // ---- the copies, each made when its turn to be played comes (a region is
+    // hundreds of MB), the untouched game itself last
     let largest = {
         let st = &g.sim.st;
         (0..st.T_max).filter(|&t| st.town_active[t]).max_by(|&a, &b| st.pop[a].total_cmp(&st.pop[b])).expect("a town")
     };
-    let mut copies: Vec<(String, Game, bool)> = vec![("untouched".into(), g.clone(), true)];
+    enum Make {
+        Untouched,
+        Clone,
+        Opened(std::path::PathBuf),
+        Edited(Edit),
+    }
+    let mut jobs: Vec<(usize, String, Make, bool)> = Vec::new();
     if controls {
-        copies.push(("control: clone".into(), cloned, true));
-        copies.push(("control: saved and opened".into(), opened, true));
-    } else {
-        drop((cloned, opened));
+        jobs.push((1, "control: clone".into(), Make::Clone, true));
+        jobs.push((2, "control: saved and opened".into(), Make::Opened(path.clone()), true));
     }
     for e in &edits {
-        let mut c = g.clone();
         let edit = match e.as_str() {
             "coin" => Edit::Money { purse: Purse::Households, town: Some(largest), factor: 1.0 + f64::EPSILON },
             "law" => Edit::Rule { name: "rent_by_head".into(), value: serde_json::json!(0.25) },
             "people" => Edit::People { town: largest, factor: 1.01 },
             other => panic!("no edit {other}: coin, law or people"),
         };
-        let before = c.sim.st.hh_cash[largest];
-        c.give(Order::ByHand { edit: edit.clone() }).unwrap_or_else(|e| panic!("{e}"));
         if e == "coin" {
+            let mut c = g.clone();
+            let before = c.sim.st.hh_cash[largest];
+            c.give(Order::ByHand { edit: edit.clone() }).unwrap_or_else(|e| panic!("{e}"));
             let st = &c.sim.st;
             let money: f64 = (0..st.T_max).filter(|&t| st.town_active[t]).map(|t| st.hh_cash[t].max(0.0) + st.lord_cash[t].max(0.0) + st.merch_cash[t].max(0.0)).sum();
             let moved = st.hh_cash[largest] - before;
             println!(
-                "the butterfly: {}'s households' purse times 1 + 2^-52, from {before:.6e} to {:.6e}: {moved:.3e} of money, {:.2e} of the three purses of every town ({money:.3e})",
+                "the butterfly: {}'s households' purse times 1 + 2^-52, from {before:.17e} to {:.17e}: {moved:.3e} of money, {:.2e} of the three purses of every town ({money:.3e})",
                 st.town_name[largest],
                 st.hh_cash[largest],
                 moved / money
             );
         }
-        copies.push((e.clone(), c, false));
+        jobs.push((3 + jobs.len(), e.clone(), Make::Edited(edit), false));
     }
-    drop(g);
+    jobs.push((0, "untouched".into(), Make::Untouched, true));
+    let n_jobs = jobs.len();
 
     // ---- played, at most `at_once` at a time
     let cpu1 = cpu_secs();
-    let queue = Arc::new(Mutex::new(copies.into_iter().enumerate().collect::<Vec<_>>()));
+    let start_game: Arc<Mutex<Option<Game>>> = Arc::new(Mutex::new(Some(g)));
+    let queue = Arc::new(Mutex::new(jobs));
     let done: Arc<Mutex<Vec<(usize, Run)>>> = Arc::new(Mutex::new(Vec::new()));
     let workers: Vec<_> = (0..at_once.max(1))
         .map(|_| {
-            let (queue, done) = (queue.clone(), done.clone());
+            let (queue, done, start_game) = (queue.clone(), done.clone(), start_game.clone());
             std::thread::Builder::new()
                 .stack_size(64 << 20)
                 .spawn(move || loop {
+                    // the copy is made under the queue's lock, so the untouched game, last, is taken only once every other copy is made
                     let next = {
                         let mut q = queue.lock().unwrap();
-                        if q.is_empty() { None } else { Some(q.remove(0)) }
+                        if q.is_empty() {
+                            None
+                        } else {
+                            let (i, name, make, whole) = q.remove(0);
+                            let mut held = start_game.lock().unwrap();
+                            let game = match make {
+                                Make::Untouched => held.take().expect("the untouched game"),
+                                Make::Clone => held.as_ref().unwrap().clone(),
+                                Make::Opened(path) => save::open_file(&path).expect("the save opens").1,
+                                Make::Edited(edit) => {
+                                    let mut c = held.as_ref().unwrap().clone();
+                                    c.give(Order::ByHand { edit }).unwrap_or_else(|e| panic!("{e}"));
+                                    c
+                                }
+                            };
+                            Some((i, name, game, whole))
+                        }
                     };
-                    let Some((i, (name, game, whole))) = next else { break };
+                    let Some((i, name, game, whole)) = next else { break };
                     let run = play(name, game, from, to, watch, whole);
                     done.lock().unwrap().push((i, run));
                 })
@@ -380,6 +452,7 @@ fn main() {
     for w in workers {
         w.join().expect("a history");
     }
+    assert_eq!(done.lock().unwrap().len(), n_jobs, "every history played");
     let mut runs: Vec<(usize, Run)> = std::mem::take(&mut *done.lock().unwrap());
     runs.sort_by_key(|r| r.0);
     let runs: Vec<Run> = runs.into_iter().map(|r| r.1).collect();
@@ -399,6 +472,15 @@ fn main() {
         println!("{}: the same to the byte at the end of {to}: {same}{}", r.name, first.map_or(String::new(), |y| format!("; first differs at the end of {y}")));
         if let Some((m, parts)) = first_month(r, base) {
             println!("  first differs after {} month(s) of play, in: {}", m, parts.join(", "));
+            let mut ever: Vec<&str> = Vec::new();
+            for k in 0..r.months.len().min(base.months.len()) {
+                for p in differing(&r.months[k], &base.months[k]) {
+                    if !ever.contains(&p) {
+                        ever.push(p);
+                    }
+                }
+            }
+            println!("  every part that differs in the first {} months: {}", r.months.len() - 1, ever.join(", "));
         }
     }
 
@@ -463,6 +545,38 @@ fn main() {
         line.push_str(&format!(" | {n} y: butterfly {} law {}", find("coin").map_or("-".into(), |r| at(r, n)), find("law").map_or("-".into(), |r| at(r, n))));
     }
     println!("{line}");
+    // the same over ten years' means (the years n-9 to n), which reads a level
+    // and not the phase of the region's own swings from year to year
+    let at10 = |r: &Run, n: i64| {
+        let span = |run: &Run, f: fn(&Year) -> f64| {
+            let v: Vec<f64> = run.years.iter().filter(|y| y.year > from + n - 11 && y.year <= from + n - 1).map(f).collect();
+            if v.len() < 10 { f64::NAN } else { v.iter().sum::<f64>() / v.len() as f64 }
+        };
+        let (p, q) = (rel(span(r, |y| y.people), span(base, |y| y.people)), rel(span(r, |y| y.real), span(base, |y| y.real)));
+        if p.is_finite() { format!("{:+.2}% / {:+.2}%", 100.0 * p, 100.0 * q) } else { "-".into() }
+    };
+    let mut line = format!("the ruler over ten years' means, planet {seed} {start} {} from {from}, people / what the wage buys:", settings.iter().map(|s| s.as_str()).collect::<Vec<_>>().join(" "));
+    for n in [10, 25, 50, 100] {
+        line.push_str(&format!(" | {n} y: butterfly {} law {}", find("coin").map_or("-".into(), |r| at10(r, n)), find("law").map_or("-".into(), |r| at10(r, n))));
+    }
+    println!("{line}");
+    // the untouched game's own swing: what the wage buys, a year over the year before
+    let swing: Vec<f64> = base.years.windows(2).map(|w| rel(w[1].real, w[0].real).abs()).collect();
+    if !swing.is_empty() {
+        let mut s = swing.clone();
+        s.sort_by(f64::total_cmp);
+        println!("the untouched game's own swing in what the wage buys, a year on the year before: median {:.1}%, a tenth of years over {:.1}%", 100.0 * s[s.len() / 2], 100.0 * s[s.len() * 9 / 10]);
+    }
+    // `csv=PATH`: every copy's every year
+    if let Some(csv) = named("csv") {
+        let mut out = String::from("copy,year,people,wage,real,grain,works,largest,towns\n");
+        for r in &runs {
+            for y in &r.years {
+                out.push_str(&format!("{},{},{},{},{},{},{},{},{}\n", r.name, y.year, y.people, y.wage, y.real, y.grain, y.works, y.largest, y.towns));
+            }
+        }
+        std::fs::write(&csv, out).expect("the csv");
+    }
     for r in &runs {
         eprintln!("{}: {:.0} s by the clock", r.name, r.cpu);
     }
