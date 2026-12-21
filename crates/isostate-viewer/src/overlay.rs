@@ -2778,8 +2778,9 @@ impl GoodMarks {
         let used: Vec<(usize, f32)> = towns.filter(|&t| active(t)).filter_map(|t| r.holds.used(k, t, g, ng).filter(|v| v.is_finite() && *v > 0.0).map(|v| (t, v * per))).collect();
         let spots: Vec<(usize, f32)> = if near && show_made { works_making(r, k, g).into_iter().map(|(c, v)| (c, v * per)).collect() } else { Vec::new() };
         let mut top = 0.0f32;
+        // (near, the discs are the firms' and pits', on a scale of their own with the rings)
         if show_made {
-            top = made.iter().chain(&spots).map(|v| v.1).fold(top, f32::max);
+            top = if spots.is_empty() { &made } else { &spots }.iter().map(|v| v.1).fold(top, f32::max);
         }
         if show_used {
             top = used.iter().map(|v| v.1).fold(top, f32::max);

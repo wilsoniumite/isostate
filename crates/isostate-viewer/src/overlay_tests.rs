@@ -750,13 +750,15 @@ fn an_areas_output_is_the_books_sum_over_its_towns_and_a_rate_their_mean_by_peop
 
 /// The five views with no figure of their own at a square or a town each give the graph a line:
 /// market areas and town ground in km², residents, how rich the ground is, and what passed
-/// through a square; the other four say why they have none.
+/// through a square; the other two say why they have none.
 #[test]
 fn market_areas_deposits_and_traffic_give_the_graph_a_line() {
     use crate::graph::{self, Place};
     let r = strip_years(3);
     for m in M::all() {
-        assert_eq!(graph::follows(m), !matches!(m, M::TRADE | M::WORKS | M::ROUTES | M::MIGRATION), "{}", m.row().word);
+        // (since 21 December Trade's line is what a town received from other towns, and
+        // Migration's who arrived)
+        assert_eq!(graph::follows(m), !matches!(m, M::WORKS | M::ROUTES), "{}", m.row().word);
     }
     let km2 = measure::SQUARE_KM2;
     // Ashby's market holds squares 1 and 2, Brill's square 3; a square reads its market's
@@ -908,6 +910,7 @@ fn a_goods_parts_turn_on_and_off_and_its_discs_and_rings_lie_on_one_scale() {
     // grain made 30 and 12 in the two towns, and used 20 and 22: one scale for the discs and the
     // rings, so a disc of 30 is sqrt(30 / 22) as wide as a ring of 22
     let mut r = strip();
+    r.town_active = vec![1; r.ny * r.n_towns];
     r.holds.used = (0..r.ny).flat_map(|_| [20.0, 3.0, 22.0, 2.0]).collect();
     let gm = GoodMarks::of(&r, 0, 0, true, true, false).unwrap();
     let (_, per) = measure::good_unit(&r, 0);

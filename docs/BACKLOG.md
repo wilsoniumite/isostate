@@ -13,6 +13,7 @@ The help card in the game (H, Backlog) reads three parts of this page, so their 
 | The rate, R1 | Economy | `rate-season` | parked: built, but the rate sits at the floor (1.75%) in every town, and taken from the plans' own returns (100% to 9,000%) it drowned the merchants. Comes back with R2 once plans read the reckoning (`rate-season-state.md`) |
 | Who knows how | World | `who-knows-how` | parked: who earns has landed. Since the schedule (19 December, [schedule.md](designs/schedule.md)) no idea is found before history's year and counts are refused, so its chance from work on an idea's goods would come after that year, in place of the one chance; comes back by order of work 3 ([goods.md](designs/goods.md), "Who knows how, parked") |
 | The book on the screen, politics pieces 1 and 2 ([politics.md](designs/politics.md)) | Player | `the-book` | built, waiting to land: the Laws tab, the rent dividend's part (`rent_by_head`, read in `econ::pay_rent`), and who pays and who gets under each answer (`laws.rs`, [laws.md](rules/laws.md)). Pieces 3 to 6 are the next builder's |
+| A good's map that reads at a glance ([map-views.md](designs/map-views.md), "A good's map") | Player | `map-read` | built, waiting to land: discs by output, lines by what went with rings by use, the price beneath; every key titled with its year; Trade and Migration lines on the strip |
 | Prices that ration | Economy | `prices-ration` | parked: waits for the land's season and the reckoning ([market.md](designs/market.md), "What it needs first") |
 
 ## The order of work
@@ -100,6 +101,11 @@ Taken up when somebody is in the same files, or between large pieces. A fault is
 - An aqueduct is drawn where a canal crosses a river, but the core bills only its banks, as earth, and not its arch; no river is too wide for one (`network::canal_aqueduct`).
 - Ground the core counts as works ground lies bare between the streets where small works stood: since works are drawn only from twenty hands (`scatter::built_from`, 20 December), the shops' ground is still in the record's works share of a square (`Replay::works`) and in its land mix's works class, and the terrain draws it as yard ground with no yard on it (planet 7 settled, 1900: west of Granbourne, and Glenwick's south-east). Either the houses take works ground no works stands on (`scatter/towns.rs`), or the terrain draws works ground only under the yards drawn. The terrain's (`cutaway`).
 - `scatter::BUILT_HANDS`, the twenty hands from which a works is drawn, is the viewer's own number: the same as works.md's and the core's `works.counted_hands`, but not read from it, so a game played with another `counted_hands` still draws works from twenty. The record could write the line beside the methods' hands (`record.rs`, `live::shell`).
+
+- The strip writes a good's quantities in its own units (Output · cast iron, 131,307) while the map's keys write tonnes (`graph::written` reads the measure's `tick`; `measure::good_unit` is the map's): one of them should follow the other.
+- Routes and Works and pits still have no line on the strip (`graph::why_none`): a line of what passed through a square of the good's routes, as Traffic's, would follow.
+- Near a town the good's discs stand at its firms and pits, but a crop has none and keeps its towns' discs; a farm's output by square (`overlay::made_map`) could be drawn as discs too, at a coarser grid.
+- A good's lines along the ways overlap where several pairs share a road, and their see-through ink darkens there (`arcs::lay`); a road shared by many reads darker than the widths say.
 
 **In the box**
 - The archive grew from 57 MiB (0.7.0) to 162 MiB (0.8.0, 20 December): each carried planet's file is about 22 MiB and its globe 12 MiB, since the living land keeps the planet's history, rock, floods and tides with the land. See what can be made again at the first game instead of carried, or packed smaller.

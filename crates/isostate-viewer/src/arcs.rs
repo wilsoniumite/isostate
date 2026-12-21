@@ -120,8 +120,10 @@ pub fn sums(r: &Replay, k: usize, g: usize) -> Vec<(f64, f64)> {
 const ARRIVES: f32 = 0.18;
 /// How far an arc bows to its right, as a share of its length.
 const BOW: f32 = 0.16;
-/// How far above the ground an arc lies, over the traffic's ribbons.
+/// How far above the ground an arc lies, over the traffic's ribbons, and how often along it the
+/// ground's height is taken, in squares.
 const LIFT: f32 = 0.05;
+const STEP: f32 = 0.25;
 /// How many lengths an arc is drawn in.
 const PIECES: usize = 24;
 /// The trade's ink: a dark umber, half see-through, so the colour under them reads.
@@ -236,6 +238,14 @@ fn ribbon(b: &mut Builder, g: &world::Ground, pts: &[Vec2], width: impl Fn(f32) 
     if pts.len() < 2 {
         return;
     }
+    // the ground's height taken every `STEP` squares, as the traffic's ribbons take it, so that a
+    // ribbon never dips under a hill between two of its points
+    let mut dense = vec![pts[0]];
+    for w in pts.windows(2) {
+        let n = ((w[1] - w[0]).length() / STEP).ceil().max(1.0) as usize;
+        dense.extend((1..=n).map(|j| w[0].lerp(w[1], j as f32 / n as f32)));
+    }
+    let pts = &dense[..];
     let mut along = vec![0.0f32];
     for w in pts.windows(2) {
         along.push(along.last().unwrap() + (w[1] - w[0]).length());
@@ -404,7 +414,7 @@ pub fn plugin(app: &mut App) {
 
 fn setup(mut commands: Commands, mut meshes: ResMut<Assets<Mesh>>, mut materials: ResMut<Assets<StandardMaterial>>) {
     let mat = materials.add(StandardMaterial { base_color: Color::WHITE, unlit: true, alpha_mode: AlphaMode::Blend, cull_mode: None, ..default() });
-    commands.spawn((Mesh3d(meshes.add(meshkit::into_mesh(Builder::default()))), MeshMaterial3d(mat), Transform::default(), Visibility::Hidden, bevy::light::NotShadowCaster, Arcs));
+    commands.spawn((Mesh3d(meshes.add(meshkit::into_mesh(Builder::default()))), MeshMaterial3d(mat), Transform::default(), Visibility::Hidden, bevy::light::NotShadowCaster, bevy::camera::visibility::NoFrustumCulling, Arcs));
 }
 
 /// The arcs laid again when the year, the good, the run or the camera's step changes, while the
@@ -420,7 +430,7 @@ fn draw(
     mut q: Query<(&Mesh3d, &mut Visibility), With<Arcs>>,
     mut drawn: Local<Option<(usize, usize, usize, i32)>>,
     mut ways_of: Local<Option<((usize, usize, usize), Vec<((usize, usize), Option<Vec<usize>>)>)>>,
-    cams: Query<(&Projection, &Camera), With<crate::MainCam>>,
+    cams: Query<(&Camera, &GlobalTransform), With<crate::MainCam>>,
     mut reach: ResMut<crate::edges::Reach>,
 ) {
     let _frames = crate::frames::span(crate::frames::Sys::MapView);
@@ -436,9 +446,19 @@ fn draw(
     }
     let r = &data.r;
     let k = (tl.t.floor() as usize).min(r.ny - 1);
-    // a trade's lines are as wide in pixels as the legend says, at the view's middle: laid again
-    // when the camera has come an eighth of a doubling nearer or farther
-    let px = cams.iter().next().map_or(0.002, |(p, c)| crate::tree_fade::pixel_per_cell(crate::tree_fade::fov_of(p), c.physical_viewport_size().map_or(1000.0, |s| s.y as f32))) * orbit.dist.max(1.0);
+    // a trade's lines are as wide in pixels as the legend says, at the view's middle (a square
+    // across the camera's target, measured on the screen): laid again when the camera has come an
+    // eighth of a doubling nearer or farther
+    let px = cams
+        .iter()
+        .next()
+        .and_then(|(cam, at)| {
+            let right = at.right().as_vec3();
+            let (a, b) = (cam.world_to_viewport(at, orbit.target).ok()?, cam.world_to_viewport(at, orbit.target + right).ok()?);
+            let per = (b - a).length();
+            (per > 1e-3).then(|| 1.0 / per)
+        })
+        .unwrap_or(0.002 * orbit.dist.max(1.0));
     let step = (8.0 * px.log2()).round() as i32;
     // (the good is no matter to the migration; usize::MAX stands for it)
     let key = (k, if flows == Some(M::TRADE) { ov.good } else { usize::MAX }, r.filled, step);
