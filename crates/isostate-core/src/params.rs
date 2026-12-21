@@ -158,6 +158,13 @@ pub struct Params {
     pub tools_scale: f64,
     // money and ownership
     pub rent_regime: RentRegime,
+    /// The part of the land's rent paid out by head through the common fund,
+    /// 0 to 1; the rest goes to the town's owners (docs/rules/laws.md). Under
+    /// `rent_regime` commons it is all of it, whatever this says
+    /// (`Params::rent_part`). Left out of the written rules while it is
+    /// nothing, so a game written before it reads the same.
+    #[serde(skip_serializing_if = "is_nothing")]
+    pub rent_by_head: f64,
     pub firm_div_rate: f64,
     pub firm_buffer_months: f64,
     pub merchant_spread: f64,
@@ -572,6 +579,10 @@ pub(crate) fn is_default<T: Default + PartialEq>(v: &T) -> bool {
     *v == T::default()
 }
 
+fn is_nothing(v: &f64) -> bool {
+    *v == 0.0
+}
+
 fn is_default_years_purchase(v: &f64) -> bool {
     *v == YEARS_PURCHASE
 }
@@ -678,6 +689,7 @@ pub fn default_params() -> Params {
         tools_scale: 0.01,
         // money and ownership
         rent_regime: RentRegime::Landlords, // or Commons: land rent paid out as an equal dividend
+        rent_by_head: 0.0,
         firm_div_rate: 0.4,
         firm_buffer_months: 4.0,
         merchant_spread: 0.06,
@@ -769,7 +781,8 @@ pub fn default_params() -> Params {
         highways: crate::highways::HighwayParams::game(),
         // half settled, the game's start since 20 December 2026, and the frontier's rules that come
         // with it (`landfall::half`; docs/rules/landfall.md)
-        start: crate::landfall::StartParams { half: true, ..crate::landfall::StartParams::default() },
+        // with its old country as full as England's land was in 1751 (since 21 December 2026, `start.density`)
+        start: crate::landfall::StartParams { half: true, density: crate::landfall::ENGLAND_1751, ..crate::landfall::StartParams::default() },
         frontier: crate::frontier::FrontierParams::game(),
         immigration: crate::immigration::ImmigrationParams::default(),
         care: crate::care::CareParams::game(),
@@ -1054,6 +1067,16 @@ impl Params {
         serde_json::from_value::<Params>(doc).map_err(|e| format!("params: {e}")).and_then(Params::checked)
     }
 
+    /// The part of the land's rent paid out by head (docs/rules/laws.md):
+    /// all of it under the commons, else `rent_by_head`, 0 to 1. The two old
+    /// answers are its ends: the landlords 0, the commons 1.
+    pub fn rent_part(&self) -> f64 {
+        match self.rent_regime {
+            RentRegime::Commons => 1.0,
+            RentRegime::Landlords => self.rent_by_head.clamp(0.0, 1.0),
+        }
+    }
+
     /// Settings that cannot be run together, refused in one sentence that names
     /// the setting. A setting that is wrong on its own is refused as it is
     /// read, by its mechanism's own struct; this is for the ones that lean on a
@@ -1061,6 +1084,9 @@ impl Params {
     /// port's stock target and cap on shipments). Called by every reader in
     /// this file. A `Params` built in code is not checked.
     pub fn check(&self) -> Result<(), String> {
+        if !(0.0..=1.0).contains(&self.rent_by_head) {
+            return Err(format!("params: rent_by_head is a part of the rent, 0 to 1, not {}", self.rent_by_head));
+        }
         crate::prices::check(self).map_err(|e| format!("params: {e}"))?;
         crate::tasks::check(self).map_err(|e| format!("params: {e}"))?;
         crate::agents::check(self).map_err(|e| format!("params: {e}"))?;

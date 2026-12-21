@@ -24,6 +24,8 @@ pub struct Icons {
     pub pen: Handle<Image>,
     /// the sandbox's Rules tab
     pub scales: Handle<Image>,
+    /// the sandbox's Laws tab: the book of laws
+    pub book: Handle<Image>,
     /// the tray's tools (`sandbox::tool_chip`): Look, Harvest
     #[allow(dead_code)]
     pub eye: Handle<Image>,
@@ -255,6 +257,17 @@ fn scales() -> Image {
     c.image()
 }
 
+fn book() -> Image {
+    let mut c = Canvas::new();
+    // a bound book seen from the front: the cover with its spine to the left, a label on
+    // the cover, and the leaves showing under it
+    c.fill(&rbox(0.53, 0.44, 0.31, 0.36, 0.05), WHITE);
+    c.erase(&segment(0.32, 0.12, 0.32, 0.76, 0.022));
+    c.erase(&rbox(0.60, 0.30, 0.15, 0.055, 0.02));
+    c.fill(&rbox(0.55, 0.87, 0.29, 0.05, 0.02), [1.0, 1.0, 1.0, 0.6]);
+    c.image()
+}
+
 /// An oval as wide as `rx` and as tall as `ry` either side of its centre (near
 /// its edge the distance is close enough for a soft edge one pixel wide).
 fn oval(cx: f32, cy: f32, rx: f32, ry: f32) -> impl Fn(f32, f32) -> f32 {
@@ -455,6 +468,7 @@ pub fn setup(mut commands: Commands, mut images: ResMut<Assets<Image>>) {
         map: add(map()),
         pen: add(pen()),
         scales: add(scales()),
+        book: add(book()),
         eye: add(eye()),
         sheaf: add(sheaf()),
         lamp: add(lamp()),
@@ -482,7 +496,7 @@ mod tests {
     fn all() -> Vec<(&'static str, Image)> {
         vec![
             ("coin", coin()), ("works", works()), ("land", land()), ("people", people()), ("markets", markets()), ("news", news()), ("map", map()),
-            ("pen", pen()), ("scales", scales()), ("eye", eye()), ("sheaf", sheaf()), ("lamp", lamp()), ("cross", market_cross()), ("road", road()), ("rail", rail()), ("out", out()),
+            ("pen", pen()), ("scales", scales()), ("book", book()), ("eye", eye()), ("sheaf", sheaf()), ("lamp", lamp()), ("cross", market_cross()), ("road", road()), ("rail", rail()), ("out", out()),
             ("up", triangle(0)), ("down", triangle(1)), ("right", triangle(2)),
         ]
         .into_iter()

@@ -1,0 +1,248 @@
+//! The sandbox's Laws tab (docs/designs/politics.md, pieces 1 and 2;
+//! docs/rules/laws.md): each law a row, its answer in force, the year it took
+//! force and who put it there, and a chip for each of its answers. Resting on
+//! an answer not in force opens who would have paid and who would have got,
+//! had it been in force last year.
+//!
+//! The tab reads what the Rules tab reads (`rulebook::Known`): the game's
+//! thread answers `Cmd::Rules` between months with the rules and the laws
+//! together (`isostate_core::laws`), so a tooltip opens from what the view
+//! holds and never waits. A chip sends `Edit::Rule` by the Rules tab's own
+//! clicks (`rulebook::RuleChip`), under the same guards and toasts.
+
+// see the note at the top of ui.rs
+#![allow(deprecated)]
+
+use bevy::ecs::hierarchy::ChildSpawnerCommands;
+use bevy::prelude::*;
+use isostate_core::laws::{By, Law, Sheet, Who};
+use isostate_core::rulebook::{label as plain, Entry};
+
+use crate::firm_card::money;
+use crate::rulebook::{RuleChip, RulesParams};
+use crate::sandbox::HAND_INK;
+use crate::tips::{row, Tip, TipBody};
+use crate::ui::{chip_button, text, INK, MUTED, RULE};
+use crate::words;
+
+/// The words over the tab.
+pub const ABOUT: &str = "Rest on an answer to see who pays and who gets.";
+const ASKING: &str = "Asking the simulation for its laws...";
+const NO_HAND: &str = "Laws can only be changed during a live game.";
+const NO_STATE: &str = "This game has no treasury, and so no laws.";
+
+/// Money a year with its sign: `+£1.20/yr`, `−£40/yr`.
+fn a_year(x: f64) -> String {
+    let m = money(x);
+    if x >= 0.005 { format!("+{m}/yr") } else { format!("{m}/yr") }
+}
+
+fn stand_word(s: i8) -> &'static str {
+    match s {
+        1 => "for",
+        -1 => "against",
+        _ => "neither",
+    }
+}
+
+/// The chip's word: the book's answer is "Automatic", as on the Rules tab.
+fn chip_word(word: &str) -> &str {
+    if word == "The book" { "Automatic" } else { word }
+}
+
+/// The sentence that says what moves, by the law.
+fn how(name: &str) -> &'static str {
+    if name == "rent_by_head" {
+        "Rent paid by head goes from the owners to every worker through the common fund."
+    } else {
+        "The rate on pay falls on wages alone, so the owners pay nothing toward it."
+    }
+}
+
+/// The sentence for what workers would no longer earn.
+fn given_up(what: &str, more: bool) -> &'static str {
+    match (what, more) {
+        ("Children's wages", true) => "Children at school earn no wages, and nobody gets them.",
+        ("Children's wages", false) => "Children out of school earn wages again.",
+        ("Wages of the old", true) => "Pensioners leave work, and their wages go unpaid.",
+        ("Wages of the old", false) => "The old work longer and earn wages again.",
+        ("Students' wages", true) => "Students earn no wages while they study.",
+        _ => "Former students earn wages again.",
+    }
+}
+
+/// The tooltip of an answer not in force: what last year's books say it would have moved.
+pub fn sheet_tip(law: &str, word: &str, sheet: Option<&Sheet>) -> TipBody {
+    let term = format!("{}: {}", plain(law), chip_word(word));
+    let Some(s) = sheet else {
+        return TipBody { term, says: words::plain("No year has closed yet. The books of a whole year are needed."), ..default() };
+    };
+    let mut says = format!("Last year's books, {}, read as if this answer had been in force.", s.year);
+    if let Some(idle) = s.idle {
+        says.push(' ');
+        says.push_str(idle);
+    } else if !s.lines.is_empty() || s.given_up != 0.0 {
+        says.push(' ');
+        says.push_str(how(law));
+        if s.given_up.abs() >= 0.005 {
+            says.push(' ');
+            says.push_str(given_up(s.given_up_what, s.given_up > 0.0));
+        }
+    } else {
+        says.push_str(" Nothing would have moved.");
+    }
+    let mut rows = Vec::new();
+    for who in [Who::Workers, Who::Owners] {
+        rows.push(row(format!("{} · {}", who.word(), stand_word(s.stand(who))), format!("{} per head", a_year(s.per_head(who)))));
+    }
+    for l in &s.lines {
+        rows.push(row(format!("{} · {}", l.who.word(), l.what.to_lowercase()), a_year(l.total)));
+    }
+    if s.given_up.abs() >= 0.005 {
+        rows.push(row(format!("Workers · {}", s.given_up_what.to_lowercase()), a_year(-s.given_up)));
+    }
+    TipBody { term, says: words::plain(&says), rows, ..default() }
+}
+
+/// The tooltip of the year and who: who put the answer in force.
+fn since_tip(law: &Law) -> TipBody {
+    let says = match &law.by {
+        By::Start => "This answer has held since the game began.".to_string(),
+        By::Book(why) => format!("The book of acts put this answer in force on 1 January {}. {why}", law.since),
+        By::Edit if law.name == "rent_by_head" => format!("An edit put this answer in force in {}.", law.since),
+        By::Edit => format!("An edit put this answer in force on 1 January {}.", law.since),
+    };
+    TipBody { term: format!("{} since {}", plain(&law.name), law.since), says: words::plain(&says), ..default() }
+}
+
+fn by_word(by: &By) -> &'static str {
+    match by {
+        By::Start => "Start",
+        By::Book(_) => "Book",
+        By::Edit => "Edit",
+    }
+}
+
+/// One law's row: its question and answer in force, the year and who, and its chips.
+fn law_row(p: &mut ChildSpawnerCommands, f: &Handle<Font>, law: &Law, e: Option<&Entry>) {
+    p.spawn((Node { flex_direction: FlexDirection::Column, row_gap: Val::Px(4.0), padding: UiRect::axes(Val::Px(8.0), Val::Px(8.0)), border: UiRect::bottom(Val::Px(1.0)), ..default() }, BorderColor::all(RULE))).with_children(|col| {
+        col.spawn(Node { flex_direction: FlexDirection::Row, justify_content: JustifyContent::SpaceBetween, align_items: AlignItems::Center, column_gap: Val::Px(8.0), ..default() }).with_children(|line| {
+            line.spawn(text(f, plain(&law.name), 14.0, INK));
+            line.spawn(text(f, &law.now, 14.0, HAND_INK));
+        });
+        col.spawn((
+            Node { align_self: AlignSelf::FlexStart, ..default() },
+            Interaction::default(),
+            Tip { body: std::sync::Arc::new(since_tip(law)), label: format!("{} since", plain(&law.name)), id: format!("law:{}:since", law.name) },
+        ))
+        .with_children(|t| {
+            t.spawn(text(f, &format!("Since {} · {}", law.since, by_word(&law.by)), 11.5, MUTED));
+        });
+        if let Some((word, year)) = &law.pending {
+            let body = TipBody { term: format!("{} from {year}", plain(&law.name)), says: words::plain(&format!("An edit sets this law to {word} on 1 January {year}. Until then the answer above holds.")), ..default() };
+            col.spawn((Node { align_self: AlignSelf::FlexStart, ..default() }, Interaction::default(), Tip { body: std::sync::Arc::new(body), label: format!("{} from", plain(&law.name)), id: format!("law:{}:from", law.name) }))
+                .with_children(|t| {
+                    t.spawn(text(f, &format!("From {year} · {word}"), 11.5, HAND_INK));
+                });
+        }
+        let Some(e) = e else { return };
+        col.spawn(Node { flex_direction: FlexDirection::Row, flex_wrap: FlexWrap::Wrap, column_gap: Val::Px(4.0), row_gap: Val::Px(4.0), ..default() }).with_children(|chips| {
+            for o in &e.offers {
+                let v = o.value.as_f64().unwrap_or(f64::NAN);
+                let on = v == law.value;
+                if o.refused.is_some() && !on {
+                    continue;
+                }
+                let word = chip_word(&o.word);
+                let chip = RuleChip::new(&law.name, &o.word, o.value.clone(), !on);
+                if on {
+                    chip_button(chips, f, word, true, HAND_INK, chip);
+                } else {
+                    let sheet = law.answers.iter().find(|a| a.0 == v).and_then(|a| a.1.as_ref());
+                    let label = format!("{}: {word}", plain(&law.name));
+                    let tip = Tip { body: std::sync::Arc::new(sheet_tip(&law.name, &o.word, sheet)), id: format!("law:{}:{}", law.name, o.word), label };
+                    chip_button(chips, f, word, false, HAND_INK, (chip, tip));
+                }
+            }
+        });
+    });
+}
+
+/// The Laws tab's body.
+pub fn panel(p: &mut ChildSpawnerCommands, f: &Handle<Font>, rules: &RulesParams) {
+    if rules.sandbox.is_none() {
+        p.spawn(text(f, NO_HAND, 14.0, MUTED));
+        return;
+    }
+    let Some(known) = rules.known.as_ref().filter(|k| !k.entries().is_empty()) else {
+        p.spawn(text(f, ASKING, 14.0, MUTED));
+        return;
+    };
+    if known.laws().is_empty() {
+        p.spawn(text(f, NO_STATE, 14.0, MUTED));
+        return;
+    }
+    p.spawn(text(f, ABOUT, 12.5, MUTED));
+    for law in known.laws() {
+        law_row(p, f, law, known.entry(&law.name));
+    }
+}
+
+/// The tab in lines for a scripted run's `print`: each law, its answer, since when and
+/// by whom, and each other answer's net per head to the workers and the owners.
+pub fn said(world: &World) -> Vec<String> {
+    let Some(known) = world.get_resource::<crate::rulebook::Known>() else { return Vec::new() };
+    let mut out = Vec::new();
+    for law in known.laws() {
+        let others: Vec<String> = law
+            .answers
+            .iter()
+            .filter_map(|(v, s)| {
+                let s = s.as_ref()?;
+                Some(format!("{v}: workers {} {}, owners {} {}", a_year(s.per_head(Who::Workers)), stand_word(s.stand(Who::Workers)), a_year(s.per_head(Who::Owners)), stand_word(s.stand(Who::Owners))))
+            })
+            .collect();
+        let pending = law.pending.as_ref().map_or(String::new(), |(w, y)| format!(", {w} from {y}"));
+        out.push(format!("law {}: {} since {} by {}{pending}; {}", law.name, law.now, law.since, by_word(&law.by), if others.is_empty() { "no sheets".to_string() } else { others.join("; ") }));
+    }
+    out
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use isostate_core::laws::Line;
+
+    fn sheet() -> Sheet {
+        Sheet {
+            year: 1949,
+            lines: vec![
+                Line { who: Who::Workers, what: "Rate on pay", total: -1200.0 },
+                Line { who: Who::Treasury, what: "Rate on pay", total: 1200.0 },
+                Line { who: Who::Treasury, what: "Teachers' pay", total: -1200.0 },
+                Line { who: Who::Workers, what: "Teachers' pay", total: 1200.0 },
+            ],
+            given_up: 300.0,
+            given_up_what: "Children's wages",
+            people: [990.0, 10.0],
+            idle: None,
+        }
+    }
+
+    #[test]
+    fn an_answers_tooltip_keeps_the_rules_of_words() {
+        let body = sheet_tip("state.school_years", "9 years", Some(&sheet()));
+        let said = body.words();
+        assert!(said.contains("Workers · against") && said.contains("Owners · neither"), "{said}");
+        assert!(said.contains("Workers · children's wages: −£300.00/yr"), "{said}");
+        let sentences: String = body.says.iter().map(|p| p.text()).collect();
+        let parts: Vec<&str> = sentences.split(". ").collect();
+        assert!(parts.len() <= 3, "{sentences}");
+        for s in parts {
+            assert!(s.split_whitespace().count() <= 18, "{s}");
+        }
+        for banned in ["a head", "by hand", "hand"] {
+            assert!(!said.to_lowercase().contains(banned), "{banned}: {said}");
+        }
+    }
+}

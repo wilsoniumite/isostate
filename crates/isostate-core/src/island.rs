@@ -79,7 +79,7 @@ pub struct Setting {
 /// towns were set on (`globeland::AREA_OVER_OLD`).
 const F: f64 = crate::globeland::AREA_OVER_OLD;
 
-pub const SETTINGS: [Setting; 7] = [
+pub const SETTINGS: [Setting; 8] = [
     Setting { name: "coal", part: Part::Riches, term: "coal", unit: "times", default: 1.0, least: 0.25, most: 2.5, does: "How rich the coalfields are, and how far they reach (land.riches.coal)." },
     Setting { name: "ore", part: Part::Riches, term: "ore", unit: "times", default: 1.0, least: 0.25, most: 2.5, does: "How rich the ore bodies are, and how far they reach (land.riches.ore)." },
     Setting { name: "stone", part: Part::Riches, term: "stone", unit: "times", default: 1.0, least: 0.25, most: 2.5, does: "How much stone lies near the surface (land.riches.stone)." },
@@ -87,7 +87,11 @@ pub const SETTINGS: [Setting; 7] = [
     Setting { name: "woods", part: Part::Riches, term: "woodland", unit: "times", default: 1.0, least: 0.25, most: 2.0, does: "How thick the woods would grow if left (land.riches.woods); every field stays at most full." },
     Setting { name: "people", part: Part::People, term: "", unit: "people", default: 135_000.0 * F, least: 30_000.0 * F, most: 540_000.0 * F, does: "The people of 1750 (pop0 on the settled island, start.people at landfall), shared among the first towns by the corn land round each." },
     Setting { name: "towns", part: Part::People, term: "market_town", unit: "towns", default: 6.0 * F, least: 1.0, most: 12.0 * F, does: "The first towns of the settled island (n_towns); more than six to a map of 84 by 120 cells stand closer than 17 cells. Landfall has one." },
+    // the half start's old country: as full as England in 1751, half that, or a fifth, today's before
+    // 21 December 2026 (docs/rules/landfall.md, "Half settled")
+    Setting { name: "density", part: Part::People, term: "", unit: "a km2", default: crate::landfall::ENGLAND_1751, least: crate::landfall::ENGLAND_1751 / 5.0, most: crate::landfall::ENGLAND_1751, does: "The half start's old country's people in 1750, a km2 of its open land (start.density): England's of 1751, about 45, as it comes." },
 ];
+
 
 /// The people at landfall: as the start comes, and the range tried.
 pub const LANDFALL_PEOPLE: (f64, f64, f64) = (5_000.0, 2_000.0, 20_000.0);
@@ -129,6 +133,9 @@ pub struct Island {
     pub people: Option<f64>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub towns: Option<f64>,
+    /// The half start's old country's people a km² (`start.density`).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub density: Option<f64>,
     /// Not a setting: what a record or a save says of its land. None on a
     /// piece of a globe, the game's one land; `Some(false)` in a record or a
     /// save of the island maker's land, which an earlier version wrote, and
@@ -193,6 +200,10 @@ pub fn one_land(P: &Params) -> Result<(), String> {
     }
 }
 
+fn s_least_density() -> f64 {
+    crate::landfall::ENGLAND_1751 / 5.0
+}
+
 /// A setting's value as the island comes, on this start.
 pub fn default_of(i: usize, landfall: bool) -> f64 {
     if SETTINGS[i].name == "people" && landfall { LANDFALL_PEOPLE.0 } else { SETTINGS[i].default }
@@ -235,7 +246,8 @@ impl Island {
             3 => &self.clay,
             4 => &self.woods,
             5 => &self.people,
-            _ => &self.towns,
+            6 => &self.towns,
+            _ => &self.density,
         }
     }
 
@@ -248,7 +260,8 @@ impl Island {
             3 => &mut self.clay,
             4 => &mut self.woods,
             5 => &mut self.people,
-            _ => &mut self.towns,
+            6 => &mut self.towns,
+            _ => &mut self.density,
         }
     }
 
@@ -340,6 +353,7 @@ impl Island {
     /// landfall has one.
     pub fn read(P: &Params) -> Island {
         let landfall = P.start.landfall;
+        let half = P.start.half && !landfall;
         let mut out = Island::default();
         out.knobs = P.land.globe.knobs.clone();
         (out.lat, out.lon) = (P.land.globe.lat, P.land.globe.lon);
@@ -350,8 +364,13 @@ impl Island {
                 "stone" => P.land.riches.stone,
                 "clay" => P.land.riches.clay,
                 "woods" => P.land.riches.woods,
+                // the half start's people are its density's, since 21 December 2026
+                "people" if half && P.start.density > 0.0 => continue,
                 "people" => crate::landfall::people(P),
                 "towns" if landfall => continue,
+                // the half start's alone; nothing said where a game saved before 21 December 2026 has none
+                "density" if !half || P.start.density <= 0.0 => continue,
+                "density" => P.start.density,
                 _ => P.n_towns as f64,
             };
             if v != default_of(i, landfall) {
@@ -400,6 +419,13 @@ impl Island {
                 let start = if s.name == "people" { if landfall { " at landfall" } else { " at the settled start" } } else { "" };
                 return Err(format!("the region's {}: {v} is outside its range{start}, {least} to {most} {}", s.name, s.unit));
             }
+            let half = P.start.half && !landfall;
+            if s.name == "density" && !half {
+                return Err("the region's density: the people a km2 of the half start's old country; the settled start and landfall take their people (people=)".to_string());
+            }
+            if s.name == "people" && half && v != default_of(i, false) && self.density.is_some() {
+                return Err(format!("the region's people and density: the half start's people are its old country's density (density=, {:.0} to {:.0} a km2); people= is the rule before 21 December 2026, which a game saved then reads back as", s_least_density(), crate::landfall::ENGLAND_1751));
+            }
             if s.name == "towns" {
                 if v.fract() != 0.0 {
                     return Err(format!("the region's towns: {v} is not a whole number of towns"));
@@ -443,7 +469,11 @@ impl Island {
                 "clay" => P.land.riches.clay = v,
                 "woods" => P.land.riches.woods = v,
                 "people" if P.start.landfall => P.start.people = v,
+                // on the half start a number of people is the rule before 21 December 2026, the kept
+                // towns' share of pop0, as a game saved then reads back (`Island::read`)
+                "people" if P.start.half && v != default_of(i, false) => (P.pop0, P.start.density) = (v.round() as i64, 0.0),
                 "people" => P.pop0 = v.round() as i64,
+                "density" => P.start.density = v,
                 _ => P.n_towns = v as usize,
             }
         }
@@ -506,7 +536,7 @@ mod tests {
         // towns, set on a map of 84 by 120 cells)
         assert_eq!(Island::read(&S).words(), "people=135000,towns=6");
         // and the names a sentence lists are those a game can be given
-        assert_eq!(names(), "coal, ore, stone, clay, woods, people, towns");
+        assert_eq!(names(), "coal, ore, stone, clay, woods, people, towns, density");
     }
 
     #[test]

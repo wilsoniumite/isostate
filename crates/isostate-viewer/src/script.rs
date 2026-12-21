@@ -485,6 +485,7 @@ fn key_code(name: &str) -> Option<KeyCode> {
         "6" => KeyCode::Digit6,
         "7" => KeyCode::Digit7,
         "8" => KeyCode::Digit8,
+        "9" => KeyCode::Digit9,
         "a" => KeyCode::KeyA,
         "c" => KeyCode::KeyC,
         "d" => KeyCode::KeyD,
@@ -1026,6 +1027,11 @@ fn print_state(world: &mut World, note: &str) {
                 println!("script:   {line}");
             }
         }
+        if world.resource::<UiState>().tab == Some(ui::Tab::Laws) {
+            for line in crate::laws_tab::said(world) {
+                println!("script:   {line}");
+            }
+        }
         // the island's money from the record, each December of the last dozen years and the
         // newest month there is, so that a rule of money set by hand can be read in a log
         let r = &world.resource::<Data>().r;
@@ -1061,8 +1067,10 @@ fn rule_chip(world: &mut World, name: &str, word: &str) -> Result<Option<Entity>
     if !world.contains_resource::<crate::sandbox::Sandbox>() {
         return Err("the Rules tab is a sandbox's".to_string());
     }
-    if world.resource::<UiState>().tab != Some(ui::Tab::Rules) {
-        world.resource_mut::<UiState>().tab = Some(ui::Tab::Rules);
+    // a law's chips are on the Laws tab, the rest on the Rules tab
+    let tab = if isostate_core::rulebook::LAWS.iter().any(|l| l.0 == name) { ui::Tab::Laws } else { ui::Tab::Rules };
+    if world.resource::<UiState>().tab != Some(tab) {
+        world.resource_mut::<UiState>().tab = Some(tab);
         return Ok(None);
     }
     let known = world.resource::<crate::rulebook::Known>();

@@ -85,6 +85,7 @@ mod replay;
 mod rivers;
 mod road_course;
 mod rulebook;
+mod laws_tab;
 mod sandbox;
 mod saves;
 mod season_hold;

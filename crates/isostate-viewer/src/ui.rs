@@ -54,6 +54,8 @@ pub enum Tab {
     Hand,
     /// a sandbox's: the island's rules (rulebook.rs)
     Rules,
+    /// a sandbox's: the laws, who put each in force, and who would pay and get under the others (laws_tab.rs)
+    Laws,
     /// every town standing, biggest first: a click opens its page, whose Go there takes the view there (Lexi 14)
     Towns,
     /// a sandbox's: the region's ideas as a timeline, in the wide place (ideas_plate.rs)
@@ -68,6 +70,7 @@ impl Tab {
             "news" => Some(Tab::News),
             "hand" | "edit" => Some(Tab::Hand),
             "rules" => Some(Tab::Rules),
+            "laws" => Some(Tab::Laws),
             "towns" => Some(Tab::Towns),
             "ideas" => Some(Tab::Ideas),
             _ => None,
@@ -257,6 +260,7 @@ pub enum Rail {
     Towns,
     Ideas,
     Money,
+    Laws,
     News,
     Edit,
     Rules,
@@ -266,7 +270,7 @@ impl Rail {
     /// The buttons at the rail's head, in order: a game's or a recorded history's.
     pub fn top(sandbox: bool) -> &'static [Rail] {
         if sandbox {
-            &[Rail::Goods, Rail::People, Rail::Towns, Rail::Ideas, Rail::Money, Rail::News]
+            &[Rail::Goods, Rail::People, Rail::Towns, Rail::Ideas, Rail::Money, Rail::Laws, Rail::News]
         } else {
             &[Rail::Goods, Rail::People, Rail::Towns, Rail::Money, Rail::News]
         }
@@ -281,7 +285,7 @@ impl Rail {
         }
     }
 
-    /// Every button, head and foot: the keys 1 to 8 in this order.
+    /// Every button, head and foot: the keys 1 to 9 in this order.
     pub fn all(sandbox: bool) -> Vec<Rail> {
         Rail::top(sandbox).iter().chain(Rail::foot(sandbox)).copied().collect()
     }
@@ -293,6 +297,7 @@ impl Rail {
             Rail::Towns => "Towns",
             Rail::Ideas => "Ideas",
             Rail::Money => "Money",
+            Rail::Laws => "Laws",
             Rail::News => "News",
             Rail::Edit => "Edit",
             Rail::Rules => "Rules",
@@ -307,6 +312,7 @@ impl Rail {
             Rail::Money => (Tab::Markets, Some(MarketsShow::Work)),
             Rail::Towns => (Tab::Towns, None),
             Rail::Ideas => (Tab::Ideas, None),
+            Rail::Laws => (Tab::Laws, None),
             Rail::News => (Tab::News, None),
             Rail::Edit => (Tab::Hand, None),
             Rail::Rules => (Tab::Rules, None),
@@ -323,6 +329,7 @@ impl Rail {
             },
             Tab::Towns => Rail::Towns,
             Tab::Ideas => Rail::Ideas,
+            Tab::Laws => Rail::Laws,
             Tab::News => Rail::News,
             Tab::Hand => Rail::Edit,
             Tab::Rules => Rail::Rules,
@@ -359,6 +366,7 @@ fn rail_button(p: &mut ChildSpawnerCommands, f: &Handle<Font>, icons: &crate::ic
         Rail::Towns => (&icons.cross, false),
         Rail::Ideas => (&icons.lamp, false),
         Rail::Money => (&icons.coin, true),
+        Rail::Laws => (&icons.book, false),
         Rail::News => (&icons.news, false),
         Rail::Edit => (&icons.pen, false),
         Rail::Rules => (&icons.scales, false),
@@ -1120,7 +1128,7 @@ fn hotkeys(keys: Res<ButtonInput<KeyCode>>, mut ui: ResMut<UiState>, mut picked:
         return;
     }
     // the keys 1 to 8 are the rail's buttons, in its order
-    let digits = [KeyCode::Digit1, KeyCode::Digit2, KeyCode::Digit3, KeyCode::Digit4, KeyCode::Digit5, KeyCode::Digit6, KeyCode::Digit7, KeyCode::Digit8];
+    let digits = [KeyCode::Digit1, KeyCode::Digit2, KeyCode::Digit3, KeyCode::Digit4, KeyCode::Digit5, KeyCode::Digit6, KeyCode::Digit7, KeyCode::Digit8, KeyCode::Digit9];
     for (&k, &item) in digits.iter().zip(Rail::all(sandbox.is_some()).iter()) {
         if keys.just_pressed(k) {
             rail_press(item, &mut ui, &mut picked);
@@ -1929,6 +1937,7 @@ fn panel_rebuild(
         }
         Tab::Hand => crate::hand_tab::panel(p, &f, r, k, &hand),
         Tab::Rules => crate::rulebook::panel(p, &f, &rules),
+        Tab::Laws => crate::laws_tab::panel(p, &f, &rules),
         Tab::Towns => towns_panel(p, &f, r, k),
         // (the ideas are drawn in their own wide card, ideas_plate.rs)
         Tab::Ideas => {}

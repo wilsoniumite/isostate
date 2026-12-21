@@ -657,7 +657,13 @@ fn rule_set(params: &Params, name: &str, value: &serde_json::Value) -> Result<Pa
     if value.is_object() {
         return Err(format!("{name} cannot be set to {value}: set a rule's numbers one at a time"));
     }
-    let P = crate::params::set_field(params, name, value).map_err(|e| e.replacen("--set ", "the rule ", 1))?;
+    let mut P = crate::params::set_field(params, name, value).map_err(|e| e.replacen("--set ", "the rule ", 1))?;
+    if name == "rent_by_head" {
+        // the part of the rent paid by head, whose ends are the two old answers: all of it
+        // is the commons, where a loss on the land falls on the fund and not on the owners
+        // (docs/rules/laws.md)
+        P.rent_regime = if P.rent_by_head >= 1.0 { crate::params::RentRegime::Commons } else { crate::params::RentRegime::Landlords };
+    }
     P.check()?;
     if P == *params {
         return Err(format!("the rule {name} is {value} already"));
@@ -685,9 +691,10 @@ fn rule(sim: &mut Sim, name: &str, value: &serde_json::Value) -> Result<(String,
     let label = crate::rulebook::label(name);
     sim.params = P;
     let title = format!("By hand: {label}, {old} to {new}");
-    let text = format!(
-        "{label} changed from {old} to {new}. The change takes effect this month and stays in the saved game."
-    );
+    // the state's laws are read as the year closes, and take force on 1 January
+    // (docs/rules/state.md); every other rule this month
+    let when = if name.starts_with("state.") { format!("on 1 January {}", sim.year + 1) } else { "this month".to_string() };
+    let text = format!("{label} changed from {old} to {new}. The change takes effect {when} and stays in the saved game.");
     Ok((title, text, None))
 }
 
