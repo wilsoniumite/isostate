@@ -101,6 +101,65 @@ fn main() {
             }
             println!("{} cells with a method, {:.2} works of one method on a cell; {} towns", cells.len(), n / cells.len().max(1) as f64, st.town_active.iter().filter(|&&a| a).count());
         }
+        Some("entries") => {
+            // the works founded in a year played from a save: how many, of which methods,
+            // how big beside their trade's own size, what they reckoned, and how the works
+            // of their method already standing in their town were running
+            let path = args.get(1).expect("a save");
+            let (_, mut g, _): (_, Game, Packed) = save::open_file(std::path::Path::new(path)).expect("the save");
+            let before: Vec<bool> = g.sim.st.f_alive.clone();
+            let mut new: Vec<usize> = Vec::new();
+            loop {
+                let turned = g.month().expect("a month");
+                for &f in &g.sim.st.new_firms_year {
+                    if !new.contains(&f) {
+                        new.push(f);
+                    }
+                }
+                if turned {
+                    break;
+                }
+            }
+            let st = &g.sim.st;
+            let C = &g.sim.content;
+            let stood = before.iter().filter(|&&a| a).count();
+            let closed = (0..before.len()).filter(|&f| before[f] && !st.f_alive[f]).count();
+            println!("{}: {} works stood, {} founded in the year, {} closed", g.sim.year, stood, new.len(), closed);
+            let ran = |f: usize| st.line.give.get(f).copied().unwrap_or(0.0);
+            let mut by: std::collections::BTreeMap<usize, Vec<usize>> = Default::default();
+            for &f in &new {
+                by.entry(st.method(f)).or_default().push(f);
+            }
+            let mut rows: Vec<(usize, Vec<usize>)> = by.into_iter().collect();
+            rows.sort_by(|a, b| b.1.len().cmp(&a.1.len()));
+            for (m, fs) in rows.iter().take(14) {
+                let n = fs.len() as f64;
+                let mean = |v: &dyn Fn(usize) -> f64| fs.iter().map(|&f| v(f)).sum::<f64>() / n;
+                let old: Vec<usize> = (0..before.len()).filter(|&f| before[f] && st.f_alive[f] && st.method(f) == *m).collect();
+                let old_ran = old.iter().filter(|&&f| ran(f) > 0.0).count();
+                let old_room: f64 = old.iter().map(|&f| st.f_K[f] * (1.0 - ran(f))).sum();
+                let old_cap: f64 = old.iter().map(|&f| st.f_K[f]).sum();
+                let mut roi: Vec<f64> = fs.iter().map(|&f| st.f_reason[f].roi).collect();
+                roi.sort_by(|a, b| a.total_cmp(b));
+                println!(
+                    "  {:>5} of {}: size {:.3} of the trade's own, {:.2} hands each at full run, reckoned {:.2} a year at the median ({:.2} to {:.2}), skill {:.3} (standing {:.3}), still alive {:.2}, ran this month {:.2}; standing {} with {} run, {:.2} of their capacity idle",
+                    fs.len(),
+                    C.method_name[*m],
+                    mean(&|f| st.f_reason[f].K / C.m_K0[*m]),
+                    mean(&|f| st.f_reason[f].K * st.f_reason[f].labor[0]),
+                    roi[roi.len() / 2],
+                    roi[0],
+                    roi[roi.len() - 1],
+                    mean(&|f| st.f_prod[f]),
+                    old.iter().map(|&f| st.f_prod[f]).sum::<f64>() / old.len().max(1) as f64,
+                    fs.iter().filter(|&&f| st.f_alive[f]).count() as f64 / n,
+                    fs.iter().filter(|&&f| st.f_alive[f] && ran(f) > 0.0).count() as f64 / n,
+                    old.len(),
+                    old_ran,
+                    old_room / old_cap.max(1e-12)
+                );
+            }
+        }
         Some("play") => {
             let path = std::path::PathBuf::from(args.get(1).expect("a save"));
             let years: i64 = arg("--years").map_or(1, |s| s.parse().expect("a count"));
