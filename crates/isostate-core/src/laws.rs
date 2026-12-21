@@ -412,7 +412,7 @@ fn law(sim: &Sim, orders: &[Given], books: Option<&Books>, name: &str) -> Law {
         "state.pension_age" | "state.pension_share" => book_act(sim, "pension"),
         "state.university_share" => p.uni.unis.iter().filter(|u| !u.by_hand).map(|u| u.founded + 1).min().map(|y| {
             let at = sim.year.max(y);
-            (y, format!("The book follows history's share of each age group at university: {} in {at}.", share_word(crate::university::book_share(at))))
+            (y, format!("The book follows history's share of each age group at university, {} in {at}.", share_word(crate::university::book_share(at))))
         }),
         _ => None,
     };
