@@ -3,8 +3,9 @@
 //!
 //! A handful of the port's constants are sums of money fixed in 1750's prices:
 //! the price ceiling and floor of every good (40 and 0.05 times its base
-//! price), the wage's bounds (0.02 and 500 a month), and the freight, what it
-//! costs to cart a unit of weight one unit of path. Over 150 years they do no
+//! price) and the wage's bounds (0.02 and 500 a month). (The freight was one
+//! too until 21 December 2026; it is hands at the wage now, `carriage.rs`.)
+//! Over 150 years they do no
 //! harm. Run on to 2050 the money wage and the prices move far enough that
 //! timber stands at its ceiling in every month from 2025 and tools come within
 //! a few per cent of theirs, and a rich island's shops would stand there from
@@ -24,7 +25,7 @@
 //!
 //! A good's ceiling is `price_ceiling * base * max(anchor, wage scale)`, its
 //! floor `price_floor * base * anchor`; the wage's bounds are `0.02 * anchor`
-//! and `500 * max(anchor, wage scale)`; freight is `freight * anchor`.
+//! and `500 * max(anchor, wage scale)`.
 
 use serde::{Deserialize, Serialize};
 
@@ -44,31 +45,13 @@ pub const WAGE_HI: f64 = 500.0;
 pub struct LongrunParams {
     /// How many years the anchor and the wage scale are averaged over.
     pub anchor_years: usize,
-    /// The first year whose freight rides on the anchor, as the anchor stands
-    /// against its value when that year began. Before it the freight is the
-    /// port's constant. The first year of the run (1750) is the whole rule.
-    pub freight_from: i64,
 }
 
 impl crate::params::Rule for LongrunParams {}
 
 impl Default for LongrunParams {
-    /// The freight on the anchor from the first year.
     fn default() -> LongrunParams {
-        LongrunParams { anchor_years: 5, freight_from: 1750 }
-    }
-}
-
-impl LongrunParams {
-    /// The game's: the freight on the anchor from 1900.
-    ///
-    /// The freight starts in 1900 and not in 1750 because the island's chained
-    /// cost of living falls to about 0.45 by 1900: carriage riding on it from
-    /// 1750 is half as dear by 1900, and on eight islands that left 190 km less
-    /// railway in 1900, outside the spread of seeds, and the last town founded
-    /// 35 years sooner (docs/rules/longrun.md, "Why the freight waits for 1900").
-    pub fn game() -> LongrunParams {
-        LongrunParams { freight_from: 1900, ..LongrunParams::default() }
+        LongrunParams { anchor_years: 5 }
     }
 }
 
@@ -98,9 +81,12 @@ pub struct LongrunState {
     pub months: usize,
     /// For the facts: the anchor and the wage scale each year ends with.
     pub years: Vec<(f64, f64)>,
-    /// The first year of the run, and the anchor the freight is reckoned
-    /// against from `freight_from` on (0 before then).
+    /// The first year of the run.
     pub y0: i64,
+    /// Unread since 21 December 2026, when the freight stopped riding on the
+    /// anchor (it was the anchor the freight was reckoned against from
+    /// `freight_from`). Kept, always nought now, so that the saves of 0.8 and
+    /// 0.9 open (`state_file::LAYOUT`); it goes with the next change of layout.
     pub freight_base: f64,
 }
 
@@ -160,18 +146,12 @@ pub fn wage_bounds(st: &State, P: &Params) -> (f64, f64) {
     (WAGE_LO * anchor(st, P), WAGE_HI * upper(st))
 }
 
-/// What it costs to cart a unit of weight one unit of path. Under
-/// `carriage.in_hands` it is the hands a load takes at the island's wage
-/// (docs/rules/carting.md), and `freight_from` is not read.
+/// What it costs to cart a unit of weight one unit of path, over the whole
+/// island: the hands a load takes at the island's wage (docs/rules/carting.md).
+/// It rides on nothing here; it is kept under this name for the reckonings
+/// that read it.
 pub fn freight(st: &State, P: &Params) -> f64 {
-    if P.carriage.in_hands {
-        return crate::carriage::island(st, P);
-    }
-    let lr = &st.longrun;
-    if !lr.started() || lr.freight_base <= 0.0 {
-        return P.freight;
-    }
-    P.freight * (lr.anchor / lr.freight_base)
+    crate::carriage::island(st, P)
 }
 
 /// What households and landlords bought this month, all towns together, and
@@ -194,7 +174,7 @@ fn month_sums(st: &State, C: &Content) -> (Vec<f64>, f64) {
 /// The warm-up is over: the chain starts where the fixed basket does, and the
 /// wage scale from the warm-up's last month (`sim::start_from`, after the 1750
 /// basket and the wage base are fixed).
-pub fn start(st: &mut State, P: &Params, y0: i64) {
+pub fn start(st: &mut State, _P: &Params, y0: i64) {
     let G = st.cpi_basket.len();
     let wage0 = st.wage_base;
     let lr = &mut st.longrun;
@@ -212,7 +192,6 @@ pub fn start(st: &mut State, P: &Params, y0: i64) {
     lr.months = 0;
     lr.years.clear();
     lr.y0 = y0;
-    lr.freight_base = if P.longrun.freight_from <= y0 { 1.0 } else { 0.0 };
 }
 
 /// After each month of the recorded run (`sim::run_month`): the month's
@@ -252,10 +231,6 @@ pub fn note_month(st: &mut State, C: &Content, P: &Params) {
     lr.anchor = lr.levels.iter().sum::<f64>() / lr.levels.len() as f64;
     lr.wage_scale = lr.wages.iter().sum::<f64>() / lr.wages.len() as f64;
     lr.years.push((lr.anchor, lr.wage_scale));
-    // the year that begins now is `freight_from`: its freight starts from here
-    if lr.y0 + lr.years.len() as i64 == P.longrun.freight_from {
-        lr.freight_base = lr.anchor;
-    }
     lr.acc_p.iter_mut().for_each(|v| *v = 0.0);
     lr.acc_q.iter_mut().for_each(|v| *v = 0.0);
     lr.acc_w = 0.0;

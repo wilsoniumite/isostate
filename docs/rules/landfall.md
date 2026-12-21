@@ -26,7 +26,7 @@ Half because she asked for half. An end of the region and not a ring round the b
 The code is `landfall.rs`; the rules that come with the start are [frontier.md](frontier.md) and [immigration.md](immigration.md).
 
 1. **The word.** `landfall::set_start(P, word)` takes `"half"` (the game's parameters as they are), `"settled"` (the whole island settled, the frontier's rules off) or `"landfall"`; any other word is refused. `--start landfall`, the viewer's `--landfall` and `save::Game::landfall_to` come here. A new game is begun by its start's word (`save::Game::begin_with`), so the viewer begins each of the three: with no word the game's own, half settled; `--settled` the whole island settled; `--landfall` landfall. The start page offers the three as Half settled, Settled and Landfall. A save's head names its start by `landfall::word`; a save of before 20 December 2026 that says "settled" opens as the settled island it was.
-2. **The rules.** `landfall::landfall(P)` sets `start.landfall`, puts `frontier` and `immigration` at their `game()` values and sets `longrun.freight_from` to `FREIGHT_FROM`, 1750. `start.landfall` alone, by `--set`, is the one town with none of these.
+2. **The rules.** `landfall::landfall(P)` sets `start.landfall`, puts `frontier` and `immigration` at their `game()` values. `start.landfall` alone, by `--set`, is the one town with none of these.
 3. **The site.** `landfall::site(world)` takes the land's least box. A harbour is near a corner within 12 cells of the harbour nearest that corner. Of those below the mountains and off the map's edge it takes the best score: fertile land in an 11-cell square, plus 0.35 for navigable water, 0.25 for a river, 0.4 times the landform's site score. Nothing is drawn.
 4. **The island.** `landfall::settle(world)`, after the island is made, puts that site in place of the makers' and thins the woods of 1750 round it alone: `forest_pot × (1 − 0.85 e^(−d/9))`, `d` in cells.
 5. **The people.** `landfall::people(P)`: `start.people` here, `pop0` on the settled island (270,000 on the region of 120 by 168 cells: 135,000 to the 84 by 120 cells it was set on, `globeland::AREA_OVER_OLD`). The half-settled start's are its old country's density (`landfall::half_people`, above).
@@ -48,7 +48,6 @@ The start is fixed when the island is made (`AtStart::Whole`). A game can no lon
 | `start.people` | 5,000 | the settlers the town begins with | a colony some years on, as Pennsylvania about 1685 or South Australia about 1838 (from memory); enough for a market and a founding district of 40 cells |
 | near a corner, edge | 12 cells (24 km), 3 cells | where the site may be | picked by hand |
 | site score | fertile 11×11, water 0.35, river 0.25, landform 0.4 | ranks the harbours near a corner | the makers' rule for a town, without its noise |
-| `FREIGHT_FROM` | 1750 | the first year freight follows the price level | picked by hand, a stopgap (below) |
 
 ## What must stay true
 
@@ -74,6 +73,6 @@ Land let go at once makes all three bite in one month, and the wage doubles each
 - **One market for the whole island.** In 1750 the town's land hands spread up to 100 km. A market whose reach grows with charting is the mend: the slice's "finding what is hidden" in [ROADMAP.md](../ROADMAP.md), section 3 ([prospecting.md](../designs/prospecting.md)).
 - **The site is a score picked by hand.** "Towns by cause" (ROADMAP, World) replaces `site`.
 
-### Carriage that follows prices
+### Carriage that follows prices, until 21 December 2026
 
-The two starts differ in this one rule. Until `longrun.freight_from` a cart-load costs fixed coins ([longrun.md](longrun.md)). The colony's people outgrow its money ([money.md](money.md)), its prices fall, and at a freight fixed in coins a quarter of its hands would cart for 150 years. So landfall rides freight on the price level from 1750; the settled island keeps 1900, because when tried there (in the 30-goods game) it cut the towns founded in its first century. `tests/landfall.rs` holds that by 1770 the colony's freight is under 0.7 of 1750's and it carts with fewer hands than from 1900. It is a stopgap: a ton-kilometre then takes fewer hands every decade whatever the roads. The truer rule is carriage paid as hands at the wage on both starts, `carriage.in_hands` ([carting.md](carting.md#carriage-in-hands-off)), which goes with "No dates left in the rules" (ROADMAP, section 3).
+The two starts differed in one rule until 21 December 2026: a cart-load cost fixed coins until `longrun.freight_from`, 1900 on the settled island and 1750 at landfall, because the colony's people outgrow its money ([money.md](money.md)), its prices fall, and at a freight fixed in coins a quarter of its hands would have carted for 150 years. Carting is hands at the wage on every start now ([carting.md](carting.md#carriage-in-hands)), and the stopgap went with its test.

@@ -537,7 +537,7 @@ fn cell(sim: &Sim, c: usize) -> Result<(String, Vec<Group>), String> {
             let km = d * crate::landform::CELL_M / 1000.0;
             g.row("the way to market", if d < 0.05 { "none: the market is here".to_string() } else { format!("as costly as {km:.0} km of open lowland") });
             if let Some(&grain) = C.good_index.get("grain") {
-                g.row("carting grain there", format!("{} a unit", amount(P.freight * C.weight[grain] * d)));
+                g.row("carting grain there", format!("{} a unit", amount(crate::carriage::freight_at(st, P, t) * C.weight[grain] * d)));
             }
         }
         None => g.row("its market town", "none: no market reaches it"),

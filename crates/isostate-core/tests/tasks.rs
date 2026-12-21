@@ -124,7 +124,7 @@ fn starts(s: &sim::Sim) -> Option<i64> {
 fn machines_work_once_they_stand() {
     let mut P = params();
     isostate_core::params::test_land_on(&mut P);
-    (P.haulage.handling_from, P.haulage.wear_from) = (i64::MAX, i64::MAX);
+    P.haulage.wear_from = i64::MAX;
     let mut s = sim::start(&P, content(&P));
     let mut fresh: Vec<usize> = Vec::new();
     let (mut first_months, mut came) = (0, 0);

@@ -14,14 +14,14 @@ The settings, under the game's rules (`default_params`):
 |---|---|---|---|
 | `ground.from` | 1900 | from the year after, rent clears room, a town's reach, building higher, blended in over `blend_years` (20) | [ground.md](ground.md) |
 | `city.from` | 1900 | from the year after, people follow jobs and work gathers where work is, ramped over `ramp_years` (10) | [ground.md](ground.md) |
-| `longrun.freight_from` | 1900 settled, 1750 at landfall (`landfall::landfall`) | freight rides on the cost of living; not read under `carriage.in_hands` | [longrun.md](longrun.md) |
 | `state.book_from` | 1900 | the book's acts can be met: schools, pensions, the university | [state.md](state.md) |
-| `haulage.handling_from` | 1901 | the railway a layer of its own, a station's charge at each end; always under `carriage.in_hands` | [haulage.md](haulage.md) |
 | `haulage.wear_from` | 1901 | a road worn by its own traffic, not the trains' | [haulage.md](haulage.md) |
 | `lorry.keep_from` | 1901 | a made road or a turnpike is kept whatever its traffic | [tasks.md](tasks.md) |
 | `machines.ramp_from` | 1901 | the land machines' ceiling rises `ramp` (0.1) a year to `ramp_top` (9), so in 1950 | [machines.md](machines.md) |
 | `highways.trunk_from` | 1909 | at the year's end the treasury may put trunk roads in hand | [highways.md](highways.md) |
 | `immigration.abroad_from` | 1820 | the living abroad grows `abroad_growth` (1%) a year; landing start only, where immigration is on | [immigration.md](immigration.md) |
+
+Two went on 21 December 2026, with carting in hands ([carting.md](carting.md#carriage-in-hands)): `longrun.freight_from` (1900 settled, 1750 at landfall), the year the freight began to ride on the cost of living, and `haulage.handling_from` (1901), the railway's station charge. Carting costs hands at the wage, which needs neither.
 
 Years in rule code or data that are not settings:
 
@@ -51,7 +51,6 @@ Every row of the first table is a date standing in for a cause. ROADMAP, "No dat
 - the lean, with "Incomes from work and property, one rule for every need" ([designs/incomes.md](../designs/incomes.md));
 - the ground and the city, with "Towns by cause";
 - the ramp, with "Who knows how: one number for all ideas";
-- the freight, with carriage paid in hands (`carriage.in_hands`, [carting.md](carting.md#carriage-in-hands-off));
 - the kept roads and trunk roads, with the motor vehicle (`lorry.from_motor`) and the ways ([designs/ways.md](../designs/ways.md));
 - the state's book, with the political mode after 1.0.
 
