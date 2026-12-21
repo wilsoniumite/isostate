@@ -10,6 +10,10 @@ Investigation, 21 December 2026 (branch `never-made`). No rule was changed. The 
 - **The idle works come from one rule.** `prices::priced` (prices.rs, about line 546) gives a good a price in every town once any town knows a method that makes it. It does not ask whether that method's own inputs can be had. So sulphur has a price because its method is known, though its ore has none. A rubber works can be founded because sulphur has a price (`can_source` reads one link), and the lorry works because rubber has one. Each such good is asked for, never brought, and climbs to its ceiling, about 10,000 times its base (sulphur 64 against 0.0065, rubber 860 against 0.088, tin 1,654 against 0.17). Founders read that price. In 2040, 98 goods that were never made have a price in every one of the 68 towns, and nobody has ever bought any of them in any town.
 - **Idle works:** in 1900, 1,533 of 15,157 works had made nothing for ten years (10.1%). In 1950 it was 1,699 of 17,029 (10.0%), and in 2000, 3,528 of 19,737 (17.9%). Each idle group lacks one input that is never made. Its founders reckoned a price 20 to 80 times the good's base, and every one holds no hands. What they hold is cash and plant on order, which keeps a works "building" and so out of the loss years' count. Section "The idle works" has the groups.
 
+## Planet 1 beside it
+
+Planet 1's ground can make 220 goods. By 2050 it makes 162, never makes 78, and makes 9 only in a trace. It has tungsten, tin, nickel and zinc, and makes all four from the 1750s (nickel from 1900). Native sulphur (4 squares) and natural gas (16 squares) lie in its ground, but no survey proves either, so the cause there is the survey, not the ground. Sulphur, acid, rubber, the lorry, the car and aluminium are never made on planet 1 either. Its 160 sulphur works stand on an ore that has no price; 123 of them are idle. That a works is founded at all on an unpriced input is something `can_source` should have refused, and it is not traced. Its idle works are fewer: 589 of 19,157 in 1900 (3.1%), 1,315 of 24,711 in 1950 (5.3%), 2,565 of 37,179 in 2000 (6.9%). The probe stopped on its last table in 2050 (the land units' tables stood at different lengths, since mended in the probe). Its ways were read from the start's pass, so the "proved" counts for planet 1 are the start's.
+
 ## The table by cause (planet 7)
 
 **The ground has none** (Stella decided on 18 December 2026 that a region is not given what it lacks). These are honest. History's regions without these grounds bought them, and here nothing comes from outside.
@@ -51,8 +55,10 @@ What the ground can make, then what the start knows of it (the squares whose dep
 | 10 | 157 | 155 | gas 28, sulphur 22, gypsum 12, cryolite 7, tin 5, cobalt arsenide 3 |
 | 11 | 192 | 192 | gas 41, sulphur 19, barite 2 |
 | 12 | 207 | 180 | gas 21, barite 3, lead and zinc 1 |
+| 17 | 178 | | gas 42, sulphur 24, cobalt arsenide 6, and more |
+| 21 | 216 | | gas 30, and more |
 
-Planet 7, the default, is the poorest of the twelve. Planet 2 can make the most, 238. Each tin ore (lode and placer) would add the same five goods on its own: the card should name the metal once.
+Planets 17 and 21 are the other planets kept on this machine; for those two, only the count and the first roots were read. Planet 7, the default, is the poorest of the fourteen. Planet 2 can make the most, 238. Each tin ore (lode and placer) would add the same five goods on its own: the card should name the metal once.
 
 ## What a region can make: `can_make`
 

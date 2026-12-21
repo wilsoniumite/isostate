@@ -90,7 +90,7 @@ fn main() {
         for month in 0..12 {
             sim::run_month(&mut sim, month).expect("a month");
             let st = &sim.st;
-            let n = st.F_count.min(st.f_alive.len());
+            let n = st.F_count.min(st.f_alive.len()).min(st.f_steps.len());
             if last_made.len() < n {
                 last_made.resize(n, i64::MIN);
                 prev_acc.resize(n, 0.0);
@@ -127,7 +127,7 @@ fn main() {
             made_dec[g] += (0..st.T_max).map(|t| st.town_prod_year[(t, g)]).sum::<f64>();
         }
         let active: Vec<usize> = (0..st.town_active.len()).filter(|&t| st.town_active[t]).collect();
-        let n = st.F_count.min(st.f_alive.len());
+        let n = st.F_count.min(st.f_alive.len()).min(st.f_steps.len());
         if year % 10 == 9 || year == to {
             let wage_pop: f64 = active.iter().map(|&t| st.pop[t]).sum::<f64>().max(1e-9);
             let wage = active.iter().map(|&t| st.wbar.get(t).copied().unwrap_or(0.0) * st.pop[t]).sum::<f64>() / wage_pop;
@@ -213,7 +213,7 @@ fn write_works(out: &std::path::Path, st: &isostate_core::state::State, C: &isos
     let mut w = std::io::BufWriter::new(std::fs::File::create(out.join(format!("works-{year}.tsv"))).expect("works"));
     writeln!(w, "works\tgood\tmethod\ttown\tborn\tlast_made\tidle\tkind\tpout\tprice\tpriced\tbase\twage\tK\tshops\torder_K\tcash\thands\tlacks").unwrap();
     let made: Vec<f64> = (0..C.G).map(|g| (0..st.T_max).map(|t| st.town_prod_year[(t, g)]).sum()).collect();
-    for f in (0..st.F_count.min(st.f_alive.len())).filter(|&f| st.f_alive[f]) {
+    for f in (0..st.F_count.min(st.f_alive.len()).min(st.f_steps.len())).filter(|&f| st.f_alive[f]) {
         let (t, m) = (st.f_town[f], st.method(f));
         let o = C.method_out[m];
         let lm = last_made.get(f).copied().unwrap_or(i64::MIN);
@@ -261,7 +261,7 @@ fn write_ways(out: &std::path::Path, sim: &sim::Sim, idea_of: &[Option<usize>], 
     let (st, C) = (&sim.st, &sim.content);
     let mut w = std::io::BufWriter::new(std::fs::File::create(out.join("ways.tsv")).expect("ways"));
     writeln!(w, "kind\tname\toutputs\tidea_year\tinputs\tplant\tworks_ever\tworks_now\tmade_all").unwrap();
-    let n = st.F_count.min(st.f_alive.len());
+    let n = st.F_count.min(st.f_alive.len()).min(st.f_steps.len());
     for m in 0..C.M {
         let outs: Vec<String> = C.method_outputs[m].iter().map(|&(o, y)| format!("{}:{y:.3}", C.good_name[o])).collect();
         let ins: Vec<String> = (0..C.G).filter(|&x| C.m_in[(m, x)] > 0.0).map(|x| format!("{}:{:.4}", C.good_name[x], C.m_in[(m, x)])).collect();
@@ -278,8 +278,10 @@ fn write_ways(out: &std::path::Path, sim: &sim::Sim, idea_of: &[Option<usize>], 
     writeln!(w, "kind\tname\toutputs\tfield\tground_cells\tproved_cells\tworked_ever\tunits_now\tmade_last_year").unwrap();
     for s in 0..C.NS {
         let outs: Vec<String> = C.sector_outputs[s].iter().map(|&(o, y)| format!("{}:{y:.3}", C.good_name[o])).collect();
-        let units = (0..st.ex_sector.len()).filter(|&u| st.ex_sector[u] == s && st.ex_lam[u] > 0.0).count();
-        let made: f64 = (0..st.ex_sector.len()).filter(|&u| st.ex_sector[u] == s).map(|u| st.ex_out[u]).sum();
+        // (the units' tables may stand at different lengths after a year's end)
+        let nu = st.ex_sector.len().min(st.ex_lam.len()).min(st.ex_out.len());
+        let units = (0..nu).filter(|&u| st.ex_sector[u] == s && st.ex_lam[u] > 0.0).count();
+        let made: f64 = (0..nu).filter(|&u| st.ex_sector[u] == s).map(|u| st.ex_out[u]).sum();
         let ground: Vec<usize> = (0..st.N).filter(|&c| fields[s].get(c).copied().unwrap_or(0.0) > 0.0).collect();
         let row = st.mine_sectors.iter().position(|&x| x == s);
         let (proved, worked) = match row {
