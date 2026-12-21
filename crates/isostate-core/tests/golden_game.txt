@@ -11,9 +11,10 @@
 # them again on the merged tree with
 #   ISOSTATE_GOLDEN_WRITE="what moved them and why" cargo test -p isostate-core --test golden_game -- --nocapture
 # which writes the reason as the one line below (git keeps the earlier ones).
-# Taken: the half start's old country as full as England, 45.4 people a km2 of
-# its land (dense-1750, 21 December 2026)
-1750-1775 economy  0x75bfcba87c5d41ed
-1750-1775 books    0x49d73ef2119f7792
-1750-1775 news     0x304b12f7c543644a
-1750-1775 run.bin  0x33f265d9fd0e33fe
+# Taken: least-sizes: every trade's least works (K0) from a source or counted
+# in hands (a shop of 2, the least factory of 16), so the works are founded at
+# another size and the runs move
+1750-1775 economy  0x6c498b01a6353732
+1750-1775 books    0x3efde445fbc7e61e
+1750-1775 news     0xe7959d253d9cf728
+1750-1775 run.bin  0x22488cd993c0640b
