@@ -1755,6 +1755,7 @@ pub(super) fn houses_kept(r: &Replay, g: &Ground, cen: &[(f32, f32)], k: usize, 
     steadiness(r, k, &layout);
     let Layout { lanes, lane_of, roads, estates, laid, standing, whats, ms: laying, .. } = layout;
     let t3 = std::time::Instant::now();
+    let mut laps = world::Laps::new("the lots");
     // after 1900: which plots are built as forms of their year, and which whole blocks stand (`lots.rs`)
     let lots::Lots { drawn, mut blocks } = lots::drawn_on(r, g, k, &standing, near_plot);
     // and the estates' whole blocks
@@ -1764,12 +1765,14 @@ pub(super) fn houses_kept(r: &Replay, g: &Ground, cen: &[(f32, f32)], k: usize, 
             blocks.push((lots::Footprint { at: s.lot.pl.p, along: Vec2::new(front.y, -front.x), front, half: (s.lot.pl.width * 0.5, s.lot.pl.depth * 0.5) }, 1));
         }
     }
+    laps.at("the streets");
+    let blocks_near = lots::BlocksNear::of(&blocks, r.w, r.h);
     let colour = *lk.ground.street_earth;
     let mut ribbon = |line: &[Vec2], width: f32, colour: isostate_gen::colour::Rgba, lift: f32| {
         // (a lane runs on up to a whole block and on from it, not through it)
         let mut run: Vec<Vec3> = Vec::new();
         for (i, p) in line.iter().enumerate() {
-            let inside = |q: Vec2| blocks.iter().any(|(f, _)| f.holds(q));
+            let inside = |q: Vec2| blocks_near.hold(q);
             let cut = inside(*p) || (i > 0 && inside((line[i - 1] + *p) * 0.5));
             if cut {
                 if run.len() >= 2 {
@@ -1849,11 +1852,14 @@ pub(super) fn houses_kept(r: &Replay, g: &Ground, cen: &[(f32, f32)], k: usize, 
             eprintln!("towns {}: {line}", r.y0 + k as i32);
         }
     }
+    laps.at("the count");
     let height = |x: f32, z: f32| world::height_at(g, x, z);
+    laps.at("the closes built over");
     // a filled square's ground that no street's plots reach is built over close by close (`lots::infill`),
     // which keeps clear of the roads through as it did when every one was drawn as a road
     let kept_clear: Vec<(Vec<Vec2>, f32)> = lanes.iter().zip(&lane_of).filter(|(_, of)| !of.unworn).map(|(l, _)| l.clone()).collect();
-    let infill = lots::infill(r, g, k, town, &standing, &blocks, &kept_clear, near_plot, lk, into);
+    let infill = lots::infill(r, g, k, town, &standing, &blocks_near, &kept_clear, near_plot, lk, into);
+    laps.at("the houses");
     census.infill = infill.len();
     census.infill_estates = infill.iter().filter(|f| estates.contains_key(&(((f.at.y.floor().max(0.0) as usize).min(r.h - 1) * r.w + (f.at.x.floor().max(0.0) as usize).min(r.w - 1)) as u32))).count();
     census.estates = estates.len();
@@ -1980,6 +1986,7 @@ pub(super) fn houses_kept(r: &Replay, g: &Ground, cen: &[(f32, f32)], k: usize, 
         estates::tell_heights(r, k, &heights, lots_end, &surfaced, &estates);
     }
     if std::env::var_os("ISOSTATE_TIMING").is_some() {
+        laps.said("kept towns' drawing");
         eprintln!("timing kept towns: streets {:.0} ms, plots {:.0} ms, turns {:.0} ms, houses {:.0} ms", laying[0], laying[1], laying[2], t3.elapsed().as_secs_f64() * 1000.0);
     }
     census

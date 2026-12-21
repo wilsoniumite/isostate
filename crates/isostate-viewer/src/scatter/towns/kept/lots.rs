@@ -68,6 +68,7 @@
 //! square that holds more rises rather than spreads.
 
 use super::*;
+use crate::near::{Lengths, Near};
 use isostate_gen::forms::{self, Know, Knows, Lot as FormLot, Shape, Use};
 use isostate_gen::Model;
 
@@ -423,7 +424,7 @@ pub(super) struct Lots {
 /// more, the block's ground wholly in its own square, dry, and clear of the
 /// works' yards, the churchyards, the market places, the railway (`clear`) and
 /// the roads.
-fn block_ground(g: &Ground, standing: &[Stood], range: &std::ops::Range<usize>, clear: &dyn Fn(f32, f32) -> bool, roads: &[(Vec2, Vec2)]) -> Option<Footprint> {
+fn block_ground(g: &Ground, standing: &[Stood], range: &std::ops::Range<usize>, clear: &dyn Fn(f32, f32) -> bool, roads: &Lengths) -> Option<Footprint> {
     let s = &standing[range.start];
     if s.lot.kind != 0 || s.lot.pl.row.is_some() || range.len() < 3 || s.lot.on_estate {
         return None;
@@ -444,7 +445,7 @@ fn block_ground(g: &Ground, standing: &[Stood], range: &std::ops::Range<usize>, 
             if here != cell || clear(p.x, p.y) || world::height_at(g, p.x, p.y) < 0.05 || world::water_dist(g, p.x, p.y) < 0.03 {
                 return None;
             }
-            if roads.iter().any(|&(ra, rb)| super::off_line(p, ra, rb) < 0.022) {
+            if roads.about(p, 0.022).any(|(ra, rb)| super::off_line(p, ra, rb) < 0.022) {
                 return None;
             }
         }
@@ -471,12 +472,9 @@ fn drawn_with(r: &Replay, k: usize, standing: &[Stood], ground: Option<(&Ground,
     for (u, range) in units.iter().enumerate() {
         by_cell.entry(standing[range.start].lot.cell).or_default().push(u);
     }
-    let roads: Vec<(Vec2, Vec2)> = match ground {
-        Some(_) => {
-            let cen = crate::network::centres(r);
-            crate::network::road_segments(r, k).into_iter().map(|(a, b, _)| (Vec2::new(cen[a].0, cen[a].1), Vec2::new(cen[b].0, cen[b].1))).collect()
-        }
-        None => Vec::new(),
+    let roads = match ground {
+        Some(_) => road_lines(r, &crate::network::centres(r), k),
+        None => Lengths::new(Vec::new(), 1, 1, 0.5),
     };
     let first = (FROM + 1 - r.y0).max(0) as usize;
     let mut cells: Vec<(&u32, &Vec<usize>)> = by_cell.iter().collect();
@@ -673,14 +671,47 @@ pub(crate) fn plain() -> bool {
     crate::replay::look_plain()
 }
 
+/// The year's roads from square to square (`network::road_segments`), each straight between the two
+/// squares' meeting places, by the squares they come within half a cell of: what an office turns
+/// to face, and what a whole block and a close built over by itself keep clear of.
+pub(crate) fn road_lines(r: &Replay, cen: &[(f32, f32)], k: usize) -> Lengths {
+    let at = |c: usize| Vec2::new(cen[c].0, cen[c].1);
+    Lengths::new(crate::network::road_segments(r, k).into_iter().map(|(a, b, _)| (at(a), at(b))).collect(), r.w, r.h, 0.5)
+}
+
+/// The ground of the whole blocks that stand, by the squares it lies in.
+pub(super) struct BlocksNear<'a> {
+    blocks: &'a [(Footprint, usize)],
+    near: Near,
+}
+
+impl<'a> BlocksNear<'a> {
+    pub fn of(blocks: &'a [(Footprint, usize)], w: usize, h: usize) -> BlocksNear<'a> {
+        let mut near = Near::over(w, h, 8);
+        for (i, (f, _)) in blocks.iter().enumerate() {
+            // (how far its corners reach east and south, its two sides being square to each other
+            // or all but: `Footprint::holds` measures along each)
+            let turn = f.along.perp_dot(f.front).abs().max(0.05);
+            let out = Vec2::new(f.front.y.abs() * f.half.0 + f.along.y.abs() * f.half.1, f.front.x.abs() * f.half.0 + f.along.x.abs() * f.half.1) / turn + Vec2::splat(1e-3);
+            near.put(i, f.at - out, f.at + out);
+        }
+        BlocksNear { blocks, near }
+    }
+
+    /// Whether a spot is on any block's ground.
+    pub fn hold(&self, p: Vec2) -> bool {
+        self.near.at(p).any(|i| self.blocks[i].0.holds(p))
+    }
+}
+
 /// The way a building at `p` faces: its front to the nearest road within
 /// half a square, square to it; `yaw` (the planner's) where none is near.
 /// A yaw's front is (sin, cos), as a plot's is.
-pub(crate) fn facing(p: Vec2, yaw: f32, roads: &[(Vec2, Vec2)]) -> f32 {
+pub(crate) fn facing(p: Vec2, yaw: f32, roads: &Lengths) -> f32 {
     if plain() {
         return yaw;
     }
-    let near = roads.iter().map(|&(a, b)| (super::off_line(p, a, b), a, b)).filter(|n| n.0 < 0.5).min_by(|x, y| x.0.total_cmp(&y.0));
+    let near = roads.about(p, 0.5).map(|(a, b)| (super::off_line(p, a, b), a, b)).filter(|n| n.0 < 0.5).min_by(|x, y| x.0.total_cmp(&y.0));
     let Some((_, a, b)) = near else { return yaw };
     let d = (b - a).normalize_or_zero();
     let mut n = Vec2::new(-d.y, d.x);
@@ -795,7 +826,7 @@ const INFILL_CLEAR: f32 = 0.055;
 /// same record draws the same buildings, and a square filled once is not
 /// built over again. Returns the ground of each that stands.
 #[allow(clippy::too_many_arguments)]
-pub(super) fn infill(r: &Replay, g: &Ground, k: usize, town: &world::TownGround, standing: &[Stood], blocks: &[(Footprint, usize)], lanes: &[(Vec<Vec2>, f32)], clear: &dyn Fn(f32, f32) -> bool, lk: &Look, into: &mut Into) -> Vec<Footprint> {
+pub(super) fn infill(r: &Replay, g: &Ground, k: usize, town: &world::TownGround, standing: &[Stood], blocks: &BlocksNear, lanes: &[(Vec<Vec2>, f32)], clear: &dyn Fn(f32, f32) -> bool, lk: &Look, into: &mut Into) -> Vec<Footprint> {
     let mut out = Vec::new();
     if plain() || !r.builds.kept() || r.y0 + k as i32 <= FROM {
         return out;
@@ -819,8 +850,7 @@ pub(super) fn infill(r: &Replay, g: &Ground, k: usize, town: &world::TownGround,
         let (bx, bz) = bucket(p);
         (-1..=1).any(|dz| (-1..=1).any(|dx| near.get(&(bx + dx, bz + dz)).is_some_and(|v| v.iter().any(|q| q.distance(p) < INFILL_CLEAR))))
     };
-    let cen = crate::network::centres(r);
-    let roads: Vec<(Vec2, Vec2)> = crate::network::road_segments(r, k).into_iter().map(|(a, b, _)| (Vec2::new(cen[a].0, cen[a].1), Vec2::new(cen[b].0, cen[b].1))).collect();
+    let roads = road_lines(r, &crate::network::centres(r), k);
     let height = |x: f32, z: f32| world::height_at(g, x, z);
     let mut cells: Vec<(&u32, &world::TownCell)> = town.cells.iter().filter(|(_, c)| c.filled).collect();
     cells.sort_by_key(|c| *c.0);
@@ -837,7 +867,7 @@ pub(super) fn infill(r: &Replay, g: &Ground, k: usize, town: &world::TownGround,
                 continue;
             }
             let at = world::closes_of(g, parcel)[sub as usize].at;
-            if taken(&near, at) || blocks.iter().any(|(f, _)| f.holds(at)) || roads.iter().any(|&(a, b)| super::off_line(at, a, b) < 0.045) {
+            if taken(&near, at) || blocks.hold(at) || roads.about(at, 0.045).any(|(a, b)| super::off_line(at, a, b) < 0.045) {
                 continue;
             }
             let yaw = facing(at, 0.0, &roads);

@@ -2110,7 +2110,7 @@ fn build_year_inner(r: &Replay, g: &Ground, slots: &Slots, cen: &[(f32, f32)], k
     let mut offices = 0usize;
     // the year's roads, which an office building turns to face (`towns::lots::facing`)
     // (every road between road squares, as the works' ground keeps clear of them: see `ways`)
-    let road_lines: Vec<(bevy::math::Vec2, bevy::math::Vec2)> = crate::network::road_segments(r, k).into_iter().map(|(a, b, _)| (bevy::math::Vec2::new(cen[a].0, cen[a].1), bevy::math::Vec2::new(cen[b].0, cen[b].1))).collect();
+    let road_lines = towns::lots::road_lines(r, cen, k);
     // what each works' plan is made from this year, and the plans themselves. Where many are
     // not made yet (a game just opened, a replay opened on a late year or moved a long way)
     // they are made on every core; most years want a handful
@@ -2198,6 +2198,7 @@ fn build_year_inner(r: &Replay, g: &Ground, slots: &Slots, cen: &[(f32, f32)], k
     // (both found in network.rs, where a cart on the road reads them too)
     let canal_lines = crate::network::canal_lines(r, cen, k);
     let canals = RoadIndex::of_lines(r.w, r.h, canal_lines.iter().map(|(line, _)| line.as_slice()));
+    let open_canals = crate::network::OpenCanals::of(&canal_lines, r.w, r.h);
     // (for ISOSTATE_TIMING: the links, and the clock in each part of their crossings)
     let mut parts = [std::time::Duration::ZERO; 6];
     let mut lap = |i: usize, t: &mut std::time::Instant| {
@@ -2220,7 +2221,7 @@ fn build_year_inner(r: &Replay, g: &Ground, slots: &Slots, cen: &[(f32, f32)], k
         }
         lap(2, &mut t);
         // a bridge wherever the road crosses an open canal
-        for bridge in crate::network::canal_bridges(g, &way, &canal_lines, lv == 3, |at| lod.at(at.x, at.y)) {
+        for bridge in crate::network::canal_bridges(g, &way, &open_canals, lv == 3, |at| lod.at(at.x, at.y)) {
             road_bridge(&mut works_b, &bridge, &height, lk);
         }
         lap(3, &mut t);
