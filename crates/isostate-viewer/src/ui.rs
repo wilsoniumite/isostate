@@ -2385,6 +2385,8 @@ fn markets_panel(p: &mut ChildSpawnerCommands, f: &Handle<Font>, images: &mut As
     }
     match show {
         MarketsShow::Island => {
+            // the wage card stands first (wage_card.rs)
+            crate::wage_card::card(p, f, images, r, k, None);
             if let Some(meals) = meals {
                 meals_row(p, f, meals);
             }

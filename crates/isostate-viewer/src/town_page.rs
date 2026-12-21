@@ -31,15 +31,16 @@ pub const BOUGHT: Color = Color::srgb(0.78, 0.50, 0.24);
 const BAR_W: f32 = 120.0;
 
 pub fn plugin(app: &mut App) {
-    app.add_systems(Update, draw.after(crate::inspect_panel));
+    app.init_resource::<crate::wage_card::WageOpen>();
+    app.add_systems(Update, (crate::wage_card::press_wage, draw.after(crate::inspect_panel)).chain());
 }
 
 #[allow(clippy::too_many_arguments)]
-fn draw(mut commands: Commands, font: Res<UiFont>, picked: Res<Picked>, tl: Res<Timeline>, data: Res<Data>, sandbox: Option<Res<crate::sandbox::Sandbox>>, q: Query<Entity, With<TownPage>>, mut seen: Local<Option<(Option<Pick>, usize, usize, bool)>>) {
+fn draw(mut commands: Commands, font: Res<UiFont>, picked: Res<Picked>, tl: Res<Timeline>, data: Res<Data>, sandbox: Option<Res<crate::sandbox::Sandbox>>, q: Query<Entity, With<TownPage>>, open: Res<crate::wage_card::WageOpen>, mut images: ResMut<Assets<Image>>, mut seen: Local<Option<(Option<Pick>, usize, usize, bool, bool)>>) {
     let k = (tl.t.floor() as usize).min(data.r.ny - 1);
     // in a game at the present the page ends with the hand's edits of the town (edit_here.rs)
     let hand = sandbox.is_some() && crate::edit_here::at_present(&tl, &data);
-    let key = (picked.what, k, data.r.filled, hand);
+    let key = (picked.what, k, data.r.filled, hand, open.0);
     if *seen == Some(key) {
         return;
     }
@@ -50,7 +51,7 @@ fn draw(mut commands: Commands, font: Res<UiFont>, picked: Res<Picked>, tl: Res<
     if let Some(Pick::Town(t)) = picked.what {
         if t < data.r.header.towns.len() {
             commands.entity(e).with_children(|p| {
-                page(p, &f, &data.r, k, t);
+                page(p, &f, &mut images, &data.r, k, t, open.0);
                 if hand {
                     crate::edit_here::town(p, &f, &data.r, &data.cen, t);
                 }
@@ -120,7 +121,7 @@ pub fn founded(r: &Replay, t: usize) -> String {
     if town.founded < r.y0 { format!("before {}", r.y0) } else { town.founded.to_string() }
 }
 
-fn page(p: &mut ChildSpawnerCommands, f: &Handle<Font>, r: &Replay, k: usize, t: usize) {
+fn page(p: &mut ChildSpawnerCommands, f: &Handle<Font>, images: &mut Assets<Image>, r: &Replay, k: usize, t: usize, wage_open: bool) {
     let i = k * r.n_towns + t;
     let year = r.y0 + k as i32;
     term(p, f, "Founded", &founded(r, t));
@@ -129,7 +130,12 @@ fn page(p: &mut ChildSpawnerCommands, f: &Handle<Font>, r: &Replay, k: usize, t:
     term_tip(p, f, "Market area", &crate::fmt_pop(r.town_pop.get(i).copied().unwrap_or(0.0)), Some(people("Market area", "Everyone who buys and sells at the town's market, in the town and the country round it.", TownOf::People)));
     term_tip(p, f, "Town", &crate::fmt_pop(r.town_urban.get(i).copied().unwrap_or(0.0)), Some(people("Town", "Those who live on its built ground.", TownOf::Dwellers)));
     if let Some(w) = r.town_wage.get(i).copied().filter(|w| w.is_finite() && *w > 0.0) {
-        term_tip(p, f, "Wage", &crate::overlay::coin(w), Some(people("Wage", "What a month's work pays in the town and its market area, on the mean.", TownOf::Wage)));
+        // a click opens the wage card under the row (wage_card.rs)
+        let tip = people("Wage", "What a month's work pays in the town and its market area, on the mean. A click opens what holds it.", TownOf::Wage);
+        crate::wage_card::wage_row(p, f, &crate::overlay::coin(w), tip, wage_open);
+        if wage_open {
+            crate::wage_card::card(p, f, images, r, k, Some(t));
+        }
     }
     if let Some((here, all)) = crate::goods_card::methods_count(r, k, t) {
         p.spawn((Node { justify_content: JustifyContent::SpaceBetween, align_items: AlignItems::Center, column_gap: Val::Px(10.0), ..default() }, tip("Methods", "The methods known in this town, of those known anywhere in the region that year."), crate::overlay::MarkRow)).with_children(|row| {
