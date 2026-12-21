@@ -73,7 +73,7 @@ wiki = ["Price"]
 
 [term.cost_to_make]
 name = "Cost to make"
-says = "What a unit costs a town to make the least costly way, or to bring from another town. It is worked out each year from wages, rent, carriage and 12% a year on equipment. A price above it draws new firms, and a price below it closes them."
+says = "What a unit would cost made the least costly way, with every material at its own cost. It counts wages, rent, transport and 12% a year on equipment, or bringing it from another town. Firms pay market prices for materials, so a price far above it is not all profit."
 see = ["price", "equipment", "ground_rent", "transport"]
 
 [term.margin]
