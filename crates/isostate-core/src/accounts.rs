@@ -1794,6 +1794,24 @@ pub struct TownBooks {
     pub months: Option<Vec<Vec<[f64; KMO]>>>,
 }
 
+/// What came into each town from the others in `year`, by town: its worth at
+/// the senders' prices and the carting paid on it, the two sums a town's card
+/// reads in its row "came in, worth where it left" (`inspect::trade`, from
+/// `town_books`' `received`). None when the books are off or the year is not complete.
+pub fn carted_in(st: &State, year: i64) -> Option<Vec<(f64, f64)>> {
+    let b = &st.acct;
+    let rec = b.year(usize::try_from(year - b.start_year).ok()?)?;
+    let T = b.dims.0;
+    let mut v = vec![(0.0, 0.0); T];
+    for fl in rec.trade {
+        if let Some(t) = v.get_mut(fl.to as usize) {
+            t.0 += fl.value as f64;
+            t.1 += fl.carting as f64;
+        }
+    }
+    Some(v)
+}
+
 /// One town's books for `year` (None: the last complete year). None when the
 /// books are off, the year is not yet complete, or there is no such town.
 pub fn town_books(st: &State, C: &Content, town: usize, year: Option<i64>) -> Option<TownBooks> {

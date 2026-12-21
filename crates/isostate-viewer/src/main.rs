@@ -1655,9 +1655,13 @@ fn prepare(args: &Args, look: Option<Arc<Look>>) -> Result<Prepared, Stopped> {
     // (a game whose last year is played has none left to take any time)
     let left = r.ny.saturating_sub(r.filled);
     if live.is_some() && left > 0 {
-        // how long the game's years take at each of the clock's speeds, if nothing stops it
-        let speeds: Vec<String> = clock::SPEEDS.iter().map(|s| format!("{} ({}; {})", s.name, s.pace, clock::length_words(clock::crossing(left, s.rate)))).collect();
-        eprintln!("the clock's speeds, with how long the {} to {} would take where every year is worked out in time (the line under the date says the pace reached): {}", clock::count(left, "year"), r.y0 + r.ny as i32 - 1, speeds.join(", "));
+        // the clock's speeds as asked, and no time for the years left: nothing is known yet of how
+        // long a year of this game takes to work out (a year of a full old country took 3 s about
+        // 1800 and 90 s about 1866 on a busy machine, 21 December 2026), so a crossing worked out
+        // from a button's pace promised minutes for what took hours. The line under the date says
+        // the pace reached once there is one (`clock::Reached`)
+        let speeds: Vec<String> = clock::SPEEDS.iter().map(|s| format!("{} (at most {})", s.name, s.pace)).collect();
+        eprintln!("the clock's speeds, {} to go to {}: {}; the line under the date says the pace reached, which is slower wherever a year takes longer to work out than the speed allows", clock::count(left, "year"), r.y0 + r.ny as i32 - 1, speeds.join(", "));
     }
     // a recorded run's map views, now its goods are known (a game's were checked before its island
     // was made, and are checked again against the goods it has)
@@ -2296,13 +2300,18 @@ struct Begun {
 /// The game's beginning, from its command line or the saved game it goes on with; None where that
 /// cannot be read.
 fn begun(args: &Args, seed: u64) -> Option<Begun> {
-    if args.new {
+    // (`--load` is a game too, `args.new` with it: its beginning is in its file, not on the command line)
+    if args.new && args.load.is_none() {
         return Some(Begun { seed: args.seed, landfall: args.landfall, settled: args.settled, switches: args.switches, island: args.island.clone(), to: args.to });
     }
-    let path = match opening(args).keeping() {
-        live::Keeping::Named(p) => p,
-        live::Keeping::Session => saves::session(seed),
-        live::Keeping::Nowhere => return None,
+    // the saved game gone on with says how it was begun; where it is kept is another file, or none
+    // (21 December 2026: a game loaded with its old country Thin called itself "the land as it
+    // comes", read from the planet's session, which another game had written)
+    let path = match (&args.load, opening(args).keeping()) {
+        (Some(file), _) => std::path::PathBuf::from(file),
+        (None, live::Keeping::Named(p)) => p,
+        (None, live::Keeping::Session) => saves::session(seed),
+        (None, live::Keeping::Nowhere) => return None,
     };
     let (h, _) = isostate_core::state_file::read_head(std::path::Path::new(&path)).ok()?;
     Some(Begun::from_head(&h))

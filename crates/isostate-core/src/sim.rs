@@ -960,6 +960,8 @@ pub fn end_year(sim: &mut Sim) {
     let Sim { st, content: C, params: P, rngs, events, rec, .. } = sim;
     // each system of the year's end timed on its own (`turn_times`, off unless asked)
     use crate::turn_times::{time, Step};
+    // (the towns the year's hunger tells of, before the yearly step clears the month's measure)
+    let hungry = people::hungry_towns(st, year);
     crate::turn_times::time(crate::turn_times::Step::Yearly, || yearly(st, C, P, rngs, year, events, false));
     // accounts: the year's books close on the year's prices, works and owners
     // joint (docs/rules/joint.md): the year's table of goods thrown away, timed with the books
@@ -967,6 +969,10 @@ pub fn end_year(sim: &mut Sim) {
         crate::accounts::close_year(st, C, P, year);
         crate::joint::close_year(st, year);
     });
+    // the year's hunger says what carting took of what the hungry towns bought, from the books just closed
+    if !hungry.is_empty() {
+        people::famine_carting(st, year, &hungry, events);
+    }
     // tasks (docs/rules/tasks.md): the year's machines, before the gauges read
     // their book; and what is found for the next year
     time(Step::EndTasks, || crate::tasks::close_year(st, C, P, year));

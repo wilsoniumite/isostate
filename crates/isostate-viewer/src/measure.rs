@@ -267,7 +267,9 @@ pub static MEASURES: [Measure; 24] = [
         at: None,
         rows: &[Row::Colour, Row::Labels],
         grid: None,
-        town: Some(|r, k, g, t| price(r, k, t, g)),
+        // (a good not made yet has prices in the record that nothing was sold at: no figure under a
+        // town's name, as the town's card says "not made yet", 21 December 2026)
+        town: Some(|r, k, g, t| if made(r, k, g, None) { price(r, k, t, g) } else { None }),
         term: "Prices",
         of: Of::Area,
         unit: "£",
@@ -786,7 +788,16 @@ pub fn good_unit(r: &Replay, g: usize) -> (&'static str, f32) {
 /// An amount of a good in its unit on the map, with the unit: "3,400 t", "12 units".
 pub fn good_amount(r: &Replay, g: usize, q: f32) -> String {
     let (unit, per) = good_unit(r, g);
-    format!("{} {unit}", amount(q * per))
+    with_unit(amount(q * per), unit)
+}
+
+/// A figure and its unit, agreeing: "1 unit", "12 units", "1 t" (21 December 2026: a legend
+/// read "1 units").
+pub fn with_unit(figure: String, unit: &str) -> String {
+    match unit {
+        "units" if figure == "1" => format!("{figure} unit"),
+        _ => format!("{figure} {unit}"),
+    }
 }
 
 /// A sum of money's round figure on a legend: whole pounds without pence.

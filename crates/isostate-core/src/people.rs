@@ -67,6 +67,43 @@ pub fn growth(st: &mut State, C: &Content, P: &Params, year: i64, events: &mut V
     g
 }
 
+/// The towns the year's hunger is told of (`growth`): standing more than two
+/// years, and under the famine line in their worst month. Read before the year's
+/// end clears the month's measure, for `famine_carting` after the books close.
+pub fn hungry_towns(st: &State, year: i64) -> Vec<usize> {
+    (0..st.T_max).filter(|&t| st.town_active[t] && st.food_min_acc[t] < FAMINE_LINE && st.town_founded[t] < year - 2).collect()
+}
+
+/// The year's hunger says what carting took of what the hungry towns bought
+/// (21 December 2026: "Bread runs short across the country" was the whole
+/// reason given, in a region whose real wage read 22.9 times 1750's). Read from
+/// the year's books once they close, by the reading a town's card gives in its
+/// row "came in" (`accounts::carted_in`): the carting paid on what came in from
+/// other towns against its worth where it left, for the hungry towns and for
+/// the towns that ate their fill. Where carting added more for the hungry, the
+/// item says so; where it added no more, the item says that, so that it never
+/// lays the hunger on carting where carting is not what differs.
+pub fn famine_carting(st: &State, year: i64, hungry: &[usize], events: &mut [Event]) {
+    let Some(came) = crate::accounts::carted_in(st, year) else { return };
+    let share = |towns: &mut dyn Iterator<Item = usize>| {
+        let (worth, cart) = towns.fold((0.0, 0.0), |(w, c), t| (w + came.get(t).map_or(0.0, |x| x.0), c + came.get(t).map_or(0.0, |x| x.1)));
+        (worth > 0.0).then(|| cart / worth)
+    };
+    let fed = share(&mut (0..st.T_max).filter(|&t| st.town_active[t] && !hungry.contains(&t)));
+    for e in events.iter_mut().filter(|e| e.kind == "famine" && e.year.floor() as i64 == year) {
+        let Some(t) = e.town else { continue };
+        // the item of three or more towns tells of them all; one of a single town, of it
+        let (who, of): (String, Vec<usize>) = if hungry.len() >= 3 { ("the hungry towns".to_string(), hungry.to_vec()) } else { (st.town_name[t].clone(), vec![t]) };
+        let (Some(here), Some(there)) = (share(&mut of.iter().copied()), fed) else { continue };
+        let line = if here > there {
+            format!(" Carting added {} to the cost of what {who} bought from other towns, against {} in the towns that ate their fill.", fmt_pct(here, 0), fmt_pct(there, 0))
+        } else {
+            format!(" Carting added {} to the cost of what {who} bought from other towns, no more than in the towns that ate their fill ({}).", fmt_pct(here, 0), fmt_pct(there, 0))
+        };
+        e.text.push_str(&line);
+    }
+}
+
 pub fn migration(st: &mut State, _C: &Content, P: &Params, year: i64) {
     let act: Vec<usize> = (0..st.T_max).filter(|&t| st.town_active[t]).collect();
     // city (docs/rules/ground.md): after 1900 people follow jobs, the wage and the works' new hands
