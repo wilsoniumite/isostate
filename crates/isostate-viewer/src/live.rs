@@ -128,6 +128,9 @@ pub struct TakenBack {
     pub unis: Vec<replay::UniRecord>,
     /// how long the thread took to put the copy back, in ms
     pub took: f32,
+    /// the name of the save the game as it stood was kept under before it went back, when it was
+    /// (past a year of play since the edit, in a game that is being saved: `keep_before`)
+    pub kept_as: Option<String>,
 }
 
 impl TakenBack {
@@ -164,6 +167,7 @@ impl TakenBack {
             standing: standing(&back.game, &back.begun, None),
             unis: universities(s),
             took,
+            kept_as: None,
         }
     }
 }
@@ -333,6 +337,9 @@ pub struct Live {
     /// aside under when the game is first saved (`saves::unread`), for the
     /// opening card to say
     pub unread: Option<String>,
+    /// the name the game was kept under before the last take back, when it was kept
+    /// (`TakenBack::kept_as`), for the toast
+    pub kept_as: Option<String>,
     /// What the towns paid and charged in the months played before the window
     /// opened that the books kept (the last year's and the year in progress so
     /// far), until `game::pump` puts them in `Months`, where the months that
@@ -1306,6 +1313,7 @@ pub fn start(o: &Opening) -> Result<(Replay, Live), String> {
         unsaved: cannot_save,
         kept,
         unread,
+        kept_as: None,
         months_kept: Some(months_kept),
         started,
         picture,
@@ -1313,6 +1321,23 @@ pub fn start(o: &Opening) -> Result<(Replay, Live), String> {
         tally,
     };
     Ok((r, live))
+}
+
+/// Before a take back over more than a year of play (`take_back::ASK_PAST`), the game as it
+/// stands is kept as a save of its own in the Load page's list of copies, under
+/// `take_back::kept_name`, so that the years gone back over are not lost; written here, on the
+/// game's thread, before the copy is put back (a few seconds in 1900, with the clock stopped).
+/// `kept`: whether this game is being saved at all (a script's is not, and keeps nothing). The
+/// name it went under, or None where nothing was to be kept; an error where it could not be.
+fn keep_before(game: &Game, copy: &Back, kept: bool) -> Result<Option<String>, String> {
+    let now = (game.last_year(), game.month);
+    if !kept || crate::take_back::months_lost(copy.at(), now) <= crate::take_back::ASK_PAST {
+        return Ok(None);
+    }
+    let mut packed = iso::state_file::Packed::default();
+    saves::keep_copy(&saves::folder(), &crate::take_back::kept_name(now), &kept_of(game, &mut packed, None))
+        .map(Some)
+        .map_err(|e| format!("Nothing was taken back: the game as it stands could not be kept first ({e})."))
 }
 
 /// A command as the order the log keeps. Asking for a month or about a square is not one.
@@ -1604,10 +1629,16 @@ fn run_thread(mut game: Game, mut cursor: LiveCursor, mut learnt: iso::inspect::
             }
             // the game, its cursor, the watch of the ideas and the squares begun become the copy's: the
             // log is cut where it was taken, and what waited then waits again
-            Cmd::TakeBack => match back.take() {
-                Some(copy) => {
+            Cmd::TakeBack => match back.take().map(|copy| (keep_before(&game, &copy, keeper.is_some()), copy)) {
+                // the game as it stands could not be kept: nothing is taken back, and the copy stays
+                Some((Err(why), copy)) => {
+                    back = Some(copy);
+                    done(&game, &begun, back.as_ref(), Err(why))
+                }
+                Some((Ok(kept_as), copy)) => {
                     let t0 = std::time::Instant::now();
                     let mut answer = TakenBack::of(&copy, 0.0);
+                    answer.kept_as = kept_as;
                     let Back { game: g, cursor: c, learnt: l, begun: b, .. } = copy;
                     // (the island after the edit is let go of here, on the thread)
                     (game, cursor, learnt, begun) = (g, c, l, b);

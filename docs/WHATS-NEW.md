@@ -36,6 +36,8 @@ What changed for a player in each marked version, the newest first. The game sho
 
 **The game ends with its own history.** Chronicle, in the News panel's head, tells the whole game on one page. It sets the first year beside today, then lists the news a history keeps, your edits among them. It opens by itself when the last year is played, and Keep a picture saves it whole. Three hundred years now fit on one page, to the historians' quiet fury.
 
+**Take back says what it costs.** Taking back an edit over a year old asks first, and says how many years replay. The game before it is saved on the Load page under its month. An edit's toast names the old answer and the new: none to 25%. Twenty-five years no longer vanish to one stray Ctrl+Z.
+
 ## 0.8.0
 
 **Saves from 0.7 stay in 0.7.** Each save now holds more of its land: floods, tides, rock and the planet's history. A game saved by 0.7.0 no longer opens here; finish it in 0.7.0. A planet made by 0.7.0 is made again once, the first time you choose it. The rock had a lot to say.
