@@ -665,6 +665,11 @@ pub struct State {
     /// each town's pupils, teachers and pensioners, and each year of the purse.
     pub purse: crate::purse::PurseState,
 
+    // ---------------- laws by voice (docs/rules/voice.md; empty while laws come by the book)
+    /// The answers the voice holds, the years each step has held its support,
+    /// the vote, and every step made.
+    pub voice: crate::voice::VoiceState,
+
     // ---------------- traffic (docs/rules/traffic.md; empty while `traffic.enabled` is off)
     /// What each link between two squares carried last year, by which way,
     /// and each year's sums. The observer's alone.

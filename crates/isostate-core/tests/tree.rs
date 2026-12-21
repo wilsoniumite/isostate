@@ -232,7 +232,10 @@ fn the_island_opens_with_builders_and_they_take_the_quarries_work() {
     assert_eq!((off.content.G, on.content.G), (16, 25));
     assert!(!off.state.series.index.contains_key("out_building"), "without the tree a run does not know of building work");
     // 1750 opens with the trades in place: builders, sawyers, lime burners, brewers, potters
-    let unmade: Vec<&str> = ["building", "lumber", "lime", "beer", "pottery", "chemicals", "glass", "paper"].into_iter().filter(|good| !(year_mean(&on, &format!("out_{good}"), 1750) > 0.0)).collect();
+    // (glass too, until 21 December 2026: a trade too small for a works of its least size
+    // opens with none, `sim::seed_firms`, and on the tests' small land the towns' glass is
+    // under a glasshouse of 30, its card's least works)
+    let unmade: Vec<&str> = ["building", "lumber", "lime", "beer", "pottery", "chemicals", "paper"].into_iter().filter(|good| !(year_mean(&on, &format!("out_{good}"), 1750) > 0.0)).collect();
     assert!(unmade.is_empty(), "not made in 1750: {unmade:?}");
     assert_eq!(year_mean(&on, "out_gas", 1759), 0.0, "nobody knows how to make gas yet");
     // households buy their shelter from builders, and the island digs less stone for it

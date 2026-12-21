@@ -121,6 +121,11 @@ paper's 0.30 because the game's rent is a tenth of income where the paper's is
 After that it says how cheap 1750's living became; to read the paper's question
 in the game's later years, the basket would have to be one of the day, which the
 game does not draw (the backlog's item on coverage).
+On the Laws tab the tooltip says so: above 100% it gives how many times over the
+year's rent could have paid that living. The figure is the last closed year's and
+moves only when a year closes; on 21 December an explorer saw it move from 100% to
+154% with the clock stopped in January 1890, which was the tab showing a figure kept
+from 1850 until something made it ask again. The tab now asks as each year comes in.
 
 ### The linked measure
 

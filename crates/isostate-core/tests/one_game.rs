@@ -111,7 +111,9 @@ fn both_starts_use_the_same_world_and_a_save_plays_the_next_month_the_same() -> 
         // The schedule applies only to hours that Matter leaves to be
         // divided. Keyed recipes already account for their machines.
         let craft: Vec<_> = c.method_name.iter().enumerate().filter(|(_, n)| n.starts_with("make_")).collect();
-        assert_eq!(craft.len(), 187);
+        // (187 and 177 until 21 December 2026: the thirteen recipes that left with the comfort
+        // pick, above, the motor ship's among those kept as written)
+        assert_eq!(craft.len(), 174);
         let kept = include_str!("../../../data/matter/market_tasks.toml");
         let mut scheduled = 0;
         for (m, name) in craft {
@@ -123,7 +125,7 @@ fn both_starts_use_the_same_world_and_a_save_plays_the_next_month_the_same() -> 
                 assert!(kept.contains(&format!("# {name} kept as written")), "missing tasks for {name}");
             }
         }
-        assert_eq!(scheduled, 177);
+        assert_eq!(scheduled, 165);
         // The last unrecorded December and the first January must agree on
         // what was put away. Every food is eaten, lost or kept.
         // Even a very rich landlord cannot eat or brew an unlimited

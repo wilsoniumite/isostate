@@ -986,6 +986,8 @@ pub fn end_year(sim: &mut Sim) {
     // state (docs/rules/state.md): the year put away, the book read, and next
     // year's laws, teachers, pensioners and rate on pay, on the ages just closed
     time(Step::EndPurse, || crate::purse::close_year(st, C, P, year));
+    // laws by voice (docs/rules/voice.md): the rent's part the voice holds, which the month reads
+    crate::voice::mirror(st, P);
     // who works (docs/rules/hands.md): each town's people in work for next
     // year, counted by age on the ages, the schools and the pension just set
     time(Step::EndWhoWorks, || crate::who_works::close_year(st, P, year));

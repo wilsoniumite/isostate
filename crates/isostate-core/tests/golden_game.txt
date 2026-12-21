@@ -11,11 +11,10 @@
 # them again on the merged tree with
 #   ISOSTATE_GOLDEN_WRITE="what moved them and why" cargo test -p isostate-core --test golden_game -- --nocapture
 # which writes the reason as the one line below (git keeps the earlier ones).
-# Taken: The turn (supply, piece 3): a made good's price is the month's line,
-# played once (line::sweep), with the works' six rules, the floor's mix and
-# the hand's ways; taken on the tree merged with main at deffeffa (the rate on
-# rent, the parish's relief and coverage)
-1750-1775 economy  0x6da25e718f9e95d2
-1750-1775 books    0x40007924b744548c
-1750-1775 news     0xe6f667895c081963
-1750-1775 run.bin  0xcb0359572b4ff4a4
+# Taken: the turn with main's 0.9.0 merged (carting in hands, laws by voice),
+# works at their trades' least sizes, and no price without a maker that can
+# get its run and plant (21 December 2026)
+1750-1775 economy  0x864902215fbfe1bb
+1750-1775 books    0xa3a6fbeab7b72ae4
+1750-1775 news     0xfebacd25607745df
+1750-1775 run.bin  0x9807d2e0d6287d1d

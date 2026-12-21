@@ -115,6 +115,7 @@ mod town_hand;
 mod towns;
 mod tree;
 mod units;
+mod voice;
 mod wants;
 mod whole_game;
 mod whole_tasks;
