@@ -1795,7 +1795,7 @@ pub fn island_figures(r: &Replay, k: usize, t: f32) -> [String; 2] {
     // year's mean of its months is a count of no one moment: 21 December 2026, an explorer read
     // 731,085 here and 736,939 on the card)
     let at = |name: &str| replay::count_at(r, name, t).or_else(|| replay::annual(r, name, k));
-    let people = at("pop").unwrap_or(0.0);
+    let people = replay::people_at(r, t).or_else(|| replay::annual(r, "pop", k)).unwrap_or(0.0);
     let works = at("firms").unwrap_or(0.0);
     // bare numbers beside their icons
     [crate::fmt_pop(people), thousands(works.round())]
@@ -2366,8 +2366,13 @@ fn island_charts(p: &mut ChildSpawnerCommands, f: &Handle<Font>, images: &mut As
                 row.spawn(text(f, label, 15.0, INK));
                 // a count that stands at a moment is said as it stood after the newest month of the
                 // year, as the region's card says it; the chart's line keeps the years' means
-                let stock = span.is_none() && matches!(name, "pop" | "firms" | "rail_km");
-                let at = if stock { replay::year_newest(r, name, k) } else { vals.get(mark).copied() };
+                let stock = span.is_none() && matches!(name, "firms" | "rail_km");
+                let at = match name {
+                    // the people as the region's card counts them, at the turn after the year
+                    "pop" if span.is_none() => replay::people_at(r, k as f32),
+                    _ if stock => replay::year_newest(r, name, k),
+                    _ => vals.get(mark).copied(),
+                };
                 row.spawn(text(f, &at.filter(|v| v.is_finite()).map(now).unwrap_or_default(), 15.0, INK));
             });
             let c = crate::chart::Chart { width: CHART_W, height: 58.0, line: &vals, second: None, accent: [acc[0], acc[1], acc[2]], mark, years: vals.len(), first_year, months: span.is_some() };

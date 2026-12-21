@@ -59,6 +59,8 @@ pub const GROUPS: &[(&str, Rows)] = &[
 /// The laws (docs/rules/laws.md): the questions a region has settled, on the
 /// Laws tab and not the Rules tab. Each is a name an edit sets, as a rule's is.
 pub const LAWS: Rows = &[
+    ("state.voice", "Laws come"),
+    ("state.vote", "The vote"),
     ("rent_by_head", "Rent dividend"),
     ("state.school_years", "Public schooling"),
     ("state.pension_age", "Pension age"),
@@ -91,7 +93,7 @@ pub fn display_value(name: &str, value: &Value) -> String {
     let Some(x) = value.as_f64() else {
         return value.as_str().map_or_else(|| value.to_string(), str::to_owned);
     };
-    if name.starts_with("state.") && x < 0.0 {
+    if (name.starts_with("state.") || name == "rent_by_head") && x < 0.0 {
         return "Automatic".into();
     }
     let rounded = |n: f64| (n * 1e6).round() / 1e6;
@@ -100,24 +102,28 @@ pub fn display_value(name: &str, value: &Value) -> String {
         | "state.university_share" | "harvest.foreseen" | "discovery_rate" | "trade_cap" | "rent_by_head" => format!("{}%", rounded(100.0 * x)),
         "state.school_years" => format!("{} years", rounded(x)),
         // the laws of two answers, by their words
-        "state.tax" | "state.relief" => FIGURES.iter().find(|f| f.0 == name).and_then(|f| f.1.iter().find(|o| o.1 == x)).map_or_else(|| rounded(x).to_string(), |o| o.0.to_string()),
+        "state.tax" | "state.relief" | "state.voice" | "state.vote" => FIGURES.iter().find(|f| f.0 == name).and_then(|f| f.1.iter().find(|o| o.1 == x)).map_or_else(|| rounded(x).to_string(), |o| o.0.to_string()),
         _ => rounded(x).to_string(),
     }
 }
 
 /// Numbers offered at figures of their own rather than as shares of the game's:
-/// the laws' answers (docs/rules/laws.md). For the state's four, "The book"
-/// (below nothing) leaves the law to the book of acts; any other figure
+/// the laws' answers (docs/rules/laws.md). For every law, "The book" (below
+/// nothing, Automatic on the tab) leaves the law to the book of acts or, under
+/// laws by voice, to the voice (docs/rules/voice.md); any other figure
 /// overrides it from the year it is set (docs/rules/state.md). The rent
 /// dividend's ends are the two old answers, the landlords and the commons.
-pub const FIGURES: [(&str, &[(&str, f64)]); 7] = [
-    ("rent_by_head", &[("None", 0.0), ("25%", 0.25), ("50%", 0.5), ("All", 1.0)]),
+/// How laws come (`state.voice`) is a setting with two answers of its own.
+pub const FIGURES: [(&str, &[(&str, f64)]); 9] = [
+    ("state.voice", &[("By the book", 0.0), ("By voice", 1.0)]),
+    ("state.vote", &[("The book", -1.0), ("Owners", 0.0), ("Town householders", 1.0), ("Householders", 2.0), ("Everybody", 3.0)]),
+    ("rent_by_head", &[("The book", -1.0), ("None", 0.0), ("25%", 0.25), ("50%", 0.5), ("All", 1.0)]),
     ("state.school_years", &[("The book", -1.0), ("None", 0.0), ("6 years", 6.0), ("9 years", 9.0), ("11 years", 11.0), ("13 years", 13.0)]),
     ("state.pension_age", &[("The book", -1.0), ("60", 60.0), ("65", 65.0), ("70", 70.0)]),
     ("state.pension_share", &[("The book", -1.0), ("None", 0.0), ("20%", 0.2), ("25%", 0.25), ("40%", 0.4)]),
     ("state.university_share", &[("The book", -1.0), ("None", 0.0), ("5%", 0.05), ("15%", 0.15), ("33%", 0.33), ("50%", 0.5)]),
-    ("state.tax", &[("Pay", 0.0), ("Rent", 1.0)]),
-    ("state.relief", &[("None", 0.0), ("Parish", 1.0)]),
+    ("state.tax", &[("The book", -1.0), ("Pay", 0.0), ("Rent", 1.0)]),
+    ("state.relief", &[("The book", -1.0), ("None", 0.0), ("Parish", 1.0)]),
 ];
 
 /// The word a name fixed when the island is made carries in place of offers.
@@ -207,6 +213,7 @@ fn skipped(P: &Params, name: &str) -> Option<Value> {
     match name {
         "years_purchase" => to_json(&P.years_purchase),
         "rent_by_head" => to_json(&P.rent_by_head),
+        "rent_voice" => to_json(&P.rent_voice),
         "end_year" => to_json(&P.end_year),
         _ => params::rule_named(name).map(|r| (r.default)()),
     }
@@ -219,7 +226,7 @@ fn skipped_inside(P: &Params, rule: &str) -> Vec<(&'static str, Value)> {
         "works" => vec![
             ("plant_parts", json!(P.works.plant_parts)), ("whole_plant", json!(P.works.whole_plant)),
         ],
-        "state" => vec![("tax", json!(P.state.tax)), ("relief", json!(P.state.relief))],
+        "state" => vec![("tax", json!(P.state.tax)), ("relief", json!(P.state.relief)), ("voice", json!(P.state.voice)), ("vote", json!(P.state.vote))],
         _ => Vec::new(),
     }
 }

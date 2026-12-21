@@ -355,6 +355,9 @@ QUICK_SKIPS = [
     'university::the_book_founds_a_university_in_the_seat_and_its_students_come',
     'university::with_the_university_off_the_purse_has_its_seat_and_nothing_more',
 
+    # voice
+    'voice::a_game_saved_with_the_voices_years_half_held_opens_as_the_same_game',
+    'voice::a_step_is_made_only_after_its_support_has_held_for_the_span',
     # who_works
     'who_works::nobody_is_counted_twice',
 
