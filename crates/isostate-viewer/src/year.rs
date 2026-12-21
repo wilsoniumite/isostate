@@ -639,6 +639,8 @@ pub struct Scenery {
     k: usize,
     /// the camera its houses were built for
     lod: scatter::Lod,
+    /// how much of it was built
+    built: Built,
     cells: Vec<u8>,
     /// (task C, the land) the year's wood and heath (`world::YearLand::field`)
     field: Vec<u8>,
@@ -751,10 +753,22 @@ impl Shown {
     }
 }
 
-/// Build a year's scenery: the meshes `table` lists (the game's is `MESHES`), and with `whole`,
-/// for a whole year, its animals (wildlife.rs) and its trees' canopy (canopy.rs).
+/// How much of a year's scenery is built.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum Built {
+    /// all of it: its meshes, and what a whole year brings besides them, its animals
+    /// (wildlife.rs), its woods' floor and its trees' canopy (canopy.rs)
+    Whole,
+    /// its meshes alone, every one: for a check of them, a count, a test
+    Meshes,
+    /// a year on screen built again for a camera that has moved: the meshes that go again for the
+    /// camera (`YearMesh::camera`), the others empty or not to be used
+    Camera,
+}
+
+/// Build a year's scenery: the meshes `table` lists (the game's is `MESHES`), and what `built` says.
 #[allow(clippy::too_many_arguments)]
-pub(crate) fn build_scenery(table: &[YearMesh], r: &Replay, g: &Ground, slots: &scatter::Slots, cen: &[(f32, f32)], k: usize, lk: &Look, lod: scatter::Lod, whole: bool) -> Scenery {
+pub(crate) fn build_scenery(table: &[YearMesh], r: &Replay, g: &Ground, slots: &scatter::Slots, cen: &[(f32, f32)], k: usize, lk: &Look, lod: scatter::Lod, built: Built) -> Scenery {
     let t0 = std::time::Instant::now();
     let mut laps = world::Laps::new("the ways");
     // the ways of the roads first drawn this year, found side by side and kept, so that all that
@@ -765,7 +779,11 @@ pub(crate) fn build_scenery(table: &[YearMesh], r: &Replay, g: &Ground, slots: &
     laps.at("the parcels");
     let cells = terrain::year_parcels(r, g, k, &land);
     laps.at("the scatter");
-    let mut ym = if whole { scatter::build_year_wild(r, g, slots, cen, k, lk, &lod, &land) } else { scatter::build_year_on(r, g, slots, cen, k, lk, &lod, &land) };
+    let mut ym = match built {
+        Built::Whole => scatter::build_year_wild(r, g, slots, cen, k, lk, &lod, &land),
+        Built::Meshes => scatter::build_year_on(r, g, slots, cen, k, lk, &lod, &land),
+        Built::Camera => scatter::build_year_again(r, g, slots, cen, k, lk, &lod, &land),
+    };
     // (each set cut into the pieces it is set out by here, off the main thread: `wildlife::pieces`)
     let animals = ym.wild.take().map(|(thicket, wild)| world::timed("year animals", || crate::wildlife::set_down(&g.conditions, crate::living::Catalogue::standard(), g, wild, thicket).in_pieces()));
     laps.at("the floors");
@@ -774,10 +792,13 @@ pub(crate) fn build_scenery(table: &[YearMesh], r: &Replay, g: &Ground, slots: &
     let stood = ym.stood.take();
     let t1 = t0.elapsed().as_secs_f32();
     laps.at("the networks");
-    let mut nets = network::year_nets(r, g, cen, k, lk);
-    let rails = trains::rail_paths(r, g, cen, k);
-    // the carters' rounds, along the roads just drawn, for the carts to take with the year
-    let rounds = trains::year_rounds(r, g, cen, k);
+    // (built again for the camera, the year's roads, its trains and its carts stay as they are)
+    let (mut nets, rails, rounds) = if built == Built::Camera {
+        (network::Nets { roads: Default::default(), rails: Default::default() }, Vec::new(), Vec::new())
+    } else {
+        // (the last: the carters' rounds, along the roads just drawn, for the carts to take with the year)
+        (network::year_nets(r, g, cen, k, lk), trains::rail_paths(r, g, cen, k), trains::year_rounds(r, g, cen, k))
+    };
     if std::env::var_os("ISOSTATE_TIMING").is_some() {
         eprintln!("year {}: scatter {:.0} ms, networks {:.0} ms (off the main thread); {} vertices of houses for a camera {:.1} off", r.y0 + k as i32, t1 * 1e3, (t0.elapsed().as_secs_f32() - t1) * 1e3, ym.houses.pos.len(), lod.dist);
     }
@@ -806,7 +827,7 @@ pub(crate) fn build_scenery(table: &[YearMesh], r: &Replay, g: &Ground, slots: &
         None => (land.field, None),
     };
     laps.said("the year's scenery");
-    Scenery { k, lod, cells, field, meshes, rails, rounds, prints, sums: Vec::new(), pieces: Vec::new(), animals, canopy: Default::default(), canopy_bytes: Vec::new(), canopy_wild: None, floors, living }
+    Scenery { k, lod, built, cells, field, meshes, rails, rounds, prints, sums: Vec::new(), pieces: Vec::new(), animals, canopy: Default::default(), canopy_bytes: Vec::new(), canopy_wild: None, floors, living }
 }
 
 /// A year's trees summed into the canopy they are far off (canopy.rs): each group's evergreens,
@@ -892,8 +913,15 @@ pub fn rebuild_year(
     // a finished build is queued for the renderer, which is handed it a mesh at a time
     // (handover.rs): the year is on screen, and `tl.built` says so, when the last has gone.
     // A build that finishes while the year before is still going out waits for it to be gone
+    // (one for the camera alone, of a year that is no longer what is on screen, as after an edit
+    // taken back, holds no trees and no roads: it is let go of, and the year begun again whole)
+    let on_screen = shown.whole;
     if let Some((run, sc)) = builds.task.as_mut().filter(|_| hand.is_empty()).and_then(|(_, run, t)| check_ready(t).map(|sc| (*run, sc))) {
         builds.task = None;
+        if sc.built == Built::Camera && on_screen != Some((sc.k, run)) {
+            AsyncComputeTaskPool::get().spawn(async move { drop(sc) }).detach();
+            return;
+        }
         let began = std::time::Instant::now();
         shown.lod = Some(sc.lod);
         // a year built again for the camera alone, from the run as it was, differs only in its
@@ -1032,11 +1060,11 @@ pub fn rebuild_year(
         let pieces = hand.in_pieces();
         // (a year on screen whole already is built again for the camera's houses alone: its
         // animals and its trees' canopy stay as they are)
-        let whole = shown.whole != Some((k, shown.run));
+        let built = if shown.whole == Some((k, shown.run)) { Built::Camera } else { Built::Whole };
         let wild = canopies.wild.clone();
         let task = AsyncComputeTaskPool::get().spawn(async move {
-            let sc = build_scenery(MESHES, &r, &g, &slots, &cen, k, &lk, lod, whole);
-            (if whole { sc.with_canopy(MESHES, &g, wild) } else { sc }).cut_up(MESHES, pieces)
+            let sc = build_scenery(MESHES, &r, &g, &slots, &cen, k, &lk, lod, built);
+            (if built == Built::Whole { sc.with_canopy(MESHES, &g, wild) } else { sc }).cut_up(MESHES, pieces)
         });
         builds.task = Some((k, shown.run, task));
     }
@@ -1106,7 +1134,7 @@ pub fn check_scenery(world: &mut World) -> Result<String, String> {
         return Err(format!("the scenery on screen is of {:?}, not of the year on the clock ({k}): settle first", tl.built));
     }
     let year = data.r.y0 + k as i32;
-    let fresh = build_scenery(MESHES, &data.r, &data.g, &data.slots, &data.cen, k, &look.0, lod, false);
+    let fresh = build_scenery(MESHES, &data.r, &data.g, &data.slots, &data.cen, k, &look.0, lod, Built::Meshes);
     let (handles, hand) = (world.resource::<Handles>(), world.resource::<handover::HandOver>());
     let (corners, wrong) = compare(MESHES, &fresh.meshes, &handles.meshes, &hand.on_screen);
     if wrong.is_empty() {
@@ -1359,8 +1387,8 @@ mod tests {
         let g = crate::world::build_ground(&r);
         let (slots, cen, lk) = (scatter::make_slots(&r, &g), network::centres(&r), Look::standard());
         let lod = scatter::Lod::of_camera((1.0, 0.5), 14.0);
-        let sc = build_scenery(table, &r, &g, &slots, &cen, 0, &lk, lod, false);
-        let without = build_scenery(MESHES, &r, &g, &slots, &cen, 0, &lk, lod, false);
+        let sc = build_scenery(table, &r, &g, &slots, &cen, 0, &lk, lod, Built::Meshes);
+        let without = build_scenery(MESHES, &r, &g, &slots, &cen, 0, &lk, lod, Built::Meshes);
         assert_eq!(sc.meshes.len(), parts.len());
         assert_eq!(sc.meshes[at], canal(&Inputs { r: &r, g: &g, slots: &slots, cen: &cen, k: 0, lk: &lk, lod: &lod, land: &crate::world::year_land(&r, &g, 0) }, 0));
         assert_eq!(sc.meshes[..at], without.meshes[..]);

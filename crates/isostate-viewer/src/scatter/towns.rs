@@ -20,7 +20,7 @@ use std::collections::HashMap;
 
 mod kept;
 pub(super) use kept::lots;
-pub use kept::Census;
+pub use kept::{Census, KeptLayout};
 
 /// Where a road enters town and what lies along it, in world units.
 const BACK_LANE: f32 = 0.13;
@@ -455,12 +455,14 @@ fn railway_through(lengths: &[(Vec2, Vec2)], church: &town::Church, at: Vec2, ya
 /// where the line passes the town (`rails.rs`), on the town's side of it,
 /// its platform to the track. The middle of the building, the way it faces,
 /// and the level of the rails there.
-fn station_at(r: &Replay, g: &Ground, cen: &[(f32, f32)], k: usize, s: &Square) -> Option<(Vec2, f32, f32)> {
+/// (`rails` is the year's railway, `rails::year`, asked for once for all the towns: to know the
+/// year's by its mark is to go over every town's church, and asked for again at every town it was
+/// a second of a late year's scenery.)
+fn station_at(r: &Replay, rails: &crate::rails::RailYear, k: usize, s: &Square) -> Option<(Vec2, f32, f32)> {
     let node = r.header.towns[s.town].node;
     if r.trans[k * r.n + node] & 4 == 0 {
         return None;
     }
-    let rails = crate::rails::year(r, g, cen, k);
     let stop = rails.stops.get(&node)?;
     let across = Vec2::new(-stop.dir.y, stop.dir.x);
     let toward = if across.dot(s.at - stop.at) >= 0.0 { across } else { -across };
@@ -475,6 +477,7 @@ fn station_at(r: &Replay, g: &Ground, cen: &[(f32, f32)], k: usize, s: &Square) 
 pub(super) fn landmarks(r: &Replay, g: &Ground, cen: &[(f32, f32)], k: usize, lk: &Look, lod: &Lod, houses: &mut Builder, plots: &mut HashMap<usize, Vec<(f32, f32, f32, f32)>>) -> Vec<Parish> {
     let height = |x: f32, z: f32| world::height_at(g, x, z);
     let mut parishes = Vec::new();
+    let rails = crate::rails::year(r, g, cen, k);
     for s in squares(r, cen, k) {
         let node = r.header.towns[s.town].node;
         // the market place, paved, with a cross or a hall in the middle
@@ -511,7 +514,7 @@ pub(super) fn landmarks(r: &Replay, g: &Ground, cen: &[(f32, f32)], k: usize, lk
         }
         parishes.push(p);
         plots.entry(node).or_default().push((s.at.x, s.at.y, 0.085, 0.085));
-        if let Some((st, yaw, level)) = station_at(r, g, cen, k, &s) {
+        if let Some((st, yaw, level)) = station_at(r, &rails, k, &s) {
             town::station(houses, &Site::level(Vec3::new(st.x, level, st.y), yaw), lod.at(st.x, st.y), lk);
             plots.entry(node).or_default().push((st.x, st.y, 0.085, 0.085));
         }
@@ -549,6 +552,10 @@ pub(super) fn landmarks(r: &Replay, g: &Ground, cen: &[(f32, f32)], k: usize, lk
 /// year from the start.
 fn berths(r: &Replay, g: &Ground, cen: &[(f32, f32)], k: usize, lk: &Look, lod: &Lod, houses: &mut Builder) {
     let year = r.y0 as i64 + k as i64;
+    // the spots about a square's meeting place within a square and a half, the nearest first
+    // (of two as near, the one further north, then west)
+    let mut about: Vec<(i32, i32, i32)> = (-30..=30).flat_map(|j| (-30..=30).map(move |i| (i * i + j * j, j, i))).filter(|a| a.0 <= 900).collect();
+    about.sort_unstable();
     for b in &r.header.ports {
         let kind = match b.kind.as_str() {
             "quay" => 1,
@@ -564,17 +571,8 @@ fn berths(r: &Replay, g: &Ground, cen: &[(f32, f32)], k: usize, lk: &Look, lod: 
         // then back from it toward the meeting place to the first dry ground: the shore, and the
         // way out to the water from it
         let (mx, mz) = cen[b.cell];
-        let mut wet: Option<(f32, f32, f32)> = None;
-        for j in -30..=30 {
-            for i in -30..=30 {
-                let (x, z) = (mx + i as f32 * 0.05, mz + j as f32 * 0.05);
-                let d = (i * i + j * j) as f32;
-                if d <= 900.0 && wet.is_none_or(|w| d < w.2) && world::height_at(g, x, z) < -0.01 {
-                    wet = Some((x, z, d));
-                }
-            }
-        }
-        let Some((wx, wz, _)) = wet else { continue };
+        let wet = about.iter().map(|&(_, j, i)| (mx + i as f32 * 0.05, mz + j as f32 * 0.05)).find(|&(x, z)| world::height_at(g, x, z) < -0.01);
+        let Some((wx, wz)) = wet else { continue };
         let Some(to) = Vec2::new(wx - mx, wz - mz).try_normalize() else { continue };
         let (mut lx, mut lz) = (wx, wz);
         for _ in 0..200 {
@@ -651,8 +649,9 @@ fn streets(r: &Replay, g: &Ground, cen: &[(f32, f32)], k: usize, sq: &[Square]) 
         }
     }
     // a road from each market place down to its station
+    let rails = crate::rails::year(r, g, cen, k);
     for s in sq {
-        if let Some((st, _, _)) = station_at(r, g, cen, k, s) {
+        if let Some((st, _, _)) = station_at(r, &rails, k, s) {
             let d = (st - s.at).normalize_or_zero();
             out.push(Street { a: s.at + d * s.radius, b: st - d * 0.03, width: 0.02, need: 0.0, id: -1 - s.town as i32, road: false });
         }
@@ -673,9 +672,9 @@ pub(super) struct Into<'a> {
 /// A), and what that came to is handed back; a run whose towns keep no ground
 /// is laid out by the density of its town cells, as before.
 #[allow(clippy::too_many_arguments)]
-pub(super) fn houses(r: &Replay, g: &Ground, slots: &Slots, cen: &[(f32, f32)], k: usize, lk: &Look, parishes: &[Parish], near_plot: &dyn Fn(f32, f32) -> bool, land: &world::YearLand, into: &mut Into) -> Option<Census> {
+pub(super) fn houses(r: &Replay, g: &Ground, slots: &Slots, cen: &[(f32, f32)], k: usize, lk: &Look, parishes: &[Parish], near_plot: &(dyn Fn(f32, f32) -> bool + Sync), land: &world::YearLand, camera: bool, into: &mut Into) -> Option<Census> {
     if r.kept() {
-        return Some(kept::houses_kept(r, g, cen, k, lk, parishes, near_plot, Some(&kept::Yards::new(r, slots, k)), land, into));
+        return Some(kept::houses_kept(r, g, slots, cen, k, lk, parishes, near_plot, land, camera, into));
     }
     houses_port(r, g, slots, cen, k, lk, parishes, near_plot, into);
     None
@@ -701,7 +700,8 @@ fn houses_port(r: &Replay, g: &Ground, slots: &Slots, cen: &[(f32, f32)], k: usi
     let houses = &mut *into.houses;
     let sq = squares(r, cen, k);
     // a house keeps its whole plot out of a churchyard
-    let stations: Vec<Vec2> = sq.iter().filter_map(|s| station_at(r, g, cen, k, s)).map(|(at, _, _)| at).collect();
+    let rails = crate::rails::year(r, g, cen, k);
+    let stations: Vec<Vec2> = sq.iter().filter_map(|s| station_at(r, &rails, k, s)).map(|(at, _, _)| at).collect();
     let in_square = |p: Vec2| sq.iter().any(|s| p.distance(s.at) < s.radius + 0.012) || stations.iter().any(|st| p.distance(*st) < 0.08) || parishes.iter().any(|c| c.crowded_by(p));
     let built = |p: Vec2, need: f32| -> bool {
         if world::height_at(g, p.x, p.y) < 0.05 {
@@ -1120,7 +1120,7 @@ mod tests {
             .map(|&k| {
                 let land = world::year_land(&r, &g, k);
                 let (mut built, mut smoke, mut trees) = (Builder::default(), Builder::default(), <[Greenery; LEAF_GROUPS]>::default());
-                let census = houses(&r, &g, &slots, &cen, k, &lk, &[], &|_, _| false, &land, &mut Into { houses: &mut built, smoke: &mut smoke, trees: &mut trees, lod: &lod });
+                let census = houses(&r, &g, &slots, &cen, k, &lk, &[], &|_, _| false, &land, false, &mut Into { houses: &mut built, smoke: &mut smoke, trees: &mut trees, lod: &lod });
                 assert!(census.is_none());
                 let mut sum = [0.0f64; 3];
                 for p in &built.pos {

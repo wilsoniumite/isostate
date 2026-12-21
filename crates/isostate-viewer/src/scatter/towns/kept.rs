@@ -304,6 +304,22 @@ pub struct Census {
     pub infill_estates: usize,
 }
 
+impl Census {
+    /// The counts a piece of the houses adds as they are drawn (`houses_kept`).
+    fn join(&mut self, piece: &Census) {
+        self.cottages += piece.cottages;
+        self.townhouses += piece.townhouses;
+        self.terraced += piece.terraced;
+        self.villas += piece.villas;
+        for (all, own) in self.storeys.iter_mut().zip(piece.storeys) {
+            *all += own;
+        }
+        self.tall_alone += piece.tall_alone;
+        self.forms += piece.forms;
+        self.rebuilt += piece.rebuilt;
+    }
+}
+
 /// A street that may be laid on kept town ground.
 struct Way {
     a: Vec2,
@@ -672,7 +688,7 @@ fn joined_in(r: &Replay, k: usize, c: usize) -> u32 {
     r.joined(k, c).map_or(k as u32, |y| ((y - r.y0).max(0) as u32).min(k as u32))
 }
 
-//// What was laid out for a year: the market places, the lanes to draw, the
+/// What was laid out for a year: the market places, the lanes to draw, the
 /// houses that stand and the story of each cell that has any.
 pub(super) struct Layout {
     /// the lengths of lane to draw, each a line of points and a width
@@ -700,6 +716,26 @@ pub(super) struct Layout {
     /// the church, 5 a street, 6 a house already standing too near, 7 its
     /// street is not laid there
     why: HashMap<((i32, u8), i32), u8>,
+}
+
+/// The layout of the year last laid out, for the same year built again for the camera, whose
+/// houses stand where they stood: the layout is some three seconds of a late year's scenery. Kept
+/// with the run's slots (`Slots::layout`) by the year and by how many years the run held, which is
+/// all that changes what a year's scenery is built from (`year::Shown`); an edit taken back
+/// begins another (back.rs), so that a build of the run that is gone cannot leave its own here.
+#[derive(Default)]
+pub struct KeptLayout(std::sync::Mutex<Option<(usize, usize, std::sync::Arc<Layout>)>>);
+
+impl KeptLayout {
+    fn of(&self, r: &Replay, k: usize) -> Option<std::sync::Arc<Layout>> {
+        self.0.lock().ok()?.as_ref().filter(|(year, filled, _)| (*year, *filled) == (k, r.filled)).map(|(.., layout)| layout.clone())
+    }
+
+    fn keep(&self, r: &Replay, k: usize, layout: std::sync::Arc<Layout>) {
+        if let Ok(mut kept) = self.0.lock() {
+            *kept = Some((k, r.filled, layout));
+        }
+    }
 }
 
 /// What a length of lane to draw is a length of: where its street came
@@ -1063,7 +1099,8 @@ pub(super) fn lay_out(r: &Replay, g: &Ground, cen: &[(f32, f32)], k: usize, pari
     let t0 = std::time::Instant::now();
     let mut by_square: std::collections::HashSet<(i32, i32)> = Default::default();
     // (the station stands beside the line where it passes the town: `station_at`)
-    let stations: Vec<Option<Vec2>> = sq.iter().map(|s| station_at(r, g, cen, k, s).map(|(at, _, _)| at)).collect();
+    let rails = crate::rails::year(r, g, cen, k);
+    let stations: Vec<Option<Vec2>> = sq.iter().map(|s| station_at(r, &rails, k, s).map(|(at, _, _)| at)).collect();
     for p in sq.iter().map(|s| s.at).chain(stations.iter().flatten().copied()).chain(parishes.iter().map(|c| c.at)) {
         for (dx, dy) in (-1..=1).flat_map(|dy| (-1..=1).map(move |dx| (dx, dy))) {
             by_square.insert((p.x.floor() as i32 + dx, p.y.floor() as i32 + dy));
@@ -1747,13 +1784,36 @@ fn what_stands(r: &Replay, k: usize, sq: &[Square], standing: &[Stood], stories:
     whats
 }
 
-/// The houses of the kept towns for year `k`, built into `into`.
+/// How many houses are drawn in one piece, beside the others (`houses_kept`).
+const HOUSES_PIECE: usize = 1024;
+
+/// A piece of the year's houses as drawn: their meshes, their count, and for `ISOSTATE_LOTS` the
+/// ground they stand on and their heights.
+#[derive(Default)]
+struct Drew {
+    houses: Builder,
+    smoke: Builder,
+    trees: [Greenery; LEAF_GROUPS],
+    census: Census,
+    heights: Vec<(Vec2, u8, bool)>,
+    rects: Vec<lots::Footprint>,
+}
+
+/// The houses of the kept towns for year `k`, built into `into`. With `camera`, for a year built
+/// again for the camera alone, on the layout it was built on before (`KeptLayout`).
 #[allow(clippy::too_many_arguments)]
-pub(super) fn houses_kept(r: &Replay, g: &Ground, cen: &[(f32, f32)], k: usize, lk: &Look, parishes: &[Parish], near_plot: &dyn Fn(f32, f32) -> bool, yards: Option<&Yards>, land: &world::YearLand, into: &mut Into) -> Census {
+pub(super) fn houses_kept(r: &Replay, g: &Ground, slots: &Slots, cen: &[(f32, f32)], k: usize, lk: &Look, parishes: &[Parish], near_plot: &(dyn Fn(f32, f32) -> bool + Sync), land: &world::YearLand, camera: bool, into: &mut Into) -> Census {
     let town = &land.town;
-    let layout = lay_out(r, g, cen, k, parishes, near_plot, yards, land);
-    steadiness(r, k, &layout);
-    let Layout { lanes, lane_of, roads, estates, laid, standing, whats, ms: laying, .. } = layout;
+    // (a year built again for the camera is laid out as it was)
+    let kept = if camera { slots.layout.of(r, k) } else { None };
+    let layout = kept.unwrap_or_else(|| {
+        let made = std::sync::Arc::new(lay_out(r, g, cen, k, parishes, near_plot, Some(&Yards::new(r, slots, k)), land));
+        steadiness(r, k, &made);
+        slots.layout.keep(r, k, made.clone());
+        made
+    });
+    let Layout { lanes, lane_of, roads, estates, laid, standing, whats, ms: laying, .. } = &*layout;
+    let laying = *laying;
     let t3 = std::time::Instant::now();
     let mut laps = world::Laps::new("the lots");
     // after 1900: which plots are built as forms of their year, and which whole blocks stand (`lots.rs`)
@@ -1792,7 +1852,7 @@ pub(super) fn houses_kept(r: &Replay, g: &Ground, cen: &[(f32, f32)], k: usize, 
     let now = r.y0 + k as i32;
     // (for ISOSTATE_LOTS: each street drawn after 1900 and its surface)
     let mut surfaced: Vec<(&[Vec2], estates::Surface)> = Vec::new();
-    for ((line, width), of) in lanes.iter().zip(&lane_of) {
+    for ((line, width), of) in lanes.iter().zip(lane_of) {
         // a street made up in the way of its age and rank (`estates::surface`), with its edges
         if let Some(s) = estates::surface(of.rank, of.year, *width, of.estate.map(|e| e.0), of.middle, false, now) {
             paint(&mut ribbon, lk, line, &s, 0.0);
@@ -1812,7 +1872,7 @@ pub(super) fn houses_kept(r: &Replay, g: &Ground, cen: &[(f32, f32)], k: usize, 
         }
     }
     // the roads through, tarred, as the town's main streets, over the ways' own ribbon
-    for (line, width, of) in &roads {
+    for (line, width, of) in roads {
         if let Some(s) = estates::surface(of.rank, of.year, *width, None, of.middle, true, now) {
             paint(&mut ribbon, lk, line, &s, crate::network::ROAD_LIFT - 0.0056 + 0.0006);
             surfaced.push((line, s));
@@ -1822,7 +1882,7 @@ pub(super) fn houses_kept(r: &Replay, g: &Ground, cen: &[(f32, f32)], k: usize, 
     // the houses, street by street
     let mut census = Census::default();
     let mut on_cell: HashMap<u32, usize> = HashMap::default();
-    for s in &standing {
+    for s in standing {
         *on_cell.entry(s.lot.cell).or_default() += 1;
     }
     for (&c, cell) in &town.cells {
@@ -1853,11 +1913,10 @@ pub(super) fn houses_kept(r: &Replay, g: &Ground, cen: &[(f32, f32)], k: usize, 
         }
     }
     laps.at("the count");
-    let height = |x: f32, z: f32| world::height_at(g, x, z);
     laps.at("the closes built over");
     // a filled square's ground that no street's plots reach is built over close by close (`lots::infill`),
     // which keeps clear of the roads through as it did when every one was drawn as a road
-    let kept_clear: Vec<(Vec<Vec2>, f32)> = lanes.iter().zip(&lane_of).filter(|(_, of)| !of.unworn).map(|(l, _)| l.clone()).collect();
+    let kept_clear: Vec<(Vec<Vec2>, f32)> = lanes.iter().zip(lane_of).filter(|(_, of)| !of.unworn).map(|(l, _)| l.clone()).collect();
     let infill = lots::infill(r, g, k, town, &standing, &blocks_near, &kept_clear, near_plot, lk, into);
     laps.at("the houses");
     census.infill = infill.len();
@@ -1886,7 +1945,20 @@ pub(super) fn houses_kept(r: &Replay, g: &Ground, cen: &[(f32, f32)], k: usize, 
         }
         others = lots::tell_square(r, k, &tall, &lanes, &blocks, &shapes);
     }
-    for (i, (s, what)) in standing.iter().zip(&whats).enumerate() {
+    // (in pieces side by side, each into meshes of its own that are joined in the houses' order:
+    // the same corners as one after another, on any number of threads, as the trees are)
+    let lod = into.lod;
+    let pieces: Vec<Drew> = {
+        use rayon::prelude::*;
+        (0..standing.len().div_ceil(HOUSES_PIECE))
+            .into_par_iter()
+            .map(|piece| {
+    let mut drew = Drew::default();
+    let Drew { houses, smoke, trees, census, heights, rects } = &mut drew;
+    let into = &mut Into { houses, smoke, trees, lod };
+    let height = |x: f32, z: f32| world::height_at(g, x, z);
+    let first = piece * HOUSES_PIECE;
+    for (i, (s, what)) in standing.iter().zip(whats).enumerate().skip(first).take(HOUSES_PIECE) {
         let pl = &s.lot.pl;
         let seed = Seed::new(pl.u, pl.v);
         let upland = r.terrain[s.lot.cell as usize] >= 2;
@@ -1958,6 +2030,22 @@ pub(super) fn houses_kept(r: &Replay, g: &Ground, cen: &[(f32, f32)], k: usize, 
             }
         }
     }
+    drew
+            })
+            .collect()
+    };
+    for piece in pieces {
+        into.houses.append(piece.houses);
+        into.smoke.append(piece.smoke);
+        for (all, own) in into.trees.iter_mut().zip(piece.trees) {
+            for (to, from) in all.parts_mut().into_iter().zip([own.evergreen, own.leaves, own.bare, own.blossom]) {
+                to.append(from);
+            }
+        }
+        census.join(&piece.census);
+        heights.extend(piece.heights);
+        rects.extend(piece.rects);
+    }
     census.drawn = standing.len();
     // ISOSTATE_OLD_PLOTS=DIR: write every plot of ground built by 1900 standing this year, with
     // its year and how it is drawn, to DIR/plots-YEAR.txt, for setting the old streets beside the
@@ -1967,7 +2055,7 @@ pub(super) fn houses_kept(r: &Replay, g: &Ground, cen: &[(f32, f32)], k: usize, 
         let all = std::env::var_os("ISOSTATE_OLD_PLOTS_ALL").is_some();
         let mut lines: Vec<String> = standing
             .iter()
-            .zip(&whats)
+            .zip(whats)
             .zip(&drawn)
             .filter(|((s, _), _)| all || r.joined(k, s.lot.cell as usize).is_some_and(|j| j <= lots::FROM))
             .map(|((s, w), d)| format!("{},{} {} {} {} {} {:.5} {:.5} {:?} {:?} joined {:?}", s.lot.cell as usize % r.w, s.lot.cell as usize / r.w, s.lot.pl.run.0, s.lot.pl.run.1, s.lot.pl.index, s.year, s.lot.pl.p.x, s.lot.pl.p.y, w, d, r.joined(k, s.lot.cell as usize)))
@@ -2840,7 +2928,7 @@ mod tests {
         let build = |k: usize| {
             let land = world::year_land(&r, &g, k);
             let (mut houses, mut smoke, mut trees) = (Builder::default(), Builder::default(), <[Greenery; LEAF_GROUPS]>::default());
-            let census = houses_kept(&r, &g, &cen, k, &lk, &[], &|_, _| false, None, &land, &mut Into { houses: &mut houses, smoke: &mut smoke, trees: &mut trees, lod: &lod });
+            let census = houses_kept(&r, &g, &make_slots(&r, &g), &cen, k, &lk, &[], &|_, _| false, &land, false, &mut Into { houses: &mut houses, smoke: &mut smoke, trees: &mut trees, lod: &lod });
             (census, houses.pos.len(), crate::mesh_sum(&houses))
         };
         let (first, _, sum) = build(0);

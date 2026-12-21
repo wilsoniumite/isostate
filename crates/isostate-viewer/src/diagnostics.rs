@@ -54,8 +54,18 @@ const LATELY: Duration = Duration::from_secs(10);
 static LOG: OnceLock<Log> = OnceLock::new();
 /// The thread that copies standard error into the log.
 static READER: OnceLock<std::thread::ThreadId> = OnceLock::new();
+/// The lines of `note`, on their way to the thread that writes them (`write_notes`).
+static NOTES: OnceLock<std::sync::mpsc::Sender<Note>> = OnceLock::new();
 /// The frames' count, a minute at a time and for the whole window (`frame`).
 static METER: Mutex<Option<Meter>> = Mutex::new(None);
+
+/// What `write_notes` is sent.
+enum Note {
+    /// a line for the log, with the time it was said on it
+    Line(String),
+    /// word asked for once every line sent before it is written
+    Written(std::sync::mpsc::Sender<()>),
+}
 
 struct Log {
     path: PathBuf,
@@ -118,6 +128,10 @@ pub fn begin(what: &str) {
             log.console.restore();
             return;
         }
+    }
+    let (to, lines) = std::sync::mpsc::channel();
+    if std::thread::Builder::new().name("log's lines".into()).spawn(move || write_notes(lines)).is_ok() {
+        let _ = NOTES.set(to);
     }
     // a fault is in the log before the program goes
     let before = std::panic::take_hook();
@@ -245,18 +259,54 @@ fn plain(line: &[u8]) -> String {
 
 /// Writes `text` into the log as a line, after the time of day.
 fn put_line(log: &Log, text: &str) {
-    if text.trim().is_empty() {
-        return;
+    if !text.trim().is_empty() {
+        put_timed(log, &timed(text));
     }
-    let line = format!("{} {}\n", clock(crate::saves::now()), private(text));
-    log.out.lock().unwrap_or_else(|e| e.into_inner()).put(&line);
+}
+
+/// `text` as a line of the log: the time of day before it, the player's folders by their variables.
+fn timed(text: &str) -> String {
+    format!("{} {}\n", clock(crate::saves::now()), private(text))
+}
+
+fn put_timed(log: &Log, line: &str) {
+    log.out.lock().unwrap_or_else(|e| e.into_inner()).put(line);
 }
 
 /// Writes `text` into the log as a line of its own, not by way of standard error: the frames'
-/// lines, which are for the log alone.
+/// lines, which are for the log alone. The line is handed to a thread that writes it: the frame's
+/// own thread says these, and must not stand while a slow disk takes them.
 pub fn note(text: &str) {
-    if let Some(log) = LOG.get().filter(|l| !l.ended.load(std::sync::atomic::Ordering::Relaxed)) {
-        put_line(log, text);
+    let Some(log) = LOG.get().filter(|l| !l.ended.load(std::sync::atomic::Ordering::Relaxed)) else { return };
+    let line = timed(text);
+    match NOTES.get() {
+        Some(to) => {
+            let _ = to.send(Note::Line(line));
+        }
+        None => put_timed(log, &line),
+    }
+}
+
+/// The thread that writes `note`'s lines, in the order they were said.
+fn write_notes(lines: std::sync::mpsc::Receiver<Note>) {
+    let Some(log) = LOG.get() else { return };
+    for n in lines {
+        match n {
+            Note::Line(line) => put_timed(log, &line),
+            Note::Written(word) => {
+                let _ = word.send(());
+            }
+        }
+    }
+}
+
+/// Waits until `note`'s lines so far are in the log, for two seconds at the most.
+fn notes_written() {
+    if let Some(to) = NOTES.get() {
+        let (word, written) = std::sync::mpsc::channel();
+        if to.send(Note::Written(word)).is_ok() {
+            let _ = written.recv_timeout(Duration::from_secs(2));
+        }
     }
 }
 
@@ -268,6 +318,7 @@ pub fn sync() {
     if log.ended.load(std::sync::atomic::Ordering::Relaxed) || READER.get() == Some(&std::thread::current().id()) {
         return;
     }
+    notes_written();
     let n = {
         let mut m = log.marks.lock().unwrap_or_else(|e| e.into_inner());
         m.0 += 1;
@@ -295,6 +346,7 @@ pub fn end(code: i32) -> i32 {
     sync();
     let whole = METER.lock().unwrap_or_else(|e| e.into_inner()).take().map(|m| format!("; its frames: {}", m.all.said(m.began.elapsed())));
     note(&format!("the end, with {code}, after {}{}", length(log.began.elapsed()), whole.unwrap_or_default()));
+    notes_written();
     log.ended.store(true, std::sync::atomic::Ordering::Relaxed);
     log.console.restore();
     code

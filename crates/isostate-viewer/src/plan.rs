@@ -161,7 +161,7 @@ pub fn maybe_bench_land(r: &Replay, g: &Ground, slots: &Slots, cen: &[(f32, f32)
             let c3 = cpu();
             // and the whole year as the game builds it, all its meshes, its canopy and its living things
             let t = std::time::Instant::now();
-            let sc = crate::year::build_scenery(crate::year::MESHES, r, g, slots, cen, k, &lk, lod, true).with_canopy(crate::year::MESHES, g, None).cut_up(crate::year::MESHES, true);
+            let sc = crate::year::build_scenery(crate::year::MESHES, r, g, slots, cen, k, &lk, lod, crate::year::Built::Whole).with_canopy(crate::year::MESHES, g, None).cut_up(crate::year::MESHES, true);
             let c4 = cpu();
             eprintln!("bench land {year}: the whole year's scenery: {:.2} processor seconds, {:.1} s on the clock", c4 - c3, t.elapsed().as_secs_f64());
             drop(sc);
@@ -204,11 +204,11 @@ fn bench_years(r: &Replay, g: &Ground, slots: &Slots, cen: &[(f32, f32)], years:
     pool.install(|| {
         for &k in years {
             let c0 = cpu();
-            let sc = year::build_scenery(year::MESHES, r, g, slots, cen, k, &lk, Lod::of_camera(home, crate::shots::PLAY_DIST), true).with_canopy(year::MESHES, g, None).cut_up(year::MESHES, true);
+            let sc = year::build_scenery(year::MESHES, r, g, slots, cen, k, &lk, Lod::of_camera(home, crate::shots::PLAY_DIST), year::Built::Whole).with_canopy(year::MESHES, g, None).cut_up(year::MESHES, true);
             let c1 = cpu();
             drop(sc);
             let c2 = cpu();
-            let sc = year::build_scenery(year::MESHES, r, g, slots, cen, k, &lk, Lod::of_camera(home, crate::shots::CLOSE_DIST), false).cut_up(year::MESHES, true);
+            let sc = year::build_scenery(year::MESHES, r, g, slots, cen, k, &lk, Lod::of_camera(home, crate::shots::CLOSE_DIST), year::Built::Camera).cut_up(year::MESHES, true);
             eprintln!("bench year {}: processor seconds on one thread: the whole year {:.2}, again for a camera close by {:.2}", r.y0 + k as i32, c1 - c0, cpu() - c2);
             drop(sc);
         }
