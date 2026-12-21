@@ -25,7 +25,7 @@ In flight, branch by branch. Each has a brief and a state page in the night fold
 | `sulphur-pyrites` | Sulphur from roasting pyrite, acid bought through the markets, the steam wagon, a climate on rubber | Its pieces are true. On the turn oil and acid are made for a few decades and fade: not traced |
 | `wants-sourced` | Household budgets from sources | Waits. On the turn it starves the default start from 1850 |
 | `view-smooth` | The scenery's yearly build is one thread: 37 seconds of processor at 1950, 20 of them in one loop over every drawn road | The loop is being mended with nothing drawn changed |
-| `clock-paced` | The clock rolls through a year's end at the last year's pace and does not stand ([wheel.md](../designs/wheel.md), piece V) | In flight |
+| `clock-paced` | The clock rolls through a year's end at the last year's pace and does not stand (wheel.md, piece V) | In flight |
 | `january-step`, `january-step-f` | What steps the wage up every January (a trace, given to two investigators at once) | In flight |
 | `month-threads-f`, `month-threads-o` | The month on many threads with no result moved (given to two builders at once) | In flight, from `year-threads`' proved first step |
 | `rail-true` | A railway's promoters pay for what its course needs (tunnels, viaducts, earth); upkeep; a viaduct's price by its height; the least radius where two links meet | In flight, from Stella's playtest |
@@ -57,7 +57,7 @@ The three chosen by the manager: the January step (a diagnosis), the month on ma
 ## Next
 
 - The order of landings: `supply-buyers`' first head, `coal-dear` steps 1 and 2, `hours`, `sulphur-pyrites`, then the view's pieces. `wants-sourced` only after the market's first head.
-- [wheel.md](../designs/wheel.md) is a design from another session with Stella (branch `claude/admiring-thompson-s11fyd`, not on main): a finer clock, four ticks a month, on which every rule keeps its period and every actor gets its own date. The manager agrees with its central call and its order. Its pieces 0 and 1 wait for the market's first head. Its page on pops is work in progress: build nothing from it.
+- wheel.md is a design from another session with Stella (branch `claude/admiring-thompson-s11fyd`, not on main): a finer clock, four ticks a month, on which every rule keeps its period and every actor gets its own date. The manager agrees with its central call and its order. Its pieces 0 and 1 wait for the market's first head. Its page on pops is work in progress: build nothing from it.
 - How new towns are made, and prospecting, are Stella's to discuss in a session of her own.
 - A version each week. The next one waits for the made goods' half.
 
