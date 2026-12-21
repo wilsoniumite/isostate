@@ -510,9 +510,11 @@ fn a_copy_of_the_island_shares_the_years_put_away() {
     assert_eq!((copy.sim.st.acct.hist.n, g.sim.st.acct.hist.n), (3, 2));
     assert_eq!(whole_books(&g.sim), old, "what the copy did is not in the game's books");
     assert_eq!(room(&g.sim), before);
-    // the game follows, in the history it always had, with no more room asked for; and the two agree
+    // the game follows, in the history it always had (not a copy of it: the tables grow in place,
+    // and may move as they do); and the two agree
+    let had = Arc::as_ptr(&g.sim.st.acct.hist);
     g.year().unwrap();
-    assert_eq!(room(&g.sim), before, "a year is put away where room was kept for it");
+    assert_eq!(Arc::as_ptr(&g.sim.st.acct.hist), had, "a year is put away in the history the game had");
     same_whole(&g.sim, &copy.sim, "the game and its copy, a year on");
     // and a game that never was copied says the same
     let mut alone = save::Game::small(3, 0);

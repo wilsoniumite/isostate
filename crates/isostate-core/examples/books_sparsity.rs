@@ -15,6 +15,21 @@ fn main() {
     let b = &st.acct;
     let n = b.hist.n;
     let T = st.T_max;
+    packed(b);
+    {
+        use isostate_core::state_file::Keep;
+        use std::io::Write;
+        let pack = |raw: &[u8]| {
+            let mut e = flate2::write::DeflateEncoder::new(Vec::new(), flate2::Compression::new(1));
+            e.write_all(raw).unwrap();
+            e.finish().unwrap().len()
+        };
+        let mut parts: Vec<(&str, usize, usize)> = b.parts().into_iter().chain(Keep::parts(&*b.hist).into_iter()).map(|(n, v)| (n, v.len(), pack(&v))).collect();
+        parts.sort_by_key(|p| std::cmp::Reverse(p.2));
+        for (n, raw, p) in parts.iter().take(12) {
+            println!("  part {n}: {:.1} MB, packed {:.1} MB", *raw as f64 * 1e-6, *p as f64 * 1e-6);
+        }
+    }
     println!("{path}: {n} years, {T} town slots, {} named, {} active now", st.town_name.len(), st.town_active.iter().filter(|&&a| a).count());
     for (name, width, per_town) in [("goods", KG, C.G), ("methods", KM, C.M), ("land", KL, C.NS)] {
         let (mut rows, mut live_rows, mut cells, mut live, mut empty_slot_live) = (0usize, 0usize, 0usize, 0usize, 0usize);
@@ -72,5 +87,38 @@ fn main() {
             (live_rows * 8 + live * 4) as f64 * 1e-6
         );
         println!("    against the first year: rows changed {changed_rows}, numbers changed {changed}; kept so about {:.1} MB", (changed_rows * 8 + changed * 4) as f64 * 1e-6);
+    }
+}
+
+/// What the two large tables' numbers pack to at deflate's first level, as
+/// they are kept, and each XORed with the same place's number a year before.
+fn packed(b: &isostate_core::accounts::Books) {
+    use std::io::Write;
+    let pack = |raw: &[u8]| {
+        let mut e = flate2::write::DeflateEncoder::new(Vec::new(), flate2::Compression::new(1));
+        e.write_all(raw).unwrap();
+        e.finish().unwrap().len()
+    };
+    for (name, s) in [("goods", &b.hist.goods), ("methods", &b.hist.methods)] {
+        let plain: Vec<u8> = s.vals.iter().flat_map(|v| v.to_le_bytes()).collect();
+        let mut xored: Vec<u8> = Vec::with_capacity(plain.len());
+        let mut before = s.base.clone();
+        let mut year = Vec::new();
+        for k in 0..s.years() {
+            s.year_into(k, &mut year);
+            let (a, z) = (s.row_off[k] as usize, s.row_off[k + 1] as usize);
+            for (&r, &bits) in s.rows[a..z].iter().zip(&s.bits[a..z]) {
+                let mut left = bits;
+                while left != 0 {
+                    let c = left.trailing_zeros() as usize;
+                    let i = r as usize * s.width + c;
+                    xored.extend_from_slice(&(year[i].to_bits() ^ before[i].to_bits()).to_le_bytes());
+                    left &= left - 1;
+                }
+            }
+            std::mem::swap(&mut before, &mut year);
+        }
+        let idx: Vec<u8> = s.rows.iter().chain(&s.bits).flat_map(|v| v.to_le_bytes()).collect();
+        println!("  {name}: numbers {:.1} MB, packed {:.1} MB; XORed with the year before, packed {:.1} MB; rows and bits {:.1} MB, packed {:.1} MB", plain.len() as f64 * 1e-6, pack(&plain) as f64 * 1e-6, pack(&xored) as f64 * 1e-6, idx.len() as f64 * 1e-6, pack(&idx) as f64 * 1e-6);
     }
 }

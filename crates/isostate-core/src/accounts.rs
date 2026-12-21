@@ -811,6 +811,48 @@ impl crate::state_file::Keep for Hist {
 
 crate::state_file::keep!(Sparse { width, len, base, row_off, val_off, rows, bits, vals });
 
+/// A flow between towns, or what a method used, kept field by field; a list
+/// of them (the books' `trade` and `uses`, a million rows by 1900) is kept a
+/// column at a time since layout 28, each column one number after another,
+/// which packs to about half of what the rows did (docs/designs/memory.md,
+/// "The save").
+macro_rules! keep_by_columns {
+    ($t:ident { $($f:ident: $ft:ty),* }) => {
+        impl crate::state_file::Keep for $t {
+            fn put(&self, w: &mut crate::state_file::Writer) {
+                $( crate::state_file::Keep::put(&self.$f, w); )*
+            }
+            fn get(r: &mut crate::state_file::Reader) -> Result<Self, String> {
+                Ok($t { $( $f: crate::state_file::Keep::get(r).map_err(|e| format!("{}.{}: {e}", stringify!($t), stringify!($f)))?, )* })
+            }
+            fn shape(s: &mut crate::state_file::Shape) {
+                if s.new_kind(stringify!($t)) {
+                    let fields = vec![ $( (stringify!($f), crate::state_file::Shape::field(s, |x: &$t| &x.$f)), )* ];
+                    s.kind(stringify!($t), &fields);
+                }
+            }
+            fn put_many(xs: &[Self], w: &mut crate::state_file::Writer) {
+                if w.layout < crate::state_file::SPARSE_BOOKS {
+                    for x in xs {
+                        x.put(w);
+                    }
+                    return;
+                }
+                $( <$ft as crate::state_file::Keep>::put_many(&xs.iter().map(|x| x.$f).collect::<Vec<$ft>>(), w); )*
+            }
+            fn get_many(r: &mut crate::state_file::Reader, n: usize) -> Result<Vec<Self>, String> {
+                if r.layout < crate::state_file::SPARSE_BOOKS {
+                    return (0..n).map(|_| Self::get(r)).collect();
+                }
+                $( let $f: Vec<$ft> = <$ft as crate::state_file::Keep>::get_many(r, n).map_err(|e| format!("{}.{}: {e}", stringify!($t), stringify!($f)))?; )*
+                Ok((0..n).map(|i| $t { $( $f: $f[i], )* }).collect())
+            }
+        }
+    };
+}
+keep_by_columns!(Flow { from: u16, to: u16, good: u16, qty: f32, value: f32, carting: f32 });
+keep_by_columns!(Use { town: u16, method: u16, good: u16, used: f32, burnt: f32, cost: f32 });
+
 /// Only goods that moved. Good order is also the order of the year's
 /// published rows. Each entry holds three sums, rounded only at year end.
 type GoodsRow<T> = Vec<(usize, [T; 3])>;
