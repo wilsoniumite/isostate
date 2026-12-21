@@ -143,6 +143,19 @@ By the clock:
 
 It held 28,284 works, 4,410 of them with no hands.
 
+### Routes: what is done again, and what moved
+
+Each year the cost graph is built afresh, and every town's costs to every square are searched on it (`land::update_transport`). A search repeated on an unchanged graph would be a cut that changes nothing, so `examples/graph_moves.rs` played planet 7 on from its saves and compared each year with the year before:
+
+- 1851 to 1854: 1,300 to 1,600 of 161,280 edges moved (about 1%), and the railway's edges moved every year. That changed 16 to 18% of the 1.9 million costs from a town to a square.
+- 1951 to 1953: 240 to 330 edges moved (0.2%), the canals' boats once, and 22 to 24% of the costs.
+
+So nothing comes round the same: the year's searches are not repeated work, and no year can keep the last.
+
+What remains is incremental work. A search from last year's costs over the edges that moved touches about a fifth of the squares, not all of them. `ways::improve_into` already does that where edges only grow cheaper, but a road that wears or a charge that rises makes an edge dearer, and that needs the squares behind it searched again. There is a second difficulty. A cost found by another path of the same length can differ in its last digit (a sum taken in another order), so an incremental search must be shown to give the same bits as a fresh one before it can be called a cut. It is a design for after the rework, not a cut for today.
+
+The searches of the harbour trusts and of the promoters are repeats of a kind: each searches each town's costs on its own graph (the year's with the railway flattened, the promoters' with their own line and rivals laid), so they cannot share the year's paths. They now run on the core's threads.
+
 ### The closed records
 
 By 2050, 85% of the works' records are of closed works: 98,600 records, 15,000 of them alive.
