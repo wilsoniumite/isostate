@@ -17,6 +17,32 @@ use isostate_core::save::{self, Game, Switches};
 use isostate_core::state_file::Packed;
 use isostate_globe::m;
 
+/// The processor seconds this program has used, all its threads together
+/// (the machine is shared: a year is compared by these, not by the clock).
+#[cfg(windows)]
+fn cpu_seconds() -> f64 {
+    #[repr(C)]
+    #[derive(Default)]
+    struct FileTime(u32, u32);
+    unsafe extern "system" {
+        fn GetCurrentProcess() -> isize;
+        fn GetProcessTimes(h: isize, a: *mut FileTime, b: *mut FileTime, k: *mut FileTime, u: *mut FileTime) -> i32;
+    }
+    let (mut a, mut b, mut k, mut u) = (FileTime::default(), FileTime::default(), FileTime::default(), FileTime::default());
+    // SAFETY: the four are ours and live through the call
+    let ok = unsafe { GetProcessTimes(GetCurrentProcess(), &mut a, &mut b, &mut k, &mut u) };
+    if ok == 0 {
+        return f64::NAN;
+    }
+    let s = |f: &FileTime| ((f.1 as u64) << 32 | f.0 as u64) as f64 * 1e-7;
+    s(&k) + s(&u)
+}
+
+#[cfg(not(windows))]
+fn cpu_seconds() -> f64 {
+    f64::NAN
+}
+
 fn people(g: &Game) -> f64 {
     g.sim.st.pop.iter().sum::<f64>()
 }
@@ -192,8 +218,10 @@ fn main() {
             let mut was: Vec<f64> = Vec::new();
             let mut kinds: Vec<[u8; 3]> = Vec::new();
             let (mut home_was, mut wage_was): (Vec<f64>, Vec<f64>) = (Vec::new(), Vec::new());
+            let mut slowest_cpu = 0.0f64;
             for _ in 0..years {
                 let t = Instant::now();
+                let cpu0 = cpu_seconds();
                 let mut moves: Vec<f64> = Vec::new();
                 let mut by_kind: Vec<Vec<f64>> = vec![Vec::new(); 7];
                 // (the moves where the kind of the last way needed stayed, and where it changed)
@@ -271,10 +299,13 @@ fn main() {
                 }
                 g.turn();
                 let s = t.elapsed().as_secs_f64();
+                let cpu = cpu_seconds() - cpu0;
                 slowest = slowest.max(s);
+                slowest_cpu = slowest_cpu.max(cpu);
                 moves.sort_by(|a, b| a.total_cmp(b));
                 let at = |q: f64| if moves.is_empty() { f64::NAN } else { moves[((moves.len() - 1) as f64 * q) as usize] };
                 let changed = moves.iter().filter(|&&d| d > 1e-9).count() as f64 / moves.len().max(1) as f64;
+                let over = |x: f64| moves.iter().filter(|&&d| d > m::ln(x)).count() as f64 / moves.len().max(1) as f64;
                 println!(
                     "{} {s:.2} s, {:.0} people, {} works, passes {passes}, hungry months {hungry}, price moves a month: median {:.4} 90th {:.4} 99th {:.4} changed {:.3}, flips {:.4} of {seen}, check {}",
                     g.last_year(),
@@ -287,6 +318,26 @@ fn main() {
                     flips as f64 / seen.max(1) as f64,
                     save::check(&g.sim)
                 );
+                {
+                    let st = &g.sim.st;
+                    let alive: Vec<usize> = (0..st.F_count).filter(|&f| st.f_alive[f]).collect();
+                    let hands: f64 = alive.iter().map(|&f| st.f_labor[f]).sum();
+                    let mut each: Vec<f64> = alive.iter().map(|&f| st.f_labor[f]).collect();
+                    each.sort_by(|a, b| a.total_cmp(b));
+                    let q = |x: f64| if each.is_empty() { f64::NAN } else { each[((each.len() - 1) as f64 * x) as usize] };
+                    println!(
+                        "    {} cpu {cpu:.2} s; moved over 5% {:.4}, over 20% {:.4}, over 100% {:.4}; works {} with {hands:.0} hands, {:.2} a works (median {:.2}, 90th {:.2}), under one hand {}",
+                        g.last_year(),
+                        over(1.05),
+                        over(1.2),
+                        over(2.0),
+                        alive.len(),
+                        hands / alive.len().max(1) as f64,
+                        q(0.5),
+                        q(0.9),
+                        each.iter().filter(|&&x| x < 1.0).count()
+                    );
+                }
                 if arg("--kinds").is_some() {
                     let med = |v: &mut Vec<f64>, q: f64| {
                         v.sort_by(|a, b| a.total_cmp(b));
@@ -321,7 +372,7 @@ fn main() {
                     println!("    a month at home's price: median {:.4} 90th {:.4}; the wage: median {:.4} 90th {:.4}", med(&mut home_moves, 0.5), med(&mut home_moves, 0.9), med(&mut wage_moves, 0.5), med(&mut wage_moves, 0.9));
                 }
             }
-            println!("slowest year {slowest:.2} s");
+            println!("slowest year {slowest:.2} s, {slowest_cpu:.2} s of processor");
         }
         _ => eprintln!("speed save --seed N --start half|settled|landfall --at YEAR[,YEAR...] --dir DIR | speed play SAVE [--years N]"),
     }
