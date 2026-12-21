@@ -91,9 +91,13 @@ fn half_settled_is_the_settled_island_on_one_half_of_its_land() {
         let u = (0..ss.T_max).find(|&u| ss.town_active[u] && ss.town_node[u] == st.town_node[t]).expect("a settled town");
         assert!((st.pop[t] / all - ss.pop[u] / kept_settled).abs() < 1e-9, "{} of {all} against {} of {kept_settled}", st.pop[t], ss.pop[u]);
     }
-    // and before then, with no density, the kept towns' share of `pop0`: a start of a game saved then
-    let mut O = P.clone();
-    O.start.density = 0.0;
+    // and before then, with no density, the kept towns' share of `pop0`: a start of a game saved then,
+    // whose parameters name no density and read back with none
+    let mut said: serde_json::Value = serde_json::to_value(&P).unwrap();
+    said["start"].as_object_mut().unwrap().remove("density");
+    let O: isostate_core::params::Params = serde_json::from_value(said).unwrap();
+    assert_eq!(O.start.density, 0.0);
+    assert!(isostate_core::island::Island::read(&O).density.is_none());
     let (so, _) = sim::init_state(&O, &C);
     for t in (0..so.T_max).filter(|&t| so.town_active[t]) {
         let u = (0..ss.T_max).find(|&u| ss.town_active[u] && ss.town_node[u] == so.town_node[t]).expect("a settled town");
