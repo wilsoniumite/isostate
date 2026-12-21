@@ -542,7 +542,11 @@ mod tests {
             let at = |x: f64, buf: &mut Vec<f64>| slope.gives(t, grain, hold * x, pe, slope.pace, buf);
             let come = |x: f64, buf: &mut Vec<f64>| slope.gives(t, grain, hold * x, pe, 1.0, buf);
             let (less, same, more, most) = (at(0.9, &mut buf), at(1.0, &mut buf), at(1.1, &mut buf), at(1e6, &mut buf));
-            assert!(come(1.1, &mut buf) >= more * (1.0 - 1e-9) && come(0.9, &mut buf) <= less * (1.0 + 1e-9), "town {t}: the hands come and go further than a month takes them");
+            // (with its hands come a dearer price still brings no less. Against the month's own
+            // pace nothing is promised: with every use's hands come the town's other growing
+            // land has taken its hands too, and can leave the good fewer than the month does)
+            let (c9, c10, c11) = (come(0.9, &mut buf), come(1.0, &mut buf), come(1.1, &mut buf));
+            assert!(c9 <= c10 * (1.0 + 1e-9) && c10 <= c11 * (1.0 + 1e-9), "town {t}: with its hands come a dearer price brings less ({c9} {c10} {c11})");
             let wall = come(1e6, &mut buf);
             if !(same > 0.0) {
                 continue;
