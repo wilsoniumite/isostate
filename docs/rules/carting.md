@@ -27,6 +27,20 @@ Reckonings over the whole island (the promoters of roads, canals, railways, brid
 
 The same coin starved the full countries from the other side. On the half start at England's density the freight rode on the cost of living from 1900; on planet 1 the cost of living rose from 1.18 in 1925 to 7.51 in 1965 while the wage scale fell from 5.6 to 3.1, so a cartload cost 0.63 of the carters' pay in 1925 and 6.4 times it in 1965. Grain is heavy for its price, the farm's bid takes its carriage off what a load fetches (`land.rs`, the sectors' bids), and by 1965 the farm had no bid on 63 to 96 per cent of the squares round the five largest towns: pasture took them, farm squares fell from 726 to 180 and the people from 4.7 million to 3.6 by 1975. Replayed from 1925 with carriage in hands, 655 farm squares were left in 1965 and 5.06 million people, with almost no hunger; from 1750, planet 1 had 6.5 million people in 2050 against 80 thousand, planet 3 10.2 million against 2.75 (the grain-short trace, 21 December 2026). Those runs paid 0.0033 hands a unit, the number landed.
 
+**Against history's rulers.** Planets 2 and 7, the half start at England's density (45.4 a km², the game's own), to 1900, `examples/living.rs`; before is main of 21 December with the coin, after is this rule at 0.0033. The bands are data/history_ranges.toml's, mostly from memory.
+
+| | band | planet 2 before | after | planet 7 before | after |
+|---|---|---|---|---|---|
+| a month's wage in grain, 1750 | 8 to 10 | 10.5 | 14.3 | 11.6 | 15.1 |
+| a month's wage in grain, 1900 | 40 to 55 | 71.1 | 56.7 | 61.3 | 55.4 |
+| hands on the land, 1750 | 40 to 50% | 47.5 | 44.2 | 49.0 | 44.2 |
+| hands on the land, 1900 | 8 to 15% | 32.4 | 34.1 | 33.7 | 29.9 |
+| the living a head, 1900 | | 12.5 | 12.0 | 18.3 | 19.1 |
+| children a woman, 1900 | 3.3 to 3.7 | 3.81 | 3.74 | 3.12 | 2.97 |
+| people, 1900 over 1750 | 5 to 5.6 | 3.99 | 3.89 | 4.21 | 4.29 |
+
+The wage in grain of 1900 comes into its band on both planets, and that of 1750 moves further out of its own, by about two fifths; why it rises in the first year is not traced. The rest moves little.
+
 ## Its numbers
 
 | name | value | what it does | where it comes from |
