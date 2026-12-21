@@ -13,6 +13,7 @@ The help card in the game (H, Backlog) reads three parts of this page, so their 
 | The rate, R1 | Economy | `rate-season` | parked: built, but the rate sits at the floor (1.75%) in every town, and taken from the plans' own returns (100% to 9,000%) it drowned the merchants. Comes back with R2 once plans read the reckoning (`rate-season-state.md`) |
 | Who knows how | World | `who-knows-how` | parked: who earns has landed. Since the schedule (19 December, [schedule.md](designs/schedule.md)) no idea is found before history's year and counts are refused, so its chance from work on an idea's goods would come after that year, in place of the one chance; comes back by order of work 3 ([goods.md](designs/goods.md), "Who knows how, parked") |
 | The book on the screen, politics pieces 1 and 2 ([politics.md](designs/politics.md)) | Player | `the-book` | built, waiting to land: the Laws tab, the rent dividend's part (`rent_by_head`, read in `econ::pay_rent`), and who pays and who gets under each answer (`laws.rs`, [laws.md](rules/laws.md)). Pieces 3 to 6 are the next builder's |
+| The land drawn true | Player | `scene` | built, waiting to land: the whole region from far off, the towns' labels set as a map sets them, a loaded game's land painted from its living things, and the cut's lake, floor, names and deposits |
 | Prices that ration | Economy | `prices-ration` | parked: waits for the land's season and the reckoning ([market.md](designs/market.md), "What it needs first") |
 
 ## The order of work

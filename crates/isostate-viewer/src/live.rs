@@ -755,9 +755,14 @@ impl Board {
         let mut r = replay::parse("the saved game's record", &bytes)?;
         drop(bytes);
         // what the ground holds node by node, which a record does not keep, from the game's own
-        // land, for the cut (cut.rs)
+        // land, for the cut (cut.rs); and what each cell's living things grow from, which paints
+        // its crops, its grass and its woods as their months have them (conditions.rs `of_land`).
+        // Until 21 December 2026 a game opened from a save had none of the second, and its ground
+        // was painted by its classes alone, as a recorded run's is: the same July as played had
+        // yellow fields and thin woods, and green fields and thick dark woods once it was loaded
         if let (Some(land), Some(lf)) = (r.land.as_mut().and_then(std::sync::Arc::get_mut), sim.st.world.landform.as_deref()) {
             land.deposits = std::sync::Arc::new(lf.deposits.clone());
+            land.living = crate::newland::Living::of(lf, land.w, land.h);
         }
         // and the region's own year, which a record keeps no months for
         lay_year(&mut r, sim);
