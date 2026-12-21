@@ -2,6 +2,30 @@
 
 What changed for a player in each marked version, the newest first. The game shows the newest version's part at the head of its What's new card (H, then What's new), and the version's page on GitHub begins with it (docs/RELEASING.md). Each point is a bold lead and a few short sentences, in the interface's own words (docs/designs/words.md). A point may end on a funny line when the change has one, and should: any funny changelog line makes it into the release notes (docs/RELEASING.md, step 8). The account of the work day by day is [DEVLOG.md](DEVLOG.md), which the same card lists below. A version's part is closed once its tag is published: a point for what lands later goes in the part of the version in the making, at the head, opened with the next number if it is not there yet.
 
+## 0.9.1-dev
+
+**Wells are bored deeper as the years go.** Surveyors prove the ground as deep as their town's tools reach. The deep bore of 1841 reaches 548 m, the drilling rig of 1859 2,251 m. Oil fields found so are refined into oil, and lamp oil lights houses beside tallow. The candle-makers have been informed.
+
+**A town's people, counted honestly.** The Towns tab shows each town's people in town beside its market area. The News says when a district changes its market town, and that nobody moves. A new town's first people were its district's all along. They never packed a single trunk.
+
+**Prices come from what making costs.** A made good costs what the last maker it needs spends. Factories run as far as buyers need them, and new ones are built to fit. The poorest buy the few foods at the lowest prices, not one alone. The merchants' guesswork retires on a modest pension.
+
+**Women, children and the old work at home.** Spinning, sewing and salting fill the hours the market does not buy. Their goods cost those hours at what home work earns. A town short of salt salts no meat, however cheap salt is said to be.
+
+**Firms are founded at a real size.** A smithy is now built for two workers, a furnace or a mill for sixteen or more. A firm its town has not needed for three years closes. Two firms in three still wait a year or more for their machines. The forge used to be a tenth of a blacksmith.
+
+**Nobody plans on what cannot be made.** A good whose makers cannot get their materials has no price. Nobody asks for it, and nobody founds a firm that needs it. A thousand slide-rule makers no longer wait for brass on a planet without zinc.
+
+**A furnace burns what its town gets.** Oil came into the game cheap on paper, with hardly a barrel delivered. Furnaces and kilns planned on it anyway and went cold. A burner now counts each fuel by the share that reached its town.
+
+**Households no longer buy post offices.** Households were sold what only a service would own: the sorting office, the stage coach, the tram. One planet had 1,757 sorting offices by 1899. Ten such things and four goods only they needed wait until the post is a firm. A sorting office never did fit in a parlour.
+
+**The wage buys no more, for now.** Most made goods are still priced by the work done at home. Machines, gas and oil are short, and their prices cannot say so. So fewer people leave the land than history's did, and some towns go cold or hungry. Three fixes are planned; the first is a price that says when a good is short.
+
+**Less memory from the first frame.** A new game takes 3.8 GB at its first frame, not 4.9. The books keep only what changed, a sixth of what they held. The ledgers have stopped hoarding noughts, which were never the heavy part.
+
+**Saves from 0.9.0 stay in 0.9.0.** A save now holds how deep each square has been bored. It also holds what each month's prices leave for the next. Its books hold only what changed, yet it is barely smaller: the noughts had packed already. A game saved by 0.9.0 no longer opens here; finish it in 0.9.0.
+
 ## 0.9.0
 
 **The old country is as full as England.** A half-settled game opens with close to a million people, England's crowding of 1751. A wage now buys about the grain it bought there. The new game's card lets you pick a thinner country; a fuller one plays slower after 1900. The new land is as empty as ever, which suits the younger sons.
@@ -41,8 +65,6 @@ What changed for a player in each marked version, the newest first. The game sho
 **Every computer plays the same game.** A game plays out alike on one core or on many. Each version is now checked for that, year by year, to the last digit. The surveyors working side by side must now keep their elbows in.
 
 **Saves from 0.8 stay in 0.8.** A save now holds the treasury's rate on rent, the parish's relief and the laws by voice. A game saved by 0.8.0 no longer opens here; finish it in 0.8.0.
-
-**Less memory; saves barely smaller.** A new game takes 3.8 GB at its first frame, not 4.9. The books keep only what changed, a sixth of what they held. Saves shrink by a twentieth: the noughts had packed to nothing already. The ledgers have stopped hoarding noughts, which were never the heavy part.
 
 ## 0.8.0
 

@@ -392,11 +392,12 @@ pub fn seed_firms(st: &mut State, C: &Content, P: &Params, rng: &mut Rngs, pbar:
             for &m in &meths {
                 // Split the opening trade between fewer sites where needed.
                 // Never give the town extra plant to meet a method's floor.
-                let min = works::minimum(C, P, m);
+                // (a trade too small for a works' least size opens with none: `works::least_K`)
+                let min = works::minimum(C, P, m).max(works::least_K(C, m));
                 if target < min {
                     continue;
                 }
-                let mut n = (target / (2.0 * C.m_K0[m])).ceil().clamp(1.0, 6.0) as usize;
+                let mut n = (target / (2.0 * C.m_K0[m].max(min))).ceil().clamp(1.0, 6.0) as usize;
                 while n > 1 && target / (n as f64) < min {
                     n -= 1;
                 }
@@ -594,7 +595,9 @@ pub fn yearly(st: &mut State, C: &Content, P: &Params, rng: &mut Rngs, year: i64
     land::update_transport(st, C, P);
     // people: households go with their cells every year, not only at a founding
     if !warm {
-        time(Step::YearlyFounding, || crate::peopling::move_with_cells(st, C, P));
+        let changed = time(Step::YearlyFounding, || crate::peopling::move_with_cells(st, C, P));
+        // the news when a district changes its market town (docs/rules/towns-founded.md)
+        crate::peopling::district_news(st, P, year, &changed, events);
     }
     time(Step::YearlyAfterTransport, || after_transport(st, C, P));
     // city (docs/rules/ground.md): after 1900, works are more productive in larger towns
@@ -618,7 +621,7 @@ pub fn yearly(st: &mut State, C: &Content, P: &Params, rng: &mut Rngs, year: i64
     // at the year's end, as ever.
     let by_month = !warm;
     let closed = if by_month {
-        crate::works::year_room(st, C, P);
+        crate::works::year_ground(st, C, P);
         st.bm.closed.clone()
     } else {
         st.new_firms_year.clear();

@@ -22,6 +22,8 @@ A market is founded where carting to the old one costs a district too much, and 
 
 `st.pp_moved` keeps each town's share that came or went, which the chronicle reads as a town redrawn.
 
+**The news** says whose the people are. A founding's item says that nobody moves and the district's people are counted in the new town's market area. When a district goes from one standing town to another (`peopling::district_news`, from what `move_with_cells` returns), an item of its own, "Elmdelf takes a district from Melness" under Town and country, says how many squares and people, that nobody moves, and what part of the giver's market area went. It is told where the people are at least the chronicle's `REDRAWN_SHARE` (a tenth) of the giver's and a thousandth of the region's, the floor the sailings' news has; one item for each pair of towns.
+
 ## Its numbers
 
 All picked by hand. `found_saving` decides how many towns there are.
@@ -37,6 +39,7 @@ All picked by hand. `found_saving` decides how many towns there are.
 | river, coast, terrain | +0.3, +0.3, −0.2 | a site's ground |
 | kept | 0.95 | most of a town's people that go in a year |
 | `T_max` | 48 | towns ever |
+| district's news | a tenth of the giver's, a thousandth of the region's | the least district change told (the chronicle's `REDRAWN_SHARE` and the sailings' floor) |
 
 ## What must stay true
 

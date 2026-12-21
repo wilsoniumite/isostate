@@ -289,7 +289,7 @@ The region is a piece of a small planet, 336 km by 240 km, made from a number.
 
 """
     start_page = f"""  It opens on a menu. Start game begins on planet 7, Continue goes on with the last game, and
-  Generate planet opens the map of a new one. {program} --help lists what a command line can
+  On the globe opens a planet to choose a region on. {program} --help lists what a command line can
   ask for.
 
 """
@@ -378,7 +378,7 @@ TO PLAY
   it closes the game. Press H in the game for every key.
 {FIRST_GAME}
   It opens on a menu. Start game begins on planet 7, Continue goes on with the last game, and
-  Generate planet opens the map of a new one. {program} --help lists what a command line can
+  On the globe opens a planet to choose a region on. {program} --help lists what a command line can
   ask for.
 
 WHAT IT NEEDS

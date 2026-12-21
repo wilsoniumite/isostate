@@ -35,13 +35,38 @@ pub struct Need {
     pub width: f64,
 }
 
+/// The logit's width over the goods that serve a need at its floor
+/// (docs/rules/wants.md, "Floors first, the cheapest ways"): two goods a tenth
+/// apart in what a unit of the need costs are bought about three to one, and
+/// one half as dear again hardly at all. Picked by hand: narrow, since the
+/// poorest ate the cheapest grain of their country and little else, and wide
+/// enough that two foods a farthing apart share the floor. Until 21 December
+/// 2026 the whole floor went to the one cheapest by a hair: at the price where
+/// two foods cost the same a ration a whole town's floor went from one to the
+/// other, no maker could be asked for the right load of either, and a town
+/// went hungry beside full shelves.
+pub const FLOOR_WIDTH: f64 = 0.1;
+/// A good with less than this weight beside the cheapest is left out of the floor.
+const FLOOR_LEAST: f64 = 1e-3;
+
+/// Good by good, each one's weight in a need's floor where a unit of the need
+/// costs `v` of it and `smin` of the cheapest (nothing past `FLOOR_LEAST`).
+fn floor_weight(v: f64, smin: f64) -> f64 {
+    let z = m::exp(-(v / smin - 1.0) / FLOOR_WIDTH);
+    if z >= FLOOR_LEAST { z } else { 0.0 }
+}
+
 /// What a town's shops offer for each need at the prices a household faces.
 #[derive(Clone, Debug, Default)]
 pub struct Shop {
-    /// The cost of a unit at the cheapest good that serves it (infinite: none).
+    /// The cost of a unit of the floor, in the floor's mix (infinite: no good
+    /// serves the need).
     pub least: Vec<f64>,
-    /// That good, and how many of it make a unit of the need.
+    /// The cheapest good, and how many of it make a unit of the need.
     pub cheap: Vec<(usize, f64)>,
+    /// The floor's mix: each good's quantity in a unit of the need at its
+    /// floor, the cheapest and those that cost nearly the same (`FLOOR_WIDTH`).
+    pub floor: Vec<Vec<(usize, f64)>>,
     /// The cost of a unit in the mix.
     pub unit: Vec<f64>,
     /// The mix: each good's quantity in a unit of the need.
@@ -57,6 +82,7 @@ impl Shop {
         let mut shop = Shop {
             least: vec![f64::INFINITY; S],
             cheap: vec![(usize::MAX, 0.0); S],
+            floor: vec![Vec::new(); S],
             unit: vec![f64::INFINITY; S],
             mix: vec![Vec::new(); S],
         };
@@ -77,8 +103,27 @@ impl Shop {
                 // a good for nothing: the mix is that good alone
                 shop.unit[s] = smin;
                 shop.mix[s].push(shop.cheap[s]);
+                shop.floor[s].push(shop.cheap[s]);
                 continue;
             }
+            let (mut zsum, mut u) = (0.0, 0.0);
+            for &(g, prop) in &servers[s] {
+                let v = price[g] / prop;
+                if prop > 0.0 && v.is_finite() {
+                    zsum += floor_weight(v, smin);
+                }
+            }
+            for &(g, prop) in &servers[s] {
+                let v = price[g] / prop;
+                if prop > 0.0 && v.is_finite() {
+                    let sh = floor_weight(v, smin) / zsum;
+                    if sh > 0.0 {
+                        u += sh * v;
+                        shop.floor[s].push((g, sh / prop));
+                    }
+                }
+            }
+            shop.least[s] = u;
             let theta = needs[s].width;
             let mut zsum = 0.0;
             let mut row: Vec<(usize, f64, f64)> = Vec::new();
@@ -124,11 +169,31 @@ impl Shop {
 /// the same to the bit everywhere. What rounding leaves goes to the needs with
 /// no end that took money, by their weights.
 pub fn choose(x: f64, needs: &[Need], weights: &[f64], shop: &Shop, held: &[f64], low: &mut [f64], more: &mut [f64]) {
+    choose_lam(x, needs, weights, shop, held, low, more);
+}
+
+/// What `choose` found besides the units: the worth of a shilling past the
+/// floors (`lam`; none where the money did not reach past them), and the share
+/// of the floors bought (`below`: 1 where the money reached them).
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Chose {
+    pub lam: f64,
+    pub below: f64,
+}
+
+impl Chose {
+    /// A household with no money: it buys nothing.
+    pub const NONE: Chose = Chose { lam: f64::NAN, below: 0.0 };
+}
+
+/// `choose`, saying also what it found (`Chose`): the line reads one good's
+/// demand from it with the worth of a shilling held (`one_good`).
+pub fn choose_lam(x: f64, needs: &[Need], weights: &[f64], shop: &Shop, held: &[f64], low: &mut [f64], more: &mut [f64]) -> Chose {
     let S = needs.len();
     low.iter_mut().for_each(|v| *v = 0.0);
     more.iter_mut().for_each(|v| *v = 0.0);
     if !(x > 0.0) {
-        return;
+        return Chose::NONE;
     }
     let mut floors = 0.0;
     for s in 0..S {
@@ -140,7 +205,7 @@ pub fn choose(x: f64, needs: &[Need], weights: &[f64], shop: &Shop, held: &[f64]
     if x <= floors {
         let f = x / floors;
         low.iter_mut().for_each(|v| *v *= f);
-        return;
+        return Chose { lam: f64::NAN, below: f };
     }
     let left = x - floors;
     let (mut b, mut c, mut o) = (vec![0.0; S], vec![0.0; S], vec![0.0; S]);
@@ -162,7 +227,7 @@ pub fn choose(x: f64, needs: &[Need], weights: &[f64], shop: &Shop, held: &[f64]
         b_all += b[s];
     }
     if !(b_all > 0.0) {
-        return;
+        return Chose { lam: f64::NAN, below: 1.0 };
     }
     let e = |lam: f64, s: usize| if b[s] > 0.0 { (b[s] / (lam + c[s]) - o[s]).max(0.0) } else { 0.0 };
     let total = |lam: f64| (0..S).map(|s| e(lam, s)).sum::<f64>();
@@ -198,6 +263,103 @@ pub fn choose(x: f64, needs: &[Need], weights: &[f64], shop: &Shop, held: &[f64]
             more[s] = ev[s] / shop.unit[s];
         }
     }
+    Chose { lam, below: 1.0 }
+}
+
+/// What a household that chose as `ch` says (money `x` a head, as `choose`
+/// had it) buys a head of good `g` were it to stand at `pg`, every other good
+/// at `price`, with the worth of a shilling held where it was: one good's
+/// demand, read along its own price. Only the needs `g` serves are read again
+/// (`of_g`, from `serving`). At `pg` equal to `price[g]` it is what `choose`
+/// bought, but for the rounding `choose` hands to the open needs.
+#[allow(clippy::too_many_arguments)]
+pub fn one_good(ch: Chose, x: f64, needs: &[Need], weights: &[f64], held: &[f64], servers: &[Vec<(usize, f64)>], of_g: &[usize], price: &[f64], g: usize, pg: f64) -> f64 {
+    if !(x > 0.0) || !(ch.below > 0.0) {
+        return 0.0;
+    }
+    let at = |k: usize| if k == g { pg } else { price[k] };
+    let mut q = 0.0;
+    for &s in of_g {
+        // the need's row of the shop at these prices
+        let mut smin = f64::INFINITY;
+        let mut cheap = (usize::MAX, 0.0);
+        for &(k, prop) in &servers[s] {
+            let v = at(k) / prop;
+            if prop > 0.0 && v.is_finite() && v < smin {
+                smin = v;
+                cheap = (k, 1.0 / prop);
+            }
+        }
+        if !smin.is_finite() {
+            continue;
+        }
+        let low = (needs[s].floor - held[s]).max(0.0);
+        if smin > 0.0 {
+            let (mut zsum, mut zg, mut prop_g) = (0.0, 0.0, 0.0);
+            for &(k, prop) in &servers[s] {
+                let v = at(k) / prop;
+                if prop > 0.0 && v.is_finite() {
+                    let z = floor_weight(v, smin);
+                    zsum += z;
+                    if k == g {
+                        zg = z;
+                        prop_g = prop;
+                    }
+                }
+            }
+            if prop_g > 0.0 && zsum > 0.0 {
+                q += low * ch.below * zg / zsum / prop_g;
+            }
+        } else if cheap.0 == g {
+            q += low * ch.below * cheap.1;
+        }
+        if ch.below < 1.0 || !ch.lam.is_finite() || !(weights[s] > 0.0) {
+            continue;
+        }
+        // the mix above the floor, and the need's cost a unit in it
+        let (unit, share_g) = if !(smin > 0.0) {
+            (smin, if cheap.0 == g { cheap.1 } else { 0.0 })
+        } else {
+            let theta = needs[s].width;
+            let (mut zsum, mut u, mut zg, mut prop_g) = (0.0, 0.0, 0.0, 0.0);
+            for &(k, prop) in &servers[s] {
+                let v = at(k) / prop;
+                if prop > 0.0 && v.is_finite() {
+                    let z = m::exp(-(v / smin - 1.0) / theta);
+                    zsum += z;
+                    u += z * at(k) / prop;
+                    if k == g {
+                        zg = z;
+                        prop_g = prop;
+                    }
+                }
+            }
+            (u / zsum, if prop_g > 0.0 { zg / zsum / prop_g } else { 0.0 })
+        };
+        if !(unit.is_finite() && unit > 0.0) || share_g == 0.0 {
+            continue;
+        }
+        let b = weights[s];
+        let room = needs[s].end - needs[s].floor;
+        let c = if room.is_finite() { b / (unit * room) } else { 0.0 };
+        let o = unit * (held[s] - needs[s].floor).max(0.0);
+        let e = (b / (ch.lam + c) - o).max(0.0);
+        q += e / unit * share_g;
+    }
+    q
+}
+
+/// The needs each good serves, by good: what `one_good` reads again.
+pub fn serving(servers: &[Vec<(usize, f64)>], G: usize) -> Vec<Vec<usize>> {
+    let mut out = vec![Vec::new(); G];
+    for (s, list) in servers.iter().enumerate() {
+        for &(g, prop) in list {
+            if g < G && prop > 0.0 && !out[g].contains(&s) {
+                out[g].push(s);
+            }
+        }
+    }
+    out
 }
 
 /// The goods of a choice, need by need: `(need, good, quantity, units of the
@@ -206,8 +368,9 @@ pub fn goods_of(shop: &Shop, low: &[f64], more: &[f64], out: &mut Vec<(usize, us
     out.clear();
     for s in 0..low.len() {
         if low[s] > 0.0 {
-            let (g, per) = shop.cheap[s];
-            out.push((s, g, low[s] * per, 1.0 / per));
+            for &(g, per) in &shop.floor[s] {
+                out.push((s, g, low[s] * per, 1.0 / per));
+            }
         }
         if more[s] > 0.0 {
             for &(g, per) in &shop.mix[s] {
@@ -294,14 +457,21 @@ impl Cleared {
 /// budget each. Every group chooses at the month's prices with its whole
 /// budget, and each good's stock is shared at one share over all who asked of
 /// it, the other buyers of the day's trade with them, as the market always
-/// shared it. What a group could not get leaves its money in the purse: it is
-/// not spent again this month. A second round, spending what a short good left
-/// on what is still there, doubled the households' spending in a new colony,
-/// where most shelves are bare, and with it the money wage, so that no working
-/// of ore paid (planet 7's landfall, 1751 to 1785); it waits for the rate,
-/// when money held has a worth of its own (docs/designs/market.md). Plant is
-/// served from what the day's trade leaves when it waits, else with the day's
-/// trade. Prices do not move here.
+/// shared it. What a group could not get of a good it seeks of the other goods
+/// that serve the same need and are still on the shelf, cheapest a unit of the
+/// need first, as far as the money it meant for the short good goes and no
+/// further than the need it left unmet: a ration not had of milk is sought of
+/// bread (round four of the supply turn, 20 December 2026: a town's whole
+/// floor of food goes to the one food cheapest a ration, and where that one ran
+/// short the town went hungry beside shelves of the others). What it still
+/// could not get leaves its money in the purse: it is not spent again this
+/// month. A second round spending everything a short good left on whatever is
+/// still there doubled the households' spending in a new colony, where most
+/// shelves are bare, and with it the money wage, so that no working of ore paid
+/// (planet 7's landfall, 1751 to 1785); it waits for the rate, when money held
+/// has a worth of its own (docs/designs/market.md). Plant is served from what
+/// the day's trade leaves when it waits, else with the day's trade. Prices do
+/// not move here.
 pub fn clear_town(mk: &Market, buyers: &[Buyer], needs: &[Need], servers: &[Vec<(usize, f64)>]) -> Cleared {
     let G = mk.price.len();
     let S = needs.len();
@@ -315,7 +485,7 @@ pub fn clear_town(mk: &Market, buyers: &[Buyer], needs: &[Need], servers: &[Vec<
     };
     let shop = Shop::at(mk.price, servers, needs);
     let (mut low, mut more) = (vec![0.0; S], vec![0.0; S]);
-    let mut parts: Vec<Vec<(usize, usize, f64)>> = vec![Vec::new(); K];
+    let mut parts: Vec<Vec<(usize, usize, f64, f64)>> = vec![Vec::new(); K];
     let mut each = Vec::new();
     let mut asked = vec![0.0; G];
     for (k, b) in buyers.iter().enumerate() {
@@ -325,11 +495,11 @@ pub fn clear_town(mk: &Market, buyers: &[Buyer], needs: &[Need], servers: &[Vec<
         }
         choose(cash / b.heads, needs, b.weights, &shop, b.held, &mut low, &mut more);
         goods_of(&shop, &low, &more, &mut each);
-        for &(s, g, q, _) in &each {
+        for &(s, g, q, prop) in &each {
             let a = q * b.heads;
             if a > 0.0 {
                 asked[g] += a;
-                parts[k].push((s, g, a));
+                parts[k].push((s, g, a, prop));
             }
         }
     }
@@ -344,12 +514,58 @@ pub fn clear_town(mk: &Market, buyers: &[Buyer], needs: &[Need], servers: &[Vec<
         out.fill[g] = if want > 1e-12 { (stock / want).min(1.0) } else { 1.0 };
         left[g] = (stock - out.fill[g] * want).max(0.0);
     }
+    // what each group did not get of each need, in units of the need, and the money it meant for it
+    let mut unmet = vec![vec![0.0; S]; K];
+    let mut meant = vec![vec![0.0; S]; K];
     for k in 0..K {
-        for &(s, g, a) in &parts[k] {
+        for &(s, g, a, prop) in &parts[k] {
             let got = a * out.fill[g];
             out.ask[k][g] += a;
             out.got[k][g] += got;
             out.spend[k][s] += got * mk.price[g];
+            if got < a {
+                unmet[k][s] += (a - got) * prop;
+                meant[k][s] += (a - got) * mk.price[g];
+            }
+        }
+    }
+    // sought of the other goods of the need still on the shelf, cheapest a unit of the need
+    // first, shared over the groups as they seek it
+    for s in 0..S {
+        if !(0..K).any(|k| unmet[k][s] > 0.0 && meant[k][s] > 0.0) {
+            continue;
+        }
+        let mut by: Vec<(f64, usize, f64)> = servers[s]
+            .iter()
+            .filter(|&&(g, prop)| g < G && prop > 0.0 && left[g] > 0.0 && mk.price[g].is_finite() && mk.price[g] >= 0.0)
+            .map(|&(g, prop)| (mk.price[g] / prop, g, prop))
+            .collect();
+        by.sort_by(|a, b| a.0.total_cmp(&b.0).then(a.1.cmp(&b.1)));
+        for &(_, g, prop) in &by {
+            let price = mk.price[g];
+            let seek: Vec<f64> = (0..K)
+                .map(|k| {
+                    let by_need = unmet[k][s] / prop;
+                    let by_money = if price > 0.0 { meant[k][s] / price } else { f64::INFINITY };
+                    by_need.min(by_money).max(0.0)
+                })
+                .collect();
+            let all: f64 = seek.iter().sum();
+            if !(all > 0.0) {
+                continue;
+            }
+            let share = (left[g] / all).min(1.0);
+            for k in 0..K {
+                let got = seek[k] * share;
+                if got > 0.0 {
+                    out.ask[k][g] += got;
+                    out.got[k][g] += got;
+                    out.spend[k][s] += got * price;
+                    unmet[k][s] = (unmet[k][s] - got * prop).max(0.0);
+                    meant[k][s] = (meant[k][s] - got * price).max(0.0);
+                }
+            }
+            left[g] = (left[g] - all * share).max(0.0);
         }
     }
     if mk.plant_waits {

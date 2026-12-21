@@ -1,6 +1,6 @@
 # Market news: a monthly post between towns
 
-Towns learn each other's prices, skills and mineral finds a month late, by post, and each town tests one square of its own ground a month for coal or ore.
+Towns learn each other's prices, skills and mineral finds a month late, by post, and each town tests one square of its own ground a month for coal or ore, as deep as the boring it knows can reach.
 
 ## How it works
 
@@ -12,12 +12,13 @@ Code: `crates/isostate-core/src/market_news.rs`, its tests in `market_news/tests
    - Merchants (`econ::step_month`, the trade): the value of shipping to another town is that town's quoted price (`quote`). With no quote they send it nothing.
    - Ideas (`tech.rs`): contact with town j is j's received skill times meetings / 12 (`skill`).
    - Surveys (`survey`, when there are coal or ore sectors): each active town scores every untested, non-urban land square in its catchment that still hides an unproved mineral: `(1 + hits) / (2 + tests) / (1 + dcatch / 10)`, with the tests and hits on that square's rock summed over its own log and the logs it received. It tests the best; a tie goes to the first square in map order.
-4. **The probe.** Only now is the ground looked at. A mineral is proved on the square if its field there is above nothing and a node holds the deposit with its top within 150 m. The square is then public (`proved`, which `mines.rs` reads before a working may be leased), and counts one hit on its rock. A miss counts one test. A square is tested once.
-5. **By hand.** Coal or ore laid in the sandbox is public on those squares (`laid`, from `edits.rs`) and adds nothing to any log.
+4. **The reach** (`MarketNewsParams::reach`). A town bores as deep as the deepest way of boring it knows: with rods turned by hand (`rods_m`), which every town has, or with each later way it knows past `inspect::KNOWS` (0.02, the know from which a town may build a works of an idea), each at its depth (`bores`, by the idea's name; a name the content lacks is passed over). The ways are ideas of the tree, found on history's schedule as every idea is (docs/designs/schedule.md) and spread between towns: deep boring (history's 1841, waiting on iron made in the region) and the cable tool (history's 1859, waiting on the engine works and iron). No year is read: a town that has not found or heard of a way bores with what it has.
+5. **The probe.** Only now is the ground looked at. A mineral is proved on the square if its field there is above nothing and a node holds the deposit with its top within the town's reach. The square is then public (`proved`, which `mines.rs` reads before a working may be leased), and counts one hit on its rock. A miss counts one test. The square keeps the depth it was tested to (`tested`), and is not chosen again until its town can bore deeper than that; then it is chosen as any untested square is.
+6. **By hand.** Coal or ore laid in the sandbox is public on those squares (`laid`, from `edits.rs`) and adds nothing to any log.
 
 ## Its numbers
 
-All picked by hand.
+Picked by hand:
 
 | Name | Value | What it does |
 |---|---|---|
@@ -25,8 +26,17 @@ All picked by hand.
 | meetings / 12 | 0 to 1 | weight of a town's skill in the year's spread of ideas |
 | prior | 1 hit in 2 tests | a rock nobody has tested scores one half |
 | cartage divisor | 10 | far squares are tested later |
-| depth | 150 m | deepest top of a deposit a test proves |
 | tests | one a town a month | |
+
+The depths a test reaches, each history's, with its source (in the parameters, `market_news.rods_m` and `market_news.bores`):
+
+| Way | Depth | Source |
+|---|---|---|
+| rods by hand (`rods_m`), every town | 183 m | the deepest bores of the north of England in 1765 were 600 feet, by Jars's account of his visit (Galloway, *Annals of Coal Mining and the Coal Trade*, 1898, p. 283, read on archive.org on 21 December 2026). Boring for coal was known on the Tyne by 1618 (the same, p. 153), so every town of 1750 has it |
+| deep boring (`deep_boring`) | 548 m | Mulot's bore at Grenelle, Paris, begun 1833, struck water at 548 m on 26 February 1841 (fr.wikipedia, "Puits de Grenelle"; en.wikipedia, "Fontaine du Puits de Grenelle", read 21 December 2026) |
+| the cable tool (`cable_tool`) | 2,251 m | the Goff well, West Virginia, completed with cable tools at 7,386 feet in 1918 (`crates/isostate-matter/data/reach.toml`, from the American Oil and Gas Historical Society) |
+
+Each way's depth is the deepest a source names it reaching, not its first well's: Drake's of 1859 was 21 m, Grenelle's first years far less than 548. So a town with a new way proves at once what history's borers proved over decades with it. The world lays no deposit deeper than 2,000 m (`isostate_globe::rock::DRILL_M`), so the rotary drill (Spindletop, 1901), which went deeper, would prove nothing the cable tool does not, and is not an idea here. Not used: the Shenhai well of Zigong, 1,001 m by percussion on bamboo in 1835, an art of Sichuan's that did not reach Europe (as `reach.toml` leaves Asia's wells out).
 
 ## What must stay true
 
@@ -39,6 +49,6 @@ All picked by hand.
 
 ## What is wrong with it
 
-A letter takes a month whether the towns are neighbours or at opposite ends of the land, and carrying news costs no work. A catchment stands in for charted ground, a find is public to all at once, and a well's oil or gas deeper than 150 m is never proved by a test, only where it shows. The meetings / 12 weight on skill is a guess.
+A letter takes a month whether the towns are neighbours or at opposite ends of the land, and carrying news costs no work. A catchment stands in for charted ground, and a find is public to all at once. A test costs nothing, whatever its depth: a bore of 2,000 m by cable tool took a crew months (`reach.toml`, 16.7 m a day), one by rods years. Sight is not in it: a town picks squares by the hits on their rock, so the salt domes that history found only by torsion balance and seismic survey (Nash and Orchard domes, Texas, 1924) are struck here by chance where a town bores. The meetings / 12 weight on skill is a guess.
 
 **News travels at the speed of the road** comes with **Prices that ration**, piece 4 ([designs/market.md](../designs/market.md)). Surveys go to **Ores from the planet, and every ore dug from its deposit** and the finding of what is hidden in **The slice** ([designs/prospecting.md](../designs/prospecting.md)). Skill goes to **Who knows how: one number for all ideas**.

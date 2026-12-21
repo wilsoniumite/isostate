@@ -36,7 +36,7 @@ Plant trials (`data/plant_trials/`, named by `choices.toml`'s `[base]`): each fi
 | `[load]` `decay` 0.004, `food_decay` 0.04 | the share of a stock lost a month |
 | `[load]` `stock_months` 2 | a works whose own row matter has no plant bill for, a trade of the hand, holds two months of its inputs as plant (the core's merchants' `price_target_months`); matter's generic plant charge is not taken |
 | `[load]` `tool_months` 1 | every works holds its hands' tools, worth a month of their wages, beside its bills (an estimate: a journeyman's chest or a weaver's loom) |
-| `[load]` `least_k0` 2, `most_k0` 3,200, `usual_value` 450 | a works' usual size where no source names its least works: as many loads as are worth 450 hours at the game's price, between 2 and 3,200 ("The usual size", below) |
+| `[load]` `shop_hands` 2, `factory_hands` 16 | a works' usual size where no source names its least works, in hands at its A0: a shop of the hand (no plant bill, worked by hand) of 2, else the least factory of 16, from Atack, Bateman and Margo (2008), pp. 185-187 ("The least works in hands", below). Until 21 December 2026 `least_k0` 2, `most_k0` 3,200 and `usual_value` 450 hours' worth |
 | `[[pick]]` | the finished goods: about 140 keys by the need each serves (wares, clothing, shelter, implements, comfort, table) and the two machines works and carters buy |
 | `[skip]` | goods never made markets: land, the soil's nutrients, explosives, nuclear fuel, medicines |
 | `[[land]]` | hay grows on a meadow, competing with grazing |
@@ -96,6 +96,10 @@ What the kept planets' regions hold (`globe_areas -- 1-8 --grounds`): the volcan
 | Aluminium by sodium (Deville) | bauxite, salt | 1940 (matter's sodium cell and argon) | Wikipedia, "Deville process" |
 | Aluminium in the cell on cryolite made from fluorspar | bauxite, fluorspar, oil | 1870 | Wikipedia, "Hall-Heroult process", "Cryolite" |
 | Sulphur from natural gas (Claus) | gas | 1883 | Wikipedia, "Claus process" |
+| The game's oil (heavy oil) distilled from crude, beside oil from coal | oil | 1860 (matter's still) | Wikipedia, "Oil refinery": Kier's at Pittsburgh 1853, Ploiesti 1856-57 |
+| The game's gas (methane) from a gas field, beside gas from coal | gas | 1860 (matter's gas plant) | from memory: Fredonia 1821, Pittsburgh's piped gas of the 1880s |
+
+A way may make one of the tree's goods (21 December 2026, survey-deep): `oil` stands for matter's heavy oil and `gas` for its methane, so the way names matter's good (`cpd:C16H34`, `cpd:CH4`) and the export writes `make_oil_crude` and `make_gas_natural` beside the tree's oil from coal and gasworks. Until then the tree's oil came from coal alone ("On this island it comes from coal", hand.toml, written for the island, which had no oil in its ground), and an oil field's crude had no buyer before the aluminium works. The same day lamp oil (matter's kerosene, `cpd:C12H26`, labelled "Lamp oil") became a household's ware beside tallow and beeswax, the light a house bought: matter's refinery row, its other cuts split off by value. The kerosene lamp of Lukasiewicz, Lemberg, 1853 (Wikipedia, "Kerosene lamp", read 21 December 2026). Matter's still is cheap in hours (0.25 a load of lamp oil, 0.19 of oil), its crude dug at the oil field mine's 0.07 hours a load: no source on an 1860s still's hours was opened. The export's check of a works' return in 1750 now prices heat at the cheapest fuel some sector or works known in 1750 makes: with the refinery written, oil's price by the cards' recursion fell below coal's heat, and the check read the brickworks and the glasshouse as burning it in 1750.
 
 Picked by hand: the zinc and sodium ways take their low heat from coal, as the first cards do, where matter's cheapest heat of their decade is natural gas; the sodium of the molten salt's cell stands for Deville's chemical sodium. Not done: sulphuric acid from pyrite (making the massive sulphide's pyrite a valuable mineral, with a reaction burning it, moved sulphuric acid's first decade from 1860 to 1910 and the acids behind it later still, untraced), lead and zinc from the lead-and-zinc-in-limestone ore (the same ground as the sediment-hosted ore, so it reaches no new region), and copper from the massive sulphide (every kept region has a copper ground).
 
@@ -138,6 +142,15 @@ Matter's row "catch fish from boats off a shore or a bank" (`living.rs`): fresh 
 | the reach, the lakes' and rivers' stock, the least stock | 10 km, 30 t a km², 0.02 | estimates, none read from a source ([rules/fish.md](../rules/fish.md)) |
 
 Until the second round of 18 December the hours were 0.3, the sea's stock 20 t a km² and r 0.5, all from memory.
+
+## The least works in hands (21 December 2026, least-sizes)
+
+The usual rule (450 hours' worth of a row's output a month) held the least works of 204 of the 255 rows under one hand at their least size: a Bessemer works, a gasworks, a motor-car works and a chip works each of a tenth of a hand, the machining rows (clamped at 2 loads) of 570 to 890. A least works is a number of people before it is a number of loads, so where no source names the plant the export now counts it in hands, at the skill it is found with (`compile::Sizes`), and K0 = hands × A0 / (1.8 × labour a unit).
+
+- **A shop of the hand, 2 hands**, where matter has no plant bill for the row and a person can work it with hand tools and a hearth (`hand_way`): "the entrepreneur and perhaps an assistant or two" of Sokoloff's artisan shop, and the plough shop where two men made a plough in 118 hours (J. Atack, F. Bateman and R. A. Margo, "Steam power, establishment size, and labor productivity growth in nineteenth century American manufacturing", *Explorations in Economic History* 45 (2008), pp. 185, 187; read 21 December 2026).
+- **The least factory, 16 hands**, for every other row: the same paper's line, after Sokoloff, between a factory and a shop, "16 or more employees" (p. 186). It is a floor, the least factory, not a typical one: an 1880 cotton mill held 228 hands on average and a woolen mill 43.5 (U.S. Census Office, *Report on Manufactures, Part III*, 1895, pp. 3-4 and 50, read through a reader on 21 December 2026).
+
+Where a source does name the plant it stands: the row's trial plant (`data/plant_trials`, unless its output is from memory, as the glass cone's is), or its bill's least where the source is opened and nothing in it is estimated. An estimated least was tried and refused: Percy's copper-works furnace, taken for a platinum works, made a least works of 231,000 hands. The game's own rows (the compile's) take K0 the same way since this day; until then they kept today's, so the textile mill's least was a sixteenth of its own bill's (Montgomery's Shetucket factory, 1,650 spindles: now about 43 hands at a skill of one, beside the census's 43.5 for a woolen mill of 1880).
 
 ## Where it stands (18 December 2026, after the metals, the usual size and the wage)
 

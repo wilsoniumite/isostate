@@ -79,9 +79,10 @@ pub struct Load {
     pub massless_hours: f64,
     pub decay: f64,
     pub food_decay: f64,
-    pub least_k0: f64,
-    pub most_k0: f64,
-    pub usual_value: f64,
+    /// the least works of a row whose plant no source sizes, in hands at the skill it is found with: a shop
+    /// where a hand can work the row (`hand_way::marks`), else a factory (`compile::Sizes`)
+    pub shop_hands: f64,
+    pub factory_hands: f64,
     /// months of its hands' wages a trade of the hand holds in tools
     pub tool_months: f64,
 }
@@ -315,7 +316,7 @@ fn base_world(mx: &mut Matter, root: &Path, ch: &Choices) -> Result<BaseWorld, S
     if compile::read_hand(&hand)?.trade.iter().any(|t| t.row == crate::soap::ROW) {
         crate::soap::add(mx)?;
     }
-    let arm = Arm::default();
+    let arm = Arm { sizes: Some(sizes(mx, ch)?), ..Arm::default() };
     let written = compile::compile_with_opening(mx, &content, &tasks, &hand, &arm, "(the tree's own)", None).map_err(|e| format!("the compile: {e}"))?;
     let file = |n: &str| written.files.iter().find(|(k, _)| k == n).map(|(_, t)| t.clone()).ok_or(format!("the compile wrote no {n}"));
     let overlay = file("content.toml")?;
@@ -714,14 +715,21 @@ pub fn export(root: &Path) -> Result<Export, String> {
             }
         }
         for (w, g, r, fold, year) in &ways {
-            let main = cards.get(g).ok_or_else(|| format!("data/choices.toml: [[way]] {} {}: the export writes no good {}", w.good, w.name, w.good))?;
+            // the good's first card, or the tree's good it stands for (the compile's counterpart: the tree's oil is
+            // matter's heavy oil), whose way is a works beside the tree's own
+            let (main_name, main_label) = match (cards.get(g), base_map.of.get(g)) {
+                (Some(main), _) => (main.name.clone(), main.label.clone()),
+                (None, Some((tree, _))) => (tree.clone(), upper_first(tree)),
+                (None, None) => return Err(format!("data/choices.toml: [[way]] {} {}: the export writes no good {}", w.good, w.name, w.good)),
+            };
             let own = compile::Map { of: map.of.iter().filter(|(i, _)| !fold.contains_key(i)).map(|(i, v)| (*i, v.clone())).collect(), fuel: map.fuel.clone() };
             let mut c = card(&mx, &ch, &own, &unit_kg, tools_h, &cache, &market, *g, (*r, *year), None, None, fold)?;
-            let method = format!("{}_{}", method_name(&main.name), w.name);
+            c.name = main_name.clone();
+            let method = format!("{}_{}", method_name(&main_name), w.name);
             if cards.values().any(|o| o.method() == method) || way_cards.iter().any(|o| o.method() == method) {
                 return Err(format!("data/choices.toml: [[way]] {}: the method {method} is written twice", w.name));
             }
-            c.label = main.label.clone();
+            c.label = main_label;
             c.way = Some((method, w.label.clone(), w.why.clone()));
             way_cards.push(c);
         }
@@ -783,7 +791,8 @@ pub fn export(root: &Path) -> Result<Export, String> {
     // ---- another way waits as its good's first card waits for its first buyer: a metal smelted from a second ore
     // is not made for sale before the first is
     for c in &mut way_cards {
-        let main = &cards[&c.g];
+        // (a way of a tree's good waits on nobody's first card)
+        let Some(main) = cards.get(&c.g) else { continue };
         if !main.extra_needs.is_empty() {
             c.known = false;
             c.year = c.year.max(main.year);
@@ -872,14 +881,19 @@ pub fn export(root: &Path) -> Result<Export, String> {
         world.sectors.push(GSector { name: l.sector.clone(), good: c.name.clone(), alpha, a });
     }
     let (prices, by) = compile::recursion(&world, &fixed, rule);
+    let sizes = sizes(&mx, &ch)?;
     for c in cards.values_mut().chain(way_cards.iter_mut()) {
         c.price = prices[&c.name];
-        // the usual size where no source names the least works: as many loads as are worth `usual_value` hours at the
-        // game's own price (until 18 December 2026 at matter's first decade's, which for a floor of a house was a
-        // twentieth of the game's, and then held under `most_value` hours at the game's price: a cap)
+        // the least works where no source names it: a shop of the hand or the least factory, in hands (until
+        // 21 December 2026 as many loads as were worth 450 hours at the game's price, which held 204 of the 255
+        // rows' least works under one hand)
         if c.k0.is_nan() {
-            let worth_h = c.price / hand.chosen.wage * HOURS_A_MONTH;
-            c.k0 = sig((ch.load.usual_value / worth_h.max(1e-9)).clamp(ch.load.least_k0, ch.load.most_k0), 3);
+            if let Some((k, words)) = sizes.k0(Some(c.row), !c.no_bill, c.labor, 1.0) {
+                c.k0 = k;
+                let _ = write!(c.bill, "; K0 from {words}");
+            }
+        } else {
+            c.bill.push_str("; K0 from its own bill's least works");
         }
     }
 
@@ -1141,7 +1155,7 @@ fn plant(mx: &Matter, ch: &Choices, f: &Folder, acc: &Acc, tools_h: f64, labor: 
                     let read = crate::plant_bills::data_of(&b.key)
                         .is_none_or(|d| d.from.is_none() && d.least.as_ref().is_some_and(|l| !l.src.is_empty() && l.est.is_empty()));
                     if read && b.least > 0.0 && b.least.is_finite() {
-                        k0 = Some((b.least / a_year).clamp(ch.load.least_k0, ch.load.most_k0));
+                        k0 = Some(b.least / a_year);
                     }
                     named.insert(0, format!("{} (life {} years{})", b.key, b.life_years, if b.estimated { ", estimated" } else { "" }));
                 } else if !named.iter().any(|n: &String| n.starts_with(&b.key)) {
@@ -1315,7 +1329,10 @@ fn refuse(mx: &Matter, ch: &Choices, world: &Game, cards: &BTreeMap<usize, Good>
 /// A works' yearly return on its plant at the opening prices: what is left of a load's price after labour,
 /// inputs and heat, twelve months of a load's capacity, over the plant's value a load of monthly capacity.
 fn opening_return(m: &GMethod, p: &BTreeMap<String, f64>, rule: Rule, world: &Game) -> (f64, f64) {
-    let ph = world.goods.iter().filter(|g| g.heat > 0.0).map(|g| p[&g.name] / g.heat).fold(f64::INFINITY, f64::min);
+    // the cheapest heat of 1750: a fuel some sector or works known then makes (oil, which a refinery makes cheaply
+    // from 1860, is no fuel of 1750's)
+    let of_1750 = |n: &str| world.sectors.iter().any(|x| x.good == n) || world.methods.iter().any(|x| x.known && x.output == n);
+    let ph = world.goods.iter().filter(|g| g.heat > 0.0 && of_1750(&g.name)).map(|g| p[&g.name] / g.heat).fold(f64::INFINITY, f64::min);
     let mut cost = m.labor / m.a0 * rule.wage + m.heat / m.a0.sqrt() * ph;
     for (k, q) in &m.inputs {
         cost += if m.fixed_inputs { *q } else { q / m.a0.powf(0.35) } * p[k];
@@ -1908,4 +1925,9 @@ fn hand_ways(mx: &Matter, ch: &Choices, world: &Game, map: &Map, tools_h: f64, c
     }
     let notes = vec![format!("hand's ways: {} of the {} goods a works makes; {} of the {} known in 1750 ({} with none)", ways.len(), made.len(), by_hand_1750, in_1750.len(), none.len())];
     Ok((t, notes))
+}
+
+/// The least works where no source names it (`compile::Sizes`): matter's marks of the rows a hand can work.
+fn sizes(mx: &Matter, ch: &Choices) -> Result<compile::Sizes, String> {
+    Ok(compile::Sizes { by_hand: crate::hand_way::marks(&mx.hm, &ch.hand)?, shop_hands: ch.load.shop_hands, factory_hands: ch.load.factory_hands })
 }

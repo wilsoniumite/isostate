@@ -2101,6 +2101,11 @@ pub fn badge(p: &mut ChildSpawnerCommands, f: &Handle<Font>, label: &str, says: 
     });
 }
 
+/// The Towns tab's How to read it, and the tooltips of a row's two figures.
+pub const TOWNS_READ: &str = "The biggest market area first. Click one to open its page and light it on the map; Go there on its page takes the view to it.";
+pub const IN_TOWN_SAYS: &str = "The people living on the town's own ground.";
+pub const AREA_SAYS: &str = "Everyone who buys and sells at its market, the town and its country. A new town's is its district on the day it is founded: nobody moves.";
+
 /// Every town standing in the year on the clock, biggest first (Lexi 14: "an easily accessible
 /// list of towns, clicking on a town should bring up the info and highlight it, double clicking it
 /// should take you to it on the map").
@@ -2108,9 +2113,10 @@ fn towns_panel(p: &mut ChildSpawnerCommands, f: &Handle<Font>, r: &Replay, k: us
     let towns = towns_by_size(r, k);
     let year = r.y0 + k as i32;
     p.spawn(Node { justify_content: JustifyContent::SpaceBetween, ..default() }).with_children(|row| {
-        // (each town's figure is its market area's people, not the town's own: the town's page has both)
-        row.spawn(text(f, &format!("{} towns \u{00b7} {year} \u{00b7} market area people", towns.len()), 13.0, MUTED));
-        how_to_read(row, f, "The biggest first. Click one to open its page and light it on the map; Go there on its page takes the view to it.");
+        // (each town's two figures: the people on its own ground, and its market area's, by which
+        // the list is ordered; a new town's market area is its district on the day it is founded)
+        row.spawn(text(f, &format!("{} towns \u{00b7} {year} \u{00b7} in town, in market area", towns.len()), 13.0, MUTED));
+        how_to_read(row, f, TOWNS_READ);
     });
     for (rank, (t, people)) in towns.into_iter().enumerate() {
         let town = &r.header.towns[t];
@@ -2133,8 +2139,13 @@ fn towns_panel(p: &mut ChildSpawnerCommands, f: &Handle<Font>, r: &Replay, k: us
                     l.spawn(text(f, &format!("since {}", town.founded), 12.0, MUTED));
                 }
             });
-            let tip = crate::tips::Tip::new(format!("{} people", town.name), crate::tips::TipBody { term: town.name.clone(), value: Some(format!("{} people", thousands(people))), says: crate::words::plain("Everyone who buys and sells at its market."), small: true, spark: Some(crate::spark::Spark::one(crate::spark::Src::Town(t, crate::spark::TownOf::People))), ..default() });
-            row.spawn((text(f, &format!("{} people", short_count(people)), 13.0, MUTED), tip));
+            let urban = r.town_urban.get(k * r.n_towns + t).copied().unwrap_or(0.0);
+            row.spawn(Node { column_gap: Val::Px(10.0), align_items: AlignItems::Baseline, flex_shrink: 0.0, ..default() }).with_children(|n| {
+                let tip = crate::tips::Tip::new(format!("{} in town", town.name), crate::tips::TipBody { term: town.name.clone(), value: Some(format!("{} in town", thousands(urban))), says: crate::words::plain(IN_TOWN_SAYS), small: true, spark: Some(crate::spark::Spark::one(crate::spark::Src::Town(t, crate::spark::TownOf::Dwellers))), ..default() });
+                n.spawn((text(f, &format!("{} in town", short_count(urban)), 12.0, MUTED), tip));
+                let tip = crate::tips::Tip::new(format!("{} people", town.name), crate::tips::TipBody { term: town.name.clone(), value: Some(format!("{} in its market area", thousands(people))), says: crate::words::plain(AREA_SAYS), small: true, spark: Some(crate::spark::Spark::one(crate::spark::Src::Town(t, crate::spark::TownOf::People))), ..default() });
+                n.spawn((text(f, &short_count(people), 13.0, INK), tip));
+            });
         });
     }
 }
