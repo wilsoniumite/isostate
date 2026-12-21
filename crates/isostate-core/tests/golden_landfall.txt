@@ -11,10 +11,10 @@
 # them again on the merged tree with
 #   ISOSTATE_GOLDEN_WRITE="what moved them and why" cargo test -p isostate-core --test golden_game -- --nocapture
 # which writes the reason as the one line below (git keeps the earlier ones).
-# Taken: carting costs hands at the town's wage from 1750 on every start
-# (0.015 / 4.49 hands a unit), the coin freight and the station's year gone;
-# on the new metals' routes
-1750-1775 economy  0xcdb7f0c496ab7fdd
-1750-1775 books    0xbbca68ddbb50b2a8
-1750-1775 news     0xe0a970f1a7c89253
-1750-1775 run.bin  0x24759a9ded6d6d23
+# Taken: the survey proves ground as deep as a town's boring reaches (rods 183
+# m, deep boring 1841 548 m, cable tool 1859 2,251 m); oil from an oil field
+# by the refinery from 1860, lamp oil a household's ware, gas from a gas field
+1750-1775 economy  0xda8f79cd2a9a7a5d
+1750-1775 books    0x16df7127dcb93608
+1750-1775 news     0xb8015383140b409c
+1750-1775 run.bin  0xa3e93bffbe552660
