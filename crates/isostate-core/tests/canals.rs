@@ -32,6 +32,10 @@ fn params(on: bool) -> Params {
     P.seed = 7;
     P.end_year = Some(END);
     P.canals.enabled = on;
+    // the thin half start of before 21 December 2026 (`start.density` nothing: the kept towns' share of
+    // `pop0`, about 9 a km2), which these numbers were read on: as full as England, planet 7 digs no canal by 1810
+    // (the backlog), and these tests read how canals are dug and carried on, not whether one history digs
+    P.start.density = 0.0;
     P
 }
 

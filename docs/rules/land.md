@@ -43,7 +43,7 @@ Twice the area is taken. It holds every key ground on all eight planets where th
 
 ### The island's settings
 
-`island.rs`: `--island` takes the globe's knobs (`isostate_globe::KNOBS`), `lat`, `lon`, and riches (`coal`, `ore`, `stone`, `clay`, `woods`), `people`, `towns`.
+`island.rs`: `--island` takes the globe's knobs (`isostate_globe::KNOBS`), `lat`, `lon`, and riches (`coal`, `ore`, `stone`, `clay`, `woods`), `people`, `towns`, and `density`, the half start's old country's people a km² of its open land (9.1 to 45.4, England's of 1751 as it comes; [landfall.md](landfall.md), "Half settled"). On the half start `people` is the rule before 21 December 2026, the kept towns' share of `pop0`, which a game saved then reads back as; it and `density` are not given together.
 
 ### The land market (land.rs)
 

@@ -6,6 +6,8 @@ What changed for a player in each marked version, the newest first. The game sho
 
 **The laws have a tab of their own.** Laws holds the rent dividend, public schooling, the pension and university places. Each law shows the year it took force, and whether the book or an edit put it there. Rest on another answer to see who would have paid and who would have got last year. The owners have read the rows on schooling and find them very fair.
 
+**The old country is as full as England.** A half-settled game opens with close to a million people in the old country. That is England's crowding of 1751, five times the towns' people before. A wage now buys about the grain it bought there. The new land is as empty as ever, which suits the younger sons.
+
 **A tax on rent, and poor relief.** On the Laws tab, Tax base says whether schools and pensions are paid from wages or from rent. Poor relief gives workers short of food the money to buy it, out of their town's rent. Coverage, beside the rent dividend, says how much of everybody's bare living the rent could pay. Where the granary is empty, the parish's shillings feed nobody.
 
 **Saves from 0.8 stay in 0.8.** A save now holds the treasury's rate on rent and the parish's relief. A game saved by 0.8.0 no longer opens here; finish it in 0.8.0.
