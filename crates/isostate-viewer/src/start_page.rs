@@ -71,6 +71,8 @@ pub struct PictureAsk {
     pub tip: Option<String>,
     /// the start chosen, by the core's word (`start:landfall`)
     pub start: Option<String>,
+    /// the old country's stop chosen, the first 1 (`old:1`, `OLD_COUNTRY`)
+    pub old: Option<usize>,
     /// with the planet's number (`seed:N`)
     pub seed: Option<u64>,
     /// with the globe (`globe,time`): 8 s of the globe's frames as fast as they come, the film
@@ -153,8 +155,12 @@ pub fn wanted(argv: &[String], set: &[String]) -> Result<Option<Asked>, String> 
                         }
                         w if w.starts_with("seed:") => pic.seed = Some(w["seed:".len()..].parse().map_err(|_| format!("--page-shot: {w} needs the planet's number after seed:"))?),
                         w if w.starts_with("tip:") => pic.tip = Some(w["tip:".len()..].to_string()),
+                        w if w.starts_with("old:") => {
+                            let n: usize = w["old:".len()..].parse().map_err(|_| format!("--page-shot: {w} needs the old country's stop after old:, 1 to {}", OLD_COUNTRY.len()))?;
+                            pic.old = Some(n.checked_sub(1).filter(|&k| k < OLD_COUNTRY.len()).ok_or_else(|| format!("--page-shot: {w}: the old country has stops 1 to {}", OLD_COUNTRY.len()))?);
+                        }
                         w if w.starts_with("start:") && starts().iter().any(|s| s.word == &w["start:".len()..]) => pic.start = Some(w["start:".len()..].to_string()),
-                        w => return Err(format!("--page-shot: {w} is not a word it takes: new, load, settings, credits, begin, seed:N, ready:N, globe (or planet), globe-pick, pick:LAT/LON, stay, flat, time, still, tip:NAME or start:WORD ({})", isostate_core::landfall::STARTS.join(", "))),
+                        w => return Err(format!("--page-shot: {w} is not a word it takes: new, load, settings, credits, begin, seed:N, ready:N, globe (or planet), globe-pick, pick:LAT/LON, stay, flat, time, still, tip:NAME, old:N or start:WORD ({})", isostate_core::landfall::STARTS.join(", "))),
                     }
                 }
                 asked.mode = Mode::Picture(pic);
@@ -1050,6 +1056,9 @@ fn page_for(mode: Mode, t0: std::time::Instant) -> Page {
     }
     if let Some(s) = picture.as_ref().and_then(|p| p.seed) {
         choices.seed = s.clamp(1, MOST_SEED);
+    }
+    if let Some(i) = picture.as_ref().and_then(|p| p.old) {
+        choices.set(Field::OldCountry, i);
     }
     let saves = saves::listed_in(&saves::folder());
     eprintln!("the start page: {} saved game{} in {}", saves.len(), if saves.len() == 1 { "" } else { "s" }, saves::folder().display());
@@ -2315,6 +2324,9 @@ mod tests {
         assert!(p.globe && !p.globe_pick, "the planet's picture is the globe's");
         // (the settings screen's words went with it)
         assert!(wanted(&line("--page-shot p.png,island:stone=0.5"), &[]).unwrap_err().contains("island:stone"));
+        // the old country's stop, the first 1
+        assert!(matches!(wanted(&line("--page-shot p.png,new,old:1"), &[]).unwrap().unwrap().mode, Mode::Picture(PictureAsk { old: Some(0), .. })));
+        assert!(wanted(&line("--page-shot p.png,old:4"), &[]).unwrap_err().contains("stops 1 to 3"));
         assert!(wanted(&line("--start-page --landfall"), &[]).unwrap_err().contains("--landfall is an option of a game"));
         assert!(wanted(&line("--page-shot"), &[]).is_err());
         assert!(wanted(&line("--page-shot p.png,blue"), &[]).unwrap_err().contains("blue"));
