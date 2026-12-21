@@ -253,6 +253,19 @@ pub fn reading(m: M) -> Option<Reading> {
     })
 }
 
+/// What the strip's line is called: the measure's term, or where the line counts a part of what
+/// the term would say, that part. Residents colours the town ground, and its line is the people
+/// living there, not every person of the region (an explorer, 21 December 2026, read "Residents,
+/// Region" 988,832 as the region's 2.88 million).
+fn line_term(m: M) -> &'static str {
+    match m {
+        M::RESIDENTS => "Residents of town ground",
+        M::TRADE => "Received from other towns",
+        M::MIGRATION => "Arrivals",
+        _ => m.row().term,
+    }
+}
+
 /// Why the graph draws no line for a measure, for its strip.
 fn why_none(m: M) -> &'static str {
     match m {
@@ -924,7 +937,8 @@ fn paint(
         };
         let unit = unit(m);
         commands.entity(e).with_children(|h| {
-            let title = format!("{}{good}", m.row().term);
+            // (a line that counts less than the measure's name would say is named for what it counts)
+            let title = format!("{}{good}", line_term(m));
             let says = if follows {
                 match reading(m) {
                     Some(rd) => format!("{} {}", rd.says, how(m)),

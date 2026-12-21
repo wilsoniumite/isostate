@@ -347,7 +347,7 @@ pub fn plan(r: &Replay, f: usize, k: usize, told: Option<&Told>, foot: Option<St
         };
         // the start, as each of the three kinds told it
         let mut rrows = match kind {
-            "old" => vec![row("Start", format!("At work in {}", r.y0)), row("Priced as", "Built new")],
+            "old" => vec![row("Start", format!("At work in {}", r.y0)), row("Priced as", "Built new"), row("Prices of", format!("{}", r.y0 - 1))],
             "expansion" => vec![row("Start", format!("Second site, {built}")), row("Opened", "First site full")],
             _ => {
                 let funds = rs.get("town").and_then(|v| v.as_u64()).map(|t| t as usize).filter(|&t| t < r.header.towns.len());

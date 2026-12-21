@@ -36,6 +36,11 @@ A use on the carting. `cart_hiring`: an hour of carting takes `h` hands and cost
 ### The lorry's bill
 Each town's carting keeps a till. `cart_till_close` moves the lorries' part (`cart_split`, `m / (h × wage + m)`) of the month's carting pay into it, and pays out what it holds beyond the plant still lacking and the month's oil. `cart_orders` cuts the order to the till plus the households' put (`invest_frac_hh` of cash they will not spend), oil first; `cart_pay` pays from the till, the rest from the purse.
 
+### What holds the wage
+Kept for the wage card (`crates/isostate-viewer/src/wage_card.rs`) and read by nothing in the economy. At each year's end `close_year` keeps, by town: the part of each class's work in its works that the works meant machines to do (`town_aim`, the year's mean weighted by the work); and for each class but presence the machine that would take the next task in the works (`next_task`, into `town_next`), its unit's cost and the wage at which it would. The next task is the town's target, or a use's `from` where that lies higher; a use takes it once a hand there is worth `worth(z)` of its units, and its unit costs `(a + minders × w) / q`, so the wage that does it solves `w = (a + minders × w) / q × worth(z)`. Of the uses found that reach past the target, the one that takes it at the lowest wage; none where no use reaches further, or where minding a unit costs more than the task is worth at any wage. December's prices and wage (the wage the month's costs were worked out at, `wage_at_cost`) are held as they are. Where the target lies inside a use's part, the next task goes at the wage itself: machines hold the wage from above. `next_over` is each class's mark over the town's December wage, the towns weighted by their work in the class. `town_unsplit` is the hands of the works whose method the file names no class for: work the five classes leave out.
+
+None of these is kept in a save (`state_file`, a struct's fields after `else`): a game saved before opens as it was, and a game opened from a save has them only for the years played since.
+
 ## Its numbers
 
 | name | value | what it does | from |

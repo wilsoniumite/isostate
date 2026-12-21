@@ -131,8 +131,38 @@ const MARKET: Stack = Stack::PLAIN
     .with(Row::Towns, M::PEOPLE)
     .with(Row::Labels, M::PRICE);
 
+/// A good's three questions as forms on the map (map-read, 21 December 2026): who makes it, as a
+/// disc at each town as large in area as its output; where it goes, as lines from seller to buyer
+/// as wide as what went, with a ring at each town as large as what it used; what it costs, as the
+/// price painted over each market area. Each is a part of one stack, and any of them may be on:
+/// paint beneath, lines over it, discs on top.
+pub const GOOD_PARTS: usize = 3;
+
+/// The stack of a good's parts that are on: who makes it, where it goes, what it costs.
+pub const fn good_stack(parts: [bool; GOOD_PARTS]) -> Stack {
+    let mut s = Stack::PLAIN.on(Base::Faded);
+    if parts[2] {
+        s = s.with(Row::Colour, M::PRICE).with(Row::Borders, M::AREAS).with(Row::Labels, M::PRICE);
+    }
+    if parts[1] {
+        s = s.with(Row::Flows, M::TRADE);
+    }
+    if parts[0] {
+        s = s.with(Row::Towns, M::MADE);
+        if !parts[2] {
+            s = s.with(Row::Labels, M::MADE);
+        }
+    }
+    s
+}
+
+/// Which of a good's parts a stack is made of, where it is made of them and nothing else.
+pub fn good_parts(s: &Stack) -> Option<[bool; GOOD_PARTS]> {
+    (1..8u8).map(|b| [b & 1 != 0, b & 2 != 0, b & 4 != 0]).find(|&p| good_stack(p) == *s)
+}
+
 /// The stacks ready made: today's ten views, in the order of their old chips, then the new.
-pub static READY: [Ready; 24] = [
+pub static READY: [Ready; 25] = [
     Ready { word: "rent", name: "Rent", stack: colour(M::RENT), range: None },
     Ready { word: "areas", name: "Market areas", stack: by_market(M::AREAS), range: None },
     Ready { word: "reach", name: "Reach", stack: colour(M::REACH), range: None },
@@ -151,8 +181,8 @@ pub static READY: [Ready; 24] = [
     Ready { word: "density", name: "People per km\u{00b2}", stack: by_market(M::DENSITY), range: None },
     Ready { word: "made_km2", name: "Output per km\u{00b2}", stack: by_market(M::MADE_KM2), range: None },
     Ready { word: "made_head", name: "Output per head", stack: by_market(M::MADE_HEAD), range: None },
-    // a good's trade as arcs from seller to buyer over its prices, and the works and pits
-    Ready { word: "trade", name: "A good's trade", stack: Stack::PLAIN.on(Base::Faded).with(Row::Colour, M::PRICE).with(Row::Flows, M::TRADE), range: Some(Range::Year) },
+    // where a good goes: lines from seller to buyer, and a ring at each town by what it used
+    Ready { word: "trade", name: "Where it goes", stack: good_stack([false, true, false]), range: Some(Range::Year) },
     Ready { word: "works", name: "Works and pits", stack: Stack::PLAIN.on(Base::Faded).with(Row::Works, M::WORKS), range: None },
     // the paths a good took, over its prices, with the towns that trade it
     Ready { word: "routes", name: "A good's routes", stack: Stack::PLAIN.on(Base::Faded).with(Row::Colour, M::PRICE).with(Row::Flows, M::ROUTES).with(Row::Towns, M::PEOPLE), range: Some(Range::Year) },
@@ -161,10 +191,12 @@ pub static READY: [Ready; 24] = [
     // the reckoning: what a good costs each town to make or bring in, and its price over that
     Ready { word: "cost", name: "Cost to make", stack: by_market(M::COST), range: None },
     Ready { word: "gap", name: "Price over cost", stack: by_market(M::GAP), range: Some(Range::Year) },
-    // the column's first questions of a good (20 December): who makes it, the towns sized by what
-    // they made with the figure under each name; what it costs, the price written under each
-    Ready { word: "makers", name: "Who makes it", stack: Stack::PLAIN.on(Base::Faded).with(Row::Colour, M::MADE).with(Row::Borders, M::AREAS).with(Row::Towns, M::MADE).with(Row::Labels, M::MADE), range: Some(Range::Year) },
-    Ready { word: "costs", name: "What it costs", stack: Stack::PLAIN.on(Base::Faded).with(Row::Colour, M::PRICE).with(Row::Borders, M::AREAS).with(Row::Labels, M::PRICE), range: Some(Range::Year) },
+    // the column's first questions of a good (20 December): who makes it, the towns as discs by
+    // their output with the figure under each name; what it costs, the price written under each
+    Ready { word: "makers", name: "Who makes it", stack: good_stack([true, false, false]), range: Some(Range::Year) },
+    Ready { word: "costs", name: "What it costs", stack: good_stack([false, false, true]), range: Some(Range::Year) },
+    // all three at once, as a good chosen on the map's search opens (map-read, 21 December)
+    Ready { word: "good", name: "Its whole map", stack: good_stack([true, true, true]), range: Some(Range::Year) },
 ];
 
 /// The ready stack a word names.
