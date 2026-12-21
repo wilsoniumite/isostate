@@ -141,12 +141,14 @@ fn made_somewhere(s: &Sim) -> Vec<(usize, usize)> {
     v
 }
 
-/// A town with a long stock of a made good needs less of its works this month,
+/// Towns with a long stock of a made good need less of its works this month,
 /// and they hire less. (Read through the merchants' brake on a works until 20
 /// December 2026; since then through the month's line, whose need is what is
 /// asked less what the shelf keeps, docs/designs/supply.md, piece 3. The brake
 /// off left the works' month as it was; the line has no brake, and that half
-/// went.)
+/// went. Since 21 December 2026 the long stock stands in every town: the line
+/// carries a made good between towns, and with the stock in the works' own
+/// town alone the other towns' asking kept the same hands at work.)
 #[test]
 fn merchants_with_long_stocks_take_less_and_the_works_hire_less() {
     let P = params(3, 1760, PriceParams::game());
@@ -157,7 +159,9 @@ fn merchants_with_long_stocks_take_less_and_the_works_hire_less() {
     let iron_works: Vec<usize> = (0..s.st.F_count).filter(|&f| s.st.f_alive[f] && s.st.f_town[f] == t && s.st.output(C, f) == iron).collect();
     let step = |P: &Params, months: f64| -> (f64, f64, f64) {
         let mut st = s.st.clone();
-        st.inv[(t, iron)] = months * st.outflow[(t, iron)];
+        for tt in 0..st.T_max.min(st.inv.rows) {
+            st.inv[(tt, iron)] = months * st.outflow[(tt, iron)].max(st.outflow[(t, iron)]);
+        }
         let (before, issued) = (money_total(&st), st.issued);
         step_month(&mut st, C, P);
         let drift = money_total(&st) - before - (st.issued - issued);

@@ -678,7 +678,7 @@ fn main() {
                     }
                     for j in 0..v.len() - 1 {
                         if v[j].1 > 0.0 && v[j + 1].1 > 0.0 && v[j].1.is_finite() && v[j + 1].1.is_finite() {
-                            moves.push((v[j + 1].1 / v[j].1).ln().abs());
+                            moves.push(m::ln(v[j + 1].1 / v[j].1).abs());
                         }
                     }
                 }
@@ -792,7 +792,7 @@ fn main() {
                 let mean = |v: &Vec<f64>| v.iter().sum::<f64>() / v.len() as f64;
                 let (m0, m1) = (mean(&wages[j - 1]), mean(&wages[j]));
                 for t in 0..wages[j].len() {
-                    rel.push(((wages[j][t] / m1) / (wages[j - 1][t] / m0)).ln().abs());
+                    rel.push(m::ln((wages[j][t] / m1) / (wages[j - 1][t] / m0)).abs());
                 }
             }
             rel.sort_by(|a, b| a.total_cmp(b));

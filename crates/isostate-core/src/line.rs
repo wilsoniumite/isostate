@@ -1502,14 +1502,14 @@ pub fn find(st: &State, C: &Content, P: &Params, hh: Households) -> Line {
     }
     for &t in &active {
         for g in (0..G).filter(|&g| made[g]) {
-            line.next[t * G + g] = next_works(st, C, P, t, g, &p, spread, &priced);
+            line.next[t * G + g] = next_works(st, C, P, t, g, &basis, spread, &priced);
         }
     }
     // the capacity on order, at what a run of the works that ordered it will cost
     for f in (0..st.F_count).filter(|&f| st.f_alive[f] && st.f_order_K.get(f).is_some_and(|&k| k > 1e-9)) {
         let K = if st.f_K[f] > 1e-9 { st.shop_K(f) } else { st.f_order_K[f] };
         let Some(run) = run_of(st, C, P, &made, f, K) else { continue };
-        if let Some(c) = unit_cost(st, C, P, &run, &p, &priced, spread) {
+        if let Some(c) = unit_cost(st, C, P, &run, &basis, &priced, spread) {
             line.pending.push((run.town, run.good, c, st.f_order_K[f] * run.yld));
             line.pending_at.entry((run.town, run.good)).or_default().push((c, st.f_order_K[f] * run.yld));
         }

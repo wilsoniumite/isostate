@@ -346,7 +346,8 @@ fn plant_parts_at_landfall_leave_open_orders_for_the_parts_still_due() {
             }
         }
     }
-    assert!(open > 0 && alive(st).iter().any(|&i| st.f_K[i] > 0.0));
+    let built = alive(st).iter().filter(|&&i| st.f_K[i] > 0.0).count();
+    assert!(open > 0 && built > 0, "{open} works with an order open and {built} with plant standing, of {}", alive(st).len());
 }
 
 #[test]

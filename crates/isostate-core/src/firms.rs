@@ -290,9 +290,9 @@ pub fn evaluate_sites(st: &State, C: &Content, P: &Params, i: usize, m: usize, c
 
 /// The years of its run's cost a works' plant is reckoned at where its bill
 /// of goods is worth less (`plant_worth`): one. Picked by hand, under
-/// history's: Britain's capital stood at about two years of its income
-/// between 1760 and 1860, land left out (Allen 2005, opened 21 December
-/// 2026), houses and farms' stock with the works'.
+/// history's: Britain's capital stood at 2.0 to 2.3 years of its income
+/// between 1760 and 1860 (Allen 2005, opened 21 December 2026), houses and
+/// farms' stock with the works'.
 pub const PLANT_YEARS: f64 = 1.0;
 
 /// The years running in which the year's line had no need of a works at any

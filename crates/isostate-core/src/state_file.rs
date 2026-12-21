@@ -90,7 +90,7 @@ pub const LAYOUT: u32 = 30;
 /// as a type moved to another module of the same name, or a new compiler's
 /// way of naming a type, is set here without changing `LAYOUT`.) A save's
 /// head carries it, and a save whose fingerprint is another is not opened.
-pub const SHAPE: u64 = 0x7b24_3d1b_b32f_b216;
+pub const SHAPE: u64 = 0xe7b1_19e4_0a5d_9ef2;
 
 // ---------------------------------------------------------------- writing and reading
 
