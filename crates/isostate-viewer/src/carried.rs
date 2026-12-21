@@ -65,19 +65,28 @@ pub enum Trait {
     /// near the middle of the 48 in everything: some land of each kind and no
     /// kind the most of it by far, a little mountain, coal and iron enough
     Average,
-    /// a fifth of its land or more mountains (the next of the 48 has 16 in a
-    /// hundred), the highest over 4,000 m
+    /// a fifth of its land or more mountains, the highest over 4,000 m (on
+    /// the region of 21 December 2026, two of the 48 have it, 22 in a hundred
+    /// each, and the next 14)
     Mountains,
-    /// some 400 km² of lakes or more (the next of the 48 has 212)
+    /// some 400 km² of lakes or more (four of the 48 have it on the region of
+    /// 21 December 2026, and the next 163)
     Lakes,
-    /// a river of 140 m³/s or more coming in across its frontier (the next of
-    /// the 48 brings 120)
+    /// a river of 140 m³/s or more coming in across its frontier (one of the
+    /// 48 has it on the region of 21 December 2026, 190 m³/s, and the next
+    /// brings 125)
     River,
-    /// four landmasses or more of 100 km² or more, the largest four fifths of
-    /// the land at most (of the 48 planets' own regions, 34 are one landmass
-    /// of that size, 11 two, two three, and the one with four has 84 in a
-    /// hundred of its land on the largest)
-    Islands,
+    /// three landmasses or more of 100 km² or more, the largest three
+    /// quarters of the land at most: an island across a strait. It was the
+    /// archipelago (four or more, none over four fifths) until 21 December
+    /// 2026, when the region was twice the area, and no region of the 48 at
+    /// its own place was one, nor any place of half land searched on planets
+    /// 3 and 39, nor on planet 3 made with the islands and hotspots turned up
+    /// (`islands_search`): a region half land holds one landmass with most of
+    /// it. Of the 48 at their own places, 27 are one landmass of that size, 17
+    /// two, and four three, of which only planet 39's largest is under three
+    /// quarters of the land (70 in a hundred; the next 82)
+    Strait,
 }
 
 /// What `Trait` reads of a planet's land, as the game has it (`globeland::build`).
@@ -180,60 +189,41 @@ impl Trait {
             Trait::Mountains => (m.mountains >= 20.0 && m.highest >= 4000.0, format!("mountains {:.0}% of the land, the highest {:.0} m", m.mountains, m.highest)),
             Trait::Lakes => (m.lakes >= 400.0, format!("lakes of {:.0} km², the largest {:.0} km²", m.lakes, m.largest_lake)),
             Trait::River => (m.river >= 140.0, format!("the greatest river coming in brings {:.0} m³/s", m.river)),
-            Trait::Islands => (m.masses >= 4 && m.largest_mass <= 80.0, format!("{} landmasses of 100 km² or more, the largest {:.0}% of the land", m.masses, m.largest_mass)),
+            Trait::Strait => (m.masses >= 3 && m.largest_mass <= 75.0, format!("{} landmasses of 100 km² or more, the largest {:.0}% of the land", m.masses, m.largest_mass)),
         }
     }
 }
 
-/// The ready planets, chosen on 16 December 2026 from the first 48: each
-/// planet's played area read for its climates, relief, rivers, lakes, coal and
-/// ore (`globe_areas 1-48`), and each played to 2050 by a sweep (`isostate-core
-/// sweep --rules game --families 6 --faults`) beside the landing gate's eight,
-/// whose good seven by 1900 had 360,000 to 500,000 people in 9 to 13 towns.
-/// Planet 30 is the most average of the 48 by far (its measures' mean
-/// distance from the middle 0.106, the next 0.181), and plays near the middle
-/// (356,000 people in 9 towns in 1900, 10 in 2050). Planet 21 has the most
-/// mountain (35 in a hundred of its land), the highest peak (4,648 m) and the
-/// only polar land (9 in a hundred); a game on it plays well (320,000 people
-/// in 10 towns in 1900) and has the best wages of all 48 by 2050. Planet 34
-/// is nine tenths land, with 712 km² of lakes, the largest 283 km² (the next
-/// planet has 212 km² in all), and plays well (395,000 in 12 towns). Planet 11
-/// has the greatest river of the 48 (163 m³/s at the frontier), a long coast
-/// and the richest ground, and is one of the gate's (449,000 in 9 towns).
-/// The archipelago is a region put by hand: the game puts a planet's region on
-/// land of a piece, and a region is to be half land, so none of the 48's own
-/// is one (planet 3's comes nearest, four islands with the largest 84 in a
-/// hundred of the land). Of every region of half land on eleven planets, as
-/// they come and with the globe's Islands and hotspots turned up
-/// (`islands=2,hotspots=40`, no better), the one with the most landmasses of
-/// 100 km² or more, none over four fifths of the land, is planet 3's at 32.75°
-/// N and 5.7° W: four, of some 14,900, 2,900, 1,350 and 960 km² (the largest 74
-/// in a hundred; the first the corner of a landmass of some 97,000 km², a fifth
-/// of the planet's land, and the second the end of an island of 11,300), with
-/// nine biomes and 570 of the core's cells of coast (planet
-/// 3's own region has the most of the 48's, 575, and the next 467); a game on
-/// it plays well (445,000
-/// people in 10 towns in 1900, wages 29 times 1750's by 2050). It is half land
-/// to a cell, so a change to the planet can move it (`globeland::chosen`
-/// moves a region with less land to the nearest that has enough), and its
-/// trait's check would say so. The globe makes land in continents with islets
-/// off them, and no more: even a region of 30 in a hundred land would find
-/// five islands of 100 km², none over two thirds of the land, on one of the
-/// six planets' worth searched (planet 40 made with the islands turned up, at
-/// 54° S).
+/// The ready planets, chosen again on 21 December 2026 from the first 48 on
+/// the region of that day (336 by 240 km), each at its own place, by the
+/// survey `examples/planet_survey.rs` (the checks below read as `Measures`
+/// does, and what its ground can make, `can_make::region`); the region had
+/// doubled since they were first chosen on 16 December, and three of the five
+/// had lost what they were named for. Planet 30 is the average world still
+/// (land 61 in a hundred of the map, no climate over two fifths of it,
+/// mountains under 4 in a hundred, coal on 960 cells and ore on 246). Planet
+/// 1 has the most mountain of the 48 (22 in a hundred of its land, with
+/// planet 2 the only other over a fifth) and the highest peak, 5,024 m. Planet
+/// 34 keeps the lake: one of 573 km², 589 in all (planets 1, 7 and 9 pass too;
+/// planet 9's is an inland sea of 7,330 km² in a region three quarters land).
+/// Planet 38 brings the greatest river of the 48 across its frontier, 190
+/// m³/s, where the next brings 125. No region is an archipelago now
+/// (`Trait::Strait` says why), so the fifth is planet 39 and named for what
+/// it is: a mainland and an island across a strait, with an islet, 70 in a
+/// hundred of the land on the mainland.
 pub const READY: [Ready; 5] = [
-    Ready { seed: 30, knobs: "", name: "Average world", says: "A planet near the middle of the first 48 in climate, relief, rivers and riches. Half dry steppe and scrub, the rest savanna and forest.", chosen_for: Trait::Average },
-    Ready { seed: 21, knobs: "", name: "Mountainous", says: "The highest, barest land of the first 48 planets, with peaks over 4,600 m and the only tundra. A hard start that pays off.", chosen_for: Trait::Mountains },
-    Ready { seed: 34, knobs: "", name: "Lake", says: "Nearly all land, with some 700 km² of lakes and the rivers that feed them. The largest lake is near 300 km².", chosen_for: Trait::Lakes },
-    Ready { seed: 11, knobs: "", name: "River", says: "The greatest river of the first 48 planets comes in across warm, wet land. A long coast and the richest ground besides.", chosen_for: Trait::River },
-    Ready { seed: 3, knobs: "lat=32.75,lon=-5.7", name: "Archipelago", says: "The corner of a great island and two smaller ones across narrow seas, with islets between. The longest coast of the first 48 planets, and forest, steppe and desert side by side.", chosen_for: Trait::Islands },
+    Ready { seed: 30, knobs: "", name: "Average world", says: "A plain planet to begin on, with some land of each kind and none the most by far. Two fifths dry steppe and scrub, a third savanna and forest, and a little mountain.", chosen_for: Trait::Average },
+    Ready { seed: 1, knobs: "", name: "Mountainous", says: "The most mountain of the first 48 planets, a fifth of its land, with peaks over 5,000 m and polar ground on the heights. Some 1,000 km² of lakes lie among them.", chosen_for: Trait::Mountains },
+    Ready { seed: 34, knobs: "", name: "Lake", says: "Half land, most of it dry steppe and scrub, with one great lake of near 600 km².", chosen_for: Trait::Lakes },
+    Ready { seed: 38, knobs: "", name: "River", says: "The greatest river of the first 48 planets, 190 m³/s, comes in across its frontier. Tropical forest and dry scrub, and coal under more of the ground than on most.", chosen_for: Trait::River },
+    Ready { seed: 39, knobs: "", name: "Strait", says: "A mainland and a great island across a narrow strait, with an islet off it. Hills and rivers on both shores, and almost no coal.", chosen_for: Trait::Strait },
 ];
 
 /// Every planet a release carries, with its knobs: the first game's, then the
 /// ready ones. Each adds its region (about 20 MB since the region is twice the
 /// area, 20 December 2026) and its globe (12.5 MB, already deflated) to the
-/// folder, the archipelago's globe being planet 3's own, and a minute or two to
-/// the making of a version.
+/// folder (a region put by hand on a planet carried already would share its
+/// globe), and a minute or two to the making of a version.
 pub fn planets() -> Vec<(u64, &'static str)> {
     std::iter::once((FIRST, "")).chain(READY.iter().map(|r| (r.seed, r.knobs))).collect()
 }
@@ -424,22 +414,22 @@ mod tests {
     fn a_trait_holds_where_the_planet_has_it() {
         let plain = Measures { land: 58.0, groups: [22.0, 51.0, 22.0, 5.0, 0.0], mountains: 5.0, highest: 1332.0, lakes: 28.0, largest_lake: 14.0, river: 13.0, coal: 254, ore: 169, masses: 2, largest_mass: 90.0 };
         assert!(Trait::Average.holds(&plain).0);
-        for t in [Trait::Mountains, Trait::Lakes, Trait::River, Trait::Islands] {
+        for t in [Trait::Mountains, Trait::Lakes, Trait::River, Trait::Strait] {
             assert!(!t.holds(&plain).0, "{t:?}");
         }
-        assert!(Trait::Mountains.holds(&Measures { mountains: 35.0, highest: 4648.0, ..plain.clone() }).0);
-        assert!(Trait::Lakes.holds(&Measures { lakes: 712.0, ..plain.clone() }).0);
-        assert!(Trait::River.holds(&Measures { river: 163.0, ..plain.clone() }).0);
-        assert!(Trait::Islands.holds(&Measures { masses: 4, largest_mass: 74.0, ..plain.clone() }).0);
-        // (planet 3's own region: four islands, but most of the land on one)
-        assert!(!Trait::Islands.holds(&Measures { masses: 4, largest_mass: 84.0, ..plain.clone() }).0);
+        assert!(Trait::Mountains.holds(&Measures { mountains: 22.2, highest: 5024.0, ..plain.clone() }).0);
+        assert!(Trait::Lakes.holds(&Measures { lakes: 589.0, ..plain.clone() }).0);
+        assert!(Trait::River.holds(&Measures { river: 190.0, ..plain.clone() }).0);
+        assert!(Trait::Strait.holds(&Measures { masses: 3, largest_mass: 70.0, ..plain.clone() }).0);
+        // (planet 46's own region: three landmasses, but most of the land on one)
+        assert!(!Trait::Strait.holds(&Measures { masses: 3, largest_mass: 82.0, ..plain.clone() }).0);
         assert!(!Trait::Average.holds(&Measures { mountains: 35.0, ..plain.clone() }).0);
         assert!(Trait::River.holds(&plain).1.contains("13 m³/s"));
     }
 
     /// Each ready planet is carried, with its knobs read as the game reads
     /// them: the first game's land is the game's as it comes, a planet with no
-    /// knob is the same land, and the archipelago's region, put by hand, is
+    /// knob is the same land, and a region put by hand (none is now) would be
     /// its land and so its file's name. No two are the same region, and each
     /// names itself and says what it is.
     #[test]

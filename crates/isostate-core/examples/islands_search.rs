@@ -69,10 +69,13 @@ fn main() {
     let arg = |name: &str| a.iter().position(|s| s == name).and_then(|i| a.get(i + 1)).cloned();
     let step: f64 = arg("--step").map_or(24.0, |s| s.parse().unwrap());
     let best: usize = arg("--best").map_or(6, |s| s.parse().unwrap());
+    // `--knobs NAME=VALUE,...`: the globe's knobs every planet is made with (island.rs), before the place's
+    let base = arg("--knobs").map(|k| format!("{k},")).unwrap_or_default();
     globeland::hold_planets(true);
     for seed in seeds(a.first().map_or("3", String::as_str)) {
         // the planet made (or its region read) once, and held
-        let p = Rules::Game.params();
+        let mut p = Rules::Game.params();
+        Island::parse(base.trim_end_matches(',')).and_then(|i| i.set(&mut p)).expect("--knobs");
         if let Err(e) = globeland::area(seed, &p.land.globe) {
             println!("{seed}\t{e}");
             continue;
@@ -84,7 +87,10 @@ fn main() {
                 let s = p.land.globe.settings().unwrap();
                 let pl = isostate_globe::make(seed, &s);
                 let worn = isostate_globe::wear(&pl);
-                std::sync::Arc::new((pl, worn))
+                let whole = std::sync::Arc::new((pl, worn));
+                // held, so that each place measured is laid flat from it and not made again
+                globeland::give_to_hand(seed, &p.land.globe, whole.clone());
+                whole
             }
         };
         let w = &whole.1;
@@ -114,17 +120,20 @@ fn main() {
                     // 100 km² is 6.25 points of 16 km²
                     let big = m.iter().filter(|&&k| k >= 7).count();
                     let largest = 100.0 * m.iter().copied().max().unwrap_or(0) as f64 / n_land.max(1) as f64;
-                    if big >= 4 && largest <= 85.0 {
-                        // the score: more landmasses, and the largest smaller
-                        found.push((big as f64 * 100.0 - largest, big, largest, lat, lon));
-                    }
+                    // the coast: land points with sea beside them, which islands have most of
+                    let coast = (0..on.len()).filter(|&c| on[c] && {
+                        let (x, y) = (c % nx, c / nx);
+                        (x > 0 && !on[c - 1]) || (x + 1 < nx && !on[c + 1]) || (y > 0 && !on[c - nx]) || (y + 1 < ny && !on[c + nx])
+                    }).count();
+                    // the score: more landmasses, the largest smaller, the coast longer
+                    found.push((big as f64 * 100.0 - largest + coast as f64 / 10.0, big, largest, lat, lon));
                 }
                 lon += dlon;
             }
             lat += dlat;
         }
         found.sort_by(|a, b| b.0.total_cmp(&a.0));
-        eprintln!("planet {seed}: {} places screened as four landmasses or more", found.len());
+        eprintln!("planet {seed}: {} places half land (radius {r:.0} km, {} cells); the best screened {:?}", found.len(), w.grid.n, found.iter().take(5).map(|f| (f.1, f.2.round(), f.3, f.4)).collect::<Vec<_>>());
         // the best, no two within 100 km of each other
         let mut taken: Vec<(f64, f64)> = Vec::new();
         for &(_, big, largest, lat, lon) in &found {
@@ -134,13 +143,13 @@ fn main() {
             let near = taken.iter().any(|&(la, lo)| {
                 let dy = (la - lat).to_radians() * r;
                 let dx = (lo - lon).to_radians() * r * lat.to_radians().cos();
-                (dx * dx + dy * dy).sqrt() < 100.0
+                (dx * dx + dy * dy).sqrt() < 80.0
             });
             if near {
                 continue;
             }
             taken.push((lat, lon));
-            let knobs = format!("lat={lat:.2},lon={lon:.2}");
+            let knobs = format!("{base}lat={lat:.2},lon={lon:.2}");
             match measured(seed, &knobs) {
                 Ok((mb, ml, lp)) => println!("{seed}\t{knobs}\tscreen {big} {largest:.0}%\tmeasured {mb} masses, largest {ml:.0}%, land {lp:.0}%"),
                 Err(e) => println!("{seed}\t{knobs}\t{e}"),
