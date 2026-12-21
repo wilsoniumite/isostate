@@ -18,8 +18,6 @@ What changed for a player in each marked version, the newest first. The game sho
 
 **A tax on rent, and poor relief.** On the Laws tab, Tax base says whether schools and pensions are paid from wages or from rent. Poor relief gives workers short of food the money to buy it, out of their town's rent. Coverage, beside the rent dividend, says how much of a modest living for everybody the rent could pay. Where the granary is empty, the parish's shillings feed nobody.
 
-**Laws can come by voice.** Laws come, on the Laws tab, is By the book or By voice. By voice, a law left to Automatic changes once its voters gain from it four years running. The vote widens when holding the others down costs more than giving way. So far the owners always find giving way dearer.
-
 **Saves from 0.8 stay in 0.8.** A save now holds the treasury's rate on rent, the parish's relief and the laws by voice. A game saved by 0.8.0 no longer opens here; finish it in 0.8.0.
 
 **A good's map reads at a glance.** Who makes it is a disc at each town, as large as its output. Where it goes is a line from seller to buyer along its road, narrowing toward the buyer. Search a good and these come on with its price beneath, each with a key. The brown that once covered a whole market area has been given notice.
@@ -27,6 +25,8 @@ What changed for a player in each marked version, the newest first. The game sho
 **The clock names the January you chose.** Sent back to 1925, the date reads January 1925, not 1924. Begin again starts a game the way the last one began. A town that trades with nobody says none. The accountants have stopped writing minus nothing.
 
 **Metals come from more than one ore.** Lead, zinc and gold can be won from massive sulphide ore, which every planet has. Tin and platinum can be washed from placers, and aluminium made with sodium. A region without one ore may now have another. The lead miners of planet 7 have stopped waiting for a rock that was never coming.
+
+**Laws can come by voice.** Laws come, on the Laws tab, is By the book or By voice. By voice, a law left to Automatic changes once its voters gain from it four years running. The vote widens when holding the others down costs more than giving way. So far the owners always find giving way dearer.
 
 ## 0.8.0
 
