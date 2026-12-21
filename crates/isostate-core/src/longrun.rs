@@ -85,8 +85,8 @@ pub struct LongrunState {
     pub y0: i64,
     /// Unread since 21 December 2026, when the freight stopped riding on the
     /// anchor (it was the anchor the freight was reckoned against from
-    /// `freight_from`). Kept, always nought now, so that the saves of 0.8 and
-    /// 0.9 open (`state_file::LAYOUT`); it goes with the next change of layout.
+    /// `freight_from`). Kept, always nought now, so that the save's layout did
+    /// not change for it (`state_file::LAYOUT`); it goes with the next change.
     pub freight_base: f64,
 }
 

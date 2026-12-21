@@ -64,6 +64,8 @@ pub const LAWS: Rows = &[
     ("state.pension_age", "Pension age"),
     ("state.pension_share", "Pension"),
     ("state.university_share", "University places"),
+    ("state.tax", "Tax base"),
+    ("state.relief", "Poor relief"),
 ];
 
 /// The group the laws' entries carry (`Entry::rule`).
@@ -97,6 +99,8 @@ pub fn display_value(name: &str, value: &Value) -> String {
         "money.growth" | "hurdle" | "canals.hurdle" | "rail_hurdle" | "state.pension_share"
         | "state.university_share" | "harvest.foreseen" | "discovery_rate" | "trade_cap" | "rent_by_head" => format!("{}%", rounded(100.0 * x)),
         "state.school_years" => format!("{} years", rounded(x)),
+        // the laws of two answers, by their words
+        "state.tax" | "state.relief" => FIGURES.iter().find(|f| f.0 == name).and_then(|f| f.1.iter().find(|o| o.1 == x)).map_or_else(|| rounded(x).to_string(), |o| o.0.to_string()),
         _ => rounded(x).to_string(),
     }
 }
@@ -106,12 +110,14 @@ pub fn display_value(name: &str, value: &Value) -> String {
 /// (below nothing) leaves the law to the book of acts; any other figure
 /// overrides it from the year it is set (docs/rules/state.md). The rent
 /// dividend's ends are the two old answers, the landlords and the commons.
-pub const FIGURES: [(&str, &[(&str, f64)]); 5] = [
+pub const FIGURES: [(&str, &[(&str, f64)]); 7] = [
     ("rent_by_head", &[("None", 0.0), ("25%", 0.25), ("50%", 0.5), ("All", 1.0)]),
     ("state.school_years", &[("The book", -1.0), ("None", 0.0), ("6 years", 6.0), ("9 years", 9.0), ("11 years", 11.0), ("13 years", 13.0)]),
     ("state.pension_age", &[("The book", -1.0), ("60", 60.0), ("65", 65.0), ("70", 70.0)]),
     ("state.pension_share", &[("The book", -1.0), ("None", 0.0), ("20%", 0.2), ("25%", 0.25), ("40%", 0.4)]),
     ("state.university_share", &[("The book", -1.0), ("None", 0.0), ("5%", 0.05), ("15%", 0.15), ("33%", 0.33), ("50%", 0.5)]),
+    ("state.tax", &[("Pay", 0.0), ("Rent", 1.0)]),
+    ("state.relief", &[("None", 0.0), ("Parish", 1.0)]),
 ];
 
 /// The word a name fixed when the island is made carries in place of offers.
@@ -213,6 +219,7 @@ fn skipped_inside(P: &Params, rule: &str) -> Vec<(&'static str, Value)> {
         "works" => vec![
             ("plant_parts", json!(P.works.plant_parts)), ("whole_plant", json!(P.works.whole_plant)),
         ],
+        "state" => vec![("tax", json!(P.state.tax)), ("relief", json!(P.state.relief))],
         _ => Vec::new(),
     }
 }

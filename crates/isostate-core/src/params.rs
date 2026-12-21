@@ -1082,6 +1082,11 @@ impl Params {
         if !(0.0..=1.0).contains(&self.rent_by_head) {
             return Err(format!("params: rent_by_head is a part of the rent, 0 to 1, not {}", self.rent_by_head));
         }
+        for (name, v) in [("state.tax", self.state.tax), ("state.relief", self.state.relief)] {
+            if v != 0.0 && v != 1.0 {
+                return Err(format!("params: {name} is one of two answers, 0 or 1, not {v}"));
+            }
+        }
         crate::prices::check(self).map_err(|e| format!("params: {e}"))?;
         crate::tasks::check(self).map_err(|e| format!("params: {e}"))?;
         crate::agents::check(self).map_err(|e| format!("params: {e}"))?;
