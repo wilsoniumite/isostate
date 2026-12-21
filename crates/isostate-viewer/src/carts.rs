@@ -620,6 +620,8 @@ pub fn maybe_check(r: &Replay, g: &Ground, cen: &[(f32, f32)]) -> bool {
             "worn {}: {} links drawn closing {} squares ({} with a cell of town ground), {} of them diagonals, against {} links closing {} by every road; of the carting, {:.3} on roads drawn, {:.3} on made roads not drawn, {:.3} on tracks",
             m.year, m.drawn, m.closed, m.closed_town, m.diagonals, m.today, m.today_closed, m.carted_drawn / all, m.carted_road_not_drawn / all, m.carted_track / all
         );
+        eprintln!("{}", network::kinds_check(r, &g.worn, k));
+        eprintln!("{}", network::climbs_check(r, k));
         for line in network::water_check(r, g, cen, k) {
             eprintln!("{line}");
         }

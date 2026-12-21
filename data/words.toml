@@ -29,6 +29,11 @@ says = "The most a firm can make in a month with its equipment."
 see = ["size", "utilisation", "equipment"]
 wiki = ["Productive capacity"]
 
+[term.closed]
+name = "Closed"
+says = "The year the firm shut for good. Its buildings stand empty for a few years, and then they are cleared."
+see = ["firm", "capacity"]
+
 [term.size]
 name = "Size"
 says = "A firm's capacity relative to the standard for its method. At ×2 the firm can make twice the standard output each month."

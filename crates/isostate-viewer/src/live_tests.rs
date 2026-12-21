@@ -1466,7 +1466,7 @@ fn the_roads_drawn_are_those_the_carts_wore_and_close_few_squares() {
     let last = (game.last_year() - s.content.start_year) as usize;
     let mut before: Vec<(usize, usize, u8)> = Vec::new();
     for k in 0..=last {
-        let drawn = crate::network::drawn_links(&r, &worn, k);
+        let drawn = crate::network::worn_links(&r, &worn, k);
         let made = |c: usize| r.trans[k * r.n + c] & 3 >= 2;
         for l in &before {
             if made(l.0) && made(l.1) && !drawn.iter().any(|d| (d.0, d.1) == (l.0, l.1)) {
@@ -1477,6 +1477,17 @@ fn the_roads_drawn_are_those_the_carts_wore_and_close_few_squares() {
                 assert!(quiet, "year {k}: the road {l:?} drawn before is gone, though the carts wore it in the last twenty years");
             }
         }
+        // and of those, a road where enough goes along it by cart, a path where less, and nothing
+        // where least (a street between two squares of town ground, and a state's road, always a road)
+        let kinds: std::collections::HashMap<(usize, usize), u8> = crate::network::drawn_links(&r, &worn, k).into_iter().map(|(a, b, lv)| ((a, b), lv)).collect();
+        for &(a, b, lv) in &drawn {
+            let carries = crate::network::carted(&r, k, a, b);
+            let town = crate::network::town_ground(&r, k, a) && crate::network::town_ground(&r, k, b);
+            let state = r.trans[k * r.n + a] & r.trans[k * r.n + b] & (64 | 128) != 0;
+            let want = if town || state || carries >= crate::network::ROAD_CARRIES { Some(lv) } else if carries >= crate::network::PATH_CARRIES { Some(crate::network::PATH) } else { None };
+            assert_eq!(kinds.get(&(a, b)).copied(), want, "year {k}: the link {a} to {b} carries {carries}");
+        }
+        assert!(kinds.len() <= drawn.len());
         before = drawn;
     }
     let m = crate::network::measure(&r, &worn, last);

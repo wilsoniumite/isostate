@@ -1885,6 +1885,10 @@ fn farm_share(r: &Replay, k: usize, c: usize, x: f32, z: f32) -> f32 {
     0.32 * reach * gather
 }
 
+/// How many of the farmsteads its grass would have stand on open range (`world::YearLand::range`).
+/// Picked by hand.
+const RANGE_FARMS: f32 = 0.15;
+
 /// A farmstead stands just inside a hedge of its field, square to it.
 fn farm_spot(g: &Ground, s: Slot) -> Slot {
     let f = world::field_at(g, s.x, s.z);
@@ -2406,7 +2410,9 @@ fn build_year_inner(r: &Replay, g: &Ground, slots: &Slots, cen: &[(f32, f32)], k
             continue;
         }
         let (cls, _) = land.at(s.place);
-        if !(cls == world::FARM || cls == world::PASTURE) || near_plot(s.x, s.z) || roads.nearest(s.x, s.z, 0.03).is_some() {
+        // (nor on open range: nobody has fenced it, `YearLand::range`)
+        let range = land.range.get(s.place.parcel as usize).is_some_and(|&x| x);
+        if range || !(cls == world::FARM || cls == world::PASTURE) || near_plot(s.x, s.z) || roads.nearest(s.x, s.z, 0.03).is_some() {
             continue;
         }
         // the hedges are fuller of trees near a wood than out on the open plain
@@ -2429,7 +2435,9 @@ fn build_year_inner(r: &Replay, g: &Ground, slots: &Slots, cen: &[(f32, f32)], k
         let c = s.wcell as usize;
         // the farm is of the land it stands on
         let (main, _) = land.at(s.place);
-        if year < open || !(main == world::FARM || main == world::PASTURE) || s.u > farm_share(r, k, c, s.x, s.z) || near_plot(s.x, s.z) {
+        // (a lonely holding now and then on open range, `YearLand::range`)
+        let lonely = if land.range.get(s.place.parcel as usize).is_some_and(|&x| x) { RANGE_FARMS } else { 1.0 };
+        if year < open || !(main == world::FARM || main == world::PASTURE) || s.u > lonely * farm_share(r, k, c, s.x, s.z) || near_plot(s.x, s.z) {
             continue;
         }
         if roads.nearest(s.x, s.z, 0.075).is_some() {
