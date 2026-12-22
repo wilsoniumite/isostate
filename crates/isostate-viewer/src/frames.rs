@@ -668,6 +668,8 @@ pub fn add(app: &mut App, measure: Option<String>) {
         app.add_systems(Stamp(i), move |mut rec: ResMut<Recorder>| rec.stamps[i as usize - 1] = Instant::now());
     }
     app.add_systems(Stamp(5), end);
+    // (added with the game's own, so it runs each time a game begins: `program::game_part`)
+    app.add_systems(Startup, |mut rec: ResMut<Recorder>| rec.begin_anew());
 
     // the extract, and the wait for the render thread before it
     if let Some(render) = app.get_sub_app_mut(RenderApp) {
@@ -825,6 +827,17 @@ fn mesh_bytes(m: &Mesh) -> usize {
 
 fn ms(a: Instant, b: Instant) -> f32 {
     b.saturating_duration_since(a).as_secs_f32() * 1e3
+}
+
+impl Recorder {
+    /// A game begins: the recorder is the program's and kept from the game before, whose last frame
+    /// is not to be read against this one's first. The hand-over's count begins again at nought, and
+    /// the time in the menu between them is no frame.
+    fn begin_anew(&mut self) {
+        let now = Instant::now();
+        (self.cur, self.seen, self.begun, self.cpu_begun) = (None, None, now, thread_cpu_ns());
+        self.stamps.fill(now);
+    }
 }
 
 /// Before `First`: the frame before is complete (its extract has run), and this one begins.

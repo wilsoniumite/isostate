@@ -1392,6 +1392,18 @@ mod tests {
         assert_eq!(sc.meshes.len(), parts.len());
         assert_eq!(sc.meshes[at], canal(&Inputs { r: &r, g: &g, slots: &slots, cen: &cen, k: 0, lk: &lk, lod: &lod, land: &crate::world::year_land(&r, &g, 0) }, 0));
         assert_eq!(sc.meshes[..at], without.meshes[..]);
+        // built again for the camera alone, on the towns' layout of the build before and with none
+        // to go by: every mesh the camera's builds put on screen is the whole build's
+        for anew in [false, true] {
+            let mut slots = slots.clone();
+            if anew {
+                slots.layout = Default::default();
+            }
+            let again = build_scenery(MESHES, &r, &g, &slots, &cen, 0, &lk, lod, Built::Camera);
+            for (i, &p) in list(MESHES).iter().enumerate().filter(|(_, p)| MESHES[p.row].camera) {
+                assert!(again.meshes[i] == without.meshes[i], "{} built for the camera alone is another (layout kept: {})", name(MESHES, p), !anew);
+            }
+        }
         // fingerprinted and counted under its own word
         assert_eq!(sums(table, &sc.meshes), format!("{}, canals {:016x}", sums(MESHES, &without.meshes), mesh_sum(&sc.meshes[at])));
         assert_eq!(counts(table, &sc.meshes), format!("{}, canals 3", counts(MESHES, &without.meshes)));
