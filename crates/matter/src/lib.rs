@@ -116,6 +116,33 @@ pub fn stuck(all: &Catalogue, known: &dyn Fn(IdeaId) -> bool) -> Vec<Stuck> {
     lacking::stuck(all, known)
 }
 
+/// When things could first be had, if every idea came in its own year.
+#[derive(Clone, Debug, Default, Serialize, Deserialize)]
+pub struct FirstHad {
+    /// Each good, the year in which history had it common, and the first year in which it can
+    /// be made. A good that comes later here than in history waits for something it never
+    /// needed.
+    pub goods: Vec<(String, Option<i32>, Option<i32>)>,
+    pub ways: Vec<Way>,
+}
+
+/// One way of making something.
+#[derive(Clone, Debug, Default, Serialize, Deserialize)]
+pub struct Way {
+    pub name: String,
+    /// The year of the last idea that it or its plant asks for.
+    pub thought_of: i32,
+    /// The first year in which everything that goes into it can be had.
+    pub had: Option<i32>,
+    /// What it still waited for in the year before that.
+    pub waited_for: Vec<String>,
+}
+
+/// Goes through history idea by idea. Asked by a command and not at every start.
+pub fn first_had(all: &Catalogue) -> FirstHad {
+    lacking::first_had(all, calendar::FIRST_YEAR)
+}
+
 /// What would make every sum below come out as nonsense.
 fn cannot_begin(physics: &Physics, here: &Here, hands: &spine::hands::Hands) -> Vec<Trouble> {
     let trouble = |entry: &str, what: String| Trouble { file: physics.name.clone(), entry: entry.to_string(), what };

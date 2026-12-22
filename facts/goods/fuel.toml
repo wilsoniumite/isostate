@@ -1219,6 +1219,16 @@ mark = "worked_out"
 source = "7 t of cover for each tonne; the hauling is what hands would need and diggers take nearly all of it"
 
 [[recipe]]
+key = "coking_coal.outcrop"
+makes = { coking_coal = 1.0 }
+hours = { hauling = 7.0, tending = 1.5 }
+moves = [{ tonnes = 1.4, along_m = 40, up_m = 8 }]
+craft = "miner"
+at_home = true
+mark = "worked_out"
+source = "as with black coal: bell pits and drifts at the outcrop, a man and a boy raised about a tonne and a quarter in a day"
+
+[[recipe]]
 key = "coking_coal.shaft"
 makes = { coking_coal = 1.0 }
 hours = { hauling = 4.3, tending = 2.2, judging = 0.25 }

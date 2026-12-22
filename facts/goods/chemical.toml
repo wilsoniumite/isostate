@@ -304,8 +304,8 @@ craft = "founder"
 heat_mj = 14000
 heat_c = 1200
 power_kwh = 220
-plant = "aluminium_works"
-runs_a_year = 9000
+plant = "carbon_works"
+runs_a_year = 2000
 wears = { firebrick = 0.02 }
 days = 25
 knows = ["power_station", "gasworks"]
@@ -341,8 +341,8 @@ craft = "founder"
 heat_mj = 15000
 heat_c = 1200
 power_kwh = 220
-plant = "aluminium_works"
-runs_a_year = 7000
+plant = "carbon_works"
+runs_a_year = 1600
 wears = { firebrick = 0.02 }
 days = 25
 knows = ["power_station"]
@@ -1449,6 +1449,30 @@ crew = { tending = 28000, judging = 9000 }
 knows = ["cheap_steel", "induction_motor"]
 mark = "unchecked"
 source = "from memory of works about 1930"
+
+[[build]]
+key = "carbon_works"
+kind = "plant"
+size_is = "mixers, presses and a ring of baking pits, 2,000 t of baked carbon a year"
+parts = [
+  { key = "walls", asks = { wall_mill = 780 }, grows = "skin", years = 90 },
+  { key = "roof", asks = { roof_hall = 1500 }, grows = "volume", years = 50 },
+  { key = "baking pits and flues", goods = { firebrick = 420, bricks = 300, steel = 12 }, grows = "skin", years = 12 },
+  { key = "crushers, mixers and presses", goods = { machinery = 48, cast_iron = 22 }, grows = "volume", years = 22 },
+  { key = "crane and pitch tanks", goods = { steel = 26, machinery = 8 }, grows = "volume", years = 25 },
+]
+hours = { hauling = 9000, tending = 21000, judging = 1800 }
+craft = "mason"
+floor_m2 = 1500
+yard_m2 = 4500
+steepest = 0.03
+weighs_t_m2 = 6
+months = 11
+sizes = [0.05, 60]
+crew = { tending = 5000, judging = 1500 }
+knows = ["power_station"]
+mark = "unchecked"
+source = "from memory of the carbon works of the 1890s, which sold rods for arc lamps and blocks for furnaces. A smelter has a carbon shop of its own; that is another works under the same roof"
 
 [[build]]
 key = "rubber_works"

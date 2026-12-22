@@ -537,6 +537,6 @@ hours = { tending = 0.22, judging = 0.02 }
 power_kwh = 28
 fuels = ["coal", "fuel_oil", "natural_gas", "brown_coal"]
 plant = "cement_works"
-knows = ["cement", "machine_shop", "steam_turbine"]
+knows = ["rotary_kiln", "machine_shop"]
 mark = "unchecked"
 source = "Eckel, Cements, Limes and Plasters, from memory"

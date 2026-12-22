@@ -116,6 +116,7 @@ pub(super) fn of(all: &Catalogue, build: &Build, recipes: &[RecipeId], year: i32
         "copper_smelter" | "lead_smelter" | "tin_smelter" => vec![each(Furnace, 0.5, 6.0, 4.0, 5.0).hot(), hall(y, 0.8, 9.0), one(PipeBridge, 26.0, 2.5, 3.0), stack(y, 50.0)],
         "zinc_retorts" => vec![hall(y, 0.6, 9.0), each(LongKiln, 1.5, 22.0, 5.0, 6.0).hot(), each(Chimney, 2.0, 3.0, 3.0, 30.0).hot()],
         "aluminium_works" => vec![each(Silo, 0.6, 7.0, 7.0, 18.0), each(LongKiln, 2.0, 40.0, 5.0, 7.0).hot(), one(Transformers, 26.0, 10.0, 7.0), floor(Shed, 0.4, 12.0), floor(Shed, 0.4, 12.0), hall(y, 0.2, 11.0), stack(y, 36.0)],
+        "carbon_works" => vec![each(LongKiln, 1.0, 34.0, 9.0, 5.0).hot(), hall(y, 0.6, 10.0), floor(Shed, 0.4, 7.0), one(Tank, 6.0, 6.0, 6.0), stack(y, 36.0)],
         "refinery_electric" => vec![one(Transformers, 14.0, 8.0, 6.0), hall(y, 1.0, 11.0), each(Vat, 1.0, 5.0, 5.0, 4.0)],
         "wire_works" | "tube_works" => vec![each(Furnace, 2.0, 5.0, 4.0, 5.0).hot(), hall(y, 0.75, 9.0), store(y, 0.25), stack(y, 22.0)],
         "magnet_works" | "rare_metal_works" => vec![each(Vat, 0.8, 4.0, 4.0, 4.0), shop(y, 1.0, false), each(Tank, 1.5, 6.0, 6.0, 8.0)],
@@ -127,6 +128,7 @@ pub(super) fn of(all: &Catalogue, build: &Build, recipes: &[RecipeId], year: i32
         "glass_cone" => vec![floor(Workshop, 0.4, 5.0), each(BottleKiln, 1.0, 15.0, 15.0, 25.0).hot(), floor(Workshop, 0.3, 5.0)],
         "sheet_glass_works" => vec![each(Silo, 2.0, 5.0, 5.0, 16.0), hall(y, 0.5, 14.0), floor(Shed, 0.5, 9.0), stack(y, 48.0)],
         "cement_works" => vec![floor(Shed, 0.4, 10.0), each(LongKiln, 1.0, 56.0, 5.0, 8.0).hot(), hall(y, 0.6, 12.0), each(Silo, 0.4, 9.0, 9.0, 28.0), stack(y, 55.0)],
+        "cement_kilns" => vec![one(Pond, 18.0, 9.0, 0.5), each(BottleKiln, 0.25, 8.0, 8.0, 19.0).hot(), floor(Workshop, 0.6, 7.0), floor(Workshop, 0.4, 5.0)],
         "concrete_yard" => vec![each(Silo, 0.7, 4.0, 4.0, 14.0), one(Conveyor, 16.0, 2.4, 8.0), floor(Shed, 1.0, 8.0), one(Gantry, 24.0, 8.0, 10.0)],
         "plaster_works" => vec![each(Silo, 1.0, 5.0, 5.0, 14.0), each(Vat, 1.0, 4.0, 4.0, 5.0).hot(), shop(y, 1.0, false), stack(y, 18.0)],
         // Wood and paper

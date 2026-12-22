@@ -5276,7 +5276,7 @@ kind = "plant"
 size_is = "one Catalan hearth with its water hammer, 40 t of bar a year"
 parts = [
   { key = "hearth and house", goods = { building_stone = 60, timber = 14 }, asks = { roof_hall = 90 }, grows = "skin", years = 40 },
-  { key = "hammer, wheel and bellows", goods = { timber = 14, wrought_iron = 1.2, cast_iron = 0.8, leather = 0.05 }, grows = "volume", years = 12 },
+  { key = "hammer, wheel and bellows", goods = { timber = 14, wrought_iron = 1.2, cast_iron = 0.8, leather = 0.05 }, instead = { cast_iron = { takes = { wrought_iron = 0.9 }, hours = { tending = 250 } } }, grows = "volume", years = 12 },
 ]
 hours = { hauling = 600, tending = 1400, judging = 60 }
 craft = "smith"
@@ -5288,7 +5288,7 @@ months = 4
 sizes = [0.3, 4]
 crew = { judging = 150 }
 mark = "unchecked"
-source = "from memory. The wheel or engine that drives it stands under power"
+source = "from memory. The wheel or engine that drives it stands under power. Where nobody casts iron yet the hammer head is welded up of bars"
 
 [[build]]
 key = "charcoal_furnace"
@@ -5297,7 +5297,7 @@ size_is = "one stack of 8 m, 500 t of pig iron a year"
 parts = [
   { key = "stack", goods = { building_stone = 750, lime = 40, sand_gravel = 120 }, grows = "skin", years = 80 },
   { key = "hearth and lining", goods = { firebrick = 22 }, grows = "skin", years = 2 },
-  { key = "bellows", goods = { timber = 14, leather = 0.2, cast_iron = 2, wrought_iron = 0.6 }, grows = "volume", years = 12 },
+  { key = "bellows", goods = { timber = 14, leather = 0.2, cast_iron = 2, wrought_iron = 0.6 }, instead = { cast_iron = { takes = { wrought_iron = 0.9, timber = 2 }, hours = { tending = 350 } } }, grows = "volume", years = 12 },
   { key = "casting house and charcoal barn", goods = { timber = 40 }, asks = { roof_hall = 520 }, grows = "volume", years = 50 },
 ]
 hours = { hauling = 3500, tending = 5200, judging = 300 }
@@ -5310,7 +5310,7 @@ months = 11
 sizes = [0.4, 4]
 crew = { tending = 1500, judging = 700 }
 mark = "unchecked"
-source = "from memory: a square stack 7 m wide against a bank, so that ore and charcoal are wheeled in at the top"
+source = "from memory: a square stack 7 m wide against a bank, so that ore and charcoal are wheeled in at the top. The first in a land has no cast iron to be built with: its cams, hoops and gudgeons are forged, its nozzle plates are of bar"
 
 [[build]]
 key = "coke_furnace"
@@ -5667,7 +5667,7 @@ parts = [
   { key = "walls", asks = { wall_mill = 3420 }, grows = "skin", years = 90 },
   { key = "roof", asks = { roof_hall = 14000 }, grows = "volume", years = 50 },
   { key = "lye house", goods = { steel = 520, pipes = 190, machinery = 210, pumps = 60 }, grows = "skin", years = 30 },
-  { key = "pots", goods = { steel = 900, firebrick = 520, carbon_electrodes = 700, aluminium = 380 }, grows = "volume", years = 7 },
+  { key = "pots", goods = { steel = 900, firebrick = 520, carbon_electrodes = 700, aluminium = 380 }, instead = { aluminium = { takes = { copper = 770 } } }, grows = "volume", years = 7 },
   { key = "rectifiers", goods = { transformer = 180, copper = 45, machinery = 60 }, grows = "volume", years = 30 },
   { key = "kilns and carbon shop", goods = { firebrick = 420, steel = 240, machinery = 130 }, grows = "skin", years = 25 },
 ]
@@ -5682,7 +5682,7 @@ sizes = [0.1, 80]
 crew = { tending = 60000, judging = 12000 }
 knows = ["aluminium_electric"]
 mark = "unchecked"
-source = "from memory of works about 1925"
+source = "from memory of works about 1925. The first of all has bars of copper to bring the current: for the same loss twice the weight of aluminium ones"
 
 [[build]]
 key = "refinery_electric"

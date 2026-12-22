@@ -223,6 +223,40 @@ pub(crate) fn stuck(all: &Catalogue, known: &dyn Fn(IdeaId) -> bool) -> Vec<crat
     found
 }
 
+/// Goes through history idea by idea and writes down when each good and each way of making
+/// could first be had, if everything were thought of in the year in which it was.
+pub(crate) fn first_had(all: &Catalogue, first_year: i32) -> crate::FirstHad {
+    let ideas_of = |r: &Recipe| {
+        let plant = r.plant.map_or(&[][..], |b| &all.builds[b].knows);
+        r.knows.iter().chain(plant).map(|i| all.ideas[*i].year).fold(first_year, i32::max)
+    };
+    let mut years: BTreeSet<i32> = all.ideas.rows().iter().map(|i| i.year.max(first_year)).collect();
+    years.insert(first_year);
+    let mut goods: Table<GoodId, Option<i32>> = Table::filled(all.goods.len(), None);
+    let mut ways: Vec<crate::Way> = all
+        .recipes
+        .rows()
+        .iter()
+        .map(|r| crate::Way { name: r.name.clone(), thought_of: ideas_of(r), had: None, waited_for: Vec::new() })
+        .collect();
+    for year in years {
+        let ground = Ground { all, ores: &|_| true, crops: &|_| true, known: &|i| all.ideas[i].year <= year };
+        let can = ground.can();
+        can.iter().filter(|(_, can)| **can).for_each(|(g, _)| {
+            goods[g].get_or_insert(year);
+        });
+        for (way, r) in ways.iter_mut().zip(all.recipes.rows()).filter(|(w, r)| w.had.is_none() && ground.open(r)) {
+            let wants = ground.wants(r, &can);
+            if wants.is_empty() {
+                way.had = Some(year);
+            } else {
+                way.waited_for = wants;
+            }
+        }
+    }
+    crate::FirstHad { goods: goods.iter().map(|(g, year)| (all.goods[g].name.clone(), all.goods[g].common, *year)).collect(), ways }
+}
+
 fn current(all: &Catalogue) -> Vec<GoodId> {
     all.goods.iter().filter(|(_, g)| g.measure == Measure::Mwh).map(|(id, _)| id).collect()
 }

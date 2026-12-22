@@ -27,6 +27,8 @@ iso-run matter: works the facts out into goods and recipes and says what it foun
   --all            the lists in full, and not only how long they are
   --stuck          what cannot be begun, those goods first on which most others hang, and
                    what the nearest way to each lacks; with --year only by what is known then
+  --late YEARS     goods that can be made only after history had them common, and ways that
+                   wait so many years or more for a thing that goes into them
   --as-if-written  supposes that every good which is named and has no entry lies about for
                    the taking, so that a ring in the facts is not taken for a gap in them
   --strict         fails if a good cannot be made, a recipe is out of balance, or an idea
@@ -47,6 +49,7 @@ fn run(args: &mut Args) -> Result<(), String> {
     let good = args.text("good")?;
     let year = args.text("year")?.map(|y| y.parse::<i32>().map_err(|e| format!("--year {y}: {e}"))).transpose()?;
     let (costs, stuck, all, strict) = (args.flag("costs"), args.flag("stuck"), args.flag("all"), args.flag("strict"));
+    let late = args.text("late")?.map(|y| y.parse::<i32>().map_err(|e| format!("--late {y}: {e}"))).transpose()?;
     args.done()?;
     let facts = &worked.catalogue;
 
@@ -60,6 +63,10 @@ fn run(args: &mut Args) -> Result<(), String> {
         let found = matter::stuck(facts, &known_by(facts, year));
         println!("cannot be begun with land and hands: {}", found.len());
         for s in found { println!("  {:<22} by {:<40} lacks {}\n{:26}frees {}: {}", s.good, s.way, s.lacks.join(", "), "", s.frees.len(), s.frees.join(", ")); }
+        return Ok(());
+    }
+    if let Some(late) = late {
+        too_late(&matter::first_had(facts), late);
         return Ok(());
     }
     if costs {
@@ -94,6 +101,19 @@ fn found(facts: &Catalogue, report: &Report, all: bool) {
     };
     plain("Known in 1750, and cannot be begun with land and hands alone", &report.no_first_way);
     plain("With a single way to them", &report.one_way);
+}
+
+fn too_late(found: &matter::FirstHad, late: i32) {
+    let year = |y: &Option<i32>| y.map_or("never".to_string(), |y| y.to_string());
+    println!("Goods that history had common before they can be made here (no year: there in {})", calendar::FIRST_YEAR);
+    for (good, common, had) in &found.goods {
+        let known = common.unwrap_or(calendar::FIRST_YEAR);
+        if had.is_none_or(|had| had > known) { println!("  {good:<24} common {:<6} first made {}", common.map_or("early".to_string(), |y| y.to_string()), year(had)); }
+    }
+    println!("\nWays that wait {late} years or more after the last idea they ask for");
+    for w in found.ways.iter().filter(|w| w.had.is_none_or(|had| had - w.thought_of >= late)) {
+        println!("  {:<52} thought of {}, first done {:<6} waited for {}", w.name, w.thought_of, year(&w.had), w.waited_for.join(", "));
+    }
 }
 
 fn known_by(facts: &Catalogue, year: i32) -> impl Fn(IdeaId) -> bool + '_ { move |i| facts.ideas.get(i).is_some_and(|i| i.year <= year) }
