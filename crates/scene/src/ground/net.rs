@@ -38,7 +38,13 @@ pub(crate) struct Knot {
     pub on: Option<u32>,
 }
 
-pub(crate) struct Facet { pub knots: [u32; 3], pub on: Option<u32>, pub water: Option<Basin> }
+pub(crate) struct Facet {
+    pub knots: [u32; 3],
+    pub on: Option<u32>,
+    pub water: Option<Basin>,
+    /// Which square of a strewn net it is a part of: from afar that is a field.
+    pub square: Key,
+}
 
 #[derive(Default)]
 pub(crate) struct Net { pub knots: Vec<Knot>, pub facets: Vec<Facet> }
@@ -85,11 +91,14 @@ fn half(a: Spot, b: Spot) -> Spot {
     Spot::new((a.x as i64 + b.x as i64).div_euclid(2) as i32, (a.y as i64 + b.y as i64).div_euclid(2) as i32)
 }
 
-fn finer(out: &mut Vec<([Spot; 3], Option<u32>)>, t: [Spot; 3], on: Option<u32>, wants: &Wants, deep: u8) {
+/// A triangle, the one of the land it is cut from, and the square of a strewn net it lies in.
+type Cut = ([Spot; 3], Option<u32>, Key);
+
+fn finer(out: &mut Vec<Cut>, t: [Spot; 3], on: Option<u32>, square: Key, wants: &Wants, deep: u8) {
     let cut = [wants.cut(t[0], t[1]), wants.cut(t[1], t[2]), wants.cut(t[2], t[0])];
     let n = cut.iter().filter(|c| **c).count();
-    if n == 0 || deep > 14 { return out.push((t, on)); }
-    let mut go = |c: [Spot; 3]| finer(out, c, on, wants, deep + 1);
+    if n == 0 || deep > 14 { return out.push((t, on, square)); }
+    let mut go = |c: [Spot; 3]| finer(out, c, on, square, wants, deep + 1);
     match n {
         3 => {
             let (ab, bc, ca) = (half(t[0], t[1]), half(t[1], t[2]), half(t[2], t[0]));
@@ -152,13 +161,13 @@ pub(crate) fn net(scope: &Scope) -> Net {
     let t = &scope.sight.land.terrain;
     let shortest = FINE_M[scope.size.min(LARGEST) as usize];
     let wants = Wants { scope, dug: dug(scope), longest: longest_m(scope.size), shortest };
-    let mut out: Vec<([Spot; 3], Option<u32>)> = Vec::new();
+    let mut out: Vec<Cut> = Vec::new();
     if scope.size <= LAST_FINE {
         for i in scope.relief.triangles_in(t, &scope.bounds) {
-            finer(&mut out, t.triangles[i as usize].map(|c| t.points[c as usize]), Some(i), &wants, 0);
+            finer(&mut out, t.triangles[i as usize].map(|c| t.points[c as usize]), Some(i), Key(0), &wants, 0);
         }
         // Whatever fell outside while it was made finer.
-        out.retain(|(c, _)| Bounds::of(c).meets(&scope.bounds));
+        out.retain(|(c, ..)| Bounds::of(c).meets(&scope.bounds));
     } else {
         let side = side_m(scope.size);
         let step = side / STREWN as f64;
@@ -169,22 +178,23 @@ pub(crate) fn net(scope: &Scope) -> Net {
                 let at = |a: i32, b: i32| strewn(i + a, j + b, step, of);
                 let (a, b, c, d) = (at(0, 0), at(1, 0), at(1, 1), at(0, 1));
                 // Leaning now one way and now the other.
-                let two = if grain::unit(of.and(i as u32 as u64).and(j as u32 as u64), 3) < 0.5 { [[a, b, c], [a, c, d]] } else { [[a, b, d], [b, c, d]] };
-                for t in two { finer(&mut out, t, None, &wants, 0); }
+                let square = of.and(i as u32 as u64).and(j as u32 as u64);
+                let two = if grain::unit(square, 3) < 0.5 { [[a, b, c], [a, c, d]] } else { [[a, b, d], [b, c, d]] };
+                for t in two { finer(&mut out, t, None, square, &wants, 0); }
             }
         }
     }
 
     let mut net = Net::default();
     let mut found: BTreeMap<Spot, u32> = BTreeMap::new();
-    for (corners, on) in out {
+    for (corners, on, square) in out {
         let known = on.or_else(|| t.triangle_at(middle(corners)).map(|i| i as u32));
         let knots = corners.map(|c| *found.entry(c).or_insert_with(|| {
             net.knots.push(knot(scope, c, known, shortest));
             net.knots.len() as u32 - 1
         }));
         let water = if on.is_some() { known.and_then(|t| basin(&scope.sight.land, t)) } else { water_of(scope, &net, knots, known) };
-        net.facets.push(Facet { knots, on: known, water });
+        net.facets.push(Facet { knots, on: known, water, square });
     }
     net
 }

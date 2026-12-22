@@ -10,6 +10,7 @@ use super::near::{self, Near, round};
 use super::net::{self, Facet, Net};
 use super::poly::{Flat, Lean, Poly, Side};
 use super::relief::Basin;
+use super::sky::{FARMS, share};
 use super::zones::*;
 use super::{Scope, TakenRing, holds, side_m};
 use crate::fields::{On, Seasonal};
@@ -461,28 +462,41 @@ impl Cutting<'_, '_> {
     }
 
     /// From high up one field cannot be told from the next, but farmed country from wild
-    /// can, and where most of the corn is ripe.
+    /// can, and where most of the corn is ripe. So a square of the net is one field, as large
+    /// as one can still see, with a crop of the farms round it.
     fn from_afar(&self, piece: Poly, out: &mut Laid) {
         let mut rest = Some(piece);
         if self.spread.touches(COUNTRY) {
             let (farmed, wild) = piece.cut(&self.spread.lean(COUNTRY), Side::Zone);
             rest = wild;
-            let mix = self.spread.lean(MIX);
-            let mut left = farmed;
-            for (upto, place) in [(0.25, 0.12), (0.5, 0.37), (0.75, 0.63)] {
-                let Some(p) = left else { break };
-                let (more, these) = p.cut(&mix.plus(-upto), Side::Zone);
-                if let Some(t) = these { self.put(&t, self.ploughland(place), self.tract, out); }
-                left = more;
+            if let Some(p) = farmed {
+                out.tone = [(unit(self.facet.square, 5) * 255.0) as u8, shade(self.facet.square)];
+                self.put(&p, self.far_field(), self.tract, out);
+                out.tone = [0; 2];
             }
-            if let Some(p) = left { self.put(&p, self.ploughland(0.88), self.tract, out); }
         }
         let Some(p) = rest else { return };
         let woods = self.spread.touches(FAR_WOODS).then(|| self.spread.lean(FAR_WOODS));
         self.open(p, woods, self.tract, out);
     }
 
-    fn ploughland(&self, place: f64) -> Cloth { Cloth::Plough { tract: self.tract, place: (place * 65535.0) as u16 } }
+    /// What grows on this square: on so many of a hundred as is ploughed there something that is
+    /// sown, and grass on the others.
+    fn far_field(&self) -> Cloth {
+        let sight = self.scope.sight;
+        let [x, y] = self.net.knots[self.facet.knots[0] as usize].at;
+        // The farms may lie a tract or two further on.
+        let ways = [[0.0, 0.0], [900.0, 0.0], [-900.0, 0.0], [0.0, 900.0], [0.0, -900.0], [1600.0, 1600.0], [-1600.0, 1600.0], [-1600.0, -1600.0], [1600.0, -1600.0]];
+        let farm = ways.iter().find_map(|[dx, dy]| {
+            let id = sight.land.tract_at(Spot::from_m(x + dx, y + dy))?;
+            let share = share(sight.land.tracts.get(id)?, &FARMS);
+            (share > 0.08 && self.scope.line(id).is_some_and(|l| !l.crops.is_empty())).then_some((id, share))
+        });
+        let Some((tract, farmed)) = farm else { return Cloth::Meadow { tract: self.tract } };
+        let ploughed = share(&sight.land.tracts[tract], &[Use::Plough]) / farmed;
+        let square = self.facet.square;
+        if unit(square, 6) < ploughed as f64 { Cloth::Plough { tract, place: (unit(square, 7) * 65535.0) as u16 } } else { Cloth::Meadow { tract } }
+    }
 
     #[allow(clippy::too_many_arguments)]
     fn lot(&self, piece: Poly, plan: &Plan, lot: &Lot, path: &Path, u: &Lean, v: &Lean, out: &mut Laid, runs: &mut Vec<Run>) {
