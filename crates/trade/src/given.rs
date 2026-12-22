@@ -54,8 +54,8 @@ base::givens! { pub GIVENS:
     /// Days for which a house or a carrier without an owner waits for partners.
     STAKE_DAYS = 60.0, "days", Chosen, "a guess: long enough for everybody in a town to have thought about it";
     /// Towns a house keeps an eye on: the nearest, and beyond them the largest for their distance.
-    NEAR_TOWNS = 10.0, "count", Chosen, "a guess: a small view (design page 2)";
-    FAR_TOWNS = 6.0, "count", Chosen, "a guess: a small view (design page 2)";
+    NEAR_TOWNS = 4.0, "count", Chosen, "a guess: a small view (design page 2), of towns 45 km apart (TOY.md)";
+    FAR_TOWNS = 3.0, "count", Chosen, "a guess: a small view (design page 2), of a dozen or two towns (TOY.md)";
 
     // ---------------------------------------------------------------- the counter
     /// What a customer carries off at one time, by how the good is packed.
@@ -74,7 +74,7 @@ base::givens! { pub GIVENS:
     /// Added to a carrier's cost for the office, for loss, and as the owner's own.
     KEEPS = 0.12, "share", Chosen, "a guess";
     /// The length of haul for which a carrier is chosen where several could go.
-    HAUL_KM = 40.0, "km", Chosen, "about two market towns further on";
+    HAUL_KM = 55.0, "km", Chosen, "to the next town, 45 km off for a crow (TOY.md)";
     /// Over open ground beside a path.
     OPEN_HARDER = 1.4, "ratio", Chosen, "a guess: hedges, brooks and soft ground";
     /// Hours that go by for somebody who changes from one carrier to the next, or gets on.

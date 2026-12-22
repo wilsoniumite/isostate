@@ -3,24 +3,42 @@
 base::givens! { pub GIVENS:
     // What a market costs and what it saves. The same sum plans the old country, founds a
     // town and ends one.
-    /// Hands without whom nobody comes to a market: an inn, a smith, a baker, a carrier, a
-    /// clerk who sees to the weights.
-    MARKET_HANDS = 24.0, "hands", Chosen, "a guess at the smallest market towns of England; two or three to each of ten trades";
-    /// Journeys to market a year for each head, one of a household going for all.
-    MARKET_TRIPS = 6.0, "journeys a head a year", Chosen, "a household of four or five goes every second week";
-    /// Tonnes that each head in the country sends to market and fetches from it in a year.
-    TONNES_A_HEAD = 1.0, "t a year", Unchecked, "half a tonne of corn sold, the rest fuel, salt, iron, cloth and beasts";
+    /// Hands for each good that a full market deals in. A price needs two who compete for the
+    /// sale; between them they keep a boy.
+    HANDS_A_GOOD = 3.0, "hands", Chosen, "TOY.md: two rivals and a boy; a trade directory of one old county town would check it";
+    /// Hands that a full market needs beside its dealers: weights, council, court, bank, post
+    /// and inns.
+    HALL_HANDS = 70.0, "hands", Chosen, "TOY.md: a guess";
+    /// Hands without whom nobody comes even to a post: an inn, a smith, a baker, a carrier, a
+    /// clerk who sees to the weights. It is enough where nobody can go anywhere else.
+    FIRST_HANDS = 24.0, "hands", Chosen, "a guess at the smallest market towns of England; two or three to each of ten trades";
+    /// People who keep a full market busy, if they have it at their door. The same later on,
+    /// when people buy more kinds of things, and more of each.
+    FEEDS_A_MARKET = 15000.0, "people", Chosen, "TOY.md: some 600 hands, 25 heads to each; from memory, a shop to 40 people in 1759 with two hands in it";
+    /// The same for a post.
+    FEEDS_A_POST = 600.0, "people", WorkedOut, "24 hands, 25 heads to each as for a full market";
+    /// How far from a market place people have it at their door.
+    AT_THE_DOOR_KM = 3.0, "km", Chosen, "TOY.md: forty minutes on foot, so they come for every small thing";
+    /// Journeys to market a year for each head on the land, one of a household going for all.
+    /// The village does the weekly errand.
+    MARKET_TRIPS = 2.0, "journeys a head a year", Chosen, "TOY.md: a farm family of four or five goes some nine times a year";
+    /// Tonnes that each head on the land sends to market and fetches from it in a year. Its
+    /// own bread and firewood never go there.
+    TONNES_A_HEAD = 0.6, "t a year", Chosen, "TOY.md: a third of a tonne of corn sold, the rest salt, iron, cloth and beasts";
+    /// The same two for whoever lives from a works or a pit, and buys all their bread.
+    WORKS_TRIPS = 6.0, "journeys a head a year", Chosen, "a household of four or five goes every second week";
+    WORKS_TONNES = 1.0, "t a year", Unchecked, "half a tonne of food, the rest fuel, beer, cloth and iron";
     /// How fast people walk on a dirt road.
     WALKS_KMH = 4.3, "km/h", Unchecked, "the walker of facts/ways.toml on a dirt road";
     /// Hours of one carter for a tonne and a kilometre where nobody knows a price yet.
-    CART_HOURS = 1.0, "h/t km", WorkedOut, "a cart of 0.4 t at 2.9 km an hour, facts/ways.toml, is 0.86; the rest is the horse";
+    CART_HOURS = 1.6, "h/t km", WorkedOut, "what `trade` makes of facts/ways.toml on the first day: three quarters of a carter to 0.4 t at 2.9 km an hour, paid for idle days as well, 1.1; the rest is the horse, the cart and his keep";
     /// Hours for a tonne of something that cannot be followed to the ground: fetched, cut to
     /// size and brought.
     PLAIN_HOURS = 30.0, "h/t", Chosen, "used on the first day only, when nothing has a price";
     /// How much longer a road is than the flight of a crow.
     WINDS = 1.25, "ratio", Unchecked, "usual for country roads";
     /// Beyond this nobody goes to market and home again.
-    FAR_KM = 30.0, "km", Chosen, "a long day's walk there, a night, and back";
+    FAR_KM = 60.0, "km", Chosen, "TOY.md: two days with a cart";
     /// What an hour on the way is worth beside an hour's pay.
     HOUR_WORTH = 0.4, "ratio", Unchecked, "transport studies put it between a third and a half";
     /// People who live from the work of one pair of hands.
@@ -41,7 +59,7 @@ base::givens! { pub GIVENS:
     /// Food from the meat and milk of an ordinary hectare of old grassland.
     GRASS_FEEDS = 0.35, "million kcal/ha", Unchecked, "from memory: a cow to a hectare and a half";
     /// Share of the people of an old country who live in its towns.
-    IN_TOWNS = 0.22, "share", Unchecked, "England about 1750: a fifth to a quarter, small towns counted";
+    IN_TOWNS = 0.12, "share", Unchecked, "England about 1750 without London, from memory; another tenth lived in small towns that are villages here";
     /// How much faster than its country a town grows: trade goes where trade is.
     LARGE_DRAWS = 1.25, "power", Chosen, "by eye, so that the first town of twenty is four or five times the usual one";
     /// People who have landed on new land.
@@ -136,9 +154,9 @@ base::givens! { pub GIVENS:
 
     // Streets
     /// The shortest street anybody lays out.
-    STREET_LEAST_M = 60.0, "m", Chosen, "five houses on each side";
+    STREET_LEAST_M = 250.0, "m", Chosen, "TOY.md: ten houses stand in one drawn house, and it has two on each side past the corner";
     /// The longest laid out at once.
-    STREET_MOST_M = 500.0, "m", Chosen, "ten minutes there and back; longer ones are two streets";
+    STREET_MOST_M = 600.0, "m", Chosen, "TOY.md: nine drawn houses on each side; longer ones are two streets";
     /// Steeper than this a level row is not laid out.
     EVEN_SLOPE = 0.06, "ratio", Unchecked, "about what a horse and cart like";
     /// Years after which a street without houses is a path in the grass.

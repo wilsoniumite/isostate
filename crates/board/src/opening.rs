@@ -42,6 +42,7 @@ pub struct FirstTown {
     pub at: Spot,
     pub name: String,
     pub why: Said,
+    pub what: crate::Market,
     /// In the town itself, and on the land that sells there.
     pub people: u32,
     pub country_people: u32,

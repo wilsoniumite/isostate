@@ -7,7 +7,7 @@ use crate::given::*;
 use crate::ground;
 use crate::homes::{self, Home, Sky};
 use crate::memory::*;
-use crate::today::{self, Today};
+use crate::today::Today;
 use crate::worth::{self, Curve};
 use base::geo::Bounds;
 use base::*;
@@ -30,6 +30,7 @@ pub(crate) struct Round {
     saves: Vec<(StreetId, f32)>,
     offers: Vec<(TractId, f32)>,
     built_m2: i64,
+    streets_m: f32,
     harbour: bool,
     gone: Vec<StreetId>,
 }
@@ -42,7 +43,7 @@ pub(crate) fn look_round(me: &Towns, look: &Look, today: &Today, id: TownId) -> 
     let mut tray = Tray::new();
 
     // Its streets: how far out they lie, what stands in them
-    struct Seen { id: StreetId, middle: Spot, country: bool, rooms: f64, plots: f64, front_rooms: f64 }
+    struct Seen { id: StreetId, middle: Spot, long_m: f64, country: bool, rooms: f64, plots: f64, front_rooms: f64 }
     let mut streets: Vec<Seen> = Vec::new();
     let mut gone = Vec::new();
     let mut owners: BTreeSet<Party> = BTreeSet::new();
@@ -62,17 +63,17 @@ pub(crate) fn look_round(me: &Towns, look: &Look, today: &Today, id: TownId) -> 
             front += each * n / h.storeys.max(1) as f64;
             plots += look.facts.builds.get(h.build).map_or(0.0, |b| b.floor_m2 + b.yard_m2) * n;
         }
-        streets.push(Seen { id: *sid, middle, country: a.country, rooms, plots, front_rooms: front });
+        streets.push(Seen { id: *sid, middle, long_m: s.line.length_m(), country: a.village.is_some(), rooms, plots, front_rooms: front });
     }
     let all_rooms: f64 = streets.iter().map(|s| s.rooms).sum();
     let extent_m = streets.iter().filter(|s| !s.country).map(|s| s.middle.far(t.at)).fold(300.0, f64::max);
 
     // Where they go every day: the largest works each to its own gate, the rest, shops and
     // workshops and offices, to the middle.
-    let (heads, on_land) = today.heads.get(id.index()).copied().unwrap_or_default();
-    let in_town = heads.saturating_sub(on_land) as f64;
-    let hands = (in_town / g.get(&HEADS_A_HAND)).max(1.0);
-    let mut sited: Vec<(f32, Spot)> = today.sited_in(id).iter().map(|s| (s.hands, s.gate)).collect();
+    let heads = today.heads.get(id.index()).copied().unwrap_or_default();
+    let hands = (t.own() as f64 / g.get(&HEADS_A_HAND)).max(1.0);
+    // Whoever works in a pit two hours away lives there, in a village.
+    let mut sited: Vec<(f32, Spot)> = today.sited_in(id).iter().filter(|s| !t.is_out(s.gate)).map(|s| (s.hands, s.gate)).collect();
     sited.sort_by(|a, b| b.0.total_cmp(&a.0).then(a.1.cmp(&b.1)));
     const GATES: usize = 7;
     sited.truncate(GATES);
@@ -198,7 +199,8 @@ pub(crate) fn look_round(me: &Towns, look: &Look, today: &Today, id: TownId) -> 
         usual_warm: usual_warm as f32,
         usual_saves: usual_saves as f32,
         offers,
-        built_m2: streets.iter().map(|s| s.plots).sum::<f64>() as i64,
+        built_m2: streets.iter().filter(|s| !s.country).map(|s| s.plots).sum::<f64>() as i64,
+        streets_m: streets.iter().filter(|s| !s.country).map(|s| s.long_m).sum::<f64>() as f32,
         harbour: crate::place::has_landing(land, t.at),
         gone,
     })
@@ -245,6 +247,7 @@ impl Towns {
         t.usual_saves = r.usual_saves;
         t.offers = r.offers;
         t.built_m2 = r.built_m2;
+        t.streets_m = r.streets_m;
         t.harbour = r.harbour;
         t.looked = Some(look.day);
     }

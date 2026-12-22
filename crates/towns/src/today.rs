@@ -13,8 +13,12 @@ use std::collections::BTreeMap;
 use std::sync::OnceLock;
 
 pub(crate) struct Today {
-    /// People by town: all of them, and those who live from the land.
-    pub heads: Vec<(u32, u32)>,
+    /// Everybody who belongs to a town.
+    pub heads: Vec<u32>,
+    /// People who live from each tract, by `[farm, works]`: hands in the fields and hands in
+    /// what stands there, with those they feed. Smiths and weavers of the villages live among
+    /// the farms they work for, and are counted with them.
+    pub live: Table<TractId, [f32; 2]>,
     /// Groups by town, and where each town's begin.
     groups: Vec<(TownId, GroupId)>,
     starts: Vec<usize>,
@@ -27,8 +31,9 @@ pub(crate) struct Today {
     pub sited: Vec<Sited>,
     /// The trade of whoever has learnt nothing.
     common: Option<TradeId>,
-    /// What rivers and ores have to offer a town, all over the region. Gone through on the
-    /// first question of a day, and there are days without one.
+    /// Pounds for an hour of common work in the region, each town by its people.
+    pub usual_hour: Option<f64>,
+    /// What rivers and ores offer a place. Few days ask for it.
     offers: OnceLock<BTreeMap<TractId, Place>>,
 }
 
@@ -69,14 +74,11 @@ impl Today {
             safe: ware(Ware::Loan(LoanKind::Safe)),
         };
 
-        let mut heads = vec![(0u32, 0u32); n];
+        let mut heads = vec![0u32; n];
         let mut groups: Vec<(TownId, GroupId)> = Vec::with_capacity(look.board.groups.len());
         for (id, g) in look.board.groups.iter() {
             if g.gone.is_some() || g.town.index() >= n { continue; }
-            let all = g.women + g.men + g.children;
-            let h = &mut heads[g.town.index()];
-            h.0 += all;
-            if g.lives_on == board::LivesOn::Land { h.1 += all; }
+            heads[g.town.index()] += g.women + g.men + g.children;
             groups.push((g.town, id));
         }
         groups.sort_unstable();
@@ -113,7 +115,18 @@ impl Today {
             sited.push(Sited { town: w.town, works: id, tract: s.tract, gate: s.gate, hands: w.hands });
         }
         sited.sort_by_key(|s| (s.town, s.works));
-        Today { heads, groups, starts, rising, on_street, wares, sited, common: common_trade(look), offers: OnceLock::new() }
+        let live = who_lives_where(me, look, &sited);
+        let mut today = Today { heads, live, groups, starts, rising, on_street, wares, sited, common: common_trade(look), usual_hour: None, offers: OnceLock::new() };
+        let (mut paid, mut people) = (0.0, 0.0);
+        for (id, _) in me.towns.iter().filter(|(id, t)| t.stands() && posted(look, *id)) {
+            let Some(hour) = today.hour(look, id) else { continue };
+            // A town founded yesterday counts, if only a little.
+            let n = today.heads[id.index()] as f64 + 1.0;
+            paid += n * hour;
+            people += n;
+        }
+        today.usual_hour = (people > 0.0).then(|| paid / people);
+        today
     }
 
     pub fn offers(&self, look: &Look) -> &BTreeMap<TractId, Place> { self.offers.get_or_init(|| place::offers(look.land, look.facts)) }
@@ -157,6 +170,37 @@ impl Today {
         };
         Some(month * 12.0)
     }
+}
+
+/// One pass over all tracts, so that nobody who adds up the people of a country has to go
+/// through all works for each of them.
+fn who_lives_where(me: &Towns, look: &Look, sited: &[Sited]) -> Table<TractId, [f32; 2]> {
+    let feeds = look.given(&HEADS_A_HAND) as f32;
+    let mut live: Table<TractId, [f32; 2]> = Table::filled(look.land.tracts.len(), [0.0; 2]);
+    // By town: heads on its farms, and heads that live from works outside it.
+    let mut there = vec![[0.0f64; 2]; me.towns.len()];
+    for (id, line) in look.board.tracts.iter() {
+        let Some(l) = live.get_mut(id).filter(|_| line.hands > 0.0) else { continue };
+        l[0] = line.hands * feeds;
+        if let Some(t) = me.sells.get(id).copied().flatten() { there[t.index()][0] += l[0] as f64; }
+    }
+    for s in sited {
+        let Some(l) = live.get_mut(s.tract) else { continue };
+        l[1] += s.hands * feeds;
+        if me.towns.get(s.town).is_some_and(|t| t.is_out(s.gate)) { there[s.town.index()][1] += (s.hands * feeds) as f64; }
+    }
+    // Whoever else lives in the villages works for the village.
+    let more: Vec<f32> = me
+        .towns
+        .rows()
+        .iter()
+        .zip(&there)
+        .map(|(t, [farm, works])| if *farm > 0.0 { ((t.country as f64 - works) / farm).max(1.0) as f32 } else { 1.0 })
+        .collect();
+    for (id, town) in me.sells.iter() {
+        if let (Some(l), Some(t)) = (live.get_mut(id), town) { l[0] *= more[t.index()]; }
+    }
+    live
 }
 
 /// By what somebody is known for good.

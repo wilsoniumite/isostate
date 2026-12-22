@@ -34,8 +34,8 @@ fn town(me: &Towns, look: &Look, id: TownId) -> Option<Vec<Block>> {
         term: "towns.card.people".into(),
         value: Value::Number(t.people as f64, Unit::Count),
         parts: vec![
-            ("towns.card.people.town".into(), t.people.saturating_sub(t.on_land) as f64),
-            ("towns.card.people.land".into(), t.on_land as f64),
+            ("towns.card.people.town".into(), t.own() as f64),
+            ("towns.card.people.land".into(), t.country as f64),
         ],
         measure: None,
     }));
@@ -49,7 +49,9 @@ fn town(me: &Towns, look: &Look, id: TownId) -> Option<Vec<Block>> {
 
     // Is the market worth its keep, as it asks itself once a year
     let today = Today::of(me, look);
-    if let Some((saves, keep)) = me.worth_its_keep(look, &today, id) {
+    if let Some((w, hour)) = me.worth_its_keep(look, &today, id).zip(today.hour(look, id)) {
+        // Hours are what is weighed. On the card they stand at what an hour is paid here.
+        let (saves, keep) = (w.saves * hour, w.keep(t.what) * hour);
         out.push(Block::Heading("towns.card.market".into()));
         out.push(number("towns.card.area", t.area_m2 as f64 / 1.0e6, Unit::SquareKm));
         out.push(Block::Sum {

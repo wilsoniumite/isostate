@@ -54,6 +54,8 @@ ids! {
 
     // What a region holds.
     TownId,
+    /// A place on a town's land where people live together. It trades at the town's prices.
+    VillageId,
     /// A piece of land cut along streams, ridges and changes of soil.
     TractId,
     /// Ground with walls, rails or a hole on it: one owner, one outline.

@@ -126,8 +126,8 @@ impl State {
             let t = TownId::new(i);
             let mut c = council::Council::new(look, t);
             // Which of the old towns can really keep a council shows within the first months.
-            c.stands = old;
-            if old {
+            c.stands = old && town.what == board::Market::Town;
+            if c.stands {
                 c.hall.ask_for_purse(look, tray);
                 let people = town.people as f64;
                 s.of_old.push(build::OfOld::new(c.hall.who, town.at, &services::OF_OLD, people, 0.0));

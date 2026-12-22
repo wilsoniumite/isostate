@@ -154,8 +154,9 @@ fn pits(all: &mut Works, guess: &Guess, look: &Look, opening: &Opening, good: Go
         })
         .collect();
     near.sort_by(|a, b| a.0.total_cmp(&b.0).then(a.2.0.cmp(&b.2.0)));
-    // Carts go no further than they must, but every part of the country has its own.
-    near.truncate(opening.towns.len().div_ceil(3).max(1));
+    // Carts go no further than they must, but every part of the country has its own. A town's
+    // country is fifty kilometres wide, so there may well be a pit on either side of it.
+    near.truncate(opening.towns.len().max(1) * 2);
     let many = near.len().max(1) as f64;
     for (_, n, s, recipe, build) in near {
         let r = &facts.recipes[recipe];
@@ -168,7 +169,8 @@ fn pits(all: &mut Works, guess: &Guess, look: &Look, opening: &Opening, good: Go
 
 /// Ore that anybody can see who walks about in the old country.
 fn ore_that_shows(look: &Look, opening: &Opening) -> Vec<(BedId, Working, Spot)> {
-    const FAR_M: f64 = 25_000.0;
+    // The way to market from the farthest villages (TOY.md).
+    const FAR_M: f64 = 35_000.0;
     look.land
         .beds
         .iter()

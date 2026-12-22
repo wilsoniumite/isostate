@@ -366,7 +366,7 @@ fn onward(me: &Towns, look: &Look, today: &Today, a: &Along, sid: StreetId, s: &
     let Some(under) = look.land.under(end) else { return };
     // What would be built, if there were a street. Its place is not known yet: about as far
     // out as this one ends.
-    let saves = if a.country { 0.0 } else { t.saves(end, winds) };
+    let saves = if a.village.is_some() { 0.0 } else { t.saves(end, winds) };
     let price_m2 = t.curve.ground(saves) / typical;
     let most = look.given(&STREET_MOST_M);
     let ground = Ground { rock: under.rock, slope: under.slope as f64, saves, shops: shops_at(t, saves), free_m2: most * 2.0 * 40.0, price_m2, clears: 0.0 };
@@ -397,14 +397,14 @@ fn onward(me: &Towns, look: &Look, today: &Today, a: &Along, sid: StreetId, s: &
         }
     }
     // Rooms further in save more; a street up a hill costs every load that goes there.
-    let near = |at: Spot| if a.country { -at.far(end) / 1000.0 } else { t.saves(at, winds) - at.far(t.at) / 1.0e6 };
+    let near = |at: Spot| if a.village.is_some() { -at.far(end) / 1000.0 } else { t.saves(at, winds) - at.far(t.at) / 1.0e6 };
     if found.is_none() {
         let wanted = Wanted { plan, long_m, deep_m };
         found = layout::branch(look.land, look.day, &laid, 0, &wanted, &near, 2.0 * t.a_km as f64, luck).map(|l| (l, plan));
     }
     let Some((line, plan)) = found else { return };
     let Some((middle, _)) = line.at(line.length_m() / 2.0) else { return };
-    let saves = if a.country { 0.0 } else { t.saves(middle, winds) };
+    let saves = if a.village.is_some() { 0.0 } else { t.saves(middle, winds) };
     let sides = layout::sides(plan);
     let room = line.length_m() * deep_m * sides as f64;
     let count = p.count.min((room / p.home.plot_m2 as f64) as u32);
@@ -417,7 +417,7 @@ fn onward(me: &Towns, look: &Look, today: &Today, a: &Along, sid: StreetId, s: &
     let plots = count as f64 * p.home.plot_m2 as f64 * price_m2;
     let mut w = wish(who, &part, plots, false, why);
     w.own = (w.cost * who.own_share).max(w.cost.min(who.spare - bought)).max(0.0);
-    let new = NewStreet { town: a.town, plan, deep_m: deep_m as f32, country: a.country, saves: saves as f32, first: Vec::new(), ground, price_m2, wish: Some(w) };
+    let new = NewStreet { town: a.town, plan, deep_m: deep_m as f32, belongs: a.village.map_or(Belongs::Town, Belongs::Village), saves: saves as f32, first: Vec::new(), ground, price_m2, wish: Some(w) };
     deed.lay.push((who.who, line, new));
 }
 
@@ -425,9 +425,10 @@ fn onward(me: &Towns, look: &Look, today: &Today, a: &Along, sid: StreetId, s: &
 /// pays by the walking it saves.
 pub(crate) fn farm_lane(me: &Towns, look: &Look, today: &Today, tract: TractId, town: TownId) -> Option<Deed> {
     let t = me.towns.get(town).filter(|t| t.stands() && today::posted(look, town) && !t.homes.is_empty())?;
-    let hands = look.board.tracts.get(tract)?.hands as f64;
-    if hands < 1.0 { return None; }
     let g = look.givens;
+    // Those of a pit or a mill out here as well as those of the fields.
+    let hands = today.live.get(tract)?.iter().map(|h| *h as f64).sum::<f64>() / g.get(&HEADS_A_HAND);
+    if hands < 1.0 { return None; }
     let land = look.land;
     let at = land.tracts[tract].middle;
     const LOOKS_M: f64 = 3000.0;
@@ -463,7 +464,7 @@ pub(crate) fn farm_lane(me: &Towns, look: &Look, today: &Today, tract: TractId, 
     let why = Said::new("towns.build.near_the_fields").with(Arg::Number(near / 1000.0, Unit::Kilometres));
     let ground = layout::ground_under(land, &line, deep_m, 2);
     let w = wish(&who, &p, count as f64 * p.home.plot_m2 as f64 * fields, true, why);
-    let new = NewStreet { town, plan: StreetPlan::Lane, deep_m: deep_m as f32, country: true, saves: 0.0, first: Vec::new(), ground, price_m2: fields, wish: Some(w) };
+    let new = NewStreet { town, plan: StreetPlan::Lane, deep_m: deep_m as f32, belongs: Belongs::Fields, saves: 0.0, first: Vec::new(), ground, price_m2: fields, wish: Some(w) };
     let mut deed = Deed::default();
     deed.lay.push((who.who, line, new));
     Some(deed)

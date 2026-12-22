@@ -157,7 +157,7 @@ base::givens! { pub GIVENS:
     WAYS_SEEN = 3.0, "recipes", Chosen, "design page 10: a few";
     PLACES_SEEN = 2.0, "places", Chosen, "design page 10: a few";
     /// How many of the nearest towns a maker thinks of as buyers.
-    BUYERS_SEEN = 10.0, "towns", Chosen, "a guess";
+    BUYERS_SEEN = 6.0, "towns", Chosen, "a guess: all that lie round about, and theirs again on one side (TOY.md)";
     /// How often a founder also looks at something that nobody makes yet.
     CURIOUS = 0.25, "share of looks", Chosen, "a guess";
     /// How much less people buy when a thing gets dearer: 1 keeps the spending even.

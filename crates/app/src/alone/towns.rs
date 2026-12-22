@@ -1,0 +1,88 @@
+//! Towns, posts and villages: how many the sum brings out, how far it is to market, and what
+//! each market saves beside what it costs.
+
+use super::Command;
+use super::run;
+use super::setup::{Setup, setup_help};
+use crate::pace::now;
+use base::*;
+use board::Market;
+use world::{TownTally, World};
+
+pub(crate) const TOWNS: Command = Command {
+    name: "towns",
+    short: "says how many towns, posts and villages there are, and how far it is to market",
+    help: concat!(
+        "
+iso-run towns: begins a region and counts its markets: on the first day, and again after some
+years if asked to. The number of towns is written nowhere; it comes out of what a market
+saves the country in walking and carting, against the hands that keep it.
+
+  iso-run towns --quick --number 7 --before 0
+  iso-run towns --quick --number 7 --before 0 --years 1 --all
+
+  --years N           lives so many years more and counts again (default 0)
+  --all               a line for every market
+",
+        setup_help!()
+    ),
+    run: |args| {
+        let setup = Setup::from(args)?;
+        let years: i32 = args.number("years", 0)?;
+        let all = args.flag("all");
+        args.done()?;
+        let mut world = run::begin(&setup)?;
+        // The first day is lived, so that everybody has posted once.
+        count(&world, all);
+        live(&mut world, 1)?;
+        count(&world, all);
+        for _ in 0..years {
+            live(&mut world, calendar::DAYS_IN_YEAR)?;
+            println!();
+            count(&world, all);
+        }
+        Ok(())
+    },
+};
+
+fn live(world: &mut World, days: i32) -> Result<(), String> {
+    let begun = now();
+    for n in 1..=days {
+        world.day(&[]).map_err(|why| format!("It stopped on day {}: {:?} {:?}", why.day.0, why.faults.first(), why.others.first()))?;
+        // Somebody is waiting: how it gets on, every month.
+        if n % 30 == 0 { eprintln!("    {n} days in {:.1} s", begun.elapsed().as_secs_f64()); }
+    }
+    Ok(())
+}
+
+fn count(world: &World, all: bool) {
+    let tally = world.tally();
+    let of = |what: Market| tally.towns.iter().filter(move |t| t.what == what);
+    let people: f64 = tally.towns.iter().map(|t| (t.people + t.country) as f64).sum();
+    let in_towns: f64 = of(Market::Town).map(|t| t.people as f64).sum();
+    let country: f64 = tally.towns.iter().map(|t| t.country as f64).sum();
+    let mean = |of: &dyn Fn(&TownTally) -> Option<f64>| {
+        let known: Vec<(f64, f64)> = tally.towns.iter().filter_map(|t| of(t).map(|km| (km, t.country as f64))).collect();
+        known.iter().map(|k| k.0 * k.1).sum::<f64>() / known.iter().map(|k| k.1).sum::<f64>().max(1.0)
+    };
+    let d = world.today().date();
+    println!("{}-{:02}-{:02}: {} towns, {} posts, {} villages; {:.0} people, {:.0}% of them in towns", d.year, d.month.0 + 1, d.day, of(Market::Town).count(), of(Market::Post).count(), tally.towns.iter().map(|t| t.villages).sum::<u32>(), people, 100.0 * in_towns / people.max(1.0) + 0.0);
+    println!("  to market: {:.1} km with the bends of a road, {:.1} km by the ways there are", mean(&|t| Some(t.way_km)), mean(&|t| t.road_km));
+    let km2: f64 = tally.towns.iter().map(|t| t.km2).sum();
+    let country_of = |what: Market| {
+        let (n, km2, people) = of(what).fold((0.0f64, 0.0, 0.0), |s, t| (s.0 + 1.0, s.1 + t.km2, s.2 + (t.people + t.country) as f64));
+        format!("{:.0} km2 and {:.0} people", km2 / n.max(1.0), people / n.max(1.0))
+    };
+    println!("  {km2:.0} km2 sell somewhere, {:.0} people to each; a town has {}, a post {}", people / km2.max(1.0), country_of(Market::Town), country_of(Market::Post));
+    let said = |t: Option<&TownTally>| t.map_or("none".to_string(), |t| format!("{} with {} people", t.name, t.people));
+    println!("  largest: {}; smallest: {}", said(of(Market::Town).next()), said(of(Market::Town).last()));
+    if let Some(t) = tally.towns.first() { println!("  a full market keeps {:.0} hands", t.full_hands); }
+    if let Some((mean, today)) = tally.cart_hours { println!("  carting: {mean:.2} hours of common work for a tonne and a kilometre in ordinary years, {today:.2} today"); }
+    println!("  a village has {:.0} people", country / tally.towns.iter().map(|t| t.villages).sum::<u32>().max(1) as f64);
+    if !all { return; }
+    println!("\n  {:<18} {:<5} {:>7} {:>8} {:>8} {:>9} {:>7} {:>7} {:>7} {:>8} {:>8}", "market", "kind", "people", "rooms", "country", "villages", "km2", "way km", "by road", "saves Mh", "keeps Mh");
+    let num = |x: Option<f64>, n: usize| x.map_or("-".to_string(), |x| format!("{x:.n$}"));
+    for t in &tally.towns {
+        println!("  {:<18} {:<5} {:>7} {:>8.0} {:>8} {:>9} {:>7.0} {:>7.1} {:>7} {:>8} {:>8}", t.name, if t.what == Market::Town { "town" } else { "post" }, t.people, t.rooms, t.country, t.villages, t.km2, t.way_km, num(t.road_km, 1), num(t.saves, 2), num(t.keep, 2));
+    }
+}

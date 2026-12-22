@@ -8,22 +8,26 @@ use crate::markets::{self, Chosen};
 use crate::place::{self, Cause, Place};
 use crate::{halves, name};
 use base::*;
-use board::{Beginning, FirstTown, Opening, Start};
+use board::{Beginning, FirstTown, Market, Opening, Start};
 use facts::Catalogue;
 use land::{Land, Wet};
 use rayon::prelude::*;
 use std::collections::BTreeSet;
 
-pub(crate) fn plan(land: &Land, all: &Catalogue, beginning: &Beginning, chance: Chance) -> Opening {
-    let g = Givens::default();
+/// Hands of a full market in the first year.
+fn first_full(all: &Catalogue, g: &Givens) -> f64 {
+    markets::full_hands(markets::goods_traded(all, &|i| all.ideas[i].year <= calendar::FIRST_YEAR), g)
+}
+
+pub(crate) fn plan(land: &Land, all: &Catalogue, g: &Givens, beginning: &Beginning, chance: Chance) -> Opening {
     let chance = chance.why("the old country");
     let feeds = feeds::whole_land(land, all);
     let mut opening = Opening { beginning: beginning.clone(), ..Opening::default() };
     let old = match beginning.start {
-        Start::HalfSettled => halves::old_half(land, &feeds, &g, chance),
+        Start::HalfSettled => halves::old_half(land, &feeds, g, chance),
         Start::Settled => land.tracts.rows().iter().map(|t| t.into.is_empty() && !t.is_water()).collect(),
         Start::NewLand => {
-            land_in_a_corner(land, &feeds, all, beginning.full, &g, chance, &mut opening);
+            land_in_a_corner(land, &feeds, all, beginning.full, g, chance, &mut opening);
             return opening;
         }
     };
@@ -43,20 +47,21 @@ pub(crate) fn plan(land: &Land, all: &Catalogue, beginning: &Beginning, chance: 
     // Those who live in towns eat from the same fields, and walk to no market.
     let in_towns = g.get(&IN_TOWNS);
     let country: Vec<f64> = people.iter().map(|p| p * (1.0 - in_towns)).collect();
-    let markets = markets::choose(land, &tracts, &country, &places, &g, chance);
+    let full = first_full(all, g);
+    let markets = markets::choose(land, &tracts, &country, &places, full, g, chance);
     if markets.is_empty() {
-        // Too poor for a single market by the sum: its people still meet somewhere.
+        // Too poor even for a post by the sum: its people still meet somewhere.
         let best = (0..tracts.len()).max_by(|a, b| people[*a].total_cmp(&people[*b]).then(b.cmp(a)));
-        if let Some(i) = best { settle(land, &tracts, &country, &places, &[Chosen { tract: tracts[i], next_km: g.get(&FAR_KM) }], in_towns, &g, chance, &mut opening); }
+        if let Some(i) = best { settle(land, &tracts, &country, &places, &[Chosen { tract: tracts[i], what: Market::Post, next_km: g.get(&FAR_KM) }], full, in_towns, g, chance, &mut opening); }
         return opening;
     }
-    settle(land, &tracts, &country, &places, &markets, in_towns, &g, chance, &mut opening);
+    settle(land, &tracts, &country, &places, &markets, full, in_towns, g, chance, &mut opening);
     opening
 }
 
 /// Gives every market its land, its people, its reason and its name.
 #[allow(clippy::too_many_arguments)]
-fn settle(land: &Land, tracts: &[TractId], country: &[f64], places: &[Place], markets: &[Chosen], in_towns: f64, g: &Givens, chance: Chance, opening: &mut Opening) {
+fn settle(land: &Land, tracts: &[TractId], country: &[f64], places: &[Place], markets: &[Chosen], full: f64, in_towns: f64, g: &Givens, chance: Chance, opening: &mut Opening) {
     let mut at = vec![usize::MAX; land.tracts.len()];
     for (i, t) in tracts.iter().enumerate() { at[t.index()] = i; }
     let first: Vec<TractId> = markets.iter().map(|m| m.tract).collect();
@@ -88,6 +93,17 @@ fn settle(land: &Land, tracts: &[TractId], country: &[f64], places: &[Place], ma
         .collect();
     let whole = round.iter().sum::<f64>() * in_towns / (1.0 - in_towns).max(0.01);
     let all_draws: f64 = draws.iter().sum::<f64>().max(1e-9);
+    // Out of reach of all others two dozen hands were enough to begin with. Where a whole
+    // country came to them since, they are a full market by now (`life::stays`).
+    let whats: Vec<Market> = markets
+        .iter()
+        .zip(&round)
+        .map(|(m, people)| if people / (1.0 - in_towns).max(0.01) >= g.get(&FEEDS_A_MARKET) { Market::Town } else { m.what })
+        .collect();
+    // First the hands without whom there is no market, with those they feed: they live there,
+    // however small the place. The others are shared out by what draws them.
+    let keepers: Vec<f64> = whats.iter().map(|w| if *w == Market::Town { full } else { g.get(&FIRST_HANDS) } * g.get(&HEADS_A_HAND)).collect();
+    let others = (whole - keepers.iter().sum::<f64>()).max(0.0);
 
     let mut names: BTreeSet<String> = BTreeSet::new();
     for (i, m) in markets.iter().enumerate() {
@@ -100,7 +116,8 @@ fn settle(land: &Land, tracts: &[TractId], country: &[f64], places: &[Place], ma
             at: spot,
             name,
             why: cause.said(),
-            people: (whole * draws[i] / all_draws).max(g.get(&MARKET_HANDS)) as u32,
+            what: whats[i],
+            people: (keepers[i] + others * draws[i] / all_draws) as u32,
             country_people: round[i] as u32,
             tracts: std::mem::take(&mut areas[i]),
         });
@@ -154,6 +171,8 @@ fn land_in_a_corner(land: &Land, feeds: &[Feeds], all: &Catalogue, full: f64, g:
         at: spot,
         name: name::name(land, spot, &|_| false, chance.who(land.tracts[first].key)),
         why: cause.said(),
+        // They can go nowhere else, so what little there is of a market is enough for them.
+        what: if people >= g.get(&FEEDS_A_MARKET) { Market::Town } else { Market::Post },
         people: (people * g.get(&BY_THE_LANDING)) as u32,
         country_people: (people * (1.0 - g.get(&BY_THE_LANDING))) as u32,
         tracts: opening.old_country.clone(),

@@ -29,10 +29,15 @@
 
 # ------------------------------------------------------------------ news
 
-"towns.founded" = "{0} is founded"
+"towns.founded" = "{0} has a market of its own, and is a town"
+"towns.founded.from_post" = "{0} is a town now, and no longer a post"
+"towns.post.founded" = "A post begins at {0}"
+"towns.post.has_grown" = "{0} people buy there. That keeps a full market busy"
+"towns.shrunk" = "{0} is a post now, and no longer a town"
 "towns.gone" = "{0} is no more"
 "towns.gone.into" = "{0} gives up its market. Its land sells in {1} now"
 "towns.gone.market" = "The market was no longer worth its keep"
+"towns.gone.better_near" = "A better market is within reach by now"
 "towns.gone.nobody" = "Nobody lives there any more"
 "towns.gone.by_hand" = "Ended by hand"
 "towns.built" = "{0} × {1} built in {2}"
@@ -79,9 +84,9 @@
 "towns.card.gone" = "Ended"
 "towns.card.into" = "Its land went to"
 "towns.card.people" = "People"
-"tip.towns.card.people" = "Everybody who buys at this market: those who live in the town, and those on the land that sells here."
+"tip.towns.card.people" = "Everybody who buys at this market: those who rent rooms in the town, and those in the villages on its land, whatever they live from."
 "towns.card.people.town" = "in the town"
-"towns.card.people.land" = "on the land"
+"towns.card.people.land" = "in its villages"
 "towns.card.most" = "The most there were"
 "towns.card.most.when" = "{0}, in {1}"
 
@@ -89,11 +94,11 @@
 "towns.card.area" = "Market area"
 "tip.towns.card.area" = "The land that sells here because it gets most here after carriage. Once a year each piece of it asks whether another market would be better. It does not change for a penny."
 "towns.card.worth" = "Is it worth its keep?"
-"tip.towns.card.worth" = "The same sum founds a town and ends one. When the market saves less than it costs for some years, it is given up."
+"tip.towns.card.worth" = "The same sum founds a town and ends one. When the market saves less than it costs for some years, and too few people are left to keep it busy, it is given up."
 "towns.card.saves" = "Walking and carting it saves"
 "tip.towns.card.saves" = "What everybody who comes here would spend more, in a year, if they had to go to the next market."
 "towns.card.keep" = "Workers who keep it"
-"tip.towns.card.keep" = "An inn, a smith, a baker, a carrier, a clerk with the weights: without them nobody comes."
+"tip.towns.card.keep" = "Every good needs two who compete for the sale, or it has no fair price; and there are inns, a court and a clerk with the weights. A post makes do with two dozen people. Whoever lives at its door keeps some of them busy anyway, and that is taken off."
 "towns.card.over" = "Left over"
 "towns.card.poor_since" = "Not worth its keep since"
 

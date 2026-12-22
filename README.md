@@ -68,6 +68,7 @@ iso-run matter
 iso-run market --shock harvest
 iso-run showroom --out showroom.svg
 iso-run check
+iso-run towns --quick --number 7 --years 1 --all
 iso-run run --to 1800 --books --limits --out a.csv
 ```
 

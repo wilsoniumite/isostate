@@ -1,10 +1,10 @@
-//! How towns begin, grow and empty (design page 14).
+//! How towns begin, grow and empty (design page 14, and TOY.md for how many there are).
 //!
-//! Knows: each town, its name and its reason, its market area, streets, houses and who
-//! owns them; what the ground in it is worth.
+//! Knows: each town and each village, its name and its reason, its market area, streets,
+//! houses and who owns them; what the ground in it is worth.
 //! Does not know: what the works in it make.
-//! Decides: where a market is worth its keep, where a street goes, whether a house or a
-//! storey more will pay, which houses come down.
+//! Decides: which village is worth a market and of what kind, where a street goes, whether a
+//! house or a storey more will pay, which houses come down.
 //! Offers: rooms, town ground. Wants: ground, projects.
 //! Writes: `towns`.
 //!
@@ -18,7 +18,8 @@
 //! | `round` | a town looked at afresh, four times a year |
 //! | `rooms` | letting homes and shops |
 //! | `streets`, `layout` | what is built, replaced and laid out, and along which line |
-//! | `ground`, `life` | market areas, leases, founding and ending |
+//! | `villages` | the villages, who lives where, and raising one of them to a market |
+//! | `ground`, `life` | leases; what a market saves; market areas, keeping and ending |
 //!
 //! # What keeps it still
 //!
@@ -28,6 +29,13 @@
 //! year without rooms. And founding, keeping and ending a town are one sum, so a town that
 //! was worth beginning is not given up the year after.
 //!
+//! # Three kinds of place
+//!
+//! A **village** trades at the prices of the town whose land it lies on. A **post** is a
+//! market of its own where nobody can reach a town: a row of the table of towns like any
+//! other, but small, and without a council. A **town** is a full market. How many there are
+//! of each comes out of the sum and is written nowhere.
+//!
 //! # What others can count on
 //!
 //! * Homes that `building` has finished stand in their street on the day after they are
@@ -36,6 +44,8 @@
 //! * All the land of a town that begins or ends is called out with `Call::District`.
 //!   Otherwise that is done here only for land nobody works.
 //! * A town that the player has ended is not founded again by anybody else.
+//! * People of a town are those whose rooms are in its own streets; whoever rents in one of
+//!   its villages is of the country, whatever they live from (treaty 45).
 
 mod card;
 mod edit;
@@ -55,10 +65,13 @@ mod plan;
 mod rooms;
 mod round;
 mod streets;
+mod tally;
 mod today;
+mod villages;
 mod worth;
 
 pub use given::GIVENS;
+pub use tally::{Tally, TownTally};
 
 use base::keep::Unreadable;
 use base::*;
@@ -67,7 +80,7 @@ use land::{GroundAct, GroundDone, Houses};
 use memory::*;
 use rayon::prelude::*;
 use serde::{Deserialize, Serialize};
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use today::Today;
 use ways::WayDone;
 
@@ -78,6 +91,14 @@ pub struct Towns {
     /// Which town each tract sells in. The land keeps no such list.
     sells: Table<TractId, Option<TownId>>,
     streets: Table<StreetId, Option<Along>>,
+    villages: Table<VillageId, Village>,
+    /// Hours of common work for a tonne and a kilometre on a worn track, and for putting it on
+    /// and off: the mean of some years.
+    fares: Option<[f64; 2]>,
+    /// The two nearest markets of every tract over the ground, as when one last began or
+    /// ended. It is kept with a game: tracts have been cut since, and looked up again it would
+    /// not be the same.
+    walks: markets::Walks,
     /// Asked for, and not answered yet.
     asked: BTreeMap<u32, Asked>,
     asks: u32,
@@ -128,11 +149,12 @@ impl Towns {
 
     fn count(&mut self, look: &Look, today: &Today) {
         for (id, t) in self.towns.iter_mut() {
-            let (all, on_land) = today.heads.get(id.index()).copied().unwrap_or_default();
             // Before the first board is written the plan is all there is to go by.
             if look.board.groups.is_empty() { continue; }
+            let all = today.heads.get(id.index()).copied().unwrap_or_default();
             t.people = all;
-            t.on_land = on_land;
+            // Where they live was looked up on the last market day for rooms.
+            t.country = all - (all as f64 * t.inside as f64) as u32;
             if all > t.most.0 { t.most = (all, look.day); }
         }
     }
@@ -187,6 +209,27 @@ impl Towns {
         for (id, d) in deeds { self.enter_deed(Some(id), d, tray); }
     }
 
+    fn villages_day(&mut self, look: &Look, today: &Today, tray: &mut Tray) {
+        let me: &Towns = self;
+        let wishes: Vec<(VillageId, villages::VillageWish)> = me
+            .villages
+            .rows()
+            .par_iter()
+            .enumerate()
+            .filter(|(_, v)| v.stands() && look.turn(v.key, 365, "would a market pay here"))
+            .filter_map(|(i, _)| villages::turn(me, look, today, VillageId::new(i)).map(|w| (VillageId::new(i), w)))
+            .collect();
+        for (id, wish) in wishes {
+            match wish {
+                villages::VillageWish::Gone => self.villages[id].gone = Some(look.day),
+                // One after the other, so that two founders of one day know of each other.
+                villages::VillageWish::Raised => {
+                    if let Some(site) = villages::weigh(self, look, today, id) { self.raise(look, site, tray); }
+                }
+            }
+        }
+    }
+
     fn tracts_day(&mut self, look: &Look, today: &Today, tray: &mut Tray) {
         // A tract that is all field is asked in vain, at a glance; one at the edge of a town
         // takes a proper look. Once in three years is often enough for either (split.rs).
@@ -214,15 +257,11 @@ impl Towns {
             match wish {
                 Some(ground::TractWish::Moves { tract, from, to }) => {
                     if !self.towns[to].stands() { continue; }
-                    self.move_tract(look.land, look.day, tract, to, tray);
+                    self.move_tract(look.land, tract, to, tray);
                     tray.call(Call::District { tract, from, to });
                 }
                 Some(ground::TractWish::Follows { tract, to }) => {
-                    if self.towns[to].stands() { self.move_tract(look.land, look.day, tract, to, tray); }
-                }
-                // One after the other, so that two founders of one day know of each other.
-                Some(ground::TractWish::Founds { tract }) => {
-                    if let Some(site) = ground::weigh(self, look, today, tract) { self.found(look, site, tray); }
+                    if self.towns[to].stands() { self.move_tract(look.land, tract, to, tray); }
                 }
                 Some(ground::TractWish::Lane(d)) => self.enter_deed(None, *d, tray),
                 None => {}
@@ -233,10 +272,9 @@ impl Towns {
 
     /// A street has its number: enter it, take its ground, and send for the builders.
     fn street_laid(&mut self, look: &Look, id: StreetId, new: NewStreet, tray: &mut Tray) {
-        // The town may have ended while the surveyor was out.
-        let Some(town) = self.standing(new.town) else { return };
-        if town != new.town { tray.ground(Party::Council(town), NO_ANSWER, GroundAct::StreetTo { street: id, town }); }
-        self.enter_street(id, town, new.deep_m, new.country, new.saves);
+        let line = &look.land.streets[id].line;
+        let middle = line.at(line.length_m() / 2.0).map_or(self.towns[new.town].at, |m| m.0);
+        let Some(town) = self.enter_street(look, id, new.town, middle, new.deep_m, new.belongs, new.saves, tray) else { return };
         if !new.first.is_empty() {
             self.waiting.push(Waiting { street: id, town, first: new.first, ground: new.ground, since: look.day });
         } else if let Some(w) = &new.wish {
@@ -286,15 +324,18 @@ impl Part for Towns {
 
     fn act(&mut self, look: &Look, tray: &mut Tray) {
         self.catch_up(look.land);
-        self.adopt(look.land, tray);
+        if self.walks.is_empty() { self.walk_about(look.land); }
+        self.adopt(look, tray);
         // By then the builders have put them on their own page.
         self.called.retain(|c| look.day - c.since < 4);
         let today = Today::of(self, look);
         self.count(look, &today);
+        self.note_fares(look, &today);
         first::hand_out(self, look, &today, tray);
         rooms::enter(self, look);
         self.towns_day(look, &today, tray);
         self.streets_day(look, &today, tray);
+        self.villages_day(look, &today, tray);
         self.tracts_day(look, &today, tray);
     }
 
@@ -320,7 +361,7 @@ impl Part for Towns {
             match c {
                 // A farmer has chosen another market.
                 Call::District { tract, to, .. } => {
-                    if self.sells.get(*tract).is_some() && self.towns.get(*to).is_some_and(|t| t.stands()) { self.move_tract(look.land, look.day, *tract, *to, tray); }
+                    if self.sells.get(*tract).is_some() && self.towns.get(*to).is_some_and(|t| t.stands()) { self.move_tract(look.land, *tract, *to, tray); }
                 }
                 Call::Built { project, for_whom, what, town, .. } => self.houses_built(look, *project, *for_whom, what, *town, tray),
                 _ => {}
@@ -341,10 +382,12 @@ impl Part for Towns {
                     founded: t.founded,
                     gone: None,
                     why_here: t.why.clone(),
+                    what: t.what,
                     people: 0,
                     country: 0,
                     area_km2: 0.0,
                     built_m2: 0,
+                    streets_m: 0.0,
                     ground: [Price::default(); 2],
                     rooms: 0,
                     rooms_empty: 0,
@@ -357,10 +400,12 @@ impl Part for Towns {
             if line.name != t.name { line.name = t.name.clone(); }
             line.node = node;
             line.gone = t.gone;
-            // Those in the town itself, and those on the land that sells here (treaty 36).
-            (line.people, line.country) = if t.stands() { (t.people.saturating_sub(t.on_land), t.on_land) } else { (0, 0) };
+            line.what = t.what;
+            // Those in the town itself, and those on the land that sells here (treaty 45).
+            (line.people, line.country) = if t.stands() { (t.own(), t.country) } else { (0, 0) };
             line.area_km2 = (t.area_m2 as f64 / 1.0e6) as f32;
             line.built_m2 = t.built_m2;
+            line.streets_m = t.streets_m;
             line.ground = [Price::from_f64(t.curve.middle()), Price::from_f64(t.curve.edge())];
             line.rooms = t.rooms.max(0.0) as u32;
             line.rooms_empty = t.empty.max(0.0) as u32;
@@ -385,9 +430,13 @@ impl Part for Towns {
                 if self.streets.get(*s).and_then(|a| a.as_ref()).is_none_or(|a| a.town != id) { out.push(format!("towns: street {} is on the list of {} and belongs elsewhere", s.0, t.name)); }
             }
         }
-        for (i, (_, a)) in self.towns.iter().enumerate() {
-            for (_, b) in self.towns.iter().skip(i + 1) {
-                if a.name == b.name && !a.name.is_empty() { out.push(format!("towns: two towns are called {}", a.name)); }
+        // A town and the village it is made of have one name between them.
+        let mut names: BTreeSet<&str> = BTreeSet::new();
+        for (id, v) in self.villages.iter() {
+            if !names.insert(&v.name) { out.push(format!("towns: two places are called {}", v.name)); }
+            if v.market.is_some_and(|t| self.towns.get(t).is_none_or(|t| !t.stands() || t.village != id)) { out.push(format!("towns: {} holds a market that does not know it", v.name)); }
+            for s in &v.streets {
+                if self.streets.get(*s).and_then(|a| a.as_ref()).is_none_or(|a| a.village != Some(id)) { out.push(format!("towns: street {} is on the list of {} and belongs elsewhere", s.0, v.name)); }
             }
         }
         out
@@ -399,11 +448,11 @@ impl Part for Towns {
 
 /// Draws the old country: which half is settled, where its towns stand and why, and how
 /// many live round each. Called before any part opens.
-pub fn plan(land: &land::Land, ways: &ways::Ways, all: &facts::Catalogue, beginning: &board::Beginning, chance: Chance) -> Opening {
+pub fn plan(land: &land::Land, ways: &ways::Ways, all: &facts::Catalogue, givens: &Givens, beginning: &board::Beginning, chance: Chance) -> Opening {
     // Rivers and shores are read from the land itself. Before the first day there is no
     // other way on the list than those, so it has nothing to add.
     let _ = ways;
-    plan::plan(land, all, beginning, chance)
+    plan::plan(land, all, givens, beginning, chance)
 }
 
 /// A name for a place, after the place it stands in. Never one used before.

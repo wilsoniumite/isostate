@@ -146,7 +146,8 @@ fn meet(s: &mut State, c: &mut Council, look: &Look, tray: &mut Tray, force: &In
     // A council that could not even pay its clerk is none. One that stands is given up only
     // when it can pay but half of him.
     let Some(clerk) = hall::a_year_of(look, t, Task::Clerking) else { return };
-    let stands = could > if c.stands { clerk / 2.0 } else { clerk * 2.0 };
+    // A post is too small a place to have one at all.
+    let stands = look.board.towns[t].is_town() && could > if c.stands { clerk / 2.0 } else { clerk * 2.0 };
     if stands != c.stands { change(c, look, tray, t, stands); }
     if !c.stands { return; }
     c.hall.ask_for_purse(look, tray);
@@ -236,9 +237,8 @@ fn law_loans(c: &Council, look: &Look, force: &InForce) -> f64 {
     c.hall.places.iter().filter(owing).map(|p| build::by_the_year(look, p.cost * lent) * services::SERVICES[p.service as usize].paid(force)).sum()
 }
 
-fn streets(look: &Look, t: TownId) -> f64 {
-    look.land.streets.rows().iter().filter(|x| x.town == t && x.gone.is_none()).map(|x| x.line.length_m()).sum()
-}
+/// The town's own. The lanes of its villages are their own business.
+fn streets(look: &Look, t: TownId) -> f64 { look.board.towns.get(t).map_or(0.0, |l| l.streets_m as f64) }
 
 fn show(c: &mut Council, look: &Look, force: &InForce, reach: &Reach) {
     let met = |service: &str| chores::met(look, &c.hall, service, force, reach) as f32;
