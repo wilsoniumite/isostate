@@ -108,6 +108,20 @@ impl House {
         pulls
     }
 
+    /// Is a good bought at another desk of this house for less than it fetches here, the way
+    /// counted in?
+    fn refilled(&self, at: usize, look: &Look, common: &Common, price: f64) -> bool {
+        let here = &self.shelves[at];
+        let to = self.desks[here.desk as usize].town;
+        self.of(here.good).any(|i| {
+            let s = &self.shelves[i];
+            if i == at || !s.buys || s.worth <= 0.0 || (here.desk != 0 && s.desk != 0) {
+                return false;
+            }
+            common.way(look, self.desks[s.desk as usize].town, to, s.good).is_some_and(|way| s.worth as f64 + way.pounds < price)
+        })
+    }
+
     /// Market day for one good at one desk. Thinks again about what it is worth and how much
     /// there should be, offers what there is, and says what it would buy.
     pub fn market_day(&mut self, at: usize, look: &Look, common: &Common, out: &mut Out) -> Option<Wish> {
@@ -164,8 +178,11 @@ impl House {
         let safety = look.given(&SAFETY) * common.store_weeks.get(town).copied().unwrap_or(1.0) as f64;
         let every_day = s.lead as f64 + 1.0 + safety;
         let shelf_weeks = lasting(look, every_day + lot, keeps);
-        // And where it is bought from those who make it, how long it is until more is made.
-        let ahead = if s.buys { common.seasons.ahead(s.good) } else { 0.0 };
+        // And where it is bought from those who make it, how long it is until more is made. A
+        // town that is served from another keeps no corn for the spring: that lies where it was
+        // reaped, and comes when it is sent for.
+        let refilled = self.refilled(at, look, common, line.price.map_or(worth, Price::to_f64));
+        let ahead = if s.buys && !refilled { common.seasons.ahead(s.good) } else { 0.0 };
         let season_weeks = lasting(look, ahead, keeps);
         // What is sent for now is sold in a few weeks at about today's price. Only what has to
         // lie until a harvest is worth what people are used to.
