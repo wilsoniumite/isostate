@@ -794,7 +794,7 @@ hours = { tending = 38.0, hauling = 2.0, judging = 0.5 }
 heat_mj = 2500
 heat_c = 90
 plant = "workshop"
-runs_a_year = 40
+runs_a_year = 245
 wears = { pewter = 0.002 }
 days = 3
 mark = "unchecked"

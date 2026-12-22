@@ -1362,6 +1362,7 @@ wears = { firebrick = 0.03 }
 water_m3 = 1
 days = 7
 knows = ["induction_motor", "ring_kiln"]
+instead = { china_clay = { takes = { clay = 0.22 } } }
 mark = "unchecked"
 source = "shaped by machine, fired on cars in a clean tunnel; glazed without lead"
 
@@ -1419,6 +1420,7 @@ wears = { firebrick = 0.05 }
 water_m3 = 1
 days = 21
 knows = ["clean_water"]
+instead = { china_clay = { takes = { clay = 0.32 } } }
 mark = "unchecked"
 source = "cast in plaster moulds, glazed thickly"
 
@@ -1542,7 +1544,7 @@ parts = [
   { key = "walls", asks = { wall_mill = 341 }, grows = "skin", years = 90 },
   { key = "roof", asks = { roof_hall = 454 }, grows = "volume", years = 50 },
   { key = "oven", goods = { bricks = 190, firebrick = 18 }, grows = "skin", years = 40 },
-  { key = "wheels, moulds and tubs", goods = { timber = 8, machinery = 1, gypsum = 3 }, grows = "volume", years = 12 },
+  { key = "wheels, moulds and tubs", goods = { timber = 8, machinery = 1, gypsum = 3 }, instead = { gypsum = { takes = { clay = 5 }, hours = { tending = 120 } } }, grows = "volume", years = 12 },
   { key = "windows", asks = { window_house = 45 }, grows = "volume", years = 40 },
 ]
 hours = { hauling = 1500, tending = 4500, judging = 120 }
@@ -1555,7 +1557,7 @@ months = 8
 sizes = [0.2, 80]
 crew = { tending = 600, judging = 300 }
 mark = "unchecked"
-source = "from memory: a Staffordshire potbank with one biscuit or glost oven"
+source = "from memory: a Staffordshire potbank with one biscuit or glost oven. Before plaster was used, about 1745, moulds were of fired clay"
 
 [[build]]
 key = "glass_cone"

@@ -1618,8 +1618,9 @@ wears = { fireclay = 0.35, graphite = 0.03, firebrick = 0.05 }
 days = 2
 knows = ["crucible_steel"]
 joins = true
+instead = { graphite = { takes = { fireclay = 0.12 } } }
 mark = "unchecked"
-source = "Huntsman: 20 kg at a time in clay pots, three or more tonnes of coke for one of steel, then tilted under a hammer"
+source = "Huntsman: 20 kg at a time in clay pots, three or more tonnes of coke for one of steel, then tilted under a hammer. Pots of plain clay, as in Sheffield, last three melts and do"
 
 [[recipe]]
 key = "tool_steel.electric"
@@ -1656,6 +1657,7 @@ wears = { fireclay = 0.4, graphite = 0.05, firebrick = 0.06 }
 days = 5
 knows = ["high_speed_steel"]
 joins = true
+instead = { graphite = { takes = { fireclay = 0.2 } } }
 mark = "unchecked"
 source = "forged slowly and hardened near its melting point"
 
@@ -1691,8 +1693,9 @@ runs_a_year = 250
 wears = { steel = 0.05, hydrogen = 0.02 }
 days = 5
 knows = ["cemented_carbide"]
+instead = { graphite = { takes = { charcoal = 0.08 } } }
 mark = "unchecked"
-source = "powder milled for days, pressed to shape, baked under hydrogen at 1,400 degrees until the cobalt runs between the grains"
+source = "powder milled for days, pressed to shape, baked under hydrogen at 1,400 degrees until the cobalt runs between the grains. Lampblack or fine charcoal gives the carbon as well"
 
 [[recipe]]
 key = "carbide.titanium"
@@ -1707,6 +1710,7 @@ runs_a_year = 230
 wears = { steel = 0.05, hydrogen = 0.02 }
 days = 5
 knows = ["cemented_carbide", "titanium_metal"]
+instead = { graphite = { takes = { charcoal = 0.19 } } }
 mark = "unchecked"
 source = "titanium carbide in nickel, for a land without tungsten; brittler"
 
@@ -2807,6 +2811,7 @@ plant = "crucible_steelworks"
 runs_a_year = 60
 wears = { graphite = 0.1, fireclay = 0.2 }
 knows = ["crucible_steel"]
+instead = { graphite = { takes = { fireclay = 0.4 } } }
 mark = "unchecked"
 source = "ferromanganese in pots, about 1865"
 
@@ -2987,6 +2992,7 @@ plant = "crucible_steelworks"
 runs_a_year = 45
 wears = { graphite = 0.15, fireclay = 0.3 }
 knows = ["cheap_steel"]
+instead = { graphite = { takes = { fireclay = 0.6 } } }
 mark = "unchecked"
 source = "pots at the greatest heat there was, 1875; little and full of carbon"
 
@@ -3860,8 +3866,9 @@ wears = { tool_steel = 0.001 }
 days = 2
 knows = ["rolling_mill", "electric_refining", "power_station"]
 joins = true
+instead = { cotton = { takes = { flax = 0.03 } }, natural_rubber = { takes = { coal_tar = 0.03 } } }
 mark = "unchecked"
-source = "pure copper wound with cotton or dipped in rubber, 1880 on"
+source = "pure copper wound with cotton or dipped in rubber, 1880 on. Flax or silk was wound round it as well, soaked in pitch or wax"
 
 [[recipe]]
 key = "copper_wire.enamelled"
@@ -3895,7 +3902,7 @@ runs_a_year = 12
 wears = { carbide = 0.03, graphite = 0.05 }
 days = 15
 knows = ["tungsten_lamp"]
-instead = { carbide = { takes = { tool_steel = 0.05 }, hours = { tending = 900 } } }
+instead = { graphite = { takes = { charcoal = 0.06 } }, carbide = { takes = { tool_steel = 0.05 }, hours = { tending = 900 } } }
 mark = "unchecked"
 source = "powder pressed, baked by its own current, hammered hot until it can be drawn finer than a hair: 1909. Before there was carbide the wire was drawn through diamonds, each bored by hand for days"
 

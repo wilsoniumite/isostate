@@ -404,6 +404,7 @@ plant = "joinery"
 runs_a_year = 110
 wears = { tools = 0.0006, paint = 0.02 }
 knows = ["machine_shop", "high_pressure_engine"]
+instead = { cotton_cloth = { takes = { linen = 0.015 } } }
 mark = "unchecked"
 source = "Grand Rapids and High Wycombe about 1895: bent, carved and planed by machine, put together by hand"
 
@@ -438,6 +439,7 @@ plant = "joinery"
 runs_a_year = 420
 wears = { paint = 0.03, tools = 0.0002 }
 knows = ["cheap_steel", "machine_shop", "induction_motor"]
+instead = { cotton_cloth = { takes = { linen = 0.06 } } }
 mark = "unchecked"
 source = "beds, chairs and cupboards for a country short of wood, and for offices; from memory of about 1930"
 
@@ -632,7 +634,7 @@ water_m3 = 250
 days = 4
 joins = true
 knows = ["paper_machine"]
-instead = { chlorine_bleach = { hours = { tending = 45 } }, soda_potash = { takes = { lime = 0.08 } } }
+instead = { china_clay = { takes = { limestone = 0.05 } }, chlorine_bleach = { hours = { tending = 45 } }, soda_potash = { takes = { lime = 0.08 } } }
 mark = "unchecked"
 source = "Fourdrinier's endless wire with steam-heated drums, about 1850; most of the hands still sort and cut rags. Before chlorine white paper was made of white rags, picked out by hand"
 
@@ -653,6 +655,7 @@ water_m3 = 120
 days = 1
 joins = true
 knows = ["paper_machine", "wood_pulp", "cheap_steel"]
+instead = { china_clay = { takes = { limestone = 0.09 } } }
 mark = "unchecked"
 source = "newsprint and writing paper about 1900"
 
@@ -673,7 +676,7 @@ water_m3 = 50
 days = 1
 joins = true
 knows = ["paper_machine", "wood_pulp", "induction_motor"]
-instead = { nylon_cloth = { takes = { woollen_cloth = 0.0015 } } }
+instead = { china_clay = { takes = { limestone = 0.15 } }, nylon_cloth = { takes = { woollen_cloth = 0.0015 } } }
 mark = "unchecked"
 source = "from memory of about 1955"
 

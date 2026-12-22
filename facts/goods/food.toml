@@ -1290,6 +1290,7 @@ runs_a_year = 400
 wears = { natural_rubber = 0.001 }
 water_m3 = 1
 knows = ["canning"]
+instead = { natural_rubber = { takes = { beeswax = 0.0015 } } }
 mark = "unchecked"
 source = "Appert's way, in jars; for a region without tin"
 
@@ -1669,8 +1670,9 @@ at_home = true
 wears = { barrels_boxes = 0.01 }
 water_m3 = 1.8
 days = 25
+instead = { barley = { takes = { oats = 0.42 } } }
 mark = "unchecked"
-source = "a brewing of 150 litres takes a housewife a long day, and malting and cleaning tubs another half; the beer is mostly water. Hops are too few to count"
+source = "a brewing of 150 litres takes a housewife a long day, and malting and cleaning tubs another half; the beer is mostly water. Hops are too few to count. Oats, wheat or rye make beer too"
 
 [[recipe]]
 key = "beer.brewhouse"
@@ -1687,8 +1689,9 @@ runs_a_year = 2000
 wears = { barrels_boxes = 0.012 }
 water_m3 = 6
 days = 40
+instead = { barley = { takes = { wheat = 0.27 } } }
 mark = "unchecked"
-source = "London porter about 1760: eighty men for some 8,000 cubic metres in the largest house, twice as many hands for each in a common one. The beer is mostly water"
+source = "London porter about 1760: eighty men for some 8,000 cubic metres in the largest house, twice as many hands for each in a common one. The beer is mostly water. Wheat malt gives a paler beer"
 
 [[recipe]]
 key = "beer.cold_cellar"
@@ -1706,6 +1709,7 @@ wears = { barrels_boxes = 0.01, pond_ice = 0.45 }
 water_m3 = 8
 days = 70
 knows = ["high_pressure_engine", "machine_shop"]
+instead = { barley = { takes = { wheat = 0.23 } } }
 mark = "unchecked"
 source = "lager laid down on ice from the lakes, from about 1840. The beer is mostly water"
 
@@ -1725,7 +1729,7 @@ wears = { bottles = 0.06, detergent = 0.001, cardboard = 0.008 }
 water_m3 = 5
 days = 18
 knows = ["germ_theory", "mechanical_cooling", "stainless_steel", "induction_motor"]
-instead = { detergent = { hours = { tending = 0.15 } } }
+instead = { barley = { takes = { wheat = 0.18 } }, detergent = { hours = { tending = 0.15 } } }
 mark = "unchecked"
 source = "from memory of about 1985, with bottles that come back a dozen times. The beer is mostly water"
 

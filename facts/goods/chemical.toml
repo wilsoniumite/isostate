@@ -621,9 +621,9 @@ runs_a_year = 150
 water_m3 = 100
 days = 30
 knows = ["photography"]
-instead = { petrol = { takes = { spirits = 0.35 } } }
+instead = { cotton = { takes = { wood_pulp = 0.8 } }, petrol = { takes = { spirits = 0.35 } } }
 mark = "unchecked"
-source = "clear sheet made of cotton, coated in the dark with gelatine and silver salts. Spirit of wine and camphor dissolve the cotton as well"
+source = "clear sheet made of cotton, coated in the dark with gelatine and silver salts. Spirit of wine and camphor dissolve the cotton as well. Clean wood pulp gives the same clear sheet"
 
 [[recipe]]
 key = "film.polyester"

@@ -604,6 +604,7 @@ plant = "machine_shop"
 runs_a_year = 710
 wears = { tools = 0.0007 }
 knows = ["safety_bicycle", "vulcanising"]
+instead = { natural_rubber = { takes = { leather = 0.0025 } } }
 mark = "unchecked"
 source = "from memory: 10 to 20 pounds in 1895"
 
@@ -649,8 +650,9 @@ runs_a_year = 41
 wears = { tools = 0.03 }
 days = 60
 knows = ["motor_vehicle"]
+instead = { natural_rubber = { takes = { steel = 0.045 } } }
 mark = "unchecked"
-source = "from memory: 300 to 1,000 pounds before 1910"
+source = "from memory: 300 to 1,000 pounds before 1910. Daimler's first carriage ran on iron tyres"
 
 [[good]]
 key = "line_built_car"
@@ -700,7 +702,7 @@ power_kwh = 1200
 wears = { tools = 0.0048 }
 days = 3
 knows = ["motor_vehicle", "moving_line", "synthetic_rubber", "plastics"]
-instead = { lead_battery = { takes = { copper_wire = 0.002, steel = 0.008 }, hours = { tending = 14 } }, polyester = { takes = { cotton_cloth = 0.012 } } }
+instead = { pvc = { takes = { linen = 0.015 } }, lead_battery = { takes = { copper_wire = 0.002, steel = 0.008 }, hours = { tending = 14 } }, polyester = { takes = { cotton_cloth = 0.012 } } }
 mark = "unchecked"
 source = "from memory: a small car of 1960"
 
@@ -838,8 +840,9 @@ runs_a_year = 35
 wears = { tools = 0.035 }
 days = 40
 knows = ["lorry", "vulcanising"]
+instead = { natural_rubber = { takes = { steel = 0.3 } } }
 mark = "unchecked"
-source = "from memory: 500 to 800 pounds in 1914"
+source = "from memory: 500 to 800 pounds in 1914. The first of 1896 had iron tyres"
 
 [[recipe]]
 key = "lorry.line"
@@ -950,7 +953,7 @@ runs_a_year = 4.5
 wears = { tools = 0.055 }
 days = 60
 knows = ["motor_vehicle", "vulcanising"]
-instead = { lead_battery = { takes = { copper_wire = 0.004, steel = 0.02 }, hours = { tending = 25 } } }
+instead = { natural_rubber = { takes = { steel = 0.45 } }, lead_battery = { takes = { copper_wire = 0.004, steel = 0.02 }, hours = { tending = 25 } } }
 mark = "unchecked"
 source = "from memory: a body of wood on a lorry's frame"
 
@@ -967,7 +970,7 @@ runs_a_year = 310
 wears = { tools = 0.048 }
 days = 20
 knows = ["diesel_lorry", "synthetic_rubber", "aluminium_electric", "plastics"]
-instead = { lead_battery = { takes = { copper_wire = 0.004, steel = 0.05 }, hours = { tending = 40 } }, polyester = { takes = { cotton_cloth = 0.06 } } }
+instead = { pvc = { takes = { linen = 0.12 } }, lead_battery = { takes = { copper_wire = 0.004, steel = 0.05 }, hours = { tending = 40 } }, polyester = { takes = { cotton_cloth = 0.06 } } }
 mark = "unchecked"
 source = "from memory"
 
@@ -1015,6 +1018,7 @@ runs_a_year = 70
 wears = { tools = 0.25 }
 days = 120
 knows = ["airliner"]
+instead = { natural_rubber = { takes = { synthetic_rubber = 0.11 } } }
 mark = "unchecked"
 source = "from memory: 5 to 6 hours a kilogram for the first few hundred. A fifth of the sheet and more is cut away"
 
@@ -1062,5 +1066,6 @@ runs_a_year = 15
 wears = { tools = 1.1 }
 days = 200
 knows = ["jet_airliner"]
+instead = { natural_rubber = { takes = { synthetic_rubber = 0.65 } } }
 mark = "unchecked"
 source = "from memory: without titanium and chips, as in the 1950s. A fifth of the sheet and more is cut away"

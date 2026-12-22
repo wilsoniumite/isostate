@@ -22,13 +22,16 @@ iso-run matter: works the facts out into goods and recipes and says what it foun
 
   --facts FOLDER   reads the facts there, and not those the program carries
   --good NAME      one good
-  --year YEAR      what is known by then (default 1750 for --good, several for --costs)
+  --year YEAR      what is known by then (default 1750 for --good, several for --costs, where
+                   there may be more than one: 1750,1800,1850)
   --costs          the hours in every good
+  --of NAME,NAME   with --costs, only in these
   --all            the lists in full, and not only how long they are
   --stuck          what cannot be begun, those goods first on which most others hang, and
                    what the nearest way to each lacks; with --year only by what is known then
   --late YEARS     goods that can be made only after history had them common, and ways that
                    wait so many years or more for a thing that goes into them
+  --hangs-on       for each ore and each crop, the goods that a land without it goes without
   --as-if-written  supposes that every good which is named and has no entry lies about for
                    the taking, so that a ring in the facts is not taken for a gap in them
   --strict         fails if a good cannot be made, a recipe is out of balance, or an idea
@@ -47,8 +50,11 @@ fn run(args: &mut Args) -> Result<(), String> {
     }
     let worked = matter::work_out(&physics, &matter::Here::default()).map_err(all_of)?;
     let good = args.text("good")?;
-    let year = args.text("year")?.map(|y| y.parse::<i32>().map_err(|e| format!("--year {y}: {e}"))).transpose()?;
+    let years = args.numbers("year")?.map(|years| years.into_iter().map(|y| y as i32).collect::<Vec<i32>>());
+    let year = years.as_ref().and_then(|years| years.first().copied());
+    let of = args.text("of")?;
     let (costs, stuck, all, strict) = (args.flag("costs"), args.flag("stuck"), args.flag("all"), args.flag("strict"));
+    let hangs_on = args.flag("hangs-on");
     let late = args.text("late")?.map(|y| y.parse::<i32>().map_err(|e| format!("--late {y}: {e}"))).transpose()?;
     args.done()?;
     let facts = &worked.catalogue;
@@ -65,12 +71,20 @@ fn run(args: &mut Args) -> Result<(), String> {
         for s in found { println!("  {:<22} by {:<40} lacks {}\n{:26}frees {}: {}", s.good, s.way, s.lacks.join(", "), "", s.frees.len(), s.frees.join(", ")); }
         return Ok(());
     }
+    if hangs_on {
+        hanging(facts);
+        return Ok(());
+    }
     if let Some(late) = late {
         too_late(&matter::first_had(facts), late);
         return Ok(());
     }
     if costs {
-        in_hours(facts, year.map_or(vec![1750, 1800, 1850, 1900, 1950, 2000, 2050], |y| vec![y]));
+        let of: Vec<GoodId> = match &of {
+            None => facts.goods.ids().collect(),
+            Some(names) => names.split(',').map(|name| facts.good(name).ok_or_else(|| unknown("good", name, facts.find.good.keys().cloned()))).collect::<Result<_, _>>()?,
+        };
+        in_hours(facts, years.unwrap_or(vec![1750, 1800, 1850, 1900, 1950, 2000, 2050]), &of);
         return Ok(());
     }
     found(facts, &worked.report, all);
@@ -103,6 +117,21 @@ fn found(facts: &Catalogue, report: &Report, all: bool) {
     };
     plain("Known in 1750, and cannot be begun with land and hands alone", &report.no_first_way);
     plain("With a single way to them", &report.one_way);
+}
+
+/// What a land loses that has everything but one thing. A thing on which much hangs, and that is
+/// not one of the great ores, mostly hides a second way that nobody wrote down.
+fn hanging(facts: &Catalogue) {
+    let (ores, crops): (Vec<OreId>, Vec<CropId>) = (facts.ores.ids().collect(), facts.crops.ids().collect());
+    let without_ore = ores.iter().map(|ore| (facts.ores[*ore].name.clone(), ores.iter().copied().filter(|o| o != ore).collect::<Vec<_>>(), crops.clone()));
+    let without_crop = crops.iter().map(|crop| (facts.crops[*crop].name.clone(), ores.clone(), crops.iter().copied().filter(|c| c != crop).collect::<Vec<_>>()));
+    let mut found: Vec<(String, Vec<String>)> = without_ore
+        .chain(without_crop)
+        .map(|(name, ores, crops)| (name, matter::never_made(facts, &ores, &crops).into_iter().map(|(g, _)| facts.goods[g].name.clone()).collect()))
+        .collect();
+    found.sort_by(|a, b| b.1.len().cmp(&a.1.len()).then_with(|| a.0.cmp(&b.0)));
+    println!("What a land goes without that has everything but this");
+    for (name, goods) in found.iter().filter(|(_, goods)| !goods.is_empty()) { println!("  {name:<18} {:>3}: {}", goods.len(), goods.join(", ")); }
 }
 
 fn too_late(found: &matter::FirstHad, late: i32) {
@@ -162,12 +191,12 @@ fn one(facts: &Catalogue, id: GoodId, year: i32, names: &Plain) {
     println!("  {}", if into.is_empty() { "nothing further: it is used as it is".to_string() } else { into.into_iter().collect::<Vec<_>>().join(", ") });
 }
 
-fn in_hours(facts: &Catalogue, years: Vec<i32>) {
+fn in_hours(facts: &Catalogue, years: Vec<i32>, of: &[GoodId]) {
     println!("Hours of common work in one measure, when nobody is near or far from anything and all that history knew by then is known");
     println!("{:<26}{}", "", years.iter().map(|y| format!("{y:>11}")).collect::<String>());
     let costs: Vec<Table<GoodId, Option<f64>>> = years.iter().map(|y| costs_in_hours(facts, &known_by(facts, *y), &terms())).collect();
-    for (id, good) in facts.goods.iter() {
-        let cells: String = costs.iter().map(|c| c[id].map_or(format!("{:>11}", "·"), |h| if h >= 100.0 { format!("{h:>11.0}") } else { format!("{h:>11.3}") })).collect();
-        println!("{:<26}{cells}", good.name);
+    for id in of {
+        let cells: String = costs.iter().map(|c| c[*id].map_or(format!("{:>11}", "·"), |h| if h >= 100.0 { format!("{h:>11.0}") } else { format!("{h:>11.3}") })).collect();
+        println!("{:<26}{cells}", facts.goods[*id].name);
     }
 }

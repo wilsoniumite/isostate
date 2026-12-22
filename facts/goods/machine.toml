@@ -456,8 +456,9 @@ runs_a_year = 42
 wears = { tools = 0.023 }
 days = 40
 knows = ["dynamo"]
+instead = { cotton_cloth = { takes = { linen = 0.03 } } }
 mark = "unchecked"
-source = "from memory: windings of cotton-covered copper on a cast frame"
+source = "from memory: windings of cotton-covered copper on a cast frame. Linen tape keeps the turns apart as well as cotton"
 
 [[recipe]]
 key = "dynamo.magnet"
@@ -741,8 +742,9 @@ electric_kwh = 60
 plant = "electronics_hall"
 runs_a_year = 610000
 knows = ["lithium_battery"]
+instead = { graphite = { takes = { coke = 0.0014 } } }
 mark = "unchecked"
-source = "from memory: about 0.12 kg of lithium metal a kilowatt hour"
+source = "from memory: about 0.12 kg of lithium metal a kilowatt hour. The first that were sold had coke in the place of graphite"
 
 [[recipe]]
 key = "lithium_battery.iron"
@@ -757,6 +759,7 @@ electric_kwh = 45
 plant = "electronics_hall"
 runs_a_year = 750000
 knows = ["lithium_battery", "electric_car"]
+instead = { graphite = { takes = { coke = 0.0014 } } }
 mark = "unchecked"
 source = "from memory: iron phosphate, for a region without cobalt or nickel"
 
@@ -1063,6 +1066,7 @@ plant = "machine_shop"
 runs_a_year = 450
 wears = { tools = 0.0011 }
 knows = ["milking_machine"]
+instead = { natural_rubber = { takes = { synthetic_rubber = 0.013 } } }
 mark = "unchecked"
 source = "from memory"
 
@@ -1653,8 +1657,9 @@ runs_a_year = 1.6
 wears = { tools = 0.75 }
 days = 200
 knows = ["moving_line"]
+instead = { natural_rubber = { takes = { leather = 1.2 } } }
 mark = "chosen"
-source = "taken from machinery by the tonne, with more judging"
+source = "taken from machinery by the tonne, with more judging. Belts of leather run as well and wear sooner"
 
 [[good]]
 key = "industrial_robot"
@@ -1814,6 +1819,7 @@ plant = "instrument_works"
 runs_a_year = 210
 wears = { tools = 0.0012 }
 knows = ["typewriter"]
+instead = { natural_rubber = { takes = { leather = 0.0004 } } }
 mark = "unchecked"
 source = "from memory: 100 dollars in 1900"
 
@@ -1969,8 +1975,9 @@ plant = "machine_shop"
 runs_a_year = 280
 wears = { tools = 0.0018 }
 knows = ["rock_drill"]
+instead = { natural_rubber = { takes = { leather = 0.004 } } }
 mark = "unchecked"
-source = "from memory"
+source = "from memory. Hoses were riveted of leather before"
 
 [[good]]
 key = "pit_locomotive"
@@ -2143,6 +2150,7 @@ plant = "engine_works"
 runs_a_year = 33
 wears = { tools = 0.038 }
 knows = ["diesel_lorry", "air_tyres"]
+instead = { natural_rubber = { takes = { synthetic_rubber = 1.6 } } }
 mark = "unchecked"
 source = "from memory"
 
@@ -2289,6 +2297,7 @@ plant = "machine_shop"
 runs_a_year = 47
 wears = { tools = 0.011 }
 knows = ["forklift_pallet"]
+instead = { natural_rubber = { takes = { steel = 0.1 } } }
 mark = "unchecked"
 source = "from memory"
 
@@ -2304,6 +2313,7 @@ plant = "machine_shop"
 runs_a_year = 45
 wears = { tools = 0.011 }
 knows = ["forklift_pallet", "motor_vehicle"]
+instead = { natural_rubber = { takes = { steel = 0.1 } } }
 mark = "unchecked"
 source = "from memory: the first trucks with a mast, about 1920, were driven by petrol; the battery came for work under a roof"
 
@@ -2397,6 +2407,7 @@ plant = "machine_shop"
 runs_a_year = 1800
 wears = { tools = 0.00028 }
 knows = ["motor_vehicle", "aluminium_electric", "plastics"]
+instead = { natural_rubber = { takes = { leather = 0.0003 } } }
 mark = "unchecked"
 source = "from memory: a small two-stroke engine, made in place"
 

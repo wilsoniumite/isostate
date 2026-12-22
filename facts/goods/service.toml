@@ -387,6 +387,7 @@ runs_a_year = 5000
 water_m3 = 0.25
 wears = { cotton_cloth = 0.00002, porcelain = 0.00001 }
 knows = ["lift", "refrigerator", "vacuum_cleaner"]
+instead = { porcelain = { takes = { pottery = 2e-05 } }, cotton_cloth = { takes = { linen = 0.00002 } } }
 mark = "unchecked"
 source = "from memory"
 
@@ -516,6 +517,7 @@ runs_a_year = 260000
 water_m3 = 0.06
 wears = { surgical_tools = 0.000003, xray_scanner = 0.0000004 }
 knows = ["modern_medicine", "trained_nursing", "xrays", "plastics"]
+instead = { cotton_cloth = { takes = { linen = 0.00001 } } }
 mark = "unchecked"
 source = "from memory; that people live longer by it stands with the ideas"
 
@@ -621,6 +623,7 @@ plant = "store_shed"
 runs_a_year = 120000
 wears = { bus = 0.0000013, natural_rubber = 0.000006 }
 knows = ["motor_vehicle", "air_tyres"]
+instead = { natural_rubber = { takes = { steel = 1e-05 } } }
 mark = "worked_out"
 source = "one kilometre of the bus in facts/ways.toml"
 
@@ -695,6 +698,7 @@ plant = "store_shed"
 runs_a_year = 60000
 wears = { lorry = 0.0000045, natural_rubber = 0.000006 }
 knows = ["lorry", "air_tyres"]
+instead = { natural_rubber = { takes = { steel = 1e-05 } } }
 mark = "worked_out"
 source = "one kilometre of the lorry on air tyres in facts/ways.toml"
 
@@ -846,6 +850,7 @@ plant = "theatre"
 runs_a_year = 65000
 wears = { cotton_cloth = 0.00002, timber = 0.0002 }
 knows = ["filament_lamp"]
+instead = { cotton_cloth = { takes = { linen = 0.00002 } } }
 mark = "unchecked"
 source = "from memory: no quicker than before"
 

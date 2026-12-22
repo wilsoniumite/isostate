@@ -41,8 +41,9 @@ runs_a_year = 19
 wears = { tools = 0.013 }
 days = 40
 knows = ["telegraph"]
+instead = { porcelain = { takes = { glass = 0.1 } } }
 mark = "unchecked"
-source = "from memory: 100 to 150 pounds a mile with the putting up"
+source = "from memory: 100 to 150 pounds a mile with the putting up. Glass holds the wire off the pole as well as china"
 
 [[recipe]]
 key = "telegraph_gear.copper_wire"
@@ -56,6 +57,7 @@ runs_a_year = 100
 wears = { tools = 0.0095 }
 days = 30
 knows = ["telegraph", "lead_battery"]
+instead = { porcelain = { takes = { glass = 0.1 } } }
 mark = "unchecked"
 source = "from memory: also carries voices"
 
@@ -86,6 +88,7 @@ plant = "electrical_works"
 runs_a_year = 4700
 wears = { tools = 0.00021 }
 knows = ["telephone"]
+instead = { natural_rubber = { takes = { leather = 0.0002 } } }
 mark = "unchecked"
 source = "from memory: magnet, disc and carbon grains in a wooden case"
 
@@ -128,6 +131,7 @@ plant = "instrument_works"
 runs_a_year = 580
 wears = { tools = 0.00043 }
 knows = ["gramophone"]
+instead = { natural_rubber = { takes = { leather = 0.003 } } }
 mark = "unchecked"
 source = "from memory: a clockwork motor, a horn, and records pressed of shellac, for which rubber stands in"
 
@@ -264,6 +268,7 @@ water_m3 = 800
 wears = { graphite = 0.1, stainless_steel = 0.02 }
 days = 20
 knows = ["transistor", "ammonia_from_air"]
+instead = { graphite = { takes = { carbon_electrodes = 0.12 } } }
 mark = "unchecked"
 source = "from memory: arc furnace, trichlorosilane, glowing rods, then a crystal drawn from the melt and sawn"
 
@@ -292,6 +297,7 @@ water_m3 = 200
 wears = { graphite = 0.04, stainless_steel = 0.005 }
 days = 8
 knows = ["solar_cell", "computer_works"]
+instead = { graphite = { takes = { carbon_electrodes = 0.05 } } }
 mark = "unchecked"
 source = "from memory: 60 to 100 kWh a kilogram for the rods about 2010, and the drawing and sawing beside"
 
@@ -307,6 +313,7 @@ runs_a_year = 1200
 wears = { graphite = 0.09, stainless_steel = 0.003 }
 days = 9
 knows = ["solar_cell", "computer_works", "arc_furnace"]
+instead = { graphite = { takes = { carbon_electrodes = 0.11 } } }
 mark = "unchecked"
 source = "from memory of trials in Japan and Norway about 2000 to 2010: silicon of the arc furnace stirred under lime slag, boiled in a vacuum and frozen twice from one end, so that what is foreign gathers at the other. Clean enough for solar cells and never for chips"
 

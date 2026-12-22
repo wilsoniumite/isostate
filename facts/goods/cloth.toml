@@ -1641,6 +1641,7 @@ plant = "shoe_factory"
 runs_a_year = 190000
 wears = { sewing_machine = 0.00001 }
 knows = ["sewing_machine", "machine_shop"]
+instead = { cotton_cloth = { takes = { linen = 0.00005 } } }
 mark = "unchecked"
 source = "Lynn and Northampton about 1895: a hundred steps, each with a machine and a pair of hands"
 
