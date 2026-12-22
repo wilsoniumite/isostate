@@ -68,9 +68,11 @@ pub fn joins(paths: &[TrainPath]) -> Joins {
 
 /// Where a train goes on to at the `end` of line `path`: one of the other
 /// lines that meet there, the `pick`th of them round, as (line, the end it
-/// comes in at). Not one that would send it back the way it came, turning by
-/// more than a right angle and a little, unless there is no other. None at the
-/// end of the track, where it turns back.
+/// comes in at). Never one that would send it back the way it came, turning by
+/// more than a right angle and a little. None at the
+/// end of the track, or where every line that meets it there doubles back: there it stops
+/// and its engine runs round to the other end. (Until 21 December 2026 it took a line that
+/// doubled back where there was no other, and the train turned about on the spot, engine first.)
 pub fn onward(paths: &[TrainPath], joins: &Joins, path: usize, end: usize, pick: u32) -> Option<(usize, usize)> {
     let ways = joins.get(path)?.get(end)?;
     if ways.is_empty() {
@@ -86,8 +88,7 @@ pub fn onward(paths: &[TrainPath], joins: &Joins, path: usize, end: usize, pick:
         if e == 0 { flat(q.at(reach(q)).0 - q.at(0.0).0) } else { flat(q.at(q.len - reach(q)).0 - q.at(q.len).0) }
     };
     let ahead: Vec<(usize, usize)> = ways.iter().copied().filter(|w| going(w).dot(coming) > -0.2).collect();
-    let ways = if ahead.is_empty() { ways.clone() } else { ahead };
-    Some(ways[pick as usize % ways.len()])
+    (!ahead.is_empty()).then(|| ahead[pick as usize % ahead.len()])
 }
 
 /// `ISOSTATE_TRAINS_AT=X,Z;X,Z`: for pictures of trains on the line. Each
@@ -607,6 +608,11 @@ mod tests {
         let j = joins(&paths);
         assert!((0..12).all(|n| onward(&paths, &j, 0, 1, n) != Some((3, 0))));
         assert!((0..12).any(|n| onward(&paths, &j, 1, 0, n) == Some((3, 0))));
+        // and where the only line that meets it doubles back, it turns back as at a terminus
+        let paths = [line(&[(0.0, 5.0), (5.0, 5.0)]), line(&[(5.0, 5.0), (0.0, 6.0)])];
+        let j = joins(&paths);
+        assert_eq!(j[0][1], vec![(1, 0)]);
+        assert!((0..12).all(|n| onward(&paths, &j, 0, 1, n).is_none()));
     }
 
     #[test]

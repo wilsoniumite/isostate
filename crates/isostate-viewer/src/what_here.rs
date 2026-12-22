@@ -213,7 +213,7 @@ mod tests {
 
     /// The year's land again, what a click reads of it (its town ground not).
     fn copy(land: &YearLand) -> YearLand {
-        YearLand { class: land.class.clone(), town: Default::default(), field: land.field.clone(), tw: land.tw, depth: Vec::new(), under: land.under.clone() }
+        YearLand { class: land.class.clone(), town: Default::default(), field: land.field.clone(), tw: land.tw, depth: Vec::new(), under: land.under.clone(), range: Vec::new() }
     }
 
     /// A tree standing at a spot, as tall as `high` and as wide as `wide` all the way up, drawn as a

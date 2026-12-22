@@ -271,6 +271,13 @@ fn term_label(g: &Glossary, key: &str) -> Vec<Piece> {
     plain(g.get(key).map_or(key.to_string(), |t| t.name.clone()))
 }
 
+/// The year firm `f` closed, as year `k` has it: the first in which it had no capacity after the last
+/// in which it had some. None where it never had any by then.
+fn closed_in(r: &Replay, f: usize, k: usize) -> Option<i32> {
+    let last = (0..=k).rev().find(|&y| replay::firm_k(r, f, y) > 0.0)?;
+    (last < k).then_some(r.y0 + last as i32 + 1)
+}
+
 /// The card of firm `f` in year `k`, with the simulation's answer about it if
 /// there is one, and the map view's line.
 pub fn plan(r: &Replay, f: usize, k: usize, told: Option<&Told>, foot: Option<String>) -> Option<Plan> {
@@ -293,7 +300,10 @@ pub fn plan(r: &Replay, f: usize, k: usize, told: Option<&Told>, foot: Option<St
     let kk = replay::firm_k(r, f, k) as f64;
     let size = kk / (m.k0 as f64).max(1e-6);
     let cap = format!("{} {good_l}/mo", qty(kk));
-    let mut first = vec![line(
+    // (one that has closed says so and when, and nothing of what it could make; its buildings
+    // stand six years more, `scatter::stands`, and a click on them opens this card)
+    let shut = (kk <= 0.0).then(|| closed_in(r, f, k)).flatten();
+    let mut first = vec![if let Some(y) = shut { line(g, "", term_label(g, "closed"), None, plain(y.to_string()), "closed", Vec::new()) } else { line(
         g,
         "",
         term_label(g, "capacity"),
@@ -305,18 +315,18 @@ pub fn plan(r: &Replay, f: usize, k: usize, told: Option<&Told>, foot: Option<St
             row("Standard size", format!("{} {good_l}/mo", qty(m.k0 as f64))),
             row("Year", (r.y0 + k as i32).to_string()),
         ],
-    )];
+    ) }];
     // the owner: as the simulation says, else the town's savers
     let live_owner = told.and_then(|t| t.groups.first()).and_then(|gr| gr.rows.iter().find(|r| r.0 == "Owner")).map(|r| r.1.clone());
     let owner = live_owner.or_else(|| town.map(|t| format!("Savers of {}", r.header.towns[t].name)));
-    if let Some(o) = owner {
+    if let Some(o) = owner.filter(|_| shut.is_none()) {
         first.push(line(g, "", term_label(g, "owner"), None, plain(o), "owner", Vec::new()));
     }
     sections.push(Section { heading: None, lines: first, rule: true });
 
     // then, in a live game, the simulation's rows under the months they are of; capacity is above,
     // and a row whose figure is nothing at all is left out (`says_nothing`)
-    if let Some(t) = told {
+    if let Some(t) = told.filter(|_| shut.is_none()) {
         for gr in &t.groups {
             let lines: Vec<Line> = gr
                 .rows

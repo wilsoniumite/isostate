@@ -117,13 +117,14 @@ pub fn pits_of(r: &Replay, slots: &Slots, k: usize) -> Vec<PitSpot> {
 }
 
 /// What a click may find near it in year `k`: the pits, and the works
-/// standing (not the shops and offices of "services", which no works stands
+/// standing, at work or closed and not yet cleared (`scatter::stands`: a closed works' buildings
+/// are drawn for six years more, and its card says when it closed) (not the shops and offices of "services", which no works stands
 /// for) by the cells their plots reach into.
 pub fn near_of(r: &Replay, slots: &Slots, k: usize) -> Near {
     let mut works: HashMap<usize, Vec<usize>> = HashMap::new();
     for (f, firm) in r.header.firms.iter().enumerate() {
         let (Some(&(px, pz, _)), Some(plot)) = (slots.firm_pos.get(f), slots.firm_plot.get(f)) else { continue };
-        if replay::firm_k(r, f, k) <= 0.0 || !scatter::stands(r, f, k) || r.header.methods.get(firm.method).is_none_or(|m| m.name == "services") {
+        if !scatter::stands(r, f, k) || r.header.methods.get(firm.method).is_none_or(|m| m.name == "services") {
             continue;
         }
         // no plot reaches further from its middle than its corners
@@ -569,6 +570,32 @@ mod tests {
 
     fn centres(r: &Replay) -> Vec<(f32, f32)> {
         (0..r.n).map(|c| ((c % r.w) as f32 + 0.5, (c / r.w) as f32 + 0.5)).collect()
+    }
+
+    /// Every works that stands is found by a click, one that has closed too, and its card says the
+    /// year it closed and nothing it could make (Stella, 21 December 2026: "I can see some works
+    /// that I can't click on").
+    #[test]
+    fn works_that_have_closed_and_still_stand_are_clicked() {
+        let r = crate::live::played_at_stage(1, 60, 1).expect("the game starts");
+        let g = world::build_ground(&r);
+        let slots = scatter::make_slots(&r, &g);
+        let mut closed = 0;
+        for k in 1..r.filled.min(r.ny) {
+            let near = near_of(&r, &slots, k);
+            for (f, firm) in r.header.firms.iter().enumerate() {
+                let drawn = scatter::stands(&r, f, k) && slots.firm_pos.get(f).is_some() && slots.firm_plot.get(f).is_some();
+                if !drawn || replay::firm_k(&r, f, k) > 0.0 || r.header.methods.get(firm.method).is_none_or(|m| m.name == "services") {
+                    continue;
+                }
+                assert!(near.works.values().any(|v| v.contains(&f)), "year {k}: works {f} stands closed and cannot be clicked");
+                let card = crate::firm_card::plan(&r, f, k, None, None).expect("a card");
+                let ids: Vec<String> = card.sections[0].lines.iter().map(|l| l.id.to_lowercase()).collect();
+                assert!(ids.iter().any(|i| i.contains("closed")) && !ids.iter().any(|i| i.contains("owner")), "{ids:?}");
+                closed += 1;
+            }
+        }
+        assert!(closed > 0, "no works closed in sixty years");
     }
 
     #[test]

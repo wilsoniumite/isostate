@@ -34,6 +34,10 @@ What changed for a player in each marked version, the newest first. The game sho
 
 **The Wages key reaches the lowest town.** The Wages scale now begins at the lowest town and gives its figure. A good's Cost is now Cost floor, the least a unit could cost with rent and equipment counted. Running cost above it is what firms now pay for materials, wages and transport. The two had been introduced at parties as the same person.
 
+**Roads show the traffic they carry.** Busy roads look as they did. A quiet one is now a thin path, seen from near, with no carts. Roads nobody uses are not drawn. Three in four roads turned out to be a farmer's shortcut.
+
+**Canals climb by a few large locks.** A long flight is drawn as one to three big locks. A rise under 5 m has none. The boats still pay for every lock. Lock-keepers may now meet their neighbours.
+
 **Less memory from the first frame.** A new game takes 3.8 GB at its first frame, not 4.9. The books keep only what changed, a sixth of what they held. The ledgers have stopped hoarding noughts, which were never the heavy part.
 
 **The start says what a region can make.** Can make counts the goods its ground can ever give, and names what it lacks. The ready planets and the globe say theirs. A good the region can never make says why on its card. Planet 7, the game's own, has been found out: 145.

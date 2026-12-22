@@ -168,7 +168,8 @@ impl Courses {
         } else {
             self.fixed(r, g, cen, 0, 0, k);
         }
-        let links: Vec<(usize, usize, u64)> = network::drawn_links(r, &g.worn, k).into_iter().map(|(c, m, _)| (c.min(m), c.max(m), course_key(r, g, k, c, m))).collect();
+        // (every worn link, drawn or not: the Traffic view and the farms read them all)
+        let links: Vec<(usize, usize, u64)> = network::worn_links(r, &g.worn, k).into_iter().map(|(c, m, _)| (c.min(m), c.max(m), course_key(r, g, k, c, m))).collect();
         let todo: Vec<(usize, usize)> = {
             let known = self.known.lock().unwrap();
             let ways = self.ways.lock().unwrap();
@@ -305,7 +306,7 @@ fn go_through(r: &Replay, g: &Ground, cen: &[(f32, f32)], known: &mut Known, k: 
     let at = |c: usize| Vec2::new(cen[c].0, cen[c].1);
     while known.through <= last && known.through < r.filled.min(r.ny) {
         let y = known.through;
-        let drawn: Vec<(usize, usize)> = network::drawn_links(r, &g.worn, y).into_iter().map(|(c, m, _)| (c.min(m), c.max(m))).collect();
+        let drawn: Vec<(usize, usize)> = network::worn_links(r, &g.worn, y).into_iter().map(|(c, m, _)| (c.min(m), c.max(m))).collect();
         // the ways along the places' lines the roads drawn this year already leave by (a road
         // gone back to grass leaves its way free; worn again, it comes back on its old line)
         let mut taken: HashMap<(usize, u8), bool> = HashMap::new();
@@ -492,7 +493,7 @@ pub struct Shape {
 /// Measure the roads drawn in year `k` (`Shape`).
 pub fn shape(r: &Replay, g: &Ground, cen: &[(f32, f32)], k: usize) -> Shape {
     use isostate_core::traffic as tf;
-    let links = network::drawn_links(r, &g.worn, k);
+    let links = network::worn_links(r, &g.worn, k);
     let mut out = Shape { year: r.y0 + k as i32, links: links.len(), tightest: f32::INFINITY, ..Default::default() };
     // the lattice lines, as the study counted them
     let set: std::collections::HashSet<(usize, usize)> = links.iter().filter_map(|&(c, m, _)| tf::link(r.w, c, m)).collect();
@@ -706,7 +707,7 @@ pub fn moved(r: &Replay, g: &Ground, cen: &[(f32, f32)], ks: impl IntoIterator<I
     let mut first: HashMap<(u32, u32, u64), Vec<Vec2>> = HashMap::new();
     let (mut moved, mut most) = (0, 0.0f32);
     for k in ks {
-        for (c, m, _) in network::drawn_links(r, &g.worn, k) {
+        for (c, m, _) in network::worn_links(r, &g.worn, k) {
             let pts = network::course(r, g, cen, c, m, k).pts;
             let wk = way_key(c, m, course_key(r, g, k, c, m));
             match first.get(&wk) {
@@ -783,7 +784,7 @@ mod tests {
         let (mut links, mut furthest, mut places, mut towns) = (0usize, 0.0f32, std::collections::HashSet::new(), 0usize);
         let mut at_market = 0usize;
         for k in [0, 10, 25, last] {
-            for (c, m, _) in network::drawn_links(&r, &g.worn, k) {
+            for (c, m, _) in network::worn_links(&r, &g.worn, k) {
                 let course = g.worn.course(&r, k, c, m).unwrap_or_else(|| panic!("year {k}: the link {c}-{m} is drawn with no course"));
                 let (way, from_sim) = g.courses.way_found(&r, &g, &cen, c, m, k);
                 assert!(from_sim, "year {k}: the link {c}-{m} is not drawn on its course");
@@ -814,7 +815,7 @@ mod tests {
         // with the curves off, the course's own points
         STRAIGHT_IN_TEST.with(|a| a.set(true));
         let g0 = crate::world::build_ground(&r);
-        for (c, m, _) in network::drawn_links(&r, &g0.worn, last) {
+        for (c, m, _) in network::worn_links(&r, &g0.worn, last) {
             assert_eq!(&g0.courses.way(&r, &g0, &cen, c, m, last).pts[..], &g0.worn.course(&r, last, c, m).unwrap()[..]);
         }
         STRAIGHT_IN_TEST.with(|a| a.set(false));
@@ -860,7 +861,7 @@ mod tests {
         let g = crate::world::build_ground(&r);
         let (mut links, mut over, mut dry_held) = (0usize, 0usize, 0usize);
         for k in [0, 10, 25, last] {
-            for (c, m, _) in network::drawn_links(&r, &g.worn, k) {
+            for (c, m, _) in network::worn_links(&r, &g.worn, k) {
                 let way = network::course(&r, &g, &cen, c, m, k);
                 links += 1;
                 let crossed = r.crossed(c, m, k);
@@ -875,7 +876,7 @@ mod tests {
         // and in the run's own table, as many rivers crossed as the drawn way crosses
         let xs = &s.st.xs;
         let mut same = 0usize;
-        for (c, m, _) in network::drawn_links(&r, &g.worn, last) {
+        for (c, m, _) in network::worn_links(&r, &g.worn, last) {
             let way = network::course(&r, &g, &cen, c, m, last);
             let held = xs.table.between(r.w, c, m).map_or(0, |li| xs.table.of(li).iter().filter(|x| x.river != isostate_core::crossings::STILL).count());
             assert_eq!(held, way.crossings.len(), "the link {c}-{m}: the run holds {held} crossings of rivers, the drawn way crosses {}", way.crossings.len());
@@ -926,7 +927,7 @@ mod tests {
             g.courses.fixed(&r, &g, &cen, 0, 0, k);
             g.worn.place(&r, k, 0);
             let walk = t0.elapsed().as_secs_f64() * 1000.0;
-            let links = network::drawn_links(&r, &g.worn, k);
+            let links = network::worn_links(&r, &g.worn, k);
             let t1 = std::time::Instant::now();
             let n = g.courses.find_year(&r, &g, &cen, k);
             let side = t1.elapsed().as_secs_f64() * 1000.0;
@@ -962,7 +963,7 @@ mod tests {
         let k = ((year - r.y0) as usize).min(r.filled.min(r.ny) - 1);
         let g = crate::world::build_ground(&r);
         let mut rows: Vec<(f32, String)> = Vec::new();
-        for (c, m, lv) in network::drawn_links(&r, &g.worn, k) {
+        for (c, m, lv) in network::worn_links(&r, &g.worn, k) {
             let way = g.courses.way(&r, &g, &cen, c, m, k);
             let n = way.pts.len();
             let chord = [way.pts[0], way.pts[n - 1]];

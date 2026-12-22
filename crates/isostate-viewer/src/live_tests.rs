@@ -1453,8 +1453,10 @@ fn the_roads_drawn_are_those_the_carts_wore_and_close_few_squares() {
     let worn = crate::network::Worn::default();
     let last = (game.last_year() - s.content.start_year) as usize;
     let mut before: Vec<(usize, usize, u8)> = Vec::new();
+    // which links have the load of a road and of a path, held from year to year
+    let mut held: std::collections::HashMap<(usize, usize), (bool, bool)> = Default::default();
     for k in 0..=last {
-        let drawn = crate::network::drawn_links(&r, &worn, k);
+        let drawn = crate::network::worn_links(&r, &worn, k);
         let made = |c: usize| r.trans[k * r.n + c] & 3 >= 2;
         for l in &before {
             if made(l.0) && made(l.1) && !drawn.iter().any(|d| (d.0, d.1) == (l.0, l.1)) {
@@ -1463,6 +1465,30 @@ fn the_roads_drawn_are_those_the_carts_wore_and_close_few_squares() {
                 let quiet = k + 1 >= crate::network::WORN_WINDOW as usize
                     && (k + 1 - crate::network::WORN_WINDOW as usize..=k).all(|y| r.traffic.mode(r.n, y, o, s) != isostate_core::traffic::CART || r.traffic.weight(r.n, y, o, s) < crate::network::WORN_WEIGHT);
                 assert!(quiet, "year {k}: the road {l:?} drawn before is gone, though the carts wore it in the last twenty years");
+            }
+        }
+        // and of those, a road where enough goes along it by cart, a path where less, and nothing
+        // where least (a street between two squares of town ground, and a state's road, always a road)
+        let kinds: std::collections::HashMap<(usize, usize), u8> = crate::network::drawn_links(&r, &worn, k).into_iter().map(|(a, b, lv)| ((a, b), lv)).collect();
+        for &(a, b, lv) in &drawn {
+            let carries = crate::network::carted(&r, k, a, b);
+            let town = crate::network::town_ground(&r, k, a) && crate::network::town_ground(&r, k, b);
+            let state = r.trans[k * r.n + a] & r.trans[k * r.n + b] & (64 | 128) != 0;
+            use crate::network::{PATH, PATH_CARRIES, PATH_KEEPS, ROAD_CARRIES, ROAD_KEEPS};
+            // (between a kind's two bounds it is what it was the year before)
+            let was = held.get(&(a, b)).copied().unwrap_or((false, false));
+            let road = carries >= ROAD_CARRIES || (was.0 && carries >= ROAD_KEEPS);
+            let path = carries >= PATH_CARRIES || (was.1 && carries >= PATH_KEEPS);
+            let want = if town || state || road { Some(lv) } else if path { Some(PATH) } else { None };
+            assert_eq!(kinds.get(&(a, b)).copied(), want, "year {k}: the link {a} to {b} carries {carries}, and was {was:?}");
+        }
+        assert!(kinds.len() <= drawn.len());
+        for c in 0..r.n {
+            for m in isostate_core::traffic::SLOTS.iter().enumerate().filter_map(|(s, _)| isostate_core::traffic::other_end(r.w, r.h, c, s)) {
+                let carries = crate::network::carted(&r, k, c, m);
+                let was = held.get(&(c, m)).copied().unwrap_or((false, false));
+                let now = (carries >= crate::network::ROAD_CARRIES || (was.0 && carries >= crate::network::ROAD_KEEPS), carries >= crate::network::PATH_CARRIES || (was.1 && carries >= crate::network::PATH_KEEPS));
+                if now == (false, false) { held.remove(&(c, m)); } else { held.insert((c, m), now); }
             }
         }
         before = drawn;

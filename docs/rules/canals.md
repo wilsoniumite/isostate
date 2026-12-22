@@ -15,6 +15,26 @@ The code is `canals.rs`; the promoters are the railways' (`ways.rs`, [railways.m
 7. **The course** (`canals::promoted`, called by `ways::promote` as each canal is put in hand), on the new land where the roads' courses are kept (`coursed`). Each cell of the line gets a canal point once (`canal_point`), as the railway's is chosen (`rail_course::best_spot`) but on the canal's card, its straight lengths to the points either side priced by the squares' resistance and the town's price (`finder::length_price`), and no nearer the roads' meeting place than `APART`. In a town's cell the canal counts the squares beside its blocks as the town's too (`streets`), so that its point and course keep off the streets between the blocks and a wharf stands at the town's edge. A town's cell built up whole has no such spot: there the point is a basin at the built ground's edge (`basin`), on a square of open ground beside the town's last street, in the cell or within `BASIN_REACH` of it, the one whose straight lengths cost least, so that it faces the way the canal comes; only where no such square is in reach does it lie in a street off the blocks. Each link gets a course between its two points, found by the carter's search of `finder.rs` on the canal's card (`canal_card`): a cell of length costs 1 on open or wet ground, a town's house or park square, or one beside them in a town's cell, `TOWN` more, standing water is refused, and each metre of rise or fall costs `lock_cells` cells over the height's unit, the locks' price of the route. So a canal keeps to the contour where going round costs less than the locks, and goes round a town to end at its edge. Its water (`pounds`) lies in the pounds and locks that cost least: each lock at its price in cells of level cut (`lock_price`, from `lock_cells`), and each stretch's cut or bank between its water and the ground at the earth it moves (`earth`: a section `CUT_WIDTH_M` wide with sides of `CUT_SLOPE`, at `EARTH_CELLS` cells of level cut a square metre of it a cell), never more than `MAX_CUT_M` from the ground. It steps by whole locks of `LOCK_RISE_M` from the first point's level. Where a course already dug meets a point, the water holds that course's level there (`level_at`), at the first point and at the last, where the last lock makes up what is left; where none does, the first point's water is the ground's and the last's is free. So a pound holds its level through a rise of the ground where cutting is cheaper than two locks, and through a meeting place where the ground lets it, and the locks gather where the ground falls steeply, in flights. Then the bill: the materials of a cell for each cell of the new links' courses' length and for each cell's worth of their earth (`course_earth`), `TOWN` cells more for each cell of length cut through house blocks that stood that year (`course_houses`: the houses the cut takes), and the locks' for each metre their water rises and falls, in place of the promoters' reckoning by cells and the cells' heights. The promoters decided on and raised their reckoning; what the course costs more is called up month by month (`ways::progress`), and what is left goes back to the subscribers at the opening. The boats still pay the cells' steps.
 8. **The record.** `note_trade` (monthly) and `year_traffic` (yearly) say what the boats carried. The header's `canals` has `cost`, `wharf` and `links` (`links_out`, `opened` null while digging, and each link's course, `pts`, and its water's levels in decimetres, `levels`, at the points of `courses::spaced` of it); the `trans` layer marks 16 for a canal open and 32 for one being dug; news kinds `canal` and `canal_plan`.
 
+### In the picture
+
+The simulation's locks lift some 2.5 m each, and the ground is drawn `RELIEF` (3) times as high as it is, so a true flight was a ladder of tiny gates. The view draws fewer and larger ones (`network::canal_locks`, 21 December 2026). The open links are joined into whole canals, square after square, the straightest on through a junction (`canal_waters`). A climb is all the steps from where the water turns to rise until it turns to fall (`canal_climbs`). A climb under `LOCK_LEAST_M` has no lock: the water only slopes. Any other has a lock at each step that passes a line of the level, one every `LOCK_SHOWN_M` above the sea, or one half way up if it passes none. So a lock stays where it is when a canal is lengthened. No lock stands nearer than `LOCK_PITCH` to another; the older canal's stays. Bills, boats and the card keep the true count.
+
+| planet 12 | 1800 | 1850 | 1950 |
+|---|---|---|---|
+| climbs | 334 | 749 | 958 |
+| rising 5 m or less | 19% | 15% | 14% |
+| 5 to 25 m | 35% | 36% | 35% |
+| 25 to 75 m | 32% | 33% | 34% |
+| over 75 m | 14% | 17% | 17% |
+| locks in the simulation | 5,831 | 14,246 | 17,846 |
+| locks drawn | 557 | 1,317 | 1,653 |
+| rows of three or fewer (a lock within three pitches, 1 km, of the next is in its row) | 96% | 95% | 95% |
+| the longest row | 10 | 10 | 14 |
+
+**Bridges over a canal** are the view's alone (`network::canal_bridges`): one wherever a drawn way crosses an open canal, a stone one under a road and a small timber footbridge under a path (`bridge::foot_bridge`). A bridge over a river is another thing: the parish builds it, pays for it and keeps it for good ([crossings.md](crossings.md)), so it stays stone when its road has dwindled to a path, and is not drawn where its road is not. On planet 12 in 1850 the parishes' bridges on worn links stand 228 under roads, 118 under paths and 252 under nothing drawn.
+
+`ISOSTATE_ROADS=1800` with a saved game prints the climbs (`network::climbs_check`).
+
 ## Its numbers
 
 | name | value | what it does | from |
@@ -38,6 +58,8 @@ The code is `canals.rs`; the promoters are the railways' (`ways.rs`, [railways.m
 | `LOCK_RISE_M` | 2.5 m | a lock's rise | the Caen Hill flight, Kennet and Avon: 29 locks for 237 feet |
 | `TOWN` | 30 | a town's house or park square to a course, against open ground's 1; and a cell of cut through houses billed so much more than a cell of level cut | by hand; the houses a cut takes at the period's prices come to some 15 to 20 (a swath of some 30 m through a 125 m block takes about 30 houses at £70 to £100 each, against £2,610 a cell of level cut, from memory), the rest the towns' price beyond their houses |
 | `BASIN_REACH` | 0.5 cell | how far past its cell a town's canal point may lie, at the built ground's edge | by hand |
+| `LOCK_LEAST_M`, `LOCK_SHOWN_M`, `LOCK_PITCH` (the view's) | 5 m; 25 m; 0.16 cell | which locks are drawn | by hand, from the climbs of two games |
+| `LOCK_LEN`, `LOCK_WALL`, `LOCK_FREE` (the view's) | 0.07, 0.006, 0.004 cell | a drawn lock's size | by hand |
 | `APART` | 0.06 cell | a canal's point from the roads' meeting place | by hand |
 
 ## What must stay true
@@ -62,6 +84,7 @@ The code is `canals.rs`; the promoters are the railways' (`ways.rs`, [railways.m
 - A wharf founds no town: **Towns by cause**.
 - The viewer draws an aqueduct where a canal's course crosses a river (`network::canal_aqueduct`), but the core bills no aqueduct: its banks across the valley are billed as earth, and the arch over the water is not. A canal is not refused a river it cannot span.
 - The canals climb some 3 to 6 locks a kilometre by 1900 on planets 1 to 3 and 7 (planet 7, settled: 3.0, and 7.3 m of rise and fall a km), where England's network has about half a lock a km (the Canal & River Trust's 1,582 locks on 1,588 miles of canal and 465 of river, its fact sheet of 2018; the Kennet and Avon 105 locks on 140 km; read). The lock is history's price and the pounds hold their level where the ground lets them; what is left is the ground, since nine tenths of the water's rise and fall is net from one point to the next. The boats pay no time in the locks beyond what the canal's rate already holds for England's half a lock a km (`modes.md`), and the route asks no water of a summit: both would keep canals off the hills.
+- The bill has no bridge for the roads and tracks a canal cuts, though the view draws them. History's canal companies had to build them, for farms too, so a canal costs less here than it did.
 - A cut through houses is billed for them, but the town's squares keep them (a way takes no square, `squares.rs`), so its people are not moved and its room is not lost; the viewer only keeps its houses off the cut.
 - The boats pay the cells' steps, not the course's length.
 - `canals.discover_coal`, `discover_stone` and `tree.canal_stone` feed only the old survey, which does not run under `tree.causes`.
