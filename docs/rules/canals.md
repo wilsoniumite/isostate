@@ -29,7 +29,7 @@ The simulation's locks lift some 2.5 m each, and the ground is drawn `RELIEF` (3
 | locks in the simulation | 4,428 / 5,831 | 10,144 / 14,246 |
 | climbs drawn with three locks or fewer | 99.5% / 98.7% | 98.9% / 98.0% |
 
-**Bridges over a canal** are the view's alone (`network::canal_bridges`): one wherever a drawn way crosses an open canal, a stone one under a road and a small timber footbridge under a path (`bridge::foot_bridge`). A bridge over a river is another thing: the parish builds it, pays for it and keeps it for good ([crossings.md](crossings.md)), so it stays stone when its road has dwindled to a path.
+**Bridges over a canal** are the view's alone (`network::canal_bridges`): one wherever a drawn way crosses an open canal, a stone one under a road and a small timber footbridge under a path (`bridge::foot_bridge`). A bridge over a river is another thing: the parish builds it, pays for it and keeps it for good ([crossings.md](crossings.md)), so it stays stone when its road has dwindled to a path, and is not drawn where its road is not. On planet 12 in 1850 the parishes' bridges on worn links stand 190 under roads, 156 under paths and 252 under nothing drawn.
 
 `ISOSTATE_ROADS=1800` with a saved game prints the climbs (`network::climbs_check`).
 

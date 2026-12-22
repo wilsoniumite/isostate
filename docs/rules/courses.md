@@ -20,12 +20,12 @@ The core keeps the course of every link that is drawn above; the view then sorts
 
 A road that ends off town ground narrows over its last `TAPER` to a path's width (`road_ends`, `tapered`): its load begins there, a little from each field. A trunk road, a bypass and a street between two squares of town ground are always roads. The two loads are the core's own for a track first trodden and a road made good (`road_thresholds`, 1,500 and 40,000); 20,000 and 12,000 were tried for the road and left the country between towns nearly as full as before. Nothing in the core reads any of this, and the Traffic view still shows every worn link (`worn_links`).
 
-| planet 7 / planet 12, half settled | 1750 | 1800 | 1850 |
-|---|---|---|---|
-| links drawn before | 9,535 / 12,365 | 13,255 / 14,496 | 18,204 / 20,064 |
-| drawn as roads | 2,683 / 3,565 | 4,334 / 4,461 | 4,036 / 4,012 |
-| drawn as paths | 1,794 / 1,910 | 2,401 / 2,051 | 3,996 / 4,341 |
-| not drawn | 53% / 56% | 49% / 55% | 56% / 58% |
+| planet 7 / planet 12, half settled | 1750 | 1800 | 1850 | 1950 (planet 12) |
+|---|---|---|---|---|
+| links drawn before | 9,535 / 12,365 | 13,255 / 14,496 | 18,204 / 20,064 | 22,886 |
+| drawn as roads | 2,683 / 3,565 | 4,334 / 4,461 | 4,036 / 4,012 | 5,126 |
+| drawn as paths | 1,794 / 1,910 | 2,401 / 2,051 | 3,996 / 4,341 | 3,142 |
+| not drawn | 53% / 56% | 49% / 55% | 56% / 58% | 64% |
 
 Six in ten worn links carry nothing by cart in the year: the opening gives every made road a course, and wear fades slowly. `ISOSTATE_ROADS=1750,1800` with a saved game prints the table (`network::kinds_check`).
 
