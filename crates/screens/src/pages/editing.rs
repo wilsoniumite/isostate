@@ -38,7 +38,7 @@ fn tools_of(c: &Ctx, t: Thing) -> Vec<&'static str> {
     }
 }
 
-/// The row of edits at the foot of a card, and the one that is open.
+/// The edits at the foot of a card, folded away, and the one that is open.
 pub(crate) fn tools(c: &Ctx, t: Thing) -> El<Act> {
     let all = tools_of(c, t);
     if all.is_empty() { return El::Nothing; }
@@ -51,12 +51,13 @@ pub(crate) fn tools(c: &Ctx, t: Thing) -> El<Act> {
             (text.clone(), toggle(text, open.is_some_and(|o| o.what == *w), Act::EditWith(t, w.to_string()), Some(tip(word))))
         })
         .collect();
-    let mut out = vec![El::Rule, term(c.w("tools"), TextLook::Faint, tip("tools")), flowing(5.0, 56, buttons)];
+    let mut out = vec![flowing(5.0, 56, buttons)];
     if let Some(o) = open {
         out.push(form(c, o));
         out.push(when(c));
     }
-    column(6.0, out)
+    let head = row(6.0, vec![El::Icon { icon: c.icon("edit"), size: 14.0, tip: None, act: None }, term(c.w("tools"), TextLook::Body, tip("tools"))]);
+    column(4.0, vec![El::Rule, fold("card.change", head, false, column(6.0, out))])
 }
 
 /// Now, or on a later day, with a stake on the ground until then. Now is the day on show: an
@@ -115,7 +116,16 @@ fn goods_list(c: &Ctx, t: &Tool) -> Vec<(String, Pick, bool)> {
     let all: Vec<GoodId> = if t.find.trim().is_empty() {
         // What was chosen before stands first.
         let mut all: Vec<GoodId> = c.run.choice.good.into_iter().collect();
-        all.extend(tradable(c.facts()).filter(|g| Some(*g) != c.run.choice.good));
+        // Then what the town uses, or would use if it could, for most coin.
+        let worth = |g: GoodId| -> f64 {
+            let (Thing::Town(at), b) = (t.thing, c.board()) else { return 0.0 };
+            if at.index() >= b.wares.rows() { return 0.0; }
+            let w = &b.wares[(at, c.facts().find.good_ware[g])];
+            (w.used.to_f64() + w.lacking().to_f64()) * w.price.or(w.next).map_or(0.0, Price::to_f64)
+        };
+        let mut rest: Vec<(f64, GoodId)> = tradable(c.facts()).filter(|g| Some(*g) != c.run.choice.good).map(|g| (worth(g), g)).collect();
+        rest.sort_by(|a, b| b.0.total_cmp(&a.0).then(a.1.cmp(&b.1)));
+        all.extend(rest.into_iter().map(|x| x.1));
         all
     } else {
         find::goods(c, &t.find.trim().to_lowercase())

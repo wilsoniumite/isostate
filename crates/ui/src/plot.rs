@@ -190,6 +190,10 @@ impl<Act: Clone> Show<'_, Act> {
 
     fn scale_words(&self, marks: &Marks, unit: Unit) -> Vec<(f32, String)> {
         let top = marks.at.iter().copied().fold(f32::NEG_INFINITY, f32::max);
+        // The wages of 1750 are pence, and are written in pence all the way up.
+        if unit == Unit::PoundsAnHour && top < 0.0995 {
+            return marks.at.iter().map(|v| (*v, if *v == top { self.words.number(*v as f64, unit) } else { format!("{}p", self.words.bare(*v as f64 * 100.0, Unit::OfGood)) })).collect();
+        }
         marks.at.iter().map(|v| (*v, self.words.on_a_scale(*v as f64, unit, marks.step as f64, *v == top))).collect()
     }
 

@@ -4,7 +4,7 @@
 use super::cards::{from_its_part, head, story, thing_link};
 use super::goods::MONTHS;
 use super::timeline::{Wanted, graph, since, town_ink};
-use super::{Ctx, editing, tips};
+use super::{Ctx, tips};
 use crate::act::{Act, Side};
 use crate::figures;
 use crate::inks;
@@ -40,7 +40,6 @@ pub(crate) fn card(c: &Ctx, t: Thing) -> El<Act> {
     if has_a_part { out.push(from_its_part(c, t)); }
     // Where the part tells no story of its own the happenings stand here.
     if matches!(t, Thing::Link(_) | Thing::Reach(_) | Thing::Lake(_)) { out.push(story(c, t, 10)); }
-    out.push(editing::tools(c, t));
     column(5.0, out)
 }
 
@@ -377,7 +376,9 @@ fn tract(c: &Ctx, id: TractId, out: &mut Vec<El<Act>>) {
     out.push(pair(term(c.w("tract.slope"), TextLook::Small, tip("tract.slope")), small(c.num(under.map_or(f64::from(t.slope), |u| f64::from(u.slope)), Unit::Share))));
     let rock = &c.facts().rocks[t.rock];
     out.push(pair(term(c.w("tract.rock"), TextLook::Small, tip("tract.rock")), term(c.names.key("rock", &rock.name), TextLook::Small, tip(format!("rock.{}", rock.name)))));
-    if let Some(b) = b {
+    // The sea has no soil and pays no rent.
+    let wet: i64 = t.held.iter().filter(|h| h.what == land::Use::Water).map(|h| h.m2).sum();
+    if let Some(b) = b.filter(|_| wet * 2 <= t.area_m2) {
         out.push(pair(term(c.w("tract.soil"), TextLook::Small, tip("tract.soil").figure(c.figure(figures::SOIL, At::Tract(id)))), wide(90.0, gauge(f64::from(b.soil), inks::part(2), 6.0))));
         out.push(pair(term(c.w("tract.rent"), TextLook::Body, tip("tract.rent").figure(c.figure(figures::RENT, At::Tract(id)))
             .part("tract.rent.sales", f64::from(b.rent_parts[0]), Unit::PoundsAHectare)

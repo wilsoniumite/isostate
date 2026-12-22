@@ -275,7 +275,7 @@ fn trade_card(me: &People, ctx: &Ctx, id: TradeId) -> Vec<Block> {
     if !best.is_empty() {
         blocks.push(Block::Links {
             term: Word::new("people.trade.pays_best"),
-            to: best.into_iter().map(|(t, p)| (Thing::Town(t), Some(Said::new("people.trade.an_hour").with(Arg::Price(Price::from_f64(p)))))).collect(),
+            to: best.into_iter().map(|(t, p)| (Thing::Town(t), Some(Said::new("people.trade.an_hour").with(Arg::Number(p, Unit::PoundsAnHour))))).collect(),
         });
     }
     blocks

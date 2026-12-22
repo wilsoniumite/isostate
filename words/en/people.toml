@@ -111,7 +111,7 @@
 "tip.people.trade.day" = "The hours of a working year, spread over six days in every week. The days themselves were longer, and there were fewer of them."
 "people.trade.pays_best" = "Pays best in"
 # {0} the wage
-"people.trade.an_hour" = "{0} an hour"
+"people.trade.an_hour" = "{0}"
 
 # ---------------------------------------------------------------- the card of a want
 

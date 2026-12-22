@@ -312,6 +312,5 @@ pub(crate) fn card(c: &Ctx, id: IdeaId) -> El<Act> {
     });
     out.push(row(6.0, maps.collect()));
     out.push(cards::from_its_part(c, t));
-    out.push(super::editing::tools(c, t));
     column(8.0, out)
 }

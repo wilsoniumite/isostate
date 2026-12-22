@@ -7,7 +7,6 @@ use crate::act::Act;
 use crate::later::{Come, Later};
 use crate::parts::*;
 use crate::running::Running;
-use base::*;
 use game::{Game, Order, Player, Speed};
 use planet::Region;
 use std::path::PathBuf;

@@ -240,6 +240,7 @@ fn labels(c: &Ctx) -> Vec<Place<Act>> {
         if run.side.is_some() { panels.push(room.panel); }
         if c.st.maps_shown(run) { panels.push(room.maps); }
         if run.graph_out { panels.push(room.graph); }
+        panels.extend(pages::news::slides(c, room.maps.x - 12.0, 12.0).iter().map(|p| p.at));
         let left = if run.side.is_some() { room.panel } else { room.rail };
         let x = left.x + left.w + 6.0;
         let foot = if run.graph_out { room.graph.y } else { room.foot.y };
@@ -293,7 +294,11 @@ fn labels(c: &Ctx) -> Vec<Place<Act>> {
         if rect.x < 0.0 || rect.y < 0.0 || rect.x + wide > w || rect.y + high > h { continue; }
         if panels.iter().any(|o| meet(&rect, o)) || taken.iter().any(|o| meet(&rect, o)) { continue; }
         taken.push(rect);
-        let act = Act::Choose(l.of);
+        // While a way is being laid from one town, the name of another is its other end.
+        let act = match (&run.tool, l.of) {
+            (Some(t), Thing::Town(there)) if t.what == "way" && t.thing != l.of => Act::Tool(crate::act::Pick::Town(there)),
+            _ => Act::Choose(l.of),
+        };
         let about = match l.of {
             Thing::Town(t) => pages::tips::town(c, t),
             Thing::Bed(b) if on_face => bed_tip(c, b, &l.text),

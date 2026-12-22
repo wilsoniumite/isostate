@@ -417,7 +417,7 @@
 "speed.steady" = "Steady"
 "speed.quick" = "Quick"
 "speed.fast" = "Fast"
-"speed.as_fast" = "As fast as it goes"
+"speed.as_fast" = "Fastest"
 # {0} seconds
 "time.really" = "{0} seconds a year"
 "tip.time.really" = "This computer cannot keep up the pace that was asked for. It is the date that slows down, and never the picture."
@@ -578,6 +578,7 @@
 "tip.name.unknown" = "It was never in this history, or is not any more."
 "name.nowhere" = "Far from any town"
 "name.tract" = "Land near {0}"
+"name.water" = "Water near {0}"
 "name.spot" = "Near {0}"
 "name.bed" = "{0} near {1}"
 "name.bank" = "Bank of {0}"
@@ -735,7 +736,9 @@
 "tip.good.into" = "What is made of it, with the share of it that each takes. Click to follow it a step up."
 
 "recipe.makes" = "Makes"
-"recipe.for_one" = "For one, {0:low}"
+"recipe.for_one" = "For one {0:low}"
+# {0} its measure: 1 t, 1 m³
+"recipe.for_so_much" = "For {0} of {1:low}"
 "recipe.forbidden" = "Forbidden by you"
 "recipe.takes" = "Takes"
 "tip.recipe.takes" = "Goods that go into it."

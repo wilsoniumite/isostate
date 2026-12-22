@@ -138,7 +138,6 @@ pub(crate) fn card(c: &Ctx, good: GoodId) -> El<Act> {
     out.push(steps(c, good, &o));
     if let Some(card) = c.run.player.card(Thing::Good(good)) { out.push(cards::blocks(c, &card)); }
     out.push(cards::story(c, Thing::Good(good), 8));
-    out.push(super::editing::tools(c, Thing::Good(good)));
     column(8.0, out)
 }
 
@@ -210,7 +209,7 @@ fn taken_apart(c: &Ctx, good: GoodId, town: Option<TownId>, o: &OfGood) -> El<Ac
     let parts = [("goods", p.goods), ("fuel", p.fuel), ("wages", p.wages), ("ground", p.ground), ("wear", p.wear), ("waiting", p.waiting), ("carriage", p.carriage)];
     let mut out = vec![
         El::Rule,
-        pair(term(c.w("good.cost"), TextLook::Heading, tip("good.cost").figure(c.good_figure(figures::COST, good, Some(at)))), row(6.0, vec![faint(c.thing(Thing::Town(at))), El::Text { text: c.num(cost, Unit::PoundsEach), look: TextLook::Number }])),
+        pair(term(c.w("good.cost"), TextLook::Heading, tip("good.cost").figure(c.good_figure(figures::COST, good, Some(at)))), row(6.0, vec![faint(c.thing(Thing::Town(at))), El::Text { text: c.num(cost, c.unit_of(figures::PRICE, good)), look: TextLook::Number }])),
         bar(parts.iter().enumerate().map(|(i, x)| (f64::from(x.1), inks::part(i), Some(tip(format!("cost.{}", x.0)).number(f64::from(x.1), Unit::PoundsEach)))).collect(), 12.0),
     ];
     for (i, (key, n)) in parts.iter().enumerate().filter(|x| x.1.1 > 0.0) {
@@ -342,7 +341,9 @@ pub(crate) fn recipe(c: &Ctx, id: RecipeId) -> El<Act> {
         rows.extend(list.iter().map(|(g, n)| pair(El::Term { text: c.thing(Thing::Good(*g)), look: TextLook::Body, tip: tips::good(c, *g), act: Some(Act::ChooseGood(*g)) }, small(c.names.amount(*g, n / each)))));
         column(2.0, rows)
     };
-    out.push(faint(c.say(&Said::new("recipe.for_one").with(Arg::Good(main)))));
+    let by_piece = matches!(f.goods[main].measure, facts::Measure::Piece);
+    let one = if by_piece { Said::new("recipe.for_one").with(Arg::Good(main)) } else { Said::new("recipe.for_so_much").with(Arg::Name(c.names.amount(main, 1.0))).with(Arg::Good(main)) };
+    out.push(faint(c.say(&one)));
     out.push(goods("recipe.takes", &r.takes));
     out.push(goods("recipe.beside", &r.makes[1..]));
     out.push(goods("recipe.wears", &r.wears));
@@ -365,7 +366,6 @@ pub(crate) fn recipe(c: &Ctx, id: RecipeId) -> El<Act> {
     let users: Vec<El<Act>> = c.board().works.iter().filter(|(_, w)| w.site.is_some() && w.makes.iter().any(|m| m.recipe == id)).take(8).map(|(w, _)| super::maps::place_link(c, Thing::Works(w))).collect();
     if !users.is_empty() { out.push(faint(c.w("recipe.used_by"))); out.push(column(2.0, users)); }
     if let Some(card) = c.run.player.card(Thing::Recipe(id)) { out.push(cards::blocks(c, &card)); }
-    out.push(super::editing::tools(c, Thing::Recipe(id)));
     column(8.0, out)
 }
 

@@ -24,7 +24,9 @@ pub(crate) fn thing(c: &Ctx, t: Thing) -> El<Act> {
         Thing::Firm(_) | Thing::Bank(_) | Thing::Group(_) => card_things::card(c, t),
         place => card_places::card(c, place),
     };
-    scroll(&format!("card {t:?}"), el)
+    // What can be changed about it stands at the foot of the panel, on one line until it is
+    // opened: a long card would hide it, and an edit belongs to the card of its thing.
+    column(6.0, vec![fill(scroll(&format!("card {t:?}"), el)), super::editing::tools(c, t)])
 }
 
 /// The head of a card: its name, what kind of thing it is, and what can be done with it at

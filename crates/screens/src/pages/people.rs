@@ -344,8 +344,8 @@ pub(crate) fn machine_line(c: &Ctx, m: &Machine) -> El<Act> {
         true => Said::new("machine.known"),
     };
     let about = tip("machine.nearest")
-        .part("machine.hour", m.costs, Unit::PoundsEach)
-        .part("machine.wage", m.wage, Unit::PoundsEach)
+        .part("machine.hour", m.costs, Unit::PoundsAnHour)
+        .part("machine.wage", m.wage, Unit::PoundsAnHour)
         .says(known);
     column(1.0, vec![
         row(6.0, vec![
