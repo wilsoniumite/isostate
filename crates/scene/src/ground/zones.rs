@@ -90,7 +90,7 @@ fn of_knot(scope: &Scope, k: &Knot, shore: f64) -> Traits {
     let kept_off = keeps_off(bare, score[FROSTY]);
     score[COVER] = sky[TREES] as f64 - kept_off;
     score[GRAIN] = patches(k.at, WAVE_M, key_of("woods"));
-    if scope.size > LAST_FINE { [score[COUNTRY], score[FAR_WOODS]] = from_afar(k.at, &sky, kept_off, scope.size); }
+    if scope.size > LAST_FINE { [score[COUNTRY], score[FAR_WOODS]] = from_afar(k.at, &sky, kept_off); }
 
     let wide = if scope.size > LAST_FINE { side_m(scope.size) / 14.0 } else { 620.0 };
     score[LUSH] = 0.85 * whim(wide, "lush") + 0.45 * whim(wide / 2.9, "lush, small") + 1.2 * (damp - 0.45);
@@ -108,8 +108,10 @@ fn of_knot(scope: &Scope, k: &Knot, shore: f64) -> Traits {
 
 /// Above nought where the land is farmed, and where it is wooded, for whoever sees it from high
 /// up: only wide woods and wide country can be told there.
-fn from_afar(at: [f64; 2], sky: &super::sky::Sky, kept_off: f64, size: u8) -> [f64; 2] {
-    let wave = side_m(size) / 17.0;
+fn from_afar(at: [f64; 2], sky: &super::sky::Sky, kept_off: f64) -> [f64; 2] {
+    // The same for all sizes of patches, or the farmland would break off in a straight line
+    // where a nearer one meets one further away.
+    let wave = 1700.0;
     let country = sky[FARMED] as f64 * 1.12 - patches(at, wave * 1.3, key_of("country"));
     let free = (1.0 - sky[FARMED] as f64).max(0.05);
     [country, (sky[WOODED] as f64 / free).min(1.0) * 1.05 - kept_off - patches(at, wave, key_of("woods"))]
@@ -120,7 +122,7 @@ pub(crate) fn is_far_wood(scope: &Scope, at: [f64; 2]) -> bool {
     let Some(sky) = scope.skies.at(at) else { return false };
     if sky[WOODED] < 0.02 { return false; }
     let Some(foot) = footing(scope, at) else { return false };
-    let [country, woods] = from_afar(at, &sky, sky[TREES] as f64 - foot.cover, scope.size);
+    let [country, woods] = from_afar(at, &sky, sky[TREES] as f64 - foot.cover);
     country < 0.0 && woods > 0.0
 }
 
