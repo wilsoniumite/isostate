@@ -4,11 +4,15 @@ What changed for a player in each marked version, the newest first. The game sho
 
 ## 0.9.1-dev
 
+**The named planets fit their names again.** The start page's row was chosen when the region was half its size. Mountainous is now planet 1, and River planet 38. No region is an archipelago any more, so the fifth chip is Strait, planet 39. The old Archipelago had quietly become one big island and two small ones.
+
 **Watch the rivers carve your planet.** A new planet now shows its valleys and rivers as they form. A bar says how far it is, and the flat map works all the while. The loading screen's globe turns to the region you chose. Rivers do their best work with nobody watching.
 
 **Wells are bored deeper as the years go.** Surveyors prove the ground as deep as their town's tools reach. The deep bore of 1841 reaches 548 m, the drilling rig of 1859 2,251 m. Oil fields found so are refined into oil, and lamp oil lights houses beside tallow. The candle-makers have been informed.
 
 **A town's people, counted honestly.** The Towns tab shows each town's people in town beside its market area. The News says when a district changes its market town, and that nobody moves. A new town's first people were its district's all along. They never packed a single trunk.
+
+**Bread costs what the last loaf costs.** Grain, wool, fodder and the fibres are now priced like made goods. A town its neighbours' fields can feed is fed the same month. One town paid fifteen times its neighbour's price for grain, and went hungry. The carters have been given a map.
 
 **Prices come from what making costs.** A made good costs what the last maker it needs spends. Factories run as far as buyers need them, and new ones are built to fit. The poorest buy the few foods at the lowest prices, not one alone. The merchants' guesswork retires on a modest pension.
 
@@ -24,7 +28,13 @@ What changed for a player in each marked version, the newest first. The game sho
 
 **The wage buys no more, for now.** Most made goods are still priced by the work done at home. Machines, gas and oil are short, and their prices cannot say so. So fewer people leave the land than history's did, and some towns go cold or hungry. Three fixes are planned; the first is a price that says when a good is short.
 
-**Saves from 0.9.0 stay in 0.9.0.** A save now holds how deep each square has been bored. It also holds what each month's prices leave for the next. A game saved by 0.9.0 no longer opens here; finish it in 0.9.0.
+**Less memory from the first frame.** A new game takes 3.8 GB at its first frame, not 4.9. The books keep only what changed, a sixth of what they held. The ledgers have stopped hoarding noughts, which were never the heavy part.
+
+**The start says what a region can make.** Can make counts the goods its ground can ever give, and names what it lacks. The ready planets and the globe say theirs. A good the region can never make says why on its card. Planet 7, the game's own, has been found out: 145.
+
+**Fastest stops promising two years a second.** Each speed is now at most its pace, and the line under the date gives the pace reached. A hunger item says where the region's workers were, against fifty years before. Take back now sits under a law set on the Laws tab. The button now knows it is a ceiling.
+
+**Saves from 0.9.0 stay in 0.9.0.** A save now holds how deep each square has been bored. It also holds what each month's prices leave for the next. Its books hold only what changed, yet it is barely smaller: the noughts had packed already. A game saved by 0.9.0 no longer opens here; finish it in 0.9.0.
 
 ## 0.9.0
 

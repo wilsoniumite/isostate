@@ -218,8 +218,12 @@ fn check_month(sim: &sim::Sim, year: i64) -> Vec<String> {
         }
         v
     };
-    let spend_hh = paid_by_town(&lg, &[HH, LORRIES[0], LORRIES[1]], &price, T);
-    let spend_lords = paid_by_town(&lg, &[LORDS], &price, T);
+    // the households, the landlords and the hauliers pay the kitchens' price where the
+    // month's shelf of a good the land grows was short (`line::kitchen`, 22 December
+    // 2026); everybody else pays the town's price, which is the cost of the last way
+    let kitchens = isostate_core::line::kitchen(st, &price).unwrap_or_else(|| price.clone());
+    let spend_hh = paid_by_town(&lg, &[HH, LORRIES[0], LORRIES[1]], &kitchens, T);
+    let spend_lords = paid_by_town(&lg, &[LORDS], &kitchens, T);
     let invest = paid_by_town(&lg, &BUILDING, &price, T);
     let projects = paid_by_town(&lg, &[WAYS, ROOMS], &price, T);
     for t in (0..T).filter(|&t| st.town_active[t]) {

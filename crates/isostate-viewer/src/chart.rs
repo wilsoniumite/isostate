@@ -481,6 +481,32 @@ pub fn spawn(p: &mut ChildSpawnerCommands, f: &Handle<Font>, images: &mut Assets
 }
 
 /// `spawn`, with a plot already painted (and marked, `ticks`).
+/// A scale's two ends in words, told apart: where the figure's own words give both ends alike
+/// (21 December 2026: a price's axis read "£0.01" at the top and the bottom), the number in them
+/// is written with as many more places as tell the ends apart, its sign and unit kept. A figure
+/// written with a word of scale ("1.2m") is left as it is.
+pub fn ends_apart(lo: f32, hi: f32, fig: &dyn Fn(f32) -> String) -> (String, String) {
+    let (a, b) = (fig(lo), fig(hi));
+    if a != b || !(hi > lo) {
+        return (a, b);
+    }
+    let digits = |s: &str| s.char_indices().filter(|(_, c)| c.is_ascii_digit()).map(|(i, _)| i).collect::<Vec<_>>();
+    let at = digits(&b);
+    let (Some(&first), Some(&last)) = (at.first(), at.last()) else { return (a, b) };
+    let (head, number, tail) = (&b[..first], &b[first..=last], &b[last + 1..]);
+    if !tail.is_empty() || number.contains(',') {
+        return (a, b);
+    }
+    let shown = number.split('.').nth(1).map_or(0, str::len);
+    for places in shown + 1..=shown + 4 {
+        let (x, y) = (format!("{lo:.places$}"), format!("{hi:.places$}"));
+        if x != y {
+            return (format!("{head}{x}"), format!("{head}{y}"));
+        }
+    }
+    (a, b)
+}
+
 pub fn spawn_painted(p: &mut ChildSpawnerCommands, f: &Handle<Font>, images: &mut Assets<Image>, c: &Chart, pl: Plot, figure: &dyn Fn(f32) -> String, figure2: &dyn Fn(f32) -> String) {
     let handle = images.add(image(&pl));
     let pw = c.plot_width();
@@ -489,8 +515,9 @@ pub fn spawn_painted(p: &mut ChildSpawnerCommands, f: &Handle<Font>, images: &mu
     let ends = |row: &mut ChildSpawnerCommands, rg: Option<(f32, f32)>, fig: &dyn Fn(f32) -> String, col: Color, align: AlignItems| {
         row.spawn(Node { width: Val::Px(GUTTER - 6.0), height: Val::Px(c.height), flex_direction: FlexDirection::Column, justify_content: JustifyContent::SpaceBetween, align_items: align, flex_shrink: 0.0, ..default() }).with_children(|col_node| {
             if let Some((lo, hi)) = rg {
-                col_node.spawn((text(f, &fig(hi), 11.5, col), TextLayout::default().with_no_wrap()));
-                col_node.spawn((text(f, &fig(lo), 11.5, col), TextLayout::default().with_no_wrap()));
+                let (lo, hi) = ends_apart(lo, hi, fig);
+                col_node.spawn((text(f, &hi, 11.5, col), TextLayout::default().with_no_wrap()));
+                col_node.spawn((text(f, &lo, 11.5, col), TextLayout::default().with_no_wrap()));
             }
         });
     };
@@ -516,6 +543,17 @@ pub fn spawn_painted(p: &mut ChildSpawnerCommands, f: &Handle<Font>, images: &mu
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_ends_of_a_scale_are_told_apart() {
+        let coin = |v: f32| format!("\u{00a3}{v:.2}");
+        assert_eq!(ends_apart(0.006, 0.014, &coin), ("\u{00a3}0.006".to_string(), "\u{00a3}0.014".to_string()));
+        assert_eq!(ends_apart(0.5, 2.0, &coin), ("\u{00a3}0.50".to_string(), "\u{00a3}2.00".to_string()));
+        // a figure with a word of scale, or ends that are one, are left
+        let big = |_: f32| "1.2m".to_string();
+        assert_eq!(ends_apart(1.0, 2.0, &big), ("1.2m".to_string(), "1.2m".to_string()));
+        assert_eq!(ends_apart(1.0, 1.0, &coin).0, "\u{00a3}1.00");
+    }
 
     fn chart(line: &[f32]) -> Chart<'_> {
         Chart { width: 248.0, height: 60.0, line, second: None, accent: [178, 58, 58], mark: 5, years: line.len(), first_year: 1750, months: false }

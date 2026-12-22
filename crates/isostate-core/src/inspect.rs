@@ -331,7 +331,9 @@ fn town(sim: &Sim, t: usize) -> Result<(String, Vec<Group>), String> {
                 n => format!("{n} markets"),
             });
             if let Some(&(j, price)) = reports.iter().min_by(|a, b| a.1.total_cmp(&b.1)) {
-                g.row("lowest before freight", format!("{} at {}", amount(price), st.town_name[j]));
+                // (the price where it is sold, before the carting here: carting is paid in
+                // carters' hands, and "freight" was the coin it was once paid in)
+                g.row("the lowest, before carting", format!("{} at {}", amount(price), st.town_name[j]));
             }
         }
     }

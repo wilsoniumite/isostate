@@ -37,6 +37,7 @@ pub mod layers;
 pub mod mesh;
 mod shots;
 mod ui;
+pub use ui::CanMake;
 
 /// The picture the view's camera draws into, in place of a window: its own
 /// pictures', or a host's that takes its pictures with none (the start page's).
@@ -127,7 +128,7 @@ impl Ask {
     }
 }
 
-fn round_to(x: f64, places: i32) -> f64 {
+pub(crate) fn round_to(x: f64, places: i32) -> f64 {
     let k = 10f64.powi(places);
     (x * k).round() / k
 }
@@ -752,6 +753,7 @@ impl Plugin for PlanetPlugin {
     fn build(&self, app: &mut App) {
         app.init_resource::<Handles>()
             .init_resource::<Press>()
+            .init_resource::<ui::CanMake>()
             .init_resource::<OverUi>()
             .init_resource::<Busy>()
             .add_message::<PlanetDone>()
@@ -759,7 +761,7 @@ impl Plugin for PlanetPlugin {
             // (the flat map after the globe's own drawing; another planet asked for is laid last)
             // (the flat map's drawing runs with no view too: it lets go of what it painted from)
             .add_systems(Update, flat::draw.after(leave))
-            .add_systems(Update, (flat::click, ui::settings, ui::grounds_and_keys, remake).chain().after(flat::draw).run_if(resource_exists::<Ask>))
+            .add_systems(Update, (flat::click, ui::settings, ui::grounds_and_keys, ui::can_make, remake).chain().after(flat::draw).run_if(resource_exists::<Ask>))
             .add_systems(Update, ahead.after(leave).run_if(resource_exists::<Ask>));
     }
 }

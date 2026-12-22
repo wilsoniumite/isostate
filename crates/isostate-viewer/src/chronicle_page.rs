@@ -88,6 +88,32 @@ pub struct Row {
     pub then: String,
     pub now: String,
     pub says: &'static str,
+    /// the year the term was highest and its figure then, where the present is well below it
+    /// (`highest`): a fall must not read as growth
+    pub peak: Option<(i32, String)>,
+}
+
+/// The present counts as well below a term's highest year under this share of it. Picked by
+/// hand: a tenth is more than a year's swing of the real wage or the labour share, and less
+/// than the fall that hid behind a then-and-now of growth (21 December 2026: People "898,375
+/// -> 1.03 million" in a game whose people had been 4.41 million about 1940).
+pub const WELL_BELOW: f32 = 0.9;
+
+/// The year a term was highest, from the first to year `k`, where the present is well below it
+/// and neither the first year nor the present is that year: there the then-and-now row hides
+/// a rise and a fall. `at(j)` is the term's figure in year `j`, as its row reads it.
+pub fn highest(k: usize, at: impl Fn(usize) -> Option<f32>) -> Option<(usize, f32)> {
+    let mut best: Option<(usize, f32)> = None;
+    for j in 0..=k {
+        if let Some(v) = at(j).filter(|v| v.is_finite()) {
+            if best.is_none_or(|(_, b)| v > b) {
+                best = Some((j, v));
+            }
+        }
+    }
+    let (j, top) = best?;
+    let now = at(k)?;
+    (j > 0 && j < k && now < WELL_BELOW * top && at(0).is_some_and(|v| v < top)).then_some((j, top))
 }
 
 /// An item of the chronicle: its date, its kind, its headline and its sentence, as the News
@@ -142,12 +168,15 @@ pub struct Page {
 }
 
 /// The tooltips of Then and now: what each term is, and where its figure comes from in the game.
-pub const PEOPLE_SAYS: &str = "Everyone in the region. The clock's card shows the same figure.";
+/// (the year's mean, `replay::annual`: 898,375 for 1750 where the clock's card read 917,421 in
+/// January 1751, which the tooltip said was the same figure, 21 December 2026)
+pub const PEOPLE_SAYS: &str = "Everyone in the region, the mean over the year's months. The clock's card shows the people of the month on the clock.";
 pub const TOWNS_SAYS: &str = "The towns with a market of their own. The Towns tab lists them.";
 pub const WAGE_SAYS: &str = "What a month's wage buys against the first year. The Markets panel charts it.";
 pub const SHARE_SAYS: &str = "Wages as a share of the region's income. The Work half of the Markets panel charts it.";
 pub const GOODS_SAYS: &str = "The goods with output by the year's end. The goods list shows the rest greyed.";
 pub const LARGEST_SAYS: &str = "The town with the most people in its market area, the town and its country. The Towns tab lists both counts.";
+pub const PEAK_SAYS: &str = "The year the term was highest, where it is now well below that. The chart shows the fall.";
 /// The head's badge when the last year has been played.
 pub const OVER_SAYS: &str = "The game ends with its last year. Begin again opens the start page for a new game.";
 /// The chart's How to read it.
@@ -194,35 +223,41 @@ pub fn rows(r: &Replay, k: usize) -> Vec<Row> {
     let both = |then: Option<String>, now: Option<String>| then.zip(now);
     // the clock's card: the region's people (`ui::island_figures`)
     if let Some((then, now)) = both(replay::annual(r, "pop", 0).map(people_words), replay::annual(r, "pop", k).map(people_words)) {
-        out.push(Row { term: "People", then, now, says: PEOPLE_SAYS });
+        let peak = highest(k, |j| replay::annual(r, "pop", j)).map(|(j, v)| (r.y0 + j as i32, people_words(v)));
+        out.push(Row { term: "People", then, now, says: PEOPLE_SAYS, peak });
     }
     // the Towns tab: the towns standing
     let towns = |k: usize| ui::towns_by_size(r, k);
     let (t0, tk) = (towns(0), towns(k));
     if !tk.is_empty() {
-        out.push(Row { term: "Towns", then: t0.len().to_string(), now: tk.len().to_string(), says: TOWNS_SAYS });
+        let peak = highest(k, |j| Some(towns(j).len() as f32)).map(|(j, v)| (r.y0 + j as i32, (v as usize).to_string()));
+        out.push(Row { term: "Towns", then: t0.len().to_string(), now: tk.len().to_string(), says: TOWNS_SAYS, peak });
     }
     // the Markets panel's first chart: the linked wage over its first year, else the chained,
     // else the fixed basket of 1750
     let wage = crate::work_charts::true_wage(r, None).unwrap_or_else(|| replay::yearly(r, "real_wage"));
     let fig = |v: Option<&f32>| v.filter(|v| v.is_finite()).map(|v| format!("{v:.2}"));
     if let Some((then, now)) = both(fig(wage.first()), fig(wage.get(k))) {
-        out.push(Row { term: "Real wage", then, now, says: WAGE_SAYS });
+        let peak = highest(k, |j| wage.get(j).copied()).and_then(|(j, v)| fig(Some(&v)).map(|f| (r.y0 + j as i32, f)));
+        out.push(Row { term: "Real wage", then, now, says: WAGE_SAYS, peak });
     }
     // the Work half: wages as a share of income
     let share = replay::yearly(r, "acct_share_work");
     let pct = |v: Option<&f32>| v.filter(|v| v.is_finite()).map(|v| format!("{:.1}%", v * 100.0));
     if let Some((then, now)) = both(pct(share.first()), pct(share.get(k))) {
-        out.push(Row { term: "Labour share", then, now, says: SHARE_SAYS });
+        let peak = highest(k, |j| share.get(j).copied()).and_then(|(j, v)| pct(Some(&v)).map(|f| (r.y0 + j as i32, f)));
+        out.push(Row { term: "Labour share", then, now, says: SHARE_SAYS, peak });
     }
     // the goods list: the goods with output
     if let Some((then, now)) = both(goods_with_output(r, 0).map(|n| n.to_string()), goods_with_output(r, k).map(|n| n.to_string())) {
-        out.push(Row { term: "Goods with output", then, now, says: GOODS_SAYS });
+        let peak = highest(k, |j| goods_with_output(r, j).map(|n| n as f32)).map(|(j, v)| (r.y0 + j as i32, (v as usize).to_string()));
+        out.push(Row { term: "Goods with output", then, now, says: GOODS_SAYS, peak });
     }
     // the Towns tab's first row
     let largest = |v: &[(usize, f32)]| v.first().and_then(|&(t, p)| r.header.towns.get(t).map(|town| format!("{} {}", town.name, people_words(p))));
     if let Some((then, now)) = both(largest(&t0), largest(&tk)) {
-        out.push(Row { term: "Largest market area", then, now, says: LARGEST_SAYS });
+        // (the largest is a name and a number: a town that was larger once is told on the Towns tab)
+        out.push(Row { term: "Largest market area", then, now, says: LARGEST_SAYS, peak: None });
     }
     out
 }
@@ -476,6 +511,12 @@ fn spawn_body(p: &mut ChildSpawnerCommands, f: &Handle<Font>, images: &mut Asset
             for r in &pg.rows {
                 let tip = crate::tips::Tip::new(r.term, crate::tips::TipBody { term: r.term.to_string(), says: crate::words::glossary().pieces(r.says, None), ..default() });
                 line(t, r.term, &r.then, &r.now, INK, 15.0, Some(tip));
+                // the highest year under the term, where the present is well below it
+                if let Some((year, v)) = &r.peak {
+                    let term = format!("Highest, {year}");
+                    let tip = crate::tips::Tip::new(&term, crate::tips::TipBody { term: term.clone(), says: crate::words::glossary().pieces(PEAK_SAYS, None), ..default() });
+                    line(t, &term, "", v, MUTED, 13.0, Some(tip));
+                }
             }
         });
     }
@@ -779,6 +820,30 @@ mod tests {
         let mut bare = run(3);
         bare.series_names = vec!["pop".into(), "x".into(), "y".into()];
         assert!(!rows(&bare, 2).iter().any(|r| r.term == "Real wage" || r.term == "Labour share"));
+        // a run that only grew has no highest year to tell
+        assert!(said.iter().all(|r| r.peak.is_none()));
+    }
+
+    #[test]
+    fn a_fall_from_a_peak_is_told_and_not_read_as_growth() {
+        // 21 December 2026: People 898,375 -> 1.03 million, in a game whose people peaked at 4.41 million
+        let mut r = run(10);
+        let pop = |y: usize| [1000.0, 2000.0, 4000.0, 4400.0, 3000.0, 2500.0, 2000.0, 1500.0, 1200.0, 1100.0][y];
+        let n = r.series_len;
+        for t in 0..n {
+            r.series[t] = pop(t / 12);
+        }
+        let said = rows(&r, 9);
+        let people = said.iter().find(|r| r.term == "People").unwrap();
+        assert_eq!((people.then.as_str(), people.now.as_str()), ("1,000", "1,100"));
+        assert_eq!(people.peak, Some((1753, "4,400".to_string())));
+        // the year of the highest, and nothing where the present is near it or is it
+        assert_eq!(highest(9, |j| Some(pop(j))), Some((3, 4400.0)));
+        assert_eq!(highest(3, |j| Some(pop(j))), None);
+        assert_eq!(highest(4, |j| Some(pop(j))), Some((3, 4400.0)));
+        assert_eq!(highest(4, |j| Some(if j == 4 { 4000.0 } else { pop(j) })), None, "4,000 is within a tenth of 4,400");
+        // a term that was highest in its first year shows its fall on its own row
+        assert_eq!(highest(9, |j| Some(10.0 - j as f32)), None);
     }
 
     #[test]
@@ -850,7 +915,7 @@ mod tests {
         for row in rows(&r, 4) {
             assert!(row.term.split_whitespace().count() <= 3, "{}", row.term);
         }
-        for says in [PEOPLE_SAYS, TOWNS_SAYS, WAGE_SAYS, SHARE_SAYS, GOODS_SAYS, LARGEST_SAYS, OVER_SAYS, CHART_SAYS] {
+        for says in [PEOPLE_SAYS, TOWNS_SAYS, WAGE_SAYS, SHARE_SAYS, GOODS_SAYS, LARGEST_SAYS, PEAK_SAYS, OVER_SAYS, CHART_SAYS] {
             let ss = crate::whats_new::sentences(says);
             assert!((1..=3).contains(&ss.len()), "{says}");
             for s in ss {

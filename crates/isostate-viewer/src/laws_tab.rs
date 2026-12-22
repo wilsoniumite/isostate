@@ -218,7 +218,7 @@ fn by_word(by: &By) -> &'static str {
 }
 
 /// One law's row: its question and answer in force, the year and who, and its chips.
-fn law_row(p: &mut ChildSpawnerCommands, f: &Handle<Font>, law: &Law, e: Option<&Entry>) {
+fn law_row(p: &mut ChildSpawnerCommands, f: &Handle<Font>, law: &Law, e: Option<&Entry>, undo: Option<&(String, String)>) {
     p.spawn((Node { flex_direction: FlexDirection::Column, row_gap: Val::Px(4.0), padding: UiRect::axes(Val::Px(8.0), Val::Px(8.0)), border: UiRect::bottom(Val::Px(1.0)), ..default() }, BorderColor::all(RULE))).with_children(|col| {
         col.spawn(Node { flex_direction: FlexDirection::Row, justify_content: JustifyContent::SpaceBetween, align_items: AlignItems::Center, column_gap: Val::Px(8.0), ..default() }).with_children(|line| {
             line.spawn(text(f, plain(&law.name), 14.0, INK));
@@ -249,6 +249,9 @@ fn law_row(p: &mut ChildSpawnerCommands, f: &Handle<Font>, law: &Law, e: Option<
                     t.spawn(text(f, &format!("From {year} · {word}"), 11.5, HAND_INK));
                 });
         }
+        // Take back, under the law the last edit by hand set, as the Rules tab has it under a rule's
+        // row (21 December 2026: an edit made here could be taken back only from the Edit tab)
+        crate::rulebook::back_row(col, f, &law.name, undo);
         let Some(e) = e else { return };
         col.spawn(Node { flex_direction: FlexDirection::Row, flex_wrap: FlexWrap::Wrap, column_gap: Val::Px(4.0), row_gap: Val::Px(4.0), ..default() }).with_children(|chips| {
             for o in &e.offers {
@@ -275,7 +278,7 @@ fn law_row(p: &mut ChildSpawnerCommands, f: &Handle<Font>, law: &Law, e: Option<
 }
 
 /// The setting over the laws: how the laws left to Automatic come.
-fn setting_row(p: &mut ChildSpawnerCommands, f: &Handle<Font>, e: &Entry) {
+fn setting_row(p: &mut ChildSpawnerCommands, f: &Handle<Font>, e: &Entry, undo: Option<&(String, String)>) {
     let now = e.value.as_f64().unwrap_or(0.0);
     let body = TipBody {
         term: "Laws come".to_string(),
@@ -297,6 +300,7 @@ fn setting_row(p: &mut ChildSpawnerCommands, f: &Handle<Font>, e: &Entry) {
                 chip_button(chips, f, &o.word, on, HAND_INK, RuleChip::new("state.voice", &o.word, o.value.clone(), !on));
             }
         });
+        crate::rulebook::back_row(col, f, "state.voice", undo);
     });
 }
 
@@ -318,11 +322,12 @@ pub fn panel(p: &mut ChildSpawnerCommands, f: &Handle<Font>, rules: &RulesParams
         return;
     }
     p.spawn(text(f, ABOUT, 12.5, MUTED));
+    let undo = crate::rulebook::set_last(rules);
     if let Some(e) = known.entry("state.voice") {
-        setting_row(p, f, e);
+        setting_row(p, f, e, undo.as_ref());
     }
     for law in known.laws() {
-        law_row(p, f, law, known.entry(&law.name));
+        law_row(p, f, law, known.entry(&law.name), undo.as_ref());
     }
 }
 
