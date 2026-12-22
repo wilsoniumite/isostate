@@ -716,8 +716,8 @@ mark = "unchecked"
 source = "nearest kin: meat.cattle_yard; the hide is heavier"
 
 [[recipe]]
-key = "hides.knacker"
-makes = { hides = 1.0, tallow = 0.28, cattle_feed = 1.8, manure = 4.0 }
+key = "cattle_feed.knacker"
+makes = { cattle_feed = 1.8, hides = 1.0, tallow = 0.28, manure = 4.0 }
 takes = { horses = 36 }
 hours = { tending = 150, hauling = 20 }
 craft = "cook"

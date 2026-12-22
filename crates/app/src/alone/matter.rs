@@ -138,12 +138,17 @@ fn one(facts: &Catalogue, id: GoodId, year: i32, names: &Plain) {
     let costs = costs_in_hours(facts, &known_by(facts, year), &terms());
     let hours = |id: GoodId| costs[id].map_or("cannot be had".to_string(), |h| format!("{h:.2} h"));
     println!("in {year}: {}", hours(id));
-    println!("\nWays to it");
-    for r in &facts.find.made_by[id] {
+    println!("\nWays to it, the cheapest first");
+    let ways = matter::ways_in_hours(facts, &known_by(facts, year), &terms());
+    let mut made_by = facts.find.made_by[id].clone();
+    let dear = |r: &RecipeId| if facts.recipes[*r].main() == id { ways[*r].unwrap_or(f64::INFINITY) } else { f64::INFINITY };
+    made_by.sort_by(|a, b| dear(a).total_cmp(&dear(b)));
+    for r in &made_by {
         let recipe = &facts.recipes[*r];
         let since = recipe.knows.iter().map(|i| facts.ideas[*i].year).max();
-        println!("  {}{}", recipe.name, since.map_or(String::new(), |y| format!("   from {y}: {}", recipe.knows.iter().map(|i| facts.ideas[*i].name.clone()).collect::<Vec<_>>().join(", "))));
+        println!("  {}   {}{}", recipe.name, if dear(r).is_finite() { format!("{:.2} h", dear(r)) } else { "no cost of its own".to_string() }, since.map_or(String::new(), |y| format!("   from {y}: {}", recipe.knows.iter().map(|i| facts.ideas[*i].name.clone()).collect::<Vec<_>>().join(", "))));
         for (good, amount) in &recipe.takes { println!("      takes {amount:>10.4} {:<22} {}", facts.goods[*good].name, hours(*good)); }
+        for (good, amount) in &recipe.wears { println!("      wears {amount:>10.4} {:<22} {}", facts.goods[*good].name, hours(*good)); }
         if recipe.heat_mj > 0.0 { println!("      heat  {:>10.1} MJ at {:.0} °C", recipe.heat_mj, recipe.heat_c); }
         if recipe.power_kwh + recipe.electric_kwh > 0.0 { println!("      power {:>10.2} kWh, and {:.2} of electricity", recipe.power_kwh, recipe.electric_kwh); }
         for h in &recipe.hours { println!("      work  {:>10.3} h of {} ({:?})", h.hours, facts.trades[h.trade].name, h.task); }

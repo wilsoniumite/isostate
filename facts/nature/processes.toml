@@ -156,7 +156,7 @@ source = "Percy, The Metallurgy of Iron and Steel, from memory"
 key = "coke_blast"
 kind = "smelting"
 reaches_c = 1450
-uses = 0.36
+uses = 0.18
 yields = 0.93
 hours = { tending = 3.5, hauling = 1, judging = 0.1 }
 power_kwh = 24
@@ -164,7 +164,7 @@ fuels = ["coke"]
 plant = "coke_furnace"
 knows = ["coke_iron"]
 mark = "unchecked"
-source = "Percy, The Metallurgy of Iron and Steel, from memory"
+source = "Percy, The Metallurgy of Iron and Steel, from memory. Blown cold: some 2.6 t of coke for a tonne of iron about 1800, as in cast_iron.coke_hematite"
 
 [[process]]
 key = "hot_blast"
@@ -337,20 +337,20 @@ source = "Mathewson, Zinc, from memory"
 key = "finery"
 kind = "refining"
 reaches_c = 1300
-uses = 0.12
+uses = 0.015
 yields = 0.74
 hours = { tending = 48, hauling = 6, judging = 1 }
 power_kwh = 60
 fuels = ["charcoal"]
 plant = "forge"
 mark = "unchecked"
-source = "Percy, The Metallurgy of Iron and Steel, from memory"
+source = "Percy, The Metallurgy of Iron and Steel, from memory. A hearth open to the air: the bar takes up less than a gigajoule of the 55 that nearly two tonnes of charcoal hold"
 
 [[process]]
 key = "puddling"
 kind = "refining"
 reaches_c = 1420
-uses = 0.13
+uses = 0.018
 yields = 0.88
 hours = { tending = 24, hauling = 4, judging = 0.5 }
 power_kwh = 40
@@ -358,21 +358,11 @@ fuels = ["coal"]
 plant = "puddling_furnace"
 knows = ["puddling"]
 mark = "unchecked"
-source = "Percy, The Metallurgy of Iron and Steel, from memory"
+source = "Percy, The Metallurgy of Iron and Steel, from memory. A tonne and a half of coal for a tonne of bar, 42 gigajoules, of which the iron takes up less than one"
 
-[[process]]
-key = "crucible_melting"
-kind = "refining"
-reaches_c = 1620
-uses = 0.035
-yields = 0.95
-hours = { tending = 60, hauling = 5, judging = 2 }
-power_kwh = 0
-fuels = ["coke"]
-plant = "crucible_steelworks"
-knows = ["crucible_steel"]
-mark = "unchecked"
-source = "Percy, The Metallurgy of Iron and Steel, from memory"
+# A crucible melts and does not refine: its lid keeps the air out, and with it what would burn the
+# carbon of pig iron. Huntsman put bars in that had been baked to steel before. So cast steel
+# stands in goods/metal.toml, written by hand, and has no line here.
 
 [[process]]
 key = "converter"

@@ -28,7 +28,6 @@ use super::book::{Book, Charge};
 use super::heat::Stuff;
 use super::table::{Fuel, Metal};
 use base::maths::exp;
-use facts::raw;
 use std::collections::BTreeMap;
 
 /// Kelvin above its melting point at which a metal runs from a tap hole and not just drips.

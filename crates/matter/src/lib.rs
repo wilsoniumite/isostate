@@ -232,6 +232,12 @@ pub fn costs_in_hours(all: &Catalogue, known: &dyn Fn(IdeaId) -> bool, terms: &T
     closing::close(all, known, terms).goods
 }
 
+/// The same for every way of making something: the hours in one of its main product, that way.
+/// None for a way that nobody knows, or that takes what cannot be had.
+pub fn ways_in_hours(all: &Catalogue, known: &dyn Fn(IdeaId) -> bool, terms: &Terms) -> Table<RecipeId, Option<f64>> {
+    closing::close(all, known, terms).recipes
+}
+
 /// What `costs_in_hours` has to be told about people and ground. By default, what holds
 /// where nobody has said anything else (`givens`).
 #[derive(Clone, Copy, Debug, Serialize, Deserialize)]

@@ -11,10 +11,22 @@
 //! nothing taken off, so the sinking has an end and it does not matter in which order
 //! the recipes are gone through.
 //!
-//! **Several goods from one run** share its cost by what each is worth to whoever uses it.
-//! What a hide is worth is known only when leather has a cost, so the whole is reckoned
-//! a few times over, each time with better shares. This is a convention (page 6 says so).
-//! In a region the market decides.
+//! **Several goods from one run** share its cost by what each is worth. This is a convention
+//! (page 6 says so); in a region the market decides.
+//!
+//! * What the run is for bears what is left when the others have borne their part. A cow is
+//!   kept for milk, a hen for eggs, a hill bullock for more bullocks.
+//! * What falls off beside and can be made for itself as well, gold beside copper, is worth
+//!   what that costs, or what it is worth to its users where that is less. And it costs what it
+//!   costs when made for itself: a tar burner's charcoal is never enough for the furnaces, and
+//!   a thousandth part of gold in the copper does not make gold as cheap as copper.
+//! * What only ever falls off, straw and hides, is worth a quarter of the main thing by the
+//!   tonne, or what the best of its users would give where that is less. (What they would give
+//!   is no measure by itself. Bark and hide both go into leather, and each alone could claim
+//!   all that leather is worth; and the best user seldom wants all of it.)
+//!
+//! What a hide is worth is known only when leather has a cost, so the whole is reckoned a
+//! few times over, each time with better shares.
 
 use crate::{Terms, spine::hands};
 use base::*;
@@ -42,18 +54,23 @@ base::givens! { pub(crate) GIVENS:
     /// Hours in a year that hands are at work, and a machine beside them. A region goes by
     /// the working year of `cost`; this is for whoever asks before there is one.
     AT_WORK = 2576.0, "hours a year", Read, "men in England in 1760: Voth 2001, table 5 (comparison/numbers/world.csv), as in cost";
-    /// What a by-product is taken to be worth beside the main one, by the tonne, before
-    /// anybody has asked who uses it.
-    BESIDE = 0.25, "share", Chosen, "only where the reckoning begins; it hardly shows in the end";
+    /// What something that only ever falls off is taken to be worth beside the main thing, by
+    /// the tonne, unless its users would give less.
+    BESIDE = 0.25, "share", Unchecked, "about 1750 straw stood at an eighth of wheat, tallow and hides somewhat above beef, manure and slag at next to nothing: from memory, and the middle of a wide field";
     /// What a store of fodder may lose in a day and still feed a beast in spring.
     KEEPS = 0.004, "a day", Chosen, "leaves half of it after six months";
     /// Tonnes from a hectare above which a crop is lifted out of the ground and not picked.
     HEAVY = 6.0, "tonnes a hectare", Chosen, "between corn and roots; as in fields";
 }
 
-/// How often the shares in runs that give several goods are asked for again. They settle
-/// by the third time or not at all: two goods with no other use may lean on each other.
-const ASKED_AGAIN: usize = 4;
+/// How often the shares in runs that give several goods are asked for again. Each time they go
+/// half of the way, so what was wrong at first is a hundredth of that in the end.
+const ASKED_AGAIN: usize = 7;
+/// Steps from a thing that somebody wants back to what its stuff was cut from: ox, hide,
+/// leather, shoe, and a few to spare.
+const CHAIN: usize = 6;
+/// What is less than this share of what something costs says nothing of its own worth.
+const TRIFLE: f64 = 0.01;
 /// Costs that sink by less than this share have stopped sinking.
 const STILL: f64 = 1e-9;
 /// Rounds before the reckoning is given up. Each round carries a cost one step further up
@@ -79,10 +96,18 @@ pub(crate) fn close(all: &Catalogue, known: &dyn Fn(IdeaId) -> bool, terms: &Ter
     let mut book = Book::open(all, known, terms);
     let mut state = book.settle();
     if book.runs.iter().any(|r| r.gives.len() > 1) {
+        book.for_itself = book.made_for_itself(&state);
+        book.firm = book.on_firm_ground(&state);
+        let firm_runs = book.runs.iter().filter(|run| book.is_firm(run, &book.firm) && state.of_run(run).is_finite());
+        let steady: Vec<GoodId> = firm_runs
+            .flat_map(|run| run.gives.iter().enumerate().filter(|(n, (good, _))| *n == 0 || !book.for_itself[*good]).map(|(_, (good, _))| *good))
+            .collect();
+        steady.into_iter().for_each(|good| book.steady[good] = true);
         for _ in 0..ASKED_AGAIN {
-            book.share_again(&state);
             state = book.settle();
+            book.share_again(&state);
         }
+        state = book.settle();
     }
     let mut recipes = Table::filled(all.recipes.len(), None);
     for run in &book.runs {
@@ -113,9 +138,12 @@ struct Work {
 #[derive(Default)]
 struct Run {
     recipe: Option<RecipeId>,
-    /// The main product first, and what share of the cost each bears.
+    /// The main product first, for the sake of which it is done, and what share of the cost
+    /// each bears.
     gives: Vec<(GoodId, f64)>,
     shares: Vec<f64>,
+    /// How many of `takes` go in. The others wear out.
+    goes_in: usize,
     takes: Vec<(GoodId, f64)>,
     work: Vec<Work>,
     heat_mj: f64,
@@ -183,6 +211,16 @@ struct Book<'a> {
     machines: Vec<Machine>,
     /// For each kind of work its pay, and the machines that can take a share.
     kinds: Vec<(f64, Vec<usize>)>,
+    /// Goods that can be made for themselves. These are not to be had as what falls off beside
+    /// something else.
+    for_itself: Table<GoodId, bool>,
+    /// Goods that can be followed down to a field, a herd, a wood or a mine without passing by
+    /// anything that only falls off beside something else. What these cost can be known before
+    /// anybody asks what a hide is worth.
+    firm: Table<GoodId, bool>,
+    /// Goods that such a way gives, beside or for their own sake. Hides fall off a bullock, and
+    /// nobody has to wait for an old ewe.
+    steady: Table<GoodId, bool>,
     /// Goods that are electricity, and goods that keep through a winter and feed a beast.
     current: Vec<GoodId>,
     fodder: Vec<(GoodId, f64)>,
@@ -320,7 +358,7 @@ impl<'a> Book<'a> {
         let mut kinds = Kinds { all, pay: &pay, known: helpers, found: BTreeMap::new(), kinds: Vec::new() };
 
         let mut runs = Vec::new();
-        for (id, r) in all.recipes.iter().filter(|(_, r)| !r.forbidden && !r.makes.is_empty() && knows(&r.knows)) {
+        for (id, r) in all.recipes.iter().filter(|(_, r)| !r.forbidden && !r.makes.is_empty() && knows(&r.knows) && ordinary(all, r)) {
             if r.plant.is_some_and(|b| !knows(&all.builds[b].knows)) {
                 continue;
             }
@@ -328,6 +366,7 @@ impl<'a> Book<'a> {
             takes.extend(&r.wears);
             runs.push(Run {
                 recipe: Some(id),
+                goes_in: r.takes.len(),
                 shares: first_shares(all, &r.makes),
                 gives: r.makes.clone(),
                 takes,
@@ -408,7 +447,8 @@ impl<'a> Book<'a> {
 
         let current = all.goods.iter().filter(|(_, g)| g.measure == Measure::Mwh).map(|(id, _)| id).collect();
         let kinds = kinds.kinds;
-        Book { all, runs, raised, movers, machines, kinds, current, fodder: fodder(all) }
+        let none = Table::filled(all.goods.len(), false);
+        Book { all, runs, raised, movers, machines, kinds, for_itself: none.clone(), firm: none.clone(), steady: none, current, fodder: fodder(all) }
     }
 
     /// Lets costs sink from "cannot be had" until they sink no further.
@@ -431,7 +471,12 @@ impl<'a> Book<'a> {
                 if !whole.is_finite() {
                     continue;
                 }
-                for ((good, amount), share) in run.gives.iter().zip(&run.shares) {
+                let limited = !self.is_firm(run, &self.firm);
+                for (n, ((good, amount), share)) in run.gives.iter().zip(&run.shares).enumerate() {
+                    // A furnace can live on scrap and paper on rags, but not all of them.
+                    if (n > 0 && self.for_itself[*good]) || (limited && self.steady[*good]) {
+                        continue;
+                    }
                     // Nothing is cheaper than picking it up.
                     let new = (whole * share / amount).max(all.goods[*good].weight_t * hands::UP.value);
                     let old = state.cost[*good];
@@ -493,85 +538,171 @@ impl<'a> Book<'a> {
         }
     }
 
+    /// Goods for the sake of which something can be done, and that can still be had when they
+    /// are never taken from what falls off beside another thing.
+    fn made_for_itself(&mut self, state: &State) -> Table<GoodId, bool> {
+        let mut own = Table::filled(self.all.goods.len(), false);
+        for run in self.runs.iter().filter(|r| state.of_run(r).is_finite()) {
+            own[run.gives[0].0] = true;
+        }
+        // Some can be begun only with what another run left over. Those stay with the others.
+        loop {
+            self.for_itself = own.clone();
+            let alone = self.settle();
+            let lost: Vec<GoodId> = own.iter().filter(|(g, own)| **own && !alone.cost[*g].is_finite()).map(|(g, _)| g).collect();
+            if lost.is_empty() {
+                return own;
+            }
+            lost.into_iter().for_each(|g| own[g] = false);
+        }
+    }
+
+    /// Whether a run takes in nothing but firm goods. Then the first that it gives is firm.
+    fn is_firm(&self, run: &Run, firm: &Table<GoodId, bool>) -> bool {
+        run.takes[..run.goes_in].iter().all(|(g, _)| firm[*g])
+    }
+
+    fn on_firm_ground(&self, state: &State) -> Table<GoodId, bool> {
+        let mut firm = Table::filled(self.all.goods.len(), false);
+        loop {
+            let more: Vec<GoodId> = self
+                .runs
+                .iter()
+                .filter(|run| self.for_itself[run.gives[0].0] && !firm[run.gives[0].0] && self.is_firm(run, &firm) && state.of_run(run).is_finite())
+                .map(|run| run.gives[0].0)
+                .collect();
+            if more.is_empty() {
+                return firm;
+            }
+            more.into_iter().for_each(|good| firm[good] = true);
+        }
+    }
+
     /// Shares the cost of each run among its goods by what they were worth with the last
-    /// costs. Half of the way, by ratio, so that two goods do not chase each other.
+    /// costs. Half of the way, so that two goods do not chase each other.
     fn share_again(&mut self, state: &State) {
-        let worth = self.worth(state);
-        for run in self.runs.iter_mut().filter(|r| r.gives.len() > 1) {
-            let values: Vec<f64> = run.gives.iter().map(|(g, n)| n * worth[*g]).collect();
+        let users = self.worth(state);
+        let mut runs = std::mem::take(&mut self.runs);
+        for run in runs.iter_mut().filter(|r| r.gives.len() > 1) {
+            let whole = state.of_run(run);
+            if !whole.is_finite() {
+                continue;
+            }
+            // What the main thing costs here by the tonne, now that the others bear their part.
+            let (main, much) = run.gives[0];
+            let tonne = whole * run.shares[0] / (much * self.all.goods[main].weight_t);
+            let values: Vec<f64> = run
+                .gives
+                .iter()
+                .enumerate()
+                .map(|(n, (good, amount))| match (n == 0, self.for_itself[*good]) {
+                    // Or more where its users would give more: bark does not make boards free.
+                    (true, _) => (whole * run.shares[0]).max(amount * users[*good]),
+                    (false, true) => amount * users[*good].min(state.cost[*good]),
+                    (false, false) => amount * users[*good].min(BESIDE.value * tonne * self.all.goods[*good].weight_t),
+                })
+                .collect();
             let all: f64 = values.iter().sum();
             if all <= 0.0 || !all.is_finite() {
                 continue;
             }
             for (share, value) in run.shares.iter_mut().zip(&values) {
-                *share = maths::sqrt(*share * value / all);
-            }
-            let whole: f64 = run.shares.iter().sum();
-            if whole > 0.0 {
-                run.shares.iter_mut().for_each(|s| *s /= whole);
-            } else {
-                run.shares = first_shares(self.all, &run.gives);
+                *share = 0.5 * (*share + value / all);
             }
         }
+        self.runs = runs;
     }
 
-    /// What one of each good is worth to the best of its users: what they save by it. A
-    /// good that serves a want is worth what the cheapest other good costs that serves as
-    /// well. One that goes into a recipe is worth what the product costs by its cheapest
-    /// way, less everything else the recipe takes. One that nobody uses is worth nothing.
+    /// What one of each good is worth to the best of its users: what they save by it.
+    ///
+    /// It must never be asked what a hide costs to find out what a hide is worth. So everything
+    /// is held against firm goods. A good that serves a want is worth what the cheapest *other*
+    /// firm good costs that serves as well. One that goes into a recipe is worth what the
+    /// product costs by the cheapest firm way that does without it, or what that product is worth
+    /// to its own users if that is less, less everything else the recipe takes. Where a good is
+    /// a trifle in what is made of it, that says nothing of its worth. Only where all of this
+    /// says nothing, as with what goes into walls, is it left at what it costs. One that nobody
+    /// uses is worth nothing.
     fn worth(&self, state: &State) -> Table<GoodId, f64> {
         let all = self.all;
-        let mut worth = Table::filled(all.goods.len(), 0.0);
-        let mut at_least = |good: GoodId, much: f64| {
-            if much.is_finite() && much > worth[good] {
-                worth[good] = much;
+        let at_home = self.worth_at_home(state);
+        // Every firm way to a good, with what one of it costs that way.
+        let mut made: Table<GoodId, Vec<(usize, f64)>> = Table::filled(all.goods.len(), Vec::new());
+        let whole: Vec<f64> = self.runs.iter().map(|run| state.of_run(run)).collect();
+        for (n, run) in self.runs.iter().enumerate().filter(|(n, run)| whole[*n].is_finite() && self.is_firm(run, &self.firm)) {
+            let (good, amount) = run.gives[0];
+            made[good].push((n, whole[n] * run.shares[0] / amount));
+        }
+        let without = |product: GoodId, good: GoodId| {
+            least(made[product].iter().filter(|(n, _)| self.runs[*n].takes.iter().all(|(g, _)| *g != good)).map(|(_, cost)| *cost))
+        };
+        let mut worth = at_home.clone();
+        // From the shoe to the leather to the hide to the ox: one step of the chain each time.
+        for _ in 0..CHAIN {
+            let mut users = at_home.clone();
+            for (n, run) in self.runs.iter().enumerate().filter(|(n, _)| whole[*n].is_finite()) {
+                for (good, amount) in &run.takes[..run.goes_in] {
+                    if amount * state.cost[*good] < TRIFLE * whole[n] {
+                        continue;
+                    }
+                    let brings = |(product, much): &(GoodId, f64)| {
+                        let users = if worth[*product] > 0.0 { worth[*product] } else { state.cost[*product] };
+                        much * users.min(without(*product, *good))
+                    };
+                    let waits = 1.0 + run.waits;
+                    let other = whole[n] - amount * state.cost[*good] * waits;
+                    let much = (run.gives.iter().map(brings).sum::<f64>() - other) / (amount * waits);
+                    if much.is_finite() {
+                        users[*good] = users[*good].max(much);
+                    }
+                }
             }
+            worth = users;
+        }
+        // What walls and machines are made of, and what turns and feeds them.
+        let built = self.raised.iter().flat_map(|(_, r)| r.parts.iter().flatten()).flat_map(|w| &w.goods).map(|(good, _)| *good);
+        let burnt = self.machines.iter().flat_map(|m| &m.burns).chain(self.movers.iter().flat_map(|m| &m.eats)).map(|(good, _)| *good);
+        let turned = self.movers.iter().filter_map(|m| m.good.map(|(good, _)| good));
+        for good in built.chain(burnt).chain(turned).chain(self.machines.iter().map(|m| m.good)) {
+            if worth[good] <= 0.0 && state.cost[good].is_finite() {
+                worth[good] = state.cost[good];
+            }
+        }
+        worth
+    }
+
+    /// What goods are worth to those who eat, wear and burn them, and to beasts.
+    fn worth_at_home(&self, state: &State) -> Table<GoodId, f64> {
+        let all = self.all;
+        let mut users = Table::filled(all.goods.len(), 0.0);
+        // The cheapest of some goods for what each gives, leaving one out: of the firm ones if
+        // there are any, or else of all.
+        let other = |among: &[(GoodId, f64)], but: GoodId| {
+            let cheapest = |firm: bool| {
+                let others = among.iter().filter(|(g, _)| *g != but && (!firm || self.firm[*g]));
+                least(others.map(|(g, gives)| state.cost[*g] / gives))
+            };
+            let firm = cheapest(true);
+            if firm.is_finite() { firm } else { cheapest(false) }
         };
         // What lasts serves again in each of its years.
-        let serves = |g: &facts::Good, much: f64| much * g.lasts_years.max(1.0);
-        let mut unit: Table<WantId, f64> = Table::filled(all.wants.len(), NEVER);
+        let mut serving: Table<WantId, Vec<(GoodId, f64)>> = Table::filled(all.wants.len(), Vec::new());
         for (id, good) in all.goods.iter() {
             for (want, much) in &good.serves {
-                unit[*want] = unit[*want].min(state.cost[id] / serves(good, *much));
+                serving[*want].push((id, much * good.lasts_years.max(1.0)));
             }
         }
         let burning = burning_in(all, all.goods.ids());
-        let hearth = heat(&burning, &state.cost);
-        for (id, good) in all.goods.iter() {
-            for (want, much) in &good.serves {
-                at_least(id, unit[*want] * serves(good, *much));
+        let fodder: Vec<(GoodId, f64)> = self.fodder.iter().map(|(g, a_tonne)| (*g, 1.0 / a_tonne)).collect();
+        for among in serving.rows().iter().chain([&burning, &fodder]) {
+            for (good, gives) in among {
+                let much = gives * other(among, *good);
+                if much.is_finite() {
+                    users[*good] = f64::max(users[*good], much);
+                }
             }
         }
-        for (id, mj) in &burning {
-            at_least(*id, mj * hearth);
-        }
-        for run in &self.runs {
-            let whole = state.of_run(run);
-            if !whole.is_finite() {
-                continue;
-            }
-            let brings: f64 = run.gives.iter().map(|(g, n)| n * state.cost[*g]).sum();
-            for (good, amount) in &run.takes {
-                let other = whole - amount * state.cost[*good] * (1.0 + run.waits);
-                at_least(*good, (brings - other) / (amount * (1.0 + run.waits)));
-            }
-        }
-        // What walls and machines are made of is worth its cost to whoever builds.
-        for (_, raised) in &self.raised {
-            for (good, _) in raised.parts.iter().flatten().flat_map(|w| &w.goods) {
-                at_least(*good, state.cost[*good]);
-            }
-        }
-        for machine in &self.machines {
-            at_least(machine.good, state.cost[machine.good]);
-            for (good, _) in &machine.burns {
-                at_least(*good, state.cost[*good]);
-            }
-        }
-        for (good, a_tonne) in &self.fodder {
-            at_least(*good, state.fodder / a_tonne);
-        }
-        worth
+        users
     }
 }
 
@@ -594,6 +725,18 @@ fn first_shares(all: &Catalogue, gives: &[(GoodId, f64)]) -> Vec<f64> {
         shares.iter_mut().enumerate().for_each(|(n, s)| *s = if n == 0 { 1.0 } else { 0.0 });
     }
     shares
+}
+
+/// Digging is reckoned for the ordinary richness of the commonest kind of an ore. There is a
+/// richer lode somewhere, and it is soon gone.
+fn ordinary(all: &Catalogue, r: &facts::Recipe) -> bool {
+    let (Some(ore), Some(lies)) = (r.digs.map(|o| &all.ores[o]), r.lies) else { return true };
+    let washed = |f: &facts::Formed| matches!(f.origin, facts::Origin::RiverGravel | facts::Origin::Beach);
+    let within = |grade: f64| grade >= lies.from_grade && grade <= lies.to_grade;
+    // Each way of digging is for lodes or for gravel, and is held against its own.
+    let commonest = |gravel: bool| ore.formed.iter().filter(|f| washed(f) == gravel).max_by(|a, b| a.share.total_cmp(&b.share));
+    let kinds: Vec<&facts::Formed> = [commonest(false), commonest(true)].into_iter().flatten().collect();
+    kinds.is_empty() || kinds.iter().any(|f| within(f.grade[1]))
 }
 
 /// Those of some goods that burn, with the megajoules in a measure.
@@ -653,12 +796,23 @@ fn on_the_land(all: &Catalogue, knows: &dyn Fn(&[IdeaId]) -> bool, terms: &Terms
         push(gives, Run { work, ground: terms.hectare_hours, waits: terms.patience * crop.waits_years, ..Default::default() });
     }
 
+    let manure = all.good("manure");
+    let heaviest_first = |gives: &mut Vec<(GoodId, f64)>| {
+        let weight = |(good, n): &(GoodId, f64)| if Some(*good) == manure { 0.0 } else { n * all.goods[*good].weight_t };
+        let at = (0..gives.len()).max_by(|a, b| weight(&gives[*a]).total_cmp(&weight(&gives[*b])).then(b.cmp(a)));
+        if let Some(at) = at.filter(|at| weight(&gives[*at]) > 0.0) {
+            gives[..=at].rotate_right(1);
+        }
+    };
     for herd in all.herds.rows().iter().filter(|h| knows(&h.knows)) {
         // Whoever keeps a grown beast keeps its young until they are grown.
         let mouths = 1.0 + herd.young_a_year * herd.grown_years * YOUNG.value;
         let eats = herd.eats_t * mouths;
+        // It is kept for what it gives alive, and if that is nothing but dung, for its young.
         let mut gives = herd.gives.clone();
-        gives.push((herd.good, herd.young_a_year));
+        let for_young = gives.iter().all(|(good, _)| Some(*good) == manure);
+        heaviest_first(&mut gives);
+        gives.insert(if for_young { 0 } else { gives.len() }, (herd.good, herd.young_a_year));
         let run = Run {
             work: vec![kinds.on_farm(farmhand, FarmWork::Beasts, herd.hours_a_year)],
             fodder_t: eats * (1.0 - herd.grass),
@@ -669,13 +823,17 @@ fn on_the_land(all: &Catalogue, knows: &dyn Fn(&[IdeaId]) -> bool, terms: &Terms
         push(gives, run);
         let meat_t: f64 = herd.killed.iter().map(|(g, n)| n * all.goods[*g].weight_t).sum();
         let killing = kinds.on_farm(farmhand, FarmWork::Other, KILL.value * meat_t);
-        let run = Run { takes: vec![(herd.good, 1.0)], work: vec![killing], ..Default::default() };
-        push(herd.killed.clone(), run);
+        let run = Run { takes: vec![(herd.good, 1.0)], goes_in: 1, work: vec![killing], ..Default::default() };
+        let mut killed = herd.killed.clone();
+        heaviest_first(&mut killed);
+        push(killed, run);
     }
 
-    // Of all trees the one that gives most timber for the ground it stands on. A wood of
-    // every age is cut a little each year, so nobody waits eighty years for a beam.
-    let years_m3 = least(all.plants.rows().iter().filter(|p| p.timber_m3_ha > 0.0).map(|p| p.grown_years.max(1.0) / p.timber_m3_ha));
+    // Of all trees one in the middle: the quickest grow in few places. A wood of every age is
+    // cut a little each year, so nobody waits eighty years for a beam.
+    let mut years: Vec<f64> = all.plants.rows().iter().filter(|p| p.timber_m3_ha > 0.0).map(|p| p.grown_years.max(1.0) / p.timber_m3_ha).collect();
+    years.sort_by(f64::total_cmp);
+    let years_m3 = years.get(years.len() / 2).copied().unwrap_or(NEVER);
     if let Some(timber) = all.good(load::TIMBER).filter(|_| years_m3.is_finite()) {
         let felling = kinds.on_farm(farmhand, FarmWork::Fell, FELL.value);
         let run = Run { work: vec![felling], ground: years_m3 * rough, ..Default::default() };
