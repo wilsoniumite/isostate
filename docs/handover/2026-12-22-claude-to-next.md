@@ -38,7 +38,7 @@ Claude's view, for the review of how we work.
 
 ## On starting over
 
-Stella is weighing a rebuild from plain design pages and asked for it to be pondered well. Claude's view, which the other session she asked came to as well: rebuild the month, not the project. The planet, matter, the drawing and the window are not what fights back, and the window reads the game through a record of 22 types, so a new month that fills the same record could drive the window that exists. Settle it by one bounded trial, a second month built beside the first, and not by argument. It is hers to decide.
+Stella is weighing a rebuild from plain design pages and asked for it to be pondered well. Claude's view, which the other session she asked came to as well: rebuild the month, not the project. The planet, matter, the drawing and the window are not what fights back, and the window reads the game through a record of 22 types, so a new month that fills the same record could drive the window that exists. One limit, counted after that view was first given: the record keeps the land by year and by cell, and about a hundred of the window's 140 files name cells. So it holds only while a new month still fills the same grid; if the grid goes, much of the window changes with it. The rebuild and the grid are both undecided. Settle it by one bounded trial, a second month built beside the first, and not by argument. It is hers to decide.
 
 ## Doubts
 
@@ -50,4 +50,4 @@ Stella is weighing a rebuild from plain design pages and asked for it to be pond
 
 ## Only on that machine
 
-Outside the repository's tracked files, in `.claude/night/`: the manager's running notes (`manager-state.md`, newest block at the top), each builder's own page (`briefs/road/*-state.md`, most with a section "What the code made hard"), the reviews (`reviews/`, the adversarial one of banks among them), and the record of the consolidation. The other session's set of plain design pages for a fresh builder is on a local branch of its own: it is Stella's to hand on, and not for main until she says.
+Outside the repository's tracked files, in `.claude/night/`: the manager's running notes (`manager-state.md`, newest block at the top), each builder's own page (`briefs/road/*-state.md`, most with a section "What the code made hard"), the reviews (`reviews/`, the adversarial one of banks among them), and the record of the consolidation. The other session's set of plain design pages for a rebuild from nothing is whole, on the local branch `from-scratch` (folder `from-scratch/`: a README, 21 pages and 14 pictures). It is not pushed and not landed: it is Stella's to hand on, and not for main until she says.
