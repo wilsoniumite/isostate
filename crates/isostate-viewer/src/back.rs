@@ -180,8 +180,6 @@ fn cut_years(r: &mut Replay, kept: usize) {
     if h.now.iter().all(|w| w.is_empty()) {
         h.now.clear();
     }
-    // (and what the region lacked by it; as the game opened, it is kept)
-    h.lacking.retain(|l| l.0 < kept.max(1));
     // the books' flows between towns, which the Trade measure draws (arcs.rs)
     for row in h.flows.iter_mut().skip(kept) {
         row.clear();

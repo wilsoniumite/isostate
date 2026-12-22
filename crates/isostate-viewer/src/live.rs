@@ -789,9 +789,6 @@ impl Board {
         let fresh = shell(&iso::live_static(&sim.st, &sim.content), &sim.content, sim.params.seed);
         (r.series_names, r.series, r.series_len) = (fresh.series_names, fresh.series, fresh.series_len);
         r.header.series = fresh.header.series;
-        // what the region lacks, which a record does not say: until 22 December 2026 a game opened
-        // from a save said of no good that its ground is wanting
-        r.holds.lacking = fresh.holds.lacking;
         for t in 0..sim.t {
             apply_series(&mut r, t, &iso::live::month_series(&sim.st, t));
         }
@@ -1956,7 +1953,8 @@ fn shell(stat: &LiveStatic, content: &iso::content::Content, seed: u64) -> Repla
                 })
                 .collect(),
             fields: stat.field_names.iter().cloned().zip(stat.fields.iter().cloned()).filter(|f| f.1.len() == n).collect(),
-            lacking: vec![(0, stat.lacking.clone())],
+            missing: stat.missing.clone(),
+            wanting: stat.wanting.clone(),
             ..Default::default()
         },
         // traffic: what each link carried, by the year (`apply_year`)
@@ -2041,11 +2039,9 @@ pub fn holds_year(sim: &iso::Sim) -> replay::HoldsYear {
             now.push((c as u32, d as u8, iso::record::field_bytes(&[v])[0]));
         }
     }
-    // and what the region then lacks, which the hand may have mended or made worse
-    let lacking = (!st.by_hand.ground.is_empty()).then(|| iso::can_make::lacking(st, content));
     // the year's flows between towns, for the Trade measure's arcs
     let flows = if st.acct.on && h.n > 0 { st.acct.year(h.n - 1).map(|y| crate::arcs::flows_of(y.trade)).unwrap_or_default() } else { Vec::new() };
-    replay::HoldsYear { made, price, sent, received, used, reckoned, reckoned_parts, reckoned_from, flows, cover, left, now, lacking }
+    replay::HoldsYear { made, price, sent, received, used, reckoned, reckoned_parts, reckoned_from, flows, cover, left, now }
 }
 
 /// Add news to the run's list, each item with its place in the simulation's list.

@@ -95,11 +95,13 @@ pub struct LiveStatic {
     /// The resource fields, 0 to 255: `STATIC_FIELDS` order, names in `field_names`.
     pub fields: Vec<Vec<u8>>,
     pub field_names: Vec<String>,
-    /// The grounds the region lacks, as they stand (the Deposits view's
-    /// "Missing" and the goods' cards). The hand may lay a ground later
-    /// (`Edit::Ground`): `can_make::lacking` reads them again.
-    #[serde(flatten)]
-    pub lacking: crate::can_make::Lacking,
+    /// The grounds the region lacks that stop a good, each with the goods
+    /// that hang on it, by their labels, the most first (`can_make::lacks_goods`;
+    /// the Deposits view's "Missing").
+    pub missing: Vec<(String, Vec<String>)>,
+    /// By good: the ground the region lacks that it waits on, for one it can
+    /// never make (`can_make::wanting`; its card's line); None for the rest.
+    pub wanting: Vec<Option<String>>,
     pub goods: Vec<LiveGood>,
     pub methods: Vec<LiveMethod>,
     pub techs: Vec<LiveTech>,
@@ -124,6 +126,8 @@ pub struct LiveStatic {
 /// The static half. Call after `sim::start` (the series registry exists from then).
 pub fn live_static(st: &State, C: &Content) -> LiveStatic {
     let w = &st.world;
+    // what the region's ground can ever make (can_make.rs)
+    let reach = crate::can_make::region(st, C);
     LiveStatic {
         W: w.W,
         H: w.H,
@@ -137,7 +141,8 @@ pub fn live_static(st: &State, C: &Content) -> LiveStatic {
         down: w.down.iter().map(|&d| d as i32).collect(),
         fields: record::field_names(w).iter().map(|f| record::field_bytes_of(w, f)).collect(),
         field_names: record::field_names(w),
-        lacking: crate::can_make::lacking(st, C),
+        missing: crate::can_make::lacks_goods(&reach, C).into_iter().map(|(ground, stops)| (ground, stops.iter().map(|&g| C.good_label[g].clone()).collect())).collect(),
+        wanting: crate::can_make::wanting(&reach, C),
         goods: (0..C.G)
             .map(|g| LiveGood {
                 name: C.good_name[g].clone(),

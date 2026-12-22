@@ -1465,11 +1465,11 @@ fn paint_deposits(x: &Ctx) -> Wash {
     };
     let Some(g) = ground_map(r, k, i) else {
         x.blank(&mut cells);
-        return wash_of(cells, Vec::new(), with_missing(no_scale(title, "This record does not hold what the ground holds.".into()), x.r, k), 0.5, false);
+        return wash_of(cells, Vec::new(), with_missing(no_scale(title, "This record does not hold what the ground holds.".into()), x.r), 0.5, false);
     };
     let Some(sc) = x.scale() else {
         x.blank(&mut cells);
-        return wash_of(cells, Vec::new(), with_missing(no_scale(title, format!("There is no {} anywhere in the region.", kd.label.to_lowercase())), x.r, k), 0.5, false);
+        return wash_of(cells, Vec::new(), with_missing(no_scale(title, format!("There is no {} anywhere in the region.", kd.label.to_lowercase())), x.r), 0.5, false);
     };
     let is_deposit = replay::DEPOSIT_FIELDS.contains(&kd.field);
     for c in x.lands() {
@@ -1493,7 +1493,7 @@ fn paint_deposits(x: &Ctx) -> Wash {
         },
         _ => String::new(),
     };
-    wash_of(cells, Vec::new(), with_missing(x.legend(title, note, &kd.stops, &sc, Some("none")), x.r, k), 0.5, is_deposit)
+    wash_of(cells, Vec::new(), with_missing(x.legend(title, note, &kd.stops, &sc, Some("none")), x.r), 0.5, is_deposit)
 }
 
 fn said_deposits(r: &Replay, k: usize, c: usize, which: usize, _: Option<&Month>) -> Option<String> {

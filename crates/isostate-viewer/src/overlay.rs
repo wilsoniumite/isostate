@@ -1461,9 +1461,9 @@ pub enum Shape {
     Moves,
 }
 
-/// A legend of the Deposits view in year `k`, with the grounds the region lacks below it.
-pub fn with_missing(mut l: Legend, r: &Replay, k: usize) -> Legend {
-    l.missing = r.holds.lacking_in(k).map(|l| l.missing.clone()).unwrap_or_default();
+/// A legend of the Deposits view, with the grounds the region lacks below it.
+pub fn with_missing(mut l: Legend, r: &Replay) -> Legend {
+    l.missing = r.holds.missing.clone();
     l
 }
 
