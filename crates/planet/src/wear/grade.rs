@@ -115,7 +115,7 @@ base::givens! { pub(crate) GIVENS:
     /// Slope at which a brook that drains one square kilometre of loose ground is graded.
     GRADE = 0.004, "rise over run", Unchecked, "lowland brooks and rivers from 10 to 100,000 km²: Rhine, Po, Mississippi";
     /// A stream with far more to carry than it has water for builds a fan. Steeper than this the stuff goes on by itself, in slides and floods of mud.
-    FANS_LEAN = 0.08, "rise over run", Unchecked, "fans in dry mountains lean 1 to 5 degrees, Blair and McPherson 1994";
+    FANS_LEAN = 0.08, "rise over run", Unchecked, "most fans of rubble below dry mountains lean two to six degrees";
     /// How the graded slope falls with the catchment: with this power of it.
     GRADE_FALLS = 0.3, "power", Unchecked, "the same; 0.2 to 0.4 in loose ground, Flint 1974";
     /// Run-off of ordinary ground, against which a river's water is measured.

@@ -91,7 +91,8 @@ pub(crate) fn count(planet: &Planet, all: &Catalogue) -> Counted {
         for (i, to) in DEPTHS_M.iter().enumerate() {
             if lime.is_some_and(|l| (l.from_m as f64) < *to) { c.lime[i] += km2; }
         }
-        thick.push((column.iter().filter(soft).map(|l| (l.to_m - l.from_m) as f64).sum(), km2));
+        // An empty sum is a nought with a minus before it.
+        thick.push((column.iter().filter(soft).map(|l| (l.to_m - l.from_m) as f64).sum::<f64>().max(0.0), km2));
     }
     let whole = whole.max(1e-9);
     for x in c.solid.iter_mut().chain(c.lime.iter_mut()) { *x /= whole; }
@@ -114,7 +115,7 @@ pub(crate) fn count(planet: &Planet, all: &Catalogue) -> Counted {
         .map(|a| {
             let share = |mark: u32| (0..old.len()).filter(|p| on_land[*p] && planet.past.was(a, *p, mark)).map(|p| old.area_km2[p] as f64).sum::<f64>() / whole;
             let left = |is: &dyn Fn(Laid) -> bool| {
-                let of = |p: usize| planet.layers[p].iter().filter(|l| l.age as usize == a && is(laid(&rocks, l.rock))).map(|l| (l.to_m - l.from_m) as f64).sum::<f64>();
+                let of = |p: usize| planet.layers[p].iter().filter(|l| l.age as usize == a && is(laid(&rocks, l.rock))).map(|l| (l.to_m - l.from_m) as f64).sum::<f64>().max(0.0);
                 (0..old.len()).filter(|p| on_land[*p]).map(|p| of(p) * old.area_km2[p] as f64).sum::<f64>() / whole
             };
             CountedAge {

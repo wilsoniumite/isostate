@@ -160,7 +160,8 @@ impl Crust {
                 near + 0.42 * coast.heap(times(at, 2.3), 7, 0.58)
             })
             .collect();
-        // The setting is the share of thick crust. The thin rim comes on top of it.
+        // The setting is the share of thick crust. The thin rim comes on top of it: the crust
+        // thickens inward over 0.09 of the score, and half of that way is rim.
         let thick = height_above_which(&net, &score, s.continents);
         let shore = thick - 0.045;
         let hills = Grain::new(luck.why("hills"));
