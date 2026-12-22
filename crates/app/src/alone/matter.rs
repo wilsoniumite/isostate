@@ -95,6 +95,8 @@ fn found(facts: &Catalogue, report: &Report, all: bool) {
     two("Left out, or with something lost", &report.left_out);
     let unbalanced: Vec<(String, String)> = report.unbalanced.iter().map(|(r, by)| (r.clone(), format!("{by:+.3} t"))).collect();
     two("Recipes in which more comes out than goes in, or less", &unbalanced);
+    let metal: Vec<(String, String)> = report.from_nowhere.iter().map(|(r, sign, times)| (r.clone(), if times.is_finite() { format!("{sign}, {times:.1} times what goes in") } else { format!("{sign}, and none goes in") })).collect();
+    two("Recipes that give more of a metal than their ore holds", &metal);
     let plain = |title: &str, list: &[String]| {
         println!("\n{title}: {}", list.len());
         if all || list.len() <= 20 { println!("  {}", list.join(", ")); } else { println!("  {}, …", list[..20].join(", ")); }

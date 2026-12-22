@@ -106,6 +106,42 @@ pub(crate) fn grow(facts: &raw::File, here: &Here) -> Grown {
     grown
 }
 
+/// Ways written by hand from which more of a metal comes than went in, with its sign and how many
+/// times too much. The scales do not see it, because the ore weighs enough. A recipe that also
+/// takes something of which nobody has said what it is made of is left alone.
+pub(crate) fn metal_from_nowhere(facts: &raw::File) -> Vec<(String, String, f64)> {
+    /// Ores and recipes are written with two or three figures.
+    const ROUGHLY: f64 = 1.1;
+    let book = book::Book::open(facts);
+    let charges = book.charges();
+    let sold_as = |good: &str| table::METALS.iter().find(|m| m.clean == good || m.solid == Some(good) || m.carbon == Some(good) || m.carbon_pure == Some(good));
+    let mut found = Vec::new();
+    for recipe in &facts.recipe {
+        let goes_in: Vec<(&str, f64)> = recipe.takes.iter().chain(&recipe.wears).map(|(key, n)| (key.as_str(), *n)).collect();
+        if !goes_in.iter().any(|(key, _)| charges.iter().any(|c| c.good == *key)) {
+            continue;
+        }
+        for (good, much) in &recipe.makes {
+            let Some(metal) = sold_as(good) else { continue };
+            // A second good of the same metal comes out of the same ore.
+            let comes: f64 = recipe.makes.iter().filter(|(g, _)| sold_as(g).is_some_and(|m| m.sign == metal.sign)).map(|(_, n)| n).sum();
+            let there: f64 = goes_in
+                .iter()
+                .map(|(key, n)| match (sold_as(key), charges.iter().find(|c| c.good == *key)) {
+                    (Some(other), _) => if other.sign == metal.sign { *n } else { 0.0 },
+                    (None, Some(ore)) => n * (ore.holds(&book, metal.sign) + ore.traces.get(metal.sign).copied().unwrap_or(0.0)),
+                    // Scrap, brass, sheet: metal of some kind.
+                    (None, None) => if book.goods.get(key).is_some_and(|g| g.family == "metal") { f64::INFINITY } else { 0.0 },
+                })
+                .sum();
+            if comes > ROUGHLY * there && *much > 0.0 {
+                found.push((recipe.key.clone(), metal.sign.to_string(), comes / there));
+            }
+        }
+    }
+    found
+}
+
 /// A crucible of 1750 is hot enough for chromium, and nobody had heard of chromium. Where every
 /// way to a good that history knew waits for an idea, somebody first had to find out that there
 /// is such a thing: then nature's ways to it wait for what the first of those waited for.

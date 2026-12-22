@@ -1911,7 +1911,7 @@ source = "half the steps, since there is no iron to be slagged off"
 
 [[recipe]]
 key = "copper.converter"
-makes = { copper = 1.0, slag = 2.4, silver = 0.0004, gold = 0.000008 }
+makes = { copper = 1.0, slag = 2.4, silver = 0.0003, gold = 0.000008 }
 takes = { chalcopyrite = 3.75, coke = 0.7, quartz_sand = 0.5, limestone = 0.2 }
 hours = { hauling = 5.0, tending = 14.0, judging = 1.5 }
 moves = [{ tonnes = 9, along_m = 60, up_m = 6 }]
@@ -1932,7 +1932,7 @@ source = "melted once, then air blown through it burns out iron and sulphur, 188
 
 [[recipe]]
 key = "copper.converter_chalcocite"
-makes = { copper = 1.0, slag = 0.7, silver = 0.0009, gold = 0.000003 }
+makes = { copper = 1.0, slag = 0.7, silver = 0.0009, gold = 0.00000009 }
 takes = { chalcocite = 1.55, coke = 0.35, quartz_sand = 0.15, limestone = 0.1 }
 hours = { hauling = 3.0, tending = 11.0, judging = 1.2 }
 moves = [{ tonnes = 4.5, along_m = 60, up_m = 6 }]
@@ -1991,7 +1991,7 @@ source = "as with chalcopyrite; richer, so less slag"
 
 [[recipe]]
 key = "copper.flash"
-makes = { copper = 1.0, slag = 1.9, sulphuric_acid = 3.1, silver = 0.0004, gold = 0.000009 }
+makes = { copper = 1.0, slag = 1.9, sulphuric_acid = 3.1, silver = 0.0003, gold = 0.000009 }
 takes = { chalcopyrite = 3.6, quartz_sand = 0.4 }
 hours = { hauling = 0.3, tending = 3.2, judging = 0.4 }
 moves = [{ tonnes = 7, along_m = 80, up_m = 10 }]
@@ -2012,7 +2012,7 @@ source = "fine ore burns in oxygen as it falls, its own sulphur being the fuel, 
 
 [[recipe]]
 key = "copper.flash_chalcocite"
-makes = { copper = 1.0, slag = 0.6, sulphuric_acid = 0.95, silver = 0.0009, gold = 0.000003 }
+makes = { copper = 1.0, slag = 0.6, sulphuric_acid = 0.95, silver = 0.0009, gold = 0.00000009 }
 takes = { chalcocite = 1.5, quartz_sand = 0.12 }
 hours = { hauling = 0.2, tending = 3.0, judging = 0.4 }
 moves = [{ tonnes = 3.5, along_m = 80, up_m = 10 }]
@@ -2167,7 +2167,7 @@ source = "the lead is burnt to litharge on a bed of bone ash until the silver is
 
 [[recipe]]
 key = "lead.blast"
-makes = { lead = 1.0, slag = 0.35, silver = 0.0008, antimony = 0.004, gold = 0.000001 }
+makes = { lead = 1.0, slag = 0.35, silver = 0.0008, antimony = 0.0012, gold = 0.00000005 }
 takes = { galena = 1.36, coke = 0.32, limestone = 0.12, scrap_iron = 0.05, zinc = 0.008 }
 hours = { hauling = 2.5, tending = 8.0, judging = 0.8 }
 moves = [{ tonnes = 4, along_m = 60, up_m = 5 }]
@@ -2187,7 +2187,7 @@ source = "roasted to lumps, melted with coke; Parkes's way of 1850 stirs in zinc
 
 [[recipe]]
 key = "lead.flash"
-makes = { lead = 1.0, slag = 0.25, silver = 0.0009, antimony = 0.005, sulphuric_acid = 0.52, gold = 0.000001 }
+makes = { lead = 1.0, slag = 0.25, silver = 0.0009, antimony = 0.0012, sulphuric_acid = 0.52, gold = 0.00000005 }
 takes = { galena = 1.31, coal = 0.08, limestone = 0.06, zinc = 0.006 }
 hours = { hauling = 0.2, tending = 2.2, judging = 0.3 }
 moves = [{ tonnes = 2.4, along_m = 80, up_m = 10 }]
@@ -2830,21 +2830,21 @@ source = "smelted like iron, with half as much coke again: four parts manganese 
 
 [[recipe]]
 key = "manganese.mirror_iron"
-makes = { manganese = 1.0, cast_iron = 5.5, slag = 7.0 }
-takes = { siderite = 17.5, coke = 9.0, limestone = 4.5 }
-hours = { hauling = 20.0, tending = 26.0, judging = 2.5 }
-moves = [{ tonnes = 32, along_m = 60, up_m = 20 }]
+makes = { manganese = 1.0, cast_iron = 20.0, slag = 25.5 }
+takes = { siderite = 64.0, coke = 33.0, limestone = 16.5 }
+hours = { hauling = 73.0, tending = 95.0, judging = 9.0 }
+moves = [{ tonnes = 117, along_m = 60, up_m = 20 }]
 craft = "founder"
 heat_c = 1500
-power_kwh = 700
+power_kwh = 2550
 plant = "hot_blast_furnace"
-runs_a_year = 1500
-wears = { firebrick = 0.05 }
-water_m3 = 28
+runs_a_year = 410
+wears = { firebrick = 0.18 }
+water_m3 = 100
 knows = ["hot_blast"]
 joins = true
 mark = "unchecked"
-source = "siderite often holds manganese in place of some of its iron, and a hot furnace brings it into the pig: mirror iron, what the first converters used. For a region without pyrolusite"
+source = "siderite often holds manganese in place of some of its iron, and a hot furnace brings it into the pig: mirror iron, what the first converters used. For a region without pyrolusite. With what the siderite of nature/ores.toml holds, 17 kilograms in a tonne, the pig has five parts of it in a hundred"
 
 [[recipe]]
 key = "manganese.electric"

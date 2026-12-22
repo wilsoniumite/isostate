@@ -52,6 +52,9 @@ pub struct Report {
     pub no_first_way: Vec<String>,
     /// Recipes whose weights in and out do not agree, and by how much.
     pub unbalanced: Vec<(String, f64)>,
+    /// Recipes written by hand that give more of a metal than their ore holds: which, the sign of
+    /// the metal, and how many times too much.
+    pub from_nowhere: Vec<(String, String, f64)>,
     /// How many numbers carry each mark.
     pub marks: BTreeMap<Mark, usize>,
     /// How each level contributed: nature, property, hand.
@@ -207,6 +210,7 @@ fn report(facts: &raw::File, joined: &spine::Joined) -> Report {
         one_way: lacking::one_way(all),
         no_first_way,
         unbalanced: joined.unbalanced.clone(),
+        from_nowhere: nature::metal_from_nowhere(facts),
         marks: spine::weigh::marks(facts),
         levels: joined.levels,
         left_out: joined.notes.iter().cloned().collect(),
