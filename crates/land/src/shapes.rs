@@ -104,17 +104,29 @@ pub(crate) fn box_ring(b: &Bounds) -> Ring {
 }
 
 /// Metres from a spot to a stretch.
-pub(crate) fn off_stretch_m(a: Spot, b: Spot, s: Spot) -> f64 {
+pub(crate) fn off_stretch_m(a: Spot, b: Spot, s: Spot) -> f64 { maths::sqrt(off_stretch_cm2(a, b, s)) / geo::CM_IN_M }
+
+/// The square of it, in centimetres. Enough to tell which of many is the nearest.
+#[inline]
+fn off_stretch_cm2(a: Spot, b: Spot, s: Spot) -> f64 {
     let (dx, dy) = (b.x as f64 - a.x as f64, b.y as f64 - a.y as f64);
     let (px, py) = (s.x as f64 - a.x as f64, s.y as f64 - a.y as f64);
     let l2 = dx * dx + dy * dy;
     let t = if l2 > 0.0 { ((px * dx + py * dy) / l2).clamp(0.0, 1.0) } else { 0.0 };
-    maths::hypot(px - dx * t, py - dy * t) / geo::CM_IN_M
+    let (x, y) = (px - dx * t, py - dy * t);
+    x * x + y * y
+}
+
+/// The nearest of some stretches. A root keeps the order of what it is taken of, so it is
+/// taken once and not of each.
+fn off_all_m(stretches: impl Iterator<Item = (Spot, Spot)>, s: Spot) -> f64 {
+    let nearest = stretches.map(|(a, b)| off_stretch_cm2(a, b, s)).fold(f64::MAX, f64::min);
+    if nearest == f64::MAX { f64::MAX } else { maths::sqrt(nearest) / geo::CM_IN_M }
 }
 
 /// Metres from a spot to the nearest place on an outline, from inside or outside.
 pub(crate) fn off_edge_m(ring: &Ring, s: Spot) -> f64 {
-    sides(ring).map(|(a, b)| off_stretch_m(a, b, s)).fold(f64::MAX, f64::min)
+    off_all_m(sides(ring), s)
 }
 
 /// Metres from a spot to a line.
@@ -122,7 +134,7 @@ pub(crate) fn off_line_m(line: &Line, s: Spot) -> f64 {
     match line.0.len() {
         0 => f64::MAX,
         1 => line.0[0].far(s),
-        _ => line.0.windows(2).map(|w| off_stretch_m(w[0], w[1], s)).fold(f64::MAX, f64::min),
+        _ => off_all_m(line.0.windows(2).map(|w| (w[0], w[1])), s),
     }
 }
 

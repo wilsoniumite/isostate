@@ -147,7 +147,7 @@ fn land_in_a_corner(land: &Land, feeds: &[Feeds], all: &Catalogue, full: f64, g:
         opening.old_country.push(id);
     }
     opening.old_country.sort_unstable();
-    let on_water = land.tracts[first].by_sea || land.boats_from(land.tracts[first].middle).is_some_and(|b| b.1 < 500.0 && b.0 != Wet::Dry);
+    let on_water = land.tracts[first].by_sea || land.boats_within(land.tracts[first].middle, 500.0).is_some_and(|b| b.1 < 500.0 && b.0 != Wet::Dry);
     let cause = if on_water { Cause::Landing } else { Cause::Soil };
     let spot = place::stand(land, first, cause);
     opening.towns.push(FirstTown {

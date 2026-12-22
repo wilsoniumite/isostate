@@ -237,7 +237,7 @@ impl Building {
         let aside = |s: Spot| s.step(maths::atan2(b.y as f64 - a.y as f64, b.x as f64 - a.x as f64) - maths::PI / 2.0, kind.wide_m * 1.5);
         let course = Line(vec![a, aside(a.toward(b, 0.1)), aside(a.toward(b, 0.9)), b]);
         // Whose fields its two ends take. The road it leaves is no hindrance to it.
-        let mut clears = look.land.ground_work(&course.strip(kind.wide_m), 0.0, look.facts).clears;
+        let mut clears = look.land.clears(&course.strip(kind.wide_m));
         clears.retain(|c| !matches!(c, Clears::Site(s) if matches!(look.land.sites[*s].what, SiteUse::Way(_))));
         let line = LinePlan {
             kind: l.kind,

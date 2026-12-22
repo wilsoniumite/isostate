@@ -241,20 +241,21 @@ pub(crate) fn carries_boats(land: &Land, reach: ReachId) -> bool {
     r.deep_m as f64 >= BOATS_DEEP_M.value && r.wide_m as f64 >= BOATS_WIDE_M.value
 }
 
-pub(crate) fn boats_from(land: &Land, at: Spot) -> Option<(Wet, f64)> {
-    let river = land.near.reaches.nearest(at, |r| carries_boats(land, r).then(|| from_bank(land, r, at)));
-    let shore = land.near.shore.nearest(at, |s| Some(s.far(at)));
+pub(crate) fn boats_within(land: &Land, at: Spot, most_m: f64) -> Option<(Wet, f64)> {
+    let river = land.near.reaches.nearest_within(at, most_m, |r| carries_boats(land, r).then(|| from_bank(land, r, at)));
+    let shore = land.near.shore.nearest_within(at, most_m, |s| Some(s.far(at)));
     let of_shore = |s: Spot| {
         // The shore is an outline of the net: ask a corner of the triangle there.
         let t = land.terrain.triangle_at(s)?;
         land.terrain.triangles[t].iter().map(|c| land.terrain.water[*c as usize]).find(|w| matches!(w, Wet::Sea | Wet::Lake(_)))
     };
-    match (river, shore) {
+    let found = match (river, shore) {
         (Some((r, a)), Some((_, b))) if a <= b => Some((Wet::River(r), a)),
         (_, Some((s, b))) => Some((of_shore(s).unwrap_or(Wet::Sea), b)),
         (Some((r, a)), None) => Some((Wet::River(r), a)),
         (None, None) => None,
-    }
+    };
+    found.filter(|f| f.1 <= most_m)
 }
 
 // ---------------------------------------------------------------- below

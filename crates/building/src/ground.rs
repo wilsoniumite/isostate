@@ -456,21 +456,24 @@ pub fn crossed(look: &Look, plan: &ways::LinePlan) -> GroundWork {
 /// own. Yards that were built on it meanwhile stay, and the road goes round their corner.
 pub fn under_a_track(look: &Look, plan: &ways::LinePlan) -> GroundWork {
     let Some(kind) = look.facts.way_kinds.get(plan.kind).filter(|_| roads::becomes_a_road(look, plan)) else { return GroundWork::default() };
-    let fields = |line: Line| look.land.ground_work(&line.strip(kind.wide_m), 0.0, look.facts).clears;
-    let clears = chunks(look, plan, kind.wide_m, &[]).into_iter().flat_map(fields).filter(|c| matches!(c, Clears::Field { .. })).collect();
+    let clears = chunks(look, plan, kind.wide_m, &[]).into_iter().flat_map(|line| look.land.fields_under(&line.strip(kind.wide_m))).collect();
     GroundWork { clears, ..GroundWork::default() }
 }
 
 /// Every how many metres a line is looked at, to see whether a yard lies there.
 const STEP_M: f64 = 5.0;
 
+/// A yard, the line round it, and the box beyond which nothing is near it.
+struct Yard<'a> { edge: &'a Ring, round: Line, near: geo::Bounds }
+
+fn yards_of(yards: &[Ring], aside: f64) -> Vec<Yard<'_>> {
+    let round = |edge: &Ring| Line(edge.0.iter().chain(edge.0.first()).copied().collect());
+    yards.iter().map(|edge| Yard { edge, round: round(edge), near: edge.bounds().grown(aside) }).collect()
+}
+
 /// Does a spot lie in one of these yards, or nearer than so much to one?
-fn in_a_yard(s: Spot, yards: &[Ring], aside: f64) -> bool {
-    yards.iter().filter(|r| r.bounds().grown(aside).holds(s)).any(|r| {
-        let mut round = r.0.clone();
-        round.extend(r.0.first().copied());
-        r.holds(s) || Line(round).nearest(s).is_some_and(|n| n.2 < aside)
-    })
+fn in_a_yard(s: Spot, yards: &[Yard], aside: f64) -> bool {
+    yards.iter().any(|y| y.near.holds(s) && (y.edge.holds(s) || y.round.nearest_within(s, aside).is_some_and(|n| n.2 < aside)))
 }
 
 /// Yards that somebody has built on an old track before it was made a road. They were not
@@ -485,12 +488,13 @@ fn stand_on_a_track(look: &Look, plan: &ways::LinePlan, aside: f64) -> Vec<Ring>
 /// What is left of a stretch of a line when it ends before each yard and goes on behind it.
 fn between_yards(line: &Line, (from, to): (f64, f64), yards: &[Ring], aside: f64) -> Vec<(f64, f64)> {
     let steps = ((to - from) / STEP_M).ceil().max(1.0);
+    let yards = yards_of(yards, aside);
     let mut out: Vec<(f64, f64)> = Vec::new();
     // Where the open stretch at hand began, and how far it has come.
     let mut open: Option<(f64, f64)> = None;
     for i in 0..=steps as usize {
         let m = from + (to - from) * i as f64 / steps;
-        if line.at(m).is_some_and(|(s, _)| !in_a_yard(s, yards, aside)) {
+        if line.at(m).is_some_and(|(s, _)| !in_a_yard(s, &yards, aside)) {
             open = Some((open.map_or(m, |o| o.0), m));
         } else {
             out.extend(open.take());
@@ -508,9 +512,10 @@ pub fn chunks(look: &Look, plan: &ways::LinePlan, wide_m: f64, yards: &[Ring]) -
     let aside = wide_m / 2.0 + 2.0;
     // No station is longer than this from its gate to its far end.
     const LOOKS_M: i32 = 1500;
+    let stations = yards_of(yards, aside);
     let last = |at: &dyn Fn(f64) -> f64| {
         if yards.is_empty() { return 0.0; }
-        (0..LOOKS_M / STEP_M as i32).map(|i| i as f64 * STEP_M).take_while(|m| *m < long / 2.0).filter(|m| plan.line.at(at(*m)).is_some_and(|(s, _)| in_a_yard(s, yards, aside))).fold(0.0, |_, m| m + aside)
+        (0..LOOKS_M / STEP_M as i32).map(|i| i as f64 * STEP_M).take_while(|m| *m < long / 2.0).filter(|m| plan.line.at(at(*m)).is_some_and(|(s, _)| in_a_yard(s, &stations, aside))).fold(0.0, |_, m| m + aside)
     };
     let from = last(&|m| m);
     let to = long - last(&|m| long - m);

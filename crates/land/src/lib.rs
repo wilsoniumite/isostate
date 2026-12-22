@@ -449,7 +449,10 @@ impl Land {
     /// Metres from the surface down to the top of a bed at a spot.
     pub fn lode_top_m(&self, bed: BedId, at: Spot) -> Option<f64> { ask::lode_top_m(self, bed, at) }
     /// The nearest water that carries a barge: river, lake or sea, and metres to it.
-    pub fn boats_from(&self, at: Spot) -> Option<(Wet, f64)> { ask::boats_from(self, at) }
+    pub fn boats_from(&self, at: Spot) -> Option<(Wet, f64)> { ask::boats_within(self, at, f64::INFINITY) }
+    /// The same, or None where it lies farther than so many metres. Far from any water this is
+    /// much the shorter question.
+    pub fn boats_within(&self, at: Spot, most_m: f64) -> Option<(Wet, f64)> { ask::boats_within(self, at, most_m) }
     /// The nearest river of any size, and metres to it.
     pub fn river_from(&self, at: Spot) -> Option<(ReachId, f64)> { ask::river_from(self, at) }
 
@@ -457,6 +460,10 @@ impl Land {
     pub fn ground_work(&self, edge: &Ring, weighs_t_m2: f64, all: &Catalogue) -> GroundWork {
         work::ground_work(self, edge, weighs_t_m2, all)
     }
+    /// Only who would have to go from it, as [`GroundWork::clears`] tells it.
+    pub fn clears(&self, edge: &Ring) -> Vec<Clears> { work::only_clears(self, edge) }
+    /// Only whose fields it would take.
+    pub fn fields_under(&self, edge: &Ring) -> Vec<Clears> { work::only_fields(self, edge) }
     /// The likeliest plots round a spot, the easiest ground first. A handful, not all.
     pub fn plots(&self, near: Spot, want: &PlotWant, all: &Catalogue, chance: Chance) -> Vec<Plot> {
         plots::plots(self, near, want, all, chance)

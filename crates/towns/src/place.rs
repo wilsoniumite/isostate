@@ -241,4 +241,4 @@ pub(crate) fn stand(land: &Land, tract: TractId, cause: Cause) -> Spot {
 }
 
 /// Does a boat come close enough to unload in the town?
-pub(crate) fn has_landing(land: &Land, at: Spot) -> bool { land.boats_from(at).is_some_and(|b| b.1 <= 400.0) }
+pub(crate) fn has_landing(land: &Land, at: Spot) -> bool { land.boats_within(at, 400.0).is_some() }

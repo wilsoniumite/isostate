@@ -151,6 +151,22 @@ pub(crate) fn ground_work(land: &Land, edge: &Ring, weighs_t_m2: f64, all: &Cata
     work
 }
 
+/// The outline as it is reckoned with, if any ground of the region lies in it.
+fn on_the_sheet(land: &Land, edge: &Ring) -> Option<Ring> {
+    let edge = shapes::tidy(edge)?;
+    shapes::strew(&edge, LOOKS).0.into_iter().any(|at| ask::under(land, at).is_some()).then_some(edge)
+}
+
+/// The same as [`ground_work`] tells, for whoever moves no earth.
+pub(crate) fn only_clears(land: &Land, edge: &Ring) -> Vec<Clears> { on_the_sheet(land, edge).map_or_else(Vec::new, |edge| clears(land, &edge)) }
+
+/// Of those only whose fields it takes.
+pub(crate) fn only_fields(land: &Land, edge: &Ring) -> Vec<Clears> {
+    let mut out = Vec::new();
+    if let Some(edge) = on_the_sheet(land, edge) { fields(land, &edge, &mut out); }
+    out
+}
+
 /// Whoever would have to go.
 fn clears(land: &Land, edge: &Ring) -> Vec<Clears> {
     let mut out = Vec::new();
@@ -168,6 +184,11 @@ fn clears(land: &Land, edge: &Ring) -> Vec<Clears> {
         let gone = (count as f64 * share).ceil() as u32;
         if gone > 0 { out.push(Clears::Houses { street: id, count: gone.min(count) }); }
     }
+    fields(land, edge, &mut out);
+    out
+}
+
+fn fields(land: &Land, edge: &Ring, out: &mut Vec<Clears>) {
     for id in ask::tracts_in(land, edge) {
         let t = &land.tracts[id];
         let common = shapes::common_m2(edge, &t.edge);
@@ -182,7 +203,6 @@ fn clears(land: &Land, edge: &Ring) -> Vec<Clears> {
             if m2 > 0 { out.push(Clears::Field { tract: id, what: h.what, m2, holder: h.holder }); }
         }
     }
-    out
 }
 
 /// Ground that is used by the measure and has no outline of its own.

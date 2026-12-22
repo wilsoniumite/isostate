@@ -170,15 +170,16 @@ impl Line {
     pub fn at(&self, metres: f64) -> Option<(Spot, f64)> {
         let mut left = metres.max(0.0);
         let mut last = None;
+        // Which way it goes is asked only of the stretch that was meant.
+        let angle = |w: &[Spot]| maths::atan2(w[1].y as f64 - w[0].y as f64, w[1].x as f64 - w[0].x as f64);
         for w in self.0.windows(2) {
             let d = w[0].far(w[1]);
             if d <= 0.0 { continue; }
-            let angle = maths::atan2(w[1].y as f64 - w[0].y as f64, w[1].x as f64 - w[0].x as f64);
-            if left <= d { return Some((w[0].toward(w[1], left / d), angle)); }
+            if left <= d { return Some((w[0].toward(w[1], left / d), angle(w))); }
             left -= d;
-            last = Some((w[1], angle));
+            last = Some(w);
         }
-        last
+        last.map(|w| (w[1], angle(w)))
     }
     /// The nearest spot on the line, how far along it lies and how far away.
     pub fn nearest(&self, s: Spot) -> Option<(Spot, f64, f64)> { self.nearest_within(s, f64::INFINITY) }
