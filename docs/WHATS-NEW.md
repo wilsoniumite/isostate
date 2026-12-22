@@ -32,6 +32,8 @@ What changed for a player in each marked version, the newest first. The game sho
 
 **Fastest stops promising two years a second.** Each speed is now at most its pace, and the line under the date gives the pace reached. A hunger item says where the region's workers were, against fifty years before. Take back now sits under a law set on the Laws tab. The button now knows it is a ceiling.
 
+**The clock no longer stands in December.** At speed, the clock used to stop at each year's end and wait. It now slows to the pace the work can keep, and rolls through. The line under the date says that pace from the start. Father Time now walks, where he used to sprint and sulk.
+
 **Saves from 0.9.0 stay in 0.9.0.** A save now holds how deep each square has been bored. It also holds what each month's prices leave for the next. Its books hold only what changed, yet it is barely smaller: the noughts had packed already. A game saved by 0.9.0 no longer opens here; finish it in 0.9.0.
 
 ## 0.9.0
