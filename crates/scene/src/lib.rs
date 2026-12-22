@@ -150,7 +150,17 @@ pub struct GroundMesh {
     pub inks: Vec<GroundInk>,
     /// By point; `u32::MAX` where no tract lies.
     pub tract: Vec<u32>,
+    /// By point, what an ink alone does not say; empty where there is nothing more to say.
+    /// Of a field: which way its rows run, from east round to west in 255 steps, and its own
+    /// shade among its neighbours, 1 to 255 (nought is no field). Of water: how deep it is, by
+    /// [`GroundMesh::deep`].
+    pub tone: Vec<[u8; 2]>,
     pub corners: Vec<u32>,
+}
+
+impl GroundMesh {
+    /// The tone of water so many metres deep: fine steps in the shallows, where one sees them.
+    pub fn deep(m: f64) -> [u8; 2] { [((m.max(0.0) / 40.0).sqrt().min(1.0) * 255.0) as u8, 0] }
 }
 
 /// What ground is made of. What it looks like in a month, under snow or in a drought is
@@ -166,7 +176,7 @@ pub struct GroundMesh {
 pub enum GroundInk {
     #[default] Grass, DryGrass, Heath, ForestFloor, Tundra, Sand, RedEarth, Mud, Scree, Salt, Ploughed, Sown, Green, Ripe, Stubble, Meadow, Garden, Yard, Paving,
     Dirt, Gravel, Tar, Ballast, Rock1, Rock2, Rock3, Rock4, Rock5, Rock6, Rock7, Beach, SeaBed, Shallow, Deep, River, Lake, Ice,
-    HedgeFoot, Masonry, Concrete, Spoil, Coal, OreRust, OreGold, OreGreen, OreGrey,
+    HedgeFoot, Masonry, Concrete, Spoil, Coal, OreRust, OreGold, OreGreen, OreGrey, Marsh,
 }
 
 /// One piece standing somewhere.

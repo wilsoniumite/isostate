@@ -14,7 +14,7 @@ fn whole(@builtin(vertex_index) i: u32) -> Out {
 
 struct Drawn { @location(0) colour: vec4<f32>, @builtin(frag_depth) depth: f32 }
 
-// A little under the sea of the patches, so that the two never lie in one another.
+// A little under the sea of the patches.
 const SEA: f32 = -1.5;
 
 @fragment
@@ -26,6 +26,9 @@ fn paint(in: Out) -> Drawn {
     // The sky: haze at its foot, a deeper blue higher up.
     let high = scene.haze.rgb * mix(vec3<f32>(0.62, 0.74, 0.92), vec3<f32>(0.35, 0.45, 0.8), scene.sunlight.w);
     var col = mix(scene.haze.rgb, high, smoothstep(0.0, 0.5, rise));
+    // As far off as the sky, and so behind whatever stands there. A depth of its own would be
+    // one for the whole dot, while the land has one for each quarter of it: from high above, low
+    // coasts would lie half under the sea.
     out.depth = 0.0;
     var soft = blur_of(way / long * scene.eye.w * 40.0);
     let down = scene.eye.y - SEA * scene.bounce.w;
@@ -42,8 +45,6 @@ fn paint(in: Out) -> Drawn {
             let along = 1.0 - clamp(-way.y / long, 0.0, 1.0);
             let light = scene.sunlight.rgb * scene.sun.y * under_clouds(rel) + scene.skylight.rgb;
             col = hazy(mix(sea * light, scene.haze.rgb, pow(along, 5.0) * 0.55), rel);
-            // `way` is one metre ahead, so `t` is how far ahead the water lies.
-            out.depth = clamp(scene.ahead.w / t, 0.0, 1.0);
             soft = blur_of(rel);
         } else {
             // Before the cut there is nothing: a dark that lets the face stand out.

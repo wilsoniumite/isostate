@@ -86,6 +86,6 @@ fn draw(state: &state::State, layer: BallLayer, heights: f32, flat: bool, month:
     let net = shape::spread(state.net, flat);
     let (points, faces) = shape::raise(state, &net, heights, flat);
     let (colours, inks) = layers::paint(state, &net, layer, month);
-    let mesh = GroundMesh { tract: vec![u32::MAX; points.len()], points, faces, inks, corners: net.corners.clone() };
+    let mesh = GroundMesh { tract: vec![u32::MAX; points.len()], points, faces, inks, tone: Vec::new(), corners: net.corners.clone() };
     Ball { mesh, colours, rivers: streams::rivers(state, layer, heights, flat), ..empty }
 }

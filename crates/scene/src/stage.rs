@@ -288,7 +288,11 @@ fn show(stage: &mut Stage) -> bool {
     }
     inside.showing = keys.iter().copied().collect();
     if inside.ready.len() > keys.len() + SPARE {
-        let mut spare: Vec<(u64, PatchKey)> = inside.ready.iter().filter(|(k, _)| !inside.showing.contains(*k) && !inside.roots.contains(*k)).map(|(k, r)| (r.shown, *k)).collect();
+        // One that lies ready and waits for its brothers is not spare. If it went, it would be made
+        // again and go again for ever, and the fine picture would never come.
+        let wanted: BTreeSet<PatchKey> = inside.wanted.iter().copied().collect();
+        let mut spare: Vec<(u64, PatchKey)> =
+            inside.ready.iter().filter(|(k, _)| !inside.showing.contains(*k) && !wanted.contains(*k) && !inside.roots.contains(*k)).map(|(k, r)| (r.shown, *k)).collect();
         spare.sort_unstable();
         let over = inside.ready.len() - keys.len() - SPARE;
         for (_, k) in spare.into_iter().take(over) { inside.ready.remove(&k); }

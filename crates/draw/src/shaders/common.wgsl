@@ -135,7 +135,8 @@ fn in_sun(rel: vec3<f32>, n: vec3<f32>) -> f32 {
 
 // The shadows of clouds, crossing the land.
 fn under_clouds(rel: vec3<f32>) -> f32 {
-    let cover = scene.air.z;
+    // From where one sees a whole region a cloud is a speck, and a sky full of them a stain.
+    let cover = scene.air.z * (1.0 - smoothstep(60000.0, 170000.0, scene.eye.w));
     if (cover <= 0.01) { return 1.0; }
     let p = scene.wind.xy + rel.xz / 5200.0;
     let n = swell(p, 64.0) * 0.65 + swell(p * 2.0 + 11.3, 128.0) * 0.35;

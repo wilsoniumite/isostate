@@ -199,7 +199,7 @@ impl<'a> Spread<'a> {
             if let Some(p) = take(&mut left, w, true) { put(p, GroundInk::ForestFloor); }
         }
         if let Some(p) = take(&mut left, self.lean(FROSTY), self.touches(FROSTY)) { put(p, GroundInk::Tundra); }
-        if let Some(p) = take(&mut left, self.lean(MARSH), self.touches(MARSH)) { put(p, GroundInk::Mud); }
+        if let Some(p) = take(&mut left, self.lean(MARSH), self.touches(MARSH)) { put(p, GroundInk::Marsh); }
         if let Some(p) = take(&mut left, self.lean(DESERT), self.touches(DESERT)) { self.by_corner(p, |t| t.desert, put); }
         if let Some(p) = take(&mut left, self.lean(STEPPE), self.touches(STEPPE)) { put(p, GroundInk::DryGrass); }
         if let Some(p) = take(&mut left, self.lean(HEATH), self.touches(HEATH)) { put(p, GroundInk::Heath); }

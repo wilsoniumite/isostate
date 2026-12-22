@@ -256,11 +256,12 @@ impl Ground {
         let at = mesh.points[n];
         let face = mesh.faces.get(n).copied().unwrap_or([0.0, 1.0, 0.0]);
         let [snow, dry] = sky(weather, at, wide);
+        let tone = mesh.tone.get(n).copied().unwrap_or_default();
         GroundPoint {
             at,
             up: [snorm(face[0]), snorm(face[1]), snorm(face[2]), 0],
             inks: [inks[0], inks[1], inks[2], corner],
-            weather: [snow as u8, dry as u8, 0, 0],
+            weather: [snow as u8, dry as u8, tone[0], tone[1]],
             tract: mesh.tract.get(n).copied().unwrap_or(u32::MAX),
         }
     }

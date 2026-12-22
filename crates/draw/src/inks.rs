@@ -34,7 +34,7 @@ fn ground(ink: GroundInk) -> Shades {
         // Wild and grazed land: a few soft tints that lie next to one another quietly.
         Grass => alive(0xA8B878, 0xA3CB72, 0x9CC56C, 0xAFBF70, 0xD9C983),
         DryGrass => alive(0xCDBB83, 0xCFC981, 0xDCCB87, 0xD6C07C, 0xE0CB8E),
-        Heath => alive(0x9A8E6C, 0x9FA170, 0xA49A73, 0xA8877A, 0xB5A279),
+        Heath => alive(0xA39A72, 0xA5A874, 0xA9A674, 0xAC9079, 0xB8A77C),
         ForestFloor => alive(0x86835C, 0x7F8F58, 0x7B8A55, 0x968558, 0x9C8C60),
         Tundra => alive(0xB3AF95, 0xAFB48C, 0xA9B283, 0xB9A37C, 0xBDB18D),
         Sand => bare(0xE9D7A9, 1.0),
@@ -43,12 +43,12 @@ fn ground(ink: GroundInk) -> Shades {
         Scree => bare(0xBDB4A2, 0.85),
         Salt => bare(0xF0EBDF, 1.0),
         // Fields. They keep their shapes in every climate and take their colours from it.
-        Ploughed => bare(0xC4946B, 0.95),
+        Ploughed => bare(0xC6997A, 0.95),
         Sown => alive(0xC2A074, 0xBDB277, 0xB5B974, 0xBFA374, 0xCDAE7C),
-        Green => alive(0x9DB86B, 0x93C863, 0x8FC25C, 0x9CB865, 0xBFC077),
-        Ripe => bare(0xE3C468, 1.0),
+        Green => alive(0xA6BC74, 0xA0CB70, 0x9DC66B, 0xA8BE70, 0xC3C27C),
+        Ripe => bare(0xDEC776, 1.0),
         Stubble => bare(0xDDCB90, 1.0),
-        Meadow => alive(0x9BB573, 0x93CC68, 0x8DC462, 0x9DB96B, 0xC4BF7A),
+        Meadow => alive(0x9DB676, 0x97CB6C, 0x92C567, 0xA0BA6E, 0xC4BF7A),
         Garden => alive(0x95AC6A, 0x86C05E, 0x7FB858, 0x98AE61, 0xB2B26E),
         Yard => bare(0xD5C6A7, 0.8),
         Paving => bare(0xDDCFB5, 0.6),
@@ -81,6 +81,8 @@ fn ground(ink: GroundInk) -> Shades {
         OreGold => bare(0xD9A63C, 0.0),
         OreGreen => bare(0x5E9A74, 0.0),
         OreGrey => bare(0x5C7089, 0.0),
+        // Ground too wet to farm: rushes and lush grass, with the water between them.
+        Marsh => alive(0x93976F, 0x8CA66E, 0x87A169, 0x9B9A68, 0xA99F6E),
     }
 }
 
@@ -140,12 +142,12 @@ fn piece(ink: Ink) -> Shades {
     }
 }
 
-const GROUND: [GroundInk; 46] = {
+const GROUND: [GroundInk; 47] = {
     use GroundInk::*;
     [
         Grass, DryGrass, Heath, ForestFloor, Tundra, Sand, RedEarth, Mud, Scree, Salt, Ploughed, Sown, Green, Ripe, Stubble, Meadow, Garden,
         Yard, Paving, Dirt, Gravel, Tar, Ballast, Rock1, Rock2, Rock3, Rock4, Rock5, Rock6, Rock7, Beach, SeaBed, Shallow, Deep, River, Lake,
-        Ice, HedgeFoot, Masonry, Concrete, Spoil, Coal, OreRust, OreGold, OreGreen, OreGrey,
+        Ice, HedgeFoot, Masonry, Concrete, Spoil, Coal, OreRust, OreGold, OreGreen, OreGrey, Marsh,
     ]
 };
 const PIECES: [Ink; 50] = {
