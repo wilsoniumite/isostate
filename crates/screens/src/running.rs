@@ -513,17 +513,13 @@ impl Running {
         let (Some(cut), Some(sight)) = (&mut self.cut, &self.sight) else { return };
         if let Some(face) = take(&mut cut.coming) { cut.face = Some(face); }
         let eye = self.camera.now;
-        let long = eye.far * f64::from(eye.shape).max(1.0) * 1.3;
         let moved = cut.asked.is_none_or(|(at, far, turn, day)| {
             (at[0] - eye.at[0]).hypot(at[1] - eye.at[1]) > eye.far * 0.01 || (far / eye.far).ln().abs() > 0.05 || (turn - eye.turn).abs() > 0.01 || day != sight.day
         });
         if !moved || cut.coming.is_some() { return; }
         cut.asked = Some((eye.at, eye.far, eye.turn, sight.day));
-        let (s, c) = f64::from(eye.turn).sin_cos();
-        let end = |side: f64| Spot::from_m(eye.at[0] + c * long / 2.0 * side, eye.at[1] - s * long / 2.0 * side);
-        // From near, the first hundred metres fill the face; from far, all that can be known.
-        let deep = (eye.far * 0.35).clamp(60.0, 3000.0) as f32 / cut.times.max(0.1);
-        let (sight, from, to, times, unknown) = (sight.clone(), end(-1.0), end(1.0), cut.times, cut.unknown_too);
+        let (sight, times, unknown) = (sight.clone(), cut.times, cut.unknown_too);
+        let ([from, to], deep) = cut_of(&eye, times);
         cut.coming = Some(Later::start(move || scene::slice(&sight, from, to, deep, times, unknown)));
     }
     /// The switch or the depth was changed: cut again.
@@ -656,4 +652,14 @@ impl Running {
             })
             .collect()
     }
+}
+
+/// Where the land is cut for whoever looks from here, and how many metres deep: across the middle
+/// of the view, from its left hand to its right.
+pub(crate) fn cut_of(eye: &scene::Eye, times: f32) -> ([Spot; 2], f32) {
+    let long = eye.far * f64::from(eye.shape).max(1.0) * 1.3;
+    let (s, c) = f64::from(eye.turn).sin_cos();
+    let end = |side: f64| Spot::from_m(eye.at[0] + c * long / 2.0 * side, eye.at[1] - s * long / 2.0 * side);
+    // From near, the first hundred metres fill the face; from far, all that can be known.
+    ([end(-1.0), end(1.0)], (eye.far * 0.35).clamp(60.0, 3000.0) as f32 / times.max(0.1))
 }

@@ -230,6 +230,16 @@ impl Shapes {
 
     /// Points close enough to one another for a line to follow the hills: closer near the eye.
     fn posts(&self, spots: &[Spot], wide: [f32; 2]) -> Vec<Post> {
+        // Corners closer together than the line is wide would fold it over itself: they are left
+        // out. A point of the window is so many metres where one looks.
+        let point_m = self.step as f64 / 1450.0;
+        let least = wide[0].max(wide[1]) as f64 * 0.7 * point_m;
+        let mut kept: Vec<Spot> = Vec::with_capacity(spots.len());
+        for (i, s) in spots.iter().enumerate() {
+            let last = i + 1 == spots.len();
+            if kept.last().is_none_or(|k| k.far(*s) >= least) { kept.push(*s) } else if last && kept.len() > 1 { kept.pop(); kept.push(*s) } else if last { kept.push(*s) }
+        }
+        let spots = &kept[..];
         let whole: f64 = spots.windows(2).map(|w| w[0].far(w[1])).sum();
         let share = |along: f64| if whole > 0.0 { (along / whole) as f32 } else { 0.0 };
         let mut out: Vec<Post> = Vec::with_capacity(spots.len() * 2);

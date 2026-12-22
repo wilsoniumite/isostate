@@ -52,7 +52,7 @@ fn turned(p: vec3<f32>, turn: f32, tip: f32) -> vec3<f32> {
 fn woods_left() -> f32 {
     let mapped = max(max(scene.side[0].land.x, scene.side[0].land.y), max(scene.side[0].land.z, scene.side[0].land.w));
     let other = max(max(scene.side[1].land.x, scene.side[1].land.y), max(scene.side[1].land.z, scene.side[1].land.w));
-    return 1.0 - max(mapped, other) * smoothstep(5000.0, 14000.0, scene.eye.w);
+    return 1.0 - step(0.01, max(mapped, other)) * smoothstep(5000.0, 14000.0, scene.eye.w);
 }
 
 fn stand_piece(in: PieceIn) -> Stood {

@@ -52,6 +52,8 @@ iso-run view: lives a game to a day, or takes a kept one, and photographs it.
   --hills X         how many times too tall the land is drawn (default 1.6)
   --season X        holds the season at a share of the year, 0 to 1
   --night           with its lamps lit
+  --cut X           cuts the land open across the middle of the view, its depth drawn X times
+                    too large, with the ores nobody has found
   --bare            without the names of towns and the figures of a map
   --page NAME       as a player sees it, with this page open: goods, towns, people, ideas,
                     money, government, news, edits or rules. In the season and the light of
@@ -67,7 +69,7 @@ iso-run view: lives a game to a day, or takes a kept one, and photographs it.
 };
 
 /// One camera, before the region is there to look its place up in.
-struct Camera { name: String, at: Option<String>, far: Option<f64>, turn: f32, tip: f32, maps: Vec<String>, hills: f32, season: Option<f32>, night: bool, bare: bool, page: Option<Page> }
+struct Camera { name: String, at: Option<String>, far: Option<f64>, turn: f32, tip: f32, maps: Vec<String>, hills: f32, season: Option<f32>, night: bool, bare: bool, cut: Option<f32>, page: Option<Page> }
 
 impl Camera {
     fn from(name: String, args: &mut Args) -> Result<Camera, String> {
@@ -82,6 +84,7 @@ impl Camera {
             season: args.numbers("season")?.and_then(|s| s.first().map(|s| s.rem_euclid(1.0) as f32)),
             night: args.flag("night"),
             bare: args.flag("bare"),
+            cut: args.numbers("cut")?.and_then(|c| c.first().map(|c| *c as f32)),
             page: args.text("page")?.map(|p| page(&p)).transpose()?,
         })
     }
@@ -286,6 +289,13 @@ fn photograph(painter: &mut Painter, stage: &mut Stage, player: &Player, sight: 
         // Carts and smoke stand where they stood in the last picture of this view.
         seconds: 40.0,
         sheet: &Sheet { scale: 1.0, ..Default::default() },
+    };
+    let face = camera.cut.map(|times| screens::cut(sight, &eye, times, true));
+    let frame = match (&face, frame) {
+        (Some(face), Frame { what: Shown::Region { stage, eye, when, sun, hills, layers, labels, chosen, .. }, seconds, sheet }) => {
+            Frame { what: Shown::Region { stage, eye, when, sun, hills, layers, labels, slice: Some(face), chosen }, seconds, sheet }
+        }
+        (_, frame) => frame,
     };
     let begun = now();
     let picture = painter.picture(&frame, wide, high);
