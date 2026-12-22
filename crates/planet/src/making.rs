@@ -302,6 +302,8 @@ impl Bench<'_> {
         self.say("planet.stage.rivers", age, begun + 0.4 * each);
         let warmer = self.warmer(work, age, is_last);
         let stretch = AGE_MY.value / STRETCHES as f64;
+        // The sea goes to where this age leaves it as slowly as plates and warmth do.
+        let (sea_was, mut sea_will) = (work.sea_m, work.sea_m);
         for i in 0..STRETCHES {
             let left = AGE_MY.value - i as f64 * stretch;
             self.crust.rises(work, left);
@@ -317,8 +319,9 @@ impl Bench<'_> {
                     let fills = sea_of_water(&work.net, &will, w.much);
                     w.level + (fills - w.level) * FLOOR_YIELDS.value + WARM_RISES.value * warmer
                 });
-                work.sea_m = if is_last { asked } else { stands };
+                sea_will = if is_last { asked } else { stands };
             }
+            work.sea_m = if age == 0 { sea_will } else { maths::lerp(sea_was, sea_will, (i + 1) as f64 / STRETCHES as f64) };
             // Ranges make their own rain, so the sky is asked again when they stand.
             if i != 1 { weather(work, warmer); }
             strata::shells(work, work.sea_m + wear::sea_stands(stretch), stretch, &self.rocks);
