@@ -46,6 +46,12 @@ base::givens! { pub(crate) GIVENS:
     SWELL = 260.0, "m", Unchecked, "a few hundred metres are read from old shorelines";
     /// Over what distance the crust holds a load up together with its surroundings.
     HOLDS_TOGETHER = 22.0, "km", Chosen, "60 to 200 on the Earth, drawn in with the plates";
+    /// Crust thinner than this is no hindrance: it goes down with the floor it hangs on. Only thicker crust floats well enough to stop a plate and to crumple.
+    STOPS_PLATES = 22.0, "km", Unchecked, "Cloos 1993: continents and arcs jam a trench from 15 to 20 km of crust on";
+    /// Crust pulled thinner than this tears, and floor is born in the gap.
+    CRUST_TEARS = 13.0, "km", Unchecked, "the outer margins of the Atlantic before the first floor, Whitmarsh and others 2001";
+    /// How far the torn ground reaches out from a rim: as much rock lies in it as the stretching took out of the rim behind it.
+    TORN_REACHES = 7.0, "km", WorkedOut, "half of 36 km over the width of a rift, spread out 18 km thick";
     /// Share of a bend or a volcano still held up after an age.
     BEND_STAYS = 0.55, "share", Chosen, "old volcanoes sink under their reefs within two to three ages";
 }
@@ -70,6 +76,16 @@ pub(crate) struct Crust {
     pub fold: Vec<f32>,
     pub old_land: Vec<u8>,
     swell: Vec<f64>,
+}
+
+/// How a piece of crust fares where plates meet. The higher rides over the lower.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+pub(crate) enum Floats { Floor, ThinLand, Land }
+
+impl Floats {
+    fn of(land: bool, crust_km: f64) -> Floats {
+        if !land { Floats::Floor } else if crust_km < STOPS_PLATES.value { Floats::ThinLand } else { Floats::Land }
+    }
 }
 
 /// What an age of plates did, at each point as it lies at the end, for whoever lays rock
@@ -138,7 +154,9 @@ impl Crust {
                 near + 0.42 * coast.heap(times(at, 2.3), 7, 0.58)
             })
             .collect();
-        let shore = height_above_which(&net, &score, s.continents);
+        // The setting is the share of thick crust. The thin rim comes on top of it.
+        let thick = height_above_which(&net, &score, s.continents);
+        let shore = thick - 0.045;
         let hills = Grain::new(luck.why("hills"));
         let floor = Grain::new(luck.why("floor"));
         work.land_crust = score.iter().map(|v| *v >= shore).collect();
@@ -270,6 +288,8 @@ impl Crust {
         let rank = plates::ranks(&self.plates);
         let grain = Grain::new(self.chance.why("belts").nth(age as i64));
 
+        let floats: Vec<Floats> = (0..n).map(|p| Floats::of(work.land_crust[p], work.crust_km[p])).collect();
+
         let mut deeds = vec![Deed::default(); n];
         self.failed_rifts(work, &mut deeds);
         let mut spots: Vec<Spot> = Vec::new();
@@ -279,9 +299,9 @@ impl Crust {
 
         for step in 0..STEPS {
             for k in self.plates.iter_mut() { k.turned = k.turned.then(&Turn::round(times(k.spin, years))); }
-            let claims = plates::claims(&net, &self.plates, &work.plate, &work.land_crust, &rank);
+            let claims = plates::claims(&net, &self.plates, &work.plate, &floats, &rank);
             let (owner, beside, open_km) = adopt(&net, s.radius_km, &claims);
-            let rims = edges::edges(&net, &self.plates, &claims, &owner, &work.land_crust, &rank, s.radius_km);
+            let rims = edges::edges(&net, &self.plates, &claims, &owner, &floats, &rank, s.radius_km);
             edges::work(
                 &edges::Step {
                     net: &net,
@@ -362,7 +382,8 @@ impl Crust {
             if from[x] == NONE { continue; }
             let d = &mut deeds[x];
             let mut g = d.thick as f64 * young;
-            if land[x] { g -= 0.5 * before[x] * (1.0 - maths::exp(-(d.rift as f64) / edges::STRETCH.value)); }
+            // What has been pulled as thin as it goes is not pulled any thinner.
+            if land[x] { g -= 0.75 * (before[x] - CRUST_TEARS.value).max(0.0) * (1.0 - maths::exp(-(d.rift as f64) / edges::STRETCH.value)); }
             let b = claims[x].below_from;
             if b != NONE {
                 let under = work.crust_km[b as usize];
@@ -372,10 +393,12 @@ impl Crust {
                     g += 0.55 * under * young;
                     d.fold += 0.4;
                     d.met += 0.4;
-                } else if under > 12.0 {
-                    // An island or a high piece of floor is too light to go down.
-                    g += 0.7 * (under - FLOOR_CRUST.value);
-                    d.scraped += 1.0;
+                } else {
+                    // An island or a high piece of floor is too light to go down, and the
+                    // mud that rivers have laid on it is scraped off or melts and comes up
+                    // again. So the lands get back what their rivers took.
+                    g += 0.7 * (under - FLOOR_CRUST.value).max(0.0);
+                    if under > 12.0 { d.scraped += 1.0; }
                 }
             }
             gained[x] = g;
@@ -400,10 +423,12 @@ impl Crust {
             }
             let rim = from[beside[x] as usize];
             let ragged = 1.0 + 0.7 * rag.heap(times(net.arrow(x), s.radius_km / 45.0), 4, 0.55);
-            let reach = 24.0 * ragged.max(0.2);
+            // A rim that an earlier age has already torn has nothing left to give.
+            let whole = if rim == NONE { 0.0 } else { maths::ease(CRUST_TEARS.value + 2.0, 30.0, work.crust_km[rim as usize]) };
+            let reach = TORN_REACHES.value * ragged.max(0.2) * whole;
             if rim != NONE && work.land_crust[rim as usize] && (open_km[x] as f64) < reach {
                 land[x] = true;
-                crust_km[x] = maths::lerp(23.0, 13.0, open_km[x] as f64 / reach);
+                crust_km[x] = maths::lerp(23.0, CRUST_TEARS.value, open_km[x] as f64 / reach);
                 deeds[x].rift = edges::STRETCH.value as f32;
                 torn_km2 += net.area_km2[x] as f64;
             } else {
@@ -434,8 +459,10 @@ impl Crust {
             .collect();
         for x in 0..n {
             crust_km[x] += lava[x] as f64 / 1000.0;
-            // Islands grown thick and light enough are land for good.
+            // Islands grown thick and light enough are land for good, and a rim gnawed down
+            // to what floor is made of is land no more.
             if crust_km[x] > 21.0 { land[x] = true; }
+            if crust_km[x] < 0.5 * (FLOOR_CRUST.value + CRUST_TEARS.value) { land[x] = false; }
         }
 
         work.crust_km = crust_km;

@@ -6,6 +6,7 @@
 //! asks every plate that could reach it: turned back, which of your points am I? So rock
 //! is laid over from one net to the next once in an age and never blurs.
 
+use super::Floats;
 use crate::net::LOT;
 use crate::net::arrow::*;
 use crate::net::grain::Grain;
@@ -217,8 +218,9 @@ pub(crate) struct Claim {
 }
 
 /// Asks at every place on the ball which plates have crust there. `rank` says which of
-/// two plates rides up when both bring floor, or both land; land always rides over floor.
-pub(super) fn claims(net: &Net, plates: &[Plate], plate: &[u8], land: &[bool], rank: &[[f64; 2]]) -> Vec<Claim> {
+/// two plates rides up when both bring floor, or both land; land always rides over floor,
+/// and whole land over the thin crust of a torn rim.
+pub(super) fn claims(net: &Net, plates: &[Plate], plate: &[u8], floats: &[Floats], rank: &[[f64; 2]]) -> Vec<Claim> {
     let caps: Vec<(usize, Arrow, f64)> = plates
         .iter()
         .enumerate()
@@ -242,7 +244,7 @@ pub(super) fn claims(net: &Net, plates: &[Plate], plate: &[u8], land: &[bool], r
                     let q = if last[*k] == usize::MAX { net.nearest_to(there) } else { net.nearest_from(there, last[*k]) };
                     last[*k] = q;
                     if plate[q] as usize != *k { continue; }
-                    let height = rank[*k][land[q] as usize] + if land[q] { 1e6 } else { 0.0 };
+                    let height = rank[*k][(floats[q] != Floats::Floor) as usize] + 1e6 * floats[q] as u8 as f64;
                     if height > high {
                         (claim.below_from, second) = (claim.from, high);
                         (claim.top, claim.from, high) = (*k as u8, q as u32, height);

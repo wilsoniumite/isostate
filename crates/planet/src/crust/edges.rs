@@ -1,6 +1,7 @@
 //! What happens where plates meet: floor sinks and fire rises over it, land crumples,
 //! a rift opens. Kept for the points of the crust themselves, which carry it with them.
 
+use super::Floats;
 use super::plates::{Claim, NOBODY, Plate};
 use crate::Net;
 use crate::net::LOT;
@@ -9,11 +10,15 @@ use crate::net::grain::Grain;
 use crate::net::spread::{Near, nearness};
 use base::maths;
 use rayon::prelude::*;
+use std::cmp::Ordering;
 use std::collections::BTreeMap;
 
 base::givens! { pub(crate) GIVENS:
-    /// How much thicker an arc's crust grows for each kilometre of floor that sinks beneath it. The Andes gained some thirty kilometres while seven thousand sank; a small planet sinks a twentieth as much and grows its arcs a good deal faster for each.
-    ARC_GROWS = 0.11, "km of crust a km of floor", Chosen, "so that a range takes an age to stand";
+    /// How much thicker an arc's crust grows for each kilometre of floor that sinks beneath it, over a belt some sixteen kilometres wide. Of these 1.8 cubic kilometres for each square kilometre of floor one is new melt, as on the Earth, and the rest is crust pushed together, which the rim before the range loses.
+    ARC_GROWS = 0.11, "km of crust a km of floor", Chosen, "so that a range takes an age to stand; new melt: 3 km³ a year over 3 km² of sinking floor, Clift and others 2009";
+    /// What the rim before an arc loses for each square kilometre of floor: half a cubic kilometre goes down with the floor, and the rest into the range.
+    RIM_GNAWED = 1.25, "km³ a km²", Unchecked, "1.4 to 1.7 km³ a year are dragged down, Clift and Vannucchi 2004; the arc of the Jurassic stands on the coast of Chile";
+    GNAWED_WIDE = 11.0, "km", Chosen, "the ground between a trench and its arc, less where it is hidden under water";
     /// The same where the upper plate is itself sea floor: strings of islands.
     ISLES_GROW = 0.17, "km of crust a km of floor", Chosen, "an arc comes out of the sea in one to two ages, as the Marianas and Japan did";
     /// How much thicker two lands grow where they push into each other.
@@ -25,6 +30,8 @@ base::givens! { pub(crate) GIVENS:
     /// How far a load bends the crust beside it, and how deep for each kilometre of closing.
     BEND_WIDE = 22.0, "km", Chosen, "the Ganges plain is 300 across";
     BEND_DEEP = 14.0, "m a km of closing", Chosen, "basins before ranges hold two to six kilometres of rock; half of it is the rock's own weight";
+    /// How far in from a tearing rim the land is stretched.
+    RIM_WIDE = 10.0, "km", Chosen, "with the torn ground before it a quarter of the Atlantic's margins, which are 50 to 150 wide; drawn in like the arcs";
     /// Kilometres of pulling that thin the crust by the better part of a half.
     STRETCH = 25.0, "km", Chosen, "the margins of the Atlantic are 50 to 150 wide";
 }
@@ -41,42 +48,45 @@ pub(super) struct Edge {
     /// Straight out of the plate.
     pub out: Arrow,
     pub my_land: bool,
-    pub their_land: bool,
+    /// Is there whole land on both sides, too light to go down?
+    pub meet: bool,
     /// Does my side go under?
     pub sinks: bool,
 }
 
 /// Every place whose neighbour belongs to another plate.
-pub(super) fn edges(net: &Net, plates: &[Plate], claims: &[Claim], owner: &[u8], land: &[bool], rank: &[[f64; 2]], radius_km: f64) -> Vec<Edge> {
-    let is_land = |x: usize| claims[x].top != NOBODY && land[claims[x].from as usize];
+pub(super) fn edges(net: &Net, plates: &[Plate], claims: &[Claim], owner: &[u8], floats: &[Floats], rank: &[[f64; 2]], radius_km: f64) -> Vec<Edge> {
+    let lies = |x: usize| if claims[x].top == NOBODY { Floats::Floor } else { floats[claims[x].from as usize] };
     (0..net.len())
         .into_par_iter()
         .with_min_len(LOT)
         .filter_map(|x| {
             let mine = owner[x];
             let at = net.arrow(x);
-            let (mut out, mut theirs, mut lands, mut count) = ([0.0; 3], NOBODY, 0, 0);
+            let (mut out, mut theirs, mut count, mut sorts) = ([0.0; 3], NOBODY, 0, [0; 3]);
             for y in net.around(x) {
                 let b = owner[*y as usize];
                 if b == mine { continue; }
                 if theirs == NOBODY { theirs = b; }
                 if b != theirs { continue; }
                 out = add(out, sub(net.arrow(*y as usize), at));
-                lands += is_land(*y as usize) as u32;
+                sorts[lies(*y as usize) as usize] += 1;
                 count += 1;
             }
             if theirs == NOBODY { return None; }
             let out = unit(along_ground(at, out));
             let v = sub(plates[mine as usize].moves(at, radius_km), plates[theirs as usize].moves(at, radius_km));
             let closing = dot(v, out);
-            let (my_land, their_land) = (is_land(x), lands * 2 > count);
-            let sinks = match (my_land, their_land) {
-                (true, false) => false,
-                (false, true) => true,
-                (true, true) => rank[mine as usize][1] < rank[theirs as usize][1],
-                (false, false) => rank[mine as usize][0] < rank[theirs as usize][0],
+            let here = lies(x);
+            let there = if sorts[2] * 2 > count { Floats::Land } else if sorts[0] * 2 < count { Floats::ThinLand } else { Floats::Floor };
+            let my_land = here != Floats::Floor;
+            let sinks = match here.cmp(&there) {
+                Ordering::Greater => false,
+                Ordering::Less => true,
+                Ordering::Equal => rank[mine as usize][my_land as usize] < rank[theirs as usize][my_land as usize],
             };
-            Some(Edge { at: x as u32, mine, theirs, closing, sliding: long(sub(v, times(out, closing))), out, my_land, their_land, sinks })
+            let meet = here == Floats::Land && there == Floats::Land;
+            Some(Edge { at: x as u32, mine, theirs, closing, sliding: long(sub(v, times(out, closing))), out, my_land, meet, sinks })
         })
         .collect()
 }
@@ -161,7 +171,7 @@ fn touch(s: &Step, e: &Edge, near: Near, home: Arrow, land: bool, wide: f64, dee
     };
     if e.closing > 0.0 {
         let c = e.closing * s.years;
-        if land && e.their_land {
+        if land && e.meet {
             let half = BELT.value * wide * s.stiff.sqrt();
             let b = hill(d / half);
             give(MEETING_GROWS.value * c * b * vary, 0.0, c * b / 45.0, c * b / 45.0, 0.0);
@@ -174,11 +184,11 @@ fn touch(s: &Step, e: &Edge, near: Near, home: Arrow, land: bool, wide: f64, dee
             if s.last { give(0.0, 0.0, 0.0, 0.0, -1800.0 * (1.0 - d / 13.0).max(0.0)); }
         } else if land {
             let b = hill((d - ARC_BEHIND.value * wide) / (15.0 * wide));
-            give(ARC_GROWS.value * c * b * vary, c * b / 100.0, c * b / 320.0, 0.0, 0.0);
-            give(0.022 * c * hill(d / (90.0 * wide)), 0.0, 0.0, 0.0, -5.0 * c * hill((d - 72.0 * wide) / (BEND_WIDE.value * wide)));
-            // What is scraped off the sinking floor gathers at the rim.
-            if d < 11.0 {
-                give(0.035 * c, 0.0, c / 400.0, 0.0, 0.0);
+            give(ARC_GROWS.value * c * b * vary, c * b / 100.0, c * b / 320.0, 0.0, -5.0 * c * hill((d - 72.0 * wide) / (BEND_WIDE.value * wide)));
+            // Slivers of the sinking floor are scraped off at the rim, and the rim itself is
+            // gnawed: some of it is dragged down, some is pushed together into the range.
+            if d < GNAWED_WIDE.value {
+                give(-c * (1.0 / GNAWED_WIDE.value) * RIM_GNAWED.value, 0.0, c / 400.0, 0.0, 0.0);
                 deed.scraped += (c / 100.0) as f32;
             }
         } else if !e.my_land {
@@ -189,7 +199,7 @@ fn touch(s: &Step, e: &Edge, near: Near, home: Arrow, land: bool, wide: f64, dee
         }
     } else if land {
         let o = -e.closing * s.years;
-        deed.rift += (o * hill(d / 24.0)) as f32;
+        deed.rift += (o * hill(d / RIM_WIDE.value)) as f32;
         if s.last { give(0.0, 0.0, 0.0, 0.0, 380.0 * hill((d - 15.0) / 9.0) * vary); }
     }
     if land && e.sliding > e.closing.abs() {
@@ -207,10 +217,10 @@ pub(super) fn push_and_pull(plates: &mut [Plate], edges: &[Edge], net: &Net, spa
     let mut touch: BTreeMap<(u8, u8), f64> = BTreeMap::new();
     for e in edges {
         if e.closing <= 0.0 { continue; }
-        if e.my_land && e.their_land {
+        if e.meet {
             // Each pair is seen from both sides; half to each.
             *touch.entry((e.mine.min(e.theirs), e.mine.max(e.theirs))).or_default() += spacing_km / 2.0;
-        } else if e.sinks && !e.my_land {
+        } else if e.sinks {
             let p = &mut pull[e.mine as usize];
             p.0 = add(p.0, cross(net.arrow(e.at as usize), e.out));
             p.1 += 1.0;
