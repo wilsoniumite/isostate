@@ -245,6 +245,10 @@ pub struct LiveTowns {
     pub urban: Vec<f32>,
     /// The year's mean wage.
     pub wage: Vec<f32>,
+    /// The year's real income (`State::y_ratio`): what a worker's household has to spend a head
+    /// after house rent, over the cost of a bare living at the town's prices. What
+    /// `people::migration` weighs until `CityParams::from`.
+    pub living: Vec<f32>,
     /// Knowledge of each tech, 0 to 255, `[town * NT + tech]`.
     pub know: Vec<u8>,
 }
@@ -590,6 +594,7 @@ pub fn live_year(cursor: &mut LiveCursor, st: &State, C: &Content, P: &Params, e
         pop: st.pop.iter().map(|&p| p as f32).collect(),
         urban: (0..T).map(|t| if st.town_active[t] { st.urban_pop[t] as f32 } else { 0.0 }).collect(),
         wage: st.wbar.iter().map(|&w| w as f32).collect(),
+        living: st.y_ratio.iter().map(|&y| y as f32).collect(),
         know: (0..T * NT).map(|k| record::know_byte(st.know.data[k])).collect(),
     };
 

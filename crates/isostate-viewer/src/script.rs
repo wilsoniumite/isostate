@@ -143,7 +143,7 @@
 //!                     reach, price, made, wages, growth, residents, deposits,
 //!                     traffic, workers, market, methods, density, made_km2,
 //!                     made_head, trade, works, routes, migration, owners, cost,
-//!                     gap, makers, costs, good, or plain (and pill, the
+//!                     gap, income, makers, costs, good, or plain (and pill, the
 //!                     same) for the Plain map button
 //!     base:WORD       the base under the stack's rows: diorama, faded or paper
 //!     pin             pin the trail's place on the graph over the timeline
@@ -404,6 +404,9 @@ struct Tally {
     last_season: i32,
     /// start the clock again once a card that stopped it has gone
     resume: bool,
+    /// how long the clock stood, by the wall's clock, and when the counting began by it
+    stands: crate::clock::Stands,
+    real0: f64,
 }
 
 #[derive(Resource)]
@@ -608,7 +611,7 @@ fn parse(s: &str) -> Result<Vec<Step>, String> {
                 None => return Err(format!("{part}: bare takes on (the island alone, nothing of the interface drawn) or off")),
             },
             "chip" if arg.eq_ignore_ascii_case("pill") || crate::overlay::is_word(arg) && !arg.contains(':') && !arg.contains('+') => Step::Chip(arg.to_ascii_lowercase()),
-            "chip" => return Err(format!("{part}: the chips are rent, areas, reach, price, made, wages, growth, residents, deposits, traffic, workers, market, methods, density, made_km2, made_head, trade, works, routes, migration, owners, cost, gap, plain and pill")),
+            "chip" => return Err(format!("{part}: the chips are rent, areas, reach, price, made, wages, growth, residents, deposits, traffic, workers, market, methods, density, made_km2, made_head, trade, works, routes, migration, owners, cost, gap, income, plain and pill")),
             "search" if arg.eq_ignore_ascii_case("enter") => Step::Search(None),
             "search" => Step::Search(Some(arg.to_string())),
             "base" => Step::Base(match arg {
@@ -1327,10 +1330,20 @@ fn sample(world: &mut World, t: &mut Tally) {
             );
         }
     }
+    if t.frames > 0 && filled != t.last_filled {
+        if let Some(live) = world.get_resource::<Live>() {
+            println!("script:   a year came: its months took, in seconds, December's with the year's end: {}", live.work.said());
+        }
+    }
     (t.last_filled, t.last_built, t.last_months, t.last_season) = (filled, built, months, season_step);
     t.frames += 1;
     let step = stepping(world);
+    let real = world.resource::<Time<Real>>().elapsed_secs_f64();
+    if t.frames == 1 {
+        t.real0 = real;
+    }
     if world.resource::<Timeline>().playing {
+        t.stands.feed(real, now_t);
         t.playing += 1;
         t.stepping += step as u32;
         t.waited += (step && t.frames > 1 && now_t == t.last_t) as u32;
@@ -1386,6 +1399,15 @@ fn print_tally(world: &World, t: &Tally, secs: f32) {
         t.season_jump,
         t.dates.len(),
         t.dates.iter().take(14).cloned().collect::<Vec<_>>().join(", ") + if t.dates.len() > 14 { ", \u{2026}" } else { "" }
+    );
+    // the clock's stands: the most real time over a tenth of a month (`clock::Stands`)
+    let (real, went) = (world.resource::<Time<Real>>().elapsed_secs_f64() - t.real0, world.resource::<Timeline>().t - t.t0);
+    let y0 = world.resource::<Data>().r.y0;
+    println!(
+        "script:   the clock went {went:.2} years in {real:.1} s of real time; its longest stand was {:.2} s, in {}; by year: {}",
+        t.stands.longest.0,
+        crate::clock::month_year(crate::clock::date(y0, t.stands.longest.1)),
+        t.stands.by_year.iter().map(|(k, s)| format!("{} {s:.2}", y0 + *k as i32 + 1)).collect::<Vec<_>>().join(", ")
     );
     print_work(t);
 }
@@ -1593,7 +1615,7 @@ fn owners(world: &World) -> String {
             ("header", size(&|| Box::new(r.header.clone()))),
             ("layers", size(&|| Box::new((r.use_.clone(), r.inten.clone(), r.trans.clone(), r.catch.clone(), r.rent.clone(), r.dist.clone(), r.mix_a.clone(), r.mix_b.clone(), r.mix_s.clone())))),
             ("towns' ground", size(&|| Box::new((r.built.clone(), r.res.clone(), r.works.clone())))),
-            ("towns", size(&|| Box::new((r.town_active.clone(), r.town_pop.clone(), r.town_urban.clone(), r.town_wage.clone())))),
+            ("towns", size(&|| Box::new((r.town_active.clone(), r.town_pop.clone(), r.town_urban.clone(), r.town_wage.clone(), r.town_living.clone())))),
             ("works", size(&|| Box::new((r.firm_first.clone(), r.firm_len.clone(), r.firm_off.clone(), r.firm_k.clone(), r.workings.clone())))),
             ("series", size(&|| Box::new((r.series.clone(), r.series_names.clone())))),
             ("land", size(&|| Box::new((r.elev.clone(), r.terrain.clone(), r.river.clone(), r.down.clone())))),
@@ -2629,8 +2651,8 @@ mod tests {
         assert_eq!(parse("key:Shift+Nope").err().unwrap(), "key:Shift+Nope: no key called Nope");
         assert_eq!(parse("key:Ctrl+Z;key:ctrl+shift+z;key:Home;key:Delete").unwrap(), [Step::Ctrl(KeyCode::KeyZ, false), Step::Ctrl(KeyCode::KeyZ, true), Step::Key(KeyCode::Home, false), Step::Key(KeyCode::Delete, false)]);
         assert_eq!(parse("wait:long").err().unwrap(), "wait:long: the seconds must be a number");
-        assert_eq!(parse("chip:rents").err().unwrap(), "chip:rents: the chips are rent, areas, reach, price, made, wages, growth, residents, deposits, traffic, workers, market, methods, density, made_km2, made_head, trade, works, routes, migration, owners, cost, gap, plain and pill");
-        assert_eq!(parse("chip:price:coal").err().unwrap(), "chip:price:coal: the chips are rent, areas, reach, price, made, wages, growth, residents, deposits, traffic, workers, market, methods, density, made_km2, made_head, trade, works, routes, migration, owners, cost, gap, plain and pill");
+        assert_eq!(parse("chip:rents").err().unwrap(), "chip:rents: the chips are rent, areas, reach, price, made, wages, growth, residents, deposits, traffic, workers, market, methods, density, made_km2, made_head, trade, works, routes, migration, owners, cost, gap, income, plain and pill");
+        assert_eq!(parse("chip:price:coal").err().unwrap(), "chip:price:coal: the chips are rent, areas, reach, price, made, wages, growth, residents, deposits, traffic, workers, market, methods, density, made_km2, made_head, trade, works, routes, migration, owners, cost, gap, income, plain and pill");
         assert_eq!(parse("range:ever").err().unwrap(), "range:ever: range:year, range:30 or range:all");
         assert_eq!(parse("scale:even;scale:ratio").unwrap(), [Step::Scale(true), Step::Scale(false)]);
         assert_eq!(parse("scale:log").err().unwrap(), "scale:log: scale:even or scale:ratio");

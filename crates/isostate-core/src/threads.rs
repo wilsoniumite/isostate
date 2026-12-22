@@ -15,6 +15,12 @@
 //! year's own thread, or `ISOSTATE_THREADS` of them where that is set (1 works
 //! every search on one thread, one after another).
 //!
+//! They stand where the year's own thread stands: at the normal priority in a
+//! program with no window (the command's histories, the tests, the gate),
+//! and a step below it once a thread of the program has been put behind a
+//! window's frame (`behind`), as the game's window puts the year's
+//! (tests/behind.rs holds both).
+//!
 //! A test plays a history on a pool of the size it asks for (`with`), or with
 //! the roads' courses sought one after another as they were before the
 //! threads (`in_turn`), and holds that every year comes out the same to the
@@ -23,6 +29,7 @@
 //! `courses::find`).
 
 use std::cell::Cell;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Mutex, OnceLock};
 
 /// How a test asked this thread's searches to be worked out (`with`, `in_turn`).
@@ -43,15 +50,62 @@ pub fn pool() -> &'static rayon::ThreadPool {
         return a.pool;
     }
     static POOL: OnceLock<rayon::ThreadPool> = OnceLock::new();
-    POOL.get_or_init(|| {
-        let machine = std::thread::available_parallelism().map_or(4, |n| n.get());
+    let pool = POOL.get_or_init(|| {
+        let machine = processors();
         let n = std::env::var("ISOSTATE_THREADS").ok().and_then(|v| v.trim().parse::<usize>().ok()).filter(|&n| n > 0).unwrap_or(machine.saturating_sub(1).max(1));
         made(n)
-    })
+    });
+    // the pool follows the year's own thread behind the window's, once (`behind`)
+    if WINDOW.load(Ordering::Relaxed) && !POOL_BEHIND.swap(true, Ordering::Relaxed) {
+        pool.broadcast(|_| step_back());
+    }
+    pool
 }
 
+/// Whether a thread of this program has been put behind a window's frame
+/// (`behind`): the core's threads then stand behind it too.
+static WINDOW: AtomicBool = AtomicBool::new(false);
+
+/// Whether the core's own pool, made before any thread was put behind, has
+/// been put behind since (`pool`).
+static POOL_BEHIND: AtomicBool = AtomicBool::new(false);
+
+/// A pool of `n` of the core's threads, standing where the year's own thread
+/// stands: behind the window's where the program has one (`behind`).
 fn made(n: usize) -> rayon::ThreadPool {
-    rayon::ThreadPoolBuilder::new().num_threads(n).thread_name(|i| format!("isostate-core {i}")).start_handler(|_| behind()).build().expect("the core's threads")
+    let stand = |_| {
+        if WINDOW.load(Ordering::Relaxed) {
+            step_back();
+        }
+    };
+    rayon::ThreadPoolBuilder::new().num_threads(n).thread_name(|i| format!("isostate-core {i}")).start_handler(stand).build().expect("the core's threads")
+}
+
+/// The processor threads this program may run on: the machine's, or fewer where the program is
+/// held to some of them (on Windows its affinity, which `start /affinity` and the Task Manager
+/// set, and which the standard library's count leaves out). The pools are sized from it, so a
+/// program held to four processors makes the threads a machine of four would, not a machine of
+/// forty-eight's crowded onto four (docs/DEVLOG.md, 21 December 2026).
+pub fn processors() -> usize {
+    let machine = std::thread::available_parallelism().map_or(4, |n| n.get());
+    #[cfg(windows)]
+    {
+        #[link(name = "kernel32")]
+        unsafe extern "system" {
+            fn GetCurrentProcess() -> *mut std::ffi::c_void;
+            fn GetProcessAffinityMask(process: *mut std::ffi::c_void, mine: *mut usize, system: *mut usize) -> i32;
+        }
+        let (mut mine, mut system) = (0usize, 0usize);
+        // SAFETY: the process's own pseudo-handle, and two words for the call to write
+        let ok = unsafe { GetProcessAffinityMask(GetCurrentProcess(), &mut mine, &mut system) };
+        // (a mask of nought, or a machine of more than one group of processors, where the mask
+        // is of one group only: the machine's count stands)
+        let allowed = mine.count_ones() as usize;
+        if ok != 0 && allowed > 0 && mine != system {
+            return allowed.min(machine);
+        }
+    }
+    machine
 }
 
 /// Put the thread this is called on behind the window's: a step below the
@@ -63,6 +117,17 @@ fn made(n: usize) -> rayon::ThreadPool {
 /// priority on all but two of the machine's threads (its `scenery_ahead`). On a machine with threads to spare it changes
 /// nothing: a thread that is ready runs at once at any priority. Nor does it
 /// change the game: only when a thread runs, never what it works out.
+///
+/// The core's threads follow: from the first thread put behind here, the
+/// pool stands behind too (`pool`, `made`). In a program with no window
+/// nothing calls this, and the pool stays at the normal priority beside the
+/// year's own thread, which waits for it. Until 21 December 2026 the pool
+/// stood behind in every program, and on a machine whose processors were all
+/// asked for, a history played with no window waited on threads that every
+/// other program's work came before: planet 7's year 1951 took 13.5 s of
+/// processor and 169 s by the clock, against 13.7 s by the clock with every
+/// thread at the normal priority (43 of 48 processors busy; docs/DEVLOG.md,
+/// 21 December 2026).
 ///
 /// The year's own thread and the core's threads were the window's equals
 /// until 21 December 2026, and the year of 1750, whose road courses are sought
@@ -77,6 +142,12 @@ pub fn behind() {
     if std::env::var("ISOSTATE_BEHIND").is_ok_and(|v| v == "off") {
         return;
     }
+    WINDOW.store(true, Ordering::Relaxed);
+    step_back();
+}
+
+/// The thread this is called on, a step below the normal priority (`behind`).
+fn step_back() {
     #[cfg(windows)]
     {
         // kernel32's own: THREAD_PRIORITY_BELOW_NORMAL is -1

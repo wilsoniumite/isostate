@@ -158,6 +158,7 @@ fn cut_years(r: &mut Replay, kept: usize) {
         r.town_pop[kept * nt..].fill(0.0);
         r.town_urban[kept * nt..].fill(0.0);
         r.town_wage[kept * nt..].fill(0.0);
+        r.town_living[kept * nt..].fill(0.0);
     }
     // what the ground holds and each town made
     let h = &mut r.holds;
@@ -284,6 +285,9 @@ pub(crate) fn taken_back(
     // and where the pits were placed: a working opened after the year gone back to may open again
     // with the same name on another history (`scatter::pits`)
     slots.pits.forget();
+    // and the towns' layout, for the camera's builds (a new one, not this one emptied: a build of
+    // the run that is gone may still be at work, and keeps its layout in this one)
+    slots.layout = Default::default();
     if unis == 0 {
         slots.forget(to.firms);
     } else if slots.firm_pos.len() >= unis_from + unis {
@@ -385,7 +389,7 @@ pub(crate) fn differ(a: &Replay, b: &Replay) -> Vec<&'static str> {
     macro_rules! same_bits {
         ($($f:ident),*) => { $( if bits(&a.$f) != bits(&b.$f) { out.push(stringify!($f)); } )* };
     }
-    same_bits!(town_pop, town_urban, town_wage, firm_k, series, rent_scale);
+    same_bits!(town_pop, town_urban, town_wage, town_living, firm_k, series, rent_scale);
     macro_rules! same_print {
         ($($f:ident),*) => { $( if print_sum(&a.$f) != print_sum(&b.$f) { out.push(stringify!($f)); } )* };
     }

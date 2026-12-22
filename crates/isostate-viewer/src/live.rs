@@ -320,6 +320,8 @@ pub struct Live {
     /// its December, in seconds
     pub month_took: Option<f32>,
     pub turn_took: Option<f32>,
+    /// how long each month of the last year took, by which the clock is paced (`YearWork::pace`)
+    pub work: crate::clock::YearWork,
     /// what waits for the year's end
     pub standing: Standing,
     /// the thread has stopped and that has been reported
@@ -441,6 +443,24 @@ impl Live {
         self.asked >= 12
     }
 
+    /// Seconds gone on the month, or the year's end, being worked out.
+    fn spent(&self) -> f32 {
+        // the work in hand began when it was asked for, or when the month before it was done
+        let began = self.turn_began.or_else(|| self.sent.front().map(|&t0| self.came.map_or(t0, |c| c.max(t0))));
+        began.map_or(0.0, |b| b.elapsed().as_secs_f32())
+    }
+
+    /// How fast the clock goes at the speed `asked` where it stands at `t`, the newest year's end
+    /// being `latest` (an index): `YearWork::pace`.
+    pub fn pace(&self, asked: f32, t: f32, latest: usize) -> f32 {
+        self.work.pace(asked, t - latest as f32, self.months, self.spent())
+    }
+
+    /// Where the clock stands `dt` seconds after it stood at `t`: `YearWork::roll`.
+    pub fn roll(&self, asked: f32, t: f32, latest: usize, dt: f32) -> f32 {
+        latest as f32 + self.work.roll(asked, t - latest as f32, dt, self.months, self.spent())
+    }
+
     /// Ask for the next month, if the year has one left to ask for.
     pub fn step(&mut self) {
         if self.asked < 12 {
@@ -458,7 +478,9 @@ impl Live {
         self.months = (self.months + 1).min(12);
         if self.months < 12 {
             if let Some(b) = began {
-                self.month_took = Some((now - b).as_secs_f32());
+                let took = (now - b).as_secs_f32();
+                self.month_took = Some(took);
+                self.work.timed(self.months - 1, took);
             }
         } else {
             self.turn_began = began;
@@ -470,7 +492,9 @@ impl Live {
     pub fn year_came(&mut self) {
         let now = std::time::Instant::now();
         if let Some(b) = self.turn_began.take() {
-            self.turn_took = Some((now - b).as_secs_f32());
+            let took = (now - b).as_secs_f32();
+            self.turn_took = Some(took);
+            self.work.timed(11, took);
         }
         self.came = Some(now);
         (self.asked, self.months) = (0, 0);
@@ -1293,7 +1317,7 @@ pub fn start(o: &Opening) -> Result<(Replay, Live), String> {
         .spawn(move || {
             // the year stands behind the window's frame (isostate_core::threads::behind)
             isostate_core::threads::behind();
-            let keeper = saver.map(|s| Keeper::new(s, packed, saved, tx_msg.clone(), for_saves, count));
+            let keeper = saver.map(|s| Keeper::new(s, seed, packed, saved, tx_msg.clone(), for_saves, count));
             run_thread(game, cursor, learnt, keeper, begun, rx_cmd, tx_msg, &stop, every)
         })
         .map_err(|e| format!("cannot start the simulation thread: {e}"))?;
@@ -1311,6 +1335,7 @@ pub fn start(o: &Opening) -> Result<(Replay, Live), String> {
         turn_began: None,
         month_took: None,
         turn_took: None,
+        work: Default::default(),
         standing: stands,
         gone: std::sync::atomic::AtomicBool::new(false),
         resumed,
@@ -1452,12 +1477,12 @@ struct Keeper {
 impl Keeper {
     /// `saved`: whether the game's place could be written at all, so a failure
     /// is told once and not every year. `picture`: the last picture taken of
-    /// the window, which goes in each save.
-    fn new(mut saver: Saver, mut packed: iso::state_file::Packed, mut saved: bool, tell: mpsc::Sender<Msg>, picture: Picture, tally: std::sync::Arc<Tally>) -> Keeper {
+    /// the window, which goes in each save. `seed`: the game's planet.
+    fn new(mut saver: Saver, seed: u64, mut packed: iso::state_file::Packed, mut saved: bool, tell: mpsc::Sender<Msg>, picture: Picture, tally: std::sync::Arc<Tally>) -> Keeper {
         let asked: std::sync::Arc<(Mutex<Asked>, std::sync::Condvar)> = Default::default();
         let theirs = asked.clone();
         let count = tally.clone();
-        let folder = saves::folder_of(&saver.path);
+        let folder = saves::folder_of(&saver.path, seed);
         let thread = std::thread::Builder::new()
             .name("isostate-saves".into())
             .spawn(move || {
@@ -1918,6 +1943,7 @@ fn shell(stat: &LiveStatic, content: &iso::content::Content, seed: u64) -> Repla
         town_pop: Vec::new(),
         town_urban: Vec::new(),
         town_wage: Vec::new(),
+        town_living: Vec::new(),
         firm_first: Vec::new(),
         firm_len: Vec::new(),
         firm_off: Vec::new(),
@@ -2285,6 +2311,7 @@ pub fn apply_year(r: &mut Replay, y: &LiveYear) {
         r.town_pop = vec![0.0; ny * nt];
         r.town_urban = vec![0.0; ny * nt];
         r.town_wage = vec![0.0; ny * nt];
+        r.town_living = vec![0.0; ny * nt];
     }
     for t in 0..nt.min(r.n_towns) {
         let i = k * r.n_towns + t;
@@ -2292,6 +2319,7 @@ pub fn apply_year(r: &mut Replay, y: &LiveYear) {
         r.town_pop[i] = y.towns.pop[t];
         r.town_urban[i] = y.towns.urban[t];
         r.town_wage[i] = y.towns.wage[t];
+        r.town_living[i] = y.towns.living[t];
     }
     for t in &y.new_towns {
         debug_assert_eq!(t.id, r.header.towns.len());
