@@ -77,6 +77,24 @@ pub(crate) fn wanted(roots: &[PatchKey], watch: &Watch) -> Vec<PatchKey> {
     out
 }
 
+/// The larger patches that hold those wanted, the smallest of them first. They are made when there
+/// is nothing else to do, and lie ready for an eye that moves faster than the fine ones can be
+/// made: without them the picture would fall back to the coarsest of all.
+pub(crate) fn behind(wanted: &[PatchKey]) -> Vec<PatchKey> {
+    let mut out: Vec<PatchKey> = Vec::new();
+    let mut last: Vec<PatchKey> = wanted.to_vec();
+    while !last.is_empty() {
+        let mut up: Vec<PatchKey> = last.iter().filter(|k| k.size < LARGEST).map(|k| key(k.x.div_euclid(2), k.y.div_euclid(2), k.size + 1)).collect();
+        up.sort_unstable();
+        up.dedup();
+        out.extend(up.iter().filter(|k| !wanted.contains(k)));
+        last = up;
+    }
+    out.sort_by_key(|k| (k.size, *k));
+    out.dedup();
+    out
+}
+
 /// What is shown: the patches wanted, and where one is not ready the larger one that holds it
 /// or the smaller ones it holds. One that is out of view and not ready holds up nothing.
 pub(crate) fn shown(roots: &[PatchKey], watch: &Watch, ready: &dyn Fn(PatchKey) -> bool) -> Vec<PatchKey> {
