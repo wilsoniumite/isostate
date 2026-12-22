@@ -274,7 +274,7 @@ pub fn road_bridge(solid: &mut MeshBuf, b: &RoadBridge, ground: &dyn Fn(f32, f32
 /// A footbridge's planks: how wide they lie, and how thick; how high its middle stands over the
 /// water, and how high its handrails over the planks.
 const FOOT_WIDE: f32 = 0.013;
-const FOOT_THICK: f32 = 0.0016;
+const FOOT_THICK: f32 = 0.0018;
 const FOOT_CLEAR: f32 = 0.013;
 const FOOT_RAIL: f32 = 0.005;
 
@@ -298,6 +298,8 @@ pub fn foot_bridge(solid: &mut MeshBuf, b: &RoadBridge, ground: &dyn Fn(f32, f32
         Vec3::new(p.x, h0 + (h1 - h0) * t + bow * 4.0 * t * (1.0 - t) + up, p.y) + side * out
     };
     let e = 0.5 * FOOT_WIDE;
+    // (no finer than the play level's grain, `scale::faults`)
+    let rail = if b.detail == Detail::Near { 0.0011 } else { 0.0013 };
     let n = if b.detail == Detail::Far { 2 } else { 6 };
     for i in 0..n {
         let (t0, t1) = (i as f32 / n as f32, (i + 1) as f32 / n as f32);
@@ -306,9 +308,9 @@ pub fn foot_bridge(solid: &mut MeshBuf, b: &RoadBridge, ground: &dyn Fn(f32, f32
         solid.quad(at(t1, -e, -FOOT_THICK), at(t0, -e, -FOOT_THICK), at(t0, -e, 0.0), at(t1, -e, 0.0), shade(wood, 0.8));
         if b.detail != Detail::Far {
             for s in [e, -e] {
-                solid.beam(at(t0, s, FOOT_RAIL), at(t1, s, FOOT_RAIL), 0.0011, shade(wood, 0.9));
+                solid.beam(at(t0, s, FOOT_RAIL), at(t1, s, FOOT_RAIL), rail, shade(wood, 0.9));
                 if i > 0 {
-                    solid.beam(at(t0, s, -FOOT_THICK), at(t0, s, FOOT_RAIL), 0.0011, shade(wood, 0.8));
+                    solid.beam(at(t0, s, -FOOT_THICK), at(t0, s, FOOT_RAIL), rail, shade(wood, 0.8));
                 }
             }
         }
