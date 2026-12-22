@@ -420,18 +420,27 @@ impl Cutting<'_, '_> {
         let level = self.flat.lean(knots.map(|k| self.scope.courses.bank(k.at).filter(|b| b.course == nearest.course || b.off < 30.0).map_or(nearest.level, |b| b.level)));
         let water = out.cloth(Cloth::River { reach: course.reach, tract: self.tract });
         let rim = (1.2 + course.half * 0.12).min(9.0);
+        let rim_cloth = Cloth::Plain(if course.half > 14.0 { GroundInk::Beach } else { GroundInk::Meadow });
         let mut dry = Vec::new();
         for p in pieces {
             let (land, bed) = p.cut(&bank, Side::Shore);
             if let Some(bed) = bed {
-                self.put(&bed, Cloth::Plain(GroundInk::Mud), self.tract, out);
-                // A brook is as pale as its bed, and a river only along its edge.
-                self.put_water(&bed, &level, &|c| -bank.at(c) * 0.12, water, self.tract, out);
+                // The net is not so fine that the bed lies under the water to its very edge, and
+                // the edge is to be the river's own, without teeth: so the bed is let down until
+                // nothing of it looks out.
+                let out_of_it = bed.corners().iter().map(|c| self.up.at(*c) - level.at(*c)).fold(0.0, f64::max);
+                let mud = out.cloth(Cloth::Plain(GroundInk::Mud));
+                flat(Sheet::Ground, &bed, &self.up.plus(-out_of_it - 0.2), &|p| self.looks_at(p), mud, &|_| [0; 2], self.tract, out);
+                // A brook is as pale as its bed, and a river only along its edge; and where it runs
+                // into the sea its water becomes the sea's.
+                let mouth = course.into.and(course.line.last()).map(|m| self.scope.local(*m));
+                let own = |c: [f64; 2]| mouth.map_or(1.0, |m| ((maths::hypot(c[0] - m[0], c[1] - m[1]) - course.half) / (course.half * 5.0).max(60.0)).clamp(0.0, 1.0));
+                self.put_water(&bed, &level, &|c| -bank.at(c) * 0.12 * own(c), water, self.tract, out);
             }
             let Some(land) = land else { continue };
             // A strip of bare gravel or lush grass at the water's edge.
             let (land, strip) = land.cut(&bank.plus(-rim), Side::Zone);
-            if let Some(s) = strip { self.put(&s, Cloth::Plain(if course.half > 14.0 { GroundInk::Beach } else { GroundInk::Meadow }), self.tract, out); }
+            if let Some(s) = strip { self.put(&s, rim_cloth, self.tract, out); }
             dry.extend(land);
         }
         dry

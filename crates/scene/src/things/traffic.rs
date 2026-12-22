@@ -182,7 +182,8 @@ fn send(b: &mut Bench, here: &Here, id: LinkId, course: &Course, kind: &WayKind,
             if !b.mine(course.at(from).0) { continue; }
             let forth = s.a_day[1] <= 0.0 || own.why("more go one way").happens(s.a_day[0] / (s.a_day[0] + s.a_day[1]));
             let off = lane(course, kind, half, tracks, one_track, true, s.what);
-            let line = path(b, course, from, from + reach, off);
+            let Some((from, to)) = without_ferries(course, from, from + reach) else { continue };
+            let line = path(b, course, from, to, off);
             let pieces = pieces(b, here, s, if forth { 0 } else { 1 }, own);
             b.movers.push(Mover { pieces, line, metres_a_second: s.pace as f32, begins: own.why("where it is").unit() as f32, back: true, of: Thing::Link(id) });
         }
@@ -207,15 +208,34 @@ fn send(b: &mut Bench, here: &Here, id: LinkId, course: &Course, kind: &WayKind,
             // Stretches are counted in the direction in which they are driven.
             let (from, to) = if forth { (long * p as f64, long * (p + 1) as f64) } else { (long * (p + 1) as f64, long * p as f64) };
             if !b.mine(course.at(from).0) { continue; }
-            let line = path(b, course, from, to, off);
+            // At a ferry they turn round: the boat goes to and fro by itself.
+            let Some((a, z)) = without_ferries(course, from, to) else { continue };
+            let turns = (a, z) != (from, to);
+            let line = path(b, course, a, z, off);
             for i in 0..on_each {
                 // The same one on every stretch, so that nobody is another when the next begins.
                 let own = luck(key, "one of a stream").nth((way * 1000 + i) as i64);
                 let pieces = pieces(b, here, s, way, own);
-                b.movers.push(Mover { pieces, line: line.clone(), metres_a_second: s.pace as f32, begins: ((i as f64 + phase) / on_each as f64).fract() as f32, back: false, of: Thing::Link(id) });
+                b.movers.push(Mover { pieces, line: line.clone(), metres_a_second: s.pace as f32, begins: ((i as f64 + phase) / on_each as f64).fract() as f32, back: turns, of: Thing::Link(id) });
             }
         }
     }
+}
+
+/// The longest part of a stretch on which nobody has to be carried over water, in the direction
+/// in which it was asked for. None if hardly any is left.
+fn without_ferries(course: &Course, from: f64, to: f64) -> Option<(f64, f64)> {
+    let (lo, hi) = (from.min(to), from.max(to));
+    let mut wet: Vec<(f64, f64)> = course.spans.iter().filter(|s| s.what == ::ways::PieceWhat::Ferry && s.to > lo && s.from < hi).map(|s| (s.from, s.to)).collect();
+    if wet.is_empty() { return Some((from, to)); }
+    wet.sort_by(|a, b| a.0.total_cmp(&b.0));
+    let mut best = (lo, lo);
+    let mut dry = lo;
+    for (a, b) in wet.into_iter().chain([(hi, hi)]) {
+        if a - dry > best.1 - best.0 { best = (dry, a); }
+        dry = dry.max(b);
+    }
+    (best.1 - best.0 > 25.0).then(|| if from <= to { best } else { (best.1, best.0) })
 }
 
 /// Metres to the left of the middle of the way, going forth. One drives on the left.

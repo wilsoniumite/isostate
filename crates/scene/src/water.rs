@@ -32,7 +32,7 @@ pub(crate) struct Course {
     pub level: Vec<f64>,
     deep: f64,
     /// The level of the lake or sea it runs into.
-    into: Option<f64>,
+    pub into: Option<f64>,
 }
 
 /// What a spot is to the nearest river.

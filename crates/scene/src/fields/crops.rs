@@ -72,7 +72,10 @@ pub(crate) fn plough(sight: &Sight, tract: TractId, place: f64, when: When) -> F
     let mut upto = 0.0;
     let crop = crops.iter().find(|c| { upto += c.1 / there; on < upto }).map(|c| c.0);
     let Some(id) = crop else {
-        // It rests this year: ploughed in early summer to kill the weeds, else grazed.
+        // It rests this year: ploughed in early summer to kill the weeds, else grazed. That is
+        // done to one field for every two that are sown. What nobody means to sow at all has
+        // grass on it before long.
+        if on > upto + upto * 0.5 { return Field { ink: GroundInk::Meadow, crop: None, reaped: None }; }
         let ink = if (4.5..9.5).contains(&month) { GroundInk::Ploughed } else { GroundInk::Stubble };
         return Field { ink, crop: None, reaped: None };
     };
