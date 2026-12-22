@@ -13,6 +13,7 @@
 //! keeps a new school act from emptying the brickyards in one spring.
 
 use crate::{
+    State,
     chores::{self, Reach},
     given::*,
     hall::{Hall, Place, Wish, Wished},
@@ -23,6 +24,7 @@ use crate::{
 use base::*;
 use board::{Call, Look, Plan, ProjectWhat, Tray};
 use land::{GroundAct, Plot, PlotWant, SiteUse};
+use serde::{Deserialize, Serialize};
 
 /// Pounds a year that a bill of public money comes to: waiting, and paying it back.
 pub(crate) fn by_the_year(look: &Look, bill: f64) -> f64 {
@@ -154,13 +156,46 @@ pub(crate) fn start(hall: &mut Hall, look: &Look, tray: &mut Tray, force: &InFor
     hall.wish = None;
 }
 
+/// Plots for a public building, looked for close to the middle first and further out only where
+/// nothing is found: everybody walks there, some of them every week, so it stands among the
+/// houses and not on whatever ground a quarter of an hour away is the most level. None of them
+/// lies across a street.
+fn plots_near(look: &Look, at: Spot, want: &PlotWant, chance: Chance) -> Vec<Plot> {
+    const RINGS: [f64; 4] = [0.12, 0.25, 0.5, 1.0];
+    for share in RINGS {
+        let near = PlotWant { within_m: want.within_m * share, ..want.clone() };
+        let found: Vec<Plot> = look.land.plots(at, &near, look.facts, chance).into_iter().filter(|p| !lies_across_a_street(look, &p.edge) && !lies_over_a_river(look, at, p.gate)).collect();
+        if !found.is_empty() { return found; }
+    }
+    Vec::new()
+}
+
+/// Would one have to cross a river to get there? There may be no bridge.
+fn lies_over_a_river(look: &Look, from: Spot, to: Spot) -> bool {
+    /// One can step or wade over anything less.
+    const WADED_M: f32 = 4.0;
+    let way = base::geo::Bounds::of(&[from, to]);
+    look.land.reaches.iter().filter(|(_, r)| r.wide_m > WADED_M && r.line.bounds().meets(&way)).any(|(_, r)| r.line.0.windows(2).any(|w| base::geo::cross(from, to, w[0], w[1])))
+}
+
+fn lies_across_a_street(look: &Look, edge: &Ring) -> bool {
+    /// Half a street from wall to wall, and a step.
+    const HALF_M: f64 = 7.0;
+    let corners = &edge.0;
+    let near = |s: Spot| edge.holds(s) || (0..corners.len()).any(|i| Line(vec![corners[i], corners[(i + 1) % corners.len()]]).nearest(s).is_some_and(|n| n.2 < HALF_M));
+    look.land.streets_in(&edge.bounds().grown(HALF_M), look.day).into_iter().any(|s| {
+        let line = &look.land.streets[s].line;
+        let steps = (line.length_m() / 4.0).ceil().max(1.0) as usize;
+        (0..=steps).filter_map(|k| line.at(line.length_m() * k as f64 / steps as f64)).any(|(s, _)| near(s))
+    })
+}
+
 /// The cheapest ground near the middle of the town, with what it costs to have and level.
 fn ground_for(hall: &Hall, look: &Look, town: TownId, build: BuildId, size: f64, force: &InForce) -> Option<(Plot, f64)> {
     let b = &look.facts.builds[build];
     let want = plot_want(b, size, look.given(&LOOKS_WITHIN), hall.who);
     let middle = look.board.towns.get(town)?.middle;
-    look.land
-        .plots(middle, &want, look.facts, look.luck(hall.key, "a place for a public building"))
+    plots_near(look, middle, &want, look.luck(hall.key, "a place for a public building"))
         .into_iter()
         .filter_map(|p| {
             let ground = cost::ground(look, town, &p.work).coin + cost::clearing_for(look, town, &p.work, hall.who, force.force_sale)?;
@@ -233,37 +268,51 @@ pub(crate) fn built(hall: &mut Hall, look: &Look, what: &ProjectWhat, site: Opti
     }
 }
 
-/// What stood in the old towns before anybody can remember: found ground for, and put there
-/// without a bill.
-pub(crate) fn of_old(hall: &mut Hall, look: &Look, tray: &mut Tray, slips: &mut Slips, at: Spot, keys: &[&str], people: f64, students: f64) {
-    for key in keys {
-        let Some(n) = Service::find(key) else { continue };
+/// What stood in an old town before anybody can remember: whose it is, the middle of the town,
+/// which services, and for how many people and students.
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub(crate) struct OfOld { whose: Party, at: Spot, keys: Vec<String>, people: f64, students: f64 }
+
+impl OfOld {
+    pub fn new(whose: Party, at: Spot, keys: &[&str], people: f64, students: f64) -> OfOld {
+        OfOld { whose, at, keys: keys.iter().map(|k| k.to_string()).collect(), people, students }
+    }
+}
+
+/// Finds ground for the houses of old and puts them there without a bill. One stands when the
+/// ground is had, and where there is none it never stood.
+pub(crate) fn of_old(state: &mut State, look: &Look, tray: &mut Tray, old: &OfOld) {
+    let key = match old.whose {
+        Party::Council(t) => match state.councils.get(t) { Some(c) => c.hall.key, None => return },
+        _ => state.hall.key,
+    };
+    let town = match old.whose { Party::Council(t) => Some(t), _ => state.hall.town };
+    let mut taken: Vec<Ring> = Vec::new();
+    for service in &old.keys {
+        let Some(n) = Service::find(service) else { continue };
         let s = &SERVICES[n];
         let Some(build) = look.facts.build(s.build) else { continue };
         let b = &look.facts.builds[build];
         let rooms = if b.rooms > 0.0 { b.rooms } else { 1.0 };
         let size = match s.size {
-            Size::Heads(each) => look.given(each) * people / 1000.0 / rooms,
-            Size::Students => students / rooms,
+            Size::Heads(each) => look.given(each) * old.people / 1000.0 / rooms,
+            Size::Students => old.students / rooms,
             _ => b.sizes[0],
         };
-        let luck = look.chance.who(hall.key).why("built before the game").who(b.key);
+        let size = size.clamp(b.sizes[0], b.sizes[1]);
+        let luck = look.chance.who(key).why("built before the game").who(b.key);
         // Between the oldest church and yesterday, each somewhen.
         let built = luck.between(1150.0, look.day.year() as f64) as i16;
-        put(hall, look, tray, slips, build, size.clamp(b.sizes[0], b.sizes[1]), at, built);
+        let want = plot_want(b, size, look.given(&LOOKS_WITHIN), old.whose);
+        let mut plots = plots_near(look, old.at, &want, look.luck(key, "ground of old").who(b.key));
+        // Two asked for on one evening do not know of each other.
+        plots.retain(|p| taken.iter().all(|t| !t.bounds().grown(4.0).meets(&p.edge.bounds())));
+        let Some(plot) = plots.into_iter().min_by(|a, b| a.gate.far(old.at).total_cmp(&b.gate.far(old.at)).then(a.gate.cmp(&b.gate))) else { continue };
+        taken.push(plot.edge.clone());
+        let tag = state.slips.write(look.day, Asked::Ground { whose: old.whose, build, size, built });
+        let act = GroundAct::Take { holder: old.whose, what: SiteUse::Public(build), edge: plot.edge, gate: plot.gate, level_m: plot.work.level_m, town };
+        tray.ground(old.whose, tag, act);
     }
-}
-
-/// Stakes out ground for one of the old houses. It stands when the ground is had, and where
-/// there is none it never stood.
-#[allow(clippy::too_many_arguments)]
-fn put(hall: &Hall, look: &Look, tray: &mut Tray, slips: &mut Slips, build: BuildId, size: f64, at: Spot, built: i16) {
-    let b = &look.facts.builds[build];
-    let want = plot_want(b, size, look.given(&LOOKS_WITHIN), hall.who);
-    let Some(plot) = look.land.plots(at, &want, look.facts, look.luck(hall.key, "ground of old").who(b.key)).into_iter().next() else { return };
-    let tag = slips.write(look.day, Asked::Ground { whose: hall.who, build, size, built });
-    let act = GroundAct::Take { holder: hall.who, what: SiteUse::Public(build), edge: plot.edge, gate: plot.gate, level_m: plot.work.level_m, town: hall.town };
-    tray.ground(hall.who, tag, act);
 }
 
 /// What a service is called where it is spoken of.

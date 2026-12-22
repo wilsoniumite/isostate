@@ -10,7 +10,8 @@ struct GroundIn {
     @location(0) at: vec3<f32>,
     @location(1) up: vec4<f32>,
     @location(2) inks: vec4<u32>,     // of the three corners of the triangle, and which this is
-    @location(3) weather: vec4<f32>,  // snow, drought
+    // Snow, drought; of a field which way its rows run and its own shade; of water its depth.
+    @location(3) weather: vec4<f32>,
     @location(4) tract: u32,
     @location(5) slot: u32,
 }
@@ -20,7 +21,7 @@ struct GroundOut {
     @location(0) rel: vec3<f32>,
     @location(1) up: vec3<f32>,
     @location(2) share: vec3<f32>,
-    @location(3) weather: vec2<f32>,
+    @location(3) weather: vec4<f32>,
     @location(4) @interpolate(flat) inks: vec3<u32>,
 }
 
@@ -42,7 +43,7 @@ fn stand(in: GroundIn) -> GroundOut {
     // The land is stretched upward, and what leans leans more.
     out.up = normalize(vec3<f32>(in.up.x, in.up.y / scene.bounce.w, in.up.z) + vec3<f32>(0.0, 1e-5, 0.0));
     out.share = corner_share(in.inks.w);
-    out.weather = in.weather.xy;
+    out.weather = in.weather;
     out.inks = in.inks.xyz;
     return out;
 }
@@ -105,6 +106,10 @@ fn read_spread(map: texture_2d_array<f32>, s: Spread, half: i32) -> vec4<f32> {
     return mix(a, b, s.beyond);
 }
 
+// From one row of a field to the next. As wide as a plough drawn as large as the houses would
+// throw them, and as one can see them from the height at which one looks at a village.
+const ROW_M: f32 = 9.0;
+
 struct Painted { @location(0) colour: vec4<f32> }
 
 @fragment
@@ -136,6 +141,21 @@ fn paint(in: GroundOut) -> Painted {
     if (far_grain > 0.0) {
         let g = (swell(p / 2.0, 512.0) - 0.5) * near_grain * 0.045 + (swell(p / 32.0, 32.0) - 0.5) * far_grain * 0.035;
         col = col * (1.0 + g);
+    }
+    // A field has a shade of its own beside the next, and rows that run its longer way.
+    if (in.weather.w > 0.0) {
+        let own = in.weather.w - 0.5;
+        col = col * vec3<f32>(1.0 + 0.24 * own, 1.0 + 0.07 * own, 1.0 - 0.10 * own);
+        let sown = in.inks.x >= 10u && in.inks.x <= 14u;
+        let plain = 1.0 - smoothstep(1.2, 3.4, dot_m);
+        if (sown && plain > 0.0) {
+            let way = in.weather.z * 3.14159265;
+            // From east round to north, while z runs south. A whole number of rows to the 1024 m
+            // after which `p` begins anew, or they would jump whenever the eye goes so far.
+            let across = dot(p, round(vec2<f32>(sin(way), cos(way)) * 1024.0 / ROW_M)) / 1024.0;
+            let deep = select(0.045, 0.085, in.inks.x == 10u);
+            col = col * (1.0 + sin(across * 6.2831853) * deep * plain);
+        }
     }
     // Rain darkens the ground.
     col = col * (1.0 - 0.18 * scene.air.x);
@@ -212,15 +232,16 @@ fn paint_hollow(in: GroundOut) -> Painted {
 @fragment
 fn paint_water(in: GroundOut) -> Painted {
     let dot_m = max(length(fwidth(in.rel.xz)), 1e-4);
+    let deep = in.weather.z * in.weather.z * 40.0;
+    let falls = fwidth(deep) / dot_m;
     if (behind_cut(in.rel) < 0.0) { discard; }
-    let a = ground_ink(in.inks.x, 0.0).rgb;
-    let b = ground_ink(in.inks.y, 0.0).rgb;
-    let c = ground_ink(in.inks.z, 0.0).rgb;
-    var col = a * in.share.x + b * in.share.y + c * in.share.z;
-    let is_shallow = vec3<f32>(f32(in.inks.x == 32u), f32(in.inks.y == 32u), f32(in.inks.z == 32u));
-    let is_ice = vec3<f32>(f32(in.inks.x == 36u), f32(in.inks.y == 36u), f32(in.inks.z == 36u));
-    let shallow = dot(is_shallow, in.share);
-    let ice = smoothstep(0.45, 0.55, dot(is_ice, in.share));
+    let own = ground_ink(in.inks.x, 0.0).rgb;
+    let pale = palette.ground[32].now.rgb;
+    let ice = f32(in.inks.x == 36u);
+    let runs = in.inks.x == 34u;
+    // A river is seen to the bed only along its edge, the sea and a lake as far as one can wade.
+    var col = mix(pale, own, select(smoothstep(0.8, 15.0, deep), smoothstep(-0.5, 0.7, deep), runs));
+    col = mix(col, own, ice);
     let n = normalize(in.up);
     let p = scene.fine.xy + in.rel.xz;
 
@@ -228,13 +249,13 @@ fn paint_water(in: GroundOut) -> Painted {
     let calm = 1.0 - smoothstep(1.5, 7.0, dot_m);
     if (calm > 0.0) {
         let s = swell((p + scene.wind.zw) / 32.0, 32.0) * 0.55 + swell((p + scene.drift.xy) / 16.0, 64.0) * 0.45;
-        let glint = smoothstep(0.66, 0.70, s) * calm;
-        col = mix(col, vec3<f32>(0.80, 0.90, 0.92), glint * 0.30 * (1.0 - ice));
-        col = col * (1.0 - 0.05 * (1.0 - smoothstep(0.34, 0.40, s)) * calm);
-        // The rim breathes.
-        let breath = 0.04 * sin(scene.skylight.w * 0.6283185 + swell(p / 64.0, 16.0) * 9.0);
-        let foam = smoothstep(0.90, 0.97, shallow + breath) * calm;
-        col = mix(col, vec3<f32>(0.90, 0.93, 0.90), foam * 0.45 * (1.0 - ice));
+        let glint = smoothstep(0.72, 0.75, s) * calm;
+        col = mix(col, vec3<f32>(0.80, 0.90, 0.92), glint * 0.24 * (1.0 - ice));
+        // The rim breathes. It is as many metres wide whether the shore is steep or flat.
+        let breath = sin(scene.skylight.w * 0.6283185 + swell(p / 64.0, 16.0) * 9.0);
+        let off = deep / max(falls, 0.004);
+        let foam = (1.0 - smoothstep(4.0, 6.5, off - breath * 1.5)) * calm * select(1.0, 0.0, runs);
+        col = mix(col, vec3<f32>(0.90, 0.93, 0.90), foam * 0.6 * (1.0 - ice));
     }
     // Seen along the water, it gives back the sky.
     let along = 1.0 - clamp(dot(-normalize(in.rel), n), 0.0, 1.0);

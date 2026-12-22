@@ -25,7 +25,7 @@ impl Fence {
     /// The strip of rough ground at its foot, on each side: its ink, and metres.
     pub fn foot(self) -> Option<(GroundInk, f64)> {
         match self {
-            Fence::Hedge => Some((GroundInk::HedgeFoot, 2.6)),
+            Fence::Hedge => Some((GroundInk::HedgeFoot, 3.2)),
             Fence::Wall => Some((GroundInk::Heath, 1.3)),
             Fence::None | Fence::Rails | Fence::Wire => None,
         }
@@ -47,7 +47,9 @@ impl Fences {
         let mean = t.warmth_c.iter().sum::<f32>() as f64 / 12.0;
         let moist = t.rain_mm.iter().sum::<f32>() as f64 / (mean + 10.0).max(2.0);
         // A hedge takes twenty years to grow, and rails take a wood close by.
-        let old = t.held.iter().filter(|h| matches!(h.what, Use::Plough | Use::Pasture | Use::Meadow)).map(|h| when.day.years_since(h.since)).fold(0.0, f64::max);
+        // What was farmed on the first day had been for generations.
+        let years = |h: &land::Holding| when.day.years_since(h.since) + if h.since <= Day::FIRST { 80.0 } else { 0.0 };
+        let old = t.held.iter().filter(|h| matches!(h.what, Use::Plough | Use::Pasture | Use::Meadow)).map(years).fold(0.0, f64::max);
         let young = 1.0 - maths::ease(15.0, 45.0, old);
         let thin = 1.0 - maths::ease(0.25, 0.6, farmed);
         let rails = (thin.max(young)) * maths::ease(0.02, 0.2, trees as f64);

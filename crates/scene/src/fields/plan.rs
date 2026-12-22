@@ -96,6 +96,9 @@ pub(crate) struct Lot {
     range_m2: f64,
     /// For gardens and yards of a town: 0 in the middle, 1 at the edge.
     pub outer: f64,
+    /// Which way its rows run and its own shade, as the drawing takes them
+    /// ([`crate::GroundMesh::tone`]).
+    pub tone: [u8; 2],
     /// Where it lies to be ploughed, mown and so on; kept while the lots are handed out.
     lies: Lies,
 }
@@ -269,6 +272,16 @@ impl Plan {
             if let Some(m) = market { lies.market_km = at.far(m) / 1000.0; }
             for s in &streets { if let Some((_, _, far)) = s.nearest(at) { lies.street_m = lies.street_m.min(far); } }
             l.lies = lies;
+            // The rows run where `v` stays the same, one way through the whole field.
+            const STEP_M: f64 = 30.0;
+            let v = |dx: f64, dy: f64| {
+                let p = [l.middle[0] + dx, l.middle[1] + dy];
+                land.terrain.height_at(Spot::from_m(p[0], p[1])).map(|h| self.frame.uv(p, h)[1])
+            };
+            if let (Some(w), Some(e), Some(s), Some(n)) = (v(-STEP_M, 0.0), v(STEP_M, 0.0), v(0.0, -STEP_M), v(0.0, STEP_M)) {
+                l.tone[0] = (maths::atan2(w - e, n - s).rem_euclid(maths::PI) / maths::PI * 255.0) as u8;
+            }
+            l.tone[1] = shade(l.key);
         }
         // What stands under walls and rails is not there for the plough.
         for id in land.sites_in(&bounds, when.day) {
@@ -311,8 +324,9 @@ impl Plan {
                     Use::Common => 1.0 - i.steep * 3.0 + whim * 2.0,
                     Use::Pasture => i.market_km * 0.3 + (0.7 - i.damp).max(0.0) + whim,
                     Use::Planted => 1.0 - i.steep * 3.0 + whim * 2.0,
-                    // Where trees stand of themselves the wood was left.
-                    Use::Wood => crate::ground::grain::patches(l.middle, crate::woods::WAVE_M, woods) - i.steep,
+                    // Where trees stand of themselves the wood was left, but not at anybody's door:
+                    // what grew there was burnt long ago.
+                    Use::Wood => crate::ground::grain::patches(l.middle, crate::woods::WAVE_M, woods) - i.steep + 2.0 * (1.0 - i.street_m / 260.0).max(0.0),
                     _ => whim,
                 }
             };
@@ -367,6 +381,9 @@ impl Plan {
     }
 }
 
+/// The shade of a field among its neighbours. Nought is kept for what is no field.
+pub(crate) fn shade(key: Key) -> u8 { 1 + (unit(key, 60) * 254.0) as u8 }
+
 /// Fractions have no order of their own. A thousandth is near enough for one.
 #[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 struct Milli(i64);
@@ -409,7 +426,7 @@ impl Ways {
 
 impl Lot {
     fn bare(key: Key, mine: &[Corner]) -> Lot {
-        Lot { what: Use::Wild, key, m2: area(mine, 2), middle: heart(mine), place: 0.0, strips: None, fence: Fence::None, range_m2: 0.0, outer: 1.0, lies: Lies::default() }
+        Lot { what: Use::Wild, key, m2: area(mine, 2), middle: heart(mine), place: 0.0, strips: None, fence: Fence::None, range_m2: 0.0, outer: 1.0, tone: [0; 2], lies: Lies::default() }
     }
 }
 

@@ -7,6 +7,7 @@
 use super::around::half_street;
 use super::{houses, inks, seen};
 use crate::GroundInk;
+use crate::ground::near::{Box4, Near};
 use base::geo::Bounds;
 use base::*;
 use board::{Board, ProjectState, ProjectWhat, WorksState};
@@ -30,6 +31,8 @@ pub(super) struct Index {
     pub built_on: BTreeMap<SiteId, (BuildId, f32, i32)>,
     pub streets_of: BTreeMap<TownId, Vec<StreetId>>,
     pub reaches: Vec<(ReachId, Bounds)>,
+    /// The same, to be found by where they are.
+    reaches_near: Option<Near>,
     /// Mines, pits and works whose ground was given back.
     pub left: Vec<(SiteId, Bounds)>,
     /// Railways and canals that were given up, and nothing took their place.
@@ -44,6 +47,11 @@ pub(super) struct Index {
 /// The index of the last few sights. A sight never changes, and the board is held here by a
 /// thread too thin to keep it alive, but thick enough that no other can take its place.
 static KEPT: Mutex<Vec<(Weak<Board>, Arc<Index>)>> = Mutex::new(Vec::new());
+
+fn box_of(b: &Bounds) -> Box4 {
+    let ((w, s), (e, n)) = (b.lo.m(), b.hi.m());
+    [w, s, e, n]
+}
 
 impl Index {
     pub fn of(sight: &Sight) -> Arc<Index> {
@@ -89,6 +97,11 @@ impl Index {
             if s.gone.is_none_or(|g| g > sight.day) && s.laid <= sight.day { ix.streets_of.entry(s.town).or_default().push(id); }
         }
         ix.reaches = land.reaches.iter().map(|(id, r)| (id, r.line.bounds())).collect();
+        if let Some(whole) = ix.reaches.iter().map(|r| r.1).reduce(|a, b| Bounds { lo: Spot::new(a.lo.x.min(b.lo.x), a.lo.y.min(b.lo.y)), hi: Spot::new(a.hi.x.max(b.hi.x), a.hi.y.max(b.hi.y)) }) {
+            let mut near = Near::over(box_of(&whole), 1000.0);
+            for (i, (_, around)) in ix.reaches.iter().enumerate() { near.put(box_of(around), i as u32); }
+            ix.reaches_near = Some(near);
+        }
         let scar = (super::given::SCAR_YEARS.value * 365.0) as i32;
         for (id, s) in land.sites.iter() {
             let seen = matches!(s.what, SiteUse::Pit | SiteUse::Mine | SiteUse::Works | SiteUse::Tip);
@@ -99,6 +112,11 @@ impl Index {
             if sight.facts.way_kinds.get(l.kind).is_some_and(|k| matches!(k.medium, Medium::Rail | Medium::Canal) && k.wide_m > 5.0) { ix.closed.push((closed, id)); }
         }
         ix
+    }
+
+    /// The rivers whose box may touch another.
+    pub fn reaches_in(&self, around: &Bounds) -> Vec<(ReachId, Bounds)> {
+        self.reaches_near.as_ref().map_or(Vec::new(), |n| n.meeting(box_of(around)).into_iter().map(|i| self.reaches[i as usize]).filter(|r| r.1.meets(around)).collect())
     }
 
     /// Which share of what passes on a link is which kind of load, there and back, from where

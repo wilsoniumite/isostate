@@ -64,6 +64,11 @@ pub(crate) fn put_up(bench: &mut Bench) {
     let sight = bench.sight;
     let here = Here::of(sight, &bench.bounds);
     let b = bench;
+    if from_very_far(&b.bounds) {
+        // A house is less than a dot here, and a farm no more. Towns, ways and works are left.
+        streets::from_very_far(b, &here);
+        return ways::put(b, &here);
+    }
     ruins::put(b, &here);
     farms::put(b, &here);
     streets::put(b, &here);
@@ -91,6 +96,9 @@ pub(crate) fn put_up(bench: &mut Bench) {
     let from = b.from;
     for p in &mut b.placed { p.lit = lit_at(&lights, Spot::from_m(from[0] + p.at[0] as f64, from[1] - p.at[2] as f64)); }
 }
+
+/// Is this one of the largest patches, which are seen from a hundred kilometres and more?
+fn from_very_far(bounds: &Bounds) -> bool { bounds.hi.x as i64 - bounds.lo.x as i64 > 5_000_000 }
 
 /// What the towns round a patch have to see by: where each of them is, how far its houses
 /// reach, and its light.
@@ -145,6 +153,7 @@ fn towns(here: &Here, bounds: &Bounds, n: &mut Number) {
     for (id, t) in sight.board.towns.iter() {
         if !near.holds(t.middle) || t.gone.is_some_and(|g| g <= sight.day) || t.founded > sight.day { continue; }
         n.id(id);
+        n.steps(t.built_m2 as f64);
         a_face(here, id, n);
     }
 }

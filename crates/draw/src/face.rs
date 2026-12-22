@@ -82,6 +82,7 @@ fn depths(face: &SliceFace, view: &View) -> GroundMesh {
         faces: vec![[-away[0], 0.0, -away[1]]; 4],
         inks: vec![GroundInk::Ballast; 4],
         tract: vec![u32::MAX; 4],
+        tone: Vec::new(),
         corners: vec![0, 1, 2, 0, 2, 3],
     }
 }

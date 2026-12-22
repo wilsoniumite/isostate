@@ -95,10 +95,8 @@ impl Around {
                 a.strips.push(Strip { around: Bounds::of(&line), line, half_m, built_m: 0.0, laid: l.opened, of: Runs::Link(id) });
             }
         }
-        for (id, around) in &here.ix.reaches {
-            let (id, around) = (*id, *around);
-            // A river's own half width is at most some hundreds of metres.
-            if !around.grown(400.0).meets(box_) { continue; }
+        // A river's own half width is at most some hundreds of metres.
+        for (id, around) in here.ix.reaches_in(&box_.grown(400.0)) {
             let r = &land.reaches[id];
             let half_m = r.wide_m as f64 * WIDER as f64 / 2.0;
             if !around.grown(half_m + 5.0).meets(box_) { continue; }

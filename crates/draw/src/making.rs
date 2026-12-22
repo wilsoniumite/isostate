@@ -1,7 +1,7 @@
 //! Making a patch ready for the card: its ground laid out by clean zones of ink, equal pieces
 //! put together, everything that moves measured, and the heights that others stand on.
 
-use crate::pieces::{self, GROWS_WITH_HILLS, LIT_BY, Measures, NO_TOP, SOMEBODY_IN, Thing, snorm};
+use crate::pieces::{self, GROWS_WITH_HILLS, LIT_BY, Measures, NO_TOP, OF_A_WOOD, SOMEBODY_IN, Thing, snorm};
 use board::Thing as Of;
 use bytemuck::{Pod, Zeroable};
 use glam::Vec3;
@@ -136,6 +136,7 @@ fn arrange(patch: &Patch, rows: &[Piece], sizes: &[pieces::Measure], wide: f32) 
         let [snow, dry] = sky(&patch.weather, p.at, wide);
         let mut more = snow | dry << 8 | chance_at(p.at) << 16;
         if pieces::grows_with_hills(&rows[row as usize]) { more |= GROWS_WITH_HILLS; }
+        if pieces::is_tree(&rows[row as usize]) { more |= OF_A_WOOD; }
         if pieces::is_lived_in(&rows[row as usize]) && p.risen >= 1.0 { more |= SOMEBODY_IN | (p.lit as u32) << LIT_BY; }
         let top = if p.risen >= 1.0 { NO_TOP } else { (size.high * p.size[1] * p.risen.max(0.0)).max(0.05) };
         owners.push((p.of, things.len() as u32));
@@ -256,11 +257,12 @@ impl Ground {
         let at = mesh.points[n];
         let face = mesh.faces.get(n).copied().unwrap_or([0.0, 1.0, 0.0]);
         let [snow, dry] = sky(weather, at, wide);
+        let tone = mesh.tone.get(n).copied().unwrap_or_default();
         GroundPoint {
             at,
             up: [snorm(face[0]), snorm(face[1]), snorm(face[2]), 0],
             inks: [inks[0], inks[1], inks[2], corner],
-            weather: [snow as u8, dry as u8, 0, 0],
+            weather: [snow as u8, dry as u8, tone[0], tone[1]],
             tract: mesh.tract.get(n).copied().unwrap_or(u32::MAX),
         }
     }

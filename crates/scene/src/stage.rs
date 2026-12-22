@@ -68,6 +68,8 @@ pub(crate) struct Inside {
     calls: u64,
     roots: Vec<PatchKey>,
     wanted: Vec<PatchKey>,
+    /// Larger ones that hold them, to fall back on.
+    behind: Vec<PatchKey>,
     showing: BTreeSet<PatchKey>,
 }
 
@@ -119,6 +121,7 @@ impl Inside {
             calls: 0,
             roots: Vec::new(),
             wanted: Vec::new(),
+            behind: Vec::new(),
             showing: BTreeSet::new(),
         }
     }
@@ -156,6 +159,7 @@ pub(crate) fn look(stage: &mut Stage, sight: &Arc<Sight>, eye: &Eye, when: When)
         // A picture of the whole comes first, however coarse, so that there is always
         // something behind what is still missing.
         inside.wanted.sort_by_cached_key(|k| (watch.urgent(*k), *k));
+        inside.behind = tree::behind(&inside.wanted);
         inside.last = Some(Last { sight: sight.clone(), eye: *eye, when, watch, hills: inside.hills });
     }
     let came = take_in(stage, A_PICTURE);
@@ -222,8 +226,9 @@ fn hand_out(stage: &mut Stage, most: usize, at_once: bool) {
     if free == 0 { return; }
     let idle = |k: &PatchKey| !inside.in_work.contains(k) && inside.failed.get(k).is_none_or(|n| *n < inside.news);
     let mut start: Vec<PatchKey> = Vec::new();
-    let behind = inside.roots.iter().filter(|r| last.watch.sees(**r));
-    for k in behind.chain(&inside.wanted) {
+    let first = inside.roots.iter().filter(|r| last.watch.sees(**r));
+    let later: &[PatchKey] = if at_once { &[] } else { &inside.behind };
+    for k in first.chain(&inside.wanted).chain(later) {
         if free == 0 { break; }
         if inside.ready.contains_key(k) || !idle(k) || start.contains(k) { continue; }
         // Whoever waits for a picture waits for what is on it.
@@ -288,12 +293,11 @@ fn show(stage: &mut Stage) -> bool {
     }
     inside.showing = keys.iter().copied().collect();
     if inside.ready.len() > keys.len() + SPARE {
-        // What is wanted and waits for its neighbours to be shown is not spare. Of a wide view
-        // there is more of it than there may be spare ones, and thrown away it would be made
-        // again and again, and the view never be whole.
-        let wanted: BTreeSet<PatchKey> = inside.wanted.iter().copied().collect();
-        let needed = |k: &PatchKey| inside.showing.contains(k) || wanted.contains(k) || inside.roots.contains(k);
-        let mut spare: Vec<(u64, PatchKey)> = inside.ready.iter().filter(|(k, _)| !needed(k)).map(|(k, r)| (r.shown, *k)).collect();
+        // One that lies ready and waits for its brothers is not spare. If it went, it would be made
+        // again and go again for ever, and the fine picture would never come.
+        let wanted: BTreeSet<PatchKey> = inside.wanted.iter().chain(&inside.behind).copied().collect();
+        let mut spare: Vec<(u64, PatchKey)> =
+            inside.ready.iter().filter(|(k, _)| !inside.showing.contains(*k) && !wanted.contains(*k) && !inside.roots.contains(*k)).map(|(k, r)| (r.shown, *k)).collect();
         spare.sort_unstable();
         let over = spare.len().saturating_sub(SPARE);
         for (_, k) in spare.into_iter().take(over) { inside.ready.remove(&k); }

@@ -28,13 +28,14 @@ pub(crate) const HEATH: usize = 6;
 /// Where trees come first: ground is wooded where this is below the share under trees.
 pub(crate) const GRAIN: usize = 7;
 pub(crate) const COVER: usize = 8;
-/// From afar: farmed country, and which of its crops.
+/// From afar: farmed country, and wide woods.
 pub(crate) const COUNTRY: usize = 9;
 pub(crate) const FAR_WOODS: usize = 10;
-pub(crate) const MIX: usize = 11;
 /// Metres from the edge of a lake or the sea, and from the edge of a river.
-pub(crate) const SHORE: usize = 12;
-pub(crate) const BANK: usize = 13;
+pub(crate) const SHORE: usize = 11;
+pub(crate) const BANK: usize = 12;
+/// How lush open ground is beside the ground round about: high where it lies wet.
+pub(crate) const LUSH: usize = 13;
 const HOW_MANY: usize = 14;
 
 /// Further than anybody asks.
@@ -86,15 +87,13 @@ fn of_knot(scope: &Scope, k: &Knot, shore: f64) -> Traits {
     score[MARSH] = (damp - 0.88) * 6.0 - k.steep * 12.0;
     score[HEATH] = ((0.36 - soil) * 4.0).min((19.0 - hot) / 4.0).min((rainy - 24.0) / 8.0) + 0.25 * whim(900.0, "heath");
 
-    // From high up only wide woods and wide country can be told.
-    let wave = if scope.size <= LAST_FINE { WAVE_M } else { side_m(scope.size) / 11.0 };
-    score[GRAIN] = patches(k.at, wave, key_of("woods"));
     let kept_off = keeps_off(bare, score[FROSTY]);
     score[COVER] = sky[TREES] as f64 - kept_off;
-    score[COUNTRY] = sky[FARMED] as f64 * 1.15 - patches(k.at, wave * 1.4, key_of("country"));
-    let free = (1.0 - sky[FARMED] as f64).max(0.05);
-    score[FAR_WOODS] = (sky[WOODED] as f64 / free).min(1.0) * 1.05 - kept_off - score[GRAIN];
-    score[MIX] = patches(k.at, wave * 0.8, key_of("crops from afar"));
+    score[GRAIN] = patches(k.at, WAVE_M, key_of("woods"));
+    if scope.size > LAST_FINE { [score[COUNTRY], score[FAR_WOODS]] = from_afar(k.at, &sky, kept_off); }
+
+    let wide = if scope.size > LAST_FINE { side_m(scope.size) / 14.0 } else { 620.0 };
+    score[LUSH] = 0.85 * whim(wide, "lush") + 0.45 * whim(wide / 2.9, "lush, small") + 1.2 * (damp - 0.45);
 
     score[SHORE] = shore;
     score[BANK] = scope.courses.bank(k.at).map_or(FAR_OFF, |b| b.off.min(FAR_OFF));
@@ -105,6 +104,26 @@ fn of_knot(scope: &Scope, k: &Knot, shore: f64) -> Traits {
         _ => GroundInk::Sand,
     } };
     Traits { score, rock: family, desert }
+}
+
+/// Above nought where the land is farmed, and where it is wooded, for whoever sees it from high
+/// up: only wide woods and wide country can be told there.
+fn from_afar(at: [f64; 2], sky: &super::sky::Sky, kept_off: f64) -> [f64; 2] {
+    // The same for all sizes of patches, or the farmland would break off in a straight line
+    // where a nearer one meets one further away.
+    let wave = 1700.0;
+    let country = sky[FARMED] as f64 * 1.12 - patches(at, wave * 1.3, key_of("country"));
+    let free = (1.0 - sky[FARMED] as f64).max(0.05);
+    [country, (sky[WOODED] as f64 / free).min(1.0) * 1.05 - kept_off - patches(at, wave, key_of("woods"))]
+}
+
+/// Does a tree stand here, seen from high up? By the same scores by which the ground is laid.
+pub(crate) fn is_far_wood(scope: &Scope, at: [f64; 2]) -> bool {
+    let Some(sky) = scope.skies.at(at) else { return false };
+    if sky[WOODED] < 0.02 { return false; }
+    let Some(foot) = footing(scope, at) else { return false };
+    let [country, woods] = from_afar(at, &sky, sky[TREES] as f64 - foot.cover);
+    country < 0.0 && woods > 0.0
 }
 
 /// How well the ground is held together by what grows on it, 0 to 1.
@@ -199,7 +218,7 @@ impl<'a> Spread<'a> {
             if let Some(p) = take(&mut left, w, true) { put(p, GroundInk::ForestFloor); }
         }
         if let Some(p) = take(&mut left, self.lean(FROSTY), self.touches(FROSTY)) { put(p, GroundInk::Tundra); }
-        if let Some(p) = take(&mut left, self.lean(MARSH), self.touches(MARSH)) { put(p, GroundInk::Mud); }
+        if let Some(p) = take(&mut left, self.lean(MARSH), self.touches(MARSH)) { put(p, GroundInk::Marsh); }
         if let Some(p) = take(&mut left, self.lean(DESERT), self.touches(DESERT)) { self.by_corner(p, |t| t.desert, put); }
         if let Some(p) = take(&mut left, self.lean(STEPPE), self.touches(STEPPE)) { put(p, GroundInk::DryGrass); }
         if let Some(p) = take(&mut left, self.lean(HEATH), self.touches(HEATH)) { put(p, GroundInk::Heath); }

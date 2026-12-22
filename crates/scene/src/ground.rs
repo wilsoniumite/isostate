@@ -218,7 +218,7 @@ impl Taken {
             for (i, r) in rings.iter().enumerate() {
                 // By its sides and what lies between them, and not by its box, for a road goes
                 // a long way.
-                for (a, b) in r.sides() { near.put(round(a, b, 12.0), i as u32); }
+                for (a, b) in r.sides() { near.put(round(a, b, 24.0), i as u32); }
                 near.put_where(r.around, i as u32, |p| holds(&r.corners, p));
             }
             near
@@ -230,8 +230,8 @@ impl Taken {
         let Some(near) = &self.near else { return Vec::new() };
         near.meeting(around).into_iter().rev().map(|i| &self.rings[i as usize]).filter(|r| near::meet(r.around, around)).collect()
     }
-    /// Does anything stand within so many metres?
-    fn near(&self, p: [f64; 2], room_m: f64) -> bool {
+    /// Does anything stand within so many metres, 24 at most?
+    pub fn near(&self, p: [f64; 2], room_m: f64) -> bool {
         let Some(near) = &self.near else { return false };
         near.at(p).iter().any(|i| {
             let r = &self.rings[*i as usize];

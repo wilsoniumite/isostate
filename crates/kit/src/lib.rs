@@ -49,6 +49,8 @@ pub enum Ink {
     #[default] Plaster, Limewash, RedBrick, YellowBrick, DarkBrick, GreyStone, PaleStone, Timber, DarkTimber, Thatch, RedTile, Slate,
     Tin, Rust, Iron, Steel, Glass, LitGlass, Concrete, Tar, Paint1, Paint2, Paint3, Leaf, DarkLeaf, PaleLeaf, Needle, Blossom, Bark,
     Straw, Grain, Grass, DryGrass, Mud, Sand, Gravel, Coal, Ore, Snow, Water, Smoke, Steam, Hide, WhiteHide, DarkHide, Cloth1, Cloth2, Cloth3, Glow, Panel,
+    /// Leaves in autumn. New inks go at the end.
+    Russet, Amber,
 }
 
 /// How close one is looking.

@@ -64,11 +64,8 @@ fn ink_of(sight: &Sight, cloth: &Cloth, when: When) -> GroundInk {
             Some(r) if dry(r, when.season * 12.0) => GroundInk::Sand,
             _ => GroundInk::River,
         },
-        Cloth::Lake { ink, tract } => if frozen(warmth(tract), 80.0, false) { GroundInk::Ice } else { ink },
-        Cloth::Sea { ink, tract } => {
-            let w = warmth(tract);
-            if frozen(if ink == GroundInk::Deep { w + 6.0 } else { w }, 0.0, true) { GroundInk::Ice } else { ink }
-        }
+        Cloth::Lake { tract } => if frozen(warmth(tract), 80.0, false) { GroundInk::Ice } else { GroundInk::Lake },
+        Cloth::Sea { tract, open } => if frozen(warmth(tract) + if open { 6.0 } else { 0.0 }, 0.0, true) { GroundInk::Ice } else { GroundInk::Deep },
     }
 }
 

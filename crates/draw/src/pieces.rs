@@ -31,6 +31,8 @@ pub(crate) const GROWS_WITH_HILLS: u32 = 1 << 24;
 pub(crate) const SOMEBODY_IN: u32 = 1 << 25;
 /// And from here two for what the rooms are lit with, in the order of [`scene::Lit`].
 pub(crate) const LIT_BY: u32 = 26;
+/// A tree, which makes way for a map view when it is seen from so far that it stands for a wood.
+pub(crate) const OF_A_WOOD: u32 = 1 << 28;
 /// Higher than anything is built.
 pub(crate) const NO_TOP: f32 = 1e6;
 
@@ -358,6 +360,7 @@ pub(crate) fn is_lived_in(piece: &Piece) -> bool {
 }
 
 /// People and single plants: the first to go on a slow computer.
+pub(crate) fn is_tree(piece: &Piece) -> bool { matches!(&piece.what, PieceWhat::Tree { .. }) }
 pub(crate) fn is_small_life(piece: &Piece) -> bool {
     matches!(&piece.what, PieceWhat::Person { .. } | PieceWhat::Field(FieldPart::Row { .. }))
 }

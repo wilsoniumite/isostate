@@ -91,6 +91,9 @@ pub struct State {
     pub(crate) bare: Table<TownId, f64>,
     pub(crate) students: Table<TownId, f64>,
     pub(crate) roads: roads::Minders,
+    /// Houses of the old country that have no ground yet: it is looked for on the first evening,
+    /// when the streets lie that they stand along.
+    pub(crate) of_old: Vec<build::OfOld>,
 }
 
 /// One ware in one town, if the board has it.
@@ -127,19 +130,19 @@ impl State {
             if old {
                 c.hall.ask_for_purse(look, tray);
                 let people = town.people as f64;
-                build::of_old(&mut c.hall, look, tray, &mut s.slips, town.at, &services::OF_OLD, people, 0.0);
+                s.of_old.push(build::OfOld::new(c.hall.who, town.at, &services::OF_OLD, people, 0.0));
                 // The university stands in one of the larger towns, and not always at the seat.
                 let rank = order.iter().position(|o| *o == i).unwrap_or(usize::MAX);
                 if rank < schools {
                     let students = each / 1000.0;
-                    build::of_old(&mut c.hall, look, tray, &mut s.slips, town.at, &["university"], people, students);
+                    s.of_old.push(build::OfOld::new(c.hall.who, town.at, &["university"], people, students));
                 }
             }
             s.councils.add(c);
         }
         if let Some(i) = seat.filter(|_| old) {
             s.hall.ask_for_purse(look, tray);
-            build::of_old(&mut s.hall, look, tray, &mut s.slips, opening.towns[i].at, &services::OF_OLD_AT_SEAT, whole as f64, 0.0);
+            s.of_old.push(build::OfOld::new(Party::State, opening.towns[i].at, &services::OF_OLD_AT_SEAT, whole as f64, 0.0));
         }
         s
     }
@@ -277,6 +280,7 @@ impl Part for State {
     }
 
     fn hear(&mut self, look: &Look, done: &Done, tray: &mut Tray) {
+        for old in std::mem::take(&mut self.of_old) { build::of_old(self, look, tray, &old); }
         self.calls(look, done, tray);
         self.answers(look, done, tray);
         self.received(look, done);

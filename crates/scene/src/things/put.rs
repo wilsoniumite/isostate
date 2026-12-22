@@ -136,6 +136,7 @@ pub(super) fn face(mesh: &mut GroundMesh, corners: &[[f32; 3]], ink: GroundInk, 
         mesh.faces.push(looks.to_array());
         mesh.inks.push(ink);
         mesh.tract.push(tract);
+        if !mesh.tone.is_empty() { mesh.tone.push([0; 2]); }
     }
     for i in 1..at.len() as u32 - 1 {
         mesh.corners.extend(if turned { [first, first + i + 1, first + i] } else { [first, first + i, first + i + 1] });

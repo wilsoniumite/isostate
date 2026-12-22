@@ -61,6 +61,13 @@ pub enum Page { Goods, Towns, People, Ideas, Money, Government, News, Edits, Rul
 /// The sun over a place of the region, with the rain or the snow of that month.
 pub fn sky(sight: &record::Sight, eye: &scene::Eye, when: scene::When) -> draw::Sun { pages::sky(sight, eye, when) }
 
+/// The cut through the land as the screens would lay it for this eye, for pictures by command.
+/// `times` is how many times too deep it is drawn.
+pub fn cut(sight: &record::Sight, eye: &scene::Eye, times: f32, unknown_too: bool) -> scene::SliceFace {
+    let ([from, to], deep) = running::cut_of(eye, times);
+    scene::slice(sight, from, to, deep, times, unknown_too)
+}
+
 /// Everything the program does after its window is open.
 pub struct Screens { pub(crate) inside: Box<pages::Inside> }
 

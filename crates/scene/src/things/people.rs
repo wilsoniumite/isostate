@@ -25,10 +25,16 @@ pub(super) fn in_the_street(b: &mut Bench, here: &Here, id: StreetId, houses: us
     if many == 0 { return; }
     let long = s.line.length_m();
     let steps = ((long / 14.0).ceil() as usize).max(1);
+    // A river is drawn wider than life, and along a quay one side of the street may lie under it.
+    let dry = |at: Spot| { let (x, y) = at.m(); b.courses.bank([x, y]).is_none_or(|k| k.off > 0.8) };
     let lines: Vec<Arc<Vec<[f32; 3]>>> = [1.0, -1.0]
         .iter()
         .map(|side| {
-            Arc::new((0..=steps).filter_map(|i| s.line.at(long * i as f64 / steps as f64)).map(|(at, angle)| b.place(at.step(angle + side * QUARTER, half - 1.3), 0.06)).collect())
+            let walk = (0..=steps).filter_map(|i| s.line.at(long * i as f64 / steps as f64)).filter_map(|(at, angle)| {
+                let beside = |by: f64| at.step(angle + side * QUARTER, by);
+                [half - 1.3, 0.0, 1.3 - half, -half - 3.0].into_iter().map(beside).find(|s| dry(*s)).map(|s| b.place(s, 0.06))
+            });
+            Arc::new(walk.collect())
         })
         .collect();
     for i in 0..many {
@@ -36,7 +42,7 @@ pub(super) fn in_the_street(b: &mut Bench, here: &Here, id: StreetId, houses: us
         let begins = own.why("where").unit();
         // The patch in which a walker sets out has the whole walk.
         let Some((from, _)) = s.line.at(long * begins) else { continue };
-        if !b.mine(from) { continue; }
+        if !b.mine(from) || lines[i % 2].len() < 2 { continue; }
         let state = if own.why("carries something").happens(0.25) { PersonState::Carrying } else { PersonState::Walking };
         let piece = b.pieces.row(Piece { what: PieceWhat::Person { dress: dress(seen::year(&b.bounds, b.when.day)), state }, turn: turn_of(own) });
         b.movers.push(Mover {

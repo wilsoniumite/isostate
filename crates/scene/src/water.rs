@@ -15,9 +15,6 @@ use land::{Land, Reach, ReachEnd};
 
 /// How far below its banks a river stands, in metres.
 const FREEBOARD_M: f64 = 0.5;
-/// Shallower than the first, water is pale; deeper than the second it is dark.
-pub(crate) const PALE_TO_M: f64 = 3.0;
-pub(crate) const DARK_FROM_M: f64 = 14.0;
 
 /// By the size of a patch: the least width of a river worth drawing in it; half the width
 /// that every river has there at least, or it would be too thin to see; and how fine the
@@ -35,7 +32,7 @@ pub(crate) struct Course {
     pub level: Vec<f64>,
     deep: f64,
     /// The level of the lake or sea it runs into.
-    into: Option<f64>,
+    pub into: Option<f64>,
 }
 
 /// What a spot is to the nearest river.
@@ -163,10 +160,13 @@ fn rounder(line: &[[f64; 2]]) -> Vec<[f64; 2]> {
     out
 }
 
+/// The sea begins to freeze along the shore when the weeks are this cold.
+pub(crate) const FREEZES_C: f32 = -9.0;
+
 /// Is a river, lake or shore covered with ice? Large and moving water freezes last, the sea
 /// last of all. `warmth` is the mean of the last weeks.
 pub(crate) fn frozen(warmth: f32, wide_m: f32, sea: bool) -> bool {
-    warmth < if sea { -9.0 } else { -2.0 - (wide_m / 60.0).min(4.0) }
+    warmth < if sea { FREEZES_C } else { -2.0 - (wide_m / 60.0).min(4.0) }
 }
 
 /// Has a stream stopped? In the dry months a small one leaves its bed bare.

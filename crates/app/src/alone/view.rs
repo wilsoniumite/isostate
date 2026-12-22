@@ -52,6 +52,8 @@ iso-run view: lives a game to a day, or takes a kept one, and photographs it.
   --hills X         how many times too tall the land is drawn (default 1.6)
   --season X        holds the season at a share of the year, 0 to 1
   --night           with its lamps lit
+  --cut X           cuts the land open across the middle of the view, its depth drawn X times
+                    too large, with the ores nobody has found
   --bare            without the names of towns and the figures of a map
   --page NAME       as a player sees it, with this page open: goods, towns, people, ideas,
                     money, government, news, edits, rules; story, chronicle, making, graphs,
@@ -68,8 +70,9 @@ iso-run view: lives a game to a day, or takes a kept one, and photographs it.
   --check           prints what is plainly wrong with the page that was photographed
   --size WIDE,HIGH  (default 1600,900)
   --out FILE        (default view.png)
+  --pace            tells how long one picture of the view takes once everything is there
   --cameras FILE    many pictures of one game: a line for each, its name and then the words
-                    above from --at to --bare. --out is then a folder
+                    above from --at to --pace. --out is then a folder
 ",
         steps_help!(),
         setup_help!()
@@ -78,7 +81,7 @@ iso-run view: lives a game to a day, or takes a kept one, and photographs it.
 };
 
 /// One camera, before the region is there to look its place up in.
-pub(crate) struct Camera { name: String, at: Option<String>, far: Option<f64>, turn: f32, tip: f32, maps: Vec<String>, hills: f32, season: Option<f32>, night: bool, bare: bool, page: Option<String>, choose: Vec<String>, script: Option<String>, text: f32, check: bool }
+pub(crate) struct Camera { name: String, at: Option<String>, far: Option<f64>, turn: f32, tip: f32, maps: Vec<String>, hills: f32, season: Option<f32>, night: bool, bare: bool, cut: Option<f32>, pace: bool, page: Option<String>, choose: Vec<String>, script: Option<String>, text: f32, check: bool }
 
 impl Camera {
     /// Is it a picture of the screens, and not of the land alone?
@@ -103,6 +106,8 @@ impl Camera {
             script: args.text("script")?.map(|s| walk::script(&s)).transpose()?,
             text: args.number("text", 1.0)?,
             check: args.flag("check"),
+            pace: args.flag("pace"),
+            cut: args.numbers("cut")?.and_then(|c| c.first().map(|c| *c as f32)),
         })
     }
 }
@@ -266,10 +271,12 @@ pub(crate) fn photograph(painter: &mut Painter, stage: &mut Stage, player: &Play
     let eye = eye_of(sight, camera, [wide, high])?;
     let when = When { day: sight.day, season: camera.season.unwrap_or(sight.day.of_year() as f32 / calendar::DAYS_IN_YEAR as f32), night: camera.night };
 
+    let begun = now();
     stage.hills(camera.hills);
     stage.look(sight, &eye, when);
     // Nobody is waiting in front of a screen, so everything may be there first.
     stage.finish();
+    let laid = begun.elapsed();
 
     let record = player.record();
     let chosen: Vec<Chosen> = camera.maps.iter().map(|m| map(m, sight)).collect::<Result<_, _>>()?;
@@ -285,7 +292,30 @@ pub(crate) fn photograph(painter: &mut Painter, stage: &mut Stage, player: &Play
         seconds: 40.0,
         sheet: &Sheet { scale: 1.0, ..Default::default() },
     };
-    Ok(painter.picture(&frame, wide, high))
+    let face = camera.cut.map(|times| screens::cut(sight, &eye, times, true));
+    let frame = match (&face, frame) {
+        (Some(face), Frame { what: Shown::Region { stage, eye, when, sun, hills, layers, labels, chosen, .. }, seconds, sheet }) => {
+            Frame { what: Shown::Region { stage, eye, when, sun, hills, layers, labels, slice: Some(face), chosen }, seconds, sheet }
+        }
+        (_, frame) => frame,
+    };
+    let begun = now();
+    let picture = painter.picture(&frame, wide, high);
+    let all = |of: &dyn Fn(&scene::Patch) -> usize| stage.patches().iter().map(|p| of(p)).sum::<usize>();
+    eprintln!(
+        "{}: {} patches laid in {} ms, with {} triangles of ground and {} pieces; painted in {} ms",
+        if camera.name.is_empty() { "the picture" } else { &camera.name },
+        stage.patches().len(),
+        laid.as_millis(),
+        all(&|p| (p.ground.corners.len() + p.water.corners.len()) / 3),
+        all(&|p| p.placed.len()),
+        begun.elapsed().as_millis(),
+    );
+    if camera.pace {
+        let (ms, [seen, shades]) = painter.pace(&frame, wide, high);
+        eprintln!("    one picture in {ms:.1} ms, with {:.1} million triangles of pieces and {:.1} in their shadows", seen as f64 / 1.0e6, shades as f64 / 1.0e6);
+    }
+    Ok(picture)
 }
 
 /// The same through the screens themselves, as a player would see it: with a page open, with
