@@ -38,12 +38,12 @@ pub fn farmed(g: &Ground) -> f32 { g[PLOUGH] + g[MEADOW] + g[PASTURE] + g[ORCHAR
 pub fn tilled(g: &Ground) -> f32 { g[PLOUGH] + g[MEADOW] + g[ORCHARD] }
 
 /// Crops of the plough on one tract at a time. Neighbours grow others.
-pub const FIELDS: usize = 4;
+pub const FIELDS_KEPT: usize = 4;
 /// Beside them a place for hay, one for what stands for years, one for coppice.
-pub const HAY: usize = FIELDS;
-pub const TREES: usize = FIELDS + 1;
-pub const COPPICE: usize = FIELDS + 2;
-pub const SLOTS: usize = FIELDS + 3;
+pub const HAY: usize = FIELDS_KEPT;
+pub const TREES: usize = FIELDS_KEPT + 1;
+pub const COPPICE: usize = FIELDS_KEPT + 2;
+pub const SLOTS: usize = FIELDS_KEPT + 3;
 
 /// How far a crop is in its year.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -193,7 +193,7 @@ pub struct Farm {
     pub area_ha: f32,
     pub road: Road,
     /// Which crop on which share of the ploughland. The rest lies fallow.
-    pub plan: [(u16, f32); FIELDS],
+    pub plan: [(u16, f32); FIELDS_KEPT],
     /// Hectares with drains, with water led to them, and laid out in terraces.
     pub drained: f32,
     pub watered: f32,

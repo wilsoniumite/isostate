@@ -289,13 +289,13 @@ fn rests(r: &Rules, p: &Place, g: &Ground, tf: &TownFarm, soil: &mut Soil) {
 #[allow(clippy::too_many_arguments)]
 fn crops(r: &Rules, lay: &Lay, i: usize, farm: &Farm, g: &Ground, tf: &TownFarm, soil: &mut Soil, slots: &mut [Slot; SLOTS], now: &Today, sum: &mut TownDay) {
     let p = &lay.place[i];
-    let mut used: f32 = slots[..FIELDS].iter().map(Slot::takes).sum();
+    let mut used: f32 = slots[..FIELDS_KEPT].iter().map(Slot::takes).sum();
     let ha_fed = tilled(g).max(0.1);
     for n in 0..SLOTS {
         let s = &mut slots[n];
         if s.is_free() { continue; }
         let crop = &lay.crops[s.crop as usize];
-        let yearly = n < FIELDS;
+        let yearly = n < FIELDS_KEPT;
         match s.stage {
             Stage::Bare => {
                 // Ground is opened from some weeks before its day to some weeks after.
@@ -389,7 +389,7 @@ fn crops(r: &Rules, lay: &Lay, i: usize, farm: &Farm, g: &Ground, tf: &TownFarm,
 fn beasts(r: &Rules, lay: &Lay, p: &Place, g: &Ground, tf: &TownFarm, soil: &mut Soil, slots: &[Slot; SLOTS], live: &mut Live, now: &Today, sum: &mut TownDay) {
     // Grass on pastures and commons, a little on stubble and fallow, in open woods, and on
     // the meadow after the hay is in.
-    let under_crop: f32 = slots[..FIELDS].iter().map(Slot::takes).sum();
+    let under_crop: f32 = slots[..FIELDS_KEPT].iter().map(Slot::takes).sum();
     let mown = slots[HAY].days < 120;
     let ha = g[PASTURE] + g[COMMON] + 0.35 * (g[PLOUGH] - under_crop).max(0.0) + 0.5 * g[IDLE] + 0.12 * g[WOOD] + if mown { 0.6 * g[MEADOW] } else { 0.0 };
     let grows = grass_grows(now.c, now.mm, p.wet) * r.grass * (0.5 + 0.7 * p.good) * (0.35 + 0.65 * live.turf);

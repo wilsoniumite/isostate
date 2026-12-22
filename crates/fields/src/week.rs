@@ -556,7 +556,7 @@ pub fn held(look: &Look, town: TownId, trade: TradeId, after: Day) -> f32 {
 fn tell(look: &Look, rows: &Rows, town: TownId, tf: &mut TownFarm, list: &[u32], out: &mut Tray) {
     let [got, usual] = tf.harvest;
     // Four weeks after the largest crop of the year was ripe.
-    let main = list.iter().flat_map(|i| rows.slots[*i as usize][..FIELDS].iter()).filter(|s| !s.is_free()).max_by(|a, b| a.ha.total_cmp(&b.ha).then(b.crop.cmp(&a.crop)));
+    let main = list.iter().flat_map(|i| rows.slots[*i as usize][..FIELDS_KEPT].iter()).filter(|s| !s.is_free()).max_by(|a, b| a.ha.total_cmp(&b.ha).then(b.crop.cmp(&a.crop)));
     let Some(main) = main else { return };
     let since = (look.day.of_year() - main.reap as i32 - 28).rem_euclid(DAYS);
     if since > 30 || look.day - tf.told < 200 { return; }

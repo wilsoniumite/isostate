@@ -27,7 +27,7 @@ pub(crate) fn post(f: &Fields, night: &Night, board: &mut Board) {
         }
         let slots = &f.slots[i];
         line.snow = f.lives[i].snow;
-        line.season = slots[..FIELDS].iter().chain(&slots[TREES..=TREES]).filter(|s| !s.is_free()).max_by(|a, b| a.ha.total_cmp(&b.ha).then(b.crop.cmp(&a.crop))).map_or(0.0, Slot::season);
+        line.season = slots[..FIELDS_KEPT].iter().chain(&slots[TREES..=TREES]).filter(|s| !s.is_free()).max_by(|a, b| a.ha.total_cmp(&b.ha).then(b.crop.cmp(&a.crop))).map_or(0.0, Slot::season);
         if i % 7 == weekday { write(f, lay, night.givens, &rules, i, line); }
     });
 }
@@ -66,7 +66,7 @@ fn write(f: &Fields, lay: &Lay, given: &Givens, rules: &SoilRules, i: usize, lin
 fn one_field(lay: &Lay, given: &Givens, slots: &[Slot; SLOTS], tf: Option<&crate::town::TownFarm>, p: &Place) -> f64 {
     let hours = |c: &CropLay| c.hours[PLOUGHING] as f64;
     let (mut sum, mut ha) = (0.0, 0.0);
-    for s in slots[..FIELDS].iter().filter(|s| !s.is_free() && s.ha > 0.01) {
+    for s in slots[..FIELDS_KEPT].iter().filter(|s| !s.is_free() && s.ha > 0.01) {
         sum += hours(&lay.crops[s.crop as usize]) * s.ha as f64;
         ha += s.ha as f64;
     }
@@ -98,7 +98,7 @@ fn machines_do(lay: &Lay, tools: &[Tool; JOBS], level: f32) -> f32 {
 fn harvest(f: &Fields, lay: &Lay, rules: &SoilRules, i: usize) -> f64 {
     let (mut sum, mut ha) = (0.0, 0.0);
     let works = f.farms[i].works(tilled(&f.ground[i]));
-    for s in f.slots[i][..FIELDS].iter().filter(|s| !s.is_free() && s.days > 20) {
+    for s in f.slots[i][..FIELDS_KEPT].iter().filter(|s| !s.is_free() && s.days > 20) {
         let n = s.days as f64;
         sum += s.ha as f64 * grow::weather(rules, &lay.crops[s.crop as usize].limits, &lay.place[i], s.rain as f64 / n, s.warm as f64 / n, works[1]);
         ha += s.ha as f64;
@@ -154,7 +154,7 @@ fn tract(f: &Fields, lay: &Lay, look: &Look, i: usize) -> Option<Vec<Block>> {
     let shares = covers.iter().zip(g).filter(|(_, ha)| **ha > 0.05).map(|(w, ha)| (Said::new(*w), *ha as f64)).collect();
     out.push(Block::Shares { term: "fields.ground".into(), parts: shares });
     let crops: Vec<(Said, f64)> = f.slots[i].iter().filter(|s| !s.is_free() && s.ha > 0.01).map(|s| (named("crop", &all.crops[lay.crops[s.crop as usize].id].name), s.ha as f64)).collect();
-    let fallow = (g[PLOUGH] - f.slots[i][..FIELDS].iter().filter(|s| !s.is_free()).map(|s| s.ha).sum::<f32>()).max(0.0) as f64;
+    let fallow = (g[PLOUGH] - f.slots[i][..FIELDS_KEPT].iter().filter(|s| !s.is_free()).map(|s| s.ha).sum::<f32>()).max(0.0) as f64;
     if !crops.is_empty() {
         let mut crops = crops;
         if fallow > 0.05 { crops.push((Said::new("fields.fallow"), fallow)); }

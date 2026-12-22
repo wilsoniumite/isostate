@@ -79,7 +79,7 @@ pub struct Verdict {
     pub town: usize,
     pub road: Road,
     pub turns: Vec<(usize, usize, f32)>,
-    pub plan: [(u16, f32); FIELDS],
+    pub plan: [(u16, f32); FIELDS_KEPT],
     pub trees: Option<u16>,
     pub coppice: Option<u16>,
     pub hay: Option<u16>,
@@ -325,7 +325,7 @@ impl Eye<'_> {
             for (n, s) in picked.iter().zip(got) { shares[*n] = s; }
             if round == 1 {
                 picked.sort_by(|a, b| shares[*b].total_cmp(&shares[*a]).then(a.cmp(b)));
-                picked.truncate(FIELDS);
+                picked.truncate(FIELDS_KEPT);
                 picked.retain(|n| shares[*n] > 0.02);
                 for n in 0..shares.len() { if !picked.contains(&n) { shares[n] = 0.0; } }
             }
@@ -514,8 +514,8 @@ impl Eye<'_> {
 
     fn settle(&self, r: &Reckon, beside: Option<(TownId, f32)>) -> Verdict {
         let gate = self.gate(r.town, r.road);
-        let mut v = Verdict { tract: self.i, town: r.town, road: r.road, beside, trees: r.trees, coppice: r.coppice, hay: r.hay, plan: [(NONE, 0.0); FIELDS], herds: [(NONE, 0.0); BEASTS_KEPT], ..Verdict::default() };
-        for (n, (c, s)) in r.plan.iter().take(FIELDS).enumerate() { v.plan[n] = (*c, *s as f32); }
+        let mut v = Verdict { tract: self.i, town: r.town, road: r.road, beside, trees: r.trees, coppice: r.coppice, hay: r.hay, plan: [(NONE, 0.0); FIELDS_KEPT], herds: [(NONE, 0.0); BEASTS_KEPT], ..Verdict::default() };
+        for (n, (c, s)) in r.plan.iter().take(FIELDS_KEPT).enumerate() { v.plan[n] = (*c, *s as f32); }
         let mut g = *self.ground;
         self.move_ground(&gate, r, &mut v, &mut g);
         self.stock(&gate, r, &mut v, &g);

@@ -44,7 +44,7 @@ pub(crate) fn open(look: &Look, opening: &Opening, tray: &mut Tray) -> Fields {
         farmed_tracts.par_iter().map(|i| choose::think(f, look, *i)).collect()
     };
     for (i, v) in farmed_tracts.into_iter().zip(thoughts) {
-        let v = v.unwrap_or_else(|| choose::Verdict { plan: [(NONE, 0.0); FIELDS], herds: [(NONE, 0.0); BEASTS_KEPT], ..Default::default() });
+        let v = v.unwrap_or_else(|| choose::Verdict { plan: [(NONE, 0.0); FIELDS_KEPT], herds: [(NONE, 0.0); BEASTS_KEPT], ..Default::default() });
         plant(&mut f, look, i, v);
     }
     for t in 0..f.towns.len() { store_up(&mut f, look, t, opening.towns[t].people); }
@@ -149,7 +149,7 @@ fn plant(f: &mut Fields, look: &Look, i: usize, mut v: choose::Verdict) {
             .filter(|c| c.0 > 100)
             .collect();
         best.sort_by(|a, b| b.0.cmp(&a.0).then(a.1.cmp(&b.1)));
-        for (n, (_, c)) in best.into_iter().take(FIELDS).enumerate() { v.plan[n] = (c, 0.17); }
+        for (n, (_, c)) in best.into_iter().take(FIELDS_KEPT).enumerate() { v.plan[n] = (c, 0.17); }
     }
     f.farms[i].plan = v.plan;
     f.farms[i].rent = v.rent.max(0.0);

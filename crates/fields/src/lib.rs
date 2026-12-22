@@ -354,7 +354,7 @@ impl Part for Fields {
                 && self.lives[i].herds.iter().all(|h| h.heads.is_finite() && h.heads >= 0.0)
                 && self.slots[i].iter().all(|s| s.stands.is_finite() && s.gives.is_finite());
             if !sound { out.push(format!("fields: tract {i} holds a number that is none")); }
-            let used: f32 = self.slots[i][..FIELDS].iter().map(Slot::takes).sum();
+            let used: f32 = self.slots[i][..FIELDS_KEPT].iter().map(Slot::takes).sum();
             if used > self.ground[i][PLOUGH] * 1.02 + 1.0 { out.push(format!("fields: tract {i} has {used} ha of crops on {} ha of ploughland", self.ground[i][PLOUGH])); }
             let t = self.town_of[i];
             if t != NOWHERE && farmed(&self.ground[i]) > 0.1 && !self.towns.get(t as usize).is_some_and(|t| t.alive) { out.push(format!("fields: tract {i} is farmed for a town that is not there")); }

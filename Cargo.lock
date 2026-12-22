@@ -106,6 +106,7 @@ dependencies = [
  "glam",
  "kit",
  "land",
+ "market",
  "matter",
  "planet",
  "pollster",

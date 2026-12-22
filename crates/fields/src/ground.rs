@@ -214,9 +214,9 @@ pub(crate) fn fields_round(f: &mut Fields, look: &Look) {
     let weekday = look.day.of_week() as usize;
     slots.par_iter_mut().enumerate().skip(weekday).step_by(7).for_each(|(i, slots)| {
         let ha = ground[i][PLOUGH];
-        if ha <= 0.0 && slots[..FIELDS].iter().all(Slot::is_free) { return; }
+        if ha <= 0.0 && slots[..FIELDS_KEPT].iter().all(Slot::is_free) { return; }
         let plan = &farms[i].plan;
-        for s in slots[..FIELDS].iter_mut().filter(|s| !s.is_free()) {
+        for s in slots[..FIELDS_KEPT].iter_mut().filter(|s| !s.is_free()) {
             let share = plan.iter().find(|p| p.0 == s.crop).map_or(0.0, |p| p.1);
             if s.stage == Stage::Bare {
                 s.ha = share * ha;
@@ -224,8 +224,8 @@ pub(crate) fn fields_round(f: &mut Fields, look: &Look) {
             }
         }
         for (crop, share) in plan.iter().filter(|p| p.0 != NONE && p.1 > 0.0) {
-            if slots[..FIELDS].iter().any(|s| s.crop == *crop) { continue; }
-            let Some(s) = slots[..FIELDS].iter_mut().find(|s| s.is_free()) else { continue };
+            if slots[..FIELDS_KEPT].iter().any(|s| s.crop == *crop) { continue; }
+            let Some(s) = slots[..FIELDS_KEPT].iter_mut().find(|s| s.is_free()) else { continue };
             let (_, [sow, reap]) = lay.crop_at(i, *crop as usize);
             *s = Slot { crop: *crop, sow, reap, ha: share * ha, ..Slot::default() };
         }
@@ -266,7 +266,7 @@ pub(crate) fn hold_against(f: &mut Fields, look: &Look, i: usize) {
         s.stands *= by;
     };
     let slots = &mut f.slots[i];
-    for s in slots[..FIELDS].iter_mut() { shrink(s, less(PLOUGH)); }
+    for s in slots[..FIELDS_KEPT].iter_mut() { shrink(s, less(PLOUGH)); }
     shrink(&mut slots[HAY], less(MEADOW));
     shrink(&mut slots[TREES], less(ORCHARD));
     shrink(&mut slots[COPPICE], less(PLANTED));
@@ -503,7 +503,7 @@ pub(crate) fn new_rows(f: &mut Fields, look: &Look) {
             key: t.key,
             gone,
             area_ha: (t.area_m2 as f64 / M2) as f32,
-            plan: [(NONE, 0.0); FIELDS],
+            plan: [(NONE, 0.0); FIELDS_KEPT],
             ..Farm::default()
         });
         f.town_of.push(NOWHERE);
