@@ -12,7 +12,8 @@ The last line is LANDED (or DRY OK) with the minutes of each step, or STOPPED wi
 
 Plain Python 3, no packages. Environment: ISOSTATE_GATE_SCRATCH (the scratch worktree), ISOSTATE_GATE_TARGET
 (cargo's target folder, kept between runs), ISOSTATE_GLOBE_CACHE and ISOSTATE_SAVES (defaults under the gate's
-folder in the common git directory).
+folder in the common git directory). The builds, the tests and the picture get an APPDATA of the gate's own,
+whatever the caller's is: on Windows the player's saved games are found under it.
 """
 import argparse, ctypes, json, os, re, shutil, subprocess, sys, time, uuid, zlib
 
@@ -419,6 +420,11 @@ def main():
         env["CARGO_TARGET_DIR"] = os.path.abspath(os.environ.get("ISOSTATE_GATE_TARGET") or os.path.join(sc, "target"))
         env.setdefault("ISOSTATE_GLOBE_CACHE", os.path.join(gdir, "planets"))
         env.setdefault("ISOSTATE_SAVES", os.path.join(gdir, "saves"))
+        # the player's own folder is found under APPDATA on Windows, so nothing run here is told the real one.
+        # (Set and not setdefault: Windows always gives one. cargo and rustup find their folders by CARGO_HOME,
+        # RUSTUP_HOME and the home folder, never by APPDATA.)
+        env["APPDATA"] = os.path.join(gdir, "appdata")
+        os.makedirs(env["APPDATA"], exist_ok=True)
         changed = git("diff", "--name-only", base, made, cwd=sc).splitlines()
         cmds, picture = [], False
         if all(f.startswith("docs/") or f.endswith(".md") for f in changed) and not a.full:
