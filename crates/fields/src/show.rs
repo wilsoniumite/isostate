@@ -28,7 +28,10 @@ pub(crate) fn post(f: &Fields, night: &Night, board: &mut Board) {
         let slots = &f.slots[i];
         line.snow = f.lives[i].snow;
         line.season = slots[..FIELDS_KEPT].iter().chain(&slots[TREES..=TREES]).filter(|s| !s.is_free()).max_by(|a, b| a.ha.total_cmp(&b.ha).then(b.crop.cmp(&a.crop))).map_or(0.0, Slot::season);
-        if i % 7 == weekday { write(f, lay, night.givens, &rules, i, line); }
+        // Where it sells is told on the same night, and with it who works there: people go
+        // along with their land.
+        let sells = (f.town_of[i] != NOWHERE).then_some(TownId(f.town_of[i]));
+        if i % 7 == weekday || line.market != sells { write(f, lay, night.givens, &rules, i, line); }
     });
 }
 
