@@ -42,6 +42,8 @@ base::givens! { pub(crate) GIVENS:
     FLOOR_COOLS = 70.0, "million years", Unchecked, "Parsons and Sclater 1977";
     /// Crust thicker than this is too warm at its foot to hold itself up and flows out to the sides, which makes high plains of what would be peaks.
     CRUST_FLOWS = 60.0, "km", Unchecked, "Tibet and the Altiplano stand on 65 to 70";
+    /// How long the root of a range goes on lifting it. In the cold and under the weight its rock turns as heavy as what lies below, and an old range is not lifted again for all that is worn off it.
+    ROOT_LASTS = 120.0, "million years", Unchecked, "Fischer 2002: the roots of old ranges carry a quarter of what those of young ones do";
     /// Slow swelling and sinking of what lies below the plates, which drowns the middle of a continent in one age and lifts it in another.
     SWELL = 260.0, "m", Unchecked, "a few hundred metres are read from old shorelines";
     /// Over what distance the crust holds a load up together with its surroundings.
@@ -438,6 +440,15 @@ impl Crust {
         }
         let parts = Said::new("planet.happens.part");
         if torn_km2 > 0.012 * 4.0 * maths::PI * s.radius_km * s.radius_km && !said.contains(&parts) { said.push(parts); }
+
+        // Old roots grow heavy and are counted with what lies below the crust.
+        let stays = maths::exp(-AGE_MY.value / ROOT_LASTS.value);
+        for x in 0..n {
+            if from[x] == NONE || !land[x] { continue; }
+            // What this age has added is young.
+            let old = (before[x].min(crust_km[x]) - USUAL_CRUST.value).max(0.0);
+            crust_km[x] -= old * (1.0 - stays);
+        }
 
         // Too thick a crust is warm and soft at its foot and flows out sideways.
         let holds = USUAL_CRUST.value + (CRUST_FLOWS.value - USUAL_CRUST.value) * young;
