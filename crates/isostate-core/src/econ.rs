@@ -703,6 +703,13 @@ pub fn month_ledger(st: &mut State, C: &Content, P: &Params) -> Ledger {
     let offered = prices::offered(st);
     let shops: Vec<crate::wants::Shop> = (0..T).map(|t| crate::wants::Shop::at(offered.row(t), &servers, &needs)).collect();
     let least = crate::wants::least_costs(&shops, C.S);
+    // what the month's households pay: the town's price, but where the shelf of a
+    // good the land grows is short, the price at which they take only what it
+    // holds (docs/rules/prices.md, "What the land grows", item 5). It is theirs
+    // alone: the works, the land, a load between towns and the books read the
+    // town's price, which is a cost. What they pay over it stays with the
+    // merchants who held the shelf.
+    let kitchen = crate::line::kitchen(st, &offered);
     // the cost of the bare living a head, the cheapest way
     let subcost: Vec<f64> = (0..T).map(|t| pairwise_sum_by(C.S, |s| C.subsistence[s] * least[(t, s)])).collect();
     // the ledger (ledger.rs): every buyer's asks of the month, a line each; the
@@ -752,9 +759,13 @@ pub fn month_ledger(st: &mut State, C: &Content, P: &Params) -> Ledger {
             bill_unit[(u, c)] = bill.units[c];
         }
         A[u] = C.sector_A[s] * mult;
-        // a run's revenue at the town's price, less its carriage to market (`ex_tau`);
-        // under joint, of what the merchants take
-        let npr = crate::joint::sector_revenue(st, C, s, t, &pe) - ex_tau[u] - in_unit;
+        // a run's revenue at the town's price less the merchant's spread, which the
+        // merchants keep of what they pay the land (below), less its carriage to market
+        // (`ex_tau`); under joint, of what the merchants take. (Until 21 December 2026
+        // the hands were hired at the whole price, so a sector whose land's share is
+        // under the spread paid its hands more than its make fetched and its rent was
+        // always below nothing: docs/designs/coal.md.)
+        let npr = (1.0 - P.merchant_spread) * crate::joint::sector_revenue(st, C, s, t, &pe) - ex_tau[u] - in_unit;
         Cc[u] = if npr > 0.0 && f[u] > 0.0 { (1.0 - alpha[u]) * A[u] * f[u] * npr } else { 0.0 };
     }
     // harvest: what can be seen of the year's weather when the hands are hired
@@ -1357,7 +1368,7 @@ pub fn month_ledger(st: &mut State, C: &Content, P: &Params) -> Ledger {
                 crate::wants::Buyer { heads: lord_pop[t], money: lord_budget[t], held: &held[1], weights: &w_t },
             ];
             let mk = crate::wants::Market {
-                price: offered.row(t),
+                price: kitchen.as_ref().unwrap_or(&offered).row(t),
                 stock: st.inv.row(t),
                 others: day.row(t),
                 plant: &plant_ask[t * G..(t + 1) * G],
@@ -1751,7 +1762,9 @@ pub fn month_ledger(st: &mut State, C: &Content, P: &Params) -> Ledger {
     engel::note_month(st, &hh_need, &pc, &subcost, &hand_pop);
 
     // households and landlords buy goods; households pay urban rent
-    let p = &st.price;
+    // (at the kitchens' prices where a shelf was short: `line::kitchen`)
+    let kitchen_paid = crate::line::kitchen(st, &st.price);
+    let p = kitchen_paid.as_ref().unwrap_or(&st.price);
     let hh_spend = ledger.paid(C, p, &[(Buyer::Households, Trade::Day)]);
     let lord_spend = ledger.paid(C, p, &[(Buyer::Landlords, Trade::Day)]);
     for t in 0..T {
@@ -2019,9 +2032,23 @@ pub fn month_ledger(st: &mut State, C: &Content, P: &Params) -> Ledger {
                 at[t] = i;
             }
             let mut sent = vec![0.0; na * G];
+            // (a good of the land's: what the land did not bring in of what the line
+            // reckoned is short for all who were to have it alike, the town itself
+            // and the towns it sends to)
+            // (what went from the shelf's surplus goes whole)
+            let (reck, shelf_sent, all_sent) = (&st.line.land_reck, &st.line.shelf_sent, &st.line.sent);
             for &(s, t, g, q) in &st.line.flows {
                 let (i, j) = (at[s], at[t]);
                 if i != usize::MAX && j != usize::MAX && i != j && q > 0.0 {
+                    let k = s * G + g;
+                    let q = match (reck.get(k), all_sent.get(k)) {
+                        (Some(&r), Some(&all)) if r > 0.0 && all > 0.0 => {
+                            let came = (prod_TG[(s, g)] / r).clamp(0.0, 1.0);
+                            let shelf = shelf_sent.get(k).copied().unwrap_or(0.0).clamp(0.0, all);
+                            q * (shelf + (all - shelf) * came) / all
+                        }
+                        _ => q,
+                    };
                     qt[(i * na + j) * G + g] += q;
                     sent[i * G + g] += q;
                 }

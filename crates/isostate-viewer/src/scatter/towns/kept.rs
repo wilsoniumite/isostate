@@ -2386,7 +2386,8 @@ mod tests {
     }
 
     /// The same on island 7 under the game's rules, played to 1900 and read
-    /// back from its record: in 1870 and 1900 every house of its towns stands
+    /// back from its record: in 1870 and 1900 (and in 1770, 1800 and 1830 since
+    /// 22 December 2026) every house of its towns stands
     /// where it stood with every road drawn, the same house, though some
     /// roads through its towns are not worn and are drawn as the towns'
     /// streets. (It leans on no history of the island but the traffic being
@@ -2403,6 +2404,11 @@ mod tests {
         // the plans on the price's path, 19 December 2026, the carts wore every road of those
         // four, so the islands after them are played too; with a works' growth paid from its
         // own earnings, the same day, island 9 is the first with one.)
+        // (1870 and 1900 alone until 22 December 2026. With what the land grows on the month's
+        // line the carts wear every road of all twelve islands in both years, so 1770, 1800 and
+        // 1830 are read before them: the case is the first island with a road its carts have
+        // not worn in one of the five years, and the lines printed say which. It is island 2
+        // in 1770, the fourth played: two lengths of road drawn as streets, 1,672 houses.)
         let mut streets_seen = 0;
         for island in [7, 3, 11, 2, 1, 4, 5, 6, 8, 9, 10, 12] {
             let mut game = isostate_core::save::Game::small(island, 0);
@@ -2418,7 +2424,7 @@ mod tests {
             let houses = |l: &Layout| -> Vec<(((i32, u8), i32), u32, [u32; 2], i32, What)> {
                 l.standing.iter().zip(&l.whats).map(|(s, w)| ((s.lot.pl.run, s.lot.pl.index), s.lot.cell, [s.lot.pl.p.x.to_bits(), s.lot.pl.p.y.to_bits()], s.year, *w)).collect()
             };
-            for k in [120, 150] {
+            for k in [20, 50, 80, 120, 150] {
                 let worn = laid(&r, &g, k, &|_, _| false);
                 crate::network::ALL_IN_TEST.with(|a| a.set(true));
                 let before = laid(&r, &g, k, &|_, _| false);

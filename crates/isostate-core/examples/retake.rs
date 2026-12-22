@@ -15,7 +15,20 @@
 //! slowest year's seconds.
 //!
 //! It reads only what main's core has too, so that the same file measures a
-//! branch and main beside it.
+//! branch and main beside it; but for `--dear`, which reads the price the
+//! month's kitchens pay where a shelf of grain is short (`line::kitchen`,
+//! docs/rules/prices.md, "What the land grows", since 21 December 2026).
+//!
+//! `--dear N` adds a line a month for the N most peopled towns, `K`: grain's
+//! price there (the line's, a cost) and what the kitchens pay; and a line a
+//! year, `D`: the town-months of the year in which the kitchens paid over a
+//! tenth more than the town's price and over twice it, the dearest of them,
+//! and the year's mean prices of grain (the line's and the kitchens'), fodder
+//! and meat in the largest town; and at each half-century's end a line `B` for
+//! each good the land grows: the town-months in which the town's land had steps
+//! on the line, those in which a kept load's worth ended them (the reach), and
+//! those in which the month's buyers took all of the dearest of them, so that
+//! the land's price would have stood higher but for the reach.
 //!
 //!     ISOSTATE_THREADS=1 cargo run --profile work -p isostate-core --example retake -- \
 //!         --seed 7 --start half --end 2050 [--saves DIR --at 1900,1950] [--unmet 12]
@@ -42,6 +55,9 @@ fn main() {
     let saves = arg("--saves").map(std::path::PathBuf::from);
     let at: Vec<i64> = arg("--at").map_or_else(Vec::new, |s| s.split(',').map(|y| y.parse().expect("a year")).collect());
     let top: usize = arg("--unmet").map_or(0, |s| s.parse().expect("a count"));
+    let dear: usize = arg("--dear").map_or(0, |s| s.parse().expect("a count"));
+    // `--stop Y`: play to Y and no further (a game is made to end in 1900 or after)
+    let stop: i64 = arg("--stop").map_or(end, |s| s.parse().expect("a year"));
     let mut g = match arg("--open") {
         Some(path) => {
             let (_, g, _): (_, Game, Packed) = save::open_file(std::path::Path::new(&path)).expect("the save");
@@ -71,10 +87,16 @@ fn main() {
     // (year, cpu, clock, people, hungry)
     let mut rows: Vec<(i64, f64, f64, f64, f64)> = Vec::new();
     let mut stopped = None;
-    'years: while g.last_year() < end {
+    // the land's reach, by good: (the half-century's end, town-months laid, ended by the reach, bound)
+    let land_goods: Vec<usize> = (0..g.sim.content.G).filter(|&k| g.sim.st.line.land.get(k).copied().unwrap_or(false)).collect();
+    let mut bound: Vec<Vec<(i64, usize, usize, usize)>> = vec![Vec::new(); land_goods.len()];
+    'years: while g.last_year() < end.min(stop) {
         let (c0, t0) = (process_cpu_seconds(), Instant::now());
         let mut hungry = 0usize;
         let mut baskets = isostate_core::basket::Sums::default();
+        // the dear months of the year: town-months counted, those over a tenth and over
+        // twice, the dearest (ratio, town, month), and the largest town's sums
+        let mut dm = (0usize, 0usize, 0usize, (1.0f64, usize::MAX, 0usize), [0.0f64; 4], 0usize);
         loop {
             let done = match g.month() {
                 Ok(d) => d,
@@ -86,6 +108,48 @@ fn main() {
             let st = &g.sim.st;
             hungry += (st.engel.meals.month.hungry > 0.0) as usize;
             baskets.add_month(st, &g.sim.content, &g.sim.params);
+            if dear > 0 {
+                let C = &g.sim.content;
+                let mark = ((g.last_year() + 1 - 1751).div_euclid(50) + 1) * 50 + 1750;
+                for (j, &k) in land_goods.iter().enumerate() {
+                    if bound[j].last().is_none_or(|x| x.0 != mark) {
+                        bound[j].push((mark, 0, 0, 0));
+                    }
+                    let at = bound[j].last_mut().expect("a half-century");
+                    for t in (0..st.T_max).filter(|&t| st.town_active[t]) {
+                        let i = t * C.G + k;
+                        let r = st.line.land_reach.get(i).copied().unwrap_or(f64::NAN);
+                        at.1 += !r.is_nan() as usize;
+                        at.2 += r.is_finite() as usize;
+                        at.3 += st.line.land_bound.get(i).copied().unwrap_or(false) as usize;
+                    }
+                }
+                let grain = C.gi("grain");
+                let kitchen = isostate_core::line::kitchen(st, &st.price);
+                let paid = |t: usize| kitchen.as_ref().map_or(st.price[(t, grain)], |k| k[(t, grain)]);
+                let mut towns: Vec<usize> = (0..st.T_max).filter(|&t| st.town_active[t] && st.price[(t, grain)].is_finite() && st.price[(t, grain)] > 0.0).collect();
+                towns.sort_by(|&a, &b| st.pop[b].total_cmp(&st.pop[a]).then(a.cmp(&b)));
+                let month = dm.5;
+                for &t in &towns {
+                    let r = paid(t) / st.price[(t, grain)];
+                    dm.0 += 1;
+                    dm.1 += (r > 1.1) as usize;
+                    dm.2 += (r > 2.0) as usize;
+                    if r > dm.3.0 {
+                        dm.3 = (r, t, month);
+                    }
+                }
+                if let Some(&t) = towns.first() {
+                    let at = |name: &str| C.good_name.iter().position(|n| n == name).map_or(f64::NAN, |k| st.price[(t, k)]);
+                    dm.4[0] += st.price[(t, grain)];
+                    dm.4[1] += paid(t);
+                    dm.4[2] += at("grass");
+                    dm.4[3] += at("meat");
+                }
+                let cols: Vec<String> = towns.iter().take(dear).map(|&t| format!("{} line {:.4} kitchen {:.4}", st.town_name[t], st.price[(t, grain)], paid(t))).collect();
+                println!("K {} m{} {}", g.last_year() + 1, month, cols.join(" | "));
+                dm.5 += 1;
+            }
             waited.resize(st.F_count, 0);
             for f in 0..st.F_count {
                 let o = st.f_order_K.get(f).copied().unwrap_or(0.0);
@@ -122,6 +186,25 @@ fn main() {
             y.v[11],
             y.v[18]
         );
+        if dear > 0 && dm.5 > 0 {
+            let n = dm.5 as f64;
+            let big = (0..st.T_max).filter(|&t| st.town_active[t]).max_by(|&a, &b| st.pop[a].total_cmp(&st.pop[b]).then(b.cmp(&a)));
+            println!(
+                "D {} grain: {} town-months, the kitchens paid over a tenth more in {} and over twice in {}; the dearest {:.2} times ({}, m{}); the largest town ({}): grain {:.4}, the kitchens' {:.4}, fodder {:.4}, meat {:.4}",
+                y.year,
+                dm.0,
+                dm.1,
+                dm.2,
+                dm.3.0,
+                if dm.3.1 == usize::MAX { "none" } else { st.town_name[dm.3.1].as_str() },
+                dm.3.2,
+                big.map_or("none", |t| st.town_name[t].as_str()),
+                dm.4[0] / n,
+                dm.4[1] / n,
+                dm.4[2] / n,
+                dm.4[3] / n
+            );
+        }
         rows.push((y.year, cpu, clock, y.v[0], hungry as f64));
         if top > 0 && (y.year % 50 == 0 || y.year == end) {
             unmet_by_good(&g, top);
@@ -137,6 +220,18 @@ fn main() {
     match &stopped {
         Some(e) => println!("STOPPED: {e}"),
         None => println!("the money check held every month"),
+    }
+    for (j, &k) in land_goods.iter().enumerate() {
+        for &(mark, laid, cut, took) in &bound[j] {
+            if laid > 0 {
+                println!(
+                    "B to {mark} {}: the land had steps in {laid} town-months; a kept load's worth ended them in {cut} ({:.1}%); the buyers took all of the dearest in {took} ({:.1}%)",
+                    g.sim.content.good_name[k],
+                    100.0 * cut as f64 / laid as f64,
+                    100.0 * took as f64 / laid as f64
+                );
+            }
+        }
     }
     let middle = |mut v: Vec<f64>| -> f64 {
         v.retain(|x| x.is_finite());

@@ -10,6 +10,8 @@ What changed for a player in each marked version, the newest first. The game sho
 
 **A town's people, counted honestly.** The Towns tab shows each town's people in town beside its market area. The News says when a district changes its market town, and that nobody moves. A new town's first people were its district's all along. They never packed a single trunk.
 
+**Bread costs what the last loaf costs.** Grain, wool, fodder and the fibres are now priced like made goods. A town its neighbours' fields can feed is fed the same month. One town paid fifteen times its neighbour's price for grain, and went hungry. The carters have been given a map.
+
 **Prices come from what making costs.** A made good costs what the last maker it needs spends. Factories run as far as buyers need them, and new ones are built to fit. The poorest buy the few foods at the lowest prices, not one alone. The merchants' guesswork retires on a modest pension.
 
 **Women, children and the old work at home.** Spinning, sewing and salting fill the hours the market does not buy. Their goods cost those hours at what home work earns. A town short of salt salts no meat, however cheap salt is said to be.

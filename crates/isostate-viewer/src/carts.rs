@@ -776,18 +776,60 @@ mod tests {
         // tests' towns, and island 11 has 3 rounds in 1800 and 1 in 1900. Of seeds 1 to 12,
         // islands 1 and 12 still have four rounds or more in each of the three years and cross
         // bridges in both cases, island 1 3 and 5, island 12 3 and 3; island 1 is played.)
+        // (Four rounds or more until 22 December 2026. With what the land grows on the month's
+        // line island 1 has 6, 5 and 3 rounds in the three years and crosses 3 bridges in both
+        // cases. Of seeds 1 to 12 none has four rounds in 1900, and island 1 alone has three in
+        // every year with three bridges crossed in both cases, so three are asked of it:
+        // `which_island_the_carts_test_can_be_played_on`, below, prints them all.)
         let r = crate::live::played_at_stage(1, 150, 1).expect("the game starts");
         let g = world::build_ground(&r);
         let cen = network::centres(&r);
         // (And a third time as the game draws them, by what they carry (`network::ROAD_CARRIES`,
         // 21 December 2026): on the tests' small land few roads carry enough, so there it is
         // asked only that some cart goes out in the three years.)
-        for (all, worn, rounds, crossed) in [(true, false, 4, 3), (false, true, 4, 3), (false, false, 0, 0)] {
+        for (all, worn, rounds, crossed) in [(true, false, 3, 3), (false, true, 3, 3), (false, false, 0, 0)] {
             network::ALL_IN_TEST.with(|a| a.set(all));
             network::WORN_IN_TEST.with(|a| a.set(worn));
             assert!(keep_to_their_roads(&r, &g, &cen, rounds, crossed) > 0, "no cart goes out on the roads as they are drawn");
             network::ALL_IN_TEST.with(|a| a.set(false));
             network::WORN_IN_TEST.with(|a| a.set(false));
+        }
+    }
+
+    /// Which of the islands 1 to 12 the test above can be played on: for each, with every
+    /// road drawn and with the roads the carts wore, the carters' rounds in 1800, 1850 and
+    /// 1900 and the bridges their carts cross in the three years. Run by hand when the
+    /// game's trade moves and the island played no longer has its rounds (22 December 2026):
+    ///
+    ///     cargo test --profile work -p isostate-viewer -- --ignored --nocapture which_island_the_carts
+    #[test]
+    #[ignore]
+    fn which_island_the_carts_test_can_be_played_on() {
+        for seed in 1..=12u64 {
+            let Ok(r) = crate::live::played_at_stage(seed, 150, 1) else {
+                eprintln!("island {seed}: does not start");
+                continue;
+            };
+            let g = world::build_ground(&r);
+            let cen = network::centres(&r);
+            for all in [true, false] {
+                network::ALL_IN_TEST.with(|a| a.set(all));
+                network::WORN_IN_TEST.with(|a| a.set(!all));
+                let (mut rounds, mut crossed) = (Vec::new(), 0);
+                for year in [1800, 1850, 1900] {
+                    let k = (year - r.y0) as usize;
+                    if k >= r.filled {
+                        rounds.push(0);
+                        continue;
+                    }
+                    let c = check(&r, &g, &cen, k);
+                    rounds.push(c.rounds);
+                    crossed += c.cart_bridges.len();
+                }
+                network::ALL_IN_TEST.with(|a| a.set(false));
+                network::WORN_IN_TEST.with(|a| a.set(false));
+                eprintln!("island {seed}, {}: rounds {rounds:?}, bridges crossed {crossed}", if all { "every road drawn" } else { "the roads the carts wore" });
+            }
         }
     }
 

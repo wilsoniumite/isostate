@@ -49,8 +49,21 @@
 //! line itself is kept in no save; the next month's starts from what it
 //! leaves (`Was`), which is kept.
 //!
-//! The goods the land gives keep their own rule until the land's season
-//! (supply.md, piece 4): their prices move at the month's end, as before.
+//! **What the land grows is on the line too** (since 21 December 2026;
+//! `land_goods`, `land::Slope`): the farm's grain, the pasture's wool, the
+//! meadow's fodder, flax, hemp and cotton. Their ways are the land's own
+//! month up its slope, a step for each small rise of the price, and loads
+//! brought from another town's land or its shelf; the land hires at the price
+//! the line finds, the same month. Two things are theirs alone. Where the
+//! month's shelf is short, the town's households pay the price at which they
+//! take only what it holds (`Line::shelf_price`, `kitchen`): a short shelf is
+//! rationed by a price and not by the queue. That price is the kitchens'
+//! alone: the town's price, which the works pay, the land hires on, a load
+//! is bought at and the books read, stays the cost of the last way needed.
+//! And nobody sells under what a kept load is worth, the land's price less
+//! waiting and spoiling for the months a glut will last. What is felled, dug
+//! or caught (wood, fish, stone, clay, coal, the ores) keeps the merchants'
+//! rule: its prices move at the month's end, as before.
 
 use std::cmp::Ordering;
 use std::collections::{BTreeMap, BinaryHeap};
@@ -63,6 +76,7 @@ use crate::params::Params;
 use crate::state::State;
 use crate::wants::{Chose, Need};
 
+mod land;
 pub mod sweep;
 
 /// What a month's line leaves the next (kept in a save, so that a game opened
@@ -205,7 +219,33 @@ pub fn made_goods(C: &Content) -> Vec<bool> {
             made[g] = false;
         }
     }
+    // and what the land grows, whose ways are the land's month up its slope
+    for (x, &land) in made.iter_mut().zip(&land_goods(C)) {
+        *x |= land;
+    }
     made
+}
+
+/// The goods of the land's that the line prices (docs/rules/prices.md, "The
+/// land's goods on the line"): what the land grows. Every good of a land use
+/// that tills its ground or grazes it: the farm's grain, the pasture's wool,
+/// the meadow's fodder, flax, hemp and cotton. These uses bid
+/// for the same squares, so they are priced by one rule or the land is bid
+/// for by one quick price against slow ones. What is dug or felled draws down
+/// a stock in the ground or on it, and keeps the merchants' rule until the
+/// land's season (supply.md, piece 4).
+pub fn land_goods(C: &Content) -> Vec<bool> {
+    let mut land = vec![false; C.G];
+    for (s, outs) in C.sector_outputs.iter().enumerate() {
+        if (C.tilled(s) || C.grazed(s)) && !crate::mines::is_extractive(C, s) {
+            for &(g, y) in outs {
+                if y > 0.0 && g < C.G {
+                    land[g] = true;
+                }
+            }
+        }
+    }
+    land
 }
 
 /// The made goods in the order their costs pass: a good after the goods its
@@ -271,6 +311,11 @@ pub enum From {
     Order(usize),
     /// a plan read on the line
     Plan,
+    /// the town's land, a step up its slope (`land::Slope`)
+    Land,
+    /// what the town's shelf holds of a good the land grows past its own next
+    /// month's asking, for another town to fetch at what a kept load is worth
+    Shelf,
 }
 
 /// One way of getting a good: its town, what a unit costs at that town's
@@ -309,7 +354,7 @@ struct Run {
 /// Works `f`'s run as the line costs it, at shops of capacity `K` (its own
 /// where it stands, what it has on order where nothing stands yet): None
 /// where it makes no good the line prices.
-fn run_of(st: &State, C: &Content, P: &Params, made: &[bool], f: usize, K: f64) -> Option<Run> {
+fn run_of(st: &State, C: &Content, P: &Params, made: &[bool], land: &[bool], f: usize, K: f64) -> Option<Run> {
     let care = crate::care::method(C);
     let (t, m) = (st.f_town[f], st.method(f));
     if !st.town_active.get(t).copied().unwrap_or(false) {
@@ -339,10 +384,14 @@ fn run_of(st: &State, C: &Content, P: &Params, made: &[bool], f: usize, K: f64) 
             }
         }
     }
-    // (the line asks a works' made inputs of their own lines, and only the goods the land gives
-    // keep their own rule: a works expects of these the share the town got of each last month,
-    // and of the rest all it asks; what the month's market gives it then limits what it makes)
-    let fill = inputs.iter().filter(|&&(k, q)| q > 0.0 && !made[k]).map(|&(k, _)| land_share(st, t, k)).fold(1.0f64, f64::min);
+    // (the line asks a works' made inputs of their own lines: a works expects of each good
+    // the land gives the share the town got of it last month, and of the rest all it asks;
+    // what the month's market gives it then limits what it makes. What the land grows is on
+    // the line since 21 December 2026 and a works still expects of it what the town got: its
+    // price climbs by a month's keeping, and a shortage can last. Which goods the land
+    // grows is read from the content (`land`), never from last month's line: a save keeps
+    // no line, and a game opened from one must play as the game that wrote it)
+    let fill = inputs.iter().filter(|&&(k, q)| q > 0.0 && (!made[k] || land.get(k).copied().unwrap_or(false))).map(|&(k, _)| land_share(st, t, k)).fold(1.0f64, f64::min);
     let cart = crate::carriage::freight_at(st, P, t) * C.weight[g] * st.dcatch[cell];
     // (a works' hands come to it at the hiring's pace, `labor_adjust_firm` of the gap a
     // month, and it works up what they can: econ's `firm_demand` and `q_des`)
@@ -391,8 +440,14 @@ pub fn fuels_had(st: &State, C: &Content, t: usize) -> Vec<f64> {
 
 /// The least of `land_share` over the goods of the land's a run of method `m`
 /// takes in town `t`: what a plan expects its plant to work at for want of them.
+/// The goods are told from the content alone (what a land use gives, and what
+/// no method and no hand makes), never from last month's line: a save keeps no
+/// line, and a game opened from one must plan as the game that wrote it.
 pub fn land_share_of(st: &State, C: &Content, t: usize, m: usize) -> f64 {
-    (0..C.G).filter(|&k| C.m_in[(m, k)] > 0.0 && !st.line.made.get(k).copied().unwrap_or(false)).map(|k| land_share(st, t, k)).fold(1.0f64, f64::min)
+    let of_the_land = |k: usize| {
+        C.sector_outputs.iter().any(|outs| outs.iter().any(|&(g, _)| g == k)) || !(C.method_outputs.iter().any(|outs| outs.iter().any(|&(g, y)| g == k && y > 0.0)) || hand_of(C, k).is_some())
+    };
+    (0..C.G).filter(|&k| C.m_in[(m, k)] > 0.0 && of_the_land(k)).map(|k| land_share(st, t, k)).fold(1.0f64, f64::min)
 }
 
 /// What each town's works expect of each good at the start of a month
@@ -421,8 +476,8 @@ fn learn_land(st: &State) -> Vec<f64> {
 }
 
 /// The runs of the works standing that make a good the line prices.
-fn runs(st: &State, C: &Content, P: &Params, made: &[bool]) -> Vec<Run> {
-    (0..st.F_count).filter(|&f| st.f_alive[f] && st.f_K[f] > 1e-9).filter_map(|f| run_of(st, C, P, made, f, st.shop_K(f))).collect()
+fn runs(st: &State, C: &Content, P: &Params, made: &[bool], land: &[bool]) -> Vec<Run> {
+    (0..st.F_count).filter(|&f| st.f_alive[f] && st.f_K[f] > 1e-9).filter_map(|f| run_of(st, C, P, made, land, f, st.shop_K(f))).collect()
 }
 
 /// A run's cost a unit of its good at its town's market, at the prices `p`
@@ -491,6 +546,55 @@ impl Households {
         q
     }
 
+    /// What a town's households take of good `g` at `x` where some of the
+    /// other goods they chose are not to be had: what they ask of it by their
+    /// choice (`one`), and what they will seek of it at the market when a good
+    /// they chose for the same need is not on the shelf, as the market's second
+    /// round gives it them (`wants::clear_town`: a ration not had of one food
+    /// is sought of the cheapest still there, a unit of the need for a unit, as
+    /// far as the money meant for it goes), and never more than their money for
+    /// goods buys at `x`. `short(k)` is the share of what the town asks of good
+    /// `k` that it does not get; `row_x` is the caller's, to hold the town's
+    /// prices with `g` at `x`.
+    #[allow(clippy::too_many_arguments)]
+    fn one_sought(&self, t: usize, c: &Chosen, of_g: &[usize], row: &[f64], g: usize, x: f64, short: &dyn Fn(usize) -> f64, row_x: &mut Vec<f64>) -> f64 {
+        let mut q = self.one(t, c, of_g, row, g, x);
+        if !(x > 0.0) || !x.is_finite() {
+            return q;
+        }
+        row_x.clear();
+        row_x.extend_from_slice(row);
+        row_x[g] = x;
+        for &s in of_g {
+            let Some(&(_, prop_g)) = self.servers[s].iter().find(|v| v.0 == g) else { continue };
+            if !(prop_g > 0.0) {
+                continue;
+            }
+            let unit_g = x / prop_g;
+            // (it is sought of the cheapest a unit of the need of those still on the
+            // shelf: a good the town gets all it asks of is still there, one it comes
+            // short of is not)
+            if self.servers[s].iter().any(|&(j, prop)| j != g && prop > 0.0 && short(j) < SHORT_NONE && row[j] / prop < unit_g) {
+                continue;
+            }
+            for &(k, prop) in &self.servers[s] {
+                let lack = short(k);
+                if k == g || !(prop > 0.0) || !(lack > 0.0) || !row[k].is_finite() {
+                    continue;
+                }
+                let asked = self.one(t, c, &[s], row_x, k, row[k]);
+                if asked > 0.0 {
+                    let by_money = ((row[k] / prop) / unit_g).min(1.0);
+                    q += lack * asked * prop / prop_g * by_money;
+                }
+            }
+        }
+        // (and nobody buys more of a good than all their money for goods buys of it:
+        // the worth of a shilling is held along the price, a purse is not)
+        let purse: f64 = self.towns[t].money.iter().map(|x| x.max(0.0)).sum();
+        q.min(purse / x)
+    }
+
     /// Each group's choice at the prices `row` (infinite where none).
     fn choose(&self, t: usize, row: &[f64]) -> Chosen {
         let tw = &self.towns[t];
@@ -507,6 +611,10 @@ impl Households {
         Chosen { ch }
     }
 }
+
+/// Under this share of its asking not got, a good is on the shelf for whoever
+/// seeks it (`Households::one_sought`): a reading's tolerance, a twentieth.
+const SHORT_NONE: f64 = 0.05;
 
 /// What a town's buyers ask of one good at a price: the asks that do not read
 /// the price (`fixed`: the land's, the orders for plant and the ways' as they
@@ -555,8 +663,35 @@ pub struct Line {
     /// (T * G): what the makers were asked for at the price
     pub need: Vec<f64>,
     /// (T * G): which way set the price: 0 none, 1 a works, 2 brought, 3 the
-    /// hand, 4 the buyers between two ways, 5 a works to be built, 6 the shelf
+    /// hand, 4 the buyers between two ways, 5 a works to be built, 6 the shelf,
+    /// 7 the town's land
     pub set_by: Vec<u8>,
+    /// (T * G): for a good of the land's, the price at which the month's
+    /// buyers take only what the shelf holds, where that is over `price` (NaN
+    /// elsewhere): what they pay this month, and the land is paid
+    pub shelf_price: Vec<f64>,
+    /// (T * G): for a good of the land's, the cost of the dearest step of the
+    /// town's own land that any town took (NaN where none was taken): the
+    /// price its land hires at, and the least the good sells at there. A town
+    /// whose land feeds a dearer town pays what the dearer town's carters pay
+    /// for the load.
+    pub land_call: Vec<f64>,
+    /// (T * G): what the line reckoned the town's land would bring of the
+    /// good this month, for itself and for the towns it sends to
+    pub land_reck: Vec<f64>,
+    /// (T * G): for a good of the land's, the dearest step laid for the town's
+    /// own land where a kept load's worth ended its steps (`land::Slope::steps`,
+    /// the reach); infinite where the land itself ended them, NaN where none
+    /// were laid
+    pub land_reach: Vec<f64>,
+    /// (T * G): the month's buyers took all of that dearest step: the land's
+    /// price would have stood higher this month but for the reach
+    pub land_bound: Vec<bool>,
+    /// (G): the goods the land grows that the line prices (`land_goods`)
+    pub land: Vec<bool>,
+    /// (T * G): what the line sent to other towns from the town's shelf
+    /// (`From::Shelf`), of what it sent in all (`sent`)
+    pub shelf_sent: Vec<f64>,
     /// what a load kept a month is worth of next month's price, less what
     /// spoils: a month's interest at the rate taken off
     pub shelf: f64,
@@ -893,8 +1028,43 @@ struct Solved {
     moved: Vec<(usize, usize, f64, f64)>,
     /// (way, to, load, delivered cost): every take, the town's own included
     takes: Vec<(usize, usize, f64, f64)>,
+    /// by town: the price at which the month's buyers take only what the shelf
+    /// holds, where that is over the price (NaN elsewhere, and for every good
+    /// whose shelf is not rationed)
+    shelf: Vec<f64>,
     /// the heap's entries taken, for the turn's timer
     pops: u32,
+}
+
+/// What `solve` does for a good beside the cost of the last way needed.
+#[derive(Clone, Copy, Debug, Default)]
+struct Buyers {
+    /// Where every way is full and the buyers still ask more at the dearest,
+    /// the price is found where those who read it take what the ways give.
+    full: bool,
+    /// The month's buyers pay no less than the price at which they take only
+    /// what the shelf holds (`Solved::shelf`).
+    shelf: bool,
+}
+
+/// The price above `lo` at which an asking `need(x)`, which falls with the
+/// price, is no more than `have`: sought by doubling, then `root` between the
+/// last two. None where it is still more at a price a million million times
+/// `lo`: those who do not read the price ask more than there is, and no price
+/// makes room.
+fn above(lo: f64, have: f64, need: &mut dyn FnMut(f64) -> f64) -> Option<f64> {
+    if !(lo > 0.0 && lo.is_finite() && have > 0.0) {
+        return None;
+    }
+    let (mut a, mut b) = (lo, lo * 2.0);
+    for _ in 0..40 {
+        if need(b) <= have {
+            return Some(root(a, b, have, need));
+        }
+        a = b;
+        b *= 2.0;
+    }
+    None
 }
 
 /// The line of one good: `ways` with their towns, `lists[s]` the ways of town
@@ -915,8 +1085,10 @@ fn solve(
     buys: &dyn Fn(usize) -> bool,
     next_works: &dyn Fn(usize) -> f64,
     shelf: f64,
+    buyers: Buyers,
+    was: &dyn Fn(usize) -> f64,
 ) -> Solved {
-    let mut out = Solved { price: vec![f64::NAN; T], set_by: vec![0; T], need: vec![0.0; T], gives: vec![0.0; ways.len()], moved: Vec::new(), takes: Vec::new(), pops: 0 };
+    let mut out = Solved { price: vec![f64::NAN; T], set_by: vec![0; T], need: vec![0.0; T], gives: vec![0.0; ways.len()], moved: Vec::new(), takes: Vec::new(), shelf: vec![f64::NAN; T], pops: 0 };
     let mut left: Vec<f64> = ways.iter().map(|w| w.cap).collect();
     let mut served = vec![0.0f64; T];
     let mut level = vec![f64::NAN; T];
@@ -935,7 +1107,8 @@ fn solve(
     let next = |s: usize, t: usize, mut i: usize, left: &[f64]| -> Option<usize> {
         while i < lists[s].len() {
             let w = lists[s][i];
-            if left[w] > 0.0 && (s == t || ways[w].from != From::Hand) {
+            // (the hand makes for its own town alone; a shelf's surplus is for the others)
+            if left[w] > 0.0 && (s == t || ways[w].from != From::Hand) && (s != t || ways[w].from != From::Shelf) {
                 return Some(i);
             }
             i += 1;
@@ -1047,18 +1220,70 @@ fn solve(
             out.set_by[t] = 4;
             root(level[t], top, served[t], &mut |x| need_at(t, x, hh))
         } else {
+            // every way is full and they still ask more at the dearest: the buyers
+            // who read the price take what the ways give at the price at which they
+            // leave that much for next month (a kept load's worth, upward). They pay
+            // it (`Solved::shelf`); the line's price stays the dearest way's cost
+            if buyers.full && buys(t) {
+                if let Some(x) = above(top, served[t], &mut |x| need_at(t, x, hh)) {
+                    out.shelf[t] = x;
+                }
+            }
             top
         };
+    }
+    // the month's shelf: its buyers pay no less than the price at which those
+    // who read it take only what it holds past the asks that read no price
+    if buyers.shelf {
+        for &t in active {
+            let Some(a) = ask[t] else { continue };
+            if !buys(t) {
+                continue;
+            }
+            let room = a.stock - a.fixed;
+            let p = out.price[t];
+            if p.is_finite() && p > 0.0 {
+                if room > 0.0 && hh(t, p) > room * (1.0 + 1e-9) {
+                    if let Some(x) = above(p, room, &mut |x| hh(t, x)) {
+                        // (the dearer of this and what leaves next month its shelf, above)
+                        out.shelf[t] = if out.shelf[t] > x { out.shelf[t] } else { x };
+                    }
+                }
+                continue;
+            }
+            // no way reaches the town and it holds some: the shelf alone prices it.
+            // Where it holds more than is asked, between what a load kept from last
+            // month's price is worth and that price; where it holds less, last
+            // month's price stands (the line has no cost to go by) and its
+            // households pay the price at which they take what it holds
+            let p0 = was(t);
+            if !(room > 0.0 && p0.is_finite() && p0 > 0.0) {
+                continue;
+            }
+            let x = if hh(t, p0) > room {
+                if let Some(x) = above(p0, room, &mut |x| hh(t, x)) {
+                    out.shelf[t] = x;
+                }
+                p0
+            } else {
+                root(p0 * a.keep * shelf, p0, room, &mut |x| hh(t, x))
+            };
+            if x.is_finite() && x > 0.0 {
+                out.price[t] = x;
+                out.set_by[t] = 6;
+            }
+        }
     }
     out
 }
 
 /// Which kind of way way `w` of town `s` is to town `t`: 1 a works, 2
-/// brought, 3 the hand.
+/// brought, 3 the hand, 7 the town's own land.
 fn kind_of(w: &Way, s: usize, t: usize) -> u8 {
     match w.from {
         From::Hand => 3,
         _ if s != t => 2,
+        From::Land => 7,
         _ => 1,
     }
 }
@@ -1181,6 +1406,14 @@ pub fn month(st: &mut State, C: &Content, P: &Params, hh: Households) {
         for g in (0..G).filter(|&g| line.made[g]) {
             let p = line.price[t * G + g];
             if p.is_finite() && p > 0.0 && crate::prices::has_price(st, t, g) {
+                // (a good of the land's: the land hires at the cost of the dearest of
+                // its steps any town took, and the good sells for no less at home. Where
+                // the shelf is short the month's households pay more, `kitchen`: that
+                // price is theirs alone and is not put here)
+                let p = match line.land_call.get(t * G + g) {
+                    Some(&x) if x.is_finite() && x > p => x,
+                    _ => p,
+                };
                 st.price[(t, g)] = p;
                 st.pexp[(t, g)] = p;
                 if st.price_anchor.data.len() == st.price.data.len() {
@@ -1192,6 +1425,37 @@ pub fn month(st: &mut State, C: &Content, P: &Params, hh: Households) {
         }
     }
     st.line = line;
+}
+
+/// What the month's households pay for each good in each town: `base` (the
+/// towns' prices, or the shops' offers), but where the month's shelf of a good
+/// the land grows is short, the price at which they take only what it holds
+/// (`Line::shelf_price`). So a town has two prices for such a good in a dear
+/// month, and this one is the kitchens' alone. The works, the land, a load
+/// between towns and the books read the town's price, which is the cost of the
+/// last way needed; what the kitchens pay over it stays with the merchants who
+/// held the shelf. (For an hour on 21 December 2026 it was everybody's price:
+/// a works paid it for its inputs, a town's cost of living read it, and where
+/// the shelf alone priced a good the land hired on it. A crumb on a shelf then
+/// priced the good at what all the town's money for it buys of a crumb, and
+/// the next month began from there.) None where no shelf is short.
+pub fn kitchen(st: &State, base: &crate::mat::Mat) -> Option<crate::mat::Mat> {
+    let line = &st.line;
+    let G = line.goods;
+    if !line.on || G == 0 || base.cols != G {
+        return None;
+    }
+    let mut out: Option<crate::mat::Mat> = None;
+    for (k, &x) in line.shelf_price.iter().enumerate() {
+        if !(x.is_finite() && x > 0.0) {
+            continue;
+        }
+        let (t, g) = (k / G, k % G);
+        if t < base.rows && base[(t, g)].is_finite() && x > base[(t, g)] {
+            out.get_or_insert_with(|| base.clone())[(t, g)] = x;
+        }
+    }
+    out
 }
 
 thread_local! {
@@ -1226,6 +1490,73 @@ pub struct Held {
     pub home_idle: f64,
 }
 
+/// What the month's line found for one good in one town, for a probe to print.
+#[derive(Clone, Copy, Debug, Default)]
+pub struct Found {
+    /// the line's price and what set it (`Line::set_by`)
+    pub price: f64,
+    pub set_by: u8,
+    /// the load it needed of the ways, for next month
+    pub need: f64,
+    /// the asks that read no price as the month opened, and the shelf then
+    pub fixed: f64,
+    pub stock: f64,
+    /// what its households ask at the line's price
+    pub homes: f64,
+    /// what its land was reckoned to bring, and the price its land hires at
+    pub reck: f64,
+    pub call: f64,
+    /// the price at which the month's buyers take only what the shelf holds
+    pub shelf: f64,
+    /// what the line sent away from the town and brought to it
+    pub sent: f64,
+    pub brought: f64,
+    /// its two groups of households as the line met them: heads, money a head
+    /// for goods, food at hand a head, the worth of a shilling they chose at and
+    /// the share of their floors their money reached
+    pub groups: [[f64; 5]; 2],
+}
+
+impl Line {
+    /// What the line found for good `g` in town `t` (`Found`).
+    pub fn found(&self, st: &State, t: usize, g: usize) -> Found {
+        let G = self.goods;
+        let k = t * G + g;
+        if !self.on || t >= self.towns || g >= G {
+            return Found::default();
+        }
+        let price = self.price[k];
+        let homes = match self.chosen.get(t).and_then(|c| c.as_ref()) {
+            Some(c) if price.is_finite() && !self.serving[g].is_empty() && t < self.hh.towns.len() => {
+                let row = &self.offered[t * G..(t + 1) * G];
+                if self.land.get(g).copied().unwrap_or(false) {
+                    self.hh.one_sought(t, c, &self.serving[g], row, g, price, &|k| 1.0 - land_share(st, t, k), &mut Vec::new())
+                } else {
+                    self.hh.one(t, c, &self.serving[g], row, g, price)
+                }
+            }
+            _ => 0.0,
+        };
+        Found {
+            price,
+            set_by: self.set_by[k],
+            need: self.need[k],
+            fixed: self.asks[k].fixed,
+            stock: self.asks[k].stock,
+            homes,
+            reck: self.land_reck.get(k).copied().unwrap_or(0.0),
+            call: self.land_call.get(k).copied().unwrap_or(f64::NAN),
+            shelf: self.shelf_price.get(k).copied().unwrap_or(f64::NAN),
+            sent: self.sent[k],
+            brought: self.brought[k].iter().map(|x| x.1).sum(),
+            groups: match (self.hh.towns.get(t), self.chosen.get(t).and_then(|c| c.as_ref())) {
+                (Some(tw), Some(c)) => [0, 1].map(|i| [tw.heads[i], if tw.heads[i] > 0.0 { tw.money[i] / tw.heads[i] } else { 0.0 }, tw.held[i].first().copied().unwrap_or(0.0), c.ch[i].lam, c.ch[i].below]),
+                _ => [[0.0; 5]; 2],
+            },
+        }
+    }
+}
+
 /// The line `line`, found on `st` this month, checked against itself.
 fn held(st: &State, C: &Content, P: &Params, line: &Line) -> Held {
     let (T, G) = (line.towns, line.goods);
@@ -1247,7 +1578,7 @@ fn held(st: &State, C: &Content, P: &Params, line: &Line) -> Held {
             }
             let s = way.town;
             for t in (0..T).filter(|&t| st.town_active[t] && price(t, g).is_finite()) {
-                if t != s && (!traded || way.from == From::Hand) {
+                if t != s && (!traded || way.from == From::Hand) || t == s && way.from == From::Shelf {
                     continue;
                 }
                 let d = if t == s {
@@ -1293,7 +1624,9 @@ pub fn find(st: &State, C: &Content, P: &Params, hh: Households) -> Line {
     let active: Vec<usize> = (0..T).filter(|&t| st.town_active[t]).collect();
     let priced = |t: usize, g: usize| crate::prices::has_price(st, t, g);
     let p: Vec<f64> = st.price.data[..T * G].to_vec();
-    let runs = runs(st, C, P, &made);
+    // the land's goods on the line
+    let land = land_goods(C);
+    let runs = runs(st, C, P, &made, &land);
     // what each works' plant can give with all its hands come (`Line::plant`)
     let mut plant = vec![0.0; st.f_alive.len()];
     for r in &runs {
@@ -1311,6 +1644,8 @@ pub fn find(st: &State, C: &Content, P: &Params, hh: Households) -> Line {
     }
     let loss = crate::tree::month_loss(C, P);
     let serving = crate::wants::serving(&hh.servers, G);
+    // the land's month up its slope
+    let slope = land.iter().any(|&x| x).then(|| land::Slope::lay(st, C, P, &land));
     // what a good's line reads beside its inputs and fuels: the goods that serve
     // a need with it
     for g in (0..G).filter(|&g| made[g]) {
@@ -1371,6 +1706,13 @@ pub fn find(st: &State, C: &Content, P: &Params, hh: Households) -> Line {
         price: vec![f64::NAN; T * G],
         need: vec![0.0; T * G],
         set_by: vec![0; T * G],
+        shelf_price: vec![f64::NAN; T * G],
+        land_call: vec![f64::NAN; T * G],
+        land_reck: vec![0.0; T * G],
+        land_reach: vec![f64::NAN; T * G],
+        land_bound: vec![false; T * G],
+        land: land.clone(),
+        shelf_sent: vec![0.0; T * G],
         ways: vec![Vec::new(); G],
         takes: vec![Vec::new(); G],
         gives: vec![Vec::new(); G],
@@ -1429,8 +1771,11 @@ pub fn find(st: &State, C: &Content, P: &Params, hh: Households) -> Line {
         heat_of: &heat_of,
         spread,
         shelf: line.shelf,
+        land: &land,
+        slope: slope.as_ref(),
     };
-    let sweep::Swept { kept, chosen, made_in, home_asked, omega, pops } = sweep::sweep(st, C, P, &hh, &laid, &basis, &offered, &omega, &priced);
+    let sweep::Swept { kept, chosen, made_in, home_asked, omega, pops, reach } = sweep::sweep(st, C, P, &hh, &laid, &basis, &offered, &omega, &priced);
+    line.land_reach = reach;
     lap(&mut laps, Step::LineSolve);
     let last: Option<Vec<(Solved, Vec<Way>)>> = kept.into_iter().collect();
     // what the line asks of every way
@@ -1442,6 +1787,7 @@ pub fn find(st: &State, C: &Content, P: &Params, hh: Households) -> Line {
                 line.price[k] = solved.price[t];
                 line.need[k] = solved.need[t];
                 line.set_by[k] = solved.set_by[t];
+                line.shelf_price[k] = solved.shelf[t];
             }
             // what each way's unit cost under the price where it sold best, at its own town
             let mut room_w = vec![f64::NEG_INFINITY; ways.len()];
@@ -1492,6 +1838,20 @@ pub fn find(st: &State, C: &Content, P: &Params, hh: Households) -> Line {
                     _ => {}
                 }
             }
+            // the land: what it is reckoned to bring, and the dearest of its steps
+            // taken; and what went from the shelf
+            for (w, way) in ways.iter().enumerate() {
+                let k = way.town * G + g;
+                if way.from == From::Land && solved.gives[w] > 0.0 {
+                    line.land_reck[k] += solved.gives[w];
+                    line.land_call[k] = if line.land_call[k] > way.cost { line.land_call[k] } else { way.cost };
+                    if way.cost >= line.land_reach[k] * (1.0 - 1e-12) && solved.gives[w] >= way.cap * (1.0 - 1e-9) {
+                        line.land_bound[k] = true;
+                    }
+                } else if way.from == From::Shelf {
+                    line.shelf_sent[k] += solved.gives[w];
+                }
+            }
             let mut by_pair: BTreeMap<(usize, usize), f64> = BTreeMap::new();
             for &(s, t, q, d) in &solved.moved {
                 *by_pair.entry((s, t)).or_default() += q;
@@ -1521,7 +1881,7 @@ pub fn find(st: &State, C: &Content, P: &Params, hh: Households) -> Line {
     // the capacity on order, at what a run of the works that ordered it will cost
     for f in (0..st.F_count).filter(|&f| st.f_alive[f] && st.f_order_K.get(f).is_some_and(|&k| k > 1e-9)) {
         let K = if st.f_K[f] > 1e-9 { st.shop_K(f) } else { st.f_order_K[f] };
-        let Some(run) = run_of(st, C, P, &made, f, K) else { continue };
+        let Some(run) = run_of(st, C, P, &made, &land, f, K) else { continue };
         if let Some(c) = unit_cost(st, C, P, &run, &basis, &priced, spread) {
             line.pending.push((run.town, run.good, c, st.f_order_K[f] * run.yld));
             line.pending_at.entry((run.town, run.good)).or_default().push((c, st.f_order_K[f] * run.yld));

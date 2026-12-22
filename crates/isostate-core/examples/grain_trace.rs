@@ -41,6 +41,8 @@ fn main() {
     // `--parts Y,Y,...`: in those years, the terms of the farm's and the pasture's bid in the five largest towns
     let parts: Vec<i64> = arg("--parts").map_or(Vec::new(), |s| s.split(',').map(|y| y.parse().expect("a year")).collect());
     let towns_from: i64 = arg("--towns").map_or(i64::MAX, |s| s.parse().expect("a year"));
+    // `--months T,T,...`: from the `--watch` year, every month of those towns' grain market as the price rule read it
+    let month_towns: Vec<usize> = arg("--months").map_or(Vec::new(), |s| s.split(',').map(|t| t.parse().expect("a town")).collect());
     let save_at: Option<(i64, String)> = args.iter().position(|a| a == "--save-at").map(|i| (args[i + 1].parse().expect("a year"), args[i + 2].clone()));
     let mut game = if let Some(path) = arg("--open") {
         isostate_core::save::open_file(std::path::Path::new(&path)).expect("the save").1
@@ -56,6 +58,9 @@ fn main() {
         }
     }
     let C = game.sim.content.clone();
+    if !month_towns.is_empty() {
+        game.sim.st.watch_markets = true;
+    }
     {
         // what a load costs over a unit of path, against what the hands it takes would be paid
         let (st, P) = (&game.sim.st, &game.sim.params);
@@ -92,7 +97,50 @@ fn main() {
         let mut short_towns: std::collections::BTreeMap<usize, (f64, f64, f64, f64, f64, f64, usize)> = Default::default();
         let print = game.sim.year >= from;
         for month in 0..12 {
+            // the month's grain market as it opened, for the towns watched
+            let tracing = game.sim.year >= watch_from && !month_towns.is_empty();
+            let before: Vec<[f64; 4]> = if tracing {
+                let st = &game.sim.st;
+                month_towns.iter().map(|&t| [st.inv[(t, grain)], st.price[(t, grain)], st.town_prod[(t, grain)], st.price_anchor[(t, grain)]]).collect()
+            } else {
+                Vec::new()
+            };
             sim::run_month(&mut game.sim, month).expect("a month");
+            if tracing {
+                let (st, P) = (&game.sim.st, &game.sim.params);
+                let loss = isostate_core::tree::month_loss(&C, P)[grain];
+                for (k, &t) in month_towns.iter().enumerate() {
+                    let [inv0, p0, made0, a0] = before[k];
+                    let (asked, sold) = (st.month_requests[(t, grain)], st.month_sold[(t, grain)]);
+                    let made = st.town_prod[(t, grain)] - made0;
+                    let inv1 = st.inv[(t, grain)];
+                    // what trade brought less what it took: the stock's change the sale, the spoiling and the make do not explain
+                    let net = inv1 - ((inv0 - sold) * (1.0 - loss) + made);
+                    let of = st.outflow[(t, grain)];
+                    let gap = isostate_core::tree::price_gap(&C, P, grain, inv1, of, asked, made);
+                    let arriving = made + net.max(0.0);
+                    let imb = if asked.max(arriving) >= 0.01 { (asked - arriving) / (asked + arriving) } else { 0.0 };
+                    let imb = isostate_core::prices::read_imbalance(&P.prices, imb, inv1, of);
+                    let hh = st.month_stats.hh_got[(t, grain)] + st.month_stats.lord_got[(t, grain)];
+                    // the farm's and the pasture's hands on the town's land last month
+                    let hands = |s: Option<usize>| s.map_or(0.0, |s| (0..st.ex_town.len()).filter(|&u| st.ex_town[u] == t && st.ex_sector[u] == s).map(|u| st.ex_Lprev[u]).sum::<f64>());
+                    // a ration's cost of each food, and the cheapest
+                    let rat: Vec<String> = foods.iter().filter(|&&(g, pr)| pr > 0.0 && st.price[(t, g)].is_finite()).map(|&(g, pr)| format!("{} {:.3}", &C.good_name[g][..C.good_name[g].len().min(5)], st.price[(t, g)] / pr * ration)).collect();
+                    println!(
+                        "  M {} m{month:<2} {:<12} p {p0:.4}>{:.4} anchor {a0:.4}>{:.4} gap {gap:+.2} imb {imb:+.2} | stock {inv0:.0}>{inv1:.0} asked {asked:.0} sold {sold:.0} (homes got {hh:.0}) made {made:.0} trade {net:+.0} outflow {of:.0} | pexp {:.4} wage {:.2} pop {:.0} farm hands {:.0} pasture {:.0} | {}",
+                        game.sim.year, st.town_name[t], st.price[(t, grain)], st.price_anchor[(t, grain)], st.pexp[(t, grain)], st.wage[t], st.pop[t], hands(Some(farm)), hands(pasture), rat.join(", ")
+                    );
+                    // what the month's line found for it, where the line prices it
+                    if st.line.on && st.line.made.get(grain).copied().unwrap_or(false) {
+                        let f = st.line.found(st, t, grain);
+                        println!(
+                            "  L {} m{month:<2} {:<12} line {:.4} by {} need {:.0} fixed {:.0} stock {:.0} homes {:.0} | land reckoned {:.0} called {:.4} shelf {:.4} | sent {:.0} brought {:.0} | hands: money {:.2} food held {:.2} lam {:.4} below {:.3}; owners: money {:.2} held {:.2} lam {:.4} below {:.3}",
+                            game.sim.year, st.town_name[t], f.price, f.set_by, f.need, f.fixed, f.stock, f.homes, f.reck, f.call, f.shelf, f.sent, f.brought,
+                            f.groups[0][1], f.groups[0][2], f.groups[0][3], f.groups[0][4], f.groups[1][1], f.groups[1][2], f.groups[1][3], f.groups[1][4]
+                        );
+                    }
+                }
+            }
             if !print {
                 continue;
             }
@@ -272,6 +320,26 @@ fn main() {
                         st.town_name[t], bill.cost, st.wage[t]
                     );
                 }
+            }
+        }
+        if year >= watch_from {
+            for &t in &month_towns {
+                let (mut lf, mut lp, mut bf, mut bp, mut bfp, mut bpf) = (0.0, 0.0, 0.0, 0.0, 0.0, 0.0);
+                for c in (0..st.N).filter(|&c| st.catch[c] == t as i64) {
+                    let (f, p) = (st.lam[(farm, c)], pasture.map_or(0.0, |p| st.lam[(p, c)]));
+                    lf += f;
+                    lp += p;
+                    if !st.bids.data.is_empty() {
+                        bf += f * st.bids[(farm, c)];
+                        bpf += f * pasture.map_or(0.0, |p| st.bids[(p, c)]);
+                        bp += p * pasture.map_or(0.0, |p| st.bids[(p, c)]);
+                        bfp += p * st.bids[(farm, c)];
+                    }
+                }
+                println!(
+                    "  Y {year} {:<12} squares farm {lf:.0} pasture {lp:.0}; on the farm's squares the farm bids {:.2} and pasture {:.2}; on pasture's the farm {:.2} and pasture {:.2}; year's mean grain {:.4} (pexp {:.4}), made in the year {:.0}, a head a month {:.2}",
+                    st.town_name[t], bf / lf.max(1e-9), bpf / lf.max(1e-9), bfp / lp.max(1e-9), bp / lp.max(1e-9), st.pbar[(t, grain)], st.pexp[(t, grain)], st.town_prod_year[(t, grain)], st.town_prod_year[(t, grain)] / (st.pop[t] * 12.0 * ration).max(1e-9)
+                );
             }
         }
         let (wlo, _) = isostate_core::longrun::wage_bounds(st, &game.sim.params);
