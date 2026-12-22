@@ -49,6 +49,9 @@ pictures of it and tries single parts alone. Each command explains itself with `
 | `matter` | What the facts come to: every good, and what cannot be made |
 | `showroom` | Every piece beside a house, on one sheet |
 
+`iso-run run --stopwatch` prints where the time of each year went. What was found with it, and
+what to change next, stands in `SPEED.md`.
+
 A first round, from the quickest to the slowest:
 
 ```
