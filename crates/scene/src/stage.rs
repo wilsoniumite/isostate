@@ -288,12 +288,14 @@ fn show(stage: &mut Stage) -> bool {
     }
     inside.showing = keys.iter().copied().collect();
     if inside.ready.len() > keys.len() + SPARE {
-        // What is wanted and waits for its neighbours before it can be shown is not spare. It
-        // would be thrown away, made again and thrown away again, and the picture never done.
+        // What is wanted and waits for its neighbours to be shown is not spare. Of a wide view
+        // there is more of it than there may be spare ones, and thrown away it would be made
+        // again and again, and the view never be whole.
         let wanted: BTreeSet<PatchKey> = inside.wanted.iter().copied().collect();
-        let mut spare: Vec<(u64, PatchKey)> = inside.ready.iter().filter(|(k, _)| !inside.showing.contains(*k) && !inside.roots.contains(*k) && !wanted.contains(*k)).map(|(k, r)| (r.shown, *k)).collect();
+        let needed = |k: &PatchKey| inside.showing.contains(k) || wanted.contains(k) || inside.roots.contains(k);
+        let mut spare: Vec<(u64, PatchKey)> = inside.ready.iter().filter(|(k, _)| !needed(k)).map(|(k, r)| (r.shown, *k)).collect();
         spare.sort_unstable();
-        let over = inside.ready.len() - keys.len() - SPARE;
+        let over = spare.len().saturating_sub(SPARE);
         for (_, k) in spare.into_iter().take(over) { inside.ready.remove(&k); }
     }
     let same = patches.len() == stage.patches.len() && patches.iter().zip(&stage.patches).all(|(a, b)| Arc::ptr_eq(a, b));
