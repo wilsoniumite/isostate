@@ -34,6 +34,9 @@ pub const CARTING: usize = 11;
 pub const OTHER: usize = 12;
 pub const JOBS: usize = 13;
 
+/// What a job is called where somebody follows a farm through its days.
+pub const JOB_NAMES: [&str; JOBS] = ["plough", "sow", "weed", "water", "reap", "lift", "pick", "hay", "thresh", "beasts", "fell", "cart", "other"];
+
 /// In which order hands are put to it when there are not enough of them: living things
 /// first, then what is ripe, then what has its week, then what can wait.
 pub const FIRST: [usize; JOBS] = [BEASTS, REAPING, LIFTING, PICKING, HAYING, SOWING, PLOUGHING, WATERING, CARTING, THRESHING, WEEDING, FELLING, OTHER];

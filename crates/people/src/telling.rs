@@ -319,6 +319,46 @@ fn want_card(me: &People, ctx: &Ctx, id: WantId) -> Vec<Block> {
     ]
 }
 
+// ---------------------------------------------------------------- what they have in mind
+
+/// The figures behind what a group does, for `iso-run follow`.
+pub(crate) fn thinks(me: &People, look: &Look, who: Party) -> Vec<(String, f64)> {
+    let Party::Group(id) = who else { return Vec::new() };
+    let Some(g) = me.group(me.now(id)) else { return Vec::new() };
+    let town = &me.towns[g.kind.town.index()];
+    let [own, other] = g.at_work();
+    let free = g.free();
+    let mut out: Vec<(String, f64)> = vec![
+        ("mouths".into(), g.mouths as f64),
+        ("ln_worth".into(), g.ln_worth),
+        ("poor".into(), g.poor as u8 as f64),
+        ("body".into(), g.body as f64),
+        ("life".into(), g.life as f64),
+        ("childhood".into(), g.childhood as f64),
+        ("income".into(), g.net()),
+        ("rent".into(), g.rent as f64),
+        ("rooms".into(), g.rooms as f64),
+        ("hours.own".into(), own as f64),
+        ("hours.other".into(), other as f64),
+        ("free.own".into(), free[0] as f64),
+        ("free.other".into(), free[1] as f64),
+        ("kitchen".into(), g.able.kitchen as f64),
+        ("idle_weeks".into(), g.idle_weeks as f64),
+        ("bench.hours".into(), g.bench.as_ref().map_or(0.0, |b| b.hours)),
+        ("bench.an_hour".into(), g.bench_hour as f64),
+        ("bare".into(), town.shelf.bare * mouths(g)),
+        ("hour".into(), g.kind.trade.or(g.other).map_or(0.0, |t| town.trades[t.index()].hour)),
+    ];
+    for (w, now) in g.wants.iter().enumerate() {
+        let name = &look.facts.wants[WantId::new(w)].name;
+        out.push((format!("plan.{name}"), now.plan as f64));
+        out.push((format!("had.{name}"), now.had as f64));
+        out.push((format!("heads.{name}"), now.heads as f64));
+        out.push((format!("costs.{name}"), town.shelf.aisles.get(w).map_or(0.0, |a| a.more)));
+    }
+    out
+}
+
 // ---------------------------------------------------------------- checks
 
 /// Everybody is in one place, and only once.

@@ -176,7 +176,7 @@ pub(crate) fn sight(world: &World) -> Sight {
     }
 }
 
-fn why_stopped(why: &Stopped, setup: &Setup, board: &Board) -> String {
+pub(crate) fn why_stopped(why: &Stopped, setup: &Setup, board: &Board) -> String {
     let mut text = format!("It stopped on {}.", written(why.day));
     if !why.faults.is_empty() { text.push_str(" The books do not balance:"); }
     let names = Plain { board: Some(board), ..setup.names() };

@@ -9,6 +9,7 @@ mod args;
 mod compare;
 mod edits;
 mod figures;
+mod follow;
 mod market;
 mod matter;
 mod names;
@@ -29,11 +30,12 @@ pub(crate) struct Command {
     pub run: fn(&mut Args) -> Result<(), String>,
 }
 
-static COMMANDS: [Command; 11] = [
+static COMMANDS: [Command; 12] = [
     planet::MAKE,
     planet::LOOK,
     run::RUN,
     run::CHECK,
+    follow::FOLLOW,
     compare::COMPARE,
     view::VIEW,
     figures::FIGURES,

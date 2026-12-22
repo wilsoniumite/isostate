@@ -2,6 +2,7 @@
 //! next so that nothing has to be fetched afresh.
 
 use crate::acts::Turn;
+use crate::ear::{Ear, Heard};
 use crate::joined::Lines;
 use crate::market_day::{Hall, Slip, Stalls, in_order};
 use crate::paid::Crowd;
@@ -34,6 +35,9 @@ pub(crate) struct Bench {
     pub trades: Vec<TradeDone>,
     pub received: Vec<Received>,
     pub marks: Vec<(u64, u32)>,
+    /// Whom somebody listens to, and what was heard today.
+    pub ear: Option<Ear>,
+    pub heard: Heard,
     done: Done,
     spare: Vec<Tray>,
 }
@@ -90,6 +94,8 @@ impl World {
         done.calls.append(&mut self.calls);
         self.carry_out(&mut trays, &mut done);
         self.markets(&trays, &mut done);
+        self.hear_trays(&trays);
+        self.hear_done();
         self.bench.put_away(trays);
 
         // 4. and 5. Everybody hears of it, and the board is written.

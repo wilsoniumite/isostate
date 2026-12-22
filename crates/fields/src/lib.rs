@@ -342,6 +342,7 @@ impl Part for Fields {
 
     fn card(&self, look: &Look, thing: Thing) -> Option<Card> { show::card(self, look, thing) }
 
+    fn thinks(&self, look: &Look, who: Party) -> Vec<(String, f64)> { show::thinks(self, look, who) }
     fn check(&self, look: &Look) -> Vec<String> {
         let mut out = Vec::new();
         let rows = self.farms.len();

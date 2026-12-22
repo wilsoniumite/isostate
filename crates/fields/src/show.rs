@@ -257,3 +257,54 @@ fn animal(f: &Fields, lay: &Lay, look: &Look, id: AnimalId) -> Option<Vec<Block>
         number("fields.about", (families * kind.together as f64).round(), Unit::Count),
     ])
 }
+
+/// The figures behind what the farms of a town do, for `iso-run follow`.
+pub(crate) fn thinks(f: &Fields, look: &Look, who: Party) -> Vec<(String, f64)> {
+    let Party::Farms(town) = who else { return Vec::new() };
+    let Some(tf) = f.towns.get(town.index()) else { return Vec::new() };
+    let lay = f.lie(look);
+    let mut out: Vec<(String, f64)> = [
+        ("wage", tf.wage),
+        ("harvest_wage", tf.harvest_wage),
+        ("hands", tf.hands),
+        ("idle", tf.idle),
+        ("farmed_ha", tf.farmed_ha),
+        ("road", tf.road),
+        ("rent", tf.rent),
+        ("borrow", tf.borrow),
+        ("barn_worth", tf.barn_worth),
+        ("outlay", tf.outlay),
+        ("backlog", tf.backlog),
+        ("fed.hay", tf.fed[0]),
+        ("fed.corn", tf.fed[1]),
+        ("felling", tf.felling),
+        ("cords", tf.cords),
+    ]
+    .into_iter()
+    .map(|(n, x)| (n.to_string(), x as f64))
+    .collect();
+    for (job, name) in JOB_NAMES.iter().enumerate() {
+        if tf.need[job] > 0.0 {
+            out.push((format!("need.{name}"), tf.need[job] as f64));
+            out.push((format!("got.{name}"), tf.got[job] as f64));
+        }
+    }
+    for (k, good) in lay.goods.iter().enumerate() {
+        let name = &look.facts.goods[*good].name;
+        out.push((format!("price.{name}"), tf.prices[k] as f64));
+        out.push((format!("hold.{name}"), tf.hold[k] as f64));
+        let [ricks, ripe] = tf.to_come(lay, k as u16);
+        if ricks > 0.0 { out.push((format!("ricks.{name}"), ricks)); }
+        if ripe > 0.0 { out.push((format!("ripe.{name}"), ripe)); }
+    }
+    for h in &tf.hire {
+        let name = &look.facts.trades[h.trade].name;
+        out.push((format!("hire.{name}.held"), h.held as f64));
+        out.push((format!("hire.{name}.steady"), h.steady as f64));
+        for (n, s) in h.steps.iter().enumerate() {
+            out.push((format!("hire.{name}.{n}.wage"), s.0 as f64));
+            out.push((format!("hire.{name}.{n}.hours"), s.1 as f64));
+        }
+    }
+    out
+}

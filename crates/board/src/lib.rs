@@ -208,6 +208,10 @@ pub trait Part: Send + Sync {
     /// All there is to say about one of its things, for the panel. Only what the board
     /// does not already say.
     fn card(&self, look: &Look, thing: Thing) -> Option<Card> { let _ = (look, thing); None }
+    /// What one of its own has in mind and nobody else can see, figure by figure with its name:
+    /// for whoever follows somebody through their days (`iso-run follow`) and never for the
+    /// screen.
+    fn thinks(&self, look: &Look, who: Party) -> Vec<(String, f64)> { let _ = (look, who); Vec::new() }
     /// What does not add up in its own memory. Asked at the end of every month.
     fn check(&self, look: &Look) -> Vec<String> { let _ = look; Vec::new() }
 
