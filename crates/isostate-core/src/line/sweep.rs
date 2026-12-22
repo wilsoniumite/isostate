@@ -69,6 +69,9 @@ pub(super) struct Laid<'a> {
     pub heat_of: &'a [f64],
     pub spread: f64,
     pub shelf: f64,
+    /// (G): the goods of the land's on the line, and the land's month up its slope
+    pub land: &'a [bool],
+    pub slope: Option<&'a land::Slope>,
 }
 
 /// What the sweep leaves for `find` to read off: each good's line, what the
@@ -82,6 +85,11 @@ pub(super) struct Swept {
     pub home_asked: Vec<f64>,
     pub omega: Vec<f64>,
     pub pops: u32,
+    /// (T * G): for a good of the land's, the dearest step laid for the town's
+    /// own land where a kept load's worth ended its steps (`Slope::steps`, the
+    /// reach); infinite where the land itself ended them, NaN where none were
+    /// laid
+    pub reach: Vec<f64>,
 }
 
 /// The goods a unit of a way's making takes: its goods, and its heat in the mix
@@ -153,6 +161,7 @@ pub(super) fn sweep(st: &State, C: &Content, P: &Params, hh: &Households, L: &La
     let mut home_asked = vec![0.0; T];
     let mut kept: Vec<Option<(Solved, Vec<Way>)>> = (0..L.order.len()).map(|_| None).collect();
     let mut pops = 0u32;
+    let mut reach_cut = vec![f64::NAN; T * G];
     // 3. each good once, the households' first and back to the raw
     for (j, &g) in L.order.iter().enumerate().rev() {
         let mut ways: Vec<Way> = Vec::new();
@@ -203,6 +212,75 @@ pub(super) fn sweep(st: &State, C: &Content, P: &Params, hh: &Households, L: &La
                 }
             }
         }
+        // a good of the land's: the land's own month up its slope, a way for each
+        // small rise of the price, the first at the least anybody sells at
+        if let (Some(slope), true) = (L.slope, L.land[g]) {
+            let serves = &L.serving[g];
+            let (mut steps, mut wants, mut rungs): (Vec<(f64, f64)>, Vec<f64>, Vec<f64>) = (Vec::new(), Vec::new(), Vec::new());
+            for &t in L.active {
+                if !priced(t, g) {
+                    continue;
+                }
+                let k = t * G + g;
+                let a = &L.asks[k];
+                // the month's asking at the price the last month left, and the months
+                // of it the shelf will hold past next month's: a glut's length
+                let was = offered[k];
+                let homes = match &chosen[t] {
+                    Some(c) if !serves.is_empty() && t < hh.towns.len() && was.is_finite() => hh.one_sought(t, c, serves, &offered[t * G..(t + 1) * G], g, was, &|j| 1.0 - super::land_share(st, t, j), &mut wants),
+                    _ => 0.0,
+                };
+                let d0 = a.fixed + ahead[k] + back[k] + homes;
+                let over = if d0 > 0.0 {
+                    ((a.stock - d0).max(0.0) * a.keep - d0) / d0
+                } else if a.stock > 0.0 {
+                    f64::INFINITY
+                } else {
+                    0.0
+                };
+                let kept = a.keep * L.shelf;
+                // the price the shelf's surplus is reckoned from: the one that keeps
+                // the land's hands, or last month's where the town has no land for it
+                let base = if slope.has(t, g) {
+                    // (no step dearer than a load kept from last month is worth)
+                    let reach = if was.is_finite() && was > 0.0 && kept > 0.0 { was / kept } else { f64::INFINITY };
+                    let laid = slope.steps(t, g, st.pexp[(t, g)], kept, over > 0.0, reach, &mut steps, &mut wants);
+                    if let (Some((_, cut)), Some(top)) = (laid, steps.last()) {
+                        reach_cut[k] = if cut { top.0 } else { f64::INFINITY };
+                    }
+                    laid.map(|x| x.0)
+                } else {
+                    steps.clear();
+                    (was.is_finite() && was > 0.0).then_some(was)
+                };
+                // what the shelf will hold past next month's asking is another town's to
+                // fetch, at what a kept load is worth: a glut goes where it is wanted
+                // before the land makes more. A ladder by depth: the loads that would
+                // wait n months at n months' keeping under, so that each load fetched
+                // leaves the next a little dearer, and no town's whole surplus is to be
+                // had at one price
+                if let (Some(base), true) = (base, over > 0.0 && over.is_finite() && d0 > 0.0) {
+                    if slope.has(t, g) {
+                        slope.ladder(t, g, over, a.keep, &mut rungs);
+                    } else {
+                        super::land::ladder(over, a.keep, 1.0, 1.0, &mut rungs);
+                    }
+                    let mut cost = base;
+                    for &months in &rungs {
+                        cost *= kept;
+                        let cap = months * d0;
+                        if cap > crate::prices::UNIT_CRUMB && cost > 0.0 {
+                            lists[t].push(ways.len());
+                            ways.push(Way { from: From::Shelf, town: t, cost, cap });
+                        }
+                    }
+                }
+                for &(cost, cap) in &steps {
+                    lists[t].push(ways.len());
+                    ways.push(Way { from: From::Land, town: t, cost, cap });
+                }
+            }
+        }
         for list in lists.iter_mut() {
             list.sort_by(|&a, &b| ways[a].cost.total_cmp(&ways[b].cost).then(a.cmp(&b)));
         }
@@ -217,12 +295,20 @@ pub(super) fn sweep(st: &State, C: &Content, P: &Params, hh: &Households, L: &La
         };
         let serving = &L.serving[g];
         let buys = |t: usize| !serving.is_empty() && chosen[t].is_some() && t < hh.towns.len();
+        // (a good the land grows: with what its buyers will seek of it when the
+        // other goods they chose for the same need are not on the shelf)
+        let mut row_x: Vec<f64> = Vec::new();
         let mut hh_at = |t: usize, x: f64| match &chosen[t] {
+            Some(c) if L.land[g] => hh.one_sought(t, c, serving, row_of(t), g, x, &|j| 1.0 - super::land_share(st, t, j), &mut row_x),
             Some(c) => hh.one(t, c, serving, row_of(t), g, x),
             None => 0.0,
         };
         let next = |t: usize| next_works(st, C, P, t, g, p, L.spread, priced);
-        let solved = solve(T, &ways, &lists, L.active, &ask_of, L.traded[g], &reach, &mut hh_at, &buys, &next, L.shelf);
+        // (a good of the land's: where every way is full the buyers who read the price
+        // take what the ways give, and the month's buyers what the shelf holds)
+        let buyers = Buyers { full: L.land[g], shelf: L.land[g] };
+        let was = |t: usize| offered[t * G + g];
+        let solved = solve(T, &ways, &lists, L.active, &ask_of, L.traded[g], &reach, &mut hh_at, &buys, &next, L.shelf, buyers, &was);
         pops += solved.pops;
         // its makers' runs are known: what they take of their inputs
         let h = hand_of(C, g);
@@ -273,5 +359,5 @@ pub(super) fn sweep(st: &State, C: &Content, P: &Params, hh: &Households, L: &La
         let ly = if r > 0.0 { m::ln(r) } else { floor - x };
         omega[t] = m::exp((x + HOME_STEP * ly).clamp(floor, top));
     }
-    Swept { kept, chosen, made_in, home_asked, omega, pops }
+    Swept { kept, chosen, made_in, home_asked, omega, pops, reach: reach_cut }
 }
