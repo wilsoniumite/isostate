@@ -17,6 +17,7 @@
 | [reckoning.md](reckoning.md) | What a thing costs to make here, town by town, in hours, ground, waiting and carriage; the resting state. Written 18 December |
 | [opening.md](opening.md) | 1750 peopled as the land feeds; an old country beside new land. Written 18 December |
 | [given.md](given.md) | What the game takes as given (the planet, what can be made of it, the human animal, the rate at 10%) and what comes out. Written 19 December |
+| [wage-bounds.md](wage-bounds.md) | The wage between its bounds, read in played histories: what the machine costs above it, what a month at home makes below, and neither holding it; the floor's rule and the card's band, on paper. Written 22 December |
 | [supply.md](supply.md) | Every way of getting a good, cheapest first: the price as the cost of the last unit needed, and a plan read at the price it leaves. Written 19 December |
 | [regions.md](regions.md) | Bigger regions, more towns |
 | [schedule.md](schedule.md) | Ideas on history's schedule: no idea before history's year, then found where its precursors are in use. Written 19 December |
