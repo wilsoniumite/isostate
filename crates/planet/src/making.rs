@@ -98,6 +98,9 @@ struct Bench<'a> {
     ages: Vec<Age>,
     named: bool,
     old: Arc<Net>,
+    /// The water of the sea, in metres on a square kilometre, and the share of land it was
+    /// measured out for.
+    water: Option<(f64, f64)>,
     watch: &'a dyn Watch,
 }
 
@@ -129,7 +132,7 @@ fn run(asked: Vec<Asked>, from: Option<String>, here: &Here, all: &Catalogue, wa
     look(watch, &work);
 
     let old = work.net.clone();
-    let mut bench = Bench { asked, total, rocks, crust, past: Past::default(), ages: Vec::new(), named: false, old, watch };
+    let mut bench = Bench { asked, total, rocks, crust, past: Past::default(), ages: Vec::new(), named: false, old, water: None, watch };
     for age in 0..total {
         bench.age(&mut work, age);
         if watch.stop() { break; }
@@ -182,6 +185,30 @@ fn empty(settings: Settings, chance: Chance, net: Arc<Net>) -> Work {
 
 /// The height of the sea that leaves this share of the ball dry.
 fn sea_for(net: &Net, height: &[f64], land: f64) -> f64 { height_above_which(net, height, land.clamp(0.02, 0.98)) }
+
+/// The water that fills a ball of these heights up to a level, in metres on a square
+/// kilometre.
+fn water_below(net: &Net, height: &[f64], sea_m: f64) -> f64 {
+    (0..net.len()).map(|p| (sea_m - height[p]).max(0.0) * net.area_km2[p] as f64).sum()
+}
+
+/// The height at which so much water comes to stand.
+fn sea_of_water(net: &Net, height: &[f64], water: f64) -> f64 {
+    let mut order: Vec<u32> = (0..height.len() as u32).collect();
+    order.par_sort_unstable_by(|a, b| height[*a as usize].total_cmp(&height[*b as usize]).then(a.cmp(b)));
+    let (mut level, mut km2, mut left) = (f64::MIN, 0.0, water);
+    for p in order {
+        let (floor, area) = (height[p as usize], net.area_km2[p as usize] as f64);
+        if km2 > 0.0 {
+            let takes = (floor - level) * km2;
+            if takes >= left { return level + left / km2; }
+            left -= takes;
+        }
+        level = floor;
+        km2 += area;
+    }
+    if km2 > 0.0 { level + left / km2 } else { 0.0 }
+}
 
 /// Counts all heights from the sea of today.
 fn level_to_sea(work: &mut Work, stands: &mut Stands, sea_m: f64) {
@@ -273,12 +300,15 @@ impl Bench<'_> {
             self.crust.rises(work, left);
             if i == 0 {
                 let will: Vec<f64> = work.height.iter().zip(&work.rises).map(|(h, r)| h + r * left).collect();
-                let swing = 1.0 - WARM_DROWNS.value * warmer + 0.08 * work.chance.why("sea").nth(age as i64).bell().clamp(-2.0, 2.0);
-                let land = if is_last { work.settings.land } else { work.settings.land * swing.clamp(0.55, 1.35) };
-                work.sea_m = sea_for(&work.net, &will, land.min(0.97));
+                let land = work.settings.land.min(0.97);
+                let asked = sea_for(&work.net, &will, land);
+                if self.water.is_none_or(|w| w.1 != land) { self.water = Some((water_below(&work.net, &will, asked), land)); }
+                let water = self.water.map_or(0.0, |w| w.0);
+                work.sea_m = if is_last { asked } else { sea_of_water(&work.net, &will, water) };
             }
             // Ranges make their own rain, so the sky is asked again when they stand.
             if i != 1 { weather(work, warmer); }
+            strata::shells(work, work.sea_m + wear::sea_stands(stretch), stretch, &self.rocks);
             let before = Before::of(work);
             wear::run(work, stretch, RIVER_STEPS, &|| false);
             strata::wear_off(work, &mut self.past, &mut self.crust, &before, By::Rivers, &self.rocks);

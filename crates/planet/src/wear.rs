@@ -112,7 +112,7 @@ pub(crate) fn run(work: &mut Work, million_years: f64, steps: usize, stop: &dyn 
     let steps = steps.max(1);
     let step = million_years / steps as f64;
     let mut ground = Ground::new(work);
-    let stands = SEA_STANDS_M.value * (million_years / STANDS_MY.value).min(1.0);
+    let stands = sea_stands(million_years);
     if step > 0.0 {
         for s in 1..=steps {
             let done = s as f64 / steps as f64;
@@ -125,6 +125,9 @@ pub(crate) fn run(work: &mut Work, million_years: f64, steps: usize, stop: &dyn 
     }
     see_water(work, &ground);
 }
+
+/// How much higher than at its end the sea stands through most of so long a time.
+pub(crate) fn sea_stands(million_years: f64) -> f64 { SEA_STANDS_M.value * (million_years / STANDS_MY.value).min(1.0) }
 
 /// Rivers at work for a short while with the sea at another height, round ice that stands
 /// where `ice` says. For the cold spells.
