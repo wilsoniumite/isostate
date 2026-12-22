@@ -6,6 +6,8 @@ What changed for a player in each marked version, the newest first. The game sho
 
 **The named planets fit their names again.** The start page's row was chosen when the region was half its size. Mountainous is now planet 1, and River planet 38. No region is an archipelago any more, so the fifth chip is Strait, planet 39. The old Archipelago had quietly become one big island and two small ones.
 
+**A town's houses come when you do.** Roll in on a large town of 1950 and its houses stand in about 5 seconds, not 30. A jump back to 1805 takes about 6 seconds, not 12. Those were timed on four cores, on one planet. Every road used to ask every canal in the country whether they had met.
+
 **Wells are bored deeper as the years go.** Surveyors prove the ground as deep as their town's tools reach. The deep bore of 1841 reaches 548 m, the drilling rig of 1859 2,251 m. Oil fields found so are refined into oil, and lamp oil lights houses beside tallow. The candle-makers have been informed.
 
 **A town's people, counted honestly.** The Towns tab shows each town's people in town beside its market area. The News says when a district changes its market town, and that nobody moves. A new town's first people were its district's all along. They never packed a single trunk.
@@ -25,6 +27,10 @@ What changed for a player in each marked version, the newest first. The game sho
 **Households no longer buy post offices.** Households were sold what only a service would own: the sorting office, the stage coach, the tram. One planet had 1,757 sorting offices by 1899. Ten such things and four goods only they needed wait until the post is a firm. A sorting office never did fit in a parlour.
 
 **The wage buys no more, for now.** Most made goods are still priced by the work done at home. Machines, gas and oil are short, and their prices cannot say so. So fewer people leave the land than history's did, and some towns go cold or hungry. Three fixes are planned; the first is a price that says when a good is short.
+
+**What a month's pay buys, town by town.** A town's card and its wage card now show Real income beside the region's. It is what a household can spend after rent, over the cost of a bare living there. It also has a map, and the Migration key gives it at both ends of the largest moves. A town on £1.58 a month turns out to be the place to be.
+
+**The Wages key reaches the lowest town.** The Wages scale now begins at the lowest town and gives its figure. A good's Cost is now Cost floor, the least a unit could cost with rent and equipment counted. Running cost above it is what firms now pay for materials, wages and transport. The two had been introduced at parties as the same person.
 
 **Less memory from the first frame.** A new game takes 3.8 GB at its first frame, not 4.9. The books keep only what changed, a sixth of what they held. The ledgers have stopped hoarding noughts, which were never the heavy part.
 

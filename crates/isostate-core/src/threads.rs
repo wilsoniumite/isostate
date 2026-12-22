@@ -51,7 +51,7 @@ pub fn pool() -> &'static rayon::ThreadPool {
     }
     static POOL: OnceLock<rayon::ThreadPool> = OnceLock::new();
     let pool = POOL.get_or_init(|| {
-        let machine = std::thread::available_parallelism().map_or(4, |n| n.get());
+        let machine = processors();
         let n = std::env::var("ISOSTATE_THREADS").ok().and_then(|v| v.trim().parse::<usize>().ok()).filter(|&n| n > 0).unwrap_or(machine.saturating_sub(1).max(1));
         made(n)
     });
