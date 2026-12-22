@@ -14,6 +14,7 @@ pub mod carried;
 pub mod fault;
 pub mod kept;
 pub mod keys;
+pub mod memory;
 pub mod pace;
 pub mod trades;
 pub mod window;

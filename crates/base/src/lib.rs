@@ -20,6 +20,7 @@ pub mod limit;
 pub mod maths;
 pub mod said;
 pub mod table;
+pub mod watch;
 
 pub use amount::{Amount, Coin, ONE, Price, share_out};
 pub use calendar::{Date, Day, Month, Season};

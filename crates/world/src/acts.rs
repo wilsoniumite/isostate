@@ -52,10 +52,12 @@ impl World {
     pub(crate) fn carry_out(&mut self, trays: &mut [Tray], done: &mut Done) {
         let day = self.day;
         let luck = Chance::new(self.seed).on(day).why("who comes first");
+        let turns = watch!("carrying out/who comes first");
         let [book, ground, ways] = &mut self.bench.turns;
         in_turn(trays, |t| t.book.as_slice(), luck, &self.board, book);
         in_turn(trays, |t| t.ground.as_slice(), luck, &self.board, ground);
         in_turn(trays, |t| t.ways.as_slice(), luck, &self.board, ways);
+        drop(turns);
 
         let (mut books, mut grounds, mut roads) = (Vec::with_capacity(trays.len()), Vec::with_capacity(trays.len()), Vec::with_capacity(trays.len()));
         for t in trays.iter_mut() {
@@ -77,6 +79,7 @@ impl World {
         let nothing = || BookAct::Close { owner: Party::Nobody };
         let (mut on_book, (on_ground, on_ways)) = rayon::join(
             || {
+                let _step = watch!("carrying out/coin and goods");
                 let answers: Vec<(Party, u32, BookDone)> = book
                     .iter()
                     .map(|turn| {
@@ -88,8 +91,12 @@ impl World {
             },
             || {
                 rayon::join(
-                    || survey(land, ground, &mut grounds, day),
                     || {
+                        let _step = watch!("carrying out/the ground");
+                        survey(land, ground, &mut grounds, day)
+                    },
+                    || {
+                        let _step = watch!("carrying out/the ways");
                         ways.iter()
                             .map(|turn| {
                                 let (who, tag, act) = lift(&mut roads, turn, WayAct::Weather { days: 0 });

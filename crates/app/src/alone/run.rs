@@ -7,6 +7,7 @@ use super::edits::Edits;
 use super::figures::{Column, Paper, Row, USUAL, short};
 use super::names::{Plain, Telling, written};
 use super::setup::{Setup, setup_help};
+use super::stopwatch::{self, Sheet as Watched};
 use crate::pace::now;
 use base::*;
 use board::Board;
@@ -40,6 +41,12 @@ iso-run run: begins a region, lives it to a year, and prints a line for each yea
   --books             at the end: coin, the largest payments, goods made and used
   --limits            at the end: every limit that decided something, and how often
   --towns             at the end: every town
+  --stopwatch         how long each step of a day took, how often it was taken and how often
+                      it asked for memory, for every year that is printed and for the mean of
+                      them, and how much memory the program held. A year is then kept at its
+                      end, as the game keeps it. A day's steps are taken one after another;
+                      the parts of some are taken side by side, and what several threads
+                      need for a part is added up. Set RAYON_NUM_THREADS=1 for the work alone
 ",
         setup_help!()
     ),
@@ -76,6 +83,7 @@ struct Asked {
     books: bool,
     limits: bool,
     towns: bool,
+    stopwatch: bool,
 }
 
 impl Asked {
@@ -94,6 +102,7 @@ impl Asked {
             books: args.flag("books"),
             limits: args.flag("limits"),
             towns: args.flag("towns"),
+            stopwatch: args.flag("stopwatch"),
         })
     }
 }
@@ -105,6 +114,8 @@ fn run(args: &mut Args) -> Result<(), String> {
 
     let begun = now();
     let mut world = begin(&setup)?;
+    let mut watched = Watched::default();
+    if asked.stopwatch { stopwatch::start(); }
     eprintln!("the region stands after {:.1} s: {} towns, {} people", begun.elapsed().as_secs_f64(), world.board().towns_alive().count(), people(world.board()));
 
     let mut paper = Paper { heads: asked.columns.iter().map(|c| c.text.clone()).collect(), rows: Vec::new() };
@@ -131,7 +142,11 @@ fn run(args: &mut Args) -> Result<(), String> {
 
         let at = now();
         record.tell(done.happenings);
-        if done.month_end { record.take(&sight(&world)); }
+        if done.month_end {
+            let seen = sight(&world);
+            let _step = watch!("a month recorded");
+            record.take(&seen);
+        }
         keeping += at.elapsed().as_secs_f64();
 
         if day.is_year_end() {
@@ -141,7 +156,12 @@ fn run(args: &mut Args) -> Result<(), String> {
                 mark: asked.marks.then(|| world.fingerprint()),
                 values: asked.columns.iter().map(|c| c.value(&record, world.board(), day)).collect(),
             };
-            if (row.year - calendar::FIRST_YEAR) % asked.every == 0 || day + 1 >= last { print_row(&row); }
+            let print = (row.year - calendar::FIRST_YEAR) % asked.every == 0 || day + 1 >= last;
+            if print { print_row(&row); }
+            if asked.stopwatch {
+                if !asked.marks { drop(world.keep_year()); }
+                watched.year(row.year, print);
+            }
             paper.rows.push(row);
             living = 0.0;
         }
@@ -150,6 +170,7 @@ fn run(args: &mut Args) -> Result<(), String> {
     // What there is, is written, also when it came to a stop: that is when it is wanted.
     if let Some(out) = &asked.out { paper.write(out)?; }
     speed(&paper, keeping);
+    if asked.stopwatch { watched.end(); }
     if asked.towns { towns(world.board()); }
     if asked.books { books(&world, &setup); }
     if asked.limits { limits(); }
@@ -167,13 +188,17 @@ pub(crate) fn begin(setup: &Setup) -> Result<World, String> {
 
 /// A copy of what may be seen, as the game hands it to the screens.
 pub(crate) fn sight(world: &World) -> Sight {
-    Sight {
-        day: world.today(),
-        facts: world.facts().clone(),
-        land: Arc::new(world.land().clone()),
-        ways: Arc::new(world.ways().clone()),
-        board: Arc::new(world.board().clone()),
-    }
+    let _step = watch!("a sight copied");
+    let land = {
+        let _step = watch!("a sight copied/land");
+        Arc::new(world.land().clone())
+    };
+    let ways = {
+        let _step = watch!("a sight copied/ways");
+        Arc::new(world.ways().clone())
+    };
+    let _board = watch!("a sight copied/board");
+    Sight { day: world.today(), facts: world.facts().clone(), land, ways, board: Arc::new(world.board().clone()) }
 }
 
 fn why_stopped(why: &Stopped, setup: &Setup, board: &Board) -> String {

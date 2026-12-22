@@ -392,9 +392,13 @@ impl World {
     /// Holds today's markets with what lies on the trays.
     pub(crate) fn markets(&mut self, trays: &[Tray], done: &mut Done) {
         let (day, towns) = (self.day, self.board.towns.len());
-        line_up(trays, |t| t.asks.as_slice(), &mut self.bench.asks);
-        line_up(trays, |t| t.bids.as_slice(), &mut self.bench.bids);
+        {
+            let _step = watch!("markets/lined up");
+            line_up(trays, |t| t.asks.as_slice(), &mut self.bench.asks);
+            line_up(trays, |t| t.bids.as_slice(), &mut self.bench.bids);
+        }
         let nets = {
+            let _step = watch!("markets/wires and pipes");
             let look = look!(self);
             self.bench.lines.nets(&look)
         };
@@ -415,13 +419,21 @@ impl World {
             bids: &self.bench.bids,
         };
         let stalls = &self.bench.stalls;
-        let desks = self.books.desks(towns);
+        let desks = {
+            let _step = watch!("markets/desks");
+            self.books.desks(towns)
+        };
+        let held = watch!("markets/held");
         halls.par_iter_mut().zip(desks).enumerate().for_each(|(n, (hall, desk))| {
+            let _step = watch!("markets/held/in a town");
             let town = TownId::new(n);
             hall.hold(town, desk, stalls.on(town, day), &elsewhere, &square);
         });
 
+        drop(held);
+
         // From here on one after another, in the order of the towns.
+        let written = watch!("markets/written down");
         for j in &joint {
             joined::hold(j, &nets[j.net], &mut halls, &square, &mut self.books, &mut self.ways, &mut self.figures);
         }
@@ -432,6 +444,8 @@ impl World {
             }
             self.bench.received.extend_from_slice(&hall.received);
         }
+        drop(written);
+        let _step = watch!("markets/trades sorted");
         self.bench.trades.clear();
         for hall in &halls {
             self.bench.trades.extend_from_slice(&hall.trades);

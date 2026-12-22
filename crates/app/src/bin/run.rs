@@ -2,4 +2,7 @@
 
 use std::process::ExitCode;
 
+#[global_allocator]
+static MEMORY: app::memory::Counted = app::memory::Counted;
+
 fn main() -> ExitCode { app::alone::main(std::env::args().skip(1).collect()) }

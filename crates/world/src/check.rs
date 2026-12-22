@@ -17,10 +17,20 @@ const TOLD: usize = 20;
 impl World {
     pub(crate) fn month(&self) -> Result<(), Stopped> {
         let look = look!(self);
-        let ((faults, land), (parts, (ways, wares))) = rayon::join(
-            || rayon::join(|| self.books.check(&self.facts), || self.land.check()),
-            || rayon::join(|| self.parts.check(&look), || rayon::join(|| self.ways_hold(), || self.lines_hold())),
-        );
+        let books = || {
+            let _step = watch!("the month's check/books");
+            self.books.check(&self.facts)
+        };
+        let land = || {
+            let _step = watch!("the month's check/land");
+            self.land.check()
+        };
+        let parts = || {
+            let _step = watch!("the month's check/parts");
+            self.parts.check(&look)
+        };
+        let ((faults, land), (parts, (ways, wares))) =
+            rayon::join(|| rayon::join(books, land), || rayon::join(parts, || rayon::join(|| self.ways_hold(), || self.lines_hold())));
         if faults.is_empty() && land.is_empty() && parts.is_empty() && ways.is_empty() && wares.is_empty() {
             return Ok(());
         }

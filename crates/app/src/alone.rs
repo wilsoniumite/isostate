@@ -16,6 +16,7 @@ mod planet;
 mod run;
 mod setup;
 mod showroom;
+mod stopwatch;
 mod view;
 
 use args::Args;

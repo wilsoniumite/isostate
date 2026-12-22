@@ -67,11 +67,25 @@ impl World {
         let mut done = std::mem::take(&mut self.bench.done);
 
         // 1. Morning: what falls due, what spoils, what the player changes.
-        self.coin.fade();
-        done.kept = self.books.fall_due(day);
-        self.note_kept(&done.kept);
-        self.books.spoil(&self.facts, day);
+        let morning = watch!("morning");
+        {
+            let _step = watch!("morning/notes fade");
+            self.coin.fade();
+        }
+        done.kept = {
+            let _step = watch!("morning/what falls due");
+            self.books.fall_due(day)
+        };
+        {
+            let _step = watch!("morning/noted");
+            self.note_kept(&done.kept);
+        }
+        {
+            let _step = watch!("morning/spoiling");
+            self.books.spoil(&self.facts, day);
+        }
         self.by_hand(edits, &mut done, &mut news);
+        drop(morning);
 
         // 2. Everybody acts, on last night's board. What was asked for while hearing
         //    yesterday lies on the first trays.
@@ -79,6 +93,7 @@ impl World {
         let new = trays.len();
         trays.append(&mut self.bench.trays(MANY));
         {
+            let _step = watch!("act");
             let look = look!(self);
             self.parts.act(&look, &mut trays[new..]);
         }
@@ -88,15 +103,25 @@ impl World {
 
         // 3. It is carried out, and then today's markets meet.
         done.calls.append(&mut self.calls);
-        self.carry_out(&mut trays, &mut done);
-        self.markets(&trays, &mut done);
-        self.bench.put_away(trays);
+        {
+            let _step = watch!("carrying out");
+            self.carry_out(&mut trays, &mut done);
+        }
+        {
+            let _step = watch!("markets");
+            self.markets(&trays, &mut done);
+        }
+        {
+            let _step = watch!("trays put away");
+            self.bench.put_away(trays);
+        }
 
         // 4. and 5. Everybody hears of it, and the board is written.
         self.evening(done, tomorrow, &mut news, false);
 
         let month_end = day.is_month_end();
         if month_end {
+            let _step = watch!("the month's check");
             self.month()?;
         }
         Ok(DayPaper { day, happenings: news, month_end })
@@ -105,11 +130,15 @@ impl World {
     /// The end of a day: everybody hears what came of it and posts. `tomorrow` holds what was
     /// called while acting. On the day on which a region is laid out no market was held.
     pub(crate) fn evening(&mut self, mut done: Done, mut tomorrow: Vec<Call>, news: &mut Vec<Happening>, first: bool) {
-        in_order(&self.bench.received, |r| books::key_of_party(r.to).0, &mut self.bench.marks, &mut done.received);
-        self.bench.received.clear();
+        {
+            let _step = watch!("payments sorted");
+            in_order(&self.bench.received, |r| books::key_of_party(r.to).0, &mut self.bench.marks, &mut done.received);
+            self.bench.received.clear();
+        }
 
         let mut trays = self.bench.trays(MANY);
         {
+            let _step = watch!("hear");
             let look = look!(self);
             self.parts.hear(&look, &done, &mut trays);
         }
@@ -121,13 +150,16 @@ impl World {
         self.calls = tomorrow;
         self.carried = trays;
 
+        let clearing = watch!("answers put away");
         done.book.clear();
         done.ground.clear();
         done.ways.clear();
         done.calls.clear();
         done.kept.clear();
         self.bench.done = done;
+        drop(clearing);
 
+        let _step = watch!("night");
         self.night(news, first, &moved);
     }
 
@@ -165,6 +197,7 @@ impl World {
     fn night(&mut self, news: &mut Vec<Happening>, first: bool, moved: &[Moved]) {
         let day = self.day;
         if !first {
+            let _step = watch!("night/wares met");
             let met: Vec<&[(WareId, Met)]> = self.bench.halls.iter().map(|h| h.met.as_slice()).collect();
             self.figures.evening(&mut self.board.wares, &met, day, &self.facts, &self.givens, news);
         }
@@ -179,7 +212,10 @@ impl World {
             ways: &self.ways,
             chance: Chance::new(self.seed),
         };
-        self.parts.post(&night, &mut self.board);
+        {
+            let _step = watch!("night/post");
+            self.parts.post(&night, &mut self.board);
+        }
 
         // Rows for the towns that were founded today. They have a market from tomorrow, and
         // begin with the prices of the town their land came from, the older town first.
@@ -192,7 +228,10 @@ impl World {
                 self.figures.go_by(&mut self.board.wares, new, old);
             }
         }
-        self.wake();
+        {
+            let _step = watch!("night/known by heart");
+            self.wake();
+        }
 
         // Each town is counted and reckoned once a week, on a weekday of its own, and a new
         // one at once.
@@ -206,14 +245,25 @@ impl World {
                 t.gone.is_none() && (first || id.index() >= had || day.of_week() == weekday)
             })
             .collect();
-        self.figures.count(&mut self.board.wares, &self.books, &due, &self.facts);
-        self.coin.page(&mut self.board.paid);
+        {
+            let _step = watch!("night/stores counted");
+            self.figures.count(&mut self.board.wares, &self.books, &due, &self.facts);
+        }
+        {
+            let _step = watch!("night/payments page");
+            self.coin.page(&mut self.board.paid);
+        }
 
         // Last, because it reads what all the others have written.
+        let _step = watch!("night/costs");
         let reckoned: Vec<(TownId, Vec<CostLine>)> = {
             let look = look!(self);
             let today: Vec<TownId> = due.iter().enumerate().filter(|(_, due)| **due).map(|(n, _)| TownId::new(n)).collect();
-            today.into_par_iter().with_max_len(1).map(|town| (town, cost::of_town(&look, town))).collect()
+            let of_town = |town| {
+                let _step = watch!("night/costs/of a town");
+                (town, cost::of_town(&look, town))
+            };
+            today.into_par_iter().with_max_len(1).map(of_town).collect()
         };
         for (town, row) in reckoned {
             for (line, new) in self.board.costs.row_mut(town).iter_mut().zip(row) {
