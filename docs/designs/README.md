@@ -43,6 +43,7 @@
 | [prospecting.md](prospecting.md) | How the region comes to know its ground |
 | [matter-inventions.md](matter-inventions.md), [ladders.md](ladders.md) | Ideas with their years, parents, materials and heat; machines by generation, with their sources |
 | [matter-labour.md](matter-labour.md) | Hours by class of work, the tasks rule, clerks and overseers |
+| [one-bill.md](one-bill.md) | One bill for everything built: matter writes what each thing takes by its size, one function prices it at a town's prices, one builder builds it. Works, houses, bridges, railways, canals, roads, pits, trains. Written 22 December |
 | [matter-plant-bills.md](matter-plant-bills.md), [matter-machines.md](matter-machines.md) | Plant: bills, least size and life; machinery as a template |
 | [matter-card.md](matter-card.md) | Timber's wall, and the railway's ten works as a ruler |
 | [matter-sources.md](matter-sources.md) | Where matter's numbers come from, and the two checks against sources and open data |
