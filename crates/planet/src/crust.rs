@@ -43,13 +43,17 @@ base::givens! { pub(crate) GIVENS:
     /// Crust thicker than this is too warm at its foot to hold itself up and flows out to the sides, which makes high plains of what would be peaks.
     CRUST_FLOWS = 60.0, "km", Unchecked, "Tibet and the Altiplano stand on 65 to 70";
     /// How long the root of a range goes on lifting it. In the cold and under the weight its rock turns as heavy as what lies below, and an old range is not lifted again for all that is worn off it.
-    ROOT_LASTS = 120.0, "million years", Unchecked, "Fischer 2002: the roots of old ranges carry a quarter of what those of young ones do";
+    ROOT_LASTS = 180.0, "million years", Unchecked, "Fischer 2002: the roots of old ranges carry a quarter of what those of young ones do";
+    /// How far it flows in an age.
+    FLOWS_FAR = 30.0, "km", Chosen, "some hundred kilometres under the east of Tibet, Clark and Royden 2000; drawn in with the ranges";
     /// Slow swelling and sinking of what lies below the plates, which drowns the middle of a continent in one age and lifts it in another.
     SWELL = 260.0, "m", Unchecked, "a few hundred metres are read from old shorelines";
     /// Over what distance the crust holds a load up together with its surroundings.
     HOLDS_TOGETHER = 22.0, "km", Chosen, "60 to 200 on the Earth, drawn in with the plates";
     /// Crust thinner than this is no hindrance: it goes down with the floor it hangs on. Only thicker crust floats well enough to stop a plate and to crumple.
     STOPS_PLATES = 22.0, "km", Unchecked, "Cloos 1993: continents and arcs jam a trench from 15 to 20 km of crust on";
+    /// Where one land has gone under another, this much of its crust stays there. The rest is squeezed out along the seam or sinks.
+    LOWER_STAYS = 0.7, "share", Unchecked, "between a half, Ingalls and others 2016 for India, and nearly all of it in the Alps and the Appalachians";
     /// Crust pulled thinner than this tears, and floor is born in the gap.
     CRUST_TEARS = 13.0, "km", Unchecked, "the outer margins of the Atlantic before the first floor, Whitmarsh and others 2001";
     /// How far the torn ground reaches out from a rim: as much rock lies in it as the stretching took out of the rim behind it.
@@ -390,16 +394,15 @@ impl Crust {
             if b != NONE {
                 let under = work.crust_km[b as usize];
                 if work.land_crust[b as usize] && land[x] {
-                    // Two lands on top of each other: half of the lower one stays and
-                    // the rest is squeezed out along the seam or sinks.
-                    g += 0.55 * under * young;
+                    // Two lands on top of each other.
+                    g += LOWER_STAYS.value * under * young;
                     d.fold += 0.4;
                     d.met += 0.4;
                 } else {
                     // An island or a high piece of floor is too light to go down, and the
                     // mud that rivers have laid on it is scraped off or melts and comes up
                     // again. So the lands get back what their rivers took.
-                    g += 0.7 * (under - FLOOR_CRUST.value).max(0.0);
+                    g += LOWER_STAYS.value * (under - FLOOR_CRUST.value).max(0.0);
                     if under > 12.0 { d.scraped += 1.0; }
                 }
             }
@@ -452,7 +455,11 @@ impl Crust {
 
         // Too thick a crust is warm and soft at its foot and flows out sideways.
         let holds = USUAL_CRUST.value + (CRUST_FLOWS.value - USUAL_CRUST.value) * young;
-        for _ in 0..14 {
+        // A round takes it six tenths of the way to the next point, and ways add up as their
+        // squares do.
+        let once = 0.62 * net.spacing_km(s.radius_km);
+        for _ in 0..((FLOWS_FAR.value / once) * (FLOWS_FAR.value / once) + 0.5) as usize {
+            if crust_km.iter().all(|km| *km < holds + 0.5) { break; }
             crust_km = (0..n)
                 .into_par_iter()
                 .with_min_len(LOT)

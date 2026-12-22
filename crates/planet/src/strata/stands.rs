@@ -24,7 +24,8 @@ pub(crate) struct Stands {
     pub column: Vec<u32>,
     /// Height at which the columns begin.
     top: Vec<f64>,
-    /// Folds bring deep layers up in stripes: metres to add to the depth.
+    /// Folds bring deep layers up along their crests and take high ones down in the troughs
+    /// between: metres to add to the depth.
     folds: Vec<f32>,
 }
 
@@ -58,7 +59,7 @@ impl Stands {
                     // round hollows and close: so do the crests of folds.
                     let km = times(fine.arrow(p), radius);
                     let way = rag.other(5).heap(times(km, 1.0 / 42.0), 3, 0.45) * 5.0;
-                    (FOLDS_HIGH.value * hard * (0.5 + 0.5 * maths::sin(maths::TAU * way))) as f32
+                    (0.5 * FOLDS_HIGH.value * hard * maths::sin(maths::TAU * way)) as f32
                 })
                 .collect(),
         }
@@ -84,16 +85,17 @@ impl Stands {
 
     /// How deep in its column the solid ground of a point lies.
     pub fn depth(&self, work: &Work, p: usize) -> f32 {
-        ((self.top[p] - (work.height[p] - work.loose_m[p])).max(0.0)) as f32 + self.folds[p]
+        ((self.top[p] - (work.height[p] - work.loose_m[p])) as f32 + self.folds[p]).max(0.0)
     }
 
     /// Metres taken off each column between the coarse ground and the finished one, the
-    /// mean of all points that stand in it.
+    /// mean of all points that stand in it. So what lies open there is what the column begins
+    /// with, as nearly as one column can say it.
     pub fn worn(&self, work: &Work, columns: usize) -> Vec<f32> {
         let mut sums = vec![(0.0f64, 0u32); columns];
         for (p, c) in self.column.iter().enumerate() {
             let s = &mut sums[*c as usize];
-            s.0 += (self.top[p] - (work.height[p] - work.loose_m[p])).max(0.0);
+            s.0 += self.depth(work, p) as f64;
             s.1 += 1;
         }
         sums.iter().map(|(m, n)| if *n > 0 { (m / *n as f64) as f32 } else { 0.0 }).collect()
