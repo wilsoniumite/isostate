@@ -43,10 +43,11 @@ iso-run run: begins a region, lives it to a year, and prints a line for each yea
   --towns             at the end: every town
   --stopwatch         how long each step of a day took, how often it was taken and how often
                       it asked for memory, for every year that is printed and for the mean of
-                      them, and how much memory the program held. A year is then kept at its
-                      end, as the game keeps it. A day's steps are taken one after another;
-                      the parts of some are taken side by side, and what several threads
-                      need for a part is added up. Set RAYON_NUM_THREADS=1 for the work alone
+                      them, how much memory the program held, how long the lists are and what
+                      a kept year weighs. A year is then kept at its end, as the game keeps it.
+                      A day's steps are taken one after another; the parts of some are taken
+                      side by side, and what several threads need for a part is added up. Set
+                      RAYON_NUM_THREADS=1 for the work alone
 ",
         setup_help!()
     ),
@@ -172,7 +173,10 @@ fn run(args: &mut Args) -> Result<(), String> {
     // What there is, is written, also when it came to a stop: that is when it is wanted.
     if let Some(out) = &asked.out { paper.write(out)?; }
     speed(&paper, keeping);
-    if asked.stopwatch { watched.end(); }
+    if asked.stopwatch {
+        watched.end();
+        stopwatch::lists(&world);
+    }
     if asked.towns { towns(world.board()); }
     if asked.books { books(&world, &setup); }
     if asked.limits { limits(); }

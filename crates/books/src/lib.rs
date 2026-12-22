@@ -374,6 +374,9 @@ impl Books {
     /// A day's spoiling in every store.
     pub fn spoil(&mut self, all: &Catalogue, day: Day) { stock::spoil(self, all, day) }
     pub fn tally(&self) -> &Tally { &self.tally }
+    /// Rows for purses, stores and promises, with those that are closed or have ended: what
+    /// whoever goes through all of them goes through.
+    pub fn rows(&self) -> [usize; 3] { [self.purses.len(), self.stores.len(), self.deals.len()] }
     /// Purse by purse and good by good. Anything found is a fault in the game, and the
     /// game stops there.
     pub fn check(&self, all: &Catalogue) -> Vec<Fault> { check::check(self, all) }
