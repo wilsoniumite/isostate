@@ -19,6 +19,7 @@ mod same;
 mod setup;
 mod showroom;
 pub mod smoke;
+mod stopwatch;
 mod view;
 mod walk;
 

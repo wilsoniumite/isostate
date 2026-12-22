@@ -63,15 +63,18 @@ impl Look<'_> {
     pub fn turn(&self, who: Key, every: i32, why: &str) -> bool {
         self.day.is_turn_of(self.chance.who(who), every, why)
     }
+    /// The same for whoever asks it of thousands.
+    pub fn turns(&self, every: i32, why: &str) -> Turns { Turns::of(self.chance, self.day, every, why) }
     /// Does this ware meet its buyers in this town today? Goods that spoil or are eaten
     /// meet every week; so does everything else, each on a weekday of its own.
-    pub fn meets(&self, town: TownId, ware: WareId) -> bool {
+    pub fn meets(&self, town: TownId, ware: WareId) -> bool { self.day.of_week() == self.market_day(town, ware) }
+    /// The weekday on which a ware meets in a town, 0 to 6.
+    pub fn market_day(&self, town: TownId, ware: WareId) -> i32 {
         let by_wire = matches!(self.facts.wares[ware], facts::Ware::Good(g)
             if matches!(self.facts.goods[g].travels, facts::Travels::Wire | facts::Travels::Pipe));
         // Joined towns are one market for what goes by wire or pipe, so they meet together.
         let there = if by_wire { self.chance } else { self.chance.who(self.board.towns[town].key) };
-        let weekday = there.who(self.facts.ware_key(ware)).why("market day").below(7);
-        self.day.of_week() as u64 == weekday
+        there.who(self.facts.ware_key(ware)).why("market day").below(7) as i32
     }
     /// Luck for one actor today.
     pub fn luck(&self, who: Key, why: &str) -> Chance {

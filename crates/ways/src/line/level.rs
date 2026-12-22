@@ -70,7 +70,9 @@ pub(crate) fn stations(c: &Case, course: &Course) -> Vec<Station> {
             } else {
                 0.0
             };
-            let afloat = course.afloat.iter().any(|(a, b)| *a <= along && along <= *b) && look.what & WET != 0;
+            // The stretches on a ferry lie one behind the other.
+            let ferry = || course.afloat.get(course.afloat.partition_point(|(_, b)| *b < along)).is_some_and(|(a, _)| *a <= along);
+            let afloat = look.what & WET != 0 && ferry();
             Station { at, along, look, side, land, on, river: None, afloat }
         })
         .collect();

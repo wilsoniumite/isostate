@@ -4,11 +4,13 @@
 use crate::Towns;
 use crate::given::*;
 use crate::homes;
+use crate::place::{self, Place};
 use base::*;
 use board::{Look, ProjectLine, ProjectState, ProjectWhat};
 use facts::{GroundKind, LoanKind, RoomKind, Task, Ware};
 use market::Seen;
 use std::collections::BTreeMap;
+use std::sync::OnceLock;
 
 pub(crate) struct Today {
     /// People by town: all of them, and those who live from the land.
@@ -25,6 +27,9 @@ pub(crate) struct Today {
     pub sited: Vec<Sited>,
     /// The trade of whoever has learnt nothing.
     common: Option<TradeId>,
+    /// What rivers and ores have to offer a town, all over the region. Gone through on the
+    /// first question of a day, and there are days without one.
+    offers: OnceLock<BTreeMap<TractId, Place>>,
 }
 
 #[derive(Clone, Copy)]
@@ -108,8 +113,10 @@ impl Today {
             sited.push(Sited { town: w.town, works: id, tract: s.tract, gate: s.gate, hands: w.hands });
         }
         sited.sort_by_key(|s| (s.town, s.works));
-        Today { heads, groups, starts, rising, on_street, wares, sited, common: common_trade(look) }
+        Today { heads, groups, starts, rising, on_street, wares, sited, common: common_trade(look), offers: OnceLock::new() }
     }
+
+    pub fn offers(&self, look: &Look) -> &BTreeMap<TractId, Place> { self.offers.get_or_init(|| place::offers(look.land, look.facts)) }
 
     pub fn groups_of(&self, town: TownId) -> impl Iterator<Item = GroupId> + '_ {
         let i = town.index();

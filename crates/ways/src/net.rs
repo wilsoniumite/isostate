@@ -44,9 +44,11 @@ impl Strip {
     }
 
     /// What lies between two places along it.
-    pub fn part(&self, from: f64, to: f64) -> Strip {
+    pub fn part(&self, from: f64, to: f64) -> Strip { self.part_of(&self.alongs(), from, to) }
+
+    /// The same for whoever cuts it into many and has its [`Strip::alongs`] at hand.
+    pub fn part_of(&self, along: &[f64], from: f64, to: f64) -> Strip {
         const NIL: f64 = 0.02;
-        let along = self.alongs();
         let mut out = Strip::default();
         let mut put = |(s, z): (Spot, f32)| {
             if out.line.last() != Some(&s) {
@@ -54,11 +56,9 @@ impl Strip {
                 out.level.push(z);
             }
         };
-        put(self.at(&along, from));
-        for (i, a) in along.iter().enumerate() {
-            if *a > from + NIL && *a < to - NIL { put((self.line[i], self.level[i])); }
-        }
-        put(self.at(&along, to));
+        put(self.at(along, from));
+        for i in along.partition_point(|a| *a <= from + NIL)..along.partition_point(|a| *a < to - NIL) { put((self.line[i], self.level[i])); }
+        put(self.at(along, to));
         for p in &self.pieces {
             let (a, b) = ((p.from_m as f64).max(from), (p.to_m as f64).min(to));
             if b - a > 0.5 { out.pieces.push(Piece { from_m: (a - from) as f32, to_m: (b - from) as f32, ..*p }); }

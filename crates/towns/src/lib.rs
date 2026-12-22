@@ -171,6 +171,7 @@ impl Towns {
 
     fn streets_day(&mut self, look: &Look, today: &Today, tray: &mut Tray) {
         let me: &Towns = self;
+        let year = look.turns(365, "a street's year");
         let deeds: Vec<(StreetId, streets::Deed)> = me
             .streets
             .rows()
@@ -180,7 +181,7 @@ impl Towns {
             .filter_map(|(i, _)| {
                 let id = StreetId::new(i);
                 let s = look.land.streets.get(id)?;
-                (s.gone.is_none() && look.turn(s.key, 365, "a street's year")).then(|| (id, streets::turn(me, look, today, id)))
+                (s.gone.is_none() && year.is(s.key)).then(|| (id, streets::turn(me, look, today, id)))
             })
             .collect();
         for (id, d) in deeds { self.enter_deed(Some(id), d, tray); }
@@ -191,6 +192,7 @@ impl Towns {
         // takes a proper look. Once in three years is often enough for either (split.rs).
         const SPLIT_EVERY: i32 = 3 * 365;
         let me: &Towns = self;
+        let (asking, cutting) = (look.turns(365, "what a piece of land asks itself"), look.turns(SPLIT_EVERY, "is it still one piece"));
         let wishes: Vec<(TractId, Option<ground::TractWish>, Option<Line>)> = look
             .land
             .tracts
@@ -200,8 +202,8 @@ impl Towns {
             .filter(|(_, t)| t.into.is_empty())
             .filter_map(|(i, t)| {
                 let id = TractId::new(i);
-                let asks = look.turn(t.key, 365, "what a piece of land asks itself");
-                let cut = look.turn(t.key, SPLIT_EVERY, "is it still one piece");
+                let asks = asking.is(t.key);
+                let cut = cutting.is(t.key);
                 if !asks && !cut { return None; }
                 let wish = if asks { ground::turn(me, look, today, id) } else { None };
                 let line = if cut { look.land.split_wanted(id).map(|w| w.along) } else { None };

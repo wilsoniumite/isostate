@@ -222,13 +222,13 @@ fn lay_out(look: &Look, plan: &Plan, also: &[Also]) -> Option<LaidOut> {
 
 fn dam(look: &Look, lake: &water::Lake) -> (Stake, Vec<GroundWork>) {
     let s = Stake { what: SiteUse::Reservoir, edge: lake.dam.clone(), gate: lake.gate, level_m: lake.level_m, site: None, for_now: false, grows: None, stood: false };
-    let at_dam = GroundWork { clears: look.land.ground_work(&lake.dam, 0.0, look.facts).clears, ..GroundWork::default() };
+    let at_dam = GroundWork { clears: look.land.clears(&lake.dam), ..GroundWork::default() };
     (s, vec![at_dam, drowned(look, &lake.edge)])
 }
 
 /// Everybody whose land will be under water, and the roads over it.
 pub fn drowned(look: &Look, lake: &Ring) -> GroundWork {
-    GroundWork { clears: look.land.ground_work(lake, 0.0, look.facts).clears, ..GroundWork::default() }
+    GroundWork { clears: look.land.clears(lake), ..GroundWork::default() }
 }
 
 /// Years the parts of a thing last, taken together. Nobody reckons further than a lifetime.

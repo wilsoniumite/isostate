@@ -54,7 +54,6 @@ use facts::{Catalogue, Medium};
 use land::{Land, SiteUse};
 use pieces::{NOW, PLOTS_M};
 use std::cell::RefCell;
-use std::collections::BTreeMap;
 use tracks::{How, Track};
 use walls::Walls;
 
@@ -80,10 +79,44 @@ pub(crate) struct Case<'a> {
     made: Vec<(Bounds, LakeId)>,
     walls: Walls,
     /// What ground costs where it has been asked, in squares some metres wide, and how wide.
-    priced: RefCell<BTreeMap<(i32, i32), f32>>,
+    priced: RefCell<Priced>,
     square_cm: f64,
     /// The yards that have been asked for: whether their owners would sell.
     sells: RefCell<BTreeMap<SiteId, bool>>,
+}
+
+/// What ground costs, by row and column of its square. A search asks a million times about
+/// some thousands of squares, so this is a plain table with open places: a square lies in the
+/// first free place from the one its number points to. It is only asked by square and never
+/// gone through, so the order in it is nobody's business.
+#[derive(Default)]
+struct Priced { places: Vec<Option<((i32, i32), f32)>>, many: usize }
+
+impl Priced {
+    /// Where a square lies, or the free place where it would.
+    fn place(&self, key: (i32, i32)) -> usize {
+        let mut at = Key(key.0 as u32 as u64).and(key.1 as u32 as u64).0 as usize & (self.places.len() - 1);
+        while self.places[at].is_some_and(|p| p.0 != key) { at = (at + 1) & (self.places.len() - 1); }
+        at
+    }
+    fn get(&self, key: (i32, i32)) -> Option<f32> {
+        if self.places.is_empty() { return None; }
+        self.places[self.place(key)].map(|p| p.1)
+    }
+    fn put(&mut self, key: (i32, i32), price: f32) {
+        if self.many * 2 >= self.places.len() {
+            // Always a power of two, and never more than half full.
+            let more = vec![None; (self.places.len() * 2).max(1024)];
+            for old in std::mem::replace(&mut self.places, more).into_iter().flatten() {
+                let at = self.place(old.0);
+                self.places[at] = Some(old);
+            }
+        }
+        let at = self.place(key);
+        if self.places[at].is_none() { self.many += 1; }
+        self.places[at] = Some((key, price));
+    }
+    fn clear(&mut self) { *self = Priced::default(); }
 }
 
 /// Where a line begins or ends, and how high.
@@ -95,7 +128,7 @@ impl Case<'_> {
     pub fn price(&self, x_cm: f64, y_cm: f64) -> f64 {
         let square = |v: f64| (v / self.square_cm).floor() as i32;
         let key = (square(y_cm), square(x_cm));
-        if let Some(p) = self.priced.borrow().get(&key) { return *p as f64; }
+        if let Some(p) = self.priced.borrow().get(key) { return p as f64; }
         let at = Spot::new(x_cm as i32, y_cm as i32);
         let drowned = self.made.iter().any(|(b, l)| b.holds(at) && self.land.lakes[*l].edge.holds(at));
         let own = self.ends.iter().any(|e| e.at.far(at) <= OWN_GROUND_M);
@@ -105,7 +138,7 @@ impl Case<'_> {
             None if own => 0.0,
             None => f64::INFINITY,
         };
-        self.priced.borrow_mut().insert(key, price as f32);
+        self.priced.borrow_mut().put(key, price as f32);
         price
     }
 
@@ -204,7 +237,7 @@ fn look_for(w: &Ways, land: &Land, all: &Catalogue, ask: &LineAsk, prices: &dyn 
         tracks: tracks::near(w, land, all, ask, &bill, &around),
         walls: Walls::of(land, &around),
         made: land.lakes.iter().filter(|(_, p)| p.dam.is_some()).map(|(id, p)| (p.edge.bounds(), id)).filter(|(b, _)| b.meets(&around)).collect(),
-        priced: RefCell::new(BTreeMap::new()),
+        priced: RefCell::default(),
         square_cm: 1500.0,
         sells: RefCell::new(BTreeMap::new()),
         bill,

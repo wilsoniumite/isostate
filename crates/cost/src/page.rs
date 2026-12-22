@@ -24,10 +24,12 @@
 
 use crate::given::{FIRST_WAGE, LEARNING};
 use crate::packed::Packed;
-use crate::town::{Sheet, line, paid};
+use crate::town::{Sheet, line, paid, price};
 use base::*;
 use board::{Board, Look, WareLine};
+use facts::{Medium, Travels};
 use land::Terrain;
+use rayon::prelude::*;
 use std::cell::RefCell;
 use std::rc::Rc;
 use std::sync::atomic::{AtomicU64, Ordering};
@@ -61,10 +63,12 @@ pub(crate) struct Page {
     /// What an hour of each trade is worth for its years of learning, beside common work.
     pub learnt: Vec<f64>,
     common: OnceLock<f64>,
-    /// By trade: every town that has paid for an hour of it, and what.
-    payers: Box<[OnceLock<Box<[(TownId, f64)]>>]>,
-    sellers: Box<[OnceLock<Box<[(TownId, f64)]>>]>,
+    /// By trade, and by good: every town that has paid for an hour of it, or that sells it,
+    /// and at what.
+    towns_by_ware: OnceLock<[ByWare; 2]>,
     works_at: OnceLock<Vec<(SiteId, WorksId)>>,
+    /// Whether a pipe stands anywhere, and whether a wire does.
+    led: [OnceLock<bool>; 2],
     /// One for every town on the board, and one for places that are no town yet.
     towns: Box<[OnceLock<Box<Sheet>>]>,
 }
@@ -105,6 +109,41 @@ fn slots<T>(n: usize) -> Box<[OnceLock<T>]> {
     (0..n).map(|_| OnceLock::new()).collect()
 }
 
+/// What was paid in a town for an hour of each trade, and for each good.
+fn rows_of(look: &Look, town: TownId) -> [Vec<(u32, TownId, f64)>; 2] {
+    let facts = look.facts;
+    [
+        facts.trades.ids().filter_map(|t| Some((t.0, town, paid(look, town, t)?))).collect(),
+        facts.goods.ids().filter_map(|g| Some((g.0, town, price(look, town, g)?))).collect(),
+    ]
+}
+
+fn by_ware(look: &Look, rows: Vec<[Vec<(u32, TownId, f64)>; 2]>) -> [ByWare; 2] {
+    let many = [look.facts.trades.len(), look.facts.goods.len()];
+    [0, 1].map(|which| ByWare::of(many[which], || rows.iter().flat_map(|r| &r[which])))
+}
+
+/// For each trade or good its towns, in the order of their ids, one list behind the other.
+struct ByWare { from: Vec<u32>, towns: Vec<(TownId, f64)> }
+
+impl ByWare {
+    /// `rows` are in the order of the towns.
+    fn of<'r, R: Iterator<Item = &'r (u32, TownId, f64)>>(many: usize, rows: impl Fn() -> R) -> ByWare {
+        let mut from = vec![0u32; many + 1];
+        for r in rows() { from[r.0 as usize + 1] += 1; }
+        for n in 0..many { from[n + 1] += from[n]; }
+        let mut next = from.clone();
+        let mut towns = vec![(TownId(0), 0.0); from[many] as usize];
+        for (which, town, much) in rows() {
+            let at = &mut next[*which as usize];
+            towns[*at as usize] = (*town, *much);
+            *at += 1;
+        }
+        ByWare { from, towns }
+    }
+    fn of_one(&self, which: usize) -> &[(TownId, f64)] { &self.towns[self.from[which] as usize..self.from[which + 1] as usize] }
+}
+
 fn place(board: &Board) -> usize {
     std::ptr::from_ref(board) as usize
 }
@@ -126,9 +165,9 @@ impl Page {
             packed,
             learnt: trades.iter().map(|t| maths::pow(a_year, years(t) - least)).collect(),
             common: OnceLock::new(),
-            payers: slots(trades.len()),
-            sellers: slots(look.facts.goods.len()),
+            towns_by_ware: OnceLock::new(),
             works_at: OnceLock::new(),
+            led: Default::default(),
             towns: slots(look.board.towns.len() + 1),
         }
     }
@@ -140,7 +179,7 @@ impl Page {
             && std::ptr::eq(self.reach.as_ptr(), Arc::as_ptr(&look.board.reach))
             && std::ptr::eq(self.terrain.as_ptr(), Arc::as_ptr(&look.land.terrain))
             && self.towns.len() == look.board.towns.len() + 1
-            && self.sellers.len() == look.facts.goods.len()
+            && self.packed.built_of.len() == look.facts.goods.len()
             && self.givens == *look.givens
             && self.watched.iter().all(|(town, ware, was)| line(look, *town, *ware) == Some(was))
     }
@@ -152,18 +191,28 @@ impl Page {
 
     /// Every town where a good is sold, and at what.
     pub fn sellers(&self, look: &Look, good: GoodId) -> &[(TownId, f64)] {
-        self.sellers[good.index()].get_or_init(|| {
-            let ware = look.facts.find.good_ware[good];
-            look.board
-                .towns_alive()
-                .filter_map(|(town, _)| Some((town, line(look, town, ware)?.price?.to_f64())))
-                .collect()
-        })
+        self.towns_by_ware(look)[1].of_one(good.index())
+    }
+
+    /// Both lists are made in one go. The page of wares is long and has a row for each town, so
+    /// it is read town by town and not once from top to bottom for each ware.
+    fn towns_by_ware(&self, look: &Look) -> &[ByWare; 2] {
+        self.towns_by_ware.get_or_init(|| by_ware(look, look.board.towns_alive().map(|(town, _)| rows_of(look, town)).collect()))
+    }
+
+    /// Makes both lists before anybody asks. Whoever asks first would otherwise make them
+    /// alone, while all others wait for them.
+    pub fn make_ready(&self, look: &Look) {
+        if self.towns_by_ware.get().is_none() {
+            let towns: Vec<TownId> = look.board.towns_alive().map(|t| t.0).collect();
+            let rows = towns.par_iter().map(|town| rows_of(look, *town)).collect();
+            self.towns_by_ware.get_or_init(|| by_ware(look, rows));
+        }
     }
 
     /// Every town where somebody was paid for an hour of a trade, and how much.
     pub fn payers(&self, look: &Look, trade: TradeId) -> &[(TownId, f64)] {
-        self.payers[trade.index()].get_or_init(|| look.board.towns_alive().filter_map(|(town, _)| Some((town, paid(look, town, trade)?))).collect())
+        self.towns_by_ware(look)[0].of_one(trade.index())
     }
 
     /// An hour of common work where nobody anywhere was ever paid for carrying: what the
@@ -186,6 +235,12 @@ impl Page {
             }
             look.given(&FIRST_WAGE)
         })
+    }
+
+    /// Is there any way at all for what goes by pipe or by wire?
+    pub fn is_led(&self, look: &Look, travels: Travels) -> bool {
+        let (slot, medium) = if travels == Travels::Wire { (&self.led[1], Medium::Wire) } else { (&self.led[0], Medium::Pipe) };
+        *slot.get_or_init(|| look.ways.links.rows().iter().any(|l| l.closed.is_none() && look.facts.way_kinds.get(l.kind).is_some_and(|k| k.medium == medium)))
     }
 
     /// The works that stands on a site.

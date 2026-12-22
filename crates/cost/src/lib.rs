@@ -58,6 +58,11 @@ use serde::{Deserialize, Serialize};
 use sum::{Patience, Size, gather};
 use town::{Shelf, with};
 
+/// Lists who sells what where, for all sums of this look. Whoever is about to have many do
+/// sums at once calls it first; without it the first who asks makes the list and the others
+/// wait. It changes no answer.
+pub fn make_ready(look: &Look) { page::of(look).make_ready(look) }
+
 /// The cost of every good in one town, for its line on the board. Posted once a week,
 /// each town on a day of its own.
 ///
@@ -378,7 +383,11 @@ pub fn carriage(look: &Look, from: TownId, to: TownId, good: GoodId) -> Option<f
         return Some(0.0);
     }
     if matches!(g.travels, Travels::Pipe | Travels::Wire) {
-        // Only its own way will do, and there are few of those: this one is looked for.
+        // Only its own way will do, and there are few of those: this one is looked for. For most
+        // of history there is none at all, and that is known without looking.
+        if !page::of(look).is_led(look, g.travels) {
+            return None;
+        }
         let (a, b) = (look.board.towns.get(from)?.middle, look.board.towns.get(to)?.middle);
         let route = look.ways.route(look.land, a, b, &look.board.rates, g.travels, look.facts)?;
         // A megawatt hour stands for a tonne (facts/ways.toml).

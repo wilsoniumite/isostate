@@ -6,10 +6,33 @@
 
 use crate::Parts;
 use base::keep::Unreadable;
+use base::watch::Step;
 use board::{Board, Call, Card, Done, EditWhat, Look, Night, Opening, Part, Thing, Tray};
 use rayon::prelude::*;
 
 pub(crate) const MANY: usize = 9;
+
+/// What each part does in a day, for the stopwatch, in the order of the list.
+macro_rules! steps {
+    ($what:literal) => {
+        [
+            Step::new(concat!($what, "/people")),
+            Step::new(concat!($what, "/works")),
+            Step::new(concat!($what, "/fields")),
+            Step::new(concat!($what, "/trade")),
+            Step::new(concat!($what, "/building")),
+            Step::new(concat!($what, "/towns")),
+            Step::new(concat!($what, "/banks")),
+            Step::new(concat!($what, "/state")),
+            Step::new(concat!($what, "/knowing")),
+        ]
+    };
+}
+static ACT: [Step; MANY] = steps!("act");
+static HEAR: [Step; MANY] = steps!("hear");
+static POST: [Step; MANY] = steps!("night/post");
+static CHECK: [Step; MANY] = steps!("the month's check/parts");
+static KEEP: [Step; MANY] = steps!("a year kept/parts");
 
 /// The places in the list, for whoever has to say which part a thing belongs to.
 pub(crate) const PEOPLE: usize = 0;
@@ -84,11 +107,17 @@ impl Parts {
 
     /// All at once, each on a tray of its own. There have to be [`MANY`] trays.
     pub(crate) fn act(&mut self, look: &Look, trays: &mut [Tray]) {
-        self.each().into_par_iter().zip(trays.par_iter_mut()).with_max_len(1).for_each(|(part, tray)| part.act(look, tray));
+        self.each().into_par_iter().zip(trays.par_iter_mut()).zip(&ACT).with_max_len(1).for_each(|((part, tray), step)| {
+            let _step = step.begin();
+            part.act(look, tray);
+        });
     }
 
     pub(crate) fn hear(&mut self, look: &Look, done: &Done, trays: &mut [Tray]) {
-        self.each().into_par_iter().zip(trays.par_iter_mut()).with_max_len(1).for_each(|(part, tray)| part.hear(look, done, tray));
+        self.each().into_par_iter().zip(trays.par_iter_mut()).zip(&HEAR).with_max_len(1).for_each(|((part, tray), step)| {
+            let _step = step.begin();
+            part.hear(look, done, tray);
+        });
     }
 
     /// Everybody's pages, one after another, because they share one board. Laws and ideas
@@ -97,6 +126,7 @@ impl Parts {
     pub(crate) fn post(&self, night: &Night, board: &mut Board) {
         let all = self.all();
         for at in [STATE, KNOWING, TOWNS, PEOPLE, WORKS, FIELDS, TRADE, BUILDING, BANKS] {
+            let _step = POST[at].begin();
             all[at].post(night, board);
         }
     }
@@ -121,8 +151,10 @@ impl Parts {
         let told: Vec<Vec<String>> = self
             .all()
             .into_par_iter()
+            .zip(&CHECK)
             .with_max_len(1)
-            .map(|part| {
+            .map(|(part, step)| {
+                let _step = step.begin();
                 let name = part.name();
                 part.check(look).into_iter().map(|what| if what.starts_with(name) { what } else { format!("{name}: {what}") }).collect()
             })
@@ -131,7 +163,11 @@ impl Parts {
     }
 
     pub(crate) fn keep(&self) -> Vec<Vec<u8>> {
-        self.all().into_par_iter().with_max_len(1).map(|part| part.keep()).collect()
+        let keep = |(part, step): (&dyn Part, &'static Step)| {
+            let _step = step.begin();
+            part.keep()
+        };
+        self.all().into_par_iter().zip(&KEEP).with_max_len(1).map(keep).collect()
     }
 
     pub(crate) fn fetch(kept: &[Vec<u8>]) -> Result<Parts, Unreadable> {

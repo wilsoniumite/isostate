@@ -108,14 +108,19 @@ impl<T: Copy + Ord> Cells<T> {
 
     /// The nearest thing by a measure in metres, looking outward ring by ring until
     /// nothing nearer can come. `far` gives None for what does not count.
-    pub fn nearest(&self, s: Spot, mut far: impl FnMut(T) -> Option<f64>) -> Option<(T, f64)> {
+    pub fn nearest(&self, s: Spot, far: impl FnMut(T) -> Option<f64>) -> Option<(T, f64)> { self.nearest_within(s, f64::INFINITY, far) }
+
+    /// The same, but it gives up once nothing can come any more that lies as near as this.
+    /// What it finds may still lie farther away.
+    pub fn nearest_within(&self, s: Spot, most_m: f64, mut far: impl FnMut(T) -> Option<f64>) -> Option<(T, f64)> {
         if self.boxes.is_empty() { return None; }
         let (cx, cy) = self.cell(s);
         let step_m = self.step as f64 / geo::CM_IN_M;
         let mut best: Option<(T, f64)> = None;
         let mut seen: Vec<T> = Vec::new();
         for ring in 0..=self.wide.max(self.tall) {
-            if best.is_some_and(|b| b.1 <= (ring - 1) as f64 * step_m) { break; }
+            let looked_m = (ring - 1) as f64 * step_m;
+            if looked_m > most_m || best.is_some_and(|b| b.1 <= looked_m) { break; }
             for y in (cy - ring).max(0)..=(cy + ring).min(self.tall - 1) {
                 let whole = (y - cy).abs() == ring;
                 let mut x = cx - ring;

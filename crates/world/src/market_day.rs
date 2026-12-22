@@ -51,11 +51,7 @@ impl Stalls {
 fn week_of(look: &Look, town: TownId) -> [Vec<WareId>; 7] {
     let mut week: [Vec<WareId>; 7] = Default::default();
     for ware in look.facts.wares.ids() {
-        // Asked of the look itself, day by day, so that there is one rule for it.
-        let on = (0..7).map(|ahead| look.day + ahead).find(|day| Look { day: *day, ..*look }.meets(town, ware));
-        if let Some(day) = on {
-            week[day.of_week() as usize].push(ware);
-        }
+        week[look.market_day(town, ware) as usize].push(ware);
     }
     week
 }
@@ -121,6 +117,8 @@ pub(crate) struct Hall {
     asks: Vec<Ask>,
     bids: Vec<Bid>,
     order: Vec<(u64, WareId)>,
+    /// What is offered already at a stall, by shelf or by purse, in the order of their ids.
+    before: Vec<(u32, Amount)>,
 }
 
 /// Something agreed today that is still to be written into the books.
@@ -172,22 +170,31 @@ impl Hall {
         let kind = sq.facts.wares[ware];
         self.asks.clear();
         self.bids.clear();
+        self.before.clear();
         for s in asks {
             let mut ask = sq.trays[s.tray as usize].asks[s.at as usize].2;
             // Nobody sells what is not there, nor the same sack at two prices.
-            let there = match kind {
-                Ware::Good(good) => ask.store.map_or(Amount::NONE, |store| desk.has(store, good)),
+            let (there, out_of) = match kind {
+                Ware::Good(good) => match ask.store {
+                    Some(store) => (desk.has(store, good), store.0),
+                    None => continue,
+                },
                 // One of a loan is one pound.
-                Ware::Loan(_) => Amount(desk.coin(ask.purse).0),
-                Ware::Hours(_) | Ware::Room(_) | Ware::Ground(_) => ask.amount,
+                Ware::Loan(_) => (Amount(desk.coin(ask.purse).0), ask.purse.0),
+                Ware::Hours(_) | Ware::Room(_) | Ware::Ground(_) => {
+                    if ask.amount.is_some() {
+                        self.asks.push(ask);
+                    }
+                    continue;
+                }
             };
-            let before: Amount = match kind {
-                Ware::Good(_) => self.asks.iter().filter(|a| a.store == ask.store).map(|a| a.amount).sum(),
-                Ware::Loan(_) => self.asks.iter().filter(|a| a.purse == ask.purse).map(|a| a.amount).sum(),
-                _ => Amount::NONE,
-            };
+            // Sellers mostly come in the order of their shelves, and each once.
+            let at = self.before.partition_point(|b| b.0 < out_of);
+            let known = self.before.get(at).is_some_and(|b| b.0 == out_of);
+            let before = if known { self.before[at].1 } else { Amount::NONE };
             ask.amount = ask.amount.min(there - before);
             if ask.amount.is_some() {
+                if known { self.before[at].1 += ask.amount } else { self.before.insert(at, (out_of, ask.amount)) }
                 self.asks.push(ask);
             }
         }
@@ -392,9 +399,13 @@ impl World {
     /// Holds today's markets with what lies on the trays.
     pub(crate) fn markets(&mut self, trays: &[Tray], done: &mut Done) {
         let (day, towns) = (self.day, self.board.towns.len());
-        line_up(trays, |t| t.asks.as_slice(), &mut self.bench.asks);
-        line_up(trays, |t| t.bids.as_slice(), &mut self.bench.bids);
+        {
+            let _step = watch!("markets/lined up");
+            line_up(trays, |t| t.asks.as_slice(), &mut self.bench.asks);
+            line_up(trays, |t| t.bids.as_slice(), &mut self.bench.bids);
+        }
         let nets = {
+            let _step = watch!("markets/wires and pipes");
             let look = look!(self);
             self.bench.lines.nets(&look)
         };
@@ -415,13 +426,21 @@ impl World {
             bids: &self.bench.bids,
         };
         let stalls = &self.bench.stalls;
-        let desks = self.books.desks(towns);
+        let desks = {
+            let _step = watch!("markets/desks");
+            self.books.desks(towns)
+        };
+        let held = watch!("markets/held");
         halls.par_iter_mut().zip(desks).enumerate().for_each(|(n, (hall, desk))| {
+            let _step = watch!("markets/held/in a town");
             let town = TownId::new(n);
             hall.hold(town, desk, stalls.on(town, day), &elsewhere, &square);
         });
 
+        drop(held);
+
         // From here on one after another, in the order of the towns.
+        let written = watch!("markets/written down");
         for j in &joint {
             joined::hold(j, &nets[j.net], &mut halls, &square, &mut self.books, &mut self.ways, &mut self.figures);
         }
@@ -432,6 +451,8 @@ impl World {
             }
             self.bench.received.extend_from_slice(&hall.received);
         }
+        drop(written);
+        let _step = watch!("markets/trades sorted");
         self.bench.trades.clear();
         for hall in &halls {
             self.bench.trades.extend_from_slice(&hall.trades);

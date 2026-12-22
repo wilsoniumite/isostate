@@ -181,8 +181,8 @@ fn ways_near(w: &Ways, land: &Land, relief: &Relief, fares: &Fares, at: Spot, wi
             l.closed.is_none() && fares.of(l.kind.0 as u16).runs && w.kinds.get(l.kind).is_some_and(|k| k.feet || k.natural() && l.boats_a_year() > 0.0)
         })
         .filter_map(|l| {
-            let (spot, along, far) = w.links[l].line.nearest(at)?;
-            (far <= within).then_some((far, l, along, spot))
+            let (spot, along, far) = w.links[l].line.nearest_within(at, within)?;
+            Some((far, l, along, spot))
         })
         .collect();
     near.sort_by(|a, b| a.0.total_cmp(&b.0).then(a.1.cmp(&b.1)));

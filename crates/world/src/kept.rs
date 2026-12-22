@@ -156,10 +156,33 @@ pub(crate) fn laying(w: &World) -> Vec<Laying<'_>> {
 }
 
 pub(crate) fn keep_year(w: &World) -> Vec<u8> {
-    let ((land, ways), ((books, board), (figures, parts))) = rayon::join(
-        || rayon::join(|| w.land.keep_year(&w.ground.land), || to_bytes(&w.ways)),
-        || rayon::join(|| rayon::join(|| to_bytes(&w.books), || to_bytes(&w.board)), || rayon::join(|| to_bytes(&w.figures), || w.parts.keep())),
-    );
+    let _step = watch!("a year kept");
+    let land = || {
+        let _step = watch!("a year kept/land");
+        w.land.keep_year(&w.ground.land)
+    };
+    let ways = || {
+        let _step = watch!("a year kept/ways");
+        to_bytes(&w.ways)
+    };
+    let books = || {
+        let _step = watch!("a year kept/books");
+        to_bytes(&w.books)
+    };
+    let board = || {
+        let _step = watch!("a year kept/board");
+        to_bytes(&w.board)
+    };
+    let figures = || {
+        let _step = watch!("a year kept/wares");
+        to_bytes(&w.figures)
+    };
+    let parts = || {
+        let _step = watch!("a year kept/parts");
+        w.parts.keep()
+    };
+    let ((land, ways), ((books, board), (figures, parts))) =
+        rayon::join(|| rayon::join(land, ways), || rayon::join(|| rayon::join(books, board), || rayon::join(figures, parts)));
     let writing = Writing {
         seed: w.seed,
         day: w.day,

@@ -6,6 +6,7 @@ use crate::given::*;
 use crate::kinds::is_water;
 use crate::net::{Strip, share_climb};
 use crate::{LinePlan, NodeWhat, PieceWhat, WayAct, WayDone, WayRefused, Ways};
+use base::geo::{Bounds, Boxed};
 use base::*;
 use facts::Medium;
 
@@ -248,7 +249,7 @@ fn node(w: &mut Ways, at: Spot, what: NodeWhat, day: Day) -> NodeId {
 
 /// The nearest standing way of a sort that can be come upon anywhere, and how far along.
 fn way_at(w: &Ways, at: Spot, within: f64, wanted: impl Fn(WayKindId) -> bool) -> Option<(LinkId, f64)> {
-    let around = base::geo::Bounds::of(&[at]).grown(within);
+    let around = Bounds::of(&[at]).grown(within);
     w.near()
         .links
         .meeting(&around)
@@ -337,19 +338,20 @@ fn open(w: &mut Ways, plan: LinePlan, ends: [NodeId; 2], owner: Party, lanes: u8
 
     let mut marks = vec![Mark { along: 0.0, node: ends[0] }, Mark { along: long, node: ends[1] }];
     let mut on: Vec<On> = Vec::new();
+    let steps = Steps::of(&strip);
     let mut olds = plan.on.clone();
     olds.sort_unstable();
     olds.dedup();
     for old in olds {
-        if let Some(old) = w.now(old) { follow(w, old, kind, &strip, FOLLOWS_M, 50.0, &mut on, &mut marks, day); }
+        if let Some(old) = w.now(old) { follow(w, old, kind, &strip, &steps, FOLLOWS_M, 50.0, &mut on, &mut marks, day); }
     }
     // Nobody plans where feet and wheels go. Two tracks laid down on one day in one valley
     // are one track after a week.
     if w.kinds.get(kind).is_some_and(|k| k.worn) {
-        let around = base::geo::Bounds::of(&strip.line).grown(FALLS_IN_M);
+        let around = Bounds::of(&strip.line).grown(FALLS_IN_M);
         for old in w.near().links.meeting(&around) {
             let new = w.stands(old) && w.joins(kind, w.links[old].kind) && !on.iter().any(|o| o.link == old);
-            if new && w.links[old].line.bounds().meets(&around) { follow(w, old, kind, &strip, FALLS_IN_M, FALLS_IN_FOR_M, &mut on, &mut marks, day); }
+            if new && w.links[old].line.bounds().meets(&around) { follow(w, old, kind, &strip, &steps, FALLS_IN_M, FALLS_IN_FOR_M, &mut on, &mut marks, day); }
         }
     }
     cross(w, kind, &strip, &on, &mut marks, day);
@@ -364,10 +366,11 @@ fn open(w: &mut Ways, plan: LinePlan, ends: [NodeId; 2], owner: Party, lanes: u8
             _ => kept.push(m),
         }
     }
+    let along = strip.alongs();
     let parts: Vec<Strip> = kept
         .windows(2)
         .map(|m| {
-            let mut s = strip.part(m[0].along, m[1].along);
+            let mut s = strip.part_of(&along, m[0].along, m[1].along);
             s.reach(w.nodes[m[0].node].at, true);
             s.reach(w.nodes[m[1].node].at, false);
             s
@@ -404,20 +407,44 @@ fn joint(w: &mut Ways, spot: Spot, kind: WayKindId, day: Day) -> Option<NodeId> 
     Some(w.cut(link, along, None, day).1)
 }
 
+/// Spots along a new way at which one looks whether it keeps to an old one, and how far along
+/// each lies. The same for every old link that is asked about.
+struct Steps { spots: Vec<(f64, Spot)>, apart_m: f64 }
+
+impl Steps {
+    fn of(strip: &Strip) -> Steps {
+        const LOOK_M: f64 = 25.0;
+        let along = strip.alongs();
+        let long = along.last().copied().unwrap_or(0.0);
+        let n = (long / LOOK_M).ceil().max(1.0) as usize;
+        let spot = |i: usize| {
+            let here = long * i as f64 / n as f64;
+            (here, strip.at(&along, here).0)
+        };
+        // Each is moved to a whole centimetre.
+        Steps { spots: (0..=n).map(spot).collect(), apart_m: long / n as f64 + 0.02 }
+    }
+}
+
 /// Finds the stretch on which the new way keeps to an old link, and cuts the old one where
 /// they meet and part.
 #[allow(clippy::too_many_arguments)]
-fn follow(w: &mut Ways, old: LinkId, kind: WayKindId, strip: &Strip, close_m: f64, least_m: f64, on: &mut Vec<On>, marks: &mut Vec<Mark>, day: Day) {
-    const LOOK_M: f64 = 25.0;
-    let line = &w.links[old].line;
-    let along = strip.alongs();
-    let long = along.last().copied().unwrap_or(0.0);
-    let n = (long / LOOK_M).ceil().max(1.0) as usize;
+fn follow(w: &mut Ways, old: LinkId, kind: WayKindId, strip: &Strip, steps: &Steps, close_m: f64, least_m: f64, on: &mut Vec<On>, marks: &mut Vec<Mark>, day: Day) {
+    let line = Boxed::of(&w.links[old].line);
     let mut run: Option<[(f64, f64); 2]> = None;
     let mut best: Option<[(f64, f64); 2]> = None;
-    for i in 0..=n {
-        let here = long * i as f64 / n as f64;
-        let near = line.nearest(strip.at(&along, here).0).filter(|x| x.2 <= close_m);
+    let mut next = 0;
+    while let Some((here, spot)) = steps.spots.get(next).copied() {
+        // Most of a long way lies nowhere near a short link. As far as one is from it, so far
+        // one can go on without looking again.
+        let spare = line.at_least(spot) - close_m - 0.05;
+        if spare > 0.0 {
+            run = None;
+            next += (spare / steps.apart_m) as usize + 1;
+            continue;
+        }
+        next += 1;
+        let near = line.nearest_within(spot, close_m);
         run = match (near, run) {
             (Some(x), None) => Some([(here, x.1); 2]),
             (Some(x), Some([a, _])) => Some([a, (here, x.1)]),
@@ -470,6 +497,7 @@ fn cross(w: &mut Ways, kind: WayKindId, strip: &Strip, on: &[On], marks: &mut Ve
     let long = along.last().copied().unwrap_or(0.0);
     let line = Line(strip.line.clone());
     let around = line.bounds();
+    let boxes = Boxed::of(&line);
     let mut others = w.near().links.meeting(&around);
     others.retain(|l| {
         let o = &w.links[*l];
@@ -478,7 +506,7 @@ fn cross(w: &mut Ways, kind: WayKindId, strip: &Strip, on: &[On], marks: &mut Ve
     for other in others {
         // Farthest along the other first, so that what lies before it keeps its place when
         // the link is cut.
-        let mut meets = crossings(&line, &along, &w.links[other].line);
+        let mut meets = crossings(&line, &along, &boxes, &w.links[other].line);
         meets.sort_by(|a, b| b.1.total_cmp(&a.1));
         for (here, there) in meets {
             let taken = marks.iter().any(|m| (m.along - here).abs() < END_M);
@@ -501,16 +529,19 @@ fn cross(w: &mut Ways, kind: WayKindId, strip: &Strip, on: &[On], marks: &mut Ve
     }
 }
 
-/// Where two lines cross: metres along the one and along the other.
-pub(crate) fn crossings(a: &Line, along_a: &[f64], b: &Line) -> Vec<(f64, f64)> {
-    let along_b = crate::net::alongs(&b.0);
-    let around = a.bounds();
+/// Where two lines cross: metres along the one and along the other. `boxes` are those of the first.
+pub(crate) fn crossings(a: &Line, along_a: &[f64], boxes: &Boxed, b: &Line) -> Vec<(f64, f64)> {
     let mut out: Vec<(f64, f64)> = Vec::new();
+    // Most lines that lie in the same country come nowhere near each other.
+    let near = boxes.meeting(b.bounds());
+    if near.is_empty() { return out; }
+    let mut along_b: Vec<f64> = Vec::new();
     for (j, q) in b.0.windows(2).enumerate() {
-        let box_q = base::geo::Bounds::of(q);
-        if !box_q.meets(&around) { continue; }
-        for (i, p) in a.0.windows(2).enumerate() {
-            if !base::geo::Bounds::of(p).meets(&box_q) || !base::geo::cross(p[0], p[1], q[0], q[1]) { continue; }
+        let box_q = Bounds::of(q);
+        for i in near.iter().filter(|(b, _)| b.meets(&box_q)).flat_map(|(_, i)| i.clone()) {
+            let p = &a.0[i..i + 2];
+            if !Bounds::of(p).meets(&box_q) || !base::geo::cross(p[0], p[1], q[0], q[1]) { continue; }
+            if along_b.is_empty() { along_b = crate::net::alongs(&b.0); }
             let part = |x: Spot, y: Spot, s: Spot, t: Spot| {
                 let (d, e) = (x.side(s, t) as f64, y.side(s, t) as f64);
                 if d == e { 0.5 } else { (d / (d - e)).clamp(0.0, 1.0) }

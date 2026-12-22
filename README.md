@@ -58,6 +58,9 @@ against eight, two pictures. About a minute once it is built; `./smoke.sh pictur
 with that word in their name. `cargo test --release` runs the same ones. None of them asks how
 the economy fares.
 
+`iso-run run --stopwatch` prints where the time of each year went. What was found with it, and
+what to change next, stands in `SPEED.md`.
+
 A first round, from the quickest to the slowest:
 
 ```

@@ -12,7 +12,7 @@ use crate::kept::in_cm;
 use crate::net::Strip;
 use crate::relief::MARSH;
 use crate::{LinePlan, Piece, PieceWhat};
-use base::geo::Bounds;
+use base::geo::{Bounds, Boxed};
 use base::*;
 use facts::Medium;
 use land::{Clears, GroundWork, SiteUse, Use};
@@ -292,6 +292,7 @@ fn past_others(c: &Case, course: &Course, strip: &Strip, runs: &mut Vec<Run>) ->
     let w = c.ways;
     let line = Line(strip.line.clone());
     let along = strip.alongs();
+    let boxes = Boxed::of(&line);
     let mine = c.bill.ask.kind;
     let mut pounds = 0.0;
     for id in w.near().links.meeting(&line.bounds()) {
@@ -302,7 +303,7 @@ fn past_others(c: &Case, course: &Course, strip: &Strip, runs: &mut Vec<Run>) ->
         let by_water = c.bill.locks || k.medium == Medium::Canal;
         // Over a line of rails a lane goes on the level, with a gate.
         if !by_water && (k.worn || c.bill.kind.worn) { continue; }
-        for (here, there) in crossings(&line, &along, &l.line) {
+        for (here, there) in crossings(&line, &along, &boxes, &l.line) {
             if course.track_at(here).is_some() { continue; }
             let theirs = l.strip();
             let apart = (strip.at(&along, here).1 - theirs.at(&theirs.alongs(), there).1).abs() as f64;

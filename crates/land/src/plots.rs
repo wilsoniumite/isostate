@@ -73,7 +73,7 @@ pub(crate) fn plots(land: &Land, near: Spot, want: &PlotWant, all: &Catalogue, c
             gate,
             tract,
             work,
-            to_boats_m: ask::boats_from(land, gate).map(|b| b.1),
+            to_boats_m: ask::boats_within(land, gate, f64::INFINITY).map(|b| b.1),
             to_river_m: ask::river_from(land, gate).map(|r| r.1),
             edge,
         };

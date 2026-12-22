@@ -64,8 +64,7 @@ fn angle_between(a: f64, b: f64) -> f64 {
 
 /// Along the water in front of a town: the bank of a river, or the shore.
 pub(crate) fn quay(land: &Land, at: Spot, long_m: f64) -> Option<Line> {
-    let (wet, far) = land.boats_from(at)?;
-    if far > 500.0 { return None; }
+    let (wet, _) = land.boats_within(at, 500.0)?;
     const OFF_M: f64 = 10.0;
     if let Wet::River(id) = wet {
         let r = &land.reaches[id];

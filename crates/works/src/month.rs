@@ -161,7 +161,7 @@ fn sent_by(w: &Workplace, look: &Look) -> SentBy {
         look.ways.links.get(*l).is_some_and(|l| l.closed.is_none() && look.facts.way_kinds[l.kind].medium == Medium::Rail)
     });
     if rail { return SentBy::Rail; }
-    if look.land.boats_from(w.at).is_some_and(|b| b.1 < 300.0) { return SentBy::Boat; }
+    if look.land.boats_within(w.at, 300.0).is_some_and(|b| b.1 < 300.0) { return SentBy::Boat; }
     let lorry = look.board.rates.by_kind.iter().any(|(kind, rate)| {
         let k = &look.facts.way_kinds[kind];
         k.medium == Medium::Road && k.carriers.get(rate.carrier as usize).is_some_and(|c| rate.tonne_km > 0.0 && c.burns.iter().any(|b| look.facts.goods[b.0].burns.is_some()))

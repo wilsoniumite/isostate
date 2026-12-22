@@ -199,13 +199,16 @@ impl Packed {
     /// One number for everything in here that a player can change: what each recipe takes,
     /// and the givens that are read while packing.
     fn mark(all: &Catalogue, givens: &Givens) -> u64 {
+        // Asked twice a day of every recipe there is, so each number gets one turn of the
+        // scramble and not four.
+        let and = |mark: u64, n: u64| (mark ^ n).wrapping_mul(0xff51_afd7_ed55_8ccd).rotate_left(31);
         let given = [&YEAR_HOURS, &KEEPS, &BRIDGE_M, &HAND_KW];
-        let first = given.iter().fold(key_of("packed"), |mark, g| mark.and(givens.get(g).to_bits()));
-        let takes = |mark: Key, r: &facts::Recipe| {
-            let begins = mark.and(r.takes.len() as u64);
-            r.takes.iter().fold(begins, |mark, (good, much)| mark.and(good.0 as u64).and(much.to_bits()))
+        let first = given.iter().fold(key_of("packed").0, |mark, g| and(mark, givens.get(g).to_bits()));
+        let takes = |mark: u64, r: &facts::Recipe| {
+            let begins = and(mark, r.takes.len() as u64);
+            r.takes.iter().fold(begins, |mark, (good, much)| and(and(mark, good.0 as u64), much.to_bits()))
         };
-        all.recipes.rows().iter().fold(first, takes).0
+        all.recipes.rows().iter().fold(first, takes)
     }
 
     pub fn of(all: &Catalogue, givens: &Givens) -> Packed {

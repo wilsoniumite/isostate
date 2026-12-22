@@ -370,7 +370,7 @@ pub(crate) fn weigh(me: &Towns, look: &Look, today: &Today, tract: TractId) -> O
     let middle = land.tracts[tract].middle;
 
     // The best place among those near by. A works with many hands is a reason by itself.
-    let offers = place::offers(land, look.facts);
+    let offers = today.offers(look);
     let g = look.givens;
     const NEAR_M: f64 = 3500.0;
     let mut best: Option<(f64, TractId, Cause)> = None;
