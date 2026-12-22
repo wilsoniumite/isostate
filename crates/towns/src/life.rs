@@ -162,19 +162,17 @@ impl Towns {
     /// None before anybody has looked over the ways.
     pub(crate) fn worth_its_keep(&self, look: &Look, today: &Today, id: TownId) -> Option<Worth> {
         let t = &self.towns[id];
-        let hour = today.usual_hour?;
         ground::reach(look, look.land.tract_at(t.at)?)?;
         let g = look.givens;
         let c = ground::carting(self, look);
         let far = g.get(&FAR_KM);
         // Kilometres to us, and to whichever market would be next.
-        let ways = |tract: TractId| -> Option<(f64, Option<f64>, f64, Option<f64>)> {
-            let r = ground::reach(look, tract)?;
-            let ours = [(r.near, r.km), (r.next, r.next_km)].into_iter().find_map(|(n, km)| n.filter(|n| n.0 == id).map(|n| (km as f64, n.1 as f64 / hour)))?;
-            let next = ground::nearest_but(self, look, today, tract, Some(id));
-            Some((ours.0, Some(ours.1), next.map_or(far, |n| n.0), next.map(|n| n.1)))
+        let next = |tract: TractId| ground::way_to(self, look, today, &c, tract, |t| t != id).unwrap_or((far, None));
+        let more = |tract: TractId, heads: [f64; 2]| {
+            let Some(ours) = ground::way_to(self, look, today, &c, tract, |t| t == id) else { return 0.0 };
+            let next = next(tract);
+            (c.of(heads, next.0, next.1) - c.of(heads, ours.0, ours.1)).max(0.0)
         };
-        let more = |heads: [f64; 2], w: (f64, Option<f64>, f64, Option<f64>)| (c.of(heads, w.2, w.3) - c.of(heads, w.0, w.1)).max(0.0);
         let mut saves = 0.0;
         let mut door = t.own() as f64;
         for tract in &t.tracts {
@@ -183,12 +181,11 @@ impl Towns {
             let heads = if t.is_out(look.land.tracts[*tract].middle) { heads } else { [heads[0], 0.0] };
             if heads[0] + heads[1] <= 0.0 { continue; }
             if look.land.tracts[*tract].middle.far(t.at) <= g.get(&AT_THE_DOOR_KM) * 1000.0 { door += heads[0]; }
-            if let Some(w) = ways(*tract) { saves += more(heads, w); }
+            saves += more(*tract, heads);
         }
         // Those who live in the town are at its market already.
-        let here = look.land.tract_at(t.at).and_then(|x| ground::nearest_but(self, look, today, x, Some(id)));
-        let next_km = here.map_or(far, |h| h.0);
-        saves += c.of([0.0, t.own() as f64], next_km, here.map(|h| h.1));
+        let (next_km, a_tonne) = look.land.tract_at(t.at).map_or((far, None), next);
+        saves += c.of([0.0, t.own() as f64], next_km, a_tonne);
         let keep = |what| markets::keep_hours(what, ground::full_hands(look, id), door, g);
         Some(Worth { saves, full: keep(Market::Town), post: keep(Market::Post), next_km })
     }
@@ -270,6 +267,7 @@ impl Towns {
             let home = self.sells.get(self.villages[village].tract).copied().flatten().filter(|t| self.towns[*t].stands()).unwrap_or(into);
             for s in self.towns[id].streets.clone() { self.move_street(s, home, tray); }
         }
+        self.walk_about(look.land);
         self.large.retain(|t| *t != id);
         let mut of = vec![Thing::Town(id)];
         of.extend(into.map(Thing::Town));

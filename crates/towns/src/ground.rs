@@ -11,9 +11,9 @@ use crate::today::{self, Today};
 use base::*;
 use board::{LivesOn, Look, Tray};
 use books::{BookAct, Deal, Leased, Terms, Why};
-use land::{GroundAct, SiteUse, Use};
+use land::{GroundAct, Land, SiteUse, Use};
 use market::Ask;
-use std::collections::{BTreeMap, BTreeSet, VecDeque};
+use std::collections::BTreeMap;
 use ways::Reaching;
 
 // ---------------------------------------------------------------- buying
@@ -303,15 +303,34 @@ impl Carting {
     pub fn of(&self, heads: [f64; 2], km: f64, a_tonne: Option<f64>) -> f64 { heads[0] * self.a_head(0, km, a_tonne) + heads[1] * self.a_head(1, km, a_tonne) }
 }
 
-/// The nearest market of a tract that stands, `but` one: how many kilometres by road, and
-/// hours of common work for a tonne. None where there is none within reach.
-pub(crate) fn nearest_but(me: &Towns, look: &Look, today: &Today, tract: TractId, but: Option<TownId>) -> Option<(f64, f64)> {
-    let (r, hour) = (reach(look, tract)?, today.usual_hour?);
-    [(r.near, r.km), (r.next, r.next_km)]
-        .into_iter()
-        .filter_map(|(town, km)| town.map(|t| (t.0, km as f64, t.1 as f64)))
-        .find(|(t, km, _)| Some(*t) != but && *km < look.given(&FAR_KM) && me.towns.get(*t).is_some_and(|t| t.stands()))
-        .map(|(_, km, a_tonne)| (km, a_tonne / hour))
+/// The way from a tract to whichever market of `these` is least trouble to get to: how many
+/// kilometres, and hours of common work for a tonne if it goes by ways that are there. None
+/// where there is none within reach.
+///
+/// People go along the roads there are or straight across, by the lanes that every village
+/// has and nobody writes down, whichever is less. Only so is a market that stands measured
+/// like one that is wished for.
+pub(crate) fn way_to(me: &Towns, look: &Look, today: &Today, c: &Carting, tract: TractId, these: impl Fn(TownId) -> bool) -> Option<(f64, Option<f64>)> {
+    let far = look.given(&FAR_KM);
+    let by_ways = reach(look, tract).zip(today.usual_hour).into_iter().flat_map(|(r, hour)| {
+        [(r.near, r.km), (r.next, r.next_km)].into_iter().filter_map(move |(town, km)| town.map(|t| (t.0, km as f64, Some(t.1 as f64 / hour))))
+    });
+    let mut own = tract;
+    while own.index() >= me.walks.len() { own = look.land.tracts.get(own)?.from?; }
+    let across = me.walks[own.index()].into_iter().flatten().map(|(t, km)| (t, km as f64, None));
+    by_ways
+        .chain(across)
+        .filter(|(t, km, _)| *km < far && these(*t) && me.towns.get(*t).is_some_and(|t| t.stands()))
+        .min_by(|a, b| c.a_head(0, a.1, a.2).total_cmp(&c.a_head(0, b.1, b.2)).then(a.0.cmp(&b.0)))
+        .map(|(_, km, a_tonne)| (km, a_tonne))
+}
+
+impl Towns {
+    /// Which markets lie nearest over the ground. Looked up afresh whenever one begins or ends.
+    pub(crate) fn walk_about(&mut self, land: &Land) {
+        let markets: Vec<(TownId, TractId)> = self.towns.iter().filter(|(_, t)| t.stands()).filter_map(|(id, t)| Some((id, land.tract_at(t.at)?))).collect();
+        self.walks = markets::walks(land, &markets);
+    }
 }
 
 /// What a market at one place would do for the country round it.
@@ -327,39 +346,25 @@ pub(crate) struct Draws {
 }
 
 /// Walks outward from a tract over all land that has it nearer here than to where it goes
-/// now.
+/// now. Both are kilometres by road: those to a market that is only wished for are walked
+/// over the ground, or on any broken coast it would look better than all that stand.
 pub(crate) fn draws(me: &Towns, look: &Look, today: &Today, tract: TractId) -> Draws {
     let land = look.land;
     let c = carting(me, look);
-    let (winds, far, door_m) = (look.given(&WINDS), look.given(&FAR_KM), look.given(&AT_THE_DOOR_KM) * 1000.0);
+    let (far, door_m) = (look.given(&FAR_KM), look.given(&AT_THE_DOOR_KM) * 1000.0);
     let middle = land.tracts[tract].middle;
-    // Towns so young that the last sweep over the land did not know them.
-    let young: Vec<Spot> = me.towns.iter().filter(|(_, t)| t.stands() && look.day - t.founded < 2 * 365).map(|(_, t)| t.at).collect();
-    let now = |id: TractId, at: Spot| -> (f64, Option<f64>) {
-        let (mut km, mut a_tonne) = nearest_but(me, look, today, id, None).map_or((far, None), |x| (x.0, Some(x.1)));
-        for y in &young {
-            let k = y.far(at) / 1000.0 * winds;
-            if c.a_head(0, k, None) < c.a_head(0, km, a_tonne) { (km, a_tonne) = (k, None); }
-        }
-        (km, a_tonne)
-    };
-    let mut out = Draws { saved: 0.0, comes: Vec::new(), at_the_door: 0.0, next_km: now(tract, middle).0 };
-    let mut met: BTreeSet<TractId> = BTreeSet::from([tract]);
-    let mut queue = VecDeque::from([tract]);
-    while let Some(id) = queue.pop_front() {
-        let t = &land.tracts[id];
-        let ((km, a_tonne), crow_m) = (now(id, t.middle), t.middle.far(middle));
-        let here = crow_m / 1000.0 * winds;
-        if c.a_head(0, here, None) >= c.a_head(0, km, a_tonne) { continue; }
+    let now = |id: TractId| way_to(me, look, today, &c, id, |_| true).unwrap_or((far, None));
+    let mut out = Draws { saved: 0.0, comes: Vec::new(), at_the_door: 0.0, next_km: now(tract).0 };
+    markets::walk_out(land, tract, far, |id, here| {
+        let at = land.tracts[id].middle;
+        let (km, a_tonne) = now(id);
+        if c.a_head(0, here, None) >= c.a_head(0, km, a_tonne) { return false; }
         let heads = today.live.get(id).map_or([0.0; 2], |h| h.map(|x| x as f64));
         out.saved += c.of(heads, km, a_tonne) - c.of(heads, here, None);
-        if crow_m <= door_m { out.at_the_door += heads[0] + heads[1]; }
+        if at.far(middle) <= door_m { out.at_the_door += heads[0] + heads[1]; }
         out.comes.push(id);
-        for b in &t.beside {
-            let Some(o) = land.tracts.get(b.tract) else { continue };
-            if o.into.is_empty() && !o.is_water() && met.insert(b.tract) { queue.push_back(b.tract); }
-        }
-    }
+        true
+    });
     out
 }
 

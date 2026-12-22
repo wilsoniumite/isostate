@@ -52,6 +52,7 @@ pub(crate) fn open(look: &Look, opening: &Opening, tray: &mut Tray) -> Towns {
         tray.way(Party::Council(id), tag, WayAct::Node { at: f.at, what: NodeWhat::Town(id) });
     }
     me.rank();
+    me.walk_about(look.land);
 
     let hours = feeds::hours_in(look.facts);
     let spots: Vec<Spot> = opening.towns.iter().map(|t| t.at).collect();

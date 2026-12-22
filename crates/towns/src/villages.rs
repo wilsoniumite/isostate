@@ -185,6 +185,7 @@ impl Towns {
             tray.call(Call::District { tract: t, from, to: id });
             round += look.board.tracts.get(t).map_or(0.0, |l| l.hands as f64) * look.given(&HEADS_A_HAND);
         }
+        self.walk_about(land);
         // Until its first market day in rooms, when its people are counted.
         self.towns[id].inside = (people as f64 / (round + people as f64).max(1.0)) as f32;
 

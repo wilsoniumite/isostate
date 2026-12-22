@@ -10,7 +10,7 @@ use crate::place::Cause;
 use crate::villages::{SHUT_M, Site};
 use crate::today::Today;
 use base::*;
-use board::{EditWhat, Happening, Look, Market, Thing, Tray, What};
+use board::{EditWhat, Happening, Look, Thing, Tray, What};
 use land::{GroundAct, Wet};
 
 fn by_hand(look: &Look, of: Vec<Thing>, at: Option<Spot>, said: Said) -> Happening {

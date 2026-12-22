@@ -95,6 +95,10 @@ pub struct Towns {
     /// Hours of common work for a tonne and a kilometre on a worn track, and for putting it on
     /// and off: the mean of some years.
     fares: Option<[f64; 2]>,
+    /// The two nearest markets of every tract over the ground, as when one last began or
+    /// ended. It is kept with a game: tracts have been cut since, and looked up again it would
+    /// not be the same.
+    walks: markets::Walks,
     /// Asked for, and not answered yet.
     asked: BTreeMap<u32, Asked>,
     asks: u32,
@@ -318,6 +322,7 @@ impl Part for Towns {
 
     fn act(&mut self, look: &Look, tray: &mut Tray) {
         self.catch_up(look.land);
+        if self.walks.is_empty() { self.walk_about(look.land); }
         self.adopt(look, tray);
         // By then the builders have put them on their own page.
         self.called.retain(|c| look.day - c.since < 4);
