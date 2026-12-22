@@ -10,7 +10,7 @@ The test for any rule: it is one of those five, or it follows from them. If it i
 
 ## Now: the core systems (0.11)
 
-Set by Stella on 22 December 2026: "0.11, I want all of these core systems finished. And then before we even do 0.11, I want to do a big review of all those core systems and decide if we really have them all in. And that's going to have to be a dialogue with me". The rest of this page waits for them, unless one of them needs a piece of it. Meanwhile a piece is judged by its design and not by its figures: [START.md](START.md), the first rule.
+Set by Stella on 22 December 2026: "0.11, I want all of these core systems finished. And then before we even do 0.11, I want to do a big review of all those core systems and decide if we really have them all in. And that's going to have to be a dialogue with me". That review comes when all of them are in the code, and none of them waits for it. The rest of this page waits for them, unless one of them needs a piece of it. Meanwhile a piece is judged by its design and not by its figures: [START.md](START.md), the first rule.
 
 | | System | In the game today | Missing | Pages |
 |---|---|---|---|---|
@@ -91,7 +91,6 @@ Stella plays for some hours and writes down everything. It is ready when you can
 - [ ] W7 and W8: waste, tips, and a works' site drawn from its steps
 - [ ] No dates left in the rules
 - [ ] Water: irrigation, reservoirs, dams
-- [ ] Edit physics, starting from what people need, on the same web of goods the goods screen uses
 - [ ] The look of the later centuries: canals you can see, highways, big yards, works gone cold
 - [ ] The words: one pass over everything the game says. Stella: "to make sure that things actually sound good to read"
 - [ ] Release: sound, settings and keys, credits and licences, Mac and Linux tried at a real desk
@@ -101,6 +100,8 @@ Stella plays for some hours and writes down everything. It is ready when you can
 Living things and their genealogy, the family game, the player's seat in politics ([design](designs/politics.md), piece 8; the government itself is a core system, above), trade with other regions, years past 2050, other worlds on the menu, translations.
 
 A rate that is found, saving with a reason, what ground is worth and what a shilling is worth ([rate.md](designs/rate.md)). Until then the rate is given ([given.md](designs/given.md)). The bank is a core system, above.
+
+**Last of all, Edit physics:** starting from what people need, on the same web of goods the goods screen uses. Stella, 22 December 2026: "that's actually something I really want last on the backlog. There's so many other things that need to come first."
 
 ## Not on the road, on purpose
 
