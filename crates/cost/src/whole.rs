@@ -407,13 +407,24 @@ fn lying(town: &Town) -> Vec<(OreId, f64, f64)> {
             continue;
         }
         let Some(lode) = look.land.beds.get(id) else { continue };
-        let nearest = lode.edge.0.iter().map(|s| (s.far(here.middle), *s)).fold((NEVER, here.middle), |a, b| if b.0 < a.0 { b } else { a });
         let at = if lode.edge.holds(here.middle) {
             here.middle
-        } else if nearest.0 <= reach_m {
-            nearest.1
         } else {
-            continue;
+            // Compared in whole centimetres, and measured only where it may be the nearest.
+            let far = |s: &Spot| {
+                let (x, y) = (s.x as i64 - here.middle.x as i64, s.y as i64 - here.middle.y as i64);
+                x * x + y * y
+            };
+            let least = lode.edge.0.iter().map(far).min().unwrap_or(i64::MAX);
+            if maths::sqrt(least as f64) / geo::CM_IN_M > reach_m * (1.0 + 1.0e-9) {
+                continue;
+            }
+            let most = least.saturating_add(least / 1_000_000_000 + 1);
+            let nearest = lode.edge.0.iter().filter(|s| far(s) <= most).map(|s| (s.far(here.middle), *s)).fold((NEVER, here.middle), |a, b| if b.0 < a.0 { b } else { a });
+            if nearest.0 > reach_m {
+                continue;
+            }
+            nearest.1
         };
         let Some(depth) = look.land.lode_top_m(id, at) else { continue };
         // The best of what is left. Whoever digs takes that first.

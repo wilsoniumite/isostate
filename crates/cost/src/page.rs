@@ -24,7 +24,7 @@
 
 use crate::given::{FIRST_WAGE, LEARNING};
 use crate::packed::Packed;
-use crate::town::{Sheet, line, paid};
+use crate::town::{Sheet, line, paid, price};
 use base::*;
 use board::{Board, Look, WareLine};
 use land::Terrain;
@@ -61,9 +61,9 @@ pub(crate) struct Page {
     /// What an hour of each trade is worth for its years of learning, beside common work.
     pub learnt: Vec<f64>,
     common: OnceLock<f64>,
-    /// By trade: every town that has paid for an hour of it, and what.
-    payers: Box<[OnceLock<Box<[(TownId, f64)]>>]>,
-    sellers: Box<[OnceLock<Box<[(TownId, f64)]>>]>,
+    /// By trade, and by good: every town that has paid for an hour of it, or that sells it,
+    /// and at what.
+    towns_by_ware: OnceLock<[ByWare; 2]>,
     works_at: OnceLock<Vec<(SiteId, WorksId)>>,
     /// One for every town on the board, and one for places that are no town yet.
     towns: Box<[OnceLock<Box<Sheet>>]>,
@@ -105,6 +105,27 @@ fn slots<T>(n: usize) -> Box<[OnceLock<T>]> {
     (0..n).map(|_| OnceLock::new()).collect()
 }
 
+/// For each trade or good its towns, in the order of their ids, one list behind the other.
+struct ByWare { from: Vec<u32>, towns: Vec<(TownId, f64)> }
+
+impl ByWare {
+    /// `rows` are in the order of the towns.
+    fn of(many: usize, rows: &[(u32, TownId, f64)]) -> ByWare {
+        let mut from = vec![0u32; many + 1];
+        for r in rows { from[r.0 as usize + 1] += 1; }
+        for n in 0..many { from[n + 1] += from[n]; }
+        let mut next = from.clone();
+        let mut towns = vec![(TownId(0), 0.0); rows.len()];
+        for (which, town, much) in rows {
+            let at = &mut next[*which as usize];
+            towns[*at as usize] = (*town, *much);
+            *at += 1;
+        }
+        ByWare { from, towns }
+    }
+    fn of_one(&self, which: usize) -> &[(TownId, f64)] { &self.towns[self.from[which] as usize..self.from[which + 1] as usize] }
+}
+
 fn place(board: &Board) -> usize {
     std::ptr::from_ref(board) as usize
 }
@@ -126,8 +147,7 @@ impl Page {
             packed,
             learnt: trades.iter().map(|t| maths::pow(a_year, years(t) - least)).collect(),
             common: OnceLock::new(),
-            payers: slots(trades.len()),
-            sellers: slots(look.facts.goods.len()),
+            towns_by_ware: OnceLock::new(),
             works_at: OnceLock::new(),
             towns: slots(look.board.towns.len() + 1),
         }
@@ -140,7 +160,7 @@ impl Page {
             && std::ptr::eq(self.reach.as_ptr(), Arc::as_ptr(&look.board.reach))
             && std::ptr::eq(self.terrain.as_ptr(), Arc::as_ptr(&look.land.terrain))
             && self.towns.len() == look.board.towns.len() + 1
-            && self.sellers.len() == look.facts.goods.len()
+            && self.packed.built_of.len() == look.facts.goods.len()
             && self.givens == *look.givens
             && self.watched.iter().all(|(town, ware, was)| line(look, *town, *ware) == Some(was))
     }
@@ -152,18 +172,26 @@ impl Page {
 
     /// Every town where a good is sold, and at what.
     pub fn sellers(&self, look: &Look, good: GoodId) -> &[(TownId, f64)] {
-        self.sellers[good.index()].get_or_init(|| {
-            let ware = look.facts.find.good_ware[good];
-            look.board
-                .towns_alive()
-                .filter_map(|(town, _)| Some((town, line(look, town, ware)?.price?.to_f64())))
-                .collect()
+        self.towns_by_ware(look)[1].of_one(good.index())
+    }
+
+    /// Both lists are made in one go. The page of wares is long and has a row for each town, so
+    /// it is read town by town and not once from top to bottom for each ware.
+    fn towns_by_ware(&self, look: &Look) -> &[ByWare; 2] {
+        self.towns_by_ware.get_or_init(|| {
+            let facts = look.facts;
+            let (mut payers, mut sellers) = (Vec::new(), Vec::new());
+            for (town, _) in look.board.towns_alive() {
+                payers.extend(facts.trades.ids().filter_map(|t| Some((t.0, town, paid(look, town, t)?))));
+                sellers.extend(facts.goods.ids().filter_map(|g| Some((g.0, town, price(look, town, g)?))));
+            }
+            [ByWare::of(facts.trades.len(), &payers), ByWare::of(facts.goods.len(), &sellers)]
         })
     }
 
     /// Every town where somebody was paid for an hour of a trade, and how much.
     pub fn payers(&self, look: &Look, trade: TradeId) -> &[(TownId, f64)] {
-        self.payers[trade.index()].get_or_init(|| look.board.towns_alive().filter_map(|(town, _)| Some((town, paid(look, town, trade)?))).collect())
+        self.towns_by_ware(look)[0].of_one(trade.index())
     }
 
     /// An hour of common work where nobody anywhere was ever paid for carrying: what the
