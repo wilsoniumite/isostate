@@ -60,7 +60,9 @@ pub(super) fn carried(seed: u64, island: &Island) -> Option<Said> {
     })
 }
 
-/// The row's reading and the thread that makes it.
+/// The row's reading and the thread that makes it. Begun again each time the menu is entered
+/// (`start_page::enter`), with the page: the reading is written on the row only when it changes, and
+/// a region that was not made may have been made by the game just left.
 #[derive(Resource, Default)]
 pub(super) struct Row {
     /// the land read, and what it says
@@ -200,6 +202,22 @@ pub(super) fn tip_of(figure: &str, rows: &[(String, String)]) -> crate::tips::Ti
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Back at the menu after a game, the page laid anew says the same planet's count again.
+    #[test]
+    fn the_row_is_filled_again_when_the_menu_is_entered_again() {
+        let mut app = App::new();
+        app.init_resource::<crate::loading::Loading>().add_systems(Update, draw_row);
+        for time in ["at first", "after a game"] {
+            super::super::enter(app.world_mut());
+            app.world_mut().resource_mut::<Page>().choices = Choices::default();
+            let figure = app.world_mut().spawn((Text::default(), CanMakeFigure)).id();
+            app.update();
+            assert_eq!(app.world().get::<Text>(figure).unwrap().0, "145 of 237 goods", "{time}");
+            app.world_mut().despawn(figure);
+        }
+        isostate_core::globeland::hold_planets(false);
+    }
 
     /// The planets a release carries say on the page what the core reads of their land.
     #[test]

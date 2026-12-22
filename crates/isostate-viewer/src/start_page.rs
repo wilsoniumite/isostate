@@ -1136,6 +1136,8 @@ pub fn plugin(app: &mut App, asked: Option<Asked>, t0: std::time::Instant) {
 fn enter(world: &mut World) {
     // a planet made on the page is held in hand, so that a region moved on it is laid flat at once
     isostate_core::globeland::hold_planets(true);
+    // (the page is laid anew with its Can make row empty, and a game may have made the region since)
+    world.insert_resource(can_make::Row::default());
     if !world.contains_resource::<Page>() {
         let page = page_for(Mode::Window, std::time::Instant::now());
         world.insert_resource(page);

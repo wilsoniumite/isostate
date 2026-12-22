@@ -1317,7 +1317,7 @@ pub fn start(o: &Opening) -> Result<(Replay, Live), String> {
         .spawn(move || {
             // the year stands behind the window's frame (isostate_core::threads::behind)
             isostate_core::threads::behind();
-            let keeper = saver.map(|s| Keeper::new(s, packed, saved, tx_msg.clone(), for_saves, count));
+            let keeper = saver.map(|s| Keeper::new(s, seed, packed, saved, tx_msg.clone(), for_saves, count));
             run_thread(game, cursor, learnt, keeper, begun, rx_cmd, tx_msg, &stop, every)
         })
         .map_err(|e| format!("cannot start the simulation thread: {e}"))?;
@@ -1477,12 +1477,12 @@ struct Keeper {
 impl Keeper {
     /// `saved`: whether the game's place could be written at all, so a failure
     /// is told once and not every year. `picture`: the last picture taken of
-    /// the window, which goes in each save.
-    fn new(mut saver: Saver, mut packed: iso::state_file::Packed, mut saved: bool, tell: mpsc::Sender<Msg>, picture: Picture, tally: std::sync::Arc<Tally>) -> Keeper {
+    /// the window, which goes in each save. `seed`: the game's planet.
+    fn new(mut saver: Saver, seed: u64, mut packed: iso::state_file::Packed, mut saved: bool, tell: mpsc::Sender<Msg>, picture: Picture, tally: std::sync::Arc<Tally>) -> Keeper {
         let asked: std::sync::Arc<(Mutex<Asked>, std::sync::Condvar)> = Default::default();
         let theirs = asked.clone();
         let count = tally.clone();
-        let folder = saves::folder_of(&saver.path);
+        let folder = saves::folder_of(&saver.path, seed);
         let thread = std::thread::Builder::new()
             .name("isostate-saves".into())
             .spawn(move || {

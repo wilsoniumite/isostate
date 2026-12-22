@@ -250,8 +250,9 @@ pub fn rows(r: &Replay, k: usize) -> Vec<Row> {
     }
     // the goods list: the goods with output
     if let Some((then, now)) = both(goods_with_output(r, 0).map(|n| n.to_string()), goods_with_output(r, k).map(|n| n.to_string())) {
-        let peak = highest(k, |j| goods_with_output(r, j).map(|n| n as f32)).map(|(j, v)| (r.y0 + j as i32, (v as usize).to_string()));
-        out.push(Row { term: "Goods with output", then, now, says: GOODS_SAYS, peak });
+        // (no highest year: a good once made stays listed, so the count never falls, and looking
+        // would search every good's months for every year played, on the frame's thread)
+        out.push(Row { term: "Goods with output", then, now, says: GOODS_SAYS, peak: None });
     }
     // the Towns tab's first row
     let largest = |v: &[(usize, f32)]| v.first().and_then(|&(t, p)| r.header.towns.get(t).map(|town| format!("{} {}", town.name, people_words(p))));

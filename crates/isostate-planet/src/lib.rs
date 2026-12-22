@@ -609,6 +609,8 @@ fn enter(mut commands: Commands, ask: Res<Ask>, view: Option<Res<View>>, making:
     }
     let font = host_font.map_or_else(|| fonts.add(Font::from_bytes(FREDOKA.to_vec())), |h| h.0.clone());
     commands.insert_resource(ui::UiFont(font.clone()));
+    // (what a region can make is read again: a game may have made its land since the globe was last open)
+    commands.insert_resource(ui::CanMake::default());
     // a view laid again for another planet looks where the last one looked, from as far
     let orbit = reopen.as_ref().and_then(|r| r.orbit).map_or(Orbit::at(20.0, 0.0, 3.2), |o| Orbit::at(o.to.0, o.to.1, o.to.2));
     let mut cam = commands.spawn((
@@ -1509,10 +1511,22 @@ pub fn game_program() -> Option<PathBuf> {
     ["isostate-viewer", "isolated-state"].iter().map(|n| dir.join(format!("{n}{ext}"))).find(|p| p.is_file())
 }
 
-/// Where the game keeps its saves (the viewer's `saves::folder`): the
-/// planets are kept in `planets` beside them.
-pub fn saves_folder() -> PathBuf {
-    let var = |name: &str| std::env::var_os(name).filter(|v| !v.is_empty()).map(PathBuf::from);
+/// Where the planet's view keeps its planets, or None for where the core keeps them with no folder
+/// set (`globeland::cache_dir`): `ISOSTATE_GLOBE_CACHE`, else the system's folder for temporary
+/// files. A window's are in `planets` beside the game's saves. Pictures with no window are a run
+/// nobody is at, which keeps out of the player's own folder as the game's do (the viewer's
+/// `saves::aside`): theirs are beside the saves only where `ISOSTATE_SAVES` names the folder.
+fn planets_folder(pictures: bool, var: impl Fn(&str) -> Option<PathBuf>) -> Option<PathBuf> {
+    if var("ISOSTATE_GLOBE_CACHE").is_some() || (pictures && var("ISOSTATE_SAVES").is_none()) {
+        return None;
+    }
+    Some(saves_folder(var).join("planets"))
+}
+
+/// Where the game keeps its saves (the viewer's `saves::folder`), given how to look up an
+/// environment variable. (Nothing asks it with the real ones but `run`, which no test calls, so a
+/// test program cannot be answered with the player's own place.)
+fn saves_folder(var: impl Fn(&str) -> Option<PathBuf>) -> PathBuf {
     if let Some(dir) = var("ISOSTATE_SAVES") {
         return dir;
     }
@@ -1597,8 +1611,8 @@ pub fn parse(argv: &[String]) -> Result<Args, String> {
 
 /// The planet's view as a program of its own: a window, or pictures with none.
 pub fn run(args: Args) -> i32 {
-    if std::env::var_os("ISOSTATE_GLOBE_CACHE").is_none_or(|d| d.is_empty()) {
-        globeland::set_cache_dir(saves_folder().join("planets"));
+    if let Some(dir) = planets_folder(args.shots.is_some(), |name| std::env::var_os(name).filter(|v| !v.is_empty()).map(PathBuf::from)) {
+        globeland::set_cache_dir(dir);
     }
     let mut app = App::new();
     match &args.shots {
@@ -1638,8 +1652,15 @@ mod tests {
     /// `saves::folder`, matter-saves), so neither makes again what the other made.
     #[test]
     fn the_planets_view_keeps_its_planets_beside_the_games() {
-        if std::env::var_os("ISOSTATE_SAVES").is_none_or(|v| v.is_empty()) {
-            assert!(saves_folder().ends_with("matter-saves"), "{}", saves_folder().display());
+        let env = |pairs: &'static [(&'static str, &'static str)]| move |name: &str| pairs.iter().find(|(k, _)| *k == name).map(|(_, v)| PathBuf::from(v));
+        const PLAYER: [(&str, &str); 3] = [("APPDATA", "D:/roaming"), ("HOME", "/home/x"), ("XDG_DATA_HOME", "/data/x")];
+        let window = planets_folder(false, env(&PLAYER)).unwrap();
+        assert!(window.ends_with("matter-saves/planets") && window != PathBuf::from("matter-saves/planets"), "{}", window.display());
+        // pictures with no window keep out of the player's own, unless a folder is named
+        assert_eq!(planets_folder(true, env(&PLAYER)), None);
+        for pictures in [false, true] {
+            assert_eq!(planets_folder(pictures, env(&[("ISOSTATE_SAVES", "D:/games"), ("APPDATA", "D:/roaming")])), Some(PathBuf::from("D:/games/planets")));
+            assert_eq!(planets_folder(pictures, env(&[("ISOSTATE_GLOBE_CACHE", "E:/planets"), ("APPDATA", "D:/roaming")])), None);
         }
     }
 
