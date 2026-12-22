@@ -494,9 +494,10 @@ serves = { getting_about = 3.0 }
 lasts_years = 10
 uses = { hay = 2.6, oats = 1.0, straw = 1.0 }
 wikipedia = "Horse"
-turns = { by = "beast", kw = 0.5, life_hours = 24000, year_hours = 2400, minding = 0.15, upkeep_share = 0.1 }
+turns = { by = "beast", kw = 0.407, life_hours = 24000, year_hours = 2400, minding = 0.15, upkeep_share = 0.1 }
 mark = "unchecked"
-source = "broken in and at work from four to sixteen years; kept for riding, 3,000 km a year on hay, some oats and a bed of straw. As an engine: At a mill it does two thirds of Watt's horsepower, 2,400 hours a year for ten years, one boy to several; what it eats stands under `uses`"
+marks = { turns = "read_before" }
+source = "broken in and at work from four to sixteen years; kept for riding, 3,000 km a year on hay, some oats and a bed of straw. As an engine: 2,400 hours a year for ten years, one boy to several; what it eats stands under `uses`. Its pull is 100 lb at three feet a second round a mill, eight hours a day (W. J. M. Rankine, A Manual of the Steam Engine, 1859, art. 88, table I)"
 
 [[good]]
 key = "oxen"

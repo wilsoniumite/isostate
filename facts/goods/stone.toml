@@ -1316,7 +1316,7 @@ source = "a bath of enamelled iron weighs 120 kg, a basin and a closet 15 to 30:
 key = "pottery.home"
 makes = { pottery = 1.0 }
 takes = { clay = 1.55 }
-hours = { hauling = 8.0, tending = 170.0, judging = 4.0 }
+hours = { hauling = 20.0, tending = 422.0, judging = 10.0 }
 moves = [{ tonnes = 6, along_m = 40, up_m = 1 }]
 heat_mj = 45000
 heat_c = 950
@@ -1324,13 +1324,14 @@ at_home = true
 water_m3 = 0.6
 days = 30
 mark = "unchecked"
-source = "thrown on a wheel, fired in a small wood kiln: about 40 pots a day with everything that belongs to them"
+marks = { hours = "read_before" }
+source = "thrown on a wheel, fired in a small wood kiln: about 40 pots a day with everything that belongs to them. Hours: 455 a tonne with the carrying, two people who used 22 short tons of clay in a year of some 3,000 hours each (Oldham at Rising Sun, 1820, in Strezewski, Harmonist Redware Kiln Site, 2013, pp. 153-154). The year is assumed; it is brought in because the oven beside it is now by the same measure"
 
 [[recipe]]
 key = "pottery.bottle_oven"
 makes = { pottery = 1.0 }
 takes = { clay = 1.35, quartz_sand = 0.1, lead = 0.03 }
-hours = { hauling = 6.0, tending = 95.0, judging = 3.0 }
+hours = { hauling = 35.0, tending = 547.0, judging = 18.0 }
 moves = [{ tonnes = 7, along_m = 50, up_m = 3 }]
 craft = "founder"
 heat_mj = 50000
@@ -1342,7 +1343,8 @@ wears = { fireclay = 0.25 }
 water_m3 = 1
 days = 21
 mark = "unchecked"
-source = "work divided among throwers, turners, dippers and placers; fired twice in saggars, about two tonnes of coal a tonne"
+marks = { hours = "read_before" }
+source = "work divided among throwers, turners, dippers and placers; fired twice in saggars, about two tonnes of coal a tonne. Hours: 23 hands, six days of twelve hours, for four and a half long tons of clay a week, 619 a tonne of glazed ware with the kiln's crew and the carrying (Dingler's Polytechnisches Journal 22, 1826, pp. 45-51), painters left out"
 
 [[recipe]]
 key = "pottery.tunnel"
@@ -1367,7 +1369,7 @@ source = "shaped by machine, fired on cars in a clean tunnel; glazed without lea
 key = "porcelain.hard"
 makes = { porcelain = 1.0 }
 takes = { china_clay = 0.85, quartz_sand = 0.35, building_stone = 0.35 }
-hours = { hauling = 8.0, tending = 260.0, judging = 15.0 }
+hours = { hauling = 58.0, tending = 1945.0, judging = 115.0 }
 moves = [{ tonnes = 9, along_m = 50, up_m = 3 }]
 craft = "founder"
 heat_mj = 110000
@@ -1379,7 +1381,8 @@ wears = { fireclay = 0.5 }
 water_m3 = 1.5
 days = 40
 mark = "unchecked"
-source = "china clay, quartz and feldspar stone; a third lost in the fire. Painting is a good part of the hours"
+marks = { hours = "read_before" }
+source = "china clay, quartz and feldspar stone; a third lost in the fire. Painting is a good part of the hours. Hours: 2,160 a tonne of tableware with crew and carrying, at Kahla in 1851 to 1855, those who worked at home counted at half time (KAHLA, 150 Jahre Porzellan, pp. 21-22)"
 
 [[recipe]]
 key = "porcelain.tunnel"

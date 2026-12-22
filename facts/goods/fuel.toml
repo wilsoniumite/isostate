@@ -460,7 +460,7 @@ source = "dipped by bucket from wells dug by hand where oil shows, as at Baku an
 [[recipe]]
 key = "crude_oil.well"
 makes = { crude_oil = 1.0, natural_gas = 0.06 }
-hours = { tending = 1.2, hauling = 0.3, judging = 0.05 }
+hours = { tending = 4.6, hauling = 1.0, judging = 0.13 }
 craft = "machine_hand"
 power_kwh = 12
 plant = "oil_well"
@@ -468,7 +468,8 @@ runs_a_year = 1500
 wears = { pipes = 0.004, timber = 0.002, rope = 0.0004 }
 knows = ["oil_still", "deep_boring"]
 mark = "unchecked"
-source = "pumped from some hundred metres; a middling well gives 4 to 5 t a day. The gas is what is caught, not what comes up"
+marks = { hours = "read_before" }
+source = "pumped from some hundred metres; a middling well gives 4 to 5 t a day. The gas is what is caught, not what comes up. Hours: 6,695 men pumped and gauged 3.3 million tonnes in 1880, 6.1 hours a tonne with the crew of the well (S. F. Peckham, Report on Petroleum, Tenth Census of the United States, vol. 10, 1884, pp. 140-147); the day of ten hours is assumed"
 
 [[recipe]]
 key = "crude_oil.flooded"
@@ -1193,7 +1194,7 @@ runs_a_year = 20000
 wears = { timber = 0.02, explosives = 0.00012, tools = 0.0003 }
 water_m3 = 0.1
 mark = "worked_out"
-source = "hewn by pick at 2 to 3 t a man and shift, with drivers, timbermen, air doors and surface hands about a tonne for each man on the books; the 60 m stand for 600 on rails"
+source = "hewn by pick at 2 to 3 t a man and shift, with drivers, timbermen, air doors and surface hands about a tonne for each man on the books; the 60 m stand for 600 on rails. Held against 4.2 hours in 1745 and 7.75 in 1914, all hands (G. Clark and D. Jacks, Coal and the Industrial Revolution, 2006; read for the earlier version): with the lift bought as power it comes to about eight"
 
 [[recipe]]
 key = "black_coal.longwall"
@@ -1246,7 +1247,7 @@ runs_a_year = 20000
 wears = { timber = 0.02, explosives = 0.00012, tools = 0.0003 }
 water_m3 = 0.1
 mark = "worked_out"
-source = "hewn by pick at 2 to 3 t a man and shift, with drivers, timbermen, air doors and surface hands about a tonne for each man on the books; the 60 m stand for 600 on rails"
+source = "hewn by pick at 2 to 3 t a man and shift, with drivers, timbermen, air doors and surface hands about a tonne for each man on the books; the 60 m stand for 600 on rails. Held against 4.2 hours in 1745 and 7.75 in 1914, all hands (G. Clark and D. Jacks, Coal and the Industrial Revolution, 2006; read for the earlier version): with the lift bought as power it comes to about eight"
 
 [[recipe]]
 key = "coking_coal.longwall"

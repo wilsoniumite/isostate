@@ -1439,6 +1439,8 @@
 "tip.rules.fixed" = "How large and how many things are drawn cannot be changed here. Nothing in the region goes by it."
 "mark.read" = "Read in a source"
 "tip.mark.read" = "Somebody had the source open."
+"mark.read_before" = "Read for the earlier version"
+"tip.mark.read_before" = "Somebody had the source open when the game was built the first time. It was not opened again for this one."
 "mark.worked_out" = "Worked out"
 "tip.mark.worked_out" = "Follows from other numbers."
 "mark.unchecked" = "From memory"

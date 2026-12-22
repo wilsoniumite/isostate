@@ -9,9 +9,9 @@ use facts::{BuildKind, HAND_KW, Task, raw};
 use std::collections::BTreeMap;
 
 base::givens! { pub(crate) GIVENS:
-    /// Hours to shift a tonne by one metre on the level: a barrow of 100 kilograms at four
-    /// kilometres an hour, and back empty.
-    ALONG = 0.005, "hours for a tonne and a metre", WorkedOut, "2 m walked for 0.1 t at 4,000 m an hour";
+    /// Hours to shift a tonne by one metre on the level: one man with a barrow, and back empty.
+    /// Filling it is not in this.
+    ALONG = 0.0128, "hours for a tonne and a metre", ReadBefore, "W. J. M. Rankine, A Manual of Civil Engineering (1862), art. 194, p. 337: a man wheels a tonne of earth over a stage of 33.5 m and comes back in 0.43 h. Gillespie 1853 has 9.3 to 11.9 h a tonne and kilometre";
     /// Of the power put into raising a load, the share that is in the load at the top. The rest
     /// raises rope and cage, or whoever climbs with the hod, and is rubbed off.
     HOIST = 0.5, "share", Chosen, "between a man at a winch, who keeps nearly nine tenths of it by Rankine's tables, and a winding engine of 45 kW for 50 t an hour up 100 m, which keeps three; from memory";

@@ -301,13 +301,14 @@ source = "sewing thread, wicks, twine, netting; a reel of it is a small thing of
 key = "wool_yarn.wheel"
 makes = { wool_yarn = 1.0 }
 takes = { wool = 1.6 }
-hours = { tending = 30000 }
+hours = { tending = 38600 }
 craft = "spinner"
 at_home = true
 wears = { spinning_wheel = 0.4, tallow = 0.04 }
 water_m3 = 30
 mark = "unchecked"
-source = "sorted, washed, carded or combed by hand (8,000) and spun on the great wheel, half a kilogram of coarse yarn in a day (22,000). Washed in stale urine, as it was, so nothing has to be bought for it. Grease and dirt are the difference in weight"
+marks = { hours = "read_before" }
+source = "sorted, washed, carded or combed by hand (8,000) and spun on the great wheel (30,600): the quickest that practised spinners kept up under watch, 13 hours for 15 oz (J. Humphries and B. Schneider, Losing the thread, Economic History Review 73, 2020, p. 10). Most spinners' own accounts show less than half of that. Washed in stale urine, as it was, so nothing has to be bought for it. Grease and dirt are the difference in weight"
 
 [[recipe]]
 key = "wool_yarn.jenny"

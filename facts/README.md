@@ -4,9 +4,14 @@ Everything the world is made of, and everything that is given about people, idea
 laws, stands in these files. One more good, idea, law or kind of way is one more entry
 here and touches no code. The shape of every entry is `crates/facts/src/raw.rs`.
 
-A number carries a `mark`: `read` (in the source named), `worked_out`, `unchecked`
+A number carries a `mark`: `read` (in the source named), `read_before` (read there for the
+earlier version of the game, and not opened again for this one), `worked_out`, `unchecked`
 (from memory, or its nearest kin's) or `chosen` (a guess). **Do not write `read` unless
-you had the source open.** Never pick a number so that a result comes out right.
+you had the source open,** and take a number over as `read_before` only from
+`comparison/numbers/`, with its source. Never pick a number so that a result comes out right.
+
+An entry has one mark for all its numbers, that of the weakest. Where one field of a good or
+a recipe is surer than the rest, it says so: `marks = { hours = "read_before" }`.
 
 ## What nobody has written yet
 

@@ -313,6 +313,8 @@ pub struct Good {
     pub common: Option<i32>,
     pub wikipedia: Option<String>,
     pub mark: Mark,
+    /// Fields that are surer than the rest of the entry, by name, as in a recipe.
+    pub marks: BTreeMap<String, Mark>,
     pub source: String,
 }
 
@@ -499,6 +501,9 @@ pub struct Recipe {
     /// For digging: the depth and richness that the amounts were reckoned for.
     pub dug: Option<Dug>,
     pub mark: Mark,
+    /// Fields that are surer than the rest of the entry, by name: `{ hours = "read_before" }`.
+    /// The source says where they were read.
+    pub marks: BTreeMap<String, Mark>,
     pub source: String,
 }
 
