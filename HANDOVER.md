@@ -14,7 +14,6 @@ this is yours just as much as it is mine."
 
 What holds, in short: a toy a person can grasp over a true economy (some ten towns at the start,
 houses as large as in the earlier version). No tuning and no tests of the economy before the
-roadmap says so; smoke tests only. Causes, never caps. Builders run at effort `xhigh`. Two
-chemicals (`BUILDERS.md` names them) stay unwritten: do not write them or pass them to anybody.
+roadmap says so; smoke tests only. Causes, never caps. Builders run at effort `xhigh`.
 The earlier version lies in `../econsimgame`: read it, never change it. What the comparison with
 it found is in `comparison/`.

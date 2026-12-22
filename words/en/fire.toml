@@ -1,7 +1,7 @@
 # What the player reads about stone, fuel, metal and chemicals: the goods, their ways of being
 # made, their plants, and the machines of the mines. "good.x" is a name, "recipe.x.way" the
 # name of one way of making x, "build.x" and "helper.x" are names, and "tip." before any of
-# them is what a tooltip says. The goods that chemical.toml lacks have no words here either.
+# them is what a tooltip says.
 
 
 # ------------------------------------------------------------------ goods
@@ -258,6 +258,10 @@
 "tip.good.detergent" = "Made from oil and rock. It washes in hard water, where soap curdles."
 "good.matches" = "Matches"
 "tip.good.matches" = "Fire at hand. Before them it took a flint, a steel and dry tinder."
+"good.saltpetre" = "Saltpetre"
+"tip.good.saltpetre" = "A white salt used to cure meat and make acid, dyes and blasting powder."
+"good.explosives" = "Explosives"
+"tip.good.explosives" = "Blasting powder and the stronger kinds that came after it. Where none can be had, miners and tunnellers spend longer breaking rock with wedges."
 "good.fertiliser" = "Fertiliser"
 "tip.good.fertiliser" = "Food for plants out of rock, salt and air. A tonne feeds about three hectares for a year."
 "good.ammonia" = "Ammonia"
@@ -762,6 +766,11 @@
 "recipe.detergent.clay_built" = "Without phosphate"
 "recipe.matches.dipped" = "Dipped by hand"
 "recipe.matches.machine" = "By machine"
+"recipe.saltpetre.beds" = "Nitre beds"
+"recipe.saltpetre.mineral_salts" = "From mineral salts"
+"recipe.explosives.powder_mill" = "Powder mill"
+"recipe.explosives.dynamite" = "Dynamite works"
+"recipe.explosives.ammonia" = "With ammonia"
 "recipe.fertiliser.ground_rock" = "Ground rock and dung"
 "recipe.fertiliser.superphosphate" = "Superphosphate"
 "recipe.fertiliser.mixed" = "Mixed grains"
@@ -953,6 +962,8 @@
 "tip.build.plastics_works" = "The usual size: reactors, dryers and screw presses for 5,000 t a year."
 "build.dye_works" = "Dye works"
 "tip.build.dye_works" = "The usual size: kettles, vats and presses for 1,000 t a year."
+"build.explosives_works" = "Explosives works"
+"tip.build.explosives_works" = "The usual size: separate mills and stores for 500 t a year, or 5,000 t with ammonia."
 "build.drug_works" = "Medicine works"
 "tip.build.drug_works" = "The usual size: laboratory, tanks and packing for 200 t of medicines a year."
 

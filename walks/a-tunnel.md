@@ -2,10 +2,9 @@
 
 This is how it goes in the code as drafted. It was read, not run.
 
-**0. The facts are loaded.** A metre of tunnel takes powder, and powder is one of the chemicals nobody has written yet, on purpose.
-**Here it breaks:** the [loader](../crates/facts/src/load.rs) stops the whole program at a good that is missing. The treaty says to set the entry aside instead. Done to the letter that is no better: the [tunnel](../facts/builds/ways.toml) goes, then every kind of way that [names it](../facts/ways.toml), and those are all roads, canals and railways. The rest of this walk supposes both are mended.
+**0. The facts are loaded.** The [works](../facts/goods/chemical.toml) can supply powder. For each [metre of railway tunnel](../facts/builds/ways.toml) the builders can buy it or spend 740 more hours breaking rock. The [loader](../crates/facts/src/standing.rs) keeps the second way even if the player leaves explosives out of the facts.
 
-**1. The idea.** A town has to know the steam railway (1812 at the earliest, after the high-pressure engine). A tunnel needs no idea, only somebody who sells powder.
+**1. The idea.** A town has to know the steam railway (1812 at the earliest, after the high-pressure engine). The tunnel itself needs no further idea.
 
 **2. Who looks.** Once a year, on a day of its own, [each town](../crates/building/src/promote.rs) looks at every town within 140 km and at its two busiest pits. It reads [last month's loads](../crates/building/src/traffic.rs) and what a tonne pays now, and guesses how much more would go if it were cheaper. The six best are reckoned closely, the best two are walked.
 
@@ -49,4 +48,4 @@ This is how it goes in the code as drafted. It was read, not run.
 
 ## Can it ever pay?
 
-Yes, I think, at the patience people have. By my own reckoning by hand, with prices of about 1830 that I partly guessed, a kilometre of plain line comes to some 5,000 pounds. It pays with roughly 100,000 tonnes a year: coal to a large town, not the trade of two market towns. A kilometre of tunnel costs perhaps ten times its track, so a short one fits into a busy line, and a long one needs the whole trade of two halves of a region. That is what you asked for. What stands in the way is not the patience but steps 0 and 7.
+Yes, I think, at the patience people have. By my own reckoning by hand, with prices of about 1830 that I partly guessed, a kilometre of plain line comes to some 5,000 pounds. It pays with roughly 100,000 tonnes a year: coal to a large town, not the trade of two market towns. A kilometre of tunnel costs perhaps ten times its track, so a short one fits into a busy line, and a long one needs the whole trade of two halves of a region. That is what you asked for. The shortfall in step 7 still stands in the way.

@@ -22,11 +22,9 @@
 #                      lime stands in the ways that made powder.
 #   soda_potash        soda ash or potash, dry. Lye counts as the soda it was made of.
 #   soap               hard soap as sold, with its water: 62 in 100 of it fatty acids.
-#
-# NOT IN THIS FILE, and still to be written by somebody: saltpetre, explosives, and the
-# works that make explosives. Recipes here and in the other files already take them. They
-# go on without where they say how (`instead`: a mine works by wedge, an acid chamber takes
-# nitratine); the report of `matter` names them.
+#   saltpetre          the pure salt, as for the mineral of that name.
+#   explosives         a tonne by weight, from blasting powder onwards. The mines reckon
+#                      with one ordinary strength throughout (POWDER in matter).
 
 # ================================================================ sulphur and the acids
 
@@ -585,6 +583,104 @@ knows = ["plastics", "salt_electrolysis"]
 joins = true
 mark = "unchecked"
 source = "a tenth of it a poison built of light oil, spirit and chlorine, half of whose weight is chlorine, on ground chalk. Found to kill insects in 1939 and on sale by 1945 (Wikipedia, 'DDT', read 22 December 2026). As much chlorine again leaves as acid gas. From memory"
+
+# ================================================================ saltpetre and blasting powder
+
+[[good]]
+key = "saltpetre"
+family = "chemical"
+weight_kg = 1000
+bulk_m3 = 1.0
+travels = "sacks"
+wikipedia = "Potassium nitrate"
+mark = "read"
+source = "Haifa Group, Multi-K Classic, product sheet, read 22 December 2026. Sold in sacks. The usual bulk density is one gram to the millilitre, a tonne to the cubic metre"
+
+[[good]]
+key = "explosives"
+family = "chemical"
+weight_kg = 1000
+bulk_m3 = 1.5
+travels = "boxed"
+wikipedia = "Explosive"
+mark = "chosen"
+source = "one good for all the kinds a mine buys. Allow as much room as for a tonne of saltpetre and half as much again for cases and the space between them, a guess"
+
+[[recipe]]
+key = "saltpetre.beds"
+makes = { saltpetre = 1.0 }
+takes = { manure = 50 }
+hours = { hauling = 100, tending = 250 }
+moves = [{ tonnes = 50, along_m = 80 }]
+at_home = true
+days = 365
+mark = "chosen"
+source = "nitre beds (design page 7). Charge the farm for the nitrogen it loses. A tonne of the salt holds about 140 kg, a tonne of dung 6 kg (food.toml). Guess that about half the nitrogen is lost. Allow two hours of spade work a tonne of dung and one day in ten of a hand's year for the beds"
+
+[[recipe]]
+key = "saltpetre.mineral_salts"
+makes = { saltpetre = 1.0 }
+takes = { nitratine = 1.0, sylvite = 1.0 }
+hours = { hauling = 3, tending = 9 }
+moves = [{ tonnes = 3, along_m = 40, up_m = 1 }]
+craft = "founder"
+power_kwh = 4
+plant = "salt_house"
+runs_a_year = 1000
+knows = ["alkali_works"]
+mark = "chosen"
+source = "where both mineral salts can be bought, charge a whole tonne of each for the nitrogen and potash, allowing for the other salts in the ore. Hands, power and size as for salt.pan_house in food.toml. The coming of the alkali trade as the start of this one is a guess"
+
+# For the works, one tonne of the good that supplies the nitrogen stands for the whole
+# bill of materials. This keeps the weight of the freight and lets the trade follow the
+# beds, the desert mines and then the nitrogen works. It overstates the call on each.
+#
+# For power take the year's work of a water wheel (machine.toml), 8 kW for 3,000 hours.
+# Allow one for each of the four mills at Leigh, then one for the whole works when the
+# mills give way to machinery in the sheds. For the later, larger works allow the same
+# power a tonne. These are guesses. Any engine can do the work.
+
+[[recipe]]
+key = "explosives.powder_mill"
+makes = { explosives = 1.0 }
+takes = { saltpetre = 1.0 }
+hours = { tending = 180, judging = 9 }
+moves = [{ tonnes = 2, along_m = 100 }]
+craft = "machine_hand"
+power_kwh = 192
+plant = "explosives_works"
+runs_a_year = 500
+mark = "chosen"
+source = "Leigh and District Historical Society, History of Powder Mills, sale of 1859 and the workforce in the following decade, read 22 December 2026. Forty hands at 2,500 hours a year, less two who mind the works, give 190 hours a tonne at 500 t a year. The division of the hours is guessed"
+
+[[recipe]]
+key = "explosives.dynamite"
+makes = { explosives = 1.0 }
+takes = { saltpetre = 1.0 }
+hours = { tending = 90, judging = 4 }
+moves = [{ tonnes = 2, along_m = 100 }]
+craft = "chemist"
+power_kwh = 48
+plant = "explosives_works"
+runs_a_year = 500
+knows = ["dynamite"]
+instead = { saltpetre = { takes = { nitratine = 1.0 } } }
+mark = "chosen"
+source = "Local Industries of Glasgow and the West of Scotland, table of Nobel's output, read 22 December 2026. About 470 tons in 1876. Allow a works of the old size, with half the hours a tonne, a guess. Desert nitrate can now stand for the works' purchases"
+
+[[recipe]]
+key = "explosives.ammonia"
+makes = { explosives = 1.0 }
+takes = { ammonia = 1.0 }
+hours = { tending = 8.5, judging = 0.5 }
+moves = [{ tonnes = 2, along_m = 50 }]
+craft = "chemist"
+power_kwh = 48
+plant = "explosives_works"
+runs_a_year = 5000
+knows = ["dynamite", "ammonia_from_air"]
+mark = "chosen"
+source = "the later trade rests on ammonia (design page 7). Take half the yearly tonnage of a nitrogen works, with the same hands in a year as for dynamite. Both are guesses"
 
 # ================================================================ for the fields
 
@@ -2103,6 +2199,28 @@ sizes = [0.05, 60]
 crew = { tending = 6000, judging = 5000 }
 mark = "unchecked"
 source = "from memory of German works about 1890. Paint is ground here too"
+
+[[build]]
+key = "explosives_works"
+kind = "plant"
+size_is = "separate mills and stores for 500 t a year, or 5,000 t with ammonia"
+parts = [
+  { key = "walls", asks = { wall_mill = 900 }, grows = "volume", years = 90 },
+  { key = "roofs", asks = { roof_hall = 750 }, grows = "volume", years = 45 },
+  { key = "mill gear", goods = { machinery = 12, timber = 24, building_stone = 40 }, grows = "volume", years = 20 },
+  { key = "benches and stores", goods = { timber = 20, tools = 1.5 }, grows = "volume", years = 15 },
+]
+hours = { hauling = 3500, tending = 8000, judging = 900 }
+craft = "fitter"
+floor_m2 = 700
+yard_m2 = 200000
+steepest = 0.04
+weighs_t_m2 = 4
+months = 9
+sizes = [0.05, 10]
+crew = { tending = 2500, judging = 2500 }
+mark = "chosen"
+source = "Leigh and District Historical Society, History of Powder Mills, sale of 1859. Some 50 acres including pasture and water, 7,000 to 14,000 barrels a year. At 100 lb a barrel (Buchanan, Bath's Forgotten Gunpowder History, both read 22 December 2026) the middle is near 500 t. Allow ten ordinary workshops, more buildings as the works grows, two hands to mind them and building work as for acid_works. These are guesses"
 
 [[build]]
 key = "drug_works"
