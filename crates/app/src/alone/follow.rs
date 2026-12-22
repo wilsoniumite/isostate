@@ -39,7 +39,8 @@ asked, got and paid. By the week; or by the day.
                       between them, or `all`
   --loans             every new loan in the region, by who borrowed against what, and the largest
   --country           a line for the whole region each time: people, hunger, work, stores
-  --towns             at the end: every town, with what its land bears and its stores hold
+  --towns             at the end: every town, with what its land bears and its stores hold,
+                      and how much the roads wind from one to the next
 ",
         setup_help!()
     ),
@@ -418,6 +419,12 @@ fn country(world: &World, setup: &Setup) {
     let mut crops: Vec<_> = crops.into_iter().collect();
     crops.sort_by(|a, b| b.1.total_cmp(&a.1).then(a.0.cmp(&b.0)));
     println!("      fields, ha: {}; hands on the land {}; herds: {}", joined(crops.iter().map(|(c, ha)| format!("{} {}", facts.crops[*c].name, n(*ha)))), n(hands), joined(herds.iter().map(|(h, x)| format!("{} {}", facts.herds[*h].name, n(*x)))));
+    // What merchants took from town to town.
+    let mut carried: BTreeMap<GoodId, f64> = BTreeMap::new();
+    for f in &board.flows { *carried.entry(f.good).or_default() += f.a_month.to_f64(); }
+    let mut carried: Vec<_> = carried.into_iter().map(|(g, a)| (a * facts.goods[g].weight_t.max(0.0), g, a)).collect();
+    carried.sort_by(|a, b| b.0.total_cmp(&a.0).then(a.1.cmp(&b.1)));
+    println!("      between towns in a month: {}", joined(carried.iter().take(16).map(|(_, g, a)| format!("{} {}", facts.goods[*g].name, n(*a)))));
     let mut sales = Vec::new();
     for (ware, w) in facts.wares.iter() {
         let Ware::Good(g) = w else { continue };
@@ -437,7 +444,31 @@ fn country(world: &World, setup: &Setup) {
 
 /// Every town in one line: its people, what its land bears, what lies in its stores, and
 /// what a body's food costs there.
+/// How far it is by the ways from each town to the nearest three, against the straight line.
+/// Twice as far is a mountain; ten times as far is a fault.
+fn winding(world: &World, facts: &facts::Catalogue) {
+    let all: Vec<(&str, Spot)> = world.board().towns_alive().map(|(_, t)| (t.name.as_str(), t.middle)).collect();
+    let mut winds: Vec<(f64, f64, &str, &str)> = Vec::new();
+    let mut none = 0;
+    for (i, a) in all.iter().enumerate() {
+        let mut near: Vec<(f64, usize)> = all.iter().enumerate().filter(|(j, _)| *j != i).map(|(j, b)| (a.1.far(b.1) / 1000.0, j)).collect();
+        near.sort_by(|a, b| a.0.total_cmp(&b.0).then(a.1.cmp(&b.1)));
+        for (km, j) in near.into_iter().take(3) {
+            match world.ways().route(world.land(), a.1, all[j].1, &world.board().rates, facts::Travels::Loose, facts) {
+                Some(r) => winds.push((r.km as f64 / km.max(0.1), r.km as f64, a.0, all[j].0)),
+                None => none += 1,
+            }
+        }
+    }
+    if winds.is_empty() { return; }
+    winds.sort_by(|a, b| a.0.total_cmp(&b.0));
+    let at = |share: f64| winds[((winds.len() - 1) as f64 * share) as usize].0;
+    println!("roads to the nearest three towns, times the straight line: half under {:.2}, nine in ten under {:.2}, no way {none}", at(0.5), at(0.9));
+    for w in winds.iter().rev().take(5) { println!("  {} to {}: {:.0} km, {:.1} times", w.2, w.3, w.1, w.0); }
+}
+
 fn towns(world: &World, setup: &Setup) {
+    winding(world, &setup.facts);
     let (board, facts, books) = (world.board(), &setup.facts, world.books());
     let on_table = world.food_in();
     let many = board.towns.len();
@@ -453,11 +484,17 @@ fn towns(world: &World, setup: &Setup) {
     }
     for (_, s) in books.stores() { stores[s.town.index()] += s.goods.iter().map(|(g, a)| on_table[g.index()] * a.to_f64()).sum::<f64>(); }
     for (_, g) in board.groups.iter().filter(|(_, g)| g.gone.is_none()) { coin[g.town.index()] += g.coin.to_f64(); }
-    println!("\n{:<20} {:>8} {:>8} {:>8} {:>9} {:>11} {:>11} {:>9} {:>9}", "town", "people", "on land", "hungry", "plough ha", "sown Mkcal/h", "store Mkcal/h", "coin/head", "wage");
+    println!("\n{:<20} {:>9} {:>8} {:>8} {:>8} {:>9} {:>11} {:>11} {:>9} {:>9} {:>9}", "town", "km e,n", "people", "on land", "hungry", "plough ha", "sown Mkcal/h", "store Mkcal/h", "coin/head", "wage", "food");
     for (id, t) in board.towns_alive() {
         let (n, heads) = (id.index(), t.everybody().max(1) as f64);
         let hungry = board.living.get(id).map_or(0, |l| l.hungry);
         let wage = facts.trades.iter().find(|(_, t)| t.usual_for.contains(&facts::Task::Hauling)).and_then(|(id, _)| board.wares[(TownId::new(n), facts.ware(Ware::Hours(id)))].slow).map_or(0.0, |p| p.to_f64());
-        println!("{:<20} {:>8} {:>8} {:>8} {:>9.0} {:>11.2} {:>11.2} {:>9.2} {:>9.5}", t.name, t.people, t.country, hungry, plough[n], grows[n] / heads, stores[n] / heads, coin[n] / heads, wage);
+        // Pounds for a million kilocalories of the cheapest thing on sale, or that was lately.
+        let meal = facts.goods.iter().filter(|(g, _)| on_table[g.index()] > 0.0).filter_map(|(g, _)| {
+            let l = &board.wares[(id, facts.ware(Ware::Good(g)))];
+            Some(l.price.or(l.next)?.to_f64() / on_table[g.index()])
+        }).fold(f64::INFINITY, f64::min);
+        let (x, y) = t.middle.km();
+        println!("{:<20} {:>9} {:>8} {:>8} {:>8} {:>9.0} {:>11.2} {:>11.2} {:>9.2} {:>9.5} {:>9.3}", t.name, format!("{x:.0},{y:.0}"), t.people, t.country, hungry, plough[n], grows[n] / heads, stores[n] / heads, coin[n] / heads, wage, meal);
     }
 }
