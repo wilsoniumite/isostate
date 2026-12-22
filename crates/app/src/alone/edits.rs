@@ -29,7 +29,7 @@ A file holds one [[edit]] for each, with the day it takes effect:
   day = \"1860-03-01\"          # or \"1860-03\", or \"1860\"
   what = \"teach\"
   town = \"Blackford\"          # a name, or \"largest\", \"smallest\", or a number
-  idea = \"steam_engine\"
+  idea = \"rotary_engine\"
 
   what            and beside it
   rename          town, name

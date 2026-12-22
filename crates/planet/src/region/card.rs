@@ -67,7 +67,8 @@ pub(crate) fn card(planet: &Planet, region: &Region, all: &Catalogue) -> RegionC
     }
     RegionCard {
         area_km2,
-        land_share: if all_km2 > 0.0 { land_km2 / all_km2 } else { 0.0 },
+        // The sum of nothing is less than nought by a hair, and would be shown so.
+        land_share: if all_km2 > 0.0 { (land_km2 / all_km2).max(0.0) + 0.0 } else { 0.0 },
         highest_m,
         mean_m: share(metres),
         climates,

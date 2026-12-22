@@ -59,6 +59,11 @@ impl Setup {
         let shelf = shelf(args)?;
         let planet = Arc::new(planet(args, &shelf, &facts, &words)?);
         let region = region(args, &planet, &facts)?;
+        // The game would not let anybody begin there. Here it may be tried all the same, but
+        // nobody should wonder at what comes of it.
+        if let Some(why) = planet.card(&region, &facts).refused {
+            eprintln!("on the screen this region is refused: {}", Plain { words: &words, facts: &facts, board: None }.say(&why));
+        }
         let beginning = beginning(args)?;
         let givens = givens(args)?;
         Ok(Setup { words, facts, planet, region, beginning, givens })
