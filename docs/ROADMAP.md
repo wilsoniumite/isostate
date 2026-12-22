@@ -8,6 +8,27 @@ One question: **why is that there?** Five things go in: the ground, what can be 
 
 The test for any rule: it is one of those five, or it follows from them. If it is neither, it goes. Stella's words for it, on 17 December: "how true to reality are they? Are they respecting truth in systems, or are they like putting arbitrary caps or arbitrary numbers, or are they like hard-coded?" [RULES.md](RULES.md) gives every rule its mark. On 17 December it lists 86: 13 true, 41 half and 32 made up. About 375 numbers are picked by hand, and in 13 places a year of the calendar decides what happens. Those counts should fall with every piece below.
 
+## Now: the core systems (0.11)
+
+Set by Stella on 22 December 2026: "0.11, I want all of these core systems finished. And then before we even do 0.11, I want to do a big review of all those core systems and decide if we really have them all in. And that's going to have to be a dialogue with me". That review comes when all of them are in the code, and none of them waits for it. The rest of this page waits for them, unless one of them needs a piece of it. Meanwhile a piece is judged by its design and not by its figures: [START.md](START.md), the first rule.
+
+| | System | In the game today | Missing | Pages |
+|---|---|---|---|---|
+| 1 | **One bill for everything built.** A house, a works, a bridge, a viaduct, a cutting, a canal, a road, a railway and its trains each cost what matter says they are made of, at the town's prices, by the cheapest way it knows | Matter holds recipes for nearly all of them (`isostate-matter`, `templates.rs` and `carriage.rs`). The game uses matter for its 237 goods, and for the plant of 11 of 51 kinds of process. A house is one of those goods: a family buys floor, walls and timber by the month, by matter's recipe | Bridges, canals and railways take amounts picked by hand. Nobody pays for a worn road, or for a railway's tunnels and viaducts. No train is bought. No house is built at a place and left standing. A works with no whole bill is reckoned at a year of its running cost | [matter-plant-bills.md](designs/matter-plant-bills.md), [matter-card.md](designs/matter-card.md), [works.md](designs/works.md) (W3), [ways.md](designs/ways.md) |
+| 2 | **Banks** | Loans inside one town, at no interest | A book for each town, loans against pledges, losses that land on somebody, savings that travel. The rate stays given at 10% | [rate.md](designs/rate.md), "The bank" |
+| 3 | **People in groups** | Ages, births, schooling. Two groups, workers and owners, fixed in the code, and one wage a town | Groups as a list with a purse each, a wage for each kind of work, a count of who is learning what | [pops.md](designs/pops.md) |
+| 4 | **Government** | The book of laws, who pays and who gets, relief, a rate on rent | Laws that come by cause and not by the calendar, a state that builds and borrows, laws on work and land | [politics.md](designs/politics.md) |
+| 5 | **The rest of matter** | Ores from the crust, crops from the climate, ideas | Several goods from one run. What machines are used for, services, offices, brewing and care, which are still written by hand | [goods.md](designs/goods.md), [core-interfaces.md](designs/core-interfaces.md) |
+| 6 | **A market that can say "short"** (Claude's addition to her list) | A made good and a crop cost what the last way needed costs | A good nobody can make enough of looks cheap, a works that cannot run counts as supply, and coal, ores, timber, stone, clay and fish keep an older rule. One design, chosen by reading | [market.md](designs/market.md), [supply.md](designs/supply.md) |
+
+Each of them reaches to 2050 from the start, by best effort: the goods, machines and ways of 1900 to 2050 are part of it and not a later piece.
+
+**The thread through all six is the cost recursion.** A thing costs what its inputs cost, all the way down. Cheaper diggers make earthworks cheaper, those make a railway's cutting cheaper, and the railway brings cheaper coal to the steel that diggers are made of. Stella: "I want all of those chains because that is a core part of the cost recursion in the paper that this whole game is about."
+
+**Order.** The bill comes first: "until that's in, there's almost no point actually running the game even" (Stella). Banks, people and government can be designed beside it. After each system lands the whole is looked at again and cut.
+
+**How much to put in.** What seems from history to have mattered: "this seems like it was relevant. And the thing is, if it turns out to not be relevant, we can cut it later" (Stella).
+
 ## 1. One game
 
 So that everything after it is built once.
@@ -19,7 +40,7 @@ So that everything after it is built once.
 
 ## 2. Before the big play
 
-Four lines of work that can go side by side. Within a line, in this order.
+Four lines of work that can go side by side. Within a line, in this order. Since 22 December 2026 they wait for the core systems above.
 
 **Window** · [design](designs/screens.md)
 - [x] The layout: rail and panel on the left, time and layers on the right, the tray gone
@@ -49,7 +70,7 @@ Ordered again on 19 December 2026, around given.md and supply.md. Stella, that d
 - [ ] The turn: the price is the cost of the last way needed. The old price rule, its ceiling, its brake, the year's room and the plans' price go in the same commit (supply 3)
 - [ ] What the ground gives: the harvest at harvest, kept and sent. Prices that ration and the crops come back on it (supply 4; [market.md](designs/market.md))
 - [ ] Hours chosen (hours, 1 and 2): the first thing let out again
-- [ ] W3: plant at its real size, once the towns of 1750 are peopled as the land feeds (World, the opening)
+- [ ] W3: plant at its real size (part of the first core system, above)
 - [ ] The resting state (the reckoning, 3); the yearly table and the People screen (incomes 3)
 - [ ] Work for oneself: free land and the house (hours, 3 to 5)
 - [ ] W5 and W6: several steps under one roof, make or buy, as ways on the line
@@ -70,16 +91,17 @@ Stella plays for some hours and writes down everything. It is ready when you can
 - [ ] W7 and W8: waste, tips, and a works' site drawn from its steps
 - [ ] No dates left in the rules
 - [ ] Water: irrigation, reservoirs, dams
-- [ ] Edit physics, starting from what people need, on the same web of goods the goods screen uses
 - [ ] The look of the later centuries: canals you can see, highways, big yards, works gone cold
 - [ ] The words: one pass over everything the game says. Stella: "to make sure that things actually sound good to read"
 - [ ] Release: sound, settings and keys, credits and licences, Mac and Linux tried at a real desk
 
 ## After 1.0
 
-Living things and their genealogy, the family game, politics ([design](designs/politics.md); its first four pieces, the book on the screen, can be built for the sandbox before 1.0), trade with other regions, years past 2050, other worlds on the menu, translations.
+Living things and their genealogy, the family game, the player's seat in politics ([design](designs/politics.md), piece 8; the government itself is a core system, above), trade with other regions, years past 2050, other worlds on the menu, translations.
 
-A rate that is found, saving with a reason, the bank, what ground is worth and what a shilling is worth ([rate.md](designs/rate.md), R1 to R5). Until then the rate is given ([given.md](designs/given.md)).
+A rate that is found, saving with a reason, what ground is worth and what a shilling is worth ([rate.md](designs/rate.md)). Until then the rate is given ([given.md](designs/given.md)). The bank is a core system, above.
+
+**Last of all, Edit physics:** starting from what people need, on the same web of goods the goods screen uses. Stella, 22 December 2026: "that's actually something I really want last on the backlog. There's so many other things that need to come first."
 
 ## Not on the road, on purpose
 

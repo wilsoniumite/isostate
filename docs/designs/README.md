@@ -12,6 +12,9 @@
 | [works.md](works.md) | Shops counted, works named, several steps under one roof, capital |
 | [market.md](market.md) | Prices that ration, merchants, freight and news |
 | [incomes.md](incomes.md) | Incomes from work and property, one rule for every need |
+| [pops.md](pops.md) | A town's people by household, by what they can do, by sex and by age: a group with a purse of its own, and work by its kind and its years to learn. A core system. Written 21 December |
+| [pops-sources.md](pops-sources.md), [pops-bench-o.md](pops-bench-o.md), [pops-bench-f.md](pops-bench-f.md) | What history says of pay, trades and schooling, and two benches of pops.md built apart from each other. Written 22 December |
+| [wheel.md](wheel.md) | A week's tick, and a date of its own for every rule, so that no month or year's end does everything at once. Written 21 December |
 | [rate.md](rate.md) | One price for waiting, saving with a reason, the bank, what ground is worth. Written 18 December |
 | [hours.md](hours.md) | A household's day: hours sold, worked for itself, or kept. Written 18 December |
 | [reckoning.md](reckoning.md) | What a thing costs to make here, town by town, in hours, ground, waiting and carriage; the resting state. Written 18 December |

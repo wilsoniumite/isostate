@@ -2,6 +2,8 @@
 
 Written on 18 December 2026 by Claude, with [hours.md](hours.md), as the two answers to Stella's question of that day (quoted there). She said yes to both designs. This page takes over W4 of [works.md](works.md), "Savings and interest", and makes it a piece of its own, built earlier. Nothing here is built.
 
+**22 December 2026:** the bank (R3, below) is a core system again and comes before 0.11 ([the road](../ROADMAP.md#now-the-core-systems-011)). Stella: "I'm very confident I want banks." The rate stays given.
+
 **19 December 2026:** the rate is given, 10% a year in goods ([given.md](given.md)). R1 to R5 and the bank are for after 1.0, and this page stands as their design. R1 was built that day on the branch `rate-season` and parked: the rate stood at its floor in every town.
 
 ## Today

@@ -31,7 +31,12 @@ rules from each of the two starts, and compares four
 hashes of each (the economy, the books, the news and `run.bin`) with
 `golden_game.txt` and `golden_landfall.txt` beside it. The hashes say whether
 two machines play the same game; every change to the rules moves them, and
-that is expected. Take them again on the merged tree with
+that is expected.
+
+**They are taken again once a version, not on every branch** (since 22 December
+2026: [START.md](../START.md), the first rule). In between, the hashes on main
+are old. Work that must change nothing prints its own hashes and main's
+(`ISOSTATE_GOLDEN_PRINT=1`, same command) and compares the two. When a version is cut, take them again with
 
 ```bash
 ISOSTATE_GOLDEN_WRITE="what moved them and why" cargo test -p isostate-core --test golden_game -- --nocapture
