@@ -2,3 +2,4 @@ target/
 *.log
 /saves/
 /pictures-out/
+.claude/worktrees/
