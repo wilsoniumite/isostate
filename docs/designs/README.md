@@ -24,6 +24,7 @@
 | [politics.md](politics.md) | The book of laws, and who wants what: every law a cause the rules read, a group's stand reckoned from the books, laws that come by voice and not by date. Written 21 December |
 | [twin.md](twin.md) | The region left alone: the same region played again from before the first edit, dashed on every chart, and the butterfly that says how far to trust the gap. Written 21 December |
 | [who-moves.md](who-moves.md) | A new town's people traced: a market area relabelled at its founding and after, and migration held only by its cap; what limits moving in the world, by cause. Written 21 December |
+| [assets-1.0.md](assets-1.0.md) | What 1.0 needs drawn: what is drawn today, what the simulation knows with no picture, the assets ranked in waves, and what the simulation should learn first. Written 22 December |
 
 **What they lean on.** Older, shorter now, still right in what they decide. Where one of them and a page above disagree, the page above is right.
 
