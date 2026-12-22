@@ -85,8 +85,10 @@ pub const MAGIC: &[u8; 8] = b"ISOSAVE\n";
 /// the land's goods, `Was::cost_year`, `hand_year`, `fixed_year`, `sent_year` and
 /// `land_expect` (rules/prices.md); and without the gaps' spells and speed,
 /// `Reckoning::open`, `closed` and `speed`, and the year's room, `works_added` and
-/// `ByMonth::room`.)
-pub const LAYOUT: u32 = 30;
+/// `ByMonth::room`;
+/// 31 the books' two large tables kept sparse, `accounts::Sparse`, and their flows and uses a
+/// column at a time (docs/designs/memory.md, "The books").)
+pub const LAYOUT: u32 = 31;
 
 /// The fingerprint of what a game is kept as in this layout (`fingerprint`
 /// of `save::Game`). A test holds the two together: a change to what a
@@ -95,7 +97,7 @@ pub const LAYOUT: u32 = 30;
 /// as a type moved to another module of the same name, or a new compiler's
 /// way of naming a type, is set here without changing `LAYOUT`.) A save's
 /// head carries it, and a save whose fingerprint is another is not opened.
-pub const SHAPE: u64 = 0xacc0_6bb6_efd5_84ae;
+pub const SHAPE: u64 = 0xbd7f_7def_9c2d_50b6;
 
 // ---------------------------------------------------------------- writing and reading
 
@@ -1442,8 +1444,6 @@ use crate::ground::GroundYear;
 keep!(GroundYear { year, burden, burden_largest, burden_worst, largest, dens_largest, dens_largest_max, rent_largest, town_cells, joined, joined_most, joined_farthest });
 use crate::goods_groups::GroupLine;
 keep!(GroupLine { name, label, section, members });
-use crate::accounts::Hist;
-keep!(Hist { n, goods, land, methods, towns, needs, trade_off, trade, use_off, uses, works_off, works_id, works });
 use crate::squares::Holding;
 keep!(Holding { cell, squares, face, along, year, annexes });
 use crate::highways::HwYear;
@@ -1535,8 +1535,6 @@ use crate::linked::Sums;
 keep!(Sums { bought, price, island_price, made, months });
 use crate::prospect::Deposits;
 keep!(Deposits { fine, fw, fh, kinds });
-use crate::accounts::Flow;
-keep!(Flow { from, to, good, qty, value, carting });
 use crate::gauges::GoodCost;
 keep!(GoodCost { good, name, value, wages, rent, rest, inputs, wear, chain_wages, chain_rent, chain_rest, lost, hand_hours });
 use crate::accounts::Money;
@@ -1573,5 +1571,3 @@ use crate::rail_course::Structure;
 keep!(Structure { kind, from, length, height });
 use crate::canals::Link;
 keep!(Link { a, b, begun, opened });
-use crate::accounts::Use;
-keep!(Use { town, method, good, used, burnt, cost });

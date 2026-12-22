@@ -47,6 +47,7 @@ use crate::saves::{self, Listed};
 use crate::ui::{self, BTN, INK, MUTED, RULE};
 use crate::UiFont;
 
+mod can_make;
 mod globe;
 mod menu;
 
@@ -92,6 +93,8 @@ pub struct PictureAsk {
     /// with `globe-pick`, the region picked there (`pick:LAT/LON`, degrees north and east), and not
     /// beside the game's own
     pub pick: Option<(f64, f64)>,
+    /// `pick:home`: the game's own region picked, where the game puts it
+    pub pick_home: bool,
     /// with `globe-pick`, `stay`: the program closes after the region's picture, and Start here is
     /// not pressed (a game away from a kept region waits for its planet to be made)
     pub stay: bool,
@@ -147,6 +150,12 @@ pub fn wanted(argv: &[String], set: &[String]) -> Result<Option<Asked>, String> 
                             let n: usize = w["ready:".len()..].parse().map_err(|_| format!("--page-shot: {w} needs the ready planet's place in the row after ready:"))?;
                             pic.ready = Some(n.checked_sub(1).filter(|&k| k < crate::carried::READY.len()).ok_or_else(|| format!("--page-shot: {w}: the row has ready planets 1 to {}", crate::carried::READY.len()))?);
                         }
+                        // the game's own region, picked where the game puts it
+                        "pick:home" => {
+                            pic.pick_home = true;
+                            pic.globe = true;
+                            pic.globe_pick = true;
+                        }
                         w if w.starts_with("pick:") => {
                             let place = w["pick:".len()..].split_once('/').and_then(|(a, b)| Some((a.parse::<f64>().ok()?, b.parse::<f64>().ok()?)));
                             pic.pick = Some(place.filter(|(la, lo)| la.abs() <= 90.0 && lo.abs() <= 180.0).ok_or_else(|| format!("--page-shot: {w} needs a place after pick:, degrees north and east (pick:12.5/-40)"))?);
@@ -160,7 +169,7 @@ pub fn wanted(argv: &[String], set: &[String]) -> Result<Option<Asked>, String> 
                             pic.old = Some(n.checked_sub(1).filter(|&k| k < OLD_COUNTRY.len()).ok_or_else(|| format!("--page-shot: {w}: the old country has stops 1 to {}", OLD_COUNTRY.len()))?);
                         }
                         w if w.starts_with("start:") && starts().iter().any(|s| s.word == &w["start:".len()..]) => pic.start = Some(w["start:".len()..].to_string()),
-                        w => return Err(format!("--page-shot: {w} is not a word it takes: new, load, settings, credits, begin, seed:N, ready:N, globe (or planet), globe-pick, pick:LAT/LON, stay, flat, time, still, tip:NAME, old:N or start:WORD ({})", isostate_core::landfall::STARTS.join(", "))),
+                        w => return Err(format!("--page-shot: {w} is not a word it takes: new, load, settings, credits, begin, seed:N, ready:N, globe (or planet), globe-pick, pick:LAT/LON, pick:home, stay, flat, time, still, tip:NAME, old:N or start:WORD ({})", isostate_core::landfall::STARTS.join(", "))),
                     }
                 }
                 asked.mode = Mode::Picture(pic);
@@ -238,6 +247,13 @@ pub fn starts() -> Vec<StartKind> {
             }
         })
         .collect()
+}
+
+/// The people the settled start opens 1750 with: the island's `people` setting where it is set,
+/// else its default (`isostate_core::island::SETTINGS`, `pop0`).
+pub fn settled_people(island: &isostate_core::island::Island) -> f64 {
+    let i = isostate_core::island::SETTINGS.iter().position(|s| s.name == "people").expect("the people setting");
+    island.get(i).unwrap_or(isostate_core::island::SETTINGS[i].default).round()
 }
 
 /// The place of the start `word` among the page's starts (0, the game's own, where it is not offered).
@@ -589,6 +605,9 @@ impl Choices {
     pub fn line(&self, f: Field) -> String {
         match f {
             Field::Start if self.landfall() => format!("One harbour town with {} people.", ui::thousands(isostate_core::island::LANDFALL_PEOPLE.0 as f32)),
+            // the settled start's people, as the island's setting has them (21 December 2026: it
+            // opens with a third of the half start's people, and the card said nothing of it)
+            Field::Start if self.start_word() == "settled" => format!("Towns across the region with {} people.", ui::thousands(settled_people(&self.island) as f32)),
             Field::Start => starts().get(self.start).map_or(String::new(), |s| s.line.to_string()),
             Field::OldCountry => match self.old_country() {
                 i if i + 1 == OLD_COUNTRY.len() => "People a km\u{00b2}, as in England in 1751. Slowest after 1900.".into(),
@@ -1092,12 +1111,13 @@ pub fn plugin(app: &mut App, asked: Option<Asked>, t0: std::time::Instant) {
     if let Some(a) = &asked {
         app.insert_resource(page_for(a.mode.clone(), t0));
     }
+    app.init_resource::<can_make::Row>();
     app.insert_resource(PageSize(asked.as_ref().map_or(SIZE, window_size)))
         .add_systems(OnEnter(AtMenu), (enter, setup).chain())
         // (after the pointer's own pass over the buttons, so that a button Enter presses stays pressed for the cards to see)
         // (the page asleep while the globe is open in its window: the keys go to the globe alone)
         .add_systems(PreUpdate, keys.after(bevy::input::InputSystems).after(bevy::ui::UiSystems::Focus).after(crate::tips::escape).run_if(globe::awake).run_if(in_state(Program::Menu)))
-        .add_systems(Update, (ui::button_colours, ui::row_colours, ui::wheel_lists, ui::scroll_thumbs, (pointer, presses, draw, relist_saves, draw_ready).chain().run_if(globe::awake), save_titles, draw_screens, fit, news_count, up_after, saved, go).chain().run_if(in_state(AtMenu)));
+        .add_systems(Update, (ui::button_colours, ui::row_colours, ui::wheel_lists, ui::scroll_thumbs, (pointer, presses, draw, relist_saves, draw_ready, can_make::draw_row).chain().run_if(globe::awake), save_titles, draw_screens, fit, news_count, up_after, saved, go).chain().run_if(in_state(AtMenu)));
     globe::plugin(app);
     if let Some(p) = picture {
         let globe = p.globe;
@@ -1406,7 +1426,17 @@ fn planet_row(c: &mut ChildSpawnerCommands, f: &Handle<Font>) {
             let r = ready.get(i);
             let (focus, press) = if r.is_some() { (Focus::Ready(i), Press::Ready(i)) } else { (Focus::NewPlanet, Press::NewPlanet) };
             let (name, says) = r.map_or(("New Planet", NEW_PLANET_SAYS), |r| (r.name, r.says));
-            row.spawn((Node { flex_direction: FlexDirection::Column, align_items: AlignItems::Center, row_gap: Val::Px(5.0), width: Val::Px(80.0), ..default() }, Interaction::default(), FocusPolicy::Block, press, tip(name, says)))
+            // a ready planet's tooltip says what its region can make (can_make.rs)
+            let mut chip_tip = tip(name, says);
+            if let Some(said) = r.and_then(|r| Island::parse(r.knobs).ok().and_then(|i| can_make::carried(r.seed, &i))) {
+                let mut body = (*chip_tip.body).clone();
+                body.rows = std::iter::once(("Can make".to_string(), format!("{} of {} goods", said.can, said.of)))
+                    .chain(said.lacks.iter().take(3).map(|(w, n)| (format!("No {w}"), crate::clock::count(*n, "good"))))
+                    .map(|(a, b)| (crate::words::plain(a), crate::words::plain(b)))
+                    .collect();
+                chip_tip.body = std::sync::Arc::new(body);
+            }
+            row.spawn((Node { flex_direction: FlexDirection::Column, align_items: AlignItems::Center, row_gap: Val::Px(5.0), width: Val::Px(80.0), ..default() }, Interaction::default(), FocusPolicy::Block, press, chip_tip))
                 .with_children(|ch| {
                     ch.spawn((
                         Node { width: Val::Px(50.0), height: Val::Px(50.0), border: UiRect::all(Val::Px(2.0)), border_radius: BorderRadius::MAX, justify_content: JustifyContent::Center, align_items: AlignItems::Center, ..default() },
@@ -1456,6 +1486,10 @@ fn new_card(row: &mut ChildSpawnerCommands, f: &Handle<Font>) {
         planet_row(c, f);
         for field in Field::NEW {
             field_row(c, f, field);
+            // what the planet's region can make, under the planet (can_make.rs)
+            if field == Field::Seed {
+                can_make::row(c, f);
+            }
         }
         c.spawn(Node { margin: UiRect::top(Val::Px(10.0)), column_gap: Val::Px(10.0), align_items: AlignItems::Center, ..default() }).with_children(|b| {
             b.spawn((
@@ -2176,7 +2210,7 @@ struct Shooting {
 /// shaders made and What's new read, take its picture, and with `begin` press
 /// Begin, starting the game it would start with a picture of its own.
 #[allow(clippy::too_many_arguments)]
-fn shoot(mut commands: Commands, mut s: ResMut<Shooting>, mut page: ResMut<Page>, wn: Res<crate::whats_new::WhatsNew>, waiting: Res<crate::PipelinesWaiting>, mut tips: ResMut<crate::tips::Tips>, mut exit: MessageWriter<AppExit>, mut loading: ResMut<crate::loading::Loading>, mut next: ResMut<NextState<crate::program::Program>>) {
+fn shoot(mut commands: Commands, mut s: ResMut<Shooting>, mut page: ResMut<Page>, wn: Res<crate::whats_new::WhatsNew>, waiting: Res<crate::PipelinesWaiting>, mut tips: ResMut<crate::tips::Tips>, mut exit: MessageWriter<AppExit>, mut loading: ResMut<crate::loading::Loading>, mut next: ResMut<NextState<crate::program::Program>>, can_make: Res<can_make::Row>) {
     s.frames += 1;
     // the pointer rests on a name, as a script's does (tips.rs), long enough for its tooltip to lock
     if tips.aim.is_none() {
@@ -2187,7 +2221,8 @@ fn shoot(mut commands: Commands, mut s: ResMut<Shooting>, mut page: ResMut<Page>
         None => {
             let held = *s.held.get_or_insert_with(std::time::Instant::now);
             let pending = waiting.pending();
-            let ready = (wn.ready || held.elapsed().as_secs_f32() > 10.0) && pending == 0 && (s.ask.tip.is_none() || held.elapsed().as_secs_f32() > 2.5);
+            // (and what the region can make, read on a thread for a planet not carried: can_make.rs)
+            let ready = (wn.ready || held.elapsed().as_secs_f32() > 10.0) && pending == 0 && (s.ask.tip.is_none() || held.elapsed().as_secs_f32() > 2.5) && !can_make.pending();
             if s.frames < 20 || (!ready && held.elapsed().as_secs_f32() < 45.0) {
                 return;
             }
@@ -2585,6 +2620,10 @@ mod tests {
         assert!(c.line(Field::Start).contains("5,000"));
         assert!(!Field::Start.says().contains("5,000"));
         assert!(!c.line(Field::Start).contains("settlers"));
+        // the settled start says its people too
+        c.set(Field::Start, start_at("settled"));
+        assert_eq!(c.line(Field::Start), format!("Towns across the region with {} people.", ui::thousands(settled_people(&c.island) as f32)));
+        assert!(settled_people(&c.island) > 100_000.0);
     }
 
     #[test]
