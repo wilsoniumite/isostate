@@ -64,12 +64,14 @@ pub const NOT_IN_THE_KEY: [(&str, &str); 3] = [
 
 /// The globe crate's file that only shows a planet's wear to whoever watches
 /// it (`isostate_globe::wear::shown`), and the lines of the crate that call
-/// it, each as it stands but for its indent: left out of the key, since they
+/// it, each as it stands but for its indent. Left out of the key because they
 /// read the land as it is worn and write none of it, so that a change of what
-/// is shown does not make every planet again. `step` is handed the land by
-/// shared references and gives nothing back; the globe's `tests/watched.rs`
-/// holds a planet watched to be the same to the bit as one that is not. Any
-/// other line, and one of these changed by a character, is in the key.
+/// is shown need not make every planet again: `step` is handed the land by
+/// shared references and gives nothing back. Held by the test
+/// `a_wear_watched_is_the_same_and_is_seen_after_every_step` (the globe's
+/// `tests/watched.rs`): two planets, each watched at every step of its wear,
+/// come out in everything they hold as they do unwatched. Any other line, and
+/// one of these changed by a character, is in the key.
 pub const WATCHING: (&str, [&str; 3]) = (
     "crates/isostate-globe/src/wear/shown.rs",
     [

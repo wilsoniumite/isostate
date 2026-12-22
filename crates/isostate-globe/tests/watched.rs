@@ -11,7 +11,7 @@
 use std::sync::{Arc, Mutex};
 
 use isostate_globe::plates::Frame;
-use isostate_globe::wear::shown;
+use isostate_globe::wear::{Worn, shown};
 use isostate_globe::{Settings, Turn, make, progress, wear};
 
 /// One planet at a time in this file: the watcher would be sent the other test's pictures.
@@ -94,23 +94,41 @@ fn a_planet_watched_is_the_same_and_is_sent_a_picture_after_every_step() {
     }
 }
 
-/// The wear watched is the wear unwatched, to the bit, on the grids with ice and the one without;
-/// and it is seen after each of its steps in order, on the film's grid, with the rivers asked for.
+/// Everything a worn planet holds, written out, but what its making took on the clock: each number
+/// as the shortest that reads back to the same bits, so that two planets written alike are alike.
+fn written(mut w: Worn) -> String {
+    w.times.clear();
+    format!("{w:?}")
+}
+
+/// A planet made and worn with both watchers on, as the globe's page has them, is the planet made
+/// and worn with none, in everything it holds, on two planets, the grids with ice and the one
+/// without; and its wear is seen after every step in order, on the film's grid, with the rivers
+/// asked for. The planet's key leaves out the wear's showing on the strength of this test
+/// (the core's `globeland/maker.rs`, `WATCHING`): do not narrow it.
 #[test]
 fn a_wear_watched_is_the_same_and_is_seen_after_every_step() {
     let _one = ONE.lock().unwrap_or_else(|e| e.into_inner());
+    for seed in [3, 8] {
+        a_wear_watched(seed);
+    }
+}
+
+fn a_wear_watched(seed: u64) {
     let mut s = Settings { n: 48, eras: 3, steps: 4, ..Settings::default() };
     (s.wear.n_mid, s.wear.n_fine) = (64, 96);
-    let p = make(3, &s);
-    let plain = wear(&p);
+    let plain = wear(&make(seed, &s));
     let got = Arc::new(Mutex::new(Vec::new()));
     let g = got.clone();
+    progress::watch(|_| ());
     shown::watch(12.0, move |shot| g.lock().unwrap().push(shot));
+    let p = make(seed, &s);
     let watched = wear(&p);
     shown::unwatch();
-    assert_eq!(plain.fingerprint(), watched.fingerprint());
-    assert!(plain.height_m.iter().zip(&watched.height_m).all(|(a, b)| a.to_bits() == b.to_bits()));
-    assert!(plain.ice_m == watched.ice_m && plain.rock == watched.rock);
+    progress::unwatch();
+    assert_eq!(plain.fingerprint(), watched.fingerprint(), "planet {seed}");
+    // (not `assert_eq`, which would print both planets)
+    assert!(written(plain) == written(watched.clone()), "planet {seed} watched holds something else than unwatched");
     let shots = got.lock().unwrap();
     let steps = [s.wear.steps_coarse, s.wear.steps_mid, s.wear.steps_fine];
     let want: Vec<(usize, usize)> = steps.iter().enumerate().flat_map(|(g, &n)| (1..=n).map(move |k| (g + 1, k))).collect();
