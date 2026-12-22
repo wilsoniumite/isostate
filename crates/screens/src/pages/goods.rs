@@ -165,13 +165,11 @@ pub(crate) fn page(c: &Ctx) -> El<Act> {
         row(8.0, vec![fill(heading(head)), tipped(c.w("making"), Act::Show(Side::Making(town)), tip("making"))]),
         if high > 440.0 { largest(c, &rows, town) } else { El::Nothing },
         // Both hang in lists: side by side they would take the room of six rows.
-        row(6.0, vec![
-            term(c.w("goods.family"), TextLook::Faint, tip("goods.family")),
-            hanging("goods.families", families),
-            spring(),
-            term(c.w("goods.sort"), TextLook::Faint, tip("goods.sort")),
-            hanging("goods.sort", sorts),
-        ]),
+        row(6.0, {
+            // Large letters leave room for the lists alone.
+            let named = |word: &'static str| if c.st.settings.text > 1.3 { El::Nothing } else { term(c.w(word), TextLook::Faint, tip(word)) };
+            vec![named("goods.family"), hanging("goods.families", families), spring(), named("goods.sort"), hanging("goods.sort", sorts)]
+        }),
         fill(list(c, shown, town, table, by, family)),
     ])
 }

@@ -27,6 +27,7 @@ macro_rules! steps_help {
     () => {
         "
   A script is a file, or the steps themselves with ; between them. A # begins a remark.
+  crates/app/looks/ holds walks through every page, the maps and the pages before a game.
     open PAGE           any page of --page, or `nothing`, which closes the panel
     choose KIND:NAME    as --choose
     map NAME[:OF][@TOWN]   puts a map view on; `map none` takes all off
