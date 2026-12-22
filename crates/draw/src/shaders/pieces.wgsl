@@ -10,7 +10,7 @@ struct Thing {
     slot: u32,
     // How far it leans up a slope, for whatever drives along a road.
     tip: f32,
-    // Snow, drought, chance, two marks: grows with the hills (1), somebody is in (2); and over
+    // Snow, drought, chance, marks: grows with the hills (1), somebody is in (2), a tree (16); and over
     // them what the rooms are lit with: candles, oil, gas, electric light.
     more: u32,
     spare: u32,
@@ -47,11 +47,20 @@ fn turned(p: vec3<f32>, turn: f32, tip: f32) -> vec3<f32> {
     return vec3<f32>(q.x * c + q.z * s, q.y, q.z * c - q.x * s);
 }
 
+// From near by every tree stays where it is under a map view, so that one knows where one is.
+// From further off it stands for a whole wood, and would hide the colours it stands on.
+fn woods_left() -> f32 {
+    let mapped = max(max(scene.side[0].land.x, scene.side[0].land.y), max(scene.side[0].land.z, scene.side[0].land.w));
+    let other = max(max(scene.side[1].land.x, scene.side[1].land.y), max(scene.side[1].land.z, scene.side[1].land.w));
+    return 1.0 - max(mapped, other) * smoothstep(5000.0, 14000.0, scene.eye.w);
+}
+
 fn stand_piece(in: PieceIn) -> Stood {
     let t = things[in.which];
     let s = slots[t.slot];
     var size = t.size;
     if ((t.more & 0x1000000u) != 0u) { size.y = size.y * scene.bounce.w; }
+    if ((t.more & 0x10000000u) != 0u) { size = size * woods_left(); }
     var own = in.at * size;
     own.y = min(own.y, t.top);
     let up = unpack4x8snorm(in.face).xyz;
