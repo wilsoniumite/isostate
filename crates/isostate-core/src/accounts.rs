@@ -2297,6 +2297,14 @@ pub struct WorksBooks {
     pub inputs: Vec<WorksInput>,
 }
 
+/// What each works in the last complete year's books made of its good: (works, output). Empty with
+/// the books, or the works' part of them, off.
+pub fn works_made(st: &State) -> Vec<(usize, f64)> {
+    let b = &st.acct;
+    let Some(rec) = b.hist.n.checked_sub(1).filter(|_| b.on).and_then(|k| b.year(k)) else { return Vec::new() };
+    rec.works_id.iter().zip(rec.works.chunks_exact(KW)).map(|(&f, r)| (f as usize, r[W_OUT] as f64)).collect()
+}
+
 /// One works' books: the last complete year's. None when the books are off or there is no such works;
 /// with the works' part of them off (`accounts.works`), its years are empty.
 pub fn works_books(st: &State, C: &Content, firm: usize) -> Option<WorksBooks> {

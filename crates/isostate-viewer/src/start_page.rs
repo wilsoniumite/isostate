@@ -607,7 +607,7 @@ impl Choices {
             Field::Start if self.landfall() => format!("One harbour town with {} people.", ui::thousands(isostate_core::island::LANDFALL_PEOPLE.0 as f32)),
             // the settled start's people, as the island's setting has them (21 December 2026: it
             // opens with a third of the half start's people, and the card said nothing of it)
-            Field::Start if self.start_word() == "settled" => format!("Towns across the region with {} people.", ui::thousands(settled_people(&self.island) as f32)),
+            Field::Start if self.start_word() == "settled" => format!("Towns across the region, {} people in 1750.", ui::thousands(settled_people(&self.island) as f32)),
             Field::Start => starts().get(self.start).map_or(String::new(), |s| s.line.to_string()),
             Field::OldCountry => match self.old_country() {
                 i if i + 1 == OLD_COUNTRY.len() => "People a km\u{00b2}, as in England in 1751. Slowest after 1900.".into(),
@@ -1452,7 +1452,8 @@ fn planet_row(c: &mut ChildSpawnerCommands, f: &Handle<Font>) {
                             d.spawn((ui::text(f, "+", 26.0, INK), PlusSign));
                         }
                     });
-                    ch.spawn(ui::text(f, name, 12.5, INK));
+                    // (on one line, as every name in the row: "Average world" is a little wider than its chip's place)
+                    ch.spawn((ui::text(f, name, 12.5, INK), TextLayout::default().with_no_wrap()));
                 });
         }
     });
@@ -2624,7 +2625,7 @@ mod tests {
         assert!(!c.line(Field::Start).contains("settlers"));
         // the settled start says its people too
         c.set(Field::Start, start_at("settled"));
-        assert_eq!(c.line(Field::Start), format!("Towns across the region with {} people.", ui::thousands(settled_people(&c.island) as f32)));
+        assert_eq!(c.line(Field::Start), format!("Towns across the region, {} people in 1750.", ui::thousands(settled_people(&c.island) as f32)));
         assert!(settled_people(&c.island) > 100_000.0);
     }
 

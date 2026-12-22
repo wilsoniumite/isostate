@@ -57,7 +57,11 @@ fn the_freight_is_the_hands_at_a_wage_on_both_starts() {
     // bands on the wage itself are those over 0.015 / 4.49)
     // (landfall's from 4.5 until 21 December 2026: on the month's line, with works at their
     // trades' least sizes, the colony's warm-up ends at a wage of 4.20; a guard still)
-    for (start, first) in [("settled", (3.3, 6.0)), ("landfall", (3.3, 12.0))] {
+    // (landfall's from 3.3 until 22 December 2026: with what the land grows priced at the
+    // cost of its last load, the colony's warm-up ends at a wage of 1.71. Its fields' goods
+    // no longer rise with thin shelves, and lift the wage with them, where land is to be
+    // had for the taking; the settled island's still ends inside its band. A guard still)
+    for (start, first) in [("settled", (3.3, 6.0)), ("landfall", (1.2, 12.0))] {
         let r = run_on(start, carriage::Wage::Town);
         let (st, P) = (&r.state, &r.params);
         let w = carriage::island_wage(st);

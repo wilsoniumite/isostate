@@ -1283,6 +1283,65 @@ fn main() {
             let idle = alive.iter().filter(|&&f| st.f_labor[f] < 0.01).count();
             println!("works under a hundredth of a hand, all: {idle}");
         }
+        Some("gluts") => {
+            // speed gluts SAVE: the shelves of what the land grows, from a save as it stands
+            // (22 December 2026: a glut does not shed the land's hands). For each such good:
+            // the towns that hold it, those holding over one and over three years of what
+            // they sell and send in a month (`st.outflow`), the island's shelf over its
+            // month's outflow, the worth of what is held past a year's outflow, and the
+            // towns with the longest shelves; then the towns whose merchants owe more than
+            // they may
+            let path = args.get(1).expect("a save");
+            let (_, g, _): (_, Game, Packed) = save::open_file(std::path::Path::new(path)).expect("the save");
+            let st = &g.sim.st;
+            let C = &g.sim.content;
+            let towns: Vec<usize> = (0..st.price.rows).filter(|&t| st.town_active[t]).collect();
+            let land = isostate_core::line::land_goods(C);
+            println!("{}: {} towns, {:.0} people", g.sim.year, towns.len(), towns.iter().map(|&t| st.pop[t]).sum::<f64>());
+            for k in (0..C.G).filter(|&k| land[k]) {
+                let (mut held, mut sold, mut past, mut worth) = (0.0, 0.0, 0.0, 0.0);
+                let (mut n, mut n1, mut n3) = (0usize, 0usize, 0usize);
+                let mut long: Vec<(f64, usize)> = Vec::new();
+                for &t in &towns {
+                    let (inv, out) = (st.inv[(t, k)].max(0.0), st.outflow[(t, k)].max(0.0));
+                    if !(inv > 0.0) {
+                        continue;
+                    }
+                    n += 1;
+                    held += inv;
+                    sold += out;
+                    worth += inv * st.price[(t, k)];
+                    let months = inv / out.max(1e-9);
+                    if months > 12.0 {
+                        n1 += 1;
+                        past += (inv - 12.0 * out) * st.price[(t, k)];
+                    }
+                    if months > 36.0 {
+                        n3 += 1;
+                    }
+                    long.push((months, t));
+                }
+                long.sort_by(|a, b| b.0.total_cmp(&a.0));
+                println!(
+                    "  {:<12} held in {n} towns, over a year's outflow in {n1}, over three years' in {n3}; the island's shelf {:.1} months of its outflow, worth {:.0}, of which past a year's {:.0}; longest: {}",
+                    C.good_name[k],
+                    held / sold.max(1e-9),
+                    worth,
+                    past,
+                    long.iter().take(4).map(|&(m, t)| format!("{} {:.0} months ({:.0} held)", st.town_name[t], m, st.inv[(t, k)])).collect::<Vec<_>>().join("; ")
+                );
+            }
+            let owed = |t: usize| isostate_core::money::owed(st, isostate_core::money::Holder::Merchants(t));
+            let limit = |t: usize| isostate_core::money::limit(st, C, isostate_core::money::Holder::Merchants(t));
+            let mut over: Vec<(f64, usize)> = towns.iter().map(|&t| (owed(t) / limit(t).max(1e-9), t)).filter(|x| x.0 > 1.0 && owed(x.1) > 0.0).collect();
+            over.sort_by(|a, b| b.0.total_cmp(&a.0));
+            println!(
+                "  merchants: all owe {:.0} and may owe {:.0}; owing more than they may: {}",
+                towns.iter().map(|&t| owed(t).max(0.0)).sum::<f64>(),
+                towns.iter().map(|&t| limit(t)).sum::<f64>(),
+                if over.is_empty() { "none".to_string() } else { over.iter().take(6).map(|&(r, t)| format!("{} {:.1} times ({:.0}, {:.0} people)", st.town_name[t], r, owed(t), st.pop[t])).collect::<Vec<_>>().join("; ") }
+            );
+        }
         Some("series") => {
             // speed series SAVE [--like TEXT] [--names a,b,c --at 1800,1850]: the monthly
             // series a save carries from its first year. With no names, their list (those

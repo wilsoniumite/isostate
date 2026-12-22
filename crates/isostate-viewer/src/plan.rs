@@ -124,8 +124,14 @@ pub fn maybe_bench(r: &Replay, g: &Ground, slots: &Slots, cen: &[(f32, f32)]) ->
 /// the cells' land, the parcels' classes, the texels of the wood and heath, the wild land. Then stop.
 pub fn maybe_bench_land(r: &Replay, g: &Ground, slots: &Slots, cen: &[(f32, f32)]) -> bool {
     let Ok(n) = std::env::var("ISOSTATE_BENCH_LAND") else { return false };
-    let n: usize = n.parse().unwrap_or(3).max(2);
     let filled = r.filled.clamp(1, r.ny);
+    // (`ISOSTATE_BENCH_LAND=1800,1900,1950`: the scenery of those years, whole as the game builds
+    // it, on the one thread, each the first of its run of years: nothing kept from the year before)
+    if n.contains(',') {
+        let years: Vec<usize> = n.split(',').filter_map(|y| y.trim().parse::<i32>().ok()).map(|y| ((y - r.y0).max(0) as usize).min(filled - 1)).collect();
+        return bench_years(r, g, slots, cen, &years);
+    }
+    let n: usize = n.parse().unwrap_or(3).max(2);
     let lk = crate::look::Look::standard();
     let home = r.header.towns.first().map_or((r.w as f32 * 0.5, r.h as f32 * 0.5), |t| cen[t.node]);
     let lod = crate::scatter::Lod::of_camera(home, crate::shots::PLAY_DIST);
@@ -155,7 +161,7 @@ pub fn maybe_bench_land(r: &Replay, g: &Ground, slots: &Slots, cen: &[(f32, f32)
             let c3 = cpu();
             // and the whole year as the game builds it, all its meshes, its canopy and its living things
             let t = std::time::Instant::now();
-            let sc = crate::year::build_scenery(crate::year::MESHES, r, g, slots, cen, k, &lk, lod, true).with_canopy(crate::year::MESHES, g, None).cut_up(crate::year::MESHES, true);
+            let sc = crate::year::build_scenery(crate::year::MESHES, r, g, slots, cen, k, &lk, lod, crate::year::Built::Whole).with_canopy(crate::year::MESHES, g, None).cut_up(crate::year::MESHES, true);
             let c4 = cpu();
             eprintln!("bench land {year}: the whole year's scenery: {:.2} processor seconds, {:.1} s on the clock", c4 - c3, t.elapsed().as_secs_f64());
             drop(sc);
@@ -183,6 +189,30 @@ pub fn maybe_bench_land(r: &Replay, g: &Ground, slots: &Slots, cen: &[(f32, f32)
         }
         was = Some((shares, land, wild));
     }
+    true
+}
+
+/// Each of `years` built twice on one thread, a whole year and then again for the camera alone
+/// over the first town from close by, with the thread's processor seconds of each
+/// (and with `ISOSTATE_MESH_SUMS` the fingerprints of all its meshes).
+fn bench_years(r: &Replay, g: &Ground, slots: &Slots, cen: &[(f32, f32)], years: &[usize]) -> bool {
+    use crate::{scatter::Lod, year};
+    let lk = crate::look::Look::standard();
+    let home = r.header.towns.first().map_or((r.w as f32 * 0.5, r.h as f32 * 0.5), |t| cen[t.node]);
+    let pool = rayon::ThreadPoolBuilder::new().num_threads(1).build().unwrap();
+    let cpu = || isostate_core::report::thread_cpu_seconds().unwrap_or(0.0);
+    pool.install(|| {
+        for &k in years {
+            let c0 = cpu();
+            let sc = year::build_scenery(year::MESHES, r, g, slots, cen, k, &lk, Lod::of_camera(home, crate::shots::PLAY_DIST), year::Built::Whole).with_canopy(year::MESHES, g, None).cut_up(year::MESHES, true);
+            let c1 = cpu();
+            drop(sc);
+            let c2 = cpu();
+            let sc = year::build_scenery(year::MESHES, r, g, slots, cen, k, &lk, Lod::of_camera(home, crate::shots::CLOSE_DIST), year::Built::Camera).cut_up(year::MESHES, true);
+            eprintln!("bench year {}: processor seconds on one thread: the whole year {:.2}, again for a camera close by {:.2}", r.y0 + k as i32, c1 - c0, cpu() - c2);
+            drop(sc);
+        }
+    });
     true
 }
 

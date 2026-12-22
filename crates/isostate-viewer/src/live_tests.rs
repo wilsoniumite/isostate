@@ -1827,7 +1827,10 @@ fn a_games_goods_figures_are_its_recordings() {
     eprintln!("goods card replay index: {} bytes for {} goods", b.record.as_ref().unwrap().bytes(), b.names.len());
     for set in [group, Set::Good(g)] {
         let card = tell(s, Thing::Goods(set, k)).unwrap().card.unwrap();
-        assert_eq!(*card, crate::goods_card::from_bytes(&bytes, &rec, k, set));
+        // (what a unit costs its firms is the present's, which a recording does not hold)
+        assert_eq!(card.unit_cost.is_some(), matches!(set, Set::Good(_)) && card.output > 0.0, "{set:?}");
+        let books = isostate_core::goods_groups::Card { unit_cost: None, ..*card };
+        assert_eq!(books, crate::goods_card::from_bytes(&bytes, &rec, k, set));
     }
     let t = std::time::Instant::now();
     for _ in 0..20 {
