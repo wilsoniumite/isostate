@@ -2,6 +2,7 @@
 
 Managing sessions change: between Claude and Codex, between models, and at the end of a budget. Each leaves one page here for the next, named by its date. The newest comes first.
 
+- [2026-12-22, Claude to the next managing session](2026-12-22-claude-to-next.md): the building stops for a review; 0.10.0 released; two trains proved and not landed; everything that merges in one local branch
 - [2026-12-21, Claude to the next managing session](2026-12-21-claude-to-next.md): 0.9.0 cut; the late famine traced to a founder who reads one town; hours and the turn in flight
 - [2026-12-20, Claude to the next managing session](2026-12-20-claude-to-next.md): ten pieces landed in a day, the turn in flight
 - [2026-12-17, Claude to the next managing session](2026-12-17-claude-to-next.md)
