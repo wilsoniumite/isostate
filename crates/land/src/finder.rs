@@ -130,8 +130,21 @@ impl Terrain {
 
     /// Builds the finders again after reading.
     pub(crate) fn wake(&mut self) {
+        self.put_in_order();
         self.finder = Finder::build(&self.points, &self.triangles, FINE_BOX_CM);
         self.strata.wake();
+    }
+
+    /// A land cut from a planet has its triangles in the order of the finder's boxes. One that
+    /// was laid out by hand may not, and would be read wrongly without a word.
+    fn put_in_order(&mut self) {
+        let f = Finder::frame(&self.points, FINE_BOX_CM);
+        let boxes: Vec<usize> = self.triangles.iter().map(|t| f.box_of(&self.points, t)).collect();
+        if boxes.is_sorted() { return; }
+        let mut order: Vec<usize> = (0..boxes.len()).collect();
+        order.sort_by_key(|n| boxes[*n]);
+        self.triangles = order.iter().map(|n| self.triangles[*n]).collect();
+        if self.tract.len() == order.len() { self.tract = order.iter().map(|n| self.tract[*n]).collect(); }
     }
 
     /// The triangle under a spot, as a place in `triangles`.

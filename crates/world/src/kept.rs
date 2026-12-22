@@ -92,7 +92,7 @@ impl Ground {
 type Asked<A> = Vec<(Party, u32, A)>;
 
 #[derive(Serialize)]
-struct Laying<'a> {
+pub(crate) struct Laying<'a> {
     book: &'a Asked<BookAct>,
     ground: &'a Asked<GroundAct>,
     ways: &'a Asked<WayAct>,
@@ -150,6 +150,11 @@ struct Written {
     before: Vec<Happening>,
 }
 
+/// What waits on the trays for tomorrow.
+pub(crate) fn laying(w: &World) -> Vec<Laying<'_>> {
+    w.carried.iter().map(|t| Laying { book: &t.book, ground: &t.ground, ways: &t.ways, asks: &t.asks, bids: &t.bids, calls: &t.calls, tells: &t.tells }).collect()
+}
+
 pub(crate) fn keep_year(w: &World) -> Vec<u8> {
     let ((land, ways), ((books, board), (figures, parts))) = rayon::join(
         || rayon::join(|| w.land.keep_year(&w.ground.land), || to_bytes(&w.ways)),
@@ -168,11 +173,7 @@ pub(crate) fn keep_year(w: &World) -> Vec<u8> {
         coin: Bytes(to_bytes(&w.coin)),
         parts: parts.into_iter().map(Bytes).collect(),
         calls: &w.calls,
-        carried: w
-            .carried
-            .iter()
-            .map(|t| Laying { book: &t.book, ground: &t.ground, ways: &t.ways, asks: &t.asks, bids: &t.bids, calls: &t.calls, tells: &t.tells })
-            .collect(),
+        carried: laying(w),
         before: &w.before,
     };
     let mut out = FORM.to_le_bytes().to_vec();

@@ -234,9 +234,10 @@ impl World {
                 true
             }
             EditWhat::OneCoin { luck } => {
-                if let Some((from, to)) = self.two_purses(Chance::new(*luck)) {
-                    tray.book(Party::Hand, 0, BookAct::Pay { from, to, most: Coin(ONE), why: Why::ByHand });
-                }
+                // On the very first morning no purse has a pound in it, and then there is nothing
+                // to move. Two histories that ought to part and do not are worth a word.
+                let Some((from, to)) = self.two_purses(Chance::new(*luck)) else { return Some(false) };
+                tray.book(Party::Hand, 0, BookAct::Pay { from, to, most: Coin(ONE), why: Why::ByHand });
                 // Nobody is told, because nothing else is to differ from the other history.
                 true
             }

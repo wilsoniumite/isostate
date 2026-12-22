@@ -112,7 +112,8 @@ pub struct Terrain {
     /// both in 255ths.
     pub soil: Vec<u8>,
     pub damp: Vec<u8>,
-    /// Corners of each triangle, turning left.
+    /// Corners of each triangle, turning left. They stand in the order of the finder's boxes;
+    /// [`Land::wake`] puts them so.
     pub triangles: Vec<[u32; 3]>,
     /// The tract each triangle lies in, as cut on the first day. [`Terrain::NOWHERE`]
     /// beyond the region: look it up with `Table::get`.

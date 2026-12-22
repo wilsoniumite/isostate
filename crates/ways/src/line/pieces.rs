@@ -174,6 +174,8 @@ fn held_by(c: &Case, st: &[Station], offs: &[f64]) -> Vec<Held> {
             let x = c.bill.choices(*off, s.side, &s.look, s.land);
             let mut out = [(x.earth + x.net * worth) * each, f64::INFINITY, f64::INFINITY];
             out[if x.held == Held::Over { 1 } else { 2 }] = x.built * each;
+            // Under a river only a tunnel goes.
+            if over(c, s, s.look.high + off).is_some_and(|o| o.1 == Cross::Under) { out[0] = f64::INFINITY; }
             // What the search let pass has to stand somehow.
             if out.iter().all(|o| !o.is_finite()) { out[0] = 1.0e12; }
             out

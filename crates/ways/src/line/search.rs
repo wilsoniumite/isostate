@@ -131,22 +131,31 @@ pub(crate) fn over(c: &Case, step: f64, within: &Within, last: bool) -> Option<V
     let (places, boxes, [start, goal]) = strew(c, step, within, last)?;
     let bill = &c.bill;
     let worth = guessed_worth(c);
-    let free = c.tracks.iter().any(|t| t.how == How::There);
+    // On an old way and on a ferry not even the bare way has to be laid. If the search took it
+    // that it had, it would land at once wherever it can and never see the short way across.
+    let free = c.tracks.iter().any(|t| t.how == How::There) || bill.ferry.is_some() && places.iter().any(|p| p.wet);
     let least = bill.least(free);
     let to = &places[goal as usize];
     let far = |p: &Place| maths::hypot(p.x - to.x, p.y - to.y) / geo::CM_IN_M;
-    let left = |p: &Place| far(p) * least;
+    // The least that is still to come from a place at a height: the way there, and as much more
+    // of it as the climb takes at its steepest, and the climb. A line that has kept low is
+    // always the cheaper one so far. Without this it would drive out every other at each place,
+    // and could then not get up to a town on a hill.
+    let left = |p: &Place, high: f64| {
+        let climb = (to.high - high).abs();
+        far(p).max(climb / bill.steepest) * least + bill.hauled(climb)
+    };
     // What may be spent, and what has to be spent on every metre still to come: the bare way
-    // on the ground. On an old way and on a ferry even that is laid already.
+    // on the ground.
     let most = bill.ask.most * LOOKS_DEARER.value;
-    let bare = if free || bill.ferry.is_some() && places.iter().any(|p| p.wet) { 0.0 } else { bill.metre };
+    let bare = if free { 0.0 } else { bill.metre };
     if far(&places[start as usize]) * bare > most { return None; }
 
     let mut come = vec![NOT_YET; places.len() * WAYS];
     let mut done = vec![false; come.len()];
     let mut queue: Queue<u32> = Queue::new();
     come[start as usize * WAYS + ON] = Come { cost: 0.0, high: places[start as usize].high, ..NOT_YET };
-    queue.put(whole(left(&places[start as usize])), (start as usize * WAYS + ON) as u32);
+    queue.put(whole(left(&places[start as usize], places[start as usize].high)), (start as usize * WAYS + ON) as u32);
     let mut b = Between::default();
     let end = loop {
         let (_, at) = queue.take()?;
@@ -162,9 +171,10 @@ pub(crate) fn over(c: &Case, step: f64, within: &Within, last: bool) -> Option<V
             let mut reach = |way: usize, high: f64, pounds: Pounds| {
                 let (cost, spent) = (here.cost + pounds.all, here.spent + pounds.build);
                 let i = q as usize * WAYS + way;
-                if !(cost < come[i].cost) || done[i] { return; }
+                let all = cost + left(to, high);
+                if done[i] || !(all < come[i].cost + left(to, come[i].high)) { return; }
                 if spent + far(to) * bare > most { return; }
-                let key = whole(cost + left(to));
+                let key = whole(all);
                 if key >= FAR { return; }
                 let (heading, long) = if b.long < 1.0 { (here.heading, here.long) } else { (b.heading, b.long) };
                 come[i] = Come { cost, spent, high, heading, long, from: at as u32, track: b.how.is_some() };
@@ -447,6 +457,8 @@ fn hold(c: &Case, b: &Between, from: f64, to: f64, worth: f64) -> Option<Pounds>
         let high = maths::lerp(from, to, *at);
         let look = &b.looks[((at * b.looks.len() as f64) as usize).min(b.looks.len() - 1)].0;
         let (cost, by) = bill.over_river(high - look.high, *wide, *deep, *wades)?;
+        // Whatever holds the line on either side, under a river it is a tunnel.
+        let cost = if by == Cross::Under { bill.tunnel? * *wide } else { cost };
         let waits = bill.waits(by, *wide);
         build += cost - waits;
         used += waits;
