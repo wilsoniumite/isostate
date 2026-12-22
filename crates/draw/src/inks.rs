@@ -71,7 +71,7 @@ fn ground(ink: GroundInk) -> Shades {
         River => bare(0x79B7D2, 0.0),
         Lake => bare(0x58A6C4, 0.0),
         Ice => bare(0xE4EEF2, 1.0),
-        HedgeFoot => alive(0x8F8E63, 0x83975A, 0x7D9156, 0x959160, 0xA39A6B),
+        HedgeFoot => alive(0x8A8F5C, 0x74994F, 0x6E934B, 0x8C9356, 0x9E9A63),
         Masonry => bare(0xCBC1AC, 0.7),
         Concrete => bare(0xC3BEB3, 0.7),
         Spoil => alive(0x9C9478, 0x979C74, 0x92996F, 0xA2946F, 0xAC9F7A),
@@ -139,6 +139,8 @@ fn piece(ink: Ink) -> Shades {
         Cloth3 => bare(0xDCB870, 0.0),
         Glow => glows(0xFFC46B, 1.0),
         Panel => gleams(0x34466B, 0.6),
+        Russet => plain(0xB9683F),
+        Amber => plain(0xD59A4C),
     }
 }
 
@@ -150,12 +152,13 @@ const GROUND: [GroundInk; 47] = {
         Ice, HedgeFoot, Masonry, Concrete, Spoil, Coal, OreRust, OreGold, OreGreen, OreGrey, Marsh,
     ]
 };
-const PIECES: [Ink; 50] = {
+const PIECES: [Ink; 52] = {
     use Ink::*;
     [
         Plaster, Limewash, RedBrick, YellowBrick, DarkBrick, GreyStone, PaleStone, Timber, DarkTimber, Thatch, RedTile, Slate, Tin, Rust, Iron,
         Steel, Glass, LitGlass, Concrete, Tar, Paint1, Paint2, Paint3, Leaf, DarkLeaf, PaleLeaf, Needle, Blossom, Bark, Straw, Grain, Grass,
-        DryGrass, Mud, Sand, Gravel, Coal, Ore, Snow, Water, Smoke, Steam, Hide, WhiteHide, DarkHide, Cloth1, Cloth2, Cloth3, Glow, Panel,
+        DryGrass, Mud, Sand, Gravel, Coal, Ore, Snow, Water, Smoke, Steam, Hide, WhiteHide, DarkHide, Cloth1, Cloth2, Cloth3, Glow, Panel, Russet,
+        Amber,
     ]
 };
 

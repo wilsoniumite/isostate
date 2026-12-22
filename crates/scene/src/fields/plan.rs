@@ -324,8 +324,9 @@ impl Plan {
                     Use::Common => 1.0 - i.steep * 3.0 + whim * 2.0,
                     Use::Pasture => i.market_km * 0.3 + (0.7 - i.damp).max(0.0) + whim,
                     Use::Planted => 1.0 - i.steep * 3.0 + whim * 2.0,
-                    // Where trees stand of themselves the wood was left.
-                    Use::Wood => crate::ground::grain::patches(l.middle, crate::woods::WAVE_M, woods) - i.steep,
+                    // Where trees stand of themselves the wood was left, but not at anybody's door:
+                    // what grew there was burnt long ago.
+                    Use::Wood => crate::ground::grain::patches(l.middle, crate::woods::WAVE_M, woods) - i.steep + 2.0 * (1.0 - i.street_m / 260.0).max(0.0),
                     _ => whim,
                 }
             };
