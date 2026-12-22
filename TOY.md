@@ -1,3 +1,11 @@
+> **Decided on 23 December 2026, after the first real pictures: sizes stay true.** Stella: "They look
+> absolutely incredible [...] maybe we don't want it. Maybe we don't need it." What stands of this page
+> is section 1, few towns with villages and posts, and in the third part steps 1, 4 and 6. Section 2, the
+> large outlines, is **not** built. Why: the earlier version suffered from being cramped, large outlines
+> would hide a sixth of the land under towns, and they would be baked into every game. In their place the
+> *picture* alone draws what people built fewer and larger as the eye goes out, as it does with woods, so
+> that a town is read from afar and true from near by.
+
 # Few towns, large houses, true books
 
 You asked for fewer towns and for houses no smaller than before. The two help each other. The same

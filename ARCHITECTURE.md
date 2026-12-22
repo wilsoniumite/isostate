@@ -67,11 +67,10 @@ a year to make it quick.
 card on Windows, Mac and Linux. We write our own shadows, letters and panels, and nothing
 under us changes every few months.
 
-**8. A true economy under a toy world.** Everything a person looks at or has to remember is
-kept few and large: some ten towns at the start and dozens late, houses as large against the
-land as in the earlier version. Everything that is counted is kept true. The two meet in one
-stated number each, never in a rule. The first draft drifted from this, to 110 towns and
-houses six times smaller, because every builder took "true" at its word.
+**8. Few to know, true to look at.** What a person has to keep in mind is few: some ten to
+twenty towns, with villages and posts between them. What is looked at is a diorama of true
+proportions, things 2.5 times life so that they can be read, and larger only as the eye goes
+out. The earlier version drew houses 15 times life, and everything on its map was cramped.
 
 ## The parts
 

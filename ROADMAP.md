@@ -32,7 +32,7 @@ What changes the economy and is not there yet, in the order to do it:
 | | Gap | Where | State |
 |---|---|---|---|
 | 1 | A rising project's debt grows without end and stops the world within two years | banks, books, building | mended, 23 December |
-| 2 | Few towns, villages, posts, toy-sized houses | TOY.md | step 1 in main (14 to 17 towns); steps 2 to 4 and 6 being built |
+| 2 | Few towns, villages, posts; towns that are read from afar (sizes stay true, decided 23 December) | TOY.md | step 1 in main (14 to 17 towns); steps 2 to 4 and 6 being built |
 | 3 | Almost no soft rock: limestone under 1 to 2 parts in 100 of the land, coal under 1 | planet | being built |
 | 4 | Nothing can be dug by hand (48 ways belong to nobody); no pits on the first day | works, people | being built |
 | 5 | School cannot begin, no clerk, teacher, nurse or doctor in the country; trades of the first day | people, state | |
