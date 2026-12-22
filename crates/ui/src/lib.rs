@@ -36,6 +36,7 @@ mod numbers;
 mod page;
 mod pen;
 mod plot;
+mod reading;
 mod scale;
 mod spread;
 mod stack;
@@ -45,6 +46,7 @@ mod tree;
 pub use graph::{Graph, GraphLine, Shade, Tick};
 pub use icons::Icons;
 pub use look::Look;
+pub use reading::{Written, Wrong};
 pub use tips::tip_page;
 pub use words::{Nameless, Named, Words};
 

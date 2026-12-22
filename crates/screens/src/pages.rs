@@ -631,9 +631,28 @@ impl State {
                 let wanted = r.choice.day.is_none_or(|d| (r.day() - d).abs() <= calendar::DAYS_IN_YEAR);
                 r.ready() && r.read.is_some() && wanted && r.stage.waiting() == 0 && r.standing.busy.is_none()
             }),
-            Where::Planets => self.globe.shown().is_some() && !self.globe.busy(),
+            Where::Planets | Where::Beginning => self.globe.shown().is_some() && !self.globe.busy(),
             Where::Loading => false,
-            _ => self.facts().is_some(),
+            // Behind these a region lives, or a planet turns.
+            _ => self.facts().is_some() && !self.behind.waits() && match self.behind.run.as_ref().or(self.run.as_ref()) {
+                Some(r) => r.ready() && r.stage.waiting() == 0,
+                None => self.globe.shown().is_some() && !self.globe.busy(),
+            },
         }
+    }
+
+    pub(crate) fn waits_for(&self) -> String {
+        let mut all = vec![format!("{:?}", self.at)];
+        if self.facts().is_none() { all.push("the physics".to_string()); }
+        if self.globe.busy() { all.push("a planet".to_string()); }
+        if self.behind.waits() { all.push("the game behind the page".to_string()); }
+        if let Some(r) = self.run.as_ref().or(self.behind.run.as_ref()) {
+            if !r.ready() { all.push("the region".to_string()); }
+            if r.read.is_none() { all.push("a first reading".to_string()); }
+            if let Some(d) = r.choice.day { all.push(format!("day {} while {} is on show", d.0, r.day().0)); }
+            if r.stage.waiting() > 0 { all.push(format!("{} patches of land", r.stage.waiting())); }
+            if let Some((said, share)) = &r.standing.busy { all.push(format!("{} {share}", self.say(said))); }
+        }
+        all.join(", ")
     }
 }

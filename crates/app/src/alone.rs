@@ -17,6 +17,7 @@ mod run;
 mod setup;
 mod showroom;
 mod view;
+mod walk;
 
 use args::Args;
 use std::process::ExitCode;

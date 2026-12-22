@@ -8,6 +8,7 @@ use crate::look::{rect, shared};
 use crate::make::Maker;
 use crate::marks::mix;
 use crate::pen::Pen;
+use crate::reading::Written;
 use crate::tips::OpenTip;
 use crate::tree::Grown;
 use crate::{El, Icons, Outcome, Place, Tip, Words};
@@ -40,6 +41,8 @@ pub(crate) struct Inside {
     next_seed: u64,
     /// So many shapes the last picture had, to make room for as many.
     shapes: usize,
+    /// What the last picture said, if somebody wants to read it.
+    pub noted: Option<Vec<Written>>,
 }
 
 /// What stays when a page closes and opens again.
@@ -192,6 +195,7 @@ impl Inside {
             roots: Vec::new(),
             next_seed: 1,
             shapes: 1024,
+            noted: None,
         }
     }
 
@@ -208,7 +212,7 @@ impl Inside {
         let mut sheet = Sheet { shapes: Vec::with_capacity(self.shapes + 64), new_letters: Vec::new(), scale: self.letters.dots() };
         let mut tips = std::mem::take(&mut self.tips);
         let mut show = Show {
-            pen: Pen::new(&mut sheet, &mut self.letters),
+            pen: Pen::new(&mut sheet, &mut self.letters, self.noted.is_some()),
             layouts: &mut self.layouts,
             memory: &mut self.memory,
             hand: &mut self.hand,
@@ -236,9 +240,11 @@ impl Inside {
         show.draw_tips(&mut tips, tell);
         show.draw_dropped();
 
-        let Show { zones, acts, found, again, .. } = show;
+        let Show { zones, acts, found, again, pen, .. } = show;
+        let noted = pen.noted;
         self.zones = zones;
         self.tips = tips;
+        self.noted = noted;
         let mut again = again;
         again |= self.open_tip(asked, found);
         again |= self.hand.wishes.drain(..).count() > 0;
@@ -325,6 +331,7 @@ impl<Act: Clone> Show<'_, Act> {
         }
         r.room = room;
         r.at = place.at;
+        self.pen.on_paper(place.at, 0);
         self.kids(std::slice::from_ref(&place.el), &r.laid, [place.at.x, place.at.y], r.seed);
         *root = Some(r);
     }

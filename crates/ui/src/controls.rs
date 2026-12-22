@@ -157,6 +157,7 @@ impl<Act: Clone> Show<'_, Act> {
         let x = d.from.x.min(self.window[0] - wide - 4.0).max(4.0);
         let sheet = rect(x, y, wide, high + 2.0 * pad);
         let level = std::mem::replace(&mut self.level, usize::MAX);
+        self.pen.on_paper(sheet, usize::MAX);
         self.pen.raised(sheet, Look::CREAM, Look::ROUND_BUTTON * z, Look::SHADOW * z);
         self.pen.frame(sheet, with_alpha(Look::CREAM, 0.0), Look::ROUND_BUTTON * z, self.pen.hair(), Look::EDGE);
         self.zone(mix(d.id, 0xd0), sheet, Does::Stops, None);

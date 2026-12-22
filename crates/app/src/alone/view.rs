@@ -7,9 +7,10 @@
 //! one of the same game a few seconds.
 
 use super::Command;
-use super::args::{Args, numbers};
+use super::args::Args;
 use super::edits::{Edits, Trouble};
 use super::figures::town;
+use super::walk::{self, Walk, steps_help};
 use super::names::{day, unknown, ware, written};
 use super::planet::{fine, save};
 use super::setup::{Setup, setup_help, shelf};
@@ -20,11 +21,10 @@ use draw::{Frame, Painter, Sheet, Shown};
 use game::{Order, Player};
 use record::Sight;
 use scene::{Eye, Stage, When};
-use screens::{Page, Screens, Settings};
+use screens::Settings;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::Duration;
-use ui::Doing;
 use views::{Asked, Chosen, Needs};
 
 pub(crate) const VIEW: Command = Command {
@@ -54,20 +54,36 @@ iso-run view: lives a game to a day, or takes a kept one, and photographs it.
   --night           with its lamps lit
   --bare            without the names of towns and the figures of a map
   --page NAME       as a player sees it, with this page open: goods, towns, people, ideas,
-                    money, government, news, edits or rules. In the season and the light of
-                    the day itself
+                    money, government, news, edits, rules; story, chronicle, making, graphs,
+                    compare, notes, find. In the season and the light of the day itself.
+                    Outside a game: start, planets, beginning, settings, credits, whats_new,
+                    games. No region is lived for these, and --shelf says whose games they show
+  --choose KIND:NAME  with this chosen, and its card open if there is no --page. Can be given
+                    several times. town, works, firm, group, bank, project, street, tract,
+                    site, link, bed, reach, lake by number, by name or by their town (then the
+                    largest there), or \"largest\"; tract also by EAST,NORTH; good, recipe, idea,
+                    law, trade, want, way_kind, plant, animal by their name in the facts
+  --script STEPS    a walk through the screens, step by step; see below
+  --text TIMES      size of all text on the pages, 1 to 2
+  --check           prints what is plainly wrong with the page that was photographed
   --size WIDE,HIGH  (default 1600,900)
   --out FILE        (default view.png)
   --cameras FILE    many pictures of one game: a line for each, its name and then the words
                     above from --at to --bare. --out is then a folder
 ",
+        steps_help!(),
         setup_help!()
     ),
     run,
 };
 
 /// One camera, before the region is there to look its place up in.
-struct Camera { name: String, at: Option<String>, far: Option<f64>, turn: f32, tip: f32, maps: Vec<String>, hills: f32, season: Option<f32>, night: bool, bare: bool, page: Option<Page> }
+struct Camera { name: String, at: Option<String>, far: Option<f64>, turn: f32, tip: f32, maps: Vec<String>, hills: f32, season: Option<f32>, night: bool, bare: bool, page: Option<String>, choose: Vec<String>, script: Option<String>, text: f32, check: bool }
+
+impl Camera {
+    /// Is it a picture of the screens, and not of the land alone?
+    fn is_of_pages(&self) -> bool { self.page.is_some() || !self.choose.is_empty() || self.script.is_some() }
+}
 
 impl Camera {
     fn from(name: String, args: &mut Args) -> Result<Camera, String> {
@@ -82,7 +98,11 @@ impl Camera {
             season: args.numbers("season")?.and_then(|s| s.first().map(|s| s.rem_euclid(1.0) as f32)),
             night: args.flag("night"),
             bare: args.flag("bare"),
-            page: args.text("page")?.map(|p| page(&p)).transpose()?,
+            page: args.text("page")?.map(|p| walk::known(&p).map(|_| p)).transpose()?,
+            choose: args.texts("choose")?,
+            script: args.text("script")?.map(|s| walk::script(&s)).transpose()?,
+            text: args.number("text", 1.0)?,
+            check: args.flag("check"),
         })
     }
 }
@@ -103,6 +123,23 @@ fn run(args: &mut Args) -> Result<(), String> {
         Some(file) => cameras(Path::new(&file))?,
     };
     let edits = Edits::from(args)?;
+    let size = [wide as u32, high as u32];
+    let many = cameras.len() > 1 || out.as_deref().is_some_and(|o| o.ends_with('/') || o.ends_with('\\')) || cameras.iter().any(|c| c.script.is_some());
+    let file_of = |name: &str| match (&out, many) {
+        (Some(folder), true) if !name.is_empty() => PathBuf::from(folder).join(format!("{name}.png")),
+        (Some(folder), true) => PathBuf::from(folder).join("view.png"),
+        (None, true) if !name.is_empty() => PathBuf::from(format!("{name}.png")),
+        (Some(file), false) => PathBuf::from(file),
+        (None, _) => PathBuf::from("view.png"),
+    };
+    // Pages outside a game want no region.
+    if kept.is_none() && cameras.iter().all(|c| c.page.as_deref().is_some_and(walk::is_outside)) {
+        let shelf = shelf_beside(args)?;
+        let _ = Setup::from(args)?;
+        args.done()?;
+        let mut painter = Painter::without_window(fine()).map_err(|e| e.0)?;
+        return with_pages(&mut painter, None, shelf, &cameras.iter().collect::<Vec<_>>(), size, &file_of);
+    }
     let player = match kept {
         Some(folder) => {
             args.done()?;
@@ -119,36 +156,16 @@ fn run(args: &mut Args) -> Result<(), String> {
     };
     let sight = bring_to(&player, date, &edits)?;
 
-    let size = [wide as u32, high as u32];
-    let many = cameras.len() > 1 || out.as_deref().is_some_and(|o| o.ends_with('/') || o.ends_with('\\'));
     let mut painter = Painter::without_window(fine()).map_err(|e| e.0)?;
-    let file_of = |camera: &Camera| match (&out, many) {
-        (Some(folder), true) => PathBuf::from(folder).join(format!("{}.png", if camera.name.is_empty() { "view" } else { camera.name.as_str() })),
-        (None, true) => PathBuf::from(format!("{}.png", camera.name)),
-        (Some(file), false) => PathBuf::from(file),
-        (None, false) => PathBuf::from("view.png"),
-    };
     // The screens take the game over for good, so theirs come last.
-    let (of_pages, of_the_land): (Vec<&Camera>, Vec<&Camera>) = cameras.iter().partition(|c| c.page.is_some());
+    let (of_pages, of_the_land): (Vec<&Camera>, Vec<&Camera>) = cameras.iter().partition(|c| c.is_of_pages());
     let mut stage = Stage::usual();
-    for camera in of_the_land { save(&file_of(camera), &photograph(&mut painter, &mut stage, &player, &sight, camera, size)?)?; }
-    if of_pages.is_empty() { player.end(); } else { with_pages(&mut painter, player, &sight, &of_pages, size, &file_of)?; }
-    Ok(())
-}
-
-fn page(name: &str) -> Result<Page, String> {
-    const PAGES: [(&str, Page); 9] = [
-        ("goods", Page::Goods),
-        ("towns", Page::Towns),
-        ("people", Page::People),
-        ("ideas", Page::Ideas),
-        ("money", Page::Money),
-        ("government", Page::Government),
-        ("news", Page::News),
-        ("edits", Page::Edits),
-        ("rules", Page::Rules),
-    ];
-    PAGES.iter().find(|p| p.0 == name).map(|p| p.1).ok_or_else(|| unknown("page", name, PAGES.iter().map(|p| p.0.to_string())))
+    for camera in of_the_land { save(&file_of(&camera.name), &photograph(&mut painter, &mut stage, &player, &sight, camera, size)?)?; }
+    if of_pages.is_empty() { player.end(); return Ok(()); }
+    // A shelf with nothing on it. Behind the start page the last game of a shelf is opened, and
+    // that might be this very one.
+    let shelf = game::Shelf { folder: std::env::temp_dir().join("isolated-state-pages") };
+    with_pages(&mut painter, Some((player, sight)), shelf, &of_pages, size, &file_of)
 }
 
 /// The shelf is asked for by `Setup` as well, so the word is put back.
@@ -243,24 +260,7 @@ fn wait<T>(player: &Player, what: &str, ready: impl Fn(&Player) -> Option<T>) ->
 
 // ---------------------------------------------------------------- the picture
 
-/// Where a camera stands and what it looks at.
-fn eye_of(sight: &Sight, camera: &Camera, [wide, high]: [u32; 2]) -> Result<Eye, String> {
-    let bounds = sight.land.region.outline.bounds();
-    let across = (f64::from(bounds.hi.x) - f64::from(bounds.lo.x)).max(f64::from(bounds.hi.y) - f64::from(bounds.lo.y)) / 100.0;
-    let (at, far) = match camera.at.as_deref() {
-        None => (sight.land.region.outline.middle(), across * 1.5),
-        Some("largest") => (sight.board.towns_alive().max_by_key(|(_, t)| t.people).map(|(_, t)| t.middle).ok_or("no town stands here")?, 2500.0),
-        Some(place) => match numbers(place).as_deref() {
-            Some([east, north]) => (Spot::from_m(east * 1000.0, north * 1000.0), 2500.0),
-            _ => {
-                let id = town(&sight.board, place).ok_or_else(|| unknown("town", place, sight.board.towns_alive().map(|(_, t)| t.name.clone())))?;
-                (sight.board.towns[id].middle, 2500.0)
-            }
-        },
-    };
-    let (x, y) = at.m();
-    Ok(Eye { at: [x, y], far: camera.far.unwrap_or(far).max(20.0), turn: camera.turn.to_radians(), tip: camera.tip.clamp(5.0, 90.0).to_radians(), shape: wide as f32 / high.max(1) as f32 })
-}
+fn eye_of(sight: &Sight, camera: &Camera, size: [u32; 2]) -> Result<Eye, String> { walk::eye_at(sight, camera.at.as_deref(), camera.far, camera.turn, camera.tip, size) }
 
 fn photograph(painter: &mut Painter, stage: &mut Stage, player: &Player, sight: &Arc<Sight>, camera: &Camera, [wide, high]: [u32; 2]) -> Result<Vec<u8>, String> {
     let eye = eye_of(sight, camera, [wide, high])?;
@@ -288,35 +288,38 @@ fn photograph(painter: &mut Painter, stage: &mut Stage, player: &Player, sight: 
     Ok(painter.picture(&frame, wide, high))
 }
 
-/// The same through the screens themselves, with a page open, as a player would see it.
-fn with_pages(painter: &mut Painter, player: Player, sight: &Arc<Sight>, cameras: &[&Camera], [wide, high]: [u32; 2], file_of: &dyn Fn(&Camera) -> PathBuf) -> Result<(), String> {
-    let back = player.standing().looking_at.map(|_| sight.day);
-    // A shelf with nothing on it. Behind the start page the last game of a shelf is opened,
-    // and that might be this very one.
-    let shelf = game::Shelf { folder: std::env::temp_dir().join("isolated-state-pages") };
-    let hills = cameras.first().map_or(1.6, |c| c.hills);
-    let mut screens = Screens::new(shelf, Settings { hills, ..Settings::default() }, carried::words("en")?);
-    screens.hear(Doing::Resized([wide as f32, high as f32]));
-    screens.open(player);
+/// The same through the screens themselves, as a player would see it: with a page open, with
+/// something chosen, or after a walk of several steps.
+fn with_pages(painter: &mut Painter, player: Option<(Player, Arc<Sight>)>, shelf: game::Shelf, cameras: &[&Camera], size: [u32; 2], file_of: &dyn Fn(&str) -> PathBuf) -> Result<(), String> {
+    let first = cameras.first();
+    let settings = Settings { hills: first.map_or(1.6, |c| c.hills), text: first.map_or(1.0, |c| c.text), ..Settings::default() };
+    let mut walk = Walk::begin(painter, shelf, settings, size, file_of)?;
+    let place = player.map(|(player, sight)| {
+        let back = player.standing().looking_at.map(|_| sight.day);
+        walk.play(player);
+        (sight, back)
+    });
     for camera in cameras {
-        let views = camera.maps.iter().map(|m| map(m, sight)).collect::<Result<Vec<_>, _>>()?;
-        screens.show(eye_of(sight, camera, [wide, high])?, views, camera.page, back);
-        // The parts work out cards and lists in their own time. So a second goes by after
-        // everything else is there.
-        let (begun, mut still) = (now(), 0);
-        while still < 40 {
-            if begun.elapsed() > Duration::from_secs(300) { return Err(format!("the page of the camera \"{}\" did not come", camera.name)); }
-            screens.picture(painter, 0.05);
-            still = if screens.ready() { still + 1 } else { 0 };
-            std::thread::sleep(Duration::from_millis(25));
+        if let Some((sight, back)) = &place {
+            let views = camera.maps.iter().map(|m| map(m, sight)).collect::<Result<Vec<_>, _>>()?;
+            walk.screens.show(eye_of(sight, camera, size)?, views, None, *back);
         }
-        save(&file_of(camera), &screens.photograph(painter, wide, high))?;
+        for c in &camera.choose { walk.choose(c)?; }
+        if let Some(page) = &camera.page { walk.open(page)?; }
+        // A walk takes its own pictures, unless there is none in it.
+        if let Some(script) = &camera.script {
+            walk.go(script)?;
+            if ["shot", "snap", "check", "words"].iter().any(|s| script.split([';', '\n']).any(|l| l.trim().starts_with(s))) { continue; }
+        }
+        walk.settle()?;
+        walk.shot(&camera.name)?;
+        if camera.check { walk.check(&camera.name); }
     }
     Ok(())
 }
 
 /// "price:wheat@Blackford", as the screens would have it after three clicks.
-fn map(text: &str, sight: &Sight) -> Result<Chosen, String> {
+pub(crate) fn map(text: &str, sight: &Sight) -> Result<Chosen, String> {
     let (rest, place) = text.split_once('@').map_or((text, None), |(r, t)| (r, Some(t)));
     let (key, of) = rest.split_once(':').map_or((rest, None), |(k, o)| (k, Some(o)));
     let id = views::find(key).ok_or_else(|| unknown("map view", key, views::views().iter().map(|v| v.key.to_string())))?;
