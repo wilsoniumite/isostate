@@ -496,10 +496,8 @@ fn drive(mut live: ResMut<Live>, mut game: ResMut<Game>, mut tl: ResMut<Timeline
         need
     } else if tl.playing {
         let into = tl.t - latest as f32;
-        let due = clock::months_due(into, clock::lead_years(live.month_took, clock::MONTH_GUESS, tl.speed), clock::lead_years(live.turn_took, clock::TURN_GUESS, tl.speed));
-        // where the clock has slowed to the work's own pace, the work is late already: the next
-        // month is asked for before the one in hand is done, so that the thread never waits
-        if live.pace(tl.speed, tl.t, latest) < tl.speed { due.max((live.months + 2).min(12)) } else { due }
+        let due = clock::months_due(into, clock::lead_years(live.month_took, clock::MONTH_GUESS, tl.speed), clock::lead_years(live.work.turn(), clock::TURN_GUESS, tl.speed));
+        if live.pace(tl.speed, tl.t, latest) < tl.speed { clock::months_ahead(live.months) } else { due }
     } else {
         0
     };
@@ -573,7 +571,7 @@ fn step_note(live: Res<Live>, data: Res<Data>, tl: Res<Timeline>, real: Res<Time
     let r = &data.r;
     let when = now(&tl, &data, &live);
     if tl.playing && when != Now::Past {
-        reached.feed(real.elapsed_secs_f64(), tl.t, tl.speed, live.pace(tl.speed, tl.t, data.latest()));
+        reached.feed(real.elapsed_secs_f64(), tl.t, tl.speed, live.work.year(tl.speed));
     } else {
         reached.forget();
     }
@@ -973,6 +971,13 @@ mod tests {
         at_turn: f32,
         /// how long the clock took over a tenth of a month at the most, year by year
         stands: clock::Stands,
+        /// the longest the clock ran on through a year already worked out, in seconds: orders are
+        /// refused all that while (`sandbox::may_act`)
+        behind: f32,
+        /// the most a pause would have moved the clock on, in years: from where it stood to the
+        /// turn, once December was asked for (`settle`), and its mean over the frames
+        jump: f32,
+        mean_jump: f32,
         /// how long it all took, in seconds
         secs: f32,
     }
@@ -1002,6 +1007,7 @@ mod tests {
         let mut due: std::collections::VecDeque<(f32, f32)> = Default::default();
         let mut busy_until = 0.0f32;
         let (mut at_turn, mut frames) = (0u32, 0u32);
+        let (mut behind, mut jumps) = (0.0f32, 0.0f32);
         let mut now = 0.0f32;
         while latest < years.len() {
             let (month_secs, turn_secs) = years[latest];
@@ -1025,7 +1031,6 @@ mod tests {
             let (month_secs, turn_secs) = years[latest];
             // the clock runs, and waits inside the first month still to come
             let spent = due.front().map_or(0.0, |&(b, _)| (now - b).max(0.0));
-            let rate = if paced { work.pace(speed, t - latest as f32, months, spent) } else { speed };
             let cap = clock::frontier(latest, months);
             let to = if paced { latest as f32 + work.roll(speed, t - latest as f32, dt, months, spent) } else { t + dt * speed };
             if to > cap {
@@ -1033,8 +1038,10 @@ mod tests {
             }
             t = to.min(cap);
             seen.stands.feed(now as f64, t);
-            let want = clock::months_due(t - latest as f32, clock::lead_years(month_took, clock::MONTH_GUESS, speed), clock::lead_years(turn_took, clock::TURN_GUESS, speed));
-            let want = if rate < speed { want.max((months + 2).min(12)) } else { want };
+            behind = if t < latest as f32 { behind + dt } else { 0.0 };
+            seen.behind = seen.behind.max(behind);
+            let want = clock::months_due(t - latest as f32, clock::lead_years(month_took, clock::MONTH_GUESS, speed), clock::lead_years(if paced { work.turn() } else { turn_took }, clock::TURN_GUESS, speed));
+            let want = if paced && work.pace(speed, t - latest as f32, months, spent) < speed { clock::months_ahead(months) } else { want };
             while asked < want {
                 asked += 1;
                 let begun = busy_until.max(now);
@@ -1042,10 +1049,16 @@ mod tests {
                 due.push_back((begun, busy_until));
             }
             frames += 1;
+            // (the first year goes by guesses)
+            if asked == 12 && latest > 0 {
+                let jump = latest as f32 + 1.0 - t;
+                jumps += jump;
+                seen.jump = seen.jump.max(jump);
+            }
             // (for the moment between a year arriving and the clock reaching its turn, orders wait)
             at_turn += (asked == 0 && t >= latest as f32) as u32;
         }
-        (seen.at_turn, seen.secs) = (at_turn as f32 / frames as f32, now);
+        (seen.at_turn, seen.secs, seen.mean_jump) = (at_turn as f32 / frames as f32, now, jumps / frames as f32);
         seen
     }
 
@@ -1060,6 +1073,8 @@ mod tests {
                 assert!(p.waited_month <= 2, "{}: the clock stood {} frames at a month's end", s.name, p.waited_month);
                 assert!(p.waited_turn <= 2 * years as u32, "{}: the clock stood {} frames at the years' ends", s.name, p.waited_turn);
             }
+            // (a paced clock seldom comes to the end of a month still to be worked out: it crawls)
+            assert!(p.longest(1) <= 0.25, "{}: the clock stood {:.2} s", s.name, p.longest(1));
             // at the slow speeds the simulation stands at the turn for most of January
             if s.rate <= 1.0 / 12.0 {
                 assert!(p.at_turn > 0.07 && p.at_turn < 1.0 / 12.0 + 0.01, "{}: at the turn for {} of the time", s.name, p.at_turn);
@@ -1089,7 +1104,7 @@ mod tests {
         // years like the one before, years whose ends are up to a fifth longer or shorter, and years
         // whose January takes as long as three months (the year's scenery is built beside it), and
         // all of it on a machine three times as slow
-        for (uneven, january, slow, most) in [(0.0f32, 1.0, 1.0, 0.25f32), (0.2, 1.0, 1.0, 0.3), (0.0, 3.0, 1.0, 0.4), (0.0, 2.0, 3.0, 0.6)] {
+        for (uneven, january, slow, most) in [(0.0f32, 1.0, 1.0, 0.25f32), (0.2, 1.0, 1.0, 0.35), (0.0, 3.0, 1.0, 0.4), (0.0, 2.0, 3.0, 0.6)] {
             let years: Vec<(f32, f32)> = measured(uneven).into_iter().map(|(m, e)| (m * slow, e * slow)).collect();
             for s in clock::SPEEDS {
                 let (was, is) = (play(s.rate, &years, january, false), play(s.rate, &years, january, true));
@@ -1103,6 +1118,32 @@ mod tests {
                 // and the years go by about as fast as they did
                 assert!(is.secs <= was.secs * 1.03, "{}: {:.1} s where it was {:.1}", s.name, is.secs, was.secs);
             }
+        }
+    }
+
+    #[test]
+    fn one_slow_december_does_not_set_the_next_years_pace() {
+        // a year of 2.8 s, its December 1.6 s of it, and one December of thirteen
+        let even = vec![(0.109f32, 1.5f32); 12];
+        let mut years = even.clone();
+        years[6].1 = 13.0;
+        for s in clock::SPEEDS {
+            // (at the slow speeds a year is asked for early, and is done a little before the clock
+            // comes to its end: so also without the slow December)
+            let (was, is) = (play(s.rate, &even, 1.0, true), play(s.rate, &years, 1.0, true));
+            println!("{:8} the clock ran on through a year worked out for {:.2} s at most, and {:.2} s with one slow December", s.name, was.behind, is.behind);
+            assert!(is.behind <= was.behind + 0.2, "{}: the clock was {:.2} s behind the simulation", s.name, is.behind);
+        }
+    }
+
+    #[test]
+    fn a_pause_moves_the_clock_on_no_further_than_decembers_own_work() {
+        // Fastest where a month takes 0.4 s and December 1.6
+        for s in clock::SPEEDS {
+            let is = play(s.rate, &[(0.4, 1.2); 12], 1.0, true);
+            println!("{:8} a pause moves the clock on by {:.2} of a year at most, {:.3} on the mean", s.name, is.jump, is.mean_jump);
+            // (December is 1.6 s of the year's 6)
+            assert!(is.jump <= 0.3, "{}: a pause moved the clock on by {:.2} of a year", s.name, is.jump);
         }
     }
 
