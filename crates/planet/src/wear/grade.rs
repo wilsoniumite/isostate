@@ -53,6 +53,10 @@ pub(crate) struct Cell {
     pub above_km2: f64,
     /// Root of the square metres of ordinary ground that would give this much water.
     pub root: f64,
+    /// Share of the ground here that the river comes to work on in the time there is. Slopes
+    /// follow their river down within some million years; in a short spell it cuts a trench
+    /// as wide as its loops, and the ground beside that stays.
+    pub works: f64,
     /// The graded slope here beside that of a brook of one square kilometre.
     pub gentle: f64,
     /// Height before the step with the lift of the step already in it, the top of the
@@ -308,7 +312,7 @@ impl Valley<'_> {
             let loose_grade = base + far * (r.loose_steep * c.gentle + r.load * load / (r.loose_quick * c.root));
             let mut now: f64;
             if c.before > loose_grade {
-                let f = r.loose_quick * c.root * r.step / far;
+                let f = r.loose_quick * c.root * c.works * r.step / far;
                 now = (c.before + f * loose_grade) / (1.0 + f);
                 if now < c.bed {
                     // Down on the solid rock, with what is left of the time.
@@ -316,7 +320,7 @@ impl Valley<'_> {
                     let used = ((c.before - top) / (c.before - now).max(1e-9)).clamp(0.0, 1.0);
                     let grade = base + far * (c.steep as f64).max(r.loose_steep) * c.gentle;
                     now = if top > grade {
-                        let f = c.quick as f64 * c.root * r.step * (1.0 - used) / far;
+                        let f = c.quick as f64 * c.root * c.works * r.step * (1.0 - used) / far;
                         (top + f * grade) / (1.0 + f)
                     } else {
                         top

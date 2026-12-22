@@ -71,6 +71,7 @@ pub(crate) mod flood;
 pub(crate) mod grade;
 pub(crate) mod shore;
 
+use crate::rivers::WIDE_M;
 use crate::work::{Marks, Work};
 use crate::{Lake, Net, Water};
 use base::*;
@@ -94,6 +95,8 @@ base::givens! { pub(crate) GIVENS:
     /// How far one way down differs from another in rock too fine to be on the map, at the
     /// usual setting of wandering rivers.
     ROUGH = 0.35, "spread", Chosen, "crooked valleys instead of rows";
+    /// How many times its own width the loops of a river reach. In the time of a cold spell it cuts down no wider.
+    LOOPS_WIDE = 12.0, "ratio", Unchecked, "meander belts, Leopold and Wolman 1960; the valleys that rivers cut to the lowered sea are one to a few kilometres wide";
     /// A river spreads its load over ground beside it that gathers this many times less
     /// water than it does.
     COMMANDS = 8.0, "ratio", Chosen, "a stream does not flood a river";
@@ -220,6 +223,12 @@ impl Ground {
         let rivers = Rivers::of(step, self.pace, work.settings.river_load, work.settings.wandering_rivers);
         valleys(&mut cells, &mut basins, &stretches).par_iter_mut().for_each(|v| {
             v.gather(rivers.wander);
+            if ice.is_some() {
+                for c in v.cells.iter_mut() {
+                    let wide_m = LOOPS_WIDE.value * WIDE_M.value * maths::sqrt(c.water.max(0.0));
+                    c.works = (wide_m / (1000.0 * maths::sqrt(c.km2 as f64))).min(1.0);
+                }
+            }
             for _ in 0..ROUNDS {
                 v.cut(&rivers);
                 v.carry(&rivers, false);
@@ -265,7 +274,7 @@ impl Ground {
             let p = c.at as usize;
             let down = drains.down[p] as usize;
             let (quick, steep, stands) = behaves(work.wears[p], self.pace);
-            (c.quick, c.steep, c.stands) = (quick, steep, stands);
+            (c.quick, c.steep, c.stands, c.works) = (quick, steep, stands, 1.0);
             c.asleep = ice.is_some_and(|i| i[p]);
             c.km2 = self.net.area_km2[p].max(1e-6);
             // Where the only point of a catchment ends in itself, the way is nought; it
