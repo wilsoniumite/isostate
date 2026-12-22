@@ -255,11 +255,11 @@ impl Towns {
             match wish {
                 Some(ground::TractWish::Moves { tract, from, to }) => {
                     if !self.towns[to].stands() { continue; }
-                    self.move_tract(look.land, look.day, tract, to, tray);
+                    self.move_tract(look.land, tract, to, tray);
                     tray.call(Call::District { tract, from, to });
                 }
                 Some(ground::TractWish::Follows { tract, to }) => {
-                    if self.towns[to].stands() { self.move_tract(look.land, look.day, tract, to, tray); }
+                    if self.towns[to].stands() { self.move_tract(look.land, tract, to, tray); }
                 }
                 Some(ground::TractWish::Lane(d)) => self.enter_deed(None, *d, tray),
                 None => {}
@@ -359,7 +359,7 @@ impl Part for Towns {
             match c {
                 // A farmer has chosen another market.
                 Call::District { tract, to, .. } => {
-                    if self.sells.get(*tract).is_some() && self.towns.get(*to).is_some_and(|t| t.stands()) { self.move_tract(look.land, look.day, *tract, *to, tray); }
+                    if self.sells.get(*tract).is_some() && self.towns.get(*to).is_some_and(|t| t.stands()) { self.move_tract(look.land, *tract, *to, tray); }
                 }
                 Call::Built { project, for_whom, what, town, .. } => self.houses_built(look, *project, *for_whom, what, *town, tray),
                 _ => {}

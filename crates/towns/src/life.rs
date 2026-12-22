@@ -113,11 +113,11 @@ impl Towns {
         Some(town)
     }
 
-    pub(crate) fn move_tract(&mut self, land: &Land, day: Day, tract: TractId, to: TownId, tray: &mut Tray) {
+    pub(crate) fn move_tract(&mut self, land: &Land, tract: TractId, to: TownId, tray: &mut Tray) {
         let into = &land.tracts[tract].into;
         if !into.is_empty() {
             // Cut in two since somebody spoke of it.
-            for child in into { self.move_tract(land, day, *child, to, tray); }
+            for child in into { self.move_tract(land, *child, to, tray); }
             return;
         }
         let from = self.sells[tract];
@@ -260,7 +260,7 @@ impl Towns {
                 let to = next(self, tract).unwrap_or(into);
                 // For all the land of a town that ends it is said here where it sells now
                 // (treaty 2). Whoever farms it may choose another market on a day of his own.
-                self.move_tract(look.land, look.day, tract, to, tray);
+                self.move_tract(look.land, tract, to, tray);
                 tray.call(Call::District { tract, from: Some(id), to });
             }
             // Its own tract may have sold elsewhere already. Then its lanes go there.

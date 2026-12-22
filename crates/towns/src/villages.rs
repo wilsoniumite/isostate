@@ -181,7 +181,7 @@ impl Towns {
         let mut round = 0.0;
         for t in site.comes {
             let from = self.sells[t];
-            self.move_tract(land, look.day, t, id, tray);
+            self.move_tract(land, t, id, tray);
             tray.call(Call::District { tract: t, from, to: id });
             round += look.board.tracts.get(t).map_or(0.0, |l| l.hands as f64) * look.given(&HEADS_A_HAND);
         }
