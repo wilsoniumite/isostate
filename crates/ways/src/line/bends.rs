@@ -7,6 +7,7 @@
 
 use super::search::{Between, Mark, Pounds, corner, straight};
 use super::{Case, beyond};
+use crate::relief::{CELL_M, WET};
 use base::*;
 
 /// The finished course on the map, before its heights are settled.
@@ -35,11 +36,26 @@ impl Course {
     }
 }
 
-fn free(m: &Mark) -> bool { m.on.is_none() && !m.afloat }
+/// May the corner here be shifted or left out? Not on an old way, not on a ferry, and not where
+/// one goes on board: what lies behind a landing is land, and has to be built on.
+fn free(marks: &[Mark], i: usize) -> bool { marks[i].on.is_none() && !marks[i - 1..=i + 1].iter().any(|m| m.afloat) }
+
+/// A boat goes straight across. Leaves out what the search went by on the water, but for one
+/// place between two landings.
+fn straight_across(c: &Case, marks: &mut Vec<Mark>) {
+    let mut i = 1;
+    while i + 1 < marks.len() {
+        let (a, b) = (marks[i - 1], marks[i + 1]);
+        // A landing lies on the bank, and the water begins somewhere before it.
+        let bank = if a.afloat && b.afloat { 0.0 } else { CELL_M };
+        if marks[i].afloat && (a.afloat || b.afloat) && c.relief.afloat(a.at, b.at, WET, bank) { marks.remove(i); } else { i += 1; }
+    }
+}
 
 /// Shifts and drops corners as long as it pays.
 pub(crate) fn settle(c: &Case, mut marks: Vec<Mark>, step: f64) -> Vec<Mark> {
     let mut between = Between::default();
+    straight_across(c, &mut marks);
     // A straighter line may be worth more to those who will use it than it costs, and still
     // take coin that is not there. So what is left to be spent is counted along.
     let spent: f64 = marks.windows(2).filter_map(|m| straight(c, &m[0], &m[1], &mut between)).map(|p| p.build).sum();
@@ -51,7 +67,7 @@ pub(crate) fn settle(c: &Case, mut marks: Vec<Mark>, step: f64) -> Vec<Mark> {
         let shift = step * [0.4, 0.2, 0.1][round];
         let mut i = 1;
         while i + 1 < marks.len() {
-            if !free(&marks[i]) {
+            if !free(&marks, i) {
                 i += 1;
                 continue;
             }
@@ -150,9 +166,20 @@ pub(crate) fn round(c: &Case, marks: &[Mark], easy: f64) -> Course {
     out
 }
 
+/// Two spots nearer to each other than this are one. An old way is left and joined at places
+/// that were rounded to centimetres, and beside a corner of its own the line would go back by
+/// one.
+const ONE_SPOT_M: f64 = 0.05;
+
 fn put(out: &mut Course, s: Spot) {
-    let last = out.line[out.line.len() - 1];
+    let n = out.line.len();
+    let last = out.line[n - 1];
     if last == s { return; }
+    if n > 1 && last.far(s) < ONE_SPOT_M {
+        out.line[n - 1] = s;
+        out.along[n - 1] = out.along[n - 2] + out.line[n - 2].far(s);
+        return;
+    }
     out.along.push(out.long() + last.far(s));
     out.line.push(s);
 }

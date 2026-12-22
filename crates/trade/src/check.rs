@@ -27,8 +27,11 @@ pub(crate) fn check(trade: &Trade, look: &Look) -> Vec<String> {
             if let Some(store) = desk.store {
                 let sealed: Amount = h.trips.iter().filter(|t| t.left && t.good == s.good && t.to == s.desk).map(|t| t.amount).sum();
                 let keeps = look.facts.goods[s.good].spoils_a_day <= 0.0;
-                if keeps && look.books.has(store, s.good) < sealed {
-                    faults.push(format!("merchant {}: less of good {} in town {} than is on its way there", h.id.0, s.good.0, desk.town.0));
+                let has = look.books.has(store, s.good);
+                if keeps && has < sealed {
+                    let name = &look.facts.goods[s.good].name;
+                    let since = h.trips.iter().filter(|t| t.left && t.good == s.good && t.to == s.desk).map(|t| t.comes).max();
+                    faults.push(format!("merchant {}: {} of {name} in town {} and {} on its way there, the last due on {since:?}; under seal by the shelf {}; there since {:?}", h.id.0, has.to_f64(), desk.town.0, sealed.to_f64(), s.under, h.since));
                 }
             }
         }

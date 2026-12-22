@@ -24,7 +24,7 @@ A figure is written NAME, NAME:OF or NAME:OF@TOWN:
   real_wage@Blackford        one town
   price:wheat                a ware, in the whole region
   price:wheat@Blackford      a ware in one town
-  towns_that_know:steam_engine
+  towns_that_know:rotary_engine
 ",
     run: |args| {
         let wares = args.flag("wares");
@@ -67,7 +67,7 @@ impl Column {
             (Over::Wares | Over::TownWares | Over::Pairs, Some(of)) => Some(Of::Ware(ware(facts, of)?)),
             (Over::TownIdeas, Some(of)) => Some(Of::Idea(facts.idea(of).ok_or_else(|| unknown("idea", of, facts.find.idea.keys().cloned()))?)),
             (Over::Wares | Over::TownWares | Over::Pairs, None) => return Err(format!("{key} is a figure of a ware: write {key}:wheat")),
-            (Over::TownIdeas, None) => return Err(format!("{key} is a figure of an idea: write {key}:steam_engine")),
+            (Over::TownIdeas, None) => return Err(format!("{key} is a figure of an idea: write {key}:rotary_engine")),
             (_, Some(of)) => return Err(format!("{key} is not a figure of any {of}: write {key}")),
             (_, None) => None,
         };

@@ -61,6 +61,9 @@ use walls::Walls;
 /// Whatever is on the two ends of a line belongs to whoever asked: a gate stands on the edge
 /// of a yard that nobody would sell.
 const OWN_GROUND_M: f64 = 40.0;
+/// What has walls has to lie so much further off than the edge of the way. `building` stakes out
+/// the ground of a way with the same margin.
+const MARGIN_M: f64 = 2.0;
 /// Among walls the ground is looked at so closely.
 pub(crate) const CLOSE_M: f64 = 15.0;
 
@@ -79,6 +82,8 @@ pub(crate) struct Case<'a> {
     /// What ground costs where it has been asked, in squares some metres wide, and how wide.
     priced: RefCell<BTreeMap<(i32, i32), f32>>,
     square_cm: f64,
+    /// The yards that have been asked for: whether their owners would sell.
+    sells: RefCell<BTreeMap<SiteId, bool>>,
 }
 
 /// Where a line begins or ends, and how high.
@@ -131,6 +136,22 @@ impl Case<'_> {
         self.land.streets_in(&here.grown(PLOTS_M + beyond), NOW).into_iter().any(lined) && !self.land.sites_in(&here, NOW).into_iter().any(shut)
     }
 
+    /// Does a stretch run through a yard that nobody would sell, or so close by one that the way
+    /// has no room beside it? At its own two ends it may: a gate stands in a wall.
+    fn is_shut(&self, from: Spot, to: Spot) -> bool {
+        let aside = self.bill.wide / 2.0 + MARGIN_M;
+        self.walls.yards(self.land, from, to, aside).any(|(id, at)| {
+            if self.ends.iter().any(|e| e.at.far(at) <= OWN_GROUND_M) { return false; }
+            !*self.sells.borrow_mut().entry(id).or_insert_with(|| {
+                let edge = &self.land.sites[id].edge;
+                let n = edge.0.len();
+                let corner = |i: usize| Ring(vec![edge.0[i], edge.0[(i + 1) % n], edge.0[(i + 2) % n]]).middle();
+                let inside = std::iter::once(edge.middle()).chain((0..n).map(corner)).find(|s| edge.holds(*s));
+                inside.is_none_or(|s| self.bill.ground(s).is_some())
+            })
+        })
+    }
+
     /// Pounds for a square metre of a short stretch, the mean of it, and more than anything if a
     /// part of it cannot be had. `ends` were asked at the two ends of a longer stretch, on which
     /// this one lies so far from the first. In open country they will do; among walls it is
@@ -141,6 +162,8 @@ impl Case<'_> {
             self.price_on(on, s.x as f64, s.y as f64)
         };
         if self.walls.near(from, to) {
+            // Along an old track the yards beside it leave it as much room as it had.
+            if on != Some(How::Worn) && How::is_bought(on) && self.is_shut(from, to) { return f64::INFINITY; }
             let n = (from.far(to) / CLOSE_M).ceil().max(1.0) as i32;
             return (0..n).map(|i| at((i as f64 + 0.5) / n as f64)).sum::<f64>() / n as f64;
         }
@@ -183,6 +206,7 @@ fn look_for(w: &Ways, land: &Land, all: &Catalogue, ask: &LineAsk, prices: &dyn 
         made: land.lakes.iter().filter(|(_, p)| p.dam.is_some()).map(|(id, p)| (p.edge.bounds(), id)).filter(|(b, _)| b.meets(&around)).collect(),
         priced: RefCell::new(BTreeMap::new()),
         square_cm: 1500.0,
+        sells: RefCell::new(BTreeMap::new()),
         bill,
     };
 

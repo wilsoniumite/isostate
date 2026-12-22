@@ -42,7 +42,7 @@ What each mender said of their own work. Nothing here has been run.
 
 **planet, land and ways**
 * Not compiled, as told. I reread the changed parts and checked the names I call against the doors.
-* The finder looks at the middle of the line only. A yard whose wall stands within half a road's width of an old track can still be refused at the staking, since the new road is 7 to 9 m wide and the track 5 m.
+* A new line is held against the outlines of yards with its whole width and a margin. Only along an old track is it not: a yard whose wall stands within half a road's width of one can still be refused at the staking, since the new road is 7 to 9 m wide and the track 5 m. Houses along a street are still looked at by the middle of the line, every fifteen metres.
 * A turnpike along old tracks now costs its ground, so fewer will pay than before. That is the true bill, but the numbers for tolls and parish purses were guessed without it.
 
 **books, market and banks**

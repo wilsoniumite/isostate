@@ -67,10 +67,10 @@ iso-run view: lives a game to a day, or takes a kept one, and photographs it.
 };
 
 /// One camera, before the region is there to look its place up in.
-struct Camera { name: String, at: Option<String>, far: Option<f64>, turn: f32, tip: f32, maps: Vec<String>, hills: f32, season: Option<f32>, night: bool, bare: bool, page: Option<Page> }
+pub(crate) struct Camera { name: String, at: Option<String>, far: Option<f64>, turn: f32, tip: f32, maps: Vec<String>, hills: f32, season: Option<f32>, night: bool, bare: bool, page: Option<Page> }
 
 impl Camera {
-    fn from(name: String, args: &mut Args) -> Result<Camera, String> {
+    pub fn from(name: String, args: &mut Args) -> Result<Camera, String> {
         Ok(Camera {
             name,
             at: args.text("at")?,
@@ -217,14 +217,14 @@ fn bring_to(player: &Player, date: Option<Day>, edits: &Edits) -> Result<Arc<Sig
     wait(player, "the day", |p| p.sight().filter(|s| s.day >= to))
 }
 
-fn run_to(player: &Player, day: Day) -> Result<(), String> {
+pub(crate) fn run_to(player: &Player, day: Day) -> Result<(), String> {
     if player.standing().day >= day { return Ok(()); }
     player.order(Order::RunTo(day));
     wait(player, &format!("{} to come", written(day)), |p| (p.standing().day >= day).then_some(()))
 }
 
 /// Asks again and again until there is an answer, and says now and then how it stands.
-fn wait<T>(player: &Player, what: &str, ready: impl Fn(&Player) -> Option<T>) -> Result<T, String> {
+pub(crate) fn wait<T>(player: &Player, what: &str, ready: impl Fn(&Player) -> Option<T>) -> Result<T, String> {
     let mut told = now();
     loop {
         if let Some(it) = ready(player) { return Ok(it); }
@@ -262,7 +262,7 @@ fn eye_of(sight: &Sight, camera: &Camera, [wide, high]: [u32; 2]) -> Result<Eye,
     Ok(Eye { at: [x, y], far: camera.far.unwrap_or(far).max(20.0), turn: camera.turn.to_radians(), tip: camera.tip.clamp(5.0, 90.0).to_radians(), shape: wide as f32 / high.max(1) as f32 })
 }
 
-fn photograph(painter: &mut Painter, stage: &mut Stage, player: &Player, sight: &Arc<Sight>, camera: &Camera, [wide, high]: [u32; 2]) -> Result<Vec<u8>, String> {
+pub(crate) fn photograph(painter: &mut Painter, stage: &mut Stage, player: &Player, sight: &Arc<Sight>, camera: &Camera, [wide, high]: [u32; 2]) -> Result<Vec<u8>, String> {
     let eye = eye_of(sight, camera, [wide, high])?;
     let when = When { day: sight.day, season: camera.season.unwrap_or(sight.day.of_year() as f32 / calendar::DAYS_IN_YEAR as f32), night: camera.night };
 
@@ -289,7 +289,7 @@ fn photograph(painter: &mut Painter, stage: &mut Stage, player: &Player, sight: 
 }
 
 /// The same through the screens themselves, with a page open, as a player would see it.
-fn with_pages(painter: &mut Painter, player: Player, sight: &Arc<Sight>, cameras: &[&Camera], [wide, high]: [u32; 2], file_of: &dyn Fn(&Camera) -> PathBuf) -> Result<(), String> {
+pub(crate) fn with_pages(painter: &mut Painter, player: Player, sight: &Arc<Sight>, cameras: &[&Camera], [wide, high]: [u32; 2], file_of: &dyn Fn(&Camera) -> PathBuf) -> Result<(), String> {
     let back = player.standing().looking_at.map(|_| sight.day);
     // A shelf with nothing on it. Behind the start page the last game of a shelf is opened,
     // and that might be this very one.

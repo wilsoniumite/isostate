@@ -9,13 +9,16 @@ mod args;
 mod compare;
 mod edits;
 mod figures;
+mod landscapes;
 mod market;
 mod matter;
 mod names;
 mod planet;
 mod run;
+mod same;
 mod setup;
 mod showroom;
+pub mod smoke;
 mod view;
 
 use args::Args;
@@ -29,16 +32,18 @@ pub(crate) struct Command {
     pub run: fn(&mut Args) -> Result<(), String>,
 }
 
-static COMMANDS: [Command; 11] = [
+static COMMANDS: [Command; 13] = [
     planet::MAKE,
     planet::LOOK,
     run::RUN,
     run::CHECK,
+    same::SAME,
     compare::COMPARE,
     view::VIEW,
     figures::FIGURES,
     edits::EDITS,
     market::MARKET,
+    landscapes::LINES,
     matter::MATTER,
     showroom::SHOWROOM,
 ];

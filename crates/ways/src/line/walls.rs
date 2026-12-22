@@ -6,25 +6,34 @@
 //! the squares of the country in which anything with walls stands are marked beforehand,
 //! and where a line comes through one of them the price is asked every few metres
 //! ([`super::Case::price_along`]).
+//!
+//! Even so a line can cut off the corner of a yard between two askings, and then it cannot be
+//! staked out, or goes under that corner in a tunnel. So a stretch is held against the
+//! outlines themselves as well ([`Walls::yards`]).
 
 use super::pieces::{NOW, PLOTS_M};
-use base::geo::Bounds;
+use base::geo::{Bounds, cross};
 use base::*;
 use land::{Land, SiteUse};
 
 const SQUARE_CM: i64 = 15_000;
 
-pub(crate) struct Walls { lo: Spot, wide: i64, tall: i64, marked: Vec<bool> }
+/// No way needs more room than this beside its middle: half of a motorway, and a margin.
+const ROOM_M: f64 = 20.0;
+
+pub(crate) struct Walls { lo: Spot, wide: i64, tall: i64, marked: Vec<bool>, yards: Vec<(Bounds, SiteId)> }
 
 impl Walls {
     pub fn of(land: &Land, around: &Bounds) -> Walls {
         let count = |lo: i32, hi: i32| (hi as i64 - lo as i64).max(0) / SQUARE_CM + 1;
         let (wide, tall) = (count(around.lo.x, around.hi.x), count(around.lo.y, around.hi.y));
-        let mut w = Walls { lo: around.lo, wide, tall, marked: vec![false; (wide * tall) as usize] };
+        let mut w = Walls { lo: around.lo, wide, tall, marked: vec![false; (wide * tall) as usize], yards: Vec::new() };
         for id in land.sites_in(around, NOW) {
             let s = &land.sites[id];
             // A way is crossed, over or under it or on the level, and is no wall.
-            if !matches!(s.what, SiteUse::Way(_)) { w.mark(&s.edge.bounds()); }
+            if matches!(s.what, SiteUse::Way(_)) { continue; }
+            w.mark(&s.edge.bounds().grown(ROOM_M));
+            w.yards.push((s.edge.bounds(), id));
         }
         for id in land.streets_in(&around.grown(PLOTS_M), NOW) {
             let s = &land.streets[id];
@@ -47,9 +56,37 @@ impl Walls {
         }
     }
 
+    /// The yards to which a stretch comes nearer than so much, each with the spot on the stretch
+    /// at which it does.
+    pub fn yards<'a>(&'a self, land: &'a Land, from: Spot, to: Spot, aside_m: f64) -> impl Iterator<Item = (SiteId, Spot)> + 'a {
+        let round = Bounds::of(&[from, to]).grown(aside_m);
+        self.yards.iter().filter(move |y| y.0.meets(&round)).filter_map(move |y| Some((y.1, comes_near(&land.sites[y.1].edge, from, to, aside_m)?)))
+    }
+
     /// Do walls stand anywhere about a short stretch?
     pub fn near(&self, from: Spot, to: Spot) -> bool {
         let [x0, x1, y0, y1] = self.squares(&Bounds::of(&[from, to]));
         (y0..=y1).any(|y| (x0..=x1).any(|x| self.marked[(y * self.wide + x) as usize]))
     }
+}
+
+/// Where a stretch runs into an outline, or passes it nearer than so much.
+fn comes_near(edge: &Ring, from: Spot, to: Spot, aside_m: f64) -> Option<Spot> {
+    if edge.holds(from) { return Some(from); }
+    let stretch = Line(vec![from, to]);
+    let mut best: Option<(f64, Spot)> = None;
+    let mut take = |far: f64, at: Spot| if far < aside_m && best.is_none_or(|b| far < b.0) { best = Some((far, at)); };
+    for (i, p) in edge.0.iter().enumerate() {
+        let q = edge.0[(i + 1) % edge.0.len()];
+        if cross(from, to, *p, q) {
+            // How far the two ends lie from the wall, on either side of it, says where.
+            let (a, b) = (from.side(*p, q).unsigned_abs() as f64, to.side(*p, q).unsigned_abs() as f64);
+            take(0.0, from.toward(to, if a + b > 0.0 { a / (a + b) } else { 0.5 }));
+        }
+        // Where they do not cross, one of the four ends is the nearest.
+        if let Some(n) = stretch.nearest(*p) { take(n.2, n.0); }
+        let wall = Line(vec![*p, q]);
+        for end in [from, to] { if let Some(n) = wall.nearest(end) { take(n.2, end); } }
+    }
+    best.map(|b| b.1)
 }

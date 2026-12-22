@@ -38,7 +38,7 @@ pictures of it and tries single parts alone. Each command explains itself with `
 
 | Command | What it does |
 |---|---|
-| `check` | Does it work at all? A small planet, a region, five years. **Run this after every change** |
+| `check` | Does it work at all? A small planet, a region, five years. With `--all` the smoke tests below |
 | `planet`, `look` | Makes a planet; says what it, a place or a region is like |
 | `run` | Lives to a year. Figures, the books, limits that decided, seconds and a fingerprint for each year |
 | `compare` | Lays two runs side by side: when they part, by how much, and whether that is more than chance |
@@ -46,8 +46,17 @@ pictures of it and tries single parts alone. Each command explains itself with `
 | `edits` | How to write down changes for a run, by name and date |
 | `figures` | Lists everything a run can print |
 | `market` | The market alone: three made-up towns and one good |
+| `lines` | The line finder alone: a road, a railway or a canal over ten small made-up landscapes |
+| `same` | Lives a region twice at once (put away and taken up again, or on one thread and on eight) and says on which day, in which part and in which figure the two first differ |
 | `matter` | What the facts come to: every good, and what cannot be made |
 | `showroom` | Every piece beside a house, on one sheet |
+
+**Run the smoke tests after every change:** `./smoke.sh`, or `.\smoke.ps1` in PowerShell. They
+build the program and print one line for each thing that has to work: ten landscapes, a planet, a
+region from each of the three starts, a world and a game put away and taken up again, one thread
+against eight, two pictures. About a minute once it is built; `./smoke.sh picture` runs only those
+with that word in their name. `cargo test --release` runs the same ones. None of them asks how
+the economy fares.
 
 A first round, from the quickest to the slowest:
 

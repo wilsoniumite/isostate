@@ -28,6 +28,7 @@
 //! | `market_day`, `joined` | the markets of all towns; towns that hang on one wire or pipe |
 //! | `wares`, `paid` | the two pages of the board that the world writes itself |
 //! | `check`, `cards`, `kept` | the month's check; cards joined; keeping and fetching |
+//! | `differ`, `hands` | which part of two worlds is not the same; so many threads. For checks |
 //!
 //! # What comes when
 //!
@@ -68,8 +69,10 @@ mod begin;
 mod cards;
 mod check;
 mod day;
+mod differ;
 mod edits;
 mod given;
+mod hands;
 mod joined;
 mod kept;
 mod market_day;
@@ -77,7 +80,9 @@ mod paid;
 mod parts;
 mod wares;
 
+pub use differ::Apart;
 pub use given::GIVENS;
+pub use hands::Hands;
 pub use kept::Ground;
 
 use base::*;
@@ -200,6 +205,9 @@ impl World {
 
     /// Two worlds of one beginning that agree on it are the same.
     pub fn fingerprint(&self) -> u64 { base::keep::fingerprint(&self.keep_year()) }
+    /// Which parts of two worlds are not the same, and the first so many figures in each that
+    /// are not. Slow: for finding out why two fingerprints differ.
+    pub fn differs(&self, other: &World, most: usize) -> Vec<Apart> { differ::differ(self, other, most) }
 }
 
 /// Every given that a region is lived by, for the page of rules.

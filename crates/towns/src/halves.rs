@@ -139,10 +139,19 @@ fn heart(land: &Land, feeds: &[Feeds], chance: Chance) -> Option<TractId> {
         }
     }
     let (_, x, y) = best?;
-    land.in_use()
-        .filter(|(_, t)| cell(t.middle) == (y * STEPS + x) as usize && !t.is_water())
-        .max_by(|a, b| feeds[a.0.index()].people.total_cmp(&feeds[b.0.index()].people).then(b.0.cmp(&a.0)))
-        .map(|t| t.0)
+    let best_within = |boxes: i64| {
+        land.in_use()
+            .filter(|(_, t)| {
+                let at = cell(t.middle) as i64;
+                (at % STEPS - x).abs() <= boxes && (at / STEPS - y).abs() <= boxes && !t.is_water()
+            })
+            .max_by(|a, b| feeds[a.0.index()].people.total_cmp(&feeds[b.0.index()].people).then(b.0.cmp(&a.0)))
+            .map(|t| t.0)
+    };
+    // In a small region a tract is wider than a box, and the box in the middle can be one in
+    // which no tract has its own middle. Then the best of those round it, for whose sake it was
+    // chosen. Without that nobody lived there at all.
+    best_within(0).or_else(|| best_within(1))
 }
 
 fn whole_number(x: f64) -> i64 { (x + 0.5).floor() as i64 }

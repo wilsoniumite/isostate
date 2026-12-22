@@ -142,9 +142,11 @@ pub(crate) fn choose(c: &Case, course: &Course, st: &[Station]) -> Option<Vec<f6
                 if off.abs() <= step { *part = [off.abs() as f32, 0.0, f32::INFINITY]; }
                 continue;
             }
-            let Some((river, _)) = over(c, s, high) else { continue };
+            let Some((river, by)) = over(c, s, high) else { continue };
             let x = bill.choices(off, s.side, &s.look, s.land);
-            *part = [(x.earth * each + river) as f32, (x.net * each) as f32, (x.built * each + river) as f32];
+            // Under a river only a tunnel goes. A cutting would be full of it.
+            let earth = if by == Cross::Under { f64::INFINITY } else { x.earth * each + river };
+            *part = [earth as f32, (x.net * each) as f32, (x.built * each + river) as f32];
         }
     }
     let climbs: Vec<f64> = (0..=reach).map(|d| bill.climb(d as f64 * step)).collect();
@@ -163,7 +165,8 @@ pub(crate) fn choose(c: &Case, course: &Course, st: &[Station]) -> Option<Vec<f6
         // No kinks where a slope begins. The mean of slopes that can be climbed can be too.
         let before = out.clone();
         for i in 1..n - 1 {
-            if st[i].afloat || st[i].on == Some(How::There) { continue; }
+            // Over a river and under it the height was chosen for the river.
+            if st[i].afloat || st[i].river.is_some() || st[i].on == Some(How::There) { continue; }
             out[i] = (before[i - 1] + 2.0 * before[i] + before[i + 1]) / 4.0;
         }
     }

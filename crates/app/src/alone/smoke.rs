@@ -1,0 +1,264 @@
+//! Does it work at all? A handful of quick checks for after every change: whether it starts,
+//! runs, keeps what it has and paints. Not one of them asks how the people fare, what bread
+//! costs or how large a town is.
+//!
+//! `iso-run check --all` runs them one after another with a line for each, and `cargo test`
+//! runs the same ones (`crates/app/tests/smoke.rs`). They leave nothing behind but the
+//! pictures.
+
+use super::args::Args;
+use super::landscapes::{LANDSCAPES, look_at};
+use super::names::written;
+use super::run::why_stopped;
+use super::same::lines;
+use super::setup::{Setup, work_out};
+use super::view::{Camera, photograph, run_to, wait, with_pages};
+use super::planet::fine;
+use crate::carried;
+use crate::pace::now;
+use base::*;
+use board::{Beginning, Start};
+use draw::Painter;
+use game::{Game, Player};
+use planet::{Planet, Region, Settings};
+use scene::Stage;
+use std::path::PathBuf;
+use std::sync::{Arc, OnceLock};
+use world::{Hands, World};
+
+/// One check: what it says of itself when it passes, and what it does.
+pub struct Smoke { pub name: &'static str, pub run: fn() -> Result<String, String> }
+
+pub static ALL: [Smoke; 9] = [
+    Smoke { name: "ten small landscapes, a sensible line on each", run: landscapes },
+    Smoke { name: "a coarse planet is made, and kept", run: a_planet },
+    Smoke { name: "a region begins half settled and lives", run: || lives(Start::HalfSettled) },
+    Smoke { name: "a region begins settled and lives", run: || lives(Start::Settled) },
+    Smoke { name: "a region begins on new land and lives", run: || lives(Start::NewLand) },
+    Smoke { name: "a world put away in the middle of a year goes on the same", run: put_away },
+    Smoke { name: "a game saved, closed and opened goes on the same", run: saved },
+    Smoke { name: "one thread and eight live the same history", run: threads },
+    Smoke { name: "a picture of the land and one of a page are made", run: pictures },
+];
+
+/// Runs all of them with a word in their name, with a line for each. True if every one passed.
+pub fn all(word: &str) -> bool {
+    let begun = now();
+    let mut well = true;
+    for smoke in ALL.iter().filter(|s| s.name.contains(word)) {
+        let at = now();
+        let came = (smoke.run)();
+        let took = at.elapsed().as_secs_f64();
+        match came {
+            Ok(more) => println!("passed  {took:>5.1} s  {}{}", smoke.name, if more.is_empty() { String::new() } else { format!(": {more}") }),
+            Err(why) => {
+                well = false;
+                println!("FAILED  {took:>5.1} s  {}\n{}", smoke.name, why.lines().map(|l| format!("                 {l}")).collect::<Vec<_>>().join("\n"));
+            }
+        }
+    }
+    println!("{} in {:.0} s", if well { "All passed" } else { "Not all passed" }, begun.elapsed().as_secs_f64());
+    well
+}
+
+// ---------------------------------------------------------------- what they begin from
+
+/// The same planet for all, made once. Its number means nothing: it is one whose offered
+/// region has land, sea and rivers.
+const NUMBER: u64 = 7;
+/// Kilometres. Some twenty towns stood on it when this was written.
+const SMALL: (f64, f64) = (120.0, 160.0);
+const DAYS: i32 = 90;
+
+struct Common { setup: Setup, took: f64 }
+
+fn common() -> Result<&'static Common, String> {
+    static COMMON: OnceLock<Result<Common, String>> = OnceLock::new();
+    COMMON
+        .get_or_init(|| {
+            let words = carried::words("en")?;
+            let facts = Arc::new(work_out(&mut Args::new(Vec::new()))?.catalogue);
+            let begun = now();
+            let settings = Settings { seed: NUMBER, spacing_km: 2.8, ..Settings::default() };
+            let planet = planet::make(&settings, &matter::Here::default(), &facts, &Quiet);
+            let took = begun.elapsed().as_secs_f64();
+            let region = Region::rectangle(planet.offer(&facts).middle, SMALL.0, SMALL.1);
+            // The unseen years only take time here.
+            let beginning = Beginning { years_before: 0, ..Beginning::default() };
+            Ok(Common { setup: Setup { words, facts, planet: Arc::new(planet), region, beginning, givens: Givens::default() }, took })
+        })
+        .as_ref()
+        .map_err(String::clone)
+}
+
+impl Common {
+    fn starting(&self, start: Start) -> Setup {
+        let s = &self.setup;
+        Setup { words: s.words.clone(), facts: s.facts.clone(), planet: s.planet.clone(), region: s.region.clone(), beginning: Beginning { start, ..s.beginning.clone() }, givens: s.givens.clone() }
+    }
+}
+
+/// Whoever waits and does not want to hear of it.
+struct Quiet;
+impl planet::Watch for Quiet {
+    fn stage(&self, _: Said, _: f32) {}
+    fn look(&self, _: Arc<planet::Glimpse>) {}
+}
+impl world::Waiting for Quiet {
+    fn stage(&self, _: Said, _: f32) {}
+}
+
+fn begun(setup: &Setup) -> Result<World, String> {
+    World::begin(&setup.planet, &setup.region, setup.facts.clone(), &setup.beginning, setup.givens.clone(), &Quiet).map_err(|why| format!("the region could not be begun.\n{}", why_stopped(&why, setup, &board::Board::default())))
+}
+
+fn live(world: &mut World, days: i32, setup: &Setup) -> Result<(), String> {
+    for _ in 0..days { world.day(&[]).map_err(|why| why_stopped(&why, setup, world.board()))?; }
+    Ok(())
+}
+
+/// Says that two worlds are the same, or where they are not.
+fn alike(a: &World, b: &World) -> Result<String, String> {
+    if a.fingerprint() == b.fingerprint() { return Ok(format!("{:016x} on {}", a.fingerprint(), written(a.today()))); }
+    let apart = a.differs(b, 4);
+    Err(format!("on {} they are not the same; `iso-run same` finds the first day\n{}", written(a.today()), lines(&apart).join("\n")))
+}
+
+// ---------------------------------------------------------------- the checks
+
+fn landscapes() -> Result<String, String> {
+    let facts = &common()?.setup.facts;
+    let mut wrong = Vec::new();
+    for (name, _) in &LANDSCAPES {
+        let seen = look_at(name, facts, false);
+        if !seen.faults.is_empty() { wrong.push(format!("{name}: {}", seen.faults.join("; "))); }
+    }
+    if wrong.is_empty() { Ok(String::new()) } else { Err(wrong.join("\n")) }
+}
+
+fn a_planet() -> Result<String, String> {
+    let common = common()?;
+    let planet = &common.setup.planet;
+    let bytes = keep::to_bytes(&**planet);
+    let again: Planet = keep::from_bytes(&bytes).map_err(|e| e.to_string())?;
+    if keep::to_bytes(&again) != bytes { return Err("read back it is another planet".to_string()); }
+    let card = planet.card(&common.setup.region, &common.setup.facts);
+    if let Some(why) = &card.refused { return Err(format!("its region is refused: {why:?}")); }
+    if !(card.land_share > 0.05 && card.land_share < 1.0) { return Err(format!("{:.0} in a hundred of its region are land", card.land_share * 100.0)); }
+    Ok(format!("{} points in {:.1} s", planet.net.len(), common.took))
+}
+
+fn lives(start: Start) -> Result<String, String> {
+    let setup = common()?.starting(start);
+    let mut world = begun(&setup)?;
+    live(&mut world, DAYS, &setup)?;
+    if world.board().towns_alive().next().is_none() { return Err("no town stands".to_string()); }
+    Ok(format!("{} towns, until {}", world.board().towns_alive().count(), written(world.today())))
+}
+
+/// One world lives on, and a copy that was put away and read back lives beside it. The day is
+/// no end of a month and no end of a year.
+fn put_away() -> Result<String, String> {
+    let setup = &common()?.setup;
+    let mut world = begun(setup)?;
+    live(&mut world, 40, setup)?;
+    let mut again = World::fetch(&world.keep()).map_err(|e| e.to_string())?;
+    live(&mut world, 50, setup)?;
+    live(&mut again, 50, setup)?;
+    alike(&world, &again)
+}
+
+/// The same with a whole game and its files on the disc, beside a world that was never kept.
+fn saved() -> Result<String, String> {
+    let setup = &common()?.setup;
+    let folder = Folder::new("saved");
+    let (left, end) = (Day::FIRST + 40, Day::FIRST + 75);
+    let player = Player::begin_in(game_of(setup), &folder.0);
+    wait(&player, "the region", |p| p.sight())?;
+    run_to(&player, left)?;
+    player.end();
+    let player = Player::load(&folder.0).map_err(|e| e.to_string())?;
+    let there = wait(&player, "the kept day", |p| p.sight())?.day;
+    if there != left { return Err(format!("it was left on {} and is taken up on {}", written(left), written(there))); }
+    run_to(&player, end)?;
+    let sight = wait(&player, "the last day", |p| p.sight().filter(|s| s.day >= end))?;
+    player.end();
+
+    let mut world = begun(setup)?;
+    let days = end - world.today();
+    live(&mut world, days, setup)?;
+    // A player shows the land, the ways and the board, and no more. Whatever else differed would
+    // show on the board soon.
+    let marks = |land: &land::Land, ways: &ways::Ways, board: &board::Board| [keep::fingerprint(&keep::to_bytes(&(&land.tracts, &land.sites, &land.streets))), keep::fingerprint(&keep::to_bytes(ways)), keep::fingerprint(&keep::to_bytes(board))];
+    let (one, other) = (marks(&sight.land, &sight.ways, &sight.board), marks(world.land(), world.ways(), world.board()));
+    if one == other { return Ok(format!("left on {}, the same on {}", written(left), written(end))); }
+    let apart = leaves::differences(&*sight.board, world.board(), 6);
+    Err(format!("on {} it is not what it would have been (land, ways, board: {:?})\n{}", written(end), [0, 1, 2].map(|n| one[n] == other[n]), apart.first.iter().map(|d| d.to_string()).collect::<Vec<_>>().join("\n")))
+}
+
+fn threads() -> Result<String, String> {
+    let setup = &common()?.setup;
+    let on = |many: usize| {
+        Hands::new(many).work(|| {
+            let mut world = begun(setup)?;
+            live(&mut world, 60, setup)?;
+            Ok::<World, String>(world)
+        })
+    };
+    let (one, eight) = (on(1)?, on(8)?);
+    if one.ground().keep() != eight.ground().keep() { return Err("the land was not cut alike".to_string()); }
+    alike(&one, &eight)
+}
+
+fn pictures() -> Result<String, String> {
+    let setup = &common()?.setup;
+    let folder = Folder::new("pictures");
+    let player = Player::begin_in(game_of(setup), &folder.0);
+    wait(&player, "the region", |p| p.sight())?;
+    run_to(&player, Day::FIRST + 35)?;
+    let sight = wait(&player, "the day", |p| p.sight().filter(|s| s.day >= Day::FIRST + 35))?;
+    let mut painter = Painter::without_window(fine()).map_err(|e| e.0)?;
+    let size = [960, 540];
+    let camera = |words: &str| Camera::from(String::new(), &mut Args::new(words.split(' ').map(str::to_string).collect()));
+
+    let mut stage = Stage::usual();
+    let land = photograph(&mut painter, &mut stage, &player, &sight, &camera("--at largest")?, size)?;
+    let land = filled(land, "land.png")?;
+    // The land comes in patches, the smaller the nearer. From this near the largest ones would
+    // be a bare map without a tree on it, and still have colours enough.
+    let finest = stage.patches().iter().map(|p| p.wide_m).fold(f32::INFINITY, f32::min);
+    if finest > 2000.0 { return Err(format!("the town was painted on a patch of land {finest:.0} m wide, which is the map for far away")); }
+    let page = camera("--at largest --page towns")?;
+    let out = pictures_folder().join("page.png");
+    with_pages(&mut painter, player, &sight, &[&page], size, &|_| out.clone())?;
+    let page = filled(std::fs::read(&out).map_err(|e| format!("{}: {e}", out.display()))?, "page.png")?;
+    Ok(format!("{land} and {page} colours; they lie in {}", pictures_folder().display()))
+}
+
+/// Puts a picture where it can be looked at, and says how many colours it has. A picture on
+/// which nothing came out has a handful, or is of one colour nearly all over.
+fn filled(bytes: Vec<u8>, name: &str) -> Result<usize, String> {
+    let file = pictures_folder().join(name);
+    std::fs::create_dir_all(pictures_folder()).and_then(|()| std::fs::write(&file, &bytes)).map_err(|e| format!("{}: {e}", file.display()))?;
+    let on = draw::look_through(&bytes)?;
+    if on.colours < 200 || on.commonest > 0.9 { return Err(format!("{} is as good as empty: {} colours, and {:.0} in a hundred of it of one", file.display(), on.colours, on.commonest * 100.0)); }
+    Ok(on.colours)
+}
+
+fn game_of(setup: &Setup) -> Game { setup.game("Smoke") }
+
+/// Beside the other pictures nobody keeps, wherever it is run from.
+fn pictures_folder() -> PathBuf { std::env::temp_dir().join("isolated-state-smoke") }
+
+/// A folder of its own for each run, gone when it is over.
+struct Folder(PathBuf);
+impl Folder {
+    fn new(what: &str) -> Folder {
+        let path = std::env::temp_dir().join(format!("isolated-state-smoke-{what}-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&path);
+        Folder(path)
+    }
+}
+impl Drop for Folder {
+    fn drop(&mut self) { let _ = std::fs::remove_dir_all(&self.0); }
+}

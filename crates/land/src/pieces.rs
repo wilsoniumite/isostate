@@ -136,7 +136,7 @@ fn sorts(s: &Sheet, mesh: &Mesh, d: &Drain) -> Vec<Sort> {
                         _ => return None,
                     };
                     let st = stretch[up as usize];
-                    (st != NONE).then_some(st * 3 + if up == a { LEFT } else { RIGHT })
+                    (st != NONE).then(|| st * 3 + if up == a { LEFT } else { RIGHT })
                 })
             };
             let by_point = || {
