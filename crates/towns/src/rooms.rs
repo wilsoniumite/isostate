@@ -22,6 +22,7 @@ use crate::homes;
 use crate::memory::*;
 use crate::streets;
 use crate::today::{self, Today};
+use crate::villages::{self, Housed};
 use base::*;
 use board::{Look, Tray};
 use books::{BookAct, Leased, Terms};
@@ -37,6 +38,8 @@ pub(crate) struct Letting {
     pub streets: Vec<(StreetId, Told)>,
     pub town: Option<(f32, f32)>,
     pub called: Vec<Called>,
+    /// Who lives in the town and who in its villages.
+    pub housed: Option<Housed>,
 }
 
 /// What there is to remember of a street after its market day.
@@ -175,6 +178,7 @@ pub(crate) fn market(me: &Towns, look: &Look, today: &Today, id: TownId, homes_m
         }
         out.streets.push((*sid, told));
     }
+    if homes_meet { out.housed = Some(villages::housed(me, look, today, id, &lets)); }
     out.lets = Some(lets);
     out.town = Some((all as f32, empty as f32));
     out
@@ -204,5 +208,9 @@ impl Towns {
         let Some(t) = self.towns.get_mut(id) else { return };
         if let Some(lets) = l.lets { t.lets = lets; }
         if let Some((rooms, empty)) = l.town { (t.rooms, t.empty) = (rooms, empty); }
+        if let Some(h) = l.housed {
+            t.inside = h.inside;
+            for (v, people) in h.villages { self.villages[v].people = people; }
+        }
     }
 }

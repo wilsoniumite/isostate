@@ -6,10 +6,16 @@
 //! then the next with that one there, until no place is left that would keep its hands. So
 //! nobody says how many towns there are. Rich land has them close together, and a moor has
 //! one on each side of it.
+//!
+//! A market keeps many hands, because a price needs two who compete for the sale, in every
+//! good there is. So towns are few and far apart, and between them lie villages by the
+//! hundred. Only where nobody can reach a market at all is a small one, a post, enough.
 
 use crate::given::*;
 use crate::place::{Cause, Place};
 use base::*;
+use board::Market;
+use facts::Catalogue;
 use land::Land;
 use rayon::prelude::*;
 use std::cmp::Reverse;
@@ -49,27 +55,118 @@ impl Around {
     }
 }
 
-/// Hours a year that a head in the country spends for each kilometre between it and its
-/// market, walking there and sending carts. An hour's walk is worth less than an hour's
-/// pay.
-pub(crate) fn hours_a_km(g: &Givens) -> f64 {
-    2.0 * g.get(&MARKET_TRIPS) / g.get(&WALKS_KMH) * g.get(&HOUR_WORTH) + g.get(&TONNES_A_HEAD) * g.get(&CART_HOURS)
+/// What brings somebody to market and how much they send there: `[farm, works]`, since who
+/// lives from the land has bread and firewood at home, and a miner buys all of it.
+#[derive(Clone, Copy, Debug)]
+pub(crate) struct Goes { pub trips: f64, pub tonnes: f64 }
+
+pub(crate) fn goes(g: &Givens) -> [Goes; 2] {
+    [Goes { trips: g.get(&MARKET_TRIPS), tonnes: g.get(&TONNES_A_HEAD) }, Goes { trips: g.get(&WORKS_TRIPS), tonnes: g.get(&WORKS_TONNES) }]
 }
 
-/// Hours a year of the hands that keep a market.
-pub(crate) fn keep_hours(g: &Givens) -> f64 { g.get(&MARKET_HANDS) * g.get(&cost::YEAR_HOURS) }
+/// Hours a year that a head spends for each kilometre between it and its market, walking
+/// there and home. An hour's walk is worth less than an hour's pay.
+pub(crate) fn walk_hours_a_km(goes: Goes, g: &Givens) -> f64 { 2.0 * goes.trips / g.get(&WALKS_KMH) * g.get(&HOUR_WORTH) }
 
-/// A market of the old country: its tract, and how far the next one was when it was held
-/// for the first time.
-pub(crate) struct Chosen { pub tract: TractId, pub next_km: f64 }
+/// The same with the carting, before anything has a price.
+fn hours_a_km(goes: Goes, g: &Givens) -> f64 { walk_hours_a_km(goes, g) + goes.tonnes * g.get(&CART_HOURS) }
 
-/// `people` and `places` go by the place in `tracts`.
-pub(crate) fn choose(land: &Land, tracts: &[TractId], people: &[f64], places: &[Place], g: &Givens, chance: Chance) -> Vec<Chosen> {
+/// How many goods a full market deals in: all that can be had by what is known there and
+/// that somebody asks for, to live on or to make something of.
+pub(crate) fn goods_traded(all: &Catalogue, knows: &dyn Fn(IdeaId) -> bool) -> usize {
+    let known = |ideas: &[IdeaId]| ideas.iter().all(|i| knows(*i));
+    // What a field, a herd or a wood gives. Whatever nothing in the facts makes grows by
+    // itself.
+    let mut had: Vec<bool> = all.goods.iter().map(|(id, _)| all.find.made_by[id].is_empty()).collect();
+    for (_, c) in all.crops.iter() { for (g, _) in &c.gives { had[g.index()] = false; } }
+    for (_, h) in all.herds.iter() { for (g, _) in h.gives.iter().chain(&h.killed) { had[g.index()] = false; } had[h.good.index()] = false; }
+    for (_, c) in all.crops.iter().filter(|c| known(&c.1.knows)) { for (g, _) in &c.gives { had[g.index()] = true; } }
+    for (_, h) in all.herds.iter().filter(|h| known(&h.1.knows)) { for (g, _) in h.gives.iter().chain(&h.killed) { had[g.index()] = true; } had[h.good.index()] = true; }
+
+    let mut open: Vec<&facts::Recipe> = all
+        .recipes
+        .rows()
+        .iter()
+        .filter(|r| !r.forbidden && known(&r.knows) && r.plant.is_none_or(|b| known(&all.builds[b].knows)))
+        .collect();
+    let mut asked: Vec<bool> = all.goods.rows().iter().map(|g| !g.serves.is_empty()).collect();
+    loop {
+        let before = open.len();
+        open.retain(|r| {
+            let can = r.takes.iter().all(|t| had[t.0.index()]) && (r.heat_mj <= 0.0 || r.fuels.is_empty() || r.fuels.iter().any(|f| had[f.index()]));
+            if !can { return true; }
+            for (g, _) in &r.makes { had[g.index()] = true; }
+            for (g, _) in r.takes.iter().chain(&r.wears) { asked[g.index()] = true; }
+            for g in &r.fuels { asked[g.index()] = true; }
+            false
+        });
+        if open.len() == before { break; }
+    }
+    had.iter().zip(&asked).filter(|(h, a)| **h && **a).count()
+}
+
+/// Hands that keep a full market which deals in so many goods.
+pub(crate) fn full_hands(goods: usize, g: &Givens) -> f64 { goods as f64 * g.get(&HANDS_A_GOOD) + g.get(&HALL_HANDS) }
+
+/// Hours a year that a market of a kind costs those who come to it: what its hands could
+/// have done elsewhere. People who have it at their door keep a part of the hands busy
+/// anyway, and so many keep them all.
+pub(crate) fn keep_hours(what: Market, full_hands: f64, at_the_door: f64, g: &Givens) -> f64 {
+    let (hands, feeds) = match what {
+        Market::Town => (full_hands, g.get(&FEEDS_A_MARKET)),
+        Market::Post => (g.get(&FIRST_HANDS), g.get(&FEEDS_A_POST)),
+    };
+    hands * g.get(&cost::YEAR_HOURS) * (1.0 - at_the_door / feeds.max(1.0)).max(0.0)
+}
+
+/// A post is enough where no other market is within reach. Everywhere else it takes a full
+/// one to be worth going to.
+pub(crate) fn least(next_km: f64, g: &Givens) -> Market { if next_km >= g.get(&FAR_KM) { Market::Post } else { Market::Town } }
+
+/// A market of the old country: its tract, what kind it is, and how far the next one was
+/// when it was held for the first time.
+pub(crate) struct Chosen { pub tract: TractId, pub what: Market, pub next_km: f64 }
+
+/// Which tracts can be walked to from one another without a boat: a number for each piece of
+/// dry land, by the place in `tracts`.
+fn on_one_shore(land: &Land, tracts: &[TractId]) -> Vec<u32> {
+    let mut at = vec![usize::MAX; land.tracts.len()];
+    for (i, t) in tracts.iter().enumerate() { at[t.index()] = i; }
+    let mut shore = vec![u32::MAX; tracts.len()];
+    for first in 0..tracts.len() {
+        if shore[first] != u32::MAX { continue; }
+        shore[first] = first as u32;
+        let mut list = vec![first];
+        while let Some(i) = list.pop() {
+            for b in &land.tracts[tracts[i]].beside {
+                let Some(o) = at.get(b.tract.index()).copied().filter(|o| *o != usize::MAX && shore[*o] == u32::MAX) else { continue };
+                shore[o] = first as u32;
+                list.push(o);
+            }
+        }
+    }
+    shore
+}
+
+/// `people` and `places` go by the place in `tracts`; `full` is the hands of a full market.
+pub(crate) fn choose(land: &Land, tracts: &[TractId], people: &[f64], places: &[Place], full: f64, g: &Givens, chance: Chance) -> Vec<Chosen> {
     let at: Vec<(f64, f64)> = tracts.iter().map(|t| land.tracts[*t].middle.km()).collect();
     let around = Around::new(at.clone(), 5.0);
-    let (each, winds, far) = (hours_a_km(g), g.get(&WINDS), g.get(&FAR_KM));
-    let keep = keep_hours(g);
+    // Nobody carts his corn over the sea to a market that is only near for a gull.
+    let shore = on_one_shore(land, tracts);
+    // They are country people, whatever they live from.
+    let (each, winds, far) = (hours_a_km(goes(g)[0], g), g.get(&WINDS), g.get(&FAR_KM));
+    let door: Vec<f64> = (0..tracts.len())
+        .into_par_iter()
+        .map(|i| {
+            let mut sum = 0.0;
+            around.within(at[i].0, at[i].1, g.get(&AT_THE_DOOR_KM), |j, _| if shore[j] == shore[i] { sum += people[j] });
+            sum
+        })
+        .collect();
     let mut now = vec![far; tracts.len()];
+    // What kind of market a place could have, if any, once it is known what it would save.
+    let holds = |i: usize, saved: f64, now: &[f64]| [Market::Town, least(now[i], g)].into_iter().find(|m| saved >= keep_hours(*m, full, door[i], g));
     // People do not all see the same worth in a place, and old chances count.
     let favour: Vec<f64> = tracts
         .iter()
@@ -82,24 +179,24 @@ pub(crate) fn choose(land: &Land, tracts: &[TractId], people: &[f64], places: &[
         .collect();
     let saves = |i: usize, now: &[f64]| -> f64 {
         let mut sum = 0.0;
-        around.within(at[i].0, at[i].1, far / winds, |j, d| sum += people[j] * (now[j] - d * winds).max(0.0));
+        around.within(at[i].0, at[i].1, far / winds, |j, d| if shore[j] == shore[i] { sum += people[j] * (now[j] - d * winds).max(0.0) });
         sum * each * favour[i]
     };
     // What a market would save only shrinks as others are held. So the best by an old sum is
     // reckoned afresh, and if it is still best it is the best of all.
     let first: Vec<(i64, Reverse<usize>)> = (0..tracts.len()).into_par_iter().map(|i| (saves(i, &now) as i64, Reverse(i))).collect();
-    let mut heap: BinaryHeap<(i64, Reverse<usize>)> = first.into_iter().filter(|f| f.0 as f64 >= keep).collect();
+    let mut heap: BinaryHeap<(i64, Reverse<usize>)> = first.into_iter().filter(|f| holds(f.1.0, f.0 as f64, &now).is_some()).collect();
     let mut out = Vec::new();
     while let Some((_, Reverse(i))) = heap.pop() {
         let fresh = saves(i, &now);
-        if fresh < keep { continue; }
+        let Some(what) = holds(i, fresh, &now) else { continue };
         let fresh = (fresh as i64, Reverse(i));
         if heap.peek().is_some_and(|next| *next > fresh) {
             heap.push(fresh);
             continue;
         }
-        out.push(Chosen { tract: tracts[i], next_km: now[i] / winds });
-        around.within(at[i].0, at[i].1, far / winds, |j, d| now[j] = now[j].min(d * winds));
+        out.push(Chosen { tract: tracts[i], what, next_km: now[i] / winds });
+        around.within(at[i].0, at[i].1, far / winds, |j, d| if shore[j] == shore[i] { now[j] = now[j].min(d * winds) });
     }
     out
 }
@@ -130,7 +227,7 @@ pub(crate) fn areas(land: &Land, markets: &[TractId], open: &dyn Fn(TractId) -> 
     near
 }
 
-/// Why a town stands here: the cause that counts most; else the good soil round about, if
+/// Why a market is held here: the cause that counts most; else the good soil round about, if
 /// it is better than usual; else that the next market was too far away.
 pub(crate) fn why(place: &Place, soil_here: f64, soil_usual: f64, next_km: f64, g: &Givens) -> Cause {
     match place.best(g) {

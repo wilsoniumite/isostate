@@ -1,8 +1,9 @@
-//! What this part remembers of each town and each street.
+//! What this part remembers of each town, each village and each street.
 
 use crate::homes::Home;
 use crate::worth::Curve;
 use base::*;
+use board::Market;
 use land::StreetPlan;
 use serde::{Deserialize, Serialize};
 
@@ -20,8 +21,12 @@ pub(crate) struct Town {
     /// The town its land went to when it ended.
     pub into: Option<TownId>,
     pub why: Said,
+    pub what: Market,
+    /// The village that was given this market, and is one again when it ends.
+    pub village: VillageId,
     pub harbour: bool,
-    /// Streets and tracts that belong to it, in the order of their ids.
+    /// Streets and tracts that belong to it, in the order of their ids. The lanes of its
+    /// villages are among them.
     pub streets: Vec<StreetId>,
     pub tracts: Vec<TractId>,
     pub area_m2: i64,
@@ -42,33 +47,78 @@ pub(crate) struct Town {
     pub offers: Vec<(TractId, f32)>,
     pub looked: Option<Day>,
 
-    // Rooms
+    // Rooms, those in its villages counted in
     pub lets: Vec<Let>,
     pub rooms: f32,
     pub empty: f32,
+    /// Ground built over in the town itself, and metres of its own streets.
     pub built_m2: i64,
+    pub streets_m: f32,
 
+    /// Everybody who belongs to it, and how many of them live in its villages.
     pub people: u32,
-    pub on_land: u32,
-    /// The most who ever lived here, and when.
+    pub country: u32,
+    /// Share of everybody whose rooms are in the town's own streets.
+    pub inside: f32,
+    /// The most who ever belonged to it, and when.
     pub most: (u32, Day),
     /// Since when the market has not been worth its keep.
     pub poor_since: Option<Day>,
 }
 
 impl Town {
-    pub fn new(key: Key, name: String, at: Spot, day: Day, why: Said, harbour: bool) -> Town {
+    #[allow(clippy::too_many_arguments)]
+    pub fn new(key: Key, name: String, at: Spot, day: Day, why: Said, what: Market, village: VillageId, harbour: bool) -> Town {
         Town {
-            key, name, at, node: None, founded: day, gone: None, into: None, why, harbour,
+            key, name, at, node: None, founded: day, gone: None, into: None, why, what, village, harbour,
             streets: Vec::new(), tracts: Vec::new(), area_m2: 0,
             poles: vec![Pole { at, share: 1.0 }], pace: [1.0; SECTORS], a_km: 0.0, homes: Vec::new(), curve: Curve::default(),
             usual_warm: 0.0, usual_saves: 0.0,
             offers: Vec::new(), looked: None,
-            lets: Vec::new(), rooms: 0.0, empty: 0.0, built_m2: 0,
-            people: 0, on_land: 0, most: (0, day), poor_since: None,
+            lets: Vec::new(), rooms: 0.0, empty: 0.0, built_m2: 0, streets_m: 0.0,
+            people: 0, country: 0, inside: 0.0, most: (0, day), poor_since: None,
         }
     }
     pub fn stands(&self) -> bool { self.gone.is_none() }
+    /// Those who live in the town itself.
+    pub fn own(&self) -> u32 { self.people.saturating_sub(self.country) }
+    /// Is a spot so far from the last houses that whoever works there lives there too?
+    pub fn is_out(&self, at: Spot) -> bool { at.far(self.at) > 2500.0 + maths::sqrt(self.built_m2.max(0) as f64) }
+}
+
+/// A place on a town's land where people live together. It has a name and lanes and no
+/// prices of its own: it trades at the town's. A town only ever comes about by giving a
+/// village a market, so every town stands on this list as well.
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub(crate) struct Village {
+    pub key: Key,
+    pub name: String,
+    pub at: Spot,
+    /// The tract it lies in. It sells where that sells.
+    pub tract: TractId,
+    pub began: Day,
+    /// Since when there is nothing left of it.
+    pub gone: Option<Day>,
+    /// The market that is held here, and how often one was begun.
+    pub market: Option<TownId>,
+    pub raised: u8,
+    /// Its lanes, in the order of their ids. While it holds a market they are the town's.
+    pub streets: Vec<StreetId>,
+    pub people: u32,
+}
+
+impl Village {
+    /// Is it a village today, neither a market nor a ruin?
+    pub fn stands(&self) -> bool { self.gone.is_none() && self.market.is_none() }
+}
+
+/// Whose a new street is to be.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub(crate) enum Belongs {
+    Town,
+    Village(VillageId),
+    /// Out among the fields: it joins the village next to it, or begins one.
+    Fields,
 }
 
 /// A place people go to every day, and which share of them.
@@ -89,8 +139,8 @@ pub(crate) struct Along {
     pub town: TownId,
     /// How far its plots reach back on each side.
     pub deep_m: f32,
-    /// A lane out among the fields.
-    pub country: bool,
+    /// The village it is a lane of. None: it is one of the town's own streets.
+    pub village: Option<VillageId>,
     /// Pounds a year that a room here saves its people in journeys, beside one at the edge.
     pub saves: f32,
     pub rooms: f32,
@@ -134,7 +184,7 @@ pub(crate) struct NewStreet {
     pub town: TownId,
     pub plan: StreetPlan,
     pub deep_m: f32,
-    pub country: bool,
+    pub belongs: Belongs,
     pub saves: f32,
     /// Houses of the first day, and the ground they stand on.
     pub first: Vec<First>,

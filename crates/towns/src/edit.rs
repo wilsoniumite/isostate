@@ -3,12 +3,14 @@
 //! comes will not last.
 
 use crate::Towns;
-use crate::ground::{self, Site};
+use crate::ground;
+use crate::markets;
 use crate::memory::NO_ANSWER;
 use crate::place::Cause;
+use crate::villages::{SHUT_M, Site};
 use crate::today::Today;
 use base::*;
-use board::{EditWhat, Happening, Look, Thing, Tray, What};
+use board::{EditWhat, Happening, Look, Market, Thing, Tray, What};
 use land::{GroundAct, Wet};
 
 fn by_hand(look: &Look, of: Vec<Thing>, at: Option<Spot>, said: Said) -> Happening {
@@ -20,28 +22,39 @@ pub(crate) fn edit(me: &mut Towns, look: &Look, edit: &EditWhat, tray: &mut Tray
         EditWhat::FoundTown { at, .. } => {
             let dry = look.land.under(*at).filter(|u| u.wet == Wet::Dry);
             let taken = me.towns.iter().any(|(_, t)| t.stands() && t.at.far(*at) < 1000.0);
-            let Some(under) = dry.filter(|_| !taken) else {
+            if dry.is_none() || taken {
                 tray.tell(by_hand(look, Vec::new(), Some(*at), Said::new("towns.by_hand.no_room")));
                 return true;
-            };
+            }
             // Where the player ended one, the player may begin one.
-            me.shut.retain(|s| s.far(*at) > ground::SHUT_M);
+            me.shut.retain(|s| s.far(*at) > SHUT_M);
             let today = Today::of(me, look);
+            // A market is given to a village: the one that was meant, or one that begins here
+            // where there is none for a mile.
+            const MEANT_M: f64 = 1500.0;
+            let Some(village) = me.village_near(*at, MEANT_M).or_else(|| me.begin_village(look, *at)) else { return true };
+            let tract = me.villages[village].tract;
             // The land comes to it that has it nearer. Where no town is there is no saying what
             // a mile costs, and it begins with the ground it stands on.
-            let hour = me.sells.get(under.tract).copied().flatten().and_then(|t| today.hour(look, t));
-            let mut comes = hour.map_or(Vec::new(), |h| ground::draws(me, look, &today, under.tract, h).1);
-            if comes.is_empty() { comes.push(under.tract); }
-            let id = me.found(look, Site { at: *at, cause: Cause::ByHand, comes }, tray);
+            let hour = me.sells.get(tract).copied().flatten().and_then(|t| today.hour(look, t));
+            let draws = hour.map(|h| ground::draws(me, look, &today, tract, h));
+            // Out of reach of any other it begins as a post, like anybody's.
+            let what = draws.as_ref().map_or(Market::Post, |d| markets::least(d.next_km, look.givens));
+            let mut comes = draws.map_or(Vec::new(), |d| d.comes);
+            if comes.is_empty() { comes.push(tract); }
+            let id = me.raise(look, Site { village, what, cause: Cause::ByHand, comes }, tray);
             tray.tell(by_hand(look, vec![Thing::Town(id)], Some(*at), Said::new("towns.by_hand.founded").with(Arg::Town(id))));
             true
         }
         EditWhat::Rename { thing: Thing::Town(id), name } => {
             if me.towns.get(*id).is_none() { return false; }
-            if name.trim().is_empty() || me.towns.iter().any(|(o, t)| o != *id && t.name == *name) {
+            let village = me.towns[*id].village;
+            if name.trim().is_empty() || me.villages.iter().any(|(v, x)| v != village && x.name == name.trim()) {
                 tray.tell(by_hand(look, vec![Thing::Town(*id)], None, Said::new("towns.by_hand.name_taken").with(Arg::Name(name.clone()))));
-            } else if let Some(t) = me.towns.get_mut(*id) {
-                t.name = name.trim().to_string();
+            } else {
+                // It keeps the name when its market has gone.
+                me.towns[*id].name = name.trim().to_string();
+                me.villages[village].name = name.trim().to_string();
             }
             true
         }

@@ -16,6 +16,7 @@ mod planet;
 mod run;
 mod setup;
 mod showroom;
+mod towns;
 mod view;
 
 use args::Args;
@@ -29,11 +30,12 @@ pub(crate) struct Command {
     pub run: fn(&mut Args) -> Result<(), String>,
 }
 
-static COMMANDS: [Command; 11] = [
+static COMMANDS: [Command; 12] = [
     planet::MAKE,
     planet::LOOK,
     run::RUN,
     run::CHECK,
+    towns::TOWNS,
     compare::COMPARE,
     view::VIEW,
     figures::FIGURES,

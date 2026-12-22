@@ -60,7 +60,7 @@ pub(crate) fn begin(planet: &Planet, region: &Region, facts: Arc<Catalogue>, beg
     told.next(Said::new("world.begin.water"), WATER)?;
     let ways = Ways::from_water(&land, &facts);
     told.next(Said::new("world.begin.planning"), PLANNING)?;
-    let opening = towns::plan(&land, &ways, &facts, beginning, Chance::new(beginning.seed));
+    let opening = towns::plan(&land, &ways, &facts, &givens, beginning, Chance::new(beginning.seed));
 
     told.next(Said::new("world.begin.prices"), PRICES)?;
     let towns = opening.towns.len();

@@ -21,6 +21,8 @@ pub struct Happening {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
 pub enum What {
     TownFounded, TownGone, TownOvertook,
+    /// A post is a market and no town ([`crate::Market`]), so the news of towns is not about it.
+    PostFounded, PostGone,
     WorksOpened, WorksGrew, WorksChanged, WorksSlack, WorksClosed, WorksSold, WorksReopened,
     MineSunk, MineSpent, OreFound, HoleDry,
     WayOpened, WayBettered, WayClosed, HousesBuilt, PublicOpened, ProjectStopped,

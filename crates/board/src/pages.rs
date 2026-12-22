@@ -68,6 +68,17 @@ impl Board {
     }
 }
 
+/// What kind of market is held at a place (TOY.md, 1). Whoever trades there need not care.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
+pub enum Market {
+    /// A full market, with a council, and a name everybody knows.
+    #[default]
+    Town,
+    /// A small and dear one, where nobody can reach a town: a landing on new land, a mine
+    /// beyond the range. It has prices, a merchant and a purse, and no council.
+    Post,
+}
+
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct TownLine {
     pub key: Key,
@@ -77,13 +88,16 @@ pub struct TownLine {
     pub founded: Day,
     pub gone: Option<Day>,
     pub why_here: Said,
-    /// Those who live in the town itself, and those on the land that sells here. Nobody is
-    /// in both. Councils plan for the first, markets serve both.
+    pub what: Market,
+    /// Those whose rooms are in the town's own streets, and those in the villages on the land
+    /// that sells here. Nobody is in both. Councils plan for the first, markets serve both.
     pub people: u32,
     pub country: u32,
-    /// Square kilometres that sell here, and square metres built over.
+    /// Square kilometres that sell here, and square metres built over in the town itself.
     pub area_km2: f32,
     pub built_m2: i64,
+    /// Metres of streets in the town itself, without the lanes of its villages.
+    pub streets_m: f32,
     /// Rent of a square metre of ground for a year, in the middle and at the edge.
     pub ground: [Price; 2],
     pub rooms: u32,
@@ -93,6 +107,8 @@ pub struct TownLine {
 }
 
 impl TownLine {
+    /// A post trades like a town and is none: it is not counted, ranked or named among them.
+    pub fn is_town(&self) -> bool { self.what == Market::Town }
     /// Everybody who belongs to it, in the town and on its land.
     pub fn everybody(&self) -> u32 { self.people + self.country }
 }

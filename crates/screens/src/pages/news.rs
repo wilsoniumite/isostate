@@ -21,7 +21,7 @@ pub(crate) fn kind(what: What) -> &'static str {
         What::Hunger | What::Sickness => "hunger",
         What::HarvestPoor | What::HarvestGood => "harvests",
         What::PriceRan | What::GoodFirst | What::GoodGone | What::FirmFounded | What::FirmFailed | What::BankFailed | What::BankShort => "markets",
-        What::TownFounded | What::TownGone | What::TownOvertook | What::Settlers | What::HousesBuilt => "towns",
+        What::TownFounded | What::TownGone | What::TownOvertook | What::PostFounded | What::PostGone | What::Settlers | What::HousesBuilt => "towns",
         What::IdeaFirst | What::IdeaSpread | What::IdeaForgotten => "inventions",
         What::WorksOpened | What::WorksGrew | What::WorksChanged | What::WorksSlack | What::WorksClosed | What::WorksSold | What::WorksReopened => "works",
         What::MineSunk | What::MineSpent | What::OreFound | What::HoleDry | What::WayOpened | What::WayBettered | What::WayClosed | What::ProjectStopped => "works",

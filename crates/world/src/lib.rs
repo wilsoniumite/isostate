@@ -79,6 +79,7 @@ mod wares;
 
 pub use given::GIVENS;
 pub use kept::Ground;
+pub use towns::{Tally, TownTally};
 
 use base::*;
 use board::{Beginning, Board, Card, Edit, Happening, Thing};
@@ -179,6 +180,8 @@ impl World {
     pub fn books(&self) -> &Books { &self.books }
     pub fn facts(&self) -> &Arc<Catalogue> { &self.facts }
     pub fn givens(&self) -> &Givens { &self.givens }
+    /// How its markets lie, for whoever tries the world without a picture.
+    pub fn tally(&self) -> Tally { self.parts.towns.tally(&look!(self)) }
     /// Asks the part it belongs to. Where several have something to say of a thing, what
     /// they say is joined, its owner's first.
     pub fn card(&self, of: Thing) -> Option<Card> { cards::card(self, of) }

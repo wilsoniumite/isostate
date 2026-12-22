@@ -1,17 +1,17 @@
 //! The ground itself: buying it for a street, letting it to works, agreeing leases afresh
-//! when they run out, and what a piece of land asks itself once a year: is this still my
-//! market, would a market pay here, should I be cut in two?
+//! when they run out; what a piece of land asks itself once a year: is this still my market,
+//! should I be cut in two? And the one sum by which a market is founded, kept and ended.
 
 use crate::Towns;
 use crate::given::*;
+use crate::markets;
 use crate::memory::*;
-use crate::place::{self, Cause};
 use crate::streets::{self, Deed};
 use crate::today::{self, Today};
 use base::*;
 use board::{LivesOn, Look, Tray};
 use books::{BookAct, Deal, Leased, Terms, Why};
-use land::{GroundAct, Land, SiteUse, Use};
+use land::{GroundAct, SiteUse, Use};
 use market::Ask;
 use std::collections::{BTreeMap, BTreeSet, VecDeque};
 use ways::Reaching;
@@ -180,7 +180,6 @@ pub(crate) enum TractWish {
     Moves { tract: TractId, from: Option<TownId>, to: TownId },
     /// Its farmer has gone to another market already.
     Follows { tract: TractId, to: TownId },
-    Founds { tract: TractId },
     Lane(Box<Deed>),
 }
 
@@ -202,7 +201,6 @@ pub(crate) fn turn(me: &Towns, look: &Look, today: &Today, tract: TractId) -> Op
         Some(_) => {}
         None => if let Some((from, to)) = better_market(me, look, today, tract) { return Some(TractWish::Moves { tract, from, to }); },
     }
-    if might_found(me, look, today, tract) { return Some(TractWish::Founds { tract }); }
     let town = me.sells.get(tract).copied().flatten()?;
     streets::farm_lane(me, look, today, tract, town).map(|d| TractWish::Lane(Box::new(d)))
 }
@@ -251,16 +249,16 @@ fn dearest_crop(look: &Look, town: TownId) -> f64 {
         .fold(0.0, f64::max)
 }
 
-// ---------------------------------------------------------------- founding
+// ---------------------------------------------------------------- what a market saves
 
-/// What it costs a head in the country to be a kilometre further from the market, and what
-/// it costs whatever the way: pounds a year.
-#[derive(Clone, Copy)]
-pub(crate) struct Carting { pub a_km: f64, pub walk_km: f64, pub cart_km: f64, pub load: f64, pub tonnes: f64 }
+/// What it costs a head to be so far from its market, in pounds a year. By `[farm, works]`,
+/// as in `markets::goes`.
+#[derive(Clone, Copy, Debug)]
+pub(crate) struct Carting { pub walk_km: [f64; 2], pub tonnes: [f64; 2], pub cart_km: f64, pub load: f64 }
 
 pub(crate) fn carting(look: &Look, hour: f64) -> Carting {
     let g = look.givens;
-    let walk_km = 2.0 * g.get(&MARKET_TRIPS) / g.get(&WALKS_KMH) * g.get(&HOUR_WORTH) * hour;
+    let goes = markets::goes(g);
     let rates = &look.board.rates;
     // The road that carts wear for themselves: that is what a new market will have.
     let worn = look
@@ -272,138 +270,84 @@ pub(crate) fn carting(look: &Look, hour: f64) -> Carting {
         .filter(|r| r.tonne_km > 0.0)
         .min_by(|a, b| a.tonne_km.total_cmp(&b.tonne_km));
     let (cart_km, load) = worn.map_or((g.get(&CART_HOURS) * hour, 0.0), |r| (r.tonne_km, 2.0 * r.tonne_load));
-    let tonnes = g.get(&TONNES_A_HEAD);
-    Carting { a_km: walk_km + tonnes * cart_km, walk_km, cart_km, load, tonnes }
+    Carting { walk_km: goes.map(|x| markets::walk_hours_a_km(x, g) * hour), tonnes: goes.map(|x| x.tonnes), cart_km, load }
 }
 
-/// People who live from a tract: farm hands and the hands of any works on it, with those
-/// they feed.
-fn heads_on(look: &Look, today: &Today, tract: TractId) -> f64 {
-    let farm = look.board.tracts.get(tract).map_or(0.0, |t| t.hands as f64);
-    let works: f64 = today.sited.iter().filter(|s| s.tract == tract).map(|s| s.hands as f64).sum();
-    (farm + works) * look.given(&HEADS_A_HAND)
-}
-
-/// Is it worth looking about? A guess from the land right here, before anybody measures.
-fn might_found(me: &Towns, look: &Look, today: &Today, tract: TractId) -> bool {
-    let Some(town) = me.sells.get(tract).copied().flatten() else { return false };
-    let Some(hour) = today.hour(look, town) else { return false };
-    let t = &look.land.tracts[tract];
-    let (mut heads, mut m2) = (0.0, 0.0);
-    for id in std::iter::once(tract).chain(t.beside.iter().map(|b| b.tract)) {
-        let Some(o) = look.land.tracts.get(id).filter(|o| o.into.is_empty()) else { continue };
-        heads += look.board.tracts.get(id).map_or(0.0, |x| x.hands as f64) * look.given(&HEADS_A_HAND);
-        m2 += o.area_m2 as f64;
+impl Carting {
+    /// Pounds a year for a head of one kind, at so many kilometres by road, if a tonne costs
+    /// `a_tonne` on the ways that are there. Never more than on a track that carts have worn:
+    /// where many go to one market they soon have one, and a market that is wished for is not
+    /// to look better than one that stands only because its track is thought of already.
+    pub fn a_head(&self, kind: usize, km: f64, a_tonne: Option<f64>) -> f64 {
+        let worn = self.load + self.cart_km * km;
+        self.walk_km[kind] * km + self.tonnes[kind] * a_tonne.map_or(worn, |a| a.min(worn))
     }
-    let hands_by: f64 = today.sited.iter().filter(|s| s.gate.far(t.middle) < 2000.0).map(|s| s.hands as f64).sum();
-    if heads <= 0.0 && hands_by <= 0.0 { return false; }
-    let far = look.given(&FAR_KM);
-    let km = reach(look, tract).map_or(far, |r| if r.near.is_some() { (r.km as f64).min(far) } else { far });
-    let c = carting(look, hour);
-    // All land nearer to here than to the old market, as if it were like this.
-    let half = km / 2.0;
-    let guess = heads / (m2 / 1.0e6).max(0.01) * maths::PI * half * half * (km / 2.0) * c.a_km;
-    // The people of a works or a pit close by would have it at their door.
-    let works = hands_by * look.given(&HEADS_A_HAND) * km * c.a_km;
-    guess + works > market_keep(look, hour) * 0.5
+    /// The same for some of each kind.
+    pub fn of(&self, heads: [f64; 2], km: f64, a_tonne: Option<f64>) -> f64 { heads[0] * self.a_head(0, km, a_tonne) + heads[1] * self.a_head(1, km, a_tonne) }
 }
 
-pub(crate) fn market_keep(look: &Look, hour: f64) -> f64 { look.given(&MARKET_HANDS) * look.given(&cost::YEAR_HOURS) * hour }
+/// The nearest market of a tract that stands, `but` one: how many kilometres by road, and
+/// pounds for a tonne. None where there is none within reach.
+pub(crate) fn nearest_but(me: &Towns, look: &Look, tract: TractId, but: Option<TownId>) -> Option<(f64, f64)> {
+    let r = reach(look, tract)?;
+    [(r.near, r.km), (r.next, r.next_km)]
+        .into_iter()
+        .filter_map(|(town, km)| town.map(|t| (t.0, km as f64, t.1 as f64)))
+        .find(|(t, km, _)| Some(*t) != but && *km < look.given(&FAR_KM) && me.towns.get(*t).is_some_and(|t| t.stands()))
+        .map(|(_, km, a_tonne)| (km, a_tonne))
+}
 
-/// A place where a market would pay: the spot, the reason, and the land that would come to
-/// it at once.
-pub(crate) struct Site { pub at: Spot, pub cause: Cause, pub comes: Vec<TractId> }
+/// What a market at one place would do for the country round it.
+pub(crate) struct Draws {
+    /// Pounds a year that everybody would save who has it nearer than the one they go to.
+    pub saved: f64,
+    /// The land they live on.
+    pub comes: Vec<TractId>,
+    /// People who would have it at their door.
+    pub at_the_door: f64,
+    /// Kilometres by road to the market of today; `FAR_KM` where there is none within reach.
+    pub next_km: f64,
+}
 
 /// Walks outward from a tract over all land that has it nearer here than to where it goes
-/// now. Gives what the people on it would save in a year, the land itself, and how far the
-/// market of today is.
-pub(crate) fn draws(me: &Towns, look: &Look, today: &Today, tract: TractId, hour: f64) -> (f64, Vec<TractId>, f64) {
+/// now.
+pub(crate) fn draws(me: &Towns, look: &Look, today: &Today, tract: TractId, hour: f64) -> Draws {
     let land = look.land;
     let c = carting(look, hour);
-    let (winds, far) = (look.given(&WINDS), look.given(&FAR_KM));
+    let (winds, far, door_m) = (look.given(&WINDS), look.given(&FAR_KM), look.given(&AT_THE_DOOR_KM) * 1000.0);
     let middle = land.tracts[tract].middle;
-    let to_here = |at: Spot| at.far(middle) / 1000.0 * winds;
-    let pounds = |km: f64| c.walk_km * km + c.tonnes * (c.load + c.cart_km * km);
     // Towns so young that the last sweep over the land did not know them.
     let young: Vec<Spot> = me.towns.iter().filter(|(_, t)| t.stands() && look.day - t.founded < 2 * 365).map(|(_, t)| t.at).collect();
-    let now = |id: TractId, at: Spot| -> (f64, f64) {
-        let r = reach(look, id);
-        let (mut km, mut cost) = match r.and_then(|r| r.near.map(|n| (r.km as f64, n.1 as f64))) {
-            Some((km, a_tonne)) if km < far => (km, c.walk_km * km + c.tonnes * a_tonne),
-            _ => (far, pounds(far)),
-        };
+    let now = |id: TractId, at: Spot| -> (f64, Option<f64>) {
+        let (mut km, mut a_tonne) = nearest_but(me, look, id, None).map_or((far, None), |x| (x.0, Some(x.1)));
         for y in &young {
             let k = y.far(at) / 1000.0 * winds;
-            if pounds(k) < cost { (km, cost) = (k, pounds(k)); }
+            if c.a_head(0, k, None) < c.a_head(0, km, a_tonne) { (km, a_tonne) = (k, None); }
         }
-        (km, cost)
+        (km, a_tonne)
     };
-    let mut saved = 0.0;
-    let mut comes: Vec<TractId> = Vec::new();
+    let mut out = Draws { saved: 0.0, comes: Vec::new(), at_the_door: 0.0, next_km: now(tract, middle).0 };
     let mut met: BTreeSet<TractId> = BTreeSet::from([tract]);
     let mut queue = VecDeque::from([tract]);
     while let Some(id) = queue.pop_front() {
         let t = &land.tracts[id];
-        let gain = now(id, t.middle).1 - pounds(to_here(t.middle));
-        if gain <= 0.0 { continue; }
-        saved += gain * heads_on(look, today, id);
-        comes.push(id);
+        let ((km, a_tonne), crow_m) = (now(id, t.middle), t.middle.far(middle));
+        let here = crow_m / 1000.0 * winds;
+        if c.a_head(0, here, None) >= c.a_head(0, km, a_tonne) { continue; }
+        let heads = today.live.get(id).map_or([0.0; 2], |h| h.map(|x| x as f64));
+        out.saved += c.of(heads, km, a_tonne) - c.of(heads, here, None);
+        if crow_m <= door_m { out.at_the_door += heads[0] + heads[1]; }
+        out.comes.push(id);
         for b in &t.beside {
             let Some(o) = land.tracts.get(b.tract) else { continue };
             if o.into.is_empty() && !o.is_water() && met.insert(b.tract) { queue.push_back(b.tract); }
         }
     }
-    (saved, comes, now(tract, middle).0)
+    out
 }
 
-/// Nobody founds a town again so near to where the player has ended one (treaty 43).
-pub(crate) const SHUT_M: f64 = 3000.0;
-
-/// Would a market here be worth its keep to those it saves the way? If so, the best place
-/// for it within an hour's walk.
-pub(crate) fn weigh(me: &Towns, look: &Look, today: &Today, tract: TractId) -> Option<Site> {
-    let land = look.land;
-    let town = me.sells.get(tract).copied().flatten()?;
-    let hour = today.hour(look, town)?;
-    let (saved, comes, next_km) = draws(me, look, today, tract, hour);
-    if saved < market_keep(look, hour) { return None; }
-    let middle = land.tracts[tract].middle;
-
-    // The best place among those near by. A works with many hands is a reason by itself.
-    let offers = place::offers(land, look.facts);
-    let g = look.givens;
-    const NEAR_M: f64 = 3500.0;
-    let mut best: Option<(f64, TractId, Cause)> = None;
-    for id in comes.iter().filter(|id| land.tracts[**id].middle.far(middle) < NEAR_M) {
-        let t = &land.tracts[*id];
-        if me.shut.iter().any(|s| s.far(t.middle) < SHUT_M) { continue; }
-        let mut p = offers.get(id).copied().unwrap_or_default();
-        if t.by_sea { p.harbour = place::harbour(land, t.middle); }
-        let works = today.sited.iter().filter(|s| s.tract == *id).max_by(|a, b| a.hands.total_cmp(&b.hands).then(b.works.cmp(&a.works)));
-        let hands = works.map_or(0.0, |w| w.hands as f64 / g.get(&MARKET_HANDS));
-        let (cause, _) = p.best(g).unwrap_or((Cause::Far(0.0), 0.0));
-        let cause = works.filter(|_| hands >= 1.0).map_or(cause, |w| Cause::Works(w.works));
-        let level = maths::ease(0.05, 0.25, t.slope as f64);
-        let worth = 1.0 + p.pull(g) + hands.min(3.0) * 0.3 - level - t.middle.far(middle) / 10_000.0;
-        if best.is_none_or(|b| worth > b.0) { best = Some((worth, *id, cause)); }
-    }
-    let (_, at, cause) = best?;
-    let cause = match cause {
-        Cause::Far(_) => Cause::Far((next_km / look.given(&WINDS)) as f32),
-        other => other,
-    };
-    Some(Site { at: place::stand(land, at, cause), cause, comes })
-}
-
-/// The lanes of a tract, with their houses, for when it comes under another town.
-pub(crate) fn lanes_on(me: &Towns, land: &Land, day: Day, tract: TractId) -> Vec<StreetId> {
-    let t = &land.tracts[tract];
-    land.streets_in(&t.edge.bounds(), day)
-        .into_iter()
-        .filter(|s| me.streets.get(*s).and_then(|a| a.as_ref()).is_some_and(|a| a.country))
-        .filter(|s| {
-            let line = &land.streets[*s].line;
-            line.at(line.length_m() / 2.0).is_some_and(|m| t.edge.holds(m.0))
-        })
-        .collect()
+/// Hands of a full market that deals in all the goods known in a town.
+pub(crate) fn full_hands(look: &Look, town: TownId) -> f64 {
+    let known = |i: IdeaId| if town.index() < look.board.known.rows() { look.board.knows(town, i) } else { look.facts.ideas[i].year <= calendar::FIRST_YEAR };
+    markets::full_hands(markets::goods_traded(look.facts, &known), look.givens)
 }

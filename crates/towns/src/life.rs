@@ -1,21 +1,20 @@
-//! How a town begins, how land comes under another one, and how a town ends.
+//! How land and lanes come under another town, and how a market grows, shrinks or ends.
 //!
-//! All three go by one sum: what the walking and carting it saves is worth to everybody
-//! who comes, against the hands that keep a market. A town that has people of its own
-//! counts them in, so it outlives the reason it was founded for by as long as they stay.
+//! Founding (`villages.rs`), keeping and ending go by one sum: what the walking and carting
+//! it saves is worth to everybody who comes, against the hands that keep it. A market is not
+//! given up as long as it still has the customers that such a market lives on, or one could
+//! be founded for its people and ended for its savings in turn.
 
 use crate::Towns;
 use crate::given::*;
-use crate::ground::{self, Site};
-use crate::layout;
+use crate::ground;
+use crate::markets;
 use crate::memory::*;
-use crate::name;
 use crate::place;
 use crate::today::Today;
 use base::*;
-use board::{Call, Happening, Look, Thing, Tray, What};
-use land::{GroundAct, Land, StreetPlan};
-use ways::{NodeWhat, WayAct};
+use board::{Call, Happening, Look, Market, Thing, Tray, What};
+use land::{GroundAct, Land};
 
 /// So many of the largest towns are kept in order, for the news.
 const FIRST_TOWNS: usize = 12;
@@ -27,6 +26,21 @@ fn take_out<T: Ord>(list: &mut Vec<T>, what: &T) {
     if let Ok(i) = list.binary_search(what) { list.remove(i); }
 }
 
+/// Is a market worth its keep? Pounds a year.
+#[derive(Clone, Copy, Debug)]
+pub(crate) struct Worth {
+    /// What its people and its country save because they need not go to the next one.
+    pub saves: f64,
+    /// What the hands of a full market cost there, and those of a post.
+    pub full: f64,
+    pub post: f64,
+    /// Kilometres by road to the next market; `FAR_KM` if none is within reach.
+    pub next_km: f64,
+}
+impl Worth {
+    pub fn keep(&self, what: Market) -> f64 { if what == Market::Town { self.full } else { self.post } }
+}
+
 impl Towns {
     /// Tracts that were cut in two since yesterday sell where their parent did.
     pub(crate) fn catch_up(&mut self, land: &Land) {
@@ -35,6 +49,10 @@ impl Towns {
             let from = land.tracts[id].from;
             let town = from.and_then(|p| self.sells.get(p).copied().flatten());
             self.sells.add(town);
+            // A village lies on one side of the cut.
+            if let Some(p) = from {
+                for (_, v) in self.villages.iter_mut().filter(|(_, v)| v.tract == p) { v.tract = land.tract_at(v.at).unwrap_or(id); }
+            }
             let Some(t) = town.and_then(|t| self.towns.get_mut(t)) else { continue };
             if let Some(p) = from { take_out(&mut t.tracts, &p); }
             put_in(&mut t.tracts, id);
@@ -42,19 +60,18 @@ impl Towns {
     }
 
     /// Streets that others had laid out: a street for the houses of a works, a player's own.
-    pub(crate) fn adopt(&mut self, land: &Land, tray: &mut Tray) {
+    pub(crate) fn adopt(&mut self, look: &Look, tray: &mut Tray) {
+        let land = look.land;
         while self.streets.len() < land.streets.len() { self.streets.add(None); }
         let new: Vec<StreetId> = self.streets.iter().filter(|(id, a)| a.is_none() && land.streets[*id].gone.is_none()).map(|x| x.0).collect();
         for id in new {
             let s = &land.streets[id];
             let Some(town) = self.standing(s.town) else { continue };
-            // Laid for a town that has ended since: the land hears whose it is now.
-            if town != s.town { tray.ground(Party::Council(town), NO_ANSWER, GroundAct::StreetTo { street: id, town }); }
-            let t = &self.towns[town];
-            let middle = s.line.at(s.line.length_m() / 2.0).map_or(t.at, |m| m.0);
-            let country = middle.far(t.at) > 2500.0 + maths::sqrt(t.built_m2.max(0) as f64);
+            let at = self.towns[town].at;
+            let middle = s.line.at(s.line.length_m() / 2.0).map_or(at, |m| m.0);
+            let belongs = if self.towns[town].is_out(middle) { Belongs::Fields } else { Belongs::Town };
             let deep_m = place::lands("STREET_DEEP_M", 40.0) as f32;
-            self.enter_street(id, town, deep_m, country, 0.0);
+            self.enter_street(look, id, s.town, middle, deep_m, belongs, 0.0, tray);
         }
     }
 
@@ -68,10 +85,32 @@ impl Towns {
         }
     }
 
-    pub(crate) fn enter_street(&mut self, id: StreetId, town: TownId, deep_m: f32, country: bool, saves: f32) {
+    /// A street has come about that was asked for in the name of a town. Gives the town it
+    /// belongs to, which may be another by now.
+    #[allow(clippy::too_many_arguments)]
+    pub(crate) fn enter_street(&mut self, look: &Look, id: StreetId, asked: TownId, middle: Spot, deep_m: f32, belongs: Belongs, saves: f32, tray: &mut Tray) -> Option<TownId> {
+        let mut town = self.standing(asked)?;
+        // The town may have ended while the surveyor was out, and is a village again; or the
+        // village may have been given a market.
+        let mut village = match belongs {
+            Belongs::Town => (town != asked).then(|| self.towns[asked].village),
+            Belongs::Village(v) => Some(v),
+            Belongs::Fields => self.village_for(look, middle),
+        };
+        if let Some(v) = village {
+            let sells = self.sells.get(self.villages[v].tract).copied().flatten();
+            match self.villages[v].market {
+                Some(t) => (town, village) = (t, None),
+                None => town = sells.filter(|t| self.towns[*t].stands()).unwrap_or(town),
+            }
+        }
         while self.streets.len() <= id.index() { self.streets.add(None); }
-        self.streets[id] = Some(Along { town, deep_m, country, saves, rooms: 0.0, let_out: 0.0, ask: Price::default(), asked: None, empty_since: None, clearing: None });
+        self.streets[id] = Some(Along { town, deep_m, village, saves: if village.is_some() { 0.0 } else { saves }, rooms: 0.0, let_out: 0.0, ask: Price::default(), asked: None, empty_since: None, clearing: None });
         put_in(&mut self.towns[town].streets, id);
+        if let Some(v) = village { put_in(&mut self.villages[v].streets, id); }
+        // Laid for one town and come to another: the land hears whose it is.
+        if town != asked { tray.ground(Party::Council(town), NO_ANSWER, GroundAct::StreetTo { street: id, town }); }
+        Some(town)
     }
 
     pub(crate) fn move_tract(&mut self, land: &Land, day: Day, tract: TractId, to: TownId, tray: &mut Tray) {
@@ -92,7 +131,9 @@ impl Towns {
         put_in(&mut t.tracts, tract);
         t.area_m2 += m2;
         self.sells[tract] = Some(to);
-        for s in ground::lanes_on(self, land, day, tract) { self.move_street(s, to, tray); }
+        // A village goes with the ground it lies on, and all of its lanes go with it.
+        let lanes: Vec<StreetId> = self.villages.iter().filter(|(_, v)| v.tract == tract && v.stands()).flat_map(|(_, v)| v.streets.iter().copied()).collect();
+        for s in lanes { self.move_street(s, to, tray); }
     }
 
     /// A street goes to another town with its houses, its landlords and its leases. The land
@@ -117,126 +158,86 @@ impl Towns {
         t.lets.extend(go);
     }
 
-    /// A town begins: a name, a point on the roads, its first streets, and the land that has
-    /// it nearer here. The people on that land come along; others come if they like it.
-    pub(crate) fn found(&mut self, look: &Look, site: Site, tray: &mut Tray) -> TownId {
-        let land = look.land;
-        let key = crate::first::key_of_town(land, site.at);
-        let name = name::name(land, site.at, &|n| self.towns.iter().any(|(_, t)| t.name == n), look.chance.who(key));
-        let why = site.cause.said();
-        let town = Town::new(key, name, site.at, look.day, why.clone(), place::has_landing(land, site.at));
-        let id = self.towns.add(town);
-        let tag = self.ask(Asked::Node(id));
-        tray.way(Party::Council(id), tag, WayAct::Node { at: site.at, what: NodeWhat::Town(id) });
-        tray.call(Call::TownFounded { town: id });
-        for t in site.comes {
-            let from = self.sells[t];
-            self.move_tract(land, look.day, t, id, tray);
-            tray.call(Call::District { tract: t, from, to: id });
-        }
-
-        // The cottages by the shaft and the inn at the ford are in the town now.
-        for s in self.towns[id].streets.clone() {
-            let line = &land.streets[s].line;
-            let near = line.nearest(site.at).is_some_and(|n| n.2 < 600.0);
-            if let (true, Some(a)) = (near, self.streets.get_mut(s).and_then(|a| a.as_mut())) { a.country = false; }
-        }
-
-        // A street along the road that is there, or two towards the nearest towns.
-        let luck = look.chance.who(key).why("the first streets");
-        let mut lines: Vec<Line> = Vec::new();
-        const FIRST_M: f64 = 180.0;
-        for l in look.ways.links_in(&base::geo::Bounds::of(&[site.at]).grown(150.0), look.day) {
-            let link = &look.ways.links[l];
-            if link.closed.is_some() || look.facts.way_kinds[link.kind].medium != facts::Medium::Road { continue; }
-            let Some((_, along, far)) = link.line.nearest(site.at) else { continue };
-            if far > 120.0 { continue; }
-            let (from, to) = ((along - FIRST_M).max(0.0), (along + FIRST_M).min(link.line.length_m()));
-            let steps = ((to - from) / 40.0).ceil().max(1.0) as i32;
-            lines.push(Line((0..=steps).filter_map(|i| link.line.at(from + (to - from) * i as f64 / steps as f64).map(|x| x.0)).collect()));
-            break;
-        }
-        if lines.is_empty() {
-            let mut others: Vec<Spot> = self.towns.iter().filter(|(o, t)| *o != id && t.stands()).map(|(_, t)| t.at).collect();
-            others.sort_by(|a, b| a.far(site.at).total_cmp(&b.far(site.at)).then(a.cmp(b)));
-            let toward = others.first().map_or(luck.between(0.0, maths::TAU), |o| maths::atan2(o.y as f64 - site.at.y as f64, o.x as f64 - site.at.x as f64));
-            for (i, h) in [toward, toward + maths::PI].into_iter().enumerate() {
-                lines.extend(layout::road(land, site.at, h, FIRST_M, luck.nth(i as i64)));
-            }
-        }
-        for line in lines {
-            const DEEP_M: f64 = 30.0;
-            let ground = layout::ground_under(land, &line, DEEP_M, 2);
-            let new = NewStreet { town: id, plan: StreetPlan::OldRoad, deep_m: DEEP_M as f32, country: false, saves: 0.0, first: Vec::new(), ground, price_m2: 0.0, wish: None };
-            self.lay(tray, Party::Council(id), line, new);
-        }
-
-        let mut of = vec![Thing::Town(id)];
-        of.extend(site.cause.thing());
-        tray.tell(Happening {
-            day: look.day,
-            what: What::TownFounded,
-            of,
-            at: Some(site.at),
-            said: Said::new("towns.founded").with(Arg::Town(id)),
-            because: Some(why),
-            weight: 1.5,
-        });
-        id
-    }
-
-    /// Once a year: is what this market saves still worth the hands that keep it?
-    pub(crate) fn worth_its_keep(&self, look: &Look, today: &Today, id: TownId) -> Option<(f64, f64)> {
+    /// What would everybody have to spend more, if this market were not there?
+    pub(crate) fn worth_its_keep(&self, look: &Look, today: &Today, id: TownId) -> Option<Worth> {
         let t = &self.towns[id];
         let hour = today.hour(look, id)?;
+        let g = look.givens;
         let c = ground::carting(look, hour);
-        let far = look.given(&FAR_KM);
-        // How much further everybody would have to go: the difference in pounds for a tonne
-        // says how many kilometres of road lie between the two markets.
-        let further = |r: &ways::Reaching| -> f64 {
-            let to_us = r.near.filter(|n| n.0 == id).map(|n| n.1 as f64);
-            let Some(ours) = to_us else { return 0.0 };
-            match r.next {
-                Some((_, next)) => ((next as f64 - ours) / c.cart_km.max(1e-9)).clamp(0.0, far),
-                None => (far - r.km as f64).max(0.0),
-            }
+        let far = g.get(&FAR_KM);
+        // Kilometres to us, and to whichever market would be next.
+        let ways = |tract: TractId| -> Option<(f64, Option<f64>, f64, Option<f64>)> {
+            let r = ground::reach(look, tract)?;
+            let ours = [(r.near, r.km), (r.next, r.next_km)].into_iter().find_map(|(n, km)| n.filter(|n| n.0 == id).map(|n| (km as f64, n.1 as f64)))?;
+            let next = ground::nearest_but(self, look, tract, Some(id));
+            Some((ours.0, Some(ours.1), next.map_or(far, |n| n.0), next.map(|n| n.1)))
         };
-        let mut saved = 0.0;
+        let more = |heads: [f64; 2], w: (f64, Option<f64>, f64, Option<f64>)| (c.of(heads, w.2, w.3) - c.of(heads, w.0, w.1)).max(0.0);
+        let mut saves = 0.0;
+        let mut door = t.own() as f64;
         for tract in &t.tracts {
-            let heads = look.board.tracts.get(*tract).map_or(0.0, |x| x.hands as f64) * look.given(&HEADS_A_HAND);
-            if heads <= 0.0 { continue; }
-            if let Some(r) = ground::reach(look, *tract) { saved += heads * further(&r) * c.a_km; }
+            let heads = today.live.get(*tract).map_or([0.0; 2], |h| h.map(|x| x as f64));
+            // Who lives from a works in the town is counted with the town.
+            let heads = if t.is_out(look.land.tracts[*tract].middle) { heads } else { [heads[0], 0.0] };
+            if heads[0] + heads[1] <= 0.0 { continue; }
+            if look.land.tracts[*tract].middle.far(t.at) <= g.get(&AT_THE_DOOR_KM) * 1000.0 { door += heads[0]; }
+            if let Some(w) = ways(*tract) { saves += more(heads, w); }
         }
-        // Those who live in the town itself are at its market already.
-        let own = t.people.saturating_sub(t.on_land) as f64;
-        let here = look.land.tract_at(t.at).and_then(|x| ground::reach(look, x)).map_or(0.0, |r| further(&r));
-        Some((saved + own * here * c.a_km, ground::market_keep(look, hour)))
+        // Those who live in the town are at its market already.
+        let here = look.land.tract_at(t.at).and_then(|x| ground::nearest_but(self, look, x, Some(id)));
+        let next_km = here.map_or(far, |h| h.0);
+        saves += c.of([0.0, t.own() as f64], next_km, here.map(|h| h.1));
+        let keep = |what| markets::keep_hours(what, ground::full_hands(look, id), door, g) * hour;
+        Some(Worth { saves, full: keep(Market::Town), post: keep(Market::Post), next_km })
     }
 
+    /// Once a year: what kind of market do the people here keep busy, if any?
     pub(crate) fn stays(&mut self, look: &Look, today: &Today, id: TownId, tray: &mut Tray) {
         let nobody = self.towns[id].people == 0 && look.day - self.towns[id].founded > 2 * 365;
-        let poor = match self.worth_its_keep(look, today, id) {
-            Some((saves, keep)) => saves < keep,
-            None => nobody,
+        let worth = self.worth_its_keep(look, today, id);
+        let people = self.towns[id].people as f64;
+        // Both, or it could be founded and ended in turn: what it saves, and who buys there.
+        let holds = |what: Market| {
+            let feeds = look.given(if what == Market::Town { &FEEDS_A_MARKET } else { &FEEDS_A_POST });
+            // Where nobody is paid for an hour there is no saying, and it stays as it is.
+            !nobody && worth.is_none_or(|w| w.saves >= w.keep(what) || people >= feeds)
         };
+        // A post is enough only where nobody can go anywhere else.
+        let may_be_post = worth.is_none_or(|w| markets::least(w.next_km, look.givens) == Market::Post);
+        let what = self.towns[id].what;
         let t = &mut self.towns[id];
-        if !poor && !nobody {
+        if what == Market::Post && worth.is_some() && holds(Market::Town) {
+            t.what = Market::Town;
+            t.poor_since = None;
+            let (at, why) = (t.at, Said::new("towns.post.has_grown").with(Arg::Number(people, Unit::Count)));
+            tray.tell(Happening { day: look.day, what: What::TownFounded, of: vec![Thing::Town(id)], at: Some(at), said: Said::new("towns.founded.from_post").with(Arg::Town(id)), because: Some(why), weight: 1.5 });
+            return;
+        }
+        if holds(what) && (what == Market::Town || may_be_post) {
             t.poor_since = None;
             return;
         }
         let since = *t.poor_since.get_or_insert(look.day);
         if !nobody && look.day.years_since(since) < look.given(&LAST_YEARS) { return; }
+        if what == Market::Town && may_be_post && holds(Market::Post) {
+            // Too few are left for a full market, and there is no other for them to go to.
+            t.what = Market::Post;
+            t.poor_since = None;
+            let at = t.at;
+            tray.tell(Happening { day: look.day, what: What::PostFounded, of: vec![Thing::Town(id)], at: Some(at), said: Said::new("towns.shrunk").with(Arg::Town(id)), because: Some(Said::new("towns.gone.market")), weight: 1.0 });
+            return;
+        }
         // The last town of a region is where its last people are.
         let others = self.towns.iter().any(|(o, t)| o != id && t.stands());
         if !others && !nobody { return; }
-        let why = Said::new(if nobody { "towns.gone.nobody" } else { "towns.gone.market" });
-        self.end(look, id, why, tray);
+        let why = if nobody { "towns.gone.nobody" } else if what == Market::Post && !may_be_post { "towns.gone.better_near" } else { "towns.gone.market" };
+        self.end(look, id, Said::new(why), tray);
     }
 
     /// The market is given up. Every piece of land goes to whichever market is next for it,
-    /// and what is left of the town becomes a village of one of them.
+    /// and the town is a village of one of them, under the name it always had.
     pub(crate) fn end(&mut self, look: &Look, id: TownId, why: Said, tray: &mut Tray) {
-        let at = self.towns[id].at;
+        let (at, what, village) = (self.towns[id].at, self.towns[id].what, self.towns[id].village);
         let nearest = self.towns.iter().filter(|(o, t)| *o != id && t.stands()).min_by(|a, b| a.1.at.far(at).total_cmp(&b.1.at.far(at)).then(a.0.cmp(&b.0))).map(|x| x.0);
         let own = look.land.tract_at(at);
         let next = |me: &Towns, tract: TractId| {
@@ -244,8 +245,16 @@ impl Towns {
             [r.near, r.next].into_iter().flatten().map(|x| x.0).find(|t| *t != id && me.towns.get(*t).is_some_and(|t| t.stands()))
         };
         let into = own.and_then(|t| next(self, t)).or(nearest);
-        self.towns[id].gone = Some(look.day);
-        self.towns[id].into = into;
+        let t = &mut self.towns[id];
+        t.gone = Some(look.day);
+        t.into = into;
+        let people = t.own();
+        let streets: Vec<StreetId> = t.streets.iter().copied().filter(|s| self.streets.get(*s).and_then(|a| a.as_ref()).is_some_and(|a| a.village.is_none())).collect();
+        for s in &streets {
+            if let Some(a) = self.streets.get_mut(*s).and_then(|a| a.as_mut()) { (a.village, a.saves) = (Some(village), 0.0); }
+        }
+        let v = &mut self.villages[village];
+        (v.market, v.streets, v.people) = (None, streets, people);
         tray.call(Call::TownGone { town: id, into });
         if let Some(into) = into {
             for tract in self.towns[id].tracts.clone() {
@@ -255,35 +264,34 @@ impl Towns {
                 self.move_tract(look.land, look.day, tract, to, tray);
                 tray.call(Call::District { tract, from: Some(id), to });
             }
-            for s in self.towns[id].streets.clone() {
-                if let Some(a) = self.streets.get_mut(s).and_then(|a| a.as_mut()) {
-                    a.country = true;
-                    a.saves = 0.0;
-                }
-                self.move_street(s, into, tray);
-            }
+            // Its own tract may have sold elsewhere already. Then its lanes go there.
+            let home = self.sells.get(self.villages[village].tract).copied().flatten().filter(|t| self.towns[*t].stands()).unwrap_or(into);
+            for s in self.towns[id].streets.clone() { self.move_street(s, home, tray); }
         }
         self.large.retain(|t| *t != id);
         let mut of = vec![Thing::Town(id)];
         of.extend(into.map(Thing::Town));
         let mut said = Said::new(if into.is_some() { "towns.gone.into" } else { "towns.gone" }).with(Arg::Town(id));
         if let Some(i) = into { said = said.with(Arg::Town(i)); }
-        tray.tell(Happening { day: look.day, what: What::TownGone, of, at: Some(at), said, because: Some(why), weight: 1.5 });
+        let (what, weight) = if what == Market::Town { (What::TownGone, 1.5) } else { (What::PostGone, 1.0) };
+        tray.tell(Happening { day: look.day, what, of, at: Some(at), said, because: Some(why), weight });
     }
 
     pub(crate) fn rank(&mut self) {
-        let mut all: Vec<(std::cmp::Reverse<u32>, TownId)> = self.towns.iter().filter(|(_, t)| t.stands()).map(|(id, t)| (std::cmp::Reverse(t.people), id)).collect();
+        let mut all: Vec<(std::cmp::Reverse<u32>, TownId)> = self.towns.iter().filter(|(_, t)| t.stands() && t.what == Market::Town).map(|(id, t)| (std::cmp::Reverse(t.own()), id)).collect();
         all.sort_unstable();
         self.large = all.into_iter().take(FIRST_TOWNS).map(|x| x.1).collect();
     }
 
     /// Has it left behind one of the largest since it was last asked?
     pub(crate) fn overtakes(&mut self, look: &Look, id: TownId, tray: &mut Tray) {
-        let people = self.towns[id].people;
+        // A town is as large as itself, its villages not counted, and a post is none.
+        if self.towns[id].what != Market::Town { return; }
+        let people = self.towns[id].own();
         let mut i = match self.large.iter().position(|t| *t == id) {
             Some(i) => i,
             None => {
-                let last = self.large.last().map_or(0, |t| self.towns[*t].people);
+                let last = self.large.last().map_or(0, |t| self.towns[*t].own());
                 if self.large.len() >= FIRST_TOWNS && last >= people { return; }
                 self.large.truncate(FIRST_TOWNS - 1);
                 self.large.push(id);
@@ -292,7 +300,7 @@ impl Towns {
         };
         let mut left_behind = None;
         // By a twentieth, or two towns of one size would change places every year.
-        while i > 0 && people as u64 * 20 > self.towns[self.large[i - 1]].people as u64 * 21 {
+        while i > 0 && people as u64 * 20 > self.towns[self.large[i - 1]].own() as u64 * 21 {
             self.large.swap(i - 1, i);
             left_behind = Some(self.large[i]);
             i -= 1;

@@ -38,6 +38,8 @@ fn matters(what: What) -> (f32, f32) {
         Sickness => (1.2, 0.0),
         TownFounded | TownOvertook => (1.1, 0.0),
         TownGone => (1.0, 0.0),
+        PostFounded => (0.6, 0.0),
+        PostGone => (0.4, 0.0),
         Settlers => (0.8, 2.5),
         IdeaFirst => (1.0, 0.0),
         IdeaForgotten => (0.9, 0.0),
