@@ -780,12 +780,12 @@ mod tests {
         let g = world::build_ground(&r);
         let cen = network::centres(&r);
         // (And a third time as the game draws them, by what they carry (`network::ROAD_CARRIES`,
-        // 21 December 2026): on the tests' small land that may leave no round at all, so there the
-        // checks hold for whatever carts there are.)
+        // 21 December 2026): on the tests' small land few roads carry enough, so there it is
+        // asked only that some cart goes out in the three years.)
         for (all, worn, rounds, crossed) in [(true, false, 4, 3), (false, true, 4, 3), (false, false, 0, 0)] {
             network::ALL_IN_TEST.with(|a| a.set(all));
             network::WORN_IN_TEST.with(|a| a.set(worn));
-            keep_to_their_roads(&r, &g, &cen, rounds, crossed);
+            assert!(keep_to_their_roads(&r, &g, &cen, rounds, crossed) > 0, "no cart goes out on the roads as they are drawn");
             network::ALL_IN_TEST.with(|a| a.set(false));
             network::WORN_IN_TEST.with(|a| a.set(false));
         }
@@ -940,13 +940,14 @@ mod tests {
         assert!(calm < 2.0, "a frame of the carts and the open Traffic view, laid, took {calm} ms");
     }
 
-    fn keep_to_their_roads(r: &Replay, g: &Ground, cen: &[(f32, f32)], least_rounds: usize, least_crossed: usize) {
-        let mut crossed = 0;
+    fn keep_to_their_roads(r: &Replay, g: &Ground, cen: &[(f32, f32)], least_rounds: usize, least_crossed: usize) -> usize {
+        let (mut crossed, mut rounds) = (0, 0);
         for year in [1800, 1850, 1900] {
             let k = (year - r.y0) as usize;
             assert!(k < r.filled, "{year} is not played");
             let c = check(r, g, cen, k);
             assert!(c.rounds >= least_rounds, "{year}: only {} carters' rounds", c.rounds);
+            rounds += c.rounds;
             // at the height of the road or the deck under it, wherever it is
             assert!(c.off_surface.0 < 1e-4, "{year}: a cart rides {} off its road's surface at {}", c.off_surface.0, c.off_surface.1);
             // and so never at the water's height, nor under it
@@ -975,5 +976,7 @@ mod tests {
         // 2026; the count only makes sure the checks above saw carts on bridges, and is a
         // guard, not a measure)
         assert!(crossed >= least_crossed, "the carts cross only {crossed} bridges in the three years");
+        eprintln!("{rounds} carters' rounds and {crossed} bridges crossed in the three years");
+        rounds
     }
 }

@@ -1466,6 +1466,8 @@ fn the_roads_drawn_are_those_the_carts_wore_and_close_few_squares() {
     let worn = crate::network::Worn::default();
     let last = (game.last_year() - s.content.start_year) as usize;
     let mut before: Vec<(usize, usize, u8)> = Vec::new();
+    // which links have the load of a road and of a path, held from year to year
+    let mut held: std::collections::HashMap<(usize, usize), (bool, bool)> = Default::default();
     for k in 0..=last {
         let drawn = crate::network::worn_links(&r, &worn, k);
         let made = |c: usize| r.trans[k * r.n + c] & 3 >= 2;
@@ -1485,10 +1487,23 @@ fn the_roads_drawn_are_those_the_carts_wore_and_close_few_squares() {
             let carries = crate::network::carted(&r, k, a, b);
             let town = crate::network::town_ground(&r, k, a) && crate::network::town_ground(&r, k, b);
             let state = r.trans[k * r.n + a] & r.trans[k * r.n + b] & (64 | 128) != 0;
-            let want = if town || state || carries >= crate::network::ROAD_CARRIES { Some(lv) } else if carries >= crate::network::PATH_CARRIES { Some(crate::network::PATH) } else { None };
-            assert_eq!(kinds.get(&(a, b)).copied(), want, "year {k}: the link {a} to {b} carries {carries}");
+            use crate::network::{PATH, PATH_CARRIES, PATH_KEEPS, ROAD_CARRIES, ROAD_KEEPS};
+            // (between a kind's two bounds it is what it was the year before)
+            let was = held.get(&(a, b)).copied().unwrap_or((false, false));
+            let road = carries >= ROAD_CARRIES || (was.0 && carries >= ROAD_KEEPS);
+            let path = carries >= PATH_CARRIES || (was.1 && carries >= PATH_KEEPS);
+            let want = if town || state || road { Some(lv) } else if path { Some(PATH) } else { None };
+            assert_eq!(kinds.get(&(a, b)).copied(), want, "year {k}: the link {a} to {b} carries {carries}, and was {was:?}");
         }
         assert!(kinds.len() <= drawn.len());
+        for c in 0..r.n {
+            for m in isostate_core::traffic::SLOTS.iter().enumerate().filter_map(|(s, _)| isostate_core::traffic::other_end(r.w, r.h, c, s)) {
+                let carries = crate::network::carted(&r, k, c, m);
+                let was = held.get(&(c, m)).copied().unwrap_or((false, false));
+                let now = (carries >= crate::network::ROAD_CARRIES || (was.0 && carries >= crate::network::ROAD_KEEPS), carries >= crate::network::PATH_CARRIES || (was.1 && carries >= crate::network::PATH_KEEPS));
+                if now == (false, false) { held.remove(&(c, m)); } else { held.insert((c, m), now); }
+            }
+        }
         before = drawn;
     }
     let m = crate::network::measure(&r, &worn, last);

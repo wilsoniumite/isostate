@@ -84,11 +84,15 @@ pub const PATH: u8 = 1;
 /// (docs/rules/courses.md).
 pub const ROAD_CARRIES: f32 = 40_000.0;
 pub const PATH_CARRIES: f32 = 1_500.0;
+/// And what one drawn so must carry to stay so: half as much, so that a link whose load goes up
+/// and down about a bound does not come and go with it (`stays`). Picked by hand.
+pub const ROAD_KEEPS: f32 = 0.5 * ROAD_CARRIES;
+pub const PATH_KEEPS: f32 = 0.5 * PATH_CARRIES;
 /// Over how many years a link's traffic is averaged, so that a road does not come and go with one
 /// year's harvest.
 pub const LOOK_BACK: usize = 5;
-/// From how far off the camera no longer draws the paths, in cells from where it looks: about where
-/// a path is a third of a pixel wide on a screen 1080 high, so that nothing is seen to vanish.
+/// From how far off the camera no longer draws the paths, in cells from where it looks: where a
+/// path is 0.8 of a pixel wide on a screen 1080 high (1.6 at 2160), a faint line about to break up.
 pub const PATHS_FROM: f32 = 22.0;
 
 /// What the link between neighbouring cells `c` and `m` carried by cart a year, on average over
@@ -99,6 +103,18 @@ pub fn carted(r: &Replay, k: usize, c: usize, m: usize) -> f32 {
     let from = (k + 1).saturating_sub(LOOK_BACK);
     let sum: f32 = (from..=k).filter(|&y| r.traffic.mode(r.n, y, o, s) == isostate_core::traffic::CART).map(|y| r.traffic.weight(r.n, y, o, s)).sum();
     sum / (k + 1 - from) as f32
+}
+
+/// Whether the link carries `from` a year by year `k` (`carted`), or carried it once and has never
+/// since fallen under `keeps`: read back from year `k`, so that any year asked for says the same.
+fn stays(r: &Replay, k: usize, c: usize, m: usize, from: f32, keeps: f32) -> bool {
+    for y in (0..=k).rev() {
+        let carries = carted(r, y, c, m);
+        if carries >= from || carries < keeps {
+            return carries >= from;
+        }
+    }
+    false
 }
 
 /// Whether the picture before the ways' second stage left the road between
@@ -1684,7 +1700,7 @@ pub fn by_wear() -> bool {
 }
 
 /// The roads drawn in year `k`, as (cell, neighbouring cell, level): of the links the carts wore
-/// (`worn_links`), those that carry enough by cart (`carted`) to be a road, at their own level 2 or
+/// (`worn_links`), those that carry enough by cart (`carted`, `stays`) to be a road, at their own level 2 or
 /// 3, or a path, at level `PATH`; the rest are left out. A trunk road or a bypass is a road
 /// whatever it carries, and so is a link with both its ends on town ground, where it is a street.
 pub fn drawn_links(r: &Replay, worn: &Worn, k: usize) -> Vec<(usize, usize, u8)> {
@@ -1698,11 +1714,11 @@ pub fn drawn_links(r: &Replay, worn: &Worn, k: usize) -> Vec<(usize, usize, u8)>
         if tr[c] & tr[m] & (64 | 128) != 0 || (town_ground(r, k, c) && town_ground(r, k, m)) {
             return true;
         }
-        let carries = carted(r, k, c, m);
-        if carries < ROAD_CARRIES {
-            *lv = PATH;
+        if stays(r, k, c, m, ROAD_CARRIES, ROAD_KEEPS) {
+            return true;
         }
-        carries >= PATH_CARRIES
+        *lv = PATH;
+        stays(r, k, c, m, PATH_CARRIES, PATH_KEEPS)
     });
     links
 }
@@ -1929,7 +1945,10 @@ pub fn kinds_check(r: &Replay, worn: &Worn, k: usize) -> String {
     for &(c, m, _) in all.iter().filter(|l| r.crossed(l.0, l.1, k) == Crossed::Bridge) {
         bridged[match level.get(&(c, m)) { Some(&PATH) => 1, Some(_) => 0, None => 2 }] += 1;
     }
-    format!("kinds {}: river bridges on roads, paths and links not drawn {bridged:?}; {} links worn, {other} of them with loads by boat or rail and none by cart; {} drawn as roads ({:.0}%), {paths} as paths ({:.0}%), {} not drawn ({:.0}%); links carrying less by cart a year than {}", r.y0 + k as i32, all.len(), drawn.len() - paths, 100.0 * (drawn.len() - paths) as f32 / n, 100.0 * paths as f32 / n, all.len() - drawn.len(), 100.0 * (all.len() - drawn.len()) as f32 / n, under.join(", "))
+    // (where a town's street goes on as a path, to aim pictures at)
+    let out_of: Vec<usize> = drawn.iter().filter(|l| l.2 == PATH && town_ground(r, k, l.0) != town_ground(r, k, l.1)).map(|l| if town_ground(r, k, l.0) { l.0 } else { l.1 }).collect();
+    let at: Vec<String> = out_of.iter().take(40).map(|c| format!("{},{}", c % r.w, c / r.w)).collect();
+    format!("kinds {}: river bridges on roads, paths and links not drawn {bridged:?}; {} links worn, {other} of them with loads by boat or rail and none by cart; {} drawn as roads ({:.0}%), {paths} as paths ({:.0}%), {} not drawn ({:.0}%); links carrying less by cart a year than {}; {} paths out of a town, the first at {}", r.y0 + k as i32, all.len(), drawn.len() - paths, 100.0 * (drawn.len() - paths) as f32 / n, 100.0 * paths as f32 / n, all.len() - drawn.len(), 100.0 * (all.len() - drawn.len()) as f32 / n, under.join(", "), out_of.len(), at.join(" "))
 }
 
 /// Where the railway has sidings in year `k`: two at a big town's station,
@@ -2180,7 +2199,7 @@ pub fn canal_line(cen: &[(f32, f32)], a: usize, b: usize) -> (Vec2, Vec2) {
 /// both have one: each open link a cut with its water and a towpath either side, each link being
 /// dug its cut of bare clay, laid under the roads, and none on standing water. A link the run
 /// dug on a course runs on it (`canal_way`), with a lock wherever its water steps
-/// (`canal_locks`) and a wharf where it ends on a town's ground (`canal_wharf`); one with no
+/// enough (`canal_locks`) and a wharf where it ends on a town's ground (`canal_wharf`); one with no
 /// course is drawn straight beside the roads (`canal_line`).
 fn canals(r: &Replay, g: &Ground, cen: &[(f32, f32)], k: usize, lk: &Look, b: &mut Builder) {
     use crate::replay::CanalStands;
@@ -2208,15 +2227,15 @@ fn canals(r: &Replay, g: &Ground, cen: &[(f32, f32)], k: usize, lk: &Look, b: &m
         if stands != CanalStands::Open {
             continue;
         }
-        for (at, along) in canal_locks(l) {
-            if world::height_at(g, at.x, at.y) > 0.02 && world::water_dist(g, at.x, at.y) > 0.0 {
-                canal_lock(g, lk, b, at, along);
-            }
-        }
         for (c, at, along) in [(l.a, line[0], line[1] - line[0]), (l.b, line[line.len() - 1], line[line.len() - 2] - line[line.len() - 1])] {
             if town_ground(r, k, c) && world::height_at(g, at.x, at.y) > 0.02 {
                 canal_wharf(g, lk, b, at, along.normalize_or(Vec2::X));
             }
+        }
+    }
+    for (at, along) in canal_locks(&open_canals(r, year)) {
+        if world::height_at(g, at.x, at.y) > 0.02 && world::water_dist(g, at.x, at.y) > 0.0 {
+            canal_lock(g, lk, b, at, along);
         }
     }
 }
@@ -2369,91 +2388,156 @@ pub fn canal_way(cen: &[(f32, f32)], l: &crate::replay::CanalLink) -> Vec<Vec2> 
     }
 }
 
-/// One climb of a link of canal: a stretch over which its water steps the same way, each step
-/// within `CLIMB_GAP` of the one before.
+/// A step of a canal's water, a lock or a few in the simulation.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Step {
+    /// the spot, and the way the canal runs there toward the higher water
+    pub at: Vec2,
+    pub up: Vec2,
+    /// the water's level under it and over it, in decimetres
+    pub low: i32,
+    pub high: i32,
+    /// the link of canal it is on, by its place in the run's list
+    pub link: usize,
+}
+
+/// One climb of a canal: the steps of its water from where it turns to rise (or to fall) to where
+/// it turns back, however many squares it runs through and however far apart they are.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Climb {
-    /// each step of the water: how far along the canal it is, in cells, the spot, the way the canal
-    /// runs there toward the higher water, and how far it steps, in metres
-    pub steps: Vec<(f32, Vec2, Vec2, f32)>,
+    pub steps: Vec<Step>,
 }
 
 impl Climb {
     /// How far the water steps over the whole climb, in metres.
     pub fn rise(&self) -> f32 {
-        self.steps.iter().map(|s| s.3).sum()
+        self.steps.iter().map(|s| s.high - s.low).sum::<i32>() as f32 / 10.0
     }
-    /// How long it is from its first step to its last, in cells.
-    pub fn long(&self) -> f32 {
-        self.steps.last().map_or(0.0, |s| s.0) - self.steps.first().map_or(0.0, |s| s.0)
-    }
-    /// The locks drawn on it: one for each `LOCK_SHOWN_M` it rises or part of it, no nearer one
-    /// another than `LOCK_PITCH`, each where its share of the rise is climbed; none on a climb of
-    /// less than `LOCK_LEAST_M`. Each as its spot and the way the canal runs there, uphill.
-    pub fn locks(&self) -> Vec<(Vec2, Vec2)> {
-        let rise = self.rise();
-        if rise < LOCK_LEAST_M {
+    /// The steps a lock is drawn at: those that pass a line of the level, one every `LOCK_SHOWN_M`
+    /// of height above the sea, so that a lock stays where it is when a new canal lengthens the
+    /// climb; on a climb that passes none, the step half way up; and none at all on a climb of less
+    /// than `LOCK_LEAST_M`.
+    pub fn locks(&self) -> Vec<Step> {
+        if self.rise() < LOCK_LEAST_M {
             return Vec::new();
         }
-        let room = (self.long() / LOCK_PITCH).floor() as usize + 1;
-        let n = ((rise / LOCK_SHOWN_M).ceil() as usize).clamp(1, room);
-        let mut out: Vec<(Vec2, Vec2)> = Vec::new();
-        let (mut done, mut i, mut last) = (0.0, 0, f32::NEG_INFINITY);
-        for lock in 0..n {
-            let want = rise * (lock as f32 + 0.5) / n as f32;
-            while i + 1 < self.steps.len() && done + self.steps[i].3 < want {
-                done += self.steps[i].3;
-                i += 1;
-            }
-            let (s, at, up, _) = self.steps[i];
-            if s - last >= LOCK_PITCH {
-                out.push((at, up));
-                last = s;
-            }
+        let every = (LOCK_SHOWN_M * 10.0) as i32;
+        let line = |level: i32| (level + every / 2).div_euclid(every);
+        let out: Vec<Step> = self.steps.iter().copied().filter(|s| line(s.low) != line(s.high)).collect();
+        if !out.is_empty() {
+            return out;
         }
-        out
+        let half = self.steps.iter().map(|s| s.high - s.low).sum::<i32>() / 2;
+        let mut done = 0;
+        self.steps.iter().copied().find(|s| { done += s.high - s.low; done >= half }).into_iter().collect()
     }
 }
 
-/// The climbs of a link of canal: where its water steps (`CanalLink::levels`, one a point of the
-/// core's `courses::spaced` of its course), the steps one way gathered into stretches.
-pub fn canal_climbs(l: &crate::replay::CanalLink) -> Vec<Climb> {
-    let at: Vec<(f32, f32)> = l.pts.iter().map(|&p| isostate_core::courses::CourseBook::at(p)).collect();
-    if at.len() < 2 {
-        return Vec::new();
-    }
-    let sp: Vec<Vec2> = isostate_core::courses::spaced(&at).into_iter().map(|(x, y)| Vec2::new(x, y)).collect();
-    if sp.len() != l.levels.len() {
-        return Vec::new();
-    }
-    let mut out: Vec<Climb> = Vec::new();
-    let (mut s, mut was) = (0.0f32, 0i32);
-    for j in 1..sp.len() {
-        s += sp[j].distance(sp[j - 1]);
-        let step = l.levels[j] as i32 - l.levels[j - 1] as i32;
-        if step == 0 {
-            continue;
+/// The canals of `links` (each with its place in the run's list) as whole lines of water, square
+/// after square: each point's spot, the water's level there in decimetres, and the link it is of.
+/// Links that end at one square's canal point are joined there two and two, the two that run on
+/// most nearly straight first, so that a climb is the canal's and not one square's.
+fn canal_waters(links: &[(usize, &crate::replay::CanalLink)]) -> Vec<Vec<(Vec2, i32, usize)>> {
+    let own: Vec<Vec<(Vec2, i32, usize)>> = links.iter().map(|&(i, l)| {
+        let at: Vec<(f32, f32)> = l.pts.iter().map(|&p| isostate_core::courses::CourseBook::at(p)).collect();
+        if at.len() < 2 {
+            return Vec::new();
         }
-        let up = (sp[(j + 1).min(sp.len() - 1)] - sp[j - 1]).normalize_or(Vec2::X) * step.signum() as f32;
-        if step.signum() != was || out.last().and_then(|c| c.steps.last()).is_none_or(|q| s - q.0 > CLIMB_GAP) {
-            out.push(Climb::default());
+        let sp = isostate_core::courses::spaced(&at);
+        if sp.len() != l.levels.len() {
+            return Vec::new();
         }
-        was = step.signum();
-        out.last_mut().unwrap().steps.push((s, sp[j], up, step.abs() as f32 / 10.0));
+        sp.into_iter().zip(&l.levels).map(|((x, y), &v)| (Vec2::new(x, y), v as i32, i)).collect()
+    }).collect();
+    // the links' ends by square: (link, whether its far end), and which way each sets out from it
+    let mut ends: std::collections::BTreeMap<usize, Vec<(usize, bool, Vec2)>> = Default::default();
+    for (j, (&(_, l), w)) in links.iter().zip(&own).enumerate() {
+        if let [first, second, ..] = w[..] {
+            let (last, before) = (w[w.len() - 1], w[w.len() - 2]);
+            ends.entry(l.a).or_default().push((j, false, (second.0 - first.0).normalize_or(Vec2::X)));
+            ends.entry(l.b).or_default().push((j, true, (before.0 - last.0).normalize_or(Vec2::X)));
+        }
+    }
+    let mut on: std::collections::HashMap<(usize, bool), (usize, bool)> = Default::default();
+    for v in ends.values() {
+        let mut pairs: Vec<(f32, usize, usize)> = (0..v.len()).flat_map(|i| (i + 1..v.len()).map(move |j| (i, j))).map(|(i, j)| (v[i].2.dot(v[j].2), i, j)).collect();
+        pairs.sort_by(|p, q| p.0.total_cmp(&q.0).then((p.1, p.2).cmp(&(q.1, q.2))));
+        for (_, i, j) in pairs {
+            let (p, q) = ((v[i].0, v[i].1), (v[j].0, v[j].1));
+            if !on.contains_key(&p) && !on.contains_key(&q) {
+                on.insert(p, q);
+                on.insert(q, p);
+            }
+        }
+    }
+    // each line walked from an end that nothing joins, and then the rings
+    let mut done = vec![false; links.len()];
+    let mut out = Vec::new();
+    let begins = (0..links.len()).flat_map(|j| [(j, false), (j, true)]);
+    let free: Vec<(usize, bool)> = begins.clone().filter(|e| !on.contains_key(e)).collect();
+    for (mut j, mut far) in free.into_iter().chain(begins) {
+        let mut line: Vec<(Vec2, i32, usize)> = Vec::new();
+        while !done[j] {
+            done[j] = true;
+            if far {
+                line.extend(own[j].iter().rev());
+            } else {
+                line.extend(own[j].iter());
+            }
+            let Some(&next) = on.get(&(j, !far)) else { break };
+            (j, far) = next;
+        }
+        if line.len() > 1 {
+            out.push(line);
+        }
     }
     out
 }
 
-/// The locks drawn on a link of canal (`Climb::locks`). The simulation's own are more: one for
+/// The climbs of the canals of `links` (`Climb`).
+pub fn canal_climbs(links: &[(usize, &crate::replay::CanalLink)]) -> Vec<Climb> {
+    let mut out: Vec<Climb> = Vec::new();
+    for w in canal_waters(links) {
+        let mut was = 0;
+        for j in 1..w.len() {
+            let step = w[j].1 - w[j - 1].1;
+            if step == 0 {
+                continue;
+            }
+            if step.signum() != was {
+                out.push(Climb::default());
+                was = step.signum();
+            }
+            let up = (w[(j + 1).min(w.len() - 1)].0 - w[j - 1].0).normalize_or(Vec2::X) * was as f32;
+            out.last_mut().unwrap().steps.push(Step { at: w[j].0, up, low: w[j].1.min(w[j - 1].1), high: w[j].1.max(w[j - 1].1), link: w[j].2 });
+        }
+    }
+    out
+}
+
+/// The locks drawn on the canals of `links`, each as its spot and the way the canal runs there,
+/// uphill: every climb's (`Climb::locks`), less any nearer than `LOCK_PITCH` to one already
+/// there, the older canal's before the newer's. The simulation's own are more: one for
 /// each 2.5 m (`canals::lock_count`), forty or so on a climb of 100 m. Drawn one by one they stood
 /// in a ladder a quarter of a square long (Stella, 21 December 2026: "saw a canal with like a
 /// billion locks in a row"), so the view draws one large lock for many.
-pub fn canal_locks(l: &crate::replay::CanalLink) -> Vec<(Vec2, Vec2)> {
-    canal_climbs(l).iter().flat_map(Climb::locks).collect()
+pub fn canal_locks(links: &[(usize, &crate::replay::CanalLink)]) -> Vec<(Vec2, Vec2)> {
+    let mut all: Vec<Step> = canal_climbs(links).iter().flat_map(Climb::locks).collect();
+    all.sort_by_key(|s| s.link);
+    let mut out: Vec<(Vec2, Vec2)> = Vec::new();
+    for s in all {
+        if out.iter().all(|l| l.0.distance(s.at) >= LOCK_PITCH) {
+            out.push((s.at, s.up));
+        }
+    }
+    out
 }
 
-/// How far apart two steps of a canal's water may be and still be one climb, in cells (some 1 km).
-const CLIMB_GAP: f32 = 0.5;
+/// The run's links of canal open in `year`, each with its place in the list.
+fn open_canals(r: &Replay, year: i32) -> Vec<(usize, &crate::replay::CanalLink)> {
+    r.header.canals.links.iter().enumerate().filter(|(_, l)| l.stands(year) == crate::replay::CanalStands::Open).collect()
+}
+
 /// How much of a climb one drawn lock stands for, and the least climb that has one, in metres.
 /// Picked by hand from the climbs of two games (docs/rules/canals.md).
 const LOCK_SHOWN_M: f32 = 25.0;
@@ -2464,7 +2548,7 @@ const LOCK_LEAST_M: f32 = 5.0;
 const LOCK_LEN: f32 = 0.07;
 const LOCK_WALL: f32 = 0.006;
 const LOCK_FREE: f32 = 0.004;
-/// The nearest two drawn locks of a climb stand, in cells: a pound between each two.
+/// The nearest two drawn locks stand, in cells: a pound between each two.
 const LOCK_PITCH: f32 = 0.16;
 
 /// A lock at `at` on a canal that climbs along `up`: a stone chamber held level at the height of
@@ -2499,19 +2583,34 @@ fn canal_lock(g: &Ground, lk: &Look, b: &mut Builder, at: Vec2, up: Vec2) {
 /// print: the climbs by their rise, and the locks the simulation has on them and the view draws.
 pub fn climbs_check(r: &Replay, k: usize) -> String {
     let year = r.y0 + k as i32;
-    let climbs: Vec<Climb> = r.header.canals.links.iter().filter(|l| l.stands(year) == crate::replay::CanalStands::Open).flat_map(canal_climbs).collect();
+    let open = open_canals(r, year);
+    let climbs = canal_climbs(&open);
     let rises = [2.5f32, 5.0, 7.5, 10.0, 15.0, 25.0, 50.0, 75.0, 100.0, 150.0, 250.0, f32::INFINITY];
     let mut by = [0usize; 12];
-    let mut drawn = [0usize; 12];
     for c in &climbs {
         by[rises.iter().position(|&m| c.rise() <= m + 0.01).unwrap()] += 1;
-        drawn[c.locks().len().min(11)] += 1;
     }
-    let of: usize = climbs.iter().map(|c| (c.rise() / isostate_core::canals::LOCK_RISE_M).ceil() as usize).sum();
-    let long: f32 = climbs.iter().map(Climb::long).sum();
-    let most = climbs.iter().max_by(|a, b| a.rise().total_cmp(&b.rise())).map_or(String::new(), |c| format!("{:.0} m over {:.2} cells at {:.2},{:.2}", c.rise(), c.long(), c.steps[0].1.x, c.steps[0].1.y));
+    let of: usize = open.iter().map(|&(_, l)| l.levels.windows(2).map(|w| ((w[1] as i32 - w[0] as i32).unsigned_abs() as usize).div_ceil((isostate_core::canals::LOCK_RISE_M * 10.0) as usize)).sum::<usize>()).sum();
+    // the locks drawn by how many stand in a row, each within three pitches of the next (1 km)
+    let locks = canal_locks(&open);
+    let (mut rows, mut seen, mut most) = ([0usize; 12], vec![false; locks.len()], (0, Vec2::ZERO));
+    for i in 0..locks.len() {
+        let mut todo = vec![i];
+        let mut n = 0;
+        while let Some(a) = todo.pop() {
+            if std::mem::replace(&mut seen[a], true) {
+                continue;
+            }
+            n += 1;
+            todo.extend((0..locks.len()).filter(|&b| !seen[b] && locks[a].0.distance(locks[b].0) <= 3.0 * LOCK_PITCH));
+        }
+        if n > 0 {
+            rows[n.min(12) - 1] += 1;
+            if n > most.0 { most = (n, locks[i].0) }
+        }
+    }
     let bins: Vec<String> = rises.iter().zip(by).map(|(m, n)| format!("{m}: {n}")).collect();
-    format!("climbs {year}: {} of canals, {:.1} cells of them; by rise up to m, {}; {of} locks in the simulation; climbs drawn with 0, 1, 2.. locks: {drawn:?}; the most {most}", climbs.len(), long, bins.join(", "))
+    format!("climbs {year}: {} of canals; by rise up to m, {}; {of} locks in the simulation, {} drawn; rows of 1, 2, 3.. locks: {rows:?}; the longest row {} at {:.2},{:.2}", climbs.len(), bins.join(", "), locks.len(), most.0, most.1.x, most.1.y)
 }
 
 /// A town's basin, where a canal ends on a town's ground (the core puts it at the built ground's
@@ -2552,16 +2651,46 @@ mod tests {
 
     #[test]
     fn a_climb_of_many_locks_is_drawn_as_a_few_and_a_small_one_as_none() {
-        // (`n` steps of `m` metres, each `apart` cells from the last)
-        let climb = |n: usize, m: f32, apart: f32| Climb { steps: (0..n).map(|i| (i as f32 * apart, Vec2::new(i as f32 * apart, 0.0), Vec2::X, m)).collect() };
+        // (`n` steps of `m` metres from sea level, each `apart` cells from the last)
+        let climb = |n: i32, m: f32, apart: f32| Climb { steps: (0..n).map(|i| Step { at: Vec2::new(i as f32 * apart, 0.0), up: Vec2::X, low: (i as f32 * m * 10.0) as i32, high: ((i + 1) as f32 * m * 10.0) as i32, link: 0 }).collect() };
         // Caen Hill's sort of climb: 29 locks and 72 m in 3 km
-        let locks = climb(29, 2.5, 0.05).locks();
-        assert_eq!(locks.len(), (72.5 / LOCK_SHOWN_M).ceil() as usize);
-        assert!(locks.windows(2).all(|w| w[0].0.distance(w[1].0) >= LOCK_PITCH - 1e-4), "{locks:?}");
-        // steps too near one another for more are one lock, and a rise of less than the least none
+        assert_eq!(climb(29, 2.5, 0.05).locks().len(), (72.5 / LOCK_SHOWN_M).ceil() as usize);
+        // one great step is one lock, and a rise of less than the least none
         assert_eq!(climb(1, 60.0, 0.0).locks().len(), 1);
         assert_eq!(climb(1, 2.5, 0.0).locks().len(), 0);
         assert_eq!(climb(2, 2.5, 0.1).locks().len(), 1);
+    }
+
+    /// A canal through ten squares, each rising a lock of 2.5 m, climbs 25 m and has a lock; the
+    /// links are one line whichever way each was dug; and a canal lengthened keeps the locks it had.
+    #[test]
+    fn a_canal_s_climb_is_summed_over_its_squares_and_its_locks_stay() {
+        let unit = isostate_core::courses::UNIT;
+        // (from the middle of square `i` to the next, up `up` decimetres `where_` of the way along, dug backward if `back`)
+        let link = |i: usize, from: i16, up: i16, where_: f32, back: bool| {
+            let mut pts: Vec<[u16; 2]> = [i as f32 + 0.5, i as f32 + 1.5].iter().map(|x| [(x * unit) as u16, (0.5 * unit) as u16]).collect();
+            let n = isostate_core::courses::spaced(&pts.iter().map(|&p| isostate_core::courses::CourseBook::at(p)).collect::<Vec<_>>()).len();
+            let mut levels: Vec<i16> = (0..n).map(|j| if (j as f32) < where_ * n as f32 { from } else { from + up }).collect();
+            let (mut a, mut b) = (i, i + 1);
+            if back {
+                pts.reverse();
+                levels.reverse();
+                (a, b) = (b, a);
+            }
+            crate::replay::CanalLink { a, b, begun: 0, opened: Some(0.0), pts, levels }
+        };
+        let gentle: Vec<_> = (0..20).map(|i| link(i, 25 * i as i16, 25, 0.5, i % 3 == 1)).collect();
+        let of = |n: usize| gentle[..n].iter().enumerate().collect::<Vec<_>>();
+        let climbs = canal_climbs(&of(10));
+        assert_eq!(climbs.len(), 1, "{climbs:?}");
+        assert!((climbs[0].rise() - 25.0).abs() < 1e-4 && climbs[0].steps.iter().all(|s| s.up.x > 0.9));
+        let (ten, twenty) = (canal_locks(&of(10)), canal_locks(&of(20)));
+        assert_eq!((ten.len(), twenty.len()), (1, 2));
+        assert_eq!(ten[0], twenty[0], "a longer canal moved a lock");
+        // a steep one: no two locks nearer than their pitch, over the squares' meeting points too
+        let steep: Vec<_> = (0..6).map(|i| link(i, 600 * i as i16, 600, if i % 2 == 0 { 0.95 } else { 0.05 }, false)).collect();
+        let locks = canal_locks(&steep.iter().enumerate().collect::<Vec<_>>());
+        assert!(locks.len() == 3 && (0..locks.len()).all(|i| (0..i).all(|j| locks[i].0.distance(locks[j].0) >= LOCK_PITCH)), "{locks:?}");
     }
 
     #[test]

@@ -2406,7 +2406,11 @@ fn build_year_inner(r: &Replay, g: &Ground, slots: &Slots, cen: &[(f32, f32)], k
     // hedgerow trees, once the fields are enclosed, and never in a road
     let year = r.y0 + k as i32;
     laps.at("the hedgerows");
-    let roads = RoadIndex::new(r, g, cen, k);
+    // (clear of every way the carts wore, drawn or not: those stand for twenty years, where a
+    // link's load crosses a bound any year, and no tree or farm may come and go with it)
+    let roads = RoadIndex::new(r, g, cen, k, &crate::network::worn_links(r, &g.worn, k));
+    // (a farm's lane runs to a road that is drawn)
+    let drawn = RoadIndex::new(r, g, cen, k, &crate::network::drawn_links(r, &g.worn, k));
     for (s, &open) in slots.hedge.iter().zip(&slots.hedge_open) {
         if year < open {
             continue;
@@ -2461,10 +2465,10 @@ fn build_year_inner(r: &Replay, g: &Ground, slots: &Slots, cen: &[(f32, f32)], k
         let q = bevy::math::Quat::from_rotation_y(s.yaw);
         let gate = Vec3::new(s.x, 0.0, s.z) + q * Vec3::new(0.0, 0.0, -0.05);
         farms.0 += 1;
-        if let Some(to) = roads.nearest(gate.x, gate.z, 0.55) {
+        if let Some(to) = drawn.nearest(gate.x, gate.z, 0.55) {
             lane(&mut lanes, lk, g, (gate.x, gate.z), to, s.v);
             farms.1 += 1;
-        } else if roads.nearest(gate.x, gate.z, 0.8).is_some() {
+        } else if drawn.nearest(gate.x, gate.z, 0.8).is_some() {
             farms.2 += 1;
         }
     }
@@ -2807,10 +2811,10 @@ impl RoadIndex {
         RoadIndex { w, h, cells }
     }
 
-    fn new(r: &Replay, g: &Ground, cen: &[(f32, f32)], k: usize) -> RoadIndex {
+    fn new(r: &Replay, g: &Ground, cen: &[(f32, f32)], k: usize, links: &[(usize, usize, u8)]) -> RoadIndex {
         let mut cells: std::collections::HashMap<usize, Vec<((f32, f32), (f32, f32))>> = Default::default();
         let cell = |p: bevy::math::Vec2| (p.y.floor().clamp(0.0, r.h as f32 - 1.0) as usize) * r.w + p.x.floor().clamp(0.0, r.w as f32 - 1.0) as usize;
-        for (c, m, _) in crate::network::drawn_links(r, &g.worn, k) {
+        for &(c, m, _) in links {
             let way = crate::network::course(r, g, cen, c, m, k);
             for w in way.pts.windows(2) {
                 let seg = ((w[0].x, w[0].y), (w[1].x, w[1].y));

@@ -168,7 +168,8 @@ impl Courses {
         } else {
             self.fixed(r, g, cen, 0, 0, k);
         }
-        let links: Vec<(usize, usize, u64)> = network::drawn_links(r, &g.worn, k).into_iter().map(|(c, m, _)| (c.min(m), c.max(m), course_key(r, g, k, c, m))).collect();
+        // (every worn link, drawn or not: the Traffic view and the farms read them all)
+        let links: Vec<(usize, usize, u64)> = network::worn_links(r, &g.worn, k).into_iter().map(|(c, m, _)| (c.min(m), c.max(m), course_key(r, g, k, c, m))).collect();
         let todo: Vec<(usize, usize)> = {
             let known = self.known.lock().unwrap();
             let ways = self.ways.lock().unwrap();
@@ -926,7 +927,7 @@ mod tests {
             g.courses.fixed(&r, &g, &cen, 0, 0, k);
             g.worn.place(&r, k, 0);
             let walk = t0.elapsed().as_secs_f64() * 1000.0;
-            let links = network::drawn_links(&r, &g.worn, k);
+            let links = network::worn_links(&r, &g.worn, k);
             let t1 = std::time::Instant::now();
             let n = g.courses.find_year(&r, &g, &cen, k);
             let side = t1.elapsed().as_secs_f64() * 1000.0;

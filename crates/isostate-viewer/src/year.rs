@@ -310,7 +310,7 @@ pub fn spawn(commands: &mut Commands, handles: &[Handle<Mesh>], table: &[YearMes
 pub struct NearOnly;
 
 /// The paths shown while the camera is within `network::PATHS_FROM` of where it looks, and hidden
-/// from further off. (A path is by then well under a pixel wide, so nothing is seen to go.)
+/// from further off. (A path is by then under a pixel wide on a screen 1080 high.)
 pub fn show_near(orbit: Res<Orbit>, mut q: Query<&mut Visibility, With<NearOnly>>) {
     let now = if orbit.dist <= network::PATHS_FROM { Visibility::Inherited } else { Visibility::Hidden };
     for mut v in &mut q {
