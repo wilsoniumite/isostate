@@ -90,8 +90,9 @@ impl Inside {
         let size = [((wide.max(1) as f32 * by) as u32).max(1), ((high.max(1) as f32 * by) as u32).max(1)];
         let dots = size.map(|v| v as f32);
 
-        // Here one does wait: until every patch and every shape in view is there.
-        for _ in 0..4 {
+        // Here one does wait: until every patch and every shape in view is there. Only so many
+        // shapes are made at once, and the first picture of a town wants hundreds.
+        for _ in 0..200 {
             let (view, _) = self.bring(frame, dots, true);
             if let (Some(view), Shown::Region { chosen, .. }) = (&view, &frame.what) {
                 let sun = Vec3::Y;
