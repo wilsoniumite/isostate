@@ -129,6 +129,16 @@ pub fn session(seed: u64) -> PathBuf {
     folder().join("sandbox").join(format!("island-{seed}.{EXT}"))
 }
 
+/// The folder of saved games that a game kept in `place` belongs to: for a planet's session
+/// (`session`) the folder its `sandbox` stands in, for a file named with `--save` the file's own.
+pub fn folder_of(place: &Path) -> PathBuf {
+    let beside = place.parent().unwrap_or(Path::new(""));
+    match beside.parent() {
+        Some(folder) if beside.file_name().is_some_and(|n| n == "sandbox") => folder.to_path_buf(),
+        _ => beside.to_path_buf(),
+    }
+}
+
 /// The ending of a saved game's file's name.
 pub const EXT: &str = "isosave";
 
@@ -1071,6 +1081,13 @@ mod tests {
         assert_eq!(unread_before(&p, 1), unread(&p));
         assert_eq!(unread_before(&p, 2), Path::new("x").join("island-7.unread.2.isosave"));
         assert_eq!(lock_file(&p), Path::new("x").join("island-7.isosave.lock"));
+    }
+
+    #[test]
+    fn a_games_folder_is_the_one_its_place_is_in() {
+        assert_eq!(folder_of(Path::new("D:/games/sandbox/island-7.isosave")), PathBuf::from("D:/games"));
+        assert_eq!(folder_of(Path::new("D:/mine/held.isosave")), PathBuf::from("D:/mine"));
+        assert_eq!(folder_of(Path::new("held.isosave")), PathBuf::from(""));
     }
 
     #[test]

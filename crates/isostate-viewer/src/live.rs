@@ -1332,15 +1332,16 @@ pub fn start(o: &Opening) -> Result<(Replay, Live), String> {
 /// stands is kept as a save of its own in the Load page's list of copies, under
 /// `take_back::kept_name`, so that the years gone back over are not lost; written here, on the
 /// game's thread, before the copy is put back (a few seconds in 1900, with the clock stopped).
-/// `kept`: whether this game is being saved at all (a script's is not, and keeps nothing). The
-/// name it went under, or None where nothing was to be kept; an error where it could not be.
-fn keep_before(game: &Game, copy: &Back, kept: bool) -> Result<Option<String>, String> {
+/// `folder`: the folder this game is saved in (`Keeper::folder`), or None where it is not saved at
+/// all (a script's is not, and keeps nothing). The name it went under, or None where nothing was to
+/// be kept; an error where it could not be.
+fn keep_before(game: &Game, copy: &Back, folder: Option<&std::path::Path>) -> Result<Option<String>, String> {
     let now = (game.last_year(), game.month);
-    if !kept || crate::take_back::months_lost(copy.at(), now) <= crate::take_back::ASK_PAST {
+    let Some(folder) = folder.filter(|_| crate::take_back::months_lost(copy.at(), now) > crate::take_back::ASK_PAST) else {
         return Ok(None);
-    }
+    };
     let mut packed = iso::state_file::Packed::default();
-    saves::keep_copy(&saves::folder(), &crate::take_back::kept_name(now), &kept_of(game, &mut packed, None))
+    saves::keep_copy(folder, &crate::take_back::kept_name(now), &kept_of(game, &mut packed, None))
         .map(Some)
         .map_err(|e| format!("Nothing was taken back: the game as it stands could not be kept first ({e})."))
 }
@@ -1442,6 +1443,9 @@ impl Tally {
 struct Keeper {
     asked: std::sync::Arc<(Mutex<Asked>, std::sync::Condvar)>,
     tally: std::sync::Arc<Tally>,
+    /// the folder of saved games this game's place is in (`saves::folder_of`), taken when the game
+    /// opens: a copy kept before a take back goes there, whatever folder is named meanwhile
+    folder: std::path::PathBuf,
     thread: Option<std::thread::JoinHandle<()>>,
 }
 
@@ -1453,6 +1457,7 @@ impl Keeper {
         let asked: std::sync::Arc<(Mutex<Asked>, std::sync::Condvar)> = Default::default();
         let theirs = asked.clone();
         let count = tally.clone();
+        let folder = saves::folder_of(&saver.path);
         let thread = std::thread::Builder::new()
             .name("isostate-saves".into())
             .spawn(move || {
@@ -1498,7 +1503,7 @@ impl Keeper {
                 }
             }})
             .ok();
-        Keeper { asked, tally, thread }
+        Keeper { asked, tally, folder, thread }
     }
 
     fn ask(&self, with: impl FnOnce(&mut Asked)) {
@@ -1712,7 +1717,7 @@ fn run_thread(mut game: Game, mut cursor: LiveCursor, mut learnt: iso::inspect::
             }
             // the game, its cursor, the watch of the ideas and the squares begun become the copy's: the
             // log is cut where it was taken, and what waited then waits again
-            Cmd::TakeBack => match back.take().map(|copy| (keep_before(&game, &copy, keeper.is_some()), copy)) {
+            Cmd::TakeBack => match back.take().map(|copy| (keep_before(&game, &copy, keeper.as_ref().map(|k| k.folder.as_path())), copy)) {
                 // the game as it stands could not be kept: nothing is taken back, and the copy stays
                 Some((Err(why), copy)) => {
                     back = Some(copy);

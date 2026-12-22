@@ -1737,6 +1737,11 @@ fn a_drag_on_the_ideas_timeline_goes_through_the_thread_and_taken_back_leaves_th
     assert!(k.row(&row.name).unwrap().found.is_none(), "{} is not found before 1880", row.label);
     let to = a.take_back().expect("the hold is taken back");
     assert_eq!((to.year, to.months), (1790, 0));
+    // the five years gone back over are kept beside this game's own file, not in the folder
+    // ISOSTATE_SAVES names at that moment, which is another test's or the player's
+    let name = crate::take_back::kept_name((1795, 0));
+    assert_eq!(to.kept_as.as_deref(), Some(name.as_str()));
+    assert!(saves::listed_in(&dir).iter().any(|l| l.copy && l.name == name), "the copy is beside the game's own file");
     for _ in 0..5 {
         a.step();
     }
