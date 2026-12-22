@@ -163,6 +163,7 @@ impl<Act: Clone> Show<'_, Act> {
             self.pen.raised(t.at, Look::CREAM, Look::ROUND * z, Look::SHADOW * 1.4 * z);
             self.pen.frame(t.at, with_alpha(Look::CREAM, 0.0), Look::ROUND * z, self.pen.hair(), Look::EDGE);
             self.zone(mix(t.id, 0x71), t.at, Does::Stops, None);
+            self.pen.on_paper(t.at, n + 1);
             self.ring(t.ring, [x + wide - 9.0 * z, y + 9.0 * z]);
             self.kids(std::slice::from_ref(inner), &laid, [x, y], mix(t.id, 0x72));
             self.level = level;

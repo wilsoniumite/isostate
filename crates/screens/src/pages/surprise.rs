@@ -122,7 +122,7 @@ fn small_town_learns(s: &Sight, luck: Chance) -> Option<(Vec<EditWhat>, Vec<Arg>
 fn treasure(s: &Sight, _: Chance) -> Option<(Vec<EditWhat>, Vec<Arg>)> {
     let town = *towns(s).first()?;
     let all: f64 = s.board.groups.rows().iter().filter(|g| g.town == town && g.gone.is_none()).map(|g| g.coin.to_f64()).sum();
-    let edits = super::editing::to_everybody(s, town, Coin::from_f64(all));
+    let edits = vec![EditWhat::GiveTown { town, coin: Coin::from_f64(all) }];
     (!edits.is_empty()).then(|| (edits, vec![Arg::Town(town)]))
 }
 

@@ -56,7 +56,8 @@ pub(crate) enum Say {
     Nothing,
     Text { text: String, look: TextLook, one_line: bool },
     /// A text with a picture beside it, or above it where that would be too wide.
-    Pictured { text: String, icon: f32, gap: f32, stacks: bool },
+    /// In a column no wider than `rail` the picture always stands above.
+    Pictured { text: String, icon: f32, gap: f32, stacks: bool, rail: f32 },
     /// So large, and as wide as it may be if it spreads.
     Room { wide: f32, high: f32, spreads: bool },
 }
@@ -127,6 +128,11 @@ impl Layouts {
             }
             return Laid { node, kids, form, mark };
         };
+        // What stood in the old box and was not taken over by anybody goes. Left behind, it would
+        // still take room there without ever being drawn.
+        for gone in std::mem::take(&mut laid.kids) {
+            self.forget(gone);
+        }
         if laid.form != form {
             let _ = self.tree.set_style(laid.node, form.style());
             laid.form = form;
@@ -201,12 +207,12 @@ fn measure(say: Option<&mut Say>, known: Size<Option<f32>>, space: Size<Availabl
                 (s.wide.ceil().max(least), s.high.ceil())
             }
         }
-        Some(Say::Pictured { text, icon, gap, stacks }) => {
+        Some(Say::Pictured { text, icon, gap, stacks, rail }) => {
             let free = letters.set(text, TextLook::Body, Fit::Free);
             let (wide, high) = { let s = letters.of(free); (s.wide.ceil(), s.high.ceil()) };
             let beside = *icon + *gap + wide;
             let room = known.width.or(space.width.into_option()).unwrap_or(f32::INFINITY);
-            if *stacks && room + 0.5 < beside {
+            if *stacks && room + 0.5 < beside.max(*rail) {
                 let small = letters.set(text, TextLook::Small, Fit::Free);
                 let s = letters.of(small);
                 (s.wide.ceil().max(*icon).min(room), (*icon + s.high).ceil() + 2.0)

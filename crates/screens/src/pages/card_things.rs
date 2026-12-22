@@ -3,7 +3,7 @@
 
 use super::cards::{from_its_part, head, story, thing_link};
 use super::timeline::{Wanted, graph};
-use super::{Ctx, editing};
+use super::Ctx;
 use crate::act::Act;
 use crate::figures;
 use crate::inks;
@@ -29,7 +29,6 @@ pub(crate) fn card(c: &Ctx, t: Thing) -> El<Act> {
     }
     out.push(from_its_part(c, t));
     if matches!(t, Thing::Trade(_) | Thing::WayKind(_)) { out.push(story(c, t, 8)); }
-    out.push(editing::tools(c, t));
     column(8.0, out)
 }
 
@@ -126,7 +125,7 @@ fn trade(c: &Ctx, id: TradeId, out: &mut Vec<El<Act>>) {
         Some(x) => crate::tool::hour(c.sight, x, id),
         None => c.ago(c.figure(figures::PRICE, at), 0),
     };
-    if let Some(h) = hour { out.push(pair(term(c.w("term.wage"), TextLook::Body, tip("term.wage").figure(c.figure(figures::PRICE, at))), El::Text { text: c.num(h, Unit::PoundsEach), look: TextLook::Number })); }
+    if let Some(h) = hour { out.push(pair(term(c.w("term.wage"), TextLook::Body, tip("term.wage").figure(c.figure(figures::PRICE, at))), El::Text { text: c.num(h, Unit::PoundsAnHour), look: TextLook::Number })); }
     if let Some(figure) = c.figure(figures::PRICE, at) { out.push(El::Graph { graph: graph(c, vec![Wanted { name: c.w("term.wage"), figure, ink: inks::NAVY, behind: false }], c.run.span, c.run.by_ratio), high: 90.0, pick: Some(|d| Act::ChooseDay(Some(d))) }); }
     let does: Vec<String> = t.does.iter().filter(|d| d.1 > 0.3).map(|d| c.w(super::people::task_word(d.0))).collect();
     if !does.is_empty() { out.push(pair(term(c.w("trade.does"), TextLook::Small, tip("trade.does")), small(does.join(" · ")))); }
@@ -137,7 +136,7 @@ fn trade(c: &Ctx, id: TradeId, out: &mut Vec<El<Act>>) {
 fn want(c: &Ctx, id: WantId, out: &mut Vec<El<Act>>) {
     out.push(head(c, Thing::Want(id), Vec::new()));
     // Everything that serves it, made here or not: what is dear is left for what is cheap.
-    let unit = c.facts().wants.get(id).map(|w| format!("want.{}.unit", w.name)).unwrap_or_default();
+    let unit = c.facts().wants.get(id).map(|w| format!("want.{}.one", w.name)).unwrap_or_default();
     let mut goods: Vec<(GoodId, Option<f64>)> = c.facts().find.serves.get(id).into_iter().flatten().map(|g| {
         let gives = c.facts().goods[*g].serves.iter().find(|s| s.0 == id).map_or(0.0, |s| s.1);
         let price = c.ago(c.good_figure(figures::PRICE, *g, c.town()), 0).filter(|_| gives > 0.0);
@@ -164,7 +163,7 @@ fn way_kind(c: &Ctx, id: WayKindId, out: &mut Vec<El<Act>>) {
     if let Some(d) = first.filter(|_| km > 0.0) { out.push(pair(small(c.w("way.first")), small(d.year().to_string()))); }
     if let Some(v) = views::find("traffic") {
         let chosen = views::Chosen { way_kind: Some(id), ..c.run.plain(v) };
-        out.push(pictured(c.icon("map"), c.w("tip.on_the_map"), false, Act::View(chosen), None));
+        out.push(row(0.0, vec![pictured(c.icon("map"), c.w("tip.on_the_map"), false, Act::View(chosen), None)]));
     }
 }
 

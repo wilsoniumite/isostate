@@ -317,7 +317,10 @@ pub(crate) fn finish(stage: &mut Stage) {
 pub(crate) fn waiting(stage: &Stage) -> usize {
     let inside = &stage.inside;
     let Some(last) = &inside.last else { return 0 };
-    inside.wanted.iter().filter(|k| !inside.ready.contains_key(*k) && !inside.failed.contains_key(*k) && last.watch.sees(**k)).count()
+    // One that stands there and has not been held against the news yet is not done either: it may
+    // still show last winter, or the year that was looked at before.
+    let there = |k: &PatchKey| inside.ready.get(k).is_some_and(|r| r.news == inside.news || !inside.showing.contains(k));
+    inside.wanted.iter().filter(|k| !there(k) && !inside.failed.contains_key(*k) && last.watch.sees(**k)).count()
 }
 
 // ---------------------------------------------------------------- making

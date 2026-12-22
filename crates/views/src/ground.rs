@@ -71,6 +71,33 @@ pub(crate) fn by_tract(asked: &Asked, numbers: &Numbers) -> Vec<f32> {
     out
 }
 
+/// Figures of tracts as they are to be coloured from far away. One tract in three has a farm on
+/// it, and with it people, hands and a rent, so that a map of any of them is all spots; from where a
+/// tract is a few points wide each takes the colour of the land round it. From near by every
+/// tract has its own, and the number under the pointer is always its own.
+pub(crate) fn from_afar(asked: &Asked, values: &[f32]) -> Vec<f32> {
+    let land = &asked.sight.land;
+    let much = ((asked.metres_a_point as f32 - 15.0) / 60.0).clamp(0.0, 1.0);
+    let mut now = values.to_vec();
+    if much <= 0.0 { return now; }
+    for _ in 0..3 {
+        let before = now.clone();
+        for (id, t) in land.tracts.iter() {
+            let own = before[id.index()];
+            if !own.is_finite() { continue; }
+            let (mut sum, mut area) = (own as f64 * t.area_m2 as f64, t.area_m2 as f64);
+            for b in &t.beside {
+                let Some(v) = before.get(b.tract.index()).filter(|v| v.is_finite()) else { continue };
+                let there = land.tracts.get(b.tract).map_or(0.0, |x| x.area_m2 as f64);
+                sum += *v as f64 * there;
+                area += there;
+            }
+            now[id.index()] = own + ((sum / area.max(1.0)) as f32 - own) * much;
+        }
+    }
+    now
+}
+
 /// The same figures by town: a town's own, or the mean over the land that sells there.
 pub(crate) fn by_town(asked: &Asked, numbers: &Numbers) -> Vec<(TownId, f32)> {
     if numbers.over != Over::Tracts { return numbers.towns().filter(|(_, v)| v.is_finite()).collect(); }

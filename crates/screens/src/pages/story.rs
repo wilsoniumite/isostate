@@ -46,7 +46,7 @@ fn line_unit(of: Thing) -> Unit {
         Thing::Firm(_) | Thing::Group(_) => Unit::PoundsAYear,
         Thing::Bank(_) => Unit::Pounds,
         Thing::Link(_) | Thing::Bed(_) => Unit::Tonnes,
-        Thing::Tract(_) | Thing::Site(_) => Unit::PerHectare,
+        Thing::Tract(_) | Thing::Site(_) => Unit::PoundsAHectare,
         _ => Unit::Count,
     }
 }
@@ -96,7 +96,14 @@ pub(crate) fn chronicle(c: &Ctx) -> El<Act> {
     let right = |el: El<Act>| wide(col, row(0.0, vec![spring(), el]));
     out.push(row(6.0, vec![fill(El::Nothing), right(faint(all.from.year().to_string())), right(faint(all.to.year().to_string()))]));
     for b in &all.beside {
-        let (word, unit) = (b.measure.measure().word(), b.measure.unit_at(b.at, c.facts()));
+        let unit = b.measure.unit_at(b.at, c.facts());
+        // Beside one another these want fuller names than each has on a page of its own.
+        let word = match (b.measure.measure().key, b.at) {
+            ("people", _) => Word::new("term.people_in_towns"),
+            ("all_people", _) => Word::new("term.all_people"),
+            ("group_share", record::At::Living(..)) => Word::new("chronicle.off_the_land"),
+            _ => b.measure.measure().word(),
+        };
         let show = |v: Option<f32>| v.map_or_else(|| "–".to_string(), |v| c.st.words.short(f64::from(v), unit));
         out.push(row(6.0, vec![fill(term(c.w(&word.0), TextLook::Body, tip(word.clone()).figure(Some(b.figure())))), right(small(show(b.first))), right(El::Text { text: show(b.last), look: TextLook::Number })]));
     }

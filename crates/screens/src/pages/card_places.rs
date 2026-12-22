@@ -3,8 +3,8 @@
 
 use super::cards::{from_its_part, head, story, thing_link};
 use super::goods::MONTHS;
-use super::timeline::{Wanted, change, graph, town_ink};
-use super::{Ctx, editing, tips};
+use super::timeline::{Wanted, graph, since, town_ink};
+use super::{Ctx, tips};
 use crate::act::{Act, Side};
 use crate::figures;
 use crate::inks;
@@ -40,8 +40,7 @@ pub(crate) fn card(c: &Ctx, t: Thing) -> El<Act> {
     if has_a_part { out.push(from_its_part(c, t)); }
     // Where the part tells no story of its own the happenings stand here.
     if matches!(t, Thing::Link(_) | Thing::Reach(_) | Thing::Lake(_)) { out.push(story(c, t, 10)); }
-    out.push(editing::tools(c, t));
-    column(8.0, out)
+    column(5.0, out)
 }
 
 fn line(c: &Ctx, word: &'static str, value: String, names: &[&str], at: At) -> El<Act> {
@@ -61,7 +60,7 @@ fn town(c: &Ctx, id: TownId, out: &mut Vec<El<Act>>) {
 
     let people = c.figure(figures::PEOPLE, At::Town(id));
     let was = c.ago(people, 10);
-    out.push(pair(term(c.w("term.people"), TextLook::Body, tip("term.people").figure(people)), row(8.0, vec![El::Text { text: c.num(f64::from(t.people), Unit::Count), look: TextLook::Number }, change(c, Some(f64::from(t.people)), was)])));
+    out.push(pair(term(c.w("term.people"), TextLook::Body, tip("term.people").figure(people)), row(8.0, vec![El::Text { text: c.num(f64::from(t.people), Unit::Count), look: TextLook::Number }, since(c, Some(f64::from(t.people)), was)])));
     // Its market serves those on its land as well.
     if t.country > 0 { out.push(line(c, "town.country", c.num(f64::from(t.country), Unit::Count), figures::ALL_PEOPLE, At::Town(id))); }
     if let Some(l) = b.living.get(id) {
@@ -70,20 +69,23 @@ fn town(c: &Ctx, id: TownId, out: &mut Vec<El<Act>>) {
         if l.hungry > 0 { out.push(pair(term(c.w("term.hungry"), TextLook::Body, tip("term.hungry").figure(c.figure(figures::HUNGRY, At::Town(id)))), El::Text { text: c.num(f64::from(l.hungry), Unit::Count), look: TextLook::Bad })); }
         if !l.moved_to.is_empty() {
             out.push(faint(c.w("town.moved_to")));
-            out.push(column(1.0, l.moved_to.iter().take(3).map(|(t, n)| pair(thing_link(c, Thing::Town(*t)), small(c.num(f64::from(*n) * MONTHS, Unit::Count)))).collect()));
+            out.push(column(1.0, l.moved_to.iter().take(3).map(|(t, n)| pair(thing_link(c, Thing::Town(*t)), small(c.num((f64::from(*n) * MONTHS).round(), Unit::Count)))).collect()));
         }
     }
     if let Some(f) = people { out.push(El::Graph { graph: graph(c, vec![Wanted { name: c.w("term.people"), figure: f, ink: town_ink(c, id), behind: false }], c.run.span, c.run.by_ratio), high: 96.0, pick: Some(|d| Act::ChooseDay(Some(d))) }); }
 
     // The page of each thing about it, one click away.
-    let to = |word: &'static str, act: Act| pictured(c.icon(word), c.w(word), false, act, Some(tip(word)));
+    let to = |key: &'static str, act: Act| {
+        let word = if key == "rings" { "town.rings" } else { key };
+        pictured(c.icon(key), c.w(word), false, act, Some(tip(word)))
+    };
     out.push(lines_of(5.0, 3, vec![
         to("page.goods", Act::Open(crate::Page::Goods)),
         to("page.people", Act::Open(crate::Page::People)),
         to("page.ideas", Act::Open(crate::Page::Ideas)),
         to("making", Act::Show(Side::Making(Some(id)))),
         to("story", Act::Show(Side::Story(Thing::Town(id)))),
-        to("town.rings", Act::Put("town.outward".to_string(), if c.st.put("town.outward") == "on" { String::new() } else { "on".to_string() })),
+        to("rings", Act::Put("town.outward".to_string(), if c.st.put("town.outward") == "on" { String::new() } else { "on".to_string() })),
     ]));
     if c.st.put("town.outward") == "on" { out.push(super::graphs::outward(c, id)); }
     out.push(trade(c, id));
@@ -374,15 +376,17 @@ fn tract(c: &Ctx, id: TractId, out: &mut Vec<El<Act>>) {
     out.push(pair(term(c.w("tract.slope"), TextLook::Small, tip("tract.slope")), small(c.num(under.map_or(f64::from(t.slope), |u| f64::from(u.slope)), Unit::Share))));
     let rock = &c.facts().rocks[t.rock];
     out.push(pair(term(c.w("tract.rock"), TextLook::Small, tip("tract.rock")), term(c.names.key("rock", &rock.name), TextLook::Small, tip(format!("rock.{}", rock.name)))));
-    if let Some(b) = b {
+    // The sea has no soil and pays no rent.
+    let wet: i64 = t.held.iter().filter(|h| h.what == land::Use::Water).map(|h| h.m2).sum();
+    if let Some(b) = b.filter(|_| wet * 2 <= t.area_m2) {
         out.push(pair(term(c.w("tract.soil"), TextLook::Small, tip("tract.soil").figure(c.figure(figures::SOIL, At::Tract(id)))), wide(90.0, gauge(f64::from(b.soil), inks::part(2), 6.0))));
         out.push(pair(term(c.w("tract.rent"), TextLook::Body, tip("tract.rent").figure(c.figure(figures::RENT, At::Tract(id)))
-            .part("tract.rent.sales", f64::from(b.rent_parts[0]), Unit::PerHectare)
-            .part("tract.rent.work", f64::from(b.rent_parts[1]), Unit::PerHectare)
-            .part("tract.rent.carriage", f64::from(b.rent_parts[2]), Unit::PerHectare)
-            .part("tract.rent.else", f64::from(b.rent_parts[3]), Unit::PerHectare)), El::Text { text: c.num(f64::from(b.rent), Unit::PerHectare), look: TextLook::Number }));
+            .part("tract.rent.sales", f64::from(b.rent_parts[0]), Unit::PoundsAHectare)
+            .part("tract.rent.work", f64::from(b.rent_parts[1]), Unit::PoundsAHectare)
+            .part("tract.rent.carriage", f64::from(b.rent_parts[2]), Unit::PoundsAHectare)
+            .part("tract.rent.else", f64::from(b.rent_parts[3]), Unit::PoundsAHectare)), El::Text { text: c.num(f64::from(b.rent), Unit::PoundsAHectare), look: TextLook::Number }));
         if b.crops.iter().any(|x| x.1 > 0.0) {
-            if b.harvest > 0.0 { out.push(line(c, "tract.harvest", c.num(f64::from(b.harvest), Unit::Ratio), figures::HARVEST, At::Tract(id))); }
+            if b.harvest > 0.0 { out.push(line(c, "tract.harvest", c.num(f64::from(b.harvest), Unit::Share), figures::HARVEST, At::Tract(id))); }
             if b.field_ha > 0.0 { out.push(line(c, "tract.field", c.num(f64::from(b.field_ha), Unit::Hectares), figures::FIELD_SIZE, At::Tract(id))); }
         }
         if let Some(m) = b.market { out.push(pair(term(c.w("tract.market"), TextLook::Body, tip("tract.market")), row(6.0, vec![thing_link(c, Thing::Town(m)), small(c.num(f64::from(b.reach), Unit::Pounds))]))); }

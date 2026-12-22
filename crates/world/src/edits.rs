@@ -84,7 +84,8 @@ fn meant(what: &EditWhat) -> (Vec<Thing>, Option<Spot>) {
         | EditWhat::Harvest { town, .. }
         | EditWhat::Teach { town, .. }
         | EditWhat::Unteach { town, .. }
-        | EditWhat::ForbidTrade { town, .. } => Thing::Town(*town),
+        | EditWhat::ForbidTrade { town, .. }
+        | EditWhat::GiveTown { town, .. } => Thing::Town(*town),
         EditWhat::FoundTown { at, .. } | EditWhat::FoundWorks { at, .. } | EditWhat::Public { at, .. } | EditWhat::Way { from: at, .. } => {
             return (Vec::new(), Some(*at));
         }
@@ -231,6 +232,24 @@ impl World {
                 tray.book(Party::Hand, 0, BookAct::Coin { purse, coin });
                 let (key, coin) = if coin.0 < 0 { ("world.hand.coin_taken", -coin) } else { ("world.hand.coin_given", coin) };
                 tray.tell(told(day, thing_of(*to), None, Said::new(key).with(Arg::Coin(coin))));
+                true
+            }
+            EditWhat::GiveTown { town, coin } => {
+                let groups: Vec<(GroupId, f64)> = self.board.groups.iter().filter(|(_, g)| g.town == *town && g.gone.is_none()).map(|(id, g)| (id, f64::from(g.women + g.men + g.children))).filter(|g| g.1 > 0.0).collect();
+                let parts = share_out(coin.0.abs(), &groups.iter().map(|g| g.1).collect::<Vec<f64>>());
+                let mut all = Coin(0);
+                for ((group, _), part) in groups.iter().zip(parts) {
+                    let Some(purse) = self.books.purses_of(Party::Group(*group)).first().copied() else { continue };
+                    let coin = Coin((part * coin.0.signum()).max(-self.books.coin(purse).0));
+                    if coin.is_none() { continue; }
+                    tray.book(Party::Hand, 0, BookAct::Coin { purse, coin });
+                    all = Coin(all.0 + coin.0);
+                }
+                if all.is_none() {
+                    return Some(false);
+                }
+                let (key, coin) = if all.0 < 0 { ("world.hand.coin_taken", -all) } else { ("world.hand.coin_given", all) };
+                tray.tell(told(day, vec![Thing::Town(*town)], None, Said::new(key).with(Arg::Coin(coin))));
                 true
             }
             EditWhat::OneCoin { luck } => {

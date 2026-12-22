@@ -1,9 +1,9 @@
 //! Which face the letters are cut from.
 //!
-//! The game wants a friendly, rounded face. It cannot count on finding one: whatever face
-//! lies in the folder `fonts` beside the program is taken first (Nunito and Quicksand may
-//! both be handed on freely). Without one, the roundest the computer has is used, and in
-//! the last resort whatever the system calls its plain face.
+//! The game wants a friendly, rounded face, and carries one inside it: Fredoka, as the earlier
+//! version did. Whatever other face lies in the folder `fonts` beside the program goes before
+//! it. Should the card or the system refuse both, the roundest the computer has is used, and
+//! in the last resort whatever the system calls its plain face.
 
 use crate::look::Weigh;
 use cosmic_text::{FontSystem, Weight, fontdb};
@@ -55,7 +55,11 @@ const FRIENDLY: &[(&str, f32, u16, u16)] = &[
     ("Arial", 0.97, 400, 400),
 ];
 
-/// The faces that were put beside the program.
+/// The face the game comes with. Its licence (SIL OFL 1.1) lies beside it in `fonts`, and the
+/// page of credits names it.
+pub(crate) const FREDOKA: &[u8] = include_bytes!("../../../fonts/Fredoka.ttf");
+
+/// The faces that were put beside the program, for whoever wants another than the game's own.
 pub(crate) fn own_files() -> Vec<PathBuf> {
     let mut places = Vec::new();
     if let Ok(here) = std::env::current_dir() {
@@ -109,6 +113,9 @@ pub(crate) fn choose(fonts: &FontSystem, own: &[PathBuf]) -> Face {
     }
     if let Some(name) = ours {
         return made(&name);
+    }
+    if own.is_empty() && there.contains("fredoka") {
+        return made("Fredoka");
     }
     FRIENDLY
         .iter()

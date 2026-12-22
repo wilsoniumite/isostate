@@ -286,7 +286,14 @@ impl Running {
             self.read = Some(Reading { number, sight, record, history: shown, other });
             self.hear_news(clock, settings);
         }
-        new || (taken && caught_up)
+        // An edit or a note is there at once, also while the years stand still.
+        let game = self.player.game();
+        let changed = !Arc::ptr_eq(&game, &self.game);
+        if changed {
+            self.game = game;
+            if let Some(read) = &mut self.read { read.number += 1; }
+        }
+        new || changed || (taken && caught_up)
     }
 
     /// Another past is on show, in which a number may name another town than before. What was

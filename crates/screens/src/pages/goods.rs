@@ -154,18 +154,22 @@ pub(crate) fn page(c: &Ctx) -> El<Act> {
 
     let head = match town { Some(t) => c.say(&Said::new("goods.of_town").with(Arg::Town(t))), None => c.w("goods.of_region") };
     let sorts = BY.iter().enumerate().map(|(n, b)| (c.w(b.0), Act::Sort(table, n), by.0 == n)).collect();
-    let families: Vec<(String, El<Act>)> = std::iter::once(String::new())
+    let families = std::iter::once(String::new())
         .chain(families(c))
-        .map(|f| {
-            let text = if f.is_empty() { c.w("family.all") } else { c.names.key("family", &f) };
-            (text.clone(), toggle(text, family == f, Act::Put("goods.family".to_string(), f), None))
-        })
+        .map(|f| (if f.is_empty() { c.w("family.all") } else { c.names.key("family", &f) }, Act::Put("goods.family".to_string(), f.clone()), family == f))
         .collect();
+    // The list is what the page is for. Where there is little height, as under large letters or
+    // over an open graph, the lines above it go first.
+    let high = c.st.room(c.run.graph_out).panel.h / c.st.settings.text.max(1.0);
     column(8.0, vec![
         row(8.0, vec![fill(heading(head)), tipped(c.w("making"), Act::Show(Side::Making(town)), tip("making"))]),
-        largest(c, &rows, town),
-        flowing(4.0, 58, families),
-        row(6.0, vec![term(c.w("goods.sort"), TextLook::Faint, tip("goods.sort")), fill(choices("goods.sort", sorts))]),
+        if high > 440.0 { largest(c, &rows, town) } else { El::Nothing },
+        // Both hang in lists: side by side they would take the room of six rows.
+        row(6.0, {
+            // Large letters leave room for the lists alone.
+            let named = |word: &'static str| if c.st.settings.text > 1.3 { El::Nothing } else { term(c.w(word), TextLook::Faint, tip(word)) };
+            vec![named("goods.family"), hanging("goods.families", families), spring(), named("goods.sort"), hanging("goods.sort", sorts)]
+        }),
         fill(list(c, shown, town, table, by, family)),
     ])
 }
@@ -181,12 +185,14 @@ fn families(c: &Ctx) -> Vec<String> {
 fn largest(c: &Ctx, rows: &[GoodRow], town: Option<TownId>) -> El<Act> {
     let mut top: Vec<&GoodRow> = rows.iter().collect();
     top.sort_by(|a, b| b.value.total_cmp(&a.value).then(a.good.cmp(&b.good)));
+    top.truncate(5);
+    let own = inks::apart(&top.iter().map(|r| c.facts().goods[r.good].key).collect::<Vec<_>>());
     let wanted: Vec<Wanted> = top
         .iter()
-        .take(5)
-        .filter_map(|r| {
+        .zip(own)
+        .filter_map(|(r, ink)| {
             let figure: Figure = figures::figure(&["made_value"], c.good_at(r.good, town))?;
-            Some(Wanted { name: c.thing(Thing::Good(r.good)), figure, ink: inks::of_key(c.facts().goods[r.good].key), behind: false })
+            Some(Wanted { name: c.thing(Thing::Good(r.good)), figure, ink, behind: false })
         })
         .collect();
     if wanted.is_empty() { return El::Nothing; }
@@ -224,11 +230,11 @@ fn list(c: &Ctx, rows: Vec<&GoodRow>, town: Option<TownId>, table: u64, by: (usi
     let of = key_of(family).and(town.map_or(0, |t| u64::from(t.0) + 1)).and(c.st.kept.stars.len() as u64).0;
     let rows = c.st.orders.arrange(table, of, by, ranked);
     let heads = vec![
-        head(c, "goods.star", 20.0, false, None),
-        head(c, "goods.good", 128.0, false, Some(Act::Sort(table, 0))),
-        head(c, "goods.made_used", 96.0, false, Some(Act::Sort(table, 1))),
-        head(c, "term.price", 66.0, true, None),
-        head(c, "goods.ten_years", 52.0, true, None),
+        spare(head(c, "", 22.0, false, None), 4),
+        head(c, "goods.good", 126.0, false, Some(Act::Sort(table, 0))),
+        spare(head(c, "goods.made_used", 76.0, false, Some(Act::Sort(table, 1))), 2),
+        head(c, "term.price", 78.0, true, None),
+        spare(head(c, "goods.ten_years", 53.0, true, None), 3),
         head(c, "term.want", 48.0, true, Some(Act::Sort(table, 4))),
     ];
     let rows = rows
@@ -237,14 +243,15 @@ fn list(c: &Ctx, rows: Vec<&GoodRow>, town: Option<TownId>, table: u64, by: (usi
             let g = &f.goods[r.good];
             let gone = r.made <= 0.0;
             let price = r.price.unwrap_or(0.0);
+            let (much, each) = (c.unit_of(figures::MADE, r.good), c.unit_of(figures::PRICE, r.good));
             let bars = tip("goods.made_used")
                 .title(Arg::Good(r.good))
                 .figure(c.good_figure(figures::MADE, r.good, town))
-                .part("term.made", r.made, Unit::OfGoodAYear)
-                .part("term.used", r.used, Unit::OfGoodAYear)
-                .part("goods.inside", r.inside, Unit::OfGoodAYear)
+                .part("term.made", r.made, much)
+                .part("term.used", r.used, much)
+                .part("goods.inside", r.inside, much)
                 .part("term.value", r.value, Unit::PoundsAYear)
-                .part("term.weight", r.weight, Unit::Tonnes);
+                .part("term.weight", r.weight, Unit::TonnesAYear);
             TableRow {
                 key: g.key,
                 cells: vec![
@@ -254,7 +261,7 @@ fn list(c: &Ctx, rows: Vec<&GoodRow>, town: Option<TownId>, table: u64, by: (usi
                         El::Pair { a: (r.made * price / largest).powf(0.4) as f32, b: (r.used * price / largest).powf(0.4) as f32, hatched: if r.made > 0.0 { (r.inside / r.made) as f32 } else { 0.0 } },
                         term(if gone { c.w("goods.not_made") } else { c.names.amount(r.good, r.made) }, TextLook::Faint, bars),
                     ]),
-                    term(r.price.map_or_else(|| "–".to_string(), |p| c.num(p, Unit::PoundsEach)), TextLook::Number, tip("term.price").title(Arg::Good(r.good)).figure(c.good_figure(figures::PRICE, r.good, town))),
+                    term(r.price.map_or_else(|| "–".to_string(), |p| c.st.words.short(p, each)), TextLook::Number, tip("term.price").title(Arg::Good(r.good)).figure(c.good_figure(figures::PRICE, r.good, town))),
                     change(c, r.price, r.was),
                     if r.want > 0.005 { term(c.num(r.want, Unit::Share), if r.want > 0.1 { TextLook::Bad } else { TextLook::Small }, tip("term.want").title(Arg::Good(r.good)).figure(c.good_figure(figures::WANT, r.good, town))) } else { faint("") },
                 ],
@@ -269,5 +276,7 @@ fn list(c: &Ctx, rows: Vec<&GoodRow>, town: Option<TownId>, table: u64, by: (usi
 }
 
 pub(crate) fn head(c: &Ctx, word: &'static str, wide: f32, right: bool, sort: Option<Act>) -> Head<Act> {
-    Head { text: c.w(word), wide, right, sort, tip: (!word.is_empty()).then(|| tip(word)) }
+    Head { text: c.w(word), wide, right, sort, tip: (!word.is_empty()).then(|| tip(word)), spare: 0 }
 }
+/// The same for a column that may go where large letters leave no room, the highest first.
+pub(crate) fn spare(h: Head<Act>, spare: u8) -> Head<Act> { Head { spare, ..h } }

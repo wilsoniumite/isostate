@@ -33,7 +33,10 @@ impl Words {
         if value > 0.0 && text.chars().any(|c| ('1'..='9').contains(&c)) { format!("+{text}") } else { text }
     }
     /// As it stands beside a graph, where `step` is what lies between two such marks.
-    pub(crate) fn on_a_scale(&self, value: f64, unit: Unit, step: f64) -> String {
+    ///
+    /// Only the topmost says all of the unit.
+    pub(crate) fn on_a_scale(&self, value: f64, unit: Unit, step: f64, topmost: bool) -> String {
+        let unit = if topmost { unit } else { on_the_axis(unit) };
         let step = if matches!(unit, Unit::Share | Unit::ShareAYear) { step * 100.0 } else { step };
         if value.abs() >= 10_000.0 {
             return self.short(value, unit);
@@ -56,15 +59,22 @@ impl Words {
             return format!("{}", value.round() as i64);
         }
         let (size, unit_key) = in_its_measure(value.abs(), unit, how);
+        let short = format!("{unit_key}.short");
+        let unit_key = if how == Write::Short && self.all.contains_key(&short) { &short } else { unit_key };
         let figures = match unit {
             Unit::Share | Unit::ShareAYear => {
                 let hundred = size * 100.0;
+                // One in ten thousand is worth saying; one in ten million is nobody.
+                if how == Write::Usual && hundred > 0.0 && hundred < 0.01 {
+                    return if value < 0.0 { "−<0.01%".to_string() } else { self.with_unit(unit_key, &format!("<{}", self.grouped("0.01")), size) };
+                }
                 if how == Write::Usual && hundred > 0.0 && hundred < 0.1 {
                     let one_in = self.found("number.one_in", "1 in {0}").replace("{0}", &self.grouped(&plain(two_figures(1.0 / size), 0)));
                     return if value < 0.0 { format!("−{one_in}") } else { one_in };
                 }
                 self.share(hundred, how)
             }
+            _ if unit_key.starts_with("unit.pence") => trimmed(plain(size, if size >= 9.95 { 0 } else if size >= 0.95 { 1 } else { 2 })),
             _ => self.figures(size, unit, how),
         };
         let text = if how == Write::Bare {
@@ -114,6 +124,8 @@ impl Words {
             if size >= 99.995 || (size.fract() == 0.0 && unit == Unit::Pounds && size >= 10.0) { plain(size, 0) }
             else if size >= 0.0995 { plain(size, 2) }
             else { trimmed(plain(size, places_for_two(size))) }
+        } else if unit == Unit::Degrees {
+            plain(size, 0)
         } else if unit == Unit::Count {
             if size >= 9.95 || (size - size.round()).abs() < 0.05 { plain(size, 0) } else { plain(size, 1) }
         } else if size >= 99.5 {
@@ -173,13 +185,18 @@ impl Words {
 }
 
 fn is_money(unit: Unit) -> bool {
-    matches!(unit, Unit::Pounds | Unit::PoundsAYear | Unit::PoundsEach | Unit::PoundsATonneKm)
+    matches!(
+        unit,
+        Unit::Pounds | Unit::PoundsAYear | Unit::PoundsEach | Unit::PoundsATonneKm | Unit::PoundsATonne | Unit::PoundsACubicMetre | Unit::PoundsAnHour | Unit::PoundsAHead | Unit::PoundsAHectare | Unit::PoundsASquareKm
+    )
 }
 
 /// A pinch of saffron is written in grams and a power station in megawatts.
 fn in_its_measure(size: f64, unit: Unit, how: Write) -> (f64, &'static str) {
     let plainly = matches!(how, Write::Places(_) | Write::Bare);
     match unit {
+        Unit::PoundsAnHour if !plainly && size > 0.0 && size < 0.0995 => (size * 100.0, "unit.pence_an_hour"),
+        Unit::TonnesAYear if !plainly && size > 0.0 && size < 0.95 => (size * 1e3, "unit.kilograms_a_year"),
         Unit::Tonnes if !plainly && size > 0.0 && size < 0.000_95 => (size * 1e6, "unit.grams"),
         Unit::Tonnes if !plainly && size > 0.0 && size < 0.95 => (size * 1e3, "unit.kilograms"),
         Unit::Kilometres if !plainly && size > 0.0 && size < 0.95 => (size * 1e3, "unit.metres"),
@@ -219,6 +236,28 @@ fn unit_key(unit: Unit) -> &'static str {
         Unit::Years => "unit.years",
         Unit::Year => "unit.year",
         Unit::Kilowatts => "unit.kilowatts",
+        Unit::TonnesAYear => "unit.tonnes_a_year",
+        Unit::CubicMetresAYear => "unit.cubic_metres_a_year",
+        Unit::PoundsATonne => "unit.pounds_a_tonne",
+        Unit::PoundsACubicMetre => "unit.pounds_a_cubic_metre",
+        Unit::PoundsAnHour => "unit.pounds_an_hour",
+        Unit::PoundsAHead => "unit.pounds_a_head",
+        Unit::PoundsAHectare => "unit.pounds_a_hectare",
+        Unit::PoundsASquareKm => "unit.pounds_a_square_km",
+    }
+}
+
+/// What a number beside a graph is written with: the pounds and the tonnes, but not "a year"
+/// and "an hour" on every one of them.
+fn on_the_axis(unit: Unit) -> Unit {
+    match unit {
+        Unit::PoundsAYear | Unit::PoundsEach | Unit::PoundsATonne | Unit::PoundsACubicMetre | Unit::PoundsAnHour | Unit::PoundsATonneKm | Unit::PoundsAHead | Unit::PoundsAHectare | Unit::PoundsASquareKm => Unit::Pounds,
+        Unit::TonnesAYear => Unit::Tonnes,
+        Unit::CubicMetresAYear => Unit::CubicMetres,
+        Unit::OfGoodAYear => Unit::OfGood,
+        Unit::ShareAYear => Unit::Share,
+        Unit::PerHead | Unit::PerHectare | Unit::PerSquareKm | Unit::Years | Unit::Weeks => Unit::OfGood,
+        unit => unit,
     }
 }
 

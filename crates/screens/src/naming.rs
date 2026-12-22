@@ -33,7 +33,11 @@ impl Named for Names<'_> {
             Arg::WayKind(k) => self.key("way", &f?.way_kinds.get(*k)?.name),
             Arg::Ware(w) => self.ware(*w)?,
             Arg::Town(t) => self.sight?.board.towns.get(*t)?.name.clone(),
-            Arg::Tract(t) => self.near("name.tract", self.sight?.land.tracts.get(*t)?.middle),
+            Arg::Tract(t) => {
+                let t = self.sight?.land.tracts.get(*t)?;
+                let water: i64 = t.held.iter().filter(|h| h.what == land::Use::Water).map(|h| h.m2).sum();
+                self.near(if water * 2 > t.area_m2 { "name.water" } else { "name.tract" }, t.middle)
+            }
             Arg::Site(s) => self.site(*s)?,
             Arg::Bed(b) => {
                 let lode = self.sight?.land.beds.get(*b)?;

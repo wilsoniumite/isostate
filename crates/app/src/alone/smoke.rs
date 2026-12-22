@@ -230,7 +230,10 @@ fn pictures() -> Result<String, String> {
     if finest > 2000.0 { return Err(format!("the town was painted on a patch of land {finest:.0} m wide, which is the map for far away")); }
     let page = camera("--at largest --page towns")?;
     let out = pictures_folder().join("page.png");
-    with_pages(&mut painter, player, &sight, &[&page], size, &|_| out.clone())?;
+    // A shelf with nothing on it: behind the start page the last game of a shelf is opened,
+    // and that might be this very one.
+    let shelf = game::Shelf { folder: std::env::temp_dir().join("isolated-state-pages") };
+    with_pages(&mut painter, Some((player, sight.clone())), shelf, &[&page], size, &|_| out.clone())?;
     let page = filled(std::fs::read(&out).map_err(|e| format!("{}: {e}", out.display()))?, "page.png")?;
     Ok(format!("{land} and {page} colours; they lie in {}", pictures_folder().display()))
 }

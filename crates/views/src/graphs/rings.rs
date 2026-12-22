@@ -38,7 +38,7 @@ pub(super) fn outward(ask: &Asking) -> Plotted {
 
     let mut rings: Vec<(f64, f64, BTreeMap<Use, f64>)> = vec![(0.0, 0.0, BTreeMap::new()); RINGS];
     let mut kinds: BTreeMap<Grown, Where> = BTreeMap::new();
-    let mut out = Plotted { unit: Some(Unit::PerHectare), across: Some(Unit::Kilometres), ..Plotted::default() };
+    let mut out = Plotted { unit: Some(Unit::PoundsAHectare), across: Some(Unit::Kilometres), ..Plotted::default() };
     for (id, km) in &mine {
         let (t, l) = (&sight.land.tracts[*id], &sight.board.tracts[*id]);
         let ring = &mut rings[((km / wide) as usize).min(RINGS - 1)];

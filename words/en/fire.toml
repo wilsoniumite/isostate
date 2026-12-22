@@ -848,7 +848,7 @@
 # ------------------------------------------------------------------ plants and mines
 
 "build.quarry" = "Quarry"
-"tip.build.quarry" = "The usual size: a face worked by four or five hands, about 5,000 t of soft stuff a year."
+"tip.build.quarry" = "The usual size: a face worked by four or five workers, about 5,000 t of soft stuff a year."
 "build.lime_kiln" = "Lime kiln"
 "tip.build.lime_kiln" = "The usual size: one stone kiln of 30 cubic metres, 1,000 to 3,000 t of lime a year."
 "build.brickworks" = "Brickworks"
@@ -944,7 +944,7 @@
 "build.rare_metal_works" = "Rare metal works"
 "tip.build.rare_metal_works" = "The usual size: tubs, ovens and baths for some hundred tonnes of a rare metal a year."
 "build.diggings" = "Diggings"
-"tip.build.diggings" = "The usual size: small pits for three or four hands."
+"tip.build.diggings" = "The usual size: small pits for three or four workers."
 "build.shaft_mine" = "Mine"
 "tip.build.shaft_mine" = "The usual size: two shafts of 100 m and their roadways, 20,000 t of coal or some 6,000 of hard rock a year."
 "build.open_pit" = "Open pit"

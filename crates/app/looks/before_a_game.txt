@@ -1,0 +1,9 @@
+# The pages before a game: iso-run view --page start --script crates/app/looks/before_a_game.txt --out pictures-out/
+shot start; check start
+click "Surprise me"; check surprise; shot surprise
+open start; open credits; check credits; shot credits
+open start; open planets; check planets; shot planets
+click 640,330; wait 3; check planets_region; shot planets_region
+click "Offer one"; wait 6; check offered; shot offered
+click "Start here"; check beginning; shot beginning
+click "Rules"; check beginning_rules; shot beginning_rules

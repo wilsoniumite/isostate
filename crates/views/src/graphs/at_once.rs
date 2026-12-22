@@ -64,7 +64,7 @@ pub(super) fn parts(ask: &Asking) -> Plotted {
     let mut out = Plotted { unit: Some(Unit::PoundsEach), columns: now_and_then(ask), ..Plotted::default() };
     match ask.spec.about {
         About::Land => {
-            out.unit = Some(Unit::PerHectare);
+            out.unit = Some(Unit::PoundsAHectare);
             out.columns.truncate(1);
             out.bars = rent(ask);
         }

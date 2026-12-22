@@ -17,7 +17,7 @@
 
 use crate::Sight;
 use base::*;
-use facts::{Catalogue, Ware};
+use facts::{Catalogue, Measure as Counted, Ware};
 use serde::{Deserialize, Serialize};
 use std::sync::OnceLock;
 
@@ -178,6 +178,19 @@ impl MeasureId {
         let m = self.measure();
         let (At::Ware(w) | At::TownWare(_, w)) = at else { return m.unit };
         match (m.unit, all.wares.get(w)) {
+            // By the good's own measure, so that every screen says tonnes where it means them.
+            (unit @ (Unit::OfGood | Unit::OfGoodAYear | Unit::PoundsEach), Some(Ware::Good(g))) => match (unit, all.goods.get(*g).map(|g| g.measure)) {
+                (Unit::OfGood, Some(Counted::Tonne)) => Unit::Tonnes,
+                (Unit::OfGood, Some(Counted::CubicMetre)) => Unit::CubicMetres,
+                (Unit::OfGood, Some(Counted::Piece)) => Unit::Count,
+                (Unit::OfGoodAYear, Some(Counted::Tonne)) => Unit::TonnesAYear,
+                (Unit::OfGoodAYear, Some(Counted::CubicMetre)) => Unit::CubicMetresAYear,
+                (Unit::PoundsEach, Some(Counted::Tonne)) => Unit::PoundsATonne,
+                (Unit::PoundsEach, Some(Counted::CubicMetre)) => Unit::PoundsACubicMetre,
+                (Unit::PoundsEach, Some(Counted::Hour)) => Unit::PoundsAnHour,
+                _ => unit,
+            },
+            (Unit::PoundsEach, Some(Ware::Hours(_))) => Unit::PoundsAnHour,
             (Unit::PoundsEach, Some(Ware::Loan(_))) => Unit::ShareAYear,
             (Unit::PoundsEach, Some(Ware::Ground(_))) => Unit::PoundsAYear,
             (Unit::OfGood | Unit::OfGoodAYear, Some(Ware::Hours(_))) => Unit::Hours,

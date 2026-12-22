@@ -4,6 +4,7 @@
 use crate::TextLook;
 use crate::letters::{Fit, Letters};
 use crate::look::{rect, shared, with_alpha};
+use crate::reading::Written;
 use draw::{Rect, Rgba, Shape, Sheet};
 
 /// Where a text lies in its place.
@@ -17,12 +18,43 @@ pub(crate) struct Pen<'a> {
     clips: Vec<Rect>,
     /// Everything is drawn so much paler: the row of a good that nobody makes any more.
     pub pale: f32,
+    /// Every text that was written, for whoever reads the picture back.
+    pub noted: Option<Vec<Written>>,
+    place: usize,
+    paper: Rect,
+    level: usize,
 }
 
 const EVERYWHERE: Rect = rect(-1.0e6, -1.0e6, 2.0e6, 2.0e6);
 
 impl<'a> Pen<'a> {
-    pub(crate) fn new(sheet: &'a mut Sheet, letters: &'a mut Letters) -> Pen<'a> { Pen { sheet, letters, clips: Vec::new(), pale: 1.0 } }
+    pub(crate) fn new(sheet: &'a mut Sheet, letters: &'a mut Letters, notes: bool) -> Pen<'a> {
+        Pen { sheet, letters, clips: Vec::new(), pale: 1.0, noted: notes.then(Vec::new), place: 0, paper: rect(0.0, 0.0, 0.0, 0.0), level: 0 }
+    }
+
+    /// What is written from here on stands on this paper.
+    pub(crate) fn on_paper(&mut self, paper: Rect, level: usize) {
+        self.place += 1;
+        self.paper = paper;
+        self.level = level;
+    }
+    fn note(&mut self, text: &str, look: TextLook, at: Rect, fit: Fit) {
+        let seen = shared(at, self.seen());
+        if self.noted.is_none() || text.is_empty() || seen.w <= 0.0 || seen.h <= 0.0 {
+            return;
+        }
+        let free = self.letters.set(text, look, Fit::Free);
+        let (wants, least) = { let s = self.letters.of(free); (s.wide, s.least) };
+        let written = Written {
+            text: text.to_string(), look, at, seen, wants,
+            cut: matches!(fit, Fit::Cut(w) if wants > w + 0.5),
+            broken: matches!(fit, Fit::Wrap(w) if least > w + 1.0),
+            place: self.place, paper: self.paper, level: self.level,
+        };
+        if let Some(all) = &mut self.noted {
+            all.push(written);
+        }
+    }
 
     pub(crate) fn seen(&self) -> Rect { self.clips.last().copied().unwrap_or(EVERYWHERE) }
     pub(crate) fn sees(&self, at: Rect) -> bool {
@@ -106,6 +138,7 @@ impl<'a> Pen<'a> {
         if self.sees(rect(at[0], at[1], size[0], size[1])) {
             let ink = self.paler(ink);
             self.letters.draw(key, at, ink, self.sheet);
+            self.note(text, look, rect(at[0], at[1], size[0], size[1]), fit);
         }
         size
     }
@@ -123,6 +156,7 @@ impl<'a> Pen<'a> {
         if self.sees(on) {
             let ink = self.paler(ink);
             self.letters.draw(key, [on.x, on.y], ink, self.sheet);
+            self.note(text, look, on, Fit::Cut(at.w));
         }
         on
     }

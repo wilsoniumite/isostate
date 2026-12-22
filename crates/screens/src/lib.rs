@@ -121,11 +121,27 @@ impl Screens {
     /// Is everything there that [`Screens::show`] asked for? For pictures by command, which
     /// have time to wait.
     pub fn ready(&self) -> bool { self.inside.st.is_ready() }
+    /// What is still on its way when [`Screens::ready`] says no.
+    pub fn waits_for(&self) -> String { self.inside.st.waits_for() }
+    /// The region on show and how the game stands, if one is open.
+    pub fn sight(&self) -> Option<Arc<record::Sight>> { self.inside.st.run.as_ref()?.sight.clone() }
+    pub fn standing(&self) -> Option<game::Standing> { self.inside.st.run.as_ref().map(|r| r.player.standing()) }
+    /// The place that is chosen.
+    pub fn chosen(&self) -> Option<Thing> { self.inside.st.run.as_ref()?.choice.place }
+    /// Puts the eye somewhere, at once.
+    pub fn look(&mut self, eye: scene::Eye) { if let Some(run) = &mut self.inside.st.run { run.camera.set(eye); } }
+    /// Lays these views over the land in place of all others.
+    pub fn lay(&mut self, views: Vec<views::Chosen>) { if let Some(run) = &mut self.inside.st.run { run.views = views; } }
+    /// Does something as if it had been clicked. For a walk by command.
+    pub fn act(&mut self, act: Act) { self.inside.st.act(act); }
+    /// The toolkit, to be asked what stands where on the screen.
+    pub fn ui(&mut self) -> &mut ui::Ui { &mut self.inside.ui }
     /// The page on show, for a command that opens one by name: "start", "planets", "credits".
     pub fn go_to(&mut self, page: &str) {
         let act = match page {
             "start" => Act::ToStart,
             "planets" => Act::ToPlanets,
+            "beginning" => Act::ToBeginning,
             "settings" => Act::ToSettings,
             "credits" => Act::ToCredits,
             "whats_new" => Act::ToWhatsNew,

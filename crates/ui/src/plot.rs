@@ -189,7 +189,12 @@ impl<Act: Clone> Show<'_, Act> {
     }
 
     fn scale_words(&self, marks: &Marks, unit: Unit) -> Vec<(f32, String)> {
-        marks.at.iter().map(|v| (*v, self.words.on_a_scale(*v as f64, unit, marks.step as f64))).collect()
+        let top = marks.at.iter().copied().fold(f32::NEG_INFINITY, f32::max);
+        // The wages of 1750 are pence, and are written in pence all the way up.
+        if unit == Unit::PoundsAnHour && top < 0.0995 {
+            return marks.at.iter().map(|v| (*v, if *v == top { self.words.number(*v as f64, unit) } else { format!("{}p", self.words.bare(*v as f64 * 100.0, Unit::OfGood)) })).collect();
+        }
+        marks.at.iter().map(|v| (*v, self.words.on_a_scale(*v as f64, unit, marks.step as f64, *v == top))).collect()
     }
 
     fn years_below(&mut self, f: &Field, small: bool, high: f32) {
@@ -208,12 +213,16 @@ impl<Act: Clone> Show<'_, Act> {
         }
         let (days, months) = day_marks(Day(f.from), Day(f.to), f.at.w / z);
         self.pen.across(f.at.x, f.at.y + f.at.h, f.at.w, self.pen.hair(), Look::EDGE);
+        // The first one is pushed in from the edge, and may then reach into the second.
+        let mut free = f32::NEG_INFINITY;
         for day in days {
             let x = f.x(day);
             let text = if months { self.words.date(day) } else { day.year().to_string() };
             let wide = self.pen.wide(&text, TextLook::Faint);
             self.pen.upright(x, f.at.y + f.at.h, 3.0 * z, self.pen.hair(), Look::EDGE);
             let from = (x - wide / 2.0).max(f.at.x - 4.0 * z).min(f.at.x + f.at.w - wide / 2.0);
+            if from < free { continue; }
+            free = from + wide + 6.0 * z;
             self.pen.label(&text, TextLook::Faint, Look::FAINT, rect(from, y, wide + 1.0, high), Side::Left);
         }
     }

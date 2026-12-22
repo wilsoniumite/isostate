@@ -19,7 +19,7 @@
 # {0} the food most bought, {1} its price beside the usual
 "people.hunger.dear" = "{0} costs {1} times its usual price"
 # {0} share of the hours for hire that nobody hires
-"people.hunger.no_work" = "{0} of the hands have no work to buy it with"
+"people.hunger.no_work" = "{0} of the workers have no work to buy it with"
 "people.hunger.no_food" = "There is no food for sale"
 # {0} the good, {1} the town
 "people.first_made" = "The first {0} made and sold in {1}"
@@ -32,11 +32,17 @@
 # ---------------------------------------------------------------- what they live on
 
 "people.lives.land" = "The land"
+"tip.people.lives.land" = "They farm, keep beasts, fell or fish. The ground they work may be their own or somebody else's."
 "people.lives.shopwork" = "Shop and works"
+"tip.people.lives.shopwork" = "They work for a wage in shops, works, mines and on carts, or serve in other people's houses."
 "people.lives.office" = "Office and profession"
+"tip.people.lives.office" = "They write, reckon, teach, heal or judge. It takes years of school, and there are few of them in 1750."
 "people.lives.business" = "Their own business"
+"tip.people.lives.business" = "They run a shop or a workshop of their own and live on what it leaves."
 "people.lives.property" = "Rent and shares"
-"people.lives.savings" = "Savings, family, pension"
+"tip.people.lives.property" = "They live on rents, shares and interest. Others work what they own."
+"people.lives.savings" = "Savings and kin"
+"tip.people.lives.savings" = "They no longer work, or cannot. They live on what they have put by, on their kin, on a pension or on relief."
 
 # ---------------------------------------------------------------- the card of a group
 
@@ -44,11 +50,17 @@
 "people.card.income" = "Income"
 "tip.people.card.income" = "Pounds a year for each head, children counted, as a mean of the last months. Taxes and what is given to kin are taken off. What was left to them, saved, or put into a firm is neither income nor loss."
 "people.income.wages" = "Wages"
+"tip.people.income.wages" = "Paid for hours of work, once a week."
 "people.income.sales" = "Things made at home"
+"tip.people.income.sales" = "What people make and grow at home and sell."
 "people.income.rents" = "Rents"
+"tip.people.income.rents" = "Paid to whoever owns the ground or the rooms."
 "people.income.shares" = "Shares and interest"
+"tip.people.income.shares" = "What firms leave to their owners, and what banks and debtors pay for money lent."
 "people.income.relief" = "Pension, relief, kin"
+"tip.people.income.relief" = "Given to those who earn nothing: by the parish, by the government or by their own families."
 "people.income.taken" = "Taxes and gifts"
+"tip.people.income.taken" = "Taken by taxes or given away."
 "people.card.life" = "How well they live"
 "tip.people.card.life" = "What each of them really buys in a year, with the barest living of the first year as 1. Prices are followed from year to year by what people spend on each want, so a cheap loaf alone makes nobody rich."
 "people.card.childhood" = "How well as children"
@@ -111,7 +123,7 @@
 "tip.people.trade.day" = "The hours of a working year, spread over six days in every week. The days themselves were longer, and there were fewer of them."
 "people.trade.pays_best" = "Pays best in"
 # {0} the wage
-"people.trade.an_hour" = "{0} an hour"
+"people.trade.an_hour" = "{0}"
 
 # ---------------------------------------------------------------- the card of a want
 

@@ -1,0 +1,62 @@
+# Every page of a game, with a town chosen and without, and a card of each kind of thing.
+#   iso-run view --game FOLDER --script crates/app/looks/every_page.txt --size 1280,720 --out pictures-out/
+at largest
+open goods; check goods; shot goods
+open towns; check towns; shot towns
+open people; check people; shot people
+open ideas; check ideas; shot ideas
+open money; check money; shot money
+open government; check government; shot government
+open news; check news; shot news
+open edits; check edits; shot edits
+open rules; check rules; shot rules
+choose town:largest; check town; shot town
+open goods; check goods_t; shot goods_t
+open towns; check towns_t; shot towns_t
+open people; check people_t; shot people_t
+open ideas; check ideas_t; shot ideas_t
+open money; check money_t; shot money_t
+open government; check government_t; shot government_t
+open story; check story; shot story
+open making; check making; shot making
+open graphs; check graphs; shot graphs
+open chronicle; check chronicle; shot chronicle
+open notes; check notes; shot notes
+open find; check find; shot find
+choose good:wheat; check good; shot good
+choose works:largest; check works; shot works
+choose firm:largest; check firm; shot firm
+choose tract:largest; check tract; shot tract
+choose group:largest; check group; shot group
+choose street:largest; check street; shot street
+choose link:largest; check link; shot link
+choose bed:0; check bed; shot bed
+choose idea:pumping_engine; check idea; shot idea
+choose town:largest; at largest 9000
+open people; click "Wants"; check p_wants; shot p_wants
+click "Ages"; check p_ages; shot p_ages
+click "Machines"; check p_machines; shot p_machines
+open money; click "Banks"; check mo_banks; shot mo_banks
+click "Firms"; check mo_firms; shot mo_firms
+click "Failed"; check mo_failed; shot mo_failed
+open government; click "Taxes"; check g_taxes; shot g_taxes
+click "Towns"#2; check g_towns; shot g_towns
+click "Laws"; click "Children's work"; check g_law; shot g_law
+open ideas; click "Lines"; check i_lines; shot i_lines
+click "Tree"; click "What matters now"; snap i_choices; click "Cloth"; check i_power; shot i_power
+open news; click "Everything"; check n_all; shot n_all
+choose good:bread
+open graphs; check gr_prices; shot gr_prices
+click "Prices from one start"; snap gr_list; click "Fuels"; shot gr_2
+choose bank:largest; check bank; shot bank
+choose trade:labourer; check trade; shot trade
+choose want:food; check want; shot want
+choose way_kind:dirt_road; check way_kind; shot way_kind
+choose recipe:0; check recipe; shot recipe
+choose law:0; check law; shot law
+choose project:largest; check project; shot project
+choose reach:10; check reach; shot reach
+choose lake:0; check lake; shot lake
+choose plant:0; check plant; shot plant
+choose animal:0; check animal; shot animal
+choose site:10; check site; shot site

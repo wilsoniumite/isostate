@@ -53,7 +53,11 @@ pub(crate) fn mark(icon: Icon, size: f32, act: Act, tip: Tip) -> E { El::Icon { 
 pub(crate) fn pair(left: E, right: E) -> E { row(8.0, vec![fill(left), right]) }
 
 /// One of several, side by side.
-pub(crate) fn choices(name: &str, all: Vec<(String, Act, bool)>) -> E { El::Choices { id: id(name), choices: all } }
+pub(crate) fn choices(name: &str, all: Vec<(String, Act, bool)>) -> E { El::Choices { id: id(name), choices: all, hang: false } }
+/// The same in a list that hangs open when it is clicked, where there is no room for all.
+pub(crate) fn hanging(name: &str, all: Vec<(String, Act, bool)>) -> E { El::Choices { id: id(name), choices: all, hang: true } }
+/// A number at the right end of a column of its own, so that those under one another line up.
+pub(crate) fn right(w: f32, kid: E) -> E { wide(w, row(0.0, vec![spring(), kid])) }
 
 pub(crate) fn fold(name: &str, head: E, open_at_first: bool, kid: E) -> E {
     El::Fold { id: id(name), head: Box::new(head), open_at_first, kid: Box::new(kid) }

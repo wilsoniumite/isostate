@@ -36,6 +36,7 @@ mod numbers;
 mod page;
 mod pen;
 mod plot;
+mod reading;
 mod scale;
 mod spread;
 mod stack;
@@ -44,7 +45,9 @@ mod tree;
 
 pub use graph::{Graph, GraphLine, Shade, Tick};
 pub use icons::Icons;
+pub use letters::Ruler;
 pub use look::Look;
+pub use reading::{Written, Wrong};
 pub use tips::tip_page;
 pub use words::{Nameless, Named, Words};
 
@@ -73,6 +76,9 @@ pub enum El<Act> {
     Term { text: String, look: TextLook, tip: Tip, act: Option<Act> },
     Link { text: String, kind: LinkKind, act: Act, tip: Option<Tip> },
     Button { text: String, icon: Option<Icon>, on: bool, off: bool, act: Act, tip: Option<Tip> },
+    /// A line in a list of things that can be switched on. `one` says that only one of its
+    /// kind can be on at a time.
+    Check { text: String, on: bool, one: bool, off: bool, act: Act, tip: Option<Tip> },
     Icon { icon: Icon, size: f32, tip: Option<Tip>, act: Option<Act> },
     /// Parts of a whole.
     Bar { parts: Vec<(f32, [f32; 4], Option<Tip>)>, high: f32 },
@@ -85,7 +91,9 @@ pub enum El<Act> {
     Tree(Tree<Act>),
     Slider { id: ElId, lo: f64, hi: f64, at: f64, ticks: Vec<(f64, [f32; 4])>, act: fn(f64) -> Act },
     Input { id: ElId, text: String, hint: String, act: fn(String) -> Act },
-    Choices { id: ElId, choices: Vec<(String, Act, bool)> },
+    /// One of several. They stand open side by side, or `hang` in a list that opens; more than
+    /// six always hang.
+    Choices { id: ElId, choices: Vec<(String, Act, bool)>, hang: bool },
     Fold { id: ElId, head: Box<El<Act>>, open_at_first: bool, kid: Box<El<Act>> },
     Space(f32),
     Rule,
@@ -119,7 +127,16 @@ pub struct Table<Act> {
     pub row_high: f32,
 }
 #[derive(Clone, Debug)]
-pub struct Head<Act> { pub text: String, pub wide: f32, pub right: bool, pub sort: Option<Act>, pub tip: Option<Tip> }
+pub struct Head<Act> {
+    pub text: String,
+    pub wide: f32,
+    pub right: bool,
+    pub sort: Option<Act>,
+    pub tip: Option<Tip>,
+    /// Which columns go first where there is not room for all, as when the letters are large:
+    /// the highest number first, and those with 0 never.
+    pub spare: u8,
+}
 #[derive(Clone, Debug)]
 pub struct TableRow<Act> { pub key: Key, pub cells: Vec<El<Act>>, pub act: Option<Act>, pub grey: bool, pub moved: i8, pub chosen: bool }
 
@@ -169,6 +186,8 @@ impl Ui {
     pub fn new(words: Words) -> Ui { Ui { inside: Box::new(inside::Inside::new(words)) } }
     pub fn words(&self) -> &Words { &self.inside.words }
     pub fn icons(&self) -> &Icons { &self.inside.icons }
+    /// For whoever has to know how long a word will be before it is laid out.
+    pub fn ruler(&mut self) -> Ruler { self.inside.letters.ruler() }
     /// Another language.
     pub fn speak(&mut self, words: Words) { self.inside.words = words; }
 

@@ -1,0 +1,18 @@
+# Map views, the cut, the keys beside them and the graph over the timeline.
+at largest 90000
+map people; check people; shot people
+map none; map hands; shot hands
+map none; map deposits; at largest 40000; check deposits; shot deposits
+map none; map markets; at largest 90000; check markets; shot markets
+map none; map wage; check wage; shot wage
+map none; map rent; check rent; shot rent
+map none; map moving; check moving; shot moving
+map none; map growth; check growth; shot growth
+map none; map land_use; at largest 30000; check land_use; shot land_use
+map none; map works; at largest 5000; check works; shot works
+map none; map ideas_known; at largest 120000; check ideas_known; shot ideas_known
+map none; map income; check income; shot income
+map none; map reach; check reach; shot reach
+map none; map tax; check tax; shot tax
+map none; map traffic; at largest 40000; check traffic; shot traffic
+map none; at largest 60000; key c; wait 2; check cut; shot cut; key c

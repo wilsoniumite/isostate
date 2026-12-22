@@ -20,6 +20,7 @@ mod setup;
 mod showroom;
 pub mod smoke;
 mod view;
+mod walk;
 
 use args::Args;
 use std::process::ExitCode;

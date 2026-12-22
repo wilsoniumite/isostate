@@ -172,7 +172,7 @@ fn tract(f: &Fields, lay: &Lay, look: &Look, i: usize) -> Option<Vec<Block>> {
         let words = ["fields.sales", "fields.work", "fields.carriage", "fields.else"];
         let mut lines: Vec<(Word, f64)> = words.iter().zip(farm.parts).map(|(w, n)| (Word::new(*w), n as f64)).collect();
         lines.push(("fields.rent".into(), farm.rent as f64));
-        out.push(Block::Sum { term: "fields.rent".into(), lines, beside: None, unit: Unit::PerHectare });
+        out.push(Block::Sum { term: "fields.rent".into(), lines, beside: None, unit: Unit::PoundsAHectare });
         if let Some((town, rent)) = farm.beside { out.push(Block::Fact(Fact { term: "fields.beside".into(), value: Value::Said(Said::new("fields.beside.at").with(Arg::Town(town)).with(Arg::Number(rent as f64, Unit::PerHectare))), parts: Vec::new(), measure: None })); }
     }
 

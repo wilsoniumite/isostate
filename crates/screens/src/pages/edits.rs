@@ -60,6 +60,7 @@ pub(crate) fn said(sight: &Sight, e: &EditWhat) -> Said {
         }
         EditWhat::Given { key, value } => Said::new("edit.given").with(Arg::Name(super::rules::called(key))).with(n(*value, Unit::Ratio)),
         EditWhat::OneCoin { .. } => Said::new("edit.one_coin"),
+        EditWhat::GiveTown { town, coin } => Said::new(if coin.0 >= 0 { "edit.give_town" } else { "edit.take_town" }).with(Arg::Coin(Coin(coin.0.abs()))).with(Arg::Town(*town)),
     }
 }
 
@@ -67,7 +68,7 @@ pub(crate) fn said(sight: &Sight, e: &EditWhat) -> Said {
 pub(crate) fn where_is(run: &Running, e: &EditWhat) -> Option<Spot> {
     let town = |t: TownId| Some(run.sight.as_ref()?.board.towns.get(t)?.middle);
     match e {
-        EditWhat::GiveGoods { town: t, .. } | EditWhat::People { town: t, .. } | EditWhat::Harvest { town: t, .. } | EditWhat::Teach { town: t, .. } | EditWhat::Unteach { town: t, .. } | EditWhat::ForbidTrade { town: t, .. } => town(*t),
+        EditWhat::GiveGoods { town: t, .. } | EditWhat::People { town: t, .. } | EditWhat::Harvest { town: t, .. } | EditWhat::Teach { town: t, .. } | EditWhat::Unteach { town: t, .. } | EditWhat::ForbidTrade { town: t, .. } | EditWhat::GiveTown { town: t, .. } => town(*t),
         EditWhat::FoundTown { at, .. } | EditWhat::FoundWorks { at, .. } | EditWhat::Public { at, .. } => Some(*at),
         EditWhat::Rename { thing, .. } | EditWhat::Close { thing } => run.place_of(*thing).map(|p| p.0),
         EditWhat::Shape { edge, .. } | EditWhat::LayOre { edge, .. } | EditWhat::Cover { edge, .. } | EditWhat::Soil { edge, .. } => Some(edge.middle()),

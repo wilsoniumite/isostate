@@ -3,7 +3,7 @@
 //! by each, and what it is made from and goes into, one step at a time.
 
 use super::goods::MONTHS;
-use super::timeline::{Wanted, change, graph};
+use super::timeline::{Wanted, graph, since};
 use super::{Ctx, cards, tips};
 use crate::act::Act;
 use crate::figures;
@@ -116,9 +116,9 @@ pub(crate) fn card(c: &Ctx, good: GoodId) -> El<Act> {
     // The three questions, each with its map.
     let was = c.ago(c.good_figure(figures::PRICE, good, town), 10);
     let made = c.good_figure(figures::MADE, good, town);
-    out.push(pair(term(c.w("term.price"), TextLook::Body, tip("term.price").figure(c.good_figure(figures::PRICE, good, town))), row(8.0, vec![number(c, o.price, Unit::PoundsEach), change(c, o.price, was)])));
-    out.push(pair(term(c.w("term.made"), TextLook::Body, tip("term.made").figure(made)), row(8.0, vec![El::Text { text: c.names.amount(good, o.made), look: TextLook::Number }, change(c, Some(o.made), c.ago(made, 10))])));
-    out.push(pair(term(c.w("term.used"), TextLook::Body, tip("term.used").figure(c.good_figure(figures::USED, good, town))), El::Text { text: c.names.amount(good, o.used), look: TextLook::Number }));
+    out.push(pair(term(c.w("term.price"), TextLook::Body, tip("term.price").figure(c.good_figure(figures::PRICE, good, town))), row(8.0, vec![number(c, o.price, c.unit_of(figures::PRICE, good)), since(c, o.price, was)])));
+    out.push(pair(term(c.w("term.made"), TextLook::Body, tip("term.made").figure(made)), row(8.0, vec![El::Text { text: c.num(o.made, c.unit_of(figures::MADE, good)), look: TextLook::Number }, since(c, Some(o.made), c.ago(made, 10))])));
+    out.push(pair(term(c.w("term.used"), TextLook::Body, tip("term.used").figure(c.good_figure(figures::USED, good, town))), El::Text { text: c.num(o.used, c.unit_of(figures::MADE, good)), look: TextLook::Number }));
     let list: Vec<views::ViewId> = (0..views::views().len()).map(|n| views::ViewId(n as u16)).filter(|v| v.view().fold == Fold::Good).take(3).collect();
     out.push(row(5.0, list.into_iter().map(|v| {
         let on = c.run.views.iter().position(|x| x.view == v && x.ware == Some(f.find.good_ware[good]));
@@ -138,7 +138,6 @@ pub(crate) fn card(c: &Ctx, good: GoodId) -> El<Act> {
     out.push(steps(c, good, &o));
     if let Some(card) = c.run.player.card(Thing::Good(good)) { out.push(cards::blocks(c, &card)); }
     out.push(cards::story(c, Thing::Good(good), 8));
-    out.push(super::editing::tools(c, Thing::Good(good)));
     column(8.0, out)
 }
 
@@ -210,7 +209,7 @@ fn taken_apart(c: &Ctx, good: GoodId, town: Option<TownId>, o: &OfGood) -> El<Ac
     let parts = [("goods", p.goods), ("fuel", p.fuel), ("wages", p.wages), ("ground", p.ground), ("wear", p.wear), ("waiting", p.waiting), ("carriage", p.carriage)];
     let mut out = vec![
         El::Rule,
-        pair(term(c.w("good.cost"), TextLook::Heading, tip("good.cost").figure(c.good_figure(figures::COST, good, Some(at)))), row(6.0, vec![faint(c.thing(Thing::Town(at))), El::Text { text: c.num(cost, Unit::PoundsEach), look: TextLook::Number }])),
+        pair(term(c.w("good.cost"), TextLook::Heading, tip("good.cost").figure(c.good_figure(figures::COST, good, Some(at)))), row(6.0, vec![faint(c.thing(Thing::Town(at))), El::Text { text: c.num(cost, c.unit_of(figures::PRICE, good)), look: TextLook::Number }])),
         bar(parts.iter().enumerate().map(|(i, x)| (f64::from(x.1), inks::part(i), Some(tip(format!("cost.{}", x.0)).number(f64::from(x.1), Unit::PoundsEach)))).collect(), 12.0),
     ];
     for (i, (key, n)) in parts.iter().enumerate().filter(|x| x.1.1 > 0.0) {
@@ -218,7 +217,7 @@ fn taken_apart(c: &Ctx, good: GoodId, town: Option<TownId>, o: &OfGood) -> El<Ac
         let was = c.ago(c.good_figure(&[measure.as_str()], good, None), 10);
         let now = c.ago(c.good_figure(&[measure.as_str()], good, None), 0);
         let label = row(6.0, vec![wide(10.0, El::Bar { parts: vec![(1.0, inks::part(i), None)], high: 10.0 }), term(c.w(&format!("cost.{key}")), TextLook::Small, tip(format!("cost.{key}")).figure(c.good_figure(&[measure.as_str()], good, None)))]);
-        out.push(pair(label, row(8.0, vec![small(c.num(f64::from(*n), Unit::PoundsEach)), change(c, now, was)])));
+        out.push(pair(label, row(8.0, vec![small(c.num(f64::from(*n), Unit::PoundsEach)), since(c, now, was)])));
     }
     // What is left between the price and the cost is the owners'.
     if let Some(price) = b.price(at, c.facts().find.good_ware[good]).map(Price::to_f64) {
@@ -342,7 +341,9 @@ pub(crate) fn recipe(c: &Ctx, id: RecipeId) -> El<Act> {
         rows.extend(list.iter().map(|(g, n)| pair(El::Term { text: c.thing(Thing::Good(*g)), look: TextLook::Body, tip: tips::good(c, *g), act: Some(Act::ChooseGood(*g)) }, small(c.names.amount(*g, n / each)))));
         column(2.0, rows)
     };
-    out.push(faint(c.say(&Said::new("recipe.for_one").with(Arg::Good(main)))));
+    let by_piece = matches!(f.goods[main].measure, facts::Measure::Piece);
+    let one = if by_piece { Said::new("recipe.for_one").with(Arg::Good(main)) } else { Said::new("recipe.for_so_much").with(Arg::Name(c.names.amount(main, 1.0))).with(Arg::Good(main)) };
+    out.push(faint(c.say(&one)));
     out.push(goods("recipe.takes", &r.takes));
     out.push(goods("recipe.beside", &r.makes[1..]));
     out.push(goods("recipe.wears", &r.wears));
@@ -365,7 +366,6 @@ pub(crate) fn recipe(c: &Ctx, id: RecipeId) -> El<Act> {
     let users: Vec<El<Act>> = c.board().works.iter().filter(|(_, w)| w.site.is_some() && w.makes.iter().any(|m| m.recipe == id)).take(8).map(|(w, _)| super::maps::place_link(c, Thing::Works(w))).collect();
     if !users.is_empty() { out.push(faint(c.w("recipe.used_by"))); out.push(column(2.0, users)); }
     if let Some(card) = c.run.player.card(Thing::Recipe(id)) { out.push(cards::blocks(c, &card)); }
-    out.push(super::editing::tools(c, Thing::Recipe(id)));
     column(8.0, out)
 }
 

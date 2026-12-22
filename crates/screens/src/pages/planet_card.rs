@@ -29,7 +29,7 @@ pub(crate) fn climate(c: Climate) -> &'static str {
 pub(crate) fn spot(st: &State, p: &planet::Place) -> El<Act> {
     let n = |v: f64, u: Unit| st.words.number(v, u);
     let names = st.names();
-    let where_ = Said::new(if p.at.lat >= 0.0 { "planet.north" } else { "planet.south" }).with(Arg::Number(p.at.lat.abs(), Unit::Degrees)).with(Arg::Number(p.at.lon, Unit::Degrees));
+    let where_ = Said::new(if p.at.lat >= 0.0 { "planet.north" } else { "planet.south" }).with(Arg::Number(p.at.lat.abs().round(), Unit::Count)).with(Arg::Number(p.at.lon.abs().round(), Unit::Count)).with(Arg::Phrase(Word::new(if p.at.lon >= 0.0 { "planet.east" } else { "planet.west" })));
     let mut out = vec![small(st.say(&where_))];
     let water = match p.water {
         Water::Sea => Some("planet.water.sea"),
@@ -88,7 +88,7 @@ pub(crate) fn region(st: &State) -> El<Act> {
     };
     let [wide, tall] = g.region_km().unwrap_or([0.0, 0.0]);
     let sized = |w: f64, t: f64| Act::StretchRegion([r.middle.lat, r.middle.lon, w.max(20.0), t.max(20.0)]);
-    let mut out = vec![
+    let top = vec![
         row(8.0, vec![fill(term(st.w("region"), TextLook::Heading, tip("region"))), small(st.say(&Said::new("region.size").with(Arg::Number(wide, Unit::Kilometres)).with(Arg::Number(tall, Unit::Kilometres))))]),
         row(4.0, vec![
             tipped(st.w("region.narrower"), sized(wide / 1.15, tall), tip("region.shape")),
@@ -96,11 +96,21 @@ pub(crate) fn region(st: &State) -> El<Act> {
             tipped(st.w("region.shorter"), sized(wide, tall / 1.15), tip("region.shape")),
             tipped(st.w("region.taller"), sized(wide, tall * 1.15), tip("region.shape")),
         ]),
-        tools(vec![button(st.w("region.clear"), Act::ClearRegion)]),
     ];
+    // What one does with it stays in sight while the card is scrolled.
+    let foot = |start: El<Act>| {
+        let two = vec![tipped(st.w("region.offer"), Act::OfferRegion, tip("region.offer")), button(st.w("region.clear"), Act::ClearRegion)];
+        // Large letters need a second line for them.
+        if st.settings.text > 1.3 { return column(6.0, vec![row(6.0, two), row(0.0, vec![spring(), start])]); }
+        row(6.0, two.into_iter().chain([spring(), start]).collect())
+    };
+    let mut out = Vec::new();
     let (Some(of), Some(facts)) = (&g.of_region, st.facts()) else {
-        out.push(small(st.w("region.looking")));
-        return column(6.0, out);
+        let mut all = top;
+        all.push(small(st.w("region.looking")));
+        all.push(spring());
+        all.push(foot(off(st.w("region.start"), tip("region.start").says(Said::new("region.looking")))));
+        return column(6.0, all);
     };
     let c = &of.card;
     if let Some(no) = &c.refused { out.push(El::Text { text: st.say(no), look: TextLook::Bad }); }
@@ -142,8 +152,10 @@ pub(crate) fn region(st: &State) -> El<Act> {
     }
     let crops = c.crops.iter().map(|x| { let t = names.key("crop", &facts.crops[*x].name); (t.clone(), small(t)) }).collect();
     out.push(fold("region.crops", term(st.w("region.crops"), TextLook::Small, tip("region.crops")), false, flowing(8.0, 40, crops)));
-    out.push(El::Space(4.0));
-    out.push(if c.refused.is_none() { tipped(st.w("region.start"), Act::ToBeginning, tip("region.start")) } else { off(st.w("region.start"), tip("region.start").says(Said::new("region.start.refused"))) });
+    let start = if c.refused.is_none() { toggle(st.w("region.start"), true, Act::ToBeginning, Some(tip("region.start"))) } else { off(st.w("region.start"), tip("region.start").says(Said::new("region.start.refused"))) };
     out.push(El::Link { text: st.w("region.about_soils"), kind: LinkKind::Web, act: Act::Web(wikipedia("Köppen climate classification")), tip: None });
-    column(6.0, out)
+    let mut all = top;
+    all.push(fill(scroll("planet.region", column(6.0, out))));
+    all.push(foot(start));
+    column(6.0, all)
 }

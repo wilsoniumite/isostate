@@ -34,7 +34,8 @@ const YEARS_A_SECOND: f64 = 1.2;
 
 impl Behind {
     pub fn begin(games: &[KeptGame]) -> Behind {
-        let last = games.iter().max_by_key(|g| g.kept).map(|g| g.path.clone());
+        // One that was left while its first years were still being lived has nothing to show yet.
+        let last = games.iter().filter(|g| g.people > 0).max_by_key(|g| g.kept).map(|g| g.path.clone());
         let coming = last.clone().map(|path| Later::start(move || Player::load(&path).map_err(|e| e.to_string())));
         Behind { path: last, coming, ..Default::default() }
     }
@@ -175,12 +176,19 @@ pub(crate) fn places(st: &State) -> Vec<Place<Act>> {
         && let Some(s) = &run.sight
     {
         let said = Said::new("start.behind").with(Arg::Name(run.game.name.clone())).with(Arg::Year(s.day.year()));
-        places.push(place(draw::Rect { x: st.size[0] - 272.0, y: st.size[1] - 46.0, w: 260.0, h: 34.0 }, panel(faint(st.say(&said)))));
+        places.push(corner(st, st.say(&said)));
     } else if let physics @ (super::Physics::Coming(_) | super::Physics::Broken(_)) = &st.physics {
         let key = if matches!(physics, super::Physics::Coming(_)) { "start.physics" } else { "start.physics.broken" };
-        places.push(place(draw::Rect { x: st.size[0] - 272.0, y: st.size[1] - 46.0, w: 260.0, h: 34.0 }, panel(faint(st.w(key)))));
+        places.push(corner(st, st.w(key)));
     }
     places
+}
+
+/// A few small words in the corner, on paper no larger than they are.
+fn corner(st: &State, text: String) -> Place<Act> {
+    let k = st.settings.text.max(1.0);
+    let (w, h) = ((st.ruler.wide(&text, ui::TextLook::Faint) + 24.0) * k, 30.0 * k);
+    place(draw::Rect { x: st.size[0] - w - 12.0, y: st.size[1] - h - 12.0, w, h }, El::Panel { pad: 7.0, kid: Box::new(faint(text)) })
 }
 
 /// Where the eye goes when a game is opened: the largest town, seen with its country.

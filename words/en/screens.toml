@@ -20,7 +20,7 @@
 "and_more" = "and {0} more"
 "known_in" = "Known in {0} of {1} towns"
 "tip.on_the_map" = "On the map"
-"tip.wikipedia" = "Wikipedia ↗"
+"tip.wikipedia" = "Wikipedia"
 
 # ------------------------------------------------------------------ the start page
 
@@ -218,8 +218,11 @@
 "planet.today" = "Today"
 "planet.today.said" = "Worn by the rivers and the ice"
 
-"planet.north" = "{0} north, {1} along"
-"planet.south" = "{0} south, {1} along"
+# {0} degrees from the equator, {1} degrees round, {2} which way round
+"planet.north" = "{0}° north, {1}° {2:low}"
+"planet.south" = "{0}° south, {1}° {2:low}"
+"planet.east" = "East"
+"planet.west" = "West"
 "planet.water.sea" = "Sea"
 "planet.water.lake" = "Lake"
 "planet.water.ice" = "Ice"
@@ -299,7 +302,7 @@
 "region.start" = "Start here"
 "tip.region.start" = "A few choices, and then the first of January 1750."
 "region.start.refused" = "The land cannot be laid out flat in this shape."
-"region.about_soils" = "Climates ↗"
+"region.about_soils" = "Climates"
 
 # ------------------------------------------------------------------ before the first day
 
@@ -401,7 +404,7 @@
 "menu.save" = "Keep now"
 "menu.load" = "Load"
 "menu.settings" = "Settings"
-"menu.start" = "Leave"
+"menu.start" = "Start page"
 
 "date" = "Date"
 "tip.date" = "The day on show. Every year has 365 days and there are no leap years."
@@ -414,7 +417,7 @@
 "speed.steady" = "Steady"
 "speed.quick" = "Quick"
 "speed.fast" = "Fast"
-"speed.as_fast" = "As fast as it goes"
+"speed.as_fast" = "Fastest"
 # {0} seconds
 "time.really" = "{0} seconds a year"
 "tip.time.really" = "This computer cannot keep up the pace that was asked for. It is the date that slows down, and never the picture."
@@ -491,6 +494,8 @@
 "term.all_people" = "All people"
 "tip.term.all_people" = "In the towns and on the land."
 "term.people_in_towns" = "People in towns"
+"chronicle.off_the_land" = "Live off the land"
+"tip.chronicle.off_the_land" = "Of all people, the share who work the fields and woods or live with those who do."
 "tip.term.people_in_towns" = "All who live in a town. The rest live on the land around."
 "term.wage" = "Wage"
 "tip.term.wage" = "Pounds for an hour of work. It cannot stay above what a machine would cost that does the same, nor below what a person could live on without the work."
@@ -575,6 +580,7 @@
 "tip.name.unknown" = "It was never in this history, or is not any more."
 "name.nowhere" = "Far from any town"
 "name.tract" = "Land near {0}"
+"name.water" = "Water near {0}"
 "name.spot" = "Near {0}"
 "name.bed" = "{0} near {1}"
 "name.bank" = "Bank of {0}"
@@ -683,13 +689,15 @@
 "goods.by.strayed" = "Off its trend"
 "goods.good" = "Good"
 "tip.goods.good" = "Everything that has been made or sold here. What nobody makes any more is grey and keeps its row."
-"goods.made_used" = "Made and used"
+"goods.made_used" = "Made, used"
 "tip.goods.made_used" = "Two bars, one for what is made and one for what is used, by worth. Small goods are drawn larger than their share, or nobody would see them. Hatched is what a works uses up within its own walls."
 "goods.inside" = "Within the walls"
 "goods.not_made" = "Not made"
 "goods.ten_years" = "10 years"
 "tip.goods.ten_years" = "How much it has changed in ten years."
 "goods.want" = "Want"
+"goods.family" = "Family"
+"tip.goods.family" = "Goods of one kind alone."
 "goods.star" = "Star"
 "tip.goods.star" = "Keeps it at the top of the list."
 
@@ -730,7 +738,9 @@
 "tip.good.into" = "What is made of it, with the share of it that each takes. Click to follow it a step up."
 
 "recipe.makes" = "Makes"
-"recipe.for_one" = "For one, {0:low}"
+"recipe.for_one" = "For one {0:low}"
+# {0} its measure: 1 t, 1 m³
+"recipe.for_so_much" = "For {0} of {1:low}"
 "recipe.forbidden" = "Forbidden by you"
 "recipe.takes" = "Takes"
 "tip.recipe.takes" = "Goods that go into it."
@@ -805,6 +815,11 @@
 "council.schools" = "School places"
 "tip.council.schools" = "Desks beside the children who should sit at them."
 "council.beds" = "Hospital beds"
+# Over a narrow column.
+"council.water.short" = "Water"
+"council.drains.short" = "Drains"
+"council.schools.short" = "Schools"
+"council.beds.short" = "Hospitals"
 "tip.council.beds" = "Beds beside the sick who need one."
 
 "card.asked" = "Asking …"
@@ -1011,10 +1026,15 @@
 "group.gone" = "Until {0}"
 
 "task.hauling" = "Lifting and carrying"
+"tip.task.hauling" = "Moving things about, by strength. Carts, cranes and forklifts take it over."
 "task.tending" = "Minding"
+"tip.task.tending" = "Watching over a process or a machine and stepping in."
 "task.clerking" = "Writing and reckoning"
+"tip.task.clerking" = "Letters, lists and sums. Typewriters and computers take it over."
 "task.judging" = "Judging"
+"tip.task.judging" = "Deciding where no rule says how."
 "task.being_there" = "Being there"
+"tip.task.being_there" = "Work that is done for a person and not on a thing."
 "trade.does" = "Does"
 "tip.trade.does" = "The kinds of task in it. Machines take over one kind after another, and being there last of all."
 "machine.nearest" = "Machines at the door"
@@ -1044,6 +1064,10 @@
 "tip.ideas.near" = "Nothing is missing any more, and any of them can come any day. People who study make it sooner."
 "ideas.none" = "Nothing new is in sight"
 "ideas.of_old" = "Of old"
+# In a box of the tree, which has room for some twenty letters. {0} of {1} towns.
+"idea.box.towns" = "In {0} of {1} towns"
+"idea.box.everywhere" = "In every town"
+"idea.box.here" = "Known, {0} skilled"
 "idea.near" = "Within reach"
 "idea.known_here" = "Known here, {0} skilled"
 "idea.waits" = "Waits for {0}"
@@ -1166,7 +1190,6 @@
 "government.seat" = "Sits in"
 "tip.government.seat" = "One town holds the government, and grows by its offices."
 "government.none" = "No government reaches here"
-"government.laws.about" = "Open a question to see who is for each answer"
 "government.coin" = "Treasury"
 "tip.government.coin" = "What it spends was taxed, borrowed or earned."
 "government.owes" = "Owes"
@@ -1182,7 +1205,7 @@
 "law.by_hand" = "In force, by you"
 "law.set" = "Set"
 "tip.law.set" = "Puts this answer in force. It stays until you set another."
-"law.wanted" = "{0} would gain by: {1}"
+"law.wanted" = "Another suits {0}"
 "tip.law.wanted" = "An answer by which more people would have gained than lost last year."
 "law.gain" = "Would have gained"
 "tip.law.gain" = "Share of all people who would have had more money last year under this answer."
@@ -1255,6 +1278,8 @@
 "edit.rename" = "{0} renamed {1}"
 "edit.give_coin" = "{0} given to {1}"
 "edit.take_coin" = "{0} taken from {1}"
+"edit.give_town" = "{0} given to everybody in {1}"
+"edit.take_town" = "{0} taken from everybody in {1}"
 "edit.give_goods" = "{0} of {1} given to {2}"
 "edit.take_goods" = "{0} of {1} taken from {2}"
 "edit.people_come" = "{0} people brought to {1}"
@@ -1517,7 +1542,7 @@
 
 "maps" = "Maps"
 "tip.maps" = "Lays one thing over the land. A click puts a view on, a second takes it off. M opens and closes this column."
-"maps.cut" = "Cut"
+"maps.cut" = "Cut open"
 "tip.maps.cut" = "Opens the ground along a line across the middle of the view. It moves as you move."
 "maps.cut.under" = "Under the ground"
 "tip.maps.cut.under" = "Rock in its layers, ores at their depth, and what has been dug. Names on the face tell more."
@@ -1542,7 +1567,7 @@
 "tip.maps.take_off" = "The land goes back to what lies under it."
 "maps.since" = "{0} to {1}"
 "maps.shown" = "{0} of the whole is drawn"
-"maps.finer" = "Finer"
+"maps.finer" = "Options"
 "maps.range" = "Ends of the scale"
 "maps.range.year" = "This year"
 "maps.range.thirty" = "30 years"
@@ -1659,6 +1684,8 @@
 "credits.thunen.1" = "Johann Heinrich von Thünen, The Isolated State, 1826. He asked what would be grown where round a single town on an even plain."
 "credits.libraries" = "Made with"
 "credits.libraries.1" = "Rust, and libraries that others have given away under the MIT or Apache licence: wgpu, winit, cosmic-text, taffy, glam, kira, rayon, serde, postcard, png, lz4_flex, libm."
+"credits.letters" = "The letters"
+"credits.letters.1" = "Fredoka. Copyright 2016 The Fredoka Project Authors, github.com/hafontia/Fredoka-One. It is licensed under the SIL Open Font License, Version 1.1. The whole licence lies beside the font in the folder fonts, and at scripts.sil.org/OFL."
 "credits.sounds" = "Sounds"
 "credits.sounds.1" = "Each recorded sound stands here with whoever recorded it and its licence, as soon as it is in the game. There are none yet."
 

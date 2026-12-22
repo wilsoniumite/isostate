@@ -7,7 +7,7 @@
 "merchant.vehicle" = "Vehicle"
 "merchant.tonne_km" = "A tonne, one kilometre"
 "tip.merchant.tonne_km" = "What carriers ask for one tonne over one kilometre on the level, tolls not counted. The way home half empty is in it, and the days on which nothing is under way."
-"merchant.part.hands" = "Hands"
+"merchant.part.hands" = "Workers"
 "merchant.part.burns" = "Feed or fuel"
 "merchant.part.vehicle" = "Wear of the vehicle"
 "merchant.part.waiting" = "Waiting for the coin laid out on it"

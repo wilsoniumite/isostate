@@ -132,7 +132,7 @@ pub(crate) fn on(asked: &Asked, view: &View, day: Day) -> Option<Numbers> {
 }
 
 /// Is a unit already so much for each head or each piece of ground?
-fn is_per(unit: Unit) -> bool { matches!(unit, Unit::PerHead | Unit::PerHectare | Unit::PerSquareKm | Unit::Share | Unit::ShareAYear | Unit::Ratio) }
+fn is_per(unit: Unit) -> bool { matches!(unit, Unit::PerHead | Unit::PerHectare | Unit::PerSquareKm | Unit::PoundsAHead | Unit::PoundsAHectare | Unit::PoundsASquareKm | Unit::Share | Unit::ShareAYear | Unit::Ratio) }
 
 /// A total of a wide place is large for being wide, so on the ground it is always taken
 /// for each km², hectare or head.
@@ -145,7 +145,11 @@ fn per(sight: &Sight, by: Per, all: &mut Numbers) {
         }
         _ => false,
     });
+    let coin = matches!(all.unit, Unit::Pounds | Unit::PoundsAYear);
     all.unit = match by {
+        Per::Head if coin => Unit::PoundsAHead,
+        Per::Km2 if coin => Unit::PoundsASquareKm,
+        Per::Hectare if coin => Unit::PoundsAHectare,
         Per::Head => Unit::PerHead,
         Per::Km2 => Unit::PerSquareKm,
         Per::Hectare => Unit::PerHectare,

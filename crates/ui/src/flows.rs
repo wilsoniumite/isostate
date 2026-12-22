@@ -39,31 +39,44 @@ impl<Act: Clone> Show<'_, Act> {
         }
         let size: Vec<f32> = knots.iter().zip(&sides).map(|(k, s)| (k.value as f32).max(s[0]).max(s[1]).max(0.0)).collect();
 
-        // One scale for all three columns, or a width would mean three different things.
+        // One scale for all three columns, or a width would mean three different things. The
+        // thinnest knot still gets the room of a line for its name, or ten small trades would
+        // have ten names in the room of one.
         let members = |c: usize| (0..knots.len()).filter(move |n| column(*n) == c);
         let most = (0..3).map(|c| members(c).count()).max().unwrap_or(1).max(1);
-        let gap = (7.0 * z).min(at.h * 0.4 / most as f32);
-        let scale = (0..3)
-            .filter_map(|c| {
-                let whole: f32 = members(c).map(|n| size[n]).sum();
-                (whole > 0.0).then(|| (at.h - gap * (members(c).count().max(1) - 1) as f32) / whole)
-            })
-            .fold(f32::INFINITY, f32::min);
-        if !scale.is_finite() {
+        let gap = (4.0 * z).min(at.h * 0.2 / most as f32);
+        let line = (TextLook::Small.line() * z).min((at.h - gap * (most - 1) as f32) / most as f32 * 0.8);
+        let whole = |c: usize, scale: f32| members(c).map(|n| (size[n] * scale).max(line)).sum::<f32>() + gap * (members(c).count().max(1) - 1) as f32;
+        let largest = (0..3).map(|c| members(c).map(|n| size[n]).sum::<f32>()).fold(0.0, f32::max);
+        if largest <= 0.0 {
             return;
         }
+        // The largest scale at which every column fits. The more a knot is held up to the height
+        // of a line, the less is left for the others, so it is felt for.
+        let (mut low, mut high) = (0.0f32, at.h / largest);
+        for _ in 0..24 {
+            let middle = (low + high) / 2.0;
+            if (0..3).all(|c| whole(c, middle) <= at.h) { low = middle } else { high = middle }
+        }
+        let scale = low;
 
-        let names = (at.w * 0.26).min(130.0 * z);
+        // The names at the sides take what they need, and those in the middle have the rest.
         let bar = 9.0 * z;
-        let xs = [at.x + names, at.x + (at.w - bar) / 2.0, at.x + at.w - names - bar];
+        let long = |show: &mut Self, c: usize| members(c).map(|n| show.pen.wide(&knots[n].text, TextLook::Small)).fold(0.0, f32::max) + 8.0 * z;
+        let sides_wide = [long(self, 0), long(self, 2)].map(|w| w.min(at.w * 0.3));
+        let from = at.x + sides_wide[0];
+        let to = at.x + at.w - sides_wide[1] - bar;
+        // A little left of the middle, because its names stand to the right of it.
+        let xs = [from, from + (to - from) * 0.4, to];
+        let names = [sides_wide[0], xs[2] - xs[1] - bar - 4.0 * z, sides_wide[1]];
         let mut stand: Vec<Standing> = Vec::with_capacity(knots.len());
         for c in 0..3 {
-            let whole: f32 = members(c).map(|n| size[n] * scale + gap).sum::<f32>() - gap;
-            let mut y = at.y + (at.h - whole).max(0.0) / 2.0;
+            let mut y = at.y + (at.h - whole(c, scale)).max(0.0) / 2.0;
             for n in members(c) {
                 let high = size[n] * scale;
-                stand.push(Standing { column: c, y, high });
-                y += high + gap;
+                let room = high.max(line);
+                stand.push(Standing { column: c, y: y + (room - high) / 2.0, high });
+                y += room + gap;
             }
         }
 
@@ -129,13 +142,12 @@ impl<Act: Clone> Show<'_, Act> {
             let hot = on == Some(n);
             self.pen.fill(block, if hot && k.act.is_some() { Look::NAVY } else { Look::BROWN }, 1.5 * z);
             let side = if stand[n].column == 0 { Side::Right } else { Side::Left };
-            let wrote = self.pen.label(&k.text, TextLook::Small, if hot { Look::NAVY } else { Look::BROWN }, name, side);
             if stand[n].column == 1 {
                 // In the middle the name lies over the streams and needs paper of its own.
-                let paper = rect(wrote.x - 3.0 * z, wrote.y, wrote.w + 6.0 * z, wrote.h);
-                self.pen.fill(paper, with_alpha(Look::CREAM, 0.82), 3.0 * z);
-                self.pen.label(&k.text, TextLook::Small, if hot { Look::NAVY } else { Look::BROWN }, name, side);
+                let long = self.pen.wide(&k.text, TextLook::Small).min(name.w);
+                self.pen.fill(rect(name.x - 3.0 * z, name.y, long + 6.0 * z, name.h), with_alpha(Look::CREAM, 0.82), 3.0 * z);
             }
+            let wrote = self.pen.label(&k.text, TextLook::Small, if hot { Look::NAVY } else { Look::BROWN }, name, side);
             self.reached(marks[n], wrote);
             let does = if k.act.is_some() { Does::Press } else { Does::Tells };
             self.zone(marks[n], crate::look::around(block, wrote), does, k.tip.as_ref());
@@ -144,7 +156,7 @@ impl<Act: Clone> Show<'_, Act> {
 
     /// The block of each knot and the place of its name, the names moved apart where thin
     /// knots stand close.
-    fn knot_places(&self, stand: &[Standing], xs: [f32; 3], bar: f32, names: f32, at: Rect) -> Vec<(Rect, Rect)> {
+    fn knot_places(&self, stand: &[Standing], xs: [f32; 3], bar: f32, names: [f32; 3], at: Rect) -> Vec<(Rect, Rect)> {
         let z = self.z;
         let line = TextLook::Small.line() * z;
         let mut out: Vec<(Rect, Rect)> = Vec::with_capacity(stand.len());
@@ -157,7 +169,7 @@ impl<Act: Clone> Show<'_, Act> {
                     0 => at.x,
                     _ => xs[c] + bar + 5.0 * z,
                 };
-                out.push((block, rect(x, y - line / 2.0, (names - 6.0 * z).max(1.0), line)));
+                out.push((block, rect(x, y - line / 2.0, (names[c] - 6.0 * z).max(1.0), line)));
             }
         }
         out

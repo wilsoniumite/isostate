@@ -104,7 +104,10 @@ impl Names {
     }
 }
 
-fn metres(from: f64, to: f64) -> String { if to - from < 1.5 { format!("{from:.0} m") } else { format!("{from:.0}–{to:.0} m") } }
+fn metres(from: f64, to: f64) -> String {
+    let n = |m: f64| { let m = m.round().max(0.0) as u32; if m >= 1000 { format!("{},{:03}", m / 1000, m % 1000) } else { m.to_string() } };
+    if to - from < 1.5 { format!("{} m", n(from)) } else { format!("{}–{} m", n(from), n(to)) }
+}
 
 // ---------------------------------------------------------------- rock
 

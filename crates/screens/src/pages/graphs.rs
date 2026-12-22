@@ -66,9 +66,10 @@ pub(crate) fn page(c: &Ctx) -> El<Act> {
     let mut out = vec![
         row(8.0, vec![fill(term(c.w("graphs"), TextLook::Heading, tip("graphs"))), choices("graphs.which", list)]),
         body(c.w(&spec.question().0)),
+        about_line(c, spec),
         row(6.0, vec![
-            fill(about_line(c, spec)),
             choices("graphs.span", spans.iter().map(|s| (c.w(s.1), Act::Span(s.0), c.run.span == s.0)).collect()),
+            spring(),
             toggle(c.w("graph.by_ratio"), c.run.by_ratio, Act::ByRatio(!c.run.by_ratio), Some(tip("graph.by_ratio"))),
         ]),
     ];
@@ -271,7 +272,7 @@ pub(crate) fn rings(c: &Ctx, p: &Plotted) -> El<Act> {
             wide(46.0, faint(num(c, *km, Some(Unit::Kilometres)))),
             fill(bar(parts, 11.0)),
             wide(56.0, gauge(f64::from(rent / dearest), inks::GOLD, 8.0)),
-            wide(58.0, small(num(c, *rent, Some(Unit::PerHectare)))),
+            wide(58.0, small(num(c, *rent, Some(Unit::PoundsAHectare)))),
         ]));
     }
     // From, middle and to, in kilometres: how far out each thing is grown.

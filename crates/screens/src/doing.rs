@@ -474,6 +474,8 @@ impl State {
             run.look_at(None);
             run.choice.day = None;
         }
+        // The line on the map becomes the way itself, and the tool has done its work.
+        if matches!(what, EditWhat::Way { .. }) { run.tool = None; }
         run.order(match run.edit_day { Some(day) if day > run.day() => Order::EditOn(day, what), _ => Order::Edit(what) });
         run.preview = None;
     }

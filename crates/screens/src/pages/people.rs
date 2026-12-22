@@ -2,7 +2,7 @@
 //! how well each want is met; and the machine that is nearest to taking over some of the
 //! work.
 
-use super::goods::head;
+use super::goods::{head, spare};
 use super::timeline::{Wanted, graph};
 use super::{Ctx, cards};
 use crate::act::Act;
@@ -154,14 +154,17 @@ fn groups(c: &Ctx, f: &Folk) -> El<Act> {
     let of = town.map_or(0, |t| u64::from(t.0) + 1);
     let rows = c.st.orders.arrange(table, of, by, ranked);
     let heads = vec![
-        head(c, "folk.who", 140.0, false, Some(Act::Sort(table, 0))),
-        head(c, "term.people", 64.0, true, Some(Act::Sort(table, 1))),
-        head(c, "term.wage", 58.0, true, Some(Act::Sort(table, 2))),
-        head(c, "folk.buys", 50.0, true, Some(Act::Sort(table, 3))),
-        head(c, "folk.income", 62.0, true, Some(Act::Sort(table, 4))),
-        head(c, "folk.idle", 46.0, true, Some(Act::Sort(table, 5))),
+        head(c, "folk.who", 142.0, false, Some(Act::Sort(table, 0))),
+        head(c, "term.people", 56.0, true, Some(Act::Sort(table, 1))),
+        head(c, "term.wage", 54.0, true, Some(Act::Sort(table, 2))),
+        spare(head(c, "folk.buys", 46.0, true, Some(Act::Sort(table, 3))), 4),
+        spare(head(c, "folk.income", 58.0, true, Some(Act::Sort(table, 4))), 2),
+        spare(head(c, "folk.idle", 46.0, true, Some(Act::Sort(table, 5))), 1),
     ];
     let dash = || "–".to_string();
+    // A trade is followed by people who live in one way, nearly always. Only where it is not so
+    // does the way have to stand beside it.
+    let twice = |t: Option<TradeId>| t.is_some() && f.kinds.iter().filter(|k| k.trade == t).count() > 1;
     let rows = rows
         .into_iter()
         .map(|((key, k), moved)| {
@@ -172,9 +175,14 @@ fn groups(c: &Ctx, f: &Folk) -> El<Act> {
             TableRow {
                 key,
                 cells: vec![
-                    column(0.0, vec![El::Term { text: kind_name(c, k), look: TextLook::Body, tip: about.part("group.school", k.school, Unit::Years).part("group.coin", k.coin, Unit::Pounds), act: k.trade.map(|t| Act::Choose(Thing::Trade(t))) }, faint(if k.trade.is_some() { c.w(word) } else { String::new() })]),
+                    El::Term {
+                        text: if twice(k.trade) { format!("{} · {}", kind_name(c, k), c.w(&format!("{word}.short"))) } else { kind_name(c, k) },
+                        look: TextLook::Body,
+                        tip: about.part("group.school", k.school, Unit::Years).part("group.coin", k.coin, Unit::Pounds).see(word),
+                        act: k.trade.map(|t| Act::Choose(Thing::Trade(t))),
+                    },
                     body(c.st.words.short(k.heads, Unit::Count)),
-                    small(k.trade.and_then(|t| wage(c, t)).map_or_else(dash, |w| c.num(w, Unit::PoundsEach))),
+                    small(k.trade.and_then(|t| wage(c, t)).map_or_else(dash, |w| c.st.words.short(w, Unit::PoundsAnHour))),
                     small(buys(k).map_or_else(dash, |b| c.num(b, Unit::Ratio))),
                     small(c.st.words.short(k.income, Unit::Pounds)),
                     if idle > 0.0 { El::Text { text: c.num(idle, Unit::Share), look: if idle > 0.1 { TextLook::Bad } else { TextLook::Small } } } else { faint("") },
@@ -190,7 +198,7 @@ fn groups(c: &Ctx, f: &Folk) -> El<Act> {
     column(6.0, vec![
         term(c.w("folk.from"), TextLook::Faint, tip("folk.from")),
         bar(f.from.iter().enumerate().map(|(i, n)| (*n, inks::part(i), Some(tip(sources[i]).number(*n, Unit::PoundsAYear)))).collect(), 10.0),
-        fill(El::Table(Table { id: held::name(table, of, by), heads, rows, row_high: 34.0 })),
+        fill(El::Table(Table { id: held::name(table, of, by), heads, rows, row_high: 25.0 })),
     ])
 }
 
@@ -206,7 +214,13 @@ fn wants(c: &Ctx, f: &Folk) -> El<Act> {
         let met = f.met.get(w.index()).copied().unwrap_or_default();
         let name = El::Term { text: c.thing(Thing::Want(w)), look: TextLook::Body, tip: tip(format!("want.{}", want.name)), act: Some(Act::Choose(Thing::Want(w))) };
         let mut kids = vec![wide(110.0, name)];
-        kids.extend(met.iter().map(|m| wide(cell, column(0.0, vec![gauge(*m, if *m < 0.5 { inks::FALLS } else { inks::part(2) }, 7.0), faint(if *m > 0.0 { c.num(*m, Unit::Share) } else { String::new() })]))));
+        // Nothing stands under a way of living that nobody here has, and less than one in a
+        // hundred is as good as nothing.
+        kids.extend(met.iter().zip(LIVINGS).map(|(m, l)| {
+            if !f.kinds.iter().any(|k| k.lives == l) { return wide(cell, El::Nothing); }
+            let said = if *m < 0.005 { "0%".to_string() } else { c.num((m * 100.0).round() / 100.0, Unit::Share) };
+            wide(cell, column(0.0, vec![gauge(*m, if *m < 0.5 { inks::FALLS } else { inks::part(2) }, 7.0), faint(said)]))
+        }));
         out.push(row(6.0, kids));
     }
     if let Some(figure) = c.figure(figures::HUNGRY, c.town().map_or(At::Region, At::Town)) {
@@ -330,8 +344,8 @@ pub(crate) fn machine_line(c: &Ctx, m: &Machine) -> El<Act> {
         true => Said::new("machine.known"),
     };
     let about = tip("machine.nearest")
-        .part("machine.hour", m.costs, Unit::PoundsEach)
-        .part("machine.wage", m.wage, Unit::PoundsEach)
+        .part("machine.hour", m.costs, Unit::PoundsAnHour)
+        .part("machine.wage", m.wage, Unit::PoundsAnHour)
         .says(known);
     column(1.0, vec![
         row(6.0, vec![

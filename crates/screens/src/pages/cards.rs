@@ -24,7 +24,16 @@ pub(crate) fn thing(c: &Ctx, t: Thing) -> El<Act> {
         Thing::Firm(_) | Thing::Bank(_) | Thing::Group(_) => card_things::card(c, t),
         place => card_places::card(c, place),
     };
-    scroll(&format!("card {t:?}"), el)
+    // What can be changed about it stands at the foot of the panel, on one line until it is
+    // opened: a long card would hide it, and an edit belongs to the card of its thing.
+    let card = scroll(&format!("card {t:?}"), el);
+    let tools = super::editing::tools(c, t);
+    // While something is being put together, that has the larger part of the panel.
+    if c.run.tool.as_ref().is_some_and(|x| x.thing == t) {
+        let panel = c.st.room(c.run.graph_out).panel.h / c.st.settings.text.max(1.0);
+        return column(6.0, vec![high((panel * 0.28).min(200.0), card), fill(tools)]);
+    }
+    column(6.0, vec![fill(card), tools])
 }
 
 /// The head of a card: its name, what kind of thing it is, and what can be done with it at
@@ -39,10 +48,38 @@ pub(crate) fn head(c: &Ctx, t: Thing, under: Vec<El<Act>>) -> El<Act> {
     column(2.0, vec![row(8.0, line), row(8.0, second)])
 }
 
+/// What the head of a card has said already from the board. A fact is told in one place.
+const TOLD: [&str; 16] = [
+    "works.hands",
+    "works.busy",
+    "works.owners",
+    "building.card.owner",
+    "knowing.idea.state",
+    "towns.card.town",
+    "towns.card.by_kind",
+    "towns.card.founded",
+    "towns.card.why",
+    "towns.card.people",
+    "fields.ground",
+    "fields.harvest",
+    "fields.market",
+    "people.card.life",
+    "banks.card.town",
+    "banks.card.till",
+];
+
 /// What the part says of it, or a line that says it has been asked.
 pub(crate) fn from_its_part(c: &Ctx, t: Thing) -> El<Act> {
     match c.run.player.card(t) {
-        Some(card) => blocks(c, &card),
+        Some(card) => {
+            let mut card = (*card).clone();
+            card.blocks.retain(|b| !matches!(b, Block::Fact(Fact { term: w, .. }) | Block::Shares { term: w, .. } | Block::Links { term: w, .. } if TOLD.contains(&&*w.0)));
+            // A heading with nothing left under it goes as well.
+            let empty: Vec<bool> = card.blocks.iter().enumerate().map(|(n, b)| matches!(b, Block::Heading(_)) && card.blocks.get(n + 1).is_none_or(|next| matches!(next, Block::Heading(_)))).collect();
+            let mut empty = empty.into_iter();
+            card.blocks.retain(|_| !empty.next().unwrap_or(false));
+            blocks(c, &card)
+        }
         None => faint(c.w("card.asked")),
     }
 }
@@ -190,7 +227,7 @@ pub(crate) fn story(c: &Ctx, of: Thing, many: usize) -> El<Act> {
     if all.is_empty() { return El::Nothing; }
     let line = |h: &board::Happening| {
         let mut kids = vec![row(8.0, vec![El::Link { text: h.day.year().to_string(), kind: LinkKind::Term, act: Act::ChooseDay(Some(h.day)), tip: Some(tip("card.to_year").said(Said::new("a.name").with(Arg::Day(h.day)))) }, fill(small(c.say(&h.said)))])];
-        if let Some(b) = &h.because { kids.push(row(8.0, vec![El::Space(34.0), fill(faint(c.say(b)))])); }
+        if let Some(b) = &h.because { kids.push(row(8.0, vec![wide(34.0, El::Nothing), fill(faint(c.say(b)))])); }
         column(1.0, kids)
     };
     let mut out = vec![El::Rule, row(8.0, vec![fill(term(c.w("card.story"), TextLook::Heading, tip("card.story"))), tipped(c.w("story.read"), Act::Show(Side::Story(of)), tip("story.read"))])];
