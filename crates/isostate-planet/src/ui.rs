@@ -214,11 +214,11 @@ pub(crate) struct KeysText;
 pub fn keys_words(flat: bool, guest: bool) -> String {
     let escape = if guest { "Esc clear or back" } else { "Esc clear" };
     if flat {
-        format!("Click today's map to pick a region · {escape}\n1–9 layers · R rivers · Globe at the top to turn the planet")
+        format!("Click today's map to pick a region · {escape}\n1–9 layers · R rivers · Tab hide/show · Globe at the top to turn the planet")
     } else {
         format!(
             "Drag or WASD to turn · Wheel or + − to zoom · Click today's planet to pick a region · {escape}\n\
-             1–9 layers · [ ] heights drawn · R rivers · Space play/pause · Left/Right era · Home start · End today"
+             1–9 layers · [ ] heights drawn · R rivers · Space play/pause · Left/Right era · Home start · End today · Tab hide/show"
         )
     }
 }
@@ -274,9 +274,10 @@ pub(crate) fn spawn(commands: &mut Commands, f: &Handle<Font>, cam: Entity, gues
             c.spawn((ImageNode::new(flat_image), Node { width: Val::Percent(100.0), max_height: Val::Percent(100.0), aspect_ratio: Some(2.0), ..default() }, Interaction::default(), RelativeCursorPosition::default(), crate::flat::FlatMap, Part));
         });
     // the planet's name and what is being done; a guest's Back beside the name; the planet's
-    // number stepped, or drawn; the settings
-    commands.spawn((card(Node { max_width: Val::Px(600.0), ..at(Some(16.0), Some(16.0), None, None) }), on.clone())).with_children(|c| {
-        c.spawn(Node { column_gap: Val::Px(10.0), align_items: AlignItems::Center, ..default() }).with_children(|r| {
+    // number stepped, or drawn; the settings. (As wide as leaves Globe / Flat map clear in the
+    // narrowest window: beside a long number the last buttons go on a line of their own.)
+    commands.spawn((card(Node { width: Val::Px(if guest { 525.0 } else { 465.0 }), ..at(Some(16.0), Some(16.0), None, None) }), on.clone())).with_children(|c| {
+        c.spawn(Node { column_gap: Val::Px(10.0), row_gap: Val::Px(4.0), flex_wrap: FlexWrap::Wrap, align_items: AlignItems::Center, ..default() }).with_children(|r| {
             if guest {
                 r.spawn((button(Node::default()), Act::Back)).with_children(|b| {
                     b.spawn(text(f, "Back", 16.0, INK));
@@ -317,27 +318,26 @@ pub(crate) fn spawn(commands: &mut Commands, f: &Handle<Font>, cam: Entity, gues
             c.spawn((text(f, "Drawing the flat map\u{2026}", 15.0, FOCUS), Node { display: Display::None, ..default() }, FlatNote));
         });
     });
-    // what is being made and how far it has gone, in the middle, until the planet is done
-    // (Stella, 21 December 2026: "put up a fat loading bar in the middle"), with its Pause, the
-    // settings and Make planet (Lexi 214: "it'd be nice if you could easily pause it and choose your
-    // settings before starting it again"). It hangs under the planet's name and its hint, which it
-    // reaches over in a window 1,280 wide.
-    commands.spawn((Node { position_type: PositionType::Absolute, top: Val::Px(112.0), left: Val::Px(0.0), right: Val::Px(0.0), justify_content: JustifyContent::Center, ..default() }, Part, on.clone())).with_children(|c| {
-        c.spawn((card(Node { display: Display::None, flex_direction: FlexDirection::Column, row_gap: Val::Px(8.0), width: Val::Px(500.0), border: UiRect::all(Val::Px(3.0)), padding: UiRect::axes(Val::Px(16.0), Val::Px(12.0)), ..default() }), BorderColor::all(PRIMARY), MakingCard)).with_children(|r| {
+    // what is being made and how far it has gone, until the planet is done (Stella, 21 December
+    // 2026: "put up a fat loading bar in the middle"), with its Pause and Make planet (Lexi 214:
+    // "it'd be nice if you could easily pause it and choose your settings before starting it
+    // again"). At the top, in the room between Globe / Flat map and the heights' card, so that it
+    // stands clear of the planet (Lexi 215: "Move the pause to the empty spot at the top"): from
+    // the middle, past half the first, to the second's edge, which in the narrowest window the
+    // game takes, 1,280, is 285 wide. The settings are opened beside the planet's name.
+    commands.spawn((Node { position_type: PositionType::Absolute, top: Val::Px(16.0), left: Val::Percent(50.0), right: Val::Px(248.0), padding: UiRect::left(Val::Px(107.0)), ..default() }, Part, on.clone())).with_children(|c| {
+        c.spawn((card(Node { display: Display::None, flex_direction: FlexDirection::Column, row_gap: Val::Px(6.0), width: Val::Percent(100.0), min_width: Val::Px(280.0), max_width: Val::Px(500.0), border: UiRect::all(Val::Px(3.0)), padding: UiRect::axes(Val::Px(14.0), Val::Px(9.0)), ..default() }), BorderColor::all(PRIMARY), MakingCard)).with_children(|r| {
             r.spawn(Node { justify_content: JustifyContent::SpaceBetween, align_items: AlignItems::Baseline, column_gap: Val::Px(12.0), ..default() }).with_children(|h| {
-                h.spawn((text(f, "", 25.0, PRIMARY), TextLayout::default().with_no_wrap(), MakingTitle));
-                h.spawn((text(f, "", 18.0, INK), TextLayout::default().with_no_wrap(), MakingFigures));
+                h.spawn((text(f, "", 21.0, PRIMARY), TextLayout::default().with_no_wrap(), MakingTitle));
+                h.spawn((text(f, "", 15.0, INK), TextLayout::default().with_no_wrap(), MakingFigures));
             });
             r.spawn((Node { width: Val::Percent(100.0), height: Val::Px(20.0), border_radius: BorderRadius::all(Val::Px(10.0)), overflow: Overflow::clip(), ..default() }, BackgroundColor(BTN), MakingBar)).with_children(|bar| {
                 bar.spawn((Node { width: Val::Percent(0.0), height: Val::Percent(100.0), border_radius: BorderRadius::all(Val::Px(10.0)), ..default() }, BackgroundColor(PRIMARY), MakingFill));
             });
             r.spawn((text(f, "", 15.0, MUTED), MakingWords));
-            r.spawn((Node { column_gap: Val::Px(8.0), ..default() }, MakingButtons)).with_children(|b| {
+            r.spawn((Node { column_gap: Val::Px(8.0), row_gap: Val::Px(6.0), flex_wrap: FlexWrap::Wrap, ..default() }, MakingButtons)).with_children(|b| {
                 b.spawn((button(Node { width: Val::Px(84.0), ..default() }), Act::Hold)).with_children(|b| {
                     b.spawn((text(f, "Pause", 16.0, INK), HoldLabel));
-                });
-                b.spawn((button(Node::default()), Act::Settings)).with_children(|b| {
-                    b.spawn(text(f, "Settings", 16.0, INK));
                 });
                 b.spawn((button(Node::default()), Act::Make)).with_children(|b| {
                     b.spawn((text(f, "Make planet", 16.0, INK), MakeLabel));
@@ -672,6 +672,19 @@ pub(crate) fn number(
         if t.0 != label {
             t.0.clone_from(&label);
         }
+    }
+}
+
+/// Every card out of sight while the view is `hidden`, and back after: each of the view's own
+/// roots but the flat map's, which is the planet. What is out of sight takes no pointer either
+/// (bevy's `ui_focus_system` passes by what is not shown), so a drag, the wheel or a click there
+/// is the planet's.
+#[allow(clippy::type_complexity)]
+pub(crate) fn out_of_sight(view: Option<Res<View>>, mut cards: Query<&mut Visibility, (With<Part>, With<Node>, Without<ChildOf>, Without<crate::flat::FlatFrame>)>) {
+    let Some(view) = view else { return };
+    let v = if view.hidden { Visibility::Hidden } else { Visibility::Inherited };
+    for mut c in &mut cards {
+        c.set_if_neq(v);
     }
 }
 
