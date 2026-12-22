@@ -164,7 +164,7 @@ pub fn living(p: &mut ChildSpawnerCommands, f: &Handle<Font>, r: &Replay, k: usi
     let name = r.header.towns.get(t).map_or("Town", |x| x.name.as_str());
     let g = crate::words::glossary();
     let rows = vec![crate::tips::row(name, times(here)), crate::tips::row("Region", times(region)), crate::tips::row("Against the region", format!("{:+.0}%", 100.0 * (here / region - 1.0)))];
-    let says = format!("What a worker's household can spend after house rent, over the cost of a bare living at the town's prices. {}", why_move(r, k));
+    let says = format!("What a worker's household can spend after house rent, over a bare living at the town's prices. {}", why_move(r, k));
     let body = crate::tips::TipBody { term: "Real income".into(), value: Some(times(here)), says: g.pieces(&says, Some("real_income")), rows, spark: Some(Spark::one(Src::Town(t, TownOf::Living))), ..default() };
     term_tip(p, f, "Real income", &format!("{} \u{b7} region {}", times(here), times(region)), Some(crate::tips::Tip::new("Real income", body)));
 }

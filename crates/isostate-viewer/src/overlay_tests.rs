@@ -900,8 +900,11 @@ fn migration_draws_each_pairs_net_and_rings_the_rest_round_its_towns() {
 #[test]
 fn the_wages_key_begins_at_its_lowest_town_and_leaves_an_odd_high_one_out() {
     let mut r = strip_years(1);
+    // the sea, and a square to each of six towns
+    (r.n, r.w) = (7, 7);
+    (r.terrain, r.catch) = (vec![0, 1, 1, 1, 1, 1, 1], (0..7).collect());
     r.n_towns = 6;
-    r.header.towns = (0..6).map(|i| replay::Town { name: format!("Town {i}"), node: 1 + i % 3, founded: 1750 }).collect();
+    r.header.towns = (0..6).map(|i| replay::Town { name: format!("Town {i}"), node: 1 + i, founded: 1750 }).collect();
     r.town_active = vec![1; 6];
     r.town_pop = vec![100.0; 6];
     r.town_wage = vec![1.58, 5.0, 6.0, 7.0, 8.0, 60.0];

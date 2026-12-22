@@ -132,7 +132,7 @@ wiki = ["Real wages"]
 
 [term.real_income]
 name = "Real income"
-says = "What a worker's household can spend after house rent, over the cost of a bare living at the town's prices. Until 1900 people move toward towns where it is higher. After 1900 they follow wages and new jobs."
+says = "What a worker's household can spend after house rent, over a bare living at the town's prices. Until 1900 people move toward towns where it is higher. After 1900 they follow wages and new jobs."
 see = ["wage", "real_wage", "price"]
 wiki = ["Real income"]
 

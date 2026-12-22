@@ -802,7 +802,7 @@ pub static MEASURES: [Measure; 25] = [
         towns: true,
         monthly: false,
         sample: |r, k, _| towns_sample(r, k, |t| living(r, k, t)),
-        paint: |x| by_town(x, &MULBERRY, format!("Real income in {}", x.year()), &format!("What a worker's household can spend after house rent, over the cost of a bare living at the town's prices. {}", why_move(x.r, x.k))),
+        paint: |x| by_town(x, &MULBERRY, format!("Real income in {}", x.year()), &format!("What a worker's household can spend after house rent, over a bare living at the town's prices. {}", why_move(x.r, x.k))),
         said: |r, k, c, _, _| said_by_town(r, k, c, "Real income", |t| living(r, k, t), times),
         tick: times,
         trend: Some(Trend {
@@ -1092,7 +1092,7 @@ pub fn wage(r: &Replay, k: usize, t: usize) -> Option<f32> {
 }
 
 /// Town `t`'s real income in year `k`: what a worker's household has to spend a head after house
-/// rent, over the cost of a bare living at the town's prices, the year's mean. The number
+/// rent, over a bare living at the town's prices, the year's mean. The number
 /// `people::migration` weighs (the core's `State::y_ratio`), read and not reckoned.
 pub fn living(r: &Replay, k: usize, t: usize) -> Option<f32> {
     r.town_living.get(k * r.n_towns + t).copied().filter(|v| v.is_finite() && *v > 0.0)
