@@ -54,6 +54,8 @@ iso-run look: what a planet is like: its land, its ages, its ores, and the regio
   --flat               as a flat map
   --age N              as it was at the end of an age
   --size WIDE,HIGH     of the picture (default 1280,800)
+  --counts             counts its rock by kind, soft rock and every ore within reach, its
+                       heights, level ground and steep, with the Earth beside it
   --settings           lists every setting of a planet with its ends
 ",
         setup_help!()
@@ -78,6 +80,7 @@ fn look(args: &mut Args) -> Result<(), String> {
     let picture = args.text("picture")?;
     let layer = layer(&args.text("layer")?.unwrap_or("ground".to_string()), &facts)?;
     let flat = args.flag("flat");
+    let counts = args.flag("counts");
     let age = args.text("age")?.map(|a| a.parse::<usize>().map_err(|e| format!("--age {a}: {e}"))).transpose()?;
     let size = args.numbers("size")?.unwrap_or(vec![1280.0, 800.0]);
     args.done()?;
@@ -91,6 +94,7 @@ fn look(args: &mut Args) -> Result<(), String> {
         Some([lat, lon]) => place(&planet, LatLon { lat: *lat, lon: *lon }, &facts),
         Some(_) => return Err("--at wants LAT,LON".to_string()),
     }
+    if counts { super::counts::print(&planet, &facts); }
     let Some(file) = picture else { return Ok(()) };
     let [wide, high] = size[..] else { return Err("--size wants WIDE,HIGH".to_string()) };
     let middle = at.as_deref().map_or(region.middle, |a| LatLon { lat: a[0], lon: a[1] });

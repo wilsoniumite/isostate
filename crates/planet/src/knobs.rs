@@ -52,7 +52,9 @@ pub(crate) static KNOBS: [Knob; 26] = [
     // planet is made in seconds, for trying the other settings out.
     knob!(Crust spacing_km, 0.6, 0.7, 2.8),
     knob!(Crust land, 0.08, 0.34, 0.92),
-    knob!(Crust continents, 0.12, 0.42, 0.90),
+    // As on the Earth, seven tenths of the thick crust and its rims stand dry at the usual.
+    // With less crust the sea has to be drawn down over its edge to leave so much land.
+    knob!(Crust continents, 0.12, 0.48, 0.90),
     knob!(whole Crust plates, 2.0, 7.0, 24.0),
     knob!(Crust plate_speed, 0.1, 1.0, 3.0),
     knob!(whole Crust ages, 1.0, 10.0, 12.0),

@@ -37,8 +37,12 @@ base::givens! { pub(crate) GIVENS:
     AGES_WARMER_C = 2.0, "°C", Unchecked, "Scotese and others 2021";
     /// More rain for each degree.
     WARM_IS_WET = 0.025, "share a °C", Unchecked, "Held and Soden 2006";
-    /// Share of the land drowned for each degree that an age is warmer, by water that was ice and by the swelling of the sea.
-    WARM_DROWNS = 0.03, "share a °C", Chosen, "a third of today's land lay under the sea at the warmest";
+    /// How much higher the sea stands for each degree that an age is warmer, by water that was ice and by the swelling of the sea.
+    WARM_RISES = 12.0, "m a °C", Unchecked, "65 m lie on the land as ice today and are gone five degrees from here; warm water swells by about a metre a degree";
+    /// Land that stood out of the sea when its water was measured out, beside what the setting asks for today. Through most of the past more of the lands lay under water than now.
+    PAST_LAND = 0.85, "share", Unchecked, "Ronov 1994, Algeo and Seslavinsky 1995: a fifth to a half of the continents were drowned, three tenths are today";
+    /// More water presses the floor of the sea down, so against the land it rises by this much of what it would.
+    FLOOR_YIELDS = 0.76, "share", WorkedOut, "1 / (1 + 1.03 / 3.3)";
     /// How long rivers work on the fine net, which gives them their small valleys.
     FINISH_MY = 6.0, "million years", Chosen, "long enough for streams to cut and too short to move the coasts";
 }
@@ -98,8 +102,14 @@ struct Bench<'a> {
     ages: Vec<Age>,
     named: bool,
     old: Arc<Net>,
+    water: Option<Measured>,
     watch: &'a dyn Watch,
 }
+
+/// The water of the sea, as it was measured out: in metres on a square kilometre, the
+/// height it stood at then, and the share of land that was asked for.
+#[derive(Clone, Copy)]
+struct Measured { land: f64, level: f64, much: f64 }
 
 /// The wish that was in force in an age.
 fn in_force(asked: &[Asked], age: usize) -> &Asked {
@@ -129,7 +139,7 @@ fn run(asked: Vec<Asked>, from: Option<String>, here: &Here, all: &Catalogue, wa
     look(watch, &work);
 
     let old = work.net.clone();
-    let mut bench = Bench { asked, total, rocks, crust, past: Past::default(), ages: Vec::new(), named: false, old, watch };
+    let mut bench = Bench { asked, total, rocks, crust, past: Past::default(), ages: Vec::new(), named: false, old, water: None, watch };
     for age in 0..total {
         bench.age(&mut work, age);
         if watch.stop() { break; }
@@ -182,6 +192,30 @@ fn empty(settings: Settings, chance: Chance, net: Arc<Net>) -> Work {
 
 /// The height of the sea that leaves this share of the ball dry.
 fn sea_for(net: &Net, height: &[f64], land: f64) -> f64 { height_above_which(net, height, land.clamp(0.02, 0.98)) }
+
+/// The water that fills a ball of these heights up to a level, in metres on a square
+/// kilometre.
+fn water_below(net: &Net, height: &[f64], sea_m: f64) -> f64 {
+    (0..net.len()).map(|p| (sea_m - height[p]).max(0.0) * net.area_km2[p] as f64).sum()
+}
+
+/// The height at which so much water comes to stand.
+fn sea_of_water(net: &Net, height: &[f64], water: f64) -> f64 {
+    let mut order: Vec<u32> = (0..height.len() as u32).collect();
+    order.par_sort_unstable_by(|a, b| height[*a as usize].total_cmp(&height[*b as usize]).then(a.cmp(b)));
+    let (mut level, mut km2, mut left) = (f64::MIN, 0.0, water);
+    for p in order {
+        let (floor, area) = (height[p as usize], net.area_km2[p as usize] as f64);
+        if km2 > 0.0 {
+            let takes = (floor - level) * km2;
+            if takes >= left { return level + left / km2; }
+            left -= takes;
+        }
+        level = floor;
+        km2 += area;
+    }
+    if km2 > 0.0 { level + left / km2 } else { 0.0 }
+}
 
 /// Counts all heights from the sea of today.
 fn level_to_sea(work: &mut Work, stands: &mut Stands, sea_m: f64) {
@@ -250,6 +284,7 @@ impl Bench<'_> {
         let begun = age as f32 * each;
 
         self.say("planet.stage.plates", age, begun);
+        strata::harden(work, &self.rocks);
         let (net, watch, sea_m, flow) = (work.net.clone(), self.watch, work.sea_m as f32, vec![0.0f32; work.net.len()]);
         let ice = vec![false; work.net.len()];
         let deeds = self.crust.slide(work, &mut |scene| {
@@ -268,17 +303,29 @@ impl Bench<'_> {
         self.say("planet.stage.rivers", age, begun + 0.4 * each);
         let warmer = self.warmer(work, age, is_last);
         let stretch = AGE_MY.value / STRETCHES as f64;
+        // The sea goes to where this age leaves it as slowly as plates and warmth do.
+        let (sea_was, mut sea_will) = (work.sea_m, work.sea_m);
         for i in 0..STRETCHES {
             let left = AGE_MY.value - i as f64 * stretch;
             self.crust.rises(work, left);
             if i == 0 {
                 let will: Vec<f64> = work.height.iter().zip(&work.rises).map(|(h, r)| h + r * left).collect();
-                let swing = 1.0 - WARM_DROWNS.value * warmer + 0.08 * work.chance.why("sea").nth(age as i64).bell().clamp(-2.0, 2.0);
-                let land = if is_last { work.settings.land } else { work.settings.land * swing.clamp(0.55, 1.35) };
-                work.sea_m = sea_for(&work.net, &will, land.min(0.97));
+                let land = work.settings.land.min(0.97);
+                let asked = sea_for(&work.net, &will, land);
+                if self.water.is_none_or(|w| w.land != land) {
+                    let level = sea_for(&work.net, &will, land * PAST_LAND.value);
+                    self.water = Some(Measured { land, level, much: water_below(&work.net, &will, level) });
+                }
+                let stands = self.water.map_or(asked, |w| {
+                    let fills = sea_of_water(&work.net, &will, w.much);
+                    w.level + (fills - w.level) * FLOOR_YIELDS.value + WARM_RISES.value * warmer
+                });
+                sea_will = if is_last { asked } else { stands };
             }
+            work.sea_m = if age == 0 { sea_will } else { maths::lerp(sea_was, sea_will, (i + 1) as f64 / STRETCHES as f64) };
             // Ranges make their own rain, so the sky is asked again when they stand.
             if i != 1 { weather(work, warmer); }
+            strata::seas(work, wear::sea_stands(stretch), stretch, &self.rocks);
             let before = Before::of(work);
             wear::run(work, stretch, RIVER_STEPS, &|| false);
             strata::wear_off(work, &mut self.past, &mut self.crust, &before, By::Rivers, &self.rocks);

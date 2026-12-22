@@ -60,17 +60,22 @@
 //!
 //! So laying down widens the plains and makes them even, but it does not make them alone,
 //! as we had thought: rock of two kinds and a slow pace do more. A sea that stands 70 m
-//! higher and then falls gave no more level land and less that is very level, because
-//! rivers cut into what comes out. The swing is kept, and kept small, for what it does to
-//! coasts: it leaves low country with a step at its inner edge.
+//! higher and then falls gave no more level land on that patch. It is kept for what it lays
+//! down (`strata::seas`) and for what it does to coasts.
 //!
-//! One patch is a hint and no proof, and no whole planet has been made with this yet.
-//! Whoever makes one should count the same two shares.
+//! **What whole planets said** (`iso-run look --counts`, planet 7 at full size). As long as
+//! the sea was lowered age by age to keep its share of land, everything soft was stripped
+//! and all land was granite: one kind of ground, 5 parts in 100 level and 12 steep. Since
+//! the lands keep their cover there are two kinds again, plains of lime and mud and ranges
+//! of granite, and 28 parts are level beside 11 that are steep. The plains are lower than
+//! the Earth's, since rivers on lands a few hundred kilometres wide bring them down to
+//! their grade within an age.
 
 pub(crate) mod flood;
 pub(crate) mod grade;
 pub(crate) mod shore;
 
+use crate::rivers::WIDE_M;
 use crate::work::{Marks, Work};
 use crate::{Lake, Net, Water};
 use base::*;
@@ -82,7 +87,7 @@ use std::sync::Arc;
 
 base::givens! { pub(crate) GIVENS:
     /// How much higher the sea stands through most of a long age than at its end.
-    SEA_STANDS_M = 30.0, "m", Chosen, "slow swings of the sea were 50 to 100 m, Miller and others 2005; less here, see above";
+    SEA_STANDS_M = 70.0, "m", Unchecked, "slow swings of the sea were 50 to 100 m, Miller and others 2005";
     /// An age shorter than this sees a part of that only.
     STANDS_MY = 20.0, "million years", Chosen, "time between large swings of the sea";
     /// Share of the age after which it begins to fall.
@@ -94,6 +99,8 @@ base::givens! { pub(crate) GIVENS:
     /// How far one way down differs from another in rock too fine to be on the map, at the
     /// usual setting of wandering rivers.
     ROUGH = 0.35, "spread", Chosen, "crooked valleys instead of rows";
+    /// How many times its own width the loops of a river reach. In the time of a cold spell it cuts down no wider.
+    LOOPS_WIDE = 12.0, "ratio", Unchecked, "meander belts, Leopold and Wolman 1960; the valleys that rivers cut to the lowered sea are one to a few kilometres wide";
     /// A river spreads its load over ground beside it that gathers this many times less
     /// water than it does.
     COMMANDS = 8.0, "ratio", Chosen, "a stream does not flood a river";
@@ -112,7 +119,7 @@ pub(crate) fn run(work: &mut Work, million_years: f64, steps: usize, stop: &dyn 
     let steps = steps.max(1);
     let step = million_years / steps as f64;
     let mut ground = Ground::new(work);
-    let stands = SEA_STANDS_M.value * (million_years / STANDS_MY.value).min(1.0);
+    let stands = sea_stands(million_years);
     if step > 0.0 {
         for s in 1..=steps {
             let done = s as f64 / steps as f64;
@@ -125,6 +132,9 @@ pub(crate) fn run(work: &mut Work, million_years: f64, steps: usize, stop: &dyn 
     }
     see_water(work, &ground);
 }
+
+/// How much higher than at its end the sea stands through most of so long a time.
+pub(crate) fn sea_stands(million_years: f64) -> f64 { SEA_STANDS_M.value * (million_years / STANDS_MY.value).min(1.0) }
 
 /// Rivers at work for a short while with the sea at another height, round ice that stands
 /// where `ice` says. For the cold spells.
@@ -217,6 +227,12 @@ impl Ground {
         let rivers = Rivers::of(step, self.pace, work.settings.river_load, work.settings.wandering_rivers);
         valleys(&mut cells, &mut basins, &stretches).par_iter_mut().for_each(|v| {
             v.gather(rivers.wander);
+            if ice.is_some() {
+                for c in v.cells.iter_mut() {
+                    let wide_m = LOOPS_WIDE.value * WIDE_M.value * maths::sqrt(c.water.max(0.0));
+                    c.works = (wide_m / (1000.0 * maths::sqrt(c.km2 as f64))).min(1.0);
+                }
+            }
             for _ in 0..ROUNDS {
                 v.cut(&rivers);
                 v.carry(&rivers, false);
@@ -262,7 +278,7 @@ impl Ground {
             let p = c.at as usize;
             let down = drains.down[p] as usize;
             let (quick, steep, stands) = behaves(work.wears[p], self.pace);
-            (c.quick, c.steep, c.stands) = (quick, steep, stands);
+            (c.quick, c.steep, c.stands, c.works) = (quick, steep, stands, 1.0);
             c.asleep = ice.is_some_and(|i| i[p]);
             c.km2 = self.net.area_km2[p].max(1e-6);
             // Where the only point of a catchment ends in itself, the way is nought; it

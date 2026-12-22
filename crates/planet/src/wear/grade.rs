@@ -53,6 +53,10 @@ pub(crate) struct Cell {
     pub above_km2: f64,
     /// Root of the square metres of ordinary ground that would give this much water.
     pub root: f64,
+    /// Share of the ground here that the river comes to work on in the time there is. Slopes
+    /// follow their river down within some million years; in a short spell it cuts a trench
+    /// as wide as its loops, and the ground beside that stays.
+    pub works: f64,
     /// The graded slope here beside that of a brook of one square kilometre.
     pub gentle: f64,
     /// Height before the step with the lift of the step already in it, the top of the
@@ -104,10 +108,14 @@ base::givens! { pub(crate) GIVENS:
     /// metre of the root of its catchment. Measured values run from 1e-7 to 1e-5 a year;
     /// this one leaves of a range of granite, which is ten times slower, hills after two ages.
     CUTS_SHALE = 2.0, "a million years", Chosen, "within Stock and Montgomery 1999, and Harel, Mudd and Attal 2016; the age of the Appalachians and the Urals";
+    /// The paces measured in rivers lie much further apart than the ranks in the facts, which stand for slopes and coasts too: granite and gneiss are cut a hundred times more slowly than mudstone. A hard rock's pace is its rank to this power.
+    HARD_HOLDS = 1.5, "power", Unchecked, "Stock and Montgomery 1999: 1e-7 to 1e-6 for granite and gneiss, 1e-5 and more for soft rock";
     /// How readily loose ground wears, beside shale at 1.
     LOOSE_WEARS = 4.0, "ratio", Chosen, "gravel and silt under the same law";
     /// Slope at which a brook that drains one square kilometre of loose ground is graded.
     GRADE = 0.004, "rise over run", Unchecked, "lowland brooks and rivers from 10 to 100,000 km²: Rhine, Po, Mississippi";
+    /// A stream with far more to carry than it has water for builds a fan. Steeper than this the stuff goes on by itself, in slides and floods of mud.
+    FANS_LEAN = 0.08, "rise over run", Unchecked, "most fans of rubble below dry mountains lean two to six degrees";
     /// How the graded slope falls with the catchment: with this power of it.
     GRADE_FALLS = 0.3, "power", Unchecked, "the same; 0.2 to 0.4 in loose ground, Flint 1974";
     /// Run-off of ordinary ground, against which a river's water is measured.
@@ -134,7 +142,8 @@ pub(crate) fn behaves(wears: f64, pace: f64) -> (f32, f32, f32) {
     // One in loose ground, twice that in granite.
     let steep = GRADE.value * (1.0 + hard) / (1.0 + 1.0 / maths::sqrt(LOOSE_WEARS.value));
     let stands = 0.25 + 0.2 * hard;
-    ((CUTS_SHALE.value * pace * wears) as f32, steep as f32, stands as f32)
+    let quick = if wears < 1.0 { maths::pow(wears, HARD_HOLDS.value) } else { wears };
+    ((CUTS_SHALE.value * pace * quick) as f32, steep as f32, stands as f32)
 }
 
 /// What stays the same for all rivers of the planet through one step.
@@ -302,10 +311,10 @@ impl Valley<'_> {
             // A river with much to carry rests at a steeper slope. The load is taken as
             // metres worn off the ground above in a million years.
             let load = c.load / (c.above_km2 * r.step).max(1e-9);
-            let loose_grade = base + far * (r.loose_steep * c.gentle + r.load * load / (r.loose_quick * c.root));
+            let loose_grade = base + far * (r.loose_steep * c.gentle + r.load * load / (r.loose_quick * c.root)).min(FANS_LEAN.value);
             let mut now: f64;
             if c.before > loose_grade {
-                let f = r.loose_quick * c.root * r.step / far;
+                let f = r.loose_quick * c.root * c.works * r.step / far;
                 now = (c.before + f * loose_grade) / (1.0 + f);
                 if now < c.bed {
                     // Down on the solid rock, with what is left of the time.
@@ -313,7 +322,7 @@ impl Valley<'_> {
                     let used = ((c.before - top) / (c.before - now).max(1e-9)).clamp(0.0, 1.0);
                     let grade = base + far * (c.steep as f64).max(r.loose_steep) * c.gentle;
                     now = if top > grade {
-                        let f = c.quick as f64 * c.root * r.step * (1.0 - used) / far;
+                        let f = c.quick as f64 * c.root * c.works * r.step * (1.0 - used) / far;
                         (top + f * grade) / (1.0 + f)
                     } else {
                         top

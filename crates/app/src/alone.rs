@@ -7,6 +7,7 @@
 
 mod args;
 mod compare;
+mod counts;
 mod edits;
 mod figures;
 mod landscapes;

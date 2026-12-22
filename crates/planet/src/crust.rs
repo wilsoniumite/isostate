@@ -42,10 +42,22 @@ base::givens! { pub(crate) GIVENS:
     FLOOR_COOLS = 70.0, "million years", Unchecked, "Parsons and Sclater 1977";
     /// Crust thicker than this is too warm at its foot to hold itself up and flows out to the sides, which makes high plains of what would be peaks.
     CRUST_FLOWS = 60.0, "km", Unchecked, "Tibet and the Altiplano stand on 65 to 70";
+    /// How long the root of a range goes on lifting it. In the cold and under the weight its rock turns as heavy as what lies below, and an old range is not lifted again for all that is worn off it.
+    ROOT_LASTS = 180.0, "million years", Unchecked, "Fischer 2002: the roots of old ranges carry a quarter of what those of young ones do";
+    /// How far it flows in an age.
+    FLOWS_FAR = 30.0, "km", Chosen, "some hundred kilometres under the east of Tibet, Clark and Royden 2000; drawn in with the ranges";
     /// Slow swelling and sinking of what lies below the plates, which drowns the middle of a continent in one age and lifts it in another.
     SWELL = 260.0, "m", Unchecked, "a few hundred metres are read from old shorelines";
     /// Over what distance the crust holds a load up together with its surroundings.
     HOLDS_TOGETHER = 22.0, "km", Chosen, "60 to 200 on the Earth, drawn in with the plates";
+    /// Crust thinner than this is no hindrance: it goes down with the floor it hangs on. Only thicker crust floats well enough to stop a plate and to crumple.
+    STOPS_PLATES = 22.0, "km", Unchecked, "Cloos 1993: continents and arcs jam a trench from 15 to 20 km of crust on";
+    /// Where one land has gone under another, this much of its crust stays there. The rest is squeezed out along the seam or sinks.
+    LOWER_STAYS = 0.7, "share", Unchecked, "between a half, Ingalls and others 2016 for India, and nearly all of it in the Alps and the Appalachians";
+    /// Crust pulled thinner than this tears, and floor is born in the gap.
+    CRUST_TEARS = 13.0, "km", Unchecked, "the outer margins of the Atlantic before the first floor, Whitmarsh and others 2001";
+    /// How far the torn ground reaches out from a rim: as much rock lies in it as the stretching took out of the rim behind it.
+    TORN_REACHES = 7.0, "km", WorkedOut, "half of 36 km over the width of a rift, spread out 18 km thick";
     /// Share of a bend or a volcano still held up after an age.
     BEND_STAYS = 0.55, "share", Chosen, "old volcanoes sink under their reefs within two to three ages";
 }
@@ -70,6 +82,16 @@ pub(crate) struct Crust {
     pub fold: Vec<f32>,
     pub old_land: Vec<u8>,
     swell: Vec<f64>,
+}
+
+/// How a piece of crust fares where plates meet. The higher rides over the lower.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+pub(crate) enum Floats { Floor, ThinLand, Land }
+
+impl Floats {
+    fn of(land: bool, crust_km: f64) -> Floats {
+        if !land { Floats::Floor } else if crust_km < STOPS_PLATES.value { Floats::ThinLand } else { Floats::Land }
+    }
 }
 
 /// What an age of plates did, at each point as it lies at the end, for whoever lays rock
@@ -138,7 +160,10 @@ impl Crust {
                 near + 0.42 * coast.heap(times(at, 2.3), 7, 0.58)
             })
             .collect();
-        let shore = height_above_which(&net, &score, s.continents);
+        // The setting is the share of thick crust. The thin rim comes on top of it: the crust
+        // thickens inward over 0.09 of the score, and half of that way is rim.
+        let thick = height_above_which(&net, &score, s.continents);
+        let shore = thick - 0.045;
         let hills = Grain::new(luck.why("hills"));
         let floor = Grain::new(luck.why("floor"));
         work.land_crust = score.iter().map(|v| *v >= shore).collect();
@@ -270,6 +295,8 @@ impl Crust {
         let rank = plates::ranks(&self.plates);
         let grain = Grain::new(self.chance.why("belts").nth(age as i64));
 
+        let floats: Vec<Floats> = (0..n).map(|p| Floats::of(work.land_crust[p], work.crust_km[p])).collect();
+
         let mut deeds = vec![Deed::default(); n];
         self.failed_rifts(work, &mut deeds);
         let mut spots: Vec<Spot> = Vec::new();
@@ -279,9 +306,9 @@ impl Crust {
 
         for step in 0..STEPS {
             for k in self.plates.iter_mut() { k.turned = k.turned.then(&Turn::round(times(k.spin, years))); }
-            let claims = plates::claims(&net, &self.plates, &work.plate, &work.land_crust, &rank);
+            let claims = plates::claims(&net, &self.plates, &work.plate, &floats, &rank);
             let (owner, beside, open_km) = adopt(&net, s.radius_km, &claims);
-            let rims = edges::edges(&net, &self.plates, &claims, &owner, &work.land_crust, &rank, s.radius_km);
+            let rims = edges::edges(&net, &self.plates, &claims, &owner, &floats, &rank, s.radius_km);
             edges::work(
                 &edges::Step {
                     net: &net,
@@ -362,20 +389,22 @@ impl Crust {
             if from[x] == NONE { continue; }
             let d = &mut deeds[x];
             let mut g = d.thick as f64 * young;
-            if land[x] { g -= 0.5 * before[x] * (1.0 - maths::exp(-(d.rift as f64) / edges::STRETCH.value)); }
+            // What has been pulled as thin as it goes is not pulled any thinner.
+            if land[x] { g -= 0.75 * (before[x] - CRUST_TEARS.value).max(0.0) * (1.0 - maths::exp(-(d.rift as f64) / edges::STRETCH.value)); }
             let b = claims[x].below_from;
             if b != NONE {
                 let under = work.crust_km[b as usize];
                 if work.land_crust[b as usize] && land[x] {
-                    // Two lands on top of each other: half of the lower one stays and
-                    // the rest is squeezed out along the seam or sinks.
-                    g += 0.55 * under * young;
+                    // Two lands on top of each other.
+                    g += LOWER_STAYS.value * under * young;
                     d.fold += 0.4;
                     d.met += 0.4;
-                } else if under > 12.0 {
-                    // An island or a high piece of floor is too light to go down.
-                    g += 0.7 * (under - FLOOR_CRUST.value);
-                    d.scraped += 1.0;
+                } else {
+                    // An island or a high piece of floor is too light to go down, and the
+                    // mud that rivers have laid on it is scraped off or melts and comes up
+                    // again. So the lands get back what their rivers took.
+                    g += LOWER_STAYS.value * (under - FLOOR_CRUST.value).max(0.0);
+                    if under > 12.0 { d.scraped += 1.0; }
                 }
             }
             gained[x] = g;
@@ -400,10 +429,12 @@ impl Crust {
             }
             let rim = from[beside[x] as usize];
             let ragged = 1.0 + 0.7 * rag.heap(times(net.arrow(x), s.radius_km / 45.0), 4, 0.55);
-            let reach = 24.0 * ragged.max(0.2);
+            // A rim that an earlier age has already torn has nothing left to give.
+            let whole = if rim == NONE { 0.0 } else { maths::ease(CRUST_TEARS.value + 2.0, 30.0, work.crust_km[rim as usize]) };
+            let reach = TORN_REACHES.value * ragged.max(0.2) * whole;
             if rim != NONE && work.land_crust[rim as usize] && (open_km[x] as f64) < reach {
                 land[x] = true;
-                crust_km[x] = maths::lerp(23.0, 13.0, open_km[x] as f64 / reach);
+                crust_km[x] = maths::lerp(23.0, CRUST_TEARS.value, open_km[x] as f64 / reach);
                 deeds[x].rift = edges::STRETCH.value as f32;
                 torn_km2 += net.area_km2[x] as f64;
             } else {
@@ -414,9 +445,22 @@ impl Crust {
         let parts = Said::new("planet.happens.part");
         if torn_km2 > 0.012 * 4.0 * maths::PI * s.radius_km * s.radius_km && !said.contains(&parts) { said.push(parts); }
 
+        // Old roots grow heavy and are counted with what lies below the crust.
+        let stays = maths::exp(-AGE_MY.value / ROOT_LASTS.value);
+        for x in 0..n {
+            if from[x] == NONE || !land[x] { continue; }
+            // What this age has added is young.
+            let old = (before[x].min(crust_km[x]) - USUAL_CRUST.value).max(0.0);
+            crust_km[x] -= old * (1.0 - stays);
+        }
+
         // Too thick a crust is warm and soft at its foot and flows out sideways.
         let holds = USUAL_CRUST.value + (CRUST_FLOWS.value - USUAL_CRUST.value) * young;
-        for _ in 0..14 {
+        // A round takes it six tenths of the way to the next point, and ways add up as their
+        // squares do.
+        let once = 0.62 * net.spacing_km(s.radius_km);
+        for _ in 0..((FLOWS_FAR.value / once) * (FLOWS_FAR.value / once) + 0.5) as usize {
+            if crust_km.iter().all(|km| *km < holds + 0.5) { break; }
             crust_km = (0..n)
                 .into_par_iter()
                 .with_min_len(LOT)
@@ -434,8 +478,10 @@ impl Crust {
             .collect();
         for x in 0..n {
             crust_km[x] += lava[x] as f64 / 1000.0;
-            // Islands grown thick and light enough are land for good.
+            // Islands grown thick and light enough are land for good, and a rim gnawed down
+            // to what floor is made of is land no more.
             if crust_km[x] > 21.0 { land[x] = true; }
+            if crust_km[x] < 0.5 * (FLOOR_CRUST.value + CRUST_TEARS.value) { land[x] = false; }
         }
 
         work.crust_km = crust_km;
