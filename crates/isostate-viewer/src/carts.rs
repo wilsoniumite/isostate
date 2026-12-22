@@ -620,6 +620,8 @@ pub fn maybe_check(r: &Replay, g: &Ground, cen: &[(f32, f32)]) -> bool {
             "worn {}: {} links drawn closing {} squares ({} with a cell of town ground), {} of them diagonals, against {} links closing {} by every road; of the carting, {:.3} on roads drawn, {:.3} on made roads not drawn, {:.3} on tracks",
             m.year, m.drawn, m.closed, m.closed_town, m.diagonals, m.today, m.today_closed, m.carted_drawn / all, m.carted_road_not_drawn / all, m.carted_track / all
         );
+        eprintln!("{}", network::kinds_check(r, &g.worn, k));
+        eprintln!("{}", network::climbs_check(r, k));
         for line in network::water_check(r, g, cen, k) {
             eprintln!("{line}");
         }
@@ -782,10 +784,15 @@ mod tests {
         let r = crate::live::played_at_stage(1, 150, 1).expect("the game starts");
         let g = world::build_ground(&r);
         let cen = network::centres(&r);
-        for all in [true, false] {
+        // (And a third time as the game draws them, by what they carry (`network::ROAD_CARRIES`,
+        // 21 December 2026): on the tests' small land few roads carry enough, so there it is
+        // asked only that some cart goes out in the three years.)
+        for (all, worn, rounds, crossed) in [(true, false, 3, 3), (false, true, 3, 3), (false, false, 0, 0)] {
             network::ALL_IN_TEST.with(|a| a.set(all));
-            keep_to_their_roads(&r, &g, &cen, 3);
+            network::WORN_IN_TEST.with(|a| a.set(worn));
+            assert!(keep_to_their_roads(&r, &g, &cen, rounds, crossed) > 0, "no cart goes out on the roads as they are drawn");
             network::ALL_IN_TEST.with(|a| a.set(false));
+            network::WORN_IN_TEST.with(|a| a.set(false));
         }
     }
 
@@ -807,6 +814,7 @@ mod tests {
             let cen = network::centres(&r);
             for all in [true, false] {
                 network::ALL_IN_TEST.with(|a| a.set(all));
+                network::WORN_IN_TEST.with(|a| a.set(!all));
                 let (mut rounds, mut crossed) = (Vec::new(), 0);
                 for year in [1800, 1850, 1900] {
                     let k = (year - r.y0) as usize;
@@ -819,6 +827,7 @@ mod tests {
                     crossed += c.cart_bridges.len();
                 }
                 network::ALL_IN_TEST.with(|a| a.set(false));
+                network::WORN_IN_TEST.with(|a| a.set(false));
                 eprintln!("island {seed}, {}: rounds {rounds:?}, bridges crossed {crossed}", if all { "every road drawn" } else { "the roads the carts wore" });
             }
         }
@@ -973,13 +982,14 @@ mod tests {
         assert!(calm < 2.0, "a frame of the carts and the open Traffic view, laid, took {calm} ms");
     }
 
-    fn keep_to_their_roads(r: &Replay, g: &Ground, cen: &[(f32, f32)], least_rounds: usize) {
-        let mut crossed = 0;
+    fn keep_to_their_roads(r: &Replay, g: &Ground, cen: &[(f32, f32)], least_rounds: usize, least_crossed: usize) -> usize {
+        let (mut crossed, mut rounds) = (0, 0);
         for year in [1800, 1850, 1900] {
             let k = (year - r.y0) as usize;
             assert!(k < r.filled, "{year} is not played");
             let c = check(r, g, cen, k);
             assert!(c.rounds >= least_rounds, "{year}: only {} carters' rounds", c.rounds);
+            rounds += c.rounds;
             // at the height of the road or the deck under it, wherever it is
             assert!(c.off_surface.0 < 1e-4, "{year}: a cart rides {} off its road's surface at {}", c.off_surface.0, c.off_surface.1);
             // and so never at the water's height, nor under it
@@ -1007,6 +1017,8 @@ mod tests {
         // carters' rounds of the three years cross 4; 4 until the crops landed, 20 December
         // 2026; the count only makes sure the checks above saw carts on bridges, and is a
         // guard, not a measure)
-        assert!(crossed >= 3, "the carts cross only {crossed} bridges in the three years");
+        assert!(crossed >= least_crossed, "the carts cross only {crossed} bridges in the three years");
+        eprintln!("{rounds} carters' rounds and {crossed} bridges crossed in the three years");
+        rounds
     }
 }

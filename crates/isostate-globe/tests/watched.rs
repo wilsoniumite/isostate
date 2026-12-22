@@ -3,13 +3,19 @@
 //! made") is the same planet to the bit, and is sent a picture after every step
 //! of every era, the eras' ends its own film's; and the crust moved a share of
 //! the way from one picture to the next (`Turn::part`, by the rule a step moves
-//! it by) comes to stand where the next picture has it. In a file of its own:
+//! it by) comes to stand where the next picture has it. And so for its wear
+//! (`wear::shown::watch`): watched, the land is worn the same to the bit, and
+//! is sent after every step of every grid. In a file of its own:
 //! the watcher is the program's one, and no other test's planet may reach it.
 
 use std::sync::{Arc, Mutex};
 
 use isostate_globe::plates::Frame;
-use isostate_globe::{Settings, Turn, make, progress};
+use isostate_globe::wear::{Worn, shown};
+use isostate_globe::{Settings, Turn, make, progress, wear};
+
+/// One planet at a time in this file: the watcher would be sent the other test's pictures.
+static ONE: Mutex<()> = Mutex::new(());
 
 /// How many cells of `a` hold the plate `b` has there, as a share.
 fn alike(a: &[u16], b: &[u16]) -> f64 {
@@ -30,6 +36,7 @@ fn moved(turn: &Turn, grid: &isostate_globe::Grid, a: &Frame, b: &Frame) -> (f64
 
 #[test]
 fn a_planet_watched_is_the_same_and_is_sent_a_picture_after_every_step() {
+    let _one = ONE.lock().unwrap_or_else(|e| e.into_inner());
     let s = Settings { n: 48, eras: 5, steps: 4, ..Settings::default() };
     let plain = make(3, &s);
     let got = Arc::new(Mutex::new(Vec::new()));
@@ -85,4 +92,54 @@ fn a_planet_watched_is_the_same_and_is_sent_a_picture_after_every_step() {
         let (s0, s1, none) = moved(&watched.turns[e], grid, &watched.frames[e], &watched.frames[e + 1]);
         assert!(none && s1 > 0.97 && s1 > s0 + 0.1, "era {e}: moved {s1:.3}, still {s0:.3}");
     }
+}
+
+/// Everything a worn planet holds, written out, but what its making took on the clock: each number
+/// as the shortest that reads back to the same bits, so that two planets written alike are alike.
+fn written(mut w: Worn) -> String {
+    w.times.clear();
+    format!("{w:?}")
+}
+
+/// A planet made and worn with both watchers on, as the globe's page has them, is the planet made
+/// and worn with none, in everything it holds, on two planets, the grids with ice and the one
+/// without; and its wear is seen after every step in order, on the film's grid, with the rivers
+/// asked for. The planet's key leaves out the wear's showing on the strength of this test
+/// (the core's `globeland/maker.rs`, `WATCHING`): do not narrow it.
+#[test]
+fn a_wear_watched_is_the_same_and_is_seen_after_every_step() {
+    let _one = ONE.lock().unwrap_or_else(|e| e.into_inner());
+    for seed in [3, 8] {
+        a_wear_watched(seed);
+    }
+}
+
+fn a_wear_watched(seed: u64) {
+    let mut s = Settings { n: 48, eras: 3, steps: 4, ..Settings::default() };
+    (s.wear.n_mid, s.wear.n_fine) = (64, 96);
+    let plain = wear(&make(seed, &s));
+    let got = Arc::new(Mutex::new(Vec::new()));
+    let g = got.clone();
+    progress::watch(|_| ());
+    shown::watch(12.0, move |shot| g.lock().unwrap().push(shot));
+    let p = make(seed, &s);
+    let watched = wear(&p);
+    shown::unwatch();
+    progress::unwatch();
+    assert_eq!(plain.fingerprint(), watched.fingerprint(), "planet {seed}");
+    // (not `assert_eq`, which would print both planets)
+    assert!(written(plain) == written(watched.clone()), "planet {seed} watched holds something else than unwatched");
+    let shots = got.lock().unwrap();
+    let steps = [s.wear.steps_coarse, s.wear.steps_mid, s.wear.steps_fine];
+    let want: Vec<(usize, usize)> = steps.iter().enumerate().flat_map(|(g, &n)| (1..=n).map(move |k| (g + 1, k))).collect();
+    assert_eq!(shots.iter().map(|x| (x.grid, x.step)).collect::<Vec<_>>(), want);
+    for x in shots.iter() {
+        assert_eq!((x.grids, x.steps, x.height_m.len()), (3, steps[x.grid - 1], p.frame_grid.cells()));
+        assert!(x.rivers.iter().all(|r| r.q >= 12.0));
+    }
+    assert!(shots.iter().any(|x| x.ice_age) && !shots.last().unwrap().rivers.is_empty());
+    // what is seen last is the land as it came out: its cells' means are of the worn heights
+    let mean = |v: &[i16]| v.iter().map(|&h| h as f64).sum::<f64>() / v.len() as f64;
+    let worn = watched.height_m.iter().map(|&h| h as f64).sum::<f64>() / watched.height_m.len() as f64;
+    assert!((mean(&shots.last().unwrap().height_m) - worn).abs() < 60.0, "{} against {worn}", mean(&shots.last().unwrap().height_m));
 }

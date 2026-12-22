@@ -1888,6 +1888,10 @@ fn farm_share(r: &Replay, k: usize, c: usize, x: f32, z: f32) -> f32 {
     0.32 * reach * gather
 }
 
+/// How many of the farmsteads its grass would have stand on open range (`world::YearLand::range`).
+/// Picked by hand.
+const RANGE_FARMS: f32 = 0.15;
+
 /// A farmstead stands just inside a hedge of its field, square to it.
 fn farm_spot(g: &Ground, s: Slot) -> Slot {
     let f = world::field_at(g, s.x, s.z);
@@ -2231,9 +2235,11 @@ fn build_year_inner(r: &Replay, g: &Ground, slots: &Slots, cen: &[(f32, f32)], k
             road_bridge(&mut works_b, &bridge, &height, lk);
         }
         lap(2, &mut t);
-        // a bridge wherever the road crosses an open canal
+        // a bridge wherever the road crosses an open canal, and a footbridge where a path does: the
+        // run bills none of these (the river's above are the parish's own, paid for and kept)
+        let over = if lv == crate::network::PATH { isostate_gen::bridge::foot_bridge } else { road_bridge };
         for bridge in crate::network::canal_bridges(g, &way, &open_canals, lv == 3, |at| lod.at(at.x, at.y)) {
-            road_bridge(&mut works_b, &bridge, &height, lk);
+            over(&mut works_b, &bridge, &height, lk);
         }
         lap(3, &mut t);
         for ford in crate::network::fords_of(&way, lv == 3, crossed) {
@@ -2438,13 +2444,19 @@ fn build_year_inner(r: &Replay, g: &Ground, slots: &Slots, cen: &[(f32, f32)], k
     // hedgerow trees, once the fields are enclosed, and never in a road
     let year = r.y0 + k as i32;
     laps.at("the hedgerows");
-    let roads = RoadIndex::new(r, g, cen, k);
+    // (clear of every way the carts wore, drawn or not: those stand for twenty years, where a
+    // link's load crosses a bound any year, and no tree or farm may come and go with it)
+    let roads = RoadIndex::new(r, g, cen, k, &crate::network::worn_links(r, &g.worn, k));
+    // (a farm's lane runs to a road that is drawn)
+    let drawn = RoadIndex::new(r, g, cen, k, &crate::network::drawn_links(r, &g.worn, k));
     for (s, &open) in slots.hedge.iter().zip(&slots.hedge_open).take(if camera { 0 } else { usize::MAX }) {
         if year < open {
             continue;
         }
         let (cls, _) = land.at(s.place);
-        if !(cls == world::FARM || cls == world::PASTURE) || near_plot(s.x, s.z) || roads.nearest(s.x, s.z, 0.03).is_some() {
+        // (nor on open range: nobody has fenced it, `YearLand::range`)
+        let range = land.range.get(s.place.parcel as usize).is_some_and(|&x| x);
+        if range || !(cls == world::FARM || cls == world::PASTURE) || near_plot(s.x, s.z) || roads.nearest(s.x, s.z, 0.03).is_some() {
             continue;
         }
         // the hedges are fuller of trees near a wood than out on the open plain
@@ -2467,7 +2479,9 @@ fn build_year_inner(r: &Replay, g: &Ground, slots: &Slots, cen: &[(f32, f32)], k
         let c = s.wcell as usize;
         // the farm is of the land it stands on
         let (main, _) = land.at(s.place);
-        if year < open || !(main == world::FARM || main == world::PASTURE) || s.u > farm_share(r, k, c, s.x, s.z) || near_plot(s.x, s.z) {
+        // (a lonely holding now and then on open range, `YearLand::range`)
+        let lonely = if land.range.get(s.place.parcel as usize).is_some_and(|&x| x) { RANGE_FARMS } else { 1.0 };
+        if year < open || !(main == world::FARM || main == world::PASTURE) || s.u > lonely * farm_share(r, k, c, s.x, s.z) || near_plot(s.x, s.z) {
             continue;
         }
         if roads.nearest(s.x, s.z, 0.075).is_some() {
@@ -2489,10 +2503,10 @@ fn build_year_inner(r: &Replay, g: &Ground, slots: &Slots, cen: &[(f32, f32)], k
         let q = bevy::math::Quat::from_rotation_y(s.yaw);
         let gate = Vec3::new(s.x, 0.0, s.z) + q * Vec3::new(0.0, 0.0, -0.05);
         farms.0 += 1;
-        if let Some(to) = roads.nearest(gate.x, gate.z, 0.55) {
+        if let Some(to) = drawn.nearest(gate.x, gate.z, 0.55) {
             lane(&mut lanes, lk, g, (gate.x, gate.z), to, s.v);
             farms.1 += 1;
-        } else if roads.nearest(gate.x, gate.z, 0.8).is_some() {
+        } else if drawn.nearest(gate.x, gate.z, 0.8).is_some() {
             farms.2 += 1;
         }
     }
@@ -2835,10 +2849,10 @@ impl RoadIndex {
         RoadIndex { w, h, cells }
     }
 
-    fn new(r: &Replay, g: &Ground, cen: &[(f32, f32)], k: usize) -> RoadIndex {
+    fn new(r: &Replay, g: &Ground, cen: &[(f32, f32)], k: usize, links: &[(usize, usize, u8)]) -> RoadIndex {
         let mut cells: std::collections::HashMap<usize, Vec<((f32, f32), (f32, f32))>> = Default::default();
         let cell = |p: bevy::math::Vec2| (p.y.floor().clamp(0.0, r.h as f32 - 1.0) as usize) * r.w + p.x.floor().clamp(0.0, r.w as f32 - 1.0) as usize;
-        for (c, m, _) in crate::network::drawn_links(r, &g.worn, k) {
+        for &(c, m, _) in links {
             let way = crate::network::course(r, g, cen, c, m, k);
             for w in way.pts.windows(2) {
                 let seg = ((w[0].x, w[0].y), (w[1].x, w[1].y));

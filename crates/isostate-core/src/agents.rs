@@ -81,6 +81,11 @@ pub(crate) fn shipments(
                 }
             }
             let price = clear(&routes, response, cap);
+            #[cfg(feature = "caps-count")]
+            if !routes.is_empty() {
+                let free: f64 = routes.iter().map(|r| response * (r.value / r.cost - 1.0)).sum();
+                crate::caps!(TradeCap, g, 1.0, free, free.min(cap));
+            }
             for route in &routes {
                 want[route.index] = available * route.share(price, response, cap);
             }
@@ -117,6 +122,7 @@ pub(crate) fn accept_imports(
                 let sales = asked[(dst, g)].max(outflow[(dst, g)]);
                 let reserve = crate::tree::stock_target(c, p, g, sales).unwrap_or(0.);
                 let room = (sales + reserve - stock[(dst, g)]).max(0.);
+                crate::caps!(ImportRoom, g, 1.0, *q, q.min(room));
                 *q = (room / *q).min(1.);
             }
         }

@@ -1550,8 +1550,10 @@ pub(super) fn lay_out(r: &Replay, g: &Ground, cen: &[(f32, f32)], k: usize, pari
     let now = r.y0 + k as i32;
     // the roads the carts wore, which the ways between squares draw (`network::drawn_links`): a
     // road through the town that they did not wear is drawn here as a street of the town's own,
-    // along its houses and over its built-up ground, and has no road beyond
-    let worn: std::collections::HashSet<i32> = crate::network::drawn_links(r, &g.worn, k).into_iter().filter_map(|(c, m, _)| link(r, c, m)).map(|(lo, dir)| ((lo * 4 + dir) * 64) as i32).collect();
+    // along its houses and over its built-up ground, and has no road beyond. (A way that goes on
+    // as a path is such a street too: the ways between squares would draw it a path's width
+    // among the houses, and not at all from far)
+    let worn: std::collections::HashSet<i32> = crate::network::drawn_links(r, &g.worn, k).into_iter().filter(|l| l.2 != crate::network::PATH).filter_map(|(c, m, _)| link(r, c, m)).map(|(lo, dir)| ((lo * 4 + dir) * 64) as i32).collect();
     for (i, st) in lay.streets.iter().enumerate() {
         let s = &st.way;
         let mid = (s.a + s.b) * 0.5;

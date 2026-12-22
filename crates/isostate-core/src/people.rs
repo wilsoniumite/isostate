@@ -126,6 +126,10 @@ pub fn migration(st: &mut State, _C: &Content, P: &Params, year: i64) {
     }
     let tot: Vec<f64> = (0..n).map(|i| pairwise_sum(wgt.row(i))).collect();
     let movers: Vec<f64> = (0..n).map(|i| P.migration_rate * st.pop[act[i]] * tot[i].min(1.0)).collect();
+    #[cfg(feature = "caps-count")]
+    for i in 0..n {
+        crate::caps!(MovesOut, act[i], st.pop[act[i]], tot[i], tot[i].min(1.0));
+    }
     let mut flow = Mat::zeros(n, n);
     for i in 0..n {
         for j in 0..n {

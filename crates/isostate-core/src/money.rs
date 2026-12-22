@@ -231,6 +231,13 @@ pub fn room(st: &State, C: &Content, P: &Params, h: Holder) -> f64 {
 /// holds, and book each loan. Returns what was lent.
 fn borrow(st: &mut State, C: &Content, P: &Params, h: Holder, amount: f64) -> f64 {
     let Some(ls) = lenders(st, h) else { return 0.0 };
+    #[cfg(feature = "caps-count")]
+    {
+        // (by who borrows, 0 the merchants and 1 the works, and 2 more where the stock's worth is the tighter)
+        let held: f64 = ls.iter().map(|&l| spare(st, P, l)).sum();
+        let tag = matches!(h, Holder::Works(_)) as usize + 2 * ((limit(st, C, h) - owed(st, h)).max(0.0) < held) as usize;
+        crate::caps!(Borrow, tag, amount, amount, amount.min(room(st, C, P, h)));
+    }
     let amount = amount.min(room(st, C, P, h));
     if !(amount > 0.0) {
         return 0.0;

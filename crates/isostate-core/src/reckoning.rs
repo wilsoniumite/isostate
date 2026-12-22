@@ -418,6 +418,7 @@ pub fn reckon(st: &State, C: &Content, P: &Params, year: i64) -> Year {
     let (mut next, mut next_parts, mut next_from) = (vec![f64::INFINITY; G], vec![[0.0f64; 5]; G], vec![Source::None; G]);
     for pass in 0..PASSES {
         passes = pass + 1;
+        crate::caps!(ReckonPasses, 0, 1.0, if passes == PASSES { 2.0 } else { 1.0 }, 1.0);
         let mut moved: f64 = 0.0;
         let mut changed = false;
         for &t in &towns {

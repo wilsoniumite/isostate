@@ -374,6 +374,7 @@ pub fn hazards(ap: &AgesParams, y_still: f64, y: f64, crowd: f64, med: &[([f64; 
     let mut h = [0.0; GROUPS];
     for a in 0..GROUPS {
         h[a] = (PROFILE[a] * hz[broad(a)]).min(0.9);
+        crate::caps!(Hazard, a, 1.0, PROFILE[a] * hz[broad(a)], h[a]);
     }
     h
 }

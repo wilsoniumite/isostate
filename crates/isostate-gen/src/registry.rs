@@ -12,7 +12,7 @@
 
 use glam::{Vec2, Vec3};
 
-use crate::bridge::{road_bridge, road_ford, water_bridge, RoadBridge, RoadFord, WaterBridge};
+use crate::bridge::{foot_bridge, road_bridge, road_ford, water_bridge, RoadBridge, RoadFord, WaterBridge};
 use crate::farm::{farmstead, Farmstead};
 use crate::fence::fence;
 use crate::forms;
@@ -303,6 +303,17 @@ fn bridges(detail: Detail, pal: &Palette) -> Vec<Specimen> {
     out
 }
 
+/// (over a canal, which is where a path has one)
+fn foot_bridges(detail: Detail, pal: &Palette) -> Vec<Specimen> {
+    [0.015, 0.03]
+        .iter()
+        .map(|&half| {
+            let b = RoadBridge { at: Vec2::ZERO, along: Vec2::X, half, level: 0.002, main: false, detail };
+            specimen(format!("a path's bridge over {} of canal", half * 2.0), |m, _| foot_bridge(&mut m.solid, &b, &|_, _| 0.0, pal))
+        })
+        .collect()
+}
+
 fn water_bridges(detail: Detail, pal: &Palette) -> Vec<Specimen> {
     let mut out = Vec::new();
     for main in [true, false] {
@@ -525,6 +536,7 @@ pub static REGISTRY: &[Entry] = &[
     Entry { name: "quay", class: Class::Structure, covers: &["town/quay::quay"], build: quays, levels: true },
     Entry { name: "pit", class: Class::Structure, covers: &["works/pit::pit"], build: pits, levels: true },
     Entry { name: "road bridge", class: Class::Structure, covers: &["bridge::road_bridge"], build: bridges, levels: true },
+    Entry { name: "footbridge", class: Class::Structure, covers: &["bridge::foot_bridge"], build: foot_bridges, levels: true },
     Entry { name: "bridge over water", class: Class::Structure, covers: &["bridge::water_bridge"], build: water_bridges, levels: true },
     Entry { name: "road ford", class: Class::Structure, covers: &["bridge::road_ford"], build: fords, levels: false },
     Entry { name: "winding engine house", class: Class::Building, covers: &["rail::winding_house"], build: winding_houses, levels: true },

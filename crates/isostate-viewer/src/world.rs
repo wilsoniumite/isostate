@@ -1080,6 +1080,30 @@ pub struct YearLand {
     /// of arable or pasture that is its class; for one of wood or heath it is
     /// what the ground the wood or the heath does not reach is farmed as.
     pub under: Vec<u8>,
+    /// whether each parcel's grass is open range: pasture kept by so few hands that nobody has
+    /// fenced it (`fenced_share`), drawn with no walls, hedges, hedgerow trees or farmsteads
+    pub range: Vec<bool>,
+}
+
+/// The hands on each km² of a square's farmed land at which its pasture is drawn as open range
+/// throughout, and at which it is all fenced: between them the share of its parcels with fences
+/// grows. Picked by hand, from pictures (docs/rules/squares.md, "In the picture").
+pub const RANGE_HANDS: f32 = 2.0;
+pub const FENCED_HANDS: f32 = 10.0;
+
+/// The share of cell `c`'s pasture that is fenced in year `k`, by the hands on its land for each
+/// km² of its arable and pasture: the figure a click on the square gives, not the picture's own
+/// reckoning of where the towns' people reach (`settled`). Stella, 21 December 2026, of a square with
+/// "2 or 6 or so workers on the land": "I think it shouldn't look the same as the 60% pasture area
+/// with 30 or 52 workers on the land just outside the town". All of it in a record that keeps no hands.
+pub fn fenced_share(r: &Replay, k: usize, c: usize) -> f32 {
+    let Some(hands) = r.holds.hands(k, r.n, c) else { return 1.0 };
+    let s = open_shares(r, k, c);
+    let km2 = crate::overlay::measure::SQUARE_KM2 * (s[0] + s[1]);
+    if km2 <= 1e-3 {
+        return 1.0;
+    }
+    ((hands / km2 - RANGE_HANDS) / (FENCED_HANDS - RANGE_HANDS)).clamp(0.0, 1.0)
 }
 
 /// The shares of arable, pasture, wood and heath in a cell's mix for year k.
@@ -1278,7 +1302,11 @@ pub fn year_land(r: &Replay, g: &Ground, k: usize) -> YearLand {
         }
     }
     let town = timed("town ground", || town_ground(r, g, k, &class));
-    YearLand { class, town, field, tw: l.tw, under, depth }
+    // (a parcel's own number says which of a square's are fenced first, so that one once fenced
+    // stays so while the hands on the square do not fall)
+    let fenced: Vec<f32> = (0..r.n).map(|c| if r.terrain[c] == 0 { 1.0 } else { fenced_share(r, k, c) }).collect();
+    let range = (0..n).map(|i| under[i] == PASTURE && hash2(i as i32, 17, 88) >= fenced[l.wcell[i] as usize]).collect();
+    YearLand { class, town, field, tw: l.tw, under, depth, range }
 }
 
 // Where the woods and the heaths lie. Built ground is what it is, to its
@@ -2510,6 +2538,7 @@ pub(crate) mod tests {
             tw: 4,
             under: vec![PASTURE, FARM, PASTURE, FARM, URBAN],
             depth: vec![3; 5],
+            range: vec![false; 5],
         };
         let at = |parcel: u32, tex: u32, tx: f32, ty: f32| land.at(Place { parcel, tex, tx, ty, fray: 0.0, snow: false });
         let (w, h) = land.fields(Place { parcel: 0, tex: 1, tx: 0.5, ty: 0.25, fray: 0.0, snow: false });
