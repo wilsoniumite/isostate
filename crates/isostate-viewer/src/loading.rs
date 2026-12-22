@@ -228,11 +228,11 @@ fn draw(mut loading: ResMut<Loading>, ask: Option<Res<isostate_planet::Ask>>, vi
     let making = loading.waits_for_view.is_some() && !view.as_ref().is_some_and(|v| isostate_planet::has_planet(v));
     let shown = if making {
         // (the view's own card, which knows whether this planet's turn has come)
-        let (words, share) = match view.as_ref().and_then(|v| v.making.as_ref()) {
-            Some(m) => (m.words.clone(), m.share),
+        match view.as_ref().and_then(|v| v.making.as_ref()) {
+            Some(m) if m.doing == isostate_planet::Doing::Opening => ("Opening the planet".to_string(), 0.0),
+            Some(m) => (format!("Making the planet: {}", m.words), 0.5 * m.share),
             None => ("Starting".to_string(), 0.0),
-        };
-        (format!("Making the planet: {words}"), 0.5 * share)
+        }
     } else {
         let (w, part) = now();
         let w = if w.is_empty() { "Starting".to_string() } else { w };

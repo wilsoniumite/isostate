@@ -72,12 +72,17 @@ pub const NOT_IN_THE_KEY: [(&str, &str); 3] = [
 /// `tests/watched.rs`): two planets, each watched at every step of its wear,
 /// come out in everything they hold as they do unwatched. Any other line, and
 /// one of these changed by a character, is in the key.
-pub const WATCHING: (&str, [&str; 3]) = (
+///
+/// The last of the lines is where the plates' making listens to its hold after
+/// a picture of it (`isostate_globe::wear::shown::Hold`): it may stand still
+/// there, or end with no planet made, and is given nothing of the planet's.
+pub const WATCHING: (&str, [&str; 4]) = (
     "crates/isostate-globe/src/wear/shown.rs",
     [
         "pub mod shown;",
         "let mut to_film: Vec<u32> = Vec::new();",
         "shown::step(p, &cur, &rr, &mut to_film, (li + 1, plan.len()), (si + 1, sched.len()), glacial);",
+        "crate::wear::shown::stand();",
     ],
 );
 

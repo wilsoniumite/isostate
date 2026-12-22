@@ -94,6 +94,82 @@ fn a_planet_watched_is_the_same_and_is_sent_a_picture_after_every_step() {
     }
 }
 
+/// A making held (`shown::Hold`; Lexi 214, "it'd be nice if you could easily pause it"): stood
+/// still in its plates and in its wear and gone on with, it makes the same planet; given up, in
+/// either, it makes none, and what is made and watched after it is not touched by that.
+#[test]
+fn a_making_held_makes_the_same_planet_and_one_given_up_makes_none() {
+    use std::sync::atomic::{AtomicUsize, Ordering};
+    use std::time::{Duration, Instant};
+    let _one = ONE.lock().unwrap_or_else(|e| e.into_inner());
+    let mut s = Settings { n: 48, eras: 3, steps: 4, ..Settings::default() };
+    (s.wear.n_mid, s.wear.n_fine) = (64, 96);
+    let plain = wear(&make(3, &s));
+    // the pictures counted, and `then` told of each
+    let made = |hold: &shown::Hold, then: &(dyn Fn(usize) + Sync)| {
+        let seen = Arc::new(AtomicUsize::new(0));
+        std::thread::scope(|sc| {
+            let (a, b) = (seen.clone(), seen.clone());
+            progress::watch(move |_| {
+                a.fetch_add(1, Ordering::SeqCst);
+            });
+            shown::watch(12.0, move |_| {
+                b.fetch_add(1, Ordering::SeqCst);
+            });
+            let t = sc.spawn(|| hold.under(|| wear(&make(3, &s))));
+            let mut last = usize::MAX;
+            while !t.is_finished() {
+                let n = seen.load(Ordering::SeqCst);
+                if n != last {
+                    then(n);
+                    last = n;
+                }
+                std::thread::sleep(Duration::from_micros(200));
+            }
+            let worn = t.join().unwrap();
+            progress::unwatch();
+            shown::unwatch();
+            (worn, seen.load(Ordering::SeqCst))
+        })
+    };
+    // stood still a while in the plates and in the wear: no picture comes while it stands
+    let hold = shown::Hold::default();
+    let stood = AtomicUsize::new(0);
+    let plates = s.eras * s.steps + 1;
+    let (worn, all) = made(&hold, &|n| {
+        let due = [3, plates + 2][stood.load(Ordering::SeqCst).min(1)];
+        if n >= due && stood.load(Ordering::SeqCst) < 2 {
+            hold.wait();
+            let t = Instant::now();
+            while !hold.stands() && t.elapsed() < Duration::from_secs(30) {
+                std::thread::sleep(Duration::from_millis(1));
+            }
+            assert!(hold.stands(), "asked to wait, it does not");
+            std::thread::sleep(Duration::from_millis(30));
+            assert!(hold.stands());
+            stood.fetch_add(1, Ordering::SeqCst);
+            hold.go();
+        }
+    });
+    let worn = worn.expect("a planet that only stood still is made");
+    assert_eq!((stood.load(Ordering::SeqCst), all), (2, plates + s.wear.steps_coarse + s.wear.steps_mid + s.wear.steps_fine));
+    assert!(written(worn) == written(plain.clone()), "a planet that stood still is not the planet that did not");
+    // given up in the plates, in the wear, and before it began; the last word on it
+    for at in [2, plates + 1] {
+        let hold = shown::Hold::default();
+        let (worn, seen) = made(&hold, &|n| {
+            if n >= at {
+                hold.stop();
+                hold.go();
+            }
+        });
+        assert!(worn.is_none() && hold.stopped() && seen < all, "given up at picture {at}, it went on to {seen} of {all}");
+    }
+    // and the next is made, watched and whole
+    let (worn, seen) = made(&shown::Hold::default(), &|_| ());
+    assert!(seen == all && worn.is_some_and(|w| w.fingerprint() == plain.fingerprint()));
+}
+
 /// Everything a worn planet holds, written out, but what its making took on the clock: each number
 /// as the shortest that reads back to the same bits, so that two planets written alike are alike.
 fn written(mut w: Worn) -> String {
