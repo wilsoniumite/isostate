@@ -133,6 +133,8 @@ fn run(args: &mut Args) -> Result<(), String> {
         let done = match lived {
             Ok(done) => done,
             Err(why) => {
+                // Where the time of a year went that was not lived to its end.
+                if asked.stopwatch { watched.year(day.year(), true); }
                 stopped = Some(why);
                 break;
             }
