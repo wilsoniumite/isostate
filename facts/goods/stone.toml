@@ -1605,7 +1605,7 @@ parts = [
   { key = "kiln", goods = { wrought_iron = 20, cast_iron = 22, steel = 45 }, grows = "skin", years = 30 },
   { key = "lining", goods = { firebrick = 85 }, grows = "skin", years = 2 },
   { key = "mills and crushers", goods = { machinery = 55, cast_iron = 40 }, grows = "volume", years = 20 },
-  { key = "silos and tanks", goods = { bricks = 350, cement = 30, sand_gravel = 120 }, grows = "skin", years = 60 },
+  { key = "silos and tanks", goods = { bricks = 350, cement = 30, sand_gravel = 120 }, instead = { cement = { takes = { lime = 30 } } }, grows = "skin", years = 60 },
 ]
 hours = { hauling = 8000, tending = 14000, judging = 900 }
 craft = "mason"

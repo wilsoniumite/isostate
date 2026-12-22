@@ -692,13 +692,14 @@ wears = { cast_iron = 0.02 }
 water_m3 = 250
 days = 20
 knows = ["coal_tar_dyes", "lead_chamber_acid"]
+instead = { saltpetre = { takes = { nitratine = 0.46 } } }
 mark = "unchecked"
 source = "Hochst and Ludwigshafen about 1885: benzene, naphthalene and anthracene are a sixth of the tar, the rest is pitch; many steps, each with acid. The hours are a guess from hands and tonnes"
 
 [[recipe]]
 key = "coal_tar_dyes.oil"
 makes = { coal_tar_dyes = 1.0 }
-takes = { petrol = 1.1, sulphuric_acid = 0.9, ammonia = 0.15, chlorine_bleach = 0.3, soda_potash = 0.4 }
+takes = { petrol = 1.1, sulphuric_acid = 0.9, ammonia = 0.15, chlorine_bleach = 0.1, soda_potash = 0.4 }
 hours = { tending = 70, judging = 25 }
 moves = [{ tonnes = 4, along_m = 80, up_m = 4 }]
 craft = "machine_hand"
@@ -910,7 +911,7 @@ heat_c = 110
 power_kwh = 1900
 plant = "weaving_shed"
 runs_a_year = 90
-wears = { soda_potash = 0.12, chlorine_bleach = 0.08, sulphuric_acid = 0.03, flour = 0.05 }
+wears = { soda_potash = 0.12, chlorine_bleach = 0.028, sulphuric_acid = 0.03, flour = 0.05 }
 water_m3 = 180
 days = 20
 joins = true
@@ -930,7 +931,7 @@ heat_c = 130
 power_kwh = 3500
 plant = "weaving_shed"
 runs_a_year = 300
-wears = { soda_potash = 0.08, chlorine_bleach = 0.06, flour = 0.04 }
+wears = { soda_potash = 0.08, chlorine_bleach = 0.021, flour = 0.04 }
 water_m3 = 120
 days = 6
 joins = true
@@ -965,7 +966,7 @@ heat_c = 110
 power_kwh = 1500
 plant = "weaving_shed"
 runs_a_year = 60
-wears = { soda_potash = 0.08, chlorine_bleach = 0.06, flour = 0.1, leather = 0.002 }
+wears = { soda_potash = 0.08, chlorine_bleach = 0.021, flour = 0.1, leather = 0.002 }
 water_m3 = 160
 days = 12
 joins = true
@@ -985,7 +986,7 @@ heat_c = 120
 power_kwh = 1700
 plant = "weaving_shed"
 runs_a_year = 100
-wears = { soda_potash = 0.08, chlorine_bleach = 0.05, flour = 0.08, leather = 0.001 }
+wears = { soda_potash = 0.08, chlorine_bleach = 0.018, flour = 0.08, leather = 0.001 }
 water_m3 = 140
 days = 8
 joins = true
@@ -1005,7 +1006,7 @@ heat_c = 130
 power_kwh = 3000
 plant = "weaving_shed"
 runs_a_year = 300
-wears = { soda_potash = 0.06, chlorine_bleach = 0.04, flour = 0.06 }
+wears = { soda_potash = 0.06, chlorine_bleach = 0.014, flour = 0.06 }
 water_m3 = 100
 days = 5
 joins = true
@@ -1025,7 +1026,7 @@ heat_c = 180
 power_kwh = 4800
 plant = "weaving_shed"
 runs_a_year = 900
-wears = { soda_potash = 0.04, chlorine_bleach = 0.02, flour = 0.04, detergent = 0.02 }
+wears = { soda_potash = 0.04, chlorine_bleach = 0.007, flour = 0.04, detergent = 0.02 }
 water_m3 = 70
 days = 3
 joins = true

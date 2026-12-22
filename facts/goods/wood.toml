@@ -518,7 +518,7 @@ heat_c = 140
 power_kwh = 450
 plant = "pulp_mill"
 runs_a_year = 6000
-wears = { lead = 0.0005, firebrick = 0.004, chlorine_bleach = 0.05 }
+wears = { lead = 0.0005, firebrick = 0.004, chlorine_bleach = 0.018 }
 water_m3 = 220
 days = 2
 joins = true
@@ -538,7 +538,7 @@ heat_c = 170
 power_kwh = 650
 plant = "pulp_mill"
 runs_a_year = 20000
-wears = { stainless_steel = 0.0002, chlorine_bleach = 0.03 }
+wears = { stainless_steel = 0.0002, chlorine_bleach = 0.011 }
 water_m3 = 60
 days = 1
 joins = true
@@ -558,7 +558,7 @@ heat_c = 140
 power_kwh = 420
 plant = "pulp_mill"
 runs_a_year = 5000
-wears = { chlorine_bleach = 0.06 }
+wears = { chlorine_bleach = 0.021 }
 water_m3 = 200
 days = 1
 joins = true
@@ -626,7 +626,7 @@ heat_c = 110
 power_kwh = 1100
 plant = "paper_works"
 runs_a_year = 900
-wears = { woollen_cloth = 0.004, copper_wire = 0.001, chlorine_bleach = 0.06, soda_potash = 0.05 }
+wears = { woollen_cloth = 0.004, copper_wire = 0.001, chlorine_bleach = 0.021, soda_potash = 0.05 }
 water_m3 = 250
 days = 4
 joins = true

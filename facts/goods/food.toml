@@ -1220,6 +1220,7 @@ wears = { barrels_boxes = 0.03 }
 water_m3 = 1
 days = 40
 joins = true
+instead = { saltpetre = { takes = { salt = 0.01 } } }
 mark = "unchecked"
 source = "sides packed in brine by the hundred, cool cellars, smoke rooms: Hamburg, Cork, Cincinnati"
 
@@ -1240,6 +1241,7 @@ water_m3 = 1.5
 days = 4
 joins = true
 knows = ["mechanical_cooling", "induction_motor", "plastics"]
+instead = { saltpetre = { takes = { salt = 0.004 } } }
 mark = "unchecked"
 source = "brine pushed in with needles, cut and sealed in film; from about 1960"
 
