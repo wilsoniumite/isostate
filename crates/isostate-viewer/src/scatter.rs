@@ -79,6 +79,8 @@ pub struct Slots {
     /// the plans of the run's works that have been made (`PlanCache`): shared by every copy of
     /// the slots, which are copied when a live game's new year arrives while scenery is being built
     pub plans: std::sync::Arc<std::sync::Mutex<PlanCache>>,
+    /// the towns' layout in the year last laid out (`towns::KeptLayout`), shared as the plans are
+    pub(crate) layout: std::sync::Arc<towns::KeptLayout>,
     /// the rung of the size each works' ground was set aside for
     firm_rung: Vec<i32>,
     /// how much room each works was given when it was found its ground: one that outgrows it
@@ -1778,6 +1780,7 @@ fn make_slots_inner(r: &Replay, g: &Ground) -> Slots {
         firm_plot: Vec::new(),
         firm_level: Vec::new(),
         plans: Default::default(),
+        layout: Default::default(),
         firm_rung: Vec::new(),
         firm_room: Vec::new(),
         churchyards: 0,
@@ -2076,7 +2079,15 @@ pub fn build_year(r: &Replay, g: &Ground, slots: &Slots, cen: &[(f32, f32)], k: 
 /// textures and the scenery.
 #[allow(clippy::too_many_arguments)]
 pub fn build_year_on(r: &Replay, g: &Ground, slots: &Slots, cen: &[(f32, f32)], k: usize, lk: &Look, lod: &Lod, land: &world::YearLand) -> YearMeshes {
-    world::timed("year scatter", || build_year_inner(r, g, slots, cen, k, lk, lod, land, false))
+    world::timed("year scatter", || build_year_inner(r, g, slots, cen, k, lk, lod, land, false, false))
+}
+
+/// The same year built again for the camera alone (year.rs), of which only the houses, the works
+/// and their smoke go on screen: no trees or hedges are grown for it, whose meshes are let go of,
+/// and the towns' layout is the one the year was built on before (`towns::KeptLayout`).
+#[allow(clippy::too_many_arguments)]
+pub fn build_year_again(r: &Replay, g: &Ground, slots: &Slots, cen: &[(f32, f32)], k: usize, lk: &Look, lod: &Lod, land: &world::YearLand) -> YearMeshes {
+    world::timed("year scatter", || build_year_inner(r, g, slots, cen, k, lk, lod, land, false, true))
 }
 
 /// `build_year_on`, and on a planet's land where its trees stand and its wild land, for its animals
@@ -2084,11 +2095,11 @@ pub fn build_year_on(r: &Replay, g: &Ground, slots: &Slots, cen: &[(f32, f32)], 
 /// houses' built again for the camera (year.rs).
 #[allow(clippy::too_many_arguments)]
 pub fn build_year_wild(r: &Replay, g: &Ground, slots: &Slots, cen: &[(f32, f32)], k: usize, lk: &Look, lod: &Lod, land: &world::YearLand) -> YearMeshes {
-    world::timed("year scatter", || build_year_inner(r, g, slots, cen, k, lk, lod, land, true))
+    world::timed("year scatter", || build_year_inner(r, g, slots, cen, k, lk, lod, land, true, false))
 }
 
 #[allow(clippy::too_many_arguments)]
-fn build_year_inner(r: &Replay, g: &Ground, slots: &Slots, cen: &[(f32, f32)], k: usize, lk: &Look, lod: &Lod, land: &world::YearLand, whole: bool) -> YearMeshes {
+fn build_year_inner(r: &Replay, g: &Ground, slots: &Slots, cen: &[(f32, f32)], k: usize, lk: &Look, lod: &Lod, land: &world::YearLand, whole: bool, camera: bool) -> YearMeshes {
     let mut laps = world::Laps::new("the works");
     let mut trees: [Greenery; LEAF_GROUPS] = Default::default();
     let mut houses = Builder::default();
@@ -2110,7 +2121,7 @@ fn build_year_inner(r: &Replay, g: &Ground, slots: &Slots, cen: &[(f32, f32)], k
     let mut offices = 0usize;
     // the year's roads, which an office building turns to face (`towns::lots::facing`)
     // (every road between road squares, as the works' ground keeps clear of them: see `ways`)
-    let road_lines: Vec<(bevy::math::Vec2, bevy::math::Vec2)> = crate::network::road_segments(r, k).into_iter().map(|(a, b, _)| (bevy::math::Vec2::new(cen[a].0, cen[a].1), bevy::math::Vec2::new(cen[b].0, cen[b].1))).collect();
+    let road_lines = towns::lots::road_lines(r, cen, k);
     // what each works' plan is made from this year, and the plans themselves. Where many are
     // not made yet (a game just opened, a replay opened on a late year or moved a long way)
     // they are made on every core; most years want a handful
@@ -2198,23 +2209,49 @@ fn build_year_inner(r: &Replay, g: &Ground, slots: &Slots, cen: &[(f32, f32)], k
     // (both found in network.rs, where a cart on the road reads them too)
     let canal_lines = crate::network::canal_lines(r, cen, k);
     let canals = RoadIndex::of_lines(r.w, r.h, canal_lines.iter().map(|(line, _)| line.as_slice()));
-    for (c, m, lv) in crate::network::drawn_links(r, &g.worn, k) {
+    let open_canals = crate::network::OpenCanals::of(&canal_lines, r.w, r.h);
+    // (for ISOSTATE_TIMING: the links, and the clock in each part of their crossings)
+    let mut parts = [std::time::Duration::ZERO; 6];
+    let mut lap = |i: usize, t: &mut std::time::Instant| {
+        let now = std::time::Instant::now();
+        parts[i] += now - *t;
+        *t = now;
+    };
+    let links = crate::network::drawn_links(r, &g.worn, k);
+    for &(c, m, lv) in &links {
+        let mut t = std::time::Instant::now();
         // crossings (the core's docs/rules/crossings.md): a bridge only where the run built one, else a
         // ford or a ferry, on the road's course where it crosses the water (`network::course`)
         let crossed = r.crossed(c, m, k);
         let way = crate::network::course(r, g, cen, c, m, k);
+        lap(0, &mut t);
         crate::network::ferry_landings(&mut works_b, lk, g, &way, lv == 3);
+        lap(1, &mut t);
         for bridge in crate::network::bridges_of(&way, lv == 3, crossed, |at| lod.at(at.x, at.y)) {
             road_bridge(&mut works_b, &bridge, &height, lk);
         }
+        lap(2, &mut t);
         // a bridge wherever the road crosses an open canal
-        for bridge in crate::network::canal_bridges(g, &way, &canal_lines, lv == 3, |at| lod.at(at.x, at.y)) {
+        for bridge in crate::network::canal_bridges(g, &way, &open_canals, lv == 3, |at| lod.at(at.x, at.y)) {
             road_bridge(&mut works_b, &bridge, &height, lk);
         }
+        lap(3, &mut t);
         for ford in crate::network::fords_of(&way, lv == 3, crossed) {
             isostate_gen::bridge::road_ford(&mut works_b, &ford, lk);
         }
+        lap(4, &mut t);
         causeway(&mut works_b, lk, g, &way, lv == 3, lod);
+        lap(5, &mut t);
+    }
+    if std::env::var_os("ISOSTATE_TIMING").is_some() {
+        let ms = |i: usize| parts[i].as_secs_f64() * 1e3;
+        eprintln!(
+            "timing year crossings: {} links, {} canal lines of {} lengths; ms: the ways {:.0}, ferries {:.0}, bridges {:.0}, canal bridges {:.0}, fords {:.0}, causeways {:.0}",
+            links.len(),
+            canal_lines.len(),
+            canal_lines.iter().map(|l| l.0.len().saturating_sub(1)).sum::<usize>(),
+            ms(0), ms(1), ms(2), ms(3), ms(4), ms(5)
+        );
     }
     laps.at("the landmarks");
     let parishes = towns::landmarks(r, g, cen, k, lk, lod, &mut houses, &mut plots);
@@ -2259,7 +2296,8 @@ fn build_year_inner(r: &Replay, g: &Ground, slots: &Slots, cen: &[(f32, f32)], k
     let pieces: Vec<Grown> = {
         use rayon::prelude::*;
         let base = &woods;
-        (0..slots.trees.len().div_ceil(tree_piece()))
+        // (none for the camera alone: `build_year_again`)
+        (0..if camera { 0 } else { slots.trees.len().div_ceil(tree_piece()) })
             .into_par_iter()
             .map(|piece| {
                 let a = piece * tree_piece();
@@ -2389,7 +2427,7 @@ fn build_year_inner(r: &Replay, g: &Ground, slots: &Slots, cen: &[(f32, f32)], k
 
     // (task A) the towns are handed the year's land, which says what town ground is built up
     laps.at("the towns");
-    let census = towns::houses(r, g, slots, cen, k, lk, &parishes, &near_plot_or_water, &land, &mut towns::Into { houses: &mut houses, smoke: &mut smoke, trees: &mut trees, lod });
+    let census = towns::houses(r, g, slots, cen, k, lk, &parishes, &near_plot_or_water, &land, camera, &mut towns::Into { houses: &mut houses, smoke: &mut smoke, trees: &mut trees, lod });
     if let Some(c) = census.filter(|_| std::env::var_os("ISOSTATE_TOWNS").is_some()) {
         eprintln!(
             "towns {}: {} cells of town ground, {:.0} residents, {} houses wanted and {} drawn ({:.1} people to a house): {} cottages, {} townhouses, {} in terraces, {} villas; {} of one storey, {} of two, {} of three or more ({} of those with no neighbour on one side); {} houses short on cells with open ground left and {} on cells built up whole; {} filled squares with {} closes of park and {} built over by themselves; {} squares laid out as estates with streets of their own, {} plots and blocks on them, {} closes on them built over by themselves",
@@ -2401,7 +2439,7 @@ fn build_year_inner(r: &Replay, g: &Ground, slots: &Slots, cen: &[(f32, f32)], k
     let year = r.y0 + k as i32;
     laps.at("the hedgerows");
     let roads = RoadIndex::new(r, g, cen, k);
-    for (s, &open) in slots.hedge.iter().zip(&slots.hedge_open) {
+    for (s, &open) in slots.hedge.iter().zip(&slots.hedge_open).take(if camera { 0 } else { usize::MAX }) {
         if year < open {
             continue;
         }
@@ -2937,7 +2975,7 @@ mod tests {
         assert_eq!((0..8).map(|k| stands(&r, 0, k)).collect::<Vec<_>>(), [false, false, false, true, true, true, true, true]);
         assert!((0..8).all(|k| !stands(&r, 1, k)));
         // and it has no plan or yard before then, nor ground (`firm_life`)
-        let slots = Slots { trees: Vec::new(), houses: Vec::new(), farms: Vec::new(), mines: Vec::new(), pit_ground: Vec::new(), pits: Default::default(), firm_pos: Vec::new(), firm_cap: Vec::new(), firm_water: Vec::new(), firm_plot: Vec::new(), firm_level: Vec::new(), plans: Default::default(), firm_rung: Vec::new(), firm_room: Vec::new(), churchyards: 0, hedge: Vec::new(), hedge_open: Vec::new(), farm_open: Vec::new() };
+        let slots = Slots { trees: Vec::new(), houses: Vec::new(), farms: Vec::new(), mines: Vec::new(), pit_ground: Vec::new(), pits: Default::default(), firm_pos: Vec::new(), firm_cap: Vec::new(), firm_water: Vec::new(), firm_plot: Vec::new(), firm_level: Vec::new(), plans: Default::default(), layout: Default::default(), firm_rung: Vec::new(), firm_room: Vec::new(), churchyards: 0, hedge: Vec::new(), hedge_open: Vec::new(), farm_open: Vec::new() };
         assert!(firm_works(&r, &slots, 0, 2).is_none() && firm_works(&r, &slots, 1, 5).is_none());
         let built = firm_works(&r, &slots, 0, 3).expect("it stands");
         assert_eq!(built.state, State::GoingUp, "scaffolding the year it is built");

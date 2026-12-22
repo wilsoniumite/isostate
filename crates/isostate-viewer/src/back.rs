@@ -285,6 +285,9 @@ pub(crate) fn taken_back(
     // and where the pits were placed: a working opened after the year gone back to may open again
     // with the same name on another history (`scatter::pits`)
     slots.pits.forget();
+    // and the towns' layout, for the camera's builds (a new one, not this one emptied: a build of
+    // the run that is gone may still be at work, and keeps its layout in this one)
+    slots.layout = Default::default();
     if unis == 0 {
         slots.forget(to.firms);
     } else if slots.firm_pos.len() >= unis_from + unis {

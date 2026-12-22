@@ -2161,41 +2161,61 @@ pub fn canal_lines(r: &Replay, cen: &[(f32, f32)], k: usize) -> Vec<(Vec<Vec2>, 
     out
 }
 
-/// The bridges that carry a road's way over the open canals of `lines` (`canal_lines`): one
+/// The straight lengths of a year's open canals (`canal_lines`), in their order, by the squares
+/// they lie in, for the roads' bridges over them.
+pub struct OpenCanals {
+    lengths: Vec<(Vec2, Vec2)>,
+    near: crate::near::Near,
+}
+
+impl OpenCanals {
+    pub fn of(lines: &[(Vec<Vec2>, bool)], w: usize, h: usize) -> OpenCanals {
+        let lengths: Vec<(Vec2, Vec2)> = lines.iter().filter(|(_, open)| *open).flat_map(|(line, _)| line.windows(2).map(|c| (c[0], c[1]))).collect();
+        let mut near = crate::near::Near::over(w, h, 4);
+        for (i, &(p, q)) in lengths.iter().enumerate() {
+            near.put(i, p.min(q), p.max(q));
+        }
+        OpenCanals { lengths, near }
+    }
+}
+
+/// The bridges that carry a road's way over the open canals (`OpenCanals`): one
 /// wherever the two cross on dry ground, a hump of stone over the cut, as a road's over a river.
-pub fn canal_bridges(g: &Ground, way: &Way, lines: &[(Vec<Vec2>, bool)], main: bool, detail: impl Fn(Vec2) -> Detail) -> Vec<RoadBridge> {
+/// (Each length of the way is set against the canals' lengths in the squares it lies in. Set
+/// against every length of every canal it was 20 of the 37 s of a year's scenery in 1950.)
+pub fn canal_bridges(g: &Ground, way: &Way, canals: &OpenCanals, main: bool, detail: impl Fn(Vec2) -> Detail) -> Vec<RoadBridge> {
     let mut out = Vec::new();
+    if canals.lengths.is_empty() {
+        return out;
+    }
+    let mut close = Vec::new();
     for w in way.pts.windows(2) {
         let (a, b) = (w[0], w[1]);
         let (lo, hi) = (a.min(b), a.max(b));
-        for (line, open) in lines {
-            if !open {
+        canals.near.touching(lo, hi, &mut close);
+        for &c in &close {
+            let (p, q) = canals.lengths[c];
+            if p.min(q).cmpgt(hi).any() || p.max(q).cmplt(lo).any() {
                 continue;
             }
-            for c in line.windows(2) {
-                let (p, q) = (c[0], c[1]);
-                if p.min(q).cmpgt(hi).any() || p.max(q).cmplt(lo).any() {
-                    continue;
-                }
-                let (r_, s_) = (b - a, q - p);
-                let den = r_.perp_dot(s_);
-                if den.abs() < 1e-9 {
-                    continue;
-                }
-                let (t, u) = ((p - a).perp_dot(s_) / den, (p - a).perp_dot(r_) / den);
-                if !(0.0..=1.0).contains(&t) || !(0.0..=1.0).contains(&u) {
-                    continue;
-                }
-                let at = a + r_ * t;
-                if world::height_at(g, at.x, at.y) <= 0.02 || world::water_dist(g, at.x, at.y) <= 0.0 {
-                    continue;
-                }
-                let along = r_.normalize_or(Vec2::X);
-                // (a road that crosses aslant has further to go from side to side, up to three times as far)
-                let half = 0.5 * CANAL_CUT / along.perp_dot(s_.normalize_or(Vec2::X)).abs().max(0.34);
-                let level = world::height_at(g, at.x, at.y).max(0.0) + ROAD_LIFT - CANAL_UNDER;
-                out.push(RoadBridge { at, along, half, level, main, detail: detail(at) });
+            let (r_, s_) = (b - a, q - p);
+            let den = r_.perp_dot(s_);
+            if den.abs() < 1e-9 {
+                continue;
             }
+            let (t, u) = ((p - a).perp_dot(s_) / den, (p - a).perp_dot(r_) / den);
+            if !(0.0..=1.0).contains(&t) || !(0.0..=1.0).contains(&u) {
+                continue;
+            }
+            let at = a + r_ * t;
+            if world::height_at(g, at.x, at.y) <= 0.02 || world::water_dist(g, at.x, at.y) <= 0.0 {
+                continue;
+            }
+            let along = r_.normalize_or(Vec2::X);
+            // (a road that crosses aslant has further to go from side to side, up to three times as far)
+            let half = 0.5 * CANAL_CUT / along.perp_dot(s_.normalize_or(Vec2::X)).abs().max(0.34);
+            let level = world::height_at(g, at.x, at.y).max(0.0) + ROAD_LIFT - CANAL_UNDER;
+            out.push(RoadBridge { at, along, half, level, main, detail: detail(at) });
         }
     }
     out
