@@ -61,6 +61,21 @@ struct Glyph {
 #[derive(Clone)]
 struct Single { glyph: LayoutGlyph, wide: f32, base: f32 }
 
+/// How wide each letter is, in points at the usual size of text. Letters lean on one another
+/// a little, so a sum of them is right to a point or two.
+#[derive(Clone, Debug, Default)]
+pub struct Ruler { wide: BTreeMap<(u8, char), f32> }
+
+impl Ruler {
+    const LETTERS: &str = " abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789.,:;'()%£+−-–/·²³°&…äöüåéèß";
+    pub fn wide(&self, text: &str, look: TextLook) -> f32 {
+        let of = |c: char| self.wide.get(&(look.index(), c)).or_else(|| self.wide.get(&(look.index(), 'n'))).copied().unwrap_or(look.size() * 0.55);
+        text.chars().map(of).sum()
+    }
+    /// How high a line of it is.
+    pub fn high(&self, look: TextLook) -> f32 { look.line() }
+}
+
 /// A blank, or a letter no face has.
 const NO_LETTER: u32 = u32::MAX;
 /// Texts not looked at for so many pictures are thrown away.
@@ -114,6 +129,19 @@ impl Letters {
     }
 
     pub(crate) fn dots(&self) -> f32 { self.dots }
+
+    pub(crate) fn ruler(&mut self) -> Ruler {
+        let mut wide = BTreeMap::new();
+        for look in [TextLook::Title, TextLook::Heading, TextLook::Body, TextLook::Small, TextLook::Faint, TextLook::Number] {
+            // Between two others, because a blank at the end of a line has no width of its own.
+            let around = self.shape("nn", look, Fit::Free).wide;
+            for c in Ruler::LETTERS.chars() {
+                let with = self.shape(&format!("n{c}n"), look, Fit::Free).wide;
+                wide.insert((look.index(), c), (with - around) / self.times);
+            }
+        }
+        Ruler { wide }
+    }
 
     /// Another screen or another size of text: everything is set anew when it is next seen.
     pub(crate) fn sized(&mut self, dots: f32, times: f32) {

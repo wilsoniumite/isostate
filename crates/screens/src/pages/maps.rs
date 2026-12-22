@@ -40,7 +40,7 @@ pub(crate) fn column_of_maps(c: &Ctx) -> El<Act> {
             let list: Vec<El<Act>> = in_fold(f).map(|v| line(c, v)).collect();
             if list.is_empty() { continue; }
             let word = f.name();
-            out.push(fold(&word.0, term(c.w(&word.0), TextLook::Body, tip(word.clone())), matches!(f, Fold::Land | Fold::People), column(3.0, list)));
+            out.push(fold(&word.0, term(c.w(&word.0), TextLook::Body, tip(word.clone())), matches!(f, Fold::Land | Fold::People), column(0.0, list)));
         }
     } else {
         let hit = |v: ViewId| c.w(&v.view().name().0).to_lowercase().contains(&sought) || c.w(&v.view().question().0).to_lowercase().contains(&sought);
@@ -51,13 +51,14 @@ pub(crate) fn column_of_maps(c: &Ctx) -> El<Act> {
         out.extend(found);
         out.extend(goods);
     }
-    scroll("maps", column(7.0, out))
+    scroll("maps", column(6.0, out))
 }
 
 fn all() -> impl Iterator<Item = ViewId> { (0..views::views().len()).map(|n| ViewId(n as u16)) }
 fn in_fold(fold: Fold) -> impl Iterator<Item = ViewId> { all().filter(move |v| v.view().fold == fold) }
 
-/// A view in the list: a click lays it on, a second takes it off.
+/// A view in the list: a click lays it on, a second takes it off. A ring stands before those
+/// of which only one can lie over the land at a time.
 fn line(c: &Ctx, v: ViewId) -> El<Act> {
     let view = v.view();
     let about = tip(view.name()).says(Said::new(view.question()));
@@ -68,11 +69,12 @@ fn line(c: &Ctx, v: ViewId) -> El<Act> {
         Needs::Idea if c.run.choice.idea.is_none() => Some("maps.needs.idea"),
         _ => None,
     };
-    let text = c.w(&view.name().0);
+    let one = !matches!(view.drawn, Drawn::Flows | Drawn::Arcs | Drawn::Discs | Drawn::Squares);
+    let check = |on: bool, off: bool, act: Act, tip: ui::Tip| El::Check { text: c.w(&view.name().0), on, one, off, act, tip: Some(tip) };
     match (on, lacks) {
-        (Some(n), _) => toggle(text, true, Act::Unview(n), Some(about)),
-        (None, Some(why)) => off(text, about.says(Said::new(why))),
-        (None, None) => toggle(text, false, Act::View(c.run.plain(v)), Some(about)),
+        (Some(n), _) => check(true, false, Act::Unview(n), about),
+        (None, Some(why)) => check(false, true, Act::Nothing, about.says(Said::new(why))),
+        (None, None) => check(false, false, Act::View(c.run.plain(v)), about),
     }
 }
 
@@ -86,10 +88,10 @@ fn of_the_good(c: &Ctx) -> El<Act> {
     };
     let list: Vec<ViewId> = in_fold(Fold::Good).collect();
     let (first, more) = list.split_at(list.len().min(3));
-    column(4.0, vec![
-        row(8.0, vec![faint(c.w("view.fold.good")), name]),
-        column(3.0, first.iter().map(|v| line(c, *v)).collect()),
-        fold("maps.good.more", small(c.w("maps.more")), false, column(3.0, more.iter().map(|v| line(c, *v)).collect())),
+    column(2.0, vec![
+        row(8.0, vec![fill(term(c.w("view.fold.good"), TextLook::Body, tip("view.fold.good"))), name]),
+        column(0.0, first.iter().map(|v| line(c, *v)).collect()),
+        fold("maps.good.more", small(c.w("maps.more")), false, column(0.0, more.iter().map(|v| line(c, *v)).collect())),
     ])
 }
 
@@ -255,7 +257,8 @@ fn with_all(c: &Ctx) -> El<Act> {
     if c.other().is_some() { beside.push((c.w("maps.beside.history"), Act::BesideHistory, run.beside == Some(Beside::History))); }
     let keep = if name.trim().is_empty() { off(c.w("maps.set.keep"), tip("maps.set.keep")) } else { tipped(c.w("maps.set.keep"), Act::KeepSet(name.trim().to_string()), tip("maps.set.keep")) };
     column(5.0, vec![
-        row(6.0, vec![term(c.w("maps.beside"), TextLook::Faint, tip("maps.beside")), fill(choices("maps.beside", beside))]),
+        // With nothing that could stand beside it there is no question.
+        if beside.len() > 1 { row(6.0, vec![term(c.w("maps.beside"), TextLook::Faint, tip("maps.beside")), fill(choices("maps.beside", beside))]) } else { El::Nothing },
         fold("maps.with_all", faint(c.w("maps.with_all")), false, column(5.0, vec![
             row(6.0, vec![fill(El::Input { id: id("set.name"), text: name, hint: c.w("maps.set.name"), act: |t| Act::Typed("set.name".to_string(), t) }), keep]),
             row(6.0, vec![tipped(c.w("maps.sheet"), Act::PictureSheet, tip("maps.sheet")), tipped(c.w("maps.picture"), Act::Picture, tip("maps.picture"))]),
@@ -282,7 +285,7 @@ fn cut(c: &Ctx) -> El<Act> {
 
 /// The ground under the pointer, while it lies on the map.
 fn pointed(c: &Ctx) -> Option<Spot> {
-    if c.st.over { return None; }
+    if c.st.over || !c.st.mouse.there { return None; }
     let g = crate::camera::ground(&c.run.camera.now, c.st.share(c.st.mouse.at))?;
     let at = Spot::from_m(g[0], g[1]);
     c.sight.land.tract_at(at).map(|_| at)

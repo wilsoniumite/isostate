@@ -89,12 +89,12 @@ pub(crate) fn page(c: &Ctx) -> El<Act> {
         .collect();
     let held = c.st.orders.arrange(table, 0, by, ranked);
     let heads = vec![
-        head(c, "kind.town", 128.0, false, Some(Act::Sort(table, 0))),
-        head(c, "term.people", 70.0, true, Some(Act::Sort(table, 1))),
-        head(c, "term.real_wage", 58.0, true, Some(Act::Sort(table, 2))),
+        head(c, "kind.town", 98.0, false, Some(Act::Sort(table, 0))),
+        head(c, "term.people", 56.0, true, Some(Act::Sort(table, 1))),
+        head(c, "term.real_wage", 64.0, true, Some(Act::Sort(table, 2))),
         head(c, "goods.ten_years", 56.0, true, Some(Act::Sort(table, 3))),
-        head(c, "town.trade", 86.0, false, Some(Act::Sort(table, 4))),
-        head(c, "", 18.0, false, None),
+        head(c, "town.trade", 110.0, false, Some(Act::Sort(table, 4))),
+        head(c, "", 22.0, false, None),
     ];
     let list = held
         .into_iter()

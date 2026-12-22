@@ -79,6 +79,7 @@ pub(crate) enum Physics { Coming(Later<Result<Arc<Catalogue>, String>>), Here(Ar
 pub(crate) struct State {
     pub words: Arc<Words>,
     pub icons: Icons,
+    pub ruler: ui::Ruler,
     pub settings: Settings,
     pub shelf: Shelf,
     pub kept: Kept,
@@ -138,7 +139,7 @@ impl Inside {
     pub fn new(shelf: Shelf, settings: Settings, words: Words) -> Inside {
         let mut ui = Ui::new(words.clone());
         ui.scale(settings.text);
-        let icons = ui.icons().clone();
+        let (icons, ruler) = (ui.icons().clone(), ui.ruler());
         let kept = Kept::fetch(&shelf.folder);
         let physics = Physics::Coming(Later::start(work_out_physics));
         let games = shelf.games();
@@ -147,6 +148,7 @@ impl Inside {
         let st = State {
             words: Arc::new(words),
             icons,
+            ruler,
             settings,
             shelf,
             kept,
@@ -548,6 +550,10 @@ impl<'a> Ctx<'a> {
         let ware = self.facts().find.good_ware[good];
         match town { Some(t) => At::TownWare(t, ware), None => At::Ware(ware) }
     }
+    /// What a measure of a good is counted in: pounds a tonne for wheat, pounds each for shoes.
+    pub fn unit_of(&self, names: &[&str], good: GoodId) -> Unit {
+        self.good_figure(names, good, None).map_or(Unit::OfGood, |f| f.measure.unit_at(f.at, self.facts()))
+    }
     pub fn good_figure(&self, names: &[&str], good: GoodId, town: Option<TownId>) -> Option<Figure> { figures::figure(names, self.good_at(good, town)) }
 
     /// A term with its sentence and, where the record keeps it, its line.
@@ -567,7 +573,7 @@ impl State {
         let grown = if graph { (h * 0.24).clamp(130.0, 260.0) } else { 0.0 };
         let over = low - gap - if graph { grown + 8.0 } else { 0.0 };
         let side = (270.0 * k.sqrt()).min(w * 0.3);
-        let rail = 74.0 * k.sqrt();
+        let rail = 82.0 * k.sqrt();
         let panel = (450.0 * k.sqrt()).min(w - side - rail - 6.0 * gap).max(300.0);
         let top = gap + 36.0 + 8.0;
         let date = 128.0 * k.sqrt();

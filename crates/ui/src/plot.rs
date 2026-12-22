@@ -189,7 +189,8 @@ impl<Act: Clone> Show<'_, Act> {
     }
 
     fn scale_words(&self, marks: &Marks, unit: Unit) -> Vec<(f32, String)> {
-        marks.at.iter().map(|v| (*v, self.words.on_a_scale(*v as f64, unit, marks.step as f64))).collect()
+        let top = marks.at.iter().copied().fold(f32::NEG_INFINITY, f32::max);
+        marks.at.iter().map(|v| (*v, self.words.on_a_scale(*v as f64, unit, marks.step as f64, *v == top))).collect()
     }
 
     fn years_below(&mut self, f: &Field, small: bool, high: f32) {

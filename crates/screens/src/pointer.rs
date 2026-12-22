@@ -21,6 +21,8 @@ use ui::{Button, Doing, KeyName};
 pub(crate) struct Mouse {
     /// Points from the top left of the window.
     pub at: [f32; 2],
+    /// It is in the window. Before it has first been moved nobody knows where it is.
+    pub there: bool,
     pressed: Option<(Button, [f32; 2])>,
     /// Where the last button went down, over the map or not.
     began: [f32; 2],
@@ -58,7 +60,7 @@ impl State {
                 Doing::Release(b) => self.release(b),
                 Doing::Wheel(by) => self.wheel(by),
                 Doing::Key { key, down, shift, ctrl } => self.key(key, down, shift, ctrl),
-                Doing::Leave => self.down.clear(),
+                Doing::Leave => { self.down.clear(); self.mouse.there = false; }
                 Doing::Typed(_) | Doing::Resized(_) => {}
             }
         }
@@ -113,6 +115,7 @@ impl State {
 
     fn moved(&mut self, to: [f32; 2]) {
         let from = std::mem::replace(&mut self.mouse.at, to);
+        self.mouse.there = true;
         if from != to { self.mouse.still = self.clock; }
         if self.mouse.on_timeline && (to[0] - self.mouse.began[0]).abs() > TREMBLES { self.mouse.dragged = true; }
         let Some((button, began)) = self.mouse.pressed else { return };

@@ -79,9 +79,7 @@ fn laws(c: &Ctx) -> El<Act> {
         ]);
         fold(&format!("law {}", l.name), head, false, answers(c, id, &line, &heads))
     });
-    let mut out = vec![faint(c.w("government.laws.about"))];
-    out.extend(rows);
-    column(8.0, out)
+    column(4.0, rows.collect())
 }
 
 /// Every answer: who is for it and who against, and what it would have cost or given each

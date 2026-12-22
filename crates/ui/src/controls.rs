@@ -5,7 +5,7 @@ use crate::hand::{Does, Typing, Wish};
 use crate::inside::Show;
 use crate::letters::Fit;
 use crate::look::{Look, blend, grown, rect, with_alpha};
-use crate::make::{BUTTON_GAP, BUTTON_ICON, BUTTON_PAD, CHOICES_OPEN, FOLD_IN};
+use crate::make::{BUTTON_GAP, BUTTON_ICON, BUTTON_PAD, CHECK_MARK, CHOICES_OPEN, FOLD_IN, RAIL};
 use crate::marks::{gist, mix};
 use crate::pen::{Point, Side};
 use crate::{El, Icon, TextLook, Tip};
@@ -35,7 +35,7 @@ impl<Act: Clone> Show<'_, Act> {
         let size = BUTTON_ICON * z;
         let words = if text.is_empty() { 0.0 } else { self.pen.wide(text, TextLook::Body) };
         // The same sum as in `form`: too narrow for picture and text beside each other.
-        let stacked = icon.is_some() && words > 0.0 && at.h >= 36.0 * z && at.w + 1.0 < size + BUTTON_GAP * z + words + (BUTTON_PAD[0] + BUTTON_PAD[2]) * z;
+        let stacked = icon.is_some() && words > 0.0 && at.h >= 36.0 * z && at.w + 1.0 < (size + BUTTON_GAP * z + words).max(RAIL * z) + (BUTTON_PAD[0] + BUTTON_PAD[2]) * z;
         let (ground, ink) = if stacked {
             // In the rail only what is open or pointed at has a ground.
             (if on { Look::TAN } else if hot { Look::SAND } else { with_alpha(Look::TAN, 0.0) }, if on { Look::NAVY } else { Look::BROWN })
@@ -65,6 +65,35 @@ impl<Act: Clone> Show<'_, Act> {
             }
             None => { self.pen.label(text, TextLook::Body, ink, at, Side::Middle); }
         }
+        self.reached(id, at);
+        self.zone(id, at, if off { Does::Tells } else { Does::Press }, tip);
+    }
+
+    /// A line that can be switched on: a small box before it, or a ring where only one of its
+    /// kind can be on.
+    #[allow(clippy::too_many_arguments)]
+    pub(crate) fn check(&mut self, text: &str, on: bool, one: bool, off: bool, act: &Act, tip: Option<&Tip>, at: Rect, id: u64) {
+        let z = self.z;
+        let id = gist(id, text);
+        if !off {
+            self.press(id, act);
+        }
+        let hot = !off && self.is_hot(id);
+        if hot {
+            self.pen.fill(at, Look::SAND, Look::ROUND_SMALL * z);
+        }
+        let side = 11.0 * z;
+        let mark = rect(at.x + 3.0 * z, at.y + (at.h - side) / 2.0, side, side);
+        let round = if one { side / 2.0 } else { 2.5 * z };
+        let edge = if off { with_alpha(Look::EDGE, 0.7) } else if on { Look::NAVY } else { Look::FAINT };
+        self.pen.frame(mark, if on { Look::NAVY } else { with_alpha(Look::CREAM, 0.0) }, round, 1.4 * z, edge);
+        if on {
+            // The pale heart of it tells that it is on without the colour.
+            self.pen.fill(grown(mark, -3.4 * z), Look::CREAM, if one { side / 2.0 } else { 1.0 * z });
+        }
+        let ink = if off { with_alpha(Look::FAINT, 0.7) } else if on || hot { Look::NAVY } else { Look::BROWN };
+        let room = rect(at.x + CHECK_MARK * z, at.y, (at.w - (CHECK_MARK + 2.0) * z).max(1.0), at.h);
+        self.pen.label(text, TextLook::Body, ink, room, Side::Left);
         self.reached(id, at);
         self.zone(id, at, if off { Does::Tells } else { Does::Press }, tip);
     }
@@ -107,9 +136,9 @@ impl<Act: Clone> Show<'_, Act> {
         }
     }
 
-    pub(crate) fn choices(&mut self, id: u64, choices: &[(String, Act, bool)], laid: &Laid, at: Rect) {
+    pub(crate) fn choices(&mut self, id: u64, choices: &[(String, Act, bool)], hang: bool, laid: &Laid, at: Rect) {
         let z = self.z;
-        if choices.len() > CHOICES_OPEN {
+        if hang || choices.len() > CHOICES_OPEN {
             let open = self.memory.dropped == Some(id);
             let hot = self.is_hot(id) || open;
             self.pen.frame(at, if hot { Look::TAN_WARM } else { Look::TAN }, Look::ROUND_BUTTON * z, self.pen.hair(), Look::EDGE);

@@ -41,7 +41,7 @@ pub(crate) fn card(c: &Ctx, t: Thing) -> El<Act> {
     // Where the part tells no story of its own the happenings stand here.
     if matches!(t, Thing::Link(_) | Thing::Reach(_) | Thing::Lake(_)) { out.push(story(c, t, 10)); }
     out.push(editing::tools(c, t));
-    column(8.0, out)
+    column(5.0, out)
 }
 
 fn line(c: &Ctx, word: &'static str, value: String, names: &[&str], at: At) -> El<Act> {
@@ -76,14 +76,17 @@ fn town(c: &Ctx, id: TownId, out: &mut Vec<El<Act>>) {
     if let Some(f) = people { out.push(El::Graph { graph: graph(c, vec![Wanted { name: c.w("term.people"), figure: f, ink: town_ink(c, id), behind: false }], c.run.span, c.run.by_ratio), high: 96.0, pick: Some(|d| Act::ChooseDay(Some(d))) }); }
 
     // The page of each thing about it, one click away.
-    let to = |word: &'static str, act: Act| pictured(c.icon(word), c.w(word), false, act, Some(tip(word)));
+    let to = |key: &'static str, act: Act| {
+        let word = if key == "rings" { "town.rings" } else { key };
+        pictured(c.icon(key), c.w(word), false, act, Some(tip(word)))
+    };
     out.push(lines_of(5.0, 3, vec![
         to("page.goods", Act::Open(crate::Page::Goods)),
         to("page.people", Act::Open(crate::Page::People)),
         to("page.ideas", Act::Open(crate::Page::Ideas)),
         to("making", Act::Show(Side::Making(Some(id)))),
         to("story", Act::Show(Side::Story(Thing::Town(id)))),
-        to("town.rings", Act::Put("town.outward".to_string(), if c.st.put("town.outward") == "on" { String::new() } else { "on".to_string() })),
+        to("rings", Act::Put("town.outward".to_string(), if c.st.put("town.outward") == "on" { String::new() } else { "on".to_string() })),
     ]));
     if c.st.put("town.outward") == "on" { out.push(super::graphs::outward(c, id)); }
     out.push(trade(c, id));

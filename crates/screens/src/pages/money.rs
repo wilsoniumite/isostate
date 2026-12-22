@@ -69,7 +69,7 @@ fn legend(c: &Ctx, parts: &[(String, f64)], unit: Unit) -> Vec<El<Act>> {
         .map(|(i, (word, n))| {
             pair(
                 row(6.0, vec![wide(10.0, El::Bar { parts: vec![(1.0, inks::part(i), None)], high: 10.0 }), term(c.w(word), TextLook::Body, tip(word.clone()).number(*n, unit))]),
-                row(8.0, vec![small(c.num(*n, unit)), faint(c.num(n / whole.max(1e-9), Unit::Share))]),
+                row(0.0, vec![small(c.num(*n, unit)), right(46.0, faint(c.num(n / whole.max(1e-9), Unit::Share)))]),
             )
         })
         .collect()

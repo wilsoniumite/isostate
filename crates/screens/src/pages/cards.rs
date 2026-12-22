@@ -39,10 +39,21 @@ pub(crate) fn head(c: &Ctx, t: Thing, under: Vec<El<Act>>) -> El<Act> {
     column(2.0, vec![row(8.0, line), row(8.0, second)])
 }
 
+/// What the head of a card has said already from the board. A fact is told in one place.
+const TOLD: [&str; 2] = ["works.hands", "works.busy"];
+
 /// What the part says of it, or a line that says it has been asked.
 pub(crate) fn from_its_part(c: &Ctx, t: Thing) -> El<Act> {
     match c.run.player.card(t) {
-        Some(card) => blocks(c, &card),
+        Some(card) => {
+            let mut card = (*card).clone();
+            card.blocks.retain(|b| !matches!(b, Block::Fact(f) if TOLD.contains(&&*f.term.0)));
+            // A heading with nothing left under it goes as well.
+            let empty: Vec<bool> = card.blocks.iter().enumerate().map(|(n, b)| matches!(b, Block::Heading(_)) && card.blocks.get(n + 1).is_none_or(|next| matches!(next, Block::Heading(_)))).collect();
+            let mut empty = empty.into_iter();
+            card.blocks.retain(|_| !empty.next().unwrap_or(false));
+            blocks(c, &card)
+        }
         None => faint(c.w("card.asked")),
     }
 }

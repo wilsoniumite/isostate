@@ -57,7 +57,7 @@ pub(super) const LIST: &[Measure] = &[
         });
     }),
     // Pounds for an hour, over all trades as many work in them.
-    Measure::new("wage", Unit::PoundsEach, Towns, Scale::Ratio, Mean, WeighedBy("at_work"), |s, put| {
+    Measure::new("wage", Unit::PoundsAnHour, Towns, Scale::Ratio, Mean, WeighedBy("at_work"), |s, put| {
         let mut sums = vec![(0.0, 0.0); s.board.towns.len()];
         for g in s.board.groups.rows().iter().filter(|g| g.at_work > 0) {
             let (Some(trade), Some(sum)) = (g.trade, sums.get_mut(g.town.index())) else { continue };

@@ -9,7 +9,7 @@
 "works.grew" = "{0} in {2} built on, to make more {1}"
 "works.changed" = "{0} in {2} went over to a better way of making {1}"
 "works.slack" = "{0} runs at {1} of what it could"
-"works.machine" = "{0} put in {1}. {3} fewer hands are wanted for the work of a {2}"
+"works.machine" = "{0} put in {1}. {3} fewer workers are wanted for the work of a {2}"
 "works.closed" = "{0} in {1} closed. {2} people lost their work"
 "works.reopened" = "{0} in {1} opened again"
 "works.sold" = "{1} bought {0} for {2}"
@@ -41,7 +41,7 @@
 "works.closed.wages" = "Wages rose above what {0} would bear"
 "works.closed.no_pay" = "For most of a year a run of {0} cost more than it brought in"
 "works.closed.lacks" = "There was no {1} to be had, and without it no {0} can be made"
-"works.closed.no_coin" = "It had no coin left to buy what goes into {0} or to pay its hands"
+"works.closed.no_coin" = "It had no coin left to buy what goes into {0} or to pay its workers"
 "works.closed.worn_out" = "Worn out, and not worth renewing"
 "works.closed.bought_cheaper" = "{0} can be bought for less than it costs to make"
 "works.closed.spent" = "All the ore in reach is gone"
@@ -51,7 +51,7 @@
 # ------------------------------------------------------------------ the page of a works
 
 "works.now" = "Now"
-"works.hands" = "Hands"
+"works.hands" = "Workers"
 "tip.works.hands" = "People at work here, counted as full days. Whoever comes for half a day counts as half."
 "works.busy" = "At work"
 "tip.works.busy" = "What it makes, out of all it could make with nothing lacking. A plant is paid for already, so it runs for as long as the price covers the run."

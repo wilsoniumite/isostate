@@ -95,6 +95,17 @@ fn work_out(c: &Ctx, town: Option<TownId>) -> Vec<Stand> {
         .collect()
 }
 
+/// The same in the few letters that a box of the tree has room for.
+fn in_a_box(c: &Ctx, s: &Stand) -> String {
+    let (n, all) = (Arg::Number(s.learnt.len() as f64, Unit::Count), Arg::Number(s.towns as f64, Unit::Count));
+    match s.state {
+        State::Known if c.town().is_some() && s.here > 0.0 => c.say(&Said::new("idea.box.here").with(Arg::Number(f64::from(s.here), Unit::Share))),
+        State::Known if s.learnt.len() >= s.towns => c.w("idea.box.everywhere"),
+        State::Known => c.say(&Said::new("idea.box.towns").with(n).with(all)),
+        _ => standing(c, s),
+    }
+}
+
 /// "Known in 12 of 40 towns", "Within reach", "Waits for good glass", "Not before 1829".
 fn standing(c: &Ctx, s: &Stand) -> String {
     let said = match s.state {
@@ -138,6 +149,9 @@ pub(crate) fn page(c: &Ctx) -> El<Act> {
     ])
 }
 
+/// So many boxes make a page.
+const ENOUGH: usize = 16;
+
 /// Which ideas are on the page: a branch with what it grew from, or what matters now.
 fn shown(c: &Ctx, stands: &[Stand], branch: &str) -> Vec<IdeaId> {
     let f = c.facts();
@@ -152,6 +166,13 @@ fn shown(c: &Ctx, stands: &[Stand], branch: &str) -> Vec<IdeaId> {
         }
     });
     let mut all: BTreeSet<IdeaId> = first.map(|(id, _)| id).collect();
+    // In 1750 hardly anything has happened yet. Then what comes next is shown further ahead,
+    // until there is something to look at.
+    if branch.is_empty() && all.len() < ENOUGH {
+        let mut ahead: Vec<IdeaId> = f.ideas.ids().filter(|i| matches!(stands[i.index()].state, State::Early(_)) && !all.contains(i)).collect();
+        ahead.sort_by_key(|i| (stands[i.index()].year, *i));
+        all.extend(ahead.into_iter().take(ENOUGH - all.len()));
+    }
     let needs: Vec<IdeaId> = all.iter().flat_map(|i| f.ideas[*i].after.iter().copied()).collect();
     all.extend(needs);
     let mut all: Vec<IdeaId> = all.into_iter().collect();
@@ -181,9 +202,9 @@ fn tree(c: &Ctx, stands: &[Stand], shown: &[IdeaId], branch: &str) -> El<Act> {
             let (i, s) = (&f.ideas[*id], &stands[id.index()]);
             let share = match town { Some(_) => s.here, None => s.learnt.len() as f32 / s.towns.max(1) as f32 };
             TreeBox {
-                icon: Some(c.icon(&format!("idea.{}", i.name))),
+                icon: Some(picture(c, i)),
                 text: c.thing(Thing::Idea(*id)),
-                under: standing(c, s),
+                under: in_a_box(c, s),
                 row: row_of[id],
                 fill: share,
                 near: s.state == State::Near || (town.is_some() && s.here <= 0.0 && s.state == State::Known),
@@ -195,6 +216,12 @@ fn tree(c: &Ctx, stands: &[Stand], shown: &[IdeaId], branch: &str) -> El<Act> {
         .collect();
     let joins = shown.iter().flat_map(|id| f.ideas[*id].after.iter().filter_map(|a| Some((*place.get(a)?, place[id])))).collect();
     El::Tree(Tree { id: id(&format!("ideas {branch}")), boxes, joins, rows: rows.into_iter().map(|r| r.1).collect() })
+}
+
+/// An idea has a picture of its own, or else that of its branch.
+fn picture(c: &Ctx, i: &facts::Idea) -> ui::Icon {
+    let own = c.icon(&format!("idea.{}", i.name));
+    if c.st.icons.is_drawn(own) { own } else { c.icon(&format!("branch.{}", i.branch)) }
 }
 
 fn about(c: &Ctx, id: IdeaId, s: &Stand) -> ui::Tip {

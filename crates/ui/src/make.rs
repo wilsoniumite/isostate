@@ -22,6 +22,14 @@ pub(crate) const ROW_SIDE: f32 = 12.0;
 pub(crate) const BUTTON_PAD: [f32; 4] = [11.0, 5.0, 11.0, 5.0];
 pub(crate) const BUTTON_ICON: f32 = 16.0;
 pub(crate) const BUTTON_GAP: f32 = 6.0;
+/// In a column narrower than this the picture of a button stands over its name, in all of
+/// them alike: a short name that would fit beside its picture must not look like another kind
+/// of button.
+pub(crate) const RAIL: f32 = 110.0;
+/// How far the words of a line that can be switched on stand in, for the mark before them,
+/// and how high such a line is.
+pub(crate) const CHECK_MARK: f32 = 21.0;
+pub(crate) const CHECK_HIGH: f32 = 22.0;
 
 /// The name a page gave to something, made safe from meeting a mark made by its place.
 pub(crate) const fn named(id: ElId) -> u64 { mix(0x1d_0f, id) }
@@ -205,7 +213,7 @@ impl<'a> Maker<'a> {
                 let (form, needs) = fit(Form { gap: 4.0 * z, ..form }, needs);
                 (self.layouts.settle(old, form, 0, || Say::Nothing, kids, same), needs)
             }
-            El::Choices { choices, .. } if choices.len() <= CHOICES_OPEN => {
+            El::Choices { choices, hang: false, .. } if choices.len() <= CHOICES_OPEN => {
                 let had = before.len();
                 let mut before = before.into_iter();
                 let pad = [10.0 * z, 4.0 * z, 10.0 * z, 4.0 * z];
@@ -256,10 +264,11 @@ impl<'a> Maker<'a> {
                         let stacks = above == Way::Down;
                         let (icon, gap) = (BUTTON_ICON * z, BUTTON_GAP * z);
                         let m = mix(mark(77, text), (z * 64.0) as u64 * 2 + stacks as u64) | 1;
-                        self.layouts.settle(old, Form { pad, narrows: stacks, ..form }, m, || Say::Pictured { text: text.to_string(), icon, gap, stacks }, Vec::new(), true)
+                        self.layouts.settle(old, Form { pad, narrows: stacks, ..form }, m, || Say::Pictured { text: text.to_string(), icon, gap, stacks, rail: RAIL * z }, Vec::new(), true)
                     }
                 }
             }
+            El::Check { text, .. } => self.text(old, Form { pad: [CHECK_MARK * z, (CHECK_HIGH - 19.0) / 2.0 * z, 4.0 * z, (CHECK_HIGH - 19.0) / 2.0 * z], narrows: true, ..form }, text, TextLook::Body, true),
             El::Icon { size, .. } => self.room(old, Form { own: start, keeps: true, ..form }, size * z, size * z, false),
             El::Bar { high, .. } => self.room(old, Form { grows, narrows: true, ..form }, 120.0 * z, high * z, true),
             El::Pair { .. } => self.room(old, Form { grows, narrows: true, ..form }, 90.0 * z, 13.0 * z, true),

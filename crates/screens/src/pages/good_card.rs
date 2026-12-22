@@ -116,9 +116,9 @@ pub(crate) fn card(c: &Ctx, good: GoodId) -> El<Act> {
     // The three questions, each with its map.
     let was = c.ago(c.good_figure(figures::PRICE, good, town), 10);
     let made = c.good_figure(figures::MADE, good, town);
-    out.push(pair(term(c.w("term.price"), TextLook::Body, tip("term.price").figure(c.good_figure(figures::PRICE, good, town))), row(8.0, vec![number(c, o.price, Unit::PoundsEach), change(c, o.price, was)])));
-    out.push(pair(term(c.w("term.made"), TextLook::Body, tip("term.made").figure(made)), row(8.0, vec![El::Text { text: c.names.amount(good, o.made), look: TextLook::Number }, change(c, Some(o.made), c.ago(made, 10))])));
-    out.push(pair(term(c.w("term.used"), TextLook::Body, tip("term.used").figure(c.good_figure(figures::USED, good, town))), El::Text { text: c.names.amount(good, o.used), look: TextLook::Number }));
+    out.push(pair(term(c.w("term.price"), TextLook::Body, tip("term.price").figure(c.good_figure(figures::PRICE, good, town))), row(8.0, vec![number(c, o.price, c.unit_of(figures::PRICE, good)), change(c, o.price, was)])));
+    out.push(pair(term(c.w("term.made"), TextLook::Body, tip("term.made").figure(made)), row(8.0, vec![El::Text { text: c.num(o.made, c.unit_of(figures::MADE, good)), look: TextLook::Number }, change(c, Some(o.made), c.ago(made, 10))])));
+    out.push(pair(term(c.w("term.used"), TextLook::Body, tip("term.used").figure(c.good_figure(figures::USED, good, town))), El::Text { text: c.num(o.used, c.unit_of(figures::MADE, good)), look: TextLook::Number }));
     let list: Vec<views::ViewId> = (0..views::views().len()).map(|n| views::ViewId(n as u16)).filter(|v| v.view().fold == Fold::Good).take(3).collect();
     out.push(row(5.0, list.into_iter().map(|v| {
         let on = c.run.views.iter().position(|x| x.view == v && x.ware == Some(f.find.good_ware[good]));

@@ -72,6 +72,13 @@ pub enum Unit {
     Years,
     Year,
     Kilowatts,
+    /// The good's own measure, where it is known to be a weight or a volume.
+    TonnesAYear,
+    CubicMetresAYear,
+    PoundsATonne,
+    PoundsACubicMetre,
+    /// A wage. In 1750 it is less than a penny, and is then written in pence.
+    PoundsAnHour,
 }
 
 /// What goes into a phrase. Things are named by id, so that the reader's language

@@ -60,6 +60,7 @@ impl<Act: Clone> Show<'_, Act> {
             El::Table(t) => self.table(t, at),
             El::Text { .. } | El::Term { .. } | El::Link { .. } => self.words_in(core, at, id, None),
             El::Button { text, icon, on, off, act, tip } => self.button(text, *icon, *on, *off, act, tip.as_ref(), at, id),
+            El::Check { text, on, one, off, act, tip } => self.check(text, *on, *one, *off, act, tip.as_ref(), at, id),
             El::Icon { icon, tip, act, .. } => self.icon_el(*icon, tip.as_ref(), act.as_ref(), at, id),
             El::Bar { parts, .. } => self.bar(parts, at, id),
             El::Pair { a, b, hatched } => self.pair(*a, *b, *hatched, at),
@@ -68,7 +69,7 @@ impl<Act: Clone> Show<'_, Act> {
             El::Tree(tree) => self.tree(tree, at),
             El::Slider { id: name, lo, hi, at: value, ticks, act } => self.slider(named(*name), [*lo, *hi, *value], ticks, *act, at),
             El::Input { id: name, text, hint, act } => self.input(named(*name), text, hint, *act, at),
-            El::Choices { id: name, choices } => self.choices(named(*name), choices, laid, at),
+            El::Choices { id: name, choices, hang } => self.choices(named(*name), choices, *hang, laid, at),
             El::Rule => self.pen.fill(at, Look::HAIR, 0.0),
             El::Space(_) | El::Nothing | El::Fill(_) | El::Sized { .. } => {}
         }

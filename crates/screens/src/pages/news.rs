@@ -52,7 +52,7 @@ pub(crate) fn page(c: &Ctx) -> El<Act> {
     for i in &shown {
         if year != Some(i.day.year()) {
             year = Some(i.day.year());
-            list.push(row(8.0, vec![El::Link { text: i.day.year().to_string(), kind: LinkKind::Term, act: Act::ChooseDay(Some(i.day)), tip: Some(tip("card.to_year")) }, fill(El::Rule)]));
+            list.push(row(8.0, vec![El::Link { text: i.day.year().to_string(), kind: LinkKind::Term, act: Act::ChooseDay(Some(i.day)), tip: Some(tip("card.to_year")) }, fill(El::Bar { parts: vec![(1.0, inks::PALE, None)], high: 1.0 })]));
         }
         list.push(item(c, i));
     }

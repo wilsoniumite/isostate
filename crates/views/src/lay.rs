@@ -354,24 +354,43 @@ pub(crate) fn figure(v: f32, unit: Unit, two_sided: bool) -> String {
         return if p < 9.95 { format!("{sign}{p:.1}%") } else { format!("{sign}{p:.0}%") };
     }
     if unit == Unit::Year { return format!("{v:.0}"); }
-    let money = matches!(unit, Unit::Pounds | Unit::PoundsAYear | Unit::PoundsEach | Unit::PoundsATonneKm);
+    // A wage in 1750 is less than a penny an hour.
+    if unit == Unit::PoundsAnHour && a > 0.0 && a < 0.0995 { return if a < 0.0095 { format!("{sign}{:.2}p", a * 100.0) } else { format!("{sign}{:.1}p", a * 100.0) }; }
+    let money = matches!(unit, Unit::Pounds | Unit::PoundsAYear | Unit::PoundsEach | Unit::PoundsATonneKm | Unit::PoundsATonne | Unit::PoundsACubicMetre | Unit::PoundsAnHour);
     let n = if a >= 9.995e8 {
         format!("{:.1}bn", a / 1e9)
     } else if a >= 9.995e5 {
-        format!("{:.1}m", a / 1e6)
+        format!("{:.1}M", a / 1e6)
     } else if a >= 9_950.0 {
         format!("{:.0}k", a / 1e3)
+    } else if a >= 999.5 {
+        let whole = a.round() as u32;
+        format!("{},{:03}", whole / 1000, whole % 1000)
     } else if a >= 100.0 {
         format!("{a:.0}")
     } else if money || (a < 1.0 && a > 0.0) {
         // Pence count in 1750, when a day's wage is a shilling.
         if a < 0.095 { format!("{a:.3}") } else { format!("{a:.2}") }
-    } else if a < 9.95 {
+    } else if a < 9.95 && a.fract() != 0.0 {
         format!("{a:.1}")
     } else {
         format!("{a:.0}")
     };
-    format!("{sign}{}{n}", if money { "£" } else { "" })
+    // These signs are the same in every language that the game may come to speak.
+    let behind = match unit {
+        Unit::Tonnes | Unit::TonnesAYear => " t",
+        Unit::CubicMetres | Unit::CubicMetresAYear => " m³",
+        Unit::SquareKm => " km²",
+        Unit::Hectares => " ha",
+        Unit::Metres => " m",
+        Unit::Kilometres => " km",
+        Unit::Millimetres => " mm",
+        Unit::Hours => " h",
+        Unit::Degrees => " °C",
+        Unit::Kilowatts => " kW",
+        _ => "",
+    };
+    format!("{sign}{}{n}{behind}", if money { "£" } else { "" })
 }
 
 /// The ink of a mark that stands for less or for more.

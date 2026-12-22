@@ -188,7 +188,7 @@ pub(crate) fn where_goes(asked: &Asked) -> Laid {
         .collect();
 
     let mut key = key::bare(asked);
-    key.unit = Unit::OfGoodAYear;
+    key.unit = asked.chosen.ware.zip(MeasureId::of("made")).map_or(Unit::OfGoodAYear, |(w, m)| m.unit_at(At::Ware(w), &asked.sight.facts));
     key.sizes = key.unit;
     key.shown = Some(share.min(1.0));
     key.widths = key::three_sizes(top).map(|v| (wide(v, top, closer), v)).to_vec();

@@ -154,18 +154,21 @@ pub(crate) fn page(c: &Ctx) -> El<Act> {
 
     let head = match town { Some(t) => c.say(&Said::new("goods.of_town").with(Arg::Town(t))), None => c.w("goods.of_region") };
     let sorts = BY.iter().enumerate().map(|(n, b)| (c.w(b.0), Act::Sort(table, n), by.0 == n)).collect();
-    let families: Vec<(String, El<Act>)> = std::iter::once(String::new())
+    let families = std::iter::once(String::new())
         .chain(families(c))
-        .map(|f| {
-            let text = if f.is_empty() { c.w("family.all") } else { c.names.key("family", &f) };
-            (text.clone(), toggle(text, family == f, Act::Put("goods.family".to_string(), f), None))
-        })
+        .map(|f| (if f.is_empty() { c.w("family.all") } else { c.names.key("family", &f) }, Act::Put("goods.family".to_string(), f.clone()), family == f))
         .collect();
     column(8.0, vec![
         row(8.0, vec![fill(heading(head)), tipped(c.w("making"), Act::Show(Side::Making(town)), tip("making"))]),
         largest(c, &rows, town),
-        flowing(4.0, 58, families),
-        row(6.0, vec![term(c.w("goods.sort"), TextLook::Faint, tip("goods.sort")), fill(choices("goods.sort", sorts))]),
+        // Both hang in lists: side by side they would take the room of six rows.
+        row(6.0, vec![
+            term(c.w("goods.family"), TextLook::Faint, tip("goods.family")),
+            hanging("goods.families", families),
+            spring(),
+            term(c.w("goods.sort"), TextLook::Faint, tip("goods.sort")),
+            hanging("goods.sort", sorts),
+        ]),
         fill(list(c, shown, town, table, by, family)),
     ])
 }
@@ -224,11 +227,11 @@ fn list(c: &Ctx, rows: Vec<&GoodRow>, town: Option<TownId>, table: u64, by: (usi
     let of = key_of(family).and(town.map_or(0, |t| u64::from(t.0) + 1)).and(c.st.kept.stars.len() as u64).0;
     let rows = c.st.orders.arrange(table, of, by, ranked);
     let heads = vec![
-        head(c, "goods.star", 20.0, false, None),
-        head(c, "goods.good", 128.0, false, Some(Act::Sort(table, 0))),
-        head(c, "goods.made_used", 96.0, false, Some(Act::Sort(table, 1))),
-        head(c, "term.price", 66.0, true, None),
-        head(c, "goods.ten_years", 52.0, true, None),
+        head(c, "", 22.0, false, None),
+        head(c, "goods.good", 116.0, false, Some(Act::Sort(table, 0))),
+        head(c, "goods.made_used", 92.0, false, Some(Act::Sort(table, 1))),
+        head(c, "term.price", 74.0, true, None),
+        head(c, "goods.ten_years", 54.0, true, None),
         head(c, "term.want", 48.0, true, Some(Act::Sort(table, 4))),
     ];
     let rows = rows
@@ -237,14 +240,15 @@ fn list(c: &Ctx, rows: Vec<&GoodRow>, town: Option<TownId>, table: u64, by: (usi
             let g = &f.goods[r.good];
             let gone = r.made <= 0.0;
             let price = r.price.unwrap_or(0.0);
+            let (much, each) = (c.unit_of(figures::MADE, r.good), c.unit_of(figures::PRICE, r.good));
             let bars = tip("goods.made_used")
                 .title(Arg::Good(r.good))
                 .figure(c.good_figure(figures::MADE, r.good, town))
-                .part("term.made", r.made, Unit::OfGoodAYear)
-                .part("term.used", r.used, Unit::OfGoodAYear)
-                .part("goods.inside", r.inside, Unit::OfGoodAYear)
+                .part("term.made", r.made, much)
+                .part("term.used", r.used, much)
+                .part("goods.inside", r.inside, much)
                 .part("term.value", r.value, Unit::PoundsAYear)
-                .part("term.weight", r.weight, Unit::Tonnes);
+                .part("term.weight", r.weight, Unit::TonnesAYear);
             TableRow {
                 key: g.key,
                 cells: vec![
@@ -254,7 +258,7 @@ fn list(c: &Ctx, rows: Vec<&GoodRow>, town: Option<TownId>, table: u64, by: (usi
                         El::Pair { a: (r.made * price / largest).powf(0.4) as f32, b: (r.used * price / largest).powf(0.4) as f32, hatched: if r.made > 0.0 { (r.inside / r.made) as f32 } else { 0.0 } },
                         term(if gone { c.w("goods.not_made") } else { c.names.amount(r.good, r.made) }, TextLook::Faint, bars),
                     ]),
-                    term(r.price.map_or_else(|| "–".to_string(), |p| c.num(p, Unit::PoundsEach)), TextLook::Number, tip("term.price").title(Arg::Good(r.good)).figure(c.good_figure(figures::PRICE, r.good, town))),
+                    term(r.price.map_or_else(|| "–".to_string(), |p| c.st.words.short(p, each)), TextLook::Number, tip("term.price").title(Arg::Good(r.good)).figure(c.good_figure(figures::PRICE, r.good, town))),
                     change(c, r.price, r.was),
                     if r.want > 0.005 { term(c.num(r.want, Unit::Share), if r.want > 0.1 { TextLook::Bad } else { TextLook::Small }, tip("term.want").title(Arg::Good(r.good)).figure(c.good_figure(figures::WANT, r.good, town))) } else { faint("") },
                 ],
