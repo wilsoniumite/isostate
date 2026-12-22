@@ -609,6 +609,8 @@ fn enter(mut commands: Commands, ask: Res<Ask>, view: Option<Res<View>>, making:
     }
     let font = host_font.map_or_else(|| fonts.add(Font::from_bytes(FREDOKA.to_vec())), |h| h.0.clone());
     commands.insert_resource(ui::UiFont(font.clone()));
+    // (what a region can make is read again: a game may have made its land since the globe was last open)
+    commands.insert_resource(ui::CanMake::default());
     // a view laid again for another planet looks where the last one looked, from as far
     let orbit = reopen.as_ref().and_then(|r| r.orbit).map_or(Orbit::at(20.0, 0.0, 3.2), |o| Orbit::at(o.to.0, o.to.1, o.to.2));
     let mut cam = commands.spawn((
