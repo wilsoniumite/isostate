@@ -566,8 +566,14 @@ impl<'a> Book<'a> {
                 at_least(*good, state.cost[*good]);
             }
         }
-        for machine in &self.machines {
+        for (n, machine) in self.machines.iter().enumerate() {
             at_least(machine.good, state.cost[machine.good]);
+            // And a team or a machine what it saves in hands' hours before it is worn out. By
+            // its cost alone nobody could tell what a horse is worth beside its dung.
+            let pay = self.kinds.iter().filter(|(_, m)| m.contains(&n)).map(|(pay, _)| *pay).fold(0.0, f64::max);
+            let turned = if machine.power_kwh > 0.0 { machine.power_kwh * state.power } else { 0.0 };
+            let saves = machine.does_hours * pay - turned - sum(&machine.burns, &state.cost) - machine.minding;
+            if machine.wear > 0.0 { at_least(machine.good, saves / machine.wear); }
             for (good, _) in &machine.burns {
                 at_least(*good, state.cost[*good]);
             }
