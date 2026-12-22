@@ -10,8 +10,8 @@ use board::{Look, Market};
 
 pub struct Tally {
     pub towns: Vec<TownTally>,
-    /// Hours of common work that a carter asks for a tonne and a kilometre on a worn track,
-    /// and for putting the tonne on and off. None before there are carters.
+    /// Hours of common work for a tonne and a kilometre on a worn track, by the slow mean that
+    /// markets are founded on, and what carters ask today. None before there are carters.
     pub cart_hours: Option<(f64, f64)>,
 }
 
@@ -43,7 +43,7 @@ impl Towns {
         let today = Today::of(self, look);
         let winds = look.given(&WINDS);
         let mut towns: Vec<TownTally> = Vec::new();
-        let mut cart_hours = None;
+        let cart_hours = ground::asked_today(look, &today).map(|now| (ground::carting(self, look).cart_km, now[0]));
         for (id, t) in self.towns.iter().filter(|(_, t)| t.stands()) {
             let (mut villages, mut heads, mut way, mut known, mut road) = (0u32, 0.0f64, 0.0f64, 0.0f64, 0.0f64);
             for v in self.villages_of(id) {
@@ -55,20 +55,15 @@ impl Towns {
                 let km = ground::reach(look, v.tract).and_then(|r| [(r.near, r.km), (r.next, r.next_km)].into_iter().find(|x| x.0.is_some_and(|x| x.0 == id)).map(|x| x.1 as f64));
                 if let Some(km) = km { known += n; road += n * km; }
             }
-            let hour = today.hour(look, id);
-            if let Some(h) = hour {
-                let c = ground::carting(look, h);
-                if c.load > 0.0 { cart_hours = cart_hours.or(Some((c.cart_km / h, c.load / h))); }
-            }
-            let worth = self.worth_its_keep(look, &today, id).zip(hour);
+            let worth = self.worth_its_keep(look, &today, id);
             let rooms = t.streets.iter().filter_map(|s| self.streets.get(*s)?.as_ref()).filter(|a| a.village.is_none()).map(|a| a.rooms as f64).sum();
             towns.push(TownTally {
                 name: t.name.clone(), what: t.what, founded: t.founded, people: t.own(), country: t.country, villages, km2: t.area_m2 as f64 / 1.0e6, rooms,
                 way_km: if heads > 0.0 { way / heads } else { 0.0 },
                 road_km: (known > 0.0).then(|| road / known),
                 full_hands: ground::full_hands(look, id),
-                saves: worth.map(|(w, h)| w.saves / h / 1.0e6),
-                keep: worth.map(|(w, h)| w.keep(t.what) / h / 1.0e6),
+                saves: worth.map(|w| w.saves / 1.0e6),
+                keep: worth.map(|w| w.keep(t.what) / 1.0e6),
             });
         }
         towns.sort_by(|a, b| b.people.cmp(&a.people).then(a.name.cmp(&b.name)));

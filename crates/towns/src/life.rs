@@ -26,7 +26,7 @@ fn take_out<T: Ord>(list: &mut Vec<T>, what: &T) {
     if let Ok(i) = list.binary_search(what) { list.remove(i); }
 }
 
-/// Is a market worth its keep? Pounds a year.
+/// Is a market worth its keep? In hours of common work a year.
 #[derive(Clone, Copy, Debug)]
 pub(crate) struct Worth {
     /// What its people and its country save because they need not go to the next one.
@@ -159,17 +159,19 @@ impl Towns {
     }
 
     /// What would everybody have to spend more, if this market were not there?
+    /// None before anybody has looked over the ways.
     pub(crate) fn worth_its_keep(&self, look: &Look, today: &Today, id: TownId) -> Option<Worth> {
         let t = &self.towns[id];
-        let hour = today.hour(look, id)?;
+        let hour = today.usual_hour?;
+        ground::reach(look, look.land.tract_at(t.at)?)?;
         let g = look.givens;
-        let c = ground::carting(look, hour);
+        let c = ground::carting(self, look);
         let far = g.get(&FAR_KM);
         // Kilometres to us, and to whichever market would be next.
         let ways = |tract: TractId| -> Option<(f64, Option<f64>, f64, Option<f64>)> {
             let r = ground::reach(look, tract)?;
-            let ours = [(r.near, r.km), (r.next, r.next_km)].into_iter().find_map(|(n, km)| n.filter(|n| n.0 == id).map(|n| (km as f64, n.1 as f64)))?;
-            let next = ground::nearest_but(self, look, tract, Some(id));
+            let ours = [(r.near, r.km), (r.next, r.next_km)].into_iter().find_map(|(n, km)| n.filter(|n| n.0 == id).map(|n| (km as f64, n.1 as f64 / hour)))?;
+            let next = ground::nearest_but(self, look, today, tract, Some(id));
             Some((ours.0, Some(ours.1), next.map_or(far, |n| n.0), next.map(|n| n.1)))
         };
         let more = |heads: [f64; 2], w: (f64, Option<f64>, f64, Option<f64>)| (c.of(heads, w.2, w.3) - c.of(heads, w.0, w.1)).max(0.0);
@@ -184,10 +186,10 @@ impl Towns {
             if let Some(w) = ways(*tract) { saves += more(heads, w); }
         }
         // Those who live in the town are at its market already.
-        let here = look.land.tract_at(t.at).and_then(|x| ground::nearest_but(self, look, x, Some(id)));
+        let here = look.land.tract_at(t.at).and_then(|x| ground::nearest_but(self, look, today, x, Some(id)));
         let next_km = here.map_or(far, |h| h.0);
         saves += c.of([0.0, t.own() as f64], next_km, here.map(|h| h.1));
-        let keep = |what| markets::keep_hours(what, ground::full_hands(look, id), door, g) * hour;
+        let keep = |what| markets::keep_hours(what, ground::full_hands(look, id), door, g);
         Some(Worth { saves, full: keep(Market::Town), post: keep(Market::Post), next_km })
     }
 
@@ -199,7 +201,7 @@ impl Towns {
         // Both, or it could be founded and ended in turn: what it saves, and who buys there.
         let holds = |what: Market| {
             let feeds = look.given(if what == Market::Town { &FEEDS_A_MARKET } else { &FEEDS_A_POST });
-            // Where nobody is paid for an hour there is no saying, and it stays as it is.
+            // Where there is no saying it stays as it is.
             !nobody && worth.is_none_or(|w| w.saves >= w.keep(what) || people >= feeds)
         };
         // A post is enough only where nobody can go anywhere else.

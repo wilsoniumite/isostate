@@ -31,7 +31,7 @@ base::givens! { pub GIVENS:
     /// How fast people walk on a dirt road.
     WALKS_KMH = 4.3, "km/h", Unchecked, "the walker of facts/ways.toml on a dirt road";
     /// Hours of one carter for a tonne and a kilometre where nobody knows a price yet.
-    CART_HOURS = 1.0, "h/t km", WorkedOut, "a cart of 0.4 t at 2.9 km an hour, facts/ways.toml, is 0.86; the rest is the horse";
+    CART_HOURS = 1.6, "h/t km", WorkedOut, "what `trade` makes of facts/ways.toml on the first day: three quarters of a carter to 0.4 t at 2.9 km an hour, paid for idle days as well, 1.1; the rest is the horse, the cart and his keep";
     /// Hours for a tonne of something that cannot be followed to the ground: fetched, cut to
     /// size and brought.
     PLAIN_HOURS = 30.0, "h/t", Chosen, "used on the first day only, when nothing has a price";

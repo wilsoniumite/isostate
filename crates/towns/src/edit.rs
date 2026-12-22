@@ -34,13 +34,11 @@ pub(crate) fn edit(me: &mut Towns, look: &Look, edit: &EditWhat, tray: &mut Tray
             const MEANT_M: f64 = 1500.0;
             let Some(village) = me.village_near(*at, MEANT_M).or_else(|| me.begin_village(look, *at)) else { return true };
             let tract = me.villages[village].tract;
-            // The land comes to it that has it nearer. Where no town is there is no saying what
-            // a mile costs, and it begins with the ground it stands on.
-            let hour = me.sells.get(tract).copied().flatten().and_then(|t| today.hour(look, t));
-            let draws = hour.map(|h| ground::draws(me, look, &today, tract, h));
+            // The land comes to it that has it nearer, and at least the ground it stands on.
             // Out of reach of any other it begins as a post, like anybody's.
-            let what = draws.as_ref().map_or(Market::Post, |d| markets::least(d.next_km, look.givens));
-            let mut comes = draws.map_or(Vec::new(), |d| d.comes);
+            let draws = ground::draws(me, look, &today, tract);
+            let what = markets::least(draws.next_km, look.givens);
+            let mut comes = draws.comes;
             if comes.is_empty() { comes.push(tract); }
             let id = me.raise(look, Site { village, what, cause: Cause::ByHand, comes }, tray);
             tray.tell(by_hand(look, vec![Thing::Town(id)], Some(*at), Said::new("towns.by_hand.founded").with(Arg::Town(id))));

@@ -92,6 +92,9 @@ pub struct Towns {
     sells: Table<TractId, Option<TownId>>,
     streets: Table<StreetId, Option<Along>>,
     villages: Table<VillageId, Village>,
+    /// Hours of common work for a tonne and a kilometre on a worn track, and for putting it on
+    /// and off: the mean of some years.
+    fares: Option<[f64; 2]>,
     /// Asked for, and not answered yet.
     asked: BTreeMap<u32, Asked>,
     asks: u32,
@@ -320,6 +323,7 @@ impl Part for Towns {
         self.called.retain(|c| look.day - c.since < 4);
         let today = Today::of(self, look);
         self.count(look, &today);
+        self.note_fares(look, &today);
         first::hand_out(self, look, &today, tray);
         rooms::enter(self, look);
         self.towns_day(look, &today, tray);

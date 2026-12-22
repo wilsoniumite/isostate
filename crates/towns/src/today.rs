@@ -31,6 +31,8 @@ pub(crate) struct Today {
     pub sited: Vec<Sited>,
     /// The trade of whoever has learnt nothing.
     common: Option<TradeId>,
+    /// Pounds for an hour of common work in the region, each town by its people.
+    pub usual_hour: Option<f64>,
     /// What rivers and ores offer a place. Few days ask for it.
     offers: OnceLock<BTreeMap<TractId, Place>>,
 }
@@ -114,7 +116,17 @@ impl Today {
         }
         sited.sort_by_key(|s| (s.town, s.works));
         let live = who_lives_where(me, look, &sited);
-        Today { heads, live, groups, starts, rising, on_street, wares, sited, common: common_trade(look), offers: OnceLock::new() }
+        let mut today = Today { heads, live, groups, starts, rising, on_street, wares, sited, common: common_trade(look), usual_hour: None, offers: OnceLock::new() };
+        let (mut paid, mut people) = (0.0, 0.0);
+        for (id, _) in me.towns.iter().filter(|(id, t)| t.stands() && posted(look, *id)) {
+            let Some(hour) = today.hour(look, id) else { continue };
+            // A town founded yesterday counts, if only a little.
+            let n = today.heads[id.index()] as f64 + 1.0;
+            paid += n * hour;
+            people += n;
+        }
+        today.usual_hour = (people > 0.0).then(|| paid / people);
+        today
     }
 
     pub fn offers(&self, look: &Look) -> &BTreeMap<TractId, Place> { self.offers.get_or_init(|| place::offers(look.land, look.facts)) }

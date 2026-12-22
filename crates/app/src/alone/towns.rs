@@ -4,6 +4,7 @@
 use super::Command;
 use super::run;
 use super::setup::{Setup, setup_help};
+use crate::pace::now;
 use base::*;
 use board::Market;
 use world::{TownTally, World};
@@ -45,7 +46,12 @@ saves the country in walking and carting, against the hands that keep it.
 };
 
 fn live(world: &mut World, days: i32) -> Result<(), String> {
-    for _ in 0..days { world.day(&[]).map_err(|why| format!("It stopped on day {}: {:?} {:?}", why.day.0, why.faults.first(), why.others.first()))?; }
+    let begun = now();
+    for n in 1..=days {
+        world.day(&[]).map_err(|why| format!("It stopped on day {}: {:?} {:?}", why.day.0, why.faults.first(), why.others.first()))?;
+        // Somebody is waiting: how it gets on, every month.
+        if n % 30 == 0 { eprintln!("    {n} days in {:.1} s", begun.elapsed().as_secs_f64()); }
+    }
     Ok(())
 }
 
@@ -65,7 +71,7 @@ fn count(world: &World, all: bool) {
     let said = |t: Option<&TownTally>| t.map_or("none".to_string(), |t| format!("{} with {} people", t.name, t.people));
     println!("  largest: {}; smallest: {}", said(of(Market::Town).next()), said(of(Market::Town).last()));
     if let Some(t) = tally.towns.first() { println!("  a full market keeps {:.0} hands", t.full_hands); }
-    if let Some((km, load)) = tally.cart_hours { println!("  a carter asks {km:.2} hours of common work for a tonne and a kilometre, and {load:.1} to put it on and off"); }
+    if let Some((mean, today)) = tally.cart_hours { println!("  carting: {mean:.2} hours of common work for a tonne and a kilometre in ordinary years, {today:.2} today"); }
     println!("  a village has {:.0} people", country / tally.towns.iter().map(|t| t.villages).sum::<u32>().max(1) as f64);
     if !all { return; }
     println!("\n  {:<18} {:<5} {:>7} {:>8} {:>8} {:>9} {:>7} {:>7} {:>7} {:>8} {:>8}", "market", "kind", "people", "rooms", "country", "villages", "km2", "way km", "by road", "saves Mh", "keeps Mh");

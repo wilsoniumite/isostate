@@ -53,14 +53,10 @@ pub(crate) fn pays(me: &Towns, look: &Look, today: &Today, id: VillageId) -> Opt
     // Before anybody has looked over the ways every market seems out of reach.
     ground::reach(look, v.tract)?;
     let town = me.sells.get(v.tract).copied().flatten()?;
-    let hour = today.hour(look, town)?;
-    let d = ground::draws(me, look, today, v.tract, hour);
-    // In hours, like the keep. A glance is enough for nearly all of them.
-    let saved = d.saved / hour;
-    let least = markets::least(d.next_km, look.givens);
-    if saved <= 0.0 { return None; }
+    let d = ground::draws(me, look, today, v.tract);
+    if d.saved <= 0.0 { return None; }
     let full = ground::full_hands(look, town);
-    let what = [Market::Town, least].into_iter().find(|m| saved >= markets::keep_hours(*m, full, d.at_the_door, look.givens))?;
+    let what = [Market::Town, markets::least(d.next_km, look.givens)].into_iter().find(|m| d.saved >= markets::keep_hours(*m, full, d.at_the_door, look.givens))?;
     Some((d, what))
 }
 
