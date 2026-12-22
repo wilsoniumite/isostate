@@ -9,6 +9,7 @@ use base::*;
 use board::{Look, Tray};
 use facts::Medium;
 use land::{Land, SiteUse};
+use rayon::prelude::*;
 use serde::{Deserialize, Serialize};
 use ways::{LineAsk, LinePlan, NodeWhat, WayAct, WayDone, WayRefused};
 
@@ -76,6 +77,8 @@ impl Building {
     /// Carries every join a step further.
     pub(crate) fn go_on_joining(&mut self, look: &Look, tray: &mut Tray) {
         let day = look.day;
+        // Those whose two ends are nodes by now: their place among the acts on ways, and which.
+        let mut ready: Vec<(usize, [NodeId; 2], f32)> = Vec::new();
         self.joins.retain_mut(|j| {
             // One answer a day at most; a step that was not answered is asked again.
             if day - j.asked < 2 { return true; }
@@ -85,13 +88,25 @@ impl Building {
             let a = node_of(look, tray, &mut j.from, BASE + j.id * 4);
             let b = node_of(look, tray, &mut j.to, BASE + j.id * 4 + 1);
             let (Some(a), Some(b)) = (a, b) else { return true };
-            if a == b { return false; }
-            let (from, to) = (look.ways.nodes[a].at, look.ways.nodes[b].at);
-            let Some(mut plan) = track(look, from, to) else { return false };
-            plan.climb_m = plan.climb_m.map(|c| c * j.climbs);
-            tray.way(SELF, tag::OTHER, WayAct::Open { plan: Box::new(plan), ends: [a, b], owner: Party::Nobody, lanes: 1 });
+            if a != b { ready.push((tray.ways.len(), [a, b], j.climbs)); }
             false
         });
+        // Looking for a line is the long part, and each looks for its own. They are put on the
+        // tray where they would have lain had one looked after the other.
+        let plans: Vec<Option<LinePlan>> = ready.par_iter().with_max_len(1).map(|(_, ends, _)| track(look, look.ways.nodes[ends[0]].at, look.ways.nodes[ends[1]].at)).collect();
+        let found = ready.into_iter().zip(plans).filter_map(|((before, ends, climbs), plan)| {
+            let mut plan = plan?;
+            plan.climb_m = plan.climb_m.map(|c| c * climbs);
+            Some((before, WayAct::Open { plan: Box::new(plan), ends, owner: Party::Nobody, lanes: 1 }))
+        });
+        let mut rest = std::mem::take(&mut tray.ways).into_iter();
+        let mut taken = 0;
+        for (before, act) in found {
+            tray.ways.extend(rest.by_ref().take(before - taken));
+            taken = before;
+            tray.way(SELF, tag::OTHER, act);
+        }
+        tray.ways.extend(rest);
     }
 
     pub(crate) fn join_answer(&mut self, answer: &Result<WayDone, WayRefused>, which: u32) {
