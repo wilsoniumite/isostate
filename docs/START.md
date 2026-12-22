@@ -27,9 +27,11 @@ Stella set it on 22 December 2026. It stands above every other page, brief, hand
 2. **Small tests.** The quick set, and ten years from each of the three starts. They catch what is plainly broken: a crash, or money that does not balance. Nothing else is read from them.
 3. **Look at it** in the game.
 
+**Nothing waits for Stella's review,** a design or the look. She weighs in after the fact, and whoever manages leads. A design is built once a reader has passed it. A hard one gets a reader told to argue against it, or is tried by building it. It need not be perfect: "We're just wanting to get all the pieces into the code base in some form" (Stella, 22 December 2026).
+
 Work that is meant to change nothing (speed, memory, threads, code moved about) is still proved by the same game to the last byte: print the hashes of main's build and of your own, and compare them ([rules/README.md](rules/README.md), "Taking the checksum again").
 
-**What it is for.** [The core systems](ROADMAP.md#now-the-core-systems-011): what everything built costs, read from matter; banks; people in groups; government; each of them to 2050, by best effort. Together they are version 0.11. Before 0.11 Stella goes through them with whoever manages, one by one, and decides whether they are all in. Until she has, versions are 0.10.1, 0.10.2 and on.
+**What it is for.** [The core systems](ROADMAP.md#now-the-core-systems-011): what everything built costs, read from matter; banks; people in groups; government; each of them to 2050, by best effort. Together they are version 0.11. Once all of them are in the code, Stella goes through them with whoever manages, one by one, and decides whether anything is missing. That review comes before 0.11, and steadying and measuring come after it. Until then versions are 0.10.1, 0.10.2 and on.
 
 **Then cut.** After each core system lands, stop and look at the whole: what has it made unnecessary, and what is now said in two places that could be said in one? Take that out before the next one starts. What turns out not to matter is cut later, when we measure again.
 
@@ -92,7 +94,7 @@ Once a week take one system and ask of each of its numbers: true, or made up? Th
 
 ## Working with Stella
 
-She hands over decisions and wants them made, argued for and shown. Say what you did and why in a few lines, with a picture. Push back once more when you think you are right. Ask only what is truly hers: the look, an "absolutely must", anything private. To have her try something, give her a build or one command. Silence means she is busy. She would like the funny lines of the changelog kept.
+She hands over decisions and wants them made, argued for and shown. She calls herself "just a director that might step in at certain moments", so never hold work for her answer. Say what you did and why in a few lines, with a picture. Push back once more when you think you are right. Ask only what is truly hers: an "absolutely must", anything private, anything that cannot be undone. To have her try something, give her a build or one command. Silence means she is busy. She would like the funny lines of the changelog kept.
 
 ## Outside git
 
