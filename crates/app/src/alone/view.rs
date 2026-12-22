@@ -266,10 +266,12 @@ fn photograph(painter: &mut Painter, stage: &mut Stage, player: &Player, sight: 
     let eye = eye_of(sight, camera, [wide, high])?;
     let when = When { day: sight.day, season: camera.season.unwrap_or(sight.day.of_year() as f32 / calendar::DAYS_IN_YEAR as f32), night: camera.night };
 
+    let begun = now();
     stage.hills(camera.hills);
     stage.look(sight, &eye, when);
     // Nobody is waiting in front of a screen, so everything may be there first.
     stage.finish();
+    let laid = begun.elapsed();
 
     let record = player.record();
     let chosen: Vec<Chosen> = camera.maps.iter().map(|m| map(m, sight)).collect::<Result<_, _>>()?;
@@ -285,7 +287,19 @@ fn photograph(painter: &mut Painter, stage: &mut Stage, player: &Player, sight: 
         seconds: 40.0,
         sheet: &Sheet { scale: 1.0, ..Default::default() },
     };
-    Ok(painter.picture(&frame, wide, high))
+    let begun = now();
+    let picture = painter.picture(&frame, wide, high);
+    let all = |of: &dyn Fn(&scene::Patch) -> usize| stage.patches().iter().map(|p| of(p)).sum::<usize>();
+    eprintln!(
+        "{}: {} patches laid in {} ms, with {} triangles of ground and {} pieces; painted in {} ms",
+        if camera.name.is_empty() { "the picture" } else { &camera.name },
+        stage.patches().len(),
+        laid.as_millis(),
+        all(&|p| (p.ground.corners.len() + p.water.corners.len()) / 3),
+        all(&|p| p.placed.len()),
+        begun.elapsed().as_millis(),
+    );
+    Ok(picture)
 }
 
 /// The same through the screens themselves, with a page open, as a player would see it.
