@@ -13,7 +13,7 @@ use rayon::prelude::*;
 use ways::{NodeWhat, WayAct};
 
 /// Neighbours further apart than this, in metres, had no road of their own.
-const FAR_M: f64 = 60_000.0;
+const FAR_M: f64 = 90_000.0;
 
 impl Building {
     /// Lays them on the first day on which every town of the plan stands on the board. A

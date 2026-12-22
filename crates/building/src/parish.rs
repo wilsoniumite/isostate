@@ -31,7 +31,7 @@ impl Building {
         if bears <= 0.0 { return false; }
         let payer = parish(look, town).map_or(Party::Nobody, |p| p.0);
         let years = maths::annuity(cost::patience_of(look, payer), look.given(&given::RECKONS));
-        let mut near: Vec<(f64, TownId, Spot)> = look.board.towns_alive().filter(|t| t.0 != town).map(|(t, l)| (l.middle.far(here.middle), t, l.middle)).filter(|n| n.0 < 45_000.0).collect();
+        let mut near: Vec<(f64, TownId, Spot)> = look.board.towns_alive().filter(|t| t.0 != town).map(|(t, l)| (l.middle.far(here.middle), t, l.middle)).filter(|n| n.0 < 90_000.0).collect();
         near.sort_by(|a, b| a.0.total_cmp(&b.0).then(a.1.cmp(&b.1)));
         near.truncate(8);
         let mut best: Option<(f64, TownId, Spot, traffic::Case)> = None;

@@ -506,10 +506,16 @@ pub(crate) fn crossings(a: &Line, along_a: &[f64], b: &Line) -> Vec<(f64, f64)> 
     let along_b = crate::net::alongs(&b.0);
     let around = a.bounds();
     let mut out: Vec<(f64, f64)> = Vec::new();
+    // Roads between towns are sixty kilometres long and have thousands of bends. Most of them
+    // lie nowhere near, so they are passed over by the hundred.
+    const TOGETHER: usize = 64;
+    let bends = a.0.len().saturating_sub(1);
+    let boxes: Vec<base::geo::Bounds> = (0..bends).step_by(TOGETHER).map(|i| base::geo::Bounds::of(&a.0[i..=(i + TOGETHER).min(bends)])).collect();
     for (j, q) in b.0.windows(2).enumerate() {
         let box_q = base::geo::Bounds::of(q);
         if !box_q.meets(&around) { continue; }
-        for (i, p) in a.0.windows(2).enumerate() {
+        for i in boxes.iter().enumerate().filter(|(_, b)| b.meets(&box_q)).flat_map(|(n, _)| n * TOGETHER..((n + 1) * TOGETHER).min(bends)) {
+            let p = &a.0[i..=i + 1];
             if !base::geo::Bounds::of(p).meets(&box_q) || !base::geo::cross(p[0], p[1], q[0], q[1]) { continue; }
             let part = |x: Spot, y: Spot, s: Spot, t: Spot| {
                 let (d, e) = (x.side(s, t) as f64, y.side(s, t) as f64);
