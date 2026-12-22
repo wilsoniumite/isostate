@@ -152,7 +152,9 @@ pub(crate) fn week(ctx: &Ctx, town: &Town, g: &mut Group, tray: &mut Tray) {
         // goes. So a wage that has risen reaches those hired long ago, a few at a time.
         let (j, now) = (g.jobs[n], &town.trades[g.jobs[n].trade.index()]);
         let bears = ctx.given(&BEARS);
-        let home = if g.bench.as_ref().is_some_and(|b| !b.steps.is_empty()) { g.bench_hour as f64 * (1.0 - bears) } else { 0.0 };
+        // The bench at home is a reason to leave only where it could do with more hours. What an
+        // hour there has brought says nothing of the next one while hands stand idle beside it.
+        let home = if g.bench.as_ref().is_some_and(|b| !b.steps.is_empty()) && at_bench(g).1 { g.bench_hour as f64 * (1.0 - bears) } else { 0.0 };
         if now.short > 0.0 && (j.wage as f64) < now.hour * (1.0 - bears) && ctx.luck(g.key, "leave a job").happens(ctx.given(&LEAVES_JOB)) {
             tray.book(who, TAG_WORK, BookAct::End { deal: j.deal });
             g.jobs.remove(n);
@@ -189,6 +191,16 @@ pub(crate) fn week(ctx: &Ctx, town: &Town, g: &mut Group, tray: &mut Tray) {
     }
 }
 
+/// How many of the hours a day that it could hire out a group spends at its bench instead, and
+/// whether the bench takes all it is given. The hours between children and meals go there
+/// first, since nobody pays for those.
+fn at_bench(g: &Group) -> (f64, bool) {
+    let Some(b) = &g.bench else { return (0.0, false) };
+    let [own, other] = g.free();
+    let (free, kitchen, bench) = ((own + other) as f64, g.able.kitchen as f64, b.hours / books::WORKING_DAYS as f64);
+    ((bench - kitchen).clamp(0.0, free), bench > 0.9 * (free + kitchen))
+}
+
 /// The same job, for as many hours as are left of it.
 fn fewer_hours(books: &Books, j: &Held) -> BookAct {
     let terms = Terms::Job { trade: j.trade, hours_a_day: Amount::from_f64(j.hours as f64), wage: Price::from_f64(j.wage as f64) };
@@ -219,21 +231,27 @@ pub(crate) fn offer(ctx: &Ctx, town: &Town, groups: &[Group], tray: &mut Tray) {
             if hours < 1.0 {
                 continue;
             }
-            let least = Price::from_f64(least(ctx, town, g, id, own));
-            if least.0 > 0 {
-                let amount = Amount::from_f64(hours as f64);
-                tray.ask(town.id, trade.ware, Ask { who: g.party(), purse, store: None, amount, least, what: None });
+            // An hour that is spent at the bench now is worth what it brings there. One that is
+            // idle would bring no more of that: the bench makes as much as it can sell.
+            let bench = at_bench(g).0.min(hours as f64);
+            let idle = least(ctx, town, g, id, own);
+            for (much, least) in [(hours as f64 - bench, idle), (bench, f64::max(idle, g.bench_hour as f64))] {
+                let (amount, least) = (Amount::from_f64(much), Price::from_f64(least));
+                if amount.is_some() && least.0 > 0 {
+                    tray.ask(town.id, trade.ware, Ask { who: g.party(), purse, store: None, amount, least, what: None });
+                }
             }
         }
     }
 }
 
-/// Pounds for an hour below which this group would do something else with it.
+/// Pounds for an hour below which this group would do something else with it. What the bench
+/// brings is asked for beside it, for the hours that are spent there ([`at_bench`]).
 fn least(ctx: &Ctx, town: &Town, g: &Group, trade: TradeId, own: bool) -> f64 {
     let now = &town.trades[trade.index()];
     let seen = ctx.look.board.seen(town.id, ctx.kit.trade(trade).ware);
     let going = g.habit.expects(&seen, None).map(|p| p.to_f64()).filter(|p| *p > 0.0).unwrap_or(now.hour);
-    let floor = f64::max(rest(ctx, g), g.bench_hour as f64);
+    let floor = rest(ctx, g);
     let floor = match g.other {
         Some(o) if own && o != trade => f64::max(floor, town.trades[o.index()].hour * town.trades[o.index()].place.min(1.0) * ctx.given(&OTHER_WORK)),
         _ => floor,
@@ -322,7 +340,9 @@ pub(crate) fn town_trades(ctx: &Ctx, town: &mut Town, groups: &[Group]) {
             places / there
         };
         n.speed = ctx.look.board.effects.times(Some(town.id), "learn.speed", Some(&ctx.look.facts.trades[TradeId::new(t)].name));
-        n.bench = town.crafts.iter().filter(|c| c.trade == Some(TradeId::new(t))).map(|c| c.an_hour * c.room).fold(0.0, f64::max);
+        // All who know it cannot live by one thing of which little is wanted.
+        let hands = n.hands * books::WORKING_DAYS as f64;
+        n.bench = town.crafts.iter().filter(|c| c.trade == Some(TradeId::new(t))).map(|c| c.brings(hands)).fold(0.0, f64::max);
         let an_hour = f64::max(n.hour * n.place, n.bench);
         for sex in [WOMEN, MEN] {
             n.pay[sex] = an_hour * hours * effect(ctx, sex, trade.strength);

@@ -45,8 +45,18 @@ pub(crate) struct Craft {
     pub trade: Option<TradeId>,
     /// Pounds that an hour of practised hands would bring at today's prices.
     pub an_hour: f64,
-    /// How much of what is offered finds a buyer, 0 to 1.
-    pub room: f64,
+    /// Hours a week of practised hands in all of it that is bought or asked for here, and in all
+    /// that is offered.
+    pub wanted: f64,
+    pub offered: f64,
+}
+
+impl Craft {
+    /// Pounds that an hour would bring somebody who puts so many hours a week into it. A dear
+    /// thing of which the town buys a handful feeds one pair of hands and not a street of them.
+    pub fn brings(&self, hours: f64) -> f64 {
+        self.an_hour * (self.wanted / (self.offered + hours).max(1e-9)).min(1.0)
+    }
 }
 
 /// Something that hands could make here and nobody sells.
@@ -202,9 +212,10 @@ pub(crate) fn reckon(ctx: &Ctx, town: &mut Town) {
             continue;
         }
         let line = &board.wares[(town.id, all.ware(facts::Ware::Good(good)))];
-        let (wanted, offered) = ((line.sold + line.lacking()).to_f64(), line.offered.to_f64());
-        let room = if offered > 0.0 { (wanted / offered).min(1.0) } else if wanted > 0.0 { 1.0 } else { 0.0 };
-        town.crafts.push(Craft { recipe: id, trade, an_hour, room });
+        // The board counts by the month.
+        let a_week = |much: Amount| much.to_f64() * 7.0 / 30.0 * hours / r.makes[0].1;
+        let (wanted, offered) = (a_week(line.sold + line.lacking()), a_week(line.offered));
+        town.crafts.push(Craft { recipe: id, trade, an_hour, wanted, offered });
     }
     town.hand = hand;
 }
@@ -402,7 +413,7 @@ fn choose(ctx: &Ctx, town: &Town, g: &mut Group) {
         // makes that is sold here, makes something of that trade that nobody sells yet. What
         // was begun lately is given its time first.
         let begun = g.bench.as_ref().is_some_and(|b| !b.steps.is_empty() && ctx.day - b.since < NEW_BENCH);
-        let no_place = g.free()[0] > 0.5 * g.able.own && !town.crafts.iter().any(|c| ours(c.trade) && c.an_hour * c.room > floor);
+        let no_place = g.free()[0] > 0.5 * g.able.own && !town.crafts.iter().any(|c| ours(c.trade) && c.brings(spare) > floor);
         if no_place && !begun {
             found = try_one(true, luck.nth(2));
         }
@@ -419,14 +430,18 @@ fn choose(ctx: &Ctx, town: &Town, g: &mut Group) {
                 let Some(hours) = hours_of(ctx, g, c.recipe) else { continue };
                 let an_hour = c.an_hour * r.hours.iter().map(|h| h.hours).sum::<f64>() / hours;
                 if an_hour > floor {
-                    good.push((c.recipe, an_hour, c.room));
+                    // What it takes away from others who offer the same is no gain to be had for
+                    // long, so everybody reckons with their own hours beside those.
+                    good.push((c.recipe, an_hour, c.brings(spare) / c.an_hour));
                 }
             }
             let best = good.iter().map(|x| x.1 * x.2).fold(0.0, f64::max);
             // Staying at what one does is worth something: the wheel stands there already.
-            let now = g.bench.as_ref().filter(|b| !b.steps.is_empty()).map(|b| (b.steps[0].recipe, b.an_hour()));
+            // It is weighed by all the hours there are to spare, like the others: a bench that
+            // sells a little very dearly leaves most hands idle.
+            let now = g.bench.as_ref().filter(|b| !b.steps.is_empty()).map(|b| (b.brought / spare, b.an_hour()));
             let bears = 1.0 + ctx.given(&BEARS);
-            if best > floor && now.is_none_or(|(_, brings)| best > brings * bears) {
+            if best > floor && now.is_none_or(|(brings, _)| best > brings * bears) {
                 let weights: Vec<f64> = good.iter().map(|x| crate::shelf::cube(x.1 * x.2 / best)).collect();
                 found = luck.nth(3).pick(&weights).map(|n| good[n].0);
             } else if now.is_some_and(|(_, brings)| brings > floor) || g.bench.as_ref().is_some_and(|b| ctx.day - b.since < NEW_BENCH) {
@@ -444,6 +459,17 @@ fn choose(ctx: &Ctx, town: &Town, g: &mut Group) {
                 new.outs.push(o);
             } else if let Some(n) = new.outs.iter_mut().find(|n| n.good == o.good) {
                 (n.stock, n.pace, n.ask) = (o.stock, o.pace, o.ask);
+            }
+        }
+        // And stuff that was laid in for it and is of no use now, neither here nor in the house.
+        if let Some(store) = g.store {
+            for (good, _) in &old.needs {
+                let there = ctx.look.books.has(store, *good);
+                if there.is_some() && ctx.kit.place(*good).is_none() && new.needs.iter().all(|n| n.0 != *good) && new.outs.iter().all(|o| o.good != *good)
+                    && let Some(price) = price_of(ctx, town.id, *good)
+                {
+                    new.outs.push(Made { good: *good, stock: there, ready: Amount::NONE, ask: Price::from_f64(price), floor: 0.0, pace: 0.0, sold: Amount::NONE });
+                }
             }
         }
         new.hours = old.hours;
@@ -562,6 +588,14 @@ pub(crate) fn stuff(ctx: &Ctx, town: &Town, groups: &[Group], purses: &mut [Opti
         }
         let hours = f64::max(b.hours, b.lot);
         let runs = hours / b.run_hours;
+        // What a run brings, less all the stuff in it and the hours at what they are worth for
+        // rest: so much dearer than now any one thing in it may be, and no more. Without that
+        // end the stuff and the thing would chase each other up without anybody gaining by it.
+        let brings: f64 = b.steps[0].gives.iter().map(|&(made, much)| {
+            let ask = b.outs.iter().find(|o| o.good == made).map_or(0.0, |o| o.ask.to_f64());
+            much * price_of(ctx, town.id, made).unwrap_or(ask)
+        }).sum();
+        let over = brings - b.stuff(ctx, town) - b.run_hours * rest(ctx, g);
         for &(good, per) in &b.needs {
             let ware = all.ware(facts::Ware::Good(good));
             if !town.shelf.meets_today(ctx, ware) {
@@ -580,7 +614,11 @@ pub(crate) fn stuff(ctx: &Ctx, town: &Town, groups: &[Group], purses: &mut [Opti
             }
             *left -= f64::min(spend, want * price);
             let stair = crate::kit::haggles(g.phase, good.0, ctx.day);
-            let step = |times: f64, share: f64| (Price::from_f64(price * times * stair), Amount::from_f64(want * share));
+            let most = price + over / per.max(1e-12);
+            if most <= 0.0 {
+                continue;
+            }
+            let step = |times: f64, share: f64| (Price::from_f64((price * times * stair).min(most)), Amount::from_f64(want * share));
             let steps = [step(1.7, 0.3), step(1.4, 0.3), step(1.19, 0.4), step(0.8, 0.3)];
             tray.bid(town.id, ware, Bid { who: g.party(), purse, store: Some(store), steps, spend: Coin::from_f64(spend), days: 0, pledge: None });
         }
