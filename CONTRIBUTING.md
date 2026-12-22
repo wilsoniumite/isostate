@@ -69,7 +69,7 @@ The code is yours to change, the core included, and so is the data. Stella, 5 De
 
 - **Look at [the road](docs/ROADMAP.md) and at "In flight" in [the backlog](docs/BACKLOG.md) first.** A piece in flight in the same file costs both sides a day. Until the big play, these move: works and how they are owned, prices, households and their wants, goods and deposits, towns, saves, the start of the program, and the layout of panels in the viewer's `ui.rs`.
 - **These hold still:** people by age, the planet's making, the scenery's generators, the living things' catalogue, the showcase.
-- **A change that moves the game's history** says so in its commit. The checksum files (`tests/golden_*.txt`) are taken again with the command they print.
+- **A change that moves the game's history** says so in its commit. Leave the checksum files (`tests/golden_*.txt`) as they are: since 22 December 2026 they are taken again once, when a version is cut.
 - **A rule changed has its page changed** under `docs/rules/`, and its line in [docs/RULES.md](docs/RULES.md).
 - **The look is Stella's to decide.** The scenery (`crates/isostate-gen`) and the look file are yours to work on, with the houses as the standard of detail. A change to how the game looks by default lands only after she has seen before and after pictures from the same cameras and said yes.
 
@@ -77,7 +77,7 @@ Ask first, on your notes page, about the workspace's `Cargo.toml` and its depend
 
 ## Checks before pushing
 
-- `cargo test --profile work -p` each crate you changed.
+- `cargo test --profile work -p` each crate you changed. For the core, its quick set: `python crates/isostate-core/run_tests.py --profile work --quick`.
 - If you changed what the screen shows, look at it, at a window or in a picture (`--shot PATH`, `--page-shot PATH`, `--shots DIR`; `cargo run -p isostate-viewer -- --help` lists them). A picture goes on your notes page, linked from `docs/shots/contrib/<name>/`.
 
 **Pictures from a cloud session** (tried on 29 November 2026). A cloud machine has no screen and no graphics card, but the viewer renders in software under a virtual display. Use rustup so that Cargo picks up the compiler named in `rust-toolchain.toml`. On Ubuntu, install the system libraries with `apt-get install -y libwayland-dev libxkbcommon-dev libudev-dev libasound2-dev mesa-vulkan-drivers xvfb`. The first `cargo build -p isostate-viewer` on a fresh machine takes about 18 minutes. After that, a picture of a new game's opening view takes about two minutes:
