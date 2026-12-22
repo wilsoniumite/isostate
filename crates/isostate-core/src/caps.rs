@@ -51,6 +51,7 @@ mod on {
     sites! {
         PriceTop "cap" "longrun.rs ceiling_at, prices.rs mark" "price of a good on the old rule: at most 40 bases (or its reckoned cost)";
         ShortAtTop "cap" "prices.rs mark" "of the prices at the top: asked over sold";
+        HeldUnpriced "cap" "prices.rs hold_unpriced" "a good with no price in a town stands at its ceiling (still asked for there)";
         PriceBottom "cap" "longrun.rs floor, prices.rs mark" "price of a good on the old rule: at least 0.05 bases";
         AnchorStep "pace" "prices.rs MAX_STEP (anchor)" "the anchor moves at most 12% a month";
         PriceStep "pace" "prices.rs MAX_STEP (price)" "the price moves at most 12% a month";
@@ -163,6 +164,10 @@ mod on {
         pub logs: BTreeMap<i64, u64>,
         pub most: f64,
         pub endless: u64,
+        /// Hits whose unbounded value was the larger.
+        pub up: u64,
+        /// The passings' logs of the ratio, each held to ln 10, weighed and added up.
+        pub bite: f64,
         /// Passed and hit by tag.
         pub by: BTreeMap<usize, (u64, u64, f64)>,
     }
@@ -223,6 +228,8 @@ mod on {
         by.1 += 1;
         by.2 += weight;
         t.hit += 1;
+        t.up += (wanted > got) as u64;
+        t.bite += weight * m::ln(ratio.min(10.0));
         t.weight_hit += weight;
         if ratio > 1.1 {
             t.far += 1;

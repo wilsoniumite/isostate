@@ -587,7 +587,7 @@ pub fn review(st: &mut State, C: &Content, P: &Params, year: i64, pbar: &Mat, wb
                 if !initial {
                     crate::caps!(PitGlut, g, 1.0, if long[t] { 2.0 } else { 1.0 }, 1.0);
                     if !long[t] {
-                        crate::caps!(PitRoom, g, 1.0, added[t] + out, if added[t] > 0.0 { room.min(added[t] + out) } else { added[t] + out });
+                        crate::caps!(PitRoom, g, 1.0, added[t] + out, if added[t] > 0.0 { room.max(added[t]).min(added[t] + out) } else { added[t] + out });
                     }
                 }
                 if (added[t] > 0.0 && added[t] + out > room) || long[t] {

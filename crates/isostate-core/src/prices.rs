@@ -158,12 +158,14 @@ pub fn mark(st: &mut State, P: &Params, t: usize, g: usize, gap: f64, imbalance:
     st.price[(t, g)] = newp.clamp(lo_p, hi_p);
     #[cfg(feature = "caps-count")]
     {
+        // (weighed by what the town asks for, at its price)
+        let asked = if st.requests.rows > t && st.requests.cols > g { st.requests[(t, g)] * st.price[(t, g)] } else { 0.0 };
         let push = P.price_speed * gap + P.price_flow * imbalance;
         let raw = a0 * m::exp(push.clamp(-MAX_STEP, MAX_STEP));
         crate::caps!(AnchorStep, g, 1.0, m::exp(push.abs()), m::exp(push.abs().min(MAX_STEP)));
-        crate::caps!(PriceStep, g, 1.0, m::exp(m::ln(want / p0).abs()), m::exp(m::ln(want / p0).abs().min(MAX_STEP)));
-        crate::caps!(PriceTop, g, 1.0, raw.max(newp).max(st.price[(t, g)]), if raw.max(newp) > hi_p { hi_p } else { raw.max(newp).max(st.price[(t, g)]) });
-        crate::caps!(PriceBottom, g, 1.0, raw.min(newp).min(st.price[(t, g)]), if raw.min(newp) < lo_p { lo_p } else { raw.min(newp).min(st.price[(t, g)]) });
+        crate::caps!(PriceStep, g, asked, m::exp(m::ln(want / p0).abs()), m::exp(m::ln(want / p0).abs().min(MAX_STEP)));
+        crate::caps!(PriceTop, g, asked, raw.max(newp).max(st.price[(t, g)]), if raw.max(newp) > hi_p { hi_p } else { raw.max(newp).max(st.price[(t, g)]) });
+        crate::caps!(PriceBottom, g, asked, raw.min(newp).min(st.price[(t, g)]), if raw.min(newp) < lo_p { lo_p } else { raw.min(newp).min(st.price[(t, g)]) });
         if raw > hi_p {
             crate::caps::push(t, g, m::ln(raw / hi_p));
         }
@@ -633,6 +635,10 @@ pub fn hold_unpriced(st: &mut State, C: &Content, P: &Params) {
         let hi = crate::longrun::ceiling(st, P, C, g);
         for t in 0..st.price.rows {
             if !st.priced[t * G + g] {
+                #[cfg(feature = "caps-count")]
+                if st.town_active[t] {
+                    crate::caps!(HeldUnpriced, g, 1.0, 1.0, if st.requests.rows > t && st.requests[(t, g)] > UNIT_CRUMB { 0.5 } else { 1.0 });
+                }
                 st.price[(t, g)] = hi;
                 st.price_anchor[(t, g)] = hi;
                 st.pexp[(t, g)] = hi;

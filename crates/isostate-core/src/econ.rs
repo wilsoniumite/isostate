@@ -2286,7 +2286,7 @@ pub fn month_ledger(st: &mut State, C: &Content, P: &Params) -> Ledger {
                 prices::mark(st, P, t, g, gap, imbalance, lo_p, hi_p, decay[g]);
                 #[cfg(feature = "caps-count")]
                 if st.price[(t, g)] >= hi_p * (1.0 - 1e-9) {
-                    crate::caps!(ShortAtTop, g, 1.0, r.max(sold[(t, g)]), sold[(t, g)]);
+                    crate::caps!(ShortAtTop, g, r * st.price[(t, g)], r.max(sold[(t, g)]), sold[(t, g)]);
                 }
             }
             crate::caps!(Crumb, g, 1.0, if quiet && r > 0.0 { 2.0 } else { 1.0 }, 1.0);
@@ -2294,7 +2294,7 @@ pub fn month_ledger(st: &mut State, C: &Content, P: &Params) -> Ledger {
             // which is less than the price where the merchants could not pay all)
             let got = st.price[(t, g)] * paid_share[t];
             st.pexp[(t, g)] = (1.0 - P.expect_rate) * st.pexp[(t, g)] + P.expect_rate * got;
-            crate::caps!(ExpectPace, g, 1.0, got, st.pexp[(t, g)]);
+            crate::caps!(ExpectPace, g, r * st.price[(t, g)], got, st.pexp[(t, g)]);
         }
     }
 

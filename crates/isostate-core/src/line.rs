@@ -1796,8 +1796,6 @@ pub fn find(st: &State, C: &Content, P: &Params, hh: Households) -> Line {
                 line.shelf_price[k] = solved.shelf[t];
                 #[cfg(feature = "caps-count")]
                 if solved.price[t].is_finite() && solved.price[t] > 0.0 {
-                    // (what is asked at the price, against what every way together gives it)
-                    crate::caps!(LineFull, g, 1.0, if solved.set_by[t] == 5 { 2.0 } else { 1.0 }, 1.0);
                     if land[g] {
                         let (p, x) = (solved.price[t], if solved.shelf[t].is_finite() { solved.shelf[t].max(solved.price[t]) } else { solved.price[t] });
                         crate::caps!(KitchenShort, g, 1.0, x, p);

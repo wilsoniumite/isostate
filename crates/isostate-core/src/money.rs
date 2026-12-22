@@ -236,7 +236,7 @@ fn borrow(st: &mut State, C: &Content, P: &Params, h: Holder, amount: f64) -> f6
         // (by who borrows, 0 the merchants and 1 the works, and 2 more where the stock's worth is the tighter)
         let held: f64 = ls.iter().map(|&l| spare(st, P, l)).sum();
         let tag = matches!(h, Holder::Works(_)) as usize + 2 * ((limit(st, C, h) - owed(st, h)).max(0.0) < held) as usize;
-        crate::caps!(Borrow, tag, 1.0, amount, amount.min(room(st, C, P, h)));
+        crate::caps!(Borrow, tag, amount, amount, amount.min(room(st, C, P, h)));
     }
     let amount = amount.min(room(st, C, P, h));
     if !(amount > 0.0) {

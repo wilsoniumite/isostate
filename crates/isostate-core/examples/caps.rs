@@ -53,9 +53,25 @@ fn one(path: &Path, out: &Path) {
     let people: f64 = (0..st.pop.len()).filter(|&t| st.town_active[t]).map(|t| st.pop[t]).sum();
     println!("{name}: {} to {}, {towns} towns, {works} works, {people:.0} people", from, g.last_year());
 
+    // December's asking at its prices: all of it, and what stands at a ceiling
+    let P = &g.sim.params;
+    let at_top = |t: usize, k: usize| st.price[(t, k)] >= isostate_core::longrun::ceiling_at(st, P, C, t, k) * (1.0 - 1e-9);
+    let (mut asked, mut top) = (0.0, 0.0);
+    let old: std::collections::BTreeSet<(usize, usize)> = caps::pushes().into_keys().collect();
+    for t in (0..st.T_max).filter(|&t| st.town_active[t]) {
+        for k in (0..C.G).filter(|&k| isostate_core::prices::has_price(st, t, k)) {
+            let v = st.requests[(t, k)] * st.price[(t, k)];
+            asked += v;
+            if old.contains(&(t, k)) && at_top(t, k) {
+                top += v;
+            }
+        }
+    }
+    println!("  asked in December, at its prices: {asked:.0}, of it at a ceiling {top:.0} ({:.1}%)", 100.0 * top / asked);
+
     let all = caps::tallies();
     let mut file = std::io::BufWriter::new(std::fs::File::create(out.join(format!("{name}.tsv"))).expect("the table"));
-    writeln!(file, "site\tkind\tplace\tpassed\thit\tfar\tshare\tfar_share\tweight_share\tweight_far\tmedian\tninety\tmost\tendless\ttags\ttags_hit\ttop").unwrap();
+    writeln!(file, "site\tkind\tplace\tpassed\thit\tfar\tshare\tfar_share\tweight_share\tweight_far\tmedian\tninety\tmost\tendless\tup\tbite\ttags\ttags_hit\ttop").unwrap();
     for &(site, id, kind, place, _) in SITES {
         let Some(t) = all.get(&site) else {
             writeln!(file, "{id}\t{kind}\t{place}\t0").unwrap();
@@ -67,7 +83,7 @@ fn one(path: &Path, out: &Path) {
         let top: Vec<String> = by.iter().take(8).map(|&(k, (p, h, _))| format!("{} {h}/{p}", tag(site, k, st, C))).collect();
         writeln!(
             file,
-            "{id}\t{kind}\t{place}\t{}\t{}\t{}\t{:.4}\t{:.4}\t{:.4}\t{:.4}\t{:.3}\t{:.3}\t{:.4e}\t{}\t{}\t{}\t{}",
+            "{id}\t{kind}\t{place}\t{}\t{}\t{}\t{:.4}\t{:.4}\t{:.4}\t{:.4}\t{:.3}\t{:.3}\t{:.4e}\t{}\t{:.4}\t{:.4}\t{}\t{}\t{}",
             t.passed,
             t.hit,
             t.far,
@@ -79,6 +95,8 @@ fn one(path: &Path, out: &Path) {
             t.ratio(0.9),
             t.most,
             t.endless,
+            share(t.up as f64, t.hit as f64),
+            share(t.bite, t.weight),
             t.by.len(),
             by.len(),
             top.join(", ")
@@ -96,11 +114,12 @@ fn one(path: &Path, out: &Path) {
 fn tag(site: Site, k: usize, st: &isostate_core::state::State, C: &isostate_core::content::Content) -> String {
     use Site::*;
     match site {
-        PriceTop | ShortAtTop | PriceBottom | AnchorStep | PriceStep | OpenAt | DistrictPrice | ExpectPace | LineFull | KitchenShort | LandReach | HandInputs | BasisPace | LandLearn
+        PriceTop | HeldUnpriced | ShortAtTop | PriceBottom | AnchorStep | PriceStep | OpenAt | DistrictPrice | ExpectPace | LineFull | KitchenShort | LandReach | HandInputs | BasisPace | LandLearn
         | PinFloor | TradeCap | ImportRoom | Crumb | PitTake | PitRoom | PitGlut | PitMemory | LineSearch => C.good_name[k].clone(),
         SmallShop | FillFloor | PaidHands | LineHands | HireWorks | SiteRent | Candidates | FoundSize | GrowthStep | GrowthCash | MostSize | IdleYears | IdleCut | LearnTop => {
             C.method_name[k].clone()
         }
+        HireLand | LandPace | LandCrumb | LandAdopt => C.sector_name.get(k).cloned().unwrap_or_else(|| k.to_string()),
         IdeaYear => C.tech_name[k].clone(),
         _ if k < st.town_name.len() => format!("#{k}"),
         _ => k.to_string(),

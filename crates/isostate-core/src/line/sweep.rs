@@ -310,6 +310,16 @@ pub(super) fn sweep(st: &State, C: &Content, P: &Params, hh: &Households, L: &La
         let was = |t: usize| offered[t * G + g];
         let solved = solve(T, &ways, &lists, L.active, &ask_of, L.traded[g], &reach, &mut hh_at, &buys, &next, L.shelf, buyers, &was);
         #[cfg(feature = "caps-count")]
+        for &t in L.active {
+            // (what is asked at the price found, against what every way together gives)
+            let (p, had) = (solved.price[t], solved.need[t]);
+            if let (true, Some(a)) = (p.is_finite() && p > 0.0, ask_of(t)) {
+                let full = solved.set_by[t] == 5;
+                let asked = if full { a.need(a.fixed + if buys(t) { hh_at(t, p) } else { 0.0 }).max(had) } else { had };
+                crate::caps!(LineFull, g, asked * p, if full { asked.max(had * (1.0 + 1e-6)) } else { had }, had);
+            }
+        }
+        #[cfg(feature = "caps-count")]
         for (w, way) in ways.iter().enumerate().filter(|(_, w)| w.from == From::Hand) {
             // (a hand no input held back has no cap)
             let full = way.cap.is_finite() && solved.gives[w] >= way.cap * (1.0 - 1e-9);
@@ -364,7 +374,8 @@ pub(super) fn sweep(st: &State, C: &Content, P: &Params, hh: &Households, L: &La
             crate::caps!(HomeFloor, t, L.home[t], free, free.max(L.home_floor[t]));
             crate::caps!(HomeReach, t, L.home[t], free, free.min(m::exp(top)));
             if free > L.home_floor[t] {
-                crate::caps!(HomePace, t, L.home[t], m::ln(free / omega[t]).abs().max(HOME_HELD), HOME_STEP * m::ln(free / omega[t]).abs().max(HOME_HELD / HOME_STEP));
+                let gap = m::ln(free / omega[t]).abs();
+                crate::caps!(HomePace, t, L.home[t], m::exp(gap), m::exp(HOME_STEP * gap));
             }
         }
         let over = r > 1.0 + HOME_HELD;
