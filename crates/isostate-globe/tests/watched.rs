@@ -14,6 +14,9 @@ use isostate_globe::plates::Frame;
 use isostate_globe::wear::shown;
 use isostate_globe::{Settings, Turn, make, progress, wear};
 
+/// One planet at a time in this file: the watcher would be sent the other test's pictures.
+static ONE: Mutex<()> = Mutex::new(());
+
 /// How many cells of `a` hold the plate `b` has there, as a share.
 fn alike(a: &[u16], b: &[u16]) -> f64 {
     a.iter().zip(b).filter(|(x, y)| x == y).count() as f64 / a.len() as f64
@@ -33,6 +36,7 @@ fn moved(turn: &Turn, grid: &isostate_globe::Grid, a: &Frame, b: &Frame) -> (f64
 
 #[test]
 fn a_planet_watched_is_the_same_and_is_sent_a_picture_after_every_step() {
+    let _one = ONE.lock().unwrap_or_else(|e| e.into_inner());
     let s = Settings { n: 48, eras: 5, steps: 4, ..Settings::default() };
     let plain = make(3, &s);
     let got = Arc::new(Mutex::new(Vec::new()));
@@ -94,6 +98,7 @@ fn a_planet_watched_is_the_same_and_is_sent_a_picture_after_every_step() {
 /// and it is seen after each of its steps in order, on the film's grid, with the rivers asked for.
 #[test]
 fn a_wear_watched_is_the_same_and_is_seen_after_every_step() {
+    let _one = ONE.lock().unwrap_or_else(|e| e.into_inner());
     let mut s = Settings { n: 48, eras: 3, steps: 4, ..Settings::default() };
     (s.wear.n_mid, s.wear.n_fine) = (64, 96);
     let p = make(3, &s);

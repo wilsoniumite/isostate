@@ -225,11 +225,14 @@ fn done(mut loading: ResMut<Loading>, mut begin: ResMut<Begin>, mut next: ResMut
 /// The bar and its words: the planet's making while the view makes it, then the game's.
 fn draw(mut loading: ResMut<Loading>, ask: Option<Res<isostate_planet::Ask>>, view: Option<Res<isostate_planet::View>>, mut words: Query<&mut Text, With<Words>>, mut fill: Query<&mut Node, With<Fill>>, mut cams: Query<&mut Camera, With<LoadingCam>>) {
     // the planet's part of the bar while the view makes it (the game waits to find it in hand)
-    let planet = isostate_core::globeland::progress::now();
     let making = loading.waits_for_view.is_some() && !view.as_ref().is_some_and(|v| isostate_planet::has_planet(v));
     let shown = if making {
-        let wear = view.as_ref().and_then(|v| v.wear.as_ref());
-        (format!("Making the planet: {}", isostate_planet::making_words(&planet, wear)), 0.5 * isostate_planet::making_share(&planet, wear))
+        // (the view's own card, which knows whether this planet's turn has come)
+        let (words, share) = match view.as_ref().and_then(|v| v.making.as_ref()) {
+            Some(m) => (m.words.clone(), m.share),
+            None => ("Starting".to_string(), 0.0),
+        };
+        (format!("Making the planet: {words}"), 0.5 * share)
     } else {
         let (w, part) = now();
         let w = if w.is_empty() { "Starting".to_string() } else { w };

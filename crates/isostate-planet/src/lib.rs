@@ -167,6 +167,10 @@ pub fn planets_made() -> usize {
 }
 
 enum Made {
+    /// The planet must be made, and waits for its turn: one is made at a time in the program.
+    Waits,
+    /// Its turn has come: what the program says of a making is this one's from now on.
+    Begun,
     /// The plates after a step of an era, as they are being made.
     Shot(Box<Shot>),
     /// The plates are done: their film.
@@ -197,6 +201,8 @@ struct Making {
     began: Instant,
     done: bool,
     from: Source,
+    /// Whether it is known that the planet must be made, and has begun to be (`Made::Waits`, `Made::Begun`).
+    turn: Option<bool>,
 }
 
 /// The globe of a planet made and worn: the game's own region found on it
@@ -268,12 +274,14 @@ fn start_making(ask: &Ask) -> Making {
             }
         };
         // one planet made at a time in the program: the page's map may be making this one
+        let _ = tx.send(Made::Waits);
         let _turn = globeland::making_turn();
+        isostate_globe::progress::say("the plates");
+        let _ = tx.send(Made::Begun);
         if let Some(w) = hand() {
             from_hand(w);
             return;
         }
-        isostate_globe::progress::say("the plates");
         MADE.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
         // the plates watched as they move: a picture after every step, the planet the same to the bit
         let shots = tx.clone();
@@ -296,7 +304,7 @@ fn start_making(ask: &Ask) -> Making {
         let g = globe_of(&whole.0, &whole.1, &file);
         let _ = tx.send(Made::Globe(Box::new(g), Some(whole)));
     });
-    Making { rx: Mutex::new(rx), began: Instant::now(), done: false, from }
+    Making { rx: Mutex::new(rx), began: Instant::now(), done: false, from, turn: None }
 }
 
 static CARRIED: Mutex<Option<PathBuf>> = Mutex::new(None);
@@ -412,6 +420,9 @@ pub fn making_words(said: &str, wear: Option<&Wearing>) -> String {
         }
     }
 }
+
+/// What a making's card says while the planet waits for its turn.
+const WAITS: &str = "Waiting for another planet to be done";
 
 /// What the making's card says: its words, how far the making has gone (0 to 1), and for how
 /// long, s; with no clock where the planet is made behind a globe that is there already, for the
@@ -746,7 +757,9 @@ impl Plugin for PlanetPlugin {
             .add_message::<PlanetDone>()
             .add_systems(Update, (enter, receive, ui::over_ui, input, turn_slowly, ui::buttons, ui::timeline_click, advance, draw_today, draw_film, draw_lines, ease_camera, ui::texts, ui::making, ui::legend, busy, leave).chain().run_if(resource_exists::<Ask>))
             // (the flat map after the globe's own drawing; another planet asked for is laid last)
-            .add_systems(Update, (flat::draw, flat::click, ui::settings, ui::grounds_and_keys, remake).chain().after(leave).run_if(resource_exists::<Ask>))
+            // (the flat map's drawing runs with no view too: it lets go of what it painted from)
+            .add_systems(Update, flat::draw.after(leave))
+            .add_systems(Update, (flat::click, ui::settings, ui::grounds_and_keys, remake).chain().after(flat::draw).run_if(resource_exists::<Ask>))
             .add_systems(Update, ahead.after(leave).run_if(resource_exists::<Ask>));
     }
 }
@@ -952,6 +965,9 @@ fn receive(mut commands: Commands, ask: Res<Ask>, making: Option<ResMut<Making>>
     let got: Vec<Made> = making.rx.lock().map(|rx| rx.try_iter().collect()).unwrap_or_default();
     for m in got {
         match m {
+            // (a kept globe that could not be read is made after all)
+            Made::Waits => (making.from, making.turn) = (Source::Made, Some(false)),
+            Made::Begun => making.turn = Some(true),
             Made::Shot(shot) => match view.film.as_mut() {
                 Some(f) if !f.done() => {
                     Arc::make_mut(f).push(*shot);
@@ -1029,23 +1045,34 @@ fn receive(mut commands: Commands, ask: Res<Ask>, making: Option<ResMut<Making>>
         }
     }
     if !making.done {
-        let now = isostate_globe::progress::now();
         view.said = format!("Creating planet · {} s", making.began.elapsed().as_secs());
         // (a globe read back or taken from the hand is there in a moment: no card for it)
-        if making.from == Source::Made {
-            let says = MakingSays { words: making_words(&now, view.wear.as_ref()), share: making_share(&now, view.wear.as_ref()), secs: Some(making.began.elapsed().as_secs() as u32) };
-            view.making = Some(says);
+        if let Some(begun) = making.turn {
+            let (words, share) = making_says(begun, view.wear.as_ref());
+            view.making = Some(MakingSays { words, share, secs: Some(making.began.elapsed().as_secs() as u32) });
         }
     } else {
         // the planet made behind a globe read from its file, for the region picked on it (`ahead`)
-        let behind = (view.region.is_some() && globeland::making_ahead()).then(|| {
-            let now = isostate_globe::progress::now();
-            MakingSays { words: making_words(&now, None), share: making_share(&now, None), secs: None }
+        // (this planet, and not another picked on before it)
+        let ahead = view.region.as_ref().and_then(|_| globeland::making_ahead()).filter(|(name, _)| ask.name().as_ref() == Ok(name));
+        let behind = ahead.map(|(_, begun)| {
+            let (words, share) = making_says(begun, None);
+            MakingSays { words, share, secs: None }
         });
         if view.making != behind {
             view.making = behind;
         }
     }
+}
+
+/// The words and the share of a making that has `begun`, or waits for its turn: the program says
+/// what the one planet being made is at (`progress::now`), whichever it is.
+fn making_says(begun: bool, wear: Option<&Wearing>) -> (String, f32) {
+    if !begun {
+        return (WAITS.into(), 0.0);
+    }
+    let now = isostate_globe::progress::now();
+    (making_words(&now, wear), making_share(&now, wear))
 }
 
 fn spawn_today(commands: &mut Commands, handles: &mut Handles, meshes: &mut Assets<Mesh>, g: &Globe) {
@@ -1961,7 +1988,7 @@ mod tests {
     /// The planet's making, as the tests give it: a channel whose sender the test holds.
     fn given(app: &mut App) -> mpsc::Sender<Made> {
         let (tx, rx) = mpsc::channel();
-        app.insert_resource(Making { rx: Mutex::new(rx), began: Instant::now(), done: false, from: Source::Kept });
+        app.insert_resource(Making { rx: Mutex::new(rx), began: Instant::now(), done: false, from: Source::Kept, turn: None });
         tx
     }
 
@@ -2091,11 +2118,19 @@ mod tests {
     fn the_land_being_worn_is_shown_and_never_as_done() {
         let mut app = host();
         let tx = given(&mut app);
-        app.world_mut().resource_mut::<Making>().from = Source::Made;
         let mut ask = Ask::new(7);
         ask.guest = true;
         app.insert_resource(ask);
         app.update();
+        // behind another planet it says so, and not how far the other has gone
+        assert!(app.world().resource::<View>().making.is_none());
+        let _ = tx.send(Made::Waits);
+        app.update();
+        let says = app.world().resource::<View>().making.clone().expect("a card while it waits");
+        assert_eq!((says.words.as_str(), says.share), (WAITS, 0.0));
+        let _ = tx.send(Made::Begun);
+        app.update();
+        assert!(app.world().resource::<View>().making.as_ref().is_some_and(|m| m.words != WAITS));
         let film = tiny_globe().film;
         let last = (film.total - 1) as f32;
         let _ = tx.send(Made::Film(film));
