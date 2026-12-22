@@ -164,10 +164,18 @@ fn plots_near(look: &Look, at: Spot, want: &PlotWant, chance: Chance) -> Vec<Plo
     const RINGS: [f64; 4] = [0.12, 0.25, 0.5, 1.0];
     for share in RINGS {
         let near = PlotWant { within_m: want.within_m * share, ..want.clone() };
-        let found: Vec<Plot> = look.land.plots(at, &near, look.facts, chance).into_iter().filter(|p| !lies_across_a_street(look, &p.edge)).collect();
+        let found: Vec<Plot> = look.land.plots(at, &near, look.facts, chance).into_iter().filter(|p| !lies_across_a_street(look, &p.edge) && !lies_over_a_river(look, at, p.gate)).collect();
         if !found.is_empty() { return found; }
     }
     Vec::new()
+}
+
+/// Would one have to cross a river to get there? There may be no bridge.
+fn lies_over_a_river(look: &Look, from: Spot, to: Spot) -> bool {
+    /// One can step or wade over anything less.
+    const WADED_M: f32 = 4.0;
+    let way = base::geo::Bounds::of(&[from, to]);
+    look.land.reaches.iter().filter(|(_, r)| r.wide_m > WADED_M && r.line.bounds().meets(&way)).any(|(_, r)| r.line.0.windows(2).any(|w| base::geo::cross(from, to, w[0], w[1])))
 }
 
 fn lies_across_a_street(look: &Look, edge: &Ring) -> bool {

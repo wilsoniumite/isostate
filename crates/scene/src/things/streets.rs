@@ -61,6 +61,20 @@ pub(super) fn put(b: &mut Bench, here: &Here) {
     }
 }
 
+/// Towns as patches of roof, half as large again as the ground they cover, or a small one would
+/// be lost among the fields.
+pub(super) fn from_very_far(b: &mut Bench, here: &Here) {
+    const LARGER_TOWNS: f64 = 1.5;
+    for (_, t) in here.sight.board.towns_alive() {
+        let round = maths::sqrt(seen::steps(t.built_m2.max(20_000) as f64) / maths::PI) * LARGER_TOWNS;
+        if !b.bounds.grown(round * 1.4).holds(t.middle) { continue; }
+        let own = luck(t.key, "its outline from afar");
+        let corners = 9;
+        let ring = Ring((0..corners).map(|k| t.middle.step(maths::TAU * k as f64 / corners as f64, round * own.nth(k).between(0.7, 1.3))).collect());
+        b.taken.push((ring, GroundInk::Roofs));
+    }
+}
+
 fn surroundings(here: &Here, id: StreetId, face: Option<&Face>) -> Around {
     let s = &here.sight.land.streets[id];
     let (half, deep) = here.front(id);

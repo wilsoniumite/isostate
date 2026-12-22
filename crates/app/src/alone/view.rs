@@ -60,8 +60,9 @@ iso-run view: lives a game to a day, or takes a kept one, and photographs it.
                     the day itself
   --size WIDE,HIGH  (default 1600,900)
   --out FILE        (default view.png)
+  --pace            tells how long one picture of the view takes once everything is there
   --cameras FILE    many pictures of one game: a line for each, its name and then the words
-                    above from --at to --bare. --out is then a folder
+                    above from --at to --pace. --out is then a folder
 ",
         setup_help!()
     ),
@@ -69,7 +70,7 @@ iso-run view: lives a game to a day, or takes a kept one, and photographs it.
 };
 
 /// One camera, before the region is there to look its place up in.
-struct Camera { name: String, at: Option<String>, far: Option<f64>, turn: f32, tip: f32, maps: Vec<String>, hills: f32, season: Option<f32>, night: bool, bare: bool, cut: Option<f32>, page: Option<Page> }
+struct Camera { name: String, at: Option<String>, far: Option<f64>, turn: f32, tip: f32, maps: Vec<String>, hills: f32, season: Option<f32>, night: bool, bare: bool, cut: Option<f32>, pace: bool, page: Option<Page> }
 
 impl Camera {
     fn from(name: String, args: &mut Args) -> Result<Camera, String> {
@@ -84,6 +85,7 @@ impl Camera {
             season: args.numbers("season")?.and_then(|s| s.first().map(|s| s.rem_euclid(1.0) as f32)),
             night: args.flag("night"),
             bare: args.flag("bare"),
+            pace: args.flag("pace"),
             cut: args.numbers("cut")?.and_then(|c| c.first().map(|c| *c as f32)),
             page: args.text("page")?.map(|p| page(&p)).transpose()?,
         })
@@ -309,6 +311,7 @@ fn photograph(painter: &mut Painter, stage: &mut Stage, player: &Player, sight: 
         all(&|p| p.placed.len()),
         begun.elapsed().as_millis(),
     );
+    if camera.pace { eprintln!("    one picture in {:.1} ms", painter.pace(&frame, wide, high)); }
     Ok(picture)
 }
 

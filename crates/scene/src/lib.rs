@@ -177,6 +177,8 @@ pub enum GroundInk {
     #[default] Grass, DryGrass, Heath, ForestFloor, Tundra, Sand, RedEarth, Mud, Scree, Salt, Ploughed, Sown, Green, Ripe, Stubble, Meadow, Garden, Yard, Paving,
     Dirt, Gravel, Tar, Ballast, Rock1, Rock2, Rock3, Rock4, Rock5, Rock6, Rock7, Beach, SeaBed, Shallow, Deep, River, Lake, Ice,
     HedgeFoot, Masonry, Concrete, Spoil, Coal, OreRust, OreGold, OreGreen, OreGrey, Marsh,
+    /// A town from so high up that no house can be told from the next.
+    Roofs,
 }
 
 /// One piece standing somewhere.

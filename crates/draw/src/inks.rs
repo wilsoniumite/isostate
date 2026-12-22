@@ -82,6 +82,7 @@ fn ground(ink: GroundInk) -> Shades {
         OreGreen => bare(0x5E9A74, 0.0),
         OreGrey => bare(0x5C7089, 0.0),
         // Ground too wet to farm: rushes and lush grass, with the water between them.
+        Roofs => bare(0xC67A60, 0.8),
         Marsh => alive(0x93976F, 0x8CA66E, 0x87A169, 0x9B9A68, 0xA99F6E),
     }
 }
@@ -144,12 +145,12 @@ fn piece(ink: Ink) -> Shades {
     }
 }
 
-const GROUND: [GroundInk; 47] = {
+const GROUND: [GroundInk; 48] = {
     use GroundInk::*;
     [
         Grass, DryGrass, Heath, ForestFloor, Tundra, Sand, RedEarth, Mud, Scree, Salt, Ploughed, Sown, Green, Ripe, Stubble, Meadow, Garden,
         Yard, Paving, Dirt, Gravel, Tar, Ballast, Rock1, Rock2, Rock3, Rock4, Rock5, Rock6, Rock7, Beach, SeaBed, Shallow, Deep, River, Lake,
-        Ice, HedgeFoot, Masonry, Concrete, Spoil, Coal, OreRust, OreGold, OreGreen, OreGrey, Marsh,
+        Ice, HedgeFoot, Masonry, Concrete, Spoil, Coal, OreRust, OreGold, OreGreen, OreGrey, Marsh, Roofs,
     ]
 };
 const PIECES: [Ink; 52] = {

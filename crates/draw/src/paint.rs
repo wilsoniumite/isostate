@@ -112,6 +112,24 @@ impl Inside {
         crate::shot::png(&self.card, &paper, size)
     }
 
+    pub fn pace(&mut self, frame: &Frame, wide: u32, high: u32) -> f32 {
+        const TIMES: u32 = 20;
+        let size = [wide.max(1), high.max(1)];
+        let dots = size.map(|v| v as f32);
+        let onto = self.card.texture("pace", size, 1, 1, PICTURE, wgpu::TextureUsages::RENDER_ATTACHMENT).create_view(&Default::default());
+        let targets = self.make_targets(size);
+        let begun = Instant::now();
+        for _ in 0..TIMES {
+            self.letters.begin();
+            let (view, _) = self.bring(frame, dots, true);
+            let (marks, _) = self.lay_sheet(frame, view.as_ref(), dots, true);
+            self.compose(frame, view, &marks, &targets, &onto, PICTURE, true);
+            let _ = self.card.device.poll(wgpu::PollType::wait_indefinitely());
+        }
+        self.last = None;
+        begun.elapsed().as_secs_f32() * 1000.0 / TIMES as f32
+    }
+
     // ------------------------------------------------------------ the picture itself
 
     /// Gives back whether anything in it moves by itself, and whether water glitters in it.
