@@ -52,6 +52,7 @@ fn strip() -> Replay {
         town_pop: vec![100.0, 50.0],
         town_urban: vec![10.0, 5.0],
         town_wage: vec![2.0, 3.0],
+        town_living: vec![3.0, 2.0],
         firm_first: Vec::new(),
         firm_len: Vec::new(),
         firm_off: Vec::new(),
@@ -96,6 +97,7 @@ pub(crate) fn strip_years(ny: usize) -> Replay {
     r.town_pop = (0..ny).flat_map(|_| [100.0, 50.0]).collect();
     r.town_urban = (0..ny).flat_map(|_| [10.0, 5.0]).collect();
     r.town_wage = (0..ny).flat_map(|_| [2.0, 3.0]).collect();
+    r.town_living = (0..ny).flat_map(|_| [3.0, 2.0]).collect();
     // grain in both towns; coal only at Brill (the books' prices)
     r.holds.price = (0..ny).flat_map(|_| [1.0, 0.0, 1.5, 0.8]).collect();
     let sector = |name: &str, good: usize, class: u8, digs: bool| crate::replay::Sector { name: name.into(), good, label: name.into(), class, digs, field: if digs { "coal" } else { "fertility" }.into() };
@@ -143,9 +145,9 @@ fn the_sea_is_left_alone_and_land_carries_its_market() {
 fn prices_and_wages_run_from_the_cheapest_town_to_the_dearest() {
     let r = strip();
     let w = wash_year(&r, 0, M::PRICE, 0, None);
-    // the cheapest and the dearest are named in the note; the ends lie a little inside them
+    // the cheapest and the dearest are named in the note, and the scale begins at the cheapest
     assert!(w.legend.note.ends_with("The cheapest market is Ashby at \u{00a3}1.00, the dearest Brill at \u{00a3}1.50."), "{}", w.legend.note);
-    assert_eq!((w.legend.low.as_str(), w.legend.high.as_str()), ("and below", "and above"));
+    assert_eq!((w.legend.low.as_str(), w.legend.high.as_str()), ("lowest \u{00a3}1.00", "and above"));
     assert_eq!(w.legend.range, Some(Range::Year));
     assert_eq!(&tint(&w, 1)[..3], &rgb(MADDER[0]));
     assert_eq!(&tint(&w, 3)[..3], &rgb(MADDER[4]));
@@ -270,7 +272,7 @@ fn the_key_steps_through_every_ready_stack_and_back_to_the_plain_map() {
 fn todays_ten_views_are_ten_rows_and_ready_stacks_and_workers_on_the_land_is_one_more() {
     // the table's words are the ready stacks' and the command line's, each once
     let words: Vec<&str> = M::all().map(|m| m.word()).collect();
-    assert_eq!(words, ["rent", "areas", "reach", "price", "made", "wages", "growth", "residents", "deposits", "traffic", "workers", "people", "urban", "methods", "density", "made_km2", "made_head", "trade", "works", "routes", "migration", "cost", "gap", "used"]);
+    assert_eq!(words, ["rent", "areas", "reach", "price", "made", "wages", "growth", "residents", "deposits", "traffic", "workers", "people", "urban", "methods", "density", "made_km2", "made_head", "trade", "works", "routes", "migration", "cost", "gap", "used", "income"]);
     // (a good's routes lie over its prices: its stack's first row is the Colour's; a town's use is
     // the rings of Where it goes)
     for m in M::all().filter(|&m| m != M::PEOPLE && m != M::URBAN && m != M::ROUTES && m != M::USED) {
@@ -306,7 +308,7 @@ fn the_search_finds_measures_and_a_measure_with_its_good() {
     assert_eq!(words("rent"), ["Rent"]);
     assert_eq!(words("work land"), ["Workers on the land"]);
     // (the price over its cost is found by its price too)
-    assert_eq!(words("price coal"), ["Prices \u{00b7} Coal", "Price over cost \u{00b7} Coal"]);
+    assert_eq!(words("price coal"), ["Prices \u{00b7} Coal", "Price over floor \u{00b7} Coal"]);
     // (a good named alone is first its whole map)
     assert_eq!(words("coal"), ["Coal", "Prices \u{00b7} Coal", "Output \u{00b7} Coal", "Deposits \u{00b7} Coal", "Output per km\u{00b2} \u{00b7} Coal", "Output per head \u{00b7} Coal", "Trade \u{00b7} Coal", "Routes \u{00b7} Coal"]);
     assert!(words("").is_empty() && words("gin").is_empty());
@@ -558,7 +560,7 @@ fn the_trend_is_named_on_the_command_line_and_greyed_where_it_means_nothing() {
     // the change shows on every Colour with a figure at a square or a town: the five with a Trend
     // of their own, and the way to market and the workers on the land
     for kind in M::all() {
-        assert_eq!(trend::trends(kind), matches!(kind, M::RESIDENTS | M::WAGES | M::RENT | M::PRICE | M::MADE | M::REACH | M::WORKERS | M::METHODS | M::DENSITY | M::MADE_KM2 | M::MADE_HEAD | M::COST | M::GAP), "{kind:?}");
+        assert_eq!(trend::trends(kind), matches!(kind, M::RESIDENTS | M::WAGES | M::RENT | M::PRICE | M::MADE | M::REACH | M::WORKERS | M::METHODS | M::DENSITY | M::MADE_KM2 | M::MADE_HEAD | M::COST | M::GAP | M::LIVING), "{kind:?}");
     }
     // a year held, and the change in the measure's own unit, on the command line
     let c = parse("wages+since1755+unit", &r).unwrap();
@@ -891,6 +893,56 @@ fn migration_draws_each_pairs_net_and_rings_the_rest_round_its_towns() {
     assert_eq!((rings[0].0, rings[0].2), (0, false));
     assert_eq!((rings[1].0, rings[1].1, rings[1].2), (1, crate::arcs::RING_MAX, true));
     assert!(rings[0].1 < rings[1].1 && rings[0].1 > 0.0);
+}
+
+/// A key that began at the twentieth town had the largest town's wage of £1.58 read as £4
+/// (planet 7, 1849): the scale of a figure of towns begins at the lowest of them.
+#[test]
+fn the_wages_key_begins_at_its_lowest_town_and_leaves_an_odd_high_one_out() {
+    let mut r = strip_years(1);
+    // the sea, and a square to each of six towns
+    (r.n, r.w) = (7, 7);
+    (r.terrain, r.catch) = (vec![0, 1, 1, 1, 1, 1, 1], (0..7).collect());
+    r.n_towns = 6;
+    r.header.towns = (0..6).map(|i| replay::Town { name: format!("Town {i}"), node: 1 + i, founded: 1750 }).collect();
+    r.town_active = vec![1; 6];
+    r.town_pop = vec![100.0; 6];
+    r.town_wage = vec![1.58, 5.0, 6.0, 7.0, 8.0, 60.0];
+    r.town_living = vec![3.0, 2.0, 2.0, 2.0, 2.0, 0.5];
+    let e = year_ends_as(&r, 0, M::WAGES, 0, false).unwrap();
+    assert_eq!((e.lo, e.hi), (1.58, 8.0));
+    assert_eq!(year_ends_as(&r, 0, M::LIVING, 0, false).unwrap().lo, 0.5);
+}
+
+/// The key gives the lowest town's figure only where the scale begins at that town.
+#[test]
+fn a_key_over_many_years_does_not_call_its_low_end_the_years_lowest_town() {
+    let mut r = strip_years(2);
+    let n = r.town_wage.len() / 2;
+    for w in &mut r.town_wage[n..] {
+        *w *= 3.0;
+    }
+    let low = |k: usize, range| wash(&r, k, M::WAGES, 0, None, Scaling::reckon(&r, k, M::WAGES, 0, range)).legend.low;
+    assert_eq!(low(1, Range::Year), "lowest \u{00a3}6.00");
+    assert_eq!(low(1, Range::Whole), "and below");
+    assert_eq!(low(0, Range::Whole), "lowest \u{00a3}2.00");
+}
+
+#[test]
+fn real_income_is_read_beside_the_regions_and_gives_migration_its_reason() {
+    let mut r = strip_years(2);
+    // 100 people at 3 and 50 at 2, and the people of the poorer town leave for the other
+    assert!((measure::living_region(&r, 1).unwrap() - 8.0 / 3.0).abs() < 1e-5);
+    r.holds.moves = vec![Vec::new(), vec![(1, 0, 30.0)]];
+    let w = wash_year(&r, 1, M::MIGRATION, 0, None);
+    assert_eq!(w.legend.ways, ("Real income".to_string(), vec![("Brill to Ashby".to_string(), "2.00\u{00d7} to 3.00\u{00d7}".to_string())]));
+    assert!(w.legend.note.starts_with("People move toward towns where real income is higher"), "{}", w.legend.note);
+    assert!(said(&r, 1, 1, M::MIGRATION, 0, None).unwrap().ends_with("\nReal income\t3.00\u{00d7} at Ashby"));
+    // after 1900 the pull is the wage and new jobs (city.rs), and the key says that instead
+    r.y0 = 1901;
+    let w = wash_year(&r, 1, M::MIGRATION, 0, None);
+    assert_eq!(w.legend.ways, ("Wage".to_string(), vec![("Brill to Ashby".to_string(), "\u{00a3}3.00 to \u{00a3}2.00".to_string())]));
+    assert_eq!(measure::of_term(&r, "Real income"), Some((M::LIVING, None)));
 }
 
 #[test]

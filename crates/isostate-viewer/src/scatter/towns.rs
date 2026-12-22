@@ -1049,6 +1049,7 @@ mod tests {
             town_pop: vec![0.0; ny],
             town_urban: vec![0.0; ny],
             town_wage: Vec::new(),
+            town_living: Vec::new(),
             firm_first: Vec::new(),
             firm_len: Vec::new(),
             firm_off: Vec::new(),

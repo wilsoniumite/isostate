@@ -1943,6 +1943,7 @@ fn shell(stat: &LiveStatic, content: &iso::content::Content, seed: u64) -> Repla
         town_pop: Vec::new(),
         town_urban: Vec::new(),
         town_wage: Vec::new(),
+        town_living: Vec::new(),
         firm_first: Vec::new(),
         firm_len: Vec::new(),
         firm_off: Vec::new(),
@@ -2310,6 +2311,7 @@ pub fn apply_year(r: &mut Replay, y: &LiveYear) {
         r.town_pop = vec![0.0; ny * nt];
         r.town_urban = vec![0.0; ny * nt];
         r.town_wage = vec![0.0; ny * nt];
+        r.town_living = vec![0.0; ny * nt];
     }
     for t in 0..nt.min(r.n_towns) {
         let i = k * r.n_towns + t;
@@ -2317,6 +2319,7 @@ pub fn apply_year(r: &mut Replay, y: &LiveYear) {
         r.town_pop[i] = y.towns.pop[t];
         r.town_urban[i] = y.towns.urban[t];
         r.town_wage[i] = y.towns.wage[t];
+        r.town_living[i] = y.towns.living[t];
     }
     for t in &y.new_towns {
         debug_assert_eq!(t.id, r.header.towns.len());

@@ -653,6 +653,8 @@ pub(crate) const WIDTH: f32 = 604.0;
 pub(crate) const SIZE: f32 = 13.5;
 pub(crate) const SIDE_GAP: f32 = 22.0;
 const GAP: f32 = goods_list::GAP;
+/// The width of the head's labels (the longest is Running cost).
+const LABEL_W: f32 = 84.0;
 
 fn line() -> Node {
     Node { flex_shrink: 0.0, column_gap: Val::Px(GAP), align_items: AlignItems::Center, ..default() }
@@ -732,7 +734,7 @@ fn body(p: &mut ChildSpawnerCommands, cx: &goods_list::Ctx, c: &Card, walk: &Wal
                     e.insert(crate::overlay::MarkRow);
                 }
                 e.with_children(|r| {
-                    r.spawn((text(f, name, 14.0, MUTED), Node { width: Val::Px(54.0), ..default() }));
+                    r.spawn((text(f, name, 14.0, MUTED), Node { width: Val::Px(LABEL_W), ..default() }));
                     if !value.is_empty() {
                         r.spawn(text(f, value, 15.0, INK));
                     }
@@ -756,14 +758,22 @@ fn body(p: &mut ChildSpawnerCommands, cx: &goods_list::Ctx, c: &Card, walk: &Wal
                 _ => None,
             };
             item(info, "Price", amount.as_deref().unwrap_or(if price.is_some() { "" } else { "–" }), price, "", tips.0, Some(crate::overlay::M::PRICE));
+            // what running costs the firms that make it now, a unit: no rent or equipment, which the
+            // Cost floor counts, so the floor of a good heavy in plant can be the higher (the present year's card alone has it)
+            if let Some(u) = &c.unit_cost {
+                let name = |t: usize| cx.r.header.towns.get(t).map_or("a town", |x| x.name.as_str());
+                let rows = u.towns.iter().take(8).map(|&(t, cost, _)| row(name(t), crate::overlay::coin(cost as f32))).collect();
+                let v = crate::overlay::coin(u.mean as f32);
+                item(info, "Running cost", &v, None, "", Some(TipBody::term(words::glossary(), "running_cost", Some(v.clone()), rows)), None);
+            }
             // the reckoning: what it cost to make or bring, the region's from each town's by what the
             // town made and brought in, and its four parts
             // (its four parts as a bar in the inks of the Value of output's bar: hours as wages,
             // ground as rent, waiting as profit, carriage as transport; the shares in the tooltip)
             if let Some(g) = good {
                 if let Some((cost, parts, tip)) = cost_row(cx, g) {
-                    info.spawn((line(), Interaction::default(), Tip::new("Cost", tip), crate::overlay::MarkRow)).with_children(|r| {
-                        r.spawn((text(f, "Cost", 14.0, MUTED), Node { width: Val::Px(54.0), ..default() }));
+                    info.spawn((line(), Interaction::default(), Tip::new("Cost floor", tip), crate::overlay::MarkRow)).with_children(|r| {
+                        r.spawn((text(f, "Cost floor", 14.0, MUTED), Node { width: Val::Px(LABEL_W), ..default() }));
                         r.spawn(text(f, &crate::overlay::coin(cost), 15.0, INK));
                         r.spawn(Node { width: Val::Px(84.0), height: Val::Px(9.0), margin: UiRect::left(Val::Px(6.0)), border_radius: BorderRadius::all(Val::Px(4.5)), overflow: Overflow::clip(), ..default() }).with_children(|bar| {
                             for (s, [red, green, blue]) in parts.into_iter().zip(COST_INKS) {

@@ -162,7 +162,7 @@ pub fn good_parts(s: &Stack) -> Option<[bool; GOOD_PARTS]> {
 }
 
 /// The stacks ready made: today's ten views, in the order of their old chips, then the new.
-pub static READY: [Ready; 25] = [
+pub static READY: [Ready; 26] = [
     Ready { word: "rent", name: "Rent", stack: colour(M::RENT), range: None },
     Ready { word: "areas", name: "Market areas", stack: by_market(M::AREAS), range: None },
     Ready { word: "reach", name: "Reach", stack: colour(M::REACH), range: None },
@@ -189,12 +189,14 @@ pub static READY: [Ready; 25] = [
     // who moved from town to town, and who came by sea, with the towns by their people
     Ready { word: "migration", name: "Migration", stack: Stack::PLAIN.on(Base::Faded).with(Row::Flows, M::MIGRATION).with(Row::Towns, M::PEOPLE), range: None },
     // the reckoning: what a good costs each town to make or bring in, and its price over that
-    Ready { word: "cost", name: "Cost to make", stack: by_market(M::COST), range: None },
-    Ready { word: "gap", name: "Price over cost", stack: by_market(M::GAP), range: Some(Range::Year) },
+    Ready { word: "cost", name: "Cost floor", stack: by_market(M::COST), range: None },
+    Ready { word: "gap", name: "Price over floor", stack: by_market(M::GAP), range: Some(Range::Year) },
     // the column's first questions of a good (20 December): who makes it, the towns as discs by
     // their output with the figure under each name; what it costs, the price written under each
     Ready { word: "makers", name: "Who makes it", stack: good_stack([true, false, false]), range: Some(Range::Year) },
     Ready { word: "costs", name: "What it costs", stack: good_stack([false, false, true]), range: Some(Range::Year) },
+    // what draws people from town to town, to be read beside Migration
+    Ready { word: "income", name: "Real income", stack: by_market(M::LIVING), range: None },
     // all three at once, as a good chosen on the map's search opens (map-read, 21 December)
     Ready { word: "good", name: "Its whole map", stack: good_stack([true, true, true]), range: Some(Range::Year) },
 ];

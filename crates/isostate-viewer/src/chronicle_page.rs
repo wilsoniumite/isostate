@@ -46,6 +46,8 @@ const PAD_X: f32 = 26.0;
 /// The chart's room: the page's, less its padding and the room kept for the thumb.
 const CHART_W: f32 = PAGE_W - 2.0 * PAD_X - ui::THUMB_ROOM - 4.0;
 const CHART_H: f32 = 120.0;
+/// What the longest figure of the people ("4.66 million") is wider than the chart's own gutter.
+const PEOPLE_ROOM: f32 = 24.0;
 
 /// How tall a slice of the picture is, in pixels: small enough that the slice's
 /// camera is never the largest a windowless run has (layout.rs takes the
@@ -534,7 +536,7 @@ fn spawn_body(p: &mut ChildSpawnerCommands, f: &Handle<Font>, images: &mut Asset
             let acc = HAND_INK.to_srgba().to_u8_array();
             let years = pg.people.len();
             let second = pg.wage.iter().any(|v| v.is_finite()).then_some(&pg.wage[..]);
-            let c = crate::chart::Chart { width: CHART_W, height: CHART_H, line: &pg.people, second, accent: [acc[0], acc[1], acc[2]], mark: years.saturating_sub(1), years, first_year: pg.first_year, months: false };
+            let c = crate::chart::Chart { width: CHART_W - PEOPLE_ROOM, height: CHART_H, line: &pg.people, second, accent: [acc[0], acc[1], acc[2]], mark: years.saturating_sub(1), years, first_year: pg.first_year, months: false };
             let mut pl = crate::chart::plot(&c);
             // (ticks of one ink at a time; the hand's last, over the news)
             let mut inks: Vec<[u8; 3]> = pg.ticks.iter().map(|t| t.1).collect();
@@ -549,7 +551,8 @@ fn spawn_body(p: &mut ChildSpawnerCommands, f: &Handle<Font>, images: &mut Asset
             }
             let people = |v: f32| people_words(v);
             let ratio = |v: f32| format!("{v:.2}");
-            crate::chart::spawn_painted(col, f, images, &c, pl, &people, &ratio);
+            // (in from the page's edge by what "4.66 million" is wider than the chart's own gutter)
+            col.spawn(Node { padding: UiRect::left(Val::Px(PEOPLE_ROOM)), ..default() }).with_children(|col| crate::chart::spawn_painted(col, f, images, &c, pl, &people, &ratio));
         });
     }
     // the chronicle: each half-century, its items oldest first

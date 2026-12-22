@@ -1364,7 +1364,9 @@ pub fn year_ends_as(r: &Replay, k: usize, kind: M, which: usize, log: bool) -> O
         let top = vals.iter().copied().fold(f32::MIN, f32::max);
         vals.retain(|&m| m >= top - TRACE.ln());
     }
-    ranges::year_ends(vals, spec.pinned.map(|p| measured(p, spec.log)))
+    // (the views of towns whose scale begins at the lowest of them: `M::from_lowest`)
+    let least = vals.iter().copied().filter(|v| v.is_finite()).reduce(f32::min).filter(|_| kind.from_lowest() && !spec.log);
+    ranges::year_ends(vals, least.or(spec.pinned.map(|p| measured(p, spec.log))))
 }
 
 /// The ends a view is painted with: the range chosen, and the ends it gives,
@@ -1446,6 +1448,9 @@ pub struct Legend {
     /// the marks a row puts on the map at three sizes, as large as they are drawn, each with the
     /// figure it stands for: the discs' and rings' radius, the lines' width, in pixels
     pub shapes: Vec<(Shape, f32, String)>,
+    /// the Migration view's reason: what draws people, and for each of the largest arcs its two
+    /// towns with that figure at each
+    pub ways: (String, Vec<(String, String)>),
 }
 
 /// A mark of the map as its legend shows it.
@@ -1726,6 +1731,7 @@ pub fn trend_wash(r: &Replay, k: usize, kind: M, which: usize, since: impl Into<
         ratio: None,
         missing: Vec::new(),
         shapes: Vec::new(),
+        ways: Default::default(),
     };
     Wash { under, cells, legend, soft, lines }
 }
@@ -3040,7 +3046,7 @@ pub const GOOD_ASKS: [(&str, &str); 3] = [("makers", "Who makes it"), ("trade", 
 /// More views.
 pub const GROUPS: [(&str, &[&str]); 2] = [
     ("The land", &["deposits", "rent", "reach", "workers", "areas", "traffic"]),
-    ("The people", &["residents", "growth", "wages", "density", "migration"]),
+    ("The people", &["residents", "growth", "wages", "income", "density", "migration"]),
 ];
 
 fn legend_card(
@@ -3449,6 +3455,11 @@ fn legend_head(p: &mut bevy::ecs::hierarchy::ChildSpawnerCommands, f: &Handle<Fo
 /// A legend's marks at their sizes on the map (`Legend::shapes`): the discs and rings nested,
 /// each figure on a short line from its top; the lines one over another, each beside its figure.
 fn legend_shapes(p: &mut bevy::ecs::hierarchy::ChildSpawnerCommands, f: &Handle<Font>, l: &Legend, card_w: f32) {
+    legend_marks(p, f, l, card_w);
+    legend_ways(p, f, l, card_w);
+}
+
+fn legend_marks(p: &mut bevy::ecs::hierarchy::ChildSpawnerCommands, f: &Handle<Font>, l: &Legend, card_w: f32) {
     let is_line = |s: &&(Shape, f32, String)| matches!(s.0, Shape::Line | Shape::Moves);
     let round: Vec<&(Shape, f32, String)> = l.shapes.iter().filter(|s| !is_line(s)).collect();
     let lines: Vec<&(Shape, f32, String)> = l.shapes.iter().filter(is_line).collect();
@@ -3496,6 +3507,26 @@ fn legend_shapes(p: &mut bevy::ecs::hierarchy::ChildSpawnerCommands, f: &Handle<
             }
         });
     }
+}
+
+/// Why people went: what draws them, and that figure at the two ends of each of the largest arcs.
+fn legend_ways(p: &mut bevy::ecs::hierarchy::ChildSpawnerCommands, f: &Handle<Font>, l: &Legend, card_w: f32) {
+    let (term, ways) = &l.ways;
+    if ways.is_empty() {
+        return;
+    }
+    p.spawn(Node { flex_direction: FlexDirection::Column, width: Val::Px(card_w), row_gap: Val::Px(1.0), margin: UiRect::vertical(Val::Px(2.0)), ..default() }).with_children(|col| {
+        let row = |col: &mut bevy::ecs::hierarchy::ChildSpawnerCommands, a: &str, b: &str, ink: Color| {
+            col.spawn(Node { justify_content: JustifyContent::SpaceBetween, column_gap: Val::Px(8.0), ..default() }).with_children(|row| {
+                row.spawn((text(f, a, 12.0, ink), TextLayout::default().with_no_wrap(), Node { flex_shrink: 1.0, overflow: Overflow::clip_x(), ..default() }));
+                row.spawn((text(f, b, 12.0, ink), TextLayout::default().with_no_wrap(), Node { flex_shrink: 0.0, ..default() }));
+            });
+        };
+        row(col, "Largest moves", term, MUTED);
+        for (towns, figures) in ways {
+            row(col, towns, figures, INK);
+        }
+    });
 }
 
 /// How long a line of the legend is drawn, in pixels.
