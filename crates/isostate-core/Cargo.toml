@@ -17,7 +17,7 @@ name = "isostate-core"
 path = "src/main.rs"
 
 # The tests: one program for nearly every file of tests/, each a module of tests/all.rs, so that a
-# build of the tests links six programs where it linked one for each file (ninety-nine on 15 December
+# build of the tests links seven programs where it linked one for each file (ninety-nine on 15 December
 # 2026), each with the whole core in it (docs/rules/README.md, "Running the tests"). A file of tests/
 # named neither there nor here is run by nothing, which tests/all.rs's every_file_of_tests_is_run
 # catches.
@@ -51,6 +51,12 @@ path = "tests/prospect.rs"
 [[test]]
 name = "lists"
 path = "tests/lists.rs"
+
+# Puts its program's threads behind a window's frame (threads::behind), which is for the whole
+# process: among the others it would leave every test after it a step below the normal priority.
+[[test]]
+name = "behind"
+path = "tests/behind.rs"
 
 [features]
 # Extra observations in the monthly market for the on-demand Mac comparison.

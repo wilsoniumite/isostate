@@ -76,6 +76,8 @@ pub struct Reached {
     asked: f32,
     /// whether the line says the pace reached
     held: bool,
+    /// the pace a year should go at (`YearWork::year`)
+    year: f32,
 }
 
 /// How far back the pace reached is read, in seconds: long enough to take in
@@ -92,13 +94,15 @@ const SLOWER: f32 = 0.85;
 const KEPT: f32 = 0.95;
 
 impl Reached {
-    /// The clock at `t` after `secs` of real time, running at `asked` years a second.
-    pub fn feed(&mut self, secs: f64, t: f32, asked: f32) {
+    /// The clock at `t` after `secs` of real time, asked for `asked` years a second, where a year
+    /// should go at `year` (`YearWork::year`).
+    pub fn feed(&mut self, secs: f64, t: f32, asked: f32, year: f32) {
         let jumped = self.seen.back().is_some_and(|&(_, last)| t < last || t - last > 1.0);
         if (asked - self.asked).abs() > 1e-6 || jumped {
             self.forget();
             self.asked = asked;
         }
+        self.year = year;
         self.seen.push_back((secs, t));
         while self.seen.len() > 2 && secs - self.seen[1].0 >= REACHED_OVER {
             self.seen.pop_front();
@@ -125,12 +129,14 @@ impl Reached {
     }
 
     /// The pace reached, in words, where the simulation holds the clock back: "a year every 3.1
-    /// seconds", "1.4 years a second"; None while the clock keeps the speed asked.
+    /// seconds", "1.4 years a second"; None while the clock keeps the speed asked. In the first
+    /// `REACHED_LEAST` seconds, before a pace reached can be read, the pace a year
+    /// should go at.
     pub fn words(&self) -> Option<String> {
-        if !self.held {
-            return None;
+        match self.rate() {
+            Some(rate) => self.held.then(|| pace_words(rate)),
+            None => (!self.seen.is_empty() && self.year < SLOWER * self.asked).then(|| pace_words(self.year)),
         }
-        self.rate().map(pace_words)
     }
 }
 
@@ -257,6 +263,15 @@ pub fn months_due(into: f32, lead: f32, lead_turn: f32) -> usize {
     if into + lead_turn >= 1.0 - SLACK / 12.0 { 12 } else { by_month }
 }
 
+/// How many months should have been asked for with `months` of them in, where the clock has slowed
+/// to the work's own pace: the next one before the one in hand is done, so that the thread never
+/// waits. December is asked for only once November is in, a frame's wait: a month asked for cannot
+/// be taken back, and a clock stopped after December was asked for is put on to January when the
+/// year arrives (`game::settle`).
+pub fn months_ahead(months: usize) -> usize {
+    if months >= 11 { 12 } else { (months + 2).min(11) }
+}
+
 /// How long a month takes to work out, and a year's end with its December,
 /// in seconds, before either has been timed: on the long side for a debug
 /// build, so the first year of a game does not keep the clock waiting.
@@ -271,11 +286,147 @@ pub fn lead_years(took: Option<f32>, guess: f32, rate: f32) -> f32 {
     ((took.unwrap_or(guess) * 1.5 + 0.1) * rate).clamp(0.0, 1.0)
 }
 
+/// December's call, which brings the year's end with it, in ordinary months, before one has been
+/// timed: 3.6 to 9 on planet 7 on a cloud machine, 5 to 9 through the window on eight processors
+/// (docs/DEVLOG.md, 21 December 2026, "The clock rolls"). Rather too long than too short: a year
+/// done early costs the clock nothing, and one done late leaves it standing.
+const TURN_MONTHS: f32 = 6.0;
+
+/// The part of a piece of work's length that is taken as still to do while it runs over the time
+/// it was given, so that the clock slows into the end of December and does not run into it and
+/// stand. Picked by hand: at 0.3 a year's end half as long again as the last one's is still under
+/// half a second of a clock that stands, and a year worked out on time is never held up by it.
+const STILL_TO_DO: f32 = 0.3;
+
+/// How long each month's work took the last two times it was done, December's with the year's end:
+/// what the clock goes by to say when the year in progress will be worked out.
+#[derive(Clone, Copy, Default, Debug)]
+pub struct YearWork {
+    /// the last time and the time before it (the last time again, where there was only one)
+    took: [Option<(f32, f32)>; 12],
+    /// the last month timed, December left out
+    month: Option<f32>,
+}
+
+impl YearWork {
+    /// Month `month` (0 for January, 11 for December with the year's end) took `secs`.
+    pub fn timed(&mut self, month: usize, secs: f32) {
+        let took = &mut self.took[month.min(11)];
+        *took = Some((secs, took.map_or(secs, |(last, _)| last)));
+        if month < 11 {
+            self.month = Some(secs);
+        }
+    }
+
+    /// How long month `month` should take: as long as it took last year or the year before,
+    /// whichever was the shorter. One month held up by the machine (thirteen seconds have been
+    /// seen) would else slow the whole of the next year, which would be done long before the clock
+    /// had gone through it, with orders refused all the while.
+    fn guess(&self, month: usize) -> f32 {
+        self.took[month].map(|(last, before)| last.min(before)).unwrap_or_else(|| {
+            let ordinary = self.month.unwrap_or(MONTH_GUESS);
+            if month < 11 { ordinary } else { (ordinary * TURN_MONTHS).max(TURN_GUESS) }
+        })
+    }
+
+    /// How long the year's end should take with its December, once one has been timed.
+    pub fn turn(&self) -> Option<f32> {
+        self.took[11].map(|_| self.guess(11))
+    }
+
+    /// The pace of a whole year at the speed `asked`: that speed, or a year in the time its twelve
+    /// months should take. What the line under the date says before a pace reached can be read;
+    /// `pace` is the clock's own at one moment, and falls to nearly nothing in a month that runs
+    /// over its time.
+    pub fn year(&self, asked: f32) -> f32 {
+        asked.min(1.0 / (0..12).map(|m| self.guess(m)).sum::<f32>().max(1e-3))
+    }
+
+    /// How fast the clock goes, in years a second: the speed asked, or, where the simulation cannot
+    /// keep it, the pace that brings the clock to the end of each month still to come no sooner
+    /// than that month is worked out, and to the end of December as the year is. Until 21 December
+    /// 2026 it ran the months at the speed asked and stood at December's end, two seconds and more
+    /// of every late year. `into` is how far into the year in progress the clock stands, in years,
+    /// with `months` of its months in (12 when only the year's end is to come) and `spent` seconds
+    /// gone on the next. Behind the year in progress (`into` below nought) the years are all there,
+    /// and the speed asked is kept.
+    pub fn pace(&self, asked: f32, into: f32, months: usize, spent: f32) -> f32 {
+        if into < 0.0 {
+            return asked;
+        }
+        let next = months.min(11);
+        let now = self.guess(next);
+        let mut due = (now - spent).max(STILL_TO_DO * now);
+        let mut rate = asked;
+        for month in next..12 {
+            if month > next {
+                due += self.guess(month);
+            }
+            rate = rate.min(((month + 1) as f32 / 12.0 - into).max(0.0) / due.max(1e-3));
+        }
+        rate
+    }
+
+    /// Where the clock stands, in years into the year in progress, a frame of `dt` seconds after
+    /// it stood at `into`. A frame that begins behind the turn goes on past it at the new year's
+    /// own pace: at the speed asked, two years a second, one frame would go through most of a
+    /// January, and the clock would stand until that month was worked out.
+    pub fn roll(&self, asked: f32, into: f32, dt: f32, months: usize, spent: f32) -> f32 {
+        let past = into + dt * asked;
+        if into < 0.0 && past > 0.0 {
+            past / asked * self.pace(asked, 0.0, months, spent)
+        } else {
+            into + dt * self.pace(asked, into, months, spent)
+        }
+    }
+
+    /// Seconds each month took the last time it was done, for a script to print.
+    pub fn said(&self) -> String {
+        self.took.iter().map(|t| t.map_or("-".to_string(), |(s, _)| format!("{s:.2}"))).collect::<Vec<_>>().join(" ")
+    }
+}
+
 /// The furthest the clock may run with `months` months of the year after
 /// year's end `latest` worked out: into the first month still to come, and
 /// not past its end, so a month is never shown as over before it is.
 pub fn frontier(latest: usize, months: usize) -> f32 {
     at(latest, (months + 1).min(12)) - 0.001
+}
+
+/// The clock's longest stand: the most real time it took over a tenth of a month, which counts a
+/// crawl too slow to see as a stand. The bar under the date is a month wide, so at a tenth of a
+/// month a stand is a bar that does not move. Fed each frame the clock runs.
+#[derive(Default, Clone, Debug)]
+pub struct Stands {
+    /// (seconds, the clock) at each frame since the clock was a tenth of a month back
+    seen: std::collections::VecDeque<(f64, f32)>,
+    /// the longest so far, in seconds, and the clock where it was
+    pub longest: (f32, f32),
+    /// the longest of each year of the clock, by its whole part
+    pub by_year: std::collections::BTreeMap<usize, f32>,
+}
+
+/// How far the clock must have gone for it not to have stood, in years: a tenth of a month.
+pub const STIRS: f32 = 0.1 / 12.0;
+
+impl Stands {
+    pub fn feed(&mut self, secs: f64, t: f32) {
+        if self.seen.back().is_some_and(|&(_, last)| t < last) {
+            self.seen.clear();
+        }
+        self.seen.push_back((secs, t));
+        while self.seen.len() > 2 && t - self.seen[1].1 >= STIRS {
+            self.seen.pop_front();
+        }
+        // the time from when the clock was last a tenth of a month back (a stand still going on
+        // is counted as it goes)
+        let stood = (secs - self.seen[usize::from(t - self.seen[0].1 >= STIRS)].0) as f32;
+        if stood > self.longest.0 {
+            self.longest = (stood, t);
+        }
+        let year = self.by_year.entry(t.floor() as usize).or_default();
+        *year = year.max(stood);
+    }
 }
 
 /// A year takes at least this many seconds for the seasons to go by the date:
@@ -296,7 +447,7 @@ mod tests {
             secs += 1.0 / 60.0;
             let into = (secs % 3.0) as f32;
             t = (secs / 3.0).floor() as f32 + (into * 2.0).min(1.0);
-            r.feed(secs, t, 2.0);
+            r.feed(secs, t, 2.0, 2.0);
         }
         let rate = r.rate().unwrap();
         assert!((rate - 1.0 / 3.0).abs() < 0.1, "{rate}");
@@ -304,12 +455,15 @@ mod tests {
         // a clock that keeps its speed says the button's own pace
         let mut k = Reached::default();
         for i in 0..600 {
-            k.feed(i as f64 / 60.0, i as f32 / 60.0 / 12.0, 1.0 / 12.0);
+            k.feed(i as f64 / 60.0, i as f32 / 60.0 / 12.0, 1.0 / 12.0, 1.0 / 12.0);
         }
         assert_eq!(k.words(), None);
         // and a jump back forgets what was seen
-        k.feed(10.1, 0.0, 1.0 / 12.0);
-        assert_eq!(k.rate(), None);
+        k.feed(10.1, 0.0, 1.0 / 12.0, 1.0 / 12.0);
+        assert_eq!((k.rate(), k.words()), (None, None));
+        // before a pace reached can be read, a clock slowed to the work's pace says that one
+        k.feed(10.2, 0.0, 1.0, 0.2);
+        assert_eq!((k.rate(), k.words().as_deref()), (None, Some("a year every 5.0 seconds")));
         assert_eq!(pace_words(1.42), "1.4 years a second");
         assert_eq!(pace_words(1.0), "a year a second");
         assert_eq!(pace_words(0.05), "a year every 20 seconds");
@@ -444,6 +598,70 @@ mod tests {
         }
         // before the year in progress (the clock is in the past) nothing is due
         assert_eq!(months_due(-0.5, 0.1, 0.1), 0);
+    }
+
+    #[test]
+    fn a_late_clock_asks_for_december_only_once_november_is_in() {
+        let asked: Vec<usize> = (0..12).map(months_ahead).collect();
+        assert_eq!(asked, [2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 11, 12]);
+    }
+
+    #[test]
+    fn the_clock_goes_no_faster_than_the_year_is_worked_out() {
+        let mut w = YearWork::default();
+        // nothing timed: the guesses, by which January is no longer than another month
+        assert!((w.pace(9.0, 0.0, 0, 0.0) - 1.0 / (11.0 * MONTH_GUESS + TURN_GUESS)).abs() < 1e-3);
+        // a month timed stands for the rest, and December for six of them
+        w.timed(0, 0.4);
+        assert!((w.pace(9.0, 1.0 / 12.0, 1, 0.0) - (11.0 / 12.0) / (10.0 * 0.4 + 6.0 * 0.4)).abs() < 1e-3);
+        for m in 0..12 {
+            w.timed(m, if m < 11 { 0.4 } else { 1.6 });
+        }
+        // a year of 6 s at two years a second goes at a sixth of a year a second, all the way
+        assert!((w.pace(2.0, 0.0, 0, 0.0) - 1.0 / 6.0).abs() < 1e-4);
+        assert!((w.pace(2.0, 0.25, 3, 0.2) - 0.75 / 4.6).abs() < 1e-4);
+        // at a month a second the year is worked out in time, and the clock keeps its speed
+        assert_eq!(w.pace(START_SPEED, 0.0, 0, 0.0), START_SPEED);
+        // behind the year in progress it keeps the speed asked
+        assert_eq!(w.pace(2.0, -0.4, 0, 0.0), 2.0);
+        // a year's end over its time slows the clock and never stops it dead short of the turn
+        assert!(w.pace(2.0, 0.99, 11, 5.0) > 0.0);
+        assert_eq!(w.pace(2.0, 1.0, 12, 1.0), 0.0);
+        // the frame that crosses the turn goes no further into the new year than its pace allows
+        assert!((w.roll(2.0, -0.02, 0.03, 0, 0.0) - 0.02 / 6.0).abs() < 1e-4);
+        assert!((w.roll(2.0, -0.2, 0.03, 0, 0.0) + 0.14).abs() < 1e-4);
+        assert!((w.roll(2.0, 0.0, 0.03, 0, 0.0) - 0.03 / 6.0).abs() < 1e-4);
+        // the line under the date says a year in six seconds, also while a month runs over its time
+        assert_eq!(pace_words(w.year(2.0)), "a year every 6.0 seconds");
+        assert_eq!(w.year(START_SPEED), START_SPEED);
+        // one December of thirteen seconds changes nothing, and a second one does
+        w.timed(11, 13.0);
+        assert!((w.pace(2.0, 0.0, 0, 0.0) - 1.0 / 6.0).abs() < 1e-4);
+        w.timed(11, 13.0);
+        assert!((w.pace(2.0, 0.0, 0, 0.0) - 1.0 / 17.4).abs() < 1e-4);
+        w.timed(11, 1.6);
+        assert!((w.pace(2.0, 0.0, 0, 0.0) - 1.0 / 6.0).abs() < 1e-4);
+        // a January long two years running is not run through and stood at the end of
+        w.timed(0, 1.5);
+        w.timed(0, 1.5);
+        assert!((w.pace(2.0, 0.0, 0, 0.0) - 1.0 / 12.0 / 1.5).abs() < 1e-4);
+    }
+
+    #[test]
+    fn a_stand_is_the_time_over_a_tenth_of_a_month() {
+        let mut s = Stands::default();
+        // a year of ten seconds that rolls for nine and stands for one
+        for i in 0..=1000 {
+            let secs = i as f64 / 100.0;
+            s.feed(secs, ((secs / 9.0) as f32).min(0.999));
+        }
+        assert!((s.longest.0 - 1.0).abs() < 0.12, "{:?}", s.longest);
+        // and one that rolls all the way does not
+        let mut s = Stands::default();
+        for i in 0..=1000 {
+            s.feed(i as f64 / 100.0, i as f32 / 1000.0);
+        }
+        assert!(s.longest.0 < 0.12, "{:?}", s.longest);
     }
 
     #[test]

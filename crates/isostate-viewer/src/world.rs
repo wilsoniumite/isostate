@@ -2309,6 +2309,7 @@ pub(crate) mod tests {
             town_pop: Vec::new(),
             town_urban: Vec::new(),
             town_wage: Vec::new(),
+            town_living: Vec::new(),
             firm_first: Vec::new(),
             firm_len: Vec::new(),
             firm_off: Vec::new(),

@@ -766,24 +766,14 @@ fn begin_again_on_a_region_this_version_makes_otherwise_says_so() {
     }
 }
 
-/// `ISOSTATE_SAVES` names one folder for the whole program, so the tests that
-/// set it take turns: each holds this while it does.
-static SAVES_FOLDER: std::sync::Mutex<()> = std::sync::Mutex::new(());
-
-fn saves_folder_held() -> std::sync::MutexGuard<'static, ()> {
-    // (a test that failed while holding it has let it go all the same)
-    SAVES_FOLDER.lock().unwrap_or_else(|held| held.into_inner())
-}
-
 #[test]
 fn a_sandbox_is_kept_in_its_session_and_a_plain_start_goes_on_with_it() {
     // The sessions folder (docs/designs/sandbox.md at v0.6.0, 6.8, 8a). Island 7
     // under the game's rules as they stand; the case holds what is kept and gone on with, not what
     // the island does, so it leans on no one island's history and sets no rule by name.
     use isostate_core::inspect::{Thing, Told};
-    let _held = saves_folder_held();
     let dir = saves::test_dir("session-test");
-    unsafe { std::env::set_var("ISOSTATE_SAVES", &dir) };
+    let _named = saves::SavesNamed::new(Some(&dir));
     let file = saves::session(7);
     assert_eq!(file, dir.join("sandbox").join("island-7.isosave"));
     let sandbox = |fresh| Opening { seed: 7, fresh, ..default() };
@@ -855,16 +845,14 @@ fn a_sandbox_is_kept_in_its_session_and_a_plain_start_goes_on_with_it() {
     // and a place that was named is the place
     assert_eq!(Opening { save: Some("x.json".into()), ..default() }.keeping(), Keeping::Named("x.json".into()));
 
-    unsafe { std::env::remove_var("ISOSTATE_SAVES") };
     let _ = std::fs::remove_dir_all(&dir);
 }
 
 #[test]
 fn a_session_is_left_alone_by_pictures_and_scripts_and_a_spoiled_one_is_never_written_over() {
     // ISOSTATE_SAVES is this test's while it holds the folder: the other tests name their files
-    let _held = saves_folder_held();
     let dir = saves::test_dir("autosave-test");
-    unsafe { std::env::set_var("ISOSTATE_SAVES", &dir) };
+    let _named = saves::SavesNamed::new(Some(&dir));
     let file = saves::session(7);
     let kept_in = file.parent().unwrap().to_path_buf();
 
@@ -1055,7 +1043,6 @@ fn a_session_is_left_alone_by_pictures_and_scripts_and_a_spoiled_one_is_never_wr
     assert_eq!(i.live.unread, None);
     drop(i);
 
-    unsafe { std::env::remove_var("ISOSTATE_SAVES") };
     let _ = std::fs::remove_dir_all(&dir);
 }
 
@@ -1605,9 +1592,8 @@ fn saved_at(file: &std::path::Path) -> Option<(i64, usize)> {
 /// (a playtester lost 25 years to one press, 21 December 2026).
 #[test]
 fn a_take_back_over_more_than_a_year_keeps_the_game_as_it_stood_in_the_load_list() {
-    let _held = saves_folder_held();
     let dir = saves::test_dir("kept-before-take-back");
-    unsafe { std::env::set_var("ISOSTATE_SAVES", &dir) };
+    let _named = saves::SavesNamed::new(Some(&dir));
     let mut a = Table::open(&Opening { seed: 7, fresh: true, ..default() });
     assert!(a.live.kept);
     let town = a.towns()[0];
@@ -1633,7 +1619,6 @@ fn a_take_back_over_more_than_a_year_keeps_the_game_as_it_stood_in_the_load_list
     let game = opened(&kept[0].path);
     assert_eq!((game.last_year(), game.month, game.orders.len()), (year, 0, edits), "it opens as the game of {}", year + 1);
     drop(a);
-    unsafe { std::env::remove_var("ISOSTATE_SAVES") };
     let _ = std::fs::remove_dir_all(&dir);
 }
 
@@ -1857,7 +1842,10 @@ fn a_games_goods_figures_are_its_recordings() {
     eprintln!("goods card replay index: {} bytes for {} goods", b.record.as_ref().unwrap().bytes(), b.names.len());
     for set in [group, Set::Good(g)] {
         let card = tell(s, Thing::Goods(set, k)).unwrap().card.unwrap();
-        assert_eq!(*card, crate::goods_card::from_bytes(&bytes, &rec, k, set));
+        // (what a unit costs its firms is the present's, which a recording does not hold)
+        assert_eq!(card.unit_cost.is_some(), matches!(set, Set::Good(_)) && card.output > 0.0, "{set:?}");
+        let books = isostate_core::goods_groups::Card { unit_cost: None, ..*card };
+        assert_eq!(books, crate::goods_card::from_bytes(&bytes, &rec, k, set));
     }
     let t = std::time::Instant::now();
     for _ in 0..20 {

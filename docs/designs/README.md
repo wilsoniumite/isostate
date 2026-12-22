@@ -17,6 +17,7 @@
 | [reckoning.md](reckoning.md) | What a thing costs to make here, town by town, in hours, ground, waiting and carriage; the resting state. Written 18 December |
 | [opening.md](opening.md) | 1750 peopled as the land feeds; an old country beside new land. Written 18 December |
 | [given.md](given.md) | What the game takes as given (the planet, what can be made of it, the human animal, the rate at 10%) and what comes out. Written 19 December |
+| [wage-bounds.md](wage-bounds.md) | The wage between its bounds, read in played histories: what the machine costs above it, what a month at home makes below, and neither holding it; the floor's rule and the card's band, on paper. Written 22 December |
 | [supply.md](supply.md) | Every way of getting a good, cheapest first: the price as the cost of the last unit needed, and a plan read at the price it leaves. Written 19 December |
 | [regions.md](regions.md) | Bigger regions, more towns |
 | [schedule.md](schedule.md) | Ideas on history's schedule: no idea before history's year, then found where its precursors are in use. Written 19 December |
@@ -24,6 +25,7 @@
 | [politics.md](politics.md) | The book of laws, and who wants what: every law a cause the rules read, a group's stand reckoned from the books, laws that come by voice and not by date. Written 21 December |
 | [twin.md](twin.md) | The region left alone: the same region played again from before the first edit, dashed on every chart, and the butterfly that says how far to trust the gap. Written 21 December |
 | [who-moves.md](who-moves.md) | A new town's people traced: a market area relabelled at its founding and after, and migration held only by its cap; what limits moving in the world, by cause. Written 21 December |
+| [assets-1.0.md](assets-1.0.md) | What 1.0 needs drawn: what is drawn today, what the simulation knows with no picture, the assets ranked in waves, and what the simulation should learn first. Written 22 December |
 
 **What they lean on.** Older, shorter now, still right in what they decide. Where one of them and a page above disagree, the page above is right.
 

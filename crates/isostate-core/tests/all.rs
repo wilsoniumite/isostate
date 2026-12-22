@@ -13,12 +13,14 @@
 //! on Windows most of the time the gate spent building the tests went on that
 //! (docs/rules/README.md, "Running the tests", has the numbers).
 //!
-//! Five files stay programs of their own, named in the crate's Cargo.toml with
+//! Six files stay programs of their own, named in the crate's Cargo.toml with
 //! the reason for each: `golden_game` (named by the gate, which must see it
 //! fail alone to take the hashes again, by `reanchor.py` and by the Mac and
 //! Linux workflow), `globeland`, `planet_hand` and `prospect` (each sets
-//! where its program keeps planets, which would move every other test's), and
-//! `lists` (named by the gate's fast path). The crate's `autotests = false`
+//! where its program keeps planets, which would move every other test's),
+//! `lists` (named by the gate's fast path), and `behind` (it puts its
+//! program's threads a step below the normal priority, which would hold back
+//! every test after it). The crate's `autotests = false`
 //! means that a file of this folder is compiled only where it is named, here
 //! or there: a new file is named here, in its place in the order, unless it
 //! sets something for its whole program (where planets are kept, a variable of

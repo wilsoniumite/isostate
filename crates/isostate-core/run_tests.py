@@ -3,9 +3,9 @@
 usage: python crates/isostate-core/run_tests.py [--release | --profile NAME] [--quick] [--slowest N]
                                                 [--timeout SECONDS] [-- ARGS FOR EVERY TEST PROGRAM]
 
-`cargo test -p isostate-core` builds eight test programs (the library's own tests, the command's,
-tests/all.rs, which gathers nearly every file of tests/ into one, and the five kept apart that the
-crate's Cargo.toml names: golden_game, globeland, planet_hand, prospect and lists) and the examples, to
+`cargo test -p isostate-core` builds nine test programs (the library's own tests, the command's,
+tests/all.rs, which gathers nearly every file of tests/ into one, and the six kept apart that the
+crate's Cargo.toml names: golden_game, globeland, planet_hand, prospect, lists and behind) and the examples, to
 see that they compile, and runs the programs one after another, then the doc tests. (Until 15 December 2026 each file
 of tests/ was a program of its own, ninety-nine in all, each linked on its own.) Most of its wall time is
 spent on the three or four longest tests while the machine's other cores stand idle. This builds the same
