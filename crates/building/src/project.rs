@@ -271,6 +271,23 @@ impl Project {
         }
     }
 
+    /// The dearest loan it can bear: what it should earn on everything that will be owed on it
+    /// when it stands, and not on the last bricks alone. A pound for the last brick may be
+    /// worth a hundred to whoever builds, but its interest has to come out of the same rent
+    /// as that on all the pounds before it.
+    fn bears_a_year(&self, look: &Look) -> f64 {
+        let owed: f64 = look.books.owes(self.party()).into_iter().map(|d| match look.books.deal(d).terms {
+            Terms::Loan { owed, .. } => owed.to_f64(),
+            _ => 0.0,
+        }).sum();
+        let all = (owed + self.still_to_pay(look)).max(1.0);
+        if self.plan.a_year.is_some() {
+            self.hope().earns_on(all)
+        } else {
+            look.given(&cost::WAITING) * (self.bill / all).max(1.0)
+        }
+    }
+
     fn hope(&self) -> cost::Hope {
         cost::Hope { a_year: self.brings(), grows: self.grows, years: self.years, wait: self.weeks_left() / 52.0, scrap: 0.0, patience: self.patience() }
     }
@@ -361,7 +378,7 @@ impl Project {
         let covered = look.given(&given::COVERED);
         let soon = [now.max(ahead(covered * 0.5)), now.max(ahead(covered)), now.max(ahead(covered * 2.0))];
         let (kind, pledge) = self.loan();
-        let top = self.return_on_rest(look);
+        let top = self.bears_a_year(look);
         buying::coin(look, tray, &by, kind, pledge, soon, top, self.pays_back_in(look));
     }
 
