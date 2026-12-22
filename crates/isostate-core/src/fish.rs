@@ -145,6 +145,7 @@ pub fn year(st: &mut State, caught: &[f64], unit_t: f64) {
         let s = st.fish_stock[c];
         let taken = caught.get(c).copied().unwrap_or(0.0) * unit_t / full;
         st.fish_stock[c] = (s + REGROW * s * (1.0 - s) - taken).clamp(LEAST_STOCK, 1.0);
+        crate::caps!(FishLeast, 0, 1.0, (s + REGROW * s * (1.0 - s) - taken).min(1.0), st.fish_stock[c]);
     }
 }
 

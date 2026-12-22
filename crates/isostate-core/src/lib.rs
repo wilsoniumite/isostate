@@ -31,6 +31,7 @@ pub mod ages;
 pub mod by_month;
 pub mod can_make;
 pub mod canals;
+pub mod caps;
 pub mod care;
 pub mod carriage;
 pub mod carting;

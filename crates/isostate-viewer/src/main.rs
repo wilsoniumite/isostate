@@ -2106,6 +2106,7 @@ fn game_plugins(app: &mut App, measure_plan: Option<String>, bare: bool) {
     app.add_systems(Update, season_clock.after(advance_time).before(seasons));
     // which of the trees' meshes show is settled in one place, by the season and the map view together
     app.add_systems(Update, (show_trees, own_leaves).after(seasons));
+    app.add_systems(Update, year::show_near);
     // and the ground is told what of them it paints far off, where they have gone (canopy.rs)
     app.add_systems(Update, (canopy::compose, canopy::tell_ground).chain().after(seasons));
     // an edit taken back: what came after it is forgotten in the frame its answer is read, before the

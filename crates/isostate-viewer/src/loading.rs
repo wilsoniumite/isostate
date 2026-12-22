@@ -225,10 +225,14 @@ fn done(mut loading: ResMut<Loading>, mut begin: ResMut<Begin>, mut next: ResMut
 /// The bar and its words: the planet's making while the view makes it, then the game's.
 fn draw(mut loading: ResMut<Loading>, ask: Option<Res<isostate_planet::Ask>>, view: Option<Res<isostate_planet::View>>, mut words: Query<&mut Text, With<Words>>, mut fill: Query<&mut Node, With<Fill>>, mut cams: Query<&mut Camera, With<LoadingCam>>) {
     // the planet's part of the bar while the view makes it (the game waits to find it in hand)
-    let planet = isostate_core::globeland::progress::now();
     let making = loading.waits_for_view.is_some() && !view.as_ref().is_some_and(|v| isostate_planet::has_planet(v));
     let shown = if making {
-        (format!("Making the planet: {}", if planet.is_empty() { "starting".to_string() } else { planet.clone() }), 0.5 * planet_part(&planet))
+        // (the view's own card, which knows whether this planet's turn has come)
+        let (words, share) = match view.as_ref().and_then(|v| v.making.as_ref()) {
+            Some(m) => (m.words.clone(), m.share),
+            None => ("Starting".to_string(), 0.0),
+        };
+        (format!("Making the planet: {words}"), 0.5 * share)
     } else {
         let (w, part) = now();
         let w = if w.is_empty() { "Starting".to_string() } else { w };
@@ -253,34 +257,6 @@ fn draw(mut loading: ResMut<Loading>, ask: Option<Res<isostate_planet::Ask>>, vi
     }
 }
 
-/// How far the planet's making has gone, by what it says (`progress`), as a share of its time:
-/// each step is said as it begins, so a step's share is filled once the next is said. The shares
-/// were measured on planet 7 (the wear example, 21 December 2026): the plates 159 of the 430
-/// processor seconds, about 0.37; then the rivers' wear on three grids, the first 5% of the
-/// wear's time, the second 27% and the third 53%, and the ice, the climate again and the water
-/// the last 16%. They were half and half, a third to each grid, until then.
-fn planet_part(said: &str) -> f32 {
-    const PLATES: f32 = 0.37;
-    // where each of the wear's three grids begins, as a share of the wear's time
-    const GRIDS: [f32; 3] = [0.0, 0.047, 0.317];
-    let of = |s: &str| -> Option<(f32, f32)> {
-        let tail = s.rsplit(", ").next()?;
-        let mut w = tail.split_whitespace();
-        let (_, i, _, n) = (w.next()?, w.next()?.parse::<f32>().ok()?, w.next()?, w.next()?.parse::<f32>().ok()?);
-        Some((i, n.max(1.0)))
-    };
-    if said.starts_with("the plates") {
-        0.02 + (PLATES - 0.02) * of(said).map_or(0.0, |(i, n)| (i - 1.0).max(0.0) / n)
-    } else if said.starts_with("the rivers' wear") {
-        let begun = of(said).map_or(0.0, |(i, n)| if n == 3.0 { GRIDS[(i as usize).clamp(1, 3) - 1] } else { (i - 1.0).max(0.0) / n });
-        PLATES + (0.97 - PLATES) * begun
-    } else if said.is_empty() {
-        0.0
-    } else {
-        0.97
-    }
-}
-
 /// The planet's view taken away with the Loading (what the Loading made itself goes as it ends: program.rs).
 fn leave(world: &mut World) {
     if world.contains_resource::<isostate_planet::Ask>() {
@@ -294,16 +270,16 @@ fn leave(world: &mut World) {
 
 #[cfg(test)]
 mod tests {
-    use super::*;
+    use isostate_planet::making_share;
 
     #[test]
     fn the_planets_making_fills_the_first_half_of_the_bar_in_order() {
         let steps = ["", "the plates", "the plates, era 1 of 5", "the plates, era 5 of 5", "the rivers' wear", "the rivers' wear, grid 2 of 3", "the game's region"];
-        let parts: Vec<f32> = steps.iter().map(|s| planet_part(s)).collect();
+        let parts: Vec<f32> = steps.iter().map(|s| making_share(s, None)).collect();
         assert!(parts.windows(2).all(|w| w[0] <= w[1]), "{parts:?}");
-        // the plates' share of the planet's time, measured (`planet_part`)
-        assert!((planet_part("the rivers' wear") - 0.37).abs() < 1e-6);
-        assert!(planet_part("the rivers' wear, grid 3 of 3") > planet_part("the rivers' wear, grid 2 of 3") + 0.1);
+        // the plates' share of the planet's time, measured (`making_share`)
+        assert!((making_share("the rivers' wear", None) - 0.37).abs() < 1e-6);
+        assert!(making_share("the rivers' wear, grid 3 of 3", None) > making_share("the rivers' wear, grid 2 of 3", None) + 0.1);
         assert!(parts.iter().all(|p| (0.0..=1.0).contains(p)));
     }
 }

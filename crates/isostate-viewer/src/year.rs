@@ -109,6 +109,8 @@ pub enum Drawn {
     /// the same material for what lies flat on the ground, casting no shadow:
     /// the works' yards and ponds, the farm lanes, the roads, the railway's track
     Flat,
+    /// as `Flat`, and shown only while the camera is near (`network::PATHS_FROM`): the paths
+    Near,
     /// the smoke's own blended material, casting no shadow
     Smoke,
     /// what is green all year of a group of trees: always shown (`Evergreen`)
@@ -161,7 +163,8 @@ pub const MESHES: &[YearMesh] = &[
     YearMesh { name: "smoke", word: "smoke", each_group: false, make: Make::Scatter(|m, _| std::mem::take(&mut m.smoke)), drawn: Drawn::Smoke, camera: true, goes: Goes::Before(3), made: 3 },
     YearMesh { name: "yards and lanes", word: "lanes", each_group: false, make: Make::Scatter(|m, _| std::mem::take(&mut m.lanes)), drawn: Drawn::Flat, camera: false, goes: Goes::Before(2), made: 6 },
     YearMesh { name: "roads", word: "roads", each_group: false, make: Make::Lines(|n| std::mem::take(&mut n.roads)), drawn: Drawn::Flat, camera: false, goes: Goes::Before(4), made: 4 },
-    YearMesh { name: "railway", word: "rails", each_group: false, make: Make::Lines(|n| std::mem::take(&mut n.rails)), drawn: Drawn::Flat, camera: false, goes: Goes::Before(5), made: 5 },
+    YearMesh { name: "railway", word: "rails", each_group: false, make: Make::Lines(|n| std::mem::take(&mut n.rails)), drawn: Drawn::Flat, camera: false, goes: Goes::Before(6), made: 5 },
+    YearMesh { name: "paths", word: "paths", each_group: false, make: Make::Lines(|n| std::mem::take(&mut n.paths)), drawn: Drawn::Near, camera: false, goes: Goes::Before(5), made: 7 },
 ];
 
 /// One mesh of a year: the row of the table it is of, and its group of trees
@@ -294,10 +297,24 @@ pub fn spawn(commands: &mut Commands, handles: &[Handle<Mesh>], table: &[YearMes
             Drawn::Built => commands.spawn((Mesh3d(h), MeshMaterial3d(mats.built.clone()), Whole)),
             Drawn::Smoke => commands.spawn((Mesh3d(h), MeshMaterial3d(mats.smoke.clone()), NotShadowCaster, Whole)),
             Drawn::Flat => commands.spawn((Mesh3d(h), MeshMaterial3d(mats.flat.clone()), NotShadowCaster, Whole)),
+            Drawn::Near => commands.spawn((Mesh3d(h), MeshMaterial3d(mats.flat.clone()), NotShadowCaster, Whole, NearOnly)),
         }
         .id();
         // (the entity that draws the mesh, and the first of those that draw its pieces)
         drawers.0[i] = vec![e];
+    }
+}
+
+/// A mesh drawn only while the camera is near (`Drawn::Near`).
+#[derive(Component)]
+pub struct NearOnly;
+
+/// The paths shown while the camera is within `network::PATHS_FROM` of where it looks, and hidden
+/// from further off. (A path is by then under a pixel wide on a screen 1080 high.)
+pub fn show_near(orbit: Res<Orbit>, mut q: Query<&mut Visibility, With<NearOnly>>) {
+    let now = if orbit.dist <= network::PATHS_FROM { Visibility::Inherited } else { Visibility::Hidden };
+    for mut v in &mut q {
+        v.set_if_neq(now);
     }
 }
 
@@ -794,7 +811,7 @@ pub(crate) fn build_scenery(table: &[YearMesh], r: &Replay, g: &Ground, slots: &
     laps.at("the networks");
     // (built again for the camera, the year's roads, its trains and its carts stay as they are)
     let (mut nets, rails, rounds) = if built == Built::Camera {
-        (network::Nets { roads: Default::default(), rails: Default::default() }, Vec::new(), Vec::new())
+        (network::Nets { roads: Default::default(), paths: Default::default(), rails: Default::default() }, Vec::new(), Vec::new())
     } else {
         // (the last: the carters' rounds, along the roads just drawn, for the carts to take with the year)
         (network::year_nets(r, g, cen, k, lk), trains::rail_paths(r, g, cen, k), trains::year_rounds(r, g, cen, k))
@@ -1163,7 +1180,7 @@ mod tests {
     /// is green all year and whichever of the leaves and the bare limbs the
     /// season shows; then, group by group, the other.
     fn todays_hand_over(phase: f32) -> Vec<String> {
-        let mut want: Vec<String> = ["houses", "works", "yards and lanes", "smoke", "roads", "railway"].map(String::from).to_vec();
+        let mut want: Vec<String> = ["houses", "works", "yards and lanes", "smoke", "roads", "paths", "railway"].map(String::from).to_vec();
         for g in 0..LEAF_GROUPS {
             want.push(format!("trees {g} evergreen"));
             want.push(format!("trees {g} {}", if in_leaf(phase, g) { "leaves" } else { "bare limbs" }));
@@ -1205,14 +1222,14 @@ mod tests {
         let mut all: Vec<String> = list(MESHES).into_iter().map(|p| name(MESHES, p)).collect();
         all.sort();
         let mut want = trees(0..LEAF_GROUPS, &["evergreen", "leaves", "bare limbs"]);
-        want.extend(["houses", "works", "smoke", "yards and lanes", "roads", "railway"].map(String::from));
+        want.extend(["houses", "works", "smoke", "yards and lanes", "roads", "railway", "paths"].map(String::from));
         want.sort();
         assert_eq!(all, want);
         // the handles are made and the entities spawned as `setup_world` made them: each
         // group of trees, then the houses, the works, the smoke, the roads, the railway and
         // the yards and lanes last
         let mut made = trees(0..LEAF_GROUPS, &["evergreen", "leaves", "bare limbs"]);
-        made.extend(["houses", "works", "smoke", "roads", "railway", "yards and lanes"].map(String::from));
+        made.extend(["houses", "works", "smoke", "roads", "railway", "yards and lanes", "paths"].map(String::from));
         assert_eq!(names(&made_order(MESHES)), made);
         // the hand-over is as it was, at every phase of the year, and so is the queue
         let mut assets = Assets::<Mesh>::default();
@@ -1234,9 +1251,9 @@ mod tests {
         // the fingerprints' line and the bench's count go by these words, in this order
         let mut words: Vec<&str> = MESHES.iter().map(|m| m.word).collect();
         words.dedup();
-        assert_eq!(words, ["trees", "houses", "works", "smoke", "lanes", "roads", "rails"]);
+        assert_eq!(words, ["trees", "houses", "works", "smoke", "lanes", "roads", "rails", "paths"]);
         let line = counts(MESHES, &meshes_of(MESHES));
-        assert_eq!(line, format!("trees {} (of them bare limbs {}), houses 3, works 3, smoke 3, lanes 3, roads 3, rails 3", 9 * LEAF_GROUPS, 3 * LEAF_GROUPS));
+        assert_eq!(line, format!("trees {} (of them bare limbs {}), houses 3, works 3, smoke 3, lanes 3, roads 3, rails 3, paths 3", 9 * LEAF_GROUPS, 3 * LEAF_GROUPS));
         // the trees are fingerprinted as one mesh, group by group
         let meshes = meshes_of(MESHES);
         let trees: Builder = meshes[..3 * LEAF_GROUPS].iter().fold(Builder::default(), |mut all, b| {
@@ -1246,7 +1263,7 @@ mod tests {
         assert!(sums(MESHES, &meshes).starts_with(&format!("trees {:016x}, houses {:016x}, ", mesh_sum(&trees), mesh_sum(&meshes[3 * LEAF_GROUPS]))));
         // each is drawn in what `setup_world` drew it in
         let drawn = |n: &str| MESHES.iter().find(|m| m.name == n).unwrap().drawn;
-        assert_eq!(["houses", "works", "smoke", "yards and lanes", "roads", "railway", "evergreen", "leaves", "bare limbs"].map(drawn), [Drawn::Built, Drawn::Built, Drawn::Smoke, Drawn::Flat, Drawn::Flat, Drawn::Flat, Drawn::Evergreen, Drawn::Leaves, Drawn::Bare]);
+        assert_eq!(["houses", "works", "smoke", "yards and lanes", "roads", "railway", "paths", "evergreen", "leaves", "bare limbs"].map(drawn), [Drawn::Built, Drawn::Built, Drawn::Smoke, Drawn::Flat, Drawn::Flat, Drawn::Flat, Drawn::Near, Drawn::Evergreen, Drawn::Leaves, Drawn::Bare]);
     }
 
     /// Spawn a table's meshes into a world of their own: for each entity in the
@@ -1347,7 +1364,7 @@ mod tests {
         // and the works in the material winter lies on, the smoke, and what lies flat (the
         // roads, the railway and the yards and lanes last), casting no shadow
         let mut want: Vec<String> = (0..LEAF_GROUPS).flat_map(|g| [format!("trees {g} evergreen in evergreen, Evergreen"), format!("trees {g} leaves in leaves, Leaves({g})"), format!("trees {g} bare limbs in bare, BareLimbs({g}), hidden")]).collect();
-        want.extend(["houses in built", "works in built", "smoke in smoke, no shadow", "roads in flat, no shadow", "railway in flat, no shadow", "yards and lanes in flat, no shadow"].map(String::from));
+        want.extend(["houses in built", "works in built", "smoke in smoke, no shadow", "roads in flat, no shadow", "railway in flat, no shadow", "yards and lanes in flat, no shadow", "paths in flat, no shadow"].map(String::from));
         assert_eq!(said, want);
         // and their handles were made in the same order, so the meshes' numbers are as they were
         assert!(in_order);
@@ -1370,7 +1387,7 @@ mod tests {
         // they are when the year is built again for the camera, and going to the card after the
         // railway; their handle is made after every other
         let mut table = MESHES.to_vec();
-        table.push(YearMesh { name: "canals", word: "canals", each_group: false, make: Make::Own(canal), drawn: Drawn::Flat, camera: false, goes: Goes::Before(6), made: 7 });
+        table.push(YearMesh { name: "canals", word: "canals", each_group: false, make: Make::Own(canal), drawn: Drawn::Flat, camera: false, goes: Goes::Before(7), made: 8 });
         let table = &table[..];
         let parts = list(table);
         let at = parts.len() - 1;
@@ -1412,7 +1429,7 @@ mod tests {
         let prints: Vec<(usize, u64)> = sc.meshes.iter().map(print_of).collect();
         let (pieces, _, corners) = queue_whole(table, sc.meshes.clone(), &handles, Some(&prints), true, 0.5);
         let mut want = todays_hand_over(0.5);
-        want.insert(6, "canals".to_string());
+        want.insert(7, "canals".to_string());
         assert_eq!(queued(table, &handles, &pieces), want);
         assert_eq!(corners, sc.meshes.iter().map(|b| b.pos.len()).sum::<usize>());
         let (camera, rest, _) = queue_whole(table, sc.meshes.clone(), &handles, None, false, 0.5);

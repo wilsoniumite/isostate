@@ -705,6 +705,7 @@ fn plan_trunk(st: &mut State, C: &Content, P: &Params, year: i64, budget: f64, r
             continue;
         }
         let first = !*started && in_hand(st) <= 0.0;
+        crate::caps!(RoadBudget, 0, 1.0, cost, if first { cost } else { cost.min(room.max(0.0)) });
         if cost > *room && !first {
             continue;
         }
@@ -846,6 +847,7 @@ fn plan_bypass(st: &mut State, C: &Content, P: &Params, year: i64, budget: f64, 
             continue;
         }
         let first = !*started && in_hand(st) <= 0.0;
+        crate::caps!(RoadBudget, 0, 1.0, cost, if first { cost } else { cost.min(room.max(0.0)) });
         if cost > *room && !first {
             continue;
         }

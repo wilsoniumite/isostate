@@ -271,6 +271,52 @@ pub fn road_bridge(solid: &mut MeshBuf, b: &RoadBridge, ground: &dyn Fn(f32, f32
     }
 }
 
+/// A footbridge's planks: how wide they lie, and how thick; how high its middle stands over the
+/// water, and how high its handrails over the planks.
+const FOOT_WIDE: f32 = 0.013;
+const FOOT_THICK: f32 = 0.0018;
+const FOOT_CLEAR: f32 = 0.013;
+const FOOT_RAIL: f32 = 0.005;
+
+/// A timber footbridge carrying a path over a canal, where `road_bridge` would carry a road: planks
+/// from bank to bank in a low bow a boat passes under, with a handrail either side from the play
+/// distance and nearer. Of `b` it reads all but `main`.
+pub fn foot_bridge(solid: &mut MeshBuf, b: &RoadBridge, ground: &dyn Fn(f32, f32) -> f32, pal: &Palette) {
+    crate::tally::note("footbridge", Vec::new);
+    let wood = *pal.timber.planks;
+    // (from a little way back on either bank)
+    let reach = b.half + 0.01;
+    let side = Vec3::new(-b.along.y, 0.0, b.along.x);
+    let bank = |s: f32| {
+        let p = b.at + b.along * (reach * s);
+        ground(p.x, p.y).max(b.level) + 0.0015
+    };
+    let (h0, h1) = (bank(-1.0), bank(1.0));
+    let bow = (b.level + FOOT_CLEAR - 0.5 * (h0 + h1)).max(0.004);
+    let at = |t: f32, out: f32, up: f32| {
+        let p = b.at + b.along * (reach * (2.0 * t - 1.0));
+        Vec3::new(p.x, h0 + (h1 - h0) * t + bow * 4.0 * t * (1.0 - t) + up, p.y) + side * out
+    };
+    let e = 0.5 * FOOT_WIDE;
+    // (no finer than the play level's grain, `scale::faults`)
+    let rail = if b.detail == Detail::Near { 0.0011 } else { 0.0013 };
+    let n = if b.detail == Detail::Far { 2 } else { 6 };
+    for i in 0..n {
+        let (t0, t1) = (i as f32 / n as f32, (i + 1) as f32 / n as f32);
+        solid.quad(at(t0, e, 0.0), at(t1, e, 0.0), at(t1, -e, 0.0), at(t0, -e, 0.0), shade(wood, if i % 2 == 0 { 1.0 } else { 0.95 }));
+        solid.quad(at(t0, e, -FOOT_THICK), at(t1, e, -FOOT_THICK), at(t1, e, 0.0), at(t0, e, 0.0), shade(wood, 0.85));
+        solid.quad(at(t1, -e, -FOOT_THICK), at(t0, -e, -FOOT_THICK), at(t0, -e, 0.0), at(t1, -e, 0.0), shade(wood, 0.8));
+        if b.detail != Detail::Far {
+            for s in [e, -e] {
+                solid.beam(at(t0, s, FOOT_RAIL), at(t1, s, FOOT_RAIL), rail, shade(wood, 0.9));
+                if i > 0 {
+                    solid.beam(at(t0, s, -FOOT_THICK), at(t0, s, FOOT_RAIL), rail, shade(wood, 0.8));
+                }
+            }
+        }
+    }
+}
+
 /// A road carried over standing water where it cannot go round (the drowned
 /// mouth of a river, a creek, and on the new land a lake or a tideway): a
 /// long, low bridge of stone from one dry bank to the other (Lexi 117,
@@ -581,6 +627,22 @@ mod tests {
         road_bridge(&mut m, &bridge(half, main), &|_, _| 0.01, &Palette::standard());
         assert!(m.is_sound());
         m
+    }
+
+    #[test]
+    fn a_footbridge_is_smaller_than_a_lanes_bridge_and_clears_the_water() {
+        for detail in [Detail::Far, Detail::Play, Detail::Near] {
+            let b = RoadBridge { detail, ..bridge(0.015, false) };
+            let mut m = MeshBuf::default();
+            foot_bridge(&mut m, &b, &|_, _| 0.002, &Palette::standard());
+            assert!(m.is_sound());
+            let wide = m.pos.iter().map(|p| p[2].abs()).fold(0.0, f32::max);
+            assert!(wide < 0.35 * b.width(), "{wide}");
+            let top = m.pos.iter().map(|p| p[1]).fold(0.0, f32::max);
+            assert!((0.012..0.03).contains(&top), "{top}");
+            // (its planks over the middle of the water)
+            assert!(m.pos.iter().filter(|p| p[0].abs() < 0.001).all(|p| p[1] > 0.009));
+        }
     }
 
     /// Whether any triangle of the bridge's +z face covers the point (x, y) of that face.

@@ -295,12 +295,14 @@ pub fn month(st: &mut State, C: &Content, P: &Params, budget: &[f64], unit: &Mat
             ((0.5 * b - gp.beta * spare) / (gp.room_min * (1.0 - gp.beta)).max(1e-12)).max(0.0)
         };
         g.rent[t] += (aim - g.rent[t]) / 3.0;
+        crate::caps!(RentPace, t, n, aim, g.rent[t]);
         // each head takes room_min (1 - beta) + beta spare / rent, and pays the rent of it
         let above = match (bend, rref) {
             (Some(e), Some(r0)) => gp.beta * spare * m::powf(g.rent[t].max(0.0) / r0, 1.0 - e),
             _ => gp.beta * spare,
         };
         let bill = (n * (g.rent[t] * gp.room_min * (1.0 - gp.beta) + above)).min(cap);
+        crate::caps!(RentHalf, t, n, n * (g.rent[t] * gp.room_min * (1.0 - gp.beta) + above), bill);
         let charged = ((1.0 - w) * old + w * bill).min(cap).min(0.5 * budget[t]);
         pay[t] = charged;
         g.paid[t] += charged;
@@ -364,6 +366,8 @@ pub fn year_start(st: &mut State, C: &Content, P: &Params, year: i64) {
             let d = st.ground.dens[c];
             let step = gp.dens_rate * d;
             st.ground.dens[c] = if aim > d { (d + step).min(aim) } else { (d - step).max(aim) };
+            crate::caps!(DensTop, i, st.town_room[c], (cell / r0).max(0.0).sqrt().max(1.0), aim);
+            crate::caps!(DensPace, i, st.town_room[c], aim, st.ground.dens[c]);
         }
     }
 }

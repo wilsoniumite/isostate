@@ -8,8 +8,9 @@ use std::sync::Mutex;
 
 use super::{give_to_hand, making_turn, planet_name, whole_in_hand, GlobeParams};
 
-/// The planet being made ahead (`make_ahead`), by its name, while it is.
-static AHEAD: Mutex<Option<String>> = Mutex::new(None);
+/// The planet being made ahead (`make_ahead`), by its name, while it is, and whether its making
+/// has begun (false while it waits for its turn behind another).
+static AHEAD: Mutex<Option<(String, bool)>> = Mutex::new(None);
 
 /// Begin making the planet of island `seed` under the knobs `g` on a thread of
 /// its own, behind the window's (`threads::behind`), and give it to the hand
@@ -32,7 +33,7 @@ pub fn make_ahead(seed: u64, g: &GlobeParams) {
         if a.is_some() {
             return;
         }
-        *a = Some(name);
+        *a = Some((name, false));
     }
     let g = g.clone();
     let begun = std::thread::Builder::new().name("the planet, ahead".into()).spawn(move || {
@@ -41,6 +42,11 @@ pub fn make_ahead(seed: u64, g: &GlobeParams) {
             let _turn = making_turn();
             if whole_in_hand(seed, &g).is_none() {
                 isostate_globe::progress::say("the plates");
+                if let Ok(mut a) = AHEAD.lock()
+                    && let Some(a) = a.as_mut()
+                {
+                    a.1 = true;
+                }
                 let p = isostate_globe::make(seed, &s);
                 isostate_globe::progress::say("the rivers' wear");
                 let w = isostate_globe::wear(&p);
@@ -59,7 +65,8 @@ pub fn make_ahead(seed: u64, g: &GlobeParams) {
     }
 }
 
-/// Whether a planet is being made ahead (`make_ahead`).
-pub fn making_ahead() -> bool {
-    AHEAD.lock().is_ok_and(|a| a.is_some())
+/// The planet being made ahead (`make_ahead`), by its name (`planet_name`), and whether its making
+/// has begun: what the program says of a making (`progress::now`) is this planet's only then.
+pub fn making_ahead() -> Option<(String, bool)> {
+    AHEAD.lock().ok().and_then(|a| a.clone())
 }

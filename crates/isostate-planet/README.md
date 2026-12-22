@@ -1,6 +1,6 @@
 # isostate-planet
 
-The planet's own view: a globe turned in the hand, its layers, the plates' film from the planet's start to today (seen as the planet forms, where it is made here), and a region picked on it for a game. The start page opens it in its own window (**On the globe**, on the menu and on the new game's card; the viewer's `src/start_page/globe.rs`), where it is the only place a planet and its region are chosen. It also runs alone.
+The planet's own view: a globe turned in the hand, its layers, the plates' film from the planet's start to today (seen as the planet forms, where it is made here, and then the land as the rivers wear it), and a region picked on it for a game. The start page opens it in its own window (**On the globe**, on the menu and on the new game's card; the viewer's `src/start_page/globe.rs`), where it is the only place a planet and its region are chosen. It also runs alone.
 
 ```bash
 cargo run -p isostate-planet --release -- 7
@@ -26,7 +26,7 @@ cargo run -p isostate-planet -- 7 --shots DIR      # no window: pictures, then i
 
 The game's own region is outlined in white. A picked region says what it holds: land, height, climates, coal and iron within a mine's reach, and the key grounds it lacks, in red, the moment it is picked (iron, coal, copper, salt, fireclay and limestone: `globeland::KEY_GROUNDS`). They are read from the globe, which keeps each point's key grounds as the game's mines will find them, so no planet is needed for it. **Play here** begins a game there with the game's program found beside this one (`isostate-viewer`, or `isolated-state` in a release). In the start page the button is **Start here**, beside the starts the page offers, and the game is begun in the page's window.
 
-**Globe** and **Flat map** at the top: the flat map is the whole planet laid out by latitude and longitude in the layer shown, today's land, with the same click (`flat.rs`). It is painted on a thread of its own, so no frame waits for it. Another planet laid in the view keeps the camera where it looked. The planet's number is stepped beside its name, or **New planet** draws one; **Settings** opens nine of the planet's knobs in the layers' place, and **Make planet** makes it again with them.
+**Globe** and **Flat map** at the top: the flat map is the whole planet laid out by latitude and longitude in the layer shown, today's land, with the same click, or the film and the land being worn when the globe shows those (`flat.rs`). It is painted on a thread of its own, so no frame waits for it. Another planet laid in the view keeps the camera where it looked. The planet's number is stepped beside its name, or **New planet** draws one; **Settings** opens nine of the planet's knobs in the layers' place, and **Make planet** makes it again with them.
 
 The planet is 350 km to its middle and its highest ground about 4 km, so drawn true it is a smooth ball. The view draws heights taller by a factor it states. The core keeps true heights.
 

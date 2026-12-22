@@ -94,7 +94,14 @@ pub fn take_carters(st: &mut State, C: &Content, P: &Params, supply: &mut [f64])
             } else {
                 (P.carting.labor * st.cart_bill[t] / st.wage[t]).min(most)
             };
+            #[cfg(feature = "caps-count")]
+            {
+                let bill = P.carting.labor * st.cart_bill[t];
+                let raw = if lorries { st.tasks.cart_work[t] * st.tasks.cart_hands[t] } else { bill / st.wage[t] };
+                crate::caps!(CarterCap, t, supply[t], raw, raw.min(most));
+            }
             carters[t] = if k >= 1.0 { want } else { (st.carters[t] + k * (want - st.carters[t])).min(most) };
+            crate::caps!(CarterPace, t, carters[t], want, carters[t]);
             supply[t] -= carters[t];
         }
     }

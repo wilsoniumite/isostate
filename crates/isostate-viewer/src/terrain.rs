@@ -690,6 +690,8 @@ fn one_shore_image(one: &crate::newland::one_ground::OneGround, size: Extent3d, 
 /// The bit of a parcel's depth byte that says it lies in a filled square
 /// (terrain.wesl reads the depth from the low seven, which never reach it).
 pub const FILLED_BIT: u8 = 128;
+/// The bit of what a parcel is farmed as that says its grass is open range (`YearLand::range`).
+pub const RANGE_BIT: u8 = 64;
 
 /// The year's land for every parcel, as the shader reads it: its class
 /// (`world::year_land`), how many times it is cut into fields this year
@@ -706,7 +708,7 @@ pub fn year_parcels(r: &Replay, g: &Ground, k: usize, land: &crate::world::YearL
         let dense = kept.unwrap_or(if r.use_[off] == r.header.urban_use() { r.inten[off] } else { 115 });
         // (task A) a parcel of town ground is never farmed, so its last byte says which of
         // its eight closes are built up
-        let last = if class == crate::world::URBAN { land.town.built[i] } else { land.under[i] };
+        let last = if class == crate::world::URBAN { land.town.built[i] } else { land.under[i] | if land.range.get(i).is_some_and(|&x| x) { RANGE_BIT } else { 0 } };
         // (on town ground the depth's high bit says the parcel is in a filled square, whose
         // closes not built up are its park, never the paddocks of a town's edge)
         let filled = class == crate::world::URBAN && land.town.in_filled(g.land.wcell[i]);

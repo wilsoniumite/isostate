@@ -399,6 +399,7 @@ fn run_of(st: &State, C: &Content, P: &Params, made: &[bool], land: &[bool], f: 
     let K = st.f_K[f];
     let cap = if hours > 0.0 && fill > 0.0 {
         let kf = P.labor_adjust_firm;
+        crate::caps!(LineHands, m, had, K, ((had + kf * (K * hours * fill - had)) / (hours * fill)).clamp(0.0, K));
         ((had + kf * (K * hours * fill - had)) / (hours * fill)).clamp(0.0, K) * yld * fill
     } else {
         K * yld * fill
@@ -467,7 +468,10 @@ fn learn_land(st: &State) -> Vec<f64> {
             let shelf = if st.inv.rows > t && st.inv.cols > k { st.inv[(t, k)] } else { 0.0 };
             match was.get(i).copied().filter(|e| e.is_finite()) {
                 None => got,
-                Some(e) if asked > crumb => e + LAND_LEARN * (got - e),
+                Some(e) if asked > crumb => {
+                    crate::caps!(LandLearn, k, 1.0, got, e + LAND_LEARN * (got - e));
+                    e + LAND_LEARN * (got - e)
+                }
                 Some(e) if shelf > crumb => e + LAND_LEARN * (1.0 - e),
                 Some(e) => e,
             }
@@ -850,6 +854,7 @@ pub fn take_hands(st: &State, C: &Content, P: &Params) -> AtHome {
         }
         let has = st.line.home[t].max(0.0);
         let cut = if hours > has { has / hours } else { 1.0 };
+        crate::caps!(HomeHours, t, has, hours, hours.min(has));
         out.hours[t] = hours * cut;
         // the fuels' mix at the town's prices, as the line costed the heat
         let fp: Vec<f64> = fuels.iter().map(|&k| if crate::prices::has_price(st, t, k) { st.price[(t, k)] } else { f64::INFINITY }).collect();
@@ -1420,6 +1425,7 @@ pub fn month(st: &mut State, C: &Content, P: &Params, hh: Households) {
                     // what the works reckon they pay moves a share of the way to the month's price (`sweep::BASIS`)
                     let a = st.price_anchor[(t, g)];
                     st.price_anchor[(t, g)] = if a.is_finite() && a > 0.0 { m::exp(m::ln(a) + sweep::BASIS * (m::ln(p) - m::ln(a))) } else { p };
+                    crate::caps!(BasisPace, g, 1.0, p, st.price_anchor[(t, g)]);
                 }
             }
         }
@@ -1788,6 +1794,15 @@ pub fn find(st: &State, C: &Content, P: &Params, hh: Households) -> Line {
                 line.need[k] = solved.need[t];
                 line.set_by[k] = solved.set_by[t];
                 line.shelf_price[k] = solved.shelf[t];
+                #[cfg(feature = "caps-count")]
+                if solved.price[t].is_finite() && solved.price[t] > 0.0 {
+                    if land[g] {
+                        let (p, x) = (solved.price[t], if solved.shelf[t].is_finite() { solved.shelf[t].max(solved.price[t]) } else { solved.price[t] });
+                        crate::caps!(KitchenShort, g, 1.0, x, p);
+                        let top = line.land_reach.get(k).copied().unwrap_or(f64::NAN);
+                        crate::caps!(LandReach, g, 1.0, if p >= top * (1.0 - 1e-9) { x.max(p * (1.0 + 1e-6)) } else { p }, p);
+                    }
+                }
             }
             // what each way's unit cost under the price where it sold best, at its own town
             let mut room_w = vec![f64::NEG_INFINITY; ways.len()];
