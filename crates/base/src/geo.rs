@@ -185,36 +185,13 @@ impl Line {
 
     /// The same, or None where the whole line lies farther away than so many metres.
     pub fn nearest_within(&self, s: Spot, most_m: f64) -> Option<(Spot, f64, f64)> {
-        let (px, py) = s.m();
-        // The stretch, the share of it, the spot, and how far away.
-        let mut best: Option<(usize, f64, Spot, f64)> = None;
-        // A stretch whose box is not nearer than this cannot hold the answer. A shade more
-        // than what was found, so that no rounding can lose it.
-        let shade = |far_m: f64| far_m * far_m * (CM_IN_M * CM_IN_M) * (1.0 + 1.0e-9) + 1.0;
-        let mut most = shade(most_m);
-        for (i, w) in self.0.windows(2).enumerate() {
-            let apart = |p: i32, a: i32, b: i32| (a.min(b) as i64 - p as i64).max(p as i64 - a.max(b) as i64).max(0) as f64;
-            let (x, y) = (apart(s.x, w[0].x, w[1].x), apart(s.y, w[0].y, w[1].y));
-            if x * x + y * y > most { continue; }
-            let ((ax, ay), (bx, by)) = (w[0].m(), w[1].m());
-            let (dx, dy) = (bx - ax, by - ay);
-            let l2 = dx * dx + dy * dy;
-            let t = if l2 > 0.0 { (((px - ax) * dx + (py - ay) * dy) / l2).clamp(0.0, 1.0) } else { 0.0 };
-            let q = w[0].toward(w[1], t);
-            let far = q.far(s);
-            if far <= most_m && best.is_none_or(|b| far < b.3) {
-                best = Some((i, t, q, far));
-                most = shade(far);
-            }
-        }
+        let mut near = Near::to(s, most_m);
+        near.look_at(&self.0, 0);
         // How far along is asked only of the one that was found.
-        let (at, t, q, far) = best?;
-        let long = |w: &[Spot]| {
-            let ((ax, ay), (bx, by)) = (w[0].m(), w[1].m());
-            maths::sqrt((bx - ax) * (bx - ax) + (by - ay) * (by - ay))
-        };
-        let along = self.0.windows(2).take(at).fold(0.0, |along, w| along + long(w));
-        Some((q, along + long(&self.0[at..at + 2]) * t, far))
+        near.best.map(|(at, t, q, far)| {
+            let along = self.0.windows(2).take(at).fold(0.0, |along, w| along + long_m(w));
+            (q, along + long_m(&self.0[at..at + 2]) * t, far)
+        })
     }
     /// The strip of ground this wide along the line.
     pub fn strip(&self, wide_m: f64) -> Ring {
@@ -230,5 +207,101 @@ impl Line {
         left.reverse();
         right.extend(left);
         Ring(right)
+    }
+}
+
+/// The length of one stretch, as [`Line::nearest`] adds them up.
+fn long_m(w: &[Spot]) -> f64 {
+    let ((ax, ay), (bx, by)) = (w[0].m(), w[1].m());
+    maths::sqrt((bx - ax) * (bx - ax) + (by - ay) * (by - ay))
+}
+
+/// Looking for the spot of a line that is nearest to another spot.
+struct Near {
+    s: Spot,
+    most_m: f64,
+    /// The stretch, the share of it, the spot, and how far away.
+    best: Option<(usize, f64, Spot, f64)>,
+    /// What lies in a box farther away than this, in square centimetres, is left out.
+    most: f64,
+}
+
+impl Near {
+    fn to(s: Spot, most_m: f64) -> Near { Near { s, most_m, best: None, most: Self::shade(most_m) } }
+
+    /// A shade more than so many metres, so that no rounding can lose what was looked for.
+    fn shade(far_m: f64) -> f64 { far_m * far_m * (CM_IN_M * CM_IN_M) * (1.0 + 1.0e-9) + 1.0 }
+
+    /// Stretches that follow one another, the first of them being the `first` of the line.
+    fn look_at(&mut self, line: &[Spot], first: usize) {
+        let s = self.s;
+        let (px, py) = s.m();
+        for (i, w) in line.windows(2).enumerate() {
+            let apart = |p: i32, a: i32, b: i32| (a.min(b) as i64 - p as i64).max(p as i64 - a.max(b) as i64).max(0) as f64;
+            let (x, y) = (apart(s.x, w[0].x, w[1].x), apart(s.y, w[0].y, w[1].y));
+            if x * x + y * y > self.most { continue; }
+            let ((ax, ay), (bx, by)) = (w[0].m(), w[1].m());
+            let (dx, dy) = (bx - ax, by - ay);
+            let l2 = dx * dx + dy * dy;
+            let t = if l2 > 0.0 { (((px - ax) * dx + (py - ay) * dy) / l2).clamp(0.0, 1.0) } else { 0.0 };
+            let q = w[0].toward(w[1], t);
+            let far = q.far(s);
+            if far <= self.most_m && self.best.is_none_or(|b| far < b.3) {
+                self.best = Some((first + i, t, q, far));
+                self.most = Self::shade(far);
+            }
+        }
+    }
+}
+
+/// A line that is asked about many times, with a box round every sixteen of its stretches.
+pub struct Boxed<'a> { line: &'a [Spot], boxes: Vec<Bounds>, along: std::cell::OnceCell<Vec<f64>> }
+
+impl<'a> Boxed<'a> {
+    const MANY: usize = 16;
+
+    pub fn of(line: &'a Line) -> Boxed<'a> {
+        let line = line.0.as_slice();
+        let boxes = (0..line.len().saturating_sub(1)).step_by(Self::MANY).map(|n| Bounds::of(&line[n..(n + Self::MANY + 1).min(line.len())])).collect();
+        Boxed { line, boxes, along: Default::default() }
+    }
+
+    fn away(b: &Bounds, s: Spot) -> f64 {
+        let apart = |p: i32, lo: i32, hi: i32| (lo as i64 - p as i64).max(p as i64 - hi as i64).max(0) as f64;
+        let (x, y) = (apart(s.x, b.lo.x, b.hi.x), apart(s.y, b.lo.y, b.hi.y));
+        x * x + y * y
+    }
+
+    /// Metres that lie at least between the line and a spot.
+    pub fn at_least(&self, s: Spot) -> f64 {
+        maths::sqrt(self.boxes.iter().map(|b| Self::away(b, s)).fold(f64::INFINITY, f64::min)) / CM_IN_M
+    }
+
+    /// As [`Line::nearest_within`].
+    pub fn nearest_within(&self, s: Spot, most_m: f64) -> Option<(Spot, f64, f64)> {
+        let mut near = Near::to(s, most_m);
+        for (n, b) in self.boxes.iter().enumerate() {
+            if Self::away(b, s) > near.most { continue; }
+            let from = n * Self::MANY;
+            near.look_at(&self.line[from..(from + Self::MANY + 1).min(self.line.len())], from);
+        }
+        near.best.map(|(at, t, q, far)| {
+            let along = self.along.get_or_init(|| {
+                let mut sum = 0.0;
+                let before = |w: &[Spot]| {
+                    let along = sum;
+                    sum += long_m(w);
+                    along
+                };
+                self.line.windows(2).map(before).collect()
+            });
+            (q, along[at] + long_m(&self.line[at..at + 2]) * t, far)
+        })
+    }
+
+    /// The stretches that may meet a box, in order. A little too much, never too little.
+    pub fn meeting(&self, other: Bounds) -> impl Iterator<Item = usize> + '_ {
+        let last = self.line.len().saturating_sub(1);
+        self.boxes.iter().enumerate().filter(move |(_, b)| b.meets(&other)).flat_map(move |(n, _)| n * Self::MANY..((n + 1) * Self::MANY).min(last))
     }
 }
