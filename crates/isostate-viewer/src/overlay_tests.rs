@@ -918,13 +918,13 @@ fn real_income_is_read_beside_the_regions_and_gives_migration_its_reason() {
     assert!((measure::living_region(&r, 1).unwrap() - 8.0 / 3.0).abs() < 1e-5);
     r.holds.moves = vec![Vec::new(), vec![(1, 0, 30.0)]];
     let w = wash_year(&r, 1, M::MIGRATION, 0, None);
-    assert_eq!(w.legend.ways, ("Real income".to_string(), vec![("Brill \u{2192} Ashby".to_string(), "2.00\u{00d7} \u{2192} 3.00\u{00d7}".to_string())]));
+    assert_eq!(w.legend.ways, ("Real income".to_string(), vec![("Brill to Ashby".to_string(), "2.00\u{00d7} to 3.00\u{00d7}".to_string())]));
     assert!(w.legend.note.starts_with("People move toward towns where real income is higher"), "{}", w.legend.note);
     assert!(said(&r, 1, 1, M::MIGRATION, 0, None).unwrap().ends_with("\nReal income\t3.00\u{00d7} at Ashby"));
     // after 1900 the pull is the wage and new jobs (city.rs), and the key says that instead
     r.y0 = 1901;
     let w = wash_year(&r, 1, M::MIGRATION, 0, None);
-    assert_eq!(w.legend.ways, ("Wage".to_string(), vec![("Brill \u{2192} Ashby".to_string(), "\u{00a3}3.00 \u{2192} \u{00a3}2.00".to_string())]));
+    assert_eq!(w.legend.ways, ("Wage".to_string(), vec![("Brill to Ashby".to_string(), "\u{00a3}3.00 to \u{00a3}2.00".to_string())]));
     assert_eq!(measure::of_term(&r, "Real income"), Some((M::LIVING, None)));
 }
 

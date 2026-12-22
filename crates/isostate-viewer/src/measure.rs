@@ -2017,7 +2017,7 @@ fn paint_migration(x: &Ctx) -> Wash {
     };
     l.keys = vec![(ink(crate::marks::GAINED), "gained".to_string()), (ink(crate::marks::LOST), "lost".to_string())];
     // why: what draws people, at the two ends of the largest arcs
-    l.ways = (if income_draws(r, k) { "Real income" } else { "Wage" }.to_string(), drawn.iter().rev().take(WAYS_SHOWN).filter_map(|&(a, b, _)| Some((format!("{} \u{2192} {}", town_name(r, a), town_name(r, b)), format!("{} \u{2192} {}", draws(r, k, a)?, draws(r, k, b)?)))).collect());
+    l.ways = (if income_draws(r, k) { "Real income" } else { "Wage" }.to_string(), drawn.iter().rev().take(WAYS_SHOWN).filter_map(|&(a, b, _)| Some((format!("{} to {}", town_name(r, a), town_name(r, b)), format!("{} to {}", draws(r, k, a)?, draws(r, k, b)?)))).collect());
     l.ends = if by_sea > 0.0 { format!("{} moved, {} by sea", ui::thousands(everyone), ui::thousands(by_sea)) } else { format!("{} moved", ui::thousands(everyone)) };
     wash_of(cells, Vec::new(), l, 0.5, false)
 }
