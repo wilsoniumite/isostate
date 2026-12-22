@@ -18,7 +18,7 @@ use crate::{TextLook, Tree, TreeBox};
 use draw::Rect;
 
 /// One box, and the room between boxes, in points.
-const BOX: [f32; 2] = [166.0, 46.0];
+const BOX: [f32; 2] = [173.0, 46.0];
 const BESIDE: f32 = 9.0;
 const BELOW: f32 = 28.0;
 /// More room where one row of years ends and the next begins.

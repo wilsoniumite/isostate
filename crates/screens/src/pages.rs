@@ -587,7 +587,7 @@ impl State {
         // A tree and a picture of flows are pictures, and want more room than a list does. A
         // wide window has some to give to lists as well.
         let wide = match self.run.as_ref().and_then(|r| r.side) {
-            Some(Side::Page(Page::Ideas)) if self.put("ideas.as") != "lines" => 784.0,
+            Some(Side::Page(Page::Ideas)) if self.put("ideas.as") != "lines" => 814.0,
             Some(Side::Making(_)) => 600.0,
             _ => 450.0 * (w / 1280.0).clamp(1.0, 1.2),
         };
