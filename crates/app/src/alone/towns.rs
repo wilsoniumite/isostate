@@ -68,6 +68,12 @@ fn count(world: &World, all: bool) {
     let d = world.today().date();
     println!("{}-{:02}-{:02}: {} towns, {} posts, {} villages; {:.0} people, {:.0}% of them in towns", d.year, d.month.0 + 1, d.day, of(Market::Town).count(), of(Market::Post).count(), tally.towns.iter().map(|t| t.villages).sum::<u32>(), people, 100.0 * in_towns / people.max(1.0) + 0.0);
     println!("  to market: {:.1} km with the bends of a road, {:.1} km by the ways there are", mean(&|t| Some(t.way_km)), mean(&|t| t.road_km));
+    let km2: f64 = tally.towns.iter().map(|t| t.km2).sum();
+    let country_of = |what: Market| {
+        let (n, km2, people) = of(what).fold((0.0f64, 0.0, 0.0), |s, t| (s.0 + 1.0, s.1 + t.km2, s.2 + (t.people + t.country) as f64));
+        format!("{:.0} km2 and {:.0} people", km2 / n.max(1.0), people / n.max(1.0))
+    };
+    println!("  {km2:.0} km2 sell somewhere, {:.0} people to each; a town has {}, a post {}", people / km2.max(1.0), country_of(Market::Town), country_of(Market::Post));
     let said = |t: Option<&TownTally>| t.map_or("none".to_string(), |t| format!("{} with {} people", t.name, t.people));
     println!("  largest: {}; smallest: {}", said(of(Market::Town).next()), said(of(Market::Town).last()));
     if let Some(t) = tally.towns.first() { println!("  a full market keeps {:.0} hands", t.full_hands); }

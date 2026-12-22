@@ -41,7 +41,7 @@ decides; where code disagrees with it, the code is wrong. New entries go at the 
 | 33 | **A rival** | Counts for what it has lately been able to make, not for its size. A building counts for what will come within a year. A works that has sold nothing for half a year reckons with nothing |
 | 34 | **Lifting** | Raising a load is power and not hauling: so many kilowatt hours by weight, height and gravity, given by hands, a horse, a wheel or an engine, whichever is cheapest there. Carrying along the ground stays hauling |
 | 35 | **A new town** | Begins with the prices, wages and remembered prices of the town its land came from, and its people keep their own memory of income |
-| 36 | **Whose people** | `TownLine::people` are those in the town, `TownLine::country` those on its land. Councils plan for the first, markets for both |
+| 36 | **Whose people** | `TownLine::people` are those in the town, `TownLine::country` those on its land. Councils plan for the first, markets for both. Who counts as which: 45 |
 | 37 | **Living better** | For births, schooling and settlers a group compares what it really buys with what it bought as children, by the cost of living linked year to year, not by the price of the cheapest loaf. The childhood of the first people is set from their first true reckoning. The bare living is for hunger alone |
 | 38 | **Barns** | The ricks count as stock. What is kept back is offered too, on dearer and dearer steps, so that a hungry month can open the barn. Beasts are fed at a price like anybody |
 | 39 | **Wear in a builder's yard** | A small share of a machine is wear and holds up nothing: it is paid for as hire at what it costs, or done by hands where nobody has the machine. An order too small to be sold is rounded up to what can be |
@@ -50,6 +50,10 @@ decides; where code disagrees with it, the code is wrong. New entries go at the 
 | 42 | **Surveys** | Look in the purse first; tell the finder the most a line may cost (`LineAsk::most`), and it stops there |
 | 43 | **Closed by the player** | Stays closed until the player opens it. Nobody buys or reopens it |
 | 44 | **What owners were paid** | Read from `Done::received` with `Why::Share` and counted as income |
+| 45 | **Who lives in a town** | Whoever rents a room in one of its own streets, counted once a week when rooms are let. Whoever rents in a village is of the country, whatever they live from. `TownLine::built_m2` and `streets_m` are those of the town itself; `rooms` and `rooms_empty` are the whole market's, villages and all |
+| 46 | **Who founds a market** | `towns`, by raising a village: once a year each village asks whether the walking and carting saved is worth the hands. The village keeps its name, and has it still when the market is gone. Nobody else founds one, and a street out in the fields belongs to the nearest village or begins one |
+| 47 | **A post** | `TownLine::what` is `Market::Post` for a small market where no other is within 60 km by road. It is a row of `towns` like any other for everybody who trades, hires, lends or carts. It has no council (`state`), and whoever lists, counts or ranks towns for the player asks `TownLine::is_town` |
+| 48 | **What a market is weighed in** | Hours of common work. What a carter asks is remembered by `towns` as a mean of three years, as the board does with prices, so that a dear year founds no market |
 
 For menders: `comparison/economy.md`, `people-and-towns.md`, `matter.md`, `ground-and-ways.md` and `walks/*.md` describe most of these at length, with the lines. They also hold numbers to lift and choices for Stella. Leave both alone in this round.
 

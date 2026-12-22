@@ -152,10 +152,11 @@ impl Towns {
         Some(self.villages.add(Village { key, name, at, tract, began: look.day, gone: None, market: None, raised: 0, streets: Vec::new(), people: 0 }))
     }
 
-    /// The village that a new street out in the fields belongs to: the one it lies next to, or
-    /// one that begins with it.
+    /// The village that a new street out in the fields belongs to: the nearest, or one that
+    /// begins with it. A village begins only as far from all others as those of the old
+    /// country lie from one another; in between it is a few houses of the nearest.
     pub(crate) fn village_for(&mut self, look: &Look, at: Spot) -> Option<VillageId> {
-        self.village_near(at, look.given(&VILLAGES_APART_KM) * 500.0).or_else(|| self.begin_village(look, at))
+        self.village_near(at, look.given(&VILLAGES_APART_KM) * 1000.0).or_else(|| self.begin_village(look, at))
     }
 
     /// A village is given a market: a point on the roads, a council if it is a full one, and

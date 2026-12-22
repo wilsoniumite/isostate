@@ -47,20 +47,21 @@ pub(crate) fn plan(land: &Land, all: &Catalogue, g: &Givens, beginning: &Beginni
     // Those who live in towns eat from the same fields, and walk to no market.
     let in_towns = g.get(&IN_TOWNS);
     let country: Vec<f64> = people.iter().map(|p| p * (1.0 - in_towns)).collect();
-    let markets = markets::choose(land, &tracts, &country, &places, first_full(all, g), g, chance);
+    let full = first_full(all, g);
+    let markets = markets::choose(land, &tracts, &country, &places, full, g, chance);
     if markets.is_empty() {
         // Too poor even for a post by the sum: its people still meet somewhere.
         let best = (0..tracts.len()).max_by(|a, b| people[*a].total_cmp(&people[*b]).then(b.cmp(a)));
-        if let Some(i) = best { settle(land, &tracts, &country, &places, &[Chosen { tract: tracts[i], what: Market::Post, next_km: g.get(&FAR_KM) }], in_towns, g, chance, &mut opening); }
+        if let Some(i) = best { settle(land, &tracts, &country, &places, &[Chosen { tract: tracts[i], what: Market::Post, next_km: g.get(&FAR_KM) }], full, in_towns, g, chance, &mut opening); }
         return opening;
     }
-    settle(land, &tracts, &country, &places, &markets, in_towns, g, chance, &mut opening);
+    settle(land, &tracts, &country, &places, &markets, full, in_towns, g, chance, &mut opening);
     opening
 }
 
 /// Gives every market its land, its people, its reason and its name.
 #[allow(clippy::too_many_arguments)]
-fn settle(land: &Land, tracts: &[TractId], country: &[f64], places: &[Place], markets: &[Chosen], in_towns: f64, g: &Givens, chance: Chance, opening: &mut Opening) {
+fn settle(land: &Land, tracts: &[TractId], country: &[f64], places: &[Place], markets: &[Chosen], full: f64, in_towns: f64, g: &Givens, chance: Chance, opening: &mut Opening) {
     let mut at = vec![usize::MAX; land.tracts.len()];
     for (i, t) in tracts.iter().enumerate() { at[t.index()] = i; }
     let first: Vec<TractId> = markets.iter().map(|m| m.tract).collect();
@@ -92,6 +93,17 @@ fn settle(land: &Land, tracts: &[TractId], country: &[f64], places: &[Place], ma
         .collect();
     let whole = round.iter().sum::<f64>() * in_towns / (1.0 - in_towns).max(0.01);
     let all_draws: f64 = draws.iter().sum::<f64>().max(1e-9);
+    // Out of reach of all others two dozen hands were enough to begin with. Where a whole
+    // country came to them since, they are a full market by now (`life::stays`).
+    let whats: Vec<Market> = markets
+        .iter()
+        .zip(&round)
+        .map(|(m, people)| if people / (1.0 - in_towns).max(0.01) >= g.get(&FEEDS_A_MARKET) { Market::Town } else { m.what })
+        .collect();
+    // First the hands without whom there is no market, with those they feed: they live there,
+    // however small the place. The others are shared out by what draws them.
+    let keepers: Vec<f64> = whats.iter().map(|w| if *w == Market::Town { full } else { g.get(&FIRST_HANDS) } * g.get(&HEADS_A_HAND)).collect();
+    let others = (whole - keepers.iter().sum::<f64>()).max(0.0);
 
     let mut names: BTreeSet<String> = BTreeSet::new();
     for (i, m) in markets.iter().enumerate() {
@@ -100,15 +112,12 @@ fn settle(land: &Land, tracts: &[TractId], country: &[f64], places: &[Place], ma
         let spot = place::stand(land, m.tract, cause);
         let name = name::name(land, spot, &|n| names.contains(n), chance.who(here.key));
         names.insert(name.clone());
-        // Out of reach of all others two dozen hands were enough to begin with. Where a whole
-        // country came to them since, they are a full market by now (`life::stays`).
-        let feeds = round[i] / (1.0 - in_towns).max(0.01);
         opening.towns.push(FirstTown {
             at: spot,
             name,
             why: cause.said(),
-            what: if feeds >= g.get(&FEEDS_A_MARKET) { Market::Town } else { m.what },
-            people: (whole * draws[i] / all_draws).max(g.get(&FIRST_HANDS)) as u32,
+            what: whats[i],
+            people: (keepers[i] + others * draws[i] / all_draws) as u32,
             country_people: round[i] as u32,
             tracts: std::mem::take(&mut areas[i]),
         });
