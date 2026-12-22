@@ -3,7 +3,7 @@
 use super::Command;
 use super::args::Args;
 use super::names::{Plain, unknown};
-use super::setup::work_out;
+use super::setup::{all_of, physics};
 use crate::carried;
 use base::*;
 use facts::Catalogue;
@@ -25,6 +25,10 @@ iso-run matter: works the facts out into goods and recipes and says what it foun
   --year YEAR      what is known by then (default 1750 for --good, several for --costs)
   --costs          the hours in every good
   --all            the lists in full, and not only how long they are
+  --stuck          what cannot be begun, those goods first on which most others hang, and
+                   what the nearest way to each lacks; with --year only by what is known then
+  --as-if-written  supposes that every good which is named and has no entry lies about for
+                   the taking, so that a ring in the facts is not taken for a gap in them
   --strict         fails if a good cannot be made, a recipe is out of balance, or an idea
                    can never be had
 ",
@@ -33,16 +37,29 @@ iso-run matter: works the facts out into goods and recipes and says what it foun
 
 fn run(args: &mut Args) -> Result<(), String> {
     let words = carried::words("en")?;
-    let worked = work_out(args)?;
+    let mut physics = physics(args)?;
+    if args.flag("as-if-written") {
+        let (supposed, missing) = matter::as_if_written(&physics);
+        physics = supposed;
+        println!("supposed to be there, though nobody has written them: {}\n", missing.join(", "));
+    }
+    let worked = matter::work_out(&physics, &matter::Here::default()).map_err(all_of)?;
     let good = args.text("good")?;
     let year = args.text("year")?.map(|y| y.parse::<i32>().map_err(|e| format!("--year {y}: {e}"))).transpose()?;
-    let (costs, all, strict) = (args.flag("costs"), args.flag("all"), args.flag("strict"));
+    let (costs, stuck, all, strict) = (args.flag("costs"), args.flag("stuck"), args.flag("all"), args.flag("strict"));
     args.done()?;
     let facts = &worked.catalogue;
 
     if let Some(name) = good {
         let id = facts.good(&name).ok_or_else(|| unknown("good", &name, facts.find.good.keys().cloned()))?;
         one(facts, id, year.unwrap_or(calendar::FIRST_YEAR), &Plain { words: &words, facts, board: None });
+        return Ok(());
+    }
+    if stuck {
+        let year = year.unwrap_or(i32::MAX);
+        let found = matter::stuck(facts, &known_by(facts, year));
+        println!("cannot be begun with land and hands: {}", found.len());
+        for s in found { println!("  {:<22} by {:<40} lacks {}\n{:26}frees {}: {}", s.good, s.way, s.lacks.join(", "), "", s.frees.len(), s.frees.join(", ")); }
         return Ok(());
     }
     if costs {

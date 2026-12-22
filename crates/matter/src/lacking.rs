@@ -51,9 +51,14 @@ impl Ground<'_> {
     /// turn. Having a thing already is no help, so a ring of goods that need each other
     /// stays out unless there is another way into it.
     pub fn can(&self) -> Table<GoodId, bool> {
+        self.can_given(None)
+    }
+
+    /// The same if somebody handed over the first of one good.
+    fn can_given(&self, given: Option<GoodId>) -> Table<GoodId, bool> {
         let all = self.all;
         let mut can: Table<GoodId, bool> = Table::filled(all.goods.len(), false);
-        for good in self.from_the_land() {
+        for good in self.from_the_land().into_iter().chain(given) {
             can[good] = true;
         }
         let current: Vec<GoodId> = current(all);
@@ -167,6 +172,29 @@ impl Ground<'_> {
         Reach { can, lacks: Table::from_vec(lacks), or_lacks: Table::from_vec(or_lacks) }
     }
 
+    /// What one way of making something waits for, when so much can be had: goods that go in,
+    /// a fire, a current, and of each part of its plant what the nearest way of building it
+    /// lacks.
+    fn wants(&self, r: &Recipe, can: &Table<GoodId, bool>) -> Vec<String> {
+        let all = self.all;
+        let name = |g: GoodId| all.goods[g].name.clone();
+        let mut wants: Vec<String> = r.takes.iter().chain(&r.wears).filter(|(g, _)| !can[*g]).map(|(g, _)| name(*g)).collect();
+        for (asked, among) in [(r.heat_mj > 0.0, &r.fuels), (r.electric_kwh > 0.0, &current(all))] {
+            if asked && !among.iter().any(|g| can[*g]) {
+                wants.push(among.iter().map(|g| name(*g)).collect::<Vec<_>>().join(" or "));
+            }
+        }
+        for part in r.plant.iter().flat_map(|b| &all.builds[*b].parts) {
+            let ways = part.ways.iter().filter(|w| self.knows(&w.knows));
+            let lacks = ways.map(|w| w.goods.iter().filter(|(g, _)| !can[*g]).map(|(g, _)| name(*g)).collect::<Vec<_>>());
+            match lacks.min_by_key(Vec::len) {
+                None => wants.push(format!("any way known of building \"{}\"", part.name)),
+                Some(lacks) => wants.extend(lacks.into_iter().map(|good| format!("{good} (for {})", part.name))),
+            }
+        }
+        wants
+    }
+
     /// None while some part of it is not known to be made of anything.
     fn plant_lacks(&self, build: BuildId, least: &Table<GoodId, Option<Roots>>) -> Option<Roots> {
         let mut roots = Roots::new();
@@ -176,6 +204,23 @@ impl Ground<'_> {
         }
         Some(roots)
     }
+}
+
+/// Goods that cannot be begun, those first on which most others hang.
+pub(crate) fn stuck(all: &Catalogue, known: &dyn Fn(IdeaId) -> bool) -> Vec<crate::Stuck> {
+    let ground = Ground { all, ores: &|_| true, crops: &|_| true, known };
+    let can = ground.can();
+    let name = |g: GoodId| all.goods[g].name.clone();
+    let mut found: Vec<crate::Stuck> = Vec::new();
+    for (id, _) in can.iter().filter(|(_, can)| !**can) {
+        let ways = all.find.made_by[id].iter().map(|r| (&all.recipes[*r], ground.wants(&all.recipes[*r], &can)));
+        let Some((way, lacks)) = ways.filter(|(r, _)| ground.open(r)).min_by_key(|(_, lacks)| lacks.len()) else { continue };
+        let then = ground.can_given(Some(id));
+        let frees = then.iter().filter(|(g, now)| **now && !can[*g] && *g != id).map(|(g, _)| name(g)).collect();
+        found.push(crate::Stuck { good: name(id), way: way.name.clone(), lacks, frees });
+    }
+    found.sort_by(|a, b| b.frees.len().cmp(&a.frees.len()).then_with(|| a.good.cmp(&b.good)));
+    found
 }
 
 fn current(all: &Catalogue) -> Vec<GoodId> {

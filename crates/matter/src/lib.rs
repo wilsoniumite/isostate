@@ -17,6 +17,7 @@ mod lacking;
 mod nature;
 mod property;
 mod spine;
+mod unwritten;
 
 use base::*;
 pub use facts::Here;
@@ -87,6 +88,32 @@ pub fn work_out(physics: &Physics, here: &Here) -> Result<Worked, Vec<Trouble>> 
     joined.notes.extend(set_aside);
     let report = report(&physics.facts, &joined);
     Ok(Worked { catalogue: joined.catalogue, report })
+}
+
+/// The same physics as if every good that is named and that nobody has written lay about for
+/// the taking, and which those are. For whoever looks for faults in the facts: with this, a
+/// ring of things that need each other cannot be taken for a gap. No game is ever made of it.
+pub fn as_if_written(physics: &Physics) -> (Physics, Vec<String>) {
+    unwritten::supposed(physics)
+}
+
+/// A good that cannot be begun, though something makes it.
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub struct Stuck {
+    pub good: String,
+    /// Of its ways the one that lacks fewest things, and what those are.
+    pub way: String,
+    pub lacks: Vec<String>,
+    /// All that could be begun as well if somebody handed over the first of it. The good with
+    /// most of these stands at the head of its ring, and there it has to be broken.
+    pub frees: Vec<String>,
+}
+
+/// Goods that cannot be begun with land and hands by whoever knows this much, those first on
+/// which most of the others hang. It is asked by a command and not at every start: it takes
+/// some seconds.
+pub fn stuck(all: &Catalogue, known: &dyn Fn(IdeaId) -> bool) -> Vec<Stuck> {
+    lacking::stuck(all, known)
 }
 
 /// What would make every sum below come out as nonsense.
