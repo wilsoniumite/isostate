@@ -568,6 +568,10 @@ pub fn review(st: &mut State, C: &Content, P: &Params, year: i64, pbar: &Mat, wb
                 if round == 0 {
                     let was = st.mine_promise[(r, h)];
                     st.mine_promise[(r, h)] = if initial { promise } else { was + m.memory * (promise - was) };
+                    #[cfg(feature = "caps-count")]
+                    if promise > 0.0 && !initial {
+                        crate::caps!(PitMemory, g, 1.0, promise, st.mine_promise[(r, h)]);
+                    }
                 }
                 let sure = if initial { promise } else { st.mine_promise[(r, h)].min(promise) };
                 if promise > 0.0 && (initial || sure >= worth) {
@@ -579,6 +583,13 @@ pub fn review(st: &mut State, C: &Content, P: &Params, year: i64, pbar: &Mat, wb
             for &(_, h, out) in &prospects {
                 let t = st.catch[h] as usize;
                 let room = if initial || !(m.year_room > 0.0) { f64::INFINITY } else { m.year_room * st.outflow[(t, g)] };
+                #[cfg(feature = "caps-count")]
+                if !initial {
+                    crate::caps!(PitGlut, g, 1.0, if long[t] { 2.0 } else { 1.0 }, 1.0);
+                    if !long[t] {
+                        crate::caps!(PitRoom, g, 1.0, added[t] + out, if added[t] > 0.0 { room.max(added[t]).min(added[t] + out) } else { added[t] + out });
+                    }
+                }
                 if (added[t] > 0.0 && added[t] + out > room) || long[t] {
                     continue;
                 }
@@ -642,6 +653,10 @@ pub fn review(st: &mut State, C: &Content, P: &Params, year: i64, pbar: &Mat, wb
             tot += v;
         }
         let room = CELL_LIMIT.min(1.0 - st.cell_K_share[c]).max(0.0);
+        #[cfg(feature = "caps-count")]
+        if tot > 0.0 {
+            crate::caps!(PitSurface, 0, 1.0, tot, tot.min(room));
+        }
         if tot > room {
             for r in 0..R {
                 st.mine_surface[(r, c)] *= room / tot;
@@ -816,6 +831,13 @@ pub fn merchants_take(st: &State, C: &Content, P: &Params, et: &[usize], sec: &[
         }
         (order(st, pp, t, g) / x).clamp(0.0, 1.0)
     };
+    #[cfg(feature = "caps-count")]
+    for t in 0..T {
+        for g in (0..G).filter(|&g| full[t * G + g] > 0.0) {
+            let x = full[t * G + g];
+            crate::caps!(PitTake, g, 1.0, x, x.min(order(st, pp, t, g)));
+        }
+    }
     Some((0..make.len()).map(|u| if is_working[u] { share(et[u], C.sector_good[sec[u]]) } else { 1.0 }).collect())
 }
 
@@ -860,6 +882,7 @@ pub fn take_crews(st: &mut State, P: &Params, supply: &mut [f64]) {
     for t in 0..T {
         if n[t] > 0.0 && st.town_active[t] {
             each[t] = P.mines.sink.min(0.1 * supply[t] / n[t]).max(0.0);
+            crate::caps!(SinkerCap, t, supply[t], P.mines.sink, each[t]);
             supply[t] -= each[t] * n[t];
         }
     }

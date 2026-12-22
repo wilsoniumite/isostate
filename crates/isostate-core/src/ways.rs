@@ -903,6 +903,7 @@ fn subscribe(st: &mut State, towns: &[usize], cost: f64) -> Option<(f64, Vec<(bo
             }
         }
     }
+    crate::caps!(Subscribe, 0, 1.0, cost, raised.min(cost));
     if raised < 0.5 * cost {
         for &(lords, t, put) in &subs {
             let cash = if lords { &mut st.lord_cash } else { &mut st.hh_cash };
@@ -1132,6 +1133,7 @@ fn promote(st: &mut State, C: &Content, P: &Params, way: &Way, book: &mut WayBoo
     }
     pairs.sort_by(|x, y| y.0.total_cmp(&x.0).then(y.1.cmp(&x.1)).then(y.2.cmp(&x.2)));
     for &(_, a_, b_) in pairs.iter().take(30) {
+        crate::caps!(LinesMost, way.id, 1.0, if building(st) >= way.max_projects { 2.0 } else { 1.0 }, 1.0);
         if building(st) >= way.max_projects {
             break;
         }
@@ -1257,6 +1259,7 @@ fn promote(st: &mut State, C: &Content, P: &Params, way: &Way, book: &mut WayBoo
         cands.push((district_use(st, C, c), c, st.catch[c] as usize));
     }
     for (serves, target, town) in cands {
+        crate::caps!(LinesMost, way.id, 1.0, if building(st) >= way.max_projects { 2.0 } else { 1.0 }, 1.0);
         if building(st) >= way.max_projects {
             break;
         }
@@ -1321,6 +1324,7 @@ fn month_bill(rq: &[f64], price: &[f64], wages: f64) -> f64 {
 pub fn within_means(pr: &Project, rq: &mut [f64], price: &[f64]) {
     let bill = month_bill(rq, price, navvy_share(pr));
     let cash = pr.cash.max(0.0);
+    crate::caps!(LineMeans, pr.way, 1.0, bill, bill.min(cash));
     if bill > cash {
         // a hair under, so that rounding never leaves the line a farthing short
         let scale = cash / bill * (1.0 - 1e-12);
@@ -1360,6 +1364,7 @@ pub fn progress(st: &mut State, C: &Content, way: &Way, year_float: f64, events:
             let (lords, frac) = if st.lord_cash[t] > 0.0 { (true, 0.1) } else { (false, 0.025) };
             let cash = if lords { &mut st.lord_cash } else { &mut st.hh_cash };
             let call = (cash[t].max(0.0) * frac).min(short);
+            crate::caps!(LineCall, pr.way, 1.0, short, call);
             if call > 0.0 {
                 cash[t] -= call;
                 pr.cash += call;

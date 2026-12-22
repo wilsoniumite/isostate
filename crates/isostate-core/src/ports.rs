@@ -620,6 +620,7 @@ pub fn yearly(st: &mut State, C: &Content, P: &Params, year: i64, warm: bool) {
         let budget = if lords { X.rate * st.lord_cash[t] } else { 0.25 * X.rate * st.hh_cash[t].max(0.0) };
         // the trust borrows on the rate: it may owe as many years of it as the
         // work takes to pay for itself by the parishes' test (1 / hurdle, twenty)
+        crate::caps!(QuayBudget, t, 1.0, cost, cost.min(budget / X.hurdle));
         if cost > budget / X.hurdle {
             continue;
         }

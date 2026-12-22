@@ -28,6 +28,7 @@
 | [who-moves.md](who-moves.md) | A new town's people traced: a market area relabelled at its founding and after, and migration held only by its cap; what limits moving in the world, by cause. Written 21 December |
 | [assets-1.0.md](assets-1.0.md) | What 1.0 needs drawn: what is drawn today, what the simulation knows with no picture, the assets ranked in waves, and what the simulation should learn first. Written 22 December |
 | [hours-floor.md](hours-floor.md) | The floor under the wage, on a bench: the hired may go home where a month there pays more, the least paid first, and hours tied to the house cannot be hired; what land, laws, orders and the power loom do to it. Written 22 December |
+| [caps.md](caps.md) | Every cap, guard and pace in the core's rules, which of them bind in play and by how much, what cause could stand there, and what the five that bind most hide. Written 22 December |
 
 **What they lean on.** Older, shorter now, still right in what they decide. Where one of them and a page above disagree, the page above is right.
 

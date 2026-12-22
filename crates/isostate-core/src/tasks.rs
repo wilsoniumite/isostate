@@ -1827,6 +1827,11 @@ pub fn end_month(st: &mut State, C: &Content, P: &Params) {
                     let plant: f64 = us.plant.iter().map(|&(g, v)| v * p(g)).sum();
                     let run: f64 = us.run.iter().map(|&(g, v)| v * p(g)).sum();
                     let c = ((P.hurdle + 1.0 / us.life) / 12.0 * plant + run + us.minders * w) / qeff(st, C, P, t, u);
+                    #[cfg(feature = "caps-count")]
+                    if share_at(&tb.spread[us.class], w / c) > us.from {
+                        let x = share_at(&tb.spread[us.class], w / c);
+                        crate::caps!(TaskReach, u, 1.0, x, x.min(us.reach));
+                    }
                     (c, share_at(&tb.spread[us.class], w / c).clamp(us.from, us.reach))
                 } else {
                     (f64::NAN, f64::NAN)
@@ -2155,6 +2160,7 @@ fn land_end_month(st: &mut State, C: &Content, P: &Params, acc: &mut Acc, step: 
 /// foot of that part where a use with plant holds the tasks below it.
 fn toward(tb: &TaskTable, ps: &[(usize, f64, f64)], k: usize, x: f64, target: f64, step: f64, fill: f64) -> f64 {
     if target > x {
+        crate::caps!(TaskUp, k, 1.0, target, x + step * (target - x) * fill);
         x + step * (target - x) * fill
     } else if target < x {
         // (above the town's top, the use `above_top` names holds from that top)
@@ -2170,6 +2176,7 @@ fn toward(tb: &TaskTable, ps: &[(usize, f64, f64)], k: usize, x: f64, target: f6
             let wear = 1.0 / (12.0 * tb.uses[u].life);
             top_for_units(&tb.spread[k], a0, units(&tb.spread[k], a0, x) * (1.0 - wear))
         };
+        crate::caps!(TaskDown, k, 1.0, target, target.max(floor));
         target.max(floor)
     } else {
         x

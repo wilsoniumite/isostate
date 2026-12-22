@@ -258,6 +258,7 @@ pub(crate) fn proposals(st: &State, C: &Content, P: &Params, rng: &mut Rng, year
             // the draw, as `candidate_cells` makes it
             let (near, most) = town.near(st, m, counted[m]);
             let k = P.candidates.min(town.cells.len());
+            crate::caps!(Candidates, m, 1.0, town.cells.len(), k);
             let picked = if near {
                 choice_without_replacement(rng, k, &firms::site_shares(&firms::site_weights(st, &town.cells, Some(m))))
             } else {
