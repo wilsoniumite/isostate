@@ -258,8 +258,8 @@ def plan_tests(sc, changed, full, env, log):
     cmds = []
     if "isostate-core" in seen:
         runner = os.path.join(sc, "crates", "isostate-core", "run_tests.py")
-        if os.path.exists(runner):
-            cmds.append(("the core's tests", [sys.executable, runner, "--profile", "work"]))
+        if os.path.exists(runner):                   # the quick set, unless --full (docs/START.md, the first rule)
+            cmds.append(("the core's tests", [sys.executable, runner, "--profile", "work", *([] if full else ["--quick"])]))
         else:
             cmds.append(("the core's tests", ["cargo", "test", "--profile", "work", "-p", "isostate-core"]))
         seen.discard("isostate-core")
@@ -267,6 +267,10 @@ def plan_tests(sc, changed, full, env, log):
         named = re.search(r'name\s*=\s*"whole_game"', open(core_toml, encoding="utf-8").read())
         args = ["--test", "whole_game"] if named else ["--test", "all", "whole_game::"]
         cmds.append(("the whole game", ["cargo", "test", "--profile", "work", "-p", "isostate-core", *args]))
+    if want_whole and os.path.exists(os.path.join(sc, "crates", "isostate-core", "src", "report.rs")):
+        # ten years from each of the three starts: it fails only where a play stops or its money does not balance
+        cmds.append(("ten years from each start", ["cargo", "run", "--profile", "work", "-p", "isostate-core", "--",
+                     "report", "--seeds", "7", "--start", "all", "--end-year", "1760"]))
     if want_whole and not whole:
         say("  note: tests/whole_game.rs is not in the tree yet; the core's own tests stand for it")
     if seen:

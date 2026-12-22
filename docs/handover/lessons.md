@@ -10,6 +10,8 @@ What a managing session would otherwise find out again. Cut down on 17 December 
 
 ## Reading a history
 
+*These wait for the day Stella brings the measuring back ([START.md](../START.md), the first rule).*
+
 - Trace before mending. Follow one good in one town for the months around the fault, and keep the figures from before the sale apart from those at the month's end, which already hold the new harvest and the carts.
 - A town's average hides a hungry fifth.
 - One planet proves nothing. A change to a small trade can send a history down another road. Compare eight planets, and look at them one by one.
