@@ -2491,7 +2491,7 @@ fn markets_panel(p: &mut ChildSpawnerCommands, f: &Handle<Font>, images: &mut As
             let ml = &r.header.methods[m].label;
             p.spawn(Node { justify_content: JustifyContent::SpaceBetween, column_gap: Val::Px(8.0), padding: UiRect::vertical(Val::Px(2.0)), ..default() }).with_children(|row| {
                 row.spawn((text(f, &format!("{ml}  \u{00d7}{n}"), 14.0, INK), TextLayout::default().with_no_wrap()));
-                row.spawn((text(f, &format!("{:.0}% a year", roi * 100.0), 14.0, INK), TextLayout::default().with_no_wrap(), Node { flex_shrink: 0.0, ..default() }));
+                row.spawn((text(f, &return_words(roi), 14.0, INK), TextLayout::default().with_no_wrap(), Node { flex_shrink: 0.0, ..default() }));
             });
         }
     });
@@ -2505,6 +2505,18 @@ fn markets_panel(p: &mut ChildSpawnerCommands, f: &Handle<Font>, images: &mut As
 /// The width the side panel's list gives its rows: the card, less its padding and the room kept for the thumb.
 pub const GOODS_W: f32 = 380.0 - 16.0 - 10.0 - THUMB_ROOM;
 
+/// A founders' expected return as the list writes it: per cent a year, and past ten times its
+/// cost a year as the multiple it is, "307× its cost a year", the number first so as not to read as the count beside it (21 December 2026: "30670% a year" read as a
+/// rate). The figure is the founders' own (`firms::site_roi`: a year's margin at 85% of capacity
+/// over the plant's cost at last year's prices of the plant's goods), whatever it is.
+pub fn return_words(roi: f32) -> String {
+    if roi >= 10.0 {
+        format!("{}\u{00d7} its cost a year", crate::ui::thousands(roi.round()))
+    } else {
+        format!("{:.0}% a year", roi * 100.0)
+    }
+}
+
 /// How many kinds of new works "What investors are building" lists.
 const INVESTOR_ROWS: usize = 10;
 
@@ -2516,6 +2528,14 @@ fn investors_foot(kinds: usize) -> Option<String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_return_of_many_times_its_cost_reads_as_a_multiple() {
+        assert_eq!(return_words(0.24), "24% a year");
+        assert_eq!(return_words(9.5), "950% a year");
+        assert_eq!(return_words(306.7), "307\u{00d7} its cost a year");
+        assert_eq!(return_words(1234.0), "1,234\u{00d7} its cost a year");
+    }
 
     #[test]
     fn the_live_meal_reading_stays_out_of_the_past() {

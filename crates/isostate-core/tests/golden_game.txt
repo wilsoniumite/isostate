@@ -11,10 +11,10 @@
 # them again on the merged tree with
 #   ISOSTATE_GOLDEN_WRITE="what moved them and why" cargo test -p isostate-core --test golden_game -- --nocapture
 # which writes the reason as the one line below (git keeps the earlier ones).
-# Taken: Main's wells and oil merged (915bea24b), and a burner counts each
-# fuel by what its town got: docs/rules/prices.md, A burner burns what is to
-# be had
+# Taken: ui-truth-4 on the turn: a hunger item says where the region's hands
+# were against fifty years before, and a district's change of market is dated
+# at the end of December
 1750-1775 economy  0x30468847ba4325d2
 1750-1775 books    0xcf443e1f43c17964
-1750-1775 news     0xc01f0b5968ad1318
-1750-1775 run.bin  0xaff6320a2166b578
+1750-1775 news     0x8191c9de37f048cf
+1750-1775 run.bin  0x50a1e72b547b76a7

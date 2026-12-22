@@ -835,6 +835,9 @@ impl MapOverlay {
             .stack
             .layers()
             .filter(|&(row, _)| row != Row::Borders || colour.is_none())
+            // (the names written with the measure painted under them say what the paint says: one
+            // line, not the same twice, 21 December 2026)
+            .filter(|&(row, kind)| row != Row::Labels || colour != Some(kind))
             .filter_map(|(row, kind)| {
                 let now = said(r, k, c, kind, self.which(kind), month.as_ref().filter(|_| kind.row().monthly))?;
                 if row != Row::Colour {
@@ -2835,7 +2838,7 @@ impl GoodMarks {
     /// Three figures of the discs' scale, the greatest first, each with its radius in pixels.
     fn sizes(&self, r: &Replay) -> Vec<(f32, String)> {
         let (unit, _) = measure::good_unit(r, self.g);
-        [self.hi, round_down(self.hi / 4.0), round_down(self.hi / 20.0)].into_iter().map(|v| ((DISC_MAX * (v / self.hi.max(1e-9)).sqrt()).max(DISC_LEAST), format!("{} {unit}", amount(v)))).collect()
+        [self.hi, round_down(self.hi / 4.0), round_down(self.hi / 20.0)].into_iter().map(|v| ((DISC_MAX * (v / self.hi.max(1e-9)).sqrt()).max(DISC_LEAST), measure::with_unit(amount(v), unit))).collect()
     }
 
     /// The Towns row's legend: three nested discs with their figures.
@@ -2845,10 +2848,16 @@ impl GoodMarks {
         let year = r.y0 + k as i32;
         let title = format!("Output \u{00b7} {unit} /yr \u{00b7} {year}");
         let mut note = if self.spots.is_empty() {
-            format!("A disc at each town that made {label} in {year}, its area the town's output in the year. {} towns made {} {unit} in all.", self.makers, amount(self.made))
+            format!("A disc at each town that made {label} in {year}, its area the town's output in the year. {} towns made {} in all.", self.makers, measure::with_unit(amount(self.made), unit))
         } else {
             format!("A disc at each firm and pit that made {label} in {year}, its area the output in the year. A town's output is shared among its firms by their capacity.")
         };
+        // a year in which nobody made it has no disc to scale (21 December 2026: sulphuric acid, made
+        // nowhere by 1899, had a key of "1 unit" beside no disc at all)
+        if self.makers == 0 && self.spots.is_empty() {
+            let note = format!("No {label} was made in the region in {year}.");
+            return Legend { ends: "none made".to_string(), ..measure::no_scale(title, note) };
+        }
         if self.show_used {
             note += " The rings of use are on the same scale.";
         }
@@ -2866,7 +2875,7 @@ impl GoodMarks {
         if let Some(hi) = crate::arcs::trade_hi(r, k, self.g) {
             let hi = hi * per;
             for v in [hi, round_down(hi / 2.0), round_down(hi / 10.0)] {
-                shapes.push((Shape::Line, (crate::arcs::LINE_MAX * v / hi).max(crate::arcs::LINE_LEAST), format!("{} {unit}", amount(v))));
+                shapes.push((Shape::Line, (crate::arcs::LINE_MAX * v / hi).max(crate::arcs::LINE_LEAST), measure::with_unit(amount(v), unit)));
             }
         }
         if discs_shown {
@@ -2875,7 +2884,7 @@ impl GoodMarks {
         } else {
             shapes.extend(self.sizes(r).into_iter().map(|(rad, w)| (Shape::Ring, rad, w)));
         }
-        let note = format!("{} A ring at each town that used {label}, its area what the town's households, firms and farms bought in the year. {} towns used {} {unit} in all.", l.note, self.users, amount(self.used));
+        let note = format!("{} A ring at each town that used {label}, its area what the town's households, firms and farms bought in the year. {} towns used {} in all.", l.note, self.users, measure::with_unit(amount(self.used), unit));
         Legend { title: format!("Trade \u{00b7} {unit} /yr \u{00b7} {year}"), note, shapes, ..l }
     }
 }
@@ -3614,7 +3623,8 @@ fn legend_body(p: &mut bevy::ecs::hierarchy::ChildSpawnerCommands, f: &Handle<Fo
             for (ground, stops) in &l.missing {
                 let term = ground.chars().next().map_or(String::new(), |c| c.to_uppercase().chain(ground.chars().skip(1)).collect());
                 let says = format!("The region holds no {ground} within a working's reach, so it goes without {}.", stops.join(", ").to_lowercase());
-                let body = crate::tips::TipBody { term: term.clone(), says: crate::words::plain(says), small: true, ..default() };
+                // (its value the count the new game's card summed, start_page/can_make.rs)
+                let body = crate::tips::TipBody { term: term.clone(), value: Some(crate::clock::count(stops.len(), "good")), says: crate::words::plain(says), small: true, ..default() };
                 row.spawn((text(f, &term, 12.5, INK), Interaction::default(), crate::tips::Tip::new(format!("missing {ground}"), body)));
             }
         });

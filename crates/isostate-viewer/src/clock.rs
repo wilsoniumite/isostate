@@ -28,7 +28,8 @@ pub struct Speed {
 
 /// The clock's speeds, slowest first: a few named steps, never a slider. The
 /// slowest lets a month be read as it goes by; the fastest still crosses the
-/// three centuries to 2050 in a few minutes (`crossing` says how long each takes).
+/// three centuries to 2050 in a few minutes where the simulation keeps up, which
+/// a full country's late years do not (the line under the date says the pace reached).
 pub const SPEEDS: [Speed; 5] = [
     Speed { name: "Slow", rate: 1.0 / 24.0, pace: "a month every two seconds" },
     Speed { name: "Steady", rate: 1.0 / 12.0, pace: "a month a second" },
@@ -145,12 +146,6 @@ pub fn pace_words(rate: f32) -> String {
     } else {
         "waiting for the year".to_string()
     }
-}
-
-/// How long the clock takes over `years` at a speed, in seconds, if the
-/// simulation keeps up and nothing stops it.
-pub fn crossing(years: usize, rate: f32) -> f32 {
-    years as f32 / rate
 }
 
 /// A number and its noun, agreeing: "1 year", "149 years". The noun is
@@ -404,7 +399,7 @@ mod tests {
     #[test]
     fn how_long_the_centuries_take_at_each_speed() {
         // 1750 to 1900, and on to 2050
-        let took: Vec<(String, String)> = SPEEDS.iter().map(|s| (length_words(crossing(150, s.rate)), length_words(crossing(300, s.rate)))).collect();
+        let took: Vec<(String, String)> = SPEEDS.iter().map(|s| (length_words(150.0 / s.rate), length_words(300.0 / s.rate))).collect();
         let want = [("1 hour", "2 hours"), ("30 minutes", "1 hour"), ("10 minutes", "20 minutes"), ("2 minutes 30 seconds", "5 minutes"), ("75 seconds", "2 minutes 30 seconds")];
         for (i, (a, b)) in want.iter().enumerate() {
             assert_eq!((took[i].0.as_str(), took[i].1.as_str()), (*a, *b), "{}", SPEEDS[i].name);

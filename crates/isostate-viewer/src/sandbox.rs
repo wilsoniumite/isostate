@@ -865,11 +865,13 @@ fn run_on(mut sb: ResMut<Sandbox>, mut game: ResMut<Game>, mut tl: ResMut<Timeli
         let secs = time.elapsed_secs() - run.began;
         let years = latest.saturating_sub(run.from);
         let line = format!(
-            "Ran on {years} year{} from {} to January {} in {secs:.1} s: {:.1} years a second{}",
+            "Ran on {years} year{} from {} to January {} in {}{}",
             if years == 1 { "" } else { "s" },
             clock::month_year(clock::date(data.r.y0, run.since)),
             data.r.y0 + latest as i32 + 1,
-            years as f32 / secs.max(1e-3),
+            // the pace as the line under the date says it (21 December 2026: 94 years in an hour
+            // read "0.0 years a second"); a run that made no year has no pace to give
+            if years == 0 { clock::length_words(secs) } else { format!("{}: {}", clock::length_words(secs), clock::pace_words(years as f32 / secs.max(1e-3))) },
             if reached { "" } else { ", stopped short" }
         );
         println!("sandbox: {line}");

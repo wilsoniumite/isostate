@@ -970,6 +970,8 @@ pub fn end_year(sim: &mut Sim) {
         crate::accounts::close_year(st, C, P, year);
         crate::joint::close_year(st, year);
     });
+    // the year's hunger says where the region's hands were, from the books just closed
+    people::famine_hands(st, year, events);
     // tasks (docs/rules/tasks.md): the year's machines, before the gauges read
     // their book; and what is found for the next year
     time(Step::EndTasks, || crate::tasks::close_year(st, C, P, year));

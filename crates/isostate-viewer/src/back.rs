@@ -162,18 +162,12 @@ fn cut_years(r: &mut Replay, kept: usize) {
     // what the ground holds and each town made
     let h = &mut r.holds;
     let made = h.made_towns * r.header.goods.len();
-    for v in [&mut h.made, &mut h.price, &mut h.sent, &mut h.received, &mut h.used] {
-        if v.len() > kept * made {
-            v[kept * made..].fill(0.0);
-        }
+    // (they hold the years played, and grow as the years come: `Holds::take_year`)
+    for v in [&mut h.made, &mut h.price, &mut h.sent, &mut h.received, &mut h.used, &mut h.reckoned] {
+        v.truncate(kept * made);
     }
-    if h.reckoned.len() > kept * made {
-        h.reckoned[kept * made..].fill(0.0);
-    }
-    if h.reckoned_parts.len() > kept * made * 4 {
-        h.reckoned_parts[kept * made * 4..].fill(0);
-        h.reckoned_from[kept * made..].fill(0);
-    }
+    h.reckoned_parts.truncate(kept * made * 4);
+    h.reckoned_from.truncate(kept * made);
     cut(&mut h.cover, n, 0);
     cut(&mut h.hands, n, 0);
     for row in h.left.iter_mut().skip(kept) {

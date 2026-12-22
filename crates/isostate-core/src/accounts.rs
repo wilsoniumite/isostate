@@ -459,15 +459,17 @@ pub struct Use {
     pub cost: f32,
 }
 
-/// One complete year's books, as they are kept (single precision).
-#[derive(Clone, Copy, Debug)]
+/// One complete year's books, as they are kept (single precision). The two
+/// large tables are the last year's own, or an earlier year's laid out again
+/// from what the books keep of it (`Sparse`), the same to the bit.
+#[derive(Clone, Debug)]
 pub struct YearRec<'a> {
     /// `[T][G][KG]`
-    pub goods: &'a [f32],
+    pub goods: Cow<'a, [f32]>,
     /// `[T][NS][KL]`
     pub land: &'a [f32],
     /// `[T][M][KM]`
-    pub methods: &'a [f32],
+    pub methods: Cow<'a, [f32]>,
     /// `[T][KT]`
     pub towns: &'a [f32],
     /// `[T][S][2]`: households', then landlords', spending on each need.
@@ -481,20 +483,157 @@ pub struct YearRec<'a> {
     pub works: &'a [f32],
 }
 
-/// Every complete year's books, in the layout of the run file (which leaves
-/// out the town slots not in use, `tables`): one flat table of each kind with
-/// the years one after another, and for the sparse ones the row each year
-/// starts at. The dense tables are reserved for the whole run
-/// when the books open and the rest grow by doubling, so putting a year away
-/// asks the allocator for nothing. That matters more than it looks: see "What
-/// must stay true" in the page.
+/// One of the books' two large tables (by town and good, by town and method),
+/// every complete year of it, keeping only what differs from the books' first
+/// year: that year laid out whole (`base`), and of each later year the rows
+/// with a number in them that is not the first year's, in the order of the
+/// year's table, and of each row those numbers, a bit for each column saying
+/// which. Nine numbers in ten of these tables are nought, and most of the rest
+/// are the prices of the town slots not yet in use, which stand where they
+/// stood (docs/designs/memory.md, "The books"). Numbers are compared by their
+/// bits, so a year laid out again (`year_into`) is the year put away to the
+/// bit, a negative nought too.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Sparse {
+    /// The numbers in a row (`KG` or `KM`, at most 32), and in a year's table laid out whole.
+    pub width: usize,
+    pub len: usize,
+    /// The first year put away, laid out whole.
+    pub base: Vec<f32>,
+    /// Year k's rows are `rows[row_off[k]..row_off[k + 1]]`, and its numbers
+    /// begin at `vals[val_off[k]]`.
+    pub row_off: Vec<u32>,
+    pub val_off: Vec<u64>,
+    /// Each row kept: its place among the year's rows, and which of its numbers are kept.
+    pub rows: Vec<u32>,
+    pub bits: Vec<u32>,
+    pub vals: Vec<f32>,
+}
+
+/// Room for `more` after what `v` holds, in steps of an eighth of it at the
+/// least: the books grow a few MB a year, and a doubling would take as much
+/// again from the system as is kept, for years before it is filled
+/// (docs/designs/memory.md, "The books").
+fn room<T>(v: &mut Vec<T>, more: usize) {
+    if v.capacity() - v.len() < more {
+        v.reserve_exact(more.max(v.len() / 8));
+    }
+}
+
+impl Sparse {
+    pub fn new(width: usize) -> Sparse {
+        assert!(width <= 32, "a row of at most 32 numbers");
+        Sparse { width, row_off: vec![0], val_off: vec![0], ..Sparse::default() }
+    }
+
+    /// Complete years kept.
+    pub fn years(&self) -> usize {
+        self.row_off.len().saturating_sub(1)
+    }
+
+    /// Put a year away: `year` is its table laid out whole, the same length every year.
+    pub fn push(&mut self, year: &[f32]) {
+        let w = self.width;
+        if self.years() == 0 {
+            self.len = year.len();
+            self.base = year.to_vec();
+            (self.row_off, self.val_off) = (vec![0], vec![0]);
+        }
+        assert!(w > 0 && year.len() == self.len && year.len() % w == 0, "a year of the books' table as long as the others");
+        let differs = |a: &f32, b: &f32| a.to_bits() != b.to_bits();
+        let (mut rows, mut vals) = (0, 0);
+        for (row, base) in year.chunks_exact(w).zip(self.base.chunks_exact(w)) {
+            let k = row.iter().zip(base).filter(|(a, b)| differs(a, b)).count();
+            rows += (k > 0) as usize;
+            vals += k;
+        }
+        room(&mut self.rows, rows);
+        room(&mut self.bits, rows);
+        room(&mut self.vals, vals);
+        for (r, (row, base)) in year.chunks_exact(w).zip(self.base.chunks_exact(w)).enumerate() {
+            let mut bits = 0u32;
+            for (c, (v, b)) in row.iter().zip(base).enumerate() {
+                if differs(v, b) {
+                    bits |= 1 << c;
+                    self.vals.push(*v);
+                }
+            }
+            if bits != 0 {
+                self.rows.push(r as u32);
+                self.bits.push(bits);
+            }
+        }
+        self.row_off.push(self.rows.len() as u32);
+        self.val_off.push(self.vals.len() as u64);
+    }
+
+    /// Year `k` laid out whole into `out` (None if it is not kept).
+    pub fn year_into(&self, k: usize, out: &mut Vec<f32>) -> Option<()> {
+        if k >= self.years() {
+            return None;
+        }
+        out.clear();
+        out.extend_from_slice(&self.base);
+        let (a, b) = (self.row_off[k] as usize, self.row_off[k + 1] as usize);
+        let mut at = self.val_off[k] as usize;
+        for (&r, &bits) in self.rows[a..b].iter().zip(&self.bits[a..b]) {
+            let row = &mut out[r as usize * self.width..][..self.width];
+            let mut left = bits;
+            while left != 0 {
+                let c = left.trailing_zeros() as usize;
+                row[c] = self.vals[at];
+                at += 1;
+                left &= left - 1;
+            }
+        }
+        Some(())
+    }
+
+    /// Year `k` laid out whole.
+    pub fn year(&self, k: usize) -> Option<Vec<f32>> {
+        let mut out = Vec::new();
+        self.year_into(k, &mut out)?;
+        Some(out)
+    }
+
+    /// The bytes it holds, and those it has taken from the system.
+    pub fn bytes(&self) -> (usize, usize) {
+        let held = 4 * (self.base.len() + self.row_off.len() + self.rows.len() + self.bits.len() + self.vals.len()) + 8 * self.val_off.len();
+        let taken = 4 * (self.base.capacity() + self.row_off.capacity() + self.rows.capacity() + self.bits.capacity() + self.vals.capacity()) + 8 * self.val_off.capacity();
+        (held, taken)
+    }
+
+    /// The table of every year laid out whole, one year after another, and
+    /// of each year the first `rows` rows only (the run file, `tables`).
+    pub fn dense(&self, rows: usize) -> Vec<f32> {
+        let mut out = Vec::with_capacity(self.years() * rows * self.width);
+        let mut year = Vec::new();
+        for k in 0..self.years() {
+            self.year_into(k, &mut year);
+            out.extend_from_slice(&year[..rows * self.width]);
+        }
+        out
+    }
+}
+
+/// Every complete year's books: one flat table of each kind with the years
+/// one after another, and for the lists the row each year starts at. The two
+/// large tables are kept sparse (`Sparse`), and the last complete year's of
+/// them laid out whole beside, which every rule that reads last year's books
+/// reads. Everything grows as the years are put away, in steps (`room`), and
+/// nothing is reserved ahead for years not yet played (docs/designs/memory.md).
 #[derive(Clone, Debug, Default)]
 pub struct Hist {
     /// Complete years kept.
     pub n: usize,
-    pub goods: Vec<f32>,
+    /// `[T][G][KG]` and `[T][M][KM]` of every year.
+    pub goods: Sparse,
+    pub methods: Sparse,
+    /// The last complete year's two large tables, laid out whole (not kept in
+    /// a save: they are laid out again from `goods` and `methods` when it is opened).
+    pub last_goods: Vec<f32>,
+    pub last_methods: Vec<f32>,
     pub land: Vec<f32>,
-    pub methods: Vec<f32>,
     pub towns: Vec<f32>,
     pub needs: Vec<f32>,
     /// Year k's flows are `trade[trade_off[k]..trade_off[k + 1]]`; the same for `uses`, and for the
@@ -507,6 +646,181 @@ pub struct Hist {
     pub works_id: Vec<u32>,
     pub works: Vec<f32>,
 }
+
+impl Hist {
+    /// Year k's table by town and good, `[T][G][KG]`: the last year's own, an
+    /// earlier one's laid out again.
+    pub fn goods_of(&self, k: usize) -> Option<Cow<'_, [f32]>> {
+        Self::of(&self.goods, &self.last_goods, self.n, k)
+    }
+
+    /// Year k's table by town and method, `[T][M][KM]`.
+    pub fn methods_of(&self, k: usize) -> Option<Cow<'_, [f32]>> {
+        Self::of(&self.methods, &self.last_methods, self.n, k)
+    }
+
+    fn of<'a>(table: &'a Sparse, last: &'a [f32], n: usize, k: usize) -> Option<Cow<'a, [f32]>> {
+        if k >= n {
+            None
+        } else if k + 1 == n && last.len() == table.len {
+            Some(Cow::Borrowed(last))
+        } else {
+            table.year(k).map(Cow::Owned)
+        }
+    }
+
+    /// The town slots a year's tables hold (none before a year is put away).
+    pub fn slots(&self, G: usize) -> usize {
+        if G == 0 { 0 } else { self.goods.len / (G * KG) }
+    }
+
+    /// Bytes held by the books' history, and taken from the system for it.
+    pub fn bytes(&self) -> (usize, usize) {
+        let (g, m) = (self.goods.bytes(), self.methods.bytes());
+        fn v<T>(x: &Vec<T>) -> (usize, usize) {
+            (std::mem::size_of_val(x.as_slice()), x.capacity() * std::mem::size_of::<T>())
+        }
+        let rest = [v(&self.last_goods), v(&self.last_methods), v(&self.land), v(&self.towns), v(&self.needs), v(&self.trade_off), v(&self.trade), v(&self.use_off), v(&self.uses), v(&self.works_off), v(&self.works_id), v(&self.works)];
+        rest.iter().fold((g.0 + m.0, g.1 + m.1), |s, x| (s.0 + x.0, s.1 + x.1))
+    }
+
+    /// The last year's two large tables laid out whole again from what is
+    /// kept (a game opened from a save).
+    fn lay_out_last(&mut self) {
+        if let Some(k) = self.n.checked_sub(1) {
+            let (mut g, mut m) = (Vec::new(), Vec::new());
+            if self.goods.year_into(k, &mut g).is_some() && self.methods.year_into(k, &mut m).is_some() {
+                (self.last_goods, self.last_methods) = (g, m);
+            }
+        }
+    }
+}
+
+/// Kept in a saved game (state_file.rs), the two large tables as they are kept
+/// in memory, sparse (since layout 31), and the last year laid out whole again
+/// when the save is opened.
+impl crate::state_file::Keep for Hist {
+    fn put(&self, w: &mut crate::state_file::Writer) {
+        let Hist { n, goods, methods, last_goods: _, last_methods: _, land, towns, needs, trade_off, trade, use_off, uses, works_off, works_id, works } = self;
+        n.put(w);
+        goods.put(w);
+        methods.put(w);
+        land.put(w);
+        towns.put(w);
+        needs.put(w);
+        trade_off.put(w);
+        trade.put(w);
+        use_off.put(w);
+        uses.put(w);
+        works_off.put(w);
+        works_id.put(w);
+        works.put(w);
+        w.spill();
+    }
+    fn get(r: &mut crate::state_file::Reader) -> Result<Self, String> {
+        use crate::state_file::Keep;
+        let at = |f: &'static str| move |e: String| format!("Hist.{f}: {e}");
+        let n: usize = Keep::get(r).map_err(at("n"))?;
+        let goods: Sparse = Keep::get(r).map_err(at("goods"))?;
+        let methods: Sparse = Keep::get(r).map_err(at("methods"))?;
+        let (land, towns, needs) = (Keep::get(r).map_err(at("land"))?, Keep::get(r).map_err(at("towns"))?, Keep::get(r).map_err(at("needs"))?);
+        let mut h = Hist {
+            n,
+            goods,
+            methods,
+            land,
+            towns,
+            needs,
+            trade_off: Keep::get(r).map_err(at("trade_off"))?,
+            trade: Keep::get(r).map_err(at("trade"))?,
+            use_off: Keep::get(r).map_err(at("use_off"))?,
+            uses: Keep::get(r).map_err(at("uses"))?,
+            works_off: Keep::get(r).map_err(at("works_off"))?,
+            works_id: Keep::get(r).map_err(at("works_id"))?,
+            works: Keep::get(r).map_err(at("works"))?,
+            ..Hist::default()
+        };
+        if n > 0 && (h.goods.years() != n || h.methods.years() != n) {
+            return Err(format!("Hist: {n} years, and {} and {} of the large tables", h.goods.years(), h.methods.years()));
+        }
+        h.lay_out_last();
+        Ok(h)
+    }
+    fn shape(s: &mut crate::state_file::Shape) {
+        if s.new_kind("Hist") {
+            use crate::state_file::Shape;
+            let fields = vec![
+                ("n", Shape::field(s, |x: &Hist| &x.n)),
+                ("goods", Shape::field(s, |x: &Hist| &x.goods)),
+                ("methods", Shape::field(s, |x: &Hist| &x.methods)),
+                ("land", Shape::field(s, |x: &Hist| &x.land)),
+                ("towns", Shape::field(s, |x: &Hist| &x.towns)),
+                ("needs", Shape::field(s, |x: &Hist| &x.needs)),
+                ("trade_off", Shape::field(s, |x: &Hist| &x.trade_off)),
+                ("trade", Shape::field(s, |x: &Hist| &x.trade)),
+                ("use_off", Shape::field(s, |x: &Hist| &x.use_off)),
+                ("uses", Shape::field(s, |x: &Hist| &x.uses)),
+                ("works_off", Shape::field(s, |x: &Hist| &x.works_off)),
+                ("works_id", Shape::field(s, |x: &Hist| &x.works_id)),
+                ("works", Shape::field(s, |x: &Hist| &x.works)),
+            ];
+            s.kind("Hist", &fields);
+        }
+    }
+    fn parts(&self) -> Vec<(&'static str, Vec<u8>)> {
+        use crate::state_file::bytes_of;
+        vec![
+            ("n", bytes_of(&self.n)),
+            ("goods", bytes_of(&self.goods)),
+            ("methods", bytes_of(&self.methods)),
+            ("land", bytes_of(&self.land)),
+            ("towns", bytes_of(&self.towns)),
+            ("needs", bytes_of(&self.needs)),
+            ("trade_off", bytes_of(&self.trade_off)),
+            ("trade", bytes_of(&self.trade)),
+            ("use_off", bytes_of(&self.use_off)),
+            ("uses", bytes_of(&self.uses)),
+            ("works_off", bytes_of(&self.works_off)),
+            ("works_id", bytes_of(&self.works_id)),
+            ("works", bytes_of(&self.works)),
+        ]
+    }
+}
+
+crate::state_file::keep!(Sparse { width, len, base, row_off, val_off, rows, bits, vals });
+
+/// A flow between towns, or what a method used, kept field by field; a list
+/// of them (the books' `trade` and `uses`, a million rows by 1900) is kept a
+/// column at a time since layout 31, each column one number after another,
+/// which packs to about half of what the rows did (docs/designs/memory.md,
+/// "The save").
+macro_rules! keep_by_columns {
+    ($t:ident { $($f:ident: $ft:ty),* }) => {
+        impl crate::state_file::Keep for $t {
+            fn put(&self, w: &mut crate::state_file::Writer) {
+                $( crate::state_file::Keep::put(&self.$f, w); )*
+            }
+            fn get(r: &mut crate::state_file::Reader) -> Result<Self, String> {
+                Ok($t { $( $f: crate::state_file::Keep::get(r).map_err(|e| format!("{}.{}: {e}", stringify!($t), stringify!($f)))?, )* })
+            }
+            fn shape(s: &mut crate::state_file::Shape) {
+                if s.new_kind(stringify!($t)) {
+                    let fields = vec![ $( (stringify!($f), crate::state_file::Shape::field(s, |x: &$t| &x.$f)), )* ];
+                    s.kind(stringify!($t), &fields);
+                }
+            }
+            fn put_many(xs: &[Self], w: &mut crate::state_file::Writer) {
+                $( <$ft as crate::state_file::Keep>::put_many(&xs.iter().map(|x| x.$f).collect::<Vec<$ft>>(), w); )*
+            }
+            fn get_many(r: &mut crate::state_file::Reader, n: usize) -> Result<Vec<Self>, String> {
+                $( let $f: Vec<$ft> = <$ft as crate::state_file::Keep>::get_many(r, n).map_err(|e| format!("{}.{}: {e}", stringify!($t), stringify!($f)))?; )*
+                Ok((0..n).map(|i| $t { $( $f: $f[i], )* }).collect())
+            }
+        }
+    };
+}
+keep_by_columns!(Flow { from: u16, to: u16, good: u16, qty: f32, value: f32, carting: f32 });
+keep_by_columns!(Use { town: u16, method: u16, good: u16, used: f32, burnt: f32, cost: f32 });
 
 /// Only goods that moved. Good order is also the order of the year's
 /// published rows. Each entry holds three sums, rounded only at year end.
@@ -712,12 +1026,12 @@ impl Books {
         if k >= h.n {
             return None;
         }
-        let (T, G, NS, M, S) = self.dims;
+        let (T, _, NS, _, S) = self.dims;
         let rows = |off: &[u32]| off[k] as usize..off[k + 1] as usize;
         Some(YearRec {
-            goods: &h.goods[k * T * G * KG..][..T * G * KG],
+            goods: h.goods_of(k)?,
             land: &h.land[k * T * NS * KL..][..T * NS * KL],
-            methods: &h.methods[k * T * M * KM..][..T * M * KM],
+            methods: h.methods_of(k)?,
             towns: &h.towns[k * T * KT..][..T * KT],
             needs: &h.needs[k * T * S * 2..][..T * S * 2],
             trade: &h.trade[rows(&h.trade_off)],
@@ -765,28 +1079,15 @@ pub fn init(st: &mut State, C: &Content, P: &Params) {
     let dims = (st.T_max, C.G, C.NS, C.M, C.S);
     let mut cur = new_acc(dims, st.F_count, P.accounts.works);
     open_stock(&mut cur, &st.inv);
-    // room for every year of the run (`sim::start_from` has set the content's last year)
-    let (T, G, NS, M, S) = dims;
-    let n = (C.end_year - C.start_year + 1).max(1) as usize;
-    let hist = Hist {
-        n: 0,
-        goods: Vec::with_capacity(n * T * G * KG),
-        land: Vec::with_capacity(n * T * NS * KL),
-        methods: Vec::with_capacity(n * T * M * KM),
-        towns: Vec::with_capacity(n * T * KT),
-        needs: Vec::with_capacity(n * T * S * 2),
-        trade_off: Vec::with_capacity(n + 1),
-        use_off: Vec::with_capacity(n + 1),
-        works_off: Vec::with_capacity(n + 1),
-        ..Hist::default()
-    };
+    // nothing reserved for the years to come: each is put away as it closes (`room`)
+    let (T, G) = (dims.0, dims.1);
+    let hist = Hist { n: 0, goods: Sparse::new(KG), methods: Sparse::new(KM), ..Hist::default() };
     st.acct = Books {
         on: true,
         start_year: C.start_year,
         dims,
         cur,
         hist: std::sync::Arc::new(hist),
-        years: Vec::with_capacity(n),
         last_months: vec![0.0; 12 * T * G * KMO],
         last_wages: vec![0.0; 12 * T],
         stock: st.inv.clone(),
@@ -1556,14 +1857,21 @@ pub fn close_year(st: &mut State, C: &Content, P: &Params, year: i64) {
     // ---- put the year away (in the run's own history, which no copy of the
     // island holds while the run is stepped: `make_mut` copies nothing then)
     let h = std::sync::Arc::make_mut(&mut b.hist);
-    h.goods.extend(a.goods.iter().map(|&v| v as f32));
-    h.land.extend(a.land.iter().map(|&v| v as f32));
-    h.methods.extend(a.methods.iter().map(|&v| v as f32));
-    h.towns.extend(a.towns.iter().map(|&v| v as f32));
-    h.needs.extend(a.needs.iter().map(|&v| v as f32));
+    // the two large tables kept sparse, and laid out whole for the last year beside
+    for (last, all, year) in [(&mut h.last_goods, &mut h.goods, &a.goods), (&mut h.last_methods, &mut h.methods, &a.methods)] {
+        last.clear();
+        last.extend(year.iter().map(|&v| v as f32));
+        all.push(last);
+    }
+    for (all, year) in [(&mut h.land, &a.land), (&mut h.towns, &a.towns), (&mut h.needs, &a.needs)] {
+        room(all, year.len());
+        all.extend(year.iter().map(|&v| v as f32));
+    }
     if h.n == 0 {
         (h.trade_off, h.use_off, h.works_off) = (vec![0], vec![0], vec![0]);
     }
+    room(&mut h.trade, a.trade.iter().map(Vec::len).sum());
+    room(&mut h.uses, a.uses.iter().map(Vec::len).sum());
     for from in 0..T {
         for to in 0..T {
             for &(g, [qty, value, carting]) in &a.trade[from * T + to] {
@@ -1823,6 +2131,20 @@ pub struct TownBooks {
     pub months: Option<Vec<Vec<[f64; KMO]>>>,
 }
 
+/// The region's hands in `year`, the year's means summed over the towns, as shares of all at
+/// work on the land, in the works and carting (`TOWN_FIELDS`' `hands_land`, `hands_works` and
+/// `carters`; the navvies counted in the whole). None when the books are off, the year is not
+/// complete, or nobody worked.
+pub fn hands_split(st: &State, year: i64) -> Option<[f64; 3]> {
+    let b = &st.acct;
+    let rec = b.year(usize::try_from(year - b.start_year).ok()?)?;
+    let T = b.dims.0;
+    let col = |c: usize| (0..T).map(|t| rec.towns[t * KT + c] as f64).sum::<f64>();
+    let (land, works, carts, navvies) = (col(T_HANDS_LAND), col(T_HANDS_WORKS), col(T_CARTERS), col(T_NAVVIES));
+    let all = land + works + carts + navvies;
+    (all > 0.0).then(|| [land / all, works / all, carts / all])
+}
+
 /// One town's books for `year` (None: the last complete year). None when the
 /// books are off, the year is not yet complete, or there is no such town.
 pub fn town_books(st: &State, C: &Content, town: usize, year: Option<i64>) -> Option<TownBooks> {
@@ -1985,10 +2307,12 @@ pub fn works_books(st: &State, C: &Content, firm: usize) -> Option<WorksBooks> {
     let f = |v: f32| v as f64;
     let mut years = Vec::new();
     let mut inputs = Vec::new();
-    for k in 0..b.hist.n {
-        let rec = b.year(k).expect("a complete year");
-        let Ok(j) = rec.works_id.binary_search(&(firm as u32)) else { continue };
-        let r = &rec.works[j * KW..(j + 1) * KW];
+    let h = &b.hist;
+    for k in 0..h.n {
+        // (only the works' rows: the year's large tables are not laid out for them)
+        let (works_id, works) = (&h.works_id[h.works_off[k] as usize..h.works_off[k + 1] as usize], &h.works[h.works_off[k] as usize * KW..h.works_off[k + 1] as usize * KW]);
+        let Ok(j) = works_id.binary_search(&(firm as u32)) else { continue };
+        let r = &works[j * KW..(j + 1) * KW];
         years.push(WorksYear {
             year: b.start_year + k as i64,
             town: r[W_TOWN] as usize,
@@ -2096,9 +2420,9 @@ pub fn tables(st: &State, lite: bool) -> Vec<Table> {
     // the rest of the T_max would be nothing but zeros (a fifth of a game's whole file)
     let towns = st.town_name.len().min(T);
     let used = |table: &[f32], row: usize| table.chunks(T * row).flat_map(|year| &year[..towns * row]).copied().collect::<Vec<f32>>();
-    out.push(Table::F32("acct_goods".into(), vec![n, towns, G, KG], used(&h.goods, G * KG)));
+    out.push(Table::F32("acct_goods".into(), vec![n, towns, G, KG], h.goods.dense(towns * G)));
     out.push(Table::F32("acct_land".into(), vec![n, towns, NS, KL], used(&h.land, NS * KL)));
-    out.push(Table::F32("acct_methods".into(), vec![n, towns, M, KM], used(&h.methods, M * KM)));
+    out.push(Table::F32("acct_methods".into(), vec![n, towns, M, KM], h.methods.dense(towns * M)));
     out.push(Table::F32("acct_towns".into(), vec![n, towns, KT], used(&h.towns, KT)));
     out.push(Table::F32("acct_needs".into(), vec![n, towns, S, 2], used(&h.needs, S * 2)));
     // the flows of each year are rows off[year]..off[year + 1]

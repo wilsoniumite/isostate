@@ -942,7 +942,15 @@ fn print_state(world: &mut World, note: &str) {
     let (tl, data) = (world.resource::<Timeline>(), world.resource::<Data>());
     let y0 = data.r.y0;
     let d = crate::clock::date(y0, tl.t);
-    let speed = crate::clock::speed_at(tl.speed).map_or(format!("{} years a second", tl.speed), |s| format!("{} ({})", s.name, s.pace));
+    // the speed asked, and where the simulation holds the clock back the pace reached, as the
+    // line under the date says it (21 December 2026: "Fastest (two years a second)" where a
+    // year took 90 s)
+    let reached = crate::clock::speed_at(tl.speed).filter(|s| tl.playing && !under.is_empty() && under != s.pace && under.contains("second"));
+    let speed = match (crate::clock::speed_at(tl.speed), reached) {
+        (Some(s), Some(_)) => format!("{} (asked {}, reached {under})", s.name, s.pace),
+        (Some(s), None) => format!("{} ({})", s.name, s.pace),
+        (None, _) => format!("{} years a second", tl.speed),
+    };
     let clock = format!("clock {:.3} ({} {}, {:.0}% through; the map is of {}), {} at {}", tl.t, crate::clock::MONTHS[d.month], d.year, d.part * 100.0, y0 + k as i32, if tl.playing { "playing" } else { "paused" }, speed);
     let live = world.get_resource::<Live>();
     let sim = format!(
@@ -1475,11 +1483,16 @@ fn render_held(world: &mut World) {
     let report = world.get_resource::<bevy::render::renderer::RenderDevice>().and_then(|d| d.wgpu_device().generate_allocator_report());
     let gpu = report.as_ref().map(|r| (r.total_reserved_bytes, r.total_allocated_bytes));
     if let Some(r) = report.filter(|_| std::env::var_os("ISOSTATE_GPU_BLOCKS").is_some() && WANT_BLOCKS.swap(false, std::sync::atomic::Ordering::Relaxed)) {
-        let mut names: std::collections::BTreeMap<&str, usize> = Default::default();
+        // (by name, with their bytes, the largest first: what holds the graphics memory)
+        let mut names: std::collections::BTreeMap<&str, (usize, u64)> = Default::default();
         for a in &r.allocations {
-            *names.entry(a.name.as_str()).or_default() += 1;
+            let e = names.entry(a.name.as_str()).or_default();
+            e.0 += 1;
+            e.1 += a.size;
         }
-        eprintln!("gpu allocations by name: {names:?}");
+        let mut names: Vec<_> = names.into_iter().collect();
+        names.sort_by_key(|n| std::cmp::Reverse(n.1 .1));
+        eprintln!("gpu allocations by name: {}", names.iter().map(|(n, (k, b))| format!("{} x{k} {} MB", if n.is_empty() { "(unnamed)" } else { n }, b >> 20)).collect::<Vec<_>>().join("; "));
         let views: Vec<String> = world.query::<&bevy::render::view::ExtractedView>().iter(world).map(|v| format!("{:?}", v.retained_view_entity)).collect();
         eprintln!("views drawn: {}", views.join(", "));
         use bevy::render::render_phase::ViewBinnedRenderPhases;
@@ -1610,7 +1623,60 @@ fn owners(world: &World) -> String {
     }
     out.sort_by_key(|p| std::cmp::Reverse(p.1));
     let named: u64 = out.iter().map(|p| p.1).sum();
-    format!("{} named of {} in use: {}", mb(Some(named)), mb(Some(crate::diagnostics::in_use())), out.iter().map(|(n, b)| format!("{n} {}", mb(Some(*b)))).collect::<Vec<_>>().join("; "))
+    format!("{} named of {} in use: {}{}", mb(Some(named)), mb(Some(crate::diagnostics::in_use())), out.iter().map(|(n, b)| format!("{n} {}", mb(Some(*b)))).collect::<Vec<_>>().join("; "), graphics(world))
+}
+
+/// What the graphics hold, as the pictures and meshes say of themselves: each
+/// picture by its size and kind, as the card is given it (its mip levels and
+/// layers counted), whether or not a copy is kept in hand, the largest kinds
+/// first; and the meshes by their make (what each vertex carries), with their
+/// vertices and bytes, of those whose bytes are still in hand. What the driver
+/// keeps beside them is not seen here (docs/designs/memory.md, "The graphics").
+fn graphics(world: &World) -> String {
+    let mut out = String::new();
+    if let Some(images) = world.get_resource::<Assets<Image>>() {
+        let mut by: std::collections::BTreeMap<(u32, u32, u32, String), (usize, u64)> = Default::default();
+        for (_, i) in images.iter() {
+            let d = &i.texture_descriptor;
+            let texel = d.format.block_copy_size(None).unwrap_or(4) as u64;
+            let mut bytes = 0u64;
+            for level in 0..d.mip_level_count.max(1) {
+                bytes += ((d.size.width >> level).max(1) as u64) * ((d.size.height >> level).max(1) as u64) * texel;
+            }
+            bytes *= d.size.depth_or_array_layers.max(1) as u64;
+            let e = by.entry((d.size.width, d.size.height, d.size.depth_or_array_layers, format!("{:?}{}", d.format, if i.data.is_some() { "" } else { ", none in hand" }))).or_default();
+            e.0 += 1;
+            e.1 += bytes;
+        }
+        let total: u64 = by.values().map(|v| v.1).sum();
+        let mut v: Vec<_> = by.into_iter().collect();
+        v.sort_by_key(|p| std::cmp::Reverse(p.1 .1));
+        out += &format!("; pictures on the card {} ({})", mb(Some(total)), v.iter().take(8).map(|((w, h, l, f), (n, b))| format!("{n} of {w}x{h}x{l} {f} {}", mb(Some(*b)))).collect::<Vec<_>>().join(", "));
+    }
+    if let Some(meshes) = world.get_resource::<Assets<Mesh>>() {
+        let mut by: std::collections::BTreeMap<String, (usize, usize, u64)> = Default::default();
+        let mut gone = 0;
+        for (_, m) in meshes.iter() {
+            let Ok(attrs) = m.try_attributes() else {
+                gone += 1;
+                continue;
+            };
+            let (mut names, mut bytes) = (Vec::new(), 0usize);
+            for (a, v) in attrs {
+                names.push(a.name.trim_start_matches("Vertex_").to_string());
+                bytes += v.get_bytes().len();
+            }
+            bytes += m.try_indices_option().ok().flatten().map_or(0, |i| i.len() * 4);
+            let e = by.entry(names.join("+")).or_default();
+            e.0 += 1;
+            e.1 += m.count_vertices();
+            e.2 += bytes as u64;
+        }
+        let mut v: Vec<_> = by.into_iter().collect();
+        v.sort_by_key(|p| std::cmp::Reverse(p.1 .2));
+        out += &format!("; meshes by make, {gone} handed to the card alone ({})", v.iter().take(6).map(|(k, (n, vx, b))| format!("{n} of {k}, {vx} vertices, {}", mb(Some(*b)))).collect::<Vec<_>>().join(", "));
+    }
+    out
 }
 
 /// Whether the program stands at the start page, with nothing left of the game being saved.
