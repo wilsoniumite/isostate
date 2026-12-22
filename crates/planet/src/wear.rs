@@ -60,12 +60,16 @@
 //!
 //! So laying down widens the plains and makes them even, but it does not make them alone,
 //! as we had thought: rock of two kinds and a slow pace do more. A sea that stands 70 m
-//! higher and then falls gave no more level land and less that is very level, because
-//! rivers cut into what comes out. The swing is kept, and kept small, for what it does to
-//! coasts: it leaves low country with a step at its inner edge.
+//! higher and then falls gave no more level land on that patch. It is kept for what it lays
+//! down (`strata::seas`) and for what it does to coasts.
 //!
-//! One patch is a hint and no proof, and no whole planet has been made with this yet.
-//! Whoever makes one should count the same two shares.
+//! **What whole planets said** (`iso-run look --counts`, planet 7 at full size). As long as
+//! the sea was lowered age by age to keep its share of land, everything soft was stripped
+//! and all land was granite: one kind of ground, 5 parts in 100 level and 12 steep. Since
+//! the lands keep their cover there are two kinds again, plains of lime and mud and ranges
+//! of granite, and 28 parts are level beside 11 that are steep. The plains are lower than
+//! the Earth's, since rivers on lands a few hundred kilometres wide bring them down to
+//! their grade within an age.
 
 pub(crate) mod flood;
 pub(crate) mod grade;
@@ -83,7 +87,7 @@ use std::sync::Arc;
 
 base::givens! { pub(crate) GIVENS:
     /// How much higher the sea stands through most of a long age than at its end.
-    SEA_STANDS_M = 30.0, "m", Chosen, "slow swings of the sea were 50 to 100 m, Miller and others 2005; less here, see above";
+    SEA_STANDS_M = 70.0, "m", Unchecked, "slow swings of the sea were 50 to 100 m, Miller and others 2005";
     /// An age shorter than this sees a part of that only.
     STANDS_MY = 20.0, "million years", Chosen, "time between large swings of the sea";
     /// Share of the age after which it begins to fall.

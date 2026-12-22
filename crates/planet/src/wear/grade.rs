@@ -114,6 +114,8 @@ base::givens! { pub(crate) GIVENS:
     LOOSE_WEARS = 4.0, "ratio", Chosen, "gravel and silt under the same law";
     /// Slope at which a brook that drains one square kilometre of loose ground is graded.
     GRADE = 0.004, "rise over run", Unchecked, "lowland brooks and rivers from 10 to 100,000 km²: Rhine, Po, Mississippi";
+    /// A stream with far more to carry than it has water for builds a fan. Steeper than this the stuff goes on by itself, in slides and floods of mud.
+    FANS_LEAN = 0.08, "rise over run", Unchecked, "fans in dry mountains lean 1 to 5 degrees, Blair and McPherson 1994";
     /// How the graded slope falls with the catchment: with this power of it.
     GRADE_FALLS = 0.3, "power", Unchecked, "the same; 0.2 to 0.4 in loose ground, Flint 1974";
     /// Run-off of ordinary ground, against which a river's water is measured.
@@ -309,7 +311,7 @@ impl Valley<'_> {
             // A river with much to carry rests at a steeper slope. The load is taken as
             // metres worn off the ground above in a million years.
             let load = c.load / (c.above_km2 * r.step).max(1e-9);
-            let loose_grade = base + far * (r.loose_steep * c.gentle + r.load * load / (r.loose_quick * c.root));
+            let loose_grade = base + far * (r.loose_steep * c.gentle + r.load * load / (r.loose_quick * c.root)).min(FANS_LEAN.value);
             let mut now: f64;
             if c.before > loose_grade {
                 let f = r.loose_quick * c.root * c.works * r.step / far;
