@@ -151,6 +151,9 @@ pub(crate) fn choose(all: &Catalogue, t: &Tract, id: (i64, i64), rock: RockId, w
             best[1] = (worth, Some(id));
         }
     }
+    // The books have counted timber here by the ground of the whole tract. Where its trees would
+    // not do on just this spot, they stand here all the same, or there would be a wood without any.
+    if trees && best[0].1.is_none() { return Stand { kinds: [timber_tree(all, t).map(|b| b.0), None] }; }
     // A second that does far worse is not there.
     let second = if best[1].0 > best[0].0 * 0.35 { best[1].1 } else { None };
     Stand { kinds: [best[0].1, second] }

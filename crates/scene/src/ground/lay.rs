@@ -467,7 +467,22 @@ impl Cutting<'_, '_> {
     // ------------------------------------------------------------ land
 
     fn open(&self, piece: Poly, woods: Option<Lean>, tract: TractId, out: &mut Laid) {
-        self.spread.open(piece, woods, &mut |p, ink| self.put(&p, Cloth::Plain(ink), tract, out));
+        let own = out.tone;
+        self.spread.open(piece, woods, &mut |p, ink| {
+            // Open country is not of one shade from hill to hill. Somebody's pasture is.
+            let varies = own == [0; 2] && matches!(ink, GroundInk::Grass | GroundInk::DryGrass | GroundInk::Heath | GroundInk::Tundra | GroundInk::Sand | GroundInk::RedEarth);
+            if !varies { return self.put(&p, Cloth::Plain(ink), tract, out); }
+            let lush = self.spread.lean(LUSH);
+            let (high, rest) = p.cut(&lush.plus(-0.38), Side::Zone);
+            let (middling, low) = rest.map_or((None, None), |r| r.cut(&lush.plus(0.38), Side::Zone));
+            // Below the middle a shade is greener, above it yellower.
+            for (p, shade) in [(high, 20), (middling, 128), (low, 236)] {
+                let Some(p) = p else { continue };
+                out.tone = [0, shade];
+                self.put(&p, Cloth::Plain(ink), tract, out);
+            }
+            out.tone = own;
+        });
     }
 
     /// From high up one field cannot be told from the next, but farmed country from wild

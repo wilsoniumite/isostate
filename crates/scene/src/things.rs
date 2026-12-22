@@ -153,6 +153,7 @@ fn towns(here: &Here, bounds: &Bounds, n: &mut Number) {
     for (id, t) in sight.board.towns.iter() {
         if !near.holds(t.middle) || t.gone.is_some_and(|g| g <= sight.day) || t.founded > sight.day { continue; }
         n.id(id);
+        n.steps(t.built_m2 as f64);
         a_face(here, id, n);
     }
 }

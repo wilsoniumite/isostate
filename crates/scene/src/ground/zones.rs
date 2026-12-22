@@ -34,7 +34,9 @@ pub(crate) const FAR_WOODS: usize = 10;
 /// Metres from the edge of a lake or the sea, and from the edge of a river.
 pub(crate) const SHORE: usize = 11;
 pub(crate) const BANK: usize = 12;
-const HOW_MANY: usize = 13;
+/// How lush open ground is beside the ground round about: high where it lies wet.
+pub(crate) const LUSH: usize = 13;
+const HOW_MANY: usize = 14;
 
 /// Further than anybody asks.
 pub(crate) const FAR_OFF: f64 = 1.0e4;
@@ -89,6 +91,9 @@ fn of_knot(scope: &Scope, k: &Knot, shore: f64) -> Traits {
     score[COVER] = sky[TREES] as f64 - kept_off;
     score[GRAIN] = patches(k.at, WAVE_M, key_of("woods"));
     if scope.size > LAST_FINE { [score[COUNTRY], score[FAR_WOODS]] = from_afar(k.at, &sky, kept_off, scope.size); }
+
+    let wide = if scope.size > LAST_FINE { side_m(scope.size) / 14.0 } else { 620.0 };
+    score[LUSH] = 0.85 * whim(wide, "lush") + 0.45 * whim(wide / 2.9, "lush, small") + 1.2 * (damp - 0.45);
 
     score[SHORE] = shore;
     score[BANK] = scope.courses.bank(k.at).map_or(FAR_OFF, |b| b.off.min(FAR_OFF));
