@@ -158,8 +158,23 @@ pub(crate) fn over(c: &Case, step: f64, within: &Within, last: bool) -> Option<V
         let from = &places[p];
         let mut go = |q: u32, b: &mut Between| {
             let to = &places[q as usize];
+            if !set_out(c, from, to, b) { return; }
+            // Looking at the ground is most of the work, and most lines that come to a place are
+            // dearer than one that came before. No metre costs less than the bare way on the
+            // ground, or than going along it where it is there already or a ferry goes. Where even
+            // that is too much, nobody has to look.
+            let least = if b.how == Some(How::There) || bill.ferry.is_some() { b.long * bill.run } else { b.long * bill.metre + b.long * bill.run };
+            let heights = if b.long < 1.0 || b.how == Some(How::There) || stands == AFLOAT { [f64::NAN; 3] } else { heights(c, here.high, to, b.long) };
+            let gains = |way: usize| {
+                let i = q as usize * WAYS + way;
+                !done[i] && here.cost + least < come[i].cost
+            };
+            let by_ferry = || bill.ferry.is_some() && gains(if to.wet { AFLOAT } else { ON });
+            let on_foot = || if b.how == Some(How::There) { gains(ON) } else { heights.iter().any(|h| !h.is_nan() && gains(stands_at(c, *h, to))) };
+            let in_vain = b.long >= 1.0 && (is_too_sharp(c, &here, b) || !on_foot() && !by_ferry());
+            if in_vain && only_asks_prices(c, from, to, last, b) { return; }
             if !look_between(c, from, to, last, b) { return; }
-            let mut reach = |way: usize, high: f64, pounds: Pounds| {
+            let mut reach = |come: &mut [Come], way: usize, high: f64, pounds: Pounds| {
                 let (cost, spent) = (here.cost + pounds.all, here.spent + pounds.build);
                 let i = q as usize * WAYS + way;
                 if !(cost < come[i].cost) || done[i] { return; }
@@ -172,35 +187,27 @@ pub(crate) fn over(c: &Case, step: f64, within: &Within, last: bool) -> Option<V
             };
             // Two old ways that meet at a node
             if b.long < 1.0 {
-                if (to.high - here.high).abs() < 1.0 { reach(stands, to.high, Pounds::used(0.0)); }
+                if (to.high - here.high).abs() < 1.0 { reach(&mut come, stands, to.high, Pounds::used(0.0)); }
                 return;
             }
             let Some(turn) = turning(c, &here, b) else { return };
             if b.how == Some(How::There) {
                 // Its locks are there too.
-                reach(ON, to.high, Pounds::used(turn + b.long * bill.run + bill.hauled(to.high - here.high)));
+                reach(&mut come, ON, to.high, Pounds::used(turn + b.long * bill.run + bill.hauled(to.high - here.high)));
                 return;
             }
             if stands != AFLOAT {
-                let most = b.long * bill.steepest;
-                let toward = |share: f64| to.high.clamp(here.high - most * share, here.high + most * share);
-                let choices = if to.fixed || bill.drapes { [to.high, f64::NAN, f64::NAN] } else { [toward(1.0), here.high, toward(0.4)] };
-                for (k, high) in choices.into_iter().enumerate() {
-                    if high.is_nan() || choices[..k].iter().any(|o| (o - high).abs() < 0.5) { continue; }
-                    if (high - here.high).abs() > most * 1.0001 { continue; }
+                for high in heights.into_iter().filter(|h| !h.is_nan()) {
+                    let way = stands_at(c, high, to);
+                    if !(here.cost + (least + turn) < come[q as usize * WAYS + way].cost) { continue; }
                     let Some(cost) = hold(c, b, here.high, high, worth) else { continue };
-                    let off = high - to.high;
-                    let deep = bill.kind.deepest_cut_m.max(4.0);
-                    let way = if off < -deep.max(8.0) { UNDER } else if off > deep { ABOVE } else { ON };
-                    // Only on the ground does a line stand where it is meant to end.
-                    if to.fixed && way != ON { continue; }
-                    reach(way, high, Pounds { all: cost.all + turn, ..cost });
+                    reach(&mut come, way, high, Pounds { all: cost.all + turn, ..cost });
                 }
             }
             if let Some(ferry) = bill.ferry.filter(|_| (b.wet || from.wet || to.wet) && (stands == AFLOAT || (here.high - from.high).abs() < 3.0)) {
                 // Paid and waited for once, where one goes on board.
                 let (build, waits) = if stands == AFLOAT { (0.0, 0.0) } else { (ferry, bill.waits(Cross::Ferry, 0.0)) };
-                reach(if to.wet { AFLOAT } else { ON }, to.high, Pounds { build, all: build + waits + b.long * bill.run });
+                reach(&mut come, if to.wet { AFLOAT } else { ON }, to.high, Pounds { build, all: build + waits + b.long * bill.run });
             }
         };
         for q in from.beside {
@@ -348,26 +355,72 @@ fn strew(c: &Case, step: f64, within: &Within, last: bool) -> Option<(Vec<Place>
     Some((places, boxes, ends))
 }
 
-/// Looks at the ground between two places. False where no line can go at all.
-fn look_between(c: &Case, a: &Place, b: &Place, last: bool, out: &mut Between) -> bool {
+/// Heights to which a line may go on from this one, as fast as its steepest slope allows. "Not
+/// a number" stands where there is none to try.
+fn heights(c: &Case, from: f64, to: &Place, long: f64) -> [f64; 3] {
+    let most = long * c.bill.steepest;
+    let toward = |share: f64| to.high.clamp(from - most * share, from + most * share);
+    let tries = if to.fixed || c.bill.drapes { [to.high, f64::NAN, f64::NAN] } else { [toward(1.0), from, toward(0.4)] };
+    let mut out = [f64::NAN; 3];
+    for (k, high) in tries.into_iter().enumerate() {
+        let twice = tries[..k].iter().any(|o| (o - high).abs() < 0.5);
+        if twice || (high - from).abs() > most * 1.0001 { continue; }
+        // Only on the ground does a line stand where it is meant to end.
+        if to.fixed && stands_at(c, high, to) != ON { continue; }
+        out[k] = high;
+    }
+    out
+}
+
+/// How a line stands that comes to a place at this height.
+fn stands_at(c: &Case, high: f64, to: &Place) -> usize {
+    let off = high - to.high;
+    let deep = c.bill.kind.deepest_cut_m.max(4.0);
+    if off < -deep.max(8.0) { UNDER } else if off > deep { ABOVE } else { ON }
+}
+
+/// How far it is from one place to another, which way it goes, and on what, if both lie on one
+/// old way. False where the two are one spot and nothing leads from the one to the other.
+fn set_out(c: &Case, a: &Place, b: &Place, out: &mut Between) -> bool {
     let (dx, dy) = (b.x - a.x, b.y - a.y);
     out.long = maths::hypot(dx, dy) / geo::CM_IN_M;
-    out.looks.clear();
-    out.rivers.clear();
     out.how = None;
-    out.wet = false;
     if out.long < 1.0 { return a.on.is_some() && b.on.is_some() || a.fixed || b.fixed; }
     out.heading = [dx / geo::CM_IN_M / out.long, dy / geo::CM_IN_M / out.long];
+    if let (Some((t, x)), Some((u, y))) = (a.on, b.on)
+        && t == u
+    {
+        // The way itself is longer than the straight line between two places on it.
+        out.long = (y as f64 - x as f64).abs().max(out.long);
+        out.how = Some(c.tracks[t as usize].how);
+    }
+    true
+}
+
+/// What ground costs in a square is what it costs at the spot in it that is asked about first
+/// ([`Case::price`]). So whoever does not look between two places still has to ask what a look
+/// would have asked, or the next one hears another price. True where that is no more than the
+/// two ends, which are then asked; false where somebody has to look all the same.
+fn only_asks_prices(c: &Case, a: &Place, b: &Place, last: bool, out: &Between) -> bool {
+    if out.how == Some(How::There) || !How::is_bought(out.how) { return true; }
+    let spot = |p: &Place| Spot::new(p.x as i32, p.y as i32);
+    if last && (out.how.is_some() || c.walls.near(spot(a), spot(b))) { return false; }
+    let ends = [a, b].map(|p| c.price_on(out.how, p.x, p.y));
+    !last || ends.iter().all(|p| p.is_finite())
+}
+
+/// Looks at the ground between two places from the one to the other of which somebody has
+/// [`set_out`]. False where no line can go at all.
+fn look_between(c: &Case, a: &Place, b: &Place, last: bool, out: &mut Between) -> bool {
+    out.looks.clear();
+    out.rivers.clear();
+    out.wet = false;
+    if out.long < 1.0 || out.how == Some(How::There) { return true; }
+    let (dx, dy) = (b.x - a.x, b.y - a.y);
     let track = match (a.on, b.on) {
         (Some((t, x)), Some((u, y))) if t == u => Some((&c.tracks[t as usize], x as f64, y as f64)),
         _ => None,
     };
-    if let Some((t, x, y)) = track {
-        // The way itself is longer than the straight line between two places on it.
-        out.long = (y - x).abs().max(out.long);
-        out.how = Some(t.how);
-        if t.how == How::There { return true; }
-    }
     // The ground of a made way that is there and of a street costs nothing.
     let on = out.how;
     let bought = How::is_bought(on);
@@ -420,13 +473,23 @@ fn look_between(c: &Case, a: &Place, b: &Place, last: bool, out: &mut Between) -
     true
 }
 
+/// Is the corner sharper than any way can take, before one asks how sharp?
+fn is_too_sharp(c: &Case, here: &Come, b: &Between) -> bool {
+    if here.long <= 0.0 || (here.track && b.how.is_some()) { return false; }
+    let cos = here.heading[0] * b.heading[0] + here.heading[1] * b.heading[1];
+    cos < -0.9 || c.bill.tightest * half_turn(cos) > 0.5 * here.long.min(b.long)
+}
+
+/// The tangent of half the angle whose cosine this is.
+fn half_turn(cos: f64) -> f64 { maths::sqrt(((1.0 - cos) / (1.0 + cos)).max(0.0)) }
+
 /// What the corner at a place costs. None where the way cannot bend so sharply.
 fn turning(c: &Case, here: &Come, b: &Between) -> Option<f64> {
     // From the first place it may go anywhere, and an old way has its own bends.
     if here.long <= 0.0 || (here.track && b.how.is_some()) { return Some(0.0); }
     let cos = here.heading[0] * b.heading[0] + here.heading[1] * b.heading[1];
     if cos < -0.9 { return None; }
-    let half = maths::sqrt(((1.0 - cos) / (1.0 + cos)).max(0.0));
+    let half = half_turn(cos);
     if c.bill.tightest * half > 0.5 * here.long.min(b.long) { return None; }
     Some(c.bill.turn(2.0 * maths::atan2(half, 1.0)))
 }
@@ -469,7 +532,8 @@ fn place_of(m: &Mark) -> Place {
 
 /// Pounds from one mark straight to another, a corner apart. None where no line can go.
 pub(crate) fn straight(c: &Case, a: &Mark, b: &Mark, between: &mut Between) -> Option<Pounds> {
-    if !look_between(c, &place_of(a), &place_of(b), true, between) { return None; }
+    let (from, to) = (place_of(a), place_of(b));
+    if !set_out(c, &from, &to, between) || !look_between(c, &from, &to, true, between) { return None; }
     if between.long < 1.0 || between.how == Some(How::There) { return Some(Pounds::used(between.long * c.bill.run)); }
     if (b.high - a.high).abs() > between.long * c.bill.steepest * 1.001 { return None; }
     if a.afloat || b.afloat { return Some(Pounds::used(between.long * c.bill.run)); }
