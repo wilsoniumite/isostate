@@ -74,7 +74,7 @@ fn laws(c: &Ctx) -> El<Act> {
             row(8.0, vec![
                 El::Text { text: c.w(&now.0), look: TextLook::Good },
                 spring(),
-                wanted.map_or(El::Nothing, |(s, n)| term(c.say(&Said::new("law.wanted").with(Arg::Number(s[0], Unit::Share)).with(Arg::Phrase(answer_word(c, id, n)))), TextLook::Faint, tip("law.wanted"))),
+                wanted.map_or(El::Nothing, |(s, n)| term(c.say(&Said::new("law.wanted").with(Arg::Number(s[0], Unit::Share))), TextLook::Faint, tip("law.wanted").title(Arg::Phrase(answer_word(c, id, n))).number(s[0], Unit::Share))),
             ]),
         ]);
         fold(&format!("law {}", l.name), head, false, answers(c, id, &line, &heads))
@@ -179,7 +179,7 @@ fn councils(c: &Ctx) -> El<Act> {
     if list.is_empty() { return small(c.w("government.no_councils")); }
     let words = ["council.water", "council.drains", "council.schools", "council.beds"];
     let mut heads = vec![wide(120.0, El::Nothing), wide(50.0, term(c.w("council.rate"), TextLook::Faint, tip("council.rate")))];
-    heads.extend(words.iter().map(|w| fill(term(c.w(w), TextLook::Faint, tip(*w)))));
+    heads.extend(words.iter().map(|w| fill(term(c.w(&format!("{w}.short")), TextLook::Faint, tip(*w)))));
     let mut out = vec![row(6.0, heads)];
     for (t, x) in list.into_iter().take(80) {
         let mut kids = vec![wide(120.0, cards::thing_link(c, Thing::Town(t))), wide(50.0, small(c.num(f64::from(x.rate), Unit::Share)))];

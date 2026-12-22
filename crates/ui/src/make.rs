@@ -11,7 +11,7 @@ use std::collections::BTreeMap;
 pub(crate) const CHOICES_OPEN: usize = 6;
 /// The room at the side of what scrolls, always kept, so that nothing moves aside when the
 /// list grows too long.
-pub(crate) const SCROLL_SIDE: f32 = 8.0;
+pub(crate) const SCROLL_SIDE: f32 = 11.0;
 /// How far the head and the inside of a fold stand in.
 pub(crate) const FOLD_IN: f32 = 16.0;
 /// The height of a table's heads.

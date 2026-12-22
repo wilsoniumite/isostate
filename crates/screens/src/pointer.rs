@@ -110,7 +110,7 @@ impl State {
         let Some(run) = &self.run else { return true };
         let room = self.room(run.graph_out);
         let at = self.mouse.at;
-        [(room.find, true), (room.rail, true), (room.panel, run.side.is_some()), (room.date, true), (room.maps, run.maps_out), (room.foot, true), (room.graph, run.graph_out)].iter().any(|(r, on)| *on && r.holds(at))
+        [(room.find, true), (room.rail, true), (room.panel, run.side.is_some()), (room.date, true), (room.maps, self.maps_shown(run)), (room.foot, true), (room.graph, run.graph_out)].iter().any(|(r, on)| *on && r.holds(at))
     }
 
     fn moved(&mut self, to: [f32; 2]) {

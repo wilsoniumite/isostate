@@ -218,7 +218,7 @@ pub(crate) fn ground_cost(asked: &Asked, _: Day) -> Numbers {
     };
     let wages = hauls.map(price).unwrap_or_else(|| vec![None; board.towns.len()]);
     let (rates, grounds) = (price(loan), price(town_ground));
-    of_the_ground(asked, Unit::PerHectare, Scale::Ratio, |id, t| {
+    of_the_ground(asked, Unit::PoundsAHectare, Scale::Ratio, |id, t| {
         let line = board.tracts.get(id)?;
         let town = line.market?.index();
         let wage = (*wages.get(town)?)?;

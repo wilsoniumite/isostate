@@ -1,7 +1,7 @@
 //! Which towns rise, and which fall? All of them with their people, what a wage buys, their
 //! growth and their main trade. A click chooses one, and the mark beside it goes there.
 
-use super::goods::{MONTHS, head};
+use super::goods::{MONTHS, head, spare};
 use super::timeline::change;
 use super::{Ctx, tips};
 use crate::act::{Act, Side};
@@ -89,12 +89,12 @@ pub(crate) fn page(c: &Ctx) -> El<Act> {
         .collect();
     let held = c.st.orders.arrange(table, 0, by, ranked);
     let heads = vec![
-        head(c, "kind.town", 98.0, false, Some(Act::Sort(table, 0))),
-        head(c, "term.people", 56.0, true, Some(Act::Sort(table, 1))),
-        head(c, "term.real_wage", 64.0, true, Some(Act::Sort(table, 2))),
-        head(c, "goods.ten_years", 56.0, true, Some(Act::Sort(table, 3))),
-        head(c, "town.trade", 110.0, false, Some(Act::Sort(table, 4))),
-        head(c, "", 22.0, false, None),
+        head(c, "kind.town", 96.0, false, Some(Act::Sort(table, 0))),
+        head(c, "term.people", 54.0, true, Some(Act::Sort(table, 1))),
+        head(c, "term.real_wage", 62.0, true, Some(Act::Sort(table, 2))),
+        spare(head(c, "goods.ten_years", 54.0, true, Some(Act::Sort(table, 3))), 4),
+        spare(head(c, "town.trade", 114.0, false, Some(Act::Sort(table, 4))), 2),
+        spare(head(c, "", 22.0, false, None), 1),
     ];
     let list = held
         .into_iter()

@@ -158,9 +158,12 @@ pub(crate) fn page(c: &Ctx) -> El<Act> {
         .chain(families(c))
         .map(|f| (if f.is_empty() { c.w("family.all") } else { c.names.key("family", &f) }, Act::Put("goods.family".to_string(), f.clone()), family == f))
         .collect();
+    // The list is what the page is for. Where there is little height, as under large letters or
+    // over an open graph, the lines above it go first.
+    let high = c.st.room(c.run.graph_out).panel.h / c.st.settings.text.max(1.0);
     column(8.0, vec![
         row(8.0, vec![fill(heading(head)), tipped(c.w("making"), Act::Show(Side::Making(town)), tip("making"))]),
-        largest(c, &rows, town),
+        if high > 440.0 { largest(c, &rows, town) } else { El::Nothing },
         // Both hang in lists: side by side they would take the room of six rows.
         row(6.0, vec![
             term(c.w("goods.family"), TextLook::Faint, tip("goods.family")),
@@ -184,12 +187,14 @@ fn families(c: &Ctx) -> Vec<String> {
 fn largest(c: &Ctx, rows: &[GoodRow], town: Option<TownId>) -> El<Act> {
     let mut top: Vec<&GoodRow> = rows.iter().collect();
     top.sort_by(|a, b| b.value.total_cmp(&a.value).then(a.good.cmp(&b.good)));
+    top.truncate(5);
+    let own = inks::apart(&top.iter().map(|r| c.facts().goods[r.good].key).collect::<Vec<_>>());
     let wanted: Vec<Wanted> = top
         .iter()
-        .take(5)
-        .filter_map(|r| {
+        .zip(own)
+        .filter_map(|(r, ink)| {
             let figure: Figure = figures::figure(&["made_value"], c.good_at(r.good, town))?;
-            Some(Wanted { name: c.thing(Thing::Good(r.good)), figure, ink: inks::of_key(c.facts().goods[r.good].key), behind: false })
+            Some(Wanted { name: c.thing(Thing::Good(r.good)), figure, ink, behind: false })
         })
         .collect();
     if wanted.is_empty() { return El::Nothing; }
@@ -227,11 +232,11 @@ fn list(c: &Ctx, rows: Vec<&GoodRow>, town: Option<TownId>, table: u64, by: (usi
     let of = key_of(family).and(town.map_or(0, |t| u64::from(t.0) + 1)).and(c.st.kept.stars.len() as u64).0;
     let rows = c.st.orders.arrange(table, of, by, ranked);
     let heads = vec![
-        head(c, "", 22.0, false, None),
-        head(c, "goods.good", 116.0, false, Some(Act::Sort(table, 0))),
-        head(c, "goods.made_used", 92.0, false, Some(Act::Sort(table, 1))),
-        head(c, "term.price", 74.0, true, None),
-        head(c, "goods.ten_years", 54.0, true, None),
+        spare(head(c, "", 22.0, false, None), 4),
+        head(c, "goods.good", 120.0, false, Some(Act::Sort(table, 0))),
+        spare(head(c, "goods.made_used", 88.0, false, Some(Act::Sort(table, 1))), 2),
+        head(c, "term.price", 72.0, true, None),
+        spare(head(c, "goods.ten_years", 53.0, true, None), 3),
         head(c, "term.want", 48.0, true, Some(Act::Sort(table, 4))),
     ];
     let rows = rows
@@ -273,5 +278,7 @@ fn list(c: &Ctx, rows: Vec<&GoodRow>, town: Option<TownId>, table: u64, by: (usi
 }
 
 pub(crate) fn head(c: &Ctx, word: &'static str, wide: f32, right: bool, sort: Option<Act>) -> Head<Act> {
-    Head { text: c.w(word), wide, right, sort, tip: (!word.is_empty()).then(|| tip(word)) }
+    Head { text: c.w(word), wide, right, sort, tip: (!word.is_empty()).then(|| tip(word)), spare: 0 }
 }
+/// The same for a column that may go where large letters leave no room, the highest first.
+pub(crate) fn spare(h: Head<Act>, spare: u8) -> Head<Act> { Head { spare, ..h } }

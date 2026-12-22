@@ -27,6 +27,21 @@ pub(crate) fn faint(ink: Ink, much: f32) -> Ink { [ink[0], ink[1], ink[2], ink[3
 /// A thing keeps its colour from graph to graph, because the colour comes from its key.
 pub(crate) fn of_key(key: Key) -> Ink { Look::kind((key.0 % Look::KINDS.len() as u64) as usize) }
 
+/// The same for several on one graph. Two that have the same colour cannot be told apart
+/// there, so whoever comes later takes the next one that is free.
+pub(crate) fn apart(keys: &[Key]) -> Vec<Ink> {
+    let many = Look::KINDS.len();
+    let mut taken = vec![false; many];
+    keys.iter()
+        .map(|k| {
+            let own = (k.0 % many as u64) as usize;
+            let n = (0..many).map(|i| (own + i) % many).find(|n| !taken[*n]).unwrap_or(own);
+            taken[n] = true;
+            Look::kind(n)
+        })
+        .collect()
+}
+
 /// From pale to dark in one ink, for how much there is of something.
 pub(crate) fn shade(ink: Ink, share: f32) -> Ink {
     let s = 0.15 + 0.85 * share.clamp(0.0, 1.0);

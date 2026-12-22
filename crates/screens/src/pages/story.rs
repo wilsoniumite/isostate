@@ -46,7 +46,7 @@ fn line_unit(of: Thing) -> Unit {
         Thing::Firm(_) | Thing::Group(_) => Unit::PoundsAYear,
         Thing::Bank(_) => Unit::Pounds,
         Thing::Link(_) | Thing::Bed(_) => Unit::Tonnes,
-        Thing::Tract(_) | Thing::Site(_) => Unit::PerHectare,
+        Thing::Tract(_) | Thing::Site(_) => Unit::PoundsAHectare,
         _ => Unit::Count,
     }
 }

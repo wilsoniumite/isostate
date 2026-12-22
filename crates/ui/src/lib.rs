@@ -127,7 +127,16 @@ pub struct Table<Act> {
     pub row_high: f32,
 }
 #[derive(Clone, Debug)]
-pub struct Head<Act> { pub text: String, pub wide: f32, pub right: bool, pub sort: Option<Act>, pub tip: Option<Tip> }
+pub struct Head<Act> {
+    pub text: String,
+    pub wide: f32,
+    pub right: bool,
+    pub sort: Option<Act>,
+    pub tip: Option<Tip>,
+    /// Which columns go first where there is not room for all, as when the letters are large:
+    /// the highest number first, and those with 0 never.
+    pub spare: u8,
+}
 #[derive(Clone, Debug)]
 pub struct TableRow<Act> { pub key: Key, pub cells: Vec<El<Act>>, pub act: Option<Act>, pub grey: bool, pub moved: i8, pub chosen: bool }
 

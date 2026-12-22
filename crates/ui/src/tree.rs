@@ -19,7 +19,7 @@ use draw::Rect;
 
 /// One box, and the room between boxes, in points.
 const BOX: [f32; 2] = [166.0, 46.0];
-const BESIDE: f32 = 12.0;
+const BESIDE: f32 = 9.0;
 const BELOW: f32 = 28.0;
 /// More room where one row of years ends and the next begins.
 const BETWEEN_YEARS: f32 = 12.0;
@@ -62,7 +62,7 @@ impl<Act: Clone> Show<'_, Act> {
 
         // How many boxes stand side by side: as many as can be seen at once, and never so few
         // that the tree becomes a ladder.
-        let abreast = ((view.w / ((BOX[0] + BESIDE) * z)).floor() as usize).max(5);
+        let abreast = ((view.w / ((BOX[0] + BESIDE) * z)).floor() as usize).max(4);
         let joins: Vec<(usize, usize)> = t.joins.iter().copied().filter(|(a, b)| a != b && *a < t.boxes.len() && *b < t.boxes.len()).collect();
         let mut mark = mix(abreast as u64, (z * 64.0) as u64);
         for (m, (b, f)) in marks.iter().zip(t.boxes.iter().zip(&folded)) {
@@ -168,9 +168,11 @@ impl<Act: Clone> Show<'_, Act> {
         let z = self.z;
         self.press(id, &b.act);
         let pale = self.pen.pale;
-        self.pen.pale = pale * if b.faint { 0.5 } else { 1.0 } * if aside { 0.45 } else { 1.0 };
         let round = 6.0 * z;
+        // The paper of a pale box is as solid as that of any other, or the lines behind it would
+        // run through its name.
         self.pen.fill(r, Look::CREAM, round);
+        self.pen.pale = pale * if b.faint { 0.6 } else { 1.0 } * if aside { 0.45 } else { 1.0 };
         // What is known fills the box from the left, by the share of towns that know it.
         let share = if b.fill.is_finite() { b.fill.clamp(0.0, 1.0) } else { 0.0 };
         if share > 0.01 {
@@ -186,11 +188,12 @@ impl<Act: Clone> Show<'_, Act> {
             self.icon(icon, rect(x, r.y + (r.h - s) / 2.0, s, s), Look::BROWN);
             x += s + 6.0 * z;
         }
-        let w = r.x + r.w - 7.0 * z - x;
+        let w = r.x + r.w - 6.0 * z - x;
+        let look = if self.pen.wide(&b.text, TextLook::Body) > w { TextLook::Small } else { TextLook::Body };
         if b.under.is_empty() {
-            self.pen.label(&b.text, TextLook::Body, Look::BROWN, rect(x, r.y, w, r.h), Side::Left);
+            self.pen.label(&b.text, look, Look::BROWN, rect(x, r.y, w, r.h), Side::Left);
         } else {
-            self.pen.label(&b.text, TextLook::Body, Look::BROWN, rect(x, r.y + 4.0 * z, w, 19.0 * z), Side::Left);
+            self.pen.label(&b.text, look, Look::BROWN, rect(x, r.y + 4.0 * z, w, 19.0 * z), Side::Left);
             self.pen.label(&b.under, TextLook::Small, if b.near { Look::PLACE } else { Look::FAINT }, rect(x, r.y + 23.0 * z, w, 16.0 * z), Side::Left);
         }
         self.pen.pale = pale;
@@ -278,7 +281,8 @@ fn plan(rows: &[usize], many_rows: usize, joins: &[(usize, usize)], folded: &[bo
             x[*b] = (i as f32 - (level.len() - 1) as f32 / 2.0) * pitch / lines as f32;
         }
     }
-    let far = abreast as f32 * pitch * 2.0;
+    // No row is wider than the widest that can be seen at once.
+    let far = (abreast.max(1) - 1) as f32 / 2.0 * pitch;
     let mut arrange = |level: &mut Vec<usize>, x: &mut Vec<f32>, kin: &[Vec<usize>]| {
         let wanted: Vec<f32> = level
             .iter()

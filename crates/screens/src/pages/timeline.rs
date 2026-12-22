@@ -160,23 +160,34 @@ pub(crate) fn grown(c: &Ctx, at: Rect) -> Place<Act> {
     let adds = of_region.is_some_and(|f| matches!(f.measure.measure().places, record::Sum::Add));
     if alone || !adds { add(c.w("name.region"), of_region, inks::NAVY, !alone); }
 
+    // Towns and goods keep their own colours, as far as they can be told apart here.
+    let mut used: Vec<Ink> = Vec::new();
+    for w in wanted.iter_mut().filter(|w| !w.behind) {
+        if used.contains(&w.ink) && let Some(free) = (0..8).map(inks::part).find(|i| !used.contains(i)) { w.ink = free; }
+        used.push(w.ink);
+    }
+
     let spans = [(None, "span.all"), (Some(50), "span.50"), (Some(10), "span.10")];
     let head = match good { Some(g) => format!("{} · {}", c.thing(Thing::Good(g)), c.w(word)), None => c.w(word) };
     let el = column(4.0, vec![
         row(10.0, vec![
             term(head, TextLook::Heading, tip(word)),
-            fill(choices("graph.measures", all.iter().map(|m| (c.w(m.0), Act::Put("graph.measure".to_string(), m.0.to_string()), m.0 == word)).collect())),
+            hanging("graph.measures", all.iter().map(|m| (c.w(m.0), Act::Put("graph.measure".to_string(), m.0.to_string()), m.0 == word)).collect()),
+            spring(),
             choices("graph.span", spans.iter().map(|s| (c.w(s.1), Act::Span(s.0), run.span == s.0)).collect()),
             toggle(c.w("graph.by_ratio"), run.by_ratio, Act::ByRatio(!run.by_ratio), Some(tip("graph.by_ratio"))),
             tipped(c.w("graphs.more"), Act::Show(crate::act::Side::Graphs), tip("graphs")),
         ]),
-        fill(El::Graph { graph: graph(c, wanted, run.span, run.by_ratio), high: at.h - 62.0, pick: Some(|d| Act::ChooseDay(Some(d))) }),
+        fill(El::Graph { graph: graph(c, wanted, run.span, run.by_ratio), high: (at.h / c.st.settings.text.max(1.0) - 62.0).max(40.0), pick: Some(|d| Act::ChooseDay(Some(d))) }),
     ]);
     place(at, El::Panel { pad: 10.0, kid: Box::new(el) })
 }
 
 /// A town keeps its colour from graph to graph.
 pub(crate) fn town_ink(c: &Ctx, t: TownId) -> Ink { c.board().towns.get(t).map_or(inks::NAVY, |t| inks::of_key(t.key)) }
+
+/// The same on a card, where nothing stands if nothing is known: only a column needs a dash.
+pub(crate) fn since(c: &Ctx, now: Option<f64>, was: Option<f64>) -> El<Act> { if was.is_some_and(|w| w.abs() > 1e-12) { change(c, now, was) } else { El::Nothing } }
 
 /// What moved, and by how much: an arrow, and a share of what it was.
 pub(crate) fn change(c: &Ctx, now: Option<f64>, was: Option<f64>) -> El<Act> {

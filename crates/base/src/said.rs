@@ -79,6 +79,9 @@ pub enum Unit {
     PoundsACubicMetre,
     /// A wage. In 1750 it is less than a penny, and is then written in pence.
     PoundsAnHour,
+    PoundsAHead,
+    PoundsAHectare,
+    PoundsASquareKm,
 }
 
 /// What goes into a phrase. Things are named by id, so that the reader's language

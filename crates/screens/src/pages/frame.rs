@@ -19,7 +19,7 @@ pub(crate) fn places(st: &State) -> Vec<Place<Act>> {
     let Some(run) = &st.run else { return Vec::new() };
     let Some(c) = Ctx::of(st, run) else {
         // An opened game is there before its first month has been read out.
-        return vec![place(st.middle(320.0, 60.0), panel(small(st.w("loading.begins"))))];
+        return vec![place(st.middle(320.0, 44.0), panel(small(st.w("loading.begins"))))];
     };
     let mut out = labels(&c);
     if run.hidden {
@@ -36,7 +36,7 @@ pub(crate) fn places(st: &State) -> Vec<Place<Act>> {
     out.push(place(room.find, El::Input { id: id("find"), text: st.typed("find").to_string(), hint: st.w("find.hint"), act: Act::Find }));
     if let Some(side) = run.side { out.push(place(room.panel, panel(sidebar(&c, side)))); }
     out.push(place(room.date, panel(date(&c))));
-    if run.maps_out { out.push(place(room.maps, panel(pages::maps::column_of_maps(&c)))); }
+    if st.maps_shown(run) { out.push(place(room.maps, panel(pages::maps::column_of_maps(&c)))); }
     if run.graph_out { out.push(pages::timeline::grown(&c, room.graph)); }
     out.push(pages::timeline::foot(&c, room.foot));
 
@@ -49,22 +49,23 @@ pub(crate) fn places(st: &State) -> Vec<Place<Act>> {
     let middle = |high: f32, up: f32| Rect { x: (left + (right - left - 460.0).max(0.0) / 2.0).max(left), y: up - high - 10.0, w: 460.0_f32.min((right - left).max(200.0)), h: high };
     let floor = if run.graph_out { room.graph.y } else { room.foot.y };
     let mut up = floor;
+    let k = st.settings.text.max(1.0);
     if run.writing.is_some() {
-        let at = middle(92.0, up);
+        let at = middle(92.0 * k, up);
         up = at.y;
         out.push(place(at, panel(pages::notes::line(&c))));
     }
     if let Some(hand) = in_the_hand(&c) {
-        let at = middle(66.0, up);
+        let at = middle(66.0 * k, up);
         up = at.y;
         out.push(place(at, panel(hand)));
     }
     if let Some(stopped) = &run.standing.stopped {
         let said = Said::new("stopped").with(Arg::Day(stopped.day));
         let why = stopped.others.first().cloned().unwrap_or_else(|| stopped.faults.first().map_or_else(String::new, |f| format!("{f:?}")));
-        out.push(place(middle(110.0, up), panel(column(4.0, vec![El::Text { text: c.say(&said), look: TextLook::Bad }, small(c.w("stopped.about")), faint(why)]))));
+        out.push(place(middle(110.0 * k, up), panel(column(4.0, vec![El::Text { text: c.say(&said), look: TextLook::Bad }, small(c.w("stopped.about")), faint(why)]))));
     } else if let Some(t) = &run.standing.trouble {
-        out.push(place(middle(56.0, up), panel(El::Text { text: c.say(t), look: TextLook::Bad })));
+        out.push(place(middle(56.0 * k, up), panel(El::Text { text: c.say(t), look: TextLook::Bad })));
     }
     out.extend(pages::maps::pointer(&c));
     if st.put("menu") == "open" { out.push(menu(&c, room.rail)); }
@@ -74,19 +75,21 @@ pub(crate) fn places(st: &State) -> Vec<Place<Act>> {
 // ---------------------------------------------------------------- the rail
 
 fn rail(c: &Ctx) -> El<Act> {
-    let one = |(page, word): &(Page, &'static str)| pictured(c.icon(word), c.w(word), c.run.side == Some(Side::Page(*page)), Act::Open(*page), Some(tip(*word)));
+    let written = c.st.words_on_rail();
+    let name = |word: &str| if written { c.w(word) } else { String::new() };
+    let one = |(page, word): &(Page, &'static str)| pictured(c.icon(word), name(word), c.run.side == Some(Side::Page(*page)), Act::Open(*page), Some(tip(*word)));
     let mut kids: Vec<El<Act>> = RAIL.iter().map(one).collect();
     kids.push(spring());
     if c.other().is_some() || c.run.standing.compared_since.is_some() {
-        kids.push(pictured(c.icon("page.compare"), c.w("page.compare"), c.run.side == Some(Side::Compare), Act::Show(Side::Compare), Some(tip("page.compare"))));
+        kids.push(pictured(c.icon("page.compare"), name("page.compare"), c.run.side == Some(Side::Compare), Act::Show(Side::Compare), Some(tip("page.compare"))));
     }
-    if c.run.surprise.is_some() { kids.push(pictured(c.icon("page.surprise"), c.w("page.surprise"), c.run.side == Some(Side::Surprise), Act::Show(Side::Surprise), Some(tip("page.surprise")))); }
-    if !c.run.game.notes.is_empty() { kids.push(pictured(c.icon("page.notes"), c.w("page.notes"), c.run.side == Some(Side::Notes), Act::Show(Side::Notes), Some(tip("page.notes")))); }
+    if c.run.surprise.is_some() { kids.push(pictured(c.icon("page.surprise"), name("page.surprise"), c.run.side == Some(Side::Surprise), Act::Show(Side::Surprise), Some(tip("page.surprise")))); }
+    if !c.run.game.notes.is_empty() { kids.push(pictured(c.icon("page.notes"), name("page.notes"), c.run.side == Some(Side::Notes), Act::Show(Side::Notes), Some(tip("page.notes")))); }
     kids.extend(FOOT.iter().map(one));
     let open = c.st.put("menu") == "open";
-    kids.push(pictured(c.icon("page.menu"), c.w("page.menu"), open, Act::Put("menu".to_string(), if open { String::new() } else { "open".to_string() }), Some(tip("page.menu"))));
+    kids.push(pictured(c.icon("page.menu"), name("page.menu"), open, Act::Put("menu".to_string(), if open { String::new() } else { "open".to_string() }), Some(tip("page.menu"))));
     // What scrolls keeps some room free at its right, and here as much at its left.
-    scroll("rail", row(0.0, vec![El::Space(6.0), fill(column(4.0, kids))]))
+    scroll("rail", row(0.0, vec![El::Space(9.0), fill(column(4.0, kids))]))
 }
 
 /// The menu opens beside the rail, over whatever is there.
@@ -235,7 +238,7 @@ fn labels(c: &Ctx) -> Vec<Place<Act>> {
     if !run.hidden {
         panels.extend([room.find, room.rail, room.date, room.foot]);
         if run.side.is_some() { panels.push(room.panel); }
-        if run.maps_out { panels.push(room.maps); }
+        if c.st.maps_shown(run) { panels.push(room.maps); }
         if run.graph_out { panels.push(room.graph); }
         let left = if run.side.is_some() { room.panel } else { room.rail };
         let x = left.x + left.w + 6.0;

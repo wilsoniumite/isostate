@@ -40,14 +40,31 @@ pub(crate) fn head(c: &Ctx, t: Thing, under: Vec<El<Act>>) -> El<Act> {
 }
 
 /// What the head of a card has said already from the board. A fact is told in one place.
-const TOLD: [&str; 2] = ["works.hands", "works.busy"];
+const TOLD: [&str; 16] = [
+    "works.hands",
+    "works.busy",
+    "works.owners",
+    "building.card.owner",
+    "knowing.idea.state",
+    "towns.card.town",
+    "towns.card.by_kind",
+    "towns.card.founded",
+    "towns.card.why",
+    "towns.card.people",
+    "fields.ground",
+    "fields.harvest",
+    "fields.market",
+    "people.card.life",
+    "banks.card.town",
+    "banks.card.till",
+];
 
 /// What the part says of it, or a line that says it has been asked.
 pub(crate) fn from_its_part(c: &Ctx, t: Thing) -> El<Act> {
     match c.run.player.card(t) {
         Some(card) => {
             let mut card = (*card).clone();
-            card.blocks.retain(|b| !matches!(b, Block::Fact(f) if TOLD.contains(&&*f.term.0)));
+            card.blocks.retain(|b| !matches!(b, Block::Fact(Fact { term: w, .. }) | Block::Shares { term: w, .. } | Block::Links { term: w, .. } if TOLD.contains(&&*w.0)));
             // A heading with nothing left under it goes as well.
             let empty: Vec<bool> = card.blocks.iter().enumerate().map(|(n, b)| matches!(b, Block::Heading(_)) && card.blocks.get(n + 1).is_none_or(|next| matches!(next, Block::Heading(_)))).collect();
             let mut empty = empty.into_iter();
@@ -201,7 +218,7 @@ pub(crate) fn story(c: &Ctx, of: Thing, many: usize) -> El<Act> {
     if all.is_empty() { return El::Nothing; }
     let line = |h: &board::Happening| {
         let mut kids = vec![row(8.0, vec![El::Link { text: h.day.year().to_string(), kind: LinkKind::Term, act: Act::ChooseDay(Some(h.day)), tip: Some(tip("card.to_year").said(Said::new("a.name").with(Arg::Day(h.day)))) }, fill(small(c.say(&h.said)))])];
-        if let Some(b) = &h.because { kids.push(row(8.0, vec![El::Space(34.0), fill(faint(c.say(b)))])); }
+        if let Some(b) = &h.because { kids.push(row(8.0, vec![wide(34.0, El::Nothing), fill(faint(c.say(b)))])); }
         column(1.0, kids)
     };
     let mut out = vec![El::Rule, row(8.0, vec![fill(term(c.w("card.story"), TextLook::Heading, tip("card.story"))), tipped(c.w("story.read"), Act::Show(Side::Story(of)), tip("story.read"))])];

@@ -306,8 +306,8 @@ pub(crate) fn pointer(c: &Ctx) -> Option<Place<Act>> {
     let says = c.run.worked.pointed.get(c.number, asked_at, || c.run.views.iter().filter_map(|v| views::says(&asked(c, v), at)).map(|s| c.say(&s)).collect());
     if says.is_empty() { return None; }
     let k = c.st.settings.text.max(1.0);
-    let long = says.iter().map(|s| s.chars().count()).max().unwrap_or(0) as f32;
-    let (w, h) = (long * 7.0 * k + 18.0, says.len() as f32 * 17.0 * k + 10.0);
+    let long = says.iter().map(|s| c.st.ruler.wide(s, TextLook::Small)).fold(0.0, f32::max);
+    let (w, h) = ((long + 13.0) * k, (says.len() as f32 * 17.0 + 10.0) * k);
     let [x, y] = c.st.mouse.at;
     let rect = Rect { x: (x + 18.0).min(c.st.size[0] - w - 4.0), y: (y + 16.0).min(c.st.size[1] - h - 4.0), w, h };
     Some(place(rect, El::Panel { pad: 5.0, kid: Box::new(column(1.0, says.iter().map(|s| small(s.clone())).collect())) }))

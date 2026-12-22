@@ -2,7 +2,7 @@
 //! return; purses by way of living; what each bank holds, lends and asks; the largest firms
 //! and those that failed.
 
-use super::goods::{MONTHS, head};
+use super::goods::{MONTHS, head, spare};
 use super::timeline::{Wanted, graph};
 use super::{Ctx, cards, people};
 use crate::act::Act;
@@ -136,14 +136,14 @@ fn banks(c: &Ctx) -> El<Act> {
     let rows = c.st.orders.arrange(table, 0, by, ranked);
     if rows.is_empty() { return small(c.w("money.no_banks")); }
     let heads = vec![
-        head(c, "kind.bank", 116.0, false, Some(Act::Sort(table, 0))),
-        head(c, "bank.lent", 74.0, true, Some(Act::Sort(table, 1))),
-        head(c, "bank.savers", 74.0, true, Some(Act::Sort(table, 2))),
-        head(c, "bank.pays", 48.0, true, Some(Act::Sort(table, 3))),
-        head(c, "bank.asks", 48.0, true, Some(Act::Sort(table, 4))),
-        head(c, "bank.asks_venture", 56.0, true, Some(Act::Sort(table, 5))),
+        head(c, "kind.bank", 112.0, false, Some(Act::Sort(table, 0))),
+        head(c, "bank.lent", 72.0, true, Some(Act::Sort(table, 1))),
+        spare(head(c, "bank.savers", 72.0, true, Some(Act::Sort(table, 2))), 2),
+        spare(head(c, "bank.pays", 46.0, true, Some(Act::Sort(table, 3))), 1),
+        head(c, "bank.asks", 46.0, true, Some(Act::Sort(table, 4))),
+        spare(head(c, "bank.asks_venture", 54.0, true, Some(Act::Sort(table, 5))), 3),
     ];
-    let share = |n: f32| small(c.st.words.bare(f64::from(n), Unit::Share));
+    let share = |n: f32| small(c.st.words.short(f64::from(n), Unit::Share));
     let rows = rows
         .into_iter()
         .map(|((id, x), moved)| TableRow {
@@ -198,11 +198,11 @@ fn firms(c: &Ctx) -> El<Act> {
     // The smallest thousands say nothing and cost time.
     rows.truncate(300);
     let heads = vec![
-        head(c, "kind.firm", 146.0, false, Some(Act::Sort(table, 0))),
-        head(c, "firm.worth", 74.0, true, Some(Act::Sort(table, 1))),
-        head(c, "term.earns", 74.0, true, Some(Act::Sort(table, 2))),
-        head(c, "firm.owes", 66.0, true, Some(Act::Sort(table, 3))),
-        head(c, "firm.so_many", 42.0, true, Some(Act::Sort(table, 4))),
+        head(c, "kind.firm", 148.0, false, Some(Act::Sort(table, 0))),
+        head(c, "firm.worth", 72.0, true, Some(Act::Sort(table, 1))),
+        head(c, "term.earns", 72.0, true, Some(Act::Sort(table, 2))),
+        spare(head(c, "firm.owes", 64.0, true, Some(Act::Sort(table, 3))), 2),
+        spare(head(c, "firm.so_many", 46.0, true, Some(Act::Sort(table, 4))), 1),
     ];
     let short = |x: Coin| c.st.words.short(x.to_f64(), Unit::Pounds);
     let rows = rows
@@ -210,7 +210,8 @@ fn firms(c: &Ctx) -> El<Act> {
         .map(|((id, f), moved)| TableRow {
             key: f.key,
             cells: vec![
-                column(0.0, vec![body(c.thing(Thing::Firm(id))), faint(c.thing(Thing::Town(f.home)))]),
+                // With a town chosen all of them are at home there.
+                if town.is_some() { body(c.thing(Thing::Firm(id))) } else { column(0.0, vec![body(c.thing(Thing::Firm(id))), faint(c.thing(Thing::Town(f.home)))]) },
                 body(short(f.worth)),
                 El::Text { text: short(f.earned), look: if f.earned.0 >= 0 { TextLook::Small } else { TextLook::Bad } },
                 small(short(f.owes)),
@@ -222,7 +223,7 @@ fn firms(c: &Ctx) -> El<Act> {
             chosen: c.run.side == Some(crate::act::Side::Thing(Thing::Firm(id))),
         })
         .collect();
-    El::Table(Table { id: held::name(table, of, by), heads, rows, row_high: 34.0 })
+    El::Table(Table { id: held::name(table, of, by), heads, rows, row_high: if town.is_some() { 25.0 } else { 37.0 } })
 }
 
 /// Those that could not pay, newest first, each with its reason.
@@ -231,8 +232,8 @@ fn failed(c: &Ctx) -> El<Act> {
     if all.is_empty() { return small(c.w("money.none_failed")); }
     column(6.0, all.into_iter().map(|h| {
         let mut kids = vec![row(8.0, vec![El::Link { text: h.day.year().to_string(), kind: ui::LinkKind::Term, act: Act::ChooseDay(Some(h.day)), tip: Some(tip("card.to_year")) }, fill(small(c.say(&h.said)))])];
-        if let Some(t) = h.of.first() { kids.push(row(8.0, vec![El::Space(34.0), cards::thing_link(c, *t)])); }
-        if let Some(why) = &h.because { kids.push(row(8.0, vec![El::Space(34.0), fill(faint(c.say(why)))])); }
+        if let Some(t) = h.of.first() { kids.push(row(8.0, vec![wide(34.0, El::Nothing), cards::thing_link(c, *t)])); }
+        if let Some(why) = &h.because { kids.push(row(8.0, vec![wide(34.0, El::Nothing), fill(faint(c.say(why)))])); }
         column(1.0, kids)
     }).collect())
 }

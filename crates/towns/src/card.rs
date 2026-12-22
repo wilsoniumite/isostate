@@ -64,8 +64,8 @@ fn town(me: &Towns, look: &Look, id: TownId) -> Option<Vec<Block>> {
     out.push(Block::Heading("towns.card.ground".into()));
     // By the hectare: a square metre is worth fractions of a penny.
     let c = &t.curve;
-    out.push(number("towns.card.ground.middle", c.middle() * 10_000.0, Unit::PerHectare));
-    out.push(number("towns.card.ground.edge", c.edge() * 10_000.0, Unit::PerHectare));
+    out.push(number("towns.card.ground.middle", c.middle() * 10_000.0, Unit::PoundsAHectare));
+    out.push(number("towns.card.ground.edge", c.edge() * 10_000.0, Unit::PoundsAHectare));
     out.push(number("towns.card.nearness", c.far as f64, Unit::PoundsAYear));
     let rate = today.rate(look, id);
     let inner = |h: &&homes::Home| (c.edge_room as f64 + c.far as f64 - h.a_year(rate)) * h.rooms as f64 / h.plot_m2 as f64;
@@ -154,7 +154,7 @@ fn street(me: &Towns, look: &Look, id: StreetId) -> Option<Vec<Block>> {
     out.push(number("towns.card.empty", if a.rooms > 0.0 { (1.0 - a.let_out / a.rooms).max(0.0) as f64 } else { 0.0 }, Unit::Share));
     if a.asked.is_some() { out.push(number("towns.card.asks", a.ask.to_f64() * 12.0, Unit::PoundsAYear)); }
     out.push(number("towns.card.nearness_here", a.saves as f64, Unit::PoundsAYear));
-    out.push(number("towns.card.ground.here", t.curve.ground(a.saves as f64) * 10_000.0, Unit::PerHectare));
+    out.push(number("towns.card.ground.here", t.curve.ground(a.saves as f64) * 10_000.0, Unit::PoundsAHectare));
     let parts: Vec<(Said, f64)> = s
         .houses
         .iter()

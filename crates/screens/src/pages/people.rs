@@ -2,7 +2,7 @@
 //! how well each want is met; and the machine that is nearest to taking over some of the
 //! work.
 
-use super::goods::head;
+use super::goods::{head, spare};
 use super::timeline::{Wanted, graph};
 use super::{Ctx, cards};
 use crate::act::Act;
@@ -154,12 +154,12 @@ fn groups(c: &Ctx, f: &Folk) -> El<Act> {
     let of = town.map_or(0, |t| u64::from(t.0) + 1);
     let rows = c.st.orders.arrange(table, of, by, ranked);
     let heads = vec![
-        head(c, "folk.who", 146.0, false, Some(Act::Sort(table, 0))),
-        head(c, "term.people", 64.0, true, Some(Act::Sort(table, 1))),
-        head(c, "term.wage", 58.0, true, Some(Act::Sort(table, 2))),
-        head(c, "folk.buys", 50.0, true, Some(Act::Sort(table, 3))),
-        head(c, "folk.income", 58.0, true, Some(Act::Sort(table, 4))),
-        head(c, "folk.idle", 46.0, true, Some(Act::Sort(table, 5))),
+        head(c, "folk.who", 142.0, false, Some(Act::Sort(table, 0))),
+        head(c, "term.people", 56.0, true, Some(Act::Sort(table, 1))),
+        head(c, "term.wage", 54.0, true, Some(Act::Sort(table, 2))),
+        spare(head(c, "folk.buys", 46.0, true, Some(Act::Sort(table, 3))), 4),
+        spare(head(c, "folk.income", 58.0, true, Some(Act::Sort(table, 4))), 2),
+        spare(head(c, "folk.idle", 46.0, true, Some(Act::Sort(table, 5))), 1),
     ];
     let dash = || "–".to_string();
     // A trade is followed by people who live in one way, nearly always. Only where it is not so
@@ -214,7 +214,13 @@ fn wants(c: &Ctx, f: &Folk) -> El<Act> {
         let met = f.met.get(w.index()).copied().unwrap_or_default();
         let name = El::Term { text: c.thing(Thing::Want(w)), look: TextLook::Body, tip: tip(format!("want.{}", want.name)), act: Some(Act::Choose(Thing::Want(w))) };
         let mut kids = vec![wide(110.0, name)];
-        kids.extend(met.iter().map(|m| wide(cell, column(0.0, vec![gauge(*m, if *m < 0.5 { inks::FALLS } else { inks::part(2) }, 7.0), faint(if *m > 0.0 { c.num(*m, Unit::Share) } else { String::new() })]))));
+        // Nothing stands under a way of living that nobody here has, and less than one in a
+        // hundred is as good as nothing.
+        kids.extend(met.iter().zip(LIVINGS).map(|(m, l)| {
+            if !f.kinds.iter().any(|k| k.lives == l) { return wide(cell, El::Nothing); }
+            let said = if *m < 0.005 { "0%".to_string() } else { c.num((m * 100.0).round() / 100.0, Unit::Share) };
+            wide(cell, column(0.0, vec![gauge(*m, if *m < 0.5 { inks::FALLS } else { inks::part(2) }, 7.0), faint(said)]))
+        }));
         out.push(row(6.0, kids));
     }
     if let Some(figure) = c.figure(figures::HUNGRY, c.town().map_or(At::Region, At::Town)) {

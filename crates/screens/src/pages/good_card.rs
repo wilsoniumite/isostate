@@ -3,7 +3,7 @@
 //! by each, and what it is made from and goes into, one step at a time.
 
 use super::goods::MONTHS;
-use super::timeline::{Wanted, change, graph};
+use super::timeline::{Wanted, graph, since};
 use super::{Ctx, cards, tips};
 use crate::act::Act;
 use crate::figures;
@@ -116,8 +116,8 @@ pub(crate) fn card(c: &Ctx, good: GoodId) -> El<Act> {
     // The three questions, each with its map.
     let was = c.ago(c.good_figure(figures::PRICE, good, town), 10);
     let made = c.good_figure(figures::MADE, good, town);
-    out.push(pair(term(c.w("term.price"), TextLook::Body, tip("term.price").figure(c.good_figure(figures::PRICE, good, town))), row(8.0, vec![number(c, o.price, c.unit_of(figures::PRICE, good)), change(c, o.price, was)])));
-    out.push(pair(term(c.w("term.made"), TextLook::Body, tip("term.made").figure(made)), row(8.0, vec![El::Text { text: c.num(o.made, c.unit_of(figures::MADE, good)), look: TextLook::Number }, change(c, Some(o.made), c.ago(made, 10))])));
+    out.push(pair(term(c.w("term.price"), TextLook::Body, tip("term.price").figure(c.good_figure(figures::PRICE, good, town))), row(8.0, vec![number(c, o.price, c.unit_of(figures::PRICE, good)), since(c, o.price, was)])));
+    out.push(pair(term(c.w("term.made"), TextLook::Body, tip("term.made").figure(made)), row(8.0, vec![El::Text { text: c.num(o.made, c.unit_of(figures::MADE, good)), look: TextLook::Number }, since(c, Some(o.made), c.ago(made, 10))])));
     out.push(pair(term(c.w("term.used"), TextLook::Body, tip("term.used").figure(c.good_figure(figures::USED, good, town))), El::Text { text: c.num(o.used, c.unit_of(figures::MADE, good)), look: TextLook::Number }));
     let list: Vec<views::ViewId> = (0..views::views().len()).map(|n| views::ViewId(n as u16)).filter(|v| v.view().fold == Fold::Good).take(3).collect();
     out.push(row(5.0, list.into_iter().map(|v| {
@@ -218,7 +218,7 @@ fn taken_apart(c: &Ctx, good: GoodId, town: Option<TownId>, o: &OfGood) -> El<Ac
         let was = c.ago(c.good_figure(&[measure.as_str()], good, None), 10);
         let now = c.ago(c.good_figure(&[measure.as_str()], good, None), 0);
         let label = row(6.0, vec![wide(10.0, El::Bar { parts: vec![(1.0, inks::part(i), None)], high: 10.0 }), term(c.w(&format!("cost.{key}")), TextLook::Small, tip(format!("cost.{key}")).figure(c.good_figure(&[measure.as_str()], good, None)))]);
-        out.push(pair(label, row(8.0, vec![small(c.num(f64::from(*n), Unit::PoundsEach)), change(c, now, was)])));
+        out.push(pair(label, row(8.0, vec![small(c.num(f64::from(*n), Unit::PoundsEach)), since(c, now, was)])));
     }
     // What is left between the price and the cost is the owners'.
     if let Some(price) = b.price(at, c.facts().find.good_ware[good]).map(Price::to_f64) {

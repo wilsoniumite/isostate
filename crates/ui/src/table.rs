@@ -40,8 +40,16 @@ impl<Act: Clone> Show<'_, Act> {
         } else {
             0.0
         };
-        let asked: Vec<f32> = t.heads.iter().map(|h| h.wide).collect();
-        let wide = columns(&asked, z, (at.w - (ROW_SIDE + SCROLL_SIDE) * z).max(1.0));
+        let room_for = (at.w - (ROW_SIDE + SCROLL_SIDE) * z).max(1.0);
+        let mut gone = vec![false; t.heads.len()];
+        while t.heads.iter().zip(&gone).filter(|(_, g)| !**g).map(|(h, _)| h.wide * z).sum::<f32>() > room_for * 1.02 {
+            let Some((n, _)) = t.heads.iter().enumerate().filter(|(n, h)| !gone[*n] && h.spare > 0).max_by_key(|(n, h)| (h.spare, *n)) else { break };
+            gone[n] = true;
+        }
+        let asked: Vec<f32> = t.heads.iter().zip(&gone).filter(|(_, g)| !**g).map(|(h, _)| h.wide).collect();
+        let mut some = columns(&asked, z, room_for).into_iter();
+        // A column that is gone has no width, and nothing in it is drawn.
+        let wide: Vec<f32> = gone.iter().map(|g| if *g { 0.0 } else { some.next().unwrap_or(0.0) }).collect();
 
         self.pen.clip(body);
         if scrolls {
@@ -67,6 +75,9 @@ impl<Act: Clone> Show<'_, Act> {
         let z = self.z;
         let mut x = at.x + ROW_SIDE * z;
         for (n, (head, w)) in t.heads.iter().zip(wide).enumerate() {
+            if *w <= 0.0 {
+                continue;
+            }
             let cell = rect(x, at.y, (w - 8.0 * z).max(1.0), at.h - 2.0 * z);
             x += w;
             let id = mix(table, 0x4ead_0000 + n as u64);
@@ -109,6 +120,9 @@ impl<Act: Clone> Show<'_, Act> {
         let pale = std::mem::replace(&mut self.pen.pale, if row.grey { 0.45 } else { 1.0 });
         let mut x = at.x + ROW_SIDE * z;
         for (n, (cell, w)) in row.cells.iter().zip(wide).enumerate() {
+            if *w <= 0.0 {
+                continue;
+            }
             let on = rect(x, at.y, (w - 8.0 * z).max(1.0), at.h);
             x += w;
             let right = t.heads.get(n).is_some_and(|h| h.right);

@@ -64,6 +64,10 @@ impl Words {
         let figures = match unit {
             Unit::Share | Unit::ShareAYear => {
                 let hundred = size * 100.0;
+                // One in ten thousand is worth saying; one in ten million is nobody.
+                if how == Write::Usual && hundred > 0.0 && hundred < 0.01 {
+                    return if value < 0.0 { "−<0.01%".to_string() } else { self.with_unit(unit_key, &format!("<{}", self.grouped("0.01")), size) };
+                }
                 if how == Write::Usual && hundred > 0.0 && hundred < 0.1 {
                     let one_in = self.found("number.one_in", "1 in {0}").replace("{0}", &self.grouped(&plain(two_figures(1.0 / size), 0)));
                     return if value < 0.0 { format!("−{one_in}") } else { one_in };
@@ -120,6 +124,8 @@ impl Words {
             if size >= 99.995 || (size.fract() == 0.0 && unit == Unit::Pounds && size >= 10.0) { plain(size, 0) }
             else if size >= 0.0995 { plain(size, 2) }
             else { trimmed(plain(size, places_for_two(size))) }
+        } else if unit == Unit::Degrees {
+            plain(size, 0)
         } else if unit == Unit::Count {
             if size >= 9.95 || (size - size.round()).abs() < 0.05 { plain(size, 0) } else { plain(size, 1) }
         } else if size >= 99.5 {
@@ -181,7 +187,7 @@ impl Words {
 fn is_money(unit: Unit) -> bool {
     matches!(
         unit,
-        Unit::Pounds | Unit::PoundsAYear | Unit::PoundsEach | Unit::PoundsATonneKm | Unit::PoundsATonne | Unit::PoundsACubicMetre | Unit::PoundsAnHour
+        Unit::Pounds | Unit::PoundsAYear | Unit::PoundsEach | Unit::PoundsATonneKm | Unit::PoundsATonne | Unit::PoundsACubicMetre | Unit::PoundsAnHour | Unit::PoundsAHead | Unit::PoundsAHectare | Unit::PoundsASquareKm
     )
 }
 
@@ -235,6 +241,9 @@ fn unit_key(unit: Unit) -> &'static str {
         Unit::PoundsATonne => "unit.pounds_a_tonne",
         Unit::PoundsACubicMetre => "unit.pounds_a_cubic_metre",
         Unit::PoundsAnHour => "unit.pounds_an_hour",
+        Unit::PoundsAHead => "unit.pounds_a_head",
+        Unit::PoundsAHectare => "unit.pounds_a_hectare",
+        Unit::PoundsASquareKm => "unit.pounds_a_square_km",
     }
 }
 
@@ -242,12 +251,12 @@ fn unit_key(unit: Unit) -> &'static str {
 /// and "an hour" on every one of them.
 fn on_the_axis(unit: Unit) -> Unit {
     match unit {
-        Unit::PoundsAYear | Unit::PoundsEach | Unit::PoundsATonne | Unit::PoundsACubicMetre | Unit::PoundsAnHour | Unit::PoundsATonneKm => Unit::Pounds,
+        Unit::PoundsAYear | Unit::PoundsEach | Unit::PoundsATonne | Unit::PoundsACubicMetre | Unit::PoundsAnHour | Unit::PoundsATonneKm | Unit::PoundsAHead | Unit::PoundsAHectare | Unit::PoundsASquareKm => Unit::Pounds,
         Unit::TonnesAYear => Unit::Tonnes,
         Unit::CubicMetresAYear => Unit::CubicMetres,
         Unit::OfGoodAYear => Unit::OfGood,
         Unit::ShareAYear => Unit::Share,
-        Unit::PerHead | Unit::PerHectare | Unit::PerSquareKm => Unit::OfGood,
+        Unit::PerHead | Unit::PerHectare | Unit::PerSquareKm | Unit::Years | Unit::Weeks => Unit::OfGood,
         unit => unit,
     }
 }

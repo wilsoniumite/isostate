@@ -17,7 +17,7 @@ pub(super) const LIST: &[Measure] = &[
         });
     })
     .two("output", "all_people", beside),
-    Measure::new("output_km2", Unit::PerSquareKm, Towns, Scale::Ratio, Mean, Mean, |s, put| {
+    Measure::new("output_km2", Unit::PoundsASquareKm, Towns, Scale::Ratio, Mean, Mean, |s, put| {
         output(s, &mut |at, v| {
             let At::Town(t) = at else { return };
             if let Some(n) = beside(Some(v), Some(s.board.towns[t].area_km2)) { put(at, n); }

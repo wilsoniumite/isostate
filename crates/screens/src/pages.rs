@@ -564,21 +564,39 @@ impl<'a> Ctx<'a> {
 pub(crate) struct Room { pub find: Rect, pub rail: Rect, pub panel: Rect, pub date: Rect, pub maps: Rect, pub foot: Rect, pub graph: Rect }
 
 impl State {
+    /// With letters twice as large a small window has no room for the maps beside a panel. They
+    /// come back as soon as the panel is closed.
+    pub fn maps_shown(&self, run: &Running) -> bool {
+        let room = self.room(run.graph_out);
+        run.maps_out && (run.side.is_none() || room.maps.x - (room.panel.x + room.panel.w) > 60.0 || self.size[1] < 500.0)
+    }
+
     pub fn room(&self, graph: bool) -> Room {
         let [w, h] = self.size;
         // Everything fits a window of 1280 by 720, and larger letters take more of it.
         let k = self.settings.text.clamp(1.0, 2.0);
-        let (gap, foot) = (12.0, 50.0);
+        let gap = 12.0;
+        let foot = 34.0 * k + 16.0;
         let low = h - gap - foot;
-        let grown = if graph { (h * 0.24).clamp(130.0, 260.0) } else { 0.0 };
+        let grown = if graph { (h * 0.24 * k.sqrt()).clamp(130.0, 320.0) } else { 0.0 };
         let over = low - gap - if graph { grown + 8.0 } else { 0.0 };
-        let side = (270.0 * k.sqrt()).min(w * 0.3);
-        let rail = 82.0 * k.sqrt();
-        let panel = (450.0 * k.sqrt()).min(w - side - rail - 6.0 * gap).max(300.0);
-        let top = gap + 36.0 + 8.0;
-        let date = 128.0 * k.sqrt();
+        // The date with its week, and the speed between its two buttons, have to stand on a line.
+        let side = (270.0 * k).min((w * 0.36).max(270.0));
+        // With large letters the rail keeps to its pictures.
+        let rail = if self.words_on_rail() { 88.0 * k.sqrt() } else { 60.0 * k };
+        // A tree and a picture of flows are pictures, and want more room than a list does. A
+        // wide window has some to give to lists as well.
+        let wide = match self.run.as_ref().and_then(|r| r.side) {
+            Some(Side::Page(Page::Ideas)) if self.put("ideas.as") != "lines" => 784.0,
+            Some(Side::Making(_)) => 600.0,
+            _ => 450.0 * (w / 1280.0).clamp(1.0, 1.2),
+        };
+        let panel = (wide * k).min(w - side - rail - 4.0 * gap).max(300.0);
+        let find = 28.0 * k + 8.0;
+        let top = gap + find + 8.0;
+        let date = 128.0 * k;
         Room {
-            find: Rect { x: gap, y: gap, w: rail + 8.0 + 200.0, h: 36.0 },
+            find: Rect { x: gap, y: gap, w: (rail + 8.0 + 200.0 * k).min(w * 0.4), h: find },
             rail: Rect { x: gap, y: top, w: rail, h: over - top },
             panel: Rect { x: gap + rail + 8.0, y: top, w: panel, h: over - top },
             date: Rect { x: w - gap - side, y: gap, w: side, h: date },
@@ -587,6 +605,7 @@ impl State {
             graph: Rect { x: gap, y: low - 8.0 - grown, w: w - 2.0 * gap, h: grown },
         }
     }
+    pub fn words_on_rail(&self) -> bool { self.settings.text < 1.4 }
     /// A page of its own in the middle of the window.
     pub fn middle(&self, wide: f32, high: f32) -> Rect {
         let [w, h] = self.size;

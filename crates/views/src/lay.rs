@@ -356,7 +356,7 @@ pub(crate) fn figure(v: f32, unit: Unit, two_sided: bool) -> String {
     if unit == Unit::Year { return format!("{v:.0}"); }
     // A wage in 1750 is less than a penny an hour.
     if unit == Unit::PoundsAnHour && a > 0.0 && a < 0.0995 { return if a < 0.0095 { format!("{sign}{:.2}p", a * 100.0) } else { format!("{sign}{:.1}p", a * 100.0) }; }
-    let money = matches!(unit, Unit::Pounds | Unit::PoundsAYear | Unit::PoundsEach | Unit::PoundsATonneKm | Unit::PoundsATonne | Unit::PoundsACubicMetre | Unit::PoundsAnHour);
+    let money = matches!(unit, Unit::Pounds | Unit::PoundsAYear | Unit::PoundsEach | Unit::PoundsATonneKm | Unit::PoundsATonne | Unit::PoundsACubicMetre | Unit::PoundsAnHour | Unit::PoundsAHead | Unit::PoundsAHectare | Unit::PoundsASquareKm);
     let n = if a >= 9.995e8 {
         format!("{:.1}bn", a / 1e9)
     } else if a >= 9.995e5 {

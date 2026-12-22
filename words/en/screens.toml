@@ -218,8 +218,11 @@
 "planet.today" = "Today"
 "planet.today.said" = "Worn by the rivers and the ice"
 
-"planet.north" = "{0} north, {1} along"
-"planet.south" = "{0} south, {1} along"
+# {0} degrees from the equator, {1} degrees round, {2} which way round
+"planet.north" = "{0}° north, {1}° {2:low}"
+"planet.south" = "{0}° south, {1}° {2:low}"
+"planet.east" = "East"
+"planet.west" = "West"
 "planet.water.sea" = "Sea"
 "planet.water.lake" = "Lake"
 "planet.water.ice" = "Ice"
@@ -807,6 +810,11 @@
 "council.schools" = "School places"
 "tip.council.schools" = "Desks beside the children who should sit at them."
 "council.beds" = "Hospital beds"
+# Over a narrow column.
+"council.water.short" = "Water"
+"council.drains.short" = "Drains"
+"council.schools.short" = "Schools"
+"council.beds.short" = "Hospitals"
 "tip.council.beds" = "Beds beside the sick who need one."
 
 "card.asked" = "Asking …"
@@ -1187,7 +1195,7 @@
 "law.by_hand" = "In force, by you"
 "law.set" = "Set"
 "tip.law.set" = "Puts this answer in force. It stays until you set another."
-"law.wanted" = "{0} would gain by: {1}"
+"law.wanted" = "Another suits {0}"
 "tip.law.wanted" = "An answer by which more people would have gained than lost last year."
 "law.gain" = "Would have gained"
 "tip.law.gain" = "Share of all people who would have had more money last year under this answer."
