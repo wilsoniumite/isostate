@@ -78,4 +78,6 @@ pub(crate) fn show(shot: Shot) {
     {
         f(shot);
     }
+    // (the planet's making waits or ends here where whoever asked for it says so: `shown::Hold`)
+    crate::wear::shown::stand();
 }

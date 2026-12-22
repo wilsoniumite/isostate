@@ -3,11 +3,13 @@
 //! legend, and the region picked. In the game's colours (the viewer's
 //! `ui.rs`), terms and numbers on the cards (her language pass of 26 November).
 
+use bevy::input::ButtonState;
+use bevy::input::keyboard::{Key, KeyboardInput};
 use bevy::prelude::*;
 use bevy::ui::{FocusPolicy, RelativeCursorPosition};
 
 use crate::layers::{self, Layer};
-use crate::{Ask, OverUi, Part, View};
+use crate::{Ask, Doing, OverUi, Part, View};
 
 #[derive(Resource, Clone)]
 pub struct UiFont(pub Handle<Font>);
@@ -44,6 +46,10 @@ pub(crate) enum Act {
     /// The planet before or after this one by its number, or one drawn at random.
     Planet(i32),
     NewPlanet,
+    /// The planet's number pressed, to type another (`typing`).
+    Number,
+    /// The making of the planet paused, or gone on with.
+    Hold,
     /// The settings card opened or closed, in place of the layers.
     Settings,
     /// The planet made again with the settings as the card has them, or the settings put back.
@@ -95,7 +101,7 @@ pub const SHOWN: [Shown; 9] = [
 ];
 
 /// What the settings card says with no row under the pointer.
-pub const SETTINGS_SAYS: &str = "Turn a setting, then Make planet. Making a new planet takes minutes, and its steps show as it goes.";
+pub const SETTINGS_SAYS: &str = "Turn a setting, then Make planet. A new planet takes minutes and replaces one being made.";
 
 /// The globe's knob of `SHOWN[k]`.
 pub fn knob(k: usize) -> &'static isostate_globe::knobs::Knob {
@@ -136,8 +142,15 @@ pub fn step_knob(knobs: &mut std::collections::BTreeMap<String, f64>, k: usize, 
     }
 }
 
+/// The planet's number, in its box: this planet's, the one chosen while paused, or as far as one is typed.
 #[derive(Component)]
-pub(crate) struct Title;
+pub(crate) struct Number;
+/// The line under the planet's name that says what its number is waiting for.
+#[derive(Component)]
+pub(crate) struct NumberHint;
+/// What Make planet says: the planet it makes.
+#[derive(Component)]
+pub(crate) struct MakeLabel;
 #[derive(Component)]
 pub(crate) struct Status;
 #[derive(Component)]
@@ -159,6 +172,8 @@ pub(crate) struct Ticks;
 #[derive(Component)]
 pub(crate) struct LegendRows;
 #[derive(Component)]
+pub(crate) struct LegendCard;
+#[derive(Component)]
 pub(crate) struct LegendTitle;
 #[derive(Component)]
 pub(crate) struct RegionCard;
@@ -173,9 +188,21 @@ pub(crate) struct MakingCard;
 #[derive(Component)]
 pub(crate) struct MakingTitle;
 #[derive(Component)]
+pub(crate) struct MakingFigures;
+#[derive(Component)]
 pub(crate) struct MakingWords;
 #[derive(Component)]
+pub(crate) struct MakingBar;
+#[derive(Component)]
 pub(crate) struct MakingFill;
+/// The card's buttons, there while the planet it speaks of can be paused, and Pause's own words.
+#[derive(Component)]
+pub(crate) struct MakingButtons;
+#[derive(Component)]
+pub(crate) struct HoldLabel;
+/// The note beside Flat map that it was heard, until the first map is painted (`View::flat_coming`).
+#[derive(Component)]
+pub(crate) struct FlatNote;
 /// What the region picked can make, under its key grounds (`CanMake`).
 #[derive(Component)]
 pub(crate) struct CanMakeText;
@@ -258,7 +285,11 @@ pub(crate) fn spawn(commands: &mut Commands, f: &Handle<Font>, cam: Entity, gues
             r.spawn((button(Node::default()), Act::Planet(-1))).with_children(|b| {
                 b.spawn(text(f, "\u{2212}", 16.0, INK));
             });
-            r.spawn((text(f, "Planet", 30.0, INK), Title));
+            r.spawn(text(f, "Planet", 26.0, INK));
+            // (its number in a box of its own, which a press lets one type in)
+            r.spawn((button(Node { min_width: Val::Px(62.0), border: UiRect::all(Val::Px(2.0)), padding: UiRect::axes(Val::Px(7.0), Val::Px(1.0)), ..default() }), BorderColor::all(BTN_ON), Act::Number)).with_children(|b| {
+                b.spawn((text(f, "", 24.0, INK), TextLayout::default().with_no_wrap(), Number));
+            });
             r.spawn((button(Node::default()), Act::Planet(1))).with_children(|b| {
                 b.spawn(text(f, "+", 16.0, INK));
             });
@@ -269,28 +300,49 @@ pub(crate) fn spawn(commands: &mut Commands, f: &Handle<Font>, cam: Entity, gues
                 b.spawn(text(f, "Settings", 15.0, INK));
             });
         });
+        c.spawn((text(f, "", 15.0, FOCUS), Node { display: Display::None, ..default() }, NumberHint));
         c.spawn((text(f, "", 15.0, MUTED), Status));
         c.spawn((text(f, "", 15.0, INK), About));
     });
     // the globe or the planet flat
     commands.spawn((Node { position_type: PositionType::Absolute, top: Val::Px(16.0), left: Val::Px(0.0), right: Val::Px(0.0), justify_content: JustifyContent::Center, ..default() }, Part, on.clone())).with_children(|c| {
-        c.spawn(card(Node { column_gap: Val::Px(4.0), padding: UiRect::all(Val::Px(5.0)), ..default() })).with_children(|r| {
-            for (label, act) in [("Globe", Act::Globe), ("Flat map", Act::Flat)] {
-                r.spawn((button(Node::default()), act)).with_children(|b| {
-                    b.spawn(text(f, label, 16.0, INK));
-                });
-            }
+        c.spawn(card(Node { flex_direction: FlexDirection::Column, align_items: AlignItems::Center, padding: UiRect::all(Val::Px(5.0)), ..default() })).with_children(|c| {
+            c.spawn(Node { column_gap: Val::Px(4.0), ..default() }).with_children(|r| {
+                for (label, act) in [("Globe", Act::Globe), ("Flat map", Act::Flat)] {
+                    r.spawn((button(Node::default()), act)).with_children(|b| {
+                        b.spawn(text(f, label, 16.0, INK));
+                    });
+                }
+            });
+            c.spawn((text(f, "Drawing the flat map\u{2026}", 15.0, FOCUS), Node { display: Display::None, ..default() }, FlatNote));
         });
     });
     // what is being made and how far it has gone, in the middle, until the planet is done
-    // (Stella, 21 December 2026: "put up a fat loading bar in the middle")
-    commands.spawn((Node { position_type: PositionType::Absolute, top: Val::Px(68.0), left: Val::Px(0.0), right: Val::Px(0.0), justify_content: JustifyContent::Center, ..default() }, Part, on.clone())).with_children(|c| {
-        c.spawn((card(Node { display: Display::None, flex_direction: FlexDirection::Column, row_gap: Val::Px(6.0), width: Val::Px(460.0), ..default() }), MakingCard)).with_children(|r| {
-            r.spawn((text(f, "", 18.0, INK), MakingTitle));
-            r.spawn((Node { width: Val::Percent(100.0), height: Val::Px(18.0), border_radius: BorderRadius::all(Val::Px(9.0)), overflow: Overflow::clip(), ..default() }, BackgroundColor(BTN))).with_children(|bar| {
-                bar.spawn((Node { width: Val::Percent(0.0), height: Val::Percent(100.0), border_radius: BorderRadius::all(Val::Px(9.0)), ..default() }, BackgroundColor(PRIMARY), MakingFill));
+    // (Stella, 21 December 2026: "put up a fat loading bar in the middle"), with its Pause, the
+    // settings and Make planet (Lexi 214: "it'd be nice if you could easily pause it and choose your
+    // settings before starting it again"). It hangs under the planet's name and its hint, which it
+    // reaches over in a window 1,280 wide.
+    commands.spawn((Node { position_type: PositionType::Absolute, top: Val::Px(112.0), left: Val::Px(0.0), right: Val::Px(0.0), justify_content: JustifyContent::Center, ..default() }, Part, on.clone())).with_children(|c| {
+        c.spawn((card(Node { display: Display::None, flex_direction: FlexDirection::Column, row_gap: Val::Px(8.0), width: Val::Px(500.0), border: UiRect::all(Val::Px(3.0)), padding: UiRect::axes(Val::Px(16.0), Val::Px(12.0)), ..default() }), BorderColor::all(PRIMARY), MakingCard)).with_children(|r| {
+            r.spawn(Node { justify_content: JustifyContent::SpaceBetween, align_items: AlignItems::Baseline, column_gap: Val::Px(12.0), ..default() }).with_children(|h| {
+                h.spawn((text(f, "", 25.0, PRIMARY), TextLayout::default().with_no_wrap(), MakingTitle));
+                h.spawn((text(f, "", 18.0, INK), TextLayout::default().with_no_wrap(), MakingFigures));
             });
-            r.spawn((text(f, "", 14.0, MUTED), MakingWords));
+            r.spawn((Node { width: Val::Percent(100.0), height: Val::Px(20.0), border_radius: BorderRadius::all(Val::Px(10.0)), overflow: Overflow::clip(), ..default() }, BackgroundColor(BTN), MakingBar)).with_children(|bar| {
+                bar.spawn((Node { width: Val::Percent(0.0), height: Val::Percent(100.0), border_radius: BorderRadius::all(Val::Px(10.0)), ..default() }, BackgroundColor(PRIMARY), MakingFill));
+            });
+            r.spawn((text(f, "", 15.0, MUTED), MakingWords));
+            r.spawn((Node { column_gap: Val::Px(8.0), ..default() }, MakingButtons)).with_children(|b| {
+                b.spawn((button(Node { width: Val::Px(84.0), ..default() }), Act::Hold)).with_children(|b| {
+                    b.spawn((text(f, "Pause", 16.0, INK), HoldLabel));
+                });
+                b.spawn((button(Node::default()), Act::Settings)).with_children(|b| {
+                    b.spawn(text(f, "Settings", 16.0, INK));
+                });
+                b.spawn((button(Node::default()), Act::Make)).with_children(|b| {
+                    b.spawn((text(f, "Make planet", 16.0, INK), MakeLabel));
+                });
+            });
         });
     });
     // the settings, in the layers' place while open
@@ -311,7 +363,7 @@ pub(crate) fn spawn(commands: &mut Commands, f: &Handle<Font>, cam: Entity, gues
         c.spawn((text(f, SETTINGS_SAYS, 14.0, MUTED), Node { max_width: Val::Px(300.0), min_height: Val::Px(36.0), margin: UiRect::vertical(Val::Px(4.0)), ..default() }, KnobSays));
         c.spawn(Node { column_gap: Val::Px(8.0), ..default() }).with_children(|r| {
             r.spawn((button(Node::default()), Act::Make)).with_children(|b| {
-                b.spawn(text(f, "Make planet", 16.0, INK));
+                b.spawn((text(f, "Make planet", 16.0, INK), MakeLabel));
             });
             r.spawn((button(Node::default()), Act::Usual)).with_children(|b| {
                 b.spawn(text(f, "Usual", 16.0, INK));
@@ -370,8 +422,8 @@ pub(crate) fn spawn(commands: &mut Commands, f: &Handle<Font>, cam: Entity, gues
             });
         });
     });
-    // the legend
-    commands.spawn((card(Node { min_width: Val::Px(220.0), ..at(None, None, Some(16.0), Some(96.0)) }), on.clone())).with_children(|c| {
+    // the legend, once there is something for it to be read by
+    commands.spawn((card(Node { min_width: Val::Px(220.0), display: Display::None, ..at(None, None, Some(16.0), Some(96.0)) }), LegendCard, on.clone())).with_children(|c| {
         c.spawn((text(f, "", 16.0, INK), LegendTitle));
         c.spawn((Node { flex_direction: FlexDirection::Column, row_gap: Val::Px(2.0), ..default() }, LegendRows));
     });
@@ -440,7 +492,21 @@ pub(crate) fn buttons(
         if *i != Interaction::Pressed {
             continue;
         }
+        // (a press on anything else puts in the number being typed, as on the start page; one that
+        // names a planet of its own goes over it)
+        if *a != Act::Number && view.typing.is_some() {
+            put_in(&mut view, &ask);
+        }
         match a {
+            Act::Number => {
+                if view.typing.is_none() {
+                    view.typing = Some(String::new());
+                }
+            }
+            Act::Hold => {
+                let on = !view.paused;
+                crate::pause(&mut view, on);
+            }
             Act::Taller => crate::step_factor(&mut view, 1),
             Act::Flatter => crate::step_factor(&mut view, -1),
             Act::Rivers => {
@@ -460,22 +526,15 @@ pub(crate) fn buttons(
             },
             Act::Back => crate::leave_with(&mut view, None, false),
             Act::Planet(by) => {
-                let seed = (ask.seed as i64 + *by as i64).clamp(1, u32::MAX as i64) as u64;
-                let knobs = view.knobs.clone();
-                crate::ask_again(&mut view, &ask, seed, knobs);
+                let seed = crate::chosen(&view, &ask).saturating_add_signed(*by as i64);
+                crate::choose_planet(&mut view, &ask, seed);
             }
             Act::NewPlanet => {
-                let seed = crate::another_planet(ask.seed);
-                let knobs = view.knobs.clone();
-                crate::ask_again(&mut view, &ask, seed, knobs);
+                let seed = crate::another_planet(crate::chosen(&view, &ask));
+                crate::choose_planet(&mut view, &ask, seed);
             }
             Act::Settings => view.settings_open = !view.settings_open,
-            Act::Make => {
-                if view.knobs != ask.globe.knobs {
-                    let knobs = view.knobs.clone();
-                    crate::ask_again(&mut view, &ask, ask.seed, knobs);
-                }
-            }
+            Act::Make => crate::make_chosen(&mut view, &ask),
             Act::Usual => view.knobs.clear(),
             Act::Globe => crate::show_flat(&mut view, false),
             Act::Flat => crate::show_flat(&mut view, true),
@@ -493,11 +552,11 @@ pub(crate) fn buttons(
             }
         }
     }
-    let pending = view.knobs != ask.globe.knobs;
+    let pending = crate::something_chosen(&view, &ask);
     for (act, mut node) in &mut actions {
         let shown = match act {
             Act::PlayHere => Some(view.at_today() && crate::picked_at(&view).is_some()),
-            // (Make planet only while the settings differ from the planet's)
+            // (Make planet only while the number or the settings differ from the planet's)
             Act::Make => Some(pending),
             _ => None,
         };
@@ -520,6 +579,8 @@ pub(crate) fn buttons(
                 Some(Act::Globe) => !view.flat,
                 Some(Act::Flat) => view.flat,
                 Some(Act::Settings) => view.settings_open,
+                Some(Act::Number) => view.typing.is_some(),
+                Some(Act::Hold) => view.paused,
                 Some(Act::Make) => true,
                 _ => false,
             };
@@ -532,39 +593,147 @@ pub(crate) fn buttons(
     }
 }
 
-/// The making's card (`View::making`): shown until what is being made is done.
+/// The number being typed put in, if any: that planet chosen (`choose_planet`).
+pub(crate) fn put_in(view: &mut View, ask: &Ask) {
+    if let Some(n) = view.typing.take().and_then(|t| t.parse::<u64>().ok()) {
+        crate::choose_planet(view, ask, n);
+    }
+}
+
+/// The planet's number typed, once it was pressed, whether a planet is shown, being made or
+/// paused: figures and Backspace, Enter or Tab to put it in, Escape to let it go, as the start
+/// page's numbers are (Lexi 214: "You can't type in a new planet number when creating a planet").
+pub(crate) fn typing(ask: Res<Ask>, view: Option<ResMut<View>>, mut keys: MessageReader<KeyboardInput>) {
+    let Some(mut view) = view.filter(|v| v.typing.is_some()) else {
+        keys.clear();
+        return;
+    };
+    for k in keys.read() {
+        if k.state != ButtonState::Pressed {
+            continue;
+        }
+        let Some(typed) = view.typing.as_mut() else { break };
+        match &k.logical_key {
+            // (ten figures hold the greatest number a planet has)
+            Key::Character(c) => typed.extend(c.chars().filter(|ch| ch.is_ascii_digit()).take(10usize.saturating_sub(typed.len()))),
+            Key::Backspace => {
+                typed.pop();
+            }
+            Key::Enter | Key::Tab => put_in(&mut view, &ask),
+            Key::Escape => view.typing = None,
+            _ => {}
+        }
+    }
+}
+
+/// The planet's number in its box, the line under it while one is typed or chosen, and the
+/// planet Make planet makes.
 #[allow(clippy::type_complexity)]
-pub(crate) fn making(
+pub(crate) fn number(
     view: Option<Res<View>>,
-    mut card: Query<&mut Node, (With<MakingCard>, Without<MakingFill>)>,
-    mut fill: Query<&mut Node, (With<MakingFill>, Without<MakingCard>)>,
-    mut title: Query<&mut Text, (With<MakingTitle>, Without<MakingWords>)>,
-    mut words: Query<&mut Text, (With<MakingWords>, Without<MakingTitle>)>,
+    ask: Res<Ask>,
+    acts: Query<(&Interaction, &Act)>,
+    mut number: Query<(&mut Text, &mut TextColor), (With<Number>, Without<NumberHint>, Without<MakeLabel>)>,
+    mut hint: Query<(&mut Text, &mut Node), (With<NumberHint>, Without<Number>, Without<MakeLabel>)>,
+    mut make: Query<&mut Text, (With<MakeLabel>, Without<Number>, Without<NumberHint>)>,
 ) {
     let Some(view) = view else { return };
-    let d = if view.making.is_some() { Display::Flex } else { Display::None };
-    for mut n in &mut card {
+    let chosen = crate::chosen(&view, &ask);
+    let over = acts.iter().any(|(i, a)| *a == Act::Number && *i != Interaction::None);
+    let words = match (&view.typing, view.number) {
+        (Some(_), _) => "Enter to choose, Esc to cancel".to_string(),
+        (None, Some(n)) => format!("Planet {n} chosen. Make planet begins it"),
+        (None, None) if over => "Click to type a number".into(),
+        _ => String::new(),
+    };
+    let (shows, ink) = match &view.typing {
+        Some(t) => (format!("{t}|"), FOCUS),
+        None => (chosen.to_string(), if view.number.is_some() { FOCUS } else { INK }),
+    };
+    for (mut t, mut c) in &mut number {
+        if t.0 != shows {
+            t.0.clone_from(&shows);
+        }
+        if c.0 != ink {
+            c.0 = ink;
+        }
+    }
+    let d = if words.is_empty() { Display::None } else { Display::Flex };
+    for (mut t, mut n) in &mut hint {
+        if t.0 != words {
+            t.0.clone_from(&words);
+        }
         if n.display != d {
             n.display = d;
         }
     }
+    let label = format!("Make planet {chosen}");
+    for mut t in &mut make {
+        if t.0 != label {
+            t.0.clone_from(&label);
+        }
+    }
+}
+
+/// A node of the making's card shown or not.
+fn show(q: &mut Query<&mut Node, impl bevy::ecs::query::QueryFilter>, shown: bool) {
+    let d = if shown { Display::Flex } else { Display::None };
+    for mut n in q {
+        if n.display != d {
+            n.display = d;
+        }
+    }
+}
+
+/// The making's card (`View::making`): shown until what is being made is done, in blue while a
+/// planet is made and in orange while that is paused. Its bar breathes for as long as anything is
+/// being worked on, so that a step that takes its time is not taken for one that hangs.
+#[allow(clippy::type_complexity)]
+pub(crate) fn making(
+    time: Res<Time>,
+    ask: Res<Ask>,
+    view: Option<Res<View>>,
+    mut nodes: ParamSet<(Query<&mut Node, With<MakingCard>>, Query<&mut Node, With<MakingBar>>, Query<&mut Node, With<MakingButtons>>, Query<(&mut Node, &mut BackgroundColor), With<MakingFill>>, Query<&mut Node, With<FlatNote>>)>,
+    mut edge: Query<&mut BorderColor, With<MakingCard>>,
+    mut texts: ParamSet<(Query<(&mut Text, &mut TextColor), With<MakingTitle>>, Query<&mut Text, With<MakingFigures>>, Query<&mut Text, With<MakingWords>>, Query<&mut Text, With<HoldLabel>>)>,
+) {
+    let Some(view) = view else { return };
+    show(&mut nodes.p4(), view.flat_coming);
+    show(&mut nodes.p0(), view.making.is_some());
     let Some(m) = &view.making else { return };
-    let w = Val::Percent(100.0 * m.share);
-    for mut n in &mut fill {
+    show(&mut nodes.p1(), m.doing != Doing::Opening);
+    show(&mut nodes.p2(), matches!(m.doing, Doing::Creating | Doing::Paused));
+    let ink = if m.doing == Doing::Paused { FOCUS } else { PRIMARY };
+    let breath = if m.doing == Doing::Paused { 0.0 } else { 0.5 - 0.5 * (time.elapsed_secs() * 3.0).cos() };
+    for (mut n, mut c) in &mut nodes.p3() {
+        let w = Val::Percent(100.0 * m.share);
         if n.width != w {
             n.width = w;
         }
+        c.0 = ink.mix(&Color::WHITE, 0.35 * breath);
     }
-    let heading = m.heading();
-    for mut t in &mut title {
-        if t.0 != heading {
-            t.0.clone_from(&heading);
+    for mut b in &mut edge {
+        b.set_if_neq(BorderColor::all(ink));
+    }
+    let put = |t: &mut Text, s: &str| {
+        if t.0 != s {
+            t.0 = s.to_string();
+        }
+    };
+    for (mut t, mut c) in &mut texts.p0() {
+        put(&mut t, &m.heading(ask.seed));
+        if c.0 != ink {
+            c.0 = ink;
         }
     }
-    for mut t in &mut words {
-        if t.0 != m.words {
-            t.0.clone_from(&m.words);
-        }
+    for mut t in &mut texts.p1() {
+        put(&mut t, &m.figures());
+    }
+    for mut t in &mut texts.p2() {
+        put(&mut t, &m.words);
+    }
+    for mut t in &mut texts.p3() {
+        put(&mut t, if view.paused { "Resume" } else { "Pause" });
     }
 }
 
@@ -733,12 +902,10 @@ pub(crate) fn timeline_click(view: Option<ResMut<View>>, q: Query<(&Interaction,
 #[allow(clippy::too_many_arguments, clippy::type_complexity)]
 pub(crate) fn texts(
     mut commands: Commands,
-    ask: Res<Ask>,
     view: Option<Res<View>>,
     font: Res<UiFont>,
     mut q: ParamSet<(
-        Query<&mut Text, With<Title>>,
-        Query<&mut Text, With<Status>>,
+        Query<(&mut Text, &mut Node), (With<Status>, Without<TimeMarker>, Without<RegionCard>)>,
         Query<&mut Text, With<About>>,
         Query<&mut Text, With<Factor>>,
         Query<&mut Text, With<When>>,
@@ -757,27 +924,32 @@ pub(crate) fn texts(
             t.0 = s;
         }
     };
-    for mut t in &mut q.p0() {
-        set(&mut t, format!("Planet {}", ask.seed));
-    }
-    for mut t in &mut q.p1() {
+    // (while the making's card says it, large, it is not said here too)
+    let on_the_card = view.making.as_ref().is_some_and(|m| m.doing != Doing::Region);
+    for (mut t, mut n) in &mut q.p0() {
         set(&mut t, view.said.clone());
+        let d = if on_the_card { Display::None } else { Display::Flex };
+        if n.display != d {
+            n.display = d;
+        }
     }
     let about = view.globe.as_ref().map(|g| format!("Radius {} km · {:.0}% land · {} eras × {} Myr", layers::thousands(g.radius_km), 100.0 * g.land_share(), g.eras, layers::thousands(g.era_myr))).unwrap_or_default();
-    for mut t in &mut q.p2() {
+    for mut t in &mut q.p1() {
         set(&mut t, about.clone());
     }
-    for mut t in &mut q.p3() {
+    for mut t in &mut q.p2() {
         set(&mut t, format!("Heights drawn ×{}", view.factor));
     }
     let when = view.when();
-    for mut t in &mut q.p4() {
+    for mut t in &mut q.p3() {
         set(&mut t, when.clone());
     }
-    for mut t in &mut q.p5() {
-        set(&mut t, if view.playing && view.wear_shown().is_none() { "Pause".into() } else { "Play".into() });
+    // (a planet being made is paused by it, from before its first picture on)
+    let runs = if view.being_made() { !view.paused && (view.playing || view.film.is_none()) } else { view.playing && view.wear_shown().is_none() };
+    for mut t in &mut q.p4() {
+        set(&mut t, if runs { "Pause".into() } else { "Play".into() });
     }
-    for mut t in &mut q.p6() {
+    for mut t in &mut q.p5() {
         set(&mut t, if view.rivers { "Hide rivers today".into() } else { "Show rivers today".into() });
     }
     let region_words = view.region.as_ref().map(|r| {
@@ -799,7 +971,7 @@ pub(crate) fn texts(
         }
         s
     });
-    for mut t in &mut q.p7() {
+    for mut t in &mut q.p6() {
         set(&mut t, region_words.clone().unwrap_or_default());
     }
     for mut n in &mut region {
@@ -836,7 +1008,7 @@ pub fn place(la: f64, lo: f64) -> String {
 }
 
 /// Refresh on entering the film even if the layer stays on Plates.
-pub(crate) fn legend(mut commands: Commands, view: Option<ResMut<View>>, font: Res<UiFont>, rows: Query<Entity, With<LegendRows>>, mut title: Query<&mut Text, With<LegendTitle>>, mut last: Local<Option<(Layer, bool)>>) {
+pub(crate) fn legend(mut commands: Commands, view: Option<ResMut<View>>, font: Res<UiFont>, rows: Query<Entity, With<LegendRows>>, mut title: Query<&mut Text, With<LegendTitle>>, mut card: Query<&mut Node, With<LegendCard>>, mut last: Local<Option<(Layer, bool)>>) {
     let Some(mut view) = view else { return };
     let today = view.at_today();
     let shown = view.layer.shown(today);
@@ -853,6 +1025,7 @@ pub(crate) fn legend(mut commands: Commands, view: Option<ResMut<View>>, font: R
     };
     view.redo.legend = false;
     *last = Some((shown, today));
+    show(&mut card, true);
     for mut t in &mut title {
         t.0 = if shown == view.layer { shown.name() } else { format!("{} · {} today", shown.name(), view.layer.name()) };
     }

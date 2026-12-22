@@ -22,7 +22,7 @@
 //! and a region picked is drawn again on the map as last painted.
 
 use std::sync::{Arc, Mutex, Weak, mpsc};
-use std::time::Instant;
+use std::time::{Duration, Instant};
 
 use bevy::asset::RenderAssetUsages;
 use bevy::prelude::*;
@@ -280,7 +280,9 @@ pub(crate) struct Painting {
     base: Option<(Weak<Globe>, Drawn, Arc<Vec<u8>>)>,
     /// The film's painting, off today: what is on the screen, and the one under way.
     film_shown: Option<FilmDrawn>,
-    film_job: Option<(FilmDrawn, Mutex<mpsc::Receiver<(Arc<FilmPainter>, Vec<u8>)>>)>,
+    film_job: Option<(FilmDrawn, Mutex<mpsc::Receiver<FilmPainted>>)>,
+    /// When the next may be begun (`crate::rest_after`).
+    film_rest: Option<Instant>,
     film_painter: Option<Arc<FilmPainter>>,
 }
 
@@ -292,6 +294,9 @@ struct FilmDrawn {
     key: FilmKey,
     rivers: bool,
 }
+
+/// A painting of the film done on its thread: what painted it, the map, and how long it took.
+type FilmPainted = (Arc<FilmPainter>, Vec<u8>, Duration);
 
 /// A painting done on its thread.
 struct Painted {
@@ -309,15 +314,16 @@ fn is(w: &Weak<Globe>, g: &Arc<Globe>) -> bool {
 /// The film, or the land being worn, on the flat map: painted on a thread of its own, one at a
 /// time, the newest place on the timeline when the one before is done. True once the map shows
 /// all it should.
-fn draw_film(view: &View, grid: Option<&Arc<Grid>>, map: &ImageNode, images: &mut Assets<Image>, p: &mut Painting) -> bool {
-    let (Some(film), Some(key), Some(grid)) = (view.film.clone(), crate::film_key(view), grid) else { return false };
+fn draw_film(view: &View, ways: Option<&Arc<crate::film::Ways>>, map: &ImageNode, images: &mut Assets<Image>, p: &mut Painting) -> bool {
+    let (Some(film), Some(key), Some(ways)) = (view.film.clone(), crate::film_key(view), ways) else { return false };
     let id = map.image.id();
     // (the heights' factor is the globe's: the flat map is the same at any)
     let now = FilmDrawn { image: id, key: FilmKey { factor: 0, ..key }, rivers: view.rivers };
     let done = p.film_job.as_ref().and_then(|(_, rx)| rx.lock().ok().and_then(|r| r.try_recv().ok()));
-    if let Some((painter, img)) = done
+    if let Some((painter, img, took)) = done
         && let Some((what, _)) = p.film_job.take()
     {
+        p.film_rest = crate::rest_after(view, took);
         p.film_painter = Some(painter);
         if what.image == id
             && let Some(mut image) = images.get_mut(&map.image)
@@ -329,21 +335,22 @@ fn draw_film(view: &View, grid: Option<&Arc<Grid>>, map: &ImageNode, images: &mu
         }
     }
     let ready = p.film_shown == Some(now);
-    if !ready && p.film_job.is_none() {
+    if !ready && p.film_job.is_none() && p.film_rest.is_none_or(|t| Instant::now() >= t) {
         let painter = p.film_painter.clone().filter(|x| x.n == film.n);
         let (tx, rx) = mpsc::channel();
-        let (grid, wear) = (grid.clone(), view.wear_shown().cloned());
+        let (ways, wear) = (ways.clone(), view.wear_shown().cloned());
         let radius_km = view.globe.as_ref().map_or(350.0, |g| g.radius_km);
         let _ = std::thread::Builder::new().name("the flat film".into()).spawn(move || {
-            let painter = painter.unwrap_or_else(|| Arc::new(FilmPainter::of(&grid)));
-            let (height, plate) = crate::film_land(&film, &grid, wear.as_ref(), key);
+            let painter = painter.unwrap_or_else(|| Arc::new(FilmPainter::of(&ways.grid)));
+            let began = Instant::now();
+            let (height, plate) = crate::film_land(&film, &ways, wear.as_ref(), key);
             let mut img = painter.paint(&height, &plate, key.plates, radius_km);
             if let Some(w) = wear.filter(|_| now.rivers) {
                 for r in w.rivers.iter() {
                     river(&mut img, r.a, r.b, r.q);
                 }
             }
-            let _ = tx.send((painter, img));
+            let _ = tx.send((painter, img, began.elapsed()));
         });
         p.film_job = Some((now, Mutex::new(rx)));
     }
@@ -370,7 +377,7 @@ pub(crate) fn draw(view: Option<ResMut<View>>, handles: Res<crate::Handles>, mut
     let mut ready = false;
     let mut film_flat = false;
     if let Some(map) = map.filter(|_| view.flat && !view.at_today()) {
-        ready = draw_film(&view, handles.film_grid.as_ref(), map, &mut images, &mut p);
+        ready = draw_film(&view, handles.film_ways.as_ref(), map, &mut images, &mut p);
         // (over the globe once there is any map of this planet in the picture)
         let id = map.image.id();
         film_flat = p.film_shown.is_some_and(|d| d.image == id);
@@ -437,6 +444,12 @@ pub(crate) fn draw(view: Option<ResMut<View>>, handles: Res<crate::Handles>, mut
     }
     if view.film_flat != film_flat {
         view.film_flat = film_flat;
+    }
+    // the map asked for and not over the globe yet, though there is something to paint it from
+    let hidden = frames.iter().any(|n| n.display == Display::None);
+    let coming = view.flat && hidden && (view.film.is_some() || view.globe.is_some());
+    if view.flat_coming != coming {
+        view.flat_coming = coming;
     }
     if view.flat_drawn != ready {
         view.flat_drawn = ready;

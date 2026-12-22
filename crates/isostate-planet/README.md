@@ -19,14 +19,22 @@ cargo run -p isostate-planet -- 7 --shots DIR      # no window: pictures, then i
 | 1 to 9 | layers: ground, height, climate, rock, coal, iron (as the game's mines find them), plates, the crust's age, ice |
 | [ and ] | heights drawn ×1, 2, 4, 6, 10, 16 or 25 |
 | R | rivers on or off |
-| Space | play or pause the plates' film |
+| Space | play or pause the plates' film; while a planet is being made, its making with it |
 | ← and → | an era back or on; Home the start; End or T today |
 | click on today's globe | pick a region, outlined in yellow |
 | Escape | let the pick go |
 
 The game's own region is outlined in white. A picked region says what it holds: land, height, climates, coal and iron within a mine's reach, and the key grounds it lacks, in red, the moment it is picked (iron, coal, copper, salt, fireclay and limestone: `globeland::KEY_GROUNDS`). They are read from the globe, which keeps each point's key grounds as the game's mines will find them, so no planet is needed for it. **Play here** begins a game there with the game's program found beside this one (`isostate-viewer`, or `isolated-state` in a release). In the start page the button is **Start here**, beside the starts the page offers, and the game is begun in the page's window.
 
-**Globe** and **Flat map** at the top: the flat map is the whole planet laid out by latitude and longitude in the layer shown, today's land, with the same click, or the film and the land being worn when the globe shows those (`flat.rs`). It is painted on a thread of its own, so no frame waits for it. Another planet laid in the view keeps the camera where it looked. The planet's number is stepped beside its name, or **New planet** draws one; **Settings** opens nine of the planet's knobs in the layers' place, and **Make planet** makes it again with them.
+**Globe** and **Flat map** at the top: the flat map is the whole planet laid out by latitude and longitude in the layer shown, today's land, with the same click, or the film and the land being worn when the globe shows those (`flat.rs`). It is painted on a thread of its own, so no frame waits for it. Another planet laid in the view keeps the camera where it looked. Until the first flat map of a planet is painted the globe still shows, and a note beside the button says the map is being drawn. The planet's number is stepped beside its name, or typed once it is clicked (Enter puts it in, Escape lets it go), or **New planet** draws one; **Settings** opens nine of the planet's knobs in the layers' place, and **Make planet** makes it again with them.
+
+## While a planet is made
+
+A card in the middle says which planet is being created, how far it is and what is being worked out, its bar moving with every step. **Pause** stands the making still after the step it is at (`isostate_globe::wear::shown::Hold`) and the film with it, and asks nothing of the processor until **Resume**; meanwhile the number and the settings are only chosen, in orange, and **Make planet** begins the planet chosen. Not paused, another number is asked for at once. Either way the planet being made is given up at its next step, and not made to its end behind the one asked for; a view only left lets it go on, and it is kept. A planet made before says **Opening planet** if that takes more than a moment.
+
+The planet is made on threads of its own, a step behind the window's (`makers` in `lib.rs`), so that the film and the flat map, which the view lays on the program's others, do not wait for it.
+
+The film plays one era behind the making (`film.rs`), at the pace the eras come at. An era's rivers are worn once, in its last step, for the whole of its 50 million years; the film shares that wear out evenly over the era's steps, so every era's end is the planet's own and what is between two ends is how it got there, evenly.
 
 The planet is 350 km to its middle and its highest ground about 4 km, so drawn true it is a smooth ball. The view draws heights taller by a factor it states. The core keeps true heights.
 
@@ -37,7 +45,8 @@ The planet is 350 km to its middle and its highest ground about 4 km, so drawn t
 | `globe.rs` | what the view reads of a planet: its own grid (each cube face 512 by 512), each point's key grounds as matter's crust lays them, rivers of 2 m³/s or more, plates, the film, the climate. Kept deflated, with a checksum |
 | `layers.rs` | the layers' colours and legends |
 | `mesh.rs` | the six faces as meshes; the height factors (`FACTORS`) |
-| `lib.rs` | the plugin, the making on a thread, the camera, the film, the region, another planet asked for, the command line |
+| `film.rs` | the film between its pictures, and an era's wear shared out over it |
+| `lib.rs` | the plugin, the making on its threads and its pause, the camera, the film's pace, the region, another planet asked for, the command line |
 | `flat.rs` | the flat map, painted on its own thread, the land lit by its slope on the planet |
 | `ui.rs` | the cards, the settings' knobs and their steps |
 | `shots.rs` | pictures with no window |
@@ -58,7 +67,7 @@ Run alone, it looks for planets in `saves/planets` under the system's folder for
 
 ## Not done
 
-- The film moves the crust between its pictures as the plates moved it (`Film::between`), a picture after every step where the planet was made in the view and seen forming, and the eras' ends alone where it was kept or in hand, moved by each era's turn. Only height and plates are kept in its pictures; what the rivers and the ice did after the plates is shown at its end alone, since the wear hands back nothing of its steps.
+- The film moves the crust between its pictures as the plates moved it (`film::Ways::land`), a picture after every step where the planet was made in the view and seen forming, and the eras' ends alone where it was kept or in hand, moved by each era's turn. Only height and plates are kept in its pictures.
 - Nine knobs of 25 are on its Settings card; the rest come on the command line.
 - The flat map has no zoom: it is the whole planet at about a kilometre a pixel.
 - It reads the game's font from the viewer's assets.

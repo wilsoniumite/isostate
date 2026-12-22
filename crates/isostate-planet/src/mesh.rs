@@ -12,6 +12,7 @@ use bevy::mesh::{Indices, Mesh, PrimitiveTopology};
 use bevy::prelude::*;
 use isostate_globe::grid::V3;
 use rayon::prelude::*;
+use std::sync::LazyLock;
 
 use crate::globe;
 
@@ -42,11 +43,15 @@ pub fn drawn(top_m: f32, water: u8, radius_km: f64, factor: f32) -> f32 {
 
 /// An sRGB colour as the linear colour a mesh's points carry.
 pub fn linear(c: [u8; 3]) -> [f32; 4] {
-    let l = |x: u8| {
-        let s = x as f32 / 255.0;
-        if s <= 0.04045 { s / 12.92 } else { ((s + 0.055) / 1.055).powf(2.4) }
-    };
-    [l(c[0]), l(c[1]), l(c[2]), 1.0]
+    // (worked out once for each of a byte's values: the film lays some 400,000 points a frame)
+    static OF: LazyLock<[f32; 256]> = LazyLock::new(|| {
+        std::array::from_fn(|x| {
+            let s = x as f32 / 255.0;
+            if s <= 0.04045 { s / 12.92 } else { ((s + 0.055) / 1.055).powf(2.4) }
+        })
+    });
+    let of = &*OF;
+    [of[c[0] as usize], of[c[1] as usize], of[c[2] as usize], 1.0]
 }
 
 /// The order a face's triangles are wound in so that they face out: the

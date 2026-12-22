@@ -31,6 +31,7 @@
 // `Pressed`; the game's cards are read by it still, and so are these.
 #![allow(deprecated)]
 
+pub mod film;
 pub mod flat;
 pub mod globe;
 pub mod layers;
@@ -49,8 +50,8 @@ pub use shots::Target;
 pub struct HostFont(pub Handle<Font>);
 
 use std::path::PathBuf;
-use std::sync::{Arc, Mutex, mpsc};
-use std::time::Instant;
+use std::sync::{Arc, Mutex, OnceLock, mpsc};
+use std::time::{Duration, Instant};
 
 use bevy::app::ScheduleRunnerPlugin;
 use bevy::camera::RenderTarget;
@@ -60,10 +61,11 @@ use bevy::render::render_resource::{TextureFormat, TextureUsages};
 use bevy::window::{ExitCondition, PrimaryWindow, WindowResolution};
 use bevy::winit::WinitPlugin;
 use isostate_core::globeland::{self, GlobeParams};
+use isostate_core::threads;
 use isostate_globe::area::Area as Frame;
 use isostate_globe::grid::from_lat_lon;
 use isostate_globe::progress::Shot;
-use isostate_globe::wear::shown;
+use isostate_globe::wear::shown::{self, Hold};
 use isostate_globe::{Grid, Planet, Worn};
 use rayon::prelude::*;
 
@@ -168,12 +170,17 @@ pub fn planets_made() -> usize {
 }
 
 enum Made {
-    /// The planet must be made, and waits for its turn: one is made at a time in the program.
-    Waits,
+    /// The planet must be made, and waits for its turn behind this: one is made at a time in the
+    /// program. With the hold its making is done under.
+    Waits(Behind, Hold),
     /// Its turn has come: what the program says of a making is this one's from now on.
     Begun,
-    /// The plates after a step of an era, as they are being made.
-    Shot(Box<Shot>),
+    /// The planet as it began, before anything moved: the film's first picture.
+    Start(Box<Shot>),
+    /// How much of the plates' making is done, 0 to 1, after each of its steps.
+    Plates(f32),
+    /// An era's pictures, one after each of its steps, once it is done (`film::share_wear`).
+    Era(Vec<Shot>),
     /// The plates are done: their film.
     Film(Film),
     /// The land after a step of the rivers' wear.
@@ -195,15 +202,152 @@ enum Source {
     Made,
 }
 
+/// What a planet that must be made waits behind, until its turn comes.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+enum Behind {
+    /// A planet the game or the page is making, which is made to its end.
+    Another,
+    /// The planet this view was making before, given up for this one: its next step is its last.
+    LettingGo,
+    /// Itself: left while it was being made, which went on.
+    Itself,
+}
+
 /// The planet's making, on a thread of its own.
 #[derive(Resource)]
 struct Making {
     rx: Mutex<mpsc::Receiver<Made>>,
     began: Instant,
+    /// How long it was paused in all, and since when it is.
+    paused: Duration,
+    paused_at: Option<Instant>,
     done: bool,
     from: Source,
     /// Whether it is known that the planet must be made, and has begun to be (`Made::Waits`, `Made::Begun`).
     turn: Option<bool>,
+    behind: Behind,
+}
+
+impl Making {
+    fn new(rx: mpsc::Receiver<Made>, from: Source) -> Making {
+        Making { rx: Mutex::new(rx), began: Instant::now(), paused: Duration::ZERO, paused_at: None, done: false, from, turn: None, behind: Behind::Another }
+    }
+
+    /// How long it has been at it, without the time it was paused.
+    fn secs(&self) -> f32 {
+        let held = self.paused + self.paused_at.map_or(Duration::ZERO, |t| t.elapsed());
+        self.began.elapsed().saturating_sub(held).as_secs_f32()
+    }
+
+    /// The clock stopped while the view is paused.
+    fn clock(&mut self, paused: bool) {
+        match (paused, self.paused_at) {
+            (true, None) => self.paused_at = Some(Instant::now()),
+            (false, Some(t)) => {
+                self.paused += t.elapsed();
+                self.paused_at = None;
+            }
+            _ => {}
+        }
+    }
+}
+
+/// The planet this view is making, by its name, and the hold on it, for as long as it is being
+/// made, whether or not the view is still open on it.
+static OURS: Mutex<Option<(String, Hold)>> = Mutex::new(None);
+
+/// The planet `name` must be made, and is the one this view makes from now on: the one it was
+/// making before is given up. (Until 22 December 2026 it was made to its end, and the planet
+/// asked for waited minutes for it behind a black screen; Lexi 214.) The same planet asked for
+/// again, left while it was being made, goes on under the hold it has.
+fn take_over(name: &str) -> (Behind, Hold) {
+    let mut ours = OURS.lock().unwrap_or_else(|e| e.into_inner());
+    let behind = match ours.as_ref() {
+        Some((n, hold)) if n == name && !hold.stopped() => return (Behind::Itself, hold.clone()),
+        Some((_, hold)) => {
+            hold.stop();
+            Behind::LettingGo
+        }
+        None => Behind::Another,
+    };
+    let hold = Hold::default();
+    *ours = Some((name.to_string(), hold.clone()));
+    (behind, hold)
+}
+
+/// No longer being made here, however its making ended (`OURS`).
+struct Over(Hold);
+
+impl Drop for Over {
+    fn drop(&mut self) {
+        let mut ours = OURS.lock().unwrap_or_else(|e| e.into_inner());
+        if ours.as_ref().is_some_and(|(_, h)| h.same(&self.0)) {
+            *ours = None;
+        }
+    }
+}
+
+/// The threads this view's planets are made on: as many as the machine has, a step behind the
+/// window's (`threads::behind`) and apart from rayon's own, which the view lays the film and
+/// the flat map on. On those same threads the maker, who asks for all of them, kept the view
+/// waiting: the film stood still and the flat map did not come (Lexi 214: "I can't tell if Flat
+/// map isn't working for me at all or if it's just slow").
+fn makers() -> &'static rayon::ThreadPool {
+    static POOL: OnceLock<rayon::ThreadPool> = OnceLock::new();
+    POOL.get_or_init(|| {
+        rayon::ThreadPoolBuilder::new()
+            .num_threads(threads::processors())
+            .thread_name(|i| format!("the planet {i}"))
+            .start_handler(|_| threads::behind())
+            .build()
+            .expect("the planet's threads")
+    })
+}
+
+/// How much of the time the view lays the film's pictures, or paints them flat, while a planet is
+/// made: it goes before the making (`makers`), and laid one after another without a rest, as they
+/// were until 22 December 2026, they took half the machine from it: an era of planet 482 took 13 to
+/// 20 s on four threads where it takes 8 with no film shown, and 8 to 9 with the film at this share.
+const DRAWING: f32 = 0.5;
+
+/// When the next picture may be begun, the last having taken `took`: at once where no planet is
+/// being made, or it is paused.
+fn rest_after(view: &View, took: Duration) -> Option<Instant> {
+    (view.hold.is_some() && !view.paused).then(|| Instant::now() + took.mul_f32(1.0 / DRAWING - 1.0))
+}
+
+/// The last step's share of an era's time, the era's wear and climate in it: 3.5 of the 7.3 s
+/// an era of planet 7 took on four threads (22 December 2026).
+const LAST_STEP: f32 = 0.48;
+
+/// How much of the plates' making is done after step `step` of `steps` of era `era` (from 0) of `eras`.
+fn plates_done(era: usize, eras: usize, step: usize, steps: usize) -> f32 {
+    let of_era = if step >= steps { 1.0 } else { (1.0 - LAST_STEP) * step as f32 / (steps - 1).max(1) as f32 };
+    (era as f32 + of_era) / eras.max(1) as f32
+}
+
+/// Whoever watches the plates move for the view: the start sent as it comes, then each era's
+/// pictures once the era is done, its wear shared out over them, and after every step how far
+/// the plates are.
+fn watch_plates(tx: mpsc::Sender<Made>) -> impl Fn(Shot) + Send + 'static {
+    let era: Mutex<Vec<Shot>> = Mutex::default();
+    let grid: OnceLock<Grid> = OnceLock::new();
+    move |shot| {
+        if shot.turn.is_none() {
+            let _ = tx.send(Made::Start(Box::new(shot)));
+            return;
+        }
+        let whole = shot.step == shot.steps;
+        let _ = tx.send(Made::Plates(plates_done(shot.era, shot.eras, shot.step, shot.steps)));
+        let Ok(mut so_far) = era.lock() else { return };
+        so_far.push(shot);
+        if whole {
+            let mut era = std::mem::take(&mut *so_far);
+            let grid = grid.get_or_init(|| Grid::new(((era[0].frame.height_m.len() / 6) as f64).sqrt().round() as usize, 1.0));
+            film::share_wear(grid, &mut era);
+            let _ = tx.send(Made::Era(era));
+        }
+    }
 }
 
 /// The globe of a planet made and worn: the game's own region found on it
@@ -226,7 +370,8 @@ fn globe_of(p: &Planet, w: &Worn, file: &Result<PathBuf, String>) -> Globe {
 /// hand (the start page's), its film sent at once and its globe taken in
 /// seconds; or made, and given to the hand. A planet left before it is made
 /// is made all the same, given to the hand and kept, and what it sends falls
-/// on a closed channel.
+/// on a closed channel; unless the view is asked to make another, for which it
+/// is given up (`take_over`).
 ///
 /// A globe read from its file has no planet behind it, and none is made: a
 /// region picked on it reads its key grounds from the globe itself
@@ -247,6 +392,9 @@ fn start_making(ask: &Ask) -> Making {
     } else {
         Source::Made
     };
+    // (taken over here and not on the thread, so that of two asked for quickly the last one stands)
+    let name = ask.name().unwrap_or_default();
+    let taken = (from == Source::Made).then(|| take_over(&name));
     let _ = std::thread::Builder::new().name("the planet".into()).spawn(move || {
         let hand = || if ask.fresh { None } else { globeland::whole_in_hand(ask.seed, &ask.globe) };
         // its own kept globe first, then the release's, read where it lies and never touched
@@ -267,16 +415,24 @@ fn start_making(ask: &Ask) -> Making {
             from_hand(w);
             return;
         }
+        // (a kept globe that could not be read is made after all)
+        let (behind, hold) = taken.unwrap_or_else(|| take_over(&name));
         let s = match ask.globe.settings() {
             Ok(s) => s,
             Err(e) => {
+                drop(Over(hold));
                 let _ = tx.send(Made::Failed(e));
                 return;
             }
         };
         // one planet made at a time in the program: the page's map may be making this one
-        let _ = tx.send(Made::Waits);
+        let _ = tx.send(Made::Waits(behind, hold.clone()));
         let _turn = globeland::making_turn();
+        // (over before the turn is let go: whoever comes next finds nothing of ours being made)
+        let _over = Over(hold.clone());
+        if hold.stopped() {
+            return;
+        }
         isostate_globe::progress::say("the plates");
         let _ = tx.send(Made::Begun);
         if let Some(w) = hand() {
@@ -284,28 +440,31 @@ fn start_making(ask: &Ask) -> Making {
             return;
         }
         MADE.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
-        // the plates watched as they move: a picture after every step, the planet the same to the bit
-        let shots = tx.clone();
-        isostate_globe::progress::watch(move |shot| {
-            let _ = shots.send(Made::Shot(Box::new(shot)));
-        });
-        let p = isostate_globe::make(ask.seed, &s);
+        let make = || {
+            // the plates watched as they move: a picture after every step, the planet the same to the bit
+            isostate_globe::progress::watch(watch_plates(tx.clone()));
+            let p = isostate_globe::make(ask.seed, &s);
+            let _ = tx.send(Made::Film(Film::of(&p)));
+            isostate_globe::progress::say("the rivers' wear");
+            // the land watched as it is worn: a picture after every step, the planet the same to the bit
+            let shots = tx.clone();
+            shown::watch(RIVER_SHOWN_Q, move |shot| {
+                let _ = shots.send(Made::Wear(Box::new(shot)));
+            });
+            let w = isostate_globe::wear(&p);
+            let whole: Whole = Arc::new((p, w));
+            globeland::give_to_hand(ask.seed, &ask.globe, whole.clone());
+            let g = globe_of(&whole.0, &whole.1, &file);
+            let _ = tx.send(Made::Globe(Box::new(g), Some(whole)));
+        };
+        let made = makers().install(|| hold.under(make));
         isostate_globe::progress::unwatch();
-        let _ = tx.send(Made::Film(Film::of(&p)));
-        isostate_globe::progress::say("the rivers' wear");
-        // the land watched as it is worn: a picture after every step, the planet the same to the bit
-        let shots = tx.clone();
-        isostate_globe::wear::shown::watch(RIVER_SHOWN_Q, move |shot| {
-            let _ = shots.send(Made::Wear(Box::new(shot)));
-        });
-        let w = isostate_globe::wear(&p);
-        isostate_globe::wear::shown::unwatch();
-        let whole: Whole = Arc::new((p, w));
-        globeland::give_to_hand(ask.seed, &ask.globe, whole.clone());
-        let g = globe_of(&whole.0, &whole.1, &file);
-        let _ = tx.send(Made::Globe(Box::new(g), Some(whole)));
+        shown::unwatch();
+        if made.is_none() {
+            isostate_globe::progress::say("");
+        }
     });
-    Making { rx: Mutex::new(rx), began: Instant::now(), done: false, from, turn: None }
+    Making::new(rx, from)
 }
 
 static CARRIED: Mutex<Option<PathBuf>> = Mutex::new(None);
@@ -363,6 +522,11 @@ const GRIDS: [f32; 4] = [0.0, 0.047, 0.317, 0.84];
 /// the 430 processor seconds.
 const PLATES: f32 = 0.37;
 
+/// How far a making is with `done` of its plates' time gone, 0 to 1 both.
+fn plates_share(done: f32) -> f32 {
+    0.02 + (PLATES - 0.02) * done
+}
+
 impl Wearing {
     /// How much of the wear's time has gone, 0 to 1.
     pub fn share(&self) -> f32 {
@@ -394,7 +558,7 @@ pub fn making_share(said: &str, wear: Option<&Wearing>) -> f32 {
         Some((i, n.max(1.0)))
     };
     if said.starts_with("the plates") {
-        0.02 + (PLATES - 0.02) * of(said).map_or(0.0, |(i, n)| (i - 1.0).max(0.0) / n)
+        plates_share(of(said).map_or(0.0, |(i, n)| (i - 1.0).max(0.0) / n))
     } else if said.starts_with("the rivers' wear") {
         let begun = of(said).map_or(0.0, |(i, n)| if n == 3.0 { GRIDS[(i as usize).clamp(1, 3) - 1] } else { (i - 1.0).max(0.0) / n });
         PLATES + (0.97 - PLATES) * begun.max(wear.map_or(0.0, |w| w.share()))
@@ -425,22 +589,53 @@ pub fn making_words(said: &str, wear: Option<&Wearing>) -> String {
 /// What a making's card says while the planet waits for its turn.
 const WAITS: &str = "Waiting for another planet to be done";
 
-/// What the making's card says: its words, how far the making has gone (0 to 1), and for how
-/// long, s; with no clock where the planet is made behind a globe that is there already, for the
-/// region picked on it (`ahead`).
+/// How long a planet read from its file, or laid out from the hand, may take before a card says
+/// it is being opened, s: most are there before anyone could read it.
+const OPENING_S: f32 = 0.4;
+
+/// What is going on, as the making's card tells one thing from another (Lexi 214: "it being clear
+/// when it's thinking because of something you pressed vs thinking because it's creating a planet").
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Doing {
+    /// A planet made before is being opened: some seconds, with nothing to say how far it is.
+    Opening,
+    /// A new planet is being made here: minutes, and it can be paused.
+    Creating,
+    /// The same, paused, or about to be.
+    Paused,
+    /// The planet is there, and made again behind it for the region picked (`ahead`).
+    Region,
+}
+
+/// What the making's card says: what is going on, its words, how far the making has gone (0 to
+/// 1), and for how long, s; with no clock where the planet is made behind a globe that is there
+/// already, for the region picked on it (`ahead`).
 #[derive(Clone, Debug, PartialEq)]
 pub struct MakingSays {
+    pub doing: Doing,
     pub words: String,
     pub share: f32,
     pub secs: Option<u32>,
 }
 
 impl MakingSays {
-    fn heading(&self) -> String {
-        let percent = (100.0 * self.share).round() as u32;
-        match self.secs {
-            Some(s) => format!("Creating planet · {percent}% · {s} s"),
-            None => format!("Preparing region · {percent}%"),
+    fn heading(&self, planet: u64) -> String {
+        match self.doing {
+            Doing::Opening => format!("Opening planet {planet}"),
+            Doing::Creating => format!("Creating planet {planet}"),
+            Doing::Paused => format!("Planet {planet} paused"),
+            Doing::Region => "Preparing region".into(),
+        }
+    }
+
+    /// How far it is, in figures, and for how long it has been at it.
+    fn figures(&self) -> String {
+        let percent = format!("{}%", (100.0 * self.share).round() as u32);
+        match (self.doing, self.secs) {
+            (Doing::Opening, _) => String::new(),
+            (_, Some(s)) if s >= 60 => format!("{percent} · {} min {:02} s", s / 60, s % 60),
+            (_, Some(s)) => format!("{percent} · {s} s"),
+            (_, None) => percent,
         }
     }
 }
@@ -560,6 +755,62 @@ pub struct View {
     pub flat_drawn: bool,
     /// The flat map shows the film, or the land being worn, and covers the globe (`flat::draw`).
     film_flat: bool,
+    /// The flat map was asked for and no map of this planet is painted yet: the globe still shows
+    /// (`flat::draw`), and a note beside the button says the map is being drawn.
+    pub flat_coming: bool,
+    /// The hold on the planet's making, while it is being made here.
+    hold: Option<Hold>,
+    /// The making paused, and the film with it (`pause`).
+    pub paused: bool,
+    /// How much of the plates' making is done, 0 to 1 (`Made::Plates`).
+    plates: f32,
+    pace: Pace,
+    /// The planet's number being typed, as far as it is (`ui::typing`).
+    pub typing: Option<String>,
+    /// Another planet's number, chosen while the making is paused: made when Make planet is
+    /// pressed, as the settings are.
+    pub number: Option<u64>,
+}
+
+/// The film's pace while the plates still move: an era's pictures come all at once, as often as
+/// the making is done with one, and are played over as long as the next takes.
+#[derive(Clone, Copy, Debug, Default)]
+struct Pace {
+    /// How long an era takes to come, by the last few, and how long ago the last did, s (the
+    /// pauses left out).
+    era_s: f32,
+    since: f32,
+    /// How fast the film goes, pictures a second.
+    speed: f32,
+}
+
+/// How far behind an era's coming the film still has pictures of the last to show, as a share of
+/// an era's time and at least s: an era somewhat slower than the last must not stand it still.
+const SPARE: (f32, f32) = (0.2, 1.2);
+
+/// The least time the pictures in hand are spread over once the next era is overdue, as a share
+/// of that: the film slows towards the last of them and does not stop at it.
+const OVERDUE: f32 = 0.5;
+
+/// How quickly the film takes up another speed, s: an era come early or late is not seen as a jolt.
+const TAKE_UP_S: f32 = 0.5;
+
+impl Pace {
+    /// An era's pictures came.
+    fn came(&mut self) {
+        self.era_s = if self.era_s == 0.0 { self.since } else { 0.5 * (self.era_s + self.since) };
+        self.since = 0.0;
+    }
+
+    /// The film's step over `dt` s with `left` pictures in hand, no faster than `most` pictures a
+    /// second: `next` where another era is still to come after them.
+    fn step(&mut self, dt: f32, left: f32, most: f32, next: bool) -> f32 {
+        let spare = (self.era_s * SPARE.0).max(SPARE.1);
+        let over = (self.era_s + spare - self.since).max(spare * OVERDUE);
+        let want = if next { (left / over).min(most) } else { most };
+        self.speed += (want - self.speed) * (1.0 - (-dt / TAKE_UP_S).exp());
+        (self.speed * dt).min(left)
+    }
 }
 
 impl View {
@@ -594,7 +845,19 @@ impl View {
             camera_kept: false,
             flat_drawn: false,
             film_flat: false,
+            flat_coming: false,
+            hold: None,
+            paused: false,
+            plates: 0.0,
+            pace: Pace::default(),
+            typing: None,
+            number: None,
         }
+    }
+
+    /// Whether the planet shown is being made here and can be paused.
+    pub fn being_made(&self) -> bool {
+        self.hold.is_some()
     }
 
     /// The timeline's end: the land as worn today, an era past the plates' today.
@@ -663,6 +926,11 @@ impl View {
 #[derive(Component)]
 pub struct Part;
 
+/// A plain ball where the planet will be, until there is a picture of it: the page was black
+/// until then, and could not be told from one that had stopped (Lexi 214).
+#[derive(Component)]
+struct Blank;
+
 #[derive(Component)]
 struct TodayFace;
 
@@ -693,13 +961,15 @@ struct Handles {
     today: Vec<Handle<Mesh>>,
     film: Vec<Handle<Mesh>>,
     film_stencils: Arc<Vec<([u32; 4], [f32; 4])>>,
-    /// The film's grid, that its crust is moved on (`Film::between`).
-    film_grid: Option<Arc<Grid>>,
+    /// The film's grid, that its crust is moved on.
+    film_ways: Option<Arc<film::Ways>>,
     /// Each film point's way out from the middle, in Bevy's axes.
     film_dirs: Arc<Vec<Vec3>>,
     /// The film's frame being laid on a thread (`draw_film`), and the one last laid.
-    film_job: Option<Mutex<mpsc::Receiver<FilmLaid>>>,
+    film_job: Option<Mutex<mpsc::Receiver<(FilmLaid, Duration)>>>,
     film_laid: Option<FilmKey>,
+    /// When the next may be begun (`rest_after`).
+    film_rest: Option<Instant>,
     ground: Handle<StandardMaterial>,
     lines: Handle<StandardMaterial>,
     rivers: Option<Handle<Mesh>>,
@@ -757,11 +1027,11 @@ impl Plugin for PlanetPlugin {
             .init_resource::<OverUi>()
             .init_resource::<Busy>()
             .add_message::<PlanetDone>()
-            .add_systems(Update, (enter, receive, ui::over_ui, input, turn_slowly, ui::buttons, ui::timeline_click, advance, draw_today, draw_film, draw_lines, ease_camera, ui::texts, ui::making, ui::legend, busy, leave).chain().run_if(resource_exists::<Ask>))
+            .add_systems(Update, (enter, receive, ui::over_ui, input, ui::typing, turn_slowly, ui::buttons, ui::timeline_click, advance, draw_today, draw_film, draw_lines, ease_camera, ui::texts, ui::making, ui::legend, busy, leave).chain().run_if(resource_exists::<Ask>))
             // (the flat map after the globe's own drawing; another planet asked for is laid last)
             // (the flat map's drawing runs with no view too: it lets go of what it painted from)
             .add_systems(Update, flat::draw.after(leave))
-            .add_systems(Update, (flat::click, ui::settings, ui::grounds_and_keys, ui::can_make, remake).chain().after(flat::draw).run_if(resource_exists::<Ask>))
+            .add_systems(Update, (flat::click, ui::settings, ui::number, ui::grounds_and_keys, ui::can_make, remake).chain().after(flat::draw).run_if(resource_exists::<Ask>))
             .add_systems(Update, ahead.after(leave).run_if(resource_exists::<Ask>));
     }
 }
@@ -775,7 +1045,7 @@ pub const SPACE: Color = Color::srgb(0.035, 0.04, 0.06);
 /// `ClearColor` and `GlobalAmbientLight` are never touched. A `Making` put in
 /// the world before the `Ask` is read in place of the planet's (the tests').
 #[allow(clippy::too_many_arguments)]
-fn enter(mut commands: Commands, ask: Res<Ask>, view: Option<Res<View>>, making: Option<Res<Making>>, host_font: Option<Res<HostFont>>, mut fonts: ResMut<Assets<Font>>, mut handles: ResMut<Handles>, mut mats: ResMut<Assets<StandardMaterial>>, target: Option<Res<shots::Target>>, reopen: Option<Res<Reopen>>, mut images: ResMut<Assets<Image>>) {
+fn enter(mut commands: Commands, ask: Res<Ask>, view: Option<Res<View>>, making: Option<Res<Making>>, host_font: Option<Res<HostFont>>, mut fonts: ResMut<Assets<Font>>, mut handles: ResMut<Handles>, mut mats: ResMut<Assets<StandardMaterial>>, target: Option<Res<shots::Target>>, reopen: Option<Res<Reopen>>, mut images: ResMut<Assets<Image>>, mut meshes: ResMut<Assets<Mesh>>) {
     if view.is_some() {
         return;
     }
@@ -811,6 +1081,12 @@ fn enter(mut commands: Commands, ask: Res<Ask>, view: Option<Res<View>>, making:
     commands.insert_resource(orbit);
     handles.ground = mats.add(StandardMaterial { base_color: Color::WHITE, perceptual_roughness: 0.92, reflectance: 0.15, ..default() });
     handles.lines = mats.add(StandardMaterial { base_color: Color::WHITE, unlit: true, ..default() });
+    // (coloured by its points and in the film's own material, so that by the time the film comes
+    // the card has made ready what draws it, and the ball does not give way to black)
+    let mut ball = Sphere::new(0.995).mesh().ico(40).expect("a ball");
+    ball.remove_attribute(Mesh::ATTRIBUTE_UV_0);
+    ball.insert_attribute(Mesh::ATTRIBUTE_COLOR, vec![[0.025f32, 0.033, 0.055, 1.0]; ball.count_vertices()]);
+    commands.spawn((Part, Blank, Mesh3d(meshes.add(ball)), MeshMaterial3d(handles.ground.clone()), Transform::default()));
     let flat_image = flat::blank(&mut images);
     ui::spawn(&mut commands, &font, cam, ask.guest, ask.watch, &ask.starts, flat_image);
     let mut v = View::new();
@@ -827,9 +1103,11 @@ fn enter(mut commands: Commands, ask: Res<Ask>, view: Option<Res<View>>, making:
     }
 }
 
-/// Whether the view is busy (`Busy`): the film playing, or the planet not in yet.
+/// Whether the view is busy (`Busy`): the film playing, or the planet not in yet; and not once
+/// its making stands paused.
 fn busy(view: Option<Res<View>>, making: Option<Res<Making>>, mut busy: ResMut<Busy>) {
-    let now = Busy(view.is_some_and(|v| v.playing) || making.is_some_and(|m| !m.done));
+    let stands = view.as_ref().is_some_and(|v| v.paused && v.hold.as_ref().is_some_and(|h| h.stands()));
+    let now = Busy(view.is_some_and(|v| v.playing) || (making.is_some_and(|m| !m.done) && !stands));
     busy.set_if_neq(now);
 }
 
@@ -881,6 +1159,54 @@ pub fn another_planet(this: u64) -> u64 {
     if seed == this { seed % 999 + 1 } else { seed }
 }
 
+/// The greatest number a planet has, as the start page takes it.
+pub const MOST_PLANET: u64 = u32::MAX as u64;
+
+/// The planet the view is on its way to: the number chosen while paused, or this one's.
+pub fn chosen(view: &View, ask: &Ask) -> u64 {
+    view.number.unwrap_or(ask.seed)
+}
+
+/// Planet `seed` chosen, by its number typed or stepped, or drawn at random: asked for at once,
+/// with the settings as the card has them; but while the making is paused it is only chosen, as
+/// the settings are, until Make planet is pressed (`make_chosen`).
+pub fn choose_planet(view: &mut View, ask: &Ask, seed: u64) {
+    let seed = seed.clamp(1, MOST_PLANET);
+    if view.paused {
+        view.number = (seed != ask.seed).then_some(seed);
+    } else if seed != ask.seed {
+        let knobs = view.knobs.clone();
+        ask_again(view, ask, seed, knobs);
+    }
+}
+
+/// Whether the card's planet is another than the one shown: its settings turned, or its number.
+pub fn something_chosen(view: &View, ask: &Ask) -> bool {
+    view.number.is_some() || view.knobs != ask.globe.knobs
+}
+
+/// Make planet: the planet of the number and the settings chosen.
+pub fn make_chosen(view: &mut View, ask: &Ask) {
+    if something_chosen(view, ask) {
+        let (seed, knobs) = (chosen(view, ask), view.knobs.clone());
+        ask_again(view, ask, seed, knobs);
+    }
+}
+
+/// The making of the planet paused, its film with it, or both gone on with. The making stands
+/// still after the step it is at, half a second or some seconds on, and then asks nothing of the
+/// processor (`Hold`); nothing where no planet is being made here.
+pub fn pause(view: &mut View, on: bool) {
+    let Some(hold) = &view.hold else { return };
+    if on {
+        hold.wait();
+    } else {
+        hold.go();
+    }
+    view.paused = on;
+    view.playing = !on && view.film.is_some();
+}
+
 /// The planet `seed` with the knobs `knobs` asked for in place of this one (`remake`).
 pub fn ask_again(view: &mut View, ask: &Ask, seed: u64, knobs: std::collections::BTreeMap<String, f64>) {
     let mut a = ask.clone();
@@ -898,6 +1224,10 @@ pub fn ask_again(view: &mut View, ask: &Ask, seed: u64, knobs: std::collections:
 /// view away with it). A planet still being made on its thread is made to
 /// its end all the same, given to the hand and kept (`start_making`).
 pub fn take_away(world: &mut World) {
+    // (a planet left paused goes on: whoever waits for it would wait for good)
+    if let Some(mut v) = world.get_resource_mut::<View>() {
+        pause(&mut v, false);
+    }
     let parts: Vec<Entity> = world.query_filtered::<Entity, With<Part>>().iter(world).collect();
     for e in parts {
         if let Ok(e) = world.get_entity_mut(e) {
@@ -970,23 +1300,28 @@ fn receive(mut commands: Commands, ask: Res<Ask>, making: Option<ResMut<Making>>
     for m in got {
         match m {
             // (a kept globe that could not be read is made after all)
-            Made::Waits => (making.from, making.turn) = (Source::Made, Some(false)),
+            Made::Waits(behind, hold) => {
+                (making.from, making.turn, making.behind) = (Source::Made, Some(false), behind);
+                view.hold = Some(hold);
+            }
             Made::Begun => making.turn = Some(true),
-            Made::Shot(shot) => match view.film.as_mut() {
-                Some(f) if !f.done() => {
-                    Arc::make_mut(f).push(*shot);
+            Made::Start(shot) => {
+                let f = Arc::new(Film::watching(*shot));
+                spawn_film(&mut commands, &mut handles, &mut meshes, &f);
+                view.film = Some(f);
+                view.time = 0.0;
+                view.playing = !view.paused;
+                view.redo.film = true;
+            }
+            Made::Plates(done) => view.plates = done,
+            Made::Era(era) => {
+                if let Some(f) = view.film.as_mut().filter(|f| !f.done()) {
+                    let f = Arc::make_mut(f);
+                    era.into_iter().for_each(|shot| f.push(shot));
+                    view.pace.came();
                     view.redo.film = true;
                 }
-                Some(_) => {}
-                None => {
-                    let f = Arc::new(Film::watching(*shot));
-                    spawn_film(&mut commands, &mut handles, &mut meshes, &f);
-                    view.film = Some(f);
-                    view.time = 0.0;
-                    view.playing = true;
-                    view.redo.film = true;
-                }
-            },
+            }
             // the film watched as the plates moved has every step: kept
             Made::Film(_) if view.film.as_ref().is_some_and(|f| f.done()) => {}
             Made::Film(f) => {
@@ -994,7 +1329,7 @@ fn receive(mut commands: Commands, ask: Res<Ask>, making: Option<ResMut<Making>>
                 spawn_film(&mut commands, &mut handles, &mut meshes, &f);
                 view.film = Some(f);
                 view.time = 0.0;
-                view.playing = true;
+                view.playing = !view.paused;
                 view.redo.film = true;
             }
             Made::Wear(shot) => {
@@ -1049,19 +1384,35 @@ fn receive(mut commands: Commands, ask: Res<Ask>, making: Option<ResMut<Making>>
         }
     }
     if !making.done {
-        view.said = format!("Creating planet · {} s", making.began.elapsed().as_secs());
-        // (a globe read back or taken from the hand is there in a moment: no card for it)
-        if let Some(begun) = making.turn {
-            let (words, share) = making_says(begun, view.wear.as_ref());
-            view.making = Some(MakingSays { words, share, secs: Some(making.began.elapsed().as_secs() as u32) });
-        }
+        making.clock(view.paused);
+        let secs = making.secs() as u32;
+        view.making = match making.turn {
+            Some(begun) => {
+                let (words, share) = making_says(begun, making.behind, view.wear.as_ref(), view.plates);
+                let (doing, words) = match &view.hold {
+                    Some(h) if view.paused && (h.stands() || !begun) => (Doing::Paused, "Choose another planet or other settings, or resume".into()),
+                    Some(_) if view.paused => (Doing::Paused, "Finishing this step".into()),
+                    _ => (Doing::Creating, words),
+                };
+                Some(MakingSays { doing, words, share, secs: Some(secs) })
+            }
+            // (a globe read back or taken from the hand is mostly there in a moment: no card for it)
+            None => (making.secs() > OPENING_S).then(|| MakingSays { doing: Doing::Opening, words: if making.from == Source::Hand { "Preparing its globe" } else { "Reading the saved planet" }.into(), share: 0.0, secs: None }),
+        };
+        view.said = if making.turn.is_some() { format!("Creating planet · {secs} s") } else { format!("Opening planet · {secs} s") };
     } else {
+        if view.number.is_some() && view.hold.is_some() {
+            // (chosen while it was paused in its last step, and done all the same: Make planet is
+            // on the settings' card, the making's being gone)
+            view.settings_open = true;
+        }
+        (view.hold, view.paused) = (None, false);
         // the planet made behind a globe read from its file, for the region picked on it (`ahead`)
         // (this planet, and not another picked on before it)
         let ahead = view.region.as_ref().and_then(|_| globeland::making_ahead()).filter(|(name, _)| ask.name().as_ref() == Ok(name));
         let behind = ahead.map(|(_, begun)| {
-            let (words, share) = making_says(begun, None);
-            MakingSays { words, share, secs: None }
+            let (words, share) = making_says(begun, Behind::Another, None, 0.0);
+            MakingSays { doing: Doing::Region, words, share, secs: None }
         });
         if view.making != behind {
             view.making = behind;
@@ -1069,14 +1420,17 @@ fn receive(mut commands: Commands, ask: Res<Ask>, making: Option<ResMut<Making>>
     }
 }
 
-/// The words and the share of a making that has `begun`, or waits for its turn: the program says
-/// what the one planet being made is at (`progress::now`), whichever it is.
-fn making_says(begun: bool, wear: Option<&Wearing>) -> (String, f32) {
-    if !begun {
-        return (WAITS.into(), 0.0);
-    }
+/// The words and the share of a making that has `begun`, or waits for its turn `behind` another:
+/// the program says what the one planet being made is at (`progress::now`), whichever it is; and
+/// with it the wear last seen, and how much of the `plates`' making is done, where it is watched.
+fn making_says(begun: bool, behind: Behind, wear: Option<&Wearing>, plates: f32) -> (String, f32) {
     let now = isostate_globe::progress::now();
-    (making_words(&now, wear), making_share(&now, wear))
+    match behind {
+        _ if begun => (making_words(&now, wear), making_share(&now, wear).max(plates_share(plates))),
+        Behind::Itself => (format!("Still being created since you left · {}", making_words(&now, None)), making_share(&now, None)),
+        Behind::LettingGo => ("Stopping the last planet".into(), 0.0),
+        Behind::Another => (WAITS.into(), 0.0),
+    }
 }
 
 fn spawn_today(commands: &mut Commands, handles: &mut Handles, meshes: &mut Assets<Mesh>, g: &Globe) {
@@ -1105,17 +1459,17 @@ fn spawn_today(commands: &mut Commands, handles: &mut Handles, meshes: &mut Asse
 fn spawn_film(commands: &mut Commands, handles: &mut Handles, meshes: &mut Assets<Mesh>, f: &Film) {
     let n = f.n;
     let s = globe::side(n);
-    let grid = Grid::new(n, 1.0);
+    let ways = film::Ways::new(n);
     let (stencils, dirs): (Vec<_>, Vec<_>) = (0..globe::points(n))
         .into_par_iter()
         .map(|v| {
             let (face, rem) = (v / (s * s), v % (s * s));
             let q = globe::vertex(n, face, rem % s, rem / s);
-            (grid.stencil(q), mesh::to_bevy(q))
+            (ways.grid.stencil(q), mesh::to_bevy(q))
         })
         .unzip();
     handles.film_stencils = Arc::new(stencils);
-    handles.film_grid = Some(Arc::new(grid));
+    handles.film_ways = Some(Arc::new(ways));
     handles.film_dirs = Arc::new(dirs);
     handles.film_job = None;
     handles.film_laid = None;
@@ -1156,6 +1510,10 @@ fn input(
     if buttons.just_pressed(MouseButton::Left) || buttons.just_pressed(MouseButton::Right) {
         press.down = if over.0 || flat { None } else { cursor };
         press.turned = false;
+        // (a press off the cards puts in the number being typed, as one on another button does)
+        if !over.0 {
+            ui::put_in(&mut view, &ask);
+        }
     }
     let held = buttons.pressed(MouseButton::Left) || buttons.pressed(MouseButton::Right);
     if held && press.down.is_some() {
@@ -1207,6 +1565,10 @@ fn input(
     }
     if lines != 0.0 {
         orbit.to.2 = (1.0 + (orbit.to.2 - 1.0) * 0.87f32.powf(lines)).clamp(DIST_MIN, DIST_MAX);
+    }
+    // the planet's number being typed takes the keyboard (`ui::typing`)
+    if view.typing.is_some() {
+        return;
     }
     // turning by the keys
     let step = 1.6 * (orbit.to.2 - 0.98).max(0.05);
@@ -1311,11 +1673,21 @@ pub fn show_flat(view: &mut View, flat: bool) {
     view.redo.film = true;
 }
 
+/// Play, or Pause. While the planet is being made here it pauses the making and the film as one
+/// (`pause`), and Play goes on with both; a film put back to an earlier place by the timeline
+/// plays on from there while the making goes on.
 pub fn play(view: &mut View) {
+    if view.paused {
+        pause(view, false);
+        return;
+    }
+    if view.hold.is_some() && (view.playing || view.film.is_none()) {
+        pause(view, true);
+        return;
+    }
     if view.film.is_none() {
         return;
     }
-    // (the land being worn is shown as it comes, and is not paused: Play there shows the film again)
     if view.playing && view.wear_shown().is_none() {
         view.playing = false;
     } else {
@@ -1337,33 +1709,43 @@ pub fn set_time(view: &mut View, t: f32) {
         view.redo.film = true;
         view.redo.lines = true;
     }
-    view.playing = newest && view.film.is_some();
+    view.playing = newest && view.film.is_some() && !view.paused;
 }
 
 /// The film plays at an era every this many seconds, its steps shared out
-/// over it.
+/// over it, and no faster while it is being made.
 const ERA_S: f32 = 1.1;
 
-/// The film played on: while the plates still move, as far as their newest
-/// picture, slowing as it nears it; then to the plates' today, and on through
-/// the timeline's last era as far as the rivers have worn the land, whose
-/// steps are shown as they are done, until the planet is.
+/// The film played on: while the plates still move, an era behind them, at
+/// the pace their eras come at (`Pace`), so that it goes evenly from the first
+/// to the last; then to the plates' today, and on through the timeline's last
+/// era as far as the rivers have worn the land, whose steps are shown as they
+/// are done, until the planet is.
 fn advance(time: Res<Time>, view: Option<ResMut<View>>) {
     let Some(mut view) = view else { return };
+    let dt = time.delta_secs();
+    // (an era's time runs from the first picture on, and not while the making is paused)
+    if !view.paused && view.hold.is_some() && view.film.as_ref().is_some_and(|f| !f.done()) {
+        view.pace.since += dt;
+    }
     if !view.playing {
         return;
     }
     let Some(film) = view.film.clone() else { return };
     let per_era = film.per_era as f32;
+    let most = per_era / ERA_S;
     if !film.done() {
-        let newest = film.frames.len() as f32 - 1.0;
-        let pace = ((newest - view.time) / 2.0).clamp(0.0, 1.0);
-        view.time = (view.time + time.delta_secs() / ERA_S * per_era * pace).min(newest);
-        view.redo.film = true;
+        let left = film.frames.len() as f32 - 1.0 - view.time;
+        if left > 0.0 {
+            view.time += view.pace.step(dt, left, most, true);
+            view.redo.film = true;
+        }
         return;
     }
     let (last, today) = (film.total.saturating_sub(1) as f32, view.today());
-    let t = view.time + time.delta_secs() / ERA_S * per_era;
+    // (the last eras of a film followed as it was made take up the film's own pace from theirs)
+    let step = if view.hold.is_some() { view.pace.step(dt, f32::MAX, most, false) } else { dt * most };
+    let t = view.time + step;
     if t >= last {
         if view.globe.is_some() {
             view.time = today;
@@ -1445,10 +1827,10 @@ fn film_key(view: &View) -> Option<FilmKey> {
 }
 
 /// The heights and the plates `key` shows, on the film's grid: the land being worn, or the film's.
-fn film_land(film: &Film, grid: &Grid, wear: Option<&Wearing>, key: FilmKey) -> (Vec<i16>, Vec<u16>) {
+fn film_land(film: &Film, ways: &film::Ways, wear: Option<&Wearing>, key: FilmKey) -> (Vec<i16>, Vec<u16>) {
     match wear {
         Some(w) => (w.frame.height_m.clone(), w.frame.plate.clone()),
-        None => film.between(grid, key.k, key.s as f32 / 256.0),
+        None => ways.land(film, key.k, key.s as f32 / 256.0),
     }
 }
 
@@ -1460,23 +1842,28 @@ fn river_rgb(q: f32) -> [u8; 3] {
 
 /// The film's frame for the timeline's place, laid on the film's faces:
 /// between two pictures, the crust of the first moved that share of the way
-/// as the plates moved it to the second (`Film::between`, by the rule a step
-/// of theirs moves it by), and not the two pictures' heights blended. The
+/// as the plates moved it to the second (`film::Ways::land`, by the rule a step of
+/// theirs moves it by), and not the two pictures' heights blended. The
 /// laying is done on the pool's threads and put on the faces in the frame
 /// after it is done, so that the view never waits for it (her rule of the
 /// view that never waits): while one is being laid the film shows the last,
 /// and a place already laid lays nothing. While the rivers wear the land, the
 /// land as last worn is laid the same way, its rivers over it.
-fn draw_film(mut view: Option<ResMut<View>>, mut handles: ResMut<Handles>, mut meshes: ResMut<Assets<Mesh>>, mut rivers: Query<&mut Visibility, With<WearRivers>>) {
+fn draw_film(mut view: Option<ResMut<View>>, mut handles: ResMut<Handles>, mut meshes: ResMut<Assets<Mesh>>, mut rivers: Query<&mut Visibility, (With<WearRivers>, Without<Blank>)>, mut blank: Query<&mut Visibility, (With<Blank>, Without<WearRivers>)>) {
     let Some(view) = view.as_mut() else { return };
+    // (the plain ball until there is a picture of the planet)
+    for mut v in &mut blank {
+        v.set_if_neq(if view.film.is_none() && view.globe.is_none() { Visibility::Inherited } else { Visibility::Hidden });
+    }
     let shown = view.rivers && view.wear_shown().is_some();
     for mut v in &mut rivers {
         v.set_if_neq(if shown { Visibility::Inherited } else { Visibility::Hidden });
     }
     // a frame laid on the threads, put on the faces
     let laid = handles.film_job.as_ref().and_then(|j| j.lock().ok().and_then(|rx| rx.try_recv().ok()));
-    if let Some((faces, lines)) = laid {
+    if let Some(((faces, lines), took)) = laid {
         handles.film_job = None;
+        handles.film_rest = rest_after(view, took);
         if let (Some((pts, col)), Some(h)) = (lines, &handles.wear_rivers)
             && let Some(mut m) = meshes.get_mut(h)
         {
@@ -1497,7 +1884,7 @@ fn draw_film(mut view: Option<ResMut<View>>, mut handles: ResMut<Handles>, mut m
         view.redo.film = false;
         return;
     };
-    let Some(grid) = handles.film_grid.clone() else {
+    let Some(ways) = handles.film_ways.clone() else {
         view.redo.film = false;
         return;
     };
@@ -1511,8 +1898,8 @@ fn draw_film(mut view: Option<ResMut<View>>, mut handles: ResMut<Handles>, mut m
         view.redo.film = false;
         return;
     }
-    // one at a time: the newest place is laid when the one on the threads is done
-    if handles.film_job.is_some() {
+    // one at a time: the newest place is laid when the one on the threads is done, and has rested
+    if handles.film_job.is_some() || handles.film_rest.is_some_and(|t| Instant::now() < t) {
         return;
     }
     view.redo.film = false;
@@ -1523,7 +1910,8 @@ fn draw_film(mut view: Option<ResMut<View>>, mut handles: ResMut<Handles>, mut m
     let radius_km = view.globe.as_ref().map_or(350.0, |g| g.radius_km);
     let wear = view.wear_shown().cloned();
     rayon::spawn(move || {
-        let (height, plates) = film_land(&film, &grid, wear.as_ref(), key);
+        let began = Instant::now();
+        let (height, plates) = film_land(&film, &ways, wear.as_ref(), key);
         let (n, sd) = (film.n, globe::side(film.n));
         let fac = f32::from_bits(key.factor);
         let laid: Vec<([f32; 3], [f32; 4])> = st
@@ -1556,13 +1944,13 @@ fn draw_film(mut view: Option<ResMut<View>>, mut handles: ResMut<Handles>, mut m
             let height: Vec<f32> = height.iter().map(|&h| h as f32).collect();
             let at = |p: [f32; 3]| {
                 let q = [p[0] as f64, p[1] as f64, p[2] as f64];
-                (mesh::to_bevy(q) * (1.0 + grid.sample(&height, q).max(0.0) / (radius_km as f32 * 1000.0) * fac + LIFT)).to_array()
+                (mesh::to_bevy(q) * (1.0 + ways.grid.sample(&height, q).max(0.0) / (radius_km as f32 * 1000.0) * fac + LIFT)).to_array()
             };
             let pts = w.rivers.par_iter().flat_map_iter(|r| [at(r.a), at(r.b)]).collect();
             let col = w.rivers.iter().flat_map(|r| [mesh::linear(river_rgb(r.q)); 2]).collect();
             (pts, col)
         });
-        let _ = tx.send((faces, lines));
+        let _ = tx.send(((faces, lines), began.elapsed()));
     });
 }
 
@@ -2011,7 +2399,7 @@ mod tests {
     /// The planet's making, as the tests give it: a channel whose sender the test holds.
     fn given(app: &mut App) -> mpsc::Sender<Made> {
         let (tx, rx) = mpsc::channel();
-        app.insert_resource(Making { rx: Mutex::new(rx), began: Instant::now(), done: false, from: Source::Kept, turn: None });
+        app.insert_resource(Making::new(rx, Source::Kept));
         tx
     }
 
@@ -2147,10 +2535,10 @@ mod tests {
         app.update();
         // behind another planet it says so, and not how far the other has gone
         assert!(app.world().resource::<View>().making.is_none());
-        let _ = tx.send(Made::Waits);
+        let _ = tx.send(Made::Waits(Behind::Another, Hold::default()));
         app.update();
         let says = app.world().resource::<View>().making.clone().expect("a card while it waits");
-        assert_eq!((says.words.as_str(), says.share), (WAITS, 0.0));
+        assert_eq!((says.doing, says.words.as_str(), says.share), (Doing::Creating, WAITS, 0.0));
         let _ = tx.send(Made::Begun);
         app.update();
         assert!(app.world().resource::<View>().making.as_ref().is_some_and(|m| m.words != WAITS));
@@ -2181,13 +2569,15 @@ mod tests {
             assert!(v.making.is_some(), "no card says the planet is being made");
             assert!(app.world().resource::<Busy>().0);
         }
-        // Today asked for early goes as far as the wear has gone; Play shows the film again
+        // Today asked for early goes as far as the wear has gone; from the start, Play shows the film again
         let mut v = app.world_mut().resource_mut::<View>();
         let today = v.today();
         set_time(&mut v, today);
         assert!(v.time < today && v.playing);
+        set_time(&mut v, 0.0);
+        assert!(!v.playing);
         play(&mut v);
-        assert!(v.time == 0.0 && v.playing && v.wear_shown().is_none());
+        assert!(v.time == 0.0 && v.playing && !v.paused && v.wear_shown().is_none());
         // the flat map is painted off its thread and hangs over the globe
         for _ in 0..600 {
             app.update();
@@ -2197,12 +2587,150 @@ mod tests {
             std::thread::sleep(std::time::Duration::from_millis(10));
         }
         assert!(app.world().resource::<View>().film_flat, "the flat map does not show the film");
+        assert!(!app.world().resource::<View>().flat_coming, "the note says the map is still being drawn");
         // the planet in: today, and nothing left of the making
         let _ = tx.send(Made::Globe(Box::new(tiny_globe()), None));
         app.update();
         app.update();
         let v = app.world().resource::<View>();
         assert!(v.at_today() && v.wear.is_none() && v.making.is_none() && v.flat);
+    }
+
+    /// What a press of `key` sends.
+    fn key(app: &mut App, code: KeyCode, key: Key) {
+        app.world_mut().write_message(KeyboardInput { key_code: code, logical_key: key, state: ButtonState::Pressed, text: None, repeat: false, window: Entity::PLACEHOLDER });
+        app.update();
+    }
+
+    fn figures(app: &mut App, typed: &str) {
+        for c in typed.chars() {
+            key(app, KeyCode::Digit1, Key::Character(c.to_string().into()));
+        }
+    }
+
+    /// The button `act` pressed, as the pointer presses it.
+    fn press(app: &mut App, act: ui::Act) {
+        let b = app.world_mut().query::<(Entity, &ui::Act)>().iter(app.world()).find(|(_, a)| **a == act).map(|(e, _)| e).expect("the button");
+        *app.world_mut().get_mut::<Interaction>(b).unwrap() = Interaction::Pressed;
+        app.update();
+        if let Some(mut i) = app.world_mut().get_mut::<Interaction>(b) {
+            *i = Interaction::None;
+        }
+    }
+
+    /// A planet's making, as far as the view sees it: the turn come, under `hold`.
+    fn being_made(app: &mut App, seed: u64) -> (mpsc::Sender<Made>, Hold) {
+        let (tx, hold) = (given(app), Hold::default());
+        if !app.world().contains_resource::<Ask>() {
+            let mut ask = Ask::new(seed);
+            ask.guest = true;
+            app.insert_resource(ask);
+        }
+        let _ = tx.send(Made::Waits(Behind::Another, hold.clone()));
+        let _ = tx.send(Made::Begun);
+        app.update();
+        app.update();
+        (tx, hold)
+    }
+
+    /// Lexi 214: "You can't type in a new planet number when creating a planet"; and "it'd be nice
+    /// if you could easily pause it and choose your settings before starting it again". A number
+    /// typed while a planet is made asks for that planet at once, and its figures choose no
+    /// layer; while the making is paused, the number and the settings are only chosen, and Make
+    /// planet begins the two together.
+    #[test]
+    fn a_planets_number_is_typed_and_a_making_paused_while_the_next_is_chosen() {
+        let mut app = host();
+        let (_tx, hold) = being_made(&mut app, 7);
+        let layer = app.world().resource::<View>().layer;
+        // typed, with a slip mended and a letter that is no figure, and let go
+        press(&mut app, ui::Act::Number);
+        figures(&mut app, "12x");
+        assert_eq!(app.world().resource::<View>().typing.as_deref(), Some("12"));
+        key(&mut app, KeyCode::Escape, Key::Escape);
+        let v = app.world().resource::<View>();
+        assert!(v.typing.is_none() && v.remake.is_none() && v.leaving.is_none(), "Escape let more go than the number");
+        // paused: the making asked to wait, the film with it, and the card says so
+        press(&mut app, ui::Act::Hold);
+        app.update();
+        let v = app.world().resource::<View>();
+        assert!(v.paused && !v.playing && v.making.as_ref().is_some_and(|m| m.doing == Doing::Paused));
+        press(&mut app, ui::Act::Number);
+        figures(&mut app, "481");
+        key(&mut app, KeyCode::Backspace, Key::Backspace);
+        figures(&mut app, "2");
+        key(&mut app, KeyCode::Enter, Key::Enter);
+        press(&mut app, ui::Act::Planet(1));
+        app.world_mut().resource_mut::<View>().knobs.insert("rain".into(), 1.5);
+        app.update();
+        let v = app.world().resource::<View>();
+        assert_eq!((v.number, v.layer), (Some(483), layer), "the number is only chosen while paused, and its figures choose no layer");
+        assert_eq!(app.world().resource::<Ask>().seed, 7);
+        // Make planet: the two together, and nothing left of the choice or the pause
+        press(&mut app, ui::Act::Make);
+        let (_tx, next) = being_made(&mut app, 0);
+        let a = app.world().resource::<Ask>();
+        assert!(a.seed == 483 && a.globe.knobs.get("rain") == Some(&1.5), "{a:?}");
+        let v = app.world().resource::<View>();
+        assert!(!v.paused && v.number.is_none() && v.being_made());
+        assert!(!hold.stopped() && !next.stopped(), "given up here, where the tests' planets have no making of their own");
+        // and typed while it is made, not paused: asked for at once
+        press(&mut app, ui::Act::Number);
+        figures(&mut app, "15");
+        key(&mut app, KeyCode::Enter, Key::Enter);
+        let (_tx, _hold) = being_made(&mut app, 0);
+        assert_eq!(app.world().resource::<Ask>().seed, 15);
+        // a view left while paused lets the making go on: the page may be waiting for that planet
+        press(&mut app, ui::Act::Hold);
+        leave_with(&mut app.world_mut().resource_mut::<View>(), None, false);
+        app.update();
+        assert!(app.world().get_resource::<View>().is_none());
+    }
+
+    /// The one planet this view makes: another asked for gives it up, the same asked for again
+    /// goes on under the hold it has, and once it is done nothing is left to give up.
+    #[test]
+    fn another_planet_asked_for_gives_up_the_one_being_made() {
+        let (behind, first) = take_over("a");
+        assert_eq!(behind, Behind::Another);
+        let (behind, again) = take_over("a");
+        assert!(behind == Behind::Itself && again.same(&first) && !first.stopped());
+        let (behind, second) = take_over("b");
+        assert!(behind == Behind::LettingGo && first.stopped() && !second.stopped());
+        // (the first's thread ends after the second has taken over, and must not end its hold)
+        drop(Over(first));
+        assert_eq!(take_over("b").0, Behind::Itself);
+        drop(Over(second));
+        let (behind, third) = take_over("c");
+        assert_eq!(behind, Behind::Another);
+        drop(Over(third));
+    }
+
+    /// Eras that come all at once and a little unevenly are played evenly: once the first is
+    /// under way the film never stands still and never runs, whatever the time an era takes.
+    #[test]
+    fn the_film_goes_evenly_while_the_eras_come_unevenly() {
+        const DT: f32 = 1.0 / 60.0;
+        for era_s in [0.6f32, 1.5, 3.0, 7.5] {
+            let (mut pace, mut time, mut newest, most) = (Pace::default(), 0.0f32, 0.0f32, 8.0 / ERA_S);
+            let mut speeds = Vec::new();
+            for era in 0..12 {
+                // (a tenth longer or shorter than the last, by turns, as planet 7's were)
+                let this = era_s * if era % 2 == 0 { 0.95 } else { 1.05 };
+                for _ in 0..(this / DT) as usize {
+                    pace.since += DT;
+                    time += pace.step(DT, newest - time, most, true);
+                    assert!(time <= newest);
+                    if era >= 3 {
+                        speeds.push(pace.speed);
+                    }
+                }
+                pace.came();
+                newest += 8.0;
+            }
+            let (low, high) = speeds.iter().fold((f32::MAX, 0.0f32), |(l, h), &s| (l.min(s), h.max(s)));
+            assert!(low > 0.6 * high && high <= most, "eras of {era_s} s: the film goes at {low:.2} to {high:.2} pictures a second");
+        }
     }
 
     /// A watched view shows the region its game will play, outlined and turned to the viewer, and

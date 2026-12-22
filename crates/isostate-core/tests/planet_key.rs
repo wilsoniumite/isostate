@@ -211,14 +211,18 @@ fn the_hashed_files_are_the_whole_globe_and_planet_rs() {
 }
 
 /// What only shows the wear is out of the key, and nothing else is: each of
-/// its lines stands in the wear as `maker::WATCHING` has it, one changed or
-/// put elsewhere moves the key, and its file is handed the land to read alone.
+/// its lines stands in the wear as `maker::WATCHING` has it (the last, where
+/// the plates' making listens to its hold, where their pictures are shown),
+/// one changed or put elsewhere moves the key, and its file is handed the land
+/// to read alone, and to the hold nothing.
 #[test]
 fn what_only_shows_the_wear_is_read_only_and_out_of_the_key() {
     let (file, lines) = maker::WATCHING;
     let wear = read(&format!("{}/src/wear.rs", maker::GLOBE));
+    let progress = read(&format!("{}/src/progress.rs", maker::GLOBE));
     for l in lines {
-        assert!(wear.lines().any(|x| x.trim() == l), "{l:?} is let off the key and is not in the wear");
+        let there = if l == "crate::wear::shown::stand();" { &progress } else { &wear };
+        assert!(there.lines().any(|x| x.trim() == l), "{l:?} is let off the key and is not in the wear, nor where the plates are shown");
     }
     assert!(!maker::files(&root()).unwrap().iter().any(|f| f == file));
     let shown = maker::code(&read(file));
@@ -227,6 +231,8 @@ fn what_only_shows_the_wear_is_read_only_and_out_of_the_key() {
     assert_eq!(shown.matches("pub(super)").count(), 1, "{file} gives the wear more than `step`");
     assert_eq!(shown.matches("&mut ").count(), 1, "{file} writes something other than its own map");
     assert!(!shown.contains("unsafe"));
+    assert!(shown.contains("pub(crate) fn stand() {") && shown.matches("pub(crate)").count() == 1, "{file}: `stand` is given something, or gives something back");
+    assert_eq!(maker::code(&progress).matches("shown::").count(), 1, "the plates' pictures use what shows the wear for more than to stand still");
     // the wear uses nothing else of it, and its own map nowhere else
     let code = maker::code(&wear);
     assert_eq!((code.matches("shown::").count(), code.matches("to_film").count()), (2, 3), "the wear uses what shows it in more than the lines let off");
