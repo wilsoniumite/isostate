@@ -140,17 +140,23 @@ fn folder_from(var: impl Fn(&str) -> Option<PathBuf>) -> PathBuf {
 /// sessions before it, a file that could not be read) is named by the
 /// functions below.
 pub fn session(seed: u64) -> PathBuf {
-    folder().join("sandbox").join(format!("island-{seed}.{EXT}"))
+    session_in(&folder(), seed)
 }
 
-/// The folder of saved games that a game kept in `place` belongs to: for a planet's session
-/// (`session`) the folder its `sandbox` stands in, for a file named with `--save` the file's own.
-pub fn folder_of(place: &Path) -> PathBuf {
-    let beside = place.parent().unwrap_or(Path::new(""));
-    match beside.parent() {
-        Some(folder) if beside.file_name().is_some_and(|n| n == "sandbox") => folder.to_path_buf(),
-        _ => beside.to_path_buf(),
-    }
+fn session_in(games: &Path, seed: u64) -> PathBuf {
+    games.join("sandbox").join(format!("island-{seed}.{EXT}"))
+}
+
+/// The folder of saved games that a game on planet `seed` kept in `place` belongs to: `folder` for
+/// the planet's session (`session`), and for a file named with `--save` the file's own, whatever
+/// that folder is called.
+pub fn folder_of(place: &Path, seed: u64) -> PathBuf {
+    folder_among(place, seed, folder())
+}
+
+/// `folder_of`, given the folder of saved games.
+fn folder_among(place: &Path, seed: u64, games: PathBuf) -> PathBuf {
+    if place == session_in(&games, seed) { games } else { place.parent().unwrap_or(Path::new("")).to_path_buf() }
 }
 
 /// The ending of a saved game's file's name.
@@ -1149,9 +1155,13 @@ mod tests {
 
     #[test]
     fn a_games_folder_is_the_one_its_place_is_in() {
-        assert_eq!(folder_of(Path::new("D:/games/sandbox/island-7.isosave")), PathBuf::from("D:/games"));
-        assert_eq!(folder_of(Path::new("D:/mine/held.isosave")), PathBuf::from("D:/mine"));
-        assert_eq!(folder_of(Path::new("held.isosave")), PathBuf::from(""));
+        let of = |place: &str| folder_among(Path::new(place), 7, PathBuf::from("D:/games"));
+        assert_eq!(of("D:/games/sandbox/island-7.isosave"), PathBuf::from("D:/games"));
+        assert_eq!(of("D:/mine/held.isosave"), PathBuf::from("D:/mine"));
+        assert_eq!(of("held.isosave"), PathBuf::from(""));
+        // a named file in a folder that happens to be called sandbox is no session
+        assert_eq!(of("D:/sandbox/x.isosave"), PathBuf::from("D:/sandbox"));
+        assert_eq!(of("D:/sandbox/island-7.isosave"), PathBuf::from("D:/sandbox"));
     }
 
     #[test]
