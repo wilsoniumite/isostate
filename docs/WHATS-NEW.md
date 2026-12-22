@@ -4,6 +4,8 @@ What changed for a player in each marked version, the newest first. The game sho
 
 ## 0.9.1-dev
 
+**The named planets fit their names again.** The start page's row was chosen when the region was half its size. Mountainous is now planet 1, and River planet 38. No region is an archipelago any more, so the fifth chip is Strait, planet 39. The old Archipelago had quietly become one big island and two small ones.
+
 **Wells are bored deeper as the years go.** Surveyors prove the ground as deep as their town's tools reach. The deep bore of 1841 reaches 548 m, the drilling rig of 1859 2,251 m. Oil fields found so are refined into oil, and lamp oil lights houses beside tallow. The candle-makers have been informed.
 
 **A town's people, counted honestly.** The Towns tab shows each town's people in town beside its market area. The News says when a district changes its market town, and that nobody moves. A new town's first people were its district's all along. They never packed a single trunk.
@@ -26,7 +28,13 @@ What changed for a player in each marked version, the newest first. The game sho
 
 **Canals climb by a few large locks.** A long flight is drawn as one to three big locks. A rise under 5 m has none. The boats still pay for every lock. Lock-keepers may now meet their neighbours.
 
-**Saves from 0.9.0 stay in 0.9.0.** A save now holds how deep each square has been bored. It also holds what each month's prices leave for the next. A game saved by 0.9.0 no longer opens here; finish it in 0.9.0.
+**Less memory from the first frame.** A new game takes 3.8 GB at its first frame, not 4.9. The books keep only what changed, a sixth of what they held. The ledgers have stopped hoarding noughts, which were never the heavy part.
+
+**The start says what a region can make.** Can make counts the goods its ground can ever give, and names what it lacks. The ready planets and the globe say theirs. A good the region can never make says why on its card. Planet 7, the game's own, has been found out: 145.
+
+**Fastest stops promising two years a second.** Each speed is now at most its pace, and the line under the date gives the pace reached. A hunger item says where the region's workers were, against fifty years before. Take back now sits under a law set on the Laws tab. The button now knows it is a ceiling.
+
+**Saves from 0.9.0 stay in 0.9.0.** A save now holds how deep each square has been bored. It also holds what each month's prices leave for the next. Its books hold only what changed, yet it is barely smaller: the noughts had packed already. A game saved by 0.9.0 no longer opens here; finish it in 0.9.0.
 
 ## 0.9.0
 

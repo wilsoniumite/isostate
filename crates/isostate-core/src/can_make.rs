@@ -136,6 +136,115 @@ pub fn region_known(st: &State, C: &Content) -> Reach {
     reach(C, &sectors_known(st, C))
 }
 
+/// By land sector: `sectors_in_ground` for a region laid and not yet begun
+/// (`landcells::generate_land`), its woods their first cover (`World::forest0`,
+/// which a start takes as its cover). No start is built, so the start page and
+/// the globe read it in a second or two where a start takes fifteen.
+pub fn sectors_in_world(w: &crate::world::World, C: &Content) -> Vec<bool> {
+    let any = |f: &[f64]| f.iter().any(|&x| x > 0.0);
+    C.sector_field.iter().map(|name| if name == crate::world::FOREST { any(&w.forest0) } else { w.field(name).is_some_and(any) }).collect()
+}
+
+/// What a region laid and not yet begun can make, by its ground (`region` with no start built).
+pub fn of_world(w: &crate::world::World, C: &Content) -> Reach {
+    reach(C, &sectors_in_world(w, C))
+}
+
+/// What a card says of a region: the goods it can ever make, of how many the
+/// game has, and what it lacks (`lacks`).
+#[derive(Clone, Debug, PartialEq)]
+pub struct Said {
+    pub can: usize,
+    pub of: usize,
+    pub lacks: Vec<(String, usize)>,
+}
+
+/// What the region of planet `seed` under the island's settings `island` (its
+/// globe's knobs and its place) can make, read from its land where that is
+/// kept or carried (`globeland::cached`), with no start built; None where the
+/// region is not made yet, which takes a minute or more and is not done here.
+/// Some seconds: the start page and the globe call it on a thread of their own.
+pub fn of_kept(seed: u64, island: &crate::island::Island) -> Result<Option<Said>, String> {
+    let mut P = crate::save::params(crate::params::Rules::Game, seed);
+    island.set(&mut P)?;
+    of_kept_land(P)
+}
+
+/// `of_kept` for the globe's settings `g` as the globe has them, the region's
+/// place among them (`GlobeParams::lat`, `lon`; none for the planet's own).
+pub fn of_kept_globe(seed: u64, g: &crate::globeland::GlobeParams) -> Result<Option<Said>, String> {
+    let mut P = crate::save::params(crate::params::Rules::Game, seed);
+    P.land.globe = g.clone();
+    of_kept_land(P)
+}
+
+fn of_kept_land(P: crate::params::Params) -> Result<Option<Said>, String> {
+    let (rules, seed) = (crate::params::Rules::Game, P.seed);
+    if !crate::globeland::cached(seed, &P.land.globe) {
+        return Ok(None);
+    }
+    let w = crate::landcells::generate_land(P.seed, P.W, P.H, P.n_towns, &P.land);
+    let C = crate::tree::content(&P, rules.content())?;
+    let r = of_world(&w, &C);
+    Ok(Some(Said { can: r.count, of: C.G, lacks: lacks(&r, &C) }))
+}
+
+/// The word for a root on a card: a root a land sector would give is named
+/// by that sector's ground (`world::ground_of`), a placer by its metal (lode
+/// tin and tin placer each open the same five goods: "tin" once), and any
+/// other by its good's label.
+fn root_word(root: &Root, C: &Content) -> String {
+    match root.sectors.first() {
+        Some(&s) => crate::world::ground_of(&C.sector_field[s]).trim_end_matches(" placer").to_string(),
+        None => C.good_label[root.good].to_lowercase(),
+    }
+}
+
+/// The roots by the word for what the ground lacks (`root_word`), each with
+/// the goods that hang on it (those its roots open, each once, in goods
+/// order), the most first: the Deposits view's "Missing". A good with two
+/// roots is counted under each.
+pub fn lacks_goods(r: &Reach, C: &Content) -> Vec<(String, Vec<usize>)> {
+    let mut by: Vec<(String, Vec<usize>)> = Vec::new();
+    for root in &r.roots {
+        let word = root_word(root, C);
+        match by.iter_mut().find(|(w, _)| *w == word) {
+            Some((_, goods)) => goods.extend(&root.opens),
+            None => by.push((word, root.opens.clone())),
+        }
+    }
+    for (_, goods) in &mut by {
+        goods.sort_unstable();
+        goods.dedup();
+    }
+    // (a stable sort: two of a size keep the roots' order)
+    by.sort_by(|a, b| b.1.len().cmp(&a.1.len()));
+    by
+}
+
+/// `lacks_goods` counted, for a card: each word and how many goods hang on it.
+pub fn lacks(r: &Reach, C: &Content) -> Vec<(String, usize)> {
+    lacks_goods(r, C).into_iter().map(|(w, g)| (w, g.len())).collect()
+}
+
+/// Each good the region can never make, with the word for the ground it
+/// waits on (`lacks`' word for the first root that opens it, the most
+/// opening first): the line a good's card says. None for a good the region
+/// can make, and for one no root opens alone (it waits on two at once).
+pub fn wanting(r: &Reach, C: &Content) -> Vec<Option<String>> {
+    (0..C.G)
+        .map(|g| {
+            if r.can[g] {
+                return None;
+            }
+            // the good itself is a root: its own ground
+            let own = r.roots.iter().find(|x| x.good == g);
+            let root = own.or_else(|| r.roots.iter().find(|x| x.opens.contains(&g)))?;
+            Some(root_word(root, C))
+        })
+        .collect()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

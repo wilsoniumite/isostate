@@ -693,9 +693,13 @@ pub struct Holds {
     /// The fields of the ground by name (`isostate_core::record::STATIC_FIELDS`:
     /// fertility, ore, coal, rock, clay, pasture, forest_pot), 0 to 255 a cell.
     pub fields: Vec<(String, Vec<u8>)>,
-    /// The grounds the region lacks that stop a good, each with the goods it
-    /// stops (`isostate_core::mines::missing`); empty for a recorded run.
+    /// The grounds the region lacks that stop a good, each with the goods that
+    /// hang on it, the most first (`isostate_core::can_make::lacks_goods`);
+    /// empty for a recorded run.
     pub missing: Vec<(String, Vec<String>)>,
+    /// By good: the ground the region lacks that it waits on, for a good the
+    /// region can never make (`can_make::wanting`); empty for a recorded run.
+    pub wanting: Vec<Option<String>>,
     /// What each town made of each good in a year, `[year, town, good]`, with
     /// `made_towns` towns to a year; empty for a run that kept no books.
     pub made: Vec<f32>,
@@ -737,6 +741,12 @@ pub struct Holds {
     /// where the run does not keep them (a record made before 4 December
     /// 2026), and there they are not known, which is not none (`hands`).
     pub hands: Vec<u8>,
+    /// The years a game's tables by town and good stand for (`take_year`):
+    /// they hold the years played and grow as the years come, and a year not
+    /// yet played reads as nought, as it did when they were laid out for
+    /// every year from the first (docs/designs/memory.md, "The run"). Nought
+    /// for a recorded run, whose tables hold every year.
+    pub years: usize,
     /// The books' flows between towns, year by year: seller, buyer, good and
     /// quantity (`arcs::Flow`), for the Trade measure's arcs. Empty where the
     /// books were not kept.
@@ -808,7 +818,11 @@ impl Holds {
         if t >= self.made_towns {
             return None;
         }
-        v.get((k * self.made_towns + t) * ng + g).copied().filter(|v| v.is_finite())
+        match v.get((k * self.made_towns + t) * ng + g) {
+            Some(v) => Some(*v).filter(|v| v.is_finite()),
+            // (a year of a game not yet played)
+            None => (!v.is_empty() && k < self.years).then_some(0.0),
+        }
     }
 
     /// Write the year a game has just played: what its towns made, its standing
@@ -817,29 +831,28 @@ impl Holds {
         if k >= ny {
             return;
         }
+        self.years = ny;
         if !y.made.is_empty() && ng > 0 {
             let nt = y.made.len() / ng;
             if self.made_towns != nt {
                 // the towns' slots are fixed for a game, so this happens once
-                self.made = vec![0.0; ny * nt * ng];
+                self.made = Vec::new();
                 self.made_towns = nt;
             }
-            self.made[k * nt * ng..(k + 1) * nt * ng].copy_from_slice(&y.made);
+            let one = nt * ng;
+            grow_to(&mut self.made, (k + 1) * one, 0.0);
+            self.made[k * one..(k + 1) * one].copy_from_slice(&y.made);
             for (all, year) in [(&mut self.price, &y.price), (&mut self.sent, &y.sent), (&mut self.received, &y.received), (&mut self.used, &y.used), (&mut self.reckoned, &y.reckoned)] {
-                if year.len() == nt * ng {
-                    if all.len() != ny * nt * ng {
-                        *all = vec![0.0; ny * nt * ng];
-                    }
-                    all[k * nt * ng..(k + 1) * nt * ng].copy_from_slice(year);
+                if year.len() == one {
+                    grow_to(all, (k + 1) * one, 0.0);
+                    all[k * one..(k + 1) * one].copy_from_slice(year);
                 }
             }
-            if y.reckoned_parts.len() == nt * ng * 4 && y.reckoned_from.len() == nt * ng {
-                if self.reckoned_parts.len() != ny * nt * ng * 4 {
-                    self.reckoned_parts = vec![0; ny * nt * ng * 4];
-                    self.reckoned_from = vec![0; ny * nt * ng];
-                }
-                self.reckoned_parts[k * nt * ng * 4..(k + 1) * nt * ng * 4].copy_from_slice(&y.reckoned_parts);
-                self.reckoned_from[k * nt * ng..(k + 1) * nt * ng].copy_from_slice(&y.reckoned_from);
+            if y.reckoned_parts.len() == one * 4 && y.reckoned_from.len() == one {
+                grow_to(&mut self.reckoned_parts, (k + 1) * one * 4, 0);
+                grow_to(&mut self.reckoned_from, (k + 1) * one, 0);
+                self.reckoned_parts[k * one * 4..(k + 1) * one * 4].copy_from_slice(&y.reckoned_parts);
+                self.reckoned_from[k * one..(k + 1) * one].copy_from_slice(&y.reckoned_from);
             }
         }
         if y.cover.len() == n {
@@ -865,6 +878,18 @@ impl Holds {
             }
             self.now[k] = y.now.clone();
         }
+    }
+}
+
+/// Lengthen `v` to `len` with `fill`, taking room in steps of an eighth of
+/// what it holds at the least, so that a table that grows a year at a time
+/// is not copied every year, and holds no room for years long to come.
+pub fn grow_to<T: Clone>(v: &mut Vec<T>, len: usize, fill: T) {
+    if v.len() < len {
+        if v.capacity() < len {
+            v.reserve_exact((len - v.len()).max(v.len() / 8));
+        }
+        v.resize(len, fill);
     }
 }
 

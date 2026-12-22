@@ -48,7 +48,7 @@ pub struct RulesParams<'w> {
 
 /// The name a rule was set by the last edit by hand, while it can be taken
 /// back, and the month the island would go back to.
-fn set_last(rules: &RulesParams) -> Option<(String, String)> {
+pub(crate) fn set_last(rules: &RulesParams) -> Option<(String, String)> {
     let s = &rules.live.as_ref()?.standing;
     match crate::take_back::last_edit(s)? {
         Edit::Rule { name, .. } => Some((name.clone(), crate::take_back::date_of(s.back?))),
@@ -57,7 +57,7 @@ fn set_last(rules: &RulesParams) -> Option<(String, String)> {
 }
 
 /// Take it back, under the row of the name the last edit by hand set.
-fn back_row(p: &mut ChildSpawnerCommands, f: &Handle<Font>, name: &str, undo: Option<&(String, String)>) {
+pub(crate) fn back_row(p: &mut ChildSpawnerCommands, f: &Handle<Font>, name: &str, undo: Option<&(String, String)>) {
     let Some((_, date)) = undo.filter(|u| u.0 == name) else { return };
     p.spawn(Node { flex_direction: FlexDirection::Row, align_items: AlignItems::Center, column_gap: Val::Px(8.0), flex_wrap: FlexWrap::Wrap, padding: UiRect::axes(Val::Px(6.0), Val::Px(2.0)), ..default() }).with_children(|row| {
         chip_button(row, f, crate::take_back::CARD_CHIP, false, HAND_INK, crate::take_back::TakeBackChip);
@@ -331,7 +331,10 @@ fn name_row(p: &mut ChildSpawnerCommands, f: &Handle<Font>, e: &Entry, label: &s
     p.spawn(Node { flex_direction: FlexDirection::Column, row_gap: Val::Px(3.0), padding: UiRect::axes(Val::Px(6.0), Val::Px(4.0)), ..default() }).with_children(|col| {
         let fixed = e.fixed.is_some();
         col.spawn(Node { flex_direction: FlexDirection::Row, align_items: AlignItems::Center, column_gap: Val::Px(6.0), flex_wrap: FlexWrap::Wrap, ..default() }).with_children(|line| {
-            line.spawn(text(f, label, 13.0, if fixed { MUTED } else { INK }));
+            let mut name = line.spawn(text(f, label, 13.0, if fixed { MUTED } else { INK }));
+            if let Some(says) = says(&e.name) {
+                name.insert(crate::tips::Tip::new(label, crate::tips::TipBody { term: label.to_string(), says: crate::words::glossary().pieces(says, None), ..default() }));
+            }
             if differs(e) {
                 dot(line);
                 line.spawn(text(f, &format!("Usually {}", display_value(&e.name, &e.game)), 12.0, MUTED));
@@ -348,6 +351,18 @@ fn name_row(p: &mut ChildSpawnerCommands, f: &Handle<Font>, e: &Entry, label: &s
         back_row(col, f, &e.name, undo);
     });
 }
+
+/// What a rule's row does, for its tooltip, where the label alone does not say (21 December
+/// 2026: "Cost of moving goods" had no word of how it is paid, since carting went into hands).
+pub fn says(name: &str) -> Option<&'static str> {
+    match name {
+        "carriage.hands" => Some(CARRIAGE_SAYS),
+        _ => None,
+    }
+}
+/// The tooltip of "Cost of moving goods" (`carriage.hands`, docs/rules/carting.md).
+/// (Its words keep docs/designs/words.md, as `tests::the_tooltips_keep_the_rules` checks.)
+pub const CARRIAGE_SAYS: &str = "The workers a cartload takes over its way, paid the wage of the town that sends it. Roads, rivers and railways shorten the way. As wages rise, moving goods costs more.";
 
 /// The words over the tab.
 pub const ABOUT: &str = "Open a group to change how your region works. A dot marks changes you’ve made.";
@@ -421,6 +436,17 @@ mod tests {
     use super::*;
     use isostate_core::params::default_params;
     use isostate_core::rulebook::player_rules as rulebook;
+
+    #[test]
+    fn the_tooltips_keep_the_rules() {
+        // three sentences of 18 words at most, none of the words kept out (docs/designs/words.md)
+        let tip = says("carriage.hands").unwrap();
+        let ss = crate::whats_new::sentences(tip);
+        assert!((1..=3).contains(&ss.len()), "{tip}");
+        assert!(ss.iter().all(|s| s.split_whitespace().count() <= 18), "{tip}");
+        assert_eq!(crate::words::kept_out_in(tip), Vec::<&str>::new());
+        assert_eq!(says("money.growth"), None);
+    }
 
     #[test]
     fn figures_display_the_game_values_without_rounding_changes_into_edits() {
