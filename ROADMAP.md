@@ -31,10 +31,10 @@ What changes the economy and is not there yet, in the order to do it:
 
 | | Gap | Where | State |
 |---|---|---|---|
-| 1 | A rising project's debt grows without end and stops the world within two years | banks, books, building | |
-| 2 | Few towns, villages, posts, toy-sized houses | TOY.md | step 1 being built |
-| 3 | Almost no soft rock: limestone under 1 to 2 parts in 100 of the land, coal under 1 | planet | |
-| 4 | Nothing can be dug by hand (48 ways belong to nobody); no pits on the first day | works, people | |
+| 1 | A rising project's debt grows without end and stops the world within two years | banks, books, building | mended, 23 December |
+| 2 | Few towns, villages, posts, toy-sized houses | TOY.md | step 1 in main (14 to 17 towns); steps 2 to 4 and 6 being built |
+| 3 | Almost no soft rock: limestone under 1 to 2 parts in 100 of the land, coal under 1 | planet | being built |
+| 4 | Nothing can be dug by hand (48 ways belong to nobody); no pits on the first day | works, people | being built |
 | 5 | School cannot begin, no clerk, teacher, nurse or doctor in the country; trades of the first day | people, state | |
 | 6 | No cattle or sheep, only bees | fields | |
 | 7 | Joint products: one of the two can fall to nothing in the first prices | matter | |
@@ -43,7 +43,7 @@ What changes the economy and is not there yet, in the order to do it:
 | 10 | Land bought, sold and mortgaged; hunters, herders and cabins beyond the market; woods whose owner can wait | fields, towns, banks | |
 | 11 | University that draws students, cures that need their good, empty works made into flats, services by wire | state, people, works | |
 
-What the player lacks: the drawn assets (454 in `comparison/assets.csv`), sounds, icons, planets
+What the player lacks: the drawn assets (454 in `comparison/assets.csv`, being brought over), sounds, icons, planets
 ready made, names of rivers and hills, night as a switch, packing for three systems.
 
 **The way of working.** Builders in copies of their own do not get in each other's way (nine files
