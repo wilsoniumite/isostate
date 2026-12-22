@@ -128,6 +128,9 @@ pub struct TakenBack {
     pub unis: Vec<replay::UniRecord>,
     /// how long the thread took to put the copy back, in ms
     pub took: f32,
+    /// the name of the save the game as it stood was kept under before it went back, when it was
+    /// (past a year of play since the edit, in a game that is being saved: `keep_before`)
+    pub kept_as: Option<String>,
 }
 
 impl TakenBack {
@@ -164,6 +167,7 @@ impl TakenBack {
             standing: standing(&back.game, &back.begun, None),
             unis: universities(s),
             took,
+            kept_as: None,
         }
     }
 }
@@ -316,6 +320,8 @@ pub struct Live {
     /// its December, in seconds
     pub month_took: Option<f32>,
     pub turn_took: Option<f32>,
+    /// how long each month of the last year took, by which the clock is paced (`YearWork::pace`)
+    pub work: crate::clock::YearWork,
     /// what waits for the year's end
     pub standing: Standing,
     /// the thread has stopped and that has been reported
@@ -333,6 +339,9 @@ pub struct Live {
     /// aside under when the game is first saved (`saves::unread`), for the
     /// opening card to say
     pub unread: Option<String>,
+    /// the name the game was kept under before the last take back, when it was kept
+    /// (`TakenBack::kept_as`), for the toast
+    pub kept_as: Option<String>,
     /// What the towns paid and charged in the months played before the window
     /// opened that the books kept (the last year's and the year in progress so
     /// far), until `game::pump` puts them in `Months`, where the months that
@@ -434,6 +443,24 @@ impl Live {
         self.asked >= 12
     }
 
+    /// Seconds gone on the month, or the year's end, being worked out.
+    fn spent(&self) -> f32 {
+        // the work in hand began when it was asked for, or when the month before it was done
+        let began = self.turn_began.or_else(|| self.sent.front().map(|&t0| self.came.map_or(t0, |c| c.max(t0))));
+        began.map_or(0.0, |b| b.elapsed().as_secs_f32())
+    }
+
+    /// How fast the clock goes at the speed `asked` where it stands at `t`, the newest year's end
+    /// being `latest` (an index): `YearWork::pace`.
+    pub fn pace(&self, asked: f32, t: f32, latest: usize) -> f32 {
+        self.work.pace(asked, t - latest as f32, self.months, self.spent())
+    }
+
+    /// Where the clock stands `dt` seconds after it stood at `t`: `YearWork::roll`.
+    pub fn roll(&self, asked: f32, t: f32, latest: usize, dt: f32) -> f32 {
+        latest as f32 + self.work.roll(asked, t - latest as f32, dt, self.months, self.spent())
+    }
+
     /// Ask for the next month, if the year has one left to ask for.
     pub fn step(&mut self) {
         if self.asked < 12 {
@@ -451,7 +478,9 @@ impl Live {
         self.months = (self.months + 1).min(12);
         if self.months < 12 {
             if let Some(b) = began {
-                self.month_took = Some((now - b).as_secs_f32());
+                let took = (now - b).as_secs_f32();
+                self.month_took = Some(took);
+                self.work.timed(self.months - 1, took);
             }
         } else {
             self.turn_began = began;
@@ -463,7 +492,9 @@ impl Live {
     pub fn year_came(&mut self) {
         let now = std::time::Instant::now();
         if let Some(b) = self.turn_began.take() {
-            self.turn_took = Some((now - b).as_secs_f32());
+            let took = (now - b).as_secs_f32();
+            self.turn_took = Some(took);
+            self.work.timed(11, took);
         }
         self.came = Some(now);
         (self.asked, self.months) = (0, 0);
@@ -507,6 +538,10 @@ impl Drop for Live {
 #[derive(Clone, Debug, Default)]
 pub struct Opening {
     pub seed: u64,
+    /// the least time on the clock between two saves at a year's end
+    /// (`AUTOSAVE_EVERY` where none is given; the tests' table gives none at all,
+    /// to wait on each year's save)
+    pub save_every: Option<std::time::Duration>,
     /// years to play before the window opens, after the first (or after the saved ones)
     pub advance: usize,
     /// a saved game to go on with (`--load`)
@@ -789,9 +824,16 @@ impl Board {
             let tasks = sim.st.tasks.years.iter().find(|y| y.year == year);
             let owners = sim.st.owners.years.iter().find(|y| y.year == year);
             crate::work_charts::take(&mut r, k, tasks, owners);
-            // and what the wage card reads (wage_card.rs)
+            // and what the wage card reads (wage_card.rs). A save keeps no marks above the wage: the
+            // last year's are worked out again from the game as it stood at that year's end, which
+            // is how the save holds it (the years before keep none, and the card says so)
             let gauges = sim.st.gauges.years.iter().find(|y| y.year == year);
-            crate::wage_card::take(&mut r, k, tasks, gauges);
+            let again = tasks.filter(|ty| ty.town_next.is_empty() && year + 1 == sim.year).map(|ty| {
+                let mut ty = ty.clone();
+                (ty.town_next, ty.next_over) = iso::tasks::marks(&sim.st, &sim.content, &sim.params, &ty.town_work);
+                ty
+            });
+            crate::wage_card::take(&mut r, k, again.as_ref().or(tasks), gauges);
         }
         // the trade between towns year by year, from the books, as a game watched has it
         // (`traffic::year_pairs`; a recorded run sums the record's tables otherwise)
@@ -1269,11 +1311,14 @@ pub fn start(o: &Opening) -> Result<(Replay, Live), String> {
     // the saves asked of the keeper and written, which the tests wait on
     let tally: std::sync::Arc<Tally> = Default::default();
     let count = tally.clone();
+    let every = o.save_every.unwrap_or(AUTOSAVE_EVERY);
     let thread = std::thread::Builder::new()
         .name("isostate-sim".into())
         .spawn(move || {
-            let keeper = saver.map(|s| Keeper::new(s, packed, saved, tx_msg.clone(), for_saves, count));
-            run_thread(game, cursor, learnt, keeper, begun, rx_cmd, tx_msg, &stop)
+            // the year stands behind the window's frame (isostate_core::threads::behind)
+            isostate_core::threads::behind();
+            let keeper = saver.map(|s| Keeper::new(s, seed, packed, saved, tx_msg.clone(), for_saves, count));
+            run_thread(game, cursor, learnt, keeper, begun, rx_cmd, tx_msg, &stop, every)
         })
         .map_err(|e| format!("cannot start the simulation thread: {e}"))?;
     let live = Live {
@@ -1290,6 +1335,7 @@ pub fn start(o: &Opening) -> Result<(Replay, Live), String> {
         turn_began: None,
         month_took: None,
         turn_took: None,
+        work: Default::default(),
         standing: stands,
         gone: std::sync::atomic::AtomicBool::new(false),
         resumed,
@@ -1297,6 +1343,7 @@ pub fn start(o: &Opening) -> Result<(Replay, Live), String> {
         unsaved: cannot_save,
         kept,
         unread,
+        kept_as: None,
         months_kept: Some(months_kept),
         started,
         picture,
@@ -1304,6 +1351,24 @@ pub fn start(o: &Opening) -> Result<(Replay, Live), String> {
         tally,
     };
     Ok((r, live))
+}
+
+/// Before a take back over more than a year of play (`take_back::ASK_PAST`), the game as it
+/// stands is kept as a save of its own in the Load page's list of copies, under
+/// `take_back::kept_name`, so that the years gone back over are not lost; written here, on the
+/// game's thread, before the copy is put back (a few seconds in 1900, with the clock stopped).
+/// `folder`: the folder this game is saved in (`Keeper::folder`), or None where it is not saved at
+/// all (a script's is not, and keeps nothing). The name it went under, or None where nothing was to
+/// be kept; an error where it could not be.
+fn keep_before(game: &Game, copy: &Back, folder: Option<&std::path::Path>) -> Result<Option<String>, String> {
+    let now = (game.last_year(), game.month);
+    let Some(folder) = folder.filter(|_| crate::take_back::months_lost(copy.at(), now) > crate::take_back::ASK_PAST) else {
+        return Ok(None);
+    };
+    let mut packed = iso::state_file::Packed::default();
+    saves::keep_copy(folder, &crate::take_back::kept_name(now), &kept_of(game, &mut packed, None))
+        .map(Some)
+        .map_err(|e| format!("Nothing was taken back: the game as it stands could not be kept first ({e})."))
 }
 
 /// A command as the order the log keeps. Asking for a month or about a square is not one.
@@ -1334,6 +1399,12 @@ fn kept_of(game: &Game, packed: &mut iso::state_file::Packed, picture: Option<&[
 struct Asked {
     game: Option<Box<Game>>,
     number: u64,
+    /// the keeper is packing and writing a copy: a save asked for meanwhile is owed and not
+    /// copied yet (`Keeper::keep`)
+    writing: bool,
+    /// a save asked for while the keeper was writing, by its number: the game is copied for it
+    /// once the keeper is free (`Keeper::settle`), as it then stands
+    owed: Option<u64>,
     year_end: bool,
     look_again: bool,
     left: bool,
@@ -1383,30 +1454,40 @@ impl Tally {
 
 /// Keeps the game saved, on a thread of its own: a save is packed and written
 /// from a copy of the game (a few seconds in 1900), so the simulation plays on
-/// meanwhile. Only the latest save asked for is written: one asked for while
-/// another is being written takes the place of the one that waited, which is
-/// let go at once: two copies are held at the most (the one being written,
-/// and the one that waits; about a gigabyte each in 1900), and a third only
-/// for the moment it takes the place of the one that waited. It
+/// meanwhile. Only the latest save asked for is written, and the game is
+/// copied for it only when the keeper is free: a save asked for while another
+/// is being written is owed, and the game's thread copies the game for it
+/// once that one is written, as the game then stands, which holds all the
+/// owed save would have held (`settle`). So one copy is held at the most, the
+/// one being written (about a gigabyte in 1900), where until 21 December 2026
+/// a second waited behind it, copied at each January a year took less than a
+/// save (docs/designs/memory.md). A save asked for as the game is left is
+/// copied at once (`keep_now`), and waits if it must. It
 /// tells the interface once when saving starts to fail and once when it works
 /// again, and counts the saves asked of it and written (`Tally`).
 struct Keeper {
     asked: std::sync::Arc<(Mutex<Asked>, std::sync::Condvar)>,
     tally: std::sync::Arc<Tally>,
+    /// the folder of saved games this game's place is in (`saves::folder_of`), taken when the game
+    /// opens: a copy kept before a take back goes there, whatever folder is named meanwhile
+    folder: std::path::PathBuf,
     thread: Option<std::thread::JoinHandle<()>>,
 }
 
 impl Keeper {
     /// `saved`: whether the game's place could be written at all, so a failure
     /// is told once and not every year. `picture`: the last picture taken of
-    /// the window, which goes in each save.
-    fn new(mut saver: Saver, mut packed: iso::state_file::Packed, mut saved: bool, tell: mpsc::Sender<Msg>, picture: Picture, tally: std::sync::Arc<Tally>) -> Keeper {
+    /// the window, which goes in each save. `seed`: the game's planet.
+    fn new(mut saver: Saver, seed: u64, mut packed: iso::state_file::Packed, mut saved: bool, tell: mpsc::Sender<Msg>, picture: Picture, tally: std::sync::Arc<Tally>) -> Keeper {
         let asked: std::sync::Arc<(Mutex<Asked>, std::sync::Condvar)> = Default::default();
         let theirs = asked.clone();
         let count = tally.clone();
+        let folder = saves::folder_of(&saver.path, seed);
         let thread = std::thread::Builder::new()
             .name("isostate-saves".into())
-            .spawn(move || loop {
+            .spawn(move || {
+                isostate_core::threads::behind();
+                loop {
                 let (game, number, year_end, look_again, left) = {
                     let (lock, wake) = &*theirs;
                     let Ok(mut a) = lock.lock() else { return };
@@ -1415,6 +1496,7 @@ impl Keeper {
                         a = woken;
                     }
                     let a = &mut *a;
+                    a.writing = a.game.is_some();
                     (a.game.take(), a.number, std::mem::take(&mut a.year_end), std::mem::take(&mut a.look_again), a.left)
                 };
                 if look_again {
@@ -1428,6 +1510,9 @@ impl Keeper {
                         count.wrote(number);
                     }
                     drop(game);
+                    if let Ok(mut a) = theirs.0.lock() {
+                        a.writing = false;
+                    }
                     if let Err(e) = &now {
                         eprintln!("the game could not be saved: {e}");
                     }
@@ -1441,9 +1526,9 @@ impl Keeper {
                 if left {
                     return;
                 }
-            })
+            }})
             .ok();
-        Keeper { asked, tally, thread }
+        Keeper { asked, tally, folder, thread }
     }
 
     fn ask(&self, with: impl FnOnce(&mut Asked)) {
@@ -1464,16 +1549,50 @@ impl Keeper {
     /// Save the game as it stands, as the save numbered `number` (`owe`): a
     /// copy of it is taken now, and written on the keeper's thread. A copy
     /// that waited for it is let go.
+    ///
+    /// While the keeper is writing, nothing is copied: the save is owed, and
+    /// `settle` copies the game for it once the keeper is free.
     fn keep(&self, game: &Game, year_end: bool, number: u64) {
+        let (lock, _) = &*self.asked;
+        if let Ok(mut a) = lock.lock() {
+            if a.writing {
+                a.owed = Some(number);
+                a.year_end |= year_end;
+                return;
+            }
+        }
+        self.keep_now(game, year_end, number);
+    }
+
+    /// Save the game as it stands, copied now, whether the keeper is free or
+    /// not: a copy that waited is let go. As the game is left.
+    fn keep_now(&self, game: &Game, year_end: bool, number: u64) {
         let copy = Box::new(game.clone());
         let mut before = None;
         self.ask(|a| {
             before = a.game.replace(copy);
-            a.number = number;
+            a.number = number.max(a.owed.take().unwrap_or(0));
             a.year_end |= year_end;
         });
         // (the copy let go out of the lock)
         drop(before);
+    }
+
+    /// Whether a save is owed (`keep`).
+    fn owed(&self) -> bool {
+        self.asked.0.lock().is_ok_and(|a| a.owed.is_some())
+    }
+
+    /// A save owed and the keeper free: the game is copied for it now, as it stands.
+    fn settle(&self, game: &Game) {
+        let number = {
+            let Ok(a) = self.asked.0.lock() else { return };
+            match a.owed {
+                Some(n) if !a.writing => n,
+                _ => return,
+            }
+        };
+        self.keep_now(game, false, number);
     }
 
     fn look_again(&self) {
@@ -1500,13 +1619,42 @@ pub type Picture = std::sync::Arc<Mutex<Option<Vec<u8>>>>;
 /// year by year, for a town's card (`inspect::Learnt`).
 #[allow(clippy::too_many_arguments)]
 #[allow(clippy::too_many_arguments)]
-fn run_thread(mut game: Game, mut cursor: LiveCursor, mut learnt: iso::inspect::Learnt, keeper: Option<Keeper>, mut begun: Vec<usize>, rx: mpsc::Receiver<Cmd>, tx: mpsc::Sender<Msg>, leaving: &std::sync::atomic::AtomicBool) {
+/// The least time on the clock between two saves made at a year's end
+/// (docs/designs/saves.md, "How often"): picked by hand. A save protects the
+/// player's time, which is the clock's, not the game's years: at Fastest a
+/// year takes a few seconds and a save of 1900 some 20 seconds of a
+/// processor, so a save each January kept the keeper always at work and a
+/// copy of the game always in memory (docs/designs/memory.md). The game is
+/// still saved when the clock is stopped after months played (`Cmd::Keep`),
+/// after every edit by hand and every take back, and as it is left.
+pub const AUTOSAVE_EVERY: std::time::Duration = std::time::Duration::from_secs(120);
+
+#[allow(clippy::too_many_arguments)]
+fn run_thread(mut game: Game, mut cursor: LiveCursor, mut learnt: iso::inspect::Learnt, keeper: Option<Keeper>, mut begun: Vec<usize>, rx: mpsc::Receiver<Cmd>, tx: mpsc::Sender<Msg>, leaving: &std::sync::atomic::AtomicBool, every: std::time::Duration) {
     // months have been played since the last save
     let mut unkept = false;
+    // when the last save was asked for, for the stretch between saves at a year's end
+    let mut last_save: Option<std::time::Instant> = None;
     // the game as it stood just before the last edit by hand, to take it back (one copy only)
     let mut back: Option<Back> = None;
     let timing = std::env::var_os("ISOSTATE_TIMING").is_some();
-    while let Ok(cmd) = rx.recv() {
+    loop {
+        // a save owed while the keeper was writing is copied once it is free: the thread looks
+        // again every 50 ms while one is owed, as it may stand waiting for a command meanwhile
+        let cmd = match keeper.as_ref().filter(|k| k.owed()) {
+            Some(k) => {
+                k.settle(&game);
+                match rx.recv_timeout(std::time::Duration::from_millis(50)) {
+                    Ok(cmd) => cmd,
+                    Err(mpsc::RecvTimeoutError::Timeout) => continue,
+                    Err(mpsc::RecvTimeoutError::Disconnected) => break,
+                }
+            }
+            None => match rx.recv() {
+                Ok(cmd) => cmd,
+                Err(_) => break,
+            },
+        };
         // the game is being left: what was asked of it and not yet done is dropped, and the game
         // is saved as it stands (the months asked ahead would only keep it running behind the menu)
         if leaving.load(std::sync::atomic::Ordering::SeqCst) {
@@ -1581,6 +1729,7 @@ fn run_thread(mut game: Game, mut cursor: LiveCursor, mut learnt: iso::inspect::
             Cmd::Keep => {
                 // the clock has stopped in the middle of a year: the months since the last save are kept
                 if std::mem::take(&mut unkept) {
+                    last_save = Some(std::time::Instant::now());
                     if let Some(k) = &keeper {
                         k.keep(&game, false, k.owe());
                     }
@@ -1593,10 +1742,16 @@ fn run_thread(mut game: Game, mut cursor: LiveCursor, mut learnt: iso::inspect::
             }
             // the game, its cursor, the watch of the ideas and the squares begun become the copy's: the
             // log is cut where it was taken, and what waited then waits again
-            Cmd::TakeBack => match back.take() {
-                Some(copy) => {
+            Cmd::TakeBack => match back.take().map(|copy| (keep_before(&game, &copy, keeper.as_ref().map(|k| k.folder.as_path())), copy)) {
+                // the game as it stands could not be kept: nothing is taken back, and the copy stays
+                Some((Err(why), copy)) => {
+                    back = Some(copy);
+                    done(&game, &begun, back.as_ref(), Err(why))
+                }
+                Some((Ok(kept_as), copy)) => {
                     let t0 = std::time::Instant::now();
                     let mut answer = TakenBack::of(&copy, 0.0);
+                    answer.kept_as = kept_as;
                     let Back { game: g, cursor: c, learnt: l, begun: b, .. } = copy;
                     // (the island after the edit is let go of here, on the thread)
                     (game, cursor, learnt, begun) = (g, c, l, b);
@@ -1665,10 +1820,12 @@ fn run_thread(mut game: Game, mut cursor: LiveCursor, mut learnt: iso::inspect::
                 done(&game, &begun, back.as_ref(), text)
             }
         };
-        // the game is kept saved, from a copy on the keeper's thread: each January, and after every
+        // the game is kept saved, from a copy on the keeper's thread: at a year's end, and after every
         // order carried out or kept to wait and every edit taken back, so that nothing done by hand
         // waits for the year's end to be kept
-        let changed = year_end || matches!(msg, Msg::Done { ok: true, .. } | Msg::TakenBack(_));
+        // (a year's end only once the stretch since the last save has passed: `AUTOSAVE_EVERY`)
+        let due = last_save.is_none_or(|t| t.elapsed() >= every);
+        let changed = (year_end && due) || matches!(msg, Msg::Done { ok: true, .. } | Msg::TakenBack(_));
         // (its save is counted before the answer goes, so that whoever has the answer knows the save
         // is owed, and copied after it, so that the answer does not wait for the copy: `Tally`)
         let owed = keeper.as_ref().filter(|_| changed).map(Keeper::owe);
@@ -1677,16 +1834,17 @@ fn run_thread(mut game: Game, mut cursor: LiveCursor, mut learnt: iso::inspect::
         }
         if changed {
             unkept = false;
+            last_save = Some(std::time::Instant::now());
             if let (Some(k), Some(number)) = (&keeper, owed) {
                 k.keep(&game, year_end, number);
             }
         }
     }
     // the game is being left: the months played since the last save go with it, and the keeper
-    // writes it before the thread ends
-    if unkept {
-        if let Some(k) = &keeper {
-            k.keep(&game, false, k.owe());
+    // writes it before the thread ends; a save still owed is written with it
+    if let Some(k) = &keeper {
+        if unkept || k.owed() {
+            k.keep_now(&game, false, k.owe());
         }
     }
     drop(keeper);
@@ -1785,6 +1943,7 @@ fn shell(stat: &LiveStatic, content: &iso::content::Content, seed: u64) -> Repla
         town_pop: Vec::new(),
         town_urban: Vec::new(),
         town_wage: Vec::new(),
+        town_living: Vec::new(),
         firm_first: Vec::new(),
         firm_len: Vec::new(),
         firm_off: Vec::new(),
@@ -1821,6 +1980,7 @@ fn shell(stat: &LiveStatic, content: &iso::content::Content, seed: u64) -> Repla
                 .collect(),
             fields: stat.field_names.iter().cloned().zip(stat.fields.iter().cloned()).filter(|f| f.1.len() == n).collect(),
             missing: stat.missing.clone(),
+            wanting: stat.wanting.clone(),
             ..Default::default()
         },
         // traffic: what each link carried, by the year (`apply_year`)
@@ -1856,9 +2016,9 @@ pub fn holds_year(sim: &iso::Sim) -> replay::HoldsYear {
     let h = &st.acct.hist;
     let (ng, kg) = (content.G, iso::accounts::KG);
     let col = |name: &str| iso::accounts::GOODS_FIELDS.iter().position(|&c| c == name).unwrap_or(0);
-    if st.acct.on && h.n > 0 && ng > 0 && h.goods.len() % (h.n * ng * kg) == 0 {
-        let slots = h.goods.len() / (h.n * ng * kg);
-        let year = &h.goods[(h.n - 1) * slots * ng * kg..h.n * slots * ng * kg];
+    if st.acct.on && h.n > 0 && ng > 0 && h.last_goods.len() == h.slots(ng) * ng * kg {
+        let slots = h.slots(ng);
+        let year = &h.last_goods[..];
         // every town slot, as a game's replay keeps its towns (`apply_year`)
         let of = |c: usize| (0..slots * ng).map(|i| year[i * kg + c]).collect::<Vec<f32>>();
         (made, price, sent, received) = (of(col("made")), of(col("price")), of(col("sent")), of(col("received")));
@@ -1956,6 +2116,14 @@ pub fn apply_month(r: &mut Replay, m: &LiveMonth) {
 /// before there was a window). The run's own tables hold a year's averages,
 /// which is all a recorded run has; with these the price and wage maps can
 /// show a month.
+/// The months the viewer keeps of the price and wage of every town and good:
+/// the last ten years (docs/designs/memory.md). Picked by hand: the inspector
+/// draws five (`inspector::MONTHS_SHOWN`), and the maps fall back to a year's
+/// figures for a month not held. Every month of the game was kept until 21
+/// December 2026, some 5 MB a year of play in 1900, and a game opened from a
+/// save held none before it.
+pub const MONTHS_KEPT: usize = 120;
+
 #[derive(Resource, Default)]
 pub struct Months {
     /// towns and goods in each month's row
@@ -1976,6 +2144,21 @@ impl Months {
         }
         self.wage.extend_from_slice(&m.wage);
         self.price.extend_from_slice(&m.price);
+        // the oldest year goes once a year more than `MONTHS_KEPT` months is held, so that the
+        // last `MONTHS_KEPT` always are: a map of an older month shows its year's figures, as a
+        // game opened from a save does for the years before it
+        let held = self.wage.len() / nt.max(1);
+        if held >= MONTHS_KEPT + 12 {
+            let gone = 12.min(held);
+            self.wage.drain(..gone * nt);
+            self.price.drain(..gone * nt * ng);
+            self.first += gone;
+        }
+    }
+
+    /// What the months' figures hold, in bytes, with the room their lists keep (script.rs `owners`).
+    pub fn bytes(&self) -> u64 {
+        ((self.wage.capacity() + self.price.capacity()) * 4) as u64
     }
 
     /// Forget month `t` (its place in the run) and every month after it: an
@@ -2128,6 +2311,7 @@ pub fn apply_year(r: &mut Replay, y: &LiveYear) {
         r.town_pop = vec![0.0; ny * nt];
         r.town_urban = vec![0.0; ny * nt];
         r.town_wage = vec![0.0; ny * nt];
+        r.town_living = vec![0.0; ny * nt];
     }
     for t in 0..nt.min(r.n_towns) {
         let i = k * r.n_towns + t;
@@ -2135,6 +2319,7 @@ pub fn apply_year(r: &mut Replay, y: &LiveYear) {
         r.town_pop[i] = y.towns.pop[t];
         r.town_urban[i] = y.towns.urban[t];
         r.town_wage[i] = y.towns.wage[t];
+        r.town_living[i] = y.towns.living[t];
     }
     for t in &y.new_towns {
         debug_assert_eq!(t.id, r.header.towns.len());

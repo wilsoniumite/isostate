@@ -267,12 +267,15 @@ pub fn charts(r: &Replay, k: usize) -> Vec<Plan> {
         tag: "to owners",
         lines: vec![
             line("works' owners", "works", c[0], y("acct_share_works")),
-            line("landowners", "land", c[1], y("acct_share_land")),
+            // (the books' rent is all the land paid, before the rent dividend takes its part of it
+            // for everybody: 21 December 2026, a playtester set the dividend to 25% and this line
+            // did not move, which is true of rent and not what the law changes)
+            line("landowners' rent", "land", c[1], y("acct_share_land")),
             line("merchants", "merchants", c[2], y("acct_share_merchants")),
         ],
         unit: Unit::Share,
         from_zero: true,
-        notes: Vec::new(),
+        notes: vec!["Rent is all the land pays, before the rent dividend shares a part out to everybody.".to_string()],
     });
     out.push(Plan {
         title: "Who owns the works, by their worth",

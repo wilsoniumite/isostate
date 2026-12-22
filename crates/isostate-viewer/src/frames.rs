@@ -12,7 +12,9 @@
 //!                                    from the wait for the screen
 //!     ISOSTATE_FRAMES_FAIL="freeze<150,frozen<10"
 //!                                    thresholds on every segment whose name does not start with
-//!                                    "warm" or "calm": the run exits 3 if one is broken (`Limits`),
+//!                                    "warm" or "calm" (and `cost<2`: a frame's processor time,
+//!                                    the main and the render thread's, under twice the calm
+//!                                    segment's): the run exits 3 if one is broken (`Limits`),
 //!                                    or 4 if one is and a "calm" segment, in which nothing is asked
 //!                                    of the game, shows the machine was busy with something else
 //!     ISOSTATE_FRAMES_TRY=instances  trees as things of their own, to price that way of drawing them
@@ -78,10 +80,12 @@
 //! the same to the pixel with the recorder in the app as without it), and one
 //! load of a flag in each of the hooked systems. Set, six small
 //! schedules run between the engine's own on the main thread and nine stamps
-//! in the render schedule, each taking a lock nobody else wants. A scripted
-//! run (and `ISOSTATE_TIMING`) keeps the main thread's half of it as a meter:
-//! the six schedules and the extract's timer, one frame remembered, nothing
-//! written.
+//! in the render schedule, each taking a lock nobody else wants. A
+//! game, a scripted run and `ISOSTATE_TIMING` keep the main thread's half of it
+//! as a meter: the six schedules and the extract's timer, one frame
+//! remembered, nothing written but a line in the sitting's log for each frame
+//! whose own time is over a tenth of a second (`STALL_LOG_MS`), with what held
+//! it and the main thread's processor time on it.
 //!
 //! The plan's steps, separated by semicolons:
 //!
@@ -189,27 +193,74 @@ struct RenderSide {
     /// the main frame the render world last took in
     frame: u64,
     stamps: [Option<Instant>; RENDER_PARTS.len() + 1],
-    /// for each main frame drawn: its number, the milliseconds of each part, and when its
+    /// the render thread's processor time at the first stamp, nanoseconds (`thread_cpu_ns`)
+    cpu0: u64,
+    /// for each main frame drawn: its number, the milliseconds of each part, when its
     /// picture was handed to the screen (the stamp after the `Render` set, in which a
-    /// window's picture is presented: `bevy_render/src/renderer/mod.rs`)
-    done: Vec<(u64, [f32; RENDER_PARTS.len()], Option<Instant>)>,
+    /// window's picture is presented: `bevy_render/src/renderer/mod.rs`), and the
+    /// render thread's processor time on it, milliseconds
+    done: Vec<(u64, [f32; RENDER_PARTS.len()], Option<Instant>, f32)>,
 }
 
 /// The stamp after the `Render` set: the picture has been drawn and, with a window, presented.
 const PRESENTED: usize = 7;
 
-static RENDER: Mutex<RenderSide> = Mutex::new(RenderSide { frame: 0, stamps: [None; RENDER_PARTS.len() + 1], done: Vec::new() });
+static RENDER: Mutex<RenderSide> = Mutex::new(RenderSide { frame: 0, stamps: [None; RENDER_PARTS.len() + 1], cpu0: 0, done: Vec::new() });
+
+/// The processor time the thread this is called on has had, in nanoseconds (in the system's
+/// own and in the program's), or nothing where the system does not say. A frame's time on the
+/// clock is its work and its waits: for a processor some other thread had, among them. Its
+/// processor time is its work alone, so a frame that took longer on the clock but no more
+/// processor time waited for the processor (another program, or the game's own work behind
+/// the frame: isostate_core::threads::behind). On Windows the system counts it a tick at a
+/// time (some 15.6 ms), so one frame's is rough and a segment's mean is the figure to read.
+/// Elsewhere it is nought (`isostate_core::report::thread_cpu_seconds`).
+pub fn thread_cpu_ns() -> u64 {
+    isostate_core::report::thread_cpu_seconds().map_or(0, |s| (s * 1e9) as u64)
+}
+
+/// The processor time the whole program has had, in seconds, on every thread (Windows; elsewhere
+/// nought): plan.rs `maybe_bench_land`.
+#[cfg(windows)]
+pub fn process_cpu_seconds() -> f64 {
+    #[repr(C)]
+    #[derive(Default)]
+    struct FileTime {
+        low: u32,
+        high: u32,
+    }
+    #[link(name = "kernel32")]
+    unsafe extern "system" {
+        fn GetCurrentProcess() -> *mut std::ffi::c_void;
+        fn GetProcessTimes(process: *mut std::ffi::c_void, created: *mut FileTime, ended: *mut FileTime, system: *mut FileTime, user: *mut FileTime) -> i32;
+    }
+    let (mut c, mut e, mut s, mut u) = (FileTime::default(), FileTime::default(), FileTime::default(), FileTime::default());
+    // SAFETY: the handle is this process's own pseudo-handle, and the four times are ours for the call
+    let ok = unsafe { GetProcessTimes(GetCurrentProcess(), &mut c, &mut e, &mut s, &mut u) };
+    let secs = |f: &FileTime| ((u64::from(f.high) << 32) | u64::from(f.low)) as f64 * 1e-7;
+    if ok != 0 { secs(&s) + secs(&u) } else { 0.0 }
+}
+
+#[cfg(not(windows))]
+pub fn process_cpu_seconds() -> f64 {
+    0.0
+}
 /// The main frame in hand, for the extract to hand to the render thread.
 static FRAME: AtomicU64 = AtomicU64::new(0);
 /// Nanoseconds in the last extract itself, and in the wait and the extract together.
 static EXTRACT_NS: AtomicU64 = AtomicU64::new(0);
 static HANDOVER_NS: AtomicU64 = AtomicU64::new(0);
 
-fn render_stamp(i: usize) -> impl FnMut() {
-    move || {
+fn render_stamp(i: usize) -> impl FnMut(&mut World) {
+    // (an exclusive system, so that it runs on the render thread itself, whose processor time it reads)
+    move |_: &mut World| {
         let Ok(mut r) = RENDER.lock() else { return };
         r.stamps[i] = Some(Instant::now());
+        if i == 0 {
+            r.cpu0 = thread_cpu_ns();
+        }
         if i == RENDER_PARTS.len() {
+            let cpu = thread_cpu_ns().saturating_sub(r.cpu0) as f32 / 1e6;
             let mut ms = [0.0; RENDER_PARTS.len()];
             for (j, m) in ms.iter_mut().enumerate() {
                 if let (Some(a), Some(b)) = (r.stamps[j], r.stamps[j + 1]) {
@@ -217,7 +268,7 @@ fn render_stamp(i: usize) -> impl FnMut() {
                 }
             }
             let (frame, shown) = (r.frame, r.stamps[PRESENTED]);
-            r.done.push((frame, ms, shown));
+            r.done.push((frame, ms, shown, cpu));
         }
     }
 }
@@ -263,6 +314,11 @@ struct Frame {
     /// how long the year that arrived this frame took to come from the simulation
     sim_ms: f32,
     marks: String,
+    /// the processor time of the main thread from the frame before's end to this one's (its
+    /// schedules and the extract), and of the render thread over its schedule for this frame
+    /// (`thread_cpu_ns`)
+    main_cpu_ms: f32,
+    render_cpu_ms: f32,
     /// the graphics card's own time on each pass of the engine's that came back this frame
     /// (`Recorder::passes` names them), for a frame a frame or two before
     gpu: Vec<(usize, f32)>,
@@ -316,6 +372,8 @@ pub(crate) struct Recorder {
     out: Option<String>,
     t0: Instant,
     begun: Instant,
+    /// the main thread's processor time when the last frame ended (`thread_cpu_ns`, read in `end`)
+    cpu_begun: u64,
     stamps: [Instant; MAIN_PARTS.len() - 1],
     cur: Option<Frame>,
     frames: Vec<Frame>,
@@ -337,6 +395,8 @@ pub(crate) struct Recorder {
     swap_longest: Option<f32>,
     /// the frame in hand did a scripted check's work, not the game's (`aside`)
     aside: bool,
+    /// how many long frames the sitting's log has been told of (`STALLS_SAID` at most)
+    stalls_said: u32,
     /// the engine's passes the card has timed, by the names it gives them, and when the last of
     /// their times came back
     passes: Vec<String>,
@@ -499,13 +559,14 @@ fn chunk_report(data: &Data, look: &crate::look::Look, spec: &str) {
 }
 
 /// Add the strip's key, and with `ISOSTATE_FRAMES` the recorder, with
-/// `ISOSTATE_FRAMES_PLAN` the plan that drives the run. `meter` asks for the
-/// main thread's half of the recorder where no file is asked for: a scripted
-/// run's `sample` and `print`, and `ISOSTATE_TIMING`, read their frames from it.
+/// `ISOSTATE_FRAMES_PLAN` the plan that drives the run. Where no file is asked
+/// for, the main thread's half of the recorder is kept as a meter: a scripted
+/// run's `sample` and `print`, and `ISOSTATE_TIMING`, read their frames from it,
+/// and a game's long frames go in the sitting's log from it.
 /// `measure` (`--measure`, with the plan `measure_plan_of` made for the game it
 /// opens on) asks for the recorder with a plan of its own, the files in the
 /// notes folder, and no waiting for the screen.
-pub fn add(app: &mut App, meter: bool, measure: Option<String>) {
+pub fn add(app: &mut App, measure: Option<String>) {
     let (measure, measure_plan) = (measure.is_some(), measure);
     // (`ISOSTATE_FRAMES_STRIP=off` leaves the strip out altogether: what the recorder costs
     // when it is off is measured against that)
@@ -565,17 +626,15 @@ pub fn add(app: &mut App, meter: bool, measure: Option<String>) {
         false
     };
     let out = measuring.map(|m| m.0).or_else(asked);
-    if out.is_none() && !meter {
-        return;
-    }
     ON.store(true, Relaxed);
     // the card's own time on each of the engine's passes, where it can say (`gpu_ms`)
     if out.is_some() {
         app.add_plugins(bevy::render::diagnostic::RenderDiagnosticsPlugin);
     }
     let pools = format!(
-        "{} hardware threads; Bevy's pools: compute {}, async compute {}, io {}; rayon {}",
+        "{} hardware threads, {} of them the program's; Bevy's pools: compute {}, async compute {}, io {}; rayon {}",
         std::thread::available_parallelism().map_or(0, |n| n.get()),
+        isostate_core::threads::processors(),
         bevy::tasks::ComputeTaskPool::get().thread_num(),
         bevy::tasks::AsyncComputeTaskPool::get().thread_num(),
         bevy::tasks::IoTaskPool::get().thread_num(),
@@ -594,7 +653,7 @@ pub fn add(app: &mut App, meter: bool, measure: Option<String>) {
     let now = Instant::now();
     let world = app.world_mut();
     let (meshes, images) = (world.resource::<Messages<AssetEvent<Mesh>>>().get_cursor(), world.resource::<Messages<AssetEvent<Image>>>().get_cursor());
-    world.insert_resource(Recorder { out, t0: now, begun: now, stamps: [now; MAIN_PARTS.len() - 1], cur: None, frames: Vec::new(), segs: vec!["warm-up".into()], seen: None, meshes, images, windowed, about, written: false, build_began: None, longest: 0.0, swap: None, swap_longest: None, aside: false, passes: Vec::new(), gpu_seen: None, adapter: None, window: None, window_q: None });
+    world.insert_resource(Recorder { out, t0: now, begun: now, cpu_begun: thread_cpu_ns(), stamps: [now; MAIN_PARTS.len() - 1], cur: None, frames: Vec::new(), segs: vec!["warm-up".into()], seen: None, meshes, images, windowed, about, written: false, build_began: None, longest: 0.0, swap: None, swap_longest: None, aside: false, stalls_said: 0, passes: Vec::new(), gpu_seen: None, adapter: None, window: None, window_q: None });
 
     // the main thread: a stamp before First, after PreUpdate, Update and PostUpdate, and after Last
     let mut order = app.world_mut().resource_mut::<MainScheduleOrder>();
@@ -609,6 +668,8 @@ pub fn add(app: &mut App, meter: bool, measure: Option<String>) {
         app.add_systems(Stamp(i), move |mut rec: ResMut<Recorder>| rec.stamps[i as usize - 1] = Instant::now());
     }
     app.add_systems(Stamp(5), end);
+    // (added with the game's own, so it runs each time a game begins: `program::game_part`)
+    app.add_systems(Startup, |mut rec: ResMut<Recorder>| rec.begin_anew());
 
     // the extract, and the wait for the render thread before it
     if let Some(render) = app.get_sub_app_mut(RenderApp) {
@@ -768,6 +829,17 @@ fn ms(a: Instant, b: Instant) -> f32 {
     b.saturating_duration_since(a).as_secs_f32() * 1e3
 }
 
+impl Recorder {
+    /// A game begins: the recorder is the program's and kept from the game before, whose last frame
+    /// is not to be read against this one's first. The hand-over's count begins again at nought, and
+    /// the time in the menu between them is no frame.
+    fn begin_anew(&mut self) {
+        let now = Instant::now();
+        (self.cur, self.seen, self.begun, self.cpu_begun) = (None, None, now, thread_cpu_ns());
+        self.stamps.fill(now);
+    }
+}
+
 /// Before `First`: the frame before is complete (its extract has run), and this one begins.
 fn begin(mut rec: ResMut<Recorder>) {
     let now = Instant::now();
@@ -797,6 +869,15 @@ fn begin(mut rec: ResMut<Recorder>) {
                 }
             }
         }
+        // a frame whose own time on the main thread (its schedules, the extract and the wait for
+        // the render thread, the pause for the pace left out) is over a tenth of a second goes in
+        // the sitting's log with what held it, and how much of it the main thread worked: a stall
+        // that took no processor time was a wait (for a lock, or for the processor), not work
+        let own = f.main_ms + f.extract_ms + f.wait_ms;
+        if own > STALL_LOG_MS && rec.stalls_said < STALLS_SAID && crate::diagnostics::kept() {
+            rec.stalls_said += 1;
+            crate::diagnostics::note(&format!("a long frame: {own:.0} ms in {} [{}], the main thread's processor {:.0} ms of it: {}", f.year, f.marks, f.main_cpu_ms, held_by(&f)));
+        }
         if rec.out.is_none() {
             // a meter remembers the last frame only
             rec.frames.clear();
@@ -812,6 +893,11 @@ fn end(world: &mut World) {
     let now = Instant::now();
     world.resource_scope(|world, mut rec: Mut<Recorder>| {
         let mut f = Frame { at: ms(rec.t0, rec.begun) / 1e3, seg: rec.segs.len() - 1, main_ms: ms(rec.begun, now), ..default() };
+        // (the main thread's processor time from the last frame's end to this one's: its schedules
+        // and the extract, and nothing for its waits. `end` is exclusive, so it runs on the main thread)
+        let cpu = thread_cpu_ns();
+        f.main_cpu_ms = cpu.saturating_sub(rec.cpu_begun) as f32 / 1e6;
+        rec.cpu_begun = cpu;
         let s = rec.stamps;
         f.parts = [ms(rec.begun, s[0]), ms(s[0], s[1]), ms(s[1], s[2]), ms(s[2], s[3]), ms(s[3], now)];
         for (i, a) in SPANS.iter().enumerate() {
@@ -946,6 +1032,13 @@ fn gpu_times(world: &mut World, rec: &mut Recorder, f: &mut Frame) {
 }
 
 // ------------------------------------------------------------------ the summary
+
+/// A frame whose own time is over this goes in the sitting's log with what held it, in
+/// milliseconds: the line diagnostics.rs counts a stall at.
+const STALL_LOG_MS: f32 = 100.0;
+/// The most long frames one window tells the log of: enough for a sitting that stalls a frame
+/// in ten for half an hour, and no more, so that a log cannot fill with them.
+const STALLS_SAID: u32 = 2000;
 
 /// A frame this long or longer is part of a freeze: two frames of a 60 Hz
 /// screen missed, or four of a 144 Hz one.
@@ -1131,10 +1224,11 @@ fn write(rec: &mut Recorder) -> i32 {
     rec.written = true;
     // each frame's render thread record, which came in after the frame was closed
     if let Ok(mut r) = RENDER.lock() {
-        for (frame, parts, shown) in r.done.drain(..) {
+        for (frame, parts, shown, cpu) in r.done.drain(..) {
             if let Some(f) = rec.frames.get_mut(frame as usize) {
                 f.render = Some(parts);
                 f.shown_at = shown;
+                f.render_cpu_ms = cpu;
             }
         }
     }
@@ -1152,7 +1246,7 @@ fn write(rec: &mut Recorder) -> i32 {
         csv.push(',');
         csv.push_str(name);
     }
-    csv.push_str(",mesh_mb,meshes,handed_mb,queue,rate_mb_s,images,entities,spawned,year,newest,stepping,building,camera_moved,dist,build_ms,sim_ms,marks,gpu_ms\n");
+    csv.push_str(",mesh_mb,meshes,handed_mb,queue,rate_mb_s,images,entities,spawned,year,newest,stepping,building,camera_moved,dist,build_ms,sim_ms,marks,gpu_ms,main_cpu_ms,render_cpu_ms\n");
     for (i, f) in rec.frames.iter().enumerate() {
         // (a segment's name in quotes, since `--measure`'s have commas in them)
         csv.push_str(&format!("{i},{:.3},\"{}\",{:.2},{:.2},{:.2},{:.2}", f.at, rec.segs[f.seg].replace('"', "\"\""), f.frame_ms, f.present_ms, f.work_ms(), f.main_ms));
@@ -1161,6 +1255,8 @@ fn write(rec: &mut Recorder) -> i32 {
         }
         let gpu = f.gpu_ms().map_or(String::new(), |v| format!("{v:.2}"));
         csv.push_str(&format!(",{:.2},{},{:.2},{},{:.0},{},{},{},{},{},{},{},{},{:.1},{:.0},{:.0},{},{gpu}\n", f.mesh_mb, f.meshes, f.handed_mb, f.queue, f.rate, f.images, f.entities, f.spawned, f.year, f.newest, f.stepping as u8, f.building as u8, f.cam as u8, f.dist, f.build_ms, f.sim_ms, f.marks));
+        csv.pop();
+        csv.push_str(&format!(",{:.2},{:.2}\n", f.main_cpu_ms, f.render_cpu_ms));
     }
     let limits = Limits::from_env();
     let mut broken = Vec::new();
@@ -1256,6 +1352,8 @@ fn write(rec: &mut Recorder) -> i32 {
         let mean = |get: &dyn Fn(&Frame) -> f32| fs.iter().map(|f| get(f)).sum::<f32>() / fs.len() as f32;
         let spans: Vec<String> = SYS.iter().enumerate().map(|(i, n)| format!("{n} {:.2}", mean(&|f| f.spans[i]))).collect();
         txt.push_str(&format!("  mean ms a frame: main {:.2} (first {:.2}, pre {:.2}, update {:.2}, post {:.2}, last {:.2}), extract {:.2}, wait {:.2}; systems: {}\n", mean(&|f| f.main_ms), mean(&|f| f.parts[0]), mean(&|f| f.parts[1]), mean(&|f| f.parts[2]), mean(&|f| f.parts[3]), mean(&|f| f.parts[4]), mean(&|f| f.extract_ms), mean(&|f| f.wait_ms), spans.join(", ")));
+        // (the processor's time, against the clock's: what is left over is waiting for a processor)
+        txt.push_str(&format!("  mean processor ms a frame: the main thread {:.2} of its {:.2} on the clock, the render thread {:.2} of its {:.2} at work\n", mean(&|f| f.main_cpu_ms), mean(&|f| f.main_ms + f.extract_ms), mean(&|f| f.render_cpu_ms), mean(&|f| f.render_work_ms().unwrap_or(0.0))));
         // freezes: frames over the line one after another, which the eye sees as one stop
         let mut freezes: Vec<f32> = Vec::new();
         let mut run = 0.0;
@@ -1304,6 +1402,29 @@ fn write(rec: &mut Recorder) -> i32 {
         if !name.starts_with("warm") && !name.starts_with("calm") {
             for why in limits.broken(fs.iter().map(|f| stall(f)).collect()) {
                 broken.push(format!("[{name}] {why}"));
+            }
+        }
+    }
+    // what a frame costs in processor time against the calm segment's: the same view, nothing asked
+    // of the game. The processor's time and not the clock's, so that it holds on a busy machine
+    // (`cost` in ISOSTATE_FRAMES_FAIL: "cost<2" fails a run whose frames at speed cost twice a
+    // paused one's)
+    let cost = |s: usize| {
+        let fs: Vec<&Frame> = rec.frames.iter().filter(|f| f.seg == s && f.render.is_some()).collect();
+        (!fs.is_empty()).then(|| fs.iter().map(|f| f.main_cpu_ms + f.render_cpu_ms).sum::<f32>() / fs.len() as f32)
+    };
+    if let Some(calm) = rec.segs.iter().position(|n| n.starts_with("calm")).and_then(cost).filter(|&c| c > 0.0) {
+        for (s, name) in rec.segs.iter().enumerate() {
+            if name.starts_with("warm") || name.starts_with("calm") {
+                continue;
+            }
+            let Some(c) = cost(s) else { continue };
+            let times = c / calm;
+            txt.push_str(&format!("frames: [{name}] a frame's processor time, the main and the render thread's, {c:.1} ms against the calm's {calm:.1}: {times:.2} times\n"));
+            for (limit, strict, line) in &limits.0 {
+                if limit == "cost" && (times > *line || (*strict && times == *line)) {
+                    broken.push(format!("[{name}] cost is {times:.2} times the calm's, not {} {line}", if *strict { "under" } else { "at most" }));
+                }
             }
         }
     }

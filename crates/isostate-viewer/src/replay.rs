@@ -340,6 +340,9 @@ pub struct Replay {
     pub town_urban: Vec<f32>,
     /// the year's mean wage in every town, `[year, town]`; empty if the run has none
     pub town_wage: Vec<f32>,
+    /// each town's real income in the year, `[year, town]` (the record's `town_y`, the core's
+    /// `State::y_ratio`); empty if the run has none
+    pub town_living: Vec<f32>,
     /// One contiguous row of capacities per works, starting at its first
     /// recorded year. In a live game only years alive at year-end take space.
     pub firm_first: Vec<i32>,
@@ -693,9 +696,13 @@ pub struct Holds {
     /// The fields of the ground by name (`isostate_core::record::STATIC_FIELDS`:
     /// fertility, ore, coal, rock, clay, pasture, forest_pot), 0 to 255 a cell.
     pub fields: Vec<(String, Vec<u8>)>,
-    /// The grounds the region lacks that stop a good, each with the goods it
-    /// stops (`isostate_core::mines::missing`); empty for a recorded run.
+    /// The grounds the region lacks that stop a good, each with the goods that
+    /// hang on it, the most first (`isostate_core::can_make::lacks_goods`);
+    /// empty for a recorded run.
     pub missing: Vec<(String, Vec<String>)>,
+    /// By good: the ground the region lacks that it waits on, for a good the
+    /// region can never make (`can_make::wanting`); empty for a recorded run.
+    pub wanting: Vec<Option<String>>,
     /// What each town made of each good in a year, `[year, town, good]`, with
     /// `made_towns` towns to a year; empty for a run that kept no books.
     pub made: Vec<f32>,
@@ -737,6 +744,12 @@ pub struct Holds {
     /// where the run does not keep them (a record made before 4 December
     /// 2026), and there they are not known, which is not none (`hands`).
     pub hands: Vec<u8>,
+    /// The years a game's tables by town and good stand for (`take_year`):
+    /// they hold the years played and grow as the years come, and a year not
+    /// yet played reads as nought, as it did when they were laid out for
+    /// every year from the first (docs/designs/memory.md, "The run"). Nought
+    /// for a recorded run, whose tables hold every year.
+    pub years: usize,
     /// The books' flows between towns, year by year: seller, buyer, good and
     /// quantity (`arcs::Flow`), for the Trade measure's arcs. Empty where the
     /// books were not kept.
@@ -808,7 +821,11 @@ impl Holds {
         if t >= self.made_towns {
             return None;
         }
-        v.get((k * self.made_towns + t) * ng + g).copied().filter(|v| v.is_finite())
+        match v.get((k * self.made_towns + t) * ng + g) {
+            Some(v) => Some(*v).filter(|v| v.is_finite()),
+            // (a year of a game not yet played)
+            None => (!v.is_empty() && k < self.years).then_some(0.0),
+        }
     }
 
     /// Write the year a game has just played: what its towns made, its standing
@@ -817,29 +834,28 @@ impl Holds {
         if k >= ny {
             return;
         }
+        self.years = ny;
         if !y.made.is_empty() && ng > 0 {
             let nt = y.made.len() / ng;
             if self.made_towns != nt {
                 // the towns' slots are fixed for a game, so this happens once
-                self.made = vec![0.0; ny * nt * ng];
+                self.made = Vec::new();
                 self.made_towns = nt;
             }
-            self.made[k * nt * ng..(k + 1) * nt * ng].copy_from_slice(&y.made);
+            let one = nt * ng;
+            grow_to(&mut self.made, (k + 1) * one, 0.0);
+            self.made[k * one..(k + 1) * one].copy_from_slice(&y.made);
             for (all, year) in [(&mut self.price, &y.price), (&mut self.sent, &y.sent), (&mut self.received, &y.received), (&mut self.used, &y.used), (&mut self.reckoned, &y.reckoned)] {
-                if year.len() == nt * ng {
-                    if all.len() != ny * nt * ng {
-                        *all = vec![0.0; ny * nt * ng];
-                    }
-                    all[k * nt * ng..(k + 1) * nt * ng].copy_from_slice(year);
+                if year.len() == one {
+                    grow_to(all, (k + 1) * one, 0.0);
+                    all[k * one..(k + 1) * one].copy_from_slice(year);
                 }
             }
-            if y.reckoned_parts.len() == nt * ng * 4 && y.reckoned_from.len() == nt * ng {
-                if self.reckoned_parts.len() != ny * nt * ng * 4 {
-                    self.reckoned_parts = vec![0; ny * nt * ng * 4];
-                    self.reckoned_from = vec![0; ny * nt * ng];
-                }
-                self.reckoned_parts[k * nt * ng * 4..(k + 1) * nt * ng * 4].copy_from_slice(&y.reckoned_parts);
-                self.reckoned_from[k * nt * ng..(k + 1) * nt * ng].copy_from_slice(&y.reckoned_from);
+            if y.reckoned_parts.len() == one * 4 && y.reckoned_from.len() == one {
+                grow_to(&mut self.reckoned_parts, (k + 1) * one * 4, 0);
+                grow_to(&mut self.reckoned_from, (k + 1) * one, 0);
+                self.reckoned_parts[k * one * 4..(k + 1) * one * 4].copy_from_slice(&y.reckoned_parts);
+                self.reckoned_from[k * one..(k + 1) * one].copy_from_slice(&y.reckoned_from);
             }
         }
         if y.cover.len() == n {
@@ -865,6 +881,18 @@ impl Holds {
             }
             self.now[k] = y.now.clone();
         }
+    }
+}
+
+/// Lengthen `v` to `len` with `fill`, taking room in steps of an eighth of
+/// what it holds at the least, so that a table that grows a year at a time
+/// is not copied every year, and holds no room for years long to come.
+pub fn grow_to<T: Clone>(v: &mut Vec<T>, len: usize, fill: T) {
+    if v.len() < len {
+        if v.capacity() < len {
+            v.reserve_exact((len - v.len()).max(v.len() / 8));
+        }
+        v.resize(len, fill);
     }
 }
 
@@ -1251,6 +1279,7 @@ pub(crate) fn parse(path: &str, buf: &[u8]) -> Result<Replay, String> {
     let rent_scale = if has("rent_scale") { f32s("rent_scale")? } else { Vec::new() };
     let dist = if has("dist") { u8s("dist")? } else { Vec::new() };
     let town_wage = if has("town_wage") { f32s("town_wage")? } else { Vec::new() };
+    let town_living = if has("town_y") { f32s("town_y")? } else { Vec::new() };
     // the three layers of town ground that is kept: all of them or none
     let (built, res, works) = if has("built") && has("res") && has("works") { (u8s("built")?, u8s("res")?, u8s("works")?) } else { (Vec::new(), Vec::new(), Vec::new()) };
     let use_ = u8s("use")?;
@@ -1697,6 +1726,7 @@ pub(crate) fn parse(path: &str, buf: &[u8]) -> Result<Replay, String> {
         town_pop: f32s("town_pop")?,
         town_urban: f32s("town_urban")?,
         town_wage,
+        town_living,
         firm_first: i32s("firm_first")?,
         firm_len: i32s("firm_len")?,
         firm_off: i32s("firm_off")?,
@@ -1890,6 +1920,43 @@ pub fn yearly(r: &Replay, name: &str) -> Vec<f32> {
             if n > 0 { sum / n as f32 } else { f32::NAN }
         })
         .collect()
+}
+
+/// A count that stands at a moment (the people, the works, the railway's length) in year `k` as it
+/// stood after the newest month of it played: what the region's card says of the year on the clock,
+/// where `yearly`'s mean of its months is a figure of no one month (21 December 2026: the People
+/// panel said 898,375 for 1750 and the region's card 916,605).
+pub fn year_newest(r: &Replay, name: &str, k: usize) -> Option<f32> {
+    let i = r.series_names.iter().position(|s| s == name)?;
+    let row = &r.series[i * r.series_len..(i + 1) * r.series_len];
+    row.get((k * 12).min(row.len())..((k + 1) * 12).min(row.len()))?.iter().rev().find(|v| v.is_finite()).copied()
+}
+
+/// A count that stands at a moment as it stood when the clock was at `t` (the clock's whole
+/// numbers are years' ends: 15.0 is January after year 15, 15.5 six months into the year after):
+/// the newest month played by then, no more than a year back. What the region's card says, which
+/// is asked of the game as it stands.
+pub fn count_at(r: &Replay, name: &str, t: f32) -> Option<f32> {
+    let i = r.series_names.iter().position(|s| s == name)?;
+    let row = &r.series[i * r.series_len..(i + 1) * r.series_len];
+    let last = (((t.max(0.0) + 1.0) * 12.0 + 1e-3).floor() as usize).checked_sub(1)?;
+    (last.saturating_sub(12)..=last).rev().find_map(|m| row.get(m).copied().filter(|v| v.is_finite()))
+}
+
+/// The region's people as they stood when the clock was at `t`, as the region's card counts them
+/// (every town's market area). On a year's turn, the year's own count of its towns, taken after
+/// the year's end (its births, deaths and those who came or left), which the series' December,
+/// recorded before the year's end, is not: 21 December 2026, 179,675 on the clock's card against
+/// 183,890 on the region's in January 1751. Within a year, the newest month played (`count_at`).
+pub fn people_at(r: &Replay, t: f32) -> Option<f32> {
+    let k = t.max(0.0).floor() as usize;
+    let on_turn = t - t.floor() < 1e-4;
+    if on_turn && k < r.filled.min(r.ny) && r.n_towns > 0 {
+        let row = r.town_pop.get(k * r.n_towns..(k + 1) * r.n_towns)?;
+        let active = r.town_active.get(k * r.n_towns..(k + 1) * r.n_towns)?;
+        return Some(row.iter().zip(active).filter(|(_, a)| **a != 0).map(|(p, _)| *p as f64).sum::<f64>() as f32);
+    }
+    count_at(r, "pop", t)
 }
 
 /// `n` months of a named series from month `first` of the run (0 is the first
@@ -2623,6 +2690,7 @@ pub fn made_up(seed: u64, w: usize, h: usize, terrain: Vec<u8>, elev: Vec<u8>, r
         town_pop: vec![2000.0; nt],
         town_urban: vec![800.0; nt],
         town_wage: Vec::new(),
+        town_living: Vec::new(),
         firm_first: Vec::new(),
         firm_len: Vec::new(),
         firm_off: Vec::new(),

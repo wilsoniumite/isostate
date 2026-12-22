@@ -835,6 +835,9 @@ impl MapOverlay {
             .stack
             .layers()
             .filter(|&(row, _)| row != Row::Borders || colour.is_none())
+            // (the names written with the measure painted under them say what the paint says: one
+            // line, not the same twice, 21 December 2026)
+            .filter(|&(row, kind)| row != Row::Labels || colour != Some(kind))
             .filter_map(|(row, kind)| {
                 let now = said(r, k, c, kind, self.which(kind), month.as_ref().filter(|_| kind.row().monthly))?;
                 if row != Row::Colour {
@@ -1222,6 +1225,14 @@ pub struct GroundMap {
 /// What the ground holds of kind `i` (`KINDS`) in year `k`. None where the
 /// run keeps nothing of it.
 pub fn ground_map(r: &Replay, k: usize, i: usize) -> Option<GroundMap> {
+    ground_map_worn(r, k, i, true)
+}
+
+/// The same, with the deposits as the hands have worn them (`worn`), or as
+/// the island was made with the hand's strokes laid over it, before any
+/// working: the ground the core's brush reckons on (`edits::ground_plan`
+/// reads the world's field, which wear does not touch).
+fn ground_map_worn(r: &Replay, k: usize, i: usize, worn: bool) -> Option<GroundMap> {
     let kind = KINDS.get(i)?;
     let h = &r.holds;
     let mut cells = vec![0.0f32; r.n];
@@ -1241,7 +1252,7 @@ pub fn ground_map(r: &Replay, k: usize, i: usize) -> Option<GroundMap> {
     let deposit = replay::DEPOSIT_FIELDS.iter().position(|&f| f == kind.field);
     let left_known = deposit.is_some() && !h.left.is_empty();
     let mut left = vec![1.0f32; r.n];
-    if let (Some(d), Some(year)) = (deposit, h.left.get(k)) {
+    if let (Some(d), Some(year)) = (deposit.filter(|_| worn), h.left.get(k)) {
         for &(c, kd, b) in year {
             if kd as usize == d && (c as usize) < r.n {
                 left[c as usize] = b as f32 / 255.0;
@@ -1282,7 +1293,10 @@ pub fn ground_map(r: &Replay, k: usize, i: usize) -> Option<GroundMap> {
 /// island's own.
 #[allow(clippy::too_many_arguments)]
 pub fn preview_stroke(r: &Replay, k: usize, i: usize, preview: &Preview, lay: bool, size: u8, squares: &[usize], rich: Option<f64>) -> Option<(Vec<(usize, f32)>, f64)> {
-    let g = ground_map(r, k, i)?;
+    // the ground as the core's brush reckons on it: as made, with the hand's strokes, unworn (until
+    // 21 December 2026 the worn ground, whose richest squares the pits had dug down, so the preview
+    // laid poorer than the year did once carting in hands set more pits going)
+    let g = ground_map_worn(r, k, i, false)?;
     let mut old: Vec<f64> = g.cells.iter().map(|&v| v as f64).collect();
     if k >= preview.from {
         for &(_, c, v) in preview.cells.iter().filter(|x| x.0 == i && x.1 < r.n) {
@@ -1350,7 +1364,9 @@ pub fn year_ends_as(r: &Replay, k: usize, kind: M, which: usize, log: bool) -> O
         let top = vals.iter().copied().fold(f32::MIN, f32::max);
         vals.retain(|&m| m >= top - TRACE.ln());
     }
-    ranges::year_ends(vals, spec.pinned.map(|p| measured(p, spec.log)))
+    // (the views of towns whose scale begins at the lowest of them: `M::from_lowest`)
+    let least = vals.iter().copied().filter(|v| v.is_finite()).reduce(f32::min).filter(|_| kind.from_lowest() && !spec.log);
+    ranges::year_ends(vals, least.or(spec.pinned.map(|p| measured(p, spec.log))))
 }
 
 /// The ends a view is painted with: the range chosen, and the ends it gives,
@@ -1432,6 +1448,9 @@ pub struct Legend {
     /// the marks a row puts on the map at three sizes, as large as they are drawn, each with the
     /// figure it stands for: the discs' and rings' radius, the lines' width, in pixels
     pub shapes: Vec<(Shape, f32, String)>,
+    /// the Migration view's reason: what draws people, and for each of the largest arcs its two
+    /// towns with that figure at each
+    pub ways: (String, Vec<(String, String)>),
 }
 
 /// A mark of the map as its legend shows it.
@@ -1712,6 +1731,7 @@ pub fn trend_wash(r: &Replay, k: usize, kind: M, which: usize, since: impl Into<
         ratio: None,
         missing: Vec::new(),
         shapes: Vec::new(),
+        ways: Default::default(),
     };
     Wash { under, cells, legend, soft, lines }
 }
@@ -2824,7 +2844,7 @@ impl GoodMarks {
     /// Three figures of the discs' scale, the greatest first, each with its radius in pixels.
     fn sizes(&self, r: &Replay) -> Vec<(f32, String)> {
         let (unit, _) = measure::good_unit(r, self.g);
-        [self.hi, round_down(self.hi / 4.0), round_down(self.hi / 20.0)].into_iter().map(|v| ((DISC_MAX * (v / self.hi.max(1e-9)).sqrt()).max(DISC_LEAST), format!("{} {unit}", amount(v)))).collect()
+        [self.hi, round_down(self.hi / 4.0), round_down(self.hi / 20.0)].into_iter().map(|v| ((DISC_MAX * (v / self.hi.max(1e-9)).sqrt()).max(DISC_LEAST), measure::with_unit(amount(v), unit))).collect()
     }
 
     /// The Towns row's legend: three nested discs with their figures.
@@ -2834,10 +2854,16 @@ impl GoodMarks {
         let year = r.y0 + k as i32;
         let title = format!("Output \u{00b7} {unit} /yr \u{00b7} {year}");
         let mut note = if self.spots.is_empty() {
-            format!("A disc at each town that made {label} in {year}, its area the town's output in the year. {} towns made {} {unit} in all.", self.makers, amount(self.made))
+            format!("A disc at each town that made {label} in {year}, its area the town's output in the year. {} towns made {} in all.", self.makers, measure::with_unit(amount(self.made), unit))
         } else {
             format!("A disc at each firm and pit that made {label} in {year}, its area the output in the year. A town's output is shared among its firms by their capacity.")
         };
+        // a year in which nobody made it has no disc to scale (21 December 2026: sulphuric acid, made
+        // nowhere by 1899, had a key of "1 unit" beside no disc at all)
+        if self.makers == 0 && self.spots.is_empty() {
+            let note = format!("No {label} was made in the region in {year}.");
+            return Legend { ends: "none made".to_string(), ..measure::no_scale(title, note) };
+        }
         if self.show_used {
             note += " The rings of use are on the same scale.";
         }
@@ -2855,7 +2881,7 @@ impl GoodMarks {
         if let Some(hi) = crate::arcs::trade_hi(r, k, self.g) {
             let hi = hi * per;
             for v in [hi, round_down(hi / 2.0), round_down(hi / 10.0)] {
-                shapes.push((Shape::Line, (crate::arcs::LINE_MAX * v / hi).max(crate::arcs::LINE_LEAST), format!("{} {unit}", amount(v))));
+                shapes.push((Shape::Line, (crate::arcs::LINE_MAX * v / hi).max(crate::arcs::LINE_LEAST), measure::with_unit(amount(v), unit)));
             }
         }
         if discs_shown {
@@ -2864,7 +2890,7 @@ impl GoodMarks {
         } else {
             shapes.extend(self.sizes(r).into_iter().map(|(rad, w)| (Shape::Ring, rad, w)));
         }
-        let note = format!("{} A ring at each town that used {label}, its area what the town's households, firms and farms bought in the year. {} towns used {} {unit} in all.", l.note, self.users, amount(self.used));
+        let note = format!("{} A ring at each town that used {label}, its area what the town's households, firms and farms bought in the year. {} towns used {} in all.", l.note, self.users, measure::with_unit(amount(self.used), unit));
         Legend { title: format!("Trade \u{00b7} {unit} /yr \u{00b7} {year}"), note, shapes, ..l }
     }
 }
@@ -3020,7 +3046,7 @@ pub const GOOD_ASKS: [(&str, &str); 3] = [("makers", "Who makes it"), ("trade", 
 /// More views.
 pub const GROUPS: [(&str, &[&str]); 2] = [
     ("The land", &["deposits", "rent", "reach", "workers", "areas", "traffic"]),
-    ("The people", &["residents", "growth", "wages", "density", "migration"]),
+    ("The people", &["residents", "growth", "wages", "income", "density", "migration"]),
 ];
 
 fn legend_card(
@@ -3429,6 +3455,11 @@ fn legend_head(p: &mut bevy::ecs::hierarchy::ChildSpawnerCommands, f: &Handle<Fo
 /// A legend's marks at their sizes on the map (`Legend::shapes`): the discs and rings nested,
 /// each figure on a short line from its top; the lines one over another, each beside its figure.
 fn legend_shapes(p: &mut bevy::ecs::hierarchy::ChildSpawnerCommands, f: &Handle<Font>, l: &Legend, card_w: f32) {
+    legend_marks(p, f, l, card_w);
+    legend_ways(p, f, l, card_w);
+}
+
+fn legend_marks(p: &mut bevy::ecs::hierarchy::ChildSpawnerCommands, f: &Handle<Font>, l: &Legend, card_w: f32) {
     let is_line = |s: &&(Shape, f32, String)| matches!(s.0, Shape::Line | Shape::Moves);
     let round: Vec<&(Shape, f32, String)> = l.shapes.iter().filter(|s| !is_line(s)).collect();
     let lines: Vec<&(Shape, f32, String)> = l.shapes.iter().filter(is_line).collect();
@@ -3476,6 +3507,26 @@ fn legend_shapes(p: &mut bevy::ecs::hierarchy::ChildSpawnerCommands, f: &Handle<
             }
         });
     }
+}
+
+/// Why people went: what draws them, and that figure at the two ends of each of the largest arcs.
+fn legend_ways(p: &mut bevy::ecs::hierarchy::ChildSpawnerCommands, f: &Handle<Font>, l: &Legend, card_w: f32) {
+    let (term, ways) = &l.ways;
+    if ways.is_empty() {
+        return;
+    }
+    p.spawn(Node { flex_direction: FlexDirection::Column, width: Val::Px(card_w), row_gap: Val::Px(1.0), margin: UiRect::vertical(Val::Px(2.0)), ..default() }).with_children(|col| {
+        let row = |col: &mut bevy::ecs::hierarchy::ChildSpawnerCommands, a: &str, b: &str, ink: Color| {
+            col.spawn(Node { justify_content: JustifyContent::SpaceBetween, column_gap: Val::Px(8.0), ..default() }).with_children(|row| {
+                row.spawn((text(f, a, 12.0, ink), TextLayout::default().with_no_wrap(), Node { flex_shrink: 1.0, overflow: Overflow::clip_x(), ..default() }));
+                row.spawn((text(f, b, 12.0, ink), TextLayout::default().with_no_wrap(), Node { flex_shrink: 0.0, ..default() }));
+            });
+        };
+        row(col, "Largest moves", term, MUTED);
+        for (towns, figures) in ways {
+            row(col, towns, figures, INK);
+        }
+    });
 }
 
 /// How long a line of the legend is drawn, in pixels.
@@ -3603,7 +3654,8 @@ fn legend_body(p: &mut bevy::ecs::hierarchy::ChildSpawnerCommands, f: &Handle<Fo
             for (ground, stops) in &l.missing {
                 let term = ground.chars().next().map_or(String::new(), |c| c.to_uppercase().chain(ground.chars().skip(1)).collect());
                 let says = format!("The region holds no {ground} within a working's reach, so it goes without {}.", stops.join(", ").to_lowercase());
-                let body = crate::tips::TipBody { term: term.clone(), says: crate::words::plain(says), small: true, ..default() };
+                // (its value the count the new game's card summed, start_page/can_make.rs)
+                let body = crate::tips::TipBody { term: term.clone(), value: Some(crate::clock::count(stops.len(), "good")), says: crate::words::plain(says), small: true, ..default() };
                 row.spawn((text(f, &term, 12.5, INK), Interaction::default(), crate::tips::Tip::new(format!("missing {ground}"), body)));
             }
         });

@@ -40,6 +40,14 @@
 //! places and courses (`courses: find`) and, inside it, each link's box, search
 //! and grading (`courses: box`, `courses: seek`, `courses: grade`).
 //!
+//! Since the late year was laid out by its parts (year-fast, 21 December
+//! 2026) each step keeps the process's processor seconds beside the clock's
+//! (all the process's threads together: the machine is shared, and the clock
+//! swells with every other program on it), and the last year's parts are
+//! handed to whoever asks (`last_year`), so that a program that plays a
+//! history (`examples/year_parts.rs`) writes them as a table. The timer reads
+//! nothing of the state and writes nothing to it: a timed game is the same game.
+//!
 use std::cell::RefCell;
 use std::sync::OnceLock;
 use std::time::Instant;
@@ -138,8 +146,10 @@ pub enum Step {
     /// ways' works, the money counted and checked, the observer.
     MonthAfter,
     /// `by_month::month` whole: the month's review and entry (also timed
-    /// as `review` and `entry`) and the room and the rings they read.
+    /// as `review` and `entry`) and the rings they read.
     MonthByMonth,
+    /// The month's line (`line::month`), inside `month: households`.
+    MonthLine,
     // The yearly step (`sim::yearly`), part by part, so that what is left of
     // `yearly` beside them is small
     /// `people::growth` and `people::migration`.
@@ -184,9 +194,32 @@ pub enum Step {
     CoursesSeek,
     /// Each built course graded (`finder::grade`, three a link).
     CoursesGrade,
+    // The month's line (`line::find`), part by part
+    /// Before the sweep: the works' runs, the asks, the hours at home.
+    LineSetup,
+    /// The sweep (`line::sweep`): the households' choice, every good's ways
+    /// costed and its line found over every town (`line::solve`).
+    LineSolve,
+    /// After the sweep: what the line asks of every way, the works to be built.
+    LineEnd,
+    /// The heap's entries taken in `line::solve`, counted (no seconds).
+    LinePops,
+    // The works' entry (`firms::entry_where`), part by part
+    /// The towns' proposals (`entry::proposals`).
+    EntryPropose,
+    /// The proposals taken in turn, each trade weighed again as works go on the line.
+    EntryQueue,
+    /// `firms::evaluate_sites`, every call.
+    EntrySites,
+    /// A plan read on the line (`Line::left`), every call.
+    EntryLeft,
+    /// The load a plan is built to (`Line::size`), every call.
+    EntrySize,
+    /// `works::Pools::new`.
+    EntryPools,
 }
 
-const N: usize = 63;
+const N: usize = 74;
 const NAMES: [&str; N] = [
     "months",
     "year's end",
@@ -231,6 +264,7 @@ const NAMES: [&str; N] = [
     "month: bookkeeping",
     "month: after",
     "month: by month",
+    "month: line",
     "yearly: people",
     "yearly: tech",
     "yearly: roads",
@@ -251,6 +285,16 @@ const NAMES: [&str; N] = [
     "courses: box",
     "courses: seek",
     "courses: grade",
+    "line: setup",
+    "line: solve",
+    "line: end",
+    "line: pops",
+    "entry: propose",
+    "entry: queue",
+    "entry: sites",
+    "entry: left",
+    "entry: size",
+    "entry: pools",
 ];
 
 /// Whether the turn is timed (read once from `ISOSTATE_TURN_TIMES`).
@@ -262,13 +306,15 @@ pub fn on() -> bool {
 #[derive(Clone, Copy)]
 struct Sums {
     secs: [f64; N],
+    /// The process's processor seconds, all its threads together.
+    cpu: [f64; N],
     calls: [u32; N],
     years: u32,
 }
 
 impl Default for Sums {
     fn default() -> Self {
-        Sums { secs: [0.0; N], calls: [0; N], years: 0 }
+        Sums { secs: [0.0; N], cpu: [0.0; N], calls: [0; N], years: 0 }
     }
 }
 
@@ -277,12 +323,70 @@ thread_local! {
     // thread keeps its own year and run
     static YEAR: RefCell<Sums> = RefCell::new(Sums::default());
     static RUN: RefCell<Sums> = RefCell::new(Sums::default());
+    static LAST: RefCell<Sums> = RefCell::new(Sums::default());
 }
 
-fn add(step: Step, secs: f64) {
+/// The processor seconds this process has used so far, all its threads
+/// together (Windows' `GetProcessTimes`, elsewhere the process's own clock),
+/// or nothing where the platform does not say.
+#[cfg(windows)]
+pub fn process_cpu_seconds() -> f64 {
+    #[repr(C)]
+    #[derive(Default)]
+    struct FileTime(u32, u32);
+    #[link(name = "kernel32")]
+    unsafe extern "system" {
+        fn GetCurrentProcess() -> *mut std::ffi::c_void;
+        fn GetProcessTimes(h: *mut std::ffi::c_void, a: *mut FileTime, b: *mut FileTime, k: *mut FileTime, u: *mut FileTime) -> i32;
+    }
+    let (mut a, mut b, mut k, mut u) = (FileTime::default(), FileTime::default(), FileTime::default(), FileTime::default());
+    // SAFETY: the process's own pseudo-handle, and four times that are ours for the call
+    let ok = unsafe { GetProcessTimes(GetCurrentProcess(), &mut a, &mut b, &mut k, &mut u) };
+    let s = |f: &FileTime| ((u64::from(f.1) << 32) | u64::from(f.0)) as f64 * 1e-7;
+    if ok == 0 { 0.0 } else { s(&k) + s(&u) }
+}
+
+#[cfg(all(unix, not(windows)))]
+pub fn process_cpu_seconds() -> f64 {
+    #[repr(C)]
+    struct TimeSpec {
+        sec: i64,
+        nsec: i64,
+    }
+    unsafe extern "C" {
+        fn clock_gettime(clock: i32, t: *mut TimeSpec) -> i32;
+    }
+    // CLOCK_PROCESS_CPUTIME_ID: 2 on Linux, 12 on the Mac
+    const CLOCK: i32 = if cfg!(target_os = "macos") { 12 } else { 2 };
+    let mut t = TimeSpec { sec: 0, nsec: 0 };
+    // SAFETY: a struct of the platform's layout on 64-bit systems, ours for the call
+    let ok = unsafe { clock_gettime(CLOCK, &mut t) };
+    if ok != 0 { 0.0 } else { t.sec as f64 + t.nsec as f64 * 1e-9 }
+}
+
+#[cfg(not(any(windows, unix)))]
+pub fn process_cpu_seconds() -> f64 {
+    0.0
+}
+
+/// The clock and the processor, read together.
+#[derive(Clone, Copy)]
+struct Mark {
+    t: Instant,
+    cpu: f64,
+}
+
+impl Mark {
+    fn now() -> Mark {
+        Mark { t: Instant::now(), cpu: process_cpu_seconds() }
+    }
+}
+
+fn add(step: Step, from: Mark, to: Mark) {
     YEAR.with(|y| {
         let mut y = y.borrow_mut();
-        y.secs[step as usize] += secs;
+        y.secs[step as usize] += (to.t - from.t).as_secs_f64();
+        y.cpu[step as usize] += to.cpu - from.cpu;
         y.calls[step as usize] += 1;
     });
 }
@@ -299,6 +403,9 @@ pub fn add_calls(step: Step, secs: f64, calls: u32) {
     YEAR.with(|y| {
         let mut y = y.borrow_mut();
         y.secs[step as usize] += secs;
+        // (measured on the pool's own threads by their clock: the processor's
+        // seconds of the whole step are in the step that holds them)
+        y.cpu[step as usize] += secs;
         y.calls[step as usize] += calls;
     });
 }
@@ -308,26 +415,26 @@ pub fn time<R>(step: Step, f: impl FnOnce() -> R) -> R {
     if !on() {
         return f();
     }
-    let t0 = Instant::now();
+    let t0 = Mark::now();
     let r = f();
-    add(step, t0.elapsed().as_secs_f64());
+    add(step, t0, Mark::now());
     r
 }
 
 /// A guard that times `step` from now until it is dropped (None when the
 /// turn is not timed).
 pub fn timer(step: Step) -> Option<Guard> {
-    on().then(|| Guard { step, t0: Instant::now() })
+    on().then(|| Guard { step, t0: Mark::now() })
 }
 
 pub struct Guard {
     step: Step,
-    t0: Instant,
+    t0: Mark,
 }
 
 impl Drop for Guard {
     fn drop(&mut self) {
-        add(self.step, self.t0.elapsed().as_secs_f64());
+        add(self.step, self.t0, Mark::now());
     }
 }
 
@@ -335,18 +442,18 @@ impl Drop for Guard {
 /// `lap` adds the time since the last (or since `laps()`) to its step. None
 /// when the turn is not timed, so that `lap` costs one test.
 pub fn laps() -> Option<Laps> {
-    on().then(|| Laps { t0: Instant::now() })
+    on().then(|| Laps { t0: Mark::now() })
 }
 
 pub struct Laps {
-    t0: Instant,
+    t0: Mark,
 }
 
 impl Laps {
     /// The time since the last lap, added to `step`.
     pub fn lap(&mut self, step: Step) {
-        let now = Instant::now();
-        add(step, (now - self.t0).as_secs_f64());
+        let now = Mark::now();
+        add(step, self.t0, now);
         self.t0 = now;
     }
 }
@@ -369,7 +476,8 @@ pub fn start_run() {
 
 fn line(head: &str, s: &Sums) -> String {
     let total = s.secs[Step::Months as usize] + s.secs[Step::YearEnd as usize];
-    let mut out = format!("{head}: {total:.3} s = months {:.3} + year's end {:.3};", s.secs[0], s.secs[1]);
+    let cpu = s.cpu[Step::Months as usize] + s.cpu[Step::YearEnd as usize];
+    let mut out = format!("{head}: {total:.3} s = months {:.3} + year's end {:.3} (processor {cpu:.3} s);", s.secs[0], s.secs[1]);
     for k in 2..N {
         let share = if total > 0.0 { 100.0 * s.secs[k] / total } else { 0.0 };
         out.push_str(&format!(" {} {:.4} ({share:.1}%, {} calls)", NAMES[k], s.secs[k], s.calls[k]));
@@ -383,15 +491,43 @@ pub fn year_done(year: i64) {
         return;
     }
     let y = YEAR.with(|y| std::mem::take(&mut *y.borrow_mut()));
-    eprintln!("{}", line(&format!("turn {year}"), &y));
+    if std::env::var("ISOSTATE_TURN_TIMES").is_ok_and(|v| v != "quiet") {
+        eprintln!("{}", line(&format!("turn {year}"), &y));
+    }
+    LAST.with(|l| *l.borrow_mut() = y);
     RUN.with(|r| {
         let mut r = r.borrow_mut();
         for k in 0..N {
             r.secs[k] += y.secs[k];
+            r.cpu[k] += y.cpu[k];
             r.calls[k] += y.calls[k];
         }
         r.years += 1;
     });
+}
+
+/// A step's time in a year: its name as the line prints it, the clock's
+/// seconds, the processor's (all the process's threads), and its calls.
+#[derive(Clone, Debug)]
+pub struct Part {
+    pub name: &'static str,
+    pub secs: f64,
+    pub cpu: f64,
+    pub calls: u32,
+}
+
+/// The last year this thread closed, step by step in the order printed
+/// (empty when the turn is not timed). The steps nest (`months` holds the
+/// `month:` steps, `year's end` holds `yearly`, which holds `land use`), as
+/// the module's head says.
+pub fn last_year() -> Vec<Part> {
+    if !on() {
+        return Vec::new();
+    }
+    LAST.with(|l| {
+        let l = l.borrow();
+        (0..N).map(|k| Part { name: NAMES[k], secs: l.secs[k], cpu: l.cpu[k], calls: l.calls[k] }).collect()
+    })
 }
 
 /// The run's end: its totals to stderr.

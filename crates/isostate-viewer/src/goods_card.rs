@@ -653,6 +653,8 @@ pub(crate) const WIDTH: f32 = 604.0;
 pub(crate) const SIZE: f32 = 13.5;
 pub(crate) const SIDE_GAP: f32 = 22.0;
 const GAP: f32 = goods_list::GAP;
+/// The width of the head's labels (the longest is Running cost).
+const LABEL_W: f32 = 84.0;
 
 fn line() -> Node {
     Node { flex_shrink: 0.0, column_gap: Val::Px(GAP), align_items: AlignItems::Center, ..default() }
@@ -732,7 +734,7 @@ fn body(p: &mut ChildSpawnerCommands, cx: &goods_list::Ctx, c: &Card, walk: &Wal
                     e.insert(crate::overlay::MarkRow);
                 }
                 e.with_children(|r| {
-                    r.spawn((text(f, name, 14.0, MUTED), Node { width: Val::Px(54.0), ..default() }));
+                    r.spawn((text(f, name, 14.0, MUTED), Node { width: Val::Px(LABEL_W), ..default() }));
                     if !value.is_empty() {
                         r.spawn(text(f, value, 15.0, INK));
                     }
@@ -756,14 +758,22 @@ fn body(p: &mut ChildSpawnerCommands, cx: &goods_list::Ctx, c: &Card, walk: &Wal
                 _ => None,
             };
             item(info, "Price", amount.as_deref().unwrap_or(if price.is_some() { "" } else { "–" }), price, "", tips.0, Some(crate::overlay::M::PRICE));
+            // what running costs the firms that make it now, a unit: no rent or equipment, which the
+            // Cost floor counts, so the floor of a good heavy in plant can be the higher (the present year's card alone has it)
+            if let Some(u) = &c.unit_cost {
+                let name = |t: usize| cx.r.header.towns.get(t).map_or("a town", |x| x.name.as_str());
+                let rows = u.towns.iter().take(8).map(|&(t, cost, _)| row(name(t), crate::overlay::coin(cost as f32))).collect();
+                let v = crate::overlay::coin(u.mean as f32);
+                item(info, "Running cost", &v, None, "", Some(TipBody::term(words::glossary(), "running_cost", Some(v.clone()), rows)), None);
+            }
             // the reckoning: what it cost to make or bring, the region's from each town's by what the
             // town made and brought in, and its four parts
             // (its four parts as a bar in the inks of the Value of output's bar: hours as wages,
             // ground as rent, waiting as profit, carriage as transport; the shares in the tooltip)
             if let Some(g) = good {
                 if let Some((cost, parts, tip)) = cost_row(cx, g) {
-                    info.spawn((line(), Interaction::default(), Tip::new("Cost", tip), crate::overlay::MarkRow)).with_children(|r| {
-                        r.spawn((text(f, "Cost", 14.0, MUTED), Node { width: Val::Px(54.0), ..default() }));
+                    info.spawn((line(), Interaction::default(), Tip::new("Cost floor", tip), crate::overlay::MarkRow)).with_children(|r| {
+                        r.spawn((text(f, "Cost floor", 14.0, MUTED), Node { width: Val::Px(LABEL_W), ..default() }));
                         r.spawn(text(f, &crate::overlay::coin(cost), 15.0, INK));
                         r.spawn(Node { width: Val::Px(84.0), height: Val::Px(9.0), margin: UiRect::left(Val::Px(6.0)), border_radius: BorderRadius::all(Val::Px(4.5)), overflow: Overflow::clip(), ..default() }).with_children(|bar| {
                             for (s, [red, green, blue]) in parts.into_iter().zip(COST_INKS) {
@@ -809,6 +819,16 @@ fn body(p: &mut ChildSpawnerCommands, cx: &goods_list::Ctx, c: &Card, walk: &Wal
             r.spawn(text(f, "Goods group", SIZE, MUTED));
             tips::spawn_pieces(r, f, &goods_list::group_link(cx.book, group), SIZE, INK, None, default());
         });
+        // a good the region's ground can never give: the ground it waits on (can_make.rs), which
+        // is why its works stand idle
+        if let Some(lacks) = cx.book.real.get(g).copied().flatten().and_then(|real| cx.r.holds.wanting.get(real)).and_then(|w| w.as_deref()) {
+            let says = format!("This region's ground holds no {lacks}, and nothing comes from outside. This good can never be made here. A works that needs it stands idle.");
+            let tip = TipBody { term: "Never made".into(), says: crate::words::plain(says), small: true, ..default() };
+            p.spawn((line(), Interaction::default(), Tip::new("Never made", tip))).with_children(|r| {
+                r.spawn((text(f, "Never made", SIZE, MUTED), Node { width: Val::Px(84.0), flex_shrink: 0.0, ..default() }));
+                r.spawn(text(f, &format!("no {lacks} in this region"), SIZE, INK));
+            });
+        }
         chain_links(p, cx, g);
     } else if let Some(y) = y {
         p.spawn(line()).with_children(|r| {
@@ -849,7 +869,7 @@ fn body(p: &mut ChildSpawnerCommands, cx: &goods_list::Ctx, c: &Card, walk: &Wal
                 });
                 let (seen, hidden) = fold(col, walk.more[side]);
                 for &(who, v) in seen {
-                    transaction(p, cx, c, group, who, v);
+                    transaction(p, cx, c, set, group, who, v);
                 }
                 if col.len() > SHOWN {
                     let caption = if hidden.is_empty() { "Show fewer".to_string() } else { format!("and {} more", hidden.len()) };
@@ -862,7 +882,7 @@ fn body(p: &mut ChildSpawnerCommands, cx: &goods_list::Ctx, c: &Card, walk: &Wal
                     });
                 }
                 if side == 0 && c.store < -0.5 {
-                    transaction(p, cx, c, group, Who::Stock, -c.store);
+                    transaction(p, cx, c, set, group, Who::Stock, -c.store);
                 }
                 if side == 1 {
                     between(p, f, c, match set {
@@ -972,10 +992,23 @@ fn fold<T>(rows: &[T], more: bool) -> (&[T], &[T]) {
     rows.split_at(if more { rows.len() } else { SHOWN.min(rows.len()) })
 }
 
-fn transaction(p: &mut ChildSpawnerCommands, cx: &goods_list::Ctx, c: &Card, group: usize, who: Who, value: f64) {
+fn transaction(p: &mut ChildSpawnerCommands, cx: &goods_list::Ctx, c: &Card, set: Set, group: usize, who: Who, value: f64) {
     let gl = words::glossary();
     let f = cx.f;
     let (label, tip, next) = match who {
+        // a good's inputs by the goods of the group it is made from, where its methods name them
+        // (21 December 2026: cloth's card gave its input as "Wool and cloth", beside "Made from Wool")
+        Who::Input(Source::Group(gr)) if made_from_in(cx, set, gr).is_some() => {
+            let goods = made_from_in(cx, set, gr).unwrap_or_default();
+            let labels: Vec<&str> = goods.iter().map(|&x| cx.book.labels[x].as_str()).collect();
+            let label = match labels.split_last() {
+                Some((last, rest)) if !rest.is_empty() => format!("{} and {last}", rest.join(", ")),
+                _ => labels.concat(),
+            };
+            let tip = if gr == group { Some(TipBody::term(gl, "own_use", Some(money_short(value)), vec![])) } else { crate::firm_card::group_tip(cx.r, gr) };
+            let next = if goods.len() == 1 { Set::Good(goods[0]) } else { Set::Group(gr) };
+            (label, tip, Some(next))
+        }
         Who::Buyer(Buyer::Works(gr)) | Who::Input(Source::Group(gr)) => {
             let tip = if gr == group { Some(TipBody::term(gl, "own_use", Some(money_short(value)), vec![])) } else { crate::firm_card::group_tip(cx.r, gr) };
             (cx.book.key.groups[gr].label.clone(), tip, Some(Set::Group(gr)))
@@ -1018,6 +1051,14 @@ fn transaction(p: &mut ChildSpawnerCommands, cx: &goods_list::Ctx, c: &Card, gro
         fill(r);
         r.spawn((text(f, &money_short(value), SIZE, INK), TextLayout::default().with_no_wrap()));
     });
+}
+
+/// The goods of group `gr` a good's methods are made from (`goods_list::chain_of`), on a good's
+/// card; None on a group's card, or where its methods name none of the group's.
+fn made_from_in(cx: &goods_list::Ctx, set: Set, gr: usize) -> Option<Vec<usize>> {
+    let Set::Good(g) = set else { return None };
+    let goods: Vec<usize> = goods_list::chain_of(cx.book, cx.r, g).0.into_iter().filter(|&x| cx.book.key.group_of.get(x) == Some(&gr)).collect();
+    (!goods.is_empty()).then_some(goods)
 }
 
 fn signed_full(v: f64) -> String {

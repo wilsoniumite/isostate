@@ -95,9 +95,13 @@ pub struct LiveStatic {
     /// The resource fields, 0 to 255: `STATIC_FIELDS` order, names in `field_names`.
     pub fields: Vec<Vec<u8>>,
     pub field_names: Vec<String>,
-    /// The grounds the region lacks that stop a good, each with the goods it
-    /// stops, by their labels (`mines::missing`; the Deposits view's "Missing").
+    /// The grounds the region lacks that stop a good, each with the goods
+    /// that hang on it, by their labels, the most first (`can_make::lacks_goods`;
+    /// the Deposits view's "Missing").
     pub missing: Vec<(String, Vec<String>)>,
+    /// By good: the ground the region lacks that it waits on, for one it can
+    /// never make (`can_make::wanting`; its card's line); None for the rest.
+    pub wanting: Vec<Option<String>>,
     pub goods: Vec<LiveGood>,
     pub methods: Vec<LiveMethod>,
     pub techs: Vec<LiveTech>,
@@ -122,6 +126,8 @@ pub struct LiveStatic {
 /// The static half. Call after `sim::start` (the series registry exists from then).
 pub fn live_static(st: &State, C: &Content) -> LiveStatic {
     let w = &st.world;
+    // what the region's ground can ever make (can_make.rs)
+    let reach = crate::can_make::region(st, C);
     LiveStatic {
         W: w.W,
         H: w.H,
@@ -135,7 +141,8 @@ pub fn live_static(st: &State, C: &Content) -> LiveStatic {
         down: w.down.iter().map(|&d| d as i32).collect(),
         fields: record::field_names(w).iter().map(|f| record::field_bytes_of(w, f)).collect(),
         field_names: record::field_names(w),
-        missing: crate::mines::missing(w, C).into_iter().map(|(ground, stops)| (ground, stops.iter().map(|&g| C.good_label[g].clone()).collect())).collect(),
+        missing: crate::can_make::lacks_goods(&reach, C).into_iter().map(|(ground, stops)| (ground, stops.iter().map(|&g| C.good_label[g].clone()).collect())).collect(),
+        wanting: crate::can_make::wanting(&reach, C),
         goods: (0..C.G)
             .map(|g| LiveGood {
                 name: C.good_name[g].clone(),
@@ -238,6 +245,10 @@ pub struct LiveTowns {
     pub urban: Vec<f32>,
     /// The year's mean wage.
     pub wage: Vec<f32>,
+    /// The year's real income (`State::y_ratio`): what a worker's household has to spend a head
+    /// after house rent, over the cost of a bare living at the town's prices. What
+    /// `people::migration` weighs until `CityParams::from`.
+    pub living: Vec<f32>,
     /// Knowledge of each tech, 0 to 255, `[town * NT + tech]`.
     pub know: Vec<u8>,
 }
@@ -583,6 +594,7 @@ pub fn live_year(cursor: &mut LiveCursor, st: &State, C: &Content, P: &Params, e
         pop: st.pop.iter().map(|&p| p as f32).collect(),
         urban: (0..T).map(|t| if st.town_active[t] { st.urban_pop[t] as f32 } else { 0.0 }).collect(),
         wage: st.wbar.iter().map(|&w| w as f32).collect(),
+        living: st.y_ratio.iter().map(|&y| y as f32).collect(),
         know: (0..T * NT).map(|k| record::know_byte(st.know.data[k])).collect(),
     };
 

@@ -3,9 +3,9 @@
 usage: python crates/isostate-core/run_tests.py [--release | --profile NAME] [--quick] [--slowest N]
                                                 [--timeout SECONDS] [-- ARGS FOR EVERY TEST PROGRAM]
 
-`cargo test -p isostate-core` builds eight test programs (the library's own tests, the command's,
-tests/all.rs, which gathers nearly every file of tests/ into one, and the five kept apart that the
-crate's Cargo.toml names: golden_game, globeland, planet_hand, prospect and lists) and the examples, to
+`cargo test -p isostate-core` builds nine test programs (the library's own tests, the command's,
+tests/all.rs, which gathers nearly every file of tests/ into one, and the six kept apart that the
+crate's Cargo.toml names: golden_game, globeland, planet_hand, prospect, lists and behind) and the examples, to
 see that they compile, and runs the programs one after another, then the doc tests. (Until 15 December 2026 each file
 of tests/ was a program of its own, ninety-nine in all, each linked on its own.) Most of its wall time is
 spent on the three or four longest tests while the machine's other cores stand idle. This builds the same
@@ -55,6 +55,8 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 # runs in the quick set until its name is put here; a name here that is no longer a test leaves
 # nothing out.
 QUICK_SKIPS = [
+    # can_make: planet 7's start, about 15 s
+    'can_make::planet_7_makes_151_of_its_goods_and_lacks_gas_sulphur_tin_tungsten_nickel_and_platinum',
     # accounts
     'accounts::a_copy_of_the_island_shares_the_years_put_away',
     'accounts::a_game_gone_on_with_has_the_months_it_did_not_watch',
@@ -355,6 +357,9 @@ QUICK_SKIPS = [
     'university::the_book_founds_a_university_in_the_seat_and_its_students_come',
     'university::with_the_university_off_the_purse_has_its_seat_and_nothing_more',
 
+    # voice
+    'voice::a_game_saved_with_the_voices_years_half_held_opens_as_the_same_game',
+    'voice::a_step_is_made_only_after_its_support_has_held_for_the_span',
     # who_works
     'who_works::nobody_is_counted_twice',
 

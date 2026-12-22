@@ -1,14 +1,13 @@
-//! Merchants who mark prices with the stock they hold.
-//! `docs/rules/prices.md` has the account, the numbers and what a sweep showed.
+//! The price rule of the goods the land gives, until the land's season
+//! (docs/designs/supply.md, piece 4), and what every price shares: which goods
+//! have a price where. `docs/rules/prices.md` has the account, the numbers and
+//! what a sweep showed. A made good's price is the month's line's (line.rs).
 //!
-//! In the port a town's price of a good moves each month by how far the
-//! merchants' stock is from two months of sales. The price is then the running
-//! sum of past stock gaps, while the stock is the running sum of past surpluses:
-//! two sums in a loop, which is a spring with almost no friction. That spring is
-//! the eight-to-ten-year swing in iron, rails and machinery and the three-year
-//! zigzag in farm work.
-//!
-//! Two things here:
+//! In the port a town's price of a good moved each month by how far the
+//! merchants' stock was from two months of sales. The price was then the
+//! running sum of past stock gaps, while the stock was the running sum of
+//! past surpluses: two sums in a loop, which is a spring with almost no
+//! friction. For the land's goods:
 //!
 //! - **The stock markup.** What the old rule moved becomes a slow *anchor*: the
 //!   merchants' idea of what the good is worth, learnt from shortages and gluts
@@ -16,19 +15,16 @@
 //!   are thin and below it while they are full, `anchor * exp(markup * gap)`,
 //!   and moves toward that by at most 12 per cent a month. This is the friction
 //!   the spring lacked ([`mark`]).
-//! - **Merchants stop buying into a glut.** In the port they pay the gate price
-//!   for everything a works makes, whether or not anyone buys it. Here they take
+//! - **Merchants stop buying into a glut** of what the pits and quarries dig:
 //!   all of it while their stock of the good is under `glut_months` of sales,
 //!   less and less beyond that, and nothing more at `glut_stop_months`
-//!   ([`merchants_take`]). The works sees it as short time: it hires less, so
-//!   the town's wage sees it too. Works only: farms still sell all they raise;
-//!   pits and quarries are taken by their own rule (mines.rs, G).
+//!   ([`take_at`], read by mines.rs, G). The works' own brake went with the
+//!   line on 20 December 2026: a works runs as far as the line needs it.
 //!
 //! And a good that spoils carries no markup: its price is its anchor
 //! ([`markup_for`]), and it is not stocked ([`unkept`]).
 //!
-//! Nothing here draws a random number, and no money changes hands that did not
-//! before: a works on short time simply makes, buys and pays less.
+//! Nothing here draws a random number.
 
 use isostate_globe::m;
 use serde::{Deserialize, Serialize};
@@ -59,18 +55,14 @@ pub struct PriceParams {
     /// It has to stand above [`brake_floor`], which two numbers of the port's
     /// set, and a setting that does not is refused where it is read ([`check`]).
     pub glut_stop_months: f64,
-    /// A stock smaller than this share of a month of the works' make at full
-    /// time is a crumb, and no glut ([`take_from`]; docs/rules/prices.md, "A
-    /// crumb is no glut"). 0: no stock is a crumb, as before it.
-    pub crumb: f64,
 }
 
 impl crate::params::Rule for PriceParams {}
 
 impl Default for PriceParams {
-    /// The game's merchants with no crumb.
+    /// The game's merchants.
     fn default() -> PriceParams {
-        PriceParams { markup: 0.5, glut_months: 4.0, glut_stop_months: 8.0, crumb: 0.0 }
+        PriceParams { markup: 0.5, glut_months: 4.0, glut_stop_months: 8.0 }
     }
 }
 
@@ -83,7 +75,7 @@ pub const GLUT_FLOOR: f64 = 0.0;
 impl PriceParams {
     /// The game's merchants.
     pub fn game() -> PriceParams {
-        PriceParams { crumb: CRUMB, ..PriceParams::default() }
+        PriceParams::default()
     }
 }
 
@@ -95,13 +87,12 @@ pub struct PriceSettings {
     markup: f64,
     glut_months: f64,
     glut_stop_months: f64,
-    crumb: f64,
 }
 
 impl Default for PriceSettings {
     fn default() -> PriceSettings {
-        let PriceParams { markup, glut_months, glut_stop_months, crumb } = PriceParams::default();
-        PriceSettings { markup, glut_months, glut_stop_months, crumb }
+        let PriceParams { markup, glut_months, glut_stop_months } = PriceParams::default();
+        PriceSettings { markup, glut_months, glut_stop_months }
     }
 }
 
@@ -111,8 +102,8 @@ impl TryFrom<PriceSettings> for PriceParams {
     /// Refuse a setting that makes no sense whatever else is set, in one
     /// sentence that names it.
     fn try_from(s: PriceSettings) -> Result<PriceParams, String> {
-        let PriceSettings { markup, glut_months, glut_stop_months, crumb } = s;
-        for (name, x) in [("markup", markup), ("glut_months", glut_months), ("glut_stop_months", glut_stop_months), ("crumb", crumb)] {
+        let PriceSettings { markup, glut_months, glut_stop_months } = s;
+        for (name, x) in [("markup", markup), ("glut_months", glut_months), ("glut_stop_months", glut_stop_months)] {
             if !x.is_finite() {
                 return Err(format!("prices.{name} is {x}, and it has to be an ordinary number"));
             }
@@ -126,10 +117,7 @@ impl TryFrom<PriceSettings> for PriceParams {
         if glut_months > 0.0 && glut_stop_months < glut_months {
             return Err(format!("prices.glut_stop_months is {glut_stop_months}, under glut_months ({glut_months}), and merchants cannot stop taking before they start to take less: give it glut_months or more (the same is a brake that drops from all to nothing at once)"));
         }
-        if !(0.0..1.0).contains(&crumb) {
-            return Err(format!("prices.crumb is {crumb}, and it has to be a share of a month of a works' make, from 0 (no stock is a crumb) up to but not reaching 1"));
-        }
-        Ok(PriceParams { markup, glut_months, glut_stop_months, crumb })
+        Ok(PriceParams { markup, glut_months, glut_stop_months })
     }
 }
 
@@ -314,48 +302,6 @@ pub fn take_at(pp: &PriceParams, stock: f64, outflow: f64) -> f64 {
     (1.0 - (months - pp.glut_months) / width).clamp(GLUT_FLOOR, 1.0)
 }
 
-/// For each works (its town in `ft`, its good in `out`): the share of its
-/// capacity's output the town's merchants will take this month. All ones when
-/// `glut_months` is 0.
-///
-/// `econ::step_month` multiplies each works' utilisation by this inside its
-/// labour demand. It is read from last month's stock and sales, so within the
-/// month it is a fixed number between 0 and 1 for each works: labour demand
-/// still falls as the wage rises, which is what the wage's root-finder needs.
-///
-/// `cap` is each works' capacity, what it makes in a month at full time. A
-/// stock under `crumb` of that is a crumb, and a crumb is no glut, however
-/// little sells ([`take_from`]).
-pub fn merchants_take(st: &State, P: &Params, ft: &[usize], out: &[usize], cap: &[f64]) -> Vec<f64> {
-    let pp = &P.prices;
-    if pp.glut_months <= 0.0 {
-        return vec![1.0; ft.len()];
-    }
-    ft.iter().zip(out).zip(cap).map(|((&t, &g), &k)| take_from(pp, st.inv[(t, g)], st.outflow[(t, g)], k)).collect()
-}
-
-/// The game's crumb (`PriceParams::crumb`): a stock smaller than a hundredth of
-/// a month of the works' make at full time is no glut.
-pub const CRUMB: f64 = 0.01;
-
-/// [`take_at`], for a works that makes `month` in a month at full time: a
-/// stock under `pp.crumb` of that is a crumb, and merchants take all.
-///
-/// Without it a town whose sales stopped stays frozen. Its stock decays by a
-/// share a month and so never reaches the nothing that is no glut, while its
-/// smoothed sales decay as fast, so the stock counts as many months of sales
-/// for ever and its works are turned away for ever: on island 8 under the
-/// game's rules a town's builders, with their plant and their materials, made
-/// nothing from 1950 to 2050 on two hundredths of a unit of building work
-/// against a hundred a month of capacity (docs/rules/prices.md, "A crumb is no
-/// glut").
-pub fn take_from(pp: &PriceParams, stock: f64, outflow: f64, month: f64) -> f64 {
-    if stock < pp.crumb * month {
-        return 1.0;
-    }
-    take_at(pp, stock, outflow)
-}
-
 /// The month's imbalance as the price rule reads it (`econ::step_month`,
 /// "prices respond"): a glut whole, and a shortage only as far as the town's
 /// merchants are taking what the makers bring ([`take_at`] at this stock and
@@ -423,18 +369,6 @@ mod tests {
         assert_eq!(read_imbalance(&pp, 1.0, 0.005, 0.0), 1.0, "a crumb of stock is no glut");
         let none = PriceParams { glut_months: 0.0, ..PriceParams::game() };
         assert_eq!(read_imbalance(&none, 1.0, 50.0, 0.2), 1.0, "with no brake nobody is turned away");
-    }
-
-    #[test]
-    fn a_crumb_is_no_glut() {
-        let pp = PriceParams::game();
-        assert_eq!(take_at(&pp, 2.3e-2, 1.5e-8), GLUT_FLOOR, "without the crumb the decayed stock is the worst glut");
-        assert_eq!(take_from(&pp, 2.3e-2, 1.5e-8, 100.0), 1.0);
-        assert_eq!(take_from(&pp, 100.0, 1.5e-8, 100.0), GLUT_FLOOR);
-        assert_eq!(take_from(&pp, 0.99, 1e-3, 100.0), 1.0);
-        assert_eq!(take_from(&pp, 1.01, 1e-3, 100.0), GLUT_FLOOR);
-        // where the stock is no crumb, the take is take_at's
-        assert!((take_from(&pp, 600.0, 100.0, 100.0) - 0.5).abs() < 1e-12);
     }
 
     #[test]
@@ -519,11 +453,26 @@ mod tests {
 // works is proposed that would need it, its price does not move, and no screen
 // shows one. A good carried between towns has a price in every town if it has
 // one in any, since the merchants could bring it.
+//
+// A maker is one that can get what it needs. A method a town knows makes its
+// goods there only where every good of its run and its plant has a price in the
+// town, and a fuel if it burns any (`can_source`, the test entry already made
+// of a plan); a hand, where the goods it buys have. Until 21 December 2026 a
+// method known was a maker whatever it needed: zinc had a price wherever its
+// works on zinc ore were known, on a planet with no such ore, so brass had one,
+// and works of slide rules, water frames and phonographs were founded to wait
+// for brass that nobody could make (1,098 slide-rule works without a hand on
+// planet 7's half start in 1900, docs/DEVLOG.md of that day).
+
+/// Whether a maker that needs the goods `needs`, and burns fuel if `burns`,
+/// can get them where the goods of `row` have a price.
+fn can_get(C: &Content, row: &[bool], needs: &[usize], burns: bool) -> bool {
+    needs.iter().all(|&g| row[g]) && (!burns || C.fuel_goods.iter().any(|&g| row[g]))
+}
 
 /// Whether each good has a price in each town, by town and then good (`t * G + g`).
 pub fn priced(st: &State, C: &Content) -> Vec<bool> {
     let (T, G) = (st.price.rows, C.G);
-    let mut out = vec![false; T * G];
     // what the land gives, it gives in every town; a mine gives only where the
     // region holds its ground (goods.md, piece 4): an ore of a ground the planet
     // laid none of here has no maker, nor a crop no square's year fits, nor
@@ -539,28 +488,71 @@ pub fn priced(st: &State, C: &Content) -> Vec<bool> {
             land[g] = true;
         }
     }
-    for t in 0..T {
-        let row = &mut out[t * G..(t + 1) * G];
-        for g in 0..G {
-            row[g] = land[g] || st.inv[(t, g)] > 0.0;
-        }
-    }
-    for m in 0..C.M {
+    // what each method needs to run and to be built, and each hand to work
+    let needs: Vec<Vec<usize>> = (0..C.M).map(|m| (0..G).filter(|&g| C.m_in[(m, g)] > 0.0 || C.m_cap[(m, g)] > 0.0).collect()).collect();
+    // a good a hand can make at home has a maker in every town (docs/designs/supply.md)
+    let year = crate::line::year_of(st, C);
+    let hands: Vec<(usize, Vec<usize>, bool)> = (0..G)
+        .filter(|&g| crate::line::hand_can(C, st, g, year))
+        .map(|g| {
+            let h = crate::line::hand_of(C, g).expect("a hand that can has a way");
+            (g, h.inputs.iter().map(|x| x.0).collect(), h.heat > 0.0)
+        })
+        .collect();
+    let known: Vec<Vec<usize>> = (0..T).map(|t| (0..C.M).filter(|&m| st.know[(t, m)] > crate::prices::KNOWN).collect()).collect();
+    let traded: Vec<usize> = (0..G).filter(|&g| C.traded.get(g).copied().unwrap_or(true)).collect();
+    // every method known and every hand begins as a maker; those that cannot get
+    // what they need are taken away, and the goods only they made with them, until
+    // none goes. (Taken away, not added from nothing: makers that need each
+    // other's goods, the furnace whose plant is of iron, keep each other.)
+    let mut makes: Vec<Vec<bool>> = known.iter().map(|ms| vec![true; ms.len()]).collect();
+    let mut works: Vec<Vec<bool>> = (0..T).map(|_| vec![true; hands.len()]).collect();
+    loop {
+        let mut out = vec![false; T * G];
         for t in 0..T {
-            if st.know[(t, m)] > crate::prices::KNOWN {
-                for &(g, _) in &C.method_outputs[m] {
-                    out[t * G + g] = true;
+            let row = &mut out[t * G..(t + 1) * G];
+            for g in 0..G {
+                row[g] = land[g] || st.inv[(t, g)] > 0.0;
+            }
+            for (i, &m) in known[t].iter().enumerate() {
+                if makes[t][i] {
+                    for &(g, _) in &C.method_outputs[m] {
+                        row[g] = true;
+                    }
+                }
+            }
+            for (i, h) in hands.iter().enumerate() {
+                if works[t][i] {
+                    row[h.0] = true;
                 }
             }
         }
-    }
-    for g in (0..G).filter(|&g| C.traded.get(g).copied().unwrap_or(true)) {
-        let anywhere = (0..T).any(|t| st.town_active[t] && out[t * G + g]);
+        for &g in &traded {
+            let anywhere = (0..T).any(|t| st.town_active[t] && out[t * G + g]);
+            for t in 0..T {
+                out[t * G + g] = anywhere;
+            }
+        }
+        let mut gone = false;
         for t in 0..T {
-            out[t * G + g] = anywhere;
+            let row = &out[t * G..(t + 1) * G];
+            for (i, &m) in known[t].iter().enumerate() {
+                if makes[t][i] && !can_get(C, row, &needs[m], C.m_heat[m] > 0.0) {
+                    makes[t][i] = false;
+                    gone = true;
+                }
+            }
+            for (i, h) in hands.iter().enumerate() {
+                if works[t][i] && !can_get(C, row, &h.1, h.2) {
+                    works[t][i] = false;
+                    gone = true;
+                }
+            }
+        }
+        if !gone {
+            return out;
         }
     }
-    out
 }
 
 /// A quantity of a good smaller than this, in its own units, is a crumb, and
@@ -649,6 +641,7 @@ pub fn open_new(st: &mut State, C: &Content, P: &Params, was: &[bool]) {
         return;
     }
     let fuels = &C.fuel_goods;
+    let made = crate::line::made_goods(C);
     for t in 0..st.price.rows {
         for g in 0..G {
             let k = t * G + g;
@@ -702,6 +695,12 @@ pub fn open_new(st: &mut State, C: &Content, P: &Params, was: &[bool]) {
                     st.price_anchor[(t, g)] = best;
                 }
                 st.pexp[(t, g)] = best;
+            }
+            // a made fuel that has a price here for the first time is not yet to be had: a
+            // burner counts on none of it until the town is seen to get some (`line::fuels_had`,
+            // learned from what the town's buyers ask and get, or from the merchants' shelf)
+            if C.heat[g] > 0.0 && made[g] && st.line_was.land_expect.len() == st.price.data.len() {
+                st.line_was.land_expect[k] = 0.0;
             }
         }
     }

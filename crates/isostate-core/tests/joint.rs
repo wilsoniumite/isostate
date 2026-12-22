@@ -9,7 +9,8 @@
 //!   co-products are made and booked, the books balance, slag that nothing
 //!   buys falls below a twentieth of its base, the coke furnace is not put on
 //!   short time by its slag and its use reads slag only as far as it is taken,
-//!   and the price step reads what was offered.
+//!   and the price step reads what was offered (read on the woodland's timber
+//!   beside a test good, bark: what the land grows is the line's to price).
 //! - A pit with two outputs is refused under the switch, by name.
 //! - Off, a content with two outputs is refused as before (`tests/outputs.rs`).
 //!
@@ -51,6 +52,24 @@ fn sheep_text(pit: bool) -> String {
 /// The sheep's content at the game's stage of the tree.
 fn sheep(pit: bool) -> Content {
     let text = sheep_text(pit);
+    tree::lay(&default_content_of(&text).unwrap(), &text, tree::GAME_STAGE).unwrap()
+}
+
+/// The sheep's content with the woodland giving bark beside its timber (a test
+/// good and test values, chosen for the arithmetic): a good made together that
+/// the merchants still price. What the land grows, the pasture's wool and its
+/// mutton with it, is priced by the month's line since 21 December 2026
+/// (`line::land_goods`, docs/rules/prices.md); what is felled, dug or caught
+/// keeps the merchants' rule.
+fn bark() -> Content {
+    let text = sheep_text(false);
+    let good = "\n  { name = \"bark\", label = \"Bark\", weight = 1.0, price = 0.5, color = \"#777777\", decay = 0.002, stock0 = 0.0 },";
+    let start = text.find("goods = [").expect("a list of goods");
+    let close = start + text[start..].find("\n]").expect("the list's end");
+    let text = format!("{}{}{}", &text[..close], good, &text[close..]);
+    let wood = text.find("name = \"forestry\"").expect("the woodland's card");
+    let timber = wood + text[wood..].find("good = \"timber\"\n").expect("its good");
+    let text = format!("{}good = \"timber\"\noutputs = {{ timber = 1.0, bark = 0.5 }}\n{}", &text[..timber], &text[timber + "good = \"timber\"\n".len()..]);
     tree::lay(&default_content_of(&text).unwrap(), &text, tree::GAME_STAGE).unwrap()
 }
 
@@ -112,10 +131,10 @@ struct Fall {
     under: Vec<Option<usize>>,
 }
 
-/// Played month by month with the switch on: the sheep's island to `end`.
-fn sheep_run(end: i64) -> (sim::RunResult, Fall) {
+/// Played month by month with the switch on: the island of `content` to `end`.
+fn sheep_run(content: Content, end: i64) -> (sim::RunResult, Fall) {
     let P = params(true, end, false);
-    let mut s = sim::try_start(&P, sheep(false)).expect("the game is made under the switch");
+    let mut s = sim::try_start(&P, content).expect("the game is made under the switch");
     let slag = s.content.gi("slag");
     let T = s.st.T_max;
     let base = s.content.base_price[slag];
@@ -140,46 +159,52 @@ fn sheep_run(end: i64) -> (sim::RunResult, Fall) {
     (sim::finish(s), fall)
 }
 
-/// The price step reads what was offered: for iron, made together (the coke
-/// furnace's named output beside its slag) and partly refused, the month's
+/// The price step reads what was offered: for timber, made together (the
+/// woodland's named good beside its bark) and partly refused, the month's
 /// imbalance sets what its buyers asked against all that was made, kept and
-/// thrown, plus what came in; the stock takes only what was kept. (Iron, not
-/// slag: nobody asks for slag, so its imbalance is -1 on either reading.)
+/// thrown, plus what came in; the stock takes only what was kept. (Read on
+/// iron, the coke furnace's named output beside its slag, until 21 December
+/// 2026, when a made good's price became the month's line; then for a few
+/// hours on wool, the pasture's beside its mutton, until what the land grows
+/// went onto the line too the same day, docs/rules/prices.md. This step is
+/// now for what is felled, dug or caught alone.)
 #[test]
 fn the_flow_term_reads_what_was_offered() {
-    let (r, _) = sheep_run(1830);
+    let (r, _) = sheep_run(bark(), 1760);
     let (C, P) = (&r.content, &r.params);
-    let iron = C.gi("iron");
-    let furnace = C.method_name.iter().position(|n| n == "coke_furnace").unwrap();
-    let t = (0..r.state.F_count).find(|&f| r.state.f_alive[f] && r.state.method(f) == furnace && r.state.f_K[f] > 1e-9).map(|f| r.state.f_town[f]).expect("a coke furnace by 1830");
+    let made = isostate_core::line::made_goods(C);
+    assert!(made[C.gi("wool")] && made[C.gi("mutton")], "what the pasture grows is the line's to price");
+    let wood = C.gi("timber");
+    assert!(!made[wood], "timber is felled: the line does not price it");
+    let t = (0..r.state.T_max).filter(|&t| r.state.town_active[t]).max_by(|&a, &b| r.state.outflow[(a, wood)].total_cmp(&r.state.outflow[(b, wood)])).expect("a town");
     let mut st = r.state.clone();
     // six months of sales on the shelves, of which the brake takes half (all up to four,
     // none from eight)
-    assert!(st.outflow[(t, iron)] > 0.0, "iron sells in town {t}");
-    st.inv[(t, iron)] = 6.0 * st.outflow[(t, iron)];
-    let anchor0 = st.price_anchor[(t, iron)];
-    let (thrown0, offered0) = (st.joint.thrown[(t, iron)], st.joint.offered[(t, iron)]);
+    assert!(st.outflow[(t, wood)] > 0.0, "timber sells in town {t}");
+    st.inv[(t, wood)] = 6.0 * st.outflow[(t, wood)];
+    let anchor0 = st.price_anchor[(t, wood)];
+    let (thrown0, offered0) = (st.joint.thrown[(t, wood)], st.joint.offered[(t, wood)]);
     let (books0, _) = st.acct.year_so_far();
-    let k = (t * C.G + iron) * accounts::KG;
+    let k = (t * C.G + wood) * accounts::KG;
     let recv = accounts::GOODS_FIELDS.iter().position(|f| *f == "received").unwrap();
     let (made0, recv0) = (books0[k], books0[k + recv]);
     let ledger = econ::month_ledger(&mut st, C, P);
     let (books, _) = st.acct.year_so_far();
     let (kept, came) = (books[k] - made0, books[k + recv] - recv0);
-    let thrown = st.joint.thrown[(t, iron)] - thrown0;
+    let thrown = st.joint.thrown[(t, wood)] - thrown0;
     assert!(thrown > 0.0 && kept > 0.0, "partly refused: kept {kept}, thrown {thrown}");
-    assert!((st.joint.offered[(t, iron)] - offered0 - kept - thrown).abs() < 1e-9 * (kept + thrown));
+    assert!((st.joint.offered[(t, wood)] - offered0 - kept - thrown).abs() < 1e-9 * (kept + thrown));
     // the anchor's step, as `prices::mark` takes it, on the gap and the imbalance
-    let r_ = ledger.asked[(t, iron)];
-    let gap = tree::price_gap(C, P, iron, st.inv[(t, iron)], st.outflow[(t, iron)], r_, kept);
+    let r_ = ledger.asked[(t, wood)];
+    let gap = tree::price_gap(C, P, wood, st.inv[(t, wood)], st.outflow[(t, wood)], r_, kept);
     let step = |arriving: f64| {
         let imbalance = if r_ + arriving > 1e-9 { (r_ - arriving) / (r_ + arriving).max(1e-9) } else { 0.0 };
         // (and a shortage only in the share the brake takes, `prices::read_imbalance`)
-        let imbalance = prices::read_imbalance(&P.prices, imbalance, st.inv[(t, iron)], st.outflow[(t, iron)]);
+        let imbalance = prices::read_imbalance(&P.prices, imbalance, st.inv[(t, wood)], st.outflow[(t, wood)]);
         anchor0 * (P.price_speed * gap + P.price_flow * imbalance).clamp(-prices::MAX_STEP, prices::MAX_STEP).exp()
     };
     let (offered, today) = (step(kept + thrown + came), step(kept + came));
-    let got = st.price_anchor[(t, iron)];
+    let got = st.price_anchor[(t, wood)];
     assert!((got - offered).abs() <= 1e-12 * offered, "the anchor went to {got}, where the offered reading gives {offered} (and today's {today})");
     assert!((got - today).abs() > 1e-6 * today, "the test tells the readings apart: {got} against {today}");
 }

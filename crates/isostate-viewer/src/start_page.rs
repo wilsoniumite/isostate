@@ -47,6 +47,7 @@ use crate::saves::{self, Listed};
 use crate::ui::{self, BTN, INK, MUTED, RULE};
 use crate::UiFont;
 
+mod can_make;
 mod globe;
 mod menu;
 
@@ -71,6 +72,8 @@ pub struct PictureAsk {
     pub tip: Option<String>,
     /// the start chosen, by the core's word (`start:landfall`)
     pub start: Option<String>,
+    /// the old country's stop chosen, the first 1 (`old:1`, `OLD_COUNTRY`)
+    pub old: Option<usize>,
     /// with the planet's number (`seed:N`)
     pub seed: Option<u64>,
     /// with the globe (`globe,time`): 8 s of the globe's frames as fast as they come, the film
@@ -90,6 +93,8 @@ pub struct PictureAsk {
     /// with `globe-pick`, the region picked there (`pick:LAT/LON`, degrees north and east), and not
     /// beside the game's own
     pub pick: Option<(f64, f64)>,
+    /// `pick:home`: the game's own region picked, where the game puts it
+    pub pick_home: bool,
     /// with `globe-pick`, `stay`: the program closes after the region's picture, and Start here is
     /// not pressed (a game away from a kept region waits for its planet to be made)
     pub stay: bool,
@@ -145,6 +150,12 @@ pub fn wanted(argv: &[String], set: &[String]) -> Result<Option<Asked>, String> 
                             let n: usize = w["ready:".len()..].parse().map_err(|_| format!("--page-shot: {w} needs the ready planet's place in the row after ready:"))?;
                             pic.ready = Some(n.checked_sub(1).filter(|&k| k < crate::carried::READY.len()).ok_or_else(|| format!("--page-shot: {w}: the row has ready planets 1 to {}", crate::carried::READY.len()))?);
                         }
+                        // the game's own region, picked where the game puts it
+                        "pick:home" => {
+                            pic.pick_home = true;
+                            pic.globe = true;
+                            pic.globe_pick = true;
+                        }
                         w if w.starts_with("pick:") => {
                             let place = w["pick:".len()..].split_once('/').and_then(|(a, b)| Some((a.parse::<f64>().ok()?, b.parse::<f64>().ok()?)));
                             pic.pick = Some(place.filter(|(la, lo)| la.abs() <= 90.0 && lo.abs() <= 180.0).ok_or_else(|| format!("--page-shot: {w} needs a place after pick:, degrees north and east (pick:12.5/-40)"))?);
@@ -153,8 +164,12 @@ pub fn wanted(argv: &[String], set: &[String]) -> Result<Option<Asked>, String> 
                         }
                         w if w.starts_with("seed:") => pic.seed = Some(w["seed:".len()..].parse().map_err(|_| format!("--page-shot: {w} needs the planet's number after seed:"))?),
                         w if w.starts_with("tip:") => pic.tip = Some(w["tip:".len()..].to_string()),
+                        w if w.starts_with("old:") => {
+                            let n: usize = w["old:".len()..].parse().map_err(|_| format!("--page-shot: {w} needs the old country's stop after old:, 1 to {}", OLD_COUNTRY.len()))?;
+                            pic.old = Some(n.checked_sub(1).filter(|&k| k < OLD_COUNTRY.len()).ok_or_else(|| format!("--page-shot: {w}: the old country has stops 1 to {}", OLD_COUNTRY.len()))?);
+                        }
                         w if w.starts_with("start:") && starts().iter().any(|s| s.word == &w["start:".len()..]) => pic.start = Some(w["start:".len()..].to_string()),
-                        w => return Err(format!("--page-shot: {w} is not a word it takes: new, load, settings, credits, begin, seed:N, ready:N, globe (or planet), globe-pick, pick:LAT/LON, stay, flat, time, still, tip:NAME or start:WORD ({})", isostate_core::landfall::STARTS.join(", "))),
+                        w => return Err(format!("--page-shot: {w} is not a word it takes: new, load, settings, credits, begin, seed:N, ready:N, globe (or planet), globe-pick, pick:LAT/LON, pick:home, stay, flat, time, still, tip:NAME, old:N or start:WORD ({})", isostate_core::landfall::STARTS.join(", "))),
                     }
                 }
                 asked.mode = Mode::Picture(pic);
@@ -234,6 +249,13 @@ pub fn starts() -> Vec<StartKind> {
         .collect()
 }
 
+/// The people the settled start opens 1750 with: the island's `people` setting where it is set,
+/// else its default (`isostate_core::island::SETTINGS`, `pop0`).
+pub fn settled_people(island: &isostate_core::island::Island) -> f64 {
+    let i = isostate_core::island::SETTINGS.iter().position(|s| s.name == "people").expect("the people setting");
+    island.get(i).unwrap_or(isostate_core::island::SETTINGS[i].default).round()
+}
+
 /// The place of the start `word` among the page's starts (0, the game's own, where it is not offered).
 pub fn start_at(word: &str) -> usize {
     starts().iter().position(|s| s.word == word).unwrap_or(0)
@@ -251,6 +273,21 @@ pub const SEASONS: [(&str, Option<f32>); 5] = [("Clock", None), ("Spring", Some(
 /// How many times taller the hills may be drawn, as `--relief` takes it (`newland::relief`); the
 /// first is the game's own.
 pub const RELIEFS: [(&str, f32); 4] = [("1×", 1.0), ("1.5×", 1.5), ("2×", 2.0), ("3×", 3.0)];
+/// How full the half start's old country is in 1750, as the page offers it: a
+/// term, and the people a km² of its open land (`start.density`, the island's
+/// `density`; docs/rules/landfall.md, "Half settled"). The full one is England's
+/// of 1751; the thin one a fifth of it, the half start's before 21 December
+/// 2026, and the least the island's setting takes; the middle one half of it.
+pub const OLD_COUNTRY: [(&str, f64); 3] = [
+    ("Thin", isostate_core::landfall::ENGLAND_1751 / 5.0),
+    ("Middling", isostate_core::landfall::ENGLAND_1751 / 2.0),
+    ("Full", isostate_core::landfall::ENGLAND_1751),
+];
+/// Which of `OLD_COUNTRY` a new game opens on when nobody chooses. The release
+/// decides it: the full country is truer and plays slower in its later years
+/// (21 December 2026, the full one, as the core has it). Changing it is this
+/// line and the tests' expected command lines.
+pub const OLD_COUNTRY_USUAL: usize = 2;
 /// The island a game is on when nobody says (`--seed`).
 pub const SEED: u64 = 7;
 pub const SIZE: (u32, u32) = (1600, 1000);
@@ -288,6 +325,8 @@ impl Default for Choices {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum Field {
     Start,
+    /// how full the half start's old country is (`OLD_COUNTRY`)
+    OldCountry,
     Seed,
     To,
     Advance,
@@ -299,12 +338,13 @@ pub enum Field {
 }
 
 impl Field {
-    pub const NEW: [Field; 4] = [Field::Start, Field::Seed, Field::To, Field::Advance];
+    pub const NEW: [Field; 5] = [Field::Start, Field::OldCountry, Field::Seed, Field::To, Field::Advance];
     pub const DISPLAY: [Field; 4] = [Field::Season, Field::Relief, Field::Size, Field::View];
 
     pub fn label(self) -> &'static str {
         match self {
             Field::Start => "Start",
+            Field::OldCountry => "Old country",
             Field::Seed => "Planet",
             Field::To => "Last year",
             Field::Advance => "Opens in",
@@ -320,6 +360,7 @@ impl Field {
     pub fn says(self) -> &'static str {
         match self {
             Field::Start => "Half settled begins with towns on half the region. Settled fills it, and Landfall begins with one harbour town. Each start sets the people of 1750.",
+            Field::OldCountry => "How thickly the old country is peopled in 1750, a km\u{00b2} of its open land. England in 1751 had 45. A fuller country plays slower in its later years.",
             Field::Seed => "The planet's number and its settings make its landscape. On the globe shows the planet and picks the region.",
             Field::To => "The game ends after this year. Resuming a saved game preserves its original end year.",
             Field::Advance => "The region develops from 1750 until you take control in January of the selected year.",
@@ -332,12 +373,13 @@ impl Field {
 
     /// Whether its options are laid side by side (else it steps, with - and +).
     pub fn laid_out(self) -> bool {
-        matches!(self, Field::Start | Field::Season | Field::Relief)
+        matches!(self, Field::Start | Field::OldCountry | Field::Season | Field::Relief)
     }
 
-    /// Every field is shown on every start.
-    pub fn shown(self, _c: &Choices) -> bool {
-        true
+    /// Whether the field is shown on the start chosen: the old country is the half start's alone
+    /// (the settled start fills the region and landfall has none; their people are their own).
+    pub fn shown(self, c: &Choices) -> bool {
+        self != Field::OldCountry || c.start_word() == "half"
     }
 }
 
@@ -378,6 +420,7 @@ impl Choices {
     pub fn options(&self, f: Field) -> (Vec<String>, usize) {
         match f {
             Field::Start => (starts().iter().map(|s| s.name.to_string()).collect(), self.start),
+            Field::OldCountry => (OLD_COUNTRY.iter().map(|(term, v)| format!("{term} {v:.0}")).collect(), self.old_country()),
             Field::Season => (SEASONS.iter().map(|s| s.0.to_string()).collect(), self.season),
             Field::Relief => (RELIEFS.iter().map(|s| s.0.to_string()).collect(), self.relief),
             _ => (vec![self.value(f)], 0),
@@ -403,6 +446,12 @@ impl Choices {
     /// lives there (`--island` on the command line still takes them).
     pub fn island_said(&self) -> Island {
         let mut out = Island::default();
+        // the half start's old country, said where it is not as the core has it (England's)
+        let (i, _) = isostate_core::island::setting("density").expect("the island has a density");
+        let full = OLD_COUNTRY[self.old_country()].1;
+        if self.start_word() == "half" && full != isostate_core::island::default_of(i, false) {
+            out.density = Some(full);
+        }
         // the globe, on the new land, with each knob inside its range that is not as the planet has it;
         // the island maker's land is said (`globe=0`), since the globe is the land as it comes
         if self.island.on_globe() {
@@ -425,8 +474,17 @@ impl Choices {
     /// the planet comes but for that planet's knobs, in the region the planet chooses itself or the
     /// one its knobs put by hand (`lat=`, `lon=`). The people's settings are no part of the planet.
     pub fn ready(&self) -> Option<usize> {
-        let planet = Island { people: None, towns: None, ..self.island_said() };
+        let planet = Island { people: None, towns: None, density: None, ..self.island_said() };
         crate::carried::READY.iter().position(|r| r.seed == self.seed && Island::parse(r.knobs).ok().as_ref() == Some(&planet))
+    }
+
+    /// Which of `OLD_COUNTRY` is chosen: the one the island's density is nearest, or
+    /// `OLD_COUNTRY_USUAL` where nobody chose.
+    pub fn old_country(&self) -> usize {
+        match self.island.density {
+            Some(d) => (0..OLD_COUNTRY.len()).min_by(|&a, &b| (OLD_COUNTRY[a].1 - d).abs().total_cmp(&(OLD_COUNTRY[b].1 - d).abs())).unwrap_or(OLD_COUNTRY_USUAL),
+            None => OLD_COUNTRY_USUAL,
+        }
     }
 
     /// The new game's island, as the globe is asked for it (globe.rs, `ask_of`).
@@ -461,6 +519,7 @@ impl Choices {
                     self.island.people = None;
                 }
             }
+            Field::OldCountry => self.island.density = Some(OLD_COUNTRY[i.min(OLD_COUNTRY.len() - 1)].1),
             Field::Season => self.season = i.min(SEASONS.len() - 1),
             Field::Relief => self.relief = i.min(RELIEFS.len() - 1),
             _ => {}
@@ -546,7 +605,15 @@ impl Choices {
     pub fn line(&self, f: Field) -> String {
         match f {
             Field::Start if self.landfall() => format!("One harbour town with {} people.", ui::thousands(isostate_core::island::LANDFALL_PEOPLE.0 as f32)),
+            // the settled start's people, as the island's setting has them (21 December 2026: it
+            // opens with a third of the half start's people, and the card said nothing of it)
+            Field::Start if self.start_word() == "settled" => format!("Towns across the region, {} people in 1750.", ui::thousands(settled_people(&self.island) as f32)),
             Field::Start => starts().get(self.start).map_or(String::new(), |s| s.line.to_string()),
+            Field::OldCountry => match self.old_country() {
+                i if i + 1 == OLD_COUNTRY.len() => "People a km\u{00b2}, as in England in 1751. Slowest after 1900.".into(),
+                0 => "People a km\u{00b2}, a fifth of England's. Plays fastest.".into(),
+                _ => "People a km\u{00b2}, half of England's.".into(),
+            },
             Field::Seed => match (self.island.lat, self.island.lon) {
                 (Some(la), Some(lo)) => format!("Region at {}, picked on the globe.", island_map::lat_lon_words(la, lo)),
                 _ => "The game's own region. Pick another on the globe.".into(),
@@ -793,7 +860,7 @@ impl Page {
                 // (the row of ready-made planets first, New Planet last in it)
                 v.extend((0..crate::carried::READY.len()).map(Focus::Ready));
                 v.push(Focus::NewPlanet);
-                v.extend(Field::NEW.into_iter().map(Focus::Field));
+                v.extend(Field::NEW.into_iter().filter(|f| f.shown(&self.choices)).map(Focus::Field));
                 v.extend([Focus::Draw, Focus::Begin, Focus::Globe]);
             }
         }
@@ -1009,6 +1076,9 @@ fn page_for(mode: Mode, t0: std::time::Instant) -> Page {
     if let Some(s) = picture.as_ref().and_then(|p| p.seed) {
         choices.seed = s.clamp(1, MOST_SEED);
     }
+    if let Some(i) = picture.as_ref().and_then(|p| p.old) {
+        choices.set(Field::OldCountry, i);
+    }
     let saves = saves::listed_in(&saves::folder());
     eprintln!("the start page: {} saved game{} in {}", saves.len(), if saves.len() == 1 { "" } else { "s" }, saves::folder().display());
     let mut page = Page { choices, saves, focus: Focus::Start, screen: Screen::Home, said: None, mode, typing: None, naming: None, go: None, confirm: None, t0, deleting: None, relist: true, open_globe: false };
@@ -1041,12 +1111,13 @@ pub fn plugin(app: &mut App, asked: Option<Asked>, t0: std::time::Instant) {
     if let Some(a) = &asked {
         app.insert_resource(page_for(a.mode.clone(), t0));
     }
+    app.init_resource::<can_make::Row>();
     app.insert_resource(PageSize(asked.as_ref().map_or(SIZE, window_size)))
         .add_systems(OnEnter(AtMenu), (enter, setup).chain())
         // (after the pointer's own pass over the buttons, so that a button Enter presses stays pressed for the cards to see)
         // (the page asleep while the globe is open in its window: the keys go to the globe alone)
         .add_systems(PreUpdate, keys.after(bevy::input::InputSystems).after(bevy::ui::UiSystems::Focus).after(crate::tips::escape).run_if(globe::awake).run_if(in_state(Program::Menu)))
-        .add_systems(Update, (ui::button_colours, ui::row_colours, ui::wheel_lists, ui::scroll_thumbs, (pointer, presses, draw, relist_saves, draw_ready).chain().run_if(globe::awake), save_titles, draw_screens, fit, news_count, up_after, saved, go).chain().run_if(in_state(AtMenu)));
+        .add_systems(Update, (ui::button_colours, ui::row_colours, ui::wheel_lists, ui::scroll_thumbs, (pointer, presses, draw, relist_saves, draw_ready, can_make::draw_row).chain().run_if(globe::awake), save_titles, draw_screens, fit, news_count, up_after, saved, go).chain().run_if(in_state(AtMenu)));
     globe::plugin(app);
     if let Some(p) = picture {
         let globe = p.globe;
@@ -1065,6 +1136,8 @@ pub fn plugin(app: &mut App, asked: Option<Asked>, t0: std::time::Instant) {
 fn enter(world: &mut World) {
     // a planet made on the page is held in hand, so that a region moved on it is laid flat at once
     isostate_core::globeland::hold_planets(true);
+    // (the page is laid anew with its Can make row empty, and a game may have made the region since)
+    world.insert_resource(can_make::Row::default());
     if !world.contains_resource::<Page>() {
         let page = page_for(Mode::Window, std::time::Instant::now());
         world.insert_resource(page);
@@ -1355,7 +1428,17 @@ fn planet_row(c: &mut ChildSpawnerCommands, f: &Handle<Font>) {
             let r = ready.get(i);
             let (focus, press) = if r.is_some() { (Focus::Ready(i), Press::Ready(i)) } else { (Focus::NewPlanet, Press::NewPlanet) };
             let (name, says) = r.map_or(("New Planet", NEW_PLANET_SAYS), |r| (r.name, r.says));
-            row.spawn((Node { flex_direction: FlexDirection::Column, align_items: AlignItems::Center, row_gap: Val::Px(5.0), width: Val::Px(80.0), ..default() }, Interaction::default(), FocusPolicy::Block, press, tip(name, says)))
+            // a ready planet's tooltip says what its region can make (can_make.rs)
+            let mut chip_tip = tip(name, says);
+            if let Some(said) = r.and_then(|r| Island::parse(r.knobs).ok().and_then(|i| can_make::carried(r.seed, &i))) {
+                let mut body = (*chip_tip.body).clone();
+                body.rows = std::iter::once(("Can make".to_string(), format!("{} of {} goods", said.can, said.of)))
+                    .chain(said.lacks.iter().take(3).map(|(w, n)| (format!("No {w}"), crate::clock::count(*n, "good"))))
+                    .map(|(a, b)| (crate::words::plain(a), crate::words::plain(b)))
+                    .collect();
+                chip_tip.body = std::sync::Arc::new(body);
+            }
+            row.spawn((Node { flex_direction: FlexDirection::Column, align_items: AlignItems::Center, row_gap: Val::Px(5.0), width: Val::Px(80.0), ..default() }, Interaction::default(), FocusPolicy::Block, press, chip_tip))
                 .with_children(|ch| {
                     ch.spawn((
                         Node { width: Val::Px(50.0), height: Val::Px(50.0), border: UiRect::all(Val::Px(2.0)), border_radius: BorderRadius::MAX, justify_content: JustifyContent::Center, align_items: AlignItems::Center, ..default() },
@@ -1369,7 +1452,8 @@ fn planet_row(c: &mut ChildSpawnerCommands, f: &Handle<Font>) {
                             d.spawn((ui::text(f, "+", 26.0, INK), PlusSign));
                         }
                     });
-                    ch.spawn(ui::text(f, name, 12.5, INK));
+                    // (on one line, as every name in the row: "Average world" is a little wider than its chip's place)
+                    ch.spawn((ui::text(f, name, 12.5, INK), TextLayout::default().with_no_wrap()));
                 });
         }
     });
@@ -1405,6 +1489,10 @@ fn new_card(row: &mut ChildSpawnerCommands, f: &Handle<Font>) {
         planet_row(c, f);
         for field in Field::NEW {
             field_row(c, f, field);
+            // what the planet's region can make, under the planet (can_make.rs)
+            if field == Field::Seed {
+                can_make::row(c, f);
+            }
         }
         c.spawn(Node { margin: UiRect::top(Val::Px(10.0)), column_gap: Val::Px(10.0), align_items: AlignItems::Center, ..default() }).with_children(|b| {
             b.spawn((
@@ -1711,7 +1799,7 @@ fn act(page: &mut Page, press: Press) {
                 draw_another(page);
             }
             let old = &page.choices.island;
-            page.choices.island = Island { globe: old.globe, people: old.people, towns: old.towns, ..Island::default() };
+            page.choices.island = Island { globe: old.globe, people: old.people, towns: old.towns, density: old.density, ..Island::default() };
             page.focus = Focus::NewPlanet;
             page.open_globe = true;
         }
@@ -1776,7 +1864,7 @@ fn choose_ready(page: &mut Page, i: usize) -> bool {
     let Some(r) = crate::carried::READY.get(i) else { return false };
     page.choices.seed = r.seed;
     let old = &page.choices.island;
-    page.choices.island = Island { globe: old.globe, people: old.people, towns: old.towns, ..Island::parse(r.knobs).unwrap_or_default() };
+    page.choices.island = Island { globe: old.globe, people: old.people, towns: old.towns, density: old.density, ..Island::parse(r.knobs).unwrap_or_default() };
     page.focus = Focus::Ready(i);
     true
 }
@@ -2125,7 +2213,7 @@ struct Shooting {
 /// shaders made and What's new read, take its picture, and with `begin` press
 /// Begin, starting the game it would start with a picture of its own.
 #[allow(clippy::too_many_arguments)]
-fn shoot(mut commands: Commands, mut s: ResMut<Shooting>, mut page: ResMut<Page>, wn: Res<crate::whats_new::WhatsNew>, waiting: Res<crate::PipelinesWaiting>, mut tips: ResMut<crate::tips::Tips>, mut exit: MessageWriter<AppExit>, mut loading: ResMut<crate::loading::Loading>, mut next: ResMut<NextState<crate::program::Program>>) {
+fn shoot(mut commands: Commands, mut s: ResMut<Shooting>, mut page: ResMut<Page>, wn: Res<crate::whats_new::WhatsNew>, waiting: Res<crate::PipelinesWaiting>, mut tips: ResMut<crate::tips::Tips>, mut exit: MessageWriter<AppExit>, mut loading: ResMut<crate::loading::Loading>, mut next: ResMut<NextState<crate::program::Program>>, can_make: Res<can_make::Row>) {
     s.frames += 1;
     // the pointer rests on a name, as a script's does (tips.rs), long enough for its tooltip to lock
     if tips.aim.is_none() {
@@ -2136,7 +2224,8 @@ fn shoot(mut commands: Commands, mut s: ResMut<Shooting>, mut page: ResMut<Page>
         None => {
             let held = *s.held.get_or_insert_with(std::time::Instant::now);
             let pending = waiting.pending();
-            let ready = (wn.ready || held.elapsed().as_secs_f32() > 10.0) && pending == 0 && (s.ask.tip.is_none() || held.elapsed().as_secs_f32() > 2.5);
+            // (and what the region can make, read on a thread for a planet not carried: can_make.rs)
+            let ready = (wn.ready || held.elapsed().as_secs_f32() > 10.0) && pending == 0 && (s.ask.tip.is_none() || held.elapsed().as_secs_f32() > 2.5) && !can_make.pending();
             if s.frames < 20 || (!ready && held.elapsed().as_secs_f32() < 45.0) {
                 return;
             }
@@ -2273,6 +2362,9 @@ mod tests {
         assert!(p.globe && !p.globe_pick, "the planet's picture is the globe's");
         // (the settings screen's words went with it)
         assert!(wanted(&line("--page-shot p.png,island:stone=0.5"), &[]).unwrap_err().contains("island:stone"));
+        // the old country's stop, the first 1
+        assert!(matches!(wanted(&line("--page-shot p.png,new,old:1"), &[]).unwrap().unwrap().mode, Mode::Picture(PictureAsk { old: Some(0), .. })));
+        assert!(wanted(&line("--page-shot p.png,old:4"), &[]).unwrap_err().contains("stops 1 to 3"));
         assert!(wanted(&line("--start-page --landfall"), &[]).unwrap_err().contains("--landfall is an option of a game"));
         assert!(wanted(&line("--page-shot"), &[]).is_err());
         assert!(wanted(&line("--page-shot p.png,blue"), &[]).unwrap_err().contains("blue"));
@@ -2436,6 +2528,46 @@ mod tests {
         assert!(c.advances().iter().all(|a| 1751 + *a as i64 <= c.to));
     }
 
+    /// The half start's old country: each stop begins a game that full, is kept and comes back,
+    /// and the row is the half start's alone.
+    #[test]
+    fn the_old_country_is_chosen_kept_and_begun() {
+        let usual = Choices::default();
+        assert_eq!(usual.old_country(), OLD_COUNTRY_USUAL);
+        assert!(Field::OldCountry.shown(&usual));
+        assert_eq!(usual.options(Field::OldCountry).0, ["Thin 9", "Middling 23", "Full 45"]);
+        for (i, &(_, density)) in OLD_COUNTRY.iter().enumerate() {
+            let mut c = Choices::default();
+            c.set(Field::OldCountry, i);
+            assert_eq!(c.lit(Field::OldCountry).iter().position(|&on| on), Some(i));
+            // the game it begins is that full, by its command line, as the program reads it
+            let a = crate::parse(&c.args()).unwrap();
+            let ask = MapAsk { seed: a.seed, start: crate::start_word(a.landfall, a.settled), island: a.island.clone() };
+            assert_eq!(island_map::params_for(&ask).unwrap().start.density, density, "{:?}", c.args());
+            // England's is the core's own, and said by nothing
+            assert_eq!(c.args() == ["--new"], density == isostate_core::landfall::ENGLAND_1751, "{:?}", c.args());
+            // kept, and read back
+            let back = Choices::from_text(&c.to_text());
+            assert_eq!((back.old_country(), &back), (i, &c));
+            // a ready planet or a planet of one's own keeps it
+            let mut page = page_of(c.clone(), vec![]);
+            assert!(choose_ready(&mut page, 0));
+            assert_eq!(page.choices.old_country(), i);
+        }
+        assert_eq!(OLD_COUNTRY[OLD_COUNTRY_USUAL].1, isostate_core::landfall::ENGLAND_1751, "main opens on the full country; a release that opens on another changes the expected lines above");
+        // the settled start and landfall have no old country: the row is hidden and nothing is said
+        for start in ["settled", "landfall"] {
+            let mut c = Choices::default();
+            c.set(Field::OldCountry, 0);
+            c.set(Field::Start, start_at(start));
+            assert!(!Field::OldCountry.shown(&c) && c.island_said().density.is_none());
+            assert!(!c.args().iter().any(|w| w.contains("density")));
+            let mut page = page_of(c, vec![]);
+            page.show(Screen::NewGame);
+            assert!(!page.order().contains(&Focus::Field(Field::OldCountry)));
+        }
+    }
+
     /// Every choice and button is reached by the keys alone: Down goes through
     /// all of them and round, and Left or Right changes every field.
     #[test]
@@ -2466,7 +2598,11 @@ mod tests {
                 _ => Vec::new(),
             };
             for f in fields {
-                assert!(order.contains(&Focus::Field(f)), "{f:?}");
+                // (the old country is the half start's row alone, and the keys pass it by elsewhere)
+                assert_eq!(order.contains(&Focus::Field(f)), f.shown(&page.choices), "{f:?}");
+                if !f.shown(&page.choices) {
+                    continue;
+                }
                 let before = page.choices.clone();
                 page.choices.step(f, 1);
                 if page.choices == before {
@@ -2487,6 +2623,10 @@ mod tests {
         assert!(c.line(Field::Start).contains("5,000"));
         assert!(!Field::Start.says().contains("5,000"));
         assert!(!c.line(Field::Start).contains("settlers"));
+        // the settled start says its people too
+        c.set(Field::Start, start_at("settled"));
+        assert_eq!(c.line(Field::Start), format!("Towns across the region, {} people in 1750.", ui::thousands(settled_people(&c.island) as f32)));
+        assert!(settled_people(&c.island) > 100_000.0);
     }
 
     #[test]

@@ -34,6 +34,8 @@ pub enum Fig {
     Share,
     /// an index on 100
     Index,
+    /// so many times: 3.10×
+    Times,
 }
 
 impl Fig {
@@ -59,6 +61,7 @@ impl Fig {
                 }
             }
             Fig::Index => format!("{v:.0}"),
+            Fig::Times => format!("{v:.2}\u{00d7}"),
         }
     }
 }
@@ -102,6 +105,8 @@ pub enum TownOf {
     Dwellers,
     /// its mean wage
     Wage,
+    /// its real income
+    Living,
 }
 
 /// What a spark draws a line of.
@@ -245,6 +250,7 @@ fn read_one(src: &Src, r: &Replay, span: Option<&crate::ui::MonthSpan>) -> Optio
                 TownOf::People => (&r.town_pop, Fig::Count),
                 TownOf::Dwellers => (&r.town_urban, Fig::Count),
                 TownOf::Wage => (&r.town_wage, Fig::Coin),
+                TownOf::Living => (&r.town_living, Fig::Times),
             };
             if *t >= r.n_towns || table.is_empty() {
                 return None;

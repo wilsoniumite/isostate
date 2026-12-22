@@ -131,10 +131,13 @@ fn page(p: &mut ChildSpawnerCommands, f: &Handle<Font>, images: &mut Assets<Imag
     term_tip(p, f, "Town", &crate::fmt_pop(r.town_urban.get(i).copied().unwrap_or(0.0)), Some(people("Town", "Those who live on its built ground.", TownOf::Dwellers)));
     if let Some(w) = r.town_wage.get(i).copied().filter(|w| w.is_finite() && *w > 0.0) {
         // a click opens the wage card under the row (wage_card.rs); the figure is the year's mean,
-        // named, since the card under the page gives the month's with its own date
+        // named so, since the card under it gives December's and the town's small lines the
+        // month on the clock (until 21 December 2026 it read "£6.24 · 1899" beside a card's
+        // £6.35 and a month's £6.46, three wages for one town)
         let tip = people("Wage", "What a month's work paid in the town and its market area, on the mean of the year. A click opens what holds it.", TownOf::Wage);
-        crate::wage_card::wage_row(p, f, &format!("{} \u{b7} {year}", crate::overlay::coin(w)), tip, wage_open);
+        crate::wage_card::wage_row(p, f, &format!("{} \u{b7} mean of {year}", crate::overlay::coin(w)), tip, wage_open);
     }
+    living(p, f, r, k, t);
     if let Some((here, all)) = crate::goods_card::methods_count(r, k, t) {
         p.spawn((Node { justify_content: JustifyContent::SpaceBetween, align_items: AlignItems::Center, column_gap: Val::Px(10.0), ..default() }, tip("Methods", "The methods known in this town, of those known anywhere in the region that year."), crate::overlay::MarkRow)).with_children(|row| {
             row.spawn((text(f, "Methods", 14.0, MUTED), TextLayout::default().with_no_wrap()));
@@ -151,6 +154,19 @@ fn page(p: &mut ChildSpawnerCommands, f: &Handle<Font>, images: &mut Assets<Imag
         crate::wage_card::card(p, f, images, r, k, Some(t));
     }
     trade(p, f, r, k, t, year);
+}
+
+/// The town's real income beside the region's, on its page and on its wage card: the number people
+/// weigh when they move (`measure::living`).
+pub fn living(p: &mut ChildSpawnerCommands, f: &Handle<Font>, r: &Replay, k: usize, t: usize) {
+    use crate::overlay::measure::{living, living_region, times, why_move};
+    let (Some(here), Some(region)) = (living(r, k, t), living_region(r, k)) else { return };
+    let name = r.header.towns.get(t).map_or("Town", |x| x.name.as_str());
+    let g = crate::words::glossary();
+    let rows = vec![crate::tips::row(name, times(here)), crate::tips::row("Region", times(region)), crate::tips::row("Against the region", format!("{:+.0}%", 100.0 * (here / region - 1.0)))];
+    let says = format!("What a worker's household can spend after house rent, over a bare living at the town's prices. {}", why_move(r, k));
+    let body = crate::tips::TipBody { term: "Real income".into(), value: Some(times(here)), says: g.pieces(&says, Some("real_income")), rows, spark: Some(Spark::one(Src::Town(t, TownOf::Living))), ..default() };
+    term_tip(p, f, "Real income", &format!("{} \u{b7} region {}", times(here), times(region)), Some(crate::tips::Tip::new("Real income", body)));
 }
 
 /// The town's trade: its largest partners, each a row with two bars on one scale.

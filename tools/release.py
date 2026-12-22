@@ -271,7 +271,7 @@ def third_party(root, triples, newline):
 FIRST_GAME = """  Planet 7, the first game's, comes ready made, and so do the five the start page offers in a
   row: a game on any of them begins at once. Any other planet takes a minute or more to
   make the first time it is asked for, and is kept; the menu says how far it has got.
-  Games saved by version 0.7 and before are played in the version that made them. This one
+  Games saved by version 0.8 and before are played in the version that made them. This one
   keeps its games in a folder of their own.
 """
 
@@ -285,11 +285,11 @@ def player_readme(version, commit, day, platform):
 
 A region's economy from 1750, played as a small diorama: its towns, works, roads and railways
 grow as its people trade, and you watch it, ask why a thing is there, and change it by hand.
-The region is a piece of a small planet, 168 km by 240 km, made from a number.
+The region is a piece of a small planet, 336 km by 240 km, made from a number.
 
 """
     start_page = f"""  It opens on a menu. Start game begins on planet 7, Continue goes on with the last game, and
-  Generate planet opens the map of a new one. {program} --help lists what a command line can
+  On the globe opens a planet to choose a region on. {program} --help lists what a command line can
   ask for.
 
 """
@@ -370,7 +370,7 @@ def windows_readme(version, commit, day):
 
 A region's economy from 1750, played as a small diorama: its towns, works, roads and railways
 grow as its people trade, and you watch it, ask why a thing is there, and change it by hand.
-The region is a piece of a small planet, 168 km by 240 km, made from a number.
+The region is a piece of a small planet, 336 km by 240 km, made from a number.
 
 TO PLAY
   Unpack the whole folder anywhere you like (the Desktop, Documents) and double-click
@@ -378,7 +378,7 @@ TO PLAY
   it closes the game. Press H in the game for every key.
 {FIRST_GAME}
   It opens on a menu. Start game begins on planet 7, Continue goes on with the last game, and
-  Generate planet opens the map of a new one. {program} --help lists what a command line can
+  On the globe opens a planet to choose a region on. {program} --help lists what a command line can
   ask for.
 
 WHAT IT NEEDS

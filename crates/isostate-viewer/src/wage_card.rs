@@ -72,6 +72,9 @@ pub struct Year {
     pub other: f64,
     /// Each class's mark over the wage, the towns' weighted by their work (NaN with none).
     pub next_over: [f64; K],
+    /// Whether the year has its marks: a save keeps none, and a game opened from one has them
+    /// again for its last year only (live.rs).
+    pub marks: bool,
     pub spend: [f64; 3],
     pub labour_in_machinery: f64,
     pub floor: f64,
@@ -127,6 +130,7 @@ pub fn year_of(tasks: Option<&TasksYear>, gauges: Option<&GaugeYear>) -> Option<
         y.meant = std::array::from_fn(|k| share(t.aim[k], t.work[k]));
         // (a year opened from a save has no marks: nought there is none)
         y.next_over = t.next_over.map(|v| if v > 0.0 { v } else { f64::NAN });
+        y.marks = !t.town_next.is_empty();
         y.towns = (0..t.town_work.len())
             .map(|i| {
                 let work = t.town_work[i];
@@ -222,6 +226,10 @@ pub fn card(p: &mut ChildSpawnerCommands, f: &Handle<Font>, images: &mut Assets<
             let says = "What a month's work pays, the mean of the towns weighted by their people over the year.";
             line(p, f, "Wage", &format!("{}/mo", crate::overlay::coin(w)), tip("Wage", Some(format!("{}/mo", crate::overlay::coin(w))), says, Vec::new()));
         }
+        // and for a town what its households can buy, against the region
+        if let Some(t) = town {
+            crate::town_page::living(p, f, r, k, t);
+        }
         let Some(y) = y else {
             p.spawn(text(f, "No figures for this year", 13.0, MUTED));
             return;
@@ -258,7 +266,7 @@ fn holds(p: &mut ChildSpawnerCommands, f: &Handle<Font>, r: &Replay, k: usize, y
         tip(
             "What holds it",
             None,
-            "A wage cannot stay above what a machine costs for the last task still done by a worker. Each mark is the wage at which a class's next task goes to a machine. No figure holds the wage up from below.",
+            "Each mark is the wage at which a machine would take a class's next task, not what machines do now. A mark at the wage is a class where machines take tasks now, and they hold the wage there. A mark above it is a class no machine takes more of until the wage climbs to it. No figure holds the wage up from below.",
             Vec::new(),
         ),
     );
@@ -267,8 +275,17 @@ fn holds(p: &mut ChildSpawnerCommands, f: &Handle<Font>, r: &Replay, k: usize, y
         Some(t) => y.towns.get(t).and_then(|ty| ty.next.iter().flatten().next()).map(|n| n.now),
         None => replay::monthly(r, "wage", k * 12 + 11, 1).first().map(|&v| f64::from(v)),
     };
+    let by = match town {
+        Some(t) => y.towns.get(t).map_or([0.0; K], |ty| ty.by_machine),
+        None => y.by_machine,
+    };
+    if let Some(note) = no_marks(y) {
+        p.spawn(text(f, note, 13.0, MUTED));
+        return;
+    }
+    let none = if by.iter().any(|v| *v > 0.0) { NONE_FURTHER } else { NO_MACHINE };
     let Some(w) = w.filter(|w| w.is_finite() && *w > 0.0) else {
-        p.spawn(text(f, "No machine found for any task", 13.0, MUTED));
+        p.spawn(text(f, none, 13.0, MUTED));
         return;
     };
     // each class's mark, in money a month, with its machine where the town's year names one
@@ -280,7 +297,7 @@ fn holds(p: &mut ChildSpawnerCommands, f: &Handle<Font>, r: &Replay, k: usize, y
         })
         .collect();
     if marks.is_empty() {
-        p.spawn(text(f, "No machine found for any task", 13.0, MUTED));
+        p.spawn(text(f, none, 13.0, MUTED));
         return;
     }
     // a log scale from a little under the wage to a little over the highest mark
@@ -305,27 +322,63 @@ fn holds(p: &mut ChildSpawnerCommands, f: &Handle<Font>, r: &Replay, k: usize, y
         });
     };
     let coin = |v: f64| format!("{}/mo", crate::overlay::coin(v as f32));
-    row(p, "December", None, &coin(w), tip("December", Some(coin(w)), "The wage in December, the line across the scale. Each dot is a class's mark at December's prices.", Vec::new()));
+    row(p, "December", None, &coin(w), tip("December", Some(coin(w)), &format!("The wage in December {}, the line across the scale. The wage named above it is the year's mean. Each dot is a class's mark at December's prices.", r.y0 + k as i32), Vec::new()));
     let mut marks = marks;
     marks.sort_by(|a, b| a.1.total_cmp(&b.1));
-    for (k, v, next) in marks {
+    for &(k, v, next) in &marks {
         let label = CLASS_LABELS[k];
         let at_wage = (v - w).abs() <= 1e-4 * w;
-        let value = if at_wage { "at the wage".to_string() } else { coin(v) };
+        let value = mark_value(at_wage, by[k], &coin(v));
         let mut rows = Vec::new();
         if let Some(n) = next {
-            rows.push(("Machine".to_string(), machine_word(&n.name)));
+            rows.push(("Next machine".to_string(), machine_word(&n.name)));
             rows.push(("Unit cost".to_string(), coin(n.cost)));
             rows.push(("Wage over unit cost".to_string(), format!("{:.2}", w / n.cost)));
         } else {
             rows.push(("Over the wage".to_string(), format!("{:.2}\u{00d7}", v / w)));
         }
-        let says = if at_wage {
-            "Machines take this class's tasks up to the wage. The wage holds where a worker and a machine cost the same for the next task."
-        } else {
-            "The wage at which the next task of this class goes to a machine. Below it, workers do the task for less."
-        };
-        row(p, label, Some(v), &value, tip(label, Some(value.clone()), says, rows));
+        row(p, label, Some(v), &value, tip(label, Some(value.clone()), mark_says(at_wage, by[k]), rows));
+    }
+    // the classes machines work in that no machine reaches further in
+    let done: Vec<&str> = (0..K).filter(|&c| c != PRESENCE && by[c] > 0.0 && !marks.iter().any(|m| m.0 == c)).map(|c| CLASS_LABELS[c]).collect();
+    if !done.is_empty() {
+        p.spawn(text(f, &format!("{}: {}", done.join(", "), NONE_FURTHER.to_lowercase()), 13.0, MUTED));
+    }
+}
+
+const NO_MACHINE: &str = "No machine found for any task yet";
+const NONE_FURTHER: &str = "No machine reaches past the tasks machines do now";
+const NOT_KEPT: &str = "Not kept in a saved game: the years played since it was opened have them";
+
+/// The line the card gives in place of the marks for a year that has none kept: one played
+/// before the save it was opened from.
+pub fn no_marks(y: &Year) -> Option<&'static str> {
+    (!y.marks).then_some(NOT_KEPT)
+}
+
+/// A mark's figure on the card: "at the wage" where machines take the class's tasks now, and
+/// otherwise the wage the next task goes at, called the first where machines do none of the class
+/// yet (an 1899 card read "Clerking £39.8/mo" over 0% of clerking by machine, and was taken for
+/// clerks' pay held there).
+pub fn mark_value(at_wage: bool, by_machine: f64, coin: &str) -> String {
+    if at_wage {
+        "at the wage".to_string()
+    } else if by_machine > 0.0 {
+        format!("next at {coin}")
+    } else {
+        format!("first at {coin}")
+    }
+}
+
+/// What a mark's tooltip says: a class where machines take tasks now, one where they have taken
+/// some and would take the next above the wage, or one where they have taken none.
+pub fn mark_says(at_wage: bool, by_machine: f64) -> &'static str {
+    if at_wage {
+        "Machines take this class's tasks now, up to where a worker and a machine cost the same. The wage cannot climb past it without their taking more."
+    } else if by_machine > 0.0 {
+        "Machines do some of this class's tasks. The next goes to a machine only once the wage climbs to this mark. Below it, workers do the task for less."
+    } else {
+        "No machine does this class's tasks yet. This is the wage at which one would take the first. It holds nothing until the wage climbs to it."
     }
 }
 
@@ -521,7 +574,7 @@ pub fn said(r: &Replay, k: usize, town: Option<usize>) -> String {
                 Some(t) => y.towns.get(t).and_then(|ty| ty.next[c].as_ref()).map(|n| format!("{} at December's {} by {} (unit {})", fig(n.wage), fig(n.now), n.name, fig(n.cost))),
                 None => Some(y.next_over[c]).filter(|v| v.is_finite()).map(|v| format!("x{} December's", fig(v))),
             };
-            format!("{} {}", CLASS_LABELS[c].to_lowercase(), m.unwrap_or("none".to_string()))
+            format!("{} {}", CLASS_LABELS[c].to_lowercase(), m.unwrap_or(if y.marks { "none" } else { "not kept" }.to_string()))
         })
         .collect();
     let (by, meant) = match town {
@@ -584,5 +637,42 @@ mod tests {
     fn a_machine_s_name_reads_as_words() {
         assert_eq!(machine_word("office_computing"), "Office computing");
         assert_eq!(machine_word("drive"), "Drive");
+    }
+
+    // An explorer's 1924 card said "No machine found for any task" over hauling 38% by machine:
+    // the year came from a save, which keeps no marks. Such a year says so; a year played has its
+    // marks, and where machines work but none reaches further the card says that instead.
+    #[test]
+    fn a_year_from_a_save_says_its_marks_were_not_kept() {
+        let mut t = TasksYear { work: [10.0, 4.0, 1.0, 2.0, 3.0], held: [4.0, 0.0, 2.0, 0.0, 0.0], ..Default::default() };
+        let saved = year_of(Some(&t), None).unwrap();
+        assert!(!saved.marks);
+        assert_eq!(no_marks(&saved), Some(NOT_KEPT));
+        t.town_next = vec![std::array::from_fn(|_| None)];
+        let played = year_of(Some(&t), None).unwrap();
+        assert!(played.marks);
+        assert_eq!(no_marks(&played), None);
+        assert!(!NOT_KEPT.contains("No machine") && !NONE_FURTHER.contains("found"));
+    }
+
+    // Another read "Clerks' pay is held at 5.6 times the wage by office machines" over 0% of
+    // clerking by machine. The mark is where a machine would take the first task; the tooltip of a
+    // class machines do none of must say it holds nothing yet, and only a mark at the wage holds it.
+    #[test]
+    fn a_mark_over_a_class_machines_do_none_of_holds_nothing_yet() {
+        assert!(mark_says(false, 0.0).contains("No machine does this class's tasks yet"));
+        assert!(mark_says(false, 0.0).contains("holds nothing"));
+        assert!(mark_says(false, 0.2).contains("Machines do some"));
+        assert!(mark_says(true, 0.2).contains("take this class's tasks now"));
+        assert_eq!(mark_value(false, 0.0, "£39.8/mo"), "first at £39.8/mo");
+        assert_eq!(mark_value(false, f64::NAN, "£39.8/mo"), "first at £39.8/mo");
+        assert_eq!(mark_value(false, 0.1, "£7.66/mo"), "next at £7.66/mo");
+        assert_eq!(mark_value(true, 0.1, "£6.35/mo"), "at the wage");
+        // every line a mark can say keeps the house's words
+        for says in [mark_says(true, 0.1), mark_says(false, 0.1), mark_says(false, 0.0), NO_MACHINE, NONE_FURTHER, NOT_KEPT] {
+            for word in crate::words::NOT_USED {
+                assert!(!says.to_lowercase().split(|c: char| !c.is_alphanumeric()).any(|w| w == word.to_lowercase()), "{says:?} uses {word:?}");
+            }
+        }
     }
 }

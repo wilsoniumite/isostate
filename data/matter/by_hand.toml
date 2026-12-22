@@ -17,25 +17,24 @@
 #            none where some step down the chain has no hand's way (a crop ploughed by a beast)
 #   cheapest hours a load by matter's cheapest way in that decade, by hand or not, its plant charged as matter charges it
 #
-# Goods a works makes: 207; with a hand's way: 88. Known in 1750: 81; with a hand's way in 1750: 70.
-# With none (119):
+# Goods a works makes: 196; with a hand's way: 84. Known in 1750: 78; with a hand's way in 1750: 67.
+# With none (112):
 #   air_conditioner (no hand's way in any decade from 1940)
 #   arithmometer (no hand's way in any decade from 1860)
 #   beer (no good of matter's stands for it)
 #   building (no good of matter's stands for it)
 #   care (no good of matter's stands for it)
 #   chainsaw (no hand's way in any decade from 1950)
-#   cinema (no hand's way in any decade from 1910)
 #   cloth_nylon (no hand's way in any decade from 1940)
 #   coke (no hand's way in any decade from 1750)
 #   colour_television (no hand's way in any decade from 1970)
 #   combine_harvester (no hand's way in any decade from 1950)
 #   cotton_gin (no hand's way in any decade from 1800)
+#   cpd_c12h26 (no hand's way in any decade from 1860)
 #   cpd_c2h6 (no hand's way in any decade from 1890)
 #   cpd_h2so4 (no hand's way in any decade from 1860)
 #   cpd_hcl (no hand's way in any decade from 1860)
 #   cpd_hf (no hand's way in any decade from 1860)
-#   diesel_engine (no hand's way in any decade from 1930)
 #   dynamo (no hand's way in any decade from 1870)
 #   el_al (no hand's way in any decade from 1870)
 #   el_cl (no hand's way in any decade from 1860)
@@ -43,11 +42,9 @@
 #   el_in (no hand's way in any decade from 1860)
 #   el_zn (no hand's way in any decade from 1750)
 #   electric_car (no hand's way in any decade from 2010)
-#   electric_tram (no hand's way in any decade from 1890)
 #   electricals (no good of matter's stands for it)
 #   electricity (no hand's way in any decade from 1890)
 #   fertiliser (no hand's way in any decade from 1920)
-#   film_print (no hand's way in any decade from 1910)
 #   flat_television (no hand's way in any decade from 2010)
 #   furnace_1400 (no hand's way in any decade from 1750)
 #   furnace_1600 (no hand's way in any decade from 1860)
@@ -99,14 +96,12 @@
 #   microprocessor (no hand's way in any decade from 1980)
 #   microwave_oven (no hand's way in any decade from 1970)
 #   milking_machine (no hand's way in any decade from 1920)
+#   min_crude_oil (no hand's way in any decade from 1860)
 #   mobile_phone (no hand's way in any decade from 2000)
 #   modern_car (no hand's way in any decade from 1990)
 #   modern_processor (no hand's way in any decade from 2010)
-#   motor_bus (no hand's way in any decade from 1910)
 #   motor_car (no hand's way in any decade from 1910)
-#   motor_ship (no hand's way in any decade from 1930)
-#   oil (no hand's way in any decade from 1930)
-#   penny_post (no hand's way in any decade from 1840)
+#   oil (no hand's way in any decade from 1860)
 #   personal_computer (no hand's way in any decade from 1990)
 #   phonograph (no hand's way in any decade from 1890)
 #   power_loom (no hand's way in any decade from 1830)
@@ -124,7 +119,6 @@
 #   solar_panel (no hand's way in any decade from 1990)
 #   steam_hammer (no hand's way in any decade from 1840)
 #   steam_shovel (no hand's way in any decade from 1840)
-#   telegraph_instrument (no hand's way in any decade from 1860)
 #   telephone (no hand's way in any decade from 1880)
 #   television_set (no hand's way in any decade from 1940)
 #   threshing_machine (no hand's way in any decade from 1790)
@@ -137,7 +131,6 @@
 #   vacuum_tube (no hand's way in any decade from 1910)
 #   washing_machine (no hand's way in any decade from 1950)
 #   water_frame (no hand's way in any decade from 1780)
-#   wireless_telegraph (no hand's way in any decade from 1900)
 
 # bar_iron: matter's "wrought iron by bloomery" (1750); by hand 277.4490 hours a load, wholly by hand 301.0965, by the cheapest way 4.9140
 # folded: crushed:45 91.918 by "crush banded iron formation ore, rich, 50 m"; min:hematite 25.829 by "hand-sorting of crushed banded iron formation ore, rich, 50 m"; work 0.36899 by "a man's work"
@@ -406,11 +399,11 @@ tools = 0.00934582858
 whole = 0.31170972
 cheapest = 0.118406015
 
-# crushed_cobalt_nickel_arsenide_and_silver_veins_ore_rich_50_m: matter's "crush cobalt, nickel, arsenide and silver veins ore, rich, 50 m" (1910); by hand 0.2821 hours a load, wholly by hand inf, by the cheapest way 0.1603
+# crushed_cobalt_nickel_arsenide_and_silver_veins_ore_rich_50_m: matter's "crush cobalt, nickel, arsenide and silver veins ore, rich, 50 m" (1930); by hand 0.2821 hours a load, wholly by hand inf, by the cheapest way 0.1603
 # folded: work 0.058232 by "a man's work"
 [[hand]]
 good = "crushed_cobalt_nickel_arsenide_and_silver_veins_ore_rich_50_m"
-year = 1910
+year = 1930
 hours = 0.282112008
 labor = 0.00135630773
 inputs = { ore_cobalt_nickel_arsenide_and_silver_veins_ore_rich_50_m = 1 }
@@ -473,18 +466,6 @@ inputs = { mat_tool_steel = 1 }
 tools = 1.04445128
 whole = 334.465535
 cheapest = 50.5181525
-
-# el_ag: matter's "purify native silver" (1910); by hand 326.8899 hours a load, wholly by hand 177223.2001, by the cheapest way 59.5448
-# folded: min:native silver 18.283 by "gravity separation of crushed cobalt, nickel, arsenide and silver veins ore, rich, 50 m"; work 82.968 by "a man's work"
-[[hand]]
-good = "el_ag"
-year = 1910
-hours = 326.889851
-labor = 1.57158582
-inputs = { crushed_cobalt_nickel_arsenide_and_silver_veins_ore_rich_50_m = 280.583614 }
-tools = 12.4452473
-whole = 177223.2
-cheapest = 59.5448099
 
 # el_au: matter's "cupel bullion from calaverite at 600 C" (1960); by hand 636508.7422 hours a load, wholly by hand inf, by the cheapest way 23229.0654
 # folded: crushed:174 6492900 by "crush epithermal gold and silver ore, rich, 50 m"; heat:1000 168.77 by "burn CH4 with cold blast in fireclay at 1000 C"; heat:600 31.368 by "burn CH4 with cold blast in fireclay at 600 C"; min:calaverite 43.71 by "gravity separation of crushed epithermal gold and silver ore, rich, 50 m"; mix:TeMetal4.423115e0,AuMetal2.211558e0 42.836 by "smelt calaverite with carbon at 600 C"; work 159080 by "a man's work"
@@ -594,18 +575,6 @@ inputs = { ore_native_sulfur_in_salt_domes_ore_rich_300_m = 4.04040404 }
 tools = 0.0323112478
 cheapest = 1.23806112
 
-# el_sb: matter's "smelt Sb2O3 with carbon at 800 C" (1750); by hand 13.2783 hours a load, wholly by hand inf, by the cheapest way 6.5945
-# folded: cp:Oxide:Sb 22.11 by "roast stibnite at 650 C"; crushed:210 515.28 by "crush antimony vein ore, rich, 50 m"; crushed:303 8.109 by "crush anthracite field ore, rich, 50 m"; heat:800 51.984 by "burn anthracite (dry and ash-free) with cold blast in fireclay at 800 C"; min:anthracite (dry and ash-free) 5.1087 by "hand-pick coal of crushed anthracite field ore, rich, 50 m"; min:stibnite 25.764 by "hand-sorting of crushed antimony vein ore, rich, 50 m"; work 2.0054 by "a man's work"
-[[hand]]
-good = "el_sb"
-year = 1750
-hours = 13.2783283
-labor = 0.0638381169
-inputs = { el_c = 0.150987054, ore_antimony_vein_ore_rich_50_m = 28.4685162 }
-heat = 0.671087198
-tools = 0.505528325
-cheapest = 6.59450712
-
 # el_sn: matter's "smelt cassiterite with carbon at 800 C" (1750); by hand 37.1252 hours a load, wholly by hand 2430.8338, by the cheapest way 11.7539
 # folded: crushed:117 1447.4 by "crush lode tin ore, rich, 50 m"; crushed:303 7.633 by "crush anthracite field ore, rich, 50 m"; heat:800 48.933 by "burn anthracite (dry and ash-free) with cold blast in fireclay at 800 C"; min:anthracite (dry and ash-free) 4.8088 by "hand-pick coal of crushed anthracite field ore, rich, 50 m"; min:cassiterite 23.448 by "hand-sorting of crushed lode tin ore, rich, 50 m"; work 5.8677 by "a man's work"
 [[hand]]
@@ -697,16 +666,6 @@ labor = 0.00461433693
 inputs = { mat_glass = 1 }
 tools = 0.0365405205
 cheapest = 3.49655887
-
-# hand_press: matter's "a wooden hand press with its type" (1750); by hand 73.3061 hours a load, wholly by hand inf, by the cheapest way 644.8698
-[[hand]]
-good = "hand_press"
-year = 1750
-hours = 73.3060721
-labor = 0.352433039
-inputs = { bar_iron = 2.76243094, el_pb = 8.28729282, el_sb = 1.65745856, el_sn = 1.10497238, lumber = 22.9357798 }
-tools = 2.79088564
-cheapest = 644.869849
 
 # ice: matter's "cut and store ice" (1750); by hand 0.2082 hours a load, wholly by hand 0.2082, by the cheapest way 0.2444
 [[hand]]
@@ -914,16 +873,16 @@ inputs = { crushed_limestone_ore_typical = 0.48, lime = 0.0998161765, min_quartz
 tools = 0.00237562159
 cheapest = 0.555229849
 
-# mat_pewter: matter's "pewter (tin with antimony and copper) by melt and cast" (1750); by hand 0.6426 hours a load, wholly by hand inf, by the cheapest way 12.0800
-# folded: heat:400 5.43 by "burn wood (air-dry) with cold blast in fireclay at 400 C"
+# mat_pewter: matter's "pewter (tin with antimony and copper) by melt and cast" (1750); by hand 1.4393 hours a load, wholly by hand inf, by the cheapest way 12.0800
+# folded: cp:Oxide:Sb 1.3266 by "roast stibnite at 650 C"; crushed:210 30.917 by "crush antimony vein ore, rich, 50 m"; crushed:303 0.48654 by "crush anthracite field ore, rich, 50 m"; el:Sb 1.086 by "smelt Sb2O3 with carbon at 800 C"; heat:400 5.43 by "burn wood (air-dry) with cold blast in fireclay at 400 C"; heat:800 3.1191 by "burn anthracite (dry and ash-free) with cold blast in fireclay at 800 C"; min:anthracite (dry and ash-free) 0.30652 by "hand-pick coal of crushed anthracite field ore, rich, 50 m"; min:stibnite 1.5458 by "hand-sorting of crushed antimony vein ore, rich, 50 m"; work 0.12033 by "a man's work"
 [[hand]]
 good = "mat_pewter"
 year = 1750
-hours = 0.642623489
-labor = 0.003089536
-inputs = { el_cu = 0.02, el_sb = 0.06, el_sn = 0.92 }
-heat = 0.0366933412
-tools = 0.0244657587
+hours = 1.43932319
+labor = 0.00691982302
+inputs = { el_c = 0.00905922323, el_cu = 0.02, el_sn = 0.92, ore_antimony_vein_ore_rich_50_m = 1.70811097 }
+heat = 0.0769585731
+tools = 0.0547974582
 cheapest = 12.0800414
 
 # mat_tool_steel: matter's "tool steel (1.2% carbon, hardened) by forge, quench and temper a high-carbon steel" (1750); by hand 0.7224 hours a load, wholly by hand 307.0317, by the cheapest way 9.3674
@@ -939,17 +898,17 @@ tools = 0.0275041328
 whole = 307.031727
 cheapest = 9.36744046
 
-# mat_wire_copper: matter's "draw copper into wire" (1860); by hand 7.6914 hours a load, wholly by hand 55.2511, by the cheapest way 12.4948
+# mat_wire_copper: matter's "draw copper into wire" (1870); by hand 7.6914 hours a load, wholly by hand 55.2511, by the cheapest way 12.3024
 # folded: work 1.5629 by "a man's work"
 [[hand]]
 good = "mat_wire_copper"
-year = 1860
+year = 1870
 hours = 7.69141697
 labor = 0.0369779662
 inputs = { die_soft = 0.000125, el_cu = 1.03 }
 tools = 0.2928252
 whole = 55.2510718
-cheapest = 12.4948215
+cheapest = 12.3024369
 
 # mat_wire_iron: matter's "draw iron (pure) into wire" (1750); by hand 5.0395 hours a load, wholly by hand 8.5190, by the cheapest way 3.6757
 # folded: work 0.84687 by "a man's work"
@@ -1086,16 +1045,6 @@ inputs = { bar_iron = 0.552486188, lumber = 3.66972477 }
 tools = 0.403939103
 whole = 179.704462
 cheapest = 44.3134383
-
-# stage_coach: matter's "a stage coach for six inside" (1750); by hand 137.0986 hours a load, wholly by hand inf, by the cheapest way 1216.6207
-[[hand]]
-good = "stage_coach"
-year = 1750
-hours = 137.098559
-labor = 0.659127688
-inputs = { bar_iron = 11.0497238, lumber = 27.5229358, mat_leather = 2.76243094, wool = 1.83486239 }
-tools = 5.21957307
-cheapest = 1216.62066
 
 # steel: matter's "steel, 1.2% carbon by cementation (blister steel)" (1760); by hand 5.1717 hours a load, wholly by hand 306.2590, by the cheapest way 8.6175
 # folded: crushed:303 228.91 by "crush anthracite field ore, rich, 50 m"; heat:1000 1086 by "burn anthracite (dry and ash-free) with cold blast in fireclay at 1000 C"; min:anthracite (dry and ash-free) 144.21 by "hand-pick coal of crushed anthracite field ore, rich, 50 m"; work 0.57569 by "a man's work"

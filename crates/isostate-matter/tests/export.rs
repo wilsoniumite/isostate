@@ -85,3 +85,34 @@ fn every_idea_has_historys_year_and_no_count() {
     }
     assert!(ideas > 150, "{ideas} ideas");
 }
+
+/// What a household buys for a need is a thing it keeps and uses itself, never the plant of a service. A
+/// thing every way of inventions.toml takes a millionth of or less a use (a letter 5e-9 of a sorting office,
+/// a seat-km 1e-7 of a bus) serves a million uses and more: a works' plant. Households once bought sorting
+/// offices for comfort (data/choices.toml, the comfort pick, 21 December 2026).
+#[test]
+fn a_comfort_pick_names_no_plant_of_a_service() {
+    let root = export::root();
+    let text = std::fs::read_to_string(root.join("crates/isostate-matter/data/choices.toml")).unwrap();
+    let ch = export::read_choices(&text).unwrap();
+    let file = isostate_matter::inventions::file();
+    let mut plant = Vec::new();
+    for p in ch.pick.iter().filter(|p| p.need != "works") {
+        for k in &p.keys {
+            let Some(inv) = k.strip_prefix("prod:inv:") else { continue };
+            // the reckoning's unit is one sum (a laptop 3e-14 of one a sum), so its share says nothing of who owns the thing
+            let uses: Vec<f64> = file
+                .way
+                .iter()
+                .filter(|w| w.service != "reckoning")
+                .flat_map(|w| w.ins.iter())
+                .filter(|(i, _)| i.strip_prefix("inv:") == Some(inv))
+                .map(|(_, q)| *q)
+                .collect();
+            if !uses.is_empty() && uses.iter().all(|&q| q <= 1e-6) {
+                plant.push(format!("{} in the {} pick ({:e} a use at most)", k, p.need, uses.iter().cloned().fold(0.0, f64::max)));
+            }
+        }
+    }
+    assert!(plant.is_empty(), "a household's pick names a service's plant: {}", plant.join("; "));
+}

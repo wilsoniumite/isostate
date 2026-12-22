@@ -11,10 +11,10 @@
 # them again on the merged tree with
 #   ISOSTATE_GOLDEN_WRITE="what moved them and why" cargo test -p isostate-core --test golden_game -- --nocapture
 # which writes the reason as the one line below (git keeps the earlier ones).
-# Taken: ores-and-metals: other ways of making lead, zinc, gold, tin,
-# platinum, aluminium and sulphur (three new ores and their mines, nine new
-# methods), merged with main at 4f37da83
-1750-1775 economy  0xd823576cf285a94c
-1750-1775 books    0xd798e59244838b08
-1750-1775 news     0x610d8b06af720715
-1750-1775 run.bin  0x13d18a817b5644c6
+# Taken: what the land grows is priced on the month's line: grain, wool,
+# fodder and the fibres cost what the last load costs, and a short shelf is
+# the kitchens' to pay for
+1750-1775 economy  0x11447add3f190227
+1750-1775 books    0x75817a3a66fd551c
+1750-1775 news     0xd00b4c4bec1bef0b
+1750-1775 run.bin  0xaaab8c403020e82a

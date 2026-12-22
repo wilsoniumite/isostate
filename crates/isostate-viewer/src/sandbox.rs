@@ -865,11 +865,13 @@ fn run_on(mut sb: ResMut<Sandbox>, mut game: ResMut<Game>, mut tl: ResMut<Timeli
         let secs = time.elapsed_secs() - run.began;
         let years = latest.saturating_sub(run.from);
         let line = format!(
-            "Ran on {years} year{} from {} to January {} in {secs:.1} s: {:.1} years a second{}",
+            "Ran on {years} year{} from {} to January {} in {}{}",
             if years == 1 { "" } else { "s" },
             clock::month_year(clock::date(data.r.y0, run.since)),
             data.r.y0 + latest as i32 + 1,
-            years as f32 / secs.max(1e-3),
+            // the pace as the line under the date says it (21 December 2026: 94 years in an hour
+            // read "0.0 years a second"); a run that made no year has no pace to give
+            if years == 0 { clock::length_words(secs) } else { format!("{}: {}", clock::length_words(secs), clock::pace_words(years as f32 / secs.max(1e-3))) },
             if reached { "" } else { ", stopped short" }
         );
         println!("sandbox: {line}");
@@ -896,6 +898,7 @@ fn draw_tray(
     mut sb: ResMut<Sandbox>,
     font: Res<UiFont>,
     live: Res<Live>,
+    data: Res<crate::Data>,
     q: Query<(Entity, Option<&Children>), With<TrayRoot>>,
     runs: Query<(Entity, Option<&Children>), With<RunOnRoot>>,
     tools: Query<(Entity, Option<&Children>), With<ToolSlot>>,
@@ -903,7 +906,8 @@ fn draw_tray(
     fresh: Query<(), Or<(Added<ToolSlot>, Added<BrushSlot>, Added<TrayRoot>)>>,
     mut back: Local<Option<String>>,
 ) {
-    let line = crate::take_back::tray_line(&live.standing);
+    let now = crate::take_back::present(&data, &live);
+    let line = crate::take_back::tray_line(&live.standing, now, live.kept);
     if *back != line || !fresh.is_empty() {
         *back = line;
         sb.version += 1;
@@ -943,9 +947,17 @@ fn draw_tray(
                     // a term and the date it goes back to; what the edit was and what taking it back
                     // does are in its tooltip (the core's line of the edit is a sentence)
                     let to = live.standing.back.map(crate::take_back::date_of).unwrap_or_default();
-                    let term = format!("Last edit \u{b7} back to {to}");
+                    let lost = live.standing.back.map_or(0, |b| crate::take_back::months_lost(b, now));
+                    let term = if lost > crate::take_back::ASK_PAST { format!("Last edit \u{b7} back to {to} \u{b7} {}", crate::take_back::span_words(lost)) } else { format!("Last edit \u{b7} back to {to}") };
                     let says = line.strip_prefix("Last edit \u{b7} ").unwrap_or(line).replace('\n', ". ");
                     c.spawn((text(&f, &term, 11.5, MUTED), crate::tips::Tip::new("Last edit", crate::tips::TipBody { term: "Last edit".into(), says: crate::words::plain(says), ..default() })));
+                });
+            } else if let Some(n) = live.resumed.as_ref().map(|r| r.by_hand).filter(|&n| n > 0) {
+                // a saved game's edits stand: the copy to go back to is not kept in a save (21 December
+                // 2026, an explorer found a rule set by hand that no longer offered its take back)
+                p.spawn(block()).with_children(|c| {
+                    let (term, says) = crate::take_back::standing_words(n);
+                    c.spawn((text(&f, &term, 11.5, MUTED), crate::tips::Tip::new("Edits that stand", crate::tips::TipBody { term: "Edits that stand".into(), says: crate::words::plain(says), ..default() })));
                 });
             }
         });

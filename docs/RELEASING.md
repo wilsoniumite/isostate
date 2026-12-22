@@ -20,7 +20,7 @@ About once a week, when main holds a game worth trying, it is marked as a versio
 
 ## The carried planet
 
-A game is played on a region of a planet, and a planet is made the first time its number is played: about a minute on a fast desktop. It is then kept in `planets` in the saves folder (the last four). So that a first game does not wait, a version carries the planet the start page offers first, planet 7 as it comes, and the five ready planets of the new-game page (30, 21, 34, 11 and 3: `carried::READY`), in `planets` beside the program (in the Mac's app, `Contents/Resources/planets`).
+A game is played on a region of a planet, and a planet is made the first time its number is played: about a minute on a fast desktop. It is then kept in `planets` in the saves folder (the last four). So that a first game does not wait, a version carries the planet the start page offers first, planet 7 as it comes, and the five ready planets of the new-game page (30, 1, 34, 38 and 39: `carried::READY`), in `planets` beside the program (in the Mac's app, `Contents/Resources/planets`).
 
 - The game looks in the saves folder first and beside the program second, and makes the planet only if neither has it (`globeland::set_carried_dir` in the core, `src/carried.rs` in the viewer). The carried file is read where it lies.
 - Six planets are carried: planet 7 as it comes (`carried::FIRST`; a test holds that the start page's first game is on it) and the five of `carried::READY`. Each adds about 33 MB, its region (about 20 MB since the region is twice the area, 20 December 2026) and its globe, so a zip is about 160 MiB.

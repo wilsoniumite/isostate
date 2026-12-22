@@ -251,6 +251,9 @@ pub struct PlantBill {
     pub hand_breaking_h_t: Option<f64>,
     pub estimate: String,
     pub left_out: String,
+    /// Whether its annual output is from memory, with no source opened: then it is no least works (`sourced_k0`)
+    #[serde(default)]
+    pub output_from_memory: bool,
 }
 
 impl PlantBill {
@@ -1046,6 +1049,8 @@ pub struct Card {
     /// own hours per world unit by class, including forming but excluding folds, and the share estimated
     pub own: [f64; 5],
     pub est_share: f64,
+    /// the least works a source names for the row, loads a month, and where it is from (`sourced_k0`)
+    pub k0: Option<(f64, String)>,
 }
 
 impl Card {
@@ -1242,7 +1247,9 @@ pub fn method_card(mx: &Matter, game: &Game, hand: &Hand, map: &Map, cache: &std
     let labor = labour_at_usual_size(acc.labour_h() + acc.rent, a0);
     // the plant bill, its goods folded to the world's (their hours and heat left out: the core's plant is goods)
     let (mut capital, mut bill, mut bill_left) = (None, String::new(), Vec::new());
+    let mut k0 = None;
     if let Some(trial) = trial {
+        k0 = sourced_k0(Some(trial), None, per_unit);
         capital = Some(trial.capital(game, &gm.output)?);
         bill = format!("trial at {} kg a year (estimated, {})", trial.annual_kg, trial.estimate);
         if let Some(hours) = trial.hand_breaking_h_t {
@@ -1283,9 +1290,10 @@ pub fn method_card(mx: &Matter, game: &Game, hand: &Hand, map: &Map, cache: &std
         }
         capital = Some(ca.inputs.into_iter().filter(|(_, v)| *v > 0.0).collect());
         bill = format!("{} (life {} years, least {:.3e} of the row's good a year{})", b.key, b.life_years, b.least, if b.estimated { ", estimated" } else { "" });
+        k0 = sourced_k0(None, Some(&b), per_unit);
     }
     let min_capacity = trial.and_then(|b| b.min_capacity);
-    Ok(Card { method: gm.name.clone(), fixed_inputs, output: gm.output.clone(), row: rn.clone(), finish: hm.finish.clone(), year, per_unit, acc, share, others, labor, inputs, heat, capital, min_capacity, bill, bill_left, own, est_share })
+    Ok(Card { method: gm.name.clone(), fixed_inputs, output: gm.output.clone(), row: rn.clone(), finish: hm.finish.clone(), year, per_unit, acc, share, others, labor, inputs, heat, capital, min_capacity, bill, bill_left, own, est_share, k0 })
 }
 
 /// A land sector's card: matter's hours a unit, the rent a unit, alpha and A.
@@ -1524,12 +1532,64 @@ pub struct Arm {
     pub methods: bool,
     pub land: bool,
     pub prices: Prices,
+    /// the least works of a row no source sizes, in hands (`Sizes`); none leaves such a row's K0 today's
+    pub sizes: Option<Sizes>,
 }
 
 impl Default for Arm {
     fn default() -> Arm {
-        Arm { methods: true, land: true, prices: Prices::Compiled }
+        Arm { methods: true, land: true, prices: Prices::Compiled, sizes: None }
     }
+}
+
+/// The least works of a row whose plant no source sizes, in hands at the skill it is found with
+/// (data/choices.toml, [load]): a shop of the hand where matter has no plant bill for the row and a person can
+/// work it with hand tools and a hearth (`hand_way::marks`), else the least factory.
+#[derive(Clone, Debug)]
+pub struct Sizes {
+    /// by matter's row (`Matter::hm`): whether a hand can work it
+    pub by_hand: Vec<bool>,
+    pub shop_hands: f64,
+    pub factory_hands: f64,
+}
+
+impl Sizes {
+    /// K0, loads a month, of a row (by index) whose card spends `labor` (as written) at skill `a0`, and the
+    /// words that say so; at K0 and skill a0 a works holds the hands named
+    pub fn k0(&self, row: Option<usize>, billed: bool, labor: f64, a0: f64) -> Option<(f64, String)> {
+        let hand = !billed && row.and_then(|r| self.by_hand.get(r).copied())?;
+        let (hands, what) = if hand { (self.shop_hands, "a shop of the hand") } else { (self.factory_hands, "the least factory") };
+        let k0 = hands * a0 / (1.8 * labor);
+        (k0.is_finite() && k0 > 0.0).then(|| (sig3(k0), format!("{what}, {hands} hands (data/choices.toml, [load])")))
+    }
+}
+
+/// Three significant figures.
+pub fn sig3(x: f64) -> f64 {
+    if x == 0.0 || !x.is_finite() {
+        return x;
+    }
+    let m = 10f64.powf(2.0 - x.abs().log10().floor());
+    (x * m).round() / m
+}
+
+/// The least works a source names for a card's row, loads a month, and the words that say so: the trial plant
+/// priced for the row (data/plant_trials), or its own bill's least where the bill names an opened source for it
+/// (not estimated: one furnace of a copper works taken for a platinum works made a works of 231,000 hands) and
+/// copies no other kind's bill.
+fn sourced_k0(trial: Option<&PlantBill>, b: Option<&crate::plant_bills::Bill>, per_unit: f64) -> Option<(f64, String)> {
+    if let Some(t) = trial.filter(|t| !t.output_from_memory) {
+        let k0 = t.annual_kg / (12.0 * per_unit);
+        return (k0.is_finite() && k0 > 0.0).then(|| (sig3(k0), format!("the trial plant's size, {} kg a year", t.annual_kg)));
+    }
+    let b = b?;
+    let d = crate::plant_bills::data_of(&b.key)?;
+    let l = d.least.as_ref()?;
+    if trial.is_some() || d.from.is_some() || l.src.is_empty() || !l.est.is_empty() {
+        return None;
+    }
+    let k0 = b.least / (12.0 * per_unit);
+    (k0.is_finite() && k0 > 0.0).then(|| (sig3(k0), format!("the bill's least works ({}{})", l.src, if l.est.is_empty() { String::new() } else { format!("; {}", l.est) })))
 }
 
 /// A compiled world: its files by name, the gap table as markdown, and what it rests on.
@@ -2011,16 +2071,26 @@ pub fn compile_with_opening(mx: &Matter, content: &str, tasks: &str, hand_text: 
             }
             let trade = trades.iter().find(|t| t.method == c.method);
             let technique = techniques.iter().find(|t| t.method == c.method);
+            // the least works of a row of the game's own: what a source names, else the hands of `Sizes`
+            let k0 = if trade.is_none() && technique.is_none() {
+                c.k0.clone().or_else(|| arm.sizes.as_ref().and_then(|s| s.k0(mx.row(&c.row), c.capital.is_some(), c.labor, gm.a0)))
+            } else {
+                None
+            };
+            let size_words = k0.as_ref().map_or("today's (hand)".to_string(), |(_, w)| format!("from {w}"));
             match &c.capital {
                 Some(_) => {
                     let size = if trade.is_none() && technique.is_none() {
-                        "today's (hand)"
+                        size_words.as_str()
                     } else if hand.plant_bill.iter().any(|b| b.method == c.method) {
                         "from the original plant's least size, per month"
                     } else {
                         "from the least plant, per month"
                     };
                     let _ = writeln!(ct, "# capital: matter's bill {}; K0 {size}{}", c.bill, if c.bill_left.is_empty() { String::new() } else { format!("; left out: {}", c.bill_left.join("; ")) });
+                }
+                None if k0.is_some() => {
+                    let _ = writeln!(ct, "# capital today's (hand: no bill of matter's for this row); K0 {size_words}");
                 }
                 None => {
                     let _ = writeln!(ct, "# capital and K0 today's (hand: no bill of matter's for this row)");
@@ -2032,6 +2102,9 @@ pub fn compile_with_opening(mx: &Matter, content: &str, tasks: &str, hand_text: 
                 let _ = writeln!(ct, "# A0 {}, Q0, b, discover, target and found_after today's (hand)", fmt(gm.a0));
             }
             let _ = writeln!(ct, "[[method]]\nname = \"{}\"\ninputs = {}\nheat = {}\nlabor = {}", c.method, table(&c.inputs), fmt(c.heat), fmt(c.labor));
+            if let Some((k, _)) = &k0 {
+                let _ = writeln!(ct, "K0 = {}", fmt(*k));
+            }
             if c.fixed_inputs {
                 let _ = writeln!(ct, "fixed_inputs = true");
             }

@@ -161,7 +161,14 @@ fn goods_card(sim: &Sim, set: crate::goods_groups::Set, k: usize) -> Result<crat
     // For an earlier year use what was known then. The record rounds a
     // town's share to a byte. Use the same threshold here and in replays.
     let known = crate::goods_groups::methods_known(k, st.T_max, C.NT, C.M, &sim.rec.town_active, &sim.rec.town_know);
-    crate::goods_groups::card_of_books(&key, C, h, j as usize, set, sim.params.merchant_spread, known.as_deref()).ok_or_else(|| "That goods group or good is not in this game's goods.".to_string())
+    let mut card = crate::goods_groups::card_of_books(&key, C, h, j as usize, set, sim.params.merchant_spread, known.as_deref()).ok_or_else(|| "That goods group or good is not in this game's goods.".to_string())?;
+    // what a unit costs the works that make it now: the year's line, which only the present has
+    if let (crate::goods_groups::Set::Good(g), true) = (set, j as usize + 1 == h.n) {
+        let makes = |f: usize| f < st.F_count && st.f_alive[f] && C.method_out[st.method(f)] == g;
+        let works = accounts::works_made(st).into_iter().filter(|w| makes(w.0));
+        card.unit_cost = crate::goods_groups::UnitCost::of(works.map(|(f, made)| (st.f_town[f], st.line_was.cost_year.get(f).copied().unwrap_or(f64::NAN), made)));
+    }
+    Ok(card)
 }
 
 /// The month about to be played, from the months played so far.
@@ -331,7 +338,9 @@ fn town(sim: &Sim, t: usize) -> Result<(String, Vec<Group>), String> {
                 n => format!("{n} markets"),
             });
             if let Some(&(j, price)) = reports.iter().min_by(|a, b| a.1.total_cmp(&b.1)) {
-                g.row("lowest before freight", format!("{} at {}", amount(price), st.town_name[j]));
+                // (the price where it is sold, before the carting here: carting is paid in
+                // carters' hands, and "freight" was the coin it was once paid in)
+                g.row("the lowest, before carting", format!("{} at {}", amount(price), st.town_name[j]));
             }
         }
     }
@@ -450,6 +459,9 @@ fn works(sim: &Sim, f: usize) -> Result<(String, Vec<Group>), String> {
     g.row("Utilisation", pct(st.f_u[f]));
     g.row("Supplied", pct(st.f_fill[f]));
     g.row("Value", money(crate::owners::works_value(st, C, f)));
+    if let Some(&c) = st.line_was.cost_year.get(f).filter(|c| c.is_finite() && **c > 0.0) {
+        g.row("Running cost", money(c));
+    }
     g.row("Workers", whole(st.f_labor[f]));
     g.row("Cash", money(st.f_cash[f]));
     g.row("Ground rent", format!("{}/mo", money(st.f_rent[f])));
@@ -546,7 +558,7 @@ fn cell(sim: &Sim, c: usize) -> Result<(String, Vec<Group>), String> {
             let km = d * crate::landform::CELL_M / 1000.0;
             g.row("the way to market", if d < 0.05 { "none: the market is here".to_string() } else { format!("as costly as {km:.0} km of open lowland") });
             if let Some(&grain) = C.good_index.get("grain") {
-                g.row("carting grain there", format!("{} a unit", amount(P.freight * C.weight[grain] * d)));
+                g.row("carting grain there", format!("{} a unit", amount(crate::carriage::freight_at(st, P, t) * C.weight[grain] * d)));
             }
         }
         None => g.row("its market town", "none: no market reaches it"),
