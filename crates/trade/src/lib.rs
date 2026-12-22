@@ -443,9 +443,19 @@ impl Part for Trade {
     fn act(&mut self, look: &Look, tray: &mut Tray) {
         self.fresh = Fresh::default();
         self.common.wake(look);
-        self.mind_carriers(look, tray);
-        self.find_ways(look);
-        self.sweep(look);
+        {
+            let _step = watch!("act/trade/carriers");
+            self.mind_carriers(look, tray);
+        }
+        {
+            let _step = watch!("act/trade/routes to all towns");
+            self.find_ways(look);
+        }
+        {
+            let _step = watch!("act/trade/the nearest markets of all land");
+            self.sweep(look);
+        }
+        let _step = watch!("act/trade/houses");
         self.mind_houses(look, tray);
     }
 

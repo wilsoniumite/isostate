@@ -93,7 +93,11 @@ impl Building {
         });
         // Looking for a line is the long part, and each looks for its own. They are put on the
         // tray where they would have lain had one looked after the other.
-        let plans: Vec<Option<LinePlan>> = ready.par_iter().with_max_len(1).map(|(_, ends, _)| track(look, look.ways.nodes[ends[0]].at, look.ways.nodes[ends[1]].at)).collect();
+        let track = |(_, ends, _): &(usize, [NodeId; 2], f32)| {
+            let _step = watch!("act/building/tracks to new gates/one of them");
+            track(look, look.ways.nodes[ends[0]].at, look.ways.nodes[ends[1]].at)
+        };
+        let plans: Vec<Option<LinePlan>> = ready.par_iter().with_max_len(1).map(track).collect();
         let found = ready.into_iter().zip(plans).filter_map(|((before, ends, climbs), plan)| {
             let mut plan = plan?;
             plan.climb_m = plan.climb_m.map(|c| c * climbs);

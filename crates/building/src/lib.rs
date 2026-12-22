@@ -217,7 +217,10 @@ impl Part for Building {
         self.fresh.clear();
         self.live.iter_mut().for_each(|p| p.fresh = false);
         for id in std::mem::take(&mut self.closing) { tray.book(Party::Project(id), tag::OTHER, books::BookAct::Close { owner: Party::Project(id) }); }
-        self.old_roads(look, tray);
+        {
+            let _step = watch!("act/building/roads of the old country");
+            self.old_roads(look, tray);
+        }
         if self.traffic.pairs.is_empty() || look.turn(key_of("building"), 30, "what goes between the towns") { self.traffic = Traffic::count(look); }
         // Rain and wheels, once a week for all ways together.
         if look.day.of_week() == 3 { tray.way(SELF, tag::OTHER, WayAct::Weather { days: 7 }); }
@@ -254,8 +257,12 @@ impl Part for Building {
         self.mind_sites(look, tray);
         self.mind_nets(look, tray);
         self.clear_ruins(look, tray);
-        self.go_on_joining(look, tray);
+        {
+            let _step = watch!("act/building/tracks to new gates");
+            self.go_on_joining(look, tray);
+        }
 
+        let _step = watch!("act/building/lines worth laying");
         self.look_for_lines(look, tray);
         let today: Vec<TownId> = look.board.towns_alive().filter(|(_, t)| look.turn(t.key, 365, "the parish looks round")).map(|t| t.0).collect();
         for town in today { self.parish_round(look, tray, town); }
