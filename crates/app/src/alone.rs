@@ -18,6 +18,7 @@ mod run;
 mod same;
 mod setup;
 mod showroom;
+pub mod smoke;
 mod view;
 
 use args::Args;

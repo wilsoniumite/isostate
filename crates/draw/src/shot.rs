@@ -41,3 +41,25 @@ fn read(card: &Card, picture: &wgpu::Texture, [wide, high]: [u32; 2]) -> Vec<u8>
     out.resize((wide * high * 3) as usize, 0);
     out
 }
+
+/// What there is on a picture, for whoever cannot look at it: how large it is, how many colours
+/// it has, and which share of it is of the commonest one. A picture on which nothing came out
+/// has one or two.
+#[derive(Clone, Copy, Debug)]
+pub struct OnPicture { pub size: [u32; 2], pub colours: usize, pub commonest: f32 }
+
+/// Reads a picture as [`crate::Painter::picture`] gives it.
+pub fn look_through(bytes: &[u8]) -> Result<OnPicture, String> {
+    let mut reader = png::Decoder::new(std::io::Cursor::new(bytes)).read_info().map_err(|e| e.to_string())?;
+    let mut dots = vec![0; reader.output_buffer_size().ok_or("it is too large")?];
+    let info = reader.next_frame(&mut dots).map_err(|e| e.to_string())?;
+    let each = info.color_type.samples().max(1);
+    let mut colours: std::collections::BTreeMap<[u8; 3], usize> = std::collections::BTreeMap::new();
+    for dot in dots[..info.buffer_size()].chunks_exact(each) {
+        let at = |n: usize| dot.get(n).copied().unwrap_or(0);
+        *colours.entry([at(0), at(1), at(2)]).or_default() += 1;
+    }
+    let all: usize = colours.values().sum();
+    let most = colours.values().copied().max().unwrap_or(0);
+    Ok(OnPicture { size: [info.width, info.height], colours: colours.len(), commonest: most as f32 / all.max(1) as f32 })
+}

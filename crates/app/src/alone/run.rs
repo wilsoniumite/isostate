@@ -52,11 +52,20 @@ pub(crate) const CHECK: Command = Command {
     help: "
 iso-run check: makes a coarse planet, begins a region on it, and lives five years. The books
 are checked at the end of every month, as always. Says in which step it failed, if it did.
-This is the whole of what has to work after every change.
 
   iso-run check
+  iso-run check --all      instead: the smoke tests, some minutes at the most, with a line for
+                           each. This is the whole of what has to work after every change;
+                           `smoke.sh` and `smoke.ps1` build the program first
+  iso-run check --only picture
+                           those of them with this word in their name
 ",
     run: |args| {
+        let only = args.text("only")?;
+        if args.flag("all") || only.is_some() {
+            args.done()?;
+            return if super::smoke::all(only.as_deref().unwrap_or("")) { Ok(()) } else { Err("Something that has to work does not.".to_string()) };
+        }
         args.done()?;
         let words = ["--quick", "--to", "1755", "--before", "3", "--books", "--limits"].map(str::to_string).to_vec();
         run(&mut Args::new(words))?;
@@ -176,7 +185,7 @@ pub(crate) fn sight(world: &World) -> Sight {
     }
 }
 
-fn why_stopped(why: &Stopped, setup: &Setup, board: &Board) -> String {
+pub(crate) fn why_stopped(why: &Stopped, setup: &Setup, board: &Board) -> String {
     let mut text = format!("It stopped on {}.", written(why.day));
     if !why.faults.is_empty() { text.push_str(" The books do not balance:"); }
     let names = Plain { board: Some(board), ..setup.names() };

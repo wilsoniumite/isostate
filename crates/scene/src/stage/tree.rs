@@ -78,7 +78,9 @@ pub(crate) fn wanted(roots: &[PatchKey], watch: &Watch) -> Vec<PatchKey> {
 }
 
 /// What is shown: the patches wanted, and where one is not ready the larger one that holds it
-/// or the smaller ones it holds.
+/// or the smaller ones it holds. One that is behind the eye may be missing: whoever waits for
+/// a picture has only those made that are on it, and the rest must not wait for the others. When
+/// the eye turns there, it is asked again.
 pub(crate) fn shown(roots: &[PatchKey], watch: &Watch, ready: &dyn Fn(PatchKey) -> bool) -> Vec<PatchKey> {
     let mut out = Vec::new();
     for r in roots { cover(*r, watch, ready, &mut out); }
@@ -90,7 +92,7 @@ fn cover(k: PatchKey, watch: &Watch, ready: &dyn Fn(PatchKey) -> bool, out: &mut
     if !watch.parts(k) {
         if finer(k, ready, out) { return true; }
         out.truncate(n);
-        return false;
+        return !watch.sees(k);
     }
     let mut whole = true;
     for c in children(k) { whole &= cover(c, watch, ready, out); }
