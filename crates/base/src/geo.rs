@@ -18,7 +18,7 @@ pub struct Spot {
 impl Spot {
     pub const fn new(x: i32, y: i32) -> Self { Self { x, y } }
     pub fn from_m(x: f64, y: f64) -> Self {
-        Self { x: libm::round(x * CM_IN_M) as i32, y: libm::round(y * CM_IN_M) as i32 }
+        Self { x: maths::whole(x * CM_IN_M), y: maths::whole(y * CM_IN_M) }
     }
     pub fn m(self) -> (f64, f64) { (self.x as f64 / CM_IN_M, self.y as f64 / CM_IN_M) }
     pub fn km(self) -> (f64, f64) { (self.x as f64 / CM_IN_KM, self.y as f64 / CM_IN_KM) }
@@ -28,10 +28,7 @@ impl Spot {
     }
     /// The spot this share of the way to another.
     pub fn toward(self, o: Spot, t: f64) -> Spot {
-        Spot {
-            x: libm::round(maths::lerp(self.x as f64, o.x as f64, t)) as i32,
-            y: libm::round(maths::lerp(self.y as f64, o.y as f64, t)) as i32,
-        }
+        Spot { x: maths::whole(maths::lerp(self.x as f64, o.x as f64, t)), y: maths::whole(maths::lerp(self.y as f64, o.y as f64, t)) }
     }
     /// So many metres away in a direction (0 is east, turning towards north).
     pub fn step(self, angle: f64, metres: f64) -> Spot {
