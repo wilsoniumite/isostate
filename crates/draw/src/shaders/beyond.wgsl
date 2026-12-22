@@ -1,0 +1,55 @@
+// What lies behind everything: the open sea round the region, like a model on a table, and
+// the sky over it. It is drawn last of all solid things, only where nothing else stands.
+
+struct Out { @builtin(position) spot: vec4<f32>, @location(0) at: vec2<f32> }
+
+@vertex
+fn whole(@builtin(vertex_index) i: u32) -> Out {
+    var out: Out;
+    let p = vec2<f32>(f32((i << 1u) & 2u), f32(i & 2u)) * 2.0 - 1.0;
+    out.spot = vec4<f32>(p, 0.0, 1.0);
+    out.at = p;
+    return out;
+}
+
+struct Drawn { @location(0) colour: vec4<f32>, @builtin(frag_depth) depth: f32 }
+
+// A little under the sea of the patches, so that the two never lie in one another.
+const SEA: f32 = -1.5;
+
+@fragment
+fn paint(in: Out) -> Drawn {
+    let way = scene.ahead.xyz + scene.right.xyz * in.at.x + scene.up.xyz * in.at.y;
+    var out: Drawn;
+    let long = length(way);
+    let rise = way.y / long;
+    // The sky: haze at its foot, a deeper blue higher up.
+    let high = scene.haze.rgb * mix(vec3<f32>(0.62, 0.74, 0.92), vec3<f32>(0.35, 0.45, 0.8), scene.sunlight.w);
+    var col = mix(scene.haze.rgb, high, smoothstep(0.0, 0.5, rise));
+    out.depth = 0.0;
+    var soft = blur_of(way / long * scene.eye.w * 40.0);
+    let down = scene.eye.y - SEA * scene.bounce.w;
+    if (way.y < -1e-5 && down > 0.0) {
+        let t = down / -way.y;
+        let rel = way * t;
+        if (behind_cut(rel) >= 0.0) {
+            let deep = palette.ground[33].now.rgb;
+            // A slow broad swell, so that the open sea is not one flat colour.
+            let far = 1.0 - smoothstep(40.0, 200.0, scene.eye.w / 1000.0);
+            let s = swell(scene.wind.xy * 0.5 + rel.xz / 10400.0, 32.0);
+            let sea = deep * (0.97 + 0.06 * s * far);
+            let n = vec3<f32>(0.0, 1.0, 0.0);
+            let along = 1.0 - clamp(-way.y / long, 0.0, 1.0);
+            let light = scene.sunlight.rgb * scene.sun.y * under_clouds(rel) + scene.skylight.rgb;
+            col = hazy(mix(sea * light, scene.haze.rgb, pow(along, 5.0) * 0.55), rel);
+            // `way` is one metre ahead, so `t` is how far ahead the water lies.
+            out.depth = clamp(scene.ahead.w / t, 0.0, 1.0);
+            soft = blur_of(rel);
+        } else {
+            // Before the cut there is nothing: a dark that lets the face stand out.
+            col = mix(vec3<f32>(0.115, 0.098, 0.082), vec3<f32>(0.02, 0.022, 0.03), scene.sunlight.w);
+        }
+    }
+    out.colour = vec4<f32>(col, soft);
+    return out;
+}

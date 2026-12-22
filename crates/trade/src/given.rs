@@ -1,0 +1,135 @@
+//! What is given about merchants and carriers and does not come out, each with its unit and
+//! where it was had from. What stands as a bare number in a rule only keeps small things from
+//! being done too often: half a consignment, a bid too low to be worth writing down.
+//!
+//! What a year's waiting is asked, how long people work and what the first hour was paid is
+//! the same for everybody and stands in `cost::given`.
+
+base::givens! { pub GIVENS:
+    // ---------------------------------------------------------------- merchants
+    /// How far merchants differ from one another in patience, margin and what they go by.
+    DIFFER = 0.25, "spread", Chosen, "a guess: two in three within a quarter of the middle";
+    /// How fast a house changes its mind about what it sells in a week.
+    FOLLOWS = 0.2, "a week", Chosen, "a guess: about five weeks' memory, so one good market does not double an order";
+    /// How much more buyers take when a price falls, as a merchant reckons it: 1 keeps their
+    /// spending even. Below the truth for most goods, on purpose of the merchant and not of
+    /// the game: a cart on the road cannot be called back, and the rest can go next week.
+    BEND = 0.5, "ratio", Chosen, "a guess between bread (Davenant 1699: a tenth less grain, three tenths dearer) and cloth";
+    /// Weeks of sales kept on a shelf against surprises.
+    SAFETY = 2.0, "weeks", Chosen, "a guess; ideas such as the telegraph lower it (`stores.weeks`)";
+    /// Hours of writing, weighing and waiting that each consignment takes, however small.
+    LOT_HOURS = 3.0, "hours", Chosen, "a guess: a waybill, a letter, an entry at both ends, an hour at the gate";
+    /// Cubic metres of goods that go into one room.
+    ROOM_M3 = 30.0, "m3", Chosen, "a room of 20 m2 stacked to a man's height, with a way through";
+    /// The part of its largest stock that a house pays for with its own coin. The rest it borrows.
+    OWN_PART = 0.5, "share", Chosen, "design page 11: what a lender would lose by selling in a hurry, with room to spare";
+    /// How much is borrowed on goods, beside what was paid for them.
+    LEND_ON = 0.6, "share", Unchecked, "from memory: grain was lent on to about two thirds of its price";
+    /// How long a loan on goods runs.
+    LOAN_DAYS = 180.0, "days", Unchecked, "from memory: bills ran three to six months";
+    /// Weeks of outlay that a house or a carrier keeps in its purse.
+    PURSE_WEEKS = 3.0, "weeks", Chosen, "a guess";
+    /// The part of its coin that a house lays out on one market day, so that tomorrow's
+    /// goods find something left.
+    ONE_DAY = 0.5, "share", Chosen, "a guess";
+    /// The part of a desk's coin that goes at most for clerks, shop hands or rooms in a week.
+    FOR_SERVICES = 0.1, "share", Chosen, "a guess";
+    /// How much of what is left over goes to the owners each month. Slowly, so that no
+    /// month's shares lurch.
+    PAYS_OUT = 0.25, "a month", Chosen, "a guess";
+    /// How often a merchant looks round for something new to deal in.
+    LOOKS_DAYS = 28.0, "days", Chosen, "a guess: once a month, each on a day of their own";
+    /// How many new things one merchant begins at a time.
+    STARTS = 3.0, "count", Chosen, "a guess: what one person can see to";
+    /// The part of a gap that a newcomer means to fill, shared with all who are there already.
+    ENTRY = 0.5, "share", Chosen, "a guess: half, since others see the same gap";
+    /// How likely a merchant is to try something nobody has sold in a town, each time they look.
+    TRIES = 0.25, "chance", Chosen, "a guess: some three times a year";
+    /// The part of its coin a house puts at risk on such a trial.
+    TRIAL = 0.004, "share", Chosen, "a guess";
+    /// After so many days in which nothing came or went, a shelf is cleared.
+    GIVES_UP_DAYS = 182.0, "days", Chosen, "a guess: half a year";
+    /// The part of its coin with which a carrier sets somebody up in a new town.
+    SETS_UP = 0.25, "share", Chosen, "a guess";
+    /// Days for which a house or a carrier without an owner waits for partners.
+    STAKE_DAYS = 60.0, "days", Chosen, "a guess: long enough for everybody in a town to have thought about it";
+    /// Towns a house keeps an eye on: the nearest, and beyond them the largest for their distance.
+    NEAR_TOWNS = 10.0, "count", Chosen, "a guess: a small view (design page 2)";
+    FAR_TOWNS = 6.0, "count", Chosen, "a guess: a small view (design page 2)";
+
+    // ---------------------------------------------------------------- the counter
+    /// What a customer carries off at one time, by how the good is packed.
+    BUYS_LOOSE_KG = 50.0, "kg", Chosen, "a guess: a sack of coal";
+    BUYS_SACKS_KG = 5.0, "kg", Chosen, "a guess: flour for a week";
+    BUYS_BOXED_KG = 1.5, "kg", Chosen, "a guess: butter, soap, a plate";
+    /// Minutes at a counter for one such purchase.
+    COUNTER_MINUTES = 3.0, "minutes", Chosen, "a guess: asked for, weighed, wrapped, paid";
+    /// Letters for each consignment, in thousands.
+    LETTERS = 0.002, "thousand", Chosen, "a guess: an order and an answer";
+
+    // ---------------------------------------------------------------- carriers
+    /// The part of all working days on which a vehicle and its crew are really under way. The
+    /// rest goes on waiting for a load, a tide or a smith.
+    UNDER_WAY = 0.6, "share", Chosen, "facts/ways.toml names lying idle as one reason why freights of 1830 were above bare cost";
+    /// Added to a carrier's cost for the office, for loss, and as the owner's own.
+    KEEPS = 0.12, "share", Chosen, "a guess";
+    /// The length of haul for which a carrier is chosen where several could go.
+    HAUL_KM = 40.0, "km", Chosen, "about two market towns further on";
+    /// Over open ground beside a path.
+    OPEN_HARDER = 1.4, "ratio", Chosen, "a guess: hedges, brooks and soft ground";
+    /// Hours that go by for somebody who changes from one carrier to the next, or gets on.
+    CHANGE_HOURS = 0.75, "hours", Chosen, "a guess: the walk to the station and the wait for the next one";
+    /// Days that a load stands each time it is put on or taken off.
+    CHANGE_DAYS = 0.5, "days", Chosen, "a guess: it goes on with the next that leaves";
+    /// Beasts that one drover brings along, and how fast they go. The price of it is reckoned
+    /// with all other carriage (`cost::given::ON_FOOT`); this is how many hands it takes.
+    DROVE = 30.0, "count", Unchecked, "from memory of the Welsh droves: a man for some twenty to forty";
+    DROVE_KM_HOUR = 2.0, "km an hour", Unchecked, "from memory: grazing on the way, some 18 km a day";
+    DROVE_HOURS = 9.0, "hours a day", Unchecked, "as the line above";
+    /// How readily merchants and carriers do without hands, feed and clerks when they get
+    /// dearer. At 1 they would spend the same on fewer; they can put things off for a while.
+    PUTS_OFF = 3.0, "ratio", Chosen, "a guess: a half dearer, and they take less than a third of it";
+    /// Hours a day that a carrier's own family puts in for what is left over. So no town is
+    /// ever quite without a cart.
+    FAMILY_HOURS = 16.0, "hours a day", Chosen, "two people";
+    /// How much more a carrier offers when it has none of the hands it wants.
+    SHORT_OF_HANDS = 0.2, "share", Chosen, "a guess";
+    /// Hands beside what the work wants, beyond which some are let go.
+    LAYS_OFF = 1.25, "ratio", Chosen, "a guess: nobody is sent home for one slow week";
+    /// The part of the vehicles it lacks that a carrier buys in a week.
+    YARD_GROWS = 0.25, "a week", Chosen, "a guess: a month to double a yard";
+    /// How much more feed or fuel is worth to a carrier who has none of it.
+    EMPTY_MANGER = 0.5, "share", Chosen, "a guess";
+    /// Seats made ready beside those that were sold in other weeks.
+    SPARE_SEATS = 1.1, "ratio", Chosen, "a guess: a tenth of them empty, beside what the facts allow already";
+    /// How long a carrier hires a hand for.
+    JOB_DAYS = 120.0, "days", Chosen, "a guess: a season";
+    /// Weeks of feed and fuel in a carrier's yard.
+    FEED_WEEKS = 3.0, "weeks", Chosen, "a guess";
+    /// A carrier hires so as to clear what waits within so many days.
+    CLEARS_DAYS = 14.0, "days", Chosen, "a guess";
+    /// What a carrier asks more for each week that loads have to wait.
+    RUSH = 0.1, "a week", Chosen, "a guess: whoever is in a hurry gives a tenth more";
+    /// An hour of a traveller's time beside a labourer's hour.
+    TIME = 0.4, "share", Unchecked, "from memory: studies of travellers find a third to a half of the wage";
+    /// Journeys a carrier starts with, kilometres a head and week, until it sees what is asked.
+    FIRST_JOURNEYS = 0.05, "km", Chosen, "a guess: one short coach journey in some years";
+
+    // ---------------------------------------------------------------- how often
+    /// How often a carrier reckons its prices afresh.
+    FARES_DAYS = 14.0, "days", Chosen, "often enough for the price of oats";
+    /// How often the ways out of a town are looked over, if nothing new was built near it.
+    ROUTES_DAYS = 60.0, "days", Chosen, "ways change slowly; a new one is heard of at once";
+    /// How often it is looked up which market lies nearest to every field.
+    REACH_DAYS = 120.0, "days", Chosen, "ways change slowly";
+
+    // ---------------------------------------------------------------- the first day
+    /// Days from the laying out of a region in which houses and carriers are given to somebody.
+    /// Later whoever wants a share pays for it.
+    GIVEN_DAYS = 60.0, "days", Chosen, "until every town has people with a purse and every house has reckoned once";
+    /// Coin that merchants and carriers begin with, for each person living round a town.
+    FIRST_COIN = 0.5, "pounds", Chosen, "a guess: some 15 million pounds of coin for 6 million people in 1750, a fifth of it in trade";
+    FIRST_CARRIER_COIN = 0.1, "pounds", Chosen, "a guess: a fifth of the merchants'";
+    /// People, in town and round it, who keep one merchant's family.
+    HEADS_A_HOUSE = 300.0, "people", Chosen, "a guess: they spend 8 pounds a head, a third through merchants, who live on a twentieth of that";
+}

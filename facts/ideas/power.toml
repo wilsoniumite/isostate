@@ -1,0 +1,242 @@
+# Making power: from fire, water, wind, light and the atom.
+#
+# Every idea of design page 13 is one entry in this folder, by branch of the tree. A few
+# that only one family of goods needs (the ring kiln, oxygen steel, flotation) stand at the
+# foot of that family's file under `goods/`.
+#
+# `year` is the first practical use anywhere. All of them are from memory. At or before
+# 1750 an idea is known on the first day.
+#
+# `after` are the ideas it grows from. There is no "one or another" there, so only what
+# it cannot do without is named, and a region that lacks one ore loses few branches.
+#
+# `in_use` names what people must already be making or using. Three rules were kept:
+#   * never a good whose first use is the idea itself (nobody digs bauxite before they
+#     can make aluminium), or the idea would wait for itself;
+#   * where history knew a second road, both stand in one list;
+#   * a little is asked, since the year already holds the pace.
+#
+# `craft` is finer than `branch`: who can make iron learns steel sooner, but is no better
+# at magnets. Ideas of one craft lend each other skill.
+#
+# `effects` are only for what is no recipe, no building and no machine. A washing machine
+# saves hours where one stands, and a container ship loads fast because it is one: neither
+# has an effect here, or it would count twice.
+#
+# `mark` is that of the weakest number in the entry. An idea with effects is `chosen`,
+# because their size is a guess, though its year is remembered like the others.
+
+[[idea]]
+key = "pumping_engine"
+branch = "power"
+year = 1712
+craft = "steam"
+wikipedia = "Newcomen atmospheric engine"
+mark = "unchecked"
+source = "From memory: Newcomen's engine at Dudley, 1712."
+
+[[idea]]
+key = "rotary_engine"
+branch = "power"
+year = 1782
+after = ["pumping_engine"]
+in_use = [["cast_iron", "wrought_iron"], ["coal", "coking_coal", "peat", "lamp_oil", "fuel_oil", "natural_gas"]]
+craft = "steam"
+wikipedia = "Watt steam engine"
+mark = "unchecked"
+source = "From memory: Watt's sun and planet engine, 1781 to 1783."
+
+[[idea]]
+key = "high_pressure_engine"
+branch = "power"
+year = 1800
+after = ["rotary_engine"]
+in_use = [["cast_iron", "wrought_iron"]]
+craft = "steam"
+wikipedia = "High-pressure steam engine"
+mark = "unchecked"
+source = "From memory: Trevithick and Evans, about 1800."
+
+[[idea]]
+key = "voltaic_battery"
+branch = "power"
+year = 1800
+in_use = [["copper", "silver"], ["zinc", "tin", "cast_iron", "wrought_iron"]]
+craft = "electric"
+wikipedia = "Voltaic pile"
+mark = "unchecked"
+source = "From memory: Volta's pile, 1800. Nothing is sold because of it; the telegraph and the dynamo grow from it."
+
+[[idea]]
+key = "water_turbine"
+branch = "power"
+year = 1827
+in_use = [["water_wheel"], ["cast_iron", "wrought_iron", "steel"]]
+craft = "water_power"
+wikipedia = "Water turbine"
+mark = "unchecked"
+source = "From memory: Fourneyron's turbine, 1827."
+
+[[idea]]
+key = "dynamo"
+branch = "power"
+year = 1866
+after = ["voltaic_battery"]
+in_use = [["copper", "copper_wire"], ["cast_iron", "wrought_iron", "steel"]]
+craft = "electric"
+wikipedia = "Dynamo"
+mark = "unchecked"
+source = "From memory: Siemens, Wheatstone and Varley, 1866 and 1867."
+
+[[idea]]
+key = "gas_engine"
+branch = "power"
+year = 1876
+in_use = [["town_gas", "natural_gas", "lamp_oil", "petrol"], ["cast_iron", "steel"]]
+craft = "motors"
+wikipedia = "Gas engine"
+mark = "unchecked"
+source = "From memory: Otto's four-stroke engine, 1876; Lenoir's of 1860 was hardly practical."
+
+[[idea]]
+key = "lead_battery"
+branch = "power"
+year = 1881
+after = ["voltaic_battery", "dynamo"]
+in_use = [["lead"]]
+craft = "cells"
+wikipedia = "Lead–acid battery"
+mark = "unchecked"
+source = "From memory: Planté 1859, made practical by Faure in 1881."
+
+[[idea]]
+key = "power_station"
+branch = "power"
+year = 1882
+after = ["dynamo"]
+in_use = [["copper", "copper_wire"], ["steam_engine", "water_wheel", "windmill"]]
+craft = "electric"
+wikipedia = "Power station"
+mark = "unchecked"
+source = "From memory: Holborn Viaduct and Pearl Street, 1882."
+
+[[idea]]
+key = "steam_turbine"
+branch = "power"
+year = 1884
+after = ["high_pressure_engine", "power_station"]
+in_use = [["steel"]]
+craft = "steam"
+wikipedia = "Steam turbine"
+mark = "unchecked"
+source = "From memory: Parsons, 1884."
+
+[[idea]]
+key = "transformer"
+branch = "power"
+year = 1885
+after = ["power_station"]
+in_use = [["electricity"]]
+craft = "electric"
+wikipedia = "Transformer"
+mark = "unchecked"
+source = "From memory: Zipernowsky, Déri and Bláthy, 1885; Lauffen to Frankfurt by wire, 1891."
+
+[[idea]]
+key = "induction_motor"
+branch = "power"
+year = 1888
+after = ["transformer"]
+in_use = [["electricity"]]
+craft = "electric"
+wikipedia = "Induction motor"
+mark = "unchecked"
+source = "From memory: Tesla and Ferraris, 1888."
+
+[[idea]]
+key = "large_dam"
+branch = "power"
+year = 1895
+after = ["water_turbine", "transformer"]
+in_use = [["electricity"], ["cement", "building_stone"]]
+craft = "water_power"
+wikipedia = "Hydroelectricity"
+mark = "unchecked"
+source = "From memory: Niagara, 1895."
+
+[[idea]]
+key = "diesel_engine"
+branch = "power"
+year = 1897
+after = ["gas_engine"]
+in_use = [["steel"], ["lamp_oil", "fuel_oil", "crude_oil", "coal_tar", "vegetable_oil"]]
+craft = "motors"
+wikipedia = "Diesel engine"
+mark = "unchecked"
+source = "From memory: Diesel's engine at Augsburg, 1897."
+
+[[idea]]
+key = "high_steam"
+branch = "power"
+year = 1922
+after = ["steam_turbine"]
+in_use = [["steel"], ["electricity"]]
+craft = "steam"
+wikipedia = "Thermal power station"
+mark = "unchecked"
+source = "From memory: Boilers and turbines at much higher pressure and heat, from about 1922."
+
+[[idea]]
+key = "gas_turbine"
+branch = "power"
+year = 1939
+after = ["steam_turbine"]
+in_use = [["steel"], ["nickel", "chromium", "stainless_steel", "high_speed_steel"]]
+craft = "steam"
+wikipedia = "Gas turbine"
+mark = "unchecked"
+source = "From memory: The Neuchâtel power station and the Heinkel jet, both 1939."
+
+[[idea]]
+key = "solar_cell"
+branch = "power"
+year = 1954
+after = ["transistor"]
+in_use = [["electronic_silicon", "transistor"]]
+craft = "cells"
+wikipedia = "Solar cell"
+mark = "unchecked"
+source = "From memory: Bell Laboratories, 1954."
+
+[[idea]]
+key = "nuclear_power"
+branch = "power"
+year = 1956
+after = ["steam_turbine", "transformer", "xrays"]
+in_use = [["electricity"], ["steel"], ["cement"]]
+craft = "nuclear"
+wikipedia = "Nuclear power"
+mark = "unchecked"
+source = "From memory: Calder Hall, 1956; Obninsk ran from 1954."
+
+[[idea]]
+key = "large_wind_turbine"
+branch = "power"
+year = 1980
+after = ["transformer", "induction_motor"]
+in_use = [["electricity"], ["steel"]]
+craft = "wind"
+wikipedia = "Wind turbine"
+mark = "unchecked"
+source = "From memory: Danish machines sold in numbers from about 1980."
+
+[[idea]]
+key = "lithium_battery"
+branch = "power"
+year = 1991
+after = ["lead_battery", "integrated_circuit"]
+in_use = [["electricity"], ["transistor_radio", "mobile_phone", "laptop", "home_computer", "camera"]]
+craft = "cells"
+wikipedia = "Lithium-ion battery"
+mark = "unchecked"
+source = "From memory: Sony, 1991."

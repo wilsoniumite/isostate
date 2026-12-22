@@ -1,0 +1,910 @@
+# Pieces of ways, by the metre unless `size_is` says otherwise (design page 8).
+#
+# WHAT IS IN A METRE. Whatever lies on ground that has been made level: the surface, the
+# rails, the wires, the pipe. Cuttings, banks and piling belong to the ground
+# (`GroundWork`) and are reckoned there with the rock they go through. Three things bring
+# their digging with them, because nobody else sees it: tunnels, trenches for pipes, and
+# the clay of a canal.
+#
+# HEIGHT AND DEPTH. Bridges, viaducts and tunnels ask for piers, arches and girders by
+# what they carry (`facts/ask`). A metre takes the share of them that falls on a metre: a
+# fourteenth where piers stand fourteen metres apart. An arched viaduct is written at four
+# heights, 20, 40, 80 and 150 metres, because an ask has one height; whoever needs another
+# height reads between two of them. So a high viaduct is dear by what goes into its piers
+# and by no rule here. Bridges named after a material (timber, iron, steel, concrete) are
+# of that; the others are of whatever is cheapest.
+#
+# `crew` is what keeps one metre, or one place, in order for a year. Bargemen, drivers and
+# dockers are with the carriers that hire them.
+#
+# `track_metre` is for a level single line; two tracks are two of them. Creosote for the
+# sleepers is left out, because a region without coal tar would otherwise have no railway.
+
+# ---------------------------------------------------------------- surfaces
+
+[[build]]
+key = "dirt_metre"
+kind = "way_piece"
+size_is = "one metre"
+parts = [
+  { key = "levelling and ditches", goods = { timber = 0.002 }, grows = "volume", years = 10 },
+]
+hours = { hauling = 1.6 }
+craft = "labourer"
+floor_m2 = 5
+yard_m2 = 0
+steepest = 0.2
+weighs_t_m2 = 2
+months = 0.02
+sizes = [1, 100000]
+mark = "unchecked"
+source = "From memory: two ditches of a sixth of a cubic metre each and the earth thrown to the middle, on a road five metres wide."
+
+[[build]]
+key = "gravel_metre"
+kind = "way_piece"
+size_is = "one metre"
+parts = [
+  { key = "stone", goods = { building_stone = 1.6, sand_gravel = 0.9 }, grows = "volume", years = 12 },
+]
+hours = { hauling = 3.6, tending = 0.4 }
+craft = "labourer"
+floor_m2 = 6
+yard_m2 = 0
+steepest = 0.2
+weighs_t_m2 = 2
+months = 0.02
+sizes = [1, 100000]
+crew = { hauling = 0.12 }
+knows = ["gravel_roads"]
+mark = "unchecked"
+source = "From memory of McAdam: 25 centimetres of stone broken small, five metres wide; a man breaks about a tonne in three hours."
+
+[[build]]
+key = "sett_metre"
+kind = "way_piece"
+size_is = "one metre"
+parts = [
+  { key = "bed", goods = { sand_gravel = 1.7 }, grows = "volume", years = 60 },
+  { key = "setts", goods = { building_stone = 2.3 }, grows = "volume", years = 50 },
+]
+hours = { hauling = 2.6, tending = 7.5 }
+craft = "mason"
+floor_m2 = 7
+yard_m2 = 0
+steepest = 0.2
+weighs_t_m2 = 2
+months = 0.02
+sizes = [1, 100000]
+crew = { hauling = 0.04 }
+mark = "unchecked"
+source = "From memory: setts 15 centimetres deep, six metres wide, squared by hand and laid at about a square metre an hour. Dear, and hardly ever mended."
+
+[[build]]
+key = "paved_metre"
+kind = "way_piece"
+size_is = "one metre"
+parts = [
+  { key = "bed", goods = { building_stone = 1.9, sand_gravel = 1.2 }, grows = "volume", years = 50 },
+  { key = "tarred stone", goods = { sand_gravel = 1, asphalt = 0.06 }, grows = "volume", years = 15 },
+]
+hours = { hauling = 3, tending = 0.8, judging = 0.05 }
+craft = "labourer"
+floor_m2 = 8
+yard_m2 = 0
+steepest = 0.2
+weighs_t_m2 = 2
+months = 0.02
+sizes = [1, 100000]
+crew = { hauling = 0.05 }
+knows = ["tarred_road"]
+mark = "unchecked"
+source = "From memory: 30 centimetres of stone under 8 of tarred chippings, six and a half metres wide; asphalt is a twentieth of the top."
+
+[[build]]
+key = "motorway_metre"
+kind = "way_piece"
+size_is = "one metre"
+parts = [
+  { key = "bed", goods = { sand_gravel = 16, building_stone = 10 }, grows = "volume", years = 60 },
+  { key = "carriageways", goods = { sand_gravel = 13, asphalt = 0.7, cement = 0.9 }, grows = "volume", years = 22 },
+  { key = "drains and rails", goods = { drainpipes = 0.12, steel = 0.09, concrete_parts = 0.35 }, grows = "volume", years = 30 },
+]
+hours = { hauling = 14, tending = 5, judging = 1 }
+craft = "labourer"
+floor_m2 = 30
+yard_m2 = 0
+steepest = 0.05
+weighs_t_m2 = 2
+months = 0.02
+sizes = [1, 100000]
+crew = { hauling = 0.3, tending = 0.2 }
+knows = ["motorway", "reinforced_concrete"]
+mark = "unchecked"
+source = "From memory of British roads of about 1970: two carriageways of eleven metres each, 60 centimetres of stone under 25 of asphalt and lean concrete."
+
+# ---------------------------------------------------------------- rails
+
+[[build]]
+key = "track_metre"
+kind = "way_piece"
+size_is = "one metre"
+parts = [
+  { key = "ballast", goods = { sand_gravel = 2.6 }, grows = "volume", years = 30 },
+  { key = "sleepers", goods = { sawn_timber = 0.13 }, grows = "volume", years = 18 },
+  { key = "rails and chairs", goods = { rails = 0.09, cast_iron = 0.028, nails_screws = 0.003 }, grows = "volume", years = 28 },
+]
+hours = { hauling = 4.5, tending = 1.6, judging = 0.15 }
+craft = "labourer"
+floor_m2 = 5
+yard_m2 = 0
+steepest = 0.03
+weighs_t_m2 = 2
+months = 0.02
+sizes = [1, 100000]
+crew = { hauling = 0.35, tending = 0.15 }
+knows = ["steam_railway"]
+mark = "unchecked"
+source = "Design page 6 has 80 tonnes of rail and 1,500 sleepers to a kilometre; 45 kilograms a metre was usual after about 1880, and chairs and ballast are from memory."
+
+[[build]]
+key = "tram_metre"
+kind = "way_piece"
+size_is = "one metre"
+parts = [
+  { key = "rails", goods = { rails = 0.1, steel = 0.008 }, grows = "volume", years = 22 },
+  { key = "bed and setts", goods = { sand_gravel = 1.1, building_stone = 1, cement = 0.12 }, grows = "volume", years = 35 },
+]
+hours = { hauling = 5, tending = 4, judging = 0.15 }
+craft = "mason"
+floor_m2 = 2.6
+yard_m2 = 0
+steepest = 0.08
+weighs_t_m2 = 2
+months = 0.02
+sizes = [1, 100000]
+crew = { hauling = 0.15, tending = 0.15 }
+knows = ["electric_tram", "cement"]
+mark = "unchecked"
+source = "From memory: grooved rails of 50 kilograms a metre on concrete, with setts between."
+
+[[build]]
+key = "electric_wires_metre"
+kind = "way_piece"
+size_is = "one metre"
+parts = [
+  { key = "masts", goods = { cement = 0.01, sand_gravel = 0.05 }, asks = { pier_pole = 0.04 }, grows = "volume", years = 50 },
+  { key = "wires", goods = { pottery = 0.0005 }, asks = { wire_railway = 0.002 }, grows = "volume", years = 30 },
+]
+hours = { hauling = 0.4, tending = 0.7, judging = 0.05 }
+craft = "fitter"
+floor_m2 = 0
+yard_m2 = 0
+steepest = 0.2
+weighs_t_m2 = 2
+months = 0.02
+sizes = [1, 100000]
+crew = { tending = 0.06 }
+knows = ["electric_tram"]
+mark = "unchecked"
+source = "From memory: a contact wire and one that carries it, and a pair of masts every fifty metres."
+
+# ---------------------------------------------------------------- water
+
+[[build]]
+key = "canal_metre"
+kind = "way_piece"
+size_is = "one metre"
+parts = [
+  { key = "puddled clay", goods = { clay = 7 }, grows = "volume", years = 150 },
+  { key = "towpath and edge", goods = { sand_gravel = 0.8, building_stone = 0.5 }, grows = "volume", years = 40 },
+]
+hours = { hauling = 17, tending = 1.5 }
+craft = "labourer"
+floor_m2 = 18
+yard_m2 = 0
+steepest = 0.01
+weighs_t_m2 = 2
+months = 0.02
+sizes = [1, 100000]
+crew = { hauling = 0.4 }
+mark = "unchecked"
+source = "From memory of Brindley's canals: 13 metres wide at the water, 1.5 deep, lined with 45 centimetres of clay trodden wet. The digging itself belongs to the ground it goes through."
+
+[[build]]
+key = "lock"
+kind = "way_piece"
+size_is = "one lock with a rise of 2.5 metres"
+high_m = 2.5
+parts = [
+  { key = "chamber", goods = { building_stone = 30 }, asks = { vessel_lock = 450 }, grows = "volume", years = 120 },
+  { key = "gates", goods = { timber = 14, wrought_iron = 1.6, cast_iron = 1.2 }, grows = "volume", years = 25 },
+]
+hours = { hauling = 5200, tending = 2600, judging = 120 }
+craft = "mason"
+floor_m2 = 300
+yard_m2 = 0
+steepest = 0.12
+weighs_t_m2 = 6
+months = 6
+sizes = [0.4, 12]
+crew = { being_there = 900 }
+mark = "unchecked"
+source = "From memory: a chamber 25 metres by 4.5 that raises a boat two and a half metres."
+
+[[build]]
+key = "quay_metre"
+kind = "way_piece"
+size_is = "one metre"
+parts = [
+  { key = "wall", asks = { vessel_dock = 120 }, grows = "volume", years = 120 },
+  { key = "piles, edge and paving", goods = { timber = 1.6, building_stone = 7, sand_gravel = 14, wrought_iron = 0.02 }, grows = "volume", years = 45 },
+]
+hours = { hauling = 70, tending = 22, judging = 1.5 }
+craft = "mason"
+floor_m2 = 12
+yard_m2 = 0
+steepest = 0.05
+weighs_t_m2 = 6
+months = 0.15
+sizes = [5, 20000]
+crew = { hauling = 2 }
+mark = "unchecked"
+source = "From memory: a wall nine metres from foot to edge, filled behind. It is asked for as a dock's wall: 20,000 cubic metres nine metres deep have 167 metres of it round them, so a metre of wall goes with 120."
+
+[[build]]
+key = "dock"
+kind = "way_piece"
+size_is = "one dock of four hectares with 900 metres of quay"
+parts = [
+  { key = "walls", asks = { vessel_dock = 110000 }, grows = "skin", years = 150 },
+  { key = "gates, cranes and paving", goods = { timber = 260, wrought_iron = 70, cast_iron = 60, building_stone = 9000, sand_gravel = 16000 }, grows = "volume", years = 50 },
+  { key = "sheds", goods = { roof_tiles = 450 }, asks = { wall_shed = 3400, roof_shed = 6800, beam_hall = 120 }, grows = "skin", years = 60 },
+]
+hours = { hauling = 520000, tending = 150000, judging = 12000 }
+craft = "mason"
+floor_m2 = 48000
+yard_m2 = 40000
+steepest = 0.03
+weighs_t_m2 = 6
+months = 48
+sizes = [0.15, 8]
+crew = { being_there = 16000, tending = 18000, clerking = 22000, judging = 9000 }
+mark = "unchecked"
+source = "From memory of docks of about 1850: four hectares of water, 900 metres of quay, a gate that keeps the tide in."
+
+[[build]]
+key = "ferry_landing"
+kind = "way_piece"
+size_is = "two ramps and a boat"
+parts = [
+  { key = "ramp", goods = { building_stone = 45, timber = 9 }, grows = "volume", years = 40 },
+  { key = "boat", goods = { barge = 1, rope = 0.08 }, grows = "volume", years = 25 },
+]
+hours = { hauling = 420, tending = 160 }
+craft = "carpenter"
+floor_m2 = 120
+yard_m2 = 0
+steepest = 0.2
+weighs_t_m2 = 2
+months = 1.5
+sizes = [0.5, 10]
+crew = { being_there = 2800, hauling = 1500 }
+mark = "unchecked"
+source = "From memory: a stone ramp on each bank and one flat boat on a rope."
+
+[[build]]
+key = "container_port"
+kind = "way_piece"
+size_is = "one berth of 350 metres"
+parts = [
+  { key = "quay", goods = { cement = 3000, sand_gravel = 40000 }, asks = { vessel_dock = 75000 }, grows = "volume", years = 60 },
+  { key = "yard", goods = { sand_gravel = 150000, cement = 16000, asphalt = 3000 }, grows = "volume", years = 30 },
+  { key = "cranes", goods = { crane = 4, steel = 3600, conveyor_forklift = 30, machinery = 500 }, grows = "volume", years = 25 },
+]
+hours = { hauling = 420000, tending = 520000, judging = 60000 }
+craft = "mason"
+floor_m2 = 145000
+yard_m2 = 0
+steepest = 0.01
+weighs_t_m2 = 5
+months = 30
+sizes = [0.3, 15]
+crew = { tending = 110000, clerking = 60000, judging = 30000 }
+knows = ["container", "reinforced_concrete"]
+mark = "unchecked"
+source = "From memory: one berth of 350 metres, its wall nearly twice as high as a dock's, with four cranes of 900 tonnes and 14 hectares of yard behind. Dredging belongs to the ground."
+
+# ---------------------------------------------------------------- over and through
+
+[[build]]
+key = "timber_bridge_metre"
+kind = "way_piece"
+size_is = "one metre"
+parts = [
+  { key = "trestles and beams", goods = { timber = 1.5, wrought_iron = 0.02 }, grows = "volume", years = 25 },
+  { key = "deck and rails", goods = { sawn_timber = 0.55, nails_screws = 0.008 }, grows = "volume", years = 14 },
+]
+hours = { hauling = 16, tending = 20, judging = 0.6 }
+craft = "carpenter"
+floor_m2 = 5
+yard_m2 = 0
+steepest = 0.2
+weighs_t_m2 = 3
+months = 0.1
+sizes = [3, 1500]
+mark = "unchecked"
+source = "From memory: trestles every six metres under a deck four and a half wide, over a brook or a small river."
+
+[[build]]
+key = "stone_bridge_metre"
+kind = "way_piece"
+size_is = "one metre"
+high_m = 6
+parts = [
+  { key = "piers", asks = { pier_bridge_road = 0.1 }, grows = "volume", years = 250 },
+  { key = "arches", asks = { arch_road = 0.1 }, grows = "volume", years = 250 },
+  { key = "parapets and paving", goods = { building_stone = 3.2, sand_gravel = 3.5, lime = 0.12 }, grows = "volume", years = 120 },
+]
+hours = { hauling = 34, tending = 28, judging = 2.5 }
+craft = "mason"
+floor_m2 = 8
+yard_m2 = 0
+steepest = 0.2
+weighs_t_m2 = 12
+months = 0.4
+sizes = [4, 1200]
+mark = "unchecked"
+source = "From memory: piers ten metres apart, six metres between the parapets. Centring for the arches is in the hours."
+
+[[build]]
+key = "iron_bridge_metre"
+kind = "way_piece"
+size_is = "one metre"
+high_m = 6
+parts = [
+  { key = "piers", asks = { pier_bridge_road = 0.04 }, grows = "volume", years = 200 },
+  { key = "girders", goods = { cast_iron = 0.7, wrought_iron = 1.3 }, grows = "volume", years = 90 },
+  { key = "deck", goods = { sawn_timber = 0.4, sand_gravel = 1.2 }, grows = "volume", years = 20 },
+]
+hours = { hauling = 16, tending = 34, judging = 3.5 }
+craft = "fitter"
+floor_m2 = 8
+yard_m2 = 0
+steepest = 0.2
+weighs_t_m2 = 8
+months = 0.3
+sizes = [8, 2500]
+knows = ["iron_bridge"]
+mark = "unchecked"
+source = "From memory of plate girders of about 1850 over spans of 25 metres."
+
+[[build]]
+key = "steel_bridge_metre"
+kind = "way_piece"
+size_is = "one metre"
+high_m = 6
+parts = [
+  { key = "piers", asks = { pier_bridge_road = 0.037 }, grows = "volume", years = 200 },
+  { key = "girders", goods = { steel_beams = 1.5, steel = 0.6 }, grows = "volume", years = 100 },
+  { key = "deck", goods = { cement = 0.35, sand_gravel = 2.1, steel = 0.09 }, grows = "volume", years = 45 },
+]
+hours = { hauling = 9, tending = 22, judging = 3 }
+craft = "fitter"
+floor_m2 = 9
+yard_m2 = 0
+steepest = 0.2
+weighs_t_m2 = 8
+months = 0.25
+sizes = [10, 8000]
+knows = ["cheap_steel", "cement"]
+mark = "unchecked"
+source = "From memory: 220 kilograms of steel to a square metre of deck, with a pier every forty metres that carries half as much again as a small bridge's."
+
+[[build]]
+key = "concrete_bridge_metre"
+kind = "way_piece"
+size_is = "one metre"
+high_m = 6
+parts = [
+  { key = "piers", asks = { pier_bridge_road = 0.067 }, grows = "volume", years = 120 },
+  { key = "beams and deck", goods = { cement = 1.6, sand_gravel = 8.5, steel = 0.45 }, grows = "volume", years = 100 },
+]
+hours = { hauling = 10, tending = 20, judging = 2.5 }
+craft = "mason"
+floor_m2 = 10
+yard_m2 = 0
+steepest = 0.2
+weighs_t_m2 = 9
+months = 0.25
+sizes = [6, 8000]
+knows = ["reinforced_concrete"]
+mark = "unchecked"
+source = "From memory: a pair of piers every thirty metres, and about half a cubic metre of concrete to a square metre of deck nine metres wide."
+
+[[build]]
+key = "viaduct_metre"
+kind = "way_piece"
+size_is = "one metre"
+high_m = 20
+parts = [
+  { key = "piers", asks = { pier_viaduct_20 = 0.071 }, grows = "volume", years = 200 },
+  { key = "arches", asks = { arch_viaduct = 0.071 }, grows = "volume", years = 200 },
+  { key = "parapets", goods = { building_stone = 1.6, lime = 0.05, sand_gravel = 2.5 }, grows = "volume", years = 120 },
+]
+hours = { hauling = 40, tending = 31, judging = 3 }
+craft = "mason"
+floor_m2 = 9
+yard_m2 = 0
+steepest = 0.2
+weighs_t_m2 = 20
+months = 0.4
+sizes = [15, 4000]
+mark = "unchecked"
+source = "For two lines of track; a pier and an arch of 14 metres to every 14 metres. Centring and scaffold are in the hours, from memory. Between this height and the next, take the share between."
+
+[[build]]
+key = "viaduct_40_metre"
+kind = "way_piece"
+size_is = "one metre"
+high_m = 40
+parts = [
+  { key = "piers", asks = { pier_viaduct_40 = 0.071 }, grows = "volume", years = 200 },
+  { key = "arches", asks = { arch_viaduct = 0.071 }, grows = "volume", years = 200 },
+  { key = "parapets", goods = { building_stone = 1.6, lime = 0.05, sand_gravel = 2.5 }, grows = "volume", years = 120 },
+]
+hours = { hauling = 50, tending = 36, judging = 4 }
+craft = "mason"
+floor_m2 = 9
+yard_m2 = 0
+steepest = 0.2
+weighs_t_m2 = 40
+months = 0.6
+sizes = [15, 4000]
+mark = "unchecked"
+source = "The same as `viaduct_metre`, on piers of 40 metres."
+
+[[build]]
+key = "viaduct_80_metre"
+kind = "way_piece"
+size_is = "one metre"
+high_m = 80
+parts = [
+  { key = "piers", asks = { pier_viaduct_80 = 0.071 }, grows = "volume", years = 200 },
+  { key = "arches", asks = { arch_viaduct = 0.071 }, grows = "volume", years = 200 },
+  { key = "parapets", goods = { building_stone = 1.6, lime = 0.05, sand_gravel = 2.5 }, grows = "volume", years = 120 },
+]
+hours = { hauling = 70, tending = 46, judging = 6 }
+craft = "mason"
+floor_m2 = 9
+yard_m2 = 0
+steepest = 0.2
+weighs_t_m2 = 80
+months = 1
+sizes = [15, 4000]
+mark = "unchecked"
+source = "The same as `viaduct_metre`, on piers of 80 metres. Brick no longer reaches it."
+
+[[build]]
+key = "viaduct_150_metre"
+kind = "way_piece"
+size_is = "one metre"
+high_m = 150
+parts = [
+  { key = "piers", asks = { pier_viaduct_150 = 0.071 }, grows = "volume", years = 200 },
+  { key = "arches", asks = { arch_viaduct = 0.071 }, grows = "volume", years = 200 },
+  { key = "parapets", goods = { building_stone = 1.6, lime = 0.05, sand_gravel = 2.5 }, grows = "volume", years = 120 },
+]
+hours = { hauling = 100, tending = 64, judging = 9.5 }
+craft = "mason"
+floor_m2 = 9
+yard_m2 = 0
+steepest = 0.2
+weighs_t_m2 = 90
+months = 1.7
+sizes = [15, 4000]
+mark = "unchecked"
+source = "The same as `viaduct_metre`, on piers of 150 metres. It is here so that its price can say no (design page 8)."
+
+[[build]]
+key = "girder_viaduct_metre"
+kind = "way_piece"
+size_is = "one metre"
+high_m = 40
+parts = [
+  { key = "piers", asks = { pier_viaduct_40 = 0.02 }, grows = "volume", years = 150 },
+  { key = "girders", asks = { beam_rail_bridge_long = 0.08 }, grows = "volume", years = 100 },
+  { key = "deck", goods = { sawn_timber = 0.3 }, grows = "volume", years = 30 },
+]
+hours = { hauling = 10, tending = 24, judging = 3 }
+craft = "fitter"
+floor_m2 = 8
+yard_m2 = 0
+steepest = 0.2
+weighs_t_m2 = 16
+months = 0.25
+sizes = [50, 6000]
+knows = ["rolling_mill"]
+mark = "unchecked"
+source = "From memory: two lines of track on four girders of 50 metres, over piers of 40."
+
+[[build]]
+key = "rail_bridge_metre"
+kind = "way_piece"
+size_is = "one metre"
+high_m = 10
+parts = [
+  { key = "piers", asks = { pier_bridge_rail = 0.02 }, grows = "volume", years = 150 },
+  { key = "girders", asks = { beam_rail_bridge_long = 0.08 }, grows = "volume", years = 100 },
+  { key = "deck", goods = { sawn_timber = 0.3 }, grows = "volume", years = 30 },
+]
+hours = { hauling = 9, tending = 20, judging = 2.5 }
+craft = "fitter"
+floor_m2 = 8
+yard_m2 = 0
+steepest = 0.2
+weighs_t_m2 = 10
+months = 0.2
+sizes = [50, 8000]
+knows = ["rolling_mill"]
+mark = "unchecked"
+source = "The girder viaduct on piers of ten metres."
+
+[[build]]
+key = "great_bridge_metre"
+kind = "way_piece"
+size_is = "one metre"
+high_m = 60
+parts = [
+  { key = "towers", asks = { pier_bridge_great = 0.0083 }, grows = "volume", years = 200 },
+  { key = "trusses", asks = { beam_rail_bridge_great = 0.033 }, grows = "volume", years = 110 },
+  { key = "deck", goods = { sawn_timber = 0.3 }, grows = "volume", years = 30 },
+]
+hours = { hauling = 20, tending = 60, judging = 8 }
+craft = "fitter"
+floor_m2 = 10
+yard_m2 = 0
+steepest = 0.2
+weighs_t_m2 = 30
+months = 0.35
+sizes = [240, 12000]
+knows = ["cheap_steel"]
+mark = "unchecked"
+source = "From memory of the great river bridges of about 1880: spans of 120 metres, for what no small bridge can cross."
+
+[[build]]
+key = "road_span_metre"
+kind = "way_piece"
+size_is = "one metre"
+high_m = 6
+parts = [
+  { key = "piers", asks = { pier_bridge_road = 0.05 }, grows = "volume", years = 150 },
+  { key = "girders", asks = { beam_road_bridge_long = 0.1 }, grows = "volume", years = 100 },
+  { key = "deck", goods = { sand_gravel = 1.5, sawn_timber = 0.2 }, grows = "volume", years = 30 },
+]
+hours = { hauling = 9, tending = 22, judging = 3 }
+craft = "fitter"
+floor_m2 = 10
+yard_m2 = 0
+steepest = 0.2
+weighs_t_m2 = 12
+months = 0.25
+sizes = [40, 8000]
+knows = ["rolling_mill"]
+mark = "unchecked"
+source = "From memory: four girders of forty metres on a pair of piers. The stuff of the girders is whatever carries a road cheapest."
+
+[[build]]
+key = "motorway_bridge_metre"
+kind = "way_piece"
+size_is = "one metre"
+high_m = 6
+parts = [
+  { key = "piers", asks = { pier_bridge_road = 0.27 }, grows = "volume", years = 120 },
+  { key = "girders", asks = { beam_motorway_bridge = 0.4 }, grows = "volume", years = 100 },
+  { key = "deck", goods = { cement = 2.2, sand_gravel = 13, steel = 0.5, asphalt = 0.25 }, grows = "volume", years = 45 },
+]
+hours = { hauling = 22, tending = 44, judging = 5 }
+craft = "mason"
+floor_m2 = 30
+yard_m2 = 0
+steepest = 0.2
+weighs_t_m2 = 12
+months = 0.3
+sizes = [30, 10000]
+knows = ["motorway", "reinforced_concrete"]
+mark = "unchecked"
+source = "From memory: two carriageways on six girders each, thirty metres from pier to pier."
+
+[[build]]
+key = "aqueduct_metre"
+kind = "way_piece"
+size_is = "one metre"
+high_m = 10
+parts = [
+  { key = "piers", asks = { pier_bridge_rail = 0.083 }, grows = "volume", years = 200 },
+  { key = "arches", asks = { arch_canal = 0.083 }, grows = "volume", years = 200 },
+  { key = "trough", goods = { clay = 8, building_stone = 3, sand_gravel = 3 }, grows = "volume", years = 120 },
+]
+hours = { hauling = 50, tending = 38, judging = 3 }
+craft = "mason"
+floor_m2 = 14
+yard_m2 = 0
+steepest = 0.2
+weighs_t_m2 = 22
+months = 0.5
+sizes = [12, 1500]
+mark = "unchecked"
+source = "From memory of the aqueducts of about 1790: arches of twelve metres under a trough lined with clay."
+
+[[build]]
+key = "tunnel_metre"
+kind = "way_piece"
+size_is = "one metre"
+parts = [
+  { key = "digging and props", goods = { timber = 0.9, explosives = 0.012 }, instead = { explosives = { hours = { hauling = 740 } } }, grows = "volume", years = 500 },
+  { key = "lining", asks = { arch_tunnel_rail = 1 }, grows = "volume", years = 150 },
+]
+hours = { hauling = 620, tending = 210, judging = 14 }
+craft = "miner"
+floor_m2 = 0
+yard_m2 = 0
+steepest = 0.02
+weighs_t_m2 = 0
+months = 0.35
+sizes = [30, 60000]
+mark = "unchecked"
+source = "From memory of double lines of about 1850: 60 cubic metres to a metre, some ten hours of hewing and mucking to each. Rock drills take their share of the hauling. Without powder the hewing, six tenths of it, goes by fire and wedges and takes three times as long, which is a guess: so were tunnels dug before there was any."
+
+[[build]]
+key = "canal_tunnel_metre"
+kind = "way_piece"
+size_is = "one metre"
+parts = [
+  { key = "digging and props", goods = { timber = 0.5, explosives = 0.006 }, instead = { explosives = { hours = { hauling = 360 } } }, grows = "volume", years = 500 },
+  { key = "lining", asks = { arch_tunnel_canal = 1 }, grows = "volume", years = 150 },
+]
+hours = { hauling = 300, tending = 100, judging = 7 }
+craft = "miner"
+floor_m2 = 0
+yard_m2 = 0
+steepest = 0.001
+weighs_t_m2 = 0
+months = 0.3
+sizes = [30, 6000]
+mark = "unchecked"
+source = "Taken from its nearest kin, the railway tunnel, with half the ground to move."
+
+[[build]]
+key = "road_tunnel_metre"
+kind = "way_piece"
+size_is = "one metre"
+parts = [
+  { key = "digging and props", goods = { timber = 0.6, explosives = 0.03 }, instead = { explosives = { hours = { hauling = 910 } } }, grows = "volume", years = 500 },
+  { key = "lining", asks = { arch_tunnel_road = 1 }, grows = "volume", years = 120 },
+  { key = "road, fans and lamps", goods = { cement = 1.2, sand_gravel = 9, copper_wire = 0.004, steel = 0.12, electric_motor = 0.004 }, grows = "volume", years = 30 },
+]
+hours = { hauling = 760, tending = 290, judging = 30 }
+craft = "miner"
+floor_m2 = 0
+yard_m2 = 0
+steepest = 0.05
+weighs_t_m2 = 0
+months = 0.35
+sizes = [30, 60000]
+knows = ["motor_vehicle", "rock_drill", "induction_motor"]
+mark = "unchecked"
+source = "Taken from its nearest kin, the railway tunnel, and widened to 85 cubic metres a metre."
+
+# ---------------------------------------------------------------- pipes and wires
+
+[[build]]
+key = "water_main_metre"
+kind = "way_piece"
+size_is = "one metre"
+parts = [
+  { key = "pipe", goods = { pipes = 0.045, lead = 0.0008 }, grows = "volume", years = 80 },
+]
+hours = { hauling = 3.4, tending = 0.7, judging = 0.05 }
+craft = "fitter"
+floor_m2 = 1
+yard_m2 = 0
+steepest = 0.4
+weighs_t_m2 = 2
+months = 0.02
+sizes = [1, 100000]
+mark = "unchecked"
+source = "From memory: 15 centimetres of cast iron a metre down, 45 kilograms with its joints. The trench is in the hours."
+
+[[build]]
+key = "gas_main_metre"
+kind = "way_piece"
+size_is = "one metre"
+parts = [
+  { key = "pipe", goods = { pipes = 0.034, lead = 0.0006 }, grows = "volume", years = 70 },
+]
+hours = { hauling = 2.8, tending = 0.7, judging = 0.05 }
+craft = "fitter"
+floor_m2 = 1
+yard_m2 = 0
+steepest = 0.4
+weighs_t_m2 = 2
+months = 0.02
+sizes = [1, 100000]
+knows = ["gasworks"]
+mark = "unchecked"
+source = "Taken from its nearest kin, the water main, ten centimetres wide."
+
+[[build]]
+key = "sewer_metre"
+kind = "way_piece"
+size_is = "one metre"
+parts = [
+  { key = "pipe", goods = { drainpipes = 0.07 }, grows = "volume", years = 110 },
+  { key = "main sewers and manholes", goods = { sand_gravel = 0.4 }, asks = { arch_sewer = 0.08 }, grows = "volume", years = 110 },
+]
+hours = { hauling = 7, tending = 1.1, judging = 0.08 }
+craft = "mason"
+floor_m2 = 1.5
+yard_m2 = 0
+steepest = 0.3
+weighs_t_m2 = 2
+months = 0.02
+sizes = [1, 100000]
+crew = { hauling = 0.05 }
+mark = "unchecked"
+source = "From memory: glazed pipe 30 centimetres wide, two metres down, and to every twelve metres of it one of the brick sewer it runs into. The trench is in the hours."
+
+[[build]]
+key = "power_line_metre"
+kind = "way_piece"
+size_is = "one metre"
+parts = [
+  { key = "towers", goods = { cement = 0.02, sand_gravel = 0.11 }, asks = { pier_pylon = 0.0031 }, grows = "volume", years = 60 },
+  { key = "wires and insulators", goods = { pottery = 0.0012 }, asks = { wire_power_line = 0.003 }, grows = "volume", years = 45 },
+]
+hours = { hauling = 0.5, tending = 0.8, judging = 0.1 }
+craft = "fitter"
+floor_m2 = 0.3
+yard_m2 = 0
+steepest = 0.7
+weighs_t_m2 = 2
+months = 0.02
+sizes = [1, 100000]
+crew = { tending = 0.03 }
+knows = ["transformer"]
+mark = "unchecked"
+source = "From memory: a tower every 320 metres, and three wires, each a thousandth of a kilometre to a metre."
+
+[[build]]
+key = "pipeline_metre"
+kind = "way_piece"
+size_is = "one metre"
+parts = [
+  { key = "pipe", goods = { pipes = 0.13, asphalt = 0.004 }, grows = "volume", years = 50 },
+]
+hours = { hauling = 3.2, tending = 1.8, judging = 0.12 }
+craft = "fitter"
+floor_m2 = 1
+yard_m2 = 0
+steepest = 0.5
+weighs_t_m2 = 2
+months = 0.02
+sizes = [1, 100000]
+crew = { tending = 0.03 }
+knows = ["oil_still"]
+mark = "unchecked"
+source = "From memory: 50 centimetres of steel, one centimetre thick, buried a metre deep."
+
+# ---------------------------------------------------------------- places on a way
+
+[[build]]
+key = "station"
+kind = "way_piece"
+size_is = "one station with two platforms and a house"
+parts = [
+  { key = "platforms", goods = { building_stone = 90, sand_gravel = 520 }, asks = { wall_field = 260 }, grows = "volume", years = 80 },
+  { key = "house", goods = { roof_tiles = 19, doors_windows = 1 }, asks = { wall_cottage = 420, roof_house = 260, window_house = 48, beam_joist = 90, beam_floor = 7 }, grows = "skin", years = 90 },
+  { key = "roof, signals and furniture", goods = { cast_iron = 6, glass = 1, sawn_timber = 9, furniture = 1.5 }, grows = "volume", years = 40 },
+  { key = "sidings", builds = { track_metre = 400 }, grows = "volume", years = 30 },
+]
+hours = { hauling = 3600, tending = 4600, judging = 260 }
+craft = "mason"
+floor_m2 = 2600
+yard_m2 = 2500
+steepest = 0.02
+weighs_t_m2 = 2
+months = 9
+sizes = [0.2, 60]
+crew = { being_there = 6500, clerking = 5000, tending = 5500, judging = 1500 }
+knows = ["steam_railway"]
+mark = "unchecked"
+source = "From memory of a country station of about 1870 with two platforms of a hundred metres."
+
+[[build]]
+key = "goods_yard"
+kind = "way_piece"
+size_is = "one shed for ten wagons with 1,200 metres of siding"
+parts = [
+  { key = "shed", goods = { roof_tiles = 37 }, asks = { wall_shed = 520, roof_shed = 560, beam_hall = 8 }, grows = "skin", years = 70 },
+  { key = "sidings", builds = { track_metre = 1200 }, grows = "volume", years = 30 },
+  { key = "cranes, ramps and paving", goods = { building_stone = 700, sand_gravel = 900, timber = 20, cast_iron = 8, wrought_iron = 5 }, grows = "volume", years = 40 },
+]
+hours = { hauling = 7500, tending = 4200, judging = 300 }
+craft = "mason"
+floor_m2 = 11000
+yard_m2 = 4000
+steepest = 0.015
+weighs_t_m2 = 2
+months = 9
+sizes = [0.2, 80]
+crew = { clerking = 8500, being_there = 3500, judging = 2200 }
+knows = ["steam_railway"]
+mark = "unchecked"
+source = "From memory of a town of 10,000 about 1870: a shed for ten wagons and a kilometre of sidings."
+
+[[build]]
+key = "cliff_crane"
+kind = "way_piece"
+size_is = "one lift of two tonnes up forty metres"
+parts = [
+  { key = "foundations", goods = { building_stone = 160 }, asks = { wall_cellar = 120 }, grows = "skin", years = 100 },
+  { key = "frame and cage", goods = { timber = 18, wrought_iron = 16, cast_iron = 14 }, grows = "volume", years = 35 },
+  { key = "ropes", asks = { rope_crane = 3 }, grows = "volume", years = 3 },
+  { key = "engine", goods = { winding_engine = 1 }, grows = "volume", years = 30 },
+]
+hours = { hauling = 5200, tending = 6200, judging = 450 }
+craft = "fitter"
+floor_m2 = 260
+yard_m2 = 0
+steepest = 2
+weighs_t_m2 = 6
+months = 8
+sizes = [0.3, 20]
+crew = { tending = 6500, judging = 600 }
+knows = ["rotary_engine"]
+mark = "unchecked"
+source = "Taken from its nearest kin, the headgear of a mine: a load of two tonnes up forty metres, forty times an hour."
+
+[[build]]
+key = "airfield"
+kind = "way_piece"
+size_is = "one runway of 2,000 metres and a hall for a million passengers a year"
+parts = [
+  { key = "runway", goods = { cement = 21000, sand_gravel = 140000, asphalt = 1800 }, grows = "volume", years = 30 },
+  { key = "hall and hangars", goods = { sheet_tinplate = 130 }, asks = { wall_factory = 5200, roof_great_hall = 9000, roof_hangar = 6000, window_factory = 1900 }, grows = "skin", years = 45 },
+  { key = "lamps, radar and roads", goods = { copper_wire = 40, machinery = 90, electrical_goods = 300, asphalt = 600, sand_gravel = 22000 }, grows = "volume", years = 18 },
+]
+hours = { hauling = 300000, tending = 360000, judging = 42000 }
+craft = "mason"
+floor_m2 = 240000
+yard_m2 = 1400000
+steepest = 0.01
+weighs_t_m2 = 3
+months = 36
+sizes = [0.1, 30]
+crew = { being_there = 320000, clerking = 260000, tending = 300000, judging = 90000 }
+knows = ["aeroplane", "reinforced_concrete", "broadcasting"]
+mark = "unchecked"
+source = "From memory of about 1950: one runway of 2,000 metres by 45, half a metre deep in all, and a hall for a million passengers a year."
+
+[[build]]
+key = "car_park"
+kind = "way_piece"
+size_is = "a hundred cars side by side"
+parts = [
+  { key = "surface", goods = { sand_gravel = 1500, asphalt = 32 }, grows = "volume", years = 20 },
+  { key = "walls and lamps", goods = { concrete_parts = 25, steel = 1.5, copper_wire = 0.1 }, grows = "volume", years = 30 },
+]
+hours = { hauling = 1400, tending = 500, judging = 40 }
+craft = "labourer"
+floor_m2 = 2500
+yard_m2 = 0
+steepest = 0.04
+weighs_t_m2 = 2
+months = 1.5
+sizes = [0.1, 100]
+crew = { being_there = 500 }
+knows = ["tarred_road", "motor_vehicle"]
+mark = "unchecked"
+source = "From memory: 25 square metres to a car with its share of the lanes."

@@ -1,0 +1,644 @@
+//! What never changes: how each tract lies, what its climate bears, and the facts about
+//! crops, herds and trees put in the order this part uses them in.
+//!
+//! None of it is kept. It is worked out again from the land and the facts whenever a game
+//! is opened, and comes out the same. The one thing about a tract that does change with the
+//! years, whether it is open water, is kept with the rows ([`crate::Fields`]) and handed in.
+
+use crate::given::*;
+use crate::plot::*;
+use crate::tools::*;
+use base::*;
+use board::Look;
+use facts::{BuildKind, Catalogue, FieldWork, Limits, Medium, Task, Travels};
+use land::Tract;
+use rayon::prelude::*;
+
+#[derive(Clone, Debug, Default)]
+pub struct Lay {
+    /// Every good that comes off the land, and the place of a good in that list.
+    pub goods: Vec<GoodId>,
+    pub at: Vec<u16>,
+    /// Hours of common work in a measure of each, about, for a time before any market.
+    pub hours_in: Vec<f32>,
+    /// And in taking a tonne a kilometre by cart, for a time before any carrier has said what
+    /// he asks.
+    pub cart_hours: f64,
+    pub crops: Vec<CropLay>,
+    pub herds: Vec<HerdLay>,
+    /// Timber on a hectare grown up, and years to get there, by plant.
+    pub kinds: Vec<Option<(f32, f32)>>,
+    pub helpers: Vec<HelperLay>,
+    /// Which helpers take which job, by their place in `helpers`.
+    pub tools_for: Vec<Vec<u16>>,
+    pub tool_goods: Vec<GoodId>,
+    pub yards: Vec<YardLay>,
+    /// Goods that feed a beast in place of grass, and in place of corn, as places in
+    /// `goods`, with the dry tonnes in a measure.
+    pub rough: Vec<(u16, f32)>,
+    pub corn: Vec<(u16, f32)>,
+    pub ids: Ids,
+    /// The middles of the districts of the sky.
+    pub skies: Vec<Spot>,
+    /// What the player has changed of the givens by which all this was worked out.
+    given: Vec<(String, f64)>,
+
+    // By tract
+    pub place: Vec<Place>,
+    /// Tracts of open water with fish in them.
+    pub waters: Vec<u32>,
+    pub warmth: Vec<[f32; 12]>,
+    pub rain: Vec<[f32; 12]>,
+    /// By tract and then by crop: how well its climate suits, in 255ths, as it is and with
+    /// water led to it; and the days of the year it is sown and ripe.
+    pub fits: Vec<[u8; 2]>,
+    pub days: Vec<[u16; 2]>,
+}
+
+/// Things the design pages name, looked up once. Any of them may be missing.
+#[derive(Clone, Copy, Debug, Default)]
+pub struct Ids {
+    pub farmhand: Option<TradeId>,
+    /// Whoever hauls in a town, and what an hour of theirs is worth at field work beside a
+    /// farm hand's: they come out for the harvest.
+    pub harvesters: Option<(TradeId, f32)>,
+    pub timber: Option<u16>,
+    pub firewood: Option<u16>,
+    pub bark: Option<u16>,
+    pub manure: Option<u16>,
+    pub meat: Option<u16>,
+    pub hides: Option<u16>,
+    pub hay: Option<u16>,
+    pub lime: Option<GoodId>,
+    pub fertiliser: Option<GoodId>,
+    pub electricity: Option<GoodId>,
+    pub drains: Option<BuildId>,
+    pub ditch: Option<BuildId>,
+    pub terrace: Option<BuildId>,
+    pub farmyard: Option<BuildId>,
+}
+
+#[derive(Clone, Debug)]
+pub struct CropLay {
+    pub id: CropId,
+    /// Goods by their place in `Lay::goods`, the main one first.
+    pub gives: Vec<(u16, f32)>,
+    pub yields: f32,
+    pub seed: f32,
+    /// Hand hours for a hectare, by job.
+    pub hours: [f32; JOBS],
+    /// Which cover it stands on.
+    pub cover: usize,
+    pub npk: [f32; 3],
+    pub waits: f32,
+    pub limits: Limits,
+    /// Leaves the ground cleaner or richer than it found it, and so stands in for a year
+    /// of rest.
+    pub rests: bool,
+}
+
+#[derive(Clone, Debug)]
+pub struct HerdLay {
+    pub id: HerdId,
+    pub good: u16,
+    /// What a grown one gives in a year beside dung, and its dung.
+    pub gives: Vec<(u16, f32)>,
+    pub dung: f32,
+    pub killed: Vec<(u16, f32)>,
+    /// Dry tonnes a year with its young, and the share that can be grass.
+    pub eats: f32,
+    pub grass: f32,
+    pub young: f32,
+    pub life: f32,
+    pub hours: f32,
+    pub weight: f32,
+    pub walks_km: f32,
+    pub limits: Limits,
+    /// Gives something by the pail, so a milking machine can help with it.
+    pub milked: bool,
+    /// Lives mostly on what is brought to it, so it asks for no pasture.
+    pub shed: bool,
+}
+
+#[derive(Clone, Debug)]
+pub struct YardLay {
+    pub recipe: RecipeId,
+    pub build: BuildId,
+    pub lends: Lends,
+    pub gives: Vec<(u16, f32)>,
+}
+
+/// What nature has to lend a farm's yard before it can run.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Lends { Nothing, Fish, Frost }
+
+/// How a tract lies.
+#[derive(Clone, Copy, Debug, Default)]
+pub struct Place {
+    pub water: bool,
+    pub south: bool,
+    /// Its rock is limestone or chalk, so it never turns sour.
+    pub limy: bool,
+    pub slope: f32,
+    pub wet: f32,
+    /// Share of field work a machine can take here: all on the plain, none on the steep.
+    pub level: f32,
+    /// Goodness of the ground on the first day.
+    pub good: f32,
+    pub rain_year: f32,
+    pub coldest: f32,
+    pub warmest: f32,
+    pub warm_months: f32,
+    pub dry_months: f32,
+    /// How far a year's rain strays here, as a share of the usual.
+    pub swing: f32,
+    pub under: [u16; 2],
+    pub mix: f32,
+    /// Dry tonnes of grass on a hectare in a usual year, and the share of the year in which
+    /// none grows.
+    pub grass: f32,
+    pub winter: f32,
+    /// The tree that does best here, how much of the ground trees would take, and how well
+    /// they do.
+    pub kind: u16,
+    pub trees: f32,
+    /// Tonnes of fish its water could hold.
+    pub fish: f32,
+    pub river: Option<ReachId>,
+    pub at: Spot,
+}
+
+/// What is worked out for one tract: how it lies, its warmth and rain by month, and for each
+/// crop how well it suits and when it is sown and reaped.
+type Row = (Place, [f32; 12], [f32; 12], Vec<[u8; 2]>, Vec<[u16; 2]>);
+
+impl Lay {
+    /// Brings it up to date: everything the first time, new tracts later. `water` says which of
+    /// the tracts that have a row already are open water.
+    pub fn wake(&mut self, look: &Look, water: &[bool]) {
+        // A player can change what is given in the middle of a game. What followed from it is
+        // worked out again then, as it will be when the game is read back.
+        let given: Vec<(String, f64)> = look.givens.changed().filter(|(key, _)| key.starts_with("fields::")).map(|(key, x)| (key.to_string(), x)).collect();
+        if given != self.given { *self = Lay { given, ..Lay::default() }; }
+        if self.crops.is_empty() && self.skies.is_empty() { self.learn(look); }
+        if self.place.len() < look.land.tracts.len() { self.survey(look, water); }
+    }
+
+    /// A valley that a reservoir has filled from side to side is a lake from now on.
+    pub fn drown(&mut self, look: &Look, tract: usize) {
+        let Some(t) = look.land.tracts.rows().get(tract).filter(|_| tract < self.place.len()) else { return };
+        let (place, warmth, rain, fits, days) = self.row_of(look, t, true);
+        if place.fish > 0.0
+            && let Err(at) = self.waters.binary_search(&(tract as u32))
+        {
+            self.waters.insert(at, tract as u32);
+        }
+        (self.place[tract], self.warmth[tract], self.rain[tract]) = (place, warmth, rain);
+        let crops = tract * self.crops.len()..(tract + 1) * self.crops.len();
+        self.fits[crops.clone()].copy_from_slice(&fits);
+        self.days[crops].copy_from_slice(&days);
+    }
+
+    pub fn crop_at(&self, tract: usize, crop: usize) -> ([u8; 2], [u16; 2]) {
+        let k = tract * self.crops.len() + crop;
+        (self.fits[k], self.days[k])
+    }
+    pub fn good(&self, id: GoodId) -> Option<u16> { self.at.get(id.index()).copied().filter(|k| *k != NONE) }
+
+    // ------------------------------------------------------------ facts
+
+    fn learn(&mut self, look: &Look) {
+        let all = look.facts;
+        self.at = vec![NONE; all.goods.len()];
+        let put = |lay: &mut Lay, g: GoodId| -> u16 {
+            if lay.at[g.index()] == NONE {
+                lay.at[g.index()] = lay.goods.len() as u16;
+                lay.goods.push(g);
+            }
+            lay.at[g.index()]
+        };
+        let straw = all.good("straw");
+        let manure = all.good("manure");
+
+        let heavy = look.given(&HEAVY_T_HA);
+        for (id, c) in all.crops.iter() {
+            let gives: Vec<(u16, f32)> = c.gives.iter().map(|(g, n)| (put(self, *g), *n as f32)).collect();
+            let Some((main, _)) = c.gives.first().copied() else { continue };
+            // Whatever leaves straw is cut as corn is; what weighs many tonnes is lifted; the
+            // rest is picked.
+            let corn = c.gives.iter().any(|(g, _)| Some(*g) == straw);
+            let reap = if corn { REAPING } else if c.yields_t_ha > heavy && c.waits_years <= 0.0 { LIFTING } else { PICKING };
+            let mut hours = [0.0f32; JOBS];
+            let mut hoed = 0.0;
+            for (work, h) in &c.hours {
+                let job = match work {
+                    FieldWork::Plough => PLOUGHING,
+                    FieldWork::Sow => SOWING,
+                    FieldWork::Weed => { hoed = *h; WEEDING }
+                    FieldWork::Water => WATERING,
+                    FieldWork::Reap => reap,
+                    FieldWork::Thresh => THRESHING,
+                    FieldWork::Hay => HAYING,
+                };
+                hours[job] += *h as f32;
+            }
+            let only_hay = c.hours.iter().all(|(w, _)| *w == FieldWork::Hay);
+            let cover = if all.goods[main].family == "wood" {
+                PLANTED
+            } else if only_hay {
+                MEADOW
+            } else if c.waits_years > 0.0 {
+                ORCHARD
+            } else {
+                PLOUGH
+            };
+            self.crops.push(CropLay {
+                id,
+                gives,
+                yields: c.yields_t_ha as f32,
+                seed: c.seed as f32,
+                hours,
+                cover,
+                npk: c.takes_npk.map(|x| x as f32),
+                waits: c.waits_years as f32,
+                limits: c.limits,
+                rests: c.takes_npk[0] < 0.0 || hoed >= look.given(&CLEANS_FROM_H),
+            });
+        }
+        for (id, h) in all.herds.iter() {
+            let good = put(self, h.good);
+            let mut dung = 0.0;
+            let mut gives = Vec::new();
+            for (g, n) in &h.gives {
+                if Some(*g) == manure { dung = *n as f32; } else { gives.push((put(self, *g), *n as f32)); }
+            }
+            let killed = h.killed.iter().map(|(g, n)| (put(self, *g), *n as f32)).collect();
+            self.herds.push(HerdLay {
+                id,
+                good,
+                gives,
+                dung,
+                killed,
+                // Whoever keeps a grown beast keeps its young until they are grown.
+                eats: (h.eats_t * (1.0 + h.young_a_year * h.grown_years * look.given(&YOUNG_EAT))) as f32,
+                grass: h.grass as f32,
+                young: h.young_a_year as f32,
+                life: (h.grown_years * look.given(&LIVES_TIMES) + look.given(&LIVES_YEARS)) as f32,
+                hours: h.hours_a_year as f32,
+                weight: all.goods[h.good].weight_t as f32,
+                walks_km: h.walks_km as f32,
+                limits: h.limits,
+                milked: h.gives.iter().any(|(g, _)| all.goods[*g].travels == Travels::Tank),
+                shed: h.grass < 0.5,
+            });
+        }
+        self.kinds = all.plants.rows().iter().map(|p| (p.timber_m3_ha > 0.0).then_some((p.timber_m3_ha as f32, p.grown_years.max(5.0) as f32))).collect();
+
+        let mut named = |key: &str| all.good(key).map(|g| put(self, g));
+        let (timber, firewood, bark, dung) = (named("timber"), named("firewood"), named("bark"), named("manure"));
+        let (meat, hides, hay) = (named("meat"), named("hides"), named("hay"));
+        for (id, r) in all.recipes.iter() {
+            let Some(build) = r.plant.filter(|b| all.builds[*b].kind == BuildKind::Farm) else { continue };
+            if r.runs_a_year <= 0.0 || r.makes.is_empty() { continue; }
+            let lends = match all.builds[build].name.as_str() {
+                "fish_landing" => Lends::Fish,
+                "ice_house" => Lends::Frost,
+                _ => Lends::Nothing,
+            };
+            let gives = r.makes.iter().map(|(g, n)| (put(self, *g), *n as f32)).collect();
+            self.yards.push(YardLay { recipe: id, build, lends, gives });
+        }
+
+        let farmhand = all.trade("farmhand").or_else(|| all.trade("labourer"));
+        self.ids = Ids {
+            farmhand,
+            harvesters: all.trades.iter().find(|(id, t)| t.usual_for.contains(&Task::Hauling) && Some(*id) != farmhand).map(|(id, t)| {
+                let skill = t.does.iter().find(|d| d.0 == Task::Tending).map_or(0.0, |d| d.1);
+                (id, skill as f32)
+            }).filter(|h| h.1 > 0.0),
+            timber,
+            firewood,
+            bark,
+            manure: dung,
+            meat,
+            hides,
+            hay,
+            lime: all.good("lime"),
+            fertiliser: all.good("fertiliser"),
+            electricity: all.good("electricity"),
+            drains: all.build("field_drains"),
+            ditch: all.build("irrigation_ditch"),
+            terrace: all.build("terrace_wall"),
+            farmyard: all.build("farmyard"),
+        };
+        self.fodder(look);
+        self.first_hours(look);
+        self.cart_hours = self.first_cart(all);
+        let (helpers, tools_for, tool_goods) = crate::tools::learn(all, farmhand);
+        self.helpers = helpers;
+        self.tools_for = tools_for;
+        self.tool_goods = tool_goods;
+        self.strew_skies(look);
+    }
+
+    /// What a beast eats beside standing grass. Hay, straw and clover fill it as grass
+    /// does; whatever people could eat too, and what is sold as feed, stands in for corn.
+    fn fodder(&mut self, look: &Look) {
+        let all = look.facts;
+        let (heavy, roots, soon) = (look.given(&HEAVY_T_HA) as f32, look.given(&ROOTS_DRY), look.given(&SPOILS_SOON));
+        for (key, dry) in [("hay", 1.0), ("clover_roots", 1.0), ("straw", look.given(&STRAW_FEEDS))] {
+            if let Some(k) = all.good(key).and_then(|g| self.good(g)) { self.rough.push((k, dry as f32)); }
+        }
+        if let Some(k) = all.good("cattle_feed").and_then(|g| self.good(g)) { self.corn.push((k, 1.0)); }
+        for c in &self.crops {
+            let (k, _) = c.gives[0];
+            let g = &all.goods[self.goods[k as usize]];
+            let eaten = c.cover == PLOUGH && g.family == "food" && g.weight_t > 0.0;
+            let known = self.rough.iter().chain(&self.corn).any(|(o, _)| *o == k);
+            if !eaten || known { continue; }
+            // What weighs many tonnes a hectare is mostly water.
+            let dry = if c.yields > heavy { roots } else { 1.0 };
+            if g.spoils_a_day < soon { self.corn.push((k, (dry * g.weight_t) as f32)); }
+        }
+    }
+
+    /// The hours in a measure of each good, by the easiest way the land gives it. Only for
+    /// a time when nobody has ever paid a price for it.
+    fn first_hours(&mut self, look: &Look) {
+        let all = look.facts;
+        self.hours_in = vec![f32::INFINITY; self.goods.len()];
+        let (land, team) = (look.given(&GROUND_HOURS) as f32, look.given(&TEAM_LEAVES) as f32);
+        let least = |list: &mut Vec<f32>, k: u16, h: f32| list[k as usize] = list[k as usize].min(h);
+        for c in &self.crops {
+            let work: f32 = c.hours.iter().sum::<f32>() - c.hours[PLOUGHING] * (1.0 - team);
+            least(&mut self.hours_in, c.gives[0].0, (work + land) / (c.yields * (1.0 - c.seed)).max(1e-6));
+            for (k, n) in c.gives.iter().skip(1) {
+                // What comes beside it costs the carrying.
+                least(&mut self.hours_in, *k, 10.0 + 2.0 / n.max(0.05));
+            }
+        }
+        // Where nobody grows any fodder a beast lives on what a hectare bears by itself, and
+        // that is worth the ground.
+        let feed = |all: &[(u16, f32)], list: &[f32]| {
+            let least = all.iter().map(|(k, dry)| list[*k as usize] / dry).fold(f32::INFINITY, f32::min);
+            if least.is_finite() { least } else { land }
+        };
+        let (hay, corn) = (feed(&self.rough, &self.hours_in), feed(&self.corn, &self.hours_in));
+        for h in &self.herds {
+            // The keep of one, shared evenly among what it gives.
+            let keep = h.hours + h.eats * (h.grass * hay * 0.6 + (1.0 - h.grass) * corn);
+            let young = (h.young - 1.0 / h.life).max(0.1);
+            let each = keep / (h.gives.len() + 1) as f32;
+            for (k, n) in &h.gives { least(&mut self.hours_in, *k, each / n.max(1e-6)); }
+            least(&mut self.hours_in, h.good, each / young);
+            let parts = h.killed.len().max(1) as f32;
+            for (k, n) in &h.killed { least(&mut self.hours_in, *k, each / young / parts / n.max(1e-6)); }
+        }
+        for y in &self.yards {
+            let r = &all.recipes[y.recipe];
+            let work: f64 = r.hours.iter().map(|h| h.hours).sum();
+            least(&mut self.hours_in, y.gives[0].0, (work as f32 + 1.0) / y.gives[0].1.max(1e-6));
+        }
+        if let Some(k) = self.ids.timber { least(&mut self.hours_in, k, look.given(&FELL_HOURS) as f32 * 1.5); }
+        for h in &mut self.hours_in {
+            if !h.is_finite() { *h = 100.0; }
+        }
+    }
+
+    /// The same for a tonne taken a kilometre on a road that wheels have worn for themselves:
+    /// the man with the cart, and what his horse eats, by the cheapest carrier that nobody has
+    /// to find out first. As `trade` reckons it once there are prices.
+    fn first_cart(&self, all: &Catalogue) -> f64 {
+        let hours = |g: GoodId| self.good(g).map_or(0.0, |k| self.hours_in[k as usize] as f64);
+        let least = all
+            .way_kinds
+            .rows()
+            .iter()
+            .filter(|kind| kind.worn && kind.medium == Medium::Road)
+            .flat_map(|kind| &kind.carriers)
+            .filter(|c| c.carries_t > 0.0 && c.knows.is_empty())
+            .map(|c| {
+                let crew: f64 = c.crew.iter().map(|(_, n)| n).sum();
+                let feed: f64 = c.burns.iter().map(|(g, n)| n * hours(*g)).sum();
+                (crew / c.km_an_hour.max(0.01) + feed) / c.carries_t
+            })
+            .fold(f64::INFINITY, f64::min);
+        // Facts without a single cart: then an hour is as good a guess as any.
+        if least.is_finite() { least } else { 1.0 }
+    }
+
+    // ------------------------------------------------------------ the sky's districts
+
+    fn strew_skies(&mut self, look: &Look) {
+        let around = look.land.region.outline.bounds();
+        let step = (look.given(&SKY_KM).max(1.0) * geo::CM_IN_KM) as i64;
+        let (x0, y0) = (around.lo.x as i64 - step, around.lo.y as i64 - step);
+        let wide = (around.hi.x as i64 - x0) / step + 2;
+        let tall = (around.hi.y as i64 - y0) / step + 2;
+        let luck = look.chance.why("districts of the sky");
+        for y in 0..tall.max(1) {
+            for x in 0..wide.max(1) {
+                let own = luck.nth(y * 4096 + x);
+                let at = |from: i64, n: i64, u: f64| (from + n * step + (u * step as f64) as i64).clamp(i32::MIN as i64, i32::MAX as i64) as i32;
+                self.skies.push(Spot::new(at(x0, x, own.nth(1).unit()), at(y0, y, own.nth(2).unit())));
+            }
+        }
+    }
+
+    fn sky_of(&self, at: Spot) -> ([u16; 2], f32) {
+        let mut near = [(f64::INFINITY, 0u16); 2];
+        for (i, s) in self.skies.iter().enumerate() {
+            let far = s.far(at);
+            if far < near[0].0 {
+                near[1] = near[0];
+                near[0] = (far, i as u16);
+            } else if far < near[1].0 {
+                near[1] = (far, i as u16);
+            }
+        }
+        if !near[1].0.is_finite() { return ([near[0].1; 2], 0.0); }
+        // Half and half on the line between them, all of the nearer one at its middle.
+        let mix = near[0].0 / (near[0].0 + near[1].0).max(1.0);
+        ([near[0].1, near[1].1], mix as f32)
+    }
+
+    // ------------------------------------------------------------ tracts
+
+    fn survey(&mut self, look: &Look, water: &[bool]) {
+        let from = self.place.len();
+        let tracts = &look.land.tracts.rows()[from..];
+        let lay = &*self;
+        // A tract that has a row stays what it was when the row was made, whatever quay or
+        // bridge has taken a corner of it since. Only of a new one is the land asked.
+        let rows: Vec<Row> = tracts.par_iter().enumerate().map(|(n, t)| lay.row_of(look, t, water.get(from + n).copied().unwrap_or_else(|| t.is_water()))).collect();
+        for (place, warmth, rain, fits, days) in rows {
+            if place.water && place.fish > 0.0 { self.waters.push(self.place.len() as u32); }
+            self.place.push(place);
+            self.warmth.push(warmth);
+            self.rain.push(rain);
+            self.fits.extend(fits);
+            self.days.extend(days);
+        }
+    }
+
+    fn row_of(&self, look: &Look, t: &Tract, water: bool) -> Row {
+        let place = self.place_of(look, t, water);
+        let (mut fits, mut days) = (Vec::with_capacity(self.crops.len()), Vec::with_capacity(self.crops.len()));
+        for c in &self.crops {
+            let crop = &look.facts.crops[c.id];
+            let bears = |rain: f64, dry: f64| (climate_fit(&c.limits, &place, rain, dry) * 255.0) as u8;
+            let led = (place.rain_year as f64).max(c.limits.rain_mm[0] * 1.6);
+            fits.push(if place.water { [0; 2] } else { [bears(place.rain_year as f64, place.dry_months as f64), bears(led, 0.0)] });
+            days.push(calendar_of(look.givens, &place, &t.warmth_c, &t.rain_mm, crop.sown, crop.reaped));
+        }
+        (place, t.warmth_c, t.rain_mm, fits, days)
+    }
+
+    fn place_of(&self, look: &Look, t: &Tract, water: bool) -> Place {
+        let all = look.facts;
+        let mean = |list: &[f32; 12], months: [usize; 3]| months.iter().map(|m| list[*m]).sum::<f32>() / 3.0;
+        let south = mean(&t.warmth_c, [11, 0, 1]) > mean(&t.warmth_c, [5, 6, 7]);
+        let coldest = t.warmth_c.iter().copied().fold(f32::INFINITY, f32::min);
+        let warmest = t.warmth_c.iter().copied().fold(f32::NEG_INFINITY, f32::max);
+        let rain_year: f32 = t.rain_mm.iter().sum();
+        let (under, mix) = self.sky_of(t.middle);
+        let limestone = all.good("limestone");
+        let area_km2 = t.area_m2 as f64 / 1e6;
+        let reach = t.river.and_then(|r| look.land.reaches.get(r));
+        let fish = if water {
+            // Salt water lies at the level of the sea.
+            let salt = t.by_sea || t.height_m < 1.0;
+            area_km2 * look.given(if salt { &FISH_SEA_T } else { &FISH_LAKE_T })
+        } else {
+            // A large river, by the length of it that runs past.
+            reach.filter(|r| r.wide_m as f64 >= look.given(&FISH_RIVER_M) && !r.salt).map_or(0.0, |r| {
+                let long_km = maths::sqrt(area_km2.max(0.0));
+                long_km * r.wide_m as f64 / 1000.0 * look.given(&FISH_LAKE_T) * 4.0
+            })
+        };
+        let mut place = Place {
+            water,
+            south,
+            limy: limestone.is_some() && all.rocks.get(t.rock).is_some_and(|r| r.good == limestone),
+            slope: t.slope,
+            wet: t.wet,
+            level: (1.0 - maths::ease(look.given(&LEVEL_TO), look.given(&STEEP_FROM), t.slope as f64)) as f32,
+            good: t.soil,
+            rain_year,
+            coldest,
+            warmest,
+            warm_months: t.warmth_c.iter().filter(|c| **c >= 10.0).count() as f32,
+            dry_months: (0..12).filter(|m| t.rain_mm[*m] < 2.0 * t.warmth_c[*m]).count() as f32,
+            swing: (look.given(&SKY_SWING) * maths::sqrt(700.0 / (rain_year as f64 + 50.0))) as f32,
+            under,
+            mix,
+            fish: fish as f32,
+            river: t.river,
+            at: t.middle,
+            kind: NONE,
+            ..Place::default()
+        };
+        if water { return place; }
+        let mut grass = 0.0;
+        let mut idle = 0;
+        for m in 0..12 {
+            let g = grass_grows(t.warmth_c[m], t.rain_mm[m], t.wet);
+            if (g as f64) < look.given(&GRASS_STOPS) { idle += 1; }
+            grass += g as f64 * Month(m as u8).days() as f64;
+        }
+        place.grass = (grass * look.given(&GRASS_BEST) * (0.5 + 0.7 * t.soil as f64) * (1.0 - maths::ease(0.4, 1.6, t.slope as f64))) as f32;
+        place.winter = idle as f32 / 12.0;
+
+        // The tree that makes most timber in a year here; and how much of the ground trees
+        // would take if they were left alone.
+        let mut best = 0.0;
+        let mut takes = 0.0f64;
+        for (id, p) in all.plants.iter() {
+            let Some((m3, years)) = self.kinds[id.index()] else { continue };
+            if !p.home.is_empty() && !p.home.contains(&t.old_land) { continue; }
+            let climate = climate_fit(&p.limits, &place, place.rain_year as f64, place.dry_months as f64);
+            if climate <= 0.0 { continue; }
+            let liked = p.likes.is_empty() || p.likes.contains(&t.rock);
+            let fit = climate * wet_fit(&p.limits, t.wet as f64) * steep_fit(&p.limits, t.slope as f64) * if liked { 1.0 } else { look.given(&UNLIKED) };
+            takes = takes.max(fit);
+            let worth = fit * (m3 / years) as f64;
+            if worth > best {
+                best = worth;
+                place.kind = id.index() as u16;
+            }
+        }
+        place.trees = takes as f32;
+        place
+    }
+}
+
+// ---------------------------------------------------------------- how climate suits
+
+/// A pair of two noughts says nothing, and is no limit.
+fn says(pair: [f64; 2]) -> bool { pair != [0.0; 2] }
+
+/// 0 at either limit, 1 well inside, smooth between: a plant thins out near its edge.
+fn within(x: f64, lo: f64, hi: f64, soft_lo: f64, soft_hi: f64) -> f64 {
+    if x <= lo || x >= hi { return 0.0; }
+    maths::ease(lo, lo + soft_lo, x) * maths::ease(hi, hi - soft_hi, x)
+}
+
+/// How well the warmth and rain of a place suit something that lives, 0 to 1.
+pub fn climate_fit(l: &Limits, p: &Place, rain_mm: f64, dry_months: f64) -> f64 {
+    let cold = if says(l.coldest_month_c) { within(p.coldest as f64, l.coldest_month_c[0] - 1.0, l.coldest_month_c[1] + 1.0, 2.0, 2.0) } else { 1.0 };
+    if cold <= 0.0 { return 0.0; }
+    let long = maths::ease(l.warm_months - 2.0, l.warm_months, p.warm_months as f64);
+    let dry = maths::ease(l.driest_months + 2.5, l.driest_months, dry_months);
+    cold * warm_fit(l, p.warmest as f64) * rain_fit(l, rain_mm) * long * dry
+}
+pub fn warm_fit(l: &Limits, warmest: f64) -> f64 { if says(l.warmest_month_c) { within(warmest, l.warmest_month_c[0] - 1.0, l.warmest_month_c[1] + 1.0, 3.0, 3.0) } else { 1.0 } }
+/// Falls away quickly near the least rain it can live on. So where rain is only just
+/// enough a small lack ruins it, and no rule has to say which places are at risk.
+pub fn rain_fit(l: &Limits, mm: f64) -> f64 { if says(l.rain_mm) { within(mm, l.rain_mm[0] * 0.85, l.rain_mm[1] * 1.15, l.rain_mm[0] * 0.5 + 10.0, l.rain_mm[1] * 0.3) } else { 1.0 } }
+pub fn wet_fit(l: &Limits, wet: f64) -> f64 { if says(l.wetness) { within(wet, l.wetness[0] - 0.12, l.wetness[1] + 0.12, 0.15, 0.15) } else { 1.0 } }
+pub fn steep_fit(l: &Limits, slope: f64) -> f64 { if l.steepest <= 0.0 { 1.0 } else { maths::ease(l.steepest * 1.2, l.steepest * 0.5, slope) } }
+
+/// How grass grows in a month beside its best, 0 to 1. Water in the ground helps it
+/// through dry weeks.
+#[inline]
+pub fn grass_grows(warmth: f32, rain_mm: f32, wet: f32) -> f32 {
+    let warm = ((warmth - 4.0) / 11.0).clamp(0.0, 1.0) * ((42.0 - warmth) / 12.0).clamp(0.0, 1.0);
+    let thirst = (2.2 * warmth).max(12.0);
+    warm * ((rain_mm + 45.0 * wet) / thirst).clamp(0.0, 1.0)
+}
+
+/// When a crop is sown and ripe in this place, as days of the year.
+///
+/// The facts say it for the north of a mild country. Where there is a winter, spring comes
+/// earlier or later: what is sown in spring moves with it, and what is sown in autumn moves
+/// the other way, since the cold comes sooner where it leaves later. Where there is no
+/// winter the rains decide.
+fn calendar_of(given: &Givens, p: &Place, warmth: &[f32; 12], rain: &[f32; 12], sown: Month, reaped: Month) -> [u16; 2] {
+    let turn = if p.south { 6 } else { 0 };
+    let (sow, reap) = ((sown.0 as i32 + turn).rem_euclid(12), (reaped.0 as i32 + turn).rem_euclid(12));
+    let long = match (reap - sow).rem_euclid(12) { 0 => 12, n => n };
+    let (sow, reap) = if (p.coldest as f64) < given.get(&NO_WINTER_C) {
+        let cold = (0..12).min_by(|a, b| warmth[*a].total_cmp(&warmth[*b])).unwrap_or(0) as i32;
+        let spring = (0..12).find(|k| warmth[((cold + k) % 12) as usize] as f64 >= given.get(&SPRING_C)).unwrap_or(6);
+        let late = (spring - 3).clamp(-2, 2);
+        let in_spring = (1..=6).contains(&(sow - cold).rem_euclid(12));
+        let sow = if in_spring { sow + late } else { sow - late };
+        (sow, reap + late.min(1))
+    } else {
+        // The months that hold most rain for the warmth they have.
+        let good = |from: i32| -> f64 {
+            let water: f64 = (0..long).map(|k| {
+                let m = ((from + k).rem_euclid(12)) as usize;
+                (rain[m] as f64 / (2.0 * warmth[m] as f64).max(10.0)).min(1.0)
+            }).sum();
+            let off = (from - sow).rem_euclid(12);
+            water - 0.03 * off.min(12 - off) as f64
+        };
+        let from = (0..12).max_by(|a, b| good(*a).total_cmp(&good(*b)).then(b.cmp(a))).unwrap_or(sow);
+        (from, from + long)
+    };
+    let day = |m: i32| Day::of(calendar::FIRST_YEAR, Month(m.rem_euclid(12) as u8), 15).of_year() as u16;
+    // Six weeks is the least anything grows in.
+    let (a, b) = (day(sow), day(reap));
+    if long < 12 && days_between(a, b) < 42 { [a, ((a as i32 + 60) % DAYS) as u16] } else { [a, b] }
+}

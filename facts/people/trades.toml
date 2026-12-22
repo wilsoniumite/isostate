@@ -1,0 +1,324 @@
+# Kinds of work, each with a wage of its own (design page 9: the simple version with the
+# five tasks of the fuller one behind it).
+#
+# `does` says how well a trade does a task beside its own best work: a smith who has to
+# carry coal is worth 0.8 of an hour of carrying, a clerk 0.3. A task not named is one the
+# trade cannot be hired for. `usual_for` is who does a task when a recipe names nobody:
+#
+#   hauling       labourer          judging       manager
+#   tending       machine_hand      being_there   servant
+#   clerking      clerk
+#
+# `school_years` counts all years at school from the first letter on; `work_years` are the
+# years beside somebody who knows it. The two together are what a wage has to pay back.
+# The times are those of the table on page 9, spread over its neighbours; nobody has
+# looked them up. `strength` decides how far the work was closed to women and the old, and
+# falls to nothing where a machine lifts.
+
+[[trade]]
+key = "labourer"
+does = { hauling = 1.0, tending = 0.5, being_there = 0.4 }
+usual_for = ["hauling"]
+school_years = 0.0
+work_years = 0.1
+strength = 0.8
+at_home = true
+mark = "unchecked"
+source = "Design page 9: weeks."
+
+[[trade]]
+key = "farmhand"
+does = { hauling = 1.0, tending = 0.8, being_there = 0.3 }
+usual_for = []
+school_years = 0.0
+work_years = 0.5
+strength = 0.7
+at_home = true
+mark = "unchecked"
+source = "Design page 9: weeks for reaping; half a year to have seen every season's work."
+
+[[trade]]
+key = "spinner"
+does = { tending = 1.0, hauling = 0.4 }
+usual_for = []
+school_years = 0.0
+work_years = 0.5
+strength = 0.1
+at_home = true
+mark = "unchecked"
+source = "Taken from its nearest kin, the weaver, and halved: girls spun from about seven."
+
+[[trade]]
+key = "weaver"
+does = { tending = 1.0, hauling = 0.5 }
+usual_for = []
+school_years = 0.0
+work_years = 1.5
+strength = 0.3
+at_home = true
+mark = "unchecked"
+source = "Design page 9: one to two years, at home."
+
+[[trade]]
+key = "smith"
+does = { tending = 1.0, hauling = 0.8, judging = 0.3 }
+usual_for = []
+school_years = 0.0
+work_years = 5.0
+strength = 0.7
+at_home = false
+mark = "unchecked"
+source = "From memory: bound for seven years, useful after four or five."
+
+[[trade]]
+key = "mason"
+does = { tending = 1.0, hauling = 0.7, judging = 0.3 }
+usual_for = []
+school_years = 0.0
+work_years = 4.0
+strength = 0.6
+at_home = false
+mark = "unchecked"
+source = "From memory. Bricklayers, stonemasons, plasterers and slaters together."
+
+[[trade]]
+key = "carpenter"
+does = { tending = 1.0, hauling = 0.6, judging = 0.3 }
+usual_for = []
+school_years = 0.0
+work_years = 4.0
+strength = 0.5
+at_home = false
+mark = "unchecked"
+source = "Taken from its nearest kin, the mason. Joiners, wheelwrights, coopers and shipwrights together."
+
+[[trade]]
+key = "miner"
+does = { hauling = 1.0, tending = 0.8, judging = 0.1 }
+usual_for = []
+school_years = 0.0
+work_years = 2.0
+strength = 0.9
+at_home = false
+mark = "unchecked"
+source = "From memory: boys went down at ten and hewed at about twenty; two years for a grown man is a guess."
+
+[[trade]]
+key = "founder"
+does = { tending = 1.0, hauling = 0.8, judging = 0.4 }
+usual_for = []
+school_years = 0.0
+work_years = 4.0
+strength = 0.7
+at_home = false
+mark = "unchecked"
+source = "Taken from its nearest kin, the smith. Whoever minds a furnace or a kiln: iron, glass, brick, lime."
+
+[[trade]]
+key = "fitter"
+does = { tending = 1.0, judging = 0.5, hauling = 0.6, clerking = 0.3 }
+usual_for = []
+school_years = 1.0
+work_years = 6.0
+strength = 0.4
+at_home = false
+mark = "unchecked"
+source = "Design page 9: five to seven years, at work. Millwrights and electricians too."
+
+[[trade]]
+key = "machine_hand"
+does = { tending = 1.0, hauling = 0.7, being_there = 0.3 }
+usual_for = ["tending"]
+school_years = 0.0
+work_years = 0.3
+strength = 0.3
+at_home = false
+mark = "unchecked"
+source = "From memory: some months beside a machine that does the clever part."
+
+[[trade]]
+key = "carter"
+does = { hauling = 1.0, tending = 0.7, being_there = 0.3 }
+usual_for = []
+school_years = 0.0
+work_years = 0.5
+strength = 0.5
+at_home = true
+mark = "unchecked"
+source = "Taken from its nearest kin, the farmhand. Learnt with the horses at home."
+
+[[trade]]
+key = "seaman"
+does = { hauling = 1.0, tending = 0.9, judging = 0.2 }
+usual_for = []
+school_years = 0.0
+work_years = 2.0
+strength = 0.7
+at_home = false
+mark = "unchecked"
+source = "From memory: two years at sea made an able seaman. Bargemen and fishers too."
+
+[[trade]]
+key = "driver"
+does = { tending = 1.0, hauling = 0.7, being_there = 0.4 }
+usual_for = []
+school_years = 1.0
+work_years = 0.5
+strength = 0.2
+at_home = false
+mark = "unchecked"
+source = "From memory. Of engines, trams, lorries, buses, cranes and diggers."
+
+[[trade]]
+key = "shop_hand"
+does = { being_there = 1.0, clerking = 0.6, tending = 0.6, hauling = 0.5, judging = 0.2 }
+usual_for = []
+school_years = 2.0
+work_years = 0.5
+strength = 0.2
+at_home = false
+mark = "unchecked"
+source = "From memory: must read, write and give change."
+
+[[trade]]
+key = "servant"
+does = { being_there = 1.0, tending = 0.8, hauling = 0.6 }
+usual_for = ["being_there"]
+school_years = 0.0
+work_years = 0.5
+strength = 0.3
+at_home = true
+mark = "unchecked"
+source = "Taken from its nearest kin, housework, which is learnt at home. Cleaners, waiters, porters and hairdressers too."
+
+[[trade]]
+key = "cook"
+does = { tending = 1.0, being_there = 0.7, judging = 0.2, hauling = 0.5 }
+usual_for = []
+school_years = 0.0
+work_years = 1.5
+strength = 0.3
+at_home = false
+mark = "unchecked"
+source = "From memory. Bakers, brewers and butchers too."
+
+[[trade]]
+key = "tailor"
+does = { tending = 1.0, being_there = 0.5, judging = 0.2 }
+usual_for = []
+school_years = 0.0
+work_years = 3.0
+strength = 0.1
+at_home = false
+mark = "unchecked"
+source = "From memory: shorter than a smith's time. Seamstresses, shoemakers, saddlers too."
+
+[[trade]]
+key = "clerk"
+does = { clerking = 1.0, being_there = 0.5, judging = 0.2, hauling = 0.3 }
+usual_for = ["clerking"]
+school_years = 4.0
+work_years = 1.0
+strength = 0.0
+at_home = false
+mark = "unchecked"
+source = "Design page 9: five years, at school and then at work."
+
+[[trade]]
+key = "manager"
+does = { judging = 1.0, clerking = 0.8, being_there = 0.6 }
+usual_for = ["judging"]
+school_years = 5.0
+work_years = 7.0
+strength = 0.0
+at_home = false
+mark = "unchecked"
+source = "Taken from its nearest kin: a clerk's schooling and a fitter's years at work. Foremen, merchants' agents, buyers."
+
+[[trade]]
+key = "engineer"
+does = { judging = 1.0, clerking = 0.8, tending = 0.4 }
+usual_for = []
+school_years = 10.0
+work_years = 5.0
+strength = 0.0
+at_home = false
+mark = "unchecked"
+source = "Design page 9: fifteen years, both ways. Surveyors and architects too."
+
+[[trade]]
+key = "chemist"
+does = { judging = 1.0, tending = 0.7, clerking = 0.7 }
+usual_for = []
+school_years = 11.0
+work_years = 3.0
+strength = 0.0
+at_home = false
+mark = "unchecked"
+source = "Taken from its nearest kin, the engineer, with more of it at school."
+
+[[trade]]
+key = "teacher"
+does = { being_there = 1.0, clerking = 0.8, judging = 0.6 }
+usual_for = []
+school_years = 6.0
+work_years = 1.0
+strength = 0.0
+at_home = false
+mark = "unchecked"
+source = "Design page 9: one to five years beyond what is taught."
+
+[[trade]]
+key = "nurse"
+does = { being_there = 1.0, tending = 0.8, clerking = 0.5, judging = 0.3, hauling = 0.5 }
+usual_for = []
+school_years = 3.0
+work_years = 1.5
+strength = 0.3
+at_home = false
+mark = "unchecked"
+source = "Design page 9: one to five years, both ways. Midwives and care workers too."
+
+[[trade]]
+key = "doctor"
+does = { judging = 1.0, being_there = 1.0, clerking = 0.6, tending = 0.6 }
+usual_for = []
+school_years = 11.0
+work_years = 4.0
+strength = 0.0
+at_home = false
+mark = "unchecked"
+source = "Design page 9: fifteen years, both ways."
+
+[[trade]]
+key = "printer"
+does = { tending = 1.0, clerking = 0.6, hauling = 0.5 }
+usual_for = []
+school_years = 2.0
+work_years = 4.0
+strength = 0.2
+at_home = false
+mark = "unchecked"
+source = "From memory: a printer's boy had to read, and was bound as long as a joiner."
+
+[[trade]]
+key = "artist"
+does = { being_there = 1.0, judging = 0.7, tending = 0.6 }
+usual_for = []
+school_years = 1.0
+work_years = 6.0
+strength = 0.0
+at_home = false
+mark = "unchecked"
+source = "Chosen after the fitter. Players, musicians, painters, writers, makers of films."
+
+[[trade]]
+key = "programmer"
+does = { judging = 1.0, clerking = 1.0 }
+usual_for = []
+school_years = 9.0
+work_years = 2.0
+strength = 0.0
+at_home = false
+mark = "unchecked"
+source = "Taken from its nearest kin, the engineer, and shortened: many taught themselves."

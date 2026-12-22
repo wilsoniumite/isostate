@@ -1,0 +1,663 @@
+//! Companies that lay ways for tolls and fares: how they raise their coin, build one piece
+//! at a time, pay their owners, and carry on once the first piece earns.
+//!
+//! A company is a party of the same kind as a project, because it has the same things: a
+//! purse, a yard, and debts. Its owners hold it by [`Terms::Owned`] like any other firm.
+//!
+//! It takes no coin that nobody gave. In every town along the line it lays out a list
+//! ([`Call::Stake`]), and whoever likes what the line should earn pays in and has shares for
+//! it. When enough has come together the work begins; if too little has by the last day,
+//! everybody has their own back.
+//!
+//! What it raises has to be enough. A lender lends so much of a bill and no more, and less
+//! than that for a line that only just pays; and the last fifth of a line is as dear as the
+//! first. So nothing is begun before the owners' coin and what a lender would give cover the
+//! bill and somewhat more, all of the owners' coin goes into the work, and if it runs short
+//! even so, begun or not, they are asked once again.
+
+use crate::project::{Also, Phase, Project, Reckons, tag};
+use crate::{Building, begin, bill, given, links, prices, promote};
+use base::*;
+use board::{Call, Done, Look, Plan, ProjectWhat, Tray};
+use books::{BookAct, Deal, Terms, Why};
+use facts::{LoanKind, Medium, Ware};
+use market::Habit;
+use serde::{Deserialize, Serialize};
+use std::collections::BTreeMap;
+use ways::LinePlan;
+
+/// One piece of a line, as it was drawn up.
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub struct Leg {
+    pub towns: [TownId; 2],
+    pub ends: [Spot; 2],
+    pub line: LinePlan,
+    pub lanes: u8,
+    pub also: Vec<Also>,
+    pub cost: f64,
+    /// Tolls less upkeep.
+    pub a_year: f64,
+    pub toll: [Price; 2],
+    pub instead_of: Option<LinkId>,
+    /// How those who found it worth its cost reckoned.
+    pub reckons: Reckons,
+}
+
+/// A line that looks worth its cost to somebody.
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub struct Venture {
+    pub home: TownId,
+    pub medium: Medium,
+    pub leg: Leg,
+    /// Pieces to follow, once this one earns.
+    pub later: Vec<[TownId; 2]>,
+    pub why: Said,
+    /// The one company whose business it is: a second track beside its own.
+    pub by: Option<ProjectId>,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub enum Standing {
+    /// Waits for its purse, then for people to put coin in.
+    Raising,
+    Running,
+    Folded,
+}
+
+/// A list on which people put down their names, and what has come in on it.
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub struct Raising {
+    /// Pounds that are asked for, and with how much less one could begin.
+    pub wants: f64,
+    pub least: f64,
+    /// What a pound put in should bring in a year.
+    pub earns: f64,
+    /// Where it lies open, and for how many shares in all.
+    pub towns: Vec<TownId>,
+    pub parts: u32,
+    /// The last day. None while the company has no purse to pay into.
+    pub until: Option<Day>,
+    /// The day it was last cried out.
+    pub called: Day,
+    pub came: Vec<(Party, Coin)>,
+}
+
+impl Raising {
+    fn new(look: &Look, wants: f64, least: f64, earns: f64, towns: Vec<TownId>) -> Raising {
+        Raising { wants, least, earns, towns, parts: 0, until: None, called: look.day, came: Vec::new() }
+    }
+    fn got(&self) -> f64 { self.came.iter().map(|c| c.1.to_f64()).sum() }
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub struct Company {
+    pub id: ProjectId,
+    pub key: Key,
+    pub town: TownId,
+    pub medium: Medium,
+    pub kind: WayKindId,
+    pub since: Day,
+    pub purse: Option<PurseId>,
+    /// The day something was last asked for.
+    pub asked: Day,
+    pub habit: Habit,
+    pub standing: Standing,
+    pub raising: Option<Raising>,
+    pub next: Option<Box<Leg>>,
+    /// Why the next piece is wanted.
+    pub next_why: Said,
+    pub later: Vec<[TownId; 2]>,
+    pub under_way: Option<ProjectId>,
+    pub links: Vec<LinkId>,
+    pub laid_out: f64,
+    pub why: Said,
+    pub first: ProjectWhat,
+}
+
+/// Where a line can begin or end: any company of the same kind may use it.
+#[derive(Clone, Copy, Debug, Serialize, Deserialize)]
+pub struct Stop {
+    pub town: TownId,
+    pub medium: Medium,
+    pub spot: Spot,
+    pub site: Option<SiteId>,
+    /// At the gate of a pit or a works, and no place for a town's loads.
+    pub at_works: bool,
+}
+
+/// Shares that a company begins with.
+const WHOLE: u32 = 1000;
+
+/// Of a bill, the least that the owners of any line have to have: what no lender gives, and
+/// somewhat more, because bricks turn out dearer and interest is added while it rises. By this
+/// promoters judge what the purses along a line could bear at most.
+pub fn least_ever(look: &Look) -> f64 { (1.0 + look.given(&given::DEARER) - look.given(&given::LENT_AT_MOST)).clamp(0.0, 1.0) }
+
+/// The same for one line, by what it should bring. A lender lends on what the line is worth to
+/// lenders. They count on no growth, on no more years than the rails last, and ask the usual
+/// price for waiting. So a line that is just worth its bill to hopeful founders is worth less
+/// than that to them, and what they hold back has to come from the owners as well.
+fn least_own(look: &Look, leg: &Leg) -> f64 {
+    let years = look.given(&given::RECKONS);
+    let metre = look.facts.way_kinds.get(leg.line.kind).and_then(|k| k.metre.first());
+    let lender = cost::Hope {
+        a_year: leg.a_year,
+        grows: 0.0,
+        years: metre.and_then(|m| bill::life(look, m.0, &[], years)).unwrap_or(years),
+        // As many weeks as promoters think a line takes, and the quarter of a year before the
+        // first spade that its own line on the board speaks of.
+        wait: (leg.line.length_m / 500.0 + 30.0 + 13.0) / 52.0,
+        scrap: 0.0,
+        patience: look.given(&cost::WAITING),
+    };
+    let held_back = 1.0 - (lender.worth() / leg.cost.max(1.0)).clamp(0.0, 1.0);
+    (least_ever(look) + look.given(&given::LENT_AT_MOST) * held_back).clamp(0.0, 1.0)
+}
+
+/// Coin in each town that people might put into one company, as a promoter guesses it from
+/// what everybody can see: a part of what lies in their purses beyond some months of living.
+pub fn savings(look: &Look) -> BTreeMap<TownId, f64> {
+    let (keeps, joins) = (look.given(&given::KEEPS_BACK) / 12.0, look.given(&given::WOULD_JOIN));
+    let mut out: BTreeMap<TownId, f64> = BTreeMap::new();
+    for (_, g) in look.board.groups.iter().filter(|(_, g)| g.gone.is_none()) {
+        let heads = (g.women + g.men + g.children) as f64;
+        let year: f64 = g.income.iter().map(|i| *i as f64).sum::<f64>() * heads;
+        *out.entry(g.town).or_default() += (g.coin.to_f64() - year * keeps).max(0.0) * joins;
+    }
+    out
+}
+
+pub fn saved_in(savings: &BTreeMap<TownId, f64>, towns: &[TownId]) -> f64 {
+    let mut once = towns.to_vec();
+    once.sort_unstable();
+    once.dedup();
+    once.iter().filter_map(|t| savings.get(t)).sum()
+}
+
+/// What a pound put in by an owner earns, if the whole earns so much and the rest of it is
+/// lent at the price of such loans here. Whoever lends takes less than the line brings, and
+/// what is over falls to those who own it. `own` is the part that the owners put up.
+fn stake_earns(look: &Look, town: TownId, whole: f64, own: f64) -> f64 {
+    let own = own.clamp(0.01, 1.0);
+    let lent = prices::line(look, town, look.facts.ware(Ware::Loan(LoanKind::Venture))).and_then(|w| w.price.or(w.slow)).map(|p| p.to_f64());
+    match lent {
+        Some(asks) if whole > asks => (whole - (1.0 - own) * asks) / own,
+        _ => whole,
+    }
+}
+
+impl Company {
+    pub fn party(&self) -> Party { Party::Project(self.id) }
+
+    /// Lays out the list: how many shares there are for what is asked, and until when.
+    fn lay_out_lists(&mut self, look: &Look, tray: &mut Tray, was: f64) {
+        let me = self.party();
+        let Some(r) = &mut self.raising else { return };
+        // The old owners keep the shares they have. The new ones get as many for a pound as a
+        // pound's worth of the company has already, so nobody's part is altered.
+        let old: u32 = look.books.owners(me).iter().map(|o| o.3).sum();
+        let worth = was.max(r.wants * look.given(&given::OLD_HANDS)).max(1e-6);
+        r.parts = if old == 0 { WHOLE } else { (old as f64 * r.wants / worth).ceil().clamp(1.0, 1.0e8) as u32 };
+        r.until = Some(look.day + look.given(&given::ASKS_FOR) as i32);
+        self.asked = look.day;
+        self.cry_out(look, tray);
+    }
+
+    /// Asks in every town along the line for what is still wanting, each for its part by how
+    /// much people there seem to have. Few put in all they would on the first day they hear
+    /// of a thing, so it is cried out again every fortnight while the list lies open.
+    fn cry_out(&mut self, look: &Look, tray: &mut Tray) {
+        let (me, home) = (self.party(), self.town);
+        let why = if self.next.is_some() { self.next_why.clone() } else { self.why.clone() };
+        let (Some(purse), Some(r)) = (self.purse, &mut self.raising) else { return };
+        let Some(until) = r.until else { return };
+        r.called = look.day;
+        let wanting = (r.wants - r.got()).max(0.0);
+        // A share costs the same on every day.
+        let left = (r.parts as f64 * wanting / r.wants.max(1e-9)).ceil() as i64;
+
+        let has = savings(look);
+        let mut towns: Vec<TownId> = r.towns.iter().copied().filter(|t| prices::stands(look, *t)).collect();
+        towns.sort_unstable();
+        towns.dedup();
+        if towns.is_empty() { towns.push(home); }
+        let mut weights: Vec<f64> = towns.iter().map(|t| has.get(t).copied().unwrap_or(0.0)).collect();
+        // Nobody seems to have any: then the same is asked everywhere.
+        if weights.iter().sum::<f64>() <= 0.0 { weights.iter_mut().for_each(|w| *w = 1.0); }
+        let coins = share_out(Coin::from_f64(wanting).0, &weights);
+        let parts = share_out(left, &weights);
+        for ((town, coin), parts) in towns.iter().zip(coins).zip(parts) {
+            if coin <= 0 || parts <= 0 { continue; }
+            tray.call(Call::Stake { by: me, purse, town: *town, coin: Coin(coin), earns: r.earns, parts: parts as u32, until, why: why.clone() });
+        }
+    }
+
+    /// Pounds a year that its loans take.
+    fn debts(&self, look: &Look) -> f64 {
+        look.books.owes(self.party()).into_iter().map(|d| look.books.deal(d)).filter(|d| matches!(d.terms, Terms::Loan { .. })).map(|d| d.a_year()).sum()
+    }
+
+    /// Pounds that it owes to lenders.
+    fn owes(&self, look: &Look) -> f64 {
+        look.books.owes(self.party()).into_iter().map(|d| if let Terms::Loan { owed, .. } = look.books.deal(d).terms { owed.to_f64() } else { 0.0 }).sum()
+    }
+
+    /// Coin in its purse that is not needed to run what it has. All of it, while it has
+    /// nothing yet.
+    fn free(&self, look: &Look, upkeep: f64) -> f64 {
+        let coin = self.purse.map_or(0.0, |p| look.books.coin(p).to_f64());
+        if self.links.is_empty() { return coin; }
+        (coin - look.given(&given::KEEPS_RUNNING) * (upkeep + self.debts(look))).max(0.0)
+    }
+
+    /// Coin that is not needed to run the line goes to the owners, each by their part. While
+    /// there are pieces to follow, some of it is kept for them.
+    fn share_out(&self, look: &Look, tray: &mut Tray, upkeep: f64) {
+        let mut free = self.free(look, upkeep);
+        if !self.later.is_empty() { free *= 1.0 - look.given(&given::FOR_THE_NEXT); }
+        let owners = look.books.owners(self.party());
+        let weights: Vec<f64> = owners.iter().map(|o| o.3 as f64).collect();
+        for (o, n) in owners.iter().zip(share_out(Coin::from_f64(free).0, &weights)) {
+            if n > 0 { tray.book(self.party(), tag::OTHER, BookAct::Settle { deal: o.0, coin: Coin(n) }); }
+        }
+    }
+}
+
+/// A holding. The company pays its owners itself, when there is something to pay; the
+/// promise only says who they are, so it never falls due by the calendar.
+fn owned(c: &Company, me: Party, purse: PurseId, who: Party, to: PurseId, parts: u32, day: Day) -> Deal {
+    const NEVER: i32 = i32::MAX / 4;
+    Deal {
+        key: c.key.and(to.0 as u64).and(day.0 as i64 as u64),
+        from: me,
+        from_purse: purse,
+        to: who,
+        to_purse: to,
+        terms: Terms::Owned { of: me, parts },
+        since: day,
+        until: None,
+        every: NEVER,
+        behind: Coin::NONE,
+        missed: 0,
+        ended: None,
+    }
+}
+
+impl Building {
+    /// What the ways of a company take to keep, in pounds a year.
+    fn upkeep_of(&self, c: &Company) -> f64 { c.links.iter().filter_map(|l| self.costs_a_year.get(l)).map(|u| *u as f64).sum() }
+
+    /// What a company would be sold for: its lines by what they leave, its coin, and what
+    /// its owners have put into the piece under way, less its debts.
+    fn worth_of(&self, look: &Look, c: &Company) -> f64 {
+        let leaves = c.links.iter().map(|l| links::income(look, *l)).sum::<f64>() - self.upkeep_of(c);
+        let lines = leaves.max(0.0) * maths::annuity(c.habit.patience.max(0.01), look.given(&given::RECKONS));
+        let rising = c.under_way.and_then(|p| self.project(p)).map_or(0.0, |p| p.paid_in.to_f64());
+        c.purse.map_or(0.0, |p| look.books.coin(p).to_f64()) + lines + rising - c.owes(look)
+    }
+
+    /// Takes a line on: a company that is there already, or a new one, if it looks as if
+    /// enough people would put coin in. False when nobody would.
+    pub(crate) fn undertake(&mut self, look: &Look, v: Venture, tray: &mut Tray) -> bool {
+        let least = least_own(look, &v.leg);
+        // What a lender holds back of the most that lenders give is asked of the owners too.
+        let own = (look.given(&given::OWNERS_PUT) + least - least_ever(look)).max(least).min(1.0);
+        let (put, need) = (v.leg.cost * own, v.leg.cost * least);
+        let is_free = |c: &Company| c.standing == Standing::Running && c.under_way.is_none() && c.next.is_none() && c.purse.is_some();
+        let near = |c: &Company| c.town == v.home || v.leg.towns.contains(&c.town) || c.links.iter().filter_map(|l| self.link_towns.get(l)).any(|t| t.iter().any(|t| v.leg.towns.contains(t)));
+        let there = match v.by {
+            // Nobody else lays a second track beside theirs.
+            Some(id) => match self.companies.iter().position(|c| c.id == id && is_free(c)) {
+                Some(i) => Some(i),
+                None => return false,
+            },
+            None => self.companies.iter().position(|c| is_free(c) && c.medium == v.medium && near(c)),
+        };
+        let mut towns: Vec<TownId> = v.leg.towns.iter().chain(v.later.iter().flatten()).chain([&v.home]).copied().collect();
+        let earns = cost::Hope {
+            a_year: v.leg.a_year,
+            grows: v.leg.reckons.grows,
+            years: look.given(&given::RECKONS),
+            wait: 1.0,
+            scrap: 0.0,
+            patience: v.leg.reckons.patience,
+        }
+        .earns_on(v.leg.cost);
+        let saved = savings(look);
+        let earns = stake_earns(look, v.home, earns, own);
+        let list = |has: f64, towns: Vec<TownId>| Raising::new(look, (put - has).max(0.0), (need - has).max(0.0), earns, towns);
+        if let Some(i) = there {
+            let c = &self.companies[i];
+            let has = c.free(look, self.upkeep_of(c));
+            towns.push(c.town);
+            if saved_in(&saved, &towns) < need - has { return false; }
+            // Those who own it hear of it too, wherever its other lines lie.
+            towns.extend(c.links.iter().filter_map(|l| self.link_towns.get(l)).flatten());
+            let c = &mut self.companies[i];
+            c.later = v.later;
+            c.next = Some(Box::new(v.leg));
+            c.next_why = v.why;
+            if has < need {
+                c.standing = Standing::Raising;
+                c.raising = Some(list(has, towns));
+            }
+            c.asked = look.day;
+            let id = c.id;
+            self.fresh.push(id);
+            return true;
+        }
+        if saved_in(&saved, &towns) < need { return false; }
+        let mut key = look.board.towns.get(v.home).map_or(key_of("company"), |t| t.key).and(key_of("company").0).and(look.day.0 as i64 as u64);
+        while self.companies.iter().any(|c| c.key == key) { key = key.and(1); }
+        let id = self.new_id();
+        tray.book(Party::Project(id), tag::OPEN, BookAct::Open { owner: Party::Project(id), town: v.home });
+        self.companies.push(Company {
+            id,
+            key,
+            town: v.home,
+            medium: v.medium,
+            kind: v.leg.line.kind,
+            since: look.day,
+            purse: None,
+            asked: look.day,
+            habit: Habit::draw(look.givens, look.chance.who(key).why("how a promoter reckons"), look.given(&cost::WAITING), look.given(&given::PATIENCE_SPREAD)),
+            standing: Standing::Raising,
+            raising: Some(list(0.0, towns)),
+            first: ProjectWhat::Way { line: Box::new(v.leg.line.clone()), lanes: v.leg.lanes, ends: v.leg.ends },
+            next: Some(Box::new(v.leg)),
+            next_why: v.why.clone(),
+            later: v.later,
+            under_way: None,
+            links: Vec::new(),
+            laid_out: 0.0,
+            why: v.why,
+        });
+        self.fresh.push(id);
+        true
+    }
+
+    /// A day of the companies. Most of them do nothing on most days.
+    pub(crate) fn run_companies(&mut self, look: &Look, tray: &mut Tray) {
+        for i in 0..self.companies.len() {
+            match self.companies[i].standing {
+                Standing::Folded => {}
+                Standing::Raising => self.raise(look, tray, i),
+                Standing::Running => {
+                    let c = &self.companies[i];
+                    if c.links.is_empty() && c.under_way.is_none() && c.next.is_none() && look.day - c.asked > 3 {
+                        // Its first piece came to nothing, and what was left has come back.
+                        self.wind_up(look, tray, i);
+                        continue;
+                    }
+                    if self.companies[i].next.is_some() && self.companies[i].under_way.is_none() { self.start_leg(look, tray, i); }
+                    if look.turn(self.companies[i].key, 30, "how the work comes on") { self.ask_again(look, tray, i); }
+                    if look.turn(self.companies[i].key, 91, "what is left for the owners") { self.pay_owners(look, tray, i); }
+                    if look.turn(self.companies[i].key, 182, "the next piece") { self.next_piece(look, tray, i); }
+                }
+            }
+        }
+    }
+
+    /// The list lies open: is there enough on it, and is its last day over?
+    fn raise(&mut self, look: &Look, tray: &mut Tray, i: usize) {
+        let was = self.worth_of(look, &self.companies[i]);
+        let c = &mut self.companies[i];
+        if c.purse.is_none() {
+            if look.day - c.asked > 4 {
+                tray.book(Party::Project(c.id), tag::OPEN, BookAct::Open { owner: Party::Project(c.id), town: c.town });
+                c.asked = look.day;
+            }
+            return;
+        }
+        let Some(r) = &c.raising else {
+            c.standing = Standing::Running;
+            return;
+        };
+        let Some(until) = r.until else { return c.lay_out_lists(look, tray, was) };
+        let got = r.got();
+        // Whoever decides on the last day pays on that day, and it is seen on the next.
+        if got < r.wants * 0.999 && look.day <= until + 1 {
+            const FORTNIGHT: i32 = 14;
+            // Everybody has thought about it within a week of hearing it.
+            if look.day - r.called >= FORTNIGHT && until - look.day > 7 { c.cry_out(look, tray); }
+            return;
+        }
+        let enough = got >= r.least * 0.999;
+        let r = c.raising.take();
+        c.standing = Standing::Running;
+        c.asked = look.day;
+        let id = c.id;
+        self.fresh.push(id);
+        if let Some(p) = self.companies[i].under_way {
+            // It was for work that had run short. Whatever has come goes on with it.
+            self.pay_in(look, tray, i, p);
+        } else if !enough {
+            if let Some(r) = r { self.give_back(look, tray, i, &r); }
+        }
+    }
+
+    /// Too few came. Everybody has their own back, and their shares end.
+    fn give_back(&mut self, look: &Look, tray: &mut Tray, i: usize, r: &Raising) {
+        let c = &mut self.companies[i];
+        let me = c.party();
+        c.next = None;
+        let owners = look.books.owners(me);
+        let mut each: BTreeMap<Party, Coin> = BTreeMap::new();
+        for (who, coin) in &r.came { *each.entry(*who).or_default() += *coin; }
+        for (who, coin) in each {
+            if let (Some(from), Some(to)) = (c.purse, prices::purse_of(look.books, who, c.town)) {
+                tray.book(me, tag::OTHER, BookAct::Pay { from, to, most: coin, why: Why::WoundUp });
+            }
+            // The shares they had for it. Whoever owned some before keeps those.
+            let mut bought = (r.parts as f64 * coin.to_f64() / r.wants.max(1e-9)).ceil() as u32;
+            for o in owners.iter().filter(|o| o.1 == who) {
+                let goes = bought.min(o.3);
+                bought -= goes;
+                if goes == 0 { continue; }
+                let act = if goes == o.3 {
+                    BookAct::End { deal: o.0 }
+                } else {
+                    BookAct::Alter { deal: o.0, terms: Terms::Owned { of: me, parts: o.3 - goes }, until: None }
+                };
+                tray.book(me, tag::OTHER, act);
+            }
+        }
+        if c.links.is_empty() {
+            c.standing = Standing::Folded;
+            c.later.clear();
+            let id = c.id;
+            self.closing.push(id);
+        }
+    }
+
+    /// What came into the purses of companies today, by who put it in.
+    pub(crate) fn hear_stakes(&mut self, look: &Look, done: &Done, tray: &mut Tray) {
+        for c in &mut self.companies {
+            let me = c.party();
+            for r in done.came_to(me) {
+                // Its own projects pay it too, and that is no stake.
+                if r.why != Why::Founded || matches!(r.from, Party::Project(_) | Party::Nobody) { continue; }
+                if let Some(list) = &mut c.raising {
+                    list.came.push((r.from, r.coin));
+                } else if c.standing == Standing::Folded {
+                    // Too late: there is nothing left to own a part of.
+                    if let Some(to) = prices::purse_of(look.books, r.from, c.town) { tray.book(me, tag::OTHER, BookAct::Pay { from: r.purse, to, most: r.coin, why: Why::WoundUp }); }
+                }
+            }
+        }
+    }
+
+    /// Puts what a company has into the work under way.
+    fn pay_in(&mut self, look: &Look, tray: &mut Tray, i: usize, project: ProjectId) {
+        let c = &self.companies[i];
+        let most = Coin::from_f64(c.free(look, self.upkeep_of(c)));
+        let Some(from) = c.purse else { return };
+        let Some(to) = self.project(project).and_then(|p| p.purse) else { return };
+        // In the project's name, so that it hears how much has come.
+        if most.is_some() { tray.book(Party::Project(project), tag::OWN, BookAct::Pay { from, to, most, why: Why::Founded }); }
+    }
+
+    /// Has the work under way run short, or not even begun because lenders gave too little,
+    /// with nothing left in the company's own purse? Then its owners, and whoever else likes
+    /// what the rest would earn, are asked for more before it stands still for good or is
+    /// dropped. What has been spent is spent, so the nearer the end, the better the terms.
+    fn ask_again(&mut self, look: &Look, tray: &mut Tray, i: usize) {
+        let c = &self.companies[i];
+        let Some(p) = c.under_way.and_then(|p| self.project(p)) else { return };
+        let Some(mut wants) = short_by(look, p) else { return };
+        let (project, on_paper, earns) = (p.id, p.phase == Phase::Gathering, p.return_on_rest(look));
+        let free = c.free(look, self.upkeep_of(c));
+        // Work that has begun asks its company by itself when it runs low. A plan does not, so
+        // what its company has earned meanwhile goes to it here, before anybody is asked.
+        if on_paper { self.pay_in(look, tray, i, project); }
+        let c = &self.companies[i];
+        if look.day.years_since(c.asked) < look.given(&given::ASKS_AGAIN) || free >= wants * 0.5 { return; }
+        if on_paper { wants -= free; }
+        let mut towns: Vec<TownId> = self.leg_towns.get(&project).into_iter().flatten().copied().collect();
+        towns.push(c.town);
+        let c = &mut self.companies[i];
+        c.standing = Standing::Raising;
+        c.raising = Some(Raising::new(look, wants, 0.0, earns, towns));
+        c.asked = look.day;
+        let id = c.id;
+        self.fresh.push(id);
+    }
+
+    /// Begins the next piece, with all the coin there is for it.
+    fn start_leg(&mut self, look: &Look, tray: &mut Tray, i: usize) {
+        let own = self.companies[i].free(look, self.upkeep_of(&self.companies[i]));
+        let c = &mut self.companies[i];
+        let (Some(purse), Some(leg)) = (c.purse, c.next.take()) else { return };
+        let leg = *leg;
+        if own < leg.cost * least_own(look, &leg) * 0.99 {
+            // What there was for it has gone elsewhere meanwhile. A work that would stop
+            // before its end is not begun.
+            c.asked = look.day;
+            return;
+        }
+        let people = |t: TownId| look.board.towns.get(t).filter(|t| t.gone.is_none()).map_or(0, |t| t.people);
+        // The work buys and hires in the larger of the two towns.
+        let town = if people(leg.towns[0]) >= people(leg.towns[1]) { leg.towns[0] } else { leg.towns[1] };
+        let plan = Plan {
+            for_whom: Party::Project(c.id),
+            purse,
+            town,
+            what: ProjectWhat::Way { line: Box::new(leg.line), lanes: leg.lanes, ends: leg.ends },
+            plot: None,
+            cost: Coin::from_f64(leg.cost),
+            a_year: Coin::from_f64(leg.a_year),
+            own: Coin::from_f64(own.min(leg.cost)),
+            why: c.next_why.clone(),
+        };
+        let extra = begin::Extra { also: leg.also, toll: leg.toll, instead_of: leg.instead_of, reckons: Some(leg.reckons) };
+        let project = self.begin(look, plan, extra, tray);
+        let c = &mut self.companies[i];
+        c.under_way = project;
+        c.asked = look.day;
+        if let Some(p) = project { self.leg_towns.insert(p, leg.towns); }
+    }
+
+    fn pay_owners(&mut self, look: &Look, tray: &mut Tray, i: usize) {
+        let c = &self.companies[i];
+        let open = c.purse.is_some_and(|p| !look.books.purse(p).closed);
+        if !open {
+            // Whoever took it over closed its purse with the old owners' accounts.
+            let (id, town) = (c.id, c.town);
+            tray.book(Party::Project(id), tag::OPEN, BookAct::Open { owner: Party::Project(id), town });
+            return;
+        }
+        // Its lines may have been cut in two where others joined them.
+        let me = self.companies[i].party();
+        self.companies[i].links = look.ways.links.iter().filter(|(_, l)| l.closed.is_none() && l.owner == me).map(|l| l.0).collect();
+        let c = &self.companies[i];
+        // While a piece is being raised or built, its coin is not the owners' to take.
+        if c.links.is_empty() || c.next.is_some() || c.under_way.is_some() { return; }
+        c.share_out(look, tray, self.upkeep_of(c));
+    }
+
+    /// The first piece earns: is the next one worth laying, by the traffic there is now?
+    fn next_piece(&mut self, look: &Look, tray: &mut Tray, i: usize) {
+        let c = &self.companies[i];
+        if c.later.is_empty() || c.under_way.is_some() || c.next.is_some() || c.links.is_empty() { return; }
+        let earns = c.links.iter().map(|l| links::income(look, *l)).sum::<f64>() - self.upkeep_of(c);
+        if earns <= 0.0 { return; }
+        let (home, kind, medium, why) = (c.town, c.kind, c.medium, c.why.clone());
+        let towns = c.later[0];
+        let rest = c.later[1..].to_vec();
+        // The purse first: its own, and what people along the line could put to it.
+        let bears = (c.free(look, self.upkeep_of(c)) + saved_in(&savings(look), &[towns[0], towns[1], home])) / least_ever(look).max(0.01);
+        match promote::leg_between(self, look, home, kind, towns, bears) {
+            Some(leg) => {
+                self.companies[i].later.clear();
+                let by = Some(self.companies[i].id);
+                if !self.undertake(look, Venture { home, medium, leg, later: rest.clone(), why, by }, tray) {
+                    // Nobody has the coin this year. The plan is kept.
+                    self.companies[i].later = [vec![towns], rest].concat();
+                }
+            }
+            // After some years of looking at a piece that does not pay, the plan is let go.
+            None if look.day.years_since(self.companies[i].since) > look.given(&given::PLAN_KEPT) => self.companies[i].later.clear(),
+            None => {}
+        }
+    }
+
+    /// Pays its lenders, gives the owners what is left in the purse, and ends.
+    pub(crate) fn wind_up(&mut self, look: &Look, tray: &mut Tray, i: usize) {
+        let c = &mut self.companies[i];
+        let me = c.party();
+        c.standing = Standing::Folded;
+        c.raising = None;
+        c.next = None;
+        c.later.clear();
+        let id = c.id;
+        self.fresh.push(id);
+        let Some(purse) = self.companies[i].purse else { return };
+        let owes = self.companies[i].owes(look);
+        for d in look.books.owes(me) {
+            if matches!(look.books.deal(d).terms, Terms::Loan { .. }) { tray.book(me, tag::OTHER, BookAct::End { deal: d }); }
+        }
+        let owners = look.books.owners(me);
+        let weights: Vec<f64> = owners.iter().map(|o| o.3 as f64).collect();
+        let left = Coin::from_f64(look.books.coin(purse).to_f64() - owes).at_least_none();
+        for (o, n) in owners.iter().zip(share_out(left.0, &weights)) {
+            if n > 0 { tray.book(me, tag::OTHER, BookAct::Settle { deal: o.0, coin: Coin(n) }); }
+            tray.book(me, tag::OTHER, BookAct::End { deal: o.0 });
+        }
+        // A purse that still owes stays open, so that its lender can say what is lost.
+        if owes <= 0.0 { self.closing.push(id); }
+    }
+
+    /// A lender or somebody else has taken a company over. The trains run the next day, and
+    /// what was being built for it goes on: only those who own it are others.
+    pub(crate) fn new_owner(&mut self, look: &Look, tray: &mut Tray, i: usize, to: Party) {
+        let c = &self.companies[i];
+        let me = c.party();
+        for o in look.books.owners(me) { tray.book(me, tag::OTHER, BookAct::End { deal: o.0 }); }
+        if let (Some(purse), Some(theirs)) = (c.purse, prices::purse_of(look.books, to, c.town)) {
+            tray.book(me, tag::OTHER, BookAct::Agree(owned(c, me, purse, to, theirs, WHOLE, look.day)));
+        }
+        let id = c.id;
+        self.fresh.push(id);
+        for p in self.live.iter_mut().filter(|p| p.plan.for_whom == me) {
+            // Read again as anybody would who had just come to it.
+            p.halted = false;
+            p.moved = look.day;
+            p.fresh = true;
+        }
+    }
+}
+
+/// How much is wanting to finish some work whose purse is nearly empty, or that cannot begin
+/// with what has come together for it. None while it has enough for its next step, or while
+/// something else than coin holds it up.
+fn short_by(look: &Look, p: &Project) -> Option<f64> {
+    if p.halted { return None; }
+    let next = match p.phase {
+        Phase::Gathering => p.to_begin(look) * 0.99,
+        Phase::Rising | Phase::Stopped => p.takes(look, look.given(&given::RUNS_LOW)),
+        _ => return None,
+    };
+    let has = look.books.can_pay(p.purse?).to_f64();
+    if has >= next { return None; }
+    Some((p.still_to_pay(look) - has).max(0.0)).filter(|w| *w > 0.0)
+}

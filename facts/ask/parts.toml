@@ -1,0 +1,2619 @@
+# Things asked for by what they have to do, whatever they are made of (design page 6, level two).
+#
+# A recipe or a build writes `asks = { wall_cottage = 60, window_house = 8 }`. `matter` tries
+# every material of facts/nature/materials.toml, throws out those that cannot do it, reckons
+# how much of each it takes on this planet, and the builder pays for the cheapest known.
+#
+# None of these is sold by itself, so `gives` is left out. `hours` is the fitting, joining and
+# trying out that goes with one of them whatever it is made of; the shaping of the stuff comes
+# on top, by the tonne. `knows` names the ideas that a material waits for in this use.
+#
+# The sizes are chosen: a usual one of its kind, from memory of real ones. If yours is of
+# another size, add a line rather than asking for one and a half.
+#
+# ---------------------------------------------------------------- all there are
+#
+# WALLS. One square metre of wall, seen from the front. It carries `load_t_m` tonnes on each
+# metre of its top, stands `high_m` high in the wind, and keeps warmth in: `warmth` is square
+# metres and degrees for a watt, 0.17 is nothing but the still air on both sides, 0.46 a wall
+# as thick as a brick is long, 4 and more a house of 2020.
+#
+#   wall_cabin         Wall of a cabin: one room under a light roof, warm enough for a hard winter  [load_t_m 1, high_m 2.4, warmth 0.7]
+#   wall_cottage       Wall of a cottage: two low storeys, a floor and a roof  [load_t_m 2.5, high_m 5, warmth 0.4]
+#   wall_farmhouse     Wall of a farmhouse: two storeys with a loft that holds grain  [load_t_m 3, high_m 5.5, warmth 0.45]
+#   wall_town_house    Wall of a town house: three storeys and a roof  [load_t_m 6, high_m 9, warmth 0.4]
+#   wall_terrace       Wall of a terraced house: two storeys and an attic, built by the street  [load_t_m 4, high_m 6, warmth 0.4]
+#   wall_villa         Wall of a villa: tall rooms, wide windows  [load_t_m 5, high_m 8, warmth 0.5]
+#   wall_court_block   Wall of a five-storey block: five floors of flats on the wall at the street  [load_t_m 14, high_m 18, warmth 0.5]
+#   wall_modern_house  Wall of a house with a cavity: as built from about 1930: two skins and air between  [load_t_m 3, high_m 5, warmth 1.2]
+#   wall_warm_house    Wall of a well-wrapped house: as laws and fuel bills ask from about 2000  [load_t_m 3, high_m 5, warmth 4.5]
+#   wall_flats         Wall of low flats: three or four storeys  [load_t_m 10, high_m 9, warmth 1.5]
+#   wall_tower_foot    Wall at the foot of a tower block: it carries fifteen floors above it  [load_t_m 90, high_m 3, warmth 0.5]
+#   wall_desert        Thick wall for a hot dry place: the heat of noon reaches the room at night  [load_t_m 3, high_m 4, warmth 0.8]
+#   wall_raised        Light wall for a hot wet place: a skin on a raised floor; the air is meant to get through  [load_t_m 1, high_m 3, warmth 0.2]
+#   wall_inner         Inner wall: between two rooms, bearing the joists  [load_t_m 1.5, high_m 2.6, warmth 0.25]
+#   wall_partition     Partition: bears nothing but itself  [load_t_m 0, high_m 2.6, warmth 0.25]
+#   wall_cellar        Cellar wall: under a whole house  [load_t_m 8, high_m 2.4, warmth 0.25]
+#   wall_workshop      Wall of a workshop: one storey and a loft  [load_t_m 2, high_m 4, warmth 0.3]
+#   wall_barn          Wall of a barn: keeps rain off, and lets air in  [load_t_m 1.5, high_m 5, warmth 0]
+#   wall_shed          Wall of a shed: a skin round machines  [load_t_m 1, high_m 6, warmth 0]
+#   wall_mill          Wall of a mill: four or five floors full of machines  [load_t_m 14, high_m 15, warmth 0.35]
+#   wall_factory       Wall of a factory: a tall single floor with cranes in it  [load_t_m 4, high_m 8, warmth 0.4]
+#   wall_tall          Wall of a tall mill: a windmill's tower, or a flour mill of six floors  [load_t_m 9, high_m 20, warmth 0.2]
+#   wall_warehouse     Wall of a warehouse: floors stacked with goods  [load_t_m 18, high_m 14, warmth 0.2]
+#   wall_power_house   Wall of an engine house or power station: high, and shaken all day  [load_t_m 6, high_m 18, warmth 0.2]
+#   wall_clean_hall    Wall of a clean hall: even warmth, no dust  [load_t_m 4, high_m 8, warmth 3]
+#   wall_cold_store    Wall of a cold store: frost inside, summer outside  [load_t_m 2, high_m 6, warmth 6]
+#   wall_church        Wall of a church: meant to stand longer than anybody asks  [load_t_m 6, high_m 12, warmth 0.3]
+#   wall_public        Wall of a school or a town hall  [load_t_m 8, high_m 12, warmth 0.5]
+#   wall_garden        Garden wall  [load_t_m 0, high_m 1.8, warmth 0]
+#   wall_field         Field wall  [load_t_m 0, high_m 1.2, warmth 0]
+#   wall_yard          Yard wall: round a works  [load_t_m 0, high_m 2.5, warmth 0]
+#
+# BEAMS AND GIRDERS. One beam with both ends on something, `span_m` long, bearing `load_t_m`
+# tonnes on each metre beside its own weight, and not sagging by more than a three-hundredth
+# of its length. Only for what stands still: the sum does not know that a cart has to carry
+# its own axle, so vehicles, wings and blades name their stuff.
+#
+#   beam_joist              Floor joist: one of a row, 40 centimetres apart, under a room  [span_m 4, load_t_m 0.12]
+#   beam_floor              Floor beam: carries the joists  [span_m 5, load_t_m 0.9]
+#   beam_lintel             Lintel: over a door or a window  [span_m 1.2, load_t_m 1.5]
+#   beam_shop_front         Beam over a shop front: the house stands on it, and the glass under it bears nothing  [span_m 6, load_t_m 6]
+#   beam_mill               Beam of a mill floor: under a row of machines  [span_m 4.5, load_t_m 3]
+#   beam_hall               Beam of a works hall: a crane runs on it  [span_m 12, load_t_m 2]
+#   beam_crane              Crane girder: a ladle of steel hangs from it  [span_m 20, load_t_m 6]
+#   beam_frame              Beam of a frame: in the frame of a tall building  [span_m 8, load_t_m 4]
+#   beam_flats              Beam of a block of flats  [span_m 6, load_t_m 3]
+#   beam_foot_bridge        Footbridge: one girder, two to a bridge  [span_m 10, load_t_m 0.5]
+#   beam_cart_bridge        Girder of a cart bridge: one of two or three  [span_m 8, load_t_m 1.5]
+#   beam_road_bridge        Girder of a road bridge  [span_m 15, load_t_m 3]
+#   beam_road_bridge_long   Long girder of a road bridge  [span_m 40, load_t_m 4]
+#   beam_motorway_bridge    Girder of a motorway bridge  [span_m 30, load_t_m 5]
+#   beam_rail_bridge        Girder of a railway bridge: one under each rail  [span_m 10, load_t_m 6]
+#   beam_rail_bridge_long   Long girder of a railway bridge  [span_m 50, load_t_m 5]
+#   beam_rail_bridge_great  Great truss of a railway bridge: over a wide river  [span_m 120, load_t_m 5]
+#
+# ARCHES. One arch, a quarter as high as it is wide, `span_m` from foot to foot and `wide_m`
+# from face to face, bearing `load_t_m` tonnes on each metre along it.
+#
+#   arch_door          Arch over a door  [span_m 1.2, load_t_m 3, wide_m 0.4]
+#   arch_vault         Vault: one metre of the ceiling of a cellar  [span_m 4, load_t_m 1, wide_m 1]
+#   arch_culvert       Culvert: a brook under a bank  [span_m 2, load_t_m 10, wide_m 10]
+#   arch_sewer         Sewer: one metre of the ring  [span_m 1.5, load_t_m 6, wide_m 1]
+#   arch_road          Arch of a road bridge  [span_m 10, load_t_m 5, wide_m 6]
+#   arch_road_wide     Wide arch of a road bridge  [span_m 25, load_t_m 6, wide_m 7]
+#   arch_canal         Arch of an aqueduct: it carries a trough of water  [span_m 12, load_t_m 25, wide_m 7]
+#   arch_rail          Arch of a railway bridge: two lines of track  [span_m 10, load_t_m 10, wide_m 8]
+#   arch_viaduct       Arch of a viaduct: two lines of track, and as light as it can be  [span_m 14, load_t_m 10, wide_m 8]
+#   arch_rail_wide     Wide arch of a railway bridge  [span_m 30, load_t_m 10, wide_m 8]
+#   arch_great         Great arch: from cliff to cliff  [span_m 150, load_t_m 12, wide_m 9]
+#   arch_tunnel_canal  Ring of a canal tunnel: one metre of it, under sound rock  [span_m 5, load_t_m 25, wide_m 1]
+#   arch_tunnel_rail   Ring of a railway tunnel: one metre of it, for two lines of track  [span_m 8.5, load_t_m 60, wide_m 1]
+#   arch_tunnel_road   Ring of a road tunnel: one metre of it  [span_m 11, load_t_m 80, wide_m 1]
+#
+# PIERS, POSTS AND TOWERS. One pier, post or tower, `high_m` high with `load_t` tonnes on its
+# head, standing free in the wind.
+#
+#   pier_prop          Pit prop  [high_m 1.8, load_t 12]
+#   pier_post          Post: under a beam in a house  [high_m 2.8, load_t 5]
+#   pier_mill          Column of a mill: between the machines  [high_m 3.5, load_t 35]
+#   pier_hall          Column of a works hall  [high_m 9, load_t 30]
+#   pier_frame         Column at the foot of a tall frame  [high_m 4, load_t 300]
+#   pier_pile          Pile: driven until it stands on something  [high_m 8, load_t 25]
+#   pier_quay          Leg of a pier or a jetty  [high_m 12, load_t 60]
+#   pier_bridge_road   Pier of a road bridge  [high_m 6, load_t 150]
+#   pier_bridge_rail   Pier of a railway bridge  [high_m 10, load_t 400]
+#   pier_viaduct_20    Pier of a viaduct, 20 metres  [high_m 20, load_t 400]
+#   pier_viaduct_40    Pier of a viaduct, 40 metres  [high_m 40, load_t 400]
+#   pier_viaduct_80    Pier of a viaduct, 80 metres  [high_m 80, load_t 400]
+#   pier_viaduct_150   Pier of a viaduct, 150 metres: the page on matter says nobody pays for this one  [high_m 150, load_t 450]
+#   pier_bridge_great  Tower of a great bridge  [high_m 60, load_t 4000]
+#   pier_pole          Pole: for wires  [high_m 9, load_t 0.3]
+#   pier_pylon         Pylon  [high_m 35, load_t 8]
+#   pier_lamp          Lamp post  [high_m 5, load_t 0.05]
+#   pier_headframe     Headframe over a shaft  [high_m 22, load_t 50]
+#   pier_mill_tower    Tower of a windmill  [high_m 14, load_t 20]
+#   pier_wind_turbine  Tower of a wind turbine  [high_m 90, load_t 200]
+#   pier_mast          Wireless mast  [high_m 60, load_t 3]
+#   pier_water_tower   Legs of a water tower  [high_m 20, load_t 400]
+#
+# ROOFS. What carries one square metre of roof across `span_m`: rafters, trusses, battens.
+# `load_kg_m2` is whatever lies on it (tiles 60, slates 35, sheet iron 10, turf 300) and the
+# snow or feet to be expected. Tiles and sheets themselves are bought by name.
+#
+#   roof_cottage     Roof of a cottage  [span_m 5, load_kg_m2 110]
+#   roof_house       Roof of a house  [span_m 7, load_kg_m2 130]
+#   roof_town_house  Roof of a town house  [span_m 9, load_kg_m2 130]
+#   roof_steep       Roof for deep snow  [span_m 7, load_kg_m2 280]
+#   roof_flat        Flat roof: people walk on it  [span_m 6, load_kg_m2 300]
+#   roof_flats       Roof of a block of flats  [span_m 8, load_kg_m2 300]
+#   roof_garden      Roof with a garden on it  [span_m 8, load_kg_m2 700]
+#   roof_barn        Roof of a barn  [span_m 9, load_kg_m2 90]
+#   roof_workshop    Roof of a workshop  [span_m 8, load_kg_m2 100]
+#   roof_mill        Roof of a mill  [span_m 14, load_kg_m2 110]
+#   roof_shed        Roof of a shed  [span_m 20, load_kg_m2 80]
+#   roof_hall        Roof of a works hall  [span_m 16, load_kg_m2 90]
+#   roof_great_hall  Roof of a great hall  [span_m 40, load_kg_m2 90]
+#   roof_station     Roof of a station  [span_m 60, load_kg_m2 80, high_m 20]
+#   roof_hangar      Roof of a hangar  [span_m 75, load_kg_m2 60, high_m 20]
+#   roof_church      Roof of a church  [span_m 12, load_kg_m2 160, high_m 14]
+#   roof_glasshouse  Roof of a glasshouse  [span_m 6, load_kg_m2 40, high_m 4]
+#
+# VESSELS. One cubic metre of room in a round upright vessel that holds `holds_m3` in all and
+# is `high_m` high. So a vat of ten cubic metres is asked for as ten. Full of water, unless
+# `bar` gives a pressure and `celsius` a heat.
+#
+#   vessel_barrel         Barrel  [holds_m3 0.16, high_m 0.9]
+#   vessel_trough         Trough  [holds_m3 0.5, high_m 0.5]
+#   vessel_cistern        Cistern  [holds_m3 1, high_m 1]
+#   vessel_vat            Vat: beer, dye, hides  [holds_m3 10, high_m 2.2]
+#   vessel_vat_great      Great vat  [holds_m3 200, high_m 6]
+#   vessel_tank           Tank  [holds_m3 50, high_m 4]
+#   vessel_tank_great     Great tank: oil in a tank farm  [holds_m3 5000, high_m 12]
+#   vessel_water_tower    Tank of a water tower  [holds_m3 300, high_m 7]
+#   vessel_reservoir      Covered reservoir  [holds_m3 3000, high_m 4]
+#   vessel_gasholder      Gasholder: reckoned as if it held water, and its own tank does  [holds_m3 8000, high_m 14]
+#   vessel_lock           Chamber of a lock: its walls stand by their own weight against the water, as a dam does  [holds_m3 600, high_m 5]
+#   vessel_dock           Walls of a dock: the same, for ships  [holds_m3 20000, high_m 9]
+#   vessel_acid           Acid tank: lead, stoneware, glass, rubber: what acid leaves alone  [holds_m3 20, high_m 3, acid 1]
+#   vessel_acid_hot       Hot acid pan  [holds_m3 5, high_m 2, celsius 100, acid 1]
+#   vessel_silo           Silo  [holds_m3 300, high_m 15]
+#   vessel_wagon          Tank on wheels  [holds_m3 20, high_m 2]
+#   vessel_stirred        Stirred tank: moulds and medicines; steam cleans it  [holds_m3 50, high_m 7, bar 2, celsius 125]
+#   vessel_pressure       Pressure vessel: steam or gas; bricks and wood pulp are cooked in it  [holds_m3 20, high_m 10, bar 10, celsius 190]
+#   vessel_high_pressure  High-pressure vessel: ammonia from the air, oil from coal  [holds_m3 15, high_m 12, bar 200, celsius 400]
+#   vessel_reactor        Reactor vessel  [holds_m3 150, high_m 12, bar 155, celsius 330]
+#   vessel_gas_bottle     Gas bottle  [holds_m3 0.05, high_m 1.4, bar 200, celsius 40]
+#
+# BOILERS, CYLINDERS AND PIPES. One boiler with its flues and stays, `across_m` wide and
+# `long_m` long, at `bar` above the air. `celsius` only where the steam is hotter than its
+# pressure makes it. Also what is made of plate in the same way: cylinders, pipes, pans and
+# stills.
+#
+#   boiler_pumping        Boiler of a pumping engine: hardly more than a covered pan  [across_m 3, long_m 4, bar 0.2]
+#   boiler_engine         Boiler of a steam engine: for some fifteen kilowatts  [across_m 1.4, long_m 4.5, bar 2.5]
+#   boiler_works          Boiler of a mill: two flues, two hundred kilowatts  [across_m 2.2, long_m 8.5, bar 7]
+#   boiler_portable       Boiler on wheels: threshing, sawing, ploughing  [across_m 0.8, long_m 2.2, bar 5]
+#   boiler_locomotive     Boiler of a locomotive  [across_m 1.3, long_m 4.2, bar 10]
+#   boiler_ship           Boiler of a steamer  [across_m 4, long_m 3.5, bar 11]
+#   boiler_station        Boiler of a power station: drums and tubes, put together as one long tube  [across_m 1.4, long_m 60, bar 40, celsius 420]
+#   boiler_station_great  Boiler of a great power station: the same, larger  [across_m 0.9, long_m 150, bar 165, celsius 540]
+#   boiler_heating        Boiler for warming a house  [across_m 0.6, long_m 1.2, bar 2]
+#   boiler_pan            Boiling pan: brine, sugar, soap; five cubic metres over a fire  [across_m 3.5, long_m 0.5, bar 0.1]
+#   boiler_still          Still: spirits  [across_m 1.6, long_m 2, bar 0.1]
+#   boiler_oil_still      Oil still  [across_m 3, long_m 7, bar 0.3, celsius 400]
+#   boiler_cylinder       Cylinder of an engine  [across_m 0.5, long_m 1.5, bar 6]
+#   boiler_pipe_steam     Steam pipe: a metre  [across_m 0.2, long_m 1, bar 10]
+#   boiler_pipe_water     Water main: a metre  [across_m 0.3, long_m 1, bar 6]
+#   boiler_pipe_gas       Gas pipeline: a metre  [across_m 0.9, long_m 1, bar 70]
+#   boiler_pipe_oil       Oil pipeline: a metre  [across_m 0.5, long_m 1, bar 50]
+#   boiler_pipe_dam       Pipe from a dam to its turbines: a metre  [across_m 2.5, long_m 1, bar 15]
+#
+# WIRES. One wire, one way, `long_m` long, carrying `amps` and losing no more than the share
+# `loss` of the `volts` it is given. Windings are not here: in a motor what counts is room,
+# which this sum does not see, so ask for copper wire by name.
+#
+#   wire_telegraph     Telegraph wire: a kilometre  [amps 0.02, long_m 1000, volts 50, loss 0.005]
+#   wire_telephone     Telephone wire: a kilometre  [amps 0.04, long_m 1000, volts 48, loss 0.027]
+#   wire_sea_cable     Core of a sea cable: a kilometre  [amps 0.05, long_m 1000, volts 300, loss 0.0005]
+#   wire_house         Wires of a house: a hundred metres  [amps 10, long_m 100, volts 230, loss 0.06]
+#   wire_street        Street cable: a hundred metres  [amps 200, long_m 100, volts 230, loss 0.013]
+#   wire_power_line    Wire of a power line: a kilometre, one of three  [amps 400, long_m 1000, volts 110000, loss 0.00025]
+#   wire_country_line  Wire of a country line: a kilometre, one of three  [amps 40, long_m 1000, volts 10000, loss 0.003]
+#   wire_tram          Tram wire: a kilometre  [amps 300, long_m 1000, volts 600, loss 0.08]
+#   wire_railway       Wire over a railway: a kilometre  [amps 600, long_m 1000, volts 15000, loss 0.0047]
+#   wire_works         Heavy bars of a works: for aluminium, chlorine and copper baths  [amps 5000, long_m 50, volts 200, loss 0.005]
+#   wire_car           Wires of a car  [amps 5, long_m 50, volts 12, loss 0.1]
+#   wire_radio         Wires of a radio  [amps 0.05, long_m 30, volts 100, loss 0.003]
+#
+# ROPES AND CABLES. One rope, `long_m` long, to pull or hang `pull_t` tonnes, itself beside.
+#
+#   rope_well             Well rope  [pull_t 0.05, long_m 20]
+#   rope_tow              Tow rope: a horse and a barge  [pull_t 0.3, long_m 40]
+#   rope_net              Fishing line  [pull_t 0.1, long_m 200]
+#   rope_rigging          Ship's rigging: a hundred metres  [pull_t 2, long_m 100]
+#   rope_mooring          Mooring rope  [pull_t 8, long_m 60]
+#   rope_anchor           Anchor cable  [pull_t 12, long_m 150]
+#   rope_winding_shallow  Rope of a horse gin  [pull_t 1, long_m 80]
+#   rope_winding          Winding rope: a cage with coal and men  [pull_t 5, long_m 350]
+#   rope_winding_deep     Winding rope of a deep shaft: past a certain depth a rope can only just hold itself  [pull_t 15, long_m 1000]
+#   rope_haulage          Haulage rope: wagons on an incline  [pull_t 4, long_m 1200]
+#   rope_crane            Crane rope  [pull_t 5, long_m 60]
+#   rope_lift             Lift rope  [pull_t 1.5, long_m 60]
+#   rope_cableway         Rope of a cableway  [pull_t 12, long_m 800]
+#   rope_bridge           Cable of a hanging bridge: one of two  [pull_t 4000, long_m 500]
+#   rope_stay             Stay of a bridge  [pull_t 300, long_m 120]
+#
+# SHAFTS. One shaft that passes on `kw` kilowatts at `turns` a minute. The slower it turns,
+# the thicker it has to be.
+#
+#   shaft_hand           Crank turned by hand  [kw 0.1, turns 30]
+#   shaft_mill           Shaft of a water wheel  [kw 8, turns 8]
+#   shaft_windmill       Shaft of a windmill  [kw 15, turns 12]
+#   shaft_engine         Shaft of an engine  [kw 15, turns 60]
+#   shaft_line           Line shaft of a mill: it drives a floor of machines by belts  [kw 40, turns 120, long_m 30]
+#   shaft_lathe          Spindle  [kw 1.5, turns 300]
+#   shaft_motor          Shaft of a motor  [kw 5, turns 1450]
+#   shaft_car            Crankshaft of a car  [kw 60, turns 3000]
+#   shaft_lorry          Crankshaft of a lorry  [kw 200, turns 1800]
+#   shaft_locomotive     Driving axle  [kw 600, turns 200]
+#   shaft_ship           Propeller shaft  [kw 1500, turns 80, long_m 15]
+#   shaft_ship_great     Propeller shaft of a great ship  [kw 30000, turns 90, long_m 20]
+#   shaft_turbine        Shaft of a steam turbine  [kw 10000, turns 3000]
+#   shaft_turbine_great  Shaft of a great steam turbine  [kw 500000, turns 3000, long_m 8]
+#   shaft_water_turbine  Shaft of a water turbine  [kw 20000, turns 200]
+#   shaft_wind_turbine   Shaft of a wind turbine  [kw 3000, turns 13]
+#   shaft_pump           Shaft of a pump  [kw 10, turns 1000]
+#
+# SPRINGS. One spring that takes up `joules` and gives them back.
+#
+#   spring_watch     Watch spring  [joules 0.5]
+#   spring_clock     Clock spring  [joules 25]
+#   spring_lock      Spring of a lock  [joules 1]
+#   spring_valve     Valve spring  [joules 15]
+#   spring_mattress  Mattress spring  [joules 8]
+#   spring_vehicle   Spring under a wheel: one wheel of a coach or a car  [joules 500]
+#   spring_wagon     Spring of a railway wagon  [joules 3000]
+#   spring_buffer    Buffer  [joules 8000]
+#
+# EDGES. One edge, ground again and again until it is used up. It has to be at least so hard,
+# by Mohs, and stay so at the heat that cutting makes.
+#
+#   edge_farm        Edge of a ploughshare or a scythe  [hardness 4.4, celsius 60]
+#   edge_knife       Knife edge  [hardness 7.1, celsius 60]
+#   edge_axe         Axe edge  [hardness 7.1, celsius 80]
+#   edge_pick        Point of a pick  [hardness 7.1, celsius 100]
+#   edge_saw         Saw teeth  [hardness 7.1, celsius 150]
+#   edge_shear       Shear blade  [hardness 7.4, celsius 120]
+#   edge_drill       Rock drill bit  [hardness 7.6, celsius 200]
+#   edge_drill_hard  Rock bit for hard rock  [hardness 8.8, celsius 450]
+#   edge_lathe       Lathe tool  [hardness 7.6, celsius 200]
+#   edge_fast        Fast lathe tool: steel cut four times as quickly, and the chips come off blue  [hardness 8, celsius 550]
+#   edge_fastest     Hard lathe tool  [hardness 8.8, celsius 800]
+#   edge_coal        Coal cutter pick  [hardness 7.5, celsius 200]
+#   edge_borer       Tooth of a tunnel borer  [hardness 8.8, celsius 400]
+#   edge_die         Die: coins, tubes, wires  [hardness 7.6, celsius 150]
+#   edge_file        File  [hardness 7.6, celsius 60]
+#
+# LININGS FOR FIRE. One square metre of lining that stands `celsius` with the fire on one
+# side, thick enough to keep it there.
+#
+#   lining_hearth       Lining of a hearth or a baker's oven  [celsius 900, m2 1]
+#   lining_boiler       Lining under a boiler  [celsius 1000, m2 1]
+#   lining_kiln         Lining of a kiln or a large oven  [celsius 1050, m2 1]
+#   lining_lime_kiln    Lining of a lime kiln  [celsius 1100, m2 1]
+#   lining_brick_kiln   Lining of a brick kiln  [celsius 1100, m2 1]
+#   lining_bloomery     Lining of a bloomery  [celsius 1200, m2 1]
+#   lining_lead         Lining of a lead hearth  [celsius 1000, m2 1]
+#   lining_copper       Lining of a copper furnace  [celsius 1300, m2 1]
+#   lining_zinc         Lining of a zinc furnace  [celsius 1250, m2 1]
+#   lining_pottery      Lining of a pottery kiln  [celsius 1300, m2 1]
+#   lining_coke         Lining of a coke oven  [celsius 1300, m2 1]
+#   lining_puddling     Lining of a puddling furnace  [celsius 1350, m2 1]
+#   lining_blast        Lining of a blast furnace  [celsius 1400, m2 1]
+#   lining_glass        Lining of a glass furnace: pots in a round furnace  [celsius 1400, m2 1]
+#   lining_glass_tank   Lining of a glass tank: one great bath that is never let cool  [celsius 1550, m2 1]
+#   lining_cement       Lining of a cement kiln  [celsius 1450, m2 1]
+#   lining_crucible     Lining of a crucible furnace  [celsius 1550, m2 1]
+#   lining_converter    Lining of a converter  [celsius 1600, m2 1]
+#   lining_open_hearth  Lining of an open hearth  [celsius 1650, m2 1]
+#   lining_basic        Lining that takes phosphorus: lime or magnesia: the heat keeps clay and sand out  [celsius 1700, m2 1]
+#   lining_arc          Lining of an arc furnace  [celsius 1750, m2 1]
+#   lining_aluminium    Lining of an aluminium cell  [celsius 970, m2 1]
+#
+# WHAT KEEPS HEAT IN OR OUT. One square metre that lets no more than `watts_m2_degree`
+# through, at `celsius` on its warm side.
+#
+#   insulation_roof          A little warmth kept in under a roof  [m2 1, watts_m2_degree 1.2, celsius 40]
+#   insulation_house         A house kept warm: as from about 1970  [m2 1, watts_m2_degree 0.6, celsius 40]
+#   insulation_house_warm    A house kept very warm: as from about 2005  [m2 1, watts_m2_degree 0.18, celsius 40]
+#   insulation_ice_house     An ice house kept cold: pond ice until August  [m2 1, watts_m2_degree 0.35, celsius 30]
+#   insulation_cold_store    A cold store kept cold  [m2 1, watts_m2_degree 0.2, celsius 40]
+#   insulation_refrigerator  A refrigerator kept cold  [m2 1, watts_m2_degree 0.7, celsius 40]
+#   insulation_hot_water     A hot-water pipe wrapped  [m2 1, watts_m2_degree 1, celsius 90]
+#   insulation_boiler        A boiler or steam pipe wrapped  [m2 1, watts_m2_degree 1.2, celsius 200]
+#   insulation_station       The pipes of a power station wrapped  [m2 1, watts_m2_degree 0.8, celsius 560]
+#   insulation_furnace       A furnace wrapped  [m2 1, watts_m2_degree 1.5, celsius 600]
+#
+# MAGNETS. One magnet that holds `joules` in the air round it.
+#
+#   magnet_compass      Compass needle  [joules 0.001]
+#   magnet_telegraph    Magnet of a telegraph  [joules 0.02]
+#   magnet_phone        Magnet of a telephone  [joules 0.01]
+#   magnet_magneto      Magnet of a magneto: the spark of an engine without a battery  [joules 0.25]
+#   magnet_loudspeaker  Magnet of a loudspeaker  [joules 0.5]
+#   magnet_drive        Magnet of a disc drive  [joules 0.4]
+#   magnet_motor        Magnets of a small motor  [joules 2]
+#   magnet_car          Magnets of a car's motor  [joules 20]
+#   magnet_turbine      Magnets of a wind turbine  [joules 15000]
+#
+# WINDOWS. One square metre of pane, set `high_m` up in the wind. `pane_m`: how wide each pane
+# is; left out, they are cut as large as thin glass bears.
+#
+#   window_house       Window of a house  [m2 1, high_m 5]
+#   window_cottage     Small-paned window: the glass is blown, so the panes are small  [m2 1, high_m 3, pane_m 0.2]
+#   window_shop        Shop window: one sheet, to show what is inside  [m2 1, high_m 3, pane_m 2]
+#   window_factory     Window of a factory  [m2 1, high_m 8, pane_m 0.5]
+#   window_hall        Window of a works hall  [m2 1, high_m 8, pane_m 0.4]
+#   window_glasshouse  Pane of a glasshouse  [m2 1, high_m 4, pane_m 0.5]
+#   window_tower       Window of a tall building  [m2 1, high_m 80, pane_m 1.5]
+
+# ================================================================ walls
+
+[[ask]]
+key = "wall_cabin"
+does = "wall"
+size = { load_t_m = 1, high_m = 2.4, warmth = 0.7 }
+knows = { aluminium_alloy = ["aluminium_electric"], chrome_steel = ["arc_furnace"], glass_fibre = ["glass_wool", "plastics"], nickel_steel = ["cheap_steel"], prestressed_concrete = ["reinforced_concrete", "prefabrication"], reinforced_concrete = ["reinforced_concrete"], strong_steel = ["arc_furnace"], superalloy = ["gas_turbine"] }
+mark = "chosen"
+source = "a usual size, from memory: one room under a light roof, warm enough for a hard winter"
+
+[[ask]]
+key = "wall_cottage"
+does = "wall"
+size = { load_t_m = 2.5, high_m = 5, warmth = 0.4 }
+knows = { aluminium_alloy = ["aluminium_electric"], chrome_steel = ["arc_furnace"], glass_fibre = ["glass_wool", "plastics"], nickel_steel = ["cheap_steel"], prestressed_concrete = ["reinforced_concrete", "prefabrication"], reinforced_concrete = ["reinforced_concrete"], strong_steel = ["arc_furnace"], superalloy = ["gas_turbine"] }
+mark = "chosen"
+source = "a usual size, from memory: two low storeys, a floor and a roof"
+
+[[ask]]
+key = "wall_farmhouse"
+does = "wall"
+size = { load_t_m = 3, high_m = 5.5, warmth = 0.45 }
+knows = { aluminium_alloy = ["aluminium_electric"], chrome_steel = ["arc_furnace"], glass_fibre = ["glass_wool", "plastics"], nickel_steel = ["cheap_steel"], prestressed_concrete = ["reinforced_concrete", "prefabrication"], reinforced_concrete = ["reinforced_concrete"], strong_steel = ["arc_furnace"], superalloy = ["gas_turbine"] }
+mark = "chosen"
+source = "a usual size, from memory: two storeys with a loft that holds grain"
+
+[[ask]]
+key = "wall_town_house"
+does = "wall"
+size = { load_t_m = 6, high_m = 9, warmth = 0.4 }
+knows = { aluminium_alloy = ["aluminium_electric"], chrome_steel = ["arc_furnace"], glass_fibre = ["glass_wool", "plastics"], nickel_steel = ["cheap_steel"], prestressed_concrete = ["reinforced_concrete", "prefabrication"], reinforced_concrete = ["reinforced_concrete"], strong_steel = ["arc_furnace"], superalloy = ["gas_turbine"] }
+mark = "chosen"
+source = "a usual size, from memory: three storeys and a roof"
+
+[[ask]]
+key = "wall_terrace"
+does = "wall"
+size = { load_t_m = 4, high_m = 6, warmth = 0.4 }
+knows = { aluminium_alloy = ["aluminium_electric"], chrome_steel = ["arc_furnace"], glass_fibre = ["glass_wool", "plastics"], nickel_steel = ["cheap_steel"], prestressed_concrete = ["reinforced_concrete", "prefabrication"], reinforced_concrete = ["reinforced_concrete"], strong_steel = ["arc_furnace"], superalloy = ["gas_turbine"] }
+mark = "chosen"
+source = "a usual size, from memory: two storeys and an attic, built by the street"
+
+[[ask]]
+key = "wall_villa"
+does = "wall"
+size = { load_t_m = 5, high_m = 8, warmth = 0.5 }
+knows = { aluminium_alloy = ["aluminium_electric"], chrome_steel = ["arc_furnace"], glass_fibre = ["glass_wool", "plastics"], nickel_steel = ["cheap_steel"], prestressed_concrete = ["reinforced_concrete", "prefabrication"], reinforced_concrete = ["reinforced_concrete"], strong_steel = ["arc_furnace"], superalloy = ["gas_turbine"] }
+mark = "chosen"
+source = "a usual size, from memory: tall rooms, wide windows"
+
+[[ask]]
+key = "wall_court_block"
+does = "wall"
+size = { load_t_m = 14, high_m = 18, warmth = 0.5 }
+knows = { aluminium_alloy = ["aluminium_electric"], chrome_steel = ["arc_furnace"], glass_fibre = ["glass_wool", "plastics"], nickel_steel = ["cheap_steel"], prestressed_concrete = ["reinforced_concrete", "prefabrication"], reinforced_concrete = ["reinforced_concrete"], strong_steel = ["arc_furnace"], superalloy = ["gas_turbine"] }
+mark = "chosen"
+source = "a usual size, from memory: five floors of flats on the wall at the street"
+
+[[ask]]
+key = "wall_modern_house"
+does = "wall"
+size = { load_t_m = 3, high_m = 5, warmth = 1.2 }
+knows = { aluminium_alloy = ["aluminium_electric"], chrome_steel = ["arc_furnace"], glass_fibre = ["glass_wool", "plastics"], nickel_steel = ["cheap_steel"], prestressed_concrete = ["reinforced_concrete", "prefabrication"], reinforced_concrete = ["reinforced_concrete"], strong_steel = ["arc_furnace"], superalloy = ["gas_turbine"] }
+mark = "chosen"
+source = "a usual size, from memory: as built from about 1930: two skins and air between"
+
+[[ask]]
+key = "wall_warm_house"
+does = "wall"
+size = { load_t_m = 3, high_m = 5, warmth = 4.5 }
+knows = { aluminium_alloy = ["aluminium_electric"], chrome_steel = ["arc_furnace"], glass_fibre = ["glass_wool", "plastics"], nickel_steel = ["cheap_steel"], prestressed_concrete = ["reinforced_concrete", "prefabrication"], reinforced_concrete = ["reinforced_concrete"], strong_steel = ["arc_furnace"], superalloy = ["gas_turbine"] }
+mark = "chosen"
+source = "a usual size, from memory: as laws and fuel bills ask from about 2000"
+
+[[ask]]
+key = "wall_flats"
+does = "wall"
+size = { load_t_m = 10, high_m = 9, warmth = 1.5 }
+knows = { aluminium_alloy = ["aluminium_electric"], chrome_steel = ["arc_furnace"], glass_fibre = ["glass_wool", "plastics"], nickel_steel = ["cheap_steel"], prestressed_concrete = ["reinforced_concrete", "prefabrication"], reinforced_concrete = ["reinforced_concrete"], strong_steel = ["arc_furnace"], superalloy = ["gas_turbine"] }
+mark = "chosen"
+source = "a usual size, from memory: three or four storeys"
+
+[[ask]]
+key = "wall_tower_foot"
+does = "wall"
+size = { load_t_m = 90, high_m = 3, warmth = 0.5 }
+knows = { aluminium_alloy = ["aluminium_electric"], cast_iron = ["steel_frame"], chrome_steel = ["steel_frame", "arc_furnace"], glass_fibre = ["glass_wool", "plastics"], mild_steel = ["steel_frame"], nickel_steel = ["steel_frame", "cheap_steel"], prestressed_concrete = ["reinforced_concrete", "prefabrication"], reinforced_concrete = ["reinforced_concrete"], steel_sections = ["steel_frame"], strong_steel = ["steel_frame", "arc_furnace"], superalloy = ["gas_turbine"], wrought_iron = ["steel_frame"] }
+mark = "chosen"
+source = "a usual size, from memory: it carries fifteen floors above it"
+
+[[ask]]
+key = "wall_desert"
+does = "wall"
+size = { load_t_m = 3, high_m = 4, warmth = 0.8 }
+knows = { aluminium_alloy = ["aluminium_electric"], chrome_steel = ["arc_furnace"], glass_fibre = ["glass_wool", "plastics"], nickel_steel = ["cheap_steel"], prestressed_concrete = ["reinforced_concrete", "prefabrication"], reinforced_concrete = ["reinforced_concrete"], strong_steel = ["arc_furnace"], superalloy = ["gas_turbine"] }
+mark = "chosen"
+source = "a usual size, from memory: the heat of noon reaches the room at night"
+
+[[ask]]
+key = "wall_raised"
+does = "wall"
+size = { load_t_m = 1, high_m = 3, warmth = 0.2 }
+knows = { aluminium_alloy = ["aluminium_electric"], chrome_steel = ["arc_furnace"], glass_fibre = ["glass_wool", "plastics"], nickel_steel = ["cheap_steel"], prestressed_concrete = ["reinforced_concrete", "prefabrication"], reinforced_concrete = ["reinforced_concrete"], strong_steel = ["arc_furnace"], superalloy = ["gas_turbine"] }
+mark = "chosen"
+source = "a usual size, from memory: a skin on a raised floor; the air is meant to get through"
+
+[[ask]]
+key = "wall_inner"
+does = "wall"
+size = { load_t_m = 1.5, high_m = 2.6, warmth = 0.25 }
+knows = { aluminium_alloy = ["aluminium_electric"], chrome_steel = ["arc_furnace"], glass_fibre = ["glass_wool", "plastics"], nickel_steel = ["cheap_steel"], prestressed_concrete = ["reinforced_concrete", "prefabrication"], reinforced_concrete = ["reinforced_concrete"], strong_steel = ["arc_furnace"], superalloy = ["gas_turbine"] }
+mark = "chosen"
+source = "a usual size, from memory: between two rooms, bearing the joists"
+
+[[ask]]
+key = "wall_partition"
+does = "wall"
+size = { load_t_m = 0, high_m = 2.6, warmth = 0.25 }
+knows = { aluminium_alloy = ["aluminium_electric"], chrome_steel = ["arc_furnace"], glass_fibre = ["glass_wool", "plastics"], nickel_steel = ["cheap_steel"], prestressed_concrete = ["reinforced_concrete", "prefabrication"], reinforced_concrete = ["reinforced_concrete"], strong_steel = ["arc_furnace"], superalloy = ["gas_turbine"] }
+mark = "chosen"
+source = "a usual size, from memory: bears nothing but itself"
+
+[[ask]]
+key = "wall_cellar"
+does = "wall"
+size = { load_t_m = 8, high_m = 2.4, warmth = 0.25 }
+knows = { aluminium_alloy = ["aluminium_electric"], chrome_steel = ["arc_furnace"], glass_fibre = ["glass_wool", "plastics"], nickel_steel = ["cheap_steel"], prestressed_concrete = ["reinforced_concrete", "prefabrication"], reinforced_concrete = ["reinforced_concrete"], strong_steel = ["arc_furnace"], superalloy = ["gas_turbine"] }
+mark = "chosen"
+source = "a usual size, from memory: under a whole house"
+
+[[ask]]
+key = "wall_workshop"
+does = "wall"
+size = { load_t_m = 2, high_m = 4, warmth = 0.3 }
+knows = { aluminium_alloy = ["aluminium_electric"], chrome_steel = ["arc_furnace"], glass_fibre = ["glass_wool", "plastics"], nickel_steel = ["cheap_steel"], prestressed_concrete = ["reinforced_concrete", "prefabrication"], reinforced_concrete = ["reinforced_concrete"], strong_steel = ["arc_furnace"], superalloy = ["gas_turbine"] }
+mark = "chosen"
+source = "a usual size, from memory: one storey and a loft"
+
+[[ask]]
+key = "wall_barn"
+does = "wall"
+size = { load_t_m = 1.5, high_m = 5, warmth = 0 }
+knows = { aluminium_alloy = ["aluminium_electric"], chrome_steel = ["arc_furnace"], glass_fibre = ["glass_wool", "plastics"], nickel_steel = ["cheap_steel"], prestressed_concrete = ["reinforced_concrete", "prefabrication"], reinforced_concrete = ["reinforced_concrete"], strong_steel = ["arc_furnace"], superalloy = ["gas_turbine"] }
+mark = "chosen"
+source = "a usual size, from memory: keeps rain off, and lets air in"
+
+[[ask]]
+key = "wall_shed"
+does = "wall"
+size = { load_t_m = 1, high_m = 6, warmth = 0 }
+knows = { aluminium_alloy = ["aluminium_electric"], chrome_steel = ["arc_furnace"], glass_fibre = ["glass_wool", "plastics"], nickel_steel = ["cheap_steel"], prestressed_concrete = ["reinforced_concrete", "prefabrication"], reinforced_concrete = ["reinforced_concrete"], strong_steel = ["arc_furnace"], superalloy = ["gas_turbine"] }
+mark = "chosen"
+source = "a usual size, from memory: a skin round machines"
+
+[[ask]]
+key = "wall_mill"
+does = "wall"
+size = { load_t_m = 14, high_m = 15, warmth = 0.35 }
+knows = { aluminium_alloy = ["aluminium_electric"], chrome_steel = ["arc_furnace"], glass_fibre = ["glass_wool", "plastics"], nickel_steel = ["cheap_steel"], prestressed_concrete = ["reinforced_concrete", "prefabrication"], reinforced_concrete = ["reinforced_concrete"], strong_steel = ["arc_furnace"], superalloy = ["gas_turbine"] }
+mark = "chosen"
+source = "a usual size, from memory: four or five floors full of machines"
+
+[[ask]]
+key = "wall_factory"
+does = "wall"
+size = { load_t_m = 4, high_m = 8, warmth = 0.4 }
+knows = { aluminium_alloy = ["aluminium_electric"], chrome_steel = ["arc_furnace"], glass_fibre = ["glass_wool", "plastics"], nickel_steel = ["cheap_steel"], prestressed_concrete = ["reinforced_concrete", "prefabrication"], reinforced_concrete = ["reinforced_concrete"], strong_steel = ["arc_furnace"], superalloy = ["gas_turbine"] }
+mark = "chosen"
+source = "a usual size, from memory: a tall single floor with cranes in it"
+
+[[ask]]
+key = "wall_tall"
+does = "wall"
+size = { load_t_m = 9, high_m = 20, warmth = 0.2 }
+knows = { aluminium_alloy = ["aluminium_electric"], chrome_steel = ["arc_furnace"], glass_fibre = ["glass_wool", "plastics"], nickel_steel = ["cheap_steel"], prestressed_concrete = ["reinforced_concrete", "prefabrication"], reinforced_concrete = ["reinforced_concrete"], strong_steel = ["arc_furnace"], superalloy = ["gas_turbine"] }
+mark = "chosen"
+source = "a usual size, from memory: a windmill's tower, or a flour mill of six floors"
+
+[[ask]]
+key = "wall_warehouse"
+does = "wall"
+size = { load_t_m = 18, high_m = 14, warmth = 0.2 }
+knows = { aluminium_alloy = ["aluminium_electric"], chrome_steel = ["arc_furnace"], glass_fibre = ["glass_wool", "plastics"], nickel_steel = ["cheap_steel"], prestressed_concrete = ["reinforced_concrete", "prefabrication"], reinforced_concrete = ["reinforced_concrete"], strong_steel = ["arc_furnace"], superalloy = ["gas_turbine"] }
+mark = "chosen"
+source = "a usual size, from memory: floors stacked with goods"
+
+[[ask]]
+key = "wall_power_house"
+does = "wall"
+size = { load_t_m = 6, high_m = 18, warmth = 0.2 }
+knows = { aluminium_alloy = ["aluminium_electric"], chrome_steel = ["arc_furnace"], glass_fibre = ["glass_wool", "plastics"], nickel_steel = ["cheap_steel"], prestressed_concrete = ["reinforced_concrete", "prefabrication"], reinforced_concrete = ["reinforced_concrete"], strong_steel = ["arc_furnace"], superalloy = ["gas_turbine"] }
+mark = "chosen"
+source = "a usual size, from memory: high, and shaken all day"
+
+[[ask]]
+key = "wall_clean_hall"
+does = "wall"
+size = { load_t_m = 4, high_m = 8, warmth = 3 }
+knows = { aluminium_alloy = ["aluminium_electric"], chrome_steel = ["arc_furnace"], glass_fibre = ["glass_wool", "plastics"], nickel_steel = ["cheap_steel"], prestressed_concrete = ["reinforced_concrete", "prefabrication"], reinforced_concrete = ["reinforced_concrete"], strong_steel = ["arc_furnace"], superalloy = ["gas_turbine"] }
+mark = "chosen"
+source = "a usual size, from memory: even warmth, no dust"
+
+[[ask]]
+key = "wall_cold_store"
+does = "wall"
+size = { load_t_m = 2, high_m = 6, warmth = 6 }
+knows = { aluminium_alloy = ["aluminium_electric"], chrome_steel = ["arc_furnace"], glass_fibre = ["glass_wool", "plastics"], nickel_steel = ["cheap_steel"], prestressed_concrete = ["reinforced_concrete", "prefabrication"], reinforced_concrete = ["reinforced_concrete"], strong_steel = ["arc_furnace"], superalloy = ["gas_turbine"] }
+mark = "chosen"
+source = "a usual size, from memory: frost inside, summer outside"
+
+[[ask]]
+key = "wall_church"
+does = "wall"
+size = { load_t_m = 6, high_m = 12, warmth = 0.3 }
+knows = { aluminium_alloy = ["aluminium_electric"], chrome_steel = ["arc_furnace"], glass_fibre = ["glass_wool", "plastics"], nickel_steel = ["cheap_steel"], prestressed_concrete = ["reinforced_concrete", "prefabrication"], reinforced_concrete = ["reinforced_concrete"], strong_steel = ["arc_furnace"], superalloy = ["gas_turbine"] }
+mark = "chosen"
+source = "a usual size, from memory: meant to stand longer than anybody asks"
+
+[[ask]]
+key = "wall_public"
+does = "wall"
+size = { load_t_m = 8, high_m = 12, warmth = 0.5 }
+knows = { aluminium_alloy = ["aluminium_electric"], chrome_steel = ["arc_furnace"], glass_fibre = ["glass_wool", "plastics"], nickel_steel = ["cheap_steel"], prestressed_concrete = ["reinforced_concrete", "prefabrication"], reinforced_concrete = ["reinforced_concrete"], strong_steel = ["arc_furnace"], superalloy = ["gas_turbine"] }
+mark = "chosen"
+source = "a usual size, from memory"
+
+[[ask]]
+key = "wall_garden"
+does = "wall"
+size = { load_t_m = 0, high_m = 1.8, warmth = 0 }
+knows = { aluminium_alloy = ["aluminium_electric"], chrome_steel = ["arc_furnace"], glass_fibre = ["glass_wool", "plastics"], nickel_steel = ["cheap_steel"], prestressed_concrete = ["reinforced_concrete", "prefabrication"], reinforced_concrete = ["reinforced_concrete"], strong_steel = ["arc_furnace"], superalloy = ["gas_turbine"] }
+mark = "chosen"
+source = "a usual size, from memory"
+
+[[ask]]
+key = "wall_field"
+does = "wall"
+size = { load_t_m = 0, high_m = 1.2, warmth = 0 }
+knows = { aluminium_alloy = ["aluminium_electric"], chrome_steel = ["arc_furnace"], glass_fibre = ["glass_wool", "plastics"], nickel_steel = ["cheap_steel"], prestressed_concrete = ["reinforced_concrete", "prefabrication"], reinforced_concrete = ["reinforced_concrete"], strong_steel = ["arc_furnace"], superalloy = ["gas_turbine"] }
+mark = "chosen"
+source = "a usual size, from memory"
+
+[[ask]]
+key = "wall_yard"
+does = "wall"
+size = { load_t_m = 0, high_m = 2.5, warmth = 0 }
+knows = { aluminium_alloy = ["aluminium_electric"], chrome_steel = ["arc_furnace"], glass_fibre = ["glass_wool", "plastics"], nickel_steel = ["cheap_steel"], prestressed_concrete = ["reinforced_concrete", "prefabrication"], reinforced_concrete = ["reinforced_concrete"], strong_steel = ["arc_furnace"], superalloy = ["gas_turbine"] }
+mark = "chosen"
+source = "a usual size, from memory: round a works"
+
+# ================================================================ beams and girders
+
+[[ask]]
+key = "beam_joist"
+does = "beam"
+size = { span_m = 4, load_t_m = 0.12 }
+hours = { tending = 0.15 }
+knows = { aluminium_alloy = ["aluminium_electric"], chrome_steel = ["arc_furnace"], glass_fibre = ["glass_wool", "plastics"], nickel_steel = ["cheap_steel"], prestressed_concrete = ["reinforced_concrete", "prefabrication"], reinforced_concrete = ["reinforced_concrete"], strong_steel = ["arc_furnace"], superalloy = ["gas_turbine"] }
+mark = "chosen"
+source = "a usual size, from memory: one of a row, 40 centimetres apart, under a room"
+
+[[ask]]
+key = "beam_floor"
+does = "beam"
+size = { span_m = 5, load_t_m = 0.9 }
+hours = { tending = 0.5 }
+knows = { aluminium_alloy = ["aluminium_electric"], chrome_steel = ["arc_furnace"], glass_fibre = ["glass_wool", "plastics"], nickel_steel = ["cheap_steel"], prestressed_concrete = ["reinforced_concrete", "prefabrication"], reinforced_concrete = ["reinforced_concrete"], strong_steel = ["arc_furnace"], superalloy = ["gas_turbine"] }
+mark = "chosen"
+source = "a usual size, from memory: carries the joists"
+
+[[ask]]
+key = "beam_lintel"
+does = "beam"
+size = { span_m = 1.2, load_t_m = 1.5 }
+hours = { tending = 0.5 }
+knows = { aluminium_alloy = ["aluminium_electric"], chrome_steel = ["arc_furnace"], glass_fibre = ["glass_wool", "plastics"], nickel_steel = ["cheap_steel"], prestressed_concrete = ["reinforced_concrete", "prefabrication"], reinforced_concrete = ["reinforced_concrete"], strong_steel = ["arc_furnace"], superalloy = ["gas_turbine"] }
+mark = "chosen"
+source = "a usual size, from memory: over a door or a window"
+
+[[ask]]
+key = "beam_shop_front"
+does = "beam"
+size = { span_m = 6, load_t_m = 6 }
+hours = { tending = 0.5 }
+knows = { aluminium_alloy = ["aluminium_electric"], chrome_steel = ["arc_furnace"], glass_fibre = ["glass_wool", "plastics"], nickel_steel = ["cheap_steel"], prestressed_concrete = ["reinforced_concrete", "prefabrication"], reinforced_concrete = ["reinforced_concrete"], strong_steel = ["arc_furnace"], superalloy = ["gas_turbine"] }
+mark = "chosen"
+source = "a usual size, from memory: the house stands on it, and the glass under it bears nothing"
+
+[[ask]]
+key = "beam_mill"
+does = "beam"
+size = { span_m = 4.5, load_t_m = 3 }
+hours = { tending = 0.5 }
+knows = { aluminium_alloy = ["aluminium_electric"], chrome_steel = ["arc_furnace"], glass_fibre = ["glass_wool", "plastics"], nickel_steel = ["cheap_steel"], prestressed_concrete = ["reinforced_concrete", "prefabrication"], reinforced_concrete = ["reinforced_concrete"], strong_steel = ["arc_furnace"], superalloy = ["gas_turbine"] }
+mark = "chosen"
+source = "a usual size, from memory: under a row of machines"
+
+[[ask]]
+key = "beam_hall"
+does = "beam"
+size = { span_m = 12, load_t_m = 2 }
+hours = { tending = 0.5 }
+knows = { aluminium_alloy = ["aluminium_electric"], chrome_steel = ["arc_furnace"], glass_fibre = ["glass_wool", "plastics"], nickel_steel = ["cheap_steel"], prestressed_concrete = ["reinforced_concrete", "prefabrication"], reinforced_concrete = ["reinforced_concrete"], strong_steel = ["arc_furnace"], superalloy = ["gas_turbine"] }
+mark = "chosen"
+source = "a usual size, from memory: a crane runs on it"
+
+[[ask]]
+key = "beam_crane"
+does = "beam"
+size = { span_m = 20, load_t_m = 6 }
+hours = { tending = 0.5 }
+knows = { aluminium_alloy = ["aluminium_electric"], chrome_steel = ["arc_furnace"], glass_fibre = ["glass_wool", "plastics"], nickel_steel = ["cheap_steel"], prestressed_concrete = ["reinforced_concrete", "prefabrication"], reinforced_concrete = ["reinforced_concrete"], strong_steel = ["arc_furnace"], superalloy = ["gas_turbine"] }
+mark = "chosen"
+source = "a usual size, from memory: a ladle of steel hangs from it"
+
+[[ask]]
+key = "beam_frame"
+does = "beam"
+size = { span_m = 8, load_t_m = 4 }
+hours = { tending = 0.5 }
+knows = { aluminium_alloy = ["aluminium_electric"], cast_iron = ["steel_frame"], chrome_steel = ["steel_frame", "arc_furnace"], glass_fibre = ["glass_wool", "plastics"], mild_steel = ["steel_frame"], nickel_steel = ["steel_frame", "cheap_steel"], prestressed_concrete = ["reinforced_concrete", "prefabrication"], reinforced_concrete = ["reinforced_concrete"], steel_sections = ["steel_frame"], strong_steel = ["steel_frame", "arc_furnace"], superalloy = ["gas_turbine"], wrought_iron = ["steel_frame"] }
+mark = "chosen"
+source = "a usual size, from memory: in the frame of a tall building"
+
+[[ask]]
+key = "beam_flats"
+does = "beam"
+size = { span_m = 6, load_t_m = 3 }
+hours = { tending = 0.5 }
+knows = { aluminium_alloy = ["aluminium_electric"], chrome_steel = ["arc_furnace"], glass_fibre = ["glass_wool", "plastics"], nickel_steel = ["cheap_steel"], prestressed_concrete = ["reinforced_concrete", "prefabrication"], reinforced_concrete = ["reinforced_concrete"], strong_steel = ["arc_furnace"], superalloy = ["gas_turbine"] }
+mark = "chosen"
+source = "a usual size, from memory"
+
+[[ask]]
+key = "beam_foot_bridge"
+does = "beam"
+size = { span_m = 10, load_t_m = 0.5 }
+hours = { tending = 0.5 }
+knows = { aluminium_alloy = ["aluminium_electric"], chrome_steel = ["arc_furnace"], glass_fibre = ["glass_wool", "plastics"], nickel_steel = ["cheap_steel"], prestressed_concrete = ["reinforced_concrete", "prefabrication"], reinforced_concrete = ["reinforced_concrete"], strong_steel = ["arc_furnace"], superalloy = ["gas_turbine"] }
+mark = "chosen"
+source = "a usual size, from memory: one girder, two to a bridge"
+
+[[ask]]
+key = "beam_cart_bridge"
+does = "beam"
+size = { span_m = 8, load_t_m = 1.5 }
+hours = { tending = 0.5 }
+knows = { aluminium_alloy = ["aluminium_electric"], chrome_steel = ["arc_furnace"], glass_fibre = ["glass_wool", "plastics"], nickel_steel = ["cheap_steel"], prestressed_concrete = ["reinforced_concrete", "prefabrication"], reinforced_concrete = ["reinforced_concrete"], strong_steel = ["arc_furnace"], superalloy = ["gas_turbine"] }
+mark = "chosen"
+source = "a usual size, from memory: one of two or three"
+
+[[ask]]
+key = "beam_road_bridge"
+does = "beam"
+size = { span_m = 15, load_t_m = 3 }
+hours = { tending = 0.5 }
+knows = { aluminium_alloy = ["aluminium_electric"], chrome_steel = ["arc_furnace"], glass_fibre = ["glass_wool", "plastics"], nickel_steel = ["cheap_steel"], prestressed_concrete = ["reinforced_concrete", "prefabrication"], reinforced_concrete = ["reinforced_concrete"], strong_steel = ["arc_furnace"], superalloy = ["gas_turbine"] }
+mark = "chosen"
+source = "a usual size, from memory"
+
+[[ask]]
+key = "beam_road_bridge_long"
+does = "beam"
+size = { span_m = 40, load_t_m = 4 }
+hours = { tending = 0.5 }
+knows = { aluminium_alloy = ["aluminium_electric"], chrome_steel = ["arc_furnace"], glass_fibre = ["glass_wool", "plastics"], nickel_steel = ["cheap_steel"], prestressed_concrete = ["reinforced_concrete", "prefabrication"], reinforced_concrete = ["reinforced_concrete"], strong_steel = ["arc_furnace"], superalloy = ["gas_turbine"] }
+mark = "chosen"
+source = "a usual size, from memory"
+
+[[ask]]
+key = "beam_motorway_bridge"
+does = "beam"
+size = { span_m = 30, load_t_m = 5 }
+hours = { tending = 0.5 }
+knows = { aluminium_alloy = ["aluminium_electric"], chrome_steel = ["arc_furnace"], glass_fibre = ["glass_wool", "plastics"], nickel_steel = ["cheap_steel"], prestressed_concrete = ["reinforced_concrete", "prefabrication"], reinforced_concrete = ["reinforced_concrete"], strong_steel = ["arc_furnace"], superalloy = ["gas_turbine"] }
+mark = "chosen"
+source = "a usual size, from memory"
+
+[[ask]]
+key = "beam_rail_bridge"
+does = "beam"
+size = { span_m = 10, load_t_m = 6 }
+hours = { tending = 0.5 }
+knows = { aluminium_alloy = ["aluminium_electric"], chrome_steel = ["arc_furnace"], glass_fibre = ["glass_wool", "plastics"], nickel_steel = ["cheap_steel"], prestressed_concrete = ["reinforced_concrete", "prefabrication"], reinforced_concrete = ["reinforced_concrete"], strong_steel = ["arc_furnace"], superalloy = ["gas_turbine"] }
+mark = "chosen"
+source = "a usual size, from memory: one under each rail"
+
+[[ask]]
+key = "beam_rail_bridge_long"
+does = "beam"
+size = { span_m = 50, load_t_m = 5 }
+hours = { tending = 0.5 }
+knows = { aluminium_alloy = ["aluminium_electric"], chrome_steel = ["arc_furnace"], glass_fibre = ["glass_wool", "plastics"], nickel_steel = ["cheap_steel"], prestressed_concrete = ["reinforced_concrete", "prefabrication"], reinforced_concrete = ["reinforced_concrete"], strong_steel = ["arc_furnace"], superalloy = ["gas_turbine"] }
+mark = "chosen"
+source = "a usual size, from memory"
+
+[[ask]]
+key = "beam_rail_bridge_great"
+does = "beam"
+size = { span_m = 120, load_t_m = 5 }
+hours = { tending = 150, judging = 40 }
+knows = { aluminium_alloy = ["aluminium_electric"], chrome_steel = ["arc_furnace"], glass_fibre = ["glass_wool", "plastics"], nickel_steel = ["cheap_steel"], prestressed_concrete = ["reinforced_concrete", "prefabrication"], reinforced_concrete = ["reinforced_concrete"], strong_steel = ["arc_furnace"], superalloy = ["gas_turbine"] }
+mark = "chosen"
+source = "a usual size, from memory: over a wide river"
+
+# ================================================================ arches
+
+[[ask]]
+key = "arch_door"
+does = "arch"
+size = { span_m = 1.2, load_t_m = 3, wide_m = 0.4 }
+hours = { tending = 1 }
+knows = { aluminium_alloy = ["aluminium_electric"], chrome_steel = ["arc_furnace"], glass_fibre = ["glass_wool", "plastics"], nickel_steel = ["cheap_steel"], prestressed_concrete = ["reinforced_concrete", "prefabrication"], reinforced_concrete = ["reinforced_concrete"], strong_steel = ["arc_furnace"], superalloy = ["gas_turbine"] }
+mark = "chosen"
+source = "a usual size, from memory"
+
+[[ask]]
+key = "arch_vault"
+does = "arch"
+size = { span_m = 4, load_t_m = 1, wide_m = 1 }
+hours = { tending = 1 }
+knows = { aluminium_alloy = ["aluminium_electric"], chrome_steel = ["arc_furnace"], glass_fibre = ["glass_wool", "plastics"], nickel_steel = ["cheap_steel"], prestressed_concrete = ["reinforced_concrete", "prefabrication"], reinforced_concrete = ["reinforced_concrete"], strong_steel = ["arc_furnace"], superalloy = ["gas_turbine"] }
+mark = "chosen"
+source = "a usual size, from memory: one metre of the ceiling of a cellar"
+
+[[ask]]
+key = "arch_culvert"
+does = "arch"
+size = { span_m = 2, load_t_m = 10, wide_m = 10 }
+hours = { tending = 4, judging = 0.5 }
+knows = { aluminium_alloy = ["aluminium_electric"], chrome_steel = ["arc_furnace"], glass_fibre = ["glass_wool", "plastics"], nickel_steel = ["cheap_steel"], prestressed_concrete = ["reinforced_concrete", "prefabrication"], reinforced_concrete = ["reinforced_concrete"], strong_steel = ["arc_furnace"], superalloy = ["gas_turbine"] }
+mark = "chosen"
+source = "a usual size, from memory: a brook under a bank"
+
+[[ask]]
+key = "arch_sewer"
+does = "arch"
+size = { span_m = 1.5, load_t_m = 6, wide_m = 1 }
+hours = { tending = 1 }
+knows = { aluminium_alloy = ["aluminium_electric"], chrome_steel = ["arc_furnace"], glass_fibre = ["glass_wool", "plastics"], nickel_steel = ["cheap_steel"], prestressed_concrete = ["reinforced_concrete", "prefabrication"], reinforced_concrete = ["reinforced_concrete"], strong_steel = ["arc_furnace"], superalloy = ["gas_turbine"] }
+mark = "chosen"
+source = "a usual size, from memory: one metre of the ring"
+
+[[ask]]
+key = "arch_road"
+does = "arch"
+size = { span_m = 10, load_t_m = 5, wide_m = 6 }
+hours = { tending = 4, judging = 0.5 }
+knows = { aluminium_alloy = ["aluminium_electric"], chrome_steel = ["arc_furnace"], glass_fibre = ["glass_wool", "plastics"], nickel_steel = ["cheap_steel"], prestressed_concrete = ["reinforced_concrete", "prefabrication"], reinforced_concrete = ["reinforced_concrete"], strong_steel = ["arc_furnace"], superalloy = ["gas_turbine"] }
+mark = "chosen"
+source = "a usual size, from memory"
+
+[[ask]]
+key = "arch_road_wide"
+does = "arch"
+size = { span_m = 25, load_t_m = 6, wide_m = 7 }
+hours = { tending = 4, judging = 0.5 }
+knows = { aluminium_alloy = ["aluminium_electric"], chrome_steel = ["arc_furnace"], glass_fibre = ["glass_wool", "plastics"], nickel_steel = ["cheap_steel"], prestressed_concrete = ["reinforced_concrete", "prefabrication"], reinforced_concrete = ["reinforced_concrete"], strong_steel = ["arc_furnace"], superalloy = ["gas_turbine"] }
+mark = "chosen"
+source = "a usual size, from memory"
+
+[[ask]]
+key = "arch_canal"
+does = "arch"
+size = { span_m = 12, load_t_m = 25, wide_m = 7 }
+hours = { tending = 4, judging = 0.5 }
+knows = { aluminium_alloy = ["aluminium_electric"], chrome_steel = ["arc_furnace"], glass_fibre = ["glass_wool", "plastics"], nickel_steel = ["cheap_steel"], prestressed_concrete = ["reinforced_concrete", "prefabrication"], reinforced_concrete = ["reinforced_concrete"], strong_steel = ["arc_furnace"], superalloy = ["gas_turbine"] }
+mark = "chosen"
+source = "a usual size, from memory: it carries a trough of water"
+
+[[ask]]
+key = "arch_rail"
+does = "arch"
+size = { span_m = 10, load_t_m = 10, wide_m = 8 }
+hours = { tending = 4, judging = 0.5 }
+knows = { aluminium_alloy = ["aluminium_electric"], chrome_steel = ["arc_furnace"], glass_fibre = ["glass_wool", "plastics"], nickel_steel = ["cheap_steel"], prestressed_concrete = ["reinforced_concrete", "prefabrication"], reinforced_concrete = ["reinforced_concrete"], strong_steel = ["arc_furnace"], superalloy = ["gas_turbine"] }
+mark = "chosen"
+source = "a usual size, from memory: two lines of track"
+
+[[ask]]
+key = "arch_viaduct"
+does = "arch"
+size = { span_m = 14, load_t_m = 10, wide_m = 8 }
+hours = { tending = 4, judging = 0.5 }
+knows = { aluminium_alloy = ["aluminium_electric"], chrome_steel = ["arc_furnace"], glass_fibre = ["glass_wool", "plastics"], nickel_steel = ["cheap_steel"], prestressed_concrete = ["reinforced_concrete", "prefabrication"], reinforced_concrete = ["reinforced_concrete"], strong_steel = ["arc_furnace"], superalloy = ["gas_turbine"] }
+mark = "chosen"
+source = "a usual size, from memory: two lines of track, and as light as it can be"
+
+[[ask]]
+key = "arch_rail_wide"
+does = "arch"
+size = { span_m = 30, load_t_m = 10, wide_m = 8 }
+hours = { tending = 4, judging = 0.5 }
+knows = { aluminium_alloy = ["aluminium_electric"], chrome_steel = ["arc_furnace"], glass_fibre = ["glass_wool", "plastics"], nickel_steel = ["cheap_steel"], prestressed_concrete = ["reinforced_concrete", "prefabrication"], reinforced_concrete = ["reinforced_concrete"], strong_steel = ["arc_furnace"], superalloy = ["gas_turbine"] }
+mark = "chosen"
+source = "a usual size, from memory"
+
+[[ask]]
+key = "arch_great"
+does = "arch"
+size = { span_m = 150, load_t_m = 12, wide_m = 9 }
+hours = { tending = 400, judging = 60 }
+knows = { aluminium_alloy = ["aluminium_electric"], chrome_steel = ["arc_furnace"], glass_fibre = ["glass_wool", "plastics"], nickel_steel = ["cheap_steel"], prestressed_concrete = ["reinforced_concrete", "prefabrication"], reinforced_concrete = ["reinforced_concrete"], strong_steel = ["arc_furnace"], superalloy = ["gas_turbine"] }
+mark = "chosen"
+source = "a usual size, from memory: from cliff to cliff"
+
+[[ask]]
+key = "arch_tunnel_canal"
+does = "arch"
+size = { span_m = 5, load_t_m = 25, wide_m = 1 }
+hours = { tending = 4, judging = 0.5 }
+knows = { aluminium_alloy = ["aluminium_electric"], chrome_steel = ["arc_furnace"], glass_fibre = ["glass_wool", "plastics"], nickel_steel = ["cheap_steel"], prestressed_concrete = ["reinforced_concrete", "prefabrication"], reinforced_concrete = ["reinforced_concrete"], strong_steel = ["arc_furnace"], superalloy = ["gas_turbine"] }
+mark = "chosen"
+source = "a usual size, from memory: one metre of it, under sound rock"
+
+[[ask]]
+key = "arch_tunnel_rail"
+does = "arch"
+size = { span_m = 8.5, load_t_m = 60, wide_m = 1 }
+hours = { tending = 4, judging = 0.5 }
+knows = { aluminium_alloy = ["aluminium_electric"], chrome_steel = ["arc_furnace"], glass_fibre = ["glass_wool", "plastics"], nickel_steel = ["cheap_steel"], prestressed_concrete = ["reinforced_concrete", "prefabrication"], reinforced_concrete = ["reinforced_concrete"], strong_steel = ["arc_furnace"], superalloy = ["gas_turbine"] }
+mark = "chosen"
+source = "a usual size, from memory: one metre of it, for two lines of track"
+
+[[ask]]
+key = "arch_tunnel_road"
+does = "arch"
+size = { span_m = 11, load_t_m = 80, wide_m = 1 }
+hours = { tending = 4, judging = 0.5 }
+knows = { aluminium_alloy = ["aluminium_electric"], chrome_steel = ["arc_furnace"], glass_fibre = ["glass_wool", "plastics"], nickel_steel = ["cheap_steel"], prestressed_concrete = ["reinforced_concrete", "prefabrication"], reinforced_concrete = ["reinforced_concrete"], strong_steel = ["arc_furnace"], superalloy = ["gas_turbine"] }
+mark = "chosen"
+source = "a usual size, from memory: one metre of it"
+
+# ================================================================ piers, posts and towers
+
+[[ask]]
+key = "pier_prop"
+does = "pier"
+size = { high_m = 1.8, load_t = 12 }
+hours = { tending = 0.2 }
+knows = { aluminium_alloy = ["aluminium_electric"], chrome_steel = ["arc_furnace"], glass_fibre = ["glass_wool", "plastics"], nickel_steel = ["cheap_steel"], prestressed_concrete = ["reinforced_concrete", "prefabrication"], reinforced_concrete = ["reinforced_concrete"], strong_steel = ["arc_furnace"], superalloy = ["gas_turbine"] }
+mark = "chosen"
+source = "a usual size, from memory"
+
+[[ask]]
+key = "pier_post"
+does = "pier"
+size = { high_m = 2.8, load_t = 5 }
+hours = { tending = 1 }
+knows = { aluminium_alloy = ["aluminium_electric"], chrome_steel = ["arc_furnace"], glass_fibre = ["glass_wool", "plastics"], nickel_steel = ["cheap_steel"], prestressed_concrete = ["reinforced_concrete", "prefabrication"], reinforced_concrete = ["reinforced_concrete"], strong_steel = ["arc_furnace"], superalloy = ["gas_turbine"] }
+mark = "chosen"
+source = "a usual size, from memory: under a beam in a house"
+
+[[ask]]
+key = "pier_mill"
+does = "pier"
+size = { high_m = 3.5, load_t = 35 }
+hours = { tending = 1 }
+knows = { aluminium_alloy = ["aluminium_electric"], chrome_steel = ["arc_furnace"], glass_fibre = ["glass_wool", "plastics"], nickel_steel = ["cheap_steel"], prestressed_concrete = ["reinforced_concrete", "prefabrication"], reinforced_concrete = ["reinforced_concrete"], strong_steel = ["arc_furnace"], superalloy = ["gas_turbine"] }
+mark = "chosen"
+source = "a usual size, from memory: between the machines"
+
+[[ask]]
+key = "pier_hall"
+does = "pier"
+size = { high_m = 9, load_t = 30 }
+hours = { tending = 1 }
+knows = { aluminium_alloy = ["aluminium_electric"], chrome_steel = ["arc_furnace"], glass_fibre = ["glass_wool", "plastics"], nickel_steel = ["cheap_steel"], prestressed_concrete = ["reinforced_concrete", "prefabrication"], reinforced_concrete = ["reinforced_concrete"], strong_steel = ["arc_furnace"], superalloy = ["gas_turbine"] }
+mark = "chosen"
+source = "a usual size, from memory"
+
+[[ask]]
+key = "pier_frame"
+does = "pier"
+size = { high_m = 4, load_t = 300 }
+hours = { tending = 1 }
+knows = { aluminium_alloy = ["aluminium_electric"], cast_iron = ["steel_frame"], chrome_steel = ["steel_frame", "arc_furnace"], glass_fibre = ["glass_wool", "plastics"], mild_steel = ["steel_frame"], nickel_steel = ["steel_frame", "cheap_steel"], prestressed_concrete = ["reinforced_concrete", "prefabrication"], reinforced_concrete = ["reinforced_concrete"], steel_sections = ["steel_frame"], strong_steel = ["steel_frame", "arc_furnace"], superalloy = ["gas_turbine"], wrought_iron = ["steel_frame"] }
+mark = "chosen"
+source = "a usual size, from memory"
+
+[[ask]]
+key = "pier_pile"
+does = "pier"
+size = { high_m = 8, load_t = 25 }
+hours = { tending = 1 }
+knows = { aluminium_alloy = ["aluminium_electric"], chrome_steel = ["arc_furnace"], glass_fibre = ["glass_wool", "plastics"], nickel_steel = ["cheap_steel"], prestressed_concrete = ["reinforced_concrete", "prefabrication"], reinforced_concrete = ["reinforced_concrete"], strong_steel = ["arc_furnace"], superalloy = ["gas_turbine"] }
+mark = "chosen"
+source = "a usual size, from memory: driven until it stands on something"
+
+[[ask]]
+key = "pier_quay"
+does = "pier"
+size = { high_m = 12, load_t = 60 }
+hours = { tending = 1 }
+knows = { aluminium_alloy = ["aluminium_electric"], chrome_steel = ["arc_furnace"], glass_fibre = ["glass_wool", "plastics"], nickel_steel = ["cheap_steel"], prestressed_concrete = ["reinforced_concrete", "prefabrication"], reinforced_concrete = ["reinforced_concrete"], strong_steel = ["arc_furnace"], superalloy = ["gas_turbine"] }
+mark = "chosen"
+source = "a usual size, from memory"
+
+[[ask]]
+key = "pier_bridge_road"
+does = "pier"
+size = { high_m = 6, load_t = 150 }
+hours = { tending = 1 }
+knows = { aluminium_alloy = ["aluminium_electric"], chrome_steel = ["arc_furnace"], glass_fibre = ["glass_wool", "plastics"], nickel_steel = ["cheap_steel"], prestressed_concrete = ["reinforced_concrete", "prefabrication"], reinforced_concrete = ["reinforced_concrete"], strong_steel = ["arc_furnace"], superalloy = ["gas_turbine"] }
+mark = "chosen"
+source = "a usual size, from memory"
+
+[[ask]]
+key = "pier_bridge_rail"
+does = "pier"
+size = { high_m = 10, load_t = 400 }
+hours = { tending = 1 }
+knows = { aluminium_alloy = ["aluminium_electric"], chrome_steel = ["arc_furnace"], glass_fibre = ["glass_wool", "plastics"], nickel_steel = ["cheap_steel"], prestressed_concrete = ["reinforced_concrete", "prefabrication"], reinforced_concrete = ["reinforced_concrete"], strong_steel = ["arc_furnace"], superalloy = ["gas_turbine"] }
+mark = "chosen"
+source = "a usual size, from memory"
+
+[[ask]]
+key = "pier_viaduct_20"
+does = "pier"
+size = { high_m = 20, load_t = 400 }
+hours = { tending = 1 }
+knows = { aluminium_alloy = ["aluminium_electric"], chrome_steel = ["arc_furnace"], glass_fibre = ["glass_wool", "plastics"], nickel_steel = ["cheap_steel"], prestressed_concrete = ["reinforced_concrete", "prefabrication"], reinforced_concrete = ["reinforced_concrete"], strong_steel = ["arc_furnace"], superalloy = ["gas_turbine"] }
+mark = "chosen"
+source = "a usual size, from memory"
+
+[[ask]]
+key = "pier_viaduct_40"
+does = "pier"
+size = { high_m = 40, load_t = 400 }
+hours = { tending = 1 }
+knows = { aluminium_alloy = ["aluminium_electric"], chrome_steel = ["arc_furnace"], glass_fibre = ["glass_wool", "plastics"], nickel_steel = ["cheap_steel"], prestressed_concrete = ["reinforced_concrete", "prefabrication"], reinforced_concrete = ["reinforced_concrete"], strong_steel = ["arc_furnace"], superalloy = ["gas_turbine"] }
+mark = "chosen"
+source = "a usual size, from memory"
+
+[[ask]]
+key = "pier_viaduct_80"
+does = "pier"
+size = { high_m = 80, load_t = 400 }
+hours = { tending = 1 }
+knows = { aluminium_alloy = ["aluminium_electric"], chrome_steel = ["arc_furnace"], glass_fibre = ["glass_wool", "plastics"], nickel_steel = ["cheap_steel"], prestressed_concrete = ["reinforced_concrete", "prefabrication"], reinforced_concrete = ["reinforced_concrete"], strong_steel = ["arc_furnace"], superalloy = ["gas_turbine"] }
+mark = "chosen"
+source = "a usual size, from memory"
+
+[[ask]]
+key = "pier_viaduct_150"
+does = "pier"
+size = { high_m = 150, load_t = 450 }
+hours = { tending = 1 }
+knows = { aluminium_alloy = ["aluminium_electric"], chrome_steel = ["arc_furnace"], glass_fibre = ["glass_wool", "plastics"], nickel_steel = ["cheap_steel"], prestressed_concrete = ["reinforced_concrete", "prefabrication"], reinforced_concrete = ["reinforced_concrete"], strong_steel = ["arc_furnace"], superalloy = ["gas_turbine"] }
+mark = "chosen"
+source = "a usual size, from memory: the page on matter says nobody pays for this one"
+
+[[ask]]
+key = "pier_bridge_great"
+does = "pier"
+size = { high_m = 60, load_t = 4000 }
+hours = { tending = 300, judging = 60 }
+knows = { aluminium_alloy = ["aluminium_electric"], chrome_steel = ["arc_furnace"], glass_fibre = ["glass_wool", "plastics"], nickel_steel = ["cheap_steel"], prestressed_concrete = ["reinforced_concrete", "prefabrication"], reinforced_concrete = ["reinforced_concrete"], strong_steel = ["arc_furnace"], superalloy = ["gas_turbine"] }
+mark = "chosen"
+source = "a usual size, from memory"
+
+[[ask]]
+key = "pier_pole"
+does = "pier"
+size = { high_m = 9, load_t = 0.3 }
+hours = { tending = 1 }
+knows = { aluminium_alloy = ["aluminium_electric"], chrome_steel = ["arc_furnace"], glass_fibre = ["glass_wool", "plastics"], nickel_steel = ["cheap_steel"], prestressed_concrete = ["reinforced_concrete", "prefabrication"], reinforced_concrete = ["reinforced_concrete"], strong_steel = ["arc_furnace"], superalloy = ["gas_turbine"] }
+mark = "chosen"
+source = "a usual size, from memory: for wires"
+
+[[ask]]
+key = "pier_pylon"
+does = "pier"
+size = { high_m = 35, load_t = 8 }
+hours = { tending = 1 }
+knows = { aluminium_alloy = ["aluminium_electric"], chrome_steel = ["arc_furnace"], glass_fibre = ["glass_wool", "plastics"], nickel_steel = ["cheap_steel"], prestressed_concrete = ["reinforced_concrete", "prefabrication"], reinforced_concrete = ["reinforced_concrete"], strong_steel = ["arc_furnace"], superalloy = ["gas_turbine"] }
+mark = "chosen"
+source = "a usual size, from memory"
+
+[[ask]]
+key = "pier_lamp"
+does = "pier"
+size = { high_m = 5, load_t = 0.05 }
+hours = { tending = 1 }
+knows = { aluminium_alloy = ["aluminium_electric"], chrome_steel = ["arc_furnace"], glass_fibre = ["glass_wool", "plastics"], nickel_steel = ["cheap_steel"], prestressed_concrete = ["reinforced_concrete", "prefabrication"], reinforced_concrete = ["reinforced_concrete"], strong_steel = ["arc_furnace"], superalloy = ["gas_turbine"] }
+mark = "chosen"
+source = "a usual size, from memory"
+
+[[ask]]
+key = "pier_headframe"
+does = "pier"
+size = { high_m = 22, load_t = 50 }
+hours = { tending = 1 }
+knows = { aluminium_alloy = ["aluminium_electric"], chrome_steel = ["arc_furnace"], glass_fibre = ["glass_wool", "plastics"], nickel_steel = ["cheap_steel"], prestressed_concrete = ["reinforced_concrete", "prefabrication"], reinforced_concrete = ["reinforced_concrete"], strong_steel = ["arc_furnace"], superalloy = ["gas_turbine"] }
+mark = "chosen"
+source = "a usual size, from memory"
+
+[[ask]]
+key = "pier_mill_tower"
+does = "pier"
+size = { high_m = 14, load_t = 20 }
+hours = { tending = 1 }
+knows = { aluminium_alloy = ["aluminium_electric"], chrome_steel = ["arc_furnace"], glass_fibre = ["glass_wool", "plastics"], nickel_steel = ["cheap_steel"], prestressed_concrete = ["reinforced_concrete", "prefabrication"], reinforced_concrete = ["reinforced_concrete"], strong_steel = ["arc_furnace"], superalloy = ["gas_turbine"] }
+mark = "chosen"
+source = "a usual size, from memory"
+
+[[ask]]
+key = "pier_wind_turbine"
+does = "pier"
+size = { high_m = 90, load_t = 200 }
+hours = { tending = 1 }
+knows = { aluminium_alloy = ["aluminium_electric"], chrome_steel = ["arc_furnace"], glass_fibre = ["glass_wool", "plastics"], nickel_steel = ["cheap_steel"], prestressed_concrete = ["reinforced_concrete", "prefabrication"], reinforced_concrete = ["reinforced_concrete"], strong_steel = ["arc_furnace"], superalloy = ["gas_turbine"] }
+mark = "chosen"
+source = "a usual size, from memory"
+
+[[ask]]
+key = "pier_mast"
+does = "pier"
+size = { high_m = 60, load_t = 3 }
+hours = { tending = 1 }
+knows = { aluminium_alloy = ["aluminium_electric"], chrome_steel = ["arc_furnace"], glass_fibre = ["glass_wool", "plastics"], nickel_steel = ["cheap_steel"], prestressed_concrete = ["reinforced_concrete", "prefabrication"], reinforced_concrete = ["reinforced_concrete"], strong_steel = ["arc_furnace"], superalloy = ["gas_turbine"] }
+mark = "chosen"
+source = "a usual size, from memory"
+
+[[ask]]
+key = "pier_water_tower"
+does = "pier"
+size = { high_m = 20, load_t = 400 }
+hours = { tending = 1 }
+knows = { aluminium_alloy = ["aluminium_electric"], chrome_steel = ["arc_furnace"], glass_fibre = ["glass_wool", "plastics"], nickel_steel = ["cheap_steel"], prestressed_concrete = ["reinforced_concrete", "prefabrication"], reinforced_concrete = ["reinforced_concrete"], strong_steel = ["arc_furnace"], superalloy = ["gas_turbine"] }
+mark = "chosen"
+source = "a usual size, from memory"
+
+# ================================================================ roofs
+
+[[ask]]
+key = "roof_cottage"
+does = "roof"
+size = { span_m = 5, load_kg_m2 = 110 }
+knows = { aluminium_alloy = ["aluminium_electric"], chrome_steel = ["arc_furnace"], glass_fibre = ["glass_wool", "plastics"], nickel_steel = ["cheap_steel"], prestressed_concrete = ["reinforced_concrete", "prefabrication"], reinforced_concrete = ["reinforced_concrete"], strong_steel = ["arc_furnace"], superalloy = ["gas_turbine"] }
+mark = "chosen"
+source = "a usual size, from memory"
+
+[[ask]]
+key = "roof_house"
+does = "roof"
+size = { span_m = 7, load_kg_m2 = 130 }
+knows = { aluminium_alloy = ["aluminium_electric"], chrome_steel = ["arc_furnace"], glass_fibre = ["glass_wool", "plastics"], nickel_steel = ["cheap_steel"], prestressed_concrete = ["reinforced_concrete", "prefabrication"], reinforced_concrete = ["reinforced_concrete"], strong_steel = ["arc_furnace"], superalloy = ["gas_turbine"] }
+mark = "chosen"
+source = "a usual size, from memory"
+
+[[ask]]
+key = "roof_town_house"
+does = "roof"
+size = { span_m = 9, load_kg_m2 = 130 }
+knows = { aluminium_alloy = ["aluminium_electric"], chrome_steel = ["arc_furnace"], glass_fibre = ["glass_wool", "plastics"], nickel_steel = ["cheap_steel"], prestressed_concrete = ["reinforced_concrete", "prefabrication"], reinforced_concrete = ["reinforced_concrete"], strong_steel = ["arc_furnace"], superalloy = ["gas_turbine"] }
+mark = "chosen"
+source = "a usual size, from memory"
+
+[[ask]]
+key = "roof_steep"
+does = "roof"
+size = { span_m = 7, load_kg_m2 = 280 }
+knows = { aluminium_alloy = ["aluminium_electric"], chrome_steel = ["arc_furnace"], glass_fibre = ["glass_wool", "plastics"], nickel_steel = ["cheap_steel"], prestressed_concrete = ["reinforced_concrete", "prefabrication"], reinforced_concrete = ["reinforced_concrete"], strong_steel = ["arc_furnace"], superalloy = ["gas_turbine"] }
+mark = "chosen"
+source = "a usual size, from memory"
+
+[[ask]]
+key = "roof_flat"
+does = "roof"
+size = { span_m = 6, load_kg_m2 = 300 }
+knows = { aluminium_alloy = ["aluminium_electric"], chrome_steel = ["arc_furnace"], glass_fibre = ["glass_wool", "plastics"], nickel_steel = ["cheap_steel"], prestressed_concrete = ["reinforced_concrete", "prefabrication"], reinforced_concrete = ["reinforced_concrete"], strong_steel = ["arc_furnace"], superalloy = ["gas_turbine"] }
+mark = "chosen"
+source = "a usual size, from memory: people walk on it"
+
+[[ask]]
+key = "roof_flats"
+does = "roof"
+size = { span_m = 8, load_kg_m2 = 300 }
+knows = { aluminium_alloy = ["aluminium_electric"], chrome_steel = ["arc_furnace"], glass_fibre = ["glass_wool", "plastics"], nickel_steel = ["cheap_steel"], prestressed_concrete = ["reinforced_concrete", "prefabrication"], reinforced_concrete = ["reinforced_concrete"], strong_steel = ["arc_furnace"], superalloy = ["gas_turbine"] }
+mark = "chosen"
+source = "a usual size, from memory"
+
+[[ask]]
+key = "roof_garden"
+does = "roof"
+size = { span_m = 8, load_kg_m2 = 700 }
+knows = { aluminium_alloy = ["aluminium_electric"], chrome_steel = ["arc_furnace"], glass_fibre = ["glass_wool", "plastics"], nickel_steel = ["cheap_steel"], prestressed_concrete = ["reinforced_concrete", "prefabrication"], reinforced_concrete = ["reinforced_concrete"], strong_steel = ["arc_furnace"], superalloy = ["gas_turbine"] }
+mark = "chosen"
+source = "a usual size, from memory"
+
+[[ask]]
+key = "roof_barn"
+does = "roof"
+size = { span_m = 9, load_kg_m2 = 90 }
+knows = { aluminium_alloy = ["aluminium_electric"], chrome_steel = ["arc_furnace"], glass_fibre = ["glass_wool", "plastics"], nickel_steel = ["cheap_steel"], prestressed_concrete = ["reinforced_concrete", "prefabrication"], reinforced_concrete = ["reinforced_concrete"], strong_steel = ["arc_furnace"], superalloy = ["gas_turbine"] }
+mark = "chosen"
+source = "a usual size, from memory"
+
+[[ask]]
+key = "roof_workshop"
+does = "roof"
+size = { span_m = 8, load_kg_m2 = 100 }
+knows = { aluminium_alloy = ["aluminium_electric"], chrome_steel = ["arc_furnace"], glass_fibre = ["glass_wool", "plastics"], nickel_steel = ["cheap_steel"], prestressed_concrete = ["reinforced_concrete", "prefabrication"], reinforced_concrete = ["reinforced_concrete"], strong_steel = ["arc_furnace"], superalloy = ["gas_turbine"] }
+mark = "chosen"
+source = "a usual size, from memory"
+
+[[ask]]
+key = "roof_mill"
+does = "roof"
+size = { span_m = 14, load_kg_m2 = 110 }
+knows = { aluminium_alloy = ["aluminium_electric"], chrome_steel = ["arc_furnace"], glass_fibre = ["glass_wool", "plastics"], nickel_steel = ["cheap_steel"], prestressed_concrete = ["reinforced_concrete", "prefabrication"], reinforced_concrete = ["reinforced_concrete"], strong_steel = ["arc_furnace"], superalloy = ["gas_turbine"] }
+mark = "chosen"
+source = "a usual size, from memory"
+
+[[ask]]
+key = "roof_shed"
+does = "roof"
+size = { span_m = 20, load_kg_m2 = 80 }
+knows = { aluminium_alloy = ["aluminium_electric"], chrome_steel = ["arc_furnace"], glass_fibre = ["glass_wool", "plastics"], nickel_steel = ["cheap_steel"], prestressed_concrete = ["reinforced_concrete", "prefabrication"], reinforced_concrete = ["reinforced_concrete"], strong_steel = ["arc_furnace"], superalloy = ["gas_turbine"] }
+mark = "chosen"
+source = "a usual size, from memory"
+
+[[ask]]
+key = "roof_hall"
+does = "roof"
+size = { span_m = 16, load_kg_m2 = 90 }
+knows = { aluminium_alloy = ["aluminium_electric"], chrome_steel = ["arc_furnace"], glass_fibre = ["glass_wool", "plastics"], nickel_steel = ["cheap_steel"], prestressed_concrete = ["reinforced_concrete", "prefabrication"], reinforced_concrete = ["reinforced_concrete"], strong_steel = ["arc_furnace"], superalloy = ["gas_turbine"] }
+mark = "chosen"
+source = "a usual size, from memory"
+
+[[ask]]
+key = "roof_great_hall"
+does = "roof"
+size = { span_m = 40, load_kg_m2 = 90 }
+knows = { aluminium_alloy = ["aluminium_electric"], chrome_steel = ["arc_furnace"], glass_fibre = ["glass_wool", "plastics"], nickel_steel = ["cheap_steel"], prestressed_concrete = ["reinforced_concrete", "prefabrication"], reinforced_concrete = ["reinforced_concrete"], strong_steel = ["arc_furnace"], superalloy = ["gas_turbine"] }
+mark = "chosen"
+source = "a usual size, from memory"
+
+[[ask]]
+key = "roof_station"
+does = "roof"
+size = { span_m = 60, load_kg_m2 = 80, high_m = 20 }
+knows = { aluminium_alloy = ["aluminium_electric"], chrome_steel = ["arc_furnace"], glass_fibre = ["glass_wool", "plastics"], nickel_steel = ["cheap_steel"], prestressed_concrete = ["reinforced_concrete", "prefabrication"], reinforced_concrete = ["reinforced_concrete"], strong_steel = ["arc_furnace"], superalloy = ["gas_turbine"] }
+mark = "chosen"
+source = "a usual size, from memory"
+
+[[ask]]
+key = "roof_hangar"
+does = "roof"
+size = { span_m = 75, load_kg_m2 = 60, high_m = 20 }
+knows = { aluminium_alloy = ["aluminium_electric"], chrome_steel = ["arc_furnace"], glass_fibre = ["glass_wool", "plastics"], nickel_steel = ["cheap_steel"], prestressed_concrete = ["reinforced_concrete", "prefabrication"], reinforced_concrete = ["reinforced_concrete"], strong_steel = ["arc_furnace"], superalloy = ["gas_turbine"] }
+mark = "chosen"
+source = "a usual size, from memory"
+
+[[ask]]
+key = "roof_church"
+does = "roof"
+size = { span_m = 12, load_kg_m2 = 160, high_m = 14 }
+knows = { aluminium_alloy = ["aluminium_electric"], chrome_steel = ["arc_furnace"], glass_fibre = ["glass_wool", "plastics"], nickel_steel = ["cheap_steel"], prestressed_concrete = ["reinforced_concrete", "prefabrication"], reinforced_concrete = ["reinforced_concrete"], strong_steel = ["arc_furnace"], superalloy = ["gas_turbine"] }
+mark = "chosen"
+source = "a usual size, from memory"
+
+[[ask]]
+key = "roof_glasshouse"
+does = "roof"
+size = { span_m = 6, load_kg_m2 = 40, high_m = 4 }
+knows = { aluminium_alloy = ["aluminium_electric"], chrome_steel = ["arc_furnace"], glass_fibre = ["glass_wool", "plastics"], nickel_steel = ["cheap_steel"], prestressed_concrete = ["reinforced_concrete", "prefabrication"], reinforced_concrete = ["reinforced_concrete"], strong_steel = ["arc_furnace"], superalloy = ["gas_turbine"] }
+mark = "chosen"
+source = "a usual size, from memory"
+
+# ================================================================ vessels
+
+[[ask]]
+key = "vessel_barrel"
+does = "vessel"
+size = { holds_m3 = 0.16, high_m = 0.9 }
+hours = { tending = 0.3 }
+knows = { aluminium_alloy = ["aluminium_electric"], carbon_block = ["arc_furnace"], chrome_steel = ["arc_furnace"], glass_fibre = ["glass_wool", "plastics"], nickel_steel = ["cheap_steel"], prestressed_concrete = ["reinforced_concrete", "prefabrication"], reinforced_concrete = ["reinforced_concrete"], silica_glass = ["arc_furnace"], strong_steel = ["arc_furnace"], superalloy = ["gas_turbine"] }
+mark = "chosen"
+source = "a usual size, from memory"
+
+[[ask]]
+key = "vessel_trough"
+does = "vessel"
+size = { holds_m3 = 0.5, high_m = 0.5 }
+hours = { tending = 0.3 }
+knows = { aluminium_alloy = ["aluminium_electric"], carbon_block = ["arc_furnace"], chrome_steel = ["arc_furnace"], glass_fibre = ["glass_wool", "plastics"], nickel_steel = ["cheap_steel"], prestressed_concrete = ["reinforced_concrete", "prefabrication"], reinforced_concrete = ["reinforced_concrete"], silica_glass = ["arc_furnace"], strong_steel = ["arc_furnace"], superalloy = ["gas_turbine"] }
+mark = "chosen"
+source = "a usual size, from memory"
+
+[[ask]]
+key = "vessel_cistern"
+does = "vessel"
+size = { holds_m3 = 1, high_m = 1 }
+hours = { tending = 0.3 }
+knows = { aluminium_alloy = ["aluminium_electric"], carbon_block = ["arc_furnace"], chrome_steel = ["arc_furnace"], glass_fibre = ["glass_wool", "plastics"], nickel_steel = ["cheap_steel"], prestressed_concrete = ["reinforced_concrete", "prefabrication"], reinforced_concrete = ["reinforced_concrete"], silica_glass = ["arc_furnace"], strong_steel = ["arc_furnace"], superalloy = ["gas_turbine"] }
+mark = "chosen"
+source = "a usual size, from memory"
+
+[[ask]]
+key = "vessel_vat"
+does = "vessel"
+size = { holds_m3 = 10, high_m = 2.2 }
+hours = { tending = 0.3 }
+knows = { aluminium_alloy = ["aluminium_electric"], carbon_block = ["arc_furnace"], chrome_steel = ["arc_furnace"], glass_fibre = ["glass_wool", "plastics"], nickel_steel = ["cheap_steel"], prestressed_concrete = ["reinforced_concrete", "prefabrication"], reinforced_concrete = ["reinforced_concrete"], silica_glass = ["arc_furnace"], strong_steel = ["arc_furnace"], superalloy = ["gas_turbine"] }
+mark = "chosen"
+source = "a usual size, from memory: beer, dye, hides"
+
+[[ask]]
+key = "vessel_vat_great"
+does = "vessel"
+size = { holds_m3 = 200, high_m = 6 }
+hours = { tending = 0.3 }
+knows = { aluminium_alloy = ["aluminium_electric"], carbon_block = ["arc_furnace"], chrome_steel = ["arc_furnace"], glass_fibre = ["glass_wool", "plastics"], nickel_steel = ["cheap_steel"], prestressed_concrete = ["reinforced_concrete", "prefabrication"], reinforced_concrete = ["reinforced_concrete"], silica_glass = ["arc_furnace"], strong_steel = ["arc_furnace"], superalloy = ["gas_turbine"] }
+mark = "chosen"
+source = "a usual size, from memory"
+
+[[ask]]
+key = "vessel_tank"
+does = "vessel"
+size = { holds_m3 = 50, high_m = 4 }
+hours = { tending = 0.3 }
+knows = { aluminium_alloy = ["aluminium_electric"], carbon_block = ["arc_furnace"], chrome_steel = ["arc_furnace"], glass_fibre = ["glass_wool", "plastics"], nickel_steel = ["cheap_steel"], prestressed_concrete = ["reinforced_concrete", "prefabrication"], reinforced_concrete = ["reinforced_concrete"], silica_glass = ["arc_furnace"], strong_steel = ["arc_furnace"], superalloy = ["gas_turbine"] }
+mark = "chosen"
+source = "a usual size, from memory"
+
+[[ask]]
+key = "vessel_tank_great"
+does = "vessel"
+size = { holds_m3 = 5000, high_m = 12 }
+hours = { tending = 0.3 }
+knows = { aluminium_alloy = ["aluminium_electric"], carbon_block = ["arc_furnace"], chrome_steel = ["arc_furnace"], glass_fibre = ["glass_wool", "plastics"], nickel_steel = ["cheap_steel"], prestressed_concrete = ["reinforced_concrete", "prefabrication"], reinforced_concrete = ["reinforced_concrete"], silica_glass = ["arc_furnace"], strong_steel = ["arc_furnace"], superalloy = ["gas_turbine"] }
+mark = "chosen"
+source = "a usual size, from memory: oil in a tank farm"
+
+[[ask]]
+key = "vessel_water_tower"
+does = "vessel"
+size = { holds_m3 = 300, high_m = 7 }
+hours = { tending = 0.3 }
+knows = { aluminium_alloy = ["aluminium_electric"], carbon_block = ["arc_furnace"], chrome_steel = ["arc_furnace"], glass_fibre = ["glass_wool", "plastics"], nickel_steel = ["cheap_steel"], prestressed_concrete = ["reinforced_concrete", "prefabrication"], reinforced_concrete = ["reinforced_concrete"], silica_glass = ["arc_furnace"], strong_steel = ["arc_furnace"], superalloy = ["gas_turbine"] }
+mark = "chosen"
+source = "a usual size, from memory"
+
+[[ask]]
+key = "vessel_reservoir"
+does = "vessel"
+size = { holds_m3 = 3000, high_m = 4 }
+hours = { tending = 0.3 }
+knows = { aluminium_alloy = ["aluminium_electric"], carbon_block = ["arc_furnace"], chrome_steel = ["arc_furnace"], glass_fibre = ["glass_wool", "plastics"], nickel_steel = ["cheap_steel"], prestressed_concrete = ["reinforced_concrete", "prefabrication"], reinforced_concrete = ["reinforced_concrete"], silica_glass = ["arc_furnace"], strong_steel = ["arc_furnace"], superalloy = ["gas_turbine"] }
+mark = "chosen"
+source = "a usual size, from memory"
+
+[[ask]]
+key = "vessel_gasholder"
+does = "vessel"
+size = { holds_m3 = 8000, high_m = 14 }
+hours = { tending = 0.3 }
+knows = { aluminium_alloy = ["aluminium_electric"], carbon_block = ["arc_furnace"], chrome_steel = ["arc_furnace"], glass_fibre = ["glass_wool", "plastics"], nickel_steel = ["cheap_steel"], prestressed_concrete = ["reinforced_concrete", "prefabrication"], reinforced_concrete = ["reinforced_concrete"], silica_glass = ["arc_furnace"], strong_steel = ["arc_furnace"], superalloy = ["gas_turbine"] }
+mark = "chosen"
+source = "a usual size, from memory: reckoned as if it held water, and its own tank does"
+
+[[ask]]
+key = "vessel_lock"
+does = "vessel"
+size = { holds_m3 = 600, high_m = 5 }
+hours = { tending = 0.3 }
+knows = { aluminium_alloy = ["aluminium_electric"], carbon_block = ["arc_furnace"], chrome_steel = ["arc_furnace"], glass_fibre = ["glass_wool", "plastics"], nickel_steel = ["cheap_steel"], prestressed_concrete = ["reinforced_concrete", "prefabrication"], reinforced_concrete = ["reinforced_concrete"], silica_glass = ["arc_furnace"], strong_steel = ["arc_furnace"], superalloy = ["gas_turbine"] }
+mark = "chosen"
+source = "a usual size, from memory: its walls stand by their own weight against the water, as a dam does"
+
+[[ask]]
+key = "vessel_dock"
+does = "vessel"
+size = { holds_m3 = 20000, high_m = 9 }
+hours = { tending = 0.3 }
+knows = { aluminium_alloy = ["aluminium_electric"], carbon_block = ["arc_furnace"], chrome_steel = ["arc_furnace"], glass_fibre = ["glass_wool", "plastics"], nickel_steel = ["cheap_steel"], prestressed_concrete = ["reinforced_concrete", "prefabrication"], reinforced_concrete = ["reinforced_concrete"], silica_glass = ["arc_furnace"], strong_steel = ["arc_furnace"], superalloy = ["gas_turbine"] }
+mark = "chosen"
+source = "a usual size, from memory: the same, for ships"
+
+[[ask]]
+key = "vessel_acid"
+does = "vessel"
+size = { holds_m3 = 20, high_m = 3, acid = 1 }
+hours = { tending = 0.3 }
+knows = { aluminium_alloy = ["aluminium_electric"], carbon_block = ["arc_furnace"], chrome_steel = ["arc_furnace"], glass_fibre = ["glass_wool", "plastics"], nickel_steel = ["cheap_steel"], prestressed_concrete = ["reinforced_concrete", "prefabrication"], reinforced_concrete = ["reinforced_concrete"], silica_glass = ["arc_furnace"], strong_steel = ["arc_furnace"], superalloy = ["gas_turbine"] }
+mark = "chosen"
+source = "a usual size, from memory: lead, stoneware, glass, rubber: what acid leaves alone"
+
+[[ask]]
+key = "vessel_acid_hot"
+does = "vessel"
+size = { holds_m3 = 5, high_m = 2, celsius = 100, acid = 1 }
+hours = { tending = 0.3 }
+knows = { aluminium_alloy = ["aluminium_electric"], carbon_block = ["arc_furnace"], chrome_steel = ["arc_furnace"], glass_fibre = ["glass_wool", "plastics"], nickel_steel = ["cheap_steel"], prestressed_concrete = ["reinforced_concrete", "prefabrication"], reinforced_concrete = ["reinforced_concrete"], silica_glass = ["arc_furnace"], strong_steel = ["arc_furnace"], superalloy = ["gas_turbine"] }
+mark = "chosen"
+source = "a usual size, from memory"
+
+[[ask]]
+key = "vessel_silo"
+does = "vessel"
+size = { holds_m3 = 300, high_m = 15 }
+hours = { tending = 0.3 }
+knows = { aluminium_alloy = ["aluminium_electric"], carbon_block = ["arc_furnace"], chrome_steel = ["arc_furnace"], glass_fibre = ["glass_wool", "plastics"], nickel_steel = ["cheap_steel"], prestressed_concrete = ["reinforced_concrete", "prefabrication"], reinforced_concrete = ["reinforced_concrete"], silica_glass = ["arc_furnace"], strong_steel = ["arc_furnace"], superalloy = ["gas_turbine"] }
+mark = "chosen"
+source = "a usual size, from memory"
+
+[[ask]]
+key = "vessel_wagon"
+does = "vessel"
+size = { holds_m3 = 20, high_m = 2 }
+hours = { tending = 0.3 }
+knows = { aluminium_alloy = ["aluminium_electric"], carbon_block = ["arc_furnace"], chrome_steel = ["arc_furnace"], glass_fibre = ["glass_wool", "plastics"], nickel_steel = ["cheap_steel"], prestressed_concrete = ["reinforced_concrete", "prefabrication"], reinforced_concrete = ["reinforced_concrete"], silica_glass = ["arc_furnace"], strong_steel = ["arc_furnace"], superalloy = ["gas_turbine"] }
+mark = "chosen"
+source = "a usual size, from memory"
+
+[[ask]]
+key = "vessel_stirred"
+does = "vessel"
+size = { holds_m3 = 50, high_m = 7, bar = 2, celsius = 125 }
+hours = { tending = 0.3 }
+knows = { aluminium_alloy = ["aluminium_electric"], carbon_block = ["arc_furnace"], chrome_steel = ["arc_furnace"], glass_fibre = ["glass_wool", "plastics"], nickel_steel = ["cheap_steel"], prestressed_concrete = ["reinforced_concrete", "prefabrication"], reinforced_concrete = ["reinforced_concrete"], silica_glass = ["arc_furnace"], strong_steel = ["arc_furnace"], superalloy = ["gas_turbine"] }
+mark = "chosen"
+source = "a usual size, from memory: moulds and medicines; steam cleans it"
+
+[[ask]]
+key = "vessel_pressure"
+does = "vessel"
+size = { holds_m3 = 20, high_m = 10, bar = 10, celsius = 190 }
+hours = { tending = 0.3 }
+knows = { aluminium_alloy = ["aluminium_electric"], carbon_block = ["arc_furnace"], chrome_steel = ["arc_furnace"], glass_fibre = ["glass_wool", "plastics"], nickel_steel = ["cheap_steel"], prestressed_concrete = ["reinforced_concrete", "prefabrication"], reinforced_concrete = ["reinforced_concrete"], silica_glass = ["arc_furnace"], strong_steel = ["arc_furnace"], superalloy = ["gas_turbine"] }
+mark = "chosen"
+source = "a usual size, from memory: steam or gas; bricks and wood pulp are cooked in it"
+
+[[ask]]
+key = "vessel_high_pressure"
+does = "vessel"
+size = { holds_m3 = 15, high_m = 12, bar = 200, celsius = 400 }
+hours = { tending = 0.3 }
+knows = { aluminium_alloy = ["aluminium_electric"], carbon_block = ["arc_furnace"], chrome_steel = ["arc_furnace"], glass_fibre = ["glass_wool", "plastics"], nickel_steel = ["cheap_steel"], prestressed_concrete = ["reinforced_concrete", "prefabrication"], reinforced_concrete = ["reinforced_concrete"], silica_glass = ["arc_furnace"], strong_steel = ["arc_furnace"], superalloy = ["gas_turbine"] }
+mark = "chosen"
+source = "a usual size, from memory: ammonia from the air, oil from coal"
+
+[[ask]]
+key = "vessel_reactor"
+does = "vessel"
+size = { holds_m3 = 150, high_m = 12, bar = 155, celsius = 330 }
+hours = { tending = 0.3 }
+knows = { aluminium_alloy = ["aluminium_electric"], carbon_block = ["arc_furnace"], chrome_steel = ["arc_furnace"], glass_fibre = ["glass_wool", "plastics"], nickel_steel = ["cheap_steel"], prestressed_concrete = ["reinforced_concrete", "prefabrication"], reinforced_concrete = ["reinforced_concrete"], silica_glass = ["arc_furnace"], strong_steel = ["arc_furnace"], superalloy = ["gas_turbine"] }
+mark = "chosen"
+source = "a usual size, from memory"
+
+[[ask]]
+key = "vessel_gas_bottle"
+does = "vessel"
+size = { holds_m3 = 0.05, high_m = 1.4, bar = 200, celsius = 40 }
+hours = { tending = 0.3 }
+knows = { aluminium_alloy = ["aluminium_electric"], carbon_block = ["arc_furnace"], chrome_steel = ["arc_furnace"], glass_fibre = ["glass_wool", "plastics"], nickel_steel = ["cheap_steel"], prestressed_concrete = ["reinforced_concrete", "prefabrication"], reinforced_concrete = ["reinforced_concrete"], silica_glass = ["arc_furnace"], strong_steel = ["arc_furnace"], superalloy = ["gas_turbine"] }
+mark = "chosen"
+source = "a usual size, from memory"
+
+# ================================================================ boilers, cylinders and pipes
+
+[[ask]]
+key = "boiler_pumping"
+does = "boiler"
+size = { across_m = 3, long_m = 4, bar = 0.2 }
+hours = { tending = 60, judging = 4 }
+knows = { aluminium_alloy = ["aluminium_electric"], chrome_steel = ["arc_furnace"], glass_fibre = ["glass_wool", "plastics"], nickel_steel = ["cheap_steel"], prestressed_concrete = ["reinforced_concrete", "prefabrication"], reinforced_concrete = ["reinforced_concrete"], strong_steel = ["arc_furnace"], superalloy = ["gas_turbine"] }
+mark = "chosen"
+source = "a usual size, from memory: hardly more than a covered pan"
+
+[[ask]]
+key = "boiler_engine"
+does = "boiler"
+size = { across_m = 1.4, long_m = 4.5, bar = 2.5 }
+hours = { tending = 35, judging = 3 }
+knows = { aluminium_alloy = ["aluminium_electric"], chrome_steel = ["arc_furnace"], glass_fibre = ["glass_wool", "plastics"], nickel_steel = ["cheap_steel"], prestressed_concrete = ["reinforced_concrete", "prefabrication"], reinforced_concrete = ["reinforced_concrete"], strong_steel = ["arc_furnace"], superalloy = ["gas_turbine"] }
+mark = "chosen"
+source = "a usual size, from memory: for some fifteen kilowatts"
+
+[[ask]]
+key = "boiler_works"
+does = "boiler"
+size = { across_m = 2.2, long_m = 8.5, bar = 7 }
+hours = { tending = 140, judging = 10 }
+knows = { aluminium_alloy = ["aluminium_electric"], chrome_steel = ["arc_furnace"], glass_fibre = ["glass_wool", "plastics"], nickel_steel = ["cheap_steel"], prestressed_concrete = ["reinforced_concrete", "prefabrication"], reinforced_concrete = ["reinforced_concrete"], strong_steel = ["arc_furnace"], superalloy = ["gas_turbine"] }
+mark = "chosen"
+source = "a usual size, from memory: two flues, two hundred kilowatts"
+
+[[ask]]
+key = "boiler_portable"
+does = "boiler"
+size = { across_m = 0.8, long_m = 2.2, bar = 5 }
+hours = { tending = 25, judging = 2 }
+knows = { aluminium_alloy = ["aluminium_electric"], chrome_steel = ["arc_furnace"], glass_fibre = ["glass_wool", "plastics"], nickel_steel = ["cheap_steel"], prestressed_concrete = ["reinforced_concrete", "prefabrication"], reinforced_concrete = ["reinforced_concrete"], strong_steel = ["arc_furnace"], superalloy = ["gas_turbine"] }
+mark = "chosen"
+source = "a usual size, from memory: threshing, sawing, ploughing"
+
+[[ask]]
+key = "boiler_locomotive"
+does = "boiler"
+size = { across_m = 1.3, long_m = 4.2, bar = 10 }
+hours = { tending = 160, judging = 12 }
+knows = { aluminium_alloy = ["aluminium_electric"], chrome_steel = ["arc_furnace"], glass_fibre = ["glass_wool", "plastics"], nickel_steel = ["cheap_steel"], prestressed_concrete = ["reinforced_concrete", "prefabrication"], reinforced_concrete = ["reinforced_concrete"], strong_steel = ["arc_furnace"], superalloy = ["gas_turbine"] }
+mark = "chosen"
+source = "a usual size, from memory"
+
+[[ask]]
+key = "boiler_ship"
+does = "boiler"
+size = { across_m = 4, long_m = 3.5, bar = 11 }
+hours = { tending = 260, judging = 16 }
+knows = { aluminium_alloy = ["aluminium_electric"], chrome_steel = ["arc_furnace"], glass_fibre = ["glass_wool", "plastics"], nickel_steel = ["cheap_steel"], prestressed_concrete = ["reinforced_concrete", "prefabrication"], reinforced_concrete = ["reinforced_concrete"], strong_steel = ["arc_furnace"], superalloy = ["gas_turbine"] }
+mark = "chosen"
+source = "a usual size, from memory"
+
+[[ask]]
+key = "boiler_station"
+does = "boiler"
+size = { across_m = 1.4, long_m = 60, bar = 40, celsius = 420 }
+hours = { tending = 900, judging = 90 }
+knows = { aluminium_alloy = ["aluminium_electric"], chrome_steel = ["arc_furnace"], glass_fibre = ["glass_wool", "plastics"], nickel_steel = ["cheap_steel"], prestressed_concrete = ["reinforced_concrete", "prefabrication"], reinforced_concrete = ["reinforced_concrete"], strong_steel = ["arc_furnace"], superalloy = ["gas_turbine"] }
+mark = "chosen"
+source = "a usual size, from memory: drums and tubes, put together as one long tube"
+
+[[ask]]
+key = "boiler_station_great"
+does = "boiler"
+size = { across_m = 0.9, long_m = 150, bar = 165, celsius = 540 }
+hours = { tending = 6000, judging = 900 }
+knows = { aluminium_alloy = ["aluminium_electric"], chrome_steel = ["arc_furnace"], glass_fibre = ["glass_wool", "plastics"], nickel_steel = ["cheap_steel"], prestressed_concrete = ["reinforced_concrete", "prefabrication"], reinforced_concrete = ["reinforced_concrete"], strong_steel = ["arc_furnace"], superalloy = ["gas_turbine"] }
+mark = "chosen"
+source = "a usual size, from memory: the same, larger"
+
+[[ask]]
+key = "boiler_heating"
+does = "boiler"
+size = { across_m = 0.6, long_m = 1.2, bar = 2 }
+hours = { tending = 5, judging = 0.3 }
+knows = { aluminium_alloy = ["aluminium_electric"], chrome_steel = ["arc_furnace"], glass_fibre = ["glass_wool", "plastics"], nickel_steel = ["cheap_steel"], prestressed_concrete = ["reinforced_concrete", "prefabrication"], reinforced_concrete = ["reinforced_concrete"], strong_steel = ["arc_furnace"], superalloy = ["gas_turbine"] }
+mark = "chosen"
+source = "a usual size, from memory"
+
+[[ask]]
+key = "boiler_pan"
+does = "boiler"
+size = { across_m = 3.5, long_m = 0.5, bar = 0.1 }
+hours = { tending = 25, judging = 1 }
+knows = { aluminium_alloy = ["aluminium_electric"], chrome_steel = ["arc_furnace"], glass_fibre = ["glass_wool", "plastics"], nickel_steel = ["cheap_steel"], prestressed_concrete = ["reinforced_concrete", "prefabrication"], reinforced_concrete = ["reinforced_concrete"], strong_steel = ["arc_furnace"], superalloy = ["gas_turbine"] }
+mark = "chosen"
+source = "a usual size, from memory: brine, sugar, soap; five cubic metres over a fire"
+
+[[ask]]
+key = "boiler_still"
+does = "boiler"
+size = { across_m = 1.6, long_m = 2, bar = 0.1 }
+hours = { tending = 30, judging = 2 }
+knows = { aluminium_alloy = ["aluminium_electric"], chrome_steel = ["arc_furnace"], glass_fibre = ["glass_wool", "plastics"], nickel_steel = ["cheap_steel"], prestressed_concrete = ["reinforced_concrete", "prefabrication"], reinforced_concrete = ["reinforced_concrete"], strong_steel = ["arc_furnace"], superalloy = ["gas_turbine"] }
+mark = "chosen"
+source = "a usual size, from memory: spirits"
+
+[[ask]]
+key = "boiler_oil_still"
+does = "boiler"
+size = { across_m = 3, long_m = 7, bar = 0.3, celsius = 400 }
+hours = { tending = 110, judging = 8 }
+knows = { aluminium_alloy = ["aluminium_electric"], chrome_steel = ["arc_furnace"], glass_fibre = ["glass_wool", "plastics"], nickel_steel = ["cheap_steel"], prestressed_concrete = ["reinforced_concrete", "prefabrication"], reinforced_concrete = ["reinforced_concrete"], strong_steel = ["arc_furnace"], superalloy = ["gas_turbine"] }
+mark = "chosen"
+source = "a usual size, from memory"
+
+[[ask]]
+key = "boiler_cylinder"
+does = "boiler"
+size = { across_m = 0.5, long_m = 1.5, bar = 6 }
+hours = { tending = 18, judging = 1.5 }
+knows = { aluminium_alloy = ["aluminium_electric"], chrome_steel = ["arc_furnace"], glass_fibre = ["glass_wool", "plastics"], nickel_steel = ["cheap_steel"], prestressed_concrete = ["reinforced_concrete", "prefabrication"], reinforced_concrete = ["reinforced_concrete"], strong_steel = ["arc_furnace"], superalloy = ["gas_turbine"] }
+mark = "chosen"
+source = "a usual size, from memory"
+
+[[ask]]
+key = "boiler_pipe_steam"
+does = "boiler"
+size = { across_m = 0.2, long_m = 1, bar = 10 }
+hours = { tending = 0.8 }
+knows = { aluminium_alloy = ["aluminium_electric"], chrome_steel = ["arc_furnace"], glass_fibre = ["glass_wool", "plastics"], nickel_steel = ["cheap_steel"], prestressed_concrete = ["reinforced_concrete", "prefabrication"], reinforced_concrete = ["reinforced_concrete"], strong_steel = ["arc_furnace"], superalloy = ["gas_turbine"] }
+mark = "chosen"
+source = "a usual size, from memory: a metre"
+
+[[ask]]
+key = "boiler_pipe_water"
+does = "boiler"
+size = { across_m = 0.3, long_m = 1, bar = 6 }
+hours = { tending = 0.4 }
+knows = { aluminium_alloy = ["aluminium_electric"], chrome_steel = ["arc_furnace"], glass_fibre = ["glass_wool", "plastics"], nickel_steel = ["cheap_steel"], prestressed_concrete = ["reinforced_concrete", "prefabrication"], reinforced_concrete = ["reinforced_concrete"], strong_steel = ["arc_furnace"], superalloy = ["gas_turbine"] }
+mark = "chosen"
+source = "a usual size, from memory: a metre"
+
+[[ask]]
+key = "boiler_pipe_gas"
+does = "boiler"
+size = { across_m = 0.9, long_m = 1, bar = 70 }
+hours = { tending = 1.2, judging = 0.1 }
+knows = { aluminium_alloy = ["aluminium_electric"], chrome_steel = ["arc_furnace"], glass_fibre = ["glass_wool", "plastics"], nickel_steel = ["cheap_steel"], prestressed_concrete = ["reinforced_concrete", "prefabrication"], reinforced_concrete = ["reinforced_concrete"], strong_steel = ["arc_furnace"], superalloy = ["gas_turbine"] }
+mark = "chosen"
+source = "a usual size, from memory: a metre"
+
+[[ask]]
+key = "boiler_pipe_oil"
+does = "boiler"
+size = { across_m = 0.5, long_m = 1, bar = 50 }
+hours = { tending = 0.9, judging = 0.1 }
+knows = { aluminium_alloy = ["aluminium_electric"], chrome_steel = ["arc_furnace"], glass_fibre = ["glass_wool", "plastics"], nickel_steel = ["cheap_steel"], prestressed_concrete = ["reinforced_concrete", "prefabrication"], reinforced_concrete = ["reinforced_concrete"], strong_steel = ["arc_furnace"], superalloy = ["gas_turbine"] }
+mark = "chosen"
+source = "a usual size, from memory: a metre"
+
+[[ask]]
+key = "boiler_pipe_dam"
+does = "boiler"
+size = { across_m = 2.5, long_m = 1, bar = 15 }
+hours = { tending = 3, judging = 0.3 }
+knows = { aluminium_alloy = ["aluminium_electric"], chrome_steel = ["arc_furnace"], glass_fibre = ["glass_wool", "plastics"], nickel_steel = ["cheap_steel"], prestressed_concrete = ["reinforced_concrete", "prefabrication"], reinforced_concrete = ["reinforced_concrete"], strong_steel = ["arc_furnace"], superalloy = ["gas_turbine"] }
+mark = "chosen"
+source = "a usual size, from memory: a metre"
+
+# ================================================================ wires
+
+[[ask]]
+key = "wire_telegraph"
+does = "wire"
+size = { amps = 0.02, long_m = 1000, volts = 50, loss = 0.005 }
+hours = { tending = 0.5 }
+knows = { aluminium_steel_core = ["aluminium_electric", "power_station"], heat_wire = ["high_speed_steel"], steel_rope = ["rolling_mill", "cheap_steel"] }
+mark = "chosen"
+source = "a usual size, from memory: a kilometre"
+
+[[ask]]
+key = "wire_telephone"
+does = "wire"
+size = { amps = 0.04, long_m = 1000, volts = 48, loss = 0.027 }
+hours = { tending = 0.5 }
+knows = { aluminium_steel_core = ["aluminium_electric", "power_station"], heat_wire = ["high_speed_steel"], steel_rope = ["rolling_mill", "cheap_steel"] }
+mark = "chosen"
+source = "a usual size, from memory: a kilometre"
+
+[[ask]]
+key = "wire_sea_cable"
+does = "wire"
+size = { amps = 0.05, long_m = 1000, volts = 300, loss = 0.0005 }
+hours = { tending = 0.5 }
+knows = { aluminium_steel_core = ["aluminium_electric", "power_station"], heat_wire = ["high_speed_steel"], steel_rope = ["rolling_mill", "cheap_steel"] }
+mark = "chosen"
+source = "a usual size, from memory: a kilometre"
+
+[[ask]]
+key = "wire_house"
+does = "wire"
+size = { amps = 10, long_m = 100, volts = 230, loss = 0.06 }
+hours = { tending = 2 }
+knows = { aluminium_steel_core = ["aluminium_electric", "power_station"], heat_wire = ["high_speed_steel"], steel_rope = ["rolling_mill", "cheap_steel"] }
+mark = "chosen"
+source = "a usual size, from memory: a hundred metres"
+
+[[ask]]
+key = "wire_street"
+does = "wire"
+size = { amps = 200, long_m = 100, volts = 230, loss = 0.013 }
+hours = { tending = 0.5 }
+knows = { aluminium_steel_core = ["aluminium_electric", "power_station"], heat_wire = ["high_speed_steel"], steel_rope = ["rolling_mill", "cheap_steel"] }
+mark = "chosen"
+source = "a usual size, from memory: a hundred metres"
+
+[[ask]]
+key = "wire_power_line"
+does = "wire"
+size = { amps = 400, long_m = 1000, volts = 110000, loss = 0.00025 }
+hours = { tending = 0.5 }
+knows = { aluminium_steel_core = ["aluminium_electric", "power_station"], heat_wire = ["high_speed_steel"], steel_rope = ["rolling_mill", "cheap_steel"] }
+mark = "chosen"
+source = "a usual size, from memory: a kilometre, one of three"
+
+[[ask]]
+key = "wire_country_line"
+does = "wire"
+size = { amps = 40, long_m = 1000, volts = 10000, loss = 0.003 }
+hours = { tending = 0.5 }
+knows = { aluminium_steel_core = ["aluminium_electric", "power_station"], heat_wire = ["high_speed_steel"], steel_rope = ["rolling_mill", "cheap_steel"] }
+mark = "chosen"
+source = "a usual size, from memory: a kilometre, one of three"
+
+[[ask]]
+key = "wire_tram"
+does = "wire"
+size = { amps = 300, long_m = 1000, volts = 600, loss = 0.08 }
+hours = { tending = 0.5 }
+knows = { aluminium_steel_core = ["aluminium_electric", "power_station"], heat_wire = ["high_speed_steel"], steel_rope = ["rolling_mill", "cheap_steel"] }
+mark = "chosen"
+source = "a usual size, from memory: a kilometre"
+
+[[ask]]
+key = "wire_railway"
+does = "wire"
+size = { amps = 600, long_m = 1000, volts = 15000, loss = 0.0047 }
+hours = { tending = 0.5 }
+knows = { aluminium_steel_core = ["aluminium_electric", "power_station"], heat_wire = ["high_speed_steel"], steel_rope = ["rolling_mill", "cheap_steel"] }
+mark = "chosen"
+source = "a usual size, from memory: a kilometre"
+
+[[ask]]
+key = "wire_works"
+does = "wire"
+size = { amps = 5000, long_m = 50, volts = 200, loss = 0.005 }
+hours = { tending = 0.5 }
+knows = { aluminium_steel_core = ["aluminium_electric", "power_station"], heat_wire = ["high_speed_steel"], steel_rope = ["rolling_mill", "cheap_steel"] }
+mark = "chosen"
+source = "a usual size, from memory: for aluminium, chlorine and copper baths"
+
+[[ask]]
+key = "wire_car"
+does = "wire"
+size = { amps = 5, long_m = 50, volts = 12, loss = 0.1 }
+hours = { tending = 0.5 }
+knows = { aluminium_steel_core = ["aluminium_electric", "power_station"], heat_wire = ["high_speed_steel"], steel_rope = ["rolling_mill", "cheap_steel"] }
+mark = "chosen"
+source = "a usual size, from memory"
+
+[[ask]]
+key = "wire_radio"
+does = "wire"
+size = { amps = 0.05, long_m = 30, volts = 100, loss = 0.003 }
+hours = { tending = 0.5 }
+knows = { aluminium_steel_core = ["aluminium_electric", "power_station"], heat_wire = ["high_speed_steel"], steel_rope = ["rolling_mill", "cheap_steel"] }
+mark = "chosen"
+source = "a usual size, from memory"
+
+# ================================================================ ropes and cables
+
+[[ask]]
+key = "rope_well"
+does = "rope"
+size = { pull_t = 0.05, long_m = 20 }
+hours = { tending = 0.6 }
+knows = { aluminium_alloy = ["aluminium_electric"], aluminium_steel_core = ["aluminium_electric", "power_station"], chrome_steel = ["arc_furnace"], glass_fibre = ["glass_wool", "plastics"], iron_wire = ["wire_rope"], nickel_steel = ["cheap_steel"], prestressed_concrete = ["reinforced_concrete", "prefabrication"], reinforced_concrete = ["reinforced_concrete"], steel_rope = ["wire_rope", "cheap_steel"], strong_steel = ["arc_furnace"], superalloy = ["gas_turbine"] }
+mark = "chosen"
+source = "a usual size, from memory"
+
+[[ask]]
+key = "rope_tow"
+does = "rope"
+size = { pull_t = 0.3, long_m = 40 }
+hours = { tending = 0.6 }
+knows = { aluminium_alloy = ["aluminium_electric"], aluminium_steel_core = ["aluminium_electric", "power_station"], chrome_steel = ["arc_furnace"], glass_fibre = ["glass_wool", "plastics"], iron_wire = ["wire_rope"], nickel_steel = ["cheap_steel"], prestressed_concrete = ["reinforced_concrete", "prefabrication"], reinforced_concrete = ["reinforced_concrete"], steel_rope = ["wire_rope", "cheap_steel"], strong_steel = ["arc_furnace"], superalloy = ["gas_turbine"] }
+mark = "chosen"
+source = "a usual size, from memory: a horse and a barge"
+
+[[ask]]
+key = "rope_net"
+does = "rope"
+size = { pull_t = 0.1, long_m = 200 }
+hours = { tending = 0.6 }
+knows = { aluminium_alloy = ["aluminium_electric"], aluminium_steel_core = ["aluminium_electric", "power_station"], chrome_steel = ["arc_furnace"], glass_fibre = ["glass_wool", "plastics"], iron_wire = ["wire_rope"], nickel_steel = ["cheap_steel"], prestressed_concrete = ["reinforced_concrete", "prefabrication"], reinforced_concrete = ["reinforced_concrete"], steel_rope = ["wire_rope", "cheap_steel"], strong_steel = ["arc_furnace"], superalloy = ["gas_turbine"] }
+mark = "chosen"
+source = "a usual size, from memory"
+
+[[ask]]
+key = "rope_rigging"
+does = "rope"
+size = { pull_t = 2, long_m = 100 }
+hours = { tending = 0.6 }
+knows = { aluminium_alloy = ["aluminium_electric"], aluminium_steel_core = ["aluminium_electric", "power_station"], chrome_steel = ["arc_furnace"], glass_fibre = ["glass_wool", "plastics"], iron_wire = ["wire_rope"], nickel_steel = ["cheap_steel"], prestressed_concrete = ["reinforced_concrete", "prefabrication"], reinforced_concrete = ["reinforced_concrete"], steel_rope = ["wire_rope", "cheap_steel"], strong_steel = ["arc_furnace"], superalloy = ["gas_turbine"] }
+mark = "chosen"
+source = "a usual size, from memory: a hundred metres"
+
+[[ask]]
+key = "rope_mooring"
+does = "rope"
+size = { pull_t = 8, long_m = 60 }
+hours = { tending = 0.6 }
+knows = { aluminium_alloy = ["aluminium_electric"], aluminium_steel_core = ["aluminium_electric", "power_station"], chrome_steel = ["arc_furnace"], glass_fibre = ["glass_wool", "plastics"], iron_wire = ["wire_rope"], nickel_steel = ["cheap_steel"], prestressed_concrete = ["reinforced_concrete", "prefabrication"], reinforced_concrete = ["reinforced_concrete"], steel_rope = ["wire_rope", "cheap_steel"], strong_steel = ["arc_furnace"], superalloy = ["gas_turbine"] }
+mark = "chosen"
+source = "a usual size, from memory"
+
+[[ask]]
+key = "rope_anchor"
+does = "rope"
+size = { pull_t = 12, long_m = 150 }
+hours = { tending = 0.6 }
+knows = { aluminium_alloy = ["aluminium_electric"], aluminium_steel_core = ["aluminium_electric", "power_station"], chrome_steel = ["arc_furnace"], glass_fibre = ["glass_wool", "plastics"], iron_wire = ["wire_rope"], nickel_steel = ["cheap_steel"], prestressed_concrete = ["reinforced_concrete", "prefabrication"], reinforced_concrete = ["reinforced_concrete"], steel_rope = ["wire_rope", "cheap_steel"], strong_steel = ["arc_furnace"], superalloy = ["gas_turbine"] }
+mark = "chosen"
+source = "a usual size, from memory"
+
+[[ask]]
+key = "rope_winding_shallow"
+does = "rope"
+size = { pull_t = 1, long_m = 80 }
+hours = { tending = 0.6 }
+knows = { aluminium_alloy = ["aluminium_electric"], aluminium_steel_core = ["aluminium_electric", "power_station"], chrome_steel = ["arc_furnace"], glass_fibre = ["glass_wool", "plastics"], iron_wire = ["wire_rope"], nickel_steel = ["cheap_steel"], prestressed_concrete = ["reinforced_concrete", "prefabrication"], reinforced_concrete = ["reinforced_concrete"], steel_rope = ["wire_rope", "cheap_steel"], strong_steel = ["arc_furnace"], superalloy = ["gas_turbine"] }
+mark = "chosen"
+source = "a usual size, from memory"
+
+[[ask]]
+key = "rope_winding"
+does = "rope"
+size = { pull_t = 5, long_m = 350 }
+hours = { tending = 0.6 }
+knows = { aluminium_alloy = ["aluminium_electric"], aluminium_steel_core = ["aluminium_electric", "power_station"], chrome_steel = ["arc_furnace"], glass_fibre = ["glass_wool", "plastics"], iron_wire = ["wire_rope"], nickel_steel = ["cheap_steel"], prestressed_concrete = ["reinforced_concrete", "prefabrication"], reinforced_concrete = ["reinforced_concrete"], steel_rope = ["wire_rope", "cheap_steel"], strong_steel = ["arc_furnace"], superalloy = ["gas_turbine"] }
+mark = "chosen"
+source = "a usual size, from memory: a cage with coal and men"
+
+[[ask]]
+key = "rope_winding_deep"
+does = "rope"
+size = { pull_t = 15, long_m = 1000 }
+hours = { tending = 0.6 }
+knows = { aluminium_alloy = ["aluminium_electric"], aluminium_steel_core = ["aluminium_electric", "power_station"], chrome_steel = ["arc_furnace"], glass_fibre = ["glass_wool", "plastics"], iron_wire = ["wire_rope"], nickel_steel = ["cheap_steel"], prestressed_concrete = ["reinforced_concrete", "prefabrication"], reinforced_concrete = ["reinforced_concrete"], steel_rope = ["wire_rope", "cheap_steel"], strong_steel = ["arc_furnace"], superalloy = ["gas_turbine"] }
+mark = "chosen"
+source = "a usual size, from memory: past a certain depth a rope can only just hold itself"
+
+[[ask]]
+key = "rope_haulage"
+does = "rope"
+size = { pull_t = 4, long_m = 1200 }
+hours = { tending = 0.6 }
+knows = { aluminium_alloy = ["aluminium_electric"], aluminium_steel_core = ["aluminium_electric", "power_station"], chrome_steel = ["arc_furnace"], glass_fibre = ["glass_wool", "plastics"], iron_wire = ["wire_rope"], nickel_steel = ["cheap_steel"], prestressed_concrete = ["reinforced_concrete", "prefabrication"], reinforced_concrete = ["reinforced_concrete"], steel_rope = ["wire_rope", "cheap_steel"], strong_steel = ["arc_furnace"], superalloy = ["gas_turbine"] }
+mark = "chosen"
+source = "a usual size, from memory: wagons on an incline"
+
+[[ask]]
+key = "rope_crane"
+does = "rope"
+size = { pull_t = 5, long_m = 60 }
+hours = { tending = 0.6 }
+knows = { aluminium_alloy = ["aluminium_electric"], aluminium_steel_core = ["aluminium_electric", "power_station"], chrome_steel = ["arc_furnace"], glass_fibre = ["glass_wool", "plastics"], iron_wire = ["wire_rope"], nickel_steel = ["cheap_steel"], prestressed_concrete = ["reinforced_concrete", "prefabrication"], reinforced_concrete = ["reinforced_concrete"], steel_rope = ["wire_rope", "cheap_steel"], strong_steel = ["arc_furnace"], superalloy = ["gas_turbine"] }
+mark = "chosen"
+source = "a usual size, from memory"
+
+[[ask]]
+key = "rope_lift"
+does = "rope"
+size = { pull_t = 1.5, long_m = 60 }
+hours = { tending = 0.6 }
+knows = { aluminium_alloy = ["aluminium_electric"], aluminium_steel_core = ["aluminium_electric", "power_station"], chrome_steel = ["arc_furnace"], glass_fibre = ["glass_wool", "plastics"], iron_wire = ["wire_rope"], nickel_steel = ["cheap_steel"], prestressed_concrete = ["reinforced_concrete", "prefabrication"], reinforced_concrete = ["reinforced_concrete"], steel_rope = ["wire_rope", "cheap_steel"], strong_steel = ["arc_furnace"], superalloy = ["gas_turbine"] }
+mark = "chosen"
+source = "a usual size, from memory"
+
+[[ask]]
+key = "rope_cableway"
+does = "rope"
+size = { pull_t = 12, long_m = 800 }
+hours = { tending = 0.6 }
+knows = { aluminium_alloy = ["aluminium_electric"], aluminium_steel_core = ["aluminium_electric", "power_station"], chrome_steel = ["arc_furnace"], glass_fibre = ["glass_wool", "plastics"], iron_wire = ["wire_rope"], nickel_steel = ["cheap_steel"], prestressed_concrete = ["reinforced_concrete", "prefabrication"], reinforced_concrete = ["reinforced_concrete"], steel_rope = ["wire_rope", "cheap_steel"], strong_steel = ["arc_furnace"], superalloy = ["gas_turbine"] }
+mark = "chosen"
+source = "a usual size, from memory"
+
+[[ask]]
+key = "rope_bridge"
+does = "rope"
+size = { pull_t = 4000, long_m = 500 }
+hours = { tending = 2000, judging = 100 }
+knows = { aluminium_alloy = ["aluminium_electric"], aluminium_steel_core = ["aluminium_electric", "power_station"], chrome_steel = ["arc_furnace"], glass_fibre = ["glass_wool", "plastics"], iron_wire = ["wire_rope"], nickel_steel = ["cheap_steel"], prestressed_concrete = ["reinforced_concrete", "prefabrication"], reinforced_concrete = ["reinforced_concrete"], steel_rope = ["wire_rope", "cheap_steel"], strong_steel = ["arc_furnace"], superalloy = ["gas_turbine"] }
+mark = "chosen"
+source = "a usual size, from memory: one of two"
+
+[[ask]]
+key = "rope_stay"
+does = "rope"
+size = { pull_t = 300, long_m = 120 }
+hours = { tending = 0.6 }
+knows = { aluminium_alloy = ["aluminium_electric"], aluminium_steel_core = ["aluminium_electric", "power_station"], chrome_steel = ["arc_furnace"], glass_fibre = ["glass_wool", "plastics"], iron_wire = ["wire_rope"], nickel_steel = ["cheap_steel"], prestressed_concrete = ["reinforced_concrete", "prefabrication"], reinforced_concrete = ["reinforced_concrete"], steel_rope = ["wire_rope", "cheap_steel"], strong_steel = ["arc_furnace"], superalloy = ["gas_turbine"] }
+mark = "chosen"
+source = "a usual size, from memory"
+
+# ================================================================ shafts
+
+[[ask]]
+key = "shaft_hand"
+does = "shaft"
+size = { kw = 0.1, turns = 30 }
+hours = { tending = 0.5 }
+knows = { aluminium_alloy = ["aluminium_electric"], chrome_steel = ["arc_furnace"], glass_fibre = ["glass_wool", "plastics"], nickel_steel = ["cheap_steel"], prestressed_concrete = ["reinforced_concrete", "prefabrication"], reinforced_concrete = ["reinforced_concrete"], strong_steel = ["arc_furnace"], superalloy = ["gas_turbine"] }
+mark = "chosen"
+source = "a usual size, from memory"
+
+[[ask]]
+key = "shaft_mill"
+does = "shaft"
+size = { kw = 8, turns = 8 }
+hours = { tending = 2 }
+knows = { aluminium_alloy = ["aluminium_electric"], chrome_steel = ["arc_furnace"], glass_fibre = ["glass_wool", "plastics"], nickel_steel = ["cheap_steel"], prestressed_concrete = ["reinforced_concrete", "prefabrication"], reinforced_concrete = ["reinforced_concrete"], strong_steel = ["arc_furnace"], superalloy = ["gas_turbine"] }
+mark = "chosen"
+source = "a usual size, from memory"
+
+[[ask]]
+key = "shaft_windmill"
+does = "shaft"
+size = { kw = 15, turns = 12 }
+hours = { tending = 2 }
+knows = { aluminium_alloy = ["aluminium_electric"], chrome_steel = ["arc_furnace"], glass_fibre = ["glass_wool", "plastics"], nickel_steel = ["cheap_steel"], prestressed_concrete = ["reinforced_concrete", "prefabrication"], reinforced_concrete = ["reinforced_concrete"], strong_steel = ["arc_furnace"], superalloy = ["gas_turbine"] }
+mark = "chosen"
+source = "a usual size, from memory"
+
+[[ask]]
+key = "shaft_engine"
+does = "shaft"
+size = { kw = 15, turns = 60 }
+hours = { tending = 2 }
+knows = { aluminium_alloy = ["aluminium_electric"], chrome_steel = ["arc_furnace"], glass_fibre = ["glass_wool", "plastics"], nickel_steel = ["cheap_steel"], prestressed_concrete = ["reinforced_concrete", "prefabrication"], reinforced_concrete = ["reinforced_concrete"], strong_steel = ["arc_furnace"], superalloy = ["gas_turbine"] }
+mark = "chosen"
+source = "a usual size, from memory"
+
+[[ask]]
+key = "shaft_line"
+does = "shaft"
+size = { kw = 40, turns = 120, long_m = 30 }
+hours = { tending = 2 }
+knows = { aluminium_alloy = ["aluminium_electric"], chrome_steel = ["arc_furnace"], glass_fibre = ["glass_wool", "plastics"], nickel_steel = ["cheap_steel"], prestressed_concrete = ["reinforced_concrete", "prefabrication"], reinforced_concrete = ["reinforced_concrete"], strong_steel = ["arc_furnace"], superalloy = ["gas_turbine"] }
+mark = "chosen"
+source = "a usual size, from memory: it drives a floor of machines by belts"
+
+[[ask]]
+key = "shaft_lathe"
+does = "shaft"
+size = { kw = 1.5, turns = 300 }
+hours = { tending = 1 }
+knows = { aluminium_alloy = ["aluminium_electric"], chrome_steel = ["arc_furnace"], glass_fibre = ["glass_wool", "plastics"], nickel_steel = ["cheap_steel"], prestressed_concrete = ["reinforced_concrete", "prefabrication"], reinforced_concrete = ["reinforced_concrete"], strong_steel = ["arc_furnace"], superalloy = ["gas_turbine"] }
+mark = "chosen"
+source = "a usual size, from memory"
+
+[[ask]]
+key = "shaft_motor"
+does = "shaft"
+size = { kw = 5, turns = 1450 }
+hours = { tending = 2 }
+knows = { aluminium_alloy = ["aluminium_electric"], chrome_steel = ["arc_furnace"], glass_fibre = ["glass_wool", "plastics"], nickel_steel = ["cheap_steel"], prestressed_concrete = ["reinforced_concrete", "prefabrication"], reinforced_concrete = ["reinforced_concrete"], strong_steel = ["arc_furnace"], superalloy = ["gas_turbine"] }
+mark = "chosen"
+source = "a usual size, from memory"
+
+[[ask]]
+key = "shaft_car"
+does = "shaft"
+size = { kw = 60, turns = 3000 }
+hours = { tending = 2 }
+knows = { aluminium_alloy = ["aluminium_electric"], chrome_steel = ["arc_furnace"], glass_fibre = ["glass_wool", "plastics"], nickel_steel = ["cheap_steel"], prestressed_concrete = ["reinforced_concrete", "prefabrication"], reinforced_concrete = ["reinforced_concrete"], strong_steel = ["arc_furnace"], superalloy = ["gas_turbine"] }
+mark = "chosen"
+source = "a usual size, from memory"
+
+[[ask]]
+key = "shaft_lorry"
+does = "shaft"
+size = { kw = 200, turns = 1800 }
+hours = { tending = 2 }
+knows = { aluminium_alloy = ["aluminium_electric"], chrome_steel = ["arc_furnace"], glass_fibre = ["glass_wool", "plastics"], nickel_steel = ["cheap_steel"], prestressed_concrete = ["reinforced_concrete", "prefabrication"], reinforced_concrete = ["reinforced_concrete"], strong_steel = ["arc_furnace"], superalloy = ["gas_turbine"] }
+mark = "chosen"
+source = "a usual size, from memory"
+
+[[ask]]
+key = "shaft_locomotive"
+does = "shaft"
+size = { kw = 600, turns = 200 }
+hours = { tending = 2 }
+knows = { aluminium_alloy = ["aluminium_electric"], chrome_steel = ["arc_furnace"], glass_fibre = ["glass_wool", "plastics"], nickel_steel = ["cheap_steel"], prestressed_concrete = ["reinforced_concrete", "prefabrication"], reinforced_concrete = ["reinforced_concrete"], strong_steel = ["arc_furnace"], superalloy = ["gas_turbine"] }
+mark = "chosen"
+source = "a usual size, from memory"
+
+[[ask]]
+key = "shaft_ship"
+does = "shaft"
+size = { kw = 1500, turns = 80, long_m = 15 }
+hours = { tending = 2 }
+knows = { aluminium_alloy = ["aluminium_electric"], chrome_steel = ["arc_furnace"], glass_fibre = ["glass_wool", "plastics"], nickel_steel = ["cheap_steel"], prestressed_concrete = ["reinforced_concrete", "prefabrication"], reinforced_concrete = ["reinforced_concrete"], strong_steel = ["arc_furnace"], superalloy = ["gas_turbine"] }
+mark = "chosen"
+source = "a usual size, from memory"
+
+[[ask]]
+key = "shaft_ship_great"
+does = "shaft"
+size = { kw = 30000, turns = 90, long_m = 20 }
+hours = { tending = 2 }
+knows = { aluminium_alloy = ["aluminium_electric"], chrome_steel = ["arc_furnace"], glass_fibre = ["glass_wool", "plastics"], nickel_steel = ["cheap_steel"], prestressed_concrete = ["reinforced_concrete", "prefabrication"], reinforced_concrete = ["reinforced_concrete"], strong_steel = ["arc_furnace"], superalloy = ["gas_turbine"] }
+mark = "chosen"
+source = "a usual size, from memory"
+
+[[ask]]
+key = "shaft_turbine"
+does = "shaft"
+size = { kw = 10000, turns = 3000 }
+hours = { tending = 2 }
+knows = { aluminium_alloy = ["aluminium_electric"], chrome_steel = ["arc_furnace"], glass_fibre = ["glass_wool", "plastics"], nickel_steel = ["cheap_steel"], prestressed_concrete = ["reinforced_concrete", "prefabrication"], reinforced_concrete = ["reinforced_concrete"], strong_steel = ["arc_furnace"], superalloy = ["gas_turbine"] }
+mark = "chosen"
+source = "a usual size, from memory"
+
+[[ask]]
+key = "shaft_turbine_great"
+does = "shaft"
+size = { kw = 500000, turns = 3000, long_m = 8 }
+hours = { tending = 2 }
+knows = { aluminium_alloy = ["aluminium_electric"], chrome_steel = ["arc_furnace"], glass_fibre = ["glass_wool", "plastics"], nickel_steel = ["cheap_steel"], prestressed_concrete = ["reinforced_concrete", "prefabrication"], reinforced_concrete = ["reinforced_concrete"], strong_steel = ["arc_furnace"], superalloy = ["gas_turbine"] }
+mark = "chosen"
+source = "a usual size, from memory"
+
+[[ask]]
+key = "shaft_water_turbine"
+does = "shaft"
+size = { kw = 20000, turns = 200 }
+hours = { tending = 2 }
+knows = { aluminium_alloy = ["aluminium_electric"], chrome_steel = ["arc_furnace"], glass_fibre = ["glass_wool", "plastics"], nickel_steel = ["cheap_steel"], prestressed_concrete = ["reinforced_concrete", "prefabrication"], reinforced_concrete = ["reinforced_concrete"], strong_steel = ["arc_furnace"], superalloy = ["gas_turbine"] }
+mark = "chosen"
+source = "a usual size, from memory"
+
+[[ask]]
+key = "shaft_wind_turbine"
+does = "shaft"
+size = { kw = 3000, turns = 13 }
+hours = { tending = 2 }
+knows = { aluminium_alloy = ["aluminium_electric"], chrome_steel = ["arc_furnace"], glass_fibre = ["glass_wool", "plastics"], nickel_steel = ["cheap_steel"], prestressed_concrete = ["reinforced_concrete", "prefabrication"], reinforced_concrete = ["reinforced_concrete"], strong_steel = ["arc_furnace"], superalloy = ["gas_turbine"] }
+mark = "chosen"
+source = "a usual size, from memory"
+
+[[ask]]
+key = "shaft_pump"
+does = "shaft"
+size = { kw = 10, turns = 1000 }
+hours = { tending = 2 }
+knows = { aluminium_alloy = ["aluminium_electric"], chrome_steel = ["arc_furnace"], glass_fibre = ["glass_wool", "plastics"], nickel_steel = ["cheap_steel"], prestressed_concrete = ["reinforced_concrete", "prefabrication"], reinforced_concrete = ["reinforced_concrete"], strong_steel = ["arc_furnace"], superalloy = ["gas_turbine"] }
+mark = "chosen"
+source = "a usual size, from memory"
+
+# ================================================================ springs
+
+[[ask]]
+key = "spring_watch"
+does = "spring"
+size = { joules = 0.5 }
+hours = { tending = 0.05 }
+knows = { aluminium_alloy = ["aluminium_electric"], chrome_steel = ["arc_furnace"], glass_fibre = ["glass_wool", "plastics"], nickel_steel = ["cheap_steel"], prestressed_concrete = ["reinforced_concrete", "prefabrication"], reinforced_concrete = ["reinforced_concrete"], strong_steel = ["arc_furnace"], superalloy = ["gas_turbine"] }
+mark = "chosen"
+source = "a usual size, from memory"
+
+[[ask]]
+key = "spring_clock"
+does = "spring"
+size = { joules = 25 }
+hours = { tending = 0.2 }
+knows = { aluminium_alloy = ["aluminium_electric"], chrome_steel = ["arc_furnace"], glass_fibre = ["glass_wool", "plastics"], nickel_steel = ["cheap_steel"], prestressed_concrete = ["reinforced_concrete", "prefabrication"], reinforced_concrete = ["reinforced_concrete"], strong_steel = ["arc_furnace"], superalloy = ["gas_turbine"] }
+mark = "chosen"
+source = "a usual size, from memory"
+
+[[ask]]
+key = "spring_lock"
+does = "spring"
+size = { joules = 1 }
+hours = { tending = 0.2 }
+knows = { aluminium_alloy = ["aluminium_electric"], chrome_steel = ["arc_furnace"], glass_fibre = ["glass_wool", "plastics"], nickel_steel = ["cheap_steel"], prestressed_concrete = ["reinforced_concrete", "prefabrication"], reinforced_concrete = ["reinforced_concrete"], strong_steel = ["arc_furnace"], superalloy = ["gas_turbine"] }
+mark = "chosen"
+source = "a usual size, from memory"
+
+[[ask]]
+key = "spring_valve"
+does = "spring"
+size = { joules = 15 }
+hours = { tending = 0.2 }
+knows = { aluminium_alloy = ["aluminium_electric"], chrome_steel = ["arc_furnace"], glass_fibre = ["glass_wool", "plastics"], nickel_steel = ["cheap_steel"], prestressed_concrete = ["reinforced_concrete", "prefabrication"], reinforced_concrete = ["reinforced_concrete"], strong_steel = ["arc_furnace"], superalloy = ["gas_turbine"] }
+mark = "chosen"
+source = "a usual size, from memory"
+
+[[ask]]
+key = "spring_mattress"
+does = "spring"
+size = { joules = 8 }
+hours = { tending = 0.02 }
+knows = { aluminium_alloy = ["aluminium_electric"], chrome_steel = ["arc_furnace"], glass_fibre = ["glass_wool", "plastics"], nickel_steel = ["cheap_steel"], prestressed_concrete = ["reinforced_concrete", "prefabrication"], reinforced_concrete = ["reinforced_concrete"], strong_steel = ["arc_furnace"], superalloy = ["gas_turbine"] }
+mark = "chosen"
+source = "a usual size, from memory"
+
+[[ask]]
+key = "spring_vehicle"
+does = "spring"
+size = { joules = 500 }
+hours = { tending = 0.2 }
+knows = { aluminium_alloy = ["aluminium_electric"], chrome_steel = ["arc_furnace"], glass_fibre = ["glass_wool", "plastics"], nickel_steel = ["cheap_steel"], prestressed_concrete = ["reinforced_concrete", "prefabrication"], reinforced_concrete = ["reinforced_concrete"], strong_steel = ["arc_furnace"], superalloy = ["gas_turbine"] }
+mark = "chosen"
+source = "a usual size, from memory: one wheel of a coach or a car"
+
+[[ask]]
+key = "spring_wagon"
+does = "spring"
+size = { joules = 3000 }
+hours = { tending = 0.2 }
+knows = { aluminium_alloy = ["aluminium_electric"], chrome_steel = ["arc_furnace"], glass_fibre = ["glass_wool", "plastics"], nickel_steel = ["cheap_steel"], prestressed_concrete = ["reinforced_concrete", "prefabrication"], reinforced_concrete = ["reinforced_concrete"], strong_steel = ["arc_furnace"], superalloy = ["gas_turbine"] }
+mark = "chosen"
+source = "a usual size, from memory"
+
+[[ask]]
+key = "spring_buffer"
+does = "spring"
+size = { joules = 8000 }
+hours = { tending = 0.2 }
+knows = { aluminium_alloy = ["aluminium_electric"], chrome_steel = ["arc_furnace"], glass_fibre = ["glass_wool", "plastics"], nickel_steel = ["cheap_steel"], prestressed_concrete = ["reinforced_concrete", "prefabrication"], reinforced_concrete = ["reinforced_concrete"], strong_steel = ["arc_furnace"], superalloy = ["gas_turbine"] }
+mark = "chosen"
+source = "a usual size, from memory"
+
+# ================================================================ edges
+
+[[ask]]
+key = "edge_farm"
+does = "cutting_edge"
+size = { hardness = 4.4, celsius = 60 }
+hours = { tending = 0.3 }
+knows = { cobalt_alloy = ["high_speed_steel"] }
+mark = "chosen"
+source = "a usual size, from memory"
+
+[[ask]]
+key = "edge_knife"
+does = "cutting_edge"
+size = { hardness = 7.1, celsius = 60 }
+hours = { tending = 0.3 }
+knows = { cobalt_alloy = ["high_speed_steel"] }
+mark = "chosen"
+source = "a usual size, from memory"
+
+[[ask]]
+key = "edge_axe"
+does = "cutting_edge"
+size = { hardness = 7.1, celsius = 80 }
+hours = { tending = 0.3 }
+knows = { cobalt_alloy = ["high_speed_steel"] }
+mark = "chosen"
+source = "a usual size, from memory"
+
+[[ask]]
+key = "edge_pick"
+does = "cutting_edge"
+size = { hardness = 7.1, celsius = 100 }
+hours = { tending = 0.3 }
+knows = { cobalt_alloy = ["high_speed_steel"] }
+mark = "chosen"
+source = "a usual size, from memory"
+
+[[ask]]
+key = "edge_saw"
+does = "cutting_edge"
+size = { hardness = 7.1, celsius = 150 }
+hours = { tending = 0.3 }
+knows = { cobalt_alloy = ["high_speed_steel"] }
+mark = "chosen"
+source = "a usual size, from memory"
+
+[[ask]]
+key = "edge_shear"
+does = "cutting_edge"
+size = { hardness = 7.4, celsius = 120 }
+hours = { tending = 0.3 }
+knows = { cobalt_alloy = ["high_speed_steel"] }
+mark = "chosen"
+source = "a usual size, from memory"
+
+[[ask]]
+key = "edge_drill"
+does = "cutting_edge"
+size = { hardness = 7.6, celsius = 200 }
+hours = { tending = 0.3 }
+knows = { cobalt_alloy = ["high_speed_steel"] }
+mark = "chosen"
+source = "a usual size, from memory"
+
+[[ask]]
+key = "edge_drill_hard"
+does = "cutting_edge"
+size = { hardness = 8.8, celsius = 450 }
+hours = { tending = 0.3 }
+knows = { cobalt_alloy = ["high_speed_steel"] }
+mark = "chosen"
+source = "a usual size, from memory"
+
+[[ask]]
+key = "edge_lathe"
+does = "cutting_edge"
+size = { hardness = 7.6, celsius = 200 }
+hours = { tending = 0.3 }
+knows = { cobalt_alloy = ["high_speed_steel"] }
+mark = "chosen"
+source = "a usual size, from memory"
+
+[[ask]]
+key = "edge_fast"
+does = "cutting_edge"
+size = { hardness = 8, celsius = 550 }
+hours = { tending = 0.3 }
+knows = { cobalt_alloy = ["high_speed_steel"] }
+mark = "chosen"
+source = "a usual size, from memory: steel cut four times as quickly, and the chips come off blue"
+
+[[ask]]
+key = "edge_fastest"
+does = "cutting_edge"
+size = { hardness = 8.8, celsius = 800 }
+hours = { tending = 0.3 }
+knows = { cobalt_alloy = ["high_speed_steel"] }
+mark = "chosen"
+source = "a usual size, from memory"
+
+[[ask]]
+key = "edge_coal"
+does = "cutting_edge"
+size = { hardness = 7.5, celsius = 200 }
+hours = { tending = 0.3 }
+knows = { cobalt_alloy = ["high_speed_steel"] }
+mark = "chosen"
+source = "a usual size, from memory"
+
+[[ask]]
+key = "edge_borer"
+does = "cutting_edge"
+size = { hardness = 8.8, celsius = 400 }
+hours = { tending = 0.3 }
+knows = { cobalt_alloy = ["high_speed_steel"] }
+mark = "chosen"
+source = "a usual size, from memory"
+
+[[ask]]
+key = "edge_die"
+does = "cutting_edge"
+size = { hardness = 7.6, celsius = 150 }
+hours = { tending = 0.3 }
+knows = { cobalt_alloy = ["high_speed_steel"] }
+mark = "chosen"
+source = "a usual size, from memory: coins, tubes, wires"
+
+[[ask]]
+key = "edge_file"
+does = "cutting_edge"
+size = { hardness = 7.6, celsius = 60 }
+hours = { tending = 0.3 }
+knows = { cobalt_alloy = ["high_speed_steel"] }
+mark = "chosen"
+source = "a usual size, from memory"
+
+# ================================================================ linings for fire
+
+[[ask]]
+key = "lining_hearth"
+does = "lining"
+size = { celsius = 900, m2 = 1 }
+hours = { tending = 0.5 }
+knows = { alumina_brick = ["arc_furnace"], carbon_block = ["arc_furnace"], chrome_brick = ["basic_steel"], dolomite_rammed = ["basic_steel"], magnesia_brick = ["basic_steel"], silica_brick = ["crucible_steel"] }
+mark = "chosen"
+source = "a usual size, from memory"
+
+[[ask]]
+key = "lining_boiler"
+does = "lining"
+size = { celsius = 1000, m2 = 1 }
+hours = { tending = 0.5 }
+knows = { alumina_brick = ["arc_furnace"], carbon_block = ["arc_furnace"], chrome_brick = ["basic_steel"], dolomite_rammed = ["basic_steel"], magnesia_brick = ["basic_steel"], silica_brick = ["crucible_steel"] }
+mark = "chosen"
+source = "a usual size, from memory"
+
+[[ask]]
+key = "lining_kiln"
+does = "lining"
+size = { celsius = 1050, m2 = 1 }
+hours = { tending = 0.5 }
+knows = { alumina_brick = ["arc_furnace"], carbon_block = ["arc_furnace"], chrome_brick = ["basic_steel"], dolomite_rammed = ["basic_steel"], magnesia_brick = ["basic_steel"], silica_brick = ["crucible_steel"] }
+mark = "chosen"
+source = "a usual size, from memory"
+
+[[ask]]
+key = "lining_lime_kiln"
+does = "lining"
+size = { celsius = 1100, m2 = 1 }
+hours = { tending = 0.5 }
+knows = { alumina_brick = ["arc_furnace"], carbon_block = ["arc_furnace"], chrome_brick = ["basic_steel"], dolomite_rammed = ["basic_steel"], magnesia_brick = ["basic_steel"], silica_brick = ["crucible_steel"] }
+mark = "chosen"
+source = "a usual size, from memory"
+
+[[ask]]
+key = "lining_brick_kiln"
+does = "lining"
+size = { celsius = 1100, m2 = 1 }
+hours = { tending = 0.5 }
+knows = { alumina_brick = ["arc_furnace"], carbon_block = ["arc_furnace"], chrome_brick = ["basic_steel"], dolomite_rammed = ["basic_steel"], magnesia_brick = ["basic_steel"], silica_brick = ["crucible_steel"] }
+mark = "chosen"
+source = "a usual size, from memory"
+
+[[ask]]
+key = "lining_bloomery"
+does = "lining"
+size = { celsius = 1200, m2 = 1 }
+hours = { tending = 0.5 }
+knows = { alumina_brick = ["arc_furnace"], carbon_block = ["arc_furnace"], chrome_brick = ["basic_steel"], dolomite_rammed = ["basic_steel"], magnesia_brick = ["basic_steel"], silica_brick = ["crucible_steel"] }
+mark = "chosen"
+source = "a usual size, from memory"
+
+[[ask]]
+key = "lining_lead"
+does = "lining"
+size = { celsius = 1000, m2 = 1 }
+hours = { tending = 0.5 }
+knows = { alumina_brick = ["arc_furnace"], carbon_block = ["arc_furnace"], chrome_brick = ["basic_steel"], dolomite_rammed = ["basic_steel"], magnesia_brick = ["basic_steel"], silica_brick = ["crucible_steel"] }
+mark = "chosen"
+source = "a usual size, from memory"
+
+[[ask]]
+key = "lining_copper"
+does = "lining"
+size = { celsius = 1300, m2 = 1 }
+hours = { tending = 0.5 }
+knows = { alumina_brick = ["arc_furnace"], carbon_block = ["arc_furnace"], chrome_brick = ["basic_steel"], dolomite_rammed = ["basic_steel"], magnesia_brick = ["basic_steel"], silica_brick = ["crucible_steel"] }
+mark = "chosen"
+source = "a usual size, from memory"
+
+[[ask]]
+key = "lining_zinc"
+does = "lining"
+size = { celsius = 1250, m2 = 1 }
+hours = { tending = 0.5 }
+knows = { alumina_brick = ["arc_furnace"], carbon_block = ["arc_furnace"], chrome_brick = ["basic_steel"], dolomite_rammed = ["basic_steel"], magnesia_brick = ["basic_steel"], silica_brick = ["crucible_steel"] }
+mark = "chosen"
+source = "a usual size, from memory"
+
+[[ask]]
+key = "lining_pottery"
+does = "lining"
+size = { celsius = 1300, m2 = 1 }
+hours = { tending = 0.5 }
+knows = { alumina_brick = ["arc_furnace"], carbon_block = ["arc_furnace"], chrome_brick = ["basic_steel"], dolomite_rammed = ["basic_steel"], magnesia_brick = ["basic_steel"], silica_brick = ["crucible_steel"] }
+mark = "chosen"
+source = "a usual size, from memory"
+
+[[ask]]
+key = "lining_coke"
+does = "lining"
+size = { celsius = 1300, m2 = 1 }
+hours = { tending = 0.5 }
+knows = { alumina_brick = ["arc_furnace"], carbon_block = ["arc_furnace"], chrome_brick = ["basic_steel"], dolomite_rammed = ["basic_steel"], magnesia_brick = ["basic_steel"], silica_brick = ["crucible_steel"] }
+mark = "chosen"
+source = "a usual size, from memory"
+
+[[ask]]
+key = "lining_puddling"
+does = "lining"
+size = { celsius = 1350, m2 = 1 }
+hours = { tending = 0.5 }
+knows = { alumina_brick = ["arc_furnace"], carbon_block = ["arc_furnace"], chrome_brick = ["basic_steel"], dolomite_rammed = ["basic_steel"], magnesia_brick = ["basic_steel"], silica_brick = ["crucible_steel"] }
+mark = "chosen"
+source = "a usual size, from memory"
+
+[[ask]]
+key = "lining_blast"
+does = "lining"
+size = { celsius = 1400, m2 = 1 }
+hours = { tending = 0.5 }
+knows = { alumina_brick = ["arc_furnace"], carbon_block = ["arc_furnace"], chrome_brick = ["basic_steel"], dolomite_rammed = ["basic_steel"], magnesia_brick = ["basic_steel"], silica_brick = ["crucible_steel"] }
+mark = "chosen"
+source = "a usual size, from memory"
+
+[[ask]]
+key = "lining_glass"
+does = "lining"
+size = { celsius = 1400, m2 = 1 }
+hours = { tending = 0.5 }
+knows = { alumina_brick = ["arc_furnace"], carbon_block = ["arc_furnace"], chrome_brick = ["basic_steel"], dolomite_rammed = ["basic_steel"], magnesia_brick = ["basic_steel"], silica_brick = ["crucible_steel"] }
+mark = "chosen"
+source = "a usual size, from memory: pots in a round furnace"
+
+[[ask]]
+key = "lining_glass_tank"
+does = "lining"
+size = { celsius = 1550, m2 = 1 }
+hours = { tending = 0.5 }
+knows = { alumina_brick = ["arc_furnace"], carbon_block = ["arc_furnace"], chrome_brick = ["basic_steel"], dolomite_rammed = ["basic_steel"], magnesia_brick = ["basic_steel"], silica_brick = ["crucible_steel"] }
+mark = "chosen"
+source = "a usual size, from memory: one great bath that is never let cool"
+
+[[ask]]
+key = "lining_cement"
+does = "lining"
+size = { celsius = 1450, m2 = 1 }
+hours = { tending = 0.5 }
+knows = { alumina_brick = ["arc_furnace"], carbon_block = ["arc_furnace"], chrome_brick = ["basic_steel"], dolomite_rammed = ["basic_steel"], magnesia_brick = ["basic_steel"], silica_brick = ["crucible_steel"] }
+mark = "chosen"
+source = "a usual size, from memory"
+
+[[ask]]
+key = "lining_crucible"
+does = "lining"
+size = { celsius = 1550, m2 = 1 }
+hours = { tending = 0.5 }
+knows = { alumina_brick = ["arc_furnace"], carbon_block = ["arc_furnace"], chrome_brick = ["basic_steel"], dolomite_rammed = ["basic_steel"], magnesia_brick = ["basic_steel"], silica_brick = ["crucible_steel"] }
+mark = "chosen"
+source = "a usual size, from memory"
+
+[[ask]]
+key = "lining_converter"
+does = "lining"
+size = { celsius = 1600, m2 = 1 }
+hours = { tending = 0.5 }
+knows = { alumina_brick = ["arc_furnace"], carbon_block = ["arc_furnace"], chrome_brick = ["basic_steel"], dolomite_rammed = ["basic_steel"], magnesia_brick = ["basic_steel"], silica_brick = ["crucible_steel"] }
+mark = "chosen"
+source = "a usual size, from memory"
+
+[[ask]]
+key = "lining_open_hearth"
+does = "lining"
+size = { celsius = 1650, m2 = 1 }
+hours = { tending = 0.5 }
+knows = { alumina_brick = ["arc_furnace"], carbon_block = ["arc_furnace"], chrome_brick = ["basic_steel"], dolomite_rammed = ["basic_steel"], magnesia_brick = ["basic_steel"], silica_brick = ["crucible_steel"] }
+mark = "chosen"
+source = "a usual size, from memory"
+
+[[ask]]
+key = "lining_basic"
+does = "lining"
+size = { celsius = 1700, m2 = 1 }
+hours = { tending = 0.5 }
+knows = { alumina_brick = ["arc_furnace"], carbon_block = ["arc_furnace"], chrome_brick = ["basic_steel"], dolomite_rammed = ["basic_steel"], magnesia_brick = ["basic_steel"], silica_brick = ["crucible_steel"] }
+mark = "chosen"
+source = "a usual size, from memory: lime or magnesia: the heat keeps clay and sand out"
+
+[[ask]]
+key = "lining_arc"
+does = "lining"
+size = { celsius = 1750, m2 = 1 }
+hours = { tending = 0.5 }
+knows = { alumina_brick = ["arc_furnace"], carbon_block = ["arc_furnace"], chrome_brick = ["basic_steel"], dolomite_rammed = ["basic_steel"], magnesia_brick = ["basic_steel"], silica_brick = ["crucible_steel"] }
+mark = "chosen"
+source = "a usual size, from memory"
+
+[[ask]]
+key = "lining_aluminium"
+does = "lining"
+size = { celsius = 970, m2 = 1 }
+hours = { tending = 0.5 }
+knows = { alumina_brick = ["arc_furnace"], carbon_block = ["arc_furnace"], chrome_brick = ["basic_steel"], dolomite_rammed = ["basic_steel"], magnesia_brick = ["basic_steel"], silica_brick = ["crucible_steel"] }
+mark = "chosen"
+source = "a usual size, from memory"
+
+# ================================================================ what keeps heat in or out
+
+[[ask]]
+key = "insulation_roof"
+does = "insulation"
+size = { m2 = 1, watts_m2_degree = 1.2, celsius = 40 }
+hours = { tending = 0.1 }
+knows = { magnesia_lagging = ["high_pressure_engine"], plastic_foam = ["plastics"], slag_wool = ["hot_blast"] }
+mark = "chosen"
+source = "a usual size, from memory"
+
+[[ask]]
+key = "insulation_house"
+does = "insulation"
+size = { m2 = 1, watts_m2_degree = 0.6, celsius = 40 }
+hours = { tending = 0.1 }
+knows = { magnesia_lagging = ["high_pressure_engine"], plastic_foam = ["plastics"], slag_wool = ["hot_blast"] }
+mark = "chosen"
+source = "a usual size, from memory: as from about 1970"
+
+[[ask]]
+key = "insulation_house_warm"
+does = "insulation"
+size = { m2 = 1, watts_m2_degree = 0.18, celsius = 40 }
+hours = { tending = 0.1 }
+knows = { magnesia_lagging = ["high_pressure_engine"], plastic_foam = ["plastics"], slag_wool = ["hot_blast"] }
+mark = "chosen"
+source = "a usual size, from memory: as from about 2005"
+
+[[ask]]
+key = "insulation_ice_house"
+does = "insulation"
+size = { m2 = 1, watts_m2_degree = 0.35, celsius = 30 }
+hours = { tending = 0.1 }
+knows = { magnesia_lagging = ["high_pressure_engine"], plastic_foam = ["plastics"], slag_wool = ["hot_blast"] }
+mark = "chosen"
+source = "a usual size, from memory: pond ice until August"
+
+[[ask]]
+key = "insulation_cold_store"
+does = "insulation"
+size = { m2 = 1, watts_m2_degree = 0.2, celsius = 40 }
+hours = { tending = 0.1 }
+knows = { magnesia_lagging = ["high_pressure_engine"], plastic_foam = ["plastics"], slag_wool = ["hot_blast"] }
+mark = "chosen"
+source = "a usual size, from memory"
+
+[[ask]]
+key = "insulation_refrigerator"
+does = "insulation"
+size = { m2 = 1, watts_m2_degree = 0.7, celsius = 40 }
+hours = { tending = 0.1 }
+knows = { magnesia_lagging = ["high_pressure_engine"], plastic_foam = ["plastics"], slag_wool = ["hot_blast"] }
+mark = "chosen"
+source = "a usual size, from memory"
+
+[[ask]]
+key = "insulation_hot_water"
+does = "insulation"
+size = { m2 = 1, watts_m2_degree = 1, celsius = 90 }
+hours = { tending = 0.1 }
+knows = { magnesia_lagging = ["high_pressure_engine"], plastic_foam = ["plastics"], slag_wool = ["hot_blast"] }
+mark = "chosen"
+source = "a usual size, from memory"
+
+[[ask]]
+key = "insulation_boiler"
+does = "insulation"
+size = { m2 = 1, watts_m2_degree = 1.2, celsius = 200 }
+hours = { tending = 0.1 }
+knows = { magnesia_lagging = ["high_pressure_engine"], plastic_foam = ["plastics"], slag_wool = ["hot_blast"] }
+mark = "chosen"
+source = "a usual size, from memory"
+
+[[ask]]
+key = "insulation_station"
+does = "insulation"
+size = { m2 = 1, watts_m2_degree = 0.8, celsius = 560 }
+hours = { tending = 0.1 }
+knows = { magnesia_lagging = ["high_pressure_engine"], plastic_foam = ["plastics"], slag_wool = ["hot_blast"] }
+mark = "chosen"
+source = "a usual size, from memory"
+
+[[ask]]
+key = "insulation_furnace"
+does = "insulation"
+size = { m2 = 1, watts_m2_degree = 1.5, celsius = 600 }
+hours = { tending = 0.1 }
+knows = { magnesia_lagging = ["high_pressure_engine"], plastic_foam = ["plastics"], slag_wool = ["hot_blast"] }
+mark = "chosen"
+source = "a usual size, from memory"
+
+# ================================================================ magnets
+
+[[ask]]
+key = "magnet_compass"
+does = "magnet"
+size = { joules = 0.001 }
+hours = { tending = 0.02 }
+knows = { cast_magnet = ["stainless_steel"] }
+mark = "chosen"
+source = "a usual size, from memory"
+
+[[ask]]
+key = "magnet_telegraph"
+does = "magnet"
+size = { joules = 0.02 }
+hours = { tending = 0.05 }
+knows = { cast_magnet = ["stainless_steel"] }
+mark = "chosen"
+source = "a usual size, from memory"
+
+[[ask]]
+key = "magnet_phone"
+does = "magnet"
+size = { joules = 0.01 }
+hours = { tending = 0.05 }
+knows = { cast_magnet = ["stainless_steel"] }
+mark = "chosen"
+source = "a usual size, from memory"
+
+[[ask]]
+key = "magnet_magneto"
+does = "magnet"
+size = { joules = 0.25 }
+hours = { tending = 0.05 }
+knows = { cast_magnet = ["stainless_steel"] }
+mark = "chosen"
+source = "a usual size, from memory: the spark of an engine without a battery"
+
+[[ask]]
+key = "magnet_loudspeaker"
+does = "magnet"
+size = { joules = 0.5 }
+hours = { tending = 0.05 }
+knows = { cast_magnet = ["stainless_steel"] }
+mark = "chosen"
+source = "a usual size, from memory"
+
+[[ask]]
+key = "magnet_drive"
+does = "magnet"
+size = { joules = 0.4 }
+hours = { tending = 0.05 }
+knows = { cast_magnet = ["stainless_steel"] }
+mark = "chosen"
+source = "a usual size, from memory"
+
+[[ask]]
+key = "magnet_motor"
+does = "magnet"
+size = { joules = 2 }
+hours = { tending = 0.05 }
+knows = { cast_magnet = ["stainless_steel"] }
+mark = "chosen"
+source = "a usual size, from memory"
+
+[[ask]]
+key = "magnet_car"
+does = "magnet"
+size = { joules = 20 }
+hours = { tending = 0.05 }
+knows = { cast_magnet = ["stainless_steel"] }
+mark = "chosen"
+source = "a usual size, from memory"
+
+[[ask]]
+key = "magnet_turbine"
+does = "magnet"
+size = { joules = 15000 }
+hours = { tending = 0.05 }
+knows = { cast_magnet = ["stainless_steel"] }
+mark = "chosen"
+source = "a usual size, from memory"
+
+# ================================================================ windows
+
+[[ask]]
+key = "window_house"
+does = "window"
+size = { m2 = 1, high_m = 5 }
+hours = { tending = 0.4 }
+knows = { silica_glass = ["arc_furnace"], strong_glass = ["float_glass"] }
+mark = "chosen"
+source = "a usual size, from memory"
+
+[[ask]]
+key = "window_cottage"
+does = "window"
+size = { m2 = 1, high_m = 3, pane_m = 0.2 }
+hours = { tending = 0.4 }
+knows = { silica_glass = ["arc_furnace"], strong_glass = ["float_glass"] }
+mark = "chosen"
+source = "a usual size, from memory: the glass is blown, so the panes are small"
+
+[[ask]]
+key = "window_shop"
+does = "window"
+size = { m2 = 1, high_m = 3, pane_m = 2 }
+hours = { tending = 0.4 }
+knows = { silica_glass = ["arc_furnace"], strong_glass = ["float_glass"] }
+mark = "chosen"
+source = "a usual size, from memory: one sheet, to show what is inside"
+
+[[ask]]
+key = "window_factory"
+does = "window"
+size = { m2 = 1, high_m = 8, pane_m = 0.5 }
+hours = { tending = 0.4 }
+knows = { silica_glass = ["arc_furnace"], strong_glass = ["float_glass"] }
+mark = "chosen"
+source = "a usual size, from memory"
+
+[[ask]]
+key = "window_hall"
+does = "window"
+size = { m2 = 1, high_m = 8, pane_m = 0.4 }
+hours = { tending = 0.4 }
+knows = { silica_glass = ["arc_furnace"], strong_glass = ["float_glass"] }
+mark = "chosen"
+source = "a usual size, from memory"
+
+[[ask]]
+key = "window_glasshouse"
+does = "window"
+size = { m2 = 1, high_m = 4, pane_m = 0.5 }
+hours = { tending = 0.4 }
+knows = { silica_glass = ["arc_furnace"], strong_glass = ["float_glass"] }
+mark = "chosen"
+source = "a usual size, from memory"
+
+[[ask]]
+key = "window_tower"
+does = "window"
+size = { m2 = 1, high_m = 80, pane_m = 1.5 }
+hours = { tending = 0.4 }
+knows = { silica_glass = ["arc_furnace"], strong_glass = ["float_glass"] }
+mark = "chosen"
+source = "a usual size, from memory"
+

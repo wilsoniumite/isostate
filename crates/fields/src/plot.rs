@@ -1,0 +1,232 @@
+//! What is remembered of each tract, in dense rows of small numbers, so that a whole day of
+//! sixty thousand tracts is a walk along five lists.
+//!
+//! Areas are hectares, weights tonnes, plant food kilograms a hectare.
+
+use base::*;
+use land::Use;
+use serde::{Deserialize, Serialize};
+
+/// No crop, no herd, no kind of tree.
+pub const NONE: u16 = u16::MAX;
+/// No town.
+pub const NOWHERE: u32 = u32::MAX;
+
+// How the farms and the wild use a tract. A place in `Ground`.
+pub const PLOUGH: usize = 0;
+pub const MEADOW: usize = 1;
+pub const PASTURE: usize = 2;
+pub const ORCHARD: usize = 3;
+pub const PLANTED: usize = 4;
+pub const WOOD: usize = 5;
+pub const COMMON: usize = 6;
+pub const IDLE: usize = 7;
+/// Nobody's, whether it was used once or not.
+pub const WILD: usize = 8;
+pub const COVERS: usize = 9;
+
+/// Under which name the land's own book has each of them.
+pub const USES: [Use; COVERS] =
+    [Use::Plough, Use::Meadow, Use::Pasture, Use::Orchard, Use::Planted, Use::Wood, Use::Common, Use::Idle, Use::Wild];
+
+/// Hectares of each cover.
+pub type Ground = [f32; COVERS];
+
+/// Everything somebody farms, without woods and idle ground.
+pub fn farmed(g: &Ground) -> f32 { g[PLOUGH] + g[MEADOW] + g[PASTURE] + g[ORCHARD] + g[PLANTED] + g[COMMON] }
+/// The ground that harvests are taken from and that is fed.
+pub fn tilled(g: &Ground) -> f32 { g[PLOUGH] + g[MEADOW] + g[ORCHARD] }
+
+/// Crops of the plough on one tract at a time. Neighbours grow others.
+pub const FIELDS: usize = 4;
+/// Beside them a place for hay, one for what stands for years, one for coppice.
+pub const HAY: usize = FIELDS;
+pub const TREES: usize = FIELDS + 1;
+pub const COPPICE: usize = FIELDS + 2;
+pub const SLOTS: usize = FIELDS + 3;
+
+/// How far a crop is in its year.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub enum Stage {
+    /// Waiting for its season.
+    #[default]
+    Bare,
+    /// The ground is being made ready and sown.
+    Sowing,
+    Growing,
+    /// Ready, and shedding with every day it waits.
+    Ripe,
+}
+
+/// One crop on one tract.
+#[derive(Clone, Copy, Debug, Serialize, Deserialize)]
+pub struct Slot {
+    pub crop: u16,
+    pub stage: Stage,
+    /// Days of the year on which it is sown and ripe in this place.
+    pub sow: u16,
+    pub reap: u16,
+    pub days: u16,
+    /// Hectares meant for it, still to be sown or reaped, and standing.
+    pub ha: f32,
+    pub todo: f32,
+    pub stands: f32,
+    /// Sums over its days: rain beside the usual, and degrees over the usual.
+    pub rain: f32,
+    pub warm: f32,
+    /// Share of the hoeing and watering that was done, summed over its days.
+    pub care: f32,
+    /// For what stands for years: the share that is old enough to bear.
+    pub bears: f32,
+    /// Tonnes a hectare, once it is ripe.
+    pub gives: f32,
+}
+
+impl Default for Slot {
+    fn default() -> Self {
+        Self { crop: NONE, stage: Stage::Bare, sow: 0, reap: 0, days: 0, ha: 0.0, todo: 0.0, stands: 0.0, rain: 0.0, warm: 0.0, care: 0.0, bears: 1.0, gives: 0.0 }
+    }
+}
+
+impl Slot {
+    pub fn is_free(&self) -> bool { self.crop == NONE }
+    /// Ground it keeps others from using now.
+    pub fn takes(&self) -> f32 {
+        if self.is_free() { return 0.0; }
+        match self.stage {
+            Stage::Bare => 0.0,
+            Stage::Sowing => self.stands + self.todo,
+            Stage::Growing => self.stands,
+            Stage::Ripe => self.stands,
+        }
+    }
+    /// How far it has come from sown to reaped, 0 to 1.
+    pub fn season(&self) -> f32 {
+        match self.stage {
+            Stage::Bare => 0.0,
+            Stage::Sowing => 0.02,
+            Stage::Growing => (self.days as f32 / days_between(self.sow, self.reap).max(1) as f32).clamp(0.02, 0.98),
+            Stage::Ripe => 1.0,
+        }
+    }
+}
+
+/// Days from one day of the year on to the next time it is another.
+pub fn days_between(from: u16, to: u16) -> i32 {
+    let d = (to as i32 - from as i32).rem_euclid(DAYS);
+    if d == 0 { DAYS } else { d }
+}
+pub const DAYS: i32 = calendar::DAYS_IN_YEAR;
+
+/// Plant food that roots can reach, and how sweet the ground is: 1 limed, 0 sour.
+#[derive(Clone, Copy, Debug, Default, Serialize, Deserialize)]
+pub struct Soil {
+    pub food: [f32; 3],
+    pub sweet: f32,
+}
+
+/// Kinds of beast on one tract at a time.
+pub const BEASTS_KEPT: usize = 3;
+
+#[derive(Clone, Copy, Debug, Serialize, Deserialize)]
+pub struct Beasts {
+    pub kind: u16,
+    /// Grown animals there are, and how many the farmer wants.
+    pub heads: f32,
+    pub want: f32,
+}
+impl Default for Beasts {
+    fn default() -> Self { Self { kind: NONE, heads: 0.0, want: 0.0 } }
+}
+
+/// What moves about or comes and goes with the seasons.
+#[derive(Clone, Copy, Debug, Default, Serialize, Deserialize)]
+pub struct Live {
+    pub herds: [Beasts; BEASTS_KEPT],
+    /// Dry tonnes of grass standing on a hectare, and how sound the turf is, 0 to 1.
+    pub sward: f32,
+    pub turf: f32,
+    /// Wild animals beside as many as the tract had when nobody lived there.
+    pub wild: f32,
+    /// Tonnes.
+    pub fish: f32,
+    /// 0 bare to 1 covered.
+    pub snow: f32,
+}
+
+/// Trees by age: fifths, of which the first four are quarters of the time a kind needs to
+/// grow up and the last is everything older.
+pub const AGES: usize = 5;
+/// What stands on a hectare of each age beside a grown wood. Slow, quick, slow.
+pub const GROWN: [f32; AGES] = [0.03, 0.24, 0.56, 0.84, 1.0];
+/// From here on a wood is worth felling.
+pub const RIPE: usize = 3;
+
+/// Standing timber.
+#[derive(Clone, Copy, Debug, Serialize, Deserialize)]
+pub struct Woods {
+    /// What came by itself, and hectares of it by age. It stands on wild and idle ground,
+    /// in woods that somebody holds, and on commons.
+    pub kind: u16,
+    pub ages: [f32; AGES],
+    /// What was planted in rows.
+    pub plant: u16,
+    pub rows: [f32; AGES],
+}
+impl Default for Woods {
+    fn default() -> Self { Self { kind: NONE, ages: [0.0; AGES], plant: NONE, rows: [0.0; AGES] } }
+}
+
+/// The way to market: pounds for a tonne, and kilometres.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Serialize, Deserialize)]
+pub struct Road {
+    pub tonne: f32,
+    pub km: f32,
+}
+
+/// What a farmer thinks of once a year.
+#[derive(Clone, Debug, Default, Serialize, Deserialize)]
+pub struct Farm {
+    pub key: Key,
+    /// Cut into others. Its row stays empty for ever.
+    pub gone: bool,
+    pub area_ha: f32,
+    pub road: Road,
+    /// Which crop on which share of the ploughland. The rest lies fallow.
+    pub plan: [(u16, f32); FIELDS],
+    /// Hectares with drains, with water led to them, and laid out in terraces.
+    pub drained: f32,
+    pub watered: f32,
+    pub stepped: f32,
+    /// Ground works that were asked for and are not finished.
+    pub digging: bool,
+    /// Pounds a hectare a year, and its parts: sales, work, carriage, all else.
+    pub rent: f32,
+    pub parts: [f32; 4],
+    /// Tonnes wanted and not yet spread: lime, fertiliser, bought dung.
+    pub feeds: [f32; 3],
+    /// Since when it has sold where it sells.
+    pub sells_since: Day,
+    /// Pounds a hectare that the next best market would leave, and which it is.
+    pub beside: Option<(TownId, f32)>,
+}
+
+/// Something found out about a town's tracts that has to be done to them afterwards.
+#[derive(Clone, Copy, Debug)]
+pub enum Change {
+    /// Hectares felled of one age, of the natural wood or of planted rows.
+    Fell { tract: u32, rows: bool, age: usize, ha: f32 },
+    /// Share of the wild animals taken.
+    Hunt { tract: u32, share: f32 },
+    Fish { tract: u32, tonnes: f32 },
+    /// Shares of the wanted lime, fertiliser and dung that came.
+    Spread { tract: u32, share: [f32; 3] },
+}
+
+impl Farm {
+    /// Shares of the tilled ground with drains, ditches and terraces.
+    pub fn works(&self, tilled: f32) -> [f64; 3] {
+        let of = |ha: f32| if ha <= 0.0 { 0.0 } else { (ha / tilled.max(ha)) as f64 };
+        [of(self.drained), of(self.watered), of(self.stepped)]
+    }
+}

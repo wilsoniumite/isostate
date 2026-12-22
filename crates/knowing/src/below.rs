@@ -1,0 +1,302 @@
+//! What lies in the ground, and what of it people know (design page 14).
+//!
+//! The land holds every bed from the first day. Here stands which of them somebody has
+//! seen: because it shows and people live or pass there, because a shaft or a cutting laid
+//! it bare, or because somebody bored for it ([`crate::search`]). A find is soon known to
+//! the whole region, so it is written down once and not town by town.
+
+use crate::{Knowing, given::*, seen::ROUND};
+use base::geo::Bounds;
+use base::*;
+use board::{Board, Call, Happening, LodeLine, Look, Night, Opening, ProjectWhat, Start, Thing, Tray, What};
+use land::Land;
+use serde::{Deserialize, Serialize};
+use std::collections::BTreeMap;
+use ways::PieceWhat;
+
+#[derive(Clone, Debug, Default, Serialize, Deserialize)]
+pub(crate) struct Below {
+    beds: Table<BedId, Vein>,
+    /// Holes being bored, for what, and how likely they are thought to be.
+    pub boring: Vec<Boring>,
+    pub wanted: Vec<crate::search::Wanted>,
+    /// Beds nobody knows of, by boxes of ten kilometres. Built anew after reading.
+    #[serde(skip)]
+    boxes: BTreeMap<(i32, i32), Vec<BedId>>,
+    #[serde(skip)]
+    boxed: usize,
+}
+
+#[derive(Clone, Copy, Debug, Default, Serialize, Deserialize)]
+struct Vein {
+    found: Option<Day>,
+    by: Option<TownId>,
+    /// Share of the bed that has been seen.
+    share: f32,
+    /// Tonnes there at the last look, and dug in the year before it.
+    left_t: f64,
+    dug_t: f64,
+}
+
+#[derive(Clone, Copy, Debug, Serialize, Deserialize)]
+pub(crate) struct Boring { pub since: Day, pub ore: OreId, pub likely: f32, pub at: Spot, pub holder: Party }
+
+/// Side of a box, in centimetres.
+const BOX_CM: i32 = 10 * geo::CM_IN_KM as i32;
+
+fn box_of(s: Spot) -> (i32, i32) { (s.x.div_euclid(BOX_CM), s.y.div_euclid(BOX_CM)) }
+
+fn tonnes(land: &Land, bed: BedId) -> f64 { land.beds[bed].left.iter().map(|a| a.to_f64()).sum() }
+
+fn apart(a: &Bounds, s: Spot) -> f64 {
+    Spot::new(s.x.clamp(a.lo.x, a.hi.x.max(a.lo.x)), s.y.clamp(a.lo.y, a.hi.y.max(a.lo.y))).far(s)
+}
+
+impl Below {
+    /// Follows the land: beds can be laid down by the player's hand.
+    pub fn keep_up(&mut self, land: &Land) {
+        for bed in (self.beds.len()..land.beds.len()).map(BedId::new) {
+            self.beds.add(Vein { left_t: tonnes(land, bed), ..Vein::default() });
+        }
+        if self.boxed == self.beds.len() { return; }
+        self.boxes.clear();
+        for bed in self.beds.ids().filter(|b| self.beds[*b].found.is_none()) {
+            let b = land.beds[bed].edge.bounds();
+            if land.beds[bed].edge.0.is_empty() { continue; }
+            let (lo, hi) = (box_of(b.lo), box_of(b.hi));
+            for x in lo.0..=hi.0 {
+                for y in lo.1..=hi.1 { self.boxes.entry((x, y)).or_default().push(bed); }
+            }
+        }
+        self.boxed = self.beds.len();
+    }
+
+    pub fn is_known(&self, bed: BedId) -> bool { self.beds.get(bed).is_some_and(|v| v.found.is_some()) }
+    pub fn known(&self) -> impl Iterator<Item = BedId> + '_ { self.beds.iter().filter(|(_, v)| v.found.is_some()).map(|(b, _)| b) }
+    pub fn known_t(&self, land: &Land, bed: BedId) -> f64 { tonnes(land, bed) * self.beds[bed].share as f64 }
+    pub fn dug_t(&self, bed: BedId) -> f64 { self.beds[bed].dug_t }
+
+    /// Beds nobody knows of within so many metres of a spot, seen from above.
+    fn hidden_near(&self, land: &Land, at: Spot, within_m: f64) -> Vec<BedId> {
+        let around = Bounds::of(&[at]).grown(within_m);
+        let (lo, hi) = (box_of(around.lo), box_of(around.hi));
+        let mut out = Vec::new();
+        for x in lo.0..=hi.0 {
+            for y in lo.1..=hi.1 {
+                let Some(beds) = self.boxes.get(&(x, y)) else { continue };
+                out.extend(beds.iter().copied().filter(|b| !self.is_known(*b) && apart(&land.beds[*b].edge.bounds(), at) <= within_m));
+            }
+        }
+        out.sort_unstable();
+        out.dedup();
+        out
+    }
+    /// Beds nobody knows of that a hole of this depth would go into.
+    pub fn hidden_under(&self, land: &Land, at: Spot, deep_m: f64) -> Vec<BedId> {
+        let mut beds = self.hidden_near(land, at, 0.0);
+        beds.retain(|b| land.beds[*b].edge.holds(at) && land.lode_top_m(*b, at).is_some_and(|top| top <= deep_m));
+        beds
+    }
+
+    pub fn post(&self, land: &Land, board: &mut Board) {
+        board.lodes.grow_to(self.beds.len(), LodeLine::default());
+        for (bed, v) in self.beds.iter() {
+            let known_t = if v.found.is_some() && land.beds.get(bed).is_some() { self.known_t(land, bed) } else { 0.0 };
+            board.lodes[bed] = LodeLine {
+                found: v.found,
+                by: v.by,
+                known_t,
+                dug_t: v.dug_t,
+                years_left: (v.dug_t > 0.0 && v.found.is_some()).then(|| (known_t / v.dug_t) as f32),
+            };
+        }
+    }
+
+    pub fn check(&self) -> Vec<String> {
+        let odd = |v: &Vein| !(0.0..=1.0).contains(&v.share) || !v.dug_t.is_finite() || v.dug_t < 0.0;
+        self.beds.iter().filter(|(_, v)| odd(v)).map(|(b, _)| format!("bed {} is known in a share that cannot be", b.0)).collect()
+    }
+}
+
+/// What the region knows of its ground on the first day: in old country every bed that
+/// shows, on new land those within a day's journey of the landing. Never a hidden seam.
+pub(crate) fn first_day(k: &mut Knowing, look: &Look, opening: &Opening) {
+    k.below.keep_up(look.land);
+    let mut old = vec![false; look.land.tracts.len()];
+    for t in &opening.old_country {
+        if let Some(o) = old.get_mut(t.index()) { *o = true; }
+    }
+    let day = look.given(&DAYS_JOURNEY_KM) * 1000.0;
+    for bed in look.land.beds.ids() {
+        let lode = &look.land.beds[bed];
+        if !lode.bed.shows || lode.edge.0.is_empty() { continue; }
+        let near = opening
+            .towns
+            .iter()
+            .enumerate()
+            .map(|(i, t)| (apart(&lode.edge.bounds(), t.at), TownId::new(i)))
+            .min_by(|a, b| a.0.total_cmp(&b.0).then(a.1.cmp(&b.1)));
+        let known = match opening.beginning.start {
+            Start::NewLand => near.is_some_and(|n| n.0 <= day),
+            _ => look.land.tracts_in(&lode.edge).iter().any(|t| old[t.index()]),
+        };
+        if known {
+            let v = &mut k.below.beds[bed];
+            v.found = Some(look.day);
+            v.by = near.map(|n| n.1);
+            // People have dug there for longer than anybody remembers.
+            v.share = 0.5;
+        }
+    }
+}
+
+/// Somebody has seen it. From tomorrow the region knows.
+pub(crate) fn find(k: &mut Knowing, look: &Look, tray: &mut Tray, bed: BedId, by: Option<TownId>, at: Option<Spot>, because: Said) {
+    if k.below.is_known(bed) || look.land.beds.get(bed).is_none() { return; }
+    k.below.keep_up(look.land);
+    let v = &mut k.below.beds[bed];
+    v.found = Some(look.day);
+    v.by = by;
+    v.share = look.given(&KNOWN_AT_FIRST) as f32;
+    v.left_t = tonnes(look.land, bed);
+    let ore = look.land.beds[bed].bed.ore;
+    tray.call(Call::Found { bed, by });
+    let mut of = vec![Thing::Bed(bed)];
+    of.extend(by.map(Thing::Town));
+    let mut said = Said::new(if by.is_some() { "knowing.found.near" } else { "knowing.found" }).with(Arg::Ore(ore));
+    if let Some(t) = by { said = said.with(Arg::Town(t)); }
+    // Whether it is news goes by whether anybody was looking for it.
+    let sought = k.below.wanted.iter().any(|w| w.ore == ore);
+    let key = look.facts.ores.get(ore).is_some_and(|o| o.key_ground);
+    tray.tell(Happening {
+        day: look.day,
+        what: What::OreFound,
+        of,
+        at: Some(at.unwrap_or_else(|| look.land.beds[bed].edge.middle())),
+        said,
+        because: Some(because),
+        weight: if sought { 2.0 } else if key { 1.0 } else { 0.4 },
+    });
+}
+
+pub(crate) fn today(k: &mut Knowing, look: &Look, tray: &mut Tray) {
+    k.below.keep_up(look.land);
+    for bed in k.below.beds.ids() {
+        let Some(lode) = look.land.beds.get(bed) else { continue };
+        if k.below.is_known(bed) {
+            if look.turn(lode.bed.key, ROUND, "what is left of it") { left(k, look, bed); }
+        } else if lode.bed.shows && look.turn(lode.bed.key, NOTICED_EVERY, "somebody may see it") {
+            notice(k, look, tray, bed);
+        }
+    }
+    mines(k, look, tray);
+}
+
+/// Days between two draws of whether a bed that shows is noticed. The likelihood is
+/// reckoned for just as long, so it decides nothing.
+const NOTICED_EVERY: i32 = 180;
+
+/// How much is known of a bed grows as it is dug.
+fn left(k: &mut Knowing, look: &Look, bed: BedId) {
+    let now = tonnes(look.land, bed);
+    let month = ROUND as f64 / calendar::DAYS_IN_YEAR as f64;
+    let shows = 1.0 - maths::exp(-look.given(&KNOWN_BY_DIGGING) * month);
+    let v = &mut k.below.beds[bed];
+    let dug = (v.left_t - now).max(0.0);
+    v.left_t = now;
+    // The last year, gliding.
+    v.dug_t = (v.dug_t * (1.0 - month) + dug).max(0.0);
+    if dug > 0.0 { v.share += (1.0 - v.share) * shows as f32; }
+}
+
+/// Ore that shows, and whoever lives on it or goes by.
+fn notice(k: &mut Knowing, look: &Look, tray: &mut Tray, bed: BedId) {
+    let lode = &look.land.beds[bed];
+    let bounds = lode.edge.bounds();
+    let mut eyes = 0.0;
+    let mut most: (f64, Option<TownId>) = (0.0, None);
+    for t in look.land.tracts_in(&lode.edge) {
+        let Some(line) = look.board.tracts.get(t) else { continue };
+        let hands = line.hands as f64;
+        eyes += hands;
+        if hands > most.0 && line.market.is_some() { most = (hands, line.market); }
+    }
+    for l in look.ways.links_in(&bounds, look.day) {
+        let Some(link) = look.ways.links.get(l) else { continue };
+        eyes += (link.people[0] + link.people[1]) as f64 * look.given(&PASSER);
+    }
+    let stroll = look.given(&STROLL_KM).max(1e-6);
+    let mut near: (f64, Option<TownId>) = (f64::INFINITY, None);
+    for (t, line) in look.board.towns_alive() {
+        let km = apart(&bounds, line.middle) / 1000.0;
+        // Fewer go so far, the farther it is.
+        eyes += line.people as f64 * maths::exp(-km / stroll) * look.given(&PASSER);
+        if km < near.0 { near = (km, Some(t)); }
+    }
+    let likely = 1.0 - maths::exp(-look.given(&NOTICES) * eyes * NOTICED_EVERY as f64 / calendar::DAYS_IN_YEAR as f64);
+    if !look.luck(lode.bed.key, "is seen for what it is").happens(likely) { return; }
+    let because = Said::new(if most.1.is_some() { "knowing.because.shows" } else { "knowing.because.passed" });
+    find(k, look, tray, bed, most.1.or(near.1), None, because);
+}
+
+/// A thirtieth of all mines each day: what they dig is known, and their headings show what
+/// lies round about.
+fn mines(k: &mut Knowing, look: &Look, tray: &mut Tray) {
+    let at = look.day.0.rem_euclid(ROUND) as usize;
+    let likely = 1.0 - maths::exp(-look.given(&SHAFT_FINDS) * ROUND as f64 / calendar::DAYS_IN_YEAR as f64);
+    for w in look.board.works.rows().iter().skip(at).step_by(ROUND as usize) {
+        let Some(bed) = w.lode else { continue };
+        let gate = w.site.and_then(|s| look.land.sites.get(s)).map(|s| s.gate);
+        if !k.below.is_known(bed) { find(k, look, tray, bed, Some(w.town), gate, Said::new("knowing.because.dug").with(Arg::Town(w.town))); }
+        let Some(gate) = gate else { continue };
+        for other in k.below.hidden_near(look.land, gate, look.given(&SHAFT_SEES_M)) {
+            let Some(top) = look.land.lode_top_m(other, gate) else { continue };
+            if top > w.depth_m as f64 { continue; }
+            if look.luck(w.key, "a heading shows").who(look.land.beds[other].bed.key).happens(likely) {
+                find(k, look, tray, other, Some(w.town), Some(gate), Said::new("knowing.because.shaft").with(Arg::Town(w.town)));
+            }
+        }
+    }
+}
+
+/// Something is finished: a cutting lays rock bare, and a borehole tells of one spot.
+pub(crate) fn built(k: &mut Knowing, look: &Look, tray: &mut Tray, what: &ProjectWhat, town: TownId, link: Option<LinkId>) {
+    match what {
+        ProjectWhat::Way { line, .. } => {
+            /// Metres between two looks along a cutting.
+            const STEP_M: f64 = 200.0;
+            for p in line.pieces.iter().filter(|p| matches!(p.what, PieceWhat::Cutting | PieceWhat::Tunnel)) {
+                let long = (p.to_m - p.from_m).max(0.0) as f64;
+                let looks = (long / STEP_M).ceil().max(1.0) as usize;
+                for i in 0..looks {
+                    let Some((spot, _)) = line.line.at(p.from_m as f64 + (i as f64 + 0.5) * long / looks as f64) else { continue };
+                    for bed in k.below.hidden_under(look.land, spot, p.high_m as f64) {
+                        let because = match link {
+                            Some(l) => Said::new("knowing.because.cutting").with(Arg::Link(l)),
+                            None => Said::new("knowing.because.digging"),
+                        };
+                        find(k, look, tray, bed, Some(town), Some(spot), because);
+                    }
+                }
+            }
+        }
+        ProjectWhat::Bore { at, deep_m } => {
+            let sought = k.below.boring.iter().position(|b| b.at == *at).map(|i| k.below.boring.remove(i));
+            let beds = k.below.hidden_under(look.land, *at, *deep_m as f64);
+            for bed in &beds {
+                let because = Said::new("knowing.because.bore").with(Arg::Number(*deep_m as f64, Unit::Metres));
+                find(k, look, tray, *bed, Some(town), Some(*at), because);
+            }
+            if beds.is_empty() {
+                let mut said = Said::new(if sought.is_some() { "knowing.dry.sought" } else { "knowing.dry" }).with(Arg::Number(*deep_m as f64, Unit::Metres));
+                if let Some(b) = sought { said = said.with(Arg::Ore(b.ore)); }
+                let of = look.land.tract_at(*at).map(Thing::Tract).into_iter().chain([Thing::Town(town)]).collect();
+                tray.tell(Happening { day: look.day, what: What::HoleDry, of, at: Some(*at), said, because: None, weight: 0.3 });
+            }
+        }
+        _ => {}
+    }
+}
+
+/// Night asks for nothing but the ground.
+pub(crate) fn post(k: &Knowing, night: &Night, board: &mut Board) { k.below.post(night.land, board); }

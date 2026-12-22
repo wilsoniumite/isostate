@@ -1,0 +1,627 @@
+# Herds: what one grown animal gives and eats in a year (design page 5).
+#
+# gives    What it gives while it lives, for a grown animal of a usual herd in 1750, with
+#          the dry and the barren among them. Better breeds come of ideas (`herd.gives`).
+#          Manure is only what can be gathered from yards and byres; the rest falls on the
+#          pasture by itself. Pull is not a good: whoever ploughs with oxen or horses keeps
+#          them as teams (the helpers at the end of this file).
+# killed   What one beast gives a farm that kills it in its own yard. A slaughterhouse has
+#          recipes of its own in goods/food.toml, which take the living animal. The two
+#          agree by weight. Lard, suet and dripping all stand as tallow.
+# eats_t   Tonnes of dry feed a year, and `grass` the share of it that pasture, stubble and
+#          hay can be. What is left has to be grain, roots or bought feed.
+# hours_a_year  Herding, feeding, mucking out, milking and shearing for one grown animal in a
+#          herd of the usual size of 1750.
+# limits   Read as in plants.toml. They say where a herd thrives without a warm shed.
+
+[[herd]]
+key = "dairy_cows"
+good = "cattle"
+gives = { milk = 1.3, manure = 5.0 }
+killed = { meat = 0.19, hides = 0.028, tallow = 0.022 }
+eats_t = 3.4
+grass = 0.9
+young_a_year = 0.8
+grown_years = 3.0
+hours_a_year = 170.0
+limits = { coldest_month_c = [-22.0, 22.0], warmest_month_c = [9.0, 31.0], warm_months = 2.0, rain_mm = [450.0, 3500.0], driest_months = 5.0, wetness = [0.15, 0.85], steepest = 0.5 }
+walks_km = 14.0
+mark = "unchecked"
+source = "Some 280 gallons a cow a year above what the calf takes; two milkings of ten minutes a day are 120 hours, the byre and the hay the rest. From memory of English dairies"
+
+[[herd]]
+key = "beef_cattle"
+good = "cattle"
+gives = { manure = 1.5 }
+killed = { meat = 0.2, hides = 0.029, tallow = 0.03 }
+eats_t = 2.7
+grass = 1.0
+young_a_year = 0.75
+grown_years = 4.0
+hours_a_year = 14.0
+limits = { coldest_month_c = [-26.0, 28.0], warmest_month_c = [9.0, 35.0], warm_months = 2.0, rain_mm = [230.0, 3500.0], driest_months = 9.0, wetness = [0.05, 0.85], steepest = 0.6 }
+walks_km = 20.0
+mark = "unchecked"
+source = "Hill and range cattle that live out: one herder to 150 or 200 head. Drovers made 12 to 15 miles a day. From memory"
+
+[[herd]]
+key = "oxen"
+good = "oxen"
+gives = { manure = 4.0 }
+killed = { meat = 0.24, hides = 0.036, tallow = 0.028 }
+eats_t = 4.0
+grass = 0.88
+young_a_year = 0.4
+grown_years = 4.0
+hours_a_year = 60.0
+limits = { coldest_month_c = [-22.0, 28.0], warmest_month_c = [9.0, 35.0], warm_months = 2.0, rain_mm = [300.0, 3500.0], driest_months = 9.0, wetness = [0.05, 0.9], steepest = 0.5 }
+walks_km = 18.0
+mark = "unchecked"
+source = "Cows kept to breed steers, and the steers broken to the yoke at three. Fewer young than other cattle because half of them are heifers. Nearest kin: beef cattle. From memory"
+
+[[herd]]
+key = "horses"
+good = "horses"
+gives = { manure = 5.0 }
+killed = { hides = 0.028, tallow = 0.008, cattle_feed = 0.05 }
+eats_t = 4.4
+grass = 0.65
+young_a_year = 0.5
+grown_years = 4.0
+hours_a_year = 140.0
+limits = { coldest_month_c = [-28.0, 20.0], warmest_month_c = [9.0, 32.0], warm_months = 2.0, rain_mm = [200.0, 2500.0], driest_months = 7.0, wetness = [0.03, 0.75], steepest = 0.5 }
+walks_km = 35.0
+mark = "unchecked"
+source = "A mare in two has a foal; a working horse needs a third of its feed as oats or beans. The carcass is boiled for the dogs, counted dry. From memory"
+
+[[herd]]
+key = "sheep"
+good = "sheep"
+gives = { wool = 0.0021, manure = 0.25 }
+killed = { meat = 0.018, hides = 0.0032, tallow = 0.0025 }
+eats_t = 0.45
+grass = 1.0
+young_a_year = 0.95
+grown_years = 1.5
+hours_a_year = 5.0
+limits = { coldest_month_c = [-20.0, 20.0], warmest_month_c = [8.0, 32.0], warm_months = 1.0, rain_mm = [200.0, 2200.0], driest_months = 8.0, wetness = [0.02, 0.6], steepest = 1.0 }
+walks_km = 14.0
+mark = "unchecked"
+source = "Wool in the grease, 4 to 5 lb a fleece. A shepherd and his dog mind 400 to 600; lambing, washing and shearing are two hours a head. From memory"
+
+[[herd]]
+key = "goats"
+good = "goats"
+gives = { milk = 0.13, wool = 0.0003, manure = 0.2 }
+killed = { meat = 0.015, hides = 0.0026, tallow = 0.0012 }
+eats_t = 0.42
+grass = 1.0
+young_a_year = 1.3
+grown_years = 1.3
+hours_a_year = 16.0
+limits = { coldest_month_c = [-9.0, 30.0], warmest_month_c = [15.0, 40.0], warm_months = 4.0, rain_mm = [80.0, 1700.0], driest_months = 11.0, wetness = [0.0, 0.5], steepest = 1.6 }
+walks_km = 16.0
+mark = "unchecked"
+source = "Goats live on thorn and scrub where a cow would starve. Milked by hand. Nearest kin: sheep. From memory"
+
+[[herd]]
+key = "pigs"
+good = "pigs"
+gives = { manure = 0.9 }
+killed = { meat = 0.064, tallow = 0.01, hides = 0.002 }
+eats_t = 0.65
+grass = 0.15
+young_a_year = 4.0
+grown_years = 1.0
+hours_a_year = 14.0
+limits = { coldest_month_c = [-20.0, 29.0], warmest_month_c = [11.0, 34.0], warm_months = 3.0, rain_mm = [350.0, 4500.0], driest_months = 7.0, wetness = [0.1, 0.95], steepest = 0.6 }
+walks_km = 11.0
+mark = "unchecked"
+source = "Four in a herd of ten are sows with eight or nine that live. They eat what people can eat too, and otherwise acorns, whey and scraps, counted as grass. From memory"
+
+[[herd]]
+key = "hens"
+good = "poultry"
+gives = { eggs = 0.0042, manure = 0.02 }
+killed = { meat = 0.0012 }
+eats_t = 0.034
+grass = 0.35
+young_a_year = 7.0
+grown_years = 0.5
+hours_a_year = 1.6
+limits = { coldest_month_c = [-18.0, 30.0], warmest_month_c = [11.0, 37.0], warm_months = 3.0, rain_mm = [120.0, 4500.0], driest_months = 11.0, wetness = [0.0, 0.85], steepest = 0.7 }
+walks_km = 8.0
+mark = "unchecked"
+source = "Hens, ducks and geese of a yard: some 80 eggs a year of 53 grams; a third of their food is what they scratch up. From memory"
+
+[[herd]]
+key = "camels"
+good = "camels"
+gives = { milk = 0.5, wool = 0.002, manure = 1.0 }
+killed = { meat = 0.2, hides = 0.03, tallow = 0.03 }
+eats_t = 3.0
+grass = 1.0
+young_a_year = 0.4
+grown_years = 5.0
+hours_a_year = 45.0
+limits = { coldest_month_c = [-20.0, 28.0], warmest_month_c = [21.0, 42.0], warm_months = 5.0, rain_mm = [15.0, 550.0], driest_months = 12.0, wetness = [0.0, 0.4], steepest = 0.4 }
+walks_km = 35.0
+mark = "unchecked"
+source = "Dromedaries, and the two-humped kind where winters are hard. A herder to 25 or 30, moving after the rains. From memory"
+
+[[herd]]
+key = "reindeer"
+good = "reindeer"
+gives = { milk = 0.02 }
+killed = { meat = 0.045, hides = 0.006, tallow = 0.003 }
+eats_t = 0.9
+grass = 1.0
+young_a_year = 0.6
+grown_years = 3.0
+hours_a_year = 14.0
+limits = { coldest_month_c = [-45.0, -4.0], warmest_month_c = [3.0, 20.0], warm_months = 0.0, rain_mm = [120.0, 1500.0], driest_months = 4.0, wetness = [0.05, 0.95], steepest = 0.8 }
+walks_km = 25.0
+mark = "unchecked"
+source = "A family with 200 to 300 head, moving with them from the woods to the coast and back. The grass is lichen for half of the year. From memory"
+
+[[herd]]
+key = "water_buffalo"
+good = "buffaloes"
+gives = { milk = 0.6, manure = 5.0 }
+killed = { meat = 0.2, hides = 0.045, tallow = 0.025 }
+eats_t = 4.0
+grass = 0.92
+young_a_year = 0.55
+grown_years = 4.0
+hours_a_year = 110.0
+limits = { coldest_month_c = [8.0, 29.0], warmest_month_c = [21.0, 36.0], warm_months = 10.0, rain_mm = [800.0, 6000.0], driest_months = 8.0, wetness = [0.35, 1.0], steepest = 0.3 }
+walks_km = 14.0
+mark = "unchecked"
+source = "The ox and the cow of the wet rice lands in one. Nearest kin: oxen and dairy cows. From memory"
+
+[[herd]]
+key = "bees"
+good = "bees"
+gives = { beeswax = 0.0005, sugar = 0.006 }
+eats_t = 1.0
+grass = 1.0
+young_a_year = 1.0
+grown_years = 1.0
+hours_a_year = 7.0
+limits = { coldest_month_c = [-20.0, 28.0], warmest_month_c = [13.0, 35.0], warm_months = 4.0, rain_mm = [250.0, 3000.0], driest_months = 8.0, wetness = [0.05, 0.8], steepest = 1.0 }
+mark = "unchecked"
+source = "One is a hive in straw or a log. Eight kilograms of honey counted as the sugar in it, and a pound of wax. What it eats stands for the flowers of a third of a hectare: a guess, without which a parish could hold hives without end. From memory"
+
+# ================================================================ teams and farm machines
+#
+# These take over work that crops.toml and the herds above count by hand. All of them stand
+# at the trade `farmhand`. Which parts of the farm's work each one takes stands under `does`,
+# and `task` is what that counts as: `plough` is hauling, and all else is tending. `share` is
+# the share OF THAT PART which the machine can do at all, on ground level enough.
+#
+# does_hours  hours of the hand work in crops.toml that one hour of the machine does.
+# burns       by the hour. A beast at work eats all year for its working hours, and wears
+#             out: a horse 2,200 hours a year for twelve years, an ox 1,200 hours a year for
+#             six and is then sold fat, so only half of it is lost.
+# minding     everybody who walks with it.
+
+# ---- plough (hauling)
+
+[[helper]]
+key = "ox_team"
+good = "plough"
+task = "hauling"
+at = ["farmhand"]
+does = ["plough", "cart"]
+share = 0.95
+does_hours = 6.0
+minding = { tending = 1.7 }
+life_hours = 9000.0
+burns = { hay = 0.002, straw = 0.001, oxen = 0.00014 }
+upkeep_share = 0.6
+mark = "unchecked"
+source = "Two oxen, a man, and a boy most of the time: two ploughings and the harrowing of a hectare in some 55 hours, for the 340 of a spade. From memory"
+
+[[helper]]
+key = "buffalo_team"
+good = "plough"
+task = "hauling"
+at = ["farmhand"]
+does = ["plough", "cart"]
+share = 0.9
+does_hours = 6.0
+minding = { tending = 1.2 }
+life_hours = 6000.0
+burns = { straw = 0.002, hay = 0.001, buffaloes = 0.0001 }
+upkeep_share = 0.6
+mark = "unchecked"
+source = "One buffalo puddles a hectare of paddy in 70 to 80 hours, for the 450 of a hoe. Nearest kin: the ox team. From memory"
+
+[[helper]]
+key = "camel_team"
+good = "plough"
+task = "hauling"
+at = ["farmhand"]
+does = ["plough", "cart"]
+share = 0.85
+does_hours = 5.0
+minding = { tending = 1.2 }
+life_hours = 9000.0
+burns = { straw = 0.0015, camels = 0.00008 }
+upkeep_share = 0.6
+mark = "unchecked"
+source = "One camel before a light plough in dry country. Nearest kin: the ox team. From memory"
+
+[[helper]]
+key = "horse_team"
+good = "plough"
+task = "hauling"
+at = ["farmhand"]
+does = ["plough", "cart"]
+share = 0.95
+does_hours = 7.5
+minding = { tending = 1.2 }
+life_hours = 9000.0
+burns = { hay = 0.0027, oats = 0.0014, horses = 0.00008 }
+upkeep_share = 0.6
+mark = "unchecked"
+source = "Two horses and one man an acre a day at each ploughing, 45 hours a hectare with the harrow. From memory"
+
+[[helper]]
+key = "tractor"
+good = "tractor"
+task = "hauling"
+at = ["farmhand"]
+does = ["plough", "cart"]
+share = 0.96
+does_hours = 55.0
+minding = { tending = 1.05 }
+life_hours = 9000.0
+burns = { petrol = 0.006 }
+upkeep_share = 1.0
+knows = ["tractor"]
+mark = "unchecked"
+source = "Two furrows at 4 km an hour, about a quarter of a hectare an hour, and the harrow after it. From memory of the Fordson"
+
+[[helper]]
+key = "tractor_diesel"
+good = "tractor"
+task = "hauling"
+at = ["farmhand"]
+does = ["plough", "cart"]
+share = 0.98
+does_hours = 160.0
+minding = { tending = 1.05 }
+life_hours = 12000.0
+burns = { diesel = 0.011 }
+upkeep_share = 0.9
+knows = ["tractor", "diesel_engine", "air_tyres"]
+mark = "unchecked"
+source = "50 kW, three to four furrows, on air tyres: a hectare ready for seed in two hours. From memory"
+
+[[helper]]
+key = "tractor_steered"
+good = "tractor"
+task = "hauling"
+at = ["farmhand"]
+does = ["plough"]
+share = 0.99
+does_hours = 260.0
+minding = { tending = 0.9 }
+life_hours = 14000.0
+burns = { diesel = 0.014 }
+upkeep_share = 1.4
+knows = ["tractor", "diesel_engine", "air_tyres", "satellite_steering"]
+mark = "unchecked"
+source = "No strip worked twice, and work goes on by night; the upkeep holds its instruments. From memory"
+
+[[helper]]
+key = "tractor_alone"
+good = "tractor"
+task = "hauling"
+at = ["farmhand"]
+does = ["plough"]
+share = 0.99
+does_hours = 260.0
+minding = { tending = 0.08, judging = 0.03 }
+life_hours = 16000.0
+burns = { diesel = 0.014 }
+upkeep_share = 1.8
+knows = ["satellite_steering", "driverless", "air_tyres"]
+mark = "chosen"
+source = "A guess: one person watches ten machines from the yard"
+
+# ---- sow, weed (tending)
+
+[[helper]]
+key = "seed_drill"
+good = "seed_drill"
+task = "tending"
+at = ["farmhand"]
+does = ["sow"]
+share = 0.9
+does_hours = 10.0
+minding = { tending = 1.6 }
+life_hours = 4000.0
+burns = { hay = 0.0014, oats = 0.0007, horses = 0.00004 }
+upkeep_share = 0.6
+knows = ["seed_drill"]
+mark = "unchecked"
+source = "SOW. A horse, a man and often a boy, a third of a hectare an hour. Its larger gain is in seed saved and rows that can be hoed. From memory"
+
+[[helper]]
+key = "horse_hoe"
+good = "plough"
+task = "tending"
+at = ["farmhand"]
+does = ["weed"]
+share = 0.65
+does_hours = 8.0
+minding = { tending = 1.3 }
+life_hours = 6000.0
+burns = { hay = 0.0014, oats = 0.0007, horses = 0.00004 }
+upkeep_share = 0.6
+knows = ["seed_drill"]
+mark = "unchecked"
+source = "WEED, between rows that a drill has made: turnips, beet, maize, potatoes. The hoe is a light plough. From memory"
+
+[[helper]]
+key = "tractor_rows"
+good = "tractor"
+task = "tending"
+at = ["farmhand"]
+does = ["sow", "weed"]
+share = 0.9
+does_hours = 45.0
+minding = { tending = 1.2 }
+life_hours = 10000.0
+burns = { diesel = 0.007 }
+upkeep_share = 1.2
+knows = ["tractor", "seed_drill", "diesel_engine"]
+mark = "unchecked"
+source = "SOW and WEED: a wide drill or hoe behind a tractor, 1.2 hectares an hour. From memory"
+
+[[helper]]
+key = "sprayer"
+good = "tractor"
+task = "tending"
+at = ["farmhand"]
+does = ["weed"]
+share = 0.95
+does_hours = 220.0
+minding = { tending = 1.2 }
+life_hours = 10000.0
+burns = { diesel = 0.007, pesticides = 0.005 }
+upkeep_share = 1.2
+knows = ["tractor", "bred_seed", "coal_tar_dyes"]
+mark = "unchecked"
+source = "WEED: four or five hectares an hour at a kilogram of weedkiller each, from about 1946. Its chemistry came out of the dye works. From memory"
+
+[[helper]]
+key = "water_pump"
+good = "pumps"
+task = "tending"
+at = ["farmhand"]
+does = ["water"]
+share = 0.8
+does_hours = 12.0
+minding = { tending = 0.5 }
+life_hours = 25000.0
+power_kwh = 1.5
+upkeep_share = 0.8
+mark = "unchecked"
+source = "WATER: a man with a treadle or a bucket lifts some 5 cubic metres an hour by 2 m, a small pump 60. From memory"
+
+# ---- reap, hay (tending)
+
+[[helper]]
+key = "reaper"
+good = "reaper"
+task = "tending"
+at = ["farmhand"]
+does = ["reap"]
+share = 0.75
+does_hours = 34.0
+minding = { tending = 5.5 }
+life_hours = 3000.0
+burns = { hay = 0.0027, oats = 0.0014, horses = 0.00008 }
+upkeep_share = 0.6
+knows = ["reaper"]
+mark = "unchecked"
+source = "REAP, corn only: 0.4 of a hectare an hour, a driver, a raker, and the binders behind. From memory of the 1850s"
+
+[[helper]]
+key = "self_binder"
+good = "reaper"
+task = "tending"
+at = ["farmhand"]
+does = ["reap"]
+share = 0.85
+does_hours = 42.0
+minding = { tending = 2.2 }
+life_hours = 3500.0
+burns = { hay = 0.004, oats = 0.0021, horses = 0.00012, yarn = 0.0012 }
+upkeep_share = 0.8
+knows = ["reaper", "machine_shop", "cheap_steel"]
+mark = "unchecked"
+source = "REAP, corn only: ties its own sheaves with twine, three horses, a driver and a man who sets up the stooks. From memory of about 1880"
+
+[[helper]]
+key = "hay_mower"
+good = "reaper"
+task = "tending"
+at = ["farmhand"]
+does = ["hay"]
+share = 0.75
+does_hours = 15.0
+minding = { tending = 1.8 }
+life_hours = 4000.0
+burns = { hay = 0.0027, oats = 0.001, horses = 0.00008 }
+upkeep_share = 0.6
+knows = ["reaper"]
+mark = "unchecked"
+source = "HAY: mower and horse rake, 0.4 of a hectare an hour for the one and more for the other; the pitching stays. From memory"
+
+[[helper]]
+key = "baler"
+good = "tractor"
+task = "tending"
+at = ["farmhand"]
+does = ["hay"]
+share = 0.95
+does_hours = 50.0
+minding = { tending = 1.4 }
+life_hours = 9000.0
+burns = { diesel = 0.007, yarn = 0.0012 }
+upkeep_share = 1.6
+knows = ["tractor", "diesel_engine"]
+mark = "unchecked"
+source = "HAY: mown, turned, baled and led in with one tractor, 1.5 hours a hectare; the upkeep holds the tools behind it. From memory"
+
+[[helper]]
+key = "root_lifter"
+good = "machinery"
+task = "tending"
+at = ["farmhand"]
+does = ["lift"]
+share = 0.8
+does_hours = 70.0
+minding = { tending = 4.0 }
+life_hours = 5000.0
+burns = { diesel = 0.009 }
+upkeep_share = 1.0
+knows = ["tractor", "machine_shop"]
+mark = "unchecked"
+source = "REAP, potatoes and beet: one or two rows lifted at a time with pickers riding behind, by the tonne of machine. From memory of the 1950s"
+
+[[helper]]
+key = "combine"
+good = "combine"
+task = "tending"
+at = ["farmhand"]
+does = ["reap", "thresh"]
+share = 0.95
+does_hours = 170.0
+minding = { tending = 1.6 }
+life_hours = 4500.0
+burns = { diesel = 0.014 }
+upkeep_share = 1.0
+knows = ["combine"]
+mark = "unchecked"
+source = "REAP and THRESH at once, corn, rice and oil seeds: 0.9 of a hectare an hour, with somebody to lead the grain away. The same machine with other fingers picks cotton at half the pace. From memory of the 1950s"
+
+[[helper]]
+key = "combine_large"
+good = "combine"
+task = "tending"
+at = ["farmhand"]
+does = ["reap", "thresh"]
+share = 0.97
+does_hours = 560.0
+minding = { tending = 1.5 }
+life_hours = 5000.0
+burns = { diesel = 0.045 }
+upkeep_share = 1.8
+knows = ["combine", "satellite_steering", "microprocessor"]
+mark = "unchecked"
+source = "REAP and THRESH: 7 m wide and more, 3 hectares an hour; the upkeep holds what makes it larger than the machine it is counted in. From memory"
+
+[[helper]]
+key = "combine_alone"
+good = "combine"
+task = "tending"
+at = ["farmhand"]
+does = ["reap", "thresh"]
+share = 0.98
+does_hours = 560.0
+minding = { tending = 0.12, judging = 0.04 }
+life_hours = 6000.0
+burns = { diesel = 0.045 }
+upkeep_share = 2.2
+knows = ["combine", "satellite_steering", "driverless"]
+mark = "chosen"
+source = "A guess, as for `tractor_alone`"
+
+# ---- thresh (tending)
+
+[[helper]]
+key = "threshing_gin"
+good = "threshing_machine"
+task = "tending"
+at = ["farmhand"]
+does = ["thresh"]
+share = 0.9
+does_hours = 18.0
+minding = { tending = 5.0 }
+life_hours = 12000.0
+burns = { hay = 0.0054, oats = 0.0028, horses = 0.00016 }
+upkeep_share = 0.5
+knows = ["threshing_machine"]
+mark = "unchecked"
+source = "THRESH: four horses walking in a ring, a third of a tonne an hour for the 55 hours a tonne of a flail; five people feed it and take away. From memory of about 1800"
+
+[[helper]]
+key = "threshing_steam"
+good = "threshing_machine"
+task = "tending"
+at = ["farmhand"]
+does = ["thresh"]
+share = 0.95
+does_hours = 66.0
+minding = { tending = 10.0 }
+life_hours = 18000.0
+power_kwh = 9.0
+upkeep_share = 0.6
+knows = ["threshing_machine", "high_pressure_engine", "machine_shop"]
+mark = "unchecked"
+source = "THRESH: a set that goes from farm to farm, 1.2 t an hour with ten people round it. From memory of about 1870"
+
+# ---- herds (tending)
+
+[[helper]]
+key = "milking_machine"
+good = "milking_machine"
+task = "tending"
+at = ["farmhand"]
+does = ["beasts"]
+share = 0.65
+does_hours = 5.0
+minding = { tending = 1.4 }
+life_hours = 25000.0
+power_kwh = 1.5
+upkeep_share = 0.8
+knows = ["milking_machine"]
+mark = "unchecked"
+source = "Milking is two thirds of the work with a cow. By hand seven cows an hour, with buckets under a pump some thirty. From memory of the 1930s"
+
+[[helper]]
+key = "milking_parlour"
+good = "milking_machine"
+task = "tending"
+at = ["farmhand"]
+does = ["beasts"]
+share = 0.85
+does_hours = 14.0
+minding = { tending = 1.2 }
+life_hours = 30000.0
+power_kwh = 5.0
+upkeep_share = 1.5
+knows = ["milking_machine", "induction_motor", "stainless_steel", "refrigerator"]
+mark = "unchecked"
+source = "Cows walk to the machine, a hundred an hour, feed and dung are moved by motor. From memory of the 1970s"
+
+[[helper]]
+key = "milking_robot"
+good = "industrial_robot"
+task = "tending"
+at = ["farmhand"]
+does = ["beasts"]
+share = 0.92
+does_hours = 5.0
+minding = { tending = 0.25, judging = 0.03 }
+life_hours = 60000.0
+power_kwh = 4.0
+upkeep_share = 1.0
+knows = ["milking_machine", "industrial_robot", "microprocessor"]
+mark = "unchecked"
+source = "Sixty cows to a robot that works day and night. From memory of about 2000"

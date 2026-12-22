@@ -1,0 +1,185 @@
+//! A way as a line one can go along: bent where it bends, at its own height at every metre.
+//!
+//! The ways keep a line as corners joined by straight stretches. Here each corner is rounded
+//! as far as a way of that kind turns, and a canal gets its steps: the few large locks that
+//! are drawn stand for all there are, and between them the water is level.
+
+use super::given;
+use super::put::toward;
+use crate::WIDER;
+use base::*;
+use facts::{Medium, WayKind};
+use record::Sight;
+use ways::{LinePlan, Piece, PieceWhat};
+
+/// Metres that a bridge goes on over each bank, as the ways reckon it.
+const ABUT_M: f64 = 5.0;
+/// Locks nearer to each other than this belong to one slope.
+const FLIGHT_M: f64 = 700.0;
+
+pub(super) struct Course {
+    pub long: f64,
+    pub medium: Medium,
+    /// The rounded line. Each spot knows how far along the true one it lies.
+    spots: Vec<(Spot, f64)>,
+    /// How high it lies at each corner of the true line, by how far along that is.
+    levels: Vec<(f64, f32)>,
+    /// Locks as drawn: middle, half their length, and the levels before and behind.
+    pub locks: Vec<Lock>,
+    /// Stretches held up or going under, as long as they are drawn.
+    pub spans: Vec<Span>,
+}
+
+#[derive(Clone, Copy, Debug)]
+pub(super) struct Lock { pub at: f64, pub half: f64, pub from: f32, pub to: f32 }
+
+#[derive(Clone, Copy, Debug)]
+pub(super) struct Span { pub what: PieceWhat, pub from: f64, pub to: f64 }
+
+impl Course {
+    pub fn of(sight: &Sight, id: LinkId) -> Option<Course> {
+        let link = sight.ways.links.get(id)?;
+        let kind = sight.facts.way_kinds.get(link.kind)?;
+        let mut course = Course::along(&link.line, &link.level_m, &link.pieces, kind)?;
+        if kind.medium == Medium::Canal { course.locks = course.drawn_locks(&link.pieces); }
+        Some(course)
+    }
+
+    /// A line that is still being built, from its plan. Its locks come last and are not there
+    /// yet.
+    pub fn planned(sight: &Sight, plan: &LinePlan) -> Option<Course> {
+        Course::along(&plan.line, &plan.level_m, &plan.pieces, sight.facts.way_kinds.get(plan.kind)?)
+    }
+
+    fn along(line: &Line, level_m: &[f32], pieces: &[Piece], kind: &WayKind) -> Option<Course> {
+        if line.0.len() < 2 { return None; }
+        let mut along = Vec::with_capacity(line.0.len());
+        let mut sum = 0.0;
+        for (i, s) in line.0.iter().enumerate() {
+            if i > 0 { sum += line.0[i - 1].far(*s); }
+            along.push(sum);
+        }
+        if sum < 1.0 { return None; }
+        let levels = along.iter().enumerate().map(|(i, m)| (*m, level_m.get(i).or(level_m.last()).copied().unwrap_or(0.0))).collect();
+        Some(Course { long: sum, medium: kind.medium, spots: rounded(&line.0, &along, kind.tightest_m.max(4.0)), levels, locks: Vec::new(), spans: spans(pieces, sum) })
+    }
+
+    /// The spot so many metres along, and the direction there.
+    pub fn at(&self, m: f64) -> (Spot, f64) {
+        let i = self.spots.partition_point(|s| s.1 <= m).clamp(1, self.spots.len() - 1);
+        let (a, b) = (self.spots[i - 1], self.spots[i]);
+        let t = if b.1 > a.1 { ((m - a.1) / (b.1 - a.1)).clamp(0.0, 1.0) } else { 0.0 };
+        (a.0.toward(b.0, t), toward(a.0, b.0))
+    }
+
+    fn natural_level(&self, m: f64) -> f32 {
+        let i = self.levels.partition_point(|l| l.0 <= m).clamp(1, self.levels.len() - 1);
+        let (a, b) = (self.levels[i - 1], self.levels[i]);
+        let t = if b.0 > a.0 { ((m - a.0) / (b.0 - a.0)).clamp(0.0, 1.0) } else { 0.0 };
+        a.1 + (b.1 - a.1) * t as f32
+    }
+
+    /// Metres above the sea of the way itself.
+    pub fn level(&self, m: f64) -> f32 {
+        // Within a slope with locks the water stands as the lock before it left it.
+        let k = self.locks.partition_point(|l| l.at <= m);
+        let before = k.checked_sub(1).map(|i| self.locks[i]);
+        let after = self.locks.get(k);
+        match (before, after) {
+            (Some(l), Some(n)) if (l.to - n.from).abs() < 0.05 => l.to,
+            (Some(l), _) if m - l.at < l.half + 60.0 => l.to,
+            (_, Some(n)) if n.at - m < n.half + 60.0 => n.from,
+            _ => self.natural_level(m),
+        }
+    }
+
+    /// What holds it at a place, if it is not the ground.
+    pub fn span(&self, m: f64) -> Option<PieceWhat> { self.spans.iter().find(|s| m > s.from && m < s.to).map(|s| s.what) }
+
+    /// Is the end of a tunnel so near?
+    pub fn by_a_mouth(&self, m: f64, within: f64) -> bool {
+        self.spans.iter().filter(|s| s.what == PieceWhat::Tunnel).any(|s| (m <= s.from && s.from - m < within) || (m >= s.to && m - s.to < within))
+    }
+
+    fn drawn_locks(&self, pieces: &[Piece]) -> Vec<Lock> {
+        let real: Vec<&Piece> = pieces.iter().filter(|p| p.what == PieceWhat::Lock).collect();
+        let mut out = Vec::new();
+        let mut i = 0;
+        while i < real.len() {
+            let mut j = i;
+            while j + 1 < real.len() && (real[j + 1].from_m - real[j].to_m) as f64 <= FLIGHT_M { j += 1; }
+            let (a, b) = (real[i].from_m as f64, real[j].to_m as f64);
+            let (from, to) = (self.natural_level((a - 5.0).max(0.0)), self.natural_level((b + 5.0).min(self.long)));
+            let count = ((j - i + 1) as f64).min(given::LOCKS.value).max(1.0) as usize;
+            let room = (b - a).max(50.0) / count as f64;
+            let half = (room * 0.42).clamp(14.0, 34.0);
+            let middle = (a + b) / 2.0;
+            for k in 0..count {
+                let t = |k: usize| from + (to - from) * k as f32 / count as f32;
+                out.push(Lock { at: (middle + room * (k as f64 + 0.5 - count as f64 / 2.0)).clamp(half.min(self.long / 2.0), (self.long - half).max(self.long / 2.0)), half, from: t(k), to: t(k + 1) });
+            }
+            i = j + 1;
+        }
+        // A level stretch may not be left between two slopes at two heights.
+        for k in 1..out.len() {
+            if (out[k].from - out[k - 1].to).abs() < 0.6 { out[k].from = out[k - 1].to; }
+        }
+        out
+    }
+}
+
+/// What does not lie on the ground, as long as the picture has it: a bridge spans the river
+/// as it is drawn, which is wider than life.
+fn spans(pieces: &[Piece], long: f64) -> Vec<Span> {
+    let mut out: Vec<Span> = Vec::new();
+    for p in pieces {
+        let (a, b) = (p.from_m as f64, p.to_m as f64);
+        let more = match p.what {
+            PieceWhat::Bridge => ((b - a) - 2.0 * ABUT_M).max(2.0) * (WIDER as f64 - 1.0) / 2.0,
+            PieceWhat::Ford | PieceWhat::Ferry => (b - a) * (WIDER as f64 - 1.0) / 2.0,
+            PieceWhat::Viaduct | PieceWhat::Tunnel => 0.0,
+            PieceWhat::Level | PieceWhat::Cutting | PieceWhat::Bank | PieceWhat::Lock => continue,
+        };
+        let new = Span { what: p.what, from: (a - more).max(0.0), to: (b + more).min(long) };
+        match out.last_mut() {
+            // Two stretches of a viaduct on either side of a pier are one.
+            Some(last) if last.what == new.what && new.from - last.to < 1.0 => last.to = new.to,
+            // A bridge that grew into a viaduct gives way to it.
+            Some(last) if new.from < last.to => {
+                let from = last.to;
+                out.push(Span { from, ..new });
+            }
+            _ => out.push(new),
+        }
+    }
+    out.retain(|s| s.to - s.from > 1.0);
+    out
+}
+
+/// Each corner taken off by a bend, as wide as the kind of way turns and the stretches on
+/// either side allow.
+fn rounded(line: &[Spot], along: &[f64], tightest_m: f64) -> Vec<(Spot, f64)> {
+    let n = line.len();
+    let mut out = Vec::with_capacity(n * 3);
+    out.push((line[0], along[0]));
+    for i in 1..n - 1 {
+        let (a, b, c) = (line[i - 1], line[i], line[i + 1]);
+        let turn = super::put::off(toward(b, c), toward(a, b)).abs();
+        let (before, after) = (along[i] - along[i - 1], along[i + 1] - along[i]);
+        if turn < 0.03 || before < 0.5 || after < 0.5 {
+            out.push((b, along[i]));
+            continue;
+        }
+        let cut = (tightest_m * maths::tan((turn / 2.0).min(1.3))).max(3.0).min(before * 0.48).min(after * 0.48);
+        let (p, q) = (b.toward(a, cut / before), b.toward(c, cut / after));
+        let steps = ((turn / 0.12).ceil() as usize).clamp(2, 8);
+        for k in 0..=steps {
+            let t = k as f64 / steps as f64;
+            out.push((p.toward(b, t).toward(b.toward(q, t), t), along[i] - cut + 2.0 * cut * t));
+        }
+    }
+    out.push((line[n - 1], along[n - 1]));
+    out.dedup_by(|b, a| b.0 == a.0);
+    if out.len() < 2 { out = vec![(line[0], along[0]), (line[n - 1], along[n - 1])]; }
+    out
+}

@@ -1,0 +1,138 @@
+# How Isolated State is built
+
+For Stella first, and for anybody who joins. The design pages say what the game is. This
+page says how the program is divided, why, and what would be hard to change later.
+
+It describes a first draft. The definitions that join the parts have been checked by the
+compiler. What stands behind them was written without being compiled or run.
+
+## The whole in one paragraph
+
+A planet is worked out once, and so is everything that can be made of it. A region is cut
+from the planet and lives day by day. **Nine parts decide** (people, works, fields, trade,
+building, towns, banks, state, knowing). None of them ever touches another. Each looks at a
+**board** on which everybody posted their figures last night, and puts what it wants done on
+a **tray**. The world then carries the trays out through **three ledgers**: one for coin,
+goods and promises, one for the ground, one for the ways. A **record** keeps the board, month
+by month. Everything on the screen, map or graph or card, reads the board or the record.
+
+```
+ matter ─┐                      ┌─ people   works   fields ─┐
+ facts ──┼─► land ─► the board ─┼─ trade  building  towns ──┼─► trays ─► ledgers
+ planet ─┘      ▲   (last night)└─ banks    state  knowing ─┘      goods and coin,
+                │                                                  ground, ways
+                └──────────────────── every night ◄───────────────────┘
+                                          │
+                                       record ─► map views, graphs, cards, news
+```
+
+## Eight decisions, and what each one buys
+
+**1. The land is a net, and it can get denser.** The planet is millions of points strewn
+without pattern. A region is cut from it into pieces of about a square kilometre, called
+tracts, that follow streams, ridges and changes of soil. Fields and woods are shares of a
+tract. Whatever has walls, rails or a hole is a *site*, with an exact outline and a gate
+that roads and railways can end at. When a town grows over dull ground, a tract splits
+along the new street or line. It never moves and never joins again, so two histories can
+always be laid side by side.
+*Costs:* a square knows its neighbours for free, and a tract has to look them up.
+
+**2. Everybody reads last night's board, and few decide on any day.** The first half means
+no part has to wait for another, all can work at once, and any one can be taken out. The
+second half is what keeps it calm. About one works in 365 makes its large decisions on any
+day, drawn afresh each round. Every good meets its buyers in every town on a weekday of
+its own, and most buyers come only in some weeks. Whatever is already rising is on the
+board too, so five founders do not answer one shortage.
+
+**3. One market for everything.** Goods, hours of work, rooms, ground and loans all meet
+their buyers by one rule, in one small file. Sellers say how little they would take, buyers
+how much at which price. The cheapest sources are used first, and everybody pays what the
+last one needed asks. When there is not enough, the price climbs until somebody goes
+without, and the board says how much was wanted in vain. This is the part we are least sure
+of, so it stands alone and can be replaced alone.
+
+**4. Fractions may decide, and only whole numbers may change hands.** A baker may reckon with
+fractions. The coin and flour that move are whole numbers, so the books balance to the last
+grain. Sums that computers round differently are avoided altogether.
+
+**5. Chance is asked for by name.** There is no running stream of random numbers. Whoever
+needs luck says who they are, which day it is, and what for. So adding a good that nobody can
+make disturbs nobody's luck, and the same game gives the same history.
+
+**6. A game is a planet, a beginning and a list of edits.** Going back, undoing, comparing
+two histories and sharing a game by its number all follow from that. The state is kept once
+a year to make it quick.
+
+**7. No game engine.** The drawing is ours, on a library (wgpu) that speaks to the graphics
+card on Windows, Mac and Linux. We write our own shadows, letters and panels, and nothing
+under us changes every few months.
+
+**8. A true economy under a toy world.** Everything a person looks at or has to remember is
+kept few and large: some ten towns at the start and dozens late, houses as large against the
+land as in the earlier version. Everything that is counted is kept true. The two meet in one
+stated number each, never in a rule. The first draft drifted from this, to 110 towns and
+houses six times smaller, because every builder took "true" at its word.
+
+## The parts
+
+| Part | Knows | Does not know |
+|---|---|---|
+| `base` | whole numbers, days, chance, shapes | anything about the game |
+| `facts` | what the files in `facts/` say: goods, recipes, ideas, laws, wants | places, prices, dates of a game |
+| `matter` | how elements become goods | who has heard of it |
+| `planet` | plates, rivers, ice, sky, ores | people |
+| `land` | every tract, site, street and bed of ore, and who holds it | what anything costs |
+| `ways` | every path, canal and railway; how to find a line | who wants to travel |
+| `books` | every coin, load and promise | whether a payment is wise |
+| `market` | who asks and who bids today | what is being sold |
+| `cost` | how to add up a cost, a bill, a worth | anything of its own; it has no memory |
+| `board` | what all can see | how it came about |
+| the nine | their own people, works, tracts, shelves, projects, streets, loans, laws, ideas | each other |
+| `world` | the order of a day | economics |
+| `record` | every figure and every happening since the first day | why |
+| `game` | histories, going back, undo, saving | what is on the screen |
+| `kit` | the shapes of things (bare blocks until the drawn assets come over) | the economy |
+| `scene` | what stands where on a given day | why it is there |
+| `draw`, `ui` | the graphics card; panels, letters, tooltips | what a town is |
+| `views`, `screens` | which figure each map and page shows | how the figure came about |
+| `sound`, `app` | mixing; the window | |
+
+## A day
+
+1. **Morning.** Wages, rents and interest that fall due are paid, in a known order when a
+   purse cannot pay them all. Milk spoils. The player's edits for today are made.
+2. **Everybody acts,** all at once, on last night's board.
+3. **It is carried out,** in an order shuffled afresh each day. Then today's markets meet.
+4. **Everybody hears** what came of it.
+5. **Night.** Each posts its figures. On the last day of a month every purse and every good
+   is checked, and the world stops there if anything does not add up.
+
+## What would be hardest to change later
+
+1. **Last night's board.** Every part is written to look, act and hear. If something ever had
+   to be settled among several parts within one day, it would not fit.
+2. **Whole numbers in the books.** Everything that moves goes through them.
+3. **Tracts as the smallest piece of farmland.** Their size can change. That there are pieces
+   with shares in them could not, without rewriting `fields` and `land`.
+
+What should be *easy* to change: how prices come about (`market`), any one of the nine parts,
+any list in `facts/`, any map view, all of the drawing.
+
+## Where new things go
+
+| What may come | Where |
+|---|---|
+| A good, material, recipe, machine, idea, law | an entry in `facts/`, a name in `words/` |
+| A kind of building and its look | an entry in `facts/builds/`, a piece in `kit` |
+| A kind of way | an entry in `facts/ways.toml` |
+| Another way of dividing people | `people`, and one field on its page of the board |
+| Another way for prices to be found | `market` |
+| Another service of banks | one more kind of promise in `books`, one rule in `banks` |
+| A map view or graph | one line in `views` |
+| Regions of any shape | nothing: a region is an outline |
+| Two regions with a sea between | a second `World`, and settlers called from one to the other |
+| The family game | a tenth part, whose families hold and owe like anybody else |
+| Politics with a seat | `state`: who gains by each law is reckoned already |
+| Kinds that descend from one another | `fields`, with the old lands the planet already remembers |
+| Other physics | `matter`: nothing above it assumes Earth |
+| Years after 2050, other languages | nothing assumes an end; every word is in `words/` |

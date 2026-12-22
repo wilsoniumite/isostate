@@ -1,0 +1,14 @@
+# What the check of the books can find. Nobody should ever read these. When somebody does,
+# the program has a fault, and the region stops on that day.
+
+"books.fault.purse_below_nought" = "A purse holds less than nothing"
+"books.fault.coin_in_closed_purse" = "Coin was left in a purse that is closed"
+"books.fault.coin_out_of_nowhere" = "All purses together do not hold the coin there is"
+"books.fault.goods_in_closed_store" = "Goods were left in a store that is closed"
+"books.fault.store_out_of_order" = "A store has lost its order"
+"books.fault.store_below_nought" = "A store holds less than nothing of a good"
+"books.fault.unknown_good" = "A store holds something that is no good"
+"books.fault.goods_out_of_nowhere" = "There is not as much of a good as was made less what was used"
+"books.fault.promise_on_closed_purse" = "A promise is to be paid from or into a purse that is closed"
+"books.fault.debt_below_nought" = "Somebody owes less than nothing"
+"books.fault.behind_with_more_than_owed" = "Somebody is behind with more than they owe"

@@ -1,0 +1,282 @@
+//! What a hall has to do this month: a list, the most pressing first, cut off where the
+//! money ends.
+//!
+//! How many teachers a school needs, or what a hospital burns, stands in the recipes whose
+//! plant it is, and is reckoned by `cost` like everybody's. Nothing here knows a teacher.
+
+use crate::{
+    given::*,
+    hall::{self, Chore, Doing, Hall, Place},
+    laws::InForce,
+    roads::Mending,
+    services::{self, SERVICES, Service, Size, Whose},
+    sums,
+};
+use base::*;
+use board::Look;
+use facts::{Grows, Task};
+
+/// Whom a hall serves.
+#[derive(Clone, Copy, Debug, Default)]
+pub(crate) struct Reach {
+    /// Those it plans for: a council for who lives in the town itself (`TREATIES.md`, 36), the
+    /// government for everybody.
+    pub people: f64,
+    /// Pounds a year they live on.
+    pub income: f64,
+    /// Children of the age the law sends to school, students wanted here, people in need of
+    /// a bed in the workhouse. The law asks for these on the land as well as in the streets.
+    pub pupils: f64,
+    pub students: f64,
+    pub paupers: f64,
+    pub streets_m: f64,
+    /// Dues asked for and paid out in a year. Only the government's clerks see to those.
+    pub dues: f64,
+    /// Share of the sickness of crowds that people have learnt to keep off.
+    pub know_why: f64,
+}
+
+/// How much of a service would be enough, in sizes of its build.
+pub(crate) fn enough(look: &Look, hall: &Hall, s: &Service, force: &InForce, reach: &Reach) -> f64 {
+    let Some(build) = look.facts.build(s.build).map(|b| &look.facts.builds[b]) else { return 0.0 };
+    // Counted in rooms where it has any, and else in sizes.
+    let one = if build.rooms > 0.0 { build.rooms } else { 1.0 };
+    match s.size {
+        Size::Heads(each) => look.given(each) * reach.people / 1000.0 / one,
+        Size::Streets(each) => look.given(each) * reach.streets_m / 1000.0,
+        Size::Clerks => services::usual(look.facts, Task::Clerking).map_or(0.0, |t| hall.hired(t)) / cost::usual_day(look.givens) / one,
+        Size::Pupils => reach.pupils * force.school_paid.clamp(0.0, 1.0) / one,
+        Size::Students => reach.students / one,
+        Size::Paupers => if force.relief_to == 2 { reach.paupers * look.given(&ENTERS) / one } else { 0.0 },
+    }
+}
+
+/// Is this service one for this hall to keep?
+pub(crate) fn is_ours(hall: &Hall, s: &Service) -> bool {
+    match hall.who {
+        // The government has clerks like a town, and sits in a house like a town's.
+        Party::State => s.whose == Whose::Seat || matches!(s.size, Size::Clerks),
+        _ => s.whose == Whose::Town,
+    }
+}
+
+/// Hours a day for each trade that minds the house itself. A house twice as large in each
+/// direction holds eight times as much and has four times the floor to sweep.
+fn crew(look: &Look, build: BuildId, size: f64, out: &mut Vec<(TradeId, f64)>) {
+    for h in &look.facts.builds[build].crew { add(out, h.trade, h.hours * Grows::Skin.at(size) / cost::WORK_DAYS); }
+}
+
+fn add<K: PartialEq>(list: &mut Vec<(K, f64)>, what: K, much: f64) {
+    if much <= 0.0 { return; }
+    match list.iter_mut().find(|l| l.0 == what) {
+        Some(l) => l.1 += much,
+        None => list.push((what, much)),
+    }
+}
+
+/// The cheapest known way to do in a building what it is for.
+pub(crate) fn way_known(look: &Look, town: TownId, build: BuildId) -> Option<RecipeId> {
+    look.facts
+        .recipes
+        .iter()
+        .filter(|(_, r)| r.plant == Some(build) && !r.forbidden && r.knows.iter().all(|i| look.board.knows(town, *i)))
+        .filter_map(|(id, _)| Some((one_run(look, town, id)?.each, id)))
+        .min_by(|a, b| a.0.total_cmp(&b.0).then(a.1.cmp(&b.1)))
+        .map(|r| r.1)
+}
+
+fn one_run(look: &Look, town: TownId, recipe: RecipeId) -> Option<cost::RunCost> {
+    cost::run(look, &cost::RunAsk {
+        recipe,
+        town,
+        runs_a_year: look.facts.recipes[recipe].runs_a_year,
+        size: 1.0,
+        skill: None,
+        patience: look.given(&cost::PUBLIC_WAITS),
+        river_kw: 0.0,
+        ground: None,
+        only_run: true,
+    })
+}
+
+/// How much of what a place could do is asked for.
+fn asked(look: &Look, hall: &Hall, town: TownId, s: &Service, good: GoodId, sells: bool, a_month: f64, reach: &Reach, force: &InForce, all: f64) -> f64 {
+    if a_month <= 0.0 { return 0.0; }
+    if !sells {
+        // As full as there are children for it.
+        return if all > 0.0 { (enough(look, hall, s, force, reach) / all).min(1.0) } else { 0.0 };
+    }
+    let sold = hall.sold.iter().find(|x| x.0 == good).map_or(0.0, |x| x.1);
+    // What people went without at the price it had, before it climbed.
+    let lacking = crate::ware(look, town, look.facts.find.good_ware[good]).map_or(0.0, |w| w.lacking().to_f64());
+    /// It offers a little more than it sold, and never less than a twentieth of what it
+    /// could, so that somebody may find out.
+    const MORE: f64 = 1.15;
+    const LEAST: f64 = 0.05;
+    ((sold * MORE + lacking) / a_month).clamp(LEAST, 1.0)
+}
+
+fn place(look: &Look, hall: &Hall, n: usize, p: &Place, town: TownId, force: &InForce, reach: &Reach) -> Chore {
+    let s = &SERVICES[p.service as usize];
+    let build = &look.facts.builds[p.build];
+    let mut hands = Vec::new();
+    let mut goods: Vec<(GoodId, f64)> = Vec::new();
+    let mut gives = None;
+    let size = p.size;
+    crew(look, p.build, size, &mut hands);
+    let days = cost::WORK_DAYS;
+    if let Some((recipe, run)) = p.recipe.and_then(|r| Some((r, one_run(look, town, r)?))) {
+        let r = &look.facts.recipes[recipe];
+        let (good, makes) = r.makes[0];
+        // What serves a want is sold in the market. The rest is for whoever it is meant for.
+        let sells = !look.facts.goods[good].serves.is_empty();
+        let could = r.runs_a_year * size / 12.0;
+        let runs = could * asked(look, hall, town, s, good, sells, could * makes, reach, force, hall.has(p.service as usize));
+        for (t, h) in &run.hands { add(&mut hands, *t, h * runs * 12.0 / days); }
+        for (g, a) in &run.takes { add(&mut goods, *g, a * runs); }
+        if sells && runs > 0.0 { gives = Some((good, makes * runs, run.each)); }
+    }
+    if let Some((trade, hours)) = s.staff.and_then(|(t, h)| Some((look.facts.trade(t)?, look.given(h)))) {
+        let full = (enough(look, hall, s, force, reach) / hall.has(p.service as usize).max(1e-9)).min(1.0);
+        add(&mut hands, trade, hours * build.rooms * size * full / days);
+    }
+    if s.key == "lamps" {
+        if let Some((g, month)) = lamp_light(look, town, p.size) { add(&mut goods, g, month); }
+    }
+    let on = match gives {
+        Some((g, _, _)) => hall::market_day(look, town, look.facts.find.good_ware[g]),
+        None => look.chance.who(hall.key).why("a weekday of its own").nth(n as i64).below(7) as i32,
+    };
+    let mut c = Chore { what: Doing::Place(p.site), hands, goods, gives, cost: 0.0, paid: s.paid(force), on, share: 0.0 };
+    // What is sold pays for what goes into it; the house and its crew are the town's.
+    c.cost = price_of(look, town, &c);
+    if let Some((_, made, least)) = c.gives { c.cost = (c.cost - made * least * 12.0).max(0.0); }
+    c
+}
+
+/// What street lamps burn: whatever gives most light for a pound and can be had here. The
+/// lamp itself is part of the post.
+pub(crate) fn lamp_light(look: &Look, town: TownId, tens: f64) -> Option<(GoodId, f64)> {
+    let light = look.facts.want(services::LIGHT)?;
+    // Lights of ten lamps for a month.
+    let wants = look.given(&LAMP_LIGHT) * 10.0 * tens / 12.0;
+    look.facts.find.serves[light]
+        .iter()
+        .filter_map(|g| {
+            let good = &look.facts.goods[*g];
+            let gives = good.serves.iter().find(|s| s.0 == light)?.1;
+            // Candles and gas are burnt. A bulb lasts, and it is the current that is used up.
+            let (burnt, much) = match (good.lasts_years > 0.0, good.uses.first()) {
+                (true, Some((power, a_year))) => (*power, a_year / gives),
+                (true, None) => return None,
+                (false, _) => (*g, 1.0 / gives),
+            };
+            let lamp = if good.lasts_years > 0.0 { hall::price(look, town, *g)? / good.lasts_years / gives } else { 0.0 };
+            Some((hall::price(look, town, burnt)? * much + lamp, burnt, much * wants))
+        })
+        .min_by(|a, b| a.0.total_cmp(&b.0).then(a.1.cmp(&b.1)))
+        .map(|x| (x.1, x.2))
+}
+
+/// Pounds a year for the hands and goods of a chore.
+fn price_of(look: &Look, town: TownId, c: &Chore) -> f64 {
+    let hands: f64 = c.hands.iter().map(|(t, h)| h * cost::wage(look, town, *t)).sum();
+    let goods: f64 = c.goods.iter().map(|(g, a)| a * hall::price(look, town, *g).unwrap_or(0.0)).sum();
+    hands * cost::WORK_DAYS + goods * 12.0
+}
+
+/// Writes the list anew, once a month. `means` is the most this hall could have in a year
+/// for whatever the law does not have everybody pay.
+pub(crate) fn plan(hall: &mut Hall, look: &Look, force: &InForce, reach: &Reach, roads: &Mending, means: f64) {
+    let Some(town) = hall.town else { return };
+    let (days, a_day) = (cost::WORK_DAYS, cost::usual_day(look.givens));
+    let weekday = |n: i64| look.chance.who(hall.key).why("a weekday of its own").nth(n).below(7) as i32;
+    let simple = |what: Doing, hands: Vec<(TradeId, f64)>, paid: f64, on: i32| {
+        let mut c = Chore { what, hands, goods: Vec::new(), gives: None, cost: 0.0, paid, on, share: 0.0 };
+        c.cost = price_of(look, town, &c);
+        c
+    };
+    let mut list: Vec<Chore> = Vec::new();
+
+    // Somebody has to write it all down.
+    let government = hall.who == Party::State;
+    let clerks = if government {
+        reach.dues * look.given(&HOURS_A_DUE) * look.board.effects.times(Some(town), "office.hours", None) / days
+    } else {
+        look.given(&CLERKS) * reach.people / 1000.0 * a_day * look.board.effects.times(Some(town), "office.hours", None)
+    };
+    if let Some(t) = services::usual(look.facts, Task::Clerking) { list.push(simple(Doing::Clerks, vec![(t, clerks)], 0.0, weekday(-1))); }
+    if !government {
+        let watch = look.given(&CONSTABLES) * reach.people / 1000.0 * a_day;
+        if let Some(t) = services::usual(look.facts, Task::BeingThere) { list.push(simple(Doing::Watch, vec![(t, watch)], 0.0, weekday(-2))); }
+    }
+    let places: Vec<Chore> = hall.places.iter().enumerate().map(|(n, p)| place(look, hall, n, p, town, force, reach)).collect();
+    // What the law asks for goes before what the town only likes to have.
+    let (asked, liked): (Vec<Chore>, Vec<Chore>) = places.into_iter().partition(|c| c.paid > 0.0);
+    list.extend(asked);
+    if !roads.links.is_empty() {
+        let hands = roads.hours.iter().map(|(t, h)| (*t, h * 12.0 / days)).collect();
+        list.push(simple(Doing::Roads, hands, if force.roads == 2 { 1.0 } else { 0.0 }, weekday(-4)));
+    }
+    list.extend(liked);
+
+    // As far as the money goes.
+    let wanted = list.len();
+    let mut sum = 0.0;
+    list.retain(|c| {
+        let own = c.cost * (1.0 - c.paid);
+        let fits = sum + own <= means;
+        if fits { sum += own; }
+        fits
+    });
+    hall.cut = (wanted - list.len()) as u16;
+    for c in &mut list {
+        if let Some(old) = hall.chores.iter().find(|o| o.what == c.what) { c.share = old.share; }
+    }
+    hall.need = list.iter().map(|c| c.cost).sum();
+    hall.of_law = list.iter().map(|c| c.cost * c.paid).sum();
+    hall.chores = list;
+    hall.reckon_wants(look);
+}
+
+/// Children of a town between two ages, by its own count of ages.
+pub(crate) fn children(look: &Look, t: TownId, from: f64, to: f64) -> f64 {
+    let Some(l) = look.board.living.get(t) else { return 0.0 };
+    l.ages.iter().enumerate().map(|(i, n)| {
+        let (a, b) = (i as f64 * 5.0, i as f64 * 5.0 + 5.0);
+        let part = ((b.min(to) - a.max(from)) / 5.0).clamp(0.0, 1.0);
+        (n[0] + n[1]) as f64 * part
+    }).sum()
+}
+
+/// People wanted in vain, all over the region, in trades that are learnt at a university.
+pub(crate) fn learned_wanted(look: &Look) -> f64 {
+    let years = look.given(&LEARNED_YEARS);
+    let mut hours = 0.0;
+    for (id, _) in look.facts.trades.iter().filter(|(_, t)| t.school_years >= years) {
+        let ware = look.facts.find.trade_ware[id];
+        for (t, _) in look.board.towns_alive() { hours += crate::ware(look, t, ware).map_or(0.0, |w| w.lacking().to_f64()); }
+    }
+    hours / cost::usual_day(look.givens)
+}
+
+/// The share of a service's need that is met, 1 being all of it.
+pub(crate) fn met(look: &Look, hall: &Hall, service: &str, force: &InForce, reach: &Reach) -> f64 {
+    let Some(n) = Service::find(service) else { return 0.0 };
+    let s = &SERVICES[n];
+    let enough = enough(look, hall, s, force, reach);
+    if enough <= 0.0 { return 0.0; }
+    let works = (hall.at_work(n) / enough).min(1.0);
+    match s.net.and_then(|b| look.facts.build(b)) {
+        // Water is for the streets that have a main under them.
+        Some(pipes) if reach.streets_m > 0.0 => works.min(hall.net_m(pipes) / reach.streets_m),
+        _ => works,
+    }
+}
+
+/// Dues that all taxes and payments of the day make in a year.
+pub(crate) fn dues(look: &Look, sums: &sums::Sums, force: &InForce) -> f64 {
+    let taxes = [force.tax_pay, force.tax_rent, force.tax_sales, force.rent_to_all, force.pension, force.care_paid];
+    let kinds = taxes.iter().filter(|t| **t > 0.0).count() + usize::from(force.relief_to == 3);
+    sums.heads() / look.given(&HOUSEHOLD).max(1.0) * look.given(&DUES_A_YEAR) * kinds as f64
+}

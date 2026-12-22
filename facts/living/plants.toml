@@ -1,0 +1,1551 @@
+# Wild plants: what stands on the land by itself, from climate, rock and water alone
+# (design page 5). Nobody paints a biome; it is the name for what these limits leave.
+#
+# HOW THE LIMITS ARE MEANT, here and in crops.toml, herds.toml and animals.toml:
+#   coldest_month_c  mean warmth of the coldest month, from and to. The upper end keeps
+#                    cold-country kinds out of the tropics, where they lose to others.
+#   warmest_month_c  the same for the warmest month.
+#   warm_months      at least so many months with a mean of 10 degrees or more.
+#   rain_mm          a year's rain, from and to.
+#   driest_months    the longest dry season borne. A month is dry when its rain in
+#                    millimetres is less than twice its warmth in degrees (the rule of
+#                    Bagnouls and Gaussen).
+#   wetness          where the ground water stands: 0 a dry ridge, 0.5 moist, 1 marsh or
+#                    open water. This is what puts pine on the ridge and alder by the
+#                    stream under one sky.
+#   steepest         rise over run.
+#
+# home   The old lands a kind began on. Nothing written means everywhere: seeds so light
+#        (birch, reeds, ferns, grasses) or carried so far by birds and the sea that no
+#        strait held them. Every kind of climate has something for each of the eight old
+#        lands, because a planet may push any of them to the pole or to the equator. Lands
+#        0 to 2 have the kinds of Europe, northern Asia and North America; 3 those of South
+#        America, 4 of Africa, 5 of southern Asia, 6 of Australia, 7 of the last pieces
+#        of the south.
+# timber Cubic metres on a hectare of a wood left to grow up, stems only. `grown_years`
+#        is when it is worth felling, and not how old it can get.
+#
+# No entry carries a mark, and what carries none counts as `unchecked`. All of it is from
+# memory of floras and forest yield tables, and none of it was looked up.
+
+# --------------------------------------------- Tundra and high mountains
+
+[[plant]]
+key = "dwarf_willow"
+shape = "shrub"
+limits = { coldest_month_c = [-45.0, 0.0], warmest_month_c = [3.0, 12.0], warm_months = 0.0, rain_mm = [100.0, 2500.0], driest_months = 3.0, wetness = [0.3, 0.9], steepest = 1.0 }
+tall_m = 0.3
+grown_years = 15.0
+sheds = true
+flowers = 6
+
+[[plant]]
+key = "dwarf_birch"
+shape = "shrub"
+limits = { coldest_month_c = [-45.0, -2.0], warmest_month_c = [5.0, 14.0], warm_months = 0.0, rain_mm = [150.0, 2000.0], driest_months = 3.0, wetness = [0.3, 0.95], steepest = 0.8 }
+tall_m = 0.8
+grown_years = 20.0
+sheds = true
+
+[[plant]]
+key = "cottongrass"
+shape = "grass"
+limits = { coldest_month_c = [-45.0, 2.0], warmest_month_c = [3.0, 15.0], warm_months = 0.0, rain_mm = [150.0, 3000.0], driest_months = 2.0, wetness = [0.7, 1.0], steepest = 0.3 }
+likes = ["peat"]
+tall_m = 0.4
+grown_years = 3.0
+flowers = 6
+
+[[plant]]
+key = "moor_heather"
+shape = "heath"
+limits = { coldest_month_c = [-22.0, 6.0], warmest_month_c = [8.0, 18.0], warm_months = 0.0, rain_mm = [450.0, 3000.0], driest_months = 2.0, wetness = [0.2, 0.85], steepest = 1.0 }
+likes = ["peat", "sand", "granite", "sandstone"]
+tall_m = 0.5
+grown_years = 8.0
+flowers = 8
+home = [0, 1, 2, 7]
+
+[[plant]]
+key = "crowberry"
+shape = "heath"
+limits = { coldest_month_c = [-40.0, 3.0], warmest_month_c = [4.0, 15.0], warm_months = 0.0, rain_mm = [250.0, 3000.0], driest_months = 2.0, wetness = [0.2, 0.85], steepest = 1.0 }
+likes = ["peat", "granite", "gneiss"]
+tall_m = 0.2
+grown_years = 8.0
+flowers = 5
+home = [0, 1, 2, 3]
+
+[[plant]]
+key = "saxifrage"
+shape = "flower"
+limits = { coldest_month_c = [-40.0, 2.0], warmest_month_c = [2.0, 13.0], warm_months = 0.0, rain_mm = [200.0, 3000.0], driest_months = 2.0, wetness = [0.2, 0.8], steepest = 2.0 }
+likes = ["limestone", "slate", "schist"]
+tall_m = 0.1
+grown_years = 3.0
+flowers = 6
+
+[[plant]]
+key = "arctic_poppy"
+shape = "flower"
+limits = { coldest_month_c = [-42.0, -4.0], warmest_month_c = [2.0, 11.0], warm_months = 0.0, rain_mm = [100.0, 1200.0], driest_months = 3.0, wetness = [0.15, 0.6], steepest = 1.2 }
+likes = ["gravel", "till"]
+tall_m = 0.15
+grown_years = 3.0
+flowers = 7
+home = [0, 1, 2]
+
+[[plant]]
+key = "reindeer_lichen"
+shape = "heath"
+limits = { coldest_month_c = [-45.0, -2.0], warmest_month_c = [3.0, 20.0], warm_months = 0.0, rain_mm = [150.0, 1500.0], driest_months = 4.0, wetness = [0.05, 0.6], steepest = 1.2 }
+likes = ["sand", "gravel", "granite", "till"]
+tall_m = 0.08
+grown_years = 25.0
+
+[[plant]]
+key = "cushion_plant"
+shape = "flower"
+limits = { coldest_month_c = [-20.0, 4.0], warmest_month_c = [2.0, 12.0], warm_months = 0.0, rain_mm = [400.0, 4000.0], driest_months = 2.0, wetness = [0.2, 0.8], steepest = 1.5 }
+tall_m = 0.1
+grown_years = 20.0
+flowers = 1
+home = [3, 6, 7]
+
+[[plant]]
+key = "mountain_pine"
+shape = "conifer"
+limits = { coldest_month_c = [-14.0, 0.0], warmest_month_c = [8.0, 16.0], warm_months = 0.0, rain_mm = [600.0, 2800.0], driest_months = 2.0, wetness = [0.1, 0.6], steepest = 1.5 }
+likes = ["limestone", "granite"]
+tall_m = 2.5
+grown_years = 40.0
+home = [0, 1]
+
+[[plant]]
+key = "alpine_rhododendron"
+shape = "shrub"
+limits = { coldest_month_c = [-14.0, 6.0], warmest_month_c = [8.0, 18.0], warm_months = 1.0, rain_mm = [800.0, 4000.0], driest_months = 2.0, wetness = [0.3, 0.75], steepest = 1.4 }
+likes = ["granite", "schist", "gneiss"]
+tall_m = 1.5
+grown_years = 20.0
+flowers = 6
+home = [0, 1, 2, 5]
+
+# ------------------------------------------------------- Northern forest
+
+[[plant]]
+key = "spruce"
+shape = "conifer"
+limits = { coldest_month_c = [-32.0, 0.0], warmest_month_c = [11.0, 19.0], warm_months = 2.0, rain_mm = [400.0, 2500.0], driest_months = 1.0, wetness = [0.3, 0.85], steepest = 1.2 }
+likes = ["till", "granite", "gneiss"]
+tall_m = 32.0
+grown_years = 80.0
+timber_m3_ha = 520.0
+home = [0, 1, 2]
+
+[[plant]]
+key = "scots_pine"
+shape = "conifer"
+limits = { coldest_month_c = [-34.0, 4.0], warmest_month_c = [11.0, 21.0], warm_months = 2.0, rain_mm = [300.0, 1800.0], driest_months = 3.0, wetness = [0.05, 0.75], steepest = 1.3 }
+likes = ["sand", "gravel", "sandstone", "granite", "till"]
+tall_m = 26.0
+grown_years = 85.0
+timber_m3_ha = 360.0
+home = [0, 1]
+
+[[plant]]
+key = "larch"
+shape = "conifer"
+limits = { coldest_month_c = [-46.0, -1.0], warmest_month_c = [11.0, 19.0], warm_months = 2.0, rain_mm = [200.0, 1800.0], driest_months = 3.0, wetness = [0.15, 0.75], steepest = 1.3 }
+likes = ["till", "slate", "schist"]
+tall_m = 30.0
+grown_years = 75.0
+timber_m3_ha = 380.0
+sheds = true
+home = [1, 2]
+
+[[plant]]
+key = "fir"
+shape = "conifer"
+limits = { coldest_month_c = [-22.0, 1.0], warmest_month_c = [12.0, 20.0], warm_months = 3.0, rain_mm = [600.0, 2500.0], driest_months = 1.0, wetness = [0.3, 0.75], steepest = 1.2 }
+tall_m = 38.0
+grown_years = 90.0
+timber_m3_ha = 560.0
+home = [0, 1, 2]
+
+[[plant]]
+key = "lodgepole_pine"
+shape = "conifer"
+limits = { coldest_month_c = [-30.0, 1.0], warmest_month_c = [11.0, 21.0], warm_months = 2.0, rain_mm = [350.0, 1800.0], driest_months = 4.0, wetness = [0.05, 0.7], steepest = 1.2 }
+likes = ["gravel", "till", "sandstone"]
+tall_m = 25.0
+grown_years = 60.0
+timber_m3_ha = 330.0
+home = [2]
+
+[[plant]]
+key = "black_spruce"
+shape = "conifer"
+limits = { coldest_month_c = [-32.0, -4.0], warmest_month_c = [11.0, 18.0], warm_months = 2.0, rain_mm = [300.0, 1300.0], driest_months = 2.0, wetness = [0.55, 0.95], steepest = 0.6 }
+likes = ["peat", "till"]
+tall_m = 12.0
+grown_years = 90.0
+timber_m3_ha = 110.0
+home = [2]
+
+[[plant]]
+key = "birch"
+shape = "broadleaf"
+limits = { coldest_month_c = [-45.0, 5.0], warmest_month_c = [10.0, 23.0], warm_months = 1.0, rain_mm = [220.0, 2200.0], driest_months = 3.0, wetness = [0.15, 0.85], steepest = 1.2 }
+likes = ["till", "sand", "peat"]
+tall_m = 20.0
+grown_years = 50.0
+timber_m3_ha = 190.0
+hard = true
+sheds = true
+
+[[plant]]
+key = "aspen"
+shape = "broadleaf"
+limits = { coldest_month_c = [-36.0, 3.0], warmest_month_c = [11.0, 22.0], warm_months = 2.0, rain_mm = [230.0, 1600.0], driest_months = 3.0, wetness = [0.25, 0.8], steepest = 1.0 }
+tall_m = 22.0
+grown_years = 45.0
+timber_m3_ha = 240.0
+hard = true
+sheds = true
+home = [0, 1, 2]
+
+[[plant]]
+key = "rowan"
+shape = "broadleaf"
+limits = { coldest_month_c = [-28.0, 5.0], warmest_month_c = [9.0, 19.0], warm_months = 1.0, rain_mm = [450.0, 2500.0], driest_months = 2.0, wetness = [0.2, 0.7], steepest = 1.4 }
+tall_m = 11.0
+grown_years = 40.0
+hard = true
+sheds = true
+flowers = 5
+home = [0, 1]
+
+[[plant]]
+key = "bilberry"
+shape = "heath"
+limits = { coldest_month_c = [-32.0, 4.0], warmest_month_c = [9.0, 18.0], warm_months = 1.0, rain_mm = [450.0, 2500.0], driest_months = 1.0, wetness = [0.25, 0.85], steepest = 1.2 }
+likes = ["granite", "sandstone", "peat"]
+tall_m = 0.4
+grown_years = 8.0
+flowers = 5
+home = [0, 1, 2]
+
+[[plant]]
+key = "fireweed"
+shape = "flower"
+limits = { coldest_month_c = [-34.0, 5.0], warmest_month_c = [8.0, 20.0], warm_months = 0.0, rain_mm = [300.0, 2500.0], driest_months = 3.0, wetness = [0.2, 0.7], steepest = 1.2 }
+tall_m = 1.4
+grown_years = 2.0
+flowers = 7
+home = [0, 1, 2]
+
+[[plant]]
+key = "feather_moss"
+shape = "fern"
+limits = { coldest_month_c = [-35.0, 6.0], warmest_month_c = [8.0, 19.0], warm_months = 0.0, rain_mm = [400.0, 4000.0], driest_months = 1.0, wetness = [0.4, 0.95], steepest = 1.5 }
+tall_m = 0.1
+grown_years = 10.0
+
+# ------------------------------------ Temperate forest and its clearings
+
+[[plant]]
+key = "oak"
+shape = "broadleaf"
+limits = { coldest_month_c = [-14.0, 8.0], warmest_month_c = [14.0, 28.0], warm_months = 4.0, rain_mm = [450.0, 2000.0], driest_months = 3.0, wetness = [0.2, 0.85], steepest = 1.0 }
+likes = ["clay", "till", "loess", "shale"]
+tall_m = 28.0
+grown_years = 130.0
+timber_m3_ha = 340.0
+hard = true
+sheds = true
+home = [0, 1, 2, 5]
+
+[[plant]]
+key = "beech"
+shape = "broadleaf"
+limits = { coldest_month_c = [-5.0, 6.0], warmest_month_c = [14.0, 24.0], warm_months = 4.0, rain_mm = [600.0, 2200.0], driest_months = 1.0, wetness = [0.2, 0.6], steepest = 1.1 }
+likes = ["chalk", "limestone", "loess", "till"]
+tall_m = 34.0
+grown_years = 120.0
+timber_m3_ha = 450.0
+hard = true
+sheds = true
+home = [0, 2]
+
+[[plant]]
+key = "ash"
+shape = "broadleaf"
+limits = { coldest_month_c = [-9.0, 7.0], warmest_month_c = [14.0, 26.0], warm_months = 4.0, rain_mm = [500.0, 2000.0], driest_months = 2.0, wetness = [0.35, 0.85], steepest = 1.1 }
+likes = ["limestone", "chalk", "clay", "silt"]
+tall_m = 30.0
+grown_years = 75.0
+timber_m3_ha = 320.0
+hard = true
+sheds = true
+home = [0, 1, 2]
+
+[[plant]]
+key = "maple"
+shape = "broadleaf"
+limits = { coldest_month_c = [-16.0, 6.0], warmest_month_c = [14.0, 28.0], warm_months = 4.0, rain_mm = [500.0, 2200.0], driest_months = 2.0, wetness = [0.25, 0.75], steepest = 1.2 }
+tall_m = 27.0
+grown_years = 90.0
+timber_m3_ha = 330.0
+hard = true
+sheds = true
+home = [0, 1, 2]
+
+[[plant]]
+key = "lime_tree"
+shape = "broadleaf"
+limits = { coldest_month_c = [-15.0, 5.0], warmest_month_c = [15.0, 23.0], warm_months = 4.0, rain_mm = [450.0, 1500.0], driest_months = 2.0, wetness = [0.25, 0.7], steepest = 1.0 }
+likes = ["loess", "limestone", "clay"]
+tall_m = 30.0
+grown_years = 90.0
+timber_m3_ha = 340.0
+sheds = true
+flowers = 7
+home = [0, 1, 2]
+
+[[plant]]
+key = "elm"
+shape = "broadleaf"
+limits = { coldest_month_c = [-14.0, 7.0], warmest_month_c = [15.0, 27.0], warm_months = 4.0, rain_mm = [450.0, 1600.0], driest_months = 3.0, wetness = [0.35, 0.85], steepest = 0.9 }
+likes = ["clay", "silt", "loess"]
+tall_m = 30.0
+grown_years = 90.0
+timber_m3_ha = 320.0
+hard = true
+sheds = true
+home = [0, 1, 2]
+
+[[plant]]
+key = "hornbeam"
+shape = "broadleaf"
+limits = { coldest_month_c = [-9.0, 5.0], warmest_month_c = [15.0, 26.0], warm_months = 4.0, rain_mm = [500.0, 1400.0], driest_months = 2.0, wetness = [0.3, 0.75], steepest = 1.0 }
+likes = ["clay", "till"]
+tall_m = 20.0
+grown_years = 90.0
+timber_m3_ha = 250.0
+hard = true
+sheds = true
+home = [0, 1]
+
+[[plant]]
+key = "sweet_chestnut"
+shape = "broadleaf"
+limits = { coldest_month_c = [-2.0, 9.0], warmest_month_c = [17.0, 25.0], warm_months = 5.0, rain_mm = [600.0, 1800.0], driest_months = 3.0, wetness = [0.15, 0.6], steepest = 1.1 }
+likes = ["sandstone", "granite", "schist"]
+tall_m = 28.0
+grown_years = 80.0
+timber_m3_ha = 360.0
+hard = true
+sheds = true
+flowers = 6
+home = [0, 1, 2]
+
+[[plant]]
+key = "wild_cherry"
+shape = "broadleaf"
+limits = { coldest_month_c = [-10.0, 7.0], warmest_month_c = [15.0, 23.0], warm_months = 4.0, rain_mm = [550.0, 1600.0], driest_months = 2.0, wetness = [0.25, 0.65], steepest = 1.0 }
+tall_m = 20.0
+grown_years = 60.0
+timber_m3_ha = 220.0
+hard = true
+sheds = true
+flowers = 4
+home = [0, 1, 2]
+
+[[plant]]
+key = "black_poplar"
+shape = "broadleaf"
+limits = { coldest_month_c = [-16.0, 8.0], warmest_month_c = [16.0, 26.0], warm_months = 4.0, rain_mm = [300.0, 1500.0], driest_months = 5.0, wetness = [0.6, 0.95], steepest = 0.3 }
+likes = ["silt", "gravel", "loess"]
+tall_m = 30.0
+grown_years = 35.0
+timber_m3_ha = 330.0
+sheds = true
+home = [0, 1, 2]
+
+[[plant]]
+key = "walnut"
+shape = "broadleaf"
+limits = { coldest_month_c = [-6.0, 9.0], warmest_month_c = [17.0, 27.0], warm_months = 5.0, rain_mm = [500.0, 1500.0], driest_months = 4.0, wetness = [0.25, 0.65], steepest = 0.8 }
+likes = ["loess", "limestone", "silt"]
+tall_m = 24.0
+grown_years = 80.0
+timber_m3_ha = 220.0
+hard = true
+sheds = true
+home = [1, 2]
+
+[[plant]]
+key = "hickory"
+shape = "broadleaf"
+limits = { coldest_month_c = [-10.0, 8.0], warmest_month_c = [19.0, 27.0], warm_months = 5.0, rain_mm = [700.0, 1500.0], driest_months = 2.0, wetness = [0.2, 0.7], steepest = 1.0 }
+tall_m = 30.0
+grown_years = 110.0
+timber_m3_ha = 300.0
+hard = true
+sheds = true
+home = [2]
+
+[[plant]]
+key = "tulip_tree"
+shape = "broadleaf"
+limits = { coldest_month_c = [-5.0, 9.0], warmest_month_c = [19.0, 27.0], warm_months = 5.0, rain_mm = [850.0, 1800.0], driest_months = 1.0, wetness = [0.35, 0.7], steepest = 1.0 }
+likes = ["silt", "clay", "schist"]
+tall_m = 38.0
+grown_years = 70.0
+timber_m3_ha = 460.0
+sheds = true
+flowers = 5
+home = [2, 1]
+
+[[plant]]
+key = "douglas_fir"
+shape = "conifer"
+limits = { coldest_month_c = [-9.0, 7.0], warmest_month_c = [13.0, 21.0], warm_months = 3.0, rain_mm = [600.0, 3000.0], driest_months = 3.0, wetness = [0.2, 0.65], steepest = 1.3 }
+tall_m = 55.0
+grown_years = 90.0
+timber_m3_ha = 850.0
+home = [2]
+
+[[plant]]
+key = "coast_redwood"
+shape = "conifer"
+limits = { coldest_month_c = [4.0, 11.0], warmest_month_c = [13.0, 20.0], warm_months = 6.0, rain_mm = [900.0, 3000.0], driest_months = 4.0, wetness = [0.35, 0.75], steepest = 1.0 }
+likes = ["silt", "sandstone", "shale"]
+tall_m = 80.0
+grown_years = 200.0
+timber_m3_ha = 1600.0
+home = [2]
+
+[[plant]]
+key = "western_hemlock"
+shape = "conifer"
+limits = { coldest_month_c = [-7.0, 6.0], warmest_month_c = [12.0, 18.0], warm_months = 2.0, rain_mm = [1100.0, 4000.0], driest_months = 1.0, wetness = [0.4, 0.85], steepest = 1.3 }
+tall_m = 48.0
+grown_years = 110.0
+timber_m3_ha = 900.0
+home = [2]
+
+[[plant]]
+key = "white_pine"
+shape = "conifer"
+limits = { coldest_month_c = [-13.0, 3.0], warmest_month_c = [16.0, 25.0], warm_months = 4.0, rain_mm = [700.0, 1800.0], driest_months = 1.0, wetness = [0.15, 0.65], steepest = 1.0 }
+likes = ["sand", "till", "sandstone"]
+tall_m = 42.0
+grown_years = 90.0
+timber_m3_ha = 600.0
+home = [2]
+
+[[plant]]
+key = "japanese_cedar"
+shape = "conifer"
+limits = { coldest_month_c = [-2.0, 8.0], warmest_month_c = [18.0, 29.0], warm_months = 5.0, rain_mm = [1300.0, 4000.0], driest_months = 0.0, wetness = [0.35, 0.75], steepest = 1.2 }
+tall_m = 42.0
+grown_years = 70.0
+timber_m3_ha = 750.0
+home = [1]
+
+[[plant]]
+key = "yew"
+shape = "conifer"
+limits = { coldest_month_c = [-6.0, 8.0], warmest_month_c = [13.0, 22.0], warm_months = 3.0, rain_mm = [600.0, 2500.0], driest_months = 2.0, wetness = [0.15, 0.6], steepest = 1.3 }
+likes = ["chalk", "limestone"]
+tall_m = 14.0
+grown_years = 150.0
+hard = true
+home = [0, 1]
+
+[[plant]]
+key = "hazel"
+shape = "shrub"
+limits = { coldest_month_c = [-13.0, 7.0], warmest_month_c = [13.0, 26.0], warm_months = 3.0, rain_mm = [450.0, 2000.0], driest_months = 2.0, wetness = [0.2, 0.75], steepest = 1.2 }
+likes = ["limestone", "clay", "till", "chalk"]
+tall_m = 5.0
+grown_years = 12.0
+sheds = true
+flowers = 2
+home = [0, 1, 2]
+
+[[plant]]
+key = "holly"
+shape = "shrub"
+limits = { coldest_month_c = [-2.0, 10.0], warmest_month_c = [14.0, 27.0], warm_months = 4.0, rain_mm = [600.0, 2500.0], driest_months = 2.0, wetness = [0.2, 0.7], steepest = 1.2 }
+tall_m = 9.0
+grown_years = 50.0
+hard = true
+home = [0, 2]
+
+[[plant]]
+key = "hawthorn"
+shape = "shrub"
+limits = { coldest_month_c = [-10.0, 9.0], warmest_month_c = [13.0, 26.0], warm_months = 3.0, rain_mm = [400.0, 1600.0], driest_months = 3.0, wetness = [0.2, 0.75], steepest = 1.0 }
+likes = ["clay", "chalk", "limestone", "till"]
+tall_m = 6.0
+grown_years = 20.0
+sheds = true
+flowers = 5
+home = [0, 1, 2]
+
+[[plant]]
+key = "blackthorn"
+shape = "shrub"
+limits = { coldest_month_c = [-10.0, 8.0], warmest_month_c = [14.0, 24.0], warm_months = 3.0, rain_mm = [400.0, 1500.0], driest_months = 3.0, wetness = [0.2, 0.7], steepest = 1.0 }
+tall_m = 3.0
+grown_years = 15.0
+sheds = true
+flowers = 4
+home = [0, 1]
+
+[[plant]]
+key = "gorse"
+shape = "shrub"
+limits = { coldest_month_c = [0.0, 10.0], warmest_month_c = [13.0, 21.0], warm_months = 4.0, rain_mm = [550.0, 2200.0], driest_months = 2.0, wetness = [0.05, 0.55], steepest = 1.2 }
+likes = ["sand", "granite", "sandstone", "slate"]
+tall_m = 1.8
+grown_years = 6.0
+flowers = 4
+home = [0]
+
+[[plant]]
+key = "broom"
+shape = "shrub"
+limits = { coldest_month_c = [-5.0, 9.0], warmest_month_c = [14.0, 23.0], warm_months = 4.0, rain_mm = [450.0, 1600.0], driest_months = 3.0, wetness = [0.05, 0.5], steepest = 1.2 }
+likes = ["sand", "gravel", "sandstone"]
+tall_m = 1.8
+grown_years = 5.0
+flowers = 5
+home = [0, 1]
+
+[[plant]]
+key = "bramble"
+shape = "shrub"
+limits = { coldest_month_c = [-10.0, 10.0], warmest_month_c = [13.0, 27.0], warm_months = 3.0, rain_mm = [500.0, 2500.0], driest_months = 2.0, wetness = [0.25, 0.75], steepest = 1.3 }
+tall_m = 1.5
+grown_years = 3.0
+flowers = 6
+
+[[plant]]
+key = "ivy"
+shape = "shrub"
+limits = { coldest_month_c = [-4.0, 12.0], warmest_month_c = [14.0, 25.0], warm_months = 4.0, rain_mm = [500.0, 2500.0], driest_months = 3.0, wetness = [0.2, 0.75], steepest = 2.0 }
+tall_m = 8.0
+grown_years = 30.0
+home = [0, 1]
+
+[[plant]]
+key = "bluebell"
+shape = "flower"
+limits = { coldest_month_c = [-1.0, 8.0], warmest_month_c = [13.0, 19.0], warm_months = 4.0, rain_mm = [600.0, 1800.0], driest_months = 1.0, wetness = [0.3, 0.65], steepest = 1.0 }
+likes = ["clay", "till", "chalk"]
+tall_m = 0.35
+grown_years = 4.0
+flowers = 5
+home = [0]
+
+[[plant]]
+key = "wood_anemone"
+shape = "flower"
+limits = { coldest_month_c = [-12.0, 6.0], warmest_month_c = [13.0, 20.0], warm_months = 3.0, rain_mm = [500.0, 1600.0], driest_months = 1.0, wetness = [0.3, 0.7], steepest = 1.0 }
+tall_m = 0.15
+grown_years = 4.0
+flowers = 4
+home = [0, 1, 2]
+
+[[plant]]
+key = "foxglove"
+shape = "flower"
+limits = { coldest_month_c = [-5.0, 9.0], warmest_month_c = [13.0, 20.0], warm_months = 3.0, rain_mm = [600.0, 2500.0], driest_months = 1.0, wetness = [0.2, 0.6], steepest = 1.3 }
+likes = ["granite", "sandstone", "slate"]
+tall_m = 1.3
+grown_years = 2.0
+flowers = 6
+home = [0]
+
+[[plant]]
+key = "ox_eye_daisy"
+shape = "flower"
+limits = { coldest_month_c = [-15.0, 11.0], warmest_month_c = [12.0, 23.0], warm_months = 2.0, rain_mm = [400.0, 1800.0], driest_months = 3.0, wetness = [0.15, 0.65], steepest = 1.0 }
+likes = ["chalk", "limestone", "clay"]
+tall_m = 0.5
+grown_years = 2.0
+flowers = 6
+home = [0, 1, 2]
+
+[[plant]]
+key = "field_poppy"
+shape = "flower"
+limits = { coldest_month_c = [-8.0, 14.0], warmest_month_c = [15.0, 28.0], warm_months = 4.0, rain_mm = [300.0, 1100.0], driest_months = 5.0, wetness = [0.1, 0.5], steepest = 0.8 }
+likes = ["chalk", "limestone", "loess"]
+tall_m = 0.5
+grown_years = 1.0
+flowers = 6
+home = [0, 1, 4]
+
+[[plant]]
+key = "bracken"
+shape = "fern"
+limits = { coldest_month_c = [-6.0, 18.0], warmest_month_c = [12.0, 28.0], warm_months = 3.0, rain_mm = [600.0, 3500.0], driest_months = 3.0, wetness = [0.15, 0.65], steepest = 1.3 }
+likes = ["sandstone", "granite", "sand", "slate"]
+tall_m = 1.2
+grown_years = 3.0
+
+[[plant]]
+key = "meadow_grass"
+shape = "grass"
+limits = { coldest_month_c = [-25.0, 14.0], warmest_month_c = [8.0, 26.0], warm_months = 1.0, rain_mm = [450.0, 3000.0], driest_months = 3.0, wetness = [0.2, 0.9], steepest = 1.3 }
+tall_m = 0.5
+grown_years = 2.0
+
+[[plant]]
+key = "camphor_tree"
+shape = "broadleaf"
+limits = { coldest_month_c = [2.0, 17.0], warmest_month_c = [21.0, 31.0], warm_months = 8.0, rain_mm = [850.0, 3500.0], driest_months = 4.0, wetness = [0.2, 0.75], steepest = 1.1 }
+tall_m = 27.0
+grown_years = 80.0
+timber_m3_ha = 300.0
+hard = true
+home = [0, 1, 2, 3, 5, 7]
+
+[[plant]]
+key = "yellow_pine"
+shape = "conifer"
+limits = { coldest_month_c = [-12.0, 8.0], warmest_month_c = [16.0, 27.0], warm_months = 5.0, rain_mm = [320.0, 900.0], driest_months = 6.0, wetness = [0.05, 0.5], steepest = 1.2 }
+likes = ["granite", "basalt", "sandstone"]
+tall_m = 36.0
+grown_years = 110.0
+timber_m3_ha = 350.0
+home = [2]
+
+# ------------------------------------------------- Land with dry summers
+
+[[plant]]
+key = "stone_pine"
+shape = "conifer"
+limits = { coldest_month_c = [4.0, 12.0], warmest_month_c = [20.0, 28.0], warm_months = 7.0, rain_mm = [400.0, 1000.0], driest_months = 5.0, wetness = [0.05, 0.5], steepest = 0.7 }
+likes = ["sand", "sandstone"]
+tall_m = 18.0
+grown_years = 70.0
+timber_m3_ha = 200.0
+home = [0]
+
+[[plant]]
+key = "aleppo_pine"
+shape = "conifer"
+limits = { coldest_month_c = [3.0, 13.0], warmest_month_c = [20.0, 29.0], warm_months = 7.0, rain_mm = [300.0, 900.0], driest_months = 6.0, wetness = [0.03, 0.4], steepest = 1.3 }
+likes = ["limestone", "marble", "chalk"]
+tall_m = 16.0
+grown_years = 60.0
+timber_m3_ha = 150.0
+home = [0, 1, 4]
+
+[[plant]]
+key = "holm_oak"
+shape = "broadleaf"
+limits = { coldest_month_c = [1.0, 12.0], warmest_month_c = [19.0, 28.0], warm_months = 6.0, rain_mm = [400.0, 1200.0], driest_months = 5.0, wetness = [0.1, 0.5], steepest = 1.3 }
+likes = ["limestone", "granite", "schist"]
+tall_m = 16.0
+grown_years = 110.0
+timber_m3_ha = 170.0
+hard = true
+home = [0, 1, 2]
+
+[[plant]]
+key = "cork_oak"
+shape = "broadleaf"
+limits = { coldest_month_c = [4.0, 12.0], warmest_month_c = [20.0, 27.0], warm_months = 7.0, rain_mm = [500.0, 1300.0], driest_months = 4.0, wetness = [0.1, 0.5], steepest = 1.1 }
+likes = ["sandstone", "granite", "schist"]
+tall_m = 15.0
+grown_years = 120.0
+timber_m3_ha = 120.0
+hard = true
+home = [0, 4]
+
+[[plant]]
+key = "wild_olive"
+shape = "broadleaf"
+limits = { coldest_month_c = [5.0, 16.0], warmest_month_c = [20.0, 31.0], warm_months = 7.0, rain_mm = [300.0, 900.0], driest_months = 7.0, wetness = [0.03, 0.4], steepest = 1.4 }
+likes = ["limestone", "marble", "red_sandstone"]
+tall_m = 8.0
+grown_years = 60.0
+hard = true
+flowers = 5
+home = [0, 1, 4, 5]
+
+[[plant]]
+key = "cypress"
+shape = "conifer"
+limits = { coldest_month_c = [2.0, 13.0], warmest_month_c = [20.0, 31.0], warm_months = 7.0, rain_mm = [300.0, 1200.0], driest_months = 7.0, wetness = [0.05, 0.5], steepest = 1.4 }
+likes = ["limestone", "marble"]
+tall_m = 24.0
+grown_years = 70.0
+timber_m3_ha = 240.0
+home = [0, 1, 2, 5]
+
+[[plant]]
+key = "cedar"
+shape = "conifer"
+limits = { coldest_month_c = [-6.0, 9.0], warmest_month_c = [16.0, 25.0], warm_months = 4.0, rain_mm = [500.0, 1500.0], driest_months = 5.0, wetness = [0.1, 0.5], steepest = 1.4 }
+likes = ["limestone", "sandstone"]
+tall_m = 32.0
+grown_years = 130.0
+timber_m3_ha = 420.0
+home = [0, 1, 4, 5]
+
+[[plant]]
+key = "monterey_pine"
+shape = "conifer"
+limits = { coldest_month_c = [7.0, 13.0], warmest_month_c = [14.0, 22.0], warm_months = 8.0, rain_mm = [400.0, 1200.0], driest_months = 5.0, wetness = [0.1, 0.55], steepest = 1.0 }
+likes = ["sandstone", "shale", "sand"]
+tall_m = 32.0
+grown_years = 40.0
+timber_m3_ha = 450.0
+home = [2]
+
+[[plant]]
+key = "strawberry_tree"
+shape = "shrub"
+limits = { coldest_month_c = [3.0, 12.0], warmest_month_c = [18.0, 27.0], warm_months = 6.0, rain_mm = [500.0, 1500.0], driest_months = 4.0, wetness = [0.1, 0.55], steepest = 1.3 }
+tall_m = 6.0
+grown_years = 30.0
+hard = true
+flowers = 11
+home = [0, 2]
+
+[[plant]]
+key = "rosemary"
+shape = "shrub"
+limits = { coldest_month_c = [3.0, 14.0], warmest_month_c = [20.0, 30.0], warm_months = 7.0, rain_mm = [250.0, 900.0], driest_months = 7.0, wetness = [0.02, 0.35], steepest = 1.5 }
+likes = ["limestone", "marble", "chalk"]
+tall_m = 1.2
+grown_years = 5.0
+flowers = 3
+home = [0, 4]
+
+[[plant]]
+key = "lavender"
+shape = "flower"
+limits = { coldest_month_c = [0.0, 12.0], warmest_month_c = [18.0, 28.0], warm_months = 6.0, rain_mm = [300.0, 900.0], driest_months = 6.0, wetness = [0.02, 0.35], steepest = 1.4 }
+likes = ["limestone", "chalk"]
+tall_m = 0.6
+grown_years = 3.0
+flowers = 7
+home = [0, 1]
+
+[[plant]]
+key = "rockrose"
+shape = "shrub"
+limits = { coldest_month_c = [2.0, 13.0], warmest_month_c = [19.0, 30.0], warm_months = 6.0, rain_mm = [300.0, 1000.0], driest_months = 7.0, wetness = [0.02, 0.35], steepest = 1.4 }
+likes = ["granite", "schist", "sandstone"]
+tall_m = 1.2
+grown_years = 5.0
+flowers = 5
+home = [0, 4]
+
+[[plant]]
+key = "chamise"
+shape = "shrub"
+limits = { coldest_month_c = [4.0, 14.0], warmest_month_c = [18.0, 29.0], warm_months = 7.0, rain_mm = [250.0, 900.0], driest_months = 8.0, wetness = [0.02, 0.35], steepest = 1.5 }
+likes = ["granite", "shale", "sandstone"]
+tall_m = 2.5
+grown_years = 8.0
+flowers = 5
+home = [2]
+
+[[plant]]
+key = "myrtle"
+shape = "shrub"
+limits = { coldest_month_c = [4.0, 18.0], warmest_month_c = [17.0, 30.0], warm_months = 7.0, rain_mm = [350.0, 1500.0], driest_months = 6.0, wetness = [0.1, 0.6], steepest = 1.2 }
+tall_m = 3.0
+grown_years = 12.0
+flowers = 6
+home = [0, 3, 5, 6, 7]
+
+[[plant]]
+key = "soapbark"
+shape = "broadleaf"
+limits = { coldest_month_c = [4.0, 14.0], warmest_month_c = [16.0, 30.0], warm_months = 7.0, rain_mm = [300.0, 1100.0], driest_months = 7.0, wetness = [0.05, 0.5], steepest = 1.3 }
+tall_m = 13.0
+grown_years = 70.0
+timber_m3_ha = 110.0
+hard = true
+flowers = 11
+home = [3, 7]
+
+[[plant]]
+key = "chilean_palm"
+shape = "palm"
+limits = { coldest_month_c = [7.0, 14.0], warmest_month_c = [17.0, 25.0], warm_months = 9.0, rain_mm = [300.0, 900.0], driest_months = 7.0, wetness = [0.1, 0.5], steepest = 1.0 }
+tall_m = 20.0
+grown_years = 90.0
+home = [3]
+
+[[plant]]
+key = "protea"
+shape = "shrub"
+limits = { coldest_month_c = [6.0, 15.0], warmest_month_c = [17.0, 27.0], warm_months = 8.0, rain_mm = [300.0, 1200.0], driest_months = 6.0, wetness = [0.03, 0.4], steepest = 1.4 }
+likes = ["sandstone", "quartzite", "sand"]
+tall_m = 2.0
+grown_years = 8.0
+flowers = 9
+home = [4]
+
+# ------------------------------------------------ Steppe and cold desert
+
+[[plant]]
+key = "feather_grass"
+shape = "grass"
+limits = { coldest_month_c = [-22.0, 8.0], warmest_month_c = [17.0, 28.0], warm_months = 4.0, rain_mm = [220.0, 550.0], driest_months = 7.0, wetness = [0.02, 0.4], steepest = 0.8 }
+likes = ["loess", "limestone", "silt"]
+tall_m = 0.7
+grown_years = 3.0
+flowers = 6
+home = [0, 1]
+
+[[plant]]
+key = "fescue"
+shape = "grass"
+limits = { coldest_month_c = [-42.0, 12.0], warmest_month_c = [10.0, 24.0], warm_months = 2.0, rain_mm = [250.0, 1200.0], driest_months = 6.0, wetness = [0.05, 0.55], steepest = 1.2 }
+tall_m = 0.3
+grown_years = 2.0
+
+[[plant]]
+key = "buffalo_grass"
+shape = "grass"
+limits = { coldest_month_c = [-15.0, 14.0], warmest_month_c = [19.0, 31.0], warm_months = 5.0, rain_mm = [230.0, 650.0], driest_months = 8.0, wetness = [0.02, 0.4], steepest = 0.7 }
+likes = ["loess", "clay", "shale"]
+tall_m = 0.2
+grown_years = 2.0
+home = [2, 3]
+
+[[plant]]
+key = "bluestem"
+shape = "grass"
+limits = { coldest_month_c = [-16.0, 12.0], warmest_month_c = [20.0, 29.0], warm_months = 5.0, rain_mm = [550.0, 1100.0], driest_months = 5.0, wetness = [0.15, 0.65], steepest = 0.6 }
+likes = ["loess", "till", "limestone"]
+tall_m = 1.8
+grown_years = 3.0
+home = [2]
+
+[[plant]]
+key = "tussock_grass"
+shape = "grass"
+limits = { coldest_month_c = [-6.0, 10.0], warmest_month_c = [9.0, 21.0], warm_months = 2.0, rain_mm = [350.0, 1800.0], driest_months = 5.0, wetness = [0.1, 0.7], steepest = 1.2 }
+tall_m = 0.9
+grown_years = 6.0
+home = [3, 6, 7]
+
+[[plant]]
+key = "pampas_grass"
+shape = "grass"
+limits = { coldest_month_c = [4.0, 15.0], warmest_month_c = [18.0, 28.0], warm_months = 7.0, rain_mm = [400.0, 1300.0], driest_months = 5.0, wetness = [0.2, 0.8], steepest = 0.6 }
+likes = ["loess", "silt"]
+tall_m = 2.5
+grown_years = 4.0
+flowers = 2
+home = [3]
+
+[[plant]]
+key = "sagebrush"
+shape = "shrub"
+limits = { coldest_month_c = [-18.0, 8.0], warmest_month_c = [16.0, 28.0], warm_months = 4.0, rain_mm = [150.0, 450.0], driest_months = 9.0, wetness = [0.02, 0.35], steepest = 1.0 }
+likes = ["loess", "gravel", "basalt"]
+tall_m = 1.1
+grown_years = 10.0
+flowers = 9
+home = [1, 2]
+
+[[plant]]
+key = "steppe_wormwood"
+shape = "shrub"
+limits = { coldest_month_c = [-24.0, 10.0], warmest_month_c = [14.0, 30.0], warm_months = 3.0, rain_mm = [90.0, 450.0], driest_months = 11.0, wetness = [0.02, 0.4], steepest = 1.0, bears_salt = true }
+tall_m = 0.5
+grown_years = 5.0
+
+[[plant]]
+key = "saxaul"
+shape = "shrub"
+limits = { coldest_month_c = [-18.0, 7.0], warmest_month_c = [22.0, 33.0], warm_months = 5.0, rain_mm = [60.0, 300.0], driest_months = 12.0, wetness = [0.02, 0.35], steepest = 0.7, bears_salt = true }
+likes = ["sand", "gravel"]
+tall_m = 4.0
+grown_years = 30.0
+hard = true
+home = [1]
+
+[[plant]]
+key = "tamarisk"
+shape = "shrub"
+limits = { coldest_month_c = [-10.0, 20.0], warmest_month_c = [20.0, 38.0], warm_months = 5.0, rain_mm = [30.0, 600.0], driest_months = 12.0, wetness = [0.3, 0.9], steepest = 0.5, bears_salt = true }
+likes = ["silt", "salt_rock", "sand"]
+tall_m = 5.0
+grown_years = 15.0
+flowers = 5
+home = [0, 1, 4, 5]
+
+[[plant]]
+key = "juniper"
+shape = "conifer"
+limits = { coldest_month_c = [-14.0, 14.0], warmest_month_c = [13.0, 28.0], warm_months = 3.0, rain_mm = [250.0, 1100.0], driest_months = 7.0, wetness = [0.02, 0.45], steepest = 1.5 }
+likes = ["limestone", "sandstone", "shale"]
+tall_m = 7.0
+grown_years = 100.0
+hard = true
+home = [0, 1, 2, 4]
+
+[[plant]]
+key = "wild_tulip"
+shape = "flower"
+limits = { coldest_month_c = [-18.0, 8.0], warmest_month_c = [16.0, 29.0], warm_months = 4.0, rain_mm = [200.0, 650.0], driest_months = 8.0, wetness = [0.05, 0.4], steepest = 1.2 }
+likes = ["loess", "limestone"]
+tall_m = 0.3
+grown_years = 4.0
+flowers = 4
+home = [0, 1]
+
+[[plant]]
+key = "coneflower"
+shape = "flower"
+limits = { coldest_month_c = [-14.0, 9.0], warmest_month_c = [19.0, 28.0], warm_months = 5.0, rain_mm = [450.0, 1100.0], driest_months = 5.0, wetness = [0.15, 0.55], steepest = 0.7 }
+tall_m = 0.9
+grown_years = 3.0
+flowers = 7
+home = [2]
+
+# ------------------------------------------------------------ Hot desert
+
+[[plant]]
+key = "date_palm"
+shape = "palm"
+limits = { coldest_month_c = [8.0, 24.0], warmest_month_c = [27.0, 42.0], warm_months = 10.0, rain_mm = [0.0, 400.0], driest_months = 12.0, wetness = [0.45, 0.95], steepest = 0.3, bears_salt = true }
+likes = ["sand", "silt", "gravel"]
+tall_m = 20.0
+grown_years = 30.0
+home = [4, 5, 1]
+
+[[plant]]
+key = "desert_acacia"
+shape = "umbrella"
+limits = { coldest_month_c = [9.0, 26.0], warmest_month_c = [25.0, 42.0], warm_months = 10.0, rain_mm = [20.0, 500.0], driest_months = 12.0, wetness = [0.05, 0.6], steepest = 0.8 }
+likes = ["sand", "gravel", "granite"]
+tall_m = 6.0
+grown_years = 30.0
+hard = true
+flowers = 4
+
+[[plant]]
+key = "desert_grass"
+shape = "grass"
+limits = { coldest_month_c = [4.0, 27.0], warmest_month_c = [23.0, 42.0], warm_months = 9.0, rain_mm = [20.0, 350.0], driest_months = 12.0, wetness = [0.01, 0.45], steepest = 0.8 }
+likes = ["sand", "gravel"]
+tall_m = 0.4
+grown_years = 2.0
+
+[[plant]]
+key = "saltbush"
+shape = "shrub"
+limits = { coldest_month_c = [-20.0, 24.0], warmest_month_c = [20.0, 40.0], warm_months = 7.0, rain_mm = [40.0, 400.0], driest_months = 12.0, wetness = [0.02, 0.6], steepest = 0.6, bears_salt = true }
+likes = ["salt_rock", "clay", "silt"]
+tall_m = 1.5
+grown_years = 6.0
+
+[[plant]]
+key = "saguaro"
+shape = "cactus"
+limits = { coldest_month_c = [7.0, 18.0], warmest_month_c = [26.0, 38.0], warm_months = 9.0, rain_mm = [80.0, 400.0], driest_months = 11.0, wetness = [0.01, 0.25], steepest = 1.0 }
+likes = ["gravel", "granite", "basalt"]
+tall_m = 11.0
+grown_years = 120.0
+flowers = 5
+home = [2]
+
+[[plant]]
+key = "prickly_pear"
+shape = "cactus"
+limits = { coldest_month_c = [2.0, 22.0], warmest_month_c = [20.0, 38.0], warm_months = 7.0, rain_mm = [100.0, 900.0], driest_months = 10.0, wetness = [0.01, 0.3], steepest = 1.3 }
+tall_m = 1.5
+grown_years = 6.0
+flowers = 5
+home = [2, 3]
+
+[[plant]]
+key = "creosote_bush"
+shape = "shrub"
+limits = { coldest_month_c = [3.0, 16.0], warmest_month_c = [24.0, 37.0], warm_months = 8.0, rain_mm = [50.0, 350.0], driest_months = 12.0, wetness = [0.01, 0.25], steepest = 0.8 }
+likes = ["gravel", "sand"]
+tall_m = 1.7
+grown_years = 40.0
+flowers = 4
+home = [2, 3]
+
+[[plant]]
+key = "agave"
+shape = "cactus"
+limits = { coldest_month_c = [5.0, 20.0], warmest_month_c = [22.0, 34.0], warm_months = 9.0, rain_mm = [120.0, 700.0], driest_months = 9.0, wetness = [0.02, 0.3], steepest = 1.4 }
+likes = ["limestone", "basalt"]
+tall_m = 1.3
+grown_years = 15.0
+home = [2]
+
+[[plant]]
+key = "candelabra_tree"
+shape = "cactus"
+limits = { coldest_month_c = [8.0, 24.0], warmest_month_c = [20.0, 32.0], warm_months = 11.0, rain_mm = [150.0, 900.0], driest_months = 9.0, wetness = [0.02, 0.35], steepest = 1.3 }
+likes = ["granite", "basalt", "sandstone"]
+tall_m = 8.0
+grown_years = 40.0
+home = [4]
+
+[[plant]]
+key = "aloe"
+shape = "cactus"
+limits = { coldest_month_c = [7.0, 20.0], warmest_month_c = [19.0, 33.0], warm_months = 10.0, rain_mm = [100.0, 800.0], driest_months = 9.0, wetness = [0.02, 0.35], steepest = 1.4 }
+likes = ["limestone", "quartzite"]
+tall_m = 1.5
+grown_years = 8.0
+flowers = 7
+home = [4]
+
+[[plant]]
+key = "spinifex"
+shape = "grass"
+limits = { coldest_month_c = [7.0, 24.0], warmest_month_c = [24.0, 36.0], warm_months = 10.0, rain_mm = [100.0, 500.0], driest_months = 11.0, wetness = [0.01, 0.25], steepest = 1.0 }
+likes = ["sand", "sandstone", "laterite"]
+tall_m = 0.8
+grown_years = 10.0
+home = [6]
+
+# --------------------------------------------------------------- Savanna
+
+[[plant]]
+key = "umbrella_thorn"
+shape = "umbrella"
+limits = { coldest_month_c = [13.0, 27.0], warmest_month_c = [20.0, 36.0], warm_months = 12.0, rain_mm = [250.0, 1000.0], driest_months = 9.0, wetness = [0.05, 0.6], steepest = 0.7 }
+tall_m = 12.0
+grown_years = 40.0
+timber_m3_ha = 50.0
+hard = true
+home = [4, 5]
+
+[[plant]]
+key = "fever_tree"
+shape = "umbrella"
+limits = { coldest_month_c = [13.0, 25.0], warmest_month_c = [20.0, 31.0], warm_months = 12.0, rain_mm = [350.0, 1100.0], driest_months = 8.0, wetness = [0.6, 0.95], steepest = 0.3 }
+likes = ["silt", "clay"]
+tall_m = 18.0
+grown_years = 25.0
+timber_m3_ha = 70.0
+home = [4]
+
+[[plant]]
+key = "baobab"
+shape = "broadleaf"
+limits = { coldest_month_c = [14.0, 26.0], warmest_month_c = [23.0, 36.0], warm_months = 12.0, rain_mm = [250.0, 1200.0], driest_months = 9.0, wetness = [0.03, 0.45], steepest = 0.6 }
+likes = ["laterite", "sand", "basalt"]
+tall_m = 18.0
+grown_years = 200.0
+sheds = true
+home = [4, 6]
+
+[[plant]]
+key = "palmyra_palm"
+shape = "palm"
+limits = { coldest_month_c = [16.0, 28.0], warmest_month_c = [24.0, 36.0], warm_months = 12.0, rain_mm = [500.0, 1500.0], driest_months = 8.0, wetness = [0.3, 0.85], steepest = 0.4 }
+likes = ["silt", "sand"]
+tall_m = 22.0
+grown_years = 40.0
+home = [4, 5]
+
+[[plant]]
+key = "quebracho"
+shape = "broadleaf"
+limits = { coldest_month_c = [11.0, 23.0], warmest_month_c = [22.0, 31.0], warm_months = 11.0, rain_mm = [450.0, 1300.0], driest_months = 7.0, wetness = [0.1, 0.6], steepest = 0.6 }
+tall_m = 18.0
+grown_years = 120.0
+timber_m3_ha = 120.0
+hard = true
+sheds = true
+home = [3]
+
+[[plant]]
+key = "ipe_tree"
+shape = "broadleaf"
+limits = { coldest_month_c = [14.0, 26.0], warmest_month_c = [22.0, 31.0], warm_months = 12.0, rain_mm = [800.0, 2200.0], driest_months = 6.0, wetness = [0.15, 0.6], steepest = 0.9 }
+tall_m = 25.0
+grown_years = 90.0
+timber_m3_ha = 190.0
+hard = true
+sheds = true
+flowers = 8
+home = [3, 2]
+
+[[plant]]
+key = "mesquite"
+shape = "shrub"
+limits = { coldest_month_c = [4.0, 22.0], warmest_month_c = [23.0, 35.0], warm_months = 9.0, rain_mm = [200.0, 900.0], driest_months = 10.0, wetness = [0.1, 0.6], steepest = 0.6 }
+tall_m = 6.0
+grown_years = 30.0
+hard = true
+home = [2, 3]
+
+[[plant]]
+key = "savanna_acacia"
+shape = "umbrella"
+limits = { coldest_month_c = [12.0, 27.0], warmest_month_c = [21.0, 37.0], warm_months = 11.0, rain_mm = [400.0, 1500.0], driest_months = 8.0, wetness = [0.08, 0.65], steepest = 0.8 }
+tall_m = 11.0
+grown_years = 35.0
+timber_m3_ha = 80.0
+hard = true
+flowers = 10
+
+[[plant]]
+key = "elephant_grass"
+shape = "grass"
+limits = { coldest_month_c = [13.0, 28.0], warmest_month_c = [21.0, 36.0], warm_months = 11.0, rain_mm = [700.0, 2500.0], driest_months = 6.0, wetness = [0.35, 0.95], steepest = 0.6 }
+tall_m = 3.0
+grown_years = 1.0
+
+[[plant]]
+key = "red_grass"
+shape = "grass"
+limits = { coldest_month_c = [8.0, 26.0], warmest_month_c = [19.0, 37.0], warm_months = 9.0, rain_mm = [350.0, 1200.0], driest_months = 9.0, wetness = [0.05, 0.6], steepest = 1.0 }
+likes = ["laterite", "basalt", "clay"]
+tall_m = 1.1
+grown_years = 2.0
+
+# ----------------------------------------- Rainforest and monsoon forest
+
+[[plant]]
+key = "kapok"
+shape = "broadleaf"
+limits = { coldest_month_c = [19.0, 28.0], warmest_month_c = [23.0, 31.0], warm_months = 12.0, rain_mm = [1300.0, 5000.0], driest_months = 4.0, wetness = [0.3, 0.85], steepest = 0.8 }
+tall_m = 55.0
+grown_years = 90.0
+timber_m3_ha = 380.0
+sheds = true
+home = [3, 4]
+
+[[plant]]
+key = "mahogany"
+shape = "broadleaf"
+limits = { coldest_month_c = [17.0, 28.0], warmest_month_c = [23.0, 33.0], warm_months = 12.0, rain_mm = [1100.0, 4000.0], driest_months = 4.0, wetness = [0.2, 0.7], steepest = 1.0 }
+tall_m = 40.0
+grown_years = 90.0
+timber_m3_ha = 300.0
+hard = true
+home = [0, 2, 3, 4]
+
+[[plant]]
+key = "meranti"
+shape = "broadleaf"
+limits = { coldest_month_c = [19.0, 28.0], warmest_month_c = [23.0, 31.0], warm_months = 12.0, rain_mm = [1500.0, 6000.0], driest_months = 2.0, wetness = [0.25, 0.8], steepest = 1.1 }
+tall_m = 55.0
+grown_years = 80.0
+timber_m3_ha = 420.0
+hard = true
+home = [1, 5, 7]
+
+[[plant]]
+key = "teak"
+shape = "broadleaf"
+limits = { coldest_month_c = [14.0, 26.0], warmest_month_c = [24.0, 37.0], warm_months = 12.0, rain_mm = [1000.0, 2800.0], driest_months = 7.0, wetness = [0.15, 0.6], steepest = 0.9 }
+likes = ["basalt", "limestone", "sandstone"]
+tall_m = 32.0
+grown_years = 70.0
+timber_m3_ha = 300.0
+hard = true
+sheds = true
+home = [5]
+
+[[plant]]
+key = "sal"
+shape = "broadleaf"
+limits = { coldest_month_c = [11.0, 24.0], warmest_month_c = [24.0, 37.0], warm_months = 10.0, rain_mm = [1000.0, 2500.0], driest_months = 7.0, wetness = [0.2, 0.65], steepest = 0.8 }
+likes = ["red_sandstone", "sandstone", "gravel"]
+tall_m = 30.0
+grown_years = 90.0
+timber_m3_ha = 290.0
+hard = true
+home = [5]
+
+[[plant]]
+key = "ebony"
+shape = "broadleaf"
+limits = { coldest_month_c = [17.0, 27.0], warmest_month_c = [23.0, 35.0], warm_months = 12.0, rain_mm = [900.0, 3000.0], driest_months = 5.0, wetness = [0.2, 0.65], steepest = 1.0 }
+tall_m = 20.0
+grown_years = 150.0
+timber_m3_ha = 140.0
+hard = true
+home = [4, 5]
+
+[[plant]]
+key = "rubber_tree"
+shape = "broadleaf"
+limits = { coldest_month_c = [20.0, 28.0], warmest_month_c = [24.0, 31.0], warm_months = 12.0, rain_mm = [1600.0, 5000.0], driest_months = 2.0, wetness = [0.3, 0.75], steepest = 0.7 }
+tall_m = 30.0
+grown_years = 40.0
+timber_m3_ha = 260.0
+sheds = true
+home = [3]
+
+[[plant]]
+key = "strangler_fig"
+shape = "broadleaf"
+limits = { coldest_month_c = [14.0, 28.0], warmest_month_c = [21.0, 36.0], warm_months = 11.0, rain_mm = [1000.0, 6000.0], driest_months = 8.0, wetness = [0.25, 0.85], steepest = 1.2 }
+tall_m = 32.0
+grown_years = 80.0
+
+[[plant]]
+key = "tree_fern"
+shape = "fern"
+limits = { coldest_month_c = [5.0, 26.0], warmest_month_c = [14.0, 29.0], warm_months = 8.0, rain_mm = [1300.0, 7000.0], driest_months = 1.0, wetness = [0.5, 0.95], steepest = 1.3 }
+tall_m = 7.0
+grown_years = 40.0
+
+[[plant]]
+key = "bamboo"
+shape = "reed"
+limits = { coldest_month_c = [1.0, 28.0], warmest_month_c = [19.0, 36.0], warm_months = 7.0, rain_mm = [900.0, 5000.0], driest_months = 8.0, wetness = [0.3, 0.85], steepest = 1.1 }
+tall_m = 14.0
+grown_years = 5.0
+
+[[plant]]
+key = "wild_banana"
+shape = "palm"
+limits = { coldest_month_c = [15.0, 28.0], warmest_month_c = [22.0, 32.0], warm_months = 12.0, rain_mm = [1300.0, 6000.0], driest_months = 3.0, wetness = [0.45, 0.9], steepest = 1.1 }
+tall_m = 5.0
+grown_years = 2.0
+flowers = 6
+home = [1, 5, 6, 7]
+
+[[plant]]
+key = "oil_palm_wild"
+shape = "palm"
+limits = { coldest_month_c = [20.0, 28.0], warmest_month_c = [24.0, 32.0], warm_months = 12.0, rain_mm = [1300.0, 4500.0], driest_months = 4.0, wetness = [0.4, 0.85], steepest = 0.6 }
+tall_m = 18.0
+grown_years = 20.0
+home = [4]
+
+[[plant]]
+key = "coconut_palm"
+shape = "palm"
+limits = { coldest_month_c = [19.0, 29.0], warmest_month_c = [24.0, 32.0], warm_months = 12.0, rain_mm = [1000.0, 5000.0], driest_months = 4.0, wetness = [0.3, 0.85], steepest = 0.3, bears_salt = true }
+likes = ["sand"]
+tall_m = 22.0
+grown_years = 15.0
+
+[[plant]]
+key = "rattan"
+shape = "palm"
+limits = { coldest_month_c = [17.0, 28.0], warmest_month_c = [23.0, 32.0], warm_months = 12.0, rain_mm = [1500.0, 6000.0], driest_months = 3.0, wetness = [0.4, 0.9], steepest = 1.2 }
+tall_m = 20.0
+grown_years = 15.0
+home = [4, 5, 1]
+
+[[plant]]
+key = "heliconia"
+shape = "flower"
+limits = { coldest_month_c = [17.0, 28.0], warmest_month_c = [22.0, 31.0], warm_months = 12.0, rain_mm = [1300.0, 6000.0], driest_months = 2.0, wetness = [0.4, 0.9], steepest = 1.1 }
+tall_m = 2.5
+grown_years = 2.0
+flowers = 6
+home = [3, 2]
+
+[[plant]]
+key = "orchid"
+shape = "flower"
+limits = { coldest_month_c = [10.0, 28.0], warmest_month_c = [18.0, 31.0], warm_months = 10.0, rain_mm = [1200.0, 7000.0], driest_months = 3.0, wetness = [0.4, 0.95], steepest = 2.0 }
+tall_m = 0.4
+grown_years = 6.0
+flowers = 4
+
+# ---------------------------------------------------- The southern lands
+
+[[plant]]
+key = "river_gum"
+shape = "broadleaf"
+limits = { coldest_month_c = [4.0, 20.0], warmest_month_c = [17.0, 35.0], warm_months = 9.0, rain_mm = [200.0, 1200.0], driest_months = 10.0, wetness = [0.55, 0.95], steepest = 0.3 }
+likes = ["silt", "clay", "sand"]
+tall_m = 30.0
+grown_years = 70.0
+timber_m3_ha = 220.0
+hard = true
+home = [6]
+
+[[plant]]
+key = "mountain_ash_gum"
+shape = "broadleaf"
+limits = { coldest_month_c = [2.0, 11.0], warmest_month_c = [14.0, 23.0], warm_months = 6.0, rain_mm = [900.0, 2500.0], driest_months = 2.0, wetness = [0.25, 0.7], steepest = 1.0 }
+tall_m = 75.0
+grown_years = 110.0
+timber_m3_ha = 1100.0
+hard = true
+home = [6]
+
+[[plant]]
+key = "ironbark"
+shape = "broadleaf"
+limits = { coldest_month_c = [7.0, 18.0], warmest_month_c = [20.0, 30.0], warm_months = 10.0, rain_mm = [500.0, 1400.0], driest_months = 6.0, wetness = [0.05, 0.5], steepest = 0.9 }
+likes = ["sandstone", "shale", "laterite"]
+tall_m = 25.0
+grown_years = 90.0
+timber_m3_ha = 200.0
+hard = true
+home = [6]
+
+[[plant]]
+key = "blue_gum"
+shape = "broadleaf"
+limits = { coldest_month_c = [4.0, 14.0], warmest_month_c = [15.0, 30.0], warm_months = 7.0, rain_mm = [400.0, 1600.0], driest_months = 7.0, wetness = [0.1, 0.65], steepest = 1.1 }
+likes = ["sandstone", "shale", "granite"]
+tall_m = 45.0
+grown_years = 35.0
+timber_m3_ha = 520.0
+hard = true
+home = [6]
+
+[[plant]]
+key = "snow_gum"
+shape = "broadleaf"
+limits = { coldest_month_c = [-7.0, 3.0], warmest_month_c = [9.0, 17.0], warm_months = 1.0, rain_mm = [700.0, 2500.0], driest_months = 2.0, wetness = [0.2, 0.65], steepest = 1.2 }
+tall_m = 12.0
+grown_years = 90.0
+timber_m3_ha = 120.0
+hard = true
+home = [6]
+
+[[plant]]
+key = "golden_wattle"
+shape = "shrub"
+limits = { coldest_month_c = [5.0, 15.0], warmest_month_c = [17.0, 29.0], warm_months = 8.0, rain_mm = [350.0, 1200.0], driest_months = 7.0, wetness = [0.05, 0.5], steepest = 1.1 }
+likes = ["sandstone", "quartzite"]
+tall_m = 6.0
+grown_years = 8.0
+flowers = 8
+home = [6]
+
+[[plant]]
+key = "banksia"
+shape = "shrub"
+limits = { coldest_month_c = [6.0, 17.0], warmest_month_c = [16.0, 28.0], warm_months = 8.0, rain_mm = [400.0, 1600.0], driest_months = 6.0, wetness = [0.05, 0.5], steepest = 1.0 }
+likes = ["sand", "sandstone"]
+tall_m = 6.0
+grown_years = 20.0
+flowers = 5
+home = [6]
+
+[[plant]]
+key = "grass_tree"
+shape = "shrub"
+limits = { coldest_month_c = [6.0, 17.0], warmest_month_c = [17.0, 30.0], warm_months = 9.0, rain_mm = [350.0, 1300.0], driest_months = 7.0, wetness = [0.03, 0.45], steepest = 1.2 }
+likes = ["sandstone", "laterite"]
+tall_m = 2.5
+grown_years = 100.0
+home = [6]
+
+[[plant]]
+key = "southern_beech"
+shape = "broadleaf"
+limits = { coldest_month_c = [-7.0, 9.0], warmest_month_c = [9.0, 19.0], warm_months = 1.0, rain_mm = [600.0, 5000.0], driest_months = 2.0, wetness = [0.3, 0.85], steepest = 1.3 }
+tall_m = 33.0
+grown_years = 140.0
+timber_m3_ha = 430.0
+hard = true
+home = [3, 6, 7]
+
+[[plant]]
+key = "monkey_puzzle"
+shape = "conifer"
+limits = { coldest_month_c = [-9.0, 6.0], warmest_month_c = [10.0, 19.0], warm_months = 2.0, rain_mm = [900.0, 3500.0], driest_months = 3.0, wetness = [0.15, 0.6], steepest = 1.3 }
+likes = ["basalt", "granite"]
+tall_m = 38.0
+grown_years = 200.0
+timber_m3_ha = 480.0
+home = [3, 7]
+
+[[plant]]
+key = "parana_pine"
+shape = "conifer"
+limits = { coldest_month_c = [8.0, 15.0], warmest_month_c = [18.0, 25.0], warm_months = 9.0, rain_mm = [1200.0, 2500.0], driest_months = 1.0, wetness = [0.25, 0.65], steepest = 1.0 }
+tall_m = 35.0
+grown_years = 100.0
+timber_m3_ha = 420.0
+home = [3]
+
+[[plant]]
+key = "podocarp"
+shape = "conifer"
+limits = { coldest_month_c = [3.0, 18.0], warmest_month_c = [13.0, 25.0], warm_months = 6.0, rain_mm = [700.0, 4000.0], driest_months = 3.0, wetness = [0.35, 0.85], steepest = 1.1 }
+tall_m = 32.0
+grown_years = 180.0
+timber_m3_ha = 400.0
+home = [3, 4, 5, 6, 7]
+
+[[plant]]
+key = "kauri"
+shape = "conifer"
+limits = { coldest_month_c = [8.0, 28.0], warmest_month_c = [17.0, 31.0], warm_months = 10.0, rain_mm = [1100.0, 4000.0], driest_months = 2.0, wetness = [0.25, 0.7], steepest = 1.0 }
+tall_m = 42.0
+grown_years = 250.0
+timber_m3_ha = 700.0
+home = [6, 7]
+
+[[plant]]
+key = "cabbage_tree"
+shape = "palm"
+limits = { coldest_month_c = [3.0, 16.0], warmest_month_c = [14.0, 25.0], warm_months = 7.0, rain_mm = [600.0, 3000.0], driest_months = 3.0, wetness = [0.4, 0.95], steepest = 0.7 }
+tall_m = 10.0
+grown_years = 40.0
+flowers = 10
+home = [7, 6]
+
+# ---------------------------------------------- Wet ground and the shore
+
+[[plant]]
+key = "alder"
+shape = "broadleaf"
+limits = { coldest_month_c = [-16.0, 9.0], warmest_month_c = [13.0, 26.0], warm_months = 3.0, rain_mm = [450.0, 2500.0], driest_months = 3.0, wetness = [0.75, 1.0], steepest = 0.9 }
+likes = ["silt", "peat", "clay"]
+tall_m = 20.0
+grown_years = 45.0
+timber_m3_ha = 250.0
+sheds = true
+
+[[plant]]
+key = "crack_willow"
+shape = "broadleaf"
+limits = { coldest_month_c = [-18.0, 10.0], warmest_month_c = [13.0, 26.0], warm_months = 3.0, rain_mm = [350.0, 2000.0], driest_months = 5.0, wetness = [0.7, 1.0], steepest = 0.4 }
+likes = ["silt", "gravel"]
+tall_m = 18.0
+grown_years = 30.0
+timber_m3_ha = 180.0
+sheds = true
+
+[[plant]]
+key = "swamp_cypress"
+shape = "conifer"
+limits = { coldest_month_c = [1.0, 16.0], warmest_month_c = [23.0, 30.0], warm_months = 8.0, rain_mm = [900.0, 2000.0], driest_months = 1.0, wetness = [0.88, 1.0], steepest = 0.1 }
+likes = ["silt", "peat"]
+tall_m = 34.0
+grown_years = 140.0
+timber_m3_ha = 480.0
+sheds = true
+home = [2]
+
+[[plant]]
+key = "reeds"
+shape = "reed"
+limits = { coldest_month_c = [-26.0, 22.0], warmest_month_c = [12.0, 33.0], warm_months = 3.0, rain_mm = [100.0, 3000.0], driest_months = 10.0, wetness = [0.85, 1.0], steepest = 0.2 }
+tall_m = 2.5
+grown_years = 2.0
+
+[[plant]]
+key = "bulrush"
+shape = "reed"
+limits = { coldest_month_c = [-26.0, 24.0], warmest_month_c = [12.0, 33.0], warm_months = 3.0, rain_mm = [200.0, 3000.0], driest_months = 8.0, wetness = [0.85, 1.0], steepest = 0.2 }
+tall_m = 2.0
+grown_years = 2.0
+flowers = 7
+
+[[plant]]
+key = "sedge"
+shape = "grass"
+limits = { coldest_month_c = [-38.0, 20.0], warmest_month_c = [6.0, 28.0], warm_months = 0.0, rain_mm = [250.0, 5000.0], driest_months = 4.0, wetness = [0.7, 1.0], steepest = 0.6 }
+tall_m = 0.7
+grown_years = 3.0
+
+[[plant]]
+key = "papyrus"
+shape = "reed"
+limits = { coldest_month_c = [10.0, 27.0], warmest_month_c = [21.0, 34.0], warm_months = 11.0, rain_mm = [100.0, 2500.0], driest_months = 10.0, wetness = [0.9, 1.0], steepest = 0.1 }
+tall_m = 4.0
+grown_years = 1.0
+home = [4, 0, 5]
+
+[[plant]]
+key = "water_lily"
+shape = "flower"
+limits = { coldest_month_c = [-14.0, 27.0], warmest_month_c = [15.0, 33.0], warm_months = 4.0, rain_mm = [300.0, 5000.0], driest_months = 6.0, wetness = [0.95, 1.0], steepest = 0.05 }
+tall_m = 0.2
+grown_years = 2.0
+flowers = 7
+
+[[plant]]
+key = "bog_moss"
+shape = "fern"
+limits = { coldest_month_c = [-35.0, 9.0], warmest_month_c = [6.0, 20.0], warm_months = 0.0, rain_mm = [600.0, 4500.0], driest_months = 0.0, wetness = [0.85, 1.0], steepest = 0.4 }
+likes = ["peat"]
+tall_m = 0.1
+grown_years = 20.0
+
+[[plant]]
+key = "marsh_marigold"
+shape = "flower"
+limits = { coldest_month_c = [-24.0, 8.0], warmest_month_c = [9.0, 21.0], warm_months = 1.0, rain_mm = [400.0, 2500.0], driest_months = 2.0, wetness = [0.8, 1.0], steepest = 0.4 }
+tall_m = 0.3
+grown_years = 3.0
+flowers = 4
+home = [0, 1, 2]
+
+[[plant]]
+key = "cordgrass"
+shape = "grass"
+limits = { coldest_month_c = [-10.0, 24.0], warmest_month_c = [14.0, 32.0], warm_months = 4.0, rain_mm = [200.0, 4000.0], driest_months = 8.0, wetness = [0.85, 1.0], steepest = 0.05, bears_salt = true }
+likes = ["silt", "clay"]
+tall_m = 0.9
+grown_years = 2.0
+
+[[plant]]
+key = "glasswort"
+shape = "flower"
+limits = { coldest_month_c = [-12.0, 24.0], warmest_month_c = [14.0, 36.0], warm_months = 4.0, rain_mm = [50.0, 2500.0], driest_months = 12.0, wetness = [0.7, 1.0], steepest = 0.05, bears_salt = true }
+likes = ["silt", "salt_rock"]
+tall_m = 0.2
+grown_years = 1.0
+
+[[plant]]
+key = "marram_grass"
+shape = "grass"
+limits = { coldest_month_c = [-8.0, 14.0], warmest_month_c = [12.0, 26.0], warm_months = 3.0, rain_mm = [300.0, 2500.0], driest_months = 6.0, wetness = [0.02, 0.4], steepest = 0.9, bears_salt = true }
+likes = ["sand"]
+tall_m = 0.9
+grown_years = 2.0
+
+[[plant]]
+key = "red_mangrove"
+shape = "mangrove"
+limits = { coldest_month_c = [17.0, 29.0], warmest_month_c = [23.0, 33.0], warm_months = 12.0, rain_mm = [500.0, 6000.0], driest_months = 8.0, wetness = [0.9, 1.0], steepest = 0.05, bears_salt = true }
+likes = ["silt", "clay"]
+tall_m = 14.0
+grown_years = 30.0
+timber_m3_ha = 90.0
+hard = true
+home = [2, 3, 4]
+
+[[plant]]
+key = "grey_mangrove"
+shape = "mangrove"
+limits = { coldest_month_c = [11.0, 29.0], warmest_month_c = [21.0, 36.0], warm_months = 11.0, rain_mm = [50.0, 5000.0], driest_months = 12.0, wetness = [0.88, 1.0], steepest = 0.05, bears_salt = true }
+likes = ["silt", "clay"]
+tall_m = 9.0
+grown_years = 30.0
+timber_m3_ha = 60.0
+hard = true
+home = [0, 1, 4, 5, 6, 7]
+
+[[plant]]
+key = "nipa_palm"
+shape = "palm"
+limits = { coldest_month_c = [20.0, 29.0], warmest_month_c = [25.0, 32.0], warm_months = 12.0, rain_mm = [1300.0, 5000.0], driest_months = 3.0, wetness = [0.92, 1.0], steepest = 0.05, bears_salt = true }
+likes = ["silt"]
+tall_m = 7.0
+grown_years = 8.0
+home = [1, 5, 6, 7]

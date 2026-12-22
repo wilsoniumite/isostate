@@ -1,0 +1,356 @@
+//! How do people live? The groups with their number, work, wage and what it buys; the ages;
+//! how well each want is met; and the machine that is nearest to taking over some of the
+//! work.
+
+use super::goods::head;
+use super::timeline::{Wanted, graph};
+use super::{Ctx, cards};
+use crate::act::Act;
+use crate::figures;
+use crate::held::{self, Rank};
+use crate::inks;
+use crate::naming::{LIVINGS, lives_on};
+use crate::parts::*;
+use crate::tool;
+use base::*;
+use board::{LivesOn, Thing};
+use facts::Task;
+use record::At;
+use std::collections::BTreeMap;
+use std::sync::Arc;
+use ui::{El, Table, TableRow, TextLook};
+
+/// People who live in one way and know one trade, in the region or a town.
+pub(crate) struct Kind {
+    pub lives: LivesOn,
+    pub trade: Option<TradeId>,
+    pub heads: f64,
+    pub at_work: f64,
+    pub looking: f64,
+    /// Pounds a year for each head, and pounds in the purse for each.
+    pub income: f64,
+    pub coin: f64,
+    pub school: f64,
+    /// Groups of this kind, the largest first.
+    pub groups: Vec<(GroupId, f64)>,
+}
+
+pub(crate) struct Folk {
+    pub kinds: Vec<Kind>,
+    /// By age, in steps of five years: women and men.
+    pub ages: Vec<[f64; 2]>,
+    /// How well each want is met for each way of living, weighed by heads.
+    pub met: Vec<[f64; 6]>,
+    pub heads: f64,
+    /// Pounds a year of the whole, by where they come from.
+    pub from: [f64; 5],
+}
+
+pub(crate) fn folk(c: &Ctx) -> Arc<Folk> {
+    let town = c.town();
+    c.run.worked.people.get(c.number, town.map_or(0, |t| u64::from(t.0) + 1), || work_out(c, town))
+}
+
+fn work_out(c: &Ctx, town: Option<TownId>) -> Folk {
+    let b = c.board();
+    let wants = c.facts().wants.len();
+    let mut kinds: BTreeMap<(LivesOn, Option<TradeId>), Kind> = BTreeMap::new();
+    let mut met = vec![[0.0f64; 6]; wants];
+    let mut lives = [0.0f64; 6];
+    let mut from = [0.0f64; 5];
+    for (id, g) in b.groups.iter().filter(|(_, g)| g.gone.is_none() && town.is_none_or(|t| g.town == t)) {
+        let heads = f64::from(g.women + g.men + g.children);
+        if heads <= 0.0 { continue; }
+        let k = kinds.entry((g.lives_on, g.trade)).or_insert_with(|| Kind { lives: g.lives_on, trade: g.trade, heads: 0.0, at_work: 0.0, looking: 0.0, income: 0.0, coin: 0.0, school: 0.0, groups: Vec::new() });
+        k.heads += heads;
+        k.at_work += f64::from(g.at_work);
+        k.looking += f64::from(g.looking);
+        k.income += f64::from(g.income.iter().sum::<f32>()) * heads;
+        k.coin += g.coin.to_f64();
+        k.school += f64::from(g.school_years) * heads;
+        k.groups.push((id, heads));
+        for (n, x) in from.iter_mut().zip(g.income) { *n += f64::from(x) * heads; }
+        let l = g.lives_on as usize;
+        lives[l] += heads;
+        for (m, w) in met.iter_mut().zip(&g.met) { m[l] += f64::from(*w).min(1.5) * heads; }
+    }
+    for m in &mut met { for (l, n) in m.iter_mut().enumerate() { if lives[l] > 0.0 { *n /= lives[l]; } } }
+    let mut kinds: Vec<Kind> = kinds.into_values().collect();
+    for k in &mut kinds {
+        k.income /= k.heads;
+        k.coin /= k.heads;
+        k.school /= k.heads;
+        k.groups.sort_by(|a, b| b.1.total_cmp(&a.1).then(a.0.cmp(&b.0)));
+    }
+    let mut ages = vec![[0.0f64; 2]; 20];
+    for (_, l) in b.living.iter().filter(|(t, _)| town.is_none_or(|x| x == *t)) {
+        for (a, n) in ages.iter_mut().zip(&l.ages) { a[0] += f64::from(n[0]); a[1] += f64::from(n[1]); }
+    }
+    Folk { kinds, ages, met, heads: lives.iter().sum(), from }
+}
+
+/// What an hour of a trade is paid: in a town, or as the mean over the region.
+fn wage(c: &Ctx, trade: TradeId) -> Option<f64> {
+    match c.town() {
+        Some(t) => tool::hour(c.sight, t, trade),
+        None => c.ago(c.figure(figures::PRICE, At::Ware(c.facts().find.trade_ware[trade])), 0),
+    }
+}
+
+/// An hour of the plainest work there is for hire, by which others are measured.
+fn plain_wage(c: &Ctx) -> Option<f64> { c.facts().trades.ids().filter(|t| c.facts().trades[*t].school_years <= 0.0).filter_map(|t| wage(c, t)).min_by(f64::total_cmp) }
+
+pub(crate) fn page(c: &Ctx) -> El<Act> {
+    let f = folk(c);
+    let tab = c.st.put("people.tab");
+    let tabs = [("", "people.tab.groups"), ("wants", "people.tab.wants"), ("ages", "people.tab.ages"), ("machines", "people.tab.machines")];
+    let head_text = match c.town() { Some(t) => c.say(&Said::new("folk.of_town").with(Arg::Town(t))), None => c.w("folk.of_region") };
+    let content = match tab {
+        "wants" => scroll("people.wants", wants(c, &f)),
+        "ages" => scroll("people.ages", ages(c, &f)),
+        "machines" => scroll("people.machines", machines(c)),
+        _ => groups(c, &f),
+    };
+    column(8.0, vec![
+        row(8.0, vec![fill(heading(head_text)), body(c.num(f.heads, Unit::Count))]),
+        choices("people.tabs", tabs.iter().map(|t| (c.w(t.1), Act::Put("people.tab".to_string(), t.0.to_string()), t.0 == tab)).collect()),
+        fill(content),
+    ])
+}
+
+// ---------------------------------------------------------------- groups
+
+fn kind_name(c: &Ctx, k: &Kind) -> String { k.trade.map_or_else(|| c.w(lives_on(k.lives)), |t| c.thing(Thing::Trade(t))) }
+
+fn groups(c: &Ctx, f: &Folk) -> El<Act> {
+    let table = id("people");
+    let by = c.st.sorts.get(&table).copied().unwrap_or((1, true));
+    let town = c.town();
+    let real = town.and_then(|t| c.board().living.get(t)).map(|l| f64::from(l.real_wage)).or_else(|| c.ago(c.figure(figures::REAL_WAGE, At::Region), 0));
+    let plain = plain_wage(c);
+    // What its wage buys, beside a labourer of the first years at 1.
+    let buys = |k: &Kind| Some(wage(c, k.trade?)? / plain? * real?);
+    let mut names: Vec<(String, usize)> = f.kinds.iter().enumerate().map(|(n, k)| (kind_name(c, k), n)).collect();
+    names.sort();
+    let mut place = vec![0.0; f.kinds.len()];
+    for (n, (_, k)) in names.iter().enumerate() { place[*k] = n as f64; }
+    let ranked = f
+        .kinds
+        .iter()
+        .enumerate()
+        .map(|(n, k)| {
+            let key = Key(k.lives as u64).and(k.trade.map_or(0, |t| u64::from(t.0) + 1));
+            let v = match by.0 {
+                0 => place[n],
+                2 => k.trade.and_then(|t| wage(c, t)).unwrap_or(f64::NAN),
+                3 => buys(k).unwrap_or(f64::NAN),
+                4 => k.income,
+                5 => if k.at_work + k.looking > 0.0 { k.looking / (k.at_work + k.looking) } else { f64::NAN },
+                _ => k.heads,
+            };
+            Rank { key, by: v, row: (key, k) }
+        })
+        .collect();
+    let of = town.map_or(0, |t| u64::from(t.0) + 1);
+    let rows = c.st.orders.arrange(table, of, by, ranked);
+    let heads = vec![
+        head(c, "folk.who", 140.0, false, Some(Act::Sort(table, 0))),
+        head(c, "term.people", 64.0, true, Some(Act::Sort(table, 1))),
+        head(c, "term.wage", 58.0, true, Some(Act::Sort(table, 2))),
+        head(c, "folk.buys", 50.0, true, Some(Act::Sort(table, 3))),
+        head(c, "folk.income", 62.0, true, Some(Act::Sort(table, 4))),
+        head(c, "folk.idle", 46.0, true, Some(Act::Sort(table, 5))),
+    ];
+    let dash = || "–".to_string();
+    let rows = rows
+        .into_iter()
+        .map(|((key, k), moved)| {
+            let idle = if k.at_work + k.looking > 0.0 { k.looking / (k.at_work + k.looking) } else { 0.0 };
+            let act = k.groups.first().map(|g| Act::Choose(Thing::Group(g.0)));
+            let word = lives_on(k.lives);
+            let about = match k.trade { Some(t) => tip(format!("trade.{}", c.facts().trades[t].name)), None => tip(word) };
+            TableRow {
+                key,
+                cells: vec![
+                    column(0.0, vec![El::Term { text: kind_name(c, k), look: TextLook::Body, tip: about.part("group.school", k.school, Unit::Years).part("group.coin", k.coin, Unit::Pounds), act: k.trade.map(|t| Act::Choose(Thing::Trade(t))) }, faint(if k.trade.is_some() { c.w(word) } else { String::new() })]),
+                    body(c.st.words.short(k.heads, Unit::Count)),
+                    small(k.trade.and_then(|t| wage(c, t)).map_or_else(dash, |w| c.num(w, Unit::PoundsEach))),
+                    small(buys(k).map_or_else(dash, |b| c.num(b, Unit::Ratio))),
+                    small(c.st.words.short(k.income, Unit::Pounds)),
+                    if idle > 0.0 { El::Text { text: c.num(idle, Unit::Share), look: if idle > 0.1 { TextLook::Bad } else { TextLook::Small } } } else { faint("") },
+                ],
+                act,
+                grey: false,
+                moved,
+                chosen: matches!(c.run.choice.place, Some(Thing::Group(g)) if k.groups.iter().any(|x| x.0 == g)),
+            }
+        })
+        .collect();
+    let sources = ["people.income.wages", "people.income.sales", "people.income.rents", "people.income.shares", "people.income.relief"];
+    column(6.0, vec![
+        term(c.w("folk.from"), TextLook::Faint, tip("folk.from")),
+        bar(f.from.iter().enumerate().map(|(i, n)| (*n, inks::part(i), Some(tip(sources[i]).number(*n, Unit::PoundsAYear)))).collect(), 10.0),
+        fill(El::Table(Table { id: held::name(table, of, by), heads, rows, row_high: 34.0 })),
+    ])
+}
+
+// ---------------------------------------------------------------- wants
+
+/// Each want against each way of living: how full the bar is says how well it is met.
+fn wants(c: &Ctx, f: &Folk) -> El<Act> {
+    let cell = 44.0;
+    let mut heads = vec![wide(110.0, El::Nothing)];
+    heads.extend(LIVINGS.iter().map(|l| wide(cell, term(c.w(&format!("{}.short", lives_on(*l))), TextLook::Faint, tip(lives_on(*l))))));
+    let mut out = vec![term(c.w("folk.wants"), TextLook::Heading, tip("folk.wants")), row(6.0, heads)];
+    for (w, want) in c.facts().wants.iter() {
+        let met = f.met.get(w.index()).copied().unwrap_or_default();
+        let name = El::Term { text: c.thing(Thing::Want(w)), look: TextLook::Body, tip: tip(format!("want.{}", want.name)), act: Some(Act::Choose(Thing::Want(w))) };
+        let mut kids = vec![wide(110.0, name)];
+        kids.extend(met.iter().map(|m| wide(cell, column(0.0, vec![gauge(*m, if *m < 0.5 { inks::FALLS } else { inks::part(2) }, 7.0), faint(if *m > 0.0 { c.num(*m, Unit::Share) } else { String::new() })]))));
+        out.push(row(6.0, kids));
+    }
+    if let Some(figure) = c.figure(figures::HUNGRY, c.town().map_or(At::Region, At::Town)) {
+        out.push(term(c.w("term.hungry"), TextLook::Heading, tip("term.hungry")));
+        out.push(El::Graph { graph: graph(c, vec![Wanted { name: c.w("term.hungry"), figure, ink: inks::FALLS, behind: false }], c.run.span, false), high: 90.0, pick: Some(|d| Act::ChooseDay(Some(d))) });
+    }
+    column(5.0, out)
+}
+
+// ---------------------------------------------------------------- ages
+
+/// Who is young, and who is old? Women to the left and men to the right.
+fn ages(c: &Ctx, f: &Folk) -> El<Act> {
+    let most = f.ages.iter().flatten().copied().fold(1.0, f64::max);
+    let mut out = vec![row(8.0, vec![wide(40.0, El::Nothing), fill(row(0.0, vec![spring(), small(c.w("group.women"))])), fill(small(c.w("group.men")))])];
+    for (n, [women, men]) in f.ages.iter().enumerate().rev() {
+        let from = n * 5;
+        let about = tip("folk.age").part("group.women", *women, Unit::Count).part("group.men", *men, Unit::Count);
+        out.push(row(6.0, vec![wide(40.0, term(format!("{from}–{}", from + 4), TextLook::Faint, about)), fill(back(*women / most, inks::part(4))), fill(gauge(*men / most, inks::part(0), 9.0))]));
+    }
+    let at = c.town().map_or(At::Region, At::Town);
+    for (word, names) in [("term.lives_to", figures::LIVES_TO), ("term.schooled", figures::SCHOOLED)] {
+        if let Some(figure) = c.figure(names, at) {
+            out.push(term(c.w(word), TextLook::Heading, tip(word)));
+            out.push(El::Graph { graph: graph(c, vec![Wanted { name: c.w(word), figure, ink: inks::NAVY, behind: false }], c.run.span, false), high: 84.0, pick: Some(|d| Act::ChooseDay(Some(d))) });
+        }
+    }
+    column(2.0, out)
+}
+
+/// A bar that grows to the left.
+fn back(share: f64, ink: inks::Ink) -> El<Act> {
+    let s = share.clamp(0.0, 1.0) as f32;
+    El::Bar { parts: vec![(1.0 - s, inks::PALE, None), (s, ink, None)], high: 9.0 }
+}
+
+// ---------------------------------------------------------------- machines
+
+pub(crate) fn task_word(t: Task) -> &'static str {
+    match t {
+        Task::Hauling => "task.hauling",
+        Task::Tending => "task.tending",
+        Task::Clerking => "task.clerking",
+        Task::Judging => "task.judging",
+        Task::BeingThere => "task.being_there",
+    }
+}
+
+/// A machine beside the hands it could stand in for.
+pub(crate) struct Machine {
+    pub helper: usize,
+    pub trade: TradeId,
+    /// Pounds for what an hour of hands does.
+    pub costs: f64,
+    pub wage: f64,
+    pub known: bool,
+    /// Of what it can do in an hour, the part that people here get out of it so far.
+    pub does: f64,
+}
+
+/// The machine that is nearest to taking over some of a trade's work: the one whose hour
+/// costs least beside the wage. "For any piece of work there is a machine that could do it,
+/// at some cost, and the wage cannot stay above that" (design page 2). Reckoned from the
+/// prices on the board: the machine worn over its life, its upkeep, fuel, power and minding.
+pub(crate) fn nearest_machine(c: &Ctx, town: Option<TownId>, trade: Option<TradeId>) -> Option<Machine> {
+    let town = town.or_else(|| c.board().towns_alive().max_by_key(|(_, t)| t.people).map(|t| t.0))?;
+    machines_for(c, town, trade).into_iter().min_by(|a, b| (a.costs / a.wage).total_cmp(&(b.costs / b.wage)))
+}
+
+fn machines_for(c: &Ctx, town: TownId, only: Option<TradeId>) -> Vec<Machine> {
+    let f = c.facts();
+    let mut best: BTreeMap<TradeId, Machine> = BTreeMap::new();
+    let kwh = tool::power(c.sight, town, &tool::IN_A_WORKS);
+    let novice = super::rules::given(c, "cost::given::NOVICE").unwrap_or(1.0).max(1.0);
+    for (n, h) in f.helpers.iter().enumerate() {
+        let Some(at_best) = machine_hour(c, town, h, kwh) else { continue };
+        let used_to_it = practice(c, town, h, novice);
+        // Where nobody knows it yet, it is shown as it would be once it is learnt.
+        let (known, does) = (used_to_it.is_some(), used_to_it.unwrap_or(1.0));
+        let costs = at_best / does;
+        for (t, trade) in f.trades.iter().filter(|(t, _)| only.is_none_or(|o| o == *t)) {
+            let named = h.trades.contains(&t);
+            let any = h.trades.is_empty() && h.recipes.is_empty() && trade.usual_for.contains(&h.task);
+            if !named && !any { continue; }
+            let Some(wage) = tool::hour(c.sight, town, t) else { continue };
+            let better = best.get(&t).is_none_or(|b| costs / wage < b.costs / b.wage);
+            if better { best.insert(t, Machine { helper: n, trade: t, costs, wage, known, does }); }
+        }
+    }
+    best.into_values().collect()
+}
+
+/// Of what a machine can do in an hour, the part that people of a town get out of it. Where an
+/// idea of it is young it does less for the same coal, minder and wear. `cost` reckons so for
+/// everybody who weighs buying one, and a page that did not would show machines that pay and
+/// that nobody buys. None where nobody there knows how.
+fn practice(c: &Ctx, town: TownId, h: &facts::Helper, novice: f64) -> Option<f64> {
+    let known = &c.board().known;
+    let skill = |i: &IdeaId| if town.index() < known.rows() { f64::from(known[(town, *i)].skill) } else { 0.0 };
+    let least = h.knows.iter().map(skill).fold(1.0, f64::min);
+    (least > 0.0).then(|| maths::pow(novice, least - 1.0))
+}
+
+/// Pounds for what one hour of hands would do, where a kilowatt hour costs so much, with
+/// people who know the machine as well as anybody can. None where it is not to be had.
+fn machine_hour(c: &Ctx, town: TownId, h: &facts::Helper, kwh: f64) -> Option<f64> {
+    let price = tool::price(c.sight, town, h.good)?;
+    let mut hour = price / h.life_hours.max(1.0) * (1.0 + h.upkeep_share);
+    for (g, n) in &h.burns { hour += n * tool::price(c.sight, town, *g)?; }
+    hour += h.power_kwh.max(0.0) * kwh;
+    for m in &h.minding { hour += m.hours * tool::hour(c.sight, town, m.trade)?; }
+    Some(hour / h.does_hours.max(1e-6))
+}
+
+pub(crate) fn machine_line(c: &Ctx, m: &Machine) -> El<Act> {
+    let h = &c.facts().helpers[m.helper];
+    let near = m.costs / m.wage;
+    let known = match m.known {
+        false => Said::new("machine.unknown"),
+        true if m.does < 0.995 => Said::new("machine.young").with(Arg::Number(m.does, Unit::Share)),
+        true => Said::new("machine.known"),
+    };
+    let about = tip("machine.nearest")
+        .part("machine.hour", m.costs, Unit::PoundsEach)
+        .part("machine.wage", m.wage, Unit::PoundsEach)
+        .says(known);
+    column(1.0, vec![
+        row(6.0, vec![
+            fill(term(c.names.key("helper", &h.name), TextLook::Body, about)),
+            cards::thing_link(c, Thing::Good(h.good)),
+            wide(44.0, El::Text { text: c.num(near, Unit::Ratio), look: if near < 1.0 && m.known { TextLook::Bad } else { TextLook::Number } }),
+        ]),
+        gauge(1.0 / near.max(1.0), if near < 1.0 { inks::FALLS } else { inks::NAVY }, 5.0),
+    ])
+}
+
+fn machines(c: &Ctx) -> El<Act> {
+    let Some(town) = c.town().or_else(|| c.board().towns_alive().max_by_key(|(_, t)| t.people).map(|t| t.0)) else { return El::Nothing };
+    let mut list = machines_for(c, town, None);
+    list.sort_by(|a, b| (a.costs / a.wage).total_cmp(&(b.costs / b.wage)).then(a.trade.cmp(&b.trade)));
+    let mut out = vec![term(c.w("machine.nearest"), TextLook::Heading, tip("machine.nearest")), faint(c.say(&Said::new("machine.at_prices").with(Arg::Town(town))))];
+    if list.is_empty() { out.push(small(c.w("machine.none"))); }
+    for m in list.iter().take(20) {
+        out.push(column(1.0, vec![cards::thing_link(c, Thing::Trade(m.trade)), machine_line(c, m)]));
+    }
+    column(7.0, out)
+}

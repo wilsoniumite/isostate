@@ -1,0 +1,170 @@
+//! What a works or a firm says of itself when it is asked: what the board does not have.
+//! First how it does now, then the sum its founder made, beside the next best place.
+
+use crate::Works;
+use crate::page::hands;
+use crate::sums::*;
+use base::*;
+use board::{Block, Card, Fact, Look, Thing, Value, WorksState};
+
+pub fn card(all: &Works, look: &Look, thing: Thing) -> Option<Card> {
+    match thing {
+        Thing::Works(id) => Some(Card { of: thing, blocks: works(all, look, id)? }),
+        Thing::Firm(id) => Some(Card { of: thing, blocks: firm(all, look, id)? }),
+        _ => None,
+    }
+}
+
+fn fact(term: &'static str, value: Value) -> Block {
+    Block::Fact(Fact { term: Word::new(term), value, parts: Vec::new(), measure: None })
+}
+fn number(term: &'static str, n: f64, unit: Unit) -> Block { fact(term, Value::Number(n, unit)) }
+
+/// The names of the lines of a sum, in the order of [`crate::prospect::Prospect::lines`].
+const SUM: [&str; 9] = [
+    "works.sum.price",
+    "works.sum.goods",
+    "works.sum.fuel",
+    "works.sum.wages",
+    "works.sum.ground",
+    "works.sum.wear",
+    "works.sum.waiting",
+    "works.sum.carriage",
+    "works.sum.left",
+];
+
+fn works(all: &Works, look: &Look, id: WorksId) -> Option<Vec<Block>> {
+    let w = all.works.get(id)?;
+    let facts = look.facts;
+    let mut out = vec![Block::Heading(Word::new("works.now"))];
+    out.push(number("works.hands", hands(w, look), Unit::Count));
+    out.push(number("works.busy", w.busy(facts), Unit::Share));
+    if w.shut { out.push(fact("works.shut", Value::Said(Said::new("works.closed.by_hand")))); }
+    if let Some(good) = w.lacks { out.push(fact("works.lacks", Value::Thing(Thing::Good(good)))); }
+    for p in w.posts.iter().filter(|p| p.want > p.have * 1.1 + 1.0) {
+        out.push(Block::Fact(Fact {
+            term: Word::new("works.lacks_hands"),
+            value: Value::Thing(Thing::Trade(p.trade)),
+            parts: vec![(Word::new("works.hours_wanted"), p.want), (Word::new("works.hours_had"), p.have)],
+            measure: None,
+        }));
+    }
+
+    // What a measure of the main product brings and takes today, in the plant that makes
+    // most of it.
+    let main = w.lines.iter().filter(|l| l.cold.is_none() && l.main(facts) == w.good).max_by(|a, b| a.runs.total_cmp(&b.runs));
+    if let Some(l) = main {
+        let price = expects(look, &w.mind, w.town, w.good, None).unwrap_or(0.0);
+        let p = &l.sum.parts;
+        let paid = [p.goods, p.fuel, p.wages, p.ground, p.wear, p.waiting, p.carriage].map(|x| -(x as f64));
+        let left = price + paid.iter().sum::<f64>();
+        let lines = SUM.iter().map(|s| Word::new(*s)).zip(std::iter::once(price).chain(paid).chain([left])).collect();
+        out.push(Block::Sum { term: Word::new("works.a_run"), lines, beside: None, unit: Unit::PoundsEach });
+        out.push(number("works.skill", l.skill as f64, Unit::Share));
+    }
+    for l in &w.lines {
+        out.push(Block::Fact(Fact {
+            term: Word::new(if l.cold.is_some() { "works.plant_cold" } else { "works.plant" }),
+            value: Value::Said(Said::new("works.plant_of").with(Arg::Build(l.build)).with(Arg::Recipe(l.recipe)).with(Arg::Year(l.year as i32))),
+            parts: vec![(Word::new("works.size"), l.size), (Word::new("works.worn"), 1.0 - l.left()), (Word::new("works.run_cost"), l.sum.each)],
+            measure: None,
+        }));
+        for m in &l.machines {
+            out.push(Block::Fact(Fact {
+                term: Word::new("works.machines"),
+                value: Value::Thing(Thing::Good(m.good)),
+                parts: vec![(Word::new("works.machines_there"), m.count), (Word::new("works.machines_worn"), m.worn)],
+                measure: None,
+            }));
+        }
+    }
+    if w.road.tonne > 0.0 {
+        out.push(Block::Fact(Fact {
+            term: Word::new("works.road"),
+            value: Value::Number(w.road.tonne, Unit::PoundsEach),
+            parts: vec![(Word::new("works.road_toll"), w.road.toll), (Word::new("works.road_else"), w.road.tonne - w.road.toll)],
+            measure: None,
+        }));
+    }
+    let a = &w.accounts.year;
+    if a.sales > 0.0 {
+        out.push(Block::Sum {
+            term: Word::new("works.year"),
+            lines: vec![
+                (Word::new("works.year.sales"), a.sales),
+                (Word::new("works.year.goods"), -a.goods),
+                (Word::new("works.year.wages"), -a.wages),
+                (Word::new("works.year.mending"), -a.mending),
+                (Word::new("works.year.dues"), -a.dues),
+                (Word::new("works.year.left"), w.accounts.earns()),
+            ],
+            beside: None,
+            unit: Unit::PoundsAYear,
+        });
+        if a.lenders > 0.0 { out.push(number("works.year.lenders", a.lenders, Unit::PoundsAYear)); }
+    }
+    if let Some(l) = w.lode {
+        out.push(fact("works.lode", Value::Thing(Thing::Bed(l.bed))));
+        out.push(number("works.depth", l.depth_m as f64, Unit::Metres));
+        out.push(number("works.grade", l.grade as f64, Unit::Share));
+        out.push(number("works.dug", l.dug_t, Unit::Tonnes));
+    }
+    for c in &w.coming {
+        out.push(Block::Fact(Fact {
+            term: Word::new("works.rising"),
+            value: c.project.map_or(Value::Said(Said::new("works.plant_of").with(Arg::Build(c.build)).with(Arg::Recipe(c.recipe)).with(Arg::Year(look.day.year()))), |p| Value::Thing(Thing::Project(p))),
+            parts: vec![(Word::new("works.size"), c.size)],
+            measure: None,
+        }));
+    }
+    if let Some(coin) = w.for_sale { out.push(number("works.for_sale", coin.to_f64(), Unit::Pounds)); }
+
+    if let Some(t) = &w.told {
+        out.push(Block::Heading(Word::new("works.founders_sum")));
+        out.push(fact("works.reckoned_on", Value::Said(Said::new("works.on_day").with(Arg::Day(t.on)))));
+        let beside = t.beside.as_ref().map(|(town, good, lines)| {
+            let said = if *good == t.good { Said::new("works.other_place").with(Arg::Town(*town)) } else { Said::new("works.other_good").with(Arg::Good(*good)).with(Arg::Town(*town)) };
+            (said, lines.clone())
+        });
+        out.push(Block::Sum { term: Word::new("works.sum"), lines: SUM.iter().map(|s| Word::new(*s)).zip(t.lines.iter().copied()).collect(), beside, unit: Unit::PoundsEach });
+        out.push(number("works.price_then", t.price_now, Unit::PoundsEach));
+        out.push(number("works.outlay", t.outlay, Unit::Pounds));
+        out.push(number("works.back", t.back, Unit::ShareAYear));
+        out.push(number("works.patience", w.mind.patience, Unit::ShareAYear));
+    }
+    if w.state != WorksState::Gone { out.push(Block::Links { term: Word::new("works.firm"), to: vec![(Thing::Firm(w.firm), None)] }); }
+    out.push(Block::Story);
+    Some(out)
+}
+
+fn firm(all: &Works, look: &Look, id: FirmId) -> Option<Vec<Block>> {
+    let f = all.firms.get(id)?;
+    let mut out = Vec::new();
+    // The owners as the books have them today, by what each would get of a hundred.
+    let owners = look.books.owners(Party::Firm(id));
+    let whole: f64 = owners.iter().map(|o| o.3 as f64).sum::<f64>().max(1.0);
+    let name = |p: Party| match p {
+        Party::Group(g) => Said::new("works.owner").with(Arg::Group(g)),
+        Party::Firm(x) => Said::new("works.owner").with(Arg::Firm(x)),
+        Party::Bank(b) => Said::new("works.owner").with(Arg::Bank(b)),
+        Party::Council(t) => Said::new("works.owner_council").with(Arg::Town(t)),
+        _ => Said::new("works.owner_other"),
+    };
+    if !owners.is_empty() { out.push(Block::Shares { term: Word::new("works.owners"), parts: owners.iter().map(|(_, who, _, parts)| (name(*who), *parts as f64 / whole)).collect() }); }
+    out.push(number("works.firm.earned", f.earned, Unit::PoundsAYear));
+    out.push(number("works.firm.worth", f.worth, Unit::Pounds));
+    out.push(number("works.firm.owes", f.owes, Unit::Pounds));
+    if f.saving > 1.0 { out.push(number("works.firm.saving", f.saving, Unit::Pounds)); }
+    out.push(number("works.patience", f.patience, Unit::ShareAYear));
+    let running: Vec<(Thing, Option<Said>)> = f
+        .works
+        .iter()
+        .map(|w| {
+            let x = &all.works[*w];
+            (Thing::Works(*w), Some(Said::new("works.makes_in").with(Arg::Good(x.good)).with(Arg::Town(x.town))))
+        })
+        .collect();
+    if !running.is_empty() { out.push(Block::Links { term: Word::new("works.firm.works"), to: running }); }
+    out.push(Block::Story);
+    Some(out)
+}

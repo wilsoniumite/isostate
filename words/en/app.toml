@@ -1,0 +1,10 @@
+# What the window itself says. Everything inside it is said by the screens.
+
+"app.title" = "Isolated State"
+
+"app.fault.title" = "Isolated State has stopped"
+"app.fault.kept" = "Something in the program broke, and it had to end. Your game was kept just now. Start again and choose Continue.\n\nWhat happened is written in\n{0}\nIf it happens again, that file is what helps to mend it."
+"app.fault.not_kept" = "Something in the program broke, and it had to end. Your game could not be kept at the end. Start again and choose Continue: it goes on from the last time it kept itself, a few minutes ago at most.\n\nWhat happened is written in\n{0}\nIf it happens again, that file is what helps to mend it."
+
+"app.no_window" = "This computer did not open a window for the game: {0}"
+"app.no_card" = "The game found no graphics card that it can draw with: {0}\n\nA newer driver for the graphics card often helps. Your games are untouched."

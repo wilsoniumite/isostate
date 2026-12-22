@@ -1,0 +1,1016 @@
+# Things of the house (design pages 7 and 9). How hours, weights and runs are meant stands at
+# the head of machine.toml.
+#
+# `serves` is what one measure gives in a YEAR while it lasts, in the units of
+# people/wants.toml, and `uses` what it takes in that year. So one plain chair is 1 of
+# `home_things` a year; a washing machine counts as sixty chairs because it gives back about
+# as many hours a year as sixty chairs cost. That was my measure for all of them: hours of
+# housework saved in a year, from memory, taken at about half.
+#
+# A lamp gives the light and the current is what it uses; for oil and gas it is the other way
+# round, as goods/fuel.toml has it: the oil gives the light and the lamp has to be there.
+
+# ================================================================ parts of a house
+
+[[good]]
+key = "doors_windows"
+family = "house"
+measure = "tonne"
+weight_kg = 1000
+bulk_m3 = 4
+travels = "boxed"
+common = 1600
+wikipedia = "Window"
+mark = "unchecked"
+source = "about 25 square metres of glazed sash or 40 of panelled door to the tonne"
+
+[[recipe]]
+key = "doors_windows.bench"
+makes = { doors_windows = 1 }
+takes = { timber = 1.5, glass = 0.12, wrought_iron = 0.04, lead = 0.02 }
+hours = { tending = 480 }
+craft = "carpenter"
+wears = { tools = 0.0025 }
+at_home = true
+mark = "unchecked"
+source = "from memory: two days for a panelled door sawn, planed and jointed by hand"
+
+[[recipe]]
+key = "doors_windows.joinery"
+makes = { doors_windows = 1 }
+takes = { sawn_timber = 1.75, nails_screws = 0.02, wrought_iron = 0.02, paint = 0.02 }
+asks = { window_house = 14 }
+hours = { tending = 330 }
+craft = "carpenter"
+plant = "joinery"
+runs_a_year = 60
+wears = { tools = 0.0016 }
+mark = "unchecked"
+source = "from memory"
+
+[[recipe]]
+key = "doors_windows.plastic"
+makes = { doors_windows = 1 }
+takes = { pvc = 0.38, steel = 0.18, glass = 0.5, synthetic_rubber = 0.01 }
+hours = { tending = 85, judging = 1 }
+craft = "machine_hand"
+electric_kwh = 250
+plant = "joinery"
+runs_a_year = 230
+wears = { tools = 0.0004 }
+knows = ["plastics", "synthetic_rubber", "float_glass"]
+mark = "unchecked"
+source = "from memory: two panes with dry air between them"
+
+[[good]]
+key = "lift"
+family = "house"
+measure = "piece"
+weight_kg = 3000
+bulk_m3 = 14
+travels = "boxed"
+lasts_years = 30
+common = 1895
+wikipedia = "Elevator"
+mark = "unchecked"
+source = "from memory: a car for eight people with rails, counterweight and motor for some eight floors"
+
+[[recipe]]
+key = "lift.steam_or_water"
+makes = { lift = 1 }
+takes = { wrought_iron = 1.6, cast_iron = 1.3, sawn_timber = 0.6, brass = 0.05 }
+asks = { rope_crane = 1 }
+hours = { tending = 5200, judging = 110 }
+craft = "fitter"
+plant = "machine_shop"
+runs_a_year = 19
+wears = { tools = 0.026 }
+days = 60
+knows = ["lift"]
+mark = "unchecked"
+source = "from memory: Otis's lift, turned by the shafts of the house"
+
+[[recipe]]
+key = "lift.electric"
+makes = { lift = 1 }
+takes = { steel = 2.2, cast_iron = 0.7, sawn_timber = 0.2, electric_motor = 2, copper_wire = 0.05 }
+asks = { rope_crane = 1 }
+hours = { tending = 4000, judging = 76 }
+craft = "fitter"
+plant = "machine_shop"
+runs_a_year = 25
+wears = { tools = 0.02 }
+days = 40
+knows = ["lift", "induction_motor", "cheap_steel"]
+mark = "unchecked"
+source = "from memory"
+
+[[good]]
+key = "stove"
+family = "house"
+measure = "piece"
+weight_kg = 150
+bulk_m3 = 0.4
+travels = "loose"
+serves = { home_things = 12 }
+lasts_years = 25
+common = 1800
+wikipedia = "Kitchen stove"
+mark = "unchecked"
+source = "from memory: a small range or closed stove; it cooks, and coke or coal gives its warmth through it"
+
+[[recipe]]
+key = "stove.tiled"
+makes = { stove = 1 }
+takes = { clay = 0.12, bricks = 0.08, wrought_iron = 0.012 }
+hours = { tending = 30 }
+craft = "mason"
+heat_mj = 400
+heat_c = 900
+fuels = ["firewood", "peat", "charcoal", "coal"]
+days = 14
+at_home = true
+mark = "unchecked"
+source = "from memory: a stove of tiles or of clay with an iron door, as east of the Rhine"
+
+[[recipe]]
+key = "stove.cast"
+makes = { stove = 1 }
+takes = { cast_iron = 0.155, wrought_iron = 0.008 }
+hours = { tending = 26 }
+craft = "smith"
+heat_mj = 500
+heat_c = 1300
+fuels = ["charcoal", "coke"]
+plant = "smithy"
+runs_a_year = 190
+wears = { tools = 0.0001, clay = 0.01, sand_gravel = 0.02 }
+mark = "unchecked"
+source = "from memory: plates cast in sand and bolted"
+
+[[recipe]]
+key = "stove.works"
+makes = { stove = 1 }
+takes = { cast_iron = 0.09, steel = 0.07, brass = 0.001 }
+hours = { tending = 28, judging = 0.27 }
+craft = "machine_hand"
+heat_mj = 600
+heat_c = 1300
+fuels = ["coke", "town_gas", "natural_gas"]
+plant = "appliance_works"
+runs_a_year = 53000
+wears = { tools = 0.00014 }
+knows = ["machine_shop", "cheap_steel"]
+mark = "unchecked"
+source = "from memory: an enamelled range"
+
+[[good]]
+key = "gas_cooker"
+family = "house"
+measure = "piece"
+weight_kg = 45
+bulk_m3 = 0.35
+travels = "boxed"
+serves = { home_things = 32 }
+lasts_years = 18
+uses = { town_gas = 0.2 }
+novelty = true
+common = 1890
+wikipedia = "Gas stove"
+mark = "unchecked"
+source = "from memory: no fire to lay, no ash; 200 cubic metres of gas a year"
+
+[[recipe]]
+key = "gas_cooker.cast"
+makes = { gas_cooker = 1 }
+takes = { cast_iron = 0.043, brass = 0.002, wrought_iron = 0.003 }
+hours = { tending = 46, judging = 0.3 }
+craft = "machine_hand"
+heat_mj = 200
+heat_c = 1300
+fuels = ["coke", "town_gas"]
+plant = "machine_shop"
+runs_a_year = 2200
+wears = { tools = 0.00023 }
+knows = ["gas_cooker"]
+mark = "unchecked"
+source = "from memory"
+
+[[recipe]]
+key = "gas_cooker.pressed"
+makes = { gas_cooker = 1 }
+takes = { sheet_tinplate = 0.036, cast_iron = 0.008, aluminium = 0.002, glass = 0.002 }
+hours = { tending = 32, judging = 0.16 }
+craft = "machine_hand"
+heat_mj = 200
+heat_c = 850
+electric_kwh = 15
+plant = "appliance_works"
+runs_a_year = 47000
+wears = { tools = 0.00016 }
+knows = ["gas_cooker", "moving_line"]
+mark = "unchecked"
+source = "from memory: enamelled sheet"
+
+[[good]]
+key = "radiators"
+family = "house"
+measure = "tonne"
+weight_kg = 1000
+bulk_m3 = 1.6
+travels = "loose"
+serves = { home_things = 60 }
+lasts_years = 40
+common = 1925
+wikipedia = "Radiator (heating)"
+mark = "unchecked"
+source = "boiler, radiators and their pipes for three homes; they give no warmth of their own, only an even one and no dust"
+
+[[recipe]]
+key = "radiators.cast"
+makes = { radiators = 1 }
+takes = { cast_iron = 0.85, pipes = 0.18, brass = 0.01 }
+hours = { tending = 95, judging = 1 }
+craft = "founder"
+heat_mj = 3500
+heat_c = 1300
+fuels = ["coke"]
+plant = "machine_shop"
+runs_a_year = 1000
+wears = { tools = 0.0004, sand_gravel = 0.2 }
+knows = ["high_pressure_engine", "machine_shop"]
+mark = "unchecked"
+source = "from memory: hot water or steam in sections of cast iron"
+
+[[recipe]]
+key = "radiators.pressed"
+makes = { radiators = 1 }
+takes = { steel = 0.86, pipes = 0.12, copper = 0.03, paint = 0.01 }
+hours = { tending = 55, judging = 0.5 }
+craft = "machine_hand"
+electric_kwh = 250
+plant = "appliance_works"
+runs_a_year = 27000
+wears = { tools = 0.0002 }
+knows = ["moving_line", "cheap_steel"]
+mark = "unchecked"
+source = "from memory"
+
+[[good]]
+key = "air_conditioner"
+family = "house"
+measure = "piece"
+weight_kg = 45
+bulk_m3 = 0.3
+travels = "boxed"
+serves = { home_things = 35 }
+lasts_years = 12
+uses = { electricity = 0.6 }
+novelty = true
+common = 1960
+wikipedia = "Air conditioning"
+mark = "unchecked"
+source = "from memory: 1 kW at the wire, 600 hours a year; worth more where summers are hot, which nothing here can say"
+
+[[recipe]]
+key = "air_conditioner.works"
+makes = { air_conditioner = 1 }
+takes = { steel = 0.024, copper = 0.009, aluminium = 0.008, copper_wire = 0.002, polyethylene = 0.004, hydrofluoric_acid = 0.001 }
+hours = { tending = 48, judging = 0.45 }
+craft = "machine_hand"
+electric_kwh = 25
+plant = "appliance_works"
+runs_a_year = 31000
+wears = { tools = 0.00024 }
+knows = ["air_conditioner", "aluminium_electric", "plastics"]
+mark = "unchecked"
+source = "from memory"
+
+[[recipe]]
+key = "air_conditioner.first"
+makes = { air_conditioner = 1 }
+takes = { steel = 0.03, cast_iron = 0.008, copper = 0.012, copper_wire = 0.002, ammonia = 0.001 }
+hours = { tending = 85, judging = 1.5 }
+craft = "machine_hand"
+electric_kwh = 20
+plant = "appliance_works"
+runs_a_year = 17000
+wears = { tools = 0.00043 }
+knows = ["air_conditioner"]
+mark = "unchecked"
+source = "from memory: a window unit of the 1930s, without plastic or aluminium"
+
+[[good]]
+key = "heat_pump"
+family = "house"
+measure = "piece"
+weight_kg = 130
+bulk_m3 = 0.7
+travels = "boxed"
+serves = { warmth = 34, home_things = 6 }
+lasts_years = 17
+uses = { electricity = 2.9 }
+common = 2010
+wikipedia = "Heat pump"
+mark = "unchecked"
+source = "from memory: 9.5 MWh of heat a year for 2.9 of current"
+
+[[recipe]]
+key = "heat_pump.works"
+makes = { heat_pump = 1 }
+takes = { steel = 0.082, copper = 0.022, aluminium = 0.014, copper_wire = 0.006, polyethylene = 0.012, hydrofluoric_acid = 0.002, integrated_circuit = 20, microprocessor = 2 }
+hours = { tending = 95, judging = 0.95 }
+craft = "machine_hand"
+electric_kwh = 70
+plant = "appliance_works"
+runs_a_year = 16000
+wears = { tools = 0.00048 }
+knows = ["heat_pump", "microprocessor", "plastics"]
+mark = "unchecked"
+source = "from memory: of its price a half is putting it in, which the builder reckons"
+
+[[recipe]]
+key = "heat_pump.first"
+makes = { heat_pump = 1 }
+takes = { steel = 0.085, cast_iron = 0.018, copper = 0.03, copper_wire = 0.007, ammonia = 0.003 }
+hours = { tending = 140, judging = 4.4 }
+craft = "machine_hand"
+electric_kwh = 50
+plant = "appliance_works"
+runs_a_year = 10000
+wears = { tools = 0.0007 }
+knows = ["heat_pump"]
+mark = "unchecked"
+source = "from memory: about 1950"
+
+# ================================================================ light
+
+[[good]]
+key = "oil_gas_lamp"
+family = "house"
+measure = "piece"
+weight_kg = 1.2
+bulk_m3 = 0.008
+travels = "boxed"
+serves = { home_things = 0.8 }
+lasts_years = 10
+novelty = true
+common = 1820
+wikipedia = "Kerosene lamp"
+mark = "unchecked"
+source = "from memory: a table lamp with wick and chimney, or a gas bracket; the oil or the gas gives the light"
+
+[[recipe]]
+key = "oil_gas_lamp.brazier"
+makes = { oil_gas_lamp = 1 }
+takes = { brass = 0.0009, glass = 0.0005 }
+hours = { tending = 6 }
+craft = "smith"
+plant = "workshop"
+runs_a_year = 1700
+wears = { tools = 0.00002 }
+mark = "unchecked"
+source = "from memory: Argand's lamp of 1780 was dearer"
+
+[[recipe]]
+key = "oil_gas_lamp.saucer"
+makes = { oil_gas_lamp = 0.25 }
+takes = { clay = 0.0016 }
+hours = { tending = 0.6 }
+heat_mj = 12
+heat_c = 900
+fuels = ["firewood", "peat", "charcoal", "coal"]
+at_home = true
+mark = "unchecked"
+source = "from memory: a clay saucer with a rush in it, as old as pots; four of them light what one lamp does"
+
+[[recipe]]
+key = "oil_gas_lamp.pressed"
+makes = { oil_gas_lamp = 1 }
+takes = { brass = 0.0005, sheet_tinplate = 0.0002, glass = 0.0007 }
+hours = { tending = 1.4 }
+craft = "machine_hand"
+plant = "machine_shop"
+runs_a_year = 71000
+wears = { tools = 0.00001 }
+knows = ["machine_shop"]
+mark = "unchecked"
+source = "from memory: a shilling or two in 1870"
+
+[[good]]
+key = "filament_lamp"
+family = "house"
+measure = "piece"
+weight_kg = 0.035
+bulk_m3 = 0.0006
+travels = "boxed"
+serves = { light = 200 }
+lasts_years = 1
+uses = { electricity = 0.05 }
+novelty = true
+common = 1885
+wikipedia = "Incandescent light bulb"
+mark = "unchecked"
+source = "from memory: a carbon thread, 200 lumens for 50 W, a thousand hours"
+
+[[recipe]]
+key = "filament_lamp.blown"
+makes = { filament_lamp = 1 }
+takes = { glass = 0.000036, brass = 0.000004, platinum = 0.00000001 }
+hours = { tending = 1.3, judging = 0.01 }
+craft = "machine_hand"
+electric_kwh = 0.3
+plant = "electrical_works"
+runs_a_year = 150000
+knows = ["filament_lamp"]
+mark = "unchecked"
+source = "from memory: a dollar each in 1881, a quarter of one ten years on"
+
+[[recipe]]
+key = "filament_lamp.plain_wire"
+makes = { filament_lamp = 1 }
+takes = { glass = 0.000036, brass = 0.000004, iron_wire = 0.000001 }
+hours = { tending = 1.9, judging = 0.01 }
+craft = "machine_hand"
+electric_kwh = 0.4
+plant = "electrical_works"
+runs_a_year = 100000
+knows = ["filament_lamp"]
+mark = "chosen"
+source = "the second way, for a region without platinum: iron does not swell as glass does, so more of them crack"
+
+[[good]]
+key = "tungsten_lamp"
+family = "house"
+measure = "piece"
+weight_kg = 0.034
+bulk_m3 = 0.0006
+travels = "boxed"
+serves = { light = 700 }
+lasts_years = 1
+uses = { electricity = 0.06 }
+common = 1915
+wikipedia = "Tungsten"
+mark = "unchecked"
+source = "from memory: 700 lumens for 60 W, a thousand hours"
+
+[[recipe]]
+key = "tungsten_lamp.blown"
+makes = { tungsten_lamp = 1 }
+takes = { glass = 0.000034, brass = 0.000003, tungsten_wire = 0.00000002 }
+hours = { tending = 0.9 }
+craft = "machine_hand"
+electric_kwh = 0.3
+plant = "electrical_works"
+runs_a_year = 220000
+knows = ["tungsten_lamp"]
+mark = "unchecked"
+source = "from memory: 30 cents in 1920"
+
+[[recipe]]
+key = "tungsten_lamp.ribbon"
+makes = { tungsten_lamp = 1 }
+takes = { glass = 0.000034, aluminium = 0.000002, tungsten_wire = 0.00000002 }
+hours = { tending = 0.03 }
+craft = "machine_hand"
+electric_kwh = 0.2
+plant = "appliance_works"
+runs_a_year = 50000000
+knows = ["tungsten_lamp", "moving_line", "aluminium_electric"]
+mark = "unchecked"
+source = "from memory: a machine that blows bulbs from a running ribbon of glass, hundreds of thousands a day"
+
+[[good]]
+key = "led_lamp"
+family = "house"
+measure = "piece"
+weight_kg = 0.06
+bulk_m3 = 0.0005
+travels = "boxed"
+serves = { light = 800 }
+lasts_years = 14
+uses = { electricity = 0.008 }
+common = 2012
+wikipedia = "LED lamp"
+mark = "unchecked"
+source = "from memory: 800 lumens for 8 W, a thousand hours a year"
+
+[[recipe]]
+key = "led_lamp.works"
+makes = { led_lamp = 1 }
+takes = { polyethylene = 0.000035, aluminium = 0.000025, copper_wire = 0.000003, gallium = 0.000000001, rare_earths = 0.00000001, integrated_circuit = 1 }
+hours = { tending = 0.35 }
+craft = "machine_hand"
+electric_kwh = 1.2
+plant = "electronics_hall"
+runs_a_year = 2900000
+knows = ["led_lamp"]
+mark = "unchecked"
+source = "from memory: the crystals count under its current, there being no good for them"
+
+# ================================================================ table, shelf and chest
+
+[[good]]
+key = "pots_cutlery"
+family = "house"
+measure = "tonne"
+weight_kg = 1000
+bulk_m3 = 3
+travels = "boxed"
+serves = { home_things = 160 }
+lasts_years = 18
+common = 1000
+wikipedia = "Cookware and bakeware"
+mark = "unchecked"
+source = "about 1,200 pots, pans, knives and spoons; counted low beside a chair, since a drawer holds many"
+
+[[recipe]]
+key = "pots_cutlery.smith"
+makes = { pots_cutlery = 1 }
+takes = { wrought_iron = 1.1 }
+hours = { tending = 420 }
+craft = "smith"
+heat_mj = 26000
+heat_c = 1100
+fuels = ["charcoal", "coke", "coal"]
+wears = { tools = 0.004 }
+at_home = true
+mark = "unchecked"
+source = "from memory: beaten pans, knives, hooks and spits"
+
+[[recipe]]
+key = "pots_cutlery.cast"
+makes = { pots_cutlery = 1 }
+takes = { cast_iron = 0.9, wrought_iron = 0.08, pewter = 0.06, timber = 0.05 }
+hours = { tending = 190 }
+craft = "founder"
+heat_mj = 5000
+heat_c = 1300
+fuels = ["charcoal", "coke"]
+plant = "smithy"
+runs_a_year = 26
+wears = { tools = 0.001, sand_gravel = 0.2 }
+mark = "unchecked"
+source = "from memory: Darby's thin pots, cast in sand"
+
+[[recipe]]
+key = "pots_cutlery.pressed"
+makes = { pots_cutlery = 1 }
+takes = { stainless_steel = 0.75, aluminium = 0.2, copper = 0.03, polyethylene = 0.06 }
+hours = { tending = 110, judging = 1 }
+craft = "machine_hand"
+electric_kwh = 700
+plant = "appliance_works"
+runs_a_year = 14000
+wears = { tools = 0.0005 }
+knows = ["stainless_steel", "machine_shop", "aluminium_electric"]
+mark = "unchecked"
+source = "from memory"
+
+[[recipe]]
+key = "pots_cutlery.plain_steel"
+makes = { pots_cutlery = 1 }
+takes = { sheet_tinplate = 0.6, steel = 0.4, tin = 0.01, timber = 0.06 }
+hours = { tending = 140, judging = 1 }
+craft = "machine_hand"
+heat_mj = 3000
+heat_c = 850
+plant = "machine_shop"
+runs_a_year = 710
+wears = { tools = 0.0006 }
+knows = ["machine_shop", "cheap_steel"]
+mark = "unchecked"
+source = "from memory: enamelled and tinned ware, where chromium is lacking"
+
+[[good]]
+key = "clocks_watches"
+family = "house"
+measure = "piece"
+weight_kg = 3
+bulk_m3 = 0.03
+travels = "boxed"
+serves = { home_things = 9, pleasure = 1 }
+lasts_years = 35
+novelty = true
+common = 1700
+wikipedia = "Clock"
+mark = "unchecked"
+source = "from memory: a wall clock; twenty watches weigh and count as one"
+
+[[recipe]]
+key = "clocks_watches.clockmaker"
+makes = { clocks_watches = 1 }
+takes = { brass = 0.0022, wrought_iron = 0.0005, timber = 0.001 }
+hours = { tending = 170, judging = 3 }
+craft = "fitter"
+wears = { tools = 0.0006 }
+days = 30
+at_home = true
+mark = "unchecked"
+source = "from memory: wheels cut and filed by hand, driven by a weight; 3 to 5 pounds"
+
+[[recipe]]
+key = "clocks_watches.shop"
+makes = { clocks_watches = 1 }
+takes = { brass = 0.0022, tool_steel = 0.0003, glass = 0.0004, sawn_timber = 0.001 }
+asks = { spring_clock = 1 }
+hours = { tending = 95, judging = 2 }
+craft = "fitter"
+plant = "clock_shop"
+runs_a_year = 100
+wears = { tools = 0.0004 }
+days = 20
+mark = "unchecked"
+source = "from memory: many masters, each making one part, as in Clerkenwell"
+
+[[recipe]]
+key = "clocks_watches.stamped"
+makes = { clocks_watches = 1 }
+takes = { brass = 0.0018, steel = 0.0006, glass = 0.0004, sawn_timber = 0.0012 }
+asks = { spring_clock = 1 }
+hours = { tending = 13, judging = 0.1 }
+craft = "machine_hand"
+plant = "instrument_works"
+runs_a_year = 3800
+wears = { tools = 0.0001 }
+days = 5
+knows = ["machine_shop"]
+mark = "unchecked"
+source = "from memory: a Connecticut clock with stamped wheels, a dollar and a half in 1850"
+
+[[recipe]]
+key = "clocks_watches.quartz"
+makes = { clocks_watches = 1 }
+takes = { polyethylene = 0.0014, steel = 0.0008, glass = 0.0005, aluminium = 0.0004, copper_wire = 0.00005, integrated_circuit = 20 }
+hours = { tending = 6 }
+craft = "machine_hand"
+plant = "electronics_hall"
+runs_a_year = 170000
+days = 2
+knows = ["integrated_circuit", "plastics"]
+mark = "unchecked"
+source = "from memory: twenty watches with a trembling crystal"
+
+[[good]]
+key = "jewellery"
+family = "house"
+measure = "tonne"
+weight_kg = 1000
+bulk_m3 = 0.5
+travels = "boxed"
+serves = { pleasure = 60000 }
+lasts_years = 60
+novelty = true
+common = 1000
+wikipedia = "Jewellery"
+mark = "chosen"
+source = "a hundred thousand rings, chains and silver spoons; what a ring gives in a year is a guess: half an evening"
+
+[[recipe]]
+key = "jewellery.goldsmith"
+makes = { jewellery = 1 }
+takes = { silver = 0.82, gold = 0.12, copper = 0.08 }
+hours = { tending = 260000, judging = 6000 }
+craft = "smith"
+heat_mj = 9000
+heat_c = 1100
+fuels = ["charcoal", "coke", "town_gas"]
+wears = { tools = 0.4 }
+at_home = true
+mark = "unchecked"
+source = "from memory: two or three hours a piece"
+
+[[recipe]]
+key = "jewellery.stamped"
+makes = { jewellery = 1 }
+takes = { silver = 0.55, gold = 0.06, brass = 0.4, glass = 0.02 }
+hours = { tending = 90000, judging = 2500 }
+craft = "machine_hand"
+heat_mj = 8000
+heat_c = 1100
+fuels = ["town_gas", "natural_gas", "coke", "charcoal"]
+plant = "instrument_works"
+runs_a_year = 0.54
+wears = { tools = 0.3 }
+knows = ["machine_shop"]
+mark = "unchecked"
+source = "from memory: Birmingham ware, plated and pressed"
+
+[[good]]
+key = "toys_instruments"
+family = "house"
+measure = "tonne"
+weight_kg = 1000
+bulk_m3 = 7
+travels = "boxed"
+serves = { pleasure = 420 }
+lasts_years = 10
+novelty = true
+common = 1000
+wikipedia = "Toy"
+mark = "chosen"
+source = "a thousand dolls, balls and pipes with three fiddles and half a piano among them; what they give is a guess"
+
+[[recipe]]
+key = "toys_instruments.carver"
+makes = { toys_instruments = 1 }
+takes = { timber = 1.5, leather = 0.04, wrought_iron = 0.02, linen = 0.02 }
+hours = { tending = 1500 }
+craft = "carpenter"
+wears = { tools = 0.007 }
+at_home = true
+mark = "unchecked"
+source = "from memory: carved on winter evenings"
+
+[[recipe]]
+key = "toys_instruments.works"
+makes = { toys_instruments = 1 }
+takes = { sawn_timber = 1.1, cast_iron = 0.2, steel = 0.1, sheet_tinplate = 0.1, brass = 0.03, cotton_cloth = 0.03 }
+hours = { tending = 760, judging = 10 }
+craft = "machine_hand"
+plant = "machine_shop"
+runs_a_year = 130
+wears = { tools = 0.003 }
+knows = ["machine_shop", "cheap_steel"]
+mark = "unchecked"
+source = "from memory: tin trains, pianos on iron frames"
+
+[[recipe]]
+key = "toys_instruments.plastic"
+makes = { toys_instruments = 1 }
+takes = { polyethylene = 0.75, steel = 0.12, polyester = 0.08, copper_wire = 0.02, integrated_circuit = 600, cardboard = 0.1 }
+hours = { tending = 230, judging = 8 }
+craft = "machine_hand"
+electric_kwh = 1500
+plant = "appliance_works"
+runs_a_year = 6300
+wears = { tools = 0.001 }
+knows = ["plastics", "integrated_circuit", "polyester"]
+mark = "unchecked"
+source = "from memory"
+
+# ================================================================ on the wire
+
+[[good]]
+key = "electrical_goods"
+family = "house"
+measure = "piece"
+weight_kg = 2.5
+bulk_m3 = 0.015
+travels = "boxed"
+serves = { home_things = 10 }
+lasts_years = 9
+uses = { electricity = 0.12 }
+novelty = true
+common = 1925
+wikipedia = "Small appliance"
+mark = "unchecked"
+source = "from memory: an iron, a kettle, a fan, a toaster"
+
+[[recipe]]
+key = "electrical_goods.steel"
+makes = { electrical_goods = 1 }
+takes = { steel = 0.0017, sheet_tinplate = 0.0006, copper_wire = 0.0002, porcelain = 0.0002, natural_rubber = 0.0001 }
+hours = { tending = 9, judging = 0.067 }
+craft = "machine_hand"
+electric_kwh = 3
+plant = "appliance_works"
+runs_a_year = 170000
+wears = { tools = 0.000045 }
+knows = ["power_station", "machine_shop"]
+mark = "unchecked"
+source = "from memory"
+
+[[recipe]]
+key = "electrical_goods.plastic"
+makes = { electrical_goods = 1 }
+takes = { polyethylene = 0.0013, steel = 0.0008, aluminium = 0.0003, copper_wire = 0.0003 }
+hours = { tending = 4.5, judging = 0.029 }
+craft = "machine_hand"
+electric_kwh = 4
+plant = "appliance_works"
+runs_a_year = 330000
+wears = { tools = 0.000023 }
+knows = ["power_station", "plastics", "moving_line"]
+mark = "unchecked"
+source = "from memory"
+
+[[good]]
+key = "vacuum_cleaner"
+family = "house"
+measure = "piece"
+weight_kg = 7
+bulk_m3 = 0.06
+travels = "boxed"
+serves = { home_things = 20 }
+lasts_years = 11
+uses = { electricity = 0.05 }
+novelty = true
+common = 1930
+wikipedia = "Vacuum cleaner"
+mark = "unchecked"
+source = "from memory"
+
+[[recipe]]
+key = "vacuum_cleaner.steel"
+makes = { vacuum_cleaner = 1 }
+takes = { steel = 0.0045, aluminium = 0.0013, copper_wire = 0.0006, cotton_cloth = 0.0003, natural_rubber = 0.0006 }
+hours = { tending = 42, judging = 0.19 }
+craft = "machine_hand"
+electric_kwh = 8
+plant = "appliance_works"
+runs_a_year = 36000
+wears = { tools = 0.00021 }
+knows = ["vacuum_cleaner"]
+mark = "unchecked"
+source = "from memory: 60 dollars in 1925"
+
+[[recipe]]
+key = "vacuum_cleaner.plastic"
+makes = { vacuum_cleaner = 1 }
+takes = { polyethylene = 0.0045, steel = 0.0015, aluminium = 0.0005, copper_wire = 0.0007 }
+hours = { tending = 13, judging = 0.089 }
+craft = "machine_hand"
+electric_kwh = 9
+plant = "appliance_works"
+runs_a_year = 110000
+wears = { tools = 0.000065 }
+knows = ["vacuum_cleaner", "plastics", "moving_line"]
+mark = "unchecked"
+source = "from memory"
+
+[[good]]
+key = "refrigerator"
+family = "house"
+measure = "piece"
+weight_kg = 65
+bulk_m3 = 0.8
+travels = "boxed"
+serves = { home_things = 55 }
+lasts_years = 16
+uses = { electricity = 0.35 }
+novelty = true
+common = 1950
+wikipedia = "Refrigerator"
+mark = "unchecked"
+source = "from memory: less shopping, less waste, cold milk"
+
+[[recipe]]
+key = "refrigerator.steel"
+makes = { refrigerator = 1 }
+takes = { sheet_tinplate = 0.03, steel = 0.024, glass_wool = 0.004, copper = 0.005, copper_wire = 0.0015, natural_rubber = 0.001, ammonia = 0.0005 }
+hours = { tending = 90, judging = 0.56 }
+craft = "machine_hand"
+heat_mj = 200
+heat_c = 850
+electric_kwh = 40
+plant = "appliance_works"
+runs_a_year = 17000
+wears = { tools = 0.00045 }
+days = 2
+knows = ["refrigerator", "glass_wool"]
+mark = "unchecked"
+source = "from memory: 200 to 300 dollars in 1940"
+
+[[recipe]]
+key = "refrigerator.cork"
+makes = { refrigerator = 1 }
+takes = { sheet_tinplate = 0.028, steel = 0.022, sawn_timber = 0.02, wool = 0.003, copper = 0.006, copper_wire = 0.0015, natural_rubber = 0.001, ammonia = 0.0005 }
+hours = { tending = 130, judging = 0.91 }
+craft = "machine_hand"
+heat_mj = 200
+heat_c = 850
+electric_kwh = 35
+plant = "appliance_works"
+runs_a_year = 11000
+wears = { tools = 0.00065 }
+days = 3
+knows = ["refrigerator"]
+mark = "unchecked"
+source = "from memory: packed with cork, of which there is no good here; wood and wool stand in"
+
+[[recipe]]
+key = "refrigerator.plastic"
+makes = { refrigerator = 1 }
+takes = { sheet_tinplate = 0.026, polyethylene = 0.022, steel = 0.01, copper = 0.002, aluminium = 0.003, copper_wire = 0.001, glass = 0.004, integrated_circuit = 5 }
+hours = { tending = 48, judging = 0.2 }
+craft = "machine_hand"
+electric_kwh = 45
+plant = "appliance_works"
+runs_a_year = 31000
+wears = { tools = 0.00024 }
+days = 1
+knows = ["refrigerator", "plastics", "moving_line", "integrated_circuit"]
+mark = "unchecked"
+source = "from memory"
+
+[[good]]
+key = "washing_machine"
+family = "house"
+measure = "piece"
+weight_kg = 65
+bulk_m3 = 0.45
+travels = "boxed"
+serves = { home_things = 65 }
+lasts_years = 12
+uses = { electricity = 0.2, detergent = 0.015 }
+novelty = true
+common = 1955
+wikipedia = "Washing machine"
+mark = "unchecked"
+source = "from memory: it gives back a day a week"
+
+[[recipe]]
+key = "washing_machine.steel"
+makes = { washing_machine = 1 }
+takes = { sheet_tinplate = 0.028, cast_iron = 0.018, steel = 0.014, copper_wire = 0.002, natural_rubber = 0.003, aluminium = 0.002 }
+hours = { tending = 90, judging = 0.58 }
+craft = "machine_hand"
+heat_mj = 200
+heat_c = 850
+electric_kwh = 35
+plant = "appliance_works"
+runs_a_year = 17000
+wears = { tools = 0.00045 }
+days = 2
+knows = ["washing_machine"]
+mark = "unchecked"
+source = "from memory"
+
+[[recipe]]
+key = "washing_machine.plastic"
+makes = { washing_machine = 1 }
+takes = { sheet_tinplate = 0.018, stainless_steel = 0.006, polyethylene = 0.012, cement = 0.02, steel = 0.007, copper_wire = 0.0015, aluminium = 0.003, synthetic_rubber = 0.002, microprocessor = 1 }
+hours = { tending = 42, judging = 0.2 }
+craft = "machine_hand"
+electric_kwh = 45
+plant = "appliance_works"
+runs_a_year = 36000
+wears = { tools = 0.00021 }
+days = 1
+knows = ["washing_machine", "plastics", "moving_line", "microprocessor", "stainless_steel"]
+mark = "unchecked"
+source = "from memory: a block of concrete keeps it from walking"
+
+[[good]]
+key = "microwave"
+family = "house"
+measure = "piece"
+weight_kg = 13
+bulk_m3 = 0.06
+travels = "boxed"
+serves = { home_things = 18 }
+lasts_years = 10
+uses = { electricity = 0.07 }
+novelty = true
+common = 1985
+wikipedia = "Microwave oven"
+mark = "unchecked"
+source = "from memory"
+
+[[recipe]]
+key = "microwave.works"
+makes = { microwave = 1 }
+takes = { sheet_tinplate = 0.0075, polyethylene = 0.0018, glass = 0.0016, copper_wire = 0.0014, steel = 0.0012, vacuum_tube = 1, integrated_circuit = 4 }
+hours = { tending = 24, judging = 0.11 }
+craft = "machine_hand"
+electric_kwh = 15
+plant = "appliance_works"
+runs_a_year = 62000
+wears = { tools = 0.00012 }
+days = 1
+knows = ["microwave", "plastics"]
+mark = "unchecked"
+source = "from memory: its heart is a valve"
+
+[[good]]
+key = "house_robot"
+family = "house"
+measure = "piece"
+weight_kg = 60
+bulk_m3 = 0.5
+travels = "boxed"
+serves = { home_things = 170 }
+lasts_years = 8
+uses = { electricity = 0.5 }
+novelty = true
+common = 2040
+wikipedia = "Domestic robot"
+mark = "chosen"
+source = "a guess: a machine with two hands, on legs or wheels, that cooks, cleans and carries; works use the same one"
+
+[[recipe]]
+key = "house_robot.works"
+makes = { house_robot = 1 }
+takes = { aluminium = 0.026, steel = 0.014, polyethylene = 0.013, lithium_battery = 2, copper_wire = 0.004, integrated_circuit = 300, microprocessor = 40, processor = 4, memory_chip = 60 }
+asks = { magnet_motor = 5, edge_fast = 0.3 }
+hours = { tending = 2500, judging = 130 }
+craft = "machine_hand"
+electric_kwh = 300
+plant = "robot_factory"
+runs_a_year = 380
+wears = { tools = 0.01 }
+days = 3
+knows = ["general_robot"]
+mark = "chosen"
+source = "a guess: a little more work than an industrial robot of 2020, for its hands"

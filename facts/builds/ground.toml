@@ -1,0 +1,121 @@
+# What is done to the land itself so that it bears more, stays dry, or shows what is under
+# it (design pages 5, 8 and 14).
+#
+# Mines, quarries and wells for oil stand with the goods they bring up.
+
+[[build]]
+key = "field_drains"
+kind = "farm"
+size_is = "one hectare under drains"
+parts = [
+  { key = "pipes", goods = { drainpipes = 3.2 }, grows = "volume", years = 80 },
+]
+hours = { hauling = 330, tending = 60 }
+craft = "labourer"
+floor_m2 = 0
+yard_m2 = 0
+steepest = 0.25
+weighs_t_m2 = 0
+months = 1
+sizes = [0.2, 500]
+crew = { hauling = 2 }
+knows = ["field_drains"]
+mark = "unchecked"
+source = "From memory: rows eight metres apart, 1,250 metres of pipe of 2.5 kilograms each, nearly a metre down at a quarter of an hour a metre."
+
+[[build]]
+key = "irrigation_ditch"
+kind = "water"
+size_is = "one hectare that can be watered"
+parts = [
+  { key = "ditches", goods = { clay = 6 }, grows = "volume", years = 25 },
+  { key = "sluices", goods = { sawn_timber = 0.12, nails_screws = 0.001 }, grows = "volume", years = 12 },
+]
+hours = { hauling = 210, tending = 12, judging = 2 }
+craft = "labourer"
+floor_m2 = 0
+yard_m2 = 0
+steepest = 0.05
+weighs_t_m2 = 0
+months = 1
+sizes = [0.2, 500]
+crew = { hauling = 14 }
+mark = "unchecked"
+source = "From memory: about 120 metres of ditch to a hectare, and the hectare levelled once."
+
+[[build]]
+key = "terrace_wall"
+kind = "farm"
+size_is = "one hectare of hillside in steps"
+parts = [
+  { key = "walls", asks = { wall_field = 1500 }, grows = "volume", years = 120 },
+]
+hours = { hauling = 3200, tending = 200 }
+craft = "mason"
+floor_m2 = 0
+yard_m2 = 0
+steepest = 0.7
+weighs_t_m2 = 0
+months = 8
+sizes = [0.05, 100]
+crew = { hauling = 35 }
+mark = "worked_out"
+source = "Worked out for a slope of 1 in 4: steps of a metre and a half every six metres are 1,600 metres of wall to a hectare, some of them of turf. The earth behind them is moved by hand."
+
+[[build]]
+key = "river_wall_metre"
+kind = "water"
+size_is = "one metre of bank three metres high"
+parts = [
+  { key = "bank", goods = { clay = 9 }, grows = "volume", years = 80 },
+  { key = "facing", goods = { building_stone = 1.6 }, grows = "volume", years = 40 },
+]
+hours = { hauling = 38, tending = 1.5, judging = 0.2 }
+craft = "labourer"
+floor_m2 = 14
+yard_m2 = 0
+steepest = 0.1
+weighs_t_m2 = 5
+months = 0.03
+sizes = [20, 100000]
+crew = { hauling = 0.25 }
+mark = "unchecked"
+source = "From memory of Dutch and English banks: 24 cubic metres to a metre, most of the earth dug beside it."
+
+[[build]]
+key = "borehole_metre"
+kind = "water"
+size_is = "one metre of hole"
+parts = [
+  { key = "casing", goods = { pipes = 0.012 }, grows = "volume", years = 40 },
+  { key = "tools worn out", goods = { tools = 0.0025 }, grows = "volume", years = 0.5 },
+]
+hours = { hauling = 5, tending = 7, judging = 0.6 }
+craft = "miner"
+floor_m2 = 0
+yard_m2 = 0
+steepest = 0.5
+weighs_t_m2 = 0
+months = 0.02
+sizes = [5, 6000]
+mark = "unchecked"
+source = "From memory of boring for coal about 1800: a gang of four made some two metres a day near the surface. Deeper metres take longer in step with the rods to be drawn, which whoever bores reckons."
+
+[[build]]
+key = "well_shaft"
+kind = "water"
+size_is = "one well, ten metres deep"
+parts = [
+  { key = "lining", asks = { wall_cellar = 35 }, grows = "volume", years = 150 },
+  { key = "windlass and rope", goods = { timber = 0.4, rope = 0.012, tools = 0.005 }, grows = "volume", years = 12 },
+]
+hours = { hauling = 260, tending = 40 }
+craft = "mason"
+floor_m2 = 4
+yard_m2 = 0
+steepest = 0.3
+weighs_t_m2 = 0
+months = 1
+sizes = [0.3, 6]
+mark = "unchecked"
+source = "From memory: 1.2 metres wide inside, two people for a month."

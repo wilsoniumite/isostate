@@ -1,0 +1,3532 @@
+# Engines and machines: what turns, spins, digs, lifts and reckons (design pages 6, 7, 13).
+#
+# How the numbers of this file, and of vehicle, house, message and service, are meant:
+#
+# * hours     are hands with hand tools at a bench or in a yard. No later recipe is given
+#             fewer hours "because it is later": the lathe, the line and the robot take
+#             their share as helpers, at their own cost, further down. A recipe has fewer
+#             hours than the one before it only where the thing itself is simpler to make.
+#             I held these hours against what I remember of works and prices: the Soho Foundry
+#             with some two hundred hands and thirty engines a year (20,000 hours an engine
+#             of 25 horsepower), Stephenson's with four hundred hands and fifty locomotives, Packard
+#             with 1,500 hands and 700 cars, and elsewhere the price of the thing, two fifths of it
+#             taken for hands. Those hands had lathes already, so work without them is put at
+#             half as much again to twice as much. All of it may be wrong by a half.
+# * takes     weigh a little more than what is made; the rest is chips and scrap.
+# * wears     is mostly hand tools: about 5 grams for an hour of fitting.
+# * turns     what an engine gives at its shaft and asks for that. Whoever needs power, a mill or
+#             a mine that raises its coal, takes whatever gives it cheapest there. One more kind
+#             of engine is one more good with a line like this.
+# * runs_a_year  is for a plant of size 1, and size 1 of each plant is so many hours of hand
+#             work a year, said in its `size_is`. So runs_a_year = those hours / the hours of
+#             one run, and a shop with helpers does the same runs with fewer hands.
+# * size      one piece of an engine is one size of engine, said in its source. Whoever
+#             needs a larger one takes several.
+#
+# Everything known in 1750 has a way with `at_home = true`: hands, hand tools, no plant.
+
+# ================================================================ engines
+
+[[good]]
+key = "water_wheel"
+family = "machine"
+measure = "piece"
+weight_kg = 4000
+bulk_m3 = 25
+travels = "loose"
+lasts_years = 30
+common = 1100
+wikipedia = "Water wheel"
+turns = { by = "water", kw = 8, life_hours = 90000, year_hours = 3000, minding = 0.05, upkeep_share = 0.5 }
+mark = "unchecked"
+source = "from memory: a breast wheel 4.5 m high and 2 m wide with its shaft, about 8 kW. As an engine: Its weir and leat are not reckoned"
+
+[[recipe]]
+key = "water_wheel.oak"
+makes = { water_wheel = 1 }
+takes = { timber = 5.6, wrought_iron = 0.25 }
+hours = { tending = 1500, judging = 63 }
+craft = "carpenter"
+moves = [{ tonnes = 4.2, along_m = 80, up_m = 3 }]
+wears = { tools = 0.0075 }
+days = 60
+at_home = true
+mark = "unchecked"
+source = "from memory: a millwright and two men for a season"
+
+[[recipe]]
+key = "water_wheel.iron"
+makes = { water_wheel = 1 }
+takes = { cast_iron = 2.6, wrought_iron = 1.1, sawn_timber = 1.4 }
+asks = { shaft_mill = 1 }
+hours = { tending = 1000, judging = 86 }
+craft = "fitter"
+moves = [{ tonnes = 4.5, along_m = 120, up_m = 3 }]
+plant = "millwright_shop"
+runs_a_year = 24
+wears = { tools = 0.0075 }
+days = 40
+mark = "unchecked"
+source = "from memory: Smeaton's and Hewes's wheels, iron shaft and rim, wooden floats"
+
+[[recipe]]
+key = "water_wheel.turbine"
+makes = { water_wheel = 1 }
+takes = { cast_iron = 2.4, steel = 1.3, brass = 0.1, sawn_timber = 1.0 }
+asks = { shaft_mill = 1 }
+hours = { tending = 850, judging = 69 }
+craft = "fitter"
+moves = [{ tonnes = 4.3, along_m = 120, up_m = 2 }]
+plant = "engine_works"
+runs_a_year = 200
+wears = { tools = 0.006 }
+days = 30
+knows = ["water_turbine"]
+mark = "chosen"
+source = "a small turbine with its casing, gate and gears; kept to the weight of the wheel it replaces"
+
+[[good]]
+key = "windmill"
+family = "machine"
+measure = "piece"
+weight_kg = 12000
+bulk_m3 = 90
+travels = "loose"
+lasts_years = 40
+common = 1300
+wikipedia = "Windmill"
+turns = { by = "wind", kw = 10, life_hours = 60000, year_hours = 2000, minding = 0.15, upkeep_share = 0.5 }
+mark = "unchecked"
+source = "from memory: cap, sails, shafts and gears of a tower mill, about 10 kW in a fair wind; the tower is walls. As an engine: It turns some 2,000 hours a year, and wants a hand on a gusty day"
+
+[[recipe]]
+key = "windmill.millwright"
+makes = { windmill = 1 }
+takes = { timber = 18, wrought_iron = 0.45, canvas = 0.12, rope = 0.05 }
+hours = { tending = 7000, judging = 220 }
+craft = "carpenter"
+moves = [{ tonnes = 13, along_m = 80, up_m = 8 }]
+wears = { tools = 0.035 }
+days = 180
+at_home = true
+mark = "unchecked"
+source = "from memory: a mill was a master and three men for most of a year"
+
+[[recipe]]
+key = "windmill.iron_gears"
+makes = { windmill = 1 }
+takes = { timber = 11, cast_iron = 3.2, wrought_iron = 1.2, canvas = 0.12, rope = 0.05 }
+asks = { shaft_mill = 1 }
+hours = { tending = 5000, judging = 190 }
+craft = "fitter"
+moves = [{ tonnes = 12.5, along_m = 80, up_m = 8 }]
+plant = "millwright_shop"
+runs_a_year = 4.8
+wears = { tools = 0.025 }
+days = 120
+mark = "unchecked"
+source = "from memory: cast wind shaft and wheels, patent sails, about 1800"
+
+[[good]]
+key = "pumping_engine"
+family = "machine"
+measure = "piece"
+weight_kg = 30000
+bulk_m3 = 60
+travels = "loose"
+lasts_years = 35
+common = 1735
+wikipedia = "Newcomen atmospheric engine"
+mark = "unchecked"
+source = "from memory: a Newcomen engine of 42 inch cylinder, about 18 kW of water lifted"
+
+[[recipe]]
+key = "pumping_engine.on_the_spot"
+makes = { pumping_engine = 1 }
+takes = { cast_iron = 11, wrought_iron = 9, lead = 1.2, brass = 0.6, copper = 0.8, timber = 13, leather = 0.02, rope = 0.1 }
+hours = { tending = 45000, judging = 1700 }
+craft = "smith"
+moves = [{ tonnes = 32, along_m = 150, up_m = 5 }]
+wears = { tools = 0.23 }
+days = 300
+knows = ["pumping_engine"]
+at_home = true
+mark = "unchecked"
+source = "from memory: put together beside the pit by its engineer, local smiths and carpenters; the boiler is beaten plate"
+
+[[recipe]]
+key = "pumping_engine.millwright"
+makes = { pumping_engine = 1 }
+takes = { cast_iron = 14.5, wrought_iron = 7, brass = 0.6, lead = 0.6, timber = 11, leather = 0.02 }
+asks = { boiler_engine = 1 }
+hours = { tending = 34000, judging = 1300 }
+craft = "fitter"
+moves = [{ tonnes = 31, along_m = 150, up_m = 5 }]
+plant = "millwright_shop"
+runs_a_year = 0.71
+wears = { tools = 0.17 }
+days = 240
+knows = ["pumping_engine"]
+mark = "unchecked"
+source = "from memory: about 1,200 pounds in 1750, half of it iron"
+
+[[recipe]]
+key = "pumping_engine.high_pressure"
+makes = { pumping_engine = 1 }
+takes = { cast_iron = 19, wrought_iron = 10, brass = 0.5, sawn_timber = 3 }
+asks = { boiler_engine = 1 }
+hours = { tending = 26000, judging = 950 }
+craft = "fitter"
+moves = [{ tonnes = 30, along_m = 200, up_m = 5 }]
+plant = "engine_works"
+runs_a_year = 9.3
+wears = { tools = 0.13 }
+days = 150
+knows = ["pumping_engine", "high_pressure_engine"]
+mark = "unchecked"
+source = "from memory: the Cornish engine"
+
+[[good]]
+key = "steam_engine"
+family = "machine"
+measure = "piece"
+weight_kg = 12000
+bulk_m3 = 25
+travels = "loose"
+lasts_years = 25
+common = 1790
+wikipedia = "Watt steam engine"
+turns = { by = "steam", kw = 15, life_hours = 90000, year_hours = 3000, uses = 0.05, minding = 0.3, upkeep_share = 0.5 }
+mark = "unchecked"
+source = "from memory: an engine of 20 horse power, 15 kW at the shaft, with its boiler and flywheel. As an engine: One part in twenty of the heat reaches the shaft, as about 1800; later ones did three times as well"
+
+[[recipe]]
+key = "steam_engine.beam"
+makes = { steam_engine = 1 }
+takes = { cast_iron = 8.5, wrought_iron = 2.4, brass = 0.3, copper = 0.15, sawn_timber = 1.5, leather = 0.01 }
+asks = { boiler_engine = 1, shaft_engine = 1 }
+hours = { tending = 22000, judging = 830 }
+craft = "fitter"
+moves = [{ tonnes = 12.5, along_m = 200, up_m = 3 }]
+plant = "millwright_shop"
+runs_a_year = 1.1
+wears = { tools = 0.11 }
+days = 150
+knows = ["rotary_engine"]
+mark = "unchecked"
+source = "from memory: 800 pounds or so in 1790, a third of it hands"
+
+[[recipe]]
+key = "steam_engine.works"
+makes = { steam_engine = 1 }
+takes = { cast_iron = 8.5, wrought_iron = 2.8, brass = 0.3, copper = 0.1, sawn_timber = 0.8 }
+asks = { boiler_engine = 1, shaft_engine = 1 }
+hours = { tending = 18000, judging = 620 }
+craft = "fitter"
+moves = [{ tonnes = 12.3, along_m = 250, up_m = 3 }]
+plant = "engine_works"
+runs_a_year = 13
+wears = { tools = 0.09 }
+days = 90
+knows = ["rotary_engine", "machine_shop"]
+mark = "unchecked"
+source = "from memory: the same engine made in numbers from patterns, as at the Soho Foundry"
+
+[[recipe]]
+key = "steam_engine.high_pressure"
+makes = { steam_engine = 1 }
+takes = { cast_iron = 7.2, wrought_iron = 1.4, steel = 3.4, brass = 0.3, sawn_timber = 0.5 }
+asks = { boiler_engine = 1, shaft_engine = 1 }
+hours = { tending = 10000, judging = 400 }
+craft = "fitter"
+moves = [{ tonnes = 12.3, along_m = 250, up_m = 3 }]
+plant = "engine_works"
+runs_a_year = 24
+wears = { tools = 0.05 }
+days = 60
+knows = ["high_pressure_engine", "machine_shop", "cheap_steel"]
+mark = "unchecked"
+source = "from memory: a horizontal mill engine; no beam, no condenser, fewer parts"
+
+[[good]]
+key = "steam_turbine"
+family = "machine"
+measure = "piece"
+weight_kg = 60000
+bulk_m3 = 70
+travels = "loose"
+lasts_years = 35
+common = 1910
+wikipedia = "Steam turbine"
+mark = "unchecked"
+source = "from memory: turbine and condenser for 10 MW; the boiler belongs to the station"
+
+[[recipe]]
+key = "steam_turbine.works"
+makes = { steam_turbine = 1 }
+takes = { steel = 42, cast_iron = 21, copper = 1.5, brass = 1.0, nickel = 0.4, chromium = 0.3 }
+asks = { shaft_engine = 4, edge_lathe = 60 }
+hours = { tending = 160000, judging = 8100 }
+craft = "fitter"
+moves = [{ tonnes = 64, along_m = 400, up_m = 4 }]
+plant = "engine_works"
+runs_a_year = 1.5
+wears = { tools = 0.8 }
+days = 300
+knows = ["steam_turbine"]
+mark = "unchecked"
+source = "from memory: about 6 kg and 16 hours of hand work a kilowatt for sets of this size"
+
+[[recipe]]
+key = "steam_turbine.plain_steel"
+makes = { steam_turbine = 1 }
+takes = { steel = 46, cast_iron = 20, copper = 1.0, bronze = 1.0 }
+asks = { shaft_engine = 4, edge_lathe = 60 }
+hours = { tending = 180000, judging = 8100 }
+craft = "fitter"
+moves = [{ tonnes = 66, along_m = 400, up_m = 4 }]
+plant = "engine_works"
+runs_a_year = 1.3
+wears = { tools = 0.9 }
+days = 300
+knows = ["steam_turbine"]
+mark = "chosen"
+source = "the second way, for a region without nickel or chromium: thicker blades of plain steel and bronze"
+
+[[good]]
+key = "petrol_engine"
+family = "machine"
+measure = "piece"
+weight_kg = 200
+bulk_m3 = 0.5
+travels = "boxed"
+lasts_years = 12
+common = 1905
+wikipedia = "Petrol engine"
+turns = { by = "engine", kw = 30, life_hours = 4000, year_hours = 3000, uses = 0.22, feed = ["petrol", "town_gas", "natural_gas"], minding = 0.05, upkeep_share = 0.5 }
+mark = "unchecked"
+source = "from memory: four cylinders, 20 to 60 kW according to its year. As an engine: A gas engine is its near kin and counts as one"
+
+[[recipe]]
+key = "petrol_engine.fitted"
+makes = { petrol_engine = 1 }
+takes = { cast_iron = 0.15, steel = 0.065, brass = 0.006, copper_wire = 0.001 }
+asks = { shaft_engine = 0.1, edge_lathe = 0.5 }
+hours = { tending = 900, judging = 22 }
+craft = "fitter"
+moves = [{ tonnes = 0.22, along_m = 200, up_m = 5 }]
+plant = "engine_works"
+runs_a_year = 270
+wears = { tools = 0.0045 }
+knows = ["gas_engine", "motor_vehicle"]
+mark = "unchecked"
+source = "from memory: filed and scraped to fit, one by one"
+
+[[recipe]]
+key = "petrol_engine.series"
+makes = { petrol_engine = 1 }
+takes = { cast_iron = 0.12, steel = 0.06, aluminium = 0.04, copper_wire = 0.001 }
+asks = { shaft_engine = 0.1, edge_fast = 0.5 }
+hours = { tending = 170, judging = 2.1 }
+craft = "machine_hand"
+moves = [{ tonnes = 0.22, along_m = 300, up_m = 5 }]
+plant = "car_factory"
+runs_a_year = 17000
+wears = { tools = 0.00085 }
+knows = ["motor_vehicle", "moving_line"]
+mark = "unchecked"
+source = "from memory: parts that need no fitting, so fewer hours before any machine helps"
+
+[[good]]
+key = "diesel_engine"
+family = "machine"
+measure = "piece"
+weight_kg = 900
+bulk_m3 = 2
+travels = "boxed"
+lasts_years = 15
+common = 1930
+wikipedia = "Diesel engine"
+turns = { by = "engine", kw = 100, life_hours = 15000, year_hours = 3000, uses = 0.33, feed = ["diesel", "fuel_oil"], minding = 0.05, upkeep_share = 0.5 }
+mark = "unchecked"
+source = "from memory: six cylinders, 100 kW early and 250 kW late; a ship's engine counts as many of them. As an engine: The size of the early ones; a third of the heat reaches the shaft"
+
+[[recipe]]
+key = "diesel_engine.fitted"
+makes = { diesel_engine = 1 }
+takes = { cast_iron = 0.68, steel = 0.27, bronze = 0.015, copper = 0.005 }
+asks = { shaft_engine = 0.3, edge_lathe = 1.5 }
+hours = { tending = 2000, judging = 71 }
+craft = "fitter"
+moves = [{ tonnes = 0.95, along_m = 200, up_m = 5 }]
+plant = "engine_works"
+runs_a_year = 120
+wears = { tools = 0.01 }
+knows = ["diesel_engine"]
+mark = "unchecked"
+source = "from memory; twice the fitting of a petrol engine for its finer clearances"
+
+[[recipe]]
+key = "diesel_engine.series"
+makes = { diesel_engine = 1 }
+takes = { cast_iron = 0.62, steel = 0.27, aluminium = 0.06, copper_wire = 0.002 }
+asks = { shaft_engine = 0.3, edge_fast = 1.5 }
+hours = { tending = 600, judging = 8.5 }
+craft = "machine_hand"
+moves = [{ tonnes = 0.95, along_m = 300, up_m = 5 }]
+plant = "car_factory"
+runs_a_year = 4900
+wears = { tools = 0.003 }
+knows = ["diesel_engine", "moving_line"]
+mark = "unchecked"
+source = "from memory"
+
+[[good]]
+key = "jet_engine"
+family = "machine"
+measure = "piece"
+weight_kg = 2300
+bulk_m3 = 14
+travels = "boxed"
+lasts_years = 25
+common = 1955
+wikipedia = "Jet engine"
+mark = "unchecked"
+source = "from memory: an engine of about 100 kN, two to an airliner of 150 seats"
+
+[[recipe]]
+key = "jet_engine.titanium"
+makes = { jet_engine = 1 }
+takes = { titanium = 0.75, nickel = 1.05, steel = 0.55, chromium = 0.2, cobalt = 0.1, aluminium = 0.1 }
+asks = { edge_fast = 60 }
+hours = { tending = 60000, judging = 7000 }
+craft = "fitter"
+moves = [{ tonnes = 2.7, along_m = 500, up_m = 5 }]
+plant = "aircraft_works"
+runs_a_year = 60
+electric_kwh = 60000
+wears = { tools = 0.3 }
+days = 200
+knows = ["gas_turbine", "cemented_carbide"]
+mark = "unchecked"
+source = "from memory: a fan engine; much of the metal bought is cut away"
+
+[[recipe]]
+key = "jet_engine.steel"
+makes = { jet_engine = 1 }
+takes = { steel = 1.5, nickel = 0.85, chromium = 0.3, aluminium = 0.15 }
+asks = { edge_fast = 60 }
+hours = { tending = 52000, judging = 7000 }
+craft = "fitter"
+moves = [{ tonnes = 2.7, along_m = 500, up_m = 5 }]
+plant = "aircraft_works"
+runs_a_year = 68
+electric_kwh = 40000
+wears = { tools = 0.3 }
+days = 200
+knows = ["gas_turbine"]
+mark = "unchecked"
+source = "from memory: the first jets, without titanium or cobalt"
+
+# ================================================================ electricity and its stores
+
+[[good]]
+key = "dynamo"
+family = "machine"
+measure = "piece"
+weight_kg = 4000
+bulk_m3 = 4
+travels = "loose"
+lasts_years = 30
+common = 1885
+wikipedia = "Electric generator"
+mark = "unchecked"
+source = "from memory: 100 kW in 1890, near 1,000 kW for the same weight in 1960"
+
+[[recipe]]
+key = "dynamo.wound"
+makes = { dynamo = 1 }
+takes = { cast_iron = 2.5, steel = 1.1, copper_wire = 0.6, brass = 0.05, cotton_cloth = 0.03 }
+asks = { shaft_engine = 1, edge_lathe = 4 }
+hours = { tending = 4500, judging = 210 }
+craft = "fitter"
+moves = [{ tonnes = 4.2, along_m = 200, up_m = 3 }]
+plant = "electrical_works"
+runs_a_year = 42
+wears = { tools = 0.023 }
+days = 40
+knows = ["dynamo"]
+mark = "unchecked"
+source = "from memory: windings of cotton-covered copper on a cast frame"
+
+[[recipe]]
+key = "dynamo.magnet"
+makes = { dynamo = 1 }
+takes = { steel = 3.1, cast_iron = 0.5, copper_wire = 0.45, polyester = 0.03 }
+asks = { shaft_engine = 1, magnet_turbine = 0.1, edge_fast = 4 }
+hours = { tending = 2200, judging = 95 }
+craft = "machine_hand"
+moves = [{ tonnes = 4.2, along_m = 200, up_m = 3 }]
+plant = "electrical_works"
+runs_a_year = 87
+wears = { tools = 0.011 }
+days = 20
+knows = ["dynamo", "neodymium_magnet"]
+mark = "chosen"
+source = "a permanent magnet machine; share of magnets taken from the wind turbine's"
+
+[[good]]
+key = "transformer"
+family = "machine"
+measure = "piece"
+weight_kg = 1500
+bulk_m3 = 2
+travels = "loose"
+lasts_years = 40
+common = 1895
+wikipedia = "Transformer"
+mark = "unchecked"
+source = "from memory: 250 kVA, for a street or a small works"
+
+[[recipe]]
+key = "transformer.copper"
+makes = { transformer = 1 }
+takes = { steel = 0.95, copper_wire = 0.4, lubricating_oil = 0.22, paper = 0.02 }
+hours = { tending = 750, judging = 19 }
+craft = "fitter"
+moves = [{ tonnes = 1.6, along_m = 200, up_m = 3 }]
+plant = "electrical_works"
+runs_a_year = 260
+wears = { tools = 0.0038 }
+days = 20
+knows = ["transformer"]
+mark = "unchecked"
+source = "from memory"
+
+[[recipe]]
+key = "transformer.aluminium"
+makes = { transformer = 1 }
+takes = { steel = 1.05, aluminium = 0.27, lubricating_oil = 0.24, paper = 0.02 }
+hours = { tending = 780, judging = 19 }
+craft = "fitter"
+moves = [{ tonnes = 1.6, along_m = 200, up_m = 3 }]
+plant = "electrical_works"
+runs_a_year = 250
+wears = { tools = 0.0039 }
+days = 20
+knows = ["transformer", "aluminium_electric"]
+mark = "unchecked"
+source = "from memory: half the weight of metal for the same current, and more iron round it"
+
+[[good]]
+key = "electric_motor"
+family = "machine"
+measure = "piece"
+weight_kg = 60
+bulk_m3 = 0.06
+travels = "boxed"
+lasts_years = 20
+common = 1900
+wikipedia = "Electric motor"
+turns = { by = "wire", kw = 5, life_hours = 40000, year_hours = 3000, uses = 0.86, feed = ["electricity"], minding = 0.005, upkeep_share = 0.5 }
+mark = "unchecked"
+source = "from memory: 5 kW, 60 kg; early ones weighed twice that. As an engine: The share it makes of the current, and its life, from memory"
+
+[[recipe]]
+key = "electric_motor.wound"
+makes = { electric_motor = 1 }
+takes = { cast_iron = 0.026, steel = 0.027, copper_wire = 0.011, brass = 0.0005 }
+asks = { edge_lathe = 0.1 }
+hours = { tending = 120, judging = 1.8 }
+craft = "machine_hand"
+moves = [{ tonnes = 0.065, along_m = 200, up_m = 5 }]
+plant = "electrical_works"
+runs_a_year = 1600
+wears = { tools = 0.0006 }
+knows = ["induction_motor"]
+mark = "unchecked"
+source = "from memory"
+
+[[recipe]]
+key = "electric_motor.magnet"
+makes = { electric_motor = 1 }
+takes = { aluminium = 0.018, steel = 0.038, copper_wire = 0.007, polyester = 0.0005 }
+asks = { magnet_motor = 1, edge_fast = 0.05 }
+hours = { tending = 45, judging = 0.47 }
+craft = "machine_hand"
+moves = [{ tonnes = 0.065, along_m = 200, up_m = 5 }]
+plant = "electrical_works"
+runs_a_year = 4400
+wears = { tools = 0.00023 }
+knows = ["induction_motor", "transistor"]
+mark = "unchecked"
+source = "from memory: magnets in the rotor, current switched by transistors"
+
+[[good]]
+key = "solar_panel"
+family = "machine"
+measure = "piece"
+weight_kg = 22
+bulk_m3 = 0.07
+travels = "boxed"
+lasts_years = 28
+common = 2010
+wikipedia = "Solar panel"
+mark = "unchecked"
+source = "from memory: 2 square metres, 400 W at noon"
+
+[[recipe]]
+key = "solar_panel.silicon"
+makes = { solar_panel = 1 }
+takes = { glass = 0.0165, solar_silicon = 0.0014, aluminium = 0.0027, polyethylene = 0.002, copper_wire = 0.0004, silver = 0.000015, tin = 0.00005 }
+hours = { tending = 2.6, judging = 0.05 }
+craft = "machine_hand"
+moves = [{ tonnes = 0.023, along_m = 200, up_m = 2 }]
+heat_mj = 60
+heat_c = 850
+electric_kwh = 35
+plant = "electronics_hall"
+runs_a_year = 380000
+water_m3 = 0.3
+knows = ["solar_cell"]
+mark = "unchecked"
+source = "from memory: about 3 g of silicon a watt with the sawdust; hours before any robot"
+
+[[recipe]]
+key = "solar_panel.thick"
+makes = { solar_panel = 1 }
+takes = { glass = 0.016, electronic_silicon = 0.004, aluminium = 0.003, polyethylene = 0.002, copper_wire = 0.0005, silver = 0.0001, tin = 0.0001 }
+hours = { tending = 14, judging = 0.5 }
+craft = "machine_hand"
+moves = [{ tonnes = 0.025, along_m = 200, up_m = 2 }]
+heat_mj = 100
+heat_c = 900
+electric_kwh = 90
+plant = "electronics_hall"
+runs_a_year = 69000
+water_m3 = 1
+knows = ["solar_cell"]
+mark = "unchecked"
+source = "from memory: panels of about 1980, sawn from the silicon of chips"
+
+[[good]]
+key = "wind_turbine"
+family = "machine"
+measure = "piece"
+weight_kg = 260000
+bulk_m3 = 1600
+travels = "loose"
+lasts_years = 25
+common = 2005
+wikipedia = "Wind turbine"
+mark = "unchecked"
+source = "from memory: 3 MW with its tower; the foundation belongs to the wind farm"
+
+[[recipe]]
+key = "wind_turbine.magnet"
+makes = { wind_turbine = 1 }
+takes = { steel = 212, cast_iron = 26, glass_wool = 14, polyester = 9, copper_wire = 4, transformer = 2, paint = 1 }
+asks = { magnet_turbine = 1 }
+hours = { tending = 30000, judging = 690 }
+craft = "machine_hand"
+moves = [{ tonnes = 266, along_m = 500, up_m = 6 }]
+plant = "engine_works"
+runs_a_year = 8.1
+electric_kwh = 30000
+wears = { tools = 0.15 }
+days = 120
+knows = ["large_wind_turbine"]
+mark = "unchecked"
+source = "from memory: blades of glass fibre stand in as glass wool, their resin as polyester"
+
+[[recipe]]
+key = "wind_turbine.geared"
+makes = { wind_turbine = 1 }
+takes = { steel = 213, cast_iron = 28, glass_wool = 14, polyester = 9, copper_wire = 5, transformer = 2, dynamo = 1, lubricating_oil = 0.5 }
+hours = { tending = 34000, judging = 690 }
+craft = "machine_hand"
+moves = [{ tonnes = 272, along_m = 500, up_m = 6 }]
+plant = "engine_works"
+runs_a_year = 7.2
+electric_kwh = 25000
+wears = { tools = 0.17 }
+days = 120
+knows = ["large_wind_turbine"]
+mark = "unchecked"
+source = "from memory: a gearbox and a wound generator, where there are no rare earths"
+
+[[good]]
+key = "lead_battery"
+family = "machine"
+measure = "piece"
+weight_kg = 18
+bulk_m3 = 0.012
+travels = "boxed"
+lasts_years = 5
+common = 1890
+wikipedia = "Lead–acid battery"
+mark = "unchecked"
+source = "from memory: a car battery, 0.7 kWh"
+
+[[recipe]]
+key = "lead_battery.rubber"
+makes = { lead_battery = 1 }
+takes = { lead = 0.0125, sulphuric_acid = 0.004, antimony = 0.0003, natural_rubber = 0.002 }
+hours = { tending = 4, judging = 0.05 }
+craft = "machine_hand"
+moves = [{ tonnes = 0.019, along_m = 150, up_m = 2 }]
+heat_mj = 8
+heat_c = 400
+electric_kwh = 2
+plant = "electrical_works"
+runs_a_year = 49000
+knows = ["lead_battery"]
+mark = "unchecked"
+source = "from memory"
+
+[[recipe]]
+key = "lead_battery.plastic"
+makes = { lead_battery = 1 }
+takes = { lead = 0.0125, sulphuric_acid = 0.004, antimony = 0.0002, polyethylene = 0.0016, glass_wool = 0.0002 }
+hours = { tending = 2.2, judging = 0.02 }
+craft = "machine_hand"
+moves = [{ tonnes = 0.019, along_m = 150, up_m = 2 }]
+heat_mj = 8
+heat_c = 400
+electric_kwh = 2
+plant = "electrical_works"
+runs_a_year = 90000
+knows = ["lead_battery", "plastics"]
+mark = "unchecked"
+source = "from memory"
+
+[[good]]
+key = "lithium_battery"
+family = "machine"
+measure = "piece"
+weight_kg = 6.5
+bulk_m3 = 0.004
+travels = "boxed"
+lasts_years = 12
+common = 2005
+wikipedia = "Lithium-ion battery"
+mark = "unchecked"
+source = "from memory: 1 kWh with its share of the case; a telephone holds a hundredth of one, a car sixty"
+
+[[recipe]]
+key = "lithium_battery.cobalt"
+makes = { lithium_battery = 1 }
+takes = { lithium = 0.00012, cobalt = 0.0004, nickel = 0.0006, manganese = 0.0002, graphite = 0.0012, copper = 0.0008, aluminium = 0.0021, polyethylene = 0.0007, hydrofluoric_acid = 0.0002, steel = 0.0006 }
+hours = { tending = 1.6, judging = 0.05 }
+craft = "machine_hand"
+moves = [{ tonnes = 0.007, along_m = 200, up_m = 2 }]
+heat_mj = 50
+heat_c = 800
+electric_kwh = 60
+plant = "electronics_hall"
+runs_a_year = 610000
+knows = ["lithium_battery"]
+mark = "unchecked"
+source = "from memory: about 0.12 kg of lithium metal a kilowatt hour"
+
+[[recipe]]
+key = "lithium_battery.iron"
+makes = { lithium_battery = 1 }
+takes = { lithium = 0.0001, steel = 0.0014, phosphorite = 0.0012, graphite = 0.0012, copper = 0.0008, aluminium = 0.0021, polyethylene = 0.0007, hydrofluoric_acid = 0.0002 }
+hours = { tending = 1.3, judging = 0.04 }
+craft = "machine_hand"
+moves = [{ tonnes = 0.0077, along_m = 200, up_m = 2 }]
+heat_mj = 50
+heat_c = 700
+electric_kwh = 45
+plant = "electronics_hall"
+runs_a_year = 750000
+knows = ["lithium_battery", "electric_car"]
+mark = "unchecked"
+source = "from memory: iron phosphate, for a region without cobalt or nickel"
+
+# ================================================================ fields and barns
+
+[[good]]
+key = "plough"
+family = "machine"
+measure = "piece"
+weight_kg = 90
+bulk_m3 = 0.6
+travels = "loose"
+lasts_years = 10
+common = 1000
+wikipedia = "Plough"
+mark = "unchecked"
+source = "from memory: a swing plough for two horses"
+
+[[recipe]]
+key = "plough.wood"
+makes = { plough = 1 }
+takes = { timber = 0.1, wrought_iron = 0.03 }
+hours = { tending = 55 }
+craft = "carpenter"
+heat_mj = 300
+heat_c = 1100
+fuels = ["charcoal", "coke", "coal"]
+wears = { tools = 0.00028 }
+at_home = true
+mark = "unchecked"
+source = "from memory: a wooden plough with iron share, coulter and plates"
+
+[[recipe]]
+key = "plough.iron"
+makes = { plough = 1 }
+takes = { cast_iron = 0.065, wrought_iron = 0.02, sawn_timber = 0.02 }
+hours = { tending = 50 }
+craft = "smith"
+heat_mj = 250
+heat_c = 1100
+fuels = ["charcoal", "coke", "coal"]
+plant = "smithy"
+runs_a_year = 100
+wears = { tools = 0.00025 }
+mark = "unchecked"
+source = "from memory: cast share and mouldboard, as Ransome's"
+
+[[recipe]]
+key = "plough.steel"
+makes = { plough = 1 }
+takes = { steel = 0.1 }
+asks = { edge_saw = 0.02 }
+hours = { tending = 30 }
+craft = "machine_hand"
+plant = "machine_shop"
+runs_a_year = 3300
+power_kwh = 40
+wears = { tools = 0.00015 }
+knows = ["cheap_steel"]
+mark = "unchecked"
+source = "from memory"
+
+[[good]]
+key = "seed_drill"
+family = "machine"
+measure = "piece"
+weight_kg = 350
+bulk_m3 = 3
+travels = "loose"
+lasts_years = 15
+common = 1800
+wikipedia = "Seed drill"
+mark = "unchecked"
+source = "from memory: a drill of five to ten rows drawn by horses"
+
+[[recipe]]
+key = "seed_drill.wheelwright"
+makes = { seed_drill = 1 }
+takes = { sawn_timber = 0.5, wrought_iron = 0.1, leather = 0.002 }
+hours = { tending = 450, judging = 9 }
+craft = "carpenter"
+wears = { tools = 0.0023 }
+knows = ["seed_drill"]
+at_home = true
+mark = "unchecked"
+source = "from memory"
+
+[[recipe]]
+key = "seed_drill.iron"
+makes = { seed_drill = 1 }
+takes = { sawn_timber = 0.2, cast_iron = 0.12, wrought_iron = 0.14 }
+hours = { tending = 500, judging = 6.7 }
+craft = "fitter"
+plant = "machine_shop"
+runs_a_year = 200
+wears = { tools = 0.0025 }
+knows = ["seed_drill", "machine_shop"]
+mark = "unchecked"
+source = "from memory"
+
+[[good]]
+key = "threshing_machine"
+family = "machine"
+measure = "piece"
+weight_kg = 1800
+bulk_m3 = 14
+travels = "loose"
+lasts_years = 20
+common = 1810
+wikipedia = "Threshing machine"
+mark = "unchecked"
+source = "from memory: a drum and shakers turned by four horses or an engine"
+
+[[recipe]]
+key = "threshing_machine.millwright"
+makes = { threshing_machine = 1 }
+takes = { sawn_timber = 1.7, cast_iron = 0.5, wrought_iron = 0.45, leather = 0.015 }
+hours = { tending = 2200, judging = 60 }
+craft = "fitter"
+moves = [{ tonnes = 1.9, along_m = 100, up_m = 3 }]
+plant = "millwright_shop"
+runs_a_year = 11
+wears = { tools = 0.011 }
+knows = ["threshing_machine"]
+mark = "unchecked"
+source = "from memory: near 100 pounds in 1800"
+
+[[recipe]]
+key = "threshing_machine.steel"
+makes = { threshing_machine = 1 }
+takes = { sawn_timber = 0.8, cast_iron = 0.4, steel = 1.05, leather = 0.015 }
+hours = { tending = 1500, judging = 26 }
+craft = "machine_hand"
+moves = [{ tonnes = 1.9, along_m = 200, up_m = 3 }]
+plant = "machine_shop"
+runs_a_year = 66
+wears = { tools = 0.0075 }
+knows = ["threshing_machine", "cheap_steel"]
+mark = "unchecked"
+source = "from memory"
+
+[[good]]
+key = "reaper"
+family = "machine"
+measure = "piece"
+weight_kg = 500
+bulk_m3 = 6
+travels = "loose"
+lasts_years = 12
+common = 1860
+wikipedia = "Reaper"
+mark = "unchecked"
+source = "from memory: a horse reaper, later with a binder"
+
+[[recipe]]
+key = "reaper.iron"
+makes = { reaper = 1 }
+takes = { cast_iron = 0.22, wrought_iron = 0.17, sawn_timber = 0.18, tool_steel = 0.02 }
+hours = { tending = 340, judging = 4.9 }
+craft = "fitter"
+moves = [{ tonnes = 0.52, along_m = 200, up_m = 3 }]
+plant = "machine_shop"
+runs_a_year = 290
+wears = { tools = 0.0017 }
+knows = ["reaper"]
+mark = "unchecked"
+source = "from memory: McCormick's sold for 100 to 130 dollars in 1850"
+
+[[recipe]]
+key = "reaper.steel"
+makes = { reaper = 1 }
+takes = { cast_iron = 0.14, steel = 0.36, sawn_timber = 0.05 }
+hours = { tending = 220, judging = 1.7 }
+craft = "machine_hand"
+moves = [{ tonnes = 0.52, along_m = 200, up_m = 3 }]
+plant = "machine_shop"
+runs_a_year = 450
+wears = { tools = 0.0011 }
+knows = ["reaper", "cheap_steel"]
+mark = "unchecked"
+source = "from memory: the self-binder"
+
+[[good]]
+key = "cotton_gin"
+family = "machine"
+measure = "piece"
+weight_kg = 400
+bulk_m3 = 2
+travels = "loose"
+lasts_years = 20
+common = 1800
+wikipedia = "Cotton gin"
+mark = "unchecked"
+source = "from memory: a saw gin of forty saws, turned by a mule or a wheel"
+
+[[recipe]]
+key = "cotton_gin.smith"
+makes = { cotton_gin = 1 }
+takes = { sawn_timber = 0.4, wrought_iron = 0.17, tool_steel = 0.02, cast_iron = 0.03 }
+hours = { tending = 600, judging = 10 }
+craft = "smith"
+plant = "smithy"
+runs_a_year = 8.2
+wears = { tools = 0.003 }
+knows = ["cotton_gin"]
+mark = "unchecked"
+source = "from memory"
+
+[[recipe]]
+key = "cotton_gin.shop"
+makes = { cotton_gin = 1 }
+takes = { sawn_timber = 0.2, steel = 0.17, cast_iron = 0.16 }
+hours = { tending = 320, judging = 4.3 }
+craft = "machine_hand"
+plant = "machine_shop"
+runs_a_year = 310
+wears = { tools = 0.0016 }
+knows = ["cotton_gin", "cheap_steel"]
+mark = "unchecked"
+source = "from memory"
+
+[[good]]
+key = "tractor"
+family = "machine"
+measure = "piece"
+weight_kg = 2600
+bulk_m3 = 12
+travels = "loose"
+lasts_years = 18
+uses = { petrol = 1.6 }
+common = 1925
+wikipedia = "Tractor"
+mark = "unchecked"
+source = "from memory: a tractor of 20 to 60 kW working some 500 hours a year; its fuel is for a year"
+
+[[recipe]]
+key = "tractor.petrol"
+makes = { tractor = 1 }
+takes = { cast_iron = 1.45, steel = 1.0, brass = 0.02, copper_wire = 0.008, petrol_engine = 1.5 }
+asks = { edge_lathe = 2 }
+hours = { tending = 720, judging = 13 }
+craft = "machine_hand"
+moves = [{ tonnes = 2.8, along_m = 400, up_m = 6 }]
+plant = "car_factory"
+runs_a_year = 4100
+wears = { tools = 0.0036 }
+knows = ["tractor"]
+mark = "unchecked"
+source = "from memory: the Fordson on iron wheels"
+
+[[recipe]]
+key = "tractor.diesel"
+makes = { tractor = 1 }
+takes = { cast_iron = 0.85, steel = 1.15, natural_rubber = 0.2, copper_wire = 0.012, diesel_engine = 0.6, lead_battery = 1 }
+asks = { edge_fast = 2 }
+hours = { tending = 620, judging = 10 }
+craft = "machine_hand"
+moves = [{ tonnes = 2.8, along_m = 400, up_m = 6 }]
+plant = "car_factory"
+runs_a_year = 4800
+wears = { tools = 0.0031 }
+knows = ["tractor", "diesel_engine", "air_tyres"]
+mark = "unchecked"
+source = "from memory: on air tyres, with six tenths of a lorry's engine"
+
+[[recipe]]
+key = "tractor.diesel_oil_rubber"
+makes = { tractor = 1 }
+takes = { cast_iron = 0.85, steel = 1.15, synthetic_rubber = 0.2, copper_wire = 0.015, diesel_engine = 0.6, lead_battery = 1 }
+asks = { edge_fast = 2 }
+hours = { tending = 620, judging = 10 }
+craft = "machine_hand"
+moves = [{ tonnes = 2.8, along_m = 400, up_m = 6 }]
+plant = "car_factory"
+runs_a_year = 4800
+wears = { tools = 0.0031 }
+knows = ["tractor", "diesel_engine", "air_tyres", "synthetic_rubber"]
+mark = "unchecked"
+source = "the same with rubber from oil"
+
+[[good]]
+key = "milking_machine"
+family = "machine"
+measure = "piece"
+weight_kg = 350
+bulk_m3 = 2
+travels = "boxed"
+lasts_years = 15
+uses = { electricity = 2.5 }
+common = 1935
+wikipedia = "Automatic milking"
+mark = "unchecked"
+source = "from memory: a pump, pipes and cups for a shed of twenty cows; its power is for a year"
+
+[[recipe]]
+key = "milking_machine.steel"
+makes = { milking_machine = 1 }
+takes = { steel = 0.24, cast_iron = 0.05, natural_rubber = 0.012, glass = 0.01, electric_motor = 1 }
+hours = { tending = 220, judging = 3.5 }
+craft = "machine_hand"
+plant = "machine_shop"
+runs_a_year = 450
+wears = { tools = 0.0011 }
+knows = ["milking_machine"]
+mark = "unchecked"
+source = "from memory"
+
+[[recipe]]
+key = "milking_machine.stainless"
+makes = { milking_machine = 1 }
+takes = { stainless_steel = 0.19, steel = 0.09, synthetic_rubber = 0.012, polyethylene = 0.015, electric_motor = 1 }
+hours = { tending = 180, judging = 3.9 }
+craft = "machine_hand"
+plant = "machine_shop"
+runs_a_year = 540
+wears = { tools = 0.0009 }
+knows = ["milking_machine", "stainless_steel", "synthetic_rubber"]
+mark = "unchecked"
+source = "from memory"
+
+[[good]]
+key = "combine"
+family = "machine"
+measure = "piece"
+weight_kg = 9000
+bulk_m3 = 60
+travels = "loose"
+lasts_years = 15
+uses = { diesel = 5 }
+common = 1940
+wikipedia = "Combine harvester"
+mark = "unchecked"
+source = "from memory: a self-moving combine cutting 5 m, 250 hours a year; its fuel is for a year"
+
+[[recipe]]
+key = "combine.works"
+makes = { combine = 1 }
+takes = { steel = 7.9, cast_iron = 0.5, natural_rubber = 0.4, diesel_engine = 1, copper_wire = 0.03, lead_battery = 1, paint = 0.03 }
+asks = { edge_lathe = 4 }
+hours = { tending = 4200, judging = 69 }
+craft = "machine_hand"
+moves = [{ tonnes = 9.7, along_m = 500, up_m = 8 }]
+plant = "car_factory"
+runs_a_year = 700
+wears = { tools = 0.021 }
+knows = ["combine"]
+mark = "unchecked"
+source = "from memory"
+
+[[recipe]]
+key = "combine.oil_rubber"
+makes = { combine = 1 }
+takes = { steel = 7.9, cast_iron = 0.4, synthetic_rubber = 0.4, diesel_engine = 1, copper_wire = 0.05, lead_battery = 1, polyethylene = 0.1, paint = 0.03 }
+asks = { edge_fast = 4 }
+hours = { tending = 3800, judging = 73 }
+craft = "machine_hand"
+moves = [{ tonnes = 9.7, along_m = 500, up_m = 8 }]
+plant = "car_factory"
+runs_a_year = 770
+wears = { tools = 0.019 }
+knows = ["combine", "synthetic_rubber", "plastics"]
+mark = "unchecked"
+source = "from memory"
+
+# ================================================================ yarn and cloth
+
+[[good]]
+key = "spinning_wheel"
+family = "machine"
+measure = "piece"
+weight_kg = 8
+bulk_m3 = 0.3
+travels = "loose"
+lasts_years = 25
+common = 1500
+wikipedia = "Spinning wheel"
+mark = "unchecked"
+source = "from memory: a flax wheel with treadle"
+
+[[recipe]]
+key = "spinning_wheel.turner"
+makes = { spinning_wheel = 1 }
+takes = { timber = 0.018, wrought_iron = 0.0004 }
+hours = { tending = 16 }
+craft = "carpenter"
+wears = { tools = 0.0001 }
+at_home = true
+mark = "unchecked"
+source = "from memory: two days of a turner"
+
+[[good]]
+key = "hand_loom"
+family = "machine"
+measure = "piece"
+weight_kg = 250
+bulk_m3 = 3
+travels = "loose"
+lasts_years = 40
+common = 1400
+wikipedia = "Hand loom"
+mark = "unchecked"
+source = "from memory: a frame loom with flying shuttle"
+
+[[recipe]]
+key = "hand_loom.carpenter"
+makes = { hand_loom = 1 }
+takes = { timber = 0.5, wrought_iron = 0.008, yarn = 0.002 }
+hours = { tending = 200 }
+craft = "carpenter"
+wears = { tools = 0.001 }
+at_home = true
+mark = "unchecked"
+source = "from memory: two to four pounds in 1780"
+
+[[good]]
+key = "spinning_jenny"
+family = "machine"
+measure = "piece"
+weight_kg = 150
+bulk_m3 = 3
+travels = "loose"
+lasts_years = 10
+common = 1775
+wikipedia = "Spinning jenny"
+mark = "unchecked"
+source = "from memory: a jenny of forty spindles, turned by hand"
+
+[[recipe]]
+key = "spinning_jenny.carpenter"
+makes = { spinning_jenny = 1 }
+takes = { timber = 0.24, wrought_iron = 0.012, brass = 0.001 }
+hours = { tending = 420, judging = 4 }
+craft = "carpenter"
+wears = { tools = 0.0021 }
+knows = ["spinning_jenny"]
+at_home = true
+mark = "unchecked"
+source = "from memory: some six pounds"
+
+[[good]]
+key = "water_frame"
+family = "machine"
+measure = "piece"
+weight_kg = 900
+bulk_m3 = 6
+travels = "loose"
+lasts_years = 20
+common = 1780
+wikipedia = "Water frame"
+mark = "unchecked"
+source = "from memory: ninety-six spindles with their share of carding and shafts"
+
+[[recipe]]
+key = "water_frame.clockmaker"
+makes = { water_frame = 1 }
+takes = { sawn_timber = 0.8, wrought_iron = 0.32, cast_iron = 0.16, brass = 0.04, leather = 0.008 }
+hours = { tending = 2200, judging = 41 }
+craft = "fitter"
+moves = [{ tonnes = 0.95, along_m = 100, up_m = 5 }]
+plant = "millwright_shop"
+runs_a_year = 11
+wears = { tools = 0.011 }
+knows = ["water_frame"]
+mark = "unchecked"
+source = "from memory: clockmakers cut its wheels; about ten shillings a spindle"
+
+[[recipe]]
+key = "water_frame.iron"
+makes = { water_frame = 1 }
+takes = { cast_iron = 0.55, wrought_iron = 0.35, brass = 0.03, leather = 0.008 }
+asks = { edge_lathe = 1 }
+hours = { tending = 1300, judging = 17 }
+craft = "fitter"
+moves = [{ tonnes = 0.94, along_m = 200, up_m = 5 }]
+plant = "machine_shop"
+runs_a_year = 76
+wears = { tools = 0.0065 }
+knows = ["water_frame", "machine_shop"]
+mark = "unchecked"
+source = "from memory: the throstle"
+
+[[good]]
+key = "power_loom"
+family = "machine"
+measure = "piece"
+weight_kg = 700
+bulk_m3 = 4
+travels = "loose"
+lasts_years = 25
+common = 1830
+wikipedia = "Power loom"
+mark = "unchecked"
+source = "from memory: Roberts's iron loom; about ten pounds in 1840"
+
+[[recipe]]
+key = "power_loom.iron"
+makes = { power_loom = 1 }
+takes = { cast_iron = 0.52, wrought_iron = 0.15, sawn_timber = 0.1, leather = 0.004 }
+asks = { edge_lathe = 0.5 }
+hours = { tending = 300, judging = 5.3 }
+craft = "fitter"
+moves = [{ tonnes = 0.73, along_m = 200, up_m = 5 }]
+plant = "machine_shop"
+runs_a_year = 330
+wears = { tools = 0.0015 }
+knows = ["power_loom"]
+mark = "unchecked"
+source = "from memory"
+
+[[recipe]]
+key = "power_loom.steel"
+makes = { power_loom = 1 }
+takes = { cast_iron = 0.36, steel = 0.36, electric_motor = 0.3, leather = 0.002 }
+asks = { edge_fast = 0.5 }
+hours = { tending = 280, judging = 4.4 }
+craft = "machine_hand"
+moves = [{ tonnes = 0.74, along_m = 200, up_m = 5 }]
+plant = "machine_shop"
+runs_a_year = 350
+wears = { tools = 0.0014 }
+knows = ["power_loom", "cheap_steel", "induction_motor"]
+mark = "unchecked"
+source = "from memory: a loom with a small motor of its own"
+
+[[good]]
+key = "sewing_machine"
+family = "machine"
+measure = "piece"
+weight_kg = 30
+bulk_m3 = 0.4
+travels = "boxed"
+serves = { home_things = 25 }
+lasts_years = 25
+novelty = true
+common = 1865
+wikipedia = "Sewing machine"
+mark = "unchecked"
+source = "from memory: a treadle machine with its table"
+
+[[recipe]]
+key = "sewing_machine.treadle"
+makes = { sewing_machine = 1 }
+takes = { cast_iron = 0.021, steel = 0.006, sawn_timber = 0.01, brass = 0.0003 }
+hours = { tending = 90, judging = 0.79 }
+craft = "machine_hand"
+plant = "machine_shop"
+runs_a_year = 1100
+wears = { tools = 0.00045 }
+knows = ["sewing_machine"]
+mark = "unchecked"
+source = "from memory"
+
+[[recipe]]
+key = "sewing_machine.electric"
+makes = { sewing_machine = 1 }
+takes = { cast_iron = 0.01, aluminium = 0.004, steel = 0.007, sawn_timber = 0.014, electric_motor = 0.03 }
+hours = { tending = 60, judging = 0.35 }
+craft = "machine_hand"
+plant = "appliance_works"
+runs_a_year = 25000
+wears = { tools = 0.0003 }
+knows = ["sewing_machine", "induction_motor", "aluminium_electric"]
+mark = "unchecked"
+source = "from memory"
+
+# ================================================================ tools and the making of machines
+
+[[good]]
+key = "tools"
+family = "machine"
+measure = "tonne"
+weight_kg = 1000
+bulk_m3 = 0.6
+travels = "boxed"
+serves = { home_things = 300 }
+lasts_years = 12
+common = 1000
+wikipedia = "Hand tool"
+mark = "unchecked"
+source = "a tonne of hammers, saws, spades, axes and files, handles and all; some 400 of them, each worth most of a plain thing of the house"
+
+[[recipe]]
+key = "tools.stone_and_wood"
+makes = { tools = 1 }
+takes = { timber = 1.0, building_stone = 0.5 }
+hours = { tending = 2400 }
+craft = "carpenter"
+at_home = true
+mark = "chosen"
+source = "the first way of all, without which no wood is cut for the charcoal that makes the iron that makes the axe: stone axes, wooden spades, mallets, and three to a proper one"
+
+[[recipe]]
+key = "tools.hearth"
+makes = { tools = 1 }
+takes = { wrought_iron = 0.85, timber = 0.4 }
+hours = { tending = 1150 }
+craft = "smith"
+heat_mj = 45000
+heat_c = 1150
+fuels = ["charcoal", "coke", "coal"]
+at_home = true
+mark = "unchecked"
+source = "from memory: 2 to 4 hours a tool at a hearth in the yard, edges hardened in charcoal"
+
+[[recipe]]
+key = "tools.smith"
+makes = { tools = 1 }
+takes = { wrought_iron = 0.72, tool_steel = 0.1, timber = 0.4 }
+hours = { tending = 820 }
+craft = "smith"
+heat_mj = 32000
+heat_c = 1150
+fuels = ["charcoal", "coke", "coal"]
+plant = "smithy"
+runs_a_year = 6.1
+wears = { tools = 0.01 }
+mark = "unchecked"
+source = "from memory: steel laid into iron"
+
+[[recipe]]
+key = "tools.forged"
+makes = { tools = 1 }
+takes = { steel = 0.85, tool_steel = 0.1, timber = 0.25 }
+asks = { edge_saw = 0.2 }
+hours = { tending = 330, judging = 4 }
+craft = "machine_hand"
+heat_mj = 14000
+heat_c = 1150
+fuels = ["coke", "coal", "town_gas", "natural_gas"]
+power_kwh = 900
+plant = "machine_shop"
+runs_a_year = 300
+wears = { tools = 0.006 }
+knows = ["steam_hammer", "cheap_steel"]
+mark = "unchecked"
+source = "from memory: stamped hot between dies"
+
+[[recipe]]
+key = "tools.powered"
+makes = { tools = 1 }
+takes = { steel = 0.6, high_speed_steel = 0.04, polyethylene = 0.18, copper_wire = 0.02, electric_motor = 4 }
+asks = { edge_fast = 1 }
+hours = { tending = 260, judging = 5 }
+craft = "machine_hand"
+heat_mj = 8000
+heat_c = 1150
+fuels = ["town_gas", "natural_gas"]
+power_kwh = 1200
+plant = "appliance_works"
+runs_a_year = 5700
+wears = { tools = 0.004 }
+knows = ["induction_motor", "plastics", "high_speed_steel"]
+mark = "unchecked"
+source = "from memory: hand drills and saws with motors, mixed with plain tools"
+
+[[good]]
+key = "machinery"
+family = "machine"
+measure = "tonne"
+weight_kg = 1000
+bulk_m3 = 1.5
+travels = "loose"
+lasts_years = 20
+common = 1500
+wikipedia = "Machine"
+mark = "unchecked"
+source = "a tonne of whatever has no name of its own: gears, shafts, presses, mixers, rollers, bellows, vats that turn"
+
+[[recipe]]
+key = "machinery.wooden"
+makes = { machinery = 0.45 }
+takes = { timber = 1.25, wrought_iron = 0.22 }
+hours = { tending = 500, judging = 17 }
+craft = "carpenter"
+moves = [{ tonnes = 1.1, along_m = 60, up_m = 2 }]
+wears = { tools = 0.0025 }
+at_home = true
+mark = "unchecked"
+source = "from memory: a millwright's gears of oak, elm and apple with iron gudgeons; a tonne of them carries what 450 kg of iron ones do"
+
+[[recipe]]
+key = "machinery.millwright"
+makes = { machinery = 1 }
+takes = { cast_iron = 0.5, wrought_iron = 0.3, sawn_timber = 0.4, brass = 0.02 }
+hours = { tending = 1000, judging = 25 }
+craft = "fitter"
+moves = [{ tonnes = 1.05, along_m = 100, up_m = 3 }]
+plant = "millwright_shop"
+runs_a_year = 24
+wears = { tools = 0.005 }
+mark = "unchecked"
+source = "from memory: cast wheels chipped and filed by hand"
+
+[[recipe]]
+key = "machinery.shop"
+makes = { machinery = 1 }
+takes = { cast_iron = 0.72, wrought_iron = 0.3, brass = 0.03 }
+asks = { edge_lathe = 1 }
+hours = { tending = 1100, judging = 19 }
+craft = "fitter"
+moves = [{ tonnes = 1.05, along_m = 250, up_m = 4 }]
+plant = "engine_works"
+runs_a_year = 220
+wears = { tools = 0.0055 }
+knows = ["machine_shop"]
+mark = "unchecked"
+source = "from memory: 30 to 60 pounds a ton for textile machinery about 1840"
+
+[[recipe]]
+key = "machinery.steel"
+makes = { machinery = 1 }
+takes = { cast_iron = 0.5, steel = 0.53, brass = 0.02 }
+asks = { edge_lathe = 1 }
+hours = { tending = 850, judging = 14 }
+craft = "machine_hand"
+moves = [{ tonnes = 1.05, along_m = 300, up_m = 4 }]
+plant = "engine_works"
+runs_a_year = 290
+wears = { tools = 0.0043 }
+knows = ["machine_shop", "cheap_steel"]
+mark = "unchecked"
+source = "from memory"
+
+[[recipe]]
+key = "machinery.electric"
+makes = { machinery = 1 }
+takes = { cast_iron = 0.3, steel = 0.65, copper_wire = 0.012, electric_motor = 1.5 }
+asks = { edge_fast = 1 }
+hours = { tending = 850, judging = 16 }
+craft = "machine_hand"
+moves = [{ tonnes = 1.05, along_m = 300, up_m = 4 }]
+plant = "engine_works"
+runs_a_year = 290
+wears = { tools = 0.0043 }
+knows = ["machine_shop", "cheap_steel", "induction_motor"]
+mark = "unchecked"
+source = "from memory: a motor to each machine, no belts"
+
+[[recipe]]
+key = "machinery.minded_by_chips"
+makes = { machinery = 1 }
+takes = { cast_iron = 0.12, steel = 0.68, stainless_steel = 0.08, aluminium = 0.05, copper_wire = 0.02, electric_motor = 2, microprocessor = 4, integrated_circuit = 60 }
+asks = { edge_fast = 1 }
+hours = { tending = 700, judging = 26 }
+craft = "machine_hand"
+moves = [{ tonnes = 1.07, along_m = 300, up_m = 4 }]
+plant = "machine_shop"
+runs_a_year = 140
+wears = { tools = 0.0035 }
+knows = ["machine_shop", "induction_motor", "microprocessor"]
+mark = "unchecked"
+source = "from memory: packing, filling and process machines that mind themselves"
+
+[[good]]
+key = "lathe"
+family = "machine"
+measure = "piece"
+weight_kg = 1800
+bulk_m3 = 3
+travels = "loose"
+lasts_years = 25
+common = 1800
+wikipedia = "Metalworking lathe"
+mark = "unchecked"
+source = "from memory: a screw-cutting lathe, or a planer, borer or miller of its size"
+
+[[recipe]]
+key = "lathe.scraped"
+makes = { lathe = 1 }
+takes = { cast_iron = 1.45, wrought_iron = 0.32, tool_steel = 0.03, brass = 0.03 }
+hours = { tending = 3500, judging = 80 }
+craft = "fitter"
+moves = [{ tonnes = 1.85, along_m = 100, up_m = 2 }]
+plant = "millwright_shop"
+runs_a_year = 7
+wears = { tools = 0.018 }
+knows = ["screw_lathe"]
+mark = "unchecked"
+source = "from memory: the first ones, their beds chipped and scraped true by hand"
+
+[[recipe]]
+key = "lathe.shop"
+makes = { lathe = 1 }
+takes = { cast_iron = 1.45, steel = 0.36, brass = 0.03 }
+asks = { shaft_engine = 0.2, edge_lathe = 3 }
+hours = { tending = 1900, judging = 38 }
+craft = "fitter"
+moves = [{ tonnes = 1.85, along_m = 250, up_m = 2 }]
+plant = "machine_shop"
+runs_a_year = 52
+wears = { tools = 0.0095 }
+knows = ["screw_lathe", "machine_shop"]
+mark = "unchecked"
+source = "from memory"
+
+[[good]]
+key = "steam_hammer"
+family = "machine"
+measure = "piece"
+weight_kg = 14000
+bulk_m3 = 14
+travels = "loose"
+lasts_years = 30
+common = 1845
+wikipedia = "Steam hammer"
+mark = "unchecked"
+source = "from memory: a hammer with a head of 1.5 tonnes, its frame and anvil"
+
+[[recipe]]
+key = "steam_hammer.works"
+makes = { steam_hammer = 1 }
+takes = { cast_iron = 11, wrought_iron = 3.2, steel = 0.4, brass = 0.05 }
+asks = { shaft_engine = 1, edge_lathe = 5 }
+hours = { tending = 7500, judging = 240 }
+craft = "fitter"
+moves = [{ tonnes = 14.6, along_m = 300, up_m = 4 }]
+plant = "engine_works"
+runs_a_year = 32
+wears = { tools = 0.038 }
+knows = ["steam_hammer"]
+mark = "unchecked"
+source = "from memory"
+
+[[good]]
+key = "automatic_tools"
+family = "machine"
+measure = "piece"
+weight_kg = 6000
+bulk_m3 = 12
+travels = "loose"
+lasts_years = 18
+common = 1900
+wikipedia = "Machine tool"
+mark = "unchecked"
+source = "from memory: a turret lathe or miller that feeds and changes its own tools; later one run by numbers"
+
+[[recipe]]
+key = "automatic_tools.cams"
+makes = { automatic_tools = 1 }
+takes = { cast_iron = 4.4, steel = 1.9, bronze = 0.06, electric_motor = 2 }
+asks = { shaft_engine = 0.5, edge_fast = 10 }
+hours = { tending = 6500, judging = 220 }
+craft = "fitter"
+moves = [{ tonnes = 6.4, along_m = 300, up_m = 3 }]
+plant = "machine_shop"
+runs_a_year = 15
+wears = { tools = 0.033 }
+knows = ["machine_shop", "high_speed_steel"]
+mark = "unchecked"
+source = "from memory: gears and cams for a brain"
+
+[[recipe]]
+key = "automatic_tools.numbered"
+makes = { automatic_tools = 1 }
+takes = { cast_iron = 3.7, steel = 2.3, copper_wire = 0.06, electric_motor = 6, transistor = 2000, integrated_circuit = 100 }
+asks = { shaft_engine = 0.5, edge_fast = 10 }
+hours = { tending = 6500, judging = 360 }
+craft = "fitter"
+moves = [{ tonnes = 6.4, along_m = 300, up_m = 3 }]
+plant = "machine_shop"
+runs_a_year = 15
+wears = { tools = 0.033 }
+knows = ["machine_shop", "numbered_tools", "integrated_circuit"]
+mark = "unchecked"
+source = "from memory: motors on every screw instead of cams"
+
+[[good]]
+key = "assembly_line"
+family = "machine"
+measure = "piece"
+weight_kg = 200000
+bulk_m3 = 900
+travels = "loose"
+lasts_years = 15
+common = 1915
+wikipedia = "Assembly line"
+mark = "unchecked"
+source = "a moving line of some two hundred stations with its presses, hangers, conveyors and jigs; size is a guess"
+
+[[recipe]]
+key = "assembly_line.works"
+makes = { assembly_line = 1 }
+takes = { steel = 172, cast_iron = 26, natural_rubber = 1, copper_wire = 2.5, electric_motor = 100 }
+asks = { edge_lathe = 60, beam_hall = 10 }
+hours = { tending = 150000, judging = 8000 }
+craft = "fitter"
+moves = [{ tonnes = 207, along_m = 500, up_m = 5 }]
+plant = "engine_works"
+runs_a_year = 1.6
+wears = { tools = 0.75 }
+days = 200
+knows = ["moving_line"]
+mark = "chosen"
+source = "taken from machinery by the tonne, with more judging"
+
+[[good]]
+key = "industrial_robot"
+family = "machine"
+measure = "piece"
+weight_kg = 1300
+bulk_m3 = 4
+travels = "boxed"
+lasts_years = 12
+common = 1985
+wikipedia = "Industrial robot"
+mark = "unchecked"
+source = "from memory: an arm of six joints lifting 150 kg, with its cabinet and tongs"
+
+[[recipe]]
+key = "industrial_robot.first"
+makes = { industrial_robot = 1 }
+takes = { cast_iron = 0.45, steel = 0.6, aluminium = 0.12, copper_wire = 0.06, electric_motor = 5, transistor = 1500, integrated_circuit = 200 }
+asks = { edge_fast = 6 }
+hours = { tending = 5000, judging = 340 }
+craft = "fitter"
+moves = [{ tonnes = 1.5, along_m = 300, up_m = 4 }]
+plant = "robot_factory"
+runs_a_year = 190
+wears = { tools = 0.025 }
+knows = ["industrial_robot", "integrated_circuit"]
+mark = "unchecked"
+source = "from memory"
+
+[[recipe]]
+key = "industrial_robot.chips"
+makes = { industrial_robot = 1 }
+takes = { cast_iron = 0.4, steel = 0.5, aluminium = 0.22, copper_wire = 0.04, electric_motor = 4, microprocessor = 12, integrated_circuit = 150, polyethylene = 0.03 }
+asks = { magnet_motor = 6, edge_fast = 4 }
+hours = { tending = 2000, judging = 77 }
+craft = "machine_hand"
+moves = [{ tonnes = 1.45, along_m = 300, up_m = 4 }]
+plant = "robot_factory"
+runs_a_year = 480
+wears = { tools = 0.01 }
+knows = ["industrial_robot", "microprocessor"]
+mark = "unchecked"
+source = "from memory"
+
+# ================================================================ printing and offices
+
+[[good]]
+key = "printing_press"
+family = "machine"
+measure = "piece"
+weight_kg = 1200
+bulk_m3 = 5
+travels = "loose"
+lasts_years = 40
+common = 1500
+wikipedia = "Printing press"
+mark = "unchecked"
+source = "from memory: a screw press with half a tonne of type"
+
+[[recipe]]
+key = "printing_press.wooden"
+makes = { printing_press = 1 }
+takes = { timber = 1.0, wrought_iron = 0.14, brass = 0.01, lead = 0.4, antimony = 0.05, tin = 0.03 }
+hours = { tending = 2500, judging = 45 }
+craft = "carpenter"
+heat_mj = 800
+heat_c = 350
+wears = { tools = 0.013 }
+at_home = true
+mark = "unchecked"
+source = "from memory: joiner's work, and a man for most of a year casting half a tonne of type"
+
+[[recipe]]
+key = "printing_press.iron"
+makes = { printing_press = 1 }
+takes = { cast_iron = 0.62, wrought_iron = 0.12, brass = 0.02, lead = 0.42, antimony = 0.06, tin = 0.03 }
+hours = { tending = 2800, judging = 37 }
+craft = "fitter"
+heat_mj = 800
+heat_c = 350
+plant = "machine_shop"
+runs_a_year = 35
+wears = { tools = 0.014 }
+knows = ["machine_shop"]
+mark = "unchecked"
+source = "from memory: Stanhope's press"
+
+[[recipe]]
+key = "printing_press.offset"
+makes = { printing_press = 1 }
+takes = { cast_iron = 0.5, steel = 0.65, synthetic_rubber = 0.01, electric_motor = 1.5, integrated_circuit = 20 }
+asks = { edge_fast = 2 }
+hours = { tending = 1800, judging = 42 }
+craft = "machine_hand"
+plant = "machine_shop"
+runs_a_year = 54
+wears = { tools = 0.009 }
+knows = ["machine_shop", "induction_motor", "synthetic_rubber", "integrated_circuit"]
+mark = "unchecked"
+source = "from memory: plates and film instead of type"
+
+[[good]]
+key = "slide_rule"
+family = "machine"
+measure = "piece"
+weight_kg = 0.2
+bulk_m3 = 0.0005
+travels = "boxed"
+lasts_years = 20
+common = 1780
+wikipedia = "Slide rule"
+mark = "unchecked"
+source = "from memory: boxwood, 30 cm"
+
+[[recipe]]
+key = "slide_rule.boxwood"
+makes = { slide_rule = 1 }
+takes = { timber = 0.0005, brass = 0.00001 }
+hours = { tending = 8 }
+craft = "carpenter"
+at_home = true
+mark = "unchecked"
+source = "from memory: divided line by line by hand"
+
+[[recipe]]
+key = "slide_rule.divided"
+makes = { slide_rule = 1 }
+takes = { sawn_timber = 0.0005, brass = 0.00001 }
+hours = { tending = 1.6 }
+craft = "machine_hand"
+plant = "instrument_works"
+runs_a_year = 31000
+knows = ["machine_shop"]
+mark = "unchecked"
+source = "from memory: divided by an engine"
+
+[[good]]
+key = "typewriter"
+family = "machine"
+measure = "piece"
+weight_kg = 14
+bulk_m3 = 0.06
+travels = "boxed"
+lasts_years = 15
+common = 1890
+wikipedia = "Typewriter"
+mark = "unchecked"
+source = "from memory: an office machine of some 2,000 parts"
+
+[[recipe]]
+key = "typewriter.works"
+makes = { typewriter = 1 }
+takes = { steel = 0.0105, cast_iron = 0.0045, natural_rubber = 0.0004, brass = 0.0002 }
+hours = { tending = 240, judging = 1.9 }
+craft = "machine_hand"
+plant = "instrument_works"
+runs_a_year = 210
+wears = { tools = 0.0012 }
+knows = ["typewriter"]
+mark = "unchecked"
+source = "from memory: 100 dollars in 1900"
+
+[[good]]
+key = "adding_machine"
+family = "machine"
+measure = "piece"
+weight_kg = 12
+bulk_m3 = 0.04
+travels = "boxed"
+lasts_years = 15
+common = 1900
+wikipedia = "Adding machine"
+mark = "unchecked"
+source = "from memory: a listing machine with keys and a crank"
+
+[[recipe]]
+key = "adding_machine.works"
+makes = { adding_machine = 1 }
+takes = { steel = 0.0095, brass = 0.002, cast_iron = 0.002 }
+hours = { tending = 500, judging = 4.5 }
+craft = "machine_hand"
+plant = "instrument_works"
+runs_a_year = 99
+wears = { tools = 0.0025 }
+knows = ["office_machines"]
+mark = "unchecked"
+source = "from memory: 200 to 400 dollars in 1900"
+
+[[recipe]]
+key = "adding_machine.chips"
+makes = { adding_machine = 1 }
+takes = { steel = 0.006, polyethylene = 0.006, integrated_circuit = 6, copper_wire = 0.0003 }
+hours = { tending = 12, judging = 0.15 }
+craft = "machine_hand"
+plant = "electronics_hall"
+runs_a_year = 82000
+knows = ["office_machines", "integrated_circuit"]
+mark = "unchecked"
+source = "from memory: the electronic desk reckoner of 1972, kept to the older one's weight"
+
+# ================================================================ mines
+
+[[good]]
+key = "winding_engine"
+family = "machine"
+measure = "piece"
+weight_kg = 45000
+bulk_m3 = 90
+travels = "loose"
+lasts_years = 40
+common = 1790
+wikipedia = "Winding engine"
+turns = { by = "steam", kw = 45, life_hours = 90000, year_hours = 3000, uses = 0.05, minding = 1, upkeep_share = 0.5 }
+mark = "unchecked"
+source = "from memory: drum, engine and headgear wheels raising 50 to 100 tonnes an hour; the rope wears apart. As an engine: 45 kW with one engineman; whoever loads and empties the tubs is in the hours of the mine"
+
+[[recipe]]
+key = "winding_engine.steam"
+makes = { winding_engine = 1 }
+takes = { cast_iron = 28, wrought_iron = 15, brass = 0.6, timber = 6 }
+asks = { boiler_engine = 2, shaft_engine = 2 }
+hours = { tending = 46000, judging = 1400 }
+craft = "fitter"
+moves = [{ tonnes = 47, along_m = 250, up_m = 5 }]
+plant = "millwright_shop"
+runs_a_year = 0.53
+wears = { tools = 0.23 }
+days = 240
+knows = ["steam_winder"]
+mark = "unchecked"
+source = "from memory"
+
+[[recipe]]
+key = "winding_engine.steel"
+makes = { winding_engine = 1 }
+takes = { cast_iron = 18, steel = 29, brass = 0.5 }
+asks = { boiler_engine = 2, shaft_engine = 2, edge_lathe = 20 }
+hours = { tending = 33000, judging = 950 }
+craft = "fitter"
+moves = [{ tonnes = 47, along_m = 250, up_m = 5 }]
+plant = "engine_works"
+runs_a_year = 7.4
+wears = { tools = 0.17 }
+days = 150
+knows = ["steam_winder", "machine_shop", "cheap_steel"]
+mark = "unchecked"
+source = "from memory"
+
+[[recipe]]
+key = "winding_engine.electric"
+makes = { winding_engine = 1 }
+takes = { cast_iron = 11, steel = 31, copper_wire = 1.6, transformer = 2 }
+asks = { shaft_engine = 2, edge_fast = 20 }
+hours = { tending = 23000, judging = 780 }
+craft = "fitter"
+moves = [{ tonnes = 47, along_m = 250, up_m = 5 }]
+plant = "engine_works"
+runs_a_year = 11
+wears = { tools = 0.12 }
+days = 120
+knows = ["steam_winder", "induction_motor", "cheap_steel"]
+mark = "unchecked"
+source = "from memory"
+
+[[good]]
+key = "safety_lamp"
+family = "machine"
+measure = "piece"
+weight_kg = 1.5
+bulk_m3 = 0.003
+travels = "boxed"
+lasts_years = 6
+uses = { lamp_oil = 0.03 }
+common = 1820
+wikipedia = "Safety lamp"
+mark = "unchecked"
+source = "from memory: a Davy lamp; oil for a year of shifts"
+
+[[recipe]]
+key = "safety_lamp.brazier"
+makes = { safety_lamp = 1 }
+takes = { brass = 0.0011, iron_wire = 0.0004, glass = 0.0003 }
+hours = { tending = 12 }
+craft = "smith"
+plant = "workshop"
+runs_a_year = 830
+knows = ["safety_lamp"]
+mark = "unchecked"
+source = "from memory: six to twelve shillings"
+
+[[good]]
+key = "rock_drill"
+family = "machine"
+measure = "piece"
+weight_kg = 70
+bulk_m3 = 0.15
+travels = "boxed"
+lasts_years = 4
+common = 1875
+wikipedia = "Drilling jumbo"
+mark = "unchecked"
+source = "from memory: a drill driven by pressed air, with its share of hose and compressor"
+
+[[recipe]]
+key = "rock_drill.air"
+makes = { rock_drill = 1 }
+takes = { steel = 0.05, cast_iron = 0.028, natural_rubber = 0.002 }
+asks = { edge_drill = 2 }
+hours = { tending = 350, judging = 5 }
+craft = "fitter"
+plant = "machine_shop"
+runs_a_year = 280
+wears = { tools = 0.0018 }
+knows = ["rock_drill"]
+mark = "unchecked"
+source = "from memory"
+
+[[good]]
+key = "pit_locomotive"
+family = "machine"
+measure = "piece"
+weight_kg = 6000
+bulk_m3 = 8
+travels = "loose"
+lasts_years = 20
+common = 1900
+wikipedia = "Mining"
+mark = "unchecked"
+source = "from memory: a low battery engine that draws twenty tubs"
+
+[[recipe]]
+key = "pit_locomotive.battery"
+makes = { pit_locomotive = 1 }
+takes = { steel = 3.4, cast_iron = 1.6, copper_wire = 0.12, electric_motor = 4, lead_battery = 45 }
+asks = { edge_lathe = 2 }
+hours = { tending = 4200, judging = 100 }
+craft = "fitter"
+moves = [{ tonnes = 6.2, along_m = 250, up_m = 3 }]
+plant = "electrical_works"
+runs_a_year = 47
+wears = { tools = 0.021 }
+knows = ["electric_tram"]
+mark = "unchecked"
+source = "from memory"
+
+[[good]]
+key = "coal_cutter"
+family = "machine"
+measure = "piece"
+weight_kg = 3000
+bulk_m3 = 4
+travels = "loose"
+lasts_years = 8
+common = 1915
+wikipedia = "Coal-cutting machine"
+mark = "unchecked"
+source = "from memory: a chain cutter; the shearers after 1955 weigh several of it and count as several"
+
+[[recipe]]
+key = "coal_cutter.chain"
+makes = { coal_cutter = 1 }
+takes = { steel = 2.2, cast_iron = 0.75, copper_wire = 0.05, electric_motor = 4 }
+asks = { edge_drill = 30 }
+hours = { tending = 3300, judging = 76 }
+craft = "fitter"
+moves = [{ tonnes = 3.2, along_m = 250, up_m = 3 }]
+plant = "machine_shop"
+runs_a_year = 30
+wears = { tools = 0.017 }
+knows = ["coal_cutter"]
+mark = "unchecked"
+source = "from memory"
+
+# ================================================================ earth, lifting and water
+
+[[good]]
+key = "steam_shovel"
+family = "machine"
+measure = "piece"
+weight_kg = 65000
+bulk_m3 = 120
+travels = "loose"
+lasts_years = 20
+common = 1880
+wikipedia = "Steam shovel"
+mark = "unchecked"
+source = "from memory: a railway shovel that digs 40 cubic metres an hour (design page 6)"
+
+[[recipe]]
+key = "steam_shovel.iron"
+makes = { steam_shovel = 1 }
+takes = { wrought_iron = 36, cast_iron = 24, brass = 0.4, timber = 9, steel = 1 }
+asks = { boiler_engine = 2, rope_crane = 1 }
+hours = { tending = 42000, judging = 1400 }
+craft = "fitter"
+moves = [{ tonnes = 68, along_m = 300, up_m = 5 }]
+plant = "engine_works"
+runs_a_year = 5.8
+wears = { tools = 0.21 }
+days = 200
+knows = ["steam_shovel"]
+mark = "unchecked"
+source = "from memory: Otis's shovel was a third of this and dug a third as much"
+
+[[recipe]]
+key = "steam_shovel.steel"
+makes = { steam_shovel = 1 }
+takes = { steel = 44, cast_iron = 21, brass = 0.4, timber = 3 }
+asks = { boiler_engine = 2, rope_crane = 1, edge_lathe = 20 }
+hours = { tending = 32000, judging = 800 }
+craft = "fitter"
+moves = [{ tonnes = 67, along_m = 300, up_m = 5 }]
+plant = "engine_works"
+runs_a_year = 7.6
+wears = { tools = 0.16 }
+days = 150
+knows = ["steam_shovel", "machine_shop", "cheap_steel"]
+mark = "unchecked"
+source = "from memory: 8,000 to 10,000 dollars in 1900"
+
+[[good]]
+key = "bulldozer"
+family = "machine"
+measure = "piece"
+weight_kg = 15000
+bulk_m3 = 40
+travels = "loose"
+lasts_years = 14
+common = 1940
+wikipedia = "Bulldozer"
+mark = "unchecked"
+source = "from memory: a crawler of 100 kW with its blade"
+
+[[recipe]]
+key = "bulldozer.works"
+makes = { bulldozer = 1 }
+takes = { steel = 11.8, cast_iron = 2.6, diesel_engine = 1, copper_wire = 0.02, lubricating_oil = 0.1 }
+asks = { edge_fast = 6 }
+hours = { tending = 7000, judging = 82 }
+craft = "machine_hand"
+moves = [{ tonnes = 15.4, along_m = 400, up_m = 6 }]
+plant = "engine_works"
+runs_a_year = 35
+wears = { tools = 0.035 }
+knows = ["tractor", "diesel_engine"]
+mark = "unchecked"
+source = "from memory"
+
+[[good]]
+key = "dump_truck"
+family = "machine"
+measure = "piece"
+weight_kg = 18000
+bulk_m3 = 90
+travels = "loose"
+lasts_years = 14
+common = 1950
+wikipedia = "Haul truck"
+mark = "unchecked"
+source = "from memory: carries 25 tonnes over rough ground"
+
+[[recipe]]
+key = "dump_truck.works"
+makes = { dump_truck = 1 }
+takes = { steel = 13.2, cast_iron = 1.4, natural_rubber = 1.5, diesel_engine = 2.5, copper_wire = 0.04, glass = 0.03 }
+asks = { spring_vehicle = 4, edge_fast = 6 }
+hours = { tending = 7500, judging = 73 }
+craft = "machine_hand"
+moves = [{ tonnes = 18.5, along_m = 400, up_m = 6 }]
+plant = "engine_works"
+runs_a_year = 33
+wears = { tools = 0.038 }
+knows = ["diesel_lorry", "air_tyres"]
+mark = "unchecked"
+source = "from memory"
+
+[[recipe]]
+key = "dump_truck.oil_rubber"
+makes = { dump_truck = 1 }
+takes = { steel = 13.2, cast_iron = 1.4, synthetic_rubber = 1.5, diesel_engine = 2.5, copper_wire = 0.05, glass = 0.03 }
+asks = { spring_vehicle = 4, edge_fast = 6 }
+hours = { tending = 7000, judging = 76 }
+craft = "machine_hand"
+moves = [{ tonnes = 18.5, along_m = 400, up_m = 6 }]
+plant = "engine_works"
+runs_a_year = 35
+wears = { tools = 0.035 }
+knows = ["diesel_lorry", "air_tyres", "synthetic_rubber"]
+mark = "unchecked"
+source = "from memory"
+
+[[good]]
+key = "excavator"
+family = "machine"
+measure = "piece"
+weight_kg = 25000
+bulk_m3 = 60
+travels = "loose"
+lasts_years = 12
+common = 1955
+wikipedia = "Excavator"
+mark = "unchecked"
+source = "from memory: a hydraulic digger on tracks, 130 kW, 120 cubic metres an hour"
+
+[[recipe]]
+key = "excavator.works"
+makes = { excavator = 1 }
+takes = { steel = 21.6, cast_iron = 2.4, diesel_engine = 1.3, copper_wire = 0.03, synthetic_rubber = 0.12, lubricating_oil = 0.35, glass = 0.03 }
+asks = { edge_fast = 8 }
+hours = { tending = 9000, judging = 110 }
+craft = "machine_hand"
+moves = [{ tonnes = 25.7, along_m = 400, up_m = 6 }]
+plant = "engine_works"
+runs_a_year = 27
+wears = { tools = 0.045 }
+knows = ["hydraulic_digger"]
+mark = "unchecked"
+source = "from memory"
+
+[[good]]
+key = "tunnel_borer"
+family = "machine"
+measure = "piece"
+weight_kg = 900000
+bulk_m3 = 1800
+travels = "loose"
+lasts_years = 12
+common = 1970
+wikipedia = "Tunnel boring machine"
+mark = "unchecked"
+source = "from memory: 8 m across, 10 to 20 m a day"
+
+[[recipe]]
+key = "tunnel_borer.works"
+makes = { tunnel_borer = 1 }
+takes = { steel = 840, cast_iron = 45, copper_wire = 9, electric_motor = 500, transformer = 6, lubricating_oil = 8 }
+asks = { edge_drill = 400, edge_fast = 200 }
+hours = { tending = 620000, judging = 41000 }
+craft = "fitter"
+moves = [{ tonnes = 940, along_m = 500, up_m = 6 }]
+plant = "engine_works"
+runs_a_year = 0.38
+wears = { tools = 3.1 }
+days = 330
+knows = ["cemented_carbide", "hydraulic_digger"]
+mark = "unchecked"
+source = "from memory"
+
+[[good]]
+key = "crane"
+family = "machine"
+measure = "piece"
+weight_kg = 35000
+bulk_m3 = 180
+travels = "loose"
+lasts_years = 30
+common = 1900
+wikipedia = "Crane (machine)"
+mark = "unchecked"
+source = "from memory: a slewing crane lifting 3 to 5 tonnes, for a quay, a works or a building site"
+
+[[recipe]]
+key = "crane.steam"
+makes = { crane = 1 }
+takes = { wrought_iron = 17, cast_iron = 19, brass = 0.2, sawn_timber = 1.5 }
+asks = { boiler_engine = 1, rope_crane = 1, edge_lathe = 6 }
+hours = { tending = 23000, judging = 640 }
+craft = "fitter"
+moves = [{ tonnes = 37, along_m = 300, up_m = 6 }]
+plant = "engine_works"
+runs_a_year = 11
+wears = { tools = 0.12 }
+days = 120
+knows = ["high_pressure_engine", "machine_shop"]
+mark = "unchecked"
+source = "from memory: a travelling steam crane of about 1850"
+
+[[recipe]]
+key = "crane.electric"
+makes = { crane = 1 }
+takes = { steel = 28, cast_iron = 7, copper_wire = 0.4, electric_motor = 15 }
+asks = { rope_crane = 1, edge_lathe = 6 }
+hours = { tending = 16000, judging = 370 }
+craft = "machine_hand"
+moves = [{ tonnes = 36.5, along_m = 300, up_m = 6 }]
+plant = "engine_works"
+runs_a_year = 15
+wears = { tools = 0.08 }
+days = 80
+knows = ["induction_motor", "cheap_steel"]
+mark = "unchecked"
+source = "from memory"
+
+[[good]]
+key = "conveyor_forklift"
+family = "machine"
+measure = "piece"
+weight_kg = 3200
+bulk_m3 = 6
+travels = "loose"
+lasts_years = 12
+uses = { electricity = 7 }
+common = 1945
+wikipedia = "Forklift"
+mark = "unchecked"
+source = "from memory: a truck lifting 1.5 tonnes, or fifty metres of belt; its power is for a year"
+
+[[recipe]]
+key = "conveyor_forklift.lead"
+makes = { conveyor_forklift = 1 }
+takes = { steel = 2.0, cast_iron = 0.65, lead_battery = 30, natural_rubber = 0.08, electric_motor = 2, copper_wire = 0.03 }
+asks = { edge_lathe = 1 }
+hours = { tending = 2100, judging = 17 }
+craft = "machine_hand"
+moves = [{ tonnes = 3.4, along_m = 300, up_m = 4 }]
+plant = "machine_shop"
+runs_a_year = 47
+wears = { tools = 0.011 }
+knows = ["forklift_pallet"]
+mark = "unchecked"
+source = "from memory"
+
+[[recipe]]
+key = "conveyor_forklift.lithium"
+makes = { conveyor_forklift = 1 }
+takes = { steel = 2.1, cast_iron = 0.85, lithium_battery = 25, synthetic_rubber = 0.08, electric_motor = 2, copper_wire = 0.03, microprocessor = 4 }
+asks = { edge_fast = 1 }
+hours = { tending = 1600, judging = 14 }
+craft = "machine_hand"
+moves = [{ tonnes = 3.35, along_m = 300, up_m = 4 }]
+plant = "machine_shop"
+runs_a_year = 62
+wears = { tools = 0.008 }
+knows = ["forklift_pallet", "lithium_battery", "synthetic_rubber", "microprocessor"]
+mark = "unchecked"
+source = "from memory"
+
+[[good]]
+key = "pumps"
+family = "machine"
+measure = "piece"
+weight_kg = 250
+bulk_m3 = 0.5
+travels = "loose"
+lasts_years = 12
+common = 1500
+wikipedia = "Pump"
+mark = "unchecked"
+source = "from memory: a village pump, or 5 kW of a later one"
+
+[[recipe]]
+key = "pumps.elm"
+makes = { pumps = 0.3 }
+takes = { timber = 0.38, wrought_iron = 0.02, leather = 0.002 }
+hours = { tending = 60 }
+craft = "carpenter"
+wears = { tools = 0.0003 }
+at_home = true
+mark = "unchecked"
+source = "from memory: an elm trunk bored through, with a leather bucket; it lifts about a third of what an iron one does"
+
+[[recipe]]
+key = "pumps.iron"
+makes = { pumps = 1 }
+takes = { cast_iron = 0.21, wrought_iron = 0.045, brass = 0.012, leather = 0.001 }
+hours = { tending = 150 }
+craft = "fitter"
+plant = "millwright_shop"
+runs_a_year = 170
+wears = { tools = 0.00075 }
+mark = "unchecked"
+source = "from memory"
+
+[[recipe]]
+key = "pumps.electric"
+makes = { pumps = 1 }
+takes = { cast_iron = 0.16, steel = 0.045, electric_motor = 1 }
+asks = { edge_fast = 0.2 }
+hours = { tending = 120, judging = 1.1 }
+craft = "machine_hand"
+plant = "machine_shop"
+runs_a_year = 830
+wears = { tools = 0.0006 }
+knows = ["induction_motor", "machine_shop"]
+mark = "unchecked"
+source = "from memory: a centrifugal pump on its motor"
+
+[[good]]
+key = "chainsaw"
+family = "machine"
+measure = "piece"
+weight_kg = 6
+bulk_m3 = 0.03
+travels = "boxed"
+lasts_years = 5
+uses = { petrol = 0.35 }
+common = 1955
+wikipedia = "Chainsaw"
+mark = "unchecked"
+source = "from memory: a feller's saw; petrol for a year of 800 hours"
+
+[[recipe]]
+key = "chainsaw.works"
+makes = { chainsaw = 1 }
+takes = { aluminium = 0.0022, steel = 0.0032, polyethylene = 0.0006, copper_wire = 0.0001, natural_rubber = 0.0003 }
+asks = { edge_saw = 1 }
+hours = { tending = 55, judging = 0.45 }
+craft = "machine_hand"
+plant = "machine_shop"
+runs_a_year = 1800
+wears = { tools = 0.00028 }
+knows = ["motor_vehicle", "aluminium_electric", "plastics"]
+mark = "unchecked"
+source = "from memory: a small two-stroke engine, made in place"
+
+# ================================================================ the plants
+#
+# Size 1 of each is so many hours of hand work a year, counted as if no machine helped.
+# With helpers the same plant does the same work with fewer hands. The helpers (lathes,
+# lines, robots) are bought beside it; what stands under "machines" here is what a shop of
+# the kind cannot begin without: cranes, fires, shafts, benches.
+#
+# Walls, roofs and windows are asked for by the square metre, beams by the one. A roof asked
+# for by property is its frame; what lies on it is bought by name, 45 kg of tiles a square
+# metre, or 8 kg of coated sheet on the wide halls after 1910.
+
+[[build]]
+key = "smithy"
+kind = "plant"
+size_is = "one hearth and anvil, 5,000 hours a year: a smith and a striker"
+parts = [
+  { key = "walls", asks = { wall_mill = 60 }, grows = "skin", years = 100 },
+  { key = "roof", goods = { roof_tiles = 2.5 }, asks = { roof_hall = 55 }, grows = "volume", years = 40 },
+  { key = "hearth", goods = { building_stone = 3, clay = 0.5, timber = 0.5, leather = 0.02 }, grows = "volume", years = 12 },
+  { key = "anvil and tools", goods = { tools = 0.2, wrought_iron = 0.15 }, grows = "volume", years = 20 },
+]
+hours = { tending = 140 }
+craft = "carpenter"
+floor_m2 = 45
+yard_m2 = 60
+steepest = 0.12
+weighs_t_m2 = 1.5
+months = 1.5
+sizes = [0.5, 8]
+storeys = [1, 1]
+mark = "unchecked"
+source = "from memory: a village smithy"
+
+[[build]]
+key = "millwright_shop"
+kind = "plant"
+size_is = "25,000 hours a year: ten hands with files, chisels and a hoist"
+parts = [
+  { key = "walls", asks = { wall_mill = 230 }, grows = "skin", years = 100 },
+  { key = "roof", goods = { roof_tiles = 12.2 }, asks = { roof_hall = 270 }, grows = "volume", years = 45 },
+  { key = "windows", asks = { window_house = 20 }, grows = "volume", years = 40 },
+  { key = "benches and hoist", goods = { timber = 6, tools = 0.6, rope = 0.05, wrought_iron = 0.3 }, grows = "volume", years = 20 },
+  { key = "hearths", goods = { building_stone = 6, clay = 1, leather = 0.03 }, grows = "volume", years = 12 },
+]
+hours = { tending = 500, judging = 20 }
+craft = "carpenter"
+floor_m2 = 260
+yard_m2 = 400
+steepest = 0.08
+weighs_t_m2 = 2
+months = 4
+sizes = [0.3, 6]
+storeys = [1, 2]
+mark = "unchecked"
+source = "from memory; built with hands alone, so the first engine has somewhere to be made"
+
+[[build]]
+key = "workshop"
+kind = "plant"
+size_is = "10,000 hours a year: four hands at benches"
+parts = [
+  { key = "walls", asks = { wall_mill = 90 }, grows = "skin", years = 100 },
+  { key = "roof", goods = { roof_tiles = 3.4 }, asks = { roof_hall = 75 }, grows = "volume", years = 45 },
+  { key = "windows", asks = { window_house = 10 }, grows = "volume", years = 40 },
+  { key = "benches and tools", goods = { timber = 2, tools = 0.15 }, grows = "volume", years = 15 },
+]
+hours = { tending = 150 }
+craft = "carpenter"
+floor_m2 = 70
+yard_m2 = 30
+steepest = 0.12
+weighs_t_m2 = 2
+months = 2
+sizes = [0.3, 10]
+storeys = [1, 3]
+mark = "unchecked"
+source = "from memory"
+
+[[build]]
+key = "engine_works"
+kind = "plant"
+size_is = "250,000 hours a year: a hundred hands in a pattern shop, foundry, smithy, turnery and erecting hall"
+parts = [
+  { key = "walls", asks = { wall_mill = 1700 }, grows = "skin", years = 100 },
+  { key = "roof", goods = { roof_tiles = 144 }, asks = { roof_hall = 3200 }, grows = "volume", years = 50 },
+  { key = "crane beams", asks = { beam_hall = 40 }, grows = "volume", years = 60 },
+  { key = "windows", asks = { window_house = 400 }, grows = "volume", years = 40 },
+  { key = "foundry and hearths", goods = { firebrick = 60, bricks = 80, cast_iron = 25 }, grows = "volume", years = 15 },
+  { key = "machines", goods = { machinery = 45, tools = 6 }, grows = "volume", years = 25 },
+]
+hours = { tending = 9000, judging = 700 }
+craft = "mason"
+floor_m2 = 3100
+yard_m2 = 4500
+steepest = 0.03
+weighs_t_m2 = 4
+months = 14
+sizes = [0.4, 30]
+crew = { tending = 2500, judging = 5000 }
+knows = ["machine_shop"]
+storeys = [1, 2]
+mark = "unchecked"
+source = "from memory: 30 square metres a hand, as in works of about 1840"
+
+[[build]]
+key = "machine_shop"
+kind = "plant"
+size_is = "100,000 hours a year: forty hands"
+parts = [
+  { key = "walls", asks = { wall_mill = 750 }, grows = "skin", years = 100 },
+  { key = "roof", goods = { roof_tiles = 47.2 }, asks = { roof_hall = 1050 }, grows = "volume", years = 50 },
+  { key = "beams", asks = { beam_hall = 10 }, grows = "volume", years = 60 },
+  { key = "windows", asks = { window_house = 180 }, grows = "volume", years = 40 },
+  { key = "machines", goods = { machinery = 12, tools = 2.5 }, grows = "volume", years = 25 },
+]
+hours = { tending = 3000, judging = 200 }
+craft = "mason"
+floor_m2 = 1000
+yard_m2 = 900
+steepest = 0.05
+weighs_t_m2 = 3
+months = 8
+sizes = [0.2, 30]
+crew = { judging = 2000 }
+storeys = [1, 3]
+mark = "unchecked"
+source = "from memory"
+
+[[build]]
+key = "electrical_works"
+kind = "plant"
+size_is = "200,000 hours a year: a hundred hands at winding benches, test beds and ovens"
+parts = [
+  { key = "walls", asks = { wall_mill = 1400 }, grows = "skin", years = 90 },
+  { key = "roof", goods = { roof_tiles = 103.5 }, asks = { roof_hall = 2300 }, grows = "volume", years = 45 },
+  { key = "beams", asks = { beam_hall = 24 }, grows = "volume", years = 60 },
+  { key = "windows", asks = { window_house = 450 }, grows = "volume", years = 40 },
+  { key = "machines", goods = { machinery = 45, tools = 4, copper_wire = 1 }, grows = "volume", years = 20 },
+]
+hours = { tending = 7000, judging = 700 }
+craft = "mason"
+floor_m2 = 2200
+yard_m2 = 2000
+steepest = 0.04
+weighs_t_m2 = 3
+months = 10
+sizes = [0.2, 40]
+crew = { judging = 6000 }
+knows = ["dynamo"]
+storeys = [1, 4]
+mark = "unchecked"
+source = "from memory; its nearest kin is the machine shop"
+
+[[build]]
+key = "car_factory"
+kind = "plant"
+size_is = "3,000,000 hours a year: fifteen hundred hands, or some hundreds with lines and robots"
+parts = [
+  { key = "walls", asks = { wall_mill = 9000 }, grows = "skin", years = 70 },
+  { key = "roof", goods = { sheet_tinplate = 384 }, asks = { roof_hall = 48000 }, grows = "volume", years = 40 },
+  { key = "beams", asks = { beam_hall = 400 }, grows = "volume", years = 60 },
+  { key = "windows", asks = { window_house = 6000 }, grows = "volume", years = 35 },
+  { key = "floor", goods = { cement = 3200, sand_gravel = 19000, steel = 300 }, grows = "volume", years = 60 },
+  { key = "presses, foundry and paint shop", goods = { machinery = 1900, tools = 40, firebrick = 300 }, grows = "volume", years = 18 },
+]
+hours = { tending = 160000, judging = 16000 }
+craft = "mason"
+floor_m2 = 48000
+yard_m2 = 110000
+steepest = 0.01
+weighs_t_m2 = 4
+months = 24
+sizes = [0.1, 12]
+crew = { tending = 30000, judging = 90000 }
+knows = ["motor_vehicle", "machine_shop"]
+storeys = [1, 4]
+mark = "unchecked"
+source = "from memory: about 30 square metres a hand; a plant of 1925"
+
+[[build]]
+key = "wagon_works"
+kind = "plant"
+size_is = "50,000 hours a year: twenty hands; a wheelwright's shop is a tenth of one"
+parts = [
+  { key = "walls", asks = { wall_mill = 420 }, grows = "skin", years = 90 },
+  { key = "roof", goods = { roof_tiles = 33.8 }, asks = { roof_hall = 750 }, grows = "volume", years = 45 },
+  { key = "windows", asks = { window_house = 45 }, grows = "volume", years = 40 },
+  { key = "saw pit, wheel pit and hearths", goods = { timber = 14, building_stone = 12, tools = 1.5, wrought_iron = 1, leather = 0.05 }, grows = "volume", years = 20 },
+]
+hours = { tending = 1300, judging = 40 }
+craft = "carpenter"
+floor_m2 = 740
+yard_m2 = 1500
+steepest = 0.06
+weighs_t_m2 = 2
+months = 5
+sizes = [0.05, 60]
+storeys = [1, 2]
+mark = "unchecked"
+source = "from memory; lathes come as helpers, and what is lifted is under power"
+
+[[build]]
+key = "shipyard"
+kind = "plant"
+size_is = "500,000 hours a year: two hundred hands and three slips; it stands at the water"
+parts = [
+  { key = "slips", goods = { timber = 900, building_stone = 2500, wrought_iron = 6 }, grows = "volume", years = 40 },
+  { key = "sheds and lofts", goods = { roof_tiles = 144 }, asks = { wall_mill = 1800, roof_hall = 3200, window_house = 120 }, grows = "skin", years = 60 },
+  { key = "sheers, steam box and tools", goods = { timber = 60, rope = 3, tools = 12, wrought_iron = 6, copper = 0.6 }, grows = "volume", years = 20 },
+]
+hours = { hauling = 24000, tending = 16000, judging = 900 }
+craft = "carpenter"
+floor_m2 = 3200
+yard_m2 = 26000
+steepest = 0.05
+weighs_t_m2 = 3
+months = 12
+sizes = [0.03, 30]
+crew = { judging = 5000 }
+storeys = [1, 2]
+mark = "unchecked"
+source = "from memory; the smallest is one slip on a beach"
+
+[[build]]
+key = "aircraft_works"
+kind = "plant"
+size_is = "4,000,000 hours a year: two thousand hands under wide roofs"
+parts = [
+  { key = "walls", asks = { wall_mill = 22000 }, grows = "skin", years = 70 },
+  { key = "roof", goods = { sheet_tinplate = 880 }, asks = { roof_hall = 110000 }, grows = "volume", years = 45 },
+  { key = "beams", asks = { beam_hall = 1500 }, grows = "volume", years = 60 },
+  { key = "floor", goods = { cement = 8000, sand_gravel = 46000, steel = 900 }, grows = "volume", years = 60 },
+  { key = "presses, jigs and wind tunnel", goods = { machinery = 3500, tools = 90, electric_motor = 400 }, grows = "volume", years = 20 },
+]
+hours = { tending = 420000, judging = 60000 }
+craft = "mason"
+floor_m2 = 110000
+yard_m2 = 160000
+steepest = 0.01
+weighs_t_m2 = 3
+months = 30
+sizes = [0.1, 10]
+crew = { tending = 60000, judging = 400000 }
+knows = ["aeroplane"]
+storeys = [1, 1]
+mark = "unchecked"
+source = "from memory: 50 square metres a hand, and many who draw and test"
+
+[[build]]
+key = "clock_shop"
+kind = "plant"
+size_is = "10,000 hours a year: four hands by a north window"
+parts = [
+  { key = "walls", asks = { wall_mill = 80 }, grows = "skin", years = 100 },
+  { key = "roof", goods = { roof_tiles = 2.5 }, asks = { roof_hall = 55 }, grows = "volume", years = 45 },
+  { key = "windows", asks = { window_house = 14 }, grows = "volume", years = 40 },
+  { key = "wheel engine and files", goods = { brass = 0.05, tools = 0.12, timber = 1.5 }, grows = "volume", years = 25 },
+]
+hours = { tending = 180 }
+craft = "carpenter"
+floor_m2 = 50
+yard_m2 = 10
+steepest = 0.15
+weighs_t_m2 = 2
+months = 2
+sizes = [0.3, 12]
+storeys = [1, 3]
+mark = "unchecked"
+source = "from memory"
+
+[[build]]
+key = "instrument_works"
+kind = "plant"
+size_is = "50,000 hours a year: twenty-five hands at small lathes and glasses"
+parts = [
+  { key = "walls", asks = { wall_mill = 520 }, grows = "skin", years = 90 },
+  { key = "roof", goods = { roof_tiles = 12.6 }, asks = { roof_hall = 280 }, grows = "volume", years = 45 },
+  { key = "windows", asks = { window_house = 130 }, grows = "volume", years = 40 },
+  { key = "machines", goods = { machinery = 7, tools = 1.2 }, grows = "volume", years = 22 },
+]
+hours = { tending = 1800, judging = 120 }
+craft = "mason"
+floor_m2 = 500
+yard_m2 = 250
+steepest = 0.08
+weighs_t_m2 = 3
+months = 7
+sizes = [0.1, 60]
+crew = { judging = 2500 }
+storeys = [2, 4]
+mark = "unchecked"
+source = "from memory"
+
+[[build]]
+key = "appliance_works"
+kind = "plant"
+size_is = "1,500,000 hours a year: seven hundred hands, presses, enamel ovens and a line"
+parts = [
+  { key = "walls", asks = { wall_mill = 5500 }, grows = "skin", years = 70 },
+  { key = "roof", goods = { sheet_tinplate = 208 }, asks = { roof_hall = 26000 }, grows = "volume", years = 40 },
+  { key = "beams", asks = { beam_hall = 200 }, grows = "volume", years = 60 },
+  { key = "windows", asks = { window_house = 2500 }, grows = "volume", years = 35 },
+  { key = "presses, moulds and ovens", goods = { machinery = 750, tools = 20, firebrick = 80 }, grows = "volume", years = 18 },
+]
+hours = { tending = 80000, judging = 8000 }
+craft = "mason"
+floor_m2 = 25000
+yard_m2 = 40000
+steepest = 0.015
+weighs_t_m2 = 3
+months = 18
+sizes = [0.05, 12]
+crew = { tending = 12000, judging = 45000 }
+knows = ["machine_shop"]
+storeys = [1, 3]
+mark = "unchecked"
+source = "taken from its nearest kin, the car factory, with lighter presses"
+
+[[build]]
+key = "electronics_hall"
+kind = "plant"
+size_is = "1,000,000 hours a year: five hundred hands at clean, bright benches"
+parts = [
+  { key = "walls", asks = { wall_mill = 4200 }, grows = "skin", years = 60 },
+  { key = "roof", goods = { sheet_tinplate = 88 }, asks = { roof_hall = 11000 }, grows = "volume", years = 40 },
+  { key = "windows", asks = { window_house = 900 }, grows = "volume", years = 35 },
+  { key = "clean air", goods = { sheet_tinplate = 40, electric_motor = 90, glass_wool = 8 }, grows = "volume", years = 20 },
+  { key = "ovens, testers and placers", goods = { machinery = 320, copper_wire = 8, tools = 6 }, grows = "volume", years = 10 },
+]
+hours = { tending = 48000, judging = 9000 }
+craft = "mason"
+floor_m2 = 11000
+yard_m2 = 14000
+steepest = 0.02
+weighs_t_m2 = 3
+months = 15
+sizes = [0.05, 25]
+crew = { tending = 12000, judging = 60000 }
+knows = ["vacuum_tube"]
+storeys = [1, 4]
+mark = "unchecked"
+source = "from memory"
+
+[[build]]
+key = "chip_plant"
+kind = "plant"
+size_is = "ten thousand square metres of finished silicon a year: twenty-five thousand slices of 200 mm a month"
+parts = [
+  { key = "walls", asks = { wall_mill = 9000 }, grows = "skin", years = 50 },
+  { key = "roof", goods = { sheet_tinplate = 240 }, asks = { roof_hall = 30000 }, grows = "volume", years = 40 },
+  { key = "floor that does not shake", goods = { cement = 14000, sand_gravel = 80000, steel = 4500 }, grows = "volume", years = 50 },
+  { key = "clean air and pure water", goods = { stainless_steel = 900, sheet_tinplate = 700, pumps = 400, electric_motor = 2500, glass_wool = 90 }, grows = "volume", years = 20 },
+  { key = "cameras, furnaces, ion guns and testers", goods = { machinery = 9500, stainless_steel = 600, copper_wire = 120, glass = 40 }, grows = "volume", years = 7 },
+]
+hours = { tending = 5000000, judging = 14000000 }
+craft = "engineer"
+floor_m2 = 30000
+yard_m2 = 60000
+steepest = 0.01
+weighs_t_m2 = 6
+months = 30
+sizes = [0.02, 6]
+crew = { tending = 900000, judging = 900000 }
+knows = ["transistor"]
+storeys = [2, 4]
+mark = "chosen"
+source = "without the chips and robots that stand in a real one, or the first could never be built; a guess built up from what one cost: about a thousand million dollars in 2000, most of it engineers' hours in the machines"
+
+[[build]]
+key = "robot_factory"
+kind = "plant"
+size_is = "1,000,000 hours a year: five hundred hands, or fewer among their own robots"
+parts = [
+  { key = "walls", asks = { wall_mill = 4500 }, grows = "skin", years = 60 },
+  { key = "roof", goods = { sheet_tinplate = 152 }, asks = { roof_hall = 19000 }, grows = "volume", years = 40 },
+  { key = "beams", asks = { beam_hall = 120 }, grows = "volume", years = 60 },
+  { key = "windows", asks = { window_house = 900 }, grows = "volume", years = 35 },
+  { key = "machines", goods = { machinery = 450, tools = 12, copper_wire = 6 }, grows = "volume", years = 14 },
+]
+hours = { tending = 60000, judging = 12000 }
+craft = "mason"
+floor_m2 = 18000
+yard_m2 = 22000
+steepest = 0.02
+weighs_t_m2 = 3
+months = 16
+sizes = [0.05, 25]
+crew = { tending = 8000, judging = 90000 }
+knows = ["industrial_robot"]
+storeys = [1, 2]
+mark = "chosen"
+source = "taken from its nearest kin, the appliance works, with more judging"
+
+[[build]]
+key = "data_hall"
+kind = "plant"
+size_is = "two thousand servers drawing one megawatt"
+parts = [
+  { key = "walls", asks = { wall_mill = 900 }, grows = "skin", years = 50 },
+  { key = "roof", goods = { sheet_tinplate = 12 }, asks = { roof_hall = 1500 }, grows = "volume", years = 40 },
+  { key = "racks and wires", goods = { steel = 60, copper_wire = 14, network_gear = 90, optical_fibre = 0.02 }, grows = "volume", years = 12 },
+  { key = "cooling", goods = { air_conditioner = 250, pumps = 12, copper = 6 }, grows = "volume", years = 15 },
+  { key = "current that does not fail", goods = { transformer = 8, lead_battery = 700, diesel_engine = 8, dynamo = 2 }, grows = "volume", years = 15 },
+]
+hours = { tending = 9000, judging = 1500 }
+craft = "fitter"
+floor_m2 = 1500
+yard_m2 = 3000
+steepest = 0.03
+weighs_t_m2 = 3
+months = 12
+sizes = [0.1, 300]
+crew = { tending = 6000, judging = 3000 }
+knows = ["integrated_circuit"]
+storeys = [1, 3]
+mark = "unchecked"
+source = "from memory: a third to a half more power than the servers themselves draw"
+
+# ================================================================ the helpers
+#
+# A helper is a machine that takes over part of a kind of work, wherever that work is done.
+# With its price, its life, its power and its minding, it is what holds a wage down: nobody
+# pays more for an hour of hands than the machine asks for doing the same.
+#
+#   share         of all the work of the task at that trade, how much this machine can do at
+#                 all. The easiest goes first, so the shares of a row of machines at one trade
+#                 lie inside one another: what a lathe does, a self-acting tool does too, and
+#                 a robot does what both do. They are not to be added.
+#   at            trades, recipes or families of goods. What cuts metal is held to the things
+#                 made of it, by family or by recipe: at the trade of the fitter it would also
+#                 have minded power stations, and at that of the machine hand cotton mills
+#   does_hours    hours of hands with hand tools that one hour of the machine does
+#   minding       hours of hands beside it in that hour; what is left of `does_hours`
+#                 after them is what it saves
+#   upkeep_share  what is spent on mending it over its whole life, beside its price
+#   good          where a machine has no name of its own it is `machinery`, and then everything
+#                 is for one tonne of it. A service (rented computing, an hour of a model)
+#                 is a helper too: its life is what one measure of it holds.
+
+# ---- making things
+
+[[helper]]
+key = "lathe"
+good = "lathe"
+task = "tending"
+at = ["machine", "lift.steam_or_water", "lift.electric", "telegraph_gear.iron_wire", "telegraph_gear.copper_wire", "phonograph.horn", "motor_car.fitted", "lorry.fitted", "steam_locomotive.iron", "steam_locomotive.steel", "electric_train.steel", "electric_train.light", "diesel_locomotive.works"]
+share = 0.4
+does_hours = 6
+minding = { tending = 1 }
+life_hours = 60000
+power_kwh = 0.8
+upkeep_share = 0.4
+knows = ["screw_lathe"]
+mark = "unchecked"
+source = "from memory: planing a square foot by hand cost twelve shillings, and by machine a few pence; turning gains less"
+
+[[helper]]
+key = "steam_hammer"
+good = "steam_hammer"
+task = "tending"
+at = ["smith"]
+share = 0.5
+does_hours = 30
+minding = { tending = 4 }
+life_hours = 80000
+power_kwh = 20
+upkeep_share = 0.5
+knows = ["steam_hammer"]
+mark = "unchecked"
+source = "from memory: Nasmyth's figure for heavy forgings was larger; small work gains less"
+
+[[helper]]
+key = "automatic_tools"
+good = "automatic_tools"
+task = "tending"
+at = ["machine", "house", "message", "motor_car.fitted", "line_built_car.line", "line_built_car.oil_rubber", "modern_car.works", "modern_car.no_platinum", "electric_car.works", "electric_car.wound_motor", "lorry.fitted", "lorry.line", "lorry.petrol_line", "lorry.oil_rubber", "electric_lorry.works", "bus.coachbuilt", "bus.diesel", "bus.electric", "bicycle.steel", "bicycle.oil_rubber", "steam_locomotive.iron", "steam_locomotive.steel", "electric_train.steel", "electric_train.light", "diesel_locomotive.works"]
+share = 0.58
+does_hours = 14
+minding = { tending = 0.35, judging = 0.03 }
+life_hours = 50000
+power_kwh = 4
+upkeep_share = 0.5
+knows = ["machine_shop", "high_speed_steel"]
+mark = "unchecked"
+source = "from memory: one hand to three machines, each cutting twice as fast as a lathe"
+
+[[helper]]
+key = "numbered_tools"
+good = "automatic_tools"
+task = "tending"
+at = ["machine", "house", "message", "motor_car.fitted", "line_built_car.line", "line_built_car.oil_rubber", "modern_car.works", "modern_car.no_platinum", "electric_car.works", "electric_car.wound_motor", "lorry.fitted", "lorry.line", "lorry.petrol_line", "lorry.oil_rubber", "electric_lorry.works", "bus.coachbuilt", "bus.diesel", "bus.electric", "bicycle.steel", "bicycle.oil_rubber", "steam_locomotive.iron", "steam_locomotive.steel", "electric_train.steel", "electric_train.light", "diesel_locomotive.works"]
+share = 0.68
+does_hours = 26
+minding = { tending = 0.25, judging = 0.08 }
+life_hours = 50000
+power_kwh = 9
+upkeep_share = 0.6
+knows = ["numbered_tools", "integrated_circuit"]
+mark = "unchecked"
+source = "from memory: a machining centre with carbide edges"
+
+[[helper]]
+key = "assembly_line"
+good = "assembly_line"
+task = "tending"
+at = ["house", "message", "line_built_car.line", "line_built_car.oil_rubber", "modern_car.works", "modern_car.no_platinum", "electric_car.works", "electric_car.wound_motor", "lorry.line", "lorry.petrol_line", "lorry.oil_rubber", "electric_lorry.works", "bus.diesel", "bus.electric", "bicycle.steel", "bicycle.oil_rubber", "tractor.petrol", "tractor.diesel", "tractor.diesel_oil_rubber", "combine.works", "combine.oil_rubber", "petrol_engine.series", "diesel_engine.series", "sewing_machine.treadle", "sewing_machine.electric", "typewriter.works", "adding_machine.works", "electric_motor.wound", "electric_motor.magnet"]
+share = 0.74
+does_hours = 900
+minding = { tending = 240, judging = 6 }
+life_hours = 60000
+power_kwh = 250
+upkeep_share = 0.6
+knows = ["moving_line"]
+mark = "unchecked"
+source = "from memory: Ford's line cut the putting together of a chassis from 12.5 hours to 1.5; other steps gained less"
+
+[[helper]]
+key = "industrial_robot"
+good = "industrial_robot"
+task = "tending"
+at = ["machine_hand", "founder", "machine", "house", "message"]
+share = 0.84
+does_hours = 2.6
+minding = { tending = 0.12, judging = 0.03 }
+life_hours = 70000
+power_kwh = 4
+upkeep_share = 0.5
+knows = ["industrial_robot"]
+mark = "unchecked"
+source = "from memory: a robot stood for one to three hands a shift"
+
+[[helper]]
+key = "robot_run_by_computer"
+good = "industrial_robot"
+task = "tending"
+at = ["machine_hand", "founder", "machine", "house", "message"]
+share = 0.9
+does_hours = 3.5
+minding = { tending = 0.06, judging = 0.02 }
+life_hours = 80000
+power_kwh = 3
+upkeep_share = 0.4
+knows = ["industrial_robot", "computer_works", "microprocessor"]
+mark = "unchecked"
+source = "from memory: whole lines of welding and packing with nobody beside them"
+
+[[helper]]
+key = "process_control"
+good = "home_computer"
+task = "tending"
+at = ["founder", "chemist"]
+share = 0.8
+does_hours = 6
+minding = { tending = 0.7, judging = 0.1 }
+life_hours = 40000
+power_kwh = 0.4
+upkeep_share = 1.5
+knows = ["computer_works", "microprocessor"]
+mark = "chosen"
+source = "one hand in a control room minds what six did at the furnace; the upkeep stands for its gauges and valves"
+
+[[helper]]
+key = "wood_machines"
+good = "machinery"
+task = "tending"
+at = ["carpenter"]
+share = 0.35
+does_hours = 7
+minding = { tending = 1 }
+life_hours = 40000
+power_kwh = 3
+upkeep_share = 0.4
+knows = ["machine_shop"]
+mark = "unchecked"
+source = "from memory: planers, moulders and mortisers of about 1860, a tonne each"
+
+[[helper]]
+key = "mortar_and_wall_machines"
+good = "machinery"
+task = "tending"
+at = ["mason"]
+share = 0.25
+does_hours = 5
+minding = { tending = 1 }
+life_hours = 15000
+power_kwh = 3
+upkeep_share = 0.5
+knows = ["induction_motor"]
+mark = "unchecked"
+source = "from memory: mixers, pumps, spraying of plaster; the laying of a brick is as slow as ever"
+
+[[helper]]
+key = "general_robot_making"
+good = "house_robot"
+task = "tending"
+at = ["machine_hand", "fitter", "founder", "carpenter", "mason", "smith", "tailor", "cook", "miner", "printer"]
+share = 0.95
+does_hours = 0.9
+minding = { judging = 0.03 }
+life_hours = 30000
+power_kwh = 0.6
+upkeep_share = 0.5
+knows = ["general_robot"]
+mark = "chosen"
+source = "a guess: a machine on legs or wheels with two hands, a little slower than a person and awake for most of the day"
+
+# ---- digging, carrying
+#
+# No crane, treadwheel or winding engine stands here. Raising a load is power and not hauling:
+# it follows from `moves`, and whatever turns a wheel there gives it (`turns` of an engine).
+
+[[helper]]
+key = "conveyor_forklift"
+good = "conveyor_forklift"
+task = "hauling"
+at = ["labourer", "shop_hand", "machine_hand"]
+share = 0.75
+does_hours = 9
+minding = { tending = 1 }
+life_hours = 20000
+power_kwh = 4
+upkeep_share = 0.5
+knows = ["forklift_pallet"]
+mark = "unchecked"
+source = "from memory: 20 to 30 tonnes an hour over a yard, a hand with a barrow 2 or 3"
+
+[[helper]]
+key = "warehouse_robot"
+good = "industrial_robot"
+task = "hauling"
+at = ["labourer", "shop_hand", "machine_hand"]
+share = 0.88
+does_hours = 5
+minding = { tending = 0.08, judging = 0.02 }
+life_hours = 50000
+power_kwh = 1.5
+upkeep_share = 0.4
+knows = ["web", "microprocessor", "lithium_battery"]
+mark = "unchecked"
+source = "from memory: carts that bring the shelf to the packer, about 2012"
+
+[[helper]]
+key = "general_robot_hauling"
+good = "house_robot"
+task = "hauling"
+at = ["labourer", "farmhand", "carter", "shop_hand", "servant", "seaman"]
+does = ["other"]
+share = 0.96
+does_hours = 0.9
+minding = { judging = 0.02 }
+life_hours = 30000
+power_kwh = 0.8
+upkeep_share = 0.5
+knows = ["general_robot"]
+mark = "chosen"
+source = "a guess, as for general_robot_making"
+
+[[helper]]
+key = "steam_shovel"
+good = "steam_shovel"
+task = "hauling"
+at = ["labourer", "quarry"]
+share = 0.55
+does_hours = 48
+minding = { tending = 5, hauling = 3 }
+life_hours = 20000
+burns = { coal = 0.2 }
+upkeep_share = 0.7
+knows = ["steam_shovel"]
+mark = "unchecked"
+source = "design page 6: 40 cubic metres an hour for 20,000 hours; 1.2 hours of digging and lifting a cubic metre by hand"
+
+[[helper]]
+key = "bulldozer"
+good = "bulldozer"
+task = "hauling"
+at = ["labourer", "quarry"]
+share = 0.62
+does_hours = 60
+minding = { tending = 1.2, hauling = 0.3 }
+life_hours = 15000
+burns = { diesel = 0.014 }
+upkeep_share = 0.8
+knows = ["tractor", "diesel_engine"]
+mark = "unchecked"
+source = "from memory: 60 to 100 cubic metres an hour pushed 50 m"
+
+[[helper]]
+key = "dump_truck"
+good = "dump_truck"
+task = "hauling"
+at = ["labourer", "quarry"]
+share = 0.7
+does_hours = 75
+minding = { tending = 1.05 }
+life_hours = 25000
+burns = { diesel = 0.014 }
+upkeep_share = 0.8
+knows = ["diesel_lorry", "air_tyres"]
+mark = "unchecked"
+source = "from memory: 25 tonnes over half a kilometre four times an hour, each tonne most of an hour by barrow"
+
+[[helper]]
+key = "excavator"
+good = "excavator"
+task = "hauling"
+at = ["labourer", "quarry"]
+share = 0.8
+does_hours = 130
+minding = { tending = 1.2, hauling = 0.4 }
+life_hours = 14000
+burns = { diesel = 0.017 }
+upkeep_share = 0.8
+knows = ["hydraulic_digger"]
+mark = "unchecked"
+source = "from memory: 100 to 150 cubic metres an hour into lorries"
+
+# ---- under the ground
+#
+# Winding engines, ponies, locomotives, cutters and belts of the mines stand with the ores, at
+# the end of goods/metal.toml, recipe by recipe, and coal cut under powered supports is a
+# recipe of its own in goods/fuel.toml. Here is what a tunnel asks for, whose hours are a
+# miner's and no recipe's.
+
+[[helper]]
+key = "rock_drill"
+good = "rock_drill"
+task = "hauling"
+at = ["miner", "quarry"]
+share = 0.5
+does_hours = 6
+minding = { hauling = 1.4 }
+life_hours = 6000
+power_kwh = 6
+upkeep_share = 1
+knows = ["rock_drill"]
+mark = "unchecked"
+source = "from memory: holes bored ten times as fast as with hammer and steel; the mucking out gains nothing"
+
+[[helper]]
+key = "digger_in_the_tunnel"
+good = "excavator"
+task = "hauling"
+at = ["miner"]
+share = 0.85
+does_hours = 35
+minding = { tending = 1.8 }
+life_hours = 14000
+burns = { diesel = 0.012 }
+upkeep_share = 1
+knows = ["hydraulic_digger", "rock_drill"]
+mark = "unchecked"
+source = "from memory: drills on arms, and low loaders that carry off what was blasted"
+
+[[helper]]
+key = "tunnel_borer"
+good = "tunnel_borer"
+task = "hauling"
+at = ["miner"]
+share = 0.93
+does_hours = 450
+minding = { tending = 32, judging = 3 }
+life_hours = 25000
+power_kwh = 2200
+upkeep_share = 0.8
+knows = ["cemented_carbide", "hydraulic_digger"]
+mark = "unchecked"
+source = "from memory: 15 metres in a day of 21 hours, of a tunnel that asks 620 hours of hauling a metre by hand (builds/ways.toml)"
+
+# ---- yarn, cloth, dress
+
+[[helper]]
+key = "spinning_jenny"
+good = "spinning_jenny"
+task = "tending"
+at = ["spinner"]
+share = 0.45
+does_hours = 14
+minding = { tending = 1.6 }
+life_hours = 20000
+upkeep_share = 0.3
+knows = ["spinning_jenny"]
+mark = "unchecked"
+source = "from memory: forty spindles, each at a third of a wheel's pace; soft yarn, so weft only"
+
+[[helper]]
+key = "water_frame"
+good = "water_frame"
+task = "tending"
+at = ["spinner"]
+share = 0.8
+does_hours = 110
+minding = { tending = 2.2 }
+life_hours = 60000
+power_kwh = 1
+upkeep_share = 0.5
+knows = ["water_frame", "spinning_mill"]
+mark = "unchecked"
+source = "from memory: 96 spindles with their carding; a child to each side and one to the cards"
+
+[[helper]]
+key = "spinning_mule"
+good = "machinery"
+task = "tending"
+at = ["spinner"]
+share = 0.9
+does_hours = 250
+minding = { tending = 2 }
+life_hours = 60000
+power_kwh = 0.8
+upkeep_share = 0.6
+knows = ["spinning_mule", "spinning_mill"]
+mark = "unchecked"
+source = "from memory: a hundred pounds of fine cotton yarn took some 50,000 hours by hand and 300 on mules turned by power in 1795"
+
+[[helper]]
+key = "self_acting_mule"
+good = "machinery"
+task = "tending"
+at = ["spinner"]
+share = 0.94
+does_hours = 300
+minding = { tending = 1 }
+life_hours = 70000
+power_kwh = 1
+upkeep_share = 0.6
+knows = ["spinning_mule", "machine_shop", "power_loom"]
+mark = "unchecked"
+source = "from memory: Roberts's mule of 1825, 135 hours for the same hundred pounds; it had no idea of its own and is tied to his loom"
+
+[[helper]]
+key = "ring_frame"
+good = "machinery"
+task = "tending"
+at = ["spinner"]
+share = 0.98
+does_hours = 420
+minding = { tending = 0.35 }
+life_hours = 90000
+power_kwh = 5
+upkeep_share = 0.6
+knows = ["spinning_mill", "induction_motor"]
+mark = "unchecked"
+source = "from memory: rings and later rotors, one hand to a thousand spindles"
+
+[[helper]]
+key = "power_loom"
+good = "power_loom"
+task = "tending"
+at = ["weaver"]
+share = 0.88
+does_hours = 3.5
+minding = { tending = 0.5 }
+life_hours = 70000
+power_kwh = 0.3
+upkeep_share = 0.6
+knows = ["power_loom"]
+mark = "unchecked"
+source = "from memory: two looms to a weaver in 1830, each three times as fast as a hand loom"
+
+[[helper]]
+key = "self_acting_loom"
+good = "power_loom"
+task = "tending"
+at = ["weaver"]
+share = 0.95
+does_hours = 5
+minding = { tending = 0.08 }
+life_hours = 80000
+power_kwh = 0.8
+upkeep_share = 0.8
+knows = ["power_loom", "induction_motor", "high_speed_steel"]
+mark = "unchecked"
+source = "from memory: Northrop's loom changes its own shuttle; sixteen and more to a weaver. Tied to the motor, having no idea of its own"
+
+[[helper]]
+key = "air_jet_loom"
+good = "machinery"
+task = "tending"
+at = ["weaver"]
+share = 0.97
+does_hours = 14
+minding = { tending = 0.03 }
+life_hours = 90000
+power_kwh = 3
+upkeep_share = 0.6
+knows = ["power_loom", "integrated_circuit"]
+mark = "unchecked"
+source = "from memory: 600 to 1,000 threads a minute from a loom of 3 or 4 tonnes, here by the tonne"
+
+[[helper]]
+key = "sewing_machine"
+good = "sewing_machine"
+task = "tending"
+at = ["tailor"]
+share = 0.6
+does_hours = 7
+minding = { tending = 1 }
+life_hours = 20000
+upkeep_share = 0.4
+knows = ["sewing_machine"]
+mark = "unchecked"
+source = "from memory: a man's shirt took 14 hours by hand and a little over 1 by machine"
+
+[[helper]]
+key = "sewing_machine_electric"
+good = "sewing_machine"
+task = "tending"
+at = ["tailor"]
+share = 0.7
+does_hours = 11
+minding = { tending = 1 }
+life_hours = 25000
+power_kwh = 0.3
+upkeep_share = 0.8
+knows = ["sewing_machine", "induction_motor"]
+mark = "unchecked"
+source = "from memory: with cutters for many layers"
+
+# ---- printing
+
+[[helper]]
+key = "cylinder_press"
+good = "machinery"
+task = "tending"
+at = ["printer"]
+share = 0.45
+does_hours = 5
+minding = { tending = 1 }
+life_hours = 50000
+power_kwh = 0.6
+upkeep_share = 0.5
+knows = ["steam_press"]
+mark = "unchecked"
+source = "from memory: Koenig's press of 1814, 1,100 sheets an hour against 250 from two men; by the tonne"
+
+[[helper]]
+key = "rotary_press_and_typecaster"
+good = "machinery"
+task = "tending"
+at = ["printer"]
+share = 0.75
+does_hours = 14
+minding = { tending = 1 }
+life_hours = 50000
+power_kwh = 2
+upkeep_share = 0.5
+knows = ["typewriter", "machine_shop", "cheap_steel"]
+mark = "unchecked"
+source = "from memory: rotary presses, and lines of type cast from a keyboard after 1886"
+
+[[helper]]
+key = "typesetting_computer"
+good = "home_computer"
+task = "tending"
+at = ["printer"]
+share = 0.92
+does_hours = 12
+minding = { clerking = 1 }
+life_hours = 12000
+power_kwh = 0.2
+upkeep_share = 0.6
+knows = ["desk_computer"]
+mark = "unchecked"
+source = "from memory: whole pages made up on a screen"
+
+# ---- offices
+
+[[helper]]
+key = "typewriter"
+good = "typewriter"
+task = "clerking"
+share = 0.3
+does_hours = 2.6
+minding = { clerking = 1 }
+life_hours = 25000
+upkeep_share = 0.5
+knows = ["typewriter"]
+mark = "unchecked"
+source = "from memory: 60 words a minute against 25 with a pen, and carbon copies"
+
+[[helper]]
+key = "adding_machine"
+good = "adding_machine"
+task = "clerking"
+share = 0.42
+does_hours = 4
+minding = { clerking = 1 }
+life_hours = 25000
+upkeep_share = 0.5
+knows = ["office_machines"]
+mark = "unchecked"
+source = "from memory: columns added four to six times as fast"
+
+[[helper]]
+key = "punched_cards"
+good = "machinery"
+task = "clerking"
+share = 0.55
+does_hours = 26
+minding = { clerking = 5 }
+life_hours = 30000
+power_kwh = 1
+upkeep_share = 2
+knows = ["punched_cards", "office_machines"]
+mark = "chosen"
+source = "a sorter and tabulator to the tonne; the high upkeep stands for a finer machine than most machinery, and its cards"
+
+[[helper]]
+key = "office_computer"
+good = "office_computer"
+task = "clerking"
+share = 0.66
+does_hours = 260
+minding = { clerking = 24, judging = 8 }
+life_hours = 45000
+power_kwh = 25
+upkeep_share = 1
+knows = ["valve_computer"]
+mark = "unchecked"
+source = "from memory: a machine that kept the books of a firm in place of some hundreds of clerks"
+
+[[helper]]
+key = "home_computer"
+good = "home_computer"
+task = "clerking"
+share = 0.8
+does_hours = 4
+minding = { clerking = 1 }
+life_hours = 10000
+power_kwh = 0.15
+upkeep_share = 1
+knows = ["desk_computer"]
+mark = "unchecked"
+source = "from memory: sheets that add themselves, letters that are mended and not typed again; the upkeep holds bought programs"
+
+[[helper]]
+key = "laptop"
+good = "laptop"
+task = "clerking"
+share = 0.84
+does_hours = 5
+minding = { clerking = 1 }
+life_hours = 9000
+power_kwh = 0.04
+upkeep_share = 1
+knows = ["desk_computer", "web", "lithium_battery"]
+mark = "unchecked"
+source = "from memory: the same with post and files on the net"
+
+[[helper]]
+key = "rented_programs"
+good = "rented_computing"
+task = "clerking"
+share = 0.9
+does_hours = 9
+minding = { clerking = 1, judging = 0.05 }
+life_hours = 1000
+upkeep_share = 0
+knows = ["rented_computing"]
+mark = "unchecked"
+source = "from memory: orders, wages and bookings that customers type in themselves; one measure is a thousand hours"
+
+[[helper]]
+key = "ai_clerk"
+good = "ai_work"
+task = "clerking"
+share = 0.97
+does_hours = 1
+minding = { judging = 0.03 }
+life_hours = 1
+upkeep_share = 0
+knows = ["ai_models"]
+mark = "chosen"
+source = "an hour of a model's work is by its own measure an hour of a clerk's; somebody looks over a thirtieth of it"
+
+[[helper]]
+key = "slide_rule"
+good = "slide_rule"
+task = "judging"
+at = ["engineer"]
+share = 0.12
+does_hours = 3
+minding = { judging = 1 }
+life_hours = 15000
+upkeep_share = 0
+mark = "unchecked"
+source = "from memory: a sum in a quarter of a minute"
+
+[[helper]]
+key = "drawing_computer"
+good = "home_computer"
+task = "judging"
+at = ["engineer", "chemist", "programmer"]
+share = 0.3
+does_hours = 3
+minding = { judging = 1 }
+life_hours = 10000
+power_kwh = 0.2
+upkeep_share = 3
+knows = ["desk_computer"]
+mark = "unchecked"
+source = "from memory: drawing and reckoning on a screen; the upkeep holds dear programs"
+
+[[helper]]
+key = "ai_judge"
+good = "ai_work"
+task = "judging"
+at = ["engineer", "chemist", "programmer", "manager", "doctor"]
+share = 0.45
+does_hours = 0.8
+minding = { judging = 0.12 }
+life_hours = 1
+upkeep_share = 0
+knows = ["ai_models"]
+mark = "chosen"
+source = "a guess; design page 6: programs, very late and in part"
+
+# ---- houses, shops, kitchens
+
+[[helper]]
+key = "vacuum_cleaner"
+good = "vacuum_cleaner"
+task = "tending"
+at = ["servant"]
+share = 0.2
+does_hours = 3
+minding = { tending = 1 }
+life_hours = 1500
+power_kwh = 0.8
+upkeep_share = 0.2
+knows = ["vacuum_cleaner"]
+mark = "unchecked"
+source = "from memory: carpets no longer beaten in the yard"
+
+[[helper]]
+key = "washing_machine"
+good = "washing_machine"
+task = "tending"
+at = ["servant"]
+share = 0.5
+does_hours = 3.5
+minding = { tending = 0.35 }
+life_hours = 6000
+power_kwh = 0.7
+upkeep_share = 0.3
+knows = ["washing_machine"]
+mark = "unchecked"
+source = "from memory: washday took a day and a half a week by hand"
+
+[[helper]]
+key = "house_robot"
+good = "house_robot"
+task = "tending"
+at = ["servant", "shop_hand"]
+share = 0.9
+does_hours = 0.8
+minding = { being_there = 0.02 }
+life_hours = 30000
+power_kwh = 0.4
+upkeep_share = 0.4
+knows = ["general_robot"]
+mark = "chosen"
+source = "a guess"
+
+[[helper]]
+key = "kitchen_machines"
+good = "machinery"
+task = "tending"
+at = ["cook"]
+share = 0.4
+does_hours = 5
+minding = { tending = 1 }
+life_hours = 25000
+power_kwh = 1.5
+upkeep_share = 0.4
+knows = ["induction_motor"]
+mark = "unchecked"
+source = "from memory: kneaders, slicers and mixers"

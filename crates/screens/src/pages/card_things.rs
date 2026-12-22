@@ -1,0 +1,184 @@
+//! The cards of whoever acts without standing on the map, and of whatever is known: a firm,
+//! a bank, a group of people, a trade, a want, a kind of way, a plant, an animal.
+
+use super::cards::{from_its_part, head, story, thing_link};
+use super::timeline::{Wanted, graph};
+use super::{Ctx, editing};
+use crate::act::Act;
+use crate::figures;
+use crate::inks;
+use crate::naming::{lives_on, party, thing_of_party};
+use crate::parts::*;
+use base::*;
+use board::{Thing, WorksState};
+use record::At;
+use ui::{El, GraphLine, TextLook};
+
+pub(crate) fn card(c: &Ctx, t: Thing) -> El<Act> {
+    let mut out = Vec::new();
+    match t {
+        Thing::Firm(id) => firm(c, id, &mut out),
+        Thing::Bank(id) => bank(c, id, &mut out),
+        Thing::Group(id) => group(c, id, &mut out),
+        Thing::Trade(id) => trade(c, id, &mut out),
+        Thing::Want(id) => want(c, id, &mut out),
+        Thing::WayKind(id) => way_kind(c, id, &mut out),
+        Thing::Plant(id) => plant(c, id, &mut out),
+        Thing::Animal(id) => animal(c, id, &mut out),
+        _ => out.push(head(c, t, Vec::new())),
+    }
+    out.push(from_its_part(c, t));
+    if matches!(t, Thing::Trade(_) | Thing::WayKind(_)) { out.push(story(c, t, 8)); }
+    out.push(editing::tools(c, t));
+    column(8.0, out)
+}
+
+fn fact(c: &Ctx, word: &'static str, n: f64, unit: Unit) -> El<Act> { pair(term(c.w(word), TextLook::Body, tip(word)), El::Text { text: c.num(n, unit), look: TextLook::Number }) }
+
+fn firm(c: &Ctx, id: FirmId, out: &mut Vec<El<Act>>) {
+    let b = c.board();
+    let Some(f) = b.firms.get(id) else { return };
+    out.push(head(c, Thing::Firm(id), vec![thing_link(c, Thing::Town(f.home)), small(c.say(&Said::new("town.since").with(Arg::Year(f.founded.year()))))]));
+    if let Some(d) = f.gone { out.push(El::Text { text: c.say(&Said::new("firm.gone").with(Arg::Year(d.year()))), look: TextLook::Bad }); }
+    out.push(fact(c, "firm.coin", f.coin.to_f64(), Unit::Pounds));
+    out.push(fact(c, "firm.owes", f.owes.to_f64(), Unit::Pounds));
+    out.push(fact(c, "firm.worth", f.worth.to_f64(), Unit::Pounds));
+    // Its profits over time: what all its works earned, added up.
+    let mine: Vec<record::Figure> = f.works.iter().filter_map(|w| c.figure(figures::EARNS, At::Works(*w))).collect();
+    if !mine.is_empty() {
+        // One line for the firm, and each large works faint behind it.
+        let points = if mine.len() == 1 { (*c.line(mine[0])).clone() } else { c.record.sum_line(&mine) };
+        let mut g = graph(c, Vec::new(), c.run.span, false);
+        g.from_nought = false;
+        g.unit = Some(Unit::PoundsAYear);
+        g.lines.push(GraphLine { name: c.w("term.earns"), points, colour: inks::NAVY, dashed: false, faint: false, wide: 2.0 });
+        out.push(term(c.w("firm.earned"), TextLook::Body, tip("firm.earned").number(f.earned.to_f64(), Unit::PoundsAYear)));
+        out.push(El::Graph { graph: g, high: 96.0, pick: Some(|d| Act::ChooseDay(Some(d))) });
+    }
+    let whole: f64 = f.owners.iter().map(|o| f64::from(o.1)).sum();
+    if whole > 0.0 {
+        out.push(term(c.w("firm.owners"), TextLook::Heading, tip("firm.owners")));
+        out.push(column(2.0, f.owners.iter().take(6).map(|(p, n)| pair(thing_of_party(*p).map_or_else(|| small(c.say(&party(*p))), |t| thing_link(c, t)), small(c.num(f64::from(*n) / whole, Unit::Share)))).collect()));
+    }
+    let building: Vec<El<Act>> = b
+        .projects
+        .iter()
+        .filter(|(_, p)| p.for_whom == Party::Firm(id) || matches!(p.for_whom, Party::Works(w) if f.works.contains(&w)))
+        .filter(|(_, p)| !matches!(p.state, board::ProjectState::Finished | board::ProjectState::GivenUp))
+        .map(|(p, line)| row(8.0, vec![fill(thing_link(c, Thing::Project(p))), wide(80.0, gauge(f64::from(line.share_done), inks::ORANGE, 7.0))]))
+        .collect();
+    if !building.is_empty() { out.push(term(c.w("firm.building"), TextLook::Heading, tip("firm.building"))); out.push(column(2.0, building)); }
+    let running = f.works.iter().filter(|w| b.works.get(**w).is_some_and(|w| w.state != WorksState::Gone)).count();
+    out.push(small(c.say(&Said::new("firm.works").with(Arg::Number(running as f64, Unit::Count)))));
+}
+
+fn bank(c: &Ctx, id: BankId, out: &mut Vec<El<Act>>) {
+    let Some(b) = c.board().banks.get(id) else { return };
+    out.push(head(c, Thing::Bank(id), vec![thing_link(c, Thing::Town(b.town))]));
+    if b.stopped { out.push(El::Text { text: c.w("bank.stopped"), look: TextLook::Bad }); }
+    if let Some(d) = b.gone { out.push(El::Text { text: c.say(&Said::new("bank.gone").with(Arg::Year(d.year()))), look: TextLook::Bad }); }
+    out.push(pair(term(c.w("bank.lent"), TextLook::Body, tip("bank.lent").figure(c.figure(figures::LENT, At::Bank(id)))), body(c.num(b.lent.to_f64(), Unit::Pounds))));
+    out.push(pair(term(c.w("bank.savers"), TextLook::Body, tip("bank.savers").figure(c.figure(figures::DEPOSITS, At::Bank(id)))), body(c.num(b.owes_savers.to_f64(), Unit::Pounds))));
+    out.push(fact(c, "bank.till", b.till.to_f64(), Unit::Pounds));
+    out.push(pair(term(c.w("bank.pays"), TextLook::Body, tip("bank.pays").figure(c.figure(figures::SAVINGS_RATE, At::Bank(id)))), body(c.num(f64::from(b.pays), Unit::ShareAYear))));
+    if let Some((who, rate)) = &b.refused {
+        out.push(pair(term(c.w("bank.refused"), TextLook::Body, tip("bank.refused").part("bank.refused.back", f64::from(*rate), Unit::ShareAYear)), thing_of_party(*who).map_or_else(|| small(c.say(&party(*who))), |t| thing_link(c, t))));
+    }
+}
+
+fn group(c: &Ctx, id: GroupId, out: &mut Vec<El<Act>>) {
+    let b = c.board();
+    let Some(g) = b.groups.get(id) else { return };
+    out.push(head(c, Thing::Group(id), vec![thing_link(c, Thing::Town(g.town)), g.trade.map_or(El::Nothing, |t| thing_link(c, Thing::Trade(t)))]));
+    if let Some(d) = g.gone { out.push(small(c.say(&Said::new("group.gone").with(Arg::Year(d.year()))))); }
+    let heads = f64::from(g.women + g.men + g.children);
+    out.push(pair(
+        term(c.w("term.people"), TextLook::Body, tip("term.people").part("group.women", f64::from(g.women), Unit::Count).part("group.men", f64::from(g.men), Unit::Count).part("group.children", f64::from(g.children), Unit::Count)),
+        El::Text { text: c.num(heads, Unit::Count), look: TextLook::Number },
+    ));
+    out.push(pair(term(c.w("group.lives_on"), TextLook::Body, tip(lives_on(g.lives_on))), small(c.w(lives_on(g.lives_on)))));
+    out.push(pair(term(c.w("group.at_work"), TextLook::Body, tip("group.at_work").part("group.looking", f64::from(g.looking), Unit::Count)), small(c.num(f64::from(g.at_work), Unit::Count))));
+    out.push(pair(term(c.w("term.income"), TextLook::Body, tip("term.income").figure(c.figure(figures::INCOME, At::Group(id)))), El::Text { text: c.num(f64::from(g.income.iter().sum::<f32>()), Unit::PoundsAYear), look: TextLook::Number }));
+    out.push(fact(c, "group.coin", g.coin.to_f64(), Unit::Pounds));
+    out.push(fact(c, "group.rooms", if heads > 0.0 { f64::from(g.rooms) / heads } else { 0.0 }, Unit::Ratio));
+    out.push(fact(c, "group.school", f64::from(g.school_years), Unit::Years));
+    if g.hungry_months > 0.5 { out.push(El::Text { text: c.say(&Said::new("group.hungry").with(Arg::Number(f64::from(g.hungry_months), Unit::Count))), look: TextLook::Bad }); }
+    // How well each want is met, enough being a full bar.
+    out.push(term(c.w("group.wants"), TextLook::Heading, tip("group.wants")));
+    out.extend(c.facts().wants.iter().filter_map(|(w, want)| {
+        let met = f64::from(*g.met.get(w.index())?);
+        let look = if met < 0.5 { TextLook::Bad } else { TextLook::Small };
+        Some(row(8.0, vec![
+            wide(130.0, El::Term { text: c.thing(Thing::Want(w)), look, tip: tip(format!("want.{}", want.name)).figure(c.figure(&["want_met"], At::GroupWant(id, w))), act: Some(Act::Choose(Thing::Want(w))) }),
+            fill(gauge(met, if met < 0.5 { inks::FALLS } else { inks::part(2) }, 8.0)),
+            wide(40.0, small(c.num(met, Unit::Share))),
+        ]))
+    }));
+}
+
+fn trade(c: &Ctx, id: TradeId, out: &mut Vec<El<Act>>) {
+    let f = c.facts();
+    let Some(t) = f.trades.get(id) else { return };
+    out.push(head(c, Thing::Trade(id), Vec::new()));
+    let ware = f.find.trade_ware[id];
+    let at = c.town().map_or(At::Ware(ware), |t| At::TownWare(t, ware));
+    let hour = match c.town() {
+        Some(x) => crate::tool::hour(c.sight, x, id),
+        None => c.ago(c.figure(figures::PRICE, at), 0),
+    };
+    if let Some(h) = hour { out.push(pair(term(c.w("term.wage"), TextLook::Body, tip("term.wage").figure(c.figure(figures::PRICE, at))), El::Text { text: c.num(h, Unit::PoundsEach), look: TextLook::Number })); }
+    if let Some(figure) = c.figure(figures::PRICE, at) { out.push(El::Graph { graph: graph(c, vec![Wanted { name: c.w("term.wage"), figure, ink: inks::NAVY, behind: false }], c.run.span, c.run.by_ratio), high: 90.0, pick: Some(|d| Act::ChooseDay(Some(d))) }); }
+    let does: Vec<String> = t.does.iter().filter(|d| d.1 > 0.3).map(|d| c.w(super::people::task_word(d.0))).collect();
+    if !does.is_empty() { out.push(pair(term(c.w("trade.does"), TextLook::Small, tip("trade.does")), small(does.join(" · ")))); }
+    // The machine that is nearest to taking this work over.
+    if let Some(m) = super::people::nearest_machine(c, c.town(), Some(id)) { out.push(super::people::machine_line(c, &m)); }
+}
+
+fn want(c: &Ctx, id: WantId, out: &mut Vec<El<Act>>) {
+    out.push(head(c, Thing::Want(id), Vec::new()));
+    // Everything that serves it, made here or not: what is dear is left for what is cheap.
+    let unit = c.facts().wants.get(id).map(|w| format!("want.{}.unit", w.name)).unwrap_or_default();
+    let mut goods: Vec<(GoodId, Option<f64>)> = c.facts().find.serves.get(id).into_iter().flatten().map(|g| {
+        let gives = c.facts().goods[*g].serves.iter().find(|s| s.0 == id).map_or(0.0, |s| s.1);
+        let price = c.ago(c.good_figure(figures::PRICE, *g, c.town()), 0).filter(|_| gives > 0.0);
+        (*g, price.map(|p| p / gives))
+    }).collect();
+    goods.sort_by(|a, b| a.1.unwrap_or(f64::INFINITY).total_cmp(&b.1.unwrap_or(f64::INFINITY)).then(a.0.cmp(&b.0)));
+    out.push(term(c.w("want.goods"), TextLook::Heading, tip("want.goods")));
+    if c.st.words.has(&unit) { out.push(faint(c.say(&Said::new("want.for_one").with(Arg::Phrase(Word::from(unit)))))); }
+    out.extend(goods.into_iter().take(14).map(|(g, p)| pair(thing_link(c, Thing::Good(g)), p.map_or_else(|| faint(c.w("good.nobody_sells")), |p| small(c.num(p, Unit::PoundsEach))))));
+}
+
+fn way_kind(c: &Ctx, id: WayKindId, out: &mut Vec<El<Act>>) {
+    out.push(head(c, Thing::WayKind(id), Vec::new()));
+    let ways = &c.sight.ways;
+    let (mut km, mut tonne_km, mut first) = (0.0, 0.0, None::<Day>);
+    for l in ways.links.rows().iter().filter(|l| l.kind == id) {
+        first = Some(first.map_or(l.opened, |d| d.min(l.opened)));
+        if l.closed.is_some() { continue; }
+        km += l.length_m / 1000.0;
+        tonne_km += f64::from(l.tonnes[0] + l.tonnes[1]) * f64::from(calendar::DAYS_IN_YEAR) * l.length_m / 1000.0;
+    }
+    out.push(fact(c, "way.length", km, Unit::Kilometres));
+    out.push(pair(term(c.w("way.work"), TextLook::Body, tip("way.work")), small(c.say(&Said::new("amount.tonne_km").with(Arg::Number(tonne_km, Unit::OfGood))))));
+    if let Some(d) = first.filter(|_| km > 0.0) { out.push(pair(small(c.w("way.first")), small(d.year().to_string()))); }
+    if let Some(v) = views::find("traffic") {
+        let chosen = views::Chosen { way_kind: Some(id), ..c.run.plain(v) };
+        out.push(pictured(c.icon("map"), c.w("tip.on_the_map"), false, Act::View(chosen), None));
+    }
+}
+
+fn plant(c: &Ctx, id: PlantId, out: &mut Vec<El<Act>>) {
+    let Some(p) = c.facts().plants.get(id) else { return };
+    let key = format!("tip.plant.{}", p.name);
+    out.push(head(c, Thing::Plant(id), Vec::new()));
+    if c.st.words.has(&key) { out.push(body(c.w(&key))); }
+}
+
+fn animal(c: &Ctx, id: AnimalId, out: &mut Vec<El<Act>>) {
+    let Some(a) = c.facts().animals.get(id) else { return };
+    let key = format!("tip.animal.{}", a.name);
+    out.push(head(c, Thing::Animal(id), Vec::new()));
+    if c.st.words.has(&key) { out.push(body(c.w(&key))); }
+    out.push(fact(c, "animal.weight", a.weight_kg / 1000.0, Unit::Tonnes));
+}

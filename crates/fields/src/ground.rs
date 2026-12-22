@@ -1,0 +1,524 @@
+//! What is decided about a tract is done to it here, and here this part hears what others
+//! have done to the ground.
+//!
+//! The land's own book says who holds what. This part keeps its own dense copy of the
+//! hectares it farms. A works or a street takes ground without asking the farmer's rows,
+//! so the copy of each tract is held against the book once a month, a thirtieth of them
+//! every day.
+
+use crate::Fields;
+use crate::choose::{self, Verdict};
+use crate::given::*;
+use crate::lay::Lay;
+use crate::plot::*;
+use crate::town::*;
+use base::*;
+use board::{Call, Look, Tray};
+use land::{GroundAct, Tract, Use};
+use rayon::prelude::*;
+
+const M2: f64 = 10_000.0;
+
+/// The next day on which somebody does something once in `every` days: the day that
+/// [`Day::is_turn_of`] draws for this round or, if that is over, for the next.
+pub(crate) fn next_turn(look: &Look, who: Key, every: i32, why: &str) -> i32 {
+    let own = look.chance.who(who).why(why);
+    let round = look.day.0.div_euclid(every);
+    let of = |round: i32| round * every + own.nth(round as i64).below(every as u64) as i32;
+    let this = of(round);
+    if this > look.day.0 { this } else { of(round + 1) }
+}
+
+/// Every farmer whose day it is decides, all at once, and then it is done, in the order of
+/// the tracts.
+pub(crate) fn turns(f: &mut Fields, look: &Look, tray: &mut Tray) {
+    let today = look.day.0;
+    let who: Vec<usize> = f.due.iter().enumerate().filter(|(_, d)| **d <= today).map(|(i, _)| i).collect();
+    let verdicts: Vec<Option<Verdict>> = {
+        let f = &*f;
+        who.par_iter().map(|i| choose::think(f, look, *i)).collect()
+    };
+    for (i, verdict) in who.into_iter().zip(verdicts) {
+        f.due[i] = next_turn(look, f.farms[i].key, 365, "farm year");
+        if let Some(v) = verdict { settle(f, look, v, tray); }
+    }
+}
+
+fn settle(f: &mut Fields, look: &Look, v: Verdict, tray: &mut Tray) {
+    let i = v.tract;
+    let to = TownId(v.town as u32);
+    if f.town_of[i] != to.0 {
+        // Told today and carried out by everybody tomorrow, ourselves among them. Of a wood or
+        // a moor as well: there may be a pit on it that has to follow its ground.
+        let from = (f.town_of[i] != NOWHERE).then_some(TownId(f.town_of[i]));
+        tray.call(choose::moved(i, from, to));
+    }
+    // Until the call is heard the ground is still held for the old town.
+    let holds = if f.town_of[i] == NOWHERE { to } else { TownId(f.town_of[i]) };
+    for (from, into, ha) in &v.turns { turn(f, look, i, *from, *into, *ha, holds, tray); }
+
+    let farm = &mut f.farms[i];
+    farm.road = v.road;
+    farm.plan = v.plan;
+    farm.rent = v.rent;
+    farm.parts = v.parts;
+    farm.beside = v.beside;
+    for k in 0..3 { farm.feeds[k] = v.feeds[k]; }
+    if v.marl > 0.0 {
+        let s = &mut f.soils[i];
+        s.sweet += (1.0 - s.sweet) * v.marl;
+    }
+    if let Some((kind, ha)) = v.rows {
+        let w = &mut f.woods[i];
+        w.plant = kind;
+        w.rows[0] += ha;
+    }
+    if v.cleared > 0.0 { clear(f, i, v.cleared, holds); }
+    let won: f32 = v.turns.iter().filter(|t| t.0 == WILD).map(|t| t.2).sum();
+    if let Some(t) = f.towns.get_mut(holds.index()) {
+        let all = t.backlog + v.hours;
+        if all > 0.0 { t.cleared_at = (t.cleared_at * t.backlog + t.wage * v.hours) / all; }
+        t.backlog = all;
+        t.won += won;
+    }
+    herds(&mut f.lives[i], &v.herds);
+    standing(f, i, &v);
+    if let Some(plan) = v.build {
+        f.farms[i].digging = true;
+        if v.takes_water > 0.0 { draw(f, look, i, v.takes_water); }
+        tray.call(Call::Build(plan));
+    }
+}
+
+/// Puts one turn of the ground on the tray and into our own copy.
+#[allow(clippy::too_many_arguments)]
+pub(crate) fn turn(f: &mut Fields, look: &Look, i: usize, from: usize, to: usize, ha: f32, town: TownId, tray: &mut Tray) {
+    let tract = TractId(i as u32);
+    let who = Party::Farms(town);
+    let holder = |cover: usize| if cover == WILD { Party::Nobody } else { who };
+    let mut m2 = (ha as f64 * M2 + 0.5) as i64;
+    let Some(t) = look.land.tracts.get(tract) else { return };
+    let tag = TAG_TRACT + tract.0;
+    if from == WILD {
+        // Nobody's ground is wild, or was used once and left. Both are free.
+        for what in [Use::Wild, Use::Idle] {
+            let there: i64 = t.held.iter().filter(|h| h.what == what && h.holder == Party::Nobody).map(|h| h.m2).sum();
+            let n = m2.min(there);
+            if n <= 0 { continue; }
+            tray.ground(who, tag, GroundAct::Turn { tract, from: (what, Party::Nobody), to: (USES[to], holder(to)), m2: n });
+            m2 -= n;
+        }
+    } else {
+        // Held for this town, or still for the one it sold in before.
+        for h in t.held.iter().filter(|h| h.what == USES[from] && matches!(h.holder, Party::Farms(_))) {
+            let n = m2.min(h.m2);
+            if n <= 0 { break; }
+            tray.ground(who, tag, GroundAct::Turn { tract, from: (h.what, h.holder), to: (USES[to], holder(to)), m2: n });
+            m2 -= n;
+        }
+    }
+    let g = &mut f.ground[i];
+    let ha = ha.min(g[from]);
+    g[from] -= ha;
+    g[to] += ha;
+    if from == PLANTED {
+        // The rows that stood there are felled with it.
+        let left = 1.0 - (ha / (g[PLANTED] + ha).max(1e-3)).clamp(0.0, 1.0);
+        for r in &mut f.woods[i].rows { *r *= left; }
+    }
+}
+
+/// Fells hectares of natural wood for fields. The timber goes to the town's barn: it is the
+/// one good thing about clearing.
+fn clear(f: &mut Fields, i: usize, ha: f32, town: TownId) {
+    let w = &mut f.woods[i];
+    let stand: f32 = w.ages.iter().sum();
+    if stand <= 0.0 { return; }
+    let share = (ha / stand).min(1.0);
+    let whole = f.lay.kinds.get(w.kind as usize).copied().flatten().map_or(0.0, |k| k.0);
+    let m3: f32 = w.ages.iter().zip(GROWN).map(|(a, s)| a * s).sum::<f32>() * share * whole;
+    for a in &mut w.ages { *a *= 1.0 - share; }
+    // Only stems thick enough to be worth the cart. The rest is burnt where it lies, as
+    // settlers did.
+    let worth = f.farms[i].road.tonne as f64 * 0.7;
+    if let (Some(k), Some(t)) = (f.lay.ids.timber, f.towns.get_mut(town.index())) {
+        if t.price(k) > worth { t.gate[k as usize] += m3 * 0.6; }
+    }
+}
+
+/// The herds a farmer wants. Kinds he has and no longer wants are sold off over some
+/// months; a new kind needs a place that is free.
+fn herds(live: &mut Live, wants: &[(u16, f32); BEASTS_KEPT]) {
+    for h in &mut live.herds { h.want = 0.0; }
+    for (kind, heads) in wants.iter().filter(|w| w.0 != NONE && w.1 > 0.05) {
+        let at = live.herds.iter().position(|h| h.kind == *kind).or_else(|| live.herds.iter().position(|h| h.kind == NONE));
+        // Otherwise it waits until the last of the old kind has gone.
+        let Some(at) = at else { continue };
+        let h = &mut live.herds[at];
+        h.kind = *kind;
+        // Half of the way in a year at the most: the byre has to be built and the flock bred.
+        h.want = if h.heads <= 0.0 { heads * 0.4 } else { h.heads + (heads - h.heads) * 0.6 };
+    }
+}
+
+/// What stands for years: hay, trees that bear, coppice.
+fn standing(f: &mut Fields, i: usize, v: &Verdict) {
+    let g = f.ground[i];
+    let rows: f32 = f.woods[i].rows.iter().sum();
+    let wants = [(HAY, v.hay, g[MEADOW]), (TREES, v.trees, g[ORCHARD]), (COPPICE, v.coppice, (g[PLANTED] - rows).max(0.0))];
+    for (slot, crop, ha) in wants {
+        let s = &mut f.slots[i][slot];
+        if ha <= 0.05 {
+            *s = Slot::default();
+            continue;
+        }
+        let kept = if s.is_free() { crop } else { Some(s.crop) };
+        // An orchard is grubbed up for another kind only when it bears nothing yet, or when
+        // the ground is given up. Hay is hay.
+        let Some(c) = kept.or(crop) else { continue };
+        let (_, [sow, reap]) = f.lay.crop_at(i, c as usize);
+        if s.is_free() {
+            let bears = if slot == TREES { 0.0 } else { 1.0 };
+            *s = Slot { crop: c, stage: Stage::Growing, sow, reap, ha, stands: ha, bears, ..Slot::default() };
+        } else if ha > s.ha {
+            if slot == TREES { s.bears *= s.ha / ha; }
+            s.ha = ha;
+            s.stands = if s.stage == Stage::Ripe { s.stands } else { ha };
+        } else {
+            let left = ha / s.ha.max(0.01);
+            (s.ha, s.stands, s.todo) = (ha, s.stands * left, s.todo * left);
+        }
+    }
+}
+
+/// Takes water out of a river for ditches: from there down to the sea there is less.
+fn draw(f: &mut Fields, look: &Look, i: usize, m3_s: f32) {
+    let mut reach = f.lay.place[i].river;
+    f.drawn.resize(look.land.reaches.len(), 0.0);
+    let mut steps = 0;
+    while let Some(r) = reach.and_then(|r| look.land.reaches.get(r).map(|x| (r, x))) {
+        f.drawn[r.0.index()] += m3_s;
+        reach = r.1.down;
+        steps += 1;
+        if steps > look.land.reaches.len() { break; }
+    }
+}
+
+// ---------------------------------------------------------------- the week on the fields
+
+/// Once a week each tract sees to its fields: crops of the plan that have no place yet get
+/// one, those that are given up lose theirs after the harvest.
+pub(crate) fn fields_round(f: &mut Fields, look: &Look) {
+    let Fields { farms, ground, slots, lay, .. } = f;
+    let (farms, ground, lay) = (&*farms, &*ground, &*lay);
+    let weekday = look.day.of_week() as usize;
+    slots.par_iter_mut().enumerate().skip(weekday).step_by(7).for_each(|(i, slots)| {
+        let ha = ground[i][PLOUGH];
+        if ha <= 0.0 && slots[..FIELDS].iter().all(Slot::is_free) { return; }
+        let plan = &farms[i].plan;
+        for s in slots[..FIELDS].iter_mut().filter(|s| !s.is_free()) {
+            let share = plan.iter().find(|p| p.0 == s.crop).map_or(0.0, |p| p.1);
+            if s.stage == Stage::Bare {
+                s.ha = share * ha;
+                if share <= 0.0 { *s = Slot::default(); }
+            }
+        }
+        for (crop, share) in plan.iter().filter(|p| p.0 != NONE && p.1 > 0.0) {
+            if slots[..FIELDS].iter().any(|s| s.crop == *crop) { continue; }
+            let Some(s) = slots[..FIELDS].iter_mut().find(|s| s.is_free()) else { continue };
+            let (_, [sow, reap]) = lay.crop_at(i, *crop as usize);
+            *s = Slot { crop: *crop, sow, reap, ha: share * ha, ..Slot::default() };
+        }
+    });
+}
+
+// ---------------------------------------------------------------- held against the book
+
+/// What the land's book says the farms and the wild have of a tract.
+fn of_book(t: &Tract) -> Ground {
+    let mut g = [0i64; COVERS];
+    for h in &t.held {
+        let cover = match (h.what, h.holder) {
+            (Use::Wild | Use::Idle, Party::Nobody) => WILD,
+            (_, Party::Farms(_)) => match USES.iter().position(|u| *u == h.what) {
+                Some(WILD) | None => continue,
+                Some(k) => k,
+            },
+            _ => continue,
+        };
+        g[cover] += h.m2;
+    }
+    g.map(|m2| (m2 as f64 / M2) as f32)
+}
+
+/// Brings one tract's rows in line with the book. What stood on ground that somebody took
+/// is gone with it.
+pub(crate) fn hold_against(f: &mut Fields, look: &Look, i: usize) {
+    let Some(t) = look.land.tracts.get(TractId(i as u32)) else { return };
+    if f.farms[i].gone { return; }
+    let (old, new) = (f.ground[i], of_book(t));
+    f.ground[i] = new;
+    let less = |k: usize| if old[k] > new[k] + 0.01 { (new[k] / old[k].max(0.01)).clamp(0.0, 1.0) } else { 1.0 };
+    let shrink = |s: &mut Slot, by: f32| {
+        if by >= 1.0 || s.is_free() { return; }
+        s.ha *= by;
+        s.todo *= by;
+        s.stands *= by;
+    };
+    let slots = &mut f.slots[i];
+    for s in slots[..FIELDS].iter_mut() { shrink(s, less(PLOUGH)); }
+    shrink(&mut slots[HAY], less(MEADOW));
+    shrink(&mut slots[TREES], less(ORCHARD));
+    shrink(&mut slots[COPPICE], less(PLANTED));
+    let w = &mut f.woods[i];
+    for r in &mut w.rows { *r *= less(PLANTED); }
+    let room = (new[WILD] + new[IDLE] + new[WOOD]).max(0.0);
+    let stand: f32 = w.ages.iter().sum();
+    if stand > room { for a in &mut w.ages { *a *= room / stand.max(1e-6); } }
+}
+
+/// A thirtieth of all tracts each day, and those whose turning was refused.
+pub(crate) fn look_again(f: &mut Fields, look: &Look, tray: &mut Tray) {
+    for i in std::mem::take(&mut f.again) { hold_against(f, look, i as usize); }
+    let from = look.day.0.rem_euclid(30) as usize;
+    for i in (from..f.farms.len()).step_by(30) {
+        if drowned(f, look, i) { continue; }
+        hold_against(f, look, i);
+        // Ground that is still written down for another town's farms is put right.
+        let town = f.town_of[i];
+        let tract = TractId(i as u32);
+        let Some(t) = look.land.tracts.get(tract).filter(|t| town != NOWHERE && t.into.is_empty()) else { continue };
+        for h in t.held.iter().filter(|h| matches!(h.holder, Party::Farms(x) if x.0 != town)) {
+            let to = Party::Farms(TownId(town));
+            tray.ground(to, TAG_TRACT + tract.0, GroundAct::Turn { tract, from: (h.what, h.holder), to: (h.what, to), m2: h.m2 });
+        }
+    }
+}
+
+/// Has a reservoir filled this tract from side to side? Then it is a lake from now on: nothing
+/// grows on it, and in some years there are fish. Water that has lost a corner to a quay is
+/// still water, so it is never asked the other way round.
+fn drowned(f: &mut Fields, look: &Look, i: usize) -> bool {
+    if f.water[i] || f.farms[i].gone || !look.land.tracts.get(TractId(i as u32)).is_some_and(Tract::is_water) { return false; }
+    f.water[i] = true;
+    f.lay.drown(look, i);
+    f.ground[i] = [0.0; COVERS];
+    f.slots[i] = [Slot::default(); SLOTS];
+    f.lives[i] = Live::default();
+    f.woods[i] = Woods::default();
+    f.town_of[i] = NOWHERE;
+    f.due[i] = i32::MAX;
+    true
+}
+
+// ---------------------------------------------------------------- hearing
+
+/// A tract was cut into others. Each gets its part of everything by area.
+pub(crate) fn split(f: &mut Fields, look: &Look, tract: TractId, into: &[TractId]) {
+    let i = tract.index();
+    if i >= f.farms.len() || f.farms[i].gone { return; }
+    let whole: f64 = into.iter().filter_map(|c| look.land.tracts.get(*c)).map(|t| t.area_m2 as f64).sum::<f64>().max(1.0);
+    for c in into {
+        let k = c.index();
+        let Some(t) = look.land.tracts.get(*c).filter(|_| k < f.farms.len()) else { continue };
+        let part = (t.area_m2 as f64 / whole) as f32;
+        f.town_of[k] = f.town_of[i];
+        f.ground[k] = f.ground[i].map(|ha| ha * part);
+        f.soils[k] = f.soils[i];
+        f.slots[k] = f.slots[i].map(|s| Slot { ha: s.ha * part, todo: s.todo * part, stands: s.stands * part, ..s });
+        let mut live = f.lives[i];
+        for h in &mut live.herds { (h.heads, h.want) = (h.heads * part, h.want * part); }
+        live.fish *= part;
+        f.lives[k] = live;
+        let mut woods = f.woods[i];
+        for a in woods.ages.iter_mut().chain(&mut woods.rows) { *a *= part; }
+        f.woods[k] = woods;
+        let old = f.farms[i].clone();
+        f.farms[k] = Farm {
+            key: t.key,
+            gone: false,
+            area_ha: (t.area_m2 as f64 / M2) as f32,
+            drained: old.drained * part,
+            watered: old.watered * part,
+            stepped: old.stepped * part,
+            digging: false,
+            feeds: old.feeds.map(|x| x * part),
+            ..old
+        };
+        f.due[k] = next_turn(look, t.key, 365, "farm year");
+        // The halves were unlike, so the book may have each of them otherwise.
+        hold_against(f, look, k);
+    }
+    f.farms[i].gone = true;
+    f.ground[i] = [0.0; COVERS];
+    f.slots[i] = [Slot::default(); SLOTS];
+    f.lives[i] = Live::default();
+    f.woods[i] = Woods::default();
+    f.town_of[i] = NOWHERE;
+    f.due[i] = i32::MAX;
+}
+
+/// A tract sells in another town now, by our own choice or because a town began or ended.
+/// Its ground changes hands, and its share of the old farms' coin and stores goes along.
+pub(crate) fn district(f: &mut Fields, look: &Look, tract: TractId, to: TownId, tray: &mut Tray) {
+    let i = tract.index();
+    if i >= f.farms.len() || f.farms[i].gone || !f.towns.get(to.index()).is_some_and(|t| t.alive) { return; }
+    let was = f.town_of[i];
+    if was == to.0 { return; }
+    f.town_of[i] = to.0;
+    f.farms[i].sells_since = look.day;
+    if let Some(t) = look.land.tracts.get(tract) {
+        for h in &t.held {
+            let Party::Farms(from) = h.holder else { continue };
+            if from == to { continue; }
+            tray.ground(Party::Farms(to), TAG_TRACT + tract.0, GroundAct::Turn { tract, from: (h.what, h.holder), to: (h.what, Party::Farms(to)), m2: h.m2 });
+        }
+    }
+    let here = farmed(&f.ground[i]);
+    // The farms of a town that is no more shared out what they had on its last day.
+    if here <= 0.05 || !f.towns.get(was as usize).is_some_and(|t| t.alive && t.farmed_ha > 0.05) { return; }
+    let mut old = std::mem::take(&mut f.towns[was as usize]);
+    let new = &mut f.towns[to.index()];
+    let share = (here / old.farmed_ha).min(1.0);
+    if new.purse.is_some() {
+        pass_on(look, TownId(was), &old, new, share as f64, tray);
+    } else {
+        // A town founded today has no purse before tomorrow. It is sent after them then.
+        match new.follows.iter_mut().find(|x| x.0 == was) {
+            Some(x) => x.1 += share,
+            None => new.follows.push((was, share)),
+        }
+    }
+    hand_over(&mut old, new, share, here);
+    f.towns[was as usize] = old;
+}
+
+/// What is no entry in the books yet goes along too: ricks, what waits at the farm gates and
+/// in the pens, barns, and how much of the ground belongs to landlords.
+pub(crate) fn hand_over(old: &mut TownFarm, new: &mut TownFarm, share: f32, ha: f32) {
+    let lists = [(&mut old.ricks, &mut new.ricks), (&mut old.gate, &mut new.gate), (&mut old.pens, &mut new.pens)];
+    for (from, to) in lists {
+        for (a, b) in from.iter_mut().zip(to.iter_mut()) {
+            let n = *a * share;
+            *a -= n;
+            *b += n;
+        }
+    }
+    let barns = old.barns * share;
+    old.barns -= barns;
+    new.barns += barns;
+    let whole = new.farmed_ha + ha;
+    if whole > 0.0 { new.let_share += (old.let_share - new.let_share) * ha / whole; }
+    new.farmed_ha = whole;
+}
+
+/// Hands a share of one town's farm purse and barn to another's.
+pub(crate) fn pass_on(look: &Look, was: TownId, old: &TownFarm, new: &TownFarm, share: f64, tray: &mut Tray) {
+    use books::{BookAct, Why};
+    let who = Party::Farms(was);
+    if let (Some(a), Some(b)) = (old.purse, new.purse) {
+        let coin = look.books.coin(a).share(share);
+        if coin.is_some() { tray.book(who, TAG_PAY, BookAct::Pay { from: a, to: b, most: coin, why: Why::Moved }); }
+    }
+    if let (Some(a), Some(b)) = (old.store, new.store) {
+        for (good, there) in &look.books.store(a).goods {
+            let n = there.share(share);
+            if n.is_some() { tray.book(who, TAG_PAY, BookAct::Move { from: a, to: b, good: *good, most: n, why: Why::Moved }); }
+        }
+    }
+}
+
+/// Something the farms had asked for stands.
+pub(crate) fn built(f: &mut Fields, look: &Look, town: TownId, what: &board::ProjectWhat) {
+    use board::ProjectWhat::*;
+    match what {
+        Ground { build, tract, m2 } => {
+            let ids = f.lay.ids;
+            // It may have been cut in two while they were digging.
+            for i in heirs(look, *tract) {
+                let ha = (*m2 as f64 / M2) as f32;
+                let part = look.land.tracts[TractId(i as u32)].area_m2 as f32 / look.land.tracts[*tract].area_m2.max(1) as f32;
+                let wet = f.lay.place[i].wet > 0.45;
+                let farm = &mut f.farms[i];
+                farm.digging = false;
+                let ha = ha * part.min(1.0);
+                if Some(*build) == ids.terrace {
+                    farm.stepped += ha;
+                } else if Some(*build) == ids.drains || wet {
+                    farm.drained += ha;
+                } else {
+                    farm.watered += ha;
+                }
+                // The next look at this ground need not wait a year.
+                f.due[i] = f.due[i].min(look.day.0 + 1 + (f.farms[i].key.0 % 30) as i32);
+            }
+        }
+        Plant { build, size, recipes, .. } => {
+            let lay = &f.lay;
+            let Some(tf) = f.towns.get_mut(town.index()) else { return };
+            if Some(*build) == lay.ids.farmyard {
+                tf.barns += size;
+                tf.barns_rising = false;
+            } else {
+                crate::yards::stands(lay, tf, *build, *size, recipes);
+            }
+        }
+        _ => {}
+    }
+}
+
+pub(crate) fn given_up(f: &mut Fields, look: &Look, town: TownId, what: &board::ProjectWhat) {
+    use board::ProjectWhat::*;
+    match what {
+        Ground { tract, .. } => for i in heirs(look, *tract) { f.farms[i].digging = false; },
+        Plant { build, recipes, .. } => {
+            let lay = &f.lay;
+            let Some(tf) = f.towns.get_mut(town.index()) else { return };
+            if Some(*build) == lay.ids.farmyard { tf.barns_rising = false; } else { crate::yards::stands(lay, tf, *build, 0.0, recipes); }
+        }
+        _ => {}
+    }
+}
+
+/// The tracts in use that came of one.
+fn heirs(look: &Look, tract: TractId) -> Vec<usize> {
+    let mut out = Vec::new();
+    let mut open = vec![tract];
+    while let Some(t) = open.pop() {
+        let Some(x) = look.land.tracts.get(t) else { continue };
+        if x.into.is_empty() { out.push(t.index()); } else { open.extend(x.into.iter().copied()); }
+    }
+    out.sort_unstable();
+    out
+}
+
+/// One empty row for a tract that is new.
+pub(crate) fn new_rows(f: &mut Fields, look: &Look) {
+    let lay: &Lay = &f.lay;
+    let district = look.given(&FIRST_FOOD);
+    for (id, t) in look.land.tracts.iter().skip(f.farms.len()) {
+        let p = &lay.place[id.index()];
+        let gone = !t.into.is_empty();
+        f.farms.push(Farm {
+            key: t.key,
+            gone,
+            area_ha: (t.area_m2 as f64 / M2) as f32,
+            plan: [(NONE, 0.0); FIELDS],
+            ..Farm::default()
+        });
+        f.town_of.push(NOWHERE);
+        f.water.push(p.water);
+        f.due.push(if gone || p.water { i32::MAX } else { next_turn(look, t.key, 365, "farm year") });
+        let ground = if p.water { [0.0; COVERS] } else { of_book(t) };
+        f.ground.push(ground);
+        // Wild ground is as full of food as it gets: what comes in and what is lost are even.
+        let good = 0.35 + 1.1 * p.good as f64;
+        let pool = |back: &Given, lost: &Given| (look.given(back) * good / look.given(lost) * district) as f32;
+        f.soils.push(Soil { food: [pool(&BACK_N, &LOST_N), pool(&BACK_P, &LOST_P), pool(&BACK_K, &LOST_K)], sweet: if p.limy { 1.0 } else { 0.6 } });
+        f.slots.push([Slot::default(); SLOTS]);
+        f.lives.push(Live { turf: 0.9, wild: 1.0, fish: p.fish * 0.8, ..Live::default() });
+        // A wild wood has trees of every age, and most of them old.
+        let stand = ground[WILD] * p.trees;
+        f.woods.push(Woods { kind: p.kind, ages: [0.06, 0.09, 0.12, 0.15, 0.58].map(|a| a * stand), ..Woods::default() });
+    }
+}

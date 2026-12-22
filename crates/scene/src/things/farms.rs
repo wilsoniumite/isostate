@@ -1,0 +1,258 @@
+//! Farmsteads among their fields, cabins at the edge of the woods, ranches on the range, and
+//! the few farm buildings that have a site of their own.
+//!
+//! The books hold how much of a tract is worked, by how many hands, with which beasts and
+//! machines. A picture of that is a house and a barn to every so many fields: small farms
+//! close together where fields are small, large ones far apart where they are wide. A
+//! farmstead stands where it always stood. Its places are strewn over the land as it was cut
+//! on the first day, so a tract that is split leaves them where they are.
+
+use super::around::{Around, STEEP, all_of};
+use super::index::Here;
+use super::put::*;
+use super::yard::Yard;
+use super::{given, inks, people, seen};
+use crate::GroundInk;
+use crate::fields::plan::field_ha;
+use crate::inner::Bench;
+use base::geo::Bounds;
+use base::*;
+use board::{Thing, TractLine};
+use kit::{Detail, FarmPart, House, Ink, Load, PersonState, PieceWhat, PlantPart, PlantWhat, State, Style, Vehicle, VehicleWhat};
+use land::{Site, Tract, Use, Wet};
+use planet::Climate;
+
+/// Places looked at on each tract of the first day. No farm country is so crowded that it
+/// would want more.
+const PLACES: usize = 48;
+
+pub(super) fn put(b: &mut Bench, here: &Here) {
+    let sight = here.sight;
+    let land = &sight.land;
+    // A yard reaches no further than this from the spot it is known by.
+    let reach = b.bounds.grown(130.0);
+    let ring = Ring(vec![reach.lo, Spot::new(reach.hi.x, reach.lo.y), reach.hi, Spot::new(reach.lo.x, reach.hi.y)]);
+    for id in land.tracts_in(&ring) {
+        let t = &land.tracts[id];
+        let Some(line) = sight.board.tracts.get(id) else { continue };
+        let many = farms(t, line);
+        if many == 0 { continue; }
+        for (key, at) in places(here, id, many) {
+            if reach.holds(at) { farm(b, here, id, t, line, many, key, at); }
+        }
+    }
+}
+
+/// Hectares that are ploughed, mown, grazed or planted.
+pub(super) fn worked_ha(t: &Tract) -> [f64; 2] {
+    let ha = |uses: &[Use]| seen::steps(uses.iter().map(|u| t.m2_of(*u)).sum::<i64>() as f64 / 10_000.0);
+    [ha(&[Use::Plough, Use::Meadow, Use::Orchard]), ha(&[Use::Pasture])]
+}
+
+/// How many farmsteads stand on a tract.
+pub(super) fn farms(t: &Tract, line: &TractLine) -> usize {
+    let [tilled, grazed] = worked_ha(t);
+    if tilled + grazed < 2.0 || line.market.is_none() { return 0; }
+    // The range is counted a tenth: it feeds a family from ten times the ground.
+    let counts = tilled + grazed * if tilled < grazed * 0.1 { 0.1 } else { 0.6 };
+    let hands = seen::steps(line.hands as f64);
+    // The size of the fields that are drawn round it.
+    let many = (counts / (field_ha(t, Some(line)) * given::FIELDS_A_FARM.value)).min(hands / given::HANDS_A_FARM.value);
+    // A lone family has land in several tracts, and its house stands on one of them.
+    if many < 1.0 { luck(t.key, "a lone farm").happens(many) as usize } else { (many.round() as usize).min(12) }
+}
+
+/// Where the farms of a tract stand: the first so many of the places of the land it was cut
+/// from that lie in it and are fit to live on.
+fn places(here: &Here, id: TractId, many: usize) -> Vec<(Key, Spot)> {
+    let land = &here.sight.land;
+    let mut first = id;
+    while let Some(parent) = land.tracts[first].from { first = parent; }
+    let (root, own) = (&land.tracts[first], &land.tracts[id]);
+    let around = Around::of(here, &own.edge.bounds().grown(40.0));
+    let box_ = root.edge.bounds();
+    let mut out: Vec<(Key, Spot)> = Vec::new();
+    for i in 0..PLACES {
+        if out.len() >= many { break; }
+        let key = root.key.and(i as u64);
+        let own_luck = luck(key, "a place for a farm");
+        let at = box_.lo;
+        let at = Spot::new(
+            at.x + ((box_.hi.x as f64 - at.x as f64) * own_luck.why("east").unit()) as i32,
+            at.y + ((box_.hi.y as f64 - at.y as f64) * own_luck.why("north").unit()) as i32,
+        );
+        if !own.edge.holds(at) { continue; }
+        let Some(u) = land.under(at) else { continue };
+        if u.wet != Wet::Dry || u.slope > STEEP { continue; }
+        // Not on top of the next farm, and not in anybody's way.
+        if out.iter().any(|o| o.1.far(at) < 190.0) { continue; }
+        let yard = Ring::rectangle(at, 84.0, 74.0, 0.0);
+        if !around.is_free_ring(here.sight, &yard, &all_of) { continue; }
+        out.push((key, at));
+    }
+    out
+}
+
+fn climate(t: &Tract) -> Climate { Climate::of(&t.warmth_c, &t.rain_mm) }
+
+pub(super) fn first_worked(t: &Tract) -> i32 {
+    t.held.iter().filter(|h| matches!(h.what, Use::Plough | Use::Meadow | Use::Pasture | Use::Orchard)).map(|h| h.since.year()).min().unwrap_or(1750)
+}
+
+/// The year in which somebody first worked the ground: the oldest farmland still held, and
+/// for the old country some generations before anybody wrote it down.
+fn begun(t: &Tract, own: Chance) -> i32 {
+    let since = first_worked(t);
+    if since <= 1752 { 1750 - own.why("how old the house is").below(90) as i32 } else { since + own.why("how soon they built").below(6) as i32 }
+}
+
+#[allow(clippy::too_many_arguments)]
+fn farm(b: &mut Bench, here: &Here, id: TractId, t: &Tract, line: &TractLine, many: usize, key: Key, at: Spot) {
+    let sight = here.sight;
+    let land = &sight.land;
+    let of = Thing::Tract(id);
+    let year = here.year;
+    let own = luck(key, "a farm");
+    let [tilled, grazed] = worked_ha(t);
+    let farm_ha = (tilled + grazed) / many as f64;
+    let range = grazed > tilled * 4.0 && farm_ha > 120.0;
+    let wooded = (t.m2_of(Use::Wood) + t.m2_of(Use::Wild)) as f64 > t.area_m2 as f64 * 0.6;
+    let sky = climate(t);
+    let old = begun(t, own);
+    // A house of wood is not for ever; one of stone may see three hundred years.
+    let lasts = if wooded { 70 } else { 170 };
+    let built = old + ((year - old).max(0) / lasts) * lasts;
+    let cabin = wooded && farm_ha < 25.0 && year - old < 60;
+
+    // The yard lies along the hill, its house looking down it.
+    let fall = land.under(at).map_or(0.0, |u| if u.slope > 0.02 { u.falls_to as f64 } else { own.why("which way it looks").between(0.0, maths::TAU) });
+    let f = Frame::new(at, fall + QUARTER);
+    let yard = Oblong::about(0.0, 0.0, if cabin { 34.0 } else { 62.0 }, if cabin { 30.0 } else { 50.0 });
+    b.taken.push((f.ring(yard), if cabin { GroundInk::Dirt } else { GroundInk::Yard }));
+    if !cabin { b.taken.push((f.ring(Oblong { u0: yard.u0, v0: yard.v0 - 12.0, u1: yard.u1 * 0.2, v1: yard.v0 }), GroundInk::Garden)); }
+
+    let (style, material) = match sky {
+        _ if cabin => (Style::Cabin, "timber"),
+        Climate::HotDesert | Climate::ColdDesert => (Style::CourtFlatRoof, "clay"),
+        Climate::DrySummer => (Style::WhiteLowTile, "limestone"),
+        Climate::Rainforest | Climate::Monsoon => (Style::RaisedDeepEaves, "timber"),
+        Climate::NorthernForest | Climate::Tundra | Climate::Ice => (Style::SteepNorth, "timber"),
+        Climate::Steppe if built > 1750 && year - old < 40 => (Style::Sod, "clay"),
+        _ if year >= 1960 && built >= 1960 => (Style::Bungalow, "bricks"),
+        _ => (Style::Farmhouse, ""),
+    };
+    let under = land.under(at).map_or(RockId(0), |u| u.rock);
+    let town = line.market.and_then(|m| here.face(m));
+    // Of what the houses of its market town are of, unless its climate says otherwise.
+    let material = sight.facts.materials.iter().find(|(_, m)| !material.is_empty() && sight.facts.goods[m.good].name == material).map(|m| m.0);
+    let wall = if style == Style::WhiteLowTile { Ink::Limewash } else if material.is_none() { town.as_ref().map_or(Ink::GreyStone, |f| if own.why("washed white").happens(0.35) { Ink::Limewash } else { f.wall }) } else { inks::wall(&sight.facts, material, under, built, own, own) };
+    let roof = match style {
+        Style::Cabin | Style::SteepNorth => Ink::DarkTimber,
+        Style::Sod => Ink::DryGrass,
+        Style::CourtFlatRoof => Ink::Limewash,
+        Style::RaisedDeepEaves => if year < 1930 { Ink::Thatch } else { Ink::Tin },
+        _ => if town.as_ref().is_some_and(|f| f.slates) { Ink::Slate } else if built < 1800 && own.why("thatched").happens(0.4) { Ink::Thatch } else { Ink::RedTile },
+    };
+    let hands = seen::steps(line.hands as f64);
+    let machines = seen::share(line.machines);
+    let empty = hands < 0.3;
+    let storeys = if matches!(style, Style::Farmhouse) { 2 } else { 1 };
+    let house = House { style, decade: decade(built), wide: 0, deep: 0, storeys, wall, roof, joined: [false; 2], shop: false, state: if empty { State::Empty } else { State::InUse } };
+    let stands = |b: &mut Bench, what: PieceWhat, u: f64, v: f64, faces: f64, n: i64| {
+        let spot = f.spot(u, v);
+        let [wide, deep] = takes(b, &what);
+        let item = Item::new(what, spot, faces, of).turn(turn_of(own.nth(n)));
+        // A barn is level though its yard is not; a rick or a cart stands as the ground does.
+        if wide.max(deep) < 12.0 || b.detail == Detail::Far { return item.put(b); }
+        let level = founded(b, &Frame::new(spot, faces - QUARTER).ring(Oblong::about(0.0, 0.0, wide, deep)));
+        item.level(level).put(b);
+    };
+    let (front, back) = (f.angle - QUARTER, f.angle + QUARTER);
+    // House at the garden, barns on the other sides, the yard open in the middle.
+    stands(b, PieceWhat::House(house), if cabin { 0.0 } else { -12.0 }, if cabin { 4.0 } else { yard.v0 + 10.0 }, front, 0);
+    if cabin {
+        stands(b, PieceWhat::Farm(FarmPart::Woodpile), 13.0, 2.0, front, 1);
+        if b.detail == Detail::Near && year < 1930 { stands(b, PieceWhat::Farm(FarmPart::Privy), -13.0, 11.0, front, 2); }
+        return;
+    }
+    let barn_year = (built + own.why("the barn came later").below(40) as i32).min(year);
+    let wide = (8.0 + farm_ha.sqrt() * 0.7).clamp(9.0, 16.0);
+    stands(b, PieceWhat::Farm(FarmPart::Barn { decade: decade(barn_year), wide: dm(wide, 2.0) }), 2.0, yard.v1 - 11.0, front, 3);
+    if range {
+        stands(b, PieceWhat::Farm(FarmPart::Corral), yard.u1 + 34.0, 0.0, front, 4);
+        b.taken.push((f.ring(Oblong::about(yard.u1 + 34.0, 0.0, 62.0, 48.0)), GroundInk::Dirt));
+    }
+    if b.detail == Detail::Far { return; }
+    // Later ages put their own beside what stands.
+    let beasts = line.herds.iter().map(|h| seen::steps(h.1 as f64)).sum::<f64>() / many as f64;
+    if tilled > 5.0 && machines < 0.55 && year < 1945 {
+        // Corn and hay in ricks, threshed and fed through the winter; some always stand.
+        let ricks = (tilled / many as f64 / 18.0).ceil().min(4.0) as usize;
+        for i in 0..ricks { stands(b, PieceWhat::Farm(FarmPart::Rick), yard.u1 - 8.0, yard.v0 + 8.0 + 11.5 * i as f64, f.angle + maths::PI, 5 + i as i64); }
+    }
+    // They stand outside the old yard, wherever no road or stream is in the way.
+    let mut wanted: Vec<(FarmPart, [f64; 2], [f64; 2], f64)> = Vec::new();
+    if (1885..1985).contains(&year) && farm_ha > 15.0 && !range { wanted.push((FarmPart::DutchBarn, [yard.u1 - 12.0, yard.v1 + 13.0], [48.0, 24.0], front)); }
+    if year >= 1960 && farm_ha > 40.0 {
+        let shed = dm((14.0 + farm_ha.sqrt()).min(42.0), 4.0);
+        wanted.push((FarmPart::SteelShed { wide: shed }, [-4.0, yard.v1 + 49.0], [shed as f64 / 10.0 * LARGE + 5.0, 45.0], front));
+    }
+    if year >= 1965 && beasts > 50.0 && !range { wanted.push((FarmPart::Parlour, [yard.u0 - 19.0, 4.0], [36.0, 64.0], f.angle)); }
+    if year >= 1930 && tilled / many as f64 > 80.0 { wanted.push((FarmPart::GrainStore, [yard.u1 + 18.0, yard.v0 + 14.0], [33.0, 28.0], back)); }
+    if !wanted.is_empty() {
+        let around = Around::of(here, &Bounds::of(&[at]).grown(150.0));
+        for (n, (part, [u, v], [w, d], faces)) in wanted.into_iter().enumerate() {
+            let ring = f.ring(Oblong::about(u, v, w, d));
+            if !around.is_free_ring(sight, &ring, &all_of) { continue; }
+            b.taken.push((ring, GroundInk::Yard));
+            stands(b, PieceWhat::Farm(part), u, v, faces, 20 + n as i64);
+        }
+    }
+    if year >= 1955 && beasts > 30.0 { stands(b, PieceWhat::Farm(FarmPart::Silo), yard.u0 + 8.0, yard.v1 - 8.0, front, 12); }
+    if empty { return; }
+    // What stands in the yard: a cart, a plough, a tractor.
+    let machine = if machines > 0.45 && year >= 1915 { VehicleWhat::Tractor } else { VehicleWhat::Cart };
+    let vehicle = Vehicle { what: machine, decade: decade(year - own.why("how old the machine is").below(15) as i32), load: if machine == VehicleWhat::Cart && own.why("loaded").happens(0.5) { Load::Sacks } else { Load::Empty } };
+    stands(b, PieceWhat::Vehicle(vehicle), -yard.u1 * 0.45, 3.0, f.angle, 15);
+    if b.detail != Detail::Near { return; }
+    if year < 1930 { stands(b, PieceWhat::Farm(FarmPart::Privy), yard.u0 + 5.0, yard.v0 + 5.0, front, 16); }
+    people::about(b, f.spot(4.0, 0.0), 1.0, 7.0, (hands / many as f64).round().clamp(1.0, 3.0) as usize, PersonState::Carrying, key, None, of);
+}
+
+// ---------------------------------------------------------------- farm buildings with a site
+
+/// Greenhouses, fish ponds, a beach where boats are drawn up, an ice house.
+pub(super) fn site(b: &mut Bench, here: &Here, id: SiteId, site: &Site) {
+    let of = Thing::Site(id);
+    let sight = here.sight;
+    let build = here.ix.built_on.get(&id).map(|x| x.0).or_else(|| here.ix.rising_on.get(&id)?.iter().find_map(|p| match &sight.board.projects[*p].what { board::ProjectWhat::Plant { build, .. } => Some(*build), _ => None }));
+    let name = build.and_then(|x| sight.facts.builds.get(x)).map_or("", |x| x.name.as_str());
+    let year = here.year;
+    let Some(mut yard) = Yard::of(site, 1.0) else { return };
+    let whole = yard.span();
+    let (frame, level) = (yard.frame, site.level_m);
+    let own = luck(site.key, "a farm building");
+    let ink = match name { "fish_landing" => GroundInk::Beach, "fish_ponds" => GroundInk::Meadow, "greenhouse" => GroundInk::Garden, _ => GroundInk::Yard };
+    b.taken.push((site.edge.clone(), ink));
+    let part = |what, w: f64, d: f64, t: f64, wall| PieceWhat::Plant(PlantPart { what, decade: decade(site.since.year()), wide: dm(w, 1.0), deep: dm(d, 1.0), tall: dm(t, 0.5), wall, state: State::InUse });
+    let area = site.edge.area_m2();
+    let mut row = |b: &mut Bench, what: PieceWhat, size: [f64; 2], many: usize| {
+        for i in 0..many {
+            let near = [whole.u0 + whole.wide() * ((i % 4) as f64 + 0.5) / 4.0, whole.v0 + whole.deep() * 0.5];
+            let Some((o, turned)) = yard.take_either(size[0] * LARGE, size[1] * LARGE, near, 1.2) else { break };
+            let [u, v] = o.middle();
+            Item::new(what.clone(), frame.spot(u, v), frame.angle - QUARTER + if turned { QUARTER } else { 0.0 }, of).turn(turn_of(own.nth(i as i64))).level(level).put(b);
+        }
+    };
+    match name {
+        "greenhouse" => row(b, part(PlantWhat::Glasshouse, 14.0, 5.0, 2.5, Ink::Glass), [14.0, 5.0], ((area / 900.0).ceil() as usize).clamp(1, 24)),
+        "fish_ponds" => row(b, part(PlantWhat::Pond, 18.0, 11.0, 0.5, Ink::Mud), [18.0, 11.0], ((area / 2600.0).ceil() as usize).clamp(1, 16)),
+        "fish_landing" => {
+            row(b, part(PlantWhat::Workshop, 5.0, 4.0, 2.8, Ink::DarkTimber), [5.0, 4.0], 2);
+            let boat = PieceWhat::Vehicle(Vehicle { what: VehicleWhat::Rowboat, decade: decade(year), load: Load::Empty });
+            row(b, boat, [1.6, 4.5], ((area / 300.0) as usize).clamp(2, 9));
+        }
+        "farmyard" | "" => row(b, PieceWhat::Farm(FarmPart::Barn { decade: decade(site.since.year()), wide: 140 }), [14.0, 7.5], ((area / 2400.0).ceil() as usize).clamp(1, 6)),
+        _ => row(b, part(PlantWhat::Workshop, 9.0, 6.0, 3.5, Ink::GreyStone), [9.0, 6.0], 1),
+    }
+}

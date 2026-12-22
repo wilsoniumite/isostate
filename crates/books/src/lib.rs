@@ -1,0 +1,411 @@
+//! Every coin, every load and every promise (design page 2, "Nothing comes from
+//! nothing"; page 11).
+//!
+//! Knows: who has how much coin, what lies in which store, who owes what to whom.
+//! Does not know: whether a payment is wise, or what anything is for.
+//! Promises: coin only moves. No purse and no store goes below nothing. A loaf that is
+//! eaten was baked. When a purse cannot pay everybody, the order is known: wages, rent
+//! and taxes, lenders, owners. The books can be checked at the end of any day, purse
+//! by purse and good by good.
+//!
+//! Books are parted by town, so that all towns can trade at the same time. What
+//! crosses from one town to another is settled at night, in a fixed order.
+//!
+//! # Whoever uses the books should know
+//!
+//! * **What a purse can pay** is its coin and the savings it can draw. When a purse is
+//!   short, whatever asks it to pay ([`BookAct::Pay`], a promise that falls due, a market
+//!   desk) draws on its savings first. Nobody has to fetch them beforehand. Banks are the
+//!   exception: they ask for their own coin at other banks by [`BookAct::Settle`].
+//! * **What falls due by itself:** wages, rents, dues, loans, supplies and what savers
+//!   asked for in vain. **What does not:** the share of an owner. Only whoever runs a
+//!   thing knows how much of its coin is left over, so they pay it out themselves, by
+//!   [`BookAct::Settle`] on the deal of each owner ([`Books::owners`]). It then goes by the
+//!   name of [`Why::Share`], and whoever is paid can tell it from a gift.
+//! * **What a loan owes** always counts everything: interest is added to `owed` on the
+//!   day a payment falls due, and a payment takes away from it. A loan without an end
+//!   (`until` is None) is still being paid out: its interest is added and nothing has to
+//!   be paid yet. That is how a plant is lent to while it rises. `lent` counts the coin
+//!   alone: what was paid out and has not come back before its time.
+//! * **Whoever is sent home keeps the claim on their wages.** A job that ends while wages
+//!   are owed on it stands on without hours until they are paid. Whoever adds up hours finds
+//!   nought there, and it cannot be taken up again.
+//! * **An id that leads nowhere** stops nobody: an act on it is [`BookDone::Refused`], and
+//!   [`Books::get_deal`] and its like answer None.
+//! * **A promise that has ended keeps its place for [`RESTS`] days** and then gives it to
+//!   a new one. A region makes some hundred thousand promises a year, and nobody asks in
+//!   1950 about a job of 1812. Its `key` tells it from the one that comes after.
+
+mod act;
+mod check;
+mod deal;
+mod desk;
+mod due;
+mod index;
+mod stock;
+
+use base::*;
+use facts::Catalogue;
+use index::Index;
+use serde::{Deserialize, Serialize};
+
+/// Working days in a week of seven. A price for hours is for one hour on each working
+/// day, so a week's wage is six of them. Custom and law change how long a day is, not how
+/// many there are.
+pub const WORKING_DAYS: i64 = 6;
+
+/// Days for which a promise that has ended can still be looked up. Longer than the longest
+/// time between two payments, a quarter, so whoever waits for one has noticed by then.
+pub const RESTS: i32 = 100;
+
+/// Before anything: no day of a game is earlier.
+const BEFORE: Day = Day(i32::MIN / 4);
+
+#[derive(Clone, Debug, Default, Serialize, Deserialize)]
+#[serde(from = "Written")]
+pub struct Books {
+    pub(crate) purses: Table<PurseId, Purse>,
+    pub(crate) stores: Table<StoreId, Store>,
+    pub(crate) deals: Table<DealId, Deal>,
+    pub(crate) tally: Tally,
+    /// The last day on which anything was entered.
+    pub(crate) morning: Day,
+    /// For finding things. Follows from the rest, so it is not kept but made again.
+    #[serde(skip_serializing)]
+    pub(crate) index: Index,
+}
+
+/// The books as they are kept.
+#[derive(Deserialize)]
+struct Written {
+    purses: Table<PurseId, Purse>,
+    stores: Table<StoreId, Store>,
+    deals: Table<DealId, Deal>,
+    tally: Tally,
+    morning: Day,
+}
+
+impl From<Written> for Books {
+    fn from(w: Written) -> Books {
+        let index = Index::build(&w.purses, &w.stores, &w.deals, w.morning);
+        Books { purses: w.purses, stores: w.stores, deals: w.deals, tally: w.tally, morning: w.morning, index }
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Purse {
+    pub owner: Party,
+    pub home: TownId,
+    pub coin: Coin,
+    pub closed: bool,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Store {
+    pub owner: Party,
+    pub town: TownId,
+    /// Only goods that are there, in the order of their ids.
+    pub goods: Vec<(GoodId, Amount)>,
+    pub closed: bool,
+}
+
+/// Where goods came from and went, and coin that a player or a mine added, for the
+/// check. One row a town, one column a good.
+#[derive(Clone, Debug, Default, Serialize, Deserialize)]
+pub struct Tally {
+    pub since: Day,
+    pub coin_at_start: Coin,
+    pub coin_added: Coin,
+    /// All since the first day, over the whole region.
+    pub goods: Table<GoodId, Through>,
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Through { pub at_start: Amount, pub came: Amount, pub went: Amount }
+
+/// Why coin or goods moved. The record sums by it, and every card that says "what it
+/// spent" reads it.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
+pub enum Why {
+    // Coin
+    Bought(WareId), Wages, Rent, Interest, Repaid, Lent, Saved, Drawn, Share, Tax, Relief, Pension, PublicPay,
+    Toll, Freight, Compensation, Inherited, Moved, Founded, WoundUp, ByHand,
+    // Goods. `Built` is also said of coin that was spent on building and mending, where
+    // somebody adds up what they spent.
+    Grown, Dug, Made, UsedUp, Eaten, Burnt, Built, Spoiled, Lost, Shipped, Sold, Scrapped,
+}
+
+// ---------------------------------------------------------------- promises
+
+/// Something owed from one to another over time. A job, a lease, a loan, savings at a
+/// bank, a standing order, a pension: one more kind is one more [`Terms`].
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct Deal {
+    pub key: Key,
+    /// Who pays, and from which purse.
+    pub from: Party,
+    pub from_purse: PurseId,
+    /// Who is paid, and into which purse.
+    pub to: Party,
+    pub to_purse: PurseId,
+    pub terms: Terms,
+    pub since: Day,
+    /// When it lapses or has to be agreed anew.
+    pub until: Option<Day>,
+    /// Paid every so many days, counted from `since`.
+    pub every: i32,
+    /// Due and not paid.
+    pub behind: Coin,
+    pub missed: u16,
+    pub ended: Option<Day>,
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub enum Terms {
+    /// So many hours a day of a trade, at a wage.
+    ///
+    /// With no hours it is over, and only wages that were not paid are still to come.
+    Job { trade: TradeId, hours_a_day: Amount, wage: Price },
+    /// Rooms, or ground under a works or a farm.
+    Lease { what: Leased, a_month: Coin },
+    /// `lent` is coin that was paid out and has not come back early; `owed` is all of it, with
+    /// the interest.
+    Loan { kind: facts::LoanKind, lent: Coin, owed: Coin, rate: Price, days: i32, against: Pledge },
+    /// What a bank owes a saver. Can be asked for on any day. What was asked for and not
+    /// there stands in `behind`, and is tried again every morning.
+    Savings { owed: Coin },
+    /// Goods brought at an agreed price, out of the store of whoever is paid into the
+    /// store of whoever pays, both in the payer's town. Only what is brought is paid.
+    Supply { good: GoodId, a_week: Amount, price: Price },
+    /// So many parts in a thousand of what is left over. Never falls due by itself: whoever
+    /// runs the thing works out what is left and pays each owner by [`BookAct::Settle`].
+    Owned { of: Party, parts: u32 },
+    /// Owed by law: a pension, relief, a rate on ground.
+    Dues { a_month: Coin, why: Why },
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub enum Leased { Rooms { street: StreetId, rooms: u32 }, Site(SiteId), Farm { tract: TractId, m2: i64 } }
+
+/// What a lender can take if a loan is not paid.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub enum Pledge { Goods(StoreId), Works(WorksId), Ground(TractId), Link(LinkId), Houses(StreetId), Taxes, Project(ProjectId) }
+
+/// Who comes first when a purse cannot pay all it owes on one day.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
+pub enum Rank { Wages, RentAndTax, Lenders, Savers, Owners }
+
+impl Terms {
+    /// A supplier who has not been paid yet is a lender like others.
+    pub fn rank(&self) -> Rank { deal::rank(self) }
+    /// What a payment on it is called. A payment on a loan is part interest, part paying
+    /// back; it goes by the second name.
+    pub fn why(&self) -> Why { deal::why(self) }
+}
+
+impl Deal {
+    /// Pounds a payer has to find for it in a year of 365 days, as the terms stand. Nought
+    /// for savings and shares, which nobody can foresee.
+    pub fn a_year(&self) -> f64 { deal::a_year(self) }
+}
+
+/// What came of a promise on the day it fell due. For a job without hours: wages of days long
+/// worked. For savings: coin that a saver had
+/// asked for before, or that was drawn this morning because their purse was short.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Kept { pub deal: DealId, pub due: Coin, pub paid: Coin }
+
+// ---------------------------------------------------------------- acting
+
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub enum BookAct {
+    /// A purse and a store for somebody new. They can be used from the next day.
+    Open { owner: Party, town: TownId },
+    /// Closes them, once what was in them has been passed on. Refused while coin or goods
+    /// are left, or while somebody still owes them. What they owe ends with them: a claim
+    /// on an empty purse is worth nothing.
+    Close { owner: Party },
+    /// People and works move, or a district comes under another town. The purse and store
+    /// they have had longest go along with everything else they keep in that same town; a
+    /// merchant's shelves elsewhere stay.
+    Rehome { owner: Party, home: TownId },
+    /// Pays as much of `most` as the purse can, savings and all.
+    Pay { from: PurseId, to: PurseId, most: Coin, why: Why },
+    /// Moves as much of `most` as is there.
+    Move { from: StoreId, to: StoreId, good: GoodId, most: Amount, why: Why },
+    /// Carries out a run of a recipe, a harvest or a meal: takes everything in `takes`
+    /// or, if some is missing, the same smaller share of all; then adds that share of
+    /// `gives`.
+    Run { store: StoreId, takes: Vec<(GoodId, Amount)>, gives: Vec<(GoodId, Amount)>, why: Why },
+    /// Writes a promise down. No coin moves, with one exception: savings agreed with
+    /// something `owed` are opened by paying that in, as far as the saver has it. Whoever
+    /// already has a savings book at that bank, or shares in that firm, gets them added to
+    /// it and hears its number.
+    Agree(Deal),
+    /// Changes the terms of a deal that stands, by consent. What is owed on a loan or
+    /// savings stays what it is, whatever the new terms say: that changes only by coin
+    /// ([`BookAct::Settle`]) or by a loss ([`BookAct::WriteOff`]). A loan agreed anew has
+    /// nothing behind: what was missed is part of what is owed, and with a last day it is all
+    /// paid back in even payments from now on. Refused for a job that is over.
+    Alter { deal: DealId, terms: Terms, until: Option<Day> },
+    /// Ends it. Wages, rents and dues are paid up to today first, as far as the purse
+    /// goes. Wages that are still behind then stay owed, and fall due every week until they
+    /// are paid; rents and dues that are behind are lost to whoever was owed. A loan is paid
+    /// off and savings are paid out; if the purse cannot do it all, the rest stands.
+    End { deal: DealId },
+    /// Pays off so much of a loan, or puts into or takes out of savings.
+    ///
+    /// More than nought pays off a loan, or puts coin into savings. Whoever brings all that
+    /// is owed on a loan pays the interest up to today with it, and is rid of it. Less than
+    /// nought is the other way: the lender pays out so much more, or the saver takes so much
+    /// out. On anything else it pays what is behind; on shares it pays the owner so much.
+    Settle { deal: DealId, coin: Coin },
+    /// Everything somebody owned or owed passes to somebody else. Coin and debts go to the
+    /// new owner's purse at `home`, or to the one they have had longest if they have none
+    /// there. Goods stay in the town where they lie, in a store of the new owner. What the
+    /// two owed each other is settled by it, and shares in somebody who has passed on
+    /// everything are worth nothing and end.
+    PassOn { from: Party, to: Party, home: TownId },
+    /// By the player, or silver from a mine to the mint. Counted apart.
+    Coin { purse: PurseId, coin: Coin },
+    /// Lets go of so much that is owed on a loan or on savings. No coin moves: it is a
+    /// loss, and it lands on whoever was owed. As an amount to take off, and not as a new
+    /// sum, so that a payment on the same day is not undone.
+    WriteOff { deal: DealId, coin: Coin },
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub enum BookDone {
+    Opened(PurseId, StoreId),
+    Paid(Coin),
+    Moved(Amount),
+    /// Which share of the run could be carried out.
+    Ran(f64),
+    Agreed(DealId),
+    Done,
+    Refused,
+}
+
+impl Books {
+    pub fn new(all: &Catalogue) -> Books {
+        Books {
+            tally: Tally { since: BEFORE, goods: Table::filled(all.goods.len(), Through::default()), ..Tally::default() },
+            morning: BEFORE,
+            ..Books::default()
+        }
+    }
+
+    /// The purse somebody has in a town. A new one if they have none there.
+    pub fn open_purse(&mut self, owner: Party, home: TownId) -> PurseId { act::open_purse(self, owner, home) }
+    /// The store somebody has in a town. A new one if they have none there.
+    pub fn open_store(&mut self, owner: Party, town: TownId) -> StoreId { act::open_store(self, owner, town) }
+    /// Closes them, once what was in them has been passed on.
+    pub fn close(&mut self, owner: Party) {
+        let today = self.morning;
+        act::close(self, owner, today);
+    }
+    /// People and works move, or a district comes under another town.
+    pub fn rehome(&mut self, owner: Party, home: TownId) { act::rehome(self, owner, home) }
+
+    /// For an id out of the books themselves. One that came from somewhere else is asked for
+    /// with [`Books::get_purse`].
+    pub fn purse(&self, id: PurseId) -> &Purse { &self.purses[id] }
+    pub fn get_purse(&self, id: PurseId) -> Option<&Purse> { self.purses.get(id) }
+    /// Nothing where there is no such purse.
+    pub fn coin(&self, id: PurseId) -> Coin { self.purses.get(id).map_or(Coin::NONE, |p| p.coin) }
+    /// Everybody's open purses, in the order of their ids.
+    pub fn purses(&self) -> impl Iterator<Item = (PurseId, &Purse)> + '_ { self.purses.iter().filter(|(_, p)| !p.closed) }
+    /// Open ones, the oldest first.
+    pub fn purses_of(&self, owner: Party) -> Vec<PurseId> { self.index.of(owner).map(|o| o.purses.clone()).unwrap_or_default() }
+    pub fn purse_at(&self, owner: Party, town: TownId) -> Option<PurseId> {
+        self.index.of(owner)?.purses.iter().copied().find(|p| self.purses[*p].home == town)
+    }
+    /// For an id out of the books themselves, as with [`Books::purse`].
+    pub fn store(&self, id: StoreId) -> &Store { &self.stores[id] }
+    pub fn get_store(&self, id: StoreId) -> Option<&Store> { self.stores.get(id) }
+    /// Everybody's open stores, in the order of their ids.
+    pub fn stores(&self) -> impl Iterator<Item = (StoreId, &Store)> + '_ { self.stores.iter().filter(|(_, s)| !s.closed) }
+    /// Open ones, the oldest first.
+    pub fn stores_of(&self, owner: Party) -> Vec<StoreId> { self.index.of(owner).map(|o| o.stores.clone()).unwrap_or_default() }
+    pub fn store_at(&self, owner: Party, town: TownId) -> Option<StoreId> {
+        self.index.of(owner)?.stores.iter().copied().find(|s| self.stores[*s].town == town)
+    }
+    pub fn has(&self, id: StoreId, good: GoodId) -> Amount { self.stores.get(id).map_or(Amount::NONE, |s| stock::has(&s.goods, good)) }
+    /// For an id out of the books themselves, as with [`Books::purse`].
+    pub fn deal(&self, id: DealId) -> &Deal { &self.deals[id] }
+    pub fn get_deal(&self, id: DealId) -> Option<&Deal> { self.deals.get(id) }
+    pub fn deals(&self) -> impl Iterator<Item = (DealId, &Deal)> + '_ { self.deals.iter().filter(|(_, d)| d.ended.is_none()) }
+    /// Deals still standing in which somebody pays, and those in which they are paid.
+    pub fn owes(&self, who: Party) -> Vec<DealId> { self.index.of(who).map(|o| o.owes.clone()).unwrap_or_default() }
+    pub fn is_owed(&self, who: Party) -> Vec<DealId> { self.index.of(who).map(|o| o.owed.clone()).unwrap_or_default() }
+    /// Hours a day of a trade that somebody has hired. Makes no list, so it can be asked often.
+    pub fn hired(&self, who: Party, trade: TradeId) -> Amount {
+        let Some(list) = self.index.of(who) else { return Amount::NONE };
+        list.owes.iter().map(|id| match self.deals[*id].terms {
+            Terms::Job { trade: t, hours_a_day, .. } if t == trade => hours_a_day,
+            _ => Amount::NONE,
+        }).sum()
+    }
+    /// Who owns somebody, into which purse they are paid, and how many parts each has. The
+    /// parts of all of them together are the whole, whatever they add up to.
+    pub fn owners(&self, of: Party) -> Vec<(DealId, Party, PurseId, u32)> {
+        let Some(list) = self.index.of(of) else { return Vec::new() };
+        list.owes.iter().filter_map(|id| {
+            let d = &self.deals[*id];
+            match d.terms {
+                Terms::Owned { of: o, parts } if o == of && parts > 0 => Some((*id, d.to, d.to_purse, parts)),
+                _ => None,
+            }
+        }).collect()
+    }
+    /// What a purse can pay: its coin, and savings it can draw today.
+    pub fn can_pay(&self, purse: PurseId) -> Coin { act::can_pay(self, purse) }
+
+    /// The only door. Never fails halfway.
+    pub fn act(&mut self, act: BookAct, day: Day) -> BookDone { act::act(self, act, day) }
+    /// One desk for each town, to be worked at the same time. A desk refuses purses and
+    /// stores of other towns.
+    pub fn desks(&mut self, towns: usize) -> Vec<Desk<'_>> { desk::desks(self, towns) }
+    /// Pays what falls due today, all purses at once, each in the order of [`Rank`]. Within
+    /// one rank everybody gets the same share of what they are owed. Every purse pays from
+    /// what it had this morning, so what it is paid today it can spend today and not owe
+    /// before. In the order of the purses that pay.
+    pub fn fall_due(&mut self, day: Day) -> Vec<Kept> { due::fall_due(self, day) }
+    /// A day's spoiling in every store.
+    pub fn spoil(&mut self, all: &Catalogue, day: Day) { stock::spoil(self, all, day) }
+    pub fn tally(&self) -> &Tally { &self.tally }
+    /// Purse by purse and good by good. Anything found is a fault in the game, and the
+    /// game stops there.
+    pub fn check(&self, all: &Catalogue) -> Vec<Fault> { check::check(self, all) }
+}
+
+/// A name for good for anybody who acts, for asking their luck.
+pub fn key_of_party(who: Party) -> Key {
+    let (kind, at) = index::place(who);
+    Key((kind as u64) << 40 | at as u64)
+}
+
+/// The part of the books that belongs to one town, for one thread of work.
+pub struct Desk<'a> {
+    pub town: TownId,
+    /// In the order of their ids.
+    pub(crate) purses: Vec<(PurseId, &'a mut Purse)>,
+    pub(crate) stores: Vec<(StoreId, &'a mut Store)>,
+    /// Savings books at the bank of this town, by the purse of the saver.
+    pub(crate) savings: Vec<(PurseId, &'a mut Deal)>,
+}
+
+impl Desk<'_> {
+    /// What a purse can pay here and now: its coin, and what it could draw from the bank
+    /// of this town. Nothing for a purse of another town.
+    pub fn coin(&self, id: PurseId) -> Coin { desk::coin(self, id) }
+    pub fn has(&self, id: StoreId, good: GoodId) -> Amount { desk::has(self, id, good) }
+    /// Pays as much of `most` as the purse can, drawing on savings when it runs out, and
+    /// says how much that was.
+    pub fn pay(&mut self, from: PurseId, to: PurseId, most: Coin) -> Coin { desk::pay(self, from, to, most) }
+    pub fn shift(&mut self, from: StoreId, to: StoreId, good: GoodId, most: Amount) -> Amount { desk::shift(self, from, to, good, most) }
+}
+
+/// `what` is a key in the words files: "books.fault.below_nought".
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct Fault { pub what: String, pub who: Option<Party>, pub good: Option<GoodId>, pub by: i64 }

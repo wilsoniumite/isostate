@@ -1,0 +1,224 @@
+//! The order of a day, as the door gives it, and the lists that are kept from one day to the
+//! next so that nothing has to be fetched afresh.
+
+use crate::acts::Turn;
+use crate::joined::Lines;
+use crate::market_day::{Hall, Slip, Stalls, in_order};
+use crate::paid::Crowd;
+use crate::parts::{MANY, take_calls};
+use crate::wares::Met;
+use crate::{DayPaper, Stopped, World};
+use base::*;
+use board::{Call, CostLine, Done, Edit, Happening, Night, Received, TradeDone, Tray};
+use rayon::prelude::*;
+use std::cmp::Reverse;
+
+/// Square metres that go from one town to a new one.
+struct Moved { from: TownId, to: TownId, m2: i64 }
+
+/// Room to work in, and what can be worked out again from the rest. None of it is kept with
+/// a game, and nothing that anybody decides may hang on whether it was there before.
+#[derive(Default)]
+pub(crate) struct Bench {
+    // Worked out from the board. Made again by [`World::wake`].
+    pub stalls: Stalls,
+    pub crowd: Crowd,
+    /// Worked out from the ways, when it is asked for.
+    pub lines: Lines,
+
+    // Emptied every day.
+    pub turns: [Vec<Turn>; 3],
+    pub asks: Vec<Slip>,
+    pub bids: Vec<Slip>,
+    pub halls: Vec<Hall>,
+    pub trades: Vec<TradeDone>,
+    pub received: Vec<Received>,
+    pub marks: Vec<(u64, u32)>,
+    done: Done,
+    spare: Vec<Tray>,
+}
+
+impl Bench {
+    /// So many empty trays, used ones first.
+    fn trays(&mut self, many: usize) -> Vec<Tray> { (0..many).map(|_| self.spare.pop().unwrap_or_default()).collect() }
+
+    fn put_away(&mut self, trays: Vec<Tray>) {
+        for mut t in trays {
+            if self.spare.len() >= 2 * MANY {
+                break;
+            }
+            t.book.clear();
+            t.ground.clear();
+            t.ways.clear();
+            t.asks.clear();
+            t.bids.clear();
+            t.calls.clear();
+            t.tells.clear();
+            self.spare.push(t);
+        }
+    }
+}
+
+impl World {
+    pub(crate) fn live(&mut self, edits: &[Edit]) -> Result<DayPaper, Stopped> {
+        self.day = self.day + 1;
+        let day = self.day;
+        let mut news = std::mem::take(&mut self.before);
+        let mut done = std::mem::take(&mut self.bench.done);
+
+        // 1. Morning: what falls due, what spoils, what the player changes.
+        self.coin.fade();
+        done.kept = self.books.fall_due(day);
+        self.note_kept(&done.kept);
+        self.books.spoil(&self.facts, day);
+        self.by_hand(edits, &mut done, &mut news);
+
+        // 2. Everybody acts, on last night's board. What was asked for while hearing
+        //    yesterday lies on the first trays.
+        let mut trays = std::mem::take(&mut self.carried);
+        let new = trays.len();
+        trays.append(&mut self.bench.trays(MANY));
+        {
+            let look = look!(self);
+            self.parts.act(&look, &mut trays[new..]);
+        }
+        let mut tomorrow = Vec::new();
+        take_calls(&mut trays, &mut tomorrow);
+        trays.iter_mut().for_each(|t| news.append(&mut t.tells));
+
+        // 3. It is carried out, and then today's markets meet.
+        done.calls.append(&mut self.calls);
+        self.carry_out(&mut trays, &mut done);
+        self.markets(&trays, &mut done);
+        self.bench.put_away(trays);
+
+        // 4. and 5. Everybody hears of it, and the board is written.
+        self.evening(done, tomorrow, &mut news, false);
+
+        let month_end = day.is_month_end();
+        if month_end {
+            self.month()?;
+        }
+        Ok(DayPaper { day, happenings: news, month_end })
+    }
+
+    /// The end of a day: everybody hears what came of it and posts. `tomorrow` holds what was
+    /// called while acting. On the day on which a region is laid out no market was held.
+    pub(crate) fn evening(&mut self, mut done: Done, mut tomorrow: Vec<Call>, news: &mut Vec<Happening>, first: bool) {
+        in_order(&self.bench.received, |r| books::key_of_party(r.to).0, &mut self.bench.marks, &mut done.received);
+        self.bench.received.clear();
+
+        let mut trays = self.bench.trays(MANY);
+        {
+            let look = look!(self);
+            self.parts.hear(&look, &done, &mut trays);
+        }
+        // What somebody tells or calls because of today is out tonight; what they want done
+        // waits until tomorrow.
+        take_calls(&mut trays, &mut tomorrow);
+        trays.iter_mut().for_each(|t| news.append(&mut t.tells));
+        let moved = self.land_of_new_towns(done.calls.iter().chain(&tomorrow));
+        self.calls = tomorrow;
+        self.carried = trays;
+
+        done.book.clear();
+        done.ground.clear();
+        done.ways.clear();
+        done.calls.clear();
+        done.kept.clear();
+        self.bench.done = done;
+
+        self.night(news, first, &moved);
+    }
+
+    /// Land that goes to towns which are not on the board yet, and whose it was. Called today,
+    /// or heard today where a player founded the town this morning.
+    fn land_of_new_towns<'c>(&self, calls: impl Iterator<Item = &'c Call>) -> Vec<Moved> {
+        let known = self.board.towns.len();
+        calls
+            .filter_map(|call| match call {
+                Call::District { tract, from: Some(from), to } if to.index() >= known => {
+                    Some(Moved { from: *from, to: *to, m2: self.land.tracts.get(*tract).map_or(0, |t| t.area_m2) })
+                }
+                _ => None,
+            })
+            .collect()
+    }
+
+    /// The town that most of a new one's land came from; of a town in the wild, the nearest.
+    /// None where it is the first of all.
+    fn mother_of(&self, new: TownId, moved: &[Moved]) -> Option<TownId> {
+        let mut gave: Vec<(TownId, i64)> = Vec::new();
+        for m in moved.iter().filter(|m| m.to == new && m.from < new) {
+            match gave.iter_mut().find(|g| g.0 == m.from) {
+                Some(g) => g.1 += m.m2,
+                None => gave.push((m.from, m.m2)),
+            }
+        }
+        let most = gave.into_iter().max_by_key(|g| (g.1, Reverse(g.0))).map(|g| g.0);
+        let at = self.board.towns[new].middle;
+        let nearest = || self.board.towns_alive().filter(|t| t.0 < new).min_by(|a, b| a.1.middle.far(at).total_cmp(&b.1.middle.far(at)).then(a.0.cmp(&b.0))).map(|t| t.0);
+        most.or_else(nearest)
+    }
+
+    /// Writes the board for tomorrow.
+    fn night(&mut self, news: &mut Vec<Happening>, first: bool, moved: &[Moved]) {
+        let day = self.day;
+        if !first {
+            let met: Vec<&[(WareId, Met)]> = self.bench.halls.iter().map(|h| h.met.as_slice()).collect();
+            self.figures.evening(&mut self.board.wares, &met, day, &self.facts, &self.givens, news);
+        }
+
+        self.board.day = day;
+        let night = Night {
+            day,
+            facts: &self.facts,
+            givens: &self.givens,
+            books: &self.books,
+            land: &self.land,
+            ways: &self.ways,
+            chance: Chance::new(self.seed),
+        };
+        self.parts.post(&night, &mut self.board);
+
+        // Rows for the towns that were founded today. They have a market from tomorrow, and
+        // begin with the prices of the town their land came from, the older town first.
+        let (had, towns) = (self.board.costs.rows(), self.board.towns.len());
+        self.board.wares.grow_to(towns);
+        self.board.costs.grow_to(towns);
+        self.figures.make_room(towns, &self.facts);
+        for new in (had..towns).map(TownId::new) {
+            if let Some(old) = self.mother_of(new, moved) {
+                self.figures.go_by(&mut self.board.wares, new, old);
+            }
+        }
+        self.wake();
+
+        // Each town is counted and reckoned once a week, on a weekday of its own, and a new
+        // one at once.
+        let chance = Chance::new(self.seed);
+        let due: Vec<bool> = self
+            .board
+            .towns
+            .iter()
+            .map(|(id, t)| {
+                let weekday = chance.who(t.key).why("the day on which its costs are reckoned").below(7) as i32;
+                t.gone.is_none() && (first || id.index() >= had || day.of_week() == weekday)
+            })
+            .collect();
+        self.figures.count(&mut self.board.wares, &self.books, &due, &self.facts);
+        self.coin.page(&mut self.board.paid);
+
+        // Last, because it reads what all the others have written.
+        let reckoned: Vec<(TownId, Vec<CostLine>)> = {
+            let look = look!(self);
+            let today: Vec<TownId> = due.iter().enumerate().filter(|(_, due)| **due).map(|(n, _)| TownId::new(n)).collect();
+            today.into_par_iter().with_max_len(1).map(|town| (town, cost::of_town(&look, town))).collect()
+        };
+        for (town, row) in reckoned {
+            for (line, new) in self.board.costs.row_mut(town).iter_mut().zip(row) {
+                *line = new;
+            }
+        }
+    }
+}

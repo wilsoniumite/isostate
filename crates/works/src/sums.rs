@@ -1,0 +1,261 @@
+//! What a maker reckons with: what is known here, what things fetch and cost here, and what
+//! one run comes to. Everything is added up by `cost`; this only asks it the right thing.
+
+use crate::given::*;
+use crate::machine;
+use crate::memory::*;
+// Also a line on the ground, in `base`. Here it is a plant.
+use crate::memory::Line;
+use base::*;
+use board::{Board, Look, WareLine};
+pub use cost::day_hours;
+use cost::{RunAsk, RunCost};
+use facts::{BuildKind, Task, Travels};
+use market::{Habit, Seen};
+
+// ---------------------------------------------------------------- the board
+
+/// A line of the board, or an empty one for a town that has none yet.
+pub fn ware_line(board: &Board, town: TownId, ware: WareId) -> WareLine {
+    if town.index() < board.wares.rows() && ware.index() < board.wares.columns() { board.wares[(town, ware)] } else { WareLine::default() }
+}
+pub fn good_line(look: &Look, town: TownId, good: GoodId) -> WareLine {
+    ware_line(look.board, town, look.facts.find.good_ware[good])
+}
+
+/// What somebody expects a good to fetch here, in pounds. None where nobody sells it and
+/// they have no cost of their own to go by.
+pub fn expects(look: &Look, mind: &Habit, town: TownId, good: GoodId, own_cost: Option<f64>) -> Option<f64> {
+    let w = good_line(look, town, good);
+    let seen = Seen { last: w.price, slow: w.slow, year_ago: w.year_ago };
+    mind.expects(&seen, own_cost.map(Price::from_f64)).map(Price::to_f64).filter(|p| *p > 0.0)
+}
+
+/// What a good fetched here at the last market; where nobody sold any, the most that somebody
+/// offered who went home without. For what is decided for one week.
+fn fetched(look: &Look, town: TownId, good: GoodId) -> Option<f64> {
+    let w = good_line(look, town, good);
+    w.price.or(w.turned_away).map(Price::to_f64).filter(|p| *p > 0.0)
+}
+
+/// The trade that carries when nobody else is named.
+pub fn hauler(look: &Look) -> Option<TradeId> {
+    look.facts.trades.iter().find(|(_, t)| t.usual_for.contains(&Task::Hauling)).map(|(id, _)| id)
+}
+
+/// The weekday on which a ware meets its buyers in a town.
+pub fn weekday(look: &Look, town: TownId, ware: WareId) -> u8 {
+    if look.board.towns.get(town).is_none() { return look.day.of_week() as u8; }
+    let mut then = *look;
+    for ahead in 0..7 {
+        then.day = look.day + ahead;
+        if then.meets(town, ware) { return then.day.of_week() as u8; }
+    }
+    look.day.of_week() as u8
+}
+
+// ---------------------------------------------------------------- what is known
+
+pub fn known(look: &Look, town: TownId, ideas: &[IdeaId]) -> bool {
+    ideas.is_empty() || (town.index() < look.board.known.rows() && ideas.iter().all(|i| look.board.knows(town, *i)))
+}
+
+/// How good a town is at a way of making: as good as it is at the least known of the
+/// ideas in it. What everybody has always known is known well.
+pub fn town_skill(look: &Look, town: TownId, recipe: RecipeId) -> f64 {
+    let knows = &look.facts.recipes[recipe].knows;
+    if town.index() >= look.board.known.rows() { return 1.0; }
+    knows.iter().map(|i| look.board.known[(town, *i)].skill as f64).fold(1.0, f64::min)
+}
+
+/// The plant a works here would need for a recipe. None where it is no work for a works:
+/// not known, forbidden, done at a kitchen table, a farmer's, or the council's.
+pub fn plant_for(look: &Look, town: TownId, recipe: RecipeId) -> Option<BuildId> {
+    let r = &look.facts.recipes[recipe];
+    let plant = plant_of(look, recipe)?;
+    (known(look, town, &r.knows) && known(look, town, &look.facts.builds[plant].knows)).then_some(plant)
+}
+
+/// The same, whether or not anybody has heard of it.
+pub fn plant_of(look: &Look, recipe: RecipeId) -> Option<BuildId> {
+    let r = &look.facts.recipes[recipe];
+    if r.forbidden || r.at_home || r.makes.is_empty() || r.runs_a_year <= 0.0 || r.makes[0].1 <= 0.0 { return None; }
+    let plant = r.plant?;
+    // Farms are the land's, homes the towns', and schools, hospitals and waterworks the
+    // councils'.
+    let ours = matches!(
+        look.facts.builds[plant].kind,
+        BuildKind::Plant | BuildKind::Mine | BuildKind::Shop | BuildKind::Office | BuildKind::Water | BuildKind::Net
+    );
+    ours.then_some(plant)
+}
+
+// ---------------------------------------------------------------- one run
+
+/// What a run would take and cost here. With `only_run` for whoever has the plant already.
+/// A plant burns the fuel its grate was built for. The parts are pounds for one measure of
+/// the main product, as on every card; what falls off beside it and is sold pays for a part of
+/// the goods.
+#[allow(clippy::too_many_arguments)]
+pub fn run_of(look: &Look, town: TownId, recipe: RecipeId, size: f64, runs_a_year: f64, skill: Option<f64>, fuel: Option<GoodId>, patience: f64, river_kw: f64, only_run: bool) -> Option<RunCost> {
+    let ask = RunAsk { recipe, town, runs_a_year: runs_a_year.max(1e-6), size, skill, patience, river_kw, ground: None, only_run };
+    let mut sum = match fuel {
+        Some(fuel) => cost::run_burning(look, &ask, fuel)?,
+        None => cost::run(look, &ask)?,
+    };
+    let out = look.facts.recipes[recipe].makes[0].1 as f32;
+    let p = &mut sum.parts;
+    p.goods -= sum.beside as f32;
+    for part in [&mut p.goods, &mut p.fuel, &mut p.wages, &mut p.ground, &mut p.wear, &mut p.waiting, &mut p.carriage] { *part /= out; }
+    sum.whole.is_finite().then_some(sum)
+}
+
+/// Tonnes of a list of goods that go through a gate on wheels or on foot. What comes by a
+/// pipe or a wire does not.
+pub fn load_t(look: &Look, list: &[(GoodId, f64)]) -> f64 {
+    let goods = &look.facts.goods;
+    list.iter().filter(|x| !matches!(goods[x.0].travels, Travels::Never | Travels::Pipe | Travels::Wire)).map(|(g, a)| a * goods[*g].weight_t).sum()
+}
+
+/// Tonnes that come and go for one measure of the main product, before anybody knows with
+/// what it will be heated.
+pub fn load_each(look: &Look, recipe: RecipeId) -> f64 {
+    let r = &look.facts.recipes[recipe];
+    (load_t(look, &r.makes) + load_t(look, &r.takes)) / r.makes[0].1
+}
+
+/// Reckons a plant's run afresh, at today's prices, at the pace it has and with the machines
+/// that are there.
+pub fn reckon(line: &Line, w: &Workplace, look: &Look) -> Option<(RunSum, Option<GoodId>)> {
+    let facts = look.facts;
+    let out = line.out(facts);
+    let could = facts.recipes[line.recipe].runs_a_year * line.size;
+    // A plant that does little has its overseers to pay all the same, but nobody would
+    // reckon its bread dear on the one week it stood still.
+    let pace = (line.wished.max(line.runs) * WEEKS_IN_YEAR).clamp(could * 0.25, could.max(1e-6));
+    // Small ones are each as large as they are, however many there are, and the one river
+    // turns the wheels of all of them.
+    let n = line.count.max(1) as f64;
+    let kw = w.river.map_or(0.0, |r| r.1 as f64) / n;
+    let mut sum = run_of(look, w.town, line.recipe, line.size / n, pace / n, Some(line.skill as f64), line.fuel, w.mind.patience, kw, true)?;
+    let helps = machine::in_a_run(look, w.town, line.recipe, &sum);
+    let helps = machine::as_it_stands(look, line, pace, out, &mut sum, helps);
+    let mut hands = std::mem::take(&mut sum.hands);
+    let mut gross = sum.whole + sum.beside;
+    let mut parts = sum.parts;
+    let mut each = sum.each;
+    if w.road.tonne > 0.0
+        && let Some(carter) = hauler(look)
+    {
+        // Whoever stands outside the town pays hands to bring the loads in and out. What one
+        // plant under this roof hands to the next goes nowhere.
+        let made = |g: GoodId| w.lines.iter().any(|l| l.cold.is_none() && of(&facts.recipes[l.recipe].makes, g) > 0.0);
+        let used = |g: GoodId| w.shelf(g).is_some_and(|s| w.shelves[s].need > 0.0);
+        let comes: Vec<(GoodId, f64)> = sum.takes.iter().filter(|t| !made(t.0)).copied().collect();
+        let goes: Vec<(GoodId, f64)> = facts.recipes[line.recipe].makes.iter().filter(|m| !used(m.0)).copied().collect();
+        let load = load_t(look, &comes) + load_t(look, &goes);
+        // The toll is paid by the load to whoever owns the way.
+        put(&mut hands, carter, load * (w.road.tonne - w.road.toll).max(0.0) / cost::wage(look, w.town, carter).max(1e-9));
+        let cart = load * w.road.tonne;
+        gross += cart;
+        each += cart / out;
+        parts.carriage += (cart / out) as f32;
+    }
+    hands.retain(|h| h.1 > 0.0);
+    let wages = hands.iter().map(|(t, h)| h * cost::wage(look, w.town, *t)).sum();
+    let years = look.given(&HORIZON);
+    let of_plant = line.paid * (w.mind.patience + 1.0 / years) / (could * out * look.given(&USE)).max(1e-9);
+    let fuel = line.fuel.or(sum.fuel);
+    let power = sum.power.unwrap_or_default();
+    let at = sum.takes.iter().map(|(g, _)| (*g, cost::to_have(look, w.town, *g).unwrap_or(0.0))).collect();
+    Some((RunSum { on: look.day, takes: sum.takes, at, hands, gross, each, full: each + of_plant, wages, parts, power, helps }, fuel))
+}
+
+/// Pounds that one run brings in at the prices its owner expects in the long run. For the
+/// decisions that are made once a year.
+pub fn brings(line: &Line, w: &Workplace, look: &Look) -> f64 { comes_in(line, w, look, |good| expects(look, &w.mind, w.town, good, None)) }
+
+/// The same at the prices of the last market, for what is made, bought and paid this week. A
+/// run is reckoned at the prices of today, and what it brings in has to be seen with the
+/// same eyes: when flour and bread have both doubled the baker is no worse off.
+pub fn brings_now(line: &Line, w: &Workplace, look: &Look) -> f64 {
+    comes_in(line, w, look, |good| fetched(look, w.town, good).or_else(|| expects(look, &w.mind, w.town, good, None)))
+}
+
+fn comes_in(line: &Line, w: &Workplace, look: &Look, price: impl Fn(GoodId) -> Option<f64>) -> f64 {
+    let unsold = is_unsold(line, w, look);
+    look.facts.recipes[line.recipe]
+        .makes
+        .iter()
+        .enumerate()
+        .map(|(n, (good, amount))| {
+            if n == 0 && unsold { return 0.0; }
+            // A main product that nobody sells here yet is reckoned at its own cost; a
+            // by-product that nobody buys is worth nothing.
+            let own = (n == 0 && line.sum.full > 0.0).then_some(line.sum.full);
+            amount * price(*good).or(own).unwrap_or(0.0)
+        })
+        .sum()
+}
+
+/// Has a running plant sold nothing of what it makes for half a year, though none of it is
+/// used under this roof? Then it reckons with nothing, whatever the good should fetch.
+pub fn is_unsold(line: &Line, w: &Workplace, look: &Look) -> bool {
+    line.cold.is_none()
+        && w.shelf(line.main(look.facts)).is_some_and(|s| {
+            let shelf = &w.shelves[s];
+            shelf.need <= 0.0 && look.day - shelf.last > SILENT_DAYS
+        })
+}
+
+/// Is this something a run cannot go without? What only wears out can be put off for a
+/// while: an old saw still cuts.
+pub fn needed(look: &Look, recipe: RecipeId, good: GoodId) -> bool {
+    let r = &look.facts.recipes[recipe];
+    let g = &look.facts.goods[good];
+    g.burns.is_some() || fleeting(g) || r.fuels.contains(&good) || r.takes.iter().any(|t| t.0 == good)
+}
+
+/// How far somebody goes over the usual price who could bear more: all the way for what is
+/// needed before the next market, and by no more than a haggle for what is to lie on the
+/// shelf. In between by degrees, as more or less of it is pressing.
+pub fn pressed(look: &Look, bears: f64, usual: f64, now: f64, all: f64) -> f64 {
+    if bears <= usual || usual <= 0.0 { return bears; }
+    let part = (2.0 * now / all.max(1e-12)).clamp(0.0, 1.0);
+    (usual * maths::pow(bears / usual, part)).max(usual * (1.0 + look.given(&HAGGLES))).min(bears)
+}
+
+/// What a buyer would give, as a list that falls ([`market::steps`]): so much at the usual
+/// price, a part of it even at `most`, and more when it is cheap. Goods, hours of work and
+/// coin are asked for by the same list. Where `most` is under the usual price the whole list
+/// lies under it.
+pub fn list(look: &Look, most: f64, usual: f64, amount: f64) -> [(Price, Amount); 4] {
+    if most <= 0.0 || usual <= 0.0 || amount <= 0.0 { return [(Price(0), Amount::NONE); 4]; }
+    let worth = usual.min(most / (1.0 + look.given(&HAGGLES).max(0.01)));
+    // The first step of a list that bends by 1 stands so many times over the middle, and the
+    // steps close up as it bends more.
+    let first = market::steps(Price(ONE), Amount(ONE), 1.0)[0].0.to_f64().max(1.01);
+    let bends = maths::ln(first) / maths::ln(most / worth);
+    market::steps(Price::from_f64(worth), Amount::from_f64(amount), bends)
+}
+
+// ---------------------------------------------------------------- water
+
+/// The nearest river, and the kilowatts that one works beside it could lead to its wheels
+/// in the dry months.
+pub fn river(look: &Look, at: Spot, within_m: f64) -> Option<(ReachId, f32)> {
+    let (reach, far) = look.land.river_from(at)?;
+    if far > within_m { return None; }
+    let r = look.land.reaches.get(reach)?;
+    let kw = kilowatts(look, r);
+    (kw > 0.5).then_some((reach, kw as f32))
+}
+
+pub fn kilowatts(look: &Look, r: &land::Reach) -> f64 {
+    let long = r.line.length_m().max(1.0);
+    let head = r.fall_m.max(0.0) as f64 * (look.given(&LEAT) / long).min(1.0);
+    let mut flow = r.flow;
+    flow.sort_by(f32::total_cmp);
+    // Mills stood still in the driest months; they were built for the fourth driest.
+    9.81 * look.facts.gravity * flow[3] as f64 * head * look.given(&WHEEL)
+}

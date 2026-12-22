@@ -1,0 +1,96 @@
+//! Before the first day: what kind of beginning? Four choices, each already filled in: the
+//! start, how full of people the settled part is, the name of the game, and the rules,
+//! which are folded away as "the game's own".
+
+use super::{State, place};
+use crate::act::Act;
+use crate::inks;
+use crate::parts::*;
+use base::*;
+use board::{Beginning, Start};
+use game::Game;
+use ui::{El, Place, TextLook};
+
+pub(crate) struct Choices {
+    pub start: Start,
+    pub full: f64,
+    /// None: as the start has it. Settlers come to new land, and not to the others.
+    pub settlers: Option<bool>,
+    pub seed: u64,
+    pub name: String,
+    /// Changed before the first day.
+    pub givens: Givens,
+}
+
+impl Default for Choices {
+    fn default() -> Self {
+        let b = Beginning::default();
+        Choices { start: b.start, full: b.full, settlers: None, seed: b.seed, name: String::new(), givens: Givens::default() }
+    }
+}
+
+impl Choices {
+    pub fn settlers_come(&self) -> bool { self.settlers.unwrap_or(self.start == Start::NewLand) }
+    pub fn beginning(&self) -> Beginning {
+        Beginning { start: self.start, full: self.full, settlers: self.settlers_come(), seed: self.seed, ..Beginning::default() }
+    }
+}
+
+const STARTS: [(Start, &str); 3] = [(Start::HalfSettled, "begin.half_settled"), (Start::Settled, "begin.settled"), (Start::NewLand, "begin.new_land")];
+
+impl State {
+    /// What the game will be called if nobody writes another name: its planet and the
+    /// height of the sun over it.
+    pub(crate) fn usual_name(&self) -> String {
+        let planet = if self.globe.name.is_empty() { self.say(&Said::new("planet.unnamed").with(Arg::Name(self.globe.settings.seed.to_string()))) } else { self.globe.name.clone() };
+        let lat = self.globe.region.as_ref().map_or(0.0, |r| r.middle.lat.abs());
+        let belt = if lat < 15.0 { "begin.name.south" } else if lat < 40.0 { "begin.name.middle" } else { "begin.name.north" };
+        self.say(&Said::new(belt).with(Arg::Name(planet)))
+    }
+
+    pub(crate) fn start_game(&mut self) {
+        let (Some(planet), Some(region), Some(facts)) = (self.globe.planet.clone(), self.globe.region.clone(), self.facts().cloned()) else { return };
+        let name = if self.begin.name.trim().is_empty() { self.usual_name() } else { self.begin.name.trim().to_string() };
+        let mut game = Game::new(name, planet, region, facts, self.begin.beginning());
+        game.givens = self.begin.givens.clone();
+        self.begin_game(game, None);
+    }
+}
+
+pub(crate) fn places(st: &State) -> Vec<Place<Act>> {
+    let b = &st.begin;
+    let k = st.settings.text.clamp(1.0, 2.0);
+    let starts = STARTS
+        .iter()
+        .map(|(start, word)| {
+            column(2.0, vec![
+                toggle(st.w(word), b.start == *start, Act::BeginSetting("start".to_string(), f64::from(*start as u8)), Some(tip(*word))),
+                small(st.w(&format!("{word}.short"))),
+            ])
+        })
+        .collect();
+    let mut kids = vec![
+        row(8.0, vec![button(st.w("back"), Act::ToPlanets), fill(title(st.w("begin.title")))]),
+        row(12.0, starts),
+        El::Rule,
+        pair(term(st.w("begin.full"), TextLook::Body, tip("begin.full").number(b.full, Unit::Ratio)), body(st.words.number(b.full, Unit::Share))),
+        // England in 1750 stands at 1, and the mark shows it.
+        El::Slider { id: id("begin.full"), lo: 0.2, hi: 2.0, at: b.full, ticks: vec![(1.0, inks::GOLD)], act: |to| Act::BeginSetting("full".to_string(), to) },
+        row(8.0, vec![
+            fill(term(st.w("begin.settlers"), TextLook::Body, tip("begin.settlers"))),
+            toggle(st.w(if b.settlers_come() { "yes" } else { "no" }), b.settlers_come(), Act::BeginSetting("settlers".to_string(), f64::from(u8::from(!b.settlers_come()))), None),
+        ]),
+        El::Rule,
+        row(8.0, vec![term(st.w("begin.name"), TextLook::Body, tip("begin.name")), fill(El::Input { id: id("begin.name"), text: b.name.clone(), hint: st.usual_name(), act: Act::Name })]),
+        row(8.0, vec![
+            fill(term(st.w("begin.seed"), TextLook::Body, tip("begin.seed"))),
+            wide(120.0, El::Input { id: id("begin.seed"), text: st.typed.get("begin.seed").cloned().unwrap_or_else(|| b.seed.to_string()), hint: String::new(), act: |t| Act::Typed("begin.seed".to_string(), t) }),
+        ]),
+    ];
+    let changed = b.givens.changed().count();
+    let own = if changed == 0 { st.w("begin.rules.own") } else { st.say(&Said::new("begin.rules.changed").with(Arg::Number(changed as f64, Unit::Count))) };
+    kids.push(fold("begin.rules", row(8.0, vec![term(st.w("begin.rules"), TextLook::Body, tip("begin.rules")), small(own)]), false, high(180.0, scroll("begin.rules.list", super::rules::before(st)))));
+    kids.push(El::Space(4.0));
+    kids.push(row(8.0, vec![spring(), tipped(st.w("begin.go"), Act::Start, tip("begin.go"))]));
+    vec![place(st.middle(560.0 * k.sqrt(), 520.0 * k), panel(scroll("begin", column(10.0, kids))))]
+}

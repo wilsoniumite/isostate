@@ -1,0 +1,483 @@
+//! A group: the households of one town that live in the same way and were born at about
+//! the same time, with one purse between them. People are counted inside it by sex and by
+//! the year they were born in, so nobody has to be made a year older on any day.
+
+use crate::kit::Kit;
+use crate::making::Bench;
+use base::*;
+use board::LivesOn;
+use market::Habit;
+use serde::{Deserialize, Serialize};
+
+pub(crate) const WOMEN: usize = 0;
+pub(crate) const MEN: usize = 1;
+
+/// What tells one group from another. No town has two of one kind.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
+pub(crate) struct Kind {
+    pub town: TownId,
+    pub lives: LivesOn,
+    pub trade: Option<TradeId>,
+    /// The first of the ten years in which its people were born.
+    pub born: i16,
+}
+
+impl Kind {
+    /// A name for good for a group of this kind that begins on a day. Not made with its id:
+    /// ids are given out over the whole region, so one group more in one town would change the
+    /// luck of all that come after it everywhere.
+    pub fn key(&self, town: Key, trade: Option<Key>, day: Day) -> Key {
+        town.and(self.lives as u64).and(trade.map_or(0, |t| t.0)).and(self.born as u64).and(day.0 as i64 as u64)
+    }
+}
+
+/// The ten years a year of birth falls in.
+pub(crate) fn decade(year: i16) -> i16 {
+    year.div_euclid(10) * 10
+}
+
+/// Grown people born in one year: women, men.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Serialize, Deserialize)]
+pub(crate) struct Cell {
+    pub born: i16,
+    pub n: [u32; 2],
+}
+
+/// Children born in one year who still live with their parents, and what they have learnt.
+/// Those of one year who take up different trades stand in several lines.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Serialize, Deserialize)]
+pub(crate) struct Kid {
+    pub born: i16,
+    pub n: [u32; 2],
+    /// Years of school behind them.
+    pub school: f32,
+    pub trade: Option<TradeId>,
+    /// Years beside somebody who knows the trade.
+    pub learnt: f32,
+}
+
+/// One want of a whole group. Units are those of `wants.toml`, by the year.
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
+pub(crate) struct WantNow {
+    /// How many grown people would want as much, with the cold of the place counted.
+    pub heads: f32,
+    pub plan: f32,
+    /// What it really had, a slow mean over some weeks.
+    pub had: f32,
+    /// Units that were bought and enjoyed on the spot since the last week was added up.
+    pub fresh: f32,
+    /// The share of what the town offers for it that this group cannot use yet, for want of
+    /// a stove or a wire: among all sources, and among the cheapest.
+    pub miss: f32,
+    pub miss_least: f32,
+    /// How many times dearer a unit is from the sources that are open to it than from all of
+    /// them. 1 where none is closed.
+    pub dear: f32,
+    /// Pounds a year set aside for it by a group that cannot buy the least of everything.
+    pub coin: f32,
+}
+
+impl Default for WantNow {
+    fn default() -> WantNow {
+        WantNow { heads: 0.0, plan: 0.0, had: 0.0, fresh: 0.0, miss: 0.0, miss_least: 0.0, dear: 1.0, coin: 0.0 }
+    }
+}
+
+/// Something that things in the home use up.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Serialize, Deserialize)]
+pub(crate) struct Slot {
+    /// Measures a year that would keep everything running.
+    pub need: f32,
+    /// The share of that which was had lately, 0 to 1.
+    pub fed: f32,
+    /// Bought and used on the spot since the last week was added up.
+    pub got: f32,
+}
+
+/// Hours hired out under one promise.
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
+pub(crate) struct Held {
+    pub deal: DealId,
+    pub trade: TradeId,
+    /// Hours a day, every working day.
+    pub hours: f32,
+    pub wage: f32,
+}
+
+/// Coin that came in and went out since the last week was added up, as far as it is income
+/// or a loss of it. What was left to them, lent, put by or put into a mill is neither, and
+/// what was bought shows in what they have.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Serialize, Deserialize)]
+pub(crate) struct Week {
+    /// By where it came from, in the order of the board's `income`.
+    pub came: [Coin; 5],
+    /// Coin for things made at the bench, also what the family bought of itself.
+    pub sold: Coin,
+    pub rent: Coin,
+    /// Taxes, and help for kin.
+    pub gave: Coin,
+}
+
+impl Week {
+    pub fn add(&mut self, other: &Week) {
+        for (mine, theirs) in self.came.iter_mut().zip(other.came) {
+            *mine += theirs;
+        }
+        self.sold += other.sold;
+        self.rent += other.rent;
+        self.gave += other.gave;
+    }
+}
+
+pub(crate) const WAGES: usize = 0;
+pub(crate) const SALES: usize = 1;
+pub(crate) const RENTS: usize = 2;
+pub(crate) const SHARES: usize = 3;
+pub(crate) const RELIEF: usize = 4;
+
+/// Hours a day that a group has, counted when its people are.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Serialize, Deserialize)]
+pub(crate) struct Able {
+    /// In its own trade, as hours of somebody who knows it well.
+    pub own: f32,
+    /// In work that anybody can do.
+    pub other: f32,
+    /// Kept for work at home beside the house itself: hours between children and meals.
+    pub kitchen: f32,
+    /// What the house takes.
+    pub house: f32,
+    /// Grown people and working children, as whole days.
+    pub hands: f32,
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub(crate) struct Group {
+    pub id: GroupId,
+    pub key: Key,
+    pub kind: Kind,
+    /// Drawn once: which day of the week is theirs, and in which weeks they shop.
+    pub phase: u32,
+    pub habit: Habit,
+
+    pub grown: Vec<Cell>,
+    pub kids: Vec<Kid>,
+
+    /// How much of the trade its people have, 0 to 1, and which share of the women and of
+    /// the men have learnt it at all.
+    pub skill: f32,
+    pub learnt: [f32; 2],
+    pub school: f32,
+    /// The age to which it means to keep its children at school.
+    pub school_to: f32,
+    /// Months of schooling to be bought in a year, and the share that was had lately.
+    pub school_need: f32,
+    pub school_got: f32,
+    /// Months bought since its people were last counted.
+    pub school_had: f32,
+
+    pub purse: Option<PurseId>,
+    pub store: Option<StoreId>,
+    /// What banks owe it.
+    pub savings: Vec<DealId>,
+    pub saved: Coin,
+    /// Pounds of interest a year on what others owe it: stock of the state, above all.
+    pub lends: f32,
+    /// Coin and goods it is to be given when its purse opens. Only on the first day.
+    pub first: Option<Coin>,
+    pub fed_first: bool,
+    /// The day on which its first coin arrives. It does not reckon before that.
+    pub coin_comes: Option<Day>,
+    pub last_coin: Coin,
+    pub week: Week,
+    /// Pounds a year for the whole group, slowly, by where they came from.
+    pub income: [f32; 5],
+    pub rent: f32,
+    /// Pounds a year that go without anything bought: taxes, help for kin.
+    pub taken: f32,
+
+    /// The logarithm of what a coin more is worth to it (units of worth a pound).
+    pub ln_worth: f64,
+    pub poor: bool,
+    /// Grown people it takes to eat as much as it does.
+    pub mouths: f32,
+    pub wants: Vec<WantNow>,
+    pub slots: Vec<Slot>,
+    /// Share of its homes in which each gate is open, by place in `Kit::gates`.
+    pub gates: Vec<f32>,
+
+    pub able: Able,
+    pub jobs: Vec<Held>,
+    pub leases: Vec<DealId>,
+    /// All rooms it lives in, and those of them that it will still have in a month.
+    pub rooms: f32,
+    pub lasting: f32,
+    /// Streets in which it lets rooms to others.
+    pub lets: Vec<StreetId>,
+    /// The trade it takes up when its own has no place, and for whoever has none.
+    pub other: Option<TradeId>,
+    /// Weeks that hands have been looking for work.
+    pub idle_weeks: f32,
+    pub bench: Option<Bench>,
+    /// Pounds that an hour at the bench has brought lately.
+    pub bench_hour: f32,
+    /// Hours of housework a day that things and services give back.
+    pub spared: f32,
+
+    /// Food eaten beside the least a body can live on, over some weeks. 1 is the least.
+    pub body: f32,
+    pub hungry_months: f32,
+    /// Units of help in the house bought on the spot since the last week was added up.
+    pub helped: f32,
+    /// How well it lives, and how well its people lived as children: what each of them really
+    /// buys, in bare livings of the first year, by prices linked from year to year
+    /// ([`crate::living`]).
+    pub life: f32,
+    pub childhood: f32,
+    /// Its childhood is known. The first people of a region are given theirs when they have
+    /// lived for a year and it can be told how they really live.
+    pub grew: bool,
+    pub since: Day,
+
+    /// Has shares, ground or houses that bring something in.
+    pub owns: bool,
+    /// The share of its grown people who died since things were last handed down.
+    pub died: f32,
+    /// People came or went, so its hours and wants have to be counted again.
+    pub recount: bool,
+    pub counted: Day,
+    pub reckoned: Day,
+    pub looked_round: Day,
+    pub thought: Day,
+    /// The last day on which its line on the board changed.
+    pub touched: Day,
+}
+
+impl Group {
+    /// Nobody in it yet. `since` is the day it is made on. How patient it is and how it judges a
+    /// price is drawn round what is given in this game.
+    pub fn new(id: GroupId, kind: Kind, key: Key, chance: Chance, since: Day, givens: &Givens, kit: &Kit) -> Group {
+        let who = chance.who(key);
+        Group {
+            id,
+            key,
+            kind,
+            phase: who.why("days of its own").draw() as u32,
+            habit: Habit::draw(givens, who.why("habit"), givens.get(&cost::WAITING), givens.get(&crate::given::DIFFER_PATIENCE)),
+            grown: Vec::new(),
+            kids: Vec::new(),
+            skill: 1.0,
+            learnt: [1.0; 2],
+            school: 0.0,
+            school_to: 0.0,
+            school_need: 0.0,
+            school_got: 0.0,
+            school_had: 0.0,
+            purse: None,
+            store: None,
+            savings: Vec::new(),
+            saved: Coin::NONE,
+            lends: 0.0,
+            first: None,
+            fed_first: false,
+            coin_comes: None,
+            last_coin: Coin::NONE,
+            week: Week::default(),
+            income: [0.0; 5],
+            rent: 0.0,
+            taken: 0.0,
+            ln_worth: 0.0,
+            poor: false,
+            mouths: 0.0,
+            wants: vec![WantNow::default(); kit.wants.len()],
+            slots: vec![Slot::default(); kit.slots.len()],
+            gates: vec![0.0; kit.gates.len()],
+            able: Able::default(),
+            jobs: Vec::new(),
+            leases: Vec::new(),
+            rooms: 0.0,
+            lasting: 0.0,
+            lets: Vec::new(),
+            other: kit.common,
+            idle_weeks: 0.0,
+            bench: None,
+            bench_hour: 0.0,
+            spared: 0.0,
+            body: 1.4,
+            hungry_months: 0.0,
+            helped: 0.0,
+            life: 1.5,
+            childhood: 1.5,
+            grew: true,
+            since,
+            owns: false,
+            died: 0.0,
+            recount: true,
+            counted: since,
+            reckoned: since,
+            looked_round: since,
+            thought: since,
+            touched: since,
+        }
+    }
+
+    pub fn party(&self) -> Party {
+        Party::Group(self.id)
+    }
+    pub fn women(&self) -> u32 {
+        self.grown.iter().map(|c| c.n[WOMEN]).sum()
+    }
+    pub fn men(&self) -> u32 {
+        self.grown.iter().map(|c| c.n[MEN]).sum()
+    }
+    pub fn grown_ups(&self) -> u32 {
+        self.grown.iter().map(|c| c.n[0] + c.n[1]).sum()
+    }
+    pub fn children(&self) -> u32 {
+        self.kids.iter().map(|c| c.n[0] + c.n[1]).sum()
+    }
+    pub fn heads(&self) -> u32 {
+        self.grown_ups() + self.children()
+    }
+    /// Homes, reckoned from the grown people: most live two and two, some alone.
+    pub fn homes(&self) -> f64 {
+        self.grown_ups() as f64 / GROWN_IN_A_HOME
+    }
+    /// Everything that came in, pounds a year.
+    pub fn yearly(&self) -> f64 {
+        self.income.iter().map(|x| *x as f64).sum()
+    }
+    /// What is left of it to live on.
+    pub fn net(&self) -> f64 {
+        (self.yearly() - self.taken as f64).max(0.0)
+    }
+    /// What it has without working: rents, shares, a pension.
+    pub fn unearned(&self) -> f64 {
+        (self.income[RENTS] + self.income[SHARES] + self.income[RELIEF]) as f64
+    }
+    /// Hours a day under promises, in its own trade and in others.
+    pub fn at_work(&self) -> [f32; 2] {
+        let mut sums = [0.0; 2];
+        for j in &self.jobs {
+            sums[(Some(j.trade) != self.kind.trade) as usize] += j.hours;
+        }
+        sums
+    }
+    /// Hours a day still to be hired out, in its own trade and in others.
+    pub fn free(&self) -> [f32; 2] {
+        let [own, other] = self.at_work();
+        // Whoever took other work than they were taught cannot do both.
+        let over = (other - self.able.other).max(0.0);
+        [(self.able.own - own - over).max(0.0), (self.able.other - other).max(0.0)]
+    }
+    /// How much better its people live than they did as children. 1 is as well.
+    pub fn better(&self) -> f64 {
+        (self.life as f64 / (self.childhood as f64).max(0.1)).max(0.05)
+    }
+    /// So large a part of what it is used to live on goes with those who leave, of these kinds
+    /// of income. They go on reckoning with it until they have seen what they get where they
+    /// are now.
+    pub fn part_income(&mut self, of: &[usize], share: f64) -> [f32; 5] {
+        let mut out = [0.0; 5];
+        for &kind in of {
+            out[kind] = self.income[kind] * share.clamp(0.0, 1.0) as f32;
+            self.income[kind] -= out[kind];
+        }
+        out
+    }
+    /// Which share of its homes can use a good that needs these gates open.
+    pub fn open_for(&self, gates: &[u16]) -> f64 {
+        gates.iter().fold(1.0, |open, g| f64::min(open, self.gates[*g as usize] as f64))
+    }
+    /// The mean age of its grown people.
+    pub fn mean_age(&self, now: f64) -> f64 {
+        now - (self.kind.born as f64 + 5.0)
+    }
+    /// Drops lines with nobody in them and joins children who are alike.
+    pub fn tidy(&mut self) {
+        self.grown.retain(|c| c.n != [0, 0]);
+        self.kids.retain(|c| c.n != [0, 0]);
+        self.grown.sort_by_key(|c| c.born);
+        self.kids.sort_by_key(|k| (k.born, k.trade));
+        let mut joined: Vec<Kid> = Vec::with_capacity(self.kids.len());
+        for k in self.kids.drain(..) {
+            if let Some(j) = joined.last_mut()
+                && j.born == k.born
+                && j.trade == k.trade
+            {
+                let (a, b) = ((j.n[0] + j.n[1]) as f32, (k.n[0] + k.n[1]) as f32);
+                j.school = (j.school * a + k.school * b) / (a + b);
+                j.learnt = (j.learnt * a + k.learnt * b) / (a + b);
+                j.n[0] += k.n[0];
+                j.n[1] += k.n[1];
+            } else {
+                joined.push(k);
+            }
+        }
+        self.kids = joined;
+    }
+    pub fn add_grown(&mut self, born: i16, n: [u32; 2]) {
+        match self.grown.iter_mut().find(|c| c.born == born) {
+            Some(c) => {
+                c.n[0] += n[0];
+                c.n[1] += n[1];
+            }
+            None => self.grown.push(Cell { born, n }),
+        }
+    }
+    /// Takes some of its grown people out, `share` saying which part of each age goes, and
+    /// with them as large a part of the children.
+    pub fn take(&mut self, now: f64, share: impl Fn(f64) -> f64, with_kids: bool, luck: Chance) -> (Vec<Cell>, Vec<Kid>) {
+        self.recount = true;
+        let before = self.grown_ups();
+        let (mut cells, mut kids, mut went) = (Vec::new(), Vec::new(), 0);
+        for (i, c) in self.grown.iter_mut().enumerate() {
+            let part = share(now - c.born as f64 - 0.5).clamp(0.0, 1.0);
+            let mut n = [0u32; 2];
+            for sex in [WOMEN, MEN] {
+                n[sex] = whole(c.n[sex] as f64 * part, luck.nth(2 * i as i64 + sex as i64)).min(c.n[sex]);
+                c.n[sex] -= n[sex];
+            }
+            if n != [0, 0] {
+                went += n[0] + n[1];
+                cells.push(Cell { born: c.born, n });
+            }
+        }
+        if with_kids && went > 0 {
+            let part = went as f64 / before.max(1) as f64;
+            for (i, k) in self.kids.iter_mut().enumerate() {
+                let mut n = [0u32; 2];
+                for sex in [WOMEN, MEN] {
+                    n[sex] = whole(k.n[sex] as f64 * part, luck.nth(1000 + 2 * i as i64 + sex as i64)).min(k.n[sex]);
+                    k.n[sex] -= n[sex];
+                }
+                if n != [0, 0] {
+                    kids.push(Kid { n, ..*k });
+                }
+            }
+        }
+        (cells, kids)
+    }
+    /// Adds a new sum for a week to a slow mean, `weeks` being how long it remembers.
+    pub fn glide(mean: &mut f32, now: f64, weeks: f64) {
+        *mean += ((now - *mean as f64) / weeks.max(1.0)) as f32;
+    }
+}
+
+/// Grown people to a home. Geometry of the counting and no rule: couples, and some who
+/// live alone.
+pub(crate) const GROWN_IN_A_HOME: f64 = 1.8;
+
+/// A whole number of people from a fraction, the odd one by luck, so that small groups are
+/// treated on the whole like large ones.
+pub(crate) fn whole(x: f64, luck: Chance) -> u32 {
+    let down = x.max(0.0).floor();
+    down as u32 + luck.happens(x.max(0.0) - down) as u32
+}
+
+impl Group {
+    /// The share of its homes that can afford to have pipes and wires led in: most of those who
+    /// live well above a bare living, and few of those who barely live.
+    pub fn wealthy(&self) -> f64 {
+        maths::ease(1.0, 6.0, self.life as f64)
+    }
+}

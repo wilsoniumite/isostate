@@ -1,0 +1,32 @@
+//! What's new: a few short items for each version. "Anytime a changelog is funny, it makes
+//! it into the release notes" (Stella, 15 Dec 2026).
+
+use super::{State, place};
+use crate::act::Act;
+use crate::parts::*;
+use ui::{Place, TextLook};
+
+/// The version each item came with, and the key of its words. The newest stand first, and a
+/// new one is put at the top.
+pub(crate) const ITEMS: [(&str, &str); 6] = [
+    ("0.1", "new.planet"),
+    ("0.1", "new.everything_costs"),
+    ("0.1", "new.locks"),
+    ("0.1", "new.why"),
+    ("0.1", "new.two_histories"),
+    ("0.1", "new.no_squares"),
+];
+
+pub(crate) fn places(st: &State) -> Vec<Place<Act>> {
+    let mut out = Vec::new();
+    let mut version = "";
+    for (v, key) in ITEMS {
+        if v != version {
+            version = v;
+            out.push(term(v, TextLook::Heading, tip("new.version")));
+        }
+        out.push(body(st.w(key)));
+    }
+    let page = column(10.0, vec![row(8.0, vec![button(st.w("back"), Act::Close), fill(title(st.w("start.whats_new")))]), fill(scroll("whats_new", column(8.0, out)))]);
+    vec![place(st.middle(520.0 * st.settings.text.clamp(1.0, 2.0).sqrt(), 460.0), panel(page))]
+}

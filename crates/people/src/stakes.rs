@@ -1,0 +1,106 @@
+//! Coin for somebody who means to begin something ([`board::Call::Stake`]).
+//!
+//! A mill, a line or a bank begins with other people's coin. Whoever means to begin one says
+//! in a town how much it takes, what it should earn and until when they wait. Every group of
+//! that town thinks about it once, on its own day of the week. It joins with a part of what it
+//! has beyond half a year's income, if the thing should earn more than the group asks for
+//! waiting: the more it should earn, the larger the part, and never all, so what is to spare
+//! is spread over several of those who ask. Whoever joins pays and has its share written down
+//! on the same day.
+//!
+//! What was put in is no loss of income. It comes back as shares, and those are income.
+
+use crate::TAG_STAKE;
+use crate::given::*;
+use crate::group::{Group, whole};
+use crate::town::{Ctx, Town};
+use base::*;
+use board::Tray;
+use books::{BookAct, Deal, Terms, Why};
+use serde::{Deserialize, Serialize};
+
+/// Somebody who asks this town for coin.
+#[derive(Clone, Copy, Debug, Serialize, Deserialize)]
+pub(crate) struct Asker {
+    pub by: Party,
+    pub purse: PurseId,
+    /// Coin asked for in all, and what is still lacking.
+    pub coin: Coin,
+    pub lacks: Coin,
+    /// What a pound in it should earn in a year.
+    pub earns: f64,
+    /// Parts in the thing for all that coin.
+    pub parts: u32,
+    pub heard: Day,
+    pub until: Day,
+}
+
+/// Days in which every group of a town has had its day.
+const ROUND: i32 = 7;
+/// A share never falls due by the calendar; its owners are paid when something is left over.
+const NEVER: i32 = i32::MAX / 4;
+
+impl Town {
+    /// Those who have what they wanted, or wait no longer, are forgotten.
+    pub(crate) fn askers_leave(&mut self, day: Day) {
+        self.askers.retain(|a| a.lacks.is_some() && day <= a.until && day - a.heard <= ROUND);
+    }
+}
+
+pub(crate) fn week(ctx: &Ctx, town: &mut Town, g: &mut Group, tray: &mut Tray) {
+    let Some(purse) = g.purse else { return };
+    if town.askers.is_empty() {
+        return;
+    }
+    let asks = g.habit.patience;
+    let mut spare = g.last_coin.to_f64() - g.yearly() * ctx.given(&CUSHION_YEARS);
+    let mut has = ctx.look.books.can_pay(purse);
+    let luck = ctx.luck(g.key, "coin for a venture");
+    for (n, a) in town.askers.iter_mut().enumerate() {
+        if spare <= 0.0 || !has.is_some() {
+            return;
+        }
+        // Heard on one evening, thought about on one of the seven days after it.
+        let theirs = (1..=ROUND).contains(&(ctx.day - a.heard)) && ctx.day <= a.until;
+        if !theirs || a.earns <= asks || a.parts == 0 || a.by == g.party() {
+            continue;
+        }
+        // People weigh a plan differently. Not everybody likes the look of it.
+        let likes = luck.nth(n as i64).between(0.0, 2.0);
+        let gives = spare * ctx.given(&INTO_ONE) * (1.0 - asks / a.earns) * likes;
+        // Whole parts, each for its share of the coin asked for. The odd one goes by luck, so
+        // that those who can spare less than a part each still bring together what they would.
+        let wants = gives.min(a.lacks.to_f64()) * a.parts as f64 / a.coin.to_f64().max(1e-9);
+        let costs = |parts: u32| Coin(((a.coin.0 as i128 * parts as i128 + a.parts as i128 - 1) / a.parts as i128) as i64);
+        let most = Coin::from_f64(spare).min(a.lacks).min(has);
+        let parts = Some(whole(wants, luck.nth(1000 + n as i64))).filter(|p| costs(*p) <= most).unwrap_or(wants as u32);
+        let pays = costs(parts);
+        if parts == 0 || pays > most {
+            continue;
+        }
+        tray.book(g.party(), TAG_STAKE, BookAct::Pay { from: purse, to: a.purse, most: pays, why: Why::Founded });
+        tray.book(
+            g.party(),
+            TAG_STAKE,
+            BookAct::Agree(Deal {
+                key: g.key.and(books::key_of_party(a.by).0).and(ctx.day.0 as i64 as u64),
+                from: a.by,
+                from_purse: a.purse,
+                to: g.party(),
+                to_purse: purse,
+                terms: Terms::Owned { of: a.by, parts },
+                since: ctx.day,
+                until: None,
+                every: NEVER,
+                behind: Coin::NONE,
+                missed: 0,
+                ended: None,
+            }),
+        );
+        a.lacks -= pays;
+        g.last_coin -= pays;
+        has -= pays;
+        spare -= pays.to_f64();
+        g.owns = true;
+    }
+}

@@ -1,0 +1,129 @@
+# The facts
+
+Everything the world is made of, and everything that is given about people, ideas and
+laws, stands in these files. One more good, idea, law or kind of way is one more entry
+here and touches no code. The shape of every entry is `crates/facts/src/raw.rs`.
+
+A number carries a `mark`: `read` (in the source named), `worked_out`, `unchecked`
+(from memory, or its nearest kin's) or `chosen` (a guess). **Do not write `read` unless
+you had the source open.** Never pick a number so that a result comes out right.
+
+## What nobody has written yet
+
+An entry may name something that has no entry of its own. It is no fault. When the facts are
+worked out (`crates/facts/src/standing.rs`), the smallest piece that needs the thing goes:
+one fuel of several, one material of a wall, the tunnels of a kind of way. An entry goes
+whole only when nothing is left that can do its work, and then whatever names it lacks it in
+turn. The report of `matter` lists all of it. As soon as the thing has an entry, everything
+stands again.
+
+Where something can be done without a thing, say how, and both ways are open:
+
+```toml
+wears = { explosives = 0.0004, tools = 0.0008 }
+instead = { explosives = { hours = { hauling = 7.5 } } }       # and `takes`, for what goes in in its place
+```
+
+A recipe has `instead`, and so has each part of a build. For powder in a mine it can be left
+out: `matter` reckons from the hardness of the ore how much longer wedges take.
+
+The loader stops only for what cannot be read: a missing bracket, a field that is not there,
+a key that stands twice.
+
+## Fields that are easily overlooked
+
+| Of | Field | Says |
+|---|---|---|
+| a good | `burns` | megajoules in one measure, how hot a furnace gets with it, its soot; for a coal also what is in it. One more fuel is one more good with this line |
+| a good | `turns` | what an engine, a wheel or a beast gives at its shaft, and what it asks for that. One more engine is one more good with this line |
+| a recipe | `takes` | may name `air` and `water`, in tonnes, so that the weights come out. Both are free |
+| a recipe | `moves` | what is carried and lifted. Along is hours of hauling; up is power, from whatever gives it there |
+| a recipe | `dug` | the richness and depth that a digging recipe was reckoned for, where it is not the ordinary one |
+| a build | `mine` | how a mine gets at its ore, `from_above`, by `shaft` or by `bore`, and how deep |
+| a build | `high_m` | how high a bridge stands or a lock lifts |
+| a part | `years` | until it is worn out in use. Walls, arches and tanks that are asked for by property last no longer than their material does in the rain, and so it is with beams, piers and roofs that nothing covers |
+| a helper | `does` | on a farm, which parts of the work it takes: `plough` `sow` `weed` `water` `reap` `lift` `pick` `hay` `thresh` `beasts` `fell` `cart` `other` |
+| an ore | `wanted_for` | the element it is dug for, by its sign: where a planet has much of that, it has more and richer ore |
+| a material | `knows`, `magnet_kj_m3` | ideas it waits for in every use; how strong a magnet it makes |
+| an ask | `never` | materials that will not do there, whatever their numbers say |
+
+A pair of two noughts in `limits` says nothing, and is no limit.
+
+What one unit of each want is, by which every good says how much it `serves`, stands at the
+head of `people/wants.toml`.
+
+## Where things stand
+
+| File | Holds |
+|---|---|
+| `nature/*.toml` | elements, minerals, ores, rocks, materials, processes |
+| `goods/<family>.toml` | goods of one family, their hand recipes, helpers and plants |
+| `ask/*.toml` | recipes by property |
+| `builds/*.toml` | houses, public buildings, pieces of ways, farm and water works |
+| `people/*.toml` | trades, wants |
+| `ideas/*.toml`, `laws.toml` | |
+| `ways.toml` | kinds of way and their carriers |
+| `living/*.toml` | crops, herds, plants, animals |
+
+What the player reads stands apart, in `words/en/`, one `.toml` for each folder above,
+as `"good.wheat" = "Wheat"`.
+
+## Keys that several builders use
+
+Trades: `labourer`, `farmhand`, `weaver`, `spinner`, `smith`, `mason`, `carpenter`,
+`miner`, `founder` (furnaces and kilns), `fitter`, `machine_hand`, `carter`, `seaman`,
+`driver`, `shop_hand`, `servant`, `cook`, `tailor`, `clerk`, `manager`, `engineer`,
+`chemist`, `teacher`, `nurse`, `doctor`, `printer`, `artist`, `programmer`.
+
+Wants, in order: `food`, `warmth`, `room`, `clothes`, `light`, `home_things`, `drink`,
+`getting_about`, `news_company`, `care`, `pleasure`.
+
+Way kinds: `path`, `dirt_road`, `gravel_road`, `paved_road`, `motorway`, `canal`,
+`railway`, `electric_railway`, `tramway`, `river`, `lake_lane`, `sea_lane`, `pipeline`,
+`power_line`, `airway`.
+
+Rocks: `granite`, `basalt`, `gneiss`, `schist`, `slate`, `quartzite`, `marble`,
+`sandstone`, `red_sandstone`, `shale`, `limestone`, `chalk`, `salt_rock`, `clay`,
+`till`, `gravel`, `sand`, `loess`, `silt`, `peat`, `laterite`, `ophiolite`.
+
+Ores (each sold as a good of the same key unless a furnace can use one for the other):
+`black_coal`, `coking_coal`, `brown_coal`, `anthracite`, `peat`, `magnetite`,
+`hematite`, `siderite`, `limonite`, `chalcopyrite`, `chalcocite`, `galena`,
+`sphalerite`, `cassiterite`, `wolframite`, `native_gold`, `argentite`, `pentlandite`,
+`garnierite`, `cobaltite`, `chromite`, `platinum_sand`, `bauxite`, `cryolite`,
+`stibnite`, `pyrolusite`, `cinnabar`, `monazite`, `spodumene`, `lithium_brine`,
+`pitchblende`, `phosphorite`, `sylvite`, `nitratine`, `rock_salt`, `gypsum`,
+`native_sulphur`, `pyrite`, `fluorite`, `barite`, `magnesite`, `borax`, `graphite`,
+`ilmenite`, `crude_oil`, `natural_gas`, `limestone`, `building_stone`, `slate_stone`,
+`clay`, `fireclay`, `china_clay`, `sand_gravel`, `quartz_sand`.
+
+## What ideas and laws can change (`Effect.what`)
+
+A rule asks for one of these by name. `times` multiplies, `to` sets. One that is not in
+this list does nothing: add it here together with the rule that reads it.
+
+| Name | `of` | Read by |
+|---|---|---|
+| `deaths.young`, `deaths.grown`, `deaths.old`, `deaths.crowding`, `births` | | people |
+| `learn.speed` | trade | people |
+| `home.hours` (hours the house takes) | | people |
+| `crop.yield` | crop | fields |
+| `soil.rest` (share left fallow), `soil.back` (goodness put back a year) | | fields |
+| `herd.gives` | herd | fields |
+| `wood.grows` | | fields |
+| `find.depth_m`, `find.chance` | | knowing |
+| `idea.pace`, `idea.spread` | branch | knowing |
+| `office.hours` (clerking) | | cost |
+| `stores.weeks` | | trade |
+| `carry.load_hours` | medium | trade |
+| `law.rent_to_all` (share), `law.tax.pay`, `law.tax.rent`, `law.tax.sales`, `law.tax.works` | | state |
+| `law.relief` (share of the least), `law.relief.to` (0 nobody, 1 the parish in a hungry year, 2 workhouse, 3 everybody) | | state |
+| `law.common` (1 open), `law.trade_open` (1 anybody may learn), `law.union` (0 forbidden, 1 allowed, 2 members only) | | people, fields |
+| `law.work_from_age`, `law.school_to_age`, `law.school_paid`, `law.university_paid` (shares paid by all) | | people, state |
+| `law.day_hours`, `law.wife_purse` (1 her own) | | people |
+| `law.pension_age`, `law.pension` (share of a labourer's pay), `law.care_paid` | | state |
+| `law.kept_work` (1 machines barred from `being_there`) | | cost |
+| `law.rival` (0 left alone, 1 price set, 2 bought) | | works, state |
+| `law.old_buildings` (1 protected), `law.force_sale` (1 a court may) | | towns, building |
+| `law.roads` (0 nobody's, 1 toll companies', 2 the county's) | | building, state |
+| `law.voice` (0 landowners, 1 ratepayers, 2 householders, 3 every adult) | | state |

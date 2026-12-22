@@ -1,0 +1,542 @@
+# The processes of nature: held against every ore, and whatever suits comes out as a recipe.
+# What each does to a stuff is worked out in crates/matter/src/nature; these are its numbers.
+#
+# reaches_c     the hottest that the charge itself gets, not the flame
+# uses          share of the heat of the fuel, or of the current, that ends in the charge
+# yields        share of the wanted metal that is got, of what chemistry would give
+# hours, power_kwh   for each tonne put in: ore, flux and fuel together. For refining, the
+#               metal put in. The current that does the splitting comes on top: that is a fixed
+#               amount for each kilogram and is worked out from the formula
+# fuels         a recipe is written for each. Coal, coke, charcoal and hydrogen also take the
+#               oxygen; electricity, oil and gas only heat
+# plant, knows  as in a recipe. Without a plant it is done in a yard or on a hillside, and
+#               every metal known in 1750 can be begun so
+#
+# Digging is not here, since what it costs hangs on where the ore lies: hardness and depth
+# stand in ores.toml, and crates/matter/src/spine/lodes.rs does the sum. Growing is not here
+# either: crops, herds and woods stand in facts/living.
+#
+# How hot, how clean and how thrifty each furnace was is known well enough. The hours are
+# from what works of the time said of their hands, brought to a tonne put in, and are the
+# weakest numbers in this file.
+
+# ------------ Sorting: heavy from light, in water
+
+[[process]]
+key = "sorting_by_hand"
+kind = "sorting"
+reaches_c = 20
+uses = 1
+yields = 0.6
+hours = { tending = 9, hauling = 2 }
+power_kwh = 0
+mark = "unchecked"
+source = "Agricola, De Re Metallica, from memory"
+
+[[process]]
+key = "sorting_jig"
+kind = "sorting"
+reaches_c = 20
+uses = 1
+yields = 0.78
+hours = { tending = 1.2, judging = 0.03 }
+power_kwh = 2.5
+plant = "sluice"
+mark = "unchecked"
+source = "Taggart, Handbook of Mineral Dressing, from memory"
+
+[[process]]
+key = "sorting_by_magnet"
+kind = "sorting"
+reaches_c = 20
+uses = 1
+yields = 0.92
+hours = { tending = 0.25, judging = 0.02 }
+power_kwh = 1.5
+plant = "sluice"
+knows = ["power_station"]
+mark = "unchecked"
+source = "Taggart, Handbook of Mineral Dressing, from memory"
+
+# ------------ Roasting: sulphur and arsenic burnt out before the fire proper
+
+[[process]]
+key = "roasting_heap"
+kind = "roasting"
+reaches_c = 800
+uses = 0.2
+yields = 0.93
+hours = { tending = 2.5, hauling = 1 }
+power_kwh = 0
+fuels = ["firewood", "coal"]
+mark = "unchecked"
+source = "Percy, Metallurgy, from memory"
+
+[[process]]
+key = "roasting_hearth"
+kind = "roasting"
+reaches_c = 850
+uses = 0.3
+yields = 0.97
+hours = { tending = 4, hauling = 0.5 }
+power_kwh = 0
+fuels = ["coal", "firewood"]
+plant = "copper_smelter"
+mark = "unchecked"
+source = "Percy, Metallurgy, from memory"
+
+[[process]]
+key = "roasting_turning"
+kind = "roasting"
+reaches_c = 900
+uses = 0.55
+yields = 0.985
+hours = { tending = 0.35, judging = 0.02 }
+power_kwh = 9
+fuels = ["coal", "fuel_oil", "natural_gas"]
+plant = "copper_smelter"
+knows = ["contact_acid"]
+mark = "unchecked"
+source = "Peele, Mining Engineers' Handbook, from memory"
+
+# ------------ Smelting: a fire that takes the oxygen away
+
+[[process]]
+key = "bowl_hearth"
+kind = "smelting"
+reaches_c = 1230
+uses = 0.1
+yields = 0.7
+hours = { tending = 30, hauling = 4 }
+power_kwh = 0
+fuels = ["charcoal"]
+mark = "unchecked"
+source = "Tylecote, A History of Metallurgy, from memory"
+
+[[process]]
+key = "ore_hearth"
+kind = "smelting"
+reaches_c = 1000
+uses = 0.2
+yields = 0.85
+hours = { tending = 6, hauling = 1 }
+power_kwh = 5
+fuels = ["firewood", "charcoal", "peat"]
+plant = "lead_smelter"
+mark = "unchecked"
+source = "Percy, The Metallurgy of Lead, from memory"
+
+[[process]]
+key = "bloomery"
+kind = "smelting"
+reaches_c = 1250
+uses = 0.22
+yields = 0.8
+hours = { tending = 34, hauling = 5, judging = 0.5 }
+power_kwh = 45
+fuels = ["charcoal"]
+plant = "bloomery"
+mark = "unchecked"
+source = "Tylecote, A History of Metallurgy, from memory"
+
+[[process]]
+key = "charcoal_blast"
+kind = "smelting"
+reaches_c = 1400
+uses = 0.4
+yields = 0.92
+hours = { tending = 5, hauling = 1.5, judging = 0.1 }
+power_kwh = 20
+fuels = ["charcoal"]
+plant = "charcoal_furnace"
+mark = "unchecked"
+source = "Percy, The Metallurgy of Iron and Steel, from memory"
+
+[[process]]
+key = "coke_blast"
+kind = "smelting"
+reaches_c = 1450
+uses = 0.36
+yields = 0.93
+hours = { tending = 3.5, hauling = 1, judging = 0.1 }
+power_kwh = 24
+fuels = ["coke"]
+plant = "coke_furnace"
+knows = ["coke_iron"]
+mark = "unchecked"
+source = "Percy, The Metallurgy of Iron and Steel, from memory"
+
+[[process]]
+key = "hot_blast"
+kind = "smelting"
+reaches_c = 1550
+uses = 0.6
+yields = 0.97
+hours = { tending = 1.2, hauling = 0.3, judging = 0.05 }
+power_kwh = 22
+fuels = ["coke", "anthracite", "coal"]
+plant = "hot_blast_furnace"
+knows = ["hot_blast"]
+mark = "unchecked"
+source = "The Making, Shaping and Treating of Steel, from memory"
+
+[[process]]
+key = "copper_reverberatory"
+kind = "smelting"
+reaches_c = 1300
+uses = 0.16
+yields = 0.9
+hours = { tending = 9, hauling = 1.5, judging = 0.2 }
+power_kwh = 0
+fuels = ["coal", "firewood"]
+plant = "copper_smelter"
+mark = "unchecked"
+source = "Percy, Metallurgy, from memory"
+
+[[process]]
+key = "copper_shaft"
+kind = "smelting"
+reaches_c = 1300
+uses = 0.33
+yields = 0.93
+hours = { tending = 2.2, hauling = 0.5, judging = 0.1 }
+power_kwh = 14
+fuels = ["coke"]
+plant = "copper_smelter"
+knows = ["cheap_steel"]
+mark = "unchecked"
+source = "Peele, Mining Engineers' Handbook, from memory"
+
+[[process]]
+key = "lead_shaft"
+kind = "smelting"
+reaches_c = 1250
+uses = 0.33
+yields = 0.94
+hours = { tending = 2.5, hauling = 0.5, judging = 0.1 }
+power_kwh = 12
+fuels = ["coke", "charcoal"]
+plant = "lead_smelter"
+knows = ["coke_iron"]
+mark = "unchecked"
+source = "Percy, The Metallurgy of Lead, from memory"
+
+[[process]]
+key = "tin_shaft"
+kind = "smelting"
+reaches_c = 1250
+uses = 0.28
+yields = 0.9
+hours = { tending = 7, hauling = 1, judging = 0.1 }
+power_kwh = 12
+fuels = ["charcoal"]
+plant = "tin_smelter"
+mark = "unchecked"
+source = "Tylecote, A History of Metallurgy, from memory"
+
+[[process]]
+key = "tin_reverberatory"
+kind = "smelting"
+reaches_c = 1300
+uses = 0.16
+yields = 0.93
+hours = { tending = 5, hauling = 0.8, judging = 0.1 }
+power_kwh = 0
+fuels = ["anthracite", "coal"]
+plant = "tin_smelter"
+mark = "unchecked"
+source = "Percy, Metallurgy, from memory"
+
+[[process]]
+key = "crucible_smelting"
+kind = "smelting"
+reaches_c = 1550
+uses = 0.04
+yields = 0.9
+hours = { tending = 45, hauling = 4, judging = 1 }
+power_kwh = 3
+fuels = ["coke", "charcoal"]
+plant = "crucible_steelworks"
+knows = ["crucible_steel"]
+mark = "unchecked"
+source = "Percy, Metallurgy, from memory"
+
+[[process]]
+key = "arc_smelting"
+kind = "smelting"
+reaches_c = 2000
+uses = 0.7
+yields = 0.94
+hours = { tending = 1.6, hauling = 0.3, judging = 0.1 }
+power_kwh = 20
+fuels = ["electricity"]
+plant = "arc_steelworks"
+knows = ["arc_furnace"]
+mark = "unchecked"
+source = "The Making, Shaping and Treating of Steel, from memory"
+
+[[process]]
+key = "hydrogen_shaft"
+kind = "smelting"
+reaches_c = 1650
+uses = 0.65
+yields = 0.96
+hours = { tending = 0.5, judging = 0.05 }
+power_kwh = 120
+fuels = ["hydrogen"]
+plant = "hydrogen_steelworks"
+knows = ["hydrogen_iron", "arc_furnace"]
+mark = "unchecked"
+source = "from memory of the first works in Sweden"
+
+# ------------ Distilling: metals that leave as a vapour
+
+[[process]]
+key = "mercury_still"
+kind = "distilling"
+reaches_c = 750
+uses = 0.1
+yields = 0.85
+hours = { tending = 11, hauling = 1, judging = 0.1 }
+power_kwh = 0
+fuels = ["firewood", "charcoal", "coal"]
+mark = "unchecked"
+source = "Agricola, De Re Metallica, from memory"
+
+[[process]]
+key = "zinc_retort"
+kind = "distilling"
+reaches_c = 1250
+uses = 0.055
+yields = 0.83
+hours = { tending = 13, hauling = 2, judging = 0.2 }
+power_kwh = 0
+fuels = ["coal"]
+plant = "zinc_retorts"
+knows = ["zinc_condenser"]
+mark = "unchecked"
+source = "Percy, Metallurgy, from memory"
+
+[[process]]
+key = "zinc_retort_upright"
+kind = "distilling"
+reaches_c = 1300
+uses = 0.2
+yields = 0.92
+hours = { tending = 2.2, hauling = 0.3, judging = 0.1 }
+power_kwh = 40
+fuels = ["natural_gas", "town_gas", "coal"]
+plant = "zinc_retorts"
+knows = ["zinc_condenser", "hot_blast", "machine_shop"]
+mark = "unchecked"
+source = "Mathewson, Zinc, from memory"
+
+# ------------ Refining: metal made cleaner
+
+[[process]]
+key = "finery"
+kind = "refining"
+reaches_c = 1300
+uses = 0.12
+yields = 0.74
+hours = { tending = 48, hauling = 6, judging = 1 }
+power_kwh = 60
+fuels = ["charcoal"]
+plant = "forge"
+mark = "unchecked"
+source = "Percy, The Metallurgy of Iron and Steel, from memory"
+
+[[process]]
+key = "puddling"
+kind = "refining"
+reaches_c = 1420
+uses = 0.13
+yields = 0.88
+hours = { tending = 24, hauling = 4, judging = 0.5 }
+power_kwh = 40
+fuels = ["coal"]
+plant = "puddling_furnace"
+knows = ["puddling"]
+mark = "unchecked"
+source = "Percy, The Metallurgy of Iron and Steel, from memory"
+
+[[process]]
+key = "crucible_melting"
+kind = "refining"
+reaches_c = 1620
+uses = 0.035
+yields = 0.95
+hours = { tending = 60, hauling = 5, judging = 2 }
+power_kwh = 0
+fuels = ["coke"]
+plant = "crucible_steelworks"
+knows = ["crucible_steel"]
+mark = "unchecked"
+source = "Percy, The Metallurgy of Iron and Steel, from memory"
+
+[[process]]
+key = "converter"
+kind = "refining"
+reaches_c = 1650
+uses = 0.8
+yields = 0.89
+hours = { tending = 1.3, hauling = 0.2, judging = 0.1 }
+power_kwh = 28
+fuels = ["coke"]
+plant = "converter_mill"
+knows = ["cheap_steel"]
+mark = "unchecked"
+source = "The Making, Shaping and Treating of Steel, from memory"
+
+[[process]]
+key = "open_hearth_refining"
+kind = "refining"
+reaches_c = 1650
+uses = 0.24
+yields = 0.93
+hours = { tending = 3.2, hauling = 0.4, judging = 0.2 }
+power_kwh = 8
+fuels = ["coal", "fuel_oil", "natural_gas", "town_gas"]
+plant = "open_hearth"
+knows = ["cheap_steel"]
+mark = "unchecked"
+source = "The Making, Shaping and Treating of Steel, from memory"
+
+[[process]]
+key = "cupellation"
+kind = "refining"
+reaches_c = 1060
+uses = 0.12
+yields = 0.95
+hours = { tending = 14, hauling = 1, judging = 1 }
+power_kwh = 4
+fuels = ["firewood", "charcoal", "coal"]
+plant = "lead_smelter"
+mark = "unchecked"
+source = "Agricola, De Re Metallica, from memory"
+
+[[process]]
+key = "fire_refining"
+kind = "refining"
+reaches_c = 1200
+uses = 0.16
+yields = 0.97
+hours = { tending = 9, hauling = 1, judging = 0.5 }
+power_kwh = 0
+fuels = ["coal", "firewood"]
+plant = "copper_smelter"
+mark = "unchecked"
+source = "Percy, Metallurgy, from memory"
+
+[[process]]
+key = "electric_refining"
+kind = "refining"
+reaches_c = 60
+uses = 0.55
+yields = 0.995
+hours = { tending = 5, hauling = 1, judging = 0.2 }
+power_kwh = 40
+fuels = ["electricity"]
+plant = "refinery_electric"
+knows = ["electric_refining"]
+mark = "unchecked"
+source = "Peele, Mining Engineers' Handbook, from memory"
+
+# ------------ Splitting by electricity
+
+[[process]]
+key = "molten_bath"
+kind = "electrolysis"
+reaches_c = 970
+uses = 0.45
+yields = 0.93
+hours = { tending = 5, hauling = 1, judging = 0.2 }
+power_kwh = 450
+fuels = ["electricity"]
+plant = "aluminium_works"
+knows = ["aluminium_electric"]
+mark = "unchecked"
+source = "Grjotheim and Welch, Aluminium Smelter Technology, from memory"
+
+[[process]]
+key = "brine_cell"
+kind = "electrolysis"
+reaches_c = 90
+uses = 0.55
+yields = 0.96
+hours = { tending = 1.6, hauling = 0.2, judging = 0.1 }
+power_kwh = 60
+fuels = ["electricity"]
+plant = "alkali_works"
+knows = ["power_station"]
+mark = "unchecked"
+source = "Kirk-Othmer, Encyclopedia of Chemical Technology, from memory"
+
+[[process]]
+key = "water_bath"
+kind = "electrolysis"
+reaches_c = 60
+uses = 0.6
+yields = 0.95
+hours = { tending = 4, hauling = 0.8, judging = 0.2 }
+power_kwh = 60
+fuels = ["electricity"]
+plant = "refinery_electric"
+knows = ["electric_refining"]
+mark = "unchecked"
+source = "Mathewson, Zinc, from memory"
+
+[[process]]
+key = "water_splitter"
+kind = "electrolysis"
+reaches_c = 80
+uses = 0.7
+yields = 0.99
+hours = { tending = 0.1, judging = 0.02 }
+power_kwh = 5
+fuels = ["electricity"]
+plant = "electrolyser"
+knows = ["power_station"]
+mark = "unchecked"
+source = "Kirk-Othmer, Encyclopedia of Chemical Technology, from memory"
+
+# ------------ Firing: gas and water driven out of stone
+
+[[process]]
+key = "field_kiln"
+kind = "firing"
+reaches_c = 1050
+uses = 0.18
+yields = 0.82
+hours = { tending = 5, hauling = 2 }
+power_kwh = 0
+fuels = ["firewood", "coal", "peat"]
+mark = "unchecked"
+source = "Eckel, Cements, Limes and Plasters, from memory"
+
+[[process]]
+key = "lime_kiln"
+kind = "firing"
+reaches_c = 1150
+uses = 0.38
+yields = 0.94
+hours = { tending = 1.8, hauling = 0.8, judging = 0.02 }
+power_kwh = 0
+fuels = ["coal", "coke", "firewood", "charcoal", "brown_coal"]
+plant = "lime_kiln"
+mark = "unchecked"
+source = "Eckel, Cements, Limes and Plasters, from memory"
+
+[[process]]
+key = "turning_kiln"
+kind = "firing"
+reaches_c = 1450
+uses = 0.42
+yields = 0.97
+hours = { tending = 0.22, judging = 0.02 }
+power_kwh = 28
+fuels = ["coal", "fuel_oil", "natural_gas", "brown_coal"]
+plant = "cement_works"
+knows = ["cement", "machine_shop", "steam_turbine"]
+mark = "unchecked"
+source = "Eckel, Cements, Limes and Plasters, from memory"

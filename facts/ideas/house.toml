@@ -1,0 +1,133 @@
+# Light, cold, heat and housework.
+# How these entries are meant is written at the top of `power.toml`.
+
+[[idea]]
+key = "canning"
+branch = "house"
+year = 1810
+in_use = [["glass", "bottles", "sheet_tinplate"], ["meat", "vegetables", "fruit", "fish"]]
+craft = "keeping_food"
+wikipedia = "Canning"
+mark = "unchecked"
+source = "From memory: Appert's prize, 1810; Durand's tin can the same year."
+
+[[idea]]
+key = "mechanical_cooling"
+branch = "house"
+year = 1873
+after = ["high_pressure_engine"]
+in_use = [["wrought_iron", "steel"], ["meat", "beer", "fish", "pond_ice"]]
+craft = "cooling"
+wikipedia = "Vapor-compression refrigeration"
+mark = "unchecked"
+source = "From memory: Harrison's ice machine 1856, Linde's for breweries 1873."
+
+[[idea]]
+key = "filament_lamp"
+branch = "house"
+year = 1879
+after = ["dynamo"]
+in_use = [["glass"]]
+craft = "lamps"
+wikipedia = "Incandescent light bulb"
+mark = "unchecked"
+source = "From memory: Swan and Edison, 1879."
+
+[[idea]]
+key = "gas_cooker"
+branch = "house"
+year = 1880
+after = ["gasworks"]
+in_use = [["town_gas", "natural_gas"], ["cast_iron", "steel", "sheet_tinplate"]]
+craft = "household"
+wikipedia = "Gas stove"
+mark = "unchecked"
+source = "From memory: Hired out by gas companies from about 1880."
+
+[[idea]]
+key = "tungsten_lamp"
+branch = "house"
+year = 1907
+after = ["filament_lamp"]
+in_use = [["electricity"]]
+craft = "lamps"
+wikipedia = "Tungsten"
+mark = "unchecked"
+source = "From memory: Drawn tungsten thread, 1906 to 1911."
+
+[[idea]]
+key = "vacuum_cleaner"
+branch = "house"
+year = 1907
+after = ["induction_motor"]
+in_use = [["electricity"]]
+craft = "household"
+wikipedia = "Vacuum cleaner"
+mark = "unchecked"
+source = "From memory: Spangler and Hoover, 1907 and 1908."
+
+[[idea]]
+key = "washing_machine"
+branch = "house"
+year = 1908
+after = ["induction_motor"]
+in_use = [["electricity"], ["soap"]]
+craft = "household"
+wikipedia = "Washing machine"
+mark = "unchecked"
+source = "From memory: The Thor, 1908."
+
+[[idea]]
+key = "refrigerator"
+branch = "house"
+year = 1927
+after = ["mechanical_cooling", "induction_motor"]
+in_use = [["electricity"]]
+craft = "cooling"
+wikipedia = "Refrigerator"
+mark = "unchecked"
+source = "From memory: General Electric's Monitor Top, 1927."
+
+[[idea]]
+key = "air_conditioner"
+branch = "house"
+year = 1932
+after = ["mechanical_cooling", "induction_motor"]
+in_use = [["electricity"]]
+craft = "cooling"
+wikipedia = "Air conditioning"
+mark = "unchecked"
+source = "From memory: The first for a single room, 1932; Carrier cooled a printing works in 1902."
+
+[[idea]]
+key = "heat_pump"
+branch = "house"
+year = 1948
+after = ["refrigerator"]
+in_use = [["electricity"]]
+craft = "cooling"
+wikipedia = "Heat pump"
+mark = "unchecked"
+source = "From memory: Webber's cellar, about 1948."
+
+[[idea]]
+key = "microwave"
+branch = "house"
+year = 1967
+after = ["refrigerator", "broadcasting"]
+in_use = [["electricity"], ["vacuum_tube", "transistor"]]
+craft = "household"
+wikipedia = "Microwave oven"
+mark = "unchecked"
+source = "From memory: The first for a kitchen table, 1967; a large one for ships in 1947."
+
+[[idea]]
+key = "led_lamp"
+branch = "house"
+year = 2007
+after = ["transistor"]
+in_use = [["electricity"], ["integrated_circuit", "transistor"]]
+craft = "lamps"
+wikipedia = "LED lamp"
+mark = "unchecked"
+source = "From memory: White diodes from 1996, lamps for the home from about 2007."

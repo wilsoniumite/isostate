@@ -1,0 +1,772 @@
+//! One project: what it still needs, who pays, who is at work on it, and its days from the
+//! first coin to the last nail. A cottage and a canal go through the same days.
+//!
+//! What could make building swing, and the cause that keeps it calm:
+//!
+//! * Everybody buying at once: needs are spread over the weeks of the work, each good is
+//!   bought on its own market day, and stock is laid in when it is cheap (`buying.rs`).
+//! * Hands standing idle on borrowed coin: nobody is hired before the goods for their work
+//!   lie in the yard.
+//! * Half-built walls everywhere: nothing is begun before half a year of it is covered.
+//! * Waiting for ever for one good: after some weeks the bill is drawn up again at the
+//!   prices of the day, and what could be of brick is now of stone.
+//! * Standing still for a machine that nobody has: what machines use up is hired where they
+//!   are to be had, and elsewhere the same work is done by hand and takes longer.
+//! * Stopping one wall short: what turns out dearer is shared by the lender and by whoever
+//!   it is built for.
+
+use crate::bill::{self, Stage, UNIT, put};
+use crate::buying::{self, Buyer, Need, WEEKS_AHEAD};
+use crate::ground::{Ground, Stake};
+use crate::{given, prices};
+use base::*;
+use board::{Look, Plan, ProjectState, ProjectWhat, Tray};
+use books::{BookAct, Pledge, Terms, Why};
+use facts::{LoanKind, Ware};
+use market::Habit;
+use serde::{Deserialize, Serialize};
+
+pub mod tag {
+    //! What an answer is an answer to.
+    pub const OPEN: u32 = 1;
+    pub const OWN: u32 = 2;
+    pub const USE: u32 = 3;
+    pub const STREET: u32 = 4;
+    pub const LINK: u32 = 5;
+    pub const NODE: u32 = 6; // and 7
+    pub const OTHER: u32 = 9;
+    pub const STAKE: u32 = 1000;
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
+pub enum Phase {
+    /// Has asked for a purse and a yard.
+    Opening,
+    /// Gathers coin.
+    Gathering,
+    /// Waits for a court to say what somebody has to be paid.
+    Court { until: Day },
+    /// Has asked for its ground.
+    Staking,
+    Rising,
+    Stopped,
+    /// The last steps, a day each.
+    Ending(u8),
+}
+
+/// Hands taken on.
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
+pub struct Job { pub deal: DealId, pub trade: TradeId, pub a_day: f64, pub wage: f64, pub until: Day }
+
+/// Is this job still one of theirs? A place in the books is used again some time after a
+/// promise has ended.
+pub fn stands(look: &Look, who: Party, j: &Job) -> bool {
+    let deal = look.books.deal(j.deal);
+    j.until > look.day && deal.ended.is_none() && deal.from == who
+}
+
+/// How somebody who founds a line reckons with it. The work that comes of it is judged by
+/// the same measure, or it would be founded by one and dropped by the other.
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
+pub struct Reckons {
+    /// By how much a year they expect traffic to grow.
+    pub grows: f64,
+    /// What they and their lenders ask for waiting, taken together.
+    pub patience: f64,
+}
+
+/// How it ended, for the part to act on.
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub enum Over { Built, GivenUp(Said) }
+
+/// Something that is built along with the main thing: a station, a basin, the lake that
+/// feeds a canal.
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub struct Also {
+    pub build: BuildId,
+    pub size: f64,
+    pub plot: land::Plot,
+    pub what: land::SiteUse,
+    /// Which end of the line it stands at.
+    pub end: Option<u8>,
+    pub town: TownId,
+    /// Its outline and its level when the water is in.
+    pub lake: Option<(Ring, f32)>,
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub struct Project {
+    pub id: ProjectId,
+    pub key: Key,
+    pub plan: Plan,
+    pub town: TownId,
+    pub since: Day,
+    pub phase: Phase,
+    /// The day something was last asked for, and the day the work last went forward.
+    pub asked: Day,
+    pub moved: Day,
+    pub purse: Option<PurseId>,
+    pub yard: Option<StoreId>,
+    pub habit: Habit,
+    /// By how much a year its owner expects what it brings to grow.
+    pub grows: f64,
+
+    pub stages: Vec<Stage>,
+    /// Shares of stages that are being done today, until the books say how much of it went.
+    pub doing: Vec<(u32, f64)>,
+    /// Hours paid for and not yet used.
+    pub rested: Vec<(TradeId, f64)>,
+    pub jobs: Vec<Job>,
+    pub made_of: Vec<(String, Option<MaterialId>)>,
+
+    pub ground: Ground,
+    pub stakes: Vec<Stake>,
+    pub also: Vec<Also>,
+    /// Sites that will stand under water, by the stake of their dam.
+    pub floods: Vec<(u32, Ring, f32)>,
+
+    /// Pounds, as first drawn up; pounds a year to keep it; years it should last.
+    pub bill: f64,
+    pub upkeep: f64,
+    pub years: f64,
+    pub spent: Coin,
+    /// What its owner has put in so far.
+    pub paid_in: Coin,
+    /// Since when its purse has been low.
+    pub low_since: Option<Day>,
+    pub used: Vec<(GoodId, f64)>,
+    pub hours: f64,
+    pub top_hands: f32,
+    /// Interest and repayment in a week, as last looked up.
+    pub debts: f64,
+    /// Why it stands still, and whether its owner said so.
+    pub why: Option<Said>,
+    pub halted: bool,
+
+    // For a way
+    pub nodes: [Option<NodeId>; 2],
+    pub link: Option<LinkId>,
+    /// All its links: where a line meets others it becomes several in a row.
+    pub links: Vec<LinkId>,
+    pub toll: [Price; 2],
+    /// A link whose ford or ferry is given up when the bridge opens.
+    pub instead_of: Option<LinkId>,
+    /// Roads that were taken up for it because they lay where a lake is now, and the places
+    /// between which each ran.
+    pub cut: Vec<(LinkId, [NodeId; 2])>,
+
+    pub over: Option<Over>,
+    /// Its line on the board has to be written again tonight.
+    pub fresh: bool,
+}
+
+impl Project {
+    pub fn party(&self) -> Party { Party::Project(self.id) }
+    pub fn is_weekday(&self, day: Day) -> bool { day.of_week() as u64 == self.key.0 % 7 }
+    pub fn patience(&self) -> f64 { self.habit.patience.max(0.01) }
+
+    /// Does whoever pays look for a return, or want the thing for itself?
+    pub fn for_all(&self) -> bool { matches!(self.plan.for_whom, Party::Council(_) | Party::State) }
+
+    // ------------------------------------------------------------ what is left
+
+    pub fn weeks_left(&self) -> f64 { self.stages.iter().map(|s| s.weeks * (1.0 - s.done).max(0.0)).sum() }
+
+    pub fn is_done(&self) -> bool { self.stages.iter().all(Stage::is_done) }
+
+    /// By how much of its whole work, weeks being the measure.
+    pub fn share_done(&self) -> f64 {
+        let all: f64 = self.stages.iter().map(|s| s.weeks).sum();
+        if all <= 0.0 { 1.0 } else { 1.0 - self.weeks_left() / all }
+    }
+
+    /// Which share of each stage falls into the next so many weeks.
+    fn shares(&self, weeks: f64) -> Vec<f64> {
+        let mut left = weeks;
+        self.stages
+            .iter()
+            .map(|s| {
+                let rest = (1.0 - s.done).max(0.0);
+                if rest <= 0.0 || left <= 0.0 { return 0.0; }
+                let long = s.weeks * rest;
+                let share = if long <= left { rest } else { rest * left / long };
+                left -= long;
+                share
+            })
+            .collect()
+    }
+
+    /// Everything the work asks for in the next weeks: what is laid, and what the machines
+    /// use up.
+    fn needs_soon(&self) -> Vec<Need> {
+        let mut out: Vec<Need> = Vec::new();
+        for (i, weeks) in WEEKS_AHEAD.iter().enumerate() {
+            for (stage, share) in self.stages.iter().zip(self.shares(*weeks)) {
+                if share <= 0.0 { continue; }
+                let all = stage.goods.iter().map(|g| (g, true)).chain(stage.wear.iter().map(|g| (g, false)));
+                for ((g, n), holds_up) in all {
+                    let at = out.iter().position(|o| o.good == *g).unwrap_or_else(|| {
+                        out.push(Need { good: *g, soon: [0.0; 4], holds_up });
+                        out.len() - 1
+                    });
+                    out[at].soon[i] += n * share;
+                    out[at].holds_up |= holds_up;
+                }
+            }
+        }
+        out
+    }
+
+    /// Hours of each trade in the next so many weeks.
+    fn hours_soon(&self, weeks: f64) -> Vec<(TradeId, f64)> {
+        let mut out = Vec::new();
+        for (stage, share) in self.stages.iter().zip(self.shares(weeks)) {
+            if share > 0.0 { stage.hours_now().iter().for_each(|(t, h)| put(&mut out, *t, h * share)); }
+        }
+        out
+    }
+
+    /// Pounds that the work of the next so many weeks will take, beyond what lies in the
+    /// yard. A good that nobody can price is left out: it cannot be paid for either.
+    pub fn takes(&self, look: &Look, weeks: f64) -> f64 {
+        let mut goods: Vec<(GoodId, f64)> = Vec::new();
+        for (stage, share) in self.stages.iter().zip(self.shares(weeks)) {
+            if share <= 0.0 { continue; }
+            stage.goods.iter().for_each(|(g, n)| put(&mut goods, *g, n * share));
+            stage.wear.iter().for_each(|(g, n)| put(&mut goods, *g, n * share * (1.0 - stage.lacks)));
+        }
+        let bought: f64 = goods
+            .iter()
+            .map(|(g, n)| {
+                let has = self.yard.map_or(0.0, |y| look.books.has(y, *g).to_f64());
+                let short = (n - has).max(0.0);
+                if short > 0.0 { prices::good(look, self.town, *g).unwrap_or(0.0) * short } else { 0.0 }
+            })
+            .sum();
+        let paid: f64 = self.hours_soon(weeks).iter().map(|(t, h)| prices::wage(look, self.town, *t) * h).sum();
+        bought + paid + self.debts * weeks.min(self.weeks_left())
+    }
+
+    /// What has to be in the purse before anybody begins: the ground, and the first half year
+    /// of the work or all of it if it is shorter.
+    pub fn to_begin(&self, look: &Look) -> f64 {
+        self.ground.pays * (1.0 + self.ground.costs) + self.takes(look, look.given(&given::COVERED))
+    }
+
+    /// Everything still to be paid, whatever has been spent already.
+    pub fn still_to_pay(&self, look: &Look) -> f64 {
+        let ground = if self.ground.is_had { 0.0 } else { self.ground.pays };
+        ground + self.takes(look, f64::MAX)
+    }
+
+    /// The yearly return on what is still to be paid. The nearer the end, the more of it:
+    /// so whoever has nearly finished outbids whoever only has a plan.
+    pub fn return_on_rest(&self, look: &Look) -> f64 {
+        let rest = self.still_to_pay(look).max(1.0);
+        if self.plan.a_year.is_some() {
+            self.hope().earns_on(rest)
+        } else {
+            // Wanted for itself: worth a year's waiting on what it was reckoned at.
+            look.given(&cost::WAITING) * (self.bill / rest).max(1.0)
+        }
+    }
+
+    fn hope(&self) -> cost::Hope {
+        cost::Hope { a_year: self.brings(), grows: self.grows, years: self.years, wait: self.weeks_left() / 52.0, scrap: 0.0, patience: self.patience() }
+    }
+
+    /// What it should bring in a year, by what the asker reckoned.
+    fn brings(&self) -> f64 { self.plan.a_year.to_f64() }
+
+    /// What it is worth to whoever pays, once done.
+    pub fn worth(&self, look: &Look) -> f64 {
+        if self.plan.a_year.is_some() {
+            self.hope().worth()
+        } else {
+            // Nobody but the asker can say. They thought it worth its price, and somewhat
+            // more, or they would not have asked.
+            self.plan.cost.to_f64().max(self.bill) * (1.0 + self.patience() * 2.0)
+        }
+    }
+
+    /// What a week of standing still costs: a week of what it would bring, and a week's
+    /// waiting on what has been laid out.
+    fn week_lost(&self, look: &Look) -> f64 {
+        let brings = if self.plan.a_year.is_some() { self.brings() } else { self.bill * self.patience() };
+        (brings + self.spent.to_f64() * self.patience()) / 52.0
+    }
+
+    // ------------------------------------------------------------ its days
+
+    /// Its first acts: a purse and a yard.
+    pub fn ask_for_purse(&mut self, day: Day, tray: &mut Tray) {
+        tray.book(self.party(), tag::OPEN, BookAct::Open { owner: self.party(), town: self.town });
+        self.asked = day;
+    }
+
+    /// Everything it does of its own accord on one day.
+    pub fn act(&mut self, look: &Look, tray: &mut Tray) {
+        if !prices::stands(look, self.town) { return; }
+        if self.is_weekday(look.day) {
+            let me = self.party();
+            self.jobs.retain(|j| stands(look, me, j));
+            self.debts = self.debts_a_week(look);
+        }
+        match self.phase {
+            Phase::Opening => {
+                if self.purse.is_some() && self.yard.is_some() {
+                    self.phase = Phase::Gathering;
+                } else if look.day - self.asked > 4 {
+                    self.ask_for_purse(look.day, tray);
+                }
+            }
+            Phase::Gathering => {
+                if look.turn(self.key, 365, "read the plan again") { self.read_again(look, tray); }
+                if self.over.is_none() { self.gather(look, tray); }
+            }
+            Phase::Court { until } => {
+                if look.day >= until || self.ground.may_force {
+                    self.ground.forced = true;
+                    self.go_to_the_ground(look, tray);
+                }
+            }
+            Phase::Staking => self.stake_again(look, tray),
+            Phase::Rising | Phase::Stopped => {
+                if look.turn(self.key, 365, "read the plan again") { self.read_again(look, tray); }
+                if self.over.is_none() && !self.halted { self.go_on(look, tray); }
+            }
+            Phase::Ending(step) => self.end_step(look, tray, step),
+        }
+    }
+
+    /// Coin first. Whoever puts up all of it begins at once.
+    fn gather(&mut self, look: &Look, tray: &mut Tray) {
+        let Some(purse) = self.purse else { return };
+        // What was promised is on its way from the asker's purse on the first days.
+        if look.day - self.asked < 2 { return; }
+        // It adds up its bill on the days on which it could do something about it.
+        if !self.is_weekday(look.day) && !self.is_loan_day(look) { return; }
+        let needs = self.to_begin(look);
+        if look.books.can_pay(purse).to_f64() >= needs * 0.99 {
+            self.go_to_the_ground(look, tray);
+        } else {
+            self.borrow(look, tray, needs - look.books.can_pay(purse).to_f64());
+        }
+    }
+
+    fn borrow(&self, look: &Look, tray: &mut Tray, now: f64) {
+        let Some(by) = self.buyer() else { return };
+        let has = look.books.can_pay(by.purse).to_f64();
+        let ahead = |weeks: f64| (self.takes(look, weeks) - has).max(0.0);
+        let covered = look.given(&given::COVERED);
+        let soon = [now.max(ahead(covered * 0.5)), now.max(ahead(covered)), now.max(ahead(covered * 2.0))];
+        let (kind, pledge) = self.loan();
+        let top = self.return_on_rest(look);
+        buying::coin(look, tray, &by, kind, pledge, soon, top, self.pays_back_in(look));
+    }
+
+    /// Days until it could have paid back all of it: the building and the years in which
+    /// two thirds of what it brings go to the lender.
+    fn pays_back_in(&self, look: &Look) -> i32 {
+        let brings = self.brings() * 2.0 / 3.0;
+        let years = if brings > 0.0 { self.still_to_pay(look) / brings } else { self.years / 2.0 };
+        ((self.weeks_left() / 52.0 + years.min(self.years)) * 365.0) as i32
+    }
+
+    fn buyer(&self) -> Option<Buyer<'_>> {
+        Some(Buyer { party: self.party(), town: self.town, purse: self.purse?, yard: self.yard?, habit: &self.habit })
+    }
+
+    /// Interest and repayment, by the promises that stand.
+    fn debts_a_week(&self, look: &Look) -> f64 {
+        look.books
+            .owes(self.party())
+            .into_iter()
+            .map(|d| look.books.deal(d))
+            // While it rises its lender adds the interest to the debt and asks for nothing.
+            .filter(|d| matches!(d.terms, Terms::Loan { .. }) && d.until.is_some())
+            .map(|d| d.a_year() / 52.0)
+            .sum()
+    }
+
+    fn wages_a_week(&self) -> f64 { self.jobs.iter().map(|j| j.a_day * j.wage).sum::<f64>() * prices::WEEK_DAYS }
+
+    /// Have the builders got the machines that their bill was reckoned with? Where nobody
+    /// sells one there is none to hire; where somebody does, they have it as far as what it
+    /// uses up in a week lies in the yard.
+    fn look_at_machines(&mut self, look: &Look) {
+        let Some(yard) = self.yard else { return };
+        let town = self.town;
+        let sold = |g: GoodId| prices::line(look, town, look.facts.ware(Ware::Good(g))).is_some_and(|w| w.price.is_some() || w.offered.is_some());
+        // The stage at hand, and the one that can be begun beside it.
+        let mut at_hand = 2;
+        for s in self.stages.iter_mut().filter(|s| !s.is_done()) {
+            let week = (1.0 - s.done).min(1.0 / s.weeks.max(1.0));
+            let there = s
+                .wear
+                .iter()
+                .map(|(g, n)| {
+                    let has = look.books.has(yard, *g);
+                    if has.is_none() && !sold(*g) { return 0.0; }
+                    if at_hand == 0 { 1.0 } else { ((has.to_f64() + UNIT) / (n * week).max(UNIT)).min(1.0) }
+                })
+                .fold(1.0, f64::min);
+            s.lacks = 1.0 - there;
+            if at_hand > 0 { at_hand -= 1; }
+        }
+    }
+
+    /// Weeks of work that the goods in the yard allow, up to so many: through the stages in
+    /// their order, as far as the first good that gives out.
+    fn yard_allows(&self, look: &Look, weeks: f64) -> f64 {
+        let Some(yard) = self.yard else { return 0.0 };
+        let mut has: Vec<(GoodId, f64)> = Vec::new();
+        let mut allows = 0.0;
+        for stage in self.stages.iter().filter(|s| !s.is_done()) {
+            let rest = 1.0 - stage.done;
+            let mut share: f64 = 1.0;
+            for (g, n) in &stage.goods {
+                if !has.iter().any(|h| h.0 == *g) { has.push((*g, look.books.has(yard, *g).to_f64())); }
+                // Less than can be sold is nobody's reason to stand still.
+                let there = has.iter().find(|h| h.0 == *g).map_or(0.0, |h| h.1.max(0.0)) + UNIT;
+                share = share.min(there / (n * rest));
+            }
+            for (g, n) in &stage.goods { put(&mut has, *g, -n * rest * share); }
+            allows += stage.weeks * rest * share;
+            if share < 1.0 || allows >= weeks { break; }
+        }
+        allows.min(weeks)
+    }
+
+    /// The kind of loan it can ask for, and against what.
+    fn loan(&self) -> (LoanKind, Pledge) {
+        if self.for_all() {
+            // What taxes stand for.
+            (LoanKind::Safe, Pledge::Taxes)
+        } else if matches!(self.plan.what, ProjectWhat::Homes { .. } | ProjectWhat::Ground { .. }) {
+            // As good as sold: walls with rooms in them, drained land.
+            (LoanKind::Safe, Pledge::Project(self.id))
+        } else {
+            (LoanKind::Venture, Pledge::Project(self.id))
+        }
+    }
+
+    fn is_loan_day(&self, look: &Look) -> bool { look.meets(self.town, look.facts.ware(Ware::Loan(self.loan().0))) }
+
+    /// A day of the work itself: buying, hiring, borrowing, and once a week building.
+    fn go_on(&mut self, look: &Look, tray: &mut Tray) {
+        let Some(purse) = self.purse else { return };
+        if self.is_weekday(look.day) { self.look_at_machines(look); }
+        let has = look.books.can_pay(purse).to_f64();
+        let wages = self.wages_a_week();
+        // Wages for a fortnight and debts for a month are spoken for.
+        let free = (has - 2.0 * wages - 4.0 * self.debts).max(0.0);
+        let lost = self.week_lost(look);
+
+        if let Some(by) = self.buyer().filter(|_| free > 0.0) { buying::goods(look, tray, &by, &self.needs_soon(), free, lost); }
+
+        // Hands for a week, and for no more than the goods will keep busy.
+        let weeks = self.yard_allows(look, 1.5);
+        if weeks > 0.2 && free > 0.0 {
+            let hours = prices::WEEK_DAYS;
+            let mut wants: Vec<(TradeId, f64)> = Vec::new();
+            for (t, h) in self.hours_soon(weeks) {
+                let hired: f64 = self.jobs.iter().filter(|j| j.trade == t && j.until - look.day > 6).map(|j| j.a_day).sum::<f64>() * hours;
+                wants.push((t, (h / weeks.max(1.0) - hired).max(0.0)));
+            }
+            self.make_shift(look, &mut wants);
+            if let Some(by) = self.buyer() { buying::hands(look, tray, &by, &wants, free, lost, look.luck(self.key, "how long hired")); }
+        }
+
+        let borrows = self.is_loan_day(look);
+        if self.weeks_left() > 0.0 && (borrows || self.is_weekday(look.day)) {
+            let short = self.takes(look, look.given(&given::RUNS_LOW)) - has;
+            if short <= 0.0 { self.low_since = None; }
+            if short > 0.0 && borrows { self.borrow(look, tray, short); }
+            if short > 0.0 && self.is_weekday(look.day) { self.ask_the_owner(look, tray, purse, has); }
+        }
+
+        if self.is_weekday(look.day) {
+            self.build(look, tray);
+            self.judge(look, tray);
+        }
+    }
+
+    /// The purse has been low for a fortnight, and no lender has filled it. What a work
+    /// turns out dearer is shared (design page 11): whoever it is built for puts in the
+    /// owners' part of what is wanting, once a month at most and out of what they can spare.
+    fn ask_the_owner(&mut self, look: &Look, tray: &mut Tray, purse: PurseId, has: f64) {
+        const FORTNIGHT: i32 = 14;
+        let since = *self.low_since.get_or_insert(look.day);
+        if look.day - since < FORTNIGHT || self.plan.purse == purse { return; }
+        let wanting = (self.still_to_pay(look) - has).max(0.0);
+        let theirs = look.books.can_pay(self.plan.purse).share(look.given(&given::OWNER_SPARES));
+        let most = Coin::from_f64(wanting * look.given(&given::OWNERS_PUT)).min(theirs);
+        if !most.is_some() { return; }
+        tray.book(self.party(), tag::OWN, BookAct::Pay { from: self.plan.purse, to: purse, most, why: Why::Founded });
+        self.low_since = Some(look.day + FORTNIGHT);
+    }
+
+    /// Where a trade is not to be had, the hands that are most at hand do its work too, and
+    /// need longer for it.
+    fn make_shift(&self, look: &Look, wants: &mut [(TradeId, f64)]) {
+        let there = |t: TradeId| prices::line(look, self.town, look.facts.ware(Ware::Hours(t))).is_some_and(|w| w.offered.is_some());
+        let missing: f64 = wants.iter().filter(|w| !there(w.0)).map(|w| w.1).sum();
+        if missing <= 0.0 { return; }
+        let shift = look.given(&given::MAKESHIFT).max(0.05);
+        if let Some(w) = wants.iter_mut().filter(|w| there(w.0)).max_by(|a, b| a.1.total_cmp(&b.1)) { w.1 += missing / shift; }
+    }
+
+    /// The week's work: as much of the stage at hand as goods and hours allow, and the
+    /// beginning of the next one where there is room for both.
+    fn build(&mut self, look: &Look, tray: &mut Tray) {
+        let Some(yard) = self.yard else { return };
+        if !self.doing.is_empty() { return; }
+        let shift = look.given(&given::MAKESHIFT);
+        let mut hours = self.rested.clone();
+        let mut left: Vec<(GoodId, f64)> = Vec::new();
+        let mut takes: Vec<(GoodId, f64)> = Vec::new();
+        for (i, stage) in self.stages.iter().enumerate() {
+            if stage.is_done() { continue; }
+            let rest = 1.0 - stage.done;
+            let mut share = rest;
+            for (g, n) in &stage.goods {
+                if !left.iter().any(|l| l.0 == *g) { left.push((*g, look.books.has(yard, *g).to_f64())); }
+                // The last half gram cannot be bought, and is not missed.
+                let there = left.iter().find(|l| l.0 == *g).map_or(0.0, |l| l.1.max(0.0)) + UNIT;
+                share = share.min(there / n);
+            }
+            let needs = stage.hours_now();
+            share = share_by_hours(&needs, &hours, share, shift);
+            if share > 1e-6 {
+                for (g, n) in &stage.goods {
+                    if let Some(l) = left.iter_mut().find(|l| l.0 == *g) { l.1 -= n * share; }
+                    put(&mut takes, *g, n * share);
+                }
+                stage.wear.iter().for_each(|(g, n)| put(&mut takes, *g, n * share * (1.0 - stage.lacks)));
+                spend_hours(&mut hours, &needs, share, shift);
+                self.doing.push((i as u32, share));
+            }
+            if stage.done + share < look.given(&given::OVERLAPS) { break; }
+        }
+        let keeps = look.given(&given::IDLE_KEEPS);
+        hours.iter_mut().for_each(|h| h.1 *= keeps);
+        self.rested = hours;
+        if self.doing.is_empty() { return; }
+        let takes: Vec<(GoodId, Amount)> = takes
+            .into_iter()
+            .map(|(g, n)| (g, Amount::from_f64(n).min(look.books.has(yard, g))))
+            .filter(|t| t.1.is_some())
+            .collect();
+        if takes.is_empty() {
+            self.did(look.day, 1.0);
+        } else {
+            tray.book(self.party(), tag::USE, BookAct::Run { store: yard, takes, gives: Vec::new(), why: Why::Built });
+        }
+    }
+
+    /// The books have said which share of the week's goods really went in.
+    pub fn did(&mut self, day: Day, ran: f64) {
+        for (i, share) in std::mem::take(&mut self.doing) {
+            let Some(stage) = self.stages.get_mut(i as usize) else { continue };
+            let share = share * ran;
+            if share <= 0.0 { continue; }
+            stage.done = (stage.done + share).min(1.0);
+            for (g, n) in &stage.goods { put(&mut self.used, *g, n * share); }
+            self.moved = day;
+        }
+        self.fresh = true;
+        if self.is_done() { self.phase = Phase::Ending(0); }
+    }
+
+    /// Does the work still go forward, and if not, what is it waiting for?
+    fn judge(&mut self, look: &Look, tray: &mut Tray) {
+        if matches!(self.phase, Phase::Ending(_)) { return; }
+        let still = look.day - self.moved;
+        if (still as f64) < look.given(&given::AT_A_STAND) {
+            if self.phase == Phase::Stopped {
+                self.phase = Phase::Rising;
+                self.why = None;
+                self.fresh = true;
+            }
+            return;
+        }
+        // At a stand: draw the rest up again at today's prices, once a quarter.
+        if (still / 7) % 13 == 9 { self.draw_again(look); }
+        if self.phase != Phase::Rising { return; }
+        let coin = self.purse.map_or(0.0, |p| look.books.can_pay(p).to_f64());
+        let why = if coin < self.takes(look, 2.0) {
+            Said::new("building.stopped.no_coin")
+        } else if let Some(g) = self.short_of(look) {
+            Said::new("building.stopped.no_good").with(Arg::Good(g))
+        } else {
+            Said::new("building.stopped.no_hands")
+        };
+        self.stop(look, tray, why);
+    }
+
+    /// The good that holds up the work: the one of which least is there.
+    pub fn short_of(&self, look: &Look) -> Option<GoodId> {
+        let yard = self.yard?;
+        self.needs_soon()
+            .into_iter()
+            .filter(|n| n.holds_up && n.soon[0] > UNIT)
+            .map(|n| (n.good, look.books.has(yard, n.good).to_f64() / n.soon[0]))
+            .filter(|g| g.1 < 0.3)
+            .min_by(|a, b| a.1.total_cmp(&b.1).then(a.0.cmp(&b.0)))
+            .map(|g| g.0)
+    }
+
+    pub fn stop(&mut self, look: &Look, tray: &mut Tray, why: Said) {
+        self.phase = Phase::Stopped;
+        self.fresh = true;
+        self.why = Some(why.clone());
+        self.let_go(tray);
+        tray.tell(board::Happening {
+            day: look.day,
+            what: board::What::ProjectStopped,
+            of: vec![board::Thing::Project(self.id), board::Thing::Town(self.town)],
+            at: self.at(look),
+            said: Said::new("building.told.stopped").with(self.what_arg()).with(Arg::Town(self.town)),
+            because: Some(why),
+            weight: self.weight(look),
+        });
+    }
+
+    pub fn let_go(&mut self, tray: &mut Tray) {
+        for j in self.jobs.drain(..) { tray.book(Party::Project(self.id), tag::OTHER, BookAct::End { deal: j.deal }); }
+    }
+
+    /// Draws up again what is still to do, at the prices of today: what was begun in brick
+    /// may go on in stone.
+    pub fn draw_again(&mut self, look: &Look) {
+        let Some(drawn) = self.draw(look) else { return };
+        if drawn.stages.len() != self.stages.len() { return; }
+        for (old, new) in self.stages.iter_mut().zip(drawn.stages) {
+            if old.is_done() || old.name != new.name { continue; }
+            *old = Stage { done: old.done, lacks: old.lacks, ..new };
+        }
+        self.made_of = drawn.made_of;
+        self.fresh = true;
+    }
+
+    /// Its whole bill as things stand today.
+    pub fn draw(&self, look: &Look) -> Option<bill::Drawn> { crate::begin::draw(look, self.town, &self.plan, &self.also) }
+
+    // ------------------------------------------------------------ what comes back to it
+
+    pub fn bought(&mut self, look: &Look, trade: &board::TradeDone) {
+        match look.facts.wares[trade.ware] {
+            Ware::Good(_) => self.spent += trade.coin,
+            Ware::Hours(t) => {
+                let Some(deal) = trade.deal else { return };
+                let d = look.books.deal(deal);
+                let Terms::Job { hours_a_day, wage, .. } = &d.terms else { return };
+                let until = d.until.unwrap_or(look.day + look.given(&given::HIRED_DAYS) as i32);
+                self.jobs.push(Job { deal, trade: t, a_day: hours_a_day.to_f64(), wage: wage.to_f64(), until });
+                self.top_hands = self.top_hands.max(self.hands(look));
+                self.fresh = true;
+            }
+            Ware::Loan(_) => self.fresh = true,
+            Ware::Room(_) | Ware::Ground(_) => {}
+        }
+    }
+
+    /// Wages were paid, and so many hours worked for them.
+    pub fn worked(&mut self, trade: TradeId, hours: f64, paid: Coin) {
+        put(&mut self.rested, trade, hours);
+        self.hours += hours;
+        self.spent += paid;
+    }
+
+    pub fn hands(&self, look: &Look) -> f32 {
+        (self.jobs.iter().map(|j| j.a_day).sum::<f64>() / cost::day_hours(look, self.town).max(1.0)) as f32
+    }
+
+    // ------------------------------------------------------------ for others to read
+
+    pub fn state(&self) -> ProjectState {
+        match (&self.over, self.phase) {
+            (Some(Over::Built), _) => ProjectState::Finished,
+            (Some(Over::GivenUp(_)), _) => ProjectState::GivenUp,
+            (None, Phase::Opening | Phase::Gathering | Phase::Court { .. } | Phase::Staking) => ProjectState::Waiting,
+            (None, Phase::Rising | Phase::Ending(_)) => ProjectState::Rising,
+            (None, Phase::Stopped) => ProjectState::Stopped,
+        }
+    }
+
+    pub fn site(&self) -> Option<SiteId> { self.stakes.iter().filter(|s| !s.for_now).find_map(|s| s.site) }
+
+    pub fn at(&self, look: &Look) -> Option<Spot> {
+        if let Some(p) = &self.plan.plot { return Some(p.edge.middle()); }
+        match &self.plan.what {
+            ProjectWhat::Way { line, .. } => line.line.at(line.length_m / 2.0).map(|a| a.0),
+            ProjectWhat::Homes { street: Some(s), .. } => look.land.streets.get(*s).and_then(|s| s.line.0.get(s.line.0.len() / 2)).copied(),
+            ProjectWhat::Bore { at, .. } => Some(*at),
+            _ => self.stakes.first().map(|s| s.gate).or_else(|| look.board.towns.get(self.town).map(|t| t.middle)),
+        }
+    }
+
+    pub fn what_arg(&self) -> Arg { what_arg(&self.plan.what) }
+
+    /// How large it is of its kind, 1 being ordinary: by its bill in hands for a year.
+    pub fn weight(&self, look: &Look) -> f32 {
+        let year = prices::common(look, self.town).map_or(0.0, |c| c.1) * look.given(&cost::YEAR_HOURS);
+        if year <= 0.0 { return 1.0; }
+        maths::sqrt(self.bill / year / 10.0) as f32
+    }
+}
+
+pub fn what_arg(what: &ProjectWhat) -> Arg {
+    match what {
+        ProjectWhat::Plant { build, .. }
+        | ProjectWhat::Homes { build, .. }
+        | ProjectWhat::Public { build, .. }
+        | ProjectWhat::Ground { build, .. }
+        | ProjectWhat::Dam { build, .. }
+        | ProjectWhat::Net { build, .. } => Arg::Build(*build),
+        ProjectWhat::Way { line, .. } => Arg::WayKind(line.kind),
+        ProjectWhat::Bore { .. } => Arg::Phrase(Word::new("building.what.bore")),
+    }
+}
+
+/// Of a share of some work, how much can be done with the hours at hand. Somebody of
+/// another trade can stand in, and does it less well.
+pub fn share_by_hours(needs: &[(TradeId, f64)], has: &[(TradeId, f64)], most: f64, shift: f64) -> f64 {
+    let can = |share: f64| {
+        let (mut over, mut short) = (0.0, 0.0);
+        for (t, n) in needs {
+            let there = has.iter().find(|h| h.0 == *t).map_or(0.0, |h| h.1);
+            let off = there - n * share;
+            if off >= 0.0 { over += off } else { short -= off }
+        }
+        over += has.iter().filter(|h| !needs.iter().any(|n| n.0 == h.0)).map(|h| h.1).sum::<f64>();
+        short <= over * shift + 1e-9
+    };
+    if needs.is_empty() || can(most) { return most; }
+    let (mut lo, mut hi) = (0.0, most);
+    for _ in 0..24 {
+        let mid = (lo + hi) / 2.0;
+        if can(mid) { lo = mid } else { hi = mid }
+    }
+    lo
+}
+
+/// Takes the hours that a share of the work used: each trade's own first, then whoever
+/// stood in for those who were missing.
+pub fn spend_hours(has: &mut [(TradeId, f64)], needs: &[(TradeId, f64)], share: f64, shift: f64) {
+    let mut short = 0.0;
+    for (t, n) in needs {
+        let mut wants = n * share;
+        if let Some(h) = has.iter_mut().find(|h| h.0 == *t) {
+            let got = wants.min(h.1);
+            h.1 -= got;
+            wants -= got;
+        }
+        short += wants;
+    }
+    let over: f64 = has.iter().map(|h| h.1).sum();
+    if short <= 0.0 || over <= 0.0 { return; }
+    let stays = (1.0 - short / shift.max(0.05) / over).max(0.0);
+    has.iter_mut().for_each(|h| h.1 *= stays);
+}

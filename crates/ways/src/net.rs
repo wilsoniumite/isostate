@@ -1,0 +1,361 @@
+//! Nodes and links: putting them in, finding them by place, cutting them in two. Every
+//! change of the net goes through here, so that whatever is worked out from it is put
+//! right or thrown away at the same time.
+
+use crate::boxes::Boxes;
+use crate::given::*;
+use crate::kept::in_cm;
+use crate::{Link, Node, NodeWhat, Piece, Ways};
+use base::*;
+use facts::Medium;
+use std::sync::{Arc, OnceLock};
+
+/// Where nodes and links lie. Gone ones too: the past is asked about as well.
+#[derive(Clone, Debug)]
+pub(crate) struct Near {
+    pub nodes: Boxes<NodeId>,
+    pub links: Boxes<LinkId>,
+    /// For each node the nearest of the spots strewn over open ground, and metres to it.
+    pub home: Vec<Option<(u32, f32)>>,
+}
+
+/// The course of a way: its spots, the height at each, and what carries it.
+#[derive(Clone, Debug, Default)]
+pub(crate) struct Strip {
+    pub line: Vec<Spot>,
+    pub level: Vec<f32>,
+    pub pieces: Vec<Piece>,
+}
+
+impl Strip {
+    /// Metres from the beginning to each spot.
+    pub fn alongs(&self) -> Vec<f64> { alongs(&self.line) }
+    pub fn long(&self) -> f64 { self.line.windows(2).map(|w| w[0].far(w[1])).sum() }
+
+    /// The spot so far along, and the height there.
+    pub fn at(&self, along: &[f64], metres: f64) -> (Spot, f32) {
+        let n = self.line.len();
+        if n == 0 { return (Spot::default(), 0.0); }
+        let k = along.partition_point(|a| *a <= metres).clamp(1, n.max(2) - 1);
+        if n == 1 { return (self.line[0], self.level[0]); }
+        let step = along[k] - along[k - 1];
+        let t = if step > 0.0 { ((metres - along[k - 1]) / step).clamp(0.0, 1.0) } else { 0.0 };
+        (self.line[k - 1].toward(self.line[k], t), in_cm(maths::lerp(self.level[k - 1] as f64, self.level[k] as f64, t)))
+    }
+
+    /// What lies between two places along it.
+    pub fn part(&self, from: f64, to: f64) -> Strip {
+        const NIL: f64 = 0.02;
+        let along = self.alongs();
+        let mut out = Strip::default();
+        let mut put = |(s, z): (Spot, f32)| {
+            if out.line.last() != Some(&s) {
+                out.line.push(s);
+                out.level.push(z);
+            }
+        };
+        put(self.at(&along, from));
+        for (i, a) in along.iter().enumerate() {
+            if *a > from + NIL && *a < to - NIL { put((self.line[i], self.level[i])); }
+        }
+        put(self.at(&along, to));
+        for p in &self.pieces {
+            let (a, b) = ((p.from_m as f64).max(from), (p.to_m as f64).min(to));
+            if b - a > 0.5 { out.pieces.push(Piece { from_m: (a - from) as f32, to_m: (b - from) as f32, ..*p }); }
+        }
+        out
+    }
+
+    /// The same way seen from its other end.
+    pub fn turned(mut self) -> Strip {
+        let long = self.long() as f32;
+        self.line.reverse();
+        self.level.reverse();
+        self.pieces.reverse();
+        for p in &mut self.pieces { (p.from_m, p.to_m) = ((long - p.to_m).max(0.0), long - p.from_m); }
+        self
+    }
+
+    /// Brings the last spot, or the first, to where a node stands.
+    pub fn reach(&mut self, node: Spot, first: bool) {
+        let at = if first { self.line.first() } else { self.line.last() };
+        let Some(at) = at.copied() else { return };
+        if at == node { return; }
+        let far = at.far(node);
+        let high = if first { self.level[0] } else { self.level[self.level.len() - 1] };
+        if far <= 2.0 && self.line.len() > 2 {
+            let i = if first { 0 } else { self.line.len() - 1 };
+            self.line[i] = node;
+        } else if first {
+            self.line.insert(0, node);
+            self.level.insert(0, high);
+            for p in &mut self.pieces {
+                p.from_m += far as f32;
+                p.to_m += far as f32;
+            }
+            // What was the beginning reaches back to the node.
+            if let Some(p) = self.pieces.first_mut() { p.from_m = 0.0; }
+        } else {
+            self.line.push(node);
+            self.level.push(high);
+            if let Some(p) = self.pieces.last_mut() { p.to_m += far as f32; }
+        }
+    }
+
+    /// Metres climbed from the first spot to the last, and coming back.
+    pub fn climbs(&self) -> [f64; 2] {
+        let (mut up, mut down) = (0.0, 0.0);
+        for w in self.level.windows(2) {
+            let rise = w[1] as f64 - w[0] as f64;
+            if rise > 0.0 { up += rise } else { down -= rise }
+        }
+        [up, down]
+    }
+
+    pub fn highest(&self) -> Option<(Spot, f64)> {
+        let k = (0..self.level.len()).max_by(|a, b| self.level[*a].total_cmp(&self.level[*b]).then(b.cmp(a)))?;
+        Some((self.line[k], self.level[k] as f64))
+    }
+}
+
+pub(crate) fn alongs(line: &[Spot]) -> Vec<f64> {
+    let mut sum = 0.0;
+    let mut out = Vec::with_capacity(line.len());
+    for (i, s) in line.iter().enumerate() {
+        if i > 0 { sum += line[i - 1].far(*s); }
+        out.push(sum);
+    }
+    out
+}
+
+/// Shares out the climbs of a whole among its parts, each by the climbs of its own.
+pub(crate) fn share_climb(whole: [f32; 2], parts: &[&Strip]) -> Vec<[f32; 2]> {
+    let own: Vec<[f64; 2]> = parts.iter().map(|p| p.climbs()).collect();
+    let long: Vec<f64> = parts.iter().map(|p| p.long()).collect();
+    let (all, all_long) = ([own.iter().map(|o| o[0]).sum::<f64>(), own.iter().map(|o| o[1]).sum::<f64>()], long.iter().sum::<f64>());
+    // On a canal every lock is passed both ways and both numbers are one; there the two
+    // sums are taken together.
+    let both = whole[0] == whole[1] && whole[0] > 0.0 && (all[0] + all[1] - whole[0] as f64).abs() < 0.05 * whole[0] as f64 + 0.5;
+    own.iter()
+        .zip(&long)
+        .map(|(o, l)| {
+            let share = |d: usize| {
+                let (part, sum) = if both { (o[0] + o[1], all[0] + all[1]) } else { (o[d], all[d]) };
+                let share = if sum > 0.0 { part / sum } else if all_long > 0.0 { l / all_long } else { 0.0 };
+                (whole[d] as f64 * share) as f32
+            };
+            [share(0), share(1)]
+        })
+        .collect()
+}
+
+impl Link {
+    pub(crate) fn strip(&self) -> Strip {
+        Strip { line: self.line.0.clone(), level: self.level_m.clone(), pieces: self.pieces.clone() }
+    }
+    pub(crate) fn lay(&mut self, s: Strip, climb: [f32; 2]) {
+        self.length_m = s.long();
+        self.line = Line(s.line);
+        self.level_m = s.level.iter().map(|z| in_cm(*z as f64)).collect();
+        self.pieces = s.pieces;
+        self.climb_m = climb;
+    }
+    pub(crate) fn other_end(&self, node: NodeId) -> NodeId { if self.ends[0] == node { self.ends[1] } else { self.ends[0] } }
+    /// Which part of its full loads a boat carries on it in a usual year.
+    pub(crate) fn boats_a_year(&self) -> f64 {
+        self.boats.iter().map(|b| *b as f64).sum::<f64>() / (12.0 * 255.0)
+    }
+}
+
+impl Ways {
+    pub(crate) fn near(&self) -> &Near {
+        self.near.get_or_init(|| {
+            let mut near = Near { nodes: Boxes::new(2000.0), links: Boxes::new(2000.0), home: Vec::with_capacity(self.nodes.len()) };
+            for (id, n) in self.nodes.iter() {
+                near.nodes.put(n.at, id);
+                near.home.push(self.home_of(n.at));
+            }
+            for (id, l) in self.links.iter() { near.links.put_line(&l.line.0, id); }
+            Arc::new(near)
+        })
+    }
+
+    fn home_of(&self, at: Spot) -> Option<(u32, f32)> { self.ground.spot_near(at).map(|(s, along)| (s, along as f32)) }
+
+    fn put_near(&mut self, put: impl FnOnce(&mut Near)) {
+        if let Some(near) = self.near.get_mut() { put(Arc::make_mut(near)); }
+    }
+
+    /// Whatever was worked out from how the links join has to be worked out again.
+    pub(crate) fn joined_anew(&mut self) { self.pack = OnceLock::new(); }
+
+    pub(crate) fn add_node(&mut self, at: Spot, what: NodeWhat, day: Day) -> NodeId {
+        // Known by its place and its day, so that the same junction made in two histories is
+        // the same, whatever else was built before it.
+        let key = key_of("node").and(at.x as i64 as u64).and(at.y as i64 as u64).and(day.0 as i64 as u64);
+        let id = self.nodes.add(Node { key, at, what, since: day, gone: None, links: Vec::new() });
+        let home = self.home_of(at);
+        self.put_near(|near| {
+            near.nodes.put(at, id);
+            near.home.push(home);
+        });
+        id
+    }
+
+    /// Joins a link to its two nodes.
+    pub(crate) fn add_link(&mut self, link: Link) -> LinkId {
+        let id = self.links.next_id();
+        for e in link.ends { self.nodes[e].links.push(id); }
+        self.put_near(|near| near.links.put_line(&link.line.0, id));
+        self.links.add(link);
+        let felt = self.feels(&self.links[id]);
+        self.links[id].felt = felt;
+        self.joined_anew();
+        id
+    }
+
+    /// A link as it is when it opens.
+    #[allow(clippy::too_many_arguments)]
+    pub(crate) fn new_link(&self, kind: WayKindId, ends: [NodeId; 2], strip: Strip, climb: [f32; 2], owner: Party, lanes: u8, day: Day) -> Link {
+        let first = strip.line.first().copied().unwrap_or_default();
+        let last = strip.line.last().copied().unwrap_or_default();
+        let mut key = key_of("link").and(kind.0 as u64).and(day.0 as i64 as u64);
+        for s in [first, last] { key = key.and(s.x as i64 as u64).and(s.y as i64 as u64); }
+        let medium = self.kinds.get(kind).map(|k| k.medium);
+        let middle = strip.line.get(strip.line.len() / 2).copied().unwrap_or_default();
+        let boats = match medium {
+            Some(Medium::Canal | Medium::River) => self.ground.open_at(middle),
+            _ => [255; 12],
+        };
+        let locks = strip.pieces.iter().any(|p| p.what == crate::PieceWhat::Lock);
+        let top_water = strip.highest().filter(|_| locks && medium == Some(Medium::Canal)).map(|(at, high)| self.ground.water_for(at, high) as f32);
+        let mut link = Link {
+            key,
+            kind,
+            ends,
+            line: Line::default(),
+            level_m: Vec::new(),
+            pieces: Vec::new(),
+            length_m: 0.0,
+            climb_m: climb,
+            owner,
+            toll: [Price::default(); 2],
+            opened: day,
+            closed: None,
+            lanes: lanes.max(1),
+            sound: 1.0,
+            tonnes: [0.0; 2],
+            people: [0.0; 2],
+            boats,
+            top_water,
+            felt: 1.0,
+            became: None,
+            was: Vec::new(),
+            passed: [0.0; 4],
+        };
+        link.lay(strip, climb);
+        link
+    }
+
+    pub(crate) fn stands(&self, link: LinkId) -> bool { self.links.get(link).is_some_and(|l| l.closed.is_none()) }
+
+    /// The link that a name stands for today: itself, or whatever took its place.
+    pub(crate) fn now(&self, link: LinkId) -> Option<LinkId> {
+        let mut id = link;
+        loop {
+            let l = self.links.get(id)?;
+            if l.closed.is_none() { return Some(id); }
+            id = l.became?;
+        }
+    }
+
+    /// Puts a node into the middle of a link. The link keeps its name and is the first part
+    /// from now on, so whoever lent on it or minds it still finds it; the second is new.
+    /// It opened when the first did, so the past still shows the whole.
+    pub(crate) fn cut(&mut self, id: LinkId, along: f64, node: Option<NodeId>, day: Day) -> (LinkId, NodeId) {
+        let strip = self.links[id].strip();
+        let long = strip.long();
+        let along = along.clamp(0.0, long);
+        let (spot, _) = strip.at(&strip.alongs(), along);
+        let node = node.unwrap_or_else(|| self.add_node(spot, NodeWhat::Junction, day));
+        let at = self.nodes[node].at;
+        let (mut first, mut second) = (strip.part(0.0, along), strip.part(along, long));
+        first.reach(at, false);
+        second.reach(at, true);
+        let climb = share_climb(self.links[id].climb_m, &[&first, &second]);
+        let mut new = self.links[id].clone();
+        let far_end = new.ends[1];
+        new.key = new.key.and(at.x as i64 as u64).and(at.y as i64 as u64);
+        new.ends = [node, far_end];
+        new.lay(second, climb[1]);
+        self.nodes[far_end].links.retain(|l| *l != id);
+        let old = &mut self.links[id];
+        old.ends[1] = node;
+        old.lay(first, climb[0]);
+        self.nodes[node].links.push(id);
+        let new = self.add_link(new);
+        self.note_feeling(id);
+        (new, node)
+    }
+
+    /// Closes a link. A junction at which nothing is left is one no longer.
+    pub(crate) fn shut(&mut self, id: LinkId, became: Option<LinkId>, day: Day) {
+        let l = &mut self.links[id];
+        l.closed = Some(day);
+        l.became = became;
+        l.passed = [0.0; 4];
+        let ends = l.ends;
+        for e in ends {
+            let alone = !self.nodes[e].links.iter().any(|l| self.links[*l].closed.is_none());
+            let n = &mut self.nodes[e];
+            if alone && !matches!(n.what, NodeWhat::Town(_)) && n.gone.is_none() { n.gone = Some(day); }
+        }
+        self.joined_anew();
+    }
+
+    // ------------------------------------------------------------ how full, how rough
+
+    /// Tonnes a day that a link passes, with a traveller counted for his share of a tonne.
+    pub(crate) fn passes(&self, l: &Link, carrier: Option<u8>) -> f64 {
+        let Some(k) = self.kinds.get(l.kind) else { return f64::INFINITY };
+        let c = carrier.or_else(|| self.carriers.get(l.kind).copied()).unwrap_or(k.first) as usize;
+        let one = |list: &[f32]| list.get(c).or(list.get(k.first as usize)).copied().unwrap_or(0.0) as f64;
+        let lanes = one(&k.fills) * l.lanes as f64 * l.boats_a_year();
+        // Every boat that goes over the top takes a lock of water down on either side.
+        let water = l.top_water.map_or(f64::INFINITY, |m3| m3 as f64 * 86_400.0 / (2.0 * LOCK_M3.value) * one(&k.carries));
+        lanes.min(water)
+    }
+
+    pub(crate) fn fullness(&self, l: &Link, carrier: Option<u8>) -> f64 {
+        let load = (l.tonnes[0] + l.tonnes[1]) as f64 + PERSON_T.value * (l.people[0] + l.people[1]) as f64;
+        let most = self.passes(l, carrier);
+        if load <= 0.0 { 0.0 } else if most > 0.0 { load / most } else { f64::INFINITY }
+    }
+
+    /// How much farther a kilometre of a link is to a carrier than one of a new, empty way
+    /// on which boats go all year.
+    pub(crate) fn feels(&self, l: &Link) -> f32 {
+        let rough = 1.0 + ROUGH.value * (1.0 - l.sound as f64).clamp(0.0, 1.0);
+        (slowed(self.fullness(l, None)) * rough / l.boats_a_year().max(0.01)).min(1.0e9) as f32
+    }
+
+    /// Notes how a link feels now, if that has changed enough for anybody to tell. Routes
+    /// go by what is noted, so a game read back finds the routes it would have found.
+    pub(crate) fn note_feeling(&mut self, id: LinkId) {
+        let l = &self.links[id];
+        if l.closed.is_some() { return; }
+        let now = self.feels(l);
+        if (now - l.felt).abs() <= NOTICED.value as f32 * l.felt { return; }
+        self.links[id].felt = now;
+        self.weigh_anew(id);
+    }
+
+    /// Puts right what one link weighs in the packed net, if that is there.
+    pub(crate) fn weigh_anew(&mut self, id: LinkId) {
+        if let Some(mut pack) = self.pack.take() {
+            Arc::make_mut(&mut pack).weigh(&self.links, id);
+            let _ = self.pack.set(pack);
+        }
+    }
+}
+

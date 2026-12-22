@@ -1,0 +1,240 @@
+//! Bringing everything to the card that one picture needs: the land as the stage has it now,
+//! what the map views lay over it, the light, and the sheet of the screens.
+
+use crate::above::{Above, Nets};
+use crate::card::{DEPTH, LIGHT};
+use crate::digest::Digest;
+use crate::eye::View;
+use crate::face::{self, Face};
+use crate::inks::{Palette, light as to_light};
+use crate::inside::{FallRow, Inside, PoolRow, STEP, Targets, maps_group, overlay_group, things_group};
+use crate::lists::Orders;
+use crate::marks::{Mark, Marks};
+use crate::names::Names;
+use crate::patches::SLOTS;
+use crate::pipes::{CHOSEN, bound};
+use crate::sun::{self, SHADES};
+use crate::told::{self, LookRow};
+use crate::{Frame, Shown};
+use glam::Vec3;
+use std::hash::{Hash, Hasher};
+use std::sync::Arc;
+
+/// What a picture of the region needs once everything lies ready.
+pub(crate) struct Region { pub view: View, pub sun: Vec3, pub orders: Orders, pub nets: Option<Nets>, pub falls: u32, pub pools: u32, pub plumes: u32, pub night: bool }
+
+impl Inside {
+    pub(crate) fn take_letters(&mut self, frame: &Frame) {
+        for l in &frame.sheet.new_letters { self.letters.keep(l.id as u64, l.wide, l.high, l.dots.clone()); }
+    }
+
+    /// Follows what is to be shown and works out from where it is seen. The number stands for
+    /// everything the picture depends on but the seconds and the sheet.
+    pub(crate) fn bring(&mut self, frame: &Frame, dots: [f32; 2], wait: bool) -> (Option<View>, u64) {
+        let mut d = Digest::new();
+        d.numbers(&dots);
+        match &frame.what {
+            Shown::Nothing => { d.add(1); (None, d.done()) }
+            Shown::Planet { ball, eye } => {
+                self.globe.follow(&self.card, ball, eye, dots, frame.sheet.scale);
+                d.add(2);
+                d.add(Arc::as_ptr(ball) as usize as u64);
+                for v in [eye.at.lat, eye.at.lon, eye.far_km] { d.long(v); }
+                (None, d.done())
+            }
+            Shown::Region { stage, eye, when, sun, hills, layers, slice, chosen, .. } => {
+                self.globe.leave();
+                self.pieces.take_in(&self.card);
+                self.patches.follow(&self.card, &mut self.pieces, stage, wait);
+                self.ground = self.patches.height(eye.at[0], eye.at[1]).unwrap_or(self.ground);
+                let hills = hills.clamp(0.1, 20.0);
+                let view = View::of(eye, self.ground, hills, dots);
+
+                let scale = if frame.sheet.scale > 0.0 { frame.sheet.scale } else { 1.0 };
+                self.layers.follow(&self.card, layers, &view, scale);
+                self.above.make_room(&self.card, &self.layouts, &self.even, &self.layers);
+                self.face = match slice { Some(s) => Face::follow(self.face.take(), &self.card, s, &view), None => None };
+
+                let (season, strong) = sun.year_here(when.season, when.night);
+                let inks = Palette::of(season, strong);
+                if self.painted_with.as_ref() != Some(&inks) {
+                    self.card.queue.write_buffer(&self.inks, 0, inks.bytes());
+                    self.painted_with = Some(inks);
+                }
+
+                d.add(3);
+                for v in [eye.at[0], eye.at[1], eye.far] { d.long(v); }
+                d.numbers(&[eye.turn, eye.tip, hills, self.ground, when.season]);
+                d.numbers(&sun.from);
+                d.numbers(&[sun.warm, sun.haze, sun.rain, sun.snow]);
+                d.add(when.night as u64);
+                d.add(self.patches.version);
+                d.add(self.pieces.version);
+                d.add(self.layers.digest());
+                d.add(slice.map_or(0, face::digest));
+                let mut hasher = std::collections::hash_map::DefaultHasher::new();
+                chosen.hash(&mut hasher);
+                d.add(hasher.finish());
+                (Some(view), d.done())
+            }
+        }
+    }
+
+    /// The names on the map, and over them the sheet of the screens.
+    pub(crate) fn lay_sheet(&mut self, frame: &Frame, view: Option<&View>, dots: [f32; 2], at_once: bool) -> (Vec<Mark>, bool) {
+        let scale = if frame.sheet.scale > 0.0 { frame.sheet.scale } else { 1.0 };
+        let mut marks = Marks::new(&self.card, &mut self.letters, scale, dots);
+        let mut coming = false;
+        if let (Some(view), Shown::Region { labels, slice, chosen, .. }) = (view, &frame.what) {
+            let mut fresh = Names::default();
+            let names = if at_once { &mut fresh } else { &mut self.names };
+            names.at_once = at_once;
+            coming = names.write(&mut marks, view, scale, labels, *slice, &self.layers.figures, *chosen, frame.seconds as f64);
+        }
+        marks.sheet(frame.sheet);
+        (marks.all, coming)
+    }
+
+    pub(crate) fn make_targets(&self, size: [u32; 2]) -> Targets {
+        let c = &self.card;
+        let many = self.pipes.many;
+        let (drawn, read) = (wgpu::TextureUsages::RENDER_ATTACHMENT, wgpu::TextureUsages::TEXTURE_BINDING);
+        let flat = |t: wgpu::Texture| t.create_view(&Default::default());
+        let light = flat(c.texture("light", size, 1, 1, LIGHT, drawn | read));
+        let chosen = flat(c.texture("chosen", size, 1, 1, CHOSEN, drawn | read));
+        let finish = bound(c, "finish", &self.layouts.finish, &[
+            self.finish.as_entire_binding(),
+            wgpu::BindingResource::TextureView(&light),
+            wgpu::BindingResource::TextureView(&chosen),
+            wgpu::BindingResource::Sampler(&self.even),
+        ]);
+        Targets {
+            size,
+            many: (many > 1).then(|| flat(c.texture("light, many", size, 1, many, LIGHT, drawn))),
+            depth: flat(c.texture("depth", size, 1, many, DEPTH, drawn)),
+            light,
+            chosen,
+            finish,
+        }
+    }
+
+    /// Works out what is in view and tells the card everything about this one picture.
+    pub(crate) fn ready_region(&mut self, frame: &Frame, view: View) -> Option<Region> {
+        let Shown::Region { when, sun, slice, chosen, .. } = &frame.what else { return None };
+        let seconds = frame.seconds as f64;
+        let light = sun::light(sun, when.night);
+        let shades = (self.quality.shadows > 0).then(|| sun::shades(&view, sun.way(), self.shades.dots));
+        let orders = self.lists.gather(&self.card, &self.patches, &mut self.pieces, &view, shades.as_ref(), &self.quality, seconds, *chosen, self.count);
+        self.plumes.write(&self.card, bytemuck::cast_slice(&self.lists.plumes));
+
+        let mut slots = vec![[0f32; 4]; SLOTS as usize + 1];
+        let mut last = 0;
+        for o in &self.patches.on_card {
+            let at = o.corner(&view);
+            slots[o.slot as usize] = [at.x, at.y, at.z, 0.0];
+            last = last.max(o.slot as usize + 1);
+        }
+        if last > 0 { self.card.queue.write_buffer(&self.slots, 0, bytemuck::cast_slice(&slots[..last])); }
+        if let Some(f) = &self.face {
+            let at = f.corner(&view);
+            self.card.queue.write_buffer(&self.slots, SLOTS as u64 * 16, bytemuck::cast_slice(&[at.x, at.y, at.z, 0.0]));
+        }
+
+        let scale = if frame.sheet.scale > 0.0 { frame.sheet.scale } else { 1.0 };
+        let mut row = told::scene(&view, sun, &light, when.night, seconds, shades.as_ref(), self.quality.narrow_focus);
+        if let Some(s) = slice { row.cut = told::cut_row(&view, s.ends); }
+        row.overlay = [(self.layers.origin[0] - view.stands.x) as f32, (self.layers.origin[1] - view.stands.z) as f32, scale, 1.2 * scale];
+        if let Some(at) = self.layers.parted { row.focus[2] = at * view.dots[0]; }
+        row.side = [self.layers.halves[0].row, self.layers.halves[1].row];
+
+        let nets = self.layers.any.then(|| Nets::of(&view, &self.patches, &self.layers));
+        let mut looks = vec![LookRow::of(view.to_window, 0.0)];
+        match &shades {
+            Some(s) => looks.extend(s.iter().map(|s| LookRow::of(s.to_map, 0.0))),
+            None => looks.extend([LookRow::of(view.to_window, 0.0); SHADES]),
+        }
+        if let Some(n) = &nets {
+            for i in 0..2 {
+                row.above_at[i] = n.land[i].row(&view);
+                row.figure_at[i] = n.figures[i].row(&view);
+            }
+            looks.extend(Above::looks(n, &view));
+        }
+        let mut bytes = vec![0u8; looks.len() * STEP as usize];
+        for (n, l) in looks.iter().enumerate() {
+            let at = n * STEP as usize;
+            bytes[at..at + size_of::<LookRow>()].copy_from_slice(bytemuck::bytes_of(l));
+        }
+        self.card.queue.write_buffer(&self.looks, 0, &bytes);
+        self.card.queue.write_buffer(&self.scene, 0, bytemuck::bytes_of(&row));
+
+        let falls = self.let_fall(&view, sun, seconds);
+        let pools = if when.night { self.light_lamps(&view, &orders) } else { 0 };
+        self.bind_again();
+        Some(Region { view, sun: sun.way(), orders, nets, falls, pools, plumes: self.lists.plumes.len() as u32, night: when.night })
+    }
+
+    /// How many drops are in the air near the eye, and where they have got to.
+    pub(crate) fn let_fall(&mut self, view: &View, sun: &crate::Sun, seconds: f64) -> u32 {
+        let snows = sun.snow > sun.rain;
+        let much = sun.rain.max(sun.snow).clamp(0.0, 1.0);
+        // From high above no drop can be seen. Then only the grey light and the haze tell.
+        let near = 1.0 - ((view.far - 900.0) / 3600.0).clamp(0.0, 1.0);
+        let many = (much * near * if snows { 7000.0 } else { 9000.0 }) as u32;
+        if many == 0 { return 0; }
+        let side = crate::eye::stepped((view.far * 0.8).clamp(60.0, 900.0), 1.0) as f64;
+        let middle = view.ahead * (view.far * 0.8).min(side as f32 * 0.55);
+        let pace = if snows { Vec3::new(0.05, -0.13, -0.03) } else { Vec3::new(0.16, -0.95, -0.09) };
+        let eye = view.stands;
+        // The box is full of drops that belong to the land; the eye moves through them.
+        let slid = |own: f64, eye: f64, middle: f32, pace: f32| (0.5 + own * pace as f64 - (eye + middle as f64) / side).rem_euclid(1.0) as f32;
+        let way = pace.normalize();
+        let row = FallRow {
+            middle: [middle.x, middle.y, middle.z, side as f32],
+            slid: [
+                slid(seconds, eye.x, middle.x, pace.x),
+                slid(seconds, eye.y, middle.y, pace.y),
+                slid(seconds, eye.z, middle.z, pace.z),
+                if snows { 1.0 } else { 0.0 },
+            ],
+            way: [way.x, way.y, way.z, side as f32 * 0.012],
+        };
+        self.card.queue.write_buffer(&self.fall, 0, bytemuck::bytes_of(&row));
+        many
+    }
+
+    pub(crate) fn light_lamps(&mut self, view: &View, orders: &Orders) -> u32 {
+        let mut rows: Vec<PoolRow> = Vec::new();
+        for n in &orders.ground {
+            let o = &self.patches.on_card[*n];
+            let corner = o.corner(view);
+            for p in &o.pools {
+                let at = corner + Vec3::new(p.at[0], p.at[1] * view.hills + 0.25, p.at[2]);
+                if !view.sees(at, p.wide) || p.wide * view.dots_a_metre(at.length()) < 1.0 { continue; }
+                rows.push(PoolRow { at: at.to_array(), wide: p.wide, ink: p.ink.map(to_light), spare: 0.0 });
+            }
+        }
+        self.pools.write(&self.card, bytemuck::cast_slice(&rows));
+        rows.len() as u32
+    }
+
+    /// Whoever points at a buffer that has been replaced has to be pointed at the new one.
+    pub(crate) fn bind_again(&mut self) {
+        let (c, l) = (&self.card, &self.layouts);
+        let now = [self.patches.things.version, self.plumes.version, self.layers.tracts.version, 0];
+        if now != self.things.1 { self.things = (things_group(c, l, &self.slots, &self.patches, &self.plumes, &self.layers), now); }
+        let now = [self.layers.stretches.version, self.layers.rounds.version];
+        if now != self.overlay.1 { self.overlay = (overlay_group(c, l, &self.layers), now); }
+        if self.pools.version != self.pooling.1 { self.pooling = (bound(c, "pools", &l.pools, &[self.pools.buffer.as_entire_binding()]), self.pools.version); }
+        if self.above.version != self.maps.1 {
+            let beyond = c.device.create_sampler(&wgpu::SamplerDescriptor {
+                label: Some("beyond"),
+                mag_filter: wgpu::FilterMode::Linear,
+                min_filter: wgpu::FilterMode::Linear,
+                compare: Some(wgpu::CompareFunction::LessEqual),
+                ..Default::default()
+            });
+            self.maps = (maps_group(c, l, &self.shades, &beyond, &self.even, &self.above), self.above.version);
+        }
+    }
+}

@@ -1,0 +1,461 @@
+//! How trade begins in a region, how houses come out of one another, and how they end.
+//!
+//! No merchant comes from nowhere. After the first day every new house is set up by an old
+//! one: a desk in another town that feeds a family of its own stands alone, and so does a
+//! family of goods that has grown under a roof with others. Its first coin and goods are
+//! what the old house had there, and it belongs to the same people.
+//!
+//! When a house ends its lenders come first and its owners last. When it cannot pay, the bank
+//! names somebody who takes it over with the debt it can bear, and the old owners have
+//! nothing left.
+
+use crate::Trade;
+use crate::carrier::Carrier;
+use crate::common::{Common, WEEKS_IN_YEAR, alive, wage};
+use crate::fares;
+use crate::given::*;
+use crate::house::{Desk, Event, House, Out, Seat, Shelf, days, told};
+use crate::purses::{clear, find_owner, in_debt, own_deal, pay_owners, same_owners};
+use base::*;
+use board::{Look, Opening, Tray, What};
+use books::{BookAct, Why};
+use market::Habit;
+
+impl Trade {
+    /// The first day. Towns have no line on the board yet; they are numbered in the order of
+    /// the plan.
+    pub(crate) fn begin(look: &Look, opening: &Opening, tray: &mut Tray) -> Trade {
+        let mut trade = Trade { common: Common::new(look), ..Trade::default() };
+        trade.common.rates = fares::first(look);
+        trade.common.seeks_owners = true;
+        for (at, plan) in opening.towns.iter().enumerate() {
+            let town = TownId::new(at);
+            let people = (plan.people + plan.country_people) as f64;
+            let key = key_of(&plan.name).and(at as u64);
+            trade.new_carrier(look, town, key, Coin::from_f64(people * look.given(&FIRST_CARRIER_COIN)), None, tray);
+            // A small town has a few merchants who deal in everything between them, a large
+            // one has somebody for each family of goods.
+            let mut families: Vec<(u8, f64)> = trade.common.families.iter().enumerate().map(|(i, f)| (i as u8, f.weight)).collect();
+            families.sort_by(|a, b| b.1.total_cmp(&a.1).then(a.0.cmp(&b.0)));
+            let early = families.iter().filter(|f| trade.common.families[f.0 as usize].early).count().max(1);
+            let houses = ((people / look.given(&HEADS_A_HOUSE)).floor() as usize).clamp(1, early);
+            let whole: f64 = families.iter().map(|f| f.1).sum::<f64>().max(1e-9);
+            for h in 0..houses {
+                // What nobody can make yet falls to one or other of them, for when it comes.
+                let (late, now): (Vec<_>, Vec<_>) = families.iter().copied().partition(|f| !trade.common.families[f.0 as usize].early);
+                let mine: Vec<(u8, f64)> = now.iter().chain(&late).enumerate().filter(|(i, _)| i % houses == h).map(|(_, f)| *f).collect();
+                let share = mine.iter().map(|f| f.1).sum::<f64>() / whole;
+                let id = trade.new_house(look, town, key.and(h as u64 + 1), mine.iter().map(|f| f.0).collect(), None, tray);
+                trade.houses[id].first_coin = Coin::from_f64(people * look.given(&FIRST_COIN) * share);
+            }
+        }
+        trade
+    }
+
+    fn habit(look: &Look, key: Key) -> Habit { Habit::draw(look.givens, look.chance.who(key).why("habit"), look.given(&cost::WAITING), look.given(&DIFFER)) }
+
+    fn new_house(&mut self, look: &Look, town: TownId, key: Key, families: Vec<u8>, from: Option<MerchantId>, tray: &mut Tray) -> usize {
+        let at = self.houses.len();
+        let id = self.seats.add(Seat::House(at as u32));
+        let mut house = House::new(look, &self.common, id, key, town, families, Self::habit(look, key));
+        house.from = from;
+        tray.book(house.party(), 0, BookAct::Open { owner: house.party(), town });
+        self.houses.push(house);
+        at
+    }
+
+    fn new_carrier(&mut self, look: &Look, town: TownId, key: Key, coin: Coin, from: Option<MerchantId>, tray: &mut Tray) -> usize {
+        let at = self.carriers.len();
+        let id = self.seats.add(Seat::Carrier(at as u32));
+        let key = key.and(key_of("carrier").0);
+        let mut c = Carrier::new(look, id, key, town, Self::habit(look, key));
+        c.first_coin = coin;
+        c.from = from;
+        tray.book(c.party(), 0, BookAct::Open { owner: c.party(), town });
+        self.carriers.push(c);
+        at
+    }
+
+    /// A purse and a store are open. Whoever has something coming to them gets it now.
+    pub(crate) fn opened(&mut self, look: &Look, id: MerchantId, purse: PurseId, store: StoreId, tray: &mut Tray) {
+        let town = look.books.purse(purse).home;
+        match self.seats.get(id).copied() {
+            Some(Seat::House(at)) => {
+                let at = at as usize;
+                let h = &mut self.houses[at];
+                let me = h.party();
+                let Some(d) = h.desks.iter().position(|d| d.town == town && d.purse.is_none()) else { return };
+                h.desks[d].purse = Some(purse);
+                h.desks[d].store = Some(store);
+                h.desks[d].days = days(look, &self.common, town);
+                if d == 0 && h.first_coin.is_some() {
+                    let coin = std::mem::take(&mut h.first_coin);
+                    tray.book(me, 0, BookAct::Coin { purse, coin });
+                }
+                // Only in its first days: a desk opened later is its own affair.
+                if look.day - h.since > 7 {
+                    h.from = None;
+                }
+                let key = h.key.and(key_of("owner").0);
+                let Some(Seat::House(parent)) = h.from.and_then(|p| self.seats.get(p).copied()) else { return };
+                if d == 0 {
+                    same_owners(look, self.houses[parent as usize].party(), me, key, purse, tray);
+                }
+                self.hand_down(look, parent as usize, at, d, tray);
+            }
+            Some(Seat::Carrier(at)) => {
+                let at = at as usize;
+                let me = self.carriers[at].party();
+                self.carriers[at].purse = Some(purse);
+                self.carriers[at].store = Some(store);
+                let coin = self.carriers[at].first_coin;
+                let key = self.carriers[at].key.and(key_of("owner").0);
+                match self.carriers[at].from.take().and_then(|p| self.seats.get(p).copied()) {
+                    Some(Seat::Carrier(p)) => {
+                        let p = &self.carriers[p as usize];
+                        same_owners(look, p.party(), me, key, purse, tray);
+                        if let Some(from) = p.purse {
+                            tray.book(p.party(), 0, BookAct::Pay { from, to: purse, most: coin, why: Why::Founded });
+                        }
+                    }
+                    _ if coin.is_some() => tray.book(me, 0, BookAct::Coin { purse, coin }),
+                    _ => {}
+                }
+            }
+            None => {}
+        }
+    }
+
+    /// The goods and coin of the old house in this town go to the new one, for the goods that
+    /// it deals in now.
+    fn hand_down(&mut self, look: &Look, parent: usize, child: usize, d: usize, tray: &mut Tray) {
+        let town = self.houses[child].desks[d].town;
+        let Some((to_purse, to_store)) = self.houses[child].desks[d].open() else { return };
+        let p = &self.houses[parent];
+        let Some(from) = p.desk_in(town) else { return };
+        let Some((purse, store)) = p.desks[from].open() else { return };
+        let under = |good: GoodId| p.trips.iter().filter(|t| t.left && t.good == good && t.to as usize == from).map(|t| t.amount).sum::<Amount>();
+        for s in self.houses[child].shelves.iter().filter(|s| s.desk as usize == d) {
+            let most = look.books.has(store, s.good) - under(s.good);
+            if most.is_some() {
+                tray.book(p.party(), 0, BookAct::Move { from: store, to: to_store, good: s.good, most, why: Why::Moved });
+            }
+        }
+        if d == 0 {
+            // As much of the coin as it has of the business.
+            let value = |h: &House| h.shelves.iter().map(|s| (s.sells * s.worth) as f64).sum::<f64>();
+            let (new, old) = (value(&self.houses[child]), value(p));
+            let most = look.books.coin(purse).share(new / (new + old).max(1e-9));
+            tray.book(p.party(), 0, BookAct::Pay { from: purse, to: to_purse, most, why: Why::Founded });
+        }
+    }
+
+    /// Somebody sets up for themselves.
+    pub(crate) fn part(&mut self, look: &Look, parent: MerchantId, desk: u8, family: Option<u8>, tray: &mut Tray) {
+        let Some(Seat::House(at)) = self.seats.get(parent).copied() else { return };
+        let p = &self.houses[at as usize];
+        if p.gone.is_some() || desk as usize >= p.desks.len() {
+            return;
+        }
+        let town = p.desks[desk as usize].town;
+        // A town that has a house for these goods is served by it, and by the desks of others.
+        let has = |h: &House| h.gone.is_none() && h.home() == town && h.families.iter().any(|f| p.families.contains(f));
+        if family.is_none() && self.houses.iter().any(has) {
+            return;
+        }
+        let p = &mut self.houses[at as usize];
+        let families = match family {
+            Some(f) => {
+                p.families.retain(|g| *g != f);
+                vec![f]
+            }
+            None => p.families.clone(),
+        };
+        let mine = |s: &Shelf, common: &Common| match family {
+            // All the shelves of one family, wherever they are,
+            Some(f) => common.family_of[s.good] == f,
+            // or all that are at one desk.
+            None => s.desk == desk,
+        };
+        let (go, stay): (Vec<Shelf>, Vec<Shelf>) = p.shelves.iter().copied().partition(|s| mine(s, &self.common));
+        p.shelves = stay;
+        let (old_home, towns) = (p.home(), p.desks.iter().map(|d| d.town).collect::<Vec<_>>());
+        let key = p.key.and(look.day.0 as i64 as u64).and(desk as u64);
+        // What is on the road to those shelves still comes to the old house, which sells it.
+        let coming: Vec<(GoodId, u8)> = p.trips.iter().filter(|t| go.iter().any(|s| s.good == t.good && s.desk == t.to)).map(|t| (t.good, t.to)).collect();
+        let mut events = Vec::new();
+        for (good, d) in coming {
+            let (road, under) = go.iter().find(|s| s.good == good && s.desk == d).map_or((0.0, 0.0), |s| (s.road, s.under));
+            let s = p.shelf_for(look, good, d, &mut events);
+            p.shelves[s].road = road;
+            p.shelves[s].under = under;
+        }
+
+        let new = self.new_house(look, town, key, families, Some(parent), tray);
+        let common = &self.common;
+        let child = &mut self.houses[new];
+        for s in go {
+            // At home the new house has the desks of the old one in the same towns; a desk
+            // that stands alone keeps one where it came from, to buy there.
+            let d = child.desk_for(look, common, towns[s.desk as usize], tray) as u8;
+            let shelf = Shelf { desk: d, road: 0.0, under: 0.0, sold: 0.0, stirred: look.day, ..s };
+            if let Err(i) = child.find(s.good, d) {
+                child.shelves.insert(i, shelf);
+            }
+            if family.is_none() && s.sells > 0.0 {
+                let d = child.desk_for(look, common, old_home, tray) as u8;
+                let i = child.shelf_for(look, s.good, d, &mut events);
+                child.shelves[i].buys = true;
+            }
+        }
+        tray.tell(told(look, What::FirmFounded, town, Said::new("merchant.house.founded").with(Arg::Town(town)).with(Arg::Town(old_home)), Some(Said::new("merchant.house.founded.why")), 0.2));
+        self.settle(look, events, tray);
+    }
+
+    /// A house gives up. Whoever else deals in the same goods in the town takes its goods for
+    /// what they are worth; its coin goes to its lenders, and what is over to its owners.
+    pub(crate) fn wind_up(&mut self, look: &Look, id: MerchantId, into: Option<TownId>, why: Said, tray: &mut Tray) {
+        let Some(Seat::House(at)) = self.seats.get(id).copied() else { return };
+        let at = at as usize;
+        if self.houses[at].gone.is_some() {
+            return;
+        }
+        let home = self.houses[at].home();
+        let town = into.unwrap_or(home);
+        let families = self.houses[at].families.clone();
+        let heir = (0..self.houses.len())
+            .filter(|i| *i != at && self.houses[*i].gone.is_none() && self.houses[*i].desks[0].open().is_some())
+            // When the whole town goes, a merchant from anywhere takes what is left.
+            .filter(|i| into.is_some() || self.houses[*i].home() == town)
+            // A neighbour first; then somebody who deals in the same; then whoever is best off.
+            .max_by(|a, b| {
+                let near = |i: usize| self.houses[i].home() == town;
+                let same = |i: usize| self.houses[i].families.iter().any(|f| families.contains(f));
+                near(*a).cmp(&near(*b)).then(same(*a).cmp(&same(*b))).then(self.houses[*a].worth.total_cmp(&self.houses[*b].worth)).then(b.cmp(a))
+            });
+        // The last merchant of a town that lives on stays, poor as it is.
+        if heir.is_none() && into.is_none() {
+            return;
+        }
+        let me = self.houses[at].party();
+        let mut events = Vec::new();
+        for s in &self.houses[at].shelves {
+            events.push(Event::Shelf { town: self.houses[at].desks[s.desk as usize].town, good: s.good, by: -1 });
+        }
+        for t in &self.houses[at].trips {
+            events.push(Event::Road { town: self.houses[at].desks[t.to as usize].town, good: t.good, by: -t.amount.to_f64() });
+        }
+        let desks: Vec<Desk> = self.houses[at].desks.clone();
+        let stock = self.houses[at].stock(look);
+        if let Some(purse) = desks[0].purse {
+            let others: Vec<PurseId> = desks[1..].iter().filter_map(|d| d.purse).collect();
+            let over = clear(look, me, purse, &others, tray);
+            pay_owners(look, me, purse, over, tray);
+        }
+        for (n, d) in desks.iter().enumerate() {
+            let (Some((_, store)), Some(heir)) = (d.open(), heir) else { continue };
+            let there = if d.town == home { town } else { d.town };
+            let h = &mut self.houses[heir];
+            let desk = h.desk_for(look, &self.common, there, tray);
+            // Where the heir has a desk already the goods change hands at once. Elsewhere they
+            // come to its home, as part of moving house.
+            let Some(to) = h.desks[desk].store.or(h.desks[0].store) else { continue };
+            let into_desk = if h.desks[desk].store.is_some() { desk } else { 0 };
+            let lies = &look.books.store(store).goods;
+            for (good, amount) in lies.iter().filter(|g| self.common.deals_in(g.0)) {
+                tray.book(me, 0, BookAct::Move { from: store, to, good: *good, most: *amount, why: Why::Moved });
+            }
+            // A place for what lies there, and for what is still on the road to it.
+            let mut goods: Vec<GoodId> = lies.iter().map(|g| g.0).filter(|g| self.common.deals_in(*g)).collect();
+            goods.extend(self.houses[at].trips.iter().filter(|t| t.to as usize == n).map(|t| t.good));
+            goods.sort();
+            goods.dedup();
+            for good in goods {
+                let paid = self.houses[at].shelves.iter().find(|s| s.good == good).map_or(0.0, |s| s.paid);
+                let h = &mut self.houses[heir];
+                let s = h.shelf_for(look, good, into_desk as u8, &mut events);
+                if h.shelves[s].paid <= 0.0 {
+                    h.shelves[s].paid = paid;
+                }
+            }
+        }
+        if let Some(heir) = heir {
+            for f in &families {
+                if !self.houses[heir].families.contains(f) {
+                    self.houses[heir].families.push(*f);
+                }
+            }
+            // The heir pays for the goods what is lent on them.
+            if let (Some(from), Some(to)) = (self.houses[heir].desks[0].purse, desks[0].purse) {
+                tray.book(self.houses[heir].party(), 0, BookAct::Pay { from, to, most: Coin::from_f64(stock * look.given(&LEND_ON)), why: Why::WoundUp });
+            }
+        }
+        let heir = heir.map(|i| self.houses[i].id);
+        let h = &mut self.houses[at];
+        h.gone = Some(look.day);
+        h.heir = heir;
+        h.shelves.clear();
+        h.trips.clear();
+        tray.tell(told(look, What::FirmFailed, home, Said::new("merchant.house.ended").with(Arg::Town(home)), Some(why), 0.2));
+        self.settle(look, events, tray);
+    }
+
+    /// A town has begun. Its first carter comes from the nearest town that has one.
+    pub(crate) fn town_founded(&mut self, look: &Look, town: TownId, tray: &mut Tray) {
+        let Some(line) = look.board.towns.get(town) else { return };
+        self.common.stale.insert(town);
+        let mut near: Vec<(f64, TownId)> = look.board.towns_alive().filter(|(t, _)| *t != town).map(|(t, l)| (l.middle.far(line.middle), t)).collect();
+        near.sort_by(|a, b| a.0.total_cmp(&b.0).then(a.1.cmp(&b.1)));
+        // The towns round it look over their ways, so that their merchants hear of it.
+        self.common.stale.extend(near.iter().take(look.given(&NEAR_TOWNS).max(0.0) as usize).map(|n| n.1));
+        if self.carriers.iter().any(|c| c.town == town && c.gone.is_none()) {
+            return;
+        }
+        let from = near.iter().find_map(|(_, t)| self.carriers.iter().position(|c| c.town == *t && c.stands()));
+        let coin = from.and_then(|p| self.carriers[p].purse).map_or(Coin::NONE, |p| look.books.coin(p).share(look.given(&SETS_UP)));
+        let parent = from.map(|p| self.carriers[p].id);
+        self.new_carrier(look, town, line.key, coin, parent, tray);
+    }
+
+    /// A town is no more. Its merchants wind up, its carters move on with all they have.
+    pub(crate) fn town_gone(&mut self, look: &Look, town: TownId, into: Option<TownId>, tray: &mut Tray) {
+        let to = into.or_else(|| {
+            let here = look.board.towns.get(town)?.middle;
+            look.board.towns_alive().filter(|(t, _)| *t != town).min_by(|a, b| a.1.middle.far(here).total_cmp(&b.1.middle.far(here)).then(a.0.cmp(&b.0))).map(|t| t.0)
+        });
+        let Some(to) = to else { return };
+        for at in 0..self.houses.len() {
+            if self.houses[at].gone.is_none() && self.houses[at].home() == town {
+                let id = self.houses[at].id;
+                self.wind_up(look, id, Some(to), Said::new("merchant.house.ended.town"), tray);
+            }
+        }
+        let Some(old) = self.carriers.iter().position(|c| c.town == town && c.gone.is_none()) else { return };
+        self.carriers[old].gone = Some(look.day);
+        let Some(new) = self.carriers.iter().position(|c| c.town == to && c.stands()) else { return };
+        let me = self.carriers[old].party();
+        if let (Some((from, from_store)), Some((purse, store))) = (self.carriers[old].purse.zip(self.carriers[old].store), self.carriers[new].purse.zip(self.carriers[new].store)) {
+            for j in &self.carriers[old].jobs {
+                tray.book(me, 0, BookAct::End { deal: j.deal });
+            }
+            tray.book(me, 0, BookAct::Pay { from, to: purse, most: look.books.coin(from), why: Why::Moved });
+            for (good, amount) in &look.books.store(from_store).goods {
+                tray.book(me, 0, BookAct::Move { from: from_store, to: store, good: *good, most: *amount, why: Why::Moved });
+            }
+            tray.book(me, 0, BookAct::Close { owner: me });
+        }
+        let c = &mut self.carriers[old];
+        c.jobs.clear();
+        c.waits_h = 0.0;
+    }
+
+    /// Somebody could not pay. The bank has let go of what the house could not bear and names
+    /// who takes it over. The old owners come last, and there was nothing left for them. The
+    /// house and its goods stay, and it trades on tomorrow; it only stops asking for more until
+    /// it has counted again.
+    pub(crate) fn failed(&mut self, look: &Look, id: MerchantId, to: Party, tray: &mut Tray) {
+        let me = Party::Merchant(id);
+        let (purse, key, town) = match self.seats.get(id).copied() {
+            Some(Seat::House(at)) => {
+                let h = &mut self.houses[at as usize];
+                h.borrows = 0.0;
+                h.worth = 0.0;
+                h.paid_out = 0.0;
+                (h.desks[0].purse, h.key, h.home())
+            }
+            Some(Seat::Carrier(at)) => {
+                let c = &self.carriers[at as usize];
+                (c.purse, c.key, c.town)
+            }
+            None => return,
+        };
+        if to == me {
+            return;
+        }
+        let mut has_it = false;
+        for (deal, owner, ..) in look.books.owners(me) {
+            if owner == to {
+                has_it = true;
+            } else {
+                tray.book(me, 0, BookAct::End { deal });
+            }
+        }
+        if let (false, Some(purse), Some(theirs)) = (has_it, purse, look.books.purses_of(to).first()) {
+            tray.book(me, 0, BookAct::Agree(own_deal(key.and(look.day.0 as i64 as u64), me, purse, to, *theirs, 1000, look.day)));
+        }
+        tray.tell(told(look, What::FirmFailed, town, Said::new("merchant.house.failed").with(Arg::Town(town)), Some(Said::new("merchant.house.failed.why")), 0.3));
+    }
+}
+
+impl House {
+    /// What still comes in after a house has ended goes to its lenders, then to its owners, or,
+    /// if nobody owned it, to somebody of the town. Loads that were on the road go after the
+    /// others. Then its purses are closed.
+    pub fn after_end(&mut self, look: &Look, common: &Common, out: &mut Out) {
+        let Some(gone) = self.gone else { return };
+        let me = self.party();
+        let days = look.day - gone;
+        if days == 2 {
+            out.events.push(Event::SeeksOwner);
+        }
+        if (days != 3 && days % 30 != 6) || look.books.purses_of(me).is_empty() {
+            return;
+        }
+        if let Some(heir) = self.heir.map(Party::Merchant) {
+            for from in look.books.stores_of(me) {
+                let store = look.books.store(from);
+                let Some(to) = look.books.store_at(heir, store.town).or_else(|| look.books.stores_of(heir).first().copied()) else { continue };
+                for (good, amount) in &store.goods {
+                    out.tray.book(me, 0, BookAct::Move { from, to, good: *good, most: *amount, why: Why::Moved });
+                }
+            }
+        }
+        let Some(purse) = self.desks[0].purse else { return };
+        let others: Vec<PurseId> = self.desks[1..].iter().filter_map(|d| d.purse).collect();
+        let had = look.books.coin(purse).is_some() || others.iter().any(|p| look.books.coin(*p).is_some());
+        let over = clear(look, me, purse, &others, &mut out.tray);
+        if !look.books.owners(me).is_empty() {
+            pay_owners(look, me, purse, over, &mut out.tray);
+        } else if let Some(h) = find_owner(look, common, me, self.key, self.home(), purse).filter(|_| over.is_some()) {
+            out.tray.book(me, 0, BookAct::Pay { from: purse, to: h.to_purse, most: over, why: Why::WoundUp });
+        }
+        // The books refuse while anything is left, and it is asked again in a month. As long as
+        // there is coin for them the lenders keep their claim; when there is none, it ends with
+        // the house, and they see what they have lost.
+        if days != 3 && !(had && in_debt(look, me)) {
+            out.tray.book(me, 0, BookAct::Close { owner: me });
+        }
+    }
+
+    /// Once a year, each on its own day: does everything it does still belong together, and
+    /// does it live by it?
+    pub fn stock_taking(&self, look: &Look, common: &Common, out: &mut Out) {
+        // What feeds one family for a year at common work.
+        let living = |town: TownId| wage(look, common, town, common.labourer) * look.given(&cost::given::YEAR_HOURS);
+        let margin = self.habit.margin.max(0.0);
+        let brings = |s: &Shelf| s.sells as f64 * s.worth as f64 * margin * WEEKS_IN_YEAR;
+        let young = look.day.years_since(self.since) < 2.0;
+        if self.worth <= 0.0 && self.shelves.is_empty() && !young {
+            out.events.push(Event::Ends { house: self.id, why: Said::new("merchant.house.ended.nothing") });
+            return;
+        }
+        // Whoever can live by one desk alone. Whether the town has room for them is seen when
+        // they ask.
+        for (d, desk) in self.desks.iter().enumerate().skip(1) {
+            let alone: f64 = self.shelves.iter().filter(|s| s.desk as usize == d).map(brings).sum();
+            if alone > living(desk.town) && alive(look, desk.town) && desk.open().is_some() {
+                out.events.push(Event::Part { parent: self.id, desk: d as u8, family: None });
+                return;
+            }
+        }
+        if self.families.len() > 1 {
+            let by_family = |f: u8| self.shelves.iter().filter(|s| common.family_of[s.good] == f).map(brings).sum::<f64>();
+            let feeds = living(self.home());
+            let whole: f64 = self.families.iter().map(|f| by_family(*f)).sum();
+            let least = self.families.iter().map(|f| (by_family(*f), *f)).filter(|(b, _)| *b > feeds && whole - b > feeds).min_by(|a, b| a.0.total_cmp(&b.0).then(a.1.cmp(&b.1)));
+            if let Some((_, f)) = least {
+                out.events.push(Event::Part { parent: self.id, desk: 0, family: Some(f) });
+            }
+        }
+    }
+}

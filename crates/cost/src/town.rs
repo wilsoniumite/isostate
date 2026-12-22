@@ -1,0 +1,359 @@
+//! One town as whoever reckons there sees it: what is sold and at what, what an hour is
+//! paid, what is known, and what can be fetched from elsewhere.
+
+use crate::bill::{Choices, Raised, choices};
+use crate::given::*;
+use crate::hands::hired;
+use crate::packed::Packed;
+use crate::page::{self, Page, Slots};
+use crate::power::{Wheels, wheels};
+use crate::run::Practice;
+use crate::sum::{Had, NEVER, Patience};
+use base::*;
+use board::{CostLine, Known, Look, WareLine};
+use facts::{Catalogue, GroundKind, Task, Travels, Ware};
+use std::sync::OnceLock;
+use ways::RoutesFrom;
+
+/// Where goods are had from. A town as it stands is one. A town whose costs are just being
+/// worked out from the ground up is another.
+pub(crate) trait Shelf {
+    fn had(&self, good: GoodId) -> Had;
+}
+
+/// Somebody who does a sum: where, and how patient.
+pub(crate) struct Reckon<'r> {
+    pub town: &'r Town<'r>,
+    pub patience: Patience,
+}
+
+pub(crate) struct Town<'t> {
+    pub look: Look<'t>,
+    pub id: TownId,
+    pub page: &'t Page,
+    pub packed: &'t Packed,
+    pub sheet: &'t Sheet,
+    pub waiting: Patience,
+    wares: &'t [WareLine],
+    costs: &'t [CostLine],
+    known: &'t [Known],
+    routes: Option<&'t RoutesFrom>,
+}
+
+/// What follows from a town's lines on the board without anybody choosing.
+pub(crate) struct Sheet {
+    /// Pounds an hour, by trade. There is one for every trade ([`wage`]).
+    pub wages: Vec<f64>,
+    pub common: f64,
+    /// What clerking is multiplied by.
+    pub office: f64,
+    /// The law keeps machines from what only a person may do.
+    pub kept_work: bool,
+    /// By helper: hours of hands' work that it does in an hour of its own here. Nought where
+    /// nobody knows it. Those who only just heard of it get less out of it for the same coal,
+    /// the same minder and the same wear, so the first machines pay in few places, and in
+    /// more as people learn.
+    pub does: Vec<f64>,
+    /// Pounds a square metre a year, in the order of `Ware::GROUNDS`.
+    pub rents: [f64; 3],
+    brought: Slots,
+    fetched: Slots,
+    hired: Slots,
+    wheels: OnceLock<Option<Wheels>>,
+    choices: Box<[OnceLock<Option<Box<Choices>>>]>,
+    raised: Box<[OnceLock<Option<Box<Raised>>>]>,
+    pub masonry: OnceLock<Option<MaterialId>>,
+}
+
+fn row<'a, R: Id, C: Id, T: Clone + Default>(table: &'a Cross<R, C, T>, at: R) -> &'a [T] {
+    // A town founded today has no line on some pages until tomorrow.
+    if (at.index() + 1) * table.columns() <= table.cells().len() { table.row(at) } else { &[] }
+}
+
+pub(crate) fn line<'a>(look: &Look<'a>, town: TownId, ware: WareId) -> Option<&'a WareLine> {
+    let board = look.board;
+    row(&board.wares, town).get(ware.index())
+}
+
+pub(crate) fn price(look: &Look, town: TownId, good: GoodId) -> Option<f64> {
+    line(look, town, look.facts.find.good_ware[good])?.price.map(Price::to_f64)
+}
+
+/// What somebody of a trade was last paid here for an hour, or in the last years.
+pub(crate) fn paid(look: &Look, town: TownId, trade: TradeId) -> Option<f64> {
+    let line = line(look, town, look.facts.find.trade_ware[trade])?;
+    line.price.or(line.slow).map(Price::to_f64).filter(|w| *w > 0.0)
+}
+
+/// The same in the nearest town, by the hours on the road, that has paid for any. Those that
+/// no road is known to come after all others, by how far they lie.
+fn paid_nearby(look: &Look, town: TownId, page: &Page, trade: TradeId) -> Option<f64> {
+    let towns = &look.board.towns;
+    let here = towns.get(town)?.middle;
+    let routes = look.board.routes.get(town);
+    let far = |there: TownId| {
+        let led = routes.and_then(|r| r.people.get(there)).and_then(|r| r.as_ref()).map(|r| r.hours as f64);
+        led.map_or_else(|| (true, here.far(towns[there].middle)), |hours| (false, hours))
+    };
+    page.payers(look, trade)
+        .iter()
+        .filter(|p| p.0 != town)
+        .map(|(there, wage)| (far(*there), *there, *wage))
+        .min_by(|a, b| a.0.0.cmp(&b.0.0).then(a.0.1.total_cmp(&b.0.1)).then(a.1.cmp(&b.1)))
+        .map(|nearest| nearest.2)
+}
+
+/// An hour of common work in a town: what whoever carries was last paid here, or in the
+/// nearest town that has paid any, or else what the region's other wages tell.
+fn common_work(look: &Look, town: TownId, page: &Page) -> f64 {
+    let hauler = page.packed.usual[Task::Hauling as usize];
+    let seen = hauler.and_then(|t| paid(look, town, t).or_else(|| paid_nearby(look, town, page, t)));
+    seen.unwrap_or_else(|| page.common(look)).max(1e-6)
+}
+
+/// An hour of a trade in a town, the one answer for everybody (`TREATIES.md`, 29): the last
+/// market here; or else that of the nearest town by the road that has one; or else a
+/// labourer's here, and what the years of learning are worth.
+fn wage(look: &Look, town: TownId, page: &Page, common: f64, trade: TradeId) -> f64 {
+    paid(look, town, trade)
+        .or_else(|| paid_nearby(look, town, page, trade))
+        .unwrap_or_else(|| common * page.learnt[trade.index()])
+}
+
+/// Tonnes that a measure pays for on the road, by its weight or by the room it takes. None
+/// for what is used where it is made, and for what only a pipe or a wire can bring.
+pub(crate) fn paid_t(look: &Look, good: GoodId) -> Option<f64> {
+    let g = &look.facts.goods[good];
+    let t = g.weight_t.max(g.bulk_m3 / look.given(&CART_M3).max(0.1));
+    match g.travels {
+        Travels::Never | Travels::Pipe | Travels::Wire => None,
+        Travels::OnFoot => Some(g.weight_t * look.given(&ON_FOOT)),
+        Travels::Loose | Travels::Sacks | Travels::Boxed | Travels::Tank => Some(t),
+    }
+}
+
+impl Sheet {
+    pub fn new(look: &Look, town: TownId, page: &Page) -> Sheet {
+        let facts = look.facts;
+        let common = common_work(look, town, page);
+        let known = row(&look.board.known, town);
+        let effects = &look.board.effects;
+        let does = |h: &facts::Helper| {
+            let skill = h.knows.iter().map(|i| known.get(i.index()).map_or(0.0, |k| k.skill as f64)).fold(1.0, f64::min);
+            if skill > 0.0 { h.does_hours / Practice::of(look, skill).hours } else { 0.0 }
+        };
+
+        let ground = |kind| line(look, town, facts.ware(Ware::Ground(kind))).and_then(|l| l.price.or(l.slow)).map(Price::to_f64);
+        let farm = ground(GroundKind::Farm).unwrap_or_else(|| {
+            // What the fields round the town bring in. Nobody's land costs nothing.
+            let middle = look.board.towns.get(town).and_then(|t| look.land.tract_at(t.middle));
+            let rent = middle.and_then(|t| look.board.tracts.get(t)).map_or(0.0, |t| t.rent as f64);
+            rent.max(0.0) / HECTARE_M2
+        });
+        let edge = look.board.towns.get(town).map(|t| t.ground[1].to_f64()).filter(|p| *p > 0.0).unwrap_or(farm);
+        let rents = Ware::GROUNDS.map(|kind| match kind {
+            GroundKind::Farm => farm,
+            GroundKind::Town | GroundKind::Works => ground(kind).unwrap_or(edge),
+        });
+
+        Sheet {
+            wages: facts.trades.ids().map(|t| wage(look, town, page, common, t)).collect(),
+            common,
+            office: effects.times(Some(town), "office.hours", None),
+            kept_work: effects.to(Some(town), "law.kept_work", None).is_some_and(|x| x >= 1.0),
+            does: facts.helpers.iter().map(does).collect(),
+            rents,
+            brought: Slots::new(facts.goods.len()),
+            fetched: Slots::new(facts.goods.len()),
+            hired: Slots::new(page.packed.kinds.len()),
+            wheels: OnceLock::new(),
+            choices: (0..facts.builds.len()).map(|_| OnceLock::new()).collect(),
+            raised: (0..facts.builds.len()).map(|_| OnceLock::new()).collect(),
+            masonry: OnceLock::new(),
+        }
+    }
+}
+
+pub(crate) const HECTARE_M2: f64 = 10_000.0;
+
+/// Does a sum in a town.
+pub(crate) fn with<R>(look: &Look, town: TownId, sum: impl FnOnce(&Town) -> R) -> R {
+    let page = page::of(look);
+    sum(&Town::new(look, town, &page))
+}
+
+impl<'t> Town<'t> {
+    pub fn new(look: &Look<'t>, id: TownId, page: &'t Page) -> Town<'t> {
+        let board = look.board;
+        Town {
+            look: *look,
+            id,
+            page,
+            packed: &page.packed,
+            sheet: page.sheet(look, id),
+            waiting: Patience::new(look.given(&WAITING)),
+            wares: row(&board.wares, id),
+            costs: row(&board.costs, id),
+            known: row(&board.known, id),
+            routes: board.routes.get(id).map(|r| &**r),
+        }
+    }
+
+    pub fn facts(&self) -> &'t Catalogue {
+        self.look.facts
+    }
+
+    pub fn reckon(&self, patience: Patience) -> Reckon<'_> {
+        Reckon { town: self, patience }
+    }
+
+    // ------------------------------------------------------------ people and ideas
+
+    pub fn wage(&self, trade: TradeId) -> f64 {
+        self.sheet.wages[trade.index()]
+    }
+
+    pub fn knows(&self, ideas: &[IdeaId]) -> bool {
+        ideas.iter().all(|i| self.skill_in(*i) > 0.0)
+    }
+
+    pub fn skill_in(&self, idea: IdeaId) -> f64 {
+        self.known.get(idea.index()).map_or(0.0, |k| k.skill as f64)
+    }
+
+    /// How well a thing is done here that asks for some ideas: as well as the least well
+    /// known of them. What needs no idea has been done for ever.
+    pub fn skill(&self, ideas: &[IdeaId]) -> f64 {
+        ideas.iter().map(|i| self.skill_in(*i)).fold(1.0, f64::min).clamp(0.0, 1.0)
+    }
+
+    // ------------------------------------------------------------ goods
+
+    /// What a measure cost at the last market. None: nobody sells it here.
+    pub fn price(&self, good: GoodId) -> Option<f64> {
+        self.wares.get(self.facts().find.good_ware[good].index())?.price.map(Price::to_f64)
+    }
+
+    /// What it is usually sold for here, if it only happens to be sold out: somebody sold some
+    /// within the last thirty days, and nobody had any on the last market day. Without this
+    /// a sum would jump to the cost by hand and back whenever a shelf was empty for a week.
+    pub fn lately(&self, good: GoodId) -> Option<f64> {
+        let line = self.wares.get(self.facts().find.good_ware[good].index())?;
+        if line.price.is_none() && line.sold.is_some() { line.slow.map(Price::to_f64) } else { None }
+    }
+
+    /// What it costs to make here, as the board had it this week.
+    pub fn own(&self, good: GoodId) -> f64 {
+        self.costs.get(good.index()).and_then(|c| c.cost).map_or(NEVER, Price::to_f64)
+    }
+
+    pub fn hours_in(&self, good: GoodId) -> f64 {
+        self.costs.get(good.index()).map_or(0.0, |c| c.hours as f64)
+    }
+
+    /// Its cheapest price in another town, and the way from there.
+    pub fn brought(&self, good: GoodId) -> Had {
+        let (each, way) = self.sheet.brought.get(good.index(), || {
+            let mut best = Had::NEVER;
+            self.elsewhere(good, |price, way| {
+                if price + way < best.each {
+                    best = Had { each: price + way, way };
+                }
+            });
+            (best.each, best.way)
+        });
+        Had { each, way }
+    }
+
+    /// What somebody gets for a measure here: its price, or what another town pays less the
+    /// way there. What nobody wants brings nothing.
+    pub fn fetches(&self, good: GoodId) -> f64 {
+        self.price(good).or_else(|| self.lately(good)).unwrap_or_else(|| {
+            self.sheet
+                .fetched
+                .get(good.index(), || {
+                    let mut best = 0.0f64;
+                    self.elsewhere(good, |price, way| best = best.max(price - way));
+                    (best, 0.0)
+                })
+                .0
+        })
+    }
+
+    /// Goes through the towns that sell a good and can be reached: price, and pounds for
+    /// the way. A load that comes by pipe or wire is sold in the town where the wire ends,
+    /// and where there is none nobody can fetch it with a cart.
+    fn elsewhere(&self, good: GoodId, mut each: impl FnMut(f64, f64)) {
+        let (Some(routes), Some(t)) = (self.routes, paid_t(&self.look, good)) else { return };
+        for (town, price) in self.page.sellers(&self.look, good) {
+            if *town != self.id
+                && let Some(Some(route)) = routes.loads.get(*town)
+            {
+                each(*price, route.tonne * t);
+            }
+        }
+    }
+
+    /// Nothing is cheaper than picking it up.
+    pub fn least(&self, good: GoodId) -> f64 {
+        let lifting = self.facts().goods[good].weight_t * self.look.given(&PICK_UP) * self.sheet.common;
+        lifting.max(1.0 / ONE as f64)
+    }
+
+    // ------------------------------------------------------------ work, power, walls
+
+    /// Pounds for an hour of a kind of work with machines that are hired by the hour, for
+    /// whoever builds.
+    pub fn hired(&self, kind: u32) -> f64 {
+        self.sheet.hired.get(kind as usize, || (hired(&self.reckon(self.waiting), kind), 0.0)).0
+    }
+
+    /// What turns wheels here for somebody without a river who keeps them turning.
+    pub fn wheels(&self) -> Option<&'t Wheels> {
+        let sheet = self.sheet;
+        sheet.wheels.get_or_init(|| wheels(&self.reckon(self.waiting), f64::INFINITY, 0.0)).as_ref()
+    }
+
+    /// Every way worth choosing to make each part of something of size 1. None where a part
+    /// of it cannot be had.
+    fn choices(&self, build: BuildId) -> Option<&'t Choices> {
+        let sheet = self.sheet;
+        sheet.choices.get(build.index())?.get_or_init(|| choices(self, |kind| self.hired(kind), self, build).map(Box::new)).as_deref()
+    }
+
+    /// What it costs to build something of size 1, of what is cheapest to own at the usual
+    /// patience. None where a part of it cannot be had.
+    pub fn raised(&self, build: BuildId) -> Option<&'t Raised> {
+        let sheet = self.sheet;
+        let slot = sheet.raised.get(build.index())?;
+        slot.get_or_init(|| self.choices(build).map(|c| Box::new(c.by(&self.waiting)))).as_deref()
+    }
+
+    /// The same for somebody with a patience of their own. Whoever waits gladly builds of
+    /// what lasts.
+    pub fn raised_by(&self, build: BuildId, patience: &Patience) -> Option<Raised> {
+        self.choices(build).map(|c| c.by(patience))
+    }
+
+    pub fn rent(&self, kind: GroundKind) -> f64 {
+        let at = Ware::GROUNDS.iter().position(|k| *k == kind).unwrap_or(0);
+        self.sheet.rents[at]
+    }
+}
+
+impl Shelf for Town<'_> {
+    /// Its price here; or else the lesser of what it costs to make here and what it costs to
+    /// fetch, and no more than usual if it is only sold out.
+    fn had(&self, good: GoodId) -> Had {
+        if let Some(price) = self.price(good) {
+            return Had::here(price);
+        }
+        let own = self.own(good);
+        let brought = self.brought(good);
+        let least = if own <= brought.each { Had::here(own) } else { brought };
+        match self.lately(good) {
+            Some(usual) if least.can() && usual < least.each => Had::here(usual),
+            _ => least,
+        }
+    }
+}

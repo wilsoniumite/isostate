@@ -1,0 +1,367 @@
+//! What follows from the facts alone, worked out once: which goods a home has a use for,
+//! what has to be there before a good is any use, how soon each want is met, and which
+//! recipes a kitchen table is enough for. Nothing in here is remembered; it is made again
+//! whenever a game is opened.
+
+use crate::given::*;
+use base::*;
+use board::LivesOn;
+use facts::{Catalogue, RoomKind, Task, Travels, Ware};
+
+/// A place in a list that is not there.
+pub(crate) const NONE: u16 = u16::MAX;
+
+#[derive(Debug)]
+pub(crate) struct Kit {
+    /// By [`WantId`].
+    pub wants: Vec<WantKit>,
+    /// Every good a home has a use for, in the order of their ids. The place in this list
+    /// is what the rest of this part calls a good by.
+    pub goods: Vec<HomeGood>,
+    /// From a [`GoodId`] to its place in `goods`, or [`NONE`].
+    at: Vec<u16>,
+    /// What must be in the home first: a stove, a wire. Groups keep the share of their
+    /// homes that have each.
+    pub gates: Vec<Gate>,
+    /// Goods that are used up by things the home owns: hay by a horse, current by a lamp.
+    pub slots: Vec<u16>,
+    pub trades: Vec<TradeKit>,
+    /// Recipes that need no plant, no lode and no engine.
+    pub crafts: Vec<RecipeId>,
+    pub food: Option<usize>,
+    pub warmth: Option<usize>,
+    pub room: Option<usize>,
+    pub care: Option<usize>,
+    pub home_things: Option<usize>,
+    pub schooling: Option<u16>,
+    /// Whoever is hired to carry and dig: the work anybody can do.
+    pub common: Option<TradeId>,
+    /// Work on the land.
+    pub field: Option<TradeId>,
+    pub rooms: WareId,
+}
+
+#[derive(Debug)]
+pub(crate) struct WantKit {
+    pub order: u32,
+    pub least: f64,
+    pub enough: f64,
+    pub by_cold: f64,
+    pub young: f64,
+    pub old: f64,
+    pub swaps: f64,
+    /// The logarithm of `enough / weight`: what turns a price and the worth of a coin into
+    /// a place on the curve.
+    pub scale: f64,
+    /// What a unit more is worth to somebody who has only the least.
+    pub at_least: f64,
+    sates: f64,
+    curve: Vec<f32>,
+    /// Places in [`Kit::goods`] of whatever serves it, also if bought for another want.
+    pub goods: Vec<u16>,
+    /// Those among them that need something else first.
+    pub gated: Vec<u16>,
+}
+
+const LOW: f64 = -12.0;
+const HIGH: f64 = 24.0;
+const STEPS_IN_ONE: f64 = 8.0;
+
+impl WantKit {
+    /// Which share of `enough` is wanted, where `z` is the logarithm of (worth of a coin x
+    /// price of a unit x enough / weight). This is the formula at the head of `wants.toml`
+    /// solved for what one has: `(1 + e^z) ^ (-1 / sates)`. It is asked a hundred thousand
+    /// times a day, so it is read from a table.
+    pub fn share(&self, z: f64) -> f64 {
+        if z <= LOW {
+            return 1.0;
+        }
+        if z >= HIGH {
+            return maths::exp(-z / self.sates);
+        }
+        let at = (z - LOW) * STEPS_IN_ONE;
+        let i = at as usize;
+        let (a, b) = (self.curve[i] as f64, self.curve[i + 1] as f64);
+        a + (b - a) * (at - i as f64)
+    }
+}
+
+#[derive(Debug)]
+pub(crate) struct HomeGood {
+    pub good: GoodId,
+    pub ware: WareId,
+    /// The wants it serves, and how many units one measure gives of each; for what lasts, in
+    /// a year.
+    pub serves: Vec<(usize, f64)>,
+    /// Which of them it is bought for until prices show better ([`crate::shelf::Offer::main`]).
+    pub first: u8,
+    pub lasts: f64,
+    /// Spoils within days, so it is eaten or enjoyed when it is bought.
+    pub fresh: bool,
+    pub spoils: f64,
+    /// Used up in a year by one measure of it, by place in [`Kit::slots`].
+    pub uses: Vec<(u16, f64)>,
+    /// Its own place in [`Kit::slots`], if something uses it up.
+    pub slot: Option<u16>,
+    /// Places in [`Kit::gates`] that have to be open.
+    pub gates: Vec<u16>,
+    /// Gives hours of housework back: a machine that runs on something, a service, a pipe.
+    pub spares: bool,
+    pub burns: bool,
+    pub novelty: bool,
+    pub phase: u32,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum Gate {
+    /// The home owns one of these.
+    Own(u16),
+    /// The home is joined to the pipe or wire that brings this.
+    Joined(u16),
+}
+
+#[derive(Debug)]
+pub(crate) struct TradeKit {
+    pub ware: WareId,
+    pub lives: LivesOn,
+    pub school: f64,
+    pub work: f64,
+    pub strength: f64,
+    pub at_home: bool,
+    /// Learnt in weeks, by anybody.
+    pub quick: bool,
+}
+
+impl Kit {
+    pub fn new(all: &Catalogue, givens: &Givens) -> Kit {
+        let mut wants: Vec<WantKit> = all
+            .wants
+            .rows()
+            .iter()
+            .map(|w| {
+                let sates = w.sates.max(0.05);
+                let points = ((HIGH - LOW) * STEPS_IN_ONE) as usize;
+                let curve = (0..=points + 1)
+                    .map(|i| maths::pow(1.0 + maths::exp(LOW + i as f64 / STEPS_IN_ONE), -1.0 / sates) as f32)
+                    .collect();
+                let enough = w.enough.max(1e-9);
+                let least = w.least.min(enough);
+                // Somebody without a least still values the first hundredth of enough.
+                let had = (least / enough).max(0.01);
+                WantKit {
+                    order: w.order,
+                    least,
+                    enough,
+                    by_cold: w.by_cold,
+                    young: w.young,
+                    old: w.old,
+                    swaps: w.swaps.max(0.2),
+                    scale: maths::ln(enough / w.weight.max(1e-9)),
+                    at_least: w.weight / enough * (maths::pow(had, -sates) - 1.0).max(1e-9),
+                    sates,
+                    curve,
+                    goods: Vec::new(),
+                    gated: Vec::new(),
+                }
+            })
+            .collect();
+
+        // Whatever serves a want, whatever such a thing uses up or needs first, and schooling.
+        let school = all.good("schooling");
+        let home_things = all.want("home_things");
+        let mut wanted = vec![false; all.goods.len()];
+        for (id, g) in all.goods.iter() {
+            if g.serves.is_empty() && Some(id) != school {
+                continue;
+            }
+            wanted[id.index()] = true;
+            for (used, _) in &g.uses {
+                wanted[used.index()] = true;
+            }
+            for need in &g.needs_at_home {
+                wanted[need.index()] = true;
+            }
+        }
+        let mut at = vec![NONE; all.goods.len()];
+        let mut goods: Vec<HomeGood> = Vec::new();
+        let keeps_from = 1.0 - maths::exp(maths::ln(0.5) / givens.get(&FRESH_DAYS).max(0.1));
+        for (id, g) in all.goods.iter().filter(|(id, _)| wanted[id.index()]) {
+            at[id.index()] = goods.len() as u16;
+            let serves: Vec<(usize, f64)> = g.serves.iter().filter(|(_, n)| *n > 0.0).map(|&(w, n)| (w.index(), n)).collect();
+            // Which of several wants it is bought for shows in what each costs in a town. A
+            // first guess: where one measure counts for most beside all that is enough.
+            let counts = |&(w, much): &(usize, f64)| much * all.wants[WantId::new(w)].weight / all.wants[WantId::new(w)].enough.max(1e-9);
+            let mut first = 0;
+            for n in 1..serves.len() {
+                if counts(&serves[n]) > counts(&serves[first]) {
+                    first = n;
+                }
+            }
+            let runs = !g.uses.is_empty() || matches!(g.travels, Travels::Never | Travels::Pipe);
+            let home = g.serves.iter().any(|s| Some(s.0) == home_things);
+            goods.push(HomeGood {
+                good: id,
+                ware: all.ware(Ware::Good(id)),
+                serves,
+                first: first as u8,
+                lasts: g.lasts_years,
+                fresh: g.lasts_years <= 0.0 && g.spoils_a_day > keeps_from,
+                spoils: g.spoils_a_day,
+                uses: Vec::new(),
+                slot: None,
+                gates: Vec::new(),
+                spares: home && runs,
+                burns: g.burns.is_some(),
+                novelty: g.novelty,
+                phase: (g.key.0 >> 17) as u32,
+            });
+        }
+
+        // Who uses up what, and what opens the way to what.
+        let mut slots: Vec<u16> = Vec::new();
+        let mut gates: Vec<Gate> = Vec::new();
+        for h in 0..goods.len() {
+            let g = &all.goods[goods[h].good];
+            let mut opened_by: Vec<Gate> = Vec::new();
+            for need in &g.needs_at_home {
+                opened_by.push(Gate::Own(at[need.index()]));
+            }
+            if matches!(g.travels, Travels::Pipe | Travels::Wire) {
+                opened_by.push(Gate::Joined(h as u16));
+            }
+            let mut uses = Vec::new();
+            for &(used, much) in &g.uses {
+                let u = at[used.index()];
+                let slot = match slots.iter().position(|&s| s == u) {
+                    Some(s) => s,
+                    None => {
+                        slots.push(u);
+                        slots.len() - 1
+                    }
+                };
+                uses.push((slot as u16, much));
+                if matches!(all.goods[used].travels, Travels::Pipe | Travels::Wire) {
+                    opened_by.push(Gate::Joined(u));
+                }
+            }
+            goods[h].uses = uses;
+            for gate in opened_by {
+                let n = match gates.iter().position(|&g| g == gate) {
+                    Some(n) => n,
+                    None => {
+                        gates.push(gate);
+                        gates.len() - 1
+                    }
+                } as u16;
+                if !goods[h].gates.contains(&n) {
+                    goods[h].gates.push(n);
+                }
+            }
+        }
+        for (n, &h) in slots.iter().enumerate() {
+            goods[h as usize].slot = Some(n as u16);
+        }
+        for (h, g) in goods.iter().enumerate() {
+            for &(w, _) in &g.serves {
+                wants[w].goods.push(h as u16);
+                if !g.gates.is_empty() {
+                    wants[w].gated.push(h as u16);
+                }
+            }
+        }
+
+        let field = all.trade("farmhand");
+        let common = all.trades.iter().find(|(_, t)| t.usual_for.contains(&Task::Hauling)).map(|(id, _)| id);
+        let trades = all
+            .trades
+            .iter()
+            .map(|(id, t)| TradeKit {
+                ware: all.ware(Ware::Hours(id)),
+                lives: if Some(id) == field {
+                    LivesOn::Land
+                } else if t.school_years >= givens.get(&OFFICE_SCHOOL) {
+                    LivesOn::Office
+                } else {
+                    LivesOn::Shopwork
+                },
+                school: t.school_years,
+                work: t.work_years,
+                strength: t.strength,
+                at_home: t.at_home,
+                quick: t.school_years <= 0.0 && t.work_years <= givens.get(&QUICK_YEARS),
+            })
+            .collect();
+        let crafts = all
+            .recipes
+            .iter()
+            .filter(|(_, r)| {
+                r.at_home && r.plant.is_none() && r.digs.is_none() && r.power_kwh <= 0.0 && r.electric_kwh <= 0.0
+                    && !r.makes.is_empty() && r.makes[0].1 > 0.0 && r.hours.iter().map(|h| h.hours).sum::<f64>() > 0.0
+            })
+            .map(|(id, _)| id)
+            .collect();
+        let want = |name: &str| all.want(name).map(|w| w.index());
+        Kit {
+            food: want("food"),
+            warmth: want("warmth"),
+            room: want("room"),
+            care: want("care"),
+            home_things: want("home_things"),
+            schooling: school.map(|g| at[g.index()]),
+            wants,
+            goods,
+            at,
+            gates,
+            slots,
+            trades,
+            crafts,
+            common,
+            field,
+            rooms: all.ware(Ware::Room(RoomKind::Home)),
+        }
+    }
+
+    pub fn place(&self, good: GoodId) -> Option<usize> {
+        match self.at.get(good.index()) {
+            Some(&h) if h != NONE => Some(h as usize),
+            _ => None,
+        }
+    }
+    pub fn trade(&self, trade: TradeId) -> &TradeKit {
+        &self.trades[trade.index()]
+    }
+    /// What somebody of this trade lives on.
+    pub fn lives(&self, trade: Option<TradeId>) -> LivesOn {
+        trade.map_or(LivesOn::Savings, |t| self.trade(t).lives)
+    }
+}
+
+/// How far up or down a group moves its whole stair of prices on one day, as a ratio: at
+/// random by half a rung either way. If all had their steps at the same prices, a town
+/// that lacked one sack would see the price jump a whole rung. So the steps of many buyers
+/// lie side by side and make a slope.
+pub(crate) fn haggles(group: u32, good: u32, day: Day) -> f64 {
+    let mut x = group.rotate_left(7) ^ good ^ (day.0 as u32).wrapping_mul(0x9E37_79B9);
+    x = (x ^ (x >> 16)).wrapping_mul(0x85EB_CA6B);
+    x = (x ^ (x >> 13)).wrapping_mul(0xC2B2_AE35);
+    let u = (x >> 8) as f64 / (1u32 << 24) as f64;
+    // From 1 / 1.19 to 1.19.
+    0.84 + 0.35 * u
+}
+
+/// Does this group come for this good this week, if it comes once in `every` weeks?
+///
+/// This is asked for every group and every good that meets, so it is a few turns of a
+/// whole number and not a [`Chance`]. Both phases were drawn by name, one from the game's
+/// chance and one from the good's key, and the week is drawn afresh in every round.
+pub(crate) fn comes(group: u32, good: u32, week: i32, every: u8) -> bool {
+    if every <= 1 {
+        return true;
+    }
+    let every = every as i32;
+    let (round, within) = (week.div_euclid(every) as u32, week.rem_euclid(every) as u32);
+    let mut x = group ^ good.rotate_left(13) ^ round.wrapping_mul(0x9E37_79B9);
+    x = (x ^ (x >> 16)).wrapping_mul(0x85EB_CA6B);
+    x = (x ^ (x >> 13)).wrapping_mul(0xC2B2_AE35);
+    (x >> 8) % every as u32 == within
+}

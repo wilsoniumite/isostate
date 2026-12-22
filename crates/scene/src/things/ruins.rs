@@ -1,0 +1,83 @@
+//! What is left when the walls are down and the ground was given back: a flooded pit, a
+//! green tip, the walls of an engine house, a floor in the grass. After some decades nobody
+//! can tell.
+
+use super::around::{Around, all_of};
+use super::index::Here;
+use super::put::*;
+use super::given;
+use crate::GroundInk;
+use crate::inner::Bench;
+use base::*;
+use board::Thing;
+use kit::{Detail, MinePart, PieceWhat};
+use land::{Site, SiteUse};
+
+pub(super) fn put(b: &mut Bench, here: &Here) {
+    let land = &here.sight.land;
+    for (id, around) in &here.ix.left {
+        if !around.meets(&b.bounds) { continue; }
+        let site = &land.sites[*id];
+        let Some(gone) = site.gone else { continue };
+        // Whoever built there since has cleared it.
+        let near = Around::of(here, around);
+        if near.yards.iter().any(|y| y.1.overlaps(&site.edge)) || !near.is_free(here.sight, site.edge.middle(), site.gate.toward(site.edge.middle(), 0.4), &all_of) { continue; }
+        let age = (here.year - gone.year()).max(0) as f64;
+        match site.what {
+            SiteUse::Pit => flooded(b, site),
+            SiteUse::Mine | SiteUse::Tip => shaft(b, *id, site, age),
+            _ => floor_in_the_grass(b, *id, site, age),
+        }
+    }
+}
+
+/// A round of water with steep sides, a little below the land.
+fn flooded(b: &mut Bench, site: &Site) {
+    let middle = site.edge.middle();
+    let own = luck(site.key, "an old pit");
+    let half = (site.edge.area_m2() / maths::PI).sqrt() * 0.72;
+    if half < 5.0 { return; }
+    let ring = |by: f64| -> Vec<Spot> {
+        (0..16).map(|i| {
+            let at = middle.step(maths::TAU * i as f64 / 16.0, half * by * own.nth(i).between(0.82, 1.0));
+            if site.edge.holds(at) { at } else { middle.toward(at, 0.7) }
+        }).collect()
+    };
+    let (rim, water) = (ring(1.0), ring(0.84));
+    b.taken.push((Ring(rim.clone()), GroundInk::Lake));
+    if !touches(b, &rim) { return; }
+    let low = rim.iter().map(|s| b.ground(*s)).fold(f32::MAX, f32::min);
+    let tract = tract_of(b, middle);
+    between(b, &rim, low, &water, low - 3.5, GroundInk::Scree, tract);
+    floor(b, &Ring(water), low - 3.2, GroundInk::Lake, tract);
+}
+
+/// A tip that birches have taken, and four walls beside it.
+fn shaft(b: &mut Bench, id: SiteId, site: &Site, age: f64) {
+    let own = luck(site.key, "an old mine");
+    let of = Thing::Site(id);
+    let middle = site.edge.middle();
+    let wide = (site.edge.area_m2().sqrt() * 0.4 / LARGE).clamp(6.0, 60.0);
+    let tip = middle.toward(site.edge.0[own.below(site.edge.0.len() as u64) as usize], 0.35);
+    let ring = |at: Spot, r: f64| Ring((0..8).map(|i| at.step(maths::TAU * i as f64 / 8.0, r)).collect());
+    b.taken.push((ring(tip, wide * LARGE / 2.0), if age > given::TIP_GREEN.value { GroundInk::Spoil } else { GroundInk::Scree }));
+    Item::new(PieceWhat::Mine(MinePart::Tip { wide: dm(wide, 2.0), tall: dm(wide * given::TIP_STEEP.value, 1.0), green: age > given::TIP_GREEN.value }), tip, 0.0, of).turn(turn_of(own)).put(b);
+    let walls = site.gate.toward(middle, 0.5);
+    if walls.far(tip) > wide * LARGE / 2.0 + 14.0 {
+        b.taken.push((ring(walls, 13.0), GroundInk::DryGrass));
+        Item::new(PieceWhat::Ruin { wide: 60, deep: 50, tall: 70 }, walls, own.between(0.0, maths::TAU), of).turn(turn_of(own)).put(b);
+    }
+}
+
+/// Where a works stood: its floor, going green from the edges.
+fn floor_in_the_grass(b: &mut Bench, id: SiteId, site: &Site, age: f64) {
+    if age > given::TIP_GREEN.value { return; }
+    let middle = site.edge.middle();
+    let share = 0.75 * (1.0 - age / given::TIP_GREEN.value / 1.4);
+    let ring = Ring(site.edge.0.iter().map(|s| middle.toward(*s, share)).collect());
+    b.taken.push((ring, GroundInk::Scree));
+    if b.detail == Detail::Far { return; }
+    let own = luck(site.key, "what is left of the walls");
+    let wide = (site.edge.area_m2().sqrt() * share * 0.4 / LARGE).clamp(4.0, 14.0);
+    if age < 12.0 { Item::new(PieceWhat::Ruin { wide: dm(wide, 1.0), deep: dm(wide * 0.6, 1.0), tall: 25 }, middle, toward(site.edge.0[0], site.edge.0[1 % site.edge.0.len()]), Thing::Site(id)).turn(turn_of(own)).put(b); }
+}

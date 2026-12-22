@@ -1,0 +1,277 @@
+//! A game run without anybody looking: its figures, its books, how long each year took, and
+//! what brought it to a stop if something did.
+
+use super::Command;
+use super::args::Args;
+use super::edits::Edits;
+use super::figures::{Column, Paper, Row, USUAL, short};
+use super::names::{Plain, Telling, written};
+use super::setup::{Setup, setup_help};
+use crate::pace::now;
+use base::*;
+use board::Board;
+use record::{Record, Sight};
+use std::collections::BTreeMap;
+use std::path::PathBuf;
+use std::sync::Arc;
+use world::{Stopped, World};
+
+pub(crate) const RUN: Command = Command {
+    name: "run",
+    short: "plays a game to a year and prints its figures",
+    help: concat!(
+        "
+iso-run run: begins a region, lives it to a year, and prints a line for each year on the way.
+
+  iso-run run --to 1800
+  iso-run run --number 3 --to 1900 --figure price:wheat --figure real_wage --out a.csv
+  iso-run run --to 1850 --edits change.toml --marks --out b.csv
+
+  --to YEAR           lives until the end of the year before it (default 1760)
+  --figure NAME       a column; `iso-run figures` lists them. Can be given several times.
+                      Without any, the usual fourteen
+  --also NAME         a column beside the usual ones
+  --every N           prints only every Nth year; the file has them all
+  --out FILE          writes a sheet, for `iso-run compare` and for spreadsheets
+  --marks             a fingerprint of the whole region at the end of each year. Two runs
+                      are the same history for as long as theirs agree
+  --edits FILE        changes made on the way; `iso-run edits --help` says how they look
+  --news X            tells what happened, from this weight up (1 is ordinary)
+  --books             at the end: coin, the largest payments, goods made and used
+  --limits            at the end: every limit that decided something, and how often
+  --towns             at the end: every town
+",
+        setup_help!()
+    ),
+    run,
+};
+
+pub(crate) const CHECK: Command = Command {
+    name: "check",
+    short: "does it work at all? A small planet and five years",
+    help: "
+iso-run check: makes a coarse planet, begins a region on it, and lives five years. The books
+are checked at the end of every month, as always. Says in which step it failed, if it did.
+This is the whole of what has to work after every change.
+
+  iso-run check
+",
+    run: |args| {
+        args.done()?;
+        let words = ["--quick", "--to", "1755", "--before", "3", "--books", "--limits"].map(str::to_string).to_vec();
+        run(&mut Args::new(words))?;
+        println!("\nIt starts, a region can be begun, and it got through five years.");
+        Ok(())
+    },
+};
+
+struct Asked {
+    to: i32,
+    every: i32,
+    columns: Vec<Column>,
+    out: Option<PathBuf>,
+    marks: bool,
+    edits: Edits,
+    news: Option<f32>,
+    books: bool,
+    limits: bool,
+    towns: bool,
+}
+
+impl Asked {
+    fn from(args: &mut Args, facts: &facts::Catalogue) -> Result<Asked, String> {
+        let mut names = args.texts("figure")?;
+        if names.is_empty() { names = USUAL.map(str::to_string).to_vec(); }
+        names.extend(args.texts("also")?);
+        Ok(Asked {
+            to: args.number("to", 1760)?,
+            every: args.number("every", 1)?.max(1),
+            columns: names.iter().map(|n| Column::read(n, facts)).collect::<Result<_, _>>()?,
+            out: args.text("out")?.map(PathBuf::from),
+            marks: args.flag("marks"),
+            edits: Edits::from(args)?,
+            news: args.text("news")?.map(|t| t.parse::<f32>().map_err(|e| format!("--news {t}: {e}"))).transpose()?,
+            books: args.flag("books"),
+            limits: args.flag("limits"),
+            towns: args.flag("towns"),
+        })
+    }
+}
+
+fn run(args: &mut Args) -> Result<(), String> {
+    let setup = Setup::from(args)?;
+    let asked = Asked::from(args, &setup.facts)?;
+    args.done()?;
+
+    let begun = now();
+    let mut world = begin(&setup)?;
+    eprintln!("the region stands after {:.1} s: {} towns, {} people", begun.elapsed().as_secs_f64(), world.board().towns_alive().count(), people(world.board()));
+
+    let mut paper = Paper { heads: asked.columns.iter().map(|c| c.text.clone()).collect(), rows: Vec::new() };
+    print_head(&paper.heads);
+    let mut record = Record::default();
+    let last = Day::of(asked.to, Month(0), 1);
+    let (mut living, mut keeping) = (0.0, 0.0);
+    let mut stopped = None;
+    while world.today() + 1 < last {
+        let day = world.today() + 1;
+        let edits = asked.edits.on(day, &world);
+        let at = now();
+        let lived = world.day(&edits);
+        living += at.elapsed().as_secs_f64();
+        let done = match lived {
+            Ok(done) => done,
+            Err(why) => {
+                stopped = Some(why);
+                break;
+            }
+        };
+        if !edits.is_empty() { record.edited(day); }
+        if let Some(least) = asked.news { tell(&done.happenings, least, &setup, world.board()); }
+
+        let at = now();
+        record.tell(done.happenings);
+        if done.month_end { record.take(&sight(&world)); }
+        keeping += at.elapsed().as_secs_f64();
+
+        if day.is_year_end() {
+            let row = Row {
+                year: day.year(),
+                seconds: living,
+                mark: asked.marks.then(|| world.fingerprint()),
+                values: asked.columns.iter().map(|c| c.value(&record, world.board(), day)).collect(),
+            };
+            if (row.year - calendar::FIRST_YEAR) % asked.every == 0 || day + 1 >= last { print_row(&row); }
+            paper.rows.push(row);
+            living = 0.0;
+        }
+    }
+
+    // What there is, is written, also when it came to a stop: that is when it is wanted.
+    if let Some(out) = &asked.out { paper.write(out)?; }
+    speed(&paper, keeping);
+    if asked.towns { towns(world.board()); }
+    if asked.books { books(&world, &setup); }
+    if asked.limits { limits(); }
+    match stopped {
+        None => Ok(()),
+        Some(why) => Err(why_stopped(&why, &setup, world.board())),
+    }
+}
+
+pub(crate) fn begin(setup: &Setup) -> Result<World, String> {
+    let telling = Telling::new(setup.names());
+    World::begin(&setup.planet, &setup.region, setup.facts.clone(), &setup.beginning, setup.givens.clone(), &telling)
+        .map_err(|why| format!("the region could not be begun.\n{}", why_stopped(&why, setup, &Board::default())))
+}
+
+/// A copy of what may be seen, as the game hands it to the screens.
+pub(crate) fn sight(world: &World) -> Sight {
+    Sight {
+        day: world.today(),
+        facts: world.facts().clone(),
+        land: Arc::new(world.land().clone()),
+        ways: Arc::new(world.ways().clone()),
+        board: Arc::new(world.board().clone()),
+    }
+}
+
+fn why_stopped(why: &Stopped, setup: &Setup, board: &Board) -> String {
+    let mut text = format!("It stopped on {}.", written(why.day));
+    if !why.faults.is_empty() { text.push_str(" The books do not balance:"); }
+    let names = Plain { board: Some(board), ..setup.names() };
+    for f in why.faults.iter().take(40) {
+        let good = f.good.map(|g| format!(", {}", names.facts.goods[g].name)).unwrap_or_default();
+        let who = f.who.map(|w| format!(", {w:?}")).unwrap_or_default();
+        text.push_str(&format!("\n  {}{who}{good}: by {} millionths", names.words.get(&f.what), f.by));
+    }
+    if why.faults.len() > 40 { text.push_str(&format!("\n  and {} more", why.faults.len() - 40)); }
+    for other in &why.others { text.push_str(&format!("\n  {other}")); }
+    text
+}
+
+fn people(board: &Board) -> u64 { board.groups.rows().iter().filter(|g| g.gone.is_none()).map(|g| u64::from(g.women) + u64::from(g.men) + u64::from(g.children)).sum() }
+
+// ---------------------------------------------------------------- what is printed
+
+/// Twelve letters and a space for each column.
+fn print_head(heads: &[String]) {
+    let cells: String = heads.iter().map(|h| format!(" {:>12}", h.chars().take(12).collect::<String>())).collect();
+    println!("year       s{cells}");
+}
+
+fn print_row(row: &Row) {
+    let cells: String = row.values.iter().map(|v| format!(" {:>12}", short(*v))).collect();
+    let mark = row.mark.map(|m| format!("  {m:016x}")).unwrap_or_default();
+    println!("{} {:>7.2}{cells}{mark}", row.year, row.seconds);
+}
+
+/// Against the bar of page 21: the slowest year under six seconds, and three the aim.
+fn speed(paper: &Paper, keeping: f64) {
+    let Some(slowest) = paper.rows.iter().max_by(|a, b| a.seconds.total_cmp(&b.seconds)) else { return };
+    let all: f64 = paper.rows.iter().map(|r| r.seconds).sum();
+    let many = paper.rows.len() as f64;
+    let verdict = if slowest.seconds <= 3.0 { "within the aim of three seconds" } else if slowest.seconds <= 6.0 { "within the bar of six seconds" } else { "over the bar of six seconds" };
+    println!("\n{many:.0} years in {all:.1} s, {:.2} s a year; the slowest, {}, took {:.2} s: {verdict}", all / many, slowest.year, slowest.seconds);
+    println!("remembering them took {:.2} s a year beside that", keeping / many);
+}
+
+fn tell(happenings: &[board::Happening], least: f32, setup: &Setup, board: &Board) {
+    let names = Plain { board: Some(board), ..setup.names() };
+    for h in happenings.iter().filter(|h| h.weight >= least) {
+        let because = h.because.as_ref().map(|b| format!(". {}", names.say(b))).unwrap_or_default();
+        println!("    {}  {}{because}", written(h.day), names.say(&h.said));
+    }
+}
+
+fn towns(board: &Board) {
+    let mut all: Vec<_> = board.towns_alive().collect();
+    all.sort_by_key(|(id, t)| (std::cmp::Reverse(t.people), *id));
+    println!("\n{:<20} {:>9} {:>8} {:>10} {:>9} {:>9}", "town", "people", "founded", "area, km2", "wage", "rooms empty");
+    for (id, t) in all {
+        let wage = board.living.get(id).map(|l| l.real_wage);
+        println!("{:<20} {:>9} {:>8} {:>10.0} {:>9} {:>9}", t.name, t.people, t.founded.year(), t.area_km2, short(wage), t.rooms_empty);
+    }
+}
+
+fn books(world: &World, setup: &Setup) {
+    let books = world.books();
+    let tally = books.tally();
+    println!("\nThe books on {}: they balance, or the run would have stopped", written(world.today()));
+    println!("  coin at the start {:>14.2}   added since {:>14.2}", tally.coin_at_start.to_f64(), tally.coin_added.to_f64());
+    println!("  promises that stand: {}", books.deals().count());
+
+    println!("\n  The largest payments of the last thirty days, in pounds");
+    let mut paid: BTreeMap<String, f64> = BTreeMap::new();
+    for p in &world.board().paid { *paid.entry(format!("{:?} to {:?}, {}", p.from, p.to, why_of(&format!("{:?}", p.why)))).or_default() += p.coin.to_f64(); }
+    let mut paid: Vec<(String, f64)> = paid.into_iter().collect();
+    paid.sort_by(|a, b| b.1.total_cmp(&a.1).then_with(|| a.0.cmp(&b.0)));
+    for (what, coin) in paid.iter().take(24) { println!("    {coin:>14.2}  {what}"); }
+
+    println!("\n  Goods since the first day, by what they weigh: come, gone, there now, in tonnes");
+    let mut goods: Vec<(f64, String)> = tally
+        .goods
+        .iter()
+        .map(|(id, t)| {
+            let good = &setup.facts.goods[id];
+            let w = if good.weight_t > 0.0 { good.weight_t } else { 0.0 };
+            let (came, went, there) = (t.came.to_f64() * w, t.went.to_f64() * w, (t.at_start + t.came - t.went).to_f64() * w);
+            (came, format!("{:<22} {came:>14.1} {went:>14.1} {there:>12.1}", good.name))
+        })
+        .filter(|(came, _)| *came > 0.0)
+        .collect();
+    goods.sort_by(|a, b| b.0.total_cmp(&a.0).then_with(|| a.1.cmp(&b.1)));
+    for (_, line) in goods.iter().take(30) { println!("    {line}"); }
+    println!("    {} kinds of goods in all", goods.len());
+}
+
+/// All that was bought is one line, whatever the good: `Bought(WareId(17))` is "Bought".
+fn why_of(why: &str) -> &str { why.split('(').next().unwrap_or(why) }
+
+fn limits() {
+    let mut hits = limit::hits();
+    hits.sort_by_key(|(name, many)| (std::cmp::Reverse(*many), *name));
+    println!("\nLimits that decided something. Each hides a cause that is missing.");
+    if hits.is_empty() { println!("  none"); }
+    for (name, many) in hits { println!("  {many:>12}  {name}"); }
+}

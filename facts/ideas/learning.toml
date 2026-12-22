@@ -1,0 +1,76 @@
+# How people are taught, and how ideas get about.
+# How these entries are meant is written at the top of `power.toml`.
+
+[[idea]]
+key = "engineering_school"
+branch = "learning"
+year = 1794
+in_use = [["cast_iron", "wrought_iron"], ["books_newspapers"]]
+craft = "schooling"
+effects = [
+  { what = "learn.speed", of = "engineer", times = 1.25 },
+  { what = "learn.speed", of = "chemist", times = 1.15 },
+  { what = "idea.spread", times = 1.05 },
+]
+wikipedia = "École Polytechnique"
+mark = "chosen"
+source = "From memory: The École Polytechnique, 1794. Effects a guess."
+
+[[idea]]
+key = "monitorial_school"
+branch = "learning"
+year = 1798
+in_use = [["books_newspapers", "paper"]]
+craft = "schooling"
+effects = [{ what = "learn.speed", times = 1.05 }]
+wikipedia = "Monitorial System"
+mark = "chosen"
+source = "From memory: Lancaster in London, 1798. Effect a guess."
+
+[[idea]]
+key = "steam_press"
+branch = "learning"
+year = 1814
+after = ["rotary_engine", "paper_machine"]
+in_use = [["printing_press"], ["books_newspapers"]]
+craft = "printing"
+effects = [{ what = "idea.spread", times = 1.1 }]
+wikipedia = "Printing press"
+mark = "chosen"
+source = "From memory: Koenig's press for The Times, 1814. Effect a guess."
+
+[[idea]]
+key = "research_laboratory"
+branch = "learning"
+year = 1876
+after = ["engineering_school"]
+in_use = [["coal_tar_dyes", "copper_wire", "steel", "machinery"]]
+craft = "schooling"
+effects = [{ what = "idea.pace", times = 1.25 }]
+wikipedia = "Industrial laboratory"
+mark = "chosen"
+source = "From memory: Edison at Menlo Park, 1876, and the German dye works. Effect a guess."
+
+[[idea]]
+key = "online_courses"
+branch = "learning"
+year = 2012
+after = ["web"]
+in_use = [["home_computer", "laptop", "smartphone"]]
+craft = "schooling"
+effects = [{ what = "learn.speed", times = 1.05 }]
+wikipedia = "Massive open online course"
+mark = "chosen"
+source = "From memory: About 2012. Effect a guess."
+
+[[idea]]
+key = "ai_tutor"
+branch = "learning"
+year = 2027
+after = ["ai_models"]
+in_use = [["laptop", "smartphone", "home_computer", "ai_work"]]
+craft = "schooling"
+effects = [{ what = "learn.speed", times = 1.12 }]
+wikipedia = "Intelligent tutoring system"
+mark = "chosen"
+source = "A guess, year and effect alike."

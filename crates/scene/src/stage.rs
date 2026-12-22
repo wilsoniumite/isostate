@@ -1,0 +1,381 @@
+//! The stage: which patches there are, who makes them, and which are shown.
+//!
+//! | | |
+//! |---|---|
+//! | `tree` | which patches are wanted round an eye, and which of those ready are shown |
+//! | `marks` | what a patch depends on, boiled down to one number |
+//! | `dress` | a patch laid once, dressed for a month |
+//!
+//! [`look`] is called for every picture and must never wait. It only hands out work and
+//! takes in what is finished. A patch stays as it is until the one that takes its place
+//! lies ready, so nothing vanishes for a moment.
+//!
+//! What a patch looks like depends on the sight, the season and its place, and on nothing
+//! that was drawn before. So it does not matter in which order patches are made, or by how
+//! many threads.
+
+mod dress;
+mod marks;
+mod tree;
+
+use crate::ground::lay::{Laid, lay};
+use crate::ground::relief::Relief;
+use crate::ground::{Scope, Taken, detail_of, side_m};
+use crate::inner::{Bench, Made, PieceBook};
+use crate::woods::Costume;
+use crate::{Eye, GroundMesh, Patch, PatchKey, Stage, When, fields, things, wild, woods};
+use base::*;
+use kit::{Kit, Piece};
+use land::Terrain;
+use record::Sight;
+use std::collections::{BTreeMap, BTreeSet};
+use std::panic::{AssertUnwindSafe, catch_unwind};
+use std::sync::{Arc, Mutex, OnceLock};
+use tree::Watch;
+
+/// Patches kept though they are not shown, for an eye that turns back.
+const SPARE: usize = 160;
+/// Calls of [`look`] between two looks at whether a patch is still right.
+const CHECK_EVERY: u64 = 24;
+/// Finished patches taken in for one picture; more would be felt.
+const A_PICTURE: usize = 8;
+/// Steps of a year in which seasons are drawn.
+const SEASONS: f32 = 48.0;
+
+/// What is worked out once for a region, by whichever thread needs it first.
+type Lasting = Arc<OnceLock<Relief>>;
+
+/// What the stage keeps between pictures.
+pub(crate) struct Inside {
+    pub hills: f32,
+    /// How large each piece is, for whoever points at one.
+    pub sizes: Mutex<BTreeMap<u32, [f32; 3]>>,
+    rows: BTreeMap<Piece, u32>,
+    ready: BTreeMap<PatchKey, Ready>,
+    /// What is being made, and for which news.
+    in_work: BTreeSet<PatchKey>,
+    /// What could not be made, and will be tried again when something has changed.
+    failed: BTreeMap<PatchKey, u64>,
+    inbox: Arc<Mutex<Vec<Finished>>>,
+    pool: Option<rayon::ThreadPool>,
+    threads: usize,
+    ground: Option<(Arc<Terrain>, Lasting)>,
+    last: Option<Last>,
+    /// Goes up whenever the sight or the season is another.
+    news: u64,
+    /// Goes up when another region is looked at. What was begun for the old one is dropped.
+    region: u64,
+    calls: u64,
+    roots: Vec<PatchKey>,
+    wanted: Vec<PatchKey>,
+    showing: BTreeSet<PatchKey>,
+}
+
+/// What the last call was about.
+struct Last { sight: Arc<Sight>, eye: Eye, when: When, watch: Watch, hills: f32 }
+
+struct Ready {
+    patch: Arc<Patch>,
+    laid: Arc<Laid>,
+    marks: Marks,
+    /// The news it was last held against, and at which call.
+    news: u64,
+    checked: u64,
+    /// The call at which it was last chosen to be shown.
+    shown: u64,
+}
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+struct Marks { shape: u64, look: u64 }
+
+struct Finished { key: PatchKey, region: u64, news: u64, what: Outcome }
+
+enum Outcome {
+    /// It is right as it is.
+    Same,
+    Made { made: Made, laid: Arc<Laid>, marks: Marks },
+    Failed,
+}
+
+impl Inside {
+    pub fn new() -> Inside {
+        // The world is at work on other threads at the same time, and comes first.
+        let threads = std::thread::available_parallelism().map_or(2, |n| n.get() / 2).clamp(1, 6);
+        let pool = rayon::ThreadPoolBuilder::new().num_threads(threads).thread_name(|i| format!("scene {i}")).build().ok();
+        Inside {
+            hills: 1.0,
+            sizes: Mutex::default(),
+            rows: BTreeMap::new(),
+            ready: BTreeMap::new(),
+            in_work: BTreeSet::new(),
+            failed: BTreeMap::new(),
+            inbox: Arc::default(),
+            pool,
+            threads,
+            ground: None,
+            last: None,
+            news: 0,
+            region: 0,
+            calls: 0,
+            roots: Vec::new(),
+            wanted: Vec::new(),
+            showing: BTreeSet::new(),
+        }
+    }
+
+    /// The season last drawn, which may be held still.
+    pub fn season(&self) -> Option<f32> { self.last.as_ref().map(|l| l.when.season) }
+
+    /// Another region: nothing that is there can be used.
+    fn forget(&mut self) {
+        self.region += 1;
+        self.ready.clear();
+        self.in_work.clear();
+        self.failed.clear();
+        self.wanted.clear();
+        self.showing.clear();
+    }
+}
+
+pub(crate) fn look(stage: &mut Stage, sight: &Arc<Sight>, eye: &Eye, when: When) -> bool {
+    let inside = &mut stage.inside;
+    inside.calls += 1;
+    if inside.ground.as_ref().is_none_or(|g| !Arc::ptr_eq(&g.0, &sight.land.terrain)) {
+        inside.forget();
+        inside.ground = Some((sight.land.terrain.clone(), Lasting::default()));
+        inside.roots = tree::roots(&sight.land);
+        inside.last = None;
+    }
+    let step = |w: &When| ((w.season * SEASONS).floor() as i32, w.day.0.div_euclid(365));
+    let fresh = inside.last.as_ref().is_none_or(|l| !Arc::ptr_eq(&l.sight, sight) || step(&l.when) != step(&when));
+    if fresh { inside.news += 1; }
+    let moved = fresh || inside.last.as_ref().is_none_or(|l| l.eye != *eye || l.hills != inside.hills);
+    if moved {
+        let watch = Watch::of(eye, &sight.land, inside.hills);
+        inside.wanted = tree::wanted(&inside.roots, &watch);
+        // A picture of the whole comes first, however coarse, so that there is always
+        // something behind what is still missing.
+        inside.wanted.sort_by_cached_key(|k| (watch.urgent(*k), *k));
+        inside.last = Some(Last { sight: sight.clone(), eye: *eye, when, watch, hills: inside.hills });
+    }
+    let came = take_in(stage, A_PICTURE);
+    let most = stage.inside.threads * 2;
+    hand_out(stage, most, false);
+    if came || moved { show(stage) } else { false }
+}
+
+/// Puts what has become ready among the rest. True if anything new came.
+fn take_in(stage: &mut Stage, most: usize) -> bool {
+    let come: Vec<Finished> = match stage.inside.inbox.lock() {
+        Ok(mut box_) => { let n = box_.len().min(most); box_.drain(..n).collect() }
+        Err(_) => return false,
+    };
+    let mut new = false;
+    for f in come {
+        if f.region != stage.inside.region { continue; }
+        stage.inside.in_work.remove(&f.key);
+        let calls = stage.inside.calls;
+        match f.what {
+            Outcome::Same => if let Some(r) = stage.inside.ready.get_mut(&f.key) { (r.news, r.checked) = (f.news, calls); },
+            Outcome::Failed => {
+                stage.inside.failed.insert(f.key, f.news);
+                // What stood there before stays, and is not asked about until there is news.
+                if let Some(r) = stage.inside.ready.get_mut(&f.key) { (r.news, r.checked) = (f.news, calls); }
+            }
+            Outcome::Made { made, laid, marks } => {
+                let patch = Arc::new(numbered(&mut stage.inside.rows, &mut stage.pieces, made));
+                let shown = stage.inside.ready.get(&f.key).map_or(0, |r| r.shown);
+                stage.inside.ready.insert(f.key, Ready { patch, laid, marks, news: f.news, checked: calls, shown });
+                new = true;
+            }
+        }
+    }
+    new
+}
+
+/// Gives the pieces of a patch the numbers they have on the stage.
+fn numbered(rows: &mut BTreeMap<Piece, u32>, pieces: &mut Vec<Piece>, made: Made) -> Patch {
+    let Made { mut patch, pieces: own } = made;
+    let numbers: Vec<u32> = own
+        .into_iter()
+        .map(|p| match rows.get(&p) {
+            Some(n) => *n,
+            None => {
+                let n = pieces.len() as u32;
+                pieces.push(p.clone());
+                rows.insert(p, n);
+                n
+            }
+        })
+        .collect();
+    let number = |n: &mut u32| *n = numbers.get(*n as usize).copied().unwrap_or(u32::MAX);
+    for p in &mut patch.placed { number(&mut p.piece); }
+    for m in &mut patch.movers { m.pieces.iter_mut().for_each(number); }
+    patch
+}
+
+/// Starts work on what is missing, then on what may have changed.
+fn hand_out(stage: &mut Stage, most: usize, at_once: bool) {
+    let inside = &stage.inside;
+    let Some(last) = &inside.last else { return };
+    let mut free = most.saturating_sub(inside.in_work.len());
+    if free == 0 { return; }
+    let idle = |k: &PatchKey| !inside.in_work.contains(k) && inside.failed.get(k).is_none_or(|n| *n < inside.news);
+    let mut start: Vec<PatchKey> = Vec::new();
+    let behind = inside.roots.iter().filter(|r| last.watch.sees(**r));
+    for k in behind.chain(&inside.wanted) {
+        if free == 0 { break; }
+        if inside.ready.contains_key(k) || !idle(k) || start.contains(k) { continue; }
+        // Whoever waits for a picture waits for what is on it.
+        if at_once && !last.watch.sees(*k) { continue; }
+        start.push(*k);
+        free -= 1;
+    }
+    // Those longest unchecked first; what is out of view can wait longer.
+    let mut old: Vec<(u64, PatchKey)> = inside
+        .ready
+        .iter()
+        .filter(|(k, r)| r.news != inside.news && idle(*k) && inside.showing.contains(*k))
+        .filter(|(k, r)| at_once || inside.calls - r.checked >= if last.watch.sees(**k) { CHECK_EVERY } else { CHECK_EVERY * 5 })
+        .map(|(k, r)| (r.checked, *k))
+        .collect();
+    old.sort_unstable();
+    start.extend(old.into_iter().take(free).map(|o| o.1));
+    let Some((_, relief)) = &inside.ground else { return };
+    let jobs: Vec<Job> = start
+        .iter()
+        .map(|k| Job {
+            key: *k,
+            region: inside.region,
+            news: inside.news,
+            sight: last.sight.clone(),
+            when: last.when,
+            relief: relief.clone(),
+            kit: stage.kit.clone(),
+            old: inside.ready.get(k).map(|r| (r.laid.clone(), r.marks)),
+        })
+        .collect();
+    for job in jobs {
+        stage.inside.in_work.insert(job.key);
+        let inbox = stage.inside.inbox.clone();
+        let task = move || {
+            let (key, region, news) = (job.key, job.region, job.news);
+            // One patch that cannot be made must not take the picture down with it.
+            let what = catch_unwind(AssertUnwindSafe(|| make(&job))).unwrap_or(Outcome::Failed);
+            if let Ok(mut box_) = inbox.lock() { box_.push(Finished { key, region, news, what }); }
+        };
+        match &stage.inside.pool {
+            Some(pool) => pool.spawn(task),
+            None => rayon::spawn(task),
+        }
+    }
+}
+
+/// Chooses what is shown. True if that is another set than before.
+fn show(stage: &mut Stage) -> bool {
+    let inside = &mut stage.inside;
+    let Some(last) = &inside.last else { return false };
+    let keys = {
+        let ready = &inside.ready;
+        tree::shown(&inside.roots, &last.watch, &|k| ready.contains_key(&k))
+    };
+    let mut patches = Vec::with_capacity(keys.len());
+    for k in &keys {
+        if let Some(r) = inside.ready.get_mut(k) {
+            r.shown = inside.calls;
+            patches.push(r.patch.clone());
+        }
+    }
+    inside.showing = keys.iter().copied().collect();
+    if inside.ready.len() > keys.len() + SPARE {
+        let mut spare: Vec<(u64, PatchKey)> = inside.ready.iter().filter(|(k, _)| !inside.showing.contains(*k) && !inside.roots.contains(*k)).map(|(k, r)| (r.shown, *k)).collect();
+        spare.sort_unstable();
+        let over = inside.ready.len() - keys.len() - SPARE;
+        for (_, k) in spare.into_iter().take(over) { inside.ready.remove(&k); }
+    }
+    let same = patches.len() == stage.patches.len() && patches.iter().zip(&stage.patches).all(|(a, b)| Arc::ptr_eq(a, b));
+    if !same { stage.patches = patches; }
+    !same
+}
+
+pub(crate) fn finish(stage: &mut Stage) {
+    loop {
+        take_in(stage, usize::MAX);
+        show(stage);
+        let most = stage.inside.threads * 4;
+        hand_out(stage, most, true);
+        if stage.inside.in_work.is_empty() { break; }
+        std::thread::sleep(std::time::Duration::from_millis(1));
+    }
+}
+
+pub(crate) fn waiting(stage: &Stage) -> usize {
+    let inside = &stage.inside;
+    let Some(last) = &inside.last else { return 0 };
+    inside.wanted.iter().filter(|k| !inside.ready.contains_key(*k) && !inside.failed.contains_key(*k) && last.watch.sees(**k)).count()
+}
+
+// ---------------------------------------------------------------- making
+
+struct Job {
+    key: PatchKey,
+    region: u64,
+    news: u64,
+    sight: Arc<Sight>,
+    when: When,
+    relief: Lasting,
+    kit: Arc<dyn Kit>,
+    old: Option<(Arc<Laid>, Marks)>,
+}
+
+fn make(job: &Job) -> Outcome {
+    let relief = job.relief.get_or_init(|| Relief::of(&job.sight.land));
+    let shape = marks::shape(&job.sight, relief, job.key, job.when);
+    let (laid, before) = match &job.old {
+        Some((laid, m)) if m.shape == shape => (laid.clone(), Some(m.look)),
+        _ => (Arc::new(laid(&job.sight, relief, job.key, job.when, &*job.kit)), None),
+    };
+    let clothes = dress::clothes(&laid, &job.sight, job.when);
+    let look = clothes.mark;
+    if before == Some(look) { return Outcome::Same; }
+    let made = dress::dress(&laid, clothes);
+    Outcome::Made { made, laid, marks: Marks { shape, look } }
+}
+
+/// Puts everything in a patch in its place. What people have built comes first, because it
+/// keeps its ground; then the ground is cut round it; then fences, trees and beasts go where
+/// there is room.
+fn laid(sight: &Sight, relief: &Relief, key: PatchKey, when: When, kit: &dyn Kit) -> Laid {
+    let mut scope = Scope::new(sight, relief, key, when);
+    let mut bench = Bench {
+        sight,
+        when,
+        detail: detail_of(key.size),
+        bounds: scope.bounds,
+        from: scope.from,
+        kit,
+        courses: &scope.courses,
+        pieces: PieceBook::default(),
+        placed: Vec::new(),
+        movers: Vec::new(),
+        smoke: Vec::new(),
+        taken: Vec::new(),
+        shaped: GroundMesh::default(),
+    };
+    things::put_up(&mut bench);
+    scope.taken = Taken::new(&bench.taken, scope.from, side_m(key.size));
+
+    let mut out = Laid::new(key, scope.from);
+    // In this order, because what is on the bench has these numbers already.
+    for p in std::mem::take(&mut bench.pieces.rows) { out.numbered(Costume::Same(p)); }
+    out.patch.placed.append(&mut bench.placed);
+    out.patch.movers.append(&mut bench.movers);
+    out.patch.smoke.append(&mut bench.smoke);
+    let runs = lay(&scope, &bench, &mut out);
+    fields::fences(&scope, kit, &runs, &mut out);
+    fields::harvest(&scope, &mut out);
+    woods::plant(&scope, &mut out);
+    wild::animals(&scope, &mut out);
+    out.tracts = std::mem::take(&mut scope.tracts);
+    out
+}

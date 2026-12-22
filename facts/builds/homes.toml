@@ -1,0 +1,812 @@
+# Homes, from the log cabin to stepped flats (design page 17, group 1).
+#
+# One home of size 1 is what `size_is` says. A larger size is more of the same in a row or
+# a longer block, so nearly every part grows in step (`volume`).
+#
+# HOW THE AMOUNTS CAME ABOUT. I took width, depth, storeys and storey height of a usual
+# house of the kind, from memory, and worked out the rest by one set of rules for all:
+#
+#   * outer wall: the sides open to the weather, less the windows, and half of each shared
+#     wall; two leaves with a gap count as 1.4 of a wall. Inner walls: six tenths of a square
+#     metre to a square metre of floor, half of them bearing;
+#   * roof: a frame over the ground it covers, and on it tiles (60 kilograms to a square
+#     metre of slope), thatch (35), shingles, clay, or felt and gravel;
+#   * upper floors: a joist every 40 centimetres, and a beam to every 20 square metres; in a
+#     frame a column and two beams to every 64, the columns by the storeys over them, and
+#     a slab of 12 centimetres;
+#   * boards, stairs, doors: 0.03 cubic metres of sawn timber to a square metre of floor,
+#     50 kilograms of door to a room and 30 of frame to a square metre of window;
+#   * a chimney with its hearth: eight square metres of wall; plaster: 14 kilograms of lime
+#     to a square metre of wall;
+#   * a bathroom: 0.12 tonnes of baths and basins to each fitting; wires: two runs of a
+#     hundred metres to a room; radiators: 30 kilograms to a room;
+#   * hours: what fitting out a square metre of floor asks, 9 to 14 before machines and 4.5
+#     to 9 after, and 1 to 4 of fetching and digging. The hours of the wall, the roof and
+#     the windows come with the part that is asked for.
+#
+# Walls, roofs, beams, wires and windows are asked for by what they do (`facts/ask`), so
+# the same cottage is of brick on clay, of stone on rock and of timber in the woods. Where
+# a house is its material (a log cabin, turf, a frame of oak, cast panels) the material is
+# named.
+#
+# The warmth of a wall is not asked of the wall itself but of `insulation_*` beside it:
+# one stuff that has to carry and to keep warm would come out a metre thick.
+#
+# Nothing is named that a region might lack and could do without: a `None` in one part
+# would keep the whole house from being built.
+#
+# `leaks_warmth` is beside a brick cottage at 1, for a room: fewer outer walls, then a
+# filled roof, then thick walls. `rooms` counts the kitchen and not the bath.
+
+# ---------------------------------------------------------------- to 1815
+
+[[build]]
+key = "log_cabin"
+kind = "home"
+size_is = "one cabin of two rooms"
+parts = [
+  { key = "walls", goods = { timber = 14, clay = 1.5 }, grows = "volume", years = 60 },
+  { key = "boards, stairs and doors", goods = { sawn_timber = 1.2, doors_windows = 0.15, nails_screws = 0.028 }, grows = "volume", years = 60 },
+  { key = "roof frame", asks = { roof_cottage = 35 }, grows = "volume", years = 100 },
+  { key = "roof cover", goods = { timber = 1.5, nails_screws = 0.02 }, grows = "volume", years = 25 },
+  { key = "windows", asks = { window_cottage = 1.8 }, grows = "volume", years = 50 },
+  { key = "chimney and hearths", goods = { building_stone = 0.3 }, asks = { wall_inner = 8 }, grows = "volume", years = 80 },
+]
+hours = { hauling = 140, tending = 320 }
+craft = "carpenter"
+floor_m2 = 35
+yard_m2 = 400
+steepest = 0.2
+weighs_t_m2 = 0.6
+months = 1.5
+sizes = [0.6, 2]
+rooms = 2
+storeys = [1, 1]
+leaks_warmth = 1.2
+mark = "unchecked"
+source = "From memory: 45 logs, each a foot thick, notched at the corners by a few neighbours in a week or two."
+
+[[build]]
+key = "sod_house"
+kind = "home"
+size_is = "one house of one room"
+parts = [
+  { key = "walls", goods = { timber = 1.5, straw = 0.3 }, grows = "volume", years = 15 },
+  { key = "roof frame", asks = { roof_steep = 24 }, grows = "volume", years = 100 },
+  { key = "roof cover", goods = { bark = 0.3, timber = 0.6 }, grows = "volume", years = 8 },
+  { key = "windows", asks = { window_cottage = 1 }, grows = "volume", years = 50 },
+  { key = "chimney and hearths", goods = { building_stone = 0.15 }, asks = { wall_inner = 4 }, grows = "volume", years = 80 },
+]
+hours = { hauling = 310, tending = 72 }
+craft = "labourer"
+floor_m2 = 24
+yard_m2 = 300
+steepest = 0.15
+weighs_t_m2 = 1.5
+months = 1
+sizes = [0.7, 2]
+rooms = 1
+storeys = [1, 1]
+leaks_warmth = 1.1
+mark = "unchecked"
+source = "From memory: turf cut on the spot, two or three weeks for two people. The walls are hours and nothing else."
+
+[[build]]
+key = "cottage"
+kind = "home"
+size_is = "one cottage of three rooms"
+parts = [
+  { key = "walls", asks = { wall_cottage = 61 }, grows = "volume", years = 100 },
+  { key = "inner walls", asks = { wall_inner = 10, wall_partition = 10 }, grows = "volume", years = 100 },
+  { key = "boards, stairs and doors", goods = { sawn_timber = 1.4, doors_windows = 0.27, nails_screws = 0.032 }, grows = "volume", years = 60 },
+  { key = "roof frame", asks = { roof_cottage = 40 }, grows = "volume", years = 100 },
+  { key = "roof cover", goods = { straw = 1.8, timber = 0.2 }, grows = "volume", years = 25 },
+  { key = "windows", asks = { window_cottage = 3.9 }, grows = "volume", years = 50 },
+  { key = "chimney and hearths", goods = { building_stone = 0.3 }, asks = { wall_inner = 8 }, grows = "volume", years = 80 },
+  { key = "plaster and wash", goods = { lime = 1.2, sand_gravel = 3.4 }, grows = "volume", years = 40 },
+]
+hours = { hauling = 120, tending = 360, judging = 8 }
+craft = "mason"
+floor_m2 = 40
+yard_m2 = 300
+steepest = 0.2
+weighs_t_m2 = 1.2
+months = 4
+sizes = [0.6, 2]
+rooms = 3
+storeys = [1, 2]
+leaks_warmth = 1
+mark = "unchecked"
+source = "Dimensions from memory of English cottages; amounts follow from them by the rules above."
+
+[[build]]
+key = "farmhouse"
+kind = "home"
+size_is = "one house of seven rooms"
+parts = [
+  { key = "walls", asks = { wall_farmhouse = 170 }, grows = "volume", years = 100 },
+  { key = "inner walls", asks = { wall_inner = 47, wall_partition = 47 }, grows = "volume", years = 100 },
+  { key = "floor beams", asks = { beam_joist = 49, beam_floor = 3.9 }, grows = "volume", years = 100 },
+  { key = "boards, stairs and doors", goods = { sawn_timber = 5, doors_windows = 0.79, nails_screws = 0.12 }, grows = "volume", years = 60 },
+  { key = "roof frame", asks = { roof_house = 78 }, grows = "volume", years = 100 },
+  { key = "roof cover", goods = { roof_tiles = 5.8 }, grows = "volume", years = 60 },
+  { key = "windows", asks = { window_cottage = 15 }, grows = "volume", years = 50 },
+  { key = "chimney and hearths", goods = { building_stone = 0.9 }, asks = { wall_inner = 24 }, grows = "volume", years = 80 },
+  { key = "plaster and wash", goods = { lime = 3.9, sand_gravel = 11 }, grows = "volume", years = 40 },
+]
+hours = { hauling = 470, tending = 1400, judging = 31 }
+craft = "mason"
+floor_m2 = 78
+yard_m2 = 900
+steepest = 0.2
+weighs_t_m2 = 2.4
+months = 9
+sizes = [0.6, 2.5]
+rooms = 7
+storeys = [2, 2]
+leaks_warmth = 1
+mark = "unchecked"
+source = "Dimensions from memory; barns and sheds are the farmyard's."
+
+[[build]]
+key = "timber_town_house"
+kind = "home"
+size_is = "one house of seven rooms"
+parts = [
+  { key = "walls", goods = { timber = 21, clay = 14, straw = 0.6 }, grows = "volume", years = 120 },
+  { key = "inner walls", asks = { wall_inner = 37, wall_partition = 37 }, grows = "volume", years = 100 },
+  { key = "floor beams", asks = { beam_joist = 62, beam_floor = 5 }, grows = "volume", years = 100 },
+  { key = "boards, stairs and doors", goods = { sawn_timber = 4.8, doors_windows = 0.6, nails_screws = 0.12 }, grows = "volume", years = 60 },
+  { key = "roof frame", asks = { roof_town_house = 50 }, grows = "volume", years = 100 },
+  { key = "roof cover", goods = { roof_tiles = 3.7 }, grows = "volume", years = 60 },
+  { key = "windows", asks = { window_cottage = 8.2 }, grows = "volume", years = 50 },
+  { key = "chimney and hearths", goods = { building_stone = 0.6 }, asks = { wall_inner = 16 }, grows = "volume", years = 80 },
+  { key = "plaster and wash", goods = { lime = 3.1, sand_gravel = 9 }, grows = "volume", years = 40 },
+]
+hours = { hauling = 590, tending = 1900, judging = 30 }
+craft = "carpenter"
+floor_m2 = 50
+yard_m2 = 70
+steepest = 0.2
+weighs_t_m2 = 1.8
+months = 9
+sizes = [0.6, 2]
+rooms = 7
+storeys = [2, 4]
+leaks_warmth = 1.2
+mark = "unchecked"
+source = "From memory: about 20 cubic metres of oak in the frame, the gaps filled with laths and clay."
+
+[[build]]
+key = "plain_town_house"
+kind = "home"
+size_is = "one house of nine rooms"
+parts = [
+  { key = "walls", asks = { wall_town_house = 170 }, grows = "volume", years = 100 },
+  { key = "inner walls", asks = { wall_inner = 54, wall_partition = 54 }, grows = "volume", years = 100 },
+  { key = "floor beams", asks = { beam_joist = 75, beam_floor = 6 }, grows = "volume", years = 100 },
+  { key = "boards, stairs and doors", goods = { sawn_timber = 5.8, doors_windows = 0.97, nails_screws = 0.14 }, grows = "volume", years = 60 },
+  { key = "roof frame", asks = { roof_town_house = 60 }, grows = "volume", years = 100 },
+  { key = "roof cover", goods = { roof_tiles = 4.5 }, grows = "volume", years = 60 },
+  { key = "windows", asks = { window_cottage = 17 }, grows = "volume", years = 50 },
+  { key = "chimney and hearths", goods = { building_stone = 1.2 }, asks = { wall_inner = 32 }, grows = "volume", years = 80 },
+  { key = "plaster and wash", goods = { lime = 4.3, sand_gravel = 12 }, grows = "volume", years = 40 },
+]
+hours = { hauling = 540, tending = 2000, judging = 54 }
+craft = "mason"
+floor_m2 = 60
+yard_m2 = 90
+steepest = 0.2
+weighs_t_m2 = 3.6
+months = 11
+sizes = [0.6, 2.5]
+rooms = 9
+storeys = [3, 4]
+leaks_warmth = 0.8
+mark = "unchecked"
+source = "Dimensions from memory of English terraces of about 1780, with a cellar left out."
+
+[[build]]
+key = "weaver_cottage"
+kind = "home"
+size_is = "one house of four rooms, the top one for looms"
+parts = [
+  { key = "walls", asks = { wall_terrace = 100 }, grows = "volume", years = 100 },
+  { key = "inner walls", asks = { wall_inner = 32, wall_partition = 32 }, grows = "volume", years = 100 },
+  { key = "floor beams", asks = { beam_joist = 45, beam_floor = 3.6 }, grows = "volume", years = 100 },
+  { key = "boards, stairs and doors", goods = { sawn_timber = 3.4, doors_windows = 0.68, nails_screws = 0.086 }, grows = "volume", years = 60 },
+  { key = "roof frame", asks = { roof_house = 36 }, grows = "volume", years = 100 },
+  { key = "roof cover", goods = { roof_tiles = 2.7 }, grows = "volume", years = 60 },
+  { key = "windows", asks = { window_cottage = 16 }, grows = "volume", years = 50 },
+  { key = "chimney and hearths", goods = { building_stone = 0.6 }, asks = { wall_inner = 16 }, grows = "volume", years = 80 },
+  { key = "plaster and wash", goods = { lime = 2.7, sand_gravel = 7.6 }, grows = "volume", years = 40 },
+]
+hours = { hauling = 320, tending = 970, judging = 21 }
+craft = "mason"
+floor_m2 = 36
+yard_m2 = 60
+steepest = 0.2
+weighs_t_m2 = 3.6
+months = 6
+sizes = [0.7, 2]
+rooms = 4
+storeys = [2, 3]
+leaks_warmth = 0.95
+mark = "unchecked"
+source = "Dimensions from memory of houses in the Pennines, with windows the whole width of the top floor."
+
+# ---------------------------------------------------------------- to 1914
+
+[[build]]
+key = "brick_terrace"
+kind = "home"
+size_is = "one house of four rooms in a row"
+parts = [
+  { key = "walls", asks = { wall_terrace = 73 }, grows = "volume", years = 100 },
+  { key = "inner walls", asks = { wall_inner = 21, wall_partition = 21 }, grows = "volume", years = 100 },
+  { key = "floor beams", asks = { beam_joist = 22, beam_floor = 1.7 }, grows = "volume", years = 100 },
+  { key = "boards, stairs and doors", goods = { sawn_timber = 2.3, doors_windows = 0.35, nails_screws = 0.055 }, grows = "volume", years = 60 },
+  { key = "roof frame", asks = { roof_house = 34 }, grows = "volume", years = 100 },
+  { key = "roof cover", goods = { roof_tiles = 2.6 }, grows = "volume", years = 60 },
+  { key = "windows", asks = { window_house = 5.2 }, grows = "volume", years = 50 },
+  { key = "chimney and hearths", goods = { building_stone = 0.6 }, asks = { wall_inner = 16 }, grows = "volume", years = 80 },
+  { key = "plaster and wash", goods = { lime = 1.7, sand_gravel = 5 }, grows = "volume", years = 40 },
+]
+hours = { hauling = 210, tending = 620, judging = 14 }
+craft = "mason"
+floor_m2 = 34
+yard_m2 = 45
+steepest = 0.12
+weighs_t_m2 = 2.4
+months = 5
+sizes = [0.8, 40]
+rooms = 4
+storeys = [2, 2]
+leaks_warmth = 0.75
+mark = "unchecked"
+source = "Dimensions from memory of the two-up two-down. Privy and tap in the yard."
+
+[[build]]
+key = "bay_terrace"
+kind = "home"
+size_is = "one house of six rooms in a row"
+parts = [
+  { key = "walls", asks = { wall_terrace = 96 }, grows = "volume", years = 100 },
+  { key = "inner walls", asks = { wall_inner = 32, wall_partition = 32 }, grows = "volume", years = 100 },
+  { key = "floor beams", asks = { beam_joist = 33, beam_floor = 2.6 }, grows = "volume", years = 100 },
+  { key = "boards, stairs and doors", goods = { sawn_timber = 3.5, doors_windows = 0.57, nails_screws = 0.084 }, grows = "volume", years = 60 },
+  { key = "roof frame", asks = { roof_town_house = 52 }, grows = "volume", years = 100 },
+  { key = "roof cover", goods = { roof_tiles = 3.9 }, grows = "volume", years = 60 },
+  { key = "windows", asks = { window_house = 9 }, grows = "volume", years = 50 },
+  { key = "chimney and hearths", goods = { building_stone = 0.9 }, asks = { wall_inner = 24 }, grows = "volume", years = 80 },
+  { key = "plaster and wash", goods = { lime = 2.5, sand_gravel = 7.1 }, grows = "volume", years = 40 },
+  { key = "water and bath", goods = { pipes = 0.05, baths_basins = 0.12, drainpipes = 0.12 }, grows = "volume", years = 40 },
+]
+hours = { hauling = 320, tending = 1200, judging = 32 }
+craft = "mason"
+floor_m2 = 52
+yard_m2 = 90
+steepest = 0.12
+weighs_t_m2 = 2.4
+months = 6
+sizes = [0.8, 40]
+knows = ["sheet_glass"]
+rooms = 6
+storeys = [2, 2]
+leaks_warmth = 0.75
+mark = "unchecked"
+source = "Dimensions from memory of English streets of about 1895: a scullery behind and a water closet. Gas pipes are the gas company's."
+
+[[build]]
+key = "villa"
+kind = "home"
+size_is = "one house of twelve rooms in its garden"
+parts = [
+  { key = "walls", asks = { wall_villa = 360 }, grows = "volume", years = 100 },
+  { key = "inner walls", asks = { wall_inner = 120, wall_partition = 120 }, grows = "volume", years = 100 },
+  { key = "floor beams", asks = { beam_joist = 160, beam_floor = 13 }, grows = "volume", years = 100 },
+  { key = "boards, stairs and doors", goods = { sawn_timber = 12, doors_windows = 2.3, nails_screws = 0.32 }, grows = "volume", years = 60 },
+  { key = "roof frame", asks = { roof_town_house = 130 }, grows = "volume", years = 100 },
+  { key = "roof cover", goods = { roof_tiles = 9.9 }, grows = "volume", years = 60 },
+  { key = "windows", asks = { window_house = 58 }, grows = "volume", years = 50 },
+  { key = "chimney and hearths", goods = { building_stone = 1.8 }, asks = { wall_inner = 48 }, grows = "volume", years = 80 },
+  { key = "plaster and wash", goods = { lime = 9.1, sand_gravel = 26 }, grows = "volume", years = 40 },
+  { key = "water and bath", goods = { pipes = 0.05, baths_basins = 0.36, drainpipes = 0.12 }, grows = "volume", years = 40 },
+]
+hours = { hauling = 1600, tending = 5500, judging = 320 }
+craft = "mason"
+floor_m2 = 132
+yard_m2 = 1200
+steepest = 0.2
+weighs_t_m2 = 3.6
+months = 12
+sizes = [0.6, 3]
+knows = ["sheet_glass"]
+rooms = 12
+storeys = [2, 3]
+leaks_warmth = 1.1
+mark = "unchecked"
+source = "Dimensions from memory; attic and cellar left out."
+
+[[build]]
+key = "court_block"
+kind = "home"
+size_is = "one block of 50 flats, 150 rooms, round a yard"
+parts = [
+  { key = "walls", asks = { wall_court_block = 2400 }, grows = "volume", years = 100 },
+  { key = "inner walls", asks = { wall_inner = 1700, wall_partition = 1700 }, grows = "volume", years = 100 },
+  { key = "floor beams", asks = { beam_joist = 2200, beam_floor = 170 }, grows = "volume", years = 100 },
+  { key = "boards, stairs and doors", goods = { sawn_timber = 140, doors_windows = 20, nails_screws = 3.5 }, grows = "volume", years = 60 },
+  { key = "roof frame", asks = { roof_town_house = 860 }, grows = "volume", years = 100 },
+  { key = "roof cover", goods = { roof_tiles = 65 }, grows = "volume", years = 60 },
+  { key = "windows", asks = { window_house = 420 }, grows = "volume", years = 50 },
+  { key = "chimney and hearths", goods = { building_stone = 6 }, asks = { wall_inner = 160 }, grows = "volume", years = 80 },
+  { key = "plaster and wash", goods = { lime = 88, sand_gravel = 250 }, grows = "volume", years = 40 },
+  { key = "water and bath", goods = { pipes = 2.5, baths_basins = 3, drainpipes = 6 }, grows = "volume", years = 40 },
+]
+hours = { hauling = 13000, tending = 39000, judging = 1700 }
+craft = "mason"
+floor_m2 = 864
+yard_m2 = 400
+steepest = 0.06
+weighs_t_m2 = 6
+months = 15
+sizes = [0.3, 6]
+knows = ["sheet_glass"]
+rooms = 150
+storeys = [4, 6]
+leaks_warmth = 0.6
+mark = "unchecked"
+source = "Dimensions from memory of Berlin and Vienna about 1890: wings 12 metres deep round a court."
+
+[[build]]
+key = "flats_over_shops"
+kind = "home"
+size_is = "one house of twelve rooms, with a shop below"
+parts = [
+  { key = "walls", asks = { wall_town_house = 270 }, grows = "volume", years = 100 },
+  { key = "inner walls", asks = { wall_inner = 110, wall_partition = 110 }, grows = "volume", years = 100 },
+  { key = "floor beams", asks = { beam_joist = 170, beam_floor = 14 }, grows = "volume", years = 100 },
+  { key = "boards, stairs and doors", goods = { sawn_timber = 12, doors_windows = 1.5, nails_screws = 0.29 }, grows = "volume", years = 60 },
+  { key = "roof frame", asks = { roof_town_house = 91 }, grows = "volume", years = 100 },
+  { key = "roof cover", goods = { roof_tiles = 6.8 }, grows = "volume", years = 60 },
+  { key = "windows", asks = { window_house = 31 }, grows = "volume", years = 50 },
+  { key = "chimney and hearths", goods = { building_stone = 1.5 }, asks = { wall_inner = 40 }, grows = "volume", years = 80 },
+  { key = "plaster and wash", goods = { lime = 7.7, sand_gravel = 22 }, grows = "volume", years = 40 },
+  { key = "water and bath", goods = { pipes = 0.2, baths_basins = 0.24, drainpipes = 0.48 }, grows = "volume", years = 40 },
+  { key = "beam over the shop front", asks = { beam_shop_front = 1 }, grows = "volume", years = 100 },
+]
+hours = { hauling = 1100, tending = 3600, judging = 150 }
+craft = "mason"
+floor_m2 = 91
+yard_m2 = 40
+steepest = 0.08
+weighs_t_m2 = 4.8
+months = 10
+sizes = [0.7, 8]
+knows = ["sheet_glass"]
+rooms = 12
+storeys = [3, 5]
+leaks_warmth = 0.7
+mark = "unchecked"
+source = "Dimensions from memory. The shop's own fittings are the shop's."
+
+# ---------------------------------------------------------------- to 1980
+
+[[build]]
+key = "semi_pair"
+kind = "home"
+size_is = "two houses under one roof, ten rooms"
+parts = [
+  { key = "walls", asks = { wall_cottage = 250 }, grows = "volume", years = 100 },
+  { key = "inner walls", asks = { wall_inner = 77, wall_partition = 77 }, grows = "volume", years = 100 },
+  { key = "floor beams", asks = { beam_joist = 69, beam_floor = 5.5 }, grows = "volume", years = 100 },
+  { key = "boards, stairs and doors", goods = { sawn_timber = 7.1, doors_windows = 1.5, nails_screws = 0.18 }, grows = "volume", years = 60 },
+  { key = "roof frame", asks = { roof_house = 110 }, grows = "volume", years = 100 },
+  { key = "roof cover", goods = { roof_tiles = 8.3 }, grows = "volume", years = 60 },
+  { key = "windows", asks = { window_house = 34 }, grows = "volume", years = 50 },
+  { key = "chimney and hearths", goods = { building_stone = 1.2 }, asks = { wall_inner = 32 }, grows = "volume", years = 80 },
+  { key = "plaster and wash", goods = { lime = 5.2, sand_gravel = 15 }, grows = "volume", years = 40 },
+  { key = "water and bath", goods = { pipes = 0.1, baths_basins = 0.72, drainpipes = 0.24 }, grows = "volume", years = 40 },
+  { key = "wires", asks = { wire_house = 20 }, grows = "volume", years = 45 },
+]
+hours = { hauling = 550, tending = 2000, judging = 66 }
+craft = "mason"
+floor_m2 = 110
+yard_m2 = 550
+steepest = 0.2
+weighs_t_m2 = 2.4
+months = 6
+sizes = [1, 30]
+knows = ["cavity_wall", "power_station"]
+rooms = 10
+storeys = [2, 2]
+leaks_warmth = 0.85
+mark = "unchecked"
+source = "Dimensions from memory of English suburbs of about 1935. The outer wall has two leaves, reckoned as half as much again."
+
+[[build]]
+key = "detached_house"
+kind = "home"
+size_is = "one house of six rooms in a garden"
+parts = [
+  { key = "walls", asks = { wall_cottage = 210 }, grows = "volume", years = 100 },
+  { key = "inner walls", asks = { wall_inner = 48, wall_partition = 48 }, grows = "volume", years = 100 },
+  { key = "floor beams", asks = { beam_joist = 50, beam_floor = 4 }, grows = "volume", years = 100 },
+  { key = "ground floor", goods = { cement = 2.8, sand_gravel = 24 }, grows = "volume", years = 80 },
+  { key = "boards, stairs and doors", goods = { sawn_timber = 5.1, doors_windows = 1.2, nails_screws = 0.13 }, grows = "volume", years = 60 },
+  { key = "roof frame", asks = { roof_house = 80 }, grows = "volume", years = 100 },
+  { key = "roof cover", goods = { roof_tiles = 6 }, grows = "volume", years = 60 },
+  { key = "insulation", asks = { insulation_house = 260 }, grows = "volume", years = 60 },
+  { key = "windows", asks = { window_house = 29 }, grows = "volume", years = 50 },
+  { key = "chimney and hearths", goods = { building_stone = 0.3 }, asks = { wall_inner = 8 }, grows = "volume", years = 80 },
+  { key = "plaster and wash", goods = { lime = 3.9, sand_gravel = 11 }, grows = "volume", years = 40 },
+  { key = "water and bath", goods = { pipes = 0.05, baths_basins = 0.6, drainpipes = 0.12 }, grows = "volume", years = 40 },
+  { key = "wires", asks = { wire_house = 12 }, grows = "volume", years = 45 },
+  { key = "radiators", goods = { radiators = 0.18, pipes = 0.036 }, grows = "volume", years = 35 },
+]
+hours = { hauling = 320, tending = 1400, judging = 64 }
+craft = "mason"
+floor_m2 = 80
+yard_m2 = 500
+steepest = 0.2
+weighs_t_m2 = 2.4
+months = 6
+sizes = [0.8, 20]
+knows = ["cavity_wall", "power_station"]
+rooms = 6
+storeys = [2, 2]
+leaks_warmth = 0.75
+mark = "unchecked"
+source = "Dimensions from memory of about 1960."
+
+[[build]]
+key = "council_estate"
+kind = "home"
+size_is = "ten houses in short rows, fifty rooms"
+parts = [
+  { key = "walls", asks = { wall_cottage = 880 }, grows = "volume", years = 100 },
+  { key = "inner walls", asks = { wall_inner = 420, wall_partition = 420 }, grows = "volume", years = 100 },
+  { key = "floor beams", asks = { beam_joist = 320, beam_floor = 26 }, grows = "volume", years = 100 },
+  { key = "ground floor", goods = { cement = 18, sand_gravel = 160 }, grows = "volume", years = 80 },
+  { key = "boards, stairs and doors", goods = { sawn_timber = 34, doors_windows = 5.6, nails_screws = 0.83 }, grows = "volume", years = 60 },
+  { key = "roof frame", asks = { roof_house = 520 }, grows = "volume", years = 100 },
+  { key = "roof cover", goods = { roof_tiles = 39 }, grows = "volume", years = 60 },
+  { key = "windows", asks = { window_house = 100 }, grows = "volume", years = 50 },
+  { key = "chimney and hearths", goods = { building_stone = 3 }, asks = { wall_inner = 80 }, grows = "volume", years = 80 },
+  { key = "plaster and wash", goods = { lime = 22, sand_gravel = 62 }, grows = "volume", years = 40 },
+  { key = "water and bath", goods = { pipes = 0.5, baths_basins = 3.6, drainpipes = 1.2 }, grows = "volume", years = 40 },
+  { key = "wires", asks = { wire_house = 100 }, grows = "volume", years = 45 },
+]
+hours = { hauling = 2100, tending = 8300, judging = 310 }
+craft = "mason"
+floor_m2 = 520
+yard_m2 = 2600
+steepest = 0.08
+weighs_t_m2 = 2.4
+months = 10
+sizes = [1, 30]
+knows = ["cavity_wall", "power_station"]
+rooms = 50
+storeys = [2, 2]
+leaks_warmth = 0.75
+mark = "unchecked"
+source = "Dimensions from memory of British estates of about 1950, with a green between the rows."
+
+[[build]]
+key = "bungalow"
+kind = "home"
+size_is = "one house of five rooms on one floor"
+parts = [
+  { key = "walls", asks = { wall_cottage = 120 }, grows = "volume", years = 100 },
+  { key = "inner walls", goods = { sawn_timber = 1.2, plasterboard = 2.1, nails_screws = 0.038 }, grows = "volume", years = 50 },
+  { key = "ground floor", goods = { cement = 3.4, sand_gravel = 29 }, grows = "volume", years = 80 },
+  { key = "boards, stairs and doors", goods = { sawn_timber = 3.1, doors_windows = 0.73, nails_screws = 0.077 }, grows = "volume", years = 60 },
+  { key = "roof frame", asks = { roof_house = 96 }, grows = "volume", years = 100 },
+  { key = "roof cover", goods = { roof_tiles = 7.2 }, grows = "volume", years = 60 },
+  { key = "insulation", asks = { insulation_house = 200 }, grows = "volume", years = 60 },
+  { key = "windows", asks = { window_house = 16 }, grows = "volume", years = 50 },
+  { key = "chimney and hearths", goods = { building_stone = 0.3 }, asks = { wall_inner = 8 }, grows = "volume", years = 80 },
+  { key = "water and bath", goods = { pipes = 0.05, baths_basins = 0.48, drainpipes = 0.12 }, grows = "volume", years = 40 },
+  { key = "wires", asks = { wire_house = 10 }, grows = "volume", years = 45 },
+  { key = "radiators", goods = { radiators = 0.15, pipes = 0.03 }, grows = "volume", years = 35 },
+]
+hours = { hauling = 240, tending = 860, judging = 38 }
+craft = "mason"
+floor_m2 = 96
+yard_m2 = 550
+steepest = 0.1
+weighs_t_m2 = 1.2
+months = 5
+sizes = [0.8, 20]
+knows = ["plasterboard", "cavity_wall", "power_station"]
+rooms = 5
+storeys = [1, 1]
+leaks_warmth = 0.95
+mark = "unchecked"
+source = "Dimensions from memory of about 1960."
+
+[[build]]
+key = "low_flats"
+kind = "home"
+size_is = "one block of 24 flats, 72 rooms, without a lift"
+parts = [
+  { key = "walls", asks = { wall_town_house = 1200 }, grows = "volume", years = 100 },
+  { key = "inner walls", asks = { wall_inner = 740, wall_partition = 740 }, grows = "volume", years = 100 },
+  { key = "ground floor", goods = { cement = 16, sand_gravel = 140 }, grows = "volume", years = 80 },
+  { key = "boards, stairs and doors", goods = { sawn_timber = 17, doors_windows = 10, nails_screws = 1.5 }, grows = "volume", years = 60 },
+  { key = "roof frame", asks = { roof_flats = 460 }, grows = "volume", years = 100 },
+  { key = "roof cover", goods = { asphalt = 3.9, sand_gravel = 24 }, grows = "volume", years = 60 },
+  { key = "insulation", asks = { insulation_house = 1500 }, grows = "volume", years = 60 },
+  { key = "windows", asks = { window_house = 210 }, grows = "volume", years = 50 },
+  { key = "plaster and wash", goods = { lime = 36, sand_gravel = 100 }, grows = "volume", years = 40 },
+  { key = "water and bath", goods = { pipes = 1.2, baths_basins = 8.6, drainpipes = 2.9 }, grows = "volume", years = 40 },
+  { key = "wires", asks = { wire_house = 140 }, grows = "volume", years = 45 },
+  { key = "radiators", goods = { radiators = 2.2, pipes = 0.43 }, grows = "volume", years = 35 },
+  { key = "floors and stairs", goods = { cement = 120, sand_gravel = 650, steel = 28 }, grows = "volume", years = 100 },
+]
+hours = { hauling = 3700, tending = 14000, judging = 740 }
+craft = "mason"
+floor_m2 = 462
+yard_m2 = 1200
+steepest = 0.06
+weighs_t_m2 = 4.8
+months = 11
+sizes = [0.3, 10]
+knows = ["reinforced_concrete", "power_station"]
+rooms = 72
+storeys = [3, 5]
+leaks_warmth = 0.55
+mark = "unchecked"
+source = "Dimensions from memory of about 1955."
+
+[[build]]
+key = "slab_block"
+kind = "home"
+size_is = "one block of 100 flats, 300 rooms"
+parts = [
+  { key = "walls", goods = { concrete_parts = 6600, steel = 90, cement = 160, sand_gravel = 900 }, grows = "volume", years = 60 },
+  { key = "boards, stairs and doors", goods = { sawn_timber = 81, doors_windows = 49, nails_screws = 7 }, grows = "volume", years = 60 },
+  { key = "roof frame", asks = { roof_flats = 880 }, grows = "volume", years = 100 },
+  { key = "roof cover", goods = { asphalt = 7.3, sand_gravel = 45 }, grows = "volume", years = 60 },
+  { key = "insulation", asks = { insulation_house = 880 }, grows = "volume", years = 60 },
+  { key = "windows", asks = { window_house = 1100 }, grows = "volume", years = 50 },
+  { key = "water and bath", goods = { pipes = 5, baths_basins = 36, drainpipes = 12 }, grows = "volume", years = 40 },
+  { key = "wires", asks = { wire_house = 600 }, grows = "volume", years = 45 },
+  { key = "radiators", goods = { radiators = 9, pipes = 1.8 }, grows = "volume", years = 35 },
+  { key = "lifts", goods = { lift = 2 }, grows = "volume", years = 28 },
+]
+hours = { hauling = 11000, tending = 40000, judging = 3500 }
+craft = "mason"
+floor_m2 = 880
+yard_m2 = 4500
+steepest = 0.04
+weighs_t_m2 = 9
+months = 15
+sizes = [0.3, 5]
+knows = ["prefabrication", "lift", "power_station"]
+rooms = 300
+storeys = [6, 12]
+leaks_warmth = 0.6
+mark = "unchecked"
+source = "Dimensions from memory of about 1965. About 0.75 tonnes of concrete parts to a square metre of floor."
+
+[[build]]
+key = "tower_block"
+kind = "home"
+size_is = "one tower of 120 flats, 330 rooms"
+parts = [
+  { key = "walls", asks = { wall_inner = 3200 }, grows = "volume", years = 100 },
+  { key = "frame", asks = { pier_frame = 290, beam_frame = 300 }, grows = "volume", years = 120 },
+  { key = "floors", goods = { cement = 430, sand_gravel = 2600, steel = 67 }, grows = "volume", years = 120 },
+  { key = "inner walls", goods = { sawn_timber = 96, plasterboard = 180, nails_screws = 3.8 }, grows = "volume", years = 50 },
+  { key = "boards, stairs and doors", goods = { sawn_timber = 88, doors_windows = 53, nails_screws = 7.7 }, grows = "volume", years = 60 },
+  { key = "roof frame", asks = { roof_flats = 480 }, grows = "volume", years = 100 },
+  { key = "roof cover", goods = { asphalt = 4, sand_gravel = 25 }, grows = "volume", years = 60 },
+  { key = "insulation", asks = { insulation_house = 480 }, grows = "volume", years = 60 },
+  { key = "windows", asks = { window_tower = 1200 }, grows = "volume", years = 50 },
+  { key = "water and bath", goods = { pipes = 6, baths_basins = 43, drainpipes = 14 }, grows = "volume", years = 40 },
+  { key = "wires", asks = { wire_house = 660 }, grows = "volume", years = 45 },
+  { key = "radiators", goods = { radiators = 9.9, pipes = 2 }, grows = "volume", years = 35 },
+  { key = "lifts", goods = { lift = 2 }, grows = "volume", years = 28 },
+]
+hours = { hauling = 14000, tending = 48000, judging = 5800 }
+craft = "mason"
+floor_m2 = 480
+yard_m2 = 3500
+steepest = 0.05
+weighs_t_m2 = 18
+months = 20
+sizes = [0.4, 2.5]
+knows = ["plasterboard", "reinforced_concrete", "lift", "power_station"]
+rooms = 330
+storeys = [12, 30]
+leaks_warmth = 0.6
+mark = "unchecked"
+source = "Dimensions from memory of British towers of about 1967."
+
+# ---------------------------------------------------------------- to 2050
+
+[[build]]
+key = "balcony_flats"
+kind = "home"
+size_is = "one house of 60 flats, 180 rooms"
+parts = [
+  { key = "walls", asks = { wall_inner = 1400 }, grows = "volume", years = 100 },
+  { key = "frame", asks = { pier_frame = 39, beam_frame = 140 }, grows = "volume", years = 120 },
+  { key = "floors", goods = { cement = 200, sand_gravel = 1200, steel = 31 }, grows = "volume", years = 120 },
+  { key = "inner walls", goods = { sawn_timber = 52, plasterboard = 96, nails_screws = 1.7 }, grows = "volume", years = 50 },
+  { key = "boards, stairs and doors", goods = { sawn_timber = 42, doors_windows = 27, nails_screws = 3.5 }, grows = "volume", years = 60 },
+  { key = "roof frame", asks = { roof_flats = 730 }, grows = "volume", years = 100 },
+  { key = "roof cover", goods = { asphalt = 6, sand_gravel = 37 }, grows = "volume", years = 60 },
+  { key = "insulation", asks = { insulation_house_warm = 2700 }, grows = "volume", years = 60 },
+  { key = "windows", asks = { window_house = 590 }, grows = "volume", years = 50 },
+  { key = "water and bath", goods = { pipes = 3, baths_basins = 25, drainpipes = 7.2 }, grows = "volume", years = 40 },
+  { key = "wires", asks = { wire_house = 580 }, grows = "volume", years = 45 },
+  { key = "radiators", goods = { radiators = 5.4, pipes = 1.1 }, grows = "volume", years = 35 },
+  { key = "lifts", goods = { lift = 2 }, grows = "volume", years = 28 },
+  { key = "balconies", goods = { concrete_parts = 190, steel = 9 }, grows = "volume", years = 50 },
+]
+hours = { hauling = 6600, tending = 35000, judging = 3900 }
+craft = "mason"
+floor_m2 = 728
+yard_m2 = 1300
+steepest = 0.07
+weighs_t_m2 = 7
+months = 18
+sizes = [0.25, 6]
+knows = ["plasterboard", "warm_sealed_house", "reinforced_concrete", "lift", "power_station"]
+rooms = 180
+storeys = [4, 9]
+leaks_warmth = 0.25
+mark = "unchecked"
+source = "Dimensions from memory of about 2010. A balcony is taken as a twelfth more floor."
+
+[[build]]
+key = "stepped_flats"
+kind = "home"
+size_is = "one house of 70 flats, 210 rooms, with planted terraces"
+parts = [
+  { key = "walls", asks = { wall_inner = 2100 }, grows = "volume", years = 100 },
+  { key = "frame", asks = { pier_frame = 120, beam_frame = 310 }, grows = "volume", years = 120 },
+  { key = "floors", goods = { cement = 440, sand_gravel = 2700, steel = 69 }, grows = "volume", years = 120 },
+  { key = "inner walls", goods = { sawn_timber = 120, plasterboard = 220, nails_screws = 3.9 }, grows = "volume", years = 50 },
+  { key = "boards, stairs and doors", goods = { sawn_timber = 84, doors_windows = 40, nails_screws = 7.9 }, grows = "volume", years = 60 },
+  { key = "roof frame", asks = { roof_garden = 1200 }, grows = "volume", years = 100 },
+  { key = "roof cover", goods = { asphalt = 11, sand_gravel = 68 }, grows = "volume", years = 60 },
+  { key = "insulation", asks = { insulation_house_warm = 4400 }, grows = "volume", years = 60 },
+  { key = "windows", asks = { window_house = 1000 }, grows = "volume", years = 50 },
+  { key = "water and bath", goods = { pipes = 3.5, baths_basins = 31, drainpipes = 8.4 }, grows = "volume", years = 40 },
+  { key = "wires", asks = { wire_house = 760 }, grows = "volume", years = 45 },
+  { key = "radiators", goods = { radiators = 6.3, pipes = 1.3 }, grows = "volume", years = 35 },
+  { key = "lifts", goods = { lift = 3 }, grows = "volume", years = 28 },
+  { key = "terraces and soil", goods = { concrete_parts = 380, sand_gravel = 500, pipes = 3 }, grows = "volume", years = 45 },
+]
+hours = { hauling = 17000, tending = 84000, judging = 11000 }
+craft = "mason"
+floor_m2 = 1232
+yard_m2 = 1200
+steepest = 0.12
+weighs_t_m2 = 9
+months = 22
+sizes = [0.3, 5]
+knows = ["plasterboard", "warm_sealed_house", "reinforced_concrete", "lift", "power_station"]
+rooms = 210
+storeys = [5, 12]
+leaks_warmth = 0.22
+mark = "chosen"
+source = "Chosen after houses built in Milan, Vienna and Singapore since about 2010: the floors draw back as they rise, and the roofs carry soil."
+
+# ---------------------------------------------------------------- by climate
+
+[[build]]
+key = "steep_roof_house"
+kind = "home"
+size_is = "one house of six rooms"
+parts = [
+  { key = "walls", goods = { timber = 30, sawn_timber = 3.5 }, grows = "volume", years = 120 },
+  { key = "floor beams", asks = { beam_joist = 45, beam_floor = 3.6 }, grows = "volume", years = 100 },
+  { key = "boards, stairs and doors", goods = { sawn_timber = 4.6, doors_windows = 0.66, nails_screws = 0.12 }, grows = "volume", years = 60 },
+  { key = "roof frame", asks = { roof_steep = 72 }, grows = "volume", years = 100 },
+  { key = "roof cover", goods = { timber = 3.5, nails_screws = 0.046 }, grows = "volume", years = 40 },
+  { key = "windows", asks = { window_cottage = 12 }, grows = "volume", years = 50 },
+  { key = "chimney and hearths", goods = { building_stone = 0.9 }, asks = { wall_inner = 24 }, grows = "volume", years = 80 },
+]
+hours = { hauling = 430, tending = 1600, judging = 29 }
+craft = "carpenter"
+floor_m2 = 72
+yard_m2 = 500
+steepest = 0.3
+weighs_t_m2 = 1.2
+months = 8
+sizes = [0.6, 3]
+rooms = 6
+storeys = [2, 3]
+leaks_warmth = 0.85
+mark = "unchecked"
+source = "From memory of farmhouses in Norway and the Alps: squared logs, boards outside, a roof that sheds snow."
+
+[[build]]
+key = "desert_courthouse"
+kind = "home"
+size_is = "one house of seven rooms round a yard"
+parts = [
+  { key = "walls", asks = { wall_desert = 330 }, grows = "volume", years = 100 },
+  { key = "inner walls", asks = { wall_inner = 65, wall_partition = 65 }, grows = "volume", years = 100 },
+  { key = "floor beams", asks = { beam_joist = 45, beam_floor = 3.6 }, grows = "volume", years = 100 },
+  { key = "boards, stairs and doors", goods = { sawn_timber = 6.8, doors_windows = 0.65, nails_screws = 0.17 }, grows = "volume", years = 60 },
+  { key = "roof frame", asks = { roof_flat = 140 }, grows = "volume", years = 100 },
+  { key = "roof cover", goods = { clay = 36, timber = 2.9 }, grows = "volume", years = 60 },
+  { key = "windows", asks = { window_cottage = 10 }, grows = "volume", years = 50 },
+  { key = "chimney and hearths", goods = { building_stone = 0.15 }, asks = { wall_inner = 4 }, grows = "volume", years = 80 },
+  { key = "plaster and wash", goods = { lime = 6.5, sand_gravel = 19 }, grows = "volume", years = 40 },
+]
+hours = { hauling = 860, tending = 1700, judging = 43 }
+craft = "mason"
+floor_m2 = 144
+yard_m2 = 36
+steepest = 0.12
+weighs_t_m2 = 2.4
+months = 8
+sizes = [0.5, 3]
+rooms = 7
+storeys = [1, 3]
+leaks_warmth = 0.9
+mark = "unchecked"
+source = "From memory of Fez and Yazd: thick walls, few openings outward, a flat roof one sleeps on. The heavy walls are cool by day and warm by night."
+
+[[build]]
+key = "raised_house"
+kind = "home"
+size_is = "one house of three rooms on posts"
+parts = [
+  { key = "walls", asks = { wall_raised = 74 }, grows = "volume", years = 40 },
+  { key = "boards, stairs and doors", goods = { sawn_timber = 1.8, doors_windows = 0.2, nails_screws = 0.043 }, grows = "volume", years = 60 },
+  { key = "roof frame", asks = { roof_cottage = 54 }, grows = "volume", years = 100 },
+  { key = "roof cover", goods = { straw = 3.4, timber = 0.39 }, grows = "volume", years = 20 },
+  { key = "windows", asks = { window_cottage = 1.5 }, grows = "volume", years = 50 },
+  { key = "posts and floor", goods = { sawn_timber = 1.4 }, asks = { pier_post = 15, beam_floor = 12, beam_joist = 34 }, grows = "volume", years = 50 },
+]
+hours = { hauling = 160, tending = 430 }
+craft = "carpenter"
+floor_m2 = 54
+yard_m2 = 250
+steepest = 0.25
+weighs_t_m2 = 0.3
+months = 2
+sizes = [0.5, 3]
+rooms = 3
+storeys = [1, 1]
+leaks_warmth = 2
+mark = "unchecked"
+source = "From memory of Malay and Thai houses: the wind goes under the floor and through the walls, and the eaves are deep."
+
+[[build]]
+key = "white_house"
+kind = "home"
+size_is = "one house of five rooms"
+parts = [
+  { key = "walls", asks = { wall_cottage = 200 }, grows = "volume", years = 100 },
+  { key = "inner walls", asks = { wall_inner = 42, wall_partition = 42 }, grows = "volume", years = 100 },
+  { key = "floor beams", asks = { beam_joist = 44, beam_floor = 3.5 }, grows = "volume", years = 100 },
+  { key = "boards, stairs and doors", goods = { sawn_timber = 4.5, doors_windows = 0.45, nails_screws = 0.11 }, grows = "volume", years = 60 },
+  { key = "roof frame", asks = { roof_house = 70 }, grows = "volume", years = 100 },
+  { key = "roof cover", goods = { roof_tiles = 4.5 }, grows = "volume", years = 60 },
+  { key = "windows", asks = { window_cottage = 6.8 }, grows = "volume", years = 50 },
+  { key = "chimney and hearths", goods = { building_stone = 0.3 }, asks = { wall_inner = 8 }, grows = "volume", years = 80 },
+  { key = "plaster and wash", goods = { lime = 3.3, sand_gravel = 9.5 }, grows = "volume", years = 40 },
+  { key = "limewash", goods = { lime = 0.25 }, grows = "volume", years = 3 },
+]
+hours = { hauling = 420, tending = 1300, judging = 28 }
+craft = "mason"
+floor_m2 = 70
+yard_m2 = 80
+steepest = 0.3
+weighs_t_m2 = 2.4
+months = 7
+sizes = [0.5, 4]
+rooms = 5
+storeys = [1, 3]
+leaks_warmth = 1
+mark = "unchecked"
+source = "From memory of Andalusia and the Aegean: thick walls washed with lime each spring, small windows, a low roof of round tiles."

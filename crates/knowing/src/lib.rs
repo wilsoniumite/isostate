@@ -1,0 +1,295 @@
+//! What is known, and where: ideas, and what lies in the ground (design pages 13 and 14).
+//!
+//! Knows: which town knows which idea and how well; which beds of ore have been found.
+//! Does not know: whether anybody will use it.
+//! An idea comes by chance once its year has come, its forerunners are known and its goods
+//! are in use; it begins in one town, is learnt by doing, and travels with trade and with
+//! people.
+//! Wants: boreholes (projects), scholars' hours.
+//! Writes: `known`, `lodes`, and its share of `effects`.
+//!
+//! What stands where:
+//!
+//! * `coming`: how an idea is had for the first time, and in which town.
+//! * `skill`: how well a town can do it: learning by doing, and forgetting.
+//! * `spread`: from town to town.
+//! * `effects`: what ideas change that is no way of making something.
+//! * `seen`: what is made where and who studies, looked at once a month.
+//! * `below`: which beds are known. `search`: who bores for more.
+//!
+//! Nobody in the region is told a year. Works, farms and builders see only whether a town
+//! knows an idea, and how well.
+
+mod below;
+mod cards;
+mod coming;
+mod effects;
+mod given;
+mod search;
+mod seen;
+mod skill;
+mod spread;
+
+pub use given::GIVENS;
+
+use base::keep::Unreadable;
+use base::*;
+use board::{Board, Call, Card, Done, EditWhat, Happening, Known, Look, Night, Opening, Part, ProjectWhat, Thing, Tray, What};
+use serde::{Deserialize, Serialize};
+use skill::Heard;
+
+/// All that this part remembers. Its insides are its own.
+#[derive(Clone, Debug, Default, Serialize, Deserialize)]
+pub struct Knowing {
+    pub(crate) ideas: Table<IdeaId, Lore>,
+    pub(crate) known: Cross<TownId, IdeaId, Known>,
+    /// When something was last made by an idea in a town.
+    pub(crate) done: Cross<TownId, IdeaId, Day>,
+    /// When a town's row was last changed, so that only those are written out at night.
+    pub(crate) fresh: Table<TownId, Day>,
+    pub(crate) seen: seen::Seen,
+    /// Who came to each town within about a year, and from where.
+    pub(crate) came: Table<TownId, Vec<(TownId, f32)>>,
+    pub(crate) said: effects::Posted,
+    pub(crate) below: below::Below,
+}
+
+/// One idea in the whole region.
+#[derive(Clone, Copy, Debug, Default, Serialize, Deserialize)]
+pub(crate) struct Lore {
+    /// The earliest year. The player can move it.
+    pub year: i32,
+    /// Held back by the player.
+    pub held: bool,
+    /// How many towns know it now.
+    pub towns: u32,
+    /// When and where it was first had here. None for what was old on the first day.
+    pub first: Option<(Day, TownId)>,
+}
+
+/// A town's row of a wide table; empty for a town that is not in it yet.
+pub(crate) fn row<C: Id, T: Clone + Default>(table: &Cross<TownId, C, T>, t: TownId) -> &[T] {
+    if t.index() < table.rows() { table.row(t) } else { &[] }
+}
+
+impl Knowing {
+    /// As it stands when the old country is laid out. Purses, stores and sites are asked
+    /// for on the tray like everything else.
+    pub fn open(look: &Look, opening: &Opening, _tray: &mut Tray) -> Self {
+        let mut k = Knowing::default();
+        k.learn_the_list(look);
+        k.make_room(look, opening.towns.len());
+        // Settlers bring to new land what is known in the country they come from.
+        for (id, idea) in look.facts.ideas.iter().filter(|(_, i)| i.year <= calendar::FIRST_YEAR) {
+            let skill = skill::of_old(look, idea.year) as f32;
+            for t in (0..opening.towns.len()).map(TownId::new) {
+                k.set(look.day, t, id, Known { skill, since: look.day, from: None });
+            }
+        }
+        below::first_day(&mut k, look, opening);
+        effects::region(&mut k, look, true);
+        for t in (0..opening.towns.len()).map(TownId::new) { effects::town(&mut k, look, t); }
+        k
+    }
+
+    fn learn_the_list(&mut self, look: &Look) {
+        for (id, idea) in look.facts.ideas.iter() {
+            if self.ideas.get(id).is_none() { self.ideas.add(Lore { year: idea.year, ..Lore::default() }); }
+        }
+    }
+
+    /// Rows for so many towns.
+    fn make_room(&mut self, look: &Look, towns: usize) {
+        let ideas = look.facts.ideas.len();
+        if self.known.columns() != ideas {
+            self.known = Cross::new(0, ideas);
+            self.done = Cross::new(0, ideas);
+            self.ideas.rows_mut().iter_mut().for_each(|lore| lore.towns = 0);
+        }
+        self.known.grow_to(towns);
+        self.done.grow_to(towns);
+        self.fresh.grow_to(towns, look.day);
+        self.came.grow_to(towns, Vec::new());
+        self.said.grow(towns, ideas, look.day);
+    }
+
+    pub(crate) fn skill(&self, t: TownId, idea: IdeaId) -> f32 {
+        row(&self.known, t).get(idea.index()).map_or(0.0, |k| k.skill)
+    }
+
+    /// The one place where what a town knows is changed, so that the count of towns holds.
+    pub(crate) fn set(&mut self, day: Day, t: TownId, idea: IdeaId, to: Known) {
+        let was = std::mem::replace(&mut self.known[(t, idea)], to);
+        let lore = &mut self.ideas[idea];
+        match (was.skill > 0.0, to.skill > 0.0) {
+            (false, true) => lore.towns += 1,
+            (true, false) => lore.towns = lore.towns.saturating_sub(1),
+            _ => {}
+        }
+        self.fresh[t] = day;
+    }
+
+    /// A town founded since yesterday knows most of what the nearest one knew: its people
+    /// came from there.
+    fn new_towns(&mut self, look: &Look) {
+        let had = self.known.rows();
+        let towns = look.board.towns.len();
+        if towns <= had && self.known.columns() == look.facts.ideas.len() { return; }
+        self.make_room(look, towns);
+        for t in (had..towns).map(TownId::new) {
+            let at = look.board.towns[t].middle;
+            let home = look
+                .board
+                .towns_alive()
+                .filter(|(o, _)| o.index() < had)
+                .min_by(|a, b| a.1.middle.far(at).total_cmp(&b.1.middle.far(at)).then(a.0.cmp(&b.0)))
+                .map(|(o, _)| o);
+            let Some(home) = home else { continue };
+            for id in look.facts.ideas.ids() {
+                let of_home = self.known[(home, id)];
+                if of_home.skill <= 0.0 || self.skill(t, id) > 0.0 { continue; }
+                let skill = (of_home.skill as f64 * look.given(&given::SETTLERS_KEEP)) as f32;
+                self.set(look.day, t, id, Known { skill, since: look.day, from: Some(home) });
+                self.done[(t, id)] = look.day;
+            }
+            effects::town(self, look, t);
+        }
+    }
+
+    /// Its people have gone elsewhere, and take along what they could do.
+    fn town_ends(&mut self, look: &Look, tray: &mut Tray, t: TownId, into: Option<TownId>) {
+        if t.index() >= self.known.rows() { return; }
+        for id in look.facts.ideas.ids() {
+            let was = self.known[(t, id)];
+            if was.skill <= 0.0 { continue; }
+            if let Some(into) = into.filter(|i| *i != t && self.skill(*i, id) <= 0.0) {
+                let because = Some(Said::new("knowing.because.movers").with(Arg::Town(t)).with(Arg::Town(into)));
+                skill::learn(self, look, tray, into, id, Heard { from: Some(t), because, by_hand: false });
+            }
+            self.set(look.day, t, id, Known::default());
+        }
+        self.seen.town_ends(t);
+        self.came[t].clear();
+        effects::town(self, look, t);
+    }
+}
+
+impl Part for Knowing {
+    fn name(&self) -> &'static str { "knowing" }
+    fn givens(&self) -> &'static [&'static Given] { GIVENS }
+
+    fn act(&mut self, look: &Look, tray: &mut Tray) {
+        self.learn_the_list(look);
+        self.new_towns(look);
+        self.seen.count(look);
+        let today: Vec<TownId> = look
+            .board
+            .towns_alive()
+            .filter(|(_, l)| look.turn(l.key, seen::ROUND, "what is known here"))
+            .map(|(t, _)| t)
+            .collect();
+        for t in &today { self.seen.town(look, *t); }
+        skill::practise(self, look, tray);
+        coming::today(self, look, tray);
+        for t in &today { skill::month(self, look, tray, *t); }
+        spread::today(self, look, tray, &today);
+        effects::region(self, look, false);
+        for t in &today { effects::town(self, look, *t); }
+        below::today(self, look, tray);
+        search::today(self, look, tray);
+    }
+
+    fn hear(&mut self, look: &Look, done: &Done, tray: &mut Tray) {
+        for call in &done.calls {
+            match call {
+                Call::Came { from: Some(from), to, people, .. } if from != to => {
+                    let Some(came) = self.came.get_mut(*to) else { continue };
+                    match came.iter_mut().find(|c| c.0 == *from) {
+                        Some(c) => c.1 += *people as f32,
+                        None => came.push((*from, *people as f32)),
+                    }
+                }
+                Call::TownGone { town, into } => self.town_ends(look, tray, *town, *into),
+                Call::Built { what, town, link, .. } => below::built(self, look, tray, what, *town, *link),
+                // A hole that will not be bored tells nothing, and stands in nobody's way.
+                Call::GivenUp { what: ProjectWhat::Bore { at, .. }, .. } => self.below.boring.retain(|b| b.at != *at),
+                _ => {}
+            }
+        }
+    }
+
+    fn post(&self, night: &Night, board: &mut Board) {
+        let (rows, wide) = (self.known.rows(), self.known.columns());
+        let anew = board.known.columns() != wide;
+        if anew { board.known = Cross::new(rows, wide); }
+        let had = if anew { 0 } else { board.known.rows() };
+        board.known.grow_to(rows);
+        for t in (0..rows).map(TownId::new) {
+            if t.index() >= had || self.fresh[t] >= night.day - 1i32 { board.known.row_mut(t).copy_from_slice(self.known.row(t)); }
+        }
+        self.said.post(night, board);
+        below::post(self, night, board);
+    }
+
+    fn edit(&mut self, look: &Look, edit: &EditWhat, tray: &mut Tray) -> bool {
+        match edit {
+            EditWhat::Teach { town, idea } | EditWhat::Unteach { town, idea } => {
+                let stands = look.board.towns.get(*town).is_some_and(|t| t.gone.is_none());
+                if !stands || self.ideas.get(*idea).is_none() || town.index() >= self.known.rows() {
+                    tray.tell(by_hand(look, *idea, Said::new("knowing.hand.nobody_there").with(Arg::Idea(*idea))));
+                } else if matches!(edit, EditWhat::Teach { .. }) {
+                    skill::learn(self, look, tray, *town, *idea, Heard { from: None, because: None, by_hand: true });
+                } else {
+                    skill::forget(self, look, tray, *town, *idea, true);
+                }
+                true
+            }
+            EditWhat::HoldIdea { idea, hold } => {
+                let Some(lore) = self.ideas.get_mut(*idea) else { return false };
+                lore.held = *hold;
+                let word = if *hold { "knowing.hand.held" } else { "knowing.hand.let_go" };
+                tray.tell(by_hand(look, *idea, Said::new(word).with(Arg::Idea(*idea))));
+                true
+            }
+            EditWhat::IdeaYear { idea, year } => {
+                let Some(lore) = self.ideas.get_mut(*idea) else { return false };
+                lore.year = *year;
+                tray.tell(by_hand(look, *idea, Said::new("knowing.hand.year").with(Arg::Idea(*idea)).with(Arg::Year(*year))));
+                true
+            }
+            _ => false,
+        }
+    }
+
+    fn card(&self, look: &Look, thing: Thing) -> Option<Card> {
+        match thing {
+            Thing::Idea(id) => cards::idea(self, look, id),
+            Thing::Bed(id) => cards::bed(self, look, id),
+            _ => None,
+        }
+    }
+
+    fn check(&self, look: &Look) -> Vec<String> {
+        let mut out = self.below.check();
+        for (id, lore) in self.ideas.iter() {
+            if id.index() >= self.known.columns() { continue; }
+            let towns = (0..self.known.rows()).filter(|t| self.skill(TownId::new(*t), id) > 0.0).count();
+            if towns != lore.towns as usize {
+                out.push(format!("{} is known in {} towns and counted in {}", look.facts.ideas[id].name, towns, lore.towns));
+            }
+        }
+        for t in (0..self.known.rows()).map(TownId::new) {
+            for (i, k) in self.known.row(t).iter().enumerate() {
+                if !(0.0..=1.0).contains(&k.skill) { out.push(format!("town {} has a skill of {} in idea {}", t.0, k.skill, i)); }
+            }
+        }
+        out
+    }
+
+    fn keep(&self) -> Vec<u8> { base::keep::to_bytes(self) }
+    fn fetch(&mut self, bytes: &[u8]) -> Result<(), Unreadable> { *self = base::keep::from_bytes(bytes)?; Ok(()) }
+}
+
+fn by_hand(look: &Look, idea: IdeaId, said: Said) -> Happening {
+    Happening { day: look.day, what: What::ByHand, of: vec![Thing::Idea(idea)], at: None, said, because: None, weight: 0.5 }
+}

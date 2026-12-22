@@ -1,0 +1,88 @@
+# Machines that make machines, and the order in which a works does its steps.
+# How these entries are meant is written at the top of `power.toml`.
+
+[[idea]]
+key = "machine_shop"
+branch = "making"
+year = 1798
+in_use = [["cast_iron", "wrought_iron"], ["tools", "machinery"]]
+craft = "machining"
+wikipedia = "Machine shop"
+mark = "unchecked"
+source = "From memory: Boulton and Watt's Soho Foundry, 1796, and its like."
+
+[[idea]]
+key = "screw_lathe"
+branch = "making"
+year = 1800
+in_use = [["cast_iron", "wrought_iron"], ["tools"]]
+craft = "machining"
+wikipedia = "Screw-cutting lathe"
+mark = "unchecked"
+source = "From memory: Maudslay, about 1800."
+
+[[idea]]
+key = "steam_hammer"
+branch = "making"
+year = 1839
+after = ["high_pressure_engine", "machine_shop"]
+in_use = [["wrought_iron", "steel"]]
+craft = "machining"
+wikipedia = "Steam hammer"
+mark = "unchecked"
+source = "From memory: Nasmyth drew it in 1839; the first worked in 1842."
+
+[[idea]]
+key = "moving_line"
+branch = "making"
+year = 1913
+after = ["machine_shop", "induction_motor"]
+in_use = [["electric_motor"], ["motor_car", "bicycle", "sewing_machine", "tractor", "typewriter", "reaper"]]
+craft = "factory_order"
+wikipedia = "Assembly line"
+mark = "unchecked"
+source = "From memory: Ford at Highland Park, 1913."
+
+[[idea]]
+key = "numbered_tools"
+branch = "making"
+year = 1958
+after = ["transistor"]
+in_use = [["automatic_tools", "machinery", "lathe"], ["electric_motor"]]
+craft = "machining"
+wikipedia = "Numerical control"
+mark = "unchecked"
+source = "From memory: Milling machines run from tape, sold from about 1958."
+
+[[idea]]
+key = "industrial_robot"
+branch = "making"
+year = 1961
+after = ["numbered_tools", "moving_line"]
+in_use = [["electric_motor"], ["transistor", "integrated_circuit"]]
+craft = "robots"
+wikipedia = "Industrial robot"
+mark = "unchecked"
+source = "From memory: Unimate at General Motors, 1961."
+
+[[idea]]
+key = "computer_works"
+branch = "making"
+year = 1979
+after = ["numbered_tools", "microprocessor"]
+in_use = [["microprocessor", "integrated_circuit"]]
+craft = "factory_order"
+wikipedia = "Computer-integrated manufacturing"
+mark = "unchecked"
+source = "Design page 13."
+
+[[idea]]
+key = "general_robot"
+branch = "making"
+year = 2032
+after = ["industrial_robot", "ai_models", "lithium_battery"]
+in_use = [["industrial_robot"], ["processor", "ai_accelerator"], ["lithium_battery"]]
+craft = "robots"
+wikipedia = "Humanoid robot"
+mark = "chosen"
+source = "A guess. Such robots were being tried in works by 2025; when one is worth its price nobody knows."

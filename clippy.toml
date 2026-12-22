@@ -1,0 +1,22 @@
+# The same choices give the same history on every machine (design page 21).
+# These are the ways Rust lets that slip.
+disallowed-methods = [
+  { path = "f64::exp", reason = "differs between machines; use base::maths::exp" },
+  { path = "f64::ln", reason = "differs between machines; use base::maths::ln" },
+  { path = "f64::log10", reason = "differs between machines; use base::maths" },
+  { path = "f64::log2", reason = "differs between machines; use base::maths" },
+  { path = "f64::powf", reason = "differs between machines; use base::maths::pow" },
+  { path = "f64::powi", reason = "its precision is not promised; use base::maths::pow" },
+  { path = "f64::sin", reason = "differs between machines; use base::maths::sin" },
+  { path = "f64::cos", reason = "differs between machines; use base::maths::cos" },
+  { path = "f64::tan", reason = "differs between machines; use base::maths::tan" },
+  { path = "f64::atan2", reason = "differs between machines; use base::maths::atan2" },
+  { path = "f64::hypot", reason = "differs between machines; use base::maths::hypot" },
+  { path = "f64::mul_add", reason = "use base::maths" },
+  { path = "std::time::Instant::now", reason = "the world never reads a real clock; only game, draw and app may" },
+  { path = "std::time::SystemTime::now", reason = "the world never reads a real clock" },
+]
+disallowed-types = [
+  { path = "std::collections::HashMap", reason = "its order is random; use BTreeMap or a Table" },
+  { path = "std::collections::HashSet", reason = "its order is random; use BTreeSet" },
+]

@@ -1,0 +1,4 @@
+target/
+*.log
+/saves/
+/pictures-out/

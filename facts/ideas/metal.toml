@@ -1,0 +1,194 @@
+# Winning metals and making steel.
+# How these entries are meant is written at the top of `power.toml`.
+
+[[idea]]
+key = "coke_iron"
+branch = "metal"
+year = 1709
+craft = "iron"
+wikipedia = "Blast furnace"
+mark = "unchecked"
+source = "From memory: Darby at Coalbrookdale, 1709."
+
+[[idea]]
+key = "zinc_condenser"
+branch = "metal"
+year = 1738
+craft = "smelting"
+wikipedia = "Zinc smelting"
+mark = "unchecked"
+source = "From memory: Champion at Bristol, 1738; known in India and China long before."
+
+[[idea]]
+key = "crucible_steel"
+branch = "metal"
+year = 1740
+craft = "steel"
+wikipedia = "Crucible steel"
+mark = "unchecked"
+source = "From memory: Huntsman near Sheffield, about 1740."
+
+[[idea]]
+key = "iron_bridge"
+branch = "metal"
+year = 1779
+after = ["coke_iron"]
+in_use = [["cast_iron"]]
+craft = "iron"
+wikipedia = "The Iron Bridge"
+mark = "unchecked"
+source = "From memory: Darby's bridge over the Severn, 1779; girders of plate iron from about 1847."
+
+[[idea]]
+key = "puddling"
+branch = "metal"
+year = 1784
+after = ["coke_iron"]
+in_use = [["cast_iron"]]
+craft = "iron"
+wikipedia = "Puddling (metallurgy)"
+mark = "unchecked"
+source = "From memory: Cort, 1784."
+
+[[idea]]
+key = "rolling_mill"
+branch = "metal"
+year = 1820
+after = ["puddling"]
+in_use = [["wrought_iron"]]
+craft = "iron"
+wikipedia = "Rolling (metalworking)"
+mark = "unchecked"
+source = "From memory: Grooved rolls by Cort 1783, rolled rails by Birkinshaw 1820."
+
+[[idea]]
+key = "hot_blast"
+branch = "metal"
+year = 1829
+after = ["coke_iron"]
+in_use = [["cast_iron"]]
+craft = "iron"
+wikipedia = "Hot blast"
+mark = "unchecked"
+source = "From memory: Neilson, 1828."
+
+[[idea]]
+key = "cheap_steel"
+branch = "metal"
+year = 1856
+after = ["crucible_steel"]
+in_use = [["cast_iron"]]
+craft = "steel"
+wikipedia = "Bessemer process"
+mark = "unchecked"
+source = "From memory: Bessemer, 1856."
+
+[[idea]]
+key = "open_hearth"
+branch = "metal"
+year = 1865
+after = ["cheap_steel"]
+in_use = [["cast_iron", "steel"]]
+craft = "steel"
+wikipedia = "Open-hearth furnace"
+mark = "unchecked"
+source = "From memory: Siemens and the Martins, 1865."
+
+[[idea]]
+key = "electric_refining"
+branch = "metal"
+year = 1869
+after = ["dynamo"]
+in_use = [["copper"]]
+craft = "electric_metal"
+wikipedia = "Electrowinning"
+mark = "unchecked"
+source = "From memory: Elkington's copper works at Pembrey, 1869."
+
+[[idea]]
+key = "basic_steel"
+branch = "metal"
+year = 1878
+after = ["cheap_steel"]
+in_use = [["steel"], ["limestone", "lime"]]
+craft = "steel"
+wikipedia = "Basic oxygen steelmaking"
+mark = "unchecked"
+source = "From memory: Thomas and Gilchrist, 1878."
+
+[[idea]]
+key = "aluminium_electric"
+branch = "metal"
+year = 1886
+after = ["power_station"]
+in_use = [["electricity"]]
+craft = "electric_metal"
+wikipedia = "Hall–Héroult process"
+mark = "unchecked"
+source = "From memory: Hall and Héroult, 1886."
+
+[[idea]]
+key = "high_speed_steel"
+branch = "metal"
+year = 1900
+after = ["crucible_steel", "machine_shop"]
+in_use = [["steel", "tool_steel"], ["lathe", "machinery", "automatic_tools"]]
+craft = "hard_metals"
+wikipedia = "High-speed steel"
+mark = "unchecked"
+source = "From memory: Taylor and White at Bethlehem, shown in Paris in 1900."
+
+[[idea]]
+key = "arc_furnace"
+branch = "metal"
+year = 1907
+after = ["open_hearth", "power_station"]
+in_use = [["electricity"], ["steel", "scrap_iron"]]
+craft = "steel"
+wikipedia = "Electric arc furnace"
+mark = "unchecked"
+source = "From memory: Héroult, 1900; steel sold in some quantity by 1907."
+
+[[idea]]
+key = "stainless_steel"
+branch = "metal"
+year = 1914
+after = ["arc_furnace"]
+in_use = [["steel"]]
+craft = "steel"
+wikipedia = "Stainless steel"
+mark = "unchecked"
+source = "From memory: Brearley 1913, cutlery in Sheffield 1914. The design page has 1920."
+
+[[idea]]
+key = "cemented_carbide"
+branch = "metal"
+year = 1930
+after = ["high_speed_steel"]
+in_use = [["electricity"], ["high_speed_steel", "tungsten", "tool_steel"]]
+craft = "hard_metals"
+wikipedia = "Cemented carbide"
+mark = "unchecked"
+source = "From memory: Krupp's Widia, 1926; common in shops from about 1930."
+
+[[idea]]
+key = "neodymium_magnet"
+branch = "metal"
+year = 1984
+after = ["integrated_circuit"]
+in_use = [["electric_motor"], ["integrated_circuit", "colour_television", "rare_earths"]]
+craft = "magnets"
+wikipedia = "Neodymium magnet"
+mark = "unchecked"
+source = "From memory: Sumitomo and General Motors, 1984."
+
+[[idea]]
+key = "hydrogen_iron"
+branch = "metal"
+year = 2021
+after = ["arc_furnace"]
+in_use = [["electricity"], ["steel"]]
+craft = "iron"
+wikipedia = "Direct reduced iron"
+mark = "unchecked"
+source = "From memory: The HYBRIT works in Sweden delivered its first steel in 2021."

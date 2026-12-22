@@ -1,0 +1,536 @@
+# Crops: what a hectare gives and what it asks (design page 5).
+#
+# HOW THE NUMBERS ARE RECKONED.
+#
+# yields   Tonnes of the main good from a hectare of good ground in a usual year, with what
+#          was known and grown in 1750. Later gains are not here: they come of ideas
+#          (`crop.yield`), of fertiliser and of rest, clover and manure in the soil.
+#          Everything that is kept back or lost before the barn door is off already,
+#          but for the seed, which stands by itself.
+# gives    For each tonne of the main good, what else comes off the field.
+# hours    ALL OF IT BY HAND, with spade, hoe, sickle, scythe and flail, and carrying the
+#          crop to the edge of the field. Ploughs with their teams, drills, reapers,
+#          tractors are `helper`s (at the end of herds.toml) and take their share. So a
+#          settler with a spade can begin, and a rule needs to know nothing about 1750.
+#          Digging a hectare a spade deep takes a man 34 days of ten hours, and light
+#          ground with a hoe half of that.
+# npk      Kilograms for each tonne of the main good, straw taken off as well. Peas, beans and
+#          clover bring nitrogen out of the air: theirs is below nought, which means that
+#          the ground has more after them.
+# waits    Years from planting until it bears. Nought for what is sown each year.
+#          The work of planting, spread over the life of the trees, is in `plough`, `sow`.
+# sown, reaped  Months north of the equator.
+# limits   Read as in plants.toml.
+#
+# One year of a grown person's food is about a million kilocalories: 0.3 t of wheat. By
+# hand a hectare of wheat takes 600 hours and gives 1.4 t, so a person's bread is some
+# 130 hours of field work a year before it is milled, and with a team about 65.
+
+# ---------------------------------------------------------------- bread and porridge
+
+[[crop]]
+key = "wheat"
+gives = { wheat = 1.0, straw = 1.6 }
+limits = { coldest_month_c = [-20.0, 16.0], warmest_month_c = [14.0, 32.0], warm_months = 4.0, rain_mm = [300.0, 1300.0], driest_months = 6.0, wetness = [0.1, 0.65], steepest = 0.25 }
+yields_t_ha = 1.4
+seed = 0.12
+hours = { plough = 340.0, sow = 30.0, weed = 45.0, reap = 115.0, thresh = 75.0 }
+sown = 10
+reaped = 8
+takes_npk = [25.0, 4.4, 16.0]
+mark = "unchecked"
+source = "English wheat about 1750, 20 bushels an acre, long straw. Sickle a third of an acre a day and binding, 90 hours; carting 25; flail and winnowing 55 hours a tonne. Spring kinds are counted with it, so a hard winter does not stop it. From memory of farm accounts"
+
+[[crop]]
+key = "barley"
+gives = { barley = 1.0, straw = 1.1 }
+limits = { coldest_month_c = [-26.0, 16.0], warmest_month_c = [11.0, 31.0], warm_months = 3.0, rain_mm = [230.0, 1100.0], driest_months = 7.0, wetness = [0.08, 0.6], steepest = 0.3 }
+yields_t_ha = 1.6
+seed = 0.1
+hours = { plough = 330.0, sow = 30.0, weed = 30.0, reap = 80.0, thresh = 70.0 }
+sown = 3
+reaped = 8
+takes_npk = [22.0, 4.0, 17.0]
+mark = "unchecked"
+source = "30 bushels an acre of 48 lb; mown with a scythe rather than reaped, so quicker than wheat. From memory"
+
+[[crop]]
+key = "oats"
+gives = { oats = 1.0, straw = 1.4 }
+limits = { coldest_month_c = [-26.0, 12.0], warmest_month_c = [10.0, 25.5], warm_months = 3.0, rain_mm = [380.0, 1900.0], driest_months = 3.0, wetness = [0.15, 0.8], steepest = 0.35 }
+yields_t_ha = 1.4
+seed = 0.13
+hours = { plough = 300.0, sow = 30.0, weed = 15.0, reap = 75.0, thresh = 65.0 }
+sown = 3
+reaped = 9
+takes_npk = [24.0, 4.2, 21.0]
+mark = "unchecked"
+source = "35 bushels an acre of 38 lb, on land that was often ploughed only once. From memory"
+
+[[crop]]
+key = "rye"
+gives = { rye = 1.0, straw = 2.0 }
+limits = { coldest_month_c = [-26.0, 10.0], warmest_month_c = [12.0, 26.0], warm_months = 3.0, rain_mm = [300.0, 1200.0], driest_months = 4.0, wetness = [0.05, 0.6], steepest = 0.3 }
+yields_t_ha = 1.1
+seed = 0.15
+hours = { plough = 280.0, sow = 30.0, weed = 20.0, reap = 105.0, thresh = 65.0 }
+sown = 9
+reaped = 8
+takes_npk = [23.0, 4.4, 20.0]
+mark = "unchecked"
+source = "Sandy land in north Germany and Poland, five to seven grains for one. Nearest kin: wheat. From memory"
+
+[[crop]]
+key = "maize"
+gives = { maize = 1.0, straw = 1.4 }
+limits = { coldest_month_c = [-14.0, 28.0], warmest_month_c = [18.0, 33.0], warm_months = 5.0, rain_mm = [450.0, 2500.0], driest_months = 7.0, wetness = [0.15, 0.7], steepest = 0.35 }
+yields_t_ha = 1.7
+seed = 0.02
+hours = { plough = 240.0, sow = 40.0, weed = 140.0, reap = 90.0, thresh = 85.0 }
+sown = 5
+reaped = 10
+takes_npk = [23.0, 4.0, 19.0]
+mark = "unchecked"
+source = "American farms about 1800, 25 to 30 bushels an acre, planted in hills with a hoe; husking and shelling by hand 50 hours a tonne. From memory"
+
+[[crop]]
+key = "rice"
+gives = { rice = 1.0, straw = 1.6, cattle_feed = 0.12 }
+limits = { coldest_month_c = [-6.0, 29.0], warmest_month_c = [22.0, 36.0], warm_months = 5.0, rain_mm = [850.0, 6000.0], driest_months = 8.0, wetness = [0.55, 1.0], steepest = 0.05 }
+yields_t_ha = 1.7
+seed = 0.04
+hours = { plough = 450.0, sow = 380.0, weed = 280.0, reap = 240.0, thresh = 260.0, water = 280.0 }
+sown = 5
+reaped = 10
+takes_npk = [26.0, 5.0, 30.0]
+mark = "unchecked"
+source = "Counted as husked rice: 2.6 t of paddy, the bran as feed, the husks burnt. Buck's Chinese farms about 1930 took some 1,600 to 2,000 hours a hectare with little help from beasts. From memory. Hillsides ask for terraces first"
+
+[[crop]]
+key = "millet"
+gives = { millet = 1.0, straw = 2.2 }
+limits = { coldest_month_c = [-20.0, 30.0], warmest_month_c = [21.0, 38.0], warm_months = 4.0, rain_mm = [230.0, 1100.0], driest_months = 10.0, wetness = [0.05, 0.55], steepest = 0.35 }
+yields_t_ha = 0.8
+seed = 0.02
+hours = { plough = 160.0, sow = 35.0, weed = 170.0, reap = 85.0, thresh = 75.0 }
+sown = 6
+reaped = 10
+takes_npk = [24.0, 4.0, 24.0]
+mark = "unchecked"
+source = "Millets and sorghum together, hoe farming in the Sahel and the Deccan. From memory"
+
+# ---------------------------------------------------------------- roots, gardens, orchards
+
+[[crop]]
+key = "potatoes"
+gives = { potatoes = 1.0 }
+limits = { coldest_month_c = [-30.0, 15.0], warmest_month_c = [11.0, 25.5], warm_months = 3.0, rain_mm = [420.0, 2200.0], driest_months = 3.0, wetness = [0.15, 0.7], steepest = 0.4 }
+yields_t_ha = 11.0
+seed = 0.13
+hours = { plough = 340.0, sow = 150.0, weed = 130.0, reap = 430.0, thresh = 60.0 }
+sown = 4
+reaped = 9
+takes_npk = [4.5, 0.7, 6.0]
+mark = "unchecked"
+source = "Ireland and Lancashire about 1800, 4 to 5 long tons an acre before the blight. Lifted with a fork, 4 hours a tonne; the last hours are the clamp. Blight is not counted. From memory"
+
+[[crop]]
+key = "cassava"
+gives = { potatoes = 1.0 }
+limits = { coldest_month_c = [17.0, 30.0], warmest_month_c = [21.0, 35.0], warm_months = 12.0, rain_mm = [700.0, 4500.0], driest_months = 7.0, wetness = [0.1, 0.65], steepest = 0.45 }
+yields_t_ha = 8.0
+seed = 0.0
+hours = { plough = 230.0, sow = 90.0, weed = 330.0, reap = 260.0, thresh = 120.0 }
+sown = 4
+reaped = 2
+takes_npk = [2.5, 0.5, 4.0]
+mark = "unchecked"
+source = "Cassava and yams, the root of the warm wet lands, sold as potatoes are. Planted from cuttings, so no seed is lost; the last hours are peeling and soaking out the poison. From memory"
+
+[[crop]]
+key = "vegetables"
+gives = { vegetables = 1.0 }
+limits = { coldest_month_c = [-16.0, 29.0], warmest_month_c = [12.0, 32.0], warm_months = 4.0, rain_mm = [380.0, 3500.0], driest_months = 8.0, wetness = [0.2, 0.75], steepest = 0.3 }
+yields_t_ha = 18.0
+seed = 0.003
+hours = { plough = 500.0, sow = 350.0, weed = 750.0, reap = 800.0, water = 300.0 }
+sown = 3
+reaped = 9
+takes_npk = [3.5, 0.6, 4.5]
+mark = "unchecked"
+source = "Market gardens round London and Paris, dug and dunged by hand, two or three crops in a year: four or five people to a hectare in the season. Cabbages, onions, carrots, peas together. Where the dry season is long they are watered (`water`). From memory"
+
+[[crop]]
+key = "field_beans"
+gives = { cattle_feed = 1.0, straw = 1.2 }
+limits = { coldest_month_c = [-12.0, 20.0], warmest_month_c = [13.0, 30.0], warm_months = 4.0, rain_mm = [400.0, 1500.0], driest_months = 4.0, wetness = [0.2, 0.7], steepest = 0.25 }
+yields_t_ha = 1.3
+seed = 0.16
+hours = { plough = 330.0, sow = 50.0, weed = 90.0, reap = 90.0, thresh = 55.0 }
+sown = 3
+reaped = 9
+takes_npk = [-20.0, 6.0, 20.0]
+mark = "unchecked"
+source = "Horse beans and field peas, 20 bushels an acre. Leaves some 25 kg of nitrogen a hectare behind. From memory"
+
+[[crop]]
+key = "orchard_fruit"
+gives = { fruit = 1.0 }
+limits = { coldest_month_c = [-15.0, 9.0], warmest_month_c = [14.0, 28.0], warm_months = 4.0, rain_mm = [450.0, 1700.0], driest_months = 4.0, wetness = [0.15, 0.6], steepest = 0.4 }
+yields_t_ha = 7.0
+seed = 0.0
+hours = { plough = 40.0, sow = 10.0, weed = 220.0, reap = 260.0 }
+sown = 11
+reaped = 9
+takes_npk = [1.2, 0.2, 1.6]
+waits_years = 7.0
+mark = "unchecked"
+source = "Apples, pears, plums on tall trees over grass. A picker fills about 0.4 t in a day. From memory"
+
+[[crop]]
+key = "oranges"
+gives = { fruit = 1.0 }
+limits = { coldest_month_c = [6.0, 21.0], warmest_month_c = [19.0, 33.0], warm_months = 9.0, rain_mm = [450.0, 2200.0], driest_months = 6.0, wetness = [0.2, 0.6], steepest = 0.35 }
+yields_t_ha = 8.0
+seed = 0.0
+hours = { plough = 50.0, sow = 10.0, weed = 260.0, reap = 280.0, water = 120.0 }
+sown = 3
+reaped = 12
+takes_npk = [1.8, 0.2, 2.2]
+waits_years = 6.0
+mark = "unchecked"
+source = "Oranges and lemons, for land without hard frost. Nearest kin: orchard fruit. From memory"
+
+[[crop]]
+key = "bananas"
+gives = { fruit = 1.0 }
+limits = { coldest_month_c = [16.0, 30.0], warmest_month_c = [21.0, 35.0], warm_months = 12.0, rain_mm = [1200.0, 6000.0], driest_months = 3.0, wetness = [0.25, 0.75], steepest = 0.45 }
+yields_t_ha = 11.0
+seed = 0.0
+hours = { plough = 60.0, sow = 40.0, weed = 420.0, reap = 240.0 }
+sown = 4
+reaped = 12
+takes_npk = [2.0, 0.3, 7.0]
+waits_years = 1.0
+mark = "unchecked"
+source = "Bananas and plantains in gardens of the wet tropics. From memory"
+
+[[crop]]
+key = "dates"
+gives = { fruit = 1.0 }
+limits = { coldest_month_c = [7.0, 25.0], warmest_month_c = [28.0, 43.0], warm_months = 10.0, rain_mm = [0.0, 350.0], driest_months = 12.0, wetness = [0.4, 0.95], steepest = 0.1, bears_salt = true }
+yields_t_ha = 4.0
+seed = 0.0
+hours = { plough = 40.0, sow = 20.0, weed = 200.0, reap = 260.0, water = 500.0 }
+sown = 3
+reaped = 10
+takes_npk = [4.0, 0.7, 9.0]
+waits_years = 6.0
+mark = "unchecked"
+source = "An oasis: hardly any rain, but water within reach of the roots or a ditch. 100 palms a hectare at 40 kg. From memory"
+
+[[crop]]
+key = "vines"
+gives = { fruit = 1.0 }
+limits = { coldest_month_c = [-3.0, 14.0], warmest_month_c = [18.5, 31.0], warm_months = 6.0, rain_mm = [300.0, 1100.0], driest_months = 7.0, wetness = [0.03, 0.45], steepest = 0.7 }
+yields_t_ha = 4.5
+seed = 0.0
+hours = { plough = 60.0, sow = 40.0, weed = 900.0, reap = 240.0 }
+sown = 3
+reaped = 9
+takes_npk = [2.5, 0.4, 3.5]
+waits_years = 4.0
+mark = "unchecked"
+source = "French vineyards before the louse, some 30 hectolitres a hectare; hoed three times, pruned and tied by hand: one man to two hectares with help at the vintage. From memory"
+
+# ---------------------------------------------------------------- oil and sugar
+
+[[crop]]
+key = "olives"
+gives = { vegetable_oil = 1.0, cattle_feed = 1.4 }
+limits = { coldest_month_c = [4.0, 15.0], warmest_month_c = [20.0, 33.0], warm_months = 8.0, rain_mm = [280.0, 950.0], driest_months = 8.0, wetness = [0.02, 0.4], steepest = 0.7 }
+yields_t_ha = 0.22
+seed = 0.0
+hours = { plough = 60.0, sow = 5.0, weed = 90.0, reap = 200.0, thresh = 70.0 }
+sown = 11
+reaped = 12
+takes_npk = [30.0, 5.0, 35.0]
+waits_years = 9.0
+mark = "unchecked"
+source = "Counted as oil: 1.3 t of olives a hectare at 17 in a hundred, pressed in the village within days because olives heat and spoil. The press is in the last hours. From memory"
+
+[[crop]]
+key = "oil_palm"
+gives = { vegetable_oil = 1.0, cattle_feed = 0.3 }
+limits = { coldest_month_c = [20.0, 30.0], warmest_month_c = [23.0, 33.0], warm_months = 12.0, rain_mm = [1300.0, 5500.0], driest_months = 4.0, wetness = [0.25, 0.8], steepest = 0.3 }
+yields_t_ha = 0.5
+seed = 0.0
+hours = { plough = 40.0, sow = 10.0, weed = 130.0, reap = 140.0, thresh = 260.0 }
+sown = 5
+reaped = 3
+takes_npk = [15.0, 2.5, 20.0]
+waits_years = 5.0
+mark = "unchecked"
+source = "West African groves, fruit boiled and trodden for its oil on the spot, because it is spoiled in two days. Plantations of 1950 gave four times as much. From memory"
+
+[[crop]]
+key = "rape"
+gives = { oilseed = 1.0, straw = 1.6 }
+limits = { coldest_month_c = [-9.0, 12.0], warmest_month_c = [13.0, 25.0], warm_months = 4.0, rain_mm = [420.0, 1300.0], driest_months = 3.0, wetness = [0.15, 0.6], steepest = 0.25 }
+yields_t_ha = 1.0
+seed = 0.01
+hours = { plough = 340.0, sow = 20.0, weed = 60.0, reap = 90.0, thresh = 60.0 }
+sown = 8
+reaped = 7
+takes_npk = [45.0, 8.0, 30.0]
+mark = "unchecked"
+source = "Rape and turnip seed for lamps and soap in Flanders and England. From memory"
+
+[[crop]]
+key = "sunflowers"
+gives = { oilseed = 1.0, straw = 1.8 }
+limits = { coldest_month_c = [-26.0, 18.0], warmest_month_c = [18.0, 31.0], warm_months = 5.0, rain_mm = [300.0, 1000.0], driest_months = 5.0, wetness = [0.08, 0.5], steepest = 0.25 }
+yields_t_ha = 0.8
+seed = 0.02
+hours = { plough = 260.0, sow = 25.0, weed = 90.0, reap = 90.0, thresh = 60.0 }
+sown = 4
+reaped = 9
+takes_npk = [40.0, 7.0, 60.0]
+mark = "unchecked"
+source = "Oil for the dry steppe, where rape fails. Nearest kin: rape. From memory"
+
+[[crop]]
+key = "groundnuts"
+gives = { oilseed = 1.0, hay = 1.2 }
+limits = { coldest_month_c = [4.0, 29.0], warmest_month_c = [22.0, 36.0], warm_months = 6.0, rain_mm = [450.0, 1600.0], driest_months = 9.0, wetness = [0.08, 0.5], steepest = 0.3 }
+yields_t_ha = 0.7
+seed = 0.09
+hours = { plough = 180.0, sow = 60.0, weed = 200.0, reap = 170.0, thresh = 170.0 }
+sown = 6
+reaped = 10
+takes_npk = [-15.0, 5.0, 20.0]
+mark = "unchecked"
+source = "Groundnuts and sesame, the oil seeds of hot countries; counted shelled. Groundnuts feed the soil with nitrogen. From memory"
+
+[[crop]]
+key = "sugar_cane"
+gives = { sugar_cane = 1.0 }
+limits = { coldest_month_c = [14.0, 30.0], warmest_month_c = [21.0, 35.0], warm_months = 11.0, rain_mm = [1000.0, 4500.0], driest_months = 5.0, wetness = [0.3, 0.8], steepest = 0.25 }
+yields_t_ha = 45.0
+seed = 0.06
+hours = { plough = 700.0, sow = 160.0, weed = 650.0, reap = 800.0 }
+sown = 10
+reaped = 2
+takes_npk = [1.1, 0.25, 1.6]
+waits_years = 1.0
+mark = "unchecked"
+source = "The West Indies about 1750, where enslaved people dug a hole for every stool of cane. Here it is hired hands, who ask to be paid. From memory"
+
+[[crop]]
+key = "sugar_beet"
+gives = { sugar_beet = 1.0, clover_roots = 0.08 }
+limits = { coldest_month_c = [-22.0, 11.0], warmest_month_c = [15.0, 26.0], warm_months = 4.0, rain_mm = [430.0, 1200.0], driest_months = 3.0, wetness = [0.2, 0.6], steepest = 0.15 }
+yields_t_ha = 18.0
+seed = 0.001
+hours = { plough = 380.0, sow = 40.0, weed = 420.0, reap = 340.0 }
+sown = 4
+reaped = 10
+takes_npk = [4.0, 0.7, 5.5]
+mark = "unchecked"
+source = "German farms about 1850; the beet was known as fodder long before it was known for sugar. Singled and lifted by hand. The leaves are fed. From memory"
+
+# ---------------------------------------------------------------- fibres, dyes
+
+[[crop]]
+key = "flax"
+gives = { flax = 1.0, oilseed = 0.9 }
+limits = { coldest_month_c = [-26.0, 12.0], warmest_month_c = [13.0, 25.0], warm_months = 3.0, rain_mm = [430.0, 1500.0], driest_months = 3.0, wetness = [0.2, 0.7], steepest = 0.25 }
+yields_t_ha = 0.4
+seed = 0.3
+hours = { plough = 340.0, sow = 30.0, weed = 200.0, reap = 330.0, thresh = 550.0 }
+sown = 4
+reaped = 8
+takes_npk = [90.0, 16.0, 90.0]
+mark = "unchecked"
+source = "Counted as scutched fibre. Pulled by hand, rippled, retted in a pond (`reap`), then broken and scutched, some 1,400 hours a tonne (`thresh`). Seed of the seed kept back and not of the fibre. From memory"
+
+[[crop]]
+key = "hemp"
+gives = { hemp = 1.0, oilseed = 0.5 }
+limits = { coldest_month_c = [-26.0, 18.0], warmest_month_c = [14.0, 29.0], warm_months = 4.0, rain_mm = [500.0, 1600.0], driest_months = 3.0, wetness = [0.25, 0.75], steepest = 0.25 }
+yields_t_ha = 0.6
+seed = 0.2
+hours = { plough = 340.0, sow = 25.0, weed = 10.0, reap = 280.0, thresh = 500.0 }
+sown = 4
+reaped = 8
+takes_npk = [70.0, 14.0, 75.0]
+mark = "unchecked"
+source = "Counted as cleaned fibre. Shades out its weeds. Nearest kin: flax. From memory"
+
+[[crop]]
+key = "cotton"
+gives = { seed_cotton = 1.0 }
+limits = { coldest_month_c = [2.0, 28.0], warmest_month_c = [23.0, 37.0], warm_months = 7.0, rain_mm = [450.0, 1600.0], driest_months = 9.0, wetness = [0.1, 0.55], steepest = 0.25 }
+yields_t_ha = 0.55
+seed = 0.05
+hours = { plough = 220.0, sow = 40.0, weed = 330.0, reap = 260.0 }
+sown = 4
+reaped = 10
+takes_npk = [45.0, 8.0, 40.0]
+mark = "unchecked"
+source = "Counted with its seed: about 160 lb of lint an acre. A picker gathered some 50 lb of seed cotton a day about 1800. From memory"
+
+[[crop]]
+key = "mulberry_silk"
+gives = { raw_silk = 1.0 }
+limits = { coldest_month_c = [-6.0, 24.0], warmest_month_c = [20.0, 33.0], warm_months = 6.0, rain_mm = [500.0, 2500.0], driest_months = 5.0, wetness = [0.2, 0.7], steepest = 0.4 }
+yields_t_ha = 0.04
+seed = 0.0
+hours = { plough = 150.0, sow = 20.0, weed = 330.0, reap = 3200.0, thresh = 900.0 }
+sown = 3
+reaped = 6
+takes_npk = [1300.0, 160.0, 500.0]
+waits_years = 4.0
+mark = "unchecked"
+source = "A hectare of mulberries, its leaves carried to the worms day and night for a month (`reap`) and the cocoons reeled in hot water (`thresh`): about 100 hours a kilogram, from memory of Chinese and Italian farms"
+
+[[crop]]
+key = "madder"
+gives = { plant_dyes = 1.0 }
+limits = { coldest_month_c = [-9.0, 14.0], warmest_month_c = [16.0, 30.0], warm_months = 5.0, rain_mm = [400.0, 1200.0], driest_months = 5.0, wetness = [0.15, 0.6], steepest = 0.2 }
+yields_t_ha = 0.1
+seed = 0.0
+hours = { plough = 300.0, sow = 80.0, weed = 250.0, reap = 250.0, thresh = 120.0 }
+sown = 4
+reaped = 10
+takes_npk = [200.0, 40.0, 250.0]
+waits_years = 2.0
+mark = "unchecked"
+source = "Madder, weld and woad together, counted as strong extract: about 1.2 t of dry root a hectare every third year, four of root for one of extract. From memory of Zeeland"
+
+[[crop]]
+key = "indigo"
+gives = { plant_dyes = 1.0 }
+limits = { coldest_month_c = [10.0, 29.0], warmest_month_c = [23.0, 36.0], warm_months = 8.0, rain_mm = [700.0, 2800.0], driest_months = 7.0, wetness = [0.2, 0.7], steepest = 0.2 }
+yields_t_ha = 0.09
+seed = 0.1
+hours = { plough = 200.0, sow = 40.0, weed = 250.0, reap = 200.0, thresh = 300.0 }
+sown = 4
+reaped = 8
+takes_npk = [250.0, 40.0, 200.0]
+mark = "unchecked"
+source = "Cakes of blue, steeped and beaten out of the leaves in vats (`thresh`). Bengal and Carolina, 80 lb an acre. From memory"
+
+# ---------------------------------------------------------------- comforts
+
+[[crop]]
+key = "tea"
+gives = { tea_coffee = 1.0 }
+limits = { coldest_month_c = [2.0, 21.0], warmest_month_c = [18.0, 30.0], warm_months = 7.0, rain_mm = [1200.0, 6000.0], driest_months = 4.0, wetness = [0.25, 0.7], steepest = 0.9 }
+yields_t_ha = 0.35
+seed = 0.0
+hours = { plough = 60.0, sow = 30.0, weed = 450.0, reap = 1500.0, thresh = 500.0 }
+sown = 3
+reaped = 5
+takes_npk = [60.0, 7.0, 28.0]
+waits_years = 4.0
+mark = "unchecked"
+source = "Counted as made tea, 4.5 of leaf for one. A plucker brings in some 20 kg of leaf a day; withered, rolled and fired by hand (`thresh`). From memory"
+
+[[crop]]
+key = "coffee"
+gives = { tea_coffee = 1.0 }
+limits = { coldest_month_c = [12.0, 25.0], warmest_month_c = [17.0, 28.0], warm_months = 12.0, rain_mm = [1000.0, 3000.0], driest_months = 5.0, wetness = [0.2, 0.6], steepest = 0.7 }
+yields_t_ha = 0.45
+seed = 0.0
+hours = { plough = 40.0, sow = 20.0, weed = 420.0, reap = 480.0, thresh = 200.0 }
+sown = 4
+reaped = 11
+takes_npk = [40.0, 4.0, 50.0]
+waits_years = 4.0
+mark = "unchecked"
+source = "Counted as green beans, 5 of cherries for one. From memory"
+
+[[crop]]
+key = "tobacco"
+gives = { tobacco = 1.0 }
+limits = { coldest_month_c = [-10.0, 28.0], warmest_month_c = [19.0, 33.0], warm_months = 5.0, rain_mm = [500.0, 2000.0], driest_months = 7.0, wetness = [0.15, 0.55], steepest = 0.3 }
+yields_t_ha = 0.8
+seed = 0.0
+hours = { plough = 260.0, sow = 180.0, weed = 420.0, reap = 200.0, thresh = 300.0 }
+sown = 5
+reaped = 9
+takes_npk = [55.0, 6.0, 80.0]
+mark = "unchecked"
+source = "Virginia about 1750, 700 lb an acre, one hand to three acres. Hung, cured and stripped (`thresh`). Hard on the soil. From memory"
+
+[[crop]]
+key = "rubber"
+gives = { natural_rubber = 1.0 }
+limits = { coldest_month_c = [20.0, 30.0], warmest_month_c = [23.0, 33.0], warm_months = 12.0, rain_mm = [1500.0, 5500.0], driest_months = 3.0, wetness = [0.25, 0.75], steepest = 0.4 }
+yields_t_ha = 0.35
+seed = 0.0
+hours = { plough = 30.0, sow = 20.0, weed = 130.0, reap = 420.0, thresh = 80.0 }
+sown = 5
+reaped = 12
+takes_npk = [20.0, 4.0, 15.0]
+waits_years = 6.0
+mark = "unchecked"
+source = "Trees of unchosen seed, tapped every other day by one man to some 350 trees a round; smoked in sheets (`thresh`). From memory of Malaya about 1910"
+
+# ---------------------------------------------------------------- fodder and firing
+
+[[crop]]
+key = "clover"
+gives = { clover_roots = 1.0 }
+limits = { coldest_month_c = [-20.0, 14.0], warmest_month_c = [12.0, 27.0], warm_months = 3.0, rain_mm = [450.0, 2000.0], driest_months = 3.0, wetness = [0.2, 0.7], steepest = 0.35 }
+yields_t_ha = 4.0
+seed = 0.004
+hours = { sow = 8.0, hay = 85.0 }
+sown = 4
+reaped = 7
+takes_npk = [-12.0, 2.2, 16.0]
+knows = ["clover_turnips"]
+mark = "unchecked"
+source = "Counted as hay, two cuts; sown under barley, so the ground needs no digging. Leaves about 50 kg of nitrogen a hectare. From memory"
+
+[[crop]]
+key = "turnips"
+gives = { clover_roots = 1.0 }
+limits = { coldest_month_c = [-20.0, 11.0], warmest_month_c = [11.0, 23.0], warm_months = 3.0, rain_mm = [480.0, 2000.0], driest_months = 2.0, wetness = [0.15, 0.65], steepest = 0.3 }
+yields_t_ha = 2.8
+seed = 0.001
+hours = { plough = 340.0, sow = 15.0, weed = 150.0, reap = 170.0 }
+sown = 6
+reaped = 11
+takes_npk = [24.0, 4.0, 40.0]
+knows = ["clover_turnips"]
+mark = "unchecked"
+source = "Counted as dry feed: 25 t of roots of which nine parts in ten are water. Hoed twice, which cleans the field for the corn after it. From memory of Norfolk"
+
+[[crop]]
+key = "meadow_hay"
+gives = { hay = 1.0 }
+limits = { coldest_month_c = [-45.0, 20.0], warmest_month_c = [9.0, 27.0], warm_months = 2.0, rain_mm = [230.0, 3500.0], driest_months = 4.0, wetness = [0.3, 0.98], steepest = 0.4 }
+yields_t_ha = 2.6
+seed = 0.0
+hours = { hay = 72.0 }
+sown = 4
+reaped = 7
+takes_npk = [15.0, 2.5, 16.0]
+mark = "unchecked"
+source = "A ton an acre from an old meadow, mown at an acre a day, turned, cocked, carted and stacked. Not sown: the grass is there. From memory"
+
+[[crop]]
+key = "coppice"
+gives = { firewood = 1.0, bark = 0.04 }
+limits = { coldest_month_c = [-18.0, 28.0], warmest_month_c = [13.0, 33.0], warm_months = 4.0, rain_mm = [380.0, 4000.0], driest_months = 7.0, wetness = [0.15, 0.95], steepest = 0.7 }
+yields_t_ha = 3.0
+seed = 0.0
+hours = { sow = 1.0, weed = 2.0, reap = 24.0 }
+sown = 1
+reaped = 1
+takes_npk = [2.5, 0.3, 1.5]
+waits_years = 10.0
+mark = "unchecked"
+source = "Hazel, ash, oak or gum cut to the stump every ten to fifteen years, a parcel each winter: von Thunen's ring of firewood round the town. A cutter makes and ties some 1.3 t of faggots and cordwood in a day. From memory"

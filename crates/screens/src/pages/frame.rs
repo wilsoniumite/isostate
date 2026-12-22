@@ -1,0 +1,358 @@
+//! The frame of the game: a box that finds anything and a rail of pages at the left edge,
+//! one panel beside them, the date and the maps at the right, the years along the foot, and
+//! the names of towns over the land.
+
+use super::{Ctx, FOOT, RAIL, State, Sure, page_word, place};
+use crate::act::{Act, Side};
+use crate::inks;
+use crate::naming::arg_of;
+use crate::parts::*;
+use crate::tool::Placing;
+use crate::{Page, pages};
+use base::*;
+use board::Thing;
+use draw::Rect;
+use std::collections::BTreeMap;
+use ui::{El, LinkKind, Place, TextLook};
+
+pub(crate) fn places(st: &State) -> Vec<Place<Act>> {
+    let Some(run) = &st.run else { return Vec::new() };
+    let Some(c) = Ctx::of(st, run) else {
+        // An opened game is there before its first month has been read out.
+        return vec![place(st.middle(320.0, 60.0), panel(small(st.w("loading.begins"))))];
+    };
+    let mut out = labels(&c);
+    if run.hidden {
+        // Everything but the region is away. The keys of the maps that are on stay, small.
+        if !run.views.is_empty() {
+            let at = st.room(false).maps;
+            let high = (90.0 * run.views.len() as f32 + 24.0).min(at.h);
+            out.push(place(Rect { y: 12.0, h: high, ..at }, panel(pages::maps::keys_only(&c))));
+        }
+        return out;
+    }
+    let room = st.room(run.graph_out);
+    out.push(place(room.rail, El::Panel { pad: 6.0, kid: Box::new(rail(&c)) }));
+    out.push(place(room.find, El::Input { id: id("find"), text: st.typed("find").to_string(), hint: st.w("find.hint"), act: Act::Find }));
+    if let Some(side) = run.side { out.push(place(room.panel, panel(sidebar(&c, side)))); }
+    out.push(place(room.date, panel(date(&c))));
+    if run.maps_out { out.push(place(room.maps, panel(pages::maps::column_of_maps(&c)))); }
+    if run.graph_out { out.push(pages::timeline::grown(&c, room.graph)); }
+    out.push(pages::timeline::foot(&c, room.foot));
+
+    // Between the panel and the maps: news that slides in, a note being written, what is in
+    // the hand.
+    let beside = if run.side.is_some() { room.panel } else { room.rail };
+    let left = beside.x + beside.w + 12.0;
+    let right = room.maps.x - 12.0;
+    out.extend(pages::news::slides(&c, right, 12.0));
+    let middle = |high: f32, up: f32| Rect { x: (left + (right - left - 460.0).max(0.0) / 2.0).max(left), y: up - high - 10.0, w: 460.0_f32.min((right - left).max(200.0)), h: high };
+    let floor = if run.graph_out { room.graph.y } else { room.foot.y };
+    let mut up = floor;
+    if run.writing.is_some() {
+        let at = middle(92.0, up);
+        up = at.y;
+        out.push(place(at, panel(pages::notes::line(&c))));
+    }
+    if let Some(hand) = in_the_hand(&c) {
+        let at = middle(66.0, up);
+        up = at.y;
+        out.push(place(at, panel(hand)));
+    }
+    if let Some(stopped) = &run.standing.stopped {
+        let said = Said::new("stopped").with(Arg::Day(stopped.day));
+        let why = stopped.others.first().cloned().unwrap_or_else(|| stopped.faults.first().map_or_else(String::new, |f| format!("{f:?}")));
+        out.push(place(middle(110.0, up), panel(column(4.0, vec![El::Text { text: c.say(&said), look: TextLook::Bad }, small(c.w("stopped.about")), faint(why)]))));
+    } else if let Some(t) = &run.standing.trouble {
+        out.push(place(middle(56.0, up), panel(El::Text { text: c.say(t), look: TextLook::Bad })));
+    }
+    out.extend(pages::maps::pointer(&c));
+    out
+}
+
+// ---------------------------------------------------------------- the rail
+
+fn rail(c: &Ctx) -> El<Act> {
+    let one = |(page, word): &(Page, &'static str)| pictured(c.icon(word), c.w(word), c.run.side == Some(Side::Page(*page)), Act::Open(*page), Some(tip(*word)));
+    let mut kids: Vec<El<Act>> = RAIL.iter().map(one).collect();
+    kids.push(spring());
+    if c.other().is_some() || c.run.standing.compared_since.is_some() {
+        kids.push(pictured(c.icon("page.compare"), c.w("page.compare"), c.run.side == Some(Side::Compare), Act::Show(Side::Compare), Some(tip("page.compare"))));
+    }
+    if c.run.surprise.is_some() { kids.push(pictured(c.icon("page.surprise"), c.w("page.surprise"), c.run.side == Some(Side::Surprise), Act::Show(Side::Surprise), Some(tip("page.surprise")))); }
+    if !c.run.game.notes.is_empty() { kids.push(pictured(c.icon("page.notes"), c.w("page.notes"), c.run.side == Some(Side::Notes), Act::Show(Side::Notes), Some(tip("page.notes")))); }
+    kids.extend(FOOT.iter().map(one));
+    kids.push(pictured(c.icon("page.menu"), c.w("page.menu"), false, Act::Put("menu".to_string(), if c.st.put("menu") == "open" { String::new() } else { "open".to_string() }), Some(tip("page.menu"))));
+    if c.st.put("menu") == "open" {
+        kids.push(button(c.w("menu.save"), Act::Order(game::Order::SaveNow)));
+        kids.push(button(c.w("menu.load"), Act::ToKeptGames));
+        kids.push(button(c.w("menu.settings"), Act::ToSettings));
+        kids.push(button(c.w("menu.start"), Act::ToStart));
+    }
+    scroll("rail", column(4.0, kids))
+}
+
+// ---------------------------------------------------------------- the panel and its trail
+
+fn sidebar(c: &Ctx, side: Side) -> El<Act> {
+    let body = match side {
+        Side::Page(p) => match p {
+            Page::Goods => pages::goods::page(c),
+            Page::Towns => pages::towns::page(c),
+            Page::People => pages::people::page(c),
+            Page::Ideas => pages::ideas::page(c),
+            Page::Money => pages::money::page(c),
+            Page::Government => pages::government::page(c),
+            Page::News => pages::news::page(c),
+            Page::Edits => pages::edits::page(c),
+            Page::Rules => pages::rules::page(c),
+        },
+        Side::Thing(t) => pages::cards::thing(c, t),
+        Side::Story(t) => scroll("story", pages::story::of(c, t)),
+        Side::Chronicle => scroll("chronicle", pages::story::chronicle(c)),
+        Side::Making(t) => pages::graphs::making(c, t),
+        Side::Graphs => pages::graphs::page(c),
+        Side::Compare => scroll("compare", pages::compare::card(c)),
+        Side::Notes => scroll("notes", pages::notes::page(c)),
+        Side::Find => scroll("find.list", pages::find::page(c)),
+        Side::Surprise => scroll("surprise", pages::surprise::card(c)),
+    };
+    column(8.0, vec![trail(c, side), fill(body)])
+}
+
+/// "Region › Blackford › Coal", which leads back.
+fn trail(c: &Ctx, side: Side) -> El<Act> {
+    let step = |text: String, act: Act| El::Link { text, kind: LinkKind::Term, act, tip: None };
+    let mut kids = vec![step(c.w("name.region"), Act::Choose(Thing::Region))];
+    let mut add = |el: El<Act>| {
+        kids.push(faint("›"));
+        kids.push(el);
+    };
+    let here = match side { Side::Thing(t) => Some(t), _ => None };
+    if let Some(t) = c.town() && here != Some(Thing::Town(t)) { add(step(c.thing(Thing::Town(t)), Act::Choose(Thing::Town(t)))); }
+    match side {
+        Side::Thing(t) if t != Thing::Region => add(small(c.thing(t))),
+        Side::Thing(_) => {}
+        Side::Page(p) => add(small(c.w(page_word(p)))),
+        Side::Story(t) => {
+            add(step(c.thing(t), Act::Choose(t)));
+            add(small(c.w("story")));
+        }
+        Side::Chronicle => add(small(c.w("chronicle"))),
+        Side::Making(_) => add(small(c.w("making"))),
+        Side::Graphs => add(small(c.w("graphs"))),
+        Side::Compare => add(small(c.w("page.compare"))),
+        Side::Notes => add(small(c.w("page.notes"))),
+        Side::Find => add(small(c.w("find"))),
+        Side::Surprise => add(small(c.w("page.surprise"))),
+    }
+    kids.push(spring());
+    if !c.run.before.is_empty() { kids.push(mark(c.icon("back"), 16.0, Act::Back, tip("back"))); }
+    kids.push(mark(c.icon("close"), 16.0, Act::Close, tip("close")));
+    row(6.0, kids)
+}
+
+// ---------------------------------------------------------------- date and speed
+
+fn date(c: &Ctx) -> El<Act> {
+    let run = c.run;
+    let shown = run.day();
+    let date = shown.date();
+    let playing = run.playing();
+    let when = c.say(&Said::new("date.week").with(Arg::Year(date.year)).with(Arg::Phrase(Word::from(format!("month.{}", MONTHS[date.month.0 as usize % 12])))).with(Arg::Number(f64::from(date.week), Unit::Count)));
+    let speed = SPEEDS[run.speed as usize % SPEEDS.len()];
+    let people: u32 = c.board().towns_alive().map(|(_, t)| t.people).sum();
+    let mut kids = vec![
+        row(8.0, vec![
+            fill(El::Term { text: when, look: TextLook::Heading, tip: tip("date"), act: None }),
+            term(c.st.words.short(f64::from(people), Unit::Count), TextLook::Small, tip("term.people_in_towns").figure(c.figure(crate::figures::PEOPLE, record::At::Region))),
+        ]),
+        row(6.0, vec![
+            El::Button { text: c.w(if playing { "time.pause" } else { "time.play" }), icon: Some(c.icon(if playing { "pause" } else { "play" })), on: playing, off: false, act: Act::PlayPause, tip: Some(tip("time.play")) },
+            button("−", Act::Slower),
+            fill(term(c.w(speed), TextLook::Body, tip("time.speed"))),
+            button("+", Act::Faster),
+        ]),
+    ];
+    // What is being worked out, or else the pace that is really kept, or the season.
+    let wanted = run.speed.seconds_a_year();
+    let really = run.standing.seconds_a_year;
+    if let Some((said, share)) = &run.standing.busy {
+        kids.push(small(c.say(said)));
+        kids.push(gauge(f64::from(*share), inks::NAVY, 4.0));
+    } else if playing && wanted.is_none_or(|w| really > w * 1.3) && really > 0.0 {
+        kids.push(term(c.say(&Said::new("time.really").with(Arg::Number(f64::from(really), Unit::Ratio))), TextLook::Faint, tip("time.really")));
+    } else {
+        kids.push(row(6.0, vec![
+            toggle(c.w("season.hold"), run.season.is_some(), Act::Season(if run.season.is_some() { None } else { Some(run.when().season) }), Some(tip("season.hold"))),
+            match run.season {
+                Some(s) => fill(El::Slider { id: id("season"), lo: 0.0, hi: 1.0, at: f64::from(s), ticks: vec![(0.45, inks::GOLD)], act: |s| Act::Season(Some(s as f32)) }),
+                None => spring(),
+            },
+        ]));
+    }
+    column(6.0, kids)
+}
+
+pub(crate) const MONTHS: [&str; 12] = ["january", "february", "march", "april", "may", "june", "july", "august", "september", "october", "november", "december"];
+const SPEEDS: [&str; 5] = ["speed.slow", "speed.steady", "speed.quick", "speed.fast", "speed.as_fast"];
+
+// ---------------------------------------------------------------- names over the land
+
+/// The numbers that the views on one side put under the names of towns.
+fn figures_in(layers: &[scene::Layer]) -> BTreeMap<TownId, &String> {
+    layers.iter().filter_map(|l| if let scene::Layer::Figures { figures } = l { Some(figures) } else { None }).flatten().map(|f| (f.0, &f.1)).collect()
+}
+
+/// Where each name stands. One that would hide another is left out. What is chosen keeps its
+/// name, at the edge of the window if it lies beyond.
+fn labels(c: &Ctx) -> Vec<Place<Act>> {
+    let run = c.run;
+    let Some(sight) = &run.sight else { return Vec::new() };
+    let [w, h] = c.st.size;
+    let k = c.st.settings.text.max(1.0);
+    let mut taken: Vec<Rect> = Vec::new();
+    let mut out = Vec::new();
+    let mut names = run.stage.labels(sight, &run.camera.now);
+    let chosen = run.choice.place;
+    names.sort_by(|a, b| (Some(b.of) == chosen).cmp(&(Some(a.of) == chosen)).then(b.weight.total_cmp(&a.weight)));
+    // A view may put a number under each name; side by side there is another one beyond the
+    // line.
+    let parted = run.layers.iter().find_map(|l| if let scene::Layer::Parted { at, left, right } = l { Some((*at * w, left, right)) } else { None });
+    let (figures, beyond) = match parted {
+        Some((line, left, right)) => (figures_in(left), Some((line, figures_in(right)))),
+        None => (figures_in(&run.layers), None),
+    };
+    // The face of a cut names its layers: these keys are of rocks and ores.
+    let cut = run.cut.as_ref().and_then(|x| x.face.as_ref());
+    for (l, on_face) in names.iter().map(|l| (l, false)).chain(cut.into_iter().flat_map(|f| f.labels.iter().map(|l| (l, true)))) {
+        let at = Spot::from_m(l.at[0], l.at[1]);
+        let up = l.at[2] - f64::from(sight.land.height(at));
+        let Some(p) = c.st.seen(run, at, up) else { continue };
+        let text = if on_face { c.w(&l.text) } else { l.text.clone() };
+        let look = if l.weight > 0.6 { TextLook::Heading } else { TextLook::Small };
+        let under = l.under.as_ref().or(match l.of {
+            Thing::Town(t) => match &beyond {
+                Some((line, there)) if p[0] > *line => there.get(&t).copied(),
+                _ => figures.get(&t).copied(),
+            },
+            _ => None,
+        });
+        let letters = text.chars().count().max(under.map_or(0, |u| u.chars().count())) as f32;
+        let wide = (letters * if look == TextLook::Heading { 9.0 } else { 7.0 } + 16.0) * k;
+        let high = (if look == TextLook::Heading { 26.0 } else { 21.0 } + if under.is_some() { 15.0 } else { 0.0 }) * k;
+        let mut rect = Rect { x: p[0] - wide / 2.0, y: p[1] - high - 6.0, w: wide, h: high };
+        let is_chosen = Some(l.of) == chosen;
+        if is_chosen { rect.x = rect.x.clamp(4.0, (w - wide - 4.0).max(4.0)); rect.y = rect.y.clamp(4.0, (h - high - 4.0).max(4.0)); }
+        if rect.x + rect.w < 0.0 || rect.y + rect.h < 0.0 || rect.x > w || rect.y > h { continue; }
+        let meets = |o: &Rect| rect.x < o.x + o.w && o.x < rect.x + rect.w && rect.y < o.y + o.h && o.y < rect.y + rect.h;
+        if taken.iter().any(meets) { continue; }
+        taken.push(rect);
+        let act = Act::Choose(l.of);
+        let about = match l.of {
+            Thing::Town(t) => pages::tips::town(c, t),
+            Thing::Bed(b) if on_face => bed_tip(c, b, &l.text),
+            of => match arg_of(of) { Some(a) => tip(kind_word(of)).title(a), None => tip(kind_word(of)) },
+        };
+        let name = El::Term { text, look: if is_chosen { TextLook::Title } else { look }, tip: about, act: Some(act) };
+        let el = match under {
+            Some(u) => column(0.0, vec![name, faint(u.clone())]),
+            None => name,
+        };
+        out.push(place(rect, El::Panel { pad: 3.0, kid: Box::new(el) }));
+    }
+    out
+}
+
+/// The pointer on a seam tells the ore, how deep, how rich, how much is left, who digs it.
+fn bed_tip(c: &Ctx, bed: BedId, key: &str) -> ui::Tip {
+    let about = tip(key.to_string());
+    let Some(lode) = c.sight.land.beds.get(bed) else { return about };
+    let left: f64 = lode.left.iter().map(|a| a.to_f64()).sum();
+    let mut about = about
+        .number(left, Unit::Tonnes)
+        .part("planet.bed.deep_m", f64::from(lode.bed.top_m), Unit::Metres)
+        .part("planet.bed.thick", f64::from(lode.bed.thick_m), Unit::Metres)
+        .part("planet.bed.rich", f64::from(lode.bed.grade[0]), Unit::Share);
+    for (id, w) in c.board().works.iter().filter(|(_, w)| w.lode == Some(bed)).take(2) {
+        about = about.says(Said::new("bed.dug_by").with(Arg::Works(id)).with(Arg::Year(w.since.year()))).place(Thing::Works(id));
+    }
+    about
+}
+
+/// What kind of thing it is: "Works", "Railway", "Open land".
+pub(crate) fn kind_word(thing: Thing) -> &'static str {
+    match thing {
+        Thing::Region => "kind.region",
+        Thing::Town(_) => "kind.town",
+        Thing::Tract(_) => "kind.tract",
+        Thing::Site(_) => "kind.site",
+        Thing::Street(_) => "kind.street",
+        Thing::Link(_) => "kind.link",
+        Thing::Bed(_) => "kind.bed",
+        Thing::Reach(_) => "kind.reach",
+        Thing::Lake(_) => "kind.lake",
+        Thing::Works(_) => "kind.works",
+        Thing::Firm(_) => "kind.firm",
+        Thing::Group(_) => "kind.group",
+        Thing::Bank(_) => "kind.bank",
+        Thing::Project(_) => "kind.project",
+        Thing::Good(_) => "kind.good",
+        Thing::Recipe(_) => "kind.recipe",
+        Thing::Idea(_) => "kind.idea",
+        Thing::Law(_) => "kind.law",
+        Thing::Trade(_) => "kind.trade",
+        Thing::Want(_) => "kind.want",
+        Thing::WayKind(_) => "kind.way_kind",
+        Thing::Plant(_) => "kind.plant",
+        Thing::Animal(_) => "kind.animal",
+    }
+}
+
+// ---------------------------------------------------------------- in the hand, and questions
+
+/// What the next click puts down, or the line of a way that waits to be built.
+fn in_the_hand(c: &Ctx) -> Option<El<Act>> {
+    let run = c.run;
+    let close = || button(c.w("place.let_go"), Act::CloseTool);
+    if let Some(p) = &run.preview {
+        let kind = Arg::WayKind(p.kind);
+        return Some(match &p.plan {
+            None => row(8.0, vec![fill(small(c.say(&Said::new("way.looking").with(kind)))), close()]),
+            Some(None) => row(8.0, vec![fill(El::Text { text: c.say(&Said::new("way.none").with(kind)), look: TextLook::Bad }), close()]),
+            Some(Some((plan, cost))) => {
+                let said = Said::new("way.plan").with(kind).with(Arg::Number(plan.length_m / 1000.0, Unit::Kilometres)).with(Arg::Number(*cost, Unit::Pounds));
+                let bridges = plan.pieces.iter().filter(|x| matches!(x.what, ways::PieceWhat::Bridge | ways::PieceWhat::Viaduct)).count();
+                let tunnels = plan.pieces.iter().filter(|x| x.what == ways::PieceWhat::Tunnel).count();
+                let about = tip("way.plan")
+                    .part("way.length", plan.length_m / 1000.0, Unit::Kilometres)
+                    .part("way.climb", f64::from(plan.climb_m[0]), Unit::Metres)
+                    .part("way.bridges", bridges as f64, Unit::Count)
+                    .part("way.tunnels", tunnels as f64, Unit::Count);
+                let build = Act::Edit(board::EditWhat::Way { kind: p.kind, from: p.ends[0], to: p.ends[1] });
+                row(8.0, vec![fill(term(c.say(&said), TextLook::Body, about)), button(c.w("way.build"), build), close()])
+            }
+        });
+    }
+    let said = match run.placing.as_ref()? {
+        Placing::Town { people } => Said::new("place.town").with(Arg::Number(f64::from(*people), Unit::Count)),
+        Placing::Works { recipe, .. } => Said::new("place.works").with(Arg::Recipe(*recipe)),
+        Placing::Public { build, .. } => Said::new("place.public").with(Arg::Build(*build)),
+        Placing::Way { kind, from: None } => Said::new("place.way.first").with(Arg::WayKind(*kind)),
+        Placing::Way { kind, .. } => Said::new("place.way.second").with(Arg::WayKind(*kind)),
+        Placing::Brush { wide_m, .. } => {
+            let sizes = crate::tool::BRUSHES.iter().enumerate().map(|(n, m)| (c.num(*m, Unit::Metres), Act::Brush(Some(format!("wide.{n}"))), (m - wide_m).abs() < 1.0)).collect();
+            return Some(row(8.0, vec![fill(column(4.0, vec![small(c.w("place.brush")), choices("brush.wide", sizes)])), close()]));
+        }
+    };
+    Some(row(8.0, vec![fill(body(c.say(&said))), close()]))
+}
+
+/// A question with yes and no, in the middle of the window.
+pub(crate) fn ask(st: &State, sure: &Sure) -> Place<Act> {
+    let el = column(12.0, vec![
+        body(st.game_ctx().map_or_else(|| st.say(&sure.asks), |c| c.say(&sure.asks))),
+        row(8.0, vec![spring(), button(st.w("no"), Act::No), button(st.w("yes"), Act::Yes)]),
+    ]);
+    place(st.middle(400.0, 130.0 * st.settings.text.max(1.0)), panel(el))
+}

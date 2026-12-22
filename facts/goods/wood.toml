@@ -1,0 +1,1057 @@
+# Wood and paper: the goods, the ways of making them, and the plants (design pages 6, 7).
+# How the numbers are reckoned stands at the head of food.toml.
+#
+# TIMBER has no recipe. It stands in the woods of living/plants.toml, `fields` fells it, and
+# a chainsaw is a helper there. It is counted in cubic metres of round stem, 700 kg each half
+# dry. Sawn timber is counted in cubic metres too, 550 kg each, dry.
+#
+# FIREWOOD is a tonne of air-dry wood, a fifth water, 15 GJ. An open hearth keeps a fifth of
+# that in the room. It comes split from stems, bound from coppice (living/crops.toml), and as
+# slabs and shavings from every saw and bench.
+#
+# SAWING, hours for a cubic metre of one-inch boards, which is 38 square metres of cut:
+#   two men and a pit saw 36, a frame saw on a stream 5, a steam mill of 1880 2.6, a band mill of
+#   1955 0.9, a mill run by computer 0.12.
+#
+# PAPER, hours a tonne: a vat 1,700, machines of 1850 230, of 1900 45, of 1950 20, of 2000 1.6.
+
+# ================================================================ wood
+
+[[good]]
+key = "timber"
+family = "wood"
+measure = "cubic_metre"
+weight_kg = 700
+bulk_m3 = 1.5
+half_spoiled_days = 2500
+travels = "loose"
+wikipedia = "Lumber"
+burns = { mj = 10500, reaches_c = 1300, smoke = 0.3 }
+mark = "unchecked"
+source = "a cubic metre of stem without its bark, half dry, spruce and oak together; lying in the wet it rots in some ten years. As a fuel, from memory: as firewood, by weight"
+
+[[good]]
+key = "firewood"
+family = "wood"
+weight_kg = 1000
+bulk_m3 = 2.6
+half_spoiled_days = 2500
+travels = "loose"
+serves = { warmth = 3.0 }
+wikipedia = "Firewood"
+burns = { mj = 15000, reaches_c = 1300, smoke = 0.3, carbon = 0.15, ash = 0.01, sulphur = 0.0002, blown_c = 1150 }
+mark = "unchecked"
+source = "15 GJ a tonne, of which an open hearth keeps a fifth; stacked, 380 kg a cubic metre. As a fuel, from memory: air-dry, a fifth water; stoneware and glass were fired with split dry wood at 1,250 to 1,300 degrees"
+
+[[good]]
+key = "sawn_timber"
+family = "wood"
+measure = "cubic_metre"
+weight_kg = 550
+bulk_m3 = 1.1
+travels = "loose"
+wikipedia = "Lumber"
+mark = "unchecked"
+source = "boards and beams, dried"
+
+[[good]]
+key = "bark"
+family = "wood"
+weight_kg = 1000
+bulk_m3 = 4.0
+half_spoiled_days = 1200
+travels = "sacks"
+wikipedia = "Tanbark"
+mark = "unchecked"
+source = "dry, for tanning; a tenth of it tannin when it is oak, spruce, chestnut or wattle, and the game does not tell barks apart"
+
+[[good]]
+key = "plywood"
+family = "wood"
+measure = "cubic_metre"
+weight_kg = 640
+bulk_m3 = 1.08
+travels = "loose"
+common = 1950
+wikipedia = "Plywood"
+mark = "unchecked"
+source = "plywood and pressed board together"
+
+[[recipe]]
+key = "firewood.split"
+makes = { firewood = 1.0 }
+takes = { timber = 1.5 }
+hours = { hauling = 5.5 }
+at_home = true
+wears = { tools = 0.00005 }
+days = 200
+mark = "unchecked"
+source = "sawn and split by one man, two tonnes in a day of eleven hours when the stems lie in the yard; loses water while it dries"
+
+[[recipe]]
+key = "firewood.barked"
+makes = { firewood = 0.9, bark = 0.12 }
+takes = { timber = 1.5 }
+hours = { hauling = 9 }
+at_home = true
+wears = { tools = 0.00006 }
+days = 200
+mark = "unchecked"
+source = "stems peeled in spring before they are cut up, where a tanner pays for the bark"
+
+[[recipe]]
+key = "firewood.saw_bench"
+makes = { firewood = 1.0 }
+takes = { timber = 1.48 }
+hours = { tending = 1.1, hauling = 0.2 }
+moves = [{ tonnes = 1.2, along_m = 20, up_m = 1 }]
+craft = "machine_hand"
+power_kwh = 6
+plant = "sawmill"
+runs_a_year = 9000
+wears = { tools = 0.00003 }
+days = 150
+joins = true
+knows = ["machine_shop"]
+mark = "unchecked"
+source = "a circular saw and a splitting ram, from memory"
+
+[[recipe]]
+key = "sawn_timber.hewn"
+makes = { sawn_timber = 1.0, firewood = 0.6 }
+takes = { timber = 2.1 }
+hours = { tending = 38, hauling = 8 }
+craft = "carpenter"
+at_home = true
+wears = { tools = 0.0003 }
+days = 200
+mark = "unchecked"
+source = "riven with wedges and squared with axe and adze: beams quickly, boards slowly and wastefully; as a mixture"
+
+[[recipe]]
+key = "sawn_timber.pit_saw"
+makes = { sawn_timber = 1.0, firewood = 0.35, bark = 0.04 }
+takes = { timber = 1.6 }
+hours = { hauling = 34, judging = 0.5 }
+moves = [{ tonnes = 1.7, along_m = 30, up_m = 1 }]
+craft = "carpenter"
+plant = "saw_pit"
+runs_a_year = 80
+wears = { tools = 0.0003 }
+days = 200
+mark = "unchecked"
+source = "two sawyers cut some 200 square feet of deal in a day of ten hours, less of oak. Hard pulling, so it counts as hauling, but it cannot be hurried by a barrow"
+
+[[recipe]]
+key = "sawn_timber.frame_saw"
+makes = { sawn_timber = 1.0, firewood = 0.4, bark = 0.05 }
+takes = { timber = 1.7 }
+hours = { tending = 2.6, judging = 0.1 }
+moves = [{ tonnes = 1.8, along_m = 40, up_m = 2 }]
+craft = "machine_hand"
+power_kwh = 26
+plant = "sawmill"
+runs_a_year = 1000
+wears = { tools = 0.0001 }
+days = 200
+joins = true
+mark = "unchecked"
+source = "Dutch and Norwegian saw blades in a frame, driven by wind or stream, known since the Middle Ages; thick blades, so more dust"
+
+[[recipe]]
+key = "sawn_timber.circular"
+makes = { sawn_timber = 1.0, firewood = 0.42, bark = 0.05 }
+takes = { timber = 1.72 }
+hours = { tending = 1.5, judging = 0.06 }
+moves = [{ tonnes = 1.8, along_m = 60, up_m = 2 }]
+craft = "machine_hand"
+power_kwh = 34
+plant = "sawmill"
+runs_a_year = 5000
+wears = { tools = 0.0001, steel = 0.0001 }
+days = 150
+joins = true
+knows = ["machine_shop", "high_pressure_engine"]
+mark = "unchecked"
+source = "steam mills of the northern woods about 1880, their own slabs under the boiler; reckoned at a thousand board feet in six hours of work"
+
+[[recipe]]
+key = "sawn_timber.band"
+makes = { sawn_timber = 1.0, firewood = 0.32, bark = 0.05 }
+takes = { timber = 1.56 }
+hours = { tending = 0.55, judging = 0.04 }
+moves = [{ tonnes = 0.5, along_m = 60, up_m = 1 }]
+craft = "machine_hand"
+heat_mj = 1300
+heat_c = 90
+power_kwh = 60
+plant = "sawmill"
+runs_a_year = 12000
+wears = { steel = 0.0001 }
+days = 8
+joins = true
+knows = ["machine_shop", "induction_motor", "cheap_steel"]
+mark = "unchecked"
+source = "band saws and drying rooms, from memory of about 1955"
+
+[[recipe]]
+key = "sawn_timber.scanned"
+makes = { sawn_timber = 1.0, firewood = 0.3, bark = 0.05 }
+takes = { timber = 1.5 }
+hours = { tending = 0.08, judging = 0.01 }
+moves = [{ tonnes = 0.1, along_m = 60, up_m = 1 }]
+craft = "machine_hand"
+heat_mj = 1100
+heat_c = 90
+power_kwh = 75
+plant = "sawmill"
+runs_a_year = 50000
+wears = { steel = 0.0001 }
+days = 5
+joins = true
+knows = ["machine_shop", "induction_motor", "computer_works", "microprocessor"]
+mark = "unchecked"
+source = "each stem measured by light and cut for the best boards; from memory of about 2005"
+
+[[recipe]]
+key = "plywood.peeled"
+makes = { plywood = 1.0, firewood = 0.7 }
+takes = { timber = 2.4, milk = 0.3, lime = 0.01 }
+hours = { tending = 17, judging = 0.4 }
+moves = [{ tonnes = 1.8, along_m = 60, up_m = 1 }]
+craft = "machine_hand"
+heat_mj = 4500
+heat_c = 110
+power_kwh = 120
+plant = "sawmill"
+runs_a_year = 1800
+wears = { tool_steel = 0.0001 }
+days = 5
+joins = true
+knows = ["plywood", "machine_shop"]
+mark = "unchecked"
+source = "sheets turned off a steamed log and glued crosswise with the curd of milk; from memory of about 1920"
+
+[[recipe]]
+key = "plywood.pressed_hot"
+makes = { plywood = 1.0, firewood = 0.55 }
+takes = { timber = 2.15, coal_tar = 0.05, ammonia = 0.01 }
+hours = { tending = 6.5, judging = 0.2 }
+moves = [{ tonnes = 0.6, along_m = 80, up_m = 1 }]
+craft = "machine_hand"
+heat_mj = 5000
+heat_c = 140
+power_kwh = 190
+plant = "sawmill"
+runs_a_year = 6000
+wears = { tool_steel = 0.0001 }
+days = 2
+joins = true
+knows = ["plywood", "plastics", "induction_motor"]
+mark = "unchecked"
+source = "resin glue that stands the weather, from memory of about 1955"
+
+[[recipe]]
+key = "plywood.chipboard"
+makes = { plywood = 1.0 }
+takes = { firewood = 0.72, ammonia = 0.03, natural_gas = 0.05 }
+hours = { tending = 1.3, judging = 0.07 }
+moves = [{ tonnes = 0.4, along_m = 80, up_m = 1 }]
+craft = "machine_hand"
+heat_mj = 2600
+heat_c = 200
+power_kwh = 160
+plant = "sawmill"
+runs_a_year = 25000
+wears = { tool_steel = 0.0001 }
+days = 1
+joins = true
+knows = ["plywood", "plastics", "induction_motor", "ammonia_from_air"]
+mark = "unchecked"
+source = "chips and sawdust under a hot press, with a glue made of ammonia and gas; from memory of about 1975"
+
+# ================================================================ things made of boards
+
+[[good]]
+key = "barrels_boxes"
+family = "wood"
+weight_kg = 1000
+bulk_m3 = 7.0
+half_spoiled_days = 4000
+travels = "loose"
+serves = { home_things = 100 }
+lasts_years = 6
+wikipedia = "Barrel"
+mark = "unchecked"
+source = "casks, tubs, crates, baskets and pallets, empty: 25 casks of 40 kg. In a house a pail or a basket of 5 to 10 kg is one plain thing"
+
+[[good]]
+key = "furniture"
+family = "wood"
+weight_kg = 1000
+bulk_m3 = 7.0
+travels = "boxed"
+serves = { home_things = 160 }
+lasts_years = 25
+novelty = true
+wikipedia = "Furniture"
+mark = "unchecked"
+source = "a chair of 5 kg is one plain thing, a table of 25 or a bed of 40 worth three or four"
+
+[[recipe]]
+key = "barrels_boxes.home"
+makes = { barrels_boxes = 1.0 }
+takes = { firewood = 1.25 }
+hours = { tending = 330 }
+craft = "servant"
+at_home = true
+wears = { tools = 0.0002 }
+mark = "unchecked"
+source = "baskets of split willow and hazel from the coppice, 2 kg and seven hours each with the cutting and peeling"
+
+[[recipe]]
+key = "barrels_boxes.cooper"
+makes = { barrels_boxes = 1.0, firewood = 0.35 }
+takes = { sawn_timber = 2.4, wrought_iron = 0.07 }
+hours = { tending = 145, judging = 2 }
+craft = "carpenter"
+heat_mj = 800
+heat_c = 200
+plant = "workshop"
+runs_a_year = 68
+wears = { tools = 0.0008 }
+mark = "unchecked"
+source = "a cask of 40 kg in five or six hours; the shavings heat it for bending"
+
+[[recipe]]
+key = "barrels_boxes.crates"
+makes = { barrels_boxes = 1.0, firewood = 0.1 }
+takes = { sawn_timber = 1.95, nails_screws = 0.025 }
+hours = { tending = 26, judging = 0.5 }
+moves = [{ tonnes = 2.1, along_m = 40, up_m = 1 }]
+craft = "machine_hand"
+power_kwh = 45
+plant = "joinery"
+runs_a_year = 900
+wears = { tools = 0.00005 }
+knows = ["machine_shop"]
+mark = "unchecked"
+source = "boxes nailed by machine, and staves cut and bent by machine, about 1900"
+
+[[recipe]]
+key = "barrels_boxes.pallets"
+makes = { barrels_boxes = 1.0, firewood = 0.06 }
+takes = { sawn_timber = 1.88, nails_screws = 0.03 }
+hours = { tending = 3.2, judging = 0.1 }
+moves = [{ tonnes = 0.5, along_m = 40, up_m = 1 }]
+craft = "machine_hand"
+power_kwh = 40
+plant = "joinery"
+runs_a_year = 7000
+wears = { steel = 0.0001 }
+knows = ["forklift_pallet", "induction_motor"]
+mark = "unchecked"
+source = "a pallet of 22 kg in four or five minutes of somebody's time"
+
+[[recipe]]
+key = "barrels_boxes.plastic"
+makes = { barrels_boxes = 1.0 }
+takes = { polyethylene = 1.04 }
+hours = { tending = 9, judging = 0.3 }
+craft = "machine_hand"
+power_kwh = 900
+plant = "joinery"
+runs_a_year = 4000
+knows = ["plastics", "induction_motor"]
+mark = "unchecked"
+source = "crates and drums, weight for weight; one of them outlives several of wood, which the game does not see"
+
+[[recipe]]
+key = "furniture.home"
+makes = { furniture = 1.0, firewood = 0.55 }
+takes = { timber = 2.6 }
+hours = { tending = 700, hauling = 40 }
+craft = "carpenter"
+at_home = true
+wears = { tools = 0.002 }
+days = 200
+mark = "unchecked"
+source = "stools, benches, chests and beds with axe, knife and auger, by a farmer in winter: a stool of 5 kg in four hours"
+
+[[recipe]]
+key = "furniture.joiner"
+makes = { furniture = 1.0, firewood = 0.4 }
+takes = { sawn_timber = 2.55, nails_screws = 0.008, hides = 0.02 }
+hours = { tending = 980, judging = 15 }
+craft = "carpenter"
+plant = "workshop"
+runs_a_year = 10
+wears = { tools = 0.004, vegetable_oil = 0.01 }
+mark = "unchecked"
+source = "a rush chair in six hours, a chest of drawers of 45 kg in fifty; the hides are boiled to glue. Wood machines are a helper to this trade"
+
+[[recipe]]
+key = "furniture.factory"
+makes = { furniture = 1.0, firewood = 0.35 }
+takes = { sawn_timber = 2.35, cotton_cloth = 0.015, nails_screws = 0.015, iron_wire = 0.02 }
+hours = { tending = 210, judging = 6 }
+moves = [{ tonnes = 2.4, along_m = 80, up_m = 4 }]
+craft = "machine_hand"
+heat_mj = 2500
+heat_c = 90
+power_kwh = 260
+plant = "joinery"
+runs_a_year = 110
+wears = { tools = 0.0006, paint = 0.02 }
+knows = ["machine_shop", "high_pressure_engine"]
+mark = "unchecked"
+source = "Grand Rapids and High Wycombe about 1895: bent, carved and planed by machine, put together by hand"
+
+[[recipe]]
+key = "furniture.board"
+makes = { furniture = 1.0 }
+takes = { plywood = 1.35, sawn_timber = 0.25, steel = 0.03, nylon_cloth = 0.01, polyethylene = 0.03 }
+hours = { tending = 32, judging = 2 }
+moves = [{ tonnes = 1.2, along_m = 100, up_m = 2 }]
+craft = "machine_hand"
+heat_mj = 1500
+heat_c = 90
+power_kwh = 330
+plant = "joinery"
+runs_a_year = 800
+wears = { carbide = 0.00001, paint = 0.02, cardboard = 0.07 }
+knows = ["plywood", "plastics", "induction_motor", "forklift_pallet"]
+mark = "unchecked"
+source = "coated board in flat packets that the buyer screws together; from memory of about 1980"
+
+[[recipe]]
+key = "furniture.steel_tube"
+makes = { furniture = 1.0 }
+takes = { pipes = 0.62, sheet_tinplate = 0.25, cotton_cloth = 0.06, plywood = 0.2 }
+hours = { tending = 60, judging = 3 }
+moves = [{ tonnes = 1.1, along_m = 80, up_m = 2 }]
+craft = "machine_hand"
+heat_mj = 3000
+heat_c = 180
+power_kwh = 350
+plant = "joinery"
+runs_a_year = 420
+wears = { paint = 0.03, tools = 0.0002 }
+knows = ["cheap_steel", "machine_shop", "induction_motor"]
+mark = "unchecked"
+source = "beds, chairs and cupboards for a country short of wood, and for offices; from memory of about 1930"
+
+# ================================================================ paper
+
+[[good]]
+key = "wood_pulp"
+family = "wood"
+weight_kg = 1000
+bulk_m3 = 1.4
+travels = "loose"
+common = 1880
+wikipedia = "Pulp (paper)"
+mark = "unchecked"
+source = "in pressed sheets, a tenth water"
+
+[[good]]
+key = "paper"
+family = "wood"
+weight_kg = 1000
+bulk_m3 = 1.5
+travels = "boxed"
+serves = { home_things = 300 }
+wikipedia = "Paper"
+mark = "unchecked"
+source = "in reams or reels; at home wrapping, wallpaper and tissue, three kilograms of it to one plain thing"
+
+[[good]]
+key = "cardboard"
+family = "wood"
+weight_kg = 1000
+bulk_m3 = 5.0
+travels = "loose"
+common = 1910
+wikipedia = "Cardboard"
+mark = "unchecked"
+source = "boxes folded flat, and board"
+
+[[good]]
+key = "books_newspapers"
+family = "wood"
+weight_kg = 1000
+bulk_m3 = 1.7
+travels = "boxed"
+serves = { news_company = 300 }
+novelty = true
+wikipedia = "Newspaper"
+mark = "unchecked"
+source = "a kilogram is ten newspapers or two books, and gives some thirty hours of reading, counting those it is handed on to"
+
+[[recipe]]
+key = "wood_pulp.ground"
+makes = { wood_pulp = 1.0, bark = 0.12 }
+takes = { timber = 2.5 }
+hours = { tending = 9, judging = 0.3 }
+moves = [{ tonnes = 2.8, along_m = 60, up_m = 2 }]
+craft = "machine_hand"
+power_kwh = 1700
+plant = "pulp_mill"
+runs_a_year = 9000
+wears = { building_stone = 0.002 }
+water_m3 = 60
+days = 1
+joins = true
+knows = ["wood_pulp"]
+mark = "unchecked"
+source = "logs held against a wet grindstone, so works stand at waterfalls; makes newsprint that turns yellow. Half of a stem is water"
+
+[[recipe]]
+key = "wood_pulp.sulphite"
+makes = { wood_pulp = 1.0, bark = 0.2 }
+takes = { timber = 5.0, sulphur = 0.12, limestone = 0.15 }
+hours = { tending = 14, judging = 0.6 }
+moves = [{ tonnes = 4.5, along_m = 80, up_m = 4 }]
+craft = "machine_hand"
+heat_mj = 19000
+heat_c = 140
+power_kwh = 450
+plant = "pulp_mill"
+runs_a_year = 6000
+wears = { lead = 0.0005, firebrick = 0.004, chlorine_bleach = 0.05 }
+water_m3 = 220
+days = 2
+joins = true
+knows = ["wood_pulp", "high_pressure_engine", "cheap_steel"]
+mark = "unchecked"
+source = "chips cooked in acid liquor, from about 1880; half of the wood goes down the river"
+
+[[recipe]]
+key = "wood_pulp.kraft"
+makes = { wood_pulp = 1.0, bark = 0.2 }
+takes = { timber = 4.9, soda_potash = 0.05, sulphur = 0.02, limestone = 0.03 }
+hours = { tending = 2.4, judging = 0.15 }
+moves = [{ tonnes = 1.2, along_m = 80, up_m = 4 }]
+craft = "machine_hand"
+heat_mj = 3500
+heat_c = 170
+power_kwh = 650
+plant = "pulp_mill"
+runs_a_year = 20000
+wears = { stainless_steel = 0.0002, chlorine_bleach = 0.03 }
+water_m3 = 60
+days = 1
+joins = true
+knows = ["wood_pulp", "high_pressure_engine", "induction_motor", "stainless_steel"]
+mark = "unchecked"
+source = "strong brown pulp for sacks and boxes; the spent liquor is burnt, which gives back the soda and most of the heat. From memory of about 1970"
+
+[[recipe]]
+key = "wood_pulp.straw"
+makes = { wood_pulp = 1.0 }
+takes = { straw = 2.5, soda_potash = 0.16, lime = 0.1 }
+hours = { tending = 17, judging = 0.6 }
+moves = [{ tonnes = 3.7, along_m = 60, up_m = 3 }]
+craft = "machine_hand"
+heat_mj = 15000
+heat_c = 140
+power_kwh = 420
+plant = "pulp_mill"
+runs_a_year = 5000
+wears = { chlorine_bleach = 0.06 }
+water_m3 = 200
+days = 1
+joins = true
+knows = ["paper_machine", "alkali_works"]
+mark = "unchecked"
+source = "straw and reeds boiled with soda, for a country without woods; from about 1860"
+
+[[recipe]]
+key = "paper.home"
+makes = { paper = 1.0 }
+takes = { hemp = 1.35 }
+hours = { tending = 3600, hauling = 600 }
+at_home = true
+wears = { lime = 0.2, flour = 0.05 }
+water_m3 = 250
+days = 60
+mark = "unchecked"
+source = "bast, hemp or rags softened in lime, beaten with mallets and lifted on a screen of split bamboo or grass, as in China for two thousand years: some 3 kg in a day"
+
+[[recipe]]
+key = "paper.vat"
+makes = { paper = 1.0 }
+takes = { rags = 1.4, hides = 0.06 }
+hours = { tending = 1650, judging = 25 }
+moves = [{ tonnes = 6, along_m = 30, up_m = 6 }]
+craft = "machine_hand"
+heat_mj = 6000
+heat_c = 80
+power_kwh = 1300
+plant = "paper_mill"
+runs_a_year = 22
+wears = { woollen_cloth = 0.01, copper = 0.0005 }
+water_m3 = 300
+days = 40
+mark = "unchecked"
+source = "one vat with a dozen people, women sorting rags among them: 70 to 80 kg a day. The hides are boiled to size"
+
+[[recipe]]
+key = "paper.vat_hemp"
+makes = { paper = 1.0 }
+takes = { hemp = 1.3, hides = 0.06 }
+hours = { tending = 1750, judging = 25 }
+moves = [{ tonnes = 6, along_m = 30, up_m = 6 }]
+craft = "machine_hand"
+heat_mj = 9000
+heat_c = 100
+power_kwh = 1700
+plant = "paper_mill"
+runs_a_year = 20
+wears = { woollen_cloth = 0.01, copper = 0.0005, lime = 0.1 }
+water_m3 = 320
+days = 40
+mark = "unchecked"
+source = "as paper.vat, from new hemp and tow where rags run short"
+
+[[recipe]]
+key = "paper.machine_rags"
+makes = { paper = 1.0 }
+takes = { rags = 1.32, china_clay = 0.05 }
+hours = { tending = 215, judging = 7 }
+moves = [{ tonnes = 5, along_m = 50, up_m = 4 }]
+craft = "machine_hand"
+heat_mj = 22000
+heat_c = 110
+power_kwh = 1100
+plant = "paper_works"
+runs_a_year = 900
+wears = { woollen_cloth = 0.004, copper_wire = 0.001, chlorine_bleach = 0.06, soda_potash = 0.05 }
+water_m3 = 250
+days = 4
+joins = true
+knows = ["paper_machine"]
+mark = "unchecked"
+source = "Fourdrinier's endless wire with steam-heated drums, about 1850; most of the hands still sort and cut rags"
+
+[[recipe]]
+key = "paper.machine_pulp"
+makes = { paper = 1.0 }
+takes = { wood_pulp = 0.97, china_clay = 0.09 }
+hours = { tending = 32, judging = 1.5 }
+moves = [{ tonnes = 3, along_m = 60, up_m = 3 }]
+craft = "machine_hand"
+heat_mj = 13000
+heat_c = 110
+power_kwh = 700
+plant = "paper_works"
+runs_a_year = 4000
+wears = { woollen_cloth = 0.0015, copper_wire = 0.0004 }
+water_m3 = 120
+days = 1
+joins = true
+knows = ["paper_machine", "wood_pulp", "cheap_steel"]
+mark = "unchecked"
+source = "newsprint and writing paper about 1900"
+
+[[recipe]]
+key = "paper.motor_driven"
+makes = { paper = 1.0 }
+takes = { wood_pulp = 0.9, china_clay = 0.15 }
+hours = { tending = 8.5, judging = 0.6 }
+moves = [{ tonnes = 1, along_m = 80, up_m = 2 }]
+craft = "machine_hand"
+heat_mj = 8000
+heat_c = 130
+power_kwh = 650
+plant = "paper_works"
+runs_a_year = 14000
+wears = { nylon_cloth = 0.0006, steel = 0.0003 }
+water_m3 = 50
+days = 1
+joins = true
+knows = ["paper_machine", "wood_pulp", "induction_motor"]
+mark = "unchecked"
+source = "from memory of about 1955"
+
+[[recipe]]
+key = "paper.computer_run"
+makes = { paper = 1.0 }
+takes = { wood_pulp = 0.8, limestone = 0.27 }
+hours = { tending = 0.7, judging = 0.12 }
+moves = [{ tonnes = 0.3, along_m = 80, up_m = 1 }]
+craft = "machine_hand"
+heat_mj = 5500
+heat_c = 140
+power_kwh = 600
+plant = "paper_works"
+runs_a_year = 70000
+wears = { nylon_cloth = 0.0003, steel = 0.0003 }
+water_m3 = 12
+days = 1
+joins = true
+knows = ["paper_machine", "wood_pulp", "induction_motor", "computer_works"]
+mark = "unchecked"
+source = "a machine ten metres wide running at 90 km an hour; from memory of about 2000"
+
+[[recipe]]
+key = "paper.recycled"
+makes = { paper = 1.0 }
+takes = { rags = 1.22 }
+hours = { tending = 3.0, judging = 0.3 }
+moves = [{ tonnes = 2, along_m = 80, up_m = 2 }]
+craft = "machine_hand"
+heat_mj = 5500
+heat_c = 130
+power_kwh = 700
+plant = "paper_works"
+runs_a_year = 40000
+wears = { nylon_cloth = 0.0004, soda_potash = 0.02, soap = 0.01 }
+water_m3 = 15
+days = 1
+joins = true
+knows = ["paper_machine", "induction_motor", "computer_works"]
+mark = "unchecked"
+source = "old paper washed free of ink; it stands among the rags"
+
+[[recipe]]
+key = "cardboard.straw"
+makes = { cardboard = 1.0 }
+takes = { straw = 1.5, lime = 0.1 }
+hours = { tending = 38, judging = 1 }
+moves = [{ tonnes = 2.6, along_m = 60, up_m = 2 }]
+craft = "machine_hand"
+heat_mj = 13000
+heat_c = 120
+power_kwh = 450
+plant = "paper_works"
+runs_a_year = 3000
+wears = { woollen_cloth = 0.001 }
+water_m3 = 80
+days = 2
+joins = true
+knows = ["paper_machine", "machine_shop"]
+mark = "unchecked"
+source = "strawboard, from about 1860"
+
+[[recipe]]
+key = "cardboard.pulp"
+makes = { cardboard = 1.0 }
+takes = { wood_pulp = 0.75, rags = 0.32, flour = 0.02 }
+hours = { tending = 17, judging = 0.8 }
+moves = [{ tonnes = 2, along_m = 80, up_m = 2 }]
+craft = "machine_hand"
+heat_mj = 10000
+heat_c = 130
+power_kwh = 450
+plant = "paper_works"
+runs_a_year = 7000
+wears = { steel = 0.0002 }
+water_m3 = 40
+days = 1
+joins = true
+knows = ["paper_machine", "wood_pulp", "cheap_steel"]
+mark = "unchecked"
+source = "corrugated and folded into boxes; from memory of about 1920"
+
+[[recipe]]
+key = "cardboard.recycled"
+makes = { cardboard = 1.0 }
+takes = { rags = 0.95, wood_pulp = 0.15, flour = 0.03 }
+hours = { tending = 3.5, judging = 0.25 }
+moves = [{ tonnes = 1.5, along_m = 80, up_m = 1 }]
+craft = "machine_hand"
+heat_mj = 6000
+heat_c = 140
+power_kwh = 420
+plant = "paper_works"
+runs_a_year = 35000
+wears = { steel = 0.0002 }
+water_m3 = 8
+days = 1
+joins = true
+knows = ["paper_machine", "wood_pulp", "induction_motor", "computer_works"]
+mark = "unchecked"
+source = "from old boxes, which stand among the rags; from memory of about 2000"
+
+[[recipe]]
+key = "books_newspapers.copied"
+makes = { books_newspapers = 1.0 }
+takes = { paper = 1.02 }
+hours = { clerking = 200000 }
+at_home = true
+mark = "worked_out"
+source = "2,500 books of 400 grams and 100,000 words each, written with a pen at 1,200 words an hour. Nobody pays for it where there is a press"
+
+[[recipe]]
+key = "books_newspapers.hand_press"
+makes = { books_newspapers = 1.0, rags = 0.05 }
+takes = { paper = 1.06, leather = 0.01 }
+hours = { tending = 2800, judging = 350 }
+craft = "printer"
+plant = "printing_works"
+runs_a_year = 20
+wears = { lead = 0.004, vegetable_oil = 0.012 }
+days = 20
+mark = "unchecked"
+source = "55,000 sheets of demy, both sides, at 250 an hour by two men: 880 hours. The setting of 55 sheets for an edition of a thousand: 1,200. Folding, sewing and binding: 700. Writing and mending the text stands as judging. Presses of later kinds are helpers to this trade"
+
+[[recipe]]
+key = "books_newspapers.rotary"
+makes = { books_newspapers = 1.0, rags = 0.05 }
+takes = { paper = 1.06 }
+hours = { tending = 130, judging = 45 }
+moves = [{ tonnes = 2.2, along_m = 80, up_m = 4 }]
+craft = "machine_hand"
+power_kwh = 160
+plant = "press_hall"
+runs_a_year = 3000
+wears = { lead = 0.001, coal_tar = 0.01, lubricating_oil = 0.008 }
+days = 1
+knows = ["steam_press", "paper_machine", "cheap_steel"]
+mark = "unchecked"
+source = "a city newspaper about 1900: paper from the reel, printed on both sides, cut and folded; three hundred people for 3,500 t a year with reporters and typesetters"
+
+[[recipe]]
+key = "books_newspapers.offset"
+makes = { books_newspapers = 1.0, rags = 0.05 }
+takes = { paper = 1.06 }
+hours = { tending = 24, judging = 26 }
+moves = [{ tonnes = 2.2, along_m = 80, up_m = 2 }]
+craft = "machine_hand"
+power_kwh = 330
+plant = "press_hall"
+runs_a_year = 9000
+wears = { aluminium = 0.002, coal_tar_dyes = 0.004, fuel_oil = 0.012, polyethylene = 0.002 }
+days = 1
+knows = ["steam_press", "paper_machine", "desk_computer", "photography"]
+mark = "unchecked"
+source = "pages made up on a screen, printed in colour from thin plates; from memory of about 1995"
+
+# ================================================================ the plants
+
+[[build]]
+key = "saw_pit"
+kind = "plant"
+size_is = "one pit for two sawyers, 80 cubic metres of boards a year"
+parts = [
+  { key = "pit and frame", goods = { timber = 1.6 }, grows = "volume", years = 12 },
+]
+hours = { hauling = 45, tending = 20 }
+craft = "carpenter"
+floor_m2 = 25
+yard_m2 = 200
+steepest = 0.2
+weighs_t_m2 = 1
+months = 0.5
+sizes = [0.5, 6]
+mark = "unchecked"
+source = "a hole two metres deep with a frame over it, begun with a spade and an axe"
+
+[[build]]
+key = "sawmill"
+kind = "plant"
+size_is = "an open hall with a frame of blades, 1,000 cubic metres a year by water and more by steam"
+parts = [
+  { key = "posts and sides", goods = { timber = 38, sawn_timber = 14, nails_screws = 0.15 }, grows = "skin", years = 40 },
+  { key = "roof", asks = { roof_hall = 420 }, goods = { sawn_timber = 9 }, grows = "volume", years = 30 },
+  { key = "saws and carriage", goods = { machinery = 5.5, timber = 6 }, asks = { edge_saw = 12 }, grows = "volume", years = 18 },
+]
+hours = { tending = 1900, hauling = 300, judging = 80 }
+craft = "carpenter"
+floor_m2 = 400
+yard_m2 = 5000
+steepest = 0.05
+weighs_t_m2 = 1.5
+months = 5
+sizes = [0.25, 60]
+crew = { tending = 1600, judging = 500 }
+storeys = [1, 2]
+mark = "unchecked"
+source = "roofed with its own boards. The wheel or engine comes with the power the recipes ask for. From memory of Norwegian and American mills"
+
+[[build]]
+key = "joinery"
+kind = "plant"
+size_is = "ten benches and as many machines, 25,000 hours a year"
+parts = [
+  { key = "walls", asks = { wall_mill = 320 }, grows = "skin", years = 80 },
+  { key = "roof", asks = { roof_hall = 350 }, goods = { roof_tiles = 18 }, grows = "volume", years = 45 },
+  { key = "windows", asks = { window_house = 60 }, grows = "volume", years = 40 },
+  { key = "machines and benches", goods = { machinery = 9, sawn_timber = 4, tools = 0.5 }, grows = "volume", years = 18 },
+]
+hours = { tending = 2600, judging = 150 }
+craft = "mason"
+floor_m2 = 350
+yard_m2 = 900
+steepest = 0.06
+weighs_t_m2 = 3
+months = 6
+sizes = [0.2, 80]
+crew = { judging = 1500 }
+knows = ["machine_shop"]
+storeys = [1, 4]
+mark = "unchecked"
+source = "nearest kin: workshop of machine.toml, with planers and saws"
+
+[[build]]
+key = "paper_mill"
+kind = "plant"
+size_is = "one vat with its beaters and drying loft, 22 t of paper a year"
+parts = [
+  { key = "walls", asks = { wall_mill = 420 }, grows = "skin", years = 110 },
+  { key = "roof", asks = { roof_hall = 260 }, goods = { roof_tiles = 14 }, grows = "volume", years = 50 },
+  { key = "floors and shutters", asks = { beam_floor = 45 }, goods = { sawn_timber = 16 }, grows = "volume", years = 70 },
+  { key = "windows", asks = { window_house = 25 }, grows = "volume", years = 40 },
+  { key = "beater, vat and presses", goods = { timber = 9, cast_iron = 1.4, wrought_iron = 0.7, copper = 0.25, lead = 0.2 }, asks = { vessel_vat = 14 }, grows = "volume", years = 20 },
+]
+hours = { tending = 2700, judging = 150 }
+craft = "carpenter"
+floor_m2 = 250
+yard_m2 = 500
+steepest = 0.08
+weighs_t_m2 = 4
+months = 8
+sizes = [0.5, 12]
+crew = { judging = 1500 }
+storeys = [2, 4]
+mark = "unchecked"
+source = "from memory of English and Dutch paper mills: clean water below, sheets hung under the roof"
+
+[[build]]
+key = "paper_works"
+kind = "plant"
+size_is = "one machine of the middle of the nineteenth century, two metres wide"
+parts = [
+  { key = "walls", asks = { wall_mill = 1500 }, grows = "skin", years = 80 },
+  { key = "roof", asks = { roof_hall = 1700 }, goods = { roof_tiles = 85 }, grows = "volume", years = 45 },
+  { key = "windows", asks = { window_hall = 180 }, grows = "volume", years = 35 },
+  { key = "beaters and chests", asks = { vessel_vat = 180 }, goods = { machinery = 35 }, grows = "volume", years = 25 },
+  { key = "machine and drying drums", goods = { machinery = 95, copper = 1.0, pipes = 6 }, grows = "volume", years = 25 },
+]
+hours = { tending = 13000, judging = 1800 }
+craft = "fitter"
+floor_m2 = 1700
+yard_m2 = 5000
+steepest = 0.03
+weighs_t_m2 = 5
+months = 12
+sizes = [0.3, 40]
+crew = { tending = 8000, judging = 5000 }
+knows = ["paper_machine"]
+storeys = [1, 2]
+mark = "unchecked"
+source = "from memory; later machines run faster in the same frame, and are larger as well: that is the size"
+
+[[build]]
+key = "pulp_mill"
+kind = "plant"
+size_is = "grinders or boilers for 6,000 to 9,000 t of pulp a year"
+parts = [
+  { key = "walls", asks = { wall_mill = 1300 }, grows = "skin", years = 60 },
+  { key = "roof", asks = { roof_hall = 1400 }, goods = { roof_tiles = 70 }, grows = "volume", years = 40 },
+  { key = "boilers and tanks", asks = { vessel_tank = 420 }, goods = { steel = 45, firebrick = 25, pipes = 18, lead = 4 }, grows = "volume", years = 22 },
+  { key = "grinders, chippers and screens", goods = { machinery = 130, building_stone = 6 }, grows = "volume", years = 22 },
+]
+hours = { tending = 21000, judging = 2500 }
+craft = "fitter"
+floor_m2 = 1500
+yard_m2 = 15000
+steepest = 0.03
+weighs_t_m2 = 6
+months = 14
+sizes = [0.2, 60]
+crew = { tending = 9000, judging = 5000 }
+knows = ["paper_machine"]
+storeys = [1, 4]
+mark = "unchecked"
+source = "nearest kin: paper_works; the works of 2000 is forty times as large"
+
+[[build]]
+key = "printing_works"
+kind = "plant"
+size_is = "six hand presses with their type, 20 t of books and papers a year"
+parts = [
+  { key = "walls", asks = { wall_cottage = 260 }, grows = "skin", years = 100 },
+  { key = "roof", asks = { roof_house = 130 }, goods = { roof_tiles = 7 }, grows = "volume", years = 50 },
+  { key = "floors", asks = { beam_floor = 24 }, goods = { sawn_timber = 6 }, grows = "volume", years = 90 },
+  { key = "windows", asks = { window_house = 28 }, grows = "volume", years = 40 },
+  { key = "presses", goods = { printing_press = 6 }, grows = "volume", years = 40 },
+  { key = "type and cases", goods = { lead = 2.2, antimony = 0.4, sawn_timber = 3 }, grows = "volume", years = 12 },
+]
+hours = { tending = 1100, judging = 60 }
+craft = "mason"
+floor_m2 = 120
+yard_m2 = 40
+steepest = 0.1
+weighs_t_m2 = 4
+months = 5
+sizes = [0.15, 25]
+crew = { judging = 2500 }
+storeys = [2, 4]
+mark = "unchecked"
+source = "from memory of an eighteenth-century house with some twenty-five people"
+
+[[build]]
+key = "press_hall"
+kind = "plant"
+size_is = "two rotary presses with their typesetting, 3,000 t a year in 1900"
+parts = [
+  { key = "walls", asks = { wall_mill = 1900 }, grows = "skin", years = 90 },
+  { key = "roof", asks = { roof_hall = 900 }, goods = { roof_tiles = 45 }, grows = "volume", years = 45 },
+  { key = "floors", asks = { beam_hall = 55 }, goods = { sawn_timber = 60 }, grows = "volume", years = 70 },
+  { key = "windows", asks = { window_house = 320 }, grows = "volume", years = 40 },
+  { key = "presses and casting machines", goods = { machinery = 170, lead = 12, antimony = 2, copper_wire = 1.0 }, grows = "volume", years = 22 },
+]
+hours = { tending = 21000, judging = 2500 }
+craft = "fitter"
+floor_m2 = 900
+yard_m2 = 600
+steepest = 0.05
+weighs_t_m2 = 9
+months = 12
+sizes = [0.1, 15]
+crew = { tending = 14000, judging = 30000 }
+knows = ["steam_press", "machine_shop"]
+storeys = [2, 6]
+mark = "unchecked"
+source = "from memory of a city newspaper; the many hours of judging are its reporters and editors"
+
+# ================================================================ machines in the woods
+#
+# Felling, trimming and dragging are done by a `farmhand` as hauling (2.5 to 4 hours a cubic
+# metre with axe and horse), so these stand at that trade and at the splitting of
+# firewood. They are for the woods and not for the plough: a team or a tractor beats both
+# there, so nobody will be led astray.
+
+[[helper]]
+key = "chainsaw"
+good = "chainsaw"
+task = "hauling"
+at = ["farmhand", "firewood"]
+does = ["fell"]
+share = 0.75
+does_hours = 5.0
+minding = { tending = 1.0 }
+life_hours = 3000.0
+burns = { petrol = 0.0009 }
+upkeep_share = 1.0
+knows = ["gas_engine", "high_speed_steel"]
+mark = "unchecked"
+source = "WOODS: a feller with a saw of 1955 lays, trims and cuts up five times what an axe and a crosscut saw do. From memory"
+
+[[helper]]
+key = "forest_harvester"
+good = "excavator"
+task = "hauling"
+at = ["farmhand"]
+does = ["fell"]
+share = 0.9
+does_hours = 45.0
+minding = { tending = 1.1 }
+life_hours = 15000.0
+burns = { diesel = 0.014 }
+upkeep_share = 1.6
+knows = ["hydraulic_digger", "microprocessor"]
+mark = "unchecked"
+source = "WOODS: fells, trims, measures and carries out 12 to 15 cubic metres an hour with a second machine behind it; built on an excavator, the upkeep holds its head. Not on steep ground. From memory of about 1995"

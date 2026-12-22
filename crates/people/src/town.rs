@@ -1,0 +1,526 @@
+//! The people of one town: their groups, what they all can see, and the order in which a
+//! day goes by for them. Towns do not touch one another here, so all of them can live
+//! through a day at the same time; whoever leaves one for another is put on a list
+//! ([`Out`]) and arrives when all have finished.
+
+use crate::frontier::Free;
+use crate::given::*;
+use crate::group::{Group, MEN, WOMEN};
+use crate::kit::Kit;
+use crate::living::Living;
+use crate::making::{Craft, HandWay, Untried};
+use crate::passing::Pass;
+use crate::shelf::Shelf;
+use crate::stakes::Asker;
+use crate::{buying, life, making, purse, rooms, sickness, stakes, using, working};
+use base::*;
+use board::{LivingLine, Look, Tray};
+use serde::{Deserialize, Serialize};
+
+/// Everything a group may look at on a day.
+pub(crate) struct Ctx<'a> {
+    pub look: Look<'a>,
+    pub kit: &'a Kit,
+    /// Every town as it looks from the next one.
+    pub faces: &'a [Face],
+    /// Free ground, by the town its crops would sell in.
+    pub free: &'a [Free],
+    pub ages: &'a Ages,
+    pub day: Day,
+    /// The year, with the days behind the point.
+    pub now: f64,
+    /// The month whose middle is past, and how far it is to the middle of the next.
+    pub month: (usize, f64),
+    pub sea_open: bool,
+}
+
+impl<'a> Ctx<'a> {
+    pub fn new(look: Look<'a>, kit: &'a Kit, faces: &'a [Face], free: &'a [Free], ages: &'a Ages, sea_open: bool) -> Ctx<'a> {
+        let (month, through) = (look.day.month().0 as usize, look.day.through_month());
+        Ctx {
+            look,
+            kit,
+            faces,
+            free,
+            ages,
+            day: look.day,
+            now: year_of(look.day),
+            month: if through >= 0.5 { (month, through - 0.5) } else { ((month + 11) % 12, through + 0.5) },
+            sea_open,
+        }
+    }
+    pub fn given(&self, given: &Given) -> f64 {
+        self.look.given(given)
+    }
+    pub fn luck(&self, who: Key, why: &str) -> Chance {
+        self.look.luck(who, why)
+    }
+    pub fn age(&self, born: i16) -> f64 {
+        (self.now - born as f64 - 0.5).max(0.0)
+    }
+    /// Has somebody's turn come for what each does about once in `every` days? Asked once
+    /// a week, when a group sits down over its own affairs. The day is drawn afresh each
+    /// time, and nobody waits more than twice as long.
+    pub fn due(&self, who: Key, last: Day, every: f64, why: &str) -> bool {
+        let since = (self.day - last) as f64;
+        since >= 2.0 * every || self.luck(who, why).happens(7.0 / every.max(7.0))
+    }
+}
+
+pub(crate) fn year_of(day: Day) -> f64 {
+    calendar::FIRST_YEAR as f64 + day.0 as f64 / calendar::DAYS_IN_YEAR as f64
+}
+
+/// What goes by age alone, for each year of age. Made each morning from the givens.
+pub(crate) struct Ages {
+    /// Likelihood of dying in a year: of being young, of being alive, of being old.
+    pub young: Vec<f64>,
+    pub grown: f64,
+    pub old: Vec<f64>,
+    /// How the children of a woman's life are spread over her years. Adds up to 1.
+    pub bears: Vec<f64>,
+    /// The share of a full day's work somebody can do.
+    pub works: Vec<f64>,
+    /// How much sooner hunger kills the smallest and the oldest.
+    pub weak: f64,
+}
+
+const OLDEST: usize = 110;
+
+impl Ages {
+    pub fn new(givens: &Givens) -> Ages {
+        let g = |x: &Given| givens.get(x);
+        let each = |f: &dyn Fn(f64) -> f64| (0..=OLDEST).map(|a| f(a as f64 + 0.5)).collect::<Vec<f64>>();
+        let mut bears = each(&|a| maths::ease(14.0, 27.0, a) * (1.0 - maths::ease(31.0, 48.0, a)));
+        let all: f64 = bears.iter().sum();
+        bears.iter_mut().for_each(|b| *b /= all);
+        Ages {
+            young: each(&|a| g(&YOUNG_DIE) * maths::exp(-a / g(&YOUNG_FADES))),
+            grown: g(&GROWN_DIE),
+            old: each(&|a| g(&OLD_DIE) * maths::exp(g(&OLD_GROWS) * (a - 60.0))),
+            bears,
+            works: each(&|a| maths::ease(8.0, 18.0, a) * (1.0 - maths::ease(58.0, 80.0, a))),
+            weak: g(&WEAK),
+        }
+    }
+    pub fn at(list: &[f64], age: f64) -> f64 {
+        list[(age.max(0.0) as usize).min(OLDEST)]
+    }
+}
+
+/// What ideas and laws change here, looked up once a week.
+#[derive(Clone, Copy, Debug, Serialize, Deserialize)]
+pub(crate) struct Times {
+    pub young: f64,
+    pub grown: f64,
+    pub old: f64,
+    pub crowding: f64,
+    pub births: f64,
+    pub house: f64,
+    /// Hours for hire on each of the six working days of a week, by custom and by law. The
+    /// books pay by them, so days on which nobody works are counted in.
+    pub day_hours: f64,
+    pub work_from: f64,
+    pub school_to: f64,
+    pub university_paid: f64,
+    pub trade_open: bool,
+    /// Unions of workers: 0 forbidden, 1 allowed, 2 only members are hired.
+    pub union: f64,
+    pub own_purse: bool,
+    pub pension_age: Option<f64>,
+}
+
+impl Times {
+    fn read(ctx: &Ctx, town: TownId) -> Times {
+        let e = &ctx.look.board.effects;
+        let times = |what: &str| e.times(Some(town), what, None);
+        let law = |what: &str| e.to(Some(town), what, None);
+        Times {
+            young: times("deaths.young"),
+            grown: times("deaths.grown"),
+            old: times("deaths.old"),
+            crowding: times("deaths.crowding"),
+            births: times("births"),
+            house: times("home.hours"),
+            day_hours: cost::day_hours(&ctx.look, town),
+            work_from: law("law.work_from_age").unwrap_or(0.0),
+            school_to: law("law.school_to_age").unwrap_or(0.0),
+            university_paid: law("law.university_paid").unwrap_or(0.0).clamp(0.0, 1.0),
+            trade_open: law("law.trade_open").unwrap_or(0.0) > 0.5,
+            union: law("law.union").unwrap_or(0.0),
+            own_purse: law("law.wife_purse").unwrap_or(0.0) > 0.5,
+            pension_age: law("law.pension_age").filter(|a| *a > 0.0 && law("law.pension").unwrap_or(0.0) > 0.0),
+        }
+    }
+}
+
+/// One kind of work in one town, as whoever thinks of learning it sees it.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Serialize, Deserialize)]
+pub(crate) struct TradeNow {
+    /// Pounds for an hour of somebody who knows it. Where nobody was ever hired for it, what
+    /// the learning ought to bring.
+    pub hour: f64,
+    pub seen: bool,
+    /// Hours a day at work, lacking, of all who know it, and of those who learn it.
+    pub jobs: f64,
+    pub short: f64,
+    pub hands: f64,
+    pub learners: f64,
+    /// What the pay is likely to be worth once those now learning it are ready: under 1
+    /// where there are more of them than places, over 1 where the old leave gaps.
+    pub place: f64,
+    /// How quickly it is learnt, by what is known about teaching it.
+    pub speed: f64,
+    /// Pounds for an hour of it at one's own bench.
+    pub bench: f64,
+    /// Pounds a year for a woman and for a man who know it, chance of a place counted.
+    pub pay: [f64; 2],
+}
+
+/// What working one's own new ground offers beside a wage.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Serialize, Deserialize)]
+pub(crate) struct OwnLand {
+    /// Pounds for an hour of it, and the likelihood that somebody who wants such ground still
+    /// finds some.
+    pub hour: f64,
+    pub place: f64,
+}
+
+/// A town as people elsewhere hear of it.
+#[derive(Clone, Debug, Default, Serialize, Deserialize)]
+pub(crate) struct Face {
+    pub alive: bool,
+    pub harbour: bool,
+    pub people: f64,
+    /// By trade, women and men: pounds a year.
+    pub pay: Vec<[f64; 2]>,
+    /// Pounds a year for a man who works his own new ground.
+    pub land: f64,
+    /// Pounds a year for a bare living without its room, and for a room.
+    pub bare: f64,
+    pub room: f64,
+    /// Pounds for a unit of each want, as people here buy it. Nought where it cannot be had.
+    pub more: Vec<f64>,
+    /// Rooms standing empty, beside all there are.
+    pub empty: f64,
+    pub hungry: f64,
+    pub life: f64,
+    pub fever: f64,
+}
+
+/// People who came and went over the last month, gliding.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Serialize, Deserialize)]
+pub(crate) struct Counted {
+    pub born: f64,
+    pub died: f64,
+    pub came: f64,
+    pub left: f64,
+    pub from_sea: f64,
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub(crate) struct Town {
+    pub id: TownId,
+    pub key: Key,
+    pub gone: bool,
+    pub groups: Vec<Group>,
+    pub shelf: Shelf,
+    pub warmth: [f32; 12],
+    pub times: Times,
+    pub trades: Vec<TradeNow>,
+    /// By [`GoodId`]: what a thing costs that is made by hand from the ground up.
+    pub hand: Vec<HandWay>,
+    pub crafts: Vec<Craft>,
+    /// What hands could make here and nobody sells, and how likely it is to be thought of.
+    pub untried: Vec<Untried>,
+    pub land: OwnLand,
+    /// Those who ask for coin to begin something with.
+    pub askers: Vec<Asker>,
+    /// People to a square kilometre of built ground, and how clean its water and drains are.
+    pub crowd: f64,
+    pub clean: f64,
+    pub schools: f64,
+    pub bank: Option<(BankId, PurseId)>,
+    pub fever: f64,
+    pub immune: f64,
+    pub counted: Counted,
+    pub went_to: Vec<(TownId, f64)>,
+    /// Everybody who left for another town in the last ten years or so: where kin live.
+    pub kin: Vec<(TownId, f64)>,
+    /// How many children of a hundred live to grow up, as parents here have come to expect.
+    pub expected_to_live: f64,
+    /// The usual dangers here, for the length of a life: young, grown, old, and any age.
+    pub risk: [f64; 4],
+    pub living: Living,
+    pub hungry_since: Option<Day>,
+    pub line: LivingLine,
+    pub face: Face,
+    pub touched: Day,
+}
+
+/// What a town's day leaves to be done when all towns have finished theirs.
+#[derive(Default)]
+pub(crate) struct Out {
+    pub tray: Tray,
+    pub passes: Vec<Pass>,
+    /// Groups grown so small that they move in with the next.
+    pub folds: Vec<GroupId>,
+    pub fevers: Vec<(TownId, f64)>,
+    /// People who took ship.
+    pub sailed: u32,
+}
+
+impl Town {
+    pub fn new(ctx: &Ctx, id: TownId) -> Town {
+        let line = &ctx.look.board.towns[id];
+        let land = ctx.look.land;
+        let warmth = land.tract_at(line.middle).and_then(|t| land.tracts.get(t)).map_or([10.0; 12], |t| t.warmth_c);
+        Town::plain(ctx, id, line.key, warmth)
+    }
+
+    /// A town before anybody has moved in.
+    pub fn plain(ctx: &Ctx, id: TownId, key: Key, warmth: [f32; 12]) -> Town {
+        Town {
+            id,
+            key,
+            gone: false,
+            groups: Vec::new(),
+            shelf: Shelf::default(),
+            warmth,
+            times: Times::read(ctx, id),
+            trades: vec![TradeNow::default(); ctx.kit.trades.len()],
+            hand: Vec::new(),
+            crafts: Vec::new(),
+            untried: Vec::new(),
+            land: OwnLand::default(),
+            askers: Vec::new(),
+            crowd: 0.0,
+            clean: 0.0,
+            schools: 0.0,
+            bank: None,
+            fever: 0.0,
+            immune: 0.0,
+            counted: Counted::default(),
+            went_to: Vec::new(),
+            kin: Vec::new(),
+            expected_to_live: ctx.given(&LIVED_BEFORE),
+            risk: [1.0, 1.0, 1.0, 0.0],
+            living: Living::default(),
+            hungry_since: None,
+            line: LivingLine::default(),
+            face: Face::default(),
+            touched: ctx.day,
+        }
+    }
+
+    /// A new town goes on from the one its people come from: what living costs is told in the
+    /// same measure, and parents expect of their children's lives what they have seen there.
+    pub fn follow(&mut self, old: &Town) {
+        self.living = old.living.clone();
+        (self.expected_to_live, self.risk) = (old.expected_to_live, old.risk);
+    }
+
+    /// A day in this town.
+    pub fn day(&mut self, ctx: &Ctx) -> Out {
+        let mut out = Out::default();
+        let board = ctx.look.board;
+        if self.gone || self.id.index() >= board.towns.len() || self.id.index() >= board.wares.rows() {
+            return out;
+        }
+        self.shelf.refresh(ctx, self.id, &self.warmth);
+        self.fade();
+        self.askers_leave(ctx.day);
+        // The groups are taken out for the day, so that each can be changed while the rest
+        // of the town is looked at.
+        let mut groups = std::mem::take(&mut self.groups);
+        if self.hand.is_empty() || ctx.day.0.rem_euclid(7) == (self.id.0 % 7) as i32 {
+            self.own_day(ctx, &groups, &mut out);
+        }
+        for g in &mut groups {
+            if (ctx.day.0 + (g.phase % 7) as i32).rem_euclid(7) == 0 {
+                self.week_of(ctx, g, &mut out);
+            }
+        }
+        buying::goods(ctx, self, &groups, &mut out.tray);
+        rooms::look_for(ctx, self, &groups, &mut out.tray);
+        working::offer(ctx, self, &groups, &mut out.tray);
+        making::sell(ctx, self, &mut groups, &mut out.tray);
+        self.groups = groups;
+        out
+    }
+
+    /// A group sits down over its own affairs, once a week.
+    fn week_of(&mut self, ctx: &Ctx, g: &mut Group, out: &mut Out) {
+        if g.recount {
+            g.recount = false;
+            working::hands(ctx, self, g);
+            purse::heads(ctx, self, g);
+        }
+        purse::promises(ctx, g, &mut out.tray);
+        purse::accounts(ctx, g);
+        using::week(ctx, self, g, &mut out.tray);
+        working::week(ctx, self, g, &mut out.tray);
+        making::week(ctx, self, g, &mut out.tray);
+        rooms::week(ctx, g, &mut out.tray);
+        // Not before its first coin is there: it would take itself for poor.
+        let there = g.coin_comes.is_none_or(|day| ctx.day > day);
+        if there && ctx.due(g.key, g.reckoned, ctx.given(&RECKONS_DAYS), "reckon") {
+            purse::reckon(ctx, self, g, &mut out.tray);
+        }
+        stakes::week(ctx, self, g, &mut out.tray);
+        if ctx.due(g.key, g.counted, ctx.given(&COUNTS_DAYS), "count") {
+            life::count(ctx, self, g, out);
+        }
+        if ctx.due(g.key, g.looked_round, ctx.given(&LOOKS_ROUND_DAYS), "look round") {
+            crate::moving::look_round(ctx, self, g, out);
+        }
+        if ctx.due(g.key, g.thought, ctx.given(&THINKS_DAYS), "think ahead") {
+            crate::learning::think_ahead(ctx, self, g, out);
+        }
+        g.touched = ctx.day;
+    }
+
+    /// The counts of a month run out evenly, a thirtieth each day.
+    fn fade(&mut self) {
+        let keep = 1.0 - 1.0 / 30.0;
+        let c = &mut self.counted;
+        for x in [&mut c.born, &mut c.died, &mut c.came, &mut c.left, &mut c.from_sea] {
+            *x *= keep;
+        }
+        for (_, n) in &mut self.went_to {
+            *n *= keep;
+        }
+        for (_, n) in &mut self.kin {
+            *n *= 1.0 - 1.0 / 3650.0;
+        }
+    }
+
+    /// What everybody in the town knows is added up once a week.
+    fn own_day(&mut self, ctx: &Ctx, groups: &[Group], out: &mut Out) {
+        self.times = Times::read(ctx, self.id);
+        let board = ctx.look.board;
+        let line = &board.towns[self.id];
+        self.crowd = if line.built_m2 > 0 { line.people as f64 / (line.built_m2 as f64 / 1e6) } else { 0.0 };
+        (self.clean, self.schools) = match board.councils.get(self.id) {
+            Some(c) => (((c.water + c.drains) as f64 / 2.0).clamp(0.0, 1.0), (c.schools as f64).clamp(0.0, 1.0)),
+            None => (0.0, 0.0),
+        };
+        self.bank = board
+            .banks
+            .iter()
+            .find(|(_, b)| b.town == self.id && b.gone.is_none() && !b.stopped)
+            .and_then(|(id, _)| {
+                let purses = ctx.look.books.purses_of(Party::Bank(id));
+                purses.into_iter().find(|p| ctx.look.books.purse(*p).home == self.id).map(|p| (id, p))
+            });
+        self.parts_of_the_purse(ctx, groups);
+        let homes: f64 = groups.iter().map(|g| g.homes()).sum::<f64>().max(1.0);
+        let each_home: Vec<f64> = (0..ctx.kit.wants.len()).map(|w| groups.iter().map(|g| g.wants[w].plan as f64).sum::<f64>() / homes).collect();
+        self.shelf.weekly(ctx, &each_home);
+        making::reckon(ctx, self);
+        working::town_trades(ctx, self, groups);
+        sickness::week(ctx, self, out);
+        purse::kin_help(ctx, self, groups, &mut out.tray);
+        self.add_up(ctx, groups, out);
+        self.touched = ctx.day;
+    }
+
+    /// Which share of what is spent here goes to which want, and what a living costs by it.
+    fn parts_of_the_purse(&mut self, ctx: &Ctx, groups: &[Group]) {
+        let spent: Vec<f64> = self
+            .shelf
+            .aisles
+            .iter()
+            .enumerate()
+            .map(|(w, a)| groups.iter().map(|g| g.wants[w].plan as f64).sum::<f64>() * a.more)
+            .collect();
+        let all: f64 = spent.iter().sum();
+        if all > 0.0 {
+            for (a, s) in self.shelf.aisles.iter_mut().zip(&spent) {
+                a.part += (s / all - a.part) / 4.0;
+            }
+        }
+        let now: Vec<(f64, f64)> = self.shelf.aisles.iter().map(|a| (a.more, a.part)).collect();
+        self.living.week(ctx.day, self.shelf.bare, &now);
+    }
+
+    /// The town's own lines: for the board, and for people elsewhere.
+    fn add_up(&mut self, ctx: &Ctx, groups: &[Group], out: &mut Out) {
+        let mut ages = [[0u32; 2]; 20];
+        let (mut heads, mut hungry, mut grown, mut schooled, mut life) = (0.0, 0u32, 0.0, 0.0, 0.0);
+        for g in groups.iter() {
+            let mut add = |born: i16, n: [u32; 2]| {
+                let step = ((ctx.age(born) / 5.0) as usize).min(19);
+                ages[step][WOMEN] += n[WOMEN];
+                ages[step][MEN] += n[MEN];
+            };
+            g.grown.iter().for_each(|c| add(c.born, c.n));
+            g.kids.iter().for_each(|k| add(k.born, k.n));
+            let (n, ups) = (g.heads(), g.grown_ups() as f64);
+            heads += n as f64;
+            life += g.life as f64 * n as f64;
+            grown += ups;
+            // Four years at school make somebody who reads; most of it is learnt in two.
+            schooled += maths::ease(0.0, 4.0, g.school as f64) * ups;
+            if g.hungry_months > 0.0 {
+                hungry += n;
+            }
+        }
+        let board = ctx.look.board;
+        let town = &board.towns[self.id];
+        let life = if heads > 0.0 { life / heads } else { 0.0 };
+        let mean = {
+            let (sum, n) = ctx.faces.iter().filter(|f| f.alive).fold((0.0, 0.0), |(s, n), f| (s + f.life * f.people, n + f.people));
+            if n > 0.0 && sum > 0.0 { sum / n } else { life }
+        };
+        let common = ctx.kit.common.map_or(0.0, |t| self.trades[t.index()].hour);
+        self.line = LivingLine {
+            born: self.counted.born as f32,
+            died: self.counted.died as f32,
+            came: self.counted.came as f32,
+            left: self.counted.left as f32,
+            from_sea: self.counted.from_sea as f32,
+            ages,
+            lives_to: life::lives_to(ctx, self.risk) as f32,
+            real_wage: self.living.buys(common * self.times.day_hours * calendar::DAYS_IN_YEAR as f64, 1.0).unwrap_or(0.0) as f32,
+            good_life: if mean > 0.0 { (life / mean) as f32 } else { 1.0 },
+            hungry,
+            schooled: if grown > 0.0 { (schooled / grown) as f32 } else { 0.0 },
+            moved_to: {
+                self.went_to.retain(|(_, n)| *n >= 0.5);
+                self.went_to.sort_by(|a, b| b.1.total_cmp(&a.1).then(a.0.cmp(&b.0)));
+                self.went_to.iter().map(|&(t, n)| (t, n as f32)).collect()
+            },
+        };
+        self.kin.retain(|(_, n)| *n >= 1.0);
+        let room = self.shelf.rent * 12.0;
+        let least_room: f64 = ctx.kit.room.map_or(0.0, |r| self.shelf.aisles[r].least * ctx.kit.wants[r].least);
+        self.face = Face {
+            alive: town.gone.is_none(),
+            harbour: town.harbour,
+            people: heads,
+            pay: self.trades.iter().map(|t| t.pay).collect(),
+            land: self.land.hour * self.land.place * working::year(self),
+            bare: (self.shelf.bare - least_room).max(0.0),
+            room,
+            more: self.shelf.aisles.iter().map(|a| a.more).collect(),
+            empty: if town.rooms > 0 { town.rooms_empty as f64 / town.rooms as f64 } else { 0.0 },
+            hungry: if heads > 0.0 { hungry as f64 / heads } else { 0.0 },
+            life,
+            fever: self.fever,
+        };
+        sickness::hunger_news(ctx, self, groups, out);
+    }
+
+    /// Pounds a year for what the barest living bought when this was first reckoned, whatever
+    /// the cheapest loaf costs this week.
+    pub fn plain_living(&self) -> f64 {
+        self.living.cost().unwrap_or(self.shelf.bare)
+    }
+
+    /// Pounds a year for the least of everything but a room, for so many grown people.
+    pub fn bare_goods(&self, ctx: &Ctx) -> f64 {
+        let room = ctx.kit.room.map_or(0.0, |r| self.shelf.aisles[r].least * ctx.kit.wants[r].least);
+        (self.shelf.bare - room).max(0.0)
+    }
+}

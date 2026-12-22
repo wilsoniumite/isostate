@@ -1,0 +1,79 @@
+//! The game without a person (design page 21, "How it will be worked on"): start with given
+//! settings, play to a given year, open a given view, take its picture, print its numbers,
+//! and stop. And each part tried by itself.
+//!
+//! One command is one file here and one line in [`COMMANDS`]. What a command asks for on
+//! its line stands in its own help, beside the code that reads it.
+
+mod args;
+mod compare;
+mod edits;
+mod figures;
+mod market;
+mod matter;
+mod names;
+mod planet;
+mod run;
+mod setup;
+mod showroom;
+mod view;
+
+use args::Args;
+use std::process::ExitCode;
+
+pub(crate) struct Command {
+    pub name: &'static str,
+    /// One line in the list of commands.
+    pub short: &'static str,
+    pub help: &'static str,
+    pub run: fn(&mut Args) -> Result<(), String>,
+}
+
+static COMMANDS: [Command; 11] = [
+    planet::MAKE,
+    planet::LOOK,
+    run::RUN,
+    run::CHECK,
+    compare::COMPARE,
+    view::VIEW,
+    figures::FIGURES,
+    edits::EDITS,
+    market::MARKET,
+    matter::MATTER,
+    showroom::SHOWROOM,
+];
+
+pub fn main(words: Vec<String>) -> ExitCode {
+    let mut args = Args::new(words);
+    let Some(name) = args.next().filter(|n| n != "help") else {
+        // `help run` is as good as `run --help`.
+        match args.next().and_then(|n| find(&n)) {
+            Some(command) => println!("{}", command.help.trim()),
+            None => println!("{}", overview()),
+        }
+        return ExitCode::SUCCESS;
+    };
+    let Some(command) = find(&name) else {
+        eprintln!("There is no command \"{name}\".\n\n{}", overview());
+        return ExitCode::FAILURE;
+    };
+    if args.flag("help") {
+        println!("{}", command.help.trim());
+        return ExitCode::SUCCESS;
+    }
+    match (command.run)(&mut args) {
+        Ok(()) => ExitCode::SUCCESS,
+        Err(why) => {
+            eprintln!("{why}");
+            ExitCode::FAILURE
+        }
+    }
+}
+
+fn find(name: &str) -> Option<&'static Command> { COMMANDS.iter().find(|c| c.name == name) }
+
+fn overview() -> String {
+    let mut text = String::from("iso-run: Isolated State without a person.\n\n  iso-run COMMAND --help   says what a command takes\n\n");
+    for c in &COMMANDS { text.push_str(&format!("  {:<10} {}\n", c.name, c.short)); }
+    text
+}

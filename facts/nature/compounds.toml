@@ -1,0 +1,1661 @@
+# 163 plain compounds: what works make, use up or let into the air.
+#
+# formula     whole numbers and brackets only, so that a program can read it: water held in a
+#             crystal is written (H2O)10
+# forms_kj    kJ a mole given off when it forms from its elements, both at 25 degrees.
+#             Below nought: it took heat to make and gives it back when it falls apart
+# density     kilograms a cubic metre; for airs at 0 degrees and one air
+# hardness    Mohs, 0 for what is soft, runny or air
+# melts_c     where it melts. For what falls apart first and never melts, the heat at which it
+#             falls apart; `matter` finds that heat again for itself from the heats of forming
+# traces      other elements it usually carries, as shares by weight, beside its formula.
+#             Several goods come only from these: indium from sphalerite, gallium from
+#             bauxite, silver from galena, cobalt from copper ore, uranium from phosphate
+
+# ------------ Airs and vapours
+
+[[mineral]]
+key = "water"
+formula = "H2O"
+forms_kj = 285.8
+density = 998
+hardness = 0
+melts_c = 0
+mark = "unchecked"
+source = "CRC Handbook of Chemistry and Physics"
+
+[[mineral]]
+key = "carbon_monoxide"
+formula = "CO"
+forms_kj = 110.5
+density = 1.25
+hardness = 0
+melts_c = -205
+mark = "unchecked"
+source = "CRC Handbook of Chemistry and Physics"
+
+[[mineral]]
+key = "carbon_dioxide"
+formula = "CO2"
+forms_kj = 393.5
+density = 1.98
+hardness = 0
+melts_c = -78.5
+mark = "unchecked"
+source = "CRC Handbook of Chemistry and Physics"
+
+[[mineral]]
+key = "sulphur_dioxide"
+formula = "SO2"
+forms_kj = 296.8
+density = 2.93
+hardness = 0
+melts_c = -75.5
+mark = "unchecked"
+source = "CRC Handbook of Chemistry and Physics"
+
+[[mineral]]
+key = "sulphur_trioxide"
+formula = "SO3"
+forms_kj = 395.7
+density = 3.57
+hardness = 0
+melts_c = 17
+mark = "unchecked"
+source = "CRC Handbook of Chemistry and Physics"
+
+[[mineral]]
+key = "hydrogen_sulphide"
+formula = "H2S"
+forms_kj = 20.6
+density = 1.54
+hardness = 0
+melts_c = -85.5
+mark = "unchecked"
+source = "CRC Handbook of Chemistry and Physics"
+
+[[mineral]]
+key = "ammonia"
+formula = "NH3"
+forms_kj = 45.9
+density = 0.77
+hardness = 0
+melts_c = -77.7
+mark = "unchecked"
+source = "CRC Handbook of Chemistry and Physics"
+
+[[mineral]]
+key = "nitric_oxide"
+formula = "NO"
+forms_kj = -91.3
+density = 1.34
+hardness = 0
+melts_c = -163.6
+mark = "unchecked"
+source = "CRC Handbook of Chemistry and Physics"
+
+[[mineral]]
+key = "nitrogen_dioxide"
+formula = "NO2"
+forms_kj = -33.1
+density = 2.05
+hardness = 0
+melts_c = -11.2
+mark = "unchecked"
+source = "CRC Handbook of Chemistry and Physics"
+
+[[mineral]]
+key = "hydrochloric_acid"
+formula = "HCl"
+forms_kj = 92.3
+density = 1.64
+hardness = 0
+melts_c = -114.2
+mark = "unchecked"
+source = "CRC Handbook of Chemistry and Physics"
+
+[[mineral]]
+key = "hydrofluoric_acid"
+formula = "HF"
+forms_kj = 273.3
+density = 0.9
+hardness = 0
+melts_c = -83.4
+mark = "unchecked"
+source = "CRC Handbook of Chemistry and Physics"
+
+[[mineral]]
+key = "hydrogen_cyanide"
+formula = "HCN"
+forms_kj = -135.1
+density = 1.2
+hardness = 0
+melts_c = -13.3
+mark = "unchecked"
+source = "CRC Handbook of Chemistry and Physics"
+
+[[mineral]]
+key = "phosgene"
+formula = "COCl2"
+forms_kj = 219.1
+density = 4.4
+hardness = 0
+melts_c = -127.8
+mark = "unchecked"
+source = "CRC Handbook of Chemistry and Physics"
+
+[[mineral]]
+key = "silane"
+formula = "SiH4"
+forms_kj = -34.3
+density = 1.44
+hardness = 0
+melts_c = -185
+mark = "unchecked"
+source = "CRC Handbook of Chemistry and Physics"
+
+# ------------ Acids, alkalis and their salts
+
+[[mineral]]
+key = "sulphuric_acid"
+formula = "H2SO4"
+forms_kj = 814
+density = 1830
+hardness = 0
+melts_c = 10.4
+mark = "unchecked"
+source = "CRC Handbook of Chemistry and Physics"
+
+[[mineral]]
+key = "nitric_acid"
+formula = "HNO3"
+forms_kj = 174.1
+density = 1513
+hardness = 0
+melts_c = -41.6
+mark = "unchecked"
+source = "CRC Handbook of Chemistry and Physics"
+
+[[mineral]]
+key = "phosphoric_acid"
+formula = "H3PO4"
+forms_kj = 1284.4
+density = 1830
+hardness = 0
+melts_c = 42.4
+mark = "unchecked"
+source = "CRC Handbook of Chemistry and Physics"
+
+[[mineral]]
+key = "hydrogen_peroxide"
+formula = "H2O2"
+forms_kj = 187.8
+density = 1440
+hardness = 0
+melts_c = -0.4
+mark = "unchecked"
+source = "CRC Handbook of Chemistry and Physics"
+
+[[mineral]]
+key = "lime"
+formula = "CaO"
+forms_kj = 634.9
+density = 3340
+hardness = 3.5
+melts_c = 2613
+mark = "unchecked"
+source = "CRC Handbook of Chemistry and Physics"
+
+[[mineral]]
+key = "slaked_lime"
+formula = "Ca(OH)2"
+forms_kj = 985.2
+density = 2210
+hardness = 2.2
+melts_c = 512
+mark = "unchecked"
+source = "CRC Handbook of Chemistry and Physics"
+
+[[mineral]]
+key = "calcium_chloride"
+formula = "CaCl2"
+forms_kj = 795.4
+density = 2150
+hardness = 2
+melts_c = 775
+mark = "unchecked"
+source = "CRC Handbook of Chemistry and Physics"
+
+[[mineral]]
+key = "calcium_carbide"
+formula = "CaC2"
+forms_kj = 59.8
+density = 2220
+hardness = 0
+melts_c = 2160
+mark = "unchecked"
+source = "CRC Handbook of Chemistry and Physics"
+
+[[mineral]]
+key = "calcium_cyanamide"
+formula = "CaCN2"
+forms_kj = 350.6
+density = 2290
+hardness = 0
+melts_c = 1340
+mark = "unchecked"
+source = "CRC Handbook of Chemistry and Physics"
+
+[[mineral]]
+key = "bleaching_powder"
+formula = "Ca(ClO)2"
+forms_kj = 754
+density = 2350
+hardness = 0
+melts_c = 100
+mark = "unchecked"
+source = "CRC Handbook of Chemistry and Physics"
+
+[[mineral]]
+key = "magnesia"
+formula = "MgO"
+forms_kj = 601.6
+density = 3580
+hardness = 6
+melts_c = 2852
+mark = "unchecked"
+source = "CRC Handbook of Chemistry and Physics"
+
+[[mineral]]
+key = "magnesium_hydroxide"
+formula = "Mg(OH)2"
+forms_kj = 924.5
+density = 2370
+hardness = 2.5
+melts_c = 350
+mark = "unchecked"
+source = "CRC Handbook of Chemistry and Physics"
+
+[[mineral]]
+key = "magnesium_chloride"
+formula = "MgCl2"
+forms_kj = 641.3
+density = 2325
+hardness = 2
+melts_c = 714
+mark = "unchecked"
+source = "CRC Handbook of Chemistry and Physics"
+
+[[mineral]]
+key = "soda_ash"
+formula = "Na2CO3"
+forms_kj = 1130.7
+density = 2540
+hardness = 2
+melts_c = 858
+mark = "unchecked"
+source = "CRC Handbook of Chemistry and Physics"
+
+[[mineral]]
+key = "caustic_soda"
+formula = "NaOH"
+forms_kj = 425.8
+density = 2130
+hardness = 0
+melts_c = 323
+mark = "unchecked"
+source = "CRC Handbook of Chemistry and Physics"
+
+[[mineral]]
+key = "sodium_sulphide"
+formula = "Na2S"
+forms_kj = 364.8
+density = 1856
+hardness = 0
+melts_c = 1172
+mark = "unchecked"
+source = "CRC Handbook of Chemistry and Physics"
+
+[[mineral]]
+key = "sodium_silicate"
+formula = "Na2SiO3"
+forms_kj = 1554.9
+density = 2610
+hardness = 0
+melts_c = 1089
+mark = "unchecked"
+source = "CRC Handbook of Chemistry and Physics"
+
+[[mineral]]
+key = "sodium_fluoride"
+formula = "NaF"
+forms_kj = 576.6
+density = 2780
+hardness = 3.2
+melts_c = 996
+mark = "unchecked"
+source = "CRC Handbook of Chemistry and Physics"
+
+[[mineral]]
+key = "sodium_cyanide"
+formula = "NaCN"
+forms_kj = 87.5
+density = 1600
+hardness = 0
+melts_c = 563
+mark = "unchecked"
+source = "CRC Handbook of Chemistry and Physics"
+
+[[mineral]]
+key = "sodium_chlorate"
+formula = "NaClO3"
+forms_kj = 365.8
+density = 2500
+hardness = 0
+melts_c = 248
+mark = "unchecked"
+source = "CRC Handbook of Chemistry and Physics"
+
+[[mineral]]
+key = "sodium_dichromate"
+formula = "Na2Cr2O7"
+forms_kj = 1978.6
+density = 2520
+hardness = 0
+melts_c = 357
+mark = "unchecked"
+source = "CRC Handbook of Chemistry and Physics"
+
+[[mineral]]
+key = "potash"
+formula = "K2CO3"
+forms_kj = 1151
+density = 2290
+hardness = 0
+melts_c = 899
+mark = "unchecked"
+source = "CRC Handbook of Chemistry and Physics"
+
+[[mineral]]
+key = "caustic_potash"
+formula = "KOH"
+forms_kj = 424.6
+density = 2040
+hardness = 0
+melts_c = 406
+mark = "unchecked"
+source = "CRC Handbook of Chemistry and Physics"
+
+[[mineral]]
+key = "potassium_chlorate"
+formula = "KClO3"
+forms_kj = 397.7
+density = 2340
+hardness = 0
+melts_c = 357
+mark = "unchecked"
+source = "CRC Handbook of Chemistry and Physics"
+
+[[mineral]]
+key = "potassium_permanganate"
+formula = "KMnO4"
+forms_kj = 837.2
+density = 2700
+hardness = 0
+melts_c = 240
+mark = "unchecked"
+source = "CRC Handbook of Chemistry and Physics"
+
+[[mineral]]
+key = "alum"
+formula = "KAl(SO4)2(H2O)12"
+forms_kj = 6061.8
+density = 1725
+hardness = 2
+melts_c = 92
+mark = "unchecked"
+source = "CRC Handbook of Chemistry and Physics"
+
+[[mineral]]
+key = "aluminium_sulphate"
+formula = "Al2(SO4)3"
+forms_kj = 3440.8
+density = 2710
+hardness = 0
+melts_c = 770
+mark = "unchecked"
+source = "CRC Handbook of Chemistry and Physics"
+
+[[mineral]]
+key = "aluminium_fluoride"
+formula = "AlF3"
+forms_kj = 1510.4
+density = 3100
+hardness = 0
+melts_c = 1291
+mark = "unchecked"
+source = "CRC Handbook of Chemistry and Physics"
+
+[[mineral]]
+key = "aluminium_chloride"
+formula = "AlCl3"
+forms_kj = 704.2
+density = 2480
+hardness = 0
+melts_c = 193
+mark = "unchecked"
+source = "CRC Handbook of Chemistry and Physics"
+
+[[mineral]]
+key = "barium_oxide"
+formula = "BaO"
+forms_kj = 548
+density = 5720
+hardness = 3.3
+melts_c = 1973
+mark = "unchecked"
+source = "CRC Handbook of Chemistry and Physics"
+
+[[mineral]]
+key = "strontium_oxide"
+formula = "SrO"
+forms_kj = 592
+density = 5100
+hardness = 3.5
+melts_c = 2531
+mark = "unchecked"
+source = "CRC Handbook of Chemistry and Physics"
+
+[[mineral]]
+key = "zinc_sulphate"
+formula = "ZnSO4"
+forms_kj = 982.8
+density = 3800
+hardness = 0
+melts_c = 680
+mark = "unchecked"
+source = "CRC Handbook of Chemistry and Physics"
+
+[[mineral]]
+key = "zinc_chloride"
+formula = "ZnCl2"
+forms_kj = 415.1
+density = 2907
+hardness = 0
+melts_c = 290
+mark = "unchecked"
+source = "CRC Handbook of Chemistry and Physics"
+
+[[mineral]]
+key = "silver_nitrate"
+formula = "AgNO3"
+forms_kj = 124.4
+density = 4350
+hardness = 0
+melts_c = 210
+mark = "unchecked"
+source = "CRC Handbook of Chemistry and Physics"
+
+[[mineral]]
+key = "silver_bromide"
+formula = "AgBr"
+forms_kj = 100.4
+density = 6470
+hardness = 2.5
+melts_c = 430
+mark = "unchecked"
+source = "CRC Handbook of Chemistry and Physics"
+
+[[mineral]]
+key = "mercury_oxide"
+formula = "HgO"
+forms_kj = 90.8
+density = 11140
+hardness = 2.5
+melts_c = 500
+mark = "unchecked"
+source = "CRC Handbook of Chemistry and Physics"
+
+[[mineral]]
+key = "corrosive_sublimate"
+formula = "HgCl2"
+forms_kj = 224.3
+density = 5600
+hardness = 0
+melts_c = 277
+mark = "unchecked"
+source = "CRC Handbook of Chemistry and Physics"
+
+[[mineral]]
+key = "white_lead"
+formula = "Pb3(CO3)2(OH)2"
+forms_kj = 1914
+density = 6700
+hardness = 0
+melts_c = 400
+mark = "worked_out"
+source = "two parts lead carbonate and one of lead hydroxide, added up"
+
+[[mineral]]
+key = "lead_dioxide"
+formula = "PbO2"
+forms_kj = 277.4
+density = 9640
+hardness = 5.5
+melts_c = 290
+mark = "unchecked"
+source = "CRC Handbook of Chemistry and Physics"
+
+# ------------ What feeds a field and what blows a rock
+
+[[mineral]]
+key = "ammonium_sulphate"
+formula = "(NH4)2SO4"
+forms_kj = 1180.9
+density = 1770
+hardness = 0
+melts_c = 280
+mark = "unchecked"
+source = "CRC Handbook of Chemistry and Physics"
+
+[[mineral]]
+key = "ammonium_nitrate"
+formula = "NH4NO3"
+forms_kj = 365.6
+density = 1720
+hardness = 0
+melts_c = 170
+mark = "unchecked"
+source = "CRC Handbook of Chemistry and Physics"
+
+[[mineral]]
+key = "ammonium_phosphate"
+formula = "(NH4)2HPO4"
+forms_kj = 1566.9
+density = 1620
+hardness = 0
+melts_c = 155
+mark = "unchecked"
+source = "CRC Handbook of Chemistry and Physics"
+
+[[mineral]]
+key = "superphosphate"
+formula = "Ca(H2PO4)2(H2O)"
+forms_kj = 3409.7
+density = 2220
+hardness = 0
+melts_c = 203
+mark = "unchecked"
+source = "CRC Handbook of Chemistry and Physics"
+
+[[mineral]]
+key = "tricalcium_phosphate"
+formula = "Ca3(PO4)2"
+forms_kj = 4120.8
+density = 3140
+hardness = 0
+melts_c = 1670
+mark = "unchecked"
+source = "CRC Handbook of Chemistry and Physics"
+
+[[mineral]]
+key = "urea"
+formula = "CO(NH2)2"
+forms_kj = 333.1
+density = 1320
+hardness = 0
+melts_c = 133
+mark = "unchecked"
+source = "CRC Handbook of Chemistry and Physics"
+
+[[mineral]]
+key = "nitroglycerine"
+formula = "C3H5N3O9"
+forms_kj = 370.9
+density = 1594
+hardness = 0
+melts_c = 13.5
+mark = "unchecked"
+source = "CRC Handbook of Chemistry and Physics"
+
+[[mineral]]
+key = "trinitrotoluene"
+formula = "C7H5N3O6"
+forms_kj = 63.2
+density = 1654
+hardness = 0
+melts_c = 80.5
+mark = "unchecked"
+source = "CRC Handbook of Chemistry and Physics"
+
+[[mineral]]
+key = "picric_acid"
+formula = "C6H3N3O7"
+forms_kj = 214.3
+density = 1763
+hardness = 0
+melts_c = 122.5
+mark = "unchecked"
+source = "CRC Handbook of Chemistry and Physics"
+
+[[mineral]]
+key = "phosphorus_oxide"
+formula = "P4O10"
+forms_kj = 2984
+density = 2300
+hardness = 0
+melts_c = 562
+mark = "unchecked"
+source = "CRC Handbook of Chemistry and Physics"
+
+[[mineral]]
+key = "red_phosphorus"
+formula = "P"
+forms_kj = 17.6
+density = 2340
+hardness = 0
+melts_c = 579
+mark = "unchecked"
+source = "CRC Handbook of Chemistry and Physics"
+
+# ------------ Oxides that metals and chips are won from
+
+[[mineral]]
+key = "cobalt_oxide"
+formula = "CoO"
+forms_kj = 237.9
+density = 6440
+hardness = 0
+melts_c = 1830
+mark = "unchecked"
+source = "CRC Handbook of Chemistry and Physics"
+
+[[mineral]]
+key = "molybdic_oxide"
+formula = "MoO3"
+forms_kj = 745.1
+density = 4690
+hardness = 3
+melts_c = 802
+mark = "unchecked"
+source = "CRC Handbook of Chemistry and Physics"
+
+[[mineral]]
+key = "tungstic_oxide"
+formula = "WO3"
+forms_kj = 842.9
+density = 7160
+hardness = 2.5
+melts_c = 1472
+mark = "unchecked"
+source = "CRC Handbook of Chemistry and Physics"
+
+[[mineral]]
+key = "vanadium_oxide"
+formula = "V2O5"
+forms_kj = 1550.6
+density = 3350
+hardness = 0
+melts_c = 681
+mark = "unchecked"
+source = "CRC Handbook of Chemistry and Physics"
+
+[[mineral]]
+key = "niobium_oxide"
+formula = "Nb2O5"
+forms_kj = 1899.5
+density = 4600
+hardness = 0
+melts_c = 1512
+mark = "unchecked"
+source = "CRC Handbook of Chemistry and Physics"
+
+[[mineral]]
+key = "tantalum_oxide"
+formula = "Ta2O5"
+forms_kj = 2046
+density = 8200
+hardness = 0
+melts_c = 1785
+mark = "unchecked"
+source = "CRC Handbook of Chemistry and Physics"
+
+[[mineral]]
+key = "chromium_oxide"
+formula = "Cr2O3"
+forms_kj = 1139.7
+density = 5220
+hardness = 8.5
+melts_c = 2435
+mark = "unchecked"
+source = "CRC Handbook of Chemistry and Physics"
+
+[[mineral]]
+key = "chromic_acid"
+formula = "CrO3"
+forms_kj = 589.5
+density = 2700
+hardness = 0
+melts_c = 197
+mark = "unchecked"
+source = "CRC Handbook of Chemistry and Physics"
+
+[[mineral]]
+key = "beryllia"
+formula = "BeO"
+forms_kj = 609.4
+density = 3010
+hardness = 9
+melts_c = 2578
+mark = "unchecked"
+source = "CRC Handbook of Chemistry and Physics"
+
+[[mineral]]
+key = "boron_oxide"
+formula = "B2O3"
+forms_kj = 1273.5
+density = 2460
+hardness = 0
+melts_c = 450
+mark = "unchecked"
+source = "CRC Handbook of Chemistry and Physics"
+
+[[mineral]]
+key = "gallium_oxide"
+formula = "Ga2O3"
+forms_kj = 1089.1
+density = 5950
+hardness = 0
+melts_c = 1806
+mark = "unchecked"
+source = "CRC Handbook of Chemistry and Physics"
+
+[[mineral]]
+key = "indium_oxide"
+formula = "In2O3"
+forms_kj = 925.8
+density = 7180
+hardness = 0
+melts_c = 1912
+mark = "unchecked"
+source = "CRC Handbook of Chemistry and Physics"
+
+[[mineral]]
+key = "germanium_oxide"
+formula = "GeO2"
+forms_kj = 580
+density = 4250
+hardness = 0
+melts_c = 1115
+mark = "unchecked"
+source = "CRC Handbook of Chemistry and Physics"
+
+[[mineral]]
+key = "cadmium_oxide"
+formula = "CdO"
+forms_kj = 258.4
+density = 8150
+hardness = 3
+melts_c = 1559
+mark = "unchecked"
+source = "CRC Handbook of Chemistry and Physics"
+
+[[mineral]]
+key = "bismuth_oxide"
+formula = "Bi2O3"
+forms_kj = 573.9
+density = 8900
+hardness = 4.5
+melts_c = 817
+mark = "unchecked"
+source = "CRC Handbook of Chemistry and Physics"
+
+[[mineral]]
+key = "lanthanum_oxide"
+formula = "La2O3"
+forms_kj = 1793.7
+density = 6510
+hardness = 0
+melts_c = 2304
+mark = "unchecked"
+source = "CRC Handbook of Chemistry and Physics"
+
+[[mineral]]
+key = "cerium_oxide"
+formula = "CeO2"
+forms_kj = 1088.7
+density = 7220
+hardness = 6
+melts_c = 2400
+mark = "unchecked"
+source = "CRC Handbook of Chemistry and Physics"
+
+[[mineral]]
+key = "neodymium_oxide"
+formula = "Nd2O3"
+forms_kj = 1807.9
+density = 7240
+hardness = 0
+melts_c = 2233
+mark = "unchecked"
+source = "CRC Handbook of Chemistry and Physics"
+
+[[mineral]]
+key = "yttrium_oxide"
+formula = "Y2O3"
+forms_kj = 1905.3
+density = 5030
+hardness = 0
+melts_c = 2439
+mark = "unchecked"
+source = "CRC Handbook of Chemistry and Physics"
+
+[[mineral]]
+key = "uranium_oxide"
+formula = "U3O8"
+forms_kj = 3574.8
+density = 8380
+hardness = 0
+melts_c = 1300
+mark = "unchecked"
+source = "CRC Handbook of Chemistry and Physics"
+
+[[mineral]]
+key = "uranium_tetrafluoride"
+formula = "UF4"
+forms_kj = 1914.2
+density = 6700
+hardness = 0
+melts_c = 1036
+mark = "unchecked"
+source = "CRC Handbook of Chemistry and Physics"
+
+[[mineral]]
+key = "uranium_hexafluoride"
+formula = "UF6"
+forms_kj = 2197
+density = 5090
+hardness = 0
+melts_c = 64
+mark = "unchecked"
+source = "CRC Handbook of Chemistry and Physics"
+
+[[mineral]]
+key = "titanium_tetrachloride"
+formula = "TiCl4"
+forms_kj = 804.2
+density = 1726
+hardness = 0
+melts_c = -24.1
+mark = "unchecked"
+source = "CRC Handbook of Chemistry and Physics"
+
+[[mineral]]
+key = "silicon_tetrachloride"
+formula = "SiCl4"
+forms_kj = 687
+density = 1480
+hardness = 0
+melts_c = -68.7
+mark = "unchecked"
+source = "CRC Handbook of Chemistry and Physics"
+
+[[mineral]]
+key = "trichlorosilane"
+formula = "SiHCl3"
+forms_kj = 539.3
+density = 1340
+hardness = 0
+melts_c = -128.2
+mark = "unchecked"
+source = "CRC Handbook of Chemistry and Physics"
+
+# ------------ Lithium and what a battery is made of
+
+[[mineral]]
+key = "lithium_carbonate"
+formula = "Li2CO3"
+forms_kj = 1216
+density = 2110
+hardness = 0
+melts_c = 723
+mark = "unchecked"
+source = "CRC Handbook of Chemistry and Physics"
+
+[[mineral]]
+key = "lithium_hydroxide"
+formula = "LiOH"
+forms_kj = 487.5
+density = 1460
+hardness = 0
+melts_c = 473
+mark = "unchecked"
+source = "CRC Handbook of Chemistry and Physics"
+
+[[mineral]]
+key = "lithium_chloride"
+formula = "LiCl"
+forms_kj = 408.6
+density = 2070
+hardness = 0
+melts_c = 610
+mark = "unchecked"
+source = "CRC Handbook of Chemistry and Physics"
+
+[[mineral]]
+key = "lithium_fluoride"
+formula = "LiF"
+forms_kj = 616
+density = 2640
+hardness = 4
+melts_c = 848
+mark = "unchecked"
+source = "CRC Handbook of Chemistry and Physics"
+
+[[mineral]]
+key = "lithium_cobalt_oxide"
+formula = "LiCoO2"
+forms_kj = 679.4
+density = 5050
+hardness = 0
+melts_c = 1130
+mark = "unchecked"
+source = "CRC Handbook of Chemistry and Physics"
+
+# ------------ Hard, hot and glowing things
+
+[[mineral]]
+key = "silicon_carbide"
+formula = "SiC"
+forms_kj = 65.3
+density = 3210
+hardness = 9.5
+melts_c = 2730
+mark = "unchecked"
+source = "CRC Handbook of Chemistry and Physics"
+
+[[mineral]]
+key = "silicon_nitride"
+formula = "Si3N4"
+forms_kj = 743.5
+density = 3200
+hardness = 8.5
+melts_c = 1900
+mark = "unchecked"
+source = "CRC Handbook of Chemistry and Physics"
+
+[[mineral]]
+key = "boron_carbide"
+formula = "B4C"
+forms_kj = 71
+density = 2520
+hardness = 9.5
+melts_c = 2350
+mark = "unchecked"
+source = "CRC Handbook of Chemistry and Physics"
+
+[[mineral]]
+key = "boron_nitride"
+formula = "BN"
+forms_kj = 254.4
+density = 2180
+hardness = 1.5
+melts_c = 2967
+mark = "unchecked"
+source = "CRC Handbook of Chemistry and Physics"
+
+[[mineral]]
+key = "tungsten_carbide"
+formula = "WC"
+forms_kj = 40.5
+density = 15630
+hardness = 9
+melts_c = 2785
+mark = "unchecked"
+source = "CRC Handbook of Chemistry and Physics"
+
+[[mineral]]
+key = "titanium_carbide"
+formula = "TiC"
+forms_kj = 184.5
+density = 4930
+hardness = 9.2
+melts_c = 3067
+mark = "unchecked"
+source = "CRC Handbook of Chemistry and Physics"
+
+[[mineral]]
+key = "titanium_nitride"
+formula = "TiN"
+forms_kj = 337.7
+density = 5210
+hardness = 9
+melts_c = 2947
+mark = "unchecked"
+source = "CRC Handbook of Chemistry and Physics"
+
+[[mineral]]
+key = "aluminium_nitride"
+formula = "AlN"
+forms_kj = 318
+density = 3255
+hardness = 7
+melts_c = 2200
+mark = "unchecked"
+source = "CRC Handbook of Chemistry and Physics"
+
+[[mineral]]
+key = "cementite"
+formula = "Fe3C"
+forms_kj = -25.1
+density = 7690
+hardness = 8
+melts_c = 1227
+mark = "unchecked"
+source = "CRC Handbook of Chemistry and Physics"
+
+[[mineral]]
+key = "ferrosilicon"
+formula = "FeSi"
+forms_kj = 73.6
+density = 6100
+hardness = 7
+melts_c = 1410
+mark = "unchecked"
+source = "CRC Handbook of Chemistry and Physics"
+
+[[mineral]]
+key = "gallium_arsenide"
+formula = "GaAs"
+forms_kj = 71
+density = 5320
+hardness = 4.5
+melts_c = 1238
+mark = "unchecked"
+source = "CRC Handbook of Chemistry and Physics"
+
+[[mineral]]
+key = "gallium_nitride"
+formula = "GaN"
+forms_kj = 110.5
+density = 6150
+hardness = 9
+melts_c = 2500
+mark = "unchecked"
+source = "CRC Handbook of Chemistry and Physics"
+
+[[mineral]]
+key = "indium_phosphide"
+formula = "InP"
+forms_kj = 88.7
+density = 4810
+hardness = 0
+melts_c = 1062
+mark = "unchecked"
+source = "CRC Handbook of Chemistry and Physics"
+
+[[mineral]]
+key = "cadmium_telluride"
+formula = "CdTe"
+forms_kj = 92.5
+density = 5850
+hardness = 0
+melts_c = 1042
+mark = "unchecked"
+source = "CRC Handbook of Chemistry and Physics"
+
+[[mineral]]
+key = "barium_ferrite"
+formula = "BaFe12O19"
+forms_kj = 5493
+density = 5280
+hardness = 6
+melts_c = 1400
+mark = "worked_out"
+source = "the sum of its oxides, which is a little low"
+
+[[mineral]]
+key = "strontium_ferrite"
+formula = "SrFe12O19"
+forms_kj = 5537
+density = 5110
+hardness = 6
+melts_c = 1400
+mark = "worked_out"
+source = "the sum of its oxides, which is a little low"
+
+[[mineral]]
+key = "neodymium_iron_boron"
+formula = "Nd2Fe14B"
+forms_kj = 95
+density = 7600
+hardness = 6
+melts_c = 1180
+mark = "chosen"
+source = "no measured heat remembered; it is small in any case"
+
+[[mineral]]
+key = "samarium_cobalt"
+formula = "SmCo5"
+forms_kj = 40
+density = 8400
+hardness = 6
+melts_c = 1320
+mark = "chosen"
+source = "no measured heat remembered; it is small in any case"
+
+# ------------ What fire makes of lime, clay and sand
+
+[[mineral]]
+key = "alite"
+formula = "Ca3SiO5"
+forms_kj = 2929.2
+density = 3150
+hardness = 0
+melts_c = 2070
+mark = "unchecked"
+source = "CRC Handbook of Chemistry and Physics"
+
+[[mineral]]
+key = "belite"
+formula = "Ca2SiO4"
+forms_kj = 2307.5
+density = 3280
+hardness = 0
+melts_c = 2130
+mark = "unchecked"
+source = "CRC Handbook of Chemistry and Physics"
+
+[[mineral]]
+key = "aluminate"
+formula = "Ca3Al2O6"
+forms_kj = 3587.8
+density = 3040
+hardness = 0
+melts_c = 1542
+mark = "unchecked"
+source = "CRC Handbook of Chemistry and Physics"
+
+[[mineral]]
+key = "brownmillerite"
+formula = "Ca4Al2Fe2O10"
+forms_kj = 5080
+density = 3730
+hardness = 0
+melts_c = 1415
+mark = "unchecked"
+source = "CRC Handbook of Chemistry and Physics"
+
+[[mineral]]
+key = "mullite"
+formula = "Al6Si2O13"
+forms_kj = 6816.2
+density = 3160
+hardness = 6.5
+melts_c = 1850
+mark = "unchecked"
+source = "CRC Handbook of Chemistry and Physics"
+
+[[mineral]]
+key = "silica_glass"
+formula = "SiO2"
+forms_kj = 903.5
+density = 2200
+hardness = 6
+melts_c = 1665
+mark = "unchecked"
+source = "CRC Handbook of Chemistry and Physics"
+
+[[mineral]]
+key = "glass"
+formula = "Na2CaSi6O14"
+forms_kj = 6804
+density = 2500
+hardness = 5.5
+melts_c = 1000
+mark = "worked_out"
+source = "soda and lime silicate and four parts of silica glass, added up; softens from 720"
+
+# ------------ What coal, oil and gas are made of and into
+
+[[mineral]]
+key = "methane"
+formula = "CH4"
+forms_kj = 74.6
+density = 0.717
+hardness = 0
+melts_c = -182.5
+mark = "unchecked"
+source = "CRC Handbook of Chemistry and Physics"
+
+[[mineral]]
+key = "ethane"
+formula = "C2H6"
+forms_kj = 84
+density = 1.36
+hardness = 0
+melts_c = -182.8
+mark = "unchecked"
+source = "CRC Handbook of Chemistry and Physics"
+
+[[mineral]]
+key = "ethylene"
+formula = "C2H4"
+forms_kj = -52.4
+density = 1.26
+hardness = 0
+melts_c = -169.2
+mark = "unchecked"
+source = "CRC Handbook of Chemistry and Physics"
+
+[[mineral]]
+key = "acetylene"
+formula = "C2H2"
+forms_kj = -227.4
+density = 1.17
+hardness = 0
+melts_c = -80.7
+mark = "unchecked"
+source = "CRC Handbook of Chemistry and Physics"
+
+[[mineral]]
+key = "propane"
+formula = "C3H8"
+forms_kj = 103.8
+density = 2.01
+hardness = 0
+melts_c = -187.6
+mark = "unchecked"
+source = "CRC Handbook of Chemistry and Physics"
+
+[[mineral]]
+key = "propylene"
+formula = "C3H6"
+forms_kj = -20
+density = 1.91
+hardness = 0
+melts_c = -185.2
+mark = "unchecked"
+source = "CRC Handbook of Chemistry and Physics"
+
+[[mineral]]
+key = "butane"
+formula = "C4H10"
+forms_kj = 125.7
+density = 2.7
+hardness = 0
+melts_c = -138.3
+mark = "unchecked"
+source = "CRC Handbook of Chemistry and Physics"
+
+[[mineral]]
+key = "butadiene"
+formula = "C4H6"
+forms_kj = -110
+density = 2.5
+hardness = 0
+melts_c = -108.9
+mark = "unchecked"
+source = "CRC Handbook of Chemistry and Physics"
+
+[[mineral]]
+key = "octane"
+formula = "C8H18"
+forms_kj = 250.1
+density = 703
+hardness = 0
+melts_c = -56.8
+mark = "unchecked"
+source = "CRC Handbook of Chemistry and Physics"
+
+[[mineral]]
+key = "cetane"
+formula = "C16H34"
+forms_kj = 456.1
+density = 773
+hardness = 0
+melts_c = 18.2
+mark = "unchecked"
+source = "CRC Handbook of Chemistry and Physics"
+
+[[mineral]]
+key = "benzene"
+formula = "C6H6"
+forms_kj = -49.1
+density = 877
+hardness = 0
+melts_c = 5.5
+mark = "unchecked"
+source = "CRC Handbook of Chemistry and Physics"
+
+[[mineral]]
+key = "toluene"
+formula = "C7H8"
+forms_kj = -12.4
+density = 867
+hardness = 0
+melts_c = -95
+mark = "unchecked"
+source = "CRC Handbook of Chemistry and Physics"
+
+[[mineral]]
+key = "xylene"
+formula = "C8H10"
+forms_kj = 24.4
+density = 861
+hardness = 0
+melts_c = 13.3
+mark = "unchecked"
+source = "CRC Handbook of Chemistry and Physics"
+
+[[mineral]]
+key = "styrene"
+formula = "C8H8"
+forms_kj = -103.8
+density = 906
+hardness = 0
+melts_c = -30.6
+mark = "unchecked"
+source = "CRC Handbook of Chemistry and Physics"
+
+[[mineral]]
+key = "naphthalene"
+formula = "C10H8"
+forms_kj = -78.5
+density = 1140
+hardness = 1
+melts_c = 80.3
+mark = "unchecked"
+source = "CRC Handbook of Chemistry and Physics"
+
+[[mineral]]
+key = "anthracene"
+formula = "C14H10"
+forms_kj = -129.2
+density = 1250
+hardness = 1
+melts_c = 216
+mark = "unchecked"
+source = "CRC Handbook of Chemistry and Physics"
+
+[[mineral]]
+key = "phenol"
+formula = "C6H5OH"
+forms_kj = 165.1
+density = 1070
+hardness = 0
+melts_c = 40.9
+mark = "unchecked"
+source = "CRC Handbook of Chemistry and Physics"
+
+[[mineral]]
+key = "aniline"
+formula = "C6H7N"
+forms_kj = -31.6
+density = 1022
+hardness = 0
+melts_c = -6
+mark = "unchecked"
+source = "CRC Handbook of Chemistry and Physics"
+
+[[mineral]]
+key = "methanol"
+formula = "CH3OH"
+forms_kj = 239.2
+density = 792
+hardness = 0
+melts_c = -97.6
+mark = "unchecked"
+source = "CRC Handbook of Chemistry and Physics"
+
+[[mineral]]
+key = "ethanol"
+formula = "C2H5OH"
+forms_kj = 277.6
+density = 789
+hardness = 0
+melts_c = -114.1
+mark = "unchecked"
+source = "CRC Handbook of Chemistry and Physics"
+
+[[mineral]]
+key = "glycol"
+formula = "C2H4(OH)2"
+forms_kj = 460
+density = 1113
+hardness = 0
+melts_c = -12.7
+mark = "unchecked"
+source = "CRC Handbook of Chemistry and Physics"
+
+[[mineral]]
+key = "ethylene_oxide"
+formula = "C2H4O"
+forms_kj = 52.6
+density = 1.9
+hardness = 0
+melts_c = -112.5
+mark = "unchecked"
+source = "CRC Handbook of Chemistry and Physics"
+
+[[mineral]]
+key = "formaldehyde"
+formula = "CH2O"
+forms_kj = 108.6
+density = 1.3
+hardness = 0
+melts_c = -92
+mark = "unchecked"
+source = "CRC Handbook of Chemistry and Physics"
+
+[[mineral]]
+key = "acetic_acid"
+formula = "CH3COOH"
+forms_kj = 484.3
+density = 1049
+hardness = 0
+melts_c = 16.6
+mark = "unchecked"
+source = "CRC Handbook of Chemistry and Physics"
+
+[[mineral]]
+key = "acetone"
+formula = "C3H6O"
+forms_kj = 248.4
+density = 785
+hardness = 0
+melts_c = -94.7
+mark = "unchecked"
+source = "CRC Handbook of Chemistry and Physics"
+
+[[mineral]]
+key = "vinyl_chloride"
+formula = "C2H3Cl"
+forms_kj = -37.2
+density = 2.8
+hardness = 0
+melts_c = -153.8
+mark = "unchecked"
+source = "CRC Handbook of Chemistry and Physics"
+
+[[mineral]]
+key = "acrylonitrile"
+formula = "C3H3N"
+forms_kj = -147.1
+density = 806
+hardness = 0
+melts_c = -83.5
+mark = "unchecked"
+source = "CRC Handbook of Chemistry and Physics"
+
+[[mineral]]
+key = "adipic_acid"
+formula = "C6H10O4"
+forms_kj = 994.3
+density = 1360
+hardness = 0
+melts_c = 152
+mark = "unchecked"
+source = "CRC Handbook of Chemistry and Physics"
+
+[[mineral]]
+key = "caprolactam"
+formula = "C6H11NO"
+forms_kj = 329.4
+density = 1020
+hardness = 0
+melts_c = 69.3
+mark = "unchecked"
+source = "CRC Handbook of Chemistry and Physics"
+
+[[mineral]]
+key = "terephthalic_acid"
+formula = "C8H6O4"
+forms_kj = 816.1
+density = 1520
+hardness = 0
+melts_c = 402
+mark = "unchecked"
+source = "CRC Handbook of Chemistry and Physics"
+
+[[mineral]]
+key = "isoprene"
+formula = "C5H8"
+forms_kj = -48.9
+density = 681
+hardness = 0
+melts_c = -146
+mark = "unchecked"
+source = "CRC Handbook of Chemistry and Physics"
+
+[[mineral]]
+key = "carbon_disulphide"
+formula = "CS2"
+forms_kj = -89
+density = 1266
+hardness = 0
+melts_c = -112.1
+mark = "unchecked"
+source = "CRC Handbook of Chemistry and Physics"
+
+[[mineral]]
+key = "polyethylene"
+formula = "C2H4"
+forms_kj = 57
+density = 950
+hardness = 1.5
+melts_c = 130
+mark = "unchecked"
+source = "CRC Handbook of Chemistry and Physics; for one link of the chain"
+
+[[mineral]]
+key = "pvc"
+formula = "C2H3Cl"
+forms_kj = 94
+density = 1390
+hardness = 2
+melts_c = 210
+mark = "unchecked"
+source = "CRC Handbook of Chemistry and Physics; for one link of the chain; falls apart from 160"
+
+[[mineral]]
+key = "polystyrene"
+formula = "C8H8"
+forms_kj = -34
+density = 1050
+hardness = 2
+melts_c = 240
+mark = "unchecked"
+source = "CRC Handbook of Chemistry and Physics; for one link of the chain; soft from 100"
+
+[[mineral]]
+key = "natural_rubber"
+formula = "C5H8"
+forms_kj = 26
+density = 920
+hardness = 0.5
+melts_c = 180
+mark = "unchecked"
+source = "CRC Handbook of Chemistry and Physics; for one link of the chain; sticky from 120"
+
+[[mineral]]
+key = "polyester"
+formula = "C10H8O4"
+forms_kj = 704
+density = 1380
+hardness = 2
+melts_c = 260
+mark = "worked_out"
+source = "for one link of the chain, from terephthalic acid and glycol less two of water"
+
+[[mineral]]
+key = "nylon"
+formula = "C6H11NO"
+forms_kj = 343
+density = 1140
+hardness = 2
+melts_c = 220
+mark = "worked_out"
+source = "for one link of the chain, caprolactam opened and joined"
+
+# ------------ What living things are made of
+
+[[mineral]]
+key = "cellulose"
+formula = "C6H10O5"
+forms_kj = 963
+density = 1500
+hardness = 2
+melts_c = 260
+mark = "unchecked"
+source = "CRC Handbook of Chemistry and Physics; for one link of the chain; chars at this heat"
+
+[[mineral]]
+key = "starch"
+formula = "C6H10O5"
+forms_kj = 950
+density = 1500
+hardness = 1.5
+melts_c = 250
+mark = "unchecked"
+source = "CRC Handbook of Chemistry and Physics; for one link of the chain; chars at this heat"
+
+[[mineral]]
+key = "sugar"
+formula = "C12H22O11"
+forms_kj = 2226.1
+density = 1580
+hardness = 2
+melts_c = 186
+mark = "unchecked"
+source = "CRC Handbook of Chemistry and Physics"
+
+[[mineral]]
+key = "glucose"
+formula = "C6H12O6"
+forms_kj = 1273.3
+density = 1540
+hardness = 2
+melts_c = 146
+mark = "unchecked"
+source = "CRC Handbook of Chemistry and Physics"
+
+[[mineral]]
+key = "glycerine"
+formula = "C3H5(OH)3"
+forms_kj = 669.6
+density = 1261
+hardness = 0
+melts_c = 18
+mark = "unchecked"
+source = "CRC Handbook of Chemistry and Physics"
+
+[[mineral]]
+key = "stearin"
+formula = "C57H110O6"
+forms_kj = 2342
+density = 900
+hardness = 0.5
+melts_c = 72
+mark = "worked_out"
+source = "from the heat it gives when burnt, 35,800 kJ a mole"

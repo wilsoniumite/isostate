@@ -1,0 +1,118 @@
+//! What is given about boats, loads, traffic and earthworks and follows from nothing here.
+//!
+//! The ways are asked from everywhere and are told no `Givens`, like the land, so what
+//! stands here is used as it stands. The list is shown with the others on the page of
+//! rules. What the land has settled already (how deep a barge floats, how steep a bank
+//! lies) is read from the land, as `land::BATTER` and its like, so that it is settled once.
+
+base::givens! { pub GIVENS:
+    // Boats and water
+    /// Depth at which an empty barge floats. Between this and a laden barge's draught it
+    /// carries a part of its load.
+    FLOATS_M = 0.35, "m", Unchecked, "flat river boats of 1800 drew a foot or so when empty";
+    /// A river on which boats carry less than this part of a year's full loads is left to
+    /// the carts. Not a wall: at a tenth of its load a boat is dearer than a wagon beside it.
+    BOAT_LEAST = 0.1, "share", WorkedOut, "a boat's cost for a tonne beside a wagon's, facts/ways.toml";
+    /// Mean warmth of a month in which ice begins to hold boats up, and at which nothing moves.
+    ICE_FROM_C = -1.0, "°C", Chosen, "a month a little below freezing has open weeks";
+    /// Mean warmth of a month in which nothing moves on fresh water.
+    ICE_SHUT_C = -5.0, "°C", Chosen, "Dutch canals shut in months of about four or five below";
+    /// How much colder it has to be for salt water to freeze.
+    ICE_SALT_C = 3.0, "°C", Chosen, "the sea freezes two degrees lower, and it moves";
+    /// Length over which the fall of a river is looked at when rapids are searched for.
+    RAPIDS_M = 800.0, "m", Chosen, "shorter ones are hauled over with a rope";
+    /// A calm stretch shorter than this between two rapids is of no use to a boat.
+    CALM_KM = 1.5, "km", Chosen, "loading twice for less is never worth it";
+    /// About how far apart boats find a place to land on a river, a lake or a coast.
+    LANDING_KM = 8.0, "km", Chosen, "an hour's cart from the farthest spot between two";
+    /// A lane is drawn between two landings when going by the others is longer by this.
+    LANE_ROUND = 1.15, "ratio", Chosen, "fewer lanes to look through, and none much too long";
+    /// Work of loading on a bare beach or bank beside a quay. The files give the quay's.
+    BEACH = 2.5, "times", Chosen, "over the side into a small boat, and from that through the surf";
+    /// How far a quay may lie from the lane or river it opens on to.
+    QUAY_NEAR_KM = 12.0, "km", Chosen, "a harbour in a bay, with the lane outside";
+    /// Water a boat takes down with it through a lock of the usual size.
+    LOCK_M3 = 280.0, "m3", WorkedOut, "a chamber of 25 m by 4.5 m with a rise of 2.5 m, facts/builds/ways.toml";
+    /// Share of a stream in its driest month that a canal may lead away.
+    FEED_SHARE = 0.5, "share", Chosen, "mills and meadows below want the rest";
+    /// How far water is led to the top of a canal.
+    FEED_KM = 5.0, "km", Unchecked, "feeders of English summit canals were some miles long";
+    /// What the ditches beside a canal bring by themselves where no stream lies above it.
+    TRICKLE_M3_S = 0.01, "m3/s", Chosen, "rain on a few square kilometres";
+
+    // Loads on the move
+    /// What it costs to walk a beast to market beside a pack horse with the same weight.
+    WALKS = 0.06, "ratio", WorkedOut, "one drover to some 20 beasts at 2 km/h, against a pony with 85 kg at 3.6";
+    /// Up to so far a cart comes over the ground to the door, and nothing is loaded twice.
+    DOOR_M = 400.0, "m", Chosen, "a yard's own track";
+    /// How much longer a track over open ground is than the straight line.
+    WINDS = 1.2, "ratio", Chosen, "between tract and tract; what lies across is reckoned apart";
+    /// Metres along that a metre up is worth on open ground, for finding tracks.
+    OPEN_CLIMB = 8.0, "m/m", Read, "the pack horse in facts/ways.toml";
+    /// Waiting for a ferry and getting on and off, as kilometres of road.
+    FERRY_KM = 3.0, "km", Chosen, "most of an hour at a cart's pace";
+    /// Wading a ford, as kilometres of road, the days of high water spread over all.
+    FORD_KM = 0.4, "km", Chosen, "a few minutes, and some weeks in winter when nobody crosses";
+    /// Water that a cart can wade, in an ordinary month.
+    FORD_M = 0.6, "m", Unchecked, "up to the axle";
+    /// How much of a way one traveller takes, as tonnes of load.
+    PERSON_T = 0.1, "t", WorkedOut, "a coach or a train with its seats, against a wagon or a train with its load, facts/ways.toml";
+
+    // Traffic
+    /// Days over which what passes is smoothed.
+    GLIDE_DAYS = 30.0, "days", Chosen, "the board's month";
+    /// How much slower a way is that is just full. Beyond that it grows with the fourth
+    /// power, and so do the queues.
+    CROWDS = 0.15, "share", Unchecked, "United States Bureau of Public Roads, 1964";
+    /// A change in how a way feels is noted once it is larger than this.
+    NOTICED = 0.03, "share", Chosen, "less than a carter can tell from one day to the next";
+
+    // Wear
+    /// How much dearer hauling is on a way in ruins than on the same way new.
+    ROUGH = 1.0, "share", Chosen, "holes, mud and slow orders: about twice the pull";
+    /// Tonnes a day that keep a path or an earth road half open. Ten that weigh nothing
+    /// but themselves count as one.
+    TREAD_T = 0.5, "t a day", Chosen, "five people a day";
+    /// Years in which feet and wheels open an overgrown track again.
+    HEALS_YEARS = 0.5, "years", Chosen, "a season";
+    /// A way as worn as this can no longer be told from the ground beside it.
+    GONE = 0.05, "share", Chosen, "a line in the grass";
+    /// How much faster a way wears that is full, beside an empty one.
+    FULL_WEARS = 1.0, "share", Chosen, "half of the wear is frost and rain, half wheels";
+
+    // Laying a line
+    /// While a line is looked for it seems dearer than it turns out when its corners are drawn
+    /// in and all its heights chosen together. By so much the search looks past what may be
+    /// spent; the finished plan has to keep to it.
+    LOOKS_DEARER = 1.5, "times", Chosen, "a guess, on the side of looking a little too long";
+    /// Hours to dig, cart and place a cubic metre of earth by hand, to turn hours of draining
+    /// into digging.
+    DIG_HOURS = 4.0, "h/m3", Read, "design page 8";
+    /// Metres a cutting in rock goes sideways for each metre up.
+    ROCK_LEANS = 0.25, "ratio", Unchecked, "one in four was usual in sound rock";
+    /// Metres between water and the way over it.
+    CLEAR_M = 4.0, "m", Chosen, "room for a flood; a boat with its mast down";
+    /// How far a bridge goes on over each bank.
+    ABUT_M = 5.0, "m", Chosen, "the abutment";
+    /// A turn of one radian holds a train back as much as climbing so many metres,
+    /// however wide the curve is.
+    BEND_M = 0.65, "m", Unchecked, "Röckl: 650 over the radius, kilograms for a tonne, times the length of the curve";
+    /// A curve so many times the tightest is as good as straight.
+    EASY_CURVE = 4.0, "times", Unchecked, "main lines had curves of a kilometre where sidings had 250 m";
+    /// The two mouths of a tunnel or the two ends of a viaduct, as metres of it.
+    PORTAL_M = 30.0, "m", Chosen, "wing walls and the deep cutting before them";
+    /// The most that one lock raises a boat.
+    LOCK_RISE_M = 3.2, "m", Unchecked, "usual rises were 2 to 3 m";
+    /// Canal that a lock takes up with its approaches.
+    LOCK_LONG_M = 50.0, "m", Unchecked, "a chamber of 25 m and as much for the gates and the boat that waits";
+    /// A way under this one, or over it, has so much room.
+    PASSES_M = 5.0, "m", Unchecked, "a loaded wagon under a bridge";
+    /// Two ways of one sort that meet at about the same height are joined there.
+    SAME_LEVEL_M = 3.0, "m", Chosen, "a ramp";
+}
+
+/// How much slower a way is that is so full.
+pub(crate) fn slowed(full: f64) -> f64 {
+    let f = full.max(0.0);
+    1.0 + CROWDS.value * f * f * f * f
+}

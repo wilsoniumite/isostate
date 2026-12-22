@@ -1,0 +1,245 @@
+//! What everybody in `things` asks of a sight again and again, worked out once for each.
+//!
+//! [`Index`] belongs to a sight and is shared by all patches made from it. [`Here`] belongs
+//! to one patch while it is being made, and remembers what was found for the streets and
+//! towns in it.
+
+use super::around::half_street;
+use super::{houses, inks, seen};
+use crate::GroundInk;
+use base::geo::Bounds;
+use base::*;
+use board::{Board, ProjectState, ProjectWhat, WorksState};
+use facts::{BuildKind, Medium, Travels};
+use kit::Ink;
+use land::SiteUse;
+use record::Sight;
+use std::cell::RefCell;
+use std::collections::BTreeMap;
+use std::sync::{Arc, Mutex, OnceLock, Weak};
+
+#[derive(Default)]
+pub(super) struct Index {
+    pub works_on: BTreeMap<SiteId, Vec<WorksId>>,
+    /// What is being built: on a site, along a street, as a way.
+    pub rising_on: BTreeMap<SiteId, Vec<ProjectId>>,
+    pub rising_in: BTreeMap<StreetId, Vec<ProjectId>>,
+    pub rising_ways: Vec<ProjectId>,
+    /// Which build stands on a site, how much of it and since when, where nobody but its
+    /// builders ever said so.
+    pub built_on: BTreeMap<SiteId, (BuildId, f32, i32)>,
+    pub streets_of: BTreeMap<TownId, Vec<StreetId>>,
+    pub reaches: Vec<(ReachId, Bounds)>,
+    /// Mines, pits and works whose ground was given back.
+    pub left: Vec<(SiteId, Bounds)>,
+    /// Railways and canals that were given up, and nothing took their place.
+    pub closed: Vec<(Day, LinkId)>,
+    /// Shops that every town counts among its small works.
+    shops_of: BTreeMap<TownId, u32>,
+    carried: OnceLock<BTreeMap<LinkId, [[f32; 12]; 2]>>,
+    /// Towns that somebody has asked about.
+    faces: Mutex<BTreeMap<TownId, Option<Arc<Face>>>>,
+}
+
+/// The index of the last few sights. A sight never changes, and the board is held here by a
+/// thread too thin to keep it alive, but thick enough that no other can take its place.
+static KEPT: Mutex<Vec<(Weak<Board>, Arc<Index>)>> = Mutex::new(Vec::new());
+
+impl Index {
+    pub fn of(sight: &Sight) -> Arc<Index> {
+        let mine = Arc::as_ptr(&sight.board);
+        if let Ok(mut kept) = KEPT.lock() {
+            kept.retain(|k| k.0.strong_count() > 0);
+            if let Some(k) = kept.iter().find(|k| k.0.as_ptr() == mine) { return k.1.clone(); }
+        }
+        let new = Arc::new(Index::made(sight));
+        if let Ok(mut kept) = KEPT.lock() {
+            if kept.len() >= 4 { kept.remove(0); }
+            kept.push((Arc::downgrade(&sight.board), new.clone()));
+        }
+        new
+    }
+
+    fn made(sight: &Sight) -> Index {
+        let (land, board) = (&sight.land, &sight.board);
+        let mut ix = Index::default();
+        for (id, w) in board.works.iter() {
+            if w.state == WorksState::Gone { continue; }
+            match w.site {
+                Some(site) => ix.works_on.entry(site).or_default().push(id),
+                None => if w.plant.and_then(|b| sight.facts.builds.get(b)).is_some_and(|b| b.kind == BuildKind::Shop) { *ix.shops_of.entry(w.town).or_default() += w.how_many; },
+            }
+        }
+        for (id, p) in board.projects.iter() {
+            let alive = matches!(p.state, ProjectState::Rising | ProjectState::Stopped);
+            if alive {
+                match &p.what {
+                    ProjectWhat::Homes { street: Some(s), .. } => ix.rising_in.entry(*s).or_default().push(id),
+                    ProjectWhat::Way { .. } => ix.rising_ways.push(id),
+                    _ => {}
+                }
+                if let Some(site) = p.site { ix.rising_on.entry(site).or_default().push(id); }
+            } else if let (ProjectState::Finished, Some(site)) = (p.state, p.site) {
+                if let ProjectWhat::Plant { build, size, .. } | ProjectWhat::Public { build, size } = &p.what {
+                    ix.built_on.insert(site, (*build, *size, p.ready.year()));
+                }
+            }
+        }
+        for (id, s) in land.streets.iter() {
+            if s.gone.is_none_or(|g| g > sight.day) && s.laid <= sight.day { ix.streets_of.entry(s.town).or_default().push(id); }
+        }
+        ix.reaches = land.reaches.iter().map(|(id, r)| (id, r.line.bounds())).collect();
+        let scar = (super::given::SCAR_YEARS.value * 365.0) as i32;
+        for (id, s) in land.sites.iter() {
+            let seen = matches!(s.what, SiteUse::Pit | SiteUse::Mine | SiteUse::Works | SiteUse::Tip);
+            if seen && s.gone.is_some_and(|g| g <= sight.day && sight.day - g < scar) { ix.left.push((id, s.edge.bounds())); }
+        }
+        for (id, l) in sight.ways.links.iter() {
+            let Some(closed) = l.closed.filter(|c| *c <= sight.day && sight.day - *c < scar && l.became.is_none()) else { continue };
+            if sight.facts.way_kinds.get(l.kind).is_some_and(|k| matches!(k.medium, Medium::Rail | Medium::Canal) && k.wide_m > 5.0) { ix.closed.push((closed, id)); }
+        }
+        ix
+    }
+
+    /// Which share of what passes on a link is which kind of load, there and back, from where
+    /// every good goes and the way it takes.
+    pub fn carried(&self, sight: &Sight, link: LinkId) -> Option<&[[f32; 12]; 2]> {
+        self.carried
+            .get_or_init(|| {
+                let mut all: BTreeMap<LinkId, [[f32; 12]; 2]> = BTreeMap::new();
+                let year = sight.day.year();
+                for f in &sight.board.flows {
+                    let Some(good) = sight.facts.goods.get(f.good) else { continue };
+                    let Some(route) = sight.board.routes.get(f.from).and_then(|r| r.loads.get(f.to)).and_then(|r| r.as_ref()) else { continue };
+                    let kind = inks::load(&sight.facts, f.good, year) as usize;
+                    let tonnes = (f.a_month.to_f64() * good.weight_t.max(1e-6)) as f32;
+                    for (link, forth) in &route.links { all.entry(*link).or_default()[if *forth { 0 } else { 1 }][kind] += tonnes; }
+                }
+                for way in all.values_mut().flatten() {
+                    let sum: f32 = way.iter().sum();
+                    for t in way.iter_mut() { *t = if sum > 0.0 { seen::share(*t / sum) } else { 0.0 }; }
+                }
+                all
+            })
+            .get(&link)
+    }
+}
+
+/// What a town gives to every street and works in it.
+pub(super) struct Face {
+    pub middle: Spot,
+    pub luck: Chance,
+    /// In the town and on its land, for its market serves both.
+    pub people: u32,
+    /// Shops along each street, the nearest to the market first.
+    pub shops: BTreeMap<StreetId, u32>,
+    /// Cars to a head.
+    pub cars: f32,
+    /// What its streets are laid with: the same as the best road that comes to it.
+    pub paving: GroundInk,
+    pub lamp: Option<u8>,
+    pub piped: f32,
+    /// Roofs are split from slate here and not fired from clay.
+    pub slates: bool,
+    /// What a works of an age before steel is built of, as its houses are.
+    pub wall: Ink,
+}
+
+pub(super) struct Here<'a> {
+    pub sight: &'a Sight,
+    pub ix: Arc<Index>,
+    /// The year as this patch knows it.
+    pub year: i32,
+    fronts: RefCell<BTreeMap<StreetId, (f64, f64)>>,
+}
+
+impl<'a> Here<'a> {
+    pub fn of(sight: &'a Sight, bounds: &Bounds) -> Here<'a> { Here { sight, ix: Index::of(sight), year: seen::year(bounds, sight.day), fronts: RefCell::default() } }
+
+    /// Half the width of a street as drawn, a road that runs along it included, and how far
+    /// its front row of houses reaches beyond that.
+    pub fn front(&self, id: StreetId) -> (f64, f64) {
+        if let Some(f) = self.fronts.borrow().get(&id) { return *f; }
+        let s = &self.sight.land.streets[id];
+        let deep = houses::deepest(self.sight, &self.ix, id);
+        let front = (half_street(s.plan), deep);
+        self.fronts.borrow_mut().insert(id, front);
+        front
+    }
+
+    pub fn face(&self, id: TownId) -> Option<Arc<Face>> {
+        if let Ok(faces) = self.ix.faces.lock() {
+            if let Some(f) = faces.get(&id) { return f.clone(); }
+        }
+        let face = self.make_face(id).map(Arc::new);
+        if let Ok(mut faces) = self.ix.faces.lock() { faces.insert(id, face.clone()); }
+        face
+    }
+
+    fn make_face(&self, id: TownId) -> Option<Face> {
+        let (sight, all) = (self.sight, &*self.sight.facts);
+        let board = &sight.board;
+        let t = board.towns.get(id)?;
+        let empty = Vec::new();
+        let mut streets: Vec<StreetId> = self.ix.streets_of.get(&id).unwrap_or(&empty).clone();
+        let near = |s: &StreetId| sight.land.streets[*s].line.0.iter().map(|p| p.far(t.middle)).fold(f64::INFINITY, f64::min);
+        streets.sort_by(|a, b| near(a).total_cmp(&near(b)).then(a.cmp(b)));
+
+        // As many shops as the town holds, from the market place outward.
+        let mut left = seen::steps(self.ix.shops_of.get(&id).copied().unwrap_or(0) as f64) as u32;
+        let mut shops = BTreeMap::new();
+        for s in &streets {
+            if left == 0 { break; }
+            let fits: u32 = sight.land.streets[*s].houses.iter().filter(|h| houses::may_have_shop(all, h.build)).map(|h| h.count).sum();
+            let n = left.min(fits);
+            if n > 0 { shops.insert(*s, n); }
+            left -= n;
+        }
+
+        // Cars that people bought in the years a car lasts.
+        let mut cars = 0.0;
+        for (g, good) in all.goods.iter() {
+            if good.family != "vehicle" || good.serves.is_empty() || good.uses.is_empty() || good.lasts_years <= 0.0 { continue; }
+            let Some(ware) = all.find.good_ware.get(g) else { continue };
+            if id.index() < board.wares.rows() { cars += board.wares[(id, *ware)].sold.to_f64() * 12.0 * good.lasts_years; }
+        }
+        // Whoever lives on the land buys in the town as well.
+        let people = seen::steps((t.people + t.country) as f64);
+        let cars = seen::steps(cars / people.max(1.0)).min(0.7) as f32;
+
+        let mut paving = GroundInk::Dirt;
+        if let Some(node) = sight.ways.nodes.get(t.node) {
+            for l in &node.links {
+                let l = &sight.ways.links[*l];
+                if l.closed.is_some_and(|c| c <= sight.day) { continue; }
+                let Some(k) = all.way_kinds.get(l.kind).filter(|k| k.medium == Medium::Road) else { continue };
+                let ink = inks::surface(all, k);
+                if inks::worth(ink) > inks::worth(paving) { paving = ink; }
+            }
+        }
+
+        let council = board.councils.get(id);
+        let lamp = council.and_then(|c| c.lamps).and_then(|g| all.goods.get(g)).map(|g| {
+            let by = |t: Travels| g.uses.iter().any(|u| all.goods[u.0].travels == t);
+            if by(Travels::Wire) { if g.common.is_some_and(|y| y >= 1990) { 3 } else { 2 } } else if by(Travels::Pipe) { 1 } else { 0 }
+        });
+
+        let tiles = all.good("roof_tiles").and_then(|g| (id.index() < board.costs.rows()).then(|| board.costs[(id, g)].recipe).flatten());
+        let slates = tiles.and_then(|r| all.recipes.get(r)).is_some_and(|r| r.takes.iter().any(|x| all.goods[x.0].family == "ore"));
+
+        // The commonest wall among its older houses.
+        let mut walls: BTreeMap<Option<MaterialId>, u32> = BTreeMap::new();
+        for s in streets.iter().take(40) {
+            for h in &sight.land.streets[*s].houses { *walls.entry(h.material).or_default() += h.count; }
+        }
+        let material = walls.into_iter().max_by_key(|w| w.1).and_then(|w| w.0);
+        let luck = Chance::new(0x100c).who(t.key);
+        let under = sight.land.under(t.middle).map_or(RockId(0), |u| u.rock);
+        let wall = match inks::wall(all, material, under, 1840, luck, luck) {
+            // No works is built of daub.
+            Ink::Limewash | Ink::Plaster | Ink::DarkTimber | Ink::Timber => Ink::RedBrick,
+            other => other,
+        };
+        Some(Face { middle: t.middle, luck, people: people as u32, shops, cars, paving, lamp, piped: council.map_or(0.0, |c| seen::share(c.water)), slates, wall })
+    }
+}

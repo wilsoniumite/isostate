@@ -1,0 +1,180 @@
+// What all pictures of the region share: where the eye is, how the light falls, the inks,
+// shadows and haze. It is put before each of the other files.
+//
+// Places are measured from the eye: x east, y up with the hills stretched, z south.
+// Colours are amounts of light until `finish.wgsl` writes them for the screen.
+
+struct Side {
+    // How pale the land is laid, is only its shape left (1), how solid the colours of the
+    // tracts are, are there lines of equal value (1).
+    land: vec4<f32>,
+    // The ink of those lines.
+    lines: vec4<f32>,
+    // Is anything hatched (1), metres from one hatching line to the next, how far the
+    // pattern has slid.
+    hatch: vec4<f32>,
+}
+
+struct Scene {
+    eye: vec4<f32>,          // x, y, z on the region's sheet; w the metres to what is looked at
+    fine: vec4<f32>,         // x and z within 1024 m; the window in dots
+    ahead: vec4<f32>,        // w: the nearest that is drawn
+    right: vec4<f32>,        // as long as half the window at a distance of one
+    up: vec4<f32>,
+    sun: vec4<f32>,          // whence it shines; w how dark shadows are
+    sunlight: vec4<f32>,     // w: 1 at night
+    skylight: vec4<f32>,     // w: seconds, begun again every ten minutes
+    bounce: vec4<f32>,       // w: how many times too tall the land is
+    haze: vec4<f32>,         // w: how thick, for each metre
+    air: vec4<f32>,          // rain, snowfall, clouds, metres before haze begins
+    wind: vec4<f32>,         // where the clouds are; where the light on the water is
+    drift: vec4<f32>,        // the other light on the water; dots a metre takes at a distance of one
+    cut: vec4<f32>,          // toward what stays, how far the eye is from the cut, 1 if there is one
+    focus: vec4<f32>,        // metres to what is sharp, how narrow; where the window is parted, in dots
+    overlay: vec4<f32>,      // what is laid over the land is measured from here; dots to a point
+    shade_dot: vec4<f32>,
+    shade_slack: vec4<f32>,
+    shade_to: array<mat4x4<f32>, 4>,
+    figure_at: array<vec4<f32>, 2>,   // where the maps of the figures lie: corner, side, one dot
+    above_at: array<vec4<f32>, 2>,    // the same for heights and hatching
+    side: array<Side, 2>,
+}
+
+struct InkRow { now: vec4<f32>, dry: vec4<f32> }
+struct Palette { ground: array<InkRow, 48>, pieces: array<InkRow, 56> }
+
+struct Look { to_window: mat4x4<f32>, more: vec4<f32> }
+
+@group(0) @binding(0) var<uniform> scene: Scene;
+@group(0) @binding(1) var<uniform> palette: Palette;
+
+@group(1) @binding(0) var shadows: texture_depth_2d_array;
+@group(1) @binding(1) var beyond: sampler_comparison;
+@group(1) @binding(2) var even: sampler;
+@group(1) @binding(3) var figures: texture_2d_array<f32>;
+@group(1) @binding(4) var values: texture_2d_array<f32>;
+@group(1) @binding(5) var hatching: texture_2d_array<f32>;
+@group(1) @binding(6) var heights: texture_2d_array<f32>;
+
+@group(3) @binding(0) var<uniform> look: Look;
+
+const SNOW: vec3<f32> = vec3<f32>(0.875, 0.905, 0.945);
+
+// ---------------------------------------------------------------- chance and grain
+
+fn hash(i: vec2<f32>) -> f32 {
+    var h = (u32(i.x) * 0x9E3779B1u) ^ (u32(i.y) * 0x85EBCA77u);
+    h = h ^ (h >> 15u);
+    h = h * 0x2C1B3C6Du;
+    h = h ^ (h >> 12u);
+    h = h * 0x297A2D39u;
+    h = h ^ (h >> 15u);
+    return f32(h & 0xFFFFu) / 65535.0;
+}
+
+fn hash_of(n: u32) -> f32 {
+    return hash(vec2<f32>(f32(n & 0xFFFFu), f32(n >> 16u) + 17.0));
+}
+
+// Soft swells between 0 and 1 that come round again after so many cells.
+fn swell(p: vec2<f32>, round: f32) -> f32 {
+    let cell = floor(p);
+    let f = p - cell;
+    let k = f * f * (3.0 - 2.0 * f);
+    let a = cell - floor(cell / round) * round;
+    let b = (cell + 1.0) - floor((cell + 1.0) / round) * round;
+    return mix(
+        mix(hash(a), hash(vec2<f32>(b.x, a.y)), k.x),
+        mix(hash(vec2<f32>(a.x, b.y)), hash(b), k.x),
+        k.y);
+}
+
+// ---------------------------------------------------------------- light
+
+fn shade_in(i: i32, q: vec3<f32>) -> f32 {
+    let size = f32(textureDimensions(shadows).x);
+    let uv = vec2<f32>(q.x * 0.5 + 0.5, 0.5 - q.y * 0.5);
+    let depth = q.z - scene.shade_slack[i];
+    // About a hand and a half of softness from near by, never less than two dots.
+    let wide = clamp(0.45 / scene.shade_dot[i], 1.1, 2.0) / size;
+    var sum = 0.0;
+    var all = 0.0;
+    for (var a: i32 = 0; a < 4; a = a + 1) {
+        for (var b: i32 = 0; b < 4; b = b + 1) {
+            let o = vec2<f32>(f32(a) - 1.5, f32(b) - 1.5);
+            let w = (2.2 - abs(o.x)) * (2.2 - abs(o.y));
+            sum = sum + w * textureSampleCompareLevel(shadows, beyond, uv + o * wide, i, depth);
+            all = all + w;
+        }
+    }
+    return sum / all;
+}
+
+// 1 in the sun, 0 in the shadow.
+fn in_sun(rel: vec3<f32>, n: vec3<f32>) -> f32 {
+    if (scene.sun.w <= 0.0) { return 1.0; }
+    for (var i: i32 = 0; i < 4; i = i + 1) {
+        let p = rel + n * scene.shade_dot[i] * 1.7;
+        let q = (scene.shade_to[i] * vec4<f32>(p, 1.0)).xyz;
+        let edge = max(abs(q.x), abs(q.y));
+        if (edge < 0.96 && q.z < 1.0) {
+            let here = shade_in(i, q);
+            let last = smoothstep(0.82, 0.96, edge);
+            if (last <= 0.0) { return here; }
+            // Toward its edge a map hands over to the next by degrees, so that no line shows.
+            var next = 1.0;
+            if (i < 3) {
+                let r = (scene.shade_to[i + 1] * vec4<f32>(rel + n * scene.shade_dot[i + 1] * 1.7, 1.0)).xyz;
+                next = shade_in(i + 1, r);
+            }
+            return mix(here, next, last);
+        }
+    }
+    return 1.0;
+}
+
+// The shadows of clouds, crossing the land.
+fn under_clouds(rel: vec3<f32>) -> f32 {
+    let cover = scene.air.z;
+    if (cover <= 0.01) { return 1.0; }
+    let p = scene.wind.xy + rel.xz / 5200.0;
+    let n = swell(p, 64.0) * 0.65 + swell(p * 2.0 + 11.3, 128.0) * 0.35;
+    let cloud = smoothstep(1.02 - cover, 1.32 - cover, n + 0.12);
+    return 1.0 - 0.42 * cloud * scene.sun.w;
+}
+
+fn lit(ink: vec3<f32>, n: vec3<f32>, rel: vec3<f32>) -> vec3<f32> {
+    let facing = dot(n, scene.sun.xyz);
+    var sun = 0.0;
+    if (facing > 0.0) {
+        let open = mix(1.0, in_sun(rel, n), scene.sun.w);
+        sun = facing * open * under_clouds(rel);
+    }
+    let above = mix(scene.bounce.rgb, scene.skylight.rgb, n.y * 0.5 + 0.5);
+    return ink * (scene.sunlight.rgb * sun + above);
+}
+
+// Snow lies on what faces up, and on some things better than on others.
+fn snowed(ink: vec3<f32>, holds: f32, n: vec3<f32>, snow: f32) -> vec3<f32> {
+    let lies = smoothstep(0.35, 0.75, n.y) * smoothstep(0.04, 0.7, snow) * holds;
+    return mix(ink, SNOW, lies);
+}
+
+fn hazy(col: vec3<f32>, rel: vec3<f32>) -> vec3<f32> {
+    let gone = max(length(rel) - scene.air.w, 0.0) * scene.haze.w;
+    return mix(scene.haze.rgb, col, exp(-gone));
+}
+
+// How far out of focus: below nought nearer, above it further. It travels beside the colour.
+fn blur_of(rel: vec3<f32>) -> f32 {
+    let deep = dot(rel, scene.ahead.xyz);
+    return clamp((deep - scene.focus.x) / max(deep, 0.001) * scene.focus.y, -1.0, 1.0);
+}
+
+// ---------------------------------------------------------------- the cut through the land
+
+// Metres behind the line of the cut. What is before it has been taken away.
+fn behind_cut(rel: vec3<f32>) -> f32 {
+    if (scene.cut.w < 0.5) { return 1.0; }
+    return dot(rel.xz, scene.cut.xy) + scene.cut.z;
+}

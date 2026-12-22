@@ -1,0 +1,176 @@
+//! What is given about building, keeping up, and the companies that lay ways.
+
+base::givens! { pub GIVENS:
+    // At work. Days in a week are the books' to say, and hours in a year `cost`'s.
+    /// How long hands are taken on for.
+    HIRED_DAYS = 28.0, "days", Chosen, "by the month; long enough to be worth coming for, short enough to let go when bricks fail";
+    /// How well somebody of another trade does the work of one who cannot be had.
+    MAKESHIFT = 0.5, "share", Chosen, "a guess: a labourer lays half the bricks a mason does";
+    /// Of the hours paid for and not used in a week, what can still be made good later.
+    IDLE_KEEPS = 0.5, "share", Chosen, "a guess: there is always something to tidy";
+    /// How far the work at one part has to be before the next part is begun.
+    OVERLAPS = 0.7, "share", Chosen, "roofers begin at one end while masons finish the other";
+    /// After how long without any progress a work is said to have stopped.
+    AT_A_STAND = 60.0, "days", Chosen, "a guess: two months of waiting for one load";
+
+    // Coin
+    /// Weeks of work that have to be covered before the first spade goes in. What takes
+    /// less time is covered whole.
+    COVERED = 26.0, "weeks", Chosen, "design page 11 wants the whole covered; books hold no promise of a loan, so half a year stands for it";
+    /// When less than so many weeks are covered, more is borrowed.
+    RUNS_LOW = 8.0, "weeks", Chosen, "two market days for loans in every month";
+    /// How long a plan waits for its first coin before it is dropped.
+    WAITS = 540.0, "days", Chosen, "a guess: a year and a half of asking";
+    /// Years a stopped work is kept in hope.
+    HOPES = 6.0, "years", Chosen, "a guess";
+    /// Of what a venture costs, the part its owners put up themselves where a lender gives the
+    /// most that lenders ever give. Where it gives less they put up so much more.
+    OWNERS_PUT = 0.45, "share", Chosen, "design page 11: what a lender would lose by selling in a hurry, and some of what turns out dearer; railways of the 1840s were lent a third and a quarter";
+    /// Of a bill, the most that a lender lends while the thing is rising.
+    LENT_AT_MOST = 0.65, "share", WorkedOut, "what banks leave when they have taken off HASTE_PLANT, 0.35";
+    /// Of a bill, what has to be covered beyond it before anybody begins: bricks turn out
+    /// dearer, and interest is added while it rises.
+    DEARER = 0.05, "share", Chosen, "a guess: half a year's interest on the lent part, and a little";
+    /// Of the coin in an owner's purse, what goes into work of theirs that has run short, once
+    /// a month at most. They have a mill to run or children to feed besides.
+    OWNER_SPARES = 0.33, "share", Chosen, "a guess";
+    /// Months of living that a promoter supposes people keep back before they would put
+    /// coin into a company. What they really keep is theirs to say.
+    KEEPS_BACK = 6.0, "months", Chosen, "a guess at what `people` calls their cushion";
+    /// Of what people have beyond that, the part that a promoter thinks would come to one
+    /// company.
+    WOULD_JOIN = 0.25, "share", Chosen, "a guess: eggs and baskets";
+    /// How long a company waits for people to put coin in.
+    ASKS_FOR = 60.0, "days", Chosen, "a guess: the lists of canals and railways stood open for some weeks";
+    /// Years before the owners of a line under way are asked for more coin again.
+    ASKS_AGAIN = 1.0, "years", Chosen, "a guess";
+    /// What the old owners of a company are left with at least when new ones come in, beside
+    /// what the new ones bring.
+    OLD_HANDS = 0.1, "share", Chosen, "a guess: the plans, the name and the right to build";
+    /// Years of upkeep and of lenders that stay in a company's purse.
+    KEEPS_RUNNING = 0.5, "years", Chosen, "a guess: until the next good season";
+    /// Of what is left then, the part kept for pieces that are to follow.
+    FOR_THE_NEXT = 0.5, "share", Chosen, "a guess";
+    /// Years for which a piece that does not pay yet stays in a company's plans.
+    PLAN_KEPT = 10.0, "years", Chosen, "a guess: the powers to build a line lapsed sooner";
+    /// Of the county's coin, what it puts into one great road.
+    COUNTY_ROAD = 0.2, "share", Chosen, "a guess";
+    /// The least part of a great road's cost that the county has itself.
+    COUNTY_LEAST = 0.3, "share", Chosen, "a guess: the rest is lent on its taxes";
+    /// Of the county's coin, what goes into one common road: there are many.
+    COUNTY_PUTS = 0.1, "share", Chosen, "a guess";
+    /// The same for a parish or a town, which has few.
+    PARISH_PUTS = 0.33, "share", Chosen, "a guess";
+    /// The least part of a common road's cost that a council or the county has itself.
+    PUBLIC_LEAST = 0.4, "share", Chosen, "a guess: the rest is lent on taxes";
+    /// Of a council's coin, what it puts into a quay.
+    QUAY_PUTS = 0.4, "share", Chosen, "a guess: it is seldom done twice in a lifetime";
+    /// The least part of a quay's cost that the council has itself.
+    QUAY_LEAST = 0.3, "share", Chosen, "a guess";
+    /// Of a company's coin, what goes into bettering a line it has.
+    LINE_PUTS = 0.6, "share", Chosen, "a guess: trains have to run meanwhile";
+    /// How far patience differs from one to the next.
+    PATIENCE_SPREAD = 0.2, "ratio", Chosen, "Stella, 22 Dec 2026: it differs from person to person; how far is a guess";
+    /// The most that people who found companies expect traffic to grow by in a year.
+    HOPEFUL = 0.02, "a year", Chosen, "a guess: the most hopeful are the ones who begin";
+    /// What a buyer gives over the usual price without thinking about it.
+    HAGGLES = 0.1, "share", Chosen, "a guess";
+    /// Beside the usual price, what a builder gives for goods or hands wanted in two months.
+    CAN_WAIT = 0.95, "ratio", Chosen, "a guess";
+    /// The same for what is wanted in a quarter or later: only a bargain is stocked.
+    STOCKS_AT = 0.8, "ratio", Chosen, "a guess";
+    /// Of the dearest loan that a plan bears, what is given for coin wanted after a quarter.
+    COIN_LATER = 0.7, "ratio", Chosen, "a guess: idle coin has to be paid for too";
+    /// The same for coin wanted after half a year.
+    COIN_LAST = 0.5, "ratio", Chosen, "a guess";
+
+    // Ground
+    /// How long a court takes to let somebody buy against the owner's will.
+    COURT_DAYS = 240.0, "days", Chosen, "a guess, with notices, hearing and valuation";
+    /// What it costs, beside what the ground costs.
+    COURT_COSTS = 0.12, "share", Unchecked, "from memory: law and parliament took some five to ten in a hundred of early railways' outlay";
+    /// How long a stretch of line is staked out in one piece.
+    STAKED_M = 1200.0, "m", Chosen, "short enough for an outline without knots";
+    /// Years until a half-built wall is good for nothing.
+    RUIN_YEARS = 30.0, "years", Chosen, "a guess: without a roof frost takes a wall in a generation";
+    /// What somebody pays for work already done that another has given up.
+    RUIN_PRICE = 0.3, "share", Chosen, "a guess: nobody else is bidding";
+
+    // Traffic
+    /// Of what a line would cost, what it has to be worth by the pencil to be walked at all.
+    /// By so much the pencil may be wrong.
+    PENCIL = 0.6, "share", Chosen, "a guess: earth and ends are the most uncertain";
+    /// So many times what it was hoped to bring, and the same line is looked at again before
+    /// its time.
+    MORE_GOES = 1.4, "ratio", Chosen, "a guess";
+    /// How strongly trade grows when a load arrives cheaper: for one in a hundred off the
+    /// price at the door, so many in a hundred more loads.
+    TRADE_BENDS = 3.0, "ratio", Unchecked, "studies of trade between countries find three to eight";
+    /// The same for travellers, by the whole cost of a journey with its time.
+    TRIPS_BEND = 1.4, "ratio", Unchecked, "from memory of studies of journeys, one to two";
+    /// Of what a place uses, the part that would come from a cheaper place once the way
+    /// allows it.
+    WOULD_COME = 0.3, "share", Chosen, "a guess: makers at home lower their price too";
+    /// Of all that passes on the present way, the part that would take a new one beside it.
+    WOULD_TURN = 0.7, "share", Chosen, "a guess: some of it is only going to the next village";
+    /// What an hour on the road is worth to a traveller beside an hour's wage.
+    TIME_WORTH = 0.5, "share", Unchecked, "usual in reckonings of roads, a third to a half";
+    /// How much longer a line is than the straight way.
+    WINDS = 1.2, "ratio", Unchecked, "railways in hilly country about 1.2 to 1.3";
+    /// What a line costs beside its bare surface, before anybody has built one here.
+    EARTH_TOO = 3.0, "ratio", Chosen, "a guess, replaced by the first line that is walked";
+    /// How far promoters look for a town to join, as the crow flies.
+    LOOKS_KM = 140.0, "km", Chosen, "about London to Birmingham and a little more";
+    /// Years before the same line is looked for again, unless much more passes.
+    LOOKS_AGAIN = 6.0, "years", Chosen, "a survey is remembered";
+    /// Years somebody who lays a way reckons with.
+    RECKONS = 40.0, "years", Chosen, "design page 11: a building is paid back over decades";
+    /// Years of tolls that do not pay for the upkeep before a line is closed.
+    LEAN_YEARS = 5.0, "years", Chosen, "a guess: owners hope for some years";
+    /// Years before a line is judged by what it takes in.
+    KNOWN_AFTER = 1.5, "years", Chosen, "a guess: carriers have to find it first";
+    /// Years of upkeep that the county wants in its purse before it takes on a line.
+    COUNTY_SURE = 10.0, "years", Chosen, "a guess";
+    /// Hours that a traveller waits at a ford or a ferry.
+    FERRY_WAIT = 0.25, "hours", Chosen, "a guess: shoes off, or the boat on the other side";
+    /// What a load loses there, beside being taken off and put on.
+    FERRY_LOAD = 0.5, "ratio", Chosen, "a guess: half of it is handed over";
+    /// How far a toll is moved in one year to see whether it brings more.
+    TOLL_STEP = 0.07, "share", Chosen, "a guess";
+    /// A way as full as this, 1 being all it can pass, is worth another track or lane.
+    FULL = 0.8, "share", Chosen, "a guess: beyond it one waits for the other";
+
+    // Ends of ways
+    /// Travellers a day that a station of size 1 serves.
+    STATION_DAY = 700.0, "people a day", Chosen, "a guess for a country station of 1870 with twenty trains";
+    /// Tonnes a day that a goods yard of size 1 serves.
+    GOODS_DAY = 250.0, "t a day", Chosen, "a guess: fifty wagons";
+    /// Tonnes a year over a metre of quay.
+    QUAY_T = 150.0, "t a year", Unchecked, "from memory of general quays, 100 to 500";
+    /// Tonnes a year through a dock of size 1.
+    DOCK_T = 250_000.0, "t a year", Unchecked, "about 280 t a metre, with sheds and cranes";
+    /// Tonnes a year through a container port of size 1.
+    PORT_T = 3_000_000.0, "t a year", Unchecked, "from memory: 300,000 boxes of ten tonnes over a berth";
+    /// Of the hours it takes to load on an open beach or bank, what a quay saves.
+    QUAY_SAVES = 0.6, "share", WorkedOut, "from ways.BEACH: two and a half times the work without one";
+    /// The same for a dock with sheds and cranes.
+    DOCK_SAVES = 0.75, "share", Chosen, "a guess between the two";
+    /// The same for a container port.
+    PORT_SAVES = 0.95, "share", Unchecked, "design page 8: hardly any hands";
+    /// A quay lying so far below its town is worth a crane.
+    CLIFF_M = 18.0, "m", Chosen, "a guess: a cart climbs that by a road of some 200 m";
+    /// What is left of the climb where a crane lifts the load.
+    CRANE_LEAVES = 0.15, "share", Chosen, "a guess";
+
+    // Water for canals
+    /// Water let down each time a boat passes a lock.
+    LOCKFUL_M3 = 280.0, "m3", WorkedOut, "a chamber of 25 by 4.5 m and a rise of 2.5 m";
+    /// Days in a year when the streams at the top give nothing to spare.
+    DRY_DAYS = 100.0, "days", Unchecked, "from memory: canals of the English midlands stored for some three to four months";
+
+    // Keeping up
+    /// Years without repair after which houses and halls fall down.
+    FALLS_AFTER = 25.0, "years", Chosen, "a guess: roof, then floors, then walls";
+    /// Weeks of work the menders of a town like to have before them.
+    MENDERS_WEEKS = 8.0, "weeks", Chosen, "a guess";
+}

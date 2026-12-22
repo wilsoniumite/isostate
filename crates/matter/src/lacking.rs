@@ -1,0 +1,331 @@
+//! What a region can never make, and why. A good can be made if all that some recipe takes
+//! can be made, down to the ore in the ground and the crop on the field. What is missing at
+//! the bottom is what the card of a region names: no tin.
+//!
+//! The same question is asked of the facts themselves: is there a good that nothing makes
+//! anywhere, one that cannot be begun with hands and land, an idea that waits for itself?
+
+use base::*;
+use facts::{Catalogue, Measure, Recipe, load};
+use std::collections::BTreeSet;
+
+/// Something at the bottom of a chain that is not there.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+pub(crate) enum Root {
+    Ore(OreId),
+    Crop(CropId),
+    /// A good that no recipe, crop, herd or ore gives at all.
+    Good(GoodId),
+    /// Nothing gives electricity, or nothing burns so hot.
+    Fire(RecipeId),
+}
+
+type Roots = BTreeSet<Root>;
+
+/// What there is to begin with.
+pub(crate) struct Ground<'a> {
+    pub all: &'a Catalogue,
+    pub ores: &'a dyn Fn(OreId) -> bool,
+    pub crops: &'a dyn Fn(CropId) -> bool,
+    pub known: &'a dyn Fn(IdeaId) -> bool,
+}
+
+/// What can be made, and for what cannot, the least that would have to be there.
+pub(crate) struct Reach {
+    pub can: Table<GoodId, bool>,
+    pub lacks: Table<GoodId, Roots>,
+    /// A second way that lacks something else, for "neither pyrite nor sulphur".
+    pub or_lacks: Table<GoodId, Roots>,
+}
+
+impl Ground<'_> {
+    fn knows(&self, ideas: &[IdeaId]) -> bool {
+        ideas.iter().all(|i| (self.known)(*i))
+    }
+
+    fn open(&self, r: &Recipe) -> bool {
+        !r.forbidden && self.knows(&r.knows) && r.plant.is_none_or(|b| self.knows(&self.all.builds[b].knows))
+    }
+
+    /// Goods that can be begun with land and hands, and all that can be made of those in
+    /// turn. Having a thing already is no help, so a ring of goods that need each other
+    /// stays out unless there is another way into it.
+    pub fn can(&self) -> Table<GoodId, bool> {
+        let all = self.all;
+        let mut can: Table<GoodId, bool> = Table::filled(all.goods.len(), false);
+        for good in self.from_the_land() {
+            can[good] = true;
+        }
+        let current: Vec<GoodId> = current(all);
+        let mut raised: Table<BuildId, bool> = Table::filled(all.builds.len(), false);
+        loop {
+            let mut more = false;
+            for (id, b) in all.builds.iter() {
+                if !raised[id] && self.knows(&b.knows) {
+                    raised[id] = b.parts.iter().all(|part| {
+                        part.ways.iter().any(|w| self.knows(&w.knows) && w.goods.iter().all(|(g, _)| can[*g]))
+                    });
+                    more |= raised[id];
+                }
+            }
+            for (_, r) in all.recipes.iter() {
+                if r.makes.iter().all(|(g, _)| can[*g]) || !self.open(r) {
+                    continue;
+                }
+                let done = r.digs.is_none_or(|o| (self.ores)(o))
+                    && r.takes.iter().chain(&r.wears).all(|(g, _)| can[*g])
+                    && r.plant.is_none_or(|b| raised[b])
+                    && (r.heat_mj <= 0.0 || r.fuels.iter().any(|g| can[*g]))
+                    && (r.electric_kwh <= 0.0 || current.iter().any(|g| can[*g]));
+                if done {
+                    r.makes.iter().for_each(|(g, _)| can[*g] = true);
+                    more = true;
+                }
+            }
+            if !more {
+                return can;
+            }
+        }
+    }
+
+    /// What fields, herds and woods give. That beasts and trees will grow is taken for
+    /// granted: every land that bears a crop bears some of them.
+    fn from_the_land(&self) -> BTreeSet<GoodId> {
+        let all = self.all;
+        let mut gives: BTreeSet<GoodId> = BTreeSet::new();
+        for (id, crop) in all.crops.iter() {
+            if (self.crops)(id) && self.knows(&crop.knows) {
+                gives.extend(crop.gives.iter().map(|(g, _)| *g));
+            }
+        }
+        for herd in all.herds.rows().iter().filter(|h| self.knows(&h.knows)) {
+            gives.insert(herd.good);
+            gives.extend(herd.gives.iter().chain(&herd.killed).map(|(g, _)| *g));
+        }
+        if all.plants.rows().iter().any(|p| p.timber_m3_ha > 0.0) {
+            gives.extend(all.good(load::TIMBER));
+        }
+        gives
+    }
+
+    /// Follows every chain that breaks down to where it breaks.
+    pub fn reach(&self) -> Reach {
+        let all = self.all;
+        let can = self.can();
+        let current = current(all);
+        // Unknown yet is None. A set only ever gives way to a smaller one, so this ends.
+        let mut least: Table<GoodId, Option<Roots>> = Table::filled(all.goods.len(), None);
+        let mut second: Table<GoodId, Option<Roots>> = Table::filled(all.goods.len(), None);
+        for (id, ok) in can.iter() {
+            if *ok {
+                least[id] = Some(Roots::new());
+            }
+        }
+        for (id, crop) in all.crops.iter().filter(|(id, _)| !(self.crops)(*id)) {
+            for (good, _) in &crop.gives {
+                offer(&mut least, &mut second, *good, Roots::from([Root::Crop(id)]));
+            }
+        }
+        for id in all.goods.ids() {
+            if all.find.made_by[id].is_empty() && least[id].is_none() {
+                least[id] = Some(Roots::from([Root::Good(id)]));
+            }
+        }
+        loop {
+            let mut better = false;
+            'recipes: for (id, r) in all.recipes.iter().filter(|(_, r)| self.open(r)) {
+                if r.makes.iter().all(|(g, _)| can[*g]) {
+                    continue;
+                }
+                let Some(mut roots) = together(&least, r.takes.iter().chain(&r.wears).map(|(g, _)| *g)) else { continue };
+                if let Some(ore) = r.digs.filter(|o| !(self.ores)(*o)) {
+                    roots.insert(Root::Ore(ore));
+                }
+                for (asked, among) in [(r.heat_mj > 0.0, &r.fuels), (r.electric_kwh > 0.0, &current)] {
+                    if asked && among.is_empty() {
+                        roots.insert(Root::Fire(id));
+                    } else if asked {
+                        let Some(easiest) = easiest(&least, among) else { continue 'recipes };
+                        roots.extend(easiest);
+                    }
+                }
+                if let Some(build) = r.plant {
+                    let Some(plant) = self.plant_lacks(build, &least) else { continue };
+                    roots.extend(plant);
+                }
+                for (good, _) in r.makes.iter().filter(|(g, _)| !can[*g]) {
+                    better |= offer(&mut least, &mut second, *good, roots.clone());
+                }
+            }
+            if !better {
+                break;
+            }
+        }
+        // Whatever is left stands in a ring with no way in. It lacks itself.
+        let lacks = least.iter().map(|(id, roots)| roots.clone().unwrap_or_else(|| Roots::from([Root::Good(id)]))).collect();
+        let or_lacks = second.rows().iter().map(|roots| roots.clone().unwrap_or_default()).collect();
+        Reach { can, lacks: Table::from_vec(lacks), or_lacks: Table::from_vec(or_lacks) }
+    }
+
+    /// None while some part of it is not known to be made of anything.
+    fn plant_lacks(&self, build: BuildId, least: &Table<GoodId, Option<Roots>>) -> Option<Roots> {
+        let mut roots = Roots::new();
+        for part in &self.all.builds[build].parts {
+            let ways = part.ways.iter().filter(|w| self.knows(&w.knows));
+            roots.extend(ways.filter_map(|w| together(least, w.goods.iter().map(|(g, _)| *g))).min_by_key(Roots::len)?);
+        }
+        Some(roots)
+    }
+}
+
+fn current(all: &Catalogue) -> Vec<GoodId> {
+    all.goods.iter().filter(|(_, g)| g.measure == Measure::Mwh).map(|(id, _)| id).collect()
+}
+
+/// What is lacking for all of several goods. None while nothing is known of one of them.
+fn together(least: &Table<GoodId, Option<Roots>>, goods: impl Iterator<Item = GoodId>) -> Option<Roots> {
+    let mut roots = Roots::new();
+    for good in goods {
+        roots.extend(least[good].as_ref()?);
+    }
+    Some(roots)
+}
+
+/// What is lacking for the easiest of several.
+fn easiest(least: &Table<GoodId, Option<Roots>>, among: &[GoodId]) -> Option<Roots> {
+    among.iter().filter_map(|g| least[*g].as_ref()).min_by_key(|r| r.len()).cloned()
+}
+
+/// Keeps the way that lacks fewest things, and beside it the next that lacks something
+/// altogether different. True if the first got shorter.
+fn offer(least: &mut Table<GoodId, Option<Roots>>, second: &mut Table<GoodId, Option<Roots>>, good: GoodId, roots: Roots) -> bool {
+    let shorter = |than: &Option<Roots>| than.as_ref().is_none_or(|t| roots.len() < t.len());
+    if shorter(&least[good]) {
+        let before = least[good].replace(roots);
+        if let (Some(before), Some(now)) = (before, &least[good])
+            && before.is_disjoint(now)
+        {
+            second[good] = Some(before);
+        }
+        return true;
+    }
+    let apart = least[good].as_ref().is_some_and(|l| !l.is_empty() && l.is_disjoint(&roots));
+    if apart && shorter(&second[good]) {
+        second[good] = Some(roots);
+    }
+    false
+}
+
+/// Goods a region can never make although another could, each with what it lacks.
+pub(crate) fn never_made(all: &Catalogue, ores: &[OreId], crops: &[CropId]) -> Vec<(GoodId, Said)> {
+    let (ores, crops): (BTreeSet<OreId>, BTreeSet<CropId>) = (ores.iter().copied().collect(), crops.iter().copied().collect());
+    // An ore that no recipe digs here (salt from the sea) is never asked for.
+    let here = Ground { all, ores: &|o| ores.contains(&o), crops: &|c| crops.contains(&c), known: &|_| true };
+    let anywhere = Ground { all, ores: &|_| true, crops: &|_| true, known: &|_| true }.can();
+    let reach = here.reach();
+    all.goods
+        .ids()
+        .filter(|g| anywhere[*g] && !reach.can[*g])
+        .map(|g| (g, said(all, g, &reach.lacks[g], &reach.or_lacks[g])))
+        .collect()
+}
+
+/// "No cassiterite", "Neither pyrite nor sulphur", "Wants both tin and copper".
+fn said(all: &Catalogue, good: GoodId, lacks: &Roots, or_lacks: &Roots) -> Said {
+    let name = |root: &Root| match root {
+        Root::Ore(o) => Arg::Ore(*o),
+        // A crop has no name of its own among the things that can be said; what it gives has.
+        Root::Crop(c) => Arg::Good(all.crops[*c].gives.first().map_or(good, |(g, _)| *g)),
+        Root::Good(g) => Arg::Good(*g),
+        Root::Fire(r) => Arg::Recipe(*r),
+    };
+    let first: Vec<Root> = lacks.iter().copied().collect();
+    let other: Vec<Root> = or_lacks.iter().copied().collect();
+    match (first.as_slice(), other.as_slice()) {
+        ([one], [two]) => Said::new("matter.lacks.neither").with(name(one)).with(name(two)),
+        ([Root::Ore(ore)], _) => Said::new("matter.lacks.ore").with(Arg::Ore(*ore)),
+        ([Root::Crop(_)], _) => Said::new("matter.lacks.crop").with(name(&first[0])),
+        ([Root::Good(itself)], _) if *itself == good => Said::new("matter.lacks.way"),
+        ([Root::Fire(recipe)], _) => Said::new("matter.lacks.fire").with(Arg::Recipe(*recipe)),
+        ([one], _) => Said::new("matter.lacks.good").with(name(one)),
+        ([one, two], _) => Said::new("matter.lacks.both").with(name(one)).with(name(two)),
+        ([one, two, rest @ ..], _) => Said::new("matter.lacks.several")
+            .with(name(one))
+            .with(name(two))
+            .with(Arg::Number(rest.len() as f64, Unit::Count)),
+        ([], _) => Said::new("matter.lacks.way"),
+    }
+}
+
+/// The key of the thing at the bottom that is not there, for the report.
+pub(crate) fn root_name(all: &Catalogue, root: &Root) -> String {
+    match root {
+        Root::Ore(o) => all.ores[*o].name.clone(),
+        Root::Crop(c) => all.crops[*c].name.clone(),
+        Root::Good(g) => all.goods[*g].name.clone(),
+        Root::Fire(r) => format!("a fire for {}", all.recipes[*r].name),
+    }
+}
+
+/// Ideas that can never be had, even in a land with everything in it, and what each waits
+/// for: a good that only the idea itself would open, or an idea that never comes. The
+/// earlier version of the game had nine such rings and did not know it (design page 20).
+pub(crate) fn never_thought_of(all: &Catalogue, first_year: i32) -> Vec<(String, String)> {
+    let mut had: Table<IdeaId, bool> = Table::from_vec(all.ideas.rows().iter().map(|i| i.year <= first_year).collect());
+    let mut can;
+    loop {
+        can = Ground { all, ores: &|_| true, crops: &|_| true, known: &|i| had[i] }.can();
+        let next: Vec<IdeaId> = all
+            .ideas
+            .iter()
+            .filter(|(id, i)| {
+                !had[*id] && i.after.iter().all(|a| had[*a]) && i.in_use.iter().all(|one_of| one_of.iter().any(|g| can[*g]))
+            })
+            .map(|(id, _)| id)
+            .collect();
+        if next.is_empty() {
+            break;
+        }
+        next.into_iter().for_each(|id| had[id] = true);
+    }
+    all.ideas
+        .iter()
+        .filter(|(id, _)| !had[*id])
+        .map(|(_, i)| {
+            let mut waits: Vec<String> = i.after.iter().filter(|a| !had[**a]).map(|a| all.ideas[*a].name.clone()).collect();
+            for one_of in i.in_use.iter().filter(|one_of| !one_of.iter().any(|g| can[*g])) {
+                let names: Vec<&str> = one_of.iter().map(|g| all.goods[*g].name.as_str()).collect();
+                waits.push(names.join(" or "));
+            }
+            (i.name.clone(), waits.join(", "))
+        })
+        .collect()
+}
+
+/// Goods that are made in one way only, those that most depends on first. What lies in the
+/// ground at several depths is still one way, and so is an engine of several metals.
+pub(crate) fn one_way(all: &Catalogue) -> Vec<String> {
+    let mut found: Vec<(usize, String)> = Vec::new();
+    for (id, good) in all.goods.iter() {
+        let mut ways: BTreeSet<&str> = all.find.made_by[id].iter().map(|r| load::plain_name(&all.recipes[*r].name)).collect();
+        ways.extend(all.crops.rows().iter().filter(|c| c.gives.iter().any(|(g, _)| *g == id)).map(|c| c.name.as_str()));
+        ways.extend(
+            all.herds
+                .rows()
+                .iter()
+                .filter(|h| h.good == id || h.gives.iter().chain(&h.killed).any(|(g, _)| *g == id))
+                .map(|h| h.name.as_str()),
+        );
+        if good.name == load::TIMBER {
+            ways.extend(all.plants.rows().iter().filter(|p| p.timber_m3_ha > 0.0).map(|p| p.name.as_str()));
+        }
+        if ways.len() == 1 {
+            let users: BTreeSet<&str> = all.find.used_by[id].iter().map(|r| load::plain_name(&all.recipes[*r].name)).collect();
+            let goes_in = |b: &&facts::Build| b.parts.iter().flat_map(|p| &p.ways).flat_map(|w| &w.goods).any(|(g, _)| *g == id);
+            let built = all.builds.rows().iter().filter(goes_in).count();
+            found.push((users.len() + built, good.name.clone()));
+        }
+    }
+    found.sort_by(|a, b| b.0.cmp(&a.0).then_with(|| a.1.cmp(&b.1)));
+    found.into_iter().map(|(_, name)| name).collect()
+}

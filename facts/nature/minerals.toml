@@ -1,0 +1,1725 @@
+# 156 minerals: what rocks and ores are made of.
+#
+# formula     whole numbers and brackets only, so that a program can read it: water held in a
+#             crystal is written (H2O)10
+# forms_kj    kJ a mole given off when it forms from its elements, both at 25 degrees.
+#             Below nought: it took heat to make and gives it back when it falls apart
+# density     kilograms a cubic metre; for airs at 0 degrees and one air
+# hardness    Mohs, 0 for what is soft, runny or air
+# melts_c     where it melts. For what falls apart first and never melts, the heat at which it
+#             falls apart; `matter` finds that heat again for itself from the heats of forming
+# traces      other elements it usually carries, as shares by weight, beside its formula.
+#             Several goods come only from these: indium from sphalerite, gallium from
+#             bauxite, silver from galena, cobalt from copper ore, uranium from phosphate
+#
+# A mineral that nature varies (wolframite, pentlandite, garnierite) is written as one end or
+# the middle of its range, and what else is in it stands under traces.
+# Not listed for want of a heat I could stand by: tetrahedrite, enargite, colemanite,
+# carnotite, montmorillonite, skutterudite, lepidolite.
+
+# ------------ Metals and other elements found bare
+
+[[mineral]]
+key = "native_gold"
+formula = "Au"
+forms_kj = 0
+density = 19300
+hardness = 2.7
+melts_c = 1064
+traces = { Ag = 0.1, Cu = 0.005 }
+mark = "unchecked"
+source = "Robie and Hemingway, Thermodynamic Properties of Minerals (US Geological Survey Bulletin 2131); Handbook of Mineralogy"
+
+[[mineral]]
+key = "native_silver"
+formula = "Ag"
+forms_kj = 0
+density = 10490
+hardness = 2.7
+melts_c = 962
+traces = { Hg = 0.01, Au = 0.005 }
+mark = "unchecked"
+source = "Robie and Hemingway, Thermodynamic Properties of Minerals (US Geological Survey Bulletin 2131); Handbook of Mineralogy"
+
+[[mineral]]
+key = "native_copper"
+formula = "Cu"
+forms_kj = 0
+density = 8960
+hardness = 2.8
+melts_c = 1085
+traces = { Ag = 0.0005 }
+mark = "unchecked"
+source = "Robie and Hemingway, Thermodynamic Properties of Minerals (US Geological Survey Bulletin 2131); Handbook of Mineralogy"
+
+[[mineral]]
+key = "native_platinum"
+formula = "Pt"
+forms_kj = 0
+density = 17500
+hardness = 4.2
+melts_c = 1750
+traces = { Fe = 0.09, Ir = 0.02, Pd = 0.01, Rh = 0.005, Os = 0.005, Ru = 0.003 }
+mark = "unchecked"
+source = "Robie and Hemingway, Thermodynamic Properties of Minerals (US Geological Survey Bulletin 2131); Handbook of Mineralogy"
+
+[[mineral]]
+key = "native_iron"
+formula = "Fe"
+forms_kj = 0
+density = 7870
+hardness = 4.5
+melts_c = 1538
+traces = { Ni = 0.08, Co = 0.005 }
+mark = "unchecked"
+source = "Robie and Hemingway, Thermodynamic Properties of Minerals (US Geological Survey Bulletin 2131); Handbook of Mineralogy"
+
+[[mineral]]
+key = "native_sulphur"
+formula = "S"
+forms_kj = 0
+density = 2070
+hardness = 2
+melts_c = 115
+traces = { Se = 0.0001, As = 0.0001 }
+mark = "unchecked"
+source = "Robie and Hemingway, Thermodynamic Properties of Minerals (US Geological Survey Bulletin 2131); Handbook of Mineralogy"
+
+[[mineral]]
+key = "graphite"
+formula = "C"
+forms_kj = 0
+density = 2230
+hardness = 1.5
+melts_c = 3642
+mark = "unchecked"
+source = "Robie and Hemingway, Thermodynamic Properties of Minerals (US Geological Survey Bulletin 2131); Handbook of Mineralogy"
+
+[[mineral]]
+key = "diamond"
+formula = "C"
+forms_kj = -1.9
+density = 3515
+hardness = 10
+melts_c = 3550
+mark = "unchecked"
+source = "Robie and Hemingway, Thermodynamic Properties of Minerals (US Geological Survey Bulletin 2131); Handbook of Mineralogy"
+
+# ------------ Oxides and hydroxides of iron, chromium, manganese and titanium
+
+[[mineral]]
+key = "magnetite"
+formula = "Fe3O4"
+forms_kj = 1118.4
+density = 5175
+hardness = 6
+melts_c = 1597
+traces = { Ti = 0.005, V = 0.001, Mn = 0.002 }
+mark = "unchecked"
+source = "Robie and Hemingway, Thermodynamic Properties of Minerals (US Geological Survey Bulletin 2131); Handbook of Mineralogy"
+
+[[mineral]]
+key = "hematite"
+formula = "Fe2O3"
+forms_kj = 824.2
+density = 5260
+hardness = 6
+melts_c = 1565
+traces = { Ti = 0.002, Mn = 0.001 }
+mark = "unchecked"
+source = "Robie and Hemingway, Thermodynamic Properties of Minerals (US Geological Survey Bulletin 2131); Handbook of Mineralogy"
+
+[[mineral]]
+key = "goethite"
+formula = "FeOOH"
+forms_kj = 559.3
+density = 4270
+hardness = 5.2
+melts_c = 300
+traces = { Mn = 0.005, P = 0.003, Al = 0.01 }
+mark = "unchecked"
+source = "Robie and Hemingway, Thermodynamic Properties of Minerals (US Geological Survey Bulletin 2131); Handbook of Mineralogy"
+
+[[mineral]]
+key = "wustite"
+formula = "FeO"
+forms_kj = 272
+density = 5745
+hardness = 5.5
+melts_c = 1377
+mark = "unchecked"
+source = "Robie and Hemingway, Thermodynamic Properties of Minerals (US Geological Survey Bulletin 2131); Handbook of Mineralogy"
+
+[[mineral]]
+key = "chromite"
+formula = "FeCr2O4"
+forms_kj = 1444.7
+density = 4700
+hardness = 5.5
+melts_c = 2190
+traces = { Mg = 0.05, Al = 0.05 }
+mark = "unchecked"
+source = "Robie and Hemingway, Thermodynamic Properties of Minerals (US Geological Survey Bulletin 2131); Handbook of Mineralogy"
+
+[[mineral]]
+key = "ilmenite"
+formula = "FeTiO3"
+forms_kj = 1236.6
+density = 4720
+hardness = 5.5
+melts_c = 1400
+traces = { Mn = 0.01, Mg = 0.01, V = 0.001 }
+mark = "unchecked"
+source = "Robie and Hemingway, Thermodynamic Properties of Minerals (US Geological Survey Bulletin 2131); Handbook of Mineralogy"
+
+[[mineral]]
+key = "rutile"
+formula = "TiO2"
+forms_kj = 944
+density = 4230
+hardness = 6.2
+melts_c = 1843
+traces = { Fe = 0.005, Nb = 0.002, V = 0.002 }
+mark = "unchecked"
+source = "Robie and Hemingway, Thermodynamic Properties of Minerals (US Geological Survey Bulletin 2131); Handbook of Mineralogy"
+
+[[mineral]]
+key = "anatase"
+formula = "TiO2"
+forms_kj = 938.7
+density = 3900
+hardness = 5.7
+melts_c = 915
+traces = { Nb = 0.001 }
+mark = "unchecked"
+source = "Robie and Hemingway, Thermodynamic Properties of Minerals (US Geological Survey Bulletin 2131); Handbook of Mineralogy; turns to rutile at this heat"
+
+[[mineral]]
+key = "perovskite"
+formula = "CaTiO3"
+forms_kj = 1660.6
+density = 4000
+hardness = 5.5
+melts_c = 1975
+traces = { Ce = 0.01, Nb = 0.005 }
+mark = "unchecked"
+source = "Robie and Hemingway, Thermodynamic Properties of Minerals (US Geological Survey Bulletin 2131); Handbook of Mineralogy"
+
+[[mineral]]
+key = "ulvospinel"
+formula = "Fe2TiO4"
+forms_kj = 1493.8
+density = 4780
+hardness = 5.5
+melts_c = 1395
+traces = { V = 0.003 }
+mark = "unchecked"
+source = "Robie and Hemingway, Thermodynamic Properties of Minerals (US Geological Survey Bulletin 2131); Handbook of Mineralogy"
+
+[[mineral]]
+key = "titanite"
+formula = "CaTiSiO5"
+forms_kj = 2596.6
+density = 3500
+hardness = 5.2
+melts_c = 1382
+traces = { Ce = 0.005 }
+mark = "unchecked"
+source = "Robie and Hemingway, Thermodynamic Properties of Minerals (US Geological Survey Bulletin 2131); Handbook of Mineralogy"
+
+[[mineral]]
+key = "hercynite"
+formula = "FeAl2O4"
+forms_kj = 1966.5
+density = 4050
+hardness = 7.7
+melts_c = 1780
+mark = "unchecked"
+source = "Robie and Hemingway, Thermodynamic Properties of Minerals (US Geological Survey Bulletin 2131); Handbook of Mineralogy"
+
+[[mineral]]
+key = "spinel"
+formula = "MgAl2O4"
+forms_kj = 2299.1
+density = 3580
+hardness = 8
+melts_c = 2135
+traces = { Cr = 0.005 }
+mark = "unchecked"
+source = "Robie and Hemingway, Thermodynamic Properties of Minerals (US Geological Survey Bulletin 2131); Handbook of Mineralogy"
+
+[[mineral]]
+key = "pyrolusite"
+formula = "MnO2"
+forms_kj = 520
+density = 5060
+hardness = 6.2
+melts_c = 535
+traces = { Fe = 0.02, Ba = 0.005, Co = 0.001 }
+mark = "unchecked"
+source = "Robie and Hemingway, Thermodynamic Properties of Minerals (US Geological Survey Bulletin 2131); Handbook of Mineralogy"
+
+[[mineral]]
+key = "hausmannite"
+formula = "Mn3O4"
+forms_kj = 1387.8
+density = 4840
+hardness = 5.5
+melts_c = 1567
+traces = { Fe = 0.02 }
+mark = "unchecked"
+source = "Robie and Hemingway, Thermodynamic Properties of Minerals (US Geological Survey Bulletin 2131); Handbook of Mineralogy"
+
+[[mineral]]
+key = "manganosite"
+formula = "MnO"
+forms_kj = 385.2
+density = 5430
+hardness = 5.5
+melts_c = 1842
+mark = "unchecked"
+source = "Robie and Hemingway, Thermodynamic Properties of Minerals (US Geological Survey Bulletin 2131); Handbook of Mineralogy"
+
+[[mineral]]
+key = "franklinite"
+formula = "ZnFe2O4"
+forms_kj = 1171
+density = 5140
+hardness = 6
+melts_c = 1590
+traces = { Mn = 0.1 }
+mark = "unchecked"
+source = "Robie and Hemingway, Thermodynamic Properties of Minerals (US Geological Survey Bulletin 2131); Handbook of Mineralogy"
+
+# ------------ Aluminium
+
+[[mineral]]
+key = "corundum"
+formula = "Al2O3"
+forms_kj = 1675.7
+density = 3990
+hardness = 9
+melts_c = 2054
+traces = { Cr = 0.002, Fe = 0.003 }
+mark = "unchecked"
+source = "Robie and Hemingway, Thermodynamic Properties of Minerals (US Geological Survey Bulletin 2131); Handbook of Mineralogy"
+
+[[mineral]]
+key = "gibbsite"
+formula = "Al(OH)3"
+forms_kj = 1293.1
+density = 2420
+hardness = 3
+melts_c = 300
+traces = { Ga = 5e-05, V = 0.0003 }
+mark = "unchecked"
+source = "Robie and Hemingway, Thermodynamic Properties of Minerals (US Geological Survey Bulletin 2131); Handbook of Mineralogy"
+
+[[mineral]]
+key = "boehmite"
+formula = "AlOOH"
+forms_kj = 996.4
+density = 3030
+hardness = 3.5
+melts_c = 500
+traces = { Ga = 6e-05, V = 0.0003 }
+mark = "unchecked"
+source = "Robie and Hemingway, Thermodynamic Properties of Minerals (US Geological Survey Bulletin 2131); Handbook of Mineralogy"
+
+[[mineral]]
+key = "diaspore"
+formula = "AlOOH"
+forms_kj = 1000.6
+density = 3400
+hardness = 6.7
+melts_c = 500
+traces = { Ga = 6e-05 }
+mark = "unchecked"
+source = "Robie and Hemingway, Thermodynamic Properties of Minerals (US Geological Survey Bulletin 2131); Handbook of Mineralogy"
+
+[[mineral]]
+key = "alunite"
+formula = "KAl3(SO4)2(OH)6"
+forms_kj = 5169.8
+density = 2750
+hardness = 4
+melts_c = 550
+traces = { Na = 0.005 }
+mark = "unchecked"
+source = "Robie and Hemingway, Thermodynamic Properties of Minerals (US Geological Survey Bulletin 2131); Handbook of Mineralogy"
+
+[[mineral]]
+key = "cryolite"
+formula = "Na3AlF6"
+forms_kj = 3301
+density = 2970
+hardness = 2.5
+melts_c = 1010
+mark = "unchecked"
+source = "Robie and Hemingway, Thermodynamic Properties of Minerals (US Geological Survey Bulletin 2131); Handbook of Mineralogy"
+
+[[mineral]]
+key = "topaz"
+formula = "Al2SiO4F2"
+forms_kj = 3084.5
+density = 3550
+hardness = 8
+melts_c = 1200
+mark = "unchecked"
+source = "Robie and Hemingway, Thermodynamic Properties of Minerals (US Geological Survey Bulletin 2131); Handbook of Mineralogy"
+
+[[mineral]]
+key = "kyanite"
+formula = "Al2SiO5"
+forms_kj = 2594.3
+density = 3610
+hardness = 6
+melts_c = 1300
+mark = "unchecked"
+source = "Robie and Hemingway, Thermodynamic Properties of Minerals (US Geological Survey Bulletin 2131); Handbook of Mineralogy; turns to mullite and quartz at this heat"
+
+[[mineral]]
+key = "andalusite"
+formula = "Al2SiO5"
+forms_kj = 2590.3
+density = 3150
+hardness = 7.2
+melts_c = 1400
+mark = "unchecked"
+source = "Robie and Hemingway, Thermodynamic Properties of Minerals (US Geological Survey Bulletin 2131); Handbook of Mineralogy; turns to mullite and quartz at this heat"
+
+[[mineral]]
+key = "sillimanite"
+formula = "Al2SiO5"
+forms_kj = 2587.8
+density = 3240
+hardness = 7
+melts_c = 1550
+mark = "unchecked"
+source = "Robie and Hemingway, Thermodynamic Properties of Minerals (US Geological Survey Bulletin 2131); Handbook of Mineralogy; turns to mullite and quartz at this heat"
+
+# ------------ Quartz, feldspars, micas, clays: what most rock is made of
+
+[[mineral]]
+key = "quartz"
+formula = "SiO2"
+forms_kj = 910.7
+density = 2650
+hardness = 7
+melts_c = 1713
+traces = { Al = 0.0002, Fe = 0.0001 }
+mark = "unchecked"
+source = "Robie and Hemingway, Thermodynamic Properties of Minerals (US Geological Survey Bulletin 2131); Handbook of Mineralogy"
+
+[[mineral]]
+key = "cristobalite"
+formula = "SiO2"
+forms_kj = 908.4
+density = 2330
+hardness = 6.5
+melts_c = 1713
+mark = "unchecked"
+source = "Robie and Hemingway, Thermodynamic Properties of Minerals (US Geological Survey Bulletin 2131); Handbook of Mineralogy"
+
+[[mineral]]
+key = "orthoclase"
+formula = "KAlSi3O8"
+forms_kj = 3965.7
+density = 2560
+hardness = 6
+melts_c = 1200
+traces = { Na = 0.02, Rb = 0.0005, Pb = 3e-05 }
+mark = "unchecked"
+source = "Robie and Hemingway, Thermodynamic Properties of Minerals (US Geological Survey Bulletin 2131); Handbook of Mineralogy"
+
+[[mineral]]
+key = "albite"
+formula = "NaAlSi3O8"
+forms_kj = 3935
+density = 2620
+hardness = 6
+melts_c = 1118
+traces = { K = 0.005, Ca = 0.005 }
+mark = "unchecked"
+source = "Robie and Hemingway, Thermodynamic Properties of Minerals (US Geological Survey Bulletin 2131); Handbook of Mineralogy"
+
+[[mineral]]
+key = "anorthite"
+formula = "CaAl2Si2O8"
+forms_kj = 4234
+density = 2760
+hardness = 6
+melts_c = 1553
+traces = { Na = 0.005, Sr = 0.001 }
+mark = "unchecked"
+source = "Robie and Hemingway, Thermodynamic Properties of Minerals (US Geological Survey Bulletin 2131); Handbook of Mineralogy"
+
+[[mineral]]
+key = "nepheline"
+formula = "NaAlSiO4"
+forms_kj = 2092.1
+density = 2600
+hardness = 5.7
+melts_c = 1526
+traces = { K = 0.04 }
+mark = "unchecked"
+source = "Robie and Hemingway, Thermodynamic Properties of Minerals (US Geological Survey Bulletin 2131); Handbook of Mineralogy"
+
+[[mineral]]
+key = "leucite"
+formula = "KAlSi2O6"
+forms_kj = 3034.8
+density = 2470
+hardness = 5.7
+melts_c = 1690
+traces = { Na = 0.005 }
+mark = "unchecked"
+source = "Robie and Hemingway, Thermodynamic Properties of Minerals (US Geological Survey Bulletin 2131); Handbook of Mineralogy"
+
+[[mineral]]
+key = "muscovite"
+formula = "KAl3Si3O10(OH)2"
+forms_kj = 5976.3
+density = 2830
+hardness = 2.3
+melts_c = 850
+traces = { Rb = 0.001, Li = 0.001, F = 0.002 }
+mark = "unchecked"
+source = "Robie and Hemingway, Thermodynamic Properties of Minerals (US Geological Survey Bulletin 2131); Handbook of Mineralogy"
+
+[[mineral]]
+key = "phlogopite"
+formula = "KMg3AlSi3O10(OH)2"
+forms_kj = 6226
+density = 2800
+hardness = 2.5
+melts_c = 1100
+traces = { F = 0.01, Fe = 0.02 }
+mark = "unchecked"
+source = "Robie and Hemingway, Thermodynamic Properties of Minerals (US Geological Survey Bulletin 2131); Handbook of Mineralogy"
+
+[[mineral]]
+key = "biotite"
+formula = "KFe3AlSi3O10(OH)2"
+forms_kj = 5149.3
+density = 3200
+hardness = 2.7
+melts_c = 800
+traces = { Mg = 0.05, Ti = 0.015 }
+mark = "unchecked"
+source = "Robie and Hemingway, Thermodynamic Properties of Minerals (US Geological Survey Bulletin 2131); Handbook of Mineralogy"
+
+[[mineral]]
+key = "clinochlore"
+formula = "Mg5Al2Si3O10(OH)8"
+forms_kj = 8909
+density = 2650
+hardness = 2.3
+melts_c = 800
+traces = { Fe = 0.08 }
+mark = "unchecked"
+source = "Robie and Hemingway, Thermodynamic Properties of Minerals (US Geological Survey Bulletin 2131); Handbook of Mineralogy"
+
+[[mineral]]
+key = "kaolinite"
+formula = "Al2Si2O5(OH)4"
+forms_kj = 4119.6
+density = 2600
+hardness = 2.2
+melts_c = 550
+traces = { Ti = 0.003, Fe = 0.003 }
+mark = "unchecked"
+source = "Robie and Hemingway, Thermodynamic Properties of Minerals (US Geological Survey Bulletin 2131); Handbook of Mineralogy"
+
+[[mineral]]
+key = "halloysite"
+formula = "Al2Si2O5(OH)4"
+forms_kj = 4101.2
+density = 2590
+hardness = 2.2
+melts_c = 500
+traces = { Fe = 0.005 }
+mark = "unchecked"
+source = "Robie and Hemingway, Thermodynamic Properties of Minerals (US Geological Survey Bulletin 2131); Handbook of Mineralogy"
+
+[[mineral]]
+key = "pyrophyllite"
+formula = "Al2Si4O10(OH)2"
+forms_kj = 5640
+density = 2800
+hardness = 1.5
+melts_c = 800
+mark = "unchecked"
+source = "Robie and Hemingway, Thermodynamic Properties of Minerals (US Geological Survey Bulletin 2131); Handbook of Mineralogy"
+
+[[mineral]]
+key = "illite"
+formula = "KAl5Si7O20(OH)4"
+forms_kj = 11616
+density = 2750
+hardness = 1.7
+melts_c = 650
+traces = { Fe = 0.03, Mg = 0.015 }
+mark = "worked_out"
+source = "one part white mica and one of pyrophyllite, added up"
+
+[[mineral]]
+key = "talc"
+formula = "Mg3Si4O10(OH)2"
+forms_kj = 5900
+density = 2780
+hardness = 1
+melts_c = 900
+traces = { Fe = 0.005 }
+mark = "unchecked"
+source = "Robie and Hemingway, Thermodynamic Properties of Minerals (US Geological Survey Bulletin 2131); Handbook of Mineralogy"
+
+[[mineral]]
+key = "chrysotile"
+formula = "Mg3Si2O5(OH)4"
+forms_kj = 4361.7
+density = 2550
+hardness = 2.7
+melts_c = 600
+traces = { Fe = 0.03, Ni = 0.002, Cr = 0.002 }
+mark = "unchecked"
+source = "Robie and Hemingway, Thermodynamic Properties of Minerals (US Geological Survey Bulletin 2131); Handbook of Mineralogy"
+
+# ------------ Dark rock and what heat makes of clay and lime
+
+[[mineral]]
+key = "forsterite"
+formula = "Mg2SiO4"
+forms_kj = 2174
+density = 3230
+hardness = 7
+melts_c = 1890
+traces = { Fe = 0.06, Ni = 0.003 }
+mark = "unchecked"
+source = "Robie and Hemingway, Thermodynamic Properties of Minerals (US Geological Survey Bulletin 2131); Handbook of Mineralogy"
+
+[[mineral]]
+key = "fayalite"
+formula = "Fe2SiO4"
+forms_kj = 1479.9
+density = 4390
+hardness = 6.7
+melts_c = 1205
+traces = { Mn = 0.01 }
+mark = "unchecked"
+source = "Robie and Hemingway, Thermodynamic Properties of Minerals (US Geological Survey Bulletin 2131); Handbook of Mineralogy"
+
+[[mineral]]
+key = "enstatite"
+formula = "MgSiO3"
+forms_kj = 1549
+density = 3200
+hardness = 5.7
+melts_c = 1557
+traces = { Fe = 0.05 }
+mark = "unchecked"
+source = "Robie and Hemingway, Thermodynamic Properties of Minerals (US Geological Survey Bulletin 2131); Handbook of Mineralogy"
+
+[[mineral]]
+key = "diopside"
+formula = "CaMgSi2O6"
+forms_kj = 3206.2
+density = 3280
+hardness = 6
+melts_c = 1391
+traces = { Fe = 0.05, Al = 0.02 }
+mark = "unchecked"
+source = "Robie and Hemingway, Thermodynamic Properties of Minerals (US Geological Survey Bulletin 2131); Handbook of Mineralogy"
+
+[[mineral]]
+key = "wollastonite"
+formula = "CaSiO3"
+forms_kj = 1634.9
+density = 2910
+hardness = 4.7
+melts_c = 1540
+traces = { Fe = 0.003 }
+mark = "unchecked"
+source = "Robie and Hemingway, Thermodynamic Properties of Minerals (US Geological Survey Bulletin 2131); Handbook of Mineralogy"
+
+[[mineral]]
+key = "rhodonite"
+formula = "MnSiO3"
+forms_kj = 1320.9
+density = 3700
+hardness = 6
+melts_c = 1291
+traces = { Fe = 0.03, Ca = 0.03 }
+mark = "unchecked"
+source = "Robie and Hemingway, Thermodynamic Properties of Minerals (US Geological Survey Bulletin 2131); Handbook of Mineralogy"
+
+[[mineral]]
+key = "tremolite"
+formula = "Ca2Mg5Si8O22(OH)2"
+forms_kj = 12303
+density = 2990
+hardness = 5.5
+melts_c = 1000
+traces = { Fe = 0.05, Al = 0.03 }
+mark = "unchecked"
+source = "Robie and Hemingway, Thermodynamic Properties of Minerals (US Geological Survey Bulletin 2131); Handbook of Mineralogy"
+
+[[mineral]]
+key = "almandine"
+formula = "Fe3Al2Si3O12"
+forms_kj = 5264
+density = 4320
+hardness = 7.3
+melts_c = 1313
+traces = { Mg = 0.03, Mn = 0.01 }
+mark = "unchecked"
+source = "Robie and Hemingway, Thermodynamic Properties of Minerals (US Geological Survey Bulletin 2131); Handbook of Mineralogy"
+
+[[mineral]]
+key = "zircon"
+formula = "ZrSiO4"
+forms_kj = 2033.4
+density = 4600
+hardness = 7.5
+melts_c = 1690
+traces = { Hf = 0.01, U = 0.0005, Th = 0.0003, Y = 0.002 }
+mark = "unchecked"
+source = "Robie and Hemingway, Thermodynamic Properties of Minerals (US Geological Survey Bulletin 2131); Handbook of Mineralogy"
+
+[[mineral]]
+key = "baddeleyite"
+formula = "ZrO2"
+forms_kj = 1100.6
+density = 5680
+hardness = 6.5
+melts_c = 2710
+traces = { Hf = 0.015 }
+mark = "unchecked"
+source = "Robie and Hemingway, Thermodynamic Properties of Minerals (US Geological Survey Bulletin 2131); Handbook of Mineralogy"
+
+[[mineral]]
+key = "beryl"
+formula = "Be3Al2Si6O18"
+forms_kj = 9006.6
+density = 2700
+hardness = 7.7
+melts_c = 1400
+traces = { Na = 0.005, Cs = 0.001 }
+mark = "unchecked"
+source = "Robie and Hemingway, Thermodynamic Properties of Minerals (US Geological Survey Bulletin 2131); Handbook of Mineralogy"
+
+# ------------ Carbonates
+
+[[mineral]]
+key = "calcite"
+formula = "CaCO3"
+forms_kj = 1207.6
+density = 2711
+hardness = 3
+melts_c = 1339
+traces = { Mg = 0.003, Sr = 0.0003, Mn = 0.0005 }
+mark = "unchecked"
+source = "Robie and Hemingway, Thermodynamic Properties of Minerals (US Geological Survey Bulletin 2131); Handbook of Mineralogy; melts at this heat only when shut in with its own gas; in an open kiln it burns to lime from about 900"
+
+[[mineral]]
+key = "aragonite"
+formula = "CaCO3"
+forms_kj = 1207.8
+density = 2930
+hardness = 3.7
+melts_c = 1339
+traces = { Sr = 0.005 }
+mark = "unchecked"
+source = "Robie and Hemingway, Thermodynamic Properties of Minerals (US Geological Survey Bulletin 2131); Handbook of Mineralogy; turns to calcite when warmed, which melts at this heat only when shut in"
+
+[[mineral]]
+key = "dolomite"
+formula = "CaMg(CO3)2"
+forms_kj = 2326.3
+density = 2850
+hardness = 3.7
+melts_c = 750
+traces = { Fe = 0.005, Mn = 0.001 }
+mark = "unchecked"
+source = "Robie and Hemingway, Thermodynamic Properties of Minerals (US Geological Survey Bulletin 2131); Handbook of Mineralogy"
+
+[[mineral]]
+key = "magnesite"
+formula = "MgCO3"
+forms_kj = 1111
+density = 3000
+hardness = 4
+melts_c = 600
+traces = { Fe = 0.01, Ca = 0.01 }
+mark = "unchecked"
+source = "Robie and Hemingway, Thermodynamic Properties of Minerals (US Geological Survey Bulletin 2131); Handbook of Mineralogy"
+
+[[mineral]]
+key = "siderite"
+formula = "FeCO3"
+forms_kj = 740.6
+density = 3960
+hardness = 4
+melts_c = 500
+traces = { Mn = 0.02, Mg = 0.015 }
+mark = "unchecked"
+source = "Robie and Hemingway, Thermodynamic Properties of Minerals (US Geological Survey Bulletin 2131); Handbook of Mineralogy"
+
+[[mineral]]
+key = "rhodochrosite"
+formula = "MnCO3"
+forms_kj = 894.1
+density = 3700
+hardness = 3.7
+melts_c = 600
+traces = { Fe = 0.03, Ca = 0.02 }
+mark = "unchecked"
+source = "Robie and Hemingway, Thermodynamic Properties of Minerals (US Geological Survey Bulletin 2131); Handbook of Mineralogy"
+
+[[mineral]]
+key = "smithsonite"
+formula = "ZnCO3"
+forms_kj = 812.8
+density = 4430
+hardness = 4.5
+melts_c = 300
+traces = { Cd = 0.002, Fe = 0.01 }
+mark = "unchecked"
+source = "Robie and Hemingway, Thermodynamic Properties of Minerals (US Geological Survey Bulletin 2131); Handbook of Mineralogy"
+
+[[mineral]]
+key = "cerussite"
+formula = "PbCO3"
+forms_kj = 699.1
+density = 6580
+hardness = 3.2
+melts_c = 315
+traces = { Ag = 0.0005 }
+mark = "unchecked"
+source = "Robie and Hemingway, Thermodynamic Properties of Minerals (US Geological Survey Bulletin 2131); Handbook of Mineralogy"
+
+[[mineral]]
+key = "malachite"
+formula = "Cu2CO3(OH)2"
+forms_kj = 1051.4
+density = 4000
+hardness = 3.7
+melts_c = 200
+mark = "unchecked"
+source = "Robie and Hemingway, Thermodynamic Properties of Minerals (US Geological Survey Bulletin 2131); Handbook of Mineralogy"
+
+[[mineral]]
+key = "azurite"
+formula = "Cu3(CO3)2(OH)2"
+forms_kj = 1632.2
+density = 3780
+hardness = 3.7
+melts_c = 200
+mark = "unchecked"
+source = "Robie and Hemingway, Thermodynamic Properties of Minerals (US Geological Survey Bulletin 2131); Handbook of Mineralogy"
+
+[[mineral]]
+key = "strontianite"
+formula = "SrCO3"
+forms_kj = 1220.1
+density = 3760
+hardness = 3.5
+melts_c = 1200
+traces = { Ca = 0.02 }
+mark = "unchecked"
+source = "Robie and Hemingway, Thermodynamic Properties of Minerals (US Geological Survey Bulletin 2131); Handbook of Mineralogy"
+
+[[mineral]]
+key = "witherite"
+formula = "BaCO3"
+forms_kj = 1213
+density = 4290
+hardness = 3.3
+melts_c = 1300
+traces = { Sr = 0.005 }
+mark = "unchecked"
+source = "Robie and Hemingway, Thermodynamic Properties of Minerals (US Geological Survey Bulletin 2131); Handbook of Mineralogy"
+
+[[mineral]]
+key = "trona"
+formula = "Na3H(CO3)2(H2O)2"
+forms_kj = 2684.9
+density = 2140
+hardness = 2.6
+melts_c = 100
+traces = { Cl = 0.002 }
+mark = "unchecked"
+source = "Robie and Hemingway, Thermodynamic Properties of Minerals (US Geological Survey Bulletin 2131); Handbook of Mineralogy"
+
+[[mineral]]
+key = "natron"
+formula = "Na2CO3(H2O)10"
+forms_kj = 4081.3
+density = 1460
+hardness = 1.2
+melts_c = 34
+mark = "unchecked"
+source = "Robie and Hemingway, Thermodynamic Properties of Minerals (US Geological Survey Bulletin 2131); Handbook of Mineralogy"
+
+[[mineral]]
+key = "nahcolite"
+formula = "NaHCO3"
+forms_kj = 950.8
+density = 2200
+hardness = 2.5
+melts_c = 150
+mark = "unchecked"
+source = "Robie and Hemingway, Thermodynamic Properties of Minerals (US Geological Survey Bulletin 2131); Handbook of Mineralogy"
+
+[[mineral]]
+key = "bastnasite"
+formula = "CeCO3F"
+forms_kj = 1808
+density = 4970
+hardness = 4.5
+melts_c = 500
+traces = { La = 0.18, Nd = 0.08, Pr = 0.025, Sm = 0.005, Eu = 0.0007 }
+mark = "unchecked"
+source = "Robie and Hemingway, Thermodynamic Properties of Minerals (US Geological Survey Bulletin 2131); Handbook of Mineralogy"
+
+# ------------ Copper
+
+[[mineral]]
+key = "chalcopyrite"
+formula = "CuFeS2"
+forms_kj = 194.9
+density = 4200
+hardness = 3.7
+melts_c = 950
+traces = { Ag = 0.0001, Au = 2e-05, Se = 5e-05, Zn = 0.003 }
+mark = "unchecked"
+source = "Robie and Hemingway, Thermodynamic Properties of Minerals (US Geological Survey Bulletin 2131); Handbook of Mineralogy"
+
+[[mineral]]
+key = "chalcocite"
+formula = "Cu2S"
+forms_kj = 79.5
+density = 5650
+hardness = 2.7
+melts_c = 1130
+traces = { Ag = 0.0008, Co = 0.004, Se = 0.0001 }
+mark = "unchecked"
+source = "Robie and Hemingway, Thermodynamic Properties of Minerals (US Geological Survey Bulletin 2131); Handbook of Mineralogy"
+
+[[mineral]]
+key = "covellite"
+formula = "CuS"
+forms_kj = 53.1
+density = 4680
+hardness = 1.7
+melts_c = 507
+traces = { Ag = 0.0005, Se = 0.0002 }
+mark = "unchecked"
+source = "Robie and Hemingway, Thermodynamic Properties of Minerals (US Geological Survey Bulletin 2131); Handbook of Mineralogy"
+
+[[mineral]]
+key = "bornite"
+formula = "Cu5FeS4"
+forms_kj = 371.6
+density = 5070
+hardness = 3
+melts_c = 1100
+traces = { Ag = 0.0008, Bi = 0.0005 }
+mark = "unchecked"
+source = "Robie and Hemingway, Thermodynamic Properties of Minerals (US Geological Survey Bulletin 2131); Handbook of Mineralogy"
+
+[[mineral]]
+key = "cuprite"
+formula = "Cu2O"
+forms_kj = 168.6
+density = 6100
+hardness = 3.7
+melts_c = 1235
+mark = "unchecked"
+source = "Robie and Hemingway, Thermodynamic Properties of Minerals (US Geological Survey Bulletin 2131); Handbook of Mineralogy"
+
+[[mineral]]
+key = "tenorite"
+formula = "CuO"
+forms_kj = 157.3
+density = 6450
+hardness = 3.5
+melts_c = 1100
+mark = "unchecked"
+source = "Robie and Hemingway, Thermodynamic Properties of Minerals (US Geological Survey Bulletin 2131); Handbook of Mineralogy"
+
+[[mineral]]
+key = "chalcanthite"
+formula = "CuSO4(H2O)5"
+forms_kj = 2279.7
+density = 2280
+hardness = 2.5
+melts_c = 110
+traces = { Fe = 0.002 }
+mark = "unchecked"
+source = "Robie and Hemingway, Thermodynamic Properties of Minerals (US Geological Survey Bulletin 2131); Handbook of Mineralogy"
+
+# ------------ Lead, zinc, silver, cadmium, bismuth
+
+[[mineral]]
+key = "galena"
+formula = "PbS"
+forms_kj = 100.4
+density = 7600
+hardness = 2.5
+melts_c = 1118
+traces = { Ag = 0.001, Sb = 0.001, Bi = 0.0005 }
+mark = "unchecked"
+source = "Robie and Hemingway, Thermodynamic Properties of Minerals (US Geological Survey Bulletin 2131); Handbook of Mineralogy"
+
+[[mineral]]
+key = "anglesite"
+formula = "PbSO4"
+forms_kj = 920
+density = 6320
+hardness = 2.8
+melts_c = 1087
+traces = { Ag = 0.0005 }
+mark = "unchecked"
+source = "Robie and Hemingway, Thermodynamic Properties of Minerals (US Geological Survey Bulletin 2131); Handbook of Mineralogy"
+
+[[mineral]]
+key = "crocoite"
+formula = "PbCrO4"
+forms_kj = 930.9
+density = 6000
+hardness = 2.7
+melts_c = 844
+mark = "unchecked"
+source = "Robie and Hemingway, Thermodynamic Properties of Minerals (US Geological Survey Bulletin 2131); Handbook of Mineralogy"
+
+[[mineral]]
+key = "litharge"
+formula = "PbO"
+forms_kj = 219
+density = 9350
+hardness = 2
+melts_c = 887
+mark = "unchecked"
+source = "Robie and Hemingway, Thermodynamic Properties of Minerals (US Geological Survey Bulletin 2131); Handbook of Mineralogy"
+
+[[mineral]]
+key = "minium"
+formula = "Pb3O4"
+forms_kj = 718.4
+density = 8900
+hardness = 2.5
+melts_c = 500
+mark = "unchecked"
+source = "Robie and Hemingway, Thermodynamic Properties of Minerals (US Geological Survey Bulletin 2131); Handbook of Mineralogy"
+
+[[mineral]]
+key = "sphalerite"
+formula = "ZnS"
+forms_kj = 206
+density = 4090
+hardness = 3.7
+melts_c = 1700
+traces = { Fe = 0.05, Cd = 0.003, In = 5e-05, Ga = 5e-05, Ge = 5e-05, Ag = 0.0001 }
+mark = "unchecked"
+source = "Robie and Hemingway, Thermodynamic Properties of Minerals (US Geological Survey Bulletin 2131); Handbook of Mineralogy"
+
+[[mineral]]
+key = "wurtzite"
+formula = "ZnS"
+forms_kj = 192.6
+density = 4030
+hardness = 3.7
+melts_c = 1827
+traces = { Fe = 0.04, Cd = 0.01 }
+mark = "unchecked"
+source = "Robie and Hemingway, Thermodynamic Properties of Minerals (US Geological Survey Bulletin 2131); Handbook of Mineralogy"
+
+[[mineral]]
+key = "zincite"
+formula = "ZnO"
+forms_kj = 350.5
+density = 5610
+hardness = 4.3
+melts_c = 1975
+traces = { Mn = 0.02 }
+mark = "unchecked"
+source = "Robie and Hemingway, Thermodynamic Properties of Minerals (US Geological Survey Bulletin 2131); Handbook of Mineralogy"
+
+[[mineral]]
+key = "willemite"
+formula = "Zn2SiO4"
+forms_kj = 1636.7
+density = 4050
+hardness = 5.5
+melts_c = 1512
+traces = { Mn = 0.02 }
+mark = "unchecked"
+source = "Robie and Hemingway, Thermodynamic Properties of Minerals (US Geological Survey Bulletin 2131); Handbook of Mineralogy"
+
+[[mineral]]
+key = "goslarite"
+formula = "ZnSO4(H2O)7"
+forms_kj = 3077.8
+density = 1970
+hardness = 2.2
+melts_c = 100
+mark = "unchecked"
+source = "Robie and Hemingway, Thermodynamic Properties of Minerals (US Geological Survey Bulletin 2131); Handbook of Mineralogy"
+
+[[mineral]]
+key = "greenockite"
+formula = "CdS"
+forms_kj = 161.9
+density = 4830
+hardness = 3.2
+melts_c = 1480
+traces = { Zn = 0.01 }
+mark = "unchecked"
+source = "Robie and Hemingway, Thermodynamic Properties of Minerals (US Geological Survey Bulletin 2131); Handbook of Mineralogy"
+
+[[mineral]]
+key = "argentite"
+formula = "Ag2S"
+forms_kj = 32.6
+density = 7230
+hardness = 2.2
+melts_c = 836
+traces = { Au = 0.001, Cu = 0.005 }
+mark = "unchecked"
+source = "Robie and Hemingway, Thermodynamic Properties of Minerals (US Geological Survey Bulletin 2131); Handbook of Mineralogy"
+
+[[mineral]]
+key = "chlorargyrite"
+formula = "AgCl"
+forms_kj = 127
+density = 5560
+hardness = 2.5
+melts_c = 455
+traces = { Br = 0.02 }
+mark = "unchecked"
+source = "Robie and Hemingway, Thermodynamic Properties of Minerals (US Geological Survey Bulletin 2131); Handbook of Mineralogy"
+
+[[mineral]]
+key = "bismuthinite"
+formula = "Bi2S3"
+forms_kj = 143.1
+density = 6780
+hardness = 2
+melts_c = 777
+traces = { Pb = 0.005, Cu = 0.005 }
+mark = "unchecked"
+source = "Robie and Hemingway, Thermodynamic Properties of Minerals (US Geological Survey Bulletin 2131); Handbook of Mineralogy"
+
+# ------------ Tin, tungsten, molybdenum, antimony, arsenic, mercury
+
+[[mineral]]
+key = "cassiterite"
+formula = "SnO2"
+forms_kj = 577.6
+density = 6950
+hardness = 6.5
+melts_c = 1630
+traces = { Fe = 0.005, Ta = 0.003, Nb = 0.003, W = 0.002 }
+mark = "unchecked"
+source = "Robie and Hemingway, Thermodynamic Properties of Minerals (US Geological Survey Bulletin 2131); Handbook of Mineralogy"
+
+[[mineral]]
+key = "ferberite"
+formula = "FeWO4"
+forms_kj = 1155
+density = 7510
+hardness = 4.5
+melts_c = 1220
+traces = { Mn = 0.08, Nb = 0.002, Sn = 0.002 }
+mark = "unchecked"
+source = "Robie and Hemingway, Thermodynamic Properties of Minerals (US Geological Survey Bulletin 2131); Handbook of Mineralogy"
+
+[[mineral]]
+key = "hubnerite"
+formula = "MnWO4"
+forms_kj = 1305
+density = 7200
+hardness = 4.3
+melts_c = 1240
+traces = { Fe = 0.03 }
+mark = "unchecked"
+source = "Robie and Hemingway, Thermodynamic Properties of Minerals (US Geological Survey Bulletin 2131); Handbook of Mineralogy"
+
+[[mineral]]
+key = "scheelite"
+formula = "CaWO4"
+forms_kj = 1645.2
+density = 6060
+hardness = 4.7
+melts_c = 1580
+traces = { Mo = 0.005 }
+mark = "unchecked"
+source = "Robie and Hemingway, Thermodynamic Properties of Minerals (US Geological Survey Bulletin 2131); Handbook of Mineralogy"
+
+[[mineral]]
+key = "molybdenite"
+formula = "MoS2"
+forms_kj = 271.8
+density = 4800
+hardness = 1.2
+melts_c = 1185
+traces = { Re = 0.0003, W = 0.0005 }
+mark = "unchecked"
+source = "Robie and Hemingway, Thermodynamic Properties of Minerals (US Geological Survey Bulletin 2131); Handbook of Mineralogy"
+
+[[mineral]]
+key = "stibnite"
+formula = "Sb2S3"
+forms_kj = 174.9
+density = 4630
+hardness = 2
+melts_c = 548
+traces = { As = 0.002, Au = 1e-05, Pb = 0.002 }
+mark = "unchecked"
+source = "Robie and Hemingway, Thermodynamic Properties of Minerals (US Geological Survey Bulletin 2131); Handbook of Mineralogy"
+
+[[mineral]]
+key = "valentinite"
+formula = "Sb2O3"
+forms_kj = 708.8
+density = 5700
+hardness = 2.7
+melts_c = 655
+mark = "unchecked"
+source = "Robie and Hemingway, Thermodynamic Properties of Minerals (US Geological Survey Bulletin 2131); Handbook of Mineralogy"
+
+[[mineral]]
+key = "orpiment"
+formula = "As2S3"
+forms_kj = 169
+density = 3490
+hardness = 1.7
+melts_c = 310
+traces = { Sb = 0.005 }
+mark = "unchecked"
+source = "Robie and Hemingway, Thermodynamic Properties of Minerals (US Geological Survey Bulletin 2131); Handbook of Mineralogy"
+
+[[mineral]]
+key = "arsenolite"
+formula = "As2O3"
+forms_kj = 656.9
+density = 3880
+hardness = 1.5
+melts_c = 313
+traces = { Sb = 0.002 }
+mark = "unchecked"
+source = "Robie and Hemingway, Thermodynamic Properties of Minerals (US Geological Survey Bulletin 2131); Handbook of Mineralogy"
+
+[[mineral]]
+key = "arsenopyrite"
+formula = "FeAsS"
+forms_kj = 41.8
+density = 6070
+hardness = 5.7
+melts_c = 700
+traces = { Au = 2e-05, Co = 0.005 }
+mark = "unchecked"
+source = "Robie and Hemingway, Thermodynamic Properties of Minerals (US Geological Survey Bulletin 2131); Handbook of Mineralogy"
+
+[[mineral]]
+key = "cinnabar"
+formula = "HgS"
+forms_kj = 58.2
+density = 8100
+hardness = 2.2
+melts_c = 583
+traces = { Se = 0.001 }
+mark = "unchecked"
+source = "Robie and Hemingway, Thermodynamic Properties of Minerals (US Geological Survey Bulletin 2131); Handbook of Mineralogy"
+
+[[mineral]]
+key = "calomel"
+formula = "Hg2Cl2"
+forms_kj = 265.4
+density = 7150
+hardness = 1.5
+melts_c = 383
+mark = "unchecked"
+source = "Robie and Hemingway, Thermodynamic Properties of Minerals (US Geological Survey Bulletin 2131); Handbook of Mineralogy"
+
+# ------------ Nickel and cobalt
+
+[[mineral]]
+key = "pentlandite"
+formula = "Fe5Ni4S8"
+forms_kj = 837
+density = 4900
+hardness = 3.7
+melts_c = 865
+traces = { Co = 0.01, Pd = 5e-06, Pt = 3e-06, Se = 0.0001 }
+mark = "unchecked"
+source = "Robie and Hemingway, Thermodynamic Properties of Minerals (US Geological Survey Bulletin 2131); Handbook of Mineralogy"
+
+[[mineral]]
+key = "millerite"
+formula = "NiS"
+forms_kj = 82
+density = 5500
+hardness = 3.2
+melts_c = 976
+traces = { Co = 0.005 }
+mark = "unchecked"
+source = "Robie and Hemingway, Thermodynamic Properties of Minerals (US Geological Survey Bulletin 2131); Handbook of Mineralogy"
+
+[[mineral]]
+key = "niccolite"
+formula = "NiAs"
+forms_kj = 72
+density = 7780
+hardness = 5.2
+melts_c = 968
+traces = { Co = 0.01, Sb = 0.01 }
+mark = "unchecked"
+source = "Robie and Hemingway, Thermodynamic Properties of Minerals (US Geological Survey Bulletin 2131); Handbook of Mineralogy"
+
+[[mineral]]
+key = "garnierite"
+formula = "Ni3Si2O5(OH)4"
+forms_kj = 3276
+density = 2800
+hardness = 2.5
+melts_c = 600
+traces = { Mg = 0.08, Fe = 0.03, Co = 0.001 }
+mark = "worked_out"
+source = "serpentine, less three times what magnesia gives off beyond nickel oxide"
+
+[[mineral]]
+key = "bunsenite"
+formula = "NiO"
+forms_kj = 239.7
+density = 6720
+hardness = 5.5
+melts_c = 1955
+mark = "unchecked"
+source = "Robie and Hemingway, Thermodynamic Properties of Minerals (US Geological Survey Bulletin 2131); Handbook of Mineralogy"
+
+[[mineral]]
+key = "cobaltite"
+formula = "CoAsS"
+forms_kj = 90
+density = 6330
+hardness = 5.5
+melts_c = 900
+traces = { Fe = 0.04, Ni = 0.02 }
+mark = "chosen"
+source = "between arsenopyrite and cobalt sulphide; no measured heat remembered"
+
+# ------------ Iron and sulphur
+
+[[mineral]]
+key = "pyrite"
+formula = "FeS2"
+forms_kj = 171.5
+density = 5010
+hardness = 6.3
+melts_c = 740
+traces = { As = 0.002, Co = 0.002, Ni = 0.001, Au = 1e-06, Se = 5e-05, Cu = 0.002 }
+mark = "unchecked"
+source = "Robie and Hemingway, Thermodynamic Properties of Minerals (US Geological Survey Bulletin 2131); Handbook of Mineralogy"
+
+[[mineral]]
+key = "marcasite"
+formula = "FeS2"
+forms_kj = 169.5
+density = 4890
+hardness = 6.2
+melts_c = 450
+traces = { As = 0.002 }
+mark = "unchecked"
+source = "Robie and Hemingway, Thermodynamic Properties of Minerals (US Geological Survey Bulletin 2131); Handbook of Mineralogy"
+
+[[mineral]]
+key = "pyrrhotite"
+formula = "FeS"
+forms_kj = 101
+density = 4610
+hardness = 4
+melts_c = 1190
+traces = { Ni = 0.004, Co = 0.001, Cu = 0.002 }
+mark = "unchecked"
+source = "Robie and Hemingway, Thermodynamic Properties of Minerals (US Geological Survey Bulletin 2131); Handbook of Mineralogy"
+
+[[mineral]]
+key = "melanterite"
+formula = "FeSO4(H2O)7"
+forms_kj = 3014.6
+density = 1900
+hardness = 2
+melts_c = 64
+mark = "unchecked"
+source = "Robie and Hemingway, Thermodynamic Properties of Minerals (US Geological Survey Bulletin 2131); Handbook of Mineralogy"
+
+[[mineral]]
+key = "jarosite"
+formula = "KFe3(SO4)2(OH)6"
+forms_kj = 3715
+density = 3090
+hardness = 3
+melts_c = 450
+traces = { Pb = 0.005, Ag = 0.0001 }
+mark = "unchecked"
+source = "Robie and Hemingway, Thermodynamic Properties of Minerals (US Geological Survey Bulletin 2131); Handbook of Mineralogy"
+
+# ------------ The rare ones: rare earths, niobium, tantalum, uranium, thorium, lithium
+
+[[mineral]]
+key = "monazite"
+formula = "CePO4"
+forms_kj = 1970
+density = 5100
+hardness = 5.2
+melts_c = 2045
+traces = { La = 0.12, Nd = 0.1, Pr = 0.028, Sm = 0.015, Th = 0.05, Y = 0.01, Gd = 0.008, Dy = 0.002, Eu = 0.0003, U = 0.003 }
+mark = "unchecked"
+source = "Robie and Hemingway, Thermodynamic Properties of Minerals (US Geological Survey Bulletin 2131); Handbook of Mineralogy"
+
+[[mineral]]
+key = "xenotime"
+formula = "YPO4"
+forms_kj = 1987.7
+density = 4500
+hardness = 4.5
+melts_c = 1995
+traces = { Dy = 0.05, Er = 0.03, Yb = 0.03, Gd = 0.02, Ho = 0.01, Tb = 0.006, Tm = 0.004, Lu = 0.004, U = 0.005, Th = 0.005 }
+mark = "unchecked"
+source = "Robie and Hemingway, Thermodynamic Properties of Minerals (US Geological Survey Bulletin 2131); Handbook of Mineralogy"
+
+[[mineral]]
+key = "columbite"
+formula = "FeNb2O6"
+forms_kj = 2172
+density = 5200
+hardness = 6
+melts_c = 1400
+traces = { Ta = 0.06, Mn = 0.05, Ti = 0.01, Sn = 0.003 }
+mark = "worked_out"
+source = "the sum of its oxides, which is a little low"
+
+[[mineral]]
+key = "tantalite"
+formula = "FeTa2O6"
+forms_kj = 2318
+density = 7950
+hardness = 6.2
+melts_c = 1500
+traces = { Nb = 0.04, Mn = 0.05, Sn = 0.005 }
+mark = "worked_out"
+source = "the sum of its oxides, which is a little low"
+
+[[mineral]]
+key = "uraninite"
+formula = "UO2"
+forms_kj = 1085
+density = 10600
+hardness = 5.5
+melts_c = 2847
+traces = { Pb = 0.05, Th = 0.01, Ra = 3e-07, Y = 0.005, Ce = 0.003 }
+mark = "unchecked"
+source = "Robie and Hemingway, Thermodynamic Properties of Minerals (US Geological Survey Bulletin 2131); Handbook of Mineralogy"
+
+[[mineral]]
+key = "thorianite"
+formula = "ThO2"
+forms_kj = 1226.4
+density = 9700
+hardness = 6.5
+melts_c = 3350
+traces = { U = 0.08, Ce = 0.01 }
+mark = "unchecked"
+source = "Robie and Hemingway, Thermodynamic Properties of Minerals (US Geological Survey Bulletin 2131); Handbook of Mineralogy"
+
+[[mineral]]
+key = "spodumene"
+formula = "LiAlSi2O6"
+forms_kj = 3053.5
+density = 3150
+hardness = 6.7
+melts_c = 1423
+traces = { Fe = 0.005, Na = 0.003, Mn = 0.001 }
+mark = "unchecked"
+source = "Robie and Hemingway, Thermodynamic Properties of Minerals (US Geological Survey Bulletin 2131); Handbook of Mineralogy"
+
+[[mineral]]
+key = "petalite"
+formula = "LiAlSi4O10"
+forms_kj = 4886.5
+density = 2410
+hardness = 6.2
+melts_c = 1350
+traces = { Na = 0.003 }
+mark = "unchecked"
+source = "Robie and Hemingway, Thermodynamic Properties of Minerals (US Geological Survey Bulletin 2131); Handbook of Mineralogy"
+
+# ------------ Phosphates
+
+[[mineral]]
+key = "fluorapatite"
+formula = "Ca5(PO4)3F"
+forms_kj = 6872
+density = 3200
+hardness = 5
+melts_c = 1650
+traces = { U = 0.0001, Cd = 2e-05, Ce = 0.002, Sr = 0.003, Cl = 0.001 }
+mark = "unchecked"
+source = "Robie and Hemingway, Thermodynamic Properties of Minerals (US Geological Survey Bulletin 2131); Handbook of Mineralogy"
+
+[[mineral]]
+key = "hydroxylapatite"
+formula = "Ca5(PO4)3OH"
+forms_kj = 6738.5
+density = 3160
+hardness = 5
+melts_c = 1600
+traces = { Mg = 0.005, Na = 0.007, C = 0.008 }
+mark = "unchecked"
+source = "Robie and Hemingway, Thermodynamic Properties of Minerals (US Geological Survey Bulletin 2131); Handbook of Mineralogy"
+
+[[mineral]]
+key = "vivianite"
+formula = "Fe3(PO4)2(H2O)8"
+forms_kj = 5119
+density = 2680
+hardness = 1.7
+melts_c = 180
+traces = { Mn = 0.01 }
+mark = "unchecked"
+source = "Robie and Hemingway, Thermodynamic Properties of Minerals (US Geological Survey Bulletin 2131); Handbook of Mineralogy"
+
+[[mineral]]
+key = "berlinite"
+formula = "AlPO4"
+forms_kj = 1733.8
+density = 2570
+hardness = 6.5
+melts_c = 1600
+mark = "unchecked"
+source = "Robie and Hemingway, Thermodynamic Properties of Minerals (US Geological Survey Bulletin 2131); Handbook of Mineralogy"
+
+# ------------ Salts of dried seas and lakes
+
+[[mineral]]
+key = "halite"
+formula = "NaCl"
+forms_kj = 411.2
+density = 2165
+hardness = 2.2
+melts_c = 801
+traces = { K = 0.001, Mg = 0.001, Ca = 0.002, Br = 6e-05 }
+mark = "unchecked"
+source = "Robie and Hemingway, Thermodynamic Properties of Minerals (US Geological Survey Bulletin 2131); Handbook of Mineralogy"
+
+[[mineral]]
+key = "sylvite"
+formula = "KCl"
+forms_kj = 436.5
+density = 1990
+hardness = 2
+melts_c = 771
+traces = { Na = 0.01, Br = 0.002, Rb = 0.0002 }
+mark = "unchecked"
+source = "Robie and Hemingway, Thermodynamic Properties of Minerals (US Geological Survey Bulletin 2131); Handbook of Mineralogy"
+
+[[mineral]]
+key = "carnallite"
+formula = "KMgCl3(H2O)6"
+forms_kj = 2946
+density = 1600
+hardness = 2.5
+melts_c = 265
+traces = { Br = 0.002, Na = 0.01, Rb = 0.0002 }
+mark = "unchecked"
+source = "Robie and Hemingway, Thermodynamic Properties of Minerals (US Geological Survey Bulletin 2131); Handbook of Mineralogy"
+
+[[mineral]]
+key = "bischofite"
+formula = "MgCl2(H2O)6"
+forms_kj = 2499
+density = 1570
+hardness = 1.5
+melts_c = 117
+traces = { Br = 0.003 }
+mark = "unchecked"
+source = "Robie and Hemingway, Thermodynamic Properties of Minerals (US Geological Survey Bulletin 2131); Handbook of Mineralogy"
+
+[[mineral]]
+key = "kieserite"
+formula = "MgSO4(H2O)"
+forms_kj = 1602.1
+density = 2570
+hardness = 3.5
+melts_c = 300
+mark = "unchecked"
+source = "Robie and Hemingway, Thermodynamic Properties of Minerals (US Geological Survey Bulletin 2131); Handbook of Mineralogy"
+
+[[mineral]]
+key = "epsomite"
+formula = "MgSO4(H2O)7"
+forms_kj = 3388.7
+density = 1680
+hardness = 2.2
+melts_c = 150
+mark = "unchecked"
+source = "Robie and Hemingway, Thermodynamic Properties of Minerals (US Geological Survey Bulletin 2131); Handbook of Mineralogy"
+
+[[mineral]]
+key = "gypsum"
+formula = "CaSO4(H2O)2"
+forms_kj = 2022.6
+density = 2320
+hardness = 2
+melts_c = 150
+traces = { Sr = 0.001 }
+mark = "unchecked"
+source = "Robie and Hemingway, Thermodynamic Properties of Minerals (US Geological Survey Bulletin 2131); Handbook of Mineralogy"
+
+[[mineral]]
+key = "bassanite"
+formula = "Ca2(SO4)2(H2O)"
+forms_kj = 3153.5
+density = 2700
+hardness = 2.5
+melts_c = 180
+mark = "unchecked"
+source = "Robie and Hemingway, Thermodynamic Properties of Minerals (US Geological Survey Bulletin 2131); Handbook of Mineralogy"
+
+[[mineral]]
+key = "anhydrite"
+formula = "CaSO4"
+forms_kj = 1434.5
+density = 2970
+hardness = 3.5
+melts_c = 1460
+traces = { Sr = 0.002 }
+mark = "unchecked"
+source = "Robie and Hemingway, Thermodynamic Properties of Minerals (US Geological Survey Bulletin 2131); Handbook of Mineralogy"
+
+[[mineral]]
+key = "thenardite"
+formula = "Na2SO4"
+forms_kj = 1387.1
+density = 2680
+hardness = 2.7
+melts_c = 884
+mark = "unchecked"
+source = "Robie and Hemingway, Thermodynamic Properties of Minerals (US Geological Survey Bulletin 2131); Handbook of Mineralogy"
+
+[[mineral]]
+key = "mirabilite"
+formula = "Na2SO4(H2O)10"
+forms_kj = 4327.3
+density = 1465
+hardness = 1.7
+melts_c = 32
+mark = "unchecked"
+source = "Robie and Hemingway, Thermodynamic Properties of Minerals (US Geological Survey Bulletin 2131); Handbook of Mineralogy"
+
+[[mineral]]
+key = "arcanite"
+formula = "K2SO4"
+forms_kj = 1437.8
+density = 2660
+hardness = 2
+melts_c = 1069
+mark = "unchecked"
+source = "Robie and Hemingway, Thermodynamic Properties of Minerals (US Geological Survey Bulletin 2131); Handbook of Mineralogy"
+
+[[mineral]]
+key = "nitratine"
+formula = "NaNO3"
+forms_kj = 467.9
+density = 2260
+hardness = 1.7
+melts_c = 307
+traces = { I = 0.0005, K = 0.01, Cl = 0.01 }
+mark = "unchecked"
+source = "Robie and Hemingway, Thermodynamic Properties of Minerals (US Geological Survey Bulletin 2131); Handbook of Mineralogy"
+
+[[mineral]]
+key = "saltpetre"
+formula = "KNO3"
+forms_kj = 494.6
+density = 2105
+hardness = 2
+melts_c = 334
+mark = "unchecked"
+source = "Robie and Hemingway, Thermodynamic Properties of Minerals (US Geological Survey Bulletin 2131); Handbook of Mineralogy"
+
+[[mineral]]
+key = "borax"
+formula = "Na2B4O7(H2O)10"
+forms_kj = 6288.6
+density = 1730
+hardness = 2.2
+melts_c = 75
+traces = { As = 0.0001, Li = 0.0001 }
+mark = "unchecked"
+source = "Robie and Hemingway, Thermodynamic Properties of Minerals (US Geological Survey Bulletin 2131); Handbook of Mineralogy"
+
+[[mineral]]
+key = "kernite"
+formula = "Na2B4O7(H2O)4"
+forms_kj = 4506
+density = 1910
+hardness = 2.7
+melts_c = 150
+mark = "unchecked"
+source = "Robie and Hemingway, Thermodynamic Properties of Minerals (US Geological Survey Bulletin 2131); Handbook of Mineralogy"
+
+[[mineral]]
+key = "sassolite"
+formula = "H3BO3"
+forms_kj = 1094.3
+density = 1480
+hardness = 1
+melts_c = 171
+mark = "unchecked"
+source = "Robie and Hemingway, Thermodynamic Properties of Minerals (US Geological Survey Bulletin 2131); Handbook of Mineralogy"
+
+[[mineral]]
+key = "barite"
+formula = "BaSO4"
+forms_kj = 1473.2
+density = 4480
+hardness = 3.2
+melts_c = 1580
+traces = { Sr = 0.01 }
+mark = "unchecked"
+source = "Robie and Hemingway, Thermodynamic Properties of Minerals (US Geological Survey Bulletin 2131); Handbook of Mineralogy"
+
+[[mineral]]
+key = "celestine"
+formula = "SrSO4"
+forms_kj = 1453.1
+density = 3960
+hardness = 3.2
+melts_c = 1606
+traces = { Ba = 0.01 }
+mark = "unchecked"
+source = "Robie and Hemingway, Thermodynamic Properties of Minerals (US Geological Survey Bulletin 2131); Handbook of Mineralogy"
+
+[[mineral]]
+key = "fluorite"
+formula = "CaF2"
+forms_kj = 1228
+density = 3180
+hardness = 4
+melts_c = 1418
+traces = { Y = 0.0005, Ce = 0.0002 }
+mark = "unchecked"
+source = "Robie and Hemingway, Thermodynamic Properties of Minerals (US Geological Survey Bulletin 2131); Handbook of Mineralogy"
+
+[[mineral]]
+key = "sal_ammoniac"
+formula = "NH4Cl"
+forms_kj = 314.4
+density = 1530
+hardness = 1.7
+melts_c = 338
+mark = "unchecked"
+source = "Robie and Hemingway, Thermodynamic Properties of Minerals (US Geological Survey Bulletin 2131); Handbook of Mineralogy"

@@ -1,0 +1,64 @@
+//! People, seen only from close by: walkers in the streets, hands at a gate, buyers round
+//! the stalls. Each age has its own dress.
+
+use super::{houses, seen};
+use super::index::Here;
+use super::put::*;
+use crate::Mover;
+use crate::inner::Bench;
+use base::*;
+use board::Thing;
+use kit::{PersonState, Piece, PieceWhat};
+use std::sync::Arc;
+
+/// Which of the four ages of dress a year belongs to.
+pub(super) fn dress(year: i32) -> u8 { match year { ..1815 => 0, 1815..1914 => 1, 1914..1965 => 2, _ => 3 } }
+
+/// Metres a second that people are drawn to walk: larger than life they take larger steps.
+const WALKS: f32 = 1.35 * 1.6;
+
+/// Walkers along both sides of a street, going to its end and back.
+pub(super) fn in_the_street(b: &mut Bench, here: &Here, id: StreetId, houses: usize) {
+    let s = &here.sight.land.streets[id];
+    let half = super::around::half_street(s.plan);
+    let many = houses::walkers(houses).min(24);
+    if many == 0 { return; }
+    let long = s.line.length_m();
+    let steps = ((long / 14.0).ceil() as usize).max(1);
+    let lines: Vec<Arc<Vec<[f32; 3]>>> = [1.0, -1.0]
+        .iter()
+        .map(|side| {
+            Arc::new((0..=steps).filter_map(|i| s.line.at(long * i as f64 / steps as f64)).map(|(at, angle)| b.place(at.step(angle + side * QUARTER, half - 1.3), 0.06)).collect())
+        })
+        .collect();
+    for i in 0..many {
+        let own = luck(s.key, "somebody in the street").nth(i as i64);
+        let begins = own.why("where").unit();
+        // The patch in which a walker sets out has the whole walk.
+        let Some((from, _)) = s.line.at(long * begins) else { continue };
+        if !b.mine(from) { continue; }
+        let state = if own.why("carries something").happens(0.25) { PersonState::Carrying } else { PersonState::Walking };
+        let piece = b.pieces.row(Piece { what: PieceWhat::Person { dress: dress(seen::year(&b.bounds, b.when.day)), state }, turn: turn_of(own) });
+        b.movers.push(Mover {
+            pieces: vec![piece],
+            line: lines[i % 2].clone(),
+            metres_a_second: WALKS * own.why("how fast").between(0.8, 1.2) as f32,
+            begins: begins as f32,
+            back: true,
+            of: Thing::Street(id),
+        });
+    }
+}
+
+/// So many people standing about a spot, each looking at it.
+pub(super) fn about(b: &mut Bench, middle: Spot, from_m: f64, to_m: f64, many: usize, state: PersonState, key: Key, level: Option<f32>, of: Thing) {
+    let dress = dress(seen::year(&b.bounds, b.when.day));
+    for i in 0..many {
+        let own = luck(key, "somebody standing there").nth(i as i64);
+        let angle = maths::TAU * (i as f64 + own.why("where").unit() * 0.7) / many as f64;
+        let at = middle.step(angle, own.why("how far").between(from_m, to_m));
+        let mut item = Item::new(PieceWhat::Person { dress, state }, at, angle + maths::PI, of).turn(turn_of(own));
+        if let Some(z) = level { item = item.level(z); }
+        item.put(b);
+    }
+}

@@ -1,0 +1,449 @@
+//! The pages of the board. Each says which part writes it; all may read it.
+//!
+//! Amounts are by the month (the last thirty days, gliding) unless the field says
+//! otherwise, so that no figure jumps when a month turns. Three are by the year:
+//! [`FirmLine::earned`], [`WorksLine::earns`] and [`GroupLine::income`].
+
+use base::*;
+use books::Why;
+use facts::Task;
+use market::Seen;
+use serde::{Deserialize, Serialize};
+use std::sync::Arc;
+use ways::{Rates, RoutesFrom};
+
+#[derive(Clone, Debug, Default, Serialize, Deserialize)]
+pub struct Board {
+    /// The night it was written.
+    pub day: Day,
+    /// By `towns`.
+    pub towns: Table<TownId, TownLine>,
+    /// By the world, from the market meetings: every ware in every town.
+    pub wares: Cross<TownId, WareId, WareLine>,
+    /// By `cost`, each town once a week.
+    pub costs: Cross<TownId, GoodId, CostLine>,
+    /// By `knowing`.
+    pub known: Cross<TownId, IdeaId, Known>,
+    pub lodes: Table<BedId, LodeLine>,
+    /// By `people`.
+    pub groups: Table<GroupId, GroupLine>,
+    pub living: Table<TownId, LivingLine>,
+    /// By `works`.
+    pub works: Table<WorksId, WorksLine>,
+    pub firms: Table<FirmId, FirmLine>,
+    /// By `building`: what is rising, and what is only planned. Founders read it, so
+    /// that five of them do not answer one shortage.
+    pub projects: Table<ProjectId, ProjectLine>,
+    /// By `fields`.
+    pub tracts: Table<TractId, TractLine>,
+    /// By `trade`.
+    pub rates: Rates,
+    pub routes: Table<TownId, Arc<RoutesFrom>>,
+    /// The two nearest markets of every tract. Swept afresh now and then; each farm reads
+    /// it on its own day.
+    pub reach: Arc<Table<TractId, ways::Reaching>>,
+    /// What went from town to town this month, sorted by good, then from, then to.
+    pub flows: Vec<Flow>,
+    /// By `banks`.
+    pub banks: Table<BankId, BankLine>,
+    /// By `state`.
+    pub laws: Table<LawId, LawLine>,
+    pub treasury: TreasuryLine,
+    pub councils: Table<TownId, CouncilLine>,
+    /// By `knowing` and `state`: what ideas and laws change that is no way of making.
+    pub effects: Effects,
+    /// Sums of coin by who paid whom and why, by the world, from the books.
+    pub paid: Vec<PaidLine>,
+}
+
+impl Board {
+    pub fn seen(&self, town: TownId, ware: WareId) -> Seen {
+        let w = &self.wares[(town, ware)];
+        Seen { last: w.price, slow: w.slow, year_ago: w.year_ago }
+    }
+    pub fn price(&self, town: TownId, ware: WareId) -> Option<Price> { self.wares[(town, ware)].price }
+    pub fn knows(&self, town: TownId, idea: IdeaId) -> bool { self.known[(town, idea)].skill > 0.0 }
+    pub fn towns_alive(&self) -> impl Iterator<Item = (TownId, &TownLine)> + '_ {
+        self.towns.iter().filter(|(_, t)| t.gone.is_none())
+    }
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub struct TownLine {
+    pub key: Key,
+    pub name: String,
+    pub node: NodeId,
+    pub middle: Spot,
+    pub founded: Day,
+    pub gone: Option<Day>,
+    pub why_here: Said,
+    /// Those who live in the town itself, and those on the land that sells here. Nobody is
+    /// in both. Councils plan for the first, markets serve both.
+    pub people: u32,
+    pub country: u32,
+    /// Square kilometres that sell here, and square metres built over.
+    pub area_km2: f32,
+    pub built_m2: i64,
+    /// Rent of a square metre of ground for a year, in the middle and at the edge.
+    pub ground: [Price; 2],
+    pub rooms: u32,
+    pub rooms_empty: u32,
+    pub harbour: bool,
+    pub seat: bool,
+}
+
+impl TownLine {
+    /// Everybody who belongs to it, in the town and on its land.
+    pub fn everybody(&self) -> u32 { self.people + self.country }
+}
+
+/// One ware in one town. The most read line in the game.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Serialize, Deserialize)]
+pub struct WareLine {
+    /// What it cost at the last market. None: nobody sells it here.
+    pub price: Option<Price>,
+    /// The mean of three years, and the price in this week a year ago.
+    pub slow: Option<Price>,
+    pub year_ago: Option<Price>,
+    pub sold: Amount,
+    /// Wanted at that price or more, and not to be had.
+    pub unmet: Amount,
+    /// What was lacking at the old cost, before the price climbed and sent people home:
+    /// how much another maker could sell. Founders and merchants go by this one.
+    pub short: Amount,
+    pub offered: Amount,
+    /// In the town's stores, all together.
+    pub stored: Amount,
+    pub made: Amount,
+    pub used: Amount,
+    pub came: Amount,
+    pub went: Amount,
+    /// The cheapest source not needed, and the most offered by who went without. The first
+    /// stands here also where nobody bought anything, so a good that is new can be seen to
+    /// be on sale.
+    pub next: Option<Price>,
+    pub turned_away: Option<Price>,
+    pub met: Day,
+}
+
+impl WareLine {
+    /// How much was wanted in vain: what was lacking at the old cost where somebody sold, and
+    /// all that was asked for where nobody did. Whoever asks whether more is wanted here
+    /// asks this.
+    pub fn lacking(&self) -> Amount { self.short.max(self.unmet) }
+}
+
+/// What a good costs to make in a town by the cheapest way known there. None where it
+/// cannot be made.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Serialize, Deserialize)]
+pub struct CostLine {
+    pub cost: Option<Price>,
+    pub recipe: Option<RecipeId>,
+    pub parts: CostParts,
+    /// Hours of common work in it when everything is followed to the ground.
+    pub hours: f32,
+}
+
+/// Pounds for one measure, taken apart. They add up to the cost.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Serialize, Deserialize)]
+pub struct CostParts {
+    pub goods: f32,
+    pub fuel: f32,
+    pub wages: f32,
+    pub ground: f32,
+    pub wear: f32,
+    pub waiting: f32,
+    pub carriage: f32,
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Serialize, Deserialize)]
+pub struct Known {
+    /// 0 is unheard of; 1 is as good as it gets. A new recipe starts part of the way.
+    pub skill: f32,
+    pub since: Day,
+    /// The town it came from.
+    pub from: Option<TownId>,
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Serialize, Deserialize)]
+pub struct LodeLine {
+    pub found: Option<Day>,
+    pub by: Option<TownId>,
+    /// Tonnes of clean ore known of, and dug in the last year.
+    pub known_t: f64,
+    pub dug_t: f64,
+    pub years_left: Option<f32>,
+}
+
+/// What a group lives on (design page 9).
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
+pub enum LivesOn { #[default] Land, Shopwork, Office, Business, Property, Savings }
+
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub struct GroupLine {
+    pub key: Key,
+    pub town: TownId,
+    pub lives_on: LivesOn,
+    pub trade: Option<TradeId>,
+    /// The first of the ten years in which its people were born.
+    pub born: i16,
+    pub gone: Option<Day>,
+    pub women: u32,
+    pub men: u32,
+    pub children: u32,
+    pub at_work: u32,
+    pub looking: u32,
+    pub school_years: f32,
+    pub skill: f32,
+    /// All rooms of the group together, not rooms a head.
+    pub rooms: f32,
+    /// Pounds a head a year, children counted among the heads, by where it came from: wages,
+    /// business, rent, shares, relief.
+    pub income: [f32; 5],
+    pub coin: Coin,
+    /// How well each want is met, 1 being enough, in the order of the wants.
+    pub met: Vec<f32>,
+    /// Below what a body can live on, for how many months.
+    pub hungry_months: f32,
+}
+
+/// The people of a town all together.
+#[derive(Clone, Debug, Default, Serialize, Deserialize)]
+pub struct LivingLine {
+    pub born: f32,
+    pub died: f32,
+    pub came: f32,
+    pub left: f32,
+    pub from_sea: f32,
+    /// By age, in steps of five years, women and men.
+    pub ages: [[u32; 2]; 20],
+    pub lives_to: f32,
+    /// What a labourer's day buys, in the basket of its own year, linked year to year.
+    pub real_wage: f32,
+    /// How well a living here compares with elsewhere, everything counted. People move by it.
+    pub good_life: f32,
+    pub hungry: u32,
+    /// Share of the grown people who can read.
+    pub schooled: f32,
+    /// Where people went, most first.
+    pub moved_to: Vec<(TownId, f32)>,
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
+pub enum WorksState { #[default] Rising, Running, Slack, Cold, Derelict, Gone }
+
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub struct WorksLine {
+    pub key: Key,
+    pub name: String,
+    pub firm: FirmId,
+    pub town: TownId,
+    /// Small ones are counted together by kind and town and have no site.
+    pub site: Option<SiteId>,
+    pub how_many: u32,
+    pub makes: Vec<Output>,
+    pub plant: Option<BuildId>,
+    pub size: f32,
+    pub state: WorksState,
+    pub since: Day,
+    /// The year each part of the plant was built, oldest first.
+    pub parts: Vec<(BuildId, i16, f32)>,
+    pub hands: f32,
+    /// Share of what it could make.
+    pub busy: f32,
+    pub heap: Vec<(GoodId, f32)>,
+    pub power: Power,
+    pub lode: Option<BedId>,
+    pub depth_m: f32,
+    /// Pounds a year: sales, less everything it took.
+    pub earns: f32,
+}
+
+/// One recipe of a works and what it makes of it.
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
+pub struct Output { pub recipe: RecipeId, pub a_month: f32, pub sent: SentBy }
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub enum SentBy { #[default] Cart, Boat, Rail, Lorry, Pipe }
+
+/// What turns the wheels.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
+pub enum Power { #[default] Hands, Horses, Water, Wind, Steam, Engine, Wire }
+
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub struct FirmLine {
+    pub key: Key,
+    pub name: String,
+    pub home: TownId,
+    pub founded: Day,
+    pub gone: Option<Day>,
+    pub works: Vec<WorksId>,
+    pub coin: Coin,
+    pub owes: Coin,
+    pub worth: Coin,
+    /// In the last year, all its works together.
+    pub earned: Coin,
+    pub owners: Vec<(Party, u32)>,
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub struct ProjectLine {
+    pub key: Key,
+    pub for_whom: Party,
+    pub town: TownId,
+    pub what: crate::ProjectWhat,
+    pub site: Option<SiteId>,
+    pub since: Day,
+    /// When it should be ready, as far as anybody can see.
+    pub ready: Day,
+    pub share_done: f32,
+    pub bill: Coin,
+    /// What the asker reckons will come in for it in a year once it runs, after everything it
+    /// takes: what a works or a railway earns, or what a council sets aside. Lenders value it
+    /// by this. Nought where nothing comes in, and it is wanted for itself.
+    pub a_year: Coin,
+    pub hands: f32,
+    pub state: ProjectState,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub enum ProjectState { Waiting, Rising, Stopped, Finished, GivenUp }
+
+/// What a tract bears and who gets it.
+#[derive(Clone, Debug, Default, Serialize, Deserialize)]
+pub struct TractLine {
+    /// The town it sells in, and pounds to bring a tonne there.
+    pub market: Option<TownId>,
+    pub reach: f32,
+    pub crops: Vec<(CropId, f32)>,
+    pub herds: Vec<(HerdId, f32)>,
+    /// Tonnes a hectare against a usual year, 1 being usual.
+    pub harvest: f32,
+    /// Goodness of the soil now, 0 to 1.
+    pub soil: f32,
+    pub timber_m3: f32,
+    pub wild: f32,
+    pub fish: f32,
+    pub hands: f32,
+    /// Pounds a hectare a year, and what it is made of: sales, work, carriage, else.
+    pub rent: f32,
+    pub rent_parts: [f32; 4],
+    /// The size of one field here, in hectares, as its farm's age, machines and slope make
+    /// it. How much is tilled is the sum of `crops`.
+    pub field_ha: f32,
+    pub machines: f32,
+    /// Growing now, for the picture: the crop's own time from sown (0) to reaped (1).
+    pub season: f32,
+    pub snow: f32,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
+pub struct Flow {
+    pub good: GoodId,
+    pub from: TownId,
+    pub to: TownId,
+    pub a_month: Amount,
+    pub coin: Coin,
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub struct BankLine {
+    pub key: Key,
+    pub town: TownId,
+    pub till: Coin,
+    pub lent: Coin,
+    pub to_banks: Coin,
+    pub owes_savers: Coin,
+    pub own: Coin,
+    pub pays: f32,
+    pub asks: [f32; 2],
+    pub lost: Coin,
+    /// The best plan it had no coin for.
+    pub refused: Option<(Party, f32)>,
+    pub stopped: bool,
+    pub gone: Option<Day>,
+}
+
+#[derive(Clone, Debug, Default, Serialize, Deserialize)]
+pub struct LawLine {
+    /// Which answer is in force, and since when.
+    pub answer: u8,
+    pub since: Day,
+    pub by_hand: bool,
+    /// For every answer, what each kind of living would have paid (below nought) or got
+    /// last year, a head. The order is that of [`LivesOn`].
+    pub would: Vec<[f32; 6]>,
+}
+
+#[derive(Clone, Debug, Default, Serialize, Deserialize)]
+pub struct TreasuryLine {
+    pub coin: Coin,
+    pub owes: Coin,
+    pub took: Vec<(Why, Coin)>,
+    pub spent: Vec<(Why, Coin)>,
+    pub seat: Option<TownId>,
+    pub hands: f32,
+}
+
+/// `water`, `drains`, `schools` and `beds` are shares of what the town needs: 0 is none and
+/// 1 enough for everybody in it. `schools` counts only places that all pay for.
+#[derive(Clone, Debug, Default, Serialize, Deserialize)]
+pub struct CouncilLine {
+    pub stands: bool,
+    pub coin: Coin,
+    /// Of what rooms, farmland and the ground of works are worth in rent.
+    pub rate: f32,
+    pub water: f32,
+    pub drains: f32,
+    pub lamps: Option<GoodId>,
+    pub schools: f32,
+    pub beds: f32,
+    pub parks_m2: i64,
+    pub public: Vec<(BuildId, SiteId, i16)>,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
+pub struct PaidLine { pub from: Who, pub to: Who, pub why: Why, pub coin: Coin }
+
+/// Kinds of payer, for the flows of coin.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
+pub enum Who { People(LivesOn), Works, Merchants, Banks, Councils, State, Projects, Hand, Nobody }
+
+/// What ideas and laws change beside ways of making. A rule asks by name; where nobody
+/// changed anything the answer is 1 for a multiplier and None for a setting.
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+pub struct Effects {
+    /// For the whole region, and for single towns. Sorted by name.
+    pub region: Vec<(String, Option<String>, Change)>,
+    pub towns: Table<TownId, Vec<(String, Option<String>, Change)>>,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
+pub enum Change { Times(f64), To(f64) }
+
+impl Effects {
+    /// The product of everything that multiplies `what`, for the region and this town.
+    pub fn times(&self, town: Option<TownId>, what: &str, of: Option<&str>) -> f64 {
+        // What was said without an `of` holds for every one of them.
+        let meant = |e: &&(String, Option<String>, Change)| e.0 == what && (e.1.is_none() || e.1.as_deref() == of);
+        self.region
+            .iter()
+            .chain(town.and_then(|t| self.towns.get(t)).into_iter().flatten())
+            .filter(meant)
+            .fold(1.0, |all, e| if let Change::Times(n) = e.2 { all * n } else { all })
+    }
+    /// The last setting of `what`, the town's before the region's.
+    pub fn to(&self, town: Option<TownId>, what: &str, of: Option<&str>) -> Option<f64> {
+        let last = |list: &[(String, Option<String>, Change)]| {
+            list.iter().rev().filter(|e| e.0 == what && (e.1.is_none() || e.1.as_deref() == of)).find_map(|e| match e.2 {
+                Change::To(n) => Some(n),
+                Change::Times(_) => None,
+            })
+        };
+        town.and_then(|t| self.towns.get(t)).and_then(|list| last(list)).or_else(|| last(&self.region))
+    }
+}
+
+/// Hours a machine now does of what hands could, by task. For the People page.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Serialize, Deserialize)]
+pub struct Taken { pub task: Task, pub share: f32 }

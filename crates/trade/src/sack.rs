@@ -1,0 +1,307 @@
+//! The one question a merchant has for each sack: sell it here now, keep it, or send it
+//! elsewhere? (design page 10). Whatever is worth most is what the merchant asks.
+//!
+//! What keeps this from herding and from swinging:
+//!
+//! * **A price answers the stock that is there.** Each week a merchant thinks afresh what a
+//!   sack is worth, from prices everybody can see, and then looks at how many weeks the
+//!   stock will last, what is on the road counted in. Nobody goes on raising an ask because
+//!   it was raised last week.
+//! * **What is asked here and what is sent here go by two thoughts.** An ask leans on what
+//!   people are used to pay, and so does not run after itself. A sack that will be sold here in
+//!   some weeks is worth what the last market paid, and the more what people are used to the
+//!   longer it has to lie. So a dear town draws carts as soon as the gap pays for the way.
+//! * **Each orders for their own customers.** An order fills a shelf up to so many weeks of
+//!   what this house sells, less what it has and what is coming. A hundred houses that see
+//!   one gap together send what is missing, because each one's share of the customers is
+//!   a share of the gap.
+//! * **Caution costs little.** A merchant takes buyers to be stiffer than they are and so
+//!   sends too little at first. The next cart goes in a week.
+//! * **Every consignment has a cost of its own,** so a shelf that sells little is filled
+//!   seldom and by the cartload.
+
+use crate::common::{Common, WEEKS_IN_MONTH, WEEKS_IN_YEAR, line, price_of, wage};
+use crate::given::*;
+use crate::house::{House, Out};
+use crate::seasons::lasting;
+use base::*;
+use board::Look;
+use facts::{Travels, Ware};
+use market::{Ask, Bid, Habit, Seen};
+
+/// Somewhere that would take more of a good.
+#[derive(Clone, Copy, Debug)]
+pub(crate) struct Pull {
+    pub desk: u8,
+    /// What a sack here is worth because it could be sold there: the price there, less the
+    /// merchant's own, less the way.
+    pub top: f64,
+    /// How much is missing there.
+    pub lacks: f64,
+    /// How much is fetched there at one time.
+    pub lot: f64,
+    pub weeks: f64,
+}
+
+/// Something a desk would buy today, before anybody has looked into the purse.
+pub(crate) struct Wish {
+    pub desk: u8,
+    pub ware: WareId,
+    pub steps: [(Price, Amount); 4],
+    /// Pounds, if all of it could be had.
+    pub coin: f64,
+    /// Pounds gained for each pound laid out.
+    pub gain: f64,
+}
+
+/// The part of its worth that a sack loses in a week on a shelf: by waiting, by spoiling,
+/// and to whoever lets the room.
+pub(crate) fn keeping(look: &Look, common: &Common, habit: &Habit, town: TownId, good: GoodId, worth: f64) -> f64 {
+    let g = &look.facts.goods[good];
+    let room = match (g.travels, common.shop_room) {
+        // Gas keeps in a holder and cattle on a common.
+        (Travels::Pipe | Travels::OnFoot, _) | (_, None) => 0.0,
+        (_, Some(w)) => line(look, town, w).price.map_or(0.0, Price::to_f64) / WEEKS_IN_MONTH * g.bulk_m3 / look.given(&ROOM_M3),
+    };
+    habit.patience.max(0.0) / WEEKS_IN_YEAR + 7.0 * g.spoils_a_day + room / worth.max(1e-9)
+}
+
+/// Pounds for selling one measure over a counter.
+pub(crate) fn counter(look: &Look, common: &Common, town: TownId, good: GoodId) -> f64 {
+    let hours = common.counter_h[good] as f64;
+    if hours <= 0.0 {
+        return 0.0;
+    }
+    let hour = common.services[0].and_then(|s| price_of(look, town, s)).unwrap_or_else(|| wage(look, common, town, common.labourer));
+    hours * hour
+}
+
+impl House {
+    /// Where else a good lying at this shelf's desk could go. A house deals between its home
+    /// and each of its other desks: from home to all of them, from each of them home.
+    pub fn pulls(&self, at: usize, look: &Look, common: &Common) -> Vec<Pull> {
+        let here = &self.shelves[at];
+        let from = self.desks[here.desk as usize].town;
+        let mut pulls = Vec::new();
+        for i in self.of(here.good) {
+            let s = &self.shelves[i];
+            // Only one of the two may be away from home.
+            if i == at || (here.desk != 0 && s.desk != 0) || s.want <= 0.0 || s.worth <= 0.0 {
+                continue;
+            }
+            let desk = &self.desks[s.desk as usize];
+            if desk.store.is_none() || common.is_forbidden(desk.town, s.good) {
+                continue;
+            }
+            let Some(way) = common.way(look, from, desk.town, s.good) else { continue };
+            let worth = s.worth as f64;
+            let keeps = keeping(look, common, &self.habit, desk.town, s.good, worth);
+            // It is sold, on average, when half the shelf has gone.
+            let weeks = way.weeks + 0.5 * s.want as f64 / (s.sells as f64).max(s.want as f64 / WEEKS_IN_YEAR);
+            let top = worth / (1.0 + self.habit.margin.max(0.0)) / (1.0 + keeps * weeks) - way.pounds - counter(look, common, desk.town, s.good);
+            let lacks = s.want as f64 - self.lies(look, i) - s.road;
+            if top > 0.0 && lacks > 0.5 * s.lot as f64 {
+                pulls.push(Pull { desk: s.desk, top, lacks, lot: s.lot as f64, weeks: way.weeks });
+            }
+        }
+        pulls.sort_by(|a, b| b.top.total_cmp(&a.top).then(a.desk.cmp(&b.desk)));
+        pulls
+    }
+
+    /// Market day for one good at one desk. Thinks again about what it is worth and how much
+    /// there should be, offers what there is, and says what it would buy.
+    pub fn market_day(&mut self, at: usize, look: &Look, common: &Common, out: &mut Out) -> Option<Wish> {
+        let mut s = self.shelves[at];
+        let desk = &self.desks[s.desk as usize];
+        let (purse, store) = desk.open()?;
+        let town = desk.town;
+        if common.is_forbidden(town, s.good) {
+            return None;
+        }
+        let ware = look.facts.ware(Ware::Good(s.good));
+        let line = line(look, town, ware);
+        let margin = self.habit.margin.max(0.0);
+        let have = self.lies(look, at);
+
+        // Where nobody else sells it and nobody wants it at this price, it was bought too dear.
+        if have > 0.0 && s.sold <= 0.0 && line.price.is_none() {
+            s.paid *= (1.0 - self.habit.step.clamp(0.0, 1.0)) as f32;
+        }
+        // What this house sells here in a week. An empty shelf does not say how much would
+        // have been sold, so then its share of those who went without is added.
+        if s.sells > 0.0 || s.sold > 0.0 {
+            let ran_out = have <= 0.1 * s.sold as f64 || (have <= 0.0 && s.sold <= 0.0);
+            let seen = if ran_out {
+                let others = common.crowd(town, s.good).shelves.max(1) as f64;
+                s.sold.max(s.sells) as f64 + line.lacking().to_f64() / WEEKS_IN_MONTH / others
+            } else {
+                s.sold as f64
+            };
+            s.sells += ((seen - s.sells as f64) * look.given(&FOLLOWS)) as f32;
+            s.sold = 0.0;
+        }
+
+        // What a sack should fetch here.
+        let paid = (s.paid > 0.0).then(|| Price::from_f64(s.paid as f64));
+        let seen = Seen { last: line.price, slow: line.slow, year_ago: line.year_ago };
+        let thinks = self.habit.expects(&seen, paid).map(Price::to_f64);
+        let worth = match (line.price, line.turned_away) {
+            // Nobody sold it here, and somebody would have given so much for it.
+            (None, Some(offered)) => Some(offered.to_f64()),
+            (Some(price), _) => thinks.or(Some(price.to_f64())),
+            // Or it is new here, and somebody asks so much for the first of it.
+            (None, None) => thinks.or(line.next.map(Price::to_f64)),
+        }
+        .filter(|w| *w > 0.0)?;
+
+        // How many weeks the shelf should last.
+        let keeps = keeping(look, common, &self.habit, town, s.good, worth);
+        let hour = wage(look, common, town, common.labourer);
+        let a_week = s.sells as f64 * worth;
+        // Fetching often costs a waybill each time, and seldom costs waiting: the two are
+        // even at this many weeks (Harris 1913).
+        let lot = if a_week > 0.0 { maths::sqrt(2.0 * look.given(&LOT_HOURS) * hour / (a_week * keeps.max(1e-6))) } else { 0.0 };
+        let safety = look.given(&SAFETY) * common.store_weeks.get(town).copied().unwrap_or(1.0) as f64;
+        let every_day = s.lead as f64 + 1.0 + safety;
+        let shelf_weeks = lasting(look, every_day + lot, keeps);
+        // And where it is bought from those who make it, how long it is until more is made.
+        let ahead = if s.buys { common.seasons.ahead(s.good) } else { 0.0 };
+        let season_weeks = lasting(look, ahead, keeps);
+        // What is sent for now is sold in a few weeks at about today's price. Only what has to
+        // lie until a harvest is worth what people are used to.
+        let by_season = ahead / (ahead + every_day);
+        let soon = line.price.map_or(worth, |p| maths::lerp(p.to_f64(), worth, by_season));
+        s.worth = soon as f32;
+        // A good that fetches more than it costs to bring is brought in larger amounts, until
+        // it does not. Everybody who sells it here does the same, each to their own part.
+        let costs = s.paid as f64 * (1.0 + margin) + counter(look, common, town, s.good);
+        let more = if s.paid > 0.0 && s.sells > 0.0 { maths::pow(soon / costs, look.given(&BEND)) } else { 1.0 };
+        let goes_on: f64 = if s.buys && s.desk == 0 { self.of(s.good).filter(|i| *i != at).map(|i| self.shelves[i].sells as f64).sum() } else { 0.0 };
+        s.want = ((s.sells as f64 * shelf_weeks + (s.sells as f64 + goes_on) * season_weeks) * more) as f32;
+        s.lot = (s.sells as f64 * lot) as f32;
+        self.shelves[at] = s;
+
+        let pulls = self.pulls(at, look, common);
+
+        // The ask. A sack is worth here what it will fetch when its turn comes; elsewhere,
+        // what it fetches there less the way. It goes for no less than the better of the two.
+        let coming = have + s.road;
+        let flows = (s.sells as f64 + if ahead > 0.0 { goes_on } else { 0.0 }).max(coming / (2.0 * WEEKS_IN_YEAR));
+        let own_weeks = if flows > 0.0 { coming / flows } else { 0.0 };
+        let elsewhere = pulls.first().map_or(0.0, |p| p.top);
+        // What is stored from harvest to harvest is sold bit by bit through the year, and so
+        // fetches the mean of the year and not today's price.
+        let year = line.slow.map_or(worth, |p| p.to_f64().max(worth));
+        let fetches = maths::lerp(worth, year, by_season);
+        let floor = (fetches / (1.0 + keeps * own_weeks)).max(elsewhere);
+        // For what comes once a year it is the whole town's stock that counts, whoever has it:
+        // all of it has to last until the same harvest.
+        let use_a_week = line.used.to_f64().max(line.sold.to_f64()) / WEEKS_IN_MONTH;
+        let town_weeks = if use_a_week > 0.0 { line.stored.to_f64() / use_a_week } else { own_weeks };
+        let in_stock = own_weeks * (1.0 - by_season) + town_weeks * by_season;
+        let wanted = (shelf_weeks + season_weeks).max(1.0 / 7.0);
+        let ask = self.habit.next_ask(Price::from_f64(worth.max(elsewhere)), Price::from_f64(floor), in_stock, wanted);
+        if have > 0.0 && ask.0 > 0 {
+            // Stock that has to last until a harvest is stretched to it; a shelf that is filled
+            // every few weeks may run low.
+            let lasts = maths::lerp(own_weeks.min(wanted), wanted, by_season).max(1.0);
+            let all = Amount::from_f64(have);
+            // So much should go this week at that price; and as much again of what is kept back,
+            // for somebody who gives more.
+            let first = market::pace(all, 7.0 * lasts, 7.0).min(all);
+            let second = (all - first).min(first);
+            let dearer = ask.times(1.0 + margin + self.habit.step.max(0.0));
+            // The rest is there as well. Whoever takes it takes it from the weeks to come, and
+            // it is as much dearer as those will be with so much less.
+            let third = all - first - second;
+            let missing = 1.0 - (0.5 * third.to_f64() / have).min(1.0);
+            let dearest = ask.times(maths::pow((1.0 - missing).max(1e-3), -1.0 / look.given(&BEND).max(0.05))).max(dearer);
+            for (amount, least) in [(first, ask), (second, dearer), (third, dearest)] {
+                if amount.is_some() {
+                    out.tray.ask(town, ware, Ask { who: self.party(), purse, store: Some(store), amount, least, what: None });
+                }
+            }
+        }
+
+        if !s.buys {
+            return None;
+        }
+        // What it would buy: for this shelf, and for those that are filled from here.
+        let mut lists = pulls;
+        let lacks = s.want as f64 - coming;
+        if lacks > 0.5 * s.lot as f64 && lacks > 0.0 {
+            let top = fetches / (1.0 + margin) / (1.0 + keeps * 0.5 * wanted) - counter(look, common, town, s.good);
+            if top > 0.0 {
+                lists.push(Pull { desk: s.desk, top, lacks, lot: s.lot as f64, weeks: 0.0 });
+            }
+        } else {
+            // There is some to spare already, and it goes first.
+            let mut spare = -lacks;
+            for p in &mut lists {
+                let from_here = spare.clamp(0.0, p.lacks);
+                p.lacks -= from_here;
+                spare -= from_here;
+            }
+        }
+        // Never dearer than what it sells for itself on the same day.
+        let below = if have > 0.0 { ask.to_f64() * 0.98 } else { f64::INFINITY };
+        let market = line.price.map(Price::to_f64);
+        lists.retain_mut(|p| {
+            p.top = p.top.min(below);
+            // A bid far under the price only takes up the list.
+            p.lacks > 0.0 && market.is_none_or(|m| p.top > 0.6 * m)
+        });
+        lists.sort_by(|a, b| b.top.total_cmp(&a.top).then(a.desk.cmp(&b.desk)));
+        let steps = steps(&lists, look.given(&BEND))?;
+        let first = lists.first()?;
+        let at_price = |p: f64| market.map_or(p, |m| m.min(p));
+        let coin = lists.iter().map(|p| p.lacks * at_price(p.top)).sum::<f64>();
+        let gain = first.top / at_price(first.top).max(1e-9) - 1.0;
+        Some(Wish { desk: s.desk, ware, steps, coin, gain })
+    }
+
+    /// Lays out the coin at each desk among the day's wishes, the most gainful first. Not all
+    /// of it: tomorrow other goods meet.
+    pub fn spend(&mut self, mut wishes: Vec<Wish>, look: &Look, out: &mut Out) {
+        wishes.sort_by(|a, b| a.desk.cmp(&b.desk).then(b.gain.total_cmp(&a.gain)).then(a.ware.cmp(&b.ware)));
+        let mut left: Option<(u8, Coin)> = None;
+        for w in wishes {
+            let desk = &mut self.desks[w.desk as usize];
+            let Some((purse, store)) = desk.open() else { continue };
+            desk.meant += w.coin as f32;
+            let coin = match left {
+                Some((d, coin)) if d == w.desk => coin,
+                _ => look.books.coin(purse).share(look.given(&ONE_DAY)),
+            };
+            // A little over, since the price may have gone up since last week.
+            let most = Coin::from_f64(w.coin * (1.0 + self.habit.margin.max(0.0))).min(coin);
+            left = Some((w.desk, coin - most));
+            if most.is_some() {
+                let town = self.desks[w.desk as usize].town;
+                out.tray.bid(town, w.ware, Bid { who: self.party(), purse, store: Some(store), steps: w.steps, spend: most, days: 0, pledge: None });
+            }
+        }
+    }
+}
+
+/// A list of four steps, the keenest first: three places that want it, all others with the
+/// third, and a last step for a bargain.
+fn steps(lists: &[Pull], bend: f64) -> Option<[(Price, Amount); 4]> {
+    let last = lists.last()?;
+    let mut steps = [(Price(0), Amount::NONE); 4];
+    for (i, p) in lists.iter().enumerate() {
+        let at = i.min(2);
+        steps[at].0 = Price::from_f64(p.top);
+        steps[at].1 += Amount::from_f64(p.lacks);
+    }
+    // A fifth cheaper, and by so much more could be sold on.
+    let total: f64 = lists.iter().map(|p| p.lacks).sum();
+    steps[3] = (Price::from_f64(last.top * 0.8), Amount::from_f64(total * bend * 0.2));
+    // Unused steps stand last and are nought.
+    let used = lists.len().min(3);
+    if used < 3 {
+        steps[used] = steps[3];
+        steps[3] = (Price(0), Amount::NONE);
+    }
+    steps.iter().any(|s| s.1.is_some()).then_some(steps)
+}

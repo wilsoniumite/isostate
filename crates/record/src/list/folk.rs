@@ -1,0 +1,189 @@
+//! People: how many, how they live, what they earn, and how well they are off.
+
+use super::*;
+use crate::{Grain::*, Over::*, Scale, Sum::*, WHOLE};
+use board::{GroupLine, LivingLine, LivesOn, Who};
+use books::Why;
+use facts::Ware;
+
+pub(super) const LIST: &[Measure] = &[
+    // In the town itself.
+    Measure::new("people", Unit::Count, Towns, Scale::Ratio, Last, Add, |s, put| towns(s, put, |_, l| Some(l.people as f64))).grain(Fine),
+    // In the town and on the land that sells there.
+    Measure::new("all_people", Unit::Count, Towns, Scale::Ratio, Last, Add, |s, put| {
+        let sums = sum_groups(s, |g| heads(g));
+        by_town(s, put, &sums);
+    })
+    .grain(Fine),
+    // Gained or lost in a year, beside all who live there.
+    Measure::new("growth", Unit::ShareAYear, Towns, Scale::Sides, Mean, WeighedBy("all_people"), |s, put| {
+        let all = sum_groups(s, |g| heads(g));
+        living(s, put, |t, l| {
+            let people = all[t.index()];
+            (people > 0.0).then(|| (l.born + l.came + l.from_sea - l.died - l.left) as f64 * MONTHS_A_YEAR / people)
+        });
+    }),
+    Measure::new("births", Unit::Count, Towns, Scale::Ratio, Mean, Add, |s, put| living(s, put, |_, l| Some(l.born as f64 * MONTHS_A_YEAR))),
+    Measure::new("deaths", Unit::Count, Towns, Scale::Ratio, Mean, Add, |s, put| living(s, put, |_, l| Some(l.died as f64 * MONTHS_A_YEAR))),
+    // People who move from town to town, and those who come by sea.
+    Measure::new("arrivals", Unit::Count, Towns, Scale::Ratio, Mean, Add, |s, put| living(s, put, |_, l| Some(l.came as f64 * MONTHS_A_YEAR))),
+    Measure::new("departures", Unit::Count, Towns, Scale::Ratio, Mean, Add, |s, put| living(s, put, |_, l| Some(l.left as f64 * MONTHS_A_YEAR))),
+    Measure::new("settlers", Unit::Count, Towns, Scale::Ratio, Mean, Add, |s, put| living(s, put, |_, l| Some(l.from_sea as f64 * MONTHS_A_YEAR))),
+    // Under fifteen, and sixty-five or more.
+    Measure::new("children", Unit::Share, Towns, Scale::Even, Mean, WeighedBy("all_people"), |s, put| living(s, put, |_, l| ages(l, 0, 3))),
+    Measure::new("old", Unit::Share, Towns, Scale::Even, Mean, WeighedBy("all_people"), |s, put| living(s, put, |_, l| ages(l, 13, 20))),
+    Measure::new("lives_to", Unit::Years, Towns, Scale::Even, Mean, WeighedBy("all_people"), |s, put| living(s, put, |_, l| some(l.lives_to))),
+    // What a labourer's day buys.
+    Measure::new("real_wage", Unit::Ratio, Towns, Scale::Ratio, Mean, WeighedBy("all_people"), |s, put| living(s, put, |_, l| some(l.real_wage))),
+    // How well a living here compares with elsewhere: what people move by.
+    Measure::new("good_life", Unit::Ratio, Towns, Scale::Ratio, Mean, WeighedBy("all_people"), |s, put| living(s, put, |_, l| some(l.good_life))),
+    Measure::new("hungry", Unit::Count, Towns, Scale::Ratio, Mean, Add, |s, put| living(s, put, |_, l| (l.hungry > 0).then_some(l.hungry as f64))).nought(),
+    Measure::new("schooled", Unit::Share, Towns, Scale::Even, Mean, WeighedBy("all_people"), |s, put| living(s, put, |_, l| Some(l.schooled as f64))),
+    // ------------------------------------------------------------ work
+    Measure::new("at_work", Unit::Count, Towns, Scale::Ratio, Mean, Add, |s, put| by_town(s, put, &sum_groups(s, |g| g.at_work as f64))),
+    Measure::new("without_work", Unit::Count, Towns, Scale::Ratio, Mean, Add, |s, put| by_town(s, put, &sum_groups(s, |g| g.looking as f64))),
+    // Of all who would work, the share that finds none.
+    Measure::new("without_work_share", Unit::Share, Towns, Scale::Even, Mean, Mean, |s, put| {
+        let (looking, at_work) = (sum_groups(s, |g| g.looking as f64), sum_groups(s, |g| g.at_work as f64));
+        towns(s, put, |t, _| idle(Some(looking[t.index()] as f32), Some(at_work[t.index()] as f32)).map(f64::from));
+    })
+    .two("without_work", "at_work", idle),
+    // Hours a day of work that nobody was found for.
+    Measure::new("hours_wanted", Unit::Hours, Towns, Scale::Ratio, Mean, Add, |s, put| {
+        towns(s, put, |t, _| {
+            if t.index() >= s.board.wares.rows() { return None; }
+            let row = s.board.wares.row(t);
+            Some(s.facts.trades.ids().map(|k| row[s.facts.ware(Ware::Hours(k)).index()].short.to_f64()).sum())
+        });
+    }),
+    // Pounds for an hour, over all trades as many work in them.
+    Measure::new("wage", Unit::PoundsEach, Towns, Scale::Ratio, Mean, WeighedBy("at_work"), |s, put| {
+        let mut sums = vec![(0.0, 0.0); s.board.towns.len()];
+        for g in s.board.groups.rows().iter().filter(|g| g.at_work > 0) {
+            let (Some(trade), Some(sum)) = (g.trade, sums.get_mut(g.town.index())) else { continue };
+            if g.town.index() >= s.board.wares.rows() { continue; }
+            let Some(price) = s.board.price(g.town, s.facts.ware(Ware::Hours(trade))) else { continue };
+            sum.0 += price.to_f64() * g.at_work as f64;
+            sum.1 += g.at_work as f64;
+        }
+        mean_by_town(s, put, &sums);
+    }),
+    // ------------------------------------------------------------ groups
+    // Pounds a head a year, everything counted.
+    Measure::new("income", Unit::PoundsAYear, Groups, Scale::Ratio, Mean, WeighedBy("group_people"), |s, put| groups(s, put, |g| Some(g.income.iter().map(|x| *x as f64).sum()))),
+    Measure::new("group_people", Unit::Count, Groups, Scale::Ratio, Last, Add, |s, put| groups(s, put, |g| Some(heads(g)))).grain(Fine),
+    // Coin in the purse and at the bank.
+    Measure::new("group_coin", Unit::Pounds, Groups, Scale::Ratio, Last, Add, |s, put| groups(s, put, |g| Some(g.coin.to_f64()))),
+    Measure::new("group_rooms", Unit::Count, Groups, Scale::Ratio, Last, Add, |s, put| groups(s, put, |g| Some(g.rooms as f64))),
+    Measure::new("group_school", Unit::Years, Groups, Scale::Even, Last, WeighedBy("group_people"), |s, put| groups(s, put, |g| Some(g.school_years as f64))).grain(Steps(0.1)),
+    // How well each want is met: 1 is enough.
+    Measure::new("want_met", Unit::Ratio, GroupWants, Scale::Even, Mean, Last, |s, put| {
+        for (id, g) in alive(s) {
+            for (w, met) in g.met.iter().enumerate() { put(At::GroupWant(id, WantId::new(w)), *met); }
+        }
+    })
+    .grain(Steps(0.05)),
+    // Pounds a head a year, by where they came from.
+    Measure::new("income_wages", Unit::PoundsAYear, Towns, Scale::Ratio, Mean, WeighedBy("all_people"), |s, put| from(s, put, 0)),
+    Measure::new("income_business", Unit::PoundsAYear, Towns, Scale::Ratio, Mean, WeighedBy("all_people"), |s, put| from(s, put, 1)),
+    Measure::new("income_rent", Unit::PoundsAYear, Towns, Scale::Ratio, Mean, WeighedBy("all_people"), |s, put| from(s, put, 2)),
+    Measure::new("income_shares", Unit::PoundsAYear, Towns, Scale::Ratio, Mean, WeighedBy("all_people"), |s, put| from(s, put, 3)),
+    Measure::new("income_relief", Unit::PoundsAYear, Towns, Scale::Ratio, Mean, WeighedBy("all_people"), |s, put| from(s, put, 4)),
+    // ------------------------------------------------------------ by what they live on
+    Measure::new("living_people", Unit::Count, Livings, Scale::Ratio, Last, Add, |s, put| kinds(s, put, |g| (heads(g), 0.0))).grain(Fine).nought(),
+    // Of all who live in the town and round it.
+    Measure::new("group_share", Unit::Share, Livings, Scale::Even, Mean, Mean, |s, put| {
+        let all = sum_groups(s, |g| heads(g));
+        kinds(s, &mut |at, v| {
+            let At::Living(t, _) = at else { return };
+            if let Some(share) = of_all(Some(v), all.get(t.index()).map(|n| *n as f32)) { put(at, share); }
+        }, |g| (heads(g), 0.0));
+    })
+    .two("living_people", "all_people", of_all),
+    Measure::new("living_income", Unit::PoundsAYear, Livings, Scale::Ratio, Mean, WeighedBy("living_people"), |s, put| {
+        kinds(s, put, |g| (g.income.iter().map(|x| *x as f64).sum::<f64>() * heads(g), heads(g)));
+    }),
+    Measure::new("living_coin", Unit::Pounds, Livings, Scale::Ratio, Last, Add, |s, put| kinds(s, put, |g| (g.coin.to_f64(), 0.0))).nought(),
+    // What each kind of living pays in taxes and gets back as relief and pensions, over the
+    // whole region: the board does not say it by town.
+    Measure::new("living_pays", Unit::PoundsAYear, Livings, Scale::Ratio, Mean, Add, |s, put| {
+        public(s, put, |l| matches!(l.to, Who::State | Who::Councils) && l.why == Why::Tax, |l| l.from);
+    }),
+    Measure::new("living_gets", Unit::PoundsAYear, Livings, Scale::Ratio, Mean, Add, |s, put| {
+        public(s, put, |l| matches!(l.why, Why::Relief | Why::Pension), |l| l.to);
+    }),
+];
+
+fn some(x: f32) -> Option<f64> { (x > 0.0).then_some(x as f64) }
+
+fn heads(g: &GroupLine) -> f64 { (g.women + g.men + g.children) as f64 }
+
+fn alive(s: &Sight) -> impl Iterator<Item = (GroupId, &GroupLine)> + '_ {
+    s.board.groups.iter().filter(|(_, g)| g.gone.is_none() && g.women + g.men + g.children > 0)
+}
+
+fn groups(s: &Sight, put: Put, of: impl Fn(&GroupLine) -> Option<f64>) {
+    for (id, g) in alive(s) { if let Some(v) = of(g) { put(At::Group(id), v as f32); } }
+}
+
+/// Added up over the groups of each town, one place for every town.
+fn sum_groups(s: &Sight, of: impl Fn(&GroupLine) -> f64) -> Vec<f64> {
+    let mut sums = vec![0.0; s.board.towns.len()];
+    for (_, g) in alive(s) { if let Some(sum) = sums.get_mut(g.town.index()) { *sum += of(g); } }
+    sums
+}
+
+/// Pounds a head from one of the five sources, over all who live in a town and round it.
+fn from(s: &Sight, put: Put, source: usize) {
+    let mut sums = vec![(0.0, 0.0); s.board.towns.len()];
+    for (_, g) in alive(s) {
+        if let Some(sum) = sums.get_mut(g.town.index()) {
+            sum.0 += g.income[source] as f64 * heads(g);
+            sum.1 += heads(g);
+        }
+    }
+    mean_by_town(s, put, &sums);
+}
+
+fn living(s: &Sight, put: Put, of: impl Fn(TownId, &LivingLine) -> Option<f64>) {
+    towns(s, put, |t, _| s.board.living.get(t).and_then(|l| of(t, l)));
+}
+
+/// The share of people between two of the twenty steps of five years.
+fn ages(l: &LivingLine, from: usize, to: usize) -> Option<f64> {
+    let of = |steps: &[[u32; 2]]| steps.iter().map(|n| (n[0] + n[1]) as f64).sum::<f64>();
+    let all = of(&l.ages);
+    (all > 0.0).then(|| of(&l.ages[from..to]) / all)
+}
+
+fn of_all(some: Option<f32>, all: Option<f32>) -> Option<f32> { both(some, all).filter(|v| v.1 > 0.0).map(|(s, a)| s / a) }
+
+fn idle(looking: Option<f32>, at_work: Option<f32>) -> Option<f32> {
+    let (looking, at_work) = (looking.unwrap_or(0.0), at_work.unwrap_or(0.0));
+    (looking + at_work > 0.0).then(|| looking / (looking + at_work))
+}
+
+/// Sums over the groups of a town that live on the same: `of` gives an amount and what it
+/// is to be divided by, or nought if it is a sum.
+fn kinds(s: &Sight, put: Put, of: impl Fn(&GroupLine) -> (f64, f64)) {
+    const KINDS: usize = 6;
+    let mut sums = vec![(0.0, 0.0, false); s.board.towns.len() * KINDS];
+    for (_, g) in alive(s) {
+        let Some(sum) = sums.get_mut(g.town.index() * KINDS + g.lives_on as usize) else { continue };
+        let (v, by) = of(g);
+        *sum = (sum.0 + v, sum.1 + by, true);
+    }
+    for (i, (v, by, _)) in sums.into_iter().enumerate().filter(|x| x.1.2) {
+        put(At::Living(TownId::new(i / KINDS), (i % KINDS) as u8), (if by > 0.0 { v / by } else { v }) as f32);
+    }
+}
+
+fn public(s: &Sight, put: Put, counts: impl Fn(&board::PaidLine) -> bool, whose: impl Fn(&board::PaidLine) -> Who) {
+    let mut sums = [0.0f64; 6];
+    for l in s.board.paid.iter().filter(|l| counts(l)) {
+        if let Who::People(k) = whose(l) { sums[k as usize] += l.coin.to_f64() * MONTHS_A_YEAR; }
+    }
+    for k in [LivesOn::Land, LivesOn::Shopwork, LivesOn::Office, LivesOn::Business, LivesOn::Property, LivesOn::Savings] {
+        put(At::Living(WHOLE, k as u8), sums[k as usize] as f32);
+    }
+}

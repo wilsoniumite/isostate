@@ -1,0 +1,110 @@
+# What the toolkit itself writes: units, numbers, months, and the few words that stand on a
+# graph. Another language copies this file first, for it decides how numbers and dates look.
+#
+# In a phrase {0} is the first argument, {0:short} its short form, {0:bare} a number without
+# its unit, {0:low} and {0:cap} a small or a large first letter, and {0|week|weeks} the word
+# that goes with so many: one form for 1 and one for all others, or three forms where a
+# language has them (1, 21 / 2 to 4, 22 to 24 / the rest).
+
+# ------------------------------------------------------------------ numbers
+
+"number.comma" = ","
+"number.point" = "."
+"number.none" = "–"
+"number.million" = "{0} million"
+"number.billion" = "{0} billion"
+"number.k" = "{0}k"
+"number.m" = "{0}M"
+"number.b" = "{0}bn"
+"number.one_in" = "1 in {0}"
+
+# ------------------------------------------------------------------ units
+
+"unit.count" = "{0}"
+"unit.ratio" = "{0}"
+"unit.year" = "{0}"
+"unit.pounds" = "£{0}"
+"unit.pounds_a_year" = "£{0} a year"
+"unit.pounds_each" = "£{0}"
+"unit.pounds_a_tonne_km" = "£{0} a tonne-km"
+"unit.share" = "{0}%"
+"unit.share_a_year" = "{0}% a year"
+"unit.tonnes" = "{0} t"
+"unit.kilograms" = "{0} kg"
+"unit.grams" = "{0} g"
+"unit.of_good" = "{0}"
+"unit.of_good_a_year" = "{0} a year"
+"unit.hours" = "{0} h"
+"unit.hours_of_work" = "{0} {0|hour|hours} of work"
+"unit.metres" = "{0} m"
+"unit.kilometres" = "{0} km"
+"unit.millimetres" = "{0} mm"
+"unit.hectares" = "{0} ha"
+"unit.square_km" = "{0} km²"
+"unit.per_square_km" = "{0} a km²"
+"unit.per_head" = "{0} a head"
+"unit.per_hectare" = "{0} a hectare"
+"unit.cubic_metres" = "{0} m³"
+"unit.cubic_metres_a_second" = "{0} m³ a second"
+"unit.degrees" = "{0} °C"
+"unit.weeks" = "{0} {0|week|weeks}"
+"unit.years" = "{0} {0|year|years}"
+"unit.kilowatts" = "{0} kW"
+"unit.megawatts" = "{0} MW"
+"unit.gigawatts" = "{0} GW"
+
+# ------------------------------------------------------------------ days
+
+# {0} the year, {1} the month, {2} the day or the week of the month
+"date.month" = "{1} {0}"
+"date.day" = "{2} {1} {0}"
+"date.week" = "{1} {0} · week {2}"
+
+"month.january" = "January"
+"month.february" = "February"
+"month.march" = "March"
+"month.april" = "April"
+"month.may" = "May"
+"month.june" = "June"
+"month.july" = "July"
+"month.august" = "August"
+"month.september" = "September"
+"month.october" = "October"
+"month.november" = "November"
+"month.december" = "December"
+
+# ------------------------------------------------------------------ how sentences are put together
+
+# A name of a kind of thing is written with a small letter inside a sentence: "opened in
+# Blackford, making nails". Not so in German.
+"grammar.lower_inside" = "yes"
+# Unless it begins with one of these.
+"grammar.proper" = "Portland Bessemer German Dutch English Chinese Indian Turkey Prussian Haber"
+
+# After the number one these words change: "1 people" is put right to "1 person".
+"one.people" = "person"
+"one.towns" = "town"
+"one.works" = "works"
+"one.houses" = "house"
+"one.rooms" = "room"
+"one.years" = "year"
+"one.months" = "month"
+"one.weeks" = "week"
+"one.days" = "day"
+"one.hours" = "hour"
+"one.families" = "family"
+"one.children" = "child"
+"one.workers" = "worker"
+"one.places" = "place"
+"one.firms" = "firm"
+"one.farms" = "farm"
+"one.goods" = "good"
+"one.ideas" = "idea"
+"one.loans" = "loan"
+"one.pupils" = "pupil"
+"one.others" = "other"
+
+# ------------------------------------------------------------------ on the screen
+
+"ui.unnamed" = "something without a name"
+"ui.graph.nothing" = "Nothing recorded yet"

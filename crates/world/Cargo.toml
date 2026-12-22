@@ -1,0 +1,28 @@
+[package]
+name = "world"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+
+[dependencies]
+base = { workspace = true }
+facts = { workspace = true }
+matter = { workspace = true }
+planet = { workspace = true }
+land = { workspace = true }
+ways = { workspace = true }
+books = { workspace = true }
+market = { workspace = true }
+board = { workspace = true }
+cost = { workspace = true }
+people = { workspace = true }
+works = { workspace = true }
+fields = { workspace = true }
+trade = { workspace = true }
+building = { workspace = true }
+towns = { workspace = true }
+banks = { workspace = true }
+state = { workspace = true }
+knowing = { workspace = true }
+serde = { workspace = true }
+rayon = { workspace = true }

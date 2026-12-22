@@ -1,0 +1,192 @@
+//! Which laws hold, and who pays? Each law as a question with its answers, since when and
+//! what brought it; who would gain and who would lose by every answer, reckoned for last
+//! year; taxes in and spending out.
+
+use super::money::why;
+use super::timeline::{Wanted, graph};
+use super::{Ctx, cards};
+use crate::act::Act;
+use crate::figures;
+use crate::inks;
+use crate::naming::{LIVINGS, lives_on};
+use crate::parts::*;
+use base::*;
+use board::{EditWhat, LawLine, Thing, What};
+use record::At;
+use ui::{El, TextLook};
+
+/// How many people live in each way.
+fn heads(c: &Ctx) -> [f64; 6] {
+    let mut out = [0.0; 6];
+    for g in c.board().groups.rows().iter().filter(|g| g.gone.is_none()) { out[g.lives_on as usize] += f64::from(g.women + g.men + g.children); }
+    out
+}
+
+/// The shares of all people who would have gained, and lost, by an answer last year. A penny
+/// moves nobody.
+fn sides(would: &[f32; 6], heads: &[f64; 6]) -> [f64; 2] {
+    const A_PENNY: f32 = 1.0 / 240.0;
+    let all: f64 = heads.iter().sum::<f64>().max(1.0);
+    let sum = |sign: f32| would.iter().zip(heads).filter(|(w, _)| **w * sign > A_PENNY).map(|(_, h)| h).sum::<f64>() / all;
+    [sum(1.0), sum(-1.0)]
+}
+
+pub(crate) fn page(c: &Ctx) -> El<Act> {
+    let tab = c.st.put("government.tab");
+    let tabs = [("", "government.tab.laws"), ("coin", "government.tab.coin"), ("towns", "government.tab.towns")];
+    let content = match tab {
+        "coin" => coin(c),
+        "towns" => councils(c),
+        _ => laws(c),
+    };
+    let t = &c.board().treasury;
+    let seat = match t.seat {
+        Some(s) => row(6.0, vec![term(c.w("government.seat"), TextLook::Small, tip("government.seat")), cards::thing_link(c, Thing::Town(s))]),
+        None => small(c.w("government.none")),
+    };
+    column(8.0, vec![
+        row(8.0, vec![fill(heading(c.w("page.government"))), seat]),
+        choices("government.tabs", tabs.iter().map(|t| (c.w(t.1), Act::Put("government.tab".to_string(), t.0.to_string()), t.0 == tab)).collect()),
+        fill(scroll("government", content)),
+    ])
+}
+
+// ---------------------------------------------------------------- laws
+
+fn answer_word(c: &Ctx, law: LawId, answer: usize) -> Word {
+    let l = &c.facts().laws[law];
+    Word::from(l.answers.get(answer).map_or_else(|| "name.unknown".to_string(), |a| format!("law.{}.{}", l.name, a.name)))
+}
+
+fn laws(c: &Ctx) -> El<Act> {
+    let heads = heads(c);
+    let rows = c.facts().laws.iter().map(|(id, l)| {
+        let line = c.board().laws.get(id).cloned().unwrap_or_default();
+        let now = answer_word(c, id, line.answer as usize);
+        // The answer that most would gain by, if it is not the one in force.
+        let best = line.would.iter().enumerate().filter(|(n, _)| *n != line.answer as usize).map(|(n, w)| (sides(w, &heads), n)).max_by(|a, b| (a.0[0] - a.0[1]).total_cmp(&(b.0[0] - b.0[1])));
+        let wanted = best.filter(|b| b.0[0] > b.0[1]);
+        let head = column(1.0, vec![
+            row(8.0, vec![
+                fill(term(c.w(&format!("law.{}", l.name)), TextLook::Body, tip(format!("law.{}", l.name)).web(&l.wikipedia))),
+                faint(if line.since > Day::FIRST { line.since.year().to_string() } else { String::new() }),
+            ]),
+            row(8.0, vec![
+                El::Text { text: c.w(&now.0), look: TextLook::Good },
+                spring(),
+                wanted.map_or(El::Nothing, |(s, n)| term(c.say(&Said::new("law.wanted").with(Arg::Number(s[0], Unit::Share)).with(Arg::Phrase(answer_word(c, id, n)))), TextLook::Faint, tip("law.wanted"))),
+            ]),
+        ]);
+        fold(&format!("law {}", l.name), head, false, answers(c, id, &line, &heads))
+    });
+    let mut out = vec![faint(c.w("government.laws.about"))];
+    out.extend(rows);
+    column(8.0, out)
+}
+
+/// Every answer: who is for it and who against, and what it would have cost or given each
+/// way of living last year, a head.
+fn answers(c: &Ctx, id: LawId, line: &LawLine, heads: &[f64; 6]) -> El<Act> {
+    let l = &c.facts().laws[id];
+    let mut out = Vec::new();
+    let most = line.would.iter().flatten().map(|x| x.abs()).fold(1e-6, f32::max);
+    for (n, a) in l.answers.iter().enumerate() {
+        let on = n == line.answer as usize;
+        let word = answer_word(c, id, n);
+        let mut about = tip(word.clone());
+        if let Some(y) = a.year { about = about.part("law.year", f64::from(y), Unit::Year); }
+        let mut kids = vec![row(8.0, vec![
+            fill(term(c.w(&word.0), if on { TextLook::Good } else { TextLook::Body }, about)),
+            if on { small(c.w(if line.by_hand { "law.by_hand" } else { "law.in_force" })) } else { tipped(c.w("law.set"), Act::Edit(EditWhat::Law { law: id, answer: n as u8 }), tip("law.set")) },
+        ])];
+        if let Some(w) = line.would.get(n).filter(|w| w.iter().any(|x| x.abs() > 0.004)) {
+            let [gain, lose] = sides(w, heads);
+            // Who gains from the left, who loses from the right, and in between those to
+            // whom it is the same.
+            kids.push(El::Bar { parts: vec![(gain as f32, inks::RISES, Some(tip("law.gain").number(gain, Unit::Share))), ((1.0 - gain - lose).max(0.0) as f32, inks::PALE, Some(tip("law.same"))), (lose as f32, inks::FALLS, Some(tip("law.lose").number(lose, Unit::Share)))], high: 9.0 });
+            for (l, x) in LIVINGS.iter().zip(w) {
+                let look = if x.abs() < 0.004 { TextLook::Faint } else if *x > 0.0 { TextLook::Good } else { TextLook::Bad };
+                let half = |s: f32| El::Bar { parts: if s >= 0.0 { vec![(0.5, inks::NONE, None), (s * 0.5, inks::RISES, None), (0.5 - s * 0.5, inks::NONE, None)] } else { vec![(0.5 + s * 0.5, inks::NONE, None), (-s * 0.5, inks::FALLS, None), (0.5, inks::NONE, None)] }, high: 6.0 };
+                kids.push(row(8.0, vec![
+                    wide(130.0, term(c.w(lives_on(*l)), TextLook::Small, tip(lives_on(*l)))),
+                    fill(half((x / most).clamp(-1.0, 1.0))),
+                    wide(84.0, row(0.0, vec![spring(), El::Text { text: c.st.words.change(f64::from(*x), Unit::Pounds), look }])),
+                ]));
+            }
+        } else if !on {
+            kids.push(faint(c.w("law.no_sum")));
+        }
+        out.push(column(3.0, kids));
+    }
+    // What brought it, as the news told it.
+    let brought: Vec<&board::Happening> = c.record.about(Thing::Law(id)).into_iter().filter(|h| h.what == What::LawChanged).rev().take(4).collect();
+    if !brought.is_empty() {
+        out.push(faint(c.w("law.how")));
+        for h in brought {
+            let why = h.because.as_ref().map_or_else(String::new, |b| format!(" · {}", c.say(b)));
+            out.push(row(8.0, vec![El::Link { text: h.day.year().to_string(), kind: ui::LinkKind::Term, act: Act::ChooseDay(Some(h.day)), tip: Some(tip("card.to_year")) }, fill(small(format!("{}{why}", c.say(&h.said))))]));
+        }
+    }
+    column(10.0, out)
+}
+
+/// The card of a law: its question, its answers with their sides, and what the state says.
+pub(crate) fn law(c: &Ctx, id: LawId) -> El<Act> {
+    let Some(l) = c.facts().laws.get(id) else { return El::Nothing };
+    let line = c.board().laws.get(id).cloned().unwrap_or_default();
+    let key = format!("tip.law.{}", l.name);
+    let mut out = vec![cards::head(c, Thing::Law(id), Vec::new())];
+    if c.st.words.has(&key) { out.push(body(c.w(&key))); }
+    out.push(answers(c, id, &line, &heads(c)));
+    out.push(cards::story(c, Thing::Law(id), 8));
+    column(8.0, out)
+}
+
+// ---------------------------------------------------------------- taxes in, spending out
+
+fn coin(c: &Ctx) -> El<Act> {
+    let t = &c.board().treasury;
+    let side = |word: &'static str, mut list: Vec<(String, f64)>| -> El<Act> {
+        list.sort_by(|a, b| b.1.total_cmp(&a.1).then(a.0.cmp(&b.0)));
+        // Coin of one kind may stand there more than once.
+        let whole: f64 = list.iter().map(|x| x.1).sum();
+        let mut out = vec![pair(term(c.w(word), TextLook::Heading, tip(word)), body(c.num(whole, Unit::PoundsAYear)))];
+        if whole > 0.0 { out.push(bar(list.iter().enumerate().map(|(i, x)| (x.1, inks::part(i), Some(tip(format!("why.{}", x.0)).number(x.1, Unit::PoundsAYear)))).collect(), 11.0)); }
+        out.extend(list.iter().enumerate().map(|(i, x)| pair(row(6.0, vec![wide(10.0, El::Bar { parts: vec![(1.0, inks::part(i), None)], high: 10.0 }), small(c.w(&format!("why.{}", x.0)))]), small(c.num(x.1, Unit::PoundsAYear)))));
+        column(3.0, out)
+    };
+    let took: Vec<(String, f64)> = t.took.iter().map(|(w, n)| (why(w), n.to_f64() * super::goods::MONTHS)).filter(|x| x.1 > 0.0).collect();
+    let spent: Vec<(String, f64)> = t.spent.iter().map(|(w, n)| (why(w), n.to_f64() * super::goods::MONTHS)).filter(|x| x.1 > 0.0).collect();
+    let mut out = vec![
+        pair(term(c.w("government.coin"), TextLook::Body, tip("government.coin").figure(c.figure(figures::TREASURY, At::Region))), El::Text { text: c.num(t.coin.to_f64(), Unit::Pounds), look: TextLook::Number }),
+        pair(term(c.w("government.owes"), TextLook::Body, tip("government.owes")), body(c.num(t.owes.to_f64(), Unit::Pounds))),
+        pair(term(c.w("government.hands"), TextLook::Body, tip("government.hands")), body(c.num(f64::from(t.hands), Unit::Count))),
+        side("government.took", took),
+        side("government.spent", spent),
+    ];
+    let lines: Vec<Wanted> = [("government.took", figures::TAXES, inks::RISES), ("government.spent", figures::STATE_SPENDS, inks::FALLS)]
+        .into_iter()
+        .filter_map(|(w, names, ink)| Some(Wanted { name: c.w(w), figure: c.figure(names, At::Region)?, ink, behind: false }))
+        .collect();
+    if !lines.is_empty() { out.push(El::Graph { graph: graph(c, lines, c.run.span, c.run.by_ratio), high: 120.0, pick: Some(|d| Act::ChooseDay(Some(d))) }); }
+    column(8.0, out)
+}
+
+// ---------------------------------------------------------------- towns with a council
+
+fn councils(c: &Ctx) -> El<Act> {
+    let b = c.board();
+    let mut list: Vec<(TownId, &board::CouncilLine)> = b.councils.iter().filter(|(t, x)| x.stands && b.towns.get(*t).is_some_and(|t| t.gone.is_none())).collect();
+    list.sort_by_key(|(t, _)| std::cmp::Reverse(b.towns[*t].people));
+    if list.is_empty() { return small(c.w("government.no_councils")); }
+    let words = ["council.water", "council.drains", "council.schools", "council.beds"];
+    let mut heads = vec![wide(120.0, El::Nothing), wide(50.0, term(c.w("council.rate"), TextLook::Faint, tip("council.rate")))];
+    heads.extend(words.iter().map(|w| fill(term(c.w(w), TextLook::Faint, tip(*w)))));
+    let mut out = vec![row(6.0, heads)];
+    for (t, x) in list.into_iter().take(80) {
+        let mut kids = vec![wide(120.0, cards::thing_link(c, Thing::Town(t))), wide(50.0, small(c.num(f64::from(x.rate), Unit::Share)))];
+        kids.extend([x.water, x.drains, x.schools, x.beds].iter().zip(words).map(|(n, w)| fill(El::Bar { parts: vec![(n.clamp(0.0, 1.0), inks::part(2), Some(tip(w).number(f64::from(*n), Unit::Share))), ((1.0 - n).clamp(0.0, 1.0), inks::PALE, None)], high: 8.0 })));
+        out.push(row(6.0, kids));
+    }
+    column(4.0, out)
+}

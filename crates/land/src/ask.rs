@@ -1,0 +1,307 @@
+//! What a spot is like, what lies below it and what stands near it.
+
+use crate::finder::weights;
+use crate::given::*;
+use crate::{Land, Shape, SiteUse, Tract, Under, Wet, shapes};
+use base::geo::Bounds;
+use base::*;
+use planet::Layer;
+
+/// The corner of a triangle that counts most at a spot, whose rock it takes, and how much
+/// each of the three counts.
+fn corner_at(land: &Land, triangle: usize, at: Spot) -> (usize, [f64; 3]) {
+    let t = &land.terrain.triangles[triangle];
+    let w = weights(&land.terrain.points, t, at);
+    let k = if w[0] >= w[1] && w[0] >= w[2] { 0 } else if w[1] >= w[2] { 1 } else { 2 };
+    (t[k] as usize, w)
+}
+
+fn blend(land: &Land, triangle: usize, w: [f64; 3], of: impl Fn(usize) -> f64) -> f64 {
+    let t = land.terrain.triangles[triangle];
+    w[0] * of(t[0] as usize) + w[1] * of(t[1] as usize) + w[2] * of(t[2] as usize)
+}
+
+pub(crate) fn under(land: &Land, at: Spot) -> Option<Under> {
+    let tract = tract_at(land, at)?;
+    let triangle = land.terrain.triangle_at(at)?;
+    let (corner, w) = corner_at(land, triangle, at);
+    let natural = blend(land, triangle, w, |v| land.terrain.height_m[v] as f64);
+    let (height, level) = shaped(land, at, natural);
+    let [x, y] = if level { [0.0, 0.0] } else { land.terrain.leans(triangle) };
+    // What was cut away is gone from the cover first; what was filled lies on top of it.
+    let cover = (blend(land, triangle, w, |v| land.terrain.cover_m[v] as f64) + height - natural).max(0.0);
+    Some(Under {
+        tract,
+        height_m: height as f32,
+        slope: maths::hypot(x, y) as f32,
+        falls_to: if x == 0.0 && y == 0.0 { 0.0 } else { maths::atan2(-y, -x) as f32 },
+        rock: land.terrain.rock[corner],
+        cover_m: cover as f32,
+        wet: wet_at(land, at, triangle, height),
+    })
+}
+
+/// Water in the ground and goodness of the soil at a spot, 0 to 1.
+pub(crate) fn damp_and_soil(land: &Land, at: Spot) -> Option<(f64, f64)> {
+    let triangle = land.terrain.triangle_at(at)?;
+    let (_, w) = corner_at(land, triangle, at);
+    let of = |list: &[u8]| blend(land, triangle, w, |v| list[v] as f64 / 255.0);
+    Some((of(&land.terrain.damp), of(&land.terrain.soil)))
+}
+
+fn wet_at(land: &Land, at: Spot, triangle: usize, height: f64) -> Wet {
+    for id in land.near.ponds.at(at) {
+        let p = &land.lakes[*id];
+        if height < p.level_m as f64 && p.edge.holds(at) { return Wet::Lake(*id); }
+    }
+    for c in land.terrain.triangles[triangle] {
+        match land.terrain.water[c as usize] {
+            Wet::Sea if height < 0.0 => return Wet::Sea,
+            Wet::Lake(id) if height < land.lakes[id].level_m as f64 => return Wet::Lake(id),
+            _ => {}
+        }
+    }
+    for id in land.near.reaches.at(at) {
+        let r = &land.reaches[*id];
+        if shapes::off_line_m(&r.line, at) <= r.wide_m as f64 / 2.0 { return Wet::River(*id); }
+    }
+    Wet::Dry
+}
+
+pub(crate) fn height(land: &Land, at: Spot) -> f64 {
+    let Some(natural) = land.terrain.height_at(at) else { return 0.0 };
+    shaped(land, at, natural).0
+}
+
+/// What people have made of a height, in the order they did it, and whether the spot was
+/// made level.
+fn shaped(land: &Land, at: Spot, natural: f64) -> (f64, bool) {
+    let mut h = natural;
+    let mut level = false;
+    for i in land.near.shaped.at(at) {
+        let s = &land.shaped[*i as usize];
+        if !s.edge.bounds().grown(crate::cells::BANK_REACHES_M).holds(at) { continue; }
+        let inside = s.edge.holds(at);
+        match s.to {
+            Shape::Level(to) if inside => {
+                h = to as f64;
+                level = true;
+            }
+            // Round a level place the ground is brought up or down to it by a bank. Where
+            // somebody levelled ground before, there is a wall instead.
+            Shape::Level(to) if !level => {
+                let room = shapes::off_edge_m(&s.edge, at) / BATTER.value;
+                h = h.clamp(to as f64 - room, to as f64 + room);
+            }
+            Shape::Raise(by) if inside => h += by as f64,
+            Shape::Smooth if inside => {
+                // As high as the land round about is in the mean.
+                const ROUND_M: f64 = 60.0;
+                let (mut sum, mut n) = (h, 1.0);
+                for k in 0..8 {
+                    if let Some(o) = land.terrain.height_at(at.step(maths::TAU * k as f64 / 8.0, ROUND_M)) {
+                        // Only the lie of the land is evened, not what was dug before.
+                        sum += o + (h - natural);
+                        n += 1.0;
+                    }
+                }
+                h = sum / n;
+            }
+            _ => {}
+        }
+    }
+    (h, level)
+}
+
+// ---------------------------------------------------------------- tracts
+
+/// Was this open water before anybody came? Asked of the ground and not of who holds it,
+/// so a harbour or a mole on it changes nothing.
+pub(crate) fn lies_under_water(land: &Land, t: &Tract) -> bool {
+    let Some(k) = land.terrain.triangle_at(t.middle) else { return false };
+    let mean = land.terrain.heights(k).iter().sum::<f64>() / 3.0;
+    land.terrain.triangles[k].iter().any(|c| match land.terrain.water[*c as usize] {
+        Wet::Sea => mean < 0.0,
+        Wet::Lake(l) => mean < land.lakes[l].level_m as f64,
+        _ => false,
+    })
+}
+
+pub(crate) fn tract_at(land: &Land, at: Spot) -> Option<TractId> {
+    let triangle = land.terrain.triangle_at(at);
+    let first = triangle.map(|t| land.terrain.tract[t]).filter(|id| land.tracts.get(*id).is_some_and(|t| t.edge.holds(at)));
+    // Smoothing took a little off some triangles and gave it to the neighbour.
+    let first = first.or_else(|| land.near.tracts.at(at).iter().copied().find(|id| land.tracts[*id].edge.holds(at)))?;
+    Some(youngest(land, first, at))
+}
+
+/// The child of a child of a tract that a spot lies in.
+fn youngest(land: &Land, tract: TractId, at: Spot) -> TractId {
+    let mut id = tract;
+    loop {
+        let into = &land.tracts[id].into;
+        let Some(any) = into.first() else { return id };
+        id = into.iter().copied().find(|c| land.tracts[*c].edge.holds(at)).unwrap_or(*any);
+    }
+}
+
+/// Everything in use that came of a tract; itself if it was never split.
+pub(crate) fn in_use_of(land: &Land, tract: TractId, out: &mut Vec<TractId>) {
+    match land.tracts.get(tract) {
+        Some(t) if t.into.is_empty() => out.push(tract),
+        Some(t) => for c in &t.into { in_use_of(land, *c, out); },
+        None => {}
+    }
+}
+
+pub(crate) fn tracts_in(land: &Land, edge: &Ring) -> Vec<TractId> {
+    fn look(land: &Land, id: TractId, edge: &Ring, out: &mut Vec<TractId>) {
+        let t: &Tract = &land.tracts[id];
+        if !shapes::meet(&t.edge, edge) { return; }
+        if t.into.is_empty() { out.push(id); }
+        for c in &t.into { look(land, *c, edge, out); }
+    }
+    let mut out = Vec::new();
+    for id in land.near.tracts.meeting(&edge.bounds()) { look(land, id, edge, &mut out); }
+    out.sort_unstable();
+    out
+}
+
+pub(crate) fn as_of(land: &Land, tract: TractId, day: Day) -> TractId {
+    let mut id = tract;
+    while let Some(t) = land.tracts.get(id) {
+        match t.from {
+            Some(parent) if t.since > day => id = parent,
+            _ => break,
+        }
+    }
+    id
+}
+
+// ---------------------------------------------------------------- what stands there
+
+pub(crate) fn sites_in(land: &Land, around: &Bounds, day: Day) -> Vec<SiteId> {
+    let ring = shapes::box_ring(around);
+    let mut out = land.near.sites.meeting(around);
+    out.retain(|id| {
+        let s = &land.sites[*id];
+        s.since <= day && s.gone.is_none_or(|g| g > day) && shapes::meet(&s.edge, &ring)
+    });
+    out
+}
+
+pub(crate) fn streets_in(land: &Land, around: &Bounds, day: Day) -> Vec<StreetId> {
+    let ring = shapes::box_ring(around);
+    let mut out = land.near.streets.meeting(around);
+    out.retain(|id| {
+        let s = &land.streets[*id];
+        s.laid <= day && s.gone.is_none_or(|g| g > day) && shapes::line_meets(&s.line, &ring)
+    });
+    out
+}
+
+/// Two yards may have a wall in common, and outlines are whole centimetres.
+const WALL_M2: f64 = 0.5;
+/// A road comes up to a gate, and there a corner of it lies over the wall: so near to the
+/// gate, and so much.
+const AT_GATE_M: f64 = 12.0;
+const AT_GATE_M2: f64 = 50.0;
+
+/// How many square metres a way and a yard with this gate may have in common.
+pub(crate) fn may_share_m2(way: &Ring, gate: Spot) -> f64 {
+    if way.holds(gate) || shapes::off_edge_m(way, gate) <= AT_GATE_M { AT_GATE_M2 } else { WALL_M2 }
+}
+
+/// The first standing site on this ground that whoever asks may not build over. Two ways
+/// may cross, by a bridge or on the level, and a way may come to a gate; nothing else may
+/// share ground.
+pub(crate) fn stands_on(land: &Land, edge: &Ring, what: Option<SiteUse>, but: impl Fn(SiteId) -> bool) -> Option<SiteId> {
+    let way = matches!(what, Some(SiteUse::Way(_)));
+    land.near.sites.meeting(&edge.bounds()).into_iter().find(|id| {
+        let s = &land.sites[*id];
+        if s.gone.is_some() || but(*id) || (way && matches!(s.what, SiteUse::Way(_))) { return false; }
+        let common = shapes::common_m2(edge, &s.edge);
+        common > WALL_M2 && !(way && common <= may_share_m2(edge, s.gate))
+    })
+}
+
+// ---------------------------------------------------------------- water
+
+pub(crate) fn river_from(land: &Land, at: Spot) -> Option<(ReachId, f64)> {
+    land.near.reaches.nearest(at, |r| Some(from_bank(land, r, at)))
+}
+
+fn from_bank(land: &Land, reach: ReachId, at: Spot) -> f64 {
+    let r = &land.reaches[reach];
+    (shapes::off_line_m(&r.line, at) - r.wide_m as f64 / 2.0).max(0.0)
+}
+
+pub(crate) fn carries_boats(land: &Land, reach: ReachId) -> bool {
+    let r = &land.reaches[reach];
+    r.deep_m as f64 >= BOATS_DEEP_M.value && r.wide_m as f64 >= BOATS_WIDE_M.value
+}
+
+pub(crate) fn boats_from(land: &Land, at: Spot) -> Option<(Wet, f64)> {
+    let river = land.near.reaches.nearest(at, |r| carries_boats(land, r).then(|| from_bank(land, r, at)));
+    let shore = land.near.shore.nearest(at, |s| Some(s.far(at)));
+    let of_shore = |s: Spot| {
+        // The shore is an outline of the net: ask a corner of the triangle there.
+        let t = land.terrain.triangle_at(s)?;
+        land.terrain.triangles[t].iter().map(|c| land.terrain.water[*c as usize]).find(|w| matches!(w, Wet::Sea | Wet::Lake(_)))
+    };
+    match (river, shore) {
+        (Some((r, a)), Some((_, b))) if a <= b => Some((Wet::River(r), a)),
+        (_, Some((s, b))) => Some((of_shore(s).unwrap_or(Wet::Sea), b)),
+        (Some((r, a)), None) => Some((Wet::River(r), a)),
+        (None, None) => None,
+    }
+}
+
+// ---------------------------------------------------------------- below
+
+pub(crate) fn lode_top_m(land: &Land, bed: BedId, at: Spot) -> Option<f64> {
+    let l = land.beds.get(bed)?;
+    let middle = land.region.to_spot(l.bed.middle, land.radius_km).unwrap_or_else(|| l.edge.middle());
+    let ((ax, ay), (mx, my)) = (at.km(), middle.km());
+    let dips_to = l.bed.dips_to as f64;
+    let along_km = (ax - mx) * maths::cos(dips_to) + (ay - my) * maths::sin(dips_to);
+    // The bed is a tilted sheet; the hills above it are not.
+    let natural = |s: Spot| land.terrain.height_at(s).unwrap_or(0.0);
+    let top = natural(middle) - l.bed.top_m as f64 - l.bed.dips_m_km as f64 * along_km;
+    Some((height(land, at) - top).max(0.0))
+}
+
+pub(crate) fn layers(land: &Land, at: Spot) -> Vec<Layer> {
+    let strata = &land.terrain.strata;
+    let Some(t) = strata.finder.find(&strata.points, &strata.triangles, at) else { return Vec::new() };
+    let corners = strata.triangles[t];
+    let w = weights(&strata.points, &corners, at);
+    // Each layer is known by its age, its rock and which of its like it is. Where a column
+    // lacks it, it has no thickness there, and so it thins out towards that column.
+    let mut all: Vec<(u8, usize, RockId, f64)> = Vec::new();
+    for (k, c) in corners.iter().enumerate() {
+        let column = &strata.layers[*c as usize];
+        // Where the layer above this one was put.
+        let mut last: Option<usize> = None;
+        for (i, l) in column.iter().enumerate() {
+            let nth = column[..i].iter().filter(|o| o.age == l.age && o.rock == l.rock).count();
+            let thick = (l.to_m - l.from_m).max(0.0) as f64 * w[k].max(0.0);
+            let known = all.iter().position(|a| a.0 == l.age && a.1 == nth && a.2 == l.rock);
+            let place = known.unwrap_or_else(|| {
+                // Below what lies above it here, and below everything younger.
+                (last.map_or(0, |p| p + 1)..all.len()).find(|p| all[*p].0 <= l.age).unwrap_or(all.len())
+            });
+            if known.is_some() { all[place].3 += thick; } else { all.insert(place, (l.age, nth, l.rock, thick)); }
+            last = Some(place);
+        }
+    }
+    let mut from = 0.0;
+    let mut out = Vec::with_capacity(all.len());
+    for (age, _, rock, thick) in all {
+        // Thinner than a hand is not a layer.
+        if thick < 0.1 { continue; }
+        out.push(Layer { rock, from_m: from as f32, to_m: (from + thick) as f32, age });
+        from += thick;
+    }
+    out
+}

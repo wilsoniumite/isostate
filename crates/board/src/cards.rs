@@ -1,0 +1,49 @@
+//! What can be pointed at, and what it says for itself.
+
+use base::*;
+use serde::{Deserialize, Serialize};
+
+/// Anything a player can choose, ask about, or find by name.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
+pub enum Thing {
+    Region,
+    Town(TownId), Tract(TractId), Site(SiteId), Street(StreetId), Link(LinkId), Bed(BedId), Reach(ReachId), Lake(LakeId),
+    Works(WorksId), Firm(FirmId), Group(GroupId), Bank(BankId), Project(ProjectId),
+    Good(GoodId), Recipe(RecipeId), Idea(IdeaId), Law(LawId), Trade(TradeId), Want(WantId), WayKind(WayKindId),
+    Plant(PlantId), Animal(AnimalId),
+}
+
+/// One thing told by the part it belongs to. Terms and numbers only; sentences are in
+/// the tooltips behind the terms.
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub struct Card {
+    pub of: Thing,
+    pub blocks: Vec<Block>,
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub enum Block {
+    Heading(Word),
+    /// A term, its value and what the value is made of.
+    Fact(Fact),
+    /// Parts of one whole, as a bar.
+    Shares { term: Word, parts: Vec<(Said, f64)> },
+    /// A sum shown as a sum: price, less this, less that, leaves so much. A second
+    /// column holds the next best place.
+    Sum { term: Word, lines: Vec<(Word, f64)>, beside: Option<(Said, Vec<f64>)>, unit: Unit },
+    Links { term: Word, to: Vec<(Thing, Option<Said>)> },
+    /// The happenings that name it, newest first.
+    Story,
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub struct Fact {
+    pub term: Word,
+    pub value: Value,
+    pub parts: Vec<(Word, f64)>,
+    /// How it has moved can be read from the record under this name.
+    pub measure: Option<Word>,
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub enum Value { Number(f64, Unit), Said(Said), Thing(Thing), Unknown }

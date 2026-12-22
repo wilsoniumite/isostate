@@ -1,0 +1,124 @@
+# Counting, writing and deciding by machine.
+# How these entries are meant is written at the top of `power.toml`.
+
+[[idea]]
+key = "typewriter"
+branch = "reckoning"
+year = 1873
+after = ["machine_shop"]
+in_use = [["paper"], ["steel", "cast_iron"]]
+craft = "office_machines"
+wikipedia = "Typewriter"
+mark = "unchecked"
+source = "From memory: Sholes and Remington, 1873."
+
+[[idea]]
+key = "punched_cards"
+branch = "reckoning"
+year = 1887
+in_use = [["paper", "cardboard"], ["electricity", "copper_wire"]]
+craft = "office_machines"
+wikipedia = "Punched card"
+mark = "unchecked"
+source = "From memory: Hollerith, 1887, for the American count of 1890."
+
+[[idea]]
+key = "valve_computer"
+branch = "reckoning"
+year = 1945
+after = ["punched_cards", "vacuum_tube"]
+in_use = [["vacuum_tube"]]
+craft = "computers"
+wikipedia = "Vacuum-tube computer"
+mark = "unchecked"
+source = "From memory: Colossus 1944, ENIAC 1945."
+
+[[idea]]
+key = "transistor"
+branch = "reckoning"
+year = 1954
+after = ["vacuum_tube"]
+in_use = [["vacuum_tube", "radio", "telephone"], ["electricity"]]
+craft = "chips"
+wikipedia = "Transistor"
+mark = "unchecked"
+source = "From memory: Found in 1947, in silicon and on sale by 1954."
+
+[[idea]]
+key = "integrated_circuit"
+branch = "reckoning"
+year = 1961
+after = ["transistor"]
+in_use = [["transistor"]]
+craft = "chips"
+wikipedia = "Integrated circuit"
+mark = "unchecked"
+source = "From memory: Kilby and Noyce 1959, sold from 1961. The design page has 1959."
+
+[[idea]]
+key = "microprocessor"
+branch = "reckoning"
+year = 1971
+after = ["integrated_circuit", "valve_computer"]
+in_use = [["integrated_circuit"]]
+craft = "chips"
+wikipedia = "Microprocessor"
+mark = "unchecked"
+source = "From memory: Intel 4004, 1971."
+
+[[idea]]
+key = "desk_computer"
+branch = "reckoning"
+year = 1977
+after = ["microprocessor"]
+in_use = [["integrated_circuit", "microprocessor", "memory_chip"], ["television", "colour_television", "typewriter"]]
+craft = "computers"
+wikipedia = "Personal computer"
+mark = "unchecked"
+source = "From memory: The Apple II, PET and TRS-80, 1977; the IBM PC in 1981, which is the design page's year."
+
+[[idea]]
+key = "spreadsheet"
+branch = "reckoning"
+year = 1979
+after = ["desk_computer"]
+in_use = [["office_computer", "home_computer", "laptop"]]
+craft = "programs"
+effects = [{ what = "office.hours", times = 0.9 }]
+wikipedia = "Spreadsheet"
+mark = "chosen"
+source = "From memory: VisiCalc, 1979. Effect a guess."
+
+[[idea]]
+key = "rented_computing"
+branch = "reckoning"
+year = 2006
+after = ["web"]
+in_use = [["server", "network_gear", "home_computer", "laptop"]]
+craft = "programs"
+wikipedia = "Cloud computing"
+mark = "unchecked"
+source = "From memory: Amazon, 2006."
+
+[[idea]]
+key = "ai_accelerator"
+branch = "reckoning"
+year = 2011
+after = ["rented_computing"]
+in_use = [["processor", "microprocessor"]]
+craft = "chips"
+wikipedia = "Neural processing unit"
+mark = "unchecked"
+source = "From memory: Neural networks trained on graphics chips, about 2011."
+
+[[idea]]
+key = "ai_models"
+branch = "reckoning"
+year = 2022
+after = ["ai_accelerator"]
+in_use = [["ai_accelerator", "server", "rented_computing"]]
+craft = "programs"
+effects = [{ what = "idea.pace", times = 1.15 }]
+wikipedia = "Large language model"
+mark = "chosen"
+source = "From memory: ChatGPT, 2022. Effect a guess."

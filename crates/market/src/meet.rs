@@ -1,0 +1,313 @@
+//! One market day in one ware.
+//!
+//! Some twenty thousand of these are held every day of a grown region, most of them with a
+//! handful of asks and some dozens of bids. So nothing is sorted that need not be, the price
+//! is found by asking "how much would you all take at this price?" a few times, and the lists
+//! for scribbling on are kept by each thread from one meeting to the next.
+//!
+//! Prices and amounts are whole numbers all the way through. Two machines find the same price.
+
+use crate::{Ask, Bid, Meeting, Trade};
+use base::*;
+use std::cell::RefCell;
+
+/// What a thread scribbles on. Emptied at the start of every meeting.
+#[derive(Default)]
+struct Slate {
+    /// Asks from the cheapest up: least, luck, place in the list.
+    sources: Vec<(i64, u64, u32)>,
+    /// Each different ask, and how much there is up to it, itself included.
+    levels: Vec<(i64, i64)>,
+    /// Bidders in the order of their luck.
+    buyers: Vec<(u64, u32)>,
+    /// How much each of them gets.
+    gets: Vec<(u32, i64)>,
+    /// Prices at which somebody changes their mind.
+    marks: Vec<i64>,
+}
+
+thread_local! {
+    static SLATE: RefCell<Slate> = RefCell::new(Slate::default());
+}
+
+pub(crate) fn meet(asks: &[Ask], bids: &[Bid], luck: Chance) -> Meeting {
+    SLATE.with_borrow_mut(|slate| held(slate, asks, bids, luck))
+}
+
+fn held(slate: &mut Slate, asks: &[Ask], bids: &[Bid], luck: Chance) -> Meeting {
+    let mut out = Meeting::default();
+    let offered = line_up(slate, asks, luck.why("among sellers"));
+    out.left = Amount(offered);
+    let Some(first) = slate.levels.first().copied() else {
+        // Nobody sells. What was wanted is told all the same, each step at its own price, and
+        // all of it is what somebody could sell who made it.
+        out.unmet = Amount(bids.iter().fold(0i64, |sum, b| sum.saturating_add(wish(b))));
+        out.short = out.unmet;
+        out.turned_away = keenest(bids, i64::MAX);
+        return out;
+    };
+
+    // The first source that is not used up at its own ask. Going up the line, buyers fall
+    // away and goods are added, so once it is so it stays so, and the line can be halved.
+    let (mut from, mut to) = (0, slate.levels.len());
+    while from < to {
+        let middle = (from + to) / 2;
+        let (ask, there) = slate.levels[middle];
+        if wants(bids, ask) < there { to = middle } else { from = middle + 1 }
+    }
+    let before = if from == 0 { 0 } else { slate.levels[from - 1].1 };
+
+    let (price, there) = match slate.levels.get(from).copied() {
+        // It is needed, and not all of it: its ask is the price.
+        Some((ask, there)) if wants(bids, ask) > before => (ask, there),
+        // Even the cheapest asks more than anybody gives.
+        _ if from == 0 => {
+            out.next = Some(Price(first.0));
+            out.turned_away = keenest(bids, i64::MAX);
+            return out;
+        }
+        // All that are needed are used up. The price climbs, at most to the next source.
+        next => {
+            let last = slate.levels[from - 1].0;
+            let most = next.map_or_else(|| keenest(bids, i64::MAX).map_or(last, |p| p.0), |n| n.0);
+            out.short = Amount((wants(bids, last) - before).max(0));
+            (climb(&mut slate.marks, bids, before, last, most), before)
+        }
+    };
+
+    let wanted = wants(bids, price);
+    let sold = wanted.min(there);
+    out.price = Some(Price(price));
+    out.unmet = Amount(wanted - sold);
+    who_gets(slate, bids, price, sold, luck.why("among buyers"));
+    let (sold, next) = pair_up(slate, asks, bids, price, &mut out.trades);
+    out.sold = Amount(sold);
+    out.left = Amount(offered - sold);
+    out.next = next.map(Price);
+    out.turned_away = if out.unmet.is_some() { Some(Price(price)) } else { keenest(bids, price) };
+    out
+}
+
+/// Puts the asks in line, the cheapest first, and adds up what there is. Says how much that is.
+fn line_up(slate: &mut Slate, asks: &[Ask], luck: Chance) -> i64 {
+    slate.sources.clear();
+    slate.levels.clear();
+    for (i, ask) in asks.iter().enumerate() {
+        if ask.amount.0 > 0 {
+            slate.sources.push((ask.least.0.max(0), luck.who(books::key_of_party(ask.who)).draw(), i as u32));
+        }
+    }
+    slate.sources.sort_unstable();
+    let mut there = 0i64;
+    for (least, _, i) in &slate.sources {
+        there = there.saturating_add(asks[*i as usize].amount.0);
+        match slate.levels.last_mut() {
+            Some(level) if level.0 == *least => level.1 = there,
+            _ => slate.levels.push((*least, there)),
+        }
+    }
+    there
+}
+
+// ---------------------------------------------------------------- buyers
+
+/// How much one buyer takes at a price: every step that goes so high, as far as their coin.
+#[inline]
+fn want(bid: &Bid, price: i64) -> i64 {
+    let mut amount = 0i64;
+    for (most, more) in &bid.steps {
+        if most.0 >= price && more.0 > 0 {
+            amount = amount.saturating_add(more.0);
+        }
+    }
+    within(amount, bid.spend.0, price)
+}
+
+fn wants(bids: &[Bid], price: i64) -> i64 { bids.iter().fold(0i64, |sum, b| sum.saturating_add(want(b, price))) }
+
+/// So much of an amount as the coin pays for. Asks for a division only when it has to.
+#[inline]
+fn within(amount: i64, spend: i64, price: i64) -> i64 {
+    if pays(amount, spend, price) { amount } else { buys(spend, price) }
+}
+
+/// Is there coin enough for so much at a price? The same as `Price::of(amount) <= spend`.
+#[inline]
+fn pays(amount: i64, spend: i64, price: i64) -> bool { amount as i128 * price as i128 <= spend.max(0) as i128 * ONE as i128 }
+
+/// The same as [`Price::buys`], and quicker for all but the largest purses. Only for a
+/// price above nought.
+#[inline]
+fn buys(spend: i64, price: i64) -> i64 {
+    match spend.max(0).checked_mul(ONE) {
+        Some(v) => v / price,
+        None => Price(price).buys(Coin(spend)).0,
+    }
+}
+
+/// The same as [`Price::of`], and quicker for small sums.
+#[inline]
+fn costs(amount: i64, price: i64) -> i64 {
+    match amount.checked_mul(price).and_then(|v| v.checked_add(ONE - 1)) {
+        Some(v) => v / ONE,
+        None => Price(price).of(Amount(amount)).0,
+    }
+}
+
+/// What a buyer would take where nobody sells, each step at the price named for it.
+fn wish(bid: &Bid) -> i64 {
+    let (mut amount, mut coin) = (0i64, bid.spend.0);
+    for (most, more) in &bid.steps {
+        if more.0 <= 0 || most.0 <= 0 || coin <= 0 {
+            continue;
+        }
+        let some = within(more.0, coin, most.0);
+        amount = amount.saturating_add(some);
+        coin -= costs(some, most.0);
+    }
+    amount
+}
+
+/// The highest price named below a price, by anybody who has coin.
+fn keenest(bids: &[Bid], below: i64) -> Option<Price> {
+    bids.iter()
+        .filter(|b| b.spend.0 > 0)
+        .flat_map(|b| b.steps.iter())
+        .filter(|(most, more)| more.0 > 0 && most.0 > 0 && most.0 < below)
+        .map(|s| s.0)
+        .max()
+}
+
+// ---------------------------------------------------------------- the climb
+
+/// The highest price from `low` to `high` at which at least so much is still wanted. It is
+/// wanted at `low`.
+fn climb(marks: &mut Vec<i64>, bids: &[Bid], there: i64, low: i64, high: i64) -> i64 {
+    if high <= low {
+        return low;
+    }
+    if wants(bids, high) >= there {
+        return high;
+    }
+    // Between which two of the prices that buyers named does it lie?
+    marks.clear();
+    marks.push(low);
+    for bid in bids {
+        marks.extend(bid.steps.iter().filter(|(p, a)| a.0 > 0 && p.0 > low && p.0 < high).map(|s| s.0.0));
+    }
+    marks.push(high);
+    marks.sort_unstable();
+    marks.dedup();
+    let (mut a, mut b) = (0, marks.len() - 1);
+    while b - a > 1 {
+        let middle = (a + b) / 2;
+        if wants(bids, marks[middle]) >= there { a = middle } else { b = middle }
+    }
+    // Between two of them nobody changes their mind. Only those who have come to the end of
+    // their coin get less and less for it. How much coin that is gives the price at once,
+    // unless somebody else comes to the end of theirs on the way; so guess, look, and halve
+    // what is left in between if the guess was off.
+    let (mut low, mut high) = (marks[a], marks[b]);
+    let mut guess = true;
+    while high - low > 1 {
+        let price = if guess { by_coin(bids, there, low + 1).clamp(low + 1, high - 1) } else { low + (high - low) / 2 };
+        guess = !guess;
+        if wants(bids, price) >= there { low = price } else { high = price }
+    }
+    low
+}
+
+/// The price at which exactly so much is wanted, if the same people stay at the end of their
+/// coin as at `price`.
+fn by_coin(bids: &[Bid], there: i64, price: i64) -> i64 {
+    let (mut free, mut coin) = (0i128, 0i128);
+    for bid in bids {
+        let amount: i64 = bid.steps.iter().filter(|(p, a)| p.0 >= price && a.0 > 0).fold(0, |s, x| s.saturating_add(x.1.0));
+        if pays(amount, bid.spend.0, price) { free += amount as i128 } else { coin += bid.spend.0.max(0) as i128 }
+    }
+    let rest = there as i128 - free;
+    if coin == 0 {
+        // Nobody is at the end of theirs, so either all of it goes here or none.
+        return if rest > 0 { price } else { i64::MAX };
+    }
+    if rest <= 0 { i64::MAX } else { (coin * ONE as i128 / rest).min(i64::MAX as i128) as i64 }
+}
+
+// ---------------------------------------------------------------- sharing out
+
+/// Says how much each buyer gets. When there is not enough, those who would have given more
+/// than the price come first, and among those who would give just that, luck decides.
+fn who_gets(slate: &mut Slate, bids: &[Bid], price: i64, sold: i64, luck: Chance) {
+    slate.buyers.clear();
+    slate.gets.clear();
+    let mut wanted = 0i64;
+    for (i, bid) in bids.iter().enumerate() {
+        let amount = want(bid, price);
+        if amount > 0 {
+            wanted = wanted.saturating_add(amount);
+            slate.buyers.push((luck.who(books::key_of_party(bid.who)).draw(), i as u32));
+        }
+    }
+    slate.buyers.sort_unstable();
+    if wanted <= sold {
+        slate.gets.extend(slate.buyers.iter().map(|(_, i)| (*i, want(&bids[*i as usize], price))));
+        return;
+    }
+    let mut left = sold;
+    for (_, i) in &slate.buyers {
+        let bid = &bids[*i as usize];
+        let sure: i64 = bid.steps.iter().filter(|(p, a)| p.0 > price && a.0 > 0).fold(0, |s, x| s.saturating_add(x.1.0));
+        let gets = within(sure, bid.spend.0, price).min(left);
+        left -= gets;
+        slate.gets.push((*i, gets));
+    }
+    for (i, gets) in &mut slate.gets {
+        if left == 0 {
+            break;
+        }
+        let more = (want(&bids[*i as usize], price) - *gets).min(left);
+        *gets += more;
+        left -= more;
+    }
+}
+
+/// Buyers in the order of their luck go to the cheapest source that still has something.
+/// Says how much was sold and what the cheapest source asks that sold nothing.
+fn pair_up(slate: &Slate, asks: &[Ask], bids: &[Bid], price: i64, trades: &mut Vec<Trade>) -> (i64, Option<i64>) {
+    trades.reserve(slate.gets.len() + 4);
+    let mut sold = 0i64;
+    let mut at = 0;
+    let mut has = slate.sources.first().map_or(0, |s| asks[s.2 as usize].amount.0);
+    let mut touched = false;
+    for (bid, gets) in &slate.gets {
+        let (mut gets, mut coin) = (*gets, bids[*bid as usize].spend.0.max(0));
+        while gets > 0 && at < slate.sources.len() {
+            let mut amount = gets.min(has);
+            let mut cost = costs(amount, price);
+            if cost > coin {
+                // Every sale is rounded up to a whole coin, so whoever buys from two sources
+                // can be one short of what they reckoned.
+                amount = buys(coin, price).min(amount);
+                cost = costs(amount, price);
+                gets = amount;
+            }
+            if amount <= 0 {
+                break;
+            }
+            let ask = slate.sources[at].2;
+            trades.push(Trade { ask: ask as usize, bid: *bid as usize, amount: Amount(amount) });
+            touched = true;
+            sold += amount;
+            coin -= cost;
+            gets -= amount;
+            has -= amount;
+            if has == 0 {
+                at += 1;
+                touched = false;
+                has = slate.sources.get(at).map_or(0, |s| asks[s.2 as usize].amount.0);
+            }
+        }
+    }
+    let next = slate.sources.get(if touched { at + 1 } else { at }).map(|s| s.0);
+    (sold, next)
+}

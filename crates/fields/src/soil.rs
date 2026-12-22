@@ -1,0 +1,129 @@
+//! Plant food in the ground (design page 5, "Soil").
+//!
+//! Three things are counted: nitrogen, phosphorus and potassium, in kilograms a hectare
+//! that roots can reach. The ground gives a little back every day out of its rock and out of
+//! the air, rain washes a little away, and every harvest takes what it holds. So ground that
+//! is cropped hard sinks to what it can give back by itself, which is about half a ton of
+//! corn a hectare, and ground that rests fills up again. Nobody has to be told to leave a
+//! third of it fallow.
+//!
+//! What a crop bears follows the law of the minimum (Sprengel, Liebig): it is held back by
+//! whatever is shortest.
+
+use crate::given::*;
+use crate::lay::*;
+use crate::plot::*;
+use base::*;
+use board::Look;
+
+/// Numbers used many thousand times a day, read once.
+#[derive(Clone, Copy, Debug)]
+pub struct SoilRules {
+    pub reach: f64,
+    pub fed: f64,
+    pub back: [f64; 3],
+    pub lost: [f64; 3],
+    pub sour: f64,
+    /// How wet drained and watered ground is, and the slope that is felt on a terrace.
+    pub drained_wet: f64,
+    pub watered_wet: f64,
+    pub stepped_slope: f64,
+    /// What a season that strays, weeds, and the same crop again take off a harvest.
+    pub strays: f64,
+    pub weeds: f64,
+    pub again: f64,
+}
+
+impl SoilRules {
+    pub fn of(given: &Givens) -> Self {
+        Self {
+            reach: given.get(&ROOTS_REACH),
+            fed: given.get(&FED),
+            back: [given.get(&BACK_N), given.get(&BACK_P), given.get(&BACK_K)],
+            lost: [given.get(&LOST_N), given.get(&LOST_P), given.get(&LOST_K)],
+            sour: given.get(&SOUR_COSTS),
+            drained_wet: given.get(&DRAINED_WET),
+            watered_wet: given.get(&WATERED_WET),
+            stepped_slope: given.get(&STEPPED_SLOPE),
+            strays: given.get(&RAIN_STRAYS),
+            weeds: given.get(&WEEDS_COST),
+            again: given.get(&SAME_AGAIN),
+        }
+    }
+}
+
+/// How well fed a crop is that would take `need` kilograms a hectare at its best: the share
+/// of its best it reaches, and what one kilogram more of each would add to that share.
+pub fn feeds(rules: &SoilRules, pool: [f64; 3], need: [f64; 3]) -> (f64, [f64; 3]) {
+    // A smooth way of taking the least of three numbers and 1.
+    let mut sum = 1.0;
+    let mut x = [f64::INFINITY; 3];
+    for j in 0..3 {
+        if need[j] <= 1e-6 { continue; }
+        x[j] = (pool[j].max(0.1) * rules.reach / need[j]).max(1e-3);
+        let two = x[j] * x[j];
+        sum += 1.0 / (two * two);
+    }
+    let fed = 1.0 / maths::sqrt(maths::sqrt(sum));
+    let mut more = [0.0; 3];
+    for j in 0..3 {
+        if !x[j].is_finite() { continue; }
+        let two = fed * fed;
+        // The slope of the line above, by the chain rule.
+        more[j] = two * two * fed / (x[j] * x[j] * x[j] * x[j] * x[j]) * rules.reach / need[j];
+    }
+    (fed, more)
+}
+
+/// Best nitrogen, phosphorus and potassium to be had from a tonne of each thing that is
+/// spread, in the order of `Farm::feeds`. Lime feeds nothing; it opens what is there.
+pub fn holds(look: &Look) -> [[f64; 3]; 3] {
+    [
+        [0.0; 3],
+        [look.given(&FERT_N), look.given(&FERT_P), look.given(&FERT_K)],
+        [look.given(&DUNG_N), look.given(&DUNG_P), look.given(&DUNG_K)],
+    ]
+}
+
+/// What a hectare of a tract would bear of a crop in a usual year, well tended, sown on
+/// ground it has not just stood on.
+#[derive(Clone, Copy, Debug, Default)]
+pub struct Bears {
+    /// Tonnes of the main good, seed not taken off.
+    pub tonnes: f64,
+    /// The same with all the food it could use.
+    pub at_best: f64,
+    /// Kilograms a hectare it would take at its best, and what one more in the ground
+    /// would add, in tonnes.
+    pub need: [f64; 3],
+    pub more: [f64; 3],
+}
+
+/// How well a tract's ground suits something, with its drains, ditches and terraces.
+pub fn ground_fit(rules: &SoilRules, p: &Place, l: &facts::Limits, fits: [u8; 2], [drained, watered, stepped]: [f64; 3]) -> f64 {
+    let climate = maths::lerp(fits[0] as f64, fits[1] as f64, watered) / 255.0;
+    if climate <= 0.0 { return 0.0; }
+    let wet = p.wet as f64;
+    let dry = wet_fit(l, wet.min(rules.drained_wet));
+    let led = wet_fit(l, wet.max(rules.watered_wet));
+    let as_is = wet_fit(l, wet);
+    let damp = as_is + (dry - as_is).max(0.0) * drained + (led - as_is).max(0.0) * watered * (1.0 - drained);
+    let slope = p.slope as f64;
+    let steep = maths::lerp(steep_fit(l, slope), steep_fit(l, slope * rules.stepped_slope), stepped);
+    climate * damp.clamp(0.0, 1.0) * steep
+}
+
+/// `works` are the shares of it with drains, ditches and terraces ([`Farm::works`]).
+pub fn bears(rules: &SoilRules, lay: &Lay, tract: usize, works: [f64; 3], soil: &Soil, crop: usize, ideas: f64) -> Bears {
+    let c = &lay.crops[crop];
+    let p = &lay.place[tract];
+    let (fits, _) = lay.crop_at(tract, crop);
+    let fit = ground_fit(rules, p, &c.limits, fits, works);
+    if fit <= 0.0 { return Bears::default(); }
+    let sour = 1.0 - soil.sweet as f64;
+    let body = (0.7 + 0.5 * p.good as f64) * (1.0 - rules.sour * sour * sour);
+    let at_best = c.yields as f64 * rules.fed * fit * body * ideas;
+    let need = [0, 1, 2].map(|j| (c.npk[j] as f64 * at_best).max(0.0));
+    let (fed, more) = feeds(rules, soil.food.map(|x| x as f64), need);
+    Bears { tonnes: at_best * fed, at_best, need, more: more.map(|m| m * at_best) }
+}

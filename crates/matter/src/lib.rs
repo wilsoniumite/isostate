@@ -1,0 +1,220 @@
+//! From the elements to the goods (design pages 6 and 7).
+//!
+//! Knows: physics. Elements, minerals, processes, materials and their properties,
+//! the recipes written by hand, and gravity and air where they matter.
+//! Does not know: prices, places, years, or who has heard of what.
+//! Promises: one [`Catalogue`] in which every recipe has the same form, whatever
+//! level it came from, what goes in comes out, and every good can be followed down
+//! to ground and hours.
+//!
+//! All of it runs once, before a game begins.
+
+mod burning;
+mod carried;
+mod closing;
+mod inner;
+mod lacking;
+mod nature;
+mod property;
+mod spine;
+
+use base::*;
+pub use facts::Here;
+use facts::{Catalogue, Trouble, raw};
+use serde::{Deserialize, Serialize};
+use std::collections::{BTreeMap, BTreeSet};
+
+/// What matter is and what can be done with it. Has a name, is kept by itself, and
+/// is never changed once a planet was made on it.
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub struct Physics {
+    pub name: String,
+    /// The physics this one was copied from. None for Earth's.
+    pub from: Option<String>,
+    pub facts: raw::File,
+}
+
+#[derive(Clone, Debug, Default, Serialize, Deserialize)]
+pub struct Worked {
+    pub catalogue: Catalogue,
+    pub report: Report,
+}
+
+/// What the working out found, for the page that shows it and for whoever adds facts.
+#[derive(Clone, Debug, Default, Serialize, Deserialize)]
+pub struct Report {
+    /// Goods that nothing can make here, and what each lacks.
+    pub cannot: Vec<(String, String)>,
+    /// Goods with a single way, or a single maker of something much depends on.
+    pub one_way: Vec<String>,
+    /// Goods known in 1750 that cannot be begun with land and hands alone.
+    pub no_first_way: Vec<String>,
+    /// Recipes whose weights in and out do not agree, and by how much.
+    pub unbalanced: Vec<(String, f64)>,
+    /// How many numbers carry each mark.
+    pub marks: BTreeMap<Mark, usize>,
+    /// How each level contributed: nature, property, hand.
+    pub levels: [usize; 3],
+    /// Entries that had to be left out, or lost a piece, and what they lack: whatever names a
+    /// thing that nobody has written, and what cannot be made of anything here.
+    pub left_out: Vec<(String, String)>,
+    /// Ideas that no land could ever have, and what each waits for in vain.
+    pub never_thought_of: Vec<(String, String)>,
+}
+
+/// Earth's own physics, from the facts the game carries inside itself.
+pub fn earth() -> Result<Physics, Vec<Trouble>> {
+    let facts = facts::load_from(&carried::texts())?;
+    Ok(Physics { name: "Earth".to_string(), from: None, facts })
+}
+
+/// Elements to goods: applies the processes of nature to every stuff they suit, finds
+/// every material that does what is asked, folds the steps that never leave a yard
+/// into the next thing, and gives everything its id.
+///
+/// The facts may name things that nobody has written. What needs them is set aside here and
+/// not in the [`Physics`], so that it stands again in a physics that has them.
+pub fn work_out(physics: &Physics, here: &Here) -> Result<Worked, Vec<Trouble>> {
+    let facts::Standing { file, set_aside } = spine::made_ready(&physics.facts);
+    let file = &file;
+    let hands = spine::hands::Hands::new(&file.trade, here.gravity);
+    let troubles = cannot_begin(physics, here, &hands);
+    if !troubles.is_empty() {
+        return Err(troubles);
+    }
+    let (nature, property) = rayon::join(|| nature::grow(file, here), || property::grow(file, here));
+    let mut joined = spine::join(file, here, &hands, nature, property);
+    joined.notes.extend(set_aside);
+    let report = report(&physics.facts, &joined);
+    Ok(Worked { catalogue: joined.catalogue, report })
+}
+
+/// What would make every sum below come out as nonsense.
+fn cannot_begin(physics: &Physics, here: &Here, hands: &spine::hands::Hands) -> Vec<Trouble> {
+    let trouble = |entry: &str, what: String| Trouble { file: physics.name.clone(), entry: entry.to_string(), what };
+    let mut troubles = Vec::new();
+    if !(here.gravity.is_finite() && here.gravity > 0.0) {
+        troubles.push(trouble("gravity", "has to be more than nothing".to_string()));
+    }
+    if !(here.air.is_finite() && here.air >= 0.0) {
+        troubles.push(trouble("air", "cannot weigh less than nothing".to_string()));
+    }
+    for (sign, times) in &here.common {
+        if !(times.is_finite() && *times >= 0.0) {
+            troubles.push(trouble(sign, "cannot be less common than not at all".to_string()));
+        }
+    }
+    for task in hands.undone() {
+        troubles.push(trouble("trades", format!("nobody can do {task:?}, and its hours would be lost")));
+    }
+    troubles
+}
+
+/// `facts` as they were written: their numbers are counted whether or not they stand.
+fn report(facts: &raw::File, joined: &spine::Joined) -> Report {
+    let all = &joined.catalogue;
+    let first_year = calendar::FIRST_YEAR;
+    let old = |i: IdeaId| all.ideas[i].year <= first_year;
+
+    let everything = lacking::Ground { all, ores: &|_| true, crops: &|_| true, known: &|_| true };
+    let reach = everything.reach();
+    let cannot = all
+        .goods
+        .iter()
+        .filter(|(id, _)| !reach.can[*id])
+        .map(|(id, good)| {
+            let roots: Vec<String> = reach.lacks[id].iter().map(|root| lacking::root_name(all, root)).collect();
+            let itself = roots.len() == 1 && roots[0] == good.name;
+            let what = if itself && all.find.made_by[id].is_empty() {
+                "nothing makes it".to_string()
+            } else if itself {
+                "every way to it needs it first".to_string()
+            } else {
+                roots.join(", ")
+            };
+            (good.name.clone(), what)
+        })
+        .collect();
+
+    // Known on the first day: some way of making it asks for no later idea. If it cannot
+    // be begun all the same, its ways lean on one another and none on bare hands.
+    let begun = lacking::Ground { all, ores: &|_| true, crops: &|_| true, known: &old }.can();
+    let known: BTreeSet<GoodId> = all
+        .recipes
+        .rows()
+        .iter()
+        .filter(|r| r.knows.iter().all(|i| old(*i)))
+        .flat_map(|r| r.makes.iter().map(|(g, _)| *g))
+        .collect();
+    let no_first_way = known.into_iter().filter(|g| !begun[*g]).map(|g| all.goods[g].name.clone()).collect();
+
+    Report {
+        cannot,
+        one_way: lacking::one_way(all),
+        no_first_way,
+        unbalanced: joined.unbalanced.clone(),
+        marks: spine::weigh::marks(facts),
+        levels: joined.levels,
+        left_out: joined.notes.iter().cloned().collect(),
+        never_thought_of: lacking::never_thought_of(all, first_year),
+    }
+}
+
+/// What this part takes as given, for the page that shows all of it. These numbers are
+/// used up while the catalogue is made, so a change to one asks for a new catalogue.
+pub fn givens() -> Vec<&'static Given> {
+    let mut all = facts::GIVENS.to_vec();
+    all.extend(spine::number::givens());
+    all.extend(burning::GIVENS);
+    all.extend(closing::GIVENS);
+    all
+}
+
+/// What each good costs in hours of common work, by the cheapest way that `known`
+/// allows, when nobody is near or far from anything. The chain is followed round
+/// until it closes. None for what cannot be made. The first prices of a region start
+/// here, and the encyclopedia shows them.
+pub fn costs_in_hours(all: &Catalogue, known: &dyn Fn(IdeaId) -> bool, terms: &Terms) -> Table<GoodId, Option<f64>> {
+    closing::close(all, known, terms).goods
+}
+
+/// What `costs_in_hours` has to be told about people and ground. By default, what holds
+/// where nobody has said anything else (`givens`).
+#[derive(Clone, Copy, Debug, Serialize, Deserialize)]
+pub struct Terms {
+    /// What a year of learning adds to an hour's pay, as a share.
+    pub learning: f64,
+    /// A year's waiting.
+    pub patience: f64,
+    /// Hours of work that a hectare's rent is worth.
+    pub hectare_hours: f64,
+    /// Hours that hands work in a year, and a machine beside them (`cost::YEAR_HOURS`).
+    pub year_hours: f64,
+}
+
+/// Which goods a region can never make, given the ores under it and the crops that
+/// grow on it, and the thing each one lacks. For the card of a region.
+pub fn never_made(all: &Catalogue, ores: &[OreId], crops: &[CropId]) -> Vec<(GoodId, Said)> {
+    lacking::never_made(all, ores, crops)
+}
+
+/// A small trial for the physics screen and for checking against real things: how is
+/// this built here, of what, how much of it, and what does it cost in hours?
+pub fn trial(all: &Catalogue, what: &Trial) -> Vec<TrialAnswer> {
+    property::trial(all, what)
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub struct Trial {
+    pub does: facts::Does,
+    /// The same names as [`raw::PropertyRecipe::size`]: "high_m", "span_m", "load_t".
+    pub size: BTreeMap<String, f64>,
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub struct TrialAnswer {
+    pub material: MaterialId,
+    /// Tonnes of it. None when no amount would do.
+    pub tonnes: Option<f64>,
+    pub hours: f64,
+}

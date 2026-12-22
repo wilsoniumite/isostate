@@ -1,0 +1,436 @@
+//! What a thing costs, here, now, by the cheapest way known here; and what something is
+//! worth (design pages 2 and 6, and the first and third row of "What has to be one
+//! thing").
+//!
+//! Knows: how to add up. Reads recipes, prices, wages, rents, routes and what is known.
+//! Does not know: anything of its own. It has no memory; the same look gives the same
+//! answer.
+//! Promises: every price asked by a maker, every bill for something built, every
+//! founder's sum and every card uses these sums and no others. Each comes apart into
+//! goods, fuel, wages, ground, wear, waiting and carriage, and the parts add up.
+//!
+//! The chain closes over time and not in one go: goods that go in are taken at the
+//! price of the place, or at their own cost where nobody sells them.
+//!
+//! # How it stays cheap
+//!
+//! [`of_town`] works out what every good costs in one town, once a week, and the world puts
+//! that on the board. It is the packed table that all other sums read: a run, a wall or an
+//! hour of digging looks a good up there and never follows its chain again. What else has
+//! to be known of a town (the wage of a trade nobody was hired for, where a good that is
+//! not sold here is fetched from, what each part of a building costs) is worked out when
+//! somebody first asks on a day and read by everybody else until night. See `page.rs`.
+//!
+//! # What keeps it calm
+//!
+//! * A cost is made of prices and never of last week's costs, so costs cannot push one
+//!   another up in a ring.
+//! * What has no way to be begun has no cost. None travels up the chain by itself: without
+//!   ore no iron, without iron no rail.
+//! * Work always has a wage ([`wage`]), and hands can always do what a machine does. So a new
+//!   trade or a missing engine never stops a sum.
+//! * A machine takes over at the wage at which it costs the same as hands. There a cost
+//!   bends and does not jump.
+
+mod acres;
+mod bill;
+pub mod given;
+mod ground;
+mod hands;
+mod line;
+mod packed;
+mod page;
+mod power;
+mod run;
+mod sum;
+mod town;
+mod whole;
+mod worth;
+
+pub use given::{FIRST_WAGE, GIVENS, LEARNING, PUBLIC_WAITS, ROYALTY, WAITING, WORKED_DAY, YEAR_HOURS};
+pub use line::Prices;
+
+use base::*;
+use board::{CostLine, CostParts, Look};
+use facts::{Build, BuildPart, Catalogue, PartWay, Task, Travels};
+use land::GroundWork;
+use serde::{Deserialize, Serialize};
+use sum::{Patience, Size, gather};
+use town::{Shelf, with};
+
+/// The cost of every good in one town, for its line on the board. Posted once a week,
+/// each town on a day of its own.
+///
+/// Towns can be done at the same time. What they have in common (who sells what where) is
+/// worked out by the first and read by the others.
+pub fn of_town(look: &Look, town: TownId) -> Vec<CostLine> {
+    with(look, town, whole::of_town)
+}
+
+/// What an hour of a task costs where a machine may take part of it.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Serialize, Deserialize)]
+pub struct Hour {
+    /// Pounds for an hour's worth of the work, the best mixture.
+    pub cost: f64,
+    /// Hours of hands still in it, and which helper does the rest.
+    pub hands: f64,
+    pub helper: Option<u32>,
+    /// The wage at which the next helper would pay: how near a machine stands.
+    pub gives_way_at: Option<f64>,
+}
+/// For somebody who has so much of this work that a machine is never idle, or who hires it
+/// for the hour. A small works pays more: [`run`] reckons with whole machines.
+pub fn hour(look: &Look, town: TownId, trade: TradeId, task: Task, patience: f64) -> Hour {
+    with(look, town, |t| {
+        let kind = &t.packed.kinds[t.packed.general(trade, task) as usize];
+        let mix = hands::mix(&t.reckon(Patience::new(patience)), kind, f64::INFINITY, t.wheels(), |_, _, _| {});
+        Hour { cost: mix.cost.total(), hands: mix.hands, helper: mix.helper, gives_way_at: mix.next }
+    })
+}
+
+/// Pounds for an hour of a trade in a town, and the one answer to that question: the last
+/// market here; where there never was one, that of the nearest town by the road that has
+/// one; and where nobody anywhere was ever hired for it, a labourer's hour here and what
+/// the years of learning are worth. Before anybody was paid at all, the [`FIRST_WAGE`].
+pub fn wage(look: &Look, town: TownId, trade: TradeId) -> f64 {
+    with(look, town, |t| t.wage(trade))
+}
+
+/// Days on which people work in a year, by custom: a price for hours is paid on six days of
+/// every week.
+pub const WORK_DAYS: f64 = books::WORKING_DAYS as f64 * calendar::DAYS_IN_YEAR as f64 / 7.0;
+
+/// Hours of a full day where no law says anything: the working year over its days.
+pub fn usual_day(givens: &Givens) -> f64 {
+    givens.get(&YEAR_HOURS) / WORK_DAYS
+}
+
+/// Hours of a full day under a law on how long people may be kept at work, or with None where
+/// there is no such law.
+///
+/// A law speaks of a day that is worked ([`WORKED_DAY`]). The usual day here is the mean of all
+/// working days of the year, with those on which nobody was hired among them, and is shorter.
+/// So the law is held against the first, and the second loses the same part. It can make a day
+/// shorter and not longer: nobody has to stay as long as they may be kept.
+pub fn day_by_law(givens: &Givens, law: Option<f64>) -> f64 {
+    let usual = usual_day(givens);
+    // A year can be set so long that such days do not fill it. Then the days are longer.
+    let worked = givens.get(&WORKED_DAY).max(usual).max(1.0);
+    law.filter(|h| *h > 0.0).map_or(usual, |h| usual * (h / worked).min(1.0))
+}
+
+/// Hours of a full day in a town, by custom and by the law that is in force there.
+pub fn day_hours(look: &Look, town: TownId) -> f64 {
+    day_by_law(look.givens, look.board.effects.to(Some(town), "law.day_hours", None))
+}
+
+/// What somebody who builds asks for a year's waiting, as far as anybody else can know it. A
+/// council or the government pledges its taxes and waits for less than others.
+pub fn patience_of(look: &Look, who: Party) -> f64 {
+    look.given(if matches!(who, Party::Council(_) | Party::State) { &PUBLIC_WAITS } else { &WAITING })
+}
+
+/// The cheapest fuel hot enough, and pounds for so much heat.
+///
+/// Fuels that are named are believed: whoever wrote the recipe knew the furnace. Where none
+/// is named, anything serves that gets as hot as is asked.
+pub fn heat(look: &Look, town: TownId, mj: f64, celsius: f64, fuels: &[GoodId]) -> Option<(GoodId, f64)> {
+    let all = look.facts;
+    let list = if fuels.is_empty() {
+        let hot = all.goods.iter().filter(|(_, g)| g.burns.is_some_and(|b| b.reaches_c >= celsius)).map(|(id, _)| id);
+        packed::burning(all, hot)
+    } else {
+        packed::burning(all, fuels.iter().copied())
+    };
+    with(look, town, |t| power::fire(t, &list)).map(|(good, each, _)| (good, each * mj.max(0.0)))
+}
+
+/// The cheapest thing that turns wheels here, and pounds for a kilowatt hour. `river`
+/// is the fall and flow at hand, in kilowatts.
+///
+/// With `electric`, what only a wire can give: current at its price here, or at what it
+/// would cost to make it oneself.
+pub fn power(look: &Look, town: TownId, electric: bool, river_kw: f64, patience: f64) -> Option<(board::Power, f64)> {
+    with(look, town, |t| {
+        if electric {
+            return run::current(t, t).map(|(_, mwh)| (board::Power::Wire, mwh / 1000.0));
+        }
+        power::wheels(&t.reckon(Patience::new(patience)), f64::INFINITY, river_kw).map(|w| (w.by, w.cost.total()))
+    })
+}
+
+/// Pounds for one measure of a good brought into a town: its price there, or its cost
+/// where nobody sells it, or its price elsewhere and the way.
+///
+/// Of the last two the lesser. That a town could make steel in a pit in the ground does not
+/// keep anybody there from sending for it.
+pub fn to_have(look: &Look, town: TownId, good: GoodId) -> Option<f64> {
+    town::price(look, town, good).or_else(|| {
+        let had = with(look, town, |t| t.had(good));
+        had.can().then_some(had.each)
+    })
+}
+
+/// Pounds that somebody gets for a measure of a good here: its price, or what another town
+/// pays less the way there. Nought for what nobody wants.
+pub fn fetches(look: &Look, town: TownId, good: GoodId) -> f64 {
+    with(look, town, |t| t.fetches(good))
+}
+
+/// One run of a recipe, somewhere in particular and by somebody in particular.
+#[derive(Clone, Debug)]
+pub struct RunAsk {
+    pub recipe: RecipeId,
+    pub town: TownId,
+    /// Runs a year that are planned, and the size of the plant: decides overseers and
+    /// how much of the plant falls on each run. Nought: as many as the plant can do.
+    pub runs_a_year: f64,
+    pub size: f64,
+    /// 0 to 1; None takes the town's.
+    pub skill: Option<f64>,
+    pub patience: f64,
+    pub river_kw: f64,
+    /// Ground rent a year, if it is known for this very plot.
+    pub ground: Option<f64>,
+    /// Leave out the plant, the ground and the waiting: what a run costs whoever has the
+    /// plant already.
+    pub only_run: bool,
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+pub struct RunCost {
+    /// Pounds for one run, and its parts. The parts add up to `whole` and `beside`
+    /// together: they are what is paid, before anything is sold.
+    pub whole: f64,
+    pub parts: CostParts,
+    /// What the by-products bring in, already taken off `whole`. Where they bring more than
+    /// the run takes, `whole` is below nought.
+    pub beside: f64,
+    /// Pounds for one measure of the main product. Never less than picking it up.
+    pub each: f64,
+    /// What a run takes, as it would really be done here: fuel, tools, and the wear of the
+    /// machines that help (so many thousandths of a loom) are on the list. The plant is not;
+    /// it is mended by whoever owns it.
+    pub takes: Vec<(GoodId, f64)>,
+    pub hands: Vec<(TradeId, f64)>,
+    pub fuel: Option<GoodId>,
+    pub power: Option<board::Power>,
+}
+/// None when something it takes cannot be had here at any price.
+///
+/// Also when it is forbidden, or when nobody here knows how and `skill` is left open.
+pub fn run(look: &Look, ask: &RunAsk) -> Option<RunCost> {
+    with(look, ask.town, |t| run::run(t, ask, None))
+}
+/// The same in a plant that stands, whose grate was built for one fuel. It burns that,
+/// however cheap another has become, and something else only where its own is not to be had.
+pub fn run_burning(look: &Look, ask: &RunAsk, fuel: GoodId) -> Option<RunCost> {
+    with(look, ask.town, |t| run::run(t, ask, Some(fuel)))
+}
+
+/// A machine that whoever builds has on the ground for a while. It is hired: they pay what
+/// it costs to have it there, and nothing waits for it. Where nobody has one, hands do the
+/// same.
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
+pub struct Hired {
+    pub machine: GoodId,
+    /// How much of a machine is worn away by the job, repairs and all. So much of it stands
+    /// among the goods of the bill as well.
+    pub worn: f64,
+    /// Pounds for it: that wear, and the waiting of whoever owns it. What it burns and who
+    /// minds it are on the bill like everything else.
+    pub coin: f64,
+    /// Whose work it takes over, and how many hours of it.
+    pub instead: (TradeId, f64),
+}
+
+/// Everything a thing built takes, by the cheapest ways known, and what it comes to.
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+pub struct Bill {
+    /// With the fuel and the wear of the builders' machines.
+    pub goods: Vec<(GoodId, f64)>,
+    /// Which of the goods are no more than the wear of a hired machine. Whoever draws up a
+    /// list of what has to lie in the yard takes these off it and pays the hire.
+    pub hired: Vec<Hired>,
+    pub hours: Vec<(TradeId, f64)>,
+    /// Pounds for all of it, goods and hours included. The parts add up to it. Interest on
+    /// the owner's money while it is being built is not in it: how long to wait is for
+    /// [`Hope`] to say.
+    pub coin: f64,
+    pub parts: CostParts,
+    pub months: f64,
+    /// Pounds a year to keep it up: each part anew when it is worn out, and for roads,
+    /// houses and public buildings whoever minds them. The crew of a plant is in [`run`].
+    pub upkeep: f64,
+    /// Which material each part is made of, for the picture and the card.
+    pub made_of: Vec<(String, Option<MaterialId>)>,
+}
+impl Bill {
+    /// One thing after another: the months add up as well.
+    pub fn add(&mut self, other: &Bill) {
+        self.goods.extend_from_slice(&other.goods);
+        gather(&mut self.goods);
+        self.hired.extend_from_slice(&other.hired);
+        bill::gather_hired(&mut self.hired);
+        self.hours.extend_from_slice(&other.hours);
+        gather(&mut self.hours);
+        self.coin += other.coin;
+        let (a, b) = (&mut self.parts, &other.parts);
+        a.goods += b.goods;
+        a.fuel += b.fuel;
+        a.wages += b.wages;
+        a.ground += b.ground;
+        a.wear += b.wear;
+        a.waiting += b.waiting;
+        a.carriage += b.carriage;
+        self.months += other.months;
+        self.upkeep += other.upkeep;
+        for part in &other.made_of {
+            if !self.made_of.contains(part) {
+                self.made_of.push(part.clone());
+            }
+        }
+    }
+    /// So many of the same, side by side: they take no longer than one.
+    pub fn times(&self, n: f64) -> Bill {
+        let much = |list: f32| (list as f64 * n) as f32;
+        let p = &self.parts;
+        Bill {
+            goods: self.goods.iter().map(|(g, a)| (*g, a * n)).collect(),
+            hired: self
+                .hired
+                .iter()
+                .map(|h| Hired { worn: h.worn * n, coin: h.coin * n, instead: (h.instead.0, h.instead.1 * n), ..*h })
+                .collect(),
+            hours: self.hours.iter().map(|(t, h)| (*t, h * n)).collect(),
+            coin: self.coin * n,
+            parts: CostParts {
+                goods: much(p.goods),
+                fuel: much(p.fuel),
+                wages: much(p.wages),
+                ground: much(p.ground),
+                wear: much(p.wear),
+                waiting: much(p.waiting),
+                carriage: much(p.carriage),
+            },
+            months: self.months,
+            upkeep: self.upkeep * n,
+            made_of: self.made_of.clone(),
+        }
+    }
+}
+/// None when something it needs is not known or not to be had.
+///
+/// Each part is of the material that is cheapest to own at the usual patience ([`WAITING`]):
+/// by what it comes to for each year that it lasts, and not by its price alone.
+pub fn build(look: &Look, town: TownId, build: BuildId, size: f64) -> Option<Bill> {
+    with(look, town, |t| bill::bill(t, build, size, 1.0, &t.waiting))
+}
+/// The same for somebody with a patience of their own ([`patience_of`]). Whoever waits
+/// gladly builds of what lasts.
+pub fn build_by(look: &Look, town: TownId, build: BuildId, size: f64, patience: f64) -> Option<Bill> {
+    with(look, town, |t| bill::bill(t, build, size, 1.0, &Patience::new(patience)))
+}
+/// Years that a part stands when it is made in this way. Where its entry does not say, it
+/// lasts as long as its material does, and no longer than its use lets it: a furnace is
+/// relined every few years, whatever firebrick could bear elsewhere.
+pub fn lasts(all: &Catalogue, part: &BuildPart, way: &PartWay) -> f64 {
+    let material = way.material.and_then(|m| all.materials.get(m)).map(|m| m.lasts).filter(|years| *years > 0.0);
+    let usual = material.map_or(part.years, |years| if part.years > 0.0 { years.min(part.years) } else { years });
+    (if way.years > 0.0 { way.years } else { usual }).max(0.1)
+}
+/// Square metres of floor and of yard that a build of some size takes.
+pub fn stands_on(build: &Build, size: f64) -> [f64; 2] {
+    bill::stands_on(build, &Size::new(size))
+}
+/// Earth, rock, piles, walls and drains.
+pub fn ground(look: &Look, town: TownId, work: &GroundWork) -> Bill {
+    with(look, town, |t| ground::ready(t, work))
+}
+/// To buy out and clear whoever stands there, in pounds; with what they would take.
+/// None where somebody will not sell and nobody can make them.
+///
+/// Whoever asks takes their own ground off the list first, or asks [`clearing_for`]: this
+/// does not know who they are.
+pub fn clearing(look: &Look, town: TownId, work: &GroundWork, forced: bool) -> Option<f64> {
+    clearing_for(look, town, work, Party::Nobody, forced)
+}
+/// The same for somebody in particular: their own fields and sites cost them nothing.
+pub fn clearing_for(look: &Look, town: TownId, work: &GroundWork, who: Party, forced: bool) -> Option<f64> {
+    with(look, town, |t| ground::clearing(t, work, who, forced))
+}
+/// A whole way: earth, metres, bridges, tunnels, land. One track or lane of it. What the
+/// land costs stands under `parts.ground`.
+pub fn way(look: &Look, town: TownId, plan: &ways::LinePlan) -> Option<Bill> {
+    with(look, town, |t| line::way(t, plan))
+}
+
+/// To bring one measure of a good from one town to another, in pounds.
+///
+/// What is bulky pays for its room, and what walks costs less than what is carried. None
+/// where nothing leads, and for what is used where it is made.
+pub fn carriage(look: &Look, from: TownId, to: TownId, good: GoodId) -> Option<f64> {
+    let g = look.facts.goods.get(good)?;
+    if matches!(g.travels, Travels::Never) {
+        return None;
+    }
+    if from == to {
+        return Some(0.0);
+    }
+    if matches!(g.travels, Travels::Pipe | Travels::Wire) {
+        // Only its own way will do, and there are few of those: this one is looked for.
+        let (a, b) = (look.board.towns.get(from)?.middle, look.board.towns.get(to)?.middle);
+        let route = look.ways.route(look.land, a, b, &look.board.rates, g.travels, look.facts)?;
+        // A megawatt hour stands for a tonne (facts/ways.toml).
+        return Some(route.tonne * if g.weight_t > 0.0 { g.weight_t } else { 1.0 });
+    }
+    let paid = town::paid_t(look, good)?;
+    let led = |a: TownId, b: TownId| look.board.routes.get(a)?.loads.get(b)?.as_ref().map(|r| r.tonne);
+    // A town founded this week may not have looked round yet. The other end has.
+    Some(led(from, to).or_else(|| led(to, from))? * paid)
+}
+pub fn travels(look: &Look, good: GoodId) -> Travels { look.facts.goods[good].travels }
+
+/// The names of the parts of a cost, in the order of [`CostParts`], for cards.
+pub const PARTS: [Word; 7] = [
+    Word::new("cost.goods"),
+    Word::new("cost.fuel"),
+    Word::new("cost.wages"),
+    Word::new("cost.ground"),
+    Word::new("cost.wear"),
+    Word::new("cost.waiting"),
+    Word::new("cost.carriage"),
+];
+/// A cost taken apart, each part with its name.
+pub fn taken_apart(parts: &CostParts) -> Vec<(Word, f64)> {
+    let each = [parts.goods, parts.fuel, parts.wages, parts.ground, parts.wear, parts.waiting, parts.carriage];
+    PARTS.into_iter().zip(each).map(|(word, much)| (word, much as f64)).collect()
+}
+
+// ---------------------------------------------------------------- worth
+
+/// What somebody thinks something will bring in. The sum is one; what goes in is their
+/// own.
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
+pub struct Hope {
+    /// Pounds a year once it runs, after everything it takes but before waiting.
+    pub a_year: f64,
+    /// How that changes from year to year, as a share.
+    pub grows: f64,
+    pub years: f64,
+    /// Years until it runs.
+    pub wait: f64,
+    /// What it would fetch at the end.
+    pub scrap: f64,
+    pub patience: f64,
+}
+impl Hope {
+    /// What it is worth today, in pounds.
+    pub fn worth(&self) -> f64 { self.now() }
+    /// The yearly return on so much laid out, as a share. Below nought where the outlay
+    /// does not come back.
+    pub fn earns_on(&self, outlay: f64) -> f64 { self.returns(outlay) }
+}
+/// What a thing is worth to a lender: the least of what was paid, what it would cost to
+/// build again as worn as it is, and what it will earn.
+pub fn pledge_worth(paid: f64, again: f64, worn: f64, hope: &Hope) -> f64 { worth::pledge(paid, again, worn, hope) }

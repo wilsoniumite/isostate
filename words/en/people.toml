@@ -1,0 +1,122 @@
+# People: what happens to them, and the cards of a group, a trade and a want.
+#
+# {0}, {1} ... are filled in with what stands beside each line. "tip." before a term is what
+# its tooltip says.
+
+# ---------------------------------------------------------------- what happens
+
+# {0} the town, {1} settlers a year
+"people.settlers" = "Settlers land at {0}, about {1} a year"
+# {0} how well one lives here, beside the country they leave
+"people.settlers.because" = "A living here is worth {0} of one at home"
+# {0} the town
+"people.sickness" = "Fever in {0}"
+# {0} people to a square kilometre of built ground
+"people.sickness.water" = "Foul water, and {0} people crowded together"
+"people.sickness.crowded" = "It came along the road, and {0} people live crowded together"
+# {0} the town, {1} people
+"people.hunger" = "Hunger in {0}: {1} people have less than a body needs"
+# {0} the food most bought, {1} its price beside the usual
+"people.hunger.dear" = "{0} costs {1} times its usual price"
+# {0} share of the hours for hire that nobody hires
+"people.hunger.no_work" = "{0} of the hands have no work to buy it with"
+"people.hunger.no_food" = "There is no food for sale"
+# {0} the good, {1} the town
+"people.first_made" = "The first {0} made and sold in {1}"
+# {0} the price
+"people.first_made.by_hand" = "By hand, at a kitchen table, for {0} each"
+# {0} people, {1} the town
+"people.by_hand.came" = "{0} people came to {1}, by your hand"
+"people.by_hand.left" = "{0} people left {1}, by your hand"
+
+# ---------------------------------------------------------------- what they live on
+
+"people.lives.land" = "The land"
+"people.lives.shopwork" = "Shop and works"
+"people.lives.office" = "Office and profession"
+"people.lives.business" = "Their own business"
+"people.lives.property" = "Rent and shares"
+"people.lives.savings" = "Savings, family, pension"
+
+# ---------------------------------------------------------------- the card of a group
+
+"people.card.living" = "Living"
+"people.card.income" = "Income"
+"tip.people.card.income" = "Pounds a year for each head, children counted, as a mean of the last months. Taxes and what is given to kin are taken off. What was left to them, saved, or put into a firm is neither income nor loss."
+"people.income.wages" = "Wages"
+"people.income.sales" = "Things made at home"
+"people.income.rents" = "Rents"
+"people.income.shares" = "Shares and interest"
+"people.income.relief" = "Pension, relief, kin"
+"people.income.taken" = "Taxes and gifts"
+"people.card.life" = "How well they live"
+"tip.people.card.life" = "What each of them really buys in a year, with the barest living of the first year as 1. Prices are followed from year to year by what people spend on each want, so a cheap loaf alone makes nobody rich."
+"people.card.childhood" = "How well as children"
+"tip.people.card.childhood" = "The same for the home they grew up in. Those who live better than they did as children have more children, and keep them longer at school."
+"people.card.purse" = "Where the purse goes"
+"tip.people.card.purse" = "The least of everything is bought first, in its cheapest form. After that each coin goes where it does the most good. So the share that goes on food shrinks as people grow richer."
+"people.want" = "{0}"
+"people.good" = "{0}"
+"people.card.food" = "Food, beside the least"
+"tip.people.card.food" = "What they ate over the last two months, beside the least a body can live on. Under 1 the weakest begin to die."
+"people.card.lacks" = "Food they lack"
+"tip.people.card.lacks" = "A million kilocalories a year for each head, to come up to the least."
+
+"people.card.work" = "Work"
+"people.card.hours" = "Working days"
+"tip.people.card.hours" = "How the hours of a working day are spent, in days of one person. The house comes first: water, fire, bread, washing and small children. The rest is hired out, or used at home."
+"people.hours.trade" = "In their trade"
+"people.hours.other" = "Other work for hire"
+"people.hours.bench" = "At their own bench"
+"people.hours.house" = "The house"
+"people.hours.idle" = "Looking for work"
+"people.card.bench" = "Makes at home"
+"tip.people.card.bench" = "What they make with hours that nobody hires, and sell in the town. What cannot be bought for it is made at home too, from the ground up if need be."
+# {0} the good, {1} steps in the chain
+"people.bench.makes" = "{0}, in {1} steps"
+"people.bench.an_hour" = "Brings an hour"
+"people.card.her_pay" = "A woman's pay beside a man's"
+"tip.people.card.her_pay" = "Part of the gap is strength, in work that asks for it. Part is trades that let no woman in, until the law or a machine changes that. Hours given to the house are not in this figure."
+"people.her_pay.strength" = "Strength"
+"people.her_pay.closed" = "Let into the trade"
+"people.card.rest" = "What an hour of rest is worth"
+"tip.people.card.rest" = "Nobody here hires out an hour for less. A coin is worth less to those who have many, so the better off ask more for their time."
+
+"people.card.own_land" = "An hour on land of their own"
+"tip.people.card.own_land" = "What an hour would bring on free ground whose crops sell here, with the clearing counted in, and how likely it is to find such a piece. While there is some, nobody works for much less."
+
+"people.learns" = "Learning: {0}"
+"people.at_school" = "At school"
+"people.card.children" = "The children"
+"tip.people.card.children" = "At fourteen, or when school is over, a child takes up a trade. The family looks at what each will pay once it has been learnt, and counts those already learning it."
+"people.card.school_to" = "School until the age of"
+"tip.people.card.school_to" = "Another year is bought as long as it opens a better trade than it costs, in fees and in the wage the child does not bring home. The law can ask for more."
+"people.card.kin" = "Kin live in"
+"tip.people.card.kin" = "Where people from this town have gone. Others follow them more readily than they would go among strangers."
+"people.kin.many" = "{0} people"
+
+# ---------------------------------------------------------------- the card of a trade
+
+"people.trade.years" = "Years to learn it"
+"people.trade.school" = "At school"
+"people.trade.beside" = "Beside somebody who knows it"
+"people.trade.hands" = "Can do it"
+"tip.people.trade.hands" = "Working days that all who know the trade could give, counted as people."
+"people.trade.learners" = "Learning it"
+"people.trade.places" = "Places"
+"tip.people.trade.places" = "Working days that are hired or asked for in vain, those at people's own benches counted. With more hands than places the pay falls, and fewer children take the trade up."
+"people.trade.woman" = "An hour of a woman, beside a man's"
+"tip.people.trade.woman" = "Less than 1 where the work asks for strength. Machines that lift take the difference away."
+"people.trade.day" = "Hours in a day, by custom"
+"tip.people.trade.day" = "The hours of a working year, spread over six days in every week. The days themselves were longer, and there were fewer of them."
+"people.trade.pays_best" = "Pays best in"
+# {0} the wage
+"people.trade.an_hour" = "{0} an hour"
+
+# ---------------------------------------------------------------- the card of a want
+
+"people.want.met" = "How well it is met"
+"tip.people.want.met" = "Beside as much as anybody has a use for, by what people live on."
+"people.want.served" = "What serves it"
+"tip.people.want.served" = "Any good that serves will do, each at so much for its price. When one grows dear, people turn to the next."
+"people.want.short" = "Have less than the least"

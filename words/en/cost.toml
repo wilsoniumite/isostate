@@ -1,0 +1,16 @@
+# What a cost comes apart into. The seven stand in this order wherever a cost is shown.
+
+"cost.goods" = "Goods"
+"cost.fuel" = "Fuel and power"
+"cost.wages" = "Wages"
+"cost.ground" = "Ground"
+"cost.wear" = "Wear"
+"cost.waiting" = "Waiting"
+"cost.carriage" = "Carriage"
+"tip.cost.goods" = "What goes into it, at the price each thing has in this town."
+"tip.cost.fuel" = "Heat from the cheapest fuel that is hot enough, and power from whatever turns a wheel here for the least: hands, horses, water, wind, steam, an engine or a wire."
+"tip.cost.wages" = "Hours of everybody who works on it, those who mind the machines, the overseers and the clerks among them."
+"tip.cost.ground" = "Rent of the ground it is made on."
+"tip.cost.wear" = "The part of the walls, machines and tools that is used up. A machine that makes a thousand of something loses a thousandth of itself on each."
+"tip.cost.waiting" = "Somebody paid for the walls and machines long before they earned anything. This is what people ask for waiting."
+"tip.cost.carriage" = "The road for whatever is not sold here and has to be fetched from another town."

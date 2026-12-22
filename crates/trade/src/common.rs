@@ -1,0 +1,297 @@
+//! What everybody in trade can know: which goods belong together, how far it is, when
+//! things come in, what is on the road already and how many deal in it.
+
+use crate::given::*;
+use crate::legs::Leg;
+use crate::seasons::Seasons;
+use base::*;
+use board::{LivesOn, Look, WareLine};
+use facts::{Catalogue, LoanKind, Measure, RoomKind, Task, Travels, Ware};
+use serde::{Deserialize, Serialize};
+use std::collections::BTreeSet;
+use ways::Rates;
+
+pub(crate) const WEEKS_IN_YEAR: f64 = 365.0 / 7.0;
+/// The board counts the last thirty days as a month.
+pub(crate) const WEEKS_IN_MONTH: f64 = 30.0 / 7.0;
+pub(crate) const NO_FAMILY: u8 = u8::MAX;
+
+/// Goods that one merchant deals in together: a family of design page 7.
+#[derive(Clone, Debug, Default, Serialize, Deserialize)]
+pub(crate) struct Family {
+    pub name: String,
+    pub goods: Vec<GoodId>,
+    /// Some of it can be had with nothing that has to be found out first.
+    pub early: bool,
+    /// How large a part of what people want it is, for the first day only.
+    pub weight: f64,
+}
+
+/// One good in one town, as all merchants together stand to it.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Serialize, Deserialize)]
+pub(crate) struct Crowd {
+    /// How many shelves there are for it.
+    pub shelves: u16,
+    /// What is on the road to this town.
+    pub road: f64,
+}
+
+/// Whoever carries for a town.
+#[derive(Clone, Copy, Debug, Serialize, Deserialize)]
+pub(crate) struct Hauler {
+    pub purse: PurseId,
+    pub at: u32,
+    pub wait_days: f32,
+    /// What it asks beside its cost because loads are waiting.
+    pub rush: f32,
+}
+
+/// Services a merchant's desk takes: hands at the counter, clerks, letters.
+pub(crate) const SERVICES: usize = 3;
+
+#[derive(Clone, Debug, Default, Serialize, Deserialize)]
+pub(crate) struct Common {
+    /// The day on which the region was laid out.
+    pub begun: Day,
+    pub families: Vec<Family>,
+    pub family_of: Table<GoodId, u8>,
+    /// Tonnes that one measure takes up on a cart, tonnes that it pays for, and hours at a
+    /// counter to sell it.
+    pub load_t: Table<GoodId, f32>,
+    pub pays_t: Table<GoodId, f32>,
+    pub counter_h: Table<GoodId, f32>,
+    pub seasons: Seasons,
+    pub crowd: Cross<TownId, GoodId, Crowd>,
+    /// From each town to those a merchant there keeps an eye on.
+    pub legs: Table<TownId, Vec<Leg>>,
+    pub haulers: Table<TownId, Option<Hauler>>,
+    /// What ideas make of the weeks kept in store, town by town.
+    pub store_weeks: Table<TownId, f32>,
+    /// Goods that were for sale or asked for anywhere last month.
+    pub stirs: Table<GoodId, bool>,
+    pub rates: Rates,
+    /// The carriers last named to the ways, by kind of way.
+    pub named: Vec<u8>,
+    /// By the player.
+    pub forbidden: BTreeSet<(TownId, GoodId)>,
+    /// Towns whose ways have to be looked over at the next chance.
+    pub stale: BTreeSet<TownId>,
+    /// When it was last looked up which market lies nearest to every field, and whether a way
+    /// has opened since.
+    pub swept: Option<Day>,
+    pub new_ways: bool,
+
+    pub services: [Option<GoodId>; SERVICES],
+    pub journeys: Option<GoodId>,
+    pub labourer: Option<TradeId>,
+    pub shop_room: Option<WareId>,
+    pub safe_loan: Option<WareId>,
+
+    /// Set when somebody has no owner; then the people who might be one are looked up, and
+    /// remembered until somebody asks again.
+    pub seeks_owners: bool,
+    pub owners: Table<TownId, Vec<(GroupId, f64)>>,
+}
+
+impl Common {
+    pub fn new(look: &Look) -> Common {
+        let all = look.facts;
+        let south = look.land.region.middle.lat < 0.0;
+        let mut c = Common {
+            begun: look.day,
+            seasons: Seasons::first(all, south),
+            family_of: Table::filled(all.goods.len(), NO_FAMILY),
+            load_t: Table::filled(all.goods.len(), 0.0),
+            pays_t: Table::filled(all.goods.len(), 0.0),
+            counter_h: Table::filled(all.goods.len(), 0.0),
+            stirs: Table::filled(all.goods.len(), true),
+            crowd: Cross::new(0, all.goods.len()),
+            // Design page 7 names these services, so they are looked up by their names.
+            services: [all.good("shopkeeping"), all.good("office_work"), all.good("post_telegrams")],
+            journeys: all.good("passenger_travel"),
+            labourer: usual_for(all, Task::Hauling),
+            shop_room: Some(all.ware(Ware::Room(RoomKind::Shop))),
+            safe_loan: Some(all.ware(Ware::Loan(LoanKind::Safe))),
+            ..Common::default()
+        };
+        for (id, good) in all.goods.iter() {
+            // The same reckoning as in `cost::carriage`, so that a founder and a merchant see
+            // the same freight.
+            let load = match good.travels {
+                Travels::Pipe | Travels::OnFoot => good.weight_t,
+                _ => good.weight_t.max(good.bulk_m3 / look.given(&cost::given::CART_M3).max(0.1)),
+            };
+            c.load_t[id] = load as f32;
+            let walks = if good.travels == Travels::OnFoot { look.given(&cost::given::ON_FOOT) } else { 1.0 };
+            c.pays_t[id] = (load * walks) as f32;
+            c.counter_h[id] = counter_hours(look, good) as f32;
+            if !keeps_a_night(good) {
+                continue;
+            }
+            let at = match c.families.iter().position(|f| f.name == good.family) {
+                Some(at) => at,
+                None => {
+                    c.families.push(Family { name: good.family.clone(), ..Family::default() });
+                    c.families.len() - 1
+                }
+            };
+            c.families[at].goods.push(id);
+            c.family_of[id] = at as u8;
+            c.families[at].early |= early(all, id);
+        }
+        // How much of a purse each family is after, as far as the wants tell.
+        for (want, w) in all.wants.iter() {
+            let after: Vec<usize> = (0..c.families.len())
+                .filter(|f| c.families[*f].early && c.families[*f].goods.iter().any(|g| all.goods[*g].serves.iter().any(|(s, _)| *s == want)))
+                .collect();
+            for f in &after {
+                c.families[*f].weight += w.weight.max(0.0) / after.len() as f64;
+            }
+        }
+        let some = c.families.iter().map(|f| f.weight).sum::<f64>().max(1.0) / c.families.len().max(1) as f64;
+        for f in &mut c.families {
+            // Timber, iron and tools serve no want and are bought all the same.
+            f.weight += some / 2.0;
+        }
+        c
+    }
+
+    /// Every morning.
+    pub fn wake(&mut self, look: &Look) {
+        let towns = look.board.towns.len();
+        self.crowd.grow_to(towns);
+        self.legs.grow_to(towns, Vec::new());
+        self.haulers.grow_to(towns, None);
+        self.store_weeks.grow_to(towns, 1.0);
+        // A seventh of the towns each day.
+        for (town, weeks) in self.store_weeks.iter_mut() {
+            if (town.0 as i32 - look.day.0).rem_euclid(7) == 0 {
+                *weeks = look.board.effects.times(Some(town), "stores.weeks", None) as f32;
+            }
+        }
+        // And a thirtieth of the goods.
+        for (good, stirs) in self.stirs.iter_mut() {
+            if (good.0 as i32 - look.day.0).rem_euclid(30) == 0 {
+                let ware = look.facts.ware(Ware::Good(good));
+                *stirs = look.board.towns.ids().any(|t| {
+                    let l = line(look, t, ware);
+                    // A good that is new is on sale before anybody has bought any.
+                    l.price.is_some() || l.next.is_some() || l.lacking().is_some()
+                });
+            }
+        }
+        self.seasons.day(look);
+        if self.seeks_owners {
+            self.owners = owners(look);
+            self.seeks_owners = false;
+        }
+    }
+
+    pub fn crowd(&self, town: TownId, good: GoodId) -> Crowd {
+        if town.index() < self.crowd.rows() { self.crowd[(town, good)] } else { Crowd::default() }
+    }
+    pub fn crowd_mut(&mut self, town: TownId, good: GoodId) -> &mut Crowd {
+        self.crowd.grow_to(town.index() + 1);
+        &mut self.crowd[(town, good)]
+    }
+    pub fn hauler(&self, town: TownId) -> Option<Hauler> { self.haulers.get(town).copied().flatten() }
+    pub fn is_forbidden(&self, town: TownId, good: GoodId) -> bool {
+        !self.forbidden.is_empty() && self.forbidden.contains(&(town, good))
+    }
+    pub fn deals_in(&self, good: GoodId) -> bool { self.family_of.get(good).is_some_and(|f| *f != NO_FAMILY) }
+}
+
+/// Goods that somebody can carry and that outlast the night after a market. What goes by wire
+/// or pipe needs no merchant: towns that are joined are one market for it (`TREATIES.md`, 14).
+fn keeps_a_night(good: &facts::Good) -> bool {
+    !matches!(good.travels, Travels::Never | Travels::Wire | Travels::Pipe) && good.spoils_a_day < 0.4999
+}
+
+/// Can some of it be had without anybody finding anything out?
+fn early(all: &Catalogue, good: GoodId) -> bool {
+    all.find.made_by.get(good).is_some_and(|r| r.iter().any(|r| all.recipes[*r].knows.is_empty()))
+        || all.crops.iter().any(|(_, c)| c.knows.is_empty() && c.gives.iter().any(|g| g.0 == good))
+        || all.herds.iter().any(|(_, h)| h.knows.is_empty() && (h.good == good || h.gives.iter().chain(&h.killed).any(|g| g.0 == good)))
+}
+
+/// The trade that does a task where nobody else is named.
+pub(crate) fn usual_for(all: &Catalogue, task: Task) -> Option<TradeId> {
+    all.trades.iter().find(|(_, t)| t.usual_for.contains(&task)).map(|(id, _)| id)
+}
+
+fn counter_hours(look: &Look, good: &facts::Good) -> f64 {
+    if good.serves.is_empty() {
+        return 0.0;
+    }
+    let at_once = match good.travels {
+        Travels::Loose => look.given(&BUYS_LOOSE_KG),
+        Travels::Sacks | Travels::Tank => look.given(&BUYS_SACKS_KG),
+        Travels::Boxed => look.given(&BUYS_BOXED_KG),
+        Travels::OnFoot => 0.0,
+        Travels::Pipe | Travels::Wire | Travels::Never => return 0.0,
+    };
+    // A clock is one purchase whatever it weighs.
+    let purchases = if good.measure == Measure::Piece || at_once <= 0.0 { 1.0 } else { good.weight_t * 1000.0 / at_once };
+    purchases * look.given(&COUNTER_MINUTES) / 60.0
+}
+
+/// Whoever might own a shop in each town: people of business if there are any, else people
+/// of property, else whoever has saved, else anybody. By how many they are.
+fn owners(look: &Look) -> Table<TownId, Vec<(GroupId, f64)>> {
+    let rank = |l: LivesOn| match l {
+        LivesOn::Business => 0,
+        LivesOn::Property => 1,
+        LivesOn::Savings => 2,
+        LivesOn::Office | LivesOn::Shopwork | LivesOn::Land => 3,
+    };
+    let mut best: Table<TownId, u8> = Table::filled(look.board.towns.len(), u8::MAX);
+    let mut found: Table<TownId, Vec<(GroupId, f64)>> = Table::filled(look.board.towns.len(), Vec::new());
+    for (id, g) in look.board.groups.iter() {
+        let heads = (g.women + g.men) as f64;
+        if g.gone.is_some() || heads <= 0.0 || g.town.index() >= found.len() {
+            continue;
+        }
+        let r = rank(g.lives_on);
+        if r < best[g.town] {
+            best[g.town] = r;
+            found[g.town].clear();
+        }
+        if r == best[g.town] {
+            found[g.town].push((id, heads));
+        }
+    }
+    found
+}
+
+// ---------------------------------------------------------------- reading the board
+
+/// A ware in a town. A town founded today has no line yet.
+pub(crate) fn line(look: &Look, town: TownId, ware: WareId) -> WareLine {
+    if town.index() < look.board.wares.rows() && ware.index() < look.board.wares.columns() { look.board.wares[(town, ware)] } else { WareLine::default() }
+}
+pub(crate) fn price_of(look: &Look, town: TownId, good: GoodId) -> Option<f64> {
+    line(look, town, look.facts.ware(Ware::Good(good))).price.map(Price::to_f64).filter(|p| *p > 0.0)
+}
+/// What an hour of a trade costs here, or of common work where no trade is named. There is one
+/// answer to that for everybody ([`cost::wage`]).
+pub(crate) fn wage(look: &Look, common: &Common, town: TownId, trade: Option<TradeId>) -> f64 {
+    trade.or(common.labourer).map_or_else(|| look.given(&cost::given::FIRST_WAGE), |t| cost::wage(look, town, t))
+}
+pub(crate) fn alive(look: &Look, town: TownId) -> bool { look.board.towns.get(town).is_some_and(|t| t.gone.is_none()) }
+/// Everybody who buys and sells in a town, those on its land with those within it.
+pub(crate) fn heads(look: &Look, town: TownId) -> f64 { look.board.towns.get(town).map_or(0.0, |t| t.people as f64 + t.country as f64) }
+
+/// The weekday on which a ware meets in a town, asked of the look so that there is one rule.
+pub(crate) fn weekday(look: &Look, town: TownId, ware: WareId) -> u8 {
+    if town.index() >= look.board.towns.len() {
+        return 0;
+    }
+    let mut day = *look;
+    for _ in 0..7 {
+        if day.meets(town, ware) {
+            return day.day.of_week() as u8;
+        }
+        day.day = day.day + 1;
+    }
+    0
+}

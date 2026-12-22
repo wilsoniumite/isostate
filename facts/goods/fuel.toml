@@ -1,0 +1,1752 @@
+# Fuel and power: what is dug, baked, distilled and generated, the ways of making it, and
+# the plants. How the numbers are reckoned stands at the head of stone.toml.
+#
+# HEAT IN A FUEL, gigajoules a tonne as bought (oil and gas by their lower value). Every
+# recipe in these four files that names a weight of fuel in its source was reckoned with
+# these. The program reads them from `burns` of each good, in megajoules a measure; there
+# stand also how hot an ordinary furnace gets with it (`reaches_c`), how much soot and sulphur
+# it leaves in what the fire touches (`smoke`, raw coal at 1), and for what is laid in a furnace
+# among the ore its carbon, ash and sulphur and the heat a good blast brings it to:
+#
+#   coal 27          coke 28.5       crude oil 42      town gas 17 a thousand cubic metres
+#   coking coal 29   charcoal 29     lamp oil 43       natural gas 36 a thousand cubic metres
+#   anthracite 31    firewood 15     petrol 43.5       hydrogen 120
+#   brown coal 13    peat 14         diesel 42.8       electricity 3.6 a megawatt hour
+#                                    fuel oil 40.5     uranium fuel 3,900,000
+#
+# What reaches the room is less, and `serves.warmth` holds that: an open grate keeps about
+# a fifth, a stove half, a boiler with radiators four fifths.
+
+# ================================================================ coal and peat
+
+[[good]]
+key = "coal"
+family = "fuel"
+weight_kg = 1000
+bulk_m3 = 1.2
+travels = "loose"
+serves = { warmth = 6 }
+wikipedia = "Coal"
+burns = { mj = 27000, reaches_c = 1500, smoke = 1.0, carbon = 0.55, ash = 0.1, sulphur = 0.018, blown_c = 1600 }
+mark = "unchecked"
+source = "any that burns, 27 GJ a tonne; a grate keeps a fifth of it. As a fuel, from memory: English glass cones and puddling furnaces reached 1,400 to 1,500 with it"
+
+[[good]]
+key = "coking_coal"
+family = "fuel"
+weight_kg = 1000
+bulk_m3 = 1.2
+travels = "loose"
+serves = { warmth = 6 }
+wikipedia = "Metallurgical coal"
+burns = { mj = 29000, reaches_c = 1500, smoke = 0.9, carbon = 0.62, ash = 0.08, sulphur = 0.012, blown_c = 1600 }
+mark = "unchecked"
+source = "29 GJ a tonne; softens and cakes in the oven, which other coals do not. As a fuel, from memory: a little more heat than other coals"
+
+[[good]]
+key = "brown_coal"
+family = "fuel"
+weight_kg = 1000
+bulk_m3 = 1.35
+half_spoiled_days = 700
+travels = "loose"
+serves = { warmth = 2.5 }
+wikipedia = "Lignite"
+burns = { mj = 13000, reaches_c = 1100, smoke = 0.9, carbon = 0.25, ash = 0.08, sulphur = 0.012, blown_c = 1200 }
+mark = "unchecked"
+source = "partly dried, 13 GJ a tonne; crumbles and may catch fire when it is stored. As a fuel, from memory: partly dried"
+
+[[good]]
+key = "peat"
+family = "fuel"
+weight_kg = 1000
+bulk_m3 = 2.8
+travels = "loose"
+serves = { warmth = 2.8 }
+wikipedia = "Peat"
+burns = { mj = 14000, reaches_c = 1000, smoke = 0.5, carbon = 0.22, ash = 0.05, sulphur = 0.003, blown_c = 1200 }
+mark = "unchecked"
+source = "air-dried turf, a third water, 14 GJ a tonne. As a fuel, from memory: a third water; bricks and salt were burnt and boiled with it, hardly glass"
+
+[[recipe]]
+key = "peat.cut"
+makes = { peat = 1.0 }
+hours = { hauling = 8.0, tending = 6.0 }
+moves = [{ tonnes = 5.0, along_m = 40, up_m = 1 }]
+at_home = true
+days = 60
+mark = "unchecked"
+source = "four or five tonnes of wet turf cut with a spade for one of dry, then turned and stacked; a family cut its year's 10 t in some weeks"
+
+[[recipe]]
+key = "peat.machine"
+makes = { peat = 1.0 }
+hours = { hauling = 0.3, tending = 0.7 }
+moves = [{ tonnes = 1.1, along_m = 150, up_m = 2 }]
+craft = "machine_hand"
+power_kwh = 14
+plant = "open_pit"
+runs_a_year = 50000
+days = 20
+wears = { steel = 0.0003 }
+knows = ["tractor"]
+mark = "unchecked"
+source = "milled from the top of a drained bog by machines on tracks, dried where it lies"
+
+# ================================================================ charcoal and coke
+
+[[good]]
+key = "charcoal"
+family = "fuel"
+weight_kg = 1000
+bulk_m3 = 4.5
+travels = "sacks"
+serves = { warmth = 12 }
+wikipedia = "Charcoal"
+burns = { mj = 29000, reaches_c = 1600, smoke = 0.0, carbon = 0.8, ash = 0.03, sulphur = 0.0003, blown_c = 1650 }
+mark = "unchecked"
+source = "29 GJ a tonne; crushes to dust on long roads. Burnt in a brazier in the middle of a room. As a fuel, from memory: with bellows; the hearth of a charcoal furnace ran cast iron"
+
+[[good]]
+key = "coke"
+family = "fuel"
+weight_kg = 1000
+bulk_m3 = 2.1
+travels = "loose"
+serves = { warmth = 12 }
+needs_at_home = ["stove"]
+common = 1790
+wikipedia = "Coke (fuel)"
+burns = { mj = 28500, reaches_c = 1650, smoke = 0.2, carbon = 0.86, ash = 0.1, sulphur = 0.008, blown_c = 1800 }
+mark = "unchecked"
+source = "28.5 GJ a tonne, no smoke; will not burn in an open grate. As a fuel, from memory: Huntsman melted crucible steel with it in a tall draught, at 1,550 to 1,600"
+
+[[recipe]]
+key = "charcoal.clamp"
+makes = { charcoal = 1.0 }
+takes = { firewood = 5.6 }
+hours = { tending = 26.0, hauling = 6.0 }
+moves = [{ tonnes = 6.6, along_m = 60, up_m = 1 }]
+craft = "founder"
+at_home = true
+days = 12
+mark = "unchecked"
+source = "a round stack under turf, watched day and night: 17 to 20 of charcoal from 100 of air-dry wood. Reckoned at two colliers with several stacks, some 100 t a season"
+
+[[recipe]]
+key = "charcoal.kiln"
+makes = { charcoal = 1.0, coal_tar = 0.04 }
+takes = { firewood = 4.2 }
+hours = { tending = 10.0, hauling = 4.0, judging = 0.1 }
+moves = [{ tonnes = 5.2, along_m = 50, up_m = 2 }]
+craft = "founder"
+plant = "charcoal_clamp"
+runs_a_year = 400
+days = 10
+mark = "unchecked"
+source = "in a brick beehive with a flue: about 24 in 100, and some wood tar, which is sold as tar"
+
+[[recipe]]
+key = "charcoal.retort"
+makes = { charcoal = 1.0, coal_tar = 0.12 }
+takes = { firewood = 3.6 }
+hours = { tending = 4.0, hauling = 1.2, judging = 0.2 }
+moves = [{ tonnes = 4.8, along_m = 50, up_m = 3 }]
+craft = "founder"
+power_kwh = 15
+plant = "charcoal_clamp"
+runs_a_year = 1500
+wears = { cast_iron = 0.004 }
+days = 2
+knows = ["gasworks"]
+mark = "unchecked"
+source = "closed iron retorts heated with their own gas"
+
+[[recipe]]
+key = "coke.heap"
+makes = { coke = 1.0 }
+takes = { coking_coal = 2.1 }
+hours = { tending = 6.0, hauling = 2.5 }
+moves = [{ tonnes = 3.1, along_m = 50, up_m = 1 }]
+craft = "founder"
+at_home = true
+days = 8
+knows = ["coke_iron"]
+mark = "unchecked"
+source = "burnt in long heaps in the open like charcoal"
+
+[[recipe]]
+key = "coke.beehive"
+makes = { coke = 1.0 }
+takes = { coking_coal = 1.6 }
+hours = { tending = 2.2, hauling = 1.2, judging = 0.05 }
+moves = [{ tonnes = 2.6, along_m = 50, up_m = 3 }]
+craft = "founder"
+plant = "coke_ovens"
+runs_a_year = 10000
+wears = { firebrick = 0.006 }
+water_m3 = 1.0
+days = 3
+knows = ["coke_iron"]
+joins = true
+mark = "unchecked"
+source = "five to six tonnes of coal an oven, drawn after two or three days by hand; gas and tar burn off at the top"
+
+[[recipe]]
+key = "coke.by_product"
+makes = { coke = 1.0, town_gas = 0.2, coal_tar = 0.05, ammonia = 0.0035 }
+takes = { coking_coal = 1.36, sulphuric_acid = 0.002 }
+hours = { tending = 0.45, hauling = 0.1, judging = 0.05 }
+moves = [{ tonnes = 2.4, along_m = 60, up_m = 8 }]
+craft = "founder"
+power_kwh = 30
+plant = "coke_ovens"
+runs_a_year = 40000
+wears = { firebrick = 0.002 }
+water_m3 = 1.5
+days = 1
+knows = ["coke_iron", "gasworks", "by_product_oven"]
+joins = true
+mark = "unchecked"
+source = "tall narrow ovens pushed by machine. 330 cubic metres of gas a tonne of coal, half of it burnt to heat the ovens; tar 35 to 40 kg, ammonia 2.6 kg"
+
+[[recipe]]
+key = "coke.briquette"
+makes = { coke = 1.0, coal_tar = 0.02 }
+takes = { coal = 1.45, coal_tar = 0.1 }
+hours = { tending = 1.0, hauling = 0.1, judging = 0.1 }
+moves = [{ tonnes = 2.6, along_m = 60, up_m = 8 }]
+craft = "founder"
+power_kwh = 70
+plant = "coke_ovens"
+runs_a_year = 20000
+wears = { firebrick = 0.003 }
+days = 1
+knows = ["coke_iron", "by_product_oven", "coal_tar_dyes"]
+joins = true
+mark = "unchecked"
+source = "coal that does not cake, charred, pressed with pitch and baked: for regions without coking coal, some of it from the 1950s"
+
+# ================================================================ gas
+
+[[good]]
+key = "town_gas"
+family = "fuel"
+measure = "cubic_metre"
+weight_kg = 620
+bulk_m3 = 1000
+travels = "pipe"
+serves = { warmth = 9, light = 2200 }
+needs_at_home = ["oil_gas_lamp"]
+common = 1830
+wikipedia = "Coal gas"
+burns = { mj = 17000, reaches_c = 1600, smoke = 0.05 }
+mark = "unchecked"
+source = "one measure is a thousand cubic metres of about 0.5 kg each and its water, 17 GJ. An open flame gives 1,200 thousand lumen hours, a mantle after 1885 five times that; a middle is written. As a fuel, from memory: a thousand cubic metres"
+
+[[good]]
+key = "natural_gas"
+family = "fuel"
+measure = "cubic_metre"
+weight_kg = 720
+bulk_m3 = 1000
+travels = "pipe"
+serves = { warmth = 28 }
+needs_at_home = ["radiators"]
+common = 1950
+wikipedia = "Natural gas"
+burns = { mj = 36000, reaches_c = 1650, smoke = 0.0 }
+mark = "unchecked"
+source = "one measure is a thousand cubic metres, 36 GJ, of which a boiler gives the rooms four fifths. As a fuel, from memory: a thousand cubic metres"
+
+[[recipe]]
+key = "town_gas.retort"
+makes = { town_gas = 1.0, coke = 1.55, coal_tar = 0.16, ammonia = 0.005 }
+takes = { coal = 3.3 }
+hours = { tending = 12.0, hauling = 6.0, judging = 0.4 }
+moves = [{ tonnes = 5.4, along_m = 40, up_m = 3 }]
+craft = "founder"
+power_kwh = 5
+plant = "gasworks"
+runs_a_year = 300
+wears = { firebrick = 0.03, cast_iron = 0.02, lime = 0.05 }
+water_m3 = 2
+days = 1
+knows = ["gasworks"]
+mark = "unchecked"
+source = "300 cubic metres a tonne of coal; a third of the coke goes back under the retorts. Reckoned at 5 to 6 t of coal carbonised a stoker and shift, with yard men and purifiers"
+
+[[recipe]]
+key = "town_gas.vertical"
+makes = { town_gas = 1.0, coke = 1.6, coal_tar = 0.14, ammonia = 0.008 }
+takes = { coal = 2.9 }
+hours = { tending = 2.2, hauling = 0.4, judging = 0.2 }
+moves = [{ tonnes = 4.6, along_m = 50, up_m = 15 }]
+craft = "founder"
+power_kwh = 25
+plant = "gasworks"
+runs_a_year = 1500
+wears = { firebrick = 0.012 }
+water_m3 = 3
+days = 1
+knows = ["gasworks", "by_product_oven", "induction_motor"]
+mark = "unchecked"
+source = "coal falls through upright retorts without stopping, some steam added, about 1905"
+
+[[recipe]]
+key = "town_gas.water"
+makes = { town_gas = 1.0 }
+takes = { coke = 0.62, fuel_oil = 0.22 }
+hours = { tending = 1.5, hauling = 0.4, judging = 0.1 }
+moves = [{ tonnes = 0.9, along_m = 50, up_m = 6 }]
+craft = "founder"
+heat_mj = 3000
+heat_c = 1000
+power_kwh = 20
+plant = "gasworks"
+runs_a_year = 2000
+wears = { firebrick = 0.006 }
+water_m3 = 1.5
+knows = ["gasworks", "oil_still"]
+mark = "unchecked"
+source = "steam blown through glowing coke, made to shine with oil: for the evening's peak, 1875 on. Gains water"
+
+[[recipe]]
+key = "town_gas.wood"
+makes = { town_gas = 1.0, charcoal = 0.55, coal_tar = 0.12 }
+takes = { firewood = 4.0 }
+hours = { tending = 12.0, hauling = 7.0, judging = 0.4 }
+moves = [{ tonnes = 5.0, along_m = 40, up_m = 3 }]
+craft = "founder"
+plant = "gasworks"
+runs_a_year = 250
+wears = { cast_iron = 0.03, lime = 0.12 }
+water_m3 = 2
+days = 1
+knows = ["gasworks"]
+mark = "unchecked"
+source = "as some German and Swiss towns made it about 1850, where coal was far. The yield is for gas as strong as from coal"
+
+[[recipe]]
+key = "town_gas.oil"
+makes = { town_gas = 1.0 }
+takes = { petrol = 0.42 }
+hours = { tending = 0.15, judging = 0.03 }
+craft = "machine_hand"
+heat_mj = 2500
+heat_c = 800
+power_kwh = 15
+plant = "gasworks"
+runs_a_year = 20000
+water_m3 = 0.8
+knows = ["gasworks", "oil_cracking"]
+mark = "unchecked"
+source = "light oil split with steam over nickel, the last town gas of the 1960s. Gains water"
+
+[[recipe]]
+key = "natural_gas.well"
+makes = { natural_gas = 1.0 }
+hours = { tending = 0.12, judging = 0.03 }
+craft = "machine_hand"
+power_kwh = 6
+plant = "oil_well"
+runs_a_year = 4000
+wears = { pipes = 0.0004, sulphuric_acid = 0.0001 }
+knows = ["deep_boring"]
+mark = "unchecked"
+source = "flows by itself; cleaned of water and sulphur, then pressed into the pipe. A middling well gives some 10,000 cubic metres a day"
+
+# ================================================================ oil
+
+[[good]]
+key = "crude_oil"
+family = "fuel"
+weight_kg = 1000
+bulk_m3 = 1.17
+travels = "tank"
+common = 1880
+wikipedia = "Petroleum"
+burns = { mj = 42000, reaches_c = 1600, smoke = 0.7 }
+mark = "unchecked"
+source = "42 GJ a tonne, 7.3 barrels. As a fuel, from memory: by the lower value"
+
+[[good]]
+key = "lamp_oil"
+family = "fuel"
+weight_kg = 1000
+bulk_m3 = 1.25
+travels = "tank"
+serves = { light = 3000, warmth = 26 }
+needs_at_home = ["oil_gas_lamp"]
+common = 1870
+wikipedia = "Kerosene"
+burns = { mj = 43000, reaches_c = 1650, smoke = 0.1 }
+mark = "unchecked"
+source = "43 GJ a tonne, for lamps and heaters, later for jets; a flat wick gives a quarter of a lumen a watt. Clean oil of rape or colza counts with it. As a fuel, from memory: by the lower value"
+
+[[good]]
+key = "lubricating_oil"
+family = "fuel"
+weight_kg = 1000
+bulk_m3 = 1.12
+travels = "tank"
+common = 1870
+wikipedia = "Lubricant"
+mark = "unchecked"
+source = "oils and greases for machines"
+
+[[good]]
+key = "petrol"
+family = "fuel"
+weight_kg = 1000
+bulk_m3 = 1.35
+travels = "tank"
+common = 1910
+wikipedia = "Gasoline"
+burns = { mj = 43500, reaches_c = 1650, smoke = 0.1 }
+mark = "unchecked"
+source = "43.5 GJ a tonne; the light part of the oil, which chemists use too. As a fuel, from memory: by the lower value"
+
+[[good]]
+key = "fuel_oil"
+family = "fuel"
+weight_kg = 1000
+bulk_m3 = 1.05
+travels = "tank"
+serves = { warmth = 31 }
+needs_at_home = ["radiators"]
+common = 1910
+wikipedia = "Fuel oil"
+burns = { mj = 40500, reaches_c = 1650, smoke = 0.6 }
+mark = "unchecked"
+source = "40.5 GJ a tonne, for ships, boilers and furnaces. As a fuel, from memory: by the lower value"
+
+[[good]]
+key = "diesel"
+family = "fuel"
+weight_kg = 1000
+bulk_m3 = 1.19
+travels = "tank"
+common = 1935
+wikipedia = "Diesel fuel"
+burns = { mj = 42800, reaches_c = 1650, smoke = 0.2 }
+mark = "unchecked"
+source = "42.8 GJ a tonne. As a fuel, from memory: by the lower value"
+
+[[good]]
+key = "asphalt"
+family = "fuel"
+weight_kg = 1000
+bulk_m3 = 0.97
+travels = "tank"
+common = 1900
+wikipedia = "Asphalt"
+mark = "unchecked"
+source = "the binder alone, not the stone laid with it; carried hot"
+
+[[recipe]]
+key = "crude_oil.seep"
+makes = { crude_oil = 1.0 }
+hours = { hauling = 60.0, tending = 25.0 }
+moves = [{ tonnes = 10, along_m = 40, up_m = 12 }]
+craft = "miner"
+plant = "diggings"
+runs_a_year = 30
+wears = { timber = 0.1 }
+mark = "unchecked"
+source = "dipped by bucket from wells dug by hand where oil shows, as at Baku and in Galicia"
+
+[[recipe]]
+key = "crude_oil.well"
+makes = { crude_oil = 1.0, natural_gas = 0.06 }
+hours = { tending = 1.2, hauling = 0.3, judging = 0.05 }
+craft = "machine_hand"
+power_kwh = 12
+plant = "oil_well"
+runs_a_year = 1500
+wears = { pipes = 0.004, timber = 0.002, rope = 0.0004 }
+knows = ["oil_still", "deep_boring"]
+mark = "unchecked"
+source = "pumped from some hundred metres; a middling well gives 4 to 5 t a day. The gas is what is caught, not what comes up"
+
+[[recipe]]
+key = "crude_oil.flooded"
+makes = { crude_oil = 1.0, natural_gas = 0.1 }
+hours = { tending = 0.25, judging = 0.06 }
+craft = "machine_hand"
+power_kwh = 45
+plant = "oil_well"
+runs_a_year = 5000
+wears = { pipes = 0.003, cement = 0.002, barite = 0.002 }
+water_m3 = 3
+knows = ["oil_still", "deep_boring", "seismic_sounding"]
+mark = "unchecked"
+source = "deep holes turned with a rotating bit and heavy mud, then water pressed in behind the oil: a field gives up a third of what it holds, not a tenth"
+
+[[recipe]]
+key = "lamp_oil.clarified"
+makes = { lamp_oil = 1.0 }
+takes = { vegetable_oil = 1.05 }
+hours = { tending = 8.0, hauling = 1.0 }
+moves = [{ tonnes = 1.1, along_m = 30, up_m = 1 }]
+at_home = true
+days = 14
+mark = "unchecked"
+source = "pressed oil settled, washed and strained until it burns without choking the wick"
+
+[[recipe]]
+key = "lamp_oil.train_oil"
+makes = { lamp_oil = 1.0 }
+takes = { tallow = 1.08 }
+hours = { tending = 12.0, hauling = 1.0 }
+moves = [{ tonnes = 1.2, along_m = 30, up_m = 1 }]
+heat_mj = 2000
+heat_c = 120
+at_home = true
+days = 5
+mark = "unchecked"
+source = "soft fat pressed out of tallow, or boiled from fish and seal: poor light with a smell"
+
+[[recipe]]
+key = "lamp_oil.from_coal"
+makes = { lamp_oil = 1.0, coal_tar = 0.5, coke = 3.2, candles = 0.08 }
+takes = { coal = 7.0, sulphuric_acid = 0.06, soda_potash = 0.02 }
+hours = { tending = 32.0, hauling = 14.0, judging = 2.0 }
+moves = [{ tonnes = 12, along_m = 50, up_m = 3 }]
+craft = "founder"
+heat_mj = 24000
+heat_c = 600
+plant = "oil_still"
+runs_a_year = 400
+wears = { cast_iron = 0.03 }
+water_m3 = 8
+days = 3
+knows = ["gasworks"]
+mark = "unchecked"
+source = "James Young's way of 1850: gassy coal heated gently, the oil washed with acid and distilled again; wax comes with it and is written as candles"
+
+[[recipe]]
+key = "lamp_oil.still"
+makes = { lamp_oil = 1.0, petrol = 0.24, lubricating_oil = 0.2, fuel_oil = 0.36, asphalt = 0.05 }
+takes = { crude_oil = 2.0, sulphuric_acid = 0.02, soda_potash = 0.006 }
+hours = { tending = 6.0, hauling = 2.0, judging = 0.4 }
+moves = [{ tonnes = 2.1, along_m = 50, up_m = 2 }]
+craft = "founder"
+heat_mj = 6000
+heat_c = 400
+plant = "oil_still"
+runs_a_year = 1000
+wears = { sheet_tinplate = 0.003 }
+water_m3 = 15
+days = 3
+knows = ["oil_still"]
+mark = "unchecked"
+source = "iron pots filled, boiled dry and cleaned again; half of the oil becomes lamp oil. Before cars the petrol was let run away"
+
+[[recipe]]
+key = "fuel_oil.straight"
+makes = { fuel_oil = 1.0 }
+takes = { crude_oil = 1.04 }
+hours = { tending = 0.8, hauling = 0.1 }
+craft = "founder"
+heat_mj = 800
+heat_c = 150
+plant = "oil_still"
+runs_a_year = 6000
+knows = ["oil_still"]
+joins = true
+mark = "unchecked"
+source = "crude oil settled, freed of its lightest part and burnt as it is under boilers. Most fuel oil comes beside lamp oil and petrol"
+
+[[recipe]]
+key = "lubricating_oil.fat"
+makes = { lubricating_oil = 1.0 }
+takes = { tallow = 1.02 }
+hours = { tending = 3.0 }
+heat_mj = 800
+heat_c = 100
+at_home = true
+mark = "unchecked"
+source = "melted and strained: what greased mills and axles before 1860"
+
+[[recipe]]
+key = "lubricating_oil.vegetable"
+makes = { lubricating_oil = 1.0 }
+takes = { vegetable_oil = 1.03 }
+hours = { tending = 3.0 }
+at_home = true
+days = 7
+mark = "unchecked"
+source = "olive or rape oil, settled"
+
+[[recipe]]
+key = "lubricating_oil.vacuum"
+makes = { lubricating_oil = 1.0, asphalt = 0.75 }
+takes = { fuel_oil = 1.85, sulphuric_acid = 0.02, clay = 0.05 }
+hours = { tending = 1.6, hauling = 0.1, judging = 0.2 }
+moves = [{ tonnes = 1.9, along_m = 60, up_m = 5 }]
+craft = "chemist"
+heat_mj = 5500
+heat_c = 400
+power_kwh = 60
+plant = "refinery"
+runs_a_year = 30000
+wears = { steel = 0.0005 }
+water_m3 = 6
+knows = ["oil_still", "steam_turbine"]
+joins = true
+mark = "unchecked"
+source = "the heavy end boiled at a tenth of an air and cleaned"
+
+[[recipe]]
+key = "petrol.pipe_still"
+makes = { petrol = 1.0, lamp_oil = 0.65, diesel = 0.95, fuel_oil = 1.75, asphalt = 0.25 }
+takes = { crude_oil = 4.8, sulphuric_acid = 0.008, soda_potash = 0.004 }
+hours = { tending = 1.0, hauling = 0.1, judging = 0.15 }
+craft = "chemist"
+heat_mj = 9500
+heat_c = 380
+power_kwh = 40
+plant = "refinery"
+runs_a_year = 100000
+wears = { steel = 0.001 }
+water_m3 = 25
+days = 1
+knows = ["oil_still", "motor_vehicle"]
+mark = "unchecked"
+source = "oil heated in a pipe and parted in a tower without stopping, about 1912. 21 of petrol from 100 of crude"
+
+[[recipe]]
+key = "petrol.cracked"
+makes = { petrol = 1.0, diesel = 0.72, lamp_oil = 0.2, fuel_oil = 0.18, asphalt = 0.07, ethylene = 0.02, sulphur = 0.01 }
+takes = { crude_oil = 2.35, salt = 0.001 }
+hours = { tending = 0.2, judging = 0.06 }
+craft = "chemist"
+heat_mj = 6500
+heat_c = 520
+power_kwh = 90
+plant = "refinery"
+runs_a_year = 210000
+wears = { steel = 0.0008 }
+water_m3 = 4
+days = 1
+knows = ["oil_cracking"]
+mark = "unchecked"
+source = "the heavy oils split over a powdered clay that is burnt clean again and again; about 43 of petrol from 100 of crude"
+
+[[recipe]]
+key = "diesel.hydrocracked"
+makes = { diesel = 1.0, petrol = 0.55, lamp_oil = 0.35, fuel_oil = 0.05, asphalt = 0.05, sulphur = 0.03 }
+takes = { crude_oil = 2.08, hydrogen = 0.015 }
+hours = { tending = 0.12, judging = 0.05 }
+craft = "chemist"
+heat_mj = 5500
+heat_c = 450
+power_kwh = 130
+plant = "refinery"
+runs_a_year = 240000
+wears = { steel = 0.0008 }
+water_m3 = 3
+days = 1
+knows = ["oil_cracking", "ammonia_from_air", "numbered_tools"]
+mark = "unchecked"
+source = "split under hydrogen at 150 airs: little left at the bottom, and the sulphur taken out"
+
+[[recipe]]
+key = "petrol.from_coal"
+makes = { petrol = 1.0, diesel = 0.35, coal_tar = 0.05, ammonia = 0.01 }
+takes = { coal = 5.2 }
+hours = { tending = 9.0, hauling = 1.0, judging = 1.0 }
+moves = [{ tonnes = 6, along_m = 80, up_m = 10 }]
+craft = "chemist"
+power_kwh = 900
+plant = "refinery"
+runs_a_year = 60000
+wears = { steel = 0.01 }
+water_m3 = 30
+days = 2
+knows = ["oil_from_coal"]
+mark = "unchecked"
+source = "coal, brown or black, under hydrogen at 200 to 700 airs; four tonnes and a half of coal a tonne of fuel in all, heat and hydrogen counted. Mean of the German works of 1940"
+
+[[recipe]]
+key = "diesel.from_gas"
+makes = { diesel = 1.0, petrol = 0.35, lamp_oil = 0.2 }
+takes = { natural_gas = 3.0 }
+hours = { tending = 0.5, judging = 0.1 }
+craft = "chemist"
+power_kwh = 100
+plant = "refinery"
+runs_a_year = 150000
+wears = { steel = 0.002, cobalt = 0.00002 }
+water_m3 = 8
+days = 1
+knows = ["oil_from_coal", "gas_turbine"]
+mark = "unchecked"
+source = "Fischer and Tropsch's way with gas in place of coal; three fifths of the heat stays in the oil"
+
+[[recipe]]
+key = "petrol.spirit"
+makes = { petrol = 1.0 }
+takes = { spirits = 1.02 }
+hours = { tending = 1.0, judging = 0.1 }
+craft = "chemist"
+heat_mj = 3000
+heat_c = 100
+plant = "oil_still"
+runs_a_year = 3000
+knows = ["motor_vehicle"]
+mark = "unchecked"
+source = "grain spirit freed from its last water. It drives a motor three fifths as far by weight, which is not counted here"
+
+[[recipe]]
+key = "diesel.vegetable"
+makes = { diesel = 1.0, soap = 0.05 }
+takes = { vegetable_oil = 1.02, spirits = 0.12, soda_potash = 0.01 }
+hours = { tending = 1.0, judging = 0.1 }
+craft = "chemist"
+heat_mj = 1500
+heat_c = 70
+power_kwh = 25
+plant = "refinery"
+runs_a_year = 40000
+days = 1
+knows = ["diesel_engine", "numbered_tools"]
+mark = "unchecked"
+source = "oil of rape thinned with alcohol; the glycerine is written as soap"
+
+[[recipe]]
+key = "asphalt.pits"
+makes = { asphalt = 1.0 }
+takes = { crude_oil = 1.35 }
+hours = { tending = 6.0, hauling = 1.0 }
+craft = "founder"
+heat_mj = 3500
+heat_c = 300
+plant = "oil_still"
+runs_a_year = 1500
+knows = ["oil_still"]
+mark = "unchecked"
+source = "heavy oil boiled down until it stiffens; the light part feeds the fire and is lost"
+
+[[recipe]]
+key = "asphalt.coal_tar"
+makes = { asphalt = 1.0 }
+takes = { coal_tar = 1.3 }
+hours = { tending = 5.0, hauling = 1.0 }
+craft = "founder"
+heat_mj = 2500
+heat_c = 300
+plant = "oil_still"
+runs_a_year = 1500
+knows = ["gasworks"]
+mark = "unchecked"
+source = "road tar and pitch: what bound the first black roads"
+
+# ================================================================ candles
+
+[[good]]
+key = "candles"
+family = "fuel"
+weight_kg = 1000
+bulk_m3 = 1.6
+travels = "boxed"
+serves = { light = 1600 }
+wikipedia = "Candle"
+mark = "unchecked"
+source = "the light of a tonne of tallow candles as reckoned in people/wants.toml; wax burns a little brighter"
+
+[[recipe]]
+key = "candles.dipped"
+makes = { candles = 1.0 }
+takes = { tallow = 1.03, yarn = 0.015 }
+hours = { tending = 75.0, hauling = 2.0 }
+heat_mj = 3500
+heat_c = 90
+at_home = true
+days = 4
+mark = "unchecked"
+source = "wicks dipped some thirty times; reckoned at 6 kg an hour with the melting, and once more for making wicks and hanging"
+
+[[recipe]]
+key = "candles.beeswax"
+makes = { candles = 1.0 }
+takes = { beeswax = 1.03, yarn = 0.012 }
+hours = { tending = 110.0, hauling = 2.0 }
+heat_mj = 3500
+heat_c = 90
+at_home = true
+days = 20
+mark = "unchecked"
+source = "bleached in the sun, poured and rolled by hand: wax will not leave a mould"
+
+[[recipe]]
+key = "candles.moulded"
+makes = { candles = 1.0 }
+takes = { tallow = 1.02, yarn = 0.012 }
+hours = { tending = 38.0, hauling = 2.0, judging = 0.5 }
+heat_mj = 2500
+heat_c = 90
+plant = "workshop"
+runs_a_year = 40
+wears = { pewter = 0.002 }
+days = 3
+mark = "unchecked"
+source = "a chandler with frames of pewter moulds"
+
+[[recipe]]
+key = "candles.stearin"
+makes = { candles = 1.0, soap = 0.55 }
+takes = { tallow = 1.65, sulphuric_acid = 0.1, lime = 0.08, yarn = 0.01 }
+hours = { tending = 14.0, hauling = 1.0, judging = 0.4 }
+moves = [{ tonnes = 1.8, along_m = 40, up_m = 2 }]
+craft = "machine_hand"
+heat_mj = 9000
+heat_c = 180
+power_kwh = 30
+plant = "soap_works"
+runs_a_year = 500
+water_m3 = 5
+days = 3
+knows = ["lead_chamber_acid", "machine_shop"]
+mark = "unchecked"
+source = "fat split and pressed, the hard half cast in machines, 1831 on; the soft half goes to soap"
+
+[[recipe]]
+key = "candles.paraffin"
+makes = { candles = 1.0, lubricating_oil = 0.9 }
+takes = { fuel_oil = 2.05, sulphuric_acid = 0.05, yarn = 0.01 }
+hours = { tending = 9.0, hauling = 0.5, judging = 0.3 }
+craft = "machine_hand"
+heat_mj = 7000
+heat_c = 300
+power_kwh = 60
+plant = "oil_still"
+runs_a_year = 1000
+water_m3 = 8
+days = 3
+knows = ["oil_still"]
+mark = "unchecked"
+source = "wax chilled out of heavy oil, sweated and cast"
+
+# ================================================================ electricity
+
+[[good]]
+key = "electricity"
+family = "fuel"
+measure = "mwh"
+weight_kg = 0
+bulk_m3 = 0
+half_spoiled_days = 0.02
+travels = "wire"
+serves = { warmth = 3.4 }
+common = 1900
+wikipedia = "Electricity"
+burns = { mj = 3600, reaches_c = 1700, smoke = 0.0 }
+mark = "unchecked"
+source = "3.6 GJ, all of it heat in the end; light, motors and cooling come through the lamps and machines that use it. It hardly keeps: half gone in half an hour stands for that. As a fuel, from memory: a megawatt hour is 3,600 MJ; the heat is that of a furnace with glowing rods. An arc is hotter, and a recipe that wants one asks for electric_kwh"
+
+[[recipe]]
+key = "electricity.dynamo"
+makes = { electricity = 1.0 }
+hours = { tending = 1.5 }
+craft = "fitter"
+power_kwh = 1200
+plant = "generator_house"
+runs_a_year = 200
+wears = { lubricating_oil = 0.0008, copper = 0.00002 }
+knows = ["power_station"]
+joins = true
+mark = "worked_out"
+source = "a dynamo beside whatever turns a wheel already: five sixths of the turning becomes current"
+
+[[recipe]]
+key = "electricity.steam_engine"
+makes = { electricity = 1.0, slag = 0.25 }
+hours = { tending = 5.0, hauling = 1.5, judging = 0.3 }
+moves = [{ tonnes = 2.6, along_m = 40, up_m = 3 }]
+craft = "fitter"
+heat_mj = 62000
+heat_c = 900
+plant = "coal_power_station"
+runs_a_year = 15000
+wears = { lubricating_oil = 0.0015, copper = 0.00003 }
+water_m3 = 10
+knows = ["power_station"]
+mark = "unchecked"
+source = "engine and dynamo, 2.3 t of coal a megawatt hour, 6 in 100 of the heat; stoked by hand. Runs at a third of what it could, for the evening's lamps. Ash is written as slag"
+
+[[recipe]]
+key = "electricity.steam_turbine"
+makes = { electricity = 1.0, slag = 0.1 }
+hours = { tending = 1.2, hauling = 0.3, judging = 0.1 }
+moves = [{ tonnes = 1.0, along_m = 80, up_m = 10 }]
+craft = "fitter"
+heat_mj = 20000
+heat_c = 1000
+plant = "coal_power_station"
+runs_a_year = 35000
+wears = { lubricating_oil = 0.0003, steel = 0.0002 }
+water_m3 = 4
+knows = ["power_station", "steam_turbine", "transformer"]
+mark = "unchecked"
+source = "18 in 100 of the heat, 0.75 t of coal, as good stations did about 1920; stoked by chain grate"
+
+[[recipe]]
+key = "electricity.pulverised"
+makes = { electricity = 1.0, slag = 0.05 }
+hours = { tending = 0.12, judging = 0.03 }
+moves = [{ tonnes = 0.42, along_m = 150, up_m = 40 }]
+craft = "fitter"
+heat_mj = 9600
+heat_c = 1300
+plant = "coal_power_station"
+runs_a_year = 55000
+wears = { steel = 0.0002, lubricating_oil = 0.0001 }
+water_m3 = 2
+knows = ["steam_turbine", "transformer", "high_steam"]
+mark = "unchecked"
+source = "coal blown in as dust, steam at 160 airs and 550 degrees heated twice: 37 in 100, about 0.36 t. The crew stands in the plant"
+
+[[recipe]]
+key = "electricity.gas_engine"
+makes = { electricity = 1.0 }
+takes = { town_gas = 0.95 }
+hours = { tending = 3.0, judging = 0.1 }
+craft = "fitter"
+plant = "generator_house"
+runs_a_year = 300
+wears = { lubricating_oil = 0.002 }
+water_m3 = 3
+knows = ["power_station", "gas_engine"]
+mark = "unchecked"
+source = "22 in 100 of the gas"
+
+[[recipe]]
+key = "electricity.diesel_engine"
+makes = { electricity = 1.0 }
+takes = { diesel = 0.24 }
+hours = { tending = 1.0, judging = 0.05 }
+craft = "fitter"
+plant = "generator_house"
+runs_a_year = 1000
+wears = { lubricating_oil = 0.001 }
+water_m3 = 1
+knows = ["power_station", "diesel_engine"]
+mark = "unchecked"
+source = "35 in 100; what an island or a farm without a wire uses"
+
+[[recipe]]
+key = "electricity.gas_turbine"
+makes = { electricity = 1.0 }
+takes = { natural_gas = 0.34 }
+hours = { tending = 0.1, judging = 0.02 }
+craft = "fitter"
+plant = "gas_power_station"
+runs_a_year = 60000
+wears = { nickel = 0.000002, steel = 0.0001 }
+knows = ["power_station", "gas_turbine", "transformer"]
+mark = "unchecked"
+source = "one turbine and no boiler, 29 in 100, for the hours of most need: written at a seventh of the year"
+
+[[recipe]]
+key = "electricity.gas_and_steam"
+makes = { electricity = 1.0 }
+takes = { natural_gas = 0.18 }
+hours = { tending = 0.05, judging = 0.02 }
+craft = "fitter"
+plant = "gas_power_station"
+runs_a_year = 300000
+wears = { nickel = 0.000003, steel = 0.0001 }
+water_m3 = 1
+knows = ["gas_turbine", "steam_turbine", "high_steam", "jet_airliner"]
+mark = "unchecked"
+source = "the hot breath of a gas turbine boils water for a second one: 55 in 100. Blades came from aircraft"
+
+[[recipe]]
+key = "electricity.gas_boiler"
+makes = { electricity = 1.0 }
+hours = { tending = 0.12, judging = 0.03 }
+craft = "fitter"
+heat_mj = 9800
+heat_c = 1300
+fuels = ["natural_gas", "fuel_oil", "town_gas", "crude_oil"]
+plant = "gas_power_station"
+runs_a_year = 200000
+wears = { steel = 0.0002 }
+water_m3 = 2
+knows = ["steam_turbine", "transformer", "high_steam"]
+mark = "unchecked"
+source = "steam raised with oil or gas in place of coal dust, no coal yard and no ash"
+
+[[recipe]]
+key = "electricity.falling_water"
+makes = { electricity = 1.0 }
+hours = { tending = 0.15, judging = 0.02 }
+craft = "fitter"
+power_kwh = 1130
+plant = "dam_power"
+runs_a_year = 45000
+wears = { lubricating_oil = 0.00005, steel = 0.00005 }
+knows = ["power_station", "water_turbine", "transformer"]
+mark = "worked_out"
+source = "turbine and generator give 88 in 100 of what the river gives; the river stands under power, so the place decides whether it has it. Written at half the year's hours"
+
+[[recipe]]
+key = "electricity.wind"
+makes = { electricity = 1.0 }
+hours = { tending = 0.08, judging = 0.02 }
+craft = "fitter"
+plant = "wind_farm"
+runs_a_year = 28000
+wears = { lubricating_oil = 0.00003 }
+knows = ["large_wind_turbine", "transformer"]
+mark = "unchecked"
+source = "ten megawatts turning at a third of full strength over the year, as on windy coasts"
+
+[[recipe]]
+key = "electricity.sun"
+makes = { electricity = 1.0 }
+hours = { tending = 0.05, judging = 0.02 }
+craft = "fitter"
+plant = "solar_field"
+runs_a_year = 13000
+knows = ["solar_cell", "transformer"]
+mark = "unchecked"
+source = "ten megawatts of panels at 1,300 full hours: 950 in a cool country, 1,900 in a desert"
+
+[[recipe]]
+key = "electricity.uranium"
+makes = { electricity = 1000.0 }
+takes = { uranium_fuel = 0.0032 }
+hours = { tending = 90.0, clerking = 30.0, judging = 40.0, being_there = 40.0 }
+craft = "engineer"
+plant = "nuclear_station"
+runs_a_year = 3900
+wears = { steel = 0.05 }
+water_m3 = 2000
+knows = ["nuclear_power", "high_steam"]
+mark = "unchecked"
+source = "written for a thousand megawatt hours, so that the fuel can be weighed: 40 megawatt days from a kilogram, a third of it current. The papers and the watch are the law's"
+
+[[good]]
+key = "uranium_fuel"
+family = "fuel"
+weight_kg = 1000
+bulk_m3 = 0.5
+travels = "boxed"
+common = 1970
+wikipedia = "Nuclear fuel"
+mark = "unchecked"
+source = "rods of uranium oxide with four parts in a hundred of the light kind"
+
+[[good]]
+key = "pitchblende"
+family = "ore"
+weight_kg = 1000
+bulk_m3 = 0.35
+travels = "sacks"
+wikipedia = "Uraninite"
+mark = "unchecked"
+source = "clean ore, about 75 in 100 uranium"
+
+[[recipe]]
+key = "uranium_fuel.diffusion"
+makes = { uranium_fuel = 1.0 }
+takes = { pitchblende = 11.5, sulphuric_acid = 10.0, hydrofluoric_acid = 4.0, steel = 0.3 }
+hours = { tending = 2200.0, judging = 500.0, hauling = 80.0 }
+craft = "chemist"
+heat_mj = 200000
+heat_c = 1700
+electric_kwh = 15000000
+plant = "uranium_works"
+runs_a_year = 100
+water_m3 = 1500
+days = 200
+knows = ["nuclear_power"]
+mark = "unchecked"
+source = "8.5 t of uranium for a tonne at four parts in a hundred; pressed as a gas through a thousand walls, 2,500 kWh for each unit of parting and 6,000 units"
+
+[[recipe]]
+key = "uranium_fuel.centrifuge"
+makes = { uranium_fuel = 1.0 }
+takes = { pitchblende = 11.0, sulphuric_acid = 10.0, hydrofluoric_acid = 2.0, steel = 0.3 }
+hours = { tending = 1200.0, judging = 400.0, hauling = 60.0 }
+craft = "chemist"
+heat_mj = 200000
+heat_c = 1700
+electric_kwh = 400000
+plant = "uranium_works"
+runs_a_year = 100
+water_m3 = 1000
+days = 200
+knows = ["nuclear_power", "numbered_tools"]
+mark = "unchecked"
+source = "spun and not pressed: 50 kWh a unit of parting"
+
+[[good]]
+key = "hydrogen"
+family = "fuel"
+weight_kg = 1000
+bulk_m3 = 55
+travels = "pipe"
+common = 2035
+wikipedia = "Hydrogen"
+burns = { mj = 120000, reaches_c = 1750, smoke = 0.0 }
+mark = "unchecked"
+source = "120 GJ a tonne, 11,000 cubic metres when loose; the bulk is at 200 airs. As a fuel, from memory: by the lower value"
+
+[[recipe]]
+key = "hydrogen.water"
+makes = { hydrogen = 1.0 }
+hours = { tending = 1.2, judging = 0.2 }
+craft = "machine_hand"
+electric_kwh = 53000
+plant = "electrolyser"
+runs_a_year = 1100
+wears = { nickel = 0.0003, steel = 0.002 }
+water_m3 = 10
+knows = ["power_station", "salt_electrolysis"]
+mark = "worked_out"
+source = "39,400 kWh is what the splitting asks; cells take a third more. All of its weight comes from water"
+
+[[recipe]]
+key = "hydrogen.gas"
+makes = { hydrogen = 1.0 }
+takes = { natural_gas = 4.5 }
+hours = { tending = 0.4, judging = 0.1 }
+craft = "chemist"
+power_kwh = 400
+plant = "nitrogen_works"
+runs_a_year = 9000
+wears = { nickel = 0.0002, steel = 0.001 }
+water_m3 = 12
+knows = ["ammonia_from_air", "oil_cracking"]
+mark = "unchecked"
+source = "gas and steam over nickel at 850 degrees, 165 GJ a tonne in all"
+
+[[recipe]]
+key = "hydrogen.coal"
+makes = { hydrogen = 1.0, sulphur = 0.06, slag = 0.7 }
+takes = { coal = 8.0 }
+hours = { tending = 6.0, hauling = 1.0, judging = 0.3 }
+moves = [{ tonnes = 9, along_m = 80, up_m = 10 }]
+craft = "chemist"
+power_kwh = 900
+plant = "nitrogen_works"
+runs_a_year = 4000
+wears = { firebrick = 0.03, steel = 0.004 }
+water_m3 = 25
+knows = ["ammonia_from_air"]
+mark = "unchecked"
+source = "steam blown through glowing coal, then the carbon washed out"
+
+# ================================================================ the coals, and the digging of them
+
+[[good]]
+key = "black_coal"
+family = "ore"
+weight_kg = 1000
+bulk_m3 = 1.2
+travels = "loose"
+wikipedia = "Bituminous coal"
+burns = { mj = 27000, reaches_c = 1500, smoke = 1.0, carbon = 0.55, ash = 0.1, sulphur = 0.018, blown_c = 1600 }
+mark = "unchecked"
+source = "picked over at the pit, 27 GJ a tonne. As a fuel, from memory: as coal, which it is sold as"
+
+[[good]]
+key = "anthracite"
+family = "ore"
+weight_kg = 1000
+bulk_m3 = 1.1
+travels = "loose"
+wikipedia = "Anthracite"
+burns = { mj = 31000, reaches_c = 1550, smoke = 0.3, carbon = 0.85, ash = 0.08, sulphur = 0.009, blown_c = 1750 }
+mark = "unchecked"
+source = "31 GJ a tonne, no smoke, hard to light. As a fuel, from memory: hardly any flame or soot, and keeps some sulphur"
+
+[[recipe]]
+key = "black_coal.outcrop"
+makes = { black_coal = 1.0 }
+hours = { hauling = 7.0, tending = 1.5 }
+moves = [{ tonnes = 1.4, along_m = 40, up_m = 8 }]
+craft = "miner"
+at_home = true
+mark = "worked_out"
+source = "bell pits and drifts at the outcrop: a man and a boy raised about a tonne and a quarter in a day"
+
+[[recipe]]
+key = "black_coal.shaft"
+makes = { black_coal = 1.0 }
+hours = { hauling = 4.3, tending = 2.2, judging = 0.25 }
+moves = [{ tonnes = 1.18, along_m = 60, up_m = 100 }]
+craft = "miner"
+power_kwh = 6
+plant = "shaft_mine"
+runs_a_year = 20000
+wears = { timber = 0.02, explosives = 0.00012, tools = 0.0003 }
+water_m3 = 0.1
+mark = "worked_out"
+source = "hewn by pick at 2 to 3 t a man and shift, with drivers, timbermen, air doors and surface hands about a tonne for each man on the books; the 60 m stand for 600 on rails"
+
+[[recipe]]
+key = "black_coal.longwall"
+makes = { black_coal = 1.0 }
+hours = { hauling = 0.25, tending = 0.45, judging = 0.06 }
+moves = [{ tonnes = 0.3, along_m = 20, up_m = 0 }]
+craft = "machine_hand"
+power_kwh = 32
+plant = "shaft_mine"
+runs_a_year = 150000
+wears = { steel = 0.0009, timber = 0.0008, cement = 0.001 }
+water_m3 = 0.15
+knows = ["powered_supports", "coal_cutter", "induction_motor"]
+mark = "worked_out"
+source = "a shearer runs along a face of 200 m under steel roofs that walk after it, belts carry the coal out: 8 to 12 t a man and shift, all hands counted; lifting and pumping stand under power"
+
+[[recipe]]
+key = "black_coal.open_pit"
+makes = { black_coal = 1.0 }
+hours = { hauling = 7.2, tending = 0.08, judging = 0.01 }
+moves = [{ tonnes = 8, along_m = 800, up_m = 35 }]
+craft = "miner"
+power_kwh = 4.8
+plant = "open_pit"
+runs_a_year = 600000
+wears = { steel = 0.0006, explosives = 0.0008 }
+knows = ["steam_shovel"]
+mark = "worked_out"
+source = "7 t of cover for each tonne; the hauling is what hands would need and diggers take nearly all of it"
+
+[[recipe]]
+key = "coking_coal.shaft"
+makes = { coking_coal = 1.0 }
+hours = { hauling = 4.3, tending = 2.2, judging = 0.25 }
+moves = [{ tonnes = 1.18, along_m = 60, up_m = 100 }]
+craft = "miner"
+power_kwh = 6
+plant = "shaft_mine"
+runs_a_year = 20000
+wears = { timber = 0.02, explosives = 0.00012, tools = 0.0003 }
+water_m3 = 0.1
+mark = "worked_out"
+source = "hewn by pick at 2 to 3 t a man and shift, with drivers, timbermen, air doors and surface hands about a tonne for each man on the books; the 60 m stand for 600 on rails"
+
+[[recipe]]
+key = "coking_coal.longwall"
+makes = { coking_coal = 1.0 }
+hours = { hauling = 0.25, tending = 0.45, judging = 0.06 }
+moves = [{ tonnes = 0.3, along_m = 20, up_m = 0 }]
+craft = "machine_hand"
+power_kwh = 32
+plant = "shaft_mine"
+runs_a_year = 150000
+wears = { steel = 0.0009, timber = 0.0008, cement = 0.001 }
+water_m3 = 0.15
+knows = ["powered_supports", "coal_cutter", "induction_motor"]
+mark = "worked_out"
+source = "a shearer runs along a face of 200 m under steel roofs that walk after it, belts carry the coal out: 8 to 12 t a man and shift, all hands counted; lifting and pumping stand under power"
+
+[[recipe]]
+key = "coking_coal.open_pit"
+makes = { coking_coal = 1.0 }
+hours = { hauling = 7.2, tending = 0.08, judging = 0.01 }
+moves = [{ tonnes = 8, along_m = 800, up_m = 35 }]
+craft = "miner"
+power_kwh = 4.8
+plant = "open_pit"
+runs_a_year = 600000
+wears = { steel = 0.0006, explosives = 0.0008 }
+knows = ["steam_shovel"]
+mark = "worked_out"
+source = "7 t of cover for each tonne; the hauling is what hands would need and diggers take nearly all of it"
+
+[[recipe]]
+key = "anthracite.outcrop"
+makes = { anthracite = 1.0 }
+hours = { hauling = 8.75, tending = 1.5 }
+moves = [{ tonnes = 1.4, along_m = 40, up_m = 8 }]
+craft = "miner"
+at_home = true
+mark = "worked_out"
+source = "bell pits and drifts at the outcrop: a man and a boy raised about a tonne and a quarter in a day; harder than other coal"
+
+[[recipe]]
+key = "anthracite.shaft"
+makes = { anthracite = 1.0 }
+hours = { hauling = 5.38, tending = 2.2, judging = 0.25 }
+moves = [{ tonnes = 1.18, along_m = 60, up_m = 100 }]
+craft = "miner"
+power_kwh = 6
+plant = "shaft_mine"
+runs_a_year = 20000
+wears = { timber = 0.02, explosives = 0.00012, tools = 0.0003 }
+water_m3 = 0.1
+mark = "worked_out"
+source = "hewn by pick at 2 to 3 t a man and shift, with drivers, timbermen, air doors and surface hands about a tonne for each man on the books; the 60 m stand for 600 on rails; harder than other coal"
+
+[[recipe]]
+key = "anthracite.longwall"
+makes = { anthracite = 1.0 }
+hours = { hauling = 0.25, tending = 0.562, judging = 0.06 }
+moves = [{ tonnes = 0.3, along_m = 20, up_m = 0 }]
+craft = "machine_hand"
+power_kwh = 32
+plant = "shaft_mine"
+runs_a_year = 150000
+wears = { steel = 0.0009, timber = 0.0008, cement = 0.001 }
+water_m3 = 0.15
+knows = ["powered_supports", "coal_cutter", "induction_motor"]
+mark = "worked_out"
+source = "a shearer runs along a face of 200 m under steel roofs that walk after it, belts carry the coal out: 8 to 12 t a man and shift, all hands counted; lifting and pumping stand under power; harder than other coal"
+
+[[recipe]]
+key = "brown_coal.outcrop"
+makes = { brown_coal = 1.0 }
+hours = { hauling = 5.6, tending = 1.5 }
+moves = [{ tonnes = 1.4, along_m = 40, up_m = 8 }]
+craft = "miner"
+at_home = true
+mark = "worked_out"
+source = "bell pits and drifts at the outcrop: a man and a boy raised about a tonne and a quarter in a day"
+
+[[recipe]]
+key = "brown_coal.shaft"
+makes = { brown_coal = 1.0 }
+hours = { hauling = 3.44, tending = 2.2, judging = 0.25 }
+moves = [{ tonnes = 1.18, along_m = 60, up_m = 100 }]
+craft = "miner"
+power_kwh = 6
+plant = "shaft_mine"
+runs_a_year = 20000
+wears = { timber = 0.02, explosives = 0.00012, tools = 0.0003 }
+water_m3 = 0.1
+mark = "worked_out"
+source = "hewn by pick at 2 to 3 t a man and shift, with drivers, timbermen, air doors and surface hands about a tonne for each man on the books; the 60 m stand for 600 on rails"
+
+[[recipe]]
+key = "brown_coal.open_pit"
+makes = { brown_coal = 1.0 }
+hours = { hauling = 3.15, tending = 0.08, judging = 0.01 }
+moves = [{ tonnes = 5, along_m = 800, up_m = 35 }]
+craft = "miner"
+power_kwh = 3.6
+plant = "open_pit"
+runs_a_year = 600000
+wears = { steel = 0.0006, explosives = 0.00003 }
+knows = ["steam_shovel"]
+mark = "worked_out"
+source = "4 t of cover for each tonne; the hauling is what hands would need and diggers take nearly all of it"
+
+[[recipe]]
+key = "coal.black"
+makes = { coal = 1.0 }
+takes = { black_coal = 1.0 }
+hours = { hauling = 0.03 }
+at_home = true
+mark = "worked_out"
+source = "any furnace or grate can use one for the other; nothing is done to it"
+
+[[recipe]]
+key = "coal.anthracite"
+makes = { coal = 1.0 }
+takes = { anthracite = 1.0 }
+hours = { hauling = 0.03 }
+at_home = true
+mark = "worked_out"
+source = "the same"
+
+[[recipe]]
+key = "coal.coking"
+makes = { coal = 1.0 }
+takes = { coking_coal = 1.0 }
+hours = { hauling = 0.03 }
+at_home = true
+mark = "worked_out"
+source = "coking coal burns like any other"
+
+[[recipe]]
+key = "coal.brown_briquettes"
+makes = { coal = 1.0 }
+takes = { brown_coal = 1.9 }
+hours = { hauling = 0.4, tending = 1.0, judging = 0.05 }
+moves = [{ tonnes = 2.2, along_m = 60, up_m = 8 }]
+craft = "machine_hand"
+heat_mj = 2800
+heat_c = 120
+power_kwh = 60
+plant = "coke_ovens"
+runs_a_year = 40000
+wears = { steel = 0.0006 }
+knows = ["machine_shop", "rotary_engine"]
+mark = "worked_out"
+source = "brown coal dried and pressed to shiny bricks, 20 GJ a tonne: a quarter less heat than black coal, which the tonne does not show"
+
+[[recipe]]
+key = "pitchblende.outcrop"
+makes = { pitchblende = 1.0 }
+hours = { hauling = 372.0, tending = 308.0 }
+moves = [{ tonnes = 108, along_m = 30, up_m = 3 }]
+craft = "miner"
+at_home = true
+water_m3 = 154
+dug = { grade = 0.02 }
+mark = "worked_out"
+source = "76.9 t of rock at 2 in 100, the rich part that shows, broken with fire, wedge and hammer at 4.84 hours a tonne, then crushed and washed by hand in 4"
+
+[[recipe]]
+key = "pitchblende.shaft"
+makes = { pitchblende = 1.0 }
+hours = { hauling = 2310.0, tending = 1060.0, judging = 34.7 }
+moves = [{ tonnes = 255, along_m = 60, up_m = 100 }]
+craft = "miner"
+power_kwh = 4170
+plant = "shaft_mine"
+runs_a_year = 25.9
+wears = { explosives = 0.185, tools = 0.0926, timber = 3.47 }
+water_m3 = 694
+dug = { grade = 0.006 }
+mark = "worked_out"
+source = "231 t of rock at 0.6 in 100, hewn at 10 hours a tonne, timbered, pumped and aired at 3; stamped and washed, 28 in 100 lost with the sand"
+
+[[recipe]]
+key = "pitchblende.open_pit"
+makes = { pitchblende = 1.0 }
+hours = { hauling = 8090.0, tending = 162.0, judging = 14.7 }
+moves = [{ tonnes = 3680, along_m = 800, up_m = 40 }]
+craft = "miner"
+power_kwh = 15800
+plant = "open_pit"
+runs_a_year = 2720
+wears = { explosives = 0.735, steel = 0.588 }
+water_m3 = 882
+knows = ["steam_shovel"]
+dug = { grade = 0.0016 }
+mark = "worked_out"
+source = "735 t of rock at 0.16 in 100 and 4 t of waste with each; the hauling is what hands would need and diggers take nearly all of it; ground and washed out with acid"
+
+# ================================================================ plants
+
+[[build]]
+key = "charcoal_clamp"
+kind = "plant"
+size_is = "four brick beehives of 50 cubic metres, 400 t of charcoal a year"
+parts = [
+  { key = "beehives", goods = { bricks = 220, clay = 20 }, grows = "skin", years = 15 },
+  { key = "doors, flues and shed", goods = { cast_iron = 1.5, timber = 8 }, asks = { roof_hall = 60 }, grows = "volume", years = 15 },
+]
+hours = { hauling = 500, tending = 1100, judging = 30 }
+craft = "mason"
+floor_m2 = 260
+yard_m2 = 2500
+steepest = 0.1
+weighs_t_m2 = 3
+months = 3
+sizes = [0.25, 10]
+crew = { judging = 60 }
+mark = "unchecked"
+source = "from memory. The clamp of turf needs no plant"
+
+[[build]]
+key = "coke_ovens"
+kind = "plant"
+size_is = "twenty beehive ovens, 10,000 t of coke a year"
+parts = [
+  { key = "ovens", goods = { bricks = 520, firebrick = 240, sand_gravel = 500 }, grows = "volume", years = 20 },
+  { key = "rails, tubs and quenching", goods = { wrought_iron = 8, cast_iron = 12, timber = 12 }, grows = "volume", years = 15 },
+  { key = "flue and chimney", goods = { bricks = 190 }, grows = "skin", years = 50 },
+]
+hours = { hauling = 3000, tending = 5500, judging = 300 }
+craft = "mason"
+floor_m2 = 900
+yard_m2 = 5000
+steepest = 0.04
+weighs_t_m2 = 5
+months = 8
+sizes = [0.1, 300]
+crew = { tending = 1500, judging = 600 }
+knows = ["coke_iron"]
+mark = "unchecked"
+source = "from memory: ovens 3.5 m across. The tall ovens that catch gas cost some three times as much for the tonne, in steel and silica brick; here their greater runs a year stand for that badly"
+
+[[build]]
+key = "gasworks"
+kind = "plant"
+size_is = "a retort house for 300,000 cubic metres a year, a small town"
+parts = [
+  { key = "walls", asks = { wall_mill = 376 }, grows = "skin", years = 90 },
+  { key = "roof", asks = { roof_hall = 281 }, grows = "volume", years = 50 },
+  { key = "retorts and setting", goods = { cast_iron = 14, firebrick = 45, bricks = 60 }, grows = "volume", years = 7 },
+  { key = "condensers and purifiers", goods = { cast_iron = 12, lime = 2 }, grows = "skin", years = 30 },
+  { key = "holder", goods = { wrought_iron = 14, cast_iron = 6, bricks = 160 }, grows = "skin", years = 45 },
+  { key = "chimney", goods = { bricks = 80 }, grows = "skin", years = 70 },
+]
+hours = { hauling = 3500, tending = 8000, judging = 500 }
+craft = "mason"
+floor_m2 = 350
+yard_m2 = 2200
+steepest = 0.04
+weighs_t_m2 = 5
+months = 9
+sizes = [0.2, 300]
+crew = { tending = 2500, judging = 800 }
+knows = ["gasworks"]
+mark = "unchecked"
+source = "from memory of small English works about 1840, with a holder of 800 cubic metres"
+
+[[build]]
+key = "oil_still"
+kind = "plant"
+size_is = "three iron stills of 30 cubic metres, 1,000 t of lamp oil a year"
+parts = [
+  { key = "stills", goods = { wrought_iron = 16, bricks = 90, firebrick = 14 }, grows = "skin", years = 12 },
+  { key = "coolers and washers", goods = { pipes = 8, lead = 3, timber = 8 }, grows = "volume", years = 12 },
+  { key = "tanks", asks = { vessel_tank = 6 }, grows = "volume", years = 25 },
+]
+hours = { hauling = 1200, tending = 3200, judging = 300 }
+craft = "founder"
+floor_m2 = 220
+yard_m2 = 4000
+steepest = 0.04
+weighs_t_m2 = 4
+months = 5
+sizes = [0.1, 12]
+crew = { tending = 1500, judging = 500 }
+knows = ["gasworks"]
+mark = "unchecked"
+source = "from memory of works about 1865"
+
+[[build]]
+key = "refinery"
+kind = "plant"
+size_is = "half a million tonnes of crude oil a year"
+parts = [
+  { key = "towers and furnaces", goods = { steel = 1500, firebrick = 600, stainless_steel = 60 }, grows = "skin", years = 30 },
+  { key = "pipes and pumps", goods = { pipes = 1900, pumps = 420, electric_motor = 700, glass_wool = 45 }, grows = "volume", years = 20 },
+  { key = "tanks", goods = { steel = 3800, sand_gravel = 20000 }, grows = "skin", years = 45 },
+  { key = "foundations and roads", goods = { cement = 3500, sand_gravel = 21000, steel = 700 }, grows = "volume", years = 60 },
+  { key = "control house", goods = { machinery = 90, copper_wire = 40 }, asks = { wall_mill = 700, roof_hall = 900 }, grows = "once", years = 30 },
+]
+hours = { hauling = 260000, tending = 620000, judging = 90000 }
+craft = "fitter"
+floor_m2 = 12000
+yard_m2 = 250000
+steepest = 0.04
+weighs_t_m2 = 5
+months = 28
+sizes = [0.1, 40]
+crew = { tending = 170000, clerking = 25000, judging = 60000 }
+knows = ["oil_still", "machine_shop"]
+mark = "unchecked"
+source = "from memory: about 25,000 t of steel for a refinery of five million tonnes, by the two thirds rule"
+
+[[build]]
+key = "generator_house"
+kind = "plant"
+size_is = "an engine house with one 100 kW set"
+parts = [
+  { key = "house", asks = { wall_mill = 110, roof_hall = 60 }, grows = "skin", years = 60 },
+  { key = "dynamo", goods = { dynamo = 1 }, grows = "volume", years = 25 },
+  { key = "switchboard and foundation", goods = { copper = 0.4, building_stone = 1, cement = 4, sand_gravel = 20 }, grows = "volume", years = 30 },
+]
+hours = { hauling = 250, tending = 500, judging = 40 }
+craft = "fitter"
+floor_m2 = 55
+yard_m2 = 60
+steepest = 0.04
+weighs_t_m2 = 4
+months = 3
+sizes = [0.05, 20]
+crew = { tending = 400 }
+knows = ["dynamo"]
+mark = "unchecked"
+source = "from memory. What turns the dynamo stands under power, or is the engine whose fuel the recipe names"
+
+[[build]]
+key = "coal_power_station"
+kind = "plant"
+size_is = "ten megawatts"
+parts = [
+  { key = "walls", asks = { wall_mill = 1680 }, grows = "skin", years = 90 },
+  { key = "roof", asks = { roof_hall = 1400 }, grows = "volume", years = 50 },
+  { key = "boilers", goods = { steel = 190, pipes = 85, firebrick = 150, cast_iron = 60 }, grows = "skin", years = 28 },
+  { key = "turbine sets", goods = { steam_turbine = 1, dynamo = 12 }, grows = "volume", years = 30 },
+  { key = "transformers and switches", goods = { transformer = 44, copper = 10 }, grows = "volume", years = 35 },
+  { key = "coal and ash handling", goods = { machinery = 45, steel = 40 }, grows = "skin", years = 25 },
+  { key = "chimney and cooling", goods = { bricks = 900, cement = 260, sand_gravel = 1600, pumps = 30 }, grows = "skin", years = 50 },
+]
+hours = { hauling = 45000, tending = 80000, judging = 9000 }
+craft = "fitter"
+floor_m2 = 1500
+yard_m2 = 16000
+steepest = 0.04
+weighs_t_m2 = 9
+months = 22
+sizes = [0.05, 200]
+crew = { tending = 60000, judging = 9000 }
+knows = ["power_station"]
+mark = "unchecked"
+source = "from memory of a station about 1920; one of 2,000 MW has some 600 hands, near what the crew here gives at the two thirds rule"
+
+[[build]]
+key = "gas_power_station"
+kind = "plant"
+size_is = "fifty megawatts"
+parts = [
+  { key = "walls", asks = { wall_mill = 1400 }, grows = "skin", years = 90 },
+  { key = "roof", asks = { roof_hall = 972 }, grows = "volume", years = 50 },
+  { key = "turbines", goods = { jet_engine = 9, steel = 160, nickel = 3 }, grows = "volume", years = 25 },
+  { key = "dynamo", goods = { dynamo = 50 }, grows = "volume", years = 30 },
+  { key = "boiler and steam side", goods = { steel = 220, pipes = 90, steam_turbine = 1.5 }, grows = "skin", years = 30 },
+  { key = "transformers and switches", goods = { transformer = 200, copper = 14 }, grows = "volume", years = 35 },
+]
+hours = { hauling = 30000, tending = 65000, judging = 9000 }
+craft = "fitter"
+floor_m2 = 1100
+yard_m2 = 12000
+steepest = 0.04
+weighs_t_m2 = 8
+months = 20
+sizes = [0.1, 40]
+crew = { tending = 22000, judging = 7000 }
+knows = ["steam_turbine"]
+mark = "unchecked"
+source = "from memory. Jet engines stand for the turbine that is their kin"
+
+[[build]]
+key = "nuclear_station"
+kind = "plant"
+size_is = "five hundred megawatts"
+parts = [
+  { key = "reactor and its house", goods = { steel = 16000, cement = 38000, sand_gravel = 230000, stainless_steel = 900 }, grows = "skin", years = 50 },
+  { key = "steam side", goods = { steam_turbine = 50, dynamo = 500, pipes = 3200, pumps = 700, copper = 450 }, grows = "volume", years = 35 },
+  { key = "transformers and switches", goods = { transformer = 2000, copper_wire = 900 }, grows = "volume", years = 35 },
+  { key = "halls and stores", asks = { wall_mill = 14000, roof_hall = 16000 }, grows = "skin", years = 60 },
+  { key = "instruments", goods = { machinery = 900, microprocessor = 3000 }, grows = "once", years = 20 },
+]
+hours = { hauling = 3500000, tending = 9000000, judging = 1900000 }
+craft = "engineer"
+floor_m2 = 30000
+yard_m2 = 400000
+steepest = 0.04
+weighs_t_m2 = 25
+months = 84
+sizes = [0.5, 4]
+crew = { tending = 520000, clerking = 220000, judging = 330000, being_there = 260000 }
+knows = ["nuclear_power"]
+mark = "unchecked"
+source = "from memory: some 45 t of steel and 200 cubic metres of concrete a megawatt, 25,000 hours and more a megawatt to build, seven years and longer, 700 people to run one of 1,000 MW"
+
+[[build]]
+key = "dam_power"
+kind = "water"
+size_is = "ten megawatts at a fall of 30 metres"
+parts = [
+  { key = "dam and weir", goods = { cement = 14000, sand_gravel = 85000, steel = 500 }, grows = "skin", years = 120 },
+  { key = "pipes and gates", goods = { steel = 420 }, grows = "volume", years = 50 },
+  { key = "turbines", goods = { cast_iron = 50, steel = 130, bronze = 3 }, grows = "volume", years = 40 },
+  { key = "dynamos and switches", goods = { dynamo = 12, transformer = 44, copper = 12 }, grows = "volume", years = 35 },
+  { key = "power house", asks = { wall_mill = 900, roof_hall = 650 }, grows = "skin", years = 80 },
+]
+hours = { hauling = 480000, tending = 210000, judging = 32000 }
+craft = "engineer"
+floor_m2 = 1200
+yard_m2 = 20000
+steepest = 0.6
+weighs_t_m2 = 30
+months = 42
+sizes = [0.02, 300]
+crew = { tending = 11000, judging = 3000 }
+knows = ["large_dam"]
+mark = "unchecked"
+source = "from memory: 40,000 cubic metres of concrete for a small dam. Real ones differ tenfold with the valley, which the bill cannot see"
+
+[[build]]
+key = "wind_farm"
+kind = "plant"
+size_is = "ten megawatts: three turbines and a third"
+parts = [
+  { key = "turbines", goods = { wind_turbine = 3.33 }, grows = "volume", years = 25 },
+  { key = "foundations and tracks", goods = { cement = 700, sand_gravel = 9000, steel = 140 }, grows = "volume", years = 50 },
+  { key = "wires", goods = { copper_wire = 9, aluminium = 12, transformer = 40 }, grows = "volume", years = 35 },
+]
+hours = { hauling = 9000, tending = 9000, judging = 3500 }
+craft = "fitter"
+floor_m2 = 1500
+yard_m2 = 4000
+steepest = 0.25
+weighs_t_m2 = 6
+months = 9
+sizes = [0.3, 60]
+crew = { tending = 2600, judging = 600 }
+knows = ["large_wind_turbine"]
+mark = "unchecked"
+source = "from memory. The fields between the turbines go on being fields"
+
+[[build]]
+key = "solar_field"
+kind = "plant"
+size_is = "ten megawatts of panels"
+parts = [
+  { key = "panels", goods = { solar_panel = 25000 }, grows = "volume", years = 30 },
+  { key = "frames", goods = { steel = 420, aluminium = 90 }, grows = "volume", years = 35 },
+  { key = "wires and switches", goods = { copper_wire = 32, transformer = 44, machinery = 25 }, grows = "volume", years = 20 },
+]
+hours = { hauling = 7000, tending = 14000, judging = 1800 }
+craft = "fitter"
+floor_m2 = 1000
+yard_m2 = 110000
+steepest = 0.15
+weighs_t_m2 = 0.1
+months = 6
+sizes = [0.001, 100]
+crew = { tending = 1500, hauling = 600, judging = 250 }
+knows = ["solar_cell"]
+mark = "unchecked"
+source = "from memory: 1.1 hectares a megawatt with the rows between"
+
+[[build]]
+key = "electrolyser"
+kind = "plant"
+size_is = "ten megawatts, 1,100 t of hydrogen a year"
+parts = [
+  { key = "walls", asks = { wall_mill = 617 }, grows = "skin", years = 90 },
+  { key = "roof", asks = { roof_hall = 756 }, grows = "volume", years = 50 },
+  { key = "cells", goods = { steel = 70, nickel = 4, polyethylene = 3 }, grows = "volume", years = 12 },
+  { key = "rectifiers and wires", goods = { transformer = 44, copper = 9, transistor = 8000 }, grows = "volume", years = 25 },
+  { key = "pumps and tanks", goods = { pumps = 30, pipes = 22 }, asks = { vessel_pressure = 3 }, grows = "volume", years = 25 },
+]
+hours = { hauling = 5000, tending = 14000, judging = 2500 }
+craft = "fitter"
+floor_m2 = 750
+yard_m2 = 3000
+steepest = 0.04
+weighs_t_m2 = 4
+months = 12
+sizes = [0.01, 100]
+crew = { tending = 5000, judging = 1500 }
+knows = ["salt_electrolysis"]
+mark = "unchecked"
+source = "from memory of alkaline cells"
+
+[[build]]
+key = "uranium_works"
+kind = "plant"
+size_is = "a works for a hundred tonnes of fuel rods a year"
+parts = [
+  { key = "walls", asks = { wall_mill = 4830 }, grows = "skin", years = 90 },
+  { key = "roof", asks = { roof_hall = 28100 }, grows = "volume", years = 50 },
+  { key = "all its plant, by weight", goods = { machinery = 4200, steel = 2600, aluminium = 600, electric_motor = 5000, pumps = 900 }, grows = "volume", years = 30 },
+]
+hours = { hauling = 380000, tending = 1100000, judging = 260000 }
+craft = "engineer"
+floor_m2 = 28000
+yard_m2 = 200000
+steepest = 0.04
+weighs_t_m2 = 4
+months = 50
+sizes = [0.5, 20]
+crew = { tending = 180000, clerking = 40000, judging = 90000, being_there = 90000 }
+knows = ["nuclear_power"]
+mark = "unchecked"
+source = "a guess by weight of plant; the marks elsewhere are better than this one"

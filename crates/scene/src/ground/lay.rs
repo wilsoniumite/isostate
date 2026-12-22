@@ -1,0 +1,654 @@
+//! The cutting: every triangle of a patch is taken apart, by shore, river, earthworks,
+//! yards, tracts, fields and plain materials, until each piece has one ink.
+//!
+//! What a piece is made of is written down as a [`Cloth`] and not as an ink, because corn
+//! ripens and rivers freeze. The ink follows from the cloth and the month when the patch is
+//! dressed.
+
+use super::near::{self, Near, round};
+use super::net::{self, Facet, Net};
+use super::poly::{Flat, Lean, Poly, Side};
+use super::relief::Basin;
+use super::zones::*;
+use super::{Scope, TakenRing, holds, side_m};
+use crate::fields::{On, Seasonal};
+use crate::fields::fence::Fence;
+use crate::fields::plan::{Lot, Path, Plan};
+use crate::inner::Bench;
+use crate::water::{DARK_FROM_M, PALE_TO_M};
+use crate::woods::Costume;
+use crate::{GroundInk, GroundMesh, Mover, Patch, PatchKey, Weather};
+use base::*;
+use land::Use;
+use std::collections::{BTreeMap, BTreeSet};
+
+/// What a piece of ground or water is made of.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+pub(crate) enum Cloth {
+    Plain(GroundInk),
+    /// Ploughland with this place among the crops of its tract, in 65535ths.
+    Plough { tract: TractId, place: u16 },
+    Meadow { tract: TractId },
+    /// Water that may freeze or dry up, under the sky of a tract.
+    River { reach: ReachId, tract: TractId },
+    Lake { ink: GroundInk, tract: TractId },
+    Sea { ink: GroundInk, tract: TractId },
+}
+
+pub(crate) const NO_TRACT: TractId = TractId(u32::MAX);
+
+/// A stretch on which a fence stands, in the patch's own metres east and north.
+pub(crate) struct Run { pub a: [f64; 2], pub b: [f64; 2], pub up: [f64; 2], pub fence: Fence, pub tract: TractId }
+
+/// A patch in which everything has its place, before it is dressed for a month.
+pub(crate) struct Laid {
+    /// The inks of its ground and water are missing, and the numbers of its pieces are
+    /// places in `pieces`.
+    pub patch: Patch,
+    pub ground_cloth: Vec<u32>,
+    pub water_cloth: Vec<u32>,
+    pub cloths: Vec<Cloth>,
+    cloth_of: BTreeMap<Cloth, u32>,
+    pub pieces: Vec<Costume>,
+    piece_of: BTreeMap<Costume, u32>,
+    pub seasonal: Vec<Seasonal>,
+    /// Beasts that walk about, while they are out.
+    pub roaming: Vec<(Mover, On)>,
+    /// Whose snow and drought lie on it.
+    pub tracts: Vec<TractId>,
+}
+
+#[derive(Clone, Copy)]
+enum Sheet { Ground, Water }
+
+impl Laid {
+    pub fn new(key: PatchKey, from: [f64; 2]) -> Laid {
+        Laid {
+            patch: Patch {
+                key,
+                from,
+                ground: GroundMesh::default(),
+                water: GroundMesh::default(),
+                placed: Vec::new(),
+                movers: Vec::new(),
+                smoke: Vec::new(),
+                wide_m: side_m(key.size) as f32,
+                tall_m: [f32::MAX, f32::MIN],
+                weather: Weather::default(),
+            },
+            ground_cloth: Vec::new(),
+            water_cloth: Vec::new(),
+            cloths: Vec::new(),
+            cloth_of: BTreeMap::new(),
+            pieces: Vec::new(),
+            piece_of: BTreeMap::new(),
+            seasonal: Vec::new(),
+            roaming: Vec::new(),
+            tracts: Vec::new(),
+        }
+    }
+    pub fn piece(&mut self, costume: Costume) -> u32 {
+        if let Some(n) = self.piece_of.get(&costume) { return *n; }
+        let n = self.pieces.len() as u32;
+        self.pieces.push(costume.clone());
+        self.piece_of.insert(costume, n);
+        n
+    }
+    /// The next piece, whether there is one like it or not.
+    pub fn numbered(&mut self, costume: Costume) {
+        let n = self.pieces.len() as u32;
+        self.pieces.push(costume.clone());
+        self.piece_of.entry(costume).or_insert(n);
+    }
+    fn cloth(&mut self, cloth: Cloth) -> u32 {
+        if let Some(n) = self.cloth_of.get(&cloth) { return *n; }
+        let n = self.cloths.len() as u32;
+        self.cloths.push(cloth);
+        self.cloth_of.insert(cloth, n);
+        n
+    }
+    fn corner(&mut self, on: Sheet, at: [f32; 3], looks: [f32; 3], cloth: u32, tract: TractId) -> u32 {
+        let (mesh, cloths) = match on {
+            Sheet::Ground => (&mut self.patch.ground, &mut self.ground_cloth),
+            Sheet::Water => (&mut self.patch.water, &mut self.water_cloth),
+        };
+        mesh.points.push(at);
+        mesh.faces.push(looks);
+        mesh.tract.push(tract.0);
+        cloths.push(cloth);
+        mesh.points.len() as u32 - 1
+    }
+    /// Ground of its own height, put up by `things`.
+    fn join(&mut self, mesh: &GroundMesh) {
+        let first = self.patch.ground.points.len() as u32;
+        for i in 0..mesh.points.len() {
+            let high = mesh.points[i][1];
+            self.patch.tall_m = [self.patch.tall_m[0].min(high), self.patch.tall_m[1].max(high)];
+            let cloth = self.cloth(Cloth::Plain(mesh.inks.get(i).copied().unwrap_or_default()));
+            let tract = TractId(mesh.tract.get(i).copied().unwrap_or(u32::MAX));
+            self.corner(Sheet::Ground, mesh.points[i], mesh.faces.get(i).copied().unwrap_or([0.0, 1.0, 0.0]), cloth, tract);
+        }
+        self.patch.ground.corners.extend(mesh.corners.iter().map(|c| c + first));
+    }
+}
+
+/// One triangle while it is taken apart.
+struct Cutting<'a, 's> {
+    scope: &'a Scope<'s>,
+    net: &'a Net,
+    facet: &'a Facet,
+    up: Lean,
+    looks: [Lean; 3],
+    spread: Spread<'a>,
+    flat: Flat,
+    /// The tract under its middle, for whatever lies in none.
+    tract: TractId,
+}
+
+/// Everything one cuts along, in the patch's own metres.
+struct Lines {
+    side: f64,
+    region: TakenRing,
+    near_border: bool,
+    ponds: Vec<(f64, TakenRing)>,
+    /// Earthworks that go down into the land: over them the ground is taken away.
+    works: Vec<TakenRing>,
+    works_near: Option<Near>,
+    borders: Vec<([f64; 2], [f64; 2])>,
+    borders_near: Option<Near>,
+}
+
+/// Lays the ground and the water of a patch, and tells where fences stand.
+pub(crate) fn lay(scope: &Scope, bench: &Bench, out: &mut Laid) -> Vec<Run> {
+    let net = net::net(scope);
+    let traits = traits(scope, &net);
+    let lines = Lines::of(scope, bench);
+    let mut runs = Vec::new();
+    for k in &net.knots {
+        let t = &mut out.patch.tall_m;
+        *t = [t[0].min(k.up as f32), t[1].max(k.up as f32)];
+    }
+    if out.patch.tall_m[0] > out.patch.tall_m[1] { out.patch.tall_m = [0.0, 0.0]; }
+    for facet in &net.facets {
+        let corners = facet.knots.map(|k| scope.local(net.knots[k as usize].at));
+        let Some(flat) = Flat::of(corners) else { continue };
+        let over = |f: &dyn Fn(&net::Knot) -> f64| flat.lean(facet.knots.map(|k| f(&net.knots[k as usize])));
+        let land = &scope.sight.land;
+        let mut tract = facet.on.and_then(|t| land.terrain.tract.get(t as usize)).copied().unwrap_or(NO_TRACT);
+        if land.tracts.get(tract).is_some_and(|t| !t.into.is_empty()) {
+            // It was split since, and one of its children lies here.
+            let m = scope.sheet(Poly::of(&corners).middle());
+            tract = land.tract_at(Spot::from_m(m[0], m[1])).unwrap_or(tract);
+        }
+        let cutting = Cutting {
+            scope,
+            net: &net,
+            facet,
+            up: over(&|k| k.up),
+            looks: [over(&|k| k.looks[0] as f64), over(&|k| k.looks[1] as f64), over(&|k| k.looks[2] as f64)],
+            spread: Spread::over(facet, flat, &traits),
+            flat,
+            tract,
+        };
+        cutting.take_apart(Poly::of(&corners), &lines, out, &mut runs);
+    }
+    if lines.near_border { beyond(scope, &lines, out); }
+    out.join(&bench.shaped);
+    runs
+}
+
+impl Lines {
+    fn of(scope: &Scope, bench: &Bench) -> Lines {
+        let land = &scope.sight.land;
+        let local = |r: &Ring, ink: GroundInk| TakenRing::of(r, ink, scope.from);
+        let side = side_m(scope.size);
+        let here = [0.0, -side, side, 0.0];
+        let region = local(&land.region.outline, GroundInk::Rock3);
+        // Is any of the patch outside, or close to it?
+        let near_border = region.sides().any(|(a, b)| near::meet(round(a, b, 10.0), here)) || !region.holds([side / 2.0, -side / 2.0]);
+        let ponds = land
+            .lakes
+            .iter()
+            .filter(|(_, p)| p.dam.is_some() && p.since <= scope.when.day && p.edge.bounds().meets(&scope.bounds))
+            .map(|(_, p)| (p.level_m as f64, local(&p.edge, GroundInk::Lake)))
+            .collect();
+
+        let mesh = &bench.shaped;
+        let mut works = Vec::new();
+        for t in mesh.corners.chunks_exact(3) {
+            let mut c: Vec<[f64; 2]> = t.iter().filter_map(|i| mesh.points.get(*i as usize)).map(|p| [p[0] as f64, -p[2] as f64]).collect();
+            if c.len() < 3 { continue; }
+            let twice = (c[1][0] - c[0][0]) * (c[2][1] - c[0][1]) - (c[2][0] - c[0][0]) * (c[1][1] - c[0][1]);
+            // A wall stands on a line and hides no ground. A bank or a rail lies above it.
+            // Only where somebody has dug would the land close over the hole.
+            if twice.abs() < 0.6 { continue; }
+            let low = |p: [f64; 2], up: f64| { let s = scope.sheet(p); up < scope.height(s) - 0.15 };
+            let ups: Vec<f64> = t.iter().filter_map(|i| mesh.points.get(*i as usize)).map(|p| p[1] as f64).collect();
+            let middle = [(c[0][0] + c[1][0] + c[2][0]) / 3.0, (c[0][1] + c[1][1] + c[2][1]) / 3.0];
+            if !low(middle, ups.iter().sum::<f64>() / 3.0) && !c.iter().zip(&ups).any(|(p, up)| low(*p, up + 0.35)) { continue; }
+            if twice < 0.0 { c.swap(1, 2); }
+            works.push(TakenRing { around: super::around(&c), corners: c, ink: GroundInk::Dirt });
+        }
+        let step = (side / 48.0).max(16.0);
+        let works_near = (!works.is_empty()).then(|| {
+            let mut n = Near::over(here, step);
+            for (i, w) in works.iter().enumerate() { n.put(w.around, i as u32); }
+            n
+        });
+
+        let mut borders = Vec::new();
+        if scope.size <= net::LAST_FINE {
+            // Neighbours have the very same corners, so each stretch is met twice.
+            let mut seen: BTreeSet<(Spot, Spot)> = BTreeSet::new();
+            let close = scope.bounds.grown(5.0);
+            for id in &scope.tracts {
+                let edge = &land.tracts[*id].edge;
+                if !edge.bounds().meets(&close) { continue; }
+                for i in 0..edge.0.len() {
+                    let (a, b) = (edge.0[i], edge.0[(i + 1) % edge.0.len()]);
+                    if !base::geo::Bounds::of(&[a, b]).meets(&close) || !seen.insert((a.min(b), a.max(b))) { continue; }
+                    let of = |s: Spot| { let (x, y) = s.m(); scope.local([x, y]) };
+                    borders.push((of(a), of(b)));
+                }
+            }
+        }
+        let borders_near = (!borders.is_empty()).then(|| {
+            let mut n = Near::over(here, step);
+            for (i, (a, b)) in borders.iter().enumerate() { n.put(round(*a, *b, 0.1), i as u32); }
+            n
+        });
+        Lines { side, region, near_border, ponds, works, works_near, borders, borders_near }
+    }
+}
+
+/// Parts some pieces by an outline: what lies inside it, and what outside.
+fn part_by(pieces: Vec<Poly>, ring: &TakenRing, side: Side) -> (Vec<Poly>, Vec<Poly>) {
+    let (mut inside, mut outside) = (Vec::new(), Vec::new());
+    for piece in pieces {
+        if !near::meet(piece.around(), ring.around) {
+            outside.push(piece);
+            continue;
+        }
+        let mut parts = vec![piece];
+        for (a, b) in ring.sides() { parts = part_along(parts, a, b, side); }
+        for p in parts { if holds(&ring.corners, p.middle()) { inside.push(p) } else { outside.push(p) } }
+    }
+    (inside, outside)
+}
+
+fn part_along(parts: Vec<Poly>, a: [f64; 2], b: [f64; 2], side: Side) -> Vec<Poly> {
+    let around = round(a, b, 0.0);
+    if !parts.iter().any(|p| near::meet(p.around(), around)) { return parts; }
+    let Some(line) = Lean::left_of(a, b) else { return parts };
+    let mut next = Vec::with_capacity(parts.len() + 1);
+    for p in parts {
+        if !near::meet(p.around(), around) || !p.is_crossed(a, b) {
+            next.push(p);
+            continue;
+        }
+        let (l, r) = p.cut(&line, side);
+        next.extend(l);
+        next.extend(r);
+    }
+    next
+}
+
+impl Cutting<'_, '_> {
+    fn take_apart(&self, piece: Poly, lines: &Lines, out: &mut Laid, runs: &mut Vec<Run>) {
+        // The patch
+        let side = lines.side;
+        let mut piece = Some(piece);
+        for l in [Lean { east: 1.0, north: 0.0, level: 0.0 }, Lean { east: -1.0, north: 0.0, level: side }, Lean { east: 0.0, north: -1.0, level: 0.0 }, Lean { east: 0.0, north: 1.0, level: side }] {
+            piece = piece.and_then(|p| p.cut(&l, Side::Patch).0);
+        }
+        let Some(piece) = piece else { return };
+        let mut ground = vec![piece];
+        if lines.near_border { ground = part_by(ground, &lines.region, Side::Region).0; }
+        if ground.is_empty() { return; }
+        self.below(&ground, lines, out);
+
+        // Sea and lakes
+        if let Some(w) = self.facet.water {
+            ground = self.drown(ground, w, out);
+        }
+        for (level, ring) in &lines.ponds {
+            let (inside, outside) = part_by(ground, ring, Side::Shore);
+            ground = outside;
+            ground.extend(self.drown(inside, Basin { level: *level, lake: Some(LakeId(0)) }, out));
+        }
+        // Rivers
+        ground = self.rivers(ground, out);
+
+        // What people have dug, heaped up and built on
+        if let Some(near) = &lines.works_near {
+            for w in near.meeting(self.around(&ground)) { ground = part_by(ground, &lines.works[w as usize], Side::Taken).1; }
+        }
+        for ring in self.scope.taken.meeting(self.around(&ground)) {
+            if ground.is_empty() { return; }
+            let (inside, outside) = part_by(ground, ring, Side::Taken);
+            for p in inside { self.put(&p, Cloth::Plain(ring.ink), self.tract, out); }
+            ground = outside;
+        }
+        ground = self.shore(ground, out);
+        if ground.is_empty() { return; }
+
+        if self.scope.size > net::LAST_FINE {
+            for p in ground { self.from_afar(p, out); }
+            return;
+        }
+        // Tracts, and what each is used for
+        if let Some(near) = &lines.borders_near {
+            for b in near.meeting(self.around(&ground)) {
+                let (a, b) = lines.borders[b as usize];
+                ground = part_along(ground, a, b, Side::Tract);
+            }
+        }
+        let mut last: Option<(TractId, Lean, Lean)> = None;
+        for p in ground {
+            let m = self.scope.sheet(p.middle());
+            let tract = self.scope.sight.land.tract_at(Spot::from_m(m[0], m[1])).unwrap_or(self.tract);
+            let Some(plan) = self.scope.plans.get(&tract) else {
+                self.open(p, None, tract, out);
+                continue;
+            };
+            let (u, v) = match last {
+                Some((t, u, v)) if t == tract => (u, v),
+                _ => {
+                    let uv = self.facet.knots.map(|k| { let k = &self.net.knots[k as usize]; plan.uv(k.at, k.natural) });
+                    (self.flat.lean(uv.map(|x| x[0])), self.flat.lean(uv.map(|x| x[1])))
+                }
+            };
+            last = Some((tract, u, v));
+            let mut lots = Vec::new();
+            plan.part(p, &u, &v, &mut lots);
+            for (p, lot, path) in lots {
+                if let Some(lot) = plan.lots.get(lot as usize) { self.lot(p, plan, lot, &path, &u, &v, out, runs); }
+            }
+        }
+    }
+
+    fn around(&self, list: &[Poly]) -> near::Box4 {
+        list.iter().map(|p| p.around()).fold([f64::MAX, f64::MAX, f64::MIN, f64::MIN], |a, b| [a[0].min(b[0]), a[1].min(b[1]), a[2].max(b[2]), a[3].max(b[3])])
+    }
+
+    // ------------------------------------------------------------ water
+
+    /// The bed of a lake or the sea, and the water over it. Gives back what is dry.
+    fn drown(&self, pieces: Vec<Poly>, water: Basin, out: &mut Laid) -> Vec<Poly> {
+        let mut dry = Vec::new();
+        // How deep it is; where people have dug or filled, as they left it.
+        let deep = Lean::even(water.level).less(self.up);
+        for p in pieces {
+            let (over, under) = p.cut(&deep.times(-1.0), Side::Shore);
+            dry.extend(over);
+            let Some(wet) = under else { continue };
+            self.put(&wet, Cloth::Plain(GroundInk::SeaBed), self.tract, out);
+            let tract = self.tract;
+            let (pale, dark) = if water.lake.is_some() { (GroundInk::Shallow, GroundInk::Lake) } else { (GroundInk::Shallow, GroundInk::Deep) };
+            let of = |ink: GroundInk| if water.lake.is_some() { Cloth::Lake { ink, tract } } else { Cloth::Sea { ink, tract } };
+            let (pale, dark) = (out.cloth(of(pale)), out.cloth(of(dark)));
+            // Pale as far as one can wade, then darker and darker, then dark: three clean
+            // zones, and only the middle one changes from corner to corner.
+            let (more, shallow) = wet.cut(&deep.plus(-PALE_TO_M), Side::Zone);
+            if let Some(s) = shallow { self.put_water(&s, &Lean::even(water.level), &|_| pale, tract, out); }
+            let Some(more) = more else { continue };
+            let (most, middling) = more.cut(&deep.plus(-DARK_FROM_M), Side::Zone);
+            let turn = (PALE_TO_M + DARK_FROM_M) / 2.0;
+            if let Some(m) = middling { self.put_water(&m, &Lean::even(water.level), &|c| if deep.at(c) > turn { dark } else { pale }, tract, out); }
+            if let Some(d) = most { self.put_water(&d, &Lean::even(water.level), &|_| dark, tract, out); }
+        }
+        dry
+    }
+
+    fn rivers(&self, pieces: Vec<Poly>, out: &mut Laid) -> Vec<Poly> {
+        let knots = self.facet.knots.map(|k| &self.net.knots[k as usize]);
+        let bank = self.spread.lean(BANK);
+        if !pieces.iter().any(|p| p.corners().iter().any(|c| bank.at(*c) < 12.0)) { return pieces; }
+        let nearest = knots.iter().filter_map(|k| self.scope.courses.bank(k.at)).min_by(|a, b| a.off.total_cmp(&b.off));
+        let Some(nearest) = nearest else { return pieces };
+        let course = &self.scope.courses.list[nearest.course];
+        // A corner that knows of no river takes the level of the one that does.
+        let level = self.flat.lean(knots.map(|k| self.scope.courses.bank(k.at).filter(|b| b.course == nearest.course || b.off < 30.0).map_or(nearest.level, |b| b.level)));
+        let water = out.cloth(Cloth::River { reach: course.reach, tract: self.tract });
+        let rim = (1.2 + course.half * 0.12).min(9.0);
+        let mut dry = Vec::new();
+        for p in pieces {
+            let (land, bed) = p.cut(&bank, Side::Shore);
+            if let Some(bed) = bed {
+                self.put(&bed, Cloth::Plain(GroundInk::Mud), self.tract, out);
+                self.put_water(&bed, &level, &|_| water, self.tract, out);
+            }
+            let Some(land) = land else { continue };
+            // A strip of bare gravel or lush grass at the water's edge.
+            let (land, strip) = land.cut(&bank.plus(-rim), Side::Zone);
+            if let Some(s) = strip { self.put(&s, Cloth::Plain(if course.half > 14.0 { GroundInk::Beach } else { GroundInk::Meadow }), self.tract, out); }
+            dry.extend(land);
+        }
+        dry
+    }
+
+    /// A rim of sand or rock round lakes and the sea.
+    fn shore(&self, pieces: Vec<Poly>, out: &mut Laid) -> Vec<Poly> {
+        let off = self.spread.lean(SHORE);
+        let reach = if self.scope.size > net::LAST_FINE { side_m(self.scope.size) / 160.0 } else { 26.0 };
+        if !pieces.iter().any(|p| p.corners().iter().any(|c| off.at(*c) < reach)) { return pieces; }
+        let bare = self.spread.lean(BARE).plus(0.12);
+        let mut dry = Vec::new();
+        for p in pieces {
+            let (land, rim) = p.cut(&off.plus(-reach), Side::Zone);
+            dry.extend(land);
+            let Some(rim) = rim else { continue };
+            let (rock, sand) = rim.cut(&bare, Side::Zone);
+            if let Some(r) = rock { self.put(&r, Cloth::Plain(self.spread.rock()), self.tract, out); }
+            if let Some(s) = sand { self.put(&s, Cloth::Plain(GroundInk::Beach), self.tract, out); }
+        }
+        dry
+    }
+
+    // ------------------------------------------------------------ land
+
+    fn open(&self, piece: Poly, woods: Option<Lean>, tract: TractId, out: &mut Laid) {
+        self.spread.open(piece, woods, &mut |p, ink| self.put(&p, Cloth::Plain(ink), tract, out));
+    }
+
+    /// From high up one field cannot be told from the next, but farmed country from wild
+    /// can, and where most of the corn is ripe.
+    fn from_afar(&self, piece: Poly, out: &mut Laid) {
+        let mut rest = Some(piece);
+        if self.spread.touches(COUNTRY) {
+            let (farmed, wild) = piece.cut(&self.spread.lean(COUNTRY), Side::Zone);
+            rest = wild;
+            let mix = self.spread.lean(MIX);
+            let mut left = farmed;
+            for (upto, place) in [(0.25, 0.12), (0.5, 0.37), (0.75, 0.63)] {
+                let Some(p) = left else { break };
+                let (more, these) = p.cut(&mix.plus(-upto), Side::Zone);
+                if let Some(t) = these { self.put(&t, self.ploughland(place), self.tract, out); }
+                left = more;
+            }
+            if let Some(p) = left { self.put(&p, self.ploughland(0.88), self.tract, out); }
+        }
+        let Some(p) = rest else { return };
+        let woods = self.spread.touches(FAR_WOODS).then(|| self.spread.lean(FAR_WOODS));
+        self.open(p, woods, self.tract, out);
+    }
+
+    fn ploughland(&self, place: f64) -> Cloth { Cloth::Plough { tract: self.tract, place: (place * 65535.0) as u16 } }
+
+    #[allow(clippy::too_many_arguments)]
+    fn lot(&self, piece: Poly, plan: &Plan, lot: &Lot, path: &Path, u: &Lean, v: &Lean, out: &mut Laid, runs: &mut Vec<Run>) {
+        let tract = plan.tract;
+        let size = self.scope.size;
+        if lot.fence != Fence::None && size <= 2 { self.fence(&piece, plan, lot, u, v, runs); }
+        let mut rest = Some(piece);
+        if let Some((ink, wide)) = lot.fence.foot() {
+            // From further off a hedge is drawn wider, or it would flicker.
+            let wide = wide.max(match size { 0..=2 => 0.0, 3 => 3.6, _ => 6.5 });
+            for (cut, more) in path.cuts() {
+                if !plan.fenced(lot, *cut) { continue; }
+                let Some(p) = rest else { break };
+                let inward = plan.on_ground(*cut, u, v).times(if *more { 1.0 } else { -1.0 });
+                let (inner, foot) = p.cut(&inward.plus(-wide), Side::Zone);
+                if let Some(f) = foot { self.put(&f, Cloth::Plain(ink), tract, out); }
+                rest = inner;
+            }
+        }
+        let Some(p) = rest else { return };
+        match lot.what {
+            Use::Plough => match lot.strips {
+                Some([from, wide]) => self.strips(p, plan, lot, v, from, wide * if size > 2 { 2.4 } else { 1.0 }, out),
+                None => self.put(&p, Cloth::Plough { tract, place: (lot.place * 65535.0) as u16 }, tract, out),
+            },
+            Use::Meadow => self.put(&p, Cloth::Meadow { tract }, tract, out),
+            Use::Orchard => self.put(&p, Cloth::Plain(GroundInk::Meadow), tract, out),
+            Use::Planted => self.put(&p, Cloth::Plain(GroundInk::ForestFloor), tract, out),
+            Use::Pasture => self.open(p, None, tract, out),
+            Use::Wood => self.open(p, self.spread.kept_woods(plan.stock.held as f64), tract, out),
+            Use::Town => {
+                let ink = if lot.outer < 0.4 { GroundInk::Paving } else if lot.outer < 0.75 { GroundInk::Yard } else { GroundInk::Garden };
+                self.put(&p, Cloth::Plain(ink), tract, out)
+            }
+            Use::Wild | Use::Idle | Use::Common | Use::Site | Use::Way | Use::Water => self.open(p, self.spread.wild_woods(), tract, out),
+        }
+    }
+
+    /// An open field in strips, each with a crop of its own.
+    #[allow(clippy::too_many_arguments)]
+    fn strips(&self, piece: Poly, plan: &Plan, lot: &Lot, v: &Lean, from: f64, wide: f64, out: &mut Laid) {
+        let (lo, hi) = piece.corners().iter().fold((f64::MAX, f64::MIN), |(lo, hi), c| { let x = v.at(*c); (lo.min(x), hi.max(x)) });
+        let (first, last) = (((lo - from) / wide).floor() as i64, ((hi - from) / wide).floor() as i64);
+        let mut left = Some(piece);
+        for k in first..=last.min(first + 200) {
+            let Some(p) = left else { return };
+            let (more, strip) = p.cut(&v.plus(-(from + (k + 1) as f64 * wide)), Side::Zone);
+            if let Some(s) = strip {
+                let place = (lot.place + k as f64 * 0.618_034).rem_euclid(1.0);
+                self.put(&s, Cloth::Plough { tract: plan.tract, place: (place * 65535.0) as u16 }, plan.tract, out);
+            }
+            left = more;
+        }
+        if let Some(p) = left { self.put(&p, Cloth::Plough { tract: plan.tract, place: (lot.place * 65535.0) as u16 }, plan.tract, out); }
+    }
+
+    /// Which edges of a piece of a field have a fence on them. Two fields share one.
+    fn fence(&self, piece: &Poly, plan: &Plan, lot: &Lot, u: &Lean, v: &Lean, runs: &mut Vec<Run>) {
+        for (a, b, side) in piece.edges() {
+            let Some(inward) = Lean::left_of(a, b) else { continue };
+            let middle = [(a[0] + b[0]) / 2.0, (a[1] + b[1]) / 2.0];
+            // A step across the edge.
+            let over = [middle[0] - inward.east * 1.5, middle[1] - inward.north * 1.5];
+            let mine = match side {
+                Side::Field(cut) if plan.fenced(lot, cut) => {
+                    let other = plan.lot([u.at(over), v.at(over)]);
+                    let on_more = plan.on_ground(cut, u, v).at(piece.middle()) > 0.0;
+                    on_more || !other.is_some_and(|o| plan.fenced(o, cut))
+                }
+                Side::Tract => {
+                    // Along a stream the water is fence enough.
+                    let at = self.scope.sheet(over);
+                    if self.scope.courses.bank(at).is_some_and(|b| b.off < 8.0) { continue; }
+                    match self.scope.lot_at(at) {
+                        Some((p, o)) => plan.tract < p.tract || o.fence == Fence::None,
+                        None => !self.scope.is_wet(at),
+                    }
+                }
+                _ => false,
+            };
+            if mine { runs.push(Run { a, b, up: [self.up.at(a), self.up.at(b)], fence: lot.fence, tract: plan.tract }); }
+        }
+    }
+
+    // ------------------------------------------------------------ putting down
+
+    fn looks_at(&self, p: [f64; 2]) -> [f32; 3] {
+        let n = self.looks.map(|l| l.at(p));
+        let long = maths::sqrt(n[0] * n[0] + n[1] * n[1] + n[2] * n[2]).max(1.0e-6);
+        n.map(|x| (x / long) as f32)
+    }
+
+    fn put(&self, piece: &Poly, cloth: Cloth, tract: TractId, out: &mut Laid) {
+        let cloth = out.cloth(cloth);
+        flat(Sheet::Ground, piece, &self.up, &|p| self.looks_at(p), &|_| cloth, tract, out);
+        // At the edge of the region one sees that the land was cut out of a planet. The seam
+        // between two patches is hidden by the drawing, which lets the ground hang down there.
+        for (a, b, made) in piece.edges() {
+            if made != Side::Region { continue; }
+            let rock = out.cloth(Cloth::Plain(self.spread.rock()));
+            self.cliff(a, b, rock, tract, out);
+        }
+    }
+
+    fn put_water(&self, piece: &Poly, level: &Lean, cloth: &dyn Fn([f64; 2]) -> u32, tract: TractId, out: &mut Laid) {
+        flat(Sheet::Water, piece, level, &|_| [0.0, 1.0, 0.0], cloth, tract, out);
+    }
+
+    /// The face of the cut round the region, down to below the sea.
+    fn cliff(&self, a: [f64; 2], b: [f64; 2], cloth: u32, tract: TractId, out: &mut Laid) {
+        const FOOT_M: f64 = -60.0;
+        let looks = outward(a, b);
+        let mut at = |p: [f64; 2], up: f64| out.corner(Sheet::Ground, [p[0] as f32, up as f32, -p[1] as f32], looks, cloth, tract);
+        let (ua, ub) = (self.up.at(a), self.up.at(b));
+        let c = [at(a, ua), at(a, FOOT_M.min(ua)), at(b, FOOT_M.min(ub)), at(b, ub)];
+        out.patch.ground.corners.extend([c[0], c[1], c[2], c[0], c[2], c[3]]);
+    }
+
+    /// The ground below the ground: a sheet of plain earth a little deeper, so that where two
+    /// cuts miss each other by a hair one sees earth and not the sky.
+    fn below(&self, pieces: &[Poly], lines: &Lines, out: &mut Laid) {
+        // Where somebody dug, it would lie in the hole.
+        let dug = lines.works_near.as_ref().is_some_and(|n| n.meeting(self.around(pieces)).iter().any(|w| near::meet(lines.works[*w as usize].around, self.around(pieces))));
+        if dug { return; }
+        let cloth = out.cloth(Cloth::Plain(GroundInk::Dirt));
+        let up = self.up.plus(-0.7 * (1u32 << self.scope.size) as f64);
+        for p in pieces { flat(Sheet::Ground, p, &up, &|c| self.looks_at(c), &|_| cloth, self.tract, out); }
+    }
+}
+
+/// Puts a piece down as a fan of triangles. Each has corners of its own, so that no ink runs
+/// into the next.
+fn flat(on: Sheet, piece: &Poly, up: &Lean, looks: &dyn Fn([f64; 2]) -> [f32; 3], cloth: &dyn Fn([f64; 2]) -> u32, tract: TractId, out: &mut Laid) {
+    let mut first = 0;
+    let n = piece.corners().len() as u32;
+    for (i, p) in piece.corners().iter().enumerate() {
+        let k = out.corner(on, [p[0] as f32, up.at(*p) as f32, -p[1] as f32], looks(*p), cloth(*p), tract);
+        if i == 0 { first = k; }
+    }
+    let corners = match on { Sheet::Ground => &mut out.patch.ground.corners, Sheet::Water => &mut out.patch.water.corners };
+    for i in 1..n.saturating_sub(1) { corners.extend([first, first + i, first + i + 1]); }
+}
+
+/// Away from a piece at its edge from a to b, level.
+fn outward(a: [f64; 2], b: [f64; 2]) -> [f32; 3] {
+    Lean::left_of(a, b).map_or([0.0, 1.0, 0.0], |l| [-l.east as f32, 0.0, l.north as f32])
+}
+
+/// The sea round the region. It is like a model on a table: where the land was cut out the
+/// water begins, pale along the cut and dark beyond.
+fn beyond(scope: &Scope, lines: &Lines, out: &mut Laid) {
+    let here = [0.0, -lines.side, lines.side, 0.0];
+    let close = lines.region.sides().any(|(a, b)| near::meet(round(a, b, 4000.0), here));
+    let n = if close { 32 } else { 1 };
+    let step = lines.side / n as f64;
+    let land = &scope.sight.land;
+    let (pale, dark) = (out.cloth(Cloth::Plain(GroundInk::Shallow)), out.cloth(Cloth::Plain(GroundInk::Deep)));
+    // As deep as the sea is at the nearest spot of the cut, and deeper further out.
+    let deep = |p: [f64; 2]| -> f64 {
+        let mut best = (f64::MAX, p);
+        for (a, b) in lines.region.sides() {
+            let (far, t) = near::off_stretch(a, b, p);
+            if far < best.0 { best = (far, [maths::lerp(a[0], b[0], t), maths::lerp(a[1], b[1], t)]); }
+        }
+        let s = scope.sheet(best.1);
+        let bed = land.terrain.height_at(Spot::from_m(s[0], s[1])).unwrap_or(0.0);
+        (-bed).max(0.0) + best.0 / 130.0
+    };
+    for j in 0..n {
+        for i in 0..n {
+            let (x, y) = (i as f64 * step, -((j + 1) as f64) * step);
+            let square = Poly::of(&[[x, y], [x + step, y], [x + step, y + step], [x, y + step]]);
+            for p in part_by(vec![square], &lines.region, Side::Region).1 {
+                flat(Sheet::Water, &p, &Lean::even(0.0), &|_| [0.0, 1.0, 0.0], &|c| if deep(c) > DARK_FROM_M { dark } else { pale }, NO_TRACT, out);
+            }
+        }
+    }
+}

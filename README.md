@@ -1,0 +1,115 @@
+# Isolated State
+
+A simulation of three hundred years of economic history on a small planet, shown as a toy
+diorama. The player makes a planet, picks a piece of it, and watches farms, towns, mines,
+works and railways come out of the ground. Nothing on the map is placed by a script: each
+thing is there because somebody in the region chose it, for a reason the player can find.
+
+Designed by Stella. The program is written in Rust, without a game engine.
+
+## How it stands
+
+**This is a first draft of the whole program, and nothing in it has been compiled or run.**
+The definitions that join the parts were checked by the compiler before anything was written
+behind them. What stands behind them was written in one go by several builders working at the
+same time. Expect the first compile to find many small faults, and the first run to find
+larger ones. No number has been fitted yet; that comes last, over many histories at once.
+
+Not here yet:
+
+- **The drawn houses, works, trees and trains.** `crates/kit` puts up bare blocks of the
+  right size until they are brought over from the earlier version.
+- **The recorded sounds.** The mixing is written. A sound that is missing is silent.
+- **The physics screen,** which is meant to come last of all.
+
+## Running it, once it compiles
+
+It needs [Rust](https://rustup.rs) and a graphics card. Run it from this folder. The first
+build fetches other people's libraries and takes several minutes. Play with `--release`:
+without it the years pass many times slower.
+
+```
+cargo run --release --bin isolated-state      the game
+cargo run --release --bin iso-run -- help     the game without a person
+```
+
+`iso-run` begins a game from given settings, lives it to a year, prints its figures, takes
+pictures of it and tries single parts alone. Each command explains itself with `--help`.
+
+| Command | What it does |
+|---|---|
+| `check` | Does it work at all? A small planet, a region, five years. **Run this after every change** |
+| `planet`, `look` | Makes a planet; says what it, a place or a region is like |
+| `run` | Lives to a year. Figures, the books, limits that decided, seconds and a fingerprint for each year |
+| `compare` | Lays two runs side by side: when they part, by how much, and whether that is more than chance |
+| `view` | Takes a picture of a place on a day, with any map over it |
+| `edits` | How to write down changes for a run, by name and date |
+| `figures` | Lists everything a run can print |
+| `market` | The market alone: three made-up towns and one good |
+| `matter` | What the facts come to: every good, and what cannot be made |
+| `showroom` | Every piece beside a house, on one sheet |
+
+A first round, from the quickest to the slowest:
+
+```
+iso-run matter
+iso-run market --shock harvest
+iso-run showroom --out showroom.svg
+iso-run check
+iso-run run --to 1800 --books --limits --out a.csv
+```
+
+Planets and games made by `iso-run` lie in `saves/trials/`, apart from the player's own. Those are
+kept in `Isolated State` under the computer's folder for programs (on Windows
+`%LOCALAPPDATA%`), or in a folder `saves` beside the program if there is one. The settings,
+the log and a file for every fault are there too.
+
+## What is where
+
+| Folder | What it holds |
+|---|---|
+| `isolated-state-design/` | What the game is. Twenty-one pages and some pictures of the earlier version. They decide |
+| `crates/` | The program, one folder for each part |
+| `facts/` | Everything the world is made of and everything given about people: goods, recipes, ideas, laws, ways, crops. One more of anything is one more entry here |
+| `words/en/` | Every word the player reads. No sentence stands in the code |
+| `saves/trials/` | What `iso-run` has made. Can be thrown away |
+
+The parts, from the ground up. Each may use only those before it:
+
+```
+base  facts            numbers, names, chance / what can be made of what
+matter  planet         worked out before a game begins
+land  ways  books      three ledgers: ground, ways, coin and goods and promises
+market  board  cost    how a price comes about / what all can see / what a thing costs
+people works fields trade building towns banks state knowing     nine parts that decide
+world  record  game    a day / what has happened / histories, undo, saving
+kit  scene  draw       pieces / what stands where / the graphics card
+ui  views  screens  sound  app
+```
+
+`facts/` and `words/` are built into the program, so a change to them needs a new build.
+`iso-run matter --facts facts` tries changed facts without one.
+
+## Where to begin reading
+
+1. `isolated-state-design/01-the-game.md` and `02-principles.md`: what it is for, and the
+   rules every other page obeys.
+2. `ARCHITECTURE.md`: how the program is divided, why, and what would be hard to change.
+3. `crates/board/src/lib.rs`: how nine parts work together without knowing each other.
+4. The `lib.rs` of any part. It is the part's door: what it knows, what it does not know,
+   and what it promises.
+5. `TREATIES.md`: what was settled between two parts. Where the code disagrees, it is wrong.
+
+Whoever is going to write something also reads `BUILDERS.md`, and for the facts
+`facts/README.md`.
+
+| To change | Go to |
+|---|---|
+| A good, a recipe, a law, an idea | `facts/`, and its name in `words/en/` |
+| How prices come about | `crates/market` |
+| What one kind of actor does | that one of the nine parts, and no other |
+| The order of a day | `crates/world` |
+| A map view or a graph | `crates/views` |
+| A page on the screen | `crates/screens/src/pages/` |
+| How a thing looks | `crates/kit` for its shape, `crates/draw` for colour and light |
+| A command of `iso-run` | `crates/app/src/alone/`, one file for each |

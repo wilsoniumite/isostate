@@ -1,0 +1,14 @@
+# What the running of a game says of itself: what it is doing while the player waits, and
+# what has gone wrong. {0} is a day, a year or the words of the computer.
+
+"game.busy.going_back" = "Going back to {0}"
+"tip.game.busy.going_back" = "Each year is kept on the disc as it ended. The nearest one before that day is being fetched."
+"game.busy.living_again" = "Living on to {0}"
+"tip.game.busy.living_again" = "The days since the change are lived again, one by one. Pause stops here and makes this day the present."
+"game.busy.fetching" = "Fetching {0}"
+"tip.game.busy.fetching" = "That year is being fetched from the disc. The years looked at last are at hand at once."
+
+"game.trouble.disc" = "Cannot be kept"
+"tip.game.trouble.disc" = "The computer could not write to the disc: {0}. The game goes on, but what happens now is lost when it ends."
+"game.trouble.beside" = "A compared history stopped"
+"tip.game.trouble.beside" = "Its books did not balance after {0}. It stays at that day, and the played history goes on."

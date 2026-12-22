@@ -1,0 +1,536 @@
+//! Merchants and carriers (design pages 8 and 10).
+//!
+//! Knows: each merchant house, its shelves, what is on the road, and what a carter, a
+//! bargeman, a railway and a lorry cost.
+//! Does not know: why a price is low.
+//! Decides: for each sack, sell it here now, keep it, or send it elsewhere.
+//! Offers: what is on its shelves. Wants: goods where they are cheap, vehicles, hands,
+//! safe loans.
+//! Writes: `rates`, `routes`, `flows`.
+//!
+//! # How trade goes
+//!
+//! A **house** ([`house`]) is a family's business in one town, with a desk at home and one in
+//! each town it deals with. On the weekday on which a good meets in a town, whoever has a
+//! shelf for it there thinks again what a sack is worth ([`sack`]), offers and buys; in the
+//! evening it sends on what is missing elsewhere ([`sending`]). Once a month it looks round
+//! for something new ([`looking`]). Goods on the road have left the first store and are in
+//! the second, but under seal until the day on which they come.
+//!
+//! The **carriers** of a town ([`carrier`]) are paid by the merchants and pay hands, feed,
+//! fuel, vehicles and tolls. What they cost ([`fares`]) is what `rates` says; routes over
+//! the net ([`legs`]) follow from it.
+//!
+//! Houses and carriers both are `Party::Merchant`; [`house::Seat`] says which is which.
+//!
+//! A district that comes under another town changes nothing here: merchants own no tracts,
+//! and see the farms again as buyers and sellers in the other town.
+//!
+//! What goes by wire or pipe is no matter of merchants. Joined towns are one market for it, and
+//! `world` holds that.
+
+mod card;
+mod carrier;
+mod check;
+mod common;
+mod fares;
+mod flows;
+mod founding;
+mod given;
+mod house;
+mod legs;
+mod looking;
+mod purses;
+mod sack;
+mod seasons;
+mod sending;
+
+pub use given::GIVENS;
+
+use base::keep::Unreadable;
+use base::*;
+use board::{Board, Call, Card, Done, EditWhat, Look, Night, Opening, Part, Thing, Tray};
+use books::{BookAct, BookDone, Why};
+use carrier::{Carrier, Job};
+use common::{Common, Hauler};
+use facts::{Medium, Travels, Ware};
+use flows::{Flows, Passing};
+use house::{Event, House, Out, RUN, Seat};
+use rayon::prelude::*;
+use serde::{Deserialize, Serialize};
+use std::sync::Arc;
+use ways::{NodeWhat, Reaching, RoutesFrom, WayAct, WayDone};
+
+/// All that this part remembers. Its insides are its own.
+#[derive(Clone, Debug, Default, Serialize, Deserialize)]
+pub struct Trade {
+    seats: Table<MerchantId, Seat>,
+    houses: Vec<House>,
+    carriers: Vec<Carrier>,
+    common: Common,
+    flows: Flows,
+    /// What was looked up today and is not yet on the board. Gone by tomorrow.
+    #[serde(skip)]
+    fresh: Fresh,
+}
+
+#[derive(Clone, Debug, Default)]
+struct Fresh {
+    routes: Vec<(TownId, Arc<RoutesFrom>)>,
+    reach: Option<Arc<Table<TractId, Reaching>>>,
+}
+
+/// Houses thought through together on one thread.
+const BATCH: usize = 32;
+
+impl Trade {
+    /// As it stands when the old country is laid out. Purses, stores and sites are asked
+    /// for on the tray like everything else.
+    pub fn open(look: &Look, opening: &Opening, tray: &mut Tray) -> Self { Trade::begin(look, opening, tray) }
+
+    /// Things the houses of a day did to what all of them share.
+    pub(crate) fn settle(&mut self, look: &Look, events: Vec<Event>, tray: &mut Tray) {
+        for e in events {
+            match e {
+                Event::Sent { from, to, good, tonnes } => {
+                    let Some(at) = self.common.hauler(from).map(|h| h.at as usize) else { continue };
+                    if let Some(leg) = self.common.goes(look, from, to, good) {
+                        self.carriers[at].take_on(look, leg, good, tonnes);
+                    }
+                }
+                Event::Road { town, good, by } => {
+                    let c = self.common.crowd_mut(town, good);
+                    c.road = (c.road + by).max(0.0);
+                }
+                Event::Shelf { town, good, by } => {
+                    let c = self.common.crowd_mut(town, good);
+                    c.shelves = (c.shelves as i32 + by).max(0) as u16;
+                }
+                Event::Part { parent, desk, family } => self.part(look, parent, desk, family, tray),
+                Event::Ends { house, why } => self.wind_up(look, house, None, why, tray),
+                Event::SeeksOwner => self.common.seeks_owners = true,
+            }
+        }
+    }
+
+    fn gather(&mut self, look: &Look, outs: Vec<Out>, tray: &mut Tray) {
+        for out in outs {
+            tray.join(out.tray);
+            self.settle(look, out.events, tray);
+        }
+    }
+
+    fn mind_carriers(&mut self, look: &Look, tray: &mut Tray) {
+        let common = &self.common;
+        let outs: Vec<Out> = self
+            .carriers
+            .par_iter_mut()
+            .with_min_len(4)
+            .map(|c| {
+                let mut out = Out::default();
+                if c.gone.is_none() {
+                    c.day(look, common, &mut out);
+                }
+                out
+            })
+            .collect();
+        self.gather(look, outs, tray);
+        self.common.rates = fares::usual(look, &self.common, &self.carriers);
+        // How much a road can pass depends on who goes there, so the ways are told of it.
+        let named: Vec<u8> = self.common.rates.by_kind.rows().iter().map(|r| r.carrier).collect();
+        if named != self.common.named {
+            tray.way(Party::Nobody, 0, WayAct::Carriers { on: named.iter().enumerate().map(|(k, c)| (WayKindId::new(k), *c)).collect() });
+            self.common.named = named;
+        }
+        for h in self.common.haulers.rows_mut() {
+            *h = None;
+        }
+        for (at, c) in self.carriers.iter().enumerate() {
+            if let (true, Some(purse), Some(row)) = (c.stands(), c.purse, self.common.haulers.get_mut(c.town)) {
+                *row = Some(Hauler { purse, at: at as u32, wait_days: c.wait_days, rush: c.rush(look) as f32 });
+            }
+        }
+    }
+
+    /// The ways out of the towns whose day it is, and what their merchants keep of them.
+    fn find_ways(&mut self, look: &Look) {
+        let every = look.given(&given::ROUTES_DAYS) as i32;
+        let none = |t: TownId| look.board.routes.get(t).is_none_or(|r| r.loads.is_empty());
+        let due: Vec<TownId> = look
+            .board
+            .towns_alive()
+            .filter(|(t, line)| none(*t) || self.common.stale.contains(t) || look.turn(line.key, every, "routes"))
+            .map(|(t, _)| t)
+            .collect();
+        self.common.stale.clear();
+        self.fresh.routes = legs::search(look, &self.common, &due, Travels::Sacks);
+        // Pipes are a net of their own, where there are any.
+        let pipes = !due.is_empty() && look.ways.links.iter().any(|(_, l)| l.closed.is_none() && look.facts.way_kinds[l.kind].medium == Medium::Pipe);
+        let piped = if pipes { legs::search(look, &self.common, &due, Travels::Pipe) } else { Vec::new() };
+
+        // The same ways cost something else when the carriers have reckoned afresh.
+        let common = &self.common;
+        let fresh = &self.fresh.routes;
+        let carriers = &self.carriers;
+        let again: Vec<(usize, TownId)> = carriers.iter().enumerate().filter(|(_, c)| c.gone.is_none() && (c.repriced || due.contains(&c.town))).map(|(i, c)| (i, c.town)).collect();
+        let found: Vec<(TownId, Vec<legs::Leg>)> = again
+            .par_iter()
+            .map(|(at, town)| {
+                let fares = &carriers[*at].fares;
+                let new = fresh.iter().find(|f| f.0 == *town).map(|f| &f.1);
+                let mut legs = match new.or_else(|| look.board.routes.get(*town)) {
+                    Some(routes) => legs::legs(look, common, fares, *town, routes, false),
+                    None => Vec::new(),
+                };
+                match piped.iter().find(|p| p.0 == *town) {
+                    Some((_, routes)) => legs.extend(legs::legs(look, common, fares, *town, routes, true)),
+                    // Not looked for today: what is known of pipes stands.
+                    None if !due.contains(town) => legs.extend(common.legs.get(*town).into_iter().flatten().filter(|l| l.pipe).cloned()),
+                    None => {}
+                }
+                (*town, legs)
+            })
+            .collect();
+        for (town, legs) in found {
+            if let Some(row) = self.common.legs.get_mut(town) {
+                *row = legs;
+            }
+        }
+    }
+
+    fn sweep(&mut self, look: &Look) {
+        let every = look.given(&given::REACH_DAYS) as i32;
+        let towns = look.board.towns_alive().count();
+        // It looks at every field in the region, so new ways are gathered for a while first.
+        let every = if self.common.new_ways { every / 3 } else { every };
+        if towns > 0 && self.common.swept.is_none_or(|d| look.day - d >= every) {
+            self.fresh.reach = Some(legs::sweep(look, &self.common));
+            self.common.swept = Some(look.day);
+            self.common.new_ways = false;
+        }
+    }
+
+    fn mind_houses(&mut self, look: &Look, tray: &mut Tray) {
+        let common = &self.common;
+        let outs: Vec<Out> = self
+            .houses
+            .par_chunks_mut(BATCH)
+            .map(|houses| {
+                let mut out = Out::default();
+                for h in houses {
+                    if h.gone.is_none() { h.day(look, common, &mut out) } else { h.after_end(look, common, &mut out) }
+                }
+                out
+            })
+            .collect();
+        self.gather(look, outs, tray);
+    }
+
+    /// What others called. New purses first, since they may be needed at once.
+    fn hear_calls(&mut self, look: &Look, done: &Done, tray: &mut Tray) {
+        for call in &done.calls {
+            match call {
+                Call::Opened { owner: Party::Merchant(id), purse, store } => self.opened(look, *id, *purse, *store, tray),
+                Call::TownFounded { town } => self.town_founded(look, *town, tray),
+                Call::TownGone { town, into } => self.town_gone(look, *town, *into, tray),
+                Call::Failed { who: Party::Merchant(id), to, .. } => self.failed(look, *id, *to, tray),
+                // A way made better. One that is new was heard of on the day it was laid.
+                Call::Built { link: Some(link), .. } if look.ways.links.get(*link).is_some_and(|l| look.day - l.opened > 1) => self.hear_way(look, *link),
+                _ => {}
+            }
+        }
+    }
+
+    /// A way has opened, whoever laid it. Those who live at its ends hear of it at once,
+    /// everybody else in time.
+    fn hear_way(&mut self, look: &Look, link: LinkId) {
+        self.common.new_ways = true;
+        let Some(link) = look.ways.links.get(link) else { return };
+        for end in link.ends {
+            let Some(node) = look.ways.nodes.get(end) else { continue };
+            let near = match node.what {
+                NodeWhat::Town(town) => Some(town),
+                _ => look.board.towns_alive().min_by(|a, b| a.1.middle.far(node.at).total_cmp(&b.1.middle.far(node.at)).then(a.0.cmp(&b.0))).map(|n| n.0),
+            };
+            self.common.stale.extend(near);
+        }
+    }
+
+    /// Coin that partners put into a house is no gain of it.
+    fn hear_partners(&mut self, done: &Done) {
+        for h in self.houses.iter_mut().filter(|h| h.asked.is_some()) {
+            let put_in: Coin = done.came_to(h.party()).iter().filter(|r| r.why == Why::Founded).map(|r| r.coin).sum();
+            h.paid_out -= put_in.to_f64() as f32;
+        }
+    }
+
+    /// What the books made of yesterday evening's and this morning's acts.
+    fn hear_books(&mut self, look: &Look, done: &Done, passing: &mut Passing, tray: &mut Tray) {
+        let mut events = Vec::new();
+        for (who, tag, what) in &done.book {
+            let (Party::Merchant(id), true) = (*who, *tag != 0) else { continue };
+            match (self.seats.get(id).copied(), what) {
+                (Some(Seat::Carrier(at)), BookDone::Ran(share)) if *tag == RUN => self.carriers[at as usize].ran(*share),
+                (Some(Seat::House(at)), BookDone::Moved(_) | BookDone::Refused) if *tag < RUN => {
+                    let moved = if let BookDone::Moved(a) = what { *a } else { Amount::NONE };
+                    let h = &mut self.houses[at as usize];
+                    let Some(trip) = h.left(look, *tag, moved, &mut events) else { continue };
+                    let (from, to) = (h.desks[trip.from as usize].town, h.desks[trip.to as usize].town);
+                    self.flows.add(trip.good, from, to, trip.amount, trip.coin);
+                    self.on_the_way(look, from, to, trip.good, trip.amount, passing);
+                }
+                _ => {}
+            }
+        }
+        self.settle(look, events, tray);
+    }
+
+    /// Spreads a load over the ways it takes, and notes the tolls.
+    fn on_the_way(&mut self, look: &Look, from: TownId, to: TownId, good: GoodId, amount: Amount, passing: &mut Passing) {
+        let tonnes = amount.to_f64() * self.common.load_t[good] as f64;
+        let pipe = self.common.goes(look, from, to, good).is_some_and(|l| l.pipe);
+        // On the board from here to there, or from there to here and read backwards.
+        let on_board = |a: TownId, b: TownId| look.board.routes.get(a).and_then(|r| r.loads.get(b)).and_then(|r| r.as_ref()).map(|r| r.links.as_slice());
+        let in_pipe = |a: TownId, b: TownId| self.common.legs.get(a).and_then(|l| l.iter().find(|l| l.pipe && l.to == b.0)).map(|l| l.links.as_slice());
+        let find = |a: TownId, b: TownId| if pipe { in_pipe(a, b) } else { on_board(a, b) };
+        let Some((links, turned)) = find(from, to).map(|l| (l, false)).or_else(|| find(to, from).map(|l| (l, true))) else { return };
+        let hauler = self.common.hauler(from).map(|h| h.at as usize);
+        for (id, forth) in links {
+            passing.pass(*id, *forth != turned, tonnes, 0.0);
+            let Some(link) = look.ways.links.get(*id) else { continue };
+            let toll = link.toll[0].to_f64() * link.length_m / 1000.0 * tonnes;
+            if let (true, Some(at)) = (toll > 0.0, hauler) {
+                self.carriers[at].tolls.push((*id, toll as f32));
+            }
+        }
+    }
+
+    /// Everything bought and sold today.
+    fn hear_trades(&mut self, look: &Look, done: &Done, passing: &mut Passing, tray: &mut Tray) {
+        for t in &done.trades {
+            let ware = look.facts.wares[t.ware];
+            if let Party::Merchant(id) = t.seller {
+                match (self.seats.get(id).copied(), ware) {
+                    (Some(Seat::House(at)), Ware::Good(good)) => {
+                        let counter = self.common.counter_h[good];
+                        self.houses[at as usize].sold(look, t.town, good, t.amount, if matches!(t.buyer, Party::Group(_)) { counter } else { 0.0 });
+                    }
+                    (Some(Seat::Carrier(at)), Ware::Good(good)) if Some(good) == self.common.journeys => {
+                        self.carriers[at as usize].sold += t.amount.to_f64() as f32;
+                        self.travel(look, at as usize, t.amount.to_f64(), passing);
+                    }
+                    _ => {}
+                }
+            }
+            if let Party::Merchant(id) = t.buyer {
+                match (self.seats.get(id).copied(), ware, t.deal) {
+                    (Some(Seat::House(at)), Ware::Good(good), _) => {
+                        let service = self.common.services.iter().position(|s| *s == Some(good));
+                        let h = &mut self.houses[at as usize];
+                        match service {
+                            Some(i) => h.served(t.town, i, good, t.amount, tray),
+                            None => h.bought(look, t.town, good, t.amount, t.coin),
+                        }
+                    }
+                    (Some(Seat::House(at)), Ware::Loan(_), Some(deal)) => self.houses[at as usize].loans.push(deal),
+                    (Some(Seat::House(at)), Ware::Room(_), Some(deal)) => {
+                        let h = &mut self.houses[at as usize];
+                        if let Some(d) = h.desk_in(t.town) {
+                            h.desks[d].rooms.push(deal);
+                        }
+                    }
+                    (Some(Seat::Carrier(at)), Ware::Hours(trade), Some(deal)) => {
+                        let until = look.books.deal(deal).until.unwrap_or(look.day + look.given(&given::JOB_DAYS) as i32);
+                        self.carriers[at as usize].jobs.push(Job { deal, trade, hours: t.amount.to_f64() as f32, until });
+                    }
+                    _ => {}
+                }
+            }
+        }
+    }
+
+    /// People who bought a journey, spread over the towns they are likely to go to: many to
+    /// a large town, few to a distant one.
+    fn travel(&mut self, look: &Look, at: usize, km: f64, passing: &mut Passing) {
+        let town = self.carriers[at].town;
+        let Some(routes) = look.board.routes.get(town) else { return };
+        for (there, a_km) in legs::journeys(look, &self.common, town) {
+            let Some(route) = routes.people.get(there).and_then(|r| r.as_ref()) else { continue };
+            let people = km * a_km;
+            for (id, forth) in &route.links {
+                passing.pass(*id, *forth, 0.0, people);
+                passing.pass(*id, !*forth, 0.0, people);
+                let Some(link) = look.ways.links.get(*id) else { continue };
+                let toll = link.toll[1].to_f64() * link.length_m / 1000.0 * people * 2.0;
+                if toll > 0.0 {
+                    self.carriers[at].tolls.push((*id, toll as f32));
+                }
+            }
+        }
+    }
+}
+
+impl House {
+    /// One day of a merchant.
+    pub(crate) fn day(&mut self, look: &Look, common: &Common, out: &mut Out) {
+        self.arrivals(look, out);
+        let today = look.day.of_week() as u8;
+        let mut wishes = Vec::new();
+        for at in 0..self.shelves.len() {
+            if self.shelves[at].weekday == today {
+                wishes.extend(self.market_day(at, look, common, out));
+            }
+        }
+        self.spend(wishes, look, out);
+        self.errands(look, common, out);
+        if today == self.reckons {
+            self.reckon(look, common, out);
+        }
+        if look.turn(self.key, look.given(&given::LOOKS_DAYS) as i32, "look round") {
+            self.look_round(look, common, out);
+        }
+        if look.turn(self.key, base::calendar::DAYS_IN_YEAR, "stock taking") {
+            self.stock_taking(look, common, out);
+        }
+    }
+
+    /// The evening of a market day: what lies here and is missing elsewhere goes on its way.
+    fn evening(&mut self, look: &Look, common: &Common, out: &mut Out) {
+        let today = look.day.of_week() as u8;
+        for at in 0..self.shelves.len() {
+            if self.shelves[at].weekday == today {
+                self.send_on(at, look, common, out);
+            }
+        }
+    }
+
+    fn sold(&mut self, look: &Look, town: TownId, good: GoodId, amount: Amount, counter_h: f32) {
+        let Some(d) = self.desk_in(town) else { return };
+        if let Ok(s) = self.find(good, d as u8) {
+            self.shelves[s].sold += amount.to_f64() as f32;
+            self.shelves[s].stirred = look.day;
+        }
+        self.desks[d].due[0] += amount.to_f64() as f32 * counter_h;
+    }
+
+    fn bought(&mut self, look: &Look, town: TownId, good: GoodId, amount: Amount, coin: Coin) {
+        let Some(d) = self.desk_in(town) else { return };
+        let Ok(s) = self.find(good, d as u8) else { return };
+        let s = &mut self.shelves[s];
+        let (new, each) = (amount.to_f64(), coin.to_f64() / amount.to_f64().max(1e-9));
+        // What lies there already was bought at the old price.
+        let old = (s.want as f64 - new).max(new);
+        s.paid = if s.paid > 0.0 { ((s.paid as f64 * old + each * new) / (old + new)) as f32 } else { each as f32 };
+        s.stirred = look.day;
+    }
+
+    /// A clerk or a shop hand has come and done the work: it is used on the spot.
+    fn served(&mut self, town: TownId, service: usize, good: GoodId, amount: Amount, tray: &mut Tray) {
+        let Some(d) = self.desk_in(town) else { return };
+        let due = &mut self.desks[d].due[service];
+        *due = (*due - amount.to_f64() as f32).max(0.0);
+        if let Some(store) = self.desks[d].store {
+            tray.book(self.party(), 0, BookAct::Run { store, takes: vec![(good, amount)], gives: Vec::new(), why: Why::UsedUp });
+        }
+    }
+}
+
+impl Part for Trade {
+    fn name(&self) -> &'static str { "trade" }
+    fn givens(&self) -> &'static [&'static Given] { GIVENS }
+
+    fn act(&mut self, look: &Look, tray: &mut Tray) {
+        self.fresh = Fresh::default();
+        self.common.wake(look);
+        self.mind_carriers(look, tray);
+        self.find_ways(look);
+        self.sweep(look);
+        self.mind_houses(look, tray);
+    }
+
+    fn hear(&mut self, look: &Look, done: &Done, tray: &mut Tray) {
+        let mut passing = Passing::default();
+        self.hear_calls(look, done, tray);
+        for (_, _, answer) in &done.ways {
+            if let Ok(WayDone::Link(link)) = answer {
+                self.hear_way(look, *link);
+            }
+        }
+        self.hear_partners(done);
+        self.hear_books(look, done, &mut passing, tray);
+        self.hear_trades(look, done, &mut passing, tray);
+        let common = &self.common;
+        let outs: Vec<Out> = self
+            .houses
+            .par_chunks_mut(BATCH)
+            .map(|houses| {
+                let mut out = Out::default();
+                for h in houses.iter_mut().filter(|h| h.gone.is_none()) {
+                    h.evening(look, common, &mut out);
+                }
+                out
+            })
+            .collect();
+        self.gather(look, outs, tray);
+        self.flows.turn();
+        passing.tell(look, |act| tray.way(Party::Nobody, 0, act));
+    }
+
+    fn post(&self, night: &Night, board: &mut Board) {
+        let _ = night;
+        board.rates = self.common.rates.clone();
+        let towns = self.fresh.routes.iter().map(|r| r.0.index() + 1).max().unwrap_or(0).max(board.towns.len());
+        board.routes.grow_to(towns, Arc::new(RoutesFrom::default()));
+        for (town, routes) in &self.fresh.routes {
+            board.routes[*town] = routes.clone();
+        }
+        if let Some(reach) = &self.fresh.reach {
+            board.reach = reach.clone();
+        }
+        board.flows = self.flows.page();
+    }
+
+    fn edit(&mut self, look: &Look, edit: &EditWhat, tray: &mut Tray) -> bool {
+        match edit {
+            EditWhat::ForbidTrade { town, good, forbid } => {
+                if !common::alive(look, *town) {
+                    return false;
+                }
+                if *forbid {
+                    self.common.forbidden.insert((*town, *good));
+                } else {
+                    self.common.forbidden.remove(&(*town, *good));
+                }
+                true
+            }
+            // Goods from nowhere go onto the shelf of whoever deals in them.
+            EditWhat::GiveGoods { town, good, amount } => {
+                let common = &self.common;
+                let family = common.family_of.get(*good).copied();
+                let deals = |h: &House| family.is_some_and(|f| h.families.contains(&f));
+                let Some(h) = self
+                    .houses
+                    .iter_mut()
+                    .filter(|h| h.gone.is_none() && h.home() == *town && h.desks[0].store.is_some())
+                    .max_by(|a, b| deals(a).cmp(&deals(b)).then(a.worth.total_cmp(&b.worth)).then(b.id.cmp(&a.id)))
+                else {
+                    return false;
+                };
+                let Some(store) = h.desks[0].store else { return false };
+                let mut events = Vec::new();
+                h.shelf_for(look, *good, 0, &mut events);
+                let what = vec![(*good, Amount(amount.0.abs()))];
+                let (takes, gives) = if amount.0 < 0 { (what, Vec::new()) } else { (Vec::new(), what) };
+                tray.book(Party::Hand, 0, BookAct::Run { store, takes, gives, why: Why::ByHand });
+                self.settle(look, events, tray);
+                true
+            }
+            _ => false,
+        }
+    }
+
+    fn card(&self, look: &Look, thing: Thing) -> Option<Card> { card::card(self, look, thing) }
+    fn check(&self, look: &Look) -> Vec<String> { check::check(self, look) }
+    fn keep(&self) -> Vec<u8> { base::keep::to_bytes(self) }
+    fn fetch(&mut self, bytes: &[u8]) -> Result<(), Unreadable> { *self = base::keep::from_bytes(bytes)?; Ok(()) }
+}

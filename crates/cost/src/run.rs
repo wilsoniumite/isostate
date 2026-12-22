@@ -1,0 +1,266 @@
+//! One run of a recipe by somebody in particular: their skill, their size, their river,
+//! their patience.
+//!
+//! Every price asked by a maker and every founder's sum comes from here. An owner looks at
+//! the whole run: what everything it makes brings in, against everything it takes (design
+//! page 6). What falls off beside the main product counts at the price it has here. What
+//! nobody wants counts nothing, until somebody finds a use for it.
+
+use crate::bill::{Raised, crew_grows, ground_for, stands_on};
+use crate::given::*;
+use crate::hands::Crew;
+use crate::packed::{Flat, NO_FIRE, Packed, Work};
+use crate::power::{fire, wheels};
+use crate::sum::{Patience, Size, Sum};
+use crate::town::{Reckon, Shelf, Town};
+use crate::{RunAsk, RunCost};
+use base::*;
+use board::Look;
+use facts::{Recipe, Task};
+
+/// `built_for` is the fuel that a plant's grate was built for, where it stands already.
+pub(crate) fn run(town: &Town, ask: &RunAsk, built_for: Option<GoodId>) -> Option<RunCost> {
+    let facts = town.facts();
+    let packed = town.packed;
+    let r = facts.recipes.get(ask.recipe)?;
+    let flat = packed.recipes.get(ask.recipe.index())?;
+    if r.forbidden || r.makes.is_empty() {
+        return None;
+    }
+    let ideas = flat.knows.of(&packed.ideas);
+    let skill = match ask.skill {
+        // Whoever says how well they do it knows how it is done, whatever the town knows.
+        Some(skill) => skill.clamp(0.0, 1.0),
+        None if town.knows(ideas) => town.skill(ideas),
+        None => return None,
+    };
+    let practice = Practice::of(&town.look, skill);
+    let size = Size::new(ask.size);
+    let runs = if ask.runs_a_year > 0.0 {
+        ask.runs_a_year
+    } else if r.plant.is_some() {
+        flat.runs * size.one
+    } else {
+        flat.runs
+    };
+    let by = town.reckon(Patience::new(ask.patience));
+
+    let mut sum = Sum::default();
+    let mut takes: Vec<(GoodId, f64)> = Vec::with_capacity(r.takes.len() + r.wears.len() + 6);
+    for (good, much) in &r.takes {
+        let had = town.had(*good);
+        if !had.can() {
+            return None;
+        }
+        let much = much * practice.takes;
+        sum.goods += much * (had.each - had.way);
+        sum.carriage += much * had.way;
+        takes.push((*good, much));
+    }
+    for (good, much) in &r.wears {
+        let had = town.had(*good);
+        if !had.can() {
+            return None;
+        }
+        sum.wear += much * (had.each - had.way);
+        sum.carriage += much * had.way;
+        takes.push((*good, *much));
+    }
+    let mut fuel = None;
+    if flat.heat_mj > 0.0 {
+        let kept = built_for.and_then(|good| fire(town, &[*fuels(town, flat).iter().find(|f| f.0 == good)?]));
+        let (good, each, way) = kept.or_else(|| burnt(town, town, flat))?;
+        let mj = flat.heat_mj * walls_lose(town, &size);
+        sum.fuel += mj * (each - way);
+        sum.carriage += mj * way;
+        takes.push((good, mj / facts.goods[good].burns?.mj));
+        fuel = Some(good);
+    }
+    if flat.current_kwh > 0.0 {
+        let (good, each) = current(town, town)?;
+        sum.fuel += flat.current_kwh * each / 1000.0;
+        takes.push((good, flat.current_kwh / 1000.0));
+    }
+
+    // The hands, and what turns the wheels for them.
+    let work = work(town, r, flat, &practice, &size, runs);
+    let (mut crew, turned) = turned(&by, &work, flat.kwh, runs, ask.river_kw);
+    sum += crew.cost;
+    let mut power = None;
+    if let Some(turned) = turned {
+        sum += turned.cost.times(flat.kwh);
+        turned.takes(&by, flat.kwh + crew.kwh, &mut crew.goods, &mut crew.hands, None);
+        power = Some(turned.by);
+    }
+
+    if ask.only_run {
+        // The machines are there and their money is spent. What their work uses up is not.
+        sum.waiting = 0.0;
+    } else {
+        let lies = r.days + if r.plant.is_some() { town.look.given(&LIES) } else { 0.0 };
+        sum.waiting += sum.paid() * by.patience.rate * lies / calendar::DAYS_IN_YEAR as f64;
+        if let Some(plant) = r.plant {
+            let build = &facts.builds[plant];
+            let own;
+            let raised = if by.patience.rate == town.waiting.rate {
+                town.raised(plant)?
+            } else {
+                own = town.raised_by(plant, &by.patience)?;
+                &own
+            };
+            let (wear, waiting) = plant_a_year(raised, &by, &size, build.months);
+            sum.wear += wear / runs;
+            sum.waiting += waiting / runs;
+            let [floor, yard] = stands_on(build, &size);
+            sum.ground += ask.ground.unwrap_or((floor + yard) * town.rent(ground_for(build.kind))) / runs;
+        } else {
+            sum.ground += ask.ground.unwrap_or(0.0) / runs;
+        }
+    }
+
+    let beside: f64 = r.makes[1..].iter().map(|(good, much)| much * town.fetches(*good)).sum();
+    let whole = sum.total() - beside;
+    let (main, much) = r.makes[0];
+    crew.goods.append(&mut takes);
+    crew.put_in_order();
+    whole.is_finite().then(|| RunCost {
+        whole,
+        parts: sum.parts(),
+        beside,
+        // Where everything else pays for the run, the main product still has to be carried
+        // off.
+        each: (whole / much).max(town.least(main)),
+        takes: std::mem::take(&mut crew.goods),
+        hands: std::mem::take(&mut crew.hands),
+        fuel,
+        power,
+    })
+}
+
+/// How well somebody does a thing: beginners take longer and spoil more. So a way that was
+/// only just heard of costs more at first than it will, and gets cheaper by being done.
+#[derive(Clone, Copy, Debug)]
+pub(crate) struct Practice {
+    pub hours: f64,
+    pub takes: f64,
+}
+
+impl Practice {
+    pub fn of(look: &Look, skill: f64) -> Practice {
+        if skill >= 1.0 {
+            return Practice { hours: 1.0, takes: 1.0 };
+        }
+        let lacks = 1.0 - skill.max(0.0);
+        Practice {
+            hours: maths::pow(look.given(&NOVICE).max(1.0), lacks),
+            takes: 1.0 + look.given(&SPOILT) * lacks,
+        }
+    }
+}
+
+/// The fuels that serve a recipe, with the megajoules in a measure.
+fn fuels<'t>(town: &Town<'t>, flat: &Flat) -> &'t [(GoodId, f64)] {
+    let packed = town.packed;
+    if flat.fire == NO_FIRE { &[] } else { packed.fires[flat.fire as usize].of(&packed.pairs) }
+}
+
+/// The cheapest fuel of those that serve a recipe, by the megajoule, and the way it came.
+pub(crate) fn burnt<S: Shelf>(town: &Town, shelf: &S, flat: &Flat) -> Option<(GoodId, f64, f64)> {
+    fire(shelf, fuels(town, flat))
+}
+
+/// What only a wire can give, by the megawatt hour. Whoever wants it for more than wheels
+/// may make it themselves, so it need not be sold here.
+pub(crate) fn current<S: Shelf>(town: &Town, shelf: &S) -> Option<(GoodId, f64)> {
+    let all = town.packed.current.iter().map(|g| (*g, shelf.had(*g).each));
+    all.reduce(|best, one| if one.1 < best.1 { one } else { best }).filter(|c| c.1.is_finite())
+}
+
+/// Heat beside that of a furnace of size 1. What goes into the stuff is the same for each
+/// tonne; what goes through the walls is shared by all that is in it.
+fn walls_lose(town: &Town, size: &Size) -> f64 {
+    let walls = town.look.given(&THROUGH_WALLS).clamp(0.0, 1.0);
+    1.0 - walls + walls / size.edge
+}
+
+/// A plant for a year: wear and waiting.
+fn plant_a_year(raised: &Raised, by: &Reckon, size: &Size, months: f64) -> (f64, f64) {
+    raised.a_year(size, &by.patience, months * size.edge)
+}
+
+/// The hours of a run: those of the recipe, those who mind the plant whatever it makes,
+/// those who mind the hands, and those who write it all down.
+fn work(town: &Town, r: &Recipe, flat: &Flat, practice: &Practice, size: &Size, runs: f64) -> Vec<(u32, f64)> {
+    let packed = town.packed;
+    let mut work: Vec<(u32, f64)> = Vec::with_capacity(r.hours.len() + 5);
+    let mut add = |kind: u32, hours: f64| {
+        let office = if packed.kinds[kind as usize].task == Task::Clerking { town.sheet.office } else { 1.0 };
+        work.push((kind, hours * office));
+    };
+    let mut hours = 0.0;
+    for w in flat.work.of(&packed.work) {
+        add(w.kind, w.hours * practice.hours);
+        hours += w.hours * practice.hours;
+    }
+    let Some(plant) = r.plant else { return work };
+    let build = &town.facts().builds[plant];
+    let grows = crew_grows(build.kind, size);
+    let crew = packed.builds[plant.index()].crew.of(&packed.work);
+    for w in crew {
+        add(w.kind, w.hours * grows / runs);
+        hours += w.hours * grows / runs;
+    }
+    let year = town.look.given(&YEAR_HOURS).max(1.0);
+    let hands = hours * runs / year;
+    let [judging, clerking] = office(town, hands, flat.moves_t * practice.takes * runs, has_office(packed, crew, grows));
+    if let Some(manager) = packed.usual[Task::Judging as usize] {
+        add(packed.general(manager, Task::Judging), judging / runs);
+    }
+    if let Some(clerk) = packed.usual[Task::Clerking as usize] {
+        add(packed.general(clerk, Task::Clerking), clerking / runs);
+    }
+    work
+}
+
+/// Hours a year of overseeing and of clerking for so many hands and so many tonnes in and
+/// out.
+///
+/// One overseer minds a dozen, and somebody minds a dozen overseers. Whoever works alone
+/// minds themselves. So overseers are few in a workshop and close to one in eleven in a
+/// great works: the one thing here that makes being large dear.
+///
+/// `has` is what the plant's own crew does of both, as some entries say. Nobody is paid
+/// twice for that.
+pub(crate) fn office(town: &Town, hands: f64, moves_t: f64, has: [f64; 2]) -> [f64; 2] {
+    let look = &town.look;
+    let span = look.given(&SPAN).max(1.5);
+    let overseers = (hands - 1.0).max(0.0) / (span - 1.0);
+    let lots = moves_t / look.given(&LOAD_T).max(1e-3);
+    let clerking = lots * look.given(&LOT) + (hands - 1.0).max(0.0) * look.given(&PAYROLL);
+    [(overseers * look.given(&YEAR_HOURS) - has[0]).max(0.0), (clerking - has[1]).max(0.0)]
+}
+
+/// Hours a year of overseeing and of clerking in the crew of a plant.
+pub(crate) fn has_office(packed: &Packed, crew: &[Work], grows: f64) -> [f64; 2] {
+    let of = |task: Task| crew.iter().filter(|w| packed.kinds[w.kind as usize].task == task).map(|w| w.hours).sum::<f64>() * grows;
+    [of(Task::Judging), of(Task::Clerking)]
+}
+
+/// The hands of a run with whatever turns their machines. How much power there is to pay
+/// for depends on the machines, and which machines pay depends on what power costs. It is
+/// asked with an engine that is never idle first; if that would mostly stand still, once
+/// more with what it would really cost.
+fn turned(by: &Reckon, work: &[(u32, f64)], kwh: f64, runs: f64, river_kw: f64) -> (Crew, Option<crate::power::Wheels>) {
+    let first = wheels(by, if kwh > 0.0 { kwh * runs } else { f64::INFINITY }, river_kw);
+    let crew = Crew::set(by, work, runs, first.as_ref());
+    let all = kwh + crew.kwh;
+    if all <= 0.0 {
+        return (crew, None);
+    }
+    if crew.kwh <= 0.0 {
+        return (crew, first);
+    }
+    let again = wheels(by, all * runs, river_kw);
+    let crew = Crew::set(by, work, runs, again.as_ref());
+    if kwh + crew.kwh > 0.0 { (crew, again) } else { (crew, None) }
+}

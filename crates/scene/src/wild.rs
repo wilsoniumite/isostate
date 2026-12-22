@@ -1,0 +1,198 @@
+//! Animals, wild and kept (design pages 5 and 17).
+//!
+//! Wild ones live where their sky, their ground and enough room are left to them, by the
+//! same sum by which the card of a tract names them. So the great herds go first as a
+//! region fills, and foxes stay among the fields. Kept ones stand on the grass of whoever
+//! keeps them. One drawn beast stands for several, and they are as much larger than life as
+//! the trees beside them.
+//!
+//! Some stand and some wander along a short line, there and back, for ever.
+
+use crate::fields::plan::Plan;
+use crate::fields::{On, Seasonal};
+use crate::ground::grain::unit;
+use crate::ground::lay::Laid;
+use crate::ground::relief::basin;
+use crate::ground::sky::{FARMS, share};
+use crate::ground::zones::{Footing, footing};
+use crate::ground::Scope;
+use crate::woods::Costume;
+use crate::woods::stands::Clime;
+use crate::{LARGER, Lit, Mover, Placed};
+use base::*;
+use board::{Thing, TractLine};
+use facts::Animal;
+use kit::AnimalState;
+use land::{Tract, Use};
+use std::sync::Arc;
+
+/// Metres from one place where wild animals may be met to the next.
+const HAUNT_M: f64 = 760.0;
+/// Below so many kilograms nobody sees it in the grass.
+const SEEN_KG: f64 = 2.5;
+
+pub(crate) fn animals(scope: &Scope, out: &mut Laid) {
+    if scope.size > 1 { return; }
+    kept(scope, out);
+    haunts(scope, out);
+}
+
+/// One beast about to be put down.
+struct Beast { key: Key, of: Thing, at: [f64; 2], own: Key, tract: TractId, wanders: bool, up_m: Option<f64>, kept: bool }
+
+fn put(scope: &Scope, b: Beast, out: &mut Laid) {
+    let turn = (unit(b.own, 1) * 8.0) as u8;
+    let state = match unit(b.own, 2) { u if b.wanders || u < 0.12 => AnimalState::Walking, u if u < 0.68 => AnimalState::Grazing, _ => AnimalState::Standing };
+    let piece = out.piece(Costume::Beast { key: b.key, state, tract: b.tract, turn });
+    let stand = |p: [f64; 2]| match b.up_m {
+        Some(up) => { let l = scope.local(p); [l[0] as f32, up as f32, -l[1] as f32] }
+        None => scope.stand(p, 0.0),
+    };
+    let facing = unit(b.own, 3) * maths::TAU;
+    if b.wanders {
+        // A few steps this way and that, and back again.
+        let mut line = Vec::with_capacity(6);
+        let (mut p, mut angle) = (b.at, facing);
+        for k in 0..6 {
+            if !scope.is_free(p, 2.0) && b.up_m.is_none() { break; }
+            line.push(stand(p));
+            angle += (unit(b.own, 10 + k) - 0.5) * 1.6;
+            p = [p[0] + maths::cos(angle) * 9.0, p[1] + maths::sin(angle) * 9.0];
+        }
+        if line.len() > 1 {
+            let mover = Mover { pieces: vec![piece], line: Arc::new(line), metres_a_second: 0.25 + 0.35 * unit(b.own, 4) as f32, begins: unit(b.own, 5) as f32, back: true, of: b.of };
+            return out.roaming.push((mover, if b.kept { On::Out { tract: b.tract } } else { On::Always }));
+        }
+    }
+    let size = LARGER * (0.9 + 0.2 * unit(b.own, 6) as f32);
+    let placed = Placed { piece, at: stand(b.at), turn: facing as f32, size: [size; 3], of: b.of, risen: 1.0, lit: Lit::default() };
+    if b.kept { out.seasonal.push(Seasonal { placed, on: On::Out { tract: b.tract } }) } else { out.patch.placed.push(placed) }
+}
+
+// ---------------------------------------------------------------- kept
+
+fn kept(scope: &Scope, out: &mut Laid) {
+    let all = &scope.sight.facts;
+    for (id, plan) in &scope.plans {
+        let Some(line) = scope.line(*id) else { continue };
+        if line.herds.is_empty() { continue; }
+        // They stand on the pasture and the common, and on the meadow where there is neither.
+        let grass = |u: &[Use]| plan.lots.iter().filter(|l| u.contains(&l.what)).map(|l| l.m2).sum::<f64>();
+        let on: &[Use] = if grass(&[Use::Pasture, Use::Common]) > 2000.0 { &[Use::Pasture, Use::Common] } else { &[Use::Meadow] };
+        let whole = grass(on);
+        if whole < 1000.0 { continue; }
+        for lot in plan.lots.iter().filter(|l| on.contains(&l.what)) {
+            for (h, (herd, heads)) in line.herds.iter().enumerate() {
+                let Some(kind) = all.herds.get(*herd) else { continue };
+                let weight = all.goods.get(kind.good).map_or(0.2, |g| g.weight_t);
+                // Hens and what lives in sheds are not out on the grass.
+                if weight < 0.01 || kind.grass < 0.4 { continue; }
+                let stands_for = if weight > 0.2 { 5.0 } else { 11.0 };
+                let key = lot.key.and(700 + h as u64);
+                let many = *heads as f64 * lot.m2 / whole / stands_for;
+                let n = (many.floor() + (unit(key, 0) < many.fract()) as i32 as f64).min(14.0) as u64;
+                herd_of(scope, *id, plan, lot.key, lot.middle, maths::sqrt(lot.m2) * 0.33, n, kind.key, key, out);
+            }
+        }
+    }
+}
+
+#[allow(clippy::too_many_arguments)]
+fn herd_of(scope: &Scope, tract: TractId, plan: &Plan, lot: Key, middle: [f64; 2], wide: f64, n: u64, kind: Key, key: Key, out: &mut Laid) {
+    for i in 0..n {
+        let own = key.and(i);
+        // Near each other, but not in rows.
+        let (angle, far) = (unit(own, 20) * maths::TAU, maths::sqrt(unit(own, 21)) * wide);
+        let at = [middle[0] + maths::cos(angle) * far, middle[1] + maths::sin(angle) * far];
+        if !scope.is_mine(at) || !scope.is_free(at, 3.0) { continue; }
+        let Some((_, natural)) = scope.natural(at) else { continue };
+        if plan.lot(plan.uv(at, natural)).is_none_or(|l| l.key != lot) { continue; }
+        let wanders = scope.size == 0 && unit(own, 22) < 0.35;
+        put(scope, Beast { key: kind, of: Thing::Tract(tract), at, own, tract, wanders, up_m: None, kept: true }, out);
+    }
+}
+
+// ---------------------------------------------------------------- wild
+
+/// How well a tract does for a wild animal, 0 for not at all. Those that need most room or
+/// bear people least are gone first, and nothing here names them.
+fn lives_here(a: &Animal, t: &Tract, line: Option<&TractLine>, sky: &Clime) -> f64 {
+    if !a.home.is_empty() && !a.home.contains(&t.old_land) { return 0.0; }
+    let suits = sky.suits(&a.limits);
+    if suits < 0.15 { return 0.0; }
+    let left = line.map_or(1.0, |l| l.wild as f64);
+    let wild = left + (1.0 - left) * a.bears_people;
+    let used = share(t, &FARMS) as f64 * (1.0 - a.bears_people);
+    let room = maths::ln(1.0 + a.room_km2) / maths::ln(1001.0);
+    if wild * (1.0 - used) > 0.1 + 0.8 * room * (1.0 - a.bears_people) { suits } else { 0.0 }
+}
+
+fn haunts(scope: &Scope, out: &mut Laid) {
+    let all = &scope.sight.facts;
+    let land = &scope.sight.land;
+    let margin = 120.0;
+    let [w, s, e, n] = scope.area;
+    let cell = |v: f64| (v / HAUNT_M).floor() as i64;
+    for j in cell(s - margin)..=cell(n + margin) {
+        for i in cell(w - margin)..=cell(e + margin) {
+            let key = key_of("haunt").and(i as u64).and(j as u64);
+            let middle = [(i as f64 + unit(key, 1)) * HAUNT_M, (j as f64 + unit(key, 2)) * HAUNT_M];
+            let Some(tract) = land.tract_at(Spot::from_m(middle[0], middle[1])) else { continue };
+            let Some(t) = land.tracts.get(tract) else { continue };
+            let ground = Ground::at(scope, middle);
+            let sky = Clime::of(&t.warmth_c, &t.rain_mm);
+            // One draw for each kind that could be met here; the luckiest shows itself.
+            let mut best: Option<(f64, AnimalId)> = None;
+            for (id, a) in all.animals.iter() {
+                if a.weight_kg < SEEN_KG || !ground.suits(a, t) { continue; }
+                let suits = lives_here(a, t, scope.line(tract), &sky);
+                // Whatever ranges far is met seldom.
+                let seldom = maths::pow(1.0 + a.room_km2, -0.35);
+                let luck = unit(key, a.key.0) / (suits * seldom).max(1.0e-6);
+                if suits > 0.0 && luck < 1.6 && best.is_none_or(|b| luck < b.0) { best = Some((luck, id)); }
+            }
+            let Some((_, id)) = best else { continue };
+            let a = &all.animals[id];
+            let many = (a.together.max(1) as f64 * (0.5 + 0.6 * unit(key, 3))).clamp(1.0, 16.0) as u64;
+            let wide = (6.0 * maths::sqrt(many as f64) * maths::cbrt(a.weight_kg / 60.0).clamp(0.6, 2.5) * LARGER as f64).min(110.0);
+            for k in 0..many {
+                let own = key.and(30 + k);
+                let (angle, far) = (unit(own, 20) * maths::TAU, maths::sqrt(unit(own, 21)) * wide);
+                let at = [middle[0] + maths::cos(angle) * far, middle[1] + maths::sin(angle) * far];
+                if !scope.is_mine(at) { continue; }
+                // The herd keeps to its ground: none in the water unless it swims, none on a road.
+                let up_m = if ground.level.is_some() {
+                    let Some(level) = Ground::at(scope, at).level else { continue };
+                    Some(level - 0.1)
+                } else {
+                    if !scope.is_free(at, 3.0) { continue; }
+                    None
+                };
+                let wanders = scope.size == 0 && unit(own, 22) < 0.5;
+                put(scope, Beast { key: a.key, of: Thing::Animal(id), at, own, tract, wanders, up_m, kept: false }, out);
+            }
+        }
+    }
+}
+
+/// What kind of ground a spot is to an animal.
+struct Ground { level: Option<f64>, foot: Option<Footing> }
+
+impl Ground {
+    fn at(scope: &Scope, p: [f64; 2]) -> Ground {
+        let level = scope.natural(p).and_then(|(t, natural)| basin(&scope.sight.land, t).filter(|b| natural < b.level - 0.3)).map(|b| b.level);
+        Ground { level, foot: if level.is_none() { footing(scope, p) } else { None } }
+    }
+    fn suits(&self, a: &Animal, t: &Tract) -> bool {
+        let wooded = self.foot.as_ref().is_some_and(|f| f.grain < f.cover);
+        let damp = self.foot.as_ref().map_or(1.0, |f| f.damp);
+        a.lives.iter().any(|l| match l.as_str() {
+            "water" => self.level.is_some(),
+            "woods" => self.level.is_none() && wooded,
+            "open" => self.level.is_none() && !wooded,
+            "shore" => self.level.is_none() && t.by_sea,
+            "marsh" => self.level.is_none() && damp > 0.7,
+            _ => false,
+        })
+    }
+}

@@ -1,0 +1,1371 @@
+# Services: what is used up as it is made (design page 7). How hours, weights and runs are
+# meant stands at the head of machine.toml.
+#
+# A service is made of hours, rooms and goods. It weighs nothing, cannot be carried, and what
+# is not used on the day is gone: `half_spoiled_days = 0.05` says that in the terms every good
+# has. Its hours are here by task, and one craft does what it is best at: a teacher is there
+# for the pupils, a doctor both judges and is there, and clerking falls to clerks.
+#
+# Nothing here gets cheaper by itself. A haircut takes as long in 2050 as in 1750, an office
+# gets cheaper by its helpers (machine.toml), and a journey by its vehicle and its road.
+#
+# Carriers and drivers stand twice in the facts, and are meant to be the same people:
+# `carriage` and `passenger_travel` here are what a carter in the town asks for work about
+# the town, by the kilometre; what it costs from town to town is reckoned with the ways
+# (facts/ways.toml), from the same figures.
+
+# ================================================================ hands for hire
+
+[[good]]
+key = "building_work"
+family = "service"
+measure = "hour"
+half_spoiled_days = 0.05
+travels = "never"
+common = 1000
+wikipedia = "Construction worker"
+mark = "unchecked"
+source = "an hour on a house, a ditch or a wall, whoever does it"
+
+[[recipe]]
+key = "building_work.hands"
+makes = { building_work = 1 }
+hours = { hauling = 0.42, tending = 0.53, judging = 0.05 }
+craft = "mason"
+wears = { tools = 0.000006 }
+at_home = true
+mark = "unchecked"
+source = "from memory: a bricklayer keeps most of a labourer busy; mixers, cranes and diggers are helpers"
+
+[[good]]
+key = "repair"
+family = "service"
+measure = "hour"
+half_spoiled_days = 0.05
+travels = "never"
+serves = { home_things = 1.5 }
+common = 1000
+wikipedia = "Maintenance"
+mark = "unchecked"
+source = "an hour at a leaking pot, a clock or a car; a thing mended is a thing not bought"
+
+[[recipe]]
+key = "repair.tinker"
+makes = { repair = 1 }
+takes = { wrought_iron = 0.0002, timber = 0.0003 }
+hours = { tending = 0.95, judging = 0.05 }
+craft = "smith"
+wears = { tools = 0.000006 }
+at_home = true
+mark = "unchecked"
+source = "from memory"
+
+[[recipe]]
+key = "repair.workshop"
+makes = { repair = 1 }
+takes = { steel = 0.0003, machinery = 0.0002 }
+hours = { tending = 0.92, judging = 0.08 }
+craft = "fitter"
+power_kwh = 0.4
+plant = "workshop"
+runs_a_year = 10000
+wears = { tools = 0.000005 }
+knows = ["machine_shop"]
+mark = "unchecked"
+source = "from memory: parts are bought and not made"
+
+[[good]]
+key = "household_service"
+family = "service"
+measure = "hour"
+half_spoiled_days = 0.05
+travels = "never"
+serves = { home_things = 1.6 }
+common = 1000
+wikipedia = "Domestic worker"
+mark = "unchecked"
+source = "an hour of somebody who cleans, carries water and minds the fire or the children"
+
+[[recipe]]
+key = "household_service.servant"
+makes = { household_service = 1 }
+hours = { hauling = 0.15, tending = 0.6, being_there = 0.25 }
+craft = "servant"
+at_home = true
+mark = "unchecked"
+source = "from memory; what lives in the house eats there, and its pay is counted with its keep"
+
+[[good]]
+key = "laundry_hairdressing"
+family = "service"
+measure = "hour"
+half_spoiled_days = 0.05
+travels = "never"
+serves = { home_things = 1.2, pleasure = 0.25 }
+common = 1000
+wikipedia = "Hairdresser"
+mark = "unchecked"
+source = "an hour of a barber or a washerwoman"
+
+[[recipe]]
+key = "laundry_hairdressing.hands"
+makes = { laundry_hairdressing = 1 }
+takes = { soap = 0.0002 }
+hours = { tending = 0.6, being_there = 0.4 }
+craft = "servant"
+heat_mj = 25
+heat_c = 100
+water_m3 = 0.05
+at_home = true
+instead = { soap = { takes = { firewood = 0.01 }, hours = { tending = 0.1 } } }
+mark = "unchecked"
+source = "from memory. Without soap in a lye of wood ash; how much longer that takes is a guess"
+
+[[recipe]]
+key = "laundry_hairdressing.shop"
+makes = { laundry_hairdressing = 1.6 }
+takes = { soap = 0.0003 }
+hours = { tending = 0.6, being_there = 0.4 }
+craft = "servant"
+heat_mj = 25
+heat_c = 100
+power_kwh = 0.8
+plant = "shop"
+runs_a_year = 5500
+water_m3 = 0.15
+wears = { machinery = 0.00001 }
+knows = ["machine_shop", "induction_motor"]
+mark = "unchecked"
+source = "from memory: washing by the load, and clippers; only the washing goes faster"
+
+# ================================================================ shops and offices
+
+[[good]]
+key = "shopkeeping"
+family = "service"
+measure = "hour"
+half_spoiled_days = 0.05
+travels = "never"
+common = 1000
+wikipedia = "Retail"
+mark = "unchecked"
+source = "what one hand at a counter does in an hour; a shop where customers serve themselves gives several from one hand"
+
+[[recipe]]
+key = "shopkeeping.stall"
+makes = { shopkeeping = 1 }
+hours = { being_there = 0.78, hauling = 0.22 }
+craft = "shop_hand"
+at_home = true
+mark = "unchecked"
+source = "from memory: a stall on market day, or a front room with a shelf"
+
+[[recipe]]
+key = "shopkeeping.counter"
+makes = { shopkeeping = 1.15 }
+takes = { paper = 0.00002 }
+hours = { being_there = 0.7, hauling = 0.13, clerking = 0.12, judging = 0.05 }
+craft = "shop_hand"
+heat_mj = 3
+heat_c = 60
+plant = "shop"
+runs_a_year = 6500
+mark = "unchecked"
+source = "from memory: weighed and wrapped behind a counter"
+
+[[recipe]]
+key = "shopkeeping.self_service"
+makes = { shopkeeping = 1.15 }
+takes = { cardboard = 0.00003 }
+hours = { being_there = 0.22, hauling = 0.16, clerking = 0.03, judging = 0.03 }
+craft = "shop_hand"
+electric_kwh = 1.2
+plant = "shop"
+runs_a_year = 14000
+wears = { adding_machine = 0.000004, sheet_tinplate = 0.000005 }
+knows = ["department_store", "office_machines", "motor_vehicle", "refrigerator"]
+mark = "unchecked"
+source = "from memory: customers fetch for themselves and carry it off by car. It has no idea of its own, so it is tied to what it needs"
+
+[[recipe]]
+key = "shopkeeping.bar_code"
+makes = { shopkeeping = 1.15 }
+takes = { cardboard = 0.00003 }
+hours = { being_there = 0.13, hauling = 0.12, clerking = 0.01, judging = 0.02 }
+craft = "shop_hand"
+electric_kwh = 1.4
+plant = "shop"
+runs_a_year = 22000
+wears = { home_computer = 0.000003, sheet_tinplate = 0.000005 }
+knows = ["department_store", "office_machines", "motor_vehicle", "refrigerator", "bar_code"]
+mark = "unchecked"
+source = "from memory: goods read by a light at the till, and shelves that order for themselves"
+
+[[recipe]]
+key = "shopkeeping.net"
+makes = { shopkeeping = 1.15 }
+takes = { cardboard = 0.0002, rented_computing = 0.0001, diesel = 0.00012 }
+hours = { hauling = 0.19, tending = 0.12, judging = 0.03 }
+craft = "shop_hand"
+electric_kwh = 0.4
+plant = "warehouse"
+runs_a_year = 160000
+wears = { lorry = 0.000002 }
+knows = ["web", "rented_computing", "routed_lorries"]
+mark = "unchecked"
+source = "from memory: picked in a warehouse and brought to the door by a van, a parcel in five minutes"
+
+[[good]]
+key = "office_work"
+family = "service"
+measure = "hour"
+half_spoiled_days = 0.05
+travels = "never"
+common = 1700
+wikipedia = "Clerk"
+mark = "unchecked"
+source = "an hour's work of a clerk with a pen, whoever or whatever does it"
+
+[[recipe]]
+key = "office_work.desk"
+makes = { office_work = 1 }
+takes = { paper = 0.00001 }
+hours = { clerking = 0.95, judging = 0.05 }
+craft = "clerk"
+at_home = true
+mark = "unchecked"
+source = "from memory: a table in the merchant's parlour"
+
+[[recipe]]
+key = "office_work.house"
+makes = { office_work = 1.08 }
+takes = { paper = 0.00001 }
+hours = { clerking = 0.95, judging = 0.05 }
+craft = "clerk"
+heat_mj = 5
+heat_c = 60
+plant = "office_house"
+runs_a_year = 25000
+mark = "unchecked"
+source = "from memory: a counting house, each at what he does best"
+
+[[recipe]]
+key = "office_work.block"
+makes = { office_work = 1.12 }
+takes = { paper = 0.00001 }
+hours = { clerking = 0.94, judging = 0.06 }
+craft = "clerk"
+heat_mj = 2
+heat_c = 60
+electric_kwh = 0.35
+plant = "office_block"
+runs_a_year = 600000
+knows = ["steel_frame", "lift", "telephone"]
+mark = "unchecked"
+source = "from memory: whoever is asked sits two floors up"
+
+[[good]]
+key = "banking_insurance"
+family = "service"
+measure = "hour"
+half_spoiled_days = 0.05
+travels = "never"
+common = 1750
+wikipedia = "Financial services"
+mark = "unchecked"
+source = "an hour of a bank's or an insurer's people"
+
+[[recipe]]
+key = "banking_insurance.parlour"
+makes = { banking_insurance = 1 }
+takes = { paper = 0.00001 }
+hours = { clerking = 0.6, judging = 0.4 }
+craft = "manager"
+at_home = true
+mark = "unchecked"
+source = "from memory: a goldsmith or a merchant who keeps other people's coin"
+
+[[recipe]]
+key = "banking_insurance.house"
+makes = { banking_insurance = 1.1 }
+takes = { paper = 0.00001 }
+hours = { clerking = 0.68, judging = 0.22, being_there = 0.1 }
+craft = "manager"
+heat_mj = 5
+heat_c = 60
+plant = "bank_house"
+runs_a_year = 22000
+mark = "unchecked"
+source = "from memory"
+
+[[good]]
+key = "law_accounts"
+family = "service"
+measure = "hour"
+half_spoiled_days = 0.05
+travels = "never"
+common = 1750
+wikipedia = "Professional services"
+mark = "unchecked"
+source = "an hour of a lawyer, a notary or an auditor with their clerks"
+
+[[recipe]]
+key = "law_accounts.chambers"
+makes = { law_accounts = 1 }
+takes = { paper = 0.00002 }
+hours = { clerking = 0.5, judging = 0.42, being_there = 0.08 }
+craft = "manager"
+at_home = true
+mark = "unchecked"
+source = "from memory"
+
+[[recipe]]
+key = "law_accounts.office"
+makes = { law_accounts = 1.08 }
+takes = { paper = 0.00002 }
+hours = { clerking = 0.52, judging = 0.4, being_there = 0.08 }
+craft = "manager"
+heat_mj = 5
+heat_c = 60
+plant = "office_house"
+runs_a_year = 22000
+mark = "unchecked"
+source = "from memory"
+
+# ================================================================ under another roof
+
+[[good]]
+key = "lodging_meals"
+family = "service"
+measure = "journey"
+half_spoiled_days = 0.05
+travels = "never"
+serves = { pleasure = 2, food = 0.003, room = 0.0027 }
+common = 1000
+wikipedia = "Inn"
+mark = "unchecked"
+source = "one guest for a day and a night, with three meals"
+
+[[recipe]]
+key = "lodging_meals.table"
+makes = { lodging_meals = 1 }
+takes = { bread = 0.0006, meat = 0.0003, beer = 0.0018 }
+hours = { tending = 1.1, being_there = 0.9, hauling = 0.3 }
+craft = "cook"
+heat_mj = 70
+heat_c = 250
+at_home = true
+mark = "unchecked"
+source = "from memory: a bed in somebody's house and a place at their table"
+
+[[recipe]]
+key = "lodging_meals.inn"
+makes = { lodging_meals = 1 }
+takes = { bread = 0.0006, meat = 0.0004, beer = 0.002, vegetables = 0.0003 }
+hours = { tending = 0.8, being_there = 0.9, hauling = 0.25, clerking = 0.05, judging = 0.08 }
+craft = "cook"
+heat_mj = 55
+heat_c = 250
+plant = "inn"
+runs_a_year = 5000
+wears = { linen = 0.00002, pottery = 0.00001 }
+mark = "unchecked"
+source = "from memory: two and a half hands' hours for a guest"
+
+[[recipe]]
+key = "lodging_meals.hotel"
+makes = { lodging_meals = 1 }
+takes = { bread = 0.0004, meat = 0.0004, vegetables = 0.0006, beer = 0.0008, tea_coffee = 0.00002 }
+hours = { tending = 0.45, being_there = 0.75, hauling = 0.1, clerking = 0.08, judging = 0.08 }
+craft = "cook"
+heat_mj = 40
+heat_c = 250
+electric_kwh = 12
+plant = "inn"
+runs_a_year = 5000
+water_m3 = 0.25
+wears = { cotton_cloth = 0.00002, porcelain = 0.00001 }
+knows = ["lift", "refrigerator", "vacuum_cleaner"]
+mark = "unchecked"
+source = "from memory"
+
+[[good]]
+key = "schooling"
+family = "service"
+measure = "month"
+half_spoiled_days = 0.05
+travels = "never"
+common = 1800
+wikipedia = "School"
+mark = "unchecked"
+source = "one pupil for a month; ten make a year"
+
+[[recipe]]
+key = "schooling.dame"
+makes = { schooling = 1 }
+hours = { being_there = 9 }
+craft = "teacher"
+at_home = true
+mark = "unchecked"
+source = "from memory: a widow's kitchen with a dozen children, five hours a day"
+
+[[recipe]]
+key = "schooling.class"
+makes = { schooling = 1 }
+takes = { books_newspapers = 0.0001, paper = 0.0001 }
+hours = { being_there = 4.2, judging = 0.5, clerking = 0.3 }
+craft = "teacher"
+heat_mj = 120
+heat_c = 60
+plant = "school"
+runs_a_year = 1600
+mark = "unchecked"
+source = "from memory: a teacher to forty, with what is read and marked at home"
+
+[[recipe]]
+key = "schooling.with_a_model"
+makes = { schooling = 1 }
+takes = { books_newspapers = 0.0001, paper = 0.0002, ai_work = 8 }
+hours = { being_there = 3.2, judging = 0.3, clerking = 0.1 }
+craft = "teacher"
+heat_mj = 350
+heat_c = 60
+electric_kwh = 30
+plant = "school"
+runs_a_year = 1600
+wears = { laptop = 0.012 }
+knows = ["ai_tutor"]
+mark = "chosen"
+source = "a guess: practice and marking by a model, a teacher still in the room"
+
+[[good]]
+key = "treatment"
+family = "service"
+measure = "hour"
+half_spoiled_days = 0.05
+travels = "never"
+serves = { care = 1 }
+common = 1700
+wikipedia = "Health care"
+mark = "unchecked"
+source = "an hour of a doctor, or of a nurse at a sick bed"
+
+[[recipe]]
+key = "treatment.visit"
+makes = { treatment = 1.7 }
+takes = { medicines = 0.00001 }
+hours = { being_there = 0.8, judging = 0.2 }
+craft = "doctor"
+at_home = true
+mark = "chosen"
+source = "from memory: he rides out to the sick. An hour of a doctor counts for more than a nurse's; how much more, less than two before there was much he could do, is a guess"
+
+[[recipe]]
+key = "treatment.midwife"
+makes = { treatment = 1 }
+hours = { being_there = 0.85, tending = 0.15 }
+craft = "nurse"
+at_home = true
+mark = "unchecked"
+source = "from memory: a midwife, or a neighbour who knows herbs"
+
+[[recipe]]
+key = "treatment.ward"
+makes = { treatment = 1.25 }
+takes = { medicines = 0.00002, linen = 0.00001 }
+hours = { being_there = 0.6, tending = 0.25, judging = 0.05, clerking = 0.05, hauling = 0.05 }
+craft = "nurse"
+heat_mj = 25
+heat_c = 60
+plant = "hospital"
+runs_a_year = 200000
+water_m3 = 0.05
+wears = { surgical_tools = 0.000001 }
+knows = ["trained_nursing"]
+mark = "unchecked"
+source = "from memory: one nurse to several beds, so an hour of hers reaches more of the sick"
+
+[[recipe]]
+key = "treatment.surgery"
+makes = { treatment = 2.4 }
+takes = { medicines = 0.00004, linen = 0.00001 }
+hours = { being_there = 0.55, judging = 0.35, clerking = 0.15 }
+craft = "doctor"
+heat_mj = 25
+heat_c = 60
+plant = "hospital"
+runs_a_year = 200000
+water_m3 = 0.05
+wears = { surgical_tools = 0.000003 }
+knows = ["germ_theory", "antiseptic_surgery"]
+mark = "chosen"
+source = "an hour of a doctor who can cut and not kill, at 2.4 of a nurse's: a guess"
+
+[[recipe]]
+key = "treatment.modern_ward"
+makes = { treatment = 1.35 }
+takes = { medicines = 0.00004, antibiotics = 0.000002, polyethylene = 0.0001, cotton_cloth = 0.00001 }
+hours = { being_there = 0.62, tending = 0.18, judging = 0.1, clerking = 0.1 }
+craft = "nurse"
+heat_mj = 15
+heat_c = 60
+electric_kwh = 3
+plant = "hospital"
+runs_a_year = 260000
+water_m3 = 0.06
+wears = { surgical_tools = 0.000003, xray_scanner = 0.0000004 }
+knows = ["modern_medicine", "trained_nursing", "xrays", "plastics"]
+mark = "unchecked"
+source = "from memory; that people live longer by it stands with the ideas"
+
+[[recipe]]
+key = "treatment.modern_doctor"
+makes = { treatment = 3 }
+takes = { medicines = 0.0001, antibiotics = 0.000004, polyethylene = 0.0001 }
+hours = { being_there = 0.5, judging = 0.45, clerking = 0.25 }
+craft = "doctor"
+heat_mj = 15
+heat_c = 60
+electric_kwh = 5
+plant = "hospital"
+runs_a_year = 260000
+water_m3 = 0.03
+wears = { surgical_tools = 0.000005, xray_scanner = 0.000001 }
+knows = ["modern_medicine", "xrays", "plastics"]
+mark = "chosen"
+source = "an hour of a doctor at three of a nurse's, about what each is paid: a guess"
+
+[[good]]
+key = "care"
+family = "service"
+measure = "month"
+half_spoiled_days = 0.05
+travels = "never"
+serves = { care = 75 }
+common = 1900
+wikipedia = "Elderly care"
+mark = "unchecked"
+source = "one old or sick person looked after for a month; food and room are bought beside it"
+
+[[recipe]]
+key = "care.home"
+makes = { care = 1 }
+hours = { being_there = 75, tending = 25, hauling = 5 }
+craft = "servant"
+at_home = true
+mark = "unchecked"
+source = "from memory: somebody who lives in and has the house to mind as well"
+
+[[recipe]]
+key = "care.care_home"
+makes = { care = 1 }
+takes = { soap = 0.0004, medicines = 0.00004 }
+hours = { being_there = 56, tending = 14, hauling = 3, clerking = 3, judging = 2 }
+craft = "nurse"
+heat_mj = 600
+heat_c = 60
+plant = "care_home"
+runs_a_year = 480
+water_m3 = 3
+wears = { linen = 0.0003 }
+mark = "unchecked"
+source = "from memory: six tenths of a full post for each bed. No machine does it"
+
+# ================================================================ about the town and from door to door
+
+[[good]]
+key = "passenger_travel"
+family = "service"
+measure = "journey"
+half_spoiled_days = 0.05
+travels = "never"
+serves = { getting_about = 0.001 }
+common = 1700
+wikipedia = "Public transport"
+mark = "unchecked"
+source = "one person carried one kilometre"
+
+[[recipe]]
+key = "passenger_travel.coach"
+makes = { passenger_travel = 9 }
+takes = { oats = 0.0014, hay = 0.0011 }
+hours = { tending = 0.17 }
+craft = "carter"
+wears = { coach = 0.000009, horses = 0.00018 }
+at_home = true
+mark = "worked_out"
+source = "one kilometre of the coach in facts/ways.toml"
+
+[[recipe]]
+key = "passenger_travel.tram"
+makes = { passenger_travel = 24 }
+hours = { tending = 0.17 }
+craft = "driver"
+electric_kwh = 1.1
+plant = "store_shed"
+runs_a_year = 90000
+wears = { electric_train = 0.00000007 }
+knows = ["electric_tram"]
+mark = "worked_out"
+source = "one kilometre of the tram in facts/ways.toml"
+
+[[recipe]]
+key = "passenger_travel.bus"
+makes = { passenger_travel = 20 }
+takes = { petrol = 0.00028 }
+hours = { tending = 0.086 }
+craft = "driver"
+plant = "store_shed"
+runs_a_year = 120000
+wears = { bus = 0.0000013, natural_rubber = 0.000006 }
+knows = ["motor_vehicle", "air_tyres"]
+mark = "worked_out"
+source = "one kilometre of the bus in facts/ways.toml"
+
+[[recipe]]
+key = "passenger_travel.diesel_bus"
+makes = { passenger_travel = 20 }
+takes = { diesel = 0.00027 }
+hours = { tending = 0.046 }
+craft = "driver"
+plant = "store_shed"
+runs_a_year = 140000
+wears = { bus = 0.0000011 }
+knows = ["diesel_lorry", "air_tyres"]
+mark = "worked_out"
+source = "one kilometre of the diesel bus in facts/ways.toml"
+
+[[recipe]]
+key = "passenger_travel.electric_bus"
+makes = { passenger_travel = 20 }
+hours = { tending = 0.046 }
+craft = "driver"
+electric_kwh = 1.1
+plant = "store_shed"
+runs_a_year = 140000
+wears = { bus = 0.000001 }
+knows = ["electric_car"]
+mark = "worked_out"
+source = "one kilometre of the electric bus in facts/ways.toml"
+
+[[recipe]]
+key = "passenger_travel.driverless"
+makes = { passenger_travel = 3 }
+hours = { tending = 0.002, judging = 0.0005 }
+craft = "driver"
+electric_kwh = 0.18
+plant = "store_shed"
+runs_a_year = 500000
+wears = { electric_car = 0.0000025 }
+knows = ["electric_car", "driverless"]
+mark = "chosen"
+source = "a guess: a shared car without a driver, two or three people in it"
+
+[[good]]
+key = "carriage"
+family = "service"
+measure = "tonne_km"
+half_spoiled_days = 0.05
+travels = "never"
+common = 1000
+wikipedia = "Haulage"
+mark = "unchecked"
+source = "one tonne carried one kilometre, loading not counted"
+
+[[recipe]]
+key = "carriage.cart"
+makes = { carriage = 0.65 }
+takes = { oats = 0.00026, hay = 0.00031 }
+hours = { hauling = 0.21 }
+craft = "carter"
+wears = { cart = 0.00002, horses = 0.00002 }
+at_home = true
+mark = "worked_out"
+source = "one kilometre of the cart in facts/ways.toml"
+
+[[recipe]]
+key = "carriage.lorry"
+makes = { carriage = 3.6 }
+takes = { petrol = 0.00028 }
+hours = { tending = 0.043 }
+craft = "driver"
+plant = "store_shed"
+runs_a_year = 60000
+wears = { lorry = 0.0000045, natural_rubber = 0.000006 }
+knows = ["lorry", "air_tyres"]
+mark = "worked_out"
+source = "one kilometre of the lorry on air tyres in facts/ways.toml"
+
+[[recipe]]
+key = "carriage.diesel_lorry"
+makes = { carriage = 7.5 }
+takes = { diesel = 0.00024 }
+hours = { tending = 0.028 }
+craft = "driver"
+plant = "store_shed"
+runs_a_year = 90000
+wears = { lorry = 0.000004 }
+knows = ["diesel_lorry", "air_tyres"]
+mark = "worked_out"
+source = "one kilometre of the diesel lorry in facts/ways.toml"
+
+[[recipe]]
+key = "carriage.electric_lorry"
+makes = { carriage = 16.5 }
+hours = { tending = 0.022 }
+craft = "driver"
+electric_kwh = 1.2
+plant = "store_shed"
+runs_a_year = 90000
+wears = { electric_lorry = 0.0000022 }
+knows = ["electric_car", "container"]
+mark = "worked_out"
+source = "one kilometre of the electric lorry in facts/ways.toml"
+
+[[good]]
+key = "post_telegrams"
+family = "service"
+measure = "piece"
+half_spoiled_days = 0.05
+travels = "never"
+serves = { news_company = 30 }
+common = 1840
+wikipedia = "Mail"
+mark = "unchecked"
+source = "a thousand letters written to somebody and brought there; each is worth three hours of voices"
+
+[[recipe]]
+key = "post_telegrams.rider"
+makes = { post_telegrams = 1 }
+takes = { oats = 0.05, hay = 0.06, paper = 0.01 }
+hours = { hauling = 65, clerking = 35, judging = 1 }
+craft = "carter"
+wears = { horses = 0.004 }
+at_home = true
+mark = "unchecked"
+source = "from memory: carried by riders and foot posts and paid for by whoever gets them, each entered in a book"
+
+[[recipe]]
+key = "post_telegrams.penny"
+makes = { post_telegrams = 1 }
+takes = { paper = 0.008 }
+hours = { hauling = 17, clerking = 7, judging = 0.4 }
+craft = "carter"
+plant = "office_house"
+runs_a_year = 1000
+wears = { coach = 0.00002, horses = 0.0002, shoes = 0.02 }
+knows = ["penny_post"]
+mark = "unchecked"
+source = "from memory: a stamp instead of a book, and one round for a whole street"
+
+[[recipe]]
+key = "post_telegrams.telegraph"
+makes = { post_telegrams = 1 }
+takes = { paper = 0.001 }
+hours = { clerking = 42, hauling = 12, judging = 0.5 }
+craft = "clerk"
+electric_kwh = 2
+plant = "office_house"
+runs_a_year = 500
+wears = { telegraph_gear = 0.0012 }
+knows = ["telegraph"]
+mark = "unchecked"
+source = "from memory: ten or twelve minutes for each at both ends; one that arrives today counts as four letters, so this is 250 of them"
+
+[[recipe]]
+key = "post_telegrams.motor"
+makes = { post_telegrams = 1 }
+takes = { paper = 0.008, petrol = 0.012 }
+hours = { hauling = 10, clerking = 2, judging = 0.2 }
+craft = "driver"
+electric_kwh = 5
+plant = "office_house"
+runs_a_year = 2000
+wears = { lorry = 0.00001, machinery = 0.0001 }
+knows = ["penny_post", "motor_vehicle", "induction_motor"]
+mark = "unchecked"
+source = "from memory: vans, and machines that sort"
+
+[[recipe]]
+key = "post_telegrams.net"
+makes = { post_telegrams = 1 }
+takes = { rented_computing = 0.002 }
+hours = { judging = 0.02 }
+craft = "programmer"
+electric_kwh = 0.1
+plant = "data_hall"
+runs_a_year = 50000000
+knows = ["web", "rented_computing"]
+mark = "unchecked"
+source = "from memory: electric post"
+
+# ================================================================ evenings
+
+[[good]]
+key = "theatre_cinema"
+family = "service"
+measure = "piece"
+half_spoiled_days = 0.05
+travels = "never"
+serves = { pleasure = 1 }
+common = 1700
+wikipedia = "Theatre"
+mark = "unchecked"
+source = "a seat for an evening"
+
+[[recipe]]
+key = "theatre_cinema.strollers"
+makes = { theatre_cinema = 1 }
+hours = { being_there = 0.9 }
+craft = "artist"
+at_home = true
+mark = "unchecked"
+source = "from memory: fiddlers and players in a barn, eight of them before sixty people"
+
+[[recipe]]
+key = "theatre_cinema.stage"
+makes = { theatre_cinema = 1 }
+takes = { candles = 0.00003, paper = 0.00001 }
+hours = { being_there = 0.55, tending = 0.15, clerking = 0.03, judging = 0.04 }
+craft = "artist"
+plant = "theatre"
+runs_a_year = 55000
+wears = { linen = 0.00002, timber = 0.0002 }
+mark = "unchecked"
+source = "from memory: sixty people before and behind the curtain for three hundred seats, rehearsals counted"
+
+[[recipe]]
+key = "theatre_cinema.lit_stage"
+makes = { theatre_cinema = 1 }
+takes = { paper = 0.00001 }
+hours = { being_there = 0.55, tending = 0.12, clerking = 0.03, judging = 0.05 }
+craft = "artist"
+electric_kwh = 1.5
+plant = "theatre"
+runs_a_year = 65000
+wears = { cotton_cloth = 0.00002, timber = 0.0002 }
+knows = ["filament_lamp"]
+mark = "unchecked"
+source = "from memory: no quicker than before"
+
+[[recipe]]
+key = "theatre_cinema.cinema"
+makes = { theatre_cinema = 1 }
+hours = { being_there = 0.09, tending = 0.02, clerking = 0.01, judging = 0.02 }
+craft = "artist"
+electric_kwh = 0.5
+plant = "theatre"
+runs_a_year = 200000
+wears = { film = 0.0000004, camera = 0.000005 }
+knows = ["cinema"]
+mark = "unchecked"
+source = "from memory: the film's makers, shared out over a million seats and more, and three hands in the house"
+
+[[good]]
+key = "broadcasting"
+family = "service"
+measure = "month"
+half_spoiled_days = 0.05
+travels = "never"
+common = 1930
+wikipedia = "Broadcasting"
+mark = "unchecked"
+source = "radio for one home for a month; television counts three times. Sets use it (goods/message.toml), and by itself it serves nobody"
+
+[[recipe]]
+key = "broadcasting.masts"
+makes = { broadcasting = 100000 }
+takes = { vacuum_tube = 80 }
+hours = { being_there = 11000, tending = 4500, clerking = 1800, judging = 3500 }
+craft = "artist"
+electric_kwh = 90000
+plant = "studio"
+runs_a_year = 12
+wears = { steel = 0.5, film = 0.01 }
+knows = ["broadcasting"]
+mark = "unchecked"
+source = "from memory: some hundred and thirty people for a hundred thousand homes; it costs as much for ten"
+
+[[recipe]]
+key = "broadcasting.satellite"
+makes = { broadcasting = 100000 }
+takes = { transistor = 100 }
+hours = { being_there = 9000, tending = 2200, clerking = 700, judging = 3200 }
+craft = "artist"
+electric_kwh = 60000
+plant = "studio"
+runs_a_year = 12
+wears = { satellite = 0.0006, network_gear = 6 }
+knows = ["broadcasting", "satellite"]
+mark = "unchecked"
+source = "from memory; a tenth of one relay"
+
+[[recipe]]
+key = "broadcasting.net"
+makes = { broadcasting = 100000 }
+takes = { rented_computing = 400 }
+hours = { being_there = 8500, tending = 900, clerking = 300, judging = 2600 }
+craft = "artist"
+electric_kwh = 40000
+plant = "studio"
+runs_a_year = 12
+wears = { network_gear = 40 }
+knows = ["broadcasting", "web", "rented_computing"]
+mark = "unchecked"
+source = "from memory: sent to each home when it asks"
+
+# ================================================================ mains and lines
+
+[[good]]
+key = "piped_water"
+family = "service"
+measure = "cubic_metre"
+half_spoiled_days = 1
+travels = "pipe"
+serves = { home_things = 330 }
+common = 1870
+wikipedia = "Water supply"
+mark = "unchecked"
+source = "a thousand cubic metres, enough for ten homes for a year: each is spared most of an hour a day at the pump. Keeps a day in a tank"
+
+[[recipe]]
+key = "piped_water.carried"
+makes = { piped_water = 0.01 }
+hours = { being_there = 0.2 }
+moves = [{ tonnes = 10, along_m = 150, up_m = 2 }]
+water_m3 = 10
+at_home = true
+mark = "unchecked"
+source = "from memory: water carriers with yoke and pails, from the conduit to the door"
+
+[[recipe]]
+key = "piped_water.wooden_pipes"
+makes = { piped_water = 1 }
+takes = { timber = 0.3 }
+hours = { tending = 22, judging = 1 }
+craft = "carpenter"
+power_kwh = 170
+plant = "water_works"
+runs_a_year = 365
+water_m3 = 1300
+wears = { lead = 0.004, pumps = 0.002 }
+mark = "unchecked"
+source = "from memory: bored elm under the street, a quarter of the water lost; a wheel in the river lifts it 40 m"
+
+[[recipe]]
+key = "piped_water.filtered"
+makes = { piped_water = 1 }
+takes = { sand_gravel = 0.05, chlorine_bleach = 0.001 }
+hours = { tending = 4.5, judging = 0.3 }
+craft = "fitter"
+power_kwh = 260
+plant = "water_works"
+runs_a_year = 365
+water_m3 = 1150
+wears = { pipes = 0.012, pumps = 0.0012 }
+knows = ["clean_water"]
+mark = "unchecked"
+source = "from memory: 1,150 tonnes raised 60 m by pumps that lose a third"
+
+[[recipe]]
+key = "piped_water.watched"
+makes = { piped_water = 1 }
+takes = { sand_gravel = 0.05, chlorine_bleach = 0.001 }
+hours = { tending = 0.8, judging = 0.2 }
+craft = "fitter"
+electric_kwh = 420
+plant = "water_works"
+runs_a_year = 365
+water_m3 = 1150
+wears = { pvc = 0.006, pumps = 0.0012, microprocessor = 0.01 }
+knows = ["clean_water", "induction_motor", "computer_works", "plastics"]
+mark = "unchecked"
+source = "from memory: 0.4 to 0.6 kWh a cubic metre with the cleaning"
+
+[[good]]
+key = "drainage_refuse"
+family = "service"
+measure = "month"
+half_spoiled_days = 0.05
+travels = "never"
+serves = { home_things = 2.2 }
+common = 1870
+wikipedia = "Sewerage"
+mark = "unchecked"
+source = "one home's slops, ash and rubbish for a month"
+
+[[recipe]]
+key = "drainage_refuse.night_soil"
+makes = { drainage_refuse = 1 }
+hours = { being_there = 0.2 }
+moves = [{ tonnes = 0.25, along_m = 900, up_m = 1 }]
+wears = { cart = 0.0002 }
+at_home = true
+mark = "unchecked"
+source = "from memory: a cart by night from the ash pit to the fields; the dung it leaves there is not counted"
+
+[[recipe]]
+key = "drainage_refuse.sewers"
+makes = { drainage_refuse = 1 }
+hours = { hauling = 0.28, tending = 0.12, judging = 0.01 }
+craft = "fitter"
+power_kwh = 2.5
+plant = "sewage_works"
+runs_a_year = 27000
+wears = { drainpipes = 0.0006, cart = 0.00005 }
+knows = ["clean_water"]
+mark = "unchecked"
+source = "from memory: what is dry still goes by cart"
+
+[[recipe]]
+key = "drainage_refuse.lorry"
+makes = { drainage_refuse = 1 }
+takes = { diesel = 0.0012 }
+hours = { hauling = 0.12, tending = 0.05, judging = 0.01 }
+craft = "driver"
+electric_kwh = 5
+plant = "sewage_works"
+runs_a_year = 27000
+wears = { drainpipes = 0.0005, lorry = 0.0000015 }
+knows = ["clean_water", "diesel_lorry", "induction_motor"]
+mark = "unchecked"
+source = "from memory"
+
+[[good]]
+key = "telephone_net"
+family = "service"
+measure = "month"
+half_spoiled_days = 0.05
+travels = "never"
+common = 1900
+wikipedia = "Telecommunications network"
+mark = "unchecked"
+source = "one line for a month: first a voice, later everything. Telephones and computers use it, and by itself it serves nobody"
+
+[[recipe]]
+key = "telephone_net.switchboard"
+makes = { telephone_net = 1 }
+hours = { tending = 0.45, clerking = 1.7, judging = 0.05 }
+craft = "fitter"
+electric_kwh = 1
+plant = "exchange"
+runs_a_year = 36000
+wears = { telegraph_gear = 0.0006, copper_wire = 0.0002 }
+knows = ["telephone"]
+mark = "unchecked"
+source = "from memory: one operator to a hundred lines; plugging and asking is counted as clerking"
+
+[[recipe]]
+key = "telephone_net.dialled"
+makes = { telephone_net = 1 }
+hours = { tending = 0.32, clerking = 0.12, judging = 0.03 }
+craft = "fitter"
+electric_kwh = 2
+plant = "exchange"
+runs_a_year = 72000
+wears = { telegraph_gear = 0.0005, copper_wire = 0.00015, machinery = 0.0001 }
+knows = ["telephone", "vacuum_tube", "induction_motor"]
+mark = "unchecked"
+source = "from memory: switches that step; many calls on one long wire"
+
+[[recipe]]
+key = "telephone_net.fibre"
+makes = { telephone_net = 1 }
+hours = { tending = 0.12, clerking = 0.04, judging = 0.04 }
+craft = "fitter"
+electric_kwh = 4
+plant = "exchange"
+runs_a_year = 400000
+wears = { network_gear = 0.0005, optical_fibre = 0.0000006, copper_wire = 0.00003 }
+knows = ["telephone", "optical_fibre", "microprocessor"]
+mark = "unchecked"
+source = "from memory: masts and glass threads"
+
+[[good]]
+key = "rented_computing"
+family = "service"
+measure = "hour"
+half_spoiled_days = 0.05
+travels = "never"
+common = 2010
+wikipedia = "Cloud computing"
+mark = "unchecked"
+source = "a thousand hours of one person's use, with the programs"
+
+[[recipe]]
+key = "rented_computing.hall"
+makes = { rented_computing = 1 }
+hours = { judging = 2.6, tending = 0.05 }
+craft = "programmer"
+electric_kwh = 16
+plant = "data_hall"
+runs_a_year = 480000
+wears = { server = 0.0008, network_gear = 0.0001 }
+knows = ["rented_computing"]
+mark = "unchecked"
+source = "from memory: thirty people at a time on one server that lives 43,000 hours. Nearly all of it is the hours of those who write the programs, shared out by a guess"
+
+[[good]]
+key = "ai_work"
+family = "service"
+measure = "hour"
+half_spoiled_days = 0.05
+travels = "never"
+common = 2025
+wikipedia = "Generative artificial intelligence"
+mark = "chosen"
+source = "as much reading, writing and reckoning as a clerk does in an hour"
+
+[[recipe]]
+key = "ai_work.models"
+makes = { ai_work = 1000 }
+hours = { judging = 9, tending = 0.3 }
+craft = "programmer"
+electric_kwh = 190
+plant = "data_hall"
+runs_a_year = 42000
+wears = { ai_accelerator = 0.0038, server = 0.0006, network_gear = 0.0004 }
+knows = ["ai_models"]
+mark = "chosen"
+source = "a guess: nine seconds of an accelerator for each minute of a clerk, 40,000 hours to its life, 1.2 kW with its cooling; judging is the making of the models shared out. Off by ten either way"
+
+# ================================================================ rooms to do it in
+#
+# These serve every family, and stand here because services fill most of them.
+
+[[build]]
+key = "home_yard"
+kind = "plant"
+size_is = "a lean-to and a yard behind a house, for one pair of hands"
+parts = [
+  { key = "lean-to", goods = { timber = 1.2, straw = 0.25 }, grows = "volume", years = 12 },
+  { key = "bench and tub", goods = { timber = 0.4 }, grows = "volume", years = 10 },
+]
+hours = { hauling = 10, tending = 35 }
+craft = "carpenter"
+floor_m2 = 10
+yard_m2 = 60
+steepest = 0.18
+weighs_t_m2 = 0.4
+months = 0.3
+sizes = [0.5, 3]
+storeys = [1, 1]
+mark = "unchecked"
+source = "from memory; anybody can put one up with an axe"
+
+[[build]]
+key = "store_shed"
+kind = "plant"
+size_is = "a hundred square metres under a roof"
+parts = [
+  { key = "walls", asks = { wall_mill = 100 }, grows = "skin", years = 70 },
+  { key = "roof", goods = { roof_tiles = 4.5 }, asks = { roof_hall = 100 }, grows = "volume", years = 40 },
+]
+hours = { tending = 120 }
+craft = "carpenter"
+floor_m2 = 100
+yard_m2 = 120
+steepest = 0.08
+weighs_t_m2 = 1.5
+months = 2
+sizes = [0.2, 60]
+storeys = [1, 1]
+mark = "unchecked"
+source = "from memory: carts, trams or sacks may stand in it"
+
+[[build]]
+key = "warehouse"
+kind = "plant"
+size_is = "a thousand square metres of floor"
+parts = [
+  { key = "walls", asks = { wall_mill = 750 }, grows = "skin", years = 100 },
+  { key = "roof", goods = { roof_tiles = 22 }, asks = { roof_hall = 500 }, grows = "volume", years = 50 },
+  { key = "floor beams", asks = { beam_hall = 14 }, goods = { sawn_timber = 22 }, grows = "volume", years = 80 },
+  { key = "hoist and racks", goods = { machinery = 1, sawn_timber = 8, rope = 0.05 }, grows = "volume", years = 25 },
+]
+hours = { hauling = 1500, tending = 1800, judging = 90 }
+craft = "mason"
+floor_m2 = 520
+yard_m2 = 700
+steepest = 0.05
+weighs_t_m2 = 6
+months = 7
+sizes = [0.2, 80]
+crew = { hauling = 1500, clerking = 1200 }
+storeys = [1, 6]
+mark = "unchecked"
+source = "from memory: two floors of a quayside warehouse, or a corner of a great hall by a motorway"
+
+[[build]]
+key = "shop"
+kind = "shop"
+size_is = "one shop of 45 square metres with two hands"
+parts = [
+  { key = "walls", asks = { wall_mill = 70 }, grows = "skin", years = 100 },
+  { key = "roof", goods = { roof_tiles = 1.2 }, asks = { roof_hall = 26 }, grows = "volume", years = 50 },
+  { key = "window to the street", asks = { window_house = 9 }, goods = { doors_windows = 0.25 }, grows = "volume", years = 30 },
+  { key = "counter, shelves and scales", goods = { furniture = 0.35, brass = 0.005 }, grows = "volume", years = 18 },
+]
+hours = { hauling = 160, tending = 380, judging = 20 }
+craft = "carpenter"
+floor_m2 = 50
+yard_m2 = 15
+steepest = 0.12
+weighs_t_m2 = 2.5
+months = 3
+sizes = [0.4, 250]
+rooms = 2
+storeys = [1, 4]
+leaks_warmth = 1.3
+mark = "unchecked"
+source = "from memory; a department store is some two hundred of them"
+
+[[build]]
+key = "office_house"
+kind = "office"
+size_is = "one house with ten desks"
+parts = [
+  { key = "walls", asks = { wall_mill = 210 }, grows = "skin", years = 110 },
+  { key = "roof", goods = { roof_tiles = 3.2 }, asks = { roof_hall = 70 }, grows = "volume", years = 55 },
+  { key = "windows and doors", asks = { window_house = 22 }, goods = { doors_windows = 0.8 }, grows = "volume", years = 40 },
+  { key = "floors and stairs", goods = { sawn_timber = 9, nails_screws = 0.1, lime = 3 }, grows = "volume", years = 60 },
+  { key = "desks and presses", goods = { furniture = 0.9 }, grows = "volume", years = 22 },
+]
+hours = { hauling = 700, tending = 1900, judging = 90 }
+craft = "mason"
+floor_m2 = 75
+yard_m2 = 30
+steepest = 0.12
+weighs_t_m2 = 4
+months = 6
+sizes = [0.3, 8]
+rooms = 7
+storeys = [2, 4]
+leaks_warmth = 1.1
+mark = "unchecked"
+source = "from memory: 15 square metres a desk"
+
+[[build]]
+key = "office_block"
+kind = "office"
+size_is = "one block with three hundred desks"
+parts = [
+  { key = "frame", goods = { steel_beams = 260, cement = 650, sand_gravel = 3800, steel = 90 }, grows = "volume", years = 90 },
+  { key = "walls", asks = { wall_mill = 1500, window_house = 1300 }, grows = "skin", years = 45 },
+  { key = "roof", goods = { asphalt = 5 }, asks = { roof_hall = 600 }, grows = "volume", years = 30 },
+  { key = "lifts, pipes and wires", goods = { lift = 3, pipes = 25, copper_wire = 8, radiators = 14 }, grows = "volume", years = 30 },
+  { key = "inside walls and desks", goods = { bricks = 300, lime = 40, furniture = 26, doors_windows = 9 }, grows = "volume", years = 25 },
+]
+hours = { hauling = 11000, tending = 42000, judging = 5000 }
+craft = "mason"
+floor_m2 = 620
+yard_m2 = 500
+steepest = 0.05
+weighs_t_m2 = 14
+months = 20
+sizes = [0.3, 20]
+crew = { being_there = 7000 }
+knows = ["steel_frame", "lift"]
+rooms = 160
+storeys = [5, 40]
+leaks_warmth = 0.9
+mark = "unchecked"
+source = "from memory: ten floors, 20 square metres a desk"
+
+[[build]]
+key = "inn"
+kind = "shop"
+size_is = "one house with a kitchen, a tap room and fifteen beds"
+parts = [
+  { key = "walls", asks = { wall_mill = 330 }, grows = "skin", years = 110 },
+  { key = "roof", goods = { roof_tiles = 8 }, asks = { roof_hall = 180 }, grows = "volume", years = 50 },
+  { key = "windows and doors", asks = { window_house = 24 }, goods = { doors_windows = 1.2 }, grows = "volume", years = 40 },
+  { key = "floors and stairs", goods = { sawn_timber = 14, nails_screws = 0.12, lime = 5 }, grows = "volume", years = 60 },
+  { key = "beds, tables and pots", goods = { furniture = 2.2, pots_cutlery = 0.12, linen = 0.08 }, grows = "volume", years = 15 },
+]
+hours = { hauling = 1000, tending = 2600, judging = 60 }
+craft = "mason"
+floor_m2 = 190
+yard_m2 = 400
+steepest = 0.1
+weighs_t_m2 = 3
+months = 8
+sizes = [0.3, 60]
+rooms = 14
+storeys = [2, 5]
+leaks_warmth = 1.1
+mark = "unchecked"
+source = "from memory: a coaching inn, its stables counted with the yard. A great hotel is thirty of them"
+
+[[build]]
+key = "theatre"
+kind = "shop"
+size_is = "one house with five hundred seats"
+parts = [
+  { key = "walls", asks = { wall_mill = 1100 }, grows = "skin", years = 110 },
+  { key = "roof", goods = { roof_tiles = 27 }, asks = { roof_hall = 600 }, grows = "volume", years = 55 },
+  { key = "beams and galleries", asks = { beam_hall = 24 }, goods = { sawn_timber = 45 }, grows = "volume", years = 60 },
+  { key = "seats, curtain and doors", goods = { furniture = 6, woollen_cloth = 0.3, doors_windows = 1.5 }, grows = "volume", years = 20 },
+]
+hours = { hauling = 3500, tending = 11000, judging = 700 }
+craft = "mason"
+floor_m2 = 620
+yard_m2 = 150
+steepest = 0.06
+weighs_t_m2 = 5
+months = 12
+sizes = [0.3, 6]
+crew = { being_there = 1500 }
+rooms = 500
+storeys = [1, 3]
+leaks_warmth = 1.4
+mark = "unchecked"
+source = "from memory: a playhouse, a music hall or a picture house"
+
+[[build]]
+key = "studio"
+kind = "office"
+size_is = "rooms and a mast that send to one region"
+parts = [
+  { key = "walls", asks = { wall_mill = 1300, window_house = 150 }, grows = "skin", years = 80 },
+  { key = "roof", goods = { roof_tiles = 45 }, asks = { roof_hall = 1000 }, grows = "volume", years = 45 },
+  { key = "mast", goods = { steel = 70, copper = 3, cement = 40, sand_gravel = 200 }, grows = "volume", years = 40 },
+  { key = "sender, microphones and cameras", goods = { machinery = 25, vacuum_tube = 800, copper_wire = 4, transformer = 3 }, grows = "volume", years = 10 },
+]
+hours = { hauling = 4500, tending = 16000, judging = 3000 }
+craft = "fitter"
+floor_m2 = 1100
+yard_m2 = 9000
+steepest = 0.08
+weighs_t_m2 = 4
+months = 14
+sizes = [0.2, 20]
+knows = ["broadcasting"]
+rooms = 30
+storeys = [1, 6]
+mark = "unchecked"
+source = "from memory; its people are in the recipes"
+
+[[build]]
+key = "exchange"
+kind = "office"
+size_is = "one house where three thousand lines meet, or some thirty thousand once chips switch them"
+parts = [
+  { key = "walls", asks = { wall_mill = 480, window_house = 50 }, grows = "skin", years = 100 },
+  { key = "roof", goods = { roof_tiles = 11 }, asks = { roof_hall = 240 }, grows = "volume", years = 50 },
+  { key = "boards and switches", goods = { machinery = 9, copper_wire = 5, brass = 1, furniture = 1.5 }, grows = "volume", years = 20 },
+  { key = "cables in the street", goods = { copper_wire = 30, lead = 45, telegraph_gear = 8 }, grows = "volume", years = 35 },
+]
+hours = { hauling = 7000, tending = 11000, judging = 900 }
+craft = "fitter"
+floor_m2 = 260
+yard_m2 = 80
+steepest = 0.08
+weighs_t_m2 = 5
+months = 10
+sizes = [0.05, 60]
+knows = ["telephone"]
+rooms = 8
+storeys = [1, 6]
+mark = "unchecked"
+source = "from memory: nearly half its cost lies under the street"

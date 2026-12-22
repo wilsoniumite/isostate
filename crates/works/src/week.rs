@@ -1,0 +1,350 @@
+//! A works' week: what to make, from orders and stocks and the price against the cost of a
+//! run; and then what the hands that are there and the scarcest input allow.
+//!
+//! What keeps this from swinging: a maker takes the usual week for its measure and not the
+//! last one, mends a gap in stock over more weeks than the stock lasts, and changes a plan
+//! by degrees. So a good month sends no wave of orders up the chain.
+
+use crate::given::*;
+use crate::memory::*;
+use crate::sums::*;
+use crate::{machine, tag};
+use base::*;
+use board::{Look, Tray};
+use books::{BookAct, Why};
+use land::GroundAct;
+
+/// Goes over what the works makes, needs and lacks, after its plants or its sums changed.
+/// What it remembers of each good and each trade stays.
+pub fn set_out(w: &mut Workplace, look: &Look) {
+    let facts = look.facts;
+    let mut goods: Vec<GoodId> = Vec::new();
+    let mut trades: Vec<TradeId> = Vec::new();
+    for l in &w.lines {
+        goods.extend(facts.recipes[l.recipe].makes.iter().map(|m| m.0));
+        if l.cold.is_none() {
+            goods.extend(l.sum.takes.iter().map(|t| t.0));
+            goods.extend(l.sum.helps.iter().map(|h| h.good));
+            trades.extend(l.sum.hands.iter().map(|h| h.0));
+        }
+    }
+    for m in &w.mends {
+        goods.extend(m.goods.iter().map(|g| g.0));
+        trades.extend(m.hours.iter().map(|h| h.0));
+    }
+    trades.extend(w.jobs.iter().map(|j| j.trade));
+    // Whatever still lies in the store is sold from it.
+    if let Some(store) = w.store { goods.extend(look.books.store(store).goods.iter().map(|g| g.0)); }
+    goods.sort_unstable();
+    goods.dedup();
+    trades.sort_unstable();
+    trades.dedup();
+
+    let mut before = std::mem::take(&mut w.shelves);
+    w.shelves = goods
+        .into_iter()
+        .map(|good| match before.iter().position(|s| s.good == good) {
+            Some(n) => before.swap_remove(n),
+            None => {
+                let ware = facts.find.good_ware[good];
+                Shelf {
+                    good,
+                    ware,
+                    weekday: weekday(look, w.town, ware),
+                    made: false,
+                    ask: Price(0),
+                    flow: 0.0,
+                    need: 0.0,
+                    offered: 0.0,
+                    sold: 0.0,
+                    last: look.day,
+                    drawn: 0.0,
+                    drawing: 0.0,
+                    owed: 0.0,
+                    usual: 0.0,
+                    bidding: false,
+                    vain: 0,
+                }
+            }
+        })
+        .collect();
+    for s in &mut w.shelves {
+        let makes = w.lines.iter().any(|l| facts.recipes[l.recipe].makes.iter().any(|m| m.0 == s.good));
+        // Whoever only begins to make something has not waited for buyers yet.
+        if makes && !s.made { s.last = look.day; }
+        s.made = makes;
+        if s.usual <= 0.0 { s.usual = cost::to_have(look, w.town, s.good).unwrap_or(0.0); }
+    }
+    let mut before = std::mem::take(&mut w.posts);
+    w.posts = trades
+        .into_iter()
+        .map(|trade| match before.iter().position(|p| p.trade == trade) {
+            Some(n) => before.swap_remove(n),
+            None => {
+                let ware = facts.find.trade_ware[trade];
+                Post { trade, ware, weekday: weekday(look, w.town, ware), want: 0.0, have: 0.0, usual: 0.0, over: 0, bidding: false, vain: 0 }
+            }
+        })
+        .collect();
+    for p in &mut w.posts { p.usual = cost::wage(look, w.town, p.trade); }
+    for n in 0..w.lines.len() {
+        let main = w.lines[n].main(facts);
+        if let Some(s) = w.shelf(main) { w.lines[n].day = w.shelves[s].weekday; }
+    }
+    count(w, look);
+}
+
+/// When a works has come under another town its markets fall on other days.
+pub fn other_days(w: &mut Workplace, look: &Look) {
+    for s in &mut w.shelves { s.weekday = weekday(look, w.town, s.ware); }
+    for p in &mut w.posts { p.weekday = weekday(look, w.town, p.ware); }
+    set_out(w, look);
+}
+
+/// Adds up what the plants would use in a week, and the hours a day there is work for.
+///
+/// Goods are wanted for the whole plan, so that everybody can see what is lacking. Hands are
+/// wanted for as much of it as the goods have allowed of late, and never for nothing: whoever
+/// has no yarn sends most of his weavers home before the purse is empty, and keeps a few who
+/// know the looms.
+pub fn count(w: &mut Workplace, look: &Look) {
+    let mending = look.given(&MEND_WEEKS);
+    let few = look.given(&SPARE);
+    for s in &mut w.shelves { s.need = 0.0; }
+    for p in &mut w.posts {
+        p.want = 0.0;
+        p.have = 0.0;
+    }
+    for n in 0..w.lines.len() {
+        if w.lines[n].cold.is_some() { continue; }
+        for t in 0..w.lines[n].sum.takes.len() {
+            let (good, amount) = w.lines[n].sum.takes[t];
+            if let Some(s) = w.shelf(good) { w.shelves[s].need += amount * w.lines[n].wished; }
+        }
+        for h in 0..w.lines[n].sum.hands.len() {
+            let (trade, hours) = w.lines[n].sum.hands[h];
+            if let Some(p) = w.post(trade) { w.posts[p].want += hours * w.lines[n].wished * w.lines[n].fed.max(few) / DAYS; }
+        }
+    }
+    for m in 0..w.mends.len() {
+        for h in 0..w.mends[m].hours.len() {
+            let (trade, hours) = w.mends[m].hours[h];
+            if let Some(p) = w.post(trade) { w.posts[p].want += hours * (1.0 - w.mends[m].done).max(0.0) / mending / DAYS; }
+        }
+    }
+    for j in 0..w.jobs.len() {
+        if let Some(p) = w.post(w.jobs[j].trade) { w.posts[p].have += w.jobs[j].hours; }
+    }
+}
+
+/// Measures of a line's main product that its owner would like to have made this week.
+fn wanted(w: &Workplace, s: usize, days: f64, look: &Look) -> f64 {
+    let shelf = &w.shelves[s];
+    let spare = look.given(&SPARE);
+    let makers = || w.lines.iter().filter(move |l| l.cold.is_none() && l.main(look.facts) == shelf.good);
+    // A little is always put in the window: whoever shows nothing never hears that
+    // somebody would have bought it.
+    let window = spare * makers().map(|l| l.most(look.facts) * l.out(look.facts)).sum::<f64>();
+    let use_ = (shelf.flow + shelf.need).max(window);
+    if fleeting(&look.facts.goods[shelf.good]) { return use_ * (1.0 + spare); }
+    let lies = w.store.map_or(0.0, |store| look.books.has(store, shelf.good).to_f64());
+    let ripens: f64 = makers().map(|l| l.ripening.iter().map(|r| r.1).sum::<f64>() * l.out(look.facts)).sum();
+    // What takes months to ripen has to be begun months ahead.
+    let should = use_ * (w.cover_of(shelf.good, look) + days / 7.0) + w.mending_of(shelf.good);
+    (use_ + (should - lies - ripens) / look.given(&CATCH_UP)).max(0.0)
+}
+
+/// How much of a week's plan the hands can do. Whoever is there lends a hand where one is
+/// missing, though the wrong hand does less.
+fn staffed(w: &Workplace, needs: &[f64], help: f64) -> f64 {
+    let enough = |share: f64| {
+        let (mut short, mut spare) = (0.0, 0.0);
+        for (post, need) in w.posts.iter().zip(needs) {
+            let left = post.have * DAYS - need * share;
+            if left < 0.0 { short -= left } else { spare += left }
+        }
+        short <= spare * help + 1e-9
+    };
+    if enough(1.0) { return 1.0; }
+    let (mut lo, mut hi) = (0.0, 1.0);
+    for _ in 0..12 {
+        let mid = (lo + hi) / 2.0;
+        if enough(mid) { lo = mid } else { hi = mid }
+    }
+    lo
+}
+
+/// A week's making of one plant, on the market day of what it makes. Tells how many
+/// measures of its main product will be on the shelf this evening.
+pub fn run_line(id: WorksId, w: &mut Workplace, n: usize, look: &Look, tray: &mut Tray) -> Option<(GoodId, f64)> {
+    let facts = look.facts;
+    let store = w.store?;
+    let who = Party::Works(id);
+    let recipe = &facts.recipes[w.lines[n].recipe];
+    let (main, out) = recipe.makes[0];
+    let mut fresh = 0.0;
+    w.touched = look.day;
+
+    // What has ripened comes out, whether or not anything new is begun.
+    let ripe: f64 = w.lines[n].ripening.iter().filter(|r| r.0 <= look.day).map(|r| r.1).sum();
+    if ripe > 0.0 {
+        w.lines[n].ripening.retain(|r| r.0 > look.day);
+        tray.book(who, tag::of(tag::RIPE, n), BookAct::Run { store, takes: Vec::new(), gives: times(&recipe.makes, ripe), why: Why::Made });
+        fresh += ripe * out;
+    }
+    let could = recipe.runs_a_year * w.lines[n].size / WEEKS_IN_YEAR;
+    if w.lines[n].cold.is_some() || could <= 0.0 {
+        w.lines[n].asked = 0.0;
+        w.lines[n].wear(0.0, look.given(&IDLE_WEAR));
+        return (fresh > 0.0).then_some((main, fresh));
+    }
+
+    // What is wanted, less what a cheaper plant under this roof will make of it.
+    let s = w.shelf(main)?;
+    let line = &w.lines[n];
+    let cheaper: f64 = w
+        .lines
+        .iter()
+        .enumerate()
+        .filter(|(k, l)| *k != n && l.cold.is_none() && l.main(facts) == main && (l.sum.each, *k) < (line.sum.each, n))
+        .map(|(_, l)| l.wished * l.out(facts))
+        .sum();
+    let most = line.most(facts);
+    let desired = ((wanted(w, s, recipe.days, look) - cheaper) / out).max(0.0);
+    let gross = line.sum.gross;
+    let brings = brings_now(line, w, look);
+    let either = look.given(&EITHER_WAY);
+    let pays = if gross > 0.0 { maths::ease(1.0 - either, 1.0 + either, brings / gross) } else { 1.0 };
+    let wish = desired.min(most) * pays;
+    let line = &mut w.lines[n];
+    line.wished += (wish - line.wished) * look.given(&TURN);
+    count(w, look);
+
+    // What the hands can do. The hours are shared among the plants by what each wishes.
+    let line = &w.lines[n];
+    let counted = line.wished * line.fed.max(look.given(&SPARE));
+    let needs: Vec<f64> = w
+        .posts
+        .iter()
+        .map(|p| p.want * DAYS + of(&line.sum.hands, p.trade) * (wish - counted).max(0.0))
+        .collect();
+    let mut runs = wish * staffed(w, &needs, look.given(&HELP));
+
+    // What the scarcest input allows. Worn tools hold back nothing until they have been put
+    // off for too long.
+    w.lacks = None;
+    let mut fed = 1.0f64;
+    let line = &w.lines[n];
+    for (good, amount) in &line.sum.takes {
+        // Less than the smallest unit is as good as nothing.
+        if *amount <= 0.0 || amount * wish * (ONE as f64) < 1.0 { continue; }
+        let Some(k) = w.shelf(*good) else { continue };
+        let shelf = &w.shelves[k];
+        if needed(look, line.recipe, *good) {
+            let at_hand = shelf.drawn + look.books.has(store, *good).to_f64() * if fleeting(&facts.goods[*good]) { 0.0 } else { 1.0 };
+            fed = fed.min((at_hand / (amount * wish)).max(0.0));
+            if at_hand < amount * runs {
+                runs = (at_hand / amount).max(0.0);
+                w.lacks = Some(*good);
+            }
+        } else if shelf.owed > shelf.need * look.given(&PUT_OFF) {
+            runs *= look.given(&BLUNT);
+            w.lacks = Some(*good);
+        }
+    }
+
+    // How it has gone of late, for its own plans and for whoever counts it as a rival. A week
+    // in which it could not have paid for what it wished to do is a poor one too, however
+    // well a run would pay: a works without coin comes to an end, and somebody who has some
+    // takes it up.
+    let dry = wish > 0.0 && runs * out * (ONE as f64) < 1.0 && w.free(look) < wish * gross;
+    let notice = look.given(&NOTICE);
+    let line = &mut w.lines[n];
+    if wish > 1e-9 {
+        line.fed += (fed - line.fed) * notice;
+        line.able += ((runs / wish).min(1.0) - line.able) * notice;
+    }
+    line.poor = if brings < gross || dry { line.poor.saturating_add(1) } else { line.poor.saturating_sub(4) };
+
+    if recipe.digs.is_some() {
+        // First the ground, then the cart: what is sold tomorrow is what was found today.
+        w.lines[n].asked = runs;
+        if let Some(lode) = w.lode {
+            let tonnes = runs * out * crate::mine::tonnes(look, main);
+            let mut from = [Amount::NONE; 3];
+            from[lode.class.min(2) as usize] = Amount::from_f64(tonnes);
+            if tonnes > 0.0 { tray.ground(who, tag::of(tag::DIG, n), GroundAct::Dig { bed: lode.bed, tonnes: from }); }
+        }
+        if runs <= 0.0 { done(w, n, 0.0, look); }
+        return (fresh > 0.0).then_some((main, fresh));
+    }
+    if runs * out * (ONE as f64) < 1.0 {
+        w.lines[n].asked = 0.0;
+        done(w, n, 0.0, look);
+        return (fresh > 0.0).then_some((main, fresh));
+    }
+    let slow = recipe.days >= 7.0;
+    start(id, w, n, runs, Why::Made, look, tray);
+    if !slow { fresh += runs * out; }
+    (fresh > 0.0).then_some((main, fresh))
+}
+
+/// Puts so many runs on the tray: everything out of the store that keeps, and what comes
+/// of it unless it has to ripen.
+pub fn start(id: WorksId, w: &mut Workplace, n: usize, runs: f64, why: Why, look: &Look, tray: &mut Tray) {
+    let Some(store) = w.store else { return };
+    let facts = look.facts;
+    let recipe = &facts.recipes[w.lines[n].recipe];
+    w.lines[n].using.clear();
+    let mut takes: Vec<(GoodId, Amount)> = Vec::with_capacity(w.lines[n].sum.takes.len());
+    for t in 0..w.lines[n].sum.takes.len() {
+        let (good, amount) = w.lines[n].sum.takes[t];
+        let Some(k) = w.shelf(good) else { continue };
+        let wants = amount * runs;
+        let has = look.books.has(store, good).to_f64();
+        let hard = needed(look, w.lines[n].recipe, good);
+        let shelf = &mut w.shelves[k];
+        // What was drawn on the day it was bought has left the store already.
+        let from_vat = wants.min(shelf.drawn);
+        shelf.drawn = if fleeting(&facts.goods[good]) { 0.0 } else { shelf.drawn - from_vat };
+        let rest = wants - from_vat;
+        let take = if hard {
+            rest
+        } else {
+            // Wear that was put off is made good as soon as the new tools are there.
+            let all = rest + shelf.owed;
+            let now = all.min(has);
+            shelf.owed = all - now;
+            w.lines[n].using.push((good, now));
+            now
+        };
+        let take = Amount::from_f64(take);
+        if take.is_some() { takes.push((good, take)); }
+    }
+    let gives = if recipe.days >= 7.0 { Vec::new() } else { times(&recipe.makes, runs) };
+    w.lines[n].asked = runs;
+    tray.book(Party::Works(id), tag::of(tag::RUN, n), BookAct::Run { store, takes, gives, why });
+}
+
+/// So many runs of a plant were really done this week.
+pub fn done(w: &mut Workplace, n: usize, runs: f64, look: &Look) {
+    let facts = look.facts;
+    let Some(line) = w.lines.get_mut(n) else { return };
+    let recipe = &facts.recipes[line.recipe];
+    let could = (recipe.runs_a_year * line.size / WEEKS_IN_YEAR).max(1e-9);
+    let busy = (runs / could).min(1.0);
+    line.asked = 0.0;
+    line.runs += (runs - line.runs) * look.given(&NOTICE);
+    line.wear(busy, look.given(&IDLE_WEAR));
+    machine::wear(line, runs);
+    // Learning by doing: what is still to be learnt shrinks with every week at work.
+    line.skill += (1.0 - line.skill) * (busy / WEEKS_IN_YEAR / look.given(&LEARN_YEARS)) as f32;
+    if recipe.days >= 7.0 && runs > 0.0 {
+        line.ripening.push((look.day + recipe.days as i32, runs));
+    }
+}
+
+/// So many times a list of goods, in whole amounts.
+pub fn times(list: &[(GoodId, f64)], n: f64) -> Vec<(GoodId, Amount)> {
+    list.iter().map(|(g, a)| (*g, Amount::from_f64(a * n))).filter(|x| x.1.is_some()).collect()
+}

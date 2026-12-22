@@ -1,0 +1,137 @@
+//! The screens, from the start page to the last tooltip (design page 18).
+//!
+//! Knows: what the player has chosen (a place, a good, a year), which page is open, and
+//! what each page shows.
+//! Does not know: how any figure came about. It asks the record, or a part's card.
+//! Promises: a fact is told in one place. Panel, map and graph turn to the same choice.
+//! Labels on the screen, sentences in the tooltips.
+//!
+//! # Where to look
+//!
+//! | File | What it holds |
+//! |---|---|
+//! | `pages` | the order of a picture, and what every page may read; one file below it for each page |
+//! | `act`, `doing` | everything a click can do, and the one place where it is done |
+//! | `running` | the game at hand: the month on show, what is chosen, the maps over it |
+//! | `globe` | the planet at hand, its making and the region on it |
+//! | `camera`, `pointer`, `keys` | the eye, the mouse over the map, the keys |
+//! | `tool` | an edit that is being put together, the brush, a way before it is built |
+//! | `figures`, `held`, `naming`, `later` | lines from the record, tables that hold still, names, work on other threads |
+//! | `twins` | what is the same in two histories, whatever number it has in each |
+//! | `parts`, `inks` | the small pieces every page is laid out with |
+//!
+//! One more page is one more file under `pages/`, an entry in [`Side`] and a line in
+//! `pages::frame`.
+
+use base::*;
+use board::Thing;
+use draw::Painter;
+use facts::Catalogue;
+use game::{Player, Shelf};
+use std::sync::Arc;
+use ui::Doing;
+
+pub mod act;
+mod camera;
+mod doing;
+mod figures;
+mod globe;
+mod held;
+mod inks;
+mod kept;
+mod keys;
+mod later;
+mod naming;
+pub mod pages;
+mod parts;
+mod pointer;
+mod running;
+mod tool;
+mod twins;
+
+pub use act::{Act, Pick, Side};
+
+/// What is chosen at any time.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Choice { pub place: Option<Thing>, pub good: Option<GoodId>, pub idea: Option<IdeaId>, pub day: Option<Day> }
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+pub enum Page { Goods, Towns, People, Ideas, Money, Government, News, Edits, Rules }
+
+/// The sun over a place of the region, with the rain or the snow of that month.
+pub fn sky(sight: &record::Sight, eye: &scene::Eye, when: scene::When) -> draw::Sun { pages::sky(sight, eye, when) }
+
+/// Everything the program does after its window is open.
+pub struct Screens { pub(crate) inside: Box<pages::Inside> }
+
+/// Settings of the program, not of a game.
+#[derive(Clone, Debug, serde::Serialize, serde::Deserialize)]
+pub struct Settings {
+    pub language: String,
+    pub full_screen: bool,
+    /// "plain", "usual" or "fine".
+    pub quality: String,
+    pub at_most: Option<u32>,
+    pub hills: f32,
+    pub text: f32,
+    /// By kind of sound, 0 to 1.
+    pub loud: std::collections::BTreeMap<String, f32>,
+    pub news: Vec<String>,
+    pub keys: std::collections::BTreeMap<String, String>,
+}
+
+impl Default for Settings {
+    fn default() -> Self {
+        Settings {
+            language: "en".to_string(),
+            full_screen: false,
+            quality: "usual".to_string(),
+            at_most: Some(60),
+            hills: 1.6,
+            text: 1.0,
+            loud: pages::settings::LOUD.iter().map(|k| (k.to_string(), 0.7)).collect(),
+            news: pages::news::KINDS.iter().map(|k| k.to_string()).collect(),
+            keys: keys::usual(),
+        }
+    }
+}
+
+impl Screens {
+    pub fn new(shelf: Shelf, settings: Settings, words: ui::Words) -> Screens { Screens { inside: Box::new(pages::Inside::new(shelf, settings, words)) } }
+    pub fn hear(&mut self, doing: Doing) { self.inside.hear(doing); }
+    /// Moves everything on by the seconds since the last picture and paints. Never waits
+    /// for the world. True if another picture is wanted soon.
+    pub fn picture(&mut self, painter: &mut Painter, seconds: f32) -> bool { self.inside.picture(painter, seconds) }
+    /// What would be painted now, with its pages and names, as bytes of a png file. For
+    /// pictures by command: call [`Screens::picture`] until [`Screens::ready`], and for a
+    /// moment longer if a card is open, because a part may still be working it out.
+    pub fn photograph(&mut self, painter: &mut Painter, wide: u32, high: u32) -> Vec<u8> { self.inside.photograph(painter, wide, high) }
+    /// Everything that can be made, as the game at hand has it, or as it is on Earth. None
+    /// until it has been worked out.
+    pub fn facts(&self) -> Option<Arc<Catalogue>> {
+        let st = &self.inside.st;
+        st.run.as_ref().and_then(|r| r.sight.as_ref()).map(|s| s.facts.clone()).or_else(|| st.facts().cloned())
+    }
+    pub fn settings(&self) -> &Settings { &self.inside.st.settings }
+    pub fn heard(&self) -> scene::Heard { self.inside.st.heard() }
+    pub fn wants_to_quit(&self) -> bool { self.inside.st.quit }
+    /// For pictures by command: opens a game at a view, as a player would.
+    pub fn open(&mut self, player: Player) { self.inside.st.play(player); }
+    pub fn show(&mut self, eye: scene::Eye, views: Vec<views::Chosen>, page: Option<Page>, day: Option<Day>) { self.inside.st.show_at(eye, views, page, day); }
+    /// Is everything there that [`Screens::show`] asked for? For pictures by command, which
+    /// have time to wait.
+    pub fn ready(&self) -> bool { self.inside.st.is_ready() }
+    /// The page on show, for a command that opens one by name: "start", "planets", "credits".
+    pub fn go_to(&mut self, page: &str) {
+        let act = match page {
+            "start" => Act::ToStart,
+            "planets" => Act::ToPlanets,
+            "settings" => Act::ToSettings,
+            "credits" => Act::ToCredits,
+            "whats_new" => Act::ToWhatsNew,
+            "games" => Act::ToKeptGames,
+            _ => Act::Nothing,
+        };
+        self.inside.st.act(act);
+    }
+}

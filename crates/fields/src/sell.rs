@@ -1,0 +1,184 @@
+//! At the market: what the farms of a town ask for what is in their barn, and what they
+//! would give for hands, tools and loans.
+//!
+//! Hundreds of farmers stand behind this one purse, and no single one of them can move a
+//! price. So they do not hold out for one: they bring as much as will let barn and ricks last
+//! until there is new corn (`market::pace`) and take what that brings, down to what the corn
+//! is worth if it is kept. Some would sooner keep it than others, so the ask is a stair and
+//! not a wall.
+//!
+//! The stair goes on. What should last longer is there too, for whoever gives more. A sack
+//! that goes today is missing in the weeks to come and makes those dearer, by what people are
+//! known to pay when there is less, and that is what is asked for it. So in a hungry month a
+//! barn opens by degrees. The beasts' own corn stands above it on the same stair, at what the
+//! beasts are worth.
+
+use crate::Fields;
+use crate::given::*;
+use crate::lay::Lay;
+use crate::owners;
+use crate::prices;
+use crate::town::*;
+use crate::week;
+use base::*;
+use board::{Look, Tray};
+use facts::{LoanKind, Ware};
+use market::{Ask, Bid};
+use rayon::prelude::*;
+
+/// How farmers differ: shares of what is brought, and how much of its worth when kept each
+/// of them asks at least.
+const STAIR: [(f64, f64); 4] = [(0.4, 0.6), (0.3, 0.85), (0.2, 1.0), (0.1, 1.2)];
+/// Shares of what would be kept back, each dearer than the one before.
+const KEPT: [f64; 4] = [0.15, 0.25, 0.3, 0.3];
+
+pub(crate) fn markets(f: &Fields, look: &Look, tray: &mut Tray) {
+    let weekday = look.day.of_week() as u8;
+    let trays: Vec<Tray> = f
+        .towns
+        .par_iter()
+        .enumerate()
+        .map(|(t, tf)| {
+            let mut out = Tray::new();
+            let town = TownId(t as u32);
+            if let (true, Some(purse), Some(store), true) = (tf.alive, tf.purse, tf.store, look.board.towns.get(town).is_some()) {
+                sells(look, &f.lay, town, tf, purse, store, weekday, &mut out);
+                buys(look, town, tf, purse, store, weekday, &mut out);
+                hires(look, town, tf, purse, &mut out);
+                borrows(look, town, tf, purse, store, &mut out);
+                owners::let_ground(look, town, tf, purse, &mut out);
+            }
+            out
+        })
+        .collect();
+    for t in trays { tray.join(t); }
+}
+
+#[allow(clippy::too_many_arguments)]
+fn sells(look: &Look, lay: &Lay, town: TownId, tf: &TownFarm, purse: PurseId, store: StoreId, weekday: u8, out: &mut Tray) {
+    let who = Party::Farms(town);
+    let patience = prices::patience(look, tf.key);
+    for (good, there) in &look.books.store(store).goods {
+        let Some(k) = lay.good(*good).map(|k| k as usize) else { continue };
+        if tf.meets.get(k) != Some(&weekday) { continue; }
+        let facts = &look.facts.goods[*good];
+        let ware = look.facts.ware(Ware::Good(*good));
+        let mut offer = |amount: Amount, least: f64| {
+            if amount.is_some() { out.ask(town, ware, Ask { who, purse, store: Some(store), amount, least: Price::from_f64(least).max(Price(1)), what: None }); }
+        };
+        let held = Amount::from_f64(tf.hold[k] as f64).min(*there);
+        // What the farms would buy themselves they do not sell, but for what the beasts have.
+        let spare = if tf.wants.iter().any(|w| w.good == *good) { Amount::NONE } else { *there - held };
+        if spare.is_some() {
+            let lasts = prices::lasts(look, lay, tf, k, spare.to_f64());
+            let brings = market::pace(Amount::from_f64(lasts.all), lasts.days, 7.0).min(spare);
+            // Kept until half of the wait is over: less for what spoils and for the wait.
+            let kept = tf.prices[k] as f64 * maths::exp(-(facts.spoils_a_day + patience / 365.0) * lasts.days * 0.5);
+            // And less for the chance that everybody else has kept theirs too.
+            let worth = kept * look.given(&KEPT_WORTH);
+            let mut left = brings;
+            for (n, (share, least)) in STAIR.iter().enumerate() {
+                let amount = if n + 1 == STAIR.len() { left } else { brings.share(*share).min(left) };
+                left -= amount;
+                offer(amount, worth * least);
+            }
+
+            // The rest of the barn. With so much of it gone each week to come has as much
+            // less, and corn is dearer by that.
+            let rest = spare - brings;
+            let bends = 1.0 / look.given(&DO_WITHOUT).max(0.05);
+            let (mut left, mut gone) = (rest, 0.0);
+            for (n, share) in KEPT.iter().enumerate() {
+                let amount = if n + 1 == KEPT.len() { left } else { rest.share(*share).min(left) };
+                left -= amount;
+                let missing = (gone + 0.5 * amount.to_f64()) / lasts.all.max(1e-9);
+                gone += amount.to_f64();
+                offer(amount, kept * maths::pow((1.0 - missing).max(1e-3), -bends));
+            }
+        }
+        offer(held, tf.held_at[k] as f64);
+    }
+}
+
+fn buys(look: &Look, town: TownId, tf: &TownFarm, purse: PurseId, store: StoreId, weekday: u8, out: &mut Tray) {
+    let coin = look.books.coin(purse);
+    for w in tf.wants.iter().filter(|w| w.day == weekday && w.worth > 0.0) {
+        let lacks = w.amount as f64 - look.books.has(store, w.good).to_f64();
+        if lacks <= 1e-6 { continue; }
+        // The first of it is worth most: the plough that is missing, before the third spare.
+        let step = |worth: f64, share: f64| (Price::from_f64(w.worth as f64 * worth), Amount::from_f64(lacks * share));
+        let bid = Bid {
+            who: Party::Farms(town),
+            purse,
+            store: Some(store),
+            steps: [step(1.0, 0.4), step(0.8, 0.3), step(0.62, 0.2), step(0.45, 0.1)],
+            spend: coin.share(look.given(&SPEND_SHARE)),
+            days: 0,
+            pledge: None,
+        };
+        out.bid(town, look.facts.ware(Ware::Good(w.good)), bid);
+    }
+}
+
+/// Hands for the whole year as far as there is work in the slackest month, and hands for
+/// some weeks for the rest. At harvest those come from the town.
+fn hires(look: &Look, town: TownId, tf: &TownFarm, purse: PurseId, out: &mut Tray) {
+    let coin = look.books.coin(purse).to_f64();
+    // No more hands than can be paid until the coin of the next weeks is in.
+    let a_day = Coin::from_f64(coin / look.given(&PAID_AHEAD_DAYS));
+    for h in &tf.hire {
+        let ware = look.facts.ware(Ware::Hours(h.trade));
+        if !look.meets(town, ware) { continue; }
+        // Those who are hired already do the best paid work. Whoever goes before the trade
+        // meets again is asked for today, or his place would stand empty for a week.
+        let stays = week::held(look, town, h.trade, look.day + 7);
+        let mut held = stays;
+        let mut open = h.steps;
+        for s in &mut open {
+            let n = held.min(s.1);
+            s.1 -= n;
+            held -= n;
+        }
+        let mut steady = (h.steady - stays).max(0.0);
+        let mut long = [(Price::default(), Amount::NONE); 4];
+        let mut short = long;
+        for (n, s) in open.iter().enumerate() {
+            let year = steady.min(s.1);
+            steady -= year;
+            long[n] = (Price::from_f64(s.0 as f64), Amount::from_f64(year as f64));
+            short[n] = (Price::from_f64(s.0 as f64), Amount::from_f64((s.1 - year) as f64));
+        }
+        // No two promises run for the same time, or all of a country's hands would be free in
+        // one week and again a year later.
+        let luck = look.luck(tf.key, "hired for").nth(h.trade.0 as i64);
+        let year = calendar::DAYS_IN_YEAR as f64 * luck.nth(0).between(0.7, 1.3);
+        let season = look.given(&SEASON_JOB_DAYS) * luck.nth(1).between(0.7, 1.3);
+        for (steps, days) in [(long, year), (short, season)] {
+            if steps.iter().all(|s| s.1.is_none()) { continue; }
+            out.bid(town, ware, Bid { who: Party::Farms(town), purse, store: None, steps, spend: a_day, days: days as i32, pledge: None });
+        }
+    }
+}
+
+fn borrows(look: &Look, town: TownId, tf: &TownFarm, purse: PurseId, store: StoreId, out: &mut Tray) {
+    if tf.borrow < 1.0 { return; }
+    let ware = look.facts.ware(Ware::Loan(LoanKind::Safe));
+    if !look.meets(town, ware) { return; }
+    let patience = prices::patience(look, tf.key);
+    let step = |rate: f64, share: f64| (Price::from_f64(patience * rate), Amount::from_f64(tf.borrow as f64 * share));
+    // Corn if there is enough of it in the barn, or else the best of the ground.
+    let pledge = match tf.best_ground {
+        Some(tract) if tf.borrow > tf.barn_worth => books::Pledge::Ground(tract),
+        _ => books::Pledge::Goods(store),
+    };
+    out.bid(town, ware, Bid {
+        who: Party::Farms(town),
+        purse,
+        store: None,
+        steps: [step(1.3, 0.4), step(1.0, 0.3), step(0.7, 0.2), step(0.5, 0.1)],
+        spend: Coin::from_f64(tf.borrow as f64),
+        // From one harvest to the next, and not from the same day for all.
+        days: (300.0 * look.luck(tf.key, "borrowed for").between(0.8, 1.2)) as i32,
+        pledge: Some(pledge),
+    });
+}

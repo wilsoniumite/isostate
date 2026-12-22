@@ -1,0 +1,450 @@
+//! Mines, pits, wells, and what they throw out (design pages 14 and 17).
+//!
+//! What stands over a shaft is of its year: a gin that a horse walks round, an engine house,
+//! a frame of steel, a tower. An open pit goes down in steps, each round narrower than the
+//! one above it, with a road that winds down past all of them; it is as wide as its fence and
+//! as deep as the ore it has come to, as far as that leaves it a floor. Beside either lies
+//! what was thrown out.
+
+use super::index::Here;
+use super::put::*;
+use super::yard::Yard;
+use super::{given, inks, people, scaffolds, seen, works};
+use crate::GroundInk;
+use crate::inner::Bench;
+use base::*;
+use board::{ProjectWhat, SentBy, Thing, WorksLine, WorksState};
+use facts::Travels;
+use glam::Vec3;
+use kit::{Detail, Ink, Load, MinePart, PersonState, PieceWhat, PlantPart, PlantWhat, State, Vehicle, VehicleWhat, WayPart};
+use land::{Site, SiteUse};
+
+/// How a body of ore is won, told from the plant's name on page 14, or else from its shape.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Way { Diggings, Quarry, Shaft, OpenPit, Oil, Gas, Brine, Sluice, SaltPans }
+
+fn way_of(here: &Here, build: BuildId, good: Option<GoodId>, what: SiteUse) -> Way {
+    let all = &here.sight.facts;
+    let piped = good.and_then(|g| all.goods.get(g)).is_some_and(|g| g.travels == Travels::Pipe);
+    match all.builds.get(build).map_or("", |b| b.name.as_str()) {
+        "diggings" => Way::Diggings,
+        "quarry" => Way::Quarry,
+        "shaft_mine" => Way::Shaft,
+        "open_pit" => Way::OpenPit,
+        "oil_well" => if piped { Way::Gas } else { Way::Oil },
+        "brine_well" => Way::Brine,
+        "sluice" => Way::Sluice,
+        "salt_pans" => Way::SaltPans,
+        _ => if what == SiteUse::Pit { Way::Quarry } else { Way::Shaft },
+    }
+}
+
+struct Mine<'a> { works: Option<&'a WorksLine>, way: Way, size: f64, year: i32, state: State, good: Option<GoodId>, rising: Option<f32>, of: Thing, runs: bool, thrown_m3: f64 }
+
+fn mine_of<'a>(here: &Here<'a>, id: SiteId, site: &Site) -> Option<Mine<'a>> {
+    let sight = here.sight;
+    let all = &sight.facts;
+    if let Some(wid) = here.ix.works_on.get(&id).and_then(|w| w.first()) {
+        let w = &sight.board.works[*wid];
+        let first = w.makes.first().and_then(|m| all.recipes.get(m.recipe));
+        let build = w.plant.or(first.and_then(|r| r.plant))?;
+        let years = (here.year - w.parts.first().map_or(here.year, |p| p.1 as i32)).max(1) as f64;
+        // All that it has thrown out: this month's waste, as long as it has been at work. It
+        // was smaller when it was young.
+        let waste_t: f64 = w.makes.iter().filter_map(|m| { let r = all.recipes.get(m.recipe)?; Some(seen::steps(m.a_month as f64) / r.makes[0].1.max(1e-9) * r.waste_t) }).sum();
+        return Some(Mine {
+            works: Some(w),
+            way: way_of(here, build, first.map(|r| r.main()), site.what),
+            size: w.size.max(0.05) as f64,
+            year: w.parts.last().map_or(site.since.year(), |p| p.1 as i32),
+            state: works::state_of(w, here.year),
+            good: first.map(|r| r.main()),
+            rising: None,
+            of: Thing::Works(*wid),
+            runs: matches!(w.state, WorksState::Running | WorksState::Slack),
+            thrown_m3: waste_t * 12.0 * years * 0.6 / 1.7,
+        });
+    }
+    let pid = here.ix.rising_on.get(&id).and_then(|p| p.first())?;
+    let p = &sight.board.projects[*pid];
+    let ProjectWhat::Plant { build, size, recipes, .. } = &p.what else { return None };
+    let good = recipes.first().and_then(|r| all.recipes.get(*r)).map(|r| r.main());
+    Some(Mine { works: None, way: way_of(here, *build, good, site.what), size: *size as f64, year: p.ready.year(), state: State::InUse, good, rising: Some(seen::done(p.share_done)), of: Thing::Project(*pid), runs: false, thrown_m3: 0.0 })
+}
+
+pub(super) fn put(b: &mut Bench, here: &Here, id: SiteId, site: &Site) {
+    let Some(mine) = mine_of(here, id, site) else {
+        b.taken.push((site.edge.clone(), GroundInk::Dirt));
+        return;
+    };
+    match mine.way {
+        Way::Quarry | Way::OpenPit => pit(b, here, site, &mine),
+        Way::Diggings => diggings(b, here, site, &mine),
+        _ => above_ground(b, here, id, site, &mine),
+    }
+}
+
+// ---------------------------------------------------------------- shafts, wells, washings
+
+fn above_ground(b: &mut Bench, here: &Here, id: SiteId, site: &Site, m: &Mine) {
+    b.taken.push((site.edge.clone(), if m.way == Way::SaltPans { GroundInk::Mud } else { GroundInk::Dirt }));
+    let Some(mut yard) = Yard::of(site, 1.4) else { return };
+    let whole = yard.span();
+    let frame = yard.frame;
+    let level = site.level_m;
+    let year = here.year;
+    let own = luck(site.key, "a mine");
+    yard.close(Oblong::about(0.0, 7.0, 13.0, 14.0));
+    let middle = [(whole.u0 + whole.u1) / 2.0, (whole.v0 + whole.v1) / 2.0];
+    let count = |each: f64, most: f64| (m.size / each).ceil().clamp(1.0, most) as usize;
+
+    // What stands over the shaft, how many of them, and the houses round it.
+    let mut parts: Vec<(MinePart, usize)> = Vec::new();
+    let deep = m.works.map_or(60.0, |w| seen::steps(w.depth_m as f64));
+    let coal = m.good.and_then(|g| here.sight.facts.goods.get(g)).is_some_and(|g| g.burns.is_some());
+    match m.way {
+        Way::Shaft => {
+            let slope = here.sight.land.tracts[site.tract].slope;
+            let first = if deep < 50.0 && slope > 0.12 {
+                MinePart::Adit
+            } else if m.year < 1800 && m.size < 1.5 {
+                MinePart::HorseGin
+            } else if m.year < 1865 {
+                MinePart::EngineHouse
+            } else if m.year < 1958 || m.size < 8.0 {
+                MinePart::Headframe { steel: m.year >= 1880, tall: dm(if m.year < 1880 { 13.0 } else { (18.0 + m.size * 0.8).min(38.0) }, 3.0) }
+            } else {
+                MinePart::WindingTower
+            };
+            parts.push((first, count(6.0, 5.0)));
+            if coal && m.year >= 1880 && m.size >= 2.0 { parts.push((MinePart::Washery, count(30.0, 3.0))); }
+        }
+        Way::Oil => parts.push((if m.year < 1925 || m.rising.is_some() { MinePart::Derrick } else { MinePart::NoddingPump }, count(1.5, 60.0))),
+        Way::Gas => parts.push((if m.rising.is_some() { MinePart::Derrick } else { MinePart::Wellhead }, count(1.5, 40.0))),
+        Way::Brine => { parts.push((MinePart::Derrick, count(3.0, 4.0))); parts.push((MinePart::SaltPans, count(1.0, 6.0))); }
+        Way::Sluice => parts.push((MinePart::Sluice, count(0.4, 24.0))),
+        Way::SaltPans => parts.push((MinePart::SaltPans, count(0.3, 60.0))),
+        Way::Diggings | Way::Quarry | Way::OpenPit => {}
+    }
+    let mut last = middle;
+    for (k, (part, many)) in parts.into_iter().enumerate() {
+        let what = PieceWhat::Mine(part);
+        let [wide, long] = takes(b, &what);
+        let fit = (whole.wide().min(whole.deep()) * 0.7 / wide.min(long)).min(whole.wide().max(whole.deep()) * 0.85 / wide.max(long)).min(1.0);
+        for i in 0..many {
+            // Shafts stand side by side, wells wherever they were bored.
+            let spread = matches!(m.way, Way::Oil | Way::Gas);
+            let luck = own.nth((k * 1000 + i) as i64);
+            let near = if spread { [luck.why("where it was bored").between(whole.u0, whole.u1), luck.why("how far in").between(whole.v0, whole.v1)] } else { [middle[0] + whole.wide() * 0.2 * k as f64, middle[1] * 0.8 + whole.v1 * 0.1 * k as f64] };
+            let Some((o, turned)) = yard.take_either(wide * fit, long * fit, near, 1.5) else { break };
+            let [u, v] = o.middle();
+            last = [u, v];
+            let faces = frame.angle - QUARTER + if turned { QUARTER } else { 0.0 };
+            // A shaft that nobody works any more is seen by its house without a roof.
+            if m.state == State::Roofless && !matches!(what, PieceWhat::Mine(MinePart::SaltPans | MinePart::Sluice)) {
+                Item::new(PieceWhat::Ruin { wide: dm(wide * fit / LARGE * 0.7, 1.0), deep: dm(long * fit / LARGE * 0.7, 1.0), tall: 70 }, frame.spot(u, v), faces, m.of).turn(turn_of(luck)).level(level).put(b);
+                continue;
+            }
+            Item::new(what.clone(), frame.spot(u, v), faces, m.of).turn(turn_of(luck)).scaled(fit).level(level).risen(m.rising.unwrap_or(1.0)).put(b);
+            if m.runs && matches!(what, PieceWhat::Mine(MinePart::EngineHouse)) { smoke(b, frame.spot(u, v), level, 15.0 * fit, Ink::Smoke, 0.5); }
+            if let Some(done) = m.rising { scaffolds::round(b, frame.spot(u, v), faces, [wide * fit / LARGE, long * fit / LARGE, 14.0], level, done, year, m.of); }
+        }
+    }
+
+    // Sheds, the engine that winds, tanks, and the heap.
+    let place = |yard: &mut Yard, b: &mut Bench, what: PlantWhat, size: [f64; 3], near: [f64; 2], wall: Ink| -> Option<Spot> {
+        let (o, turned) = yard.take_either(size[0] * LARGE, size[1] * LARGE, near, 1.4)?;
+        let [u, v] = o.middle();
+        let part = PlantPart { what, decade: decade(m.year), wide: dm(size[0], 0.5), deep: dm(size[1], 0.5), tall: dm(size[2], 0.5), wall, state: m.state };
+        Item::new(PieceWhat::Plant(part), frame.spot(u, v), frame.angle - QUARTER + if turned { QUARTER } else { 0.0 }, m.of).turn(turn_of(own)).level(level).risen(m.rising.unwrap_or(1.0)).put(b);
+        Some(frame.spot(u, v))
+    };
+    let brick = site.town.and_then(|t| here.face(t)).map_or(Ink::RedBrick, |f| f.wall);
+    match m.way {
+        Way::Shaft => {
+            if m.year >= 1865 {
+                place(&mut yard, b, PlantWhat::EngineHouse, [9.0, 7.0, 8.0], [last[0] + 20.0, last[1] + 16.0], brick);
+                if m.year < 1935 {
+                    if let Some(at) = place(&mut yard, b, PlantWhat::Chimney, [3.0, 3.0, 28.0], [last[0] + 30.0, last[1] + 22.0], brick) {
+                        if m.runs { smoke(b, at, level, 28.0, Ink::Smoke, 0.7); }
+                    }
+                }
+            }
+            for i in 0..count(4.0, 5.0) {
+                let shed = if m.year < 1950 { PlantWhat::Workshop } else { PlantWhat::Shed };
+                place(&mut yard, b, shed, [(8.0 + m.size.min(20.0) * 0.4).min(whole.wide() * 0.3 / LARGE).max(5.0), 6.0, 4.5], [whole.u0 + whole.wide() * 0.25, whole.v0 + 14.0 + 18.0 * i as f64], brick);
+            }
+        }
+        Way::Oil | Way::Gas => {
+            for _ in 0..count(8.0, 8.0) { place(&mut yard, b, PlantWhat::Tank, [8.0, 8.0, 7.0], [whole.u1 * 0.6, whole.v0 + 20.0], Ink::Limewash); }
+        }
+        _ => { place(&mut yard, b, PlantWhat::Workshop, [6.0, 4.5, 3.5], [whole.u1 * 0.4, whole.v0 + 12.0], brick); }
+    }
+    if m.way == Way::Shaft { tips(b, &mut yard, site, m, year); }
+    out_of_the_gate(b, here, id, site, &mut yard, m);
+    if m.runs && b.detail == Detail::Near { people::about(b, frame.spot(0.0, 6.0), 1.5, 4.5, 4, PersonState::Carrying, site.key, Some(level), Thing::Site(id)); }
+}
+
+/// What came up with the ore and is no use to anybody, and what of the ore waits to be sent.
+fn tips(b: &mut Bench, yard: &mut Yard, site: &Site, m: &Mine, year: i32) {
+    let whole = yard.span();
+    let steep = given::TIP_STEEP.value;
+    // A cone cut off near its top holds about three tenths of the box round it.
+    let mut left = m.thrown_m3;
+    let mut n = 0;
+    let green = m.works.is_some_and(|w| !m.runs && year - w.since.year() > given::TIP_GREEN.value as i32);
+    while left > 60.0 && n < 3 {
+        let mut wide = (left / (0.3 * steep)).cbrt().min(whole.wide().max(whole.deep()) * 0.5 / LARGE);
+        let found = loop {
+            if wide < 5.0 { break None; }
+            if let Some(o) = yard.take(wide * LARGE, wide * LARGE, [whole.u0 + whole.wide() * 0.15, whole.v1], 0.5) { break Some(o); }
+            wide *= 0.8;
+        };
+        let Some(o) = found else { return };
+        let [u, v] = o.middle();
+        // Where the ground is dear or small a tip goes up more steeply.
+        let tall = (left / (0.3 * wide * wide)).min(wide * steep * 1.5).max(1.5);
+        Item::new(PieceWhat::Mine(MinePart::Tip { wide: dm(wide, 2.0), tall: dm(tall, 1.0), green }), yard.frame.spot(u, v), yard.frame.angle, m.of).turn(turn_of(luck(site.key, "a tip").nth(n))).level(site.level_m).put(b);
+        left -= 0.3 * wide * wide * tall;
+        n += 1;
+    }
+}
+
+/// Ore on its way: a heap, and the wagons, carts or lorries it leaves on.
+fn out_of_the_gate(b: &mut Bench, here: &Here, id: SiteId, site: &Site, yard: &mut Yard, m: &Mine) {
+    if b.detail == Detail::Far { return; }
+    let Some(w) = m.works else { return };
+    let all = &here.sight.facts;
+    let year = here.year;
+    let whole = yard.span();
+    let (frame, level, of) = (yard.frame, site.level_m, Thing::Site(id));
+    for (g, n) in w.heap.iter().take(3) {
+        let Some(good) = all.goods.get(*g) else { continue };
+        let Some(ink) = inks::heap(good) else { continue };
+        let m3 = seen::steps(*n as f64) * good.bulk_m3.max(0.3);
+        if m3 < 3.0 { continue; }
+        let mut wide = (2.0 * (6.0 * m3 / maths::PI).cbrt()).min(16.0);
+        while wide > 1.5 {
+            if let Some(o) = yard.take(wide * LARGE, wide * LARGE, [whole.u1 * 0.6, whole.v0 + whole.deep() * 0.35], 0.6) {
+                let [u, v] = o.middle();
+                Item::new(PieceWhat::Heap { ink, wide: dm(wide, 1.0) }, frame.spot(u, v), frame.angle, of).turn(turn_of(luck(site.key, "ore"))).level(level).put(b);
+                break;
+            }
+            wide *= 0.75;
+        }
+    }
+    if !m.runs { return; }
+    let load = m.good.map_or(Load::Ore, |g| inks::load(all, g, year));
+    let (what, many) = match w.makes.first().map(|o| o.sent).unwrap_or_default() {
+        SentBy::Rail => (VehicleWhat::Truck, 6),
+        SentBy::Lorry => (VehicleWhat::Lorry, 2),
+        SentBy::Cart => (if year < 1790 { VehicleWhat::Cart } else { VehicleWhat::Wagon }, 2),
+        SentBy::Boat | SentBy::Pipe => return,
+    };
+    let vehicle = PieceWhat::Vehicle(Vehicle { what, decade: decade(year - 6), load });
+    let [wide, long] = takes(b, &vehicle);
+    if what == VehicleWhat::Truck {
+        // A siding under the screens, its wagons one behind the other.
+        let run = (long + 1.5) * many as f64;
+        if let Some((o, turned)) = yard.take_either(run + 8.0, wide + 1.5, [whole.u1 * 0.4, whole.v0 + 6.0], 0.3).or_else(|| yard.take_either(long * 2.0 + 8.0, wide + 1.5, [whole.u1 * 0.4, whole.v0 + 6.0], 0.3)) {
+            b.taken.push((frame.ring(o), GroundInk::Ballast));
+            let whole_run = if turned { o.deep() } else { o.wide() };
+            let n = ((whole_run - 6.0) / (long + 1.5)).floor() as usize;
+            let [u, v] = o.middle();
+            let at = |x: f64| if turned { frame.spot(u, v + x) } else { frame.spot(u + x, v) };
+            let angle = frame.angle + if turned { QUARTER } else { 0.0 };
+            for i in 0..n { Item::new(vehicle.clone(), at(-whole_run / 2.0 + 2.0 + (long + 1.5) * (i as f64 + 0.5)), angle, of).level(level).put(b); }
+            Item::new(PieceWhat::Way(WayPart::BufferStop), at(whole_run / 2.0 - 1.0), angle + maths::PI, of).level(level).put(b);
+        }
+        return;
+    }
+    for i in 0..many {
+        let Some(o) = yard.take(wide, long, [whole.u1 * 0.3, whole.v0 + long], 0.7) else { break };
+        let [u, v] = o.middle();
+        Item::new(vehicle.clone(), frame.spot(u, v), frame.angle - QUARTER, of).turn(turn_of(luck(site.key, "a cart at the mine").nth(i as i64))).level(level).put(b);
+    }
+}
+
+// ---------------------------------------------------------------- holes
+
+/// Small pits and heaps of a few hands each, here and there over a vein.
+fn diggings(b: &mut Bench, here: &Here, site: &Site, m: &Mine) {
+    let Some(mut yard) = Yard::of(site, 1.0) else { return };
+    b.taken.push((site.edge.clone(), GroundInk::Dirt));
+    let whole = yard.span();
+    let many = (m.size * 3.0).ceil().clamp(2.0, 30.0) as usize;
+    let tract = tract_of(b, site.gate);
+    let level = site.level_m;
+    for i in 0..many {
+        let own = luck(site.key, "a small pit").nth(i as i64);
+        let near = [own.why("along").between(whole.u0, whole.u1), own.why("in").between(whole.v0, whole.v1)];
+        let wide = own.why("how wide").between(7.0, 13.0);
+        let Some(o) = yard.take(wide, wide, near, 0.8) else { continue };
+        let [u, v] = o.middle();
+        let at = yard.frame.spot(u, v);
+        let ring = |r: f64| -> Vec<Spot> { (0..7).map(|k| at.step(maths::TAU * k as f64 / 7.0, r * own.why("its edge").nth(k).between(0.8, 1.0))).collect() };
+        let (outer, inner) = (ring(wide / 2.0), ring(wide / 4.0));
+        if touches(b, &outer) {
+            between(b, &outer, level, &inner, level - 3.0, GroundInk::Mud, tract);
+            floor(b, &Ring(inner), level - 3.0, GroundInk::Mud, tract);
+        }
+        b.taken.push((Ring(outer), GroundInk::Mud));
+        if let Some(h) = yard.take(6.0, 6.0, [u + wide, v], 0.3) {
+            let [u, v] = h.middle();
+            Item::new(PieceWhat::Heap { ink: Ink::Gravel, wide: 24 }, yard.frame.spot(u, v), 0.0, m.of).turn(turn_of(own)).level(level).put(b);
+        }
+        if m.runs && b.detail == Detail::Near { Item::new(PieceWhat::Person { dress: people::dress(here.year), state: PersonState::Working }, at, own.between(0.0, maths::TAU), m.of).level(level - 3.0).put(b); }
+    }
+}
+
+/// An open pit or a quarry: steps down to a floor, a road that winds past them, whoever digs
+/// there, and the heaps beside it.
+fn pit(b: &mut Bench, here: &Here, site: &Site, m: &Mine) {
+    let land = &here.sight.land;
+    let level = site.level_m;
+    let tract = tract_of(b, site.gate);
+    let under = land.under(site.edge.middle()).map_or(RockId(0), |u| u.rock);
+    let rock = inks::rock(&here.sight.facts, under);
+    b.taken.push((site.edge.clone(), GroundInk::Dirt));
+
+    // A fifth of the ground at the gate is for sheds, heaps and carts; the hole has the rest.
+    let middle = site.edge.middle();
+    let mouth_middle = site.gate.toward(middle, 1.18);
+    let rim = mouth(&site.edge, mouth_middle, luck(site.key, "the edge of the hole"));
+    let half = rim.iter().map(|s| s.far(mouth_middle)).fold(f64::INFINITY, f64::min);
+    let done = m.rising.unwrap_or(1.0) as f64;
+    // As deep as the ore it digs, as far as the hole is wide enough for steps down there.
+    let wants = m.works.map_or(8.0, |w| seen::steps(w.depth_m as f64)).max(5.0) * done;
+    let step_m = if m.way == Way::OpenPit { given::STEP_M.value * 1.4 } else { given::STEP_M.value * 0.55 };
+    let lean = 0.45;
+    let bench_m = if m.way == Way::OpenPit { 11.0 } else { 6.5 };
+    let rows = ((wants / step_m).ceil().max(1.0)).min(((half * 0.72) / (bench_m + step_m * lean)).floor().max(1.0)).min(9.0) as usize;
+    let step_m = (wants / rows as f64).clamp(2.0, step_m);
+    let narrower = |r: f64| -> Vec<Spot> { rim.iter().map(|s| mouth_middle.toward(*s, ((half - r) / half).max(0.08))).collect() };
+    let deep_at = |k: usize| level - (k as f64 * step_m) as f32;
+    let owns = touches(b, &rim);
+    let mut out = 0.0;
+    let mut rings: Vec<Vec<Spot>> = vec![rim.clone()];
+    for k in 0..rows {
+        let face_in = narrower(out + step_m * lean);
+        let last = k + 1 == rows;
+        let ledge = if last { face_in.clone() } else { narrower(out + step_m * lean + bench_m) };
+        if owns {
+            between(b, &rings[rings.len() - 1].clone(), deep_at(k), &face_in, deep_at(k + 1), rock, tract);
+            if !last { between(b, &face_in, deep_at(k + 1), &ledge, deep_at(k + 1), GroundInk::Dirt, tract); }
+        }
+        out += step_m * lean + bench_m;
+        rings.push(ledge);
+    }
+    let bottom = rings[rows].clone();
+    let floor_level = deep_at(rows);
+    // A hole that nobody pumps fills with water.
+    let left = m.works.is_some_and(|w| matches!(w.state, WorksState::Derelict)) && m.state != State::InUse;
+    if owns {
+        floor(b, &Ring(bottom.clone()), floor_level, GroundInk::Dirt, tract);
+        if left {
+            let up = 0.45 * rows as f64 * step_m;
+            let water: Vec<Spot> = narrower((out - bench_m).max(0.0) * 0.6);
+            floor(b, &Ring(water), floor_level + up as f32, GroundInk::Lake, tract);
+        }
+        road_down(b, &rings, &deep_at, rows, tract);
+    }
+    b.taken.push((Ring(rim.clone()), GroundInk::Dirt));
+
+    let year = here.year;
+    let own = luck(site.key, "a pit");
+    if m.runs {
+        // Whoever digs stands on the floor and looks at the face.
+        let round = bottom.iter().map(|s| s.far(mouth_middle)).fold(f64::INFINITY, f64::min);
+        let machines = year >= 1865 && m.size >= 0.3 && (m.way == Way::OpenPit || year >= 1935);
+        if machines {
+            let digger = PieceWhat::Mine(MinePart::Digger { decade: decade(year - 6) });
+            let [wide, long] = takes(b, &digger);
+            let many = (m.size.sqrt().ceil().clamp(1.0, 5.0) as usize).min((round * maths::TAU / (wide + 14.0)).floor().max(1.0) as usize);
+            let fit = (round * 1.6 / long.max(1.0)).min(1.0);
+            for i in 0..many {
+                let angle = maths::TAU * (i as f64 + own.unit()) / many as f64;
+                Item::new(digger.clone(), mouth_middle.step(angle, (round - long * fit * 0.55).max(0.0)), angle, m.of).turn(turn_of(own)).scaled(fit).level(floor_level).put(b);
+            }
+            if round > 26.0 && year >= 1935 && b.detail != Detail::Far {
+                let lorry = PieceWhat::Vehicle(Vehicle { what: VehicleWhat::Lorry, decade: 196, load: Load::Ore });
+                for i in 0..many { Item::new(lorry.clone(), mouth_middle.step(maths::TAU * (i as f64 + 0.5 + own.unit()) / many as f64, round * 0.35), own.nth(i as i64).between(0.0, maths::TAU), m.of).level(floor_level).put(b); }
+            }
+        } else if b.detail != Detail::Far {
+            people::about(b, mouth_middle, round * 0.4, round * 0.85, (m.size * 4.0).clamp(3.0, 12.0) as usize, PersonState::Working, site.key, Some(floor_level), m.of);
+        }
+    }
+
+    // The ground at the gate: sheds, what was thrown out, what waits to be sent.
+    if let Some(mut yard) = Yard::of(site, 1.0) {
+        yard.close(Oblong::about(0.0, 6.0, 12.0, 12.0));
+        close_round(&mut yard, &rim);
+        let whole = yard.span();
+        let shed = PlantPart { what: PlantWhat::Workshop, decade: decade(m.year), wide: 60, deep: 45, tall: 35, wall: Ink::DarkTimber, state: m.state };
+        if let Some(o) = yard.take(6.0 * LARGE, 4.5 * LARGE, [whole.u0 * 0.3, whole.v0 + 10.0], 1.0) {
+            let [u, v] = o.middle();
+            Item::new(PieceWhat::Plant(shed), yard.frame.spot(u, v), yard.frame.angle - QUARTER, m.of).level(level).put(b);
+        }
+        tips(b, &mut yard, site, m, year);
+        if let Some(id) = m.works.and_then(|w| w.site) { out_of_the_gate(b, here, id, site, &mut yard, m); }
+    }
+}
+
+/// The edge of a hole within a fence: round, a little uneven, and never over the fence.
+fn mouth(edge: &Ring, middle: Spot, own: Chance) -> Vec<Spot> {
+    const CORNERS: i64 = 22;
+    let line = Line(edge.0.iter().copied().chain(edge.0.first().copied()).collect());
+    let middle_in = edge.holds(middle);
+    (0..CORNERS)
+        .map(|i| {
+            let angle = maths::TAU * i as f64 / CORNERS as f64;
+            // Out from the middle until the fence is near.
+            let far = edge.0.iter().map(|s| s.far(middle)).fold(0.0, f64::max);
+            let (mut lo, mut hi) = (0.0, far);
+            for _ in 0..12 {
+                let mid = (lo + hi) / 2.0;
+                let at = middle.step(angle, mid);
+                if middle_in && edge.holds(at) && line.nearest(at).is_some_and(|n| n.2 > 4.0) { lo = mid; } else { hi = mid; }
+            }
+            middle.step(angle, (lo * own.why("uneven").nth(i).between(0.88, 1.0)).max(1.0))
+        })
+        .collect()
+}
+
+/// Closes the squares of a yard that lie in a hole.
+fn close_round(yard: &mut Yard, rim: &[Spot]) {
+    let ring = Ring(rim.to_vec());
+    let whole = yard.span();
+    const LOOKS: usize = 48;
+    let (du, dv) = (whole.wide() / LOOKS as f64, whole.deep() / LOOKS as f64);
+    for i in 0..LOOKS {
+        for j in 0..LOOKS {
+            let (u, v) = (whole.u0 + du * i as f64, whole.v0 + dv * j as f64);
+            if ring.holds(yard.frame.spot(u + du / 2.0, v + dv / 2.0)) { yard.close(Oblong { u0: u, v0: v, u1: u + du, v1: v + dv }); }
+        }
+    }
+}
+
+/// From step to step, a ramp in the face, each further round than the one above.
+fn road_down(b: &mut Bench, rings: &[Vec<Spot>], deep_at: &dyn Fn(usize) -> f32, rows: usize, tract: u32) {
+    let n = rings[0].len();
+    const WIDE_M: f64 = 6.0;
+    for k in 0..rows {
+        let (outer, inner) = (&rings[k], &rings[k + 1]);
+        // Along two corners of the hole, from the edge of one step to the next below it.
+        let i = (k * 3) % n;
+        let j = (i + 2) % n;
+        let (top, foot) = (outer[i], inner[j]);
+        let along = toward(top, foot);
+        let side = |s: Spot, by: f64| s.step(along + QUARTER, by);
+        let (z0, z1) = (deep_at(k) + 0.15, deep_at(k + 1) + 0.15);
+        let deck = [at_level(b, side(top, WIDE_M / 2.0), z0), at_level(b, side(top, -WIDE_M / 2.0), z0), at_level(b, side(foot, -WIDE_M / 2.0), z1), at_level(b, side(foot, WIDE_M / 2.0), z1)];
+        face(&mut b.shaped, &deck, GroundInk::Gravel, tract, Vec3::Y);
+        // The earth it lies on, down to the step below.
+        for by in [WIDE_M / 2.0, -WIDE_M / 2.0] {
+            let wall = [at_level(b, side(top, by), z0), at_level(b, side(foot, by), z1), at_level(b, side(top, by), z1)];
+            let away = Vec3::from_array(at_level(b, side(top, by * 2.0), 0.0)) - Vec3::from_array(at_level(b, side(top, 0.0), 0.0));
+            face(&mut b.shaped, &wall, GroundInk::Dirt, tract, away);
+        }
+    }
+}

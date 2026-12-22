@@ -1,0 +1,160 @@
+//! Which figures a run prints, and the sheet it writes them on: one row a year, one column
+//! a figure, readable by a person, by a spreadsheet and by `iso-run compare`.
+
+use super::Command;
+use super::names::{unknown, ware};
+use super::setup::work_out;
+use base::*;
+use board::Board;
+use facts::Catalogue;
+use record::{At, Figure, MeasureId, Over, Record, measures};
+use std::path::Path;
+
+pub(crate) const FIGURES: Command = Command {
+    name: "figures",
+    short: "lists every figure that a run can print",
+    help: "
+iso-run figures: every figure that is remembered and can be asked for with `run --figure`.
+
+  iso-run figures            all figures
+  iso-run figures --wares    all goods, trades, rooms, grounds and loans, for `price:wheat`
+
+A figure is written NAME, NAME:OF or NAME:OF@TOWN:
+  real_wage                  the region
+  real_wage@Blackford        one town
+  price:wheat                a ware, in the whole region
+  price:wheat@Blackford      a ware in one town
+  towns_that_know:steam_engine
+",
+    run: |args| {
+        let wares = args.flag("wares");
+        if wares {
+            let facts = work_out(args)?.catalogue;
+            args.done()?;
+            for id in facts.wares.ids() { println!("{}", super::names::ware_name(&facts, id)); }
+            return Ok(());
+        }
+        args.done()?;
+        for m in measures() { println!("{:<22} {:<12} {:?}", m.key, format!("{:?}", m.over), m.unit); }
+        Ok(())
+    },
+};
+
+/// What a run prints when nothing else was asked for: people, bread, work, ways of living.
+pub(crate) const USUAL: [&str; 14] = [
+    "all_people", "births", "deaths", "hungry", "lives_to", "real_wage", "without_work_share", "output", "works_count", "building_bill", "ideas_anywhere", "schooled", "treasury", "lent",
+];
+
+/// One column.
+#[derive(Clone, Debug)]
+pub(crate) struct Column { pub text: String, measure: MeasureId, of: Option<Of>, town: Option<String> }
+
+#[derive(Clone, Copy, Debug)]
+enum Of { Ware(WareId), Idea(IdeaId) }
+
+impl Column {
+    pub fn read(text: &str, facts: &Catalogue) -> Result<Column, String> {
+        let (rest, town) = match text.split_once('@') {
+            Some((rest, town)) => (rest, Some(town.to_string())),
+            None => (text, None),
+        };
+        let (key, of) = match rest.split_once(':') {
+            Some((key, of)) => (key, Some(of)),
+            None => (rest, None),
+        };
+        let measure = MeasureId::of(key).ok_or_else(|| unknown("figure", key, measures().iter().map(|m| m.key.to_string())))?;
+        let of = match (measure.measure().over, of) {
+            (Over::Wares | Over::TownWares | Over::Pairs, Some(of)) => Some(Of::Ware(ware(facts, of)?)),
+            (Over::TownIdeas, Some(of)) => Some(Of::Idea(facts.idea(of).ok_or_else(|| unknown("idea", of, facts.find.idea.keys().cloned()))?)),
+            (Over::Wares | Over::TownWares | Over::Pairs, None) => return Err(format!("{key} is a figure of a ware: write {key}:wheat")),
+            (Over::TownIdeas, None) => return Err(format!("{key} is a figure of an idea: write {key}:steam_engine")),
+            (_, Some(of)) => return Err(format!("{key} is not a figure of any {of}: write {key}")),
+            (_, None) => None,
+        };
+        Ok(Column { text: text.to_string(), measure, of, town })
+    }
+
+    /// A town is looked up each time, because it may not have been founded yet.
+    pub fn value(&self, record: &Record, board: &Board, day: Day) -> Option<f32> {
+        let town = match &self.town {
+            None => None,
+            Some(name) => Some(town(board, name)?),
+        };
+        let at = match (self.of, town) {
+            (None, None) => At::Region,
+            (None, Some(t)) => At::Town(t),
+            (Some(Of::Ware(w)), None) => At::Ware(w),
+            (Some(Of::Ware(w)), Some(t)) => At::TownWare(t, w),
+            (Some(Of::Idea(i)), None) => At::Idea(i),
+            (Some(Of::Idea(i)), Some(t)) => At::TownIdea(t, i),
+        };
+        record.value(Figure { measure: self.measure, at }, day)
+    }
+}
+
+/// By its name, without regard to small and large letters; the living one of two.
+pub(crate) fn town(board: &Board, name: &str) -> Option<TownId> {
+    let same = |t: &board::TownLine| t.name.eq_ignore_ascii_case(name);
+    board.towns_alive().find(|(_, t)| same(t)).or_else(|| board.towns.iter().find(|(_, t)| same(t))).map(|(id, _)| id)
+}
+
+/// A run on paper.
+#[derive(Clone, Debug, Default)]
+pub(crate) struct Paper { pub heads: Vec<String>, pub rows: Vec<Row> }
+
+#[derive(Clone, Debug)]
+pub(crate) struct Row {
+    pub year: i32,
+    /// Seconds the year took to live.
+    pub seconds: f64,
+    pub mark: Option<u64>,
+    pub values: Vec<Option<f32>>,
+}
+
+impl Paper {
+    pub fn write(&self, path: &Path) -> Result<(), String> {
+        let mut text = String::from("year,seconds,fingerprint");
+        for head in &self.heads {
+            text.push(',');
+            text.push_str(head);
+        }
+        text.push('\n');
+        for row in &self.rows {
+            text.push_str(&format!("{},{:.3},{}", row.year, row.seconds, row.mark.map(|m| format!("{m:016x}")).unwrap_or_default()));
+            for v in &row.values {
+                text.push(',');
+                // As short as it can be written and still be the same number again.
+                if let Some(v) = v { text.push_str(&v.to_string()); }
+            }
+            text.push('\n');
+        }
+        super::planet::save(path, text.as_bytes())
+    }
+
+    pub fn read(path: &Path) -> Result<Paper, String> {
+        let text = std::fs::read_to_string(path).map_err(|e| format!("{}: {e}", path.display()))?;
+        let wrong = |line: usize, what: &str| format!("{}, line {}: {what}", path.display(), line + 1);
+        let mut lines = text.lines().enumerate();
+        let heads: Vec<String> = lines.next().map(|(_, l)| l.split(',').map(str::to_string).collect()).unwrap_or_default();
+        if heads.len() < 3 || heads[0] != "year" { return Err(wrong(0, "this was not written by `iso-run run --out`")); }
+        let mut rows = Vec::new();
+        for (n, line) in lines.filter(|(_, l)| !l.trim().is_empty()) {
+            let cells: Vec<&str> = line.split(',').collect();
+            if cells.len() != heads.len() { return Err(wrong(n, "another number of cells than the head has")); }
+            rows.push(Row {
+                year: cells[0].parse().map_err(|_| wrong(n, "no year"))?,
+                seconds: cells[1].parse().map_err(|_| wrong(n, "no seconds"))?,
+                mark: if cells[2].is_empty() { None } else { Some(u64::from_str_radix(cells[2], 16).map_err(|_| wrong(n, "no fingerprint"))?) },
+                values: cells[3..].iter().map(|c| if c.is_empty() { Ok(None) } else { c.parse().map(Some).map_err(|_| wrong(n, "no number")) }).collect::<Result<_, _>>()?,
+            });
+        }
+        Ok(Paper { heads: heads[3..].to_vec(), rows })
+    }
+}
+
+/// A number short enough for a column: 12.4k, 3.1M, 0.042.
+pub(crate) fn short(v: Option<f32>) -> String {
+    let Some(v) = v else { return "·".to_string() };
+    let a = v.abs();
+    if a >= 1.0e9 { format!("{:.2}G", v / 1.0e9) } else if a >= 1.0e6 { format!("{:.2}M", v / 1.0e6) } else if a >= 1.0e4 { format!("{:.1}k", v / 1.0e3) } else if a >= 100.0 || a == a.trunc() { format!("{v:.0}") } else if a >= 1.0 { format!("{v:.2}") } else { format!("{v:.3}") }
+}

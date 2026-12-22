@@ -1,0 +1,526 @@
+# The book of laws: every question of design page 12, with its answers in the order in
+# which history gave them.
+#
+# The first answer is in force on the first day. `year` is when an answer comes into force
+# by itself, after Britain; the years are from memory. An answer without a year waits for
+# the player. "Politics can also be dated, until the politics system after 1.0 comes out"
+# (Stella, design page 2).
+#
+# What an answer does stands under `effects`, by the names listed in `README.md`. An
+# answer sets everything its question is about, also where that is nothing, so that going
+# back to it undoes the one before. The one exception is the length of the day: "as
+# agreed" sets no hours, because any number there would be a limit.
+#
+# `mark` is that of the weakest number. A year from memory is `unchecked`; an answer whose
+# size nobody has looked up (how much of a school is paid for) is `chosen`.
+
+# ---------------------------------------------------------------- land and taxes
+
+[[law]]
+key = "land_rent"
+wikipedia = "Land value tax"
+
+  [[law.answers]]
+  key = "landowners"
+  effects = [{ what = "law.rent_to_all", to = 0.0 }]
+  mark = "worked_out"
+  source = "Nought is what the words mean."
+
+  [[law.answers]]
+  key = "partly_everybody"
+  effects = [{ what = "law.rent_to_all", to = 0.3 }]
+  mark = "chosen"
+  source = "No country did it for long. Lloyd George's land duties of 1910 came nearest and were gone by 1920. A third or so is a guess at what could have been carried."
+
+  [[law.answers]]
+  key = "everybody"
+  effects = [{ what = "law.rent_to_all", to = 1.0 }]
+  mark = "worked_out"
+  source = "One is what the words mean. Henry George's proposal of 1879."
+
+# The numbers are rates, and also say how the burden is shared: whoever needs more or less
+# than they bring in raises or lowers all four in step.
+[[law]]
+key = "taxes"
+wikipedia = "History of taxation in the United Kingdom"
+
+  [[law.answers]]
+  key = "what_is_bought"
+  effects = [
+    { what = "law.tax.sales", to = 0.07 },
+    { what = "law.tax.rent", to = 0.10 },
+    { what = "law.tax.pay", to = 0.0 },
+    { what = "law.tax.works", to = 0.0 },
+  ]
+  mark = "unchecked"
+  source = "From memory of Britain about 1750: some 5 million pounds a year of excise and customs on some 70 million of spending, and a land tax of some 2 million on 20 million of rents."
+
+  [[law.answers]]
+  key = "pay"
+  year = 1842
+  effects = [
+    { what = "law.tax.sales", to = 0.05 },
+    { what = "law.tax.rent", to = 0.05 },
+    { what = "law.tax.pay", to = 0.04 },
+    { what = "law.tax.works", to = 0.04 },
+  ]
+  mark = "chosen"
+  source = "Year from memory: Peel's income tax of 1842, sevenpence in the pound (0.03) on incomes over 150 pounds. The rates are a guess at the usual of the hundred years after it, without the wars, which the game leaves out."
+
+  [[law.answers]]
+  key = "what_works_earn"
+  year = 1965
+  effects = [
+    { what = "law.tax.sales", to = 0.10 },
+    { what = "law.tax.rent", to = 0.25 },
+    { what = "law.tax.pay", to = 0.22 },
+    { what = "law.tax.works", to = 0.30 },
+  ]
+  mark = "chosen"
+  source = "Year from memory: the corporation tax of 1965. The rates are rough means of the sixty years after it."
+
+  [[law.answers]]
+  key = "rent"
+  effects = [
+    { what = "law.tax.sales", to = 0.0 },
+    { what = "law.tax.rent", to = 0.50 },
+    { what = "law.tax.pay", to = 0.0 },
+    { what = "law.tax.works", to = 0.0 },
+  ]
+  mark = "chosen"
+  source = "The single tax on land that Henry George asked for. It was never the law, so the player has to choose it. Half is a guess."
+
+# ---------------------------------------------------------------- the poor, the old, the sick
+
+[[law]]
+key = "hungry"
+wikipedia = "English Poor Laws"
+
+  [[law.answers]]
+  key = "parish"
+  effects = [
+    { what = "law.relief.to", to = 1.0 },
+    { what = "law.relief", to = 0.6 },
+  ]
+  mark = "chosen"
+  source = "The Old Poor Law, in force since 1601. That a parish made up a little over half of a bare living is a guess."
+
+  [[law.answers]]
+  key = "workhouse"
+  year = 1834
+  effects = [
+    { what = "law.relief.to", to = 2.0 },
+    { what = "law.relief", to = 0.8 },
+  ]
+  mark = "chosen"
+  source = "Year from memory: the Poor Law Amendment Act of 1834. Whoever goes in is fed, badly; few go in, which is what it was for."
+
+  [[law.answers]]
+  key = "everybody"
+  year = 1948
+  effects = [
+    { what = "law.relief.to", to = 3.0 },
+    { what = "law.relief", to = 0.5 },
+  ]
+  mark = "chosen"
+  source = "Year from memory: the National Assistance Act ended the poor law in 1948. Britain paid those in need and all children, not everybody by head, so half of a bare living for each is a guess at what comes to the same."
+
+  # Known on the first day in many places, but not in Britain, so it stands at the end.
+  [[law.answers]]
+  key = "nobody"
+  effects = [
+    { what = "law.relief.to", to = 0.0 },
+    { what = "law.relief", to = 0.0 },
+  ]
+  mark = "worked_out"
+  source = "Nought is what the words mean."
+
+[[law]]
+key = "old_age"
+wikipedia = "Old Age Pensions Act 1908"
+
+  [[law.answers]]
+  key = "families"
+  effects = [{ what = "law.pension", to = 0.0 }]
+  mark = "worked_out"
+  source = "Nought is what the words mean."
+
+  [[law.answers]]
+  key = "pension_at_seventy"
+  year = 1909
+  effects = [
+    { what = "law.pension_age", to = 70.0 },
+    { what = "law.pension", to = 0.22 },
+  ]
+  mark = "unchecked"
+  source = "From memory: the act of 1908, paid from the first of January 1909, five shillings a week where a labourer had about twenty-two."
+
+  [[law.answers]]
+  key = "pension_at_sixty_five"
+  year = 1928
+  effects = [
+    { what = "law.pension_age", to = 65.0 },
+    { what = "law.pension", to = 0.25 },
+  ]
+  mark = "unchecked"
+  source = "From memory: the act of 1925, paid from sixty-five in 1928; about a quarter of a labourer's pay then and for most of the century."
+
+[[law]]
+key = "the_sick"
+wikipedia = "National Health Service"
+
+  [[law.answers]]
+  key = "families"
+  effects = [{ what = "law.care_paid", to = 0.0 }]
+  mark = "worked_out"
+  source = "Nought is what the words mean."
+
+  [[law.answers]]
+  key = "insurance"
+  year = 1912
+  effects = [{ what = "law.care_paid", to = 0.4 }]
+  mark = "chosen"
+  source = "Year from memory: the National Insurance Act of 1911, in force the next summer. It covered workers and not their families, so rather less than half is a guess."
+
+  [[law.answers]]
+  key = "state"
+  year = 1948
+  effects = [{ what = "law.care_paid", to = 1.0 }]
+  mark = "unchecked"
+  source = "From memory: the National Health Service, July 1948."
+
+# ---------------------------------------------------------------- the land and what stands on it
+
+[[law]]
+key = "common_land"
+wikipedia = "Enclosure"
+
+  [[law.answers]]
+  key = "open"
+  effects = [{ what = "law.common", to = 1.0 }]
+  mark = "worked_out"
+  source = "A yes."
+
+  [[law.answers]]
+  key = "fenced"
+  year = 1801
+  effects = [{ what = "law.common", to = 0.0 }]
+  mark = "unchecked"
+  source = "From memory: the general act of 1801. In truth it went parish by parish, most between 1760 and 1820, and this is about the middle of it."
+
+[[law]]
+key = "roads"
+wikipedia = "Turnpike trusts"
+
+  [[law.answers]]
+  key = "nobodys"
+  effects = [{ what = "law.roads", to = 0.0 }]
+  mark = "worked_out"
+  source = "Nought is what `README.md` calls it. Each parish gave some days of work."
+
+  [[law.answers]]
+  key = "toll_companies"
+  year = 1751
+  effects = [{ what = "law.roads", to = 1.0 }]
+  mark = "unchecked"
+  source = "From memory: single roads had their acts from 1706, and from 1751 they came by the hundred."
+
+  [[law.answers]]
+  key = "countys"
+  year = 1889
+  effects = [{ what = "law.roads", to = 2.0 }]
+  mark = "unchecked"
+  source = "From memory: the Local Government Act of 1888 gave the main roads to the new county councils the next spring."
+
+[[law]]
+key = "house_in_the_way"
+wikipedia = "Lands Clauses Consolidation Act 1845"
+
+  [[law.answers]]
+  key = "if_the_owner_sells"
+  effects = [{ what = "law.force_sale", to = 0.0 }]
+  mark = "worked_out"
+  source = "A no."
+
+  [[law.answers]]
+  key = "by_a_court"
+  year = 1845
+  effects = [{ what = "law.force_sale", to = 1.0 }]
+  mark = "unchecked"
+  source = "From memory: the act of 1845 set one procedure for all. Single canals had been given the right by acts of their own from about 1760."
+
+[[law]]
+key = "old_buildings"
+wikipedia = "Listed building"
+
+  [[law.answers]]
+  key = "like_any_other"
+  effects = [{ what = "law.old_buildings", to = 0.0 }]
+  mark = "worked_out"
+  source = "A no."
+
+  [[law.answers]]
+  key = "protected"
+  year = 1947
+  effects = [{ what = "law.old_buildings", to = 1.0 }]
+  mark = "unchecked"
+  source = "From memory: the Town and Country Planning Act of 1947."
+
+# ---------------------------------------------------------------- children and schools
+
+[[law]]
+key = "child_work"
+wikipedia = "Factory Acts"
+
+  [[law.answers]]
+  key = "at_any_age"
+  effects = [{ what = "law.work_from_age", to = 0.0 }]
+  mark = "worked_out"
+  source = "Nought is what the words mean."
+
+  [[law.answers]]
+  key = "from_ten"
+  year = 1878
+  effects = [{ what = "law.work_from_age", to = 10.0 }]
+  mark = "unchecked"
+  source = "From memory: the Factory Act of 1878. Nine in cotton mills from 1833, ten in mines from 1842."
+
+  [[law.answers]]
+  key = "from_fourteen"
+  year = 1921
+  effects = [{ what = "law.work_from_age", to = 14.0 }]
+  mark = "unchecked"
+  source = "From memory: the Education Act of 1918, in force in 1921."
+
+[[law]]
+key = "school"
+wikipedia = "Elementary Education Act 1870"
+
+  [[law.answers]]
+  key = "bought"
+  effects = [
+    { what = "law.school_to_age", to = 0.0 },
+    { what = "law.school_paid", to = 0.0 },
+  ]
+  mark = "worked_out"
+  source = "Nought is what the words mean. Charity schools are left out."
+
+  [[law.answers]]
+  key = "parish_to_ten"
+  year = 1880
+  effects = [
+    { what = "law.school_to_age", to = 10.0 },
+    { what = "law.school_paid", to = 0.7 },
+  ]
+  mark = "chosen"
+  source = "Years from memory: school boards from 1870, every child to ten from 1880. That parents' pennies paid three tenths is a guess."
+
+  [[law.answers]]
+  key = "free_to_twelve"
+  year = 1899
+  effects = [
+    { what = "law.school_to_age", to = 12.0 },
+    { what = "law.school_paid", to = 1.0 },
+  ]
+  mark = "unchecked"
+  source = "From memory: free from 1891, to twelve from 1899."
+
+  [[law.answers]]
+  key = "free_to_fourteen"
+  year = 1921
+  effects = [
+    { what = "law.school_to_age", to = 14.0 },
+    { what = "law.school_paid", to = 1.0 },
+  ]
+  mark = "unchecked"
+  source = "From memory: the Education Act of 1918, in force in 1921."
+
+  [[law.answers]]
+  key = "free_to_sixteen"
+  year = 1972
+  effects = [
+    { what = "law.school_to_age", to = 16.0 },
+    { what = "law.school_paid", to = 1.0 },
+  ]
+  mark = "unchecked"
+  source = "From memory: to sixteen from September 1972; to fifteen from 1947, which is left out."
+
+[[law]]
+key = "university"
+wikipedia = "Student financial support in the United Kingdom"
+
+  [[law.answers]]
+  key = "bought"
+  effects = [{ what = "law.university_paid", to = 0.0 }]
+  mark = "worked_out"
+  source = "Nought is what the words mean."
+
+  [[law.answers]]
+  key = "some_places"
+  year = 1920
+  effects = [{ what = "law.university_paid", to = 0.3 }]
+  mark = "chosen"
+  source = "Year from memory: state scholarships from 1920. Three places in ten is a guess at the thirty years after it."
+
+  [[law.answers]]
+  key = "all_places"
+  year = 1962
+  effects = [{ what = "law.university_paid", to = 1.0 }]
+  mark = "unchecked"
+  source = "From memory: grants for every student from 1962. Britain went back to fees in 1998; a player who wants that sets it."
+
+# ---------------------------------------------------------------- work
+
+[[law]]
+key = "working_day"
+wikipedia = "Eight-hour day"
+
+  [[law.answers]]
+  key = "as_agreed"
+  effects = []
+  mark = "worked_out"
+  source = "Sets no hours."
+
+  [[law.answers]]
+  key = "ten_hours"
+  year = 1847
+  effects = [{ what = "law.day_hours", to = 10.0 }]
+  mark = "unchecked"
+  source = "From memory: the Ten Hours Act of 1847, for women and the young in textile mills; the men could not run the mill without them. Taken to hold for all."
+
+  [[law.answers]]
+  key = "eight_hours"
+  year = 1919
+  effects = [{ what = "law.day_hours", to = 8.0 }]
+  mark = "unchecked"
+  source = "From memory: agreed trade by trade in Britain in 1919, and never one law for all."
+
+[[law]]
+key = "unions"
+wikipedia = "Trade Union Act 1871"
+
+  [[law.answers]]
+  key = "forbidden"
+  effects = [{ what = "law.union", to = 0.0 }]
+  mark = "worked_out"
+  source = "Nought is what `README.md` calls it."
+
+  [[law.answers]]
+  key = "allowed"
+  year = 1824
+  effects = [{ what = "law.union", to = 1.0 }]
+  mark = "unchecked"
+  source = "From memory: the ban was lifted in 1824, half of it came back in 1825, and the funds of unions were safe from 1871."
+
+  [[law.answers]]
+  key = "members_only"
+  effects = [{ what = "law.union", to = 2.0 }]
+  mark = "worked_out"
+  source = "A custom of some British trades until 1990 and never the law, so the player has to choose it."
+
+[[law]]
+key = "learning_a_trade"
+wikipedia = "Statute of Artificers 1562"
+
+  [[law.answers]]
+  key = "whom_members_admit"
+  effects = [{ what = "law.trade_open", to = 0.0 }]
+  mark = "worked_out"
+  source = "A no. The Statute of Artificers of 1563 asked for seven years bound to a master."
+
+  [[law.answers]]
+  key = "anybody"
+  year = 1814
+  effects = [{ what = "law.trade_open", to = 1.0 }]
+  mark = "unchecked"
+  source = "From memory: the seven years were struck out in 1814."
+
+[[law]]
+key = "wives_pay"
+wikipedia = "Married Women's Property Act 1870"
+
+  [[law.answers]]
+  key = "her_husbands"
+  effects = [{ what = "law.wife_purse", to = 0.0 }]
+  mark = "worked_out"
+  source = "A no."
+
+  [[law.answers]]
+  key = "her_own"
+  year = 1870
+  effects = [{ what = "law.wife_purse", to = 1.0 }]
+  mark = "unchecked"
+  source = "From memory: her wages in 1870, everything else she owned in 1882."
+
+[[law]]
+key = "kept_work"
+wikipedia = "Technological unemployment"
+
+  [[law.answers]]
+  key = "none"
+  effects = [{ what = "law.kept_work", to = 0.0 }]
+  mark = "worked_out"
+  source = "A no."
+
+  [[law.answers]]
+  key = "named_tasks"
+  effects = [{ what = "law.kept_work", to = 1.0 }]
+  mark = "worked_out"
+  source = "Never yet the law anywhere for more than single trades, so the player has to choose it."
+
+# ---------------------------------------------------------------- power
+
+[[law]]
+key = "no_rival"
+wikipedia = "Monopoly"
+
+  [[law.answers]]
+  key = "left_alone"
+  effects = [{ what = "law.rival", to = 0.0 }]
+  mark = "worked_out"
+  source = "Nought is what `README.md` calls it."
+
+  [[law.answers]]
+  key = "price_set"
+  year = 1847
+  effects = [{ what = "law.rival", to = 1.0 }]
+  mark = "unchecked"
+  source = "From memory: the acts of 1847 held gas and water companies to ten in the hundred; railways had a penny a mile from 1844."
+
+  [[law.answers]]
+  key = "bought_by_the_state"
+  year = 1947
+  effects = [{ what = "law.rival", to = 2.0 }]
+  mark = "unchecked"
+  source = "From memory: coal in 1947, railways and power in 1948, gas in 1949. Sold again from 1984; a player who wants that sets it."
+
+[[law]]
+key = "voice"
+wikipedia = "Reform Acts"
+
+  [[law.answers]]
+  key = "landowners"
+  effects = [{ what = "law.voice", to = 0.0 }]
+  mark = "worked_out"
+  source = "Nought is what `README.md` calls it."
+
+  [[law.answers]]
+  key = "ratepayers"
+  year = 1832
+  effects = [{ what = "law.voice", to = 1.0 }]
+  mark = "unchecked"
+  source = "From memory: the Reform Act of 1832, for houses worth ten pounds a year."
+
+  [[law.answers]]
+  key = "householders"
+  year = 1884
+  effects = [{ what = "law.voice", to = 2.0 }]
+  mark = "unchecked"
+  source = "From memory: in the towns from 1867, in the country from 1884."
+
+  [[law.answers]]
+  key = "every_adult"
+  year = 1928
+  effects = [{ what = "law.voice", to = 3.0 }]
+  mark = "unchecked"
+  source = "From memory: men and most women in 1918, women on the same terms in 1928."

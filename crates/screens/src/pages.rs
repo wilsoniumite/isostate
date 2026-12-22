@@ -1,0 +1,639 @@
+//! One file for each page stands below this one. This file holds what they all draw from:
+//! where the player is, what is being typed, what is at hand; and the order of a picture:
+//!
+//! 1. take in what has become ready on other threads;
+//! 2. move the view on;
+//! 3. lay out the pages, which only read;
+//! 4. do what was clicked, and give the map what the pages did not want;
+//! 5. paint.
+
+pub(crate) mod beginning;
+pub(crate) mod card_places;
+pub(crate) mod card_things;
+pub(crate) mod cards;
+pub(crate) mod compare;
+pub(crate) mod credits;
+pub(crate) mod editing;
+pub(crate) mod edits;
+pub(crate) mod find;
+pub(crate) mod frame;
+pub(crate) mod games;
+pub(crate) mod good_card;
+pub(crate) mod goods;
+pub(crate) mod government;
+pub(crate) mod graphs;
+pub(crate) mod ideas;
+pub(crate) mod loading;
+pub(crate) mod maps;
+pub(crate) mod money;
+pub(crate) mod news;
+pub(crate) mod notes;
+pub(crate) mod people;
+pub(crate) mod planet;
+pub(crate) mod planet_card;
+pub(crate) mod rules;
+pub(crate) mod settings;
+pub(crate) mod start;
+pub(crate) mod story;
+pub(crate) mod surprise;
+pub(crate) mod timeline;
+pub(crate) mod tips;
+pub(crate) mod towns;
+pub(crate) mod whats_new;
+
+use crate::act::{Act, ElKey, Side};
+use crate::figures::{self, Points};
+use crate::globe::Globe;
+use crate::held::{By, Orders};
+use crate::kept::Kept;
+use crate::keys::Down;
+use crate::later::Later;
+use crate::naming::Names;
+use crate::parts::E;
+use crate::pointer::Mouse;
+use crate::running::{Other, Running};
+use crate::{Page, Settings};
+use base::*;
+use board::{Board, Thing};
+use draw::{Frame, Painter, Rect, Shown, Sun};
+use facts::Catalogue;
+use game::{KeptGame, Player, Shelf};
+use record::{At, Figure, Record, Sight};
+use std::collections::BTreeMap;
+use std::path::PathBuf;
+use std::sync::Arc;
+use ui::icons::Icons;
+use ui::{Doing, Place, Ui, Words};
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum Where { Start, Planets, Beginning, Loading, Game, Games, Settings, Credits, WhatsNew }
+
+pub(crate) struct Inside { pub ui: Ui, pub st: State }
+
+/// Something that has to be answered with yes or no before it is done.
+pub(crate) struct Sure { pub act: Act, pub asks: Said }
+
+/// The facts of the world, worked out once while the start page is read.
+pub(crate) enum Physics { Coming(Later<Result<Arc<Catalogue>, String>>), Here(Arc<Catalogue>), Broken(String) }
+
+pub(crate) struct State {
+    pub words: Arc<Words>,
+    pub icons: Icons,
+    pub settings: Settings,
+    pub shelf: Shelf,
+    pub kept: Kept,
+    pub physics: Physics,
+
+    /// The window, in points, and the seconds since the program began. `moves` stands still
+    /// while a game is paused, and carts, water and smoke with it: a paused region is a
+    /// picture, and the computer has peace.
+    pub size: [f32; 2],
+    pub clock: f64,
+    pub moves: f32,
+    /// When something last changed that has to be drawn.
+    pub restless: f64,
+    pub at: Where,
+
+    pub mouse: Mouse,
+    /// What was done since the last picture, and whether it was done over a page.
+    pub waiting: Vec<(Doing, bool)>,
+    pub down: Down,
+    /// The pointer is over a page, and the map does not hear it.
+    pub over: bool,
+    /// Enter closed a field: what was typed there is meant.
+    pub entered: bool,
+    /// The box that the player is to be put into with the next picture.
+    pub focus: Option<ui::ElId>,
+    pub quit: bool,
+    pub sure: Option<Sure>,
+    pub key_for: Option<String>,
+
+    pub orders: Orders,
+    pub sorts: BTreeMap<ElKey, By>,
+    /// Small choices of the pages, and what is being typed into them.
+    pub puts: BTreeMap<String, String>,
+    pub typed: BTreeMap<String, String>,
+
+    pub globe: Globe,
+    pub begin: beginning::Choices,
+    pub behind: start::Behind,
+    pub run: Option<Running>,
+    pub games: Vec<KeptGame>,
+    pub coming: Option<loading::Coming>,
+    pub shots: Shots,
+}
+
+/// Pictures that wait for the painter.
+#[derive(Default)]
+pub(crate) struct Shots {
+    /// Of what is in view, without the pages: where to put it.
+    pub of_view: Vec<PathBuf>,
+    /// The same with the pages over it, as it stands on the screen.
+    pub with_pages: Vec<PathBuf>,
+    /// The same view in several years, taken one after another.
+    pub sheet: Option<maps::Sheets>,
+}
+
+impl Inside {
+    pub fn new(shelf: Shelf, settings: Settings, words: Words) -> Inside {
+        let mut ui = Ui::new(words.clone());
+        ui.scale(settings.text);
+        let icons = ui.icons().clone();
+        let kept = Kept::fetch(&shelf.folder);
+        let physics = Physics::Coming(Later::start(work_out_physics));
+        let games = shelf.games();
+        let behind = start::Behind::begin(&games);
+        let globe = Globe::new(shelf.planets());
+        let st = State {
+            words: Arc::new(words),
+            icons,
+            settings,
+            shelf,
+            kept,
+            physics,
+            size: [1280.0, 720.0],
+            clock: 0.0,
+            moves: 0.0,
+            restless: 0.0,
+            at: Where::Start,
+            mouse: Mouse::default(),
+            waiting: Vec::new(),
+            down: Down::default(),
+            over: false,
+            entered: false,
+            focus: None,
+            quit: false,
+            sure: None,
+            key_for: None,
+            orders: Orders::default(),
+            sorts: BTreeMap::new(),
+            puts: BTreeMap::new(),
+            typed: BTreeMap::new(),
+            globe,
+            begin: beginning::Choices::default(),
+            behind,
+            run: None,
+            games,
+            coming: None,
+            shots: Shots::default(),
+        };
+        Inside { ui, st }
+    }
+
+    pub fn hear(&mut self, doing: Doing) {
+        // While somebody types, a letter is a letter and not a key of the game.
+        let taken = self.st.key_for.is_none() && self.ui.takes(&doing);
+        self.ui.hear(&doing);
+        match &doing {
+            Doing::Resized(size) => self.st.size = [size[0].max(1.0), size[1].max(1.0)],
+            Doing::Key { key: ui::KeyName::Enter, down: true, .. } if taken => { self.st.entered = true; return; }
+            Doing::Key { down: true, .. } | Doing::Typed(_) if taken => return,
+            _ => {}
+        }
+        let over = self.ui.over();
+        self.st.waiting.push((doing, over));
+    }
+
+    pub fn picture(&mut self, painter: &mut Painter, seconds: f32) -> bool {
+        // The painter knows the screen the window is on, also after it was moved to another.
+        let (sheet, mut again) = self.go_on(painter.dots(), seconds);
+        let st = &mut self.st;
+        painter.paint(&st.drawn(&sheet));
+        again |= st.take_pictures(painter, &sheet);
+        if again { st.restless = st.clock; }
+        // After any change a card may still be asked for and shapes be on their way to the
+        // graphics card, so a moment more is drawn. Then a paused region is left in peace.
+        let since = st.clock - st.restless;
+        again || st.lives() || st.waits() || since < 1.5 || (since < 4.0 && painter.wants_more())
+    }
+
+    /// What would be painted now, as bytes of a png file of this size, with a dot for each
+    /// point.
+    pub fn photograph(&mut self, painter: &mut Painter, wide: u32, high: u32) -> Vec<u8> {
+        self.hear(Doing::Resized([wide as f32, high as f32]));
+        let (sheet, _) = self.go_on(1.0, 0.0);
+        painter.picture(&self.st.drawn(&sheet), wide, high)
+    }
+
+    /// All of a picture but the painting. Gives what lies over the land, and whether anything
+    /// has changed.
+    fn go_on(&mut self, dots: f32, seconds: f32) -> (draw::Sheet, bool) {
+        // After a sleep nothing should leap.
+        let seconds = seconds.clamp(0.0, 0.2);
+        let Inside { ui, st } = self;
+        ui.dots(dots);
+        st.clock += f64::from(seconds);
+        if st.lives() { st.moves += seconds; }
+        let mut again = st.take_in();
+        again |= st.move_on(seconds);
+
+        let places = st.places();
+        let (mut sheet, out) = {
+            let st = &*st;
+            ui.show(places, seconds, &mut |tip| tips::tell(st, tip))
+        };
+        st.over = out.over || st.sure.is_some();
+        again |= out.again || !out.acts.is_empty();
+        for act in out.acts { st.act(act); }
+        again |= st.hear_all();
+        ui.scale(st.settings.text);
+        if let Some(id) = st.focus.take() { ui.focus(id); }
+
+        st.draw_over(&mut sheet);
+        (sheet, again)
+    }
+}
+
+/// Earth's own physics, with everything that can be made by it.
+fn work_out_physics() -> Result<Arc<Catalogue>, String> { facts_for(&facts::Here::default()) }
+
+pub(crate) fn facts_for(here: &facts::Here) -> Result<Arc<Catalogue>, String> {
+    let say = |t: Vec<facts::Trouble>| t.iter().map(|t| t.to_string()).collect::<Vec<_>>().join("\n");
+    let earth = matter::earth().map_err(say)?;
+    let worked = matter::work_out(&earth, here).map_err(say)?;
+    Ok(Arc::new(worked.catalogue))
+}
+
+impl State {
+    /// Is anything on the move that has to be drawn again and again?
+    fn lives(&self) -> bool {
+        match self.at {
+            Where::Game => self.run.as_ref().is_some_and(|r| r.playing() || r.over_and_over.is_some() || r.camera.follow.is_some()),
+            Where::Loading => true,
+            Where::Start => self.behind.run.is_some() || self.globe.making.is_some(),
+            Where::Planets | Where::Beginning => self.globe.making.is_some(),
+            _ => false,
+        }
+    }
+
+    /// Is something being worked out on another thread that will have to be taken in?
+    fn waits(&self) -> bool {
+        matches!(self.physics, Physics::Coming(_))
+            || self.globe.waits()
+            || self.behind.waits()
+            || self.coming.is_some()
+            || self.shots.sheet.is_some()
+            || self.run.as_ref().is_some_and(|r| r.waits())
+    }
+
+    pub fn facts(&self) -> Option<&Arc<Catalogue>> { if let Physics::Here(f) = &self.physics { Some(f) } else { None } }
+
+    /// Names outside a game.
+    pub fn names(&self) -> Names<'_> { Names { words: &self.words, facts: self.facts().map(|f| &**f), sight: None } }
+    pub fn w(&self, key: &str) -> String { self.words.get(key).to_string() }
+    pub fn say(&self, said: &Said) -> String { self.words.say(said, &self.names()) }
+
+    pub fn put(&self, key: &str) -> &str { self.puts.get(key).map_or("", String::as_str) }
+    pub fn typed(&self, key: &str) -> &str { self.typed.get(key).map_or("", String::as_str) }
+
+    fn take_in(&mut self) -> bool {
+        let mut new = false;
+        if let Physics::Coming(later) = &self.physics {
+            match later.come() {
+                crate::later::Come::NotYet => {}
+                crate::later::Come::Here(Ok(facts)) => { self.physics = Physics::Here(facts); new = true; }
+                crate::later::Come::Here(Err(why)) => { self.physics = Physics::Broken(why); new = true; }
+                crate::later::Come::Never => { self.physics = Physics::Broken(String::new()); new = true; }
+            }
+        }
+        let facts = self.facts().cloned();
+        new |= self.globe.take_in(facts.as_ref(), self.clock);
+        if self.globe.making.is_none() && let Some(trial) = self.globe.next.take() { self.make_planet(trial); }
+        if self.globe.kept.is_empty() && self.globe.path.is_some() { self.globe.kept = self.shelf.planets(); }
+        self.surprise_goes_on();
+        new |= self.take_in_behind();
+        new |= self.take_in_coming();
+        let (clock, settings) = (self.clock, &self.settings);
+        if let Some(run) = &mut self.run { new |= run.refresh(clock, settings); }
+        new
+    }
+
+    fn move_on(&mut self, seconds: f32) -> bool {
+        let shape = self.size[0] / self.size[1];
+        match self.at {
+            Where::Start | Where::Credits | Where::WhatsNew | Where::Games | Where::Settings if self.run.is_none() || self.at == Where::Start => self.move_behind(seconds, shape),
+            Where::Planets | Where::Beginning => self.globe.move_on(seconds, &self.down),
+            Where::Loading => self.move_coming(seconds),
+            _ => self.move_game(seconds, shape),
+        }
+    }
+
+    fn move_game(&mut self, seconds: f32, shape: f32) -> bool {
+        let Some(run) = &mut self.run else { return false };
+        let (down, clock, moves, high) = (&self.down, self.clock, self.moves, self.size[1]);
+        run.camera.shape(shape);
+        run.camera.push(down.pull("west", "east"), down.pull("south", "north"), seconds);
+        run.camera.turn(down.pull("turn_left", "turn_right") as f32, down.pull("tip_down", "tip_up") as f32, seconds);
+        let nearer = down.pull("nearer", "further");
+        if nearer != 0.0 { run.camera.zoom((nearer * f64::from(seconds) * 1.6).exp(), None); }
+        let mut again = run.camera.step(seconds, moves);
+        run.stage.hills(self.settings.hills);
+        if let Some(sight) = run.sight.clone() {
+            again |= run.stage.look(&sight, &run.camera.now, run.when());
+            again |= run.stage.waiting() > 0;
+        }
+        run.lay(clock, high);
+        let chosen = chosen_on_map(run);
+        run.mark(chosen);
+        run.cut_on();
+        if let Some(preview) = &mut run.preview
+            && let Some(plan) = crate::later::take(&mut preview.coming)
+        {
+            preview.plan = Some(plan);
+            again = true;
+        }
+        // The region's story opens by itself when 2050 is over.
+        if !run.ended && run.surprise.is_none() && run.standing.day >= last_day() && run.standing.looking_at.is_none() {
+            run.ended = true;
+            if run.playing() { run.order(game::Order::Pause); }
+            run.show(Some(Side::Chronicle));
+        }
+        run.slides.retain(|s| clock - s.since < 14.0);
+        again || !run.slides.is_empty()
+    }
+
+    fn places(&self) -> Vec<Place<Act>> {
+        let mut places = match self.at {
+            Where::Start => start::places(self),
+            Where::Planets => planet::places(self),
+            Where::Beginning => beginning::places(self),
+            Where::Loading => loading::places(self),
+            Where::Games => games::places(self),
+            Where::Settings => settings::places(self),
+            Where::Credits => credits::places(self),
+            Where::WhatsNew => whats_new::places(self),
+            Where::Game => frame::places(self),
+        };
+        if let Some(sure) = &self.sure { places.push(frame::ask(self, sure)); }
+        places
+    }
+
+    /// The land, the planet or nothing, with the pages over it.
+    fn drawn<'a>(&'a self, sheet: &'a draw::Sheet) -> Frame<'a> {
+        let seconds = self.moves;
+        let hills = self.settings.hills;
+        let run = match self.at {
+            Where::Game => self.run.as_ref(),
+            Where::Planets | Where::Beginning | Where::Loading => None,
+            _ => self.behind.run.as_ref().or(self.run.as_ref()),
+        };
+        if let Some(run) = run
+            && run.ready()
+        {
+            let chosen = if self.at == Where::Game { chosen_on_map(run) } else { None };
+            return Frame { what: region(run, hills, chosen, true), seconds, sheet };
+        }
+        let what = self.globe.shown().map_or(Shown::Nothing, |(ball, eye)| Shown::Planet { ball, eye });
+        Frame { what, seconds, sheet }
+    }
+
+    fn take_pictures(&mut self, painter: &mut Painter, pages: &draw::Sheet) -> bool {
+        let Some(run) = &mut self.run else { self.shots = Shots::default(); return false };
+        if !run.ready() { return false; }
+        let empty = draw::Sheet { scale: 1.0, ..Default::default() };
+        let (hills, seconds) = (self.settings.hills, self.moves);
+        for path in std::mem::take(&mut self.shots.of_view) {
+            let png = painter.picture(&Frame { what: region(run, hills, None, false), seconds, sheet: &empty }, 1280, 720);
+            write(&path, &png);
+        }
+        for path in std::mem::take(&mut self.shots.with_pages) {
+            // The pages were laid out in the dots of this screen, so the picture has as many.
+            let dots = self.size.map(|s| (s * pages.scale).round() as u32);
+            let png = painter.picture(&Frame { what: region(run, hills, None, true), seconds, sheet: pages }, dots[0], dots[1]);
+            write(&path, &png);
+        }
+        maps::next_of_sheet(&mut self.shots.sheet, run, &self.words, &mut |run, wide, high| {
+            painter.picture(&Frame { what: region(run, hills, None, false), seconds, sheet: &empty }, wide, high)
+        })
+    }
+
+    pub fn game_ctx(&self) -> Option<Ctx<'_>> { Ctx::of(self, self.run.as_ref()?) }
+
+    /// A game goes on from the page that chose it.
+    pub fn play(&mut self, player: Player) {
+        let shape = self.size[0] / self.size[1];
+        self.run = Some(Running::new(player, new_stage(), shape));
+        self.at = Where::Game;
+        self.behind.run = None;
+        self.orders.forget_all();
+    }
+}
+
+/// The stage with the pieces that the game has at present.
+pub(crate) fn new_stage() -> scene::Stage { scene::Stage::usual() }
+
+/// Fifty years after 2000 the usual run is over. The game goes on if one likes.
+pub(crate) fn last_day() -> Day { Day::of(2051, Month(0), 1) }
+
+fn write(path: &std::path::Path, bytes: &[u8]) {
+    if let Some(folder) = path.parent() { let _ = std::fs::create_dir_all(folder); }
+    let _ = std::fs::write(path, bytes);
+}
+
+/// Only what stands somewhere is marked on the map.
+fn chosen_on_map(run: &Running) -> Option<Thing> {
+    match run.side {
+        Some(Side::Thing(t)) if run.place_of(t).is_some() => Some(t),
+        _ => run.choice.place,
+    }
+}
+
+/// The sun over the place looked at, and the rain or snow of the month there, gliding from
+/// one month to the next. Beyond the coast and the edge of the region the sky is fair.
+pub(crate) fn sky(sight: &Sight, eye: &scene::Eye, when: scene::When) -> Sun {
+    let land = &sight.land;
+    let sun = Sun::over(land.region.middle.lat + eye.at[1] / 1000.0 / (land.radius_km * std::f64::consts::PI / 180.0), when.season, when.night);
+    let Some(tract) = land.tract_at(Spot::from_m(eye.at[0], eye.at[1])).and_then(|t| land.tracts.get(t)) else { return sun };
+    // The figure of a month is that of its middle.
+    let along = (when.season * 12.0 - 0.5).rem_euclid(12.0);
+    let (month, share) = (along as usize % 12, along.fract());
+    let on = |of: &[f32; 12]| of[month] * (1.0 - share) + of[(month + 1) % 12] * share;
+    sun.weather(on(&tract.rain_mm), on(&tract.warmth_c))
+}
+
+fn region(run: &Running, hills: f32, chosen: Option<Thing>, cut: bool) -> Shown<'_> {
+    let eye = run.camera.now;
+    let when = run.when();
+    Shown::Region {
+        stage: &run.stage,
+        eye,
+        when,
+        sun: run.sight.as_ref().map_or_else(|| Sun::over(run.game.region.middle.lat, when.season, when.night), |s| sky(s, &eye, when)),
+        hills,
+        layers: run.over_the_land(chosen.is_some()),
+        // Names are laid by `ui`, over the picture, where they can be clicked.
+        labels: &[],
+        slice: if cut { run.cut.as_ref().and_then(|c| c.face.as_ref()) } else { None },
+        chosen,
+    }
+}
+
+// ---------------------------------------------------------------- what a page of the game reads
+
+/// Everything a page of the game may look at. It changes nothing.
+#[derive(Clone, Copy)]
+pub(crate) struct Ctx<'a> {
+    pub st: &'a State,
+    pub run: &'a Running,
+    pub sight: &'a Sight,
+    pub record: &'a Record,
+    /// The number of this reading: what was worked out of it holds until the next.
+    pub number: u64,
+    pub names: Names<'a>,
+}
+
+impl<'a> Ctx<'a> {
+    pub fn of(st: &'a State, run: &'a Running) -> Option<Ctx<'a>> {
+        let read = run.read.as_ref()?;
+        let sight: &'a Sight = &read.sight;
+        Some(Ctx { st, run, sight, record: &read.record, number: read.number, names: Names { words: &st.words, facts: Some(&sight.facts), sight: Some(sight) } })
+    }
+    pub fn board(&self) -> &'a Board { &self.sight.board }
+    pub fn facts(&self) -> &'a Catalogue { &self.sight.facts }
+    pub fn day(&self) -> Day { self.sight.day }
+    pub fn other(&self) -> Option<&'a Other> { self.run.read.as_ref().and_then(|r| r.other.as_ref()) }
+
+    pub fn w(&self, key: &str) -> String { self.st.words.get(key).to_string() }
+    pub fn say(&self, said: &Said) -> String { self.st.words.say(said, &self.names) }
+    pub fn num(&self, n: f64, unit: Unit) -> String { self.st.words.number(n, unit) }
+    pub fn thing(&self, thing: Thing) -> String { self.names.thing(thing) }
+    pub fn arg(&self, arg: Arg) -> String { self.say(&Said::new("a.name").with(arg)) }
+    pub fn icon(&self, key: &str) -> ui::Icon { self.st.icons.find(key) }
+
+    /// The town that is chosen, or that the chosen place belongs to. None in a year in which
+    /// there was no such town yet.
+    pub fn town(&self) -> Option<TownId> {
+        let b = self.board();
+        let at = |s: Spot| crate::naming::nearest_town(self.sight, s);
+        match self.run.choice.place? {
+            Thing::Town(t) => b.towns.get(t).map(|_| t),
+            Thing::Works(w) => b.works.get(w).map(|w| w.town),
+            Thing::Firm(f) => b.firms.get(f).map(|f| f.home),
+            Thing::Group(g) => b.groups.get(g).map(|g| g.town),
+            Thing::Bank(x) => b.banks.get(x).map(|x| x.town),
+            Thing::Project(p) => b.projects.get(p).map(|p| p.town),
+            Thing::Street(s) => self.sight.land.streets.get(s).map(|s| s.town),
+            Thing::Site(s) => self.sight.land.sites.get(s).and_then(|s| s.town.or_else(|| at(s.gate))),
+            Thing::Tract(t) => b.tracts.get(t).and_then(|t| t.market),
+            _ => None,
+        }
+    }
+
+    pub fn line(&self, figure: Figure) -> Arc<Points> {
+        let history = self.run.read.as_ref().map_or(0, |r| r.history.0);
+        self.run.lines.line(history, self.record, figure, self.st.clock)
+    }
+    /// The same figure in the history beside this one. Nothing where that one has no such
+    /// town, works or field.
+    pub fn line_beside(&self, figure: Figure) -> Option<Arc<Points>> {
+        let (o, figure) = (self.other()?, self.twin(figure)?);
+        Some(self.run.lines.line(o.id.0, &o.record, figure, self.st.clock))
+    }
+    /// A figure of this history as the other one numbers it, if it has such a thing.
+    pub fn twin(&self, figure: Figure) -> Option<Figure> { crate::twins::figure(self.sight, &self.other()?.sight, figure) }
+    /// How far chance alone spreads a figure, month by month. The coin histories are asked by
+    /// the number a thing has here, so nothing is said of what has another number there.
+    pub fn shade(&self, figure: Figure) -> Vec<(Day, f32, f32)> {
+        if self.twin(figure) == Some(figure) { self.run.player.shade(figure) } else { Vec::new() }
+    }
+    /// What a figure was so many years ago.
+    pub fn ago(&self, figure: Option<Figure>, years: i32) -> Option<f64> {
+        let day = self.day() - years * calendar::DAYS_IN_YEAR;
+        if self.record.first().is_none_or(|f| f > day) { return None; }
+        let history = self.run.read.as_ref().map_or(0, |r| r.history.0);
+        self.run.lines.value(history, self.record, figure?, day).map(f64::from)
+    }
+
+    pub fn good_at(&self, good: GoodId, town: Option<TownId>) -> At {
+        let ware = self.facts().find.good_ware[good];
+        match town { Some(t) => At::TownWare(t, ware), None => At::Ware(ware) }
+    }
+    pub fn good_figure(&self, names: &[&str], good: GoodId, town: Option<TownId>) -> Option<Figure> { figures::figure(names, self.good_at(good, town)) }
+
+    /// A term with its sentence and, where the record keeps it, its line.
+    pub fn figure(&self, names: &[&str], at: At) -> Option<Figure> { figures::figure(names, at) }
+}
+
+/// The panels of the frame, by the size of the window.
+pub(crate) struct Room { pub find: Rect, pub rail: Rect, pub panel: Rect, pub date: Rect, pub maps: Rect, pub foot: Rect, pub graph: Rect }
+
+impl State {
+    pub fn room(&self, graph: bool) -> Room {
+        let [w, h] = self.size;
+        // Everything fits a window of 1280 by 720, and larger letters take more of it.
+        let k = self.settings.text.clamp(1.0, 2.0);
+        let (gap, foot) = (12.0, 50.0);
+        let low = h - gap - foot;
+        let grown = if graph { (h * 0.24).clamp(130.0, 260.0) } else { 0.0 };
+        let over = low - gap - if graph { grown + 8.0 } else { 0.0 };
+        let side = (270.0 * k.sqrt()).min(w * 0.3);
+        let rail = 74.0 * k.sqrt();
+        let panel = (450.0 * k.sqrt()).min(w - side - rail - 6.0 * gap).max(300.0);
+        let top = gap + 36.0 + 8.0;
+        let date = 128.0 * k.sqrt();
+        Room {
+            find: Rect { x: gap, y: gap, w: rail + 8.0 + 200.0, h: 36.0 },
+            rail: Rect { x: gap, y: top, w: rail, h: over - top },
+            panel: Rect { x: gap + rail + 8.0, y: top, w: panel, h: over - top },
+            date: Rect { x: w - gap - side, y: gap, w: side, h: date },
+            maps: Rect { x: w - gap - side, y: gap + date + 8.0, w: side, h: over - (gap + date + 8.0) },
+            foot: Rect { x: gap, y: low, w: w - 2.0 * gap, h: foot },
+            graph: Rect { x: gap, y: low - 8.0 - grown, w: w - 2.0 * gap, h: grown },
+        }
+    }
+    /// A page of its own in the middle of the window.
+    pub fn middle(&self, wide: f32, high: f32) -> Rect {
+        let [w, h] = self.size;
+        let (wide, high) = (wide.min(w - 24.0), high.min(h - 24.0));
+        Rect { x: (w - wide) / 2.0, y: (h - high) / 2.0, w: wide, h: high }
+    }
+}
+
+pub(crate) fn place(at: Rect, el: E) -> Place<Act> { Place { at, el } }
+
+/// The pages of the rail, with the pictures beside their names.
+pub(crate) const RAIL: [(Page, &str); 7] = [
+    (Page::Goods, "page.goods"),
+    (Page::Towns, "page.towns"),
+    (Page::People, "page.people"),
+    (Page::Ideas, "page.ideas"),
+    (Page::Money, "page.money"),
+    (Page::Government, "page.government"),
+    (Page::News, "page.news"),
+];
+pub(crate) const FOOT: [(Page, &str); 2] = [(Page::Edits, "page.edits"), (Page::Rules, "page.rules")];
+
+pub(crate) fn page_word(page: Page) -> &'static str { RAIL.iter().chain(&FOOT).find(|p| p.0 == page).map_or("page.goods", |p| p.1) }
+
+// ---------------------------------------------------------------- what the door hands through
+
+impl State {
+    pub(crate) fn heard(&self) -> scene::Heard {
+        let run = if self.at == Where::Game { self.run.as_ref() } else { self.behind.run.as_ref() };
+        let Some(run) = run else { return scene::Heard::default() };
+        let Some(sight) = &run.sight else { return scene::Heard::default() };
+        run.stage.heard(sight, &run.camera.now)
+    }
+
+    pub(crate) fn show_at(&mut self, eye: scene::Eye, views: Vec<views::Chosen>, page: Option<Page>, day: Option<Day>) {
+        let Some(run) = &mut self.run else { return };
+        run.camera.set(eye);
+        run.views = views;
+        run.side = page.map(Side::Page);
+        run.choice.day = day;
+        run.look_at(day);
+        self.at = Where::Game;
+    }
+
+    pub(crate) fn is_ready(&self) -> bool {
+        match self.at {
+            Where::Game => self.run.as_ref().is_some_and(|r| {
+                let wanted = r.choice.day.is_none_or(|d| (r.day() - d).abs() <= calendar::DAYS_IN_YEAR);
+                r.ready() && r.read.is_some() && wanted && r.stage.waiting() == 0 && r.standing.busy.is_none()
+            }),
+            Where::Planets => self.globe.shown().is_some() && !self.globe.busy(),
+            Where::Loading => false,
+            _ => self.facts().is_some(),
+        }
+    }
+}

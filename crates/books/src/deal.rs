@@ -1,0 +1,138 @@
+//! What a promise asks for, and when. Only reckoning; nothing moves here.
+
+use crate::{Deal, Rank, Terms, WORKING_DAYS, Why};
+use base::calendar::DAYS_IN_YEAR;
+use base::*;
+
+pub(crate) fn rank(terms: &Terms) -> Rank {
+    match terms {
+        Terms::Job { .. } => Rank::Wages,
+        Terms::Lease { .. } | Terms::Dues { .. } => Rank::RentAndTax,
+        Terms::Loan { .. } | Terms::Supply { .. } => Rank::Lenders,
+        Terms::Savings { .. } => Rank::Savers,
+        Terms::Owned { .. } => Rank::Owners,
+    }
+}
+
+pub(crate) fn why(terms: &Terms) -> Why {
+    match terms {
+        Terms::Job { .. } => Why::Wages,
+        Terms::Lease { .. } => Why::Rent,
+        Terms::Loan { .. } => Why::Repaid,
+        Terms::Supply { .. } => Why::Sold,
+        Terms::Savings { .. } => Why::Drawn,
+        Terms::Owned { .. } => Why::Share,
+        Terms::Dues { why, .. } => *why,
+    }
+}
+
+pub(crate) fn a_year(deal: &Deal) -> f64 {
+    let year = DAYS_IN_YEAR;
+    match deal.terms {
+        Terms::Loan { lent, owed, rate, .. } => {
+            let Some(until) = deal.until.filter(|_| owed.0 > 0) else { return 0.0 };
+            // The payment is the same from the first to the last, so it is reckoned from
+            // the first.
+            let every = deal.every.max(1);
+            let payments = payments_left(deal.since + every, until, every);
+            let payment = level(lent.0 + interest(lent.0, rate, every), rate, every, payments);
+            Coin(payment).to_f64() * (year as f64 / every as f64).min(payments as f64)
+        }
+        _ => Coin(deal.asks(year)).to_f64(),
+    }
+}
+
+/// Pounds that so much owed earns in so many days.
+pub(crate) fn interest(owed: i64, rate: Price, days: i32) -> i64 {
+    let v = owed.max(0) as i128 * rate.0.max(0) as i128 * days.max(0) as i128;
+    (v / (ONE as i128 * DAYS_IN_YEAR as i128)).min(i64::MAX as i128 / 4) as i64
+}
+
+/// How much of a debt so much coin takes away when it has to bring the interest of so many
+/// days on itself along.
+pub(crate) fn without_interest(coin: i64, rate: Price, days: i32) -> i64 {
+    let year = ONE as i128 * DAYS_IN_YEAR as i128;
+    let with = year + rate.0.max(0) as i128 * days.max(0) as i128;
+    (coin.max(0) as i128 * year / with) as i64
+}
+
+/// The payment that clears what is owed, interest already added, in so many equal
+/// payments, the first of them now.
+pub(crate) fn level(owed: i64, rate: Price, every: i32, left: i32) -> i64 {
+    if left <= 1 || owed <= 0 {
+        return owed.max(0);
+    }
+    let r = rate.to_f64() * every as f64 / DAYS_IN_YEAR as f64;
+    let share = if r < 1e-9 { 1.0 / left as f64 } else { r / ((1.0 + r) * (1.0 - maths::discount(r, left as f64))) };
+    Coin(owed).share(share).0
+}
+
+/// Payments still to come from a day on which one falls due, that one counted.
+pub(crate) fn payments_left(day: Day, until: Day, every: i32) -> i32 {
+    let days = (until - day).max(0);
+    1 + (days + every - 1) / every
+}
+
+impl Deal {
+    /// The next day after `after` on which something has to be done about it. None when
+    /// nothing will by itself.
+    pub(crate) fn when(&self, after: Day) -> Option<Day> {
+        match self.terms {
+            // Asked for in vain: tried again every morning.
+            Terms::Savings { .. } => (self.behind.0 > 0).then(|| after + 1),
+            Terms::Owned { .. } => self.until.map(|u| u.max(after + 1)),
+            _ => {
+                let every = self.every.max(1);
+                let gone = (after - self.since).max(0) / every;
+                let next = self.since + (gone + 1) * every;
+                Some(match self.until {
+                    Some(u) if u > after && u < next => u,
+                    _ => next,
+                })
+            }
+        }
+    }
+
+    /// The last day up to `day` on which it fell due, or the one on which it was agreed.
+    pub(crate) fn fell_due(&self, day: Day) -> Day {
+        let every = self.every.max(1);
+        self.since + (day - self.since).max(0) / every * every
+    }
+
+    /// How many days a payment on a day it falls due is for.
+    pub(crate) fn days_to(&self, day: Day) -> i32 {
+        let every = self.every.max(1);
+        let before = (day - self.since - 1).max(0) / every * every;
+        (day - self.since - before).max(0)
+    }
+
+    /// How many days have run since it last fell due, for whoever ends it early.
+    pub(crate) fn days_run(&self, day: Day) -> i32 {
+        (day - self.since).max(0) % self.every.max(1)
+    }
+
+    /// What so many days of it come to, for promises that ask the same every day. A
+    /// supply asks for all it was agreed for.
+    pub(crate) fn asks(&self, days: i32) -> i64 {
+        let days = days.max(0) as i128;
+        match self.terms {
+            Terms::Job { hours_a_day, wage, .. } => {
+                let hours = hours_a_day.0.max(0) as i128 * days * WORKING_DAYS as i128 / 7;
+                wage.of(Amount(hours as i64)).0
+            }
+            Terms::Lease { a_month, .. } | Terms::Dues { a_month, .. } => {
+                (a_month.0.max(0) as i128 * 12 * days / DAYS_IN_YEAR as i128) as i64
+            }
+            Terms::Supply { price, .. } => price.of(self.brings(days as i32)).0,
+            Terms::Loan { .. } | Terms::Savings { .. } | Terms::Owned { .. } => 0,
+        }
+    }
+
+    /// How much a supply brings in so many days.
+    pub(crate) fn brings(&self, days: i32) -> Amount {
+        match self.terms {
+            Terms::Supply { a_week, .. } => Amount((a_week.0.max(0) as i128 * days.max(0) as i128 / 7) as i64),
+            _ => Amount::NONE,
+        }
+    }
+}

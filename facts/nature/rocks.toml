@@ -1,0 +1,320 @@
+# The rocks: what stands under every place, and what each does to rivers, roots, walls and spades.
+#
+# wears         how readily rivers cut it, beside shale at 1. Between granite and loess lies
+#               a factor of twenty-five; it is what makes ridges and vales
+# density       kilograms a cubic metre, as for minerals and materials
+# dig_hours_m3  one pair of hands loosening and lifting a cubic metre, with a pick, or with a
+#               hand drill and powder where `needs_powder` says so. The carting comes on top
+# bears_t_m2    what a foundation may put on it. Where this is little, there are piles
+# leaks         0 holds water, 1 lets it through: springs, wells, wet pits, dry hills
+# soil          what it weathers to, before anybody ploughed it, 0 to 1
+# good          what a quarry in it sells. Chalk is sold as limestone
+# ink           red, green and blue, two figures each: its colour in cliffs, in the cut and on
+#               the map of rocks. All 22 can be told apart
+
+# ------------ Hard: born of fire, or baked under a range
+
+[[rock]]
+key = "granite"
+wears = 0.1
+density = 2670
+dig_hours_m3 = 9
+needs_powder = true
+bears_t_m2 = 400
+leaks = 0.05
+soil = 0.3
+good = "building_stone"
+ink = "#c9b8aa"
+mark = "unchecked"
+source = "densities: Carmichael, Physical Properties of Rocks; digging: Hurst, Pocket-Book for Civil Engineers; bearing: Trautwine, Civil Engineer's Pocket-Book; wear, leaking and soil are ranked by hand"
+
+[[rock]]
+key = "basalt"
+wears = 0.15
+density = 2950
+dig_hours_m3 = 10
+needs_powder = true
+bears_t_m2 = 400
+leaks = 0.2
+soil = 0.8
+good = "building_stone"
+ink = "#5b5852"
+mark = "unchecked"
+source = "densities: Carmichael, Physical Properties of Rocks; digging: Hurst, Pocket-Book for Civil Engineers; bearing: Trautwine, Civil Engineer's Pocket-Book; wear, leaking and soil are ranked by hand"
+
+[[rock]]
+key = "gneiss"
+wears = 0.12
+density = 2720
+dig_hours_m3 = 9
+needs_powder = true
+bears_t_m2 = 350
+leaks = 0.05
+soil = 0.3
+good = "building_stone"
+ink = "#a9a29b"
+mark = "unchecked"
+source = "densities: Carmichael, Physical Properties of Rocks; digging: Hurst, Pocket-Book for Civil Engineers; bearing: Trautwine, Civil Engineer's Pocket-Book; wear, leaking and soil are ranked by hand"
+
+[[rock]]
+key = "schist"
+wears = 0.3
+density = 2750
+dig_hours_m3 = 6
+needs_powder = true
+bears_t_m2 = 150
+leaks = 0.05
+soil = 0.35
+ink = "#8c8a7d"
+mark = "unchecked"
+source = "densities: Carmichael, Physical Properties of Rocks; digging: Hurst, Pocket-Book for Civil Engineers; bearing: Trautwine, Civil Engineer's Pocket-Book; wear, leaking and soil are ranked by hand"
+
+[[rock]]
+key = "slate"
+wears = 0.35
+density = 2760
+dig_hours_m3 = 5
+needs_powder = true
+bears_t_m2 = 150
+leaks = 0.03
+soil = 0.25
+good = "slate_stone"
+ink = "#5f6873"
+mark = "unchecked"
+source = "densities: Carmichael, Physical Properties of Rocks; digging: Hurst, Pocket-Book for Civil Engineers; bearing: Trautwine, Civil Engineer's Pocket-Book; wear, leaking and soil are ranked by hand"
+
+[[rock]]
+key = "quartzite"
+wears = 0.06
+density = 2650
+dig_hours_m3 = 12
+needs_powder = true
+bears_t_m2 = 400
+leaks = 0.05
+soil = 0.08
+good = "building_stone"
+ink = "#ddd3c4"
+mark = "unchecked"
+source = "densities: Carmichael, Physical Properties of Rocks; digging: Hurst, Pocket-Book for Civil Engineers; bearing: Trautwine, Civil Engineer's Pocket-Book; wear, leaking and soil are ranked by hand"
+
+[[rock]]
+key = "marble"
+wears = 0.25
+density = 2710
+dig_hours_m3 = 7
+needs_powder = true
+bears_t_m2 = 300
+leaks = 0.2
+soil = 0.5
+good = "building_stone"
+ink = "#ece7dd"
+mark = "unchecked"
+source = "densities: Carmichael, Physical Properties of Rocks; digging: Hurst, Pocket-Book for Civil Engineers; bearing: Trautwine, Civil Engineer's Pocket-Book; wear, leaking and soil are ranked by hand"
+
+[[rock]]
+key = "ophiolite"
+wears = 0.2
+density = 3000
+dig_hours_m3 = 8
+needs_powder = true
+bears_t_m2 = 300
+leaks = 0.1
+soil = 0.12
+ink = "#4d5a50"
+mark = "unchecked"
+source = "densities: Carmichael, Physical Properties of Rocks; digging: Hurst, Pocket-Book for Civil Engineers; bearing: Trautwine, Civil Engineer's Pocket-Book; wear, leaking and soil are ranked by hand"
+
+# ------------ Middling: laid down by water and wind, and hardened
+
+[[rock]]
+key = "sandstone"
+wears = 0.45
+density = 2300
+dig_hours_m3 = 5
+needs_powder = true
+bears_t_m2 = 150
+leaks = 0.45
+soil = 0.35
+good = "building_stone"
+ink = "#d6be8c"
+mark = "unchecked"
+source = "densities: Carmichael, Physical Properties of Rocks; digging: Hurst, Pocket-Book for Civil Engineers; bearing: Trautwine, Civil Engineer's Pocket-Book; wear, leaking and soil are ranked by hand"
+
+[[rock]]
+key = "red_sandstone"
+wears = 0.6
+density = 2250
+dig_hours_m3 = 4
+needs_powder = true
+bears_t_m2 = 120
+leaks = 0.5
+soil = 0.5
+good = "building_stone"
+ink = "#b8694a"
+mark = "unchecked"
+source = "densities: Carmichael, Physical Properties of Rocks; digging: Hurst, Pocket-Book for Civil Engineers; bearing: Trautwine, Civil Engineer's Pocket-Book; wear, leaking and soil are ranked by hand"
+
+[[rock]]
+key = "limestone"
+wears = 0.4
+density = 2600
+dig_hours_m3 = 5.5
+needs_powder = true
+bears_t_m2 = 200
+leaks = 0.6
+soil = 0.6
+good = "limestone"
+ink = "#d9d3bf"
+mark = "unchecked"
+source = "densities: Carmichael, Physical Properties of Rocks; digging: Hurst, Pocket-Book for Civil Engineers; bearing: Trautwine, Civil Engineer's Pocket-Book; wear, leaking and soil are ranked by hand"
+
+[[rock]]
+key = "shale"
+wears = 1
+density = 2400
+dig_hours_m3 = 2.8
+needs_powder = false
+bears_t_m2 = 60
+leaks = 0.03
+soil = 0.5
+ink = "#7d786c"
+mark = "unchecked"
+source = "densities: Carmichael, Physical Properties of Rocks; digging: Hurst, Pocket-Book for Civil Engineers; bearing: Trautwine, Civil Engineer's Pocket-Book; wear, leaking and soil are ranked by hand"
+
+[[rock]]
+key = "chalk"
+wears = 0.7
+density = 2100
+dig_hours_m3 = 2.2
+needs_powder = false
+bears_t_m2 = 60
+leaks = 0.7
+soil = 0.55
+good = "limestone"
+ink = "#f1eee2"
+mark = "unchecked"
+source = "densities: Carmichael, Physical Properties of Rocks; digging: Hurst, Pocket-Book for Civil Engineers; bearing: Trautwine, Civil Engineer's Pocket-Book; wear, leaking and soil are ranked by hand"
+
+[[rock]]
+key = "salt_rock"
+wears = 6
+density = 2170
+dig_hours_m3 = 3.5
+needs_powder = true
+bears_t_m2 = 80
+leaks = 0.02
+soil = 0
+good = "rock_salt"
+ink = "#e6d9d6"
+mark = "unchecked"
+source = "densities: Carmichael, Physical Properties of Rocks; digging: Hurst, Pocket-Book for Civil Engineers; bearing: Trautwine, Civil Engineer's Pocket-Book; wear, leaking and soil are ranked by hand"
+
+[[rock]]
+key = "laterite"
+wears = 0.8
+density = 2000
+dig_hours_m3 = 2.5
+needs_powder = false
+bears_t_m2 = 35
+leaks = 0.5
+soil = 0.15
+ink = "#a5482c"
+mark = "unchecked"
+source = "densities: Carmichael, Physical Properties of Rocks; digging: Hurst, Pocket-Book for Civil Engineers; bearing: Trautwine, Civil Engineer's Pocket-Book; wear, leaking and soil are ranked by hand"
+
+# ------------ Loose: what rivers, ice and wind put down last
+
+[[rock]]
+key = "clay"
+wears = 1.6
+density = 1950
+dig_hours_m3 = 2
+needs_powder = false
+bears_t_m2 = 15
+leaks = 0.02
+soil = 0.6
+good = "clay"
+ink = "#9c7f63"
+mark = "unchecked"
+source = "densities: Carmichael, Physical Properties of Rocks; digging: Hurst, Pocket-Book for Civil Engineers; bearing: Trautwine, Civil Engineer's Pocket-Book; wear, leaking and soil are ranked by hand"
+
+[[rock]]
+key = "till"
+wears = 1.4
+density = 2050
+dig_hours_m3 = 2.4
+needs_powder = false
+bears_t_m2 = 30
+leaks = 0.1
+soil = 0.6
+ink = "#a0917a"
+mark = "unchecked"
+source = "densities: Carmichael, Physical Properties of Rocks; digging: Hurst, Pocket-Book for Civil Engineers; bearing: Trautwine, Civil Engineer's Pocket-Book; wear, leaking and soil are ranked by hand"
+
+[[rock]]
+key = "gravel"
+wears = 1.2
+density = 1900
+dig_hours_m3 = 1.5
+needs_powder = false
+bears_t_m2 = 40
+leaks = 0.95
+soil = 0.3
+good = "sand_gravel"
+ink = "#b9ab94"
+mark = "unchecked"
+source = "densities: Carmichael, Physical Properties of Rocks; digging: Hurst, Pocket-Book for Civil Engineers; bearing: Trautwine, Civil Engineer's Pocket-Book; wear, leaking and soil are ranked by hand"
+
+[[rock]]
+key = "sand"
+wears = 2.2
+density = 1650
+dig_hours_m3 = 1
+needs_powder = false
+bears_t_m2 = 20
+leaks = 0.8
+soil = 0.15
+good = "sand_gravel"
+ink = "#e3cf9b"
+mark = "unchecked"
+source = "densities: Carmichael, Physical Properties of Rocks; digging: Hurst, Pocket-Book for Civil Engineers; bearing: Trautwine, Civil Engineer's Pocket-Book; wear, leaking and soil are ranked by hand"
+
+[[rock]]
+key = "silt"
+wears = 2.2
+density = 1600
+dig_hours_m3 = 1.2
+needs_powder = false
+bears_t_m2 = 8
+leaks = 0.25
+soil = 0.9
+ink = "#b39c78"
+mark = "unchecked"
+source = "densities: Carmichael, Physical Properties of Rocks; digging: Hurst, Pocket-Book for Civil Engineers; bearing: Trautwine, Civil Engineer's Pocket-Book; wear, leaking and soil are ranked by hand"
+
+[[rock]]
+key = "loess"
+wears = 2.5
+density = 1500
+dig_hours_m3 = 1.1
+needs_powder = false
+bears_t_m2 = 12
+leaks = 0.3
+soil = 1
+ink = "#d9bd7a"
+mark = "unchecked"
+source = "densities: Carmichael, Physical Properties of Rocks; digging: Hurst, Pocket-Book for Civil Engineers; bearing: Trautwine, Civil Engineer's Pocket-Book; wear, leaking and soil are ranked by hand"
+
+[[rock]]
+key = "peat"
+wears = 2
+density = 1050
+dig_hours_m3 = 1
+needs_powder = false
+bears_t_m2 = 1
+leaks = 0.3
+soil = 0.25
+good = "peat"
+ink = "#4a3a2c"
+mark = "unchecked"
+source = "densities: Carmichael, Physical Properties of Rocks; digging: Hurst, Pocket-Book for Civil Engineers; bearing: Trautwine, Civil Engineer's Pocket-Book; wear, leaking and soil are ranked by hand"

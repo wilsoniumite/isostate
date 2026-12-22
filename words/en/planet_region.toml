@@ -1,0 +1,12 @@
+# What the card of a region says. {0} is a size, or the ground that is missing.
+
+"planet.card.little_land" = "Only {0} of dry land. There will be few towns, and many goods nobody can make"
+"planet.card.much_land" = "{0} of dry land. The late years will run slowly"
+"planet.card.refused.no_outline" = "Draw an outline first"
+"planet.card.refused.too_long" = "Too long for a flat map. On this planet a region reaches {0} at the most"
+"planet.card.refused.pole" = "A region cannot cover a pole, where no way is north"
+"planet.card.lacks.0" = "No {0} within reach"
+"planet.card.lacks.1" = "No {0}. {1} cannot be made here"
+"planet.card.lacks.2" = "No {0}. {1} and {2} cannot be made here"
+"planet.card.lacks.3" = "No {0}. {1}, {2} and {3} cannot be made here"
+"planet.card.lacks.more" = "No {0}. {1}, {2}, {3} and {4} more goods cannot be made here"

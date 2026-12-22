@@ -1,0 +1,248 @@
+# Roads, railways, ships, aircraft and what loads them.
+# How these entries are meant is written at the top of `power.toml`.
+
+[[idea]]
+key = "gravel_roads"
+branch = "ways"
+year = 1764
+in_use = [["building_stone", "sand_gravel"]]
+craft = "roads"
+wikipedia = "Macadam"
+mark = "unchecked"
+source = "From memory: Trésaguet in France, 1764; McAdam about 1816."
+
+[[idea]]
+key = "steamer"
+branch = "ways"
+year = 1807
+after = ["rotary_engine"]
+in_use = [["barge", "sailing_ship", "fishing_boat"]]
+craft = "ships"
+wikipedia = "Steamboat"
+mark = "unchecked"
+source = "From memory: Fulton's Clermont, 1807. The design page has 1816."
+
+[[idea]]
+key = "steam_railway"
+branch = "ways"
+year = 1812
+after = ["high_pressure_engine"]
+in_use = [["cast_iron", "wrought_iron"]]
+craft = "railways"
+wikipedia = "Steam locomotive"
+mark = "unchecked"
+source = "From memory: The Middleton Railway at Leeds, 1812."
+
+[[idea]]
+key = "grain_elevator"
+branch = "ways"
+year = 1842
+after = ["high_pressure_engine"]
+in_use = [["wheat", "barley", "oats", "rye", "maize", "rice", "millet"]]
+craft = "loading"
+effects = [
+  { what = "carry.load_hours", of = "river", times = 0.9 },
+  { what = "carry.load_hours", of = "canal", times = 0.9 },
+  { what = "carry.load_hours", of = "sea", times = 0.9 },
+  { what = "carry.load_hours", of = "rail", times = 0.9 },
+]
+wikipedia = "Grain elevator"
+mark = "chosen"
+source = "From memory: Dart at Buffalo, 1842. Effects a guess: only grain gains, so the whole gains little."
+
+[[idea]]
+key = "iron_screw_steamer"
+branch = "ways"
+year = 1843
+after = ["steamer"]
+in_use = [["wrought_iron", "steel"]]
+craft = "ships"
+wikipedia = "SS Great Britain"
+mark = "unchecked"
+source = "From memory: Brunel's Great Britain, 1843."
+
+[[idea]]
+key = "electric_tram"
+branch = "ways"
+year = 1881
+after = ["dynamo"]
+in_use = [["copper_wire", "copper"], ["rails", "steel", "wrought_iron"]]
+craft = "railways"
+wikipedia = "Tram"
+mark = "unchecked"
+source = "From memory: Lichterfelde near Berlin, 1881; Richmond in Virginia, 1888."
+
+[[idea]]
+key = "safety_bicycle"
+branch = "ways"
+year = 1885
+in_use = [["steel"], ["natural_rubber", "leather"]]
+craft = "road_vehicles"
+wikipedia = "Safety bicycle"
+mark = "unchecked"
+source = "From memory: Starley's Rover, 1885."
+
+[[idea]]
+key = "motor_vehicle"
+branch = "ways"
+year = 1886
+after = ["gas_engine"]
+in_use = [["steel"], ["cart", "coach", "bicycle"]]
+craft = "road_vehicles"
+wikipedia = "Car"
+mark = "unchecked"
+source = "From memory: Benz and Daimler, 1886."
+
+[[idea]]
+key = "electric_locomotive"
+branch = "ways"
+year = 1895
+after = ["electric_tram"]
+in_use = [["electricity"], ["rails", "railway_wagon", "steam_locomotive"]]
+craft = "railways"
+wikipedia = "Electric locomotive"
+mark = "unchecked"
+source = "From memory: The Baltimore tunnel, 1895."
+
+[[idea]]
+key = "lorry"
+branch = "ways"
+year = 1896
+after = ["motor_vehicle"]
+in_use = [["steel"], ["cart", "motor_car"]]
+craft = "road_vehicles"
+wikipedia = "Truck"
+mark = "unchecked"
+source = "From memory: Daimler, 1896."
+
+[[idea]]
+key = "tarred_road"
+branch = "ways"
+year = 1902
+after = ["gravel_roads"]
+in_use = [["coal_tar", "asphalt", "crude_oil"], ["sand_gravel", "building_stone", "slag"]]
+craft = "roads"
+wikipedia = "Tarmac"
+mark = "unchecked"
+source = "From memory: Hooley's Tarmac and Guglielminetti's tarred road at Monaco, 1902."
+
+[[idea]]
+key = "aeroplane"
+branch = "ways"
+year = 1903
+after = ["gas_engine", "motor_vehicle"]
+in_use = [["petrol", "petrol_engine"], ["canvas", "silk_cloth", "cotton_cloth", "aluminium"]]
+craft = "aircraft"
+wikipedia = "Airplane"
+mark = "unchecked"
+source = "From memory: The Wright brothers, 1903."
+
+[[idea]]
+key = "motor_ship"
+branch = "ways"
+year = 1912
+after = ["diesel_engine", "iron_screw_steamer"]
+in_use = [["steel"], ["diesel_engine", "fuel_oil", "diesel"]]
+craft = "ships"
+wikipedia = "Motor ship"
+mark = "unchecked"
+source = "From memory: The Selandia, 1912."
+
+[[idea]]
+key = "air_tyres"
+branch = "ways"
+year = 1917
+after = ["vulcanising", "lorry"]
+in_use = [["lorry", "motor_car"], ["natural_rubber", "synthetic_rubber"]]
+craft = "road_vehicles"
+wikipedia = "Tire"
+mark = "unchecked"
+source = "From memory: Goodyear's lorry tyres of 1917. Air tyres for bicycles came in 1888 and are taken to be part of the bicycle."
+
+[[idea]]
+key = "motorway"
+branch = "ways"
+year = 1924
+after = ["tarred_road", "motor_vehicle"]
+in_use = [["motor_car", "line_built_car", "lorry", "bus"], ["cement", "asphalt"]]
+craft = "roads"
+wikipedia = "Controlled-access highway"
+mark = "unchecked"
+source = "From memory: Milan to the lakes, 1924."
+
+[[idea]]
+key = "diesel_lorry"
+branch = "ways"
+year = 1924
+after = ["diesel_engine", "lorry"]
+in_use = [["lorry"]]
+craft = "road_vehicles"
+wikipedia = "Truck"
+mark = "unchecked"
+source = "From memory: MAN and Benz, 1924."
+
+[[idea]]
+key = "airliner"
+branch = "ways"
+year = 1936
+after = ["aeroplane", "aluminium_electric"]
+in_use = [["aluminium"], ["petrol", "petrol_engine"]]
+craft = "aircraft"
+wikipedia = "Airliner"
+mark = "unchecked"
+source = "From memory: The Douglas DC-3, 1936."
+
+[[idea]]
+key = "jet_airliner"
+branch = "ways"
+year = 1952
+after = ["airliner", "gas_turbine"]
+in_use = [["aluminium"]]
+craft = "aircraft"
+wikipedia = "Jet airliner"
+mark = "unchecked"
+source = "From memory: The Comet, 1952."
+
+[[idea]]
+key = "container"
+branch = "ways"
+year = 1956
+after = ["lorry"]
+in_use = [["steel"], ["lorry"]]
+craft = "loading"
+wikipedia = "Containerization"
+mark = "unchecked"
+source = "From memory: The Ideal X, 1956. Its gain is in the ships and lorries that carry it and not here, so that it is not counted twice."
+
+[[idea]]
+key = "high_speed_train"
+branch = "ways"
+year = 1964
+after = ["electric_locomotive", "transistor"]
+in_use = [["electricity"], ["electric_train", "steel"]]
+craft = "railways"
+wikipedia = "High-speed rail"
+mark = "unchecked"
+source = "From memory: Tokyo to Osaka, 1964."
+
+[[idea]]
+key = "electric_car"
+branch = "ways"
+year = 2010
+after = ["lithium_battery", "motor_vehicle"]
+in_use = [["lithium_battery"], ["motor_car", "line_built_car", "modern_car"]]
+craft = "road_vehicles"
+wikipedia = "Electric car"
+mark = "unchecked"
+source = "From memory: The Nissan Leaf, 2010."
+
+[[idea]]
+key = "driverless"
+branch = "ways"
+year = 2020
+after = ["ai_accelerator"]
+in_use = [["processor", "ai_accelerator", "microprocessor"], ["modern_car", "electric_car", "lorry", "line_built_car"]]
+craft = "road_vehicles"
+wikipedia = "Self-driving car"
+mark = "unchecked"
+source = "From memory: Cars without anybody at the wheel took passengers in Phoenix in 2020."

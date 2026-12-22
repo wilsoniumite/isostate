@@ -1,0 +1,63 @@
+# Banks: what happens to them and to those who borrow, and their card.
+
+# {0} is who failed, {1} the town, {2} what was owed, {3} what the bank lost.
+"banks.failed.borrower" = "{0} cannot pay {2}. The bank of {1} loses {3}"
+"banks.who.farms" = "The farms"
+"banks.who.state" = "The state"
+"banks.who.merchant" = "A merchant"
+# {0} is what they had, {1} what they owed.
+"banks.failed.owes_more" = "They had missed a payment, and all they had was worth {0} against debts of {1}"
+# {0} is the town, {1} the share savers lose.
+"banks.failed.bank" = "The bank of {0} fails. Its savers lose {1}"
+# {0} is how much more it owed than it had, {1} what it lost in the last month.
+"banks.failed.lost_on_loans" = "It owed {0} more than it had, after losing {1} in a month on loans and at other banks"
+# {0} is the town, {1} what savers asked for in vain.
+"banks.short" = "Savers wait for {1} at the bank of {0}"
+# {0} is the town.
+"banks.stake.own" = "The bank of {0} wants coin of its own, so that it can lend"
+# {0} is what is lent, {1} what is in the till.
+"banks.short.lent_out" = "{0} is lent out, and {1} was in the till"
+
+# {0} is what is still to be paid, {1} the return on it.
+"banks.halt.not_worth_the_rest" = "The bank pays no more: {0} is still to be laid out and would earn {1}"
+# {0} is the return on what is still to be paid.
+"banks.halt.go_on" = "The bank pays again: what is left to build would now earn {0}"
+
+"banks.card.lends" = "Lending"
+"banks.card.coin_is" = "Where its coin is"
+"tip.banks.card.coin_is" = "Everything the bank holds or is owed. The same sum is what it owes its savers and what belongs to its owners."
+"banks.card.till" = "In the till"
+"banks.card.safe" = "Safe loans"
+"tip.banks.card.safe" = "Lent against goods, land, houses or taxes, which can be sold or counted on."
+"banks.card.venture" = "Venture loans"
+"tip.banks.card.venture" = "Lent against a plant, a way or a plan. More of these fail, so they cost more."
+"banks.card.other_banks" = "With other banks"
+"banks.card.asks_safe" = "Asks for a safe loan"
+"banks.card.asks_venture" = "Asks for a venture loan"
+"tip.banks.card.asks_safe" = "What the bank wants for the next pound, as a rate for a year, and what that is made of. What is paid in the end is settled on market day."
+"tip.banks.card.asks_venture" = "What the bank wants for the next pound, as a rate for a year, and what that is made of. What is paid in the end is settled on market day."
+"banks.card.to_savers" = "Savers"
+"tip.banks.card.to_savers" = "What savers want for their part of the pound, or what it would earn at another bank."
+"banks.card.to_owners" = "Owners"
+"tip.banks.card.to_owners" = "What the owners want for their part, which is lost first. It rises when the bank has lent many times what it owns."
+"banks.card.for_losses" = "Losses"
+"tip.banks.card.for_losses" = "What the bank expects to lose in a year on such loans, going by its own last ten years."
+"banks.card.for_clerks" = "Clerks"
+"banks.card.empty_till" = "Empty till"
+"tip.banks.card.empty_till" = "The fear of being short when savers come. Next to nothing while the till is full."
+"banks.card.in_all" = "In all"
+"banks.card.promised" = "Promised to plants that are rising"
+"tip.banks.card.promised" = "Still to be paid out for things being built. It is paid as the work goes on."
+"banks.card.asked_in_vain" = "Asked for in vain"
+"tip.banks.card.asked_in_vain" = "What savers wanted back and the till did not hold. They are first in line for whatever comes in."
+"banks.card.may_be_asked" = "May be asked for in a month"
+"tip.banks.card.may_be_asked" = "How much savings usually come and go here in a month. The bank learns it from its own ledger."
+"banks.card.patience" = "Owners ask"
+"tip.banks.card.patience" = "What the owners of this bank want for a year in which their own coin is at risk. People differ; about ten in a hundred is the middle."
+"banks.card.savers_ask" = "Savers ask"
+"tip.banks.card.savers_ask" = "What people want for coin they can have back on any day."
+"banks.card.borrowers" = "Who owes it most"
+"banks.card.owes" = "owes {0}"
+"banks.card.owners" = "Who owns it"
+"banks.card.part" = "{0} of it"
+"banks.card.town" = "Town"

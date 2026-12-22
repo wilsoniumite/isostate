@@ -1,0 +1,107 @@
+//! Names for things. An id is a place in a [`crate::Table`], given once and never
+//! used again, so a works that closed in 1812 can still be asked about in 2050. The one
+//! exception is a [`DealId`]: some time after a promise has ended its place goes to another,
+//! so whoever keeps one for long has to look whether it is still the promise they meant.
+
+use serde::{Deserialize, Serialize};
+
+pub trait Id: Copy + Ord + Send + Sync + 'static {
+    fn new(index: usize) -> Self;
+    fn index(self) -> usize;
+}
+
+macro_rules! ids {
+    ($($(#[$m:meta])* $name:ident),* $(,)?) => { $(
+        $(#[$m])*
+        #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
+        #[serde(transparent)]
+        pub struct $name(pub u32);
+        impl Id for $name {
+            #[inline] fn new(index: usize) -> Self { Self(index as u32) }
+            #[inline] fn index(self) -> usize { self.0 as usize }
+        }
+    )* };
+}
+
+ids! {
+    // What the catalogue holds. Given when physics and planet are worked out.
+    /// Something that changes hands.
+    GoodId,
+    /// One way to make one thing.
+    RecipeId,
+    /// Something built where it stands: a house, a furnace, a metre of viaduct.
+    BuildId,
+    /// A stuff with properties: oak, brick, wrought iron.
+    MaterialId,
+    /// A kind of work that has a wage of its own.
+    TradeId,
+    /// Something a household wants: warmth, light, company.
+    WantId,
+    IdeaId,
+    LawId,
+    CropId,
+    HerdId,
+    PlantId,
+    AnimalId,
+    /// A kind of rock.
+    RockId,
+    /// A mineral that is dug: magnetite, hematite, black coal.
+    OreId,
+    /// A kind of way: path, dirt road, railway.
+    WayKindId,
+    /// Anything a market can trade: goods, hours of a trade, rooms, ground, loans.
+    WareId,
+
+    // What a region holds.
+    TownId,
+    /// A piece of land cut along streams, ridges and changes of soil.
+    TractId,
+    /// Ground with walls, rails or a hole on it: one owner, one outline.
+    SiteId,
+    StreetId,
+    /// A body of ore in the ground.
+    BedId,
+    /// A stretch of river between two meetings.
+    ReachId,
+    LakeId,
+    NodeId,
+    LinkId,
+
+    // Who acts.
+    GroupId,
+    WorksId,
+    FirmId,
+    MerchantId,
+    BankId,
+    ProjectId,
+
+    // The books.
+    PurseId,
+    StoreId,
+    DealId,
+}
+
+/// Whoever can hold ground, coin, goods or a promise. Everybody who acts is one of these.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
+pub enum Party {
+    /// Nobody: wild land, a thing just made or used up.
+    #[default]
+    Nobody,
+    Group(GroupId),
+    /// All the farms that sell in a town: one purse and one set of barns, as small shops
+    /// are counted together. What is left over goes to the groups that own them. It
+    /// outlives every generation of farmers.
+    Farms(TownId),
+    Works(WorksId),
+    Firm(FirmId),
+    Merchant(MerchantId),
+    Bank(BankId),
+    /// The council of a town.
+    Council(TownId),
+    /// The government of the region.
+    State,
+    /// Something being built has its own purse and yard until it is finished.
+    Project(ProjectId),
+    /// The player. What a player makes from nothing is entered against this name.
+    Hand,
+}

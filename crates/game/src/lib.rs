@@ -1,0 +1,264 @@
+//! A game: a planet, a beginning and a list of edits, and the histories that come of
+//! them (design pages 18 and 21).
+//!
+//! Knows: how to run a world on threads of its own, keep it every year, go back, part a
+//! history in two, save and load.
+//! Does not know: what is in a world or on the screen.
+//! Promises: asking never waits. [`Player::now`] and its kin give the last finished
+//! month at once, however busy the world is. The same game gives the same history.
+//!
+//! **Going back** needs nothing special. The state of a history is kept once a year. An
+//! earlier day is the kept year after it, seen as of that day; living on from there is
+//! the kept year before it and the days between lived again.
+//!
+//! **Undo** takes an edit off the list and lives again from the kept year before it.
+//!
+//! **Two histories** share everything up to the day they part. The coin histories, which
+//! show how far lines part by themselves, run when there is room for them.
+//!
+//! # Who does what
+//!
+//! | File | What it does | On |
+//! |---|---|---|
+//! | `life` and `orders` | lives the played history and does what the player asks | a thread |
+//! | `scribe` | takes the board down into the record and shows the month | a thread for each history |
+//! | `past` | fetches earlier years and answers for them | a thread |
+//! | `beside` | the histories to compare with, and their spread | a thread |
+//! | `cellar` | writes and finds what is kept on disc | a thread that writes |
+//! | `course` | what a list of edits means | |
+//! | `line` | one history: its world, its record, its last day | |
+//! | `inside`, `player` | all that the threads share, and picking it up | |
+//! | `alone` | a run with nobody looking | |
+//! | `pieces`, `paper`, `shelf` | files | |
+//!
+//! **A state is known by what led to it:** the beginning and the edits made up to its day
+//! ([`History::edits`]). Whoever needs a state asks for the latest one with the same past. So
+//! a history that parts from another finds the years before the parting, an undone edit
+//! finds the years without it, and nobody has to keep count of who shares what.
+
+use base::*;
+use board::{Beginning, Edit, EditWhat};
+use facts::Catalogue;
+use planet::{Planet, Region};
+use record::{Record, Sight};
+use serde::{Deserialize, Serialize};
+use std::path::{Path, PathBuf};
+use std::sync::Arc;
+
+mod alone;
+mod beside;
+mod cellar;
+mod course;
+mod inside;
+mod life;
+mod line;
+mod orders;
+mod paper;
+mod past;
+mod pieces;
+mod player;
+mod scribe;
+/// Every given of every part, for the page of rules.
+pub use world::all_givens;
+
+pub mod shelf;
+pub use shelf::{KeptGame, KeptPlanet, Shelf};
+
+/// All that a game is. Everything else can be lived again from it.
+#[derive(Clone, Serialize, Deserialize)]
+pub struct Game {
+    pub name: String,
+    pub planet: Arc<Planet>,
+    pub region: Region,
+    pub facts: Arc<Catalogue>,
+    pub beginning: Beginning,
+    pub givens: Givens,
+    pub notes: Vec<Note>,
+    pub histories: Vec<History>,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
+pub struct HistoryId(pub u32);
+
+/// One course of events. The first has no forebear.
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub struct History {
+    pub id: HistoryId,
+    /// The history it left, and the last day they had in common.
+    pub from: Option<(HistoryId, Day)>,
+    /// Every edit of this history from the first day on, those before it parted among them,
+    /// in the order in which they were made. So a history can be lived from this list
+    /// alone. A history that begins on an earlier day takes the later edits along, switched
+    /// off: they have not happened, and the page of edits can bring any of them back.
+    pub edits: Vec<Edit>,
+    pub what: HistoryWhat,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub enum HistoryWhat {
+    Played,
+    /// The region without the player's last edits, to compare with.
+    Without,
+    /// Nothing was changed but one coin.
+    Coin,
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub struct Note { pub day: Day, pub at: Spot, pub text: String, pub picture: Option<PathBuf> }
+
+/// What the player asks of the running game. Never waits.
+#[derive(Clone, Debug)]
+pub enum Order {
+    Play(Speed),
+    Pause,
+    /// Runs on to a day and stops.
+    RunTo(Day),
+    Edit(EditWhat),
+    EditOn(Day, EditWhat),
+    /// Takes back the last edit of the played history. If the history began with it, the
+    /// history goes, and the one it came from is taken up again.
+    Undo,
+    Switch { edit: usize, off: bool },
+    /// Looks at an earlier day. None returns to the present.
+    LookAt(Option<Day>),
+    /// Lives on from the day looked at: a new played history. Given again for the same day
+    /// before that history has gone on, it begins no other.
+    LiveOnFrom(Day),
+    /// Plays the region without the edits since a day beside this one, with so many coin
+    /// histories.
+    Compare { since: Day, coins: u32 },
+    StopComparing,
+    Follow(HistoryId),
+    Note(Note),
+    SaveNow,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
+pub enum Speed { Slow, Steady, Quick, Fast, AsFastAsItGoes }
+
+/// How the running stands, for the date and the line under it.
+#[derive(Clone, Debug)]
+pub struct Standing {
+    pub day: Day,
+    pub looking_at: Option<Day>,
+    pub playing: Option<Speed>,
+    /// Seconds a year really takes at the moment.
+    pub seconds_a_year: f32,
+    /// Something is being worked out, and how far.
+    pub busy: Option<(Said, f32)>,
+    /// The books did not balance. Where, and on which day.
+    pub stopped: Option<world::Stopped>,
+    /// Each with the last day it has been lived to.
+    pub histories: Vec<(HistoryId, HistoryWhat, Day)>,
+    /// The history that orders are for, and the one on show. They differ while the player
+    /// watches the region without the edits ([`Order::Follow`]).
+    pub played: HistoryId,
+    pub shown: HistoryId,
+    /// The first day on which the compared histories may differ.
+    pub compared_since: Option<Day>,
+    /// Nothing can be kept on this disc at present, and why.
+    pub trouble: Option<Said>,
+}
+
+/// A running game, as the rest of the program holds it.
+pub struct Player {
+    pub(crate) inside: Arc<shelf::Inside>,
+}
+
+impl Player {
+    /// Begins a game on threads of its own and returns at once. It is kept on the usual
+    /// shelf, in a folder of its own.
+    pub fn begin(game: Game) -> Player {
+        let folder = Shelf::usual().room_for(&game.name);
+        player::begin(game, folder)
+    }
+    /// The same, kept in a folder of the caller's choice.
+    pub fn begin_in(game: Game, folder: &Path) -> Player { player::begin(game, folder.to_path_buf()) }
+    /// Goes on with a kept game in the month it was left. The path is [`KeptGame::path`].
+    /// The planet is read before this returns, which takes a second or so: call it away from
+    /// the thread that draws. Everything after that is told by [`Player::standing`].
+    pub fn load(path: &Path) -> Result<Player, base::keep::Unreadable> { player::load(path) }
+    pub fn order(&self, order: Order) { player::order(&self.inside, order) }
+    pub fn standing(&self) -> Standing { player::standing(&self.inside) }
+    /// The region on the day looked at. None until it is ready for the first time. While
+    /// another year is being fetched it is still the one shown before; its `day` says which.
+    pub fn sight(&self) -> Option<Arc<Sight>> { player::sight(&self.inside, None) }
+    pub fn sight_of(&self, history: HistoryId) -> Option<Arc<Sight>> { player::sight(&self.inside, Some(history)) }
+    /// Of the history on show, as [`Player::sight`] is.
+    pub fn record(&self) -> Arc<Record> { player::record(&self.inside, None).unwrap_or_default() }
+    pub fn record_of(&self, history: HistoryId) -> Option<Arc<Record>> { player::record(&self.inside, Some(history)) }
+    /// The spread of the coin histories round the one compared with, month by month: the
+    /// lowest and the highest, that one among them. Empty until it has been worked out.
+    ///
+    /// The figure is named as the compared history numbers it, whichever is on show
+    /// ([`record::twins::figure`]). Also empty where one of the coin histories has no such
+    /// town, works or field.
+    pub fn shade(&self, figure: record::Figure) -> Vec<(Day, f32, f32)> { player::shade(&self.inside, figure) }
+    /// What the part a thing belongs to says of it. Answered as soon as the world has a
+    /// moment; None until then. Ask again for every picture: when a month has passed the
+    /// old card stands until the new one is there.
+    pub fn card(&self, of: board::Thing) -> Option<Arc<board::Card>> { player::card(&self.inside, of) }
+    pub fn game(&self) -> Arc<Game> { inside::lock(&self.inside.game).clone() }
+    /// Days that would have to be lived again if an edit of the played history were taken
+    /// back or switched, by its place in the list; None asks for the last. For the question
+    /// that comes before an undo. Nought where nothing is lived again because a whole history
+    /// goes: ask [`Player::undo_drops`] as well.
+    pub fn days_again(&self, edit: Option<usize>) -> i32 { player::days_again(&self.inside, edit) }
+    /// The history that an undo would let go of, and how many days it has lived since it
+    /// parted. Where the last edit is the one the history began with, nothing is left of it
+    /// without that edit: the one it came from is taken up again as it was kept, and the
+    /// player stands in it on the day on which they parted.
+    pub fn undo_drops(&self) -> Option<(HistoryId, i32)> { player::undo_drops(&self.inside) }
+    /// Keeps a copy in another folder, which is made if it is not there.
+    pub fn save(&self, path: &Path) -> Result<(), base::keep::Unreadable> { player::save(&self.inside, path) }
+    /// The folder in which the game keeps itself.
+    pub fn folder(&self) -> PathBuf { self.inside.cellar.folder.clone() }
+    /// Where the picture for the shelf belongs. Whoever draws puts it there.
+    pub fn picture_path(&self) -> PathBuf { self.inside.cellar.folder.join(shelf::PICTURE) }
+    /// Lets go of its threads. Saves first.
+    pub fn end(self) { player::end(&self.inside) }
+}
+
+/// A player let go without [`Player::end`] is ended all the same.
+impl Drop for Player {
+    fn drop(&mut self) { player::end(&self.inside) }
+}
+
+impl Game {
+    /// A game that has not begun, with nothing changed in it.
+    pub fn new(name: String, planet: Arc<Planet>, region: Region, facts: Arc<Catalogue>, beginning: Beginning) -> Game {
+        let first = History { id: HistoryId(0), from: None, edits: Vec::new(), what: HistoryWhat::Played };
+        Game { name, planet, region, facts, beginning, givens: Givens::default(), notes: Vec::new(), histories: vec![first] }
+    }
+    pub fn history(&self, id: HistoryId) -> Option<&History> { self.histories.iter().find(|h| h.id == id) }
+}
+
+impl History {
+    /// Edits that are set for a day after this one, each with its place in the list: the
+    /// stakes on the ground.
+    pub fn to_come(&self, after: Day) -> impl Iterator<Item = (usize, &Edit)> + '_ {
+        self.edits.iter().enumerate().filter(move |(_, e)| !e.off && e.day > after)
+    }
+}
+
+impl Speed {
+    pub const ALL: [Speed; 5] = [Speed::Slow, Speed::Steady, Speed::Quick, Speed::Fast, Speed::AsFastAsItGoes];
+    /// Seconds in which a year should pass. None: as fast as it goes. At the slowest a month
+    /// takes a quarter of a minute, time enough to watch one works; at the last but one the
+    /// three hundred years fill forty minutes.
+    pub fn seconds_a_year(self) -> Option<f32> {
+        match self {
+            Speed::Slow => Some(180.0),
+            Speed::Steady => Some(60.0),
+            Speed::Quick => Some(20.0),
+            Speed::Fast => Some(8.0),
+            Speed::AsFastAsItGoes => None,
+        }
+    }
+    pub fn faster(self) -> Speed { Speed::ALL[(self as usize + 1).min(Speed::ALL.len() - 1)] }
+    pub fn slower(self) -> Speed { Speed::ALL[(self as usize).saturating_sub(1)] }
+}
+
+/// Runs a game to a day on this thread, with nobody looking. For trials. Lives the history
+/// that was played last, and nothing is written to disc.
+pub fn run_alone(game: &Game, to: Day, each_month: &mut dyn FnMut(&Sight)) -> Result<Record, world::Stopped> { alone::run(game, to, each_month) }

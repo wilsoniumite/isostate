@@ -1,0 +1,128 @@
+//! What a bank shows: its line on the board, and its card.
+
+use crate::memory::{Bank, at};
+use crate::papers::others_on;
+use crate::{Banks, given};
+use base::*;
+use board::{BankLine, Block, Board, Card, Fact, Look, Thing, Value};
+use books::Terms;
+use facts::LoanKind;
+
+impl Banks {
+    pub(crate) fn write(&self, board: &mut Board) {
+        // One row for every bank there ever was, each as it was last counted, so that till
+        // and loans on one side and savers and owners on the other always agree.
+        board.banks = Table::from_vec(self.banks.rows().iter().map(line).collect());
+    }
+}
+
+fn line(b: &Bank) -> BankLine {
+    let c = if b.gone.is_some() { Default::default() } else { b.counted };
+    BankLine {
+        key: b.key,
+        town: b.town,
+        till: c.till,
+        lent: c.all_lent(),
+        to_banks: c.to_banks,
+        owes_savers: c.savers,
+        own: c.own(),
+        pays: b.pays as f32,
+        asks: [b.asks[0] as f32, b.asks[1] as f32],
+        lost: Coin::from_f64(b.lost_month),
+        refused: b.refused,
+        stopped: c.claims.is_some(),
+        gone: b.gone,
+    }
+}
+
+fn fact(term: &'static str, value: f64, unit: Unit) -> Block {
+    Block::Fact(Fact { term: Word::new(term), value: Value::Number(value, unit), parts: Vec::new(), measure: None })
+}
+
+impl Bank {
+    /// Only what the board does not say already: how the asks come about, who owes most,
+    /// whose bank it is, and what it goes by.
+    pub fn card(&self, look: &Look, me: BankId) -> Card {
+        let who = Party::Bank(me);
+        let c = &self.counted;
+        let mut blocks = vec![
+            Block::Heading(Word::new("banks.card.lends")),
+            Block::Shares {
+                term: Word::new("banks.card.coin_is"),
+                parts: vec![
+                    (Said::new("banks.card.till"), c.till.to_f64()),
+                    (Said::new("banks.card.safe"), c.lent[at(LoanKind::Safe)].to_f64()),
+                    (Said::new("banks.card.venture"), c.lent[at(LoanKind::Venture)].to_f64()),
+                    (Said::new("banks.card.other_banks"), c.to_banks.to_f64()),
+                ],
+            },
+        ];
+        for (kind, term) in [(LoanKind::Safe, "banks.card.asks_safe"), (LoanKind::Venture, "banks.card.asks_venture")] {
+            // The next pound, as if a tenth of the till had just been lent.
+            let free = c.free().to_f64();
+            let Some(rate) = self.rate(look, kind, free * 0.1, free * 0.9) else { continue };
+            blocks.push(Block::Sum {
+                term: Word::new(term),
+                lines: vec![
+                    (Word::new("banks.card.to_savers"), rate.savers),
+                    (Word::new("banks.card.to_owners"), rate.owners),
+                    (Word::new("banks.card.for_losses"), rate.losses),
+                    (Word::new("banks.card.for_clerks"), rate.clerks),
+                    (Word::new("banks.card.empty_till"), rate.empty_till),
+                    (Word::new("banks.card.in_all"), rate.whole()),
+                ],
+                beside: None,
+                unit: Unit::ShareAYear,
+            });
+        }
+
+        let promised: Coin = self.loans.iter().filter(|(_, n)| n.project.is_some()).map(|(id, n)| match look.books.deal(*id).terms {
+            Terms::Loan { lent, against, .. } => (n.most - lent - others_on(look, look.books.deal(*id).from, against, *id).1).at_least_none(),
+            _ => Coin::NONE,
+        }).sum();
+        blocks.push(fact("banks.card.promised", promised.to_f64(), Unit::Pounds));
+        blocks.push(fact("banks.card.asked_in_vain", c.claims.to_f64(), Unit::Pounds));
+        blocks.push(fact("banks.card.may_be_asked", self.restless(), Unit::Pounds));
+        blocks.push(fact("banks.card.patience", self.patience, Unit::ShareAYear));
+        blocks.push(fact("banks.card.savers_ask", look.given(&given::SAVERS_ASK), Unit::ShareAYear));
+
+        let mut owing: Vec<(Coin, Party)> = look.books.is_owed(who).into_iter().filter_map(|id| {
+            let deal = look.books.deal(id);
+            match deal.terms {
+                Terms::Loan { owed, .. } if owed.is_some() => Some((owed, deal.from)),
+                _ => None,
+            }
+        }).collect();
+        owing.sort_unstable_by(|a, b| b.cmp(a));
+        links(&mut blocks, "banks.card.borrowers", owing.into_iter().map(|(coin, p)| (p, Said::new("banks.card.owes").with(Arg::Coin(coin)))));
+        let owners = look.books.owners(who);
+        let all: u32 = owners.iter().map(|o| o.3).sum();
+        links(&mut blocks, "banks.card.owners", owners.into_iter().map(|o| {
+            (o.1, Said::new("banks.card.part").with(Arg::Number(o.3 as f64 / all.max(1) as f64, Unit::Share)))
+        }));
+        blocks.push(Block::Links { term: Word::new("banks.card.town"), to: vec![(Thing::Town(self.town), None)] });
+        blocks.push(Block::Story);
+        Card { of: Thing::Bank(me), blocks }
+    }
+}
+
+/// The first few that a player can go and look at.
+fn links(blocks: &mut Vec<Block>, term: &'static str, who: impl Iterator<Item = (Party, Said)>) {
+    let to: Vec<(Thing, Option<Said>)> = who.filter_map(|(p, said)| Some((thing(p)?, Some(said)))).take(8).collect();
+    if !to.is_empty() {
+        blocks.push(Block::Links { term: Word::new(term), to });
+    }
+}
+
+fn thing(who: Party) -> Option<Thing> {
+    match who {
+        Party::Group(id) => Some(Thing::Group(id)),
+        Party::Works(id) => Some(Thing::Works(id)),
+        Party::Firm(id) => Some(Thing::Firm(id)),
+        Party::Bank(id) => Some(Thing::Bank(id)),
+        Party::Project(id) => Some(Thing::Project(id)),
+        Party::Farms(town) | Party::Council(town) => Some(Thing::Town(town)),
+        Party::State => Some(Thing::Region),
+        Party::Merchant(_) | Party::Nobody | Party::Hand => None,
+    }
+}

@@ -1,0 +1,151 @@
+//! Firms: who owns them, what they share out, what they keep for a plan.
+
+use crate::Works;
+use crate::begin::own_deal;
+use crate::given::*;
+use crate::market_day::{owed, unpaid};
+use base::calendar::DAYS_IN_YEAR;
+use base::*;
+use board::{LivesOn, Look, Tray};
+use books::{BookAct, Terms};
+use cost::Hope;
+
+impl Works {
+    /// Once a quarter, each on its own day: the owners are looked up, a part of what came
+    /// in is kept for plans and for lenders who wait, and the rest is shared out. Lenders come
+    /// before owners (design page 11): a firm that has nothing more to run pays them off with
+    /// all it has before anybody gets a share.
+    pub(crate) fn share_out(&mut self, id: FirmId, look: &Look, tray: &mut Tray) {
+        let who = Party::Firm(id);
+        if self.firms[id].purse.is_none() { return; }
+        let owners = look.books.owners(who);
+        let (worth, owes) = self.worth(id, look);
+        let f = &mut self.firms[id];
+        f.touched = look.day;
+        f.worth = worth;
+        f.owes = owes;
+        f.earned = f.earned * 0.75 + f.quarter;
+        let whole: u32 = owners.iter().map(|o| o.3).sum();
+        f.owners.clear();
+        for (_, party, _, parts) in &owners { f.owners.push((*party, *parts)); }
+        f.owners.sort_by(|a, b| b.1.cmp(&a.1).then(a.0.cmp(&b.0)));
+        if whole == 0 {
+            // While its list lies open a new firm waits for those who will pay for their parts,
+            // and nobody else is given any.
+            if self.begun.iter().any(|b| b.firm == id) { return; }
+            return self.find_owners(id, look, tray);
+        }
+
+        let coin = self.firms[id].free(look);
+        let ends = self.firms[id].works.is_empty();
+        // Wages and rents that were never paid come before the lenders, and fall due by
+        // themselves.
+        let first = unpaid(look, who);
+        let (keep, share) = if ends { (first + self.pay_lenders(id, (coin - first).max(0.0), look, tray), 1.0) } else { (first + self.waited_for(id, look), look.given(&SHARED_OUT)) };
+        let f = &mut self.firms[id];
+        let plans = if ends { 0.0 } else { (f.quarter.max(0.0) * look.given(&SAVES)).max(f.saving) };
+        f.quarter = 0.0;
+        // What was kept and no plan came for goes to the owners too, by and by.
+        f.saving *= 0.75;
+        let out = (coin - keep - plans).max(0.0) * share;
+        let shares = share_out(Coin::from_f64(out).0, &owners.iter().map(|o| o.3 as f64).collect::<Vec<_>>());
+        // Paid on the share itself, so that the books know what for.
+        for ((deal, ..), part) in owners.iter().zip(shares) {
+            if part > 0 { tray.book(who, 0, BookAct::Settle { deal: *deal, coin: Coin(part) }); }
+        }
+    }
+
+    /// The loans of a firm itself, the dearest first: those of works that are no more.
+    fn loans_of(&self, id: FirmId, look: &Look) -> Vec<DealId> {
+        let mut loans: Vec<(Price, DealId)> = look
+            .books
+            .owes(Party::Firm(id))
+            .into_iter()
+            .filter_map(|d| match look.books.deal(d).terms {
+                Terms::Loan { rate, .. } => Some((rate, d)),
+                _ => None,
+            })
+            .collect();
+        loans.sort_by(|a, b| b.0.cmp(&a.0).then(a.1.cmp(&b.1)));
+        loans.into_iter().map(|l| l.1).collect()
+    }
+
+    /// Pays off as much of them as so many pounds will. Tells how much that was.
+    fn pay_lenders(&self, id: FirmId, most: f64, look: &Look, tray: &mut Tray) -> f64 {
+        let mut left = most;
+        for id_ in self.loans_of(id, look) {
+            if left <= 0.0 { break; }
+            let deal = look.books.deal(id_);
+            let Terms::Loan { owed, rate, .. } = &deal.terms else { continue };
+            // With the interest since the last payment, which the books add on the day.
+            let all = owed.to_f64() * (1.0 + rate.to_f64() * deal.every as f64 / DAYS_IN_YEAR as f64);
+            let act = if left >= all { BookAct::End { deal: id_ } } else { BookAct::Settle { deal: id_, coin: Coin::from_f64(left) } };
+            tray.book(Party::Firm(id), 0, act);
+            left -= all.min(left);
+        }
+        most - left
+    }
+
+    /// Pounds that the hands of its works and the lenders of both should have had already, and
+    /// what the firm itself has to pay its lenders until it shares out again.
+    fn waited_for(&self, id: FirmId, look: &Look) -> f64 {
+        let hands: f64 = self.firms[id].works.iter().map(|w| unpaid(look, Party::Works(*w))).sum();
+        let works: f64 = self.firms[id].works.iter().flat_map(|w| self.works[*w].loans.iter()).map(|d| look.books.deal(*d)).filter(|d| d.ended.is_none()).map(|d| d.behind.to_f64()).sum();
+        let own: f64 = self.loans_of(id, look).into_iter().map(|d| look.books.deal(d)).map(|d| d.behind.to_f64() + d.a_year() / 4.0).sum();
+        hands + works + own
+    }
+
+    /// What nobody owns falls to people of the place who live on such things: so it was in
+    /// the old country before anybody counted, and so it is when an owner leaves no heir.
+    fn find_owners(&mut self, id: FirmId, look: &Look, tray: &mut Tray) {
+        let f = &self.firms[id];
+        let Some(purse) = f.purse else { return };
+        let mut here: Vec<(GroupId, f64)> = look
+            .board
+            .groups
+            .iter()
+            .filter(|(_, g)| g.town == f.home && g.gone.is_none() && g.women + g.men > 0)
+            .map(|(id, g)| {
+                let near = match g.lives_on {
+                    LivesOn::Business => 4.0,
+                    LivesOn::Property => 2.0,
+                    LivesOn::Shopwork | LivesOn::Office | LivesOn::Savings => 0.5,
+                    LivesOn::Land => 0.2,
+                };
+                (id, near * (g.women + g.men) as f64)
+            })
+            .collect();
+        let luck = look.luck(f.key, "who comes into it");
+        let mut parts = Vec::new();
+        // Two or three of them, never the whole town.
+        for n in 0..3 {
+            let weights: Vec<f64> = here.iter().map(|h| h.1).collect();
+            let Some(k) = luck.nth(n).pick(&weights) else { break };
+            parts.push(here.remove(k).0);
+        }
+        let of = Party::Firm(id);
+        for ((n, group), part) in parts.iter().enumerate().zip([500u32, 300, 200]) {
+            let to = Party::Group(*group);
+            let Some(theirs) = look.books.purses_of(to).first().copied() else { continue };
+            tray.book(of, 0, BookAct::Agree(own_deal(f.key.and(look.day.0 as i64 as u64).and(n as u64), of, purse, to, theirs, part, look.day)));
+        }
+    }
+
+    /// What a firm is worth, all its works by what they will earn and what they cost, and
+    /// what they owe.
+    fn worth(&self, id: FirmId, look: &Look) -> (f64, f64) {
+        let f = &self.firms[id];
+        let mut worth = f.purse.map_or(0.0, |p| look.books.coin(p).to_f64());
+        let mut owes: f64 = self.loans_of(id, look).into_iter().map(|d| owed(look, d)).sum();
+        for w in &f.works {
+            let w = &self.works[*w];
+            let stands = w.standing();
+            let paid: f64 = w.lines.iter().map(|l| l.paid).sum();
+            let hope = Hope { a_year: w.accounts.earns(), grows: 0.0, years: look.given(&HORIZON), wait: 0.0, scrap: 0.0, patience: f.patience };
+            let worn = if paid > 0.0 { 1.0 - stands / paid } else { 0.0 };
+            worth += cost::pledge_worth(paid, paid, worn, &hope).max(0.0) + w.purse.map_or(0.0, |p| look.books.coin(p).to_f64());
+            owes += w.loans.iter().map(|d| owed(look, *d)).sum::<f64>();
+        }
+        (worth, owes)
+    }
+}

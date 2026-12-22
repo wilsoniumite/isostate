@@ -1,0 +1,75 @@
+//! What a law and a public building say for themselves when they are pointed at.
+
+use crate::{State, hall::Doing, hall::Hall, services::KINDS};
+use base::*;
+use board::{Block, Card, Fact, Look, Thing, Value};
+
+const OF_KIND: [&str; KINDS] =
+    ["state.kind.land", "state.kind.shopwork", "state.kind.office", "state.kind.business", "state.kind.property", "state.kind.savings"];
+
+fn fact(term: &'static str, value: Value) -> Block {
+    Block::Fact(Fact { term: Word::new(term), value, parts: Vec::new(), measure: None })
+}
+fn number(term: &'static str, n: f64, unit: Unit) -> Block { fact(term, Value::Number(n, unit)) }
+
+/// Each answer with what it would have brought or cost each kind of living, a head, and how
+/// many people it would have left better off.
+pub(crate) fn law(s: &State, look: &Look, id: LawId) -> Option<Card> {
+    let law = look.facts.laws.get(id)?;
+    let line = s.book.lines.get(id)?;
+    let phrase = |a: usize| Arg::Phrase(Word::from(format!("law.{}.{}", law.name, law.answers[a].name)));
+    let mut blocks = vec![
+        fact("state.law.in_force", Value::Said(Said::new("state.law.is").with(phrase(line.answer as usize)))),
+        fact("state.law.since", Value::Said(Said::new(if line.by_hand { "state.law.by_hand" } else { "state.law.in_its_year" }).with(Arg::Year(line.since.year())))),
+    ];
+    if crate::laws::waits_for_politics(law) { blocks.push(fact("state.law.does", Value::Said(Said::new("state.law.nothing_yet")))); }
+    let heads = s.sums.heads();
+    for (a, would) in line.would.iter().enumerate() {
+        blocks.push(Block::Heading(Word::from(format!("law.{}.{}", law.name, law.answers[a].name))));
+        let gains = |sign: f32| -> f64 {
+            // A penny a year moves nobody.
+            const A_PENNY: f32 = 1.0 / 240.0;
+            s.sums.kinds.iter().zip(would).filter(|(_, w)| **w * sign > A_PENNY).map(|(k, _)| k.heads).sum::<f64>()
+        };
+        if heads > 0.0 {
+            blocks.push(number("state.law.for", gains(1.0) / heads, Unit::Share));
+            blocks.push(number("state.law.against", gains(-1.0) / heads, Unit::Share));
+        }
+        // What each head would have got, or paid: the parts of a sum that is nought.
+        let parts: Vec<(Word, f64)> = OF_KIND.iter().zip(would).map(|(k, w)| (Word::new(*k), *w as f64)).collect();
+        blocks.push(Block::Sum { term: Word::new("state.law.a_head"), lines: parts, beside: None, unit: Unit::PoundsAYear });
+        if let Some(y) = law.answers[a].year { blocks.push(number("state.law.year", y as f64, Unit::Year)); }
+    }
+    blocks.push(Block::Story);
+    Some(Card { of: Thing::Law(id), blocks })
+}
+
+/// A public building: what it cost, what it takes to keep, and how far it does its work.
+pub(crate) fn site(s: &State, look: &Look, id: SiteId) -> Option<Card> {
+    let halls: Vec<&Hall> = std::iter::once(&s.hall).chain(s.councils.rows().iter().map(|c| &c.hall)).collect();
+    let (hall, p) = halls.into_iter().find_map(|h| h.places.iter().find(|p| p.site == id).map(|p| (h, p)))?;
+    let build = look.facts.builds.get(p.build)?;
+    let mut blocks = vec![
+        fact("state.place.what", Value::Said(Said::new("state.place.a").with(Arg::Build(p.build)).with(Arg::Phrase(crate::build::word(p.service as usize))))),
+        number("state.place.built", p.built as f64, Unit::Year),
+        number("state.place.upkeep", p.upkeep, Unit::PoundsAYear),
+    ];
+    if build.rooms > 0.0 { blocks.push(number("state.place.rooms", p.size * build.rooms, Unit::Count)); }
+    if p.cost > 0.0 { blocks.push(number("state.place.cost", p.cost, Unit::Pounds)); }
+    match hall.chores.iter().find(|c| c.what == Doing::Place(p.site)) {
+        Some(c) => {
+            blocks.push(number("state.place.at_work", c.share as f64, Unit::Share));
+            let words = |t: TradeId| Word::from(format!("trade.{}", look.facts.trades[t].name));
+            let a_day = cost::usual_day(look.givens);
+            let hands: f64 = c.hands.iter().map(|h| h.1).sum::<f64>() / a_day;
+            let parts = c.hands.iter().map(|(t, h)| (words(*t), h / a_day)).collect();
+            blocks.push(Block::Fact(Fact { term: Word::new("state.place.hands"), value: Value::Number(hands, Unit::Count), parts, measure: None }));
+            blocks.push(number("state.place.runs_on", c.cost, Unit::PoundsAYear));
+            if c.paid > 0.0 { blocks.push(number("state.place.paid_by_all", c.paid, Unit::Share)); }
+        }
+        None => blocks.push(fact("state.place.at_work", Value::Said(Said::new("state.place.idle")))),
+    }
+    if let Some(t) = hall.town { blocks.push(fact("state.place.belongs", Value::Thing(Thing::Town(t)))); }
+    blocks.push(Block::Story);
+    Some(Card { of: Thing::Site(id), blocks })
+}

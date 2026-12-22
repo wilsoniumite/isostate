@@ -1,0 +1,213 @@
+//! One region, living day by day.
+//!
+//! Knows: the order of a day, and nothing about economics. It holds the three books (coin
+//! and goods, ground, ways), the board, and one of each part.
+//! Promises: the same planet, beginning and edits give the same days on every machine.
+//! At the end of every month the books balance, or the world stops and says where.
+//!
+//! # A day
+//!
+//! 1. **Morning.** Promises fall due and are paid in the order of their rank. Goods
+//!    spoil. The player's edits for today are made.
+//! 2. **Everybody acts,** all parts at once, each on last night's board.
+//! 3. **It is carried out.** Acts on coin and goods, on the ground and on the ways, in an
+//!    order shuffled afresh each day; then today's markets, all towns at once.
+//! 4. **Everybody hears** what came of it, and what others called.
+//! 5. **Night.** Each part posts its pages. Costs are reckoned for the towns whose day it
+//!    is. On the last day of a month the books are checked.
+//!
+//! # Where things are
+//!
+//! | File | Holds |
+//! |---|---|
+//! | `begin` | cutting a region, opening the parts, the years before the first day |
+//! | `day` | the order above, and nothing else |
+//! | `parts` | doing something with all nine |
+//! | `edits` | what a player changes that belongs to no part |
+//! | `acts` | carrying out the trays through the three books |
+//! | `market_day`, `joined` | the markets of all towns; towns that hang on one wire or pipe |
+//! | `wares`, `paid` | the two pages of the board that the world writes itself |
+//! | `check`, `cards`, `kept` | the month's check; cards joined; keeping and fetching |
+//!
+//! # What comes when
+//!
+//! | Said | Heard |
+//! |---|---|
+//! | A call put on the tray while acting or hearing | the next evening |
+//! | A call made because of an edit | the same evening |
+//! | The world's own calls (`Opened`, `Split`), and the answers to acts | the same evening |
+//! | An act put on the tray while hearing | carried out the next day, before that day's markets |
+//!
+//! # Why two runs agree
+//!
+//! Work is split among threads in five places: the parts, the three books, the towns'
+//! markets, the ware lines and the costs. In each of them a thread writes only what is its
+//! own, and what comes back is joined in the order of the parts or the towns. Whatever is
+//! kept from one day to the next only to be quick (`Bench`) follows from the rest and is
+//! made again after reading.
+
+/// What a part may look at, lent out piece by piece, so that the parts themselves can be
+/// changed while it is out.
+macro_rules! look {
+    ($w:ident) => {
+        board::Look {
+            day: $w.day,
+            facts: &*$w.facts,
+            givens: &$w.givens,
+            board: &$w.board,
+            books: &$w.books,
+            land: &$w.land,
+            ways: &$w.ways,
+            chance: base::Chance::new($w.seed),
+        }
+    };
+}
+
+mod acts;
+mod begin;
+mod cards;
+mod check;
+mod day;
+mod edits;
+mod given;
+mod joined;
+mod kept;
+mod market_day;
+mod paid;
+mod parts;
+mod wares;
+
+pub use given::GIVENS;
+pub use kept::Ground;
+
+use base::*;
+use board::{Beginning, Board, Card, Edit, Happening, Thing};
+use books::{Books, Fault};
+use facts::Catalogue;
+use land::Land;
+use serde::{Deserialize, Serialize};
+use std::sync::Arc;
+use ways::Ways;
+
+pub struct World {
+    pub(crate) seed: u64,
+    /// The day that was lived last.
+    pub(crate) day: Day,
+    pub(crate) facts: Arc<Catalogue>,
+    pub(crate) givens: Givens,
+    pub(crate) land: Land,
+    pub(crate) ways: Ways,
+    pub(crate) books: Books,
+    pub(crate) board: Board,
+    pub(crate) parts: Parts,
+    /// Called yesterday, to be heard today.
+    pub(crate) calls: Vec<board::Call>,
+    /// Asked for while hearing, to be carried out tomorrow.
+    pub(crate) carried: Vec<board::Tray>,
+
+    /// The land as it was cut and the facts as they were on the first day.
+    pub(crate) ground: Arc<Ground>,
+    /// What a player has changed in the facts since, in order.
+    pub(crate) changed: Vec<edits::Changed>,
+    /// What is remembered of every ware in every town beside its line on the board.
+    pub(crate) figures: wares::Figures,
+    /// Who paid whom and why, in the last thirty days.
+    pub(crate) coin: paid::Passed,
+    /// What happened before the first day, until somebody takes it down.
+    pub(crate) before: Vec<Happening>,
+    pub(crate) bench: day::Bench,
+}
+
+/// One of each. Taking one out is putting an empty one in its place.
+#[derive(Default)]
+pub struct Parts {
+    pub people: people::People,
+    pub works: works::Works,
+    pub fields: fields::Fields,
+    pub trade: trade::Trade,
+    pub building: building::Building,
+    pub towns: towns::Towns,
+    pub banks: banks::Banks,
+    pub state: state::State,
+    pub knowing: knowing::Knowing,
+}
+
+/// What a day leaves behind for the record.
+#[derive(Clone, Debug, Default)]
+pub struct DayPaper {
+    pub day: Day,
+    /// The first paper after [`World::begin`] also brings what was worth telling of the
+    /// years before, each with its own day, so that a works of 1741 has a story too.
+    pub happenings: Vec<Happening>,
+    /// Set on the last day of a month.
+    pub month_end: bool,
+}
+
+/// The books do not balance. The day is the last one that was tried.
+///
+/// Also what comes of [`World::begin`] when whoever waited let go of it: then there is no
+/// fault, and the one word in `others` is [`Stopped::LET_GO`].
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub struct Stopped { pub day: Day, pub faults: Vec<Fault>, pub others: Vec<String> }
+
+impl Stopped {
+    pub const LET_GO: &'static str = "world.begin.let_go";
+    pub fn was_let_go(&self) -> bool { self.others.first().is_some_and(|o| o == Self::LET_GO) }
+}
+
+/// Somebody waiting while a region is made ready.
+pub trait Waiting: Sync {
+    fn stage(&self, said: Said, share: f32);
+    fn stop(&self) -> bool { false }
+}
+
+impl World {
+    /// Cuts the land, draws the old country, opens every part, and lets the years before
+    /// the first day go by. Afterwards [`World::today`] is the day before the first.
+    pub fn begin(planet: &planet::Planet, region: &planet::Region, facts: Arc<Catalogue>, beginning: &Beginning, givens: Givens, waiting: &dyn Waiting) -> Result<World, Stopped> {
+        begin::begin(planet, region, facts, beginning, givens, waiting)
+    }
+
+    /// One day, the one after [`World::today`]. `edits` are those that take effect on it.
+    pub fn day(&mut self, edits: &[Edit]) -> Result<DayPaper, Stopped> { self.live(edits) }
+
+    /// The day that was lived last. The board, the land and the books are as it left them.
+    pub fn today(&self) -> Day { self.day }
+    pub fn board(&self) -> &Board { &self.board }
+    pub fn land(&self) -> &Land { &self.land }
+    pub fn ways(&self) -> &Ways { &self.ways }
+    pub fn books(&self) -> &Books { &self.books }
+    pub fn facts(&self) -> &Arc<Catalogue> { &self.facts }
+    pub fn givens(&self) -> &Givens { &self.givens }
+    /// Asks the part it belongs to. Where several have something to say of a thing, what
+    /// they say is joined, its owner's first.
+    pub fn card(&self, of: Thing) -> Option<Card> { cards::card(self, of) }
+
+    /// Everything, to be read back exactly as it was. The planet is kept by the game.
+    ///
+    /// With the ground in it this is some hundreds of millions of bytes. Whoever keeps a
+    /// world every year keeps its [`World::ground`] once and the years with
+    /// [`World::keep_year`].
+    pub fn keep(&self) -> Vec<u8> { kept::keep(self) }
+    pub fn fetch(bytes: &[u8]) -> Result<World, base::keep::Unreadable> { kept::fetch(bytes) }
+
+    /// What never changes, shared by every world that comes of one beginning.
+    pub fn ground(&self) -> Arc<Ground> { Arc::clone(&self.ground) }
+    /// Everything but the ground.
+    pub fn keep_year(&self) -> Vec<u8> { kept::keep_year(self) }
+    /// A world again, from its ground and what [`World::keep_year`] gave.
+    pub fn fetch_year(ground: &Arc<Ground>, bytes: &[u8]) -> Result<World, base::keep::Unreadable> { kept::fetch_year(ground, bytes) }
+
+    /// Two worlds of one beginning that agree on it are the same.
+    pub fn fingerprint(&self) -> u64 { base::keep::fingerprint(&self.keep_year()) }
+}
+
+/// Every given that a region is lived by, for the page of rules.
+///
+/// Those of `planet`, `matter`, `land` and `ways` are used up when a region is made; a change
+/// to them shows in the next region or not at all.
+///
+/// By how much the picture exaggerates is given too (`scene::GIVENS`). It is no part of a
+/// region, and nothing here may know of the picture, so whoever shows the page puts that
+/// list behind this one.
+pub fn all_givens() -> Vec<&'static Given> { given::all() }

@@ -1,0 +1,81 @@
+//! Ore, ideas, councils and the state.
+
+use super::*;
+use crate::{Grain::*, Over::*, Scale, Sum::*};
+use board::CouncilLine;
+use books::Why;
+
+pub(super) const LIST: &[Measure] = &[
+    // ------------------------------------------------------------ below
+    // Tonnes known of. What nobody has found is told by `ore_left` alone.
+    Measure::new("ore_known", Unit::Tonnes, Beds, Scale::Ratio, Last, Add, |s, put| {
+        for (id, l) in s.board.lodes.iter().filter(|(_, l)| l.found.is_some()) { put(At::Bed(id), l.known_t as f32); }
+    }),
+    Measure::new("ore_left", Unit::Tonnes, Beds, Scale::Ratio, Last, Add, |s, put| {
+        for (id, l) in s.land.beds.iter() { put(At::Bed(id), l.left.iter().copied().sum::<Amount>().to_f64() as f32); }
+    }),
+    // Dug in the last year.
+    Measure::new("ore_dug", Unit::Tonnes, Beds, Scale::Ratio, Last, Add, |s, put| {
+        for (id, l) in s.board.lodes.iter().filter(|(_, l)| l.dug_t > 0.0) { put(At::Bed(id), l.dug_t as f32); }
+    })
+    .nought(),
+    Measure::new("years_left", Unit::Years, Beds, Scale::Ratio, Last, WeighedBy("ore_dug"), |s, put| {
+        for (id, l) in s.board.lodes.iter() { if let Some(y) = l.years_left { put(At::Bed(id), y); } }
+    }),
+    // ------------------------------------------------------------ ideas
+    // How well a town can do it, 1 being as well as anybody.
+    Measure::new("skill", Unit::Share, TownIdeas, Scale::Even, Mean, Mean, |s, put| known(s, |t, i, k| put(At::TownIdea(t, i), k.skill))).grain(Steps(0.004)),
+    // The year it learnt it, and the number of the town that taught it.
+    Measure::new("learnt", Unit::Year, TownIdeas, Scale::Even, Last, Last, |s, put| known(s, |t, i, k| put(At::TownIdea(t, i), k.since.year() as f32))).grain(Whole),
+    Measure::new("taught_by", Unit::Count, TownIdeas, Scale::Even, Last, Last, |s, put| {
+        known(s, |t, i, k| if let Some(from) = k.from { put(At::TownIdea(t, i), from.0 as f32); });
+    })
+    .grain(Whole),
+    // One for each town that can: in how many towns an idea is known.
+    Measure::new("towns_that_know", Unit::Count, TownIdeas, Scale::Even, Last, Add, |s, put| known(s, |t, i, _| put(At::TownIdea(t, i), 1.0))).grain(Whole).nought(),
+    Measure::new("ideas_known", Unit::Count, Towns, Scale::Even, Last, Mean, |s, put| {
+        let mut many = vec![0.0; s.board.towns.len()];
+        known(s, |t, _, _| many[t.index()] += 1.0);
+        by_town(s, put, &many);
+    }),
+    Measure::new("ideas_anywhere", Unit::Count, Region, Scale::Even, Last, Last, |s, put| {
+        let mut any = vec![false; s.facts.ideas.len()];
+        known(s, |_, i, _| any[i.index()] = true);
+        put(At::Region, any.iter().filter(|a| **a).count() as f32);
+    }),
+    // ------------------------------------------------------------ councils
+    // What a council takes of the rent of the ground.
+    Measure::new("council_rate", Unit::Share, Towns, Scale::Even, Mean, WeighedBy("people"), |s, put| councils(s, put, |c| c.rate as f64)),
+    Measure::new("council_coin", Unit::Pounds, Towns, Scale::Ratio, Last, Add, |s, put| councils(s, put, |c| c.coin.to_f64())),
+    // The share of people who have it.
+    Measure::new("piped_water", Unit::Share, Towns, Scale::Even, Mean, WeighedBy("people"), |s, put| councils(s, put, |c| c.water as f64)),
+    Measure::new("drains", Unit::Share, Towns, Scale::Even, Mean, WeighedBy("people"), |s, put| councils(s, put, |c| c.drains as f64)),
+    Measure::new("school_places", Unit::Share, Towns, Scale::Even, Mean, WeighedBy("people"), |s, put| councils(s, put, |c| c.schools as f64)),
+    Measure::new("hospital_beds", Unit::Share, Towns, Scale::Even, Mean, WeighedBy("people"), |s, put| councils(s, put, |c| c.beds as f64)),
+    Measure::new("parks", Unit::Hectares, Towns, Scale::Ratio, Last, Add, |s, put| councils(s, put, |c| c.parks_m2 as f64 / HECTARE)),
+    Measure::new("public_buildings", Unit::Count, Towns, Scale::Even, Last, Add, |s, put| councils(s, put, |c| c.public.len() as f64)),
+    // ------------------------------------------------------------ the state
+    Measure::new("treasury", Unit::Pounds, Region, Scale::Ratio, Last, Last, |s, put| put(At::Region, s.board.treasury.coin.to_f64() as f32)),
+    Measure::new("state_owes", Unit::Pounds, Region, Scale::Ratio, Last, Last, |s, put| put(At::Region, s.board.treasury.owes.to_f64() as f32)),
+    // Taxes alone, and everything that went out, by the year.
+    Measure::new("taxes", Unit::PoundsAYear, Region, Scale::Ratio, Mean, Last, |s, put| {
+        put(At::Region, coin(&s.board.treasury.took, |w| w == Why::Tax));
+    }),
+    Measure::new("state_spends", Unit::PoundsAYear, Region, Scale::Ratio, Mean, Last, |s, put| put(At::Region, coin(&s.board.treasury.spent, |_| true))),
+    Measure::new("state_hands", Unit::Count, Region, Scale::Ratio, Mean, Last, |s, put| put(At::Region, s.board.treasury.hands)),
+];
+
+fn known(s: &Sight, mut each: impl FnMut(TownId, IdeaId, &board::Known)) {
+    let rows = s.board.known.rows();
+    for (t, _) in s.board.towns_alive().filter(|(t, _)| t.index() < rows) {
+        for (i, k) in s.board.known.row(t).iter().enumerate().filter(|k| k.1.skill > 0.0) { each(t, IdeaId::new(i), k); }
+    }
+}
+
+fn councils(s: &Sight, put: Put, of: impl Fn(&CouncilLine) -> f64) {
+    towns(s, put, |t, _| s.board.councils.get(t).filter(|c| c.stands).map(&of));
+}
+
+fn coin(lines: &[(Why, Coin)], counts: impl Fn(Why) -> bool) -> f32 {
+    (lines.iter().filter(|l| counts(l.0)).map(|l| l.1.to_f64()).sum::<f64>() * MONTHS_A_YEAR) as f32
+}

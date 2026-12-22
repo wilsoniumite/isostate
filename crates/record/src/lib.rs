@@ -1,0 +1,177 @@
+//! What has happened (design page 21, "What is remembered").
+//!
+//! Knows: every figure on the board, by the month for the last ten years and by the
+//! year for ever; every happening with its reason.
+//! Does not know: how any of it came about. It never works anything out that the economy
+//! did not post; it only adds up.
+//! Promises: one figure has one source. Map views, graphs, tables, cards, news and
+//! stories all ask here, by the name of a [`Measure`].
+//!
+//! # Asking
+//!
+//! | Question | Ask |
+//! |---|---|
+//! | One number over time | [`Record::line`]; by whole years [`Record::yearly`] |
+//! | One number on a day | [`Record::value`] |
+//! | A map, or a ranking | [`Record::everywhere`]; added up by town [`Record::by_town`] |
+//! | The ends of a scale | [`Record::range`] |
+//! | What happened, and why | [`Record::about`], [`Record::news`], [`Record::story`], [`Record::chronicle`] |
+//!
+//! What was asked lately is kept at hand, by all copies of a record together. A line over
+//! three hundred years takes some milliseconds the first time and next to nothing after
+//! that, and a map changes as fast as the timeline can be pulled.
+//!
+//! # How it is kept
+//!
+//! `list/` says what is remembered. At the end of a month `gather` reads it all from the
+//! sight and adds it up by town and region, `pack` writes it into a [`Page`], and `fold`
+//! makes a year of twelve months. A page is cut into tiles of a few thousand figures, each
+//! pressed by itself, so one figure is found without unpacking the rest; most pages hold
+//! only what is unlike an earlier one, the first of its year or of its decade. `ask` and
+//! `lately` read them again, `family` knows which tract was cut from which, `told` keeps
+//! the happenings. `marks` notices what no single part of the economy could: that a price
+//! has run away, or that a town has passed ten thousand. `twins` finds a figure of one
+//! history in another, where the same town may have another number.
+
+mod ask;
+mod causes;
+mod chronicle;
+mod codes;
+mod family;
+mod fold;
+mod gather;
+mod lately;
+mod list;
+mod marks;
+pub mod measures;
+pub mod news;
+mod pack;
+mod pairs;
+mod papers;
+mod place;
+mod story;
+mod told;
+mod turns;
+pub mod twins;
+
+pub use chronicle::{Beside, Chronicle};
+pub use measures::{ALL, At, Empty, Grain, Measure, MeasureId, Over, Scale, Sum, Two, WHOLE, measures, owner_of, use_of};
+pub use news::{Item, Story, Turn};
+
+use base::*;
+use board::{Board, Happening, Thing};
+use facts::Catalogue;
+use land::Land;
+use measures::number_of;
+use serde::{Deserialize, Serialize};
+use std::sync::Arc;
+use ways::Ways;
+
+/// A region as it stood on one day: all that the picture and the screens may see of it.
+/// Copies are cheap to hand about and never change.
+#[derive(Clone)]
+pub struct Sight {
+    pub day: Day,
+    pub facts: Arc<Catalogue>,
+    pub land: Arc<Land>,
+    pub ways: Arc<Ways>,
+    pub board: Arc<Board>,
+}
+
+/// The memory of one history. A copy costs little: it shares pages, happenings and what
+/// was asked lately with the one it was made from.
+#[derive(Clone, Default, Serialize, Deserialize)]
+pub struct Record {
+    // What only grows stands first, so that whoever keeps a record again and again finds
+    // most of its bytes where they were.
+    /// Every year that is over. The last ten also have their months.
+    pub(crate) years: Vec<Page>,
+    pub(crate) told: told::Told,
+    pub(crate) family: family::Family,
+    /// Days on which the player changed something.
+    pub(crate) edits: Vec<Day>,
+    /// Whole years of months, the oldest first, and the months of this year so far.
+    pub(crate) months: Vec<Page>,
+    #[serde(skip)]
+    pub(crate) lately: lately::Lately,
+}
+
+/// All measures at the end of one month or year, packed. Pages are shared between
+/// histories up to the day they part.
+#[derive(Clone, Serialize, Deserialize)]
+pub struct Page {
+    /// Its last day.
+    pub day: Day,
+    /// Does it stand for a year?
+    pub(crate) year: bool,
+    /// The last day of the page of the same kind that this one is told as the difference to.
+    pub(crate) base: Option<Day>,
+    /// A name made from all that is in it. Two pages with one name say the same.
+    pub(crate) id: u64,
+    pub(crate) packed: Arc<Vec<u8>>,
+}
+
+/// A figure asked for: of what, where, and of which ware, idea or kind.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
+pub struct Figure {
+    pub measure: MeasureId,
+    pub at: At,
+}
+
+impl Figure {
+    /// By the name of the measure. None if there is no such measure.
+    pub fn of(key: &str, at: At) -> Option<Figure> { MeasureId::of(key).map(|measure| Figure { measure, at }) }
+}
+
+impl Record {
+    /// Takes down the board at the end of a month, and folds months older than ten
+    /// years into their years.
+    ///
+    /// A page of the same day or a later one is thrown away first: then an earlier day is
+    /// being lived again. Tell the happenings of the month before this, so that everything
+    /// stands in the order of its days.
+    pub fn take(&mut self, sight: &Sight) { fold::take(self, sight) }
+    pub fn tell(&mut self, happenings: Vec<Happening>) { self.told.add(happenings) }
+    pub fn edited(&mut self, day: Day) { self.edits.push(day); }
+    /// The end of the first month that is known, also when only its year is kept.
+    pub fn first(&self) -> Option<Day> { ask::first(self) }
+    pub fn last(&self) -> Option<Day> { ask::last(self) }
+
+    /// One figure over time, oldest first. A gap in what is known is a gap in the line.
+    ///
+    /// Years stand on their last day and months on theirs. What passes is told by the year
+    /// in both, so the line has no step where the months begin. A tract that was cut from
+    /// another begins with that one's figures, and one that has been cut since goes on with
+    /// its children's.
+    pub fn line(&self, figure: Figure) -> Vec<(Day, Option<f32>)> { ask::line(self, figure) }
+    /// The same by whole years, without months: also for the last ten years.
+    pub fn yearly(&self, figure: Figure) -> Vec<(i32, Option<f32>)> { ask::yearly(self, figure) }
+    /// Several figures added up over time, such as what all works of a firm earn. A gap only
+    /// where none of them is known.
+    pub fn sum_line(&self, figures: &[Figure]) -> Vec<(Day, Option<f32>)> { ask::sum_line(self, figures) }
+    /// A figure in the month a day lies in, or in its year where the months are gone. In a
+    /// month that is not over it is the last one's.
+    pub fn value(&self, figure: Figure, day: Day) -> Option<f32> { ask::value(self, figure, day) }
+    /// One measure everywhere on one day, for a map. `of` narrows it to a ware, an idea,
+    /// a kind; its place is not looked at.
+    ///
+    /// Where `of` names no ware, idea or kind and the measure has one, it is a ranking:
+    /// `At::Region` gives every ware for the whole region (`At::Ware`), `At::Town` every
+    /// ware in that town, `At::Group` every want of that group. Places that have none of it
+    /// are left out, so a town that makes no nails is not in the list of `made`.
+    pub fn everywhere(&self, measure: MeasureId, of: At, day: Day) -> Vec<(At, f32)> { ask::everywhere(self, measure, of, day) }
+    /// Tracts, works, groups or banks added up for each town, by the rule of the measure.
+    pub fn by_town(&self, measure: MeasureId, day: Day) -> Vec<(TownId, f32)> { ask::by_town(self, measure, day) }
+    /// The range of a measure over a stretch of time, leaving out this share of the most
+    /// extreme places at each end.
+    pub fn range(&self, measure: MeasureId, of: At, from: Day, to: Day, leave_out: f32) -> Option<(f32, f32)> { ask::range(self, measure, of, from, to, leave_out) }
+
+    pub fn happenings(&self) -> &[Happening] { self.told.all() }
+    /// What happened after one day and up to another.
+    pub fn between(&self, from: Day, to: Day) -> &[Happening] { self.told.between(from, to) }
+    /// Everything that names a thing, oldest first.
+    pub fn about(&self, thing: Thing) -> Vec<&Happening> { self.told.about(thing) }
+    pub fn edits(&self) -> &[Day] { &self.edits }
+    /// A copy that stops at a day, for a history that begins there. Shares its pages.
+    pub fn until(&self, day: Day) -> Record { ask::until(self, day) }
+}

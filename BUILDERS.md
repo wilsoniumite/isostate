@@ -1,0 +1,127 @@
+# For whoever builds a part
+
+You are writing one or two parts of a game called Isolated State. This page is all you
+need to know about how; the design pages you are given say what.
+
+## The shape of the whole
+
+Read `crates/board/src/lib.rs` first, then the `lib.rs` of the part you are given. Every
+crate's `lib.rs` is its **door**: what it knows, what it does not know, what it promises.
+The doors were written before anything behind them, by the session that manages this
+work, and they have been type-checked. Everything behind a door is yours.
+
+```
+base  facts            numbers, names, chance / what can be made of what
+matter  planet         worked out before a game begins
+land  ways  books      three ledgers: ground, ways, coin and goods and promises
+market  board  cost    how a price comes about / what all can see / what a thing costs
+people works fields trade building towns banks state knowing     nine parts that decide
+world  record  game    a day / what has happened / histories, undo, saving
+kit  scene  draw       pieces / what stands where / the graphics card
+ui  views  screens  sound  app
+```
+
+**`TREATIES.md` settles what falls between two parts.** Read it after the doors. Where it and
+some code disagree, it is right.
+
+A crate may use only the crates its `Cargo.toml` names. If you need another, say so in
+your report; do not add it.
+
+## Rules of this pass
+
+1. **Write, do not run.** No `cargo`, no compiling, no tests, no test modules, and no
+   scripts that try out or mirror the rules in another language. The designer asked for a
+   first draft that nobody has tested; numbers are fitted later, over many histories. This is a
+   first attempt at the whole program. Write Rust that you believe compiles: read the
+   doors you call instead of guessing at names. For other people's libraries read their
+   source under `~/.cargo/registry/src/*/` (wgpu 31, winit 0.30, taffy 0.17,
+   cosmic-text 0.19, glam 0.34, kira 0.12): what you remember of them is likely out of date.
+2. **Never look at any other folder under `Documents/GitHub`.** An earlier version of this
+   game exists and is left alone on purpose. Do not search the web for it either.
+3. **Keep to your own crates.** Do not edit another crate's files. If a door is wrong or
+   lacks something, write your code as if it were as you need it only when there is no other
+   way, and say so in your report under `door_wishes`. In your own door you may add; do not
+   change or remove what stands there, because somebody else is already calling it.
+4. **Replace every `todo!()`** in your crates. No stubs, no "for now", no `unimplemented!`,
+   no comments promising later work. If something must be left out, leave it out whole and
+   name it in the report under `left_out`.
+5. Split a crate into modules of a few hundred lines, each with a line or two at the top
+   saying what it is for. Several builders never write in one file.
+
+## What the facts are like now
+
+Read `facts/README.md`, `facts/KEYS.md` and the heads of the files you use. Worth knowing:
+
+- Eleven industrial chemicals named in `KEYS.md` have no entry yet, on purpose. Do not write
+  them. Code must take any good, recipe or idea as possibly missing, and never stop for it.
+- A digging recipe is written out by depth and richness. Whoever picks one for a lode asks
+  `facts::load::suits(recipe, depth, grade)`; never take the cheapest recipe for an ore.
+- What one unit of a want is, and how the wants' numbers are meant, stands at the head of
+  `facts/people/wants.toml`. Use that formula.
+- Recipes whose plant is of kind `farm` belong to whoever holds the tract (`fields`), and are
+  never founded as works. Crop hours are hand hours; teams and machines are helpers. A crop
+  may put nitrogen back (an amount below nought).
+- The crew of a plant grows with its size to the two thirds, its other parts as `Grows` says.
+- Viaducts are written at several heights (`viaduct_metre`, `viaduct_40_metre`, ...): read
+  between them. Carriers with `carries_t` 0 carry no goods and those with `seats` 0 nobody.
+- `Effects::times` multiplies entries without an `of` together with those for the `of` asked;
+  `Effects::to` takes the last in the order of ideas, a town's before the region's.
+- Land splits nothing by itself: `towns` asks `Land::split_wanted` for tracts on days of their
+  own and puts `GroundAct::Split` on the tray; `Call::Split` then tells everybody.
+
+## Rules of the world
+
+- **Fractions may decide; only whole numbers may change hands.** `Coin`, `Amount`, `Price`.
+- **The same on every machine.** Only `base::maths` for `exp`, `ln`, `pow`, `sin` and the
+  like. No `HashMap`, no clock, no thread's luck. When work is split with rayon, collect
+  results in the order of the ids and sum in that order. (Crates from `kit` upwards may use
+  `f32` functions and clocks freely.)
+- **Chance is asked for by name:** `look.luck(key, "what for")`. Never keep a generator.
+- **Look at last night's board, act on the tray.** A part never reaches into another part.
+- **Few decide on any day.** Large decisions once a year or so, each actor on a day of its
+  own: `look.turn(key, 365, "found")`. Buying: a group comes to market for food every week
+  and for other wants in some weeks only. Nobody acts because it is the first of January.
+- **No caps, no dates, no favourites.** If something runs away, find the missing cause.
+  Where a limit cannot be avoided, `base::limit::hold`, which counts it. No rule names a
+  good, a town or a year. Look facts up by what they are for (a want it serves, a task it
+  takes over, a `BuildKind`), not by key, unless the design page itself names the thing.
+- **What is given is declared,** beside the rule that uses it, with `base::givens!`, a unit,
+  an honest mark and a source. A bare number in a rule must be arithmetic or geometry.
+- **Say it in keys.** No sentence for the player in the code: `Said::new("works.closed.no_buyers")`
+  with its arguments. Write the English for every key you use into `words/en/<crate>.toml`,
+  flat, one line each: `"works.closed.no_buyers" = "Closed: nobody bought its {0}"`. A term
+  that stands on the screen also gets `"tip.<term>"`, one to three plain sentences.
+- **Tell what happens, with its reason,** when it happens: `tray.tell(Happening { .. })`.
+- **Fast.** A year of a grown region (400 towns, 330 goods, 10,000 works, 30,000 groups,
+  60,000 tracts) has to pass in under three seconds on eight cores: about 8 milliseconds a
+  day for everything. Touch only who has their turn. Keep dense tables; allocate little.
+
+## What the wares are counted in
+
+| Ware | Amount 1 is | Price is | What a trade becomes |
+|---|---|---|---|
+| `Good` | one measure | pounds each | goods and coin change hands at once |
+| `Hours` | one hour a day, every working day | pounds an hour | a `Job`, paid weekly |
+| `Room` | one room | pounds a month | a `Lease`, paid monthly |
+| `Ground` | one square metre | pounds a year | a `Lease`, paid by the quarter |
+| `Loan` | one pound | pounds a year for it, 0.05 being five in a hundred | a `Loan` |
+
+`world` carries out trades and writes the deals; parts read them from the books and hear
+of them in `Done`. Purses and stores belong to a town, and a market serves only purses and
+stores of its own town. A merchant who buys elsewhere keeps a purse and a store there too,
+and moves coin and loads between his own.
+
+Farms are `Party::Farms(town)`: one purse and barn for all farms that sell in a town, while
+`fields` decides tract by tract. Works belong to firms; firms, farms and banks belong to
+groups through `Terms::Owned`. Something being built has a purse and a yard of its own,
+`Party::Project`. New parties ask for a purse with `BookAct::Open` and can act from the day
+after they hear `Call::Opened`.
+
+## How it should read
+
+Plain words, in the code as on the pages: `works`, `purse`, `shelf`, `reach`. Comments say
+why, not what. The designer, Stella, reads some of this herself, and so will builders who
+know nothing but what they have just read.
+
+Take the freedom you are given. Where a design page says **Open** or carries a †, decide,
+do the thing you think best, and say in a comment what you chose and why.

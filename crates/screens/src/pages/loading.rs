@@ -1,0 +1,153 @@
+//! While a region is made ready. The planet turns until the region faces the player, with
+//! its outline on it, and a line says what is being done; then the view goes down to it.
+//! "love the loading screen spinning the world!" (Stella, 21 Dec 2026).
+
+use super::{State, Where, place};
+use crate::act::Act;
+use crate::later::{Come, Later};
+use crate::parts::*;
+use crate::running::Running;
+use base::*;
+use game::{Game, Order, Player, Speed};
+use planet::Region;
+use std::path::PathBuf;
+use std::sync::Arc;
+use ui::Place;
+
+/// A game on its way. First a player has to be there, then its first month.
+pub(crate) struct Coming {
+    player: Option<Later<Result<Player, String>>>,
+    run: Option<Running>,
+    pub region: Option<Region>,
+    pub name: String,
+    surprise: Option<super::surprise::Asked>,
+    /// Play as soon as it is there: a new game does, an opened one stands as it was left.
+    plays: bool,
+    /// Seconds since everything was ready, while the view goes down.
+    down: f32,
+}
+
+/// The way down takes this long.
+const DOWN_S: f32 = 1.6;
+
+impl State {
+    /// A new game on a piece of the planet at hand. The game starts threads of its own.
+    pub(crate) fn begin_game(&mut self, game: Game, surprise: Option<super::surprise::Asked>) {
+        self.globe.hold_region(Some(game.region.clone()));
+        self.behind.run = None;
+        let folder = self.shelf.room_for(&game.name);
+        self.coming = Some(Coming {
+            region: Some(game.region.clone()),
+            name: game.name.clone(),
+            // Reading out a planet and cutting a region from it is not for the thread that draws.
+            player: Some(Later::start(move || Ok(Player::begin_in(game, &folder)))),
+            run: None,
+            surprise,
+            plays: true,
+            down: 0.0,
+        });
+        self.at = Where::Loading;
+    }
+
+    pub(crate) fn load(&mut self, path: PathBuf) {
+        let name = self.games.iter().find(|g| g.path == path).map(|g| g.name.clone()).unwrap_or_default();
+        // The one behind the start page may be the same, and only one may write in its folder.
+        // If it is still on its way, that one is waited for.
+        self.behind.run = None;
+        let on_its_way = if self.behind.path.as_ref() == Some(&path) { self.behind.coming.take() } else { None };
+        self.coming = Some(Coming {
+            player: Some(on_its_way.unwrap_or_else(|| Later::start(move || Player::load(&path).map_err(|e| e.to_string())))),
+            run: None,
+            region: None,
+            name,
+            surprise: None,
+            plays: false,
+            down: 0.0,
+        });
+        self.at = Where::Loading;
+    }
+
+    pub(crate) fn take_in_coming(&mut self) -> bool {
+        let shape = self.size[0] / self.size[1];
+        let Some(coming) = &mut self.coming else { return false };
+        let mut new = false;
+        if let Some(later) = &coming.player {
+            match later.come() {
+                Come::NotYet => {}
+                Come::Here(Ok(player)) => {
+                    let mut run = Running::new(player, super::new_stage(), shape);
+                    run.surprise = coming.surprise.take();
+                    coming.region = Some(run.game.region.clone());
+                    // An opened game brings its own planet.
+                    let planet = run.game.planet.clone();
+                    if !self.globe.planet.as_ref().is_some_and(|p| Arc::ptr_eq(p, &planet)) {
+                        self.globe.put_on_show(planet);
+                        self.globe.hold_region(coming.region.clone());
+                    }
+                    coming.run = Some(run);
+                    coming.player = None;
+                    new = true;
+                }
+                Come::Here(Err(_)) => {
+                    self.coming = None;
+                    self.at = Where::Games;
+                    self.typed.insert("games.trouble".to_string(), "games.trouble".to_string());
+                    return true;
+                }
+                Come::Never => {
+                    self.coming = None;
+                    self.at = Where::Start;
+                    return true;
+                }
+            }
+        }
+        if let Some(run) = &mut coming.run { new |= run.refresh(self.clock, &self.settings); }
+        new
+    }
+
+    pub(crate) fn move_coming(&mut self, seconds: f32) -> bool {
+        let Some(coming) = &mut self.coming else { return false };
+        let still = crate::keys::Down::default();
+        self.globe.age = None;
+        match &coming.region {
+            Some(r) => self.globe.to.at = r.middle,
+            None => self.globe.drift(seconds),
+        }
+        let radius = self.globe.radius_km();
+        let ready = coming.run.as_ref().is_some_and(|r| r.ready());
+        self.globe.to.far_km = if ready { radius * 0.35 } else { radius * 2.4 };
+        self.globe.move_on(seconds, &still);
+        if !ready { return true; }
+        coming.down += seconds;
+        // The land is laid while the view goes down to it.
+        if let Some(run) = &mut coming.run
+            && let Some(sight) = run.sight.clone()
+        {
+            run.stage.hills(self.settings.hills);
+            run.stage.look(&sight, &run.camera.now, run.when());
+        }
+        if coming.down < DOWN_S { return true; }
+        let Some(Coming { run: Some(mut run), plays, .. }) = self.coming.take() else { return true };
+        super::start::first_look(&mut run);
+        super::surprise::begun(&mut run);
+        if plays { run.order(Order::Play(Speed::Steady)); }
+        self.run = Some(run);
+        self.at = Where::Game;
+        self.games = self.shelf.games();
+        true
+    }
+}
+
+pub(crate) fn places(st: &State) -> Vec<Place<Act>> {
+    let Some(coming) = &st.coming else { return Vec::new() };
+    let busy = coming.run.as_ref().and_then(|r| r.standing.busy.clone());
+    let (said, share) = match (&busy, coming.run.as_ref().is_some_and(|r| r.ready())) {
+        (_, true) => (st.w("loading.down"), 1.0),
+        (Some((said, share)), _) => (st.say(said), f64::from(*share)),
+        _ => (st.w("loading.begins"), 0.0),
+    };
+    let name = if coming.name.is_empty() { st.w("loading.game") } else { coming.name.clone() };
+    let mut at = st.middle(420.0, 104.0);
+    at.y = st.size[1] - at.h - 24.0;
+    vec![place(at, panel(column(8.0, vec![heading(name), small(said), gauge(share, crate::inks::NAVY, 6.0)])))]
+}

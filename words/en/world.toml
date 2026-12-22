@@ -1,0 +1,33 @@
+# What the player reads that comes from the world itself and from none of its parts.
+# Written for crates/world.
+#
+# {0}, {1} and so on are what goes into the phrase, in the order the rule gives it.
+
+# ------------------------------------------------------------------ while a region is made ready
+
+"world.begin.cutting" = "Cutting the land along its streams and ridges"
+"world.begin.water" = "Finding where boats can go"
+"world.begin.planning" = "Drawing the old country"
+"world.begin.prices" = "Following every good back to land and hands"
+"world.begin.opening" = "Settling {0} towns"
+"world.begin.living" = "Living through {0}"
+"world.begin.ready" = "Ready"
+"world.begin.let_go" = "Let go of before it was ready"
+
+# ------------------------------------------------------------------ what happened
+
+"world.price_ran" = "{0} in {1} costs {2}. People are used to {3}"
+"world.because.short" = "{0} more would have been bought at the old price"
+
+# ------------------------------------------------------------------ changed by the player
+
+"world.hand.nobody_could" = "A change found nothing to change on its day"
+"world.hand.shaped" = "Ground shaped by the player"
+"world.hand.ore_laid" = "{0} laid in the ground by the player"
+"world.hand.ore_taken" = "{0} taken out of the ground by the player"
+"world.hand.forbidden" = "{0}: forbidden by the player"
+"world.hand.allowed" = "{0}: allowed again by the player"
+"world.hand.recipe" = "{0} takes {1} now, by the player's hand"
+"world.hand.given" = "{0} is {1} now, by the player's hand"
+"world.hand.coin_given" = "{0} given by the player"
+"world.hand.coin_taken" = "{0} taken away by the player"

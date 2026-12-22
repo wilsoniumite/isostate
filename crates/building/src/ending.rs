@@ -1,0 +1,236 @@
+//! The last days of a project. A lake is let in, a way is tied to the net and opened, and
+//! everything passes to whoever it was built for. Houses are entered in their street by
+//! `towns`, which hears that they are finished. One step a day, because each needs the
+//! answer to the one before.
+
+use crate::ground::chunks;
+use crate::project::{Over, Phase, Project, tag};
+use crate::{begin, links, roads, water};
+use base::geo::cross;
+use base::*;
+use board::{Look, ProjectWhat, Tray};
+use books::BookAct;
+use facts::Medium;
+use land::{GroundAct, SiteUse, Use};
+use ways::{LinePlan, NodeWhat, PieceWhat, WayAct, WayDone, WayRefused};
+
+/// Does a line run over some ground, if only across a corner of it?
+fn comes_through(line: &Line, ground: &Ring) -> bool {
+    let r = &ground.0;
+    line.0.iter().any(|s| ground.holds(*s)) || line.0.windows(2).any(|w| (0..r.len()).any(|i| cross(w[0], w[1], r[i], r[(i + 1) % r.len()])))
+}
+
+impl Project {
+    pub fn end_step(&mut self, look: &Look, tray: &mut Tray, step: u8) {
+        if step == 0 {
+            self.let_go(tray);
+            self.last_works(look, tray);
+        }
+        if matches!(self.plan.what, ProjectWhat::Way { .. }) {
+            self.end_of_way(look, tray, step);
+        } else if step >= 1 {
+            self.over = Some(Over::Built);
+        } else {
+            self.phase = Phase::Ending(1);
+        }
+    }
+
+    /// What has to be entered in the ground before anybody can use it.
+    fn last_works(&mut self, look: &Look, tray: &mut Tray) {
+        // Taken out, so that no valley is filled twice.
+        for (stake, edge, level_m) in std::mem::take(&mut self.floods) {
+            let Some(dam) = self.stakes.get(stake as usize).and_then(|s| s.site) else { continue };
+            self.take_up_roads(look, tray, &edge);
+            tray.ground(self.party(), tag::OTHER, GroundAct::Flood { dam, edge, level_m });
+        }
+    }
+
+    /// The roads through a valley go before the water comes. Their owners have been paid for
+    /// a new course; where it runs is for carts to find.
+    fn take_up_roads(&mut self, look: &Look, tray: &mut Tray, lake: &Ring) {
+        let me = self.party();
+        for id in look.ways.links_in(&lake.bounds(), look.day) {
+            let l = &look.ways.links[id];
+            if look.ways.is_natural(id) || !comes_through(&l.line, lake) || self.cut.iter().any(|c| c.0 == id) { continue; }
+            tray.way(me, tag::OTHER, WayAct::Close { link: id });
+            for site in links::ground_of(look, id) { tray.ground(me, tag::OTHER, GroundAct::Leave { site, to: (Use::Idle, l.owner) }); }
+            self.cut.push((id, l.ends));
+        }
+    }
+
+    // ------------------------------------------------------------ a way
+
+    fn end_of_way(&mut self, look: &Look, tray: &mut Tray, step: u8) {
+        let ProjectWhat::Way { line, lanes, ends } = &self.plan.what else { return };
+        let owner = self.plan.for_whom;
+        match step {
+            0 => {
+                if let Some(link) = begin::betters(look, line) {
+                    // The same line with another surface, another track, or another owner.
+                    let lies = &look.ways.links[link];
+                    let to_be_staked = roads::becomes_a_road(look, line);
+                    if to_be_staked { self.lay_open_track(look, tray, line, lies.owner); }
+                    if lies.kind != line.kind { tray.way(self.party(), tag::OTHER, WayAct::Better { link, kind: line.kind }); }
+                    if *lanes > lies.lanes { tray.way(self.party(), tag::OTHER, WayAct::Widen { link, lanes: *lanes }); }
+                    if lies.owner != owner { links::hand_link(look, tray, self.party(), link, owner); }
+                    if self.toll != lies.toll { tray.way(self.party(), tag::OTHER, WayAct::Toll { link, toll: self.toll }); }
+                    self.link = Some(link);
+                    self.links = vec![link];
+                    self.phase = Phase::Ending(if to_be_staked { 4 } else { 5 });
+                    return;
+                }
+                let ends = *ends;
+                let kind = line.kind;
+                for (i, spot) in ends.into_iter().enumerate() {
+                    match self.node_at(look, i as u8, spot) {
+                        Some(node) => self.nodes[i] = Some(node),
+                        None => {
+                            let (at, what) = self.end_place(look, i as u8, spot, kind);
+                            tray.way(self.party(), tag::NODE + i as u32, WayAct::Node { at, what });
+                        }
+                    }
+                }
+                self.asked = look.day;
+                self.phase = Phase::Ending(1);
+            }
+            1 => {
+                if let [Some(a), Some(b)] = self.nodes {
+                    if a == b {
+                        // Both ends came out at one spot: there is nothing to open.
+                        self.over = Some(Over::GivenUp(Said::new("building.why.no_line")));
+                        return;
+                    }
+                    tray.way(self.party(), tag::LINK, WayAct::Open { plan: line.clone(), ends: [a, b], owner, lanes: (*lanes).max(1) });
+                    self.asked = look.day;
+                    self.phase = Phase::Ending(2);
+                } else if look.day - self.asked > 5 {
+                    self.phase = Phase::Ending(0);
+                }
+            }
+            2 => {
+                if self.link.is_some() {
+                    self.phase = Phase::Ending(3);
+                    self.end_of_way(look, tray, 3);
+                } else if look.day - self.asked > 5 {
+                    self.phase = Phase::Ending(1);
+                }
+            }
+            3 => {
+                let Some(first) = self.link.filter(|l| look.ways.links.get(*l).is_some()) else { return };
+                // Where the line met others it was laid as several links, numbered in a row.
+                let opened = look.ways.links[first].opened;
+                let all: Vec<LinkId> = look
+                    .ways
+                    .links
+                    .ids()
+                    .skip(first.index())
+                    .take_while(|l| {
+                        let l = &look.ways.links[*l];
+                        l.kind == line.kind && l.owner == owner && l.opened == opened
+                    })
+                    .collect();
+                let water: f32 = self.also.iter().filter(|a| a.lake.is_some()).map(|a| water::gives_m3_s(look, a.size)).sum();
+                for link in &all {
+                    if self.toll.iter().any(|t| t.0 > 0) { tray.way(self.party(), tag::OTHER, WayAct::Toll { link: *link, toll: self.toll }); }
+                    if water > 0.0 && look.ways.links[*link].top_water.is_some() { tray.way(self.party(), tag::OTHER, WayAct::Feed { link: *link, m3_s: water }); }
+                }
+                if self.instead_of.is_some() {
+                    // The stretch through the water, between the same two banks.
+                    for n in self.nodes.iter().flatten().take(1) {
+                        for old in &look.ways.nodes[*n].links {
+                            let l = &look.ways.links[*old];
+                            let same = l.closed.is_none() && !all.contains(old) && self.nodes.iter().flatten().all(|n| l.ends.contains(n));
+                            if !same || !l.pieces.iter().any(|p| matches!(p.what, PieceWhat::Ford | PieceWhat::Ferry)) { continue; }
+                            tray.way(self.party(), tag::OTHER, WayAct::Close { link: *old });
+                            for site in links::ground_of(look, *old) { tray.ground(self.party(), tag::OTHER, GroundAct::Leave { site, to: (Use::Idle, l.owner) }); }
+                        }
+                    }
+                }
+                self.links = all;
+                for s in self.stakes.iter_mut().filter(|s| s.for_now) {
+                    if let Some(site) = s.site.take() { tray.ground(Party::Project(self.id), tag::OTHER, GroundAct::Leave { site, to: (Use::Idle, owner) }); }
+                }
+                self.phase = Phase::Ending(4);
+            }
+            4 => {
+                // The ground is entered with its outline, now as this way's own. A stretch of
+                // an old track where somebody has built a yard since is left out.
+                if let Some(kind) = look.facts.way_kinds.get(line.kind).filter(|k| roads::holds_ground(k)) {
+                    let yards: Vec<Ring> = self.also.iter().map(|a| a.plot.edge.clone()).collect();
+                    for piece in chunks(look, line, kind.wide_m, &yards) {
+                        let (Some(gate), Some((middle, _))) = (piece.0.first().copied(), piece.at(piece.length_m() / 2.0)) else { continue };
+                        let far = |l: LinkId| look.ways.links[l].line.nearest(middle).map_or(f64::INFINITY, |n| n.2);
+                        let Some(link) = self.links.iter().copied().min_by(|a, b| far(*a).total_cmp(&far(*b)).then(a.cmp(b))) else { continue };
+                        let act = GroundAct::Take { holder: owner, what: SiteUse::Way(link), edge: piece.strip(kind.wide_m), gate, level_m: 0.0, town: None };
+                        tray.ground(self.party(), tag::OTHER, act);
+                    }
+                }
+                self.phase = Phase::Ending(5);
+            }
+            _ => {
+                // Where somebody else's way was opened first the stakes are still in.
+                for s in self.stakes.iter_mut().filter(|s| s.for_now) {
+                    if let Some(site) = s.site.take() { tray.ground(Party::Project(self.id), tag::OTHER, GroundAct::Leave { site, to: (Use::Idle, owner) }); }
+                }
+                self.over = Some(Over::Built);
+            }
+        }
+    }
+
+    /// A track that is made a road was counted by the measure, if at all. That is given up,
+    /// so that its outline finds the ground free.
+    fn lay_open_track(&self, look: &Look, tray: &mut Tray, line: &LinePlan, was: Party) {
+        let Some(kind) = look.facts.way_kinds.get(line.kind) else { return };
+        for piece in chunks(look, line, kind.wide_m, &[]) {
+            let strip = piece.strip(kind.wide_m);
+            let m2 = strip.area_m2() as i64;
+            for tract in look.land.tracts_in(&strip) {
+                tray.ground(self.party(), tag::OTHER, GroundAct::Turn { tract, from: (Use::Way, was), to: (Use::Idle, self.plan.for_whom), m2 });
+            }
+        }
+    }
+
+    pub fn way_answer(&mut self, answer: &Result<WayDone, WayRefused>, which: u32) {
+        match (which, answer) {
+            (tag::LINK, Ok(WayDone::Link(l))) => self.link = Some(*l),
+            // Somebody has laid as good a way there meanwhile. The work is done all the same.
+            (tag::LINK, Err(WayRefused::Same)) => self.phase = Phase::Ending(5),
+            (n, Ok(WayDone::Node(node))) if n == tag::NODE || n == tag::NODE + 1 => self.nodes[(n - tag::NODE) as usize] = Some(*node),
+            _ => {}
+        }
+    }
+
+    /// The node that an end of the line can use, if one is there already.
+    fn node_at(&self, look: &Look, end: u8, spot: Spot) -> Option<NodeId> {
+        // A station of its own has its own node, that nobody has made yet.
+        if self.also.iter().any(|a| a.end == Some(end)) { return None; }
+        // The two banks of a brook are not one place.
+        let near = if let ProjectWhat::Way { line, .. } = &self.plan.what { (line.length_m / 4.0).min(30.0) } else { 30.0 };
+        let node = look.ways.nearest(spot)?;
+        (look.ways.nodes.get(node)?.at.far(spot) < near).then_some(node)
+    }
+
+    /// Where the node of an end goes and what stands there.
+    fn end_place(&self, look: &Look, end: u8, spot: Spot, kind: WayKindId) -> (Spot, NodeWhat) {
+        let first = self.stakes.len() - self.also.len().min(self.stakes.len());
+        for (i, a) in self.also.iter().enumerate() {
+            if a.end != Some(end) { continue; }
+            if let Some(site) = self.stakes.get(first + i).and_then(|s| s.site) {
+                let what = if a.what == SiteUse::Harbour { NodeWhat::Quay(site) } else { NodeWhat::Station(site) };
+                return (spot, what);
+            }
+        }
+        let water = look.facts.way_kinds.get(kind).is_some_and(|k| matches!(k.medium, Medium::Canal | Medium::River | Medium::Sea));
+        (spot, if water { NodeWhat::Landing } else { NodeWhat::Junction })
+    }
+
+    /// Everything that was the project's goes to whoever it was built for: walls, what is
+    /// left in the yard, coin that was not needed, and the debts.
+    pub fn hand_over(&self, tray: &mut Tray) {
+        let to = self.plan.for_whom;
+        for s in self.stakes.iter().filter(|s| !s.for_now && s.grows.is_none()) {
+            if let Some(site) = s.site { tray.ground(self.party(), tag::OTHER, GroundAct::Hand { site, to }); }
+        }
+        tray.book(self.party(), tag::OTHER, BookAct::PassOn { from: self.party(), to, home: self.town });
+    }
+}

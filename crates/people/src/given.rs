@@ -1,0 +1,373 @@
+//! What is given about people and does not come out: how long a body lives, what an hour of
+//! rest is worth, how far ahead a family looks. What they do with it comes out.
+//!
+//! What others have to know as well stands once, in `cost`: how patient people are
+//! (`cost::WAITING`), how long they work in a year and what the first of them were paid
+//! (`cost::given::{YEAR_HOURS, FIRST_WAGE}`).
+//!
+//! Nothing here has been fitted to a run. A number marked `Chosen` is a guess that says so.
+
+base::givens! { pub GIVENS:
+    // How people differ
+    /// How much patience and habits differ from one group to another, as a spread of ratios.
+    DIFFER_PATIENCE = 0.3, "ratio", Chosen, "Stella, 22 Dec 2026: patience differs from person to person; how much is a guess";
+
+    // Days of their own
+    /// Days between two times that a group works out what a coin is worth to it.
+    RECKONS_DAYS = 30.0, "days", Chosen, "a household looks at its purse about once a month";
+    /// Days between two counts of a group's people.
+    COUNTS_DAYS = 56.0, "days", Chosen, "short beside the years over which ages and families change";
+    /// Days between two looks at other towns.
+    LOOKS_ROUND_DAYS = 182.0, "days", Chosen, "a guess: twice a year";
+    /// Days between two times that a group thinks about schools, trades and what it leaves.
+    THINKS_DAYS = 365.0, "days", Chosen, "design page 2: large decisions about once a year";
+    /// Grown people below which a group moves in with the next.
+    FEW = 9.0, "people", Chosen, "half a dozen homes; smaller groups cost as much to reckon and say nothing";
+    /// The same among those who live from a firm or an estate: three such homes are worth telling apart.
+    FEW_OWNERS = 3.0, "people", Chosen, "a guess: two homes";
+
+    // The purse
+    /// Pounds in the purse beside a year's income that a group likes to have at hand.
+    PURSE_YEARS = 0.115, "years", Chosen, "six weeks, a guess";
+    /// Years of income a group with plenty would like to have put by when it is sixty.
+    SAVES_YEARS = 3.0, "years", Chosen, "a guess; what it can spare decides how much of it comes about";
+    /// Years of income that a group keeps within reach before it puts coin into anything of somebody else's.
+    CUSHION_YEARS = 0.5, "years", Chosen, "a guess: a winter without work";
+    /// The part of what it has beyond that which a group puts into one venture that earns without end.
+    INTO_ONE = 0.3, "share", Chosen, "a guess: one bad mill should ruin nobody";
+    /// Years over which a purse that is too full or too thin is brought back to what it should be.
+    CATCH_UP_YEARS = 1.5, "years", Chosen, "a guess: quick enough to matter, slow enough not to swing";
+    /// How much of the way to a new worth of a coin a group goes each time it reckons.
+    LEARNS_WORTH = 0.5, "share", Chosen, "a guess: habits of spending change over some months";
+    /// Weeks over which income is felt as income.
+    INCOME_WEEKS = 13.0, "weeks", Chosen, "a guess: a quarter of a year";
+    /// Weeks of bread and rent kept back before anything else is bought.
+    KEEPS_BACK_WEEKS = 2.0, "weeks", Chosen, "wages come by the week and rent by the month";
+    /// The part of what they have in hand that families give in a week to their own who are in need.
+    KIN_GIVE = 0.02, "share", Chosen, "a guess: a purse of six weeks then gives a tenth of its income";
+    /// Bare livings that somebody has to have before kin are helped.
+    KIN_FROM = 1.3, "ratio", Chosen, "a guess: whoever has just enough gives nothing away";
+    /// The age from which people live on what they have put by.
+    RESTS_FROM = 62.0, "years", Chosen, "a guess: when strength goes; many worked until they dropped";
+    /// The age to which people make their savings last.
+    LIVES_TILL = 82.0, "years", Chosen, "a guess: somewhat longer than most who reach sixty live";
+
+    // Going to market
+    /// Errands of a household in a week, for everything together. What takes a small part of the purse is bought seldom and more at a time.
+    TRIPS = 10.0, "a week", Chosen, "a guess; it also keeps the bids of thirty thousand groups countable";
+    /// Goods half spoiled within so many days are eaten when they are bought.
+    FRESH_DAYS = 10.0, "days", Chosen, "a week and a little over";
+    /// Weeks of food and fuel in the house, of what keeps.
+    LARDER_WEEKS = 3.0, "weeks", Chosen, "a guess";
+    /// Weeks more that are laid in when it is cheap, by those who can.
+    HOARD_WEEKS = 20.0, "weeks", Chosen, "a guess: from one harvest to the next spring";
+    /// Spoiling in a week at which only half as much is kept.
+    SPOILS_A_WEEK = 0.02, "share", Chosen, "a guess";
+    /// Days after which one in three still asks for a good that is no longer to be had.
+    FORGETS_DAYS = 60.0, "days", Chosen, "a guess: a season";
+    /// Years over which those who would like to own something come round to buying it.
+    COMES_ROUND_YEARS = 2.0, "years", Chosen, "a guess: households replace and add a few things a year";
+    /// How much stronger a finished thing pulls when it is new in a town.
+    NEW_LIKING = 0.5, "ratio", Chosen, "design page 9: a small liking, on trial";
+    /// Years for which a thing is new in a town.
+    NEW_YEARS = 8.0, "years", Chosen, "a guess";
+    /// Years in which about two in three of those who can afford it have a pipe or a wire led in.
+    JOINS_YEARS = 8.0, "years", Chosen, "from memory: British homes with electric light went from a third to two thirds within ten years about 1930";
+    /// Years in which homes give up a pipe or a wire that brings nothing.
+    UNJOINS_YEARS = 3.0, "years", Chosen, "a guess";
+
+    // Rooms
+    /// Hours of common work that a room for a year costs where nobody has ever let one.
+    FIRST_ROOM_HOURS = 200.0, "hours", Unchecked, "the reckoning at the head of facts/people/wants.toml: a room in 1750";
+    /// Years for which families agree on their rooms, on the middle.
+    LEASE_YEARS = 2.0, "years", Chosen, "a guess, between a week in a mill town and three lives on an estate";
+    /// How much longer or shorter than that one agreement is than another.
+    LEASES_DIFFER = 0.5, "share", Chosen, "a guess; if all were alike, a town would look for rooms in one month of every second year";
+    /// Days before an agreement runs out that a family looks for the next.
+    LOOKS_AHEAD_DAYS = 30.0, "days", Chosen, "a month's notice";
+    /// The part of its income that a family will not go beyond for rent.
+    RENT_AT_MOST = 0.5, "share", Chosen, "a guess; the worth of a coin nearly always decides sooner";
+
+    // Work
+    /// Hours a day for which somebody can keep at work of one kind or another, the house and the children counted. How many are worked for pay follows from the working year, for which `cost` has the number.
+    LONG_DAY = 10.5, "hours", Unchecked, "from memory: about eleven in summer and nine in winter, meals left out";
+    /// What an hour of rest is worth, in the units of worth of facts/people/wants.toml.
+    REST = 0.012, "worth", Chosen, "a guess: about a third of what a labourer of 1750 could buy with an hour's pay";
+    /// What an hour of rest later is worth beside one now, when somebody weighs putting a coin by.
+    LATER = 0.7, "share", Chosen, "a guess: some years of waiting";
+    /// How much less an hour of a woman does than a man's in work that asks for nothing but strength.
+    WEAKER = 0.55, "share", Unchecked, "from memory: in carrying and lifting women do some half of what men do";
+    /// What somebody does who has only begun to learn a trade, beside one who knows it.
+    LEARNER = 0.35, "share", Chosen, "a guess: learners were fed and paid little";
+    /// Years of work over which half of those in a trade and more leave it.
+    WORKING_LIFE = 28.0, "years", Chosen, "a guess at the mean time that somebody stays in a trade";
+    /// Weeks without work in which two in three have come down to what they would take at worst.
+    HOLDS_WEEKS = 20.0, "weeks", Chosen, "a guess; design page 10 leaves open how readily a wage falls";
+    /// How far under the going wage somebody goes who has long been without work.
+    GIVES_WAY = 0.5, "share", Chosen, "a guess; what the hours are worth at home or in other work holds it sooner";
+    /// How much over the going wage the members of a union ask while all of them have work.
+    UNION_ASKS = 0.03, "share", Chosen, "a guess";
+    /// How much less than others somebody bears to be paid, or to earn at a bench, before they change.
+    BEARS = 0.15, "share", Chosen, "a guess: changing has a cost";
+    /// How soon somebody leaves who is paid less than that.
+    LEAVES_JOB = 0.25, "a week", Chosen, "a guess: within a month or so of having seen it";
+    /// The part of their hours for hire that people take home in a week when the bench there brings far more.
+    GOES_HOME = 0.1, "a week", Chosen, "a guess: a few at a time; if all went at once the wage would saw";
+    /// What they would take in other work, beside the pay there, before they ask less in their own.
+    OTHER_WORK = 0.9, "share", Chosen, "a guess: a trade is worth holding on to";
+    /// Years of school from which a trade counts as office work or a profession.
+    OFFICE_SCHOOL = 3.0, "years", Chosen, "design page 9: office work, teaching, nursing or a profession";
+    /// A trade learnt in no more than this is open to anybody.
+    QUICK_YEARS = 0.5, "years", Chosen, "design page 9: weeks, and half a year on the land";
+
+    // The house
+    /// Hours of a long day that a home takes: water, fire, bread, washing, spinning for itself.
+    HOUSE_HOURS = 7.5, "hours", Unchecked, "from memory: some fifty hours a week about 1750 and still about 1900";
+    /// The same for each child under six.
+    CHILD_HOURS = 1.0, "hours", Chosen, "a guess: more for the first and less for the fourth";
+    /// The part of all this that nothing takes away.
+    HOUSE_LEAST = 0.3, "share", Unchecked, "from memory: some fifteen to twenty hours a week are left about 2000";
+    /// The part of a child's strength that the house has of it while it is at school.
+    PUPILS_HELP = 0.2, "share", Chosen, "a guess: before and after school";
+    /// The part of it that falls to women by custom.
+    HOUSE_BY_WOMEN = 0.85, "share", Chosen, "a guess, and the same in every century, which is not true";
+    /// Hours that a unit of home things gives back when it is a machine, a service or a pipe.
+    HOURS_BACK = 3.0, "hours", Chosen, "facts/goods/house.toml counts about half of the hours a machine saves, at some 0.6 hours a unit; a guess at what that means for a home that did it all by hand";
+    /// The part of the hours a wife could hire out that stays at home when her pay is her husband's.
+    WIFE_STAYS = 0.35, "share", Chosen, "a guess";
+
+    // At one's own bench
+    /// What an hour at home is reckoned at beside a labourer's hour for hire.
+    HOME_HOUR = 0.6, "ratio", Chosen, "a guess: hours between meals, in one's own house";
+    /// Weeks between two looks at other work for the bench.
+    BENCH_WEEKS = 13.0, "weeks", Chosen, "a guess: a few times a year";
+    /// How often somebody who looks for work for the bench tries a thing nobody here sells.
+    TRIES = 0.06, "share", Chosen, "a guess: some town tries most things within a few years";
+    /// The part of the spare hours that goes into a first lot.
+    FIRST_LOT = 0.25, "share", Chosen, "a guess: nobody makes a year's stock of what may not sell";
+
+    // Free land
+    /// Hours to fell, stump and break a hectare that nobody has used.
+    CLEARING_HOURS = 700.0, "hours", Unchecked, "from memory: an acre and a half a winter for one man in Ontario, and the first turning of the sod";
+    /// What such ground bears beside the fields of the same tract, which were taken first.
+    LEFT_OVER = 0.7, "share", Chosen, "a guess: the best ground goes first";
+    /// How much likelier a child is born where free land offers it a place.
+    LAND_CALLS = 0.25, "share", Chosen, "a guess; design page 14: people marry younger while there is free land";
+
+    // Learning
+    /// The age at which a child takes up a trade, unless school keeps it longer.
+    TAKES_UP_AT = 14.0, "years", Unchecked, "the usual age of apprentices, from memory";
+    /// The age at which school begins.
+    SCHOOL_FROM = 6.0, "years", Unchecked, "from memory";
+    /// Months of school in a year.
+    SCHOOL_MONTHS = 10.0, "months", Unchecked, "from memory";
+    /// The age from which hardly anybody begins a trade that takes more than two years.
+    TOO_OLD = 32.0, "years", Chosen, "a guess: a family cannot live on a learner's pay";
+    /// How much of a trade a child has seen at home before it takes it up.
+    WATCHED = 0.4, "share", Chosen, "a guess";
+    /// How quickly a trade is learnt where there is no work of the kind.
+    WITHOUT_WORK = 0.2, "share", Chosen, "a guess: from a father who used to do it";
+    /// The part of a year for pay that a wife works, over a life with children in it.
+    HER_YEAR = 0.5, "share", Chosen, "a guess";
+    /// What the grown know of a trade that is learnt in weeks when they have just taken it up.
+    NEW_HAND = 0.6, "share", Chosen, "a guess";
+    /// The same of a trade that takes longer.
+    NEW_LEARNER = 0.1, "share", Chosen, "a guess";
+    /// The age from which people begin to stop working for want of strength. Hardly anybody of eighty works.
+    TIRES_FROM = 54.0, "years", Chosen, "a guess";
+    /// The part of their own years at school that parents see to for their children, whatever it brings.
+    AS_PARENTS = 0.9, "share", Chosen, "a guess; design page 9: seldom less than the parents had";
+    /// Bare livings that the old must have from what they own and have saved before they rest as they like.
+    RESTS_ON = 1.5, "ratio", Chosen, "a guess: somewhat above the least";
+    /// How many rest all the same, for want of strength, beside those who can afford to.
+    RESTS_ANYHOW = 0.15, "share", Chosen, "a guess";
+    /// How many stop working when a pension is theirs.
+    PENSIONED = 0.8, "share", Unchecked, "from memory of Britain after 1950";
+    /// How much better than its trade a family must live on what it owns before it stops working.
+    LIVES_WELL = 1.5, "ratio", Chosen, "a guess";
+    /// Years of school that a year with parents who can read is worth.
+    HOME_TEACHES = 0.15, "share", Chosen, "a guess";
+    /// How much more a trade is worth to a child who grew up beside it.
+    FOLLOWS = 0.35, "share", Chosen, "a guess: half learnt, tools in the house, known to whoever hires";
+    /// What a trade is worth to somebody whom its members would rather not admit.
+    KEPT_OUT = 0.6, "share", Chosen, "a guess, until the law lets anybody learn";
+    /// The part of the women in a closed trade's households who work at it all the same.
+    LET_IN = 0.1, "share", Chosen, "a guess: widows and daughters of masters";
+    /// How sharply people choose: at 6, a trade worth a tenth less is taken half as often.
+    CHOOSES = 6.0, "ratio", Chosen, "a guess: people differ in what they like and what they know";
+    /// The part of what it can spare that a family gives for school.
+    SCHOOL_SHARE = 0.35, "share", Chosen, "a guess";
+    /// The part of a skill lost in a year by somebody who does not use it.
+    SKILL_FADES = 0.08, "a year", Chosen, "a guess";
+    /// The part of the grown who change trade in a year when another is far better.
+    CHANGES = 0.25, "a year", Chosen, "a guess for people of twenty-five";
+    /// How much better another trade must be before anybody grown takes it up.
+    CHANGE_COSTS = 0.25, "share", Chosen, "a guess: what one knows and whom one knows";
+
+    // Being born and dying
+    /// Likelihood of dying in a year at birth, in the best conditions of 1750, over that at any age.
+    YOUNG_DIE = 0.13, "a year", Unchecked, "from memory of English parish registers: a sixth or more died in their first year, in the usual conditions";
+    /// Years in which that falls to about a third.
+    YOUNG_FADES = 1.7, "years", Unchecked, "the same: most of those who died young died before they were five";
+    /// How much sooner hunger kills the smallest than the grown.
+    WEAK = 2.0, "ratio", Chosen, "a guess";
+    /// Newborn who die within a week, in the best conditions of 1750.
+    NEWBORN_DIE = 0.045, "share", Unchecked, "from memory";
+    /// Likelihood of dying in a year at any age.
+    GROWN_DIE = 0.0058, "a year", Unchecked, "from memory: about eight in a thousand at twenty-five in the usual conditions of 1750";
+    /// Likelihood of dying in a year of age, at sixty, in the best conditions of 1750.
+    OLD_DIE = 0.021, "a year", Unchecked, "from memory of English life tables";
+    /// How that grows with each year of age.
+    OLD_GROWS = 0.088, "a year", Unchecked, "Gompertz: it doubles in about eight years, in every country and century";
+    /// Food at which more does no more good, beside the least a body can live on.
+    WELL_FED = 1.7, "ratio", Chosen, "about 3,500 kilocalories a day of plain food";
+    /// How much likelier people die who have no more than the least.
+    THIN = 0.6, "share", Chosen, "a guess: sickness finds the thin";
+    /// How fast people die with nothing at all to eat. It grows by the power one and a half of what they lack.
+    HUNGER_KILLS = 3.0, "a year", Chosen, "a guess: at half of the least about two in three die within a year";
+    /// Weeks over which a body forgets what it ate.
+    BODY_WEEKS = 8.0, "weeks", Chosen, "a guess: two months of fat";
+    /// How much likelier the young and the old die without any fire.
+    COLD_KILLS = 0.3, "share", Chosen, "a guess";
+    /// How much likelier people die in a crowded town with foul water, beside open country.
+    CROWDING_KILLS = 1.1, "share", Chosen, "a guess: in 1850 the large English towns lost twice as many children as the shires";
+    /// People to a square kilometre of built ground at which half of that is felt.
+    CROWDED = 12000.0, "people a km2", Unchecked, "from memory: a market town had some 10,000, the worst quarters 100,000";
+    /// How much of that somebody meets who works on the land.
+    COUNTRY_MEETS = 0.15, "share", Chosen, "a guess: on market days";
+    /// What several to a room do beside what a crowded street does.
+    ROOM_CROWDS = 0.5, "share", Chosen, "a guess: the lodging house beside the alley";
+    /// How much of the dangers of thin food and of crowding the grown feel beside children.
+    GROWN_FEEL = 0.45, "share", Chosen, "a guess: they bear both better";
+    /// How much of the danger of crowding the old feel, most of whose sicknesses are their own.
+    OLD_FEEL = 0.3, "share", Chosen, "a guess";
+    /// The part of it that good water and drains take away.
+    CLEAN_SAVES = 0.8, "share", Chosen, "a guess";
+    /// The part of all deaths that a nurse and a doctor at hand prevent, beside what ideas do.
+    CARE_SAVES = 0.25, "share", Chosen, "a guess; what medicine knows stands with the ideas";
+    /// Hours of care a year for each person at which half of that is reached.
+    CARE_HOURS = 12.0, "hours", Chosen, "a guess";
+    /// Boys among the newborn.
+    BOYS = 0.512, "share", Unchecked, "from memory: 105 boys to 100 girls";
+    /// Children a couple would like to see grow up, if they cost nothing and life were as it was.
+    CHILDREN_WISHED = 4.2, "children", Chosen, "a guess at human nature; what each costs takes most of it away";
+    /// What a child may cost of a couple's income before the wish falls to about a third.
+    CHILD_WEIGHS = 0.42, "share", Chosen, "a guess";
+    /// What a child has of the living of a grown person in its home.
+    CHILD_LIVES = 0.6, "share", Chosen, "a guess: smaller plates, older clothes";
+    /// The part of a room that it takes beside what one of the wants counts for a child.
+    CHILD_ROOM = 0.5, "share", Chosen, "a guess: children share beds";
+    /// The part of a childhood in which it holds its mother from work for pay.
+    CHILD_HOLDS = 0.4, "share", Chosen, "a guess: the first eight years of twenty";
+    /// What it is paid beside a grown labourer, over the years in which it works for its parents.
+    CHILD_EARNS = 0.45, "share", Chosen, "a guess: little at ten and nearly all at eighteen";
+    /// How much fewer children people have where nobody finds work.
+    IDLE_WEIGHS = 0.5, "share", Chosen, "a guess";
+    /// How many more they have where every tenth room stands empty.
+    ROOMS_CALL = 0.2, "share", Chosen, "a guess";
+    /// Food beside the least at which hardly a child is conceived.
+    BARREN = 0.55, "ratio", Unchecked, "from memory of the Dutch winter of 1944: at half of the least, births fell by half and more";
+    /// Food beside the least from which as many are as ever.
+    FERTILE = 1.15, "ratio", Chosen, "a guess: a little over the least";
+    /// Children a woman bears who begins young and never stops.
+    CHILDREN_AT_MOST = 9.0, "children", Unchecked, "from memory: the Hutterites had about nine";
+    /// How much the wish follows from living better or worse than as a child.
+    HOPE_BENDS = 0.5, "power", Chosen, "Stella, 19 Dec 2026: births follow the feeling of opportunity; how strongly is a guess";
+    /// Years over which parents come to see that children live.
+    GENERATION = 25.0, "years", Chosen, "design page 9: a generation";
+    /// The part of the children that parents of 1750 expect to live.
+    LIVED_BEFORE = 0.62, "share", Unchecked, "from memory of English parish registers";
+    /// The part of a man's pay on which a young woman reckons when she leaves to marry.
+    MARRIES_ON = 0.8, "share", Chosen, "a guess: most lived on two people's work";
+    /// How readily a child leaves home whose pay would just feed and house it.
+    LEAVES_HOME = 0.45, "a year", Chosen, "a guess";
+    /// What somebody alone wants to live on, beside the least.
+    PLAIN_LIVING = 1.3, "ratio", Chosen, "a guess";
+    /// The part of its share of the family's coin that a child takes along.
+    DOWRY = 0.5, "share", Chosen, "a guess";
+
+    // Fevers
+    /// Fevers that begin in a year among ten thousand people who live crowded with foul water.
+    FEVERS = 0.12, "a year", Chosen, "a guess: one in a generation in a market town, by itself";
+    /// How likely a fever is to reach a town next door in a week.
+    FEVER_TRAVELS = 0.35, "a week", Chosen, "a guess";
+    /// How much likelier people die while the worst of it lasts.
+    FEVER_KILLS = 2.5, "share", Chosen, "a guess: a bad year then has half as many deaths again";
+    /// Years over which a town forgets a fever.
+    IMMUNE_YEARS = 9.0, "years", Chosen, "a guess: until many have been born who never had it";
+    /// The part of a town that goes hungry before it is told as news.
+    HUNGER_TOLD = 0.08, "share", Chosen, "a guess";
+
+    // Moving
+    /// What a man reckons to earn in a strange town at what anybody can do, beside its pay, where his trade has no place.
+    STRANGE_WORK = 0.9, "share", Chosen, "a guess";
+    /// The part of a year for pay that a couple reckons for her when it thinks of moving.
+    HER_PART = 0.4, "share", Chosen, "a guess: a child or two";
+    /// Grown people's worth of food, fuel and clothes in such a home.
+    HOME_EATS = 3.0, "people", Chosen, "a guess: two grown and a child or two";
+    /// Rooms of such a home.
+    HOME_ROOMS = 1.5, "rooms", Chosen, "a guess";
+    /// How far people err about a town they have only heard of.
+    HEARSAY = 0.1, "share", Chosen, "a guess";
+    /// Hours on the road at which a town is heard of half as often as one next door.
+    HEARD_HOURS = 6.0, "hours", Chosen, "a guess: a day on foot";
+    /// Years over which those who pack spread what the move costs.
+    PACKS_YEARS = 8.0, "years", Chosen, "a guess";
+    /// How many still come where no room stands empty.
+    NO_ROOMS = 0.25, "share", Chosen, "a guess: they lodge with kin";
+    /// The part of a town's rooms that stand empty at which nobody is held back.
+    ROOMS_ENOUGH = 0.05, "share", Chosen, "a guess: one in twenty";
+    /// How strongly news of a fever keeps people from a town.
+    SHUNS_FEVER = 3.0, "ratio", Chosen, "a guess";
+    /// How strongly news of hunger does.
+    SHUNS_HUNGER = 5.0, "ratio", Chosen, "a guess";
+    /// How readily owners leave the place of what they own, beside others.
+    OWNERS_LEAVE = 0.2, "share", Chosen, "a guess";
+    /// How readily the old leave the place they live in, beside others.
+    OLD_LEAVE = 0.3, "share", Chosen, "a guess";
+    /// How readily those past forty-five go, beside the young.
+    LATE_LEAVE = 0.12, "share", Chosen, "a guess";
+    /// The part of the living abroad under which the hungry take ship.
+    HOPELESS = 0.6, "share", Chosen, "a guess";
+    /// The part of the young who go in a year to a town they know where they would live twice as well.
+    MOVES = 0.22, "a year", Chosen, "a guess";
+    /// How readily people go where they know nobody, beside where many of theirs live.
+    STRANGER = 0.35, "share", Chosen, "a guess";
+    /// People from home in a town at which it is half as good as home.
+    KIN_ENOUGH = 40.0, "people", Chosen, "a guess";
+    /// Weeks of living that it takes to settle in a new place.
+    SETTLING_WEEKS = 10.0, "weeks", Chosen, "a guess";
+    /// Bare livings of 1750 that people have in the country beyond the sea in that year.
+    SEA_LIFE = 1.6, "ratio", Chosen, "a guess at a labourer's family in Europe";
+    /// How that grows by the year.
+    SEA_GROWS = 0.007, "a year", Unchecked, "from memory: real wages in Europe rose some eightfold in three hundred years; the world outside goes its own way";
+    /// Settlers a year that a port draws where nobody has gone before.
+    SEA_FEW = 150.0, "people a year", Chosen, "a guess: a ship";
+    /// Settlers a year for each who came before.
+    SEA_KIN = 0.04, "a year", Chosen, "a guess: kin follow";
+    /// Years for which news of hunger keeps settlers away.
+    NEWS_YEARS = 3.0, "years", Chosen, "design page 9: some years";
+    /// Months of a plain living that settlers bring in coin.
+    SETTLER_MONTHS = 4.0, "months", Chosen, "a guess; goods they may not bring";
+
+    /// The part of the settlers from beyond the sea who are grown.
+    SETTLERS_GROWN = 0.75, "share", Chosen, "a guess: young couples with a child";
+    /// How well settlers know the work they come for.
+    SETTLERS_KNOW = 0.7, "share", Chosen, "a guess";
+
+    // The first day
+    /// Pounds of coin a head in the purses of households.
+    FIRST_COIN = 1.1, "pounds", Chosen, "a guess: some three pounds a head in all, the rest with merchants, masters and banks";
+    /// Weeks of food in the house on the first day, on the middle.
+    FIRST_FOOD_WEEKS = 16.0, "weeks", Chosen, "a guess: until the markets have found their feet, and for a first winter on new land";
+    /// How much fuller or emptier than that one larder is than another.
+    LARDERS_DIFFER = 0.5, "share", Chosen, "a guess; if all were alike, everybody would come back to market in the same week";
+    /// The part of the country people who live from the land itself.
+    FIRST_ON_LAND = 0.78, "share", Unchecked, "from memory: many villagers of 1750 span, wove or smithed";
+    /// Landlords and those who live like them.
+    FIRST_OWNERS = 0.025, "share", Unchecked, "from memory of King's and Massie's tables: one family in thirty or forty";
+    /// Degrees outside below which a home is heated.
+    WARM_FROM = 18.0, "degrees", Unchecked, "from memory: the usual base of heating days";
+    /// Mean degrees below that in the cool country for which the wants were written.
+    USUAL_COLD = 8.3, "degrees", Unchecked, "from memory: some 3,000 heating degree days in northern England";
+}

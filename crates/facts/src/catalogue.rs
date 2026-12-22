@@ -1,0 +1,530 @@
+//! The facts as the world reads them. Made once, before a game begins, by
+//! `matter::work_out`; copied into the game; changed afterwards only by a player's
+//! edit to a recipe or a good.
+
+pub use crate::load::Lies;
+pub use crate::raw::{
+    BuildKind, Does, Effect, FarmWork, FieldWork, Formed, Grows, Limits, Measure, Medium, Mine, Origin, PlantShape, Task, Travels,
+    TurnsBy, Worked,
+};
+use base::*;
+use serde::{Deserialize, Serialize};
+
+/// Everything there is to know about what the world is made of and what can be done
+/// with it. Shared by all, changed by none of the parts.
+#[derive(Clone, Debug, Default, Serialize, Deserialize)]
+pub struct Catalogue {
+    pub goods: Table<GoodId, Good>,
+    /// Every way of making, from all three levels. Nothing says which level.
+    pub recipes: Table<RecipeId, Recipe>,
+    pub builds: Table<BuildId, Build>,
+    pub helpers: Vec<Helper>,
+    pub materials: Table<MaterialId, Material>,
+    pub trades: Table<TradeId, Trade>,
+    pub wants: Table<WantId, Want>,
+    pub ideas: Table<IdeaId, Idea>,
+    pub laws: Table<LawId, Law>,
+    pub way_kinds: Table<WayKindId, WayKind>,
+    pub crops: Table<CropId, Crop>,
+    pub herds: Table<HerdId, Herd>,
+    pub plants: Table<PlantId, Plant>,
+    pub animals: Table<AnimalId, Animal>,
+    pub rocks: Table<RockId, Rock>,
+    pub ores: Table<OreId, Ore>,
+    /// Everything a market can trade.
+    pub wares: Table<WareId, Ware>,
+    /// Newtons a kilogram, beside Earth at 1. Belongs to the planet; hauling and
+    /// spans were worked out with it.
+    pub gravity: f64,
+    /// Weight of the air beside Earth at 1: what tall things were built against.
+    pub air: f64,
+    /// Filled by [`Catalogue::index`].
+    pub find: Find,
+}
+
+/// Ways to look things up that are wanted all the time.
+#[derive(Clone, Debug, Default, Serialize, Deserialize)]
+pub struct Find {
+    pub good: std::collections::BTreeMap<String, GoodId>,
+    pub build: std::collections::BTreeMap<String, BuildId>,
+    pub trade: std::collections::BTreeMap<String, TradeId>,
+    pub want: std::collections::BTreeMap<String, WantId>,
+    pub idea: std::collections::BTreeMap<String, IdeaId>,
+    pub law: std::collections::BTreeMap<String, LawId>,
+    pub way_kind: std::collections::BTreeMap<String, WayKindId>,
+    pub crop: std::collections::BTreeMap<String, CropId>,
+    pub ore: std::collections::BTreeMap<String, OreId>,
+    /// The recipes that make a good, and those that take it.
+    pub made_by: Table<GoodId, Vec<RecipeId>>,
+    pub used_by: Table<GoodId, Vec<RecipeId>>,
+    /// The goods that serve a want.
+    pub serves: Table<WantId, Vec<GoodId>>,
+    pub good_ware: Table<GoodId, WareId>,
+    pub trade_ware: Table<TradeId, WareId>,
+}
+
+/// Something a market trades. Goods, work, rooms, ground and loans all meet their
+/// buyers in the same way (Stella, 22 Dec 2026).
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
+pub enum Ware {
+    /// By the good's own measure.
+    Good(GoodId),
+    /// By the hour.
+    Hours(TradeId),
+    /// A room for a month.
+    Room(RoomKind),
+    /// A square metre for a year.
+    Ground(GroundKind),
+    /// A pound for a year. The price is the rate: 0.05 of a pound.
+    Loan(LoanKind),
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
+pub enum RoomKind { Home, Shop }
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
+pub enum GroundKind {
+    /// Inside a town or on its edge, for walls.
+    Town,
+    /// Level ground for works, by water, road or rail.
+    Works,
+    Farm,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
+pub enum LoanKind {
+    /// Against goods or land that can be sold: asks little.
+    Safe,
+    /// Against a plant or a plan: asks what waiting and risk are worth.
+    Venture,
+}
+
+impl Ware {
+    pub const ROOMS: [RoomKind; 2] = [RoomKind::Home, RoomKind::Shop];
+    pub const GROUNDS: [GroundKind; 3] = [GroundKind::Town, GroundKind::Works, GroundKind::Farm];
+    pub const LOANS: [LoanKind; 2] = [LoanKind::Safe, LoanKind::Venture];
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub struct Good {
+    pub key: Key,
+    pub name: String,
+    pub family: String,
+    pub measure: Measure,
+    /// Tonnes in one measure.
+    pub weight_t: f64,
+    pub bulk_m3: f64,
+    /// Share lost to spoiling in a day.
+    pub spoils_a_day: f64,
+    pub travels: Travels,
+    pub serves: Vec<(WantId, f64)>,
+    pub lasts_years: f64,
+    pub needs_at_home: Vec<GoodId>,
+    pub uses: Vec<(GoodId, f64)>,
+    pub novelty: bool,
+    /// Megajoules in one measure and how hot it burns, if it is a fuel.
+    pub burns: Option<Burns>,
+    /// What it gives at the shaft and asks for that, if it turns a wheel.
+    pub turns: Option<Turns>,
+    pub common: Option<i32>,
+    pub wikipedia: Option<String>,
+    pub mark: Mark,
+}
+
+#[derive(Clone, Copy, Debug, Serialize, Deserialize)]
+pub struct Burns { pub mj: f64, pub reaches_c: f64, pub smoke: f64 }
+
+/// An engine, a wheel, a beast: whatever turns, lifts and crushes. Whoever needs power takes
+/// what gives it cheapest there, bare hands ([`crate::HAND_KW`]) among them. What each number
+/// means stands at [`crate::raw::Turns`].
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct Turns {
+    pub by: TurnsBy,
+    pub kw: f64,
+    pub life_hours: f64,
+    pub year_hours: f64,
+    pub uses: f64,
+    /// Empty for what is fed with nothing that burns, and for a boiler, which takes anything.
+    pub feed: Vec<GoodId>,
+    pub minding: f64,
+    pub upkeep_share: f64,
+}
+
+/// Hours of one trade doing one task.
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
+pub struct Hours { pub trade: TradeId, pub task: Task, pub hours: f64 }
+
+/// One way to make things. All amounts are for one run, as fractions of a measure;
+/// they become whole [`Amount`]s when a run is carried out.
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub struct Recipe {
+    pub key: Key,
+    pub name: String,
+    /// The main product first. By-products follow, each a good with a price of its own.
+    pub makes: Vec<(GoodId, f64)>,
+    /// What is left that nobody has a use for, in tonnes: it goes on the heap.
+    pub waste_t: f64,
+    pub takes: Vec<(GoodId, f64)>,
+    pub hours: Vec<Hours>,
+    pub heat_mj: f64,
+    pub heat_c: f64,
+    /// Fuels hot and clean enough. The cheapest in the place is burnt.
+    pub fuels: Vec<GoodId>,
+    pub power_kwh: f64,
+    pub electric_kwh: f64,
+    pub plant: Option<BuildId>,
+    pub runs_a_year: f64,
+    pub wears: Vec<(GoodId, f64)>,
+    pub water_m3: f64,
+    pub days: f64,
+    pub knows: Vec<IdeaId>,
+    pub at_home: bool,
+    pub joins: bool,
+    /// For a mine: which ore it wants under it.
+    pub digs: Option<OreId>,
+    /// And how deep that lies, and how rich it is. One way of digging is written out for
+    /// several stretches of depth and richness ([`crate::load::suits`]).
+    pub lies: Option<Lies>,
+    pub mark: Mark,
+    /// Forbidden by the player. Kept, so that the card can say so.
+    pub forbidden: bool,
+}
+
+impl Recipe {
+    pub fn main(&self) -> GoodId { self.makes[0].0 }
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub struct Build {
+    pub key: Key,
+    pub name: String,
+    pub kind: BuildKind,
+    pub parts: Vec<BuildPart>,
+    pub hours: Vec<Hours>,
+    pub floor_m2: f64,
+    pub yard_m2: f64,
+    pub steepest: f64,
+    pub weighs_t_m2: f64,
+    pub months: f64,
+    pub sizes: [f64; 2],
+    pub crew: Vec<Hours>,
+    pub knows: Vec<IdeaId>,
+    /// How a mine gets at its ore. None for whatever takes nothing out of the ground.
+    pub mine: Option<Mine>,
+    /// For what carries a way: how high it stands, or how far a lock lifts, in metres.
+    pub high_m: f64,
+    pub rooms: f64,
+    pub storeys: [u32; 2],
+    pub leaks_warmth: f64,
+    pub mark: Mark,
+}
+
+/// A part with its goods. Where a property asked for could be met by several
+/// materials there is one entry in `ways` for each, and whoever builds takes the one that
+/// is cheapest to own: what it costs, for each year that it lasts, at their own patience
+/// (`TREATIES.md`, 40). Every part of a build in the catalogue has at least one way.
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub struct BuildPart {
+    pub name: String,
+    pub ways: Vec<PartWay>,
+    pub grows: Grows,
+    /// Years it lasts as it is usually made. What one way of making it lasts stands there.
+    pub years: f64,
+}
+
+#[derive(Clone, Debug, Default, Serialize, Deserialize)]
+pub struct PartWay {
+    pub material: Option<MaterialId>,
+    pub goods: Vec<(GoodId, f64)>,
+    pub hours: Vec<Hours>,
+    /// To raise it to its place (`TREATIES.md`, 34).
+    pub power_kwh: f64,
+    /// Years until it has to be made again: as long as its material stands the weather, if it
+    /// is out in it, and no longer than its use lets it.
+    pub years: f64,
+    pub knows: Vec<IdeaId>,
+}
+
+impl Grows {
+    /// How much of a part a build of this size needs, beside size 1.
+    pub fn at(self, size: f64) -> f64 {
+        match self {
+            Grows::Volume => size,
+            Grows::Skin => maths::pow(size, 2.0 / 3.0),
+            Grows::Edge => maths::cbrt(size),
+            Grows::Once => 1.0,
+        }
+    }
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub struct Helper {
+    pub key: Key,
+    pub name: String,
+    pub good: GoodId,
+    pub task: Task,
+    /// Empty lists mean any.
+    pub trades: Vec<TradeId>,
+    pub recipes: Vec<RecipeId>,
+    /// On a farm: which parts of the work it takes. Empty for all others.
+    pub does: Vec<FarmWork>,
+    pub share: f64,
+    pub does_hours: f64,
+    pub minding: Vec<Hours>,
+    pub life_hours: f64,
+    pub power_kwh: f64,
+    pub burns: Vec<(GoodId, f64)>,
+    pub upkeep_share: f64,
+    pub knows: Vec<IdeaId>,
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub struct Material {
+    pub key: Key,
+    pub name: String,
+    pub good: GoodId,
+    pub density: f64,
+    pub crush: f64,
+    pub pull: f64,
+    pub bend: f64,
+    pub stiff: f64,
+    pub hard: f64,
+    pub conducts: f64,
+    pub heat: f64,
+    pub serves_to_c: f64,
+    /// Kilojoules a cubic metre that it holds as a magnet.
+    pub magnet_kj_m3: f64,
+    pub lasts: f64,
+    pub work_hours: [f64; 2],
+    pub can: Vec<String>,
+    pub with: Vec<(GoodId, f64)>,
+    pub mark: Mark,
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub struct Trade {
+    pub key: Key,
+    pub name: String,
+    pub does: Vec<(Task, f64)>,
+    pub usual_for: Vec<Task>,
+    pub school_years: f64,
+    pub work_years: f64,
+    pub strength: f64,
+    pub at_home: bool,
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub struct Want {
+    pub key: Key,
+    pub name: String,
+    pub order: u32,
+    pub least: f64,
+    pub enough: f64,
+    pub sates: f64,
+    pub weight: f64,
+    pub by_cold: f64,
+    pub young: f64,
+    pub old: f64,
+    pub swaps: f64,
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub struct Idea {
+    pub key: Key,
+    pub name: String,
+    pub branch: String,
+    /// The player can move it. The people of the region are never told.
+    pub year: i32,
+    pub after: Vec<IdeaId>,
+    pub in_use: Vec<Vec<GoodId>>,
+    /// Ideas of one craft share a number.
+    pub craft: u32,
+    pub effects: Vec<Effect>,
+    pub wikipedia: Option<String>,
+    /// What it opens, for its card and for whoever asks what a region lost.
+    pub opens_recipes: Vec<RecipeId>,
+    pub opens_builds: Vec<BuildId>,
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub struct Law {
+    pub key: Key,
+    pub name: String,
+    pub answers: Vec<LawAnswer>,
+    pub wikipedia: Option<String>,
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub struct LawAnswer {
+    pub key: Key,
+    pub name: String,
+    pub year: Option<i32>,
+    pub effects: Vec<Effect>,
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub struct WayKind {
+    pub key: Key,
+    pub name: String,
+    pub medium: Medium,
+    pub wide_m: f64,
+    pub steepest: f64,
+    pub tightest_m: f64,
+    pub metre: Vec<(BuildId, f64)>,
+    pub bridge: Option<BuildId>,
+    pub viaduct: Option<BuildId>,
+    pub tunnel: Option<BuildId>,
+    pub lock: Option<BuildId>,
+    pub ferry: Option<BuildId>,
+    pub deepest_cut_m: f64,
+    pub carriers: Vec<Carrier>,
+    pub worn: bool,
+    pub fades_years: f64,
+    pub betters: Vec<WayKindId>,
+    pub knows: Vec<IdeaId>,
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub struct Carrier {
+    pub key: Key,
+    pub name: String,
+    pub vehicle: Option<GoodId>,
+    pub life_km: f64,
+    pub carries_t: f64,
+    pub seats: f64,
+    pub km_an_hour: f64,
+    pub hours_a_day: f64,
+    pub crew: Vec<(TradeId, f64)>,
+    pub burns: Vec<(GoodId, f64)>,
+    pub climb: f64,
+    pub load_hours_t: f64,
+    pub fills_t_day: f64,
+    pub knows: Vec<IdeaId>,
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub struct Crop {
+    pub key: Key,
+    pub name: String,
+    pub gives: Vec<(GoodId, f64)>,
+    pub limits: Limits,
+    pub yields_t_ha: f64,
+    pub seed: f64,
+    pub hours: Vec<(FieldWork, f64)>,
+    pub sown: Month,
+    pub reaped: Month,
+    pub takes_npk: [f64; 3],
+    pub waits_years: f64,
+    pub knows: Vec<IdeaId>,
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub struct Herd {
+    pub key: Key,
+    pub name: String,
+    pub good: GoodId,
+    pub gives: Vec<(GoodId, f64)>,
+    pub killed: Vec<(GoodId, f64)>,
+    pub eats_t: f64,
+    pub grass: f64,
+    pub young_a_year: f64,
+    pub grown_years: f64,
+    pub hours_a_year: f64,
+    pub limits: Limits,
+    pub walks_km: f64,
+    pub knows: Vec<IdeaId>,
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub struct Plant {
+    pub key: Key,
+    pub name: String,
+    pub shape: PlantShape,
+    pub limits: Limits,
+    pub likes: Vec<RockId>,
+    pub tall_m: f64,
+    pub grown_years: f64,
+    pub timber_m3_ha: f64,
+    pub hard: bool,
+    pub sheds: bool,
+    pub flowers: Option<Month>,
+    pub home: Vec<u8>,
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub struct Animal {
+    pub key: Key,
+    pub name: String,
+    pub limits: Limits,
+    pub lives: Vec<String>,
+    pub weight_kg: f64,
+    pub room_km2: f64,
+    pub together: u32,
+    pub bears_people: f64,
+    pub home: Vec<u8>,
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub struct Rock {
+    pub key: Key,
+    pub name: String,
+    pub wears: f64,
+    pub density: f64,
+    pub dig_hours_m3: f64,
+    pub needs_powder: bool,
+    pub bears_t_m2: f64,
+    pub leaks: f64,
+    pub soil: f64,
+    pub good: Option<GoodId>,
+    pub ink: String,
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub struct Ore {
+    pub key: Key,
+    pub name: String,
+    pub good: GoodId,
+    /// The element it is wanted for, by the chemist's sign, as in [`crate::Here::common`].
+    pub wanted_for: Option<String>,
+    /// As on Earth. How much more of it and how much richer it is on a planet where that
+    /// element is common is for `planet` to say; there are digging recipes for all of it.
+    pub formed: Vec<Formed>,
+    pub hardness: f64,
+    pub density: f64,
+    pub shows: bool,
+    pub key_ground: bool,
+}
+
+impl Catalogue {
+    pub fn good(&self, name: &str) -> Option<GoodId> { self.find.good.get(name).copied() }
+    pub fn trade(&self, name: &str) -> Option<TradeId> { self.find.trade.get(name).copied() }
+    pub fn want(&self, name: &str) -> Option<WantId> { self.find.want.get(name).copied() }
+    pub fn idea(&self, name: &str) -> Option<IdeaId> { self.find.idea.get(name).copied() }
+    pub fn build(&self, name: &str) -> Option<BuildId> { self.find.build.get(name).copied() }
+    pub fn ware(&self, ware: Ware) -> WareId {
+        match ware {
+            Ware::Good(g) => self.find.good_ware[g],
+            Ware::Hours(t) => self.find.trade_ware[t],
+            // Rooms, grounds and loans stand at the end, in the order of the lists.
+            Ware::Room(_) | Ware::Ground(_) | Ware::Loan(_) => {
+                let at = self.wares.rows().iter().rposition(|w| *w == ware);
+                WareId(at.expect("every ware is listed") as u32)
+            }
+        }
+    }
+    /// A key for a ware that holds when goods are added or taken away.
+    pub fn ware_key(&self, ware: WareId) -> Key {
+        match self.wares[ware] {
+            Ware::Good(g) => self.goods[g].key,
+            Ware::Hours(t) => self.trades[t].key.and(1),
+            Ware::Room(r) => key_of("room").and(r as u64),
+            Ware::Ground(g) => key_of("ground").and(g as u64),
+            Ware::Loan(l) => key_of("loan").and(l as u64),
+        }
+    }
+    /// Fills `wares` and [`Find`], and what each idea opens. Called by `matter` when
+    /// everything else stands.
+    pub fn index(&mut self) { load::index(self) }
+}
+
+use crate::load;

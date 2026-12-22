@@ -1,0 +1,183 @@
+# Acids, soda, gas, dyes, oil, rubber and plastics.
+# How these entries are meant is written at the top of `power.toml`.
+
+[[idea]]
+key = "lead_chamber_acid"
+branch = "chemistry"
+year = 1746
+craft = "acids"
+wikipedia = "Lead chamber process"
+mark = "unchecked"
+source = "From memory: Roebuck in Birmingham, 1746."
+
+[[idea]]
+key = "alkali_works"
+branch = "chemistry"
+year = 1791
+after = ["lead_chamber_acid"]
+in_use = [["salt"], ["glass", "soap", "paper"]]
+craft = "alkalis"
+wikipedia = "Leblanc process"
+mark = "unchecked"
+source = "From memory: Leblanc, 1791."
+
+[[idea]]
+key = "gasworks"
+branch = "chemistry"
+year = 1813
+in_use = [["coal", "coking_coal", "lamp_oil", "fuel_oil"], ["cast_iron", "lead", "pipes"]]
+craft = "gas"
+wikipedia = "Gasworks"
+mark = "unchecked"
+source = "From memory: Westminster Bridge lit by the Gas Light and Coke Company, 1813."
+
+[[idea]]
+key = "photography"
+branch = "chemistry"
+year = 1839
+in_use = [["silver"], ["glass", "copper"]]
+craft = "pictures"
+wikipedia = "Photography"
+mark = "unchecked"
+source = "From memory: Daguerre, 1839."
+
+[[idea]]
+key = "vulcanising"
+branch = "chemistry"
+year = 1844
+in_use = [["leather"], ["sulphur", "pyrite", "sulphuric_acid"]]
+craft = "rubber"
+wikipedia = "Vulcanization"
+mark = "unchecked"
+source = "From memory: Goodyear and Hancock, 1844."
+
+[[idea]]
+key = "coal_tar_dyes"
+branch = "chemistry"
+year = 1856
+in_use = [["coal_tar"], ["cotton_cloth", "woollen_cloth", "silk_cloth", "linen"]]
+craft = "organic"
+wikipedia = "Synthetic dye"
+mark = "unchecked"
+source = "From memory: Perkin's mauve, 1856."
+
+[[idea]]
+key = "oil_still"
+branch = "chemistry"
+year = 1859
+after = ["deep_boring"]
+in_use = [["candles", "oil_gas_lamp", "town_gas", "tallow"]]
+craft = "oil"
+wikipedia = "Petroleum industry"
+mark = "unchecked"
+source = "From memory: Drake's well, 1859."
+
+[[idea]]
+key = "ammonia_soda"
+branch = "chemistry"
+year = 1865
+after = ["alkali_works"]
+in_use = [["salt"], ["limestone", "lime"]]
+craft = "alkalis"
+wikipedia = "Solvay process"
+mark = "unchecked"
+source = "From memory: Solvay, 1865."
+
+[[idea]]
+key = "dynamite"
+branch = "chemistry"
+year = 1867
+after = ["lead_chamber_acid"]
+in_use = [["explosives", "saltpetre"], ["sulphuric_acid"]]
+craft = "explosives"
+wikipedia = "Dynamite"
+mark = "unchecked"
+source = "From memory: Nobel, 1867."
+
+[[idea]]
+key = "by_product_oven"
+branch = "chemistry"
+year = 1882
+after = ["coke_iron"]
+in_use = [["coal", "coking_coal"], ["steel", "wrought_iron", "firebrick"]]
+craft = "gas"
+wikipedia = "Coke"
+mark = "unchecked"
+source = "From memory: Ovens that catch the gas and the tar, by Carvès and Simon, about 1882."
+
+[[idea]]
+key = "salt_electrolysis"
+branch = "chemistry"
+year = 1892
+after = ["power_station"]
+in_use = [["electricity"], ["salt"]]
+craft = "electric_chemistry"
+wikipedia = "Chloralkali process"
+mark = "unchecked"
+source = "From memory: The first works that split brine by current, about 1892."
+
+[[idea]]
+key = "contact_acid"
+branch = "chemistry"
+year = 1898
+after = ["lead_chamber_acid"]
+in_use = [["sulphuric_acid"]]
+craft = "acids"
+wikipedia = "Contact process"
+mark = "unchecked"
+source = "From memory: Known since 1831, made to pay by BASF about 1898."
+
+[[idea]]
+key = "ammonia_from_air"
+branch = "chemistry"
+year = 1913
+after = ["cheap_steel", "soil_chemistry"]
+in_use = [["steel"], ["fertiliser", "explosives"]]
+craft = "high_pressure"
+wikipedia = "Haber process"
+mark = "unchecked"
+source = "From memory: Haber and Bosch at Oppau, 1913."
+
+[[idea]]
+key = "oil_from_coal"
+branch = "chemistry"
+year = 1927
+after = ["ammonia_from_air"]
+in_use = [["coal", "brown_coal", "coking_coal"], ["steel"]]
+craft = "high_pressure"
+wikipedia = "Coal liquefaction"
+mark = "unchecked"
+source = "From memory: Leuna, 1927."
+
+[[idea]]
+key = "plastics"
+branch = "chemistry"
+year = 1935
+after = ["ammonia_from_air"]
+in_use = [["electricity"], ["crude_oil", "natural_gas", "coal_tar", "coke"]]
+craft = "plastics"
+wikipedia = "Plastic"
+mark = "unchecked"
+source = "From memory: PVC sold from about 1933, polyethylene found in 1933 and made from 1939. The design page has about 1940."
+
+[[idea]]
+key = "synthetic_rubber"
+branch = "chemistry"
+year = 1937
+after = ["vulcanising", "plastics"]
+in_use = [["electricity"], ["crude_oil", "natural_gas", "coke", "coal"]]
+craft = "rubber"
+wikipedia = "Synthetic rubber"
+mark = "unchecked"
+source = "From memory: Buna S, made in quantity from 1937."
+
+[[idea]]
+key = "oil_cracking"
+branch = "chemistry"
+year = 1942
+after = ["oil_still", "plastics"]
+in_use = [["petrol", "diesel", "fuel_oil"]]
+craft = "oil"
+wikipedia = "Fluid catalytic cracking"
+mark = "unchecked"
+source = "From memory: The first fluid catalytic cracker, 1942; cracking by heat alone from 1913."

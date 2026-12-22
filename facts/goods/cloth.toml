@@ -1,0 +1,1913 @@
+# Fibres, yarn, cloth and dress: the goods, the ways of making them, and the plants (design
+# pages 6, 7). How the numbers are reckoned stands at the head of food.toml.
+#
+# YARN. A weaver of woollens cannot use cotton yarn, so there are three yarns with recipes of
+# their own: `wool_yarn`, `linen_yarn` (flax and hemp) and `cotton_yarn` (cotton, and
+# later polyester). `yarn` is thread and twine doubled from whichever of them is cheapest:
+# for sewing, wicks, nets, sheaves and sacks.
+#
+# SPINNING is what made cloth dear. Hours for a tonne of cotton yarn of middling count,
+# carding and all:
+#
+#   wheel at home   70,000     about 0.15 kg in a day of ten hours
+#   jenny           24,000     a wheel's work eight times over, but the carding is by hand
+#   water frame     11,000     a mill of a thousand spindles and fifty hands, half of them young
+#   mule, 1830s      4,300     Ellison: 1,546 lb a hand a year in 1830, 2,754 in 1845
+#   mule, 1880s      1,200     Ellison: 5,520 lb a hand in 1881
+#   ring, 1950         380
+#   rotor, 2000         45
+#
+# Weaving, a tonne of plain cotton cloth: 14,000 hours on a hand loom (two pieces of 24
+# yards and 5.5 lb in a week of seventy hours), 2,900 on the looms of 1830, 1,250 in
+# 1890, 240 in 1950, 45 in 2000. These are from memory of Ellison, Chapman and Baines.
+#
+# A tonne of cloth, at 150 to 400 grams a square metre, is 2,500 to 6,500 square metres,
+# and dresses some 300 people.
+#
+# FINISHING. Bleaching, fulling, dyeing and pressing are in the recipe of the cloth, because the
+# grey cloth seldom changes hands in a small town; the weaving shed holds a dye house of
+# its own size. By-ways with plant dyes and with dyes from tar stand side by side.
+
+# ================================================================ fibres
+
+[[good]]
+key = "wool"
+family = "cloth"
+weight_kg = 1000
+bulk_m3 = 5.0
+half_spoiled_days = 2500
+travels = "sacks"
+wikipedia = "Wool"
+mark = "unchecked"
+source = "in the grease, a third of it fat and dirt; a pressed sack, 200 kg a cubic metre. Moths"
+
+[[good]]
+key = "flax"
+family = "cloth"
+weight_kg = 1000
+bulk_m3 = 4.0
+travels = "sacks"
+wikipedia = "Flax"
+mark = "unchecked"
+source = "scutched fibre"
+
+[[good]]
+key = "hemp"
+family = "cloth"
+weight_kg = 1000
+bulk_m3 = 4.0
+travels = "sacks"
+wikipedia = "Hemp"
+mark = "unchecked"
+source = "cleaned fibre"
+
+[[good]]
+key = "seed_cotton"
+family = "cloth"
+weight_kg = 1000
+bulk_m3 = 6.0
+half_spoiled_days = 1200
+travels = "sacks"
+wikipedia = "Cotton"
+mark = "unchecked"
+source = "as picked: a third lint, two thirds seed"
+
+[[good]]
+key = "cotton"
+family = "cloth"
+weight_kg = 1000
+bulk_m3 = 2.5
+travels = "sacks"
+wikipedia = "Cotton"
+mark = "unchecked"
+source = "lint in a pressed bale, 400 kg a cubic metre"
+
+[[good]]
+key = "raw_silk"
+family = "cloth"
+weight_kg = 1000
+bulk_m3 = 3.0
+travels = "boxed"
+wikipedia = "Silk"
+mark = "unchecked"
+source = "reeled, with its gum. Comes reeled from the farm (living/crops.toml)"
+
+[[recipe]]
+key = "cotton.churka"
+makes = { cotton = 1.0, cottonseed = 2.05 }
+takes = { seed_cotton = 3.1 }
+hours = { tending = 4200 }
+at_home = true
+wears = { timber = 0.01 }
+mark = "unchecked"
+source = "two small rollers turned by hand, as in India time out of mind: 2.4 kg of lint in a day. With the fingers alone it is half a kilogram"
+
+[[recipe]]
+key = "cotton.saw_gin"
+makes = { cotton = 1.0, cottonseed = 2.05 }
+takes = { seed_cotton = 3.12 }
+hours = { tending = 75, hauling = 12, judging = 1 }
+moves = [{ tonnes = 6, along_m = 40, up_m = 2 }]
+craft = "machine_hand"
+power_kwh = 60
+plant = "gin_house"
+runs_a_year = 60
+wears = { cotton_gin = 0.0008 }
+joins = true
+knows = ["cotton_gin"]
+mark = "unchecked"
+source = "forty saws turned by two mules, 400 kg of lint a day and three or four hands, with a press for the bales; from memory of about 1820"
+
+[[recipe]]
+key = "cotton.gin_house"
+makes = { cotton = 1.0, cottonseed = 2.05 }
+takes = { seed_cotton = 3.1 }
+hours = { tending = 11, judging = 0.5 }
+moves = [{ tonnes = 3, along_m = 40, up_m = 2 }]
+craft = "machine_hand"
+power_kwh = 75
+plant = "gin_house"
+runs_a_year = 600
+wears = { cotton_gin = 0.0004, sheet_tinplate = 0.0005 }
+joins = true
+knows = ["cotton_gin", "high_pressure_engine", "machine_shop"]
+mark = "unchecked"
+source = "four gins in a row, cotton moved by a fan, a steam press; from memory of about 1900"
+
+[[recipe]]
+key = "cotton.gin_line"
+makes = { cotton = 1.0, cottonseed = 1.98 }
+takes = { seed_cotton = 3.05 }
+hours = { tending = 1.4, judging = 0.1 }
+craft = "machine_hand"
+moves = [{ tonnes = 1, along_m = 60, up_m = 2 }]
+heat_mj = 700
+heat_c = 120
+power_kwh = 200
+plant = "gin_house"
+runs_a_year = 5000
+wears = { cotton_gin = 0.0002, polyethylene = 0.002 }
+joins = true
+knows = ["cotton_gin", "induction_motor", "moving_line"]
+mark = "unchecked"
+source = "with a dryer and cleaners, thirty bales an hour; from memory of about 1990"
+
+# ---------------------------------------------------------------- threads out of a works
+
+[[good]]
+key = "nylon"
+family = "cloth"
+weight_kg = 1000
+bulk_m3 = 2.0
+travels = "boxed"
+common = 1950
+wikipedia = "Nylon"
+mark = "unchecked"
+source = "wound on bobbins"
+
+[[good]]
+key = "polyester"
+family = "cloth"
+weight_kg = 1000
+bulk_m3 = 2.2
+travels = "boxed"
+common = 1970
+wikipedia = "Polyester"
+mark = "unchecked"
+source = "threads, or cut to the length of cotton"
+
+[[recipe]]
+key = "nylon.oil"
+makes = { nylon = 1.0 }
+takes = { petrol = 1.15, ammonia = 0.35, hydrogen = 0.06 }
+hours = { tending = 24, judging = 3 }
+moves = [{ tonnes = 1.2, along_m = 100, up_m = 3 }]
+craft = "machine_hand"
+heat_mj = 75000
+heat_c = 290
+power_kwh = 2600
+plant = "fibre_works"
+runs_a_year = 10000
+wears = { stainless_steel = 0.001, cobalt = 0.00005 }
+water_m3 = 60
+days = 5
+knows = ["nylon", "oil_cracking"]
+mark = "unchecked"
+source = "benzene from light oil to its two halves, joined, melted and drawn. The nitrogen comes in as ammonia. Hours as remembered of works about 1970; Du Pont's first took five times as many"
+
+[[recipe]]
+key = "nylon.coal_tar"
+makes = { nylon = 1.0, asphalt = 4.0 }
+takes = { coal_tar = 6.5, ammonia = 0.36, hydrogen = 0.08 }
+hours = { tending = 95, judging = 9 }
+moves = [{ tonnes = 8, along_m = 100, up_m = 4 }]
+craft = "machine_hand"
+heat_mj = 140000
+heat_c = 350
+power_kwh = 4200
+plant = "fibre_works"
+runs_a_year = 5000
+wears = { stainless_steel = 0.002 }
+water_m3 = 120
+days = 8
+knows = ["nylon"]
+mark = "unchecked"
+source = "the first way, 1940: phenol and benzene out of coal tar, of which they are a fifth. What is left is pitch"
+
+[[recipe]]
+key = "polyester.oil"
+makes = { polyester = 1.0 }
+takes = { ethylene = 0.24, petrol = 0.72 }
+hours = { tending = 11, judging = 1.5 }
+moves = [{ tonnes = 1.2, along_m = 100, up_m = 3 }]
+craft = "machine_hand"
+heat_mj = 38000
+heat_c = 290
+power_kwh = 1500
+plant = "fibre_works"
+runs_a_year = 20000
+wears = { stainless_steel = 0.0007, antimony = 0.0003, cobalt = 0.00003 }
+water_m3 = 25
+days = 3
+knows = ["polyester"]
+mark = "unchecked"
+source = "0.86 t of terephthalic acid and 0.34 of glycol, which between them hold 0.4 t of oxygen from the air and give off some water. From memory of about 1990"
+
+[[recipe]]
+key = "polyester.again"
+makes = { polyester = 1.0 }
+takes = { rags = 1.35 }
+hours = { tending = 9, judging = 0.6 }
+moves = [{ tonnes = 2.4, along_m = 100, up_m = 3 }]
+craft = "machine_hand"
+heat_mj = 14000
+heat_c = 290
+power_kwh = 900
+plant = "fibre_works"
+runs_a_year = 14000
+wears = { stainless_steel = 0.0007 }
+water_m3 = 8
+days = 2
+knows = ["polyester", "computer_works", "industrial_robot"]
+mark = "chosen"
+source = "old clothes and bottles sorted by machine, taken apart and spun again. A guess: hardly done yet, and it waits on cheap sorting more than on chemistry"
+
+# ================================================================ yarn
+
+[[good]]
+key = "wool_yarn"
+family = "cloth"
+weight_kg = 1000
+bulk_m3 = 4.0
+half_spoiled_days = 4000
+travels = "sacks"
+wikipedia = "Yarn"
+mark = "unchecked"
+source = "in hanks. Also knitted at home into stockings, which stand under clothes"
+
+[[good]]
+key = "linen_yarn"
+family = "cloth"
+weight_kg = 1000
+bulk_m3 = 2.8
+travels = "sacks"
+wikipedia = "Linen"
+mark = "unchecked"
+source = "of flax or hemp, in hanks"
+
+[[good]]
+key = "cotton_yarn"
+family = "cloth"
+weight_kg = 1000
+bulk_m3 = 3.0
+travels = "sacks"
+wikipedia = "Yarn"
+mark = "unchecked"
+source = "cotton, or cotton and polyester"
+
+[[good]]
+key = "yarn"
+family = "cloth"
+weight_kg = 1000
+bulk_m3 = 2.5
+travels = "sacks"
+serves = { home_things = 150 }
+wikipedia = "Thread (yarn)"
+mark = "unchecked"
+source = "sewing thread, wicks, twine, netting; a reel of it is a small thing of the house, about six kilograms a year of them to one plain thing"
+
+[[recipe]]
+key = "wool_yarn.wheel"
+makes = { wool_yarn = 1.0 }
+takes = { wool = 1.6 }
+hours = { tending = 30000 }
+craft = "spinner"
+at_home = true
+wears = { spinning_wheel = 0.4, tallow = 0.04 }
+water_m3 = 30
+mark = "unchecked"
+source = "sorted, washed, carded or combed by hand (8,000) and spun on the great wheel, half a kilogram of coarse yarn in a day (22,000). Washed in stale urine, as it was, so nothing has to be bought for it. Grease and dirt are the difference in weight"
+
+[[recipe]]
+key = "wool_yarn.jenny"
+makes = { wool_yarn = 1.0 }
+takes = { wool = 1.6 }
+hours = { tending = 9500 }
+craft = "machine_hand"
+power_kwh = 250
+plant = "workshop"
+runs_a_year = 1.0
+wears = { spinning_jenny = 0.16, soap = 0.02, tallow = 0.05 }
+water_m3 = 30
+knows = ["spinning_jenny"]
+instead = { soap = { hours = { hauling = 100 } } }
+mark = "unchecked"
+source = "a clothier's shop of about 1790: carding engines turned by a horse or a stream, a slubbing frame, jennies of forty spindles. Without soap it is washed in stale urine, as at home, and somebody goes from door to door for it; the hours are a guess"
+
+[[recipe]]
+key = "wool_yarn.mill"
+makes = { wool_yarn = 1.0 }
+takes = { wool = 1.55 }
+hours = { tending = 1900, judging = 25 }
+moves = [{ tonnes = 5, along_m = 60, up_m = 8 }]
+craft = "machine_hand"
+heat_mj = 9000
+heat_c = 80
+power_kwh = 2200
+plant = "spinning_mill_steam"
+runs_a_year = 160
+wears = { machinery = 0.01, soap = 0.05, vegetable_oil = 0.04, leather = 0.001 }
+water_m3 = 80
+joins = true
+knows = ["spinning_mill", "spinning_mule", "machine_shop"]
+instead = { soap = { hours = { hauling = 100 } } }
+mark = "unchecked"
+source = "Yorkshire about 1860: self-acting mules, washing by machine. Without soap in stale urine, as at home; the hours are a guess"
+
+[[recipe]]
+key = "wool_yarn.ring"
+makes = { wool_yarn = 1.0 }
+takes = { wool = 1.5 }
+hours = { tending = 320, judging = 8 }
+moves = [{ tonnes = 3, along_m = 80, up_m = 6 }]
+craft = "machine_hand"
+heat_mj = 14000
+heat_c = 80
+power_kwh = 3600
+plant = "spinning_mill_steam"
+runs_a_year = 260
+wears = { machinery = 0.008, detergent = 0.02 }
+water_m3 = 50
+joins = true
+knows = ["spinning_mill", "induction_motor"]
+mark = "unchecked"
+source = "from memory of about 1955"
+
+[[recipe]]
+key = "linen_yarn.wheel"
+makes = { linen_yarn = 1.0, rags = 0.12 }
+takes = { flax = 1.25 }
+hours = { tending = 38000 }
+craft = "spinner"
+at_home = true
+wears = { spinning_wheel = 0.6 }
+water_m3 = 5
+mark = "unchecked"
+source = "hackled by hand and spun wet on the small wheel, a quarter of a kilogram in a day. The tow that falls out is spun coarse or goes to the paper mill, and stands with the rags"
+
+[[recipe]]
+key = "linen_yarn.hemp"
+makes = { linen_yarn = 1.0, rags = 0.25 }
+takes = { hemp = 1.4 }
+hours = { tending = 30000 }
+craft = "spinner"
+at_home = true
+wears = { spinning_wheel = 0.5 }
+water_m3 = 5
+mark = "unchecked"
+source = "coarser than flax and quicker to spin, but more of it falls out as tow: for sacking, sails and working shirts. The game does not tell it from flax, which will make hemp look better than it was"
+
+[[recipe]]
+key = "linen_yarn.mill"
+makes = { linen_yarn = 1.0, rags = 0.15 }
+takes = { flax = 1.25 }
+hours = { tending = 2300, judging = 25 }
+moves = [{ tonnes = 5, along_m = 60, up_m = 8 }]
+craft = "machine_hand"
+heat_mj = 7000
+heat_c = 95
+power_kwh = 2600
+plant = "spinning_mill_steam"
+runs_a_year = 130
+wears = { machinery = 0.012 }
+water_m3 = 60
+joins = true
+knows = ["spinning_mill", "machine_shop", "high_pressure_engine"]
+mark = "unchecked"
+source = "spun wet through hot water, Leeds and Belfast from about 1828"
+
+[[recipe]]
+key = "linen_yarn.mill_hemp"
+makes = { linen_yarn = 1.0, rags = 0.12 }
+takes = { hemp = 1.22 }
+hours = { tending = 1200, judging = 15 }
+moves = [{ tonnes = 5, along_m = 60, up_m = 8 }]
+craft = "machine_hand"
+heat_mj = 4000
+heat_c = 95
+power_kwh = 1900
+plant = "spinning_mill_steam"
+runs_a_year = 220
+wears = { machinery = 0.01, vegetable_oil = 0.03 }
+water_m3 = 30
+joins = true
+knows = ["spinning_mill", "machine_shop", "high_pressure_engine"]
+mark = "unchecked"
+source = "nearest kin: linen_yarn.mill, and the jute mills of Dundee"
+
+[[recipe]]
+key = "linen_yarn.ring"
+makes = { linen_yarn = 1.0, rags = 0.12 }
+takes = { flax = 1.2 }
+hours = { tending = 420, judging = 8 }
+moves = [{ tonnes = 3, along_m = 80, up_m = 6 }]
+craft = "machine_hand"
+heat_mj = 9000
+heat_c = 95
+power_kwh = 4200
+plant = "spinning_mill_steam"
+runs_a_year = 220
+wears = { machinery = 0.008 }
+water_m3 = 50
+joins = true
+knows = ["spinning_mill", "induction_motor"]
+mark = "unchecked"
+source = "nearest kin: wool_yarn.ring"
+
+[[recipe]]
+key = "cotton_yarn.wheel"
+makes = { cotton_yarn = 1.0, rags = 0.06 }
+takes = { cotton = 1.12 }
+hours = { tending = 70000 }
+craft = "spinner"
+at_home = true
+wears = { spinning_wheel = 1.1 }
+mark = "unchecked"
+source = "some 14,000 yards to the pound at 350 an hour, and as much again for a third of it in carding by hand; coarse wefts take half"
+
+[[recipe]]
+key = "cotton_yarn.jenny"
+makes = { cotton_yarn = 1.0, rags = 0.08 }
+takes = { cotton = 1.14 }
+hours = { tending = 24000 }
+craft = "spinner"
+at_home = true
+wears = { spinning_jenny = 0.35 }
+knows = ["spinning_jenny"]
+mark = "unchecked"
+source = "in the weaver's own house: sixteen to forty spindles do eight wheels' work, but carding and roving still go by hand. The hand trade's craft, although a machine is worn, so a helper `spinning_jenny` may count some of this twice"
+
+[[recipe]]
+key = "cotton_yarn.water_frame"
+makes = { cotton_yarn = 1.0, rags = 0.1 }
+takes = { cotton = 1.14 }
+hours = { tending = 9800, judging = 60 }
+moves = [{ tonnes = 6, along_m = 40, up_m = 8 }]
+craft = "machine_hand"
+power_kwh = 1300
+plant = "spinning_mill_water"
+runs_a_year = 25
+wears = { leather = 0.004, tallow = 0.01 }
+joins = true
+knows = ["water_frame", "spinning_mill"]
+mark = "unchecked"
+source = "Cromford's children: a thousand spindles, 22 to 25 kg a spindle and year, fifty to seventy hands for 3,700 hours. The crew of the mill comes on top"
+
+[[recipe]]
+key = "cotton_yarn.mule"
+makes = { cotton_yarn = 1.0, rags = 0.1 }
+takes = { cotton = 1.14 }
+hours = { tending = 4000, judging = 30 }
+moves = [{ tonnes = 5, along_m = 60, up_m = 10 }]
+craft = "machine_hand"
+power_kwh = 2000
+plant = "spinning_mill_steam"
+runs_a_year = 130
+wears = { machinery = 0.012, leather = 0.002, vegetable_oil = 0.01 }
+joins = true
+knows = ["spinning_mill", "spinning_mule", "rotary_engine"]
+mark = "unchecked"
+source = "Lancashire about 1830, from Ellison's pounds of yarn a hand and year"
+
+[[recipe]]
+key = "cotton_yarn.self_acting"
+makes = { cotton_yarn = 1.0, rags = 0.09 }
+takes = { cotton = 1.12 }
+hours = { tending = 1150, judging = 14 }
+moves = [{ tonnes = 4, along_m = 80, up_m = 10 }]
+craft = "machine_hand"
+power_kwh = 2400
+plant = "spinning_mill_steam"
+runs_a_year = 190
+wears = { machinery = 0.01, leather = 0.001, lubricating_oil = 0.01 }
+joins = true
+knows = ["spinning_mill", "spinning_mule", "machine_shop", "cheap_steel"]
+mark = "unchecked"
+source = "Lancashire about 1880, from Ellison"
+
+[[recipe]]
+key = "cotton_yarn.ring"
+makes = { cotton_yarn = 1.0, rags = 0.09 }
+takes = { cotton = 1.11 }
+hours = { tending = 350, judging = 7 }
+moves = [{ tonnes = 3, along_m = 80, up_m = 5 }]
+craft = "machine_hand"
+power_kwh = 3200
+plant = "spinning_mill_steam"
+runs_a_year = 300
+wears = { machinery = 0.007, lubricating_oil = 0.006 }
+joins = true
+knows = ["spinning_mill", "induction_motor", "machine_shop"]
+mark = "unchecked"
+source = "from memory of about 1950: 38 operative hours for 100 kg"
+
+[[recipe]]
+key = "cotton_yarn.blended"
+makes = { cotton_yarn = 1.0, rags = 0.04 }
+takes = { cotton = 0.5, polyester = 0.56 }
+hours = { tending = 300, judging = 7 }
+moves = [{ tonnes = 3, along_m = 80, up_m = 5 }]
+craft = "machine_hand"
+power_kwh = 3000
+plant = "spinning_mill_steam"
+runs_a_year = 320
+wears = { machinery = 0.007, lubricating_oil = 0.004 }
+joins = true
+knows = ["spinning_mill", "induction_motor", "polyester"]
+mark = "unchecked"
+source = "half and half, for shirts that need no iron; from memory of about 1970"
+
+[[recipe]]
+key = "cotton_yarn.polyester"
+makes = { cotton_yarn = 1.0 }
+takes = { polyester = 1.03 }
+hours = { tending = 40, judging = 2 }
+moves = [{ tonnes = 2, along_m = 80, up_m = 4 }]
+craft = "machine_hand"
+power_kwh = 2900
+plant = "spinning_mill_steam"
+runs_a_year = 900
+wears = { machinery = 0.005, lubricating_oil = 0.002 }
+joins = true
+knows = ["spinning_mill", "polyester", "microprocessor"]
+mark = "unchecked"
+source = "nearest kin: cotton_yarn.rotor; the only way for a region with no cotton field"
+
+[[recipe]]
+key = "cotton_yarn.rotor"
+makes = { cotton_yarn = 1.0, rags = 0.08 }
+takes = { cotton = 1.1 }
+hours = { tending = 42, judging = 2 }
+moves = [{ tonnes = 2, along_m = 80, up_m = 4 }]
+craft = "machine_hand"
+power_kwh = 3300
+plant = "spinning_mill_steam"
+runs_a_year = 900
+wears = { machinery = 0.005, lubricating_oil = 0.002 }
+joins = true
+knows = ["spinning_mill", "induction_motor", "microprocessor"]
+mark = "unchecked"
+source = "from memory of about 2000: 3 to 5 operative hours for 100 kg, ends joined by themselves"
+
+[[recipe]]
+key = "yarn.linen"
+makes = { yarn = 1.0 }
+takes = { linen_yarn = 1.02 }
+hours = { tending = 700 }
+at_home = true
+wears = { beeswax = 0.005 }
+mark = "unchecked"
+source = "two or three threads twisted together on a wheel or a hand frame, about 1.5 kg an hour of twine and a tenth of that of fine thread"
+
+[[recipe]]
+key = "yarn.wool"
+makes = { yarn = 1.0 }
+takes = { wool_yarn = 1.02 }
+hours = { tending = 700 }
+at_home = true
+mark = "unchecked"
+source = "as yarn.linen; for a country with neither flax nor cotton"
+
+[[recipe]]
+key = "yarn.cotton"
+makes = { yarn = 1.0 }
+takes = { cotton_yarn = 1.02 }
+hours = { tending = 700 }
+at_home = true
+mark = "unchecked"
+source = "as yarn.linen"
+
+[[recipe]]
+key = "yarn.mill_linen"
+makes = { yarn = 1.0 }
+takes = { linen_yarn = 1.01 }
+hours = { tending = 110, judging = 3 }
+craft = "machine_hand"
+power_kwh = 500
+plant = "spinning_mill_steam"
+runs_a_year = 600
+wears = { machinery = 0.002 }
+joins = true
+knows = ["spinning_mill", "machine_shop"]
+mark = "unchecked"
+source = "twisting frames; nearest kin: the ring frame at coarse counts"
+
+[[recipe]]
+key = "yarn.mill_cotton"
+makes = { yarn = 1.0 }
+takes = { cotton_yarn = 1.01 }
+hours = { tending = 110, judging = 3 }
+craft = "machine_hand"
+power_kwh = 500
+plant = "spinning_mill_steam"
+runs_a_year = 600
+wears = { machinery = 0.002 }
+joins = true
+knows = ["spinning_mill", "machine_shop"]
+mark = "unchecked"
+source = "as yarn.mill_linen: Paisley thread"
+
+[[recipe]]
+key = "yarn.nylon"
+makes = { yarn = 1.0 }
+takes = { nylon = 1.02 }
+hours = { tending = 35, judging = 1 }
+craft = "machine_hand"
+power_kwh = 600
+plant = "spinning_mill_steam"
+runs_a_year = 900
+wears = { machinery = 0.002 }
+joins = true
+knows = ["nylon", "spinning_mill", "induction_motor"]
+mark = "unchecked"
+source = "thread, nets and lines that do not rot"
+
+# ================================================================ dyes
+
+[[good]]
+key = "plant_dyes"
+family = "cloth"
+weight_kg = 1000
+bulk_m3 = 1.6
+half_spoiled_days = 2500
+travels = "boxed"
+wikipedia = "Natural dye"
+mark = "unchecked"
+source = "madder, weld, woad and indigo, counted as strong extract; from the farm (living/crops.toml)"
+
+[[good]]
+key = "coal_tar_dyes"
+family = "cloth"
+weight_kg = 1000
+bulk_m3 = 1.4
+travels = "boxed"
+common = 1875
+wikipedia = "Synthetic colorant"
+mark = "unchecked"
+source = "powder in tins"
+
+[[recipe]]
+key = "coal_tar_dyes.tar"
+makes = { coal_tar_dyes = 1.0, asphalt = 5.0 }
+takes = { coal_tar = 7.5, sulphuric_acid = 1.8, saltpetre = 0.5, hydrochloric_acid = 0.8, soda_potash = 0.5 }
+hours = { tending = 420, judging = 60 }
+moves = [{ tonnes = 14, along_m = 80, up_m = 4 }]
+craft = "machine_hand"
+heat_mj = 90000
+heat_c = 250
+power_kwh = 700
+plant = "dye_works"
+runs_a_year = 400
+wears = { cast_iron = 0.02 }
+water_m3 = 250
+days = 20
+knows = ["coal_tar_dyes", "lead_chamber_acid"]
+mark = "unchecked"
+source = "Hochst and Ludwigshafen about 1885: benzene, naphthalene and anthracene are a sixth of the tar, the rest is pitch; many steps, each with acid. The hours are a guess from hands and tonnes"
+
+[[recipe]]
+key = "coal_tar_dyes.oil"
+makes = { coal_tar_dyes = 1.0 }
+takes = { petrol = 1.1, sulphuric_acid = 0.9, ammonia = 0.15, chlorine_bleach = 0.3, soda_potash = 0.4 }
+hours = { tending = 70, judging = 25 }
+moves = [{ tonnes = 4, along_m = 80, up_m = 4 }]
+craft = "machine_hand"
+heat_mj = 60000
+heat_c = 250
+power_kwh = 1500
+plant = "dye_works"
+runs_a_year = 2000
+wears = { stainless_steel = 0.002 }
+water_m3 = 120
+days = 10
+knows = ["coal_tar_dyes", "oil_cracking", "contact_acid"]
+mark = "unchecked"
+source = "the same colours from oil, about 1970; nearest kin: coal_tar_dyes.tar"
+
+# ================================================================ cloth
+
+[[good]]
+key = "woollen_cloth"
+family = "cloth"
+weight_kg = 1000
+bulk_m3 = 4.0
+half_spoiled_days = 4000
+travels = "sacks"
+serves = { home_things = 400 }
+lasts_years = 10
+wikipedia = "Woolen"
+mark = "unchecked"
+source = "about 2,500 square metres; as blankets 400 of 2.5 kg"
+
+[[good]]
+key = "linen"
+family = "cloth"
+weight_kg = 1000
+bulk_m3 = 2.8
+travels = "sacks"
+serves = { home_things = 700 }
+lasts_years = 8
+wikipedia = "Linen"
+mark = "unchecked"
+source = "about 5,000 square metres; as sheets and tablecloths 700 of 1.4 kg"
+
+[[good]]
+key = "cotton_cloth"
+family = "cloth"
+weight_kg = 1000
+bulk_m3 = 3.0
+travels = "sacks"
+serves = { home_things = 700 }
+lasts_years = 6
+common = 1800
+wikipedia = "Cotton"
+mark = "unchecked"
+source = "about 6,500 square metres; as sheets, towels and curtains 700"
+
+[[good]]
+key = "silk_cloth"
+family = "cloth"
+weight_kg = 1000
+bulk_m3 = 3.0
+travels = "boxed"
+serves = { pleasure = 2000 }
+wikipedia = "Silk"
+mark = "chosen"
+source = "ribbons, scarves and gowns: half a kilogram, a gown, is set equal to one evening out. It lasts longer, and nobody needs many. What imitates silk is counted as synthetic cloth"
+
+[[good]]
+key = "nylon_cloth"
+family = "cloth"
+weight_kg = 1000
+bulk_m3 = 3.5
+travels = "sacks"
+serves = { home_things = 700 }
+lasts_years = 8
+common = 1950
+wikipedia = "Nylon"
+mark = "unchecked"
+source = "whatever is woven of threads that never grew: nylon, polyester, viscose; about 10,000 square metres, for curtains, tents, bags"
+
+[[good]]
+key = "canvas"
+family = "cloth"
+weight_kg = 1000
+bulk_m3 = 2.2
+half_spoiled_days = 4000
+travels = "sacks"
+wikipedia = "Canvas"
+mark = "unchecked"
+source = "about 1,700 square metres: sails, tents, sacks, covers"
+
+[[recipe]]
+key = "woollen_cloth.hand_loom"
+makes = { woollen_cloth = 1.0, rags = 0.04 }
+takes = { wool_yarn = 1.1, plant_dyes = 0.02 }
+hours = { tending = 11000, hauling = 400 }
+craft = "weaver"
+heat_mj = 25000
+heat_c = 95
+at_home = true
+wears = { hand_loom = 0.05, clay = 0.4 }
+water_m3 = 120
+days = 40
+mark = "unchecked"
+source = "a broadcloth of 32 kg took two men a fortnight, 250 hours; warping, fulling underfoot with fuller's earth, raising, shearing and dyeing half as much again"
+
+[[recipe]]
+key = "woollen_cloth.clothier"
+makes = { woollen_cloth = 1.0, rags = 0.04 }
+takes = { wool_yarn = 1.09, plant_dyes = 0.02 }
+hours = { tending = 9300, judging = 80 }
+craft = "weaver"
+heat_mj = 18000
+heat_c = 95
+power_kwh = 600
+plant = "dye_house"
+runs_a_year = 60
+wears = { hand_loom = 0.045, soap = 0.06, clay = 0.3 }
+water_m3 = 120
+days = 40
+instead = { soap = { takes = { clay = 0.1 }, hours = { tending = 60 } } }
+mark = "unchecked"
+source = "woven in cottages for a master who has the cloth fulled by hammers on a stream and dyed and sheared by men who do nothing else. Without soap with fuller's earth alone, as at home; the hours are a guess"
+
+[[recipe]]
+key = "woollen_cloth.power_loom"
+makes = { woollen_cloth = 1.0, rags = 0.05 }
+takes = { wool_yarn = 1.09, plant_dyes = 0.018 }
+hours = { tending = 1700, judging = 30 }
+moves = [{ tonnes = 5, along_m = 80, up_m = 2 }]
+craft = "machine_hand"
+heat_mj = 45000
+heat_c = 110
+power_kwh = 1900
+plant = "weaving_shed"
+runs_a_year = 90
+wears = { soap = 0.06, leather = 0.002 }
+water_m3 = 150
+days = 15
+joins = true
+knows = ["power_loom"]
+instead = { soap = { takes = { clay = 0.4 }, hours = { tending = 60 } } }
+mark = "unchecked"
+source = "Yorkshire about 1860; wool breaks more easily than cotton, so a weaver minds one or two looms. Without soap with fuller's earth, as at home; the hours are a guess"
+
+[[recipe]]
+key = "woollen_cloth.tar_dyed"
+makes = { woollen_cloth = 1.0, rags = 0.05 }
+takes = { wool_yarn = 1.08, coal_tar_dyes = 0.018 }
+hours = { tending = 1000, judging = 20 }
+moves = [{ tonnes = 5, along_m = 80, up_m = 2 }]
+craft = "machine_hand"
+heat_mj = 45000
+heat_c = 110
+power_kwh = 2200
+plant = "weaving_shed"
+runs_a_year = 130
+wears = { soap = 0.05, leather = 0.001, sulphuric_acid = 0.02 }
+water_m3 = 130
+days = 12
+joins = true
+knows = ["power_loom", "coal_tar_dyes", "cheap_steel"]
+mark = "unchecked"
+source = "from memory of about 1900"
+
+[[recipe]]
+key = "woollen_cloth.self_acting"
+makes = { woollen_cloth = 1.0, rags = 0.04 }
+takes = { wool_yarn = 1.06, coal_tar_dyes = 0.018 }
+hours = { tending = 170, judging = 9 }
+moves = [{ tonnes = 3, along_m = 100, up_m = 2 }]
+craft = "machine_hand"
+heat_mj = 40000
+heat_c = 110
+power_kwh = 3500
+plant = "weaving_shed"
+runs_a_year = 300
+wears = { detergent = 0.03 }
+water_m3 = 90
+days = 6
+joins = true
+knows = ["power_loom", "coal_tar_dyes", "induction_motor"]
+mark = "unchecked"
+source = "looms that change their own shuttles, from memory of about 1960"
+
+[[recipe]]
+key = "linen.hand_loom"
+makes = { linen = 1.0, rags = 0.05 }
+takes = { linen_yarn = 1.1 }
+hours = { tending = 11500, hauling = 500 }
+craft = "weaver"
+heat_mj = 20000
+heat_c = 100
+at_home = true
+wears = { hand_loom = 0.06, milk = 0.3 }
+water_m3 = 150
+days = 150
+mark = "unchecked"
+source = "ten metres of sheeting of 200 grams a square metre in a day of twelve hours, and warping; then a summer on the grass, boiled in lye from the ash of the hearth and laid in sour milk"
+
+[[recipe]]
+key = "linen.power_loom"
+makes = { linen = 1.0, rags = 0.05 }
+takes = { linen_yarn = 1.08 }
+hours = { tending = 1500, judging = 20 }
+moves = [{ tonnes = 5, along_m = 80, up_m = 2 }]
+craft = "machine_hand"
+heat_mj = 45000
+heat_c = 110
+power_kwh = 1900
+plant = "weaving_shed"
+runs_a_year = 90
+wears = { soda_potash = 0.12, chlorine_bleach = 0.08, sulphuric_acid = 0.03, flour = 0.05 }
+water_m3 = 180
+days = 20
+joins = true
+knows = ["power_loom", "alkali_works"]
+mark = "unchecked"
+source = "Belfast about 1870; bleached with chlorine in place of a summer"
+
+[[recipe]]
+key = "linen.self_acting"
+makes = { linen = 1.0, rags = 0.04 }
+takes = { linen_yarn = 1.06, coal_tar_dyes = 0.008 }
+hours = { tending = 190, judging = 9 }
+moves = [{ tonnes = 3, along_m = 100, up_m = 2 }]
+craft = "machine_hand"
+heat_mj = 40000
+heat_c = 130
+power_kwh = 3500
+plant = "weaving_shed"
+runs_a_year = 300
+wears = { soda_potash = 0.08, chlorine_bleach = 0.06, flour = 0.04 }
+water_m3 = 120
+days = 6
+joins = true
+knows = ["power_loom", "coal_tar_dyes", "induction_motor"]
+mark = "unchecked"
+source = "nearest kin: cotton_cloth.self_acting"
+
+[[recipe]]
+key = "cotton_cloth.hand_loom"
+makes = { cotton_cloth = 1.0, rags = 0.04 }
+takes = { cotton_yarn = 1.06, plant_dyes = 0.01 }
+hours = { tending = 15000, hauling = 300 }
+craft = "weaver"
+heat_mj = 30000
+heat_c = 100
+at_home = true
+wears = { hand_loom = 0.07, flour = 0.08 }
+water_m3 = 120
+days = 60
+mark = "unchecked"
+source = "two pieces of 24 yards, 5 kg together, in a week of seventy hours; warping, sizing, washing in ash lye and dyeing a tenth more"
+
+[[recipe]]
+key = "cotton_cloth.power_loom"
+makes = { cotton_cloth = 1.0, rags = 0.04 }
+takes = { cotton_yarn = 1.05, plant_dyes = 0.01 }
+hours = { tending = 2700, judging = 25 }
+moves = [{ tonnes = 5, along_m = 80, up_m = 2 }]
+craft = "machine_hand"
+heat_mj = 50000
+heat_c = 110
+power_kwh = 1500
+plant = "weaving_shed"
+runs_a_year = 60
+wears = { soda_potash = 0.08, chlorine_bleach = 0.06, flour = 0.1, leather = 0.002 }
+water_m3 = 160
+days = 12
+joins = true
+knows = ["power_loom", "alkali_works"]
+mark = "unchecked"
+source = "Baines: twenty pieces a week from four looms by a weaver with a child to help, 1833; bleaching and printing a fifth more"
+
+[[recipe]]
+key = "cotton_cloth.tar_dyed"
+makes = { cotton_cloth = 1.0, rags = 0.04 }
+takes = { cotton_yarn = 1.05, coal_tar_dyes = 0.012 }
+hours = { tending = 1150, judging = 16 }
+moves = [{ tonnes = 5, along_m = 80, up_m = 2 }]
+craft = "machine_hand"
+heat_mj = 50000
+heat_c = 120
+power_kwh = 1700
+plant = "weaving_shed"
+runs_a_year = 100
+wears = { soda_potash = 0.08, chlorine_bleach = 0.05, flour = 0.08, leather = 0.001 }
+water_m3 = 140
+days = 8
+joins = true
+knows = ["power_loom", "coal_tar_dyes", "cheap_steel"]
+mark = "unchecked"
+source = "Lancashire about 1890: four looms to a weaver, each a third quicker than in 1833 and at work all day"
+
+[[recipe]]
+key = "cotton_cloth.self_acting"
+makes = { cotton_cloth = 1.0, rags = 0.03 }
+takes = { cotton_yarn = 1.04, coal_tar_dyes = 0.015 }
+hours = { tending = 230, judging = 8 }
+moves = [{ tonnes = 3, along_m = 100, up_m = 2 }]
+craft = "machine_hand"
+heat_mj = 42000
+heat_c = 130
+power_kwh = 3000
+plant = "weaving_shed"
+runs_a_year = 300
+wears = { soda_potash = 0.06, chlorine_bleach = 0.04, flour = 0.06 }
+water_m3 = 100
+days = 5
+joins = true
+knows = ["power_loom", "coal_tar_dyes", "induction_motor"]
+mark = "unchecked"
+source = "looms that fill their own shuttles, forty and more to a weaver, from memory of about 1950"
+
+[[recipe]]
+key = "cotton_cloth.air_jet"
+makes = { cotton_cloth = 1.0, rags = 0.03 }
+takes = { cotton_yarn = 1.03, coal_tar_dyes = 0.02 }
+hours = { tending = 42, judging = 4 }
+moves = [{ tonnes = 2, along_m = 100, up_m = 2 }]
+craft = "machine_hand"
+heat_mj = 32000
+heat_c = 180
+power_kwh = 4800
+plant = "weaving_shed"
+runs_a_year = 900
+wears = { soda_potash = 0.04, chlorine_bleach = 0.02, flour = 0.04, detergent = 0.02 }
+water_m3 = 70
+days = 3
+joins = true
+knows = ["power_loom", "coal_tar_dyes", "induction_motor", "microprocessor"]
+mark = "unchecked"
+source = "threads shot across by air, 800 a minute; from memory of about 2000. The looms are those of the shed, three times as fast"
+
+[[recipe]]
+key = "silk_cloth.hand_loom"
+makes = { silk_cloth = 1.0 }
+takes = { raw_silk = 1.3, plant_dyes = 0.03 }
+hours = { tending = 52000 }
+craft = "weaver"
+heat_mj = 40000
+heat_c = 95
+at_home = true
+wears = { hand_loom = 0.25, vegetable_oil = 0.15 }
+water_m3 = 100
+days = 30
+mark = "unchecked"
+source = "Spitalfields and Lyon: throwing and winding 9,000, weaving some 4 metres of plain silk in a day. A quarter of the raw thread is gum that is boiled off with a soap of oil and hearth ash"
+
+[[recipe]]
+key = "silk_cloth.power_loom"
+makes = { silk_cloth = 1.0 }
+takes = { raw_silk = 1.3, coal_tar_dyes = 0.025 }
+hours = { tending = 5200, judging = 60 }
+moves = [{ tonnes = 3, along_m = 60, up_m = 3 }]
+craft = "machine_hand"
+heat_mj = 50000
+heat_c = 100
+power_kwh = 2600
+plant = "weaving_shed"
+runs_a_year = 35
+wears = { soap = 0.3 }
+water_m3 = 100
+days = 10
+joins = true
+knows = ["power_loom", "coal_tar_dyes", "spinning_mill"]
+mark = "unchecked"
+source = "thrown and woven by power, from memory of about 1890"
+
+[[recipe]]
+key = "nylon_cloth.woven"
+makes = { nylon_cloth = 1.0, rags = 0.02 }
+takes = { nylon = 1.03, coal_tar_dyes = 0.015 }
+hours = { tending = 260, judging = 8 }
+moves = [{ tonnes = 3, along_m = 80, up_m = 2 }]
+craft = "machine_hand"
+heat_mj = 25000
+heat_c = 200
+power_kwh = 3600
+plant = "weaving_shed"
+runs_a_year = 300
+wears = { detergent = 0.02 }
+water_m3 = 60
+days = 4
+joins = true
+knows = ["nylon", "power_loom", "induction_motor"]
+mark = "unchecked"
+source = "woven or knitted, from memory of about 1955"
+
+[[recipe]]
+key = "nylon_cloth.viscose"
+makes = { nylon_cloth = 1.0, rags = 0.02 }
+takes = { wood_pulp = 1.2, soda_potash = 0.75, sulphuric_acid = 1.0, sulphur = 0.2, coal_tar_dyes = 0.015 }
+hours = { tending = 520, judging = 14 }
+moves = [{ tonnes = 6, along_m = 80, up_m = 3 }]
+craft = "machine_hand"
+heat_mj = 75000
+heat_c = 180
+power_kwh = 7000
+plant = "weaving_shed"
+runs_a_year = 160
+wears = { detergent = 0.02, lead = 0.002, machinery = 0.01 }
+water_m3 = 500
+days = 8
+joins = true
+knows = ["wood_pulp", "contact_acid", "coal_tar_dyes", "power_loom"]
+mark = "unchecked"
+source = "artificial silk, from about 1905: wood dissolved and squeezed through fine holes, then woven. The second root of synthetic cloth, for a region without oil or coal tar. The spinning is folded in, and its share of walls is guessed by the runs"
+
+[[recipe]]
+key = "nylon_cloth.polyester"
+makes = { nylon_cloth = 1.0, rags = 0.02 }
+takes = { polyester = 1.03, coal_tar_dyes = 0.018 }
+hours = { tending = 45, judging = 4 }
+moves = [{ tonnes = 2, along_m = 80, up_m = 2 }]
+craft = "machine_hand"
+heat_mj = 24000
+heat_c = 200
+power_kwh = 4200
+plant = "weaving_shed"
+runs_a_year = 1100
+wears = { detergent = 0.02 }
+water_m3 = 45
+days = 3
+joins = true
+knows = ["polyester", "power_loom", "induction_motor", "microprocessor"]
+mark = "unchecked"
+source = "from memory of about 2000: water-jet looms and knitting machines"
+
+[[recipe]]
+key = "canvas.hand_loom"
+makes = { canvas = 1.0, rags = 0.03 }
+takes = { linen_yarn = 1.05 }
+hours = { tending = 2300, hauling = 100 }
+craft = "weaver"
+heat_mj = 5000
+heat_c = 95
+at_home = true
+wears = { hand_loom = 0.02, flour = 0.04 }
+water_m3 = 20
+days = 15
+mark = "unchecked"
+source = "a bolt of 38 yards and 20 kg in two and a half long days, with the warping"
+
+[[recipe]]
+key = "canvas.power_loom"
+makes = { canvas = 1.0, rags = 0.03 }
+takes = { linen_yarn = 1.04 }
+hours = { tending = 420, judging = 8 }
+moves = [{ tonnes = 4, along_m = 80, up_m = 2 }]
+craft = "machine_hand"
+heat_mj = 9000
+heat_c = 95
+power_kwh = 900
+plant = "weaving_shed"
+runs_a_year = 250
+wears = { soda_potash = 0.03, flour = 0.04 }
+water_m3 = 20
+days = 5
+joins = true
+knows = ["power_loom"]
+mark = "unchecked"
+source = "from memory of about 1870; nearest kin: cotton_cloth.power_loom, at eight times the weight for a metre"
+
+[[recipe]]
+key = "canvas.cotton_duck"
+makes = { canvas = 1.0, rags = 0.03 }
+takes = { cotton_yarn = 1.04 }
+hours = { tending = 160, judging = 5 }
+moves = [{ tonnes = 3, along_m = 80, up_m = 2 }]
+craft = "machine_hand"
+heat_mj = 9000
+heat_c = 95
+power_kwh = 1100
+plant = "weaving_shed"
+runs_a_year = 450
+wears = { flour = 0.04 }
+water_m3 = 15
+days = 4
+joins = true
+knows = ["power_loom", "machine_shop", "cheap_steel"]
+mark = "unchecked"
+source = "American sails and tents, from about 1860"
+
+[[recipe]]
+key = "canvas.polyester"
+makes = { canvas = 1.0 }
+takes = { polyester = 0.72, pvc = 0.32 }
+hours = { tending = 26, judging = 2 }
+moves = [{ tonnes = 2, along_m = 80, up_m = 2 }]
+craft = "machine_hand"
+heat_mj = 14000
+heat_c = 190
+power_kwh = 1300
+plant = "weaving_shed"
+runs_a_year = 1500
+water_m3 = 5
+days = 2
+joins = true
+knows = ["polyester", "plastics", "power_loom", "induction_motor"]
+mark = "unchecked"
+source = "lorry covers and tents of coated cloth, from about 1970"
+
+# ================================================================ leather, rope, rags
+
+[[good]]
+key = "leather"
+family = "cloth"
+weight_kg = 1000
+bulk_m3 = 2.0
+half_spoiled_days = 5000
+travels = "sacks"
+wikipedia = "Leather"
+mark = "unchecked"
+source = "sole and upper leather together, about 300 square metres"
+
+[[good]]
+key = "rope"
+family = "cloth"
+weight_kg = 1000
+bulk_m3 = 1.8
+half_spoiled_days = 3000
+travels = "loose"
+wikipedia = "Rope"
+mark = "unchecked"
+source = "in coils"
+
+[[good]]
+key = "rags"
+family = "cloth"
+weight_kg = 1000
+bulk_m3 = 4.0
+travels = "sacks"
+wikipedia = "Textile recycling"
+mark = "unchecked"
+source = "rags, tow, mill sweepings and waste paper, pressed: whatever a paper mill can beat to pulp"
+
+[[recipe]]
+key = "leather.home"
+makes = { leather = 1.0, cattle_feed = 0.04 }
+takes = { hides = 2.3, bark = 5.5 }
+hours = { tending = 1400, hauling = 250 }
+craft = "machine_hand"
+at_home = true
+wears = { lime = 0.12, tallow = 0.1 }
+water_m3 = 50
+days = 420
+mark = "unchecked"
+source = "a farmer's own pit; hair and flesh scraped off, a year in bark. Salted hides are more than half water. Lime may be wood ash"
+
+[[recipe]]
+key = "leather.oak_bark"
+makes = { leather = 1.0, cattle_feed = 0.05 }
+takes = { hides = 2.1, bark = 4.6 }
+hours = { tending = 640, hauling = 90, judging = 15 }
+moves = [{ tonnes = 24, along_m = 30, up_m = 2 }]
+craft = "machine_hand"
+power_kwh = 60
+plant = "tannery"
+runs_a_year = 60
+wears = { lime = 0.12, tallow = 0.12, vegetable_oil = 0.03 }
+water_m3 = 45
+days = 380
+mark = "unchecked"
+source = "tanner and currier together: some 250 hides a man and year, 3.5 t of leather; four to five pounds of bark for one of leather, and more than a year in the pits"
+
+[[recipe]]
+key = "leather.extract"
+makes = { leather = 1.0, cattle_feed = 0.05 }
+takes = { hides = 2.05, bark = 2.8 }
+hours = { tending = 260, hauling = 25, judging = 8 }
+moves = [{ tonnes = 16, along_m = 50, up_m = 2 }]
+craft = "machine_hand"
+heat_mj = 14000
+heat_c = 100
+power_kwh = 450
+plant = "tannery"
+runs_a_year = 160
+wears = { lime = 0.1, tallow = 0.08, vegetable_oil = 0.04, sulphuric_acid = 0.02 }
+water_m3 = 50
+days = 90
+knows = ["high_pressure_engine", "machine_shop"]
+mark = "unchecked"
+source = "tannin boiled out of bark and wood, hides split by machine and stirred; from memory of about 1890"
+
+[[recipe]]
+key = "leather.chrome"
+makes = { leather = 1.0, cattle_feed = 0.08 }
+takes = { hides = 2.6, chromite = 0.09, sulphuric_acid = 0.16, soda_potash = 0.09, salt = 0.12 }
+hours = { tending = 110, hauling = 8, judging = 5 }
+moves = [{ tonnes = 10, along_m = 60, up_m = 2 }]
+craft = "machine_hand"
+heat_mj = 22000
+heat_c = 180
+power_kwh = 1400
+plant = "tannery"
+runs_a_year = 500
+wears = { lime = 0.12, vegetable_oil = 0.08, coal_tar_dyes = 0.015 }
+water_m3 = 60
+days = 12
+knows = ["coal_tar_dyes", "contact_acid", "induction_motor"]
+mark = "unchecked"
+source = "chrome salts in turning drums, days in place of months; from about 1900, hours as remembered of about 1960. Thinner leather, so less for a hide"
+
+[[recipe]]
+key = "leather.plastic"
+makes = { leather = 1.0 }
+takes = { pvc = 0.62, cotton_cloth = 0.22, fuel_oil = 0.2 }
+hours = { tending = 24, judging = 2 }
+moves = [{ tonnes = 2, along_m = 80, up_m = 2 }]
+craft = "machine_hand"
+heat_mj = 9000
+heat_c = 190
+power_kwh = 700
+plant = "tannery"
+runs_a_year = 2500
+days = 2
+knows = ["plastics", "induction_motor"]
+mark = "unchecked"
+source = "cloth coated with soft plastic, for seats, bags and shoes; the oil stands for what makes it soft"
+
+[[recipe]]
+key = "rope.home"
+makes = { rope = 1.0, rags = 0.1 }
+takes = { hemp = 1.15 }
+hours = { tending = 700, hauling = 50 }
+craft = "spinner"
+at_home = true
+wears = { tools = 0.0002 }
+mark = "unchecked"
+source = "hackled and twisted by two with a hook and a board, 1.5 kg an hour of farm rope"
+
+[[recipe]]
+key = "rope.straw"
+makes = { rope = 1.0 }
+takes = { straw = 5.0 }
+hours = { tending = 1700 }
+craft = "spinner"
+at_home = true
+mark = "unchecked"
+source = "straw, bast or coconut fibre, for a land without hemp. It bears a quarter of what hemp does, so four tonnes of it, at 420 hours each, are counted as one"
+
+[[recipe]]
+key = "rope.walk"
+makes = { rope = 1.0, rags = 0.08 }
+takes = { hemp = 0.98, coal_tar = 0.13 }
+hours = { tending = 230, hauling = 30, judging = 5 }
+moves = [{ tonnes = 3, along_m = 300, up_m = 0 }]
+craft = "spinner"
+heat_mj = 2500
+heat_c = 100
+power_kwh = 10
+plant = "rope_walk"
+runs_a_year = 200
+wears = { tools = 0.0001 }
+days = 6
+mark = "unchecked"
+source = "spun backwards down a walk of 300 m, tarred, laid by a crowd at the winch. The tar is Stockholm tar out of a charcoal kiln, which is sold as tar"
+
+[[recipe]]
+key = "rope.machine"
+makes = { rope = 1.0, rags = 0.06 }
+takes = { hemp = 1.0, coal_tar = 0.1 }
+hours = { tending = 65, judging = 2 }
+moves = [{ tonnes = 3, along_m = 60, up_m = 2 }]
+craft = "machine_hand"
+heat_mj = 1500
+heat_c = 100
+power_kwh = 260
+plant = "rope_walk"
+runs_a_year = 800
+wears = { machinery = 0.001 }
+days = 2
+knows = ["high_pressure_engine", "machine_shop"]
+mark = "unchecked"
+source = "spinning and laying machines, from memory of about 1870"
+
+[[recipe]]
+key = "rope.iron_wire"
+makes = { rope = 1.0 }
+takes = { iron_wire = 0.95, hemp = 0.08 }
+hours = { tending = 36, judging = 2 }
+moves = [{ tonnes = 3, along_m = 60, up_m = 2 }]
+craft = "machine_hand"
+power_kwh = 120
+plant = "rope_walk"
+runs_a_year = 1200
+wears = { machinery = 0.0008, tallow = 0.02 }
+days = 2
+knows = ["wire_rope"]
+mark = "unchecked"
+source = "wire laid round a heart of hemp, from 1834. Weight for weight it bears more than hemp and lasts longer; where that matters a recipe asks for a rope by its pull"
+
+[[recipe]]
+key = "rope.nylon"
+makes = { rope = 1.0 }
+takes = { nylon = 1.02 }
+hours = { tending = 18, judging = 1 }
+moves = [{ tonnes = 2, along_m = 60, up_m = 2 }]
+craft = "machine_hand"
+power_kwh = 350
+plant = "rope_walk"
+runs_a_year = 2000
+wears = { machinery = 0.0006 }
+days = 1
+knows = ["nylon", "induction_motor"]
+mark = "unchecked"
+source = "from memory of about 1970"
+
+[[recipe]]
+key = "rope.polyethylene"
+makes = { rope = 1.0 }
+takes = { polyethylene = 1.03 }
+hours = { tending = 16, judging = 1 }
+moves = [{ tonnes = 2, along_m = 60, up_m = 2 }]
+craft = "machine_hand"
+heat_mj = 2500
+heat_c = 200
+power_kwh = 500
+plant = "rope_walk"
+runs_a_year = 2200
+wears = { machinery = 0.0006 }
+days = 1
+knows = ["plastics", "induction_motor"]
+mark = "unchecked"
+source = "drawn and laid in one row of machines; the blue rope of every harbour"
+
+[[recipe]]
+key = "rags.old_clothes"
+makes = { rags = 1.0 }
+takes = { linen = 1.05 }
+hours = { tending = 60 }
+at_home = true
+mark = "unchecked"
+source = "cloth torn up. Nobody does this with cloth worth wearing; it stands here because a good cannot yet say what is left of it when it is worn out, and until it can, most rags come from mills and tailors"
+
+# ================================================================ dress
+
+[[good]]
+key = "clothes"
+family = "cloth"
+measure = "piece"
+weight_kg = 2.0
+bulk_m3 = 0.01
+travels = "sacks"
+serves = { clothes = 1.0 }
+novelty = true
+wikipedia = "Clothing"
+mark = "unchecked"
+source = "one plain outfit: coat, breeches and shirt, or gown, petticoat and shift. It weighed 3 kg in 1750 and 2 in 2000; a good has one weight, and the lighter is taken so that no recipe makes more than it takes. Bought new it counts once, as people/wants.toml reckons, so no years stand here"
+
+[[good]]
+key = "shoes"
+family = "cloth"
+measure = "piece"
+weight_kg = 1.0
+bulk_m3 = 0.007
+travels = "boxed"
+serves = { clothes = 0.4 }
+novelty = true
+wikipedia = "Shoe"
+mark = "unchecked"
+source = "one pair"
+
+[[recipe]]
+key = "clothes.home"
+makes = { clothes = 1, rags = 0.0002 }
+takes = { woollen_cloth = 0.0022, linen = 0.001, yarn = 0.00005 }
+hours = { tending = 32 }
+craft = "servant"
+at_home = true
+wears = { tools = 0.00002 }
+mark = "unchecked"
+source = "a shirt or shift 11 hours, breeches or petticoat 7, a plain coat or gown 14, sewn by hand in the evenings. Rough work and mended work are quicker"
+
+[[recipe]]
+key = "clothes.home_cotton"
+makes = { clothes = 1, rags = 0.0002 }
+takes = { cotton_cloth = 0.0032, yarn = 0.00005 }
+hours = { tending = 27 }
+craft = "servant"
+at_home = true
+wears = { tools = 0.00002 }
+mark = "unchecked"
+source = "as clothes.home, all of cotton: easier to sew, washed oftener"
+
+[[recipe]]
+key = "clothes.home_skins"
+makes = { clothes = 1, rags = 0.0001 }
+takes = { hides = 0.014, yarn = 0.00005 }
+hours = { tending = 80 }
+craft = "servant"
+at_home = true
+wears = { tools = 0.00003, tallow = 0.0003 }
+days = 20
+mark = "unchecked"
+source = "six or seven sheepskins or deerskins scraped, smoked and softened, eight hours each, and sewn: what herders and hunters wear where nothing is woven. The hides are counted salted and wet"
+
+[[recipe]]
+key = "clothes.home_knitted"
+makes = { clothes = 1 }
+takes = { wool_yarn = 0.0018, linen = 0.0011, yarn = 0.00005 }
+hours = { tending = 75 }
+craft = "servant"
+at_home = true
+mark = "unchecked"
+source = "stockings, jackets and caps knitted between other work, over a linen shirt; saves the loom"
+
+[[recipe]]
+key = "clothes.tailor"
+makes = { clothes = 1, rags = 0.00025 }
+takes = { woollen_cloth = 0.0022, linen = 0.001, yarn = 0.00005 }
+hours = { tending = 24, judging = 1 }
+craft = "tailor"
+plant = "workshop"
+runs_a_year = 400
+wears = { tools = 0.00001 }
+mark = "unchecked"
+source = "cut and sewn by hands that do nothing else; a tailor's coat three days, a shirt a day. A sewing machine is a helper to this trade"
+
+[[recipe]]
+key = "clothes.tailor_cotton"
+makes = { clothes = 1, rags = 0.0003 }
+takes = { cotton_cloth = 0.0022, woollen_cloth = 0.0011, yarn = 0.00005 }
+hours = { tending = 22, judging = 1 }
+craft = "tailor"
+plant = "workshop"
+runs_a_year = 440
+wears = { tools = 0.00001 }
+mark = "unchecked"
+source = "as clothes.tailor"
+
+[[recipe]]
+key = "clothes.factory_wool"
+makes = { clothes = 1, rags = 0.0003 }
+takes = { woollen_cloth = 0.0018, cotton_cloth = 0.0014, yarn = 0.00006 }
+hours = { tending = 8, judging = 0.25 }
+moves = [{ tonnes = 0.007, along_m = 60, up_m = 4 }]
+craft = "machine_hand"
+heat_mj = 8
+heat_c = 120
+power_kwh = 0.6
+plant = "clothing_factory"
+runs_a_year = 45000
+wears = { sewing_machine = 0.0003 }
+knows = ["sewing_machine"]
+mark = "unchecked"
+source = "Leeds and New York about 1900: a suit six hours, a shirt one; cut by the pile, each hand at one seam. Their machines are in the walls, so no helper is counted"
+
+[[recipe]]
+key = "clothes.factory_cotton"
+makes = { clothes = 1, rags = 0.0003 }
+takes = { cotton_cloth = 0.0022, woollen_cloth = 0.0004, yarn = 0.00006 }
+hours = { tending = 3.2, judging = 0.12 }
+moves = [{ tonnes = 0.006, along_m = 80, up_m = 3 }]
+craft = "machine_hand"
+heat_mj = 8
+heat_c = 130
+power_kwh = 1.0
+plant = "clothing_factory"
+runs_a_year = 110000
+wears = { sewing_machine = 0.00015 }
+knows = ["sewing_machine", "induction_motor", "moving_line"]
+mark = "unchecked"
+source = "trousers, shirt and jacket about 1955. A lighter outfit, which is still one outfit"
+
+[[recipe]]
+key = "clothes.factory_mixed"
+makes = { clothes = 1, rags = 0.00015 }
+takes = { cotton_cloth = 0.0012, nylon_cloth = 0.0009, yarn = 0.00005 }
+hours = { tending = 1.7, judging = 0.08 }
+moves = [{ tonnes = 0.005, along_m = 80, up_m = 2 }]
+craft = "machine_hand"
+heat_mj = 5
+heat_c = 130
+power_kwh = 1.2
+plant = "clothing_factory"
+runs_a_year = 200000
+wears = { sewing_machine = 0.0001, polyethylene = 0.00004 }
+knows = ["sewing_machine", "induction_motor", "microprocessor", "polyester"]
+mark = "unchecked"
+source = "cut by computer and sewn by hand on fast machines, about 2005; the seams are still guided by somebody. Weighs 2 kg"
+
+[[recipe]]
+key = "shoes.home"
+makes = { shoes = 1 }
+takes = { leather = 0.0014, yarn = 0.00002 }
+hours = { tending = 15 }
+craft = "tailor"
+at_home = true
+wears = { tools = 0.00003, beeswax = 0.00001 }
+mark = "unchecked"
+source = "turned shoes made by whoever could; nearest kin: shoes.shoemaker"
+
+[[recipe]]
+key = "shoes.clogs"
+makes = { shoes = 1 }
+takes = { timber = 0.009, leather = 0.0004 }
+hours = { tending = 10 }
+craft = "carpenter"
+at_home = true
+wears = { tools = 0.00001 }
+mark = "unchecked"
+source = "wooden shoes, four hours a pair; they split or wear through in a few months, so two and a half pairs are counted as one pair of leather ones"
+
+[[recipe]]
+key = "shoes.shoemaker"
+makes = { shoes = 1 }
+takes = { leather = 0.0013, yarn = 0.00002, nails_screws = 0.00002 }
+hours = { tending = 9.5, judging = 0.3 }
+craft = "tailor"
+plant = "workshop"
+runs_a_year = 1000
+wears = { tools = 0.00002, beeswax = 0.00001 }
+mark = "unchecked"
+source = "a pair in a day by a man with a boy's help"
+
+[[recipe]]
+key = "shoes.factory"
+makes = { shoes = 1 }
+takes = { leather = 0.0012, cotton_cloth = 0.00005, yarn = 0.00002, nails_screws = 0.00003 }
+hours = { tending = 1.5, judging = 0.05 }
+moves = [{ tonnes = 0.0025, along_m = 80, up_m = 5 }]
+craft = "machine_hand"
+power_kwh = 0.5
+plant = "shoe_factory"
+runs_a_year = 190000
+wears = { sewing_machine = 0.00001 }
+knows = ["sewing_machine", "machine_shop"]
+mark = "unchecked"
+source = "Lynn and Northampton about 1895: a hundred steps, each with a machine and a pair of hands"
+
+[[recipe]]
+key = "shoes.factory_rubber"
+makes = { shoes = 1 }
+takes = { leather = 0.0006, natural_rubber = 0.0004, sulphur = 0.00001, cotton_cloth = 0.0001, yarn = 0.00002 }
+hours = { tending = 0.85, judging = 0.03 }
+moves = [{ tonnes = 0.0022, along_m = 80, up_m = 3 }]
+craft = "machine_hand"
+heat_mj = 5
+heat_c = 150
+power_kwh = 0.9
+plant = "shoe_factory"
+runs_a_year = 330000
+wears = { sewing_machine = 0.00001 }
+knows = ["sewing_machine", "vulcanising", "induction_motor"]
+mark = "unchecked"
+source = "leather above, rubber below, stuck and pressed; from memory of about 1935"
+
+[[recipe]]
+key = "shoes.factory_plastic"
+makes = { shoes = 1 }
+takes = { synthetic_rubber = 0.0003, pvc = 0.0003, nylon_cloth = 0.00025, leather = 0.0002 }
+hours = { tending = 0.5, judging = 0.03 }
+moves = [{ tonnes = 0.002, along_m = 80, up_m = 2 }]
+craft = "machine_hand"
+heat_mj = 6
+heat_c = 190
+power_kwh = 1.3
+plant = "shoe_factory"
+runs_a_year = 550000
+wears = { sewing_machine = 0.00001, cardboard = 0.0001 }
+knows = ["sewing_machine", "plastics", "synthetic_rubber", "nylon"]
+mark = "unchecked"
+source = "soles shot into a mould under the upper; from memory of about 1990"
+
+# ================================================================ the plants
+
+[[build]]
+key = "gin_house"
+kind = "plant"
+size_is = "one gin and a baling press, 60 t of lint a season with mules, ten times that with steam"
+parts = [
+  { key = "walls", goods = { sawn_timber = 9, nails_screws = 0.1 }, grows = "skin", years = 40 },
+  { key = "roof", asks = { roof_hall = 150 }, goods = { roof_tiles = 7 }, grows = "volume", years = 30 },
+  { key = "press and gears", goods = { timber = 7, wrought_iron = 0.8, cotton_gin = 1 }, grows = "volume", years = 20 },
+]
+hours = { tending = 700, judging = 30 }
+craft = "carpenter"
+floor_m2 = 140
+yard_m2 = 700
+steepest = 0.06
+weighs_t_m2 = 1
+months = 3
+sizes = [0.3, 60]
+crew = { judging = 200 }
+storeys = [2, 2]
+mark = "unchecked"
+source = "a planter's or a village's gin; the picking season is some four months"
+
+[[build]]
+key = "spinning_mill_water"
+kind = "plant"
+size_is = "a thousand water-frame spindles, 25 t of yarn a year"
+parts = [
+  { key = "walls", asks = { wall_mill = 780 }, grows = "skin", years = 110 },
+  { key = "roof", asks = { roof_hall = 290 }, goods = { roof_tiles = 15 }, grows = "volume", years = 50 },
+  { key = "floors", asks = { beam_floor = 130 }, goods = { sawn_timber = 28 }, grows = "volume", years = 90 },
+  { key = "windows", asks = { window_house = 105 }, grows = "volume", years = 40 },
+  { key = "frames", goods = { water_frame = 10.5 }, grows = "volume", years = 18 },
+  { key = "shafts and wheels", goods = { timber = 8, cast_iron = 4, wrought_iron = 1.5 }, grows = "volume", years = 30 },
+]
+hours = { tending = 6500, judging = 500 }
+craft = "mason"
+floor_m2 = 260
+yard_m2 = 700
+steepest = 0.08
+weighs_t_m2 = 7
+months = 12
+sizes = [0.4, 10]
+crew = { tending = 5000, judging = 3000 }
+knows = ["water_frame", "spinning_mill"]
+storeys = [3, 5]
+mark = "unchecked"
+source = "Arkwright's pattern: 9 m wide, 28 m long, four floors. The wheel is not here: the recipe asks for power, and the river gives it where it is cheapest"
+
+[[build]]
+key = "spinning_mill_steam"
+kind = "plant"
+size_is = "10,000 mule spindles, 130 t of middling yarn a year in 1830"
+parts = [
+  { key = "walls", asks = { wall_mill = 3300 }, grows = "skin", years = 100 },
+  { key = "roof", asks = { roof_hall = 1000 }, goods = { roof_tiles = 52 }, grows = "volume", years = 50 },
+  { key = "floors", asks = { beam_floor = 700 }, goods = { sawn_timber = 130 }, grows = "volume", years = 90 },
+  { key = "windows", asks = { window_house = 850 }, grows = "volume", years = 40 },
+  { key = "carding engines and frames", goods = { machinery = 75 }, grows = "volume", years = 25 },
+  { key = "shafts and belts", goods = { cast_iron = 14, wrought_iron = 9, leather = 0.6 }, grows = "volume", years = 25 },
+]
+hours = { tending = 34000, judging = 2500 }
+craft = "mason"
+floor_m2 = 900
+yard_m2 = 2200
+steepest = 0.04
+weighs_t_m2 = 9
+months = 16
+sizes = [0.15, 25]
+crew = { tending = 12000, judging = 9000 }
+knows = ["spinning_mill"]
+storeys = [3, 7]
+mark = "unchecked"
+source = "Manchester about 1830. Later spindles turn faster, so the same walls and tonnes of machines spin more; the engine comes with the power that recipes ask for"
+
+[[build]]
+key = "dye_house"
+kind = "plant"
+size_is = "60 t of cloth fulled, bleached and dyed in a year"
+parts = [
+  { key = "walls", asks = { wall_mill = 230 }, grows = "skin", years = 80 },
+  { key = "roof", asks = { roof_hall = 260 }, goods = { roof_tiles = 14 }, grows = "volume", years = 40 },
+  { key = "windows", asks = { window_house = 16 }, grows = "volume", years = 35 },
+  { key = "vats", asks = { vessel_vat = 45 }, goods = { copper = 0.8, bricks = 10 }, grows = "volume", years = 20 },
+  { key = "fulling stocks and drying frames", goods = { timber = 12, wrought_iron = 0.4 }, grows = "volume", years = 20 },
+]
+hours = { tending = 1900, judging = 100 }
+craft = "mason"
+floor_m2 = 250
+yard_m2 = 3500
+steepest = 0.08
+weighs_t_m2 = 3
+months = 6
+sizes = [0.15, 60]
+crew = { judging = 900 }
+storeys = [1, 2]
+mark = "unchecked"
+source = "from memory: a fulling mill and dye house of a clothing town, with a field of frames to dry the cloth on"
+
+[[build]]
+key = "weaving_shed"
+kind = "plant"
+size_is = "a hundred looms, 60 t of cotton cloth a year in 1835"
+parts = [
+  { key = "walls", asks = { wall_mill = 420 }, grows = "skin", years = 80 },
+  { key = "roof", asks = { roof_hall = 850 }, goods = { roof_tiles = 28 }, grows = "volume", years = 45 },
+  { key = "glass in the roof", asks = { window_hall = 330 }, grows = "volume", years = 30 },
+  { key = "looms", goods = { power_loom = 100 }, grows = "volume", years = 25 },
+  { key = "warping, sizing, shafts", goods = { machinery = 9, cast_iron = 5, leather = 0.4 }, grows = "volume", years = 25 },
+  { key = "dye house", builds = { dye_house = 1 }, grows = "volume", years = 40 },
+]
+hours = { tending = 7000, judging = 500 }
+craft = "mason"
+floor_m2 = 900
+yard_m2 = 1500
+steepest = 0.03
+weighs_t_m2 = 2
+months = 9
+sizes = [0.15, 40]
+crew = { tending = 5000, judging = 5000 }
+knows = ["power_loom"]
+storeys = [1, 1]
+mark = "unchecked"
+source = "one floor because looms shake, and a saw-tooth roof with its glass to the north. Eight square metres a loom"
+
+[[build]]
+key = "tannery"
+kind = "plant"
+size_is = "sixty pits, 60 t of leather a year"
+parts = [
+  { key = "pits", asks = { vessel_vat = 380 }, grows = "volume", years = 30 },
+  { key = "walls", asks = { wall_mill = 260 }, grows = "skin", years = 80 },
+  { key = "roof", asks = { roof_hall = 420 }, goods = { roof_tiles = 22 }, grows = "volume", years = 45 },
+  { key = "bark mill, beams and knives", goods = { timber = 9, building_stone = 4, tools = 0.3, cast_iron = 0.8 }, grows = "volume", years = 20 },
+]
+hours = { tending = 3600, hauling = 1200, judging = 150 }
+craft = "carpenter"
+floor_m2 = 420
+yard_m2 = 1800
+steepest = 0.06
+weighs_t_m2 = 3
+months = 8
+sizes = [0.08, 40]
+crew = { judging = 1500 }
+storeys = [1, 3]
+mark = "unchecked"
+source = "from memory: a hide lies in the pits for a year and takes six cubic metres of them for a tonne of leather; lofts with shutters for drying above"
+
+[[build]]
+key = "clothing_factory"
+kind = "plant"
+size_is = "45,000 outfits a year in 1900, a hundred and sixty hands"
+parts = [
+  { key = "walls", asks = { wall_mill = 900 }, grows = "skin", years = 90 },
+  { key = "roof", asks = { roof_hall = 420 }, goods = { roof_tiles = 22 }, grows = "volume", years = 45 },
+  { key = "floors", asks = { beam_floor = 170 }, goods = { sawn_timber = 38 }, grows = "volume", years = 80 },
+  { key = "windows", asks = { window_house = 330 }, grows = "volume", years = 40 },
+  { key = "sewing machines", goods = { sewing_machine = 140 }, grows = "volume", years = 12 },
+  { key = "tables, knives and presses", goods = { sawn_timber = 9, machinery = 5, tools = 0.8 }, grows = "volume", years = 18 },
+]
+hours = { tending = 9000, judging = 600 }
+craft = "mason"
+floor_m2 = 400
+yard_m2 = 500
+steepest = 0.06
+weighs_t_m2 = 5
+months = 9
+sizes = [0.03, 40]
+crew = { tending = 3000, judging = 9000 }
+knows = ["sewing_machine"]
+storeys = [3, 6]
+mark = "unchecked"
+source = "seven or eight square metres a hand; from memory of Leeds"
+
+[[build]]
+key = "shoe_factory"
+kind = "plant"
+size_is = "190,000 pairs a year in 1895, a hundred and twenty hands"
+parts = [
+  { key = "walls", asks = { wall_mill = 760 }, grows = "skin", years = 90 },
+  { key = "roof", asks = { roof_hall = 380 }, goods = { roof_tiles = 20 }, grows = "volume", years = 45 },
+  { key = "floors", asks = { beam_floor = 130 }, goods = { sawn_timber = 30 }, grows = "volume", years = 80 },
+  { key = "windows", asks = { window_house = 260 }, grows = "volume", years = 40 },
+  { key = "machines", goods = { machinery = 32, sewing_machine = 35, tools = 1.0 }, grows = "volume", years = 18 },
+]
+hours = { tending = 8000, judging = 600 }
+craft = "mason"
+floor_m2 = 380
+yard_m2 = 600
+steepest = 0.06
+weighs_t_m2 = 5
+months = 9
+sizes = [0.03, 30]
+crew = { tending = 5000, judging = 9000 }
+knows = ["sewing_machine", "machine_shop"]
+storeys = [2, 5]
+mark = "unchecked"
+source = "nearest kin: clothing_factory"
+
+[[build]]
+key = "rope_walk"
+kind = "plant"
+size_is = "a covered walk of 300 metres, 200 t of rope a year by hand"
+parts = [
+  { key = "posts and sides", goods = { timber = 55, sawn_timber = 22 }, grows = "volume", years = 45 },
+  { key = "roof", asks = { roof_house = 2100 }, goods = { roof_tiles = 110 }, grows = "volume", years = 40 },
+  { key = "winches, hooks and tar kettle", goods = { wrought_iron = 1.6, timber = 4, machinery = 2, copper = 0.3, tools = 0.3 }, grows = "volume", years = 25 },
+]
+hours = { tending = 5200, judging = 200 }
+craft = "carpenter"
+floor_m2 = 1900
+yard_m2 = 1200
+steepest = 0.02
+weighs_t_m2 = 0.6
+months = 8
+sizes = [0.2, 20]
+crew = { tending = 1500, judging = 1500 }
+storeys = [1, 1]
+mark = "unchecked"
+source = "from memory of Chatham's, which is three times as long; rope for a ship cannot be laid in a shorter one"
+
+[[build]]
+key = "fibre_works"
+kind = "plant"
+size_is = "10,000 t of thread a year"
+parts = [
+  { key = "walls", asks = { wall_mill = 5500 }, grows = "skin", years = 50 },
+  { key = "roof", asks = { roof_hall = 15000 }, goods = { sheet_tinplate = 150 }, grows = "volume", years = 40 },
+  { key = "beams", asks = { beam_hall = 160 }, grows = "volume", years = 60 },
+  { key = "tanks and columns", asks = { vessel_tank = 1600 }, goods = { stainless_steel = 320, steel = 700, pipes = 260 }, grows = "volume", years = 20 },
+  { key = "spinning heads and winders", goods = { machinery = 950, copper_wire = 14 }, grows = "volume", years = 16 },
+]
+hours = { tending = 130000, judging = 30000 }
+craft = "fitter"
+floor_m2 = 15000
+yard_m2 = 30000
+steepest = 0.015
+weighs_t_m2 = 4
+months = 24
+sizes = [0.1, 20]
+crew = { tending = 60000, judging = 45000 }
+knows = ["nylon"]
+storeys = [1, 4]
+mark = "unchecked"
+source = "a guess from remembered costs, some 3,000 pounds a tonne of yearly thread in 1970; nearest kin: a plastics works"

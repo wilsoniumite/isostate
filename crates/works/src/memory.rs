@@ -1,0 +1,540 @@
+//! What is remembered of each works and each firm, and nothing else.
+
+use crate::begin::Later;
+use crate::given::*;
+use base::calendar::DAYS_IN_YEAR;
+use base::*;
+use board::{CostParts, Look, Power, SentBy, WorksState};
+use facts::{Catalogue, Good};
+use market::Habit;
+use serde::{Deserialize, Serialize};
+
+pub const WEEKS_IN_YEAR: f64 = DAYS_IN_YEAR as f64 / 7.0;
+pub const WEEKS_IN_MONTH: f64 = WEEKS_IN_YEAR / 12.0;
+/// Working days in a week: a job is for so many hours on each of them.
+pub const DAYS: f64 = books::WORKING_DAYS as f64;
+/// Days without a single sale after which a maker reckons that nobody wants it: half a year.
+pub const SILENT_DAYS: i32 = DAYS_IN_YEAR / 2;
+
+/// One works, or all the small ones that make one good in one town, counted together.
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub struct Workplace {
+    pub key: Key,
+    pub name: String,
+    pub firm: FirmId,
+    pub town: TownId,
+    /// Its gate; for small ones the middle of their town.
+    pub at: Spot,
+    pub site: Option<SiteId>,
+    pub small: bool,
+    /// What it was founded to make.
+    pub good: GoodId,
+    pub purse: Option<PurseId>,
+    pub store: Option<StoreId>,
+    pub state: WorksState,
+    pub since: Day,
+    pub founded: Day,
+    pub lines: Vec<Line>,
+    /// Every good it makes, needs or still has lying about, in the order of the goods.
+    pub shelves: Vec<Shelf>,
+    /// Every trade it has work for, in the order of the trades.
+    pub posts: Vec<Post>,
+    pub jobs: Vec<Job>,
+    pub loans: Vec<DealId>,
+    /// How its owner reckons, for life.
+    pub mind: Habit,
+    /// Weeks of sales it likes to have on the shelf.
+    pub cover: f64,
+    /// Plants on their way.
+    pub coming: Vec<Coming>,
+    /// Steps that will be built on its ground once that is staked.
+    pub later: Vec<Later>,
+    pub mends: Vec<Mend>,
+    /// Coin in the purse that is spoken for by a plan.
+    pub pledged: Coin,
+    pub lode: Option<Working>,
+    /// The river at hand and the kilowatts its fall would give here. Small ones share it.
+    pub river: Option<(ReachId, f32)>,
+    /// How its loads get to the market of its town and back.
+    pub road: Road,
+    /// Tonnes that went out of the gate and came in since it was last told on the ways.
+    pub passed: [f64; 2],
+    pub sent: SentBy,
+    pub accounts: Accounts,
+    /// Asked for a works that stands cold.
+    pub for_sale: Option<Coin>,
+    /// Closed by the player's hand, and stays so until the player opens it. Nobody lights it
+    /// again and nobody buys it.
+    pub shut: bool,
+    /// The law lets nobody who sells alone ask more than this.
+    pub held_to: Option<Price>,
+    /// What it is given to begin with: on the day the old country is laid out, or by the
+    /// player's hand.
+    pub gift: Option<Gift>,
+    /// The sum its founder made, for the card.
+    pub told: Option<Box<Told>>,
+    /// The last thing that kept it from making more.
+    pub lacks: Option<GoodId>,
+    /// Tools and machines worn out in its service, until they are sold for what is in them.
+    pub old: Vec<(GoodId, f64)>,
+    /// Pay days in a row on which the purse was too light.
+    pub short: u16,
+    /// The last day on which anything here changed that the board shows.
+    pub touched: Day,
+}
+
+/// A plant and the one way of making it was built for. For small works, all their plants
+/// of one kind together.
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub struct Line {
+    pub recipe: RecipeId,
+    pub build: BuildId,
+    /// In the sizes of the build, all of them together.
+    pub size: f64,
+    pub count: u32,
+    pub year: i16,
+    /// How much of its life each part of the build has behind it, 1 being worn out; and how
+    /// many years that life has in full use, by what the part is made of.
+    pub worn: Vec<f32>,
+    pub lasts: Vec<f32>,
+    /// What it cost, in pounds, for its worth.
+    pub paid: f64,
+    /// Kept for life, like the way of making.
+    pub fuel: Option<GoodId>,
+    pub skill: f32,
+    pub cold: Option<Day>,
+    /// The weekday on which a week's making is done: the market day of what it makes, so
+    /// that bread is fresh and a journey is driven when somebody wants it.
+    pub day: u8,
+    pub sum: RunSum,
+    /// Runs a week it would like to do, and has done of late.
+    pub wished: f64,
+    pub runs: f64,
+    /// Runs asked for today, until the answer comes, and what of its tools they use up.
+    pub asked: f64,
+    pub using: Vec<(GoodId, f64)>,
+    /// Which part of its plan it could carry out of late, with the inputs, the hands and the
+    /// coin it had; and which part the inputs alone would have let it. Orders are not in
+    /// either: whoever stands idle for want of buyers is able to make all he can.
+    pub able: f64,
+    pub fed: f64,
+    /// Begun and not yet ready: hides in the pit, malt on the floor.
+    pub ripening: Vec<(Day, f64)>,
+    /// Weeks in a row in which a run would not have paid.
+    pub poor: u16,
+    /// Machines that take work from hands here, bought one by one since the plant stood; and
+    /// one that is being put in today.
+    pub machines: Vec<Machines>,
+    pub fitting: Option<(GoodId, f64)>,
+}
+
+/// So many machines of one kind in a plant.
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
+pub struct Machines {
+    pub good: GoodId,
+    pub count: f64,
+    /// How many of them are worn out, all their wear put together, and not yet replaced.
+    pub worn: f64,
+}
+
+/// What such a machine does in one run, where it is there.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct Help {
+    pub good: GoodId,
+    /// Hours it runs in a run of the plant, and how much of one machine that uses up.
+    pub hours: f64,
+    pub wear: f64,
+    /// The hands it does the work of, and those who mind it, in hours of a run.
+    pub instead: (TradeId, f64),
+    pub minds: Vec<(TradeId, f64)>,
+    pub burns: Vec<(GoodId, f64)>,
+    /// Pounds that a run costs less by it, before its own wear.
+    pub saves: f64,
+    /// What one costs here.
+    pub price: f64,
+    /// How many the pace of the plant asks for, and which part of the work those that are
+    /// there can do.
+    pub wants: f64,
+    pub there: f64,
+}
+
+/// The way from a gate to the middle of the town, for loads.
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+pub struct Road {
+    /// The day it was looked up. None: not yet, or something has changed.
+    pub on: Option<Day>,
+    /// Pounds for a tonne, and how much of that is toll.
+    pub tonne: f64,
+    pub toll: f64,
+    /// The links used on the way out, and whether from first end to second.
+    pub links: Vec<(LinkId, bool)>,
+}
+
+/// What one run takes and costs whoever has the plant already.
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+pub struct RunSum {
+    pub on: Day,
+    pub takes: Vec<(GoodId, f64)>,
+    /// What a measure of each of these cost when the run was reckoned.
+    pub at: Vec<(GoodId, f64)>,
+    pub hands: Vec<(TradeId, f64)>,
+    /// Pounds for all of it, before anything is sold.
+    pub gross: f64,
+    /// Pounds for one measure of the main product, by-products and carting counted.
+    pub each: f64,
+    /// The same with a return on the plant.
+    pub full: f64,
+    pub wages: f64,
+    pub parts: CostParts,
+    pub power: Power,
+    /// Machines that would pay here. The hands above are those needed with the ones that are
+    /// there.
+    pub helps: Vec<Help>,
+}
+
+/// One good as a works sees it.
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub struct Shelf {
+    pub good: GoodId,
+    pub ware: WareId,
+    pub weekday: u8,
+    pub made: bool,
+    pub ask: Price,
+    /// Measures asked for in a usual week.
+    pub flow: f64,
+    /// Measures its own plants would use in a week.
+    pub need: f64,
+    /// Offered at the last market, and sold there; and the last day on which any was sold.
+    pub offered: f64,
+    pub sold: f64,
+    pub last: Day,
+    /// Bought and put to use on the same day, because it does not keep; and how much of
+    /// such a thing is on its way from the store to the vat.
+    pub drawn: f64,
+    pub drawing: f64,
+    /// Wear that has been put off: tools and machines that should have been bought.
+    pub owed: f64,
+    /// What it usually costs here.
+    pub usual: f64,
+    /// Bid for today, and markets in a row at which nothing was to be had.
+    pub bidding: bool,
+    pub vain: u16,
+}
+
+/// Work of one trade.
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub struct Post {
+    pub trade: TradeId,
+    pub ware: WareId,
+    pub weekday: u8,
+    /// Hours a day it has work for, and has hired.
+    pub want: f64,
+    pub have: f64,
+    pub usual: f64,
+    /// Weeks in a row with too many hands, and markets at which nobody came.
+    pub over: u16,
+    pub bidding: bool,
+    pub vain: u16,
+}
+
+#[derive(Clone, Copy, Debug, Serialize, Deserialize)]
+pub struct Job {
+    pub deal: DealId,
+    pub trade: TradeId,
+    pub hours: f64,
+    pub wage: f64,
+}
+
+/// A plant that is being built for it.
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub struct Coming {
+    pub recipe: RecipeId,
+    pub build: BuildId,
+    pub size: f64,
+    pub since: Day,
+    pub project: Option<ProjectId>,
+    /// The outline it should have when that is finished.
+    pub edge: Option<Ring>,
+    pub change: bool,
+    /// Its owner has told the builders to stop.
+    pub halted: bool,
+}
+
+/// A worn part that is being replaced.
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub struct Mend {
+    pub line: usize,
+    pub part: usize,
+    /// Which share of the part: small works are not all mended at once.
+    pub share: f64,
+    pub goods: Vec<(GoodId, f64)>,
+    pub hours: Vec<(TradeId, f64)>,
+    /// How much of the hours is done.
+    pub done: f64,
+    /// How many times its price the mending would still be worth, and how many years it will
+    /// last.
+    pub bears: f64,
+    pub years: f64,
+    pub since: Day,
+}
+
+/// Where in a body of ore a mine works.
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
+pub struct Working {
+    pub bed: BedId,
+    /// Rich, ordinary or lean.
+    pub class: u8,
+    pub grade: f32,
+    pub depth_m: f32,
+    /// Tonnes of clean ore it has brought up, and cubic metres of hole it has left.
+    pub dug_t: f64,
+    pub hole_m3: f64,
+    /// From above, or down a shaft or a bore.
+    pub open: bool,
+}
+
+/// Pounds, this month and over the last year, gliding.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Serialize, Deserialize)]
+pub struct Accounts {
+    pub month: Flows,
+    pub year: Flows,
+}
+#[derive(Clone, Copy, Debug, Default, PartialEq, Serialize, Deserialize)]
+pub struct Flows {
+    pub sales: f64,
+    pub goods: f64,
+    pub wages: f64,
+    /// Rent, tolls, dues for the ground above a mine.
+    pub dues: f64,
+    pub mending: f64,
+    /// Interest and what was paid back. It is no cost of the works but the lenders' part of
+    /// what it leaves over, so it is not taken off what the works earns.
+    pub lenders: f64,
+}
+
+#[derive(Clone, Debug, Default, Serialize, Deserialize)]
+pub struct Gift {
+    pub coin: f64,
+    pub goods: Vec<(GoodId, f64)>,
+}
+
+/// A founder's sum: what a measure would sell for, what it costs, what is left; beside it
+/// the same for the next best place.
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub struct Told {
+    pub on: Day,
+    pub good: GoodId,
+    pub price_now: f64,
+    pub price_left: f64,
+    pub parts: CostParts,
+    pub cartage: f64,
+    pub outlay: f64,
+    pub back: f64,
+    pub lines: Vec<f64>,
+    pub beside: Option<(TownId, GoodId, Vec<f64>)>,
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub struct Firm {
+    pub key: Key,
+    pub name: String,
+    pub home: TownId,
+    pub purse: Option<PurseId>,
+    pub founded: Day,
+    pub gone: Option<Day>,
+    pub works: Vec<WorksId>,
+    pub patience: f64,
+    /// Coin it is keeping together for a plan.
+    pub saving: f64,
+    /// Coin in its purse that belongs to a plan already: what it puts up itself, and what
+    /// others have paid in.
+    pub pledged: Coin,
+    /// Handed up by its works, this quarter and in the last year, gliding.
+    pub quarter: f64,
+    pub earned: f64,
+    /// Whoever owned it when it was last looked up, in parts of a thousand.
+    pub owners: Vec<(Party, u32)>,
+    pub worth: f64,
+    pub owes: f64,
+    pub touched: Day,
+}
+
+// ---------------------------------------------------------------- goods that do not keep
+
+/// Gone by the next morning: an hour's service, a kilowatt hour.
+pub fn fleeting(good: &Good) -> bool {
+    good.spoils_a_day > 0.5
+}
+/// So soon spoiled that it is worked up on the day it comes: milk, fresh fish.
+pub fn quick(good: &Good) -> bool {
+    // Half of it gone within a week.
+    good.spoils_a_day > 0.1
+}
+/// Share of a good lost in a week on the shelf.
+pub fn lost_in_a_week(good: &Good) -> f64 {
+    1.0 - maths::pow((1.0 - good.spoils_a_day).clamp(0.0, 1.0), 7.0)
+}
+
+// ---------------------------------------------------------------- asking a works about itself
+
+impl Line {
+    /// `lasts` is the life of each part of the build in years ([`crate::mend::lasts_of`]).
+    pub fn new(recipe: RecipeId, build: BuildId, size: f64, count: u32, year: i32, paid: f64, skill: f64, lasts: Vec<f32>) -> Line {
+        Line {
+            recipe,
+            build,
+            size,
+            count: count.max(1),
+            year: year as i16,
+            worn: vec![0.0; lasts.len()],
+            lasts,
+            paid,
+            fuel: None,
+            skill: skill.clamp(0.0, 1.0) as f32,
+            cold: None,
+            day: 0,
+            sum: RunSum::default(),
+            wished: 0.0,
+            runs: 0.0,
+            asked: 0.0,
+            using: Vec::new(),
+            able: 1.0,
+            fed: 1.0,
+            ripening: Vec::new(),
+            poor: 0,
+            machines: Vec::new(),
+            fitting: None,
+        }
+    }
+    pub fn main(&self, facts: &Catalogue) -> GoodId { facts.recipes[self.recipe].main() }
+    /// Measures of the main product in one run.
+    pub fn out(&self, facts: &Catalogue) -> f64 { facts.recipes[self.recipe].makes[0].1 }
+    /// Runs in a week when nothing is lacking.
+    pub fn most(&self, facts: &Catalogue) -> f64 {
+        facts.recipes[self.recipe].runs_a_year * self.size / WEEKS_IN_YEAR * self.fit()
+    }
+    /// What wear has left of it. A part past its life still serves, worse every month,
+    /// and by half a life more it is done for.
+    pub fn fit(&self) -> f64 {
+        let worst = self.worn.iter().fold(0.0f32, |a, b| a.max(*b)) as f64;
+        (1.0 - 2.0 * (worst - 1.0)).clamp(0.0, 1.0)
+    }
+    /// How new it still is, all parts together, for what it would fetch.
+    pub fn left(&self) -> f64 {
+        if self.worn.is_empty() { return 1.0; }
+        let gone: f64 = self.worn.iter().map(|w| (*w as f64).min(1.0)).sum();
+        1.0 - gone / self.worn.len() as f64
+    }
+    /// A week goes by, in which it was so busy.
+    pub fn wear(&mut self, busy: f64, idle: f64) {
+        let use_ = idle + (1.0 - idle) * busy.clamp(0.0, 1.0);
+        for (worn, years) in self.worn.iter_mut().zip(&self.lasts) {
+            if *years > 0.0 { *worn += (use_ / WEEKS_IN_YEAR) as f32 / years; }
+        }
+    }
+}
+
+impl Workplace {
+    pub fn shelf(&self, good: GoodId) -> Option<usize> { self.shelves.binary_search_by_key(&good, |s| s.good).ok() }
+    pub fn post(&self, trade: TradeId) -> Option<usize> { self.posts.binary_search_by_key(&trade, |p| p.trade).ok() }
+
+    pub fn stands(&self) -> bool { !matches!(self.state, WorksState::Rising | WorksState::Gone) }
+    /// No fire is lit anywhere in it.
+    pub fn is_cold(&self) -> bool { self.lines.iter().all(|l| l.cold.is_some()) }
+    pub fn hours(&self) -> f64 { self.jobs.iter().map(|j| j.hours).sum() }
+    /// Pounds of wages in a week.
+    pub fn wages(&self) -> f64 { self.jobs.iter().map(|j| j.hours * j.wage).sum::<f64>() * DAYS }
+
+    /// How much of what it could make it makes, each plant weighed by the work in it.
+    pub fn busy(&self, facts: &Catalogue) -> f64 {
+        let (mut done, mut could) = (0.0, 0.0);
+        for l in &self.lines {
+            let hours: f64 = facts.recipes[l.recipe].hours.iter().map(|h| h.hours).sum::<f64>().max(1e-6);
+            done += l.runs * hours;
+            could += facts.recipes[l.recipe].runs_a_year * l.size / WEEKS_IN_YEAR * hours;
+        }
+        if could > 0.0 { (done / could).min(1.0) } else { 0.0 }
+    }
+
+    /// Measures of a good that its plants turn out in a week, of late.
+    pub fn makes_a_week(&self, good: GoodId, facts: &Catalogue) -> f64 {
+        self.lines.iter().map(|l| l.runs * of(&facts.recipes[l.recipe].makes, good)).sum()
+    }
+
+    /// What it lays out in a week when it runs as it means to.
+    pub fn outlay(&self) -> f64 {
+        self.lines.iter().filter(|l| l.cold.is_none()).map(|l| l.wished * l.sum.gross).sum()
+    }
+
+    /// Weeks of a good that are worth having on the shelf. What spoils is kept for less
+    /// time, until what is lost is as much as one would make too much anyway.
+    pub fn cover_of(&self, good: GoodId, look: &Look) -> f64 {
+        let g = &look.facts.goods[good];
+        if fleeting(g) { return 0.0; }
+        let spare = look.given(&SPARE);
+        self.cover * spare / (spare + lost_in_a_week(g))
+    }
+
+    pub fn mending_of(&self, good: GoodId) -> f64 {
+        self.mends.iter().flat_map(|m| m.goods.iter()).filter(|g| g.0 == good).map(|g| g.1).sum()
+    }
+
+    /// The working coin it keeps: some weeks of what it lays out.
+    pub fn keeps(&self, look: &Look) -> f64 {
+        self.outlay().max(self.wages()) * look.given(&PURSE_WEEKS)
+    }
+
+    /// Coin that is not spoken for.
+    pub fn free(&self, look: &Look) -> f64 {
+        self.purse.map_or(0.0, |p| (look.books.coin(p) - self.pledged).to_f64().max(0.0))
+    }
+
+    pub fn change(&mut self, to: WorksState, day: Day) {
+        if self.state != to {
+            self.state = to;
+            self.since = day;
+        }
+        self.touched = day;
+    }
+
+    /// Everything its plants cost, less what is worn, in pounds.
+    pub fn standing(&self) -> f64 { self.lines.iter().map(|l| l.paid * l.left()).sum() }
+}
+
+impl Firm {
+    /// Coin that is not promised to a plan.
+    pub fn free(&self, look: &Look) -> f64 {
+        self.purse.map_or(0.0, |p| (look.books.coin(p) - self.pledged).to_f64().max(0.0))
+    }
+}
+
+impl Accounts {
+    /// A month goes into the year, and a twelfth of the year goes out of it.
+    pub fn turn(&mut self) {
+        let glide = |year: &mut f64, month: &mut f64| {
+            *year = *year * 11.0 / 12.0 + *month;
+            *month = 0.0;
+        };
+        glide(&mut self.year.sales, &mut self.month.sales);
+        glide(&mut self.year.goods, &mut self.month.goods);
+        glide(&mut self.year.wages, &mut self.month.wages);
+        glide(&mut self.year.dues, &mut self.month.dues);
+        glide(&mut self.year.mending, &mut self.month.mending);
+        glide(&mut self.year.lenders, &mut self.month.lenders);
+    }
+    /// Pounds a year left over, for lenders and owners together.
+    pub fn earns(&self) -> f64 { self.year.sales - self.year.goods - self.year.wages - self.year.dues - self.year.mending }
+}
+
+// ---------------------------------------------------------------- short lists
+
+/// How much of one thing stands in a short list.
+pub fn of<I: Copy + PartialEq>(list: &[(I, f64)], what: I) -> f64 {
+    list.iter().filter(|x| x.0 == what).map(|x| x.1).sum()
+}
+pub fn put<I: Copy + PartialEq>(list: &mut Vec<(I, f64)>, what: I, n: f64) {
+    match list.iter_mut().find(|x| x.0 == what) {
+        Some(x) => x.1 += n,
+        None => list.push((what, n)),
+    }
+}

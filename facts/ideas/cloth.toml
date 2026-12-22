@@ -1,0 +1,98 @@
+# Spinning, weaving, sewing, and threads out of a works.
+# How these entries are meant is written at the top of `power.toml`.
+
+[[idea]]
+key = "spinning_jenny"
+branch = "cloth"
+year = 1764
+in_use = [["yarn"]]
+craft = "spinning"
+wikipedia = "Spinning jenny"
+mark = "unchecked"
+source = "From memory: Hargreaves, about 1764."
+
+[[idea]]
+key = "water_frame"
+branch = "cloth"
+year = 1769
+in_use = [["yarn"]]
+craft = "spinning"
+wikipedia = "Water frame"
+mark = "unchecked"
+source = "From memory: Arkwright, 1769."
+
+[[idea]]
+key = "spinning_mill"
+branch = "cloth"
+year = 1771
+after = ["water_frame"]
+in_use = [["yarn"]]
+craft = "spinning"
+wikipedia = "Cromford Mill"
+mark = "unchecked"
+source = "From memory: Cromford, 1771."
+
+[[idea]]
+key = "spinning_mule"
+branch = "cloth"
+year = 1780
+after = ["spinning_jenny", "water_frame"]
+in_use = [["woollen_cloth", "linen", "cotton_cloth", "silk_cloth"]]
+craft = "spinning"
+wikipedia = "Spinning mule"
+mark = "unchecked"
+source = "From memory: Crompton, 1779."
+
+[[idea]]
+key = "cotton_gin"
+branch = "cloth"
+year = 1793
+in_use = [["cotton"]]
+craft = "spinning"
+wikipedia = "Cotton gin"
+mark = "unchecked"
+source = "From memory: Whitney, 1793."
+
+[[idea]]
+key = "power_loom"
+branch = "cloth"
+year = 1822
+after = ["spinning_mill"]
+in_use = [["woollen_cloth", "linen", "cotton_cloth", "silk_cloth"], ["cast_iron", "wrought_iron"]]
+craft = "weaving"
+wikipedia = "Power loom"
+mark = "unchecked"
+source = "From memory: Cartwright 1785; Roberts's iron loom of 1822 was the first that paid."
+
+[[idea]]
+key = "sewing_machine"
+branch = "cloth"
+year = 1851
+after = ["machine_shop"]
+in_use = [["clothes"], ["steel", "tool_steel", "wrought_iron"]]
+craft = "garments"
+wikipedia = "Sewing machine"
+mark = "unchecked"
+source = "From memory: Singer, 1851."
+
+[[idea]]
+key = "nylon"
+branch = "cloth"
+year = 1938
+after = ["plastics"]
+in_use = [["electricity"], ["coal_tar", "crude_oil", "natural_gas", "coke"]]
+craft = "plastics"
+wikipedia = "Nylon"
+mark = "unchecked"
+source = "From memory: Du Pont, toothbrushes in 1938 and stockings in 1940."
+
+[[idea]]
+key = "polyester"
+branch = "cloth"
+year = 1950
+after = ["nylon", "oil_cracking"]
+in_use = [["nylon", "polyethylene", "ethylene"]]
+craft = "plastics"
+wikipedia = "Polyester"
+mark = "unchecked"
+source = "From memory: Terylene found in 1941, made for sale from about 1950."

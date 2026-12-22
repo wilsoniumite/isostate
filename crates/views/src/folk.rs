@@ -1,0 +1,344 @@
+//! People, their moves, what they learn from whom, the works they are at, who looks for
+//! work and who for hands, and where coin goes to be used.
+
+use crate::colour::{self, Shades, solid, tint};
+use crate::goods::sent;
+use crate::lay::{self, LARGEST_DISC, LARGEST_SQUARE, Laid, across, nearness, top_of, wide};
+use crate::numbers::{fetch, town_of};
+use crate::places::{town_at, works_near};
+use crate::{Asked, ends, key};
+use base::*;
+use board::{Thing, WorksLine, WorksState};
+use facts::Ware;
+use record::{ALL, At, MeasureId};
+use scene::{Colour, Disc, FlowLine, Layer};
+use std::collections::BTreeMap;
+
+/// People to the km² as a colour, and a disc for each town: the land and the towns are two
+/// different things, and one colour for both would hide the towns.
+pub(crate) fn people(asked: &Asked) -> Laid {
+    let mut laid = lay::plain(asked, crate::Drawn::Ground);
+    let towns: Vec<(TownId, f32)> = asked.sight.board.towns_alive().map(|(t, l)| (t, l.people as f32)).filter(|t| t.1 > 0.0).collect();
+    if towns.is_empty() { return laid; }
+    let top = top_of(towns.iter().map(|t| t.1), 3);
+    let discs = towns
+        .iter()
+        .map(|(t, v)| Disc { at: asked.sight.board.towns[*t].middle, across: across(*v, top, LARGEST_DISC).max(3.0), square: false, ring: false, colour: colour::charcoal(0.55), of: Some(Thing::Town(*t)) })
+        .collect();
+    laid.layers.push(Layer::Discs { discs });
+    laid.key.discs = key::three_sizes(top).map(|v| (across(v, top, LARGEST_DISC), v)).to_vec();
+    // The colour counts people to the km², and the discs count people.
+    laid.key.sizes = Unit::Count;
+    laid.key.empty_because = None;
+    // Under a name stands how many live there, which is what one asks of a town.
+    laid.towns = towns;
+    laid
+}
+
+// ---------------------------------------------------------------- arcs
+
+/// Arcs are drawn until this share of the whole is shown, and no more of them than can be
+/// told apart. What is left over is said in the key.
+const SHOWN_AT_LEAST: f32 = 0.95;
+const ARCS_AT_MOST: usize = 140;
+
+/// An arc before it has a width.
+pub(crate) struct Arc { pub from: Spot, pub to: Spot, pub much: f32, pub ink: Colour, pub of: Option<Thing> }
+
+/// The largest arcs, wide where they set out and narrow where they come down, and how much
+/// of the whole they are.
+pub(crate) fn arcs(asked: &Asked, mut all: Vec<Arc>, key: &mut crate::KeyCard) -> Layer {
+    all.retain(|a| a.much > 0.0 && a.from != a.to);
+    all.sort_by(|a, b| b.much.total_cmp(&a.much).then((a.from, a.to).cmp(&(b.from, b.to))));
+    let whole: f32 = all.iter().map(|a| a.much).sum();
+    let top = top_of(all.iter().map(|a| a.much), 5);
+    let closer = nearness(asked);
+    let mut drawn = 0.0;
+    let mut lines = Vec::new();
+    for a in all.iter().take(ARCS_AT_MOST) {
+        let w = wide(a.much, top, closer);
+        if drawn >= whole * SHOWN_AT_LEAST || w < 0.45 { break; }
+        drawn += a.much;
+        lines.push(FlowLine { line: vec![a.from, a.to], wide: [w.max(1.0), (w * 0.35).max(0.7)], colour: a.ink, moving: true, arc: true, of: a.of });
+    }
+    key.shown = (whole > 0.0).then_some(drawn / whole);
+    key.widths = key::three_sizes(top).map(|v| (wide(v, top, closer), v)).to_vec();
+    Layer::Flows { lines }
+}
+
+/// One arc for each pair of towns, by how many more went the one way than the other; and
+/// arcs from the sea for those who came over it.
+pub(crate) fn moving(asked: &Asked) -> Laid {
+    let board = &asked.sight.board;
+    let only = asked.chosen.town;
+    let mut net: BTreeMap<(TownId, TownId), f32> = BTreeMap::new();
+    let mut gained: BTreeMap<TownId, f32> = BTreeMap::new();
+    for (from, to, n) in sent(asked, "moved", ALL) {
+        if from < to { *net.entry((from, to)).or_default() += n; } else { *net.entry((to, from)).or_default() -= n; }
+        *gained.entry(to).or_default() += n;
+        *gained.entry(from).or_default() -= n;
+    }
+    let middle = |t: TownId| board.towns.get(t).map(|l| l.middle);
+    let mut all: Vec<Arc> = net
+        .iter()
+        .filter_map(|((a, b), n)| {
+            let (from, to) = if *n >= 0.0 { (*a, *b) } else { (*b, *a) };
+            Some(Arc { from: middle(from)?, to: middle(to)?, much: n.abs(), ink: colour::loads(0.8), of: Some(Thing::Town(to)) })
+        })
+        .collect();
+    let settlers = MeasureId::of("settlers").map(|id| fetch(asked.sight, asked.record, id, At::Region, asked.day)).unwrap_or_default();
+    let shores = if settlers.is_empty() { Vec::new() } else { shores(asked) };
+    let mut by_sea = false;
+    for (t, n) in settlers.iter().filter_map(|(at, n)| town_of(*at).map(|t| (t, *n))) {
+        if n <= 0.0 || only.is_some_and(|o| o != t) { continue; }
+        let Some(at) = middle(t) else { continue };
+        let Some(from) = shores.iter().copied().min_by(|a, b| a.far(at).total_cmp(&b.far(at))) else { continue };
+        by_sea = true;
+        *gained.entry(t).or_default() += n;
+        all.push(Arc { from, to: at, much: n, ink: colour::blue_side(0.85), of: Some(Thing::Town(t)) });
+    }
+    if all.iter().all(|a| a.much <= 0.0) { return Laid::nothing(asked); }
+    let mut laid = Laid::new(asked, Vec::new());
+    let layer = arcs(asked, all, &mut laid.key);
+    laid.layers.push(layer);
+    laid.key.unit = Unit::Count;
+    laid.key.kinds.push((Said::new("view.kind.moved"), colour::loads(1.0)));
+    if by_sea { laid.key.kinds.push((Said::new("view.kind.from_sea"), colour::blue_side(1.0))); }
+    laid.towns = gained.into_iter().collect();
+    laid
+}
+
+/// Spots at the edge of the region where a ship can come in: open water, every ten
+/// kilometres round.
+fn shores(asked: &Asked) -> Vec<Spot> {
+    let land = &asked.sight.land;
+    let edge = &land.region.outline;
+    let middle = edge.middle();
+    let n = edge.0.len();
+    let mut out = Vec::new();
+    for i in 0..n {
+        let (a, b) = (edge.0[i], edge.0[(i + 1) % n]);
+        let steps = (a.far(b) / 10_000.0).ceil().max(1.0) as usize;
+        for k in 0..steps {
+            // Looked at a little inside, since beyond the edge there is nothing to ask.
+            let at = a.toward(b, k as f64 / steps as f64);
+            let inside = at.toward(middle, 0.02);
+            if land.tract_at(inside).is_some_and(|t| land.tracts[t].is_water()) { out.push(at); }
+        }
+    }
+    out
+}
+
+/// Arcs from the town an idea came from to the town that learnt it, the newest darkest.
+pub(crate) fn taught(asked: &Asked) -> Laid {
+    let board = &asked.sight.board;
+    let Some(idea) = asked.chosen.idea else { return Laid::nothing(asked) };
+    let knows: Vec<(TownId, board::Known)> = board
+        .towns_alive()
+        .filter(|(t, _)| t.index() < board.known.rows() && idea.index() < board.known.columns())
+        .map(|(t, _)| (t, board.known[(t, idea)]))
+        .filter(|(_, k)| k.skill > 0.0 && k.since <= asked.day)
+        .collect();
+    let years = knows.iter().map(|k| k.1.since.year() as f32);
+    let (Some(first), Some(last)) = (years.clone().reduce(f32::min), years.reduce(f32::max)) else { return Laid::nothing(asked) };
+    let ends = (first, last.max(first + 1.0));
+    let shades = Shades::new(asked.view().hooks.inks, ends, false);
+    let only = asked.chosen.town;
+    let all = knows
+        .iter()
+        .filter(|(t, k)| only.is_none_or(|o| o == *t || k.from == Some(o)))
+        .filter_map(|(t, k)| {
+            let from = board.towns.get(k.from?)?.middle;
+            // All as wide: one teaching is as much as another.
+            Some(Arc { from, to: board.towns[*t].middle, much: 1.0, ink: shades.mark(k.since.year() as f32), of: Some(Thing::Town(*t)) })
+        })
+        .collect();
+    let mut laid = Laid::new(asked, Vec::new());
+    let layer = match arcs(asked, all, &mut laid.key) {
+        Layer::Flows { mut lines } => {
+            for l in &mut lines { l.wide = [2.6, 1.2]; }
+            Layer::Flows { lines }
+        }
+        other => other,
+    };
+    laid.key.widths.clear();
+    // A town that had it from nobody found it by itself: a ring round it.
+    let first_hand = knows.iter().filter(|(_, k)| k.from.is_none());
+    let rings: Vec<Disc> = first_hand
+        .map(|(t, k)| Disc { at: board.towns[*t].middle, across: 18.0, square: false, ring: true, colour: shades.mark(k.since.year() as f32), of: Some(Thing::Town(*t)) })
+        .collect();
+    if !rings.is_empty() { laid.key.kinds.push((Said::new("view.kind.first_hand"), shades.mark(first))); }
+    laid.layers = vec![layer, Layer::Discs { discs: rings }];
+    key::scale(&mut laid.key, &shades, ends, false, Unit::Year);
+    laid.towns = knows.iter().map(|(t, k)| (*t, k.since.year() as f32)).collect();
+    laid
+}
+
+// ---------------------------------------------------------------- works
+
+/// The trades of works in six lots. A family that somebody adds later falls among the rest.
+const LOTS: [&str; 6] = ["view.lot.mines", "view.lot.food", "view.lot.cloth", "view.lot.metal", "view.lot.fuel", "view.lot.other"];
+/// Slate for what is dug, straw for food, rose for cloth, umber for metal, plum for heat
+/// and acids, sky for the rest.
+const LOT_TINTS: [usize; 6] = [5, 0, 1, 4, 3, 2];
+
+pub(crate) fn lot_of(all: &facts::Catalogue, w: &WorksLine) -> usize {
+    if w.lode.is_some() { return 0; }
+    let Some(recipe) = w.makes.iter().max_by(|a, b| a.a_month.total_cmp(&b.a_month)).and_then(|o| all.recipes.get(o.recipe)) else { return 5 };
+    if recipe.digs.is_some() { return 0; }
+    let Some(good) = recipe.makes.first().and_then(|m| all.goods.get(m.0)) else { return 5 };
+    lot_of_family(&good.family)
+}
+pub(crate) fn lot_of_family(family: &str) -> usize {
+    match family {
+        "ore" => 0,
+        "food" => 1,
+        "cloth" => 2,
+        "metal" | "machine" | "vehicle" => 3,
+        "fuel" | "chemical" => 4,
+        _ => 5,
+    }
+}
+pub(crate) fn lot_name(lot: usize) -> &'static str { LOTS[lot.min(5)] }
+
+/// A square for each works on its own ground. The small ones that have none are one square
+/// for each lot, in a row under the middle of their town.
+pub(crate) fn works(asked: &Asked) -> Laid {
+    let sight = asked.sight;
+    let only = asked.good();
+    let mine = |w: &WorksLine| only.is_none_or(|g| w.makes.iter().any(|o| sight.facts.recipes.get(o.recipe).is_some_and(|r| r.makes.iter().any(|m| m.0 == g))));
+    let stands = |w: &WorksLine| !matches!(w.state, WorksState::Gone | WorksState::Rising);
+    let mut on_ground: Vec<(Spot, f32, usize, bool, WorksId)> = Vec::new();
+    let mut in_town: BTreeMap<(TownId, usize), f32> = BTreeMap::new();
+    let mut hands: BTreeMap<TownId, f32> = BTreeMap::new();
+    for (id, w) in sight.board.works.iter().filter(|(_, w)| stands(w) && mine(w)) {
+        let lot = lot_of(&sight.facts, w);
+        *hands.entry(w.town).or_default() += w.hands;
+        match w.site.and_then(|s| sight.land.sites.get(s)) {
+            Some(site) => on_ground.push((site.edge.middle(), w.hands, lot, matches!(w.state, WorksState::Cold | WorksState::Derelict), id)),
+            None => *in_town.entry((w.town, lot)).or_default() += w.hands,
+        }
+    }
+    let top = top_of(on_ground.iter().map(|w| w.1).chain(in_town.values().copied()), 8);
+    if hands.is_empty() { return Laid::nothing(asked); }
+    let mut there = [false; 6];
+    let mut squares = Vec::new();
+    // The small ones first, so that a large works is never hidden by a row of shops.
+    let mut row: Option<(TownId, f64)> = None;
+    for ((town, lot), n) in &in_town {
+        let size = across(*n, top, LARGEST_SQUARE);
+        let Some(t) = sight.board.towns.get(*town).filter(|_| size >= 2.0) else { continue };
+        there[*lot] = true;
+        // Side by side under the middle of the town, so many points from one to the next.
+        let along = match row { Some((of, x)) if of == *town => x, _ => 0.0 };
+        let (x, y) = t.middle.m();
+        let step = asked.metres_a_point;
+        let at = Spot::from_m(x + (along + size as f64 / 2.0) * step, y - (LARGEST_SQUARE as f64 * 0.6) * step);
+        row = Some((*town, along + size as f64 + 2.0));
+        squares.push(Disc { at, across: size, square: true, ring: false, colour: tint(LOT_TINTS[*lot], 0.8), of: Some(Thing::Town(*town)) });
+    }
+    on_ground.sort_by(|a, b| b.1.total_cmp(&a.1).then(a.4.cmp(&b.4)));
+    for (at, n, lot, cold, id) in on_ground {
+        there[lot] = true;
+        squares.push(Disc { at, across: across(n, top, LARGEST_SQUARE).max(3.5), square: true, ring: cold, colour: tint(LOT_TINTS[lot], 0.96), of: Some(Thing::Works(id)) });
+    }
+    let mut laid = Laid::new(asked, vec![Layer::Discs { discs: squares }]);
+    laid.key.unit = Unit::Count;
+    laid.key.discs = key::three_sizes(top).map(|v| (across(v, top, LARGEST_SQUARE), v)).to_vec();
+    laid.key.kinds = (0..6).filter(|l| there[*l]).map(|l| (Said::new(LOTS[l]), tint(LOT_TINTS[l], 1.0))).collect();
+    laid.towns = hands.into_iter().collect();
+    laid
+}
+
+pub(crate) fn says_works(asked: &Asked, at: Spot) -> Option<Said> {
+    let id = works_near(asked, at)?;
+    let w = &asked.sight.board.works[id];
+    Some(Said::new("view.says.works").with(Arg::Works(id)).with(Arg::Number(w.hands as f64, Unit::Count)).with(Arg::Number(w.busy as f64, Unit::Share)))
+}
+
+/// People without work as a colour, and a ring for places without people: hours that were
+/// asked for in vain, counted as people who work as long as others there do.
+pub(crate) fn looking(asked: &Asked) -> Laid {
+    let sight = asked.sight;
+    let mut laid = lay::plain(asked, crate::Drawn::Ground);
+    let mut at_work: Table<TownId, f64> = Table::filled(sight.board.towns.len(), 0.0);
+    for g in sight.board.groups.rows() {
+        if let (None, Some(n)) = (g.gone, at_work.get_mut(g.town)) { *n += g.at_work as f64; }
+    }
+    let hours: Vec<WareId> = sight.facts.wares.iter().filter(|(_, w)| matches!(w, Ware::Hours(_))).map(|w| w.0).collect();
+    let mut wanted: Vec<(TownId, f32)> = Vec::new();
+    for (t, _) in sight.board.towns_alive() {
+        if t.index() >= sight.board.wares.rows() { continue; }
+        let (mut short, mut sold) = (0.0, 0.0);
+        for w in &hours {
+            let line = &sight.board.wares[(t, *w)];
+            short += line.lacking().to_f64();
+            sold += line.sold.to_f64();
+        }
+        if short > 0.0 && sold > 0.0 { wanted.push((t, (at_work[t] * short / sold) as f32)); }
+    }
+    if wanted.is_empty() { return laid; }
+    let top = top_of(wanted.iter().map(|w| w.1), 3);
+    let rings = wanted
+        .iter()
+        .map(|(t, v)| Disc { at: sight.board.towns[*t].middle, across: across(*v, top, LARGEST_DISC * 0.8), square: false, ring: true, colour: colour::blue_side(0.95), of: Some(Thing::Town(*t)) })
+        .filter(|d| d.across >= 3.0)
+        .collect();
+    laid.layers.push(Layer::Discs { discs: rings });
+    laid.key.discs = key::three_sizes(top).map(|v| (across(v, top, LARGEST_DISC * 0.8), v)).to_vec();
+    // The colour is a share, and the rings are places for so many people.
+    laid.key.sizes = Unit::Count;
+    laid.key.kinds.push((Said::new("view.kind.places"), colour::blue_side(1.0)));
+    laid.key.empty_because = None;
+    laid
+}
+
+// ---------------------------------------------------------------- banks
+
+/// The banks of a town together: what savers have there, what is lent, and what it asks.
+fn banks(asked: &Asked) -> BTreeMap<TownId, (f32, f32, f32)> {
+    let mut all: BTreeMap<TownId, (f32, f32, f32)> = BTreeMap::new();
+    for b in asked.sight.board.banks.rows().iter().filter(|b| b.gone.is_none()) {
+        let (saved, lent) = (b.owes_savers.to_f64() as f32, b.lent.to_f64() as f32);
+        let row = all.entry(b.town).or_default();
+        // What a loan costs is weighed by what is lent, or simply taken where nothing is.
+        let weight = lent.max(1.0);
+        row.2 = (row.2 * row.1.max(0.0) + b.asks[1] * weight) / (row.1.max(0.0) + weight);
+        row.0 += saved;
+        row.1 += lent;
+    }
+    all
+}
+
+/// A disc for what is lent, a ring for what is saved: where the ring is the larger, coin
+/// leaves for somewhere else. The ink of the disc is what a loan costs there.
+pub(crate) fn lending(asked: &Asked) -> Laid {
+    let all = banks(asked);
+    let rates = ends::of_values(all.values().map(|b| b.2), false, 0.0);
+    let Some((lo, hi)) = rates else { return Laid::nothing(asked) };
+    let ends = (lo.min(hi - 0.005), hi);
+    let shades = Shades::new(asked.view().hooks.inks, ends, false);
+    let top = top_of(all.values().flat_map(|b| [b.0, b.1]), 4);
+    let mut discs = Vec::new();
+    for (t, (saved, lent, rate)) in &all {
+        let Some(at) = asked.sight.board.towns.get(*t).map(|l| l.middle) else { continue };
+        let of = Some(Thing::Town(*t));
+        if *lent > 0.0 { discs.push(Disc { at, across: across(*lent, top, LARGEST_DISC).max(3.0), square: false, ring: false, colour: solid(shades.of(*rate), 0.88), of }); }
+        if *saved > 0.0 { discs.push(Disc { at, across: across(*saved, top, LARGEST_DISC).max(3.0), square: false, ring: true, colour: colour::charcoal(0.9), of }); }
+    }
+    if discs.is_empty() { return Laid::nothing(asked); }
+    let mut laid = Laid::new(asked, vec![Layer::Discs { discs }]);
+    key::scale(&mut laid.key, &shades, ends, false, Unit::ShareAYear);
+    laid.key.discs = key::three_sizes(top).map(|v| (across(v, top, LARGEST_DISC), v)).to_vec();
+    laid.key.sizes = Unit::Pounds;
+    laid.key.kinds = vec![(Said::new("view.kind.lent"), shades.mark(hi)), (Said::new("view.kind.saved"), colour::charcoal(1.0))];
+    laid.towns = all.iter().map(|(t, b)| (*t, b.2)).collect();
+    laid
+}
+
+pub(crate) fn says_lending(asked: &Asked, at: Spot) -> Option<Said> {
+    let town = town_at(asked, at)?;
+    let (saved, lent, rate) = banks(asked).get(&town).copied()?;
+    let pounds = |v: f32| Arg::Number(v as f64, Unit::Pounds);
+    Some(Said::new("view.says.lending").with(Arg::Town(town)).with(pounds(saved)).with(pounds(lent)).with(Arg::Number(rate as f64, Unit::ShareAYear)))
+}

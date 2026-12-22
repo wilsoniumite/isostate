@@ -1,0 +1,290 @@
+// The ground, the water, the face of a cut, and the same ground seen from straight above for
+// the map views.
+
+struct TractRow { left: vec4<f32>, right: vec4<f32>, lines: vec4<f32> }
+
+@group(2) @binding(0) var<storage, read> slots: array<vec4<f32>>;
+@group(2) @binding(3) var<storage, read> tracts: array<TractRow>;
+
+struct GroundIn {
+    @location(0) at: vec3<f32>,
+    @location(1) up: vec4<f32>,
+    @location(2) inks: vec4<u32>,     // of the three corners of the triangle, and which this is
+    @location(3) weather: vec4<f32>,  // snow, drought
+    @location(4) tract: u32,
+    @location(5) slot: u32,
+}
+
+struct GroundOut {
+    @builtin(position) spot: vec4<f32>,
+    @location(0) rel: vec3<f32>,
+    @location(1) up: vec3<f32>,
+    @location(2) share: vec3<f32>,
+    @location(3) weather: vec2<f32>,
+    @location(4) @interpolate(flat) inks: vec3<u32>,
+}
+
+fn place_of(at: vec3<f32>, slot: u32) -> vec3<f32> {
+    let s = slots[slot];
+    return vec3<f32>(s.x + at.x, at.y * scene.bounce.w + s.y, s.z + at.z);
+}
+
+fn corner_share(k: u32) -> vec3<f32> {
+    return vec3<f32>(f32(k == 0u), f32(k == 1u), f32(k == 2u));
+}
+
+@vertex
+fn stand(in: GroundIn) -> GroundOut {
+    var out: GroundOut;
+    let rel = place_of(in.at, in.slot);
+    out.spot = look.to_window * vec4<f32>(rel, 1.0);
+    out.rel = rel;
+    // The land is stretched upward, and what leans leans more.
+    out.up = normalize(vec3<f32>(in.up.x, in.up.y / scene.bounce.w, in.up.z) + vec3<f32>(0.0, 1e-5, 0.0));
+    out.share = corner_share(in.inks.w);
+    out.weather = in.weather.xy;
+    out.inks = in.inks.xyz;
+    return out;
+}
+
+// ---------------------------------------------------------------- shadows
+
+struct ShadeOut { @builtin(position) spot: vec4<f32>, @location(0) behind: f32 }
+
+@vertex
+fn stand_in_sun(in: GroundIn) -> ShadeOut {
+    var out: ShadeOut;
+    let rel = place_of(in.at, in.slot);
+    out.spot = look.to_window * vec4<f32>(rel, 1.0);
+    out.behind = behind_cut(rel);
+    return out;
+}
+
+@fragment
+fn shade(in: ShadeOut) {
+    if (in.behind < 0.0) { discard; }
+}
+
+// ---------------------------------------------------------------- the ground itself
+
+fn ground_ink(k: u32, dry: f32) -> vec4<f32> {
+    let row = palette.ground[k];
+    return vec4<f32>(mix(row.now.rgb, row.dry.rgb, dry), row.now.w);
+}
+
+// Where three inks meet in a triangle each keeps a clean zone of its own, and the line
+// between two of them runs smoothly from one triangle to the next.
+fn zones(inks: vec3<u32>, share: vec3<f32>, soft: f32, dry: f32) -> vec4<f32> {
+    let a = ground_ink(inks.x, dry);
+    if (inks.x == inks.y && inks.y == inks.z) { return a; }
+    let b = ground_ink(inks.y, dry);
+    let c = ground_ink(inks.z, dry);
+    var w = share;
+    if (inks.x == inks.y) { w = vec3<f32>(w.x + w.y, 0.0, w.z); }
+    else if (inks.x == inks.z) { w = vec3<f32>(w.x + w.z, w.y, 0.0); }
+    else if (inks.y == inks.z) { w = vec3<f32>(w.x, w.y + w.z, 0.0); }
+    let most = max(w.x, max(w.y, w.z));
+    let k = clamp((w - vec3<f32>(most - soft)) / soft, vec3<f32>(0.0), vec3<f32>(1.0));
+    return (a * k.x + b * k.y + c * k.z) / max(k.x + k.y + k.z, 1e-4);
+}
+
+// One of two maps laid over the land: the near one where it reaches, the wide one beyond.
+struct Spread { near: vec2<f32>, wide: vec2<f32>, beyond: f32 }
+fn spread(rel: vec3<f32>, first: vec4<f32>, second: vec4<f32>) -> Spread {
+    var s: Spread;
+    s.near = (rel.xz - first.xy) / first.z;
+    s.wide = (rel.xz - second.xy) / second.z;
+    let off = abs(s.near - 0.5) * 2.0;
+    s.beyond = smoothstep(0.86, 0.98, max(off.x, off.y));
+    return s;
+}
+
+fn read_spread(map: texture_2d_array<f32>, s: Spread, half: i32) -> vec4<f32> {
+    let a = textureSampleLevel(map, even, s.near, half * 2, 0.0);
+    let b = textureSampleLevel(map, even, s.wide, half * 2 + 1, 0.0);
+    return mix(a, b, s.beyond);
+}
+
+struct Painted { @location(0) colour: vec4<f32> }
+
+@fragment
+fn paint(in: GroundOut) -> Painted {
+    let wide = fwidth(in.share);
+    let dot_m = max(length(fwidth(in.rel.xz)), 1e-4);
+    // A map view is worked out for every dot, whether or not it is on, because the card can
+    // only tell how steeply something changes when all neighbouring dots work it out.
+    let half = select(0, 1, in.spot.x > scene.focus.z);
+    let side = scene.side[half];
+    let on_figures = spread(in.rel, scene.figure_at[0], scene.figure_at[1]);
+    let value = read_spread(values, on_figures, half);
+    let step_at = value.x / max(value.y, 1e-4);
+    let step_wide = max(fwidth(step_at), 1e-5);
+    let line_across = (scene.eye.x + in.rel.x + scene.eye.z + in.rel.z) * 0.70711;
+    let hatch_wide = max(dot_m / max(side.hatch.y, 1e-3), 1e-4);
+
+    if (behind_cut(in.rel) < 0.0) { discard; }
+
+    let n = normalize(in.up);
+    let soft = clamp(max(wide.x, max(wide.y, wide.z)) * 1.4, 0.004, 0.5);
+    let ink = zones(in.inks, in.share, soft, in.weather.y);
+    var col = ink.rgb;
+
+    // A fine, even grain, the same everywhere, gone before it could flicker.
+    let near_grain = 1.0 - smoothstep(0.35, 1.1, dot_m);
+    let far_grain = 1.0 - smoothstep(4.0, 14.0, dot_m);
+    let p = scene.fine.xy + in.rel.xz;
+    if (far_grain > 0.0) {
+        let g = (swell(p / 2.0, 512.0) - 0.5) * near_grain * 0.045 + (swell(p / 32.0, 32.0) - 0.5) * far_grain * 0.035;
+        col = col * (1.0 + g);
+    }
+    // Rain darkens the ground.
+    col = col * (1.0 - 0.18 * scene.air.x);
+    col = snowed(col, ink.w, n, in.weather.x);
+
+    // What a map view does to the land. It is done to the ground alone, before the light
+    // falls on it, so shade stays shade and the hills can still be seen.
+    if (side.land.x > 0.0 || side.land.y > 0.0) {
+        let grey = dot(col, vec3<f32>(0.30, 0.52, 0.18));
+        let pale = vec3<f32>(0.80, 0.745, 0.62) * (0.90 + 0.16 * smoothstep(0.1, 0.8, grey));
+        col = mix(col, pale, side.land.x);
+        col = mix(col, vec3<f32>(0.80, 0.755, 0.65), side.land.y);
+    }
+    if (side.land.z > 0.0) {
+        let f = read_spread(figures, on_figures, half);
+        // Along a coast only half of what lies around is land. The share of land is in the
+        // other map, so a colour is as strong there as inland.
+        let solid = f.a / max(value.z, 1e-3);
+        if (f.a > 1e-4) { col = mix(col, f.rgb / f.a, clamp(solid, 0.0, 1.0) * side.land.z); }
+    }
+    if (side.hatch.x > 0.0) {
+        let s = spread(in.rel, scene.above_at[0], scene.above_at[1]);
+        let h = read_spread(hatching, s, half);
+        if (h.a > 0.02) {
+            let across = abs(fract(line_across / side.hatch.y + side.hatch.z) - 0.5) * 2.0;
+            let thick = clamp((h.a - 0.2) * 0.85 + 0.12, 0.08, 0.8);
+            let line = 1.0 - smoothstep(thick - hatch_wide, thick + hatch_wide, across);
+            // Too fine to be told apart: the same ink, evenly thin.
+            let drawn = mix(line, thick, smoothstep(0.3, 0.6, hatch_wide));
+            col = mix(col, h.rgb / h.a, drawn * smoothstep(0.02, 0.15, h.a) * 0.85);
+        }
+    }
+    if (side.land.w > 0.5) {
+        let known = smoothstep(0.35, 0.6, value.y / max(value.z, 1e-3));
+        let off = abs(step_at - round(step_at)) / step_wide;
+        let line = 1.0 - smoothstep(0.55, 1.45, off / max(scene.overlay.w, 0.5));
+        // Where nearly all steps crowd into one dot there is a cliff and no line.
+        let open = 1.0 - smoothstep(0.25, 0.5, step_wide);
+        col = mix(col, side.lines.rgb, line * known * open * side.lines.a);
+    }
+
+    var out: Painted;
+    out.colour = vec4<f32>(hazy(lit(col, n, in.rel), in.rel), blur_of(in.rel));
+    return out;
+}
+
+// ---------------------------------------------------------------- the face of a cut
+
+// It stands in its own even light, because the sun never shone on it, and a little shade
+// under the turf tells where the ground ends.
+@fragment
+fn paint_face(in: GroundOut) -> Painted {
+    let wide = fwidth(in.share);
+    let soft = clamp(max(wide.x, max(wide.y, wide.z)) * 1.4, 0.004, 0.5);
+    let ink = zones(in.inks, in.share, soft, 0.0);
+    let col = ink.rgb * mix(vec3<f32>(0.93, 0.90, 0.86), vec3<f32>(0.30, 0.33, 0.42), scene.sunlight.w);
+    var out: Painted;
+    out.colour = vec4<f32>(hazy(col, in.rel), blur_of(in.rel));
+    return out;
+}
+
+// Shafts, galleries and tunnels are air: dark, a little lighter at the lamp's height.
+@fragment
+fn paint_hollow(in: GroundOut) -> Painted {
+    var out: Painted;
+    let ink = zones(in.inks, in.share, 0.02, 0.0).rgb;
+    out.colour = vec4<f32>(hazy(ink * 0.10 + vec3<f32>(0.018, 0.014, 0.011), in.rel), blur_of(in.rel));
+    return out;
+}
+
+// ---------------------------------------------------------------- water
+
+// Pale over the shallows, deep blue beyond, a rim of foam, and light that wanders over it.
+@fragment
+fn paint_water(in: GroundOut) -> Painted {
+    let dot_m = max(length(fwidth(in.rel.xz)), 1e-4);
+    if (behind_cut(in.rel) < 0.0) { discard; }
+    let a = ground_ink(in.inks.x, 0.0).rgb;
+    let b = ground_ink(in.inks.y, 0.0).rgb;
+    let c = ground_ink(in.inks.z, 0.0).rgb;
+    var col = a * in.share.x + b * in.share.y + c * in.share.z;
+    let is_shallow = vec3<f32>(f32(in.inks.x == 32u), f32(in.inks.y == 32u), f32(in.inks.z == 32u));
+    let is_ice = vec3<f32>(f32(in.inks.x == 36u), f32(in.inks.y == 36u), f32(in.inks.z == 36u));
+    let shallow = dot(is_shallow, in.share);
+    let ice = smoothstep(0.45, 0.55, dot(is_ice, in.share));
+    let n = normalize(in.up);
+    let p = scene.fine.xy + in.rel.xz;
+
+    // Two slow swells through one another. Where both are high the sky shows.
+    let calm = 1.0 - smoothstep(1.5, 7.0, dot_m);
+    if (calm > 0.0) {
+        let s = swell((p + scene.wind.zw) / 32.0, 32.0) * 0.55 + swell((p + scene.drift.xy) / 16.0, 64.0) * 0.45;
+        let glint = smoothstep(0.66, 0.70, s) * calm;
+        col = mix(col, vec3<f32>(0.80, 0.90, 0.92), glint * 0.30 * (1.0 - ice));
+        col = col * (1.0 - 0.05 * (1.0 - smoothstep(0.34, 0.40, s)) * calm);
+        // The rim breathes.
+        let breath = 0.04 * sin(scene.skylight.w * 0.6283185 + swell(p / 64.0, 16.0) * 9.0);
+        let foam = smoothstep(0.90, 0.97, shallow + breath) * calm;
+        col = mix(col, vec3<f32>(0.90, 0.93, 0.90), foam * 0.45 * (1.0 - ice));
+    }
+    // Seen along the water, it gives back the sky.
+    let along = 1.0 - clamp(dot(-normalize(in.rel), n), 0.0, 1.0);
+    col = mix(col, scene.haze.rgb, pow(along, 5.0) * 0.55);
+    col = snowed(col, ice, n, in.weather.x);
+    // Shade lies on water more faintly than on land.
+    let shade_now = mix(lit(col, n, in.rel), col * (scene.sunlight.rgb * scene.sun.y + scene.skylight.rgb), 0.35);
+    var out: Painted;
+    out.colour = vec4<f32>(hazy(shade_now, in.rel), blur_of(in.rel));
+    return out;
+}
+
+// ---------------------------------------------------------------- from straight above
+
+struct AboveOut {
+    @builtin(position) spot: vec4<f32>,
+    @location(0) figure: vec4<f32>,
+    @location(1) value: vec4<f32>,
+    @location(2) tall: f32,
+}
+
+@vertex
+fn stand_above(in: GroundIn) -> AboveOut {
+    var out: AboveOut;
+    let rel = place_of(in.at, in.slot);
+    out.spot = look.to_window * vec4<f32>(rel, 1.0);
+    out.tall = in.at.y * scene.bounce.w;
+    var ink = vec4<f32>(0.0);
+    var line = vec2<f32>(0.0);
+    if (in.tract < arrayLength(&tracts)) {
+        let row = tracts[in.tract];
+        ink = select(row.left, row.right, look.more.x > 0.5);
+        line = select(row.lines.xy, row.lines.zw, look.more.x > 0.5);
+    }
+    out.figure = vec4<f32>(ink.rgb * ink.a, ink.a);
+    out.value = vec4<f32>(line.x * line.y, line.y, 1.0, 1.0);
+    return out;
+}
+
+struct Figures { @location(0) figure: vec4<f32>, @location(1) value: vec4<f32> }
+
+@fragment
+fn write_figures(in: AboveOut) -> Figures {
+    var out: Figures;
+    out.figure = in.figure;
+    out.value = in.value;
+    return out;
+}
+
+@fragment
+fn write_height(in: AboveOut) -> @location(0) vec4<f32> {
+    return vec4<f32>(in.tall, 0.0, 0.0, 1.0);
+}

@@ -1,0 +1,22 @@
+[package]
+name = "screens"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+
+[dependencies]
+base = { workspace = true }
+facts = { workspace = true }
+matter = { workspace = true }
+planet = { workspace = true }
+land = { workspace = true }
+ways = { workspace = true }
+board = { workspace = true }
+record = { workspace = true }
+game = { workspace = true }
+scene = { workspace = true }
+draw = { workspace = true }
+ui = { workspace = true }
+views = { workspace = true }
+serde = { workspace = true }
+glam = { workspace = true }

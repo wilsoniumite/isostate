@@ -1,0 +1,130 @@
+//! Drawing (design page 16). The only part that talks to the graphics card.
+//!
+//! Knows: patches, balls, layers, sheets, light and colour.
+//! Does not know: what a town is.
+//! Promises: a picture is always ready in time. It draws what it has been given, and
+//! never waits for more.
+//!
+//! # How a picture comes about
+//!
+//! | File | What it does |
+//! |---|---|
+//! | `eye` | where the eye is; everything is measured from it, so nothing trembles 300 km out |
+//! | `card`, `pipes` | the card, and the programs that run on it (`shaders/`) |
+//! | `inks`, `sun` | the one small set of colours by season, drought and snow; light and shadows |
+//! | `patches`, `making`, `pieces`, `lists` | the land, and all equal pieces of it drawn at once |
+//! | `layers`, `above` | what a map view lays over the ground |
+//! | `face`, `ball` | the cut through the ground; the planet |
+//! | `sheet`, `marks`, `letters`, `hand`, `names` | the flat sheet with the screens, and names on the map |
+//! | `inside`, `ready`, `paint`, `shot` | what is kept, what is brought, the order of it all, a picture as a file |
+//!
+//! Colours that come in are as they are written on a page (sRGB). Heights come in as tall as
+//! life and are stretched here, everything by the same number.
+
+// The world may use neither clocks nor sums that differ between machines. Pictures may.
+#![allow(clippy::disallowed_methods)]
+
+mod above;
+mod ball;
+mod card;
+mod digest;
+mod eye;
+mod face;
+mod hand;
+mod inks;
+mod inside;
+mod layers;
+mod letters;
+mod lists;
+mod making;
+mod marks;
+mod names;
+mod paint;
+mod patches;
+mod pieces;
+mod pipes;
+mod ready;
+mod shot;
+mod sun;
+mod told;
+
+pub mod sheet;
+pub use sheet::*;
+
+pub(crate) use inside::Inside;
+
+use scene::{Ball, Eye, Label, Layer, SliceFace, Stage, When, ball::BallEye};
+use std::sync::Arc;
+use winit::window::Window;
+
+pub struct Painter { pub(crate) inside: Box<Inside> }
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Quality {
+    /// Dots along a side of a shadow map: 1024 is plain, 2048 usual, 4096 fine, 0 none.
+    pub shadows: u32,
+    /// Places looked at in each dot, so that edges are smooth: 4, or 1 for none.
+    pub smooth_edges: u32,
+    /// The most pictures a second; None follows the screen.
+    pub at_most: Option<u32>,
+    pub narrow_focus: bool,
+    pub grass_and_people: bool,
+}
+
+pub struct Frame<'a> {
+    pub what: Shown<'a>,
+    /// Seconds since the program began: carts, water and smoke move by it.
+    pub seconds: f32,
+    pub sheet: &'a Sheet,
+}
+
+pub enum Shown<'a> {
+    Nothing,
+    /// `labels` are written by the drawing in a plain hand of its own, and with them the names
+    /// on the face of a cut and the figures of a map view. Whoever hands over none writes all
+    /// three on the sheet, where they can be clicked.
+    Region { stage: &'a Stage, eye: Eye, when: When, sun: Sun, hills: f32, layers: &'a [Layer], labels: &'a [Label], slice: Option<&'a SliceFace>, chosen: Option<board::Thing> },
+    Planet { ball: &'a Arc<Ball>, eye: BallEye },
+}
+
+/// Where the sun stands, from the latitude and the time of year, and how the air is.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Sun {
+    /// Whence it shines: east, up, south, one long.
+    pub from: [f32; 3],
+    /// 0 white, 1 the gold of a low sun.
+    pub warm: f32,
+    /// 0 clear air, 1 a day on which the far hills are gone.
+    pub haze: f32,
+    /// How hard it rains and how hard it snows in this month at the place looked at, 0 to 1:
+    /// whoever knows the month's weather puts it in ([`Sun::weather`]). Snow that lies on the
+    /// ground is told by the patches.
+    pub rain: f32,
+    pub snow: f32,
+}
+
+#[derive(Debug)]
+pub struct NoCard(pub String);
+
+/// What an ink of the kit looks like on level ground in the full sun of summer, as it is written
+/// on a page (sRGB): for whoever shows the pieces without a card.
+pub fn colour_of(ink: kit::Ink) -> [f32; 3] { inks::on_a_page(ink) }
+
+impl Painter {
+    pub fn new(window: Arc<Window>, quality: Quality) -> Result<Painter, NoCard> { Ok(Painter { inside: Box::new(Inside::open(Some(window), quality)?) }) }
+    /// For pictures by command, with no window.
+    pub fn without_window(quality: Quality) -> Result<Painter, NoCard> { Ok(Painter { inside: Box::new(Inside::open(None, quality)?) }) }
+    pub fn resize(&mut self, wide: u32, high: u32) { self.inside.resize(wide, high) }
+    pub fn quality(&mut self, quality: Quality) { self.inside.change(quality) }
+    /// How many dots of the screen a point has: 1 on an ordinary screen and without a window, 2
+    /// on a fine one. `ui` cuts its letters for it and hands it back as [`Sheet::scale`].
+    pub fn dots(&self) -> f32 { self.inside.card.window.as_ref().map_or(1.0, |w| w.scale_factor() as f32) }
+    /// Paints the window, or leaves it as it is where the picture would be the same.
+    pub fn paint(&mut self, frame: &Frame) { self.inside.paint(frame) }
+    /// The same picture as bytes of a png file. This one waits until everything in view is
+    /// there.
+    pub fn picture(&mut self, frame: &Frame, wide: u32, high: u32) -> Vec<u8> { self.inside.picture(frame, wide, high) }
+    /// Is there anything in the last picture that moves by itself or is still on its way?
+    /// If not, the next one is wanted only when something else has changed.
+    pub fn wants_more(&self) -> bool { self.inside.is_waiting() || self.inside.moves() }
+}

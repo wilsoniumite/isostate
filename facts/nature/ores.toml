@@ -1,0 +1,1488 @@
+# Every ore, as it is dug: what it is made of, what it is sold as, and how it came to lie there.
+#
+# made_of    minerals of nature/minerals.toml and compounds.toml, as shares by weight of clean ore:
+#            what leaves the washing floor, not a perfect crystal. The strangers in it matter:
+#            silver in galena, phosphorus in limonite and siderite, tin in wolframite. Hematite
+#            and magnetite hold too little phosphorus to spoil steel, which is why a
+#            converter wants them
+# good       what a mine of it sells: a good of its own name (page 3, Stella's note), except
+#            that what is raked from the sea is sold as `salt`. A furnace takes any iron ore,
+#            each with a recipe and a yield of its own, so the four of them stay apart
+# wanted_for the element it is dug for. Where a planet has more of that than Earth, there is more
+#            of the ore and it is richer. Stone, clay and sand have none and are as common
+#            everywhere
+# density    tonnes in a cubic metre of the rock as it lies
+# grade      share of clean ore in the rock, by weight, where the body is rich, ordinary, lean.
+#            So 0.019 of clean chalcopyrite, itself 0.29 copper, is rock with 0.55% copper.
+#            For coal it is what is left when the stone bands are picked out. For brine it is
+#            the strong brine from the ponds; for oil and gas what the pores of the rock hold,
+#            of which a well brings up a third to a half
+# split      how much of the body's rock is rich, ordinary, lean
+# thick_m    of all its beds together
+# share      of the land with it in reach, on a planet left alone. Several ways of forming the
+#            same thing add up, less where they overlap. After the table on design page 3
+# shows      whether a passer-by would notice it at the surface
+# key_ground named first on the card of a region: iron, coal, copper, salt, fireclay, limestone
+
+# ------------ What burns. Coal is 4% of the land, brown and black together
+
+[[ore]]
+key = "black_coal"
+good = "black_coal"
+hardness = 2.5
+density = 1.35
+shows = true
+key_ground = true
+wanted_for = "C"
+mark = "unchecked"
+source = "Averitt, Coal Resources of the United States (US Geological Survey Bulletin 1412); the share of the land is design page 3, divided among the kinds by hand"
+[[ore.formed]]
+origin = "swamp_coal"
+grade = [0.92, 0.85, 0.72]
+split = [0.25, 0.5, 0.25]
+depth_m = [0, 1200]
+thick_m = [0.6, 8]
+across_km2 = [10, 800]
+share = 0.016
+
+[[ore]]
+key = "coking_coal"
+good = "coking_coal"
+hardness = 2.5
+density = 1.35
+shows = true
+key_ground = true
+wanted_for = "C"
+mark = "unchecked"
+source = "Averitt, Coal Resources of the United States (US Geological Survey Bulletin 1412); the share of the land is design page 3, divided among the kinds by hand"
+[[ore.formed]]
+origin = "swamp_coal"
+grade = [0.92, 0.85, 0.74]
+split = [0.25, 0.5, 0.25]
+depth_m = [50, 1200]
+thick_m = [0.6, 6]
+across_km2 = [10, 500]
+share = 0.007
+
+[[ore]]
+key = "brown_coal"
+good = "brown_coal"
+hardness = 2
+density = 1.25
+shows = true
+key_ground = true
+wanted_for = "C"
+mark = "unchecked"
+source = "Averitt, Coal Resources of the United States (US Geological Survey Bulletin 1412); the share of the land is design page 3, divided among the kinds by hand"
+[[ore.formed]]
+origin = "swamp_coal"
+grade = [0.95, 0.9, 0.8]
+split = [0.3, 0.5, 0.2]
+depth_m = [0, 500]
+thick_m = [2, 50]
+across_km2 = [10, 600]
+share = 0.014
+
+[[ore]]
+key = "anthracite"
+good = "anthracite"
+hardness = 3
+density = 1.5
+shows = true
+key_ground = true
+wanted_for = "C"
+mark = "unchecked"
+source = "Averitt, Coal Resources of the United States (US Geological Survey Bulletin 1412); the share of the land is design page 3, divided among the kinds by hand"
+[[ore.formed]]
+origin = "swamp_coal"
+grade = [0.94, 0.87, 0.75]
+split = [0.25, 0.5, 0.25]
+depth_m = [0, 1200]
+thick_m = [0.6, 5]
+across_km2 = [5, 200]
+share = 0.003
+
+[[ore]]
+key = "peat"
+good = "peat"
+hardness = 1
+density = 1
+shows = true
+key_ground = false
+wanted_for = "C"
+mark = "unchecked"
+source = "Averitt, Coal Resources of the United States (US Geological Survey Bulletin 1412); the share of the land is design page 3, divided among the kinds by hand"
+[[ore.formed]]
+origin = "bog"
+grade = [0.95, 0.9, 0.8]
+split = [0.4, 0.4, 0.2]
+depth_m = [0, 1]
+thick_m = [1, 6]
+across_km2 = [0.3, 50]
+share = 0.03
+
+# ------------ Iron: 5% of the land. Sold by its own name; any furnace can take any of them
+
+[[ore]]
+key = "hematite"
+good = "hematite"
+made_of = { hematite = 0.91, quartz = 0.058, kaolinite = 0.02, fluorapatite = 0.0015, pyrolusite = 0.0105 }
+hardness = 6
+density = 3.6
+shows = true
+key_ground = true
+wanted_for = "Fe"
+mark = "unchecked"
+source = "Cox and Singer, Mineral Deposit Models (US Geological Survey Bulletin 1693); Guilbert and Park, The Geology of Ore Deposits; the share of the land is design page 3, divided among the kinds by hand"
+[[ore.formed]]
+origin = "banded_iron"
+grade = [0.92, 0.55, 0.42]
+split = [0.08, 0.32, 0.6]
+depth_m = [0, 600]
+thick_m = [20, 150]
+across_km2 = [2, 40]
+share = 0.01
+[[ore.formed]]
+origin = "shallow_sea_iron"
+grade = [0.75, 0.55, 0.4]
+split = [0.15, 0.5, 0.35]
+depth_m = [0, 600]
+thick_m = [1, 8]
+across_km2 = [10, 300]
+share = 0.007
+
+[[ore]]
+key = "magnetite"
+good = "magnetite"
+made_of = { magnetite = 0.93, quartz = 0.0485, ilmenite = 0.015, fluorapatite = 0.0015, pyrite = 0.005 }
+hardness = 6
+density = 3.8
+shows = true
+key_ground = true
+wanted_for = "Fe"
+mark = "unchecked"
+source = "Cox and Singer, Mineral Deposit Models (US Geological Survey Bulletin 1693); Guilbert and Park, The Geology of Ore Deposits; the share of the land is design page 3, divided among the kinds by hand"
+[[ore.formed]]
+origin = "banded_iron"
+grade = [0.65, 0.45, 0.35]
+split = [0.1, 0.3, 0.6]
+depth_m = [0, 600]
+thick_m = [20, 120]
+across_km2 = [2, 30]
+share = 0.005
+[[ore.formed]]
+origin = "contact"
+grade = [0.85, 0.6, 0.35]
+split = [0.25, 0.45, 0.3]
+depth_m = [0, 600]
+thick_m = [10, 80]
+across_km2 = [0.1, 3]
+share = 0.005
+[[ore.formed]]
+origin = "dark_melt_body"
+grade = [0.9, 0.65, 0.4]
+split = [0.2, 0.4, 0.4]
+depth_m = [0, 600]
+thick_m = [5, 100]
+across_km2 = [0.1, 4]
+share = 0.002
+
+[[ore]]
+key = "siderite"
+good = "siderite"
+made_of = { siderite = 0.85, illite = 0.08, quartz = 0.04, fluorapatite = 0.015, calcite = 0.015 }
+hardness = 4
+density = 3.3
+shows = true
+key_ground = true
+wanted_for = "Fe"
+mark = "unchecked"
+source = "Cox and Singer, Mineral Deposit Models (US Geological Survey Bulletin 1693); Guilbert and Park, The Geology of Ore Deposits; the share of the land is design page 3, divided among the kinds by hand"
+[[ore.formed]]
+origin = "swamp_coal"
+grade = [0.85, 0.65, 0.45]
+split = [0.2, 0.45, 0.35]
+depth_m = [0, 600]
+thick_m = [0.2, 2]
+across_km2 = [10, 300]
+share = 0.009
+[[ore.formed]]
+origin = "vein"
+grade = [0.9, 0.65, 0.4]
+split = [0.25, 0.45, 0.3]
+depth_m = [0, 600]
+thick_m = [5, 60]
+across_km2 = [0.05, 2]
+share = 0.001
+
+[[ore]]
+key = "limonite"
+good = "limonite"
+made_of = { goethite = 0.78, quartz = 0.07, calcite = 0.05, kaolinite = 0.05, fluorapatite = 0.03, water = 0.02 }
+hardness = 5
+density = 2.7
+shows = true
+key_ground = true
+wanted_for = "Fe"
+mark = "unchecked"
+source = "Cox and Singer, Mineral Deposit Models (US Geological Survey Bulletin 1693); Guilbert and Park, The Geology of Ore Deposits; the share of the land is design page 3, divided among the kinds by hand"
+[[ore.formed]]
+origin = "shallow_sea_iron"
+grade = [0.7, 0.55, 0.4]
+split = [0.15, 0.5, 0.35]
+depth_m = [0, 500]
+thick_m = [2, 15]
+across_km2 = [10, 500]
+share = 0.007
+[[ore.formed]]
+origin = "bog"
+grade = [0.75, 0.55, 0.35]
+split = [0.25, 0.45, 0.3]
+depth_m = [0, 3]
+thick_m = [0.2, 1]
+across_km2 = [0.05, 3]
+share = 0.003
+[[ore.formed]]
+origin = "tropical_soil"
+grade = [0.8, 0.6, 0.45]
+split = [0.25, 0.45, 0.3]
+depth_m = [0, 30]
+thick_m = [2, 10]
+across_km2 = [0.5, 20]
+share = 0.001
+
+# ------------ Copper: under 1%
+
+[[ore]]
+key = "chalcopyrite"
+good = "chalcopyrite"
+made_of = { chalcopyrite = 0.84, pyrite = 0.1, quartz = 0.05, molybdenite = 0.01 }
+hardness = 3.7
+density = 2.7
+shows = true
+key_ground = true
+wanted_for = "Cu"
+mark = "unchecked"
+source = "Cox and Singer, Mineral Deposit Models (US Geological Survey Bulletin 1693); Guilbert and Park, The Geology of Ore Deposits; the share of the land is design page 3, divided among the kinds by hand"
+[[ore.formed]]
+origin = "porphyry"
+grade = [0.034, 0.019, 0.0086]
+split = [0.05, 0.35, 0.6]
+depth_m = [0, 1500]
+thick_m = [100, 600]
+across_km2 = [0.5, 6]
+share = 0.0032
+[[ore.formed]]
+origin = "sea_floor_vent"
+grade = [0.138, 0.069, 0.034]
+split = [0.2, 0.45, 0.35]
+depth_m = [0, 1200]
+thick_m = [5, 60]
+across_km2 = [0.05, 1]
+share = 0.0014
+[[ore.formed]]
+origin = "vein"
+grade = [0.24, 0.12, 0.05]
+split = [0.2, 0.4, 0.4]
+depth_m = [0, 1200]
+thick_m = [0.5, 4]
+across_km2 = [0.1, 2]
+share = 0.0009
+[[ore.formed]]
+origin = "dark_melt_body"
+grade = [0.1, 0.045, 0.02]
+split = [0.15, 0.4, 0.45]
+depth_m = [0, 1500]
+thick_m = [5, 80]
+across_km2 = [0.2, 5]
+share = 0.0004
+
+[[ore]]
+key = "chalcocite"
+good = "chalcocite"
+made_of = { chalcocite = 0.8, bornite = 0.07, covellite = 0.04, pyrite = 0.06, quartz = 0.03 }
+hardness = 2.7
+density = 2.7
+shows = true
+key_ground = true
+wanted_for = "Cu"
+mark = "unchecked"
+source = "Cox and Singer, Mineral Deposit Models (US Geological Survey Bulletin 1693); Guilbert and Park, The Geology of Ore Deposits; the share of the land is design page 3, divided among the kinds by hand"
+[[ore.formed]]
+origin = "rift_shale"
+grade = [0.05, 0.029, 0.0143]
+split = [0.2, 0.45, 0.35]
+depth_m = [0, 1500]
+thick_m = [1, 20]
+across_km2 = [5, 300]
+share = 0.0014
+[[ore.formed]]
+origin = "porphyry"
+grade = [0.029, 0.0143, 0.0071]
+split = [0.15, 0.45, 0.4]
+depth_m = [20, 300]
+thick_m = [10, 150]
+across_km2 = [0.5, 4]
+share = 0.0006
+
+# ------------ Lead, zinc and silver: 1%, and mostly in the same hills
+
+[[ore]]
+key = "galena"
+good = "galena"
+made_of = { galena = 0.91, sphalerite = 0.05, pyrite = 0.04 }
+hardness = 2.5
+density = 2.9
+shows = true
+key_ground = false
+wanted_for = "Pb"
+mark = "unchecked"
+source = "Cox and Singer, Mineral Deposit Models (US Geological Survey Bulletin 1693); Guilbert and Park, The Geology of Ore Deposits; the share of the land is design page 3, divided among the kinds by hand"
+[[ore.formed]]
+origin = "limestone_lead"
+grade = [0.077, 0.0385, 0.019]
+split = [0.2, 0.45, 0.35]
+depth_m = [0, 1200]
+thick_m = [2, 30]
+across_km2 = [0.5, 40]
+share = 0.004
+[[ore.formed]]
+origin = "sea_floor_vent"
+grade = [0.051, 0.026, 0.013]
+split = [0.2, 0.45, 0.35]
+depth_m = [0, 1500]
+thick_m = [5, 60]
+across_km2 = [0.1, 3]
+share = 0.0012
+[[ore.formed]]
+origin = "vein"
+grade = [0.128, 0.064, 0.026]
+split = [0.2, 0.4, 0.4]
+depth_m = [0, 1200]
+thick_m = [0.5, 5]
+across_km2 = [0.1, 3]
+share = 0.0016
+
+[[ore]]
+key = "sphalerite"
+good = "sphalerite"
+made_of = { sphalerite = 0.9, galena = 0.04, pyrite = 0.06 }
+hardness = 3.7
+density = 2.9
+shows = true
+key_ground = false
+wanted_for = "Zn"
+mark = "unchecked"
+source = "Cox and Singer, Mineral Deposit Models (US Geological Survey Bulletin 1693); Guilbert and Park, The Geology of Ore Deposits; the share of the land is design page 3, divided among the kinds by hand"
+[[ore.formed]]
+origin = "limestone_lead"
+grade = [0.166, 0.083, 0.041]
+split = [0.2, 0.45, 0.35]
+depth_m = [0, 1200]
+thick_m = [2, 30]
+across_km2 = [0.5, 40]
+share = 0.004
+[[ore.formed]]
+origin = "sea_floor_vent"
+grade = [0.2, 0.1, 0.05]
+split = [0.2, 0.45, 0.35]
+depth_m = [0, 1500]
+thick_m = [5, 60]
+across_km2 = [0.1, 3]
+share = 0.0014
+[[ore.formed]]
+origin = "vein"
+grade = [0.13, 0.066, 0.033]
+split = [0.2, 0.4, 0.4]
+depth_m = [0, 1200]
+thick_m = [0.5, 5]
+across_km2 = [0.1, 3]
+share = 0.0008
+
+[[ore]]
+key = "argentite"
+good = "argentite"
+made_of = { argentite = 0.56, galena = 0.21, native_silver = 0.085, pyrite = 0.11, quartz = 0.035 }
+hardness = 2.2
+density = 2.7
+shows = true
+key_ground = false
+wanted_for = "Ag"
+mark = "unchecked"
+source = "Cox and Singer, Mineral Deposit Models (US Geological Survey Bulletin 1693); Guilbert and Park, The Geology of Ore Deposits; the share of the land is design page 3, divided among the kinds by hand"
+[[ore.formed]]
+origin = "vein"
+grade = [0.0017, 0.0006, 0.0002]
+split = [0.1, 0.35, 0.55]
+depth_m = [0, 1000]
+thick_m = [0.3, 5]
+across_km2 = [0.1, 3]
+share = 0.0006
+[[ore.formed]]
+origin = "hot_spring"
+grade = [0.0013, 0.0004, 0.00012]
+split = [0.1, 0.35, 0.55]
+depth_m = [0, 600]
+thick_m = [1, 40]
+across_km2 = [0.1, 2]
+share = 0.0004
+
+# ------------ Tin and tungsten: 2%
+
+[[ore]]
+key = "cassiterite"
+good = "cassiterite"
+made_of = { cassiterite = 0.94, quartz = 0.03, ferberite = 0.03 }
+hardness = 6.5
+density = 2.7
+shows = true
+key_ground = false
+wanted_for = "Sn"
+mark = "unchecked"
+source = "Cox and Singer, Mineral Deposit Models (US Geological Survey Bulletin 1693); Guilbert and Park, The Geology of Ore Deposits; the share of the land is design page 3, divided among the kinds by hand"
+[[ore.formed]]
+origin = "collision_granite"
+grade = [0.0165, 0.0083, 0.0035]
+split = [0.1, 0.4, 0.5]
+depth_m = [0, 1000]
+thick_m = [3, 60]
+across_km2 = [0.05, 3]
+share = 0.0075
+[[ore.formed]]
+origin = "river_gravel"
+grade = [0.0015, 0.0005, 0.0002]
+split = [0.15, 0.45, 0.4]
+depth_m = [0, 40]
+thick_m = [2, 15]
+across_km2 = [0.3, 20]
+share = 0.008
+
+[[ore]]
+key = "wolframite"
+good = "wolframite"
+made_of = { ferberite = 0.5, hubnerite = 0.4, cassiterite = 0.05, quartz = 0.05 }
+hardness = 4.5
+density = 2.7
+shows = false
+key_ground = false
+wanted_for = "W"
+mark = "unchecked"
+source = "Cox and Singer, Mineral Deposit Models (US Geological Survey Bulletin 1693); Guilbert and Park, The Geology of Ore Deposits; the share of the land is design page 3, divided among the kinds by hand"
+[[ore.formed]]
+origin = "collision_granite"
+grade = [0.0175, 0.0073, 0.0029]
+split = [0.1, 0.4, 0.5]
+depth_m = [0, 1000]
+thick_m = [1, 40]
+across_km2 = [0.05, 3]
+share = 0.004
+[[ore.formed]]
+origin = "river_gravel"
+grade = [0.0008, 0.0003, 0.0001]
+split = [0.15, 0.45, 0.4]
+depth_m = [0, 40]
+thick_m = [2, 12]
+across_km2 = [0.2, 8]
+share = 0.001
+
+# ------------ Gold: a third of 1%
+
+[[ore]]
+key = "native_gold"
+good = "native_gold"
+made_of = { native_gold = 1 }
+hardness = 2.7
+density = 2.7
+shows = true
+key_ground = false
+wanted_for = "Au"
+mark = "unchecked"
+source = "Cox and Singer, Mineral Deposit Models (US Geological Survey Bulletin 1693); Guilbert and Park, The Geology of Ore Deposits; the share of the land is design page 3, divided among the kinds by hand"
+[[ore.formed]]
+origin = "vein"
+grade = [0.000025, 0.000008, 0.0000025]
+split = [0.08, 0.37, 0.55]
+depth_m = [0, 3000]
+thick_m = [0.3, 6]
+across_km2 = [0.1, 5]
+share = 0.0011
+[[ore.formed]]
+origin = "hot_spring"
+grade = [0.000012, 0.000004, 0.000001]
+split = [0.08, 0.37, 0.55]
+depth_m = [0, 600]
+thick_m = [5, 100]
+across_km2 = [0.1, 3]
+share = 0.0005
+[[ore.formed]]
+origin = "river_gravel"
+grade = [0.0000025, 0.0000006, 0.00000015]
+split = [0.1, 0.4, 0.5]
+depth_m = [0, 30]
+thick_m = [1, 12]
+across_km2 = [0.3, 20]
+share = 0.0017
+
+# ------------ Nickel, cobalt, chromium, platinum: rare
+
+[[ore]]
+key = "pentlandite"
+good = "pentlandite"
+made_of = { pentlandite = 0.75, chalcopyrite = 0.12, pyrrhotite = 0.13 }
+hardness = 3.7
+density = 3.4
+shows = true
+key_ground = false
+wanted_for = "Ni"
+mark = "unchecked"
+source = "Cox and Singer, Mineral Deposit Models (US Geological Survey Bulletin 1693); Guilbert and Park, The Geology of Ore Deposits; the share of the land is design page 3, divided among the kinds by hand"
+[[ore.formed]]
+origin = "dark_melt_body"
+grade = [0.12, 0.055, 0.022]
+split = [0.1, 0.4, 0.5]
+depth_m = [0, 2000]
+thick_m = [5, 100]
+across_km2 = [0.1, 6]
+share = 0.0005
+
+[[ore]]
+key = "garnierite"
+good = "garnierite"
+made_of = { garnierite = 0.3, chrysotile = 0.35, goethite = 0.25, quartz = 0.1 }
+hardness = 2.5
+density = 1.6
+shows = true
+key_ground = false
+wanted_for = "Ni"
+mark = "unchecked"
+source = "Cox and Singer, Mineral Deposit Models (US Geological Survey Bulletin 1693); Guilbert and Park, The Geology of Ore Deposits; the share of the land is design page 3, divided among the kinds by hand"
+[[ore.formed]]
+origin = "tropical_soil"
+grade = [0.22, 0.13, 0.08]
+split = [0.15, 0.45, 0.4]
+depth_m = [0, 30]
+thick_m = [2, 12]
+across_km2 = [1, 40]
+share = 0.0005
+
+[[ore]]
+key = "cobaltite"
+good = "cobaltite"
+made_of = { cobaltite = 0.8, niccolite = 0.1, native_silver = 0.01, quartz = 0.09 }
+hardness = 5.5
+density = 2.8
+shows = false
+key_ground = false
+wanted_for = "Co"
+mark = "unchecked"
+source = "Cox and Singer, Mineral Deposit Models (US Geological Survey Bulletin 1693); Guilbert and Park, The Geology of Ore Deposits; the share of the land is design page 3, divided among the kinds by hand"
+[[ore.formed]]
+origin = "vein"
+grade = [0.1, 0.035, 0.01]
+split = [0.1, 0.4, 0.5]
+depth_m = [0, 1000]
+thick_m = [0.2, 4]
+across_km2 = [0.05, 1]
+share = 0.0002
+[[ore.formed]]
+origin = "rift_shale"
+grade = [0.01, 0.004, 0.0015]
+split = [0.15, 0.45, 0.4]
+depth_m = [0, 1500]
+thick_m = [1, 15]
+across_km2 = [1, 60]
+share = 0.0001
+
+[[ore]]
+key = "chromite"
+good = "chromite"
+made_of = { chromite = 0.9, chrysotile = 0.07, forsterite = 0.03 }
+hardness = 5.5
+density = 3.6
+shows = true
+key_ground = false
+wanted_for = "Cr"
+mark = "unchecked"
+source = "Cox and Singer, Mineral Deposit Models (US Geological Survey Bulletin 1693); Guilbert and Park, The Geology of Ore Deposits; the share of the land is design page 3, divided among the kinds by hand"
+[[ore.formed]]
+origin = "sea_floor_on_land"
+grade = [0.85, 0.5, 0.25]
+split = [0.3, 0.4, 0.3]
+depth_m = [0, 1000]
+thick_m = [2, 40]
+across_km2 = [0.01, 0.5]
+share = 0.0005
+[[ore.formed]]
+origin = "dark_melt_body"
+grade = [0.8, 0.55, 0.3]
+split = [0.3, 0.45, 0.25]
+depth_m = [0, 2000]
+thick_m = [0.3, 1.5]
+across_km2 = [10, 400]
+share = 0.0002
+
+[[ore]]
+key = "platinum_sand"
+good = "platinum_sand"
+made_of = { native_platinum = 0.85, chromite = 0.1, magnetite = 0.05 }
+hardness = 4.2
+density = 2.6
+shows = true
+key_ground = false
+wanted_for = "Pt"
+mark = "unchecked"
+source = "Cox and Singer, Mineral Deposit Models (US Geological Survey Bulletin 1693); Guilbert and Park, The Geology of Ore Deposits; the share of the land is design page 3, divided among the kinds by hand"
+[[ore.formed]]
+origin = "river_gravel"
+grade = [0.000002, 0.0000006, 0.00000015]
+split = [0.1, 0.4, 0.5]
+depth_m = [0, 30]
+thick_m = [1, 10]
+across_km2 = [0.2, 10]
+share = 0.0003
+[[ore.formed]]
+origin = "dark_melt_body"
+grade = [0.000012, 0.000006, 0.0000025]
+split = [0.2, 0.5, 0.3]
+depth_m = [0, 2000]
+thick_m = [0.5, 2]
+across_km2 = [10, 400]
+share = 0.0002
+
+# ------------ Aluminium
+
+[[ore]]
+key = "bauxite"
+good = "bauxite"
+made_of = { gibbsite = 0.58, boehmite = 0.12, goethite = 0.1, hematite = 0.07, kaolinite = 0.09, anatase = 0.03, quartz = 0.01 }
+hardness = 2.5
+density = 1.7
+shows = true
+key_ground = false
+wanted_for = "Al"
+mark = "unchecked"
+source = "Cox and Singer, Mineral Deposit Models (US Geological Survey Bulletin 1693); Guilbert and Park, The Geology of Ore Deposits; the share of the land is design page 3, divided among the kinds by hand"
+[[ore.formed]]
+origin = "tropical_soil"
+grade = [0.92, 0.78, 0.55]
+split = [0.3, 0.45, 0.25]
+depth_m = [0, 30]
+thick_m = [2, 12]
+across_km2 = [1, 80]
+share = 0.006
+
+[[ore]]
+key = "cryolite"
+good = "cryolite"
+made_of = { cryolite = 0.95, siderite = 0.02, fluorite = 0.02, galena = 0.01 }
+hardness = 2.5
+density = 2.9
+shows = true
+key_ground = false
+wanted_for = "F"
+mark = "chosen"
+source = "one body of any size was ever found on the Earth; the numbers are after that one, from memory"
+[[ore.formed]]
+origin = "collision_granite"
+grade = [0.85, 0.6, 0.3]
+split = [0.35, 0.4, 0.25]
+depth_m = [0, 200]
+thick_m = [10, 80]
+across_km2 = [0.01, 0.05]
+share = 0.00005
+
+# ------------ The smaller metals
+
+[[ore]]
+key = "stibnite"
+good = "stibnite"
+made_of = { stibnite = 0.9, valentinite = 0.04, quartz = 0.06 }
+hardness = 2
+density = 2.8
+shows = true
+key_ground = false
+wanted_for = "Sb"
+mark = "unchecked"
+source = "Cox and Singer, Mineral Deposit Models (US Geological Survey Bulletin 1693); Guilbert and Park, The Geology of Ore Deposits; the share of the land is design page 3, divided among the kinds by hand"
+[[ore.formed]]
+origin = "vein"
+grade = [0.25, 0.08, 0.03]
+split = [0.15, 0.4, 0.45]
+depth_m = [0, 600]
+thick_m = [0.3, 5]
+across_km2 = [0.05, 1]
+share = 0.0004
+[[ore.formed]]
+origin = "hot_spring"
+grade = [0.12, 0.05, 0.02]
+split = [0.15, 0.4, 0.45]
+depth_m = [0, 400]
+thick_m = [1, 20]
+across_km2 = [0.05, 1]
+share = 0.0002
+
+[[ore]]
+key = "pyrolusite"
+good = "pyrolusite"
+made_of = { pyrolusite = 0.8, hausmannite = 0.05, goethite = 0.07, quartz = 0.08 }
+hardness = 6
+density = 3
+shows = true
+key_ground = false
+wanted_for = "Mn"
+mark = "unchecked"
+source = "Cox and Singer, Mineral Deposit Models (US Geological Survey Bulletin 1693); Guilbert and Park, The Geology of Ore Deposits; the share of the land is design page 3, divided among the kinds by hand"
+[[ore.formed]]
+origin = "shallow_sea_iron"
+grade = [0.65, 0.45, 0.25]
+split = [0.2, 0.45, 0.35]
+depth_m = [0, 400]
+thick_m = [1, 6]
+across_km2 = [5, 150]
+share = 0.0012
+[[ore.formed]]
+origin = "tropical_soil"
+grade = [0.75, 0.5, 0.3]
+split = [0.2, 0.45, 0.35]
+depth_m = [0, 30]
+thick_m = [2, 12]
+across_km2 = [0.3, 10]
+share = 0.0005
+[[ore.formed]]
+origin = "banded_iron"
+grade = [0.7, 0.5, 0.3]
+split = [0.2, 0.45, 0.35]
+depth_m = [0, 600]
+thick_m = [3, 40]
+across_km2 = [1, 40]
+share = 0.0003
+
+[[ore]]
+key = "cinnabar"
+good = "cinnabar"
+made_of = { cinnabar = 0.86, native_sulphur = 0.07, quartz = 0.05, pyrite = 0.02 }
+hardness = 2.2
+density = 2.6
+shows = true
+key_ground = false
+wanted_for = "Hg"
+mark = "unchecked"
+source = "Cox and Singer, Mineral Deposit Models (US Geological Survey Bulletin 1693); Guilbert and Park, The Geology of Ore Deposits; the share of the land is design page 3, divided among the kinds by hand"
+[[ore.formed]]
+origin = "hot_spring"
+grade = [0.03, 0.009, 0.003]
+split = [0.12, 0.38, 0.5]
+depth_m = [0, 600]
+thick_m = [2, 40]
+across_km2 = [0.05, 1]
+share = 0.0004
+
+[[ore]]
+key = "monazite"
+good = "monazite"
+made_of = { monazite = 0.9, xenotime = 0.04, zircon = 0.04, ilmenite = 0.02 }
+hardness = 5.2
+density = 2
+shows = false
+key_ground = false
+wanted_for = "Ce"
+mark = "unchecked"
+source = "Cox and Singer, Mineral Deposit Models (US Geological Survey Bulletin 1693); Guilbert and Park, The Geology of Ore Deposits; the share of the land is design page 3, divided among the kinds by hand"
+[[ore.formed]]
+origin = "beach"
+grade = [0.01, 0.004, 0.0015]
+split = [0.15, 0.45, 0.4]
+depth_m = [0, 30]
+thick_m = [1, 10]
+across_km2 = [1, 30]
+share = 0.0005
+[[ore.formed]]
+origin = "dark_melt_body"
+grade = [0.1, 0.045, 0.02]
+split = [0.1, 0.4, 0.5]
+depth_m = [0, 400]
+thick_m = [20, 200]
+across_km2 = [0.2, 3]
+share = 0.0001
+[[ore.formed]]
+origin = "tropical_soil"
+grade = [0.003, 0.0015, 0.0007]
+split = [0.15, 0.45, 0.4]
+depth_m = [0, 20]
+thick_m = [2, 10]
+across_km2 = [1, 20]
+share = 0.0002
+
+[[ore]]
+key = "pitchblende"
+good = "pitchblende"
+made_of = { uraninite = 0.85, quartz = 0.1, pyrite = 0.05 }
+hardness = 5.5
+density = 2.6
+shows = false
+key_ground = false
+wanted_for = "U"
+mark = "unchecked"
+source = "Cox and Singer, Mineral Deposit Models (US Geological Survey Bulletin 1693); Guilbert and Park, The Geology of Ore Deposits; the share of the land is design page 3, divided among the kinds by hand"
+[[ore.formed]]
+origin = "red_sandstone"
+grade = [0.004, 0.0016, 0.0007]
+split = [0.12, 0.43, 0.45]
+depth_m = [0, 800]
+thick_m = [1, 10]
+across_km2 = [0.1, 10]
+share = 0.0006
+[[ore.formed]]
+origin = "vein"
+grade = [0.02, 0.006, 0.002]
+split = [0.12, 0.38, 0.5]
+depth_m = [0, 1000]
+thick_m = [0.3, 5]
+across_km2 = [0.05, 1]
+share = 0.0002
+[[ore.formed]]
+origin = "collision_granite"
+grade = [0.001, 0.0005, 0.00025]
+split = [0.15, 0.45, 0.4]
+depth_m = [0, 600]
+thick_m = [20, 200]
+across_km2 = [0.5, 8]
+share = 0.0001
+
+[[ore]]
+key = "spodumene"
+good = "spodumene"
+made_of = { spodumene = 0.86, beryl = 0.02, tantalite = 0.004, columbite = 0.003, albite = 0.063, quartz = 0.05 }
+hardness = 6.7
+density = 2.7
+shows = false
+key_ground = false
+wanted_for = "Li"
+mark = "unchecked"
+source = "Cox and Singer, Mineral Deposit Models (US Geological Survey Bulletin 1693); Guilbert and Park, The Geology of Ore Deposits; the share of the land is design page 3, divided among the kinds by hand"
+[[ore.formed]]
+origin = "collision_granite"
+grade = [0.25, 0.17, 0.11]
+split = [0.2, 0.5, 0.3]
+depth_m = [0, 500]
+thick_m = [5, 60]
+across_km2 = [0.05, 2]
+share = 0.0004
+
+[[ore]]
+key = "lithium_brine"
+good = "lithium_brine"
+made_of = { lithium_chloride = 0.36, magnesium_chloride = 0.06, sassolite = 0.01, water = 0.57 }
+hardness = 0
+density = 2.1
+shows = false
+key_ground = false
+wanted_for = "Li"
+mark = "unchecked"
+source = "Cox and Singer, Mineral Deposit Models (US Geological Survey Bulletin 1693); Guilbert and Park, The Geology of Ore Deposits; the share of the land is design page 3, divided among the kinds by hand"
+[[ore.formed]]
+origin = "dry_salt_lake"
+grade = [0.003, 0.0012, 0.0004]
+split = [0.15, 0.4, 0.45]
+depth_m = [0, 300]
+thick_m = [20, 250]
+across_km2 = [20, 800]
+share = 0.0005
+
+# ------------ What feeds fields
+
+[[ore]]
+key = "phosphorite"
+good = "phosphorite"
+made_of = { fluorapatite = 0.78, calcite = 0.1, quartz = 0.07, illite = 0.05 }
+hardness = 4
+density = 2.2
+shows = false
+key_ground = false
+wanted_for = "P"
+mark = "unchecked"
+source = "Cox and Singer, Mineral Deposit Models (US Geological Survey Bulletin 1693); Guilbert and Park, The Geology of Ore Deposits; the share of the land is design page 3, divided among the kinds by hand"
+[[ore.formed]]
+origin = "upwelling_sea"
+grade = [0.9, 0.67, 0.42]
+split = [0.2, 0.45, 0.35]
+depth_m = [0, 100]
+thick_m = [1, 12]
+across_km2 = [20, 800]
+share = 0.0015
+
+[[ore]]
+key = "sylvite"
+good = "sylvite"
+made_of = { sylvite = 0.9, halite = 0.08, kieserite = 0.02 }
+hardness = 2
+density = 2.1
+shows = false
+key_ground = false
+wanted_for = "K"
+mark = "unchecked"
+source = "Cox and Singer, Mineral Deposit Models (US Geological Survey Bulletin 1693); Guilbert and Park, The Geology of Ore Deposits; the share of the land is design page 3, divided among the kinds by hand"
+[[ore.formed]]
+origin = "shut_in_sea_salt"
+grade = [0.44, 0.26, 0.18]
+split = [0.2, 0.5, 0.3]
+depth_m = [200, 1500]
+thick_m = [1, 10]
+across_km2 = [30, 2000]
+share = 0.0015
+[[ore.formed]]
+origin = "dry_salt_lake"
+grade = [0.2, 0.1, 0.05]
+split = [0.15, 0.45, 0.4]
+depth_m = [0, 300]
+thick_m = [1, 10]
+across_km2 = [10, 200]
+share = 0.0002
+
+[[ore]]
+key = "nitratine"
+good = "nitratine"
+made_of = { nitratine = 0.9, halite = 0.05, thenardite = 0.03, saltpetre = 0.02 }
+hardness = 1.7
+density = 2.1
+shows = true
+key_ground = false
+wanted_for = "N"
+mark = "unchecked"
+source = "Cox and Singer, Mineral Deposit Models (US Geological Survey Bulletin 1693); Guilbert and Park, The Geology of Ore Deposits; the share of the land is design page 3, divided among the kinds by hand"
+[[ore.formed]]
+origin = "desert_coast"
+grade = [0.22, 0.11, 0.065]
+split = [0.15, 0.45, 0.4]
+depth_m = [0, 10]
+thick_m = [0.3, 3]
+across_km2 = [5, 200]
+share = 0.0004
+
+# ------------ Salts of dried seas: 1%
+
+[[ore]]
+key = "rock_salt"
+good = "rock_salt"
+made_of = { halite = 0.97, anhydrite = 0.02, illite = 0.01 }
+hardness = 2.2
+density = 2.17
+shows = true
+key_ground = true
+wanted_for = "Cl"
+mark = "unchecked"
+source = "Cox and Singer, Mineral Deposit Models (US Geological Survey Bulletin 1693); Guilbert and Park, The Geology of Ore Deposits; the share of the land is design page 3, divided among the kinds by hand"
+[[ore.formed]]
+origin = "shut_in_sea_salt"
+grade = [0.98, 0.93, 0.8]
+split = [0.35, 0.45, 0.2]
+depth_m = [100, 1500]
+thick_m = [10, 200]
+across_km2 = [30, 3000]
+share = 0.005
+[[ore.formed]]
+origin = "salt_dome"
+grade = [0.99, 0.97, 0.9]
+split = [0.5, 0.4, 0.1]
+depth_m = [50, 1500]
+thick_m = [300, 3000]
+across_km2 = [1, 15]
+share = 0.001
+[[ore.formed]]
+origin = "dry_salt_lake"
+grade = [0.97, 0.9, 0.75]
+split = [0.35, 0.45, 0.2]
+depth_m = [0, 100]
+thick_m = [1, 30]
+across_km2 = [10, 500]
+share = 0.0008
+
+[[ore]]
+key = "gypsum"
+good = "gypsum"
+made_of = { gypsum = 0.93, anhydrite = 0.03, calcite = 0.02, illite = 0.02 }
+hardness = 2
+density = 2.3
+shows = true
+key_ground = false
+wanted_for = "S"
+mark = "unchecked"
+source = "Cox and Singer, Mineral Deposit Models (US Geological Survey Bulletin 1693); Guilbert and Park, The Geology of Ore Deposits; the share of the land is design page 3, divided among the kinds by hand"
+[[ore.formed]]
+origin = "shut_in_sea_salt"
+grade = [0.96, 0.85, 0.6]
+split = [0.35, 0.45, 0.2]
+depth_m = [0, 1500]
+thick_m = [3, 40]
+across_km2 = [5, 500]
+share = 0.003
+[[ore.formed]]
+origin = "dry_salt_lake"
+grade = [0.9, 0.7, 0.45]
+split = [0.3, 0.45, 0.25]
+depth_m = [0, 50]
+thick_m = [1, 10]
+across_km2 = [2, 100]
+share = 0.0004
+
+[[ore]]
+key = "borax"
+good = "borax"
+made_of = { borax = 0.85, kernite = 0.05, halite = 0.05, illite = 0.05 }
+hardness = 2.2
+density = 1.9
+shows = true
+key_ground = false
+wanted_for = "B"
+mark = "unchecked"
+source = "Cox and Singer, Mineral Deposit Models (US Geological Survey Bulletin 1693); Guilbert and Park, The Geology of Ore Deposits; the share of the land is design page 3, divided among the kinds by hand"
+[[ore.formed]]
+origin = "dry_salt_lake"
+grade = [0.5, 0.3, 0.12]
+split = [0.2, 0.5, 0.3]
+depth_m = [0, 300]
+thick_m = [2, 60]
+across_km2 = [0.5, 30]
+share = 0.0004
+
+[[ore]]
+key = "native_sulphur"
+good = "native_sulphur"
+made_of = { native_sulphur = 0.97, calcite = 0.03 }
+hardness = 2
+density = 2.2
+shows = true
+key_ground = false
+wanted_for = "S"
+mark = "unchecked"
+source = "Cox and Singer, Mineral Deposit Models (US Geological Survey Bulletin 1693); Guilbert and Park, The Geology of Ore Deposits; the share of the land is design page 3, divided among the kinds by hand"
+[[ore.formed]]
+origin = "salt_dome"
+grade = [0.35, 0.22, 0.1]
+split = [0.25, 0.45, 0.3]
+depth_m = [100, 1000]
+thick_m = [10, 60]
+across_km2 = [0.2, 3]
+share = 0.0004
+[[ore.formed]]
+origin = "hot_spring"
+grade = [0.5, 0.25, 0.1]
+split = [0.15, 0.4, 0.45]
+depth_m = [0, 100]
+thick_m = [1, 20]
+across_km2 = [0.02, 0.5]
+share = 0.0002
+
+[[ore]]
+key = "sea_water"
+good = "salt"
+made_of = { halite = 0.96, gypsum = 0.02, bischofite = 0.01, epsomite = 0.01 }
+hardness = 0
+density = 1.025
+shows = true
+key_ground = false
+mark = "chosen"
+source = "common salt in sea water, 27 grams a kilogram; clean ore is what is raked from the last pan, the bitter salts having drained away; it lies on every coast, so its share is left at nought and the planet gives it to every shore"
+[[ore.formed]]
+origin = "sea_water"
+grade = [0.027, 0.027, 0.027]
+split = [0.34, 0.33, 0.33]
+depth_m = [0, 1]
+thick_m = [1, 5]
+across_km2 = [1, 50]
+share = 0
+
+# ------------ For works of one kind or another
+
+[[ore]]
+key = "pyrite"
+good = "pyrite"
+made_of = { pyrite = 0.93, chalcopyrite = 0.03, quartz = 0.04 }
+hardness = 6.3
+density = 3.6
+shows = true
+key_ground = false
+wanted_for = "S"
+mark = "unchecked"
+source = "Cox and Singer, Mineral Deposit Models (US Geological Survey Bulletin 1693); Guilbert and Park, The Geology of Ore Deposits; the share of the land is design page 3, divided among the kinds by hand"
+[[ore.formed]]
+origin = "sea_floor_vent"
+grade = [0.85, 0.6, 0.35]
+split = [0.25, 0.45, 0.3]
+depth_m = [0, 1000]
+thick_m = [5, 80]
+across_km2 = [0.05, 1.5]
+share = 0.0014
+[[ore.formed]]
+origin = "vein"
+grade = [0.7, 0.4, 0.2]
+split = [0.2, 0.45, 0.35]
+depth_m = [0, 800]
+thick_m = [1, 15]
+across_km2 = [0.05, 1]
+share = 0.001
+
+[[ore]]
+key = "fluorite"
+good = "fluorite"
+made_of = { fluorite = 0.92, calcite = 0.03, quartz = 0.03, barite = 0.01, galena = 0.01 }
+hardness = 4
+density = 2.9
+shows = true
+key_ground = false
+wanted_for = "F"
+mark = "unchecked"
+source = "Cox and Singer, Mineral Deposit Models (US Geological Survey Bulletin 1693); Guilbert and Park, The Geology of Ore Deposits; the share of the land is design page 3, divided among the kinds by hand"
+[[ore.formed]]
+origin = "vein"
+grade = [0.65, 0.42, 0.2]
+split = [0.2, 0.45, 0.35]
+depth_m = [0, 600]
+thick_m = [0.5, 8]
+across_km2 = [0.05, 1.5]
+share = 0.0008
+[[ore.formed]]
+origin = "limestone_lead"
+grade = [0.4, 0.22, 0.1]
+split = [0.2, 0.45, 0.35]
+depth_m = [0, 600]
+thick_m = [1, 15]
+across_km2 = [0.1, 5]
+share = 0.0003
+
+[[ore]]
+key = "barite"
+good = "barite"
+made_of = { barite = 0.93, quartz = 0.03, fluorite = 0.02, celestine = 0.02 }
+hardness = 3.2
+density = 3.5
+shows = true
+key_ground = false
+wanted_for = "Ba"
+mark = "unchecked"
+source = "Cox and Singer, Mineral Deposit Models (US Geological Survey Bulletin 1693); Guilbert and Park, The Geology of Ore Deposits; the share of the land is design page 3, divided among the kinds by hand"
+[[ore.formed]]
+origin = "vein"
+grade = [0.8, 0.5, 0.25]
+split = [0.25, 0.45, 0.3]
+depth_m = [0, 600]
+thick_m = [0.5, 8]
+across_km2 = [0.05, 1.5]
+share = 0.0007
+[[ore.formed]]
+origin = "sea_floor_vent"
+grade = [0.85, 0.6, 0.3]
+split = [0.25, 0.45, 0.3]
+depth_m = [0, 600]
+thick_m = [2, 40]
+across_km2 = [0.1, 3]
+share = 0.0003
+
+[[ore]]
+key = "magnesite"
+good = "magnesite"
+made_of = { magnesite = 0.93, dolomite = 0.04, talc = 0.01, quartz = 0.02 }
+hardness = 4
+density = 2.9
+shows = true
+key_ground = false
+wanted_for = "Mg"
+mark = "unchecked"
+source = "Cox and Singer, Mineral Deposit Models (US Geological Survey Bulletin 1693); Guilbert and Park, The Geology of Ore Deposits; the share of the land is design page 3, divided among the kinds by hand"
+[[ore.formed]]
+origin = "sea_floor_on_land"
+grade = [0.92, 0.6, 0.3]
+split = [0.2, 0.4, 0.4]
+depth_m = [0, 300]
+thick_m = [1, 30]
+across_km2 = [0.05, 2]
+share = 0.0004
+[[ore.formed]]
+origin = "contact"
+grade = [0.88, 0.65, 0.4]
+split = [0.25, 0.45, 0.3]
+depth_m = [0, 400]
+thick_m = [10, 150]
+across_km2 = [0.1, 3]
+share = 0.0002
+
+[[ore]]
+key = "graphite"
+good = "graphite"
+made_of = { graphite = 0.92, quartz = 0.04, muscovite = 0.04 }
+hardness = 1.5
+density = 2.5
+shows = true
+key_ground = false
+wanted_for = "C"
+mark = "unchecked"
+source = "Cox and Singer, Mineral Deposit Models (US Geological Survey Bulletin 1693); Guilbert and Park, The Geology of Ore Deposits; the share of the land is design page 3, divided among the kinds by hand"
+[[ore.formed]]
+origin = "baked_mud"
+grade = [0.25, 0.1, 0.04]
+split = [0.15, 0.45, 0.4]
+depth_m = [0, 500]
+thick_m = [2, 40]
+across_km2 = [0.1, 5]
+share = 0.0006
+[[ore.formed]]
+origin = "vein"
+grade = [0.92, 0.55, 0.25]
+split = [0.25, 0.4, 0.35]
+depth_m = [0, 400]
+thick_m = [0.2, 2]
+across_km2 = [0.01, 0.3]
+share = 0.0001
+
+[[ore]]
+key = "ilmenite"
+good = "ilmenite"
+made_of = { ilmenite = 0.72, rutile = 0.1, zircon = 0.1, magnetite = 0.07, monazite = 0.01 }
+hardness = 5.5
+density = 1.9
+shows = false
+key_ground = false
+wanted_for = "Ti"
+mark = "unchecked"
+source = "Cox and Singer, Mineral Deposit Models (US Geological Survey Bulletin 1693); Guilbert and Park, The Geology of Ore Deposits; the share of the land is design page 3, divided among the kinds by hand"
+[[ore.formed]]
+origin = "beach"
+grade = [0.1, 0.05, 0.02]
+split = [0.15, 0.45, 0.4]
+depth_m = [0, 40]
+thick_m = [2, 20]
+across_km2 = [2, 60]
+share = 0.001
+[[ore.formed]]
+origin = "dark_melt_body"
+grade = [0.75, 0.45, 0.25]
+split = [0.2, 0.45, 0.35]
+depth_m = [0, 600]
+thick_m = [10, 150]
+across_km2 = [0.1, 4]
+share = 0.0003
+
+# ------------ Oil and gas: 1%. The grade is the weight of oil in a tonne of the rock that holds it
+
+[[ore]]
+key = "crude_oil"
+good = "crude_oil"
+hardness = 0
+density = 2.3
+shows = true
+key_ground = false
+wanted_for = "C"
+mark = "unchecked"
+source = "Levorsen, Geology of Petroleum; the share of the land is design page 3, divided among the kinds by hand"
+[[ore.formed]]
+origin = "shut_in_sea_mud"
+grade = [0.07, 0.045, 0.022]
+split = [0.2, 0.45, 0.35]
+depth_m = [20, 4000]
+thick_m = [5, 80]
+across_km2 = [1, 150]
+share = 0.005
+[[ore.formed]]
+origin = "salt_dome"
+grade = [0.08, 0.05, 0.025]
+split = [0.25, 0.45, 0.3]
+depth_m = [100, 3000]
+thick_m = [5, 60]
+across_km2 = [0.5, 15]
+share = 0.0008
+
+[[ore]]
+key = "natural_gas"
+good = "natural_gas"
+made_of = { methane = 0.88, ethane = 0.06, propane = 0.03, butane = 0.01, carbon_dioxide = 0.01, hydrogen_sulphide = 0.01 }
+hardness = 0
+density = 2.3
+shows = false
+key_ground = false
+wanted_for = "C"
+mark = "unchecked"
+source = "Levorsen, Geology of Petroleum; the share of the land is design page 3, divided among the kinds by hand"
+[[ore.formed]]
+origin = "shut_in_sea_mud"
+grade = [0.013, 0.008, 0.004]
+split = [0.2, 0.45, 0.35]
+depth_m = [200, 5000]
+thick_m = [5, 120]
+across_km2 = [2, 300]
+share = 0.0045
+[[ore.formed]]
+origin = "swamp_coal"
+grade = [0.009, 0.005, 0.002]
+split = [0.15, 0.45, 0.4]
+depth_m = [300, 3000]
+thick_m = [5, 60]
+across_km2 = [5, 200]
+share = 0.001
+
+# ------------ Stone, sand and clay: nearly everywhere
+
+[[ore]]
+key = "limestone"
+good = "limestone"
+made_of = { calcite = 0.93, dolomite = 0.04, quartz = 0.02, illite = 0.01 }
+hardness = 3
+density = 2.6
+shows = true
+key_ground = true
+mark = "unchecked"
+source = "Bates, Geology of the Industrial Rocks and Minerals; the share of the land is chosen, after 'nearly everywhere' on design page 3"
+[[ore.formed]]
+origin = "ordinary_rock"
+grade = [0.95, 0.85, 0.65]
+split = [0.4, 0.4, 0.2]
+depth_m = [0, 100]
+thick_m = [10, 200]
+across_km2 = [5, 500]
+share = 0.25
+
+[[ore]]
+key = "building_stone"
+good = "building_stone"
+hardness = 5.5
+density = 2.5
+shows = true
+key_ground = false
+mark = "unchecked"
+source = "Bates, Geology of the Industrial Rocks and Minerals; the share of the land is chosen, after 'nearly everywhere' on design page 3"
+[[ore.formed]]
+origin = "ordinary_rock"
+grade = [0.7, 0.45, 0.25]
+split = [0.3, 0.4, 0.3]
+depth_m = [0, 60]
+thick_m = [5, 80]
+across_km2 = [1, 200]
+share = 0.5
+
+[[ore]]
+key = "slate_stone"
+good = "slate_stone"
+hardness = 4
+density = 2.75
+shows = true
+key_ground = false
+mark = "unchecked"
+source = "Bates, Geology of the Industrial Rocks and Minerals; the share of the land is chosen, after 'nearly everywhere' on design page 3"
+[[ore.formed]]
+origin = "baked_mud"
+grade = [0.35, 0.18, 0.08]
+split = [0.25, 0.45, 0.3]
+depth_m = [0, 200]
+thick_m = [10, 100]
+across_km2 = [0.5, 30]
+share = 0.03
+
+[[ore]]
+key = "clay"
+good = "clay"
+made_of = { illite = 0.45, quartz = 0.3, kaolinite = 0.15, goethite = 0.05, calcite = 0.05 }
+hardness = 1.8
+density = 1.9
+shows = true
+key_ground = false
+mark = "unchecked"
+source = "Bates, Geology of the Industrial Rocks and Minerals; the share of the land is chosen, after 'nearly everywhere' on design page 3"
+[[ore.formed]]
+origin = "ordinary_rock"
+grade = [0.95, 0.85, 0.7]
+split = [0.45, 0.4, 0.15]
+depth_m = [0, 25]
+thick_m = [2, 30]
+across_km2 = [1, 300]
+share = 0.45
+
+[[ore]]
+key = "fireclay"
+good = "fireclay"
+made_of = { kaolinite = 0.8, quartz = 0.17, illite = 0.03 }
+hardness = 2.2
+density = 2.1
+shows = true
+key_ground = true
+mark = "unchecked"
+source = "Averitt, Coal Resources of the United States (US Geological Survey Bulletin 1412); the share of the land is design page 3, divided among the kinds by hand"
+[[ore.formed]]
+origin = "swamp_coal"
+grade = [0.93, 0.82, 0.65]
+split = [0.3, 0.45, 0.25]
+depth_m = [0, 400]
+thick_m = [0.4, 4]
+across_km2 = [5, 200]
+share = 0.02
+
+[[ore]]
+key = "china_clay"
+good = "china_clay"
+made_of = { kaolinite = 0.93, muscovite = 0.04, quartz = 0.03 }
+hardness = 2.2
+density = 1.8
+shows = true
+key_ground = false
+mark = "unchecked"
+source = "Bates, Geology of the Industrial Rocks and Minerals; the share of the land is chosen, after 'nearly everywhere' on design page 3"
+[[ore.formed]]
+origin = "collision_granite"
+grade = [0.3, 0.18, 0.1]
+split = [0.25, 0.45, 0.3]
+depth_m = [0, 80]
+thick_m = [10, 100]
+across_km2 = [0.3, 10]
+share = 0.004
+
+[[ore]]
+key = "sand_gravel"
+good = "sand_gravel"
+made_of = { quartz = 0.8, orthoclase = 0.15, illite = 0.05 }
+hardness = 7
+density = 1.9
+shows = true
+key_ground = false
+mark = "unchecked"
+source = "Bates, Geology of the Industrial Rocks and Minerals; the share of the land is chosen, after 'nearly everywhere' on design page 3"
+[[ore.formed]]
+origin = "river_gravel"
+grade = [0.97, 0.92, 0.8]
+split = [0.45, 0.4, 0.15]
+depth_m = [0, 30]
+thick_m = [2, 25]
+across_km2 = [1, 200]
+share = 0.35
+[[ore.formed]]
+origin = "beach"
+grade = [0.97, 0.92, 0.8]
+split = [0.45, 0.4, 0.15]
+depth_m = [0, 20]
+thick_m = [2, 15]
+across_km2 = [0.5, 40]
+share = 0.05
+
+[[ore]]
+key = "quartz_sand"
+good = "quartz_sand"
+made_of = { quartz = 0.985, illite = 0.01, magnetite = 0.005 }
+hardness = 7
+density = 1.7
+shows = true
+key_ground = false
+mark = "unchecked"
+source = "Bates, Geology of the Industrial Rocks and Minerals; the share of the land is chosen, after 'nearly everywhere' on design page 3"
+[[ore.formed]]
+origin = "beach"
+grade = [0.97, 0.9, 0.75]
+split = [0.35, 0.45, 0.2]
+depth_m = [0, 30]
+thick_m = [2, 20]
+across_km2 = [0.5, 30]
+share = 0.02
+[[ore.formed]]
+origin = "ordinary_rock"
+grade = [0.95, 0.85, 0.7]
+split = [0.3, 0.45, 0.25]
+depth_m = [0, 60]
+thick_m = [3, 40]
+across_km2 = [0.5, 40]
+share = 0.03

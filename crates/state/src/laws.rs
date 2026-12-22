@@ -1,0 +1,177 @@
+//! The book of laws: which answer to each question is in force, since when, and what
+//! follows from it.
+//!
+//! Laws are dated for now (Stella, 22 Dec 2026). An answer comes into force in its year, on
+//! a day of its own drawn for this game, so that no New Year's morning changes ten things
+//! at once. What the player sets stays set.
+
+use crate::given::*;
+use base::*;
+use board::{Call, Change, Happening, LawLine, Look, Thing, Tray, What};
+use facts::{Catalogue, Effect};
+use serde::{Deserialize, Serialize};
+
+#[derive(Clone, Debug, Default, Serialize, Deserialize)]
+pub(crate) struct Book { pub lines: Table<LawId, Standing> }
+
+#[derive(Clone, Debug, Default, Serialize, Deserialize)]
+pub(crate) struct Standing {
+    pub answer: u8,
+    pub since: Day,
+    pub by_hand: bool,
+    pub would: Vec<[f32; crate::services::KINDS]>,
+}
+
+/// What the laws together say about coin, as numbers. A law that is not in the facts says
+/// nothing, and then these are nought.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub(crate) struct InForce {
+    pub tax_pay: f64,
+    pub tax_rent: f64,
+    pub tax_sales: f64,
+    pub tax_works: f64,
+    pub rent_to_all: f64,
+    /// 0 nobody, 1 the parish in a hungry year, 2 the workhouse, 3 everybody by head.
+    pub relief_to: u8,
+    pub relief: f64,
+    pub pension_age: f64,
+    pub pension: f64,
+    pub care_paid: f64,
+    pub school_to: f64,
+    pub school_paid: f64,
+    pub university_paid: f64,
+    /// 0 nobody's, 1 toll companies', 2 the county's.
+    pub roads: u8,
+    pub force_sale: bool,
+    pub work_from: f64,
+    pub day_hours: Option<f64>,
+    /// A firm with no rival: 0 left alone, 1 its price set, 2 bought by the state.
+    pub rival: u8,
+}
+
+/// What a law sets that nobody in the region goes by yet. Laws come in their years until
+/// politics has a seat, and until then it does not matter who has a voice (design page 12).
+const FOR_LATER: &str = "law.voice";
+
+/// Does every answer to this question leave the region as it is, so far?
+pub(crate) fn waits_for_politics(law: &facts::Law) -> bool {
+    let mut effects = law.answers.iter().flat_map(|a| &a.effects).peekable();
+    effects.peek().is_some() && effects.all(|e| e.what == FOR_LATER)
+}
+
+impl InForce {
+    fn take(&mut self, e: &Effect) {
+        let Some(to) = e.to else { return };
+        match e.what.as_str() {
+            "law.tax.pay" => self.tax_pay = to,
+            "law.tax.rent" => self.tax_rent = to,
+            "law.tax.sales" => self.tax_sales = to,
+            "law.tax.works" => self.tax_works = to,
+            "law.rent_to_all" => self.rent_to_all = to,
+            "law.relief.to" => self.relief_to = to as u8,
+            "law.relief" => self.relief = to,
+            "law.pension_age" => self.pension_age = to,
+            "law.pension" => self.pension = to,
+            "law.care_paid" => self.care_paid = to,
+            "law.school_to_age" => self.school_to = to,
+            "law.school_paid" => self.school_paid = to,
+            "law.university_paid" => self.university_paid = to,
+            "law.roads" => self.roads = to as u8,
+            "law.force_sale" => self.force_sale = to > 0.0,
+            "law.work_from_age" => self.work_from = to,
+            "law.day_hours" => self.day_hours = Some(to),
+            "law.rival" => self.rival = to as u8,
+            _ => {}
+        }
+    }
+}
+
+impl Book {
+    pub fn open(look: &Look) -> Book {
+        let mut book = Book::default();
+        book.follow(look);
+        book
+    }
+
+    /// One line for each question in the facts.
+    fn follow(&mut self, look: &Look) {
+        for _ in self.lines.len()..look.facts.laws.len() { self.lines.add(Standing { since: look.day, ..Standing::default() }); }
+    }
+
+    /// The day on which an answer comes into force by itself.
+    fn day_of(look: &Look, law: LawId, answer: usize) -> Option<Day> {
+        let l = &look.facts.laws[law];
+        let year = l.answers.get(answer)?.year?;
+        let drawn = look.chance.who(l.key).why("comes into force").nth(answer as i64).below(calendar::DAYS_IN_YEAR as u64);
+        Some(Day::of(year, Month(0), 1) + drawn as i32)
+    }
+
+    pub fn today(&mut self, look: &Look, tray: &mut Tray) {
+        self.follow(look);
+        if look.given(&LAWS_MOVE) < 0.5 { return; }
+        for law in look.facts.laws.ids() {
+            if self.lines[law].by_hand { continue; }
+            let comes = (0..look.facts.laws[law].answers.len()).find(|a| Self::day_of(look, law, *a) == Some(look.day));
+            if let Some(answer) = comes { self.set(look, tray, law, answer as u8, false); }
+        }
+    }
+
+    /// False where there is no such question or no such answer to it.
+    pub fn set(&mut self, look: &Look, tray: &mut Tray, law: LawId, answer: u8, by_hand: bool) -> bool {
+        let (Some(line), Some(l)) = (self.lines.get_mut(law), look.facts.laws.get(law)) else { return false };
+        let Some(to) = l.answers.get(answer as usize) else { return false };
+        line.by_hand |= by_hand;
+        if line.answer == answer { return true; }
+        line.answer = answer;
+        line.since = look.day;
+        tray.call(Call::LawChanged { law, answer });
+        let words = Word::from(format!("law.{}.{}", l.name, to.name));
+        tray.tell(Happening {
+            day: look.day,
+            what: if by_hand { What::ByHand } else { What::LawChanged },
+            of: vec![Thing::Law(law)],
+            at: None,
+            said: Said::new("state.law.changed").with(Arg::Law(law)).with(Arg::Phrase(words)),
+            because: Some(Said::new(if by_hand { "state.because.hand" } else { "state.because.its_year" })),
+            weight: 2.0,
+        });
+        true
+    }
+
+    fn effects<'a>(&'a self, all: &'a Catalogue, instead: Option<(LawId, usize)>) -> impl Iterator<Item = &'a Effect> + 'a {
+        all.laws.iter().flat_map(move |(id, law)| {
+            let answer = match instead {
+                Some((l, a)) if l == id => a,
+                _ => self.lines.get(id).map_or(0, |l| l.answer as usize),
+            };
+            let effects: &'a [Effect] = match law.answers.get(answer) {
+                Some(a) => &a.effects,
+                None => &[],
+            };
+            effects.iter()
+        })
+    }
+
+    pub fn in_force(&self, all: &Catalogue) -> InForce { self.if_were(all, None) }
+    /// The laws of today, but for one of them.
+    pub fn if_were(&self, all: &Catalogue, instead: Option<(LawId, usize)>) -> InForce {
+        let mut out = InForce::default();
+        self.effects(all, instead).for_each(|e| out.take(e));
+        out
+    }
+
+    /// For the board: what laws change, under names that begin with `law.`.
+    pub fn posted(&self, all: &Catalogue) -> Vec<(String, Option<String>, Change)> {
+        self.effects(all, None)
+            .filter_map(|e| {
+                let change = e.to.map(Change::To).or(e.times.map(Change::Times))?;
+                Some((e.what.clone(), e.of.clone(), change))
+            })
+            .collect()
+    }
+
+    pub fn lines(&self) -> Table<LawId, LawLine> {
+        let line = |s: &Standing| LawLine { answer: s.answer, since: s.since, by_hand: s.by_hand, would: s.would.clone() };
+        Table::from_vec(self.lines.rows().iter().map(line).collect())
+    }
+}

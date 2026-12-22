@@ -1,0 +1,426 @@
+//! What grows and lives on the land (design page 5).
+//!
+//! Knows: for each tract its crops, herds, soil, standing timber, fish and wild animals,
+//! this year's weather, and what is ripening.
+//! Does not know: what becomes of a sack of wheat.
+//! Decides, tract by tract and each on a day of its own: what to sow, how to feed the
+//! soil, how many beasts to keep, what to fell or plant, which market to sell in, what
+//! machine to buy or hire, whether to clear wild ground.
+//! Offers: crops, beasts, timber, fish. Wants: hands, tools, fertiliser, ground.
+//! Writes: `tracts`.
+//!
+//! # Where things are
+//!
+//! | | |
+//! |---|---|
+//! | `plot` | what is remembered of a tract |
+//! | `lay` | what never changes about it: climate, slope, which crop suits |
+//! | `sky`, `soil`, `grow` | the weather of a day; plant food; a day on every tract |
+//! | `choose` | the farmer's year: every use of the ground asked what it would leave |
+//! | `ground` | doing what was decided, and hearing what others did to the ground |
+//! | `town` | the farms of a town: barn, ricks, pens, hands |
+//! | `week` | the town's week: prices, work to come, what to send for |
+//! | `tools`, `prices`, `gather`, `yards`, `owners`, `sell` | one matter each |
+//! | `open`, `show` | the first day; the board and the cards |
+//!
+//! # A day here
+//!
+//! Hands and machines go out on last night's needs. Every tract lives through a day. What
+//! came in is threshed, fed, carted and entered in the books. The tracts whose day it is
+//! decide. The towns whose weekday it is look round. Then each good, hour and loan that
+//! meets today is asked and bid for.
+//!
+//! # Where a tract sells
+//!
+//! Its farmer decides that for every piece of land in reach of a market, wood and moor
+//! included, and [`board::Call::District`] tells it. Nothing changes hands before that is
+//! heard, here as little as elsewhere.
+//!
+//! # What should keep it from swinging
+//!
+//! Said where each cause is at work, and gathered here to be checked together: one tract in
+//! 365 decides on a day; a field changes over only when its course ends; a crop that comes
+//! again bears less; hectares differ; prices are believed only in part and mixed with three
+//! years; barns and ricks sell what lets them last, and more only for a dearer price; herds
+//! grow no faster than they breed; a field hires only as long as the hand brings in more than
+//! the wage; no two promises of work run out together.
+
+mod choose;
+mod gather;
+mod given;
+mod grow;
+mod ground;
+mod lay;
+mod open;
+mod owners;
+mod plot;
+mod prices;
+mod sell;
+mod show;
+mod sky;
+mod soil;
+mod tools;
+mod town;
+mod week;
+mod yards;
+
+pub use given::GIVENS;
+
+use base::keep::Unreadable;
+use base::*;
+use board::{Board, Call, Card, Done, EditWhat, Happening, Look, Night, Opening, Part, Thing, Tray, What};
+use books::{BookAct, Why};
+use facts::{GroundKind, Ware};
+use land::{GroundAct, Use};
+use plot::*;
+use serde::{Deserialize, Serialize};
+use std::sync::OnceLock;
+use town::*;
+
+/// All that this part remembers. Its insides are its own.
+#[derive(Clone, Debug, Default, Serialize, Deserialize)]
+pub struct Fields {
+    // One row a tract. Rows of tracts that were cut up stay, empty.
+    pub(crate) farms: Vec<Farm>,
+    pub(crate) town_of: Vec<u32>,
+    /// The day on which each farmer next decides.
+    pub(crate) due: Vec<i32>,
+    pub(crate) ground: Vec<Ground>,
+    pub(crate) soils: Vec<Soil>,
+    pub(crate) slots: Vec<[Slot; SLOTS]>,
+    pub(crate) lives: Vec<Live>,
+    pub(crate) woods: Vec<Woods>,
+    /// Open water. Noted when a tract gets its row and kept, because the land only says who
+    /// holds it now: a quay on its shore does not make a sea a field.
+    pub(crate) water: Vec<bool>,
+    /// One row a town.
+    pub(crate) towns: Vec<TownFarm>,
+    /// Cubic metres a second taken out for ditches, by reach.
+    pub(crate) drawn: Vec<f32>,
+    /// Tracts to be held against the land's book tomorrow, because a turn was refused.
+    pub(crate) again: Vec<u32>,
+    #[serde(skip)]
+    pub(crate) lay: lay::Lay,
+    /// The same for a world that was fetched only to be looked at and has not lived a day.
+    #[serde(skip)]
+    pub(crate) looked: OnceLock<lay::Lay>,
+    /// Plant food in a tonne of what is spread.
+    #[serde(skip)]
+    pub(crate) holds: [[f32; 3]; 3],
+}
+
+impl Fields {
+    /// As it stands when the old country is laid out. Purses, stores and sites are asked
+    /// for on the tray like everything else.
+    pub fn open(look: &Look, opening: &Opening, tray: &mut Tray) -> Self { open::open(look, opening, tray) }
+
+    /// Everything that can be worked out again is, and new tracts and towns get their rows.
+    fn wake(&mut self, look: &Look) {
+        self.looked.take();
+        self.lay.wake(look, &self.water);
+        self.holds = week::read_holds(look);
+        if self.farms.len() < look.land.tracts.len() { ground::new_rows(self, look); }
+    }
+
+    /// The lay of the land for whoever only looks: a card of a year gone by is asked of a world
+    /// in which nobody acts.
+    pub(crate) fn lie(&self, look: &Look) -> &lay::Lay {
+        if !self.lay.place.is_empty() { return &self.lay; }
+        self.looked.get_or_init(|| {
+            let mut lay = lay::Lay::default();
+            lay.wake(look, &self.water);
+            lay
+        })
+    }
+
+    /// A row for a town that has begun since, and a purse to be opened for it.
+    fn new_town(&mut self, look: &Look, town: TownId, tray: &mut Tray) {
+        while self.towns.len() <= town.index() {
+            // Towns are numbered as they are founded, so a gap is one we have not heard of.
+            let mut empty = TownFarm::new(Key::default(), &self.lay);
+            empty.alive = false;
+            self.towns.push(empty);
+        }
+        if self.towns[town.index()].alive { return; }
+        let key = prices::town_key(look, town).unwrap_or_else(|| key_of("town").and(town.0 as u64));
+        let mut tf = TownFarm::new(key, &self.lay);
+        tf.common_open = owners::common_open(look, town);
+        tf.told = look.day;
+        // Its farmers bring along what they knew and believed in the town where they sold
+        // until yesterday. On land that never sold anywhere it is the nearest town's.
+        let stands = |id: TownId| id != town && self.towns.get(id.index()).is_some_and(|t| t.alive);
+        let old = look.board.towns.get(town).map(|t| t.middle).and_then(|at| {
+            let before = look.land.tract_at(at).and_then(|t| self.town_of.get(t.index())).map(|t| TownId(*t));
+            before.filter(|id| stands(*id)).or_else(|| {
+                look.board
+                    .towns_alive()
+                    .filter(|(id, _)| stands(*id))
+                    .min_by(|a, b| a.1.middle.far(at).total_cmp(&b.1.middle.far(at)).then(a.0.cmp(&b.0)))
+                    .map(|(id, _)| id)
+            })
+        });
+        if let Some(old) = old.map(|id| &self.towns[id.index()]) {
+            (tf.wage, tf.harvest_wage) = (old.wage, old.harvest_wage);
+            tf.prices = old.prices.clone();
+            tf.comes = old.comes.clone();
+            tf.pays = old.pays.clone();
+            tf.kill = old.kill.clone();
+            (tf.crops, tf.herds) = (old.crops.clone(), old.herds.clone());
+            (tf.yields, tf.gives) = (old.yields.clone(), old.gives.clone());
+            (tf.rest, tf.back, tf.grows) = (old.rest, old.back, old.grows);
+            tf.tools = old.tools;
+        } else {
+            prices::look_round(look, &self.lay, town, &mut tf, true);
+        }
+        self.towns[town.index()] = tf;
+        tray.book(Party::Farms(town), TAG_OPEN, BookAct::Open { owner: Party::Farms(town), town });
+    }
+
+    /// The purse and the barn of a town's farms are open. The old country brings its coin
+    /// and its stores; a new town has only what comes along with its tracts.
+    fn opened(&mut self, look: &Look, town: TownId, purse: PurseId, store: StoreId, tray: &mut Tray) {
+        let Some(tf) = self.towns.get_mut(town.index()) else { return };
+        (tf.purse, tf.store) = (Some(purse), Some(store));
+        let first = tf.first.take();
+        for (was, share) in std::mem::take(&mut tf.follows) {
+            let (Some(old), Some(new)) = (self.towns.get(was as usize), self.towns.get(town.index())) else { continue };
+            ground::pass_on(look, TownId(was), old, new, share.min(1.0) as f64, tray);
+        }
+        let Some(first) = first else { return };
+        let who = Party::Farms(town);
+        tray.book(who, TAG_PAY, BookAct::Coin { purse, coin: Coin::from_f64(first.coin as f64) });
+        let gives: Vec<(GoodId, Amount)> = first.stores.iter().map(|(g, n)| (*g, Amount::from_f64(*n as f64))).filter(|(_, n)| n.is_some()).collect();
+        tray.book(who, TAG_DAILY, BookAct::Run { store, takes: Vec::new(), gives, why: Why::Grown });
+    }
+
+    fn town_gone(&mut self, look: &Look, town: TownId, into: Option<TownId>, tray: &mut Tray) {
+        if town.index() >= self.towns.len() { return; }
+        // Each tract goes to whatever market is nearest to it now; those that have none in
+        // reach go with the town.
+        let theirs: Vec<usize> = (0..self.town_of.len()).filter(|i| self.town_of[*i] == town.0).collect();
+        let mut goes: Vec<(TownId, f32)> = Vec::new();
+        for i in theirs {
+            let reach = choose::reach(look, TractId(i as u32));
+            let next = [reach.near, reach.next].into_iter().flatten().map(|n| n.0).find(|t| *t != town && self.towns.get(t.index()).is_some_and(|t| t.alive));
+            let Some(to) = next.or(into) else {
+                self.town_of[i] = NOWHERE;
+                continue;
+            };
+            tray.call(Call::District { tract: TractId(i as u32), from: Some(town), to });
+            let ha = farmed(&self.ground[i]);
+            match goes.iter_mut().find(|g| g.0 == to) {
+                Some(g) => g.1 += ha,
+                None => goes.push((to, ha)),
+            }
+        }
+        // Coin, corn and ricks go with the farmers, by what each of them farms. What they had
+        // promised and what is over goes to one town.
+        let mut old = std::mem::take(&mut self.towns[town.index()]);
+        let whole: f32 = goes.iter().map(|g| g.1).sum();
+        let mut left = whole;
+        for (to, ha) in goes.iter().filter(|g| g.1 > 0.0) {
+            let Some(new) = self.towns.get_mut(to.index()) else { continue };
+            ground::pass_on(look, town, &old, new, (ha / whole) as f64, tray);
+            ground::hand_over(&mut old, new, (ha / left).min(1.0), *ha);
+            left -= ha;
+        }
+        old.alive = false;
+        old.first = None;
+        self.towns[town.index()] = old;
+        let heir = into.or_else(|| goes.iter().max_by(|a, b| a.1.total_cmp(&b.1).then(b.0.cmp(&a.0))).map(|g| g.0));
+        if let Some(to) = heir {
+            tray.book(Party::Farms(town), TAG_DEAL, BookAct::PassOn { from: Party::Farms(town), to: Party::Farms(to), home: to });
+            tray.ground(Party::Farms(town), TAG_DEAL, GroundAct::PassOn { from: Party::Farms(town), to: Party::Farms(to) });
+        }
+    }
+}
+
+impl Part for Fields {
+    fn name(&self) -> &'static str { "fields" }
+    fn givens(&self) -> &'static [&'static Given] { GIVENS }
+
+    fn act(&mut self, look: &Look, tray: &mut Tray) {
+        self.wake(look);
+        ground::look_again(self, look, tray);
+        let sky = sky::today(look, self.lay.skies.len());
+        town::hands(self, look, tray);
+        let sums = grow::day(self, look, &sky);
+        town::barns(self, look, sums, tray);
+        ground::turns(self, look, tray);
+        ground::fields_round(self, look);
+        week::rounds(self, look, tray);
+        sell::markets(self, look, tray);
+    }
+
+    fn hear(&mut self, look: &Look, done: &Done, tray: &mut Tray) {
+        self.wake(look);
+        for (who, tag, answer) in &done.ground {
+            if matches!(who, Party::Farms(_)) && *tag >= TAG_TRACT && answer.is_err() { self.again.push(*tag - TAG_TRACT); }
+        }
+        self.again.retain(|i| (*i as usize) < self.farms.len());
+        // Hands hired today are at work tomorrow.
+        for t in 0..self.towns.len() {
+            let tf = &mut self.towns[t];
+            let town = TownId(t as u32);
+            for trade in done.bought(Party::Farms(town)) {
+                let kind = match look.facts.wares.get(trade.ware).copied() {
+                    Some(Ware::Hours(kind)) => kind,
+                    Some(Ware::Ground(GroundKind::Farm)) => {
+                        owners::let_afresh(look, town, trade, tray);
+                        continue;
+                    }
+                    _ => continue,
+                };
+                let n = trade.amount.to_f64() as f32;
+                if let Some(h) = tf.hire.iter_mut().find(|h| h.trade == kind) { h.held += n; }
+                if Some(kind) == self.lay.ids.farmhand {
+                    tf.hands += n;
+                } else if let Some((_, skill)) = self.lay.ids.harvesters.filter(|h| h.0 == kind) {
+                    tf.hands += n * skill;
+                }
+            }
+        }
+        for call in &done.calls {
+            match call {
+                Call::Opened { owner: Party::Farms(town), purse, store } => self.opened(look, *town, *purse, *store, tray),
+                Call::TownFounded { town } => self.new_town(look, *town, tray),
+                Call::TownGone { town, into } => self.town_gone(look, *town, *into, tray),
+                Call::District { tract, to, .. } => {
+                    // It may have been founded today, or have ended since somebody chose it.
+                    let ended = look.board.towns.get(*to).is_some_and(|t| t.gone.is_some());
+                    if !ended && !self.towns.get(to.index()).is_some_and(|t| t.alive) { self.new_town(look, *to, tray); }
+                    ground::district(self, look, *tract, *to, tray);
+                }
+                Call::Split { tract, into } => ground::split(self, look, *tract, into),
+                Call::Built { for_whom: Party::Farms(town), what, .. } => ground::built(self, look, *town, what),
+                Call::GivenUp { for_whom: Party::Farms(town), what, .. } => ground::given_up(self, look, *town, what),
+                _ => {}
+            }
+        }
+    }
+
+    fn post(&self, night: &Night, board: &mut Board) { show::post(self, night, board); }
+
+    fn edit(&mut self, look: &Look, edit: &EditWhat, tray: &mut Tray) -> bool {
+        self.wake(look);
+        let by_hand = |tray: &mut Tray, of: Vec<Thing>, word: &'static str| {
+            tray.tell(Happening { day: look.day, what: What::ByHand, of, at: None, said: Said::new(word), because: None, weight: 1.0 });
+        };
+        match edit {
+            EditWhat::Harvest { town, times } => {
+                if !self.towns.get(town.index()).is_some_and(|t| t.alive) { return false; }
+                let times = (*times).max(0.0) as f32;
+                for i in 0..self.slots.len() {
+                    if self.town_of[i] != town.0 { continue; }
+                    for s in self.slots[i].iter_mut().filter(|s| !s.is_free()) {
+                        // What stands thins out or thickens; what is ripe is simply so much.
+                        if s.stage == Stage::Ripe { s.gives *= times; } else { s.bears *= times; }
+                    }
+                }
+                by_hand(tray, vec![Thing::Town(*town)], "fields.hand.harvest");
+                true
+            }
+            EditWhat::Soil { edge, times } => {
+                let times = times.max(0.0);
+                for t in look.land.tracts_in(edge) {
+                    if let Some(s) = self.soils.get_mut(t.index()) { s.food = s.food.map(|x| x * times); }
+                }
+                by_hand(tray, Vec::new(), "fields.hand.soil");
+                true
+            }
+            EditWhat::Cover { edge, what } => {
+                let Some(to) = USES.iter().position(|u| u == what) else { return false };
+                for t in look.land.tracts_in(edge) {
+                    self.cover(look, t, to, share_within(look, t, edge), tray);
+                }
+                by_hand(tray, Vec::new(), "fields.hand.cover");
+                true
+            }
+            _ => false,
+        }
+    }
+
+    fn card(&self, look: &Look, thing: Thing) -> Option<Card> { show::card(self, look, thing) }
+
+    fn check(&self, look: &Look) -> Vec<String> {
+        let mut out = Vec::new();
+        let rows = self.farms.len();
+        for (name, n) in [("town_of", self.town_of.len()), ("water", self.water.len()), ("due", self.due.len()), ("ground", self.ground.len()), ("soils", self.soils.len()), ("slots", self.slots.len()), ("lives", self.lives.len()), ("woods", self.woods.len())] {
+            if n != rows { out.push(format!("fields: {name} has {n} rows for {rows} tracts")); }
+        }
+        if !out.is_empty() { return out; }
+        for i in 0..rows {
+            let sound = self.ground[i].iter().chain(&self.soils[i].food).chain(&self.woods[i].ages).chain(&self.woods[i].rows).all(|x| x.is_finite() && *x >= -0.01)
+                && self.lives[i].herds.iter().all(|h| h.heads.is_finite() && h.heads >= 0.0)
+                && self.slots[i].iter().all(|s| s.stands.is_finite() && s.gives.is_finite());
+            if !sound { out.push(format!("fields: tract {i} holds a number that is none")); }
+            let used: f32 = self.slots[i][..FIELDS].iter().map(Slot::takes).sum();
+            if used > self.ground[i][PLOUGH] * 1.02 + 1.0 { out.push(format!("fields: tract {i} has {used} ha of crops on {} ha of ploughland", self.ground[i][PLOUGH])); }
+            let t = self.town_of[i];
+            if t != NOWHERE && farmed(&self.ground[i]) > 0.1 && !self.towns.get(t as usize).is_some_and(|t| t.alive) { out.push(format!("fields: tract {i} is farmed for a town that is not there")); }
+        }
+        for (t, tf) in self.towns.iter().enumerate().filter(|(_, t)| t.alive) {
+            let sound = tf.prices.iter().chain(&tf.ripe).chain(&tf.ricks).chain(&tf.gate).chain(&tf.pens).chain(&tf.hold).chain(&tf.held_at).chain(&tf.pays).all(|x| x.is_finite() && *x >= 0.0);
+            if !sound { out.push(format!("fields: the farms of town {t} hold a number that is none")); }
+            if tf.store.is_some_and(|s| look.books.store(s).town != TownId(t as u32)) { out.push(format!("fields: the barn of town {t} stands in another town")); }
+        }
+        out.truncate(40);
+        out
+    }
+
+    fn keep(&self) -> Vec<u8> { base::keep::to_bytes(self) }
+    fn fetch(&mut self, bytes: &[u8]) -> Result<(), Unreadable> { *self = base::keep::from_bytes(bytes)?; Ok(()) }
+}
+
+impl Fields {
+    /// Turns a share of a tract to one cover by the player's hand. What has walls stays.
+    fn cover(&mut self, look: &Look, tract: TractId, to: usize, share: f32, tray: &mut Tray) {
+        let i = tract.index();
+        if share <= 0.0 || i >= self.farms.len() || self.farms[i].gone { return; }
+        let town = if self.town_of[i] != NOWHERE { Some(TownId(self.town_of[i])) } else { choose::reach(look, tract).near.map(|n| n.0) };
+        // Without a town in reach nobody could hold it but the wild.
+        let Some(town) = town.or_else(|| (to == WILD).then_some(TownId(0))) else { return };
+        for from in 0..COVERS {
+            let ha = self.ground[i][from] * share;
+            if from == to || ha < 0.05 { continue; }
+            ground::turn(self, look, i, from, to, ha, town, tray);
+        }
+        let w = &mut self.woods[i];
+        match USES[to] {
+            Use::Wood | Use::Wild => {
+                // A grown wood, or the wild as it was.
+                let room = self.ground[i][WILD] + self.ground[i][WOOD] + self.ground[i][IDLE];
+                let there: f32 = w.ages.iter().sum();
+                w.ages[RIPE] += (room * self.lay.place[i].trees.max(if USES[to] == Use::Wood { 0.8 } else { 0.0 }) - there).max(0.0) * share;
+            }
+            Use::Planted => {
+                w.plant = if w.plant == NONE { self.lay.place[i].kind } else { w.plant };
+                let there: f32 = w.rows.iter().sum();
+                w.rows[1] += (self.ground[i][PLANTED] - there).max(0.0);
+            }
+            _ => {
+                let left = (1.0 - share).clamp(0.0, 1.0);
+                for a in &mut w.ages { *a *= left; }
+            }
+        }
+        self.due[i] = self.due[i].min(look.day.0 + 1);
+    }
+}
+
+/// How much of a tract lies within an outline: spots strewn over it and counted.
+fn share_within(look: &Look, tract: TractId, edge: &Ring) -> f32 {
+    const ACROSS: i64 = 9;
+    let Some(t) = look.land.tracts.get(tract) else { return 0.0 };
+    let b = t.edge.bounds();
+    let (mut all, mut within) = (0, 0);
+    for y in 0..ACROSS {
+        for x in 0..ACROSS {
+            let at = |lo: i32, hi: i32, n: i64| (lo as i64 + (hi as i64 - lo as i64) * (2 * n + 1) / (2 * ACROSS)) as i32;
+            let s = Spot::new(at(b.lo.x, b.hi.x, x), at(b.lo.y, b.hi.y, y));
+            if !t.edge.holds(s) { continue; }
+            all += 1;
+            if edge.holds(s) { within += 1; }
+        }
+    }
+    if all == 0 { 0.0 } else { within as f32 / all as f32 }
+}

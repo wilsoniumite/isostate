@@ -1,0 +1,614 @@
+//! A works as one sees it over its wall (design page 16): its steps set out along the way
+//! the goods take, from the heaps at one end to the carts, wagons, boats or lorries at the
+//! other.
+//!
+//! * **Every part keeps the look of its year.** A mill of 1780 stands by the gate, the
+//!   factory of 1935 beside it and the shed of 2000 behind them, because the oldest part
+//!   takes the ground next to the gate and each later one what is left.
+//! * **Larger is more.** Twice the plant has twice the bays, and then a second shed.
+//! * **The heaps are the stocks.** What lies in the yard is what the books say lies there.
+//! * **Nothing leaves the outline** and nothing stands on anything else: every building asks
+//!   [`Yard`] for its ground.
+
+use super::index::Here;
+use super::put::*;
+use super::steps::{self, Much, Step};
+use super::yard::Yard;
+use super::{given, inks, people, public, scaffolds, seen};
+use crate::GroundInk;
+use crate::inner::Bench;
+use base::*;
+use board::{Power, ProjectWhat, SentBy, Thing, WorksLine, WorksState};
+use facts::BuildKind;
+use kit::{Detail, Ink, Load, PersonState, PieceWhat, PlantPart, PlantWhat, Public, State, Vehicle, VehicleWhat, WayPart};
+use land::{Site, Wet};
+
+/// One part of the plant, as it was built at one time.
+struct Wing<'a> {
+    build: BuildId,
+    size: f64,
+    year: i32,
+    state: State,
+    recipes: Vec<RecipeId>,
+    /// Still going up: how far.
+    rising: Option<f32>,
+    works: Option<&'a WorksLine>,
+    of: Thing,
+}
+
+/// Something that stands, for whoever has to stand beside it.
+struct Stood { block: Oblong, what: PlantWhat, turned: bool }
+
+pub(super) fn state_of(w: &WorksLine, year: i32) -> State {
+    match w.state {
+        WorksState::Rising | WorksState::Running | WorksState::Slack => State::InUse,
+        WorksState::Cold => State::Cold,
+        WorksState::Derelict | WorksState::Gone => if (year - w.since.year()) as f64 > given::ROOF_YEARS.value { State::Roofless } else { State::Broken },
+    }
+}
+
+fn wings<'a>(here: &Here<'a>, id: SiteId) -> Vec<Wing<'a>> {
+    let sight = here.sight;
+    let all = &sight.facts;
+    let mut out = Vec::new();
+    for wid in here.ix.works_on.get(&id).into_iter().flatten() {
+        let w = &sight.board.works[*wid];
+        for (build, year, size) in &w.parts {
+            let recipes = w.makes.iter().map(|m| m.recipe).filter(|r| all.recipes.get(*r).is_some_and(|r| r.plant == Some(*build))).collect();
+            out.push(Wing { build: *build, size: *size as f64, year: *year as i32, state: state_of(w, here.year), recipes, rising: None, works: Some(w), of: Thing::Works(*wid) });
+        }
+    }
+    for pid in here.ix.rising_on.get(&id).into_iter().flatten() {
+        let p = &sight.board.projects[*pid];
+        if let ProjectWhat::Plant { build, size, recipes, .. } = &p.what {
+            out.push(Wing { build: *build, size: *size as f64, year: p.ready.year(), state: State::InUse, recipes: recipes.clone(), rising: Some(seen::done(p.share_done)), works: None, of: Thing::Project(*pid) });
+        }
+    }
+    out.retain(|w| w.size > 0.0 && all.builds.get(w.build).is_some());
+    out.sort_by_key(|w| (w.rising.is_some(), w.year, w.build));
+    out
+}
+
+pub(super) fn put(b: &mut Bench, here: &Here, id: SiteId, site: &Site) {
+    b.taken.push((site.edge.clone(), GroundInk::Yard));
+    lay_out(b, here, id, site, wings(here, id));
+}
+
+/// Waterworks and the like, which belong to a council and stand on no works' list.
+pub(super) fn vessels(b: &mut Bench, here: &Here, id: SiteId, site: &Site, build: BuildId, size: f64, year: i32) {
+    let rising = here.ix.rising_on.get(&id).and_then(|p| p.first()).map(|p| seen::done(here.sight.board.projects[*p].share_done));
+    lay_out(b, here, id, site, vec![Wing { build, size, year, state: State::InUse, recipes: Vec::new(), rising, works: None, of: Thing::Site(id) }]);
+}
+
+/// The making of one yard, for the parts of it to work on together.
+struct Making<'a, 'b, 'k> {
+    b: &'a mut Bench<'k>,
+    here: &'a Here<'b>,
+    site: &'a Site,
+    yard: Yard,
+    whole: Oblong,
+    stood: Vec<Stood>,
+    old_wall: Ink,
+}
+
+fn lay_out(b: &mut Bench, here: &Here, id: SiteId, site: &Site, wings: Vec<Wing>) {
+    let Some(mut yard) = Yard::of(site, 1.4) else { return };
+    let whole = yard.span();
+    let all = &here.sight.facts;
+    let old_wall = site.town.and_then(|t| here.face(t)).map_or(Ink::RedBrick, |f| f.wall);
+    let hands: f32 = wings.iter().filter_map(|w| w.works).map(|w| seen::steps(w.hands as f64) as f32).fold(0.0, f32::max);
+    let lines: Vec<&WorksLine> = here.ix.works_on.get(&id).into_iter().flatten().map(|w| &here.sight.board.works[*w]).collect();
+    let runs = lines.iter().any(|w| matches!(w.state, WorksState::Running | WorksState::Slack));
+
+    // Carts come in at the gate and turn before the first building.
+    let (long, deep) = (whole.wide(), whole.deep());
+    let turn_m = (deep * 0.22).min(18.0);
+    let gate_m = (long * 0.35).min(15.0);
+    yard.close(Oblong::about(0.0, turn_m / 2.0, gate_m, turn_m));
+    let mut m = Making { b, here, site, yard, whole, stood: Vec::new(), old_wall };
+
+    let floor_m2: f64 = wings.iter().map(|w| all.builds[w.build].floor_m2 * w.size).sum();
+    let rail = lines.iter().any(|w| w.makes.iter().any(|o| o.sent == SentBy::Rail)) || m.has_rails();
+    if rail { m.siding(&lines, runs); }
+    if hands > 25.0 { m.office(hands as f64, &wings, id); }
+
+    let weigh = |w: &Wing| { let b = &all.builds[w.build]; (b.floor_m2 + b.yard_m2).max(1.0) * w.size };
+    let sum: f64 = wings.iter().map(weigh).sum::<f64>().max(1.0);
+    let mut before = 0.0;
+    for (n, w) in wings.iter().enumerate() {
+        let share = weigh(w) / sum;
+        // The oldest stands next to the gate.
+        let v = whole.v0 + deep * (before + share * if wings.len() == 1 { 0.6 } else { 0.5 });
+        before += share;
+        m.wing(w, n, v, site.edge.area_m2() * share);
+    }
+    m.stocks(&lines, id);
+    if runs && m.b.detail != Detail::Far { m.sending(&lines, id); }
+    if runs && m.b.detail != Detail::Far { m.cars(hands as f64, id); }
+    // An outline with hardly anything in it, like a field of panels, has no wall.
+    if floor_m2 > site.edge.area_m2() * 0.02 { m.wall(&wings, id, gate_m, runs); }
+    if runs && m.b.detail == Detail::Near && hands > 10.0 {
+        let gate = m.yard.frame.spot(0.0, turn_m * 0.6);
+        people::about(m.b, gate, 1.5, turn_m * 0.4, (hands as f64 / 30.0).clamp(1.0, 7.0) as usize, PersonState::Carrying, site.key, Some(site.level_m), Thing::Site(id));
+    }
+}
+
+/// How deep a building of a kind is in life, and how long one may get before another is
+/// put beside it.
+fn span(what: PlantWhat, area_m2: f64) -> (f64, f64) {
+    match what {
+        PlantWhat::Workshop => (6.0, 24.0),
+        PlantWhat::Mill => (11.0, 48.0),
+        PlantWhat::Hall => (14.0, 90.0),
+        PlantWhat::PaleFactory => (14.0, 80.0),
+        PlantWhat::Office => (10.0, 44.0),
+        PlantWhat::BoilerHouse => (8.0, 26.0),
+        PlantWhat::EngineHouse => (6.0, 9.0),
+        // Under a roof in many teeth, or on posts, one can go on in both directions.
+        PlantWhat::SawRoof | PlantWhat::Shed | PlantWhat::CleanHall => ((area_m2 / 1.9).sqrt().clamp(7.0, 60.0), 120.0),
+        _ => (10.0, 60.0),
+    }
+}
+
+impl Making<'_, '_, '_> {
+    fn level(&self) -> f32 { self.site.level_m }
+    fn year(&self) -> i32 { self.here.year }
+
+    fn piece(&mut self, what: PieceWhat, block: Oblong, turned: bool, of: Thing, turn: u8, risen: f32) {
+        let [u, v] = block.middle();
+        // Fronts look back towards the gate; what was turned looks along the yard.
+        let faces = self.yard.frame.angle - QUARTER + if turned { QUARTER } else { 0.0 };
+        Item::new(what, self.yard.frame.spot(u, v), faces, of).turn(turn).level(self.level()).risen(risen).put(self.b);
+    }
+
+    // ------------------------------------------------------------ the steps
+
+    fn wing(&mut self, w: &Wing, n: usize, v: f64, ground_m2: f64) {
+        let all = &self.here.sight.facts;
+        let build = &all.builds[w.build];
+        if build.kind == BuildKind::Shop && w.size >= 4.0 && self.great_shop(w, v) { return; }
+        let mut plan = steps::of(all, build, &w.recipes, w.year);
+        self.power(w, &mut plan);
+        let floors: f64 = plan.iter().map(|s| if let Much::Floor(f) = s.much { f } else { 0.0 }).sum::<f64>().max(1.0);
+        let drawn_m2 = (build.floor_m2 * w.size * given::SPREADS.value).min(ground_m2 * given::COVERED.value);
+        let luck = luck(self.site.key, "a part of a works").nth(w.year as i64 * 31 + n as i64);
+        let many = plan.len() as f64;
+        for (k, step) in plan.iter().enumerate() {
+            let near = [self.whole.u0 + self.whole.wide() * (k as f64 + 0.5) / many, v];
+            let luck = luck.nth(k as i64);
+            match step.much {
+                Much::Floor(share) => self.building(w, step, drawn_m2 * share / floors, near, luck),
+                Much::Each { size, wide, deep } => {
+                    let real = (w.size / size).ceil().max(1.0);
+                    let most = match step.what { PlantWhat::PanelRow => 400.0, PlantWhat::Turbine => 120.0, _ => 20.0 };
+                    let count = (real / LARGE).ceil().clamp(1.0, most) as usize;
+                    self.vessels(w, step, count, [wide, deep], near, luck);
+                }
+            }
+        }
+    }
+
+    /// A shop large enough for a site of its own: a department store on dear ground, and
+    /// where people come by car a shopping centre with their cars before it.
+    fn great_shop(&mut self, w: &Wing, v: f64) -> bool {
+        let cars = self.site.town.and_then(|t| self.here.face(t)).map_or(0.0, |f| f.cars);
+        let by_car = w.year >= 1955 && cars > 0.15;
+        let what = PieceWhat::Public(if by_car { Public::ShoppingCentre } else { Public::DepartmentStore });
+        let [wide, deep] = takes(self.b, &what);
+        // It has one shape, so a small one is the same one smaller.
+        let share = if by_car { 0.5 } else { 0.85 };
+        let fit = (self.whole.wide() * 0.92 / wide).min(self.whole.deep() * share / deep).min(1.0);
+        if fit < 0.2 { return false; }
+        let back = if by_car { self.whole.v1 } else { v };
+        let Some(o) = self.yard.take(wide * fit, deep * fit, [(self.whole.u0 + self.whole.u1) / 2.0, back], 1.0) else { return false };
+        let [u, v] = o.middle();
+        let (at, faces, level) = (self.yard.frame.spot(u, v), self.yard.frame.angle - QUARTER, self.level());
+        Item::new(what, at, faces, w.of).turn(turn_of(luck(self.site.key, "a great shop"))).scaled(fit).level(level).risen(w.rising.unwrap_or(1.0)).put(self.b);
+        self.stood.push(Stood { block: o, what: PlantWhat::Shed, turned: false });
+        if let Some(done) = w.rising { self.scaffold(o, false, [wide * fit / LARGE, deep * fit / LARGE, 11.0], done, w.of, true); }
+        true
+    }
+
+    /// What turns the wheels, where the steps do not have it already.
+    fn power(&self, w: &Wing, plan: &mut Vec<Step>) {
+        let Some(works) = w.works else { return };
+        let has = |plan: &[Step], what: PlantWhat| plan.iter().any(|s| s.what == what);
+        let vessel = |what, wide, deep, tall, burns| Step { what, much: Much::Each { size: 1.0e9, wide, deep }, tall, burns };
+        match works.power {
+            Power::Water if !has(plan, PlantWhat::Dam) => plan.push(vessel(PlantWhat::WaterWheel, 1.8, 6.0, 6.0, false)),
+            Power::Wind if !has(plan, PlantWhat::Windmill) => plan.push(vessel(PlantWhat::Windmill, 6.0, 6.0, 11.0, false)),
+            Power::Steam => {
+                if !has(plan, PlantWhat::EngineHouse) && !has(plan, PlantWhat::BoilerHouse) { plan.push(vessel(PlantWhat::EngineHouse, 7.0, 6.0, 8.0, false)); }
+                if !has(plan, PlantWhat::Chimney) { plan.push(vessel(PlantWhat::Chimney, 3.0, 3.0, 26.0, true)); }
+            }
+            Power::Wire if w.year >= 1910 && w.size >= 1.0 && !has(plan, PlantWhat::Transformers) => plan.push(vessel(PlantWhat::Transformers, 6.0, 4.0, 3.5, false)),
+            _ => {}
+        }
+        // A plant that burns nothing any more keeps its chimney but no smoke comes out.
+        if matches!(works.power, Power::Wire | Power::Hands | Power::Horses) && w.recipes.iter().all(|r| self.here.sight.facts.recipes.get(*r).is_none_or(|r| r.heat_mj <= 0.0)) {
+            for s in plan.iter_mut() { s.burns = false; }
+        }
+    }
+
+    fn wall_of(&self, what: PlantWhat, year: i32, luck: Chance) -> Ink {
+        let paints = [Ink::Paint1, Ink::Paint2, Ink::Paint3, Ink::Tin, Ink::Tin];
+        match (what, year) {
+            (PlantWhat::Furnace | PlantWhat::BlastFurnace, y) if y > 1870 => Ink::Iron,
+            (PlantWhat::Chimney | PlantWhat::Silo | PlantWhat::CoolingTower, y) if y >= 1930 => Ink::Concrete,
+            (PlantWhat::Shed | PlantWhat::Hall, y) if y >= 1960 => paints[luck.why("its paint").below(5) as usize],
+            (PlantWhat::Shed, y) if y < 1900 => Ink::DarkTimber,
+            (PlantWhat::CleanHall, _) => Ink::Limewash,
+            (PlantWhat::PaleFactory, _) => if luck.why("rendered").happens(0.5) { Ink::Limewash } else { Ink::Concrete },
+            (PlantWhat::Office, y) if y >= 1930 => if luck.why("glass").happens(0.5) { Ink::Glass } else { Ink::Concrete },
+            (_, y) if y >= 1930 => if luck.why("brick still").happens(0.4) { Ink::RedBrick } else { Ink::Concrete },
+            _ => self.old_wall,
+        }
+    }
+
+    fn building(&mut self, w: &Wing, step: &Step, area_m2: f64, near: [f64; 2], luck: Chance) {
+        // In metres of life from here on; the ground is taken as drawn.
+        let life_m2 = area_m2 / (LARGE * LARGE);
+        let (deep, longest) = span(step.what, life_m2);
+        let room = (self.whole.wide().max(self.whole.deep()) * 0.86 / LARGE).max(5.0);
+        let deep = deep.min(self.whole.wide().min(self.whole.deep()) * 0.8 / LARGE).max(3.5);
+        let whole = (life_m2 / deep).max(5.0);
+        let count = (whole / longest.min(room)).ceil().clamp(1.0, 8.0) as usize;
+        let each = whole / count as f64;
+        let wall = self.wall_of(step.what, w.year, luck);
+        for i in 0..count {
+            // Side by side, each a little further into the yard.
+            let near = [near[0], near[1] + (i as f64 - (count - 1) as f64 / 2.0) * (deep * LARGE + 4.0)];
+            let (mut wide, mut narrow) = ((each / 1.5).round().max(3.0) * 1.5, deep);
+            let found = loop {
+                if let Some(f) = self.yard.take_either(wide * LARGE, narrow * LARGE, near, 1.5) { break Some(f); }
+                // Where it does not fit it is shorter, and then it is narrower.
+                if wide > narrow * 1.2 && wide > 6.0 { wide = (wide * 0.7).max(5.0); } else if narrow > 4.5 { (wide, narrow) = (wide * 0.85, narrow * 0.8); } else { break None; }
+            };
+            let Some((block, turned)) = found else { return };
+            let what = PieceWhat::Plant(PlantPart { what: step.what, decade: decade(w.year), wide: dm(wide, 0.5), deep: dm(narrow, 0.5), tall: dm(step.tall, 0.5), wall, state: w.state });
+            self.piece(what, block, turned, w.of, turn_of(luck.nth(i as i64)), w.rising.unwrap_or(1.0));
+            if let Some(done) = w.rising { self.scaffold(block, turned, [wide, narrow, step.tall + 2.0], done, w.of, i == 0); }
+            self.stood.push(Stood { block, what: step.what, turned });
+            if step.burns && w.rising.is_none() { self.smokes(w, block, step.tall + 3.0, 0.35); }
+        }
+    }
+
+    /// Vessels stand in rows, as whoever laid their pipes would have them.
+    fn vessels(&mut self, w: &Wing, step: &Step, count: usize, size: [f64; 2], near: [f64; 2], luck: Chance) {
+        // In a small works everything that comes in one piece is smaller too.
+        let small = self.whole.wide().min(self.whole.deep());
+        let fit = (small * 0.45 / (size[0].min(size[1]) * LARGE)).min(self.whole.wide().max(self.whole.deep()) * 0.8 / (size[0].max(size[1]) * LARGE)).min(1.0);
+        if fit < 0.25 { return; }
+        let [wide, deep] = [size[0] * fit, size[1] * fit];
+        let tall = if step.what == PlantWhat::Chimney { step.tall * (0.65 + 0.35 * w.size.max(0.1).cbrt()).min(1.6) } else { step.tall } * fit.max(0.6);
+        // From afar the small ones are left out, but they keep their places: nothing moves
+        // when one comes nearer.
+        let seen = self.b.detail != Detail::Far || wide.max(deep).max(tall) >= 7.0;
+        // A wheel stands in the water; a chimney and an engine house beside what they serve.
+        let near = match step.what {
+            PlantWhat::WaterWheel | PlantWhat::Slipway => self.water_side().unwrap_or(near),
+            PlantWhat::Chimney | PlantWhat::BoilerHouse | PlantWhat::EngineHouse => self.beside(near),
+            _ => near,
+        };
+        let air = 1.2;
+        let (cw, cd) = (wide * LARGE + 2.0 * air, deep * LARGE + 2.0 * air);
+        // As many to a row as makes the block about twice as wide as deep.
+        let across = ((count as f64 * 1.8 * cd / cw).sqrt().ceil() as usize).clamp(1, count);
+        let rows = count.div_ceil(across);
+        let mut spots: Vec<(Oblong, bool)> = Vec::new();
+        if count > 1 {
+            if let Some((all, turned)) = self.yard.take_either(cw * across as f64, cd * rows as f64, near, 0.5) {
+                let (sw, sd) = if turned { (cd, cw) } else { (cw, cd) };
+                for i in 0..count {
+                    let (x, y) = if turned { (i / across, i % across) } else { (i % across, i / across) };
+                    spots.push((Oblong::about(all.u0 + sw * (x as f64 + 0.5), all.v0 + sd * (y as f64 + 0.5), sw - 2.0 * air, sd - 2.0 * air), turned));
+                }
+            }
+        }
+        if spots.is_empty() {
+            for _ in 0..count {
+                let Some(s) = self.yard.take_either(wide * LARGE, deep * LARGE, near, air) else { break };
+                spots.push(s);
+            }
+        }
+        let wall = self.wall_of(step.what, w.year, luck);
+        let what = PieceWhat::Plant(PlantPart { what: step.what, decade: decade(w.year), wide: dm(wide, 0.2), deep: dm(deep, 0.2), tall: dm(tall, 1.0), wall, state: w.state });
+        for (i, (block, turned)) in spots.into_iter().enumerate() {
+            // A slip runs down to the water and not to the gate.
+            let turned = if step.what == PlantWhat::Slipway { false } else { turned };
+            self.stood.push(Stood { block, what: step.what, turned });
+            if !seen { continue; }
+            if step.what == PlantWhat::Slipway { self.slip(what.clone(), block, w); } else { self.piece(what.clone(), block, turned, w.of, turn_of(luck.nth(i as i64)), w.rising.unwrap_or(1.0)); }
+            if w.rising.is_some() { continue; }
+            match step.what {
+                PlantWhat::CoolingTower => self.steams(w, block, tall),
+                _ if step.burns => self.smokes(w, block, tall, if step.what == PlantWhat::Chimney { 1.0 } else { 0.25 }),
+                _ => {}
+            }
+        }
+        if let Some(done) = w.rising {
+            if let Some(block) = self.stood.last().map(|s| s.block) { self.scaffold(block, false, [wide, deep, tall.min(24.0)], done, w.of, false); }
+        }
+    }
+
+    fn slip(&mut self, what: PieceWhat, block: Oblong, w: &Wing) {
+        let [u, v] = block.middle();
+        let at = self.yard.frame.spot(u, v);
+        let to = self.water_side().map_or(self.yard.frame.angle + QUARTER, |p| toward(at, self.yard.frame.spot(p[0], p[1])));
+        // Square to the yard, on whichever side the water is.
+        let turns = (off(to, self.yard.frame.angle) / QUARTER).round();
+        Item::new(what, at, self.yard.frame.angle + turns * QUARTER, w.of).level(self.level()).risen(w.rising.unwrap_or(1.0)).put(self.b);
+    }
+
+    fn scaffold(&mut self, block: Oblong, turned: bool, size: [f64; 3], done: f32, of: Thing, crane: bool) {
+        let [u, v] = block.middle();
+        let faces = self.yard.frame.angle - QUARTER + if turned { QUARTER } else { 0.0 };
+        let (at, level, year) = (self.yard.frame.spot(u, v), self.level(), self.year());
+        scaffolds::round(self.b, at, faces, size, level, done, year, of);
+        if crane {
+            if let Some(c) = self.yard.take(8.0, 8.0, [u, block.v0 - 6.0], 0.3) {
+                let [u, v] = c.middle();
+                scaffolds::crane(self.b, self.yard.frame.spot(u, v), faces, size[2], level, year, of);
+            }
+        }
+    }
+
+    // ------------------------------------------------------------ smoke
+
+    /// How hard the fires are driven, and whether what they burn smokes.
+    fn fire(&self, w: &Wing) -> (f32, f64) {
+        let Some(works) = w.works else { return (0.6, 0.6) };
+        if !matches!(works.state, WorksState::Running | WorksState::Slack) { return (0.0, 0.0); }
+        let all = &self.here.sight.facts;
+        let burnt: Vec<GoodId> = w.recipes.iter().filter_map(|r| all.recipes.get(*r)).flat_map(|r| r.fuels.iter().copied()).collect();
+        // The fuel that lies in the yard is the one that is burnt.
+        let smokes = works.heap.iter().filter(|h| burnt.contains(&h.0) || works.power == Power::Steam).filter_map(|h| all.goods.get(h.0)?.burns).map(|x| x.smoke).fold(f64::NAN, f64::max);
+        let smokes = if smokes.is_nan() { if self.year() < 1960 { 0.7 } else { 0.25 } } else { smokes };
+        (seen::share(works.busy).clamp(0.15, 1.0), smokes)
+    }
+    fn smokes(&mut self, w: &Wing, block: Oblong, tall: f64, share: f32) {
+        let (busy, smoke_) = self.fire(w);
+        if busy <= 0.0 { return; }
+        let [u, v] = block.middle();
+        let ink = if smoke_ > 0.3 { Ink::Smoke } else { Ink::Steam };
+        let much = busy * share * (0.35 + 0.65 * smoke_.min(1.0) as f32) * (0.5 + 0.5 * w.size.min(4.0) as f32 / 4.0);
+        let at = self.yard.frame.spot(u, v);
+        let level = self.level();
+        smoke(self.b, at, level, tall, ink, much);
+    }
+    fn steams(&mut self, w: &Wing, block: Oblong, tall: f64) {
+        let (busy, _) = self.fire(w);
+        let [u, v] = block.middle();
+        let (at, level) = (self.yard.frame.spot(u, v), self.level());
+        smoke(self.b, at, level, tall, Ink::Steam, busy);
+    }
+
+    // ------------------------------------------------------------ places
+
+    /// Just beside the largest building nearest to a place.
+    fn beside(&self, near: [f64; 2]) -> [f64; 2] {
+        let far = |s: &&Stood| { let m = s.block.middle(); (m[0] - near[0]).powi(2) + (m[1] - near[1]).powi(2) - s.block.wide() * s.block.deep() };
+        let roofed = |w: PlantWhat| matches!(w, PlantWhat::Mill | PlantWhat::Hall | PlantWhat::SawRoof | PlantWhat::Shed | PlantWhat::PaleFactory | PlantWhat::Workshop | PlantWhat::CleanHall | PlantWhat::BoilerHouse);
+        self.stood.iter().filter(|s| roofed(s.what)).min_by(|a, b| far(a).total_cmp(&far(b))).map_or(near, |s| [s.block.u1 + 4.0, (s.block.v0 + s.block.v1) / 2.0])
+    }
+
+    /// The place in the yard nearest to a river, a lake or the sea, if one is close.
+    fn water_side(&self) -> Option<[f64; 2]> {
+        let land = &self.here.sight.land;
+        let r = &self.site.edge.0;
+        let middle = self.site.edge.middle();
+        let mut best: Option<(f64, Spot)> = None;
+        for i in 0..r.len() {
+            let half = r[i].toward(r[(i + 1) % r.len()], 0.5);
+            let out = toward(middle, half);
+            for k in 1..=6 {
+                let m = 6.0 * k as f64;
+                let wet = land.under(half.step(out, m)).is_some_and(|u| u.wet != Wet::Dry);
+                if wet && best.is_none_or(|b| m < b.0) { best = Some((m, half)); }
+            }
+        }
+        let at = best?.1;
+        Some(self.yard.frame.uv(at.toward(middle, 0.06)))
+    }
+
+    /// Does a railway end here?
+    fn has_rails(&self) -> bool {
+        let ways = &self.here.sight.ways;
+        ways.links_in(&base::geo::Bounds::of(&[self.site.gate]).grown(30.0), self.here.sight.day).into_iter().any(|l| {
+            let l = &ways.links[l];
+            let rail = self.here.sight.facts.way_kinds.get(l.kind).is_some_and(|k| k.medium == facts::Medium::Rail && k.wide_m > 5.0);
+            rail && l.ends.iter().any(|n| ways.nodes[*n].at.far(self.site.gate) < 30.0)
+        })
+    }
+
+    // ------------------------------------------------------------ the yard
+
+    /// A track in from the gate along the wall, with wagons on it and a stop at its end.
+    fn siding(&mut self, lines: &[&WorksLine], runs: bool) {
+        const TRACK_M: f64 = 8.5;
+        let long = (self.whole.u1 - 4.0).min(150.0).max(self.whole.wide() * 0.3).min(self.whole.wide() * 0.8);
+        let Some((o, turned)) = self.yard.take_either(long, TRACK_M, [self.whole.u1 - long / 2.0, self.whole.v0 + TRACK_M / 2.0 + 2.0], 0.3) else { return };
+        self.b.taken.push((self.yard.frame.ring(o), GroundInk::Ballast));
+        if self.b.detail == Detail::Far { return; }
+        let year = self.year();
+        let of = lines.first().and_then(|w| w.site).map_or(Thing::Region, Thing::Site);
+        let load = lines.first().and_then(|w| w.makes.first()).and_then(|m| self.here.sight.facts.recipes.get(m.recipe)).map_or(Load::Empty, |r| inks::load(&self.here.sight.facts, r.main(), year));
+        let wagon = |load| PieceWhat::Vehicle(Vehicle { what: VehicleWhat::Truck, decade: decade(year - 8), load });
+        let each = takes(self.b, &wagon(load))[1] + 1.5;
+        let run = if turned { o.deep() } else { o.wide() };
+        let many = if runs { ((run - 4.0) / each).floor().max(0.0) as usize } else { 0 };
+        let [u, v] = o.middle();
+        let angle = self.yard.frame.angle + if turned { QUARTER } else { 0.0 };
+        let level = self.level();
+        for i in 0..many.min(9) {
+            let along = -run / 2.0 + 2.0 + each * (i as f64 + 0.5);
+            let at = if turned { self.yard.frame.spot(u, v + along) } else { self.yard.frame.spot(u + along, v) };
+            // Some are loaded, some wait.
+            let full = luck(self.site.key, "a wagon").nth(i as i64).happens(0.6);
+            Item::new(wagon(if full { load } else { Load::Empty }), at, angle, of).level(level).put(self.b);
+        }
+        let end = if turned { self.yard.frame.spot(u, o.v1 - 1.0) } else { self.yard.frame.spot(o.u1 - 1.0, v) };
+        Item::new(PieceWhat::Way(WayPart::BufferStop), end, angle + maths::PI, of).level(level).put(self.b);
+    }
+
+    fn office(&mut self, hands: f64, wings: &[Wing], id: SiteId) {
+        let year = wings.iter().filter(|w| w.rising.is_none()).map(|w| w.year).max().unwrap_or(self.year());
+        let state = wings.first().map_or(State::InUse, |w| w.state);
+        let wide = (5.0 + hands.sqrt() * 0.45).clamp(6.0, 26.0).min(self.whole.wide() * 0.25 / LARGE).max(4.0);
+        let deep = (wide * 0.6).clamp(3.5, 10.0);
+        let tall = if hands > 500.0 { 9.6 } else { 6.4 };
+        let luck = luck(self.site.key, "the office");
+        let wall = self.wall_of(PlantWhat::Office, year, luck);
+        if let Some(o) = self.yard.take(wide * LARGE, deep * LARGE, [-self.whole.wide() * 0.22, self.whole.v0 + deep * LARGE / 2.0 + 3.0], 1.2) {
+            self.piece(PieceWhat::Plant(PlantPart { what: PlantWhat::Office, decade: decade(year), wide: dm(wide, 1.0), deep: dm(deep, 0.5), tall: dm(tall, 0.1), wall, state }), o, false, Thing::Site(id), turn_of(luck), 1.0);
+        }
+        if hands > 80.0 {
+            if let Some(o) = self.yard.take(11.0, 9.0, [12.0, self.whole.v0 + 7.0], 0.5) {
+                self.piece(PieceWhat::Plant(PlantPart { what: PlantWhat::Gatehouse, decade: decade(year), wide: 44, deep: 36, tall: 30, wall, state }), o, false, Thing::Site(id), turn_of(luck), 1.0);
+            }
+        }
+    }
+
+    /// Heaps as large as the stocks: what the works takes near its beginning, what it makes
+    /// near its end.
+    fn stocks(&mut self, lines: &[&WorksLine], id: SiteId) {
+        let all = &self.here.sight.facts;
+        for w in lines {
+            let takes: Vec<GoodId> = w.makes.iter().filter_map(|m| all.recipes.get(m.recipe)).flat_map(|r| r.takes.iter().map(|t| t.0).chain(r.fuels.iter().copied())).collect();
+            let mut piles: Vec<(f64, Ink, bool, u64)> = w.heap.iter().filter_map(|(g, n)| { let good = all.goods.get(*g)?; Some((seen::steps(*n as f64) * good.bulk_m3.max(good.weight_t * 0.5), inks::heap(good)?, takes.contains(g), good.key.0)) }).filter(|p| p.0 > 2.0).collect();
+            piles.sort_by(|a, b| b.0.total_cmp(&a.0).then(a.3.cmp(&b.3)));
+            for (m3, ink, comes, key) in piles.into_iter().take(if self.b.detail == Detail::Far { 2 } else { 7 }) {
+                self.pile(m3, ink, comes, luck(self.site.key, "a heap").who(Key(key)), id);
+            }
+        }
+    }
+
+    fn pile(&mut self, m3: f64, ink: Ink, comes: bool, luck: Chance, id: SiteId) {
+        // A cone half as high as its foot is wide from the middle.
+        let wide = |m3: f64| 2.0 * (6.0 * m3 / maths::PI).cbrt();
+        const WIDEST: f64 = 15.0;
+        let count = (m3 / (maths::PI * (WIDEST / 2.0).powi(3) / 6.0)).ceil().clamp(1.0, 6.0);
+        let mut each = wide(m3 / count).min(WIDEST);
+        let u = if comes { self.whole.u0 + self.whole.wide() * 0.08 } else { self.whole.u1 - self.whole.wide() * 0.1 };
+        for i in 0..count as usize {
+            let v = self.whole.v0 + self.whole.deep() * luck.nth(i as i64).between(0.3, 0.75);
+            let block = loop {
+                if let Some(o) = self.yard.take(each * LARGE, each * LARGE, [u, v], 0.6) { break Some(o); }
+                each *= 0.7;
+                if each < 1.2 { break None; }
+            };
+            let Some(o) = block else { return };
+            self.piece(PieceWhat::Heap { ink, wide: dm(each, 1.0) }, o, false, Thing::Site(id), turn_of(luck.nth(i as i64)), 1.0);
+        }
+    }
+
+    /// Carts, lorries or boats that are being loaded.
+    fn sending(&mut self, lines: &[&WorksLine], id: SiteId) {
+        let sight = self.here.sight;
+        let all = &sight.facts;
+        let year = self.year();
+        for w in lines {
+            let Some(first) = w.makes.iter().max_by(|a, b| a.a_month.total_cmp(&b.a_month)) else { continue };
+            let Some(recipe) = all.recipes.get(first.recipe) else { continue };
+            let good = &all.goods[recipe.main()];
+            let tonnes = seen::steps(first.a_month as f64) * good.weight_t;
+            let load = inks::load(all, recipe.main(), year);
+            let (what, carries) = match first.sent {
+                SentBy::Lorry => (VehicleWhat::Lorry, if year < 1955 { 4.0 } else { 14.0 }),
+                SentBy::Cart => (if year < 1790 { VehicleWhat::Cart } else { VehicleWhat::Wagon }, if year < 1790 { 0.5 } else { 2.0 }),
+                SentBy::Boat => { self.wharf(load, id); continue; }
+                SentBy::Rail | SentBy::Pipe => continue,
+            };
+            // Each stands there for about two hours of a working day.
+            let there = (tonnes / 26.0 / carries / 5.0).ceil().clamp(1.0, 7.0) as usize;
+            let vehicle = PieceWhat::Vehicle(Vehicle { what, decade: decade(year - 4), load });
+            let [wide, long] = takes(self.b, &vehicle);
+            // Backed against the last roof that the goods pass under.
+            let front = self.stood.iter().rev().find(|s| matches!(s.what, PlantWhat::Shed | PlantWhat::Mill | PlantWhat::PaleFactory | PlantWhat::Hall | PlantWhat::CleanHall | PlantWhat::Workshop | PlantWhat::SawRoof) && !s.turned).map(|s| s.block);
+            let near = front.map_or([self.whole.u1 * 0.5, self.whole.v0 + long], |o| [(o.u0 + o.u1) / 2.0, o.v0 - long / 2.0 - 1.0]);
+            for i in 0..there {
+                let Some(o) = self.yard.take(wide, long, near, 0.7) else { break };
+                self.piece(vehicle.clone(), o, false, Thing::Site(id), turn_of(luck(self.site.key, "a cart in the yard").nth(i as i64)), 1.0);
+            }
+        }
+    }
+
+    fn wharf(&mut self, load: Load, id: SiteId) {
+        let Some(near) = self.water_side() else { return };
+        let land = &self.here.sight.land;
+        let year = self.year();
+        let of = Thing::Site(id);
+        let edge = self.yard.frame.spot(near[0], near[1]);
+        let out = toward(self.site.edge.middle(), edge);
+        if let Some(o) = self.yard.take(12.0, 8.0, near, 0.0) {
+            self.piece(PieceWhat::Way(WayPart::HarbourCrane { decade: decade(year - 10) }), o, false, of, 0, 1.0);
+        }
+        // The boat lies along the bank, in water and nowhere else.
+        for m in 1..14 {
+            let at = edge.step(out, 5.0 * m as f64);
+            let along = out + QUARTER;
+            let wet = |s: Spot| land.under(s).is_some_and(|u| u.wet != Wet::Dry);
+            if wet(at) && wet(at.step(along, 20.0)) && wet(at.step(along, -20.0)) && wet(at.step(out, 4.0)) {
+                let level = afloat(self.b, at).unwrap_or(0.0);
+                Item::new(PieceWhat::Vehicle(Vehicle { what: VehicleWhat::Barge, decade: decade(year.min(1949)), load }), at.step(out, 2.0), along, of).level(level).put(self.b);
+                return;
+            }
+        }
+    }
+
+    /// Those who come to work by car leave it by the gate.
+    fn cars(&mut self, hands: f64, id: SiteId) {
+        let share = self.site.town.and_then(|t| self.here.face(t)).map_or(0.0, |f| f.cars as f64);
+        let many = (hands * share * 0.8 / LARGE).round() as usize;
+        if many == 0 { return; }
+        let across = (many as f64 / 2.0).ceil().min(self.whole.wide() * 0.4 / 6.0).max(1.0) * 6.0;
+        let near = [-self.whole.wide() * 0.2, self.whole.v0 + 20.0];
+        let block = self.yard.take(across, 34.0, near, 0.5).or_else(|| self.yard.take(across.min(30.0), 13.0, near, 0.5));
+        let Some(o) = block else { return };
+        let (frame, level, key) = (self.yard.frame, self.level(), self.site.key);
+        public::cars_in(self.b, self.here, frame, o, 0.8, level, key, Thing::Site(id), many);
+    }
+
+    /// One wall round everything, with one gate in it.
+    fn wall(&mut self, wings: &[Wing], id: SiteId, gate_m: f64, runs: bool) {
+        if self.b.detail == Detail::Far { return; }
+        let of = Thing::Site(id);
+        let first = wings.first().map_or(self.year(), |w| w.year);
+        let ink = if first >= 1950 { Ink::Concrete } else { self.old_wall };
+        let state = if runs { State::InUse } else { State::Cold };
+        let part = |what, wide: f64, tall: f64| PieceWhat::Plant(PlantPart { what, decade: decade(first), wide: dm(wide / LARGE, 0.1), deep: 3, tall: dm(tall, 0.1), wall: ink, state });
+        let level = self.level();
+        let r = self.site.edge.0.clone();
+        let gate = self.site.gate;
+        // The side with the gate is the one whose line passes nearest to it.
+        let nearest = (0..r.len()).min_by(|a, b| {
+            let far = |i: usize| super::around::off_stretch(r[i], r[(i + 1) % r.len()], gate);
+            far(*a).total_cmp(&far(*b))
+        });
+        const LONGEST_M: f64 = 30.0;
+        // Its foot stands on the works' own ground.
+        const INSIDE_M: f64 = 0.7;
+        for i in 0..r.len() {
+            let (a, c) = (r[i], r[(i + 1) % r.len()]);
+            let (long, angle) = (a.far(c), toward(a, c));
+            if long < 2.0 { continue; }
+            let f = Frame::new(a, angle);
+            let runs = if Some(i) == nearest {
+                let m = f.uv(gate)[0].clamp(gate_m / 2.0, (long - gate_m / 2.0).max(gate_m / 2.0));
+                let g = f.spot(m, INSIDE_M);
+                Item::new(part(PlantWhat::Gate, gate_m, 2.8), g, angle - QUARTER, of).level(level).put(self.b);
+                vec![(0.0, m - gate_m / 2.0), (m + gate_m / 2.0, long)]
+            } else {
+                vec![(0.0, long)]
+            };
+            for (from, to) in runs {
+                if to - from < 1.0 { continue; }
+                let n = ((to - from) / LONGEST_M).ceil().max(1.0);
+                let each = (to - from) / n;
+                for k in 0..n as usize {
+                    Item::new(part(PlantWhat::Wall, each, 2.0), f.spot(from + each * (k as f64 + 0.5), INSIDE_M), angle - QUARTER, of).level(level).put(self.b);
+                }
+            }
+        }
+    }
+}

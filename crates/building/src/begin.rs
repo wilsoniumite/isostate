@@ -1,0 +1,429 @@
+//! From a plan to a project: its place, its outline, its bill. And the same again when the
+//! first place is refused.
+
+use crate::account::Account;
+use crate::bill::{self, Drawn};
+use crate::ground::{self, Ground, Stake};
+use crate::names::Named;
+use crate::project::{Also, Phase, Project, Reckons};
+use crate::{Building, given, prices, roads, water};
+use base::*;
+use board::{Call, Look, Plan, ProjectWhat, Tray};
+use facts::{Build, BuildKind};
+use land::{GroundWork, Plot, PlotWant, SiteUse};
+use market::Habit;
+use ways::{LineAsk, LinePlan};
+
+/// What a plan of this part's own brings beyond what a [`Plan`] can say.
+#[derive(Clone, Debug, Default)]
+pub struct Extra {
+    pub also: Vec<Also>,
+    pub toll: [Price; 2],
+    pub instead_of: Option<LinkId>,
+    /// By what measure it was founded.
+    pub reckons: Option<Reckons>,
+}
+
+/// About how far a town reaches from its middle.
+pub fn radius_m(look: &Look, town: TownId) -> f64 {
+    look.board.towns.get(town).map_or(100.0, |t| maths::sqrt(t.built_m2.max(30_000) as f64 / maths::PI))
+}
+
+/// The build a project mainly is, and how much of it.
+pub fn main_part(look: &Look, what: &ProjectWhat) -> Option<(BuildId, f64)> {
+    Some(match what {
+        ProjectWhat::Plant { build, size, .. } => (*build, *size as f64),
+        ProjectWhat::Homes { build, count, storeys, .. } => {
+            // The facts give a house at the middle of its storeys, and more of them are more
+            // of the same.
+            let b = look.facts.builds.get(*build)?;
+            let (lo, hi) = (b.storeys[0].max(1) as f64, b.storeys[1].max(b.storeys[0]).max(1) as f64);
+            (*build, *count as f64 * (*storeys).max(1) as f64 / ((lo + hi) / 2.0))
+        }
+        ProjectWhat::Public { build, size } => (*build, *size as f64),
+        ProjectWhat::Ground { build, m2, .. } => {
+            // By the hectare, or by the metre of a bank so many metres wide.
+            let wide = look.facts.builds.get(*build)?.floor_m2;
+            (*build, if wide > 0.0 { *m2 as f64 / wide } else { *m2 as f64 / 10_000.0 })
+        }
+        ProjectWhat::Dam { build, reach, high_m } => (*build, water::dam_size(look, *build, *reach, *high_m as f64)?),
+        ProjectWhat::Net { build, km } => (*build, *km as f64 * 1000.0),
+        ProjectWhat::Bore { deep_m, .. } => (Named::of(look.facts).borehole?, *deep_m as f64),
+        ProjectWhat::Way { .. } => return None,
+    })
+}
+
+/// The link that a plan betters where it lies, if that is what it does.
+pub fn betters(look: &Look, line: &LinePlan) -> Option<LinkId> {
+    let [link] = line.on[..] else { return None };
+    look.ways.links.get(link).filter(|l| l.closed.is_none() && l.line == line.line).map(|_| link)
+}
+
+/// The whole bill, stage by stage, at the prices of today.
+pub fn draw(look: &Look, town: TownId, plan: &Plan, also: &[Also]) -> Option<Drawn> {
+    let mut all = Drawn::default();
+    let patience = cost::patience_of(look, plan.for_whom);
+    if let ProjectWhat::Way { line, lanes, .. } = &plan.what {
+        // Another track beside the one that lies there is one track.
+        let lies = betters(look, line).and_then(|l| look.ways.links.get(l)).filter(|l| l.kind == line.kind).map_or(0, |l| l.lanes);
+        all.add(bill::way(look, town, line, lanes.saturating_sub(lies).max(1))?);
+    } else {
+        if let Some(p) = &plan.plot { all.add(bill::earth(look, town, &p.work)); }
+        let (build, size) = main_part(look, &plan.what)?;
+        all.add(bill::built(look, town, build, size, patience)?);
+    }
+    for a in also {
+        all.add(bill::earth(look, town, &a.plot.work));
+        all.add(bill::built(look, town, a.build, a.size, patience)?);
+    }
+    Some(all)
+}
+
+/// Pounds for all of it, ground and owners too, and pounds a year to keep it up. None where
+/// it cannot be built, or somebody will not sell.
+pub fn whole_cost(look: &Look, plan: &Plan, also: &[Also]) -> Option<(f64, f64, f64)> {
+    let (_, _, works) = lay_out(look, plan, also)?;
+    let drawn = draw(look, plan.town, plan, also)?;
+    let (pays, _) = asks(look, plan, &works)?;
+    let weeks: f64 = drawn.stages.iter().map(|s| s.weeks).sum();
+    Some((drawn.coin + pays, drawn.upkeep, weeks))
+}
+
+/// What everybody asks who stands where a plan is to go, and whether it takes a court. None
+/// where somebody will not sell. Ground that carts have always gone over is another matter:
+/// whoever has the field beside it is paid for what the road takes, and has no say.
+pub fn asks(look: &Look, plan: &Plan, works: &[GroundWork]) -> Option<(f64, bool)> {
+    match &plan.what {
+        ProjectWhat::Way { line, .. } if betters(look, line).is_some() => Some((ground::right_of_way(look, plan.town, works, plan.for_whom), false)),
+        _ => ground::price(look, plan.town, works, plan.for_whom),
+    }
+}
+
+/// Under what name the ground of something is entered.
+pub fn site_use(look: &Look, build: BuildId, recipes: &[RecipeId]) -> SiteUse {
+    let named = Named::of(look.facts);
+    let Some(b) = look.facts.builds.get(build) else { return SiteUse::Works };
+    if named.is_station(build) { return SiteUse::Station; }
+    if named.is_harbour(build) { return SiteUse::Harbour; }
+    match b.kind {
+        BuildKind::Public if b.floor_m2 <= 0.0 => SiteUse::Park,
+        BuildKind::Public | BuildKind::WayPiece | BuildKind::Net => SiteUse::Public(build),
+        BuildKind::Farm => SiteUse::Farm,
+        BuildKind::Mine => {
+            // Whoever digs from the grass down opens a hole; a shaft or a well does not.
+            let from_the_top = recipes.iter().filter_map(|r| look.facts.recipes.get(*r)).any(|r| {
+                r.digs.is_some() && [0.6, 0.2, 0.05, 0.01, 0.001].iter().any(|grade| facts::load::suits(r, 1.0, *grade)) && !facts::load::suits(r, 400.0, 0.2)
+            });
+            if from_the_top { SiteUse::Pit } else { SiteUse::Mine }
+        }
+        BuildKind::Plant | BuildKind::Home | BuildKind::Shop | BuildKind::Office | BuildKind::Water => SiteUse::Works,
+    }
+}
+
+/// Plots near a spot with what their ground comes to in pounds, earth and owners together.
+/// Those that cannot be had are left out.
+#[allow(clippy::too_many_arguments)]
+pub fn plots(look: &Look, town: TownId, b: &Build, size: f64, near: Spot, within_m: f64, on_water: bool, over: Option<BedId>, mine: Party, luck: Chance) -> Vec<(f64, Plot)> {
+    let want = PlotWant {
+        floor_m2: b.floor_m2 * size,
+        yard_m2: b.yard_m2 * size,
+        steepest: b.steepest,
+        weighs_t_m2: b.weighs_t_m2,
+        on_water,
+        over,
+        within_m,
+        mine: Some(mine),
+    };
+    look.land
+        .plots(near, &want, look.facts, luck)
+        .into_iter()
+        .filter_map(|p| {
+            let (clear, _) = ground::price(look, town, std::slice::from_ref(&p.work), mine)?;
+            Some((clear + cost::ground(look, town, &p.work).coin, p))
+        })
+        .collect()
+}
+
+fn cheapest(plots: Vec<(f64, Plot)>) -> Option<Plot> {
+    plots.into_iter().min_by(|a, b| a.0.total_cmp(&b.0).then(a.1.gate.cmp(&b.1.gate))).map(|p| p.1)
+}
+
+/// A place for what was asked for without one, or whose place is gone.
+fn seek(look: &Look, town: TownId, plan: &Plan, key: Key, tries: i64) -> Option<Plot> {
+    let (build, size, over) = match &plan.what {
+        ProjectWhat::Plant { build, size, lode, .. } => (*build, *size as f64, *lode),
+        ProjectWhat::Public { build, size } => (*build, *size as f64, None),
+        _ => return None,
+    };
+    let b = look.facts.builds.get(build)?;
+    let near = plan
+        .plot
+        .as_ref()
+        .map(|p| p.edge.middle())
+        .or_else(|| over.and_then(|o| look.land.beds.get(o)).map(|l| l.edge.middle()))
+        .or_else(|| look.board.towns.get(town).map(|t| t.middle))?;
+    let within = radius_m(look, town) + 1200.0 * (1.0 + tries as f64);
+    let on_water = Named::of(look.facts).is_harbour(build);
+    cheapest(plots(look, town, b, size, near, within, on_water, over, plan.for_whom, look.luck(key, "which plot").nth(tries)))
+}
+
+/// Outlines, lakes and everybody who stands there.
+type LaidOut = (Vec<Stake>, Vec<(u32, Ring, f32)>, Vec<GroundWork>);
+
+fn lay_out(look: &Look, plan: &Plan, also: &[Also]) -> Option<LaidOut> {
+    let mut stakes = Vec::new();
+    let mut floods = Vec::new();
+    let mut works = Vec::new();
+    let stake = |p: &Plot, what: SiteUse, grows: Option<SiteId>| Stake { what, edge: p.edge.clone(), gate: p.gate, level_m: p.work.level_m, site: None, for_now: false, grows, stood: false };
+    match &plan.what {
+        ProjectWhat::Plant { build, recipes, onto, .. } => {
+            let grows = onto.and_then(|w| look.board.works.get(w)).and_then(|w| w.site);
+            if let Some(p) = &plan.plot {
+                stakes.push(stake(p, site_use(look, *build, recipes), grows));
+                works.push(p.work.clone());
+            }
+        }
+        ProjectWhat::Public { build, .. } => {
+            if let Some(p) = &plan.plot {
+                stakes.push(stake(p, site_use(look, *build, &[]), None));
+                works.push(p.work.clone());
+            }
+        }
+        ProjectWhat::Homes { .. } => works.extend(plan.plot.iter().map(|p| p.work.clone())),
+        ProjectWhat::Way { line, .. } => {
+            if betters(look, line).is_none() {
+                let yards: Vec<Ring> = also.iter().map(|a| a.plot.edge.clone()).collect();
+                stakes = ground::stakes_along(look, line, &yards);
+                works.push(line.work.clone());
+                works.push(ground::crossed(look, line));
+            } else {
+                works.push(ground::under_a_track(look, line));
+            }
+        }
+        ProjectWhat::Dam { reach, high_m, .. } => {
+            let lake = water::lake(look.land, *reach, None, *high_m as f64)?;
+            let (s, w) = dam(look, &lake);
+            stakes.push(s);
+            floods.push((0, lake.edge, lake.level_m));
+            works.extend(w);
+        }
+        ProjectWhat::Ground { .. } | ProjectWhat::Net { .. } | ProjectWhat::Bore { .. } => {}
+    }
+    for a in also {
+        works.push(a.plot.work.clone());
+        if let Some((edge, level)) = &a.lake {
+            floods.push((stakes.len() as u32, edge.clone(), *level));
+            works.push(drowned(look, edge));
+        }
+        stakes.push(stake(&a.plot, a.what, None));
+    }
+    Some((stakes, floods, works))
+}
+
+fn dam(look: &Look, lake: &water::Lake) -> (Stake, Vec<GroundWork>) {
+    let s = Stake { what: SiteUse::Reservoir, edge: lake.dam.clone(), gate: lake.gate, level_m: lake.level_m, site: None, for_now: false, grows: None, stood: false };
+    let at_dam = GroundWork { clears: look.land.ground_work(&lake.dam, 0.0, look.facts).clears, ..GroundWork::default() };
+    (s, vec![at_dam, drowned(look, &lake.edge)])
+}
+
+/// Everybody whose land will be under water, and the roads over it.
+pub fn drowned(look: &Look, lake: &Ring) -> GroundWork {
+    GroundWork { clears: look.land.ground_work(lake, 0.0, look.facts).clears, ..GroundWork::default() }
+}
+
+/// Years the parts of a thing last, taken together. Nobody reckons further than a lifetime.
+fn life(look: &Look, what: &ProjectWhat, made_of: &[(String, Option<MaterialId>)]) -> f64 {
+    let years = look.given(&given::RECKONS);
+    main_part(look, what).and_then(|(b, _)| bill::life(look, b, made_of, years * 1.5)).unwrap_or(years)
+}
+
+fn make(look: &Look, id: ProjectId, key: Key, mut plan: Plan, extra: Extra) -> Result<Project, Said> {
+    let town = plan.town;
+    if !prices::stands(look, town) { return Err(Said::new("building.why.no_town")); }
+    // What goes under the roof of a works that stands has its ground already.
+    let under_a_roof = matches!(plan.what, ProjectWhat::Plant { onto: Some(_), .. });
+    if plan.plot.is_none() && !under_a_roof && matches!(plan.what, ProjectWhat::Plant { .. } | ProjectWhat::Public { .. }) {
+        plan.plot = seek(look, town, &plan, key, 0);
+        if plan.plot.is_none() { return Err(Said::new("building.why.no_ground")); }
+    }
+    let (stakes, floods, works) = lay_out(look, &plan, &extra.also).ok_or_else(|| Said::new("building.why.no_ground"))?;
+    let drawn = draw(look, town, &plan, &extra.also).ok_or_else(|| Said::new("building.why.not_known"))?;
+    // What an owner wants is asked again on the day it is staked. Somebody who will not
+    // sell today is no reason to stop here.
+    let (pays, needs_court) = asks(look, &plan, &works).unwrap_or((0.0, false));
+    Ok(assemble(look, id, key, plan, extra, (stakes, floods, works), (pays, needs_court), drawn))
+}
+
+/// Something the player puts there: no bill, no purse and nobody to ask.
+pub fn by_hand(look: &Look, id: ProjectId, key: Key, plan: Plan) -> Project {
+    let (stakes, floods, _) = lay_out(look, &plan, &[]).unwrap_or_default();
+    // Its ground is entered when it is there; nothing has to be held for it before.
+    let stakes = stakes.into_iter().filter(|s| !s.for_now).collect();
+    assemble(look, id, key, plan, Extra::default(), (stakes, floods, Vec::new()), (0.0, false), Drawn::default())
+}
+
+#[allow(clippy::too_many_arguments)]
+fn assemble(look: &Look, id: ProjectId, key: Key, plan: Plan, extra: Extra, (stakes, floods, works): LaidOut, (pays, needs_court): (f64, bool), drawn: Drawn) -> Project {
+    let luck = look.chance.who(key).why("how a builder reckons");
+    let mut habit = Habit::draw(look.givens, luck, cost::patience_of(look, plan.for_whom), look.given(&given::PATIENCE_SPREAD));
+    if let Some(r) = extra.reckons { habit.patience = r.patience; }
+    let years = life(look, &plan.what, &drawn.made_of);
+    Project {
+        id,
+        key,
+        town: plan.town,
+        since: look.day,
+        phase: Phase::Opening,
+        asked: look.day,
+        moved: look.day,
+        purse: None,
+        yard: None,
+        habit,
+        grows: extra.reckons.map_or(0.0, |r| r.grows),
+        doing: Vec::new(),
+        rested: Vec::new(),
+        jobs: Vec::new(),
+        ground: Ground { works, pays, needs_court, ..Ground::default() },
+        stakes,
+        floods,
+        bill: drawn.coin + pays,
+        upkeep: drawn.upkeep,
+        years,
+        stages: drawn.stages,
+        made_of: drawn.made_of,
+        spent: Coin::NONE,
+        paid_in: Coin::NONE,
+        low_since: None,
+        used: Vec::new(),
+        hours: 0.0,
+        top_hands: 0.0,
+        debts: 0.0,
+        why: None,
+        halted: false,
+        nodes: [None, None],
+        link: None,
+        links: Vec::new(),
+        toll: extra.toll,
+        instead_of: extra.instead_of,
+        cut: Vec::new(),
+        over: None,
+        fresh: true,
+        also: extra.also,
+        plan,
+    }
+}
+
+/// How far from the first building at an end of a line the second is looked for.
+pub const BESIDE_M: f64 = 600.0;
+
+/// Another place for a project that was refused its first. False when there is none.
+pub fn find_place_again(look: &Look, p: &mut Project) -> bool {
+    let tries = p.ground.tries as i64;
+    let named = Named::of(look.facts);
+    match &p.plan.what {
+        ProjectWhat::Plant { .. } | ProjectWhat::Public { .. } => {
+            let Some(plot) = seek(look, p.town, &p.plan, p.key, tries) else { return false };
+            p.plan.plot = Some(plot);
+        }
+        ProjectWhat::Homes { street: None, .. } => {
+            // Without the plot it goes on from the edge of the town.
+            p.plan.plot = None;
+            return true;
+        }
+        // A road is made where it lies or not at all.
+        ProjectWhat::Way { line, .. } if betters(look, line).is_none() => {}
+        _ => return false,
+    }
+
+    // First whatever stands beside it, since rails end at the gate of their station.
+    let luck = look.luck(p.key, "which plot for a station").nth(tries);
+    let beside = p.plan.plot.as_ref().map(|m| m.gate);
+    let mut gates: [Option<Spot>; 2] = [None, None];
+    let mut without: Vec<usize> = Vec::new();
+    for (i, a) in p.also.iter_mut().enumerate() {
+        if a.lake.is_some() { continue; }
+        // The rails go to the first thing at an end. What else belongs to that end, a goods
+        // yard, stands beside it and not where it was to stand before.
+        let first = a.end.and_then(|e| gates.get(e as usize).copied().flatten());
+        if let Some(b) = look.facts.builds.get(a.build) {
+            let water = named.is_harbour(a.build);
+            let near = first.or(beside).unwrap_or(a.plot.edge.middle());
+            let within = if first.is_some() { BESIDE_M } else { 1500.0 };
+            match cheapest(plots(look, a.town, b, a.size, near, within, water, None, p.plan.for_whom, luck.nth(i as i64))) {
+                Some(plot) => a.plot = plot,
+                // Room for the platforms and none for the goods yard: then without it, unless
+                // its old place is near enough.
+                None => if first.is_some_and(|gate| a.plot.gate.far(gate) > BESIDE_M) { without.push(i); },
+            }
+        }
+        if let Some(gate) = a.end.and_then(|e| gates.get_mut(e as usize)) { gate.get_or_insert(a.plot.gate); }
+    }
+    let mut i = 0;
+    p.also.retain(|_| {
+        i += 1;
+        !without.contains(&(i - 1))
+    });
+
+    if let ProjectWhat::Way { line, lanes, ends } = &p.plan.what {
+        let ends = [gates[0].unwrap_or(ends[0]), gates[1].unwrap_or(ends[1])];
+        let brings = p.plan.a_year.to_f64() * maths::annuity(p.patience(), look.given(&given::RECKONS));
+        let km = (line.length_m / 1000.0).max(0.1);
+        let ask = LineAsk {
+            kind: line.kind,
+            from: ends[0],
+            to: ends[1],
+            use_km: brings / km,
+            use_m_up: brings / km / 25.0,
+            reuse: false,
+            // What nobody expects to bring anything is wanted for itself.
+            most: if brings > 0.0 { brings } else { f64::INFINITY },
+            known: roads::known_builds(look, p.town),
+        };
+        let seen = cost::Prices::new(*look, p.town);
+        let Some(new) = look.ways.find_line(look.land, look.facts, &ask, &seen) else { return false };
+        p.plan.what = ProjectWhat::Way { lanes: *lanes, ends, line: Box::new(new) };
+    }
+
+    let Some((stakes, floods, works)) = lay_out(look, &p.plan, &p.also) else { return false };
+    let Some((pays, court)) = asks(look, &p.plan, &works) else { return false };
+    p.stakes = stakes;
+    p.floods = floods;
+    p.ground = Ground { works, pays, needs_court: court, forced: false, tries: p.ground.tries, ..Ground::default() };
+    true
+}
+
+/// What tells one plan from another that is made on the same day in the same town.
+pub fn key_of_plan(look: &Look, plan: &Plan) -> Key {
+    let town = look.board.towns.get(plan.town).map_or(key_of("nowhere"), |t| t.key);
+    let what = match &plan.what {
+        ProjectWhat::Way { line, .. } => look.facts.way_kinds.get(line.kind).map(|k| k.key),
+        other => main_part(look, other).and_then(|(b, _)| look.facts.builds.get(b)).map(|b| b.key),
+    };
+    town.and(look.day.0 as i64 as u64).and(what.map_or(0, |k| k.0))
+}
+
+impl Building {
+    /// Takes a plan on. A plan that cannot be done at all is given up on the spot, with
+    /// its reason.
+    pub(crate) fn begin(&mut self, look: &Look, plan: Plan, extra: Extra, tray: &mut Tray) -> Option<ProjectId> {
+        let id = self.new_id();
+        let mut key = key_of_plan(look, &plan);
+        while self.live.iter().rev().take_while(|p| p.since == look.day).any(|p| p.key == key) { key = key.and(1); }
+        let ruin = self.ruin_for(&plan);
+        let (for_whom, what, town, why) = (plan.for_whom, plan.what.clone(), plan.town, plan.why.clone());
+        match make(look, id, key, plan, extra) {
+            Ok(mut p) => {
+                if let Some(at) = ruin { self.take_on(look, &mut p, at, tray); }
+                p.ask_for_purse(look.day, tray);
+                self.live.push(p);
+                Some(id)
+            }
+            Err(because) => {
+                self.past.insert(id, Account::never_begun(key, for_whom, town, what.clone(), look.day, why, because.clone()));
+                self.fresh.push(id);
+                tray.call(Call::GivenUp { project: id, for_whom, what, town, why: because });
+                None
+            }
+        }
+    }
+}

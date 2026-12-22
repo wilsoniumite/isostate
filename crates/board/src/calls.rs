@@ -1,0 +1,108 @@
+//! What one part asks of another. Heard the next morning by whoever it concerns.
+
+use base::*;
+use books::Pledge;
+use land::{Plot, StreetPlan};
+use serde::{Deserialize, Serialize};
+use ways::LinePlan;
+
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub enum Call {
+    // To `building`
+    /// Somebody wants something built, has reckoned that it pays, and says with what
+    /// coin of their own.
+    Build(Box<Plan>),
+    /// Stop, or go on, or give up a project.
+    Halt { project: ProjectId, how: Halt, why: Said },
+    /// A plant or a way needs mending beyond its owner's usual upkeep.
+    Mend { site: SiteId, bill: Coin },
+
+    /// Somebody who means to begin something asks people to put coin into it, against a
+    /// share of what will be left over. Each group decides for itself, on what it has to
+    /// spare and how patient it is. Whoever joins pays (`Why::Founded`) and agrees a
+    /// `Terms::Owned` for its part of `parts`, both on the same day.
+    Stake { by: Party, purse: PurseId, town: TownId, coin: Coin, earns: f64, parts: u32, until: Day, why: Said },
+
+    // From `building`
+    /// Finished. Whoever it was for takes it over tomorrow.
+    Built { project: ProjectId, for_whom: Party, what: ProjectWhat, town: TownId, site: Option<SiteId>, link: Option<LinkId>, cost: Coin },
+    /// It will not be built. `what` is what was asked for, as in `Built`, so whoever had
+    /// several things rising knows which one it was.
+    GivenUp { project: ProjectId, for_whom: Party, what: ProjectWhat, town: TownId, why: Said },
+
+    // From `works`
+    WorksClosed { works: WorksId, firm: FirmId, town: TownId, hands: f32, why: Said },
+    /// A works that somebody could buy.
+    ForSale { works: WorksId, least: Coin },
+
+    // From `towns`
+    TownFounded { town: TownId },
+    TownGone { town: TownId, into: Option<TownId> },
+    /// A tract sells somewhere else now. Everything in it that belongs to a town goes
+    /// along: farms, people, stores. `fields` decides it for every tract that is farmed,
+    /// felled or grazed; `towns` only for land nobody works, and for all the land of a town
+    /// that begins or ends.
+    District { tract: TractId, from: Option<TownId>, to: TownId },
+
+    // From `knowing`
+    Learnt { town: TownId, idea: IdeaId, from: Option<TownId> },
+    Found { bed: BedId, by: Option<TownId> },
+
+    // From `banks`
+    /// Cannot pay, and owes more than they have. The new owner takes over what they held.
+    Failed { who: Party, to: Party, pledge: Option<Pledge> },
+    BankStopped { bank: BankId, savers_lose: f32 },
+
+    // From `people`
+    /// So many people came to a town, bringing a trade and what they knew.
+    Came { from: Option<TownId>, to: TownId, trade: Option<TradeId>, people: u32 },
+
+    // From `state`
+    LawChanged { law: LawId, answer: u8 },
+    /// A court lets somebody buy ground against its owner's will.
+    MayForce { who: Party, site: SiteId },
+
+    // From the world
+    /// A tract was cut in two or more, because its halves had become unlike. Whoever keeps
+    /// something by tract gives each child its part, by area.
+    Split { tract: TractId, into: Vec<TractId> },
+    /// A purse or a store asked for is open.
+    Opened { owner: Party, purse: PurseId, store: StoreId },
+}
+
+/// What is to become of a project. The words that go with it are for people only.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub enum Halt { Stop, GoOn, GiveUp }
+
+/// Something somebody has decided to have built.
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub struct Plan {
+    pub for_whom: Party,
+    pub purse: PurseId,
+    pub town: TownId,
+    pub what: ProjectWhat,
+    pub plot: Option<Plot>,
+    /// What it was reckoned to cost, all of it, and what it should bring in a year when
+    /// it runs. Both by the asker's own lights; the lender reads them.
+    pub cost: Coin,
+    pub a_year: Coin,
+    /// What the asker puts up. The rest is to be borrowed.
+    pub own: Coin,
+    pub why: Said,
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub enum ProjectWhat {
+    /// A plant with its walls and machines.
+    Plant { build: BuildId, size: f32, recipes: Vec<RecipeId>, lode: Option<BedId>, onto: Option<WorksId> },
+    Homes { build: BuildId, street: Option<StreetId>, plan: StreetPlan, count: u32, storeys: u8 },
+    Way { line: Box<LinePlan>, lanes: u8, ends: [Spot; 2] },
+    Public { build: BuildId, size: f32 },
+    /// Drains, ditches, terraces, walls along a river.
+    Ground { build: BuildId, tract: TractId, m2: i64 },
+    Dam { build: BuildId, reach: ReachId, high_m: f32 },
+    /// Pipes or wires along a town's streets.
+    Net { build: BuildId, km: f32 },
+    /// A hole bored to see what is below.
+    Bore { at: Spot, deep_m: f32 },
+}

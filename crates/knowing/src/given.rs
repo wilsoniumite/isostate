@@ -1,0 +1,112 @@
+//! What is given about how things come to be known, and how they are lost again.
+
+base::givens! { pub GIVENS:
+    // An idea comes
+    /// How often in a year an idea comes for which nothing is missing any more, to a
+    /// region of a million people without a scholar among them.
+    COMES = 0.2, "a year", Chosen, "design page 13: usually within a few years, sometimes after more than ten; a fifth a year makes it five in the mean";
+    /// So many people try things out as the rate above is meant for. A quarter as many
+    /// people find things half as often.
+    TINKERERS = 1_000_000.0, "people", Chosen, "about the people of the usual region in 1750";
+    /// Years by which the whole calendar of ideas is late (or early, below nought).
+    CALENDAR_LATE = 0.0, "years", Chosen, "design page 13: one setting moves the whole calendar";
+    /// So many people at study among a thousand double what tinkering alone does. Beyond
+    /// that it goes by the root.
+    STUDY_DOUBLES = 3.0, "in a thousand", Chosen, "a guess; Britain had about one engineer, chemist or doctor in a thousand in 1800 and thirty in 2000";
+    /// Years at school after which a trade counts as study.
+    LEARNED_YEARS = 9.0, "years", Chosen, "engineers, chemists, doctors and programmers in facts/people/trades.toml";
+    /// Of those who live on what they own, the share who study for pleasure.
+    GENTLEMEN = 0.01, "share", Chosen, "a guess: a parson with a telescope, a landlord with a laboratory";
+    /// Students to one scholar at a university.
+    TO_A_SCHOLAR = 10.0, "students", Unchecked, "from memory, usual about 1900";
+    /// How much more an idea is drawn to a town for all the region's study being there.
+    STUDY_DRAWS = 3.0, "ratio", Chosen, "design page 13: later ideas tend to start where the university stands";
+    /// Worth of a good made or used in a month in the whole region from which on it counts
+    /// as in use.
+    A_LITTLE = 5.0, "pounds a month", Chosen, "design page 13: a little is enough, because the year already holds the pace";
+    /// For how long a good that nobody makes any more still counts as in use.
+    STILL_AT_HAND = 3.0, "years", Chosen, "there are some left in the sheds";
+
+    // How well it is known
+    /// Skill in something quite new, 1 being as good as it gets.
+    BEGINS = 0.25, "skill", Chosen, "a guess: the first works of a kind takes about twice of everything";
+    /// Added where the best of the same craft is fully mastered.
+    FROM_CRAFT = 0.35, "skill", Chosen, "design page 13: a region good at iron learns steel sooner";
+    /// Added where those it is learnt from have mastered it.
+    FROM_TEACHER = 0.2, "skill", Chosen, "a guess, less than what one's own craft gives";
+    /// Hands at work for a year that close two thirds of what is still to be learnt.
+    LEARNT_BY_HANDS = 150.0, "years of work", Chosen, "a guess: a mill of a hundred hands has it after some three years";
+    /// Years in which two thirds are learnt of what is no works' trade: a cure, a rotation, a
+    /// machine that everybody has in the shed.
+    LEARNT_BY_YEARS = 12.0, "years", Chosen, "a guess: about as long as a new crop took to go round a county";
+    /// Years in which two thirds of a skill are lost that nobody uses.
+    FADES = 30.0, "years", Chosen, "a working life; those who could do it are old by then";
+    /// What stays for good where everybody can read: it stands in books.
+    IN_BOOKS = 0.1, "skill", Chosen, "a guess";
+    /// Skill below which nobody can do it at all.
+    LOST = 0.04, "skill", Chosen, "a guess";
+    /// Skill in what was new when the game begins, and years until an old way is mastered.
+    YOUNG_IN_1750 = 0.5, "skill", Chosen, "coke iron was forty years old and made in a dozen places";
+    OLD_AFTER = 60.0, "years", Chosen, "two generations";
+    /// What settlers of a new town still can of what their home town could.
+    SETTLERS_KEEP = 0.8, "share", Chosen, "a guess: not every master goes along";
+
+    // From town to town
+    /// How often in a year an idea passes between two towns that talk as much as a
+    /// thousand people hear in a market town with a neighbour of its size next door.
+    PASSES = 0.15, "a year", Chosen, "a guess: some seven years to the next market town in 1750, as with turnips and with inoculation";
+    /// Talk that comes with goods, for all that a town buys and sells.
+    TALK_TRADE = 6.0, "talk", Chosen, "a guess: carters and merchants stay the night";
+    /// Talk that comes with people who settle, for as many as live there already.
+    TALK_MOVERS = 30.0, "talk", Chosen, "a guess: whoever comes to stay brings what he can do";
+    /// Talk along the road between two towns of ten thousand next to each other.
+    TALK_ROAD = 0.5, "talk", Chosen, "a guess, less than what trade brings";
+    /// Hours of travel over which visits fall to about a third.
+    VISIT_HOURS = 10.0, "hours", Unchecked, "a day on the road; journeys fall off about so in every count of travellers";
+    /// How much sooner an idea is taken up for a craft of its kind mastered already.
+    ALIKE = 2.0, "ratio", Chosen, "design page 13: it takes hold sooner where something similar is made";
+    /// How ready a town is where nobody went to school, beside one where everybody did.
+    UNSCHOOLED = 0.4, "share", Chosen, "a guess; it can still be shown";
+    /// How much slower for each forerunner nobody in town has heard of.
+    UNFOUNDED = 0.25, "share", Chosen, "a guess: they hear it and understand a quarter";
+
+    // What lies below
+    /// How often in a year one pair of eyes that lives on ore that shows knows it for ore.
+    NOTICES = 0.002, "a year", Chosen, "a guess: four hundred people on ten square kilometres find it within a year or two, three hunters in a century";
+    /// How much a passing traveller sees beside somebody who lives there.
+    PASSER = 0.05, "share", Chosen, "a guess: one look on the way";
+    /// How far from a town people gather wood, stones and berries.
+    STROLL_KM = 3.0, "km", Chosen, "an hour's walk";
+    /// On new land what shows is known this far from the landing on the first day.
+    DAYS_JOURNEY_KM = 30.0, "km", Chosen, "design page 14: nothing is known beyond a day's journey from the landing";
+    /// How far round it a shaft shows what lies there, and how often in a year.
+    SHAFT_SEES_M = 600.0, "m", Chosen, "headings are driven about so far to look";
+    SHAFT_FINDS = 0.3, "a year", Chosen, "a guess";
+    /// Share of a bed that is known when it is found, and how much of the rest each year
+    /// of digging shows.
+    KNOWN_AT_FIRST = 0.25, "share", Chosen, "a guess";
+    KNOWN_BY_DIGGING = 0.12, "a year", Chosen, "a guess: most of it within ten years";
+
+    // Looking for more
+    /// Years of digging that are enough to have in sight: nobody looks for more.
+    ENOUGH_YEARS = 40.0, "years", Unchecked, "from memory: what mining firms have kept proved, for most metals and for oil, is twenty to fifty years";
+    /// How often in years the owner of a piece of land thinks of what may lie under it.
+    THINKS_OF_IT = 3.0, "years", Chosen, "a guess";
+    /// Metres a hand borer goes before anybody knows better.
+    HAND_BORER_M = 70.0, "m", Unchecked, "from memory: holes for coal of 1750 were usually twenty to a hundred metres";
+    /// Depth at which each further metre costs twice the first, for the rods to be drawn.
+    TWICE_AT_M = 400.0, "m", Chosen, "a guess, from half an hour to draw and set a hundred metres of rods";
+    /// How much likelier ore is beside a known bed of it, and over how many kilometres
+    /// that falls to a third.
+    LIKELIER_NEAR = 6.0, "ratio", Chosen, "a guess: ores come in fields";
+    FIELD_KM = 15.0, "km", Unchecked, "from memory: coal and ore fields are some tens of kilometres across";
+    /// How often the ground looks promising where nothing is.
+    FALSE_SIGNS = 0.1, "share", Chosen, "a guess";
+    /// Years a mine is reckoned to run, and to wait before it does. What the owner of the
+    /// ground gets of its ore, and what people ask for waiting, stands with `cost`.
+    MINE_RUNS = 30.0, "years", Chosen, "a guess";
+    MINE_WAITS = 4.0, "years", Chosen, "to find a taker and to sink the shaft";
+    /// Share of the worth of what is made that goes for its ore, where nobody has ever
+    /// sold any.
+    ORE_IN_PRICE = 0.15, "share", Chosen, "a guess, about that of iron ore in iron";
+}

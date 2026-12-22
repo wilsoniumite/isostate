@@ -1,0 +1,192 @@
+//! What is given to makers and founders and does not come out: how far they look, how much
+//! they keep, how quickly they change a plan. The player can change any of it.
+//!
+//! How patient people are, how long they work in a year, the first wage and the share of
+//! whoever holds the ground above a mine are said once for everybody, in `cost`.
+
+pub use cost::{FIRST_WAGE, ROYALTY, WAITING, YEAR_HOURS};
+
+base::givens! { pub GIVENS:
+    /// How far people differ in patience: two in three lie within this share of the middle.
+    PATIENCE_SPREAD = 0.3, "share", Chosen, "a guess: between seven and thirteen in a hundred for two in three";
+    /// How far makers differ in how they reckon, and in how full they keep their shelves.
+    HABIT_SPREAD = 0.3, "share", Chosen, "a guess";
+
+    /// From so many hands on a place has a name and a building of its own on the map.
+    SEEN_FROM = 20.0, "hands", Chosen, "design page 10, after Stella, 19 Dec 2026";
+
+    /// Weeks of sales that a maker likes to have on the shelf.
+    COVER = 3.0, "weeks", Chosen, "a guess: two to six weeks of finished goods were usual";
+    /// Weeks in which a shelf that is too full or too empty is put right. Slowly, because
+    /// a maker who mends a gap at once orders twice for the same want.
+    CATCH_UP = 6.0, "weeks", Chosen, "a guess: longer than the stock lasts, so that it does not swing";
+    /// How much more than was asked for last is made of what cannot be kept.
+    SPARE = 0.06, "share", Unchecked, "unsold bread and empty seats, from memory: five to ten in a hundred";
+    /// How much the last market weighs in what a maker takes to be the usual sales.
+    NOTICE = 0.25, "share", Chosen, "a guess: about a month of markets is remembered";
+    /// How much more a maker thinks would have been sold when the shelf was sold out.
+    HOPE_MORE = 0.2, "share", Chosen, "a guess";
+    /// How much of the way to a new plan a maker goes in a week.
+    TURN = 0.3, "share a week", Chosen, "a guess: hands and orders already placed hold it back";
+    /// How far runs differ in cost within one works: where the price is this near to the
+    /// cost of a run, some of the runs pay and some do not. Hands are hired for a year and
+    /// part of what goes in is on the shelf, so the best runs cost much less than the books
+    /// say and the worst much more.
+    EITHER_WAY = 0.15, "share", Chosen, "a guess; without it a works would stop and start whole from week to week";
+    /// Less than this is left of what was brought to market, and it was sold out.
+    SOLD_OUT = 0.03, "share", Chosen, "a guess: the last loaf is crumbs";
+    /// What haggling gives at most for something that is only to fill the shelf.
+    HAGGLES = 0.05, "share", Chosen, "a guess: as in building";
+    /// Of an hour of the wrong hand, so much is as good as one of the right hand.
+    HELP = 0.5, "share", Unchecked, "facts/people/trades.toml has 0.3 to 0.8 for work beside the best";
+    /// Hours it takes to go to market for one good. With the waiting for the money laid out
+    /// it decides how seldom, and how much at a time, something small is bought.
+    TO_MARKET = 1.0, "hours", Unchecked, "from memory";
+    /// Weeks of an input kept back in case a market fails.
+    SAFETY = 1.5, "weeks", Chosen, "a guess: one market may bring nothing";
+    /// Weeks for which new tools and machines can be put off while the old ones hold, and how
+    /// much slower everything goes after that.
+    PUT_OFF = 26.0, "weeks", Chosen, "a guess";
+    BLUNT = 0.5, "share", Chosen, "a guess: blunt saws, and a machine that is out of order every other day";
+    /// Of its machines so much can be worn out before new ones are sent for.
+    WORN_FROM = 0.1, "share", Chosen, "a guess: nobody goes to market for one bobbin";
+    /// Of its machines so much can be worn out before the work goes slower for it.
+    WORN_TO = 0.5, "share", Chosen, "machines of all ages are half worn on the mean, and all of them run";
+    /// How much more than its part of the free coin one purchase may take, since the rest of
+    /// the week brings coin as well.
+    SPENDS = 1.5, "times", Chosen, "a guess";
+    /// Weeks of what it lays out that a works keeps in its purse.
+    PURSE_WEEKS = 8.0, "weeks", Chosen, "design page 10: cash for some weeks of wages";
+    /// It sends up what is over when that is this much of what it keeps. Of what is over so
+    /// much goes to the lenders while there are any.
+    OVER_FROM = 0.1, "share", Chosen, "a guess: small change stays";
+    TO_LENDERS = 0.5, "share", Chosen, "a guess: owners want to see something too";
+    /// Under this part of what it should keep its firm helps, up to that part, and with no
+    /// more than so much of the firm's own coin.
+    HELPED_FROM = 0.25, "share", Chosen, "a guess: two weeks are left";
+    HELPED_TO = 0.6, "share", Chosen, "a guess";
+    HELPS_WITH = 0.5, "share", Chosen, "a guess: the other works may need it next";
+    /// Share of the worth of its stocks on which a works would borrow.
+    ON_STOCK = 0.6, "share", Unchecked, "what a lender would lose by selling in a hurry, from memory";
+
+    /// How long somebody is hired for. The agreement is renewed while the work lasts.
+    HIRED_FOR = 365.0, "days", Unchecked, "the yearly hiring of the time, from memory";
+    /// A works goes hiring when it lacks this share of its hands.
+    HIRE_FROM = 0.04, "share", Chosen, "a guess";
+    /// It lets hands go when it has had this share too many for so many weeks, and then so
+    /// much of the surplus at a time.
+    LET_GO_FROM = 0.06, "share", Chosen, "a guess";
+    LET_GO_AFTER = 4.0, "weeks", Chosen, "a guess: finding hands again costs something";
+    LET_GO = 0.4, "share", Chosen, "a guess";
+    /// How much of the way to the wage of the place a wage goes when it is talked over,
+    /// every quarter; and how far apart the two are before anybody speaks of it.
+    WAGE_FOLLOWS = 0.5, "share", Chosen, "a guess; up and down alike, which design page 10 leaves open";
+    WAGE_TALKED_OF = 0.03, "share", Chosen, "a guess: a halfpenny a day";
+
+    /// Years of full work in which two thirds of what is still to be learnt are learnt.
+    LEARN_YEARS = 4.0, "years", Unchecked, "learning curves of cotton mills and shipyards, from memory: most of the gain in the first five years";
+    /// A new works begins with this share of the skill its town has.
+    NEW_HANDS = 0.7, "share", Chosen, "a guess";
+    /// A machine that takes so much of the work of a trade from its hands is news in a works
+    /// that people know.
+    MACHINE_NEWS = 0.25, "share", Chosen, "a guess: one in four goes home";
+    /// How much a plant wears that stands idle, beside one in full use.
+    IDLE_WEAR = 0.3, "share", Unchecked, "rust and rain, from memory";
+    /// Weeks a mending takes once everything for it is there.
+    MEND_WEEKS = 6.0, "weeks", Chosen, "a guess";
+    /// Of the metal in a worn part, so much is sold again.
+    SCRAP_SAVED = 0.8, "share", Unchecked, "from memory; the rest is rust and what nobody picks up";
+
+    /// Under this share of what it could make, a works is said to run slack; and over the
+    /// other it is busy enough to think of more.
+    SLACK = 0.35, "share", Chosen, "a guess";
+    BUSY = 0.8, "share", Chosen, "a guess: close to what is usual in good years";
+    /// Whoever makes this share of what is sold in a town sells alone there, and the law on
+    /// rivals means them.
+    ALONE = 0.6, "share", Chosen, "a guess: later laws spoke of a third to a half of a whole country's market";
+    /// Of a trade of small ones, this much stands idle before some give up; of what is more
+    /// than people like to have to spare, so much goes in a year.
+    IDLE_MANY = 0.4, "share", Chosen, "a guess";
+    IDLE_FEW = 0.2, "share", Chosen, "a guess: a shop has quiet days in a good year too";
+    IDLE_GO = 0.4, "share a year", Chosen, "a guess: owners hold on for some years";
+    /// A new plant, or one that is lit again, begins with sales of this share of what it
+    /// could make.
+    FIRST_SALES = 0.4, "share", Chosen, "a guess: a founder has talked to buyers before the roof is on";
+    /// Days for which a founder's list lies open to whoever would join.
+    LIST_OPEN = 10.0, "days", Chosen, "everybody thinks it over within a week, each on a day of their own (people), and the coin takes a day or two";
+    /// With this share of what was asked for a founder goes ahead when the list closes.
+    PROMISED = 0.8, "share", Chosen, "a guess: the rest is borrowed";
+    /// Weeks of runs that did not pay after which a plant is left to stand cold.
+    POOR_WEEKS = 40.0, "weeks", Chosen, "design page 10 says a long time";
+    /// How far the price has to be over the cost of a run before a cold plant is lit again.
+    LIGHT_AGAIN = 1.08, "times", Chosen, "a guess: the fire, the hands and the first bad weeks have to come back";
+    /// A cold plant with less than this left in it is not lit before it is mended.
+    LIT_WITH = 0.3, "share", Chosen, "a guess";
+    /// A step of its own is dropped when what it makes can be bought for this much of what
+    /// a run costs.
+    CHEAPER_BOUGHT = 0.95, "times", Chosen, "a guess: nobody lets a hearth go cold for a farthing";
+    /// Years a plant stands cold before it is a ruin, and before its ground is given up.
+    RUIN_YEARS = 8.0, "years", Unchecked, "a roof without a tenant, from memory";
+    CLEARED_YEARS = 25.0, "years", Chosen, "a guess";
+    /// What is asked for a cold works, a year later beside now.
+    ASKED_FALLS = 0.6, "times a year", Chosen, "a guess: somebody buys it cheaply in the end";
+
+    /// How full a founder reckons a plant will be when it runs well.
+    USE = 0.85, "share", Unchecked, "usual use of capacity in good years, from memory";
+    /// Nobody reckons further ahead than this.
+    HORIZON = 30.0, "years", Chosen, "a guess: a working life";
+    /// The share of a plant that a founder counts on borrowing.
+    LENT = 0.5, "share", Unchecked, "design page 11: the owner puts up what a lender would lose by selling in a hurry";
+    /// Weeks of what a plant lays out that a founder sets aside for its first stock.
+    FIRST_STOCK = 8.0, "weeks", Chosen, "the same as is kept in the purse later";
+    /// A machine or a part that nobody sells yet needs a maker first, and before that
+    /// somebody who sees the order.
+    ORDER_SEEN = 3.0, "months", Chosen, "a guess: a founder looks about, finds coin and calls the builders";
+    /// A founder thinks about what is lacking for the plant when it is this much of the bill.
+    WORTH_ASKING = 0.01, "share", Chosen, "a guess: builders find a few nails somewhere";
+    /// Of what a group has saved, a founder supposes that it would put so much into one plan
+    /// that earned without end, and the less the nearer the plan comes to what waiting costs
+    /// ([`WAITING`]). Each decides for itself when it is asked.
+    VENTURE = 0.3, "share", Chosen, "the same guess as INTO_ONE in people, which says what they do; the two belong together";
+    /// Months of what a group lives on that it keeps whatever is planned.
+    KEEPS_MONTHS = 6.0, "months", Chosen, "a guess";
+    /// How often somebody looks about for something to found, for each thousand people.
+    LOOKS = 2.0, "a year for a thousand people", Unchecked, "one new firm a year for some two hundred to a thousand people, and not every look ends in one; from memory";
+    /// How many goods, ways of making and other places one founder looks at.
+    GOODS_SEEN = 4.0, "goods", Chosen, "design page 10: a few";
+    WAYS_SEEN = 3.0, "recipes", Chosen, "design page 10: a few";
+    PLACES_SEEN = 2.0, "places", Chosen, "design page 10: a few";
+    /// How many of the nearest towns a maker thinks of as buyers.
+    BUYERS_SEEN = 10.0, "towns", Chosen, "a guess";
+    /// How often a founder also looks at something that nobody makes yet.
+    CURIOUS = 0.25, "share of looks", Chosen, "a guess";
+    /// How much less people buy when a thing gets dearer: 1 keeps the spending even.
+    BENDS = 1.0, "in a hundred for one in a hundred", Chosen, "what a founder supposes; the buyers decide themselves";
+    /// The same for what comes from kitchens, fields and far off, when it gets cheaper.
+    OTHERS_BEND = 3.0, "in a hundred for one in a hundred", Chosen, "a guess: hand work gives way soon";
+    /// Share of what is spent on a want that a founder thinks a new good will get at first.
+    NEW_SHARE = 0.05, "share", Chosen, "a guess: a few buy it because it is new";
+    /// Of what is over in a firm so much is shared out every quarter.
+    SHARED_OUT = 0.5, "share", Chosen, "a guess: owners like an even income better than a large one";
+    /// What a firm that is wound up asks for what is left on its shelves.
+    SOLD_OFF = 0.5, "times what it costs", Chosen, "a guess: somebody takes it at half the price";
+    /// Of a good year's surplus, so much stays in the firm for its plans.
+    SAVES = 0.5, "share", Unchecked, "British firms of the nineteenth century, from memory: half and more was ploughed back";
+    /// How far round its shaft or cut a mine works, in metres.
+    MINE_REACH = 1500.0, "metres", Unchecked, "from memory: a mile was far to walk below ground";
+    /// Metres of river that one works can lead to its wheels.
+    LEAT = 800.0, "metres", Unchecked, "mill leats, from memory: some hundreds of metres";
+    /// What a wheel or turbine makes of the water.
+    WHEEL = 0.6, "share", Unchecked, "breast and overshot wheels, from memory: 0.5 to 0.7";
+    /// How far from the middle of its town a founder looks for a plot.
+    PLOT_WITHIN = 3000.0, "metres", Chosen, "a guess: as far as hands walk to work";
+
+    /// How often a works looks up its way to the market again.
+    ROAD_DAYS = 60.0, "days", Chosen, "a guess: carters hear of a new road within two months";
+
+    /// Hours of work whose fruits one person lives on in a year, for the first guess of what
+    /// is made.
+    FIRST_BUDGET = 1000.0, "hours a year", Unchecked, "facts/people/wants.toml: 1,100 for a grown person's share";
+    /// How large a trade is laid out beside what the first guess asks for.
+    FIRST_FULL = 1.1, "times", Chosen, "a little room, so that the first years do not begin in want";
+}

@@ -1,0 +1,120 @@
+//! From figures of towns and tracts to a figure for every piece of ground. What belongs to
+//! a town (a price, a wage) lies on the land that sells there. The rent of towns is laid
+//! over that of the fields.
+
+use crate::numbers::{Numbers, fetch, town_of};
+use crate::Asked;
+use base::*;
+use land::{Tract, Use};
+use record::{At, MeasureId, Over};
+
+/// Metres over which a colour passes into the next one across a border: little between
+/// tracts, more between market areas, where no farm changes its mind for a penny.
+pub(crate) const SOFT_TRACTS_M: f32 = 250.0;
+pub(crate) const SOFT_TOWNS_M: f32 = 900.0;
+
+pub(crate) fn soft(over: Over) -> f32 { if over == Over::Tracts { SOFT_TRACTS_M } else { SOFT_TOWNS_M } }
+
+/// Is the day asked about the one the sight shows? Then the board tells what no measure
+/// does. An earlier year in a small picture is drawn from the record alone.
+pub(crate) fn of_now(asked: &Asked) -> bool { (asked.sight.day - asked.day).abs() <= 62 }
+
+/// A measure over tracts on the day asked about, by the number of the tract, with what was
+/// written down before a tract was split standing for its parts.
+pub(crate) fn tracts_then(asked: &Asked, measure: &str) -> Vec<f32> {
+    let mut all = Numbers::none(Over::Tracts);
+    if let Some(id) = MeasureId::of(measure) { all.at = fetch(asked.sight, asked.record, id, At::Region, asked.day); }
+    by_tract(asked, &all)
+}
+
+/// The town each tract sells in, on the day that is asked about.
+pub(crate) fn markets(asked: &Asked) -> Vec<Option<TownId>> {
+    let sight = asked.sight;
+    if of_now(asked) {
+        let now = |id: TractId, t: &Tract| if t.into.is_empty() { sight.board.tracts.get(id)?.market } else { None };
+        return sight.land.tracts.iter().map(|(id, t)| now(id, t)).collect();
+    }
+    let towns = sight.board.towns.len();
+    tracts_then(asked, "market").into_iter().map(|v| (v >= 0.0 && (v as usize) < towns).then(|| TownId::new(v as usize))).collect()
+}
+
+/// A figure for every tract by its number, not a number where there is none.
+pub(crate) fn by_tract(asked: &Asked, numbers: &Numbers) -> Vec<f32> {
+    let land = &asked.sight.land;
+    let mut out = vec![f32::NAN; land.tracts.len()];
+    match numbers.over {
+        Over::Tracts => {
+            for (at, v) in &numbers.at {
+                if let At::Tract(t) = at { if let Some(o) = out.get_mut(t.index()) { *o = *v; } }
+            }
+            // What was written down before a tract was split holds for its parts as well.
+            for (id, t) in land.tracts.iter() {
+                if let (true, Some(from)) = (out[id.index()].is_nan(), t.from) { out[id.index()] = out[from.index()]; }
+            }
+        }
+        Over::Region => {
+            if let Some((_, v)) = numbers.at.first() { out.fill(*v); }
+        }
+        _ => {
+            let mut town = vec![f32::NAN; asked.sight.board.towns.len()];
+            for (at, v) in &numbers.at {
+                if let Some(o) = town_of(*at).and_then(|t| town.get_mut(t.index())) { *o = *v; }
+            }
+            for (o, market) in out.iter_mut().zip(markets(asked)) {
+                if let Some(t) = market { *o = town.get(t.index()).copied().unwrap_or(f32::NAN); }
+            }
+        }
+    }
+    for (id, t) in land.tracts.iter() {
+        if !t.into.is_empty() || t.is_water() { out[id.index()] = f32::NAN; }
+    }
+    out
+}
+
+/// The same figures by town: a town's own, or the mean over the land that sells there.
+pub(crate) fn by_town(asked: &Asked, numbers: &Numbers) -> Vec<(TownId, f32)> {
+    if numbers.over != Over::Tracts { return numbers.towns().filter(|(_, v)| v.is_finite()).collect(); }
+    let mut sums = vec![(0.0f64, 0.0f64); asked.sight.board.towns.len()];
+    let values = by_tract(asked, numbers);
+    for ((id, tract), market) in asked.sight.land.tracts.iter().zip(markets(asked)) {
+        let v = values[id.index()];
+        let Some(s) = market.and_then(|t| sums.get_mut(t.index())) else { continue };
+        if v.is_finite() {
+            s.0 += v as f64 * tract.area_m2 as f64;
+            s.1 += tract.area_m2 as f64;
+        }
+    }
+    sums.iter().enumerate().filter(|(_, s)| s.1 > 0.0).map(|(i, s)| (TownId::new(i), (s.0 / s.1) as f32)).collect()
+}
+
+/// Is this mostly streets, houses and yards?
+pub(crate) fn town_share(tract: &Tract) -> f32 {
+    let built = tract.m2_of(Use::Town) + tract.m2_of(Use::Site);
+    built as f32 / tract.area_m2.max(1) as f32
+}
+
+/// Rent in town and country: the farm's rent for the fields of a tract, and for what is
+/// built over the rent of town ground, which falls from the middle to the edge by the same
+/// share with each step. All of it by the hectare.
+pub(crate) fn town_rent(asked: &Asked, day: Day, all: &mut Numbers) {
+    let sight = asked.sight;
+    let told = |key: &str| MeasureId::of(key).map(|id| fetch(sight, asked.record, id, At::Region, day)).unwrap_or_default();
+    let (middles, edges) = (told("town_rent"), told("town_rent_edge"));
+    let of = |list: &[(At, f32)], t: TownId| list.binary_search_by_key(&At::Town(t), |a| a.0).ok().map(|i| list[i].1);
+    let mut rents = by_tract(asked, all);
+    for ((id, tract), market) in sight.land.tracts.iter().zip(markets(asked)) {
+        let share = town_share(tract);
+        if share < 0.02 || !tract.into.is_empty() { continue; }
+        let Some((t, town)) = market.and_then(|t| sight.board.towns.get(t).map(|l| (t, l))) else { continue };
+        let Some(middle) = of(&middles, t).filter(|m| *m > 0.0) else { continue };
+        let edge = of(&edges, t).unwrap_or(middle * 0.1).clamp(middle * 1e-3, middle);
+        // The town as if it were round, to know how far out this tract lies.
+        let radius = (town.built_m2.max(1) as f32 / std::f32::consts::PI).sqrt().max(100.0);
+        let out = (town.middle.far(tract.middle) as f32 / radius).min(1.0);
+        let here = middle * (edge / middle).powf(out);
+        let farm = rents[id.index()];
+        rents[id.index()] = share * here + (1.0 - share) * if farm.is_finite() { farm } else { 0.0 };
+    }
+    all.over = Over::Tracts;
+    all.at = rents.into_iter().enumerate().filter(|r| r.1.is_finite()).map(|(i, v)| (At::Tract(TractId::new(i)), v)).collect();
+}

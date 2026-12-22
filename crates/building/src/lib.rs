@@ -1,0 +1,286 @@
+//! Everything that is being built, and the upkeep of what stands (design page 8).
+//!
+//! Knows: each project: what it still needs, who pays, who is at work on it, when it will
+//! be done; companies that promote canals, railways, roads and power.
+//! Does not know: why a works is wanted, or what a house will be let for.
+//! Decides: what to buy and whom to hire for each project this week; which way between
+//! which towns is worth a company's money.
+//! Offers: nothing. Wants: goods, hands, ground, venture loans.
+//! Writes: `projects`.
+//!
+//! # Where to look
+//!
+//! | File | Holds |
+//! |---|---|
+//! | `project` | one project and its days, from the first coin to the last nail |
+//! | `begin` | a plan becomes a project: place, outline, bill |
+//! | `bill`, `buying`, `ground` | what it takes and when; going to market; having the ground |
+//! | `review`, `ending`, `ruins`, `account` | read again each year; handed over; given up; remembered |
+//! | `promote`, `traffic`, `company` | which line is worth it, to whom, and who puts coin in |
+//! | `links`, `parish`, `menders` | better roads, tolls and closing; lanes and quays; upkeep |
+//! | `joins`, `old` | tying a gate to the nearest road; the roads of the first day |
+//! | `water` | dams and lakes |
+//!
+//! # Its parties
+//!
+//! Projects, companies and the menders' yards of the towns are all [`Party::Project`],
+//! numbered in one row, because each has a purse and a yard. Number 0 is this part itself:
+//! what it asks of the ground and the ways for nobody in particular goes under it.
+//!
+//! # What others can count on
+//!
+//! * A plan heard on one day is on the board that night, waiting, so that nobody founds the
+//!   same thing next to it.
+//! * When `Call::Built` is heard, the site has the new holder, the way is open, and what
+//!   was left of coin, goods and debts has passed to whoever it was built for. Houses are
+//!   the one thing that is entered by whoever hears it: `towns` puts them in their street.
+//! * The menders come to whoever owns a hall, a station, a quay, a dam, a pipe or a way.
+//!   Landlords mend their houses themselves, works their plants, and councils the roads
+//!   that belong to nobody.
+//! * `Call::GivenUp` comes after the coin that was left has gone back.
+//! * A company asks for its first coin with `Call::Stake` and takes it from nobody. It pays
+//!   its owners on their shares.
+//! * Every way that was made and not worn is a site, `SiteUse::Way`, in its owner's name.
+//! * What the player has closed is not laid again by anybody here.
+
+mod account;
+mod begin;
+mod bill;
+mod buying;
+mod cards;
+mod company;
+mod ending;
+mod given;
+mod ground;
+mod hearing;
+mod joins;
+mod links;
+mod menders;
+mod names;
+mod old;
+mod parish;
+mod posting;
+mod prices;
+mod project;
+mod promote;
+mod review;
+mod roads;
+mod ruins;
+mod traffic;
+mod water;
+
+pub use given::GIVENS;
+
+use account::Account;
+use base::keep::Unreadable;
+use base::*;
+use bill::Stage;
+use board::{Board, Call, Card, Done, EditWhat, Look, Night, Opening, Part, Plan, ProjectWhat, Thing, Tray};
+use company::{Company, Stop};
+use joins::Join;
+use links::Tolling;
+use menders::{Menders, Minded};
+use project::{Over, Project, tag};
+use promote::{Beside, Looked, Looking, Payer};
+use rayon::prelude::*;
+use ruins::Ruin;
+use serde::{Deserialize, Serialize};
+use std::collections::BTreeMap;
+use traffic::Traffic;
+use ways::WayAct;
+
+/// This part itself, among the parties.
+pub(crate) const SELF: Party = Party::Project(ProjectId(0));
+
+/// Pipes or wires under a town's streets.
+#[derive(Clone, Copy, Debug, Serialize, Deserialize)]
+pub(crate) struct Net { town: TownId, build: BuildId, metres: f64, owner: Party }
+
+/// All that this part remembers. Its insides are its own.
+#[derive(Clone, Debug, Default, Serialize, Deserialize)]
+pub struct Building {
+    /// The next number for a project, a company or a menders' yard.
+    next: u32,
+    /// Planned and rising, in the order of their numbers.
+    live: Vec<Project>,
+    companies: Vec<Company>,
+    menders: Vec<Menders>,
+    /// What is over, for cards and for whoever keeps it up.
+    past: BTreeMap<ProjectId, Account>,
+    ruins: Vec<Ruin>,
+    /// Purses that are empty since yesterday and can be closed.
+    closing: Vec<ProjectId>,
+
+    stops: Vec<Stop>,
+    nets: Vec<Net>,
+    joins: Vec<Join>,
+    joined: u32,
+    /// How many towns the old country has, until its roads are laid.
+    old_towns: u32,
+
+    traffic: Traffic,
+    looked: BTreeMap<Looking, Looked>,
+    /// What a metre of each kind has come to beside its bare surface, in lines looked for.
+    over: BTreeMap<WayKindId, Beside>,
+    tolling: BTreeMap<LinkId, Tolling>,
+    costs_a_year: BTreeMap<LinkId, f32>,
+    /// Years without repair.
+    behind: BTreeMap<Minded, f32>,
+    /// What one of a thing wears in a year in a town, with or without whoever minds it, for a
+    /// public body or for anybody else, and when that was reckoned.
+    wears: BTreeMap<(TownId, BuildId, bool, bool), (Day, Stage)>,
+
+    /// Which project built what stands there, and what stands beside the main thing.
+    of_link: BTreeMap<LinkId, ProjectId>,
+    of_site: BTreeMap<SiteId, ProjectId>,
+    also_built: BTreeMap<SiteId, (BuildId, f64)>,
+    link_towns: BTreeMap<LinkId, [TownId; 2]>,
+    leg_towns: BTreeMap<ProjectId, [TownId; 2]>,
+    /// Ways, and towns whose quay, the player has closed.
+    shut: Vec<LinkId>,
+    shut_quays: Vec<TownId>,
+
+    /// Whose line on the board has to be written again tonight.
+    fresh: Vec<ProjectId>,
+}
+
+impl Building {
+    /// As it stands when the old country is laid out. Purses, stores and sites are asked
+    /// for on the tray like everything else.
+    pub fn open(_look: &Look, opening: &Opening, _tray: &mut Tray) -> Self {
+        // Nothing is rising on the first day. The roads between the old towns are laid as
+        // soon as the towns stand on the board and have their nodes.
+        Building { next: 1, old_towns: opening.towns.len() as u32, ..Building::default() }
+    }
+
+    pub(crate) fn new_id(&mut self) -> ProjectId {
+        self.next = self.next.max(1) + 1;
+        ProjectId(self.next - 1)
+    }
+
+    pub(crate) fn project(&self, id: ProjectId) -> Option<&Project> { self.live.binary_search_by_key(&id, |p| p.id).ok().map(|i| &self.live[i]) }
+    pub(crate) fn project_mut(&mut self, id: ProjectId) -> Option<&mut Project> { self.live.binary_search_by_key(&id, |p| p.id).ok().map(|i| &mut self.live[i]) }
+
+    /// Towns whose day it is look for lines, all at the same time, and what they found is
+    /// taken on one after another.
+    fn look_for_lines(&mut self, look: &Look, tray: &mut Tray) {
+        let today: Vec<TownId> = look.board.towns_alive().filter(|(_, t)| look.turn(t.key, 365, "a line worth laying")).map(|t| t.0).collect();
+        let me = &*self;
+        let found: Vec<promote::Found> = today.par_iter().map(|t| me.promote(look, *t)).collect();
+        for f in found {
+            for (kind, guess) in f.first { self.over.entry(kind).or_insert(guess); }
+            for (key, looked) in f.looked {
+                if looked.over > 0.0 { self.over.entry(key.2).or_insert(Beside { over: looked.over, earth: looked.earth, walked: false }).learn(&looked); }
+                self.looked.insert(key, looked);
+            }
+            let Some((venture, payer, cost)) = f.venture else { continue };
+            match payer {
+                Payer::Company => { self.undertake(look, venture, tray); }
+                Payer::State => {
+                    let Some(purse) = prices::purse_of(look.books, Party::State, venture.home) else { continue };
+                    // The county puts some of its coin into one great road, and borrows the rest
+                    // on its taxes.
+                    let leg = venture.leg;
+                    let own = Coin::from_f64(leg.cost).min(look.books.coin(purse).share(look.given(&given::COUNTY_ROAD)));
+                    if own.to_f64() < cost * look.given(&given::COUNTY_LEAST) { continue; }
+                    let what = ProjectWhat::Way { line: Box::new(leg.line), lanes: leg.lanes, ends: leg.ends };
+                    let plan = Plan { for_whom: Party::State, purse, town: venture.home, what, plot: None, cost: Coin::from_f64(leg.cost), a_year: Coin::from_f64(leg.a_year), own, why: venture.why };
+                    if let Some(id) = self.begin(look, plan, begin::Extra { also: leg.also, toll: leg.toll, instead_of: leg.instead_of, reckons: Some(leg.reckons) }, tray) { self.leg_towns.insert(id, leg.towns); }
+                }
+            }
+        }
+    }
+
+    /// Whatever ended today leaves the row of the living.
+    fn close_ended(&mut self, look: &Look, tray: &mut Tray) {
+        let mut i = 0;
+        while i < self.live.len() {
+            if self.live[i].over.is_none() {
+                i += 1;
+                continue;
+            }
+            let p = self.live.remove(i);
+            match p.over.clone() {
+                Some(Over::Built) => self.finished(look, p, tray),
+                Some(Over::GivenUp(why)) => self.gave_up(look, p, why, tray),
+                None => {}
+            }
+        }
+    }
+}
+
+impl Part for Building {
+    fn name(&self) -> &'static str { "building" }
+    fn givens(&self) -> &'static [&'static Given] { GIVENS }
+
+    fn act(&mut self, look: &Look, tray: &mut Tray) {
+        self.fresh.clear();
+        self.live.iter_mut().for_each(|p| p.fresh = false);
+        for id in std::mem::take(&mut self.closing) { tray.book(Party::Project(id), tag::OTHER, books::BookAct::Close { owner: Party::Project(id) }); }
+        self.old_roads(look, tray);
+        if self.traffic.pairs.is_empty() || look.turn(key_of("building"), 30, "what goes between the towns") { self.traffic = Traffic::count(look); }
+        // Rain and wheels, once a week for all ways together.
+        if look.day.of_week() == 3 { tray.way(SELF, tag::OTHER, WayAct::Weather { days: 7 }); }
+
+        // Each project looks only at the board and at itself.
+        let trays: Vec<Tray> = self
+            .live
+            .par_chunks_mut(32)
+            .map(|some| {
+                let mut t = Tray::new();
+                some.iter_mut().for_each(|p| p.act(look, &mut t));
+                t
+            })
+            .collect();
+        trays.into_iter().for_each(|t| tray.join(t));
+        self.close_ended(look, tray);
+
+        let mended: Vec<(Tray, Vec<(Minded, f32)>)> = self
+            .menders
+            .par_iter_mut()
+            .map(|m| {
+                let mut t = Tray::new();
+                let done = m.act(look, &mut t);
+                (t, done)
+            })
+            .collect();
+        for (t, done) in mended {
+            tray.join(t);
+            self.mended(done);
+        }
+
+        self.run_companies(look, tray);
+        self.mind_links(look, tray);
+        self.mind_sites(look, tray);
+        self.mind_nets(look, tray);
+        self.clear_ruins(look, tray);
+        self.go_on_joining(look, tray);
+
+        self.look_for_lines(look, tray);
+        let today: Vec<TownId> = look.board.towns_alive().filter(|(_, t)| look.turn(t.key, 365, "the parish looks round")).map(|t| t.0).collect();
+        for town in today { self.parish_round(look, tray, town); }
+    }
+
+    fn hear(&mut self, look: &Look, done: &Done, tray: &mut Tray) {
+        for call in &done.calls { self.hear_call(look, call, tray); }
+        self.hear_answers(look, done, tray);
+        self.hear_stakes(look, done, tray);
+        self.hear_markets(look, done);
+    }
+
+    fn post(&self, night: &Night, board: &mut Board) { self.write_lines(night, board); }
+
+    fn edit(&mut self, look: &Look, edit: &EditWhat, tray: &mut Tray) -> bool { self.by_hand(look, edit, tray) }
+
+    fn card(&self, look: &Look, thing: Thing) -> Option<Card> { self.card_of(look, thing) }
+
+    fn check(&self, look: &Look) -> Vec<String> { self.faults(look) }
+
+    fn keep(&self) -> Vec<u8> { base::keep::to_bytes(self) }
+    fn fetch(&mut self, bytes: &[u8]) -> Result<(), Unreadable> { *self = base::keep::from_bytes(bytes)?; Ok(()) }
+}
+
+/// Tells whoever wanted it that it is there.
+pub(crate) fn built_call(p: &Project) -> Call {
+    Call::Built { project: p.id, for_whom: p.plan.for_whom, what: p.plan.what.clone(), town: p.town, site: p.site(), link: p.link, cost: p.spent }
+}

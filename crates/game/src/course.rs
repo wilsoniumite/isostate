@@ -1,0 +1,79 @@
+//! What a list of edits means: which of them are done on a day, and by what name the state
+//! of a history on a day is known.
+
+use crate::inside::Inside;
+use crate::{Game, History, HistoryId, HistoryWhat};
+use base::keep::{fingerprint, to_bytes};
+use base::*;
+use board::{Edit, EditWhat};
+
+impl History {
+    /// The edits to be done on a day, in the order in which they were made.
+    pub(crate) fn on(&self, day: Day) -> Vec<Edit> { self.edits.iter().filter(|e| !e.off && e.day == day).cloned().collect() }
+
+    /// The edits in force up to a day, in the order in which they are done.
+    fn done(&self, until: Day) -> Vec<(Day, &EditWhat)> {
+        let mut done: Vec<(Day, &EditWhat)> = self.edits.iter().filter(|e| !e.off && e.day <= until).map(|e| (e.day, &e.what)).collect();
+        done.sort_by_key(|e| e.0);
+        done
+    }
+
+    /// What a state of this history is known by when a day has been lived: a number for the
+    /// beginning and every edit done until then. Two histories with the same number have
+    /// lived the same days, whatever they are called.
+    pub(crate) fn course(&self, root: u64, lived: Day) -> u64 { fingerprint(&to_bytes(&(root, self.done(lived)))) }
+
+    /// Do two histories have the same edits in force, on all days?
+    pub(crate) fn same_as(&self, other: &History) -> bool { self.done(Day(i32::MAX)) == other.done(Day(i32::MAX)) }
+
+    /// A history that shares this one's days up to and with `last`, and nothing after it.
+    pub(crate) fn part(&self, id: HistoryId, last: Day, what: HistoryWhat) -> History {
+        let mut edits = self.edits.clone();
+        for e in &mut edits { e.off |= e.day > last; }
+        History { id, from: Some((self.id, last)), edits, what }
+    }
+
+    /// Switches off everything that was changed since a day.
+    pub(crate) fn without_since(&self, id: HistoryId, since: Day) -> History { self.part(id, since - 1, HistoryWhat::Without) }
+
+    /// The same region with one coin moved on a day. `nth` says which purses it is.
+    pub(crate) fn with_a_coin(&self, id: HistoryId, since: Day, nth: u32, seed: u64) -> History {
+        let luck = Chance::new(seed).why("one coin moved").nth(nth as i64).draw();
+        let mut h = self.part(id, since - 1, HistoryWhat::Coin);
+        h.edits.push(Edit { day: since, what: EditWhat::OneCoin { luck }, off: false });
+        h
+    }
+}
+
+/// The played history once its last edit in force is taken back.
+pub(crate) struct Without {
+    pub now: History,
+    /// The day that edit was made on.
+    pub day: Day,
+    /// It was the edit this history began with, so there is nothing left of it: the one it
+    /// came from is taken up again, as of the last day they had in common.
+    pub back_to: Option<(HistoryId, Day)>,
+}
+
+/// None if there is no edit to take back.
+pub(crate) fn without_the_last(inside: &Inside) -> Option<Without> {
+    let mut now = inside.history(inside.played())?;
+    let at = now.edits.iter().rposition(|e| !e.off)?;
+    let day = now.edits.remove(at).day;
+    let nothing_left = |from: HistoryId, last: Day| {
+        day == last + 1 && inside.history(from).is_some_and(|old| old.what == HistoryWhat::Played && now.same_as(&old.part(now.id, last, HistoryWhat::Played)))
+    };
+    let back_to = now.from.filter(|(from, last)| nothing_left(*from, *last));
+    Some(Without { now, day, back_to })
+}
+
+/// A number for all that a game begins with, apart from the planet's own points, of which
+/// the folder of the game holds one copy only.
+pub(crate) fn root_of(game: &Game) -> u64 {
+    fingerprint(&to_bytes(&(&game.planet.name, &game.planet.settings, &game.region, &game.beginning, &game.givens)))
+}
+
+pub(crate) fn next_id(game: &Game) -> HistoryId { HistoryId(game.histories.iter().map(|h| h.id.0 + 1).max().unwrap_or(0)) }
+
+/// The history that was begun last among those the player lived.
+pub(crate) fn last_played(game: &Game) -> Option<&History> { game.histories.iter().rev().find(|h| h.what == HistoryWhat::Played) }

@@ -1,0 +1,291 @@
+//! Carrying out what was put on the trays.
+//!
+//! Who comes first is drawn afresh every day, by asker; what one asker wants is done in the
+//! order in which they asked for it. Coin and goods, the ground and the ways are three
+//! books that know nothing of one another, so they are written at the same time, each by
+//! one hand, since what one entry leaves is what the next one finds.
+//!
+//! While the books of coin and goods are written, note is taken of what moved: who was
+//! paid by whom and why, and what was made, used and sent where. Everything on the screen
+//! about flows comes from these notes and from the trades of the markets.
+
+use crate::World;
+use crate::paid::{Crowd, Passed, key_of};
+use crate::wares::{Figures, Flow};
+use base::*;
+use board::{Board, Call, Done, Received, Tray, Who};
+use books::{BookAct, BookDone, Books, Terms, Why};
+use land::{GroundAct, GroundDone, Land, Refused};
+use rayon::prelude::*;
+use ways::WayAct;
+
+/// Whose turn it is, and where on which tray their wish lies.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+pub(crate) struct Turn { luck: u64, tray: u32, at: u32 }
+
+fn in_turn<A>(trays: &[Tray], list: impl Fn(&Tray) -> &[(Party, u32, A)], chance: Chance, board: &Board, turns: &mut Vec<Turn>) {
+    turns.clear();
+    for (n, tray) in trays.iter().enumerate() {
+        // Most ask for several things in a row, and draw once for all of them.
+        let mut last: Option<(Party, u64)> = None;
+        for (at, (who, ..)) in list(tray).iter().enumerate() {
+            let luck = match last {
+                Some((before, luck)) if before == *who => luck,
+                _ => chance.who(key_of(board, *who)).draw(),
+            };
+            last = Some((*who, luck));
+            turns.push(Turn { luck, tray: n as u32, at: at as u32 });
+        }
+    }
+    turns.par_sort_unstable();
+}
+
+/// Takes a wish off its tray and leaves an empty one there.
+fn lift<A>(lists: &mut [&mut Vec<(Party, u32, A)>], turn: &Turn, empty: A) -> (Party, u32, A) {
+    let (who, tag, act) = &mut lists[turn.tray as usize][turn.at as usize];
+    (*who, *tag, std::mem::replace(act, empty))
+}
+
+impl World {
+    /// Carries out every act on these trays, and adds the answers, and what the world has to
+    /// call because of them, to `done`. Asks, bids, calls and tells stay where they are.
+    pub(crate) fn carry_out(&mut self, trays: &mut [Tray], done: &mut Done) {
+        let day = self.day;
+        let luck = Chance::new(self.seed).on(day).why("who comes first");
+        let [book, ground, ways] = &mut self.bench.turns;
+        in_turn(trays, |t| t.book.as_slice(), luck, &self.board, book);
+        in_turn(trays, |t| t.ground.as_slice(), luck, &self.board, ground);
+        in_turn(trays, |t| t.ways.as_slice(), luck, &self.board, ways);
+
+        let (mut books, mut grounds, mut roads) = (Vec::with_capacity(trays.len()), Vec::with_capacity(trays.len()), Vec::with_capacity(trays.len()));
+        for t in trays.iter_mut() {
+            books.push(&mut t.book);
+            grounds.push(&mut t.ground);
+            roads.push(&mut t.ways);
+        }
+        let mut clerk = Clerk {
+            books: &mut self.books,
+            figures: &mut self.figures,
+            coin: &mut self.coin,
+            crowd: &self.bench.crowd,
+            received: &mut self.bench.received,
+            calls: Vec::new(),
+            list: Vec::new(),
+            day,
+        };
+        let (land, net) = (&mut self.land, &mut self.ways);
+        let nothing = || BookAct::Close { owner: Party::Nobody };
+        let (mut on_book, (on_ground, on_ways)) = rayon::join(
+            || {
+                let answers: Vec<(Party, u32, BookDone)> = book
+                    .iter()
+                    .map(|turn| {
+                        let (who, tag, act) = lift(&mut books, turn, nothing());
+                        (who, tag, clerk.enter(who, act))
+                    })
+                    .collect();
+                (answers, std::mem::take(&mut clerk.calls))
+            },
+            || {
+                rayon::join(
+                    || survey(land, ground, &mut grounds, day),
+                    || {
+                        ways.iter()
+                            .map(|turn| {
+                                let (who, tag, act) = lift(&mut roads, turn, WayAct::Weather { days: 0 });
+                                (who, tag, net.act(act, day))
+                            })
+                            .collect::<Vec<_>>()
+                    },
+                )
+            },
+        );
+        done.book.append(&mut on_book.0);
+        done.calls.append(&mut on_book.1);
+        done.ground.extend(on_ground.0);
+        done.calls.extend(on_ground.1);
+        done.ways.extend(on_ways);
+        for t in trays {
+            t.book.clear();
+            t.ground.clear();
+            t.ways.clear();
+        }
+    }
+
+    /// Enters among the notes what was paid this morning by itself.
+    pub(crate) fn note_kept(&mut self, kept: &[books::Kept]) {
+        for k in kept.iter().filter(|k| k.paid.is_some()) {
+            // What has ended this morning can still be looked up.
+            let deal = self.books.deal(k.deal);
+            let (from, to, why) = (deal.from, deal.to, deal.terms.why());
+            self.coin.add(self.bench.crowd.who(from), self.bench.crowd.who(to), why, k.paid);
+            self.bench.received.push(Received { to, purse: deal.to_purse, from, why, coin: k.paid });
+        }
+    }
+}
+
+type OnGround = Vec<(Party, u32, Result<GroundDone, Refused>)>;
+
+/// Everything on the ground, and what everybody has to hear about it.
+fn survey(land: &mut Land, turns: &[Turn], lists: &mut [&mut Vec<(Party, u32, GroundAct)>], day: Day) -> (OnGround, Vec<Call>) {
+    let mut calls = Vec::new();
+    let answers = turns
+        .iter()
+        .map(|turn| {
+            let (who, tag, act) = lift(lists, turn, GroundAct::Hand { site: SiteId(0), to: Party::Nobody });
+            let answer = land.act(act, day);
+            if let Ok(GroundDone::Split(into)) = &answer
+                && let Some(tract) = into.first().and_then(|child| land.tracts.get(*child)).and_then(|child| child.from)
+            {
+                // The piece that was cut is not always the one that was named: that one may
+                // have been cut before, earlier today.
+                calls.push(Call::Split { tract, into: into.clone() });
+            }
+            (who, tag, answer)
+        })
+        .collect();
+    (answers, calls)
+}
+
+/// Whoever enters coin and goods, and takes notes.
+struct Clerk<'w> {
+    books: &'w mut Books,
+    figures: &'w mut Figures,
+    coin: &'w mut Passed,
+    crowd: &'w Crowd,
+    received: &'w mut Vec<Received>,
+    calls: Vec<Call>,
+    /// What a run takes, below nought, and gives.
+    list: Vec<(GoodId, i64)>,
+    day: Day,
+}
+
+/// What to look for in the answer to an act. Written down before it is carried out, because
+/// afterwards the purse may be somebody else's.
+///
+/// Whoever asks may name a purse, a store or a deal that never was. The books refuse it, and
+/// here it must stop nobody either (`TREATIES.md`, 28): there is then nothing to look for.
+enum Watch {
+    Nothing,
+    Opens(Party),
+    /// What the answer says was paid went from the one to the other, into this purse.
+    Pays { from: Party, to: Party, purse: PurseId, why: Why },
+    /// Something is paid on a deal, or by ending it. Who pays whom stands in the deal, which
+    /// can be read afterwards, ended or not: once the books have paid on it, it is there.
+    PaysOn { deal: DealId, asked: Option<Coin> },
+    /// Coin from nowhere, or back there.
+    Mints { by: Party, owner: Party, purse: PurseId },
+    /// Savings paid in with a new agreement: the answer does not say how much.
+    PaysIn { saver: Party, bank: Party, till: PurseId, had: Coin },
+    PassesOn { from: Party, to: Party, home: TownId, coin: Coin },
+    Runs(TownId),
+    Ships { from: TownId, to: TownId, good: GoodId },
+}
+
+impl Clerk<'_> {
+    fn enter(&mut self, who: Party, act: BookAct) -> BookDone {
+        let watch = self.watch(who, &act);
+        let done = self.books.act(act, self.day);
+        self.saw(watch, &done);
+        done
+    }
+
+    fn owner(&self, purse: PurseId) -> Option<Party> { self.books.get_purse(purse).map(|p| p.owner) }
+    fn town(&self, store: StoreId) -> Option<TownId> { self.books.get_store(store).map(|s| s.town) }
+
+    fn watch(&mut self, who: Party, act: &BookAct) -> Watch {
+        match act {
+            BookAct::Open { owner, .. } => Watch::Opens(*owner),
+            BookAct::Pay { from, to, why, .. } => match (self.owner(*from), self.owner(*to)) {
+                (Some(payer), Some(paid)) => Watch::Pays { from: payer, to: paid, purse: *to, why: *why },
+                _ => Watch::Nothing,
+            },
+            BookAct::Move { from, to, good, .. } => match (self.town(*from), self.town(*to)) {
+                (Some(a), Some(b)) if a != b => Watch::Ships { from: a, to: b, good: *good },
+                _ => Watch::Nothing,
+            },
+            BookAct::Run { store, takes, gives, .. } => {
+                let Some(town) = self.town(*store) else { return Watch::Nothing };
+                self.list.clear();
+                self.list.extend(takes.iter().map(|(g, a)| (*g, -a.0.max(0))));
+                self.list.extend(gives.iter().map(|(g, a)| (*g, a.0.max(0))));
+                Watch::Runs(town)
+            }
+            BookAct::Agree(deal) => match deal.terms {
+                Terms::Savings { owed } if owed.is_some() && self.owner(deal.from_purse).is_some() => {
+                    Watch::PaysIn { saver: deal.to, bank: deal.from, till: deal.from_purse, had: self.books.coin(deal.from_purse) }
+                }
+                _ => Watch::Nothing,
+            },
+            BookAct::Settle { deal, coin } => Watch::PaysOn { deal: *deal, asked: Some(*coin) },
+            BookAct::End { deal } => Watch::PaysOn { deal: *deal, asked: None },
+            BookAct::PassOn { from, to, home } if from != to => {
+                let coin: Coin = self.books.purses_of(*from).into_iter().map(|p| self.books.coin(p)).sum();
+                Watch::PassesOn { from: *from, to: *to, home: *home, coin }
+            }
+            BookAct::Coin { purse, .. } => match self.owner(*purse) {
+                Some(owner) => Watch::Mints { by: who, owner, purse: *purse },
+                None => Watch::Nothing,
+            },
+            BookAct::PassOn { .. } | BookAct::Close { .. } | BookAct::Rehome { .. } | BookAct::Alter { .. } | BookAct::WriteOff { .. } => Watch::Nothing,
+        }
+    }
+
+    fn saw(&mut self, watch: Watch, done: &BookDone) {
+        match (watch, done) {
+            (Watch::Opens(owner), BookDone::Opened(purse, store)) => self.calls.push(Call::Opened { owner, purse: *purse, store: *store }),
+            (Watch::Pays { from, to, purse, why }, BookDone::Paid(coin)) => self.note(from, to, purse, why, *coin),
+            (Watch::PaysOn { deal, asked }, BookDone::Paid(coin)) => {
+                let deal = self.books.deal(deal);
+                let forth = (deal.from, deal.to, deal.to_purse, deal.terms.why());
+                let back = |why| (deal.to, deal.from, deal.from_purse, why);
+                let (from, to, purse, why) = match (&deal.terms, asked) {
+                    // A lender who pays out more, a saver who pays in.
+                    (Terms::Loan { .. }, Some(asked)) if asked.0 < 0 => back(Why::Lent),
+                    (Terms::Savings { .. }, Some(asked)) if asked.0 >= 0 => back(Why::Saved),
+                    _ => forth,
+                };
+                self.note(from, to, purse, why, *coin);
+            }
+            (Watch::Mints { by, owner, purse }, BookDone::Paid(coin)) => {
+                let (hand, why) = if by == Party::Hand { (Party::Hand, Why::ByHand) } else { (Party::Nobody, Why::Founded) };
+                if coin.0 < 0 {
+                    self.coin.add(self.crowd.who(owner), self.crowd.who(hand), why, -*coin);
+                } else {
+                    self.note(hand, owner, purse, why, *coin);
+                }
+            }
+            (Watch::PaysIn { saver, bank, till, had }, BookDone::Agreed(_)) => {
+                let coin = self.books.coin(till) - had;
+                self.note(saver, bank, till, Why::Saved, coin);
+            }
+            (Watch::PassesOn { from, to, home, coin }, BookDone::Done) => {
+                let why = if matches!(from, Party::Group(_)) { Why::Inherited } else { Why::WoundUp };
+                if let Some(purse) = self.books.purse_at(to, home).or_else(|| self.books.purses_of(to).first().copied()) {
+                    self.note(from, to, purse, why, coin);
+                }
+            }
+            (Watch::Runs(town), BookDone::Ran(share)) => {
+                for (good, amount) in &self.list {
+                    let much = (*amount as f64 * share) as i64;
+                    let (what, much) = if much < 0 { (Flow::Used, -much) } else { (Flow::Made, much) };
+                    self.figures.flow(town, *good, what, much);
+                }
+            }
+            (Watch::Ships { from, to, good }, BookDone::Moved(amount)) => {
+                self.figures.flow(from, good, Flow::Went, amount.0);
+                self.figures.flow(to, good, Flow::Came, amount.0);
+            }
+            _ => {}
+        }
+    }
+
+    fn note(&mut self, from: Party, to: Party, purse: PurseId, why: Why, coin: Coin) {
+        if !coin.is_some() {
+            return;
+        }
+        let (payer, paid): (Who, Who) = (self.crowd.who(from), self.crowd.who(to));
+        self.coin.add(payer, paid, why, coin);
+        self.received.push(Received { to, purse, from, why, coin });
+    }
+}

@@ -1,0 +1,1002 @@
+# Messages and reckoning: wires, sets, chips, computers (design pages 7 and 13). How hours,
+# weights and runs are meant stands at the head of machine.toml.
+#
+# A set gives its owner nothing by itself: it `uses` a net or a broadcaster, and both are
+# services (goods/service.toml), counted by the month for one line or one home. A television
+# uses three times the broadcasting of a radio, since pictures cost that much more to make.
+#
+# CHIPS are reckoned by area. A chip plant of size 1 finishes ten thousand square metres of
+# silicon a year. A square metre takes 3 kg of the pure stuff with the sawdust, 80 cubic metres
+# of water and some 15 MWh, and what a chip needs of it is its own size and its share of the
+# spoiled ones. Runs a year are 10,000 divided by that area. Hours are those of cutting,
+# mounting and testing; the plant's own hands stand in its crew.
+#
+# MAGNETS of telephones and loudspeakers are asked for as shares of `magnet_motor`, which
+# holds 2 joules in its gap: a telephone wants a two hundredth of that, a loudspeaker a quarter.
+
+# ================================================================ wires and voices
+
+[[good]]
+key = "telegraph_gear"
+family = "message"
+measure = "piece"
+weight_kg = 8500
+bulk_m3 = 20
+travels = "loose"
+lasts_years = 20
+common = 1850
+wikipedia = "Electrical telegraph"
+mark = "unchecked"
+source = "from memory: ten kilometres of wire on 150 poles, with the keys, sounders and batteries of one office"
+
+[[recipe]]
+key = "telegraph_gear.iron_wire"
+makes = { telegraph_gear = 1 }
+takes = { timber = 12, iron_wire = 0.75, porcelain = 0.1, copper_wire = 0.02, brass = 0.02, zinc = 0.05, copper = 0.05 }
+hours = { tending = 2500, judging = 74 }
+craft = "fitter"
+moves = [{ tonnes = 9, along_m = 60, up_m = 1 }]
+plant = "instrument_works"
+runs_a_year = 19
+wears = { tools = 0.013 }
+days = 40
+knows = ["telegraph"]
+mark = "unchecked"
+source = "from memory: 100 to 150 pounds a mile with the putting up"
+
+[[recipe]]
+key = "telegraph_gear.copper_wire"
+makes = { telegraph_gear = 1 }
+takes = { timber = 12, copper_wire = 0.4, porcelain = 0.1, steel = 0.03, brass = 0.02, lead_battery = 2 }
+hours = { tending = 1900, judging = 48 }
+craft = "fitter"
+moves = [{ tonnes = 9, along_m = 60, up_m = 1 }]
+plant = "electrical_works"
+runs_a_year = 100
+wears = { tools = 0.0095 }
+days = 30
+knows = ["telegraph", "lead_battery"]
+mark = "unchecked"
+source = "from memory: also carries voices"
+
+[[good]]
+key = "telephone"
+family = "message"
+measure = "piece"
+weight_kg = 2
+bulk_m3 = 0.008
+travels = "boxed"
+serves = { news_company = 5, home_things = 2 }
+lasts_years = 15
+uses = { telephone_net = 12 }
+novelty = true
+common = 1900
+wikipedia = "Telephone"
+mark = "unchecked"
+source = "from memory: a quarter of an hour's talk a day is 90 hours a year; a talk with somebody one knows counts five times"
+
+[[recipe]]
+key = "telephone.wood"
+makes = { telephone = 1 }
+takes = { sawn_timber = 0.0022, steel = 0.0005, brass = 0.0005, copper_wire = 0.0003, natural_rubber = 0.0002, carbon_electrodes = 0.00002 }
+asks = { magnet_motor = 0.005 }
+hours = { tending = 42, judging = 0.4 }
+craft = "machine_hand"
+plant = "electrical_works"
+runs_a_year = 4700
+wears = { tools = 0.00021 }
+knows = ["telephone"]
+mark = "unchecked"
+source = "from memory: magnet, disc and carbon grains in a wooden case"
+
+[[recipe]]
+key = "telephone.plastic"
+makes = { telephone = 1 }
+takes = { polyethylene = 0.0014, steel = 0.0005, copper_wire = 0.0002, transistor = 12, integrated_circuit = 2 }
+asks = { magnet_motor = 0.005 }
+hours = { tending = 7, judging = 0.04 }
+craft = "machine_hand"
+plant = "electronics_hall"
+runs_a_year = 140000
+knows = ["telephone", "plastics", "integrated_circuit"]
+mark = "unchecked"
+source = "from memory"
+
+[[good]]
+key = "phonograph"
+family = "message"
+measure = "piece"
+weight_kg = 13
+bulk_m3 = 0.08
+travels = "boxed"
+serves = { pleasure = 22 }
+lasts_years = 12
+novelty = true
+common = 1905
+wikipedia = "Phonograph"
+mark = "unchecked"
+source = "from memory: with thirty records; a hundred evenings with music at home, each a fifth of an evening out"
+
+[[recipe]]
+key = "phonograph.horn"
+makes = { phonograph = 1 }
+takes = { sawn_timber = 0.013, cast_iron = 0.002, brass = 0.001, steel = 0.001, natural_rubber = 0.003 }
+asks = { spring_clock = 6 }
+hours = { tending = 85, judging = 0.94 }
+craft = "machine_hand"
+plant = "instrument_works"
+runs_a_year = 580
+wears = { tools = 0.00043 }
+knows = ["gramophone"]
+mark = "unchecked"
+source = "from memory: a clockwork motor, a horn, and records pressed of shellac, for which rubber stands in"
+
+[[recipe]]
+key = "phonograph.electric"
+makes = { phonograph = 1 }
+takes = { polyethylene = 0.005, pvc = 0.004, steel = 0.004, copper_wire = 0.0006, transistor = 30, electric_motor = 0.01 }
+asks = { magnet_motor = 0.5 }
+hours = { tending = 18, judging = 0.15 }
+craft = "machine_hand"
+electric_kwh = 10
+plant = "electronics_hall"
+runs_a_year = 55000
+knows = ["gramophone", "transistor", "plastics"]
+mark = "unchecked"
+source = "from memory: records of vinyl, later tapes and discs read by light"
+
+[[good]]
+key = "camera"
+family = "message"
+measure = "piece"
+weight_kg = 1.2
+bulk_m3 = 0.004
+travels = "boxed"
+serves = { pleasure = 7 }
+lasts_years = 14
+uses = { film = 0.0003 }
+novelty = true
+common = 1900
+wikipedia = "Camera"
+mark = "unchecked"
+source = "from memory: a hundred pictures a year"
+
+[[recipe]]
+key = "camera.wood"
+makes = { camera = 1 }
+takes = { sawn_timber = 0.0014, brass = 0.0004, leather = 0.0002, glass = 0.0002 }
+hours = { tending = 48, judging = 0.91 }
+craft = "machine_hand"
+plant = "instrument_works"
+runs_a_year = 1000
+wears = { tools = 0.00024 }
+knows = ["photography"]
+mark = "unchecked"
+source = "from memory: most of it grinding lenses"
+
+[[recipe]]
+key = "camera.plastic"
+makes = { camera = 1 }
+takes = { polyethylene = 0.0007, aluminium = 0.0003, glass = 0.0002, steel = 0.0002, transistor = 10 }
+hours = { tending = 11, judging = 0.14 }
+craft = "machine_hand"
+plant = "electronics_hall"
+runs_a_year = 90000
+knows = ["photography", "plastics", "transistor"]
+mark = "unchecked"
+source = "from memory"
+
+# ================================================================ valves, transistors, chips
+
+[[good]]
+key = "vacuum_tube"
+family = "message"
+measure = "piece"
+weight_kg = 0.05
+bulk_m3 = 0.0002
+travels = "boxed"
+common = 1925
+wikipedia = "Vacuum tube"
+mark = "unchecked"
+source = "from memory: a receiving valve"
+
+[[recipe]]
+key = "vacuum_tube.mounted"
+makes = { vacuum_tube = 1 }
+takes = { glass = 0.000042, nickel = 0.000008, steel = 0.000002, tungsten_wire = 0.00000005, copper_wire = 0.000001 }
+hours = { tending = 1.1, judging = 0.01 }
+craft = "machine_hand"
+electric_kwh = 0.8
+plant = "electrical_works"
+runs_a_year = 180000
+knows = ["vacuum_tube"]
+mark = "unchecked"
+source = "from memory: grids wound and set in place with tweezers, 2 to 5 dollars in 1922"
+
+[[recipe]]
+key = "vacuum_tube.no_nickel"
+makes = { vacuum_tube = 1 }
+takes = { glass = 0.000042, steel = 0.000011, tungsten_wire = 0.00000005, copper_wire = 0.000001 }
+hours = { tending = 1.3, judging = 0.015 }
+craft = "machine_hand"
+electric_kwh = 1
+plant = "electrical_works"
+runs_a_year = 150000
+knows = ["vacuum_tube"]
+mark = "chosen"
+source = "the second way: pure iron with aluminium on it, as was done in wartime for want of nickel"
+
+[[recipe]]
+key = "vacuum_tube.automatic"
+makes = { vacuum_tube = 1 }
+takes = { glass = 0.00004, nickel = 0.000008, steel = 0.000002, tungsten_wire = 0.00000005, copper_wire = 0.000001 }
+hours = { tending = 0.35, judging = 0.003 }
+craft = "machine_hand"
+electric_kwh = 0.6
+plant = "electronics_hall"
+runs_a_year = 2800000
+knows = ["vacuum_tube", "moving_line"]
+mark = "unchecked"
+source = "from memory: 50 cents in 1940"
+
+[[good]]
+key = "electronic_silicon"
+family = "message"
+measure = "tonne"
+weight_kg = 1000
+bulk_m3 = 0.8
+travels = "boxed"
+common = 1965
+wikipedia = "Monocrystalline silicon"
+mark = "unchecked"
+source = "slices of a crystal with fewer than one strange atom in a thousand million"
+
+[[recipe]]
+key = "electronic_silicon.crystal"
+makes = { electronic_silicon = 1 }
+takes = { quartz_sand = 6, coke = 2.4, hydrochloric_acid = 4, hydrogen = 0.15, carbon_electrodes = 0.25 }
+hours = { tending = 1500, judging = 220 }
+craft = "chemist"
+electric_kwh = 420000
+plant = "silicon_works"
+runs_a_year = 300
+water_m3 = 800
+wears = { graphite = 0.1, stainless_steel = 0.02 }
+days = 20
+knows = ["transistor", "ammonia_from_air"]
+mark = "unchecked"
+source = "from memory: arc furnace, trichlorosilane, glowing rods, then a crystal drawn from the melt and sawn"
+
+[[good]]
+key = "solar_silicon"
+family = "message"
+measure = "tonne"
+weight_kg = 1000
+bulk_m3 = 0.8
+travels = "boxed"
+common = 2000
+wikipedia = "Polycrystalline silicon"
+mark = "unchecked"
+source = "slices pure enough for a solar cell"
+
+[[recipe]]
+key = "solar_silicon.rods"
+makes = { solar_silicon = 1 }
+takes = { quartz_sand = 4, coke = 1.6, hydrochloric_acid = 0.8, hydrogen = 0.03, carbon_electrodes = 0.12 }
+hours = { tending = 260, judging = 20 }
+craft = "chemist"
+electric_kwh = 115000
+plant = "silicon_works"
+runs_a_year = 1500
+water_m3 = 200
+wears = { graphite = 0.04, stainless_steel = 0.005 }
+days = 8
+knows = ["solar_cell", "computer_works"]
+mark = "unchecked"
+source = "from memory: 60 to 100 kWh a kilogram for the rods about 2010, and the drawing and sawing beside"
+
+[[build]]
+key = "silicon_works"
+kind = "plant"
+size_is = "300 tonnes of chip silicon a year, or five times as much for solar cells"
+parts = [
+  { key = "walls", asks = { wall_mill = 2600 }, grows = "skin", years = 50 },
+  { key = "roof", goods = { sheet_tinplate = 56 }, asks = { roof_hall = 7000 }, grows = "volume", years = 40 },
+  { key = "arc furnace", goods = { firebrick = 160, steel = 90, copper = 6, transformer = 40 }, grows = "volume", years = 15 },
+  { key = "columns, bells and pipes", goods = { stainless_steel = 260, steel = 300, machinery = 120, pumps = 40 }, asks = { vessel_pressure = 600 }, grows = "skin", years = 15 },
+  { key = "crystal pullers and saws", goods = { machinery = 260, stainless_steel = 60, copper_wire = 10 }, grows = "volume", years = 12 },
+]
+hours = { tending = 220000, judging = 60000 }
+craft = "fitter"
+floor_m2 = 7000
+yard_m2 = 30000
+steepest = 0.02
+weighs_t_m2 = 5
+months = 26
+sizes = [0.05, 60]
+crew = { tending = 40000, judging = 20000 }
+knows = ["transistor"]
+storeys = [1, 3]
+mark = "chosen"
+source = "taken from a chemical works of its throughput; no such works was looked up"
+
+[[good]]
+key = "transistor"
+family = "message"
+measure = "piece"
+weight_kg = 0.0005
+bulk_m3 = 0.000001
+travels = "boxed"
+common = 1960
+wikipedia = "Transistor"
+mark = "unchecked"
+source = "from memory: one by itself in its case; those inside a chip are not counted"
+
+[[recipe]]
+key = "transistor.mounted"
+makes = { transistor = 1 }
+takes = { electronic_silicon = 0.00000002, steel = 0.0000004, copper = 0.0000002, gold = 0.0000000002 }
+hours = { tending = 0.3, judging = 0.01 }
+craft = "machine_hand"
+electric_kwh = 0.2
+plant = "electronics_hall"
+runs_a_year = 3200000
+knows = ["transistor"]
+mark = "unchecked"
+source = "from memory: wires set under a glass by hand, 2 to 5 dollars in 1955"
+
+[[recipe]]
+key = "transistor.plant"
+makes = { transistor = 1 }
+takes = { electronic_silicon = 0.000000006, copper = 0.0000003, polyethylene = 0.0000003 }
+hours = { tending = 0.004 }
+craft = "machine_hand"
+electric_kwh = 0.03
+plant = "chip_plant"
+runs_a_year = 5000000000
+water_m3 = 0.00016
+knows = ["transistor", "integrated_circuit"]
+mark = "unchecked"
+source = "2 square millimetres each, reckoned as at the head of this file"
+
+[[good]]
+key = "integrated_circuit"
+family = "message"
+measure = "piece"
+weight_kg = 0.001
+bulk_m3 = 0.000002
+travels = "boxed"
+common = 1970
+wikipedia = "Integrated circuit"
+mark = "unchecked"
+source = "from memory: a few to some thousands of transistors on one chip"
+
+[[recipe]]
+key = "integrated_circuit.first"
+makes = { integrated_circuit = 1 }
+takes = { electronic_silicon = 0.0000002, steel = 0.0000006, copper = 0.0000004, gold = 0.000000002 }
+hours = { tending = 0.9, judging = 0.06 }
+craft = "machine_hand"
+electric_kwh = 0.9
+plant = "chip_plant"
+runs_a_year = 170000000
+water_m3 = 0.005
+knows = ["integrated_circuit"]
+mark = "unchecked"
+source = "from memory: nine in ten spoiled; 60 square millimetres for each good one; tens of dollars in 1962"
+
+[[recipe]]
+key = "integrated_circuit.plant"
+makes = { integrated_circuit = 1 }
+takes = { electronic_silicon = 0.000000045, copper = 0.0000004, polyethylene = 0.0000007, gold = 0.0000000005 }
+hours = { tending = 0.02, judging = 0.001 }
+craft = "machine_hand"
+electric_kwh = 0.23
+plant = "chip_plant"
+runs_a_year = 660000000
+water_m3 = 0.0012
+knows = ["integrated_circuit", "computer_works"]
+mark = "unchecked"
+source = "15 square millimetres each"
+
+[[good]]
+key = "memory_chip"
+family = "message"
+measure = "piece"
+weight_kg = 0.001
+bulk_m3 = 0.000002
+travels = "boxed"
+common = 1980
+wikipedia = "Computer memory"
+mark = "unchecked"
+source = "from memory: whatever its year can put on one chip"
+
+[[recipe]]
+key = "memory_chip.plant"
+makes = { memory_chip = 1 }
+takes = { electronic_silicon = 0.00000024, copper = 0.0000003, polyethylene = 0.0000006, gold = 0.0000000005 }
+hours = { tending = 0.03, judging = 0.003 }
+craft = "machine_hand"
+electric_kwh = 1.2
+plant = "chip_plant"
+runs_a_year = 125000000
+water_m3 = 0.0064
+knows = ["integrated_circuit"]
+mark = "unchecked"
+source = "80 square millimetres each"
+
+[[good]]
+key = "microprocessor"
+family = "message"
+measure = "piece"
+weight_kg = 0.005
+bulk_m3 = 0.00001
+travels = "boxed"
+common = 1980
+wikipedia = "Microprocessor"
+mark = "unchecked"
+source = "from memory: a small one, for a machine, a car or an early desk computer"
+
+[[recipe]]
+key = "microprocessor.plant"
+makes = { microprocessor = 1 }
+takes = { electronic_silicon = 0.00000045, copper = 0.000001, polyethylene = 0.000004, gold = 0.000000001 }
+hours = { tending = 0.05, judging = 0.02 }
+craft = "machine_hand"
+electric_kwh = 2.3
+plant = "chip_plant"
+runs_a_year = 66000000
+water_m3 = 0.012
+knows = ["microprocessor"]
+mark = "unchecked"
+source = "150 square millimetres each, spoiled ones counted; judging is each chip's share of drawing it"
+
+[[good]]
+key = "processor"
+family = "message"
+measure = "piece"
+weight_kg = 0.03
+bulk_m3 = 0.00005
+travels = "boxed"
+common = 2005
+wikipedia = "Central processing unit"
+mark = "unchecked"
+source = "from memory: the heart of a desk computer or a server"
+
+[[recipe]]
+key = "processor.plant"
+makes = { processor = 1 }
+takes = { electronic_silicon = 0.0000012, copper = 0.00002, polyethylene = 0.00001, gold = 0.000000002 }
+hours = { tending = 0.12, judging = 0.35 }
+craft = "machine_hand"
+electric_kwh = 16
+plant = "chip_plant"
+runs_a_year = 10000000
+water_m3 = 0.08
+knows = ["microprocessor", "desk_computer", "numbered_tools"]
+mark = "unchecked"
+source = "400 square millimetres each, counted two and a half times for its many layers"
+
+[[good]]
+key = "ai_accelerator"
+family = "message"
+measure = "piece"
+weight_kg = 2
+bulk_m3 = 0.003
+travels = "boxed"
+common = 2023
+wikipedia = "Neural processing unit"
+mark = "unchecked"
+source = "from memory: a board that draws 700 W, with its memory stacked beside it"
+
+[[recipe]]
+key = "ai_accelerator.plant"
+makes = { ai_accelerator = 1 }
+takes = { electronic_silicon = 0.000012, copper = 0.0014, aluminium = 0.0003, polyethylene = 0.0002, gold = 0.00000002, memory_chip = 60, integrated_circuit = 60 }
+hours = { tending = 6, judging = 24 }
+craft = "machine_hand"
+electric_kwh = 420
+plant = "chip_plant"
+runs_a_year = 330000
+water_m3 = 2.4
+days = 90
+knows = ["ai_accelerator"]
+mark = "unchecked"
+source = "from memory: 800 square millimetres, much of it spoiled, over eighty layers; judging is each one's share of drawing it and of its programs. What it sold for in 2023 was ten times its cost"
+
+# ================================================================ sets
+
+[[good]]
+key = "radio"
+family = "message"
+measure = "piece"
+weight_kg = 10
+bulk_m3 = 0.05
+travels = "boxed"
+serves = { news_company = 8, pleasure = 25 }
+lasts_years = 12
+uses = { broadcasting = 12, electricity = 0.06 }
+novelty = true
+common = 1930
+wikipedia = "Radio receiver"
+mark = "unchecked"
+source = "from memory: 800 hours a year for a household; an evening with it is a tenth of an evening out"
+
+[[recipe]]
+key = "radio.valves"
+makes = { radio = 1 }
+takes = { sawn_timber = 0.011, steel = 0.0032, copper_wire = 0.0007, vacuum_tube = 6, paper = 0.0002, aluminium = 0.0002 }
+asks = { magnet_motor = 0.25 }
+hours = { tending = 34, judging = 0.45 }
+craft = "machine_hand"
+plant = "electronics_hall"
+runs_a_year = 29000
+wears = { tools = 0.00017 }
+knows = ["broadcasting"]
+mark = "unchecked"
+source = "from memory: 100 dollars in 1928, 20 ten years on"
+
+[[good]]
+key = "transistor_radio"
+family = "message"
+measure = "piece"
+weight_kg = 0.8
+bulk_m3 = 0.004
+travels = "boxed"
+serves = { news_company = 9, pleasure = 25 }
+lasts_years = 9
+uses = { broadcasting = 12, electricity = 0.003 }
+novelty = true
+common = 1960
+wikipedia = "Transistor radio"
+mark = "unchecked"
+source = "from memory: goes to the kitchen, the beach and the car"
+
+[[recipe]]
+key = "transistor_radio.works"
+makes = { transistor_radio = 1 }
+takes = { polyethylene = 0.0004, steel = 0.0002, copper_wire = 0.0001, zinc = 0.0001, transistor = 8, paper = 0.00005 }
+asks = { magnet_motor = 0.05 }
+hours = { tending = 6, judging = 0.058 }
+craft = "machine_hand"
+plant = "electronics_hall"
+runs_a_year = 170000
+knows = ["broadcasting", "transistor", "plastics"]
+mark = "unchecked"
+source = "from memory"
+
+[[good]]
+key = "television"
+family = "message"
+measure = "piece"
+weight_kg = 27
+bulk_m3 = 0.2
+travels = "boxed"
+serves = { news_company = 9, pleasure = 75 }
+lasts_years = 9
+uses = { broadcasting = 36, electricity = 0.25 }
+novelty = true
+common = 1955
+wikipedia = "Television set"
+mark = "unchecked"
+source = "from memory: black and white, 1,000 hours a year for a household"
+
+[[recipe]]
+key = "television.valves"
+makes = { television = 1 }
+takes = { glass = 0.0155, sawn_timber = 0.011, steel = 0.002, copper_wire = 0.001, vacuum_tube = 18, transformer = 0.002 }
+asks = { magnet_motor = 0.25 }
+hours = { tending = 30, judging = 0.5 }
+craft = "machine_hand"
+electric_kwh = 15
+plant = "electronics_hall"
+runs_a_year = 33000
+wears = { tools = 0.0001 }
+knows = ["television"]
+mark = "unchecked"
+source = "design page 6: 15 kg of glass, 6 of wood, 2 of steel, 1 of copper wire, eighteen valves, a transformer (here a five hundredth of a street's) and about 30 hours"
+
+[[good]]
+key = "colour_television"
+family = "message"
+measure = "piece"
+weight_kg = 34
+bulk_m3 = 0.22
+travels = "boxed"
+serves = { news_company = 10, pleasure = 110 }
+lasts_years = 11
+uses = { broadcasting = 40, electricity = 0.2 }
+novelty = true
+common = 1970
+wikipedia = "Color television"
+mark = "unchecked"
+source = "from memory"
+
+[[recipe]]
+key = "colour_television.valves"
+makes = { colour_television = 1 }
+takes = { glass = 0.022, sawn_timber = 0.014, steel = 0.004, copper_wire = 0.002, vacuum_tube = 22, transformer = 0.002, rare_earths = 0.00001 }
+asks = { magnet_motor = 0.25 }
+hours = { tending = 46, judging = 0.8 }
+craft = "machine_hand"
+electric_kwh = 25
+plant = "electronics_hall"
+runs_a_year = 21000
+wears = { tools = 0.0002 }
+knows = ["colour_television"]
+mark = "unchecked"
+source = "from memory: three guns and a mask; red from a rare earth"
+
+[[recipe]]
+key = "colour_television.chips"
+makes = { colour_television = 1 }
+takes = { glass = 0.023, polyethylene = 0.006, steel = 0.004, copper_wire = 0.0015, transistor = 60, integrated_circuit = 12, rare_earths = 0.00001 }
+asks = { magnet_motor = 0.15 }
+hours = { tending = 13, judging = 0.1 }
+craft = "machine_hand"
+electric_kwh = 25
+plant = "electronics_hall"
+runs_a_year = 76000
+knows = ["colour_television", "integrated_circuit", "plastics"]
+mark = "unchecked"
+source = "from memory"
+
+[[good]]
+key = "flat_screen"
+family = "message"
+measure = "piece"
+weight_kg = 15
+bulk_m3 = 0.1
+travels = "boxed"
+serves = { news_company = 10, pleasure = 125 }
+lasts_years = 9
+uses = { broadcasting = 40, electricity = 0.1 }
+novelty = true
+common = 2008
+wikipedia = "Flat-panel display"
+mark = "unchecked"
+source = "from memory: 40 to 50 inches, hung on the wall"
+
+[[recipe]]
+key = "flat_screen.crystal"
+makes = { flat_screen = 1 }
+takes = { glass = 0.0045, steel = 0.0045, aluminium = 0.0015, polyethylene = 0.0042, copper_wire = 0.0004, integrated_circuit = 60, microprocessor = 2, memory_chip = 4, indium = 0.000001, tin = 0.0000005, gallium = 0.0000001, rare_earths = 0.000001 }
+hours = { tending = 7, judging = 0.15 }
+craft = "machine_hand"
+heat_mj = 50
+heat_c = 600
+electric_kwh = 130
+plant = "electronics_hall"
+runs_a_year = 140000
+water_m3 = 1.5
+knows = ["flat_screen"]
+mark = "unchecked"
+source = "from memory: a square metre of glass with a film of tin and indium, lit from behind"
+
+# ================================================================ computers
+
+[[good]]
+key = "office_computer"
+family = "message"
+measure = "piece"
+weight_kg = 2000
+bulk_m3 = 14
+travels = "boxed"
+lasts_years = 8
+common = 1965
+wikipedia = "Mainframe computer"
+mark = "unchecked"
+source = "from memory: a middling machine with its tapes and printer"
+
+[[recipe]]
+key = "office_computer.valves"
+makes = { office_computer = 1 }
+takes = { steel = 1.35, copper_wire = 0.25, vacuum_tube = 6000, aluminium = 0.1, electric_motor = 4, transformer = 0.05 }
+hours = { tending = 24000, judging = 7000 }
+craft = "fitter"
+electric_kwh = 15000
+plant = "electronics_hall"
+runs_a_year = 32
+wears = { tools = 0.06 }
+days = 150
+knows = ["valve_computer"]
+mark = "unchecked"
+source = "from memory: a million dollars and more in 1953; judging holds its programs"
+
+[[recipe]]
+key = "office_computer.transistors"
+makes = { office_computer = 1 }
+takes = { steel = 1.45, copper_wire = 0.22, aluminium = 0.2, transistor = 60000, electric_motor = 4, polyethylene = 0.03 }
+hours = { tending = 17000, judging = 6000 }
+craft = "fitter"
+electric_kwh = 12000
+plant = "electronics_hall"
+runs_a_year = 43
+wears = { tools = 0.04 }
+days = 120
+knows = ["valve_computer", "transistor"]
+mark = "unchecked"
+source = "from memory: half a million dollars in 1965"
+
+[[recipe]]
+key = "office_computer.chips"
+makes = { office_computer = 1 }
+takes = { steel = 1.3, copper_wire = 0.2, aluminium = 0.4, integrated_circuit = 20000, memory_chip = 2000, electric_motor = 3, polyethylene = 0.05 }
+hours = { tending = 4200, judging = 2500 }
+craft = "fitter"
+electric_kwh = 8000
+plant = "electronics_hall"
+runs_a_year = 150
+wears = { tools = 0.01 }
+days = 60
+knows = ["valve_computer", "integrated_circuit"]
+mark = "unchecked"
+source = "from memory: about 1980"
+
+[[good]]
+key = "home_computer"
+family = "message"
+measure = "piece"
+weight_kg = 14
+bulk_m3 = 0.09
+travels = "boxed"
+serves = { pleasure = 40, news_company = 5, home_things = 6 }
+lasts_years = 6
+uses = { electricity = 0.2, telephone_net = 6 }
+novelty = true
+common = 1990
+wikipedia = "Personal computer"
+mark = "unchecked"
+source = "from memory: with its screen and keys; half a year of a line because it shares one with the telephone"
+
+[[recipe]]
+key = "home_computer.chips"
+makes = { home_computer = 1 }
+takes = { steel = 0.0055, glass = 0.004, polyethylene = 0.0045, copper_wire = 0.0009, aluminium = 0.0005, integrated_circuit = 90, memory_chip = 20, microprocessor = 2 }
+hours = { tending = 11, judging = 1.5 }
+craft = "machine_hand"
+electric_kwh = 40
+plant = "electronics_hall"
+runs_a_year = 80000
+knows = ["desk_computer"]
+mark = "unchecked"
+source = "from memory: judging is each one's share of its programs"
+
+[[recipe]]
+key = "home_computer.processor"
+makes = { home_computer = 1 }
+takes = { steel = 0.0065, glass = 0.0025, polyethylene = 0.004, copper_wire = 0.0007, aluminium = 0.0012, integrated_circuit = 60, memory_chip = 12, processor = 1, neodymium_magnets = 0.00005 }
+hours = { tending = 5, judging = 0.8 }
+craft = "machine_hand"
+electric_kwh = 45
+plant = "electronics_hall"
+runs_a_year = 170000
+knows = ["desk_computer", "computer_works", "web"]
+mark = "unchecked"
+source = "from memory"
+
+[[good]]
+key = "server"
+family = "message"
+measure = "piece"
+weight_kg = 22
+bulk_m3 = 0.05
+travels = "boxed"
+lasts_years = 5
+common = 2000
+wikipedia = "Server (computing)"
+mark = "unchecked"
+source = "from memory: a flat box in a rack, 350 W, some thirty kernels"
+
+[[recipe]]
+key = "server.works"
+makes = { server = 1 }
+takes = { steel = 0.0165, aluminium = 0.0028, copper = 0.0015, copper_wire = 0.0008, polyethylene = 0.0012, integrated_circuit = 150, memory_chip = 90, processor = 2, neodymium_magnets = 0.0001 }
+hours = { tending = 7, judging = 2 }
+craft = "machine_hand"
+electric_kwh = 60
+plant = "electronics_hall"
+runs_a_year = 110000
+knows = ["desk_computer", "integrated_circuit"]
+mark = "unchecked"
+source = "from memory"
+
+[[good]]
+key = "laptop"
+family = "message"
+measure = "piece"
+weight_kg = 1.8
+bulk_m3 = 0.006
+travels = "boxed"
+serves = { pleasure = 55, news_company = 9, home_things = 8 }
+lasts_years = 6
+uses = { electricity = 0.05, telephone_net = 6 }
+novelty = true
+common = 2005
+wikipedia = "Laptop"
+mark = "unchecked"
+source = "from memory"
+
+[[recipe]]
+key = "laptop.works"
+makes = { laptop = 1 }
+takes = { aluminium = 0.0006, polyethylene = 0.0004, glass = 0.0003, copper_wire = 0.0002, lithium_battery = 0.055, integrated_circuit = 60, memory_chip = 12, processor = 1, indium = 0.0000001, neodymium_magnets = 0.000003 }
+hours = { tending = 4.5, judging = 0.8 }
+craft = "machine_hand"
+electric_kwh = 50
+plant = "electronics_hall"
+runs_a_year = 190000
+knows = ["desk_computer", "flat_screen", "lithium_battery"]
+mark = "unchecked"
+source = "from memory"
+
+[[good]]
+key = "mobile_phone"
+family = "message"
+measure = "piece"
+weight_kg = 0.12
+bulk_m3 = 0.0005
+travels = "boxed"
+serves = { news_company = 11, home_things = 4 }
+lasts_years = 4
+uses = { telephone_net = 12, electricity = 0.002 }
+novelty = true
+common = 2000
+wikipedia = "Mobile phone"
+mark = "unchecked"
+source = "from memory: a talk anywhere, and short letters"
+
+[[recipe]]
+key = "mobile_phone.works"
+makes = { mobile_phone = 1 }
+takes = { polyethylene = 0.00006, steel = 0.00001, copper_wire = 0.00001, lithium_battery = 0.004, integrated_circuit = 15, memory_chip = 2, microprocessor = 1, gold = 0.00000003, cobalt = 0.000001 }
+hours = { tending = 1.6, judging = 0.2 }
+craft = "machine_hand"
+electric_kwh = 12
+plant = "electronics_hall"
+runs_a_year = 560000
+knows = ["mobile_telephone", "lithium_battery"]
+mark = "unchecked"
+source = "from memory"
+
+[[recipe]]
+key = "mobile_phone.lead_brick"
+makes = { mobile_phone = 1 }
+takes = { polyethylene = 0.0002, steel = 0.0001, copper_wire = 0.00003, lead_battery = 0.01, integrated_circuit = 60, memory_chip = 2, microprocessor = 1, gold = 0.0000001 }
+hours = { tending = 6, judging = 1.5 }
+craft = "machine_hand"
+electric_kwh = 20
+plant = "electronics_hall"
+runs_a_year = 130000
+knows = ["mobile_telephone"]
+mark = "unchecked"
+source = "from memory: the first ones filled a bag; what is over the weight counts as its charger"
+
+[[good]]
+key = "smartphone"
+family = "message"
+measure = "piece"
+weight_kg = 0.19
+bulk_m3 = 0.0005
+travels = "boxed"
+serves = { news_company = 20, pleasure = 95, home_things = 14 }
+lasts_years = 4
+uses = { telephone_net = 14, electricity = 0.005 }
+novelty = true
+common = 2012
+wikipedia = "Smartphone"
+mark = "unchecked"
+source = "from memory: post, pictures, maps, shop and purse; three hours a day"
+
+[[recipe]]
+key = "smartphone.works"
+makes = { smartphone = 1 }
+takes = { glass = 0.00005, aluminium = 0.00006, polyethylene = 0.00002, copper_wire = 0.000015, lithium_battery = 0.013, integrated_circuit = 20, memory_chip = 6, processor = 0.5, gold = 0.00000003, indium = 0.000000005, neodymium_magnets = 0.0000003, gallium = 0.000000001 }
+hours = { tending = 2.2, judging = 0.7 }
+craft = "machine_hand"
+electric_kwh = 25
+plant = "electronics_hall"
+runs_a_year = 340000
+knows = ["smartphone"]
+mark = "unchecked"
+source = "from memory: half a desk computer's processor"
+
+# ================================================================ far away
+
+[[good]]
+key = "satellite"
+family = "message"
+measure = "piece"
+weight_kg = 2500
+bulk_m3 = 30
+travels = "boxed"
+lasts_years = 13
+common = 1975
+wikipedia = "Communications satellite"
+mark = "unchecked"
+source = "from memory: a relay for telephone and pictures, on its place in the sky: the rocket is in the recipe"
+
+[[recipe]]
+key = "satellite.launched"
+makes = { satellite = 1 }
+takes = { aluminium = 34, steel = 9, titanium = 2, nickel = 2, copper_wire = 0.6, solar_panel = 40, transistor = 8000, integrated_circuit = 8000, lamp_oil = 90, hydrogen = 12, gold = 0.0003 }
+hours = { tending = 950000, judging = 650000 }
+craft = "fitter"
+electric_kwh = 600000
+plant = "aircraft_works"
+runs_a_year = 2.5
+wears = { tools = 4 }
+days = 500
+knows = ["satellite"]
+mark = "unchecked"
+source = "from memory: 100 to 200 million dollars, half of it the rocket; its oxygen is taken from the air"
+
+[[recipe]]
+key = "satellite.landed_rocket"
+makes = { satellite = 1 }
+takes = { aluminium = 8, steel = 1.5, titanium = 0.4, nickel = 0.2, copper_wire = 0.4, solar_panel = 60, integrated_circuit = 20000, processor = 60, lamp_oil = 110, gold = 0.0002 }
+hours = { tending = 160000, judging = 80000 }
+craft = "fitter"
+electric_kwh = 400000
+plant = "aircraft_works"
+runs_a_year = 17
+wears = { tools = 0.7 }
+days = 200
+knows = ["satellite", "web", "lithium_battery", "computer_works"]
+mark = "unchecked"
+source = "from memory: made in rows, and the rocket's lower part comes back"
+
+[[good]]
+key = "optical_fibre"
+family = "message"
+measure = "tonne"
+weight_kg = 1000
+bulk_m3 = 3
+travels = "boxed"
+common = 1990
+wikipedia = "Optical fiber"
+mark = "unchecked"
+source = "from memory: some 15,000 km of single fibre with its coat"
+
+[[recipe]]
+key = "optical_fibre.drawn"
+makes = { optical_fibre = 1 }
+takes = { quartz_sand = 1.3, coke = 0.5, hydrochloric_acid = 0.5, polyethylene = 0.65 }
+hours = { tending = 1100, judging = 90 }
+craft = "machine_hand"
+heat_mj = 60000
+heat_c = 1900
+fuels = ["natural_gas", "hydrogen", "electricity"]
+electric_kwh = 45000
+plant = "electronics_hall"
+runs_a_year = 840
+days = 10
+knows = ["optical_fibre"]
+mark = "unchecked"
+source = "from memory: glass laid down out of a vapour, then drawn thin as a hair"
+
+[[good]]
+key = "network_gear"
+family = "message"
+measure = "piece"
+weight_kg = 9
+bulk_m3 = 0.03
+travels = "boxed"
+lasts_years = 7
+common = 1995
+wikipedia = "Networking hardware"
+mark = "unchecked"
+source = "from memory: a switch, a router or a small mast's radio, for some fifty lines"
+
+[[recipe]]
+key = "network_gear.works"
+makes = { network_gear = 1 }
+takes = { steel = 0.006, aluminium = 0.0015, polyethylene = 0.001, copper_wire = 0.0008, integrated_circuit = 150, memory_chip = 8, microprocessor = 3, gallium = 0.0000001 }
+hours = { tending = 6, judging = 3 }
+craft = "machine_hand"
+electric_kwh = 30
+plant = "electronics_hall"
+runs_a_year = 110000
+knows = ["integrated_circuit", "microprocessor", "telephone"]
+mark = "unchecked"
+source = "from memory"

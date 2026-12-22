@@ -1,0 +1,169 @@
+//! What is given about towns, streets and houses and does not follow from anything else.
+
+base::givens! { pub GIVENS:
+    // What a market costs and what it saves. The same sum plans the old country, founds a
+    // town and ends one.
+    /// Hands without whom nobody comes to a market: an inn, a smith, a baker, a carrier, a
+    /// clerk who sees to the weights.
+    MARKET_HANDS = 24.0, "hands", Chosen, "a guess at the smallest market towns of England; two or three to each of ten trades";
+    /// Journeys to market a year for each head, one of a household going for all.
+    MARKET_TRIPS = 6.0, "journeys a head a year", Chosen, "a household of four or five goes every second week";
+    /// Tonnes that each head in the country sends to market and fetches from it in a year.
+    TONNES_A_HEAD = 1.0, "t a year", Unchecked, "half a tonne of corn sold, the rest fuel, salt, iron, cloth and beasts";
+    /// How fast people walk on a dirt road.
+    WALKS_KMH = 4.3, "km/h", Unchecked, "the walker of facts/ways.toml on a dirt road";
+    /// Hours of one carter for a tonne and a kilometre where nobody knows a price yet.
+    CART_HOURS = 1.0, "h/t km", WorkedOut, "a cart of 0.4 t at 2.9 km an hour, facts/ways.toml, is 0.86; the rest is the horse";
+    /// Hours for a tonne of something that cannot be followed to the ground: fetched, cut to
+    /// size and brought.
+    PLAIN_HOURS = 30.0, "h/t", Chosen, "used on the first day only, when nothing has a price";
+    /// How much longer a road is than the flight of a crow.
+    WINDS = 1.25, "ratio", Unchecked, "usual for country roads";
+    /// Beyond this nobody goes to market and home again.
+    FAR_KM = 30.0, "km", Chosen, "a long day's walk there, a night, and back";
+    /// What an hour on the way is worth beside an hour's pay.
+    HOUR_WORTH = 0.4, "ratio", Unchecked, "transport studies put it between a third and a half";
+    /// People who live from the work of one pair of hands.
+    HEADS_A_HAND = 2.2, "heads", Unchecked, "nine in twenty people worked for a living in England about 1800";
+    /// Years over which a market town that is no longer worth its keep is waited for.
+    LAST_YEARS = 5.0, "years", Chosen, "the inn is not shut in its first bad year";
+    /// Hours of common work for a tonne that a farmer must gain before going to another market.
+    CHANGES_FOR_HOURS = 1.0, "h/t", Chosen, "design page 14: not for a penny, which was about an hour's work in 1750";
+
+    // The old country
+    /// Food grown for each head in a year, with drink, seed for the garden and feed for the
+    /// working beasts.
+    EATS = 1.5, "million kcal", Unchecked, "three quarters of a million is a body's least, facts/people/wants.toml; the rest is beer, horses and loss";
+    /// Share of good level land under the plough in an old country.
+    PLOUGHED = 0.42, "share", Unchecked, "England about 1750 had a third under the plough, hills and heaths counted in";
+    /// Share of ploughed land that is sown in a year; the rest lies fallow.
+    SOWN = 0.67, "share", Unchecked, "one field in three lay fallow";
+    /// Food from the meat and milk of an ordinary hectare of old grassland.
+    GRASS_FEEDS = 0.35, "million kcal/ha", Unchecked, "from memory: a cow to a hectare and a half";
+    /// Share of the people of an old country who live in its towns.
+    IN_TOWNS = 0.22, "share", Unchecked, "England about 1750: a fifth to a quarter, small towns counted";
+    /// How much faster than its country a town grows: trade goes where trade is.
+    LARGE_DRAWS = 1.25, "power", Chosen, "by eye, so that the first town of twenty is four or five times the usual one";
+    /// People who have landed on new land.
+    LANDED = 4000.0, "people", Chosen, "design page 15: some thousands at one harbour";
+    /// A step lower than this parts nobody.
+    LEAST_BARRIER_M = 15.0, "m", Chosen, "a slope one walks up without noticing";
+    /// Share of the settlers who still live by the landing on the first day.
+    BY_THE_LANDING = 0.4, "share", Chosen, "a guess; the rest have gone to their fields";
+    /// From one village of an old country to the next.
+    VILLAGES_APART_KM = 2.4, "km", Unchecked, "England has a parish to every ten square kilometres and two villages in many; no field is then more than half an hour away";
+    /// Rooms on a hectare of a town of 1750.
+    ROOMS_A_HA = 250.0, "rooms/ha", Unchecked, "from memory of old town plans: two or three hundred people to a hectare";
+    /// What a great river parts, in metres of a hill that parts as much, for each metre of width.
+    RIVER_PARTS = 1.5, "m/m", Chosen, "a river of 200 m is as hard to cross as a hill of 300";
+    /// The same for the sea: more than any hill.
+    SEA_PARTS = 4000.0, "m", Chosen, "design page 15: at a sea first of all";
+    /// The same for a sky under which nothing grows.
+    SKY_PARTS = 250.0, "m", Chosen, "design page 15 has the turn of the climate last";
+
+    // What a place is worth beside plain farmland, as a share more
+    /// A ford, or the lowest bridge.
+    PULL_FORD = 0.35, "share", Chosen, "a guess; every traveller of a wide country comes by";
+    /// A sheltered shore.
+    PULL_HARBOUR = 0.6, "share", Chosen, "a guess; loads change hands there";
+    /// The mouth of a river.
+    PULL_MOUTH = 0.5, "share", Chosen, "a guess";
+    /// The place where barges have to stop.
+    PULL_HEAD = 0.45, "share", Chosen, "a guess";
+    /// Two rivers meeting.
+    PULL_MEETING = 0.3, "share", Chosen, "a guess";
+    /// Ore that shows at the surface.
+    PULL_ORE = 0.4, "share", Chosen, "a guess";
+    /// Water that turns mills.
+    PULL_MILLS = 0.25, "share", Chosen, "a guess";
+
+    // Houses
+    /// Rooms for each head on the first day.
+    ROOMS_A_HEAD = 0.9, "rooms", Unchecked, "a labourer's six in one room, a farmer's four in five";
+    /// How much dearer a room gets with each storey above the fewest a house is built with.
+    STOREY_DEARER = 0.04, "share", Unchecked, "thicker walls below, stairs, and everything carried up";
+    /// Warmth to which a room is kept while it is heated.
+    WARM_C = 16.0, "°C", Unchecked, "older people's memory of British homes before central heating";
+    /// Warmth that a room of a brick cottage loses for each degree.
+    ROOM_LOSES = 70.0, "W/°C", Unchecked, "a cottage of three rooms about 200";
+    /// Share of the hours and rooms that are heated.
+    HEATED = 0.25, "share", Unchecked, "one fire in the evening";
+    /// Between day and night where it rains all the year, and how much more where it never does.
+    SWING_WET_C = 7.0, "°C", Unchecked, "Singapore";
+    /// What a dry month adds to it.
+    SWING_DRY_C = 9.0, "°C", Unchecked, "Yazd has some 16 between noon and dawn";
+    /// Warmer than this by day one rests and works badly.
+    HOT_DAY_C = 27.0, "°C", Unchecked, "where comfort tables put the end of comfort in still air";
+    /// Warmer than this one sleeps badly.
+    HOT_NIGHT_C = 24.0, "°C", Unchecked, "from memory of studies of sleep in warm nights";
+    /// How much the sun on roof and walls warms a shut house.
+    SUN_C = 5.0, "°C", Unchecked, "a guess for a light roof";
+    /// Tonnes on a square metre that hold back half of the swing of the day.
+    HOLDS_T_M2 = 1.5, "t/m2", Unchecked, "walls of half a metre of clay";
+    /// Hours of rest and work lost in a room for each degree too hot over a month.
+    HOT_HOURS = 6.0, "h", Chosen, "a guess: a quarter of an hour a day";
+    /// Hours to fetch a gigajoule that stays in the room from the woods, where nobody sells
+    /// fuel.
+    FETCHED_HOURS = 12.0, "h/GJ", Unchecked, "half a tonne of green wood on an open fire: felled, split and carried";
+    /// Share of rooms that stand empty between two tenants when nothing is amiss.
+    EMPTY_USUAL = 0.05, "share", Unchecked, "three weeks in a year";
+    /// Weeks a landlord thinks it usual to wait for a tenant.
+    WAITS_WEEKS = 5.0, "weeks", Unchecked, "the same three weeks, and finding out about them";
+    /// Hours of common work asked for a room and a month where nobody ever let one and
+    /// nobody can say what building one costs.
+    FIRST_RENT = 20.0, "h a month", Unchecked, "a labourer of 1750 paid about a tenth of what he earned for his room";
+    /// The least share of a house that its builder pays with coin of their own.
+    OWN_LEAST = 0.33, "share", Unchecked, "a mortgage was two thirds of a house's worth";
+    /// Share of what they can spare that people put into one row of houses.
+    PUTS_IN = 0.5, "share", Chosen, "nobody lays out all they have at once";
+    /// Share of a council's coin that it puts into homes when rooms are short.
+    COUNCIL_PUTS = 0.1, "share", Chosen, "a guess; its streets and its poor come first";
+    /// How differently people reckon the same bill, and how differently patient they are.
+    DIFFER = 0.15, "spread", Chosen, "a guess: two in three within a seventh";
+    /// How differently patient people are.
+    PATIENCE_DIFFERS = 0.3, "spread", Chosen, "Stella, 22 Dec 2026: patience differs from person to person; how much is a guess";
+    /// Hours to take down a house, for each square metre of its floors.
+    DOWN_HOURS_M2 = 3.0, "h/m2", Unchecked, "a quarter of what fitting it out took";
+    /// Months of living that somebody keeps in the house before they build another.
+    KEEPS_MONTHS = 3.0, "months", Chosen, "a guess: a quarter of a year";
+    /// Of what lies in an owner's purse, the part they would put into new houses where their
+    /// old ones stand.
+    PUTS_AGAIN = 0.75, "share", Chosen, "a guess: they have the rents of the others to live on";
+    /// Rooms that are being built count in full if they will be ready within so long.
+    COUNTS_WITHIN = 1.0, "years", Chosen, "treaty 33: what will come within a year";
+    /// Years after which a house counts as old before the law.
+    OLD_YEARS = 100.0, "years", Chosen, "what most countries protect is older than living memory";
+
+    // Streets
+    /// The shortest street anybody lays out.
+    STREET_LEAST_M = 60.0, "m", Chosen, "five houses on each side";
+    /// The longest laid out at once.
+    STREET_MOST_M = 500.0, "m", Chosen, "ten minutes there and back; longer ones are two streets";
+    /// Steeper than this a level row is not laid out.
+    EVEN_SLOPE = 0.06, "ratio", Unchecked, "about what a horse and cart like";
+    /// Years after which a street without houses is a path in the grass.
+    GROWN_OVER = 10.0, "years", Chosen, "a guess";
+    /// Houses at once that one builder puts up as a row, with one string.
+    ROW_FROM = 12.0, "houses", Chosen, "a guess: six on each side";
+    /// Houses at once for which a surveyor is as good as certain to be sent for.
+    SURVEYED_FROM = 120.0, "houses", Chosen, "a guess: an estate";
+    /// How likely that is at the most: some owners never ask one.
+    SURVEYED_MOST = 0.8, "share", Chosen, "a guess";
+    /// Of streets for people on wheels, those that lead nowhere.
+    LEADS_NOWHERE = 0.4, "share", Chosen, "a guess: about two in five streets of an estate of the 1960s";
+    /// Years in which a town is young, and lays out its streets by a plan.
+    YOUNG_YEARS = 60.0, "years", Chosen, "a guess: two generations";
+    /// Journeys to work, market and school in a year, for each head in a town.
+    TOWN_TRIPS = 300.0, "journeys a head a year", Unchecked, "most days one, there and back";
+    /// Share of the days' journeys that go to the shops, the school and the church in the
+    /// middle, wherever people work.
+    TO_THE_MIDDLE = 0.33, "share", Unchecked, "travel surveys: a third to a half of journeys are for work";
+    /// Part of every way that is walked, though a tram runs.
+    STILL_WALKED = 0.12, "share", Unchecked, "five minutes to the stop on a way that would take forty";
+    /// Times as fast as walking at which streets are laid out for wheels.
+    WHEELED = 2.5, "ratio", Chosen, "faster than a tram and slower than a car";
+
+    // Ground
+    /// Years for which ground under a works is let.
+    LEASE_YEARS = 21.0, "years", Unchecked, "leases of 21 years were usual in English mill towns; 99 for whole estates";
+}

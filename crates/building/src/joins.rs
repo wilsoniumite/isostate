@@ -1,0 +1,166 @@
+//! Tying a place to the net of ways. The carts that brought the bricks have worn a track,
+//! so the last stretch from a gate or a station to the nearest road costs nobody anything.
+//! If traffic comes, somebody will pave it.
+
+use crate::project::tag;
+use crate::{Building, SELF, prices, roads};
+use base::geo::Bounds;
+use base::*;
+use board::{Look, Tray};
+use facts::Medium;
+use land::{Land, SiteUse};
+use serde::{Deserialize, Serialize};
+use ways::{LineAsk, LinePlan, NodeWhat, WayAct, WayDone, WayRefused};
+
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
+pub enum Place {
+    Node(NodeId),
+    Town(TownId),
+    /// Needs a node of its own.
+    New(Spot, NodeWhat),
+    /// A spot in the middle of a link, where the net has to branch.
+    On(LinkId, Spot),
+    /// A node that somebody has just put there.
+    At(Spot),
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub struct Join {
+    pub id: u32,
+    pub from: Place,
+    pub to: Place,
+    /// Of the climb, how much is left for the carter: less than all where a crane lifts.
+    pub climbs: f32,
+    pub asked: Day,
+    pub tries: u8,
+}
+
+/// Room for the tags of joins, well away from those of projects.
+const BASE: u32 = 1 << 24;
+
+impl Building {
+    /// A new thing with a gate wants to be reached.
+    pub(crate) fn join_to_net(&mut self, look: &Look, at: Spot, what: NodeWhat) {
+        let near = look.ways.nearest(at);
+        let far = near.and_then(|n| look.ways.nodes.get(n)).map_or(f64::INFINITY, |n| n.at.far(at));
+        if far < 2.0 { return; }
+        let to = self.nearest_on_road(look, at, far).or(near.map(Place::Node));
+        let Some(to) = to else { return };
+        self.join(look.day, Place::New(at, what), to, 1.0);
+    }
+
+    pub(crate) fn join(&mut self, day: Day, from: Place, to: Place, climbs: f32) {
+        if from == to { return; }
+        self.joined += 1;
+        self.joins.push(Join { id: self.joined, from, to, climbs, asked: day - 100, tries: 0 });
+    }
+
+    /// The nearest spot on a road, if it is a good deal nearer than any node.
+    fn nearest_on_road(&self, look: &Look, at: Spot, node_far: f64) -> Option<Place> {
+        let around = Bounds::of(&[at]).grown(node_far.min(4000.0) * 0.7);
+        look.ways
+            .links_in(&around, look.day)
+            .into_iter()
+            .filter_map(|id| {
+                let l = &look.ways.links[id];
+                let kind = look.facts.way_kinds.get(l.kind)?;
+                if kind.medium != Medium::Road || roads::is_fenced(kind) || l.closed.is_some() { return None; }
+                let (spot, along, far) = l.line.nearest(at)?;
+                // Not beside its ends: those are nodes already.
+                (along > 50.0 && l.length_m - along > 50.0 && far < node_far * 0.7).then_some((far, id, spot))
+            })
+            .min_by(|a, b| a.0.total_cmp(&b.0).then(a.1.cmp(&b.1)))
+            .map(|(_, id, spot)| Place::On(id, spot))
+    }
+
+    /// Carries every join a step further.
+    pub(crate) fn go_on_joining(&mut self, look: &Look, tray: &mut Tray) {
+        let day = look.day;
+        self.joins.retain_mut(|j| {
+            // One answer a day at most; a step that was not answered is asked again.
+            if day - j.asked < 2 { return true; }
+            j.asked = day;
+            j.tries += 1;
+            if j.tries > 12 { return false; }
+            let a = node_of(look, tray, &mut j.from, BASE + j.id * 4);
+            let b = node_of(look, tray, &mut j.to, BASE + j.id * 4 + 1);
+            let (Some(a), Some(b)) = (a, b) else { return true };
+            if a == b { return false; }
+            let (from, to) = (look.ways.nodes[a].at, look.ways.nodes[b].at);
+            let Some(mut plan) = track(look, from, to) else { return false };
+            plan.climb_m = plan.climb_m.map(|c| c * j.climbs);
+            tray.way(SELF, tag::OTHER, WayAct::Open { plan: Box::new(plan), ends: [a, b], owner: Party::Nobody, lanes: 1 });
+            false
+        });
+    }
+
+    pub(crate) fn join_answer(&mut self, answer: &Result<WayDone, WayRefused>, which: u32) {
+        if which < BASE { return; }
+        let (id, end) = ((which - BASE) / 4, (which - BASE) % 4);
+        let Some(j) = self.joins.iter_mut().find(|j| j.id == id) else { return };
+        let place = if end == 0 { &mut j.from } else { &mut j.to };
+        match (answer, *place) {
+            (Ok(WayDone::Node(n)), _) => *place = Place::Node(*n),
+            (Ok(WayDone::Two(..)), Place::On(_, spot)) => *place = Place::At(spot),
+            // The link has gone or has been cut since: any node near by will do.
+            (Err(_), Place::On(_, spot)) => *place = Place::At(spot),
+            _ => return,
+        }
+        // There is news: it can go on tomorrow.
+        j.asked = j.asked - 100;
+    }
+}
+
+/// The node of a place, or the act that makes it one.
+fn node_of(look: &Look, tray: &mut Tray, place: &mut Place, which: u32) -> Option<NodeId> {
+    match *place {
+        Place::Node(n) => Some(n),
+        Place::Town(t) => look.board.towns.get(t).filter(|_| prices::stands(look, t)).map(|t| t.node),
+        Place::At(spot) => look.ways.nearest(spot),
+        Place::New(at, what) => {
+            tray.way(SELF, which, WayAct::Node { at, what });
+            None
+        }
+        Place::On(link, at) => {
+            tray.way(SELF, which, WayAct::Branch { link, at });
+            None
+        }
+    }
+}
+
+/// The track that carts wear between two spots.
+pub fn track(look: &Look, from: Spot, to: Spot) -> Option<LinePlan> {
+    let kind = roads::cart_kind(look)?;
+    let ask = LineAsk { kind, from, to, use_km: 0.0, use_m_up: 0.0, reuse: true, most: f64::INFINITY, known: Vec::new() };
+    // Nobody pays for it, so nobody's prices matter: carters go where it is easy.
+    look.ways.find_line(look.land, look.facts, &ask, &ByFoot { land: look.land, day: look.day })
+}
+
+/// What a carter who breaks a track minds: length, work with the spade, and other people's
+/// walls. He goes round a yard and round a row of houses, and down a street if there is one.
+struct ByFoot<'a> { land: &'a Land, day: Day }
+
+/// How far from the middle of a street its houses and gardens begin and end.
+const STREET_M: f64 = 5.0;
+const PLOTS_M: f64 = 30.0;
+
+impl ways::LinePrices for ByFoot<'_> {
+    fn dig(&self, _: RockId) -> f64 { 5.0 }
+    fn fill(&self) -> f64 { 3.0 }
+    fn metre(&self, _: WayKindId) -> f64 { 1.0 }
+    fn crossing(&self, _: BuildId, high_m: f64) -> f64 { 100.0 + 20.0 * high_m }
+    fn ground(&self, at: Spot) -> Option<f64> {
+        // In the measure of the rest: a metre of track is 1, so a yard is as far round as one
+        // cares to go.
+        const FIELD: f64 = 0.02;
+        const GARDENS: f64 = 10.0;
+        let here = Bounds { lo: at, hi: at };
+        let in_a_yard = |id: &SiteId| { let s = &self.land.sites[*id]; !matches!(s.what, SiteUse::Way(_)) && s.edge.holds(at) };
+        if self.land.sites_in(&here, self.day).iter().any(in_a_yard) { return None; }
+        let built_on = |id: &StreetId| {
+            let s = &self.land.streets[*id];
+            !s.houses.is_empty() && s.line.nearest(at).is_some_and(|n| n.2 > STREET_M && n.2 < PLOTS_M)
+        };
+        Some(if self.land.streets_in(&here.grown(PLOTS_M), self.day).iter().any(built_on) { GARDENS } else { FIELD })
+    }
+}

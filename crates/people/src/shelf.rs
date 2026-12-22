@@ -1,0 +1,461 @@
+//! The town's shops as its households see them: what each good costs for a unit of the
+//! want it serves, how surely it can be had, and what a further unit of each want costs.
+//!
+//! Many goods serve one want, and each is bought on a market day of its own. So that every
+//! market can be asked by itself, the town adds up once what all its groups would
+//! otherwise add up again and again:
+//!
+//! * a good **pulls** by its price for one unit of the want, `unit ^ -swaps`. Its share of
+//!   the units is its pull beside the pull of everything else on sale. Units add up as
+//!   they are, so nobody grows fat on variety;
+//! * the least a body needs is looked for in its cheapest form, so there the pull counts
+//!   three times over (its cube);
+//! * what is not for sale pulls nothing. The coin goes to what can be had, or stays.
+//!
+//! What a single group adds is only how much of the want it can afford ([`crate::purse`])
+//! and which of the goods it has no stove or wire for.
+
+use crate::given::*;
+use crate::kit::{Gate, Kit};
+use crate::town::Ctx;
+use base::*;
+use board::Look;
+use facts::Ware;
+use serde::{Deserialize, Serialize};
+
+/// Prices for which a buyer works out what it would take, beside the last price seen. Each
+/// stands to the next as the root of two, about.
+pub(crate) const RUNGS: [f64; 4] = [1.97, 1.39, 0.98, 0.69];
+/// A bid is a stair, and a want is a slope. The amount worked out for a rung holds from half
+/// way to the rung below up to half way to the one above, so it is written down at that
+/// price: the rung times the fourth root of two.
+pub(crate) const UP_TO: f64 = 1.19;
+
+/// One good on the town's shelves.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Serialize, Deserialize)]
+pub(crate) struct Offer {
+    /// Pounds a measure when it was last for sale. Nought: never.
+    pub price: f64,
+    /// Pounds for a unit of its main want, with what it uses up and what it wears.
+    pub unit: f64,
+    pub pull: f64,
+    /// The share of those who asked for it that got it. Nought: not for sale.
+    pub sure: f64,
+    /// Pounds a year that a usual home here would save on fuel or light if it had this.
+    pub gain: f64,
+    pub since: Option<Day>,
+    pub last: Option<Day>,
+    /// A household comes for it once in so many weeks.
+    pub every: u8,
+    /// Which of the wants it serves it is bought for here, by place in `HomeGood::serves`.
+    pub main: u8,
+}
+
+/// Everything that serves one want.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Serialize, Deserialize)]
+pub(crate) struct Aisle {
+    pub pull: f64,
+    pub pull_least: f64,
+    cost: f64,
+    cost_least: f64,
+    /// Pounds for one more unit, bought as people like it, and in its cheapest form.
+    pub more: f64,
+    pub least: f64,
+    pub ln_more: f64,
+    /// How the cold of this town and of this week changes the want, beside a cool country
+    /// and beside the mean of the year.
+    pub cold: f64,
+    pub season: f64,
+    /// Its share of what the town's households spend.
+    pub part: f64,
+}
+
+impl Aisle {
+    pub fn open(&self) -> bool {
+        self.more > 0.0
+    }
+}
+
+#[derive(Clone, Debug, Default, Serialize, Deserialize)]
+pub(crate) struct Shelf {
+    pub offers: Vec<Offer>,
+    pub aisles: Vec<Aisle>,
+    /// On which day of the week each ware meets here, by [`WareId`].
+    pub weekday: Vec<u8>,
+    /// The goods of a home that meet on each day, the most needed first.
+    pub meets: [Vec<u16>; 7],
+    /// Pounds for a room for a month.
+    pub rent: f64,
+    /// Pounds a year for the least a grown person can live on here, room and all.
+    pub bare: f64,
+}
+
+/// What a household would take of one good at each of four prices. Worked out once for the
+/// whole town on the good's market day.
+#[derive(Clone, Copy, Debug)]
+pub(crate) struct Steps {
+    pub price: [f64; 4],
+    /// Pounds a year for having one measure.
+    pub yearly: [f64; 4],
+    pub ln_more: [f64; 4],
+    /// Pounds for a unit in the cheapest form.
+    pub least: [f64; 4],
+    pull: [f64; 4],
+    all: [f64; 4],
+    all_least: [f64; 4],
+    sum: f64,
+    sum_least: f64,
+    /// Whether it does anything for its want today: a lamp without current does not.
+    pub serves: bool,
+    /// How many still ask for something that has not been here for a while.
+    pub memory: f64,
+}
+
+impl Steps {
+    /// The share of the units of its want that this good gives at the n-th price, to a
+    /// group for which it is `open` and which cannot use so much of the rest.
+    pub fn share(&self, n: usize, open: f64, miss: f64) -> f64 {
+        let own = open * self.pull[n];
+        if own > 0.0 { own / (self.all[n] - miss * self.sum).max(own) } else { 0.0 }
+    }
+    pub fn share_least(&self, n: usize, open: f64, miss: f64) -> f64 {
+        let own = open * cube(self.pull[n]);
+        if own > 0.0 { own / (self.all_least[n] - miss * self.sum_least).max(own) } else { 0.0 }
+    }
+}
+
+pub(crate) fn cube(x: f64) -> f64 {
+    x * x * x
+}
+
+impl Shelf {
+    /// Reads the prices that were made yesterday, and adds everything up again.
+    pub fn refresh(&mut self, ctx: &Ctx, town: TownId, warmth: &[f32; 12]) {
+        if self.offers.len() != ctx.kit.goods.len() || self.weekday.len() != ctx.look.facts.wares.len() {
+            self.begin(ctx, town);
+            for h in 0..self.offers.len() {
+                self.read(ctx, town, h);
+            }
+        } else {
+            let yesterday = (ctx.day - 1).of_week() as usize;
+            for n in 0..self.meets[yesterday].len() {
+                let h = self.meets[yesterday][n] as usize;
+                self.read(ctx, town, h);
+            }
+        }
+        self.weather(ctx, warmth);
+        self.add_up(ctx, town);
+    }
+
+    fn begin(&mut self, ctx: &Ctx, town: TownId) {
+        let (kit, wares) = (ctx.kit, ctx.look.facts.wares.len());
+        self.offers = kit.goods.iter().map(|g| Offer { every: 4, main: g.first, ..Offer::default() }).collect();
+        let part = 1.0 / kit.wants.len().max(1) as f64;
+        self.aisles = vec![Aisle { cold: 1.0, season: 1.0, part, ..Aisle::default() }; kit.wants.len()];
+        // The market day of a ware in a town never changes, so it is looked up once.
+        self.weekday = vec![0; wares];
+        for ware in (0..wares).map(WareId::new) {
+            for ahead in 0..7 {
+                let look = Look { day: ctx.day + ahead, ..ctx.look };
+                if look.meets(town, ware) {
+                    self.weekday[ware.index()] = look.day.of_week() as u8;
+                    break;
+                }
+            }
+        }
+        self.meets = Default::default();
+        for (h, g) in kit.goods.iter().enumerate() {
+            self.meets[self.weekday[g.ware.index()] as usize].push(h as u16);
+        }
+        let order = |h: &u16| (kit.goods[*h as usize].serves.iter().map(|(w, _)| kit.wants[*w].order).min().unwrap_or(u32::MAX), *h);
+        for day in &mut self.meets {
+            day.sort_by_key(order);
+        }
+    }
+
+    pub fn meets_today(&self, ctx: &Ctx, ware: WareId) -> bool {
+        self.weekday.get(ware.index()).is_some_and(|d| *d as i32 == ctx.day.of_week())
+    }
+
+    fn read(&mut self, ctx: &Ctx, town: TownId, h: usize) {
+        let line = &ctx.look.board.wares[(town, ctx.kit.goods[h].ware)];
+        // A source that nobody needed last week is as good as a price: somebody can buy there.
+        let seen = line.price.or(line.next).filter(|p| p.0 > 0);
+        let o = &mut self.offers[h];
+        match seen {
+            Some(p) => {
+                o.price = p.to_f64();
+                o.since = o.since.or(Some(ctx.day));
+                o.last = Some(ctx.day);
+                let (sold, unmet) = (line.sold.to_f64(), line.unmet.to_f64());
+                o.sure = if unmet > 0.0 && sold > 0.0 { sold / (sold + unmet) } else { 1.0 };
+            }
+            None => o.sure = 0.0,
+        }
+        self.judge(ctx, h);
+    }
+
+    /// What a unit of its want costs from this good, and how strongly it pulls by that.
+    fn judge(&mut self, ctx: &Ctx, h: usize) {
+        let mut o = self.offers[h];
+        if o.price > 0.0
+            && let Some((w, _)) = self.main(ctx.kit, h)
+        {
+            match self.unit(ctx, h, o.price) {
+                Some(unit) => {
+                    o.unit = unit;
+                    o.pull = self.pull(ctx, w, unit) * self.liking(ctx, &o, ctx.kit.goods[h].novelty);
+                }
+                // What it runs on cannot be had here, so it is only a thing to look at.
+                None => o.sure = 0.0,
+            }
+        }
+        self.offers[h] = o;
+    }
+
+    /// The want a good is bought for here, and how many units one measure gives of it.
+    pub fn main(&self, kit: &Kit, h: usize) -> Option<(usize, f64)> {
+        kit.goods[h].serves.get(self.offers[h].main as usize).copied()
+    }
+
+    fn pull(&self, ctx: &Ctx, want: usize, unit: f64) -> f64 {
+        maths::pow(unit.max(1e-9), -ctx.kit.wants[want].swaps)
+    }
+
+    /// A small liking for finished things while they are new in a town (design page 9).
+    fn liking(&self, ctx: &Ctx, o: &Offer, novelty: bool) -> f64 {
+        match o.since {
+            Some(since) if novelty => {
+                let left = 1.0 - ctx.day.years_since(since) / ctx.given(&NEW_YEARS);
+                1.0 + ctx.given(&NEW_LIKING) * left.max(0.0)
+            }
+            _ => 1.0,
+        }
+    }
+
+    /// Pounds a year for having one measure: its wear and the wait for what was paid, or
+    /// its price if it is used up, and everything it uses. None where something it uses is
+    /// not for sale.
+    fn yearly(&self, ctx: &Ctx, h: usize, price: f64) -> Option<f64> {
+        let g = &ctx.kit.goods[h];
+        let mut sum = if g.lasts > 0.0 { price * (1.0 / g.lasts + ctx.given(&cost::WAITING)) } else { price };
+        for &(slot, much) in &g.uses {
+            let o = &self.offers[ctx.kit.slots[slot as usize] as usize];
+            if o.sure <= 0.0 {
+                return None;
+            }
+            sum += o.price * much;
+        }
+        Some(sum)
+    }
+
+    /// Pounds for one unit of the main want. What gives several things at once (a radio:
+    /// news and music) bears its cost for each by what each is worth here.
+    fn unit(&self, ctx: &Ctx, h: usize, price: f64) -> Option<f64> {
+        let (w, much) = self.main(ctx.kit, h)?;
+        let yearly = self.yearly(ctx, h, price)?;
+        let own = self.aisles[w].more;
+        if own <= 0.0 {
+            return Some(yearly / much);
+        }
+        let all: f64 = ctx.kit.goods[h].serves.iter().map(|&(b, n)| n * self.aisles[b].more).sum();
+        Some(yearly * own / all)
+    }
+
+    /// The cold of this week in this town, beside a cool country's year.
+    fn weather(&mut self, ctx: &Ctx, warmth: &[f32; 12]) {
+        let (below, usual) = (ctx.given(&WARM_FROM), ctx.given(&USUAL_COLD));
+        let cold = |m: usize| (below - warmth[m] as f64).max(0.0) / usual;
+        let year = (0..12).map(cold).sum::<f64>() / 12.0;
+        let (m, t) = ctx.month;
+        let now = maths::lerp(cold(m), cold((m + 1) % 12), t);
+        for (aisle, want) in self.aisles.iter_mut().zip(&ctx.kit.wants) {
+            let b = want.by_cold;
+            aisle.cold = (1.0 - b) + b * year;
+            aisle.season = if aisle.cold > 0.0 { ((1.0 - b) + b * now) / aisle.cold } else { 1.0 };
+        }
+    }
+
+    fn add_up(&mut self, ctx: &Ctx, town: TownId) {
+        let kit = ctx.kit;
+        let line = &ctx.look.board.wares[(town, kit.rooms)];
+        if let Some(p) = line.price.or(line.next).or(line.slow).filter(|p| p.0 > 0) {
+            self.rent = p.to_f64();
+        }
+        for (w, want) in kit.wants.iter().enumerate() {
+            let mut sum = Aisle::default();
+            for &h in &want.goods {
+                let o = &self.offers[h as usize];
+                if o.sure <= 0.0 || o.pull <= 0.0 || self.main(kit, h as usize).is_none_or(|m| m.0 != w) {
+                    continue;
+                }
+                let (pull, least) = (o.pull * o.sure, cube(o.pull) * o.sure);
+                sum.pull += pull;
+                sum.cost += pull * o.unit;
+                sum.pull_least += least;
+                sum.cost_least += least * o.unit;
+            }
+            let a = &mut self.aisles[w];
+            (a.pull, a.cost, a.pull_least, a.cost_least) = (sum.pull, sum.cost, sum.pull_least, sum.cost_least);
+            (a.more, a.least) = if Some(w) == kit.room {
+                (self.rent * MONTHS, self.rent * MONTHS)
+            } else if sum.pull > 0.0 && sum.pull_least > 0.0 {
+                (sum.cost / sum.pull, sum.cost_least / sum.pull_least)
+            } else {
+                (0.0, 0.0)
+            };
+            a.ln_more = if a.more > 0.0 { maths::ln(a.more) } else { 0.0 };
+        }
+        self.bare = self.aisles.iter().zip(&kit.wants).map(|(a, w)| w.least * a.cold * a.least).sum();
+    }
+
+    /// Once a week: how often each good is worth a trip, and what a stove would save.
+    /// `each_home` holds the units of every want that a usual home here has in a year.
+    pub fn weekly(&mut self, ctx: &Ctx, each_home: &[f64]) {
+        let kit = ctx.kit;
+        let trips = ctx.given(&TRIPS);
+        for h in 0..self.offers.len() {
+            let g = &kit.goods[h];
+            // Lamp oil gives light and heat. It is bought for whichever would cost more to
+            // have another way, and the habit changes only when that is plain.
+            let worth = |n: usize| g.serves.get(n).map_or(0.0, |&(w, much)| much * self.aisles[w].more);
+            let now = self.offers[h].main as usize;
+            if let Some(best) = (0..g.serves.len()).max_by(|a, b| worth(*a).total_cmp(&worth(*b)).then(b.cmp(a)))
+                && worth(best) > 1.5 * worth(now)
+            {
+                self.offers[h].main = best as u8;
+                self.judge(ctx, h);
+            }
+            let mut every = SELDOM;
+            if let Some((w, _)) = self.main(kit, h) {
+                let (a, o) = (&self.aisles[w], &self.offers[h]);
+                let all = a.cost + if o.sure > 0.0 { 0.0 } else { o.pull * o.unit };
+                let part = if all > 0.0 { a.part * o.pull * o.unit / all } else { 0.0 };
+                if part * trips * SELDOM > 1.0 {
+                    every = (1.0 / (trips * part)).round().max(1.0);
+                }
+            }
+            // What runs a lamp or a horse, and a school, is paid for by the month.
+            if g.slot.is_some() || kit.schooling == Some(h as u16) {
+                every = every.min(4.0);
+            }
+            self.offers[h].every = every as u8;
+            self.offers[h].gain = 0.0;
+        }
+        for (w, want) in kit.wants.iter().enumerate() {
+            let all = self.aisles[w].pull;
+            if all <= 0.0 {
+                continue;
+            }
+            let index = |pull: f64| maths::pow(pull, -1.0 / want.swaps);
+            let with = index(all);
+            for &h in &want.gated {
+                let o = self.offers[h as usize];
+                let own = o.pull * o.sure;
+                if own <= 0.0 || self.main(kit, h as usize).is_none_or(|m| m.0 != w) {
+                    continue;
+                }
+                // With nothing else to turn to, the want would cost twice as much: a guess
+                // at what people give up when a want has a single source.
+                let without = if all - own > all * 1e-6 { index(all - own) } else { with * 2.0 };
+                for &gate in &kit.goods[h as usize].gates {
+                    if let Gate::Own(opener) = kit.gates[gate as usize] {
+                        self.offers[opener as usize].gain += (without - with) * each_home[w];
+                    }
+                }
+            }
+        }
+    }
+
+    /// What anybody would take of a good at four prices, before it is known who asks. None
+    /// for what has never been here or has been forgotten.
+    pub fn steps(&self, ctx: &Ctx, h: usize) -> Option<Steps> {
+        let o = self.offers[h];
+        let last = o.last?;
+        if o.price <= 0.0 {
+            return None;
+        }
+        // Nobody asks for what is made nowhere in reach. What was here a month ago is still
+        // asked for, by fewer each week, so that whoever could bring it hears of it.
+        let memory = if o.sure > 0.0 { 1.0 } else { maths::exp(-((ctx.day - last) as f64) / ctx.given(&FORGETS_DAYS)) };
+        if memory < 0.05 {
+            return None;
+        }
+        let mut s = Steps {
+            price: [0.0; 4],
+            yearly: [0.0; 4],
+            ln_more: [0.0; 4],
+            least: [0.0; 4],
+            pull: [0.0; 4],
+            all: [0.0; 4],
+            all_least: [0.0; 4],
+            sum: 0.0,
+            sum_least: 0.0,
+            serves: false,
+            memory,
+        };
+        let main = self.main(ctx.kit, h);
+        let liking = self.liking(ctx, &o, ctx.kit.goods[h].novelty);
+        for n in 0..4 {
+            let price = o.price * RUNGS[n];
+            s.price[n] = price;
+            let Some((w, _)) = main else { continue };
+            let (Some(unit), Some(yearly)) = (self.unit(ctx, h, price), self.yearly(ctx, h, price)) else { continue };
+            let a = &self.aisles[w];
+            let pull = self.pull(ctx, w, unit) * liking;
+            let rest = (a.pull - o.pull * o.sure).max(0.0);
+            let cost = (a.cost - o.pull * o.sure * o.unit).max(0.0);
+            s.serves = true;
+            (s.yearly[n], s.pull[n]) = (yearly, pull);
+            s.all[n] = rest + pull;
+            let rest_least = (a.pull_least - cube(o.pull) * o.sure).max(0.0);
+            let cost_least = (a.cost_least - cube(o.pull) * o.sure * o.unit).max(0.0);
+            s.all_least[n] = rest_least + cube(pull);
+            s.least[n] = (cost_least + cube(pull) * unit) / s.all_least[n].max(f64::MIN_POSITIVE);
+            s.ln_more[n] = maths::ln(((cost + pull * unit) / (rest + pull)).max(1e-12));
+            (s.sum, s.sum_least) = (a.pull, a.pull_least);
+        }
+        Some(s)
+    }
+
+    /// The price of a good here, or None while nobody sells it.
+    pub fn price(&self, h: usize) -> Option<f64> {
+        let o = self.offers.get(h)?;
+        (o.sure > 0.0 && o.price > 0.0).then_some(o.price)
+    }
+}
+
+const MONTHS: f64 = 12.0;
+/// Half a year between two trips for what is bought least often: a round for the reckoning,
+/// longer than any season of a want.
+const SELDOM: f64 = 26.0;
+
+/// The price of any good in a town, whether a home has a use for it or not. None while
+/// nobody sells it.
+pub(crate) fn price_of(ctx: &Ctx, town: TownId, good: GoodId) -> Option<f64> {
+    let line = &ctx.look.board.wares[(town, ctx.look.facts.ware(Ware::Good(good)))];
+    line.price.or(line.next).filter(|p| p.0 > 0).map(|p| p.to_f64())
+}
+
+/// What a group cannot use yet of what is on sale: for each want the share of the pull
+/// that is lost to it, and how much dearer the rest is than for a home that has everything.
+pub(crate) fn closed_to(kit: &Kit, shelf: &Shelf, open: impl Fn(&[u16]) -> f64, want: usize) -> (f64, f64, f64) {
+    let a = &shelf.aisles[want];
+    if a.pull <= 0.0 || kit.wants[want].gated.is_empty() {
+        return (0.0, 0.0, 1.0);
+    }
+    let (mut lost, mut lost_least, mut lost_cost) = (0.0, 0.0, 0.0);
+    for &h in &kit.wants[want].gated {
+        let o = &shelf.offers[h as usize];
+        if o.sure <= 0.0 || shelf.main(kit, h as usize).is_none_or(|m| m.0 != want) {
+            continue;
+        }
+        let shut = 1.0 - open(&kit.goods[h as usize].gates);
+        lost += shut * o.pull * o.sure;
+        lost_least += shut * cube(o.pull) * o.sure;
+        lost_cost += shut * o.pull * o.sure * o.unit;
+    }
+    let left = a.pull - lost;
+    let dear = if left > a.pull * 1e-9 && a.more > 0.0 { ((a.cost - lost_cost).max(0.0) / left / a.more).max(1e-6) } else { 1.0 };
+    ((lost / a.pull).min(1.0), (lost_least / a.pull_least).min(1.0), dear)
+}

@@ -1,0 +1,550 @@
+//! Having the ground: staking it out, buying out and clearing whoever stands there, being
+//! refused, going to court, and looking for another place.
+//!
+//! The order is: hear what everybody there wants; if somebody will not sell, wait for a
+//! court where the law has one; stake the outline; and only when the ground is staked, pay.
+//! So nobody is paid for ground that somebody else got first. And whoever lost a field to
+//! stakes that are pulled out again before they were paid has it back as it was.
+//!
+//! Every way that is more than a worn track holds its ground like a works does (treaty 41).
+//! What is built across one pays its owner for a new course.
+
+use crate::project::{Over, Phase, Project, tag};
+use crate::{begin, given, prices, roads};
+use base::*;
+use board::{Look, ProjectWhat, Tray};
+use books::{BookAct, Why};
+use facts::{RoomKind, Ware};
+use land::{Clears, GroundAct, GroundDone, GroundWork, Refused, SiteUse, Use};
+use serde::{Deserialize, Serialize};
+
+#[derive(Clone, Debug, Default, Serialize, Deserialize)]
+pub struct Ground {
+    /// Who stands there, for each piece of ground that is wanted.
+    pub works: Vec<GroundWork>,
+    /// Pounds to buy them out and clear up; and the share that a court takes on top.
+    pub pays: f64,
+    pub costs: f64,
+    pub needs_court: bool,
+    pub forced: bool,
+    /// A court has already said that it may.
+    pub may_force: bool,
+    /// Paid for and staked.
+    pub is_had: bool,
+    /// Whoever had works or yards there has been paid and has gone.
+    pub cleared: bool,
+    pub tries: u8,
+    /// Who held how much of the tracts under the stakes, and for what, before they were put
+    /// in.
+    pub before: Vec<(TractId, Use, Party, i64)>,
+    /// Somebody would not have a stake there. All of today's answers are heard first.
+    pub refused: Option<Said>,
+}
+
+/// An outline to be staked out.
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub struct Stake {
+    pub what: SiteUse,
+    pub edge: Ring,
+    pub gate: Spot,
+    pub level_m: f32,
+    pub site: Option<SiteId>,
+    /// A stretch of a line, held under this name only until the way is open and the ground
+    /// can be entered as that way's.
+    pub for_now: bool,
+    /// A site that is to grow to this outline.
+    pub grows: Option<SiteId>,
+    /// Walls that stood there half built and were bought. Their ground is paid for.
+    pub stood: bool,
+}
+
+/// Does the law let a court force a sale here?
+pub fn may_force(look: &Look, town: TownId) -> bool { prices::setting(look, town, "law.force_sale", 0.0) >= 1.0 }
+
+/// What everybody who stands there wants from somebody, and whether a court is needed for it.
+/// None when one of them will not sell and nobody can make them.
+pub fn price(look: &Look, town: TownId, works: &[GroundWork], who: Party) -> Option<(f64, bool)> {
+    let mut all = 0.0;
+    let mut court = false;
+    for w in works {
+        if w.clears.is_empty() { continue; }
+        if let Some(c) = cost::clearing_for(look, town, w, who, false) {
+            all += c;
+        } else if may_force(look, town) {
+            all += cost::clearing_for(look, town, w, who, true)?;
+            court = true;
+        } else {
+            return None;
+        }
+    }
+    Some((all, court))
+}
+
+/// Pounds for ground over which there is a right of way already, as a court would set them.
+pub fn right_of_way(look: &Look, town: TownId, works: &[GroundWork], who: Party) -> f64 {
+    works.iter().filter(|w| !w.clears.is_empty()).filter_map(|w| cost::clearing_for(look, town, w, who, true)).sum()
+}
+
+impl Project {
+    pub fn go_to_the_ground(&mut self, look: &Look, tray: &mut Tray) {
+        // Anything may have been built there since the plan was made.
+        let Some((pays, court)) = begin::asks(look, &self.plan, &self.ground.works) else {
+            return self.look_elsewhere(look, tray, Said::new("building.why.owner_refuses"));
+        };
+        self.ground.pays = pays;
+        self.ground.needs_court = court;
+        if court && !self.ground.forced && !self.ground.may_force {
+            self.ground.costs = look.given(&given::COURT_COSTS);
+            let days = look.luck(self.key, "how long the court takes").around(look.given(&given::COURT_DAYS), 0.3);
+            self.phase = Phase::Court { until: look.day + days as i32 };
+            self.why = Some(Said::new("building.waits.court"));
+            self.fresh = true;
+            return;
+        }
+        self.phase = Phase::Staking;
+        self.asked = look.day;
+        self.why = None;
+        self.fresh = true;
+        if self.clear_sites(look, tray) { return; }
+        self.ask_for_ground(look, tray);
+        self.if_all_is_had(look, tray);
+    }
+
+    /// Yards that have to go first: their holders are paid today, and the ground is staked
+    /// when they have left. True if there are any.
+    fn clear_sites(&mut self, look: &Look, tray: &mut Tray) -> bool {
+        if self.ground.cleared { return false; }
+        self.ground.cleared = true;
+        let me = self.party();
+        let mut goes: Vec<(SiteId, Party)> = Vec::new();
+        for c in self.ground.works.iter().flat_map(|w| &w.clears) {
+            let Clears::Site(id) = c else { continue };
+            let Some(s) = look.land.sites.get(*id).filter(|s| s.gone.is_none()) else { continue };
+            // A way is crossed and stays.
+            if matches!(s.what, SiteUse::Way(_)) || s.holder == me || s.holder == self.plan.for_whom { continue; }
+            if !goes.iter().any(|g| g.0 == *id) { goes.push((*id, s.holder)); }
+        }
+        for (id, holder) in &goes {
+            // Whatever comes of the rest of the ground, these walls are down.
+            tray.ground(me, tag::OTHER, GroundAct::Leave { site: *id, to: (Use::Idle, *holder) });
+            let worth = site_worth(look, self.town, *id, self.ground.forced);
+            self.ground.pays = (self.ground.pays - worth).max(0.0);
+            if let (Some(from), Some(to)) = (self.purse, prices::purse_of(look.books, *holder, self.town)) {
+                let most = Coin::from_f64(worth);
+                tray.book(me, tag::OTHER, BookAct::Pay { from, to, most, why: Why::Compensation });
+                self.spent += most;
+            }
+        }
+        for w in &mut self.ground.works { w.clears.retain(|c| !matches!(c, Clears::Site(id) if goes.iter().any(|g| g.0 == *id))); }
+        !goes.is_empty()
+    }
+
+    fn ask_for_ground(&mut self, look: &Look, tray: &mut Tray) {
+        self.note_holders(look);
+        for (i, s) in self.stakes.iter().enumerate() {
+            if s.site.is_some() { continue; }
+            let act = match s.grows {
+                Some(site) => GroundAct::Grow { site, edge: s.edge.clone() },
+                None => GroundAct::Take { holder: self.party(), what: s.what, edge: s.edge.clone(), gate: s.gate, level_m: s.level_m, town: Some(self.town) },
+            };
+            tray.ground(self.party(), tag::STAKE + i as u32, act);
+        }
+        if let ProjectWhat::Homes { street: None, plan, .. } = &self.plan.what {
+            if let Some(line) = self.new_street(look) {
+                tray.ground(self.party(), tag::STREET, GroundAct::LayStreet { town: self.town, line, plan: *plan });
+            }
+        }
+    }
+
+    /// Writes down who has the fields that are about to be staked out.
+    fn note_holders(&mut self, look: &Look) {
+        let mut tracts: Vec<TractId> = self.stakes.iter().filter(|s| s.site.is_none() && s.grows.is_none()).flat_map(|s| look.land.tracts_in(&s.edge)).collect();
+        tracts.sort_unstable();
+        tracts.dedup();
+        for t in tracts {
+            // Asked a second time: as it was at first.
+            if self.ground.before.iter().any(|b| b.0 == t) { continue; }
+            let Some(tract) = look.land.tracts.get(t) else { continue };
+            let theirs = tract.held.iter().filter(|h| h.holder != Party::Nobody && !matches!(h.what, Use::Site | Use::Way | Use::Water));
+            self.ground.before.extend(theirs.map(|h| (t, h.what, h.holder, h.m2)));
+        }
+    }
+
+    /// Pulls out stakes that nobody was paid for. The ground is nobody's for a moment, and
+    /// whoever has less of a tract now than before has the difference back.
+    pub fn give_back(&mut self, look: &Look, tray: &mut Tray) {
+        let me = self.party();
+        let mut any = false;
+        for s in &mut self.stakes {
+            if s.grows.is_some() { continue; }
+            let Some(site) = s.site.take() else { continue };
+            let to = if s.stood { self.plan.for_whom } else { Party::Nobody };
+            tray.ground(me, tag::OTHER, GroundAct::Leave { site, to: (Use::Idle, to) });
+            any |= !s.stood;
+        }
+        let before = std::mem::take(&mut self.ground.before);
+        if !any { return; }
+        for (tract, what, holder, had) in before {
+            let Some(t) = look.land.tracts.get(tract) else { continue };
+            let has: i64 = t.held.iter().filter(|h| (h.what, h.holder) == (what, holder)).map(|h| h.m2).sum();
+            if had > has { tray.ground(me, tag::OTHER, GroundAct::Turn { tract, from: (Use::Idle, Party::Nobody), to: (what, holder), m2: had - has }); }
+        }
+    }
+
+    /// A street for houses that were asked for without one: through the plot, or on from
+    /// the last street of the town.
+    fn new_street(&self, look: &Look) -> Option<Line> {
+        if let Some(p) = &self.plan.plot {
+            let r = &p.edge.0;
+            if r.len() < 3 { return None; }
+            let middle = p.edge.middle();
+            let far = r.iter().copied().max_by(|a, b| a.far(p.gate).total_cmp(&b.far(p.gate)).then(a.cmp(b)))?;
+            let long = p.gate.far(middle) * 2.0;
+            let end = p.gate.toward(middle, if long > 0.0 { p.gate.far(far) / long * 1.8 } else { 1.0 });
+            return Some(Line(vec![p.gate, middle, end]));
+        }
+        let ProjectWhat::Homes { count, .. } = &self.plan.what else { return None };
+        let town = look.board.towns.get(self.town)?;
+        let angle = look.luck(self.key, "which way the street goes").nth(self.ground.tries as i64).between(0.0, maths::TAU);
+        let from = town.middle.step(angle, begin::radius_m(look, self.town));
+        Some(Line(vec![from, from.step(angle, (*count as f64 * 5.0).max(40.0))]))
+    }
+
+    /// Asks again for what has had no answer, and gives up on a place after a few times.
+    pub fn stake_again(&mut self, look: &Look, tray: &mut Tray) {
+        let waited = look.day - self.asked;
+        if waited == 1 && self.stakes.iter().all(|s| s.site.is_none()) {
+            // The yards that stood there have gone since yesterday.
+            self.ask_for_ground(look, tray);
+        }
+        if waited >= 6 {
+            if self.ground.tries > 4 {
+                self.over = Some(Over::GivenUp(Said::new("building.why.no_ground")));
+                return;
+            }
+            self.ground.tries += 1;
+            self.asked = look.day;
+            self.ask_for_ground(look, tray);
+        }
+        self.if_all_is_had(look, tray);
+    }
+
+    /// One answer to the stakes. What follows from all of them is for [`Project::all_heard`].
+    pub fn staked(&mut self, tray: &mut Tray, i: usize, answer: &Result<GroundDone, Refused>) {
+        if self.phase != Phase::Staking {
+            // An answer that came after the place was given up: give the ground back.
+            if let Ok(GroundDone::Site(site)) = answer {
+                if !self.stakes.iter().any(|s| s.site == Some(*site)) {
+                    tray.ground(self.party(), tag::OTHER, GroundAct::Leave { site: *site, to: (Use::Idle, Party::Nobody) });
+                }
+            }
+            return;
+        }
+        let why = match answer {
+            Ok(GroundDone::Site(site)) => {
+                if let Some(s) = self.stakes.get_mut(i) { if s.site.is_none() { s.site = Some(*site); } }
+                return;
+            }
+            Ok(_) => return,
+            Err(Refused::Stands(_)) => "building.why.taken",
+            Err(Refused::UnderWater) => "building.why.under_water",
+            Err(_) => "building.why.no_ground",
+        };
+        self.ground.refused.get_or_insert(Said::new(why));
+    }
+
+    pub fn street_laid(&mut self, answer: &Result<GroundDone, Refused>) {
+        match answer {
+            Ok(GroundDone::Street(id)) => {
+                if let ProjectWhat::Homes { street, .. } = &mut self.plan.what { *street = Some(*id); }
+            }
+            _ => { self.ground.refused.get_or_insert(Said::new("building.why.no_ground")); }
+        }
+    }
+
+    /// Every answer of the day has come: is all of the ground there, or was a part refused?
+    pub fn all_heard(&mut self, look: &Look, tray: &mut Tray) {
+        if self.phase != Phase::Staking { return; }
+        match self.ground.refused.take() {
+            Some(why) => self.look_elsewhere(look, tray, why),
+            None => self.if_all_is_had(look, tray),
+        }
+    }
+
+    fn if_all_is_had(&mut self, look: &Look, tray: &mut Tray) {
+        if self.phase != Phase::Staking || self.stakes.iter().any(|s| s.site.is_none()) { return; }
+        if matches!(self.plan.what, ProjectWhat::Homes { street: None, .. }) { return; }
+        self.pay_for_ground(look, tray);
+        self.ground.is_had = true;
+        // What the player puts there needs no work.
+        self.phase = if self.stages.is_empty() { Phase::Ending(0) } else { Phase::Rising };
+        self.moved = look.day;
+        self.fresh = true;
+    }
+
+    /// Somebody stands there. For a works or a hall the next best plot near by; for a line
+    /// another line between the same ends.
+    fn look_elsewhere(&mut self, look: &Look, tray: &mut Tray, why: Said) {
+        self.give_back(look, tray);
+        self.ground.tries += 1;
+        self.ground.cleared = false;
+        let found = self.ground.tries <= 3 && begin::find_place_again(look, self);
+        if !found {
+            self.over = Some(Over::GivenUp(why));
+            return;
+        }
+        // The ground is another, so its bill is too.
+        if let Some(drawn) = self.draw(look) {
+            self.bill = drawn.coin + self.ground.pays;
+            self.upkeep = drawn.upkeep;
+            self.stages = drawn.stages;
+            self.made_of = drawn.made_of;
+        }
+        self.phase = Phase::Gathering;
+        self.asked = look.day - 2;
+        self.fresh = true;
+    }
+
+    /// Pays everybody who stood there, each by what they lose, and takes down their houses.
+    fn pay_for_ground(&mut self, look: &Look, tray: &mut Tray) {
+        if self.ground.works.is_empty() { return; }
+        let Some(purse) = self.purse else { return };
+        let me = self.party();
+        let mut dues: Vec<(Party, f64)> = Vec::new();
+        // What wheels wear goes between the hedges and is counted by the measure. A made road
+        // is staked out, or entered with its outline when it opens.
+        let by_measure = match &self.plan.what {
+            ProjectWhat::Way { line, .. } => look.facts.way_kinds.get(line.kind).is_some_and(|k| !roads::holds_ground(k)),
+            _ => false,
+        };
+        for w in &self.ground.works {
+            for c in &w.clears {
+                match c {
+                    Clears::Field { tract, what, m2, holder } => {
+                        dues.push((*holder, field_worth(look, self.town, *tract, *m2)));
+                        if by_measure {
+                            tray.ground(me, tag::OTHER, GroundAct::Turn { tract: *tract, from: (*what, *holder), to: (Use::Way, self.plan.for_whom), m2: *m2 });
+                        }
+                    }
+                    Clears::Houses { street, count } => {
+                        for (owner, build, built, n) in worst_houses(look, *street, *count) {
+                            dues.push((owner, n as f64 * house_worth(look, self.town, build)));
+                            tray.ground(me, tag::OTHER, GroundAct::Unhouse { street: *street, build, built, count: n });
+                        }
+                    }
+                    Clears::Site(id) => {
+                        // Each by what was reckoned for it: a works by its walls, a road by
+                        // the new course it has to be given.
+                        let Some(s) = look.land.sites.get(*id) else { continue };
+                        dues.push((s.holder, site_worth(look, self.town, *id, true)));
+                    }
+                }
+            }
+        }
+        let theirs = |p: Party| p != Party::Nobody && p != me && p != self.plan.for_whom;
+        let weights: Vec<f64> = dues.iter().map(|d| if theirs(d.0) { d.1.max(0.01) } else { 0.0 }).collect();
+        let shares = share_out(Coin::from_f64(self.ground.pays).0, &weights);
+        // One payment to each, not one for every hedge.
+        let mut each: Vec<(Party, Coin)> = dues.iter().zip(shares).map(|(d, c)| (d.0, Coin(c))).filter(|d| d.1.is_some()).collect();
+        each.sort_by_key(|e| e.0);
+        each.dedup_by(|b, a| {
+            let same = a.0 == b.0;
+            if same { a.1 += b.1; }
+            same
+        });
+        for (who, most) in each {
+            let Some(to) = prices::purse_of(look.books, who, self.town) else { continue };
+            tray.book(me, tag::OTHER, BookAct::Pay { from: purse, to, most, why: Why::Compensation });
+            self.spent += most;
+        }
+        if self.ground.needs_court {
+            if let Some(to) = prices::purse_of(look.books, Party::State, self.town) {
+                let most = Coin::from_f64(self.ground.pays * self.ground.costs);
+                tray.book(me, tag::OTHER, BookAct::Pay { from: purse, to, most, why: Why::Compensation });
+                self.spent += most;
+            }
+        }
+    }
+}
+
+/// Rent of a square metre for a year at the edge of a town.
+pub fn ground_price(look: &Look, town: TownId) -> f64 { look.board.towns.get(town).map_or(0.0, |t| t.ground[1].to_f64()) }
+
+/// What so much of a tract is worth to whoever farms it.
+fn field_worth(look: &Look, town: TownId, tract: TractId, m2: i64) -> f64 {
+    let rent = look.board.tracts.get(tract).map_or(0.0, |t| t.rent as f64 / 10_000.0);
+    m2 as f64 * rent.max(ground_price(look, town) * 0.1).max(1e-6) / look.given(&cost::WAITING)
+}
+
+/// What the holder of a site has to be paid for it: by the same sum as in the bill, and
+/// where that has no answer by its bare ground.
+fn site_worth(look: &Look, town: TownId, site: SiteId, forced: bool) -> f64 {
+    let alone = GroundWork { clears: vec![Clears::Site(site)], ..GroundWork::default() };
+    cost::clearing(look, town, &alone, forced).or_else(|| cost::clearing(look, town, &alone, true)).unwrap_or_else(|| {
+        let m2 = look.land.sites.get(site).map_or(0.0, |s| s.edge.area_m2());
+        m2 * ground_price(look, town) / look.given(&cost::WAITING)
+    })
+}
+
+/// What a house is worth: what its rooms would let for.
+pub fn house_worth(look: &Look, town: TownId, build: BuildId) -> f64 {
+    let rooms = look.facts.builds.get(build).map_or(1.0, |b| b.rooms.max(1.0));
+    let ware = look.facts.ware(Ware::Room(RoomKind::Home));
+    match prices::line(look, town, ware).and_then(|w| w.price.or(w.slow)) {
+        Some(p) => p.to_f64() * rooms * 12.0 / look.given(&cost::WAITING),
+        None => cost::build(look, town, build, 1.0).map_or(1.0, |b| b.coin * 0.5),
+    }
+}
+
+/// The oldest houses of a street, so many of them: they stand nearest the middle, where the
+/// new thing goes.
+fn worst_houses(look: &Look, street: StreetId, count: u32) -> Vec<(Party, BuildId, i32, u32)> {
+    let Some(s) = look.land.streets.get(street) else { return Vec::new() };
+    let mut rows: Vec<_> = s.houses.iter().collect();
+    rows.sort_by_key(|h| (h.built, h.build, h.owner));
+    let mut left = count;
+    let mut out = Vec::new();
+    for h in rows {
+        let n = left.min(h.count);
+        if n > 0 { out.push((h.owner, h.build, h.built, n)); }
+        left -= n;
+    }
+    out
+}
+
+/// The stretches of a line to be staked out. A track that wheels have worn is reckoned by the
+/// measure and goes between the hedges; whatever was made holds its ground against all.
+///
+/// The land has no name for a way that is only being built, and a way has no number before
+/// it is open. Until then its ground is held in the name of the way it sets out from, and
+/// the holder, a project, says that it is not that way's own.
+pub fn stakes_along(look: &Look, plan: &ways::LinePlan, yards: &[Ring]) -> Vec<Stake> {
+    let Some(kind) = look.facts.way_kinds.get(plan.kind) else { return Vec::new() };
+    if !roads::holds_ground(kind) { return Vec::new(); }
+    let near = plan.line.0.first().and_then(|s| look.ways.nearest(*s)).and_then(|n| look.ways.nodes.get(n)).and_then(|n| n.links.first());
+    let name = near.or(plan.on.first()).copied().unwrap_or(LinkId(0));
+    chunks(look, plan, kind.wide_m, yards)
+        .into_iter()
+        .filter_map(|line| {
+            let gate = *line.0.first()?;
+            let edge = line.strip(kind.wide_m);
+            (edge.0.len() >= 3).then_some(Stake { what: SiteUse::Way(name), edge, gate, level_m: 0.0, site: None, for_now: true, grows: None, stood: false })
+        })
+        .collect()
+}
+
+/// Roads and railways that a new line goes across. Each owner is paid for giving theirs a
+/// new course there. What the line only sets out from is not crossed.
+pub fn crossed(look: &Look, plan: &ways::LinePlan) -> GroundWork {
+    let holds = |k: WayKindId| look.facts.way_kinds.get(k).filter(|k| roads::holds_ground(k));
+    let (Some(kind), Some(first), Some(last)) = (holds(plan.kind), plan.line.0.first(), plan.line.0.last()) else { return GroundWork::default() };
+    let mut met: Vec<SiteId> = Vec::new();
+    for line in chunks(look, plan, kind.wide_m, &[]) {
+        let strip = line.strip(kind.wide_m);
+        met.extend(look.land.sites_in(&strip.bounds(), look.day).into_iter().filter(|id| {
+            let s = &look.land.sites[*id];
+            matches!(s.what, SiteUse::Way(_)) && s.edge.overlaps(&strip) && !s.edge.holds(*first) && !s.edge.holds(*last)
+        }));
+    }
+    met.sort_unstable();
+    met.dedup();
+    let clears = met.into_iter().map(Clears::Site).filter(|c| !plan.work.clears.contains(c)).collect();
+    GroundWork { clears, ..GroundWork::default() }
+}
+
+/// Whose fields a worn track runs over that is to be made a road, and so gets ground of its
+/// own. Yards that were built on it meanwhile stay, and the road goes round their corner.
+pub fn under_a_track(look: &Look, plan: &ways::LinePlan) -> GroundWork {
+    let Some(kind) = look.facts.way_kinds.get(plan.kind).filter(|_| roads::becomes_a_road(look, plan)) else { return GroundWork::default() };
+    let fields = |line: Line| look.land.ground_work(&line.strip(kind.wide_m), 0.0, look.facts).clears;
+    let clears = chunks(look, plan, kind.wide_m, &[]).into_iter().flat_map(fields).filter(|c| matches!(c, Clears::Field { .. })).collect();
+    GroundWork { clears, ..GroundWork::default() }
+}
+
+/// Every how many metres a line is looked at, to see whether a yard lies there.
+const STEP_M: f64 = 5.0;
+
+/// Does a spot lie in one of these yards, or nearer than so much to one?
+fn in_a_yard(s: Spot, yards: &[Ring], aside: f64) -> bool {
+    yards.iter().filter(|r| r.bounds().grown(aside).holds(s)).any(|r| {
+        let mut round = r.0.clone();
+        round.extend(r.0.first().copied());
+        r.holds(s) || Line(round).nearest(s).is_some_and(|n| n.2 < aside)
+    })
+}
+
+/// Yards that somebody has built on an old track before it was made a road. They were not
+/// bought and stay where they are. A new line is another matter: whoever stands in its way was
+/// bought out, or the line goes elsewhere, so there this finds none.
+fn stand_on_a_track(look: &Look, plan: &ways::LinePlan, aside: f64) -> Vec<Ring> {
+    if begin::betters(look, plan).is_none() { return Vec::new(); }
+    let sites = look.land.sites_in(&plan.line.bounds().grown(aside), look.day).into_iter().map(|id| &look.land.sites[id]);
+    sites.filter(|s| !matches!(s.what, SiteUse::Way(_))).map(|s| s.edge.clone()).collect()
+}
+
+/// What is left of a stretch of a line when it ends before each yard and goes on behind it.
+fn between_yards(line: &Line, (from, to): (f64, f64), yards: &[Ring], aside: f64) -> Vec<(f64, f64)> {
+    let steps = ((to - from) / STEP_M).ceil().max(1.0);
+    let mut out: Vec<(f64, f64)> = Vec::new();
+    // Where the open stretch at hand began, and how far it has come.
+    let mut open: Option<(f64, f64)> = None;
+    for i in 0..=steps as usize {
+        let m = from + (to - from) * i as f64 / steps;
+        if line.at(m).is_some_and(|(s, _)| !in_a_yard(s, yards, aside)) {
+            open = Some((open.map_or(m, |o| o.0), m));
+        } else {
+            out.extend(open.take());
+        }
+    }
+    out.extend(open);
+    out.retain(|(x, y)| y - x > 1.0);
+    out
+}
+
+/// A line cut into stretches short enough to have an outline, leaving out what runs under
+/// ground, what lies in its own stations, and yards that stand on an old track.
+pub fn chunks(look: &Look, plan: &ways::LinePlan, wide_m: f64, yards: &[Ring]) -> Vec<Line> {
+    let long = plan.line.length_m();
+    let aside = wide_m / 2.0 + 2.0;
+    // No station is longer than this from its gate to its far end.
+    const LOOKS_M: i32 = 1500;
+    let last = |at: &dyn Fn(f64) -> f64| {
+        if yards.is_empty() { return 0.0; }
+        (0..LOOKS_M / STEP_M as i32).map(|i| i as f64 * STEP_M).take_while(|m| *m < long / 2.0).filter(|m| plan.line.at(at(*m)).is_some_and(|(s, _)| in_a_yard(s, yards, aside))).fold(0.0, |_, m| m + aside)
+    };
+    let from = last(&|m| m);
+    let to = long - last(&|m| long - m);
+
+    // Stretches above ground, then each of them cut to length.
+    let mut open = vec![(from, to)];
+    for p in plan.pieces.iter().filter(|p| p.what == ways::PieceWhat::Tunnel) {
+        let (a, b) = (p.from_m as f64, p.to_m as f64);
+        open = open.into_iter().flat_map(|(x, y)| [(x, y.min(a)), (x.max(b), y)]).filter(|(x, y)| y - x > 1.0).collect();
+    }
+    let stand = stand_on_a_track(look, plan, aside);
+    if !stand.is_empty() { open = open.into_iter().flat_map(|stretch| between_yards(&plan.line, stretch, &stand, aside)).collect(); }
+    let each = look.given(&given::STAKED_M).max(wide_m * 4.0);
+    let mut out = Vec::new();
+    for (x, y) in open {
+        let n = ((y - x) / each).ceil().max(1.0) as usize;
+        for i in 0..n {
+            let step = (y - x) / n as f64;
+            let line = part(&plan.line, x + step * i as f64, x + step * (i + 1) as f64);
+            if line.0.len() > 1 { out.push(line); }
+        }
+    }
+    out
+}
+
+/// So much of a line, from one distance along it to another.
+fn part(line: &Line, from: f64, to: f64) -> Line {
+    let mut out: Vec<Spot> = line.at(from).map(|a| a.0).into_iter().collect();
+    let mut along = 0.0;
+    for w in line.0.windows(2) {
+        along += w[0].far(w[1]);
+        if along > from + 1.0 && along < to - 1.0 { out.push(w[1]); }
+    }
+    out.extend(line.at(to).map(|a| a.0));
+    out.dedup();
+    Line(out)
+}

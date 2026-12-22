@@ -1,0 +1,438 @@
+//! What others ask of this part, what came of its own acts, and what it tells when
+//! something stands or was given up.
+
+use crate::account::Account;
+use crate::company::{Standing, Stop};
+use crate::joins::Place;
+use crate::menders::Minded;
+use crate::names::Named;
+use crate::project::{Over, Phase, Project, tag};
+use crate::{Building, Net, SELF, begin, built_call, given, links, prices, roads};
+use base::*;
+use board::{Call, Done, EditWhat, Happening, Look, Plan, ProjectState, ProjectWhat, Thing, Tray, What};
+use books::{BookAct, BookDone, Terms, Why};
+use facts::Medium;
+use land::{GroundAct, Plot, SiteUse, Use};
+use ways::{LineAsk, NodeWhat, WayAct};
+
+impl Building {
+    pub(crate) fn hear_call(&mut self, look: &Look, call: &Call, tray: &mut Tray) {
+        match call {
+            Call::Build(plan) => { self.begin(look, (**plan).clone(), begin::Extra::default(), tray); }
+            Call::Halt { project, how, why } => {
+                if let Some(p) = self.project_mut(*project) { p.halt(look, tray, *how, why.clone()); }
+            }
+            Call::Mend { site, bill } => self.mend_at_once(look, tray, *site, *bill),
+            Call::MayForce { who: Party::Project(id), .. } => {
+                if let Some(p) = self.project_mut(*id) { p.ground.may_force = true; }
+            }
+            Call::Opened { owner: Party::Project(id), purse, store } => self.opened(tray, *id, *purse, *store),
+            Call::Failed { who, to, .. } => self.somebody_failed(look, tray, *who, *to),
+            Call::TownGone { town, into } => self.town_gone(look, tray, *town, *into),
+            Call::Split { tract, into } => {
+                let Some(largest) = into.iter().copied().max_by_key(|t| look.land.tracts.get(*t).map_or(0, |t| t.area_m2)) else { return };
+                for p in &mut self.live {
+                    if let ProjectWhat::Ground { tract: t, .. } = &mut p.plan.what { if t == tract { *t = largest; } }
+                }
+            }
+            // The settlers' carts have come from somewhere, and worn a track.
+            Call::TownFounded { town } => {
+                let Some(t) = look.board.towns.get(*town) else {
+                    // Not on the board yet: its node is found when the track is walked.
+                    return;
+                };
+                self.tie_town(look, *town, t.middle);
+            }
+            _ => {}
+        }
+    }
+
+    /// Joins a new town to its nearest neighbour.
+    fn tie_town(&mut self, look: &Look, town: TownId, middle: Spot) {
+        let nearest = look.board.towns_alive().filter(|t| t.0 != town).min_by(|a, b| a.1.middle.far(middle).total_cmp(&b.1.middle.far(middle)).then(a.0.cmp(&b.0))).map(|t| t.0);
+        if let Some(n) = nearest { self.join(look.day, Place::Town(town), Place::Town(n), 1.0); }
+    }
+
+    fn opened(&mut self, tray: &mut Tray, id: ProjectId, purse: PurseId, store: StoreId) {
+        if let Some(p) = self.project_mut(id) {
+            if p.purse == Some(purse) { return; }
+            let first = p.purse.is_none() && p.phase == Phase::Opening;
+            p.purse = Some(purse);
+            p.yard = Some(store);
+            if first && p.plan.own.is_some() {
+                tray.book(p.party(), tag::OWN, BookAct::Pay { from: p.plan.purse, to: purse, most: p.plan.own, why: Why::Founded });
+            }
+        } else if let Some(c) = self.companies.iter_mut().find(|c| c.id == id) {
+            c.purse = Some(purse);
+        } else if let Some(m) = self.menders.iter_mut().find(|m| m.id == id) {
+            m.purse = Some(purse);
+            m.yard = Some(store);
+        }
+    }
+
+    pub(crate) fn hear_answers(&mut self, look: &Look, done: &Done, tray: &mut Tray) {
+        for (who, which, answer) in &done.book {
+            let Party::Project(id) = who else { continue };
+            if let BookDone::Opened(purse, store) = answer {
+                self.opened(tray, *id, *purse, *store);
+                continue;
+            }
+            if let Some(p) = self.project_mut(*id) {
+                if *which == tag::USE {
+                    let ran = if let BookDone::Ran(share) = answer { *share } else { 0.0 };
+                    p.did(look.day, ran);
+                }
+                if *which == tag::OWN {
+                    if let BookDone::Paid(coin) = answer { p.paid_in += *coin; }
+                }
+            } else if let Some(i) = self.menders.iter().position(|m| m.id == *id) {
+                match answer {
+                    BookDone::Ran(share) if *which == tag::USE => {
+                        let finished = self.menders[i].did(look, tray, *share);
+                        self.mended(finished);
+                    }
+                    // Nothing could be taken: the week's work is not done, and nothing is lost.
+                    _ if *which == tag::USE => self.menders[i].doing = None,
+                    BookDone::Paid(coin) => self.menders[i].paid(*which, *coin),
+                    _ => {}
+                }
+            }
+        }
+        let mut staking: Vec<ProjectId> = Vec::new();
+        for (who, which, answer) in &done.ground {
+            let Party::Project(id) = who else { continue };
+            let Some(p) = self.project_mut(*id) else { continue };
+            if *which >= tag::STAKE {
+                p.staked(tray, (*which - tag::STAKE) as usize, answer);
+            } else if *which == tag::STREET {
+                p.street_laid(answer);
+            } else {
+                continue;
+            }
+            if staking.last() != Some(id) { staking.push(*id); }
+        }
+        // Only when all have answered: one stretch refused, and none of the line is had.
+        staking.sort_unstable();
+        staking.dedup();
+        for id in staking {
+            if let Some(p) = self.project_mut(id) { p.all_heard(look, tray); }
+        }
+        for (who, which, answer) in &done.ways {
+            let Party::Project(id) = who else { continue };
+            if Party::Project(*id) == SELF {
+                self.join_answer(answer, *which);
+            } else if let Some(p) = self.project_mut(*id) {
+                p.way_answer(answer, *which);
+            }
+        }
+    }
+
+    /// Goods bought, hands hired, loans taken; and wages paid, for which so many hours were
+    /// worked.
+    pub(crate) fn hear_markets(&mut self, look: &Look, done: &Done) {
+        let from = done.trades.partition_point(|t| t.buyer < Party::Project(ProjectId(0)));
+        let to = done.trades.partition_point(|t| t.buyer < Party::Hand);
+        for trade in &done.trades[from..to] {
+            let Party::Project(id) = trade.buyer else { continue };
+            if let Some(p) = self.project_mut(id) {
+                p.bought(look, trade);
+            } else if let Some(m) = self.menders.iter_mut().find(|m| m.id == id) {
+                m.bought(look, trade);
+            }
+        }
+        for kept in &done.kept {
+            let deal = look.books.deal(kept.deal);
+            let Party::Project(id) = deal.from else { continue };
+            match &deal.terms {
+                // Paid hours are worked hours, however the books count a week.
+                Terms::Job { trade, wage, .. } if wage.0 > 0 => {
+                    let hours = kept.paid.to_f64() / wage.to_f64();
+                    if let Some(p) = self.project_mut(id) {
+                        p.worked(*trade, hours, kept.paid);
+                    } else if let Some(m) = self.menders.iter_mut().find(|m| m.id == id) {
+                        crate::bill::put(&mut m.rested, *trade, hours);
+                    }
+                }
+                Terms::Loan { .. } => {
+                    if let Some(p) = self.project_mut(id) { p.spent += kept.paid; }
+                }
+                _ => {}
+            }
+        }
+    }
+
+    /// A blow that the owner's usual upkeep does not cover: a flood, a fire, a burst boiler.
+    fn mend_at_once(&mut self, look: &Look, tray: &mut Tray, site: SiteId, bill: Coin) {
+        let Some(s) = look.land.sites.get(site).filter(|s| s.gone.is_none()) else { return };
+        let Some(town) = s.town.filter(|t| prices::stands(look, *t)).or_else(|| links::town_near(look, s.gate)) else { return };
+        let of = self.of_site.get(&site).and_then(|p| self.past.get(p)).and_then(|a| begin::main_part(look, &a.what)).map(|m| m.0);
+        let one = of.and_then(|b| self.wear_of_one(look, town, b, false, s.holder)).or_else(|| {
+            // Nobody knows any more how it was built. Hands will find out.
+            let (trade, _) = prices::common(look, town)?;
+            Some(crate::bill::Stage { name: "mending".to_string(), hours: vec![(trade, 1.0)], ..Default::default() })
+        });
+        let Some(one) = one else { return };
+        let each = links::price_of(look, town, &one);
+        if each <= 0.0 { return; }
+        let at = self.menders_of(look, town, tray);
+        self.menders[at].offer(look, tray, s.holder, Minded::Site(site), &one, bill.to_f64() / each, 0.0, 0.0);
+    }
+
+    /// Somebody owes more than they have. Whoever takes over gets their ways and what was
+    /// being built for them; what this part itself built and owns goes on under them.
+    fn somebody_failed(&mut self, look: &Look, tray: &mut Tray, who: Party, to: Party) {
+        // A works stays what it is under its new firm, and so does what is built for it.
+        if matches!(who, Party::Works(_)) || who == to { return; }
+        // So does a company: its lines, its next piece and its pipes stay in its name, and only
+        // those who own it are others.
+        if let Some(i) = self.companies.iter().position(|c| c.party() == who && c.standing != Standing::Folded) { return self.new_owner(look, tray, i, to); }
+        for p in &mut self.live {
+            let its_own = p.party() == who;
+            if p.plan.for_whom != who && !its_own { continue; }
+            p.plan.for_whom = to;
+            if let Some(purse) = prices::purse_of(look.books, to, p.town) { p.plan.purse = purse; }
+            // The new owner reads the plan again as anybody would: is the rest worth its cost?
+            p.halted = false;
+            p.moved = look.day;
+            p.fresh = true;
+            if p.purse.is_some_and(|x| look.books.purse(x).closed) {
+                p.purse = None;
+                p.yard = None;
+                p.jobs.clear();
+                p.ask_for_purse(look.day, tray);
+            }
+        }
+        for r in self.ruins.iter_mut().filter(|r| r.holder == who) { r.holder = to; }
+        for n in self.nets.iter_mut().filter(|n| n.owner == who) { n.owner = to; }
+        if !matches!(who, Party::Project(_)) { tray.way(SELF, tag::OTHER, WayAct::PassOn { from: who, to }); }
+    }
+
+    fn town_gone(&mut self, look: &Look, tray: &mut Tray, town: TownId, into: Option<TownId>) {
+        for p in self.live.iter_mut().filter(|p| p.town == town) {
+            match into {
+                Some(t) if !matches!(p.plan.what, ProjectWhat::Homes { .. } | ProjectWhat::Net { .. }) => {
+                    p.town = t;
+                    p.plan.town = t;
+                    tray.book(p.party(), tag::OTHER, BookAct::Rehome { owner: p.party(), home: t });
+                }
+                _ => p.over = Some(Over::GivenUp(Said::new("building.why.no_town"))),
+            }
+        }
+        for c in self.companies.iter_mut().filter(|c| c.town == town) {
+            if let Some(t) = into {
+                c.town = t;
+                tray.book(c.party(), tag::OTHER, BookAct::Rehome { owner: c.party(), home: t });
+            }
+        }
+        self.nets.iter_mut().filter(|n| n.town == town).for_each(|n| if let Some(t) = into { n.town = t });
+        if let Some(i) = self.menders.iter().position(|m| m.town == town) {
+            // Their coin and their slates go to the menders next door, if there are any.
+            let Some(t) = into else { return };
+            let to = self.menders_of(look, t, tray);
+            let (from, to) = (Party::Project(self.menders[i].id), Party::Project(self.menders[to].id));
+            tray.book(from, tag::OTHER, BookAct::PassOn { from, to, home: t });
+            self.closing.push(self.menders[i].id);
+            self.menders.remove(i);
+        }
+    }
+
+    // ------------------------------------------------------------ the end of a project
+
+    pub(crate) fn finished(&mut self, look: &Look, p: Project, tray: &mut Tray) {
+        p.hand_over(tray);
+        tray.call(built_call(&p));
+        self.closing.push(p.id);
+        self.fresh.push(p.id);
+
+        // What stands there now, and by whom it was built, for its card and its keeping.
+        for s in &p.stakes { if let (Some(site), false) = (s.site, s.for_now) { self.of_site.insert(site, p.id); } }
+        let first = p.stakes.len() - p.also.len().min(p.stakes.len());
+        for (i, a) in p.also.iter().enumerate() {
+            if let Some(site) = p.stakes.get(first + i).and_then(|s| s.site) { self.also_built.insert(site, (a.build, a.size)); }
+        }
+        if let Some(link) = p.link { self.way_opened(look, &p, link, first); }
+        // Whether it was opened, or somebody else's way was there first.
+        if let Some(c) = self.companies.iter_mut().find(|c| c.under_way == Some(p.id)) { c.under_way = None; }
+        // Where a road went under a lake, carts find a way round.
+        for (link, [a, b]) in &p.cut {
+            self.forget_link(*link);
+            if look.ways.links.get(*link).and_then(|l| look.facts.way_kinds.get(l.kind)).is_some_and(|k| k.medium == Medium::Road) { self.join(look.day, Place::Node(*a), Place::Node(*b), 1.0); }
+        }
+        if let ProjectWhat::Net { build, km } = &p.plan.what { self.nets.push(Net { town: p.town, build: *build, metres: *km as f64 * 1000.0, owner: p.plan.for_whom }); }
+        self.reach_the_gate(look, &p);
+
+        let told = match &p.plan.what {
+            ProjectWhat::Public { .. } | ProjectWhat::Dam { .. } => Some((What::PublicOpened, Said::new("building.told.opened"))),
+            ProjectWhat::Way { line, .. } if !line.on.is_empty() && p.instead_of.is_none() && begin::betters(look, line).is_some() => Some((What::WayBettered, Said::new("building.told.bettered"))),
+            ProjectWhat::Way { .. } => Some((What::WayOpened, Said::new("building.told.way_opened"))),
+            // Houses, a works, a drained field, a borehole: whoever wanted it tells of it.
+            _ => None,
+        };
+        if let Some((what, said)) = told {
+            let mut of = vec![Thing::Project(p.id), Thing::Town(p.town)];
+            of.extend(p.link.map(Thing::Link));
+            of.extend(p.site().map(Thing::Site));
+            if let Some(towns) = self.leg_towns.get(&p.id) { of.extend(towns.iter().filter(|t| **t != p.town).map(|t| Thing::Town(*t))); }
+            if let Party::Project(c) = p.plan.for_whom { of.push(Thing::Project(c)); }
+            tray.tell(Happening {
+                day: look.day,
+                what,
+                of,
+                at: p.at(look),
+                said: said.with(p.what_arg()).with(Arg::Town(p.town)).with(Arg::Coin(p.spent)),
+                because: Some(p.plan.why.clone()),
+                weight: p.weight(look),
+            });
+        }
+        self.past.insert(p.id, Account::of(&p, ProjectState::Finished, look.day, None));
+    }
+
+    /// A way is open: its company has another line, its ends can be used by others, and
+    /// carts find their way from the station into the town.
+    fn way_opened(&mut self, look: &Look, p: &Project, link: LinkId, first: usize) {
+        let ProjectWhat::Way { line, ends, .. } = &p.plan.what else { return };
+        let links = if p.links.is_empty() { vec![link] } else { p.links.clone() };
+        let towns = self.leg_towns.get(&p.id).copied();
+        for l in &links {
+            self.of_link.insert(*l, p.id);
+            if let Some(t) = towns { self.link_towns.insert(*l, t); }
+        }
+        if let Party::Project(owner) = p.plan.for_whom {
+            if let Some(c) = self.companies.iter_mut().find(|c| c.id == owner) {
+                for l in links { if !c.links.contains(&l) { c.links.push(l); } }
+                c.laid_out += p.spent.to_f64();
+            }
+        }
+        let Some(kind) = look.facts.way_kinds.get(line.kind) else { return };
+        if kind.medium == Medium::Road || begin::betters(look, line).is_some() { return; }
+        for (i, spot) in ends.iter().enumerate() {
+            if self.stops.iter().any(|s| s.medium == kind.medium && s.spot.far(*spot) < 50.0) { continue; }
+            let own = p.also.iter().position(|a| a.end == Some(i as u8));
+            let site = own.and_then(|n| p.stakes.get(first + n)).and_then(|s| s.site);
+            let town = own.map(|n| p.also[n].town).or(towns.map(|t| t[i])).unwrap_or(p.town);
+            let at_works = look.board.towns.get(town).is_some_and(|t| t.middle.far(*spot) > 1.0) && own.is_none();
+            self.stops.push(Stop { town, medium: kind.medium, spot: *spot, site, at_works });
+            if let (Some(node), Some(_)) = (p.nodes[i], own) { self.join(look.day, Place::Node(node), Place::Town(town), 1.0); }
+        }
+    }
+
+    /// The gate of a new works, hall or quay is tied to the nearest road. A quay's node ties
+    /// itself to the water beside it.
+    fn reach_the_gate(&mut self, look: &Look, p: &Project) {
+        if matches!(p.plan.what, ProjectWhat::Way { .. } | ProjectWhat::Dam { .. }) { return; }
+        let Some((stake, site)) = p.stakes.iter().find(|s| s.grows.is_none()).and_then(|s| Some((s, s.site?))) else { return };
+        if stake.what != SiteUse::Harbour {
+            self.join_to_net(look, stake.gate, NodeWhat::Gate(site));
+            return;
+        }
+        // A crane beside it takes most of the climb.
+        let climbs = if p.also.is_empty() { 1.0 } else { look.given(&given::CRANE_LEAVES) as f32 };
+        self.join(look.day, Place::New(stake.gate, NodeWhat::Quay(site)), Place::Town(p.town), climbs);
+    }
+
+    pub(crate) fn gave_up(&mut self, look: &Look, mut p: Project, why: Said, tray: &mut Tray) {
+        self.leave_standing(look, &mut p, why.clone(), tray);
+        self.closing.push(p.id);
+        self.fresh.push(p.id);
+        self.past.insert(p.id, Account::of(&p, ProjectState::GivenUp, look.day, Some(why.clone())));
+        // A plan that never left the paper is nobody's news.
+        if p.share_done() > 0.02 {
+            tray.tell(Happening {
+                day: look.day,
+                what: What::ProjectStopped,
+                of: vec![Thing::Project(p.id), Thing::Town(p.town)],
+                at: p.at(look),
+                said: Said::new("building.told.given_up").with(p.what_arg()).with(Arg::Town(p.town)),
+                because: Some(why),
+                weight: p.weight(look),
+            });
+        }
+        if let Party::Project(owner) = p.plan.for_whom {
+            if let Some(i) = self.companies.iter().position(|c| c.id == owner) {
+                let c = &mut self.companies[i];
+                if c.under_way == Some(p.id) { c.under_way = None; }
+                c.later.clear();
+                // Its coin comes back tonight. What to do with it is for another day.
+                c.asked = look.day;
+            }
+        }
+    }
+
+    // ------------------------------------------------------------ by the player's hand
+
+    pub(crate) fn by_hand(&mut self, look: &Look, edit: &EditWhat, tray: &mut Tray) -> bool {
+        match edit {
+            EditWhat::Way { kind, from, to } => {
+                // Where no line can go, nobody could make it, and the player is told so.
+                let Some(town) = links::town_near(look, *from) else { return false };
+                let ask = LineAsk { kind: *kind, from: *from, to: *to, use_km: 0.0, use_m_up: 0.0, reuse: false, most: f64::INFINITY, known: all_crossings(look) };
+                let Some(line) = look.ways.find_line(look.land, look.facts, &ask, &cost::Prices::new(*look, town)) else { return false };
+                self.open_again(look, &line);
+                let own_line = look.facts.way_kinds.get(*kind).is_some_and(roads::is_own_line);
+                // Rails want somebody to mend them, so they are the region's. Nobody keeps a lane.
+                let owner = if own_line { Party::State } else { Party::Nobody };
+                self.put_there(look, tray, town, owner, ProjectWhat::Way { line: Box::new(line), lanes: 1, ends: [*from, *to] }, None);
+                true
+            }
+            EditWhat::Public { at, build, size } => {
+                let (Some(town), Some(b), Some(tract)) = (links::town_near(look, *at), look.facts.builds.get(*build), look.land.tract_at(*at)) else { return false };
+                if Named::of(look.facts).is_harbour(*build) { self.shut_quays.retain(|t| *t != town); }
+                let side = maths::sqrt((b.floor_m2 + b.yard_m2).max(20.0) * (*size as f64).max(0.01));
+                let edge = Ring::rectangle(*at, side, side, 0.0);
+                let gate = edge.0[0].toward(edge.0[1], 0.5);
+                let work = look.land.ground_work(&edge, b.weighs_t_m2, look.facts);
+                let plot = Plot { edge, gate, tract, work, to_boats_m: None, to_river_m: None };
+                self.put_there(look, tray, town, Party::Council(town), ProjectWhat::Public { build: *build, size: *size }, Some(plot));
+                true
+            }
+            EditWhat::Close { thing: Thing::Link(id) } => self.shut_link(look, tray, *id),
+            EditWhat::Close { thing: Thing::Project(id) } => {
+                if let Some(p) = self.project_mut(*id) {
+                    p.over = Some(Over::GivenUp(Said::new("building.why.by_hand")));
+                } else if let Some(i) = self.companies.iter().position(|c| c.id == *id && c.standing != Standing::Folded) {
+                    for l in self.companies[i].links.clone() { self.shut_link(look, tray, l); }
+                    let c = &mut self.companies[i];
+                    c.next = None;
+                    c.later.clear();
+                    match c.under_way {
+                        // What is left of that comes back first. Then the company has nothing any
+                        // more, and winds itself up.
+                        Some(p) => if let Some(p) = self.project_mut(p) { p.over = Some(Over::GivenUp(Said::new("building.why.by_hand"))); },
+                        None => self.wind_up(look, tray, i),
+                    }
+                } else {
+                    return false;
+                }
+                true
+            }
+            EditWhat::Close { thing: Thing::Site(id) } => {
+                let Some(s) = look.land.sites.get(*id).filter(|s| s.gone.is_none()) else { return false };
+                // A works is closed by whoever runs works.
+                if !matches!(s.what, SiteUse::Public(_) | SiteUse::Station | SiteUse::Harbour | SiteUse::Reservoir | SiteUse::Park) { return false; }
+                tray.ground(SELF, tag::OTHER, GroundAct::Leave { site: *id, to: (Use::Idle, s.holder) });
+                self.stops.retain(|x| x.site != Some(*id));
+                if let (SiteUse::Harbour, Some(town)) = (s.what, s.town) { if !self.shut_quays.contains(&town) { self.shut_quays.push(town); } }
+                true
+            }
+            _ => false,
+        }
+    }
+
+    /// The player closes a way, and nobody lays it again. False when it is not there.
+    fn shut_link(&mut self, look: &Look, tray: &mut Tray, id: LinkId) -> bool {
+        let there = self.close_link(look, tray, id, Said::new("building.closed.by_hand"));
+        if there { self.shut.push(id); }
+        there
+    }
+
+    fn put_there(&mut self, look: &Look, tray: &mut Tray, town: TownId, for_whom: Party, what: ProjectWhat, plot: Option<Plot>) {
+        let plan = Plan { for_whom, purse: PurseId(0), town, what, plot, cost: Coin::NONE, a_year: Coin::NONE, own: Coin::NONE, why: Said::new("building.why.by_hand") };
+        let id = self.new_id();
+        let key = begin::key_of_plan(look, &plan).and(key_of("by hand").0);
+        let mut p = begin::by_hand(look, id, key, plan);
+        p.go_to_the_ground(look, tray);
+        self.live.push(p);
+    }
+}
+
+fn all_crossings(look: &Look) -> Vec<BuildId> { look.facts.builds.iter().filter(|(_, b)| b.kind == facts::BuildKind::WayPiece).map(|b| b.0).collect() }

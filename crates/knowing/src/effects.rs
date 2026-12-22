@@ -1,0 +1,130 @@
+//! What ideas change that is no way of making something, posted for whoever asks by name.
+//!
+//! An effect holds in the towns that know the idea, as far as they can do it. Once nine in
+//! ten of the region live where it is known it is common knowledge, and is posted once for
+//! everybody.
+
+use crate::{Knowing, seen::ROUND};
+use base::*;
+use board::{Board, Change, Look, Night};
+use facts::Idea;
+use serde::{Deserialize, Serialize};
+
+type Line = (String, Option<String>, Change);
+
+#[derive(Clone, Debug, Default, Serialize, Deserialize)]
+pub(crate) struct Posted {
+    common: Table<IdeaId, bool>,
+    region: Vec<Line>,
+    region_new: Day,
+    towns: Table<TownId, Vec<Line>>,
+    towns_new: Table<TownId, Day>,
+}
+
+/// Common from this share of the people on, and no longer from below that. Two numbers so
+/// that it does not go to and fro. They are bookkeeping: they move an effect from one page
+/// to the other.
+const COMMON_FROM: f64 = 0.9;
+const COMMON_TO: f64 = 0.8;
+
+/// Laws are posted by `state` on the same page, under names that begin so.
+const OF_LAWS: &str = "law.";
+
+/// The effects of one idea at some skill. A multiplier works as far as people can do it;
+/// a setting holds once they can do half of it.
+fn lines(idea: &Idea, skill: f64, out: &mut Vec<Line>) {
+    // In steps of a fiftieth, so that the page is not written anew for every grain of skill.
+    let skill = in_steps(skill);
+    for e in &idea.effects {
+        if let Some(times) = e.times {
+            out.push((e.what.clone(), e.of.clone(), Change::Times(1.0 + (times - 1.0) * skill)));
+        }
+        if let Some(to) = e.to.filter(|_| skill >= 0.5) {
+            out.push((e.what.clone(), e.of.clone(), Change::To(to)));
+        }
+    }
+}
+
+fn in_steps(x: f64) -> f64 { (x * 50.0).round() / 50.0 }
+
+impl Posted {
+    pub fn grow(&mut self, towns: usize, ideas: usize, day: Day) {
+        self.common.grow_to(ideas, false);
+        self.towns.grow_to(towns, Vec::new());
+        self.towns_new.grow_to(towns, day);
+    }
+
+    pub fn post(&self, night: &Night, board: &mut Board) {
+        let page = &mut board.effects;
+        let mine = page.region.iter().filter(|l| !l.0.starts_with(OF_LAWS)).count();
+        if self.region_new >= night.day - 1i32 || mine != self.region.len() {
+            page.region.retain(|l| l.0.starts_with(OF_LAWS));
+            page.region.extend(self.region.iter().cloned());
+            // Even: two settings of one name stay in the order of the ideas.
+            page.region.sort_by(|a, b| a.0.cmp(&b.0));
+        }
+        page.towns.grow_to(self.towns.len(), Vec::new());
+        for (t, lines) in self.towns.iter() {
+            if self.towns_new[t] >= night.day - 1i32 || page.towns[t].len() != lines.len() { page.towns[t].clone_from(lines); }
+        }
+    }
+}
+
+/// One town's page, on its day.
+pub(crate) fn town(k: &mut Knowing, look: &Look, t: TownId) {
+    if t.index() >= k.said.towns.len() { return; }
+    let mut out = Vec::new();
+    for (id, idea) in look.facts.ideas.iter() {
+        if idea.effects.is_empty() || k.said.common[id] { continue; }
+        let skill = k.skill(t, id) as f64;
+        if skill > 0.0 { lines(idea, skill, &mut out); }
+    }
+    out.sort_by(|a, b| a.0.cmp(&b.0));
+    if out != k.said.towns[t] {
+        k.said.towns[t] = out;
+        k.said.towns_new[t] = look.day;
+    }
+}
+
+/// The region's page, once a month. `now` asks for it at once, on the first day.
+pub(crate) fn region(k: &mut Knowing, look: &Look, now: bool) {
+    if !now && !look.turn(key_of("common knowledge"), ROUND, "is looked over") { return; }
+    // On the first day there are no towns on the board yet: then each counts as one.
+    let weights: Vec<(TownId, f64)> = (0..k.known.rows())
+        .map(TownId::new)
+        .filter_map(|t| match look.board.towns.get(t) {
+            Some(l) if l.gone.is_none() => Some((t, l.everybody() as f64)),
+            Some(_) => None,
+            None => Some((t, 1.0)),
+        })
+        .collect();
+    let people: f64 = weights.iter().map(|w| w.1).sum();
+    if people <= 0.0 { return; }
+    let mut out = Vec::new();
+    let mut moved = false;
+    for (id, idea) in look.facts.ideas.iter() {
+        if idea.effects.is_empty() { continue; }
+        let (mut know, mut can) = (0.0, 0.0);
+        for (t, w) in &weights {
+            let s = k.skill(*t, id) as f64;
+            if s > 0.0 {
+                know += w;
+                can += w * s;
+            }
+        }
+        let share = know / people;
+        let common = if k.said.common[id] { share >= COMMON_TO } else { share >= COMMON_FROM };
+        moved |= common != k.said.common[id];
+        k.said.common[id] = common;
+        if common { lines(idea, can / know, &mut out); }
+    }
+    out.sort_by(|a, b| a.0.cmp(&b.0));
+    if out != k.said.region {
+        k.said.region = out;
+        k.said.region_new = look.day;
+    }
+    // What has gone from one page to the other must not stand on both, not for a day.
+    if moved {
+        for t in (0..k.said.towns.len()).map(TownId::new).collect::<Vec<_>>() { town(k, look, t); }
+    }
+}

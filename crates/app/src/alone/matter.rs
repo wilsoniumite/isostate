@@ -1,0 +1,129 @@
+//! Matter tried alone: what the facts come to, before there is a planet or a person.
+
+use super::Command;
+use super::args::Args;
+use super::names::{Plain, unknown};
+use super::setup::work_out;
+use crate::carried;
+use base::*;
+use facts::Catalogue;
+use matter::{Report, Terms, costs_in_hours};
+
+pub(crate) const MATTER: Command = Command {
+    name: "matter",
+    short: "says what comes of the facts: goods, recipes, what is lacking",
+    help: "
+iso-run matter: works the facts out into goods and recipes and says what it found.
+
+  iso-run matter
+  iso-run matter --facts facts            after a change to the files, without compiling
+  iso-run matter --good steel             every way to one good, and what it goes into
+  iso-run matter --costs                  every good in hours of common work, by the year
+
+  --facts FOLDER   reads the facts there, and not those the program carries
+  --good NAME      one good
+  --year YEAR      what is known by then (default 1750 for --good, several for --costs)
+  --costs          the hours in every good
+  --all            the lists in full, and not only how long they are
+  --strict         fails if a good cannot be made, a recipe is out of balance, or an idea
+                   can never be had
+",
+    run,
+};
+
+fn run(args: &mut Args) -> Result<(), String> {
+    let words = carried::words("en")?;
+    let worked = work_out(args)?;
+    let good = args.text("good")?;
+    let year = args.text("year")?.map(|y| y.parse::<i32>().map_err(|e| format!("--year {y}: {e}"))).transpose()?;
+    let (costs, all, strict) = (args.flag("costs"), args.flag("all"), args.flag("strict"));
+    args.done()?;
+    let facts = &worked.catalogue;
+
+    if let Some(name) = good {
+        let id = facts.good(&name).ok_or_else(|| unknown("good", &name, facts.find.good.keys().cloned()))?;
+        one(facts, id, year.unwrap_or(calendar::FIRST_YEAR), &Plain { words: &words, facts, board: None });
+        return Ok(());
+    }
+    if costs {
+        in_hours(facts, year.map_or(vec![1750, 1800, 1850, 1900, 1950, 2000, 2050], |y| vec![y]));
+        return Ok(());
+    }
+    found(facts, &worked.report, all);
+    let bad = worked.report.cannot.len() + worked.report.unbalanced.len() + worked.report.never_thought_of.len();
+    if strict && bad > 0 { Err(format!("\n{bad} things are wrong with the facts")) } else { Ok(()) }
+}
+
+fn found(facts: &Catalogue, report: &Report, all: bool) {
+    println!("goods {}, recipes {}, builds {}, helpers {}, materials {}, ideas {}, laws {}", facts.goods.len(), facts.recipes.len(), facts.builds.len(), facts.helpers.len(), facts.materials.len(), facts.ideas.len(), facts.laws.len());
+    println!("crops {}, herds {}, plants {}, animals {}, rocks {}, ores {}, kinds of way {}", facts.crops.len(), facts.herds.len(), facts.plants.len(), facts.animals.len(), facts.rocks.len(), facts.ores.len(), facts.way_kinds.len());
+    println!("recipes by where they came from: nature {}, property {}, written by hand {}", report.levels[0], report.levels[1], report.levels[2]);
+    println!("numbers by how sure they are: {}", report.marks.iter().map(|(mark, n)| format!("{mark:?} {n}")).collect::<Vec<_>>().join(", "));
+
+    let two = |title: &str, list: &[(String, String)]| {
+        println!("\n{title}: {}", list.len());
+        // A few are always shown: a bare count tells nobody what to mend.
+        for (what, why) in list.iter().take(if all { usize::MAX } else { 8 }) { println!("  {what:<28} {why}"); }
+        if !all && list.len() > 8 { println!("  … and {} more; --all shows them", list.len() - 8); }
+    };
+    two("Goods that nothing can make, and what each lacks", &report.cannot);
+    two("Ideas that no land could ever have", &report.never_thought_of);
+    two("Left out, or with something lost", &report.left_out);
+    let unbalanced: Vec<(String, String)> = report.unbalanced.iter().map(|(r, by)| (r.clone(), format!("{by:+.3} t"))).collect();
+    two("Recipes in which more comes out than goes in, or less", &unbalanced);
+    let plain = |title: &str, list: &[String]| {
+        println!("\n{title}: {}", list.len());
+        if all || list.len() <= 20 { println!("  {}", list.join(", ")); } else { println!("  {}, …", list[..20].join(", ")); }
+    };
+    plain("Known in 1750, and cannot be begun with land and hands alone", &report.no_first_way);
+    plain("With a single way to them", &report.one_way);
+}
+
+fn known_by(facts: &Catalogue, year: i32) -> impl Fn(IdeaId) -> bool + '_ { move |i| facts.ideas.get(i).is_some_and(|i| i.year <= year) }
+
+/// The same waiting, learning and working year as a region is lived by. They stand among the
+/// givens of `cost`.
+fn terms() -> Terms {
+    let all = world::all_givens();
+    let of = |name: &str, usual: f64| all.iter().find(|g| g.key == name).map_or(usual, |g| g.value);
+    let usual = Terms::default();
+    Terms {
+        learning: of("cost::given::LEARNING", usual.learning),
+        patience: of("cost::given::WAITING", usual.patience),
+        year_hours: of("cost::given::YEAR_HOURS", usual.year_hours),
+        ..usual
+    }
+}
+
+fn one(facts: &Catalogue, id: GoodId, year: i32, names: &Plain) {
+    let g = &facts.goods[id];
+    println!("{} ({}), counted by the {:?}, {} t each", names.words.get(&format!("good.{}", g.name)), g.family, g.measure, g.weight_t);
+    let costs = costs_in_hours(facts, &known_by(facts, year), &terms());
+    let hours = |id: GoodId| costs[id].map_or("cannot be had".to_string(), |h| format!("{h:.2} h"));
+    println!("in {year}: {}", hours(id));
+    println!("\nWays to it");
+    for r in &facts.find.made_by[id] {
+        let recipe = &facts.recipes[*r];
+        let since = recipe.knows.iter().map(|i| facts.ideas[*i].year).max();
+        println!("  {}{}", recipe.name, since.map_or(String::new(), |y| format!("   from {y}: {}", recipe.knows.iter().map(|i| facts.ideas[*i].name.clone()).collect::<Vec<_>>().join(", "))));
+        for (good, amount) in &recipe.takes { println!("      takes {amount:>10.4} {:<22} {}", facts.goods[*good].name, hours(*good)); }
+        if recipe.heat_mj > 0.0 { println!("      heat  {:>10.1} MJ at {:.0} °C", recipe.heat_mj, recipe.heat_c); }
+        if recipe.power_kwh + recipe.electric_kwh > 0.0 { println!("      power {:>10.2} kWh, and {:.2} of electricity", recipe.power_kwh, recipe.electric_kwh); }
+        for h in &recipe.hours { println!("      work  {:>10.3} h of {} ({:?})", h.hours, facts.trades[h.trade].name, h.task); }
+        for (good, amount) in recipe.makes.iter().filter(|m| m.0 != id) { println!("      gives {amount:>10.4} {} beside", facts.goods[*good].name); }
+        if let Some(plant) = recipe.plant { println!("      in    {}", facts.builds[plant].name); }
+    }
+    println!("\nWhat it goes into");
+    let into: std::collections::BTreeSet<&str> = facts.find.used_by[id].iter().map(|r| facts.goods[facts.recipes[*r].main()].name.as_str()).collect();
+    println!("  {}", if into.is_empty() { "nothing further: it is used as it is".to_string() } else { into.into_iter().collect::<Vec<_>>().join(", ") });
+}
+
+fn in_hours(facts: &Catalogue, years: Vec<i32>) {
+    println!("Hours of common work in one measure, when nobody is near or far from anything and all that history knew by then is known");
+    println!("{:<26}{}", "", years.iter().map(|y| format!("{y:>11}")).collect::<String>());
+    let costs: Vec<Table<GoodId, Option<f64>>> = years.iter().map(|y| costs_in_hours(facts, &known_by(facts, *y), &terms())).collect();
+    for (id, good) in facts.goods.iter() {
+        let cells: String = costs.iter().map(|c| c[id].map_or(format!("{:>11}", "·"), |h| if h >= 100.0 { format!("{h:>11.0}") } else { format!("{h:>11.3}") })).collect();
+        println!("{:<26}{cells}", good.name);
+    }
+}

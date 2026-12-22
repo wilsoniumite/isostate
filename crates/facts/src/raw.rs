@@ -1,0 +1,1040 @@
+//! How the files under `facts/` are written. Every struct here is one kind of entry.
+//! Fields left out take the value shown by `#[serde(default)]`.
+//!
+//! A reference to another entry is its key, in lower case with underscores. Every
+//! entry that holds a number carries a `mark` and a `source` (design page 6): what
+//! was written from memory says so.
+//!
+//! **An entry may name something that nobody has written.** It is no fault: the smallest
+//! piece that needs it goes, and the report says so (`standing.rs`). Where a thing can be
+//! done without, in more hours or with something else, say so under `instead`.
+
+use base::Mark;
+use serde::{Deserialize, Serialize};
+use std::collections::BTreeMap;
+
+/// So many of each thing, by key.
+pub type Bill = BTreeMap<String, f64>;
+
+/// Everything that can stand in one file. A file may hold any mixture; the loader
+/// adds all files together. Tables are written `[[good]]`, `[[recipe]]` and so on.
+#[derive(Clone, Debug, Default, Serialize, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+pub struct File {
+    pub element: Vec<Element>,
+    pub mineral: Vec<Mineral>,
+    pub ore: Vec<Ore>,
+    pub rock: Vec<Rock>,
+    pub material: Vec<Material>,
+    pub process: Vec<Process>,
+    pub good: Vec<Good>,
+    pub recipe: Vec<Recipe>,
+    pub ask: Vec<PropertyRecipe>,
+    pub build: Vec<Build>,
+    pub helper: Vec<Helper>,
+    pub trade: Vec<Trade>,
+    pub want: Vec<Want>,
+    pub idea: Vec<Idea>,
+    pub law: Vec<Law>,
+    pub way: Vec<WayKind>,
+    pub crop: Vec<Crop>,
+    pub herd: Vec<Herd>,
+    pub plant: Vec<Plant>,
+    pub animal: Vec<Animal>,
+}
+
+// ---------------------------------------------------------------- nature
+
+#[derive(Clone, Debug, Default, Serialize, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+pub struct Element {
+    /// The chemist's sign: "Fe".
+    pub key: String,
+    pub weight: f64,
+    pub melts_c: f64,
+    pub boils_c: f64,
+    /// Kilograms per cubic metre.
+    pub density: f64,
+    /// Share of the crust by weight.
+    pub crust: f64,
+    pub mark: Mark,
+    pub source: String,
+}
+
+/// A mineral or a plain compound.
+#[derive(Clone, Debug, Default, Serialize, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+pub struct Mineral {
+    pub key: String,
+    /// "Fe3O4", "CuFeS2", "CaMg(CO3)2".
+    pub formula: String,
+    /// Heat given off when it forms from its elements, kJ a mole. Above nought means
+    /// it holds together.
+    pub forms_kj: f64,
+    /// Kilograms per cubic metre.
+    pub density: f64,
+    /// Mohs.
+    pub hardness: f64,
+    pub melts_c: f64,
+    /// How much disorder a mole of it holds at room warmth, in joules a mole and degree,
+    /// where it was measured. Nought: it is reckoned from the room the mole takes.
+    pub entropy: f64,
+    /// Other elements it usually carries, as shares by weight.
+    pub traces: Bill,
+    pub mark: Mark,
+    pub source: String,
+}
+
+/// A mineral as it is dug: what the planet lays down and a mine brings up.
+#[derive(Clone, Debug, Default, Serialize, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+pub struct Ore {
+    /// "magnetite", "hematite", "black_coal".
+    pub key: String,
+    /// The good a mine of it sells.
+    pub good: String,
+    /// Which minerals it is, as shares by weight of clean ore. Empty for coal, stone.
+    pub made_of: Bill,
+    /// The element it is wanted for, by the chemist's sign. On a planet where that is common
+    /// there is more of the ore, and it is richer. Empty: as on Earth everywhere.
+    pub wanted_for: String,
+    /// How it came to lie there. `planet` knows how each of these is formed.
+    pub formed: Vec<Formed>,
+    pub hardness: f64,
+    /// Tonnes in a cubic metre of it as it lies.
+    pub density: f64,
+    /// Can it be seen at the surface by somebody who passes?
+    pub shows: bool,
+    /// Something many other goods need: named first on the card of a region.
+    pub key_ground: bool,
+    pub mark: Mark,
+    pub source: String,
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Origin {
+    /// Beds laid on the floors of the first seas.
+    BandedIron,
+    SwampCoal,
+    Bog,
+    ShallowSeaIron,
+    /// Under old volcanoes, huge and lean.
+    Porphyry,
+    /// By hot springs on an old sea floor.
+    SeaFloorVent,
+    RiftShale,
+    /// Limestone beside an old range.
+    LimestoneLead,
+    Vein,
+    CollisionGranite,
+    RiverGravel,
+    /// Old sea floor pushed up onto land.
+    SeaFloorOnLand,
+    DarkMeltBody,
+    /// Red soil from which rain has washed the rest.
+    TropicalSoil,
+    ShutInSeaMud,
+    ShutInSeaSalt,
+    DrySaltLake,
+    DesertCoast,
+    SaltDome,
+    UpwellingSea,
+    HotSpring,
+    RedSandstone,
+    Beach,
+    BakedMud,
+    /// Magnetite where granite met limestone or in dark melts.
+    Contact,
+    #[default]
+    OrdinaryRock,
+    SeaWater,
+}
+
+/// One way an ore comes to lie somewhere, with the usual size of what is found.
+#[derive(Clone, Debug, Default, Serialize, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+pub struct Formed {
+    pub origin: Origin,
+    /// Share of clean ore in the rock: rich, ordinary, lean.
+    pub grade: [f64; 3],
+    /// Share of the body that is rich, ordinary, lean.
+    pub split: [f64; 3],
+    /// Metres below the surface, from and to.
+    pub depth_m: [f64; 2],
+    pub thick_m: [f64; 2],
+    /// Square kilometres, from and to.
+    pub across_km2: [f64; 2],
+    /// Share of the land with it in reach, on a planet left alone.
+    pub share: f64,
+}
+
+#[derive(Clone, Debug, Default, Serialize, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+pub struct Rock {
+    pub key: String,
+    /// How hard rivers find it, beside shale at 1. Granite is near 0.1.
+    pub wears: f64,
+    /// Kilograms per cubic metre.
+    pub density: f64,
+    /// Hours by hand to dig and lift a cubic metre with pick, or with powder.
+    pub dig_hours_m3: f64,
+    pub needs_powder: bool,
+    /// Tonnes a square metre of it carries under a wall.
+    pub bears_t_m2: f64,
+    /// How readily water runs in: decides pumping and springs, 0 to 1.
+    pub leaks: f64,
+    /// How good a soil it weathers to, 0 to 1.
+    pub soil: f64,
+    /// The good a quarry in it sells, if any.
+    pub good: Option<String>,
+    /// Its colour in cliffs and in the cut, as "#a89f91".
+    pub ink: String,
+    pub mark: Mark,
+    pub source: String,
+}
+
+/// A stuff with properties, for recipes that ask for a property and no name.
+#[derive(Clone, Debug, Default, Serialize, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+pub struct Material {
+    pub key: String,
+    /// The good it is bought as.
+    pub good: String,
+    /// Kilograms per cubic metre.
+    pub density: f64,
+    /// Megapascals it bears in use, with an engineer's margin already taken off.
+    pub crush: f64,
+    pub pull: f64,
+    pub bend: f64,
+    /// Gigapascals.
+    pub stiff: f64,
+    /// Mohs.
+    pub hard: f64,
+    /// Megasiemens a metre.
+    pub conducts: f64,
+    /// Watts a metre and degree.
+    pub heat: f64,
+    pub serves_to_c: f64,
+    /// Kilojoules that a cubic metre of it holds outside itself as a magnet, at best.
+    pub magnet_kj_m3: f64,
+    /// Years in the weather.
+    pub lasts: f64,
+    /// Hours to work a tonne of it into shape, by hand and by machine.
+    pub work_hours: [f64; 2],
+    /// Can it be drawn to a wire, cast, forged, sawn, laid?
+    pub can: Vec<String>,
+    /// Goes with it when it is laid or joined, for each tonne: lime and sand for brick. More
+    /// of its own good is what burns off in making it ready: two tonnes of stone for one of
+    /// burnt magnesia.
+    pub with: Bill,
+    /// Ideas it waits for wherever it is used. What only one use of it asks stands under
+    /// `knows` there.
+    pub knows: Vec<String>,
+    pub mark: Mark,
+    pub source: String,
+}
+
+/// A process that nature applies to every stuff that suits it (design page 6, level
+/// one). What each does to a stuff is worked out in `matter`; these are its numbers.
+#[derive(Clone, Debug, Default, Serialize, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+pub struct Process {
+    pub key: String,
+    pub kind: ProcessKind,
+    /// The hottest it reaches.
+    pub reaches_c: f64,
+    /// Share of the heat put in that does the work.
+    pub uses: f64,
+    /// Share of the wanted stuff that comes out.
+    pub yields: f64,
+    pub hours: Work,
+    pub power_kwh: f64,
+    pub fuels: Vec<String>,
+    pub plant: Option<String>,
+    /// Tonnes of what it makes that a plant of size 1 gives in a year. Nought: as much as
+    /// those give that somebody has written for the same plant.
+    pub a_year_t: f64,
+    /// Helpers and goods, and `condenser` for a furnace that catches what boils off.
+    pub helped_by: Vec<String>,
+    pub knows: Vec<String>,
+    pub mark: Mark,
+    pub source: String,
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum ProcessKind {
+    #[default]
+    Digging,
+    Sorting,
+    Roasting,
+    Smelting,
+    Refining,
+    Electrolysis,
+    Distilling,
+    Firing,
+    Growing,
+}
+
+// ---------------------------------------------------------------- made things
+
+#[derive(Clone, Debug, Default, Serialize, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+pub struct Good {
+    pub key: String,
+    /// One of the families of design page 7: "food", "cloth", "wood", "stone", "fuel",
+    /// "metal", "chemical", "machine", "vehicle", "house", "message", "service", "ore".
+    pub family: String,
+    pub measure: Measure,
+    /// Kilograms in one measure. 1000 for what is counted in tonnes.
+    pub weight_kg: f64,
+    /// Cubic metres one measure fills on a cart or a shelf.
+    pub bulk_m3: f64,
+    /// Days until half of it is spoiled; nought means it keeps for ever.
+    pub half_spoiled_days: f64,
+    pub travels: Travels,
+    /// Which wants it serves, and how much of a want one measure gives.
+    pub serves: Bill,
+    /// Something a home keeps and uses for years: how many. Nought for what is used up.
+    pub lasts_years: f64,
+    /// What has to be in the home first: a stove, a pipe, a wire.
+    pub needs_at_home: Vec<String>,
+    /// What using one measure takes: petrol for a car, power for a lamp.
+    pub uses: Bill,
+    /// Finished, and a pleasure to own because it is new (design page 9).
+    pub novelty: bool,
+    /// How it burns, if it is a fuel.
+    pub burns: Option<Burns>,
+    /// How it turns a wheel, if it does.
+    pub turns: Option<Turns>,
+    /// About when history had it common. A guide for the picture and the encyclopedia.
+    /// No rule reads it.
+    pub common: Option<i32>,
+    pub wikipedia: Option<String>,
+    pub mark: Mark,
+    pub source: String,
+}
+
+/// What a fuel gives. The last four are for one that is laid in a furnace among the ore,
+/// where it takes the oxygen as well; they are left out for all others.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+pub struct Burns {
+    /// Megajoules in one measure as bought, by the lower value.
+    pub mj: f64,
+    /// The heat of an ordinary furnace fed with it and given a good draught. The flame itself
+    /// is hotter; what counts is how much air and steam it has to warm beside. A recipe that
+    /// names its fuels knows its own furnace better, and is believed.
+    pub reaches_c: f64,
+    /// Soot and sulphur left in whatever the fire touches: 0 clean, 1 raw coal.
+    pub smoke: f64,
+    /// Carbon that is still there when it reaches the ore, as a share by weight. What flies
+    /// off before that as gas and tar takes no oxygen from anything.
+    pub carbon: f64,
+    pub ash: f64,
+    pub sulphur: f64,
+    /// The hottest that a good blast of cold air brings a charge with it.
+    pub blown_c: f64,
+}
+
+/// What turns a wheel, a mill or a windlass. Whoever needs power takes whatever gives it
+/// cheapest there. (Bare hands do it too, and are no good: [`crate::HAND_KW`].)
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+pub struct Turns {
+    pub by: TurnsBy,
+    /// At the shaft.
+    pub kw: f64,
+    /// Hours of turning until it is worn out.
+    pub life_hours: f64,
+    /// Hours in a year that it can turn at all: a horse rests, and the wind drops.
+    pub year_hours: f64,
+    /// Share of what it is fed that reaches the shaft. Nought: wind, water, or a beast that
+    /// lives on what stands under `uses` of its good.
+    pub uses: f64,
+    /// Goods it can be fed with. None named, and `uses` above nought: anything that burns
+    /// under a boiler.
+    pub feed: Vec<String>,
+    /// Hours of hands for each hour it turns.
+    pub minding: f64,
+    /// Repairs over its life, as a share of its price.
+    pub upkeep_share: f64,
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum TurnsBy {
+    Beast,
+    /// Needs a stream.
+    Water,
+    Wind,
+    /// Anything that burns, under a boiler.
+    Steam,
+    /// Burns what it is fed inside itself.
+    #[default]
+    Engine,
+    /// Only where a wire brings current.
+    Wire,
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Measure {
+    #[default]
+    Tonne,
+    /// Its own count: a car, a clock, a pair of shoes.
+    Piece,
+    CubicMetre,
+    /// A thousand kilowatt hours.
+    Mwh,
+    /// A service: hours, journeys, months of care, tonne-kilometres.
+    Hour,
+    Journey,
+    Month,
+    TonneKm,
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Travels {
+    #[default]
+    Loose,
+    Sacks,
+    /// Wants care: glass, clocks, fruit.
+    Boxed,
+    Tank,
+    Pipe,
+    Wire,
+    OnFoot,
+    /// A service, molten iron: used where it is made.
+    Never,
+}
+
+/// Hours by the five kinds of design page 6.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+pub struct Work {
+    /// Only what weight and distance do not already give. Prefer `moves`.
+    pub hauling: f64,
+    pub tending: f64,
+    pub clerking: f64,
+    pub judging: f64,
+    pub being_there: f64,
+}
+
+impl Work {
+    pub fn add(&mut self, other: &Work) {
+        self.hauling += other.hauling;
+        self.tending += other.tending;
+        self.clerking += other.clerking;
+        self.judging += other.judging;
+        self.being_there += other.being_there;
+    }
+}
+
+/// What is done where one of the things taken is not to be had, or left out to spare it.
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+pub struct Instead {
+    /// What goes in in its place.
+    pub takes: Bill,
+    /// Hours beside those that are asked anyway.
+    pub hours: Work,
+}
+
+/// A load shifted inside a recipe. Carrying it along is hauling, and the hours follow from
+/// weight, distance and gravity. Raising it is power (`TREATIES.md`, 34), which hands, a
+/// horse, a wheel or an engine give, whichever is cheapest there.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+pub struct Shift {
+    pub tonnes: f64,
+    pub along_m: f64,
+    pub up_m: f64,
+}
+
+/// One way to make things, written by hand (level three). Amounts are for one run.
+/// Write a run as one measure of the main product wherever that reads naturally.
+#[derive(Clone, Debug, Default, Serialize, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+pub struct Recipe {
+    /// "bread.oven", "pig_iron.coke": the main product, a dot, the way.
+    pub key: String,
+    pub makes: Bill,
+    /// Tonnes of `air` and `water` may stand here too, so that the weights come out. Both are
+    /// taken freely.
+    pub takes: Bill,
+    /// Parts asked for by what they must do: a key of a [`PropertyRecipe`], and how many.
+    pub asks: Bill,
+    pub hours: Work,
+    pub moves: Vec<Shift>,
+    /// Which trade does the tending and the judging, where it is not the usual one.
+    pub craft: Option<String>,
+    pub heat_mj: f64,
+    pub heat_c: f64,
+    /// Which goods may give the heat. Empty: any fuel that gets hot enough.
+    pub fuels: Vec<String>,
+    /// Turning, lifting, crushing. Any power will do that the place has.
+    pub power_kwh: f64,
+    /// What only a wire can give: electrolysis, light, chips.
+    pub electric_kwh: f64,
+    /// The plant it is done in, a key of a [`Build`]. Empty for what is done at home.
+    pub plant: Option<String>,
+    /// Runs in a year that a plant of size 1 can do.
+    pub runs_a_year: f64,
+    /// Tools and linings a run uses up beside the plant, in measures of each good.
+    pub wears: Bill,
+    pub water_m3: f64,
+    /// Days from the first step to the last: tanning, malting, seasoning.
+    pub days: f64,
+    pub knows: Vec<String>,
+    /// Done at a kitchen table or in the yard, with hands and hand tools.
+    pub at_home: bool,
+    /// Can stand under the roof of another works that uses or makes the same thing.
+    pub joins: bool,
+    /// What it can do without, by the key of the thing it takes or wears, and what is done
+    /// instead. Both ways are open to whoever has it to buy.
+    pub instead: BTreeMap<String, Instead>,
+    /// For digging: the depth and richness that the amounts were reckoned for.
+    pub dug: Option<Dug>,
+    pub mark: Mark,
+    pub source: String,
+}
+
+/// Where the ore lay that a digging recipe was written for.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+pub struct Dug {
+    /// Metres. Nought: as deep as its plant is written for.
+    pub deep_m: f64,
+    /// Share of clean ore in the rock. Nought: the ordinary richness of the ore.
+    pub grade: f64,
+}
+
+impl Recipe {
+    /// The same made without one of the things it takes, if it says how.
+    pub fn without(&self, what: &str) -> Option<Recipe> {
+        let mut other = self.clone();
+        let instead = other.instead.remove(what)?;
+        other.takes.remove(what);
+        other.wears.remove(what);
+        for (good, amount) in instead.takes {
+            *other.takes.entry(good).or_default() += amount;
+        }
+        other.hours.add(&instead.hours);
+        Some(other)
+    }
+}
+
+/// A thing asked for by what it has to do (level two). `matter` finds every material
+/// that serves and writes a recipe for each.
+#[derive(Clone, Debug, Default, Serialize, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+pub struct PropertyRecipe {
+    pub key: String,
+    pub does: Does,
+    /// What it carries, spans, keeps in or conducts, by name; which names a `does`
+    /// reads is written beside it in `matter`.
+    pub size: Bill,
+    /// The good or the build that comes out.
+    pub gives: String,
+    pub hours: Work,
+    /// By the key of a material, or of the good it is bought as, or `any`: ideas that this
+    /// use of it waits for.
+    pub knows: BTreeMap<String, Vec<String>>,
+    /// Materials that will not do here, whatever their numbers say.
+    pub never: Vec<String>,
+    pub mark: Mark,
+    pub source: String,
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Does {
+    #[default]
+    Wall,
+    Beam,
+    Arch,
+    Pier,
+    Roof,
+    Vessel,
+    Boiler,
+    Wire,
+    Rope,
+    Shaft,
+    Spring,
+    CuttingEdge,
+    Lining,
+    Insulation,
+    Magnet,
+    Window,
+}
+
+/// Something built where it stands: the walls of a mill, a blast furnace, a metre of
+/// single track, a school. It is paid for, takes ground and wears out.
+#[derive(Clone, Debug, Default, Serialize, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+pub struct Build {
+    pub key: String,
+    pub kind: BuildKind,
+    /// What size 1 is, in words: "one furnace, 5,000 t a year", "one metre".
+    pub size_is: String,
+    pub parts: Vec<Part>,
+    pub hours: Work,
+    pub craft: Option<String>,
+    /// Ground at size 1, and how level it has to be: the steepest slope across it.
+    pub floor_m2: f64,
+    pub yard_m2: f64,
+    pub steepest: f64,
+    /// Tonnes a square metre on its foundation.
+    pub weighs_t_m2: f64,
+    /// Months from the first spade to the last nail at size 1.
+    pub months: f64,
+    /// The least and the largest size that anybody makes at once.
+    pub sizes: [f64; 2],
+    /// Hands to mind it at size 1 for a year, whatever it makes.
+    pub crew: Work,
+    pub knows: Vec<String>,
+    /// For kind `mine`: how it gets at what lies in the ground. Left out for one that takes
+    /// nothing out of the ground, such as salt pans.
+    pub mine: Option<Mine>,
+    /// For what carries a way: how high it stands, or how far a lock lifts, in metres.
+    pub high_m: f64,
+    /// For homes and public buildings: rooms, beds, desks.
+    pub rooms: f64,
+    pub storeys: [u32; 2],
+    /// How much warmth a room of it loses, beside a brick cottage at 1.
+    pub leaks_warmth: f64,
+    pub mark: Mark,
+    pub source: String,
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum BuildKind {
+    /// Walls and machines of a works.
+    #[default]
+    Plant,
+    Mine,
+    Home,
+    Shop,
+    Office,
+    Public,
+    Farm,
+    /// A piece of a way, by the metre or by the one: track, viaduct, lock, quay.
+    WayPiece,
+    Water,
+    /// Pipes and wires.
+    Net,
+}
+
+/// How a mine gets at its ore, and how deep it goes at size 1.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+pub struct Mine {
+    pub worked: Worked,
+    /// Metres. Nought: no more than its kind usually has.
+    pub deep_m: f64,
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Worked {
+    /// Diggings, a quarry, an open pit, a sluice.
+    #[default]
+    FromAbove,
+    Shaft,
+    /// A well.
+    Bore,
+}
+
+/// One part of a build, and how its amount grows with size. A furnace twice as wide,
+/// high and deep holds eight times as much and has four times the wall.
+#[derive(Clone, Debug, Default, Serialize, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+pub struct Part {
+    /// "walls", "lining", "engine", "roof".
+    pub key: String,
+    pub goods: Bill,
+    /// Parts asked for by property, as in a recipe.
+    pub asks: Bill,
+    /// Other builds that go into it.
+    pub builds: Bill,
+    /// Hours of its own, beside those of the whole build.
+    pub hours: Work,
+    /// What it can do without, as in a recipe.
+    pub instead: BTreeMap<String, Instead>,
+    pub grows: Grows,
+    /// Years until it has worn out in full use. What stands in the weather and is asked for by
+    /// what it does lasts no longer than whatever it is made of.
+    pub years: f64,
+}
+
+impl Part {
+    /// The same made without one of the things it takes, if it says how.
+    pub fn without(&self, what: &str) -> Option<Part> {
+        let mut other = self.clone();
+        let instead = other.instead.remove(what)?;
+        other.goods.remove(what);
+        for (good, amount) in instead.takes {
+            *other.goods.entry(good).or_default() += amount;
+        }
+        other.hours.add(&instead.hours);
+        Some(other)
+    }
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Grows {
+    /// In step with what it holds or makes.
+    #[default]
+    Volume,
+    /// With its walls: size to the two thirds.
+    Skin,
+    /// With its length: size to the one third.
+    Edge,
+    /// Not at all.
+    Once,
+}
+
+/// A machine that takes some of the work from hands (design page 6, "Hours"). What only
+/// raises loads or turns wheels is no helper: that is power, and [`Turns`] says who gives it.
+#[derive(Clone, Debug, Default, Serialize, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+pub struct Helper {
+    pub key: String,
+    /// The machine, a good.
+    pub good: String,
+    pub task: Task,
+    /// Which work it can take: keys of trades, recipes or families of goods. Empty: any
+    /// work of the task.
+    pub at: Vec<String>,
+    /// On a farm: which parts of the year's work it takes. Everything else about field work
+    /// is one trade and one task, and would not tell a reaper from a plough.
+    pub does: Vec<FarmWork>,
+    /// Of that work, the share it can take. The easiest goes first.
+    pub share: f64,
+    /// Hours of hand work one hour of the machine does, and the hours of minding it asks.
+    pub does_hours: f64,
+    pub minding: Work,
+    pub life_hours: f64,
+    pub power_kwh: f64,
+    /// Fuel it burns itself, by the hour, for what moves about.
+    pub burns: Bill,
+    pub upkeep_share: f64,
+    pub knows: Vec<String>,
+    pub mark: Mark,
+    pub source: String,
+}
+
+// ---------------------------------------------------------------- people
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Task { #[default] Hauling, Tending, Clerking, Judging, BeingThere }
+
+/// A kind of work with a wage of its own.
+#[derive(Clone, Debug, Default, Serialize, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+pub struct Trade {
+    pub key: String,
+    /// Which tasks it can do, and how well beside its best, 0 to 1.
+    pub does: BTreeMap<Task, f64>,
+    /// It is who does this task when a recipe names nobody.
+    pub usual_for: Vec<Task>,
+    /// Years to learn it at school, and at work.
+    pub school_years: f64,
+    pub work_years: f64,
+    /// How much of the work asks for strength, 0 to 1.
+    pub strength: f64,
+    /// Learnt at home from one's parents.
+    pub at_home: bool,
+    pub mark: Mark,
+    pub source: String,
+}
+
+#[derive(Clone, Debug, Default, Serialize, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+pub struct Want {
+    pub key: String,
+    /// 1 first. Food, warmth, room and clothes come before the rest.
+    pub order: u32,
+    /// What one unit of it is, in words.
+    pub unit: String,
+    /// What a body cannot do without, for a grown person in a year. Often nought.
+    pub least: f64,
+    /// As much as anybody has a use for in a year. Every want has an end.
+    pub enough: f64,
+    /// How soon it is worth less as one has more: 1 is even, 3 is quickly.
+    pub sates: f64,
+    /// Its weight in what is left of a purse after the least is bought.
+    pub weight: f64,
+    /// Rises with cold months: warmth, some clothes.
+    pub by_cold: f64,
+    /// For children and the old, beside a grown person.
+    pub young: f64,
+    pub old: f64,
+    /// How readily one good stands in for another within it: 1 is little, 8 is freely.
+    pub swaps: f64,
+    pub mark: Mark,
+    pub source: String,
+}
+
+#[derive(Clone, Debug, Default, Serialize, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+pub struct Idea {
+    pub key: String,
+    /// "power", "metal", "cloth", "fields", "health" and so on, for the tree's folds.
+    pub branch: String,
+    /// The earliest year: first practical use anywhere. At or before 1750: known.
+    pub year: i32,
+    /// Every one of these must be known.
+    pub after: Vec<String>,
+    /// Of each inner list at least one good must be made or used in the region. This is
+    /// how an idea can wait for one thing or another.
+    pub in_use: Vec<Vec<String>>,
+    /// The craft it belongs to: skill in it carries over to the next of the same craft.
+    pub craft: String,
+    /// For ideas that are not a recipe, a build or a machine: what they change.
+    pub effects: Vec<Effect>,
+    pub wikipedia: Option<String>,
+    pub mark: Mark,
+    pub source: String,
+}
+
+/// What an idea or a law changes that is not a way of making something. Parts look
+/// these up by `what`; the names in use are listed in `facts/README.md`.
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+pub struct Effect {
+    /// "deaths.young", "crop.yield", "find.depth_m", "law.learning.open".
+    pub what: String,
+    /// Narrows it: a crop, a group of ages, a trade.
+    pub of: Option<String>,
+    /// Multiplies.
+    pub times: Option<f64>,
+    /// Or sets.
+    pub to: Option<f64>,
+}
+
+#[derive(Clone, Debug, Default, Serialize, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+pub struct Law {
+    pub key: String,
+    /// In the order of history, the first being in force on the first day.
+    pub answers: Vec<Answer>,
+    pub wikipedia: Option<String>,
+}
+
+/// One answer to a question of law. Laws are dated for now (Stella, 22 Dec 2026).
+#[derive(Clone, Debug, Default, Serialize, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+pub struct Answer {
+    pub key: String,
+    /// The year it comes into force by itself. None: only when the player sets it.
+    pub year: Option<i32>,
+    pub effects: Vec<Effect>,
+    pub mark: Mark,
+    pub source: String,
+}
+
+// ---------------------------------------------------------------- ways and land
+
+#[derive(Clone, Debug, Default, Serialize, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+pub struct WayKind {
+    pub key: String,
+    pub medium: Medium,
+    /// Metres from edge to edge.
+    pub wide_m: f64,
+    /// The steepest it is laid, and the tightest curve, in metres.
+    pub steepest: f64,
+    pub tightest_m: f64,
+    /// What a metre costs to build beyond the ground: keys of builds and how much.
+    pub metre: Bill,
+    /// Which builds carry it over and through: bridge, viaduct, tunnel, lock.
+    pub crossings: BTreeMap<String, String>,
+    /// Metres of bank or cut beyond which a viaduct or a tunnel is asked for.
+    pub deepest_cut_m: f64,
+    /// Who moves on it, in the order they were known: keys of carriers.
+    pub carriers: Vec<Carrier>,
+    /// Worn by use alone, with no builder: a path.
+    pub worn: bool,
+    /// Years of no use after which it is gone.
+    pub fades_years: f64,
+    /// May take the line of these when it is laid.
+    pub betters: Vec<String>,
+    pub knows: Vec<String>,
+    pub mark: Mark,
+    pub source: String,
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Medium { #[default] Road, Rail, Canal, River, Sea, Pipe, Wire, Air }
+
+/// Whatever pulls a load along a way: a horse and cart, a barge, a lorry.
+#[derive(Clone, Debug, Default, Serialize, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+pub struct Carrier {
+    pub key: String,
+    /// The vehicle, a good, and how many kilometres it lasts.
+    pub vehicle: String,
+    pub life_km: f64,
+    pub carries_t: f64,
+    pub seats: f64,
+    pub km_an_hour: f64,
+    pub hours_a_day: f64,
+    /// Hands with each vehicle.
+    pub crew: f64,
+    pub craft: Option<String>,
+    /// Fuel or feed for a kilometre on the level, full.
+    pub burns: Bill,
+    /// Metres along that cost as much as one metre up.
+    pub climb: f64,
+    /// Hours of hands to load or unload a tonne.
+    pub load_hours_t: f64,
+    /// Tonnes a day one metre-wide lane of it can pass before it is full.
+    pub fills_t_day: f64,
+    pub knows: Vec<String>,
+}
+
+#[derive(Clone, Debug, Default, Serialize, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+pub struct Crop {
+    pub key: String,
+    /// The good it gives, and what comes with it: straw.
+    pub gives: Bill,
+    pub limits: Limits,
+    /// Tonnes a hectare of the main good on good ground in 1750.
+    pub yields_t_ha: f64,
+    /// Seed kept back for each tonne reaped.
+    pub seed: f64,
+    /// Hours for a hectare in each part of the year's work.
+    pub hours: BTreeMap<FieldWork, f64>,
+    /// Months north of the equator (1 to 12); turned round in the south.
+    pub sown: u8,
+    pub reaped: u8,
+    /// Kilograms of nitrogen, phosphorus and potassium taken by a tonne.
+    pub takes_npk: [f64; 3],
+    /// Years it can stand on the same ground; a tree crop's first years give nothing.
+    pub waits_years: f64,
+    pub knows: Vec<String>,
+    pub mark: Mark,
+    pub source: String,
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum FieldWork { #[default] Plough, Sow, Weed, Reap, Thresh, Hay, Water }
+
+/// The parts of a farm's work as machines and teams share them out. [`FieldWork`] says what a
+/// crop asks; this says which of it one kind of machine can take.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum FarmWork {
+    Plough,
+    Sow,
+    Weed,
+    Water,
+    /// Corn, by sickle, scythe or reaper.
+    Reap,
+    /// Roots, cane and cabbages: what is heavy and wet.
+    Lift,
+    /// What is gathered piece by piece.
+    Pick,
+    Hay,
+    Thresh,
+    /// Feeding, milking, mucking out.
+    Beasts,
+    Fell,
+    Cart,
+    /// Clearing, hedging, spreading, hunting.
+    #[default]
+    Other,
+}
+
+/// What a living thing bears. A pair of two noughts says nothing and is no limit.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+pub struct Limits {
+    pub coldest_month_c: [f64; 2],
+    pub warmest_month_c: [f64; 2],
+    pub warm_months: f64,
+    pub rain_mm: [f64; 2],
+    pub driest_months: f64,
+    /// 0 dry, 1 wet.
+    pub wetness: [f64; 2],
+    pub steepest: f64,
+    pub bears_salt: bool,
+}
+
+#[derive(Clone, Debug, Default, Serialize, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+pub struct Herd {
+    pub key: String,
+    /// The living animals, a good that travels on foot.
+    pub good: String,
+    /// What one grown animal gives in a year: milk, wool, manure, pull.
+    pub gives: Bill,
+    /// And when it is killed.
+    pub killed: Bill,
+    /// Tonnes of dry feed in a year; the share that grass can be.
+    pub eats_t: f64,
+    pub grass: f64,
+    pub young_a_year: f64,
+    pub grown_years: f64,
+    pub hours_a_year: f64,
+    pub limits: Limits,
+    /// Kilometres a day on its own feet to market.
+    pub walks_km: f64,
+    pub knows: Vec<String>,
+    pub mark: Mark,
+    pub source: String,
+}
+
+#[derive(Clone, Debug, Default, Serialize, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+pub struct Plant {
+    pub key: String,
+    pub shape: PlantShape,
+    pub limits: Limits,
+    /// Rocks and soils it favours. Empty: any.
+    pub likes: Vec<String>,
+    /// Metres tall when grown, and years to get there.
+    pub tall_m: f64,
+    pub grown_years: f64,
+    /// Cubic metres of timber on a hectare when grown; nought for what is not felled.
+    pub timber_m3_ha: f64,
+    pub hard: bool,
+    pub sheds: bool,
+    pub flowers: Option<u8>,
+    /// Which of the old lands it began on, 0 to 7, for lands that drifted apart.
+    pub home: Vec<u8>,
+    pub mark: Mark,
+    pub source: String,
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum PlantShape { #[default] Conifer, Broadleaf, Palm, Umbrella, Shrub, Grass, Reed, Cactus, Fern, Flower, Heath, Mangrove }
+
+#[derive(Clone, Debug, Default, Serialize, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+pub struct Animal {
+    pub key: String,
+    pub limits: Limits,
+    /// "woods", "open", "water", "shore", "marsh".
+    pub lives: Vec<String>,
+    pub weight_kg: f64,
+    /// Square kilometres one herd or family needs.
+    pub room_km2: f64,
+    pub together: u32,
+    /// How near to people it stays, 0 not at all, 1 in the garden.
+    pub bears_people: f64,
+    pub home: Vec<u8>,
+    pub mark: Mark,
+    pub source: String,
+}

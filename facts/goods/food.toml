@@ -1,0 +1,2472 @@
+# Food and farm: the goods, the ways of making them, and the plants (design pages 5, 6, 7).
+#
+# HOW THE NUMBERS ARE RECKONED in food.toml, cloth.toml and wood.toml. Where nothing is
+# said it is as at the head of stone.toml.
+#
+# Hours     are those really stood at the work with the plant that the recipe names, on a
+#           shift of ten hours before 1900 (twelve in the first mills) and eight after.
+#           "Reckoned" in a source line says from what output a day or a year.
+# craft     names the hand trade (`cook`, `weaver`, `tailor`, `carpenter`, `printer`) only
+#           where hands do the work. Where the machines of the plant do it, those who stand
+#           beside them are `machine_hand`s. So a helper that takes over a hand trade
+#           (a jenny, a power loom, a sewing machine) is never counted on top of a mill
+#           which has the same machine in its walls.
+# No clerking is written; it follows from what a place handles.
+# weights   What goes in comes out as goods or as waste. Water that stays in the product
+#           stands in `water_m3` with what is used for washing; a source line says so where
+#           the product weighs more than the goods that went in.
+# fields    Crops and herds are in living/. A recipe whose plant is of kind `farm` takes
+#           something wild or growing from its tract: fish, ice, standing timber. Nothing
+#           stands under `takes` for it, and only whoever holds the tract (`fields`) can run
+#           it. Works that anybody may found are of kind `plant`.
+# salt pans are of kind `mine`, because they need their "ore" at the gate: the sea.
+#
+# WHAT FOOD IS WORTH. `serves.food` is in million kilocalories, as people/wants.toml asks:
+# what is in the food as sold, times 1 for bread and up to 1.5 for what people like better.
+# Wheat and rye serve nobody until they are ground. Barley and oats are boiled whole, and a
+# quarter of them is husk.
+#
+#              Mkcal a tonne  liked              Mkcal a tonne  liked
+#   flour          3.4        1       butter, cheese    5.0      1.4
+#   bread          2.5        1       eggs              1.45     1.5
+#   potatoes       0.75       1       fish, whole       0.75     1.5
+#   vegetables     0.27       1.5     sugar             3.9      1.4
+#   fruit          0.5        1.5     oil               8.8      1.1
+#   meat, on bone  2.3        1.5     milk              0.65     1.3
+
+# ================================================================ grain
+
+[[good]]
+key = "wheat"
+family = "food"
+weight_kg = 1000
+bulk_m3 = 1.35
+half_spoiled_days = 2500
+travels = "sacks"
+wikipedia = "Wheat"
+mark = "unchecked"
+source = "60 lb a bushel; in a dry barn mice, weevils and damp take about a tenth a year"
+
+[[good]]
+key = "barley"
+family = "food"
+weight_kg = 1000
+bulk_m3 = 1.6
+half_spoiled_days = 2500
+travels = "sacks"
+serves = { food = 2.4 }
+wikipedia = "Barley"
+mark = "unchecked"
+source = "48 lb a bushel; eaten as pottage, less its husk"
+
+[[good]]
+key = "oats"
+family = "food"
+weight_kg = 1000
+bulk_m3 = 2.0
+half_spoiled_days = 2200
+travels = "sacks"
+serves = { food = 2.5 }
+wikipedia = "Oat"
+mark = "unchecked"
+source = "38 lb a bushel; 3.8 Mkcal in the meal, two thirds of the grain"
+
+[[good]]
+key = "rye"
+family = "food"
+weight_kg = 1000
+bulk_m3 = 1.4
+half_spoiled_days = 2500
+travels = "sacks"
+wikipedia = "Rye"
+mark = "unchecked"
+source = "nearest kin: wheat"
+
+[[good]]
+key = "maize"
+family = "food"
+weight_kg = 1000
+bulk_m3 = 1.4
+half_spoiled_days = 1500
+travels = "sacks"
+serves = { food = 3.3 }
+wikipedia = "Maize"
+mark = "unchecked"
+source = "shelled; pounded and boiled to porridge at home"
+
+[[good]]
+key = "rice"
+family = "food"
+weight_kg = 1000
+bulk_m3 = 1.25
+half_spoiled_days = 1500
+travels = "sacks"
+serves = { food = 3.6 }
+wikipedia = "Rice"
+mark = "unchecked"
+source = "husked"
+
+[[good]]
+key = "millet"
+family = "food"
+weight_kg = 1000
+bulk_m3 = 1.35
+half_spoiled_days = 3000
+travels = "sacks"
+serves = { food = 3.1 }
+wikipedia = "Millet"
+mark = "unchecked"
+source = "millet and sorghum; keeps longer than any other grain"
+
+[[good]]
+key = "flour"
+family = "food"
+weight_kg = 1000
+bulk_m3 = 1.7
+half_spoiled_days = 400
+travels = "sacks"
+serves = { food = 3.4 }
+wikipedia = "Flour"
+mark = "unchecked"
+source = "3,400 kcal a kilogram; meal with the germ in it goes rancid within a year"
+
+[[recipe]]
+key = "flour.quern"
+makes = { flour = 1.0 }
+takes = { wheat = 1.03 }
+hours = { hauling = 210, tending = 25 }
+at_home = true
+wears = { building_stone = 0.01 }
+mark = "unchecked"
+source = "a turning quern: about 4 kg of coarse meal an hour, bran and all"
+
+[[recipe]]
+key = "flour.quern_rye"
+makes = { flour = 1.0 }
+takes = { rye = 1.03 }
+hours = { hauling = 210, tending = 25 }
+at_home = true
+wears = { building_stone = 0.01 }
+mark = "unchecked"
+source = "as flour.quern"
+
+[[recipe]]
+key = "flour.stones"
+makes = { flour = 1.0, cattle_feed = 0.22 }
+takes = { wheat = 1.25 }
+hours = { tending = 4.0, judging = 0.2 }
+moves = [{ tonnes = 1.25, along_m = 20, up_m = 7 }, { tonnes = 1.22, along_m = 20, up_m = 2 }]
+craft = "machine_hand"
+power_kwh = 55
+plant = "watermill"
+runs_a_year = 600
+wears = { building_stone = 0.001, tools = 0.00002 }
+mark = "unchecked"
+source = "one pair of stones, 150 kg of flour an hour; four parts in five are flour, the bran is feed. Dressing the stones is in the hours"
+
+[[recipe]]
+key = "flour.stones_rye"
+makes = { flour = 1.0, cattle_feed = 0.17 }
+takes = { rye = 1.2 }
+hours = { tending = 4.0, judging = 0.2 }
+moves = [{ tonnes = 1.2, along_m = 20, up_m = 7 }, { tonnes = 1.17, along_m = 20, up_m = 2 }]
+craft = "machine_hand"
+power_kwh = 52
+plant = "watermill"
+runs_a_year = 600
+wears = { building_stone = 0.001, tools = 0.00002 }
+mark = "unchecked"
+source = "as flour.stones, sifted less: the flour of dark bread"
+
+[[recipe]]
+key = "flour.stones_barley"
+makes = { flour = 1.0, cattle_feed = 0.6 }
+takes = { barley = 1.65 }
+hours = { tending = 4.3, judging = 0.2 }
+moves = [{ tonnes = 1.65, along_m = 20, up_m = 7 }, { tonnes = 1.6, along_m = 20, up_m = 2 }]
+craft = "machine_hand"
+power_kwh = 62
+plant = "watermill"
+runs_a_year = 540
+wears = { building_stone = 0.001, tools = 0.00002 }
+mark = "unchecked"
+source = "as flour.stones; husk and grey meal sifted off until it can stand in for wheat flour. Bread of the north and the west, and of bad years"
+
+[[recipe]]
+key = "flour.windmill"
+makes = { flour = 1.0, cattle_feed = 0.22 }
+takes = { wheat = 1.25 }
+hours = { tending = 6.0, judging = 0.3 }
+moves = [{ tonnes = 1.25, along_m = 20, up_m = 9 }, { tonnes = 1.22, along_m = 20, up_m = 2 }]
+craft = "machine_hand"
+plant = "windmill_mill"
+runs_a_year = 420
+wears = { building_stone = 0.001, tools = 0.00002, canvas = 0.00005 }
+mark = "unchecked"
+source = "the wind itself turns it, so no power is asked for: 10 kW for some 2,300 hours a year. The miller grinds when it blows, by night too"
+
+[[recipe]]
+key = "flour.roller"
+makes = { flour = 1.0, cattle_feed = 0.31 }
+takes = { wheat = 1.33 }
+hours = { tending = 0.8, judging = 0.05 }
+moves = [{ tonnes = 1.33, along_m = 60, up_m = 1 }]
+craft = "machine_hand"
+power_kwh = 75
+plant = "roller_mill"
+runs_a_year = 20000
+wears = { cast_iron = 0.0002, silk_cloth = 0.000002 }
+knows = ["machine_shop", "cheap_steel"]
+mark = "unchecked"
+source = "chilled iron rolls and sieves of silk, from about 1875; grain and flour lift themselves in cups. With its crew two and a half hours a tonne, as remembered of mills about 1900"
+
+[[recipe]]
+key = "flour.roller_rye"
+makes = { flour = 1.0, cattle_feed = 0.2 }
+takes = { rye = 1.22 }
+hours = { tending = 0.8, judging = 0.05 }
+moves = [{ tonnes = 1.22, along_m = 60, up_m = 1 }]
+craft = "machine_hand"
+power_kwh = 70
+plant = "roller_mill"
+runs_a_year = 20000
+wears = { cast_iron = 0.0002, silk_cloth = 0.000002 }
+knows = ["machine_shop", "cheap_steel"]
+mark = "unchecked"
+source = "as flour.roller"
+
+# ================================================================ bread
+
+[[good]]
+key = "bread"
+family = "food"
+weight_kg = 1000
+bulk_m3 = 3.5
+half_spoiled_days = 7
+travels = "boxed"
+serves = { food = 2.5 }
+wikipedia = "Bread"
+mark = "unchecked"
+source = "2,500 kcal a kilogram, four tenths of it water"
+
+[[recipe]]
+key = "bread.hearth"
+makes = { bread = 1.0 }
+takes = { flour = 0.73, salt = 0.01 }
+hours = { tending = 170 }
+craft = "servant"
+heat_mj = 14000
+heat_c = 250
+at_home = true
+water_m3 = 0.6
+mark = "unchecked"
+source = "a week's baking of 12 kg takes a woman two hours of kneading, firing and minding, among other things; 1 kg of wood for 1 of bread. A third of the weight is water taken up"
+
+[[recipe]]
+key = "bread.oven"
+makes = { bread = 1.0 }
+takes = { flour = 0.72, salt = 0.012 }
+hours = { tending = 72, judging = 3 }
+moves = [{ tonnes = 1.8, along_m = 15, up_m = 2 }]
+craft = "cook"
+heat_mj = 5500
+heat_c = 250
+plant = "bakery"
+runs_a_year = 120
+wears = { tools = 0.0001 }
+water_m3 = 0.6
+mark = "unchecked"
+source = "a master, a man and a boy, 380 kg in a night of twelve hours, six nights a week, with the selling left to the shop: about 90 hours a tonne then, 70 with practised hands. Gains water"
+
+[[recipe]]
+key = "bread.machine_oven"
+makes = { bread = 1.0 }
+takes = { flour = 0.71, salt = 0.012, vegetable_oil = 0.004 }
+hours = { tending = 32, judging = 1.5 }
+moves = [{ tonnes = 1.8, along_m = 20, up_m = 0 }]
+craft = "machine_hand"
+heat_mj = 3500
+heat_c = 240
+power_kwh = 60
+plant = "bakery"
+runs_a_year = 260
+wears = { tools = 0.00005 }
+water_m3 = 0.7
+knows = ["gas_cooker", "induction_motor"]
+mark = "unchecked"
+source = "the corner bakery of 1930 to today: a dough mixer, a moulder, and an oven by gas or wire. A man bakes some 250 kg a shift. Gains water"
+
+[[recipe]]
+key = "bread.factory"
+makes = { bread = 1.0 }
+takes = { flour = 0.69, salt = 0.012, vegetable_oil = 0.007, sugar = 0.005 }
+hours = { tending = 6.0, judging = 0.3 }
+moves = [{ tonnes = 1.8, along_m = 60, up_m = 3 }]
+craft = "machine_hand"
+heat_mj = 2300
+heat_c = 230
+power_kwh = 130
+plant = "bread_factory"
+runs_a_year = 15000
+wears = { steel = 0.0001, polyethylene = 0.004 }
+water_m3 = 0.8
+knows = ["induction_motor", "moving_line", "plastics"]
+mark = "unchecked"
+source = "kneaded, proved, baked, cut and wrapped on one line. About 12 hours a tonne in 1950 and 5 in 2000 with everybody counted. Gains water"
+
+[[recipe]]
+key = "bread.factory_waxed"
+makes = { bread = 1.0 }
+takes = { flour = 0.7, salt = 0.012, tallow = 0.008 }
+hours = { tending = 13.0, judging = 0.4 }
+moves = [{ tonnes = 1.8, along_m = 80, up_m = 3 }]
+craft = "machine_hand"
+heat_mj = 2800
+heat_c = 230
+power_kwh = 90
+plant = "bread_factory"
+runs_a_year = 11000
+wears = { steel = 0.0001, paper = 0.006 }
+water_m3 = 0.8
+knows = ["rotary_engine", "machine_shop", "gasworks"]
+mark = "unchecked"
+source = "the steam bakery of 1880 to 1930: mixers on a shaft, ovens with moving plates, bread in paper. Gains water"
+
+# ================================================================ roots, greens, fruit
+
+[[good]]
+key = "potatoes"
+family = "food"
+weight_kg = 1000
+bulk_m3 = 1.5
+half_spoiled_days = 240
+travels = "sacks"
+serves = { food = 0.75 }
+common = 1790
+wikipedia = "Potato"
+mark = "unchecked"
+source = "potatoes, and in hot countries cassava and yams; kept in a clamp of straw and earth until spring"
+
+[[good]]
+key = "vegetables"
+family = "food"
+weight_kg = 1000
+bulk_m3 = 3.0
+half_spoiled_days = 20
+travels = "boxed"
+serves = { food = 0.4 }
+wikipedia = "Vegetable"
+mark = "unchecked"
+source = "270 kcal a kilogram, between lettuce and carrots; onions keep a winter, peas two days"
+
+[[good]]
+key = "fruit"
+family = "food"
+weight_kg = 1000
+bulk_m3 = 2.5
+half_spoiled_days = 40
+travels = "boxed"
+serves = { food = 0.75 }
+wikipedia = "Fruit"
+mark = "unchecked"
+source = "500 kcal a kilogram; apples keep to spring, berries a day; dates and raisins are fruit that has dried"
+
+[[recipe]]
+key = "vegetables.greenhouse"
+makes = { vegetables = 1.0 }
+takes = { fertiliser = 0.02 }
+hours = { tending = 40, judging = 1 }
+moves = [{ tonnes = 1.0, along_m = 60, up_m = 1 }]
+craft = "machine_hand"
+heat_mj = 45000
+heat_c = 80
+power_kwh = 20
+plant = "greenhouse"
+runs_a_year = 25
+wears = { peat = 0.02 }
+water_m3 = 30
+days = 120
+knows = ["sheet_glass", "gasworks"]
+mark = "unchecked"
+source = "glass on iron frames heated by pipes, about 25 kg a square metre in 1950; a hand to 25 t a year at the most. The weight is water and air"
+
+[[recipe]]
+key = "vegetables.greenhouse_run"
+makes = { vegetables = 1.0 }
+takes = { fertiliser = 0.012 }
+hours = { tending = 14, judging = 0.6 }
+moves = [{ tonnes = 1.0, along_m = 80, up_m = 1 }]
+craft = "machine_hand"
+heat_mj = 22000
+heat_c = 80
+power_kwh = 60
+plant = "greenhouse"
+runs_a_year = 60
+wears = { polyethylene = 0.001 }
+water_m3 = 18
+days = 90
+knows = ["sheet_glass", "computer_works", "plastics"]
+mark = "unchecked"
+source = "60 kg of tomatoes a square metre, roots in running water, as remembered from Holland about 2005"
+
+[[recipe]]
+key = "vegetables.under_lamps"
+makes = { vegetables = 1.0 }
+takes = { fertiliser = 0.01 }
+hours = { tending = 12, judging = 0.8 }
+moves = [{ tonnes = 1.0, along_m = 60, up_m = 4 }]
+craft = "machine_hand"
+electric_kwh = 9000
+plant = "warehouse"
+runs_a_year = 400
+wears = { led_lamp = 0.3, polyethylene = 0.002 }
+water_m3 = 3
+days = 35
+knows = ["led_lamp", "computer_works"]
+mark = "unchecked"
+source = "leaf crops on shelves in a shed; needs no field and a great deal of current"
+
+# ================================================================ living animals
+
+[[good]]
+key = "cattle"
+family = "food"
+measure = "piece"
+weight_kg = 400
+bulk_m3 = 3.5
+travels = "on_foot"
+wikipedia = "Cattle"
+mark = "unchecked"
+source = "a grown beast of 1750, about 400 kg alive; better breeds count as more milk and meat a head by ideas"
+
+[[good]]
+key = "sheep"
+family = "food"
+measure = "piece"
+weight_kg = 38
+bulk_m3 = 0.5
+travels = "on_foot"
+wikipedia = "Sheep"
+mark = "unchecked"
+source = "alive, unimproved"
+
+[[good]]
+key = "pigs"
+family = "food"
+measure = "piece"
+weight_kg = 95
+bulk_m3 = 0.7
+travels = "on_foot"
+wikipedia = "Pig"
+mark = "unchecked"
+source = "a fat pig, alive"
+
+[[good]]
+key = "poultry"
+family = "food"
+measure = "piece"
+weight_kg = 1.8
+bulk_m3 = 0.012
+travels = "boxed"
+wikipedia = "Poultry"
+mark = "unchecked"
+source = "hens, ducks, geese, by the bird, in wicker crates"
+
+[[good]]
+key = "goats"
+family = "food"
+measure = "piece"
+weight_kg = 34
+bulk_m3 = 0.5
+travels = "on_foot"
+wikipedia = "Goat"
+mark = "unchecked"
+source = "alive"
+
+[[good]]
+key = "horses"
+family = "food"
+measure = "piece"
+weight_kg = 480
+bulk_m3 = 4.5
+travels = "on_foot"
+serves = { getting_about = 3.0 }
+lasts_years = 10
+uses = { hay = 2.6, oats = 1.0, straw = 1.0 }
+wikipedia = "Horse"
+turns = { by = "beast", kw = 0.5, life_hours = 24000, year_hours = 2400, minding = 0.15, upkeep_share = 0.1 }
+mark = "unchecked"
+source = "broken in and at work from four to sixteen years; kept for riding, 3,000 km a year on hay, some oats and a bed of straw. As an engine: At a mill it does two thirds of Watt's horsepower, 2,400 hours a year for ten years, one boy to several; what it eats stands under `uses`"
+
+[[good]]
+key = "oxen"
+family = "food"
+measure = "piece"
+weight_kg = 500
+bulk_m3 = 4.0
+travels = "on_foot"
+wikipedia = "Ox"
+mark = "unchecked"
+source = "a steer broken to the yoke"
+
+[[good]]
+key = "camels"
+family = "food"
+measure = "piece"
+weight_kg = 480
+bulk_m3 = 5.0
+travels = "on_foot"
+serves = { getting_about = 3.0 }
+lasts_years = 15
+uses = { straw = 1.2 }
+wikipedia = "Camel"
+mark = "unchecked"
+source = "carries 200 kg some 30 km a day, and finds most of its own food"
+
+[[good]]
+key = "reindeer"
+family = "food"
+measure = "piece"
+weight_kg = 95
+bulk_m3 = 1.2
+travels = "on_foot"
+wikipedia = "Reindeer"
+mark = "unchecked"
+source = "alive, cows and bulls together"
+
+[[good]]
+key = "buffaloes"
+family = "food"
+measure = "piece"
+weight_kg = 480
+bulk_m3 = 4.0
+travels = "on_foot"
+wikipedia = "Water buffalo"
+mark = "unchecked"
+source = "alive"
+
+[[good]]
+key = "bees"
+family = "food"
+measure = "piece"
+weight_kg = 20
+bulk_m3 = 0.1
+travels = "boxed"
+wikipedia = "Beehive"
+mark = "unchecked"
+source = "one hive with its swarm and half of its stores"
+
+# ================================================================ meat and what comes with it
+
+[[good]]
+key = "meat"
+family = "food"
+weight_kg = 1000
+bulk_m3 = 1.5
+half_spoiled_days = 5
+travels = "boxed"
+serves = { food = 3.4 }
+wikipedia = "Meat"
+mark = "unchecked"
+source = "on the bone, 2,300 kcal a kilogram; two days in summer, two weeks in frost"
+
+[[good]]
+key = "hides"
+family = "food"
+weight_kg = 1000
+bulk_m3 = 1.4
+half_spoiled_days = 120
+travels = "loose"
+wikipedia = "Hide (skin)"
+mark = "unchecked"
+source = "salted wet, as the tanner buys them"
+
+[[good]]
+key = "tallow"
+family = "food"
+weight_kg = 1000
+bulk_m3 = 1.2
+half_spoiled_days = 700
+travels = "boxed"
+serves = { food = 4.4 }
+wikipedia = "Tallow"
+mark = "unchecked"
+source = "suet, lard and dripping, rendered; 8,800 kcal a kilogram, and half of it fit for the table"
+
+[[good]]
+key = "beeswax"
+family = "food"
+weight_kg = 1000
+bulk_m3 = 1.1
+travels = "boxed"
+wikipedia = "Beeswax"
+mark = "unchecked"
+source = "keeps for ever"
+
+[[good]]
+key = "manure"
+family = "food"
+weight_kg = 1000
+bulk_m3 = 1.3
+half_spoiled_days = 300
+travels = "loose"
+wikipedia = "Manure"
+mark = "unchecked"
+source = "farmyard dung with its straw, about 6 kg of nitrogen a tonne, which it loses to the air"
+
+[[recipe]]
+key = "meat.cattle_yard"
+makes = { meat = 1.0, hides = 0.145, tallow = 0.12, manure = 0.25 }
+takes = { cattle = 5.1 }
+hours = { tending = 52, hauling = 6 }
+craft = "cook"
+at_home = true
+wears = { tools = 0.0001 }
+mark = "unchecked"
+source = "a beast of 400 kg: 196 kg on the bone, 28 of hide, 24 of fat; killed, flayed and cut by two in half a day. Blood and guts go on the dung, bones are lost"
+
+[[recipe]]
+key = "meat.sheep_yard"
+makes = { meat = 1.0, hides = 0.175, tallow = 0.135, manure = 0.2 }
+takes = { sheep = 55 }
+hours = { tending = 62, hauling = 3 }
+craft = "cook"
+at_home = true
+wears = { tools = 0.0001 }
+mark = "unchecked"
+source = "18 kg on the bone from 38 alive, 3.2 of skin; a little over an hour each"
+
+[[recipe]]
+key = "meat.pigs_yard"
+makes = { meat = 1.0, tallow = 0.155, hides = 0.03, manure = 0.15 }
+takes = { pigs = 15.5 }
+hours = { tending = 50, hauling = 5 }
+craft = "cook"
+heat_mj = 3000
+heat_c = 90
+at_home = true
+wears = { tools = 0.0001 }
+water_m3 = 1.5
+mark = "unchecked"
+source = "64 kg on the bone and 10 of lard from 95 alive; scalded, scraped and jointed, three hours each"
+
+[[recipe]]
+key = "meat.poultry_yard"
+makes = { meat = 1.0, manure = 0.15 }
+takes = { poultry = 830 }
+hours = { tending = 250 }
+craft = "cook"
+at_home = true
+mark = "unchecked"
+source = "1.2 kg drawn from 1.8 alive; plucked and drawn by hand, a quarter of an hour and more each. Feathers are lost sight of"
+
+[[recipe]]
+key = "meat.goats_yard"
+makes = { meat = 1.0, hides = 0.17, tallow = 0.08, manure = 0.2 }
+takes = { goats = 66 }
+hours = { tending = 68, hauling = 3 }
+craft = "cook"
+at_home = true
+wears = { tools = 0.0001 }
+mark = "unchecked"
+source = "nearest kin: meat.sheep_yard"
+
+[[recipe]]
+key = "meat.oxen_yard"
+makes = { meat = 1.0, hides = 0.15, tallow = 0.115, manure = 0.25 }
+takes = { oxen = 4.2 }
+hours = { tending = 50, hauling = 6 }
+craft = "cook"
+at_home = true
+wears = { tools = 0.0001 }
+mark = "unchecked"
+source = "a steer sold fat at the end of its working years; nearest kin: meat.cattle_yard"
+
+[[recipe]]
+key = "meat.camels_yard"
+makes = { meat = 1.0, hides = 0.15, tallow = 0.15, manure = 0.25 }
+takes = { camels = 5.0 }
+hours = { tending = 55, hauling = 6 }
+craft = "cook"
+at_home = true
+wears = { tools = 0.0001 }
+mark = "unchecked"
+source = "nearest kin: meat.cattle_yard; the hump is fat"
+
+[[recipe]]
+key = "meat.reindeer_yard"
+makes = { meat = 1.0, hides = 0.13, tallow = 0.065, manure = 0.15 }
+takes = { reindeer = 22 }
+hours = { tending = 50, hauling = 3 }
+craft = "cook"
+at_home = true
+wears = { tools = 0.0001 }
+mark = "unchecked"
+source = "45 kg on the bone from 95 alive"
+
+[[recipe]]
+key = "meat.buffaloes_yard"
+makes = { meat = 1.0, hides = 0.22, tallow = 0.12, manure = 0.25 }
+takes = { buffaloes = 5.0 }
+hours = { tending = 54, hauling = 6 }
+craft = "cook"
+at_home = true
+wears = { tools = 0.0001 }
+mark = "unchecked"
+source = "nearest kin: meat.cattle_yard; the hide is heavier"
+
+[[recipe]]
+key = "hides.knacker"
+makes = { hides = 1.0, tallow = 0.28, cattle_feed = 1.8, manure = 4.0 }
+takes = { horses = 36 }
+hours = { tending = 150, hauling = 20 }
+craft = "cook"
+heat_mj = 12000
+heat_c = 100
+at_home = true
+wears = { tools = 0.0004 }
+water_m3 = 3
+mark = "unchecked"
+source = "old horses: 28 kg of hide each, the flesh boiled and dried for dogs and hens, bones and the rest to the fields; four or five hours each"
+
+[[recipe]]
+key = "meat.cattle_hall"
+makes = { meat = 1.0, hides = 0.145, tallow = 0.135, cattle_feed = 0.04, manure = 0.2 }
+takes = { cattle = 5.0 }
+hours = { tending = 15, judging = 0.6 }
+moves = [{ tonnes = 2.0, along_m = 40, up_m = 3 }]
+craft = "cook"
+heat_mj = 900
+heat_c = 110
+plant = "slaughterhouse"
+runs_a_year = 1500
+wears = { tools = 0.0001, salt = 0.02 }
+water_m3 = 6
+joins = true
+mark = "unchecked"
+source = "a town's slaughterhouse: hung on hooks, each man at one part of the work, three hours a beast; blood and bones dried for feed and dung"
+
+[[recipe]]
+key = "meat.sheep_hall"
+makes = { meat = 1.0, hides = 0.175, tallow = 0.14, cattle_feed = 0.03, manure = 0.18 }
+takes = { sheep = 54.5 }
+hours = { tending = 22, judging = 0.6 }
+moves = [{ tonnes = 2.0, along_m = 40, up_m = 2 }]
+craft = "cook"
+heat_mj = 900
+heat_c = 110
+plant = "slaughterhouse"
+runs_a_year = 1100
+wears = { tools = 0.0001, salt = 0.02 }
+water_m3 = 6
+joins = true
+mark = "unchecked"
+source = "25 minutes each; nearest kin: meat.cattle_hall"
+
+[[recipe]]
+key = "meat.pigs_hall"
+makes = { meat = 1.0, tallow = 0.16, hides = 0.03, cattle_feed = 0.03, manure = 0.12 }
+takes = { pigs = 15.3 }
+hours = { tending = 14, judging = 0.6 }
+moves = [{ tonnes = 1.5, along_m = 40, up_m = 2 }]
+craft = "cook"
+heat_mj = 2200
+heat_c = 110
+plant = "slaughterhouse"
+runs_a_year = 1500
+wears = { tools = 0.0001 }
+water_m3 = 8
+joins = true
+mark = "unchecked"
+source = "Cincinnati about 1850: a hog passed from man to man on a rail, under an hour of work each"
+
+[[recipe]]
+key = "meat.cattle_line"
+makes = { meat = 1.0, hides = 0.145, tallow = 0.15, cattle_feed = 0.08, manure = 0.1 }
+takes = { cattle = 4.9 }
+hours = { tending = 6.5, judging = 0.25 }
+moves = [{ tonnes = 2.0, along_m = 80, up_m = 2 }]
+craft = "machine_hand"
+heat_mj = 1200
+heat_c = 130
+power_kwh = 120
+plant = "slaughterhouse"
+runs_a_year = 6000
+wears = { tools = 0.00005, salt = 0.02, polyethylene = 0.004 }
+water_m3 = 7
+joins = true
+knows = ["mechanical_cooling", "induction_motor", "plastics"]
+mark = "unchecked"
+source = "moving chain, power saws, chilled and boxed; about an hour a beast in 1970. Eaten at once by the cold store it stands beside"
+
+[[recipe]]
+key = "meat.pigs_line"
+makes = { meat = 1.0, tallow = 0.16, hides = 0.03, cattle_feed = 0.06, manure = 0.05 }
+takes = { pigs = 15.0 }
+hours = { tending = 5.5, judging = 0.25 }
+moves = [{ tonnes = 1.5, along_m = 80, up_m = 2 }]
+craft = "machine_hand"
+heat_mj = 1500
+heat_c = 130
+power_kwh = 130
+plant = "slaughterhouse"
+runs_a_year = 6000
+wears = { tools = 0.00005, polyethylene = 0.004 }
+water_m3 = 6
+joins = true
+knows = ["mechanical_cooling", "induction_motor", "plastics"]
+mark = "unchecked"
+source = "nearest kin: meat.cattle_line"
+
+[[recipe]]
+key = "meat.poultry_line"
+makes = { meat = 1.0, cattle_feed = 0.12, manure = 0.1 }
+takes = { poultry = 790 }
+hours = { tending = 16, judging = 0.3 }
+moves = [{ tonnes = 1.5, along_m = 60, up_m = 1 }]
+craft = "machine_hand"
+heat_mj = 1500
+heat_c = 65
+power_kwh = 200
+plant = "slaughterhouse"
+runs_a_year = 5000
+wears = { natural_rubber = 0.0001, polyethylene = 0.006 }
+water_m3 = 10
+joins = true
+knows = ["mechanical_cooling", "induction_motor", "plastics"]
+mark = "unchecked"
+source = "rubber fingers pluck, birds hang on a chain; from about 1950, a little over a minute a bird"
+
+# ================================================================ milk, eggs, butter, cheese
+
+[[good]]
+key = "milk"
+family = "food"
+weight_kg = 1000
+bulk_m3 = 1.1
+half_spoiled_days = 2
+travels = "tank"
+serves = { food = 0.85 }
+wikipedia = "Milk"
+mark = "unchecked"
+source = "650 kcal a litre; sour in two days without cold"
+
+[[good]]
+key = "eggs"
+family = "food"
+weight_kg = 1000
+bulk_m3 = 2.2
+half_spoiled_days = 35
+travels = "boxed"
+serves = { food = 2.2 }
+wikipedia = "Egg as food"
+mark = "unchecked"
+source = "19,000 eggs of 53 grams, 1,450 kcal a kilogram"
+
+[[good]]
+key = "butter_cheese"
+family = "food"
+weight_kg = 1000
+bulk_m3 = 1.1
+half_spoiled_days = 300
+travels = "boxed"
+serves = { food = 7.0 }
+wikipedia = "Cheese"
+mark = "unchecked"
+source = "salt butter 7,300 kcal and hard cheese 4,000, a third of the one to two of the other"
+
+[[recipe]]
+key = "butter_cheese.farm"
+makes = { butter_cheese = 1.0, cattle_feed = 0.75 }
+takes = { milk = 14, salt = 0.03 }
+hours = { tending = 750, judging = 30 }
+craft = "servant"
+heat_mj = 9000
+heat_c = 60
+at_home = true
+wears = { barrels_boxes = 0.02 }
+water_m3 = 8
+days = 90
+mark = "unchecked"
+source = "10 litres to a kilogram of cheese and 25 to one of butter. A dairymaid with ten cows made about a tonne a year, half of her days after the milking. Whey and buttermilk are counted dry; they fatten pigs"
+
+[[recipe]]
+key = "butter_cheese.factory"
+makes = { butter_cheese = 1.0, cattle_feed = 0.7 }
+takes = { milk = 12.8, salt = 0.028 }
+hours = { tending = 70, judging = 4 }
+moves = [{ tonnes = 14, along_m = 20, up_m = 1 }]
+craft = "cook"
+heat_mj = 5000
+heat_c = 80
+power_kwh = 60
+plant = "dairy"
+runs_a_year = 230
+wears = { barrels_boxes = 0.02, pond_ice = 0.3 }
+water_m3 = 15
+days = 60
+knows = ["machine_shop"]
+mark = "unchecked"
+source = "the milk of six hundred cows in one steam-heated vat, New York State from 1851 and Danish creameries after 1880; reckoned at five hands to 200 t a year"
+
+[[recipe]]
+key = "butter_cheese.works"
+makes = { butter_cheese = 1.0, cattle_feed = 0.68 }
+takes = { milk = 12.2, salt = 0.025 }
+hours = { tending = 9, judging = 0.8 }
+moves = [{ tonnes = 2.5, along_m = 60, up_m = 2 }]
+craft = "machine_hand"
+heat_mj = 4500
+heat_c = 90
+power_kwh = 450
+plant = "dairy"
+runs_a_year = 800
+wears = { polyethylene = 0.02, detergent = 0.004 }
+water_m3 = 12
+days = 60
+knows = ["germ_theory", "induction_motor", "stainless_steel", "refrigerator"]
+mark = "unchecked"
+source = "closed steel vats, continuous churns, whey dried to powder; from memory of about 1990"
+
+# ================================================================ fish
+
+[[good]]
+key = "fish"
+family = "food"
+weight_kg = 1000
+bulk_m3 = 1.4
+half_spoiled_days = 2
+travels = "boxed"
+serves = { food = 1.1 }
+wikipedia = "Fish as food"
+mark = "unchecked"
+source = "as landed; six tenths of it is eaten, 750 kcal a kilogram of the whole"
+
+[[recipe]]
+key = "fish.shore"
+makes = { fish = 1.0 }
+hours = { tending = 170, hauling = 40 }
+craft = "seaman"
+plant = "fish_landing"
+runs_a_year = 60
+wears = { yarn = 0.012, timber = 0.02 }
+mark = "unchecked"
+source = "traps, lines and a net drawn from the beach by hand: some 50 kg for a man and day where fish are many. A tract with fewer fish asks for more hours; that is reckoned in `fields`"
+
+[[recipe]]
+key = "fish.boats"
+makes = { fish = 1.0 }
+hours = { tending = 75, hauling = 10 }
+moves = [{ tonnes = 1.0, along_m = 80, up_m = 3 }]
+craft = "seaman"
+plant = "fish_landing"
+runs_a_year = 200
+wears = { fishing_boat = 0.0025, yarn = 0.008, canvas = 0.0006, rope = 0.001 }
+mark = "unchecked"
+source = "a boat of four or five men landing 25 to 30 t a year from day trips and herring nights; it lasts fifteen years"
+
+[[recipe]]
+key = "fish.steam_trawler"
+makes = { fish = 1.0 }
+hours = { tending = 26, judging = 1.5 }
+moves = [{ tonnes = 1.0, along_m = 100, up_m = 4 }]
+craft = "seaman"
+plant = "fish_landing"
+runs_a_year = 4000
+wears = { steamship = 0.00002, coal = 1.4, rope = 0.004, pond_ice = 0.6 }
+knows = ["high_pressure_engine", "iron_screw_steamer"]
+mark = "unchecked"
+source = "from about 1882: nine men landing 700 to 900 t a year, more than a tonne of coal for a tonne of fish, packed in ice. The ship's share is that of a small one"
+
+[[recipe]]
+key = "fish.motor_trawler"
+makes = { fish = 1.0 }
+hours = { tending = 9, judging = 0.8 }
+moves = [{ tonnes = 1.0, along_m = 100, up_m = 4 }]
+craft = "seaman"
+plant = "fish_landing"
+runs_a_year = 8000
+wears = { motor_ship = 0.000006, diesel = 0.45, nylon = 0.002, steel = 0.002 }
+knows = ["motor_ship", "nylon", "mechanical_cooling"]
+mark = "unchecked"
+source = "nylon nets, winches, cold holds and an echo to see the shoals by; half a tonne of oil a tonne. From memory of about 1980"
+
+[[recipe]]
+key = "fish.ponds"
+makes = { fish = 1.0 }
+takes = { cattle_feed = 2.4 }
+hours = { tending = 150, hauling = 30 }
+moves = [{ tonnes = 3.4, along_m = 100, up_m = 1 }]
+craft = "farmhand"
+plant = "fish_ponds"
+runs_a_year = 1.2
+water_m3 = 8000
+days = 540
+mark = "unchecked"
+source = "carp in dug ponds, fed on bran, roots and dung as monks and Chinese farmers had them; 1.2 t a hectare"
+
+[[recipe]]
+key = "fish.farmed"
+makes = { fish = 1.0 }
+takes = { cattle_feed = 1.5, vegetable_oil = 0.1 }
+hours = { tending = 12, judging = 1 }
+moves = [{ tonnes = 2.6, along_m = 100, up_m = 2 }]
+craft = "machine_hand"
+power_kwh = 700
+plant = "fish_ponds"
+runs_a_year = 60
+wears = { nylon = 0.003, antibiotics = 0.00001 }
+water_m3 = 3000
+days = 500
+knows = ["antibiotics", "feed_science", "induction_motor", "nylon"]
+mark = "unchecked"
+source = "salmon in cages and tilapia in stirred ponds, from about 1980"
+
+# ================================================================ salt, ice
+
+[[good]]
+key = "salt"
+family = "food"
+weight_kg = 1000
+bulk_m3 = 0.9
+travels = "sacks"
+wikipedia = "Salt"
+mark = "unchecked"
+source = "keeps for ever, if it is dry. What a table takes comes in bread, cheese and bacon, so homes are not asked to buy it by itself"
+
+[[recipe]]
+key = "salt.sun"
+makes = { salt = 1.0 }
+hours = { hauling = 9, tending = 4 }
+moves = [{ tonnes = 1.0, along_m = 250, up_m = 1 }]
+plant = "salt_pans"
+runs_a_year = 150
+wears = { tools = 0.0001 }
+days = 200
+mark = "unchecked"
+source = "bay salt: 40 t of sea let from pan to pan until the sun has taken it, raked by hand; 15 kg a square metre in a dry summer. Asks for the sea at the gate, and no metal"
+
+[[recipe]]
+key = "salt.sea_boiled"
+makes = { salt = 1.0 }
+hours = { hauling = 10, tending = 14 }
+moves = [{ tonnes = 1.2, along_m = 100, up_m = 1 }]
+craft = "founder"
+heat_mj = 17000
+heat_c = 110
+plant = "salt_pans"
+runs_a_year = 250
+wears = { wrought_iron = 0.004 }
+days = 20
+mark = "unchecked"
+source = "Lymington and the Tyne: the wind makes a strong brine, iron pans over coal do the rest. For coasts where it rains"
+
+[[recipe]]
+key = "salt.pot"
+makes = { salt = 1.0 }
+takes = { rock_salt = 1.12 }
+hours = { tending = 90, hauling = 8 }
+heat_mj = 38000
+heat_c = 110
+at_home = true
+wears = { pottery = 0.05 }
+water_m3 = 3.2
+days = 3
+mark = "unchecked"
+source = "rock salt or a spring's brine boiled down in earthen pots on a hearth, and so done before anybody had iron pans"
+
+[[recipe]]
+key = "salt.pan_house"
+makes = { salt = 1.0 }
+takes = { rock_salt = 1.06 }
+hours = { tending = 9, hauling = 3 }
+moves = [{ tonnes = 1.1, along_m = 40, up_m = 3 }]
+craft = "founder"
+heat_mj = 21000
+heat_c = 110
+power_kwh = 4
+plant = "salt_house"
+runs_a_year = 1000
+wears = { wrought_iron = 0.004 }
+water_m3 = 3
+days = 3
+mark = "unchecked"
+source = "Cheshire: strong brine in open iron pans, 15 to 20 cwt of coal a ton of salt"
+
+[[recipe]]
+key = "salt.vacuum"
+makes = { salt = 1.0 }
+takes = { rock_salt = 1.03 }
+hours = { tending = 0.5, judging = 0.05 }
+moves = [{ tonnes = 1.0, along_m = 60, up_m = 2 }]
+craft = "machine_hand"
+heat_mj = 2800
+heat_c = 130
+power_kwh = 45
+plant = "salt_house"
+runs_a_year = 15000
+wears = { copper = 0.00005, steel = 0.0002 }
+water_m3 = 3
+days = 1
+knows = ["high_pressure_engine", "cheap_steel"]
+mark = "unchecked"
+source = "four closed boilers, each heated by the steam of the one before, from about 1890"
+
+[[recipe]]
+key = "salt.ground"
+makes = { salt = 1.0 }
+takes = { rock_salt = 1.06 }
+hours = { tending = 1.2, hauling = 1.0 }
+moves = [{ tonnes = 1.05, along_m = 30, up_m = 2 }]
+power_kwh = 8
+plant = "watermill"
+runs_a_year = 1500
+mark = "unchecked"
+source = "clean rock salt broken under millstones and sifted; coarse, and good enough for meat, hides and soda"
+
+[[good]]
+key = "pond_ice"
+family = "food"
+weight_kg = 1000
+bulk_m3 = 1.3
+half_spoiled_days = 160
+travels = "loose"
+common = 1830
+wikipedia = "Ice trade"
+mark = "unchecked"
+source = "in a house of double walls packed with straw, half is water by autumn; on the road it goes four times as fast"
+
+[[recipe]]
+key = "pond_ice.cut"
+makes = { pond_ice = 1.0 }
+hours = { hauling = 2.6, tending = 0.4 }
+moves = [{ tonnes = 1.0, along_m = 200, up_m = 3 }]
+plant = "ice_house"
+runs_a_year = 400
+wears = { straw = 0.03, tools = 0.00005 }
+water_m3 = 1
+days = 2
+mark = "unchecked"
+source = "sawn or broken from a frozen pond and packed away; ten men house 30 t in a winter day. Only where a month stays under frost, which `fields` knows"
+
+[[recipe]]
+key = "pond_ice.machine"
+makes = { pond_ice = 1.0 }
+hours = { tending = 0.5, judging = 0.03 }
+moves = [{ tonnes = 1.0, along_m = 40, up_m = 1 }]
+craft = "machine_hand"
+power_kwh = 60
+plant = "freezing_works"
+runs_a_year = 15000
+wears = { ammonia = 0.0003 }
+water_m3 = 1.1
+days = 2
+knows = ["mechanical_cooling"]
+mark = "unchecked"
+source = "ice in cans standing in cold brine, from about 1875. Its weight is its water"
+
+# ================================================================ food that keeps
+
+[[good]]
+key = "preserved_meat"
+family = "food"
+weight_kg = 1000
+bulk_m3 = 1.3
+half_spoiled_days = 500
+travels = "boxed"
+serves = { food = 4.6 }
+wikipedia = "Curing (food preservation)"
+mark = "unchecked"
+source = "bacon, ham, salt beef, stockfish and salt herring: 3,300 kcal a kilogram, less for the fish"
+
+[[recipe]]
+key = "preserved_meat.home"
+makes = { preserved_meat = 1.0 }
+takes = { meat = 1.3, salt = 0.13 }
+hours = { tending = 60, hauling = 2 }
+craft = "servant"
+heat_mj = 4000
+heat_c = 60
+at_home = true
+wears = { barrels_boxes = 0.02 }
+days = 60
+mark = "unchecked"
+source = "a pig salted in a tub and hung in the chimney; a quarter of the weight drips and dries away"
+
+[[recipe]]
+key = "preserved_meat.fish"
+makes = { preserved_meat = 1.0 }
+takes = { fish = 2.1, salt = 0.35 }
+hours = { tending = 32, hauling = 4 }
+craft = "servant"
+at_home = true
+wears = { barrels_boxes = 0.04 }
+days = 25
+mark = "unchecked"
+source = "herring gutted at 40 a minute and packed in salt, cod split, salted and dried on racks; the brine is lost"
+
+[[recipe]]
+key = "preserved_meat.curing_house"
+makes = { preserved_meat = 1.0 }
+takes = { meat = 1.2, salt = 0.09, sugar = 0.005, saltpetre = 0.002 }
+hours = { tending = 13, judging = 0.5 }
+moves = [{ tonnes = 2.6, along_m = 40, up_m = 2 }]
+craft = "cook"
+heat_mj = 2500
+heat_c = 60
+plant = "slaughterhouse"
+runs_a_year = 1600
+wears = { barrels_boxes = 0.03 }
+water_m3 = 1
+days = 40
+joins = true
+mark = "unchecked"
+source = "sides packed in brine by the hundred, cool cellars, smoke rooms: Hamburg, Cork, Cincinnati"
+
+[[recipe]]
+key = "preserved_meat.pumped"
+makes = { preserved_meat = 1.0 }
+takes = { meat = 1.02, salt = 0.035, sugar = 0.005, saltpetre = 0.0003 }
+hours = { tending = 5, judging = 0.3 }
+moves = [{ tonnes = 2.2, along_m = 60, up_m = 2 }]
+craft = "machine_hand"
+heat_mj = 1500
+heat_c = 90
+power_kwh = 350
+plant = "slaughterhouse"
+runs_a_year = 5000
+wears = { polyethylene = 0.015 }
+water_m3 = 1.5
+days = 4
+joins = true
+knows = ["mechanical_cooling", "induction_motor", "plastics"]
+mark = "unchecked"
+source = "brine pushed in with needles, cut and sealed in film; from about 1960"
+
+[[good]]
+key = "canned_food"
+family = "food"
+weight_kg = 1000
+bulk_m3 = 1.3
+half_spoiled_days = 3000
+travels = "boxed"
+serves = { food = 1.3 }
+common = 1880
+wikipedia = "Canning"
+mark = "unchecked"
+source = "weighed with its tin, an eighth of the whole; 900 kcal a kilogram"
+
+[[recipe]]
+key = "canned_food.hand"
+makes = { canned_food = 1.0 }
+takes = { meat = 0.4, vegetables = 0.35, sheet_tinplate = 0.17, tin = 0.004, salt = 0.01 }
+hours = { tending = 260, judging = 4 }
+moves = [{ tonnes = 2.2, along_m = 40, up_m = 1 }]
+craft = "smith"
+heat_mj = 9000
+heat_c = 115
+plant = "cannery"
+runs_a_year = 250
+water_m3 = 1.5
+days = 1
+knows = ["canning"]
+mark = "unchecked"
+source = "tins cut, soldered, filled through a hole and sealed, some ten an hour for a tinsmith; for ships and armies. Broth makes up the weight"
+
+[[recipe]]
+key = "canned_food.glass"
+makes = { canned_food = 1.0 }
+takes = { fruit = 0.35, vegetables = 0.3, sugar = 0.06, bottles = 0.32 }
+hours = { tending = 130, judging = 2 }
+craft = "cook"
+heat_mj = 8000
+heat_c = 100
+plant = "cannery"
+runs_a_year = 400
+wears = { natural_rubber = 0.001 }
+water_m3 = 1
+knows = ["canning"]
+mark = "unchecked"
+source = "Appert's way, in jars; for a region without tin"
+
+[[recipe]]
+key = "canned_food.line"
+makes = { canned_food = 1.0 }
+takes = { vegetables = 0.5, meat = 0.22, sheet_tinplate = 0.125, salt = 0.01, sugar = 0.015 }
+hours = { tending = 32, judging = 0.8 }
+moves = [{ tonnes = 2.2, along_m = 80, up_m = 2 }]
+craft = "machine_hand"
+heat_mj = 4000
+heat_c = 121
+power_kwh = 45
+plant = "cannery"
+runs_a_year = 2000
+wears = { cardboard = 0.02 }
+water_m3 = 6
+knows = ["canning", "high_pressure_engine", "machine_shop", "germ_theory"]
+mark = "unchecked"
+source = "tins folded by machine, cooked under pressure; from memory of about 1910, half of the hands peeling and cutting"
+
+[[recipe]]
+key = "canned_food.fish"
+makes = { canned_food = 1.0 }
+takes = { fish = 1.1, vegetable_oil = 0.1, sheet_tinplate = 0.15, salt = 0.02 }
+hours = { tending = 45, judging = 0.8 }
+moves = [{ tonnes = 2.4, along_m = 80, up_m = 2 }]
+craft = "machine_hand"
+heat_mj = 4000
+heat_c = 121
+power_kwh = 45
+plant = "cannery"
+runs_a_year = 2000
+wears = { cardboard = 0.02 }
+water_m3 = 6
+knows = ["canning", "high_pressure_engine", "machine_shop", "germ_theory"]
+mark = "unchecked"
+source = "sardines and salmon; a third of the fish is heads and bones"
+
+[[recipe]]
+key = "canned_food.quick_line"
+makes = { canned_food = 1.0 }
+takes = { vegetables = 0.5, meat = 0.2, sheet_tinplate = 0.09, salt = 0.01, sugar = 0.015, vegetable_oil = 0.01 }
+hours = { tending = 7, judging = 0.3 }
+moves = [{ tonnes = 2.2, along_m = 80, up_m = 2 }]
+craft = "machine_hand"
+heat_mj = 2500
+heat_c = 125
+power_kwh = 110
+plant = "cannery"
+runs_a_year = 8000
+wears = { cardboard = 0.015 }
+water_m3 = 5
+knows = ["canning", "germ_theory", "induction_motor", "moving_line", "forklift_pallet"]
+mark = "unchecked"
+source = "several hundred tins a minute, peeled by steam; from memory of about 1970. Sauce makes up the weight"
+
+[[good]]
+key = "frozen_food"
+family = "food"
+weight_kg = 1000
+bulk_m3 = 2.0
+half_spoiled_days = 500
+travels = "boxed"
+serves = { food = 1.5 }
+needs_at_home = ["refrigerator"]
+common = 1960
+wikipedia = "Frozen food"
+mark = "unchecked"
+source = "peas, fish, meals ready to warm; 1,000 kcal a kilogram as a mixture"
+
+[[recipe]]
+key = "frozen_food.plates"
+makes = { frozen_food = 1.0 }
+takes = { vegetables = 0.7, fish = 0.25, meat = 0.15, cardboard = 0.05 }
+hours = { tending = 24, judging = 0.8 }
+moves = [{ tonnes = 2.2, along_m = 80, up_m = 2 }]
+craft = "machine_hand"
+heat_mj = 1500
+heat_c = 95
+power_kwh = 320
+plant = "freezing_works"
+runs_a_year = 4000
+wears = { ammonia = 0.0003 }
+water_m3 = 8
+knows = ["mechanical_cooling", "refrigerator"]
+mark = "unchecked"
+source = "packets pressed between cold plates, Birdseye's way"
+
+[[recipe]]
+key = "frozen_food.tunnel"
+makes = { frozen_food = 1.0 }
+takes = { vegetables = 0.45, potatoes = 0.35, flour = 0.08, meat = 0.15, vegetable_oil = 0.02, polyethylene = 0.015, cardboard = 0.03 }
+hours = { tending = 8, judging = 0.5 }
+moves = [{ tonnes = 2.2, along_m = 80, up_m = 3 }]
+craft = "machine_hand"
+heat_mj = 2200
+heat_c = 180
+power_kwh = 420
+plant = "freezing_works"
+runs_a_year = 9000
+wears = { ammonia = 0.0002 }
+water_m3 = 6
+knows = ["mechanical_cooling", "refrigerator", "plastics", "moving_line"]
+mark = "unchecked"
+source = "peas and chips tumbled in cold wind, and whole meals; from memory of about 1985"
+
+# ================================================================ sugar and oil
+
+[[good]]
+key = "sugar_cane"
+family = "food"
+weight_kg = 1000
+bulk_m3 = 2.5
+half_spoiled_days = 4
+travels = "loose"
+wikipedia = "Sugarcane"
+mark = "unchecked"
+source = "stripped stalks, an eighth of them sugar, which sours within days: so the sugar house stands among the fields"
+
+[[good]]
+key = "sugar_beet"
+family = "food"
+weight_kg = 1000
+bulk_m3 = 1.5
+half_spoiled_days = 90
+travels = "loose"
+wikipedia = "Sugar beet"
+mark = "unchecked"
+source = "washed roots; a sixth sugar in 1900, a tenth and less in 1800"
+
+[[good]]
+key = "sugar"
+family = "food"
+weight_kg = 1000
+bulk_m3 = 1.2
+travels = "sacks"
+serves = { food = 5.4 }
+wikipedia = "Sugar"
+mark = "unchecked"
+source = "3,900 kcal a kilogram; honey is counted here by the sugar in it"
+
+[[recipe]]
+key = "sugar.pot"
+makes = { sugar = 1.0 }
+takes = { sugar_cane = 16 }
+hours = { hauling = 260, tending = 160 }
+craft = "cook"
+heat_mj = 45000
+heat_c = 125
+at_home = true
+wears = { timber = 0.03 }
+days = 2
+mark = "unchecked"
+source = "cane squeezed between wooden rollers pushed round by hand, juice boiled to a brown cake; the crushed cane burns as well and is taken off the heat"
+
+[[recipe]]
+key = "sugar.beet_syrup"
+makes = { sugar = 1.0, cattle_feed = 0.8 }
+takes = { sugar_beet = 14 }
+hours = { tending = 420, hauling = 80 }
+craft = "cook"
+heat_mj = 90000
+heat_c = 110
+at_home = true
+water_m3 = 14
+days = 3
+mark = "unchecked"
+source = "beet sliced, stewed, pressed and boiled to a dark syrup on a farm; counted by its sugar"
+
+[[recipe]]
+key = "sugar.train"
+makes = { sugar = 1.0, cattle_feed = 0.35 }
+takes = { sugar_cane = 14 }
+hours = { tending = 130, hauling = 40, judging = 4 }
+moves = [{ tonnes = 16, along_m = 50, up_m = 1 }]
+craft = "founder"
+heat_mj = 22000
+heat_c = 125
+power_kwh = 110
+plant = "sugar_house"
+runs_a_year = 300
+wears = { copper = 0.002, lime = 0.02, tools = 0.0004 }
+days = 30
+mark = "unchecked"
+source = "three iron rollers and a row of five kettles, as in Jamaica about 1770; six tenths of the juice is got out. Molasses drips from the cones and is counted dry as feed. The heat is what wood is needed beside the crushed cane"
+
+[[recipe]]
+key = "sugar.vacuum"
+makes = { sugar = 1.0, cattle_feed = 0.3 }
+takes = { sugar_cane = 9.5 }
+hours = { tending = 12, hauling = 2, judging = 0.6 }
+moves = [{ tonnes = 10, along_m = 60, up_m = 2 }]
+craft = "machine_hand"
+heat_mj = 1500
+heat_c = 130
+power_kwh = 260
+plant = "sugar_house"
+runs_a_year = 6000
+wears = { lime = 0.015, steel = 0.001, sulphur = 0.002 }
+water_m3 = 8
+days = 2
+knows = ["high_pressure_engine", "machine_shop"]
+mark = "unchecked"
+source = "steam mills, closed pans where juice boils cool, spinning drums; the crushed cane heats it all. From memory of about 1900"
+
+[[recipe]]
+key = "sugar.beet"
+makes = { sugar = 1.0, cattle_feed = 0.75 }
+takes = { sugar_beet = 9.5, limestone = 0.35 }
+hours = { tending = 45, hauling = 6, judging = 1.5 }
+moves = [{ tonnes = 11, along_m = 60, up_m = 3 }]
+craft = "machine_hand"
+heat_mj = 24000
+heat_c = 130
+power_kwh = 180
+plant = "sugar_house"
+runs_a_year = 1500
+wears = { charcoal = 0.05, copper = 0.0005, linen = 0.0005 }
+water_m3 = 25
+days = 2
+knows = ["high_pressure_engine"]
+mark = "unchecked"
+source = "Magdeburg about 1850, a campaign of four months; pulp and molasses are counted dry"
+
+[[recipe]]
+key = "sugar.beet_works"
+makes = { sugar = 1.0, cattle_feed = 0.6 }
+takes = { sugar_beet = 6.9, limestone = 0.25 }
+hours = { tending = 2.5, judging = 0.2 }
+moves = [{ tonnes = 1.6, along_m = 80, up_m = 3 }]
+craft = "machine_hand"
+heat_mj = 8000
+heat_c = 135
+power_kwh = 220
+plant = "sugar_house"
+runs_a_year = 25000
+wears = { steel = 0.0005 }
+water_m3 = 5
+days = 1
+knows = ["high_pressure_engine", "induction_motor", "computer_works"]
+mark = "unchecked"
+source = "from memory of about 2000: a works of 100,000 t and a hundred hands"
+
+[[good]]
+key = "oilseed"
+family = "food"
+weight_kg = 1000
+bulk_m3 = 1.5
+half_spoiled_days = 900
+travels = "sacks"
+wikipedia = "Vegetable oil"
+mark = "unchecked"
+source = "rape, sunflower, linseed, groundnuts, sesame: about four tenths oil"
+
+[[good]]
+key = "vegetable_oil"
+family = "food"
+weight_kg = 1000
+bulk_m3 = 1.25
+half_spoiled_days = 700
+travels = "tank"
+serves = { food = 9.6 }
+wikipedia = "Vegetable oil"
+mark = "unchecked"
+source = "8,800 kcal a kilogram"
+
+[[recipe]]
+key = "vegetable_oil.wedge_home"
+makes = { vegetable_oil = 1.0, cattle_feed = 2.7 }
+takes = { oilseed = 3.8 }
+hours = { hauling = 190, tending = 90 }
+craft = "cook"
+heat_mj = 5000
+heat_c = 80
+at_home = true
+wears = { timber = 0.02 }
+mark = "unchecked"
+source = "seed pounded in a mortar, warmed, and squeezed in a sack with wedges; a quarter of the seed comes out as oil"
+
+[[recipe]]
+key = "vegetable_oil.stamp_mill"
+makes = { vegetable_oil = 1.0, cattle_feed = 1.95 }
+takes = { oilseed = 3.0 }
+hours = { tending = 34, hauling = 6, judging = 1 }
+moves = [{ tonnes = 6, along_m = 20, up_m = 2 }]
+craft = "machine_hand"
+heat_mj = 1800
+heat_c = 80
+power_kwh = 170
+plant = "oil_mill"
+runs_a_year = 150
+wears = { timber = 0.01, wool = 0.002 }
+mark = "unchecked"
+source = "Dutch oil mills: stones on edge, a pan, and stampers driving wedges; three men to a pair"
+
+[[recipe]]
+key = "vegetable_oil.cottonseed"
+makes = { vegetable_oil = 1.0, cattle_feed = 5.0, rags = 0.3 }
+takes = { cottonseed = 6.8 }
+hours = { tending = 20, hauling = 3, judging = 0.5 }
+moves = [{ tonnes = 13, along_m = 40, up_m = 2 }]
+craft = "machine_hand"
+heat_mj = 3000
+heat_c = 110
+power_kwh = 280
+plant = "oil_mill"
+runs_a_year = 400
+wears = { soda_potash = 0.02 }
+water_m3 = 3
+knows = ["cotton_gin", "machine_shop", "alkali_works"]
+mark = "unchecked"
+source = "hulled, pressed by water power, and the oil washed with soda, from about 1870. The short fluff goes to the papermaker"
+
+[[recipe]]
+key = "vegetable_oil.screw_press"
+makes = { vegetable_oil = 1.0, cattle_feed = 1.6 }
+takes = { oilseed = 2.65 }
+hours = { tending = 7, judging = 0.4 }
+moves = [{ tonnes = 5.2, along_m = 60, up_m = 4 }]
+craft = "machine_hand"
+heat_mj = 1500
+heat_c = 110
+power_kwh = 230
+plant = "oil_mill"
+runs_a_year = 2500
+wears = { steel = 0.001 }
+water_m3 = 2
+knows = ["high_pressure_engine", "machine_shop", "cheap_steel"]
+mark = "unchecked"
+source = "hydraulic and then screw presses, 1880 to 1950"
+
+[[recipe]]
+key = "vegetable_oil.dissolved"
+makes = { vegetable_oil = 1.0, cattle_feed = 1.42 }
+takes = { oilseed = 2.45 }
+hours = { tending = 1.6, judging = 0.15 }
+moves = [{ tonnes = 1.2, along_m = 80, up_m = 6 }]
+craft = "machine_hand"
+heat_mj = 2600
+heat_c = 120
+power_kwh = 110
+plant = "oil_mill"
+runs_a_year = 12000
+wears = { petrol = 0.004, sulphuric_acid = 0.002, steel = 0.0003 }
+water_m3 = 1
+knows = ["oil_still", "induction_motor", "stainless_steel"]
+mark = "unchecked"
+source = "washed out with light petrol, which is boiled off and used again; from about 1930"
+
+# ================================================================ drink and comforts
+
+[[good]]
+key = "beer"
+family = "food"
+weight_kg = 1000
+bulk_m3 = 1.4
+half_spoiled_days = 120
+travels = "tank"
+serves = { drink = 10, food = 0.4 }
+wikipedia = "Beer"
+mark = "unchecked"
+source = "a thousand litres; 400 kcal a litre"
+
+[[recipe]]
+key = "beer.home"
+makes = { beer = 1.0, cattle_feed = 0.1 }
+takes = { barley = 0.34 }
+hours = { tending = 75, hauling = 6 }
+craft = "servant"
+heat_mj = 9000
+heat_c = 100
+at_home = true
+wears = { barrels_boxes = 0.01 }
+water_m3 = 1.8
+days = 25
+mark = "unchecked"
+source = "a brewing of 150 litres takes a housewife a long day, and malting and cleaning tubs another half; the beer is mostly water. Hops are too few to count"
+
+[[recipe]]
+key = "beer.brewhouse"
+makes = { beer = 1.0, cattle_feed = 0.09 }
+takes = { barley = 0.29 }
+hours = { tending = 11, hauling = 3, judging = 0.8 }
+moves = [{ tonnes = 2.6, along_m = 40, up_m = 5 }]
+craft = "cook"
+heat_mj = 3500
+heat_c = 100
+power_kwh = 8
+plant = "brewery"
+runs_a_year = 2000
+wears = { barrels_boxes = 0.012 }
+water_m3 = 6
+days = 40
+mark = "unchecked"
+source = "London porter about 1760: eighty men for some 8,000 cubic metres in the largest house, twice as many hands for each in a common one. The beer is mostly water"
+
+[[recipe]]
+key = "beer.cold_cellar"
+makes = { beer = 1.0, cattle_feed = 0.08 }
+takes = { barley = 0.25 }
+hours = { tending = 7, hauling = 1.5, judging = 0.6 }
+moves = [{ tonnes = 2.5, along_m = 60, up_m = 5 }]
+craft = "machine_hand"
+heat_mj = 2800
+heat_c = 100
+power_kwh = 25
+plant = "brewery"
+runs_a_year = 4000
+wears = { barrels_boxes = 0.01, pond_ice = 0.45 }
+water_m3 = 8
+days = 70
+knows = ["high_pressure_engine", "machine_shop"]
+mark = "unchecked"
+source = "lager laid down on ice from the lakes, from about 1840. The beer is mostly water"
+
+[[recipe]]
+key = "beer.steel_tanks"
+makes = { beer = 1.0, cattle_feed = 0.065 }
+takes = { barley = 0.19, sugar = 0.01 }
+hours = { tending = 1.6, judging = 0.15 }
+moves = [{ tonnes = 1.2, along_m = 80, up_m = 2 }]
+craft = "machine_hand"
+heat_mj = 1300
+heat_c = 105
+power_kwh = 110
+plant = "brewery"
+runs_a_year = 16000
+wears = { bottles = 0.06, detergent = 0.001, cardboard = 0.008 }
+water_m3 = 5
+days = 18
+knows = ["germ_theory", "mechanical_cooling", "stainless_steel", "induction_motor"]
+mark = "unchecked"
+source = "from memory of about 1985, with bottles that come back a dozen times. The beer is mostly water"
+
+[[good]]
+key = "wine"
+family = "food"
+weight_kg = 1000
+bulk_m3 = 1.4
+half_spoiled_days = 2500
+travels = "tank"
+serves = { drink = 24, food = 0.6 }
+wikipedia = "Wine"
+mark = "unchecked"
+source = "wine and cider; twice the spirit of beer and liked a little better"
+
+[[recipe]]
+key = "wine.vat"
+makes = { wine = 1.0, cattle_feed = 0.06 }
+takes = { fruit = 1.5 }
+hours = { tending = 70, hauling = 14, judging = 2 }
+craft = "cook"
+at_home = true
+wears = { barrels_boxes = 0.012 }
+days = 200
+mark = "unchecked"
+source = "grapes trodden and pressed, apples crushed and pressed; racked from cask to cask through the winter. A cellarman to some 30 cubic metres a year"
+
+[[recipe]]
+key = "wine.cellar"
+makes = { wine = 1.0, cattle_feed = 0.06 }
+takes = { fruit = 1.4 }
+hours = { tending = 24, hauling = 4, judging = 2 }
+moves = [{ tonnes = 3.5, along_m = 40, up_m = 4 }]
+craft = "cook"
+power_kwh = 10
+plant = "brewery"
+runs_a_year = 1500
+wears = { barrels_boxes = 0.012, sulphur = 0.0001 }
+water_m3 = 2
+days = 200
+mark = "unchecked"
+source = "a merchant's or a great estate's cellar with screw presses and hand pumps"
+
+[[recipe]]
+key = "wine.steel_tanks"
+makes = { wine = 1.0, cattle_feed = 0.06 }
+takes = { fruit = 1.33 }
+hours = { tending = 5, judging = 0.8 }
+moves = [{ tonnes = 1.8, along_m = 80, up_m = 3 }]
+craft = "machine_hand"
+heat_mj = 300
+heat_c = 60
+power_kwh = 90
+plant = "brewery"
+runs_a_year = 8000
+wears = { bottles = 0.45, cardboard = 0.03, sulphur = 0.0001 }
+water_m3 = 3
+days = 120
+knows = ["germ_theory", "mechanical_cooling", "stainless_steel", "induction_motor"]
+mark = "unchecked"
+source = "from memory of about 1990; most of what is worn is the bottle"
+
+[[good]]
+key = "spirits"
+family = "food"
+weight_kg = 1000
+bulk_m3 = 1.4
+travels = "tank"
+serves = { drink = 40 }
+wikipedia = "Liquor"
+mark = "unchecked"
+source = "at 40 in a hundred it holds eight times the spirit of beer, and is counted at half of that, because it does not quench a thirst and fewer people drink it"
+
+[[recipe]]
+key = "spirits.pot_home"
+makes = { spirits = 1.0, cattle_feed = 0.45 }
+takes = { barley = 1.6 }
+hours = { tending = 190, hauling = 15 }
+craft = "cook"
+heat_mj = 40000
+heat_c = 100
+at_home = true
+wears = { copper = 0.002 }
+water_m3 = 9
+days = 14
+mark = "unchecked"
+source = "a farm's own still, run through twice. Counted with the water that thins it"
+
+[[recipe]]
+key = "spirits.pot_house"
+makes = { spirits = 1.0, cattle_feed = 0.42 }
+takes = { barley = 1.35 }
+hours = { tending = 34, hauling = 6, judging = 2 }
+moves = [{ tonnes = 8, along_m = 40, up_m = 4 }]
+craft = "cook"
+heat_mj = 20000
+heat_c = 100
+power_kwh = 20
+plant = "brewery"
+runs_a_year = 400
+wears = { copper = 0.001, barrels_boxes = 0.015 }
+water_m3 = 25
+days = 30
+mark = "unchecked"
+source = "malt whisky and gin about 1780; 300 litres of pure spirit from a tonne. Counted with the water that thins it"
+
+[[recipe]]
+key = "spirits.potatoes"
+makes = { spirits = 1.0, cattle_feed = 0.4 }
+takes = { potatoes = 6.0, barley = 0.12 }
+hours = { tending = 36, hauling = 8, judging = 1.5 }
+moves = [{ tonnes = 9, along_m = 40, up_m = 4 }]
+craft = "cook"
+heat_mj = 20000
+heat_c = 100
+power_kwh = 20
+plant = "brewery"
+runs_a_year = 400
+wears = { copper = 0.001, barrels_boxes = 0.015 }
+water_m3 = 20
+days = 10
+mark = "unchecked"
+source = "Prussian and Polish estates about 1820"
+
+[[recipe]]
+key = "spirits.wine"
+makes = { spirits = 1.0 }
+takes = { wine = 4.6 }
+hours = { tending = 26, hauling = 3, judging = 2 }
+moves = [{ tonnes = 5.6, along_m = 40, up_m = 3 }]
+craft = "cook"
+heat_mj = 16000
+heat_c = 100
+plant = "brewery"
+runs_a_year = 450
+wears = { copper = 0.001, barrels_boxes = 0.02 }
+water_m3 = 20
+days = 700
+mark = "unchecked"
+source = "brandy, two years in oak"
+
+[[recipe]]
+key = "spirits.cane"
+makes = { spirits = 1.0, cattle_feed = 0.5 }
+takes = { sugar_cane = 7.5 }
+hours = { tending = 40, hauling = 14, judging = 1.5 }
+moves = [{ tonnes = 9, along_m = 40, up_m = 2 }]
+craft = "cook"
+heat_mj = 9000
+heat_c = 100
+power_kwh = 60
+plant = "sugar_house"
+runs_a_year = 350
+wears = { copper = 0.001, barrels_boxes = 0.015 }
+water_m3 = 15
+days = 12
+joins = true
+mark = "unchecked"
+source = "rum, here from the juice; the crushed cane gives most of the heat"
+
+[[recipe]]
+key = "spirits.column"
+makes = { spirits = 1.0, cattle_feed = 0.38 }
+takes = { maize = 1.05, barley = 0.1 }
+hours = { tending = 4.5, judging = 0.4 }
+moves = [{ tonnes = 1.6, along_m = 60, up_m = 4 }]
+craft = "machine_hand"
+heat_mj = 8000
+heat_c = 105
+power_kwh = 60
+plant = "brewery"
+runs_a_year = 4000
+wears = { copper = 0.0003, bottles = 0.35 }
+water_m3 = 12
+days = 5
+knows = ["high_pressure_engine"]
+mark = "unchecked"
+source = "Coffey's still of 1830: wash runs down against steam in a tall column. Counted with the water that thins it"
+
+[[good]]
+key = "tea_coffee"
+family = "food"
+weight_kg = 1000
+bulk_m3 = 3.0
+half_spoiled_days = 1200
+travels = "boxed"
+serves = { drink = 600 }
+wikipedia = "Tea"
+mark = "unchecked"
+source = "a kilogram of tea is some 450 cups, one of coffee 130; as a mixture 60 litres, liked as well as beer. Comes ready from the estate (living/crops.toml)"
+
+[[good]]
+key = "tobacco"
+family = "food"
+weight_kg = 1000
+bulk_m3 = 2.5
+half_spoiled_days = 1500
+travels = "boxed"
+serves = { pleasure = 1500 }
+wikipedia = "Tobacco"
+mark = "chosen"
+source = "a kilogram fills 400 pipes, a moderate smoker's year, and is set equal to one and a half evenings out: a small pleasure that is soon a habit. Comes cured from the farm (living/crops.toml)"
+
+# ================================================================ fodder
+
+[[good]]
+key = "hay"
+family = "food"
+weight_kg = 1000
+bulk_m3 = 9.0
+half_spoiled_days = 700
+travels = "loose"
+wikipedia = "Hay"
+mark = "unchecked"
+source = "loose on a cart 110 kg a cubic metre, in a stack more"
+
+[[good]]
+key = "straw"
+family = "food"
+weight_kg = 1000
+bulk_m3 = 12.0
+half_spoiled_days = 900
+travels = "loose"
+wikipedia = "Straw"
+burns = { mj = 14000, reaches_c = 850, smoke = 0.4 }
+mark = "unchecked"
+source = "bedding, thatch, packing, paper. As a fuel, from memory: its ash melts and chokes the grate"
+
+[[good]]
+key = "cattle_feed"
+family = "food"
+weight_kg = 1000
+bulk_m3 = 1.8
+half_spoiled_days = 500
+travels = "sacks"
+common = 1870
+wikipedia = "Animal feed"
+mark = "unchecked"
+source = "bran, beans, oil cake, dried pulp and brewers' grains, ground corn: whatever is richer than hay, counted dry"
+
+[[good]]
+key = "clover_roots"
+family = "food"
+weight_kg = 1000
+bulk_m3 = 7.0
+half_spoiled_days = 250
+travels = "loose"
+wikipedia = "Fodder"
+mark = "unchecked"
+source = "clover hay and turnips, counted as dry feed. A tonne of turnips so counted is ten on the cart; the mixture is set at the bulk of hay, and that is too light for roots"
+
+[[good]]
+key = "cottonseed"
+family = "food"
+weight_kg = 1000
+bulk_m3 = 2.2
+half_spoiled_days = 400
+travels = "sacks"
+wikipedia = "Cottonseed"
+mark = "unchecked"
+source = "with its short fluff, a sixth oil; heats when it lies damp"
+
+[[recipe]]
+key = "cattle_feed.maize"
+makes = { cattle_feed = 1.0 }
+takes = { maize = 1.02 }
+hours = { tending = 1.6, hauling = 0.3 }
+moves = [{ tonnes = 2, along_m = 20, up_m = 5 }]
+craft = "machine_hand"
+power_kwh = 15
+plant = "watermill"
+runs_a_year = 1500
+mark = "unchecked"
+source = "cracked between stones set wide"
+
+[[recipe]]
+key = "cattle_feed.barley"
+makes = { cattle_feed = 1.0 }
+takes = { barley = 1.02 }
+hours = { tending = 1.6, hauling = 0.3 }
+moves = [{ tonnes = 2, along_m = 20, up_m = 5 }]
+craft = "machine_hand"
+power_kwh = 15
+plant = "watermill"
+runs_a_year = 1500
+mark = "unchecked"
+source = "as cattle_feed.maize"
+
+[[recipe]]
+key = "cattle_feed.mixed"
+makes = { cattle_feed = 1.06 }
+takes = { maize = 0.35, barley = 0.2, wheat = 0.15, oilseed = 0.12, fish = 0.05, clover_roots = 0.2 }
+hours = { tending = 0.35, judging = 0.04 }
+moves = [{ tonnes = 0.3, along_m = 60, up_m = 2 }]
+craft = "machine_hand"
+heat_mj = 200
+heat_c = 90
+power_kwh = 45
+plant = "roller_mill"
+runs_a_year = 40000
+wears = { soda_potash = 0.002 }
+knows = ["feed_science", "induction_motor"]
+mark = "unchecked"
+source = "weighed by a formula, steamed and pressed to pellets; from about 1930"
+
+# ================================================================ the plants
+
+[[build]]
+key = "watermill"
+kind = "plant"
+size_is = "one pair of stones, 600 t of flour a year"
+parts = [
+  { key = "walls", asks = { wall_mill = 230 }, grows = "skin", years = 120 },
+  { key = "roof", asks = { roof_house = 85 }, goods = { roof_tiles = 4.7 }, grows = "volume", years = 50 },
+  { key = "floors", asks = { beam_floor = 16 }, goods = { sawn_timber = 3.5 }, grows = "volume", years = 90 },
+  { key = "windows", asks = { window_house = 5 }, grows = "volume", years = 40 },
+  { key = "stones", goods = { building_stone = 2.6, wrought_iron = 0.12 }, grows = "volume", years = 18 },
+  { key = "gears and hoist", goods = { timber = 5, wrought_iron = 0.25, cast_iron = 0.3, rope = 0.03 }, grows = "volume", years = 30 },
+]
+hours = { tending = 1100, judging = 60 }
+craft = "carpenter"
+floor_m2 = 60
+yard_m2 = 250
+steepest = 0.12
+weighs_t_m2 = 5
+months = 8
+sizes = [0.5, 10]
+crew = { tending = 1800, judging = 300 }
+storeys = [2, 4]
+mark = "unchecked"
+source = "a country mill of three floors. Its wheel is not here: the recipes ask for power, and the river, horses or an engine give it, whichever is cheapest on the spot"
+
+[[build]]
+key = "windmill_mill"
+kind = "plant"
+size_is = "one tower with its sails, 420 t of flour a year"
+parts = [
+  { key = "tower", asks = { wall_tall = 260 }, grows = "skin", years = 120 },
+  { key = "floors", asks = { beam_floor = 14 }, goods = { sawn_timber = 3 }, grows = "volume", years = 90 },
+  { key = "cap, sails and gears", goods = { windmill = 1 }, grows = "volume", years = 40 },
+  { key = "sailcloth", goods = { canvas = 0.08 }, grows = "volume", years = 5 },
+  { key = "stones", goods = { building_stone = 2.6, wrought_iron = 0.12 }, grows = "volume", years = 20 },
+]
+hours = { tending = 900, judging = 60 }
+craft = "carpenter"
+floor_m2 = 45
+yard_m2 = 400
+steepest = 0.15
+weighs_t_m2 = 9
+months = 9
+sizes = [0.6, 2]
+crew = { tending = 1800, judging = 300 }
+storeys = [4, 6]
+mark = "unchecked"
+source = "a tower mill about 14 m high; the wind turns it for some 2,300 hours a year"
+
+[[build]]
+key = "roller_mill"
+kind = "plant"
+size_is = "20,000 t of flour a year"
+parts = [
+  { key = "walls", asks = { wall_mill = 2600 }, grows = "skin", years = 90 },
+  { key = "roof", asks = { roof_hall = 650 }, goods = { roof_tiles = 36 }, grows = "volume", years = 45 },
+  { key = "floors", asks = { beam_hall = 70 }, goods = { sawn_timber = 60 }, grows = "volume", years = 70 },
+  { key = "windows", asks = { window_house = 260 }, grows = "volume", years = 40 },
+  { key = "rolls and sieves", goods = { machinery = 85, sheet_tinplate = 6, sawn_timber = 30 }, grows = "volume", years = 25 },
+  { key = "grain store", asks = { wall_tall = 700 }, grows = "skin", years = 60 },
+]
+hours = { tending = 16000, judging = 1500 }
+craft = "mason"
+floor_m2 = 600
+yard_m2 = 3000
+steepest = 0.03
+weighs_t_m2 = 12
+months = 14
+sizes = [0.1, 20]
+crew = { tending = 14000, judging = 5000 }
+knows = ["machine_shop"]
+storeys = [4, 7]
+mark = "unchecked"
+source = "five or six floors with grain falling from one to the next, about 1890"
+
+[[build]]
+key = "bakery"
+kind = "plant"
+size_is = "one oven, 120 t of bread a year by hand"
+parts = [
+  { key = "walls", asks = { wall_cottage = 100 }, grows = "skin", years = 100 },
+  { key = "roof", asks = { roof_house = 55 }, goods = { roof_tiles = 3 }, grows = "volume", years = 50 },
+  { key = "windows", asks = { window_house = 5 }, grows = "volume", years = 40 },
+  { key = "oven", goods = { bricks = 14, lime = 1.0, sand_gravel = 2.5, wrought_iron = 0.08 }, asks = { lining_kiln = 9 }, grows = "volume", years = 20 },
+  { key = "troughs and tables", goods = { sawn_timber = 1.0, tools = 0.05 }, grows = "volume", years = 15 },
+]
+hours = { tending = 420 }
+craft = "mason"
+floor_m2 = 45
+yard_m2 = 30
+steepest = 0.15
+weighs_t_m2 = 3
+months = 3
+sizes = [0.4, 8]
+storeys = [1, 2]
+mark = "unchecked"
+source = "a town baker's back room with a brick oven of 4 square metres"
+
+[[build]]
+key = "bread_factory"
+kind = "plant"
+size_is = "15,000 t of bread a year, 45 t a day"
+parts = [
+  { key = "walls", asks = { wall_mill = 2600 }, grows = "skin", years = 60 },
+  { key = "roof", asks = { roof_hall = 6500 }, goods = { sheet_tinplate = 65 }, grows = "volume", years = 40 },
+  { key = "beams", asks = { beam_hall = 55 }, grows = "volume", years = 60 },
+  { key = "windows", asks = { window_hall = 400 }, grows = "volume", years = 35 },
+  { key = "ovens", goods = { steel = 70, firebrick = 40 }, asks = { insulation_house = 900 }, grows = "volume", years = 20 },
+  { key = "mixers and lines", goods = { machinery = 190 }, grows = "volume", years = 18 },
+]
+hours = { tending = 24000, judging = 2500 }
+craft = "mason"
+floor_m2 = 6500
+yard_m2 = 6000
+steepest = 0.02
+weighs_t_m2 = 3
+months = 12
+sizes = [0.1, 6]
+crew = { tending = 16000, judging = 9000 }
+knows = ["rotary_engine", "machine_shop"]
+storeys = [1, 2]
+mark = "unchecked"
+source = "nearest kin: the appliance works of machine.toml, with ovens"
+
+[[build]]
+key = "brewery"
+kind = "plant"
+size_is = "2,000 t of beer a year, and still-houses and cellars of the same size"
+parts = [
+  { key = "walls", asks = { wall_mill = 850 }, grows = "skin", years = 110 },
+  { key = "roof", asks = { roof_hall = 520 }, goods = { roof_tiles = 29 }, grows = "volume", years = 50 },
+  { key = "floors", asks = { beam_floor = 60 }, goods = { sawn_timber = 12 }, grows = "volume", years = 80 },
+  { key = "windows", asks = { window_house = 45 }, grows = "volume", years = 40 },
+  { key = "vats and tuns", asks = { vessel_vat = 320 }, grows = "volume", years = 30 },
+  { key = "coppers and hearths", goods = { copper = 1.8, bricks = 30, lime = 3, cast_iron = 1.2 }, grows = "volume", years = 30 },
+  { key = "cellar", goods = { building_stone = 260, lime = 20, sand_gravel = 60 }, grows = "volume", years = 150 },
+]
+hours = { tending = 5200, hauling = 2500, judging = 400 }
+craft = "mason"
+floor_m2 = 550
+yard_m2 = 900
+steepest = 0.08
+weighs_t_m2 = 5
+months = 10
+sizes = [0.05, 60]
+crew = { tending = 2500, judging = 1800 }
+storeys = [2, 4]
+mark = "unchecked"
+source = "a large town brewer of 1780: 12,000 barrels a year, six weeks of beer in the vats"
+
+[[build]]
+key = "slaughterhouse"
+kind = "plant"
+size_is = "1,500 t of meat a year, 25 beasts a day"
+parts = [
+  { key = "walls", asks = { wall_mill = 620 }, grows = "skin", years = 80 },
+  { key = "roof", asks = { roof_hall = 700 }, goods = { roof_tiles = 38 }, grows = "volume", years = 45 },
+  { key = "windows", asks = { window_house = 40 }, grows = "volume", years = 35 },
+  { key = "paved floor and drains", goods = { building_stone = 180, lime = 12, sand_gravel = 60 }, grows = "volume", years = 50 },
+  { key = "rails, hooks and vats", goods = { wrought_iron = 6, cast_iron = 4, tools = 0.4 }, asks = { vessel_vat = 30 }, grows = "volume", years = 20 },
+  { key = "pens", goods = { timber = 25 }, grows = "volume", years = 15 },
+]
+hours = { tending = 4200, hauling = 900, judging = 250 }
+craft = "mason"
+floor_m2 = 700
+yard_m2 = 2500
+steepest = 0.05
+weighs_t_m2 = 3
+months = 8
+sizes = [0.05, 60]
+crew = { tending = 1500, judging = 1600 }
+storeys = [1, 3]
+mark = "unchecked"
+source = "a public slaughterhouse of the nineteenth century; the great packers were forty of these under one roof"
+
+[[build]]
+key = "dairy"
+kind = "plant"
+size_is = "3,000 t of milk a year, from two thousand cows of 1880"
+parts = [
+  { key = "walls", asks = { wall_mill = 360 }, grows = "skin", years = 80 },
+  { key = "roof", asks = { roof_hall = 380 }, goods = { roof_tiles = 21 }, grows = "volume", years = 45 },
+  { key = "windows", asks = { window_house = 35 }, grows = "volume", years = 35 },
+  { key = "cool store", asks = { insulation_house = 300 }, goods = { sawn_timber = 8 }, grows = "volume", years = 40 },
+  { key = "vats, presses and separators", goods = { machinery = 9, sheet_tinplate = 1.5, copper = 0.6, pipes = 0.8 }, asks = { vessel_vat = 25 }, grows = "volume", years = 18 },
+]
+hours = { tending = 2600, judging = 200 }
+craft = "mason"
+floor_m2 = 380
+yard_m2 = 900
+steepest = 0.05
+weighs_t_m2 = 3
+months = 6
+sizes = [0.1, 100]
+crew = { tending = 1500, judging = 1200 }
+knows = ["machine_shop"]
+storeys = [1, 2]
+mark = "unchecked"
+source = "a co-operative creamery with its cheese room"
+
+[[build]]
+key = "cannery"
+kind = "plant"
+size_is = "2,000 t of tins a year"
+parts = [
+  { key = "walls", asks = { wall_mill = 1100 }, grows = "skin", years = 70 },
+  { key = "roof", asks = { roof_hall = 2400 }, goods = { sheet_tinplate = 24 }, grows = "volume", years = 40 },
+  { key = "windows", asks = { window_house = 220 }, grows = "volume", years = 35 },
+  { key = "boilers and kettles", asks = { boiler_engine = 1, vessel_tank = 25 }, goods = { cast_iron = 6, copper = 1.0, pipes = 3 }, grows = "volume", years = 22 },
+  { key = "fillers and seamers", goods = { machinery = 28, tools = 0.6 }, grows = "volume", years = 18 },
+]
+hours = { tending = 7500, judging = 600 }
+craft = "mason"
+floor_m2 = 2300
+yard_m2 = 3500
+steepest = 0.03
+weighs_t_m2 = 3
+months = 9
+sizes = [0.05, 50]
+crew = { tending = 3000, judging = 2500 }
+knows = ["canning"]
+storeys = [1, 2]
+mark = "unchecked"
+source = "from memory of works about 1900, busy for the months of harvest"
+
+[[build]]
+key = "freezing_works"
+kind = "plant"
+size_is = "5,000 t frozen a year, with a cold store for a tenth of it"
+parts = [
+  { key = "walls", asks = { wall_mill = 1900 }, grows = "skin", years = 60 },
+  { key = "roof", asks = { roof_hall = 3200 }, goods = { sheet_tinplate = 32 }, grows = "volume", years = 40 },
+  { key = "thick lining", asks = { insulation_house = 7500 }, goods = { sheet_tinplate = 12 }, grows = "skin", years = 30 },
+  { key = "compressors and coils", goods = { machinery = 95, pipes = 45, pumps = 8 }, grows = "volume", years = 22 },
+  { key = "lines", goods = { machinery = 40, conveyor_forklift = 4 }, grows = "volume", years = 15 },
+]
+hours = { tending = 14000, judging = 2200 }
+craft = "mason"
+floor_m2 = 3200
+yard_m2 = 5000
+steepest = 0.02
+weighs_t_m2 = 5
+months = 12
+sizes = [0.05, 30]
+crew = { tending = 9000, judging = 4000 }
+knows = ["mechanical_cooling"]
+storeys = [1, 3]
+mark = "unchecked"
+source = "from memory; the insulation is several times a house's thickness and is counted in several layers"
+
+[[build]]
+key = "salt_pans"
+kind = "mine"
+size_is = "one hectare of clay pans behind a sea bank, 150 t in a dry summer"
+parts = [
+  { key = "banks and floors", goods = { clay = 700 }, grows = "volume", years = 40 },
+  { key = "sluices, rakes and hut", goods = { timber = 9 }, grows = "volume", years = 15 },
+]
+hours = { hauling = 4500, tending = 300 }
+craft = "labourer"
+floor_m2 = 10000
+yard_m2 = 1000
+steepest = 0.01
+weighs_t_m2 = 0.5
+months = 8
+sizes = [0.05, 400]
+crew = { tending = 300 }
+mark = "unchecked"
+source = "begun with spades and baskets. Of kind `mine` because its ore, the sea, has to be at the gate"
+
+[[build]]
+key = "salt_house"
+kind = "plant"
+size_is = "two open pans, 1,000 t of salt a year"
+parts = [
+  { key = "walls", asks = { wall_mill = 260 }, grows = "skin", years = 40 },
+  { key = "roof", asks = { roof_hall = 330 }, goods = { roof_tiles = 18 }, grows = "volume", years = 25 },
+  { key = "pans and hearths", goods = { wrought_iron = 9, bricks = 55, lime = 4 }, grows = "volume", years = 8 },
+  { key = "brine tank", asks = { vessel_vat = 80 }, grows = "volume", years = 25 },
+]
+hours = { tending = 2400, judging = 120 }
+craft = "mason"
+floor_m2 = 330
+yard_m2 = 800
+steepest = 0.05
+weighs_t_m2 = 3
+months = 6
+sizes = [0.1, 80]
+crew = { tending = 600, judging = 500 }
+storeys = [1, 1]
+mark = "unchecked"
+source = "Cheshire about 1780, pans of 6 by 9 m, each some 3 t of plate"
+
+[[build]]
+key = "sugar_house"
+kind = "plant"
+size_is = "300 t of sugar a year by hand and kettle"
+parts = [
+  { key = "walls", asks = { wall_mill = 480 }, grows = "skin", years = 70 },
+  { key = "roof", asks = { roof_hall = 650 }, goods = { roof_tiles = 36 }, grows = "volume", years = 35 },
+  { key = "rollers and gears", goods = { cast_iron = 5, wrought_iron = 1.5, timber = 14 }, grows = "volume", years = 20 },
+  { key = "kettles and hearth", goods = { copper = 2.6, bricks = 60, lime = 5 }, asks = { vessel_vat = 40 }, grows = "volume", years = 15 },
+]
+hours = { tending = 4000, judging = 300 }
+craft = "mason"
+floor_m2 = 650
+yard_m2 = 3000
+steepest = 0.05
+weighs_t_m2 = 3
+months = 9
+sizes = [0.1, 30]
+crew = { tending = 1500, judging = 1500 }
+storeys = [1, 3]
+mark = "unchecked"
+source = "Jamaica about 1770; a beet works of 1900 is some twenty of these, with closed pans of the same weight for what it makes"
+
+[[build]]
+key = "oil_mill"
+kind = "plant"
+size_is = "one pair of edge stones and a press, 150 t of oil a year"
+parts = [
+  { key = "walls", asks = { wall_mill = 220 }, grows = "skin", years = 100 },
+  { key = "roof", asks = { roof_hall = 150 }, goods = { roof_tiles = 8.2 }, grows = "volume", years = 45 },
+  { key = "stones and press", goods = { building_stone = 9, timber = 14, wrought_iron = 0.6, cast_iron = 1.2 }, grows = "volume", years = 25 },
+  { key = "cistern", asks = { vessel_vat = 30 }, grows = "volume", years = 30 },
+]
+hours = { tending = 1500, judging = 80 }
+craft = "carpenter"
+floor_m2 = 150
+yard_m2 = 300
+steepest = 0.08
+weighs_t_m2 = 5
+months = 6
+sizes = [0.3, 60]
+crew = { tending = 600, judging = 500 }
+storeys = [1, 3]
+mark = "unchecked"
+source = "nearest kin: watermill"
+
+[[build]]
+key = "farmyard"
+kind = "farm"
+size_is = "barn, byre and cart shed for a farm of 40 hectares"
+parts = [
+  { key = "walls", asks = { wall_cottage = 380 }, grows = "skin", years = 80 },
+  { key = "roof", asks = { roof_house = 460 }, goods = { straw = 16.1 }, grows = "volume", years = 40 },
+  { key = "threshing floor and stalls", goods = { sawn_timber = 7, building_stone = 40 }, grows = "volume", years = 40 },
+  { key = "gates, troughs and hand tools", goods = { timber = 5, tools = 0.25 }, grows = "volume", years = 12 },
+]
+hours = { tending = 1600, hauling = 500 }
+craft = "carpenter"
+floor_m2 = 420
+yard_m2 = 1800
+steepest = 0.1
+weighs_t_m2 = 1.5
+months = 6
+sizes = [0.05, 60]
+storeys = [1, 2]
+mark = "unchecked"
+source = "from memory of English farmsteads: about ten square metres of roof a hectare"
+
+[[build]]
+key = "greenhouse"
+kind = "farm"
+size_is = "1,000 square metres under glass"
+parts = [
+  { key = "glass", asks = { window_hall = 1350 }, grows = "volume", years = 30 },
+  { key = "frame", goods = { wrought_iron = 6, sawn_timber = 14, paint = 0.3 }, grows = "volume", years = 30 },
+  { key = "pipes and boiler", goods = { pipes = 6, cast_iron = 2 }, grows = "volume", years = 25 },
+  { key = "beds", goods = { bricks = 15 }, grows = "volume", years = 40 },
+]
+hours = { tending = 2600, judging = 60 }
+craft = "carpenter"
+floor_m2 = 1000
+yard_m2 = 300
+steepest = 0.02
+weighs_t_m2 = 0.5
+months = 5
+sizes = [0.1, 300]
+crew = { tending = 300 }
+knows = ["sheet_glass"]
+storeys = [1, 1]
+mark = "unchecked"
+source = "from memory; the first ones stood in rich men's gardens and are not counted"
+
+[[build]]
+key = "fish_landing"
+kind = "farm"
+size_is = "a beach with a winch, racks for nets and a hut, 200 t of fish a year"
+parts = [
+  { key = "ramp and winch", goods = { timber = 10, building_stone = 40 }, grows = "volume", years = 20 },
+  { key = "hut and racks", goods = { timber = 6 }, asks = { roof_house = 30 }, grows = "volume", years = 20 },
+]
+hours = { hauling = 300, tending = 300 }
+craft = "carpenter"
+floor_m2 = 60
+yard_m2 = 900
+steepest = 0.12
+weighs_t_m2 = 1
+months = 2
+sizes = [0.05, 300]
+storeys = [1, 1]
+mark = "unchecked"
+source = "on a sea, a lake or a large river. Quays for larger ships are ways, and are paid for there"
+
+[[build]]
+key = "fish_ponds"
+kind = "farm"
+size_is = "one hectare of ponds a metre and a half deep"
+parts = [
+  { key = "banks", goods = { clay = 900 }, grows = "volume", years = 60 },
+  { key = "sluices", goods = { timber = 3 }, grows = "volume", years = 15 },
+]
+hours = { hauling = 14000, tending = 200 }
+craft = "labourer"
+floor_m2 = 11000
+yard_m2 = 300
+steepest = 0.02
+weighs_t_m2 = 1.5
+months = 10
+sizes = [0.05, 100]
+crew = { tending = 120 }
+mark = "unchecked"
+source = "half of the depth dug and half banked: some 7,000 cubic metres at two hours each, moved a short way"
+
+[[build]]
+key = "ice_house"
+kind = "farm"
+size_is = "double walls and a drain, 400 t of ice"
+parts = [
+  { key = "walls", asks = { wall_cottage = 420 }, grows = "skin", years = 60 },
+  { key = "roof", asks = { roof_house = 150 }, goods = { straw = 5.25 }, grows = "skin", years = 35 },
+  { key = "packing between the walls", goods = { straw = 7 }, grows = "skin", years = 4 },
+]
+hours = { hauling = 500, tending = 700 }
+craft = "carpenter"
+floor_m2 = 130
+yard_m2 = 300
+steepest = 0.12
+weighs_t_m2 = 4
+months = 4
+sizes = [0.03, 100]
+storeys = [1, 1]
+mark = "unchecked"
+source = "from memory of ice houses on the Hudson and on English estates"

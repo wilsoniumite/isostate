@@ -1,0 +1,229 @@
+//! The box of parts everything seen is put together from (design pages 16 and 17).
+//!
+//! Knows: shapes, a small set of inks, and one scale of detail measured by a house.
+//! Does not know: the economy, places, or the graphics card.
+//! Promises: the same [`Piece`] is the same mesh, always.
+//!
+//! **The drawn assets come later, from the earlier version** (Stella, 22 Dec 2026). Until
+//! then [`Plain`] stands in with bare blocks of the right size and ink. What replaces it
+//! implements [`Kit`] and nothing else changes.
+
+mod blocks;
+mod every;
+mod farm;
+mod house;
+mod living;
+mod mine;
+mod plant;
+mod public;
+mod site;
+mod vehicle;
+mod vessel;
+mod way;
+
+use base::*;
+use facts::PlantShape;
+use serde::{Deserialize, Serialize};
+
+/// Flat faces in plain inks. Metres; y is up; the piece stands on nought, its front to -z.
+///
+/// `points`, `faces` and `inks` go together, one entry of each for every point: where it
+/// is, which way the flat face it belongs to looks, and in what ink. Three `corners`
+/// make a triangle, and turn left as one looks at it from outside.
+///
+/// Whatever has a length lies along x: hedges, walls, bridges, quays, conveyors, terraces.
+/// Whatever goes looks to -z, as fronts do.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Mesh {
+    pub points: Vec<[f32; 3]>,
+    pub faces: Vec<[f32; 3]>,
+    pub inks: Vec<Ink>,
+    pub corners: Vec<u32>,
+}
+
+/// A colour by name. What it looks like depends on the season, snow and light, and is
+/// decided when it is drawn.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
+#[repr(u8)]
+pub enum Ink {
+    #[default] Plaster, Limewash, RedBrick, YellowBrick, DarkBrick, GreyStone, PaleStone, Timber, DarkTimber, Thatch, RedTile, Slate,
+    Tin, Rust, Iron, Steel, Glass, LitGlass, Concrete, Tar, Paint1, Paint2, Paint3, Leaf, DarkLeaf, PaleLeaf, Needle, Blossom, Bark,
+    Straw, Grain, Grass, DryGrass, Mud, Sand, Gravel, Coal, Ore, Snow, Water, Smoke, Steam, Hide, WhiteHide, DarkHide, Cloth1, Cloth2, Cloth3, Glow, Panel,
+}
+
+/// How close one is looking.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
+pub enum Detail { Near, Usual, Far }
+
+/// Something to be put together. Whatever differs in the mesh is in here, and nothing
+/// that does not, because equal pieces are made once and drawn many times.
+#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
+pub struct Piece {
+    pub what: PieceWhat,
+    /// Small differences between one and the next: 0 to 7.
+    pub turn: u8,
+}
+
+/// Sizes are in decimetres, so that pieces can be compared.
+#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
+pub enum PieceWhat {
+    House(House),
+    /// A building or a vessel of a works, one step of what it does.
+    Plant(PlantPart),
+    Mine(MinePart),
+    Public(Public),
+    Farm(FarmPart),
+    Tree { shape: PlantShape, tall: u16, hard: bool, state: TreeState },
+    Animal { key: Key, state: AnimalState },
+    Vehicle(Vehicle),
+    Way(WayPart),
+    Person { dress: u8, state: PersonState },
+    /// A heap of something, so wide.
+    Heap { ink: Ink, wide: u16 },
+    Scaffold { wide: u16, deep: u16, tall: u16, steel: bool },
+    Crane { tall: u16, kind: u8 },
+    Ruin { wide: u16, deep: u16, tall: u16 },
+    Field(FieldPart),
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
+pub struct House {
+    pub style: Style,
+    /// The decade it was built, 175 to 205.
+    pub decade: u8,
+    pub wide: u16,
+    pub deep: u16,
+    pub storeys: u8,
+    pub wall: Ink,
+    pub roof: Ink,
+    /// Joined on the left, on the right.
+    pub joined: [bool; 2],
+    pub shop: bool,
+    pub state: State,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
+pub enum Style {
+    Cabin, Sod, Cottage, Farmhouse, TimberFrame, PlainFront, WeaverCottage, Terrace, BayTerrace, Villa, CourtBlock, OverShops,
+    Pair, Detached, Estate, Bungalow, LowFlats, Slab, Tower, BalconyFlats, SteppedFlats, MillFlats, SteepNorth, WhiteLowTile, CourtFlatRoof, RaisedDeepEaves,
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
+pub enum State { #[default] InUse, Empty, Cold, Broken, Roofless }
+
+#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
+pub struct PlantPart {
+    pub what: PlantWhat,
+    pub decade: u8,
+    pub wide: u16, pub deep: u16, pub tall: u16,
+    pub wall: Ink,
+    pub state: State,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
+pub enum PlantWhat {
+    Workshop, Mill, SawRoof, Hall, PaleFactory, Shed, CleanHall, Office, Gatehouse, BoilerHouse, EngineHouse, WaterWheel, Windmill,
+    Furnace, BlastFurnace, BottleKiln, RoundKiln, LongKiln, CokeOvens, Converter, ArcFurnace, Chimney, Flare,
+    Tank, Gasholder, Silo, Column, Vat, CoolingTower, Pond, Conveyor, PipeBridge, YardCrane, Gantry, Transformers, Wall, Gate, Slipway, Turbine, PanelRow, Reactor, Dam,
+    /// A house of glass for what wants a warmer sky, and a stack of the steel boxes that ships carry.
+    Glasshouse, Boxes,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
+pub enum MinePart { HorseGin, EngineHouse, Headframe { steel: bool, tall: u16 }, WindingTower, Washery, Adit, Derrick, NoddingPump, Wellhead, Sluice, SaltPans, Tip { wide: u16, tall: u16, green: bool }, Digger { decade: u8 } }
+
+#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
+pub enum Public { Cross, MarketHall, Church { wide: u16, spire: bool }, School { decade: u8 }, University, TownHall, Hospital { decade: u8 }, CareHome, Bank, DepartmentStore, ShoppingCentre, CarPark, Bandstand, Grave, Fountain }
+
+#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
+pub enum FarmPart { Barn { decade: u8, wide: u16 }, Rick, DutchBarn, Silo, SteelShed { wide: u16 }, Parlour, Corral, GrainStore, Woodpile, Privy }
+
+#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
+pub enum FieldPart { Hedge, StoneWall, Rails, Wire, Gate, Stook, HayCock, Bale, Row { ink: Ink, tall: u8 } }
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
+pub enum TreeState { Leaf, Autumn, Bare, Young, Stump, Stack }
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
+pub enum AnimalState { Standing, Grazing, Walking, WithYoung, WinterCoat }
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
+pub enum PersonState { Walking, Carrying, Working }
+
+#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
+pub struct Vehicle { pub what: VehicleWhat, pub decade: u8, pub load: Load }
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
+pub enum VehicleWhat { PackHorse, Cart, Wagon, Coach, Bicycle, Car, Bus, Lorry, Tram, Engine, Truck, Carriage, Rowboat, Barge, Smack, Sailer, Steamer, MotorShip, ContainerShip, Ferry, Plough, Reaper, Tractor, Combine, Aeroplane }
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
+pub enum Load { #[default] Empty, Coal, Ore, Stone, Timber, Sacks, Barrels, Animals, Liquid, Crates, Cars, Containers }
+
+#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
+pub enum WayPart {
+    /// So long a piece, so high, of an ink.
+    StoneArch { long: u16, high: u16 }, TimberBridge { long: u16, high: u16 }, IronBridge { long: u16, high: u16 }, Truss { long: u16, high: u16 }, ConcreteBridge { long: u16, high: u16 },
+    Pier { high: u16, ink: Ink }, TunnelMouth { rail: bool }, Lock { high: u16 }, LockCottage, Station { size: u8, decade: u8 }, SignalBox, Signal, BufferStop, Crossing,
+    Quay { long: u16 }, Lighthouse, HarbourCrane { decade: u8 }, Pylon, Substation, Lamp { kind: u8 }, TollHouse, PetrolStation, MarketStall,
+}
+
+pub trait Kit: Send + Sync {
+    fn make(&self, piece: &Piece, detail: Detail) -> Mesh;
+    /// Metres it stands on, for whoever has to put things beside each other.
+    fn stands_on(&self, piece: &Piece) -> [f32; 2];
+}
+
+/// Bare blocks of the right size, until the drawn assets are brought over.
+///
+/// A size of nought in a piece means the usual one for its kind.
+pub struct Plain;
+
+impl Kit for Plain {
+    fn make(&self, piece: &Piece, detail: Detail) -> Mesh {
+        let mut b = blocks::Blocks::new(detail);
+        let turn = piece.turn % 8;
+        match &piece.what {
+            PieceWhat::House(h) => house::make(&mut b, h, turn),
+            PieceWhat::Plant(p) => plant::make(&mut b, p, turn),
+            PieceWhat::Mine(m) => mine::make(&mut b, m, turn),
+            PieceWhat::Public(p) => public::make(&mut b, p, turn),
+            PieceWhat::Farm(f) => farm::make(&mut b, f, turn),
+            PieceWhat::Tree { shape, tall, hard, state } => living::tree(&mut b, *shape, *tall, *hard, *state, turn),
+            PieceWhat::Animal { key, state } => living::animal(&mut b, *key, *state, turn),
+            PieceWhat::Vehicle(v) => vehicle::make(&mut b, v, turn),
+            PieceWhat::Way(w) => way::make(&mut b, w, turn),
+            PieceWhat::Person { dress, state } => living::person(&mut b, *dress, *state, turn),
+            PieceWhat::Heap { ink, wide } => site::heap(&mut b, *ink, blocks::dm(*wide, 6.0), turn),
+            PieceWhat::Scaffold { wide, deep, tall, steel } => site::scaffold(&mut b, blocks::dm(*wide, 8.0), blocks::dm(*deep, 8.0), blocks::dm(*tall, 7.0), *steel),
+            PieceWhat::Crane { tall, kind } => site::crane(&mut b, blocks::dm(*tall, 14.0), *kind, turn),
+            PieceWhat::Ruin { wide, deep, tall } => house::shell(&mut b, blocks::dm(*wide, 9.0), blocks::dm(*deep, 7.0), blocks::dm(*tall, 4.0), Ink::GreyStone, turn),
+            PieceWhat::Field(f) => farm::field(&mut b, f, turn),
+        }
+        b.mesh
+    }
+
+    fn stands_on(&self, piece: &Piece) -> [f32; 2] {
+        // The makers ask the same tables, so a piece never stands on other ground than this.
+        let first = |s: [f32; 3]| [s[0], s[1]];
+        match &piece.what {
+            PieceWhat::House(h) => house::size(h),
+            PieceWhat::Plant(p) => first(plant::size(p)),
+            PieceWhat::Mine(m) => first(mine::size(m)),
+            PieceWhat::Public(p) => first(public::size(p)),
+            PieceWhat::Farm(f) => first(farm::size(f)),
+            PieceWhat::Tree { shape, tall, state, .. } => first(living::tree_size(*shape, *tall, *state)),
+            PieceWhat::Animal { key, .. } => first(living::animal_size(*key)),
+            PieceWhat::Vehicle(v) => first(vehicle::size(v)),
+            PieceWhat::Way(w) => first(way::size(w)),
+            PieceWhat::Person { .. } => first(living::PERSON),
+            PieceWhat::Heap { wide, .. } => site::heap_size(blocks::dm(*wide, 6.0)),
+            PieceWhat::Scaffold { wide, deep, .. } => [blocks::dm(*wide, 8.0), blocks::dm(*deep, 8.0)],
+            PieceWhat::Crane { tall, kind } => site::crane_size(blocks::dm(*tall, 14.0), *kind),
+            PieceWhat::Ruin { wide, deep, .. } => [blocks::dm(*wide, 9.0), blocks::dm(*deep, 7.0)],
+            PieceWhat::Field(f) => first(farm::field_size(f)),
+        }
+    }
+}
+
+/// One of everything there is to draw, in groups, for the sheet on which each is judged
+/// beside a house (design page 17: "Every asset can be seen beside a house on one sheet").
+pub fn showroom() -> Vec<(&'static str, Vec<Piece>)> { every::every() }
+
+/// The house that stands beside it.
+pub fn measure() -> Piece { every::measure() }

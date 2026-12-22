@@ -1,0 +1,336 @@
+//! The most read page of the board: every ware in every town.
+//!
+//! Each line is written once a week, on the evening of the day on which the ware meets in
+//! that town. What was made, used, brought and sent away since the last time waits beside
+//! the line until then. So a day touches a seventh of the lines, and no figure moves
+//! between one market and the next.
+//!
+//! # What the figures are
+//!
+//! * **By the month.** Thirty days are four markets and two sevenths. Each market lets go of
+//!   7/30 of what stood and puts its own in. The same trade every week then stands at
+//!   exactly thirty days of it, and never hops between four weeks and five. What did not
+//!   happen at all for longer than thirty days is nought.
+//! * **The slow price** is the mean of the markets of the last three years, each weighed by
+//!   what was sold there, so that a crumb at a mad price hardly moves what everybody
+//!   remembers (`TREATIES.md`, 32); of as many as there were, while there are fewer. It
+//!   outlasts weeks without a sale. After three years without one there is nothing left to be
+//!   the mean of, and it is gone.
+//! * **A new town** goes by the prices of the town that most of its land came from, the last
+//!   ones and the remembered ones, until its own markets have met (`TREATIES.md`, 35).
+//! * **A year ago** is what the *coming* market cost fifty-two markets ago, because the line
+//!   is read by those who are on their way there.
+//! * **In store** is counted in the stores themselves once a week, for each town on a day of
+//!   its own, and carried along in between by what comes in and goes out.
+
+use crate::given::{MATTERS, RAN};
+use crate::kept::Weeks;
+use base::*;
+use board::{Happening, Thing, WareLine, What};
+use books::Books;
+use facts::{Catalogue, Ware};
+use rayon::prelude::*;
+use serde::{Deserialize, Serialize};
+
+/// Markets in a year, and in three.
+const YEAR: usize = 52;
+const THREE_YEARS: u8 = 156;
+/// Markets for which a guess of the first day is believed where nobody ever sells.
+const GUESS_HOLDS: u8 = 26;
+/// Markets in a row without any after which a figure by the month is nought: the fifth is
+/// more than thirty days from the last one that counted.
+const QUIET: u8 = 5;
+/// Figures by the month on one line.
+const MONTHLY: usize = 8;
+
+/// What came of one market in one ware, for its line.
+#[derive(Clone, Copy, Debug, Default)]
+pub(crate) struct Met {
+    pub price: Option<Price>,
+    pub sold: Amount,
+    pub unmet: Amount,
+    pub short: Amount,
+    pub offered: Amount,
+    pub next: Option<Price>,
+    pub turned_away: Option<Price>,
+}
+
+/// What happened to goods outside the market.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum Flow { Made, Used, Came, Went }
+
+/// Made, used, came and went since the ware last met, and what all of it did to the stores.
+type Since = [i64; 5];
+
+/// What is remembered of one ware in one town beside its line.
+#[derive(Clone, Copy, Debug, Default, Serialize, Deserialize)]
+struct Cell {
+    /// Pounds.
+    slow: f32,
+    /// How much was sold at the usual one of the markets that the slow price is made of. That
+    /// times their number is what the memory weighs. Nought where nobody can say yet: the
+    /// price was guessed, or it was brought along from another town.
+    usual: f32,
+    /// Markets that the slow price is made of, and markets since there last was a price.
+    markets: u8,
+    silent: u8,
+    /// Its price has run up and was told of, and has not come down again.
+    ran: bool,
+    /// Markets since each figure by the month last had something new.
+    quiet: [u8; MONTHLY],
+}
+
+#[derive(Clone, Debug, Default, Serialize, Deserialize)]
+struct OfTown {
+    cells: Vec<Cell>,
+    since: Vec<Since>,
+    /// Where in `prices` the last year of a ware stands, counted from 1; nought for one that
+    /// never had a price here, which is most of them.
+    year: Vec<u16>,
+    prices: Weeks,
+    /// Pounds that all goods sold here in a month came to, at the last count.
+    trade: f64,
+}
+
+#[derive(Clone, Debug, Default, Serialize, Deserialize)]
+pub(crate) struct Figures { towns: Vec<OfTown> }
+
+impl Cell {
+    /// Takes one more market into the slow price. It counts for as much as was sold there.
+    fn weigh(&mut self, price: Price, m: &Met) {
+        let sold = m.sold.to_f64() as f32;
+        if self.markets > 0 && self.usual <= 0.0 {
+            // What is remembered here was never sold here. It counts as if each of its
+            // markets had been as large as what came to this first one, wanted or offered.
+            self.usual = m.offered.max(m.sold + m.short).to_f64() as f32;
+        }
+        self.markets = self.markets.saturating_add(1).min(THREE_YEARS);
+        let markets = self.markets as f32;
+        self.usual += (sold - self.usual) / markets;
+        // All that has been sold, this market's part among it: never less than that part.
+        let all = self.usual * markets;
+        if all > 0.0 {
+            self.slow += (price.to_f64() as f32 - self.slow) * (sold / all);
+        }
+    }
+}
+
+/// A figure by the month after one more market.
+fn glide(stood: &mut Amount, new: i64, quiet: &mut u8) {
+    *quiet = if new > 0 { 0 } else { quiet.saturating_add(1) };
+    stood.0 = if *quiet >= QUIET { 0 } else { stood.0 - (stood.0 as i128 * 7 / 30) as i64 + new.max(0) };
+}
+
+/// A price in two bytes: the power of two below it, and ten bits of what is over. Right to a
+/// thousandth, and the same on every machine because nothing is rounded but by cutting off.
+fn packed(price: Price) -> u16 {
+    let p = price.0.max(1) as u64;
+    let high = 63 - p.leading_zeros();
+    let over = if high >= 10 { p >> (high - 10) } else { p << (10 - high) };
+    ((high as u16 + 1) << 10) | (over & 1023) as u16
+}
+
+fn unpacked(code: u16) -> Option<Price> {
+    let high = (code >> 10).checked_sub(1)? as u32;
+    let whole = 1024 + (code & 1023) as u64;
+    let price = if high >= 10 { whole << (high - 10) } else { whole >> (10 - high) };
+    Some(Price(price as i64))
+}
+
+impl Figures {
+    /// Rows for so many towns.
+    pub fn make_room(&mut self, towns: usize, all: &Catalogue) {
+        let (wares, goods) = (all.wares.len(), all.goods.len());
+        self.towns.resize_with(towns.max(self.towns.len()), || OfTown {
+            cells: vec![Cell::default(); wares],
+            since: vec![Since::default(); goods],
+            year: vec![0; wares],
+            ..OfTown::default()
+        });
+    }
+
+    /// A town that has just begun goes by what was paid in the one its land came from, for
+    /// goods, work, rooms and ground alike, and its people remember what they paid there.
+    /// What was sold, made and carried stays with the old one. Both have to have their rows.
+    pub fn go_by(&mut self, lines: &mut Cross<TownId, WareId, WareLine>, new: TownId, old: TownId) {
+        let row: Vec<WareLine> = lines.row(old).iter().map(|l| WareLine { price: l.price, slow: l.slow, year_ago: l.year_ago, met: l.met, ..WareLine::default() }).collect();
+        lines.row_mut(new).copy_from_slice(&row);
+        let theirs = &self.towns[old.index()];
+        let ours = OfTown {
+            // How large a market is here has yet to be seen.
+            cells: theirs.cells.iter().map(|c| Cell { usual: 0.0, quiet: [0; MONTHLY], ..*c }).collect(),
+            since: vec![Since::default(); theirs.since.len()],
+            year: theirs.year.clone(),
+            prices: theirs.prices.clone(),
+            trade: 0.0,
+        };
+        self.towns[new.index()] = ours;
+    }
+
+    /// The price that everybody goes by before there was any market. It counts for as much as
+    /// one market does, and is forgotten after half a year where nobody sells the thing.
+    pub fn guess(&mut self, town: TownId, ware: WareId, price: Price) {
+        let cell = &mut self.towns[town.index()].cells[ware.index()];
+        cell.slow = price.to_f64() as f32;
+        cell.markets = 1;
+        cell.silent = THREE_YEARS - GUESS_HOLDS;
+    }
+
+    /// Goods were made or used in a town, or came or went.
+    pub fn flow(&mut self, town: TownId, good: GoodId, what: Flow, amount: i64) {
+        // A town founded today has its rows from tonight.
+        let Some(since) = self.towns.get_mut(town.index()).and_then(|t| t.since.get_mut(good.index())) else { return };
+        let amount = amount.max(0);
+        since[what as usize] += amount;
+        since[4] += if matches!(what, Flow::Made | Flow::Came) { amount } else { -amount };
+    }
+
+    /// Writes the lines of the wares that met today. `met` holds them, town by town.
+    pub fn evening<'m>(
+        &mut self,
+        lines: &mut Cross<TownId, WareId, WareLine>,
+        met: &[&'m [(WareId, Met)]],
+        day: Day,
+        all: &Catalogue,
+        givens: &Givens,
+        news: &mut Vec<Happening>,
+    ) {
+        let (ran, matters) = (givens.get(&RAN).max(1.0), givens.get(&MATTERS));
+        let rows: Vec<&mut [WareLine]> = lines.rows_apart().collect();
+        let told: Vec<Vec<Happening>> = rows
+            .into_par_iter()
+            .zip(self.towns.par_iter_mut())
+            .zip(met.par_iter())
+            .enumerate()
+            .map(|(town, ((row, memory), met))| {
+                let mut told = Vec::new();
+                for (ware, m) in met.iter() {
+                    let good = match all.wares[*ware] {
+                        Ware::Good(good) => Some(good),
+                        _ => None,
+                    };
+                    let line = &mut row[ware.index()];
+                    let slow_was = memory.write(line, *ware, good, m, day);
+                    let Some(good) = good else { continue };
+                    if memory.runs(line, *ware, slow_was, ran, matters) {
+                        told.push(price_ran(TownId::new(town), good, line, slow_was, day));
+                    }
+                }
+                told
+            })
+            .collect();
+        news.extend(told.into_iter().flatten());
+    }
+
+    /// Counts what lies in the stores of some towns, and what they trade in a month.
+    pub fn count(&mut self, lines: &mut Cross<TownId, WareId, WareLine>, books: &Books, today: &[bool], all: &Catalogue) {
+        let mut lists: Vec<Vec<StoreId>> = vec![Vec::new(); self.towns.len()];
+        for (id, store) in books.stores() {
+            if !store.goods.is_empty() && today.get(store.town.index()).copied().unwrap_or(false) {
+                lists[store.town.index()].push(id);
+            }
+        }
+        let rows: Vec<&mut [WareLine]> = lines.rows_apart().collect();
+        rows.into_par_iter()
+            .zip(self.towns.par_iter_mut())
+            .zip(lists.par_iter())
+            .enumerate()
+            .filter(|(town, _)| today.get(*town).copied().unwrap_or(false))
+            .for_each(|(_, ((row, memory), stores))| {
+                let mut there = vec![0i64; all.goods.len()];
+                for id in stores {
+                    for (good, amount) in &books.store(*id).goods {
+                        if let Some(sum) = there.get_mut(good.index()) { *sum += amount.0; }
+                    }
+                }
+                memory.trade = 0.0;
+                for (good, amount) in there.into_iter().enumerate() {
+                    let line = &mut row[all.find.good_ware[GoodId::new(good)].index()];
+                    line.stored = Amount(amount);
+                    memory.since[good][4] = 0;
+                    memory.trade += line.sold.to_f64() * line.price.or(line.slow).map_or(0.0, Price::to_f64);
+                }
+            });
+    }
+}
+
+impl OfTown {
+    /// One line, on the evening of its market. Gives back the slow price as it was before.
+    fn write(&mut self, line: &mut WareLine, ware: WareId, good: Option<GoodId>, m: &Met, day: Day) -> Option<Price> {
+        let cell = &mut self.cells[ware.index()];
+        let since = good.map(|g| std::mem::take(&mut self.since[g.index()])).unwrap_or_default();
+        let slow_was = line.slow;
+        line.met = day;
+        line.price = m.price;
+        line.next = m.next;
+        line.turned_away = m.turned_away;
+        line.stored = Amount(line.stored.0 + since[4]).at_least_none();
+
+        let new = [m.sold.0, m.unmet.0, m.short.0, m.offered.0, since[0], since[1], since[2], since[3]];
+        let WareLine { sold, unmet, short, offered, made, used, came, went, .. } = line;
+        for (n, stood) in [sold, unmet, short, offered, made, used, came, went].into_iter().enumerate() {
+            glide(stood, new[n], &mut cell.quiet[n]);
+        }
+
+        // A price at which nobody could pay in the end is nothing to remember.
+        match m.price.filter(|_| m.sold.is_some()) {
+            Some(price) => {
+                cell.silent = 0;
+                cell.weigh(price, m);
+            }
+            None => {
+                cell.silent = cell.silent.saturating_add(1).min(THREE_YEARS);
+                if cell.silent == THREE_YEARS {
+                    (cell.slow, cell.usual, cell.markets) = (0.0, 0.0, 0);
+                }
+            }
+        }
+        line.slow = (cell.markets > 0).then(|| Price::from_f64(cell.slow as f64).max(Price(1)));
+
+        let at = &mut self.year[ware.index()];
+        if *at == 0 && m.price.is_some() {
+            self.prices.0.resize(self.prices.0.len() + YEAR, 0);
+            *at = (self.prices.0.len() / YEAR) as u16;
+        }
+        line.year_ago = (*at > 0).then_some((*at as usize).saturating_sub(1) * YEAR).and_then(|from| {
+            let year = &mut self.prices.0[from..from + YEAR];
+            let week = day.0.div_euclid(7).rem_euclid(YEAR as i32) as usize;
+            year[week] = m.price.map_or(0, packed);
+            unpacked(year[(week + 1) % YEAR])
+        });
+        slow_was
+    }
+
+    /// Has a price run away from what people are used to, for a thing that matters here? True
+    /// once, and again only after it has come most of the way back.
+    fn runs(&mut self, line: &WareLine, ware: WareId, slow_was: Option<Price>, ran: f64, matters: f64) -> bool {
+        let cell = &mut self.cells[ware.index()];
+        // Whoever has known a price for less than a year is used to nothing yet, and nothing
+        // matters to a town that has not traded yet.
+        let (Some(now), Some(usual)) = (line.price, slow_was.filter(|_| cell.markets as usize > YEAR && self.trade > 0.0)) else { return false };
+        let times = now.to_f64() / usual.to_f64();
+        if cell.ran {
+            cell.ran = times > 1.0 + (ran - 1.0) / 4.0;
+            return false;
+        }
+        cell.ran = times >= ran && line.sold.to_f64() * usual.to_f64() >= matters * self.trade;
+        cell.ran
+    }
+}
+
+fn price_ran(town: TownId, good: GoodId, line: &WareLine, usual: Option<Price>, day: Day) -> Happening {
+    let (now, usual) = (line.price.unwrap_or_default(), usual.unwrap_or_default());
+    let said = Said::new("world.price_ran").with(Arg::Good(good)).with(Arg::Town(town)).with(Arg::Price(now)).with(Arg::Price(usual));
+    // How much was lacking is known here. Why it was lacking is for others to tell.
+    let because = line.short.is_some().then(|| Said::new("world.because.short").with(Arg::Amount(good, line.short)));
+    Happening {
+        day,
+        what: What::PriceRan,
+        of: vec![Thing::Good(good), Thing::Town(town)],
+        at: None,
+        said,
+        because,
+        // Twice the usual price is ordinary news of its kind, and four times twice that.
+        weight: (now.to_f64() / usual.to_f64().max(1e-6) / 2.0) as f32,
+    }
+}

@@ -1,0 +1,142 @@
+//! How somebody who builds goes to market: for goods, for hands and for coin.
+//!
+//! A wall does not spoil. So builders are the buyers who can wait, and that is what keeps
+//! them from driving a price: what is needed in a fortnight they pay for up to what a
+//! week's delay would cost them, and what is needed in two months they take only when it is
+//! cheap. A short good is thus spread over many weeks and many builders by itself, and a
+//! cheap one is stocked. Even where nobody sells a thing they stand there and ask, so that
+//! merchants and founders can read on the board that it is wanted.
+
+use crate::bill::UNIT;
+use crate::given;
+use crate::prices;
+use base::*;
+use board::{Look, Tray};
+use books::Pledge;
+use facts::{LoanKind, Ware};
+use market::{Bid, Habit};
+
+/// Whoever is buying, and where it goes.
+pub struct Buyer<'a> {
+    pub party: Party,
+    pub town: TownId,
+    pub purse: PurseId,
+    pub yard: StoreId,
+    pub habit: &'a Habit,
+}
+
+/// How much will be needed within two weeks, four, eight and sixteen, all told.
+pub type Soon = [f64; 4];
+pub const WEEKS_AHEAD: [f64; 4] = [2.0, 4.0, 8.0, 16.0];
+
+/// A good that somebody who builds has to have.
+#[derive(Clone, Copy, Debug)]
+pub struct Need {
+    pub good: GoodId,
+    pub soon: Soon,
+    /// Does the work stand still without it? What the machines use up holds up nothing, so
+    /// nobody gives more for it than it costs.
+    pub holds_up: bool,
+}
+
+/// So much of a good, and no less than the smallest amount that can be sold: half a gram
+/// that is wanting would otherwise be bid for as nothing, week after week.
+fn at_least_one(wants: f64) -> Amount {
+    if wants <= UNIT * 1e-3 { return Amount::NONE; }
+    Amount((wants / UNIT).ceil().min(i64::MAX as f64 / 4.0) as i64)
+}
+
+/// Bids for the goods that meet their buyers here today. `free` is the coin that is not
+/// spoken for, `delay` what a week of standing still would cost.
+pub fn goods(look: &Look, tray: &mut Tray, by: &Buyer, needs: &[Need], free: f64, delay: f64) {
+    let mut today: Vec<(WareId, [f64; 4], f64, bool)> = Vec::new();
+    for Need { good, soon, holds_up } in needs {
+        let ware = look.facts.ware(Ware::Good(*good));
+        if !look.meets(by.town, ware) { continue; }
+        let has = look.books.has(by.yard, *good).to_f64();
+        let mut wants = [0.0; 4];
+        let mut before = 0.0;
+        for (want, by_then) in wants.iter_mut().zip(soon) {
+            let short = (by_then - has).max(before);
+            *want = short - before;
+            before = short;
+        }
+        if before <= 0.0 { continue; }
+        let seen = look.board.seen(by.town, ware);
+        // Its cost has to be asked for only where nothing has ever been sold.
+        let cost = if seen.last.is_none() && seen.slow.is_none() { cost::to_have(look, by.town, *good).map(Price::from_f64) } else { None };
+        if let Some(p) = by.habit.expects(&seen, cost).filter(|p| p.0 > 0) { today.push((ware, wants, p.to_f64(), *holds_up)); }
+    }
+    let n = today.len() as f64;
+    let holding = today.iter().filter(|t| t.3).count().max(1) as f64;
+    for (ware, wants, usual, holds_up) in today {
+        let most = most_for(look, usual, if holds_up { delay / holding } else { 0.0 }, wants[0]);
+        let steps = [
+            (Price::from_f64(most), at_least_one(wants[0])),
+            (Price::from_f64(usual * (1.0 + look.given(&given::HAGGLES))), at_least_one(wants[1])),
+            (Price::from_f64(usual * look.given(&given::CAN_WAIT)), at_least_one(wants[2])),
+            (Price::from_f64(usual * look.given(&given::STOCKS_AT)), at_least_one(wants[3])),
+        ];
+        let bid = Bid { who: by.party, purse: by.purse, store: Some(by.yard), steps, spend: Coin::from_f64(free / (n + 1.0)), days: 0, pledge: None };
+        if bid.spend.is_some() { tray.bid(by.town, ware, bid); }
+    }
+}
+
+/// The most one would give for what is needed now: the usual price and a little, and on
+/// top of it what the week would cost if the work stood still for want of it.
+fn most_for(look: &Look, usual: f64, delay: f64, amount: f64) -> f64 {
+    let easy = usual * (1.0 + look.given(&given::HAGGLES));
+    if amount > 0.0 { easy + delay / amount.max(UNIT) } else { easy }
+}
+
+/// Bids for hands. `wants` holds hours a week still to be hired of each trade; `free` is
+/// what can be paid in a week. When hands are cheap more are taken on and the work goes
+/// faster, and when they are dear it goes on with fewer: so builders take up slack hands
+/// and give way to a harvest.
+pub fn hands(look: &Look, tray: &mut Tray, by: &Buyer, wants: &[(TradeId, f64)], free: f64, delay: f64, luck: Chance) {
+    let days = prices::WEEK_DAYS;
+    let today: Vec<(TradeId, WareId, f64)> = wants
+        .iter()
+        .map(|(t, h)| (*t, look.facts.ware(Ware::Hours(*t)), *h))
+        .filter(|(_, ware, h)| *h > 0.0 && look.meets(by.town, *ware))
+        .collect();
+    let n = today.len() as f64;
+    for (trade, ware, week) in today {
+        let seen = look.board.seen(by.town, ware);
+        let usual = by.habit.expects(&seen, None).map_or_else(|| prices::wage(look, by.town, trade), |p| p.to_f64());
+        if usual <= 0.0 { continue; }
+        let a_day = week / days;
+        let steps = [
+            (Price::from_f64(most_for(look, usual, delay / n, week)), Amount::from_f64(a_day * 0.5)),
+            (Price::from_f64(usual * (1.0 + look.given(&given::HAGGLES))), Amount::from_f64(a_day * 0.5)),
+            (Price::from_f64(usual * look.given(&given::CAN_WAIT)), Amount::from_f64(a_day * 0.4)),
+            (Price::from_f64(usual * look.given(&given::STOCKS_AT)), Amount::from_f64(a_day * 0.6)),
+        ];
+        // Not all are let go on the same day.
+        let long = look.given(&given::HIRED_DAYS) * luck.nth(trade.0 as i64).between(0.7, 1.3);
+        let spend = Coin::from_f64(free / days / n);
+        if spend.is_none() { continue; }
+        tray.bid(by.town, ware, Bid { who: by.party, purse: by.purse, store: None, steps, spend, days: long as i32, pledge: None });
+    }
+}
+
+/// Asks for a loan where loans meet today. `soon` is the coin wanted for the next quarter,
+/// half year and year, all told; `top` the yearly return on what is still to be laid out,
+/// above which the plan had better stop. Coin that is cheap is taken for longer ahead.
+#[allow(clippy::too_many_arguments)]
+pub fn coin(look: &Look, tray: &mut Tray, by: &Buyer, kind: LoanKind, pledge: Pledge, soon: [f64; 3], top: f64, days: i32) -> bool {
+    let ware = look.facts.ware(Ware::Loan(kind));
+    if soon[0] < 1.0 || top <= 0.0 || !look.meets(by.town, ware) { return false; }
+    let second = (soon[1] - soon[0]).max(0.0);
+    let third = (soon[2] - soon[1].max(soon[0])).max(0.0);
+    let steps = [
+        (Price::from_f64(top), Amount::from_f64(soon[0])),
+        (Price::from_f64(top * look.given(&given::COIN_LATER)), Amount::from_f64(second)),
+        (Price::from_f64(top * look.given(&given::COIN_LAST)), Amount::from_f64(third)),
+        (Price::default(), Amount::NONE),
+    ];
+    // What a loan costs is its interest, and no more of that than the plan bears.
+    let spend: Coin = steps.iter().map(|(p, a)| p.of(*a)).sum();
+    tray.bid(by.town, ware, Bid { who: by.party, purse: by.purse, store: None, steps, spend, days: days.max(30), pledge: Some(pledge) });
+    true
+}

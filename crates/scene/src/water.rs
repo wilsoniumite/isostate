@@ -1,0 +1,186 @@
+//! Rivers, lakes and the sea as they are drawn (design pages 4 and 16).
+//!
+//! A river runs where the land has it. The picture gives it its width, a level that never
+//! climbs on its way down, and banks: the ground beside it is brought up or down to the
+//! water by a slope that no house notices a stone's throw away. River, lake and sea are one
+//! surface. Where one runs into the other they stand equally high, and each piece of the
+//! ground lies under one of them only.
+
+use crate::WIDER;
+use crate::ground::near::{Near, off_stretch, round};
+use crate::ground::relief::{Relief, basin};
+use base::geo::Bounds;
+use base::*;
+use land::{Land, Reach, ReachEnd};
+
+/// How far below its banks a river stands, in metres.
+const FREEBOARD_M: f64 = 0.5;
+/// Shallower than the first, water is pale; deeper than the second it is dark.
+pub(crate) const PALE_TO_M: f64 = 3.0;
+pub(crate) const DARK_FROM_M: f64 = 14.0;
+
+/// By the size of a patch: the least width of a river worth drawing in it; half the width
+/// that every river has there at least, or it would be too thin to see; and how fine the
+/// ground beside it has to be, so that a corner of it lies in the water at every turn.
+const LEAST_WIDE_M: [f32; 8] = [0.0, 0.0, 1.5, 4.0, 8.0, 14.0, 24.0, 36.0];
+const LEAST_HALF_M: [f64; 8] = [3.0, 5.0, 9.0, 17.0, 34.0, 64.0, 128.0, 256.0];
+pub(crate) const FINE_M: [f64; 8] = [3.5, 6.0, 11.0, 20.0, 40.0, 76.0, 152.0, 304.0];
+
+pub(crate) struct Course {
+    pub reach: ReachId,
+    /// Half its width as it is drawn.
+    pub half: f64,
+    pub line: Vec<[f64; 2]>,
+    /// How high the water stands at each spot of the line.
+    pub level: Vec<f64>,
+    deep: f64,
+    /// The level of the lake or sea it runs into.
+    into: Option<f64>,
+}
+
+/// What a spot is to the nearest river.
+#[derive(Clone, Copy, Debug)]
+pub(crate) struct Bank {
+    /// Metres from the water's edge; below nought in the river.
+    pub off: f64,
+    pub level: f64,
+    pub course: usize,
+}
+
+pub(crate) struct Courses {
+    pub list: Vec<Course>,
+    stretches: Vec<(u32, u32)>,
+    near: Option<Near>,
+}
+
+/// Half the width of a river as it is drawn in a patch of a size.
+pub(crate) fn half_m(r: &Reach, size: u8) -> f64 {
+    (r.wide_m as f64 * WIDER as f64 / 2.0).max(LEAST_HALF_M[size.min(7) as usize])
+}
+
+impl Courses {
+    /// The rivers that come within `reach_m` of a box.
+    pub fn find(land: &Land, relief: &Relief, around: &Bounds, size: u8, reach_m: f64) -> Courses {
+        let wanted = around.grown(reach_m);
+        let least = LEAST_WIDE_M[size.min(7) as usize];
+        let mut list = Vec::new();
+        for (i, b) in relief.rivers.iter().enumerate() {
+            let id = ReachId::new(i);
+            let Some(r) = land.reaches.get(id) else { continue };
+            if r.wide_m < least || r.line.0.len() < 2 || !b.meets(&wanted) { continue; }
+            list.push(course(land, id, r, size));
+        }
+        let mut stretches = Vec::new();
+        let mut near = None;
+        if !list.is_empty() {
+            let ((w, s), (e, n)) = (wanted.lo.m(), wanted.hi.m());
+            let mut drawer = Near::over([w, s, e, n], (reach_m / 2.0).max(40.0));
+            for (c, course) in list.iter().enumerate() {
+                for (k, w) in course.line.windows(2).enumerate() {
+                    drawer.put(round(w[0], w[1], course.half + reach_m), stretches.len() as u32);
+                    stretches.push((c as u32, k as u32));
+                }
+            }
+            near = Some(drawer);
+        }
+        Courses { list, stretches, near }
+    }
+
+    /// The river nearest to a spot by its banks. None further away than was asked for.
+    pub fn bank(&self, at: [f64; 2]) -> Option<Bank> {
+        let mut best: Option<Bank> = None;
+        for s in self.near.as_ref()?.at(at) {
+            let (c, k) = self.stretches[*s as usize];
+            let course = &self.list[c as usize];
+            let k = k as usize;
+            let (far, t) = off_stretch(course.line[k], course.line[k + 1], at);
+            let off = far - course.half;
+            if best.is_none_or(|b| off < b.off) {
+                best = Some(Bank { off, level: maths::lerp(course.level[k], course.level[k + 1], t), course: c as usize });
+            }
+        }
+        best
+    }
+
+    /// The height of the ground once the rivers have been let into it.
+    pub fn shape(&self, at: [f64; 2], natural: f64) -> f64 {
+        const BANKS_M: f64 = 60.0;
+        let Some(b) = self.bank(at).filter(|b| b.off < BANKS_M) else { return natural };
+        let c = &self.list[b.course];
+        // Beyond its mouth the bed of the lake is as it was.
+        if c.into.is_some_and(|l| natural < l) { return natural; }
+        if b.off <= 0.0 {
+            let toward_middle = (-b.off / c.half).min(1.0);
+            return natural.min(b.level - 0.1 - c.deep * maths::sqrt(toward_middle));
+        }
+        let wide = 0.02 * b.off * b.off;
+        natural.clamp(b.level + 0.2 - 0.12 * b.off - wide, b.level + 0.35 + 0.45 * b.off + wide)
+    }
+}
+
+fn course(land: &Land, id: ReachId, r: &Reach, size: u8) -> Course {
+    let mut line: Vec<[f64; 2]> = r.line.0.iter().map(|s| { let (x, y) = s.m(); [x, y] }).collect();
+    line.dedup();
+    // From near by one more round is taken off its corners.
+    if size <= 2 && line.len() > 2 { line = rounder(&line); }
+    // How high the water may stand at a spot: a little below the ground, or level with the
+    // lake that lies over it.
+    let stands = |p: [f64; 2]| {
+        let s = Spot::from_m(p[0], p[1]);
+        let Some(t) = land.terrain.triangle_at(s) else { return 0.0 };
+        let high = land.terrain.height_at(s).unwrap_or(0.0);
+        basin(land, t as u32).filter(|b| high < b.level).map_or(high - FREEBOARD_M, |b| b.level)
+    };
+    let mut level: Vec<f64> = line.iter().map(|p| stands(*p)).collect();
+    let into = match r.ends {
+        ReachEnd::Sea => Some(0.0),
+        ReachEnd::Lake(l) => land.lakes.get(l).map(|l| l.level_m as f64),
+        _ => None,
+    };
+    let first = level.first().copied().unwrap_or(0.0);
+    let last = into.unwrap_or_else(|| level.last().copied().unwrap_or(0.0));
+    // It never climbs, and begins and ends as high as the stretches above and below it.
+    let (lo, hi) = (last.min(first), first.max(last));
+    let mut lowest = hi;
+    for l in &mut level {
+        lowest = lowest.min(*l).max(lo);
+        *l = lowest;
+    }
+    if let Some(l) = level.last_mut() { *l = last; }
+    Course { reach: id, half: half_m(r, size), line, level, deep: (r.deep_m as f64).clamp(0.5, 4.0), into }
+}
+
+/// Every corner taken off once.
+fn rounder(line: &[[f64; 2]]) -> Vec<[f64; 2]> {
+    let mut out = Vec::with_capacity(line.len() * 2);
+    out.push(line[0]);
+    for (i, w) in line.windows(2).enumerate() {
+        let at = |t: f64| [maths::lerp(w[0][0], w[1][0], t), maths::lerp(w[0][1], w[1][1], t)];
+        if i > 0 { out.push(at(0.25)); }
+        if i + 2 < line.len() { out.push(at(0.75)); }
+    }
+    out.push(line[line.len() - 1]);
+    out
+}
+
+/// Is a river, lake or shore covered with ice? Large and moving water freezes last, the sea
+/// last of all. `warmth` is the mean of the last weeks.
+pub(crate) fn frozen(warmth: f32, wide_m: f32, sea: bool) -> bool {
+    warmth < if sea { -9.0 } else { -2.0 - (wide_m / 60.0).min(4.0) }
+}
+
+/// Has a stream stopped? In the dry months a small one leaves its bed bare.
+pub(crate) fn dry(r: &Reach, month: f32) -> bool {
+    let now = by_month(&r.flow, month);
+    let mean = r.flow.iter().sum::<f32>() / 12.0;
+    now < 0.03 || (now < 0.12 * mean && now < 0.6)
+}
+
+/// A figure given by months at a time of the year: 0 is the first of January, 12 the last
+/// of December. It glides from the middle of one month to the middle of the next.
+pub(crate) fn by_month(of: &[f32; 12], month: f32) -> f32 {
+    let m = (month - 0.5).rem_euclid(12.0);
+    let i = (m as usize).min(11);
+    let t = m - i as f32;
+    of[i] * (1.0 - t) + of[(i + 1) % 12] * t
+}

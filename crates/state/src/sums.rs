@@ -1,0 +1,308 @@
+//! What is known of everybody's means: who lives how, on how much, and how many are old,
+//! at school or hungry. Counted in rounds of a month, a few groups each day, so that no day
+//! is tax day.
+
+use crate::{given::*, hall, laws::InForce, services::KINDS};
+use base::*;
+use board::{GroupLine, Look};
+use facts::Task;
+use serde::{Deserialize, Serialize};
+
+/// Days in a round for people, and for firms.
+pub(crate) const MONTH: i32 = 30;
+pub(crate) const QUARTER: i32 = 91;
+
+/// Who has a turn on which day of a round, drawn afresh for each round. The same as
+/// `Look::turn`, asked once a round for all instead of every day for each.
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub(crate) struct Round<I> { days: Vec<Vec<I>> }
+impl<I> Default for Round<I> { fn default() -> Self { Self { days: Vec::new() } } }
+
+impl<I: Id> Round<I> {
+    pub fn today(&mut self, look: &Look, every: i32, why: &str, all: impl Iterator<Item = (I, Key)>) -> Vec<I> {
+        let at = look.day.0.rem_euclid(every);
+        if at == 0 || self.days.is_empty() {
+            self.days = vec![Vec::new(); every as usize];
+            let round = look.day.0.div_euclid(every) as i64;
+            for (id, key) in all { self.days[look.chance.who(key).why(why).nth(round).below(every as u64) as usize].push(id); }
+        }
+        self.days.get_mut(at as usize).map(std::mem::take).unwrap_or_default()
+    }
+}
+
+/// All who live in one way, in pounds a year.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Serialize, Deserialize)]
+pub(crate) struct Kind {
+    pub heads: f64,
+    pub children: f64,
+    pub wages: f64,
+    /// Of the wages, what is above a bare living and so can be taxed.
+    pub taxed_wages: f64,
+    pub rents: f64,
+    /// Shares in firms, as they were paid out.
+    pub shares: f64,
+    pub bought: f64,
+    pub care: f64,
+    /// Heads that go hungry, and pounds they are short of a bare living.
+    pub hungry: f64,
+    pub short: f64,
+    /// Grown people by age, in steps of five years.
+    pub ages: [f64; 24],
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Serialize, Deserialize)]
+pub(crate) struct TownSum { pub heads: f64, pub income: f64, pub rooms: f64, pub hungry: f64, pub learned: f64 }
+
+#[derive(Clone, Debug, Default, Serialize, Deserialize)]
+pub(crate) struct Sums {
+    pub kinds: [Kind; KINDS],
+    pub towns: Table<TownId, TownSum>,
+    /// What firms earned in a year, as far as it was above nought.
+    pub earned: f64,
+    /// Rent of the farmland that sells in each town, pounds a year.
+    pub farms: Table<TownId, f64>,
+    /// Begun on the first day of a round, so that everybody is in it.
+    pub whole: bool,
+}
+
+/// What everybody reckons with, renewed each month.
+#[derive(Clone, Copy, Debug, Default, Serialize, Deserialize)]
+pub(crate) struct Wide {
+    /// A labourer's pay in a year, and what a grown person needs to live in one: means of
+    /// the region.
+    pub labourer: f64,
+    pub bare: f64,
+    /// How much of what is paid as rent is for ground and not for walls.
+    pub ground: f64,
+}
+
+/// Years somebody born in the ten years from `born` can be old, first and last.
+fn ages(born: i16, year: i32) -> (f64, f64) {
+    let oldest = (year - born as i32) as f64;
+    ((oldest - 10.0).max(0.0), oldest.max(0.0))
+}
+
+/// Of people born evenly over ten years, the share that is at least so old.
+pub(crate) fn share_older(born: i16, year: i32, age: f64) -> f64 {
+    let (from, to) = ages(born, year);
+    if to > from { ((to - age) / (to - from)).clamp(0.0, 1.0) } else if to >= age { 1.0 } else { 0.0 }
+}
+
+impl Kind {
+    pub fn older(&self, age: f64) -> f64 {
+        self.ages.iter().enumerate().map(|(i, n)| n * ((i as f64 * 5.0 + 5.0 - age) / 5.0).clamp(0.0, 1.0)).sum()
+    }
+}
+
+impl Sums {
+    pub fn heads(&self) -> f64 { self.kinds.iter().map(|k| k.heads).sum() }
+    pub fn town(&self, t: TownId) -> TownSum { self.towns.get(t).copied().unwrap_or_default() }
+
+    /// Puts one group's year into the count.
+    pub fn count(&mut self, look: &Look, g: &GroupLine, due: &Due, bought_year: [f64; 2]) {
+        let heads = heads(g);
+        let k = &mut self.kinds[g.lives_on as usize];
+        k.heads += heads;
+        k.children += g.children as f64;
+        let wages = g.income[0].max(0.0) as f64 * heads;
+        k.wages += wages;
+        k.taxed_wages += due.taxed_wages;
+        k.rents += g.income[2].max(0.0) as f64 * heads;
+        k.shares += g.income[3].max(0.0) as f64 * heads;
+        k.bought += bought_year[0];
+        k.care += bought_year[1];
+        if g.hungry_months > 0.0 { k.hungry += heads; }
+        k.short += due.short;
+        let grown = (g.women + g.men) as f64;
+        let year = look.day.year();
+        for i in 0..24 {
+            let at = |age: usize| share_older(g.born, year, age as f64 * 5.0);
+            // The last step holds everybody older.
+            let more = if i == 23 { 0.0 } else { at(i + 1) };
+            k.ages[i] += grown * (at(i) - more);
+        }
+        self.towns.grow_to(look.board.towns.len(), TownSum::default());
+        let Some(t) = self.towns.get_mut(g.town) else { return };
+        t.heads += heads;
+        t.income += g.income.iter().map(|i| i.max(0.0) as f64).sum::<f64>() * heads;
+        t.rooms += g.rooms as f64;
+        if g.hungry_months > 0.0 { t.hungry += heads; }
+        if g.trade.and_then(|x| look.facts.trades.get(x)).is_some_and(|x| x.school_years >= look.given(&LEARNED_YEARS)) {
+            t.learned += (g.at_work + g.looking) as f64;
+        }
+    }
+}
+
+pub(crate) fn heads(g: &GroupLine) -> f64 { (g.women + g.men + g.children) as f64 }
+
+/// What a rate really brings in, for a pound it is laid on. At twice the rate a little less
+/// than twice as much, and from some height on less with every step.
+pub(crate) fn brings(look: &Look, rate: f64) -> f64 { (rate * (1.0 - hides(look) * rate)).max(0.0) }
+
+/// Never quite nothing, or no rate would be the best.
+fn hides(look: &Look) -> f64 { look.given(&HIDES).max(1e-3) }
+
+/// By how much rates have to be raised or lowered in step to bring in `need`, given what
+/// each is laid on. Where nothing would bring in enough, the height that brings in most.
+pub(crate) fn level(look: &Look, laid: &[(f64, f64)], need: f64) -> f64 {
+    // The sum of base times rate times level, less what hides: a level less b times its square.
+    let a: f64 = laid.iter().map(|(base, rate)| base.max(0.0) * rate).sum();
+    let b: f64 = laid.iter().map(|(base, rate)| base.max(0.0) * rate * rate).sum::<f64>() * hides(look);
+    if a <= 0.0 || need <= 0.0 { return 0.0; }
+    let inside = a * a - 4.0 * b * need;
+    if inside <= 0.0 { a / (2.0 * b) } else { (a - maths::sqrt(inside)) / (2.0 * b) }
+}
+
+/// The most that rates in this proportion can bring in.
+pub(crate) fn most(look: &Look, laid: &[(f64, f64)]) -> f64 {
+    let top = level(look, laid, f64::MAX);
+    laid.iter().map(|(base, rate)| base.max(0.0) * brings(look, rate * top)).sum()
+}
+
+/// What one group owes and is owed for a month, in pounds. None is below nought.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub(crate) struct Due {
+    pub to_state: f64,
+    /// Of that, what goes to everybody by head.
+    pub for_all: f64,
+    pub to_town: f64,
+    pub pension: f64,
+    /// From the government: care paid back, and a living by head.
+    pub from_state: f64,
+    /// From the parish or the workhouse.
+    pub from_town: f64,
+    /// For the count, by the year.
+    pub taxed_wages: f64,
+    pub short: f64,
+}
+
+/// What a group's town adds to the reckoning.
+#[derive(Clone, Copy, Debug, Default)]
+pub(crate) struct There {
+    /// What a grown person needs to live here for a year, and a room costs.
+    pub bare: f64,
+    pub room: f64,
+    pub rate: f64,
+    /// Does a council stand, and how much of those who need a workhouse find a bed.
+    pub parish: bool,
+    pub beds: f64,
+}
+
+pub(crate) fn due(look: &Look, g: &GroupLine, force: &InForce, level: f64, wide: &Wide, there: &There, bought: [f64; 2]) -> Due {
+    let mut out = Due::default();
+    let heads = heads(g);
+    let grown = (g.women + g.men) as f64;
+    if heads <= 0.0 { return out; }
+    let month = MONTH as f64 / calendar::DAYS_IN_YEAR as f64;
+    let income: f64 = g.income.iter().map(|i| i.max(0.0) as f64).sum();
+    let hungry = g.hungry_months > 0.0;
+    // Pay is taxed above a bare living, by whoever earns it for however many.
+    out.taxed_wages = (g.income[0].max(0.0) as f64 - there.bare).max(0.0) * heads;
+    out.short = if hungry { (there.bare - income).max(0.0) * heads } else { 0.0 };
+
+    // The collector passes by a door behind which people starve.
+    if !hungry {
+        let rents = g.income[2].max(0.0) as f64 * heads * wide.ground;
+        let by_all = rents * force.rent_to_all.clamp(0.0, 1.0);
+        let taxes = brings(look, force.tax_pay * level) * out.taxed_wages + brings(look, force.tax_rent * level) * (rents - by_all);
+        out.for_all = by_all * month;
+        out.to_state = (taxes + by_all) * month + brings(look, force.tax_sales * level) * bought[0];
+        out.to_town = brings(look, there.rate) * g.rooms.max(0.0) as f64 * there.room * month;
+    }
+    if force.pension > 0.0 && force.pension_age > 0.0 {
+        out.pension = share_older(g.born, look.day.year(), force.pension_age) * grown * force.pension * wide.labourer * month;
+    }
+    out.from_state = force.care_paid.clamp(0.0, 1.0) * bought[1];
+    match force.relief_to {
+        // Made up to a share of a bare living, where it is hungry and a parish is there.
+        1 if hungry && there.parish => out.from_town = (force.relief * there.bare - income).max(0.0) * heads * month,
+        2 if hungry && there.parish => {
+            out.from_town = force.relief * there.bare * heads * month * look.given(&ENTERS) * there.beds.clamp(0.0, 1.0);
+        }
+        3 => out.from_state += force.relief * wide.bare * heads * month,
+        _ => {}
+    }
+    out
+}
+
+/// What a grown person needs to live in a town for a year, in its cheapest form: the least
+/// of every want, each by the good that gives most of it for a pound.
+pub(crate) fn bare_living(look: &Look, t: TownId) -> Option<f64> {
+    let mut sum = 0.0;
+    for (id, want) in look.facts.wants.iter() {
+        if want.least <= 0.0 { continue; }
+        let each = if want.name == crate::services::ROOM {
+            room(look, t)
+        } else {
+            look.facts.find.serves[id]
+                .iter()
+                .filter_map(|g| {
+                    let good = &look.facts.goods[*g];
+                    // Somebody who has nothing has no stove and no lamp either.
+                    if !good.needs_at_home.is_empty() { return None; }
+                    let gives = good.serves.iter().find(|s| s.0 == id)?.1;
+                    let a_year = if good.lasts_years > 0.0 { good.lasts_years } else { 1.0 };
+                    crate::ware(look, t, look.facts.find.good_ware[*g])?.price.map(|p| p.to_f64() / (gives * a_year))
+                })
+                .min_by(f64::total_cmp)
+        };
+        // What nobody sells here is made at home or done without, and is no matter of coin.
+        sum += want.least * each.unwrap_or(0.0);
+    }
+    (sum > 0.0).then_some(sum)
+}
+
+/// What a room costs in a town for a year.
+pub(crate) fn room(look: &Look, t: TownId) -> Option<f64> {
+    let w = crate::ware(look, t, look.facts.ware(facts::Ware::Room(facts::RoomKind::Home)))?;
+    w.price.or(w.slow).map(|p| p.to_f64() * 12.0)
+}
+
+pub(crate) fn wide(look: &Look, bare: &Table<TownId, f64>, sums: &Sums, old: &Wide) -> Wide {
+    let (mut people, mut wages, mut living) = (0.0, 0.0, 0.0);
+    let (mut rooms, mut ground) = (0.0, 0.0);
+    for (t, line) in look.board.towns_alive() {
+        let n = line.everybody() as f64;
+        if let Some(year) = hall::a_year_of(look, t, Task::Hauling) {
+            people += n;
+            wages += n * year;
+            living += n * bare.get(t).copied().unwrap_or(0.0);
+        }
+        rooms += room(look, t).unwrap_or(0.0) * line.rooms.saturating_sub(line.rooms_empty) as f64;
+        // Ground under houses is let at some mean of the middle and the edge.
+        ground += line.built_m2 as f64 * (line.ground[0].to_f64() + line.ground[1].to_f64()) / 2.0;
+        ground += sums.farms.get(t).copied().unwrap_or(0.0);
+    }
+    let farms: f64 = sums.farms.rows().iter().sum();
+    let all = rooms + farms;
+    Wide {
+        labourer: if people > 0.0 { wages / people } else { old.labourer },
+        bare: if people > 0.0 && living > 0.0 { living / people } else { old.bare },
+        // The assessor takes the region's usual share: nobody writes walls and ground apart.
+        ground: if all > 0.0 { (ground / all).min(1.0) } else { 1.0 },
+    }
+}
+
+/// What everything the laws promise would cost in a year.
+#[derive(Clone, Copy, Debug, Default)]
+pub(crate) struct Promised { pub pensions: f64, pub relief: f64, pub care: f64 }
+
+pub(crate) fn promised(sums: &Sums, force: &InForce, wide: &Wide) -> Promised {
+    let old: f64 = if force.pension > 0.0 && force.pension_age > 0.0 { sums.kinds.iter().map(|k| k.older(force.pension_age)).sum() } else { 0.0 };
+    Promised {
+        pensions: old * force.pension * wide.labourer,
+        relief: if force.relief_to == 3 { sums.heads() * force.relief * wide.bare } else { 0.0 },
+        care: sums.kinds.iter().map(|k| k.care).sum::<f64>() * force.care_paid.clamp(0.0, 1.0),
+    }
+}
+
+/// What the four taxes are laid on, and their rates as the law has them.
+pub(crate) fn laid(sums: &Sums, force: &InForce, wide: &Wide) -> [(f64, f64); 4] {
+    let of = |f: fn(&Kind) -> f64| sums.kinds.iter().map(f).sum::<f64>();
+    [
+        (of(|k| k.taxed_wages), force.tax_pay),
+        (of(|k| k.rents) * wide.ground * (1.0 - force.rent_to_all.clamp(0.0, 1.0)), force.tax_rent),
+        (of(|k| k.bought), force.tax_sales),
+        (sums.earned, force.tax_works),
+    ]
+}

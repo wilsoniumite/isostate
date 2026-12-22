@@ -1,0 +1,363 @@
+//! The ways: what passes on them, what kinds they are and since when, how full, who trades
+//! with whom, and how many hours it takes from a town to everywhere.
+
+use crate::colour::{self, Inks, Shades};
+use crate::folk::{Arc, arcs};
+use crate::goods::{on_ways, sent, strands};
+use crate::lay::{Laid, THINNEST, ground_layer, nearness, top_of, wide};
+use crate::numbers::{Numbers, shown};
+use crate::places::link_at;
+use crate::streams::{Load, gather};
+use crate::{Asked, ends, key};
+use base::*;
+use board::Thing;
+use facts::Medium;
+use land::Land;
+use record::{ALL, At};
+use scene::{Colour, FlowLine, Layer};
+use std::cmp::Reverse;
+use std::collections::{BTreeMap, BinaryHeap};
+use std::sync::{self, Mutex};
+
+// ---------------------------------------------------------------- kinds of way
+
+const KINDS: [&str; 5] = ["view.way.road", "view.way.canal", "view.way.rail", "view.way.water", "view.way.pipe"];
+
+fn kind_of(medium: Medium) -> usize {
+    match medium {
+        Medium::Road => 0,
+        Medium::Canal => 1,
+        Medium::Rail => 2,
+        Medium::River | Medium::Sea => 3,
+        Medium::Pipe | Medium::Wire | Medium::Air => 4,
+    }
+}
+/// Brown earth, green-blue canals, black iron, blue water, plum for what runs in a pipe.
+fn kind_ink(kind: usize, solid: f32) -> Colour {
+    colour::hex([0x9a5f33, 0x1f8f8a, 0x2b2724, 0x3f77b5, 0x8a5aa5][kind.min(4)], solid)
+}
+
+/// Links standing on the day, narrowed to a kind of way if one is chosen, with their kind.
+fn standing<'b>(asked: &'b Asked) -> impl Iterator<Item = (LinkId, &'b ways::Link, WayKindId)> + 'b {
+    let sight = asked.sight;
+    let day = asked.day;
+    sight
+        .ways
+        .links
+        .iter()
+        .filter(move |(_, l)| l.opened <= day && l.closed.is_none_or(|c| c > day))
+        .map(move |(id, l)| (id, l, sight.ways.kind_on(id, day).unwrap_or(l.kind)))
+        .filter(move |(_, _, k)| asked.chosen.way_kind.is_none_or(|w| w == *k))
+}
+
+fn medium(asked: &Asked, kind: WayKindId) -> Medium { asked.sight.facts.way_kinds.get(kind).map_or(Medium::Road, |k| k.medium) }
+
+/// Lines for loads that have no direction, each with the ink of the link that leads it.
+fn streams(asked: &Asked, loads: &[Load], ink: &dyn Fn(LinkId) -> Colour) -> Vec<FlowLine> {
+    gather(&asked.sight.ways, loads, false, asked.metres_a_point)
+        .into_iter()
+        .map(|s| FlowLine { line: s.line, wide: s.wide, colour: ink(s.of), moving: false, arc: false, of: Some(Thing::Link(s.of)) })
+        .collect()
+}
+
+/// Every way as wide as its load, all goods or one, on a kind of way or on all.
+pub(crate) fn traffic(asked: &Asked) -> Laid {
+    let sight = asked.sight;
+    let mut key = key::bare(asked);
+    let closer = nearness(asked);
+    // One good: what its flows put on the ways, in tonnes, with the way it goes.
+    if let (Some(good), Some(ware)) = (asked.good(), asked.chosen.ware) {
+        let weight = sight.facts.goods.get(good).map_or(1.0, |g| g.weight_t) as f32;
+        let mut rows = sent(asked, "sent", ware);
+        for r in &mut rows { r.2 *= weight; }
+        let mut on = on_ways(asked, &rows);
+        if let Some(only) = asked.chosen.way_kind {
+            for (i, both) in on.by_link.iter_mut().enumerate() {
+                if sight.ways.links[LinkId::new(i)].kind != only { *both = [0.0; 2]; }
+            }
+        }
+        let top = top_of(on.by_link.iter().flatten().copied(), 12);
+        let (lines, share) = strands(asked, &on, top);
+        if lines.is_empty() { return Laid::nothing(asked); }
+        key.unit = Unit::Tonnes;
+        key.sizes = key.unit;
+        key.shown = Some(share.min(1.0));
+        key.widths = key::three_sizes(top).map(|v| (wide(v, top, closer), v)).to_vec();
+        return Laid { layers: vec![Layer::Flows { lines }], key, towns: Vec::new() };
+    }
+    // All goods: what the record has for the day.
+    let Some(shown) = shown(asked, asked.view()) else { return Laid::nothing(asked) };
+    let rows: Vec<(LinkId, f32, f64, usize)> = standing(asked)
+        .filter_map(|(id, l, k)| Some((id, shown.level.get(At::Link(id)).filter(|v| *v > 0.0)?, l.length_m, kind_of(medium(asked, k)))))
+        .collect();
+    let top = top_of(rows.iter().map(|r| r.1), 12);
+    let all_km: f64 = rows.iter().map(|r| r.1 as f64 * r.2).sum();
+    let mut drawn_km = 0.0;
+    let mut lines = Vec::new();
+    // Kind by kind, so that a stream of carts does not run on along the rails.
+    for kind in 0..KINDS.len() {
+        let loads: Vec<Load> = rows
+            .iter()
+            .filter(|r| r.3 == kind && wide(r.1, top, closer) >= THINNEST)
+            .map(|r| Load { link: r.0, forth: true, much: r.1, wide: wide(r.1, top, closer), aside_m: 0.0 })
+            .collect();
+        if loads.is_empty() { continue; }
+        drawn_km += rows.iter().filter(|r| r.3 == kind && wide(r.1, top, closer) >= THINNEST).map(|r| r.1 as f64 * r.2).sum::<f64>();
+        lines.extend(streams(asked, &loads, &|_| kind_ink(kind, 0.92)));
+        key.kinds.push((Said::new(KINDS[kind]), kind_ink(kind, 1.0)));
+    }
+    if lines.is_empty() { return Laid::nothing(asked); }
+    // Marks move along the ways where the most passes, and say that this is not a map of
+    // roads but of what goes on them.
+    for l in &mut lines { l.moving = l.wide[0].max(l.wide[1]) > 3.0; }
+    key.unit = shown.level.unit;
+    key.sizes = key.unit;
+    key.shown = (all_km > 0.0).then_some((drawn_km / all_km) as f32);
+    key.widths = key::three_sizes(top).map(|v| (wide(v, top, closer), v)).to_vec();
+    Laid { layers: vec![Layer::Flows { lines }], key, towns: Vec::new() }
+}
+
+/// Load against what a way can carry: wide where much passes, dark where it is full.
+pub(crate) fn full(asked: &Asked) -> Laid {
+    let Some(shown) = shown(asked, asked.view()) else { return Laid::nothing(asked) };
+    let load = |l: &ways::Link| l.tonnes[0] + l.tonnes[1] + (l.people[0] + l.people[1]) * 0.1;
+    let rows: Vec<(LinkId, f32, f32)> = standing(asked).filter_map(|(id, l, _)| Some((id, shown.level.get(At::Link(id))?, load(l)))).filter(|r| r.1 > 0.0).collect();
+    if rows.is_empty() { return Laid::nothing(asked); }
+    // From empty to full. What is over full stays at the darkest.
+    let ends = (0.0, 1.0);
+    let shades = Shades::new(asked.view().hooks.inks, ends, false);
+    let top = top_of(rows.iter().map(|r| r.2), 12);
+    let closer = nearness(asked);
+    let lines = rows
+        .iter()
+        .filter_map(|(id, full, load)| {
+            // A lane that is stuck is worth seeing however little it carries.
+            let w = wide(*load, top, closer).max(if *full > 0.5 { 2.0 } else { 0.0 });
+            let line = crate::lay::thinned(&asked.sight.ways.links[*id].line.0, asked.metres_a_point);
+            (w >= THINNEST).then(|| FlowLine { line, wide: [w, w], colour: shades.mark(*full), moving: false, arc: false, of: Some(Thing::Link(*id)) })
+        })
+        .collect();
+    let mut key = key::bare(asked);
+    key::scale(&mut key, &shades, ends, false, Unit::Share);
+    Laid { layers: vec![Layer::Flows { lines }], key, towns: Vec::new() }
+}
+
+/// The ways by kind; with one kind chosen, by the year they were built. What was there
+/// before anybody built is left out: a river has no year.
+pub(crate) fn kinds(asked: &Asked) -> Laid {
+    let ways = &asked.sight.ways;
+    let rows: Vec<(LinkId, usize, f32)> = standing(asked)
+        .filter(|(id, _, _)| !ways.is_natural(*id))
+        .map(|(id, l, k)| {
+            // The year it became what it is.
+            let since = l.was.iter().map(|w| w.0).filter(|d| *d <= asked.day).max().unwrap_or(l.opened);
+            (id, kind_of(medium(asked, k)), since.year() as f32)
+        })
+        .collect();
+    if rows.is_empty() { return Laid::nothing(asked); }
+    let closer = nearness(asked).sqrt();
+    // Rails and canals stand out among the roads, which are many.
+    let width = |kind: usize| closer * [1.1, 2.4, 2.4, 1.4, 1.4][kind.min(4)];
+    let mut key = key::bare(asked);
+    let load = |r: &(LinkId, usize, f32)| Load { link: r.0, forth: true, much: width(r.1), wide: width(r.1), aside_m: 0.0 };
+    let mut lines = Vec::new();
+    if asked.chosen.way_kind.is_some() {
+        let Some((lo, hi)) = ends::of_values(rows.iter().map(|r| r.2), false, 0.0) else { return Laid::nothing(asked) };
+        let ends = (lo.min(hi - 1.0), hi);
+        // The oldest darkest, as on an old map the first lines are drawn over most often.
+        let ink = |year: f32| colour::solid(colour::ink(Inks::Amount(2), ends.0 + ends.1 - year, ends, false), 0.95);
+        let mut by_year: BTreeMap<i32, Vec<Load>> = BTreeMap::new();
+        for r in &rows { by_year.entry(r.2 as i32).or_default().push(load(r)); }
+        for (year, loads) in &by_year { lines.extend(streams(asked, loads, &|_| ink(*year as f32))); }
+        key.unit = Unit::Year;
+        key.ends = Some(ends);
+        key.steps = key::round_steps(ends, false).into_iter().filter(|y| y.fract() == 0.0).map(|y| (y, ink(y))).collect();
+    } else {
+        for kind in 0..KINDS.len() {
+            let loads: Vec<Load> = rows.iter().filter(|r| r.1 == kind).map(load).collect();
+            if loads.is_empty() { continue; }
+            lines.extend(streams(asked, &loads, &|_| kind_ink(kind, 0.95)));
+            key.kinds.push((Said::new(KINDS[kind]), kind_ink(kind, 1.0)));
+        }
+        key.unit = Unit::Kilometres;
+    }
+    Laid { layers: vec![Layer::Flows { lines }], key, towns: Vec::new() }
+}
+
+pub(crate) fn says_way(asked: &Asked, at: Spot) -> Option<Said> {
+    let (id, l) = link_at(asked, at)?;
+    let kind = asked.sight.ways.kind_on(id, asked.day).unwrap_or(l.kind);
+    let full = asked.sight.ways.full(id, &asked.sight.facts);
+    let natural = asked.sight.ways.is_natural(id);
+    let said = Said::new(if natural { "view.says.water_way" } else { "view.says.way" })
+        .with(Arg::WayKind(kind))
+        .with(Arg::Number((l.tonnes[0] + l.tonnes[1]) as f64 * calendar::DAYS_IN_YEAR as f64, Unit::Tonnes))
+        .with(Arg::Number(full, Unit::Share));
+    Some(if natural { said } else { said.with(Arg::Year(l.opened.year())) })
+}
+
+// ---------------------------------------------------------------- trade between towns
+
+/// Arcs between towns by the worth of what they send each other, all goods or one. The
+/// wide end stands at the town that sells more.
+pub(crate) fn trade(asked: &Asked) -> Laid {
+    let board = &asked.sight.board;
+    let rows = match asked.chosen.ware {
+        Some(ware) => sent(asked, "sent_value", ware),
+        None => sent(asked, "trade", ALL),
+    };
+    // For each pair what went from the first to the second, and back.
+    let mut pairs: BTreeMap<(TownId, TownId), [f32; 2]> = BTreeMap::new();
+    for (a, b, v) in rows {
+        let (pair, side) = if a < b { ((a, b), 0) } else { ((b, a), 1) };
+        pairs.entry(pair).or_default()[side] += v;
+    }
+    let mut sums: BTreeMap<TownId, f32> = BTreeMap::new();
+    let all: Vec<Arc> = pairs
+        .iter()
+        .filter_map(|((a, b), v)| {
+            *sums.entry(*a).or_default() += v[0] + v[1];
+            *sums.entry(*b).or_default() += v[0] + v[1];
+            let (from, to) = if v[0] >= v[1] { (*a, *b) } else { (*b, *a) };
+            Some(Arc { from: board.towns.get(from)?.middle, to: board.towns.get(to)?.middle, much: v[0] + v[1], ink: colour::loads(0.8), of: Some(Thing::Town(from)) })
+        })
+        .collect();
+    if all.is_empty() { return Laid::nothing(asked); }
+    let mut laid = Laid::new(asked, Vec::new());
+    let layer = arcs(asked, all, &mut laid.key);
+    laid.layers.push(layer);
+    laid.key.unit = Unit::PoundsAYear;
+    laid.key.sizes = laid.key.unit;
+    laid.towns = sums.into_iter().collect();
+    laid
+}
+
+// ---------------------------------------------------------------- hours from here
+
+/// Hours on foot for a kilometre of open ground, where nobody has told what a pack horse
+/// takes; and metres climbed in the time of an hour, an old walker's rule (W. W. Naismith,
+/// 1892).
+const ON_FOOT_H_KM: f32 = 0.25;
+const CLIMBED_IN_AN_HOUR_M: f32 = 600.0;
+
+/// The last answer: a pointer asks for it many times, and it takes some milliseconds.
+static HOURS: Mutex<Option<((TownId, Day, u64), sync::Arc<Vec<f32>>)>> = Mutex::new(None);
+
+/// Hours from a town to every tract: with whatever goes to the other towns, and from there
+/// or from any road on the way on foot. A train is left only where it stops.
+fn hours_from(asked: &Asked, town: TownId) -> sync::Arc<Vec<f32>> {
+    let sight = asked.sight;
+    let name = (town, sight.day, ends::history_until(asked.record, sight.day));
+    if let Ok(last) = HOURS.lock() {
+        if let Some((n, hours)) = last.as_ref() { if *n == name { return hours.clone(); } }
+    }
+    let land: &Land = &sight.land;
+    let mut best = vec![f32::INFINITY; land.tracts.len()];
+    // Tenths of a second, so that the queue can put them in order.
+    let ticks = |h: f32| (h * 36_000.0).min(u32::MAX as f32 / 2.0) as u32;
+    let mut queue: BinaryHeap<Reverse<(u32, TractId)>> = BinaryHeap::new();
+    let mut set_down = |at: Spot, h: f32, best: &mut Vec<f32>| {
+        if let Some(t) = land.tract_at(at) {
+            if h < best[t.index()] {
+                best[t.index()] = h;
+                queue.push(Reverse((ticks(h), t)));
+            }
+        }
+    };
+    if let Some(line) = sight.board.towns.get(town) { set_down(line.middle, 0.0, &mut best); }
+    if let Some(routes) = sight.board.routes.get(town) {
+        for (there, route) in routes.people.iter() {
+            let (Some(route), Some(line)) = (route, sight.board.towns.get(there)) else { continue };
+            if line.gone.is_some() { continue; }
+            set_down(line.middle, route.hours, &mut best);
+            // The hours of a journey are shared out over its kilometres by how fast each kind
+            // of way is, and made to add up to what the whole takes.
+            let pace = |l: &ways::Link| sight.board.rates.by_kind.get(l.kind).map_or(0.0, |r| r.hours_km as f32).max(0.005) * (l.length_m / 1000.0) as f32;
+            let links: Vec<(&ways::Link, bool)> = route.links.iter().filter_map(|(id, forth)| sight.ways.links.get(*id).map(|l| (l, *forth))).collect();
+            let all: f32 = links.iter().map(|(l, _)| pace(l)).sum();
+            if all <= 0.0 { continue; }
+            let mut hour = 0.0;
+            for (l, forth) in links {
+                let takes = pace(l) / all * route.hours;
+                // One can step down anywhere from a coach or a barge, not from a train.
+                if matches!(medium(asked, l.kind), Medium::Road | Medium::Canal | Medium::River) {
+                    let stops = (l.length_m / 1500.0).ceil().max(1.0) as usize;
+                    for s in 0..=stops {
+                        let along = s as f64 / stops as f64;
+                        let on_line = if forth { along } else { 1.0 - along };
+                        if let Some((at, _)) = l.line.at(on_line * l.length_m) { set_down(at, hour + takes * along as f32, &mut best); }
+                    }
+                }
+                hour += takes;
+            }
+        }
+    }
+    let open = sight.board.rates.open.hours_km as f32;
+    let open = if open > 0.0 { open } else { ON_FOOT_H_KM };
+    while let Some(Reverse((t, id))) = queue.pop() {
+        let here = best[id.index()];
+        if t > ticks(here) { continue; }
+        let tract = &land.tracts[id];
+        for b in &tract.beside {
+            let next = &land.tracts[b.tract];
+            if next.is_water() { continue; }
+            let up = (next.height_m - tract.height_m).max(0.0);
+            let h = here + tract.middle.far(next.middle) as f32 / 1000.0 * open + up / CLIMBED_IN_AN_HOUR_M;
+            if h < best[b.tract.index()] {
+                best[b.tract.index()] = h;
+                queue.push(Reverse((ticks(h), b.tract)));
+            }
+        }
+    }
+    for h in &mut best { if !h.is_finite() { *h = f32::NAN; } }
+    let best = sync::Arc::new(best);
+    if let Ok(mut last) = HOURS.lock() { *last = Some((name, best.clone())); }
+    best
+}
+
+/// Lines of equal time from the chosen town, closer together where the going is slow.
+pub(crate) fn hours(asked: &Asked) -> Laid {
+    let Some(town) = asked.chosen.town else { return Laid::nothing(asked) };
+    let values = hours_from(asked, town);
+    let Some((_, far)) = ends::of_values(values.iter().copied(), false, 0.02) else { return Laid::nothing(asked) };
+    let steps = steps_of_hours(far);
+    let last = steps.last().copied().unwrap_or(far).max(far);
+    let ends = (0.0, last);
+    let shades = Shades::new(asked.view().hooks.inks, ends, false);
+    let mut key = key::bare(asked);
+    key.unit = Unit::Hours;
+    key.ends = Some(ends);
+    key.steps = steps.iter().map(|h| (*h, shades.of(*h))).collect();
+    let towns = asked
+        .sight
+        .board
+        .towns_alive()
+        .filter_map(|(t, l)| Some((t, *values.get(asked.sight.land.tract_at(l.middle)?.index())?)))
+        .filter(|t| t.1.is_finite())
+        .collect();
+    let tint = ground_layer(&values, &shades, 600.0);
+    let lines = Layer::Contours { by_tract: values.to_vec(), steps, colour: colour::charcoal(0.85) };
+    Laid { layers: vec![tint, lines], key, towns }
+}
+
+/// Whole hours while a day is enough, and then days: the lines one would really speak of.
+fn steps_of_hours(far: f32) -> Vec<f32> {
+    let every = [0.25, 0.5, 1.0, 2.0, 3.0, 6.0, 12.0, 24.0, 48.0, 120.0].into_iter().find(|s| far / s <= 9.0).unwrap_or(240.0);
+    (1..=10).map(|i| i as f32 * every).take_while(|h| *h <= far * 1.02).collect()
+}
+
+pub(crate) fn says_hours(asked: &Asked, at: Spot) -> Option<Said> {
+    let town = asked.chosen.town?;
+    let hours = *hours_from(asked, town).get(asked.sight.land.tract_at(at)?.index())?;
+    hours.is_finite().then(|| Said::new("view.says.hours").with(Arg::Number(hours as f64, Unit::Hours)).with(Arg::Town(town)))
+}
+
+/// For a graph: what the record holds of one measure on every way, summed by kind.
+pub(crate) fn by_kind(asked: &Asked, numbers: &Numbers) -> [f64; 5] {
+    let mut out = [0.0; 5];
+    for (id, l, k) in standing(asked) {
+        if let Some(v) = numbers.get(At::Link(id)) { out[kind_of(medium(asked, k))] += v as f64 * l.length_m / 1000.0; }
+    }
+    out
+}
+pub(crate) fn kind_name(kind: usize) -> &'static str { KINDS[kind.min(4)] }

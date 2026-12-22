@@ -1,0 +1,87 @@
+//! Sending goods on their way. After the market of the day a merchant looks at what lies at
+//! the desk and at where it is missing, and hands to the carriers what is worth the freight.
+
+use crate::common::Common;
+use crate::house::{Event, House, Out, Trip};
+use base::*;
+use board::Look;
+use books::{BookAct, Why};
+
+impl House {
+    /// Sends one good from one desk to the others that lack it, the best place first. What
+    /// is needed here stays, unless a sack is worth more there than here.
+    pub fn send_on(&mut self, at: usize, look: &Look, common: &Common, out: &mut Out) {
+        let here = self.shelves[at];
+        let desk = &self.desks[here.desk as usize];
+        let Some((purse, store)) = desk.open() else { return };
+        let from = desk.town;
+        if common.is_forbidden(from, here.good) {
+            return;
+        }
+        let mut have = self.lies(look, at);
+        if have <= 0.0 {
+            return;
+        }
+        // Without anybody to carry it nothing leaves.
+        let Some(hauler) = common.hauler(from) else { return };
+        let mut coin = look.books.coin(purse).to_f64();
+        for p in self.pulls(at, look, common) {
+            let to = self.desks[p.desk as usize].town;
+            let Some(there) = self.desks[p.desk as usize].store else { continue };
+            let Some(way) = common.way(look, from, to, here.good) else { continue };
+            let kept = if p.top > here.worth as f64 { 0.0 } else { here.want as f64 };
+            // One consignment, or all that is missing if that is less.
+            let mut amount = p.lacks.min(have - kept);
+            if amount < 0.25 * p.lot.min(p.lacks) || amount <= 0.0 {
+                continue;
+            }
+            let mut freight = way.pounds * amount;
+            if freight > coin {
+                // The carter is paid before the cart leaves.
+                amount *= coin / freight;
+                freight = coin;
+            }
+            let load = Amount::from_f64(amount);
+            if !load.is_some() {
+                continue;
+            }
+            let amount = load.to_f64();
+            have -= amount;
+            coin -= freight;
+            let landed = here.paid as f64 + way.pounds;
+            let trip = Trip {
+                id: self.next_trip,
+                good: here.good,
+                from: here.desk,
+                to: p.desk,
+                amount: load,
+                coin: Coin::from_f64(landed * amount),
+                // It leaves tomorrow.
+                comes: look.day + 1 + (p.weeks * 7.0).ceil().max(1.0) as i32,
+                left: false,
+            };
+            self.next_trip = if self.next_trip >= crate::house::RUN - 1 { 1 } else { self.next_trip + 1 };
+            self.trips.push(trip);
+            out.tray.book(self.party(), trip.id, BookAct::Move { from: store, to: there, good: here.good, most: load, why: Why::Shipped });
+            let freight = Coin::from_f64(freight);
+            if freight.is_some() {
+                out.tray.book(self.party(), 0, BookAct::Pay { from: purse, to: hauler.purse, most: freight, why: Why::Freight });
+            }
+            if let Ok(s) = self.find(here.good, p.desk) {
+                let s = &mut self.shelves[s];
+                let before = (s.want as f64).max(amount) - amount;
+                s.paid = if s.paid > 0.0 { ((s.paid as f64 * before + landed * amount) / (before + amount)) as f32 } else { landed as f32 };
+                s.lead = (p.weeks + 1.0 / 7.0) as f32;
+                s.road += amount;
+            }
+            self.shelves[at].stirred = look.day;
+            self.desks[here.desk as usize].meant += freight.to_f64() as f32;
+            // An order, a waybill and an answer.
+            self.desks[here.desk as usize].due[1] += 0.5 * look.given(&crate::given::LOT_HOURS) as f32;
+            self.desks[p.desk as usize].due[1] += 0.5 * look.given(&crate::given::LOT_HOURS) as f32;
+            self.desks[here.desk as usize].due[2] += look.given(&crate::given::LETTERS) as f32;
+            out.events.push(Event::Road { town: to, good: here.good, by: amount });
+            out.events.push(Event::Sent { from, to, good: here.good, tonnes: amount * common.load_t[here.good] as f64 });
+        }
+    }
+}

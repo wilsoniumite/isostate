@@ -1,0 +1,381 @@
+//! A public purse with everything it keeps: the government's own, and that of each town.
+//!
+//! "One more purse" (design page 12). It hires in the same markets as everybody, buys fuel
+//! and paper there, and when it cannot pay it goes without.
+//!
+//! What it does is a list of [`Chore`]s. Each says which hands it takes, what it uses up in
+//! a month and what comes of it, and is done as far as hands and goods reach.
+
+use crate::given::*;
+use base::*;
+use board::{Look, Tray};
+use books::{BookAct, Books, Terms, Why};
+use facts::Task;
+use market::Bid;
+use serde::{Deserialize, Serialize};
+
+#[derive(Clone, Debug, Default, Serialize, Deserialize)]
+pub(crate) struct Hall {
+    pub who: Party,
+    pub key: Key,
+    /// Where its purse is. The government's is at its seat.
+    pub town: Option<TownId>,
+    pub purse: Option<PurseId>,
+    pub store: Option<StoreId>,
+    /// When a purse was asked for.
+    pub asked: Option<Day>,
+    pub places: Vec<Place>,
+    /// Pipes under the streets, in metres.
+    pub nets: Vec<(BuildId, f64)>,
+    pub chores: Vec<Chore>,
+    pub hands: Vec<HandWant>,
+    pub goods: Vec<GoodWant>,
+    pub posts: Vec<Post>,
+    pub wish: Option<Wish>,
+    pub rising: Option<(Wish, Day)>,
+    /// What it sold in the last thirty days, gliding.
+    pub sold: Vec<(GoodId, f64)>,
+    /// What was paid into its purse and out of it, by whom and why as the world noted it.
+    pub took: Ledger,
+    pub spent: Ledger,
+    /// Pounds a year that all chores cost, and how much of it the law asks for.
+    pub need: f64,
+    pub of_law: f64,
+    /// Chores left out for want of money, at the last reckoning.
+    pub cut: u16,
+}
+
+/// A public building.
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub(crate) struct Place {
+    /// A line of [`crate::services::SERVICES`].
+    pub service: u8,
+    pub build: BuildId,
+    pub site: SiteId,
+    pub size: f64,
+    pub built: i16,
+    pub cost: f64,
+    /// Pounds a year that the menders ask to keep it up. They come to the owner of a hall
+    /// by themselves (`building`), and pull down one that nobody pays for.
+    pub upkeep: f64,
+    /// By which recipe it does what it is for.
+    pub recipe: Option<RecipeId>,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub(crate) enum Doing { Clerks, Watch, Roads, Place(SiteId) }
+
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub(crate) struct Chore {
+    pub what: Doing,
+    /// Hours a day, by trade; measures a month, by good.
+    pub hands: Vec<(TradeId, f64)>,
+    pub goods: Vec<(GoodId, f64)>,
+    /// What it makes in a month that is sold, and for how little.
+    pub gives: Option<(GoodId, f64, f64)>,
+    pub cost: f64,
+    /// Share of the cost that the law has everybody pay.
+    pub paid: f64,
+    /// The weekday it is done on.
+    pub on: i32,
+    /// How much of it is really done, gliding over some weeks.
+    pub share: f32,
+}
+
+#[derive(Clone, Copy, Debug, Serialize, Deserialize)]
+pub(crate) struct HandWant { pub trade: TradeId, pub hours: f64, pub on: i32, pub keen: f32 }
+#[derive(Clone, Copy, Debug, Serialize, Deserialize)]
+pub(crate) struct GoodWant { pub good: GoodId, pub month: f64, pub on: i32 }
+#[derive(Clone, Copy, Debug, Serialize, Deserialize)]
+pub(crate) struct Post { pub deal: DealId, pub trade: TradeId, pub hours: f64, pub wage: f64 }
+
+/// Something it means to have built, and is saving for.
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub(crate) struct Wish { pub what: Wished, pub cost: f64, pub paid: f64, pub since: Day }
+
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
+pub(crate) enum Wished {
+    House { service: u8, build: BuildId, size: f64 },
+    Net { service: u8, build: BuildId, metres: f64 },
+}
+
+/// Pounds by reason over the last year, gliding, so that no January empties it.
+#[derive(Clone, Debug, Default, Serialize, Deserialize)]
+pub(crate) struct Ledger(pub Vec<(Why, f64)>);
+
+impl Ledger {
+    pub fn add(&mut self, why: Why, pounds: f64) {
+        match self.0.binary_search_by(|l| l.0.cmp(&why)) {
+            Ok(i) => self.0[i].1 += pounds,
+            Err(i) => self.0.insert(i, (why, pounds)),
+        }
+    }
+    pub fn fade(&mut self) {
+        let stays = 1.0 - 1.0 / calendar::DAYS_IN_YEAR as f64;
+        self.0.iter_mut().for_each(|l| l.1 *= stays);
+        // What has shrunk to nothing is taken off the list.
+        self.0.retain(|l| l.1 >= 0.01);
+    }
+    pub fn of(&self, why: Why) -> f64 { self.0.iter().find(|l| l.0 == why).map_or(0.0, |l| l.1) }
+    pub fn sum(&self) -> f64 { self.0.iter().map(|l| l.1).sum() }
+    /// For the board, where coin is told by the month.
+    pub fn a_month(&self) -> Vec<(Why, Coin)> { self.0.iter().map(|l| (l.0, Coin::from_f64(l.1 / 12.0))).collect() }
+}
+
+/// Weeks in a month of a twelfth of a year.
+pub(crate) const WEEKS: f64 = calendar::DAYS_IN_YEAR as f64 / 12.0 / 7.0;
+
+/// The weekday on which a ware meets its buyers in a town.
+pub(crate) fn market_day(look: &Look, town: TownId, ware: WareId) -> i32 {
+    (0..7).find(|d| Look { day: Day(*d), ..*look }.meets(town, ware)).unwrap_or(0)
+}
+
+/// What a year of somebody's work costs in a town, for whoever usually does a task.
+pub(crate) fn a_year_of(look: &Look, town: TownId, task: Task) -> Option<f64> {
+    crate::services::usual(look.facts, task).map(|who| cost::wage(look, town, who) * look.given(&cost::YEAR_HOURS))
+}
+
+/// What a measure of a good costs in a town, bought or made.
+pub(crate) fn price(look: &Look, town: TownId, good: GoodId) -> Option<f64> {
+    let w = crate::ware(look, town, look.facts.find.good_ware[good])?;
+    let cost = || (town.index() < look.board.costs.rows()).then(|| look.board.costs[(town, good)].cost).flatten();
+    w.price.or(w.slow).or_else(cost).map(Price::to_f64)
+}
+
+impl Hall {
+    pub fn new(who: Party, key: Key, town: TownId) -> Hall { Hall { who, key, town: Some(town), ..Hall::default() } }
+
+    /// Asks for a purse and a store in its town, once.
+    pub fn ask_for_purse(&mut self, look: &Look, tray: &mut Tray) {
+        let Some(town) = self.town else { return };
+        /// Days after which it asks again.
+        const PATIENT: i32 = 30;
+        if self.purse.is_some() || self.asked.is_some_and(|d| look.day - d < PATIENT) { return; }
+        self.asked = Some(look.day);
+        tray.book(self.who, crate::slips::NO_ANSWER, BookAct::Open { owner: self.who, town });
+    }
+
+    pub fn coin(&self, look: &Look) -> f64 { self.purse.map_or(0.0, |p| look.books.coin(p).to_f64()) }
+    /// Its debts, the oldest first: what it borrowed itself, and what came to it with a house
+    /// that was built on credit.
+    pub fn loans(&self, books: &Books) -> Vec<DealId> {
+        let mut all = books.owes(self.who);
+        all.retain(|d| matches!(books.deal(*d).terms, Terms::Loan { .. }));
+        all.sort_by_key(|d| (books.deal(*d).since, *d));
+        all
+    }
+    /// Pounds a year that it pays on them, as they were agreed.
+    pub fn debts(&self, books: &Books) -> f64 { self.loans(books).into_iter().map(|d| books.deal(d).a_year()).sum() }
+
+    pub fn hired(&self, trade: TradeId) -> f64 { self.posts.iter().filter(|p| p.trade == trade).map(|p| p.hours).sum() }
+    /// How much of the hours it wants of a trade it has.
+    fn filled(&self, trade: TradeId) -> f64 {
+        let wants = self.hands.iter().find(|h| h.trade == trade).map_or(0.0, |h| h.hours);
+        if wants > 0.0 { (self.hired(trade) / wants).min(1.0) } else { 1.0 }
+    }
+
+    /// Adds up what the chores take, and finds out on which day each is to be had.
+    pub fn reckon_wants(&mut self, look: &Look) {
+        let Some(town) = self.town else { return };
+        let (old, had) = (std::mem::take(&mut self.hands), std::mem::take(&mut self.goods));
+        for c in &self.chores {
+            for (trade, hours) in &c.hands {
+                match self.hands.iter_mut().find(|h| h.trade == *trade) {
+                    Some(h) => h.hours += hours,
+                    None => {
+                        let before = old.iter().find(|h| h.trade == *trade);
+                        let on = before.map_or_else(|| market_day(look, town, look.facts.find.trade_ware[*trade]), |h| h.on);
+                        self.hands.push(HandWant { trade: *trade, hours: *hours, on, keen: before.map_or(0.0, |h| h.keen) });
+                    }
+                }
+            }
+            for (good, month) in &c.goods {
+                match self.goods.iter_mut().find(|g| g.good == *good) {
+                    Some(g) => g.month += month,
+                    None => {
+                        let before = had.iter().find(|g| g.good == *good);
+                        let on = before.map_or_else(|| market_day(look, town, look.facts.find.good_ware[*good]), |g| g.on);
+                        self.goods.push(GoodWant { good: *good, month: *month, on });
+                    }
+                }
+            }
+        }
+        // A trade it wants no more of still has its people: they are let go in `hire`.
+        for p in &self.posts {
+            if self.hands.iter().all(|h| h.trade != p.trade) {
+                let on = market_day(look, town, look.facts.find.trade_ware[p.trade]);
+                self.hands.push(HandWant { trade: p.trade, hours: 0.0, on, keen: 0.0 });
+            }
+        }
+    }
+
+    /// Asks the books what has become of the posts in those trades that meet today. Whoever took
+    /// one may have left since, or there are fewer of them, and then others are to be hired.
+    fn still_here(&mut self, look: &Look, today: i32) {
+        let (who, hands) = (self.who, &self.hands);
+        self.posts.retain_mut(|p| {
+            if !hands.iter().any(|h| h.trade == p.trade && h.on == today) { return true; }
+            let deal = look.books.deal(p.deal);
+            // The place of a promise that has ended is given to another one after a while.
+            if deal.ended.is_some() || deal.from != who { return false; }
+            match deal.terms {
+                // One without hours is over, and stands there only for wages that are still owed.
+                Terms::Job { trade, hours_a_day, wage } if trade == p.trade && hours_a_day.is_some() => {
+                    p.hours = hours_a_day.to_f64();
+                    p.wage = wage.to_f64();
+                    true
+                }
+                _ => false,
+            }
+        });
+    }
+
+    /// Goes to the markets that meet today, for hands and for goods.
+    pub fn to_market(&mut self, look: &Look, tray: &mut Tray) {
+        let (Some(town), Some(purse)) = (self.town, self.purse) else { return };
+        let today = look.day.of_week();
+        self.still_here(look, today);
+        // Nobody is promised a wage that is not in the chest for the next weeks.
+        let coin = self.coin(look);
+        let weeks_of_wages = cost::WORK_DAYS / 12.0 * look.given(&IN_HAND) / 2.0;
+        let paid_a_day: f64 = self.posts.iter().map(|p| p.hours * p.wage).sum();
+        let mut free_a_day = (coin / weeks_of_wages - paid_a_day).max(0.0);
+        for i in 0..self.hands.len() {
+            let want = self.hands[i];
+            if want.on != today { continue; }
+            let has = self.hired(want.trade);
+            self.let_go(look, tray, want, has);
+            let gap = want.hours - has;
+            // Less than an hour a week is not worth asking for.
+            if gap < 1.0 / 6.0 { continue; }
+            let worth = cost::wage(look, town, want.trade) * (1.0 + want.keen as f64);
+            let days = look.luck(self.key, "how long a post").who(look.facts.trades[want.trade].key).around(look.given(&POST_DAYS), 0.3);
+            tray.bid(town, look.facts.find.trade_ware[want.trade], Bid {
+                who: self.who,
+                purse,
+                store: None,
+                steps: market::steps(Price::from_f64(worth), Amount::from_f64(gap), 1.0),
+                spend: Coin::from_f64(free_a_day),
+                days: days as i32,
+                pledge: None,
+            });
+            // Whether it was taken shows in what is hired next week.
+            self.hands[i].keen += look.given(&KEENER) as f32;
+            free_a_day = (free_a_day - gap * worth).max(0.0);
+        }
+        let Some(store) = self.store else { return };
+        let mut spend = coin / 4.0;
+        for want in self.goods.iter().filter(|g| g.on == today && g.month > 0.0) {
+            // Two weeks' use on the shelf, bought back every week.
+            let gap = want.month / WEEKS * 2.0 - look.books.has(store, want.good).to_f64();
+            if gap <= 0.0 { continue; }
+            let Some(p) = price(look, town, want.good) else { continue };
+            tray.bid(town, look.facts.find.good_ware[want.good], Bid {
+                who: self.who,
+                purse,
+                store: Some(store),
+                steps: market::steps(Price::from_f64(p), Amount::from_f64(gap), 1.0),
+                spend: Coin::from_f64(spend),
+                days: 0,
+                pledge: None,
+            });
+            spend = (spend - gap * p).max(0.0);
+        }
+    }
+
+    /// Ends posts nobody needs, and those it cannot pay: the last come go first.
+    fn let_go(&mut self, look: &Look, tray: &mut Tray, want: HandWant, has: f64) {
+        let missed = |p: &Post| look.books.deal(p.deal).missed > 2;
+        // A tenth too many are kept: they will be wanted when the next post lapses.
+        let mut over = has - want.hours * 1.1;
+        let mut at = self.posts.len();
+        while at > 0 {
+            at -= 1;
+            let p = self.posts[at];
+            if p.trade != want.trade { continue; }
+            if missed(&p) || (over > 0.0 && p.hours <= over + want.hours * 0.1) {
+                over -= p.hours;
+                tray.book(self.who, crate::slips::NO_ANSWER, BookAct::End { deal: p.deal });
+                self.posts.remove(at);
+            }
+        }
+    }
+
+    /// Somebody took a post.
+    pub fn took_on(&mut self, trade: TradeId, deal: DealId, hours: f64, wage: f64) {
+        self.posts.push(Post { deal, trade, hours, wage });
+        if let Some(h) = self.hands.iter_mut().find(|h| h.trade == trade) { h.keen = (h.keen * 0.5 - 0.01).max(0.0); }
+    }
+
+    /// Does the week's part of every chore whose day it is.
+    pub fn work(&mut self, look: &Look, tray: &mut Tray, roads: &[(LinkId, f64)]) {
+        let (Some(town), today) = (self.town, look.day.of_week()) else { return };
+        for i in 0..self.chores.len() {
+            if self.chores[i].on != today { continue; }
+            let c = &self.chores[i];
+            let hands = c.hands.iter().map(|(t, _)| self.filled(*t)).fold(1.0, f64::min);
+            let week = |month: f64| month / WEEKS * hands;
+            let lies = |g: GoodId| self.store.map_or(0.0, |s| look.books.has(s, g).to_f64());
+            let fed = c.goods.iter().filter(|g| g.1 > 0.0 && hands > 0.0).map(|(g, m)| (lies(*g) / week(*m)).min(1.0)).fold(1.0, f64::min);
+            // What is handed over as a good is never more than what went into it. A school
+            // without paper still teaches, half as well.
+            let share = hands * if c.gives.is_some() { fed } else { 0.5 + 0.5 * fed };
+            if let Some(store) = self.store {
+                let takes: Vec<(GoodId, Amount)> =
+                    c.goods.iter().map(|(g, m)| (*g, Amount::from_f64(week(*m).min(lies(*g))))).filter(|t| t.1.is_some()).collect();
+                let made = c.gives.map(|(g, m, least)| (g, Amount::from_f64(m / WEEKS * share), least)).filter(|m| m.1.is_some());
+                let gives: Vec<(GoodId, Amount)> = made.iter().map(|m| (m.0, m.1)).collect();
+                if !takes.is_empty() || !gives.is_empty() {
+                    let why = if gives.is_empty() { Why::UsedUp } else { Why::Made };
+                    tray.book(self.who, crate::slips::NO_ANSWER, BookAct::Run { store, takes, gives, why });
+                }
+                if let (Some((good, amount, least)), Some(purse)) = (made, self.purse) {
+                    let ask = market::Ask { who: self.who, purse, store: Some(store), amount, least: Price::from_f64(least), what: None };
+                    tray.ask(town, look.facts.find.good_ware[good], ask);
+                }
+            }
+            if c.what == Doing::Roads {
+                for (link, by) in roads { tray.way(self.who, crate::slips::NO_ANSWER, ways::WayAct::Mend { link: *link, by: (by / WEEKS * share) as f32 }); }
+            }
+            let c = &mut self.chores[i];
+            // Some four weeks until a change has fully worked through.
+            c.share += (share as f32 - c.share) * 0.25;
+        }
+    }
+
+    pub fn share_of(&self, what: Doing) -> f64 { self.chores.iter().find(|c| c.what == what).map_or(0.0, |c| c.share as f64) }
+
+    /// How much of a service stands, in sizes of its build, and how much of that is at work.
+    pub fn has(&self, service: usize) -> f64 { self.places.iter().filter(|p| p.service as usize == service).map(|p| p.size).sum() }
+    pub fn at_work(&self, service: usize) -> f64 {
+        self.places.iter().filter(|p| p.service as usize == service).map(|p| p.size * self.share_of(Doing::Place(p.site))).sum()
+    }
+    pub fn net_m(&self, build: BuildId) -> f64 { self.nets.iter().filter(|n| n.0 == build).map(|n| n.1).sum() }
+
+    /// Pounds a year that go to the menders for what it owns: by the bill of each house, or
+    /// by what they really took, if that is more.
+    pub fn mending(&self, look: &Look) -> f64 {
+        let by_bill: f64 = self.places.iter().map(|p| p.upkeep).sum();
+        let took = look.facts.good(crate::services::REPAIR).map_or(0.0, |g| self.spent.of(Why::Bought(look.facts.find.good_ware[g])));
+        by_bill.max(took)
+    }
+
+    /// Houses that were pulled down, by the player or because they were never mended.
+    pub fn forget_ruins(&mut self, look: &Look) { self.places.retain(|p| look.land.sites.get(p.site).is_some_and(|s| s.gone.is_none())); }
+
+    /// A project of which nobody has heard for two months, and that is on no list any more,
+    /// is not waited for.
+    pub fn forget_lost(&mut self, look: &Look) {
+        let Some((_, since)) = &self.rising else { return };
+        if look.day - *since < 60 { return; }
+        let going = |p: &board::ProjectLine| p.for_whom == self.who && !matches!(p.state, board::ProjectState::Finished | board::ProjectState::GivenUp);
+        if !look.board.projects.rows().iter().any(going) { self.rising = None; }
+    }
+
+    pub fn fade(&mut self) {
+        self.took.fade();
+        self.spent.fade();
+        // The last month, gliding.
+        self.sold.iter_mut().for_each(|s| s.1 *= 1.0 - 12.0 / calendar::DAYS_IN_YEAR as f64);
+    }
+}

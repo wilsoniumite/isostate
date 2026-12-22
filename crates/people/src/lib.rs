@@ -1,0 +1,533 @@
+//! Everybody who lives here, in groups (design page 9).
+//!
+//! Knows: how many of each age and sex, what they live on, what they can do, what they
+//! want, own and have saved; births, deaths, learning, moving.
+//! Does not know: how goods are made, or why a wage is what it is.
+//! Decides: what to buy, how many hours to hire out and for how much at least, what to
+//! make at home, what the children learn, whether to move, marry, save, and whether to put
+//! coin into what somebody else means to begin.
+//! Offers: hours of each trade, and things made at home (asks). Wants: goods and rooms
+//! (bids).
+//! Writes: `groups`, `living`.
+//!
+//! # How it is divided
+//!
+//! | | |
+//! |---|---|
+//! | `kit` | what follows from the facts alone |
+//! | `shelf` | the town's prices, as a household compares them |
+//! | `purse` | what to spend, and what a coin more is worth |
+//! | `buying`, `rooms` | going to market |
+//! | `using` | eating, burning, wearing out |
+//! | `working`, `making` | hours for hire, and hours at one's own bench |
+//! | `stakes` | coin for somebody who means to begin something |
+//! | `life`, `learning`, `moving`, `sickness` | what becomes of people |
+//! | `frontier` | what a farm of one's own on free land would bring |
+//! | `living` | what living costs, linked from year to year |
+//! | `passing` | who joins which group, and what they bring |
+//! | `opening`, `telling` | the first day; the board, cards and checks |
+//!
+//! # Who has a turn when
+//!
+//! A group sits down over its own affairs once a week, on a weekday of its own. On some of
+//! those days it also reckons its budget (about monthly), is counted (about every two
+//! months), looks at other towns (about twice a year) and thinks ahead (about yearly), each
+//! drawn afresh. To market it goes when a good meets there and its turn has come for it.
+
+mod buying;
+mod frontier;
+mod given;
+mod group;
+mod kit;
+mod learning;
+mod life;
+mod living;
+mod making;
+mod moving;
+mod opening;
+mod passing;
+mod purse;
+mod rooms;
+mod shelf;
+mod sickness;
+mod stakes;
+mod telling;
+mod town;
+mod using;
+mod working;
+
+use base::keep::Unreadable;
+use base::*;
+use board::{Board, Call, Card, Done, EditWhat, Look, Night, Opening, Part, Thing, Tray};
+use books::{BookAct, BookDone, Why};
+use facts::Ware;
+use frontier::Survey;
+pub use given::GIVENS;
+use group::{Group, RELIEF, RENTS, SALES, SHARES, WAGES};
+use kit::Kit;
+use passing::Will;
+use rayon::prelude::*;
+use serde::{Deserialize, Serialize};
+use stakes::Asker;
+use std::sync::Arc;
+use town::{Ages, Ctx, Face, Town};
+
+// Tags on the tray, so that an answer finds its question. They begin high, because others
+// too may put things on the tray in the name of a group.
+const TAGS: u32 = 0x7000_0000;
+pub(crate) const TAG_OPEN: u32 = TAGS + 1;
+pub(crate) const TAG_USE: u32 = TAGS + 2;
+pub(crate) const TAG_WORK: u32 = TAGS + 3;
+pub(crate) const TAG_ROOMS: u32 = TAGS + 4;
+pub(crate) const TAG_BANK: u32 = TAGS + 5;
+pub(crate) const TAG_KIN: u32 = TAGS + 6;
+pub(crate) const TAG_PASS: u32 = TAGS + 7;
+pub(crate) const TAG_SERVE: u32 = TAGS + 8;
+pub(crate) const TAG_STAKE: u32 = TAGS + 9;
+/// And the step of the bench that worked. The last of the tags.
+pub(crate) const TAG_MAKE: u32 = TAGS + 0x100;
+
+/// Where a group is, and whom it has joined if it is no more.
+#[derive(Clone, Copy, Debug, Serialize, Deserialize)]
+pub(crate) struct Place {
+    pub town: TownId,
+    pub into: Option<GroupId>,
+}
+
+/// Whoever comes over the sea.
+#[derive(Clone, Debug, Default, Serialize, Deserialize)]
+pub(crate) struct Sea {
+    pub open: bool,
+    /// How bad the news from here was lately, 0 to 1.
+    pub news: f64,
+    /// Settlers who live in each port's country still, for their kin.
+    pub came: Vec<f64>,
+    pub told: Option<Day>,
+}
+
+/// All that this part remembers. Its insides are its own.
+#[derive(Clone, Debug, Default, Serialize, Deserialize)]
+pub struct People {
+    /// By [`TownId`]. Each holds its groups, in the order of their ids.
+    towns: Vec<Town>,
+    /// Every group there ever was.
+    places: Table<GroupId, Place>,
+    /// Every town as it looks from the next one.
+    faces: Vec<Face>,
+    wills: Vec<Will>,
+    /// Ground that nobody uses, and what a farm there would bring.
+    free: Survey,
+    /// Purses to be closed, and when.
+    closing: Vec<(GroupId, Day)>,
+    /// Groups that ended today, for the board.
+    gone: Vec<(GroupId, Day)>,
+    /// People a player wants in a town that does not stand yet.
+    awaited: Vec<(Spot, u32)>,
+    sea: Sea,
+    #[serde(skip)]
+    kit: Option<Arc<Kit>>,
+}
+
+/// Something that happened to the purse of one group, as far as it is income or a loss of it.
+enum Flow {
+    Came(usize, Coin),
+    Rent(Coin),
+    /// Taxes, and what is given to kin.
+    Gave(Coin),
+}
+
+/// Under which head of the board's `income` a household enters what it was paid. None for
+/// coin that is no income: what somebody left them, what they had lent, saved or put into
+/// something and have back, and the price of ground they sold. The interest that comes back
+/// along with what they had lent is entered by [`purse::accounts`].
+fn income_of(look: &Look, why: Why) -> Option<usize> {
+    match why {
+        Why::Wages => Some(WAGES),
+        Why::Bought(ware) => match look.facts.wares.get(ware)? {
+            Ware::Good(_) | Ware::Hours(_) => Some(SALES),
+            Ware::Room(_) => Some(RENTS),
+            Ware::Ground(_) | Ware::Loan(_) => None,
+        },
+        Why::Sold | Why::Freight | Why::Toll => Some(SALES),
+        Why::Rent => Some(RENTS),
+        Why::Share | Why::Interest => Some(SHARES),
+        Why::Relief | Why::Pension | Why::PublicPay => Some(RELIEF),
+        Why::Repaid | Why::Lent | Why::Saved | Why::Drawn | Why::Tax | Why::Compensation | Why::Inherited | Why::Moved | Why::Founded | Why::WoundUp | Why::ByHand => None,
+        // What happens to goods moves no coin.
+        _ => None,
+    }
+}
+
+impl People {
+    /// As it stands when the old country is laid out. Purses, stores and sites are asked
+    /// for on the tray like everything else.
+    pub fn open(look: &Look, opening: &Opening, tray: &mut Tray) -> Self {
+        opening::open(look, opening, tray)
+    }
+
+    fn kit(&mut self, look: &Look) -> Arc<Kit> {
+        self.kit.get_or_insert_with(|| Arc::new(Kit::new(look.facts, look.givens))).clone()
+    }
+
+    /// Towns that have come onto the board since yesterday.
+    fn meet_new_towns(&mut self, look: &Look, kit: &Kit, ages: &Ages) {
+        let ctx = Ctx::new(*look, kit, &[], &[], ages, false);
+        while self.towns.len() < look.board.towns.len() {
+            let id = TownId::new(self.towns.len());
+            let mut town = Town::new(&ctx, id);
+            // Its land and its first people come from the nearest town there is.
+            let middle = |t: TownId| look.board.towns.get(t).map(|l| l.middle);
+            let near = middle(id).and_then(|at| {
+                let old = self.towns.iter().filter(|t| !t.gone && !t.groups.is_empty());
+                old.filter_map(|t| Some((middle(t.id)?.far(at), t))).min_by(|a, b| a.0.total_cmp(&b.0).then(a.1.id.cmp(&b.1.id)))
+            });
+            if let Some((_, old)) = near {
+                town.follow(old);
+            }
+            self.towns.push(town);
+        }
+        self.faces.resize_with(self.towns.len(), Face::default);
+    }
+
+    /// What households were paid and paid today beside what they bought, by who it was. The
+    /// books say of every coin who paid it and why. Coin that somebody moves between purses of
+    /// their own is no payment.
+    fn flows(look: &Look, done: &Done) -> Vec<(GroupId, Flow)> {
+        done.received
+            .par_chunks(1024)
+            .flat_map_iter(move |some| {
+                some.iter().filter(|r| r.from != r.to).flat_map(move |r| {
+                    let came = match r.to {
+                        Party::Group(g) => income_of(look, r.why).map(|kind| (g, Flow::Came(kind, r.coin))),
+                        _ => None,
+                    };
+                    let went = match (r.from, r.why) {
+                        (Party::Group(g), Why::Rent) => Some((g, Flow::Rent(r.coin))),
+                        (Party::Group(g), Why::Tax | Why::Relief) => Some((g, Flow::Gave(r.coin))),
+                        _ => None,
+                    };
+                    came.into_iter().chain(went)
+                })
+            })
+            .collect()
+    }
+}
+
+fn place_of(groups: &[Group], id: GroupId) -> Option<usize> {
+    groups.binary_search_by_key(&id, |g| g.id).ok()
+}
+
+/// What one town hears of today's trades. `trades` are places in `done.trades`, `ran` the
+/// answers to runs at the bench.
+fn hear_in(look: &Look, kit: &Kit, done: &Done, town: &mut Town, trades: &[u32], flows: &[(GroupId, Flow)], ran: &[(GroupId, u32, f64)]) -> Tray {
+    let mut tray = Tray::new();
+    let Town { id, groups, trades: work, .. } = town;
+    for (who, flow) in flows {
+        let Some(n) = place_of(groups, *who) else { continue };
+        let week = &mut groups[n].week;
+        match flow {
+            Flow::Came(kind, coin) => week.came[*kind] += *coin,
+            Flow::Rent(coin) => week.rent += *coin,
+            Flow::Gave(coin) => week.gave += *coin,
+        }
+    }
+    for (who, tag, share) in ran {
+        let Some(n) = place_of(groups, *who) else { continue };
+        let Some(bench) = &mut groups[n].bench else { continue };
+        let Some(step) = bench.steps.get_mut((*tag - TAG_MAKE) as usize) else { continue };
+        let runs = std::mem::take(&mut step.pending) * share;
+        // Only what the first step makes is for sale; the rest goes into it.
+        if *tag == TAG_MAKE {
+            for (good, much) in &step.gives {
+                if let Some(o) = bench.outs.iter_mut().find(|o| o.good == *good) {
+                    o.stock += Amount::from_f64(much * runs * 0.999);
+                }
+            }
+        }
+    }
+    for t in trades {
+        let t = &done.trades[*t as usize];
+        let ware = look.facts.wares[t.ware];
+        if let Party::Group(g) = t.buyer
+            && let Some(n) = place_of(groups, g)
+        {
+            let who = t.buyer;
+            let g = &mut groups[n];
+            match ware {
+                Ware::Good(good) => {
+                    if let Some(h) = kit.place(good).filter(|h| kit.goods[*h].fresh) {
+                        enjoy(kit, g, h, t.amount.to_f64());
+                        if let Some(store) = g.store {
+                            tray.book(who, TAG_USE, BookAct::Run { store, takes: vec![(good, t.amount)], gives: Vec::new(), why: Why::Eaten });
+                        }
+                    }
+                }
+                // The first month is paid when it is over; the promise is in the books.
+                Ware::Room(_) => {
+                    let rooms = t.amount.to_f64() as f32;
+                    g.rooms += rooms;
+                    g.lasting += rooms;
+                }
+                Ware::Hours(_) | Ware::Ground(_) | Ware::Loan(_) => {}
+            }
+        }
+        if let Party::Group(g) = t.seller
+            && let Some(n) = place_of(groups, g)
+        {
+            let g = &mut groups[n];
+            match ware {
+                Ware::Hours(trade) => {
+                    if let Some(deal) = t.deal {
+                        // Read in the books on the group's own day. Until then, what was
+                        // agreed or what the trade pays.
+                        let hours = t.amount.to_f64();
+                        let wage = if t.coin.is_some() && hours > 0.0 { t.coin.to_f64() / hours } else { work[trade.index()].hour };
+                        g.jobs.push(group::Held { deal, trade, hours: hours as f32, wage: wage as f32 });
+                        g.idle_weeks *= 0.8;
+                    }
+                }
+                Ware::Good(good) => {
+                    g.week.sold += t.coin;
+                    let Some(bench) = &mut g.bench else { continue };
+                    if let Some(o) = bench.outs.iter_mut().find(|o| o.good == good) {
+                        o.stock = (o.stock - t.amount).at_least_none();
+                        o.sold += t.amount;
+                    }
+                    if bench.trial && bench.steps.first().is_some_and(|s| s.gives[0].0 == good) {
+                        bench.trial = false;
+                        tray.tell(telling::first_of_its_kind(look, *id, g.id, good, t));
+                    }
+                }
+                // Rooms and ground are let by the month; loans are the bank's affair.
+                Ware::Room(_) | Ware::Ground(_) | Ware::Loan(_) => {}
+            }
+        }
+    }
+    tray
+}
+
+/// Something that would be spoiled by the end of the week is eaten or enjoyed at once.
+fn enjoy(kit: &Kit, g: &mut Group, h: usize, much: f64) {
+    let k = &kit.goods[h];
+    let used = k.slot.map_or(0.0, |s| {
+        // What runs a lamp or a set serves through it. Only the rest serves by itself.
+        let slot = &mut g.slots[s as usize];
+        let runs = f64::min(much, (slot.need as f64 / 4.0 - slot.got as f64).max(0.0));
+        slot.got += runs as f32;
+        runs
+    });
+    for &(w, n) in &k.serves {
+        g.wants[w].fresh += ((much - used) * n) as f32;
+        if k.spares && Some(w) == kit.home_things {
+            g.helped += ((much - used) * n) as f32;
+        }
+    }
+    if kit.schooling == Some(h as u16) {
+        g.school_had += much as f32;
+    }
+}
+
+impl Part for People {
+    fn name(&self) -> &'static str { "people" }
+    fn givens(&self) -> &'static [&'static Given] { GIVENS }
+
+    fn act(&mut self, look: &Look, tray: &mut Tray) {
+        let kit = self.kit(look);
+        let ages = Ages::new(look.givens);
+        self.gone.clear();
+        self.meet_new_towns(look, &kit, &ages);
+        self.hand_over(look, tray);
+        self.free.day(look, &kit, &self.towns);
+        let outs = {
+            let ctx = Ctx::new(*look, &kit, &self.faces, &self.free.found, &ages, self.sea.open);
+            // Towns do not touch one another, so each can have a thread of its own. What
+            // they leave to be done is joined in the order of the towns.
+            self.towns.par_iter_mut().map(|t| t.day(&ctx)).collect::<Vec<_>>()
+        };
+        self.settle(look, &kit, outs, tray);
+        self.sea(look, &kit, tray);
+        for (face, town) in self.faces.iter_mut().zip(&self.towns) {
+            if town.touched == look.day {
+                face.clone_from(&town.face);
+            }
+            face.alive &= !town.gone;
+        }
+    }
+
+    fn hear(&mut self, look: &Look, done: &Done, tray: &mut Tray) {
+        let kit = self.kit(look);
+        let ages = Ages::new(look.givens);
+
+        // What came of today, sorted by town: a market serves only purses of its own.
+        let mut trades: Vec<Vec<u32>> = vec![Vec::new(); self.towns.len()];
+        for (n, t) in done.trades.iter().enumerate() {
+            if (matches!(t.buyer, Party::Group(_)) || matches!(t.seller, Party::Group(_)))
+                && let Some(list) = trades.get_mut(t.town.index())
+            {
+                list.push(n as u32);
+            }
+        }
+        let mut flows: Vec<Vec<(GroupId, Flow)>> = Vec::new();
+        flows.resize_with(self.towns.len(), Vec::new);
+        for (g, flow) in Self::flows(look, done) {
+            // Whoever moved in with somebody today has brought them this too.
+            let g = self.now(g);
+            if let Some(p) = self.places.get(g) {
+                flows[p.town.index()].push((g, flow));
+            }
+        }
+        let mut ran: Vec<Vec<(GroupId, u32, f64)>> = vec![Vec::new(); self.towns.len()];
+        for (who, tag, answer) in &done.book {
+            if let (Party::Group(g), BookDone::Ran(share)) = (who, answer)
+                && *tag >= TAG_MAKE
+                && let Some(p) = self.places.get(*g)
+            {
+                ran[p.town.index()].push((*g, *tag, *share));
+            }
+        }
+
+        let trays: Vec<Tray> = self
+            .towns
+            .par_iter_mut()
+            .enumerate()
+            .map(|(n, town)| hear_in(look, &kit, done, town, &trades[n], &flows[n], &ran[n]))
+            .collect();
+        for t in trays {
+            tray.join(t);
+        }
+
+        self.meet_new_towns(look, &kit, &ages);
+        let mut moved: Vec<(TownId, TownId, f64)> = Vec::new();
+        for call in &done.calls {
+            match call {
+                Call::Opened { owner: Party::Group(id), purse, store } => self.opened(look, &kit, *id, *purse, *store, tray),
+                Call::TownGone { town, into } => self.town_gone(look, *town, *into, tray),
+                Call::District { tract, from: Some(from), to } => {
+                    let hands = look.board.tracts.get(*tract).map_or(0.0, |t| t.hands as f64);
+                    match moved.iter_mut().find(|m| m.0 == *from && m.1 == *to) {
+                        Some(m) => m.2 += hands,
+                        None => moved.push((*from, *to, hands)),
+                    }
+                }
+                Call::Stake { by, purse, town, coin, earns, parts, until, .. } => {
+                    if let Some(t) = self.towns.get_mut(town.index())
+                        && coin.is_some()
+                        && *parts > 0
+                    {
+                        t.askers.push(Asker { by: *by, purse: *purse, coin: *coin, lacks: *coin, earns: *earns, parts: *parts, heard: look.day, until: *until });
+                    }
+                }
+                Call::TownFounded { town } => {
+                    // The people a player asked for when the town was put on the map.
+                    let Some(at) = look.board.towns.get(*town).map(|t| t.middle) else { continue };
+                    if let Some(n) = self.awaited.iter().position(|a| a.0.far(at) < 5000.0) {
+                        let (_, people) = self.awaited.remove(n);
+                        let coin = look.given(&given::FIRST_COIN);
+                        self.newcomers(look, &kit, *town, people, None, coin, tray);
+                    }
+                }
+                _ => {}
+            }
+        }
+        moved.retain(|m| m.2 > 0.0);
+        if !moved.is_empty() {
+            self.districts(look, &kit, &moved, tray);
+        }
+    }
+
+    fn post(&self, night: &Night, board: &mut Board) {
+        telling::post(self, night, board);
+    }
+
+    fn edit(&mut self, look: &Look, edit: &EditWhat, tray: &mut Tray) -> bool {
+        match edit {
+            EditWhat::People { town, people } => {
+                let kit = self.kit(look);
+                self.by_hand(look, &kit, *town, *people, tray);
+                true
+            }
+            EditWhat::FoundTown { at, people } => {
+                // `towns` founds it; who is to live there is kept until it stands.
+                if *people > 0 {
+                    self.awaited.push((*at, *people));
+                }
+                false
+            }
+            _ => false,
+        }
+    }
+
+    fn card(&self, look: &Look, thing: Thing) -> Option<Card> {
+        let kit = self.kit.clone().unwrap_or_else(|| Arc::new(Kit::new(look.facts, look.givens)));
+        telling::card(self, look, &kit, thing)
+    }
+
+    fn check(&self, look: &Look) -> Vec<String> {
+        telling::check(self, look)
+    }
+
+    fn keep(&self) -> Vec<u8> { base::keep::to_bytes(self) }
+    fn fetch(&mut self, bytes: &[u8]) -> Result<(), Unreadable> { *self = base::keep::from_bytes(bytes)?; Ok(()) }
+}
+
+impl People {
+    /// A purse and a store are there. On the first day some coin and food go into them.
+    fn opened(&mut self, look: &Look, kit: &Kit, id: GroupId, purse: PurseId, store: StoreId, tray: &mut Tray) {
+        let Some(place) = self.places.get(id).copied() else { return };
+        if place.into.is_some() {
+            // It moved in with somebody before its purse was ready.
+            self.closing.push((id, look.day + 1));
+            return;
+        }
+        // Whoever lets houses in another town has a purse there too. That is not this one.
+        if look.books.purse(purse).home != place.town {
+            return;
+        }
+        let warmth = self.towns[place.town.index()].warmth;
+        let Some(g) = self.group_mut(id) else { return };
+        if g.purse.is_some() {
+            return;
+        }
+        (g.purse, g.store) = (Some(purse), Some(store));
+        let who = Party::Group(id);
+        if let Some(coin) = g.first.take()
+            && coin.is_some()
+        {
+            g.coin_comes = Some(look.day + 1);
+            tray.book(who, TAG_OPEN, BookAct::Coin { purse, coin });
+        }
+        if std::mem::take(&mut g.fed_first) {
+            // No two larders are equally full, or everybody would be back at the market in the
+            // same week.
+            let differ = look.given(&given::LARDERS_DIFFER);
+            let weeks = look.given(&given::FIRST_FOOD_WEEKS) * look.chance.who(g.key).why("how full the larder is").between(1.0 - differ, 1.0 + differ);
+            let gives = opening::larder(look, kit, &warmth, purse::mouths(g).max(g.heads() as f64 * 0.8), weeks);
+            if !gives.is_empty() {
+                tray.book(who, TAG_OPEN, BookAct::Run { store, takes: Vec::new(), gives, why: Why::ByHand });
+            }
+        }
+    }
+
+    /// The player lets people come to a town or leave it.
+    fn by_hand(&mut self, look: &Look, kit: &Kit, town: TownId, people: i32, tray: &mut Tray) {
+        if self.towns.get(town.index()).is_none_or(|t| t.gone) {
+            return;
+        }
+        if people > 0 {
+            let coin = look.given(&given::FIRST_COIN);
+            self.newcomers(look, kit, town, people as u32, None, coin, tray);
+        } else {
+            let t = &mut self.towns[town.index()];
+            let all: u32 = t.groups.iter().map(|g| g.heads()).sum();
+            let part = people.unsigned_abs() as f64 / all.max(1) as f64;
+            let now = town::year_of(look.day);
+            for g in &mut t.groups {
+                let luck = look.luck(g.key, "taken away by hand");
+                g.take(now, |_| part, true, luck);
+                g.tidy();
+                g.touched = look.day;
+            }
+        }
+        tray.tell(telling::by_hand(look, town, people));
+    }
+}

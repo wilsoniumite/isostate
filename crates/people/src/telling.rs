@@ -1,0 +1,368 @@
+//! What everybody can see of the people: the board's pages, the cards, and what does not
+//! add up.
+
+use crate::People;
+use crate::given::*;
+use crate::group::{Group, RELIEF, RENTS, SALES, SHARES, WAGES};
+use crate::kit::Kit;
+use crate::learning::pay_gap;
+use crate::purse::mouths;
+use crate::town::{Ages, Ctx, Town};
+use base::*;
+use board::{Block, Board, Card, Fact, GroupLine, Happening, LivesOn, LivingLine, Look, Night, Thing, TradeDone, Value, What};
+use rayon::prelude::*;
+
+pub(crate) fn post(me: &People, night: &Night, board: &mut Board) {
+    let enough: Vec<f64> = night.facts.wants.rows().iter().map(|w| w.enough.max(1e-9)).collect();
+    if board.groups.len() < me.places.len() {
+        let blank = GroupLine {
+            key: Key::default(),
+            town: TownId(0),
+            lives_on: LivesOn::Land,
+            trade: None,
+            born: 0,
+            gone: None,
+            women: 0,
+            men: 0,
+            children: 0,
+            at_work: 0,
+            looking: 0,
+            school_years: 0.0,
+            skill: 0.0,
+            rooms: 0.0,
+            income: [0.0; 5],
+            coin: Coin::NONE,
+            met: Vec::new(),
+            hungry_months: 0.0,
+        };
+        board.groups.grow_to(me.places.len(), blank);
+    }
+    // A group's line changes on the days it sat down over its affairs, and when somebody
+    // joined it: a few thousand of thirty on any day.
+    let seen = &board.groups;
+    let lines: Vec<(GroupId, GroupLine)> = me
+        .towns
+        .par_iter()
+        .flat_map_iter(|t| {
+            let enough = &enough;
+            t.groups.iter().filter(move |g| g.touched == night.day || seen[g.id].key != g.key).map(move |g| (g.id, line(night, g, enough)))
+        })
+        .collect();
+    for (id, line) in lines {
+        board.groups[id] = line;
+    }
+    for &(id, day) in &me.gone {
+        let l = &mut board.groups[id];
+        (l.gone, l.women, l.men, l.children, l.at_work, l.looking) = (Some(day), 0, 0, 0, 0, 0);
+        (l.coin, l.rooms, l.hungry_months, l.income) = (Coin::NONE, 0.0, 0.0, [0.0; 5]);
+    }
+    board.living.grow_to(me.towns.len(), LivingLine::default());
+    for t in me.towns.iter().filter(|t| t.touched == night.day) {
+        board.living[t.id] = t.line.clone();
+    }
+}
+
+fn line(night: &Night, g: &Group, enough: &[f64]) -> GroupLine {
+    let (women, men, children) = (g.women(), g.men(), g.children());
+    let heads = (women + men + children).max(1) as f32;
+    let able = g.able.own + g.able.other;
+    let free = g.free();
+    // Hours at one's own bench are work too.
+    let bench = g.bench.as_ref().map_or(0.0, |b| b.hours as f32 / books::WORKING_DAYS as f32);
+    let idle = (free[0] + free[1] - bench).max(0.0);
+    let hands = g.able.hands.min(heads);
+    let looking = if able > 0.0 { (hands * idle / able).round() as u32 } else { 0 };
+    let coin = g.purse.map_or(Coin::NONE, |p| night.books.coin(p));
+    GroupLine {
+        key: g.key,
+        town: g.kind.town,
+        lives_on: g.kind.lives,
+        trade: g.kind.trade,
+        born: g.kind.born,
+        gone: None,
+        women,
+        men,
+        children,
+        at_work: (hands.round() as u32).saturating_sub(looking),
+        looking,
+        school_years: g.school,
+        skill: g.skill,
+        rooms: g.rooms,
+        income: g.income.map(|x| x / heads),
+        coin: coin + g.saved,
+        met: g.wants.iter().zip(enough).map(|(w, e)| if w.heads > 0.0 { (w.had as f64 / (w.heads as f64 * e)) as f32 } else { 0.0 }).collect(),
+        hungry_months: g.hungry_months,
+    }
+}
+
+/// Somebody has made and sold a thing that nobody here sold before.
+pub(crate) fn first_of_its_kind(look: &Look, town: TownId, group: GroupId, good: GoodId, t: &TradeDone) -> Happening {
+    let each = Price::from_f64(t.coin.to_f64() / t.amount.to_f64().max(1e-9));
+    Happening {
+        day: look.day,
+        what: What::GoodFirst,
+        of: vec![Thing::Good(good), Thing::Town(town), Thing::Group(group)],
+        at: look.board.towns.get(town).map(|l| l.middle),
+        said: Said::new("people.first_made").with(Arg::Good(good)).with(Arg::Town(town)),
+        because: Some(Said::new("people.first_made.by_hand").with(Arg::Price(each))),
+        weight: 0.2,
+    }
+}
+
+pub(crate) fn by_hand(look: &Look, town: TownId, people: i32) -> Happening {
+    let key = if people > 0 { "people.by_hand.came" } else { "people.by_hand.left" };
+    Happening {
+        day: look.day,
+        what: What::ByHand,
+        of: vec![Thing::Town(town)],
+        at: look.board.towns.get(town).map(|l| l.middle),
+        said: Said::new(key).with(Arg::Number(people.unsigned_abs() as f64, Unit::Count)).with(Arg::Town(town)),
+        because: None,
+        weight: 0.5,
+    }
+}
+
+// ---------------------------------------------------------------- cards
+
+fn number(term: &'static str, value: f64, unit: Unit) -> Block {
+    Block::Fact(Fact { term: Word::new(term), value: Value::Number(value, unit), parts: Vec::new(), measure: None })
+}
+
+pub(crate) fn card(me: &People, look: &Look, kit: &Kit, thing: Thing) -> Option<Card> {
+    let ages = Ages::new(look.givens);
+    let ctx = Ctx::new(*look, kit, &me.faces, &me.free.found, &ages, me.sea.open);
+    let blocks = match thing {
+        Thing::Group(id) => group_card(me, &ctx, me.group(me.now(id))?),
+        Thing::Trade(id) => trade_card(me, &ctx, id),
+        Thing::Want(id) => want_card(me, &ctx, id),
+        _ => return None,
+    };
+    Some(Card { of: thing, blocks })
+}
+
+/// What a group earns, eats, owns and lacks, and what it is thinking of.
+fn group_card(me: &People, ctx: &Ctx, g: &Group) -> Vec<Block> {
+    let kit = ctx.kit;
+    let town = &me.towns[g.kind.town.index()];
+    let heads = g.heads().max(1) as f64;
+    let mut blocks = vec![Block::Heading(Word::new("people.card.living"))];
+
+    let from: Vec<(Word, f64)> = [(WAGES, "people.income.wages"), (SALES, "people.income.sales"), (RENTS, "people.income.rents"), (SHARES, "people.income.shares"), (RELIEF, "people.income.relief")]
+        .into_iter()
+        .filter(|(n, _)| g.income[*n] > 0.0)
+        .map(|(n, key)| (Word::new(key), g.income[n] as f64 / heads))
+        .chain((g.taken > 0.0).then(|| (Word::new("people.income.taken"), -(g.taken as f64) / heads)))
+        .collect();
+    blocks.push(Block::Fact(Fact { term: Word::new("people.card.income"), value: Value::Number(g.net() / heads, Unit::PoundsAYear), parts: from, measure: Some(Word::new("income")) }));
+    blocks.push(number("people.card.life", g.life as f64, Unit::Ratio));
+    blocks.push(number("people.card.childhood", g.childhood as f64, Unit::Ratio));
+
+    // Where the purse goes, want by want.
+    let mut spent: Vec<(Said, f64)> = kit
+        .wants
+        .iter()
+        .enumerate()
+        .map(|(w, _)| (Said::new("people.want").with(Arg::Want(WantId::new(w))), g.wants[w].plan as f64 * town.shelf.aisles.get(w).map_or(0.0, |a| a.more)))
+        .filter(|s| s.1 > 0.0)
+        .collect();
+    spent.sort_by(|a, b| b.1.total_cmp(&a.1));
+    blocks.push(Block::Shares { term: Word::new("people.card.purse"), parts: spent });
+
+    if let Some(food) = kit.food {
+        blocks.push(number("people.card.food", g.body as f64, Unit::Ratio));
+        if g.body < 1.0 {
+            let lacks = kit.wants[food].least * mouths(g) * (1.0 - g.body as f64);
+            blocks.push(number("people.card.lacks", lacks / heads, Unit::PerHead));
+        }
+    }
+
+    blocks.push(Block::Heading(Word::new("people.card.work")));
+    let days = |hours: f32| hours as f64 / town.times.day_hours.max(1.0);
+    let [own, other] = g.at_work();
+    let bench = g.bench.as_ref().map_or(0.0, |b| b.hours as f32 / books::WORKING_DAYS as f32);
+    blocks.push(Block::Shares {
+        term: Word::new("people.card.hours"),
+        parts: vec![
+            (Said::new("people.hours.trade"), days(own)),
+            (Said::new("people.hours.other"), days(other)),
+            (Said::new("people.hours.bench"), days(bench)),
+            (Said::new("people.hours.house"), days(g.able.house)),
+            (Said::new("people.hours.idle"), days((g.free()[0] + g.free()[1] - bench).max(0.0))),
+        ],
+    });
+    if let Some(b) = &g.bench
+        && let Some(first) = b.steps.first()
+    {
+        blocks.push(Block::Fact(Fact {
+            term: Word::new("people.card.bench"),
+            value: Value::Said(Said::new("people.bench.makes").with(Arg::Good(first.gives[0].0)).with(Arg::Number(b.steps.len() as f64, Unit::Count))),
+            parts: vec![(Word::new("people.bench.an_hour"), b.an_hour())],
+            measure: None,
+        }));
+    }
+    if let Some(t) = g.kind.trade {
+        let (effect, open) = pay_gap(ctx, town, t);
+        blocks.push(Block::Fact(Fact {
+            term: Word::new("people.card.her_pay"),
+            value: Value::Number(effect * open, Unit::Ratio),
+            parts: vec![(Word::new("people.her_pay.strength"), effect), (Word::new("people.her_pay.closed"), open)],
+            measure: None,
+        }));
+    }
+    blocks.push(number("people.card.rest", crate::working::rest(ctx, g), Unit::Pounds));
+    if town.land.place > 0.0 {
+        blocks.push(number("people.card.own_land", town.land.hour * town.land.place, Unit::Pounds));
+    }
+
+    // What the children are learning.
+    let mut learning: Vec<(Said, f64)> = Vec::new();
+    for k in &g.kids {
+        let said = match k.trade {
+            Some(t) => Said::new("people.learns").with(Arg::Trade(t)),
+            None if ctx.age(k.born) >= 6.0 && ctx.age(k.born) < g.school_to as f64 => Said::new("people.at_school"),
+            None => continue,
+        };
+        let n = (k.n[0] + k.n[1]) as f64;
+        match learning.iter_mut().find(|l| l.0 == said) {
+            Some(l) => l.1 += n,
+            None => learning.push((said, n)),
+        }
+    }
+    if !learning.is_empty() {
+        learning.sort_by(|a, b| b.1.total_cmp(&a.1));
+        blocks.push(Block::Shares { term: Word::new("people.card.children"), parts: learning });
+    }
+    blocks.push(number("people.card.school_to", g.school_to as f64, Unit::Years));
+
+    let mut kin: Vec<(TownId, f64)> = town.kin.clone();
+    kin.sort_by(|a, b| b.1.total_cmp(&a.1).then(a.0.cmp(&b.0)));
+    kin.truncate(4);
+    if !kin.is_empty() {
+        blocks.push(Block::Links {
+            term: Word::new("people.card.kin"),
+            to: kin.into_iter().map(|(t, n)| (Thing::Town(t), Some(Said::new("people.kin.many").with(Arg::Number(n, Unit::Count))))).collect(),
+        });
+    }
+    blocks.push(Block::Story);
+    blocks
+}
+
+/// A trade in the region: who has it, who learns it, and where it pays.
+fn trade_card(me: &People, ctx: &Ctx, id: TradeId) -> Vec<Block> {
+    let t = ctx.kit.trade(id);
+    let alive = || me.towns.iter().filter(|t| !t.gone && !t.groups.is_empty());
+    let sum = |f: &dyn Fn(&Town) -> f64| alive().map(f).sum::<f64>();
+    let day = cost::usual_day(ctx.look.givens);
+    let hands = sum(&|t| t.trades[id.index()].hands / t.times.day_hours.max(1.0));
+    let learners = sum(&|t| t.trades[id.index()].learners / t.times.day_hours.max(1.0));
+    let places = sum(&|t| (t.trades[id.index()].jobs + t.trades[id.index()].short) / t.times.day_hours.max(1.0));
+    let mut blocks = vec![
+        Block::Fact(Fact {
+            term: Word::new("people.trade.years"),
+            value: Value::Number(t.school + t.work, Unit::Years),
+            parts: vec![(Word::new("people.trade.school"), t.school), (Word::new("people.trade.beside"), t.work)],
+            measure: None,
+        }),
+        number("people.trade.hands", hands, Unit::Count),
+        number("people.trade.learners", learners, Unit::Count),
+        number("people.trade.places", places, Unit::Count),
+        number("people.trade.woman", 1.0 - ctx.given(&WEAKER) * t.strength, Unit::Ratio),
+        number("people.trade.day", day, Unit::Hours),
+    ];
+    let mut best: Vec<(TownId, f64)> = alive().filter(|t| t.trades[id.index()].seen).map(|t| (t.id, t.trades[id.index()].hour)).collect();
+    best.sort_by(|a, b| b.1.total_cmp(&a.1).then(a.0.cmp(&b.0)));
+    best.truncate(5);
+    if !best.is_empty() {
+        blocks.push(Block::Links {
+            term: Word::new("people.trade.pays_best"),
+            to: best.into_iter().map(|(t, p)| (Thing::Town(t), Some(Said::new("people.trade.an_hour").with(Arg::Price(Price::from_f64(p)))))).collect(),
+        });
+    }
+    blocks
+}
+
+/// A want in the region: how well it is met by those who live in each way, and what serves
+/// it most.
+fn want_card(me: &People, ctx: &Ctx, id: WantId) -> Vec<Block> {
+    let w = id.index();
+    let Some(want) = ctx.kit.wants.get(w) else { return Vec::new() };
+    let mut kinds = [(0.0f64, 0.0f64); 6];
+    let mut served = vec![0.0f64; want.goods.len()];
+    let mut short = 0.0;
+    for t in me.towns.iter().filter(|t| !t.gone) {
+        let mut units = 0.0;
+        for g in &t.groups {
+            let k = &mut kinds[g.kind.lives as usize];
+            k.0 += g.wants[w].had as f64;
+            k.1 += g.wants[w].heads as f64;
+            units += g.wants[w].had as f64;
+            if want.least > 0.0 && (g.wants[w].had as f64) < want.least * g.wants[w].heads as f64 * 0.98 {
+                short += g.heads() as f64;
+            }
+        }
+        for (n, &h) in want.goods.iter().enumerate() {
+            let o = &t.shelf.offers.get(h as usize).copied().unwrap_or_default();
+            let all = t.shelf.aisles.get(w).map_or(0.0, |a| a.pull);
+            if o.sure > 0.0 && all > 0.0 && t.shelf.main(ctx.kit, h as usize).is_some_and(|m| m.0 == w) {
+                served[n] += units * o.pull * o.sure / all;
+            }
+        }
+    }
+    let names = ["people.lives.land", "people.lives.shopwork", "people.lives.office", "people.lives.business", "people.lives.property", "people.lives.savings"];
+    let met = kinds.iter().zip(names).filter(|(k, _)| k.1 > 0.0).map(|(k, name)| (Said::new(name), k.0 / k.1 / want.enough)).collect();
+    let mut goods: Vec<(Said, f64)> = want.goods.iter().zip(served).filter(|(_, n)| *n > 0.0).map(|(h, n)| (Said::new("people.good").with(Arg::Good(ctx.kit.goods[*h as usize].good)), n)).collect();
+    goods.sort_by(|a, b| b.1.total_cmp(&a.1));
+    vec![
+        Block::Shares { term: Word::new("people.want.met"), parts: met },
+        Block::Shares { term: Word::new("people.want.served"), parts: goods },
+        number("people.want.short", short, Unit::Count),
+    ]
+}
+
+// ---------------------------------------------------------------- checks
+
+/// Everybody is in one place, and only once.
+pub(crate) fn check(me: &People, look: &Look) -> Vec<String> {
+    let mut faults = Vec::new();
+    let year = crate::town::year_of(look.day) as i16 + 1;
+    let mut found = 0;
+    for (n, t) in me.towns.iter().enumerate() {
+        if t.id.index() != n {
+            faults.push(format!("people: town {n} calls itself {}", t.id.0));
+        }
+        if t.gone && !t.groups.is_empty() {
+            faults.push(format!("people: {} groups in town {n}, which is gone", t.groups.len()));
+        }
+        for pair in t.groups.windows(2) {
+            if pair[0].id >= pair[1].id {
+                faults.push(format!("people: groups {} and {} of town {n} are out of order", pair[0].id.0, pair[1].id.0));
+            }
+        }
+        for g in &t.groups {
+            found += 1;
+            match me.places.get(g.id) {
+                Some(p) if p.town == t.id && p.into.is_none() => {}
+                _ => faults.push(format!("people: group {} lives in town {n} and is noted elsewhere", g.id.0)),
+            }
+            if g.kind.town != t.id {
+                faults.push(format!("people: group {} thinks it lives in town {}", g.id.0, g.kind.town.0));
+            }
+            if g.grown.iter().any(|c| c.born > year) || g.kids.iter().any(|k| k.born > year) {
+                faults.push(format!("people: somebody in group {} is not born yet", g.id.0));
+            }
+            if !g.ln_worth.is_finite() || g.income.iter().any(|x| !x.is_finite()) || g.wants.iter().any(|w| !w.plan.is_finite() || !w.had.is_finite()) {
+                faults.push(format!("people: a sum of group {} came to nothing that is a number", g.id.0));
+            }
+            if let Some(p) = g.purse
+                && look.books.purse(p).owner != g.party()
+            {
+                faults.push(format!("people: group {} pays from a purse of somebody else", g.id.0));
+            }
+        }
+    }
+    let noted = me.places.iter().filter(|(_, p)| p.into.is_none()).count();
+    if noted != found {
+        faults.push(format!("people: {noted} groups are noted and {found} live somewhere"));
+    }
+    faults
+}

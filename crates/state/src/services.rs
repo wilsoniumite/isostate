@@ -1,0 +1,128 @@
+//! What a town and a government keep for everybody, in one list. Public buildings, and the
+//! few trades and goods that only they ask for, are named here and nowhere else.
+//!
+//! One more kind of public building is one more line: what is built, how much of it a
+//! thousand people use, and what they would give for it. How many hands it takes and what
+//! it uses up follows from its entry in the facts, and from the recipes whose plant it is.
+
+use crate::{given::*, laws::InForce};
+use base::*;
+use facts::{Catalogue, Task};
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum Whose { Town, Seat }
+
+/// How much of it is wanted.
+#[derive(Clone, Copy, Debug)]
+pub(crate) enum Size {
+    /// So many rooms (beds, seats, stalls) for a thousand of those the hall plans for, or so
+    /// much of size 1 where a build has no rooms.
+    Heads(&'static Given),
+    /// So much of size 1 for a kilometre of streets.
+    Streets(&'static Given),
+    /// A desk for each clerk in service.
+    Clerks,
+    /// By law: a desk for each child, a place for each student, a bed for each pauper.
+    Pupils,
+    Students,
+    Paupers,
+}
+
+pub(crate) struct Service {
+    /// Its words stand under `state.service.`.
+    pub key: &'static str,
+    pub build: &'static str,
+    /// Pipes along the streets that it needs beside the works.
+    pub net: Option<&'static str>,
+    pub whose: Whose,
+    pub size: Size,
+    pub worth: Option<&'static Given>,
+    /// Keeps people from falling ill, so it is worth more once they know that.
+    pub healthy: bool,
+    /// Whoever serves there beside the crew of the house, where no recipe says it: a trade,
+    /// and hours a year for each room.
+    pub staff: Option<(&'static str, &'static Given)>,
+}
+
+const fn plain(key: &'static str, build: &'static str, size: Size, worth: &'static Given) -> Service {
+    Service { key, build, net: None, whose: Whose::Town, size, worth: Some(worth), healthy: false, staff: None }
+}
+
+pub(crate) static SERVICES: [Service; 14] = [
+    // What the law asks for comes first. Where the law asks for nothing, nothing is wanted.
+    Service { key: "school", build: "school", net: None, whose: Whose::Town, size: Size::Pupils, worth: None, healthy: false, staff: None },
+    Service { key: "workhouse", build: "workhouse", net: None, whose: Whose::Town, size: Size::Paupers, worth: None, healthy: false, staff: None },
+    Service {
+        key: "university",
+        build: "university",
+        net: None,
+        whose: Whose::Town,
+        size: Size::Students,
+        worth: Some(&WORTH_STUDY),
+        healthy: false,
+        staff: Some((TEACHER, &TEACHING_A_STUDENT)),
+    },
+    Service { key: "water", build: "water_works", net: Some("water_main_metre"), healthy: true, ..plain("", "", Size::Heads(&WATER_SIZE), &WORTH_WATER) },
+    Service { key: "drains", build: "sewage_works", net: Some("sewer_metre"), healthy: true, ..plain("", "", Size::Heads(&DRAINS_SIZE), &WORTH_DRAINS) },
+    plain("hospital", "hospital", Size::Heads(&BEDS), &WORTH_BEDS),
+    plain("care_home", "care_home", Size::Heads(&CARE_BEDS), &WORTH_CARE),
+    plain("market", "market_hall", Size::Heads(&STALLS), &WORTH_MARKET),
+    plain("lamps", "lamp_posts", Size::Streets(&LAMPS_KM), &WORTH_LAMPS),
+    plain("hall", "town_hall", Size::Clerks, &WORTH_HALL),
+    plain("church", "church", Size::Heads(&SEATS_IN_CHURCH), &WORTH_CHURCH),
+    plain("park", "park", Size::Heads(&PARK_HA), &WORTH_PARK),
+    plain("library", "library", Size::Heads(&READERS), &WORTH_LIBRARY),
+    Service {
+        key: "court",
+        build: "court",
+        net: None,
+        whose: Whose::Seat,
+        size: Size::Heads(&SEATS_IN_COURT),
+        worth: Some(&WORTH_COURT),
+        healthy: false,
+        staff: Some(("manager", &JUDGING_A_SEAT)),
+    },
+];
+
+/// What stood in an old town on the first day, and what beside it at the seat.
+pub(crate) const OF_OLD: [&str; 2] = ["church", "market"];
+pub(crate) const OF_OLD_AT_SEAT: [&str; 2] = ["court", "hall"];
+
+/// Who teaches, where no recipe says it.
+pub(crate) const TEACHER: &str = "teacher";
+/// The want for a room is met by a lease and not by a good.
+pub(crate) const ROOM: &str = "room";
+/// What a street lamp gives, whatever burns in it.
+pub(crate) const LIGHT: &str = "light";
+pub(crate) const CARE: &str = "care";
+/// What the menders sell (`building`).
+pub(crate) const REPAIR: &str = "repair";
+/// What coin is made of (design page 11).
+pub(crate) const SILVER: &str = "silver";
+
+impl Service {
+    pub fn find(key: &str) -> Option<usize> { SERVICES.iter().position(|s| s.key == key) }
+    pub fn of_build(all: &Catalogue, build: BuildId) -> Option<usize> {
+        let name = &all.builds.get(build)?.name;
+        SERVICES.iter().position(|s| s.build == name)
+    }
+    /// What share of it the law of the day has everybody pay for. Desks are only counted for
+    /// the children whose place is paid by all, so those are paid for whole.
+    pub fn paid(&self, force: &InForce) -> f64 {
+        let yes = match self.size {
+            Size::Pupils => return if force.school_paid > 0.0 && force.school_to > 0.0 { 1.0 } else { 0.0 },
+            Size::Students => return force.university_paid.clamp(0.0, 1.0),
+            Size::Paupers => force.relief_to == 2,
+            _ => false,
+        };
+        if yes { 1.0 } else { 0.0 }
+    }
+}
+
+/// The trade that does a task where nobody says who.
+pub(crate) fn usual(all: &Catalogue, task: Task) -> Option<TradeId> {
+    all.trades.iter().find(|(_, t)| t.usual_for.contains(&task)).map(|(id, _)| id)
+}
+
+/// Kinds of living, in the order of `LivesOn`.
+pub(crate) const KINDS: usize = 6;

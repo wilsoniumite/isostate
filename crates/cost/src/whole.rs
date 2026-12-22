@@ -1,0 +1,425 @@
+//! What every good costs to make in one town, for the board. Once a week for each town.
+//!
+//! What is sold here goes in at its price, and what can be fetched at its price elsewhere
+//! with the way. What nobody sells goes in at its own cost, and that is found from below,
+//! each time afresh: first what land and hands give, then what can be made of it, and so
+//! on, until nothing gets cheaper any more. So nothing ever has a cost because it had one
+//! last week. When a pit is empty and no town within reach sells ore, iron stops having a
+//! cost, and with it everything that hung from it.
+//!
+//! Two goods that go into each other cannot hold each other up either. Costs begin at
+//! "cannot be had" and only sink, so one of the two has to be begun without the other.
+//!
+//! Last week's costs are read in one place only: for machines and what drives them. Hands
+//! can always do without, so the worst that can come of it is a week too long of counting
+//! on a loom.
+//!
+//! **Several goods from one run.** The main product bears what the others do not bring in.
+//! Of the others each bears the part of the cost that it has in the sales, so that a
+//! founder who looks at tar and one who looks at coke see the same gain. What was never
+//! sold anywhere has no part in the sales; it bears its part of the weight, which is only a
+//! place to begin, and goes as soon as somebody pays for it.
+
+use crate::acres;
+use crate::bill::{choices, ground_for, stands_on};
+use crate::given::*;
+use crate::hands::mix;
+use crate::packed::{Flat, SCALES};
+use crate::power::{Wheels, arms};
+use crate::run::{Practice, burnt, current, has_office, office};
+use crate::sum::{Had, NEVER, Size, Sum};
+use crate::town::{Shelf, Town};
+use base::*;
+use board::CostLine;
+use facts::Task;
+use std::cell::Cell;
+
+/// Costs that sink by less than this share are left. Prices are not known as well as that.
+const STILL: f64 = 0.01;
+/// How often all recipes may be gone through again before the sum is given up. No chain is
+/// this long.
+const ROUNDS: usize = 40;
+
+/// What one measure of a good costs by the cheapest way so far.
+#[derive(Clone, Copy, Debug)]
+struct Made {
+    cost: f64,
+    recipe: Option<RecipeId>,
+    sum: Sum,
+    /// How much of a run falls on one measure.
+    share: f64,
+}
+
+pub(crate) struct Closing<'c> {
+    pub town: &'c Town<'c>,
+    had: Vec<Had>,
+    /// Sold here. Making it may cost less; buying it does not.
+    sold: Vec<bool>,
+    /// What it is usually sold for, if it is only sold out this week.
+    lately: Vec<f64>,
+    /// Somebody has reckoned with what it cost at the time.
+    read: Vec<Cell<bool>>,
+    made: Vec<Option<Made>>,
+    hours: Vec<Cell<Option<Sum>>>,
+    fires: Vec<Cell<Option<Option<(GoodId, f64, f64)>>>>,
+    years: Vec<Cell<Option<Option<Year>>>>,
+    wheels: Option<&'c Wheels>,
+    /// A kilowatt hour by bare hands.
+    arms: Option<Sum>,
+    /// Recipes that were gone through, and those to go through again.
+    seen: Vec<bool>,
+    queued: Vec<bool>,
+    later: Vec<RecipeId>,
+}
+
+/// A plant of size 1 for a year: its wear, its ground and whoever minds it.
+#[derive(Clone, Copy, Debug)]
+struct Year {
+    sum: Sum,
+    hands: f64,
+    /// Hours of overseeing and of clerking among those.
+    office: [f64; 2],
+}
+
+impl Shelf for Closing<'_> {
+    fn had(&self, good: GoodId) -> Had {
+        self.read[good.index()].set(true);
+        self.had[good.index()]
+    }
+}
+
+pub(crate) fn of_town(town: &Town) -> Vec<CostLine> {
+    let facts = town.facts();
+    let packed = town.packed;
+    let mut closing = Closing::open(town);
+    acres::reap(&mut closing);
+
+    let lying = lying(town);
+    for id in &packed.order {
+        let flat = &packed.recipes[id.index()];
+        let r = &facts.recipes[*id];
+        let here = match flat.digs {
+            None => true,
+            // A recipe for digging is written for a depth and a richness. Only what lies
+            // under this town's land counts, and only the way that is meant for it.
+            Some(ore) => lying.iter().any(|l| l.0 == ore && flat.lies.is_none_or(|at| at.holds(l.1, l.2))),
+        };
+        let known = here
+            && !r.forbidden
+            && !r.makes.is_empty()
+            && town.knows(flat.knows.of(&packed.ideas))
+            && r.plant.is_none_or(|b| town.knows(packed.builds[b.index()].knows.of(&packed.ideas)));
+        if known {
+            closing.seen[id.index()] = true;
+            closing.go_through(*id);
+        }
+    }
+    let mut at = 0;
+    while at < closing.later.len() {
+        let id = closing.later[at];
+        at += 1;
+        closing.queued[id.index()] = false;
+        closing.go_through(id);
+        if at > ROUNDS * packed.recipes.len().max(1) {
+            limit::hold("cost.whole.rounds", at as f64, 0.0, 0.0);
+            break;
+        }
+    }
+    closing.lines()
+}
+
+impl<'c> Closing<'c> {
+    fn open(town: &'c Town<'c>) -> Closing<'c> {
+        let facts = town.facts();
+        let packed = town.packed;
+        let sold: Vec<bool> = facts.goods.ids().map(|g| town.price(g).is_some()).collect();
+        let lately: Vec<f64> = facts.goods.ids().map(|g| town.lately(g).unwrap_or(NEVER)).collect();
+        let fetched = |g: GoodId| {
+            let brought = town.brought(g);
+            if brought.can() && lately[g.index()] < brought.each { Had::here(lately[g.index()]) } else { brought }
+        };
+        let had = facts.goods.ids().map(|g| town.price(g).map_or_else(|| fetched(g), Had::here)).collect();
+        fn blank<T>(n: usize) -> Vec<Cell<Option<T>>> {
+            (0..n).map(|_| Cell::new(None)).collect()
+        }
+        Closing {
+            town,
+            had,
+            sold,
+            lately,
+            read: vec![Cell::new(false); facts.goods.len()],
+            made: vec![None; facts.goods.len()],
+            hours: blank(packed.kinds.len() * SCALES.len()),
+            fires: blank(packed.fires.len()),
+            years: blank(packed.builds.len()),
+            wheels: town.wheels(),
+            arms: arms(&town.reckon(town.waiting)),
+            seen: vec![false; facts.recipes.len()],
+            queued: vec![false; facts.recipes.len()],
+            later: Vec::new(),
+        }
+    }
+
+    /// An hour of a kind of work where there is so much of it in a year.
+    pub fn hour(&self, kind: u32, scale: u8) -> Sum {
+        let cell = &self.hours[kind as usize * SCALES.len() + scale as usize];
+        if let Some(known) = cell.get() {
+            return known;
+        }
+        let by = self.town.reckon(self.town.waiting);
+        let cost = mix(&by, &self.town.packed.kinds[kind as usize], SCALES[scale as usize], self.wheels, |_, _, _| {}).cost;
+        cell.set(Some(cost));
+        cost
+    }
+
+    fn fire(&self, flat: &Flat) -> Option<(GoodId, f64, f64)> {
+        let Some(cell) = self.fires.get(flat.fire as usize) else { return None };
+        if let Some(known) = cell.get() {
+            return known;
+        }
+        let found = burnt(self.town, self, flat);
+        cell.set(Some(found));
+        found
+    }
+
+    fn year(&self, build: BuildId) -> Option<Year> {
+        let cell = &self.years[build.index()];
+        if let Some(known) = cell.get() {
+            return known;
+        }
+        let year = self.stand(build);
+        cell.set(Some(year));
+        year
+    }
+
+    fn stand(&self, id: BuildId) -> Option<Year> {
+        let town = self.town;
+        let build = &town.facts().builds[id];
+        let size = Size::new(1.0);
+        let raised = choices(self, |kind| town.hired(kind), town, id)?.by(&town.waiting);
+        let mut sum = Sum::default();
+        (sum.wear, sum.waiting) = raised.a_year(&size, &town.waiting, build.months);
+        let mut hands = 0.0;
+        let crew = town.packed.builds[id.index()].crew.of(&town.packed.work);
+        for w in crew {
+            sum += self.hour(w.kind, w.scale).times(w.hours);
+            hands += w.hours;
+        }
+        let [floor, yard] = stands_on(build, &size);
+        sum.ground = (floor + yard) * town.rent(ground_for(build.kind));
+        Some(Year { sum, hands, office: has_office(town.packed, crew, 1.0) })
+    }
+
+    /// A run at size 1 by whoever does it as well as this town can. The same sum as in
+    /// `run.rs`, from figures that were worked out once for all recipes.
+    fn run(&self, id: RecipeId) -> Option<Sum> {
+        let town = self.town;
+        let packed = town.packed;
+        let r = &town.facts().recipes[id];
+        let flat = &packed.recipes[id.index()];
+        let practice = Practice::of(&town.look, town.skill(flat.knows.of(&packed.ideas)));
+        let mut sum = Sum::default();
+        for (good, much) in &r.takes {
+            let had = self.had(*good);
+            if !had.can() {
+                return None;
+            }
+            sum.goods += much * practice.takes * (had.each - had.way);
+            sum.carriage += much * practice.takes * had.way;
+        }
+        for (good, much) in &r.wears {
+            let had = self.had(*good);
+            if !had.can() {
+                return None;
+            }
+            sum.wear += much * (had.each - had.way);
+            sum.carriage += much * had.way;
+        }
+        if flat.heat_mj > 0.0 {
+            let (_, each, way) = self.fire(flat)?;
+            sum.fuel += flat.heat_mj * (each - way);
+            sum.carriage += flat.heat_mj * way;
+        }
+        if flat.current_kwh > 0.0 {
+            sum.fuel += current(town, self)?.1 * flat.current_kwh / 1000.0;
+        }
+        if flat.kwh > 0.0 {
+            let turn = if flat.home { self.arms? } else { self.wheels?.cost };
+            sum += turn.times(flat.kwh);
+        }
+        let office_hour = |task: Task| if task == Task::Clerking { town.sheet.office } else { 1.0 };
+        let mut hours = 0.0;
+        for w in flat.work.of(&packed.work) {
+            let much = w.hours * practice.hours;
+            sum += self.hour(w.kind, w.scale).times(much * office_hour(packed.kinds[w.kind as usize].task));
+            hours += much;
+        }
+        let mut lies = r.days;
+        let mut plant = Sum::default();
+        if let Some(build) = r.plant {
+            let year = self.year(build)?;
+            plant = year.sum.times(1.0 / flat.runs);
+            let hands = (hours * flat.runs + year.hands) / town.look.given(&YEAR_HOURS).max(1.0);
+            let [judging, clerking] = office(town, hands, flat.moves_t * flat.runs, year.office);
+            for (task, much) in [(Task::Judging, judging), (Task::Clerking, clerking)] {
+                if let Some(who) = packed.usual[task as usize] {
+                    sum += self.hour(packed.general(who, task), 0).times(much / flat.runs * office_hour(task));
+                }
+            }
+            lies += town.look.given(&LIES);
+        }
+        sum.waiting += sum.paid() * town.waiting.rate * lies / calendar::DAYS_IN_YEAR as f64;
+        sum += plant;
+        Some(sum)
+    }
+
+    fn go_through(&mut self, id: RecipeId) {
+        if let Some(sum) = self.run(id) {
+            let facts = self.town.facts();
+            self.offer(&facts.recipes[id].makes, true, sum, Some(id));
+        }
+    }
+
+    /// Something can be had for so much, with other things beside it. `named` says that
+    /// the first is what it is done for.
+    pub fn offer(&mut self, gives: &[(GoodId, f64)], named: bool, sum: Sum, recipe: Option<RecipeId>) {
+        let town = self.town;
+        let all = sum.total();
+        if !all.is_finite() || all <= 0.0 || gives.is_empty() {
+            return;
+        }
+        let brings = |g: &(GoodId, f64)| g.1 * town.fetches(g.0);
+        let weighs = |g: &(GoodId, f64)| g.1 * town.facts().goods[g.0].weight_t;
+        let from = if named { 1 } else { 0 };
+        let beside: f64 = gives[from..].iter().map(brings).sum();
+        let left = (all - beside).max(0.0);
+        // What the main product is worth in this sum: its price, or else what is left for it
+        // to bear.
+        let main = if named { Some(brings(&gives[0])).filter(|b| *b > 0.0).unwrap_or(left) } else { 0.0 };
+        let weight: f64 = gives.iter().map(weighs).sum();
+        for (n, one) in gives.iter().enumerate().filter(|(_, g)| g.1 > 0.0) {
+            let bears = if n < from {
+                left
+            } else if brings(one) > 0.0 {
+                all * brings(one) / (main + beside)
+            } else if weight > 0.0 && weighs(one) > 0.0 {
+                all * weighs(one) / weight
+            } else {
+                continue;
+            };
+            let cost = (bears / one.1).max(town.least(one.0));
+            self.sinks(one.0, Made { cost, recipe, sum: sum.times(cost / all), share: cost / all });
+        }
+    }
+
+    fn sinks(&mut self, good: GoodId, made: Made) {
+        let at = good.index();
+        if self.made[at].is_some_and(|m| m.cost <= made.cost) {
+            return;
+        }
+        self.made[at] = Some(made);
+        let before = self.had[at].each;
+        let now = made.cost.min(self.lately[at]);
+        if self.sold[at] || now >= before {
+            return;
+        }
+        self.had[at] = Had::here(now);
+        let sank = !before.is_finite() || before - now > STILL * before;
+        if sank && self.read[at].get() {
+            self.tell(good);
+        }
+    }
+
+    /// Whoever reckoned with a dearer one reckons again.
+    fn tell(&mut self, good: GoodId) {
+        let facts = self.town.facts();
+        let packed = self.town.packed;
+        if facts.goods[good].burns.is_some() {
+            self.fires.iter().for_each(|f| f.set(None));
+        }
+        for id in &facts.find.used_by[good] {
+            self.again(*id);
+        }
+        for build in &packed.built_of[good.index()] {
+            self.years[build.index()].set(None);
+            for id in &packed.done_in[build.index()] {
+                self.again(*id);
+            }
+        }
+        if packed.current.contains(&good) {
+            for id in facts.recipes.ids().filter(|id| packed.recipes[id.index()].current_kwh > 0.0) {
+                self.again(id);
+            }
+        }
+    }
+
+    fn again(&mut self, id: RecipeId) {
+        let at = id.index();
+        if self.seen[at] && !self.queued[at] {
+            self.queued[at] = true;
+            self.later.push(id);
+        }
+    }
+
+    fn lines(&self) -> Vec<CostLine> {
+        let town = self.town;
+        let facts = town.facts();
+        // Hours of common work in a pound's worth of things here, by last week's page. At
+        // the very beginning everything is taken to be work, and each week the ground and
+        // the waiting in it drop out a step further down the chain.
+        let (hours, pounds) = facts.goods.ids().fold((0.0, 0.0), |(h, p), g| {
+            let (hours, own) = (town.hours_in(g), town.own(g));
+            if hours > 0.0 && own.is_finite() && own > 0.0 { (h + hours / own, p + 1.0) } else { (h, p) }
+        });
+        let a_pound = if pounds > 0.0 { hours / pounds } else { 1.0 / town.sheet.common };
+        let hours_in = |good: GoodId| {
+            let known = town.hours_in(good);
+            if known > 0.0 { known } else { self.had[good.index()].each * a_pound }
+        };
+        let line = |made: &Option<Made>| {
+            let Some(m) = made else { return CostLine::default() };
+            let goods = match m.recipe {
+                Some(id) => facts.recipes[id].takes.iter().map(|(g, n)| n * hours_in(*g)).sum::<f64>() * m.share,
+                None => m.sum.goods * a_pound,
+            };
+            let bought = (m.sum.fuel + m.sum.wear + m.sum.carriage) * a_pound;
+            CostLine {
+                cost: Some(Price::from_f64(m.cost)),
+                recipe: m.recipe,
+                parts: m.sum.parts(),
+                hours: (goods + bought + m.sum.wages / town.sheet.common) as f32,
+            }
+        };
+        self.made.iter().map(line).collect()
+    }
+}
+
+/// The ore that is known of under this town's land and round it: which, how deep where it
+/// is nearest, and how rich what is left of it.
+fn lying(town: &Town) -> Vec<(OreId, f64, f64)> {
+    let look = &town.look;
+    let Some(here) = look.board.towns.get(town.id) else { return Vec::new() };
+    // As if its land were round, and somewhat further.
+    let reach_m = maths::sqrt(here.area_km2.max(1.0) as f64 / maths::PI) * 1000.0 * look.given(&DIGS_TO);
+    let mut found = Vec::new();
+    for (id, line) in look.board.lodes.iter() {
+        if line.found.is_none() || line.known_t <= 0.0 {
+            continue;
+        }
+        let Some(lode) = look.land.beds.get(id) else { continue };
+        let nearest = lode.edge.0.iter().map(|s| (s.far(here.middle), *s)).fold((NEVER, here.middle), |a, b| if b.0 < a.0 { b } else { a });
+        let at = if lode.edge.holds(here.middle) {
+            here.middle
+        } else if nearest.0 <= reach_m {
+            nearest.1
+        } else {
+            continue;
+        };
+        let Some(depth) = look.land.lode_top_m(id, at) else { continue };
+        // The best of what is left. Whoever digs takes that first.
+        if let Some((_, grade)) = lode.left.iter().zip(lode.bed.grade).find(|(left, _)| left.is_some()) {
+            found.push((lode.bed.ore, depth, grade as f64));
+        }
+    }
+    found
+}

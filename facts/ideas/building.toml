@@ -1,0 +1,67 @@
+# How to build higher, quicker and warmer.
+# How these entries are meant is written at the top of `power.toml`.
+
+[[idea]]
+key = "lift"
+branch = "building"
+year = 1857
+after = ["wire_rope"]
+in_use = [["wrought_iron", "steel"], ["steam_engine", "electric_motor"]]
+craft = "tall_building"
+wikipedia = "Elevator"
+mark = "unchecked"
+source = "From memory: Otis, for passengers, 1857."
+
+[[idea]]
+key = "cavity_wall"
+branch = "building"
+year = 1870
+in_use = [["bricks"], ["cast_iron", "wrought_iron", "iron_wire"]]
+craft = "walls"
+wikipedia = "Cavity wall"
+mark = "unchecked"
+source = "From memory: Two leaves with iron ties, in English houses near the coast from about 1870."
+
+[[idea]]
+key = "steel_frame"
+branch = "building"
+year = 1890
+after = ["cheap_steel"]
+in_use = [["steel", "steel_beams"]]
+craft = "tall_building"
+wikipedia = "Steel frame"
+mark = "unchecked"
+source = "From memory: Chicago, 1885 to 1890."
+
+[[idea]]
+key = "reinforced_concrete"
+branch = "building"
+year = 1900
+after = ["cement"]
+in_use = [["cement"], ["steel", "wrought_iron", "iron_wire"]]
+craft = "concrete"
+wikipedia = "Reinforced concrete"
+mark = "unchecked"
+source = "From memory: Hennebique, 1892 and after."
+
+[[idea]]
+key = "prefabrication"
+branch = "building"
+year = 1949
+after = ["reinforced_concrete"]
+in_use = [["cement", "concrete_parts"], ["steel", "crane"]]
+craft = "concrete"
+wikipedia = "Prefabrication"
+mark = "unchecked"
+source = "From memory: Camus's wall panels in France, about 1949."
+
+[[idea]]
+key = "warm_sealed_house"
+branch = "building"
+year = 1991
+after = ["glass_wool"]
+in_use = [["glass_wool", "polyethylene"], ["glass"]]
+craft = "walls"
+wikipedia = "Passive house"
+mark = "unchecked"
+source = "From memory: The first passive house, at Darmstadt, 1991."

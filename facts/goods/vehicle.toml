@@ -1,0 +1,1058 @@
+# Vehicles and vessels (design pages 7 and 8). How hours, weights and runs are meant stands at
+# the head of machine.toml. What each carries, how fast, with whom and on what feed or fuel
+# stands with the ways it moves on, in facts/ways.toml.
+#
+# One piece is one size. A lorry here weighs four tonnes empty and carries five; an
+# articulated one of forty tonnes is counted as three of them, a tram as a twelfth of a train,
+# a tanker as two motor ships. ways.toml says so at each carrier, by a shorter or longer life.
+#
+# Iron and steel hulls are given to the fitter's trade, though platers and riveters were a
+# trade of their own; under `smith` a steam hammer would have taken half of their work.
+#
+# `uses` of what a household owns is for a year, at the kilometres named in the source.
+
+# ================================================================ drawn by animals, wind or water
+
+[[good]]
+key = "cart"
+family = "vehicle"
+measure = "piece"
+weight_kg = 500
+bulk_m3 = 5
+travels = "loose"
+lasts_years = 12
+common = 1000
+wikipedia = "Cart"
+mark = "unchecked"
+source = "from memory: a two-wheeled cart for one horse and a tonne; a road wagon counts as two and a half"
+
+[[recipe]]
+key = "cart.wheelwright"
+makes = { cart = 1 }
+takes = { timber = 0.75, wrought_iron = 0.07 }
+hours = { tending = 230 }
+craft = "carpenter"
+heat_mj = 500
+heat_c = 1000
+fuels = ["charcoal", "coke", "coal", "firewood"]
+wears = { tools = 0.0012 }
+days = 60
+at_home = true
+mark = "unchecked"
+source = "from memory: 8 to 12 pounds in 1790; the pair of wheels is most of it"
+
+[[recipe]]
+key = "cart.shop"
+makes = { cart = 1 }
+takes = { sawn_timber = 0.85, wrought_iron = 0.09 }
+hours = { tending = 170 }
+craft = "carpenter"
+heat_mj = 400
+heat_c = 1000
+fuels = ["charcoal", "coke", "coal"]
+plant = "wagon_works"
+runs_a_year = 290
+wears = { tools = 0.0009 }
+days = 40
+mark = "unchecked"
+source = "from memory: wheelwright and smith under one roof"
+
+[[recipe]]
+key = "cart.tyred"
+makes = { cart = 1 }
+takes = { steel = 0.36, sawn_timber = 0.2, natural_rubber = 0.05 }
+hours = { tending = 60 }
+craft = "machine_hand"
+plant = "wagon_works"
+runs_a_year = 830
+wears = { tools = 0.0003 }
+knows = ["cheap_steel", "air_tyres"]
+mark = "unchecked"
+source = "from memory: a farm cart on old lorry wheels"
+
+[[good]]
+key = "coach"
+family = "vehicle"
+measure = "piece"
+weight_kg = 1000
+bulk_m3 = 14
+travels = "loose"
+serves = { getting_about = 9 }
+lasts_years = 12
+uses = { hay = 6, oats = 3.5, horses = 0.25 }
+novelty = true
+common = 1700
+wikipedia = "Coach (carriage)"
+mark = "unchecked"
+source = "from memory: four inside and some on the roof; 3,000 km a year with three people, a pair of horses kept for it"
+
+[[recipe]]
+key = "coach.by_hand"
+makes = { coach = 1 }
+takes = { timber = 0.95, wrought_iron = 0.38, leather = 0.07, glass = 0.015, woollen_cloth = 0.01, brass = 0.015 }
+hours = { tending = 3200, judging = 60 }
+craft = "carpenter"
+heat_mj = 2500
+heat_c = 1000
+fuels = ["charcoal", "coke", "coal"]
+wears = { tools = 0.016 }
+days = 200
+at_home = true
+mark = "unchecked"
+source = "from memory: 100 pounds and more in 1750, mostly hands"
+
+[[recipe]]
+key = "coach.sprung"
+makes = { coach = 1 }
+takes = { sawn_timber = 1.0, wrought_iron = 0.35, leather = 0.06, glass = 0.02, woollen_cloth = 0.01, brass = 0.02, paint = 0.01 }
+asks = { spring_vehicle = 4 }
+hours = { tending = 2000, judging = 40 }
+craft = "carpenter"
+heat_mj = 2000
+heat_c = 1000
+fuels = ["charcoal", "coke", "coal"]
+plant = "wagon_works"
+runs_a_year = 25
+wears = { tools = 0.01 }
+days = 120
+mark = "unchecked"
+source = "from memory: a mail coach of 1800 on steel springs"
+
+[[good]]
+key = "barge"
+family = "vehicle"
+measure = "piece"
+weight_kg = 9000
+bulk_m3 = 90
+travels = "loose"
+lasts_years = 30
+common = 1500
+wikipedia = "Narrowboat"
+mark = "unchecked"
+source = "from memory: a narrow boat 21 m long that carries 25 tonnes; a broad barge counts as two or three"
+
+[[recipe]]
+key = "barge.by_the_water"
+makes = { barge = 1 }
+takes = { timber = 15, wrought_iron = 0.5, hemp = 0.12, tallow = 0.1 }
+hours = { tending = 2600, judging = 60 }
+craft = "carpenter"
+moves = [{ tonnes = 11, along_m = 100, up_m = 1 }]
+wears = { tools = 0.013 }
+days = 150
+at_home = true
+mark = "unchecked"
+source = "from memory: built on the bank by a carpenter and two men"
+
+[[recipe]]
+key = "barge.yard"
+makes = { barge = 1 }
+takes = { timber = 14, wrought_iron = 0.7, hemp = 0.12, coal_tar = 0.2 }
+hours = { tending = 1900, judging = 40 }
+craft = "carpenter"
+moves = [{ tonnes = 11, along_m = 100, up_m = 1 }]
+plant = "shipyard"
+runs_a_year = 260
+wears = { tools = 0.01 }
+days = 100
+knows = ["gasworks"]
+mark = "unchecked"
+source = "from memory: 100 to 150 pounds about 1830"
+
+[[recipe]]
+key = "barge.steel"
+makes = { barge = 1 }
+takes = { steel = 9.3, paint = 0.08 }
+hours = { tending = 1100, judging = 30 }
+craft = "machine_hand"
+moves = [{ tonnes = 9.5, along_m = 150, up_m = 2 }]
+plant = "shipyard"
+runs_a_year = 440
+wears = { tools = 0.006 }
+days = 40
+knows = ["iron_screw_steamer", "cheap_steel"]
+mark = "unchecked"
+source = "from memory: plates riveted, later welded"
+
+[[good]]
+key = "sailing_ship"
+family = "vehicle"
+measure = "piece"
+weight_kg = 220000
+bulk_m3 = 1500
+travels = "loose"
+lasts_years = 22
+common = 1600
+wikipedia = "Brig"
+mark = "unchecked"
+source = "from memory: a collier brig that carries 300 tonnes with ten hands"
+
+[[recipe]]
+key = "sailing_ship.beach"
+makes = { sailing_ship = 1 }
+takes = { timber = 380, wrought_iron = 11, canvas = 2.2, rope = 9, hemp = 2, tallow = 1 }
+hours = { tending = 78000, judging = 2500 }
+craft = "carpenter"
+moves = [{ tonnes = 290, along_m = 120, up_m = 4 }]
+wears = { tools = 0.4 }
+days = 400
+at_home = true
+mark = "unchecked"
+source = "from memory: ships were built on open beaches"
+
+[[recipe]]
+key = "sailing_ship.oak"
+makes = { sailing_ship = 1 }
+takes = { timber = 360, wrought_iron = 13, copper = 2, canvas = 2.2, rope = 9, hemp = 2 }
+hours = { tending = 58000, judging = 2000 }
+craft = "carpenter"
+moves = [{ tonnes = 280, along_m = 150, up_m = 4 }]
+plant = "shipyard"
+runs_a_year = 8.3
+wears = { tools = 0.3 }
+days = 300
+mark = "unchecked"
+source = "from memory: 8 to 12 pounds a ton of burden"
+
+[[recipe]]
+key = "sailing_ship.iron"
+makes = { sailing_ship = 1 }
+takes = { wrought_iron = 185, timber = 60, iron_wire = 7, canvas = 2.2, rope = 3, paint = 1 }
+hours = { tending = 52000, judging = 2500 }
+craft = "fitter"
+moves = [{ tonnes = 245, along_m = 200, up_m = 5 }]
+plant = "shipyard"
+runs_a_year = 9.2
+wears = { tools = 0.3 }
+days = 250
+knows = ["iron_screw_steamer"]
+mark = "unchecked"
+source = "from memory"
+
+[[good]]
+key = "fishing_boat"
+family = "vehicle"
+measure = "piece"
+weight_kg = 6000
+bulk_m3 = 60
+travels = "loose"
+lasts_years = 20
+common = 1000
+wikipedia = "Fishing vessel"
+mark = "unchecked"
+source = "from memory: a decked boat of 11 m for four or five hands, nets and lines included"
+
+[[recipe]]
+key = "fishing_boat.beach"
+makes = { fishing_boat = 1 }
+takes = { timber = 9, wrought_iron = 0.35, canvas = 0.12, rope = 0.3, hemp = 0.3 }
+hours = { tending = 2400, judging = 40 }
+craft = "carpenter"
+moves = [{ tonnes = 7, along_m = 80, up_m = 1 }]
+wears = { tools = 0.012 }
+days = 120
+at_home = true
+mark = "unchecked"
+source = "from memory"
+
+[[recipe]]
+key = "fishing_boat.motor"
+makes = { fishing_boat = 1 }
+takes = { steel = 5.4, sawn_timber = 0.8, diesel_engine = 0.8, copper_wire = 0.05, rope = 0.2, paint = 0.05 }
+hours = { tending = 1500, judging = 40 }
+craft = "machine_hand"
+moves = [{ tonnes = 7, along_m = 150, up_m = 2 }]
+plant = "shipyard"
+runs_a_year = 320
+wears = { tools = 0.008 }
+days = 60
+knows = ["diesel_engine", "motor_ship"]
+mark = "unchecked"
+source = "from memory: catches several times as much with as many hands"
+
+# ================================================================ rails
+
+[[good]]
+key = "steam_locomotive"
+family = "vehicle"
+measure = "piece"
+weight_kg = 40000
+bulk_m3 = 110
+travels = "loose"
+lasts_years = 30
+common = 1840
+wikipedia = "Steam locomotive"
+mark = "unchecked"
+source = "from memory: a goods engine of 1860 with its tender; those of 1830 weighed a quarter, those of 1940 three times as much, and are counted so"
+
+[[recipe]]
+key = "steam_locomotive.iron"
+makes = { steam_locomotive = 1 }
+takes = { wrought_iron = 25, cast_iron = 11, copper = 1.8, brass = 1.0, sawn_timber = 2, steel = 0.8 }
+asks = { boiler_locomotive = 1, shaft_engine = 4, spring_vehicle = 12, edge_lathe = 20 }
+hours = { tending = 65000, judging = 2200 }
+craft = "fitter"
+moves = [{ tonnes = 42, along_m = 400, up_m = 5 }]
+plant = "engine_works"
+runs_a_year = 3.7
+wears = { tools = 0.33 }
+days = 200
+knows = ["steam_railway"]
+mark = "unchecked"
+source = "from memory: 2,000 to 2,500 pounds in 1850, some two fifths of it hands, who had lathes already"
+
+[[recipe]]
+key = "steam_locomotive.steel"
+makes = { steam_locomotive = 1 }
+takes = { steel = 28, cast_iron = 10, copper = 1.2, brass = 0.8, sawn_timber = 1 }
+asks = { boiler_locomotive = 1, shaft_engine = 4, spring_vehicle = 12, edge_lathe = 20 }
+hours = { tending = 48000, judging = 1500 }
+craft = "fitter"
+moves = [{ tonnes = 42, along_m = 400, up_m = 5 }]
+plant = "engine_works"
+runs_a_year = 5.1
+wears = { tools = 0.24 }
+days = 120
+knows = ["steam_railway", "machine_shop", "cheap_steel"]
+mark = "unchecked"
+source = "from memory"
+
+[[good]]
+key = "railway_wagon"
+family = "vehicle"
+measure = "piece"
+weight_kg = 7000
+bulk_m3 = 45
+travels = "loose"
+lasts_years = 30
+common = 1840
+wikipedia = "Goods wagon"
+mark = "unchecked"
+source = "from memory: a wagon of four wheels for 10 tonnes; a carriage counts as four, a modern wagon of eight wheels as three"
+
+[[recipe]]
+key = "railway_wagon.wood"
+makes = { railway_wagon = 1 }
+takes = { sawn_timber = 3.8, wrought_iron = 2.5, cast_iron = 2.8 }
+asks = { spring_vehicle = 4 }
+hours = { tending = 1000, judging = 13 }
+craft = "carpenter"
+moves = [{ tonnes = 7.3, along_m = 250, up_m = 3 }]
+plant = "wagon_works"
+runs_a_year = 49
+wears = { tools = 0.005 }
+days = 30
+knows = ["steam_railway"]
+mark = "unchecked"
+source = "from memory: 60 to 100 pounds"
+
+[[recipe]]
+key = "railway_wagon.steel"
+makes = { railway_wagon = 1 }
+takes = { steel = 5.7, cast_iron = 1.6, paint = 0.03 }
+asks = { spring_vehicle = 4 }
+hours = { tending = 900, judging = 9.1 }
+craft = "machine_hand"
+moves = [{ tonnes = 7.3, along_m = 300, up_m = 3 }]
+plant = "wagon_works"
+runs_a_year = 55
+wears = { tools = 0.0045 }
+days = 15
+knows = ["steam_railway", "cheap_steel"]
+mark = "unchecked"
+source = "from memory"
+
+[[good]]
+key = "electric_train"
+family = "vehicle"
+measure = "piece"
+weight_kg = 160000
+bulk_m3 = 1100
+travels = "loose"
+lasts_years = 32
+common = 1900
+wikipedia = "Electric multiple unit"
+mark = "unchecked"
+source = "from memory: four coaches with motors under the floor, 1,500 kW, 280 seats; a tram counts as a twelfth, an electric locomotive as a half"
+
+[[recipe]]
+key = "electric_train.steel"
+makes = { electric_train = 1 }
+takes = { steel = 112, cast_iron = 28, copper_wire = 9, sawn_timber = 18, glass = 4, woollen_cloth = 0.6, transformer = 2, paint = 1 }
+asks = { spring_vehicle = 64, edge_lathe = 40 }
+hours = { tending = 180000, judging = 9500 }
+craft = "fitter"
+moves = [{ tonnes = 168, along_m = 500, up_m = 5 }]
+plant = "wagon_works"
+runs_a_year = 0.26
+wears = { tools = 0.9 }
+days = 200
+knows = ["electric_tram"]
+mark = "unchecked"
+source = "from memory: about 1,100 hours a tonne by hand; the motors are in the steel, the iron and the wire"
+
+[[recipe]]
+key = "electric_train.light"
+makes = { electric_train = 1 }
+takes = { aluminium = 42, steel = 92, cast_iron = 14, copper_wire = 8, glass = 5, polyester = 3, pvc = 3, transformer = 2, transistor = 4000, microprocessor = 60 }
+asks = { spring_vehicle = 32, edge_fast = 40 }
+hours = { tending = 190000, judging = 17000 }
+craft = "fitter"
+moves = [{ tonnes = 168, along_m = 500, up_m = 5 }]
+plant = "wagon_works"
+runs_a_year = 0.24
+wears = { tools = 0.95 }
+days = 200
+knows = ["electric_locomotive", "microprocessor", "aluminium_electric"]
+mark = "unchecked"
+source = "from memory"
+
+[[good]]
+key = "diesel_locomotive"
+family = "vehicle"
+measure = "piece"
+weight_kg = 110000
+bulk_m3 = 220
+travels = "loose"
+lasts_years = 30
+common = 1955
+wikipedia = "Diesel locomotive"
+mark = "unchecked"
+source = "from memory: 2,000 kW, six driven axles, dynamo and motors"
+
+[[recipe]]
+key = "diesel_locomotive.works"
+makes = { diesel_locomotive = 1 }
+takes = { steel = 72, cast_iron = 14, copper_wire = 7, diesel_engine = 14, dynamo = 2, lead_battery = 20, paint = 0.3 }
+asks = { spring_vehicle = 24, edge_fast = 30 }
+hours = { tending = 80000, judging = 3100 }
+craft = "fitter"
+moves = [{ tonnes = 114, along_m = 500, up_m = 5 }]
+plant = "engine_works"
+runs_a_year = 3
+wears = { tools = 0.4 }
+days = 120
+knows = ["diesel_engine", "electric_locomotive"]
+mark = "unchecked"
+source = "from memory"
+
+# ================================================================ ships with engines
+
+[[good]]
+key = "steamship"
+family = "vehicle"
+measure = "piece"
+weight_kg = 1200000
+bulk_m3 = 9000
+travels = "loose"
+lasts_years = 25
+common = 1860
+wikipedia = "Steamship"
+mark = "unchecked"
+source = "from memory: carries 2,000 tonnes at 9 knots; a tramp of 1910 counts as three"
+
+[[recipe]]
+key = "steamship.paddles"
+makes = { steamship = 1 }
+takes = { timber = 1450, wrought_iron = 160, cast_iron = 130, copper = 22, brass = 6, rope = 12, canvas = 3 }
+asks = { boiler_engine = 40, shaft_engine = 10 }
+hours = { tending = 520000, judging = 18000 }
+craft = "carpenter"
+moves = [{ tonnes = 1350, along_m = 250, up_m = 6 }]
+plant = "shipyard"
+runs_a_year = 0.93
+wears = { tools = 2.6 }
+days = 500
+knows = ["steamer"]
+mark = "unchecked"
+source = "from memory: about the size of the Great Western of 1838, wood with paddles"
+
+[[recipe]]
+key = "steamship.iron"
+makes = { steamship = 1 }
+takes = { wrought_iron = 1040, cast_iron = 140, copper = 8, brass = 12, sawn_timber = 160, rope = 6, paint = 6 }
+asks = { boiler_engine = 40, shaft_engine = 10 }
+hours = { tending = 500000, judging = 19000 }
+craft = "fitter"
+moves = [{ tonnes = 1310, along_m = 300, up_m = 7 }]
+plant = "shipyard"
+runs_a_year = 0.96
+wears = { tools = 2.5 }
+days = 400
+knows = ["iron_screw_steamer"]
+mark = "unchecked"
+source = "from memory: some 400 hours a tonne of hull and engine"
+
+[[recipe]]
+key = "steamship.steel"
+makes = { steamship = 1 }
+takes = { steel = 1080, cast_iron = 120, brass = 12, sawn_timber = 90, rope = 5, paint = 8 }
+asks = { boiler_engine = 40, shaft_engine = 10 }
+hours = { tending = 270000, judging = 12000 }
+craft = "fitter"
+moves = [{ tonnes = 1280, along_m = 300, up_m = 7 }]
+plant = "shipyard"
+runs_a_year = 1.8
+wears = { tools = 1.4 }
+days = 250
+knows = ["iron_screw_steamer", "cheap_steel"]
+mark = "unchecked"
+source = "from memory: 5 to 7 pounds a ton of cargo about 1900"
+
+[[good]]
+key = "motor_ship"
+family = "vehicle"
+measure = "piece"
+weight_kg = 3500000
+bulk_m3 = 25000
+travels = "loose"
+lasts_years = 24
+common = 1930
+wikipedia = "Motor ship"
+mark = "unchecked"
+source = "from memory: carries 10,000 tonnes at 14 knots with 4,000 kW"
+
+[[recipe]]
+key = "motor_ship.riveted"
+makes = { motor_ship = 1 }
+takes = { steel = 3350, cast_iron = 180, diesel_engine = 40, copper_wire = 14, brass = 20, sawn_timber = 120, paint = 25 }
+asks = { edge_lathe = 200, shaft_engine = 30 }
+hours = { tending = 760000, judging = 40000 }
+craft = "fitter"
+moves = [{ tonnes = 3650, along_m = 400, up_m = 10 }]
+plant = "shipyard"
+runs_a_year = 0.62
+wears = { tools = 3.8 }
+days = 300
+knows = ["motor_ship"]
+mark = "unchecked"
+source = "from memory: 200 hours a tonne of steel"
+
+[[recipe]]
+key = "motor_ship.welded"
+makes = { motor_ship = 1 }
+takes = { steel = 3400, cast_iron = 120, diesel_engine = 60, copper_wire = 25, brass = 12, paint = 30, microprocessor = 100 }
+asks = { edge_fast = 200, shaft_engine = 30 }
+hours = { tending = 420000, judging = 30000 }
+craft = "machine_hand"
+moves = [{ tonnes = 3650, along_m = 500, up_m = 12 }]
+electric_kwh = 700000
+plant = "shipyard"
+runs_a_year = 1.1
+wears = { tools = 2 }
+days = 200
+knows = ["motor_ship", "prefabrication", "microprocessor"]
+mark = "unchecked"
+source = "from memory: put together of welded blocks under cranes"
+
+[[good]]
+key = "container_ship"
+family = "vehicle"
+measure = "piece"
+weight_kg = 18000000
+bulk_m3 = 140000
+travels = "loose"
+lasts_years = 25
+common = 1970
+wikipedia = "Container ship"
+mark = "unchecked"
+source = "from memory: 4,000 boxes, 45,000 tonnes, 35,000 kW; half as many boxes again on shore are in the weight"
+
+[[recipe]]
+key = "container_ship.blocks"
+makes = { container_ship = 1 }
+takes = { steel = 17900, cast_iron = 300, diesel_engine = 300, copper_wire = 120, brass = 60, paint = 160, microprocessor = 300 }
+asks = { edge_fast = 800, shaft_engine = 120 }
+hours = { tending = 1500000, judging = 90000 }
+craft = "machine_hand"
+moves = [{ tonnes = 18800, along_m = 600, up_m = 18 }]
+electric_kwh = 3000000
+plant = "shipyard"
+runs_a_year = 0.31
+wears = { tools = 7 }
+days = 300
+knows = ["container", "motor_ship"]
+mark = "unchecked"
+source = "from memory: 80 hours a tonne, as in yards of 1980"
+
+# ================================================================ roads after the horse
+
+[[good]]
+key = "bicycle"
+family = "vehicle"
+measure = "piece"
+weight_kg = 14
+bulk_m3 = 0.4
+travels = "boxed"
+serves = { getting_about = 2.5 }
+lasts_years = 15
+novelty = true
+common = 1895
+wikipedia = "Safety bicycle"
+mark = "unchecked"
+source = "from memory: 2,500 km a year for somebody who rides to work"
+
+[[recipe]]
+key = "bicycle.steel"
+makes = { bicycle = 1 }
+takes = { steel = 0.0135, natural_rubber = 0.0016, leather = 0.0004, paint = 0.0002 }
+hours = { tending = 140, judging = 0.78 }
+craft = "machine_hand"
+plant = "machine_shop"
+runs_a_year = 710
+wears = { tools = 0.0007 }
+knows = ["safety_bicycle", "vulcanising"]
+mark = "unchecked"
+source = "from memory: 10 to 20 pounds in 1895"
+
+[[recipe]]
+key = "bicycle.oil_rubber"
+makes = { bicycle = 1 }
+takes = { steel = 0.0095, aluminium = 0.004, synthetic_rubber = 0.0014, polyethylene = 0.0004, paint = 0.0002 }
+hours = { tending = 60, judging = 0.35 }
+craft = "machine_hand"
+plant = "appliance_works"
+runs_a_year = 25000
+wears = { tools = 0.0003 }
+knows = ["safety_bicycle", "synthetic_rubber", "aluminium_electric"]
+mark = "unchecked"
+source = "from memory"
+
+[[good]]
+key = "motor_car"
+family = "vehicle"
+measure = "piece"
+weight_kg = 900
+bulk_m3 = 9
+travels = "loose"
+serves = { getting_about = 11 }
+lasts_years = 8
+uses = { petrol = 0.75, lubricating_oil = 0.03, natural_rubber = 0.02 }
+novelty = true
+common = 1910
+wikipedia = "Brass Era car"
+mark = "unchecked"
+source = "from memory: built one by one; 6,000 km a year with nearly two people, 0.12 kg of petrol a km"
+
+[[recipe]]
+key = "motor_car.fitted"
+makes = { motor_car = 1 }
+takes = { steel = 0.42, cast_iron = 0.08, brass = 0.03, sawn_timber = 0.25, natural_rubber = 0.045, leather = 0.02, glass = 0.01, petrol_engine = 1, paint = 0.005 }
+asks = { spring_vehicle = 4, edge_lathe = 2 }
+hours = { tending = 6000, judging = 130 }
+craft = "fitter"
+moves = [{ tonnes = 0.95, along_m = 300, up_m = 4 }]
+plant = "engine_works"
+runs_a_year = 41
+wears = { tools = 0.03 }
+days = 60
+knows = ["motor_vehicle"]
+mark = "unchecked"
+source = "from memory: 300 to 1,000 pounds before 1910"
+
+[[good]]
+key = "line_built_car"
+family = "vehicle"
+measure = "piece"
+weight_kg = 1000
+bulk_m3 = 10
+travels = "loose"
+serves = { getting_about = 16 }
+lasts_years = 10
+uses = { petrol = 0.95, lubricating_oil = 0.025, natural_rubber = 0.012 }
+novelty = true
+common = 1925
+wikipedia = "Ford Model A (1927–1931)"
+mark = "unchecked"
+source = "from memory: 9,000 km a year with nearly two people, 0.1 kg of petrol a km"
+
+[[recipe]]
+key = "line_built_car.line"
+makes = { line_built_car = 1 }
+takes = { steel = 0.66, cast_iron = 0.05, natural_rubber = 0.045, glass = 0.03, petrol_engine = 1, lead_battery = 1, copper_wire = 0.006, woollen_cloth = 0.01, sawn_timber = 0.04, paint = 0.01 }
+asks = { spring_vehicle = 4, edge_fast = 1 }
+hours = { tending = 1050, judging = 9.9 }
+craft = "machine_hand"
+moves = [{ tonnes = 1.05, along_m = 500, up_m = 6 }]
+plant = "car_factory"
+runs_a_year = 2800
+power_kwh = 700
+wears = { tools = 0.0053 }
+days = 4
+knows = ["motor_vehicle", "moving_line"]
+mark = "unchecked"
+source = "from memory: parts that need no filing; Ford's works took some 200 hours a car in 1925 with every helper"
+
+[[recipe]]
+key = "line_built_car.oil_rubber"
+makes = { line_built_car = 1 }
+takes = { steel = 0.7, cast_iron = 0.03, synthetic_rubber = 0.045, glass = 0.03, petrol_engine = 1, lead_battery = 1, copper_wire = 0.01, pvc = 0.02, polyester = 0.01, paint = 0.012 }
+asks = { spring_vehicle = 4, edge_fast = 1 }
+hours = { tending = 950, judging = 9.8 }
+craft = "machine_hand"
+moves = [{ tonnes = 1.05, along_m = 500, up_m = 6 }]
+plant = "car_factory"
+runs_a_year = 3100
+power_kwh = 1200
+wears = { tools = 0.0048 }
+days = 3
+knows = ["motor_vehicle", "moving_line", "synthetic_rubber", "plastics"]
+mark = "unchecked"
+source = "from memory: a small car of 1960"
+
+[[good]]
+key = "modern_car"
+family = "vehicle"
+measure = "piece"
+weight_kg = 1350
+bulk_m3 = 12
+travels = "loose"
+serves = { getting_about = 20 }
+lasts_years = 14
+uses = { petrol = 0.65, lubricating_oil = 0.004, synthetic_rubber = 0.009 }
+novelty = true
+common = 1990
+wikipedia = "Volkswagen Golf Mk3"
+mark = "unchecked"
+source = "from memory: 13,000 km a year with a person and a half, 0.05 kg of petrol a km; safer, warmer and quieter than it says here"
+
+[[recipe]]
+key = "modern_car.works"
+makes = { modern_car = 1 }
+takes = { steel = 0.78, aluminium = 0.1, synthetic_rubber = 0.06, glass = 0.035, polyethylene = 0.11, pvc = 0.02, polyester = 0.02, petrol_engine = 1, lead_battery = 1, copper_wire = 0.02, electric_motor = 0.3, microprocessor = 25, integrated_circuit = 150, platinum = 0.000003, paint = 0.012 }
+asks = { spring_vehicle = 4, edge_fast = 1 }
+hours = { tending = 980, judging = 22 }
+craft = "machine_hand"
+moves = [{ tonnes = 1.4, along_m = 600, up_m = 6 }]
+heat_mj = 3000
+heat_c = 180
+electric_kwh = 1500
+plant = "car_factory"
+runs_a_year = 3000
+wears = { tools = 0.003 }
+days = 2
+knows = ["motor_vehicle", "moving_line", "microprocessor", "synthetic_rubber", "plastics"]
+mark = "unchecked"
+source = "from memory: more parts than the older car, and about 100 hours in the end with all helpers"
+
+[[recipe]]
+key = "modern_car.no_platinum"
+makes = { modern_car = 1 }
+takes = { steel = 0.78, aluminium = 0.1, synthetic_rubber = 0.06, glass = 0.035, polyethylene = 0.11, pvc = 0.02, polyester = 0.02, petrol_engine = 1, lead_battery = 1, copper_wire = 0.02, electric_motor = 0.3, microprocessor = 25, integrated_circuit = 150, paint = 0.012 }
+asks = { spring_vehicle = 4, edge_fast = 1 }
+hours = { tending = 980, judging = 22 }
+craft = "machine_hand"
+moves = [{ tonnes = 1.4, along_m = 600, up_m = 6 }]
+heat_mj = 3000
+heat_c = 180
+electric_kwh = 1500
+plant = "car_factory"
+runs_a_year = 3000
+wears = { tools = 0.003 }
+days = 2
+knows = ["motor_vehicle", "moving_line", "microprocessor", "synthetic_rubber", "plastics"]
+mark = "chosen"
+source = "the second way, without the platinum that cleans its smoke"
+
+[[good]]
+key = "electric_car"
+family = "vehicle"
+measure = "piece"
+weight_kg = 1750
+bulk_m3 = 12.5
+travels = "loose"
+serves = { getting_about = 20 }
+lasts_years = 16
+uses = { electricity = 2.3, synthetic_rubber = 0.01 }
+novelty = true
+common = 2025
+wikipedia = "Electric car"
+mark = "unchecked"
+source = "from memory: 13,000 km a year with a person and a half, 0.17 kWh a km"
+
+[[recipe]]
+key = "electric_car.works"
+makes = { electric_car = 1 }
+takes = { steel = 0.82, aluminium = 0.2, synthetic_rubber = 0.06, glass = 0.04, polyethylene = 0.13, pvc = 0.02, polyester = 0.02, lithium_battery = 60, copper_wire = 0.055, microprocessor = 40, processor = 2, integrated_circuit = 400, electric_motor = 0.4, paint = 0.012 }
+asks = { magnet_motor = 20, spring_vehicle = 4, edge_fast = 0.4 }
+hours = { tending = 760, judging = 24 }
+craft = "machine_hand"
+moves = [{ tonnes = 1.8, along_m = 600, up_m = 6 }]
+heat_mj = 2500
+heat_c = 180
+electric_kwh = 1800
+plant = "car_factory"
+runs_a_year = 3800
+wears = { tools = 0.002 }
+days = 2
+knows = ["electric_car", "moving_line", "microprocessor", "plastics"]
+mark = "unchecked"
+source = "from memory: no engine and no gearbox to make; its motor of 100 kW holds as many magnets as twenty of 5 kW"
+
+[[recipe]]
+key = "electric_car.wound_motor"
+makes = { electric_car = 1 }
+takes = { steel = 0.86, aluminium = 0.21, synthetic_rubber = 0.06, glass = 0.04, polyethylene = 0.13, pvc = 0.02, polyester = 0.02, lithium_battery = 62, copper_wire = 0.09, microprocessor = 40, processor = 2, integrated_circuit = 400, electric_motor = 0.4, paint = 0.012 }
+asks = { spring_vehicle = 4, edge_fast = 0.5 }
+hours = { tending = 800, judging = 24 }
+craft = "machine_hand"
+moves = [{ tonnes = 1.85, along_m = 600, up_m = 6 }]
+heat_mj = 2500
+heat_c = 180
+electric_kwh = 1800
+plant = "car_factory"
+runs_a_year = 3600
+wears = { tools = 0.002 }
+days = 2
+knows = ["electric_car", "moving_line", "microprocessor", "plastics", "induction_motor"]
+mark = "unchecked"
+source = "from memory: an induction motor, where there are no rare earths"
+
+[[good]]
+key = "lorry"
+family = "vehicle"
+measure = "piece"
+weight_kg = 4000
+bulk_m3 = 35
+travels = "loose"
+lasts_years = 10
+common = 1920
+wikipedia = "Truck"
+mark = "unchecked"
+source = "from memory: carries five tonnes; an articulated one of forty tonnes in all counts as three"
+
+[[recipe]]
+key = "lorry.fitted"
+makes = { lorry = 1 }
+takes = { steel = 2.7, cast_iron = 0.4, sawn_timber = 0.6, natural_rubber = 0.25, petrol_engine = 1.7, brass = 0.02, glass = 0.01, paint = 0.01 }
+asks = { spring_vehicle = 6, edge_lathe = 3 }
+hours = { tending = 7000, judging = 100 }
+craft = "fitter"
+moves = [{ tonnes = 4.2, along_m = 300, up_m = 4 }]
+plant = "engine_works"
+runs_a_year = 35
+wears = { tools = 0.035 }
+days = 40
+knows = ["lorry", "vulcanising"]
+mark = "unchecked"
+source = "from memory: 500 to 800 pounds in 1914"
+
+[[recipe]]
+key = "lorry.line"
+makes = { lorry = 1 }
+takes = { steel = 2.55, cast_iron = 0.25, natural_rubber = 0.3, diesel_engine = 1, copper_wire = 0.012, glass = 0.02, lead_battery = 2, paint = 0.02 }
+asks = { spring_vehicle = 6, edge_fast = 2 }
+hours = { tending = 2600, judging = 23 }
+craft = "machine_hand"
+moves = [{ tonnes = 4.2, along_m = 500, up_m = 6 }]
+plant = "car_factory"
+runs_a_year = 1100
+power_kwh = 2000
+wears = { tools = 0.013 }
+days = 6
+knows = ["diesel_lorry", "moving_line", "air_tyres"]
+mark = "unchecked"
+source = "from memory"
+
+[[recipe]]
+key = "lorry.petrol_line"
+makes = { lorry = 1 }
+takes = { steel = 2.9, cast_iron = 0.3, natural_rubber = 0.3, petrol_engine = 2.5, copper_wire = 0.01, glass = 0.02, lead_battery = 1, sawn_timber = 0.3, paint = 0.02 }
+asks = { spring_vehicle = 6, edge_fast = 2 }
+hours = { tending = 2400, judging = 19 }
+craft = "machine_hand"
+moves = [{ tonnes = 4.2, along_m = 500, up_m = 6 }]
+plant = "car_factory"
+runs_a_year = 1200
+power_kwh = 2000
+wears = { tools = 0.012 }
+days = 6
+knows = ["lorry", "moving_line", "air_tyres"]
+mark = "unchecked"
+source = "from memory"
+
+[[recipe]]
+key = "lorry.oil_rubber"
+makes = { lorry = 1 }
+takes = { steel = 2.45, cast_iron = 0.2, aluminium = 0.1, synthetic_rubber = 0.3, diesel_engine = 1, copper_wire = 0.03, glass = 0.02, polyethylene = 0.06, lead_battery = 2, microprocessor = 10, paint = 0.02 }
+asks = { spring_vehicle = 6, edge_fast = 2 }
+hours = { tending = 2300, judging = 30 }
+craft = "machine_hand"
+moves = [{ tonnes = 4.2, along_m = 500, up_m = 6 }]
+electric_kwh = 2500
+plant = "car_factory"
+runs_a_year = 1300
+wears = { tools = 0.012 }
+days = 4
+knows = ["diesel_lorry", "moving_line", "synthetic_rubber", "plastics", "microprocessor"]
+mark = "unchecked"
+source = "from memory"
+
+[[good]]
+key = "electric_lorry"
+family = "vehicle"
+measure = "piece"
+weight_kg = 5000
+bulk_m3 = 36
+travels = "loose"
+lasts_years = 12
+common = 2032
+wikipedia = "Electric truck"
+mark = "chosen"
+source = "a guess from lorries of 2024: a third of an articulated one, with 170 kWh"
+
+[[recipe]]
+key = "electric_lorry.works"
+makes = { electric_lorry = 1 }
+takes = { steel = 3.0, aluminium = 0.35, synthetic_rubber = 0.3, lithium_battery = 170, copper_wire = 0.09, electric_motor = 1, glass = 0.02, polyethylene = 0.08, processor = 2, microprocessor = 20, paint = 0.02 }
+asks = { magnet_motor = 30, spring_vehicle = 6, edge_fast = 0.8 }
+hours = { tending = 2000, judging = 37 }
+craft = "machine_hand"
+moves = [{ tonnes = 5.1, along_m = 500, up_m = 6 }]
+electric_kwh = 3000
+plant = "car_factory"
+runs_a_year = 1500
+wears = { tools = 0.01 }
+days = 4
+knows = ["electric_car", "diesel_lorry", "moving_line"]
+mark = "chosen"
+source = "from the electric car and the lorry"
+
+[[good]]
+key = "bus"
+family = "vehicle"
+measure = "piece"
+weight_kg = 9000
+bulk_m3 = 75
+travels = "loose"
+lasts_years = 13
+common = 1920
+wikipedia = "Bus"
+mark = "unchecked"
+source = "from memory: forty to fifty seats"
+
+[[recipe]]
+key = "bus.coachbuilt"
+makes = { bus = 1 }
+takes = { steel = 5.6, cast_iron = 0.8, sawn_timber = 2.4, natural_rubber = 0.4, petrol_engine = 3, glass = 0.35, woollen_cloth = 0.05, brass = 0.05, lead_battery = 2, paint = 0.05 }
+asks = { spring_vehicle = 8, edge_lathe = 4 }
+hours = { tending = 11000, judging = 130 }
+craft = "fitter"
+moves = [{ tonnes = 9.3, along_m = 400, up_m = 5 }]
+plant = "wagon_works"
+runs_a_year = 4.5
+wears = { tools = 0.055 }
+days = 60
+knows = ["motor_vehicle", "vulcanising"]
+mark = "unchecked"
+source = "from memory: a body of wood on a lorry's frame"
+
+[[recipe]]
+key = "bus.diesel"
+makes = { bus = 1 }
+takes = { steel = 5.9, cast_iron = 0.5, aluminium = 0.7, synthetic_rubber = 0.4, diesel_engine = 1.3, glass = 0.4, pvc = 0.15, polyester = 0.05, copper_wire = 0.05, lead_battery = 4, paint = 0.06 }
+asks = { spring_vehicle = 8, edge_fast = 3 }
+hours = { tending = 9500, judging = 89 }
+craft = "machine_hand"
+moves = [{ tonnes = 9.3, along_m = 500, up_m = 5 }]
+plant = "car_factory"
+runs_a_year = 310
+wears = { tools = 0.048 }
+days = 20
+knows = ["diesel_lorry", "synthetic_rubber", "aluminium_electric", "plastics"]
+mark = "unchecked"
+source = "from memory"
+
+[[recipe]]
+key = "bus.electric"
+makes = { bus = 1 }
+takes = { steel = 4.8, aluminium = 1.4, synthetic_rubber = 0.4, lithium_battery = 280, glass = 0.45, pvc = 0.1, polyester = 0.05, copper_wire = 0.18, electric_motor = 2, processor = 2, paint = 0.06 }
+asks = { magnet_motor = 36, spring_vehicle = 8, edge_fast = 1 }
+hours = { tending = 8000, judging = 110 }
+craft = "machine_hand"
+moves = [{ tonnes = 9.4, along_m = 500, up_m = 5 }]
+plant = "car_factory"
+runs_a_year = 370
+wears = { tools = 0.04 }
+days = 15
+knows = ["electric_car", "moving_line", "plastics"]
+mark = "unchecked"
+source = "from memory"
+
+# ================================================================ air
+
+[[good]]
+key = "airliner"
+family = "vehicle"
+measure = "piece"
+weight_kg = 8000
+bulk_m3 = 400
+travels = "loose"
+lasts_years = 20
+common = 1935
+wikipedia = "Douglas DC-3"
+mark = "unchecked"
+source = "from memory: 21 to 28 seats, two engines of 800 kW"
+
+[[recipe]]
+key = "airliner.riveted"
+makes = { airliner = 1 }
+takes = { aluminium = 7.2, steel = 0.8, petrol_engine = 6, copper_wire = 0.1, natural_rubber = 0.1, glass = 0.06, woollen_cloth = 0.05, radio = 2 }
+asks = { edge_fast = 12 }
+hours = { tending = 52000, judging = 5000 }
+craft = "fitter"
+moves = [{ tonnes = 9.4, along_m = 600, up_m = 4 }]
+plant = "aircraft_works"
+runs_a_year = 70
+wears = { tools = 0.25 }
+days = 120
+knows = ["airliner"]
+mark = "unchecked"
+source = "from memory: 5 to 6 hours a kilogram for the first few hundred"
+
+[[good]]
+key = "jet_airliner"
+family = "vehicle"
+measure = "piece"
+weight_kg = 42000
+bulk_m3 = 2600
+travels = "loose"
+lasts_years = 26
+common = 1965
+wikipedia = "Boeing 737"
+mark = "unchecked"
+source = "from memory: 160 seats, two engines"
+
+[[recipe]]
+key = "jet_airliner.aluminium"
+makes = { jet_airliner = 1 }
+takes = { aluminium = 40, titanium = 2.5, steel = 5, jet_engine = 2, copper_wire = 0.9, synthetic_rubber = 0.6, glass = 0.4, polyester = 0.9, integrated_circuit = 4000 }
+asks = { edge_fast = 60 }
+hours = { tending = 190000, judging = 26000 }
+craft = "fitter"
+moves = [{ tonnes = 55, along_m = 900, up_m = 6 }]
+electric_kwh = 250000
+plant = "aircraft_works"
+runs_a_year = 19
+wears = { tools = 0.9 }
+days = 150
+knows = ["jet_airliner"]
+mark = "unchecked"
+source = "from memory: 3 to 5 hours a kilogram; a fifth of the metal bought is cut away"
+
+[[recipe]]
+key = "jet_airliner.first"
+makes = { jet_airliner = 1 }
+takes = { aluminium = 45, steel = 6, jet_engine = 2, copper_wire = 1.2, natural_rubber = 0.6, glass = 0.4, polyester = 0.8, vacuum_tube = 1500 }
+asks = { edge_fast = 60 }
+hours = { tending = 230000, judging = 30000 }
+craft = "fitter"
+moves = [{ tonnes = 57, along_m = 900, up_m = 6 }]
+electric_kwh = 200000
+plant = "aircraft_works"
+runs_a_year = 15
+wears = { tools = 1.1 }
+days = 200
+knows = ["jet_airliner"]
+mark = "unchecked"
+source = "from memory: without titanium and chips, as in the 1950s"

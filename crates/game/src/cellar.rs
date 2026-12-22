@@ -1,0 +1,343 @@
+//! What one game keeps on disc, and the thread that writes it.
+//!
+//! A game is a folder. Copy the folder and the game is copied.
+//!
+//! ```text
+//! Blackford/
+//!     game         name, region, beginning, edits, notes, and where it was left: small,
+//!                  and written anew at every keeping
+//!     planet       its own copy of the planet, written once
+//!     facts        its own copy of the facts, written once
+//!     picture.png  put there by whoever draws
+//!     ground       the land as it was cut, written once
+//!     years/       a state for each year, and what has happened
+//! ```
+//!
+//! The first three are the game. The rest only makes it quick: without it the years are
+//! lived again from the beginning and come out the same.
+//!
+//! **Room.** A grown region takes some tens of millions of bytes a year, though every piece
+//! of it is written only once. When a game takes more than [`MOST_ROOM`], single years
+//! older than the last ten go, first those that no history of the game leads through, then
+//! those whose neighbours stand closest, so that what is left stays evenly spread. Such a
+//! year can still be looked at, as of its day, in the next one that was kept.
+
+use crate::paper::{self, Kind};
+use crate::pieces::{Heap, Label, What};
+use crate::shelf::{self, Shelf};
+use crate::{Game, History, HistoryId, Note};
+use base::keep::{Unreadable, from_bytes, to_bytes};
+use base::*;
+use board::Beginning;
+use facts::Catalogue;
+use planet::{Planet, Region};
+use record::Record;
+use serde::{Deserialize, Serialize};
+use std::cmp::Reverse;
+use std::collections::{BTreeMap, BTreeSet};
+use std::io;
+use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::mpsc::{Receiver, SyncSender, sync_channel};
+use std::sync::{Arc, Mutex};
+use world::{Ground, World};
+
+use crate::inside::lock;
+
+/// Bytes on the disc that one game may take before it lets go of single years. A guess at
+/// what a player does not mind; how much a grown region really takes is not known yet.
+const MOST_ROOM: u64 = 8 << 30;
+/// Years that are never thinned out, because one looks back at them most.
+const LATE_YEARS: i32 = 10;
+/// Jobs that may lie waiting. Whoever brings one more waits, so that a slow disc slows the
+/// date and does not fill the memory. A game that begins puts down its planet and its facts
+/// at once, so it cannot be fewer than two.
+const WAITING: usize = 2;
+
+/// The part of a kept game that the shelf shows.
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub(crate) struct Front {
+    pub name: String,
+    pub planet: String,
+    /// What the planet's copy is known by.
+    pub planet_mark: u64,
+    pub day: Day,
+    pub people: u32,
+    /// Seconds since 1970.
+    pub kept: u64,
+}
+
+/// The game itself, without its planet and its facts.
+#[derive(Clone, Serialize, Deserialize)]
+pub(crate) struct Sheet {
+    pub region: Region,
+    pub beginning: Beginning,
+    pub givens: Givens,
+    pub notes: Vec<Note>,
+    pub histories: Vec<History>,
+    pub played: HistoryId,
+    /// The last day each history had been lived to.
+    pub left: Vec<(HistoryId, Day)>,
+    pub compared_since: Option<Day>,
+}
+
+/// Something for the thread that writes.
+pub(crate) enum Job {
+    State(Label, Vec<u8>),
+    /// With the history it tells of, so that one can see through which states it passes.
+    Record(Label, Box<History>, Arc<Record>),
+    Ground(Arc<Ground>),
+    Planet(Arc<Planet>),
+    Facts(Arc<Catalogue>),
+    /// The game as it is now. What it has no more use for is cleared away after it.
+    Sheet { front: Front, sheet: Box<Sheet>, root: u64 },
+    /// Says when everything given before has been written.
+    Settle(SyncSender<()>),
+}
+
+/// The record of a history, as far as it goes.
+#[derive(Clone)]
+pub(crate) struct Told { pub history: History, pub until: Day, pub record: Arc<Record> }
+
+/// A world to live on from, and what had happened until then.
+pub(crate) struct Start { pub world: World, pub record: Record, pub lived: Day }
+
+pub(crate) struct Cellar {
+    pub folder: PathBuf,
+    heap: Heap,
+    ground: Mutex<Option<Arc<Ground>>>,
+    jobs: Mutex<Option<SyncSender<Job>>>,
+    trouble: Mutex<Option<Said>>,
+    planet_mark: AtomicU64,
+}
+
+impl Cellar {
+    /// Gives the cellar and the jobs its thread has to do ([`mind`]).
+    pub fn open(folder: PathBuf) -> (Arc<Cellar>, Receiver<Job>) {
+        let (give, take) = sync_channel(WAITING);
+        let cellar = Cellar {
+            heap: Heap::open(folder.join("years")),
+            folder,
+            ground: Mutex::new(None),
+            jobs: Mutex::new(Some(give)),
+            trouble: Mutex::new(None),
+            planet_mark: AtomicU64::new(0),
+        };
+        (Arc::new(cellar), take)
+    }
+
+    pub fn give(&self, job: Job) {
+        let to = lock(&self.jobs).clone();
+        if let Some(to) = to { let _ = to.send(job); }
+    }
+    /// Waits until everything given so far lies on the disc.
+    pub fn settle(&self) {
+        let (done, wait) = sync_channel(1);
+        self.give(Job::Settle(done));
+        let _ = wait.recv();
+    }
+    /// No more jobs. The thread ends when it has done those it has.
+    pub fn close(&self) { lock(&self.jobs).take(); }
+    pub fn trouble(&self) -> Option<Said> { lock(&self.trouble).clone() }
+    pub fn planet_mark(&self) -> u64 { self.planet_mark.load(Ordering::Relaxed) }
+
+    /// What never changes in this region. All worlds of a game share it.
+    pub fn ground(&self) -> Option<Arc<Ground>> {
+        let mut ground = lock(&self.ground);
+        if ground.is_none() { *ground = paper::read::<()>(&self.folder.join("ground"), Kind::Ground).and_then(|(_, body)| Ground::fetch(&body)).ok(); }
+        ground.clone()
+    }
+    /// The ground of a region that has just been cut.
+    pub fn begin_with(&self, ground: Arc<Ground>) {
+        *lock(&self.ground) = Some(ground.clone());
+        self.give(Job::Ground(ground));
+    }
+
+    /// Is the state of this day kept already, by whichever history?
+    pub fn has(&self, course: u64, lived: Day) -> bool { self.heap.labels().iter().any(|l| l.what == What::Year && l.course == course && l.lived == lived) }
+
+    /// The first kept state of a history from a day on.
+    pub fn after(&self, root: u64, history: &History, day: Day) -> Option<Label> {
+        self.heap.labels().into_iter().filter(|l| l.what != What::Record && l.lived >= day && l.course == history.course(root, l.lived)).min_by_key(|l| (l.lived, l.what))
+    }
+
+    pub fn world(&self, label: &Label) -> Result<World, Unreadable> {
+        let ground = self.ground().ok_or_else(|| paper::cannot(&self.folder.join("ground"), "not there"))?;
+        World::fetch_year(&ground, &self.heap.get(label)?)
+    }
+
+    /// The latest state on the way of a history that is not later than a day, with the
+    /// record that belongs to it. None if the history has to be begun from the beginning.
+    pub fn start(&self, root: u64, history: &History, by: Day, told: &[Told]) -> Option<Start> {
+        self.settle();
+        let mut labels: Vec<Label> = self.heap.labels();
+        labels.retain(|l| l.what != What::Record && l.lived <= by && l.course == history.course(root, l.lived));
+        labels.sort_by_key(|l| Reverse((l.lived, l.what)));
+        labels.dedup_by_key(|l| l.lived);
+        labels.iter().find_map(|l| {
+            let record = self.record(root, l, told)?;
+            let world = self.world(l).ok()?;
+            Some(Start { world, record, lived: l.lived })
+        })
+    }
+
+    /// What had happened until a state: cut from the record of any history that passed
+    /// through it, at hand or on disc.
+    fn record(&self, root: u64, state: &Label, told: &[Told]) -> Option<Record> {
+        if state.lived < Day::FIRST { return Some(Record::default()); }
+        let passes = |h: &History| h.course(root, state.lived) == state.course;
+        if let Some(t) = told.iter().find(|t| t.until >= state.lived && passes(&t.history)) { return Some(t.record.until(state.lived)); }
+        let labels = self.heap.labels();
+        labels
+            .iter()
+            .rev()
+            .filter(|l| l.what == What::Record && l.lived >= state.lived)
+            .filter_map(|l| self.heap.get(l).and_then(|b| from_bytes::<(History, Record)>(&b)).ok())
+            .find(|(history, _)| passes(history))
+            .map(|(_, record)| record.until(state.lived))
+    }
+
+    /// The whole record of a history that is not being lived, and the day it goes to.
+    pub fn told(&self, id: HistoryId) -> Option<Told> {
+        let label = self.heap.labels().into_iter().rev().find(|l| l.what == What::Record && l.history == id)?;
+        let (history, record) = self.heap.get(&label).and_then(|b| from_bytes::<(History, Record)>(&b)).ok()?;
+        Some(Told { history, until: label.lived, record: Arc::new(record) })
+    }
+
+    /// Copies all that lies here into another folder, apart from the sheet, which its
+    /// caller writes as the game is now.
+    pub fn copy_to(&self, folder: &Path) -> io::Result<()> {
+        self.settle();
+        self.heap.copy_to(&folder.join("years"))?;
+        for name in ["planet", "facts", "ground"] {
+            let from = self.folder.join(name);
+            if from.exists() { crate::pieces::share(&from, &folder.join(name))?; }
+        }
+        // A picture is drawn anew in its place, so it must not be the same file.
+        let picture = self.folder.join(shelf::PICTURE);
+        if picture.exists() { std::fs::copy(&picture, folder.join(shelf::PICTURE))?; }
+        Ok(())
+    }
+}
+
+/// The thread that writes. Ends when the cellar is closed.
+pub(crate) fn mind(cellar: Arc<Cellar>, jobs: Receiver<Job>) {
+    for job in jobs {
+        let done = match job {
+            Job::State(label, bytes) => cellar.heap.put(label, &bytes),
+            Job::Record(label, history, record) => cellar.heap.put(label, &to_bytes(&(&*history, &*record))),
+            Job::Ground(ground) => paper::write(&cellar.folder.join("ground"), Kind::Ground, &(), &ground.keep()).map(|_| ()),
+            Job::Planet(planet) => keep_planet(&cellar.folder, &planet).map(|mark| cellar.planet_mark.store(mark, Ordering::Relaxed)),
+            Job::Facts(all) => paper::write(&cellar.folder.join("facts"), Kind::Facts, &(), &to_bytes(&*all)).map(|_| ()),
+            Job::Sheet { mut front, sheet, root } => {
+                // The planet is written before the first sheet, and only then is its mark known.
+                front.planet_mark = cellar.planet_mark();
+                let written = write_sheet(&cellar.folder, &front, &sheet);
+                if written.is_ok() { clear_away(&cellar.heap, root, &sheet.histories); }
+                written
+            }
+            Job::Settle(done) => {
+                let _ = done.send(());
+                continue;
+            }
+        };
+        *lock(&cellar.trouble) = done.err().map(|e| Said::new("game.trouble.disc").with(Arg::Name(e.to_string())));
+    }
+}
+
+pub(crate) fn write_sheet(folder: &Path, front: &Front, sheet: &Sheet) -> io::Result<()> {
+    paper::write(&folder.join(shelf::SHEET), Kind::Game, front, &to_bytes(sheet)).map(|_| ())
+}
+
+/// Writes the game's own copy of its planet. If the same planet lies on the shelf both are
+/// one file on the disc: nobody ever changes it, a new one only takes its place.
+fn keep_planet(folder: &Path, planet: &Planet) -> io::Result<u64> {
+    let bytes = to_bytes(planet);
+    let mark = base::keep::fingerprint(&bytes);
+    let to = folder.join("planet");
+    let twin = Shelf::around(folder).and_then(|s| s.planet_known_by(mark));
+    if let Some(twin) = twin {
+        std::fs::create_dir_all(folder)?;
+        if crate::pieces::share(&twin, &to).is_ok() { return Ok(mark); }
+    }
+    paper::write(&to, Kind::Planet, &shelf::PlanetFront::of(planet), &bytes)
+}
+
+/// Reads a game back: what the player made, where it was left, and its planet and facts.
+pub(crate) fn read(folder: &Path) -> Result<(Game, Sheet, u64), Unreadable> {
+    let (front, body) = paper::read::<Front>(&folder.join(shelf::SHEET), Kind::Game)?;
+    let sheet: Sheet = from_bytes(&body)?;
+    let (planet, all) = rayon::join(
+        || paper::read::<shelf::PlanetFront>(&folder.join("planet"), Kind::Planet).and_then(|(_, b)| from_bytes::<Planet>(&b)),
+        || paper::read::<()>(&folder.join("facts"), Kind::Facts).and_then(|(_, b)| from_bytes::<Catalogue>(&b)),
+    );
+    let game = Game {
+        name: front.name,
+        planet: Arc::new(planet?),
+        region: sheet.region.clone(),
+        facts: Arc::new(all?),
+        beginning: sheet.beginning.clone(),
+        givens: sheet.givens.clone(),
+        notes: sheet.notes.clone(),
+        histories: sheet.histories.clone(),
+    };
+    Ok((game, sheet, front.planet_mark))
+}
+
+impl Cellar {
+    /// The planet lies here already, for a game that was read back.
+    pub fn planet_is(&self, mark: u64) { self.planet_mark.store(mark, Ordering::Relaxed); }
+}
+
+/// Throws away what is out of date, and thins out old years when there is no room.
+fn clear_away(heap: &Heap, root: u64, histories: &[History]) {
+    let labels = heap.labels();
+    // Of the states in which a history was left, and of its records, the last one counts. A
+    // record stays even when its last edits were taken back: its earlier years are still true.
+    let mut last: BTreeMap<(What, HistoryId), Label> = BTreeMap::new();
+    for l in labels.iter().filter(|l| l.what != What::Year) { last.insert((l.what, l.history), *l); }
+    let alive = |l: &Label| histories.iter().any(|h| h.course(root, l.lived) == l.course);
+    let of_the_game = |l: &Label| histories.iter().any(|h| h.id == l.history);
+    let stale = |l: &Label| match l.what {
+        What::Year => false,
+        What::Left => last.get(&(l.what, l.history)) != Some(l) || !alive(l),
+        What::Record => last.get(&(l.what, l.history)) != Some(l) || !of_the_game(l),
+    };
+    let mut gone: BTreeSet<Label> = labels.iter().filter(|l| stale(l)).copied().collect();
+    let room = heap.room();
+    if room > MOST_ROOM {
+        let years: Vec<Label> = labels.iter().filter(|l| l.what == What::Year).copied().collect();
+        let orphans: Vec<Label> = years.iter().filter(|l| !alive(l)).copied().collect();
+        if orphans.is_empty() {
+            let a_year = (room / labels.len().max(1) as u64).max(1);
+            gone.extend(closest(&years, ((room - MOST_ROOM) / a_year + 1) as usize));
+        } else {
+            gone.extend(orphans);
+        }
+    }
+    if !gone.is_empty() { heap.only(|l| !gone.contains(l)); }
+}
+
+/// The years that are missed least: those whose neighbours before and after stand closest
+/// together, the oldest first. The first state of all and the late years stay.
+fn closest(years: &[Label], how_many: usize) -> BTreeSet<Label> {
+    let mut lines: BTreeMap<HistoryId, Vec<Label>> = BTreeMap::new();
+    for l in years { lines.entry(l.history).or_default().push(*l); }
+    for line in lines.values_mut() { line.sort_by_key(|l| l.lived); }
+    let mut gone = BTreeSet::new();
+    for _ in 0..how_many {
+        let mut best: Option<(i32, Day, HistoryId, usize)> = None;
+        for (id, line) in &lines {
+            let Some(end) = line.last() else { continue };
+            for (i, w) in line.windows(3).enumerate() {
+                if end.lived - w[1].lived <= LATE_YEARS * calendar::DAYS_IN_YEAR { break; }
+                let gap = (w[2].lived - w[0].lived, w[1].lived, *id, i + 1);
+                if best.is_none_or(|b| gap < b) { best = Some(gap); }
+            }
+        }
+        let Some((_, _, id, i)) = best else { break };
+        if let Some(line) = lines.get_mut(&id) { gone.insert(line.remove(i)); }
+    }
+    gone
+}
+

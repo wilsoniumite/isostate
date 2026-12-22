@@ -1,0 +1,251 @@
+//! Four times a year, on a day of its own, a town is looked at afresh: where its people
+//! work, how fast they get about, what homes cost now, and from that what a square metre
+//! is worth from the edge to the middle. Between two rounds everybody goes by the last.
+
+use crate::Towns;
+use crate::given::*;
+use crate::ground;
+use crate::homes::{self, Home, Sky};
+use crate::memory::*;
+use crate::today::{self, Today};
+use crate::worth::{self, Curve};
+use base::geo::Bounds;
+use base::*;
+use board::{Look, Tray};
+use std::collections::BTreeSet;
+
+/// How often, in days.
+pub(crate) const EVERY: i32 = 91;
+
+/// Everything that is new after a round.
+pub(crate) struct Round {
+    pub tray: Tray,
+    poles: Vec<Pole>,
+    pace: [f32; SECTORS],
+    a_km: f32,
+    homes: Vec<Home>,
+    curve: Curve,
+    usual_warm: f32,
+    usual_saves: f32,
+    saves: Vec<(StreetId, f32)>,
+    offers: Vec<(TractId, f32)>,
+    built_m2: i64,
+    harbour: bool,
+    gone: Vec<StreetId>,
+}
+
+pub(crate) fn look_round(me: &Towns, look: &Look, today: &Today, id: TownId) -> Option<Round> {
+    let hour = today.hour(look, id)?;
+    let t = &me.towns[id];
+    let g = look.givens;
+    let land = look.land;
+    let mut tray = Tray::new();
+
+    // Its streets: how far out they lie, what stands in them
+    struct Seen { id: StreetId, middle: Spot, country: bool, rooms: f64, plots: f64, front_rooms: f64 }
+    let mut streets: Vec<Seen> = Vec::new();
+    let mut gone = Vec::new();
+    let mut owners: BTreeSet<Party> = BTreeSet::new();
+    for sid in &t.streets {
+        let (Some(a), Some(s)) = (me.streets.get(*sid).and_then(|a| a.as_ref()), land.streets.get(*sid)) else { continue };
+        if s.gone.is_some() {
+            gone.push(*sid);
+            continue;
+        }
+        let Some((middle, _)) = s.line.at(s.line.length_m() / 2.0) else { continue };
+        let (mut rooms, mut plots, mut front) = (0.0, 0.0, 0.0);
+        for h in &s.houses {
+            owners.insert(h.owner);
+            let n = h.count as f64;
+            let each = homes::rooms_in(look.facts, h.build, h.storeys);
+            rooms += each * n;
+            front += each * n / h.storeys.max(1) as f64;
+            plots += look.facts.builds.get(h.build).map_or(0.0, |b| b.floor_m2 + b.yard_m2) * n;
+        }
+        streets.push(Seen { id: *sid, middle, country: a.country, rooms, plots, front_rooms: front });
+    }
+    let all_rooms: f64 = streets.iter().map(|s| s.rooms).sum();
+    let extent_m = streets.iter().filter(|s| !s.country).map(|s| s.middle.far(t.at)).fold(300.0, f64::max);
+
+    // Where they go every day: the largest works each to its own gate, the rest, shops and
+    // workshops and offices, to the middle.
+    let (heads, on_land) = today.heads.get(id.index()).copied().unwrap_or_default();
+    let in_town = heads.saturating_sub(on_land) as f64;
+    let hands = (in_town / g.get(&HEADS_A_HAND)).max(1.0);
+    let mut sited: Vec<(f32, Spot)> = today.sited_in(id).iter().map(|s| (s.hands, s.gate)).collect();
+    sited.sort_by(|a, b| b.0.total_cmp(&a.0).then(a.1.cmp(&b.1)));
+    const GATES: usize = 7;
+    sited.truncate(GATES);
+    let at_gates: f64 = sited.iter().map(|s| s.0 as f64).sum();
+    // Everybody buys in the middle, wherever they work.
+    let whole = hands.max(at_gates) / (1.0 - g.get(&TO_THE_MIDDLE)).max(0.05);
+    let mut poles: Vec<Pole> = sited.iter().map(|s| Pole { at: s.1, share: (s.0 as f64 / whole) as f32 }).collect();
+    poles.insert(0, Pole { at: t.at, share: (1.0 - at_gates / whole) as f32 });
+
+    // What a kilometre costs in each direction
+    let winds = g.get(&WINDS);
+    let walk = hour * g.get(&HOUR_WORTH) / g.get(&WALKS_KMH);
+    let mut pace = [1.0f32; SECTORS];
+    let round_m = (extent_m * 2.0).clamp(3000.0, 30_000.0);
+    for l in look.ways.links_in(&Bounds::of(&[t.at]).grown(round_m), look.day) {
+        let link = &look.ways.links[l];
+        if link.closed.is_some() { continue; }
+        let Some(r) = look.board.rates.by_kind.get(link.kind) else { continue };
+        let carries = look.facts.way_kinds[link.kind].carriers.iter().any(|c| c.seats > 0.0);
+        if !carries || r.hours_km <= 0.0 { continue; }
+        let a_km = r.person_km + r.hours_km * hour * g.get(&HOUR_WORTH);
+        // A stop is not at everybody's door: a part of every way is still walked.
+        let beside = (a_km / walk.max(1e-9) + g.get(&STILL_WALKED)).min(1.0) as f32;
+        for s in &link.line.0 {
+            if s.far(t.at) > round_m || s.far(t.at) < 150.0 { continue; }
+            let p = &mut pace[worth::sector(t.at, *s)];
+            *p = p.min(beside);
+        }
+    }
+    let heads_a_room = if all_rooms > 1.0 { base::limit::hold("towns: heads to a room", heads as f64 / all_rooms, 0.05, 12.0) } else { 1.0 / g.get(&ROOMS_A_HEAD) };
+    let a_km = heads_a_room * g.get(&TOWN_TRIPS) * 2.0 * walk;
+
+    // How much dearer it is to live at the edge than in the middle. The edge is where nine
+    // rooms in ten lie nearer.
+    let journeys = |at: Spot| a_km * worth::walks_km(at, t.at, &poles, &pace, winds);
+    let mut out: Vec<(f64, f64)> = streets.iter().filter(|s| !s.country && s.rooms > 0.0).map(|s| (journeys(s.middle), s.rooms)).collect();
+    out.sort_by(|a, b| a.0.total_cmp(&b.0).then(a.1.total_cmp(&b.1)));
+    let rooms_in_town: f64 = out.iter().map(|o| o.1).sum();
+    let mut edge = 0.0;
+    let mut sum = 0.0;
+    for (j, r) in &out {
+        edge = *j;
+        sum += r;
+        if sum >= 0.9 * rooms_in_town { break; }
+    }
+    let middle = journeys(t.at);
+    let far = (edge - middle).max(0.0);
+    let saves = |at: Spot| (far - (journeys(at) - middle)).max(0.0);
+
+    // What homes cost, and with that the ground
+    let sky = Sky::at(land, t.at);
+    let homes = homes::known(look, id, &sky, homes::comfort(look, id, hour));
+    let (mut rent, mut rented) = (0.0, 0.0);
+    for x in t.tracts.iter().filter_map(|x| look.board.tracts.get(*x)) {
+        if x.rent > 0.0 { rent += x.rent as f64; rented += 1.0; }
+    }
+    let field = if rented > 0.0 { rent / rented / 10_000.0 } else { 0.0 };
+    let mut curve = Curve::of(&homes, today.rate(look, id), far, field, g);
+
+    // Shops take the ground floors from the middle outward, as many as were let to them.
+    let shop_rooms: f64 = t.lets.iter().filter(|l| l.shop).map(|l| l.rooms as f64).sum();
+    let (home_rent, shop_rent) = (today.room_year(look, id, today.wares.home), today.room_year(look, id, today.wares.shop));
+    if let (Some(h), Some(s)) = (home_rent, shop_rent) {
+        if shop_rooms > 0.0 && s > h {
+            let mut by_worth: Vec<(f64, f64, f64)> = streets.iter().filter(|x| !x.country).map(|x| (saves(x.middle), x.front_rooms, x.plots)).collect();
+            by_worth.sort_by(|a, b| b.0.total_cmp(&a.0).then(a.1.total_cmp(&b.1)));
+            let (mut front, mut plots) = (0.0, 0.0);
+            for (v, f, m2) in by_worth {
+                front += f;
+                plots += m2;
+                curve.shops_from = v as f32;
+                if front >= shop_rooms { break; }
+            }
+            if plots > 0.0 { curve.shops_add = ((s - h) * front.min(shop_rooms) / plots) as f32; }
+        }
+    }
+
+    // What the usual room is like
+    let (mut warm, mut saved, mut counted) = (0.0, 0.0, 0.0);
+    for s in &streets {
+        let Some(street) = land.streets.get(s.id) else { continue };
+        let v = if s.country { 0.0 } else { saves(s.middle) };
+        for h in &street.houses {
+            let n = homes::rooms_in(look.facts, h.build, h.storeys) * h.count as f64;
+            let w = homes.iter().find(|x| x.build == h.build).map_or(0.0, |x| x.warm as f64);
+            warm += w * n;
+            saved += v * n;
+            counted += n;
+        }
+    }
+    let (usual_warm, usual_saves) = if counted > 0.0 {
+        (warm / counted, saved / counted)
+    } else {
+        // Nobody lives here yet: like whatever costs least.
+        let cheapest = homes.iter().min_by(|a, b| a.a_year(0.1).total_cmp(&b.a_year(0.1)));
+        (cheapest.map_or(0.0, |h| h.warm as f64), 0.0)
+    };
+
+    // Ground near by that somebody could ask for
+    const OFFERS: usize = 24;
+    let mut offers: Vec<(f64, TractId)> = t
+        .tracts
+        .iter()
+        .filter(|x| { let l = &land.tracts[**x]; l.into.is_empty() && !l.is_water() })
+        .map(|x| (land.tracts[*x].middle.far(t.at), *x))
+        .filter(|x| x.0 <= (extent_m * 1.6).max(2500.0))
+        .collect();
+    offers.sort_by(|a, b| a.0.total_cmp(&b.0).then(a.1.cmp(&b.1)));
+    offers.truncate(OFFERS);
+    let offers = offers.into_iter().map(|x| (x.1, saves(land.tracts[x.1].middle) as f32)).collect();
+
+    heirs(look, today, id, &owners, &mut tray);
+    ground::leases(me, look, today, id, &mut tray);
+
+    Some(Round {
+        tray,
+        saves: streets.iter().map(|s| (s.id, if s.country { 0.0 } else { saves(s.middle) as f32 })).collect(),
+        poles,
+        pace,
+        a_km: a_km as f32,
+        homes,
+        curve,
+        usual_warm: usual_warm as f32,
+        usual_saves: usual_saves as f32,
+        offers,
+        built_m2: streets.iter().map(|s| s.plots).sum::<f64>() as i64,
+        harbour: crate::place::has_landing(land, t.at),
+        gone,
+    })
+}
+
+/// Houses whose owners have died out and left them to nobody go to those of the town who
+/// live from property; else to whoever has most; else to the council.
+fn heirs(look: &Look, today: &Today, id: TownId, owners: &BTreeSet<Party>, tray: &mut Tray) {
+    let lost = |p: &Party| match p {
+        Party::Nobody => false,
+        Party::Group(g) => look.board.groups.get(*g).is_some_and(|l| l.gone.is_some()),
+        Party::Firm(f) => look.board.firms.get(*f).is_some_and(|f| f.gone.is_some()),
+        Party::Bank(b) => look.board.banks.get(*b).is_some_and(|b| b.gone.is_some()),
+        _ => false,
+    };
+    let lost: Vec<Party> = owners.iter().copied().filter(|p| lost(p)).collect();
+    if lost.is_empty() { return; }
+    let rich = |only: bool| {
+        today
+            .groups_of(id)
+            .map(|g| (g, &look.board.groups[g]))
+            .filter(|(_, l)| !only || l.lives_on == board::LivesOn::Property)
+            .max_by_key(|(g, l)| (l.coin, std::cmp::Reverse(*g)))
+            .map(|x| Party::Group(x.0))
+    };
+    let to = rich(true).or_else(|| rich(false)).unwrap_or(Party::Council(id));
+    for from in lost { tray.ground(to, NO_ANSWER, land::GroundAct::PassOn { from, to }); }
+}
+
+impl Towns {
+    pub(crate) fn enter_round(&mut self, look: &Look, id: TownId, r: Round, tray: &mut Tray) {
+        tray.join(r.tray);
+        for (s, v) in &r.saves {
+            if let Some(a) = self.streets.get_mut(*s).and_then(|a| a.as_mut()) { a.saves = *v; }
+        }
+        let Some(t) = self.towns.get_mut(id) else { return };
+        t.streets.retain(|s| !r.gone.contains(s));
+        t.poles = r.poles;
+        t.pace = r.pace;
+        t.a_km = r.a_km;
+        t.homes = r.homes;
+        t.curve = r.curve;
+        t.usual_warm = r.usual_warm;
+        t.usual_saves = r.usual_saves;
+        t.offers = r.offers;
+        t.built_m2 = r.built_m2;
+        t.harbour = r.harbour;
+        t.looked = Some(look.day);
+    }
+}

@@ -1,0 +1,180 @@
+//! What is gone through once a day for all towns together, so that a street need not look
+//! through every group and every project of the region by itself.
+
+use crate::Towns;
+use crate::given::*;
+use crate::homes;
+use base::*;
+use board::{Look, ProjectLine, ProjectState, ProjectWhat};
+use facts::{GroundKind, LoanKind, RoomKind, Task, Ware};
+use market::Seen;
+use std::collections::BTreeMap;
+
+pub(crate) struct Today {
+    /// People by town: all of them, and those who live from the land.
+    pub heads: Vec<(u32, u32)>,
+    /// Groups by town, and where each town's begin.
+    groups: Vec<(TownId, GroupId)>,
+    starts: Vec<usize>,
+    /// Rooms that are being built, by town; ground taken by houses that are being built, by
+    /// street.
+    pub rising: Vec<f64>,
+    pub on_street: BTreeMap<StreetId, f64>,
+    pub wares: Wares,
+    /// Works with a place of their own, by town: where their gate is and how many hands.
+    pub sited: Vec<Sited>,
+    /// The trade of whoever has learnt nothing.
+    common: Option<TradeId>,
+}
+
+#[derive(Clone, Copy)]
+pub(crate) struct Sited { pub town: TownId, pub works: WorksId, pub tract: TractId, pub gate: Spot, pub hands: f32 }
+
+#[derive(Clone, Copy)]
+pub(crate) struct Wares { pub home: WareId, pub shop: WareId, pub town_ground: WareId, pub works_ground: WareId, pub safe: WareId }
+
+/// Is a town on the board yet? One founded today is not, and has no market before tomorrow.
+pub(crate) fn posted(look: &Look, town: TownId) -> bool { town.index() < look.board.towns.len() && town.index() < look.board.wares.rows() }
+
+pub(crate) fn seen(look: &Look, town: TownId, ware: WareId) -> Seen { if posted(look, town) { look.board.seen(town, ware) } else { Seen::default() } }
+
+/// Whoever carries and digs, which nearly anybody can do.
+fn common_trade(look: &Look) -> Option<TradeId> {
+    let years = |t: &facts::Trade| t.school_years + t.work_years;
+    let of = |usual: bool| {
+        look.facts
+            .trades
+            .iter()
+            .filter(|(_, t)| !usual || t.usual_for.contains(&Task::Hauling))
+            .min_by(|a, b| years(a.1).total_cmp(&years(b.1)).then(a.0.cmp(&b.0)))
+            .map(|t| t.0)
+    };
+    of(true).or_else(|| of(false))
+}
+
+impl Today {
+    pub fn of(me: &Towns, look: &Look) -> Today {
+        let n = me.towns.len();
+        let ware = |w| look.facts.ware(w);
+        let wares = Wares {
+            home: ware(Ware::Room(RoomKind::Home)),
+            shop: ware(Ware::Room(RoomKind::Shop)),
+            town_ground: ware(Ware::Ground(GroundKind::Town)),
+            works_ground: ware(Ware::Ground(GroundKind::Works)),
+            safe: ware(Ware::Loan(LoanKind::Safe)),
+        };
+
+        let mut heads = vec![(0u32, 0u32); n];
+        let mut groups: Vec<(TownId, GroupId)> = Vec::with_capacity(look.board.groups.len());
+        for (id, g) in look.board.groups.iter() {
+            if g.gone.is_some() || g.town.index() >= n { continue; }
+            let all = g.women + g.men + g.children;
+            let h = &mut heads[g.town.index()];
+            h.0 += all;
+            if g.lives_on == board::LivesOn::Land { h.1 += all; }
+            groups.push((g.town, id));
+        }
+        groups.sort_unstable();
+        let mut starts = vec![0usize; n + 1];
+        for (t, _) in &groups { starts[t.index() + 1] += 1; }
+        for i in 0..n { starts[i + 1] += starts[i]; }
+
+        let mut rising = vec![0.0f64; n];
+        let mut on_street: BTreeMap<StreetId, f64> = BTreeMap::new();
+        let mut add = |town: TownId, street: Option<StreetId>, rooms: f64, m2: f64| {
+            if let Some(r) = rising.get_mut(town.index()) { *r += rooms; }
+            if let Some(s) = street { *on_street.entry(s).or_default() += m2; }
+        };
+        // What will come within a year counts in full, what takes longer so much less, and
+        // walls at which nobody works not at all. Their ground is taken all the same.
+        let within = look.given(&COUNTS_WITHIN) * 365.0;
+        let comes = |p: &ProjectLine| {
+            if p.state == ProjectState::Stopped { return 0.0; }
+            (within / (p.ready - look.day).max(1) as f64).min(1.0)
+        };
+        for (_, p) in look.board.projects.iter() {
+            if matches!(p.state, ProjectState::Finished | ProjectState::GivenUp) { continue; }
+            let ProjectWhat::Homes { build, street, count, storeys, .. } = &p.what else { continue };
+            let Some(b) = look.facts.builds.get(*build) else { continue };
+            add(p.town, *street, homes::rooms_in(look.facts, *build, *storeys) * *count as f64 * comes(p), (b.floor_m2 + b.yard_m2) * *count as f64);
+        }
+        // Told to the builders and not on their page yet.
+        for c in &me.called { add(c.town, Some(c.street), c.rooms as f64, c.m2 as f64); }
+
+        let mut sited: Vec<Sited> = Vec::new();
+        for (id, w) in look.board.works.iter() {
+            if w.hands <= 0.0 { continue; }
+            let Some(s) = w.site.and_then(|s| look.land.sites.get(s)).filter(|s| s.gone.is_none()) else { continue };
+            sited.push(Sited { town: w.town, works: id, tract: s.tract, gate: s.gate, hands: w.hands });
+        }
+        sited.sort_by_key(|s| (s.town, s.works));
+        Today { heads, groups, starts, rising, on_street, wares, sited, common: common_trade(look) }
+    }
+
+    pub fn groups_of(&self, town: TownId) -> impl Iterator<Item = GroupId> + '_ {
+        let i = town.index();
+        let (from, to) = if i + 1 < self.starts.len() { (self.starts[i], self.starts[i + 1]) } else { (0, 0) };
+        self.groups[from..to].iter().map(|g| g.1)
+    }
+
+    pub fn sited_in(&self, town: TownId) -> &[Sited] {
+        let from = self.sited.partition_point(|s| s.town < town);
+        let to = self.sited.partition_point(|s| s.town <= town);
+        &self.sited[from..to]
+    }
+
+    /// Pounds for an hour of common work in a town. `cost` has the one answer to that, for
+    /// towns too that were founded this morning. None in a world without trades.
+    pub fn hour(&self, look: &Look, town: TownId) -> Option<f64> { Some(cost::wage(look, town, self.common?)).filter(|h| *h > 0.0) }
+
+    /// What a safe loan costs here, as a share a year. None where nobody lends.
+    pub fn loan(&self, look: &Look, town: TownId) -> Option<f64> {
+        let s = seen(look, town, self.wares.safe);
+        s.slow.or(s.last).map(|p| p.to_f64()).filter(|p| *p > 0.0)
+    }
+
+    /// What is asked for waiting where nobody in particular asks: half a builder's own
+    /// patience and half a lender's.
+    pub fn rate(&self, look: &Look, town: TownId) -> f64 {
+        let own = look.given(&cost::WAITING);
+        self.loan(look, town).map_or(own, |l| (own + l) / 2.0)
+    }
+
+    /// What a new room lets for in a year: the slow mean of the last years and the last
+    /// price, half and half, so that one dear month starts no building.
+    pub fn room_year(&self, look: &Look, town: TownId, ware: WareId) -> Option<f64> {
+        let s = seen(look, town, ware);
+        let month = match (s.last, s.slow) {
+            (Some(a), Some(b)) => (a.to_f64() + b.to_f64()) / 2.0,
+            (a, b) => a.or(b)?.to_f64(),
+        };
+        Some(month * 12.0)
+    }
+}
+
+/// By what somebody is known for good.
+pub(crate) fn key_of_party(look: &Look, who: Party) -> Key {
+    match who {
+        Party::Group(g) => look.board.groups.get(g).map_or(key_of("group").and(g.0 as u64), |l| l.key),
+        Party::Firm(f) => look.board.firms.get(f).map_or(key_of("firm").and(f.0 as u64), |l| l.key),
+        Party::Works(w) => look.board.works.get(w).map_or(key_of("works").and(w.0 as u64), |l| l.key),
+        Party::Council(t) => key_of("council").and(t.0 as u64),
+        Party::Farms(t) => key_of("farms").and(t.0 as u64),
+        Party::Merchant(m) => key_of("merchant").and(m.0 as u64),
+        Party::Bank(b) => key_of("bank").and(b.0 as u64),
+        Party::Project(p) => key_of("project").and(p.0 as u64),
+        Party::State => key_of("state"),
+        Party::Hand => key_of("hand"),
+        Party::Nobody => key_of("nobody"),
+    }
+}
+
+/// Somebody's purse in a town, if they keep one there.
+pub(crate) fn purse_in(look: &Look, who: Party, town: TownId) -> Option<PurseId> {
+    look.books.purses_of(who).into_iter().find(|p| { let p = look.books.purse(*p); p.home == town && !p.closed })
+}
+
+/// How patient somebody is, drawn once for life.
+pub(crate) fn patience(look: &Look, who: Party) -> f64 {
+    look.chance.who(key_of_party(look, who)).why("patience").around(look.given(&cost::WAITING), look.given(&PATIENCE_DIFFERS))
+}

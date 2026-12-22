@@ -1,0 +1,288 @@
+//! Everything that is given about the land and does not come out of it. Most of it is from
+//! memory of farm accounts, field trials and forest tables, and is marked so.
+//!
+//! What a year's waiting is asked, how long people work and what the first hour was paid is
+//! the same for everybody and stands in `cost::given`.
+
+base::givens! { pub GIVENS:
+    // ------------------------------------------------ the sky
+    /// Kilometres between the middles of two districts that have weather of their own.
+    SKY_KM = 32.0, "km", Chosen, "a day's ride: one valley can fail while the next does well";
+    /// Weight of the year's weather that the whole region shares, of 1 for all three parts squared.
+    SKY_SHARED = 0.5, "weight", Chosen, "neighbouring counties' harvests go together about half of the way";
+    /// Weight of the year's weather that belongs to a district.
+    SKY_DISTRICT = 0.5, "weight", Chosen, "as much as the shared part; the months have the rest";
+    /// How far a month's rain strays where 700 mm fall in a year, as a share of the usual.
+    SKY_SWING = 0.17, "share", Unchecked, "gives a growing season a spread of 0.12, as in England; more where less falls";
+    /// Degrees by which a month strays from the usual warmth.
+    SKY_WARMTH = 1.3, "°C", Unchecked, "monthly means of central England stray by 1.3 to 2 degrees";
+    /// How much a crop suffers when the season's rain strays, squared.
+    RAIN_STRAYS = 4.0, "per share squared", Chosen, "a fifth more or less rain costs about a seventh of the crop";
+    /// Rain that has to fall as snow to cover the ground.
+    SNOW_MM = 25.0, "mm", Unchecked, "a foot of fresh snow is an inch of water";
+    /// Share of a full cover that a degree above freezing melts in a day.
+    SNOW_MELTS = 0.015, "a degree and day", Unchecked, "3 to 5 mm a degree and day, over a deep winter's snow";
+    /// The coldest month of a place without a winter.
+    NO_WINTER_C = 8.0, "°C", Chosen, "warm enough for something to grow all year";
+    /// Spring has come when a month is this warm.
+    SPRING_C = 8.0, "°C", Unchecked, "April in England, when barley is sown";
+
+    // ------------------------------------------------ ground
+    /// Up to this slope machines do all they can do.
+    LEVEL_TO = 0.05, "ratio", Chosen, "one in twenty";
+    /// From this slope on they do nothing.
+    STEEP_FROM = 0.25, "ratio", Unchecked, "tractors tip over sideways at about one in four";
+    /// How well a tree does on rock it does not favour.
+    UNLIKED = 0.75, "share", Chosen, "a guess";
+    /// Nitrogen that ordinary ground gives back in a year out of the air and its own mould.
+    BACK_N = 22.0, "kg/ha a year", Unchecked, "Broadbalk's unmanured strip has given 20 to 25 kg a year since 1843";
+    /// Phosphorus that ordinary ground gives back in a year out of its rock.
+    BACK_P = 4.2, "kg/ha a year", Unchecked, "Broadbalk, strips without phosphate";
+    /// Potassium that ordinary ground gives back in a year out of its rock.
+    BACK_K = 19.0, "kg/ha a year", Unchecked, "Broadbalk, strips without potash; clay gives more and sand less";
+    /// Share of the nitrogen in reach of roots that is washed out or lost to the air in a year.
+    LOST_N = 0.25, "a year", Unchecked, "a quarter to a half in wet years";
+    /// Share of the phosphorus in reach that is locked up in a year.
+    LOST_P = 0.06, "a year", Unchecked, "it hardly moves, but turns into what roots cannot use";
+    /// Share of the potassium in reach that is lost in a year.
+    LOST_K = 0.1, "a year", Unchecked, "between the other two";
+    /// Share of what lies in reach that one crop can take up.
+    ROOTS_REACH = 0.7, "share", Unchecked, "textbook uptake of 50 to 80 in a hundred";
+    /// A crop with all the food it can use, beside the same on good ground in 1750.
+    FED = 2.4, "times", Unchecked, "Rothamsted: long-strawed wheat gave 0.9 t unfed and over 2.5 t with everything";
+    /// How full wild ground is, beside what comes in and is lost being even.
+    FIRST_FOOD = 0.9, "share", Chosen, "new land bears well for some years and then less";
+    /// The same for ground that has borne corn for centuries.
+    OLD_FIELDS = 0.55, "share", Chosen, "makes wheat give about 1.2 t a hectare on middling ground";
+    /// Nitrogen that wild clover brings into a meadow.
+    GRASS_FIXES = 28.0, "kg/ha a year", Unchecked, "old meadows, 20 to 50";
+    /// What the sourest ground loses of its harvest.
+    SOUR_COSTS = 0.45, "share", Unchecked, "barley fails on sour land, rye and oats much less";
+    /// Years in which lime or marl wears off.
+    SOURS_YEARS = 20.0, "years", Read, "design page 5: once in about twenty years";
+    /// Quicklime that sweetens a sour hectare.
+    LIME_T = 4.0, "t/ha", Unchecked, "two to five tons an acre in farm books of 1800";
+    /// Hours to dig, cart and spread marl for a hectare from a pit near by.
+    MARL_HOURS = 400.0, "h/ha", Unchecked, "a hundred loads an acre in Norfolk, by the cartload";
+    /// Hours to cart out and spread a tonne of anything.
+    SPREAD_HOURS = 2.5, "h/t", Unchecked, "filling, leading and shaking out dung";
+    /// Nitrogen in a tonne of farmyard dung.
+    DUNG_N = 6.0, "kg/t", Unchecked, "said over the good itself";
+    /// Phosphorus in a tonne of farmyard dung.
+    DUNG_P = 1.3, "kg/t", Unchecked, "textbook";
+    /// Potassium in a tonne of farmyard dung.
+    DUNG_K = 5.5, "kg/t", Unchecked, "textbook";
+    /// Share of the dung of a herd that comes onto the fields with its goodness in it.
+    DUNG_KEPT = 0.6, "share", Unchecked, "the rest is lost in the heap and on the road";
+    /// Nitrogen in a tonne of fertiliser.
+    FERT_N = 80.0, "kg/t", Chosen, "the facts give 200 kg of plant food a tonne for all of it; shared out evenly";
+    /// Phosphorus in a tonne of fertiliser.
+    FERT_P = 40.0, "kg/t", Chosen, "as above";
+    /// Potassium in a tonne of fertiliser.
+    FERT_K = 80.0, "kg/t", Chosen, "as above";
+    /// Kilograms of plant food a farmer adds or leaves off when he weighs how much to spread.
+    DOSE_KG = 15.0, "kg/ha", Chosen, "a sack or so";
+    /// How wet drained ground is, 0 dry to 1 marsh.
+    DRAINED_WET = 0.45, "share", Chosen, "moist";
+    /// How wet watered ground is.
+    WATERED_WET = 0.6, "share", Chosen, "wet enough for rice, not too wet for corn";
+    /// Water led to a hectare in the dry months.
+    WATER_L_S_HA = 0.7, "l/s a ha", Unchecked, "0.5 to 1 in ditches without lining";
+    /// Slope that a crop feels on a terrace, beside the hill's.
+    STEPPED_SLOPE = 0.25, "share", Chosen, "a step is nearly level; getting to it is not";
+
+    // ------------------------------------------------ crops and their year
+    /// Days in which ground is ploughed and sown for one crop.
+    SOW_DAYS = 40.0, "days", Unchecked, "Michaelmas to the first hard frost, or March to mid April";
+    /// Days in which a crop is brought in if there are hands enough.
+    REAP_DAYS = 18.0, "days", Unchecked, "three weeks of August";
+    /// Share of a ripe crop that is shed or spoiled in a day of usual weather.
+    SHEDS = 0.008, "a day", Unchecked, "wheat left a month loses about a fifth";
+    /// Days over which the flails go.
+    THRESH_DAYS = 130.0, "days", Unchecked, "November to March";
+    /// Days from the end of the reaping until as much new corn is threshed and carted as a
+    /// town eats.
+    FIRST_FLOUR_DAYS = 14.0, "days", Unchecked, "the first flails go in September for seed and for the mill";
+    /// What a crop loses that is not hoed or watered at all, though it should be.
+    WEEDS_COST = 0.35, "share", Unchecked, "trials without weeding lose a fifth to a half";
+    /// How much less a crop bears for being on the same ground again, for the whole of it.
+    SAME_AGAIN = 0.35, "share", Unchecked, "corn after corn falls by about a third from weeds and foot rot";
+    /// How much worse the last hectare of a tract is than the first, for any one use.
+    GROUND_SPREAD = 0.3, "share", Chosen, "wet corners, thin knolls, far ends";
+    /// Years after which a field is free for something else.
+    COURSE_YEARS = 4.0, "years", Unchecked, "three-field and four-course farming";
+    /// Share of corn land that has to rest, if nothing else cleans it.
+    REST_SHARE = 0.33, "share", Read, "design page 5: a third of the ploughland lies fallow";
+    /// Hours of hoeing from which on a crop leaves the ground clean.
+    CLEANS_FROM_H = 130.0, "h/ha", Chosen, "potatoes and turnips do, corn does not";
+    /// Hand hours for ploughing a fallow against its weeds.
+    FALLOW_HOURS = 200.0, "h/ha", Unchecked, "two or three stirrings, lighter than for seed";
+    /// A crop heavier than this is dug or lifted and not reaped.
+    HEAVY_T_HA = 6.0, "t/ha", Chosen, "between corn and roots";
+
+    // ------------------------------------------------ grass and beasts
+    /// Dry grass that grows on a good hectare on its best day.
+    GRASS_BEST = 0.034, "t/ha a day", Unchecked, "gives four to five tonnes a year in England, unfed";
+    /// Below this share of its best grass counts as not growing.
+    GRASS_STOPS = 0.1, "share", Chosen, "a week's growth would not fill a sheep";
+    /// Share of the year's grass that beasts really eat.
+    GRASS_EATEN = 0.6, "share", Unchecked, "the rest is trodden down or left";
+    /// Dry grass at which a sward grows no further.
+    GRASS_FULL = 3.0, "t/ha", Unchecked, "knee high";
+    /// Share of standing grass that wilts in a day.
+    GRASS_WILTS = 0.004, "a day", Unchecked, "leaves live some weeks";
+    /// Share of the standing grass that beasts can bite off in a day.
+    GRASS_BITE = 0.06, "a day", Unchecked, "";
+    /// Grass shorter than this is being worn out.
+    TURF_WORN = 0.25, "t/ha", Unchecked, "two or three centimetres";
+    /// Share of the damage to turf that heals in a day.
+    TURF_HEALS = 0.0012, "a day", Unchecked, "two or three years for worn ground";
+    /// What a growing beast eats beside a grown one.
+    YOUNG_EAT = 0.5, "share", Unchecked, "the same as `matter` reckons with";
+    /// Share of the young that live to be grown.
+    YOUNG_LIVE = 0.85, "share", Unchecked, "";
+    /// Years a beast lives for each it needs to grow up.
+    LIVES_TIMES = 1.6, "times", Unchecked, "a cow of three is sold off at six or seven";
+    /// Years added to that.
+    LIVES_YEARS = 1.5, "years", Unchecked, "the small ones live longer for their size";
+    /// Share of a herd that dies in a day when it gets nothing at all, for each share it lacks.
+    STARVES = 0.01, "a day", Unchecked, "half of them in ten weeks";
+    /// Hours to kill and cut up a tonne of living beast.
+    KILL_HOURS = 27.0, "h/t", WorkedOut, "the yard recipes in food.toml, by live weight";
+    /// How far straw goes as feed beside hay.
+    STRAW_FEEDS = 0.45, "share", Unchecked, "feeding tables";
+    /// Dry feed in a tonne of roots.
+    ROOTS_DRY = 0.23, "share", Unchecked, "potatoes";
+    /// What spoils quicker than this is no winter feed.
+    SPOILS_SOON = 0.02, "a day", Chosen, "half gone in five weeks";
+    /// Feed that falls off a hectare of ploughland for pigs and hens.
+    SCRAPS_T = 0.05, "t/ha", Unchecked, "gleanings, whey, peelings, acorns";
+    /// How much a yard of pigs or hens grows in a year when it earns as much as it costs.
+    SHED_PACE = 0.25, "a year", Chosen, "sheds have to be built and sows kept back";
+    /// Days in which beasts go to the butcher that eat more than they bring.
+    KILLED_OFF_DAYS = 60.0, "days", Chosen, "a guess: a village kills its pigs over a winter and not in a week";
+    /// Weeks of corn that lie threshed for the beasts while there is more in the ricks.
+    THRESHED_WEEKS = 2.0, "weeks", Chosen, "a fortnight's bin";
+    /// How much worse one kind of beast does on all the grass than on a little of it.
+    SAME_BEASTS = 0.12, "share", Unchecked, "sheep and cattle together use a pasture better";
+    /// Hours a year for the fences and gates of a hectare of pasture.
+    FENCE_HOURS = 6.0, "h/ha", Unchecked, "";
+
+    // ------------------------------------------------ woods, water and the wild
+    /// Hours to fell, trim and drag out a cubic metre by axe and horse.
+    FELL_HOURS = 3.0, "h/m3", Unchecked, "wood.toml has two and a half to four";
+    /// Hours to cut and stack a tonne of firewood from small trees.
+    CORD_HOURS = 8.0, "h/t", Unchecked, "a cutter makes some 1.3 t in a day";
+    /// Firewood in the branches of a cubic metre of stem.
+    BRANCHES_T = 0.15, "t/m3", Unchecked, "";
+    /// Bark that is worth stripping from it.
+    BARK_T = 0.02, "t/m3", Unchecked, "only some of the trees are oak or spruce";
+    /// Hours to grub the stumps out of a hectare.
+    STUMP_HOURS = 500.0, "h/ha", Unchecked, "settlers in Ontario cleared about an acre and a half a man and winter";
+    /// Hours to break a hectare of wild ground, beyond a year's ordinary ploughing.
+    BREAK_HOURS = 150.0, "h/ha", Unchecked, "stones, scrub and the first turning of the sod";
+    /// Hours to hedge and ditch a hectare that was common.
+    HEDGE_HOURS = 90.0, "h/ha", Unchecked, "";
+    /// Hours to plant a hectare with trees and keep them until they stand.
+    PLANT_HOURS = 100.0, "h/ha", Unchecked, "";
+    /// Years in which trees come back on ground that is left alone.
+    SCRUB_YEARS = 18.0, "years", Unchecked, "Broadbalk Wilderness was a thicket after twenty";
+    /// How quickly wild animals fill the room they have.
+    WILD_GROWS = 0.35, "a year", Unchecked, "deer; small ones are quicker and bears slower";
+    /// Game in a square kilometre of wild country.
+    GAME_T_KM2 = 0.5, "t/km2", Unchecked, "five or six deer and what goes with them";
+    /// Hours of hunting for a tonne of meat where nobody has hunted before.
+    GAME_HOURS = 900.0, "h/t", Chosen, "a deer in about four days with the carrying";
+    /// Hides that come with a tonne of game.
+    GAME_HIDES = 0.08, "t/t", Unchecked, "";
+    /// Fish that a square kilometre of sea can hold.
+    FISH_SEA_T = 8.0, "t/km2", Unchecked, "the North Sea has given 2 to 3 t a year at its best";
+    /// Fish that a square kilometre of lake can hold.
+    FISH_LAKE_T = 4.0, "t/km2", Unchecked, "";
+    /// A river as wide as this is worth a boat and a net.
+    FISH_RIVER_M = 40.0, "m", Chosen, "";
+    /// How quickly fish fill the water.
+    FISH_GROWS = 0.8, "a year", Unchecked, "gives most at half of what the water holds";
+    /// How far a boat goes out for a day.
+    BOATS_KM = 30.0, "km", Unchecked, "out before dawn and back for the market";
+
+    // ------------------------------------------------ work and the road
+    /// Working days for which one field keeps one team busy at the plough.
+    FIELD_DAYS = 15.0, "days", Chosen, "gives two hectares to a pair of oxen, about the five acres of an enclosed field of 1760";
+    /// Years in which a farm's hedges come to stand where its machines want them.
+    FIELD_YEARS = 15.0, "years", Unchecked, "English hedges went in the thirty years after the tractor came";
+    /// How much longer the way is than the crow flies.
+    CROW_BENDS = 1.3, "times", Unchecked, "";
+    /// Kilometres a loaded cart makes in a day.
+    CART_KM_DAY = 25.0, "km", Unchecked, "";
+    /// Living weight that one drover walks to market.
+    DROVE_T = 12.0, "t", Unchecked, "thirty cattle, or three hundred sheep";
+    /// Share of its worth that a beast loses in a day on the road.
+    WALK_THINS = 0.006, "a day", Unchecked, "a tenth in a fortnight or so";
+    /// Share of the heat of a fire that a farm's engine turns into work.
+    STEAM_USES = 0.05, "share", Unchecked, "a portable engine of 1870";
+    /// Days that a tract's farmer stays with a market at the least.
+    MARKET_KEPT_DAYS = 700.0, "days", Chosen, "he knows the people there";
+    /// How much better another market has to be.
+    MARKET_WORTH = 0.08, "share", Chosen, "design page 14: a farmer does not change market for a penny";
+    /// Days of all hands' clearing and hedging that may wait before nobody begins more.
+    BACKLOG_DAYS = 40.0, "days", Chosen, "";
+
+    // ------------------------------------------------ coin
+    /// How far farmers differ in what they ask for a year's waiting, by ratio.
+    PATIENCE_SPREAD = 0.25, "ratio", Chosen, "Stella, 22 Dec 2026: patience differs from person to person";
+    /// How far their ways of reckoning a price differ.
+    HABIT_SPREAD = 0.3, "ratio", Chosen, "a guess";
+    /// Days that a stock should last of what comes in all the year round.
+    STOCK_DAYS = 35.0, "days", Chosen, "";
+    /// What a farmer reckons a kept sack at, beside what he expects for it.
+    KEPT_WORTH = 0.8, "share", Chosen, "others have kept theirs too";
+    /// How little people do without corn when it gets dearer: the share they buy less, beside
+    /// the share it costs more.
+    DO_WITHOUT = 0.4, "ratio", Unchecked, "Davenant 1699: a tenth less corn and it is three tenths dearer, half of it and it is some five times as dear";
+    /// Share of the purse that goes to one purchase at the most.
+    SPEND_SHARE = 0.12, "share", Chosen, "";
+    /// Working days of wages that must lie in the purse for each hand that is hired.
+    PAID_AHEAD_DAYS = 40.0, "days", Chosen, "";
+    /// How readily a yard does without hands when they get dearer. At 1 it would spend the
+    /// same on fewer.
+    PUTS_OFF = 3.0, "ratio", Chosen, "a guess: a half dearer, and it takes less than a third of them; as merchants do";
+    /// Days for which hands are hired for a season's work.
+    SEASON_JOB_DAYS = 35.0, "days", Unchecked, "a month of harvest and the days about it";
+    /// Weeks of outlay that stay in the purse.
+    KEEP_WEEKS = 14.0, "weeks", Chosen, "about from the last corn sold to the first new corn";
+    /// Share of what is over that is shared out each month.
+    SHARED_A_MONTH = 0.3, "share", Chosen, "a harvest is then spent over most of a year";
+    /// Years for which farmland is let.
+    LEASE_YEARS = 9.0, "years", Unchecked, "from memory: English farms were let for seven, fourteen or twenty-one years, and many from year to year";
+    /// Days before the end of a lease from which on the ground is offered.
+    LET_AHEAD_DAYS = 120.0, "days", Chosen, "a winter: whoever is to plough in spring has to know";
+    /// Share of the old country's farmland that belongs to landlords.
+    LET_SHARE = 0.65, "share", Unchecked, "England about 1750: two thirds to three quarters was let";
+    /// Share of a fenced common that goes to them.
+    FENCED_TO_LORDS = 0.7, "share", Unchecked, "awards went by the land one had already";
+    /// Hectares that a full farmyard serves.
+    BARN_HA = 40.0, "ha", Read, "food.toml, `farmyard`";
+    /// Years in which a farmyard wears out.
+    BARN_YEARS = 55.0, "years", WorkedOut, "the mean of its walls, roof and floors in food.toml";
+    /// A harvest below this share of a usual one is told of.
+    HARVEST_POOR = 0.82, "share", Chosen, "about one year in ten";
+    /// And one above this.
+    HARVEST_GOOD = 1.12, "share", Chosen, "";
+
+    // ------------------------------------------------ the first day
+    /// What a team leaves of the ploughing that is counted by hand, with its keep.
+    TEAM_LEAVES = 0.3, "share", WorkedOut, "the ox team in herds.toml";
+    /// Hours of work that a hectare's rent is worth.
+    GROUND_HOURS = 60.0, "h/ha", Unchecked, "six or seven shillings";
+    /// Ploughland for each person of town and country, with its fallow and the horses' oats.
+    PLOUGH_HA_HEAD = 0.5, "ha", Unchecked, "England 1750: about 4.5 million hectares arable and rotation grass for 6 million";
+    /// The most of a tract that is under the plough on the first day.
+    PLOUGH_MOST = 0.75, "share", Chosen, "lanes, yards, banks and commons have the rest";
+    /// Hectares of ploughland for each plough and team.
+    HA_A_PLOUGH = 22.0, "ha", Unchecked, "";
+    /// Fish landed for each person of a town by the water.
+    FISH_A_HEAD = 0.006, "t a year", Unchecked, "";
+    /// Coin in the farms' purse for each hectare they farm.
+    FIRST_COIN = 1.0, "pounds/ha", Chosen, "some months of wages";
+}

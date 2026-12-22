@@ -1,0 +1,1555 @@
+# Chemicals, rubber, plastics and medicines: the goods, the ways of making them and the
+# plants. How the numbers are reckoned stands at the head of stone.toml.
+#
+# Rubber has three roots, so that a region without one finds another: trees (a crop, in
+# living/crops.toml), oil, and coal with lime. Bound nitrogen comes from coke ovens and
+# from the air, with gas, coal or falling water behind it.
+#
+#   fertiliser   mixed so that a tonne holds about 200 kg of nitrogen, phosphoric acid and
+#                potash together. Stronger ones are cut with limestone here, so that a tonne
+#                means the same in 1850 and in 2000.
+#   ammonia      as the pure gas, pressed liquid.
+#
+# NOT IN THIS FILE, and still to be written by somebody: soda_potash, soap, detergent,
+# sulphur, sulphuric_acid, chlorine_bleach, hydrochloric_acid, hydrofluoric_acid,
+# saltpetre, explosives, matches, and pesticides made in a works. Recipes here and in the
+# other files already take some of them. They are set aside until these have an entry, or go
+# on without where they say how (`instead`); the report of `matter` names them all.
+
+# ================================================================ for the fields
+
+[[good]]
+key = "fertiliser"
+family = "chemical"
+weight_kg = 1000
+bulk_m3 = 1.0
+travels = "sacks"
+common = 1850
+wikipedia = "Fertilizer"
+mark = "chosen"
+source = "a mixture with 200 kg of plant food in a tonne, about what superphosphate held"
+
+[[good]]
+key = "ammonia"
+family = "chemical"
+weight_kg = 1000
+bulk_m3 = 1.7
+travels = "tank"
+common = 1920
+wikipedia = "Ammonia"
+mark = "unchecked"
+source = "82 in 100 nitrogen, pressed until it is liquid"
+
+[[good]]
+key = "pesticides"
+family = "chemical"
+weight_kg = 1000
+bulk_m3 = 1.2
+travels = "sacks"
+common = 1950
+wikipedia = "Pesticide"
+mark = "unchecked"
+source = "as spread or sprayed"
+
+[[recipe]]
+key = "fertiliser.ground_rock"
+makes = { fertiliser = 1.0 }
+takes = { phosphorite = 0.85, manure = 1.2 }
+hours = { hauling = 8.0, tending = 14.0 }
+moves = [{ tonnes = 3, along_m = 60, up_m = 1 }]
+at_home = true
+days = 120
+mark = "unchecked"
+source = "rock pounded to flour and rotted with dung; works slowly, and best on sour soil"
+
+[[recipe]]
+key = "fertiliser.superphosphate"
+makes = { fertiliser = 1.0 }
+takes = { phosphorite = 0.6, sulphuric_acid = 0.37 }
+hours = { hauling = 3.0, tending = 4.5, judging = 0.3 }
+moves = [{ tonnes = 2.5, along_m = 60, up_m = 4 }]
+craft = "machine_hand"
+power_kwh = 25
+plant = "acid_works"
+runs_a_year = 8000
+wears = { lead = 0.0005 }
+water_m3 = 0.3
+days = 30
+knows = ["artificial_fertiliser"]
+joins = true
+mark = "unchecked"
+source = "Lawes, 1842: rock and acid stirred together and left to set in a heap, where water is bound in; hours of about 1880"
+
+[[recipe]]
+key = "fertiliser.mixed"
+makes = { fertiliser = 1.0 }
+takes = { phosphorite = 0.24, ammonia = 0.09, sylvite = 0.12, sulphuric_acid = 0.2, limestone = 0.35 }
+hours = { hauling = 0.1, tending = 0.5, judging = 0.05 }
+moves = [{ tonnes = 2.2, along_m = 80, up_m = 10 }]
+craft = "machine_hand"
+heat_mj = 500
+heat_c = 120
+power_kwh = 35
+plant = "nitrogen_works"
+runs_a_year = 150000
+water_m3 = 0.3
+days = 2
+knows = ["artificial_fertiliser", "ammonia_from_air"]
+joins = true
+mark = "unchecked"
+source = "nitrogen, phosphorus and potash in one grain, 1930 on"
+
+[[recipe]]
+key = "fertiliser.oven_ammonia"
+makes = { fertiliser = 1.0 }
+takes = { ammonia = 0.24, sulphuric_acid = 0.71, limestone = 0.06 }
+hours = { hauling = 0.8, tending = 2.5, judging = 0.1 }
+craft = "machine_hand"
+power_kwh = 20
+plant = "acid_works"
+runs_a_year = 8000
+wears = { lead = 0.0005 }
+water_m3 = 0.5
+knows = ["artificial_fertiliser", "gasworks"]
+joins = true
+mark = "unchecked"
+source = "the sulphate made beside gasworks and coke ovens from about 1880"
+
+[[recipe]]
+key = "fertiliser.potash"
+makes = { fertiliser = 1.0 }
+takes = { sylvite = 0.36, limestone = 0.66 }
+hours = { hauling = 0.6, tending = 0.8 }
+craft = "machine_hand"
+power_kwh = 15
+plant = "acid_works"
+runs_a_year = 20000
+knows = ["artificial_fertiliser"]
+joins = true
+mark = "worked_out"
+source = "0.36 t of clean sylvite holds 200 kg of potash"
+
+[[recipe]]
+key = "ammonia.air_and_coal"
+makes = { ammonia = 1.0, slag = 0.2 }
+takes = { coke = 1.7 }
+hours = { hauling = 2.5, tending = 12.0, judging = 1.2 }
+moves = [{ tonnes = 2.2, along_m = 80, up_m = 10 }]
+craft = "chemist"
+power_kwh = 2800
+plant = "nitrogen_works"
+runs_a_year = 10000
+wears = { steel = 0.008, firebrick = 0.01 }
+water_m3 = 30
+days = 1
+knows = ["ammonia_from_air"]
+joins = true
+mark = "unchecked"
+source = "Haber and Bosch, works of about 1925. Four fifths of the weight is from the air"
+
+[[recipe]]
+key = "ammonia.air_and_gas"
+makes = { ammonia = 1.0 }
+takes = { natural_gas = 0.9 }
+hours = { tending = 0.4, judging = 0.08 }
+craft = "chemist"
+power_kwh = 120
+plant = "nitrogen_works"
+runs_a_year = 60000
+wears = { steel = 0.001, nickel = 0.00002 }
+water_m3 = 3
+days = 1
+knows = ["ammonia_from_air", "oil_cracking"]
+joins = true
+mark = "unchecked"
+source = "32 GJ of gas a tonne, 1965 on. Four fifths of the weight is from the air"
+
+[[recipe]]
+key = "ammonia.air_and_hydrogen"
+makes = { ammonia = 1.0 }
+takes = { hydrogen = 0.18 }
+hours = { tending = 0.4, judging = 0.08 }
+craft = "chemist"
+power_kwh = 700
+plant = "nitrogen_works"
+runs_a_year = 40000
+wears = { steel = 0.001 }
+water_m3 = 2
+days = 1
+knows = ["ammonia_from_air", "salt_electrolysis"]
+joins = true
+mark = "worked_out"
+source = "0.178 t of hydrogen in theory: the way with falling water, wind or sun. The rest of the weight is from the air"
+
+[[recipe]]
+key = "pesticides.plants"
+makes = { pesticides = 1.0 }
+takes = { tobacco = 0.35, soap = 0.1, lime = 0.6 }
+hours = { hauling = 2.0, tending = 45.0 }
+at_home = true
+water_m3 = 2
+days = 4
+mark = "unchecked"
+source = "tobacco water, soap and lime wash, as gardeners used"
+
+# ================================================================ from tar and oil
+
+[[good]]
+key = "coal_tar"
+family = "chemical"
+weight_kg = 1000
+bulk_m3 = 1.0
+travels = "tank"
+common = 1840
+wikipedia = "Coal tar"
+mark = "unchecked"
+source = "tar of coal and of wood together; 1.15 t a cubic metre"
+
+[[good]]
+key = "paint"
+family = "chemical"
+weight_kg = 1000
+bulk_m3 = 0.9
+travels = "boxed"
+serves = { home_things = 120 }
+wikipedia = "Paint"
+mark = "unchecked"
+source = "a tonne covers some 6,000 square metres once; a room taken as half a thing of daily use a year"
+
+[[good]]
+key = "carbon_electrodes"
+family = "chemical"
+weight_kg = 1000
+bulk_m3 = 0.8
+travels = "loose"
+common = 1890
+wikipedia = "Graphite"
+mark = "unchecked"
+source = "baked blocks and rods, 1.6 t a cubic metre"
+
+[[recipe]]
+key = "coal_tar.wood_pit"
+makes = { coal_tar = 1.0, charcoal = 2.2 }
+takes = { firewood = 12.0 }
+hours = { hauling = 45.0, tending = 95.0 }
+moves = [{ tonnes = 14, along_m = 50, up_m = 1 }]
+at_home = true
+days = 15
+mark = "unchecked"
+source = "resinous pine stumps burnt slowly under turf in a funnel-shaped pit, as in Finland: tar for ships and wheels"
+
+[[recipe]]
+key = "paint.hand"
+makes = { paint = 1.0 }
+takes = { lead = 0.52, vegetable_oil = 0.32, limestone = 0.12 }
+hours = { hauling = 2.0, tending = 70.0, judging = 2.0 }
+at_home = true
+days = 90
+mark = "unchecked"
+source = "white lead grown on sheets of lead in dung heaps, ground in linseed oil on a stone. Takes up some air; it poisoned those who made it"
+
+[[recipe]]
+key = "paint.limewash"
+makes = { paint = 1.0 }
+takes = { lime = 0.55, limestone = 0.4, tallow = 0.03, clay = 0.04 }
+hours = { hauling = 1.0, tending = 9.0 }
+at_home = true
+water_m3 = 0.5
+days = 3
+mark = "unchecked"
+source = "slaked lime with chalk, a little fat and coloured earth; washes off sooner"
+
+[[recipe]]
+key = "paint.zinc"
+makes = { paint = 1.0 }
+takes = { zinc = 0.34, vegetable_oil = 0.36, barite = 0.24 }
+hours = { hauling = 1.5, tending = 14.0, judging = 0.8 }
+craft = "machine_hand"
+heat_mj = 5000
+heat_c = 1000
+power_kwh = 90
+plant = "dye_works"
+runs_a_year = 1500
+days = 4
+knows = ["zinc_condenser", "machine_shop"]
+joins = true
+mark = "unchecked"
+source = "zinc burnt to a white smoke and ground in oil by steel rolls, 1845 on. Takes up some air"
+
+[[recipe]]
+key = "paint.titanium"
+makes = { paint = 1.0 }
+takes = { ilmenite = 0.45, sulphuric_acid = 0.35, petrol = 0.2, limestone = 0.25, polyethylene = 0.08 }
+hours = { hauling = 0.3, tending = 5.0, judging = 0.5 }
+craft = "machine_hand"
+heat_mj = 9000
+heat_c = 1000
+power_kwh = 260
+plant = "dye_works"
+runs_a_year = 8000
+water_m3 = 6
+days = 4
+knows = ["contact_acid", "plastics"]
+joins = true
+mark = "unchecked"
+source = "titanium white, the whitest there is, in a resin from oil; harmless"
+
+[[recipe]]
+key = "carbon_electrodes.baked"
+makes = { carbon_electrodes = 1.0 }
+takes = { coke = 0.98, coal_tar = 0.3 }
+hours = { hauling = 3.0, tending = 16.0, judging = 1.0 }
+moves = [{ tonnes = 2.6, along_m = 60, up_m = 3 }]
+craft = "founder"
+heat_mj = 14000
+heat_c = 1200
+power_kwh = 220
+plant = "aluminium_works"
+runs_a_year = 9000
+wears = { firebrick = 0.02 }
+days = 25
+knows = ["power_station", "gasworks"]
+joins = true
+mark = "unchecked"
+source = "clean coke bound with pitch, pressed and baked for weeks"
+
+[[recipe]]
+key = "carbon_electrodes.oil_coke"
+makes = { carbon_electrodes = 1.0 }
+takes = { fuel_oil = 1.3, coal_tar = 0.16 }
+hours = { hauling = 0.2, tending = 4.0, judging = 0.3 }
+moves = [{ tonnes = 2.4, along_m = 80, up_m = 5 }]
+craft = "machine_hand"
+heat_mj = 6000
+heat_c = 1200
+power_kwh = 180
+plant = "refinery"
+runs_a_year = 40000
+wears = { firebrick = 0.01 }
+days = 20
+knows = ["power_station", "oil_cracking"]
+joins = true
+mark = "unchecked"
+source = "coke of heavy oil is purer than that of coal"
+
+[[recipe]]
+key = "carbon_electrodes.charcoal"
+makes = { carbon_electrodes = 1.0 }
+takes = { charcoal = 1.05, coal_tar = 0.32 }
+hours = { hauling = 3.0, tending = 20.0, judging = 1.0 }
+craft = "founder"
+heat_mj = 15000
+heat_c = 1200
+power_kwh = 220
+plant = "aluminium_works"
+runs_a_year = 7000
+wears = { firebrick = 0.02 }
+days = 25
+knows = ["power_station"]
+joins = true
+mark = "unchecked"
+source = "with charcoal and wood tar, for a region without coal; weaker, so more is broken"
+
+# ================================================================ rubber
+
+[[good]]
+key = "natural_rubber"
+family = "chemical"
+weight_kg = 1000
+bulk_m3 = 1.2
+travels = "loose"
+common = 1860
+wikipedia = "Natural rubber"
+mark = "unchecked"
+source = "smoked sheets; it comes from the crop `rubber` and from no recipe here"
+
+[[good]]
+key = "synthetic_rubber"
+family = "chemical"
+weight_kg = 1000
+bulk_m3 = 1.2
+travels = "loose"
+common = 1945
+wikipedia = "Synthetic rubber"
+mark = "unchecked"
+source = "bales; the general kind for tyres"
+
+[[recipe]]
+key = "synthetic_rubber.oil"
+makes = { synthetic_rubber = 1.0 }
+takes = { petrol = 1.35, soap = 0.05 }
+hours = { hauling = 0.5, tending = 7.0, judging = 0.8 }
+craft = "chemist"
+heat_mj = 26000
+heat_c = 650
+power_kwh = 700
+plant = "rubber_works"
+runs_a_year = 12000
+wears = { stainless_steel = 0.002 }
+water_m3 = 20
+days = 2
+knows = ["synthetic_rubber", "oil_cracking"]
+joins = true
+mark = "unchecked"
+source = "from light oil, American works of 1943 on"
+
+[[recipe]]
+key = "synthetic_rubber.coal_and_lime"
+makes = { synthetic_rubber = 1.0 }
+takes = { coke = 2.6, lime = 3.4, coal_tar = 0.4 }
+hours = { hauling = 6.0, tending = 38.0, judging = 4.0 }
+moves = [{ tonnes = 8, along_m = 80, up_m = 6 }]
+craft = "chemist"
+heat_mj = 45000
+heat_c = 650
+electric_kwh = 22000
+plant = "rubber_works"
+runs_a_year = 4000
+wears = { carbon_electrodes = 0.08, firebrick = 0.03, stainless_steel = 0.004 }
+water_m3 = 60
+days = 3
+knows = ["synthetic_rubber", "arc_furnace"]
+joins = true
+mark = "unchecked"
+source = "German works of 1937: lime and coke melted together in an arc furnace, and the gas they give built up to rubber. Dear in current"
+
+[[recipe]]
+key = "synthetic_rubber.spirit"
+makes = { synthetic_rubber = 1.0 }
+takes = { spirits = 2.4, coal_tar = 0.3 }
+hours = { hauling = 1.0, tending = 14.0, judging = 1.5 }
+craft = "chemist"
+heat_mj = 40000
+heat_c = 450
+power_kwh = 700
+plant = "rubber_works"
+runs_a_year = 8000
+wears = { stainless_steel = 0.002 }
+water_m3 = 30
+days = 3
+knows = ["synthetic_rubber"]
+joins = true
+mark = "unchecked"
+source = "from alcohol of grain or potatoes, Russia 1932"
+
+# ================================================================ plastics
+
+[[good]]
+key = "ethylene"
+family = "chemical"
+weight_kg = 1000
+bulk_m3 = 2.0
+travels = "pipe"
+common = 1950
+wikipedia = "Ethylene"
+mark = "unchecked"
+source = "a gas, carried cold or by pipe; what most plastics begin with"
+
+[[good]]
+key = "polyethylene"
+family = "chemical"
+weight_kg = 1000
+bulk_m3 = 1.8
+travels = "sacks"
+common = 1955
+wikipedia = "Polyethylene"
+mark = "unchecked"
+source = "grains; it stands for polypropylene and polystyrene too"
+
+[[good]]
+key = "pvc"
+family = "chemical"
+weight_kg = 1000
+bulk_m3 = 1.7
+travels = "sacks"
+common = 1955
+wikipedia = "Polyvinyl chloride"
+mark = "unchecked"
+source = "powder, 57 in 100 of it chlorine"
+
+[[good]]
+key = "film"
+family = "chemical"
+weight_kg = 1000
+bulk_m3 = 2.5
+half_spoiled_days = 1400
+travels = "boxed"
+serves = { pleasure = 8000 }
+needs_at_home = ["camera"]
+common = 1895
+wikipedia = "Photographic film"
+mark = "chosen"
+source = "some 40,000 rolls, each worth a fifth of an evening out"
+
+[[recipe]]
+key = "ethylene.gas"
+makes = { ethylene = 1.0, hydrogen = 0.05 }
+takes = { natural_gas = 1.75 }
+hours = { tending = 0.4, judging = 0.08 }
+craft = "chemist"
+heat_mj = 16000
+heat_c = 850
+power_kwh = 200
+plant = "refinery"
+runs_a_year = 60000
+wears = { nickel = 0.00005, steel = 0.001 }
+water_m3 = 4
+knows = ["oil_cracking", "plastics"]
+joins = true
+mark = "unchecked"
+source = "from the heavier part of natural gas"
+
+[[recipe]]
+key = "ethylene.light_oil"
+makes = { ethylene = 1.0, petrol = 0.75, natural_gas = 0.6, fuel_oil = 0.15 }
+takes = { petrol = 3.1 }
+hours = { tending = 0.4, judging = 0.08 }
+craft = "chemist"
+heat_mj = 20000
+heat_c = 850
+power_kwh = 220
+plant = "refinery"
+runs_a_year = 60000
+wears = { nickel = 0.00005, steel = 0.001 }
+water_m3 = 5
+knows = ["oil_cracking", "plastics"]
+joins = true
+mark = "unchecked"
+source = "light oil split in hot pipes; what is written as petrol is the rest that goes on to rubber and other plastics"
+
+[[recipe]]
+key = "ethylene.spirit"
+makes = { ethylene = 1.0 }
+takes = { spirits = 1.8 }
+hours = { tending = 2.5, judging = 0.3 }
+craft = "chemist"
+heat_mj = 9000
+heat_c = 400
+power_kwh = 80
+plant = "plastics_works"
+runs_a_year = 6000
+water_m3 = 6
+knows = ["plastics"]
+joins = true
+mark = "unchecked"
+source = "from alcohol, for a region without oil or gas; the rest leaves as water"
+
+[[recipe]]
+key = "polyethylene.pressed"
+makes = { polyethylene = 1.0 }
+takes = { ethylene = 1.05 }
+hours = { hauling = 0.2, tending = 3.0, judging = 0.4 }
+craft = "chemist"
+power_kwh = 1300
+plant = "plastics_works"
+runs_a_year = 10000
+wears = { steel = 0.002 }
+water_m3 = 3
+knows = ["plastics"]
+joins = true
+mark = "unchecked"
+source = "at very great pressure, 1940 to 1960"
+
+[[recipe]]
+key = "polyethylene.low_pressure"
+makes = { polyethylene = 1.0 }
+takes = { ethylene = 1.02 }
+hours = { hauling = 0.05, tending = 0.6, judging = 0.08 }
+craft = "machine_hand"
+heat_mj = 800
+heat_c = 200
+power_kwh = 480
+plant = "plastics_works"
+runs_a_year = 60000
+wears = { stainless_steel = 0.0003 }
+water_m3 = 1
+knows = ["plastics", "oil_cracking", "numbered_tools"]
+joins = true
+mark = "unchecked"
+source = "with a catalyst, at a hundredth of the pressure"
+
+[[recipe]]
+key = "pvc.ethylene"
+makes = { pvc = 1.0 }
+takes = { ethylene = 0.48, chlorine_bleach = 1.7 }
+hours = { hauling = 0.2, tending = 2.0, judging = 0.2 }
+craft = "chemist"
+heat_mj = 5000
+heat_c = 500
+power_kwh = 400
+plant = "plastics_works"
+runs_a_year = 25000
+wears = { stainless_steel = 0.0008 }
+water_m3 = 4
+days = 1
+knows = ["plastics", "oil_cracking"]
+joins = true
+mark = "unchecked"
+source = "0.6 t of chlorine a tonne, taken by the chlorine in the bleach"
+
+[[recipe]]
+key = "pvc.coal_and_lime"
+makes = { pvc = 1.0 }
+takes = { coke = 0.85, lime = 1.15, chlorine_bleach = 1.8 }
+hours = { hauling = 2.0, tending = 13.0, judging = 1.0 }
+craft = "chemist"
+heat_mj = 5000
+heat_c = 200
+electric_kwh = 6500
+plant = "plastics_works"
+runs_a_year = 7000
+wears = { carbon_electrodes = 0.03, firebrick = 0.01 }
+water_m3 = 15
+days = 2
+knows = ["plastics", "arc_furnace"]
+joins = true
+mark = "unchecked"
+source = "by the same gas from coke and lime as rubber: Germany until 1965, China still"
+
+[[recipe]]
+key = "film.gelatine"
+makes = { film = 1.0 }
+takes = { cotton = 0.75, silver = 0.02, hides = 0.12, petrol = 0.3, paper = 0.1 }
+hours = { hauling = 3.0, tending = 160.0, judging = 14.0 }
+craft = "chemist"
+heat_mj = 60000
+heat_c = 100
+power_kwh = 2500
+plant = "dye_works"
+runs_a_year = 150
+water_m3 = 100
+days = 30
+knows = ["photography"]
+mark = "unchecked"
+source = "clear sheet made of cotton, coated in the dark with gelatine and silver salts"
+
+[[recipe]]
+key = "film.polyester"
+makes = { film = 1.0 }
+takes = { polyester = 0.9, silver = 0.015, hides = 0.1, paper = 0.08 }
+hours = { hauling = 0.5, tending = 45.0, judging = 6.0 }
+craft = "chemist"
+heat_mj = 20000
+heat_c = 200
+power_kwh = 2500
+plant = "dye_works"
+runs_a_year = 800
+water_m3 = 60
+days = 10
+knows = ["photography", "polyester", "colour_television"]
+mark = "unchecked"
+source = "ten and more thin coats laid at one pass, in colour"
+
+# ================================================================ medicine
+
+[[good]]
+key = "medicines"
+family = "chemical"
+weight_kg = 1000
+bulk_m3 = 4.0
+half_spoiled_days = 900
+travels = "boxed"
+serves = { care = 20000 }
+wikipedia = "Medication"
+mark = "chosen"
+source = "a tonne is some two million doses with their boxes, each taken to be worth a hundredth of a nurse's hour"
+
+[[good]]
+key = "vaccines"
+family = "chemical"
+weight_kg = 1000
+bulk_m3 = 5.0
+half_spoiled_days = 180
+travels = "boxed"
+serves = { care = 300000 }
+common = 1800
+wikipedia = "Vaccine"
+mark = "chosen"
+source = "about a million doses with their glass, each worth a third of a nurse's hour to whoever takes it; what it does to deaths is said by the ideas"
+
+[[good]]
+key = "antibiotics"
+family = "chemical"
+weight_kg = 1000
+bulk_m3 = 3.0
+half_spoiled_days = 700
+travels = "boxed"
+serves = { care = 400000 }
+common = 1950
+wikipedia = "Antibiotic"
+mark = "chosen"
+source = "about 100,000 courses of ten grams, each worth four hours of nursing"
+
+[[good]]
+key = "surgical_tools"
+family = "chemical"
+weight_kg = 1000
+bulk_m3 = 3.0
+travels = "boxed"
+serves = { care = 30000 }
+lasts_years = 6
+wikipedia = "Surgical instrument"
+mark = "chosen"
+source = "knives, forceps, needles and spectacles, some 25,000 pieces"
+
+[[good]]
+key = "xray_scanner"
+family = "chemical"
+measure = "piece"
+weight_kg = 1500
+bulk_m3 = 12
+travels = "boxed"
+lasts_years = 12
+common = 1915
+wikipedia = "X-ray machine"
+mark = "unchecked"
+source = "first a tube with its table and lead screens, later a ring that turns about the body"
+
+[[recipe]]
+key = "medicines.herbs"
+makes = { medicines = 1.0 }
+takes = { vegetables = 5.0, bark = 1.0, spirits = 0.2, beeswax = 0.05 }
+hours = { hauling = 10.0, tending = 700.0, judging = 160.0 }
+heat_mj = 20000
+heat_c = 100
+at_home = true
+water_m3 = 5
+days = 60
+mark = "unchecked"
+source = "garden herbs and willow bark dried, pounded and boiled; some of it helped"
+
+[[recipe]]
+key = "medicines.tar"
+makes = { medicines = 1.0 }
+takes = { coal_tar = 1.4, sulphuric_acid = 0.8, soda_potash = 0.9, flour = 0.3, paper = 0.15 }
+hours = { hauling = 5.0, tending = 160.0, judging = 45.0 }
+craft = "chemist"
+heat_mj = 60000
+heat_c = 200
+power_kwh = 1500
+plant = "drug_works"
+runs_a_year = 200
+wears = { glass = 0.05 }
+water_m3 = 80
+days = 20
+knows = ["coal_tar_dyes", "germ_theory"]
+mark = "unchecked"
+source = "fever and pain powders from the dye makers, 1885 on; pressed, counted and boxed"
+
+[[recipe]]
+key = "medicines.modern"
+makes = { medicines = 1.0 }
+takes = { petrol = 1.5, vegetable_oil = 0.3, flour = 0.4, spirits = 0.5, polyethylene = 0.25, cardboard = 0.35, aluminium = 0.05 }
+hours = { hauling = 2.0, tending = 110.0, clerking = 60.0, judging = 130.0 }
+craft = "chemist"
+heat_mj = 90000
+heat_c = 200
+power_kwh = 9000
+plant = "drug_works"
+runs_a_year = 800
+wears = { stainless_steel = 0.01 }
+water_m3 = 150
+days = 60
+knows = ["modern_medicine"]
+mark = "unchecked"
+source = "from oil and from farms, tested at every step; the clerking is the papers the law asks for"
+
+[[recipe]]
+key = "vaccines.calf"
+makes = { vaccines = 1.0 }
+takes = { milk = 2.0, spirits = 0.1, glass = 0.7 }
+hours = { tending = 1800.0, judging = 700.0 }
+craft = "nurse"
+at_home = true
+days = 30
+knows = ["smallpox_vaccine"]
+mark = "unchecked"
+source = "cowpox passed from one to the next, later kept on calves, and carried on glass"
+
+[[recipe]]
+key = "vaccines.works"
+makes = { vaccines = 1.0 }
+takes = { eggs = 1.5, sugar = 0.2, glass = 0.8, cardboard = 0.1 }
+hours = { hauling = 5.0, tending = 900.0, clerking = 150.0, judging = 450.0 }
+craft = "chemist"
+heat_mj = 90000
+heat_c = 120
+power_kwh = 15000
+plant = "drug_works"
+runs_a_year = 60
+wears = { stainless_steel = 0.02 }
+water_m3 = 200
+days = 120
+knows = ["childhood_vaccines"]
+mark = "unchecked"
+source = "bred in a clean works, tested, filled into small bottles and kept cold"
+
+[[recipe]]
+key = "antibiotics.vats"
+makes = { antibiotics = 1.0 }
+takes = { sugar = 14.0, cattle_feed = 5.0, petrol = 1.0, glass = 0.3, cardboard = 0.2 }
+hours = { hauling = 8.0, tending = 420.0, clerking = 40.0, judging = 180.0 }
+craft = "chemist"
+heat_mj = 250000
+heat_c = 130
+electric_kwh = 45000
+plant = "drug_works"
+runs_a_year = 60
+wears = { stainless_steel = 0.05 }
+water_m3 = 600
+days = 20
+knows = ["antibiotics", "induction_motor"]
+mark = "unchecked"
+source = "a mould grown in deep stirred tanks of sugar and maize water, 1945 on"
+
+[[recipe]]
+key = "antibiotics.modern"
+makes = { antibiotics = 1.0 }
+takes = { sugar = 5.0, cattle_feed = 1.5, petrol = 0.8, polyethylene = 0.2, cardboard = 0.2 }
+hours = { hauling = 1.0, tending = 60.0, clerking = 30.0, judging = 60.0 }
+craft = "chemist"
+heat_mj = 90000
+heat_c = 130
+electric_kwh = 18000
+plant = "drug_works"
+runs_a_year = 400
+wears = { stainless_steel = 0.02 }
+water_m3 = 250
+days = 14
+knows = ["antibiotics", "modern_medicine", "microprocessor"]
+mark = "unchecked"
+source = "better moulds in tanks as tall as a house, watched by instruments"
+
+[[recipe]]
+key = "surgical_tools.hand"
+makes = { surgical_tools = 1.0 }
+takes = { tool_steel = 0.8, brass = 0.2, glass = 0.15 }
+hours = { tending = 9000.0, judging = 400.0 }
+craft = "smith"
+heat_mj = 60000
+heat_c = 950
+at_home = true
+wears = { tools = 0.03 }
+mark = "unchecked"
+source = "a cutler's and a lens grinder's work, about twenty minutes a piece"
+
+[[recipe]]
+key = "surgical_tools.works"
+makes = { surgical_tools = 1.0 }
+takes = { stainless_steel = 0.85, glass = 0.12, polyethylene = 0.15 }
+hours = { hauling = 3.0, tending = 1400.0, judging = 90.0 }
+craft = "fitter"
+heat_mj = 25000
+heat_c = 1000
+power_kwh = 5000
+plant = "instrument_works"
+runs_a_year = 32
+wears = { tools = 0.01 }
+days = 10
+knows = ["stainless_steel", "antiseptic_surgery"]
+mark = "unchecked"
+source = "stamped, ground and boiled clean; the plant's 50,000 hours a year make some 32 t"
+
+[[recipe]]
+key = "xray_scanner.tube"
+makes = { xray_scanner = 1.0 }
+takes = { steel = 0.55, copper_wire = 0.08, glass = 0.05, lead = 0.45, tungsten = 0.0005, transformer = 0.2, sawn_timber = 0.5 }
+hours = { hauling = 5.0, tending = 420.0, judging = 60.0 }
+craft = "fitter"
+power_kwh = 300
+plant = "instrument_works"
+runs_a_year = 100
+wears = { tools = 0.003 }
+days = 30
+knows = ["xrays"]
+mark = "unchecked"
+source = "a glass tube, a coil, a table and lead screens for whoever works it"
+
+[[recipe]]
+key = "xray_scanner.ring"
+makes = { xray_scanner = 1.0 }
+takes = { steel = 1.5, aluminium = 0.3, copper_wire = 0.25, lead = 0.15, tungsten = 0.004, electric_motor = 6, microprocessor = 60, integrated_circuit = 4000, office_computer = 0.1 }
+hours = { hauling = 10.0, tending = 1500.0, judging = 700.0 }
+craft = "engineer"
+power_kwh = 4000
+plant = "instrument_works"
+runs_a_year = 22
+wears = { tools = 0.01 }
+days = 60
+knows = ["scanner", "microprocessor"]
+mark = "unchecked"
+source = "tube and eyes on a turning ring, the picture put together by a computer"
+
+# ================================================================ minerals of the chemist, and the digging of them
+
+[[good]]
+key = "phosphorite"
+family = "ore"
+weight_kg = 1000
+bulk_m3 = 0.65
+travels = "loose"
+wikipedia = "Phosphorite"
+mark = "unchecked"
+source = "33 in 100 phosphoric acid"
+
+[[good]]
+key = "sylvite"
+family = "ore"
+weight_kg = 1000
+bulk_m3 = 0.9
+travels = "loose"
+wikipedia = "Sylvite"
+mark = "unchecked"
+source = "57 in 100 potash"
+
+[[good]]
+key = "nitratine"
+family = "ore"
+weight_kg = 1000
+bulk_m3 = 0.85
+travels = "sacks"
+wikipedia = "Nitratine"
+mark = "unchecked"
+source = "15 in 100 nitrogen; dissolves in rain"
+
+[[good]]
+key = "rock_salt"
+family = "ore"
+weight_kg = 1000
+bulk_m3 = 0.8
+travels = "loose"
+wikipedia = "Halite"
+mark = "unchecked"
+source = "97 in 100 salt"
+
+[[good]]
+key = "native_sulphur"
+family = "ore"
+weight_kg = 1000
+bulk_m3 = 0.8
+travels = "loose"
+wikipedia = "Sulfur"
+mark = "unchecked"
+source = "97 in 100 sulphur"
+
+[[good]]
+key = "pyrite"
+family = "ore"
+weight_kg = 1000
+bulk_m3 = 0.4
+travels = "loose"
+wikipedia = "Pyrite"
+mark = "unchecked"
+source = "50 in 100 sulphur"
+
+[[good]]
+key = "fluorite"
+family = "ore"
+weight_kg = 1000
+bulk_m3 = 0.5
+travels = "loose"
+wikipedia = "Fluorite"
+mark = "unchecked"
+source = "45 in 100 fluorine"
+
+[[good]]
+key = "barite"
+family = "ore"
+weight_kg = 1000
+bulk_m3 = 0.4
+travels = "loose"
+wikipedia = "Baryte"
+mark = "unchecked"
+source = "weighs 4.2 t a cubic metre"
+
+[[good]]
+key = "magnesite"
+family = "ore"
+weight_kg = 1000
+bulk_m3 = 0.55
+travels = "loose"
+wikipedia = "Magnesite"
+mark = "unchecked"
+source = "44 in 100 magnesia"
+
+[[good]]
+key = "borax"
+family = "ore"
+weight_kg = 1000
+bulk_m3 = 0.9
+travels = "sacks"
+wikipedia = "Borax"
+mark = "unchecked"
+source = "as dug and washed"
+
+[[good]]
+key = "graphite"
+family = "ore"
+weight_kg = 1000
+bulk_m3 = 0.9
+travels = "sacks"
+wikipedia = "Graphite"
+mark = "unchecked"
+source = "92 in 100 carbon in flakes"
+
+[[recipe]]
+key = "phosphorite.outcrop"
+makes = { phosphorite = 1.0 }
+hours = { hauling = 2.44 }
+moves = [{ tonnes = 1.73, along_m = 30, up_m = 3 }]
+craft = "miner"
+at_home = true
+dug = { grade = 0.9 }
+mark = "worked_out"
+source = "1.23 t of rock at 90 in 100, the rich part that shows, broken with fire, wedge and hammer at 1.98 hours a tonne, picked by hand"
+
+[[recipe]]
+key = "phosphorite.shaft"
+makes = { phosphorite = 1.0 }
+hours = { hauling = 5.84, tending = 2.27, judging = 0.243 }
+moves = [{ tonnes = 1.78, along_m = 60, up_m = 100 }]
+craft = "miner"
+power_kwh = 6.49
+plant = "shaft_mine"
+runs_a_year = 3700
+wears = { explosives = 0.000162, tools = 0.000649, timber = 0.0243 }
+dug = { grade = 0.67 }
+mark = "worked_out"
+source = "1.62 t of rock at 67 in 100, hewn at 3.6 hours a tonne, timbered, pumped and aired at 1.2"
+
+[[recipe]]
+key = "phosphorite.open_pit"
+makes = { phosphorite = 1.0 }
+hours = { hauling = 5.78, tending = 0.16, judging = 0.0257 }
+moves = [{ tonnes = 6.42, along_m = 800, up_m = 40 }]
+craft = "miner"
+power_kwh = 8.35
+plant = "open_pit"
+runs_a_year = 623000
+wears = { explosives = 0.000193, steel = 0.000321 }
+knows = ["steam_shovel"]
+dug = { grade = 0.67 }
+mark = "worked_out"
+source = "1.6 t of rock at 67 in 100 and 3 t of waste with each; the hauling is what hands would need and diggers take nearly all of it"
+
+[[recipe]]
+key = "sylvite.shaft"
+makes = { sylvite = 1.0 }
+hours = { hauling = 19.2, tending = 15.0, judging = 0.801 }
+moves = [{ tonnes = 5.88, along_m = 60, up_m = 100 }]
+craft = "miner"
+power_kwh = 96.2
+plant = "shaft_mine"
+runs_a_year = 1120
+wears = { explosives = 0.000534, tools = 0.00214, timber = 0.0801 }
+water_m3 = 16
+dug = { grade = 0.26 }
+mark = "worked_out"
+source = "5.34 t of rock at 26 in 100, hewn at 3.6 hours a tonne, timbered, pumped and aired at 1.2; stamped and washed, 28 in 100 lost with the sand"
+
+[[recipe]]
+key = "sylvite.floated"
+makes = { sylvite = 1.0 }
+hours = { hauling = 9.44, tending = 3.06, judging = 0.35 }
+moves = [{ tonnes = 4.81, along_m = 60, up_m = 100 }]
+craft = "miner"
+power_kwh = 140
+plant = "shaft_mine"
+runs_a_year = 6860
+wears = { explosives = 0.00306, steel = 0.00437, timber = 0.0175, lime = 0.00437 }
+water_m3 = 6.56
+knows = ["flotation", "rock_drill"]
+dug = { grade = 0.26 }
+mark = "worked_out"
+source = "4.37 t of rock at 26 in 100, broken in large rooms, ground fine and floated on froth: an eighth is lost where washing lost a quarter"
+
+[[recipe]]
+key = "nitratine.outcrop"
+makes = { nitratine = 1.0 }
+hours = { hauling = 13.8, tending = 28.0 }
+moves = [{ tonnes = 9.79, along_m = 30, up_m = 3 }]
+craft = "miner"
+at_home = true
+water_m3 = 14
+dug = { grade = 0.22 }
+mark = "worked_out"
+source = "6.99 t of rock at 22 in 100, the rich part that shows, broken with fire, wedge and hammer at 1.98 hours a tonne, then crushed and washed by hand in 4"
+
+[[recipe]]
+key = "nitratine.open_pit"
+makes = { nitratine = 1.0 }
+hours = { hauling = 15.8, tending = 1.59, judging = 0.0702 }
+moves = [{ tonnes = 17.6, along_m = 800, up_m = 40 }]
+craft = "miner"
+power_kwh = 212
+plant = "open_pit"
+runs_a_year = 29000
+wears = { explosives = 0.000527, steel = 0.00826 }
+water_m3 = 12.4
+knows = ["steam_shovel"]
+dug = { grade = 0.11 }
+mark = "worked_out"
+source = "10.3 t of rock at 11 in 100 and 0.7 t of waste with each; the hauling is what hands would need and diggers take nearly all of it; washed out with warm water"
+
+[[recipe]]
+key = "rock_salt.outcrop"
+makes = { rock_salt = 1.0 }
+hours = { hauling = 2.27 }
+moves = [{ tonnes = 1.6, along_m = 30, up_m = 3 }]
+craft = "miner"
+at_home = true
+dug = { grade = 0.97 }
+mark = "worked_out"
+source = "1.15 t of rock at 97 in 100, the rich part that shows, broken with fire, wedge and hammer at 1.98 hours a tonne, picked by hand"
+
+[[recipe]]
+key = "rock_salt.shaft"
+makes = { rock_salt = 1.0 }
+hours = { hauling = 4.21, tending = 1.64, judging = 0.175 }
+moves = [{ tonnes = 1.29, along_m = 60, up_m = 100 }]
+craft = "miner"
+power_kwh = 4.68
+plant = "shaft_mine"
+runs_a_year = 5130
+wears = { explosives = 0.000117, tools = 0.000468, timber = 0.0175 }
+dug = { grade = 0.93 }
+mark = "worked_out"
+source = "1.17 t of rock at 93 in 100, hewn at 3.6 hours a tonne, timbered, pumped and aired at 1.2"
+
+[[recipe]]
+key = "native_sulphur.outcrop"
+makes = { native_sulphur = 1.0 }
+hours = { hauling = 4.4 }
+moves = [{ tonnes = 3.11, along_m = 30, up_m = 3 }]
+craft = "miner"
+at_home = true
+dug = { grade = 0.5 }
+mark = "worked_out"
+source = "2.22 t of rock at 50 in 100, the rich part that shows, broken with fire, wedge and hammer at 1.98 hours a tonne, picked by hand"
+
+[[recipe]]
+key = "native_sulphur.shaft"
+makes = { native_sulphur = 1.0 }
+hours = { hauling = 20.0, tending = 15.6, judging = 0.833 }
+moves = [{ tonnes = 6.11, along_m = 60, up_m = 100 }]
+craft = "miner"
+power_kwh = 100
+plant = "shaft_mine"
+runs_a_year = 1080
+wears = { explosives = 0.000556, tools = 0.00222, timber = 0.0833 }
+water_m3 = 16.7
+dug = { grade = 0.25 }
+mark = "worked_out"
+source = "5.56 t of rock at 25 in 100, hewn at 3.6 hours a tonne, timbered, pumped and aired at 1.2; stamped and washed, 28 in 100 lost with the sand"
+
+[[recipe]]
+key = "native_sulphur.melted"
+makes = { native_sulphur = 1.0 }
+hours = { tending = 0.5, judging = 0.05 }
+craft = "machine_hand"
+heat_mj = 6500
+heat_c = 170
+power_kwh = 25
+plant = "brine_well"
+runs_a_year = 60000
+wears = { pipes = 0.001 }
+water_m3 = 12
+knows = ["melted_sulphur"]
+mark = "worked_out"
+source = "Frasch, 1894: hot water pressed down a hole melts the sulphur in its bed, and air lifts it"
+
+[[recipe]]
+key = "pyrite.outcrop"
+makes = { pyrite = 1.0 }
+hours = { hauling = 5.18 }
+moves = [{ tonnes = 1.83, along_m = 30, up_m = 3 }]
+craft = "miner"
+at_home = true
+dug = { grade = 0.85 }
+mark = "worked_out"
+source = "1.31 t of rock at 85 in 100, the rich part that shows, broken with fire, wedge and hammer at 3.96 hours a tonne, picked by hand"
+
+[[recipe]]
+key = "pyrite.shaft"
+makes = { pyrite = 1.0 }
+hours = { hauling = 10.9, tending = 3.26, judging = 0.272 }
+moves = [{ tonnes = 1.99, along_m = 60, up_m = 100 }]
+craft = "miner"
+power_kwh = 7.25
+plant = "shaft_mine"
+runs_a_year = 3310
+wears = { explosives = 0.000634, tools = 0.000725, timber = 0.0217 }
+dug = { grade = 0.6 }
+mark = "worked_out"
+source = "1.81 t of rock at 60 in 100, hewn at 6 hours a tonne, timbered, pumped and aired at 1.6"
+
+[[recipe]]
+key = "fluorite.outcrop"
+makes = { fluorite = 1.0 }
+hours = { hauling = 8.27 }
+moves = [{ tonnes = 2.39, along_m = 30, up_m = 3 }]
+craft = "miner"
+at_home = true
+dug = { grade = 0.65 }
+mark = "worked_out"
+source = "1.71 t of rock at 65 in 100, the rich part that shows, broken with fire, wedge and hammer at 4.84 hours a tonne, picked by hand"
+
+[[recipe]]
+key = "fluorite.shaft"
+makes = { fluorite = 1.0 }
+hours = { hauling = 33.1, tending = 15.2, judging = 0.496 }
+moves = [{ tonnes = 3.64, along_m = 60, up_m = 100 }]
+craft = "miner"
+power_kwh = 59.5
+plant = "shaft_mine"
+runs_a_year = 1810
+wears = { explosives = 0.00265, tools = 0.00132, timber = 0.0496 }
+water_m3 = 9.92
+dug = { grade = 0.42 }
+mark = "worked_out"
+source = "3.31 t of rock at 42 in 100, hewn at 10 hours a tonne, timbered, pumped and aired at 3; stamped and washed, 28 in 100 lost with the sand"
+
+[[recipe]]
+key = "barite.outcrop"
+makes = { barite = 1.0 }
+hours = { hauling = 5.5 }
+moves = [{ tonnes = 1.94, along_m = 30, up_m = 3 }]
+craft = "miner"
+at_home = true
+dug = { grade = 0.8 }
+mark = "worked_out"
+source = "1.39 t of rock at 80 in 100, the rich part that shows, broken with fire, wedge and hammer at 3.96 hours a tonne, picked by hand"
+
+[[recipe]]
+key = "barite.shaft"
+makes = { barite = 1.0 }
+hours = { hauling = 13.0, tending = 3.91, judging = 0.326 }
+moves = [{ tonnes = 2.39, along_m = 60, up_m = 100 }]
+craft = "miner"
+power_kwh = 8.7
+plant = "shaft_mine"
+runs_a_year = 2760
+wears = { explosives = 0.000761, tools = 0.00087, timber = 0.0261 }
+dug = { grade = 0.5 }
+mark = "worked_out"
+source = "2.17 t of rock at 50 in 100, hewn at 6 hours a tonne, timbered, pumped and aired at 1.6"
+
+[[recipe]]
+key = "magnesite.outcrop"
+makes = { magnesite = 1.0 }
+hours = { hauling = 5.0 }
+moves = [{ tonnes = 1.77, along_m = 30, up_m = 3 }]
+craft = "miner"
+at_home = true
+dug = { grade = 0.88 }
+mark = "worked_out"
+source = "1.26 t of rock at 88 in 100, the rich part that shows, broken with fire, wedge and hammer at 3.96 hours a tonne, picked by hand"
+
+[[recipe]]
+key = "magnesite.shaft"
+makes = { magnesite = 1.0 }
+hours = { hauling = 10.0, tending = 3.01, judging = 0.251 }
+moves = [{ tonnes = 1.84, along_m = 60, up_m = 100 }]
+craft = "miner"
+power_kwh = 6.69
+plant = "shaft_mine"
+runs_a_year = 3590
+wears = { explosives = 0.000585, tools = 0.000669, timber = 0.0201 }
+dug = { grade = 0.65 }
+mark = "worked_out"
+source = "1.67 t of rock at 65 in 100, hewn at 6 hours a tonne, timbered, pumped and aired at 1.6"
+
+[[recipe]]
+key = "graphite.outcrop"
+makes = { graphite = 1.0 }
+hours = { hauling = 5.85 }
+moves = [{ tonnes = 1.69, along_m = 30, up_m = 3 }]
+craft = "miner"
+at_home = true
+dug = { grade = 0.92 }
+mark = "worked_out"
+source = "1.21 t of rock at 92 in 100, the rich part that shows, broken with fire, wedge and hammer at 4.84 hours a tonne, picked by hand"
+
+[[recipe]]
+key = "graphite.shaft"
+makes = { graphite = 1.0 }
+hours = { hauling = 19.8, tending = 6.32, judging = 0.296 }
+moves = [{ tonnes = 2.17, along_m = 60, up_m = 100 }]
+craft = "miner"
+power_kwh = 7.91
+plant = "shaft_mine"
+runs_a_year = 3040
+wears = { explosives = 0.00158, tools = 0.000791, timber = 0.0296 }
+dug = { grade = 0.55 }
+mark = "worked_out"
+source = "1.98 t of rock at 55 in 100, hewn at 10 hours a tonne, timbered, pumped and aired at 3"
+
+[[recipe]]
+key = "pyrite.open_pit"
+makes = { pyrite = 1.0 }
+hours = { hauling = 8.06, tending = 0.125, judging = 0.0179 }
+moves = [{ tonnes = 4.48, along_m = 800, up_m = 40 }]
+craft = "miner"
+power_kwh = 8.51
+plant = "open_pit"
+runs_a_year = 558000
+wears = { explosives = 0.000896, steel = 0.000358 }
+knows = ["steam_shovel"]
+dug = { grade = 0.6 }
+mark = "worked_out"
+source = "1.79 t of rock at 60 in 100 and 1.5 t of waste with each; the hauling is what hands would need and diggers take nearly all of it"
+
+[[recipe]]
+key = "magnesite.open_pit"
+makes = { magnesite = 1.0 }
+hours = { hauling = 7.44, tending = 0.116, judging = 0.0165 }
+moves = [{ tonnes = 4.14, along_m = 800, up_m = 40 }]
+craft = "miner"
+power_kwh = 7.86
+plant = "open_pit"
+runs_a_year = 604000
+wears = { explosives = 0.000827, steel = 0.000331 }
+knows = ["steam_shovel"]
+dug = { grade = 0.65 }
+mark = "worked_out"
+source = "1.65 t of rock at 65 in 100 and 1.5 t of waste with each; the hauling is what hands would need and diggers take nearly all of it"
+
+[[recipe]]
+key = "graphite.open_pit"
+makes = { graphite = 1.0 }
+hours = { hauling = 62.5, tending = 1.93, judging = 0.114 }
+moves = [{ tonnes = 28.4, along_m = 800, up_m = 40 }]
+craft = "miner"
+power_kwh = 236
+plant = "open_pit"
+runs_a_year = 26400
+wears = { explosives = 0.00568, steel = 0.00909 }
+water_m3 = 13.6
+knows = ["steam_shovel", "flotation"]
+dug = { grade = 0.1 }
+mark = "worked_out"
+source = "11.4 t of rock at 10 in 100 and 1.5 t of waste with each; the hauling is what hands would need and diggers take nearly all of it; ground fine and floated"
+
+[[recipe]]
+key = "borax.outcrop"
+makes = { borax = 1.0 }
+hours = { hauling = 4.4 }
+moves = [{ tonnes = 3.11, along_m = 30, up_m = 3 }]
+craft = "miner"
+at_home = true
+dug = { grade = 0.5 }
+mark = "worked_out"
+source = "2.22 t of rock at 50 in 100, the rich part that shows, broken with fire, wedge and hammer at 1.98 hours a tonne, picked by hand"
+
+[[recipe]]
+key = "borax.open_pit"
+makes = { borax = 1.0 }
+hours = { hauling = 13.6, tending = 0.758, judging = 0.0606 }
+moves = [{ tonnes = 15.2, along_m = 800, up_m = 40 }]
+craft = "miner"
+power_kwh = 80.3
+plant = "open_pit"
+runs_a_year = 264000
+wears = { explosives = 0.000455, steel = 0.00303 }
+water_m3 = 4.55
+knows = ["steam_shovel"]
+dug = { grade = 0.3 }
+mark = "worked_out"
+source = "3.79 t of rock at 30 in 100 and 3 t of waste with each; the hauling is what hands would need and diggers take nearly all of it"
+
+# ================================================================ plants
+
+[[build]]
+key = "soap_works"
+kind = "plant"
+size_is = "pans, frames and stores for 500 t a year"
+parts = [
+  { key = "walls", asks = { wall_mill = 341 }, grows = "skin", years = 90 },
+  { key = "roof", asks = { roof_hall = 454 }, grows = "volume", years = 50 },
+  { key = "pans and kettles", goods = { cast_iron = 12, copper = 0.8, bricks = 35 }, grows = "skin", years = 20 },
+  { key = "frames, tubs and cutters", goods = { timber = 9, machinery = 3 }, grows = "volume", years = 15 },
+]
+hours = { hauling = 1300, tending = 3000, judging = 160 }
+craft = "mason"
+floor_m2 = 430
+yard_m2 = 900
+steepest = 0.04
+weighs_t_m2 = 4
+months = 6
+sizes = [0.05, 80]
+crew = { tending = 600, judging = 400 }
+mark = "unchecked"
+source = "from memory"
+
+[[build]]
+key = "alkali_works"
+kind = "plant"
+size_is = "furnaces, towers and vats for some 2,000 t of soda a year; 15,000 when it runs without stopping"
+parts = [
+  { key = "walls", asks = { wall_mill = 1030 }, grows = "skin", years = 90 },
+  { key = "roof", asks = { roof_hall = 1620 }, grows = "volume", years = 50 },
+  { key = "furnaces and kilns", goods = { firebrick = 130, bricks = 320, cast_iron = 28 }, grows = "skin", years = 8 },
+  { key = "towers and vats", goods = { building_stone = 120, cast_iron = 90, lead = 20, timber = 30 }, grows = "skin", years = 20 },
+  { key = "pumps and pipes", goods = { pumps = 12, pipes = 16, machinery = 14 }, grows = "volume", years = 15 },
+]
+hours = { hauling = 12000, tending = 22000, judging = 2200 }
+craft = "mason"
+floor_m2 = 1600
+yard_m2 = 14000
+steepest = 0.04
+weighs_t_m2 = 5
+months = 13
+sizes = [0.05, 60]
+crew = { tending = 7000, judging = 2400 }
+knows = ["alkali_works"]
+mark = "unchecked"
+source = "from memory of Widnes about 1860 and of a small ammonia works about 1890"
+
+[[build]]
+key = "acid_works"
+kind = "plant"
+size_is = "chambers or towers for some 2,000 t a year; far more by the later ways"
+parts = [
+  { key = "chambers and frame", goods = { lead = 75, timber = 60 }, grows = "skin", years = 18 },
+  { key = "burners and towers", goods = { bricks = 90, firebrick = 24, building_stone = 50 }, grows = "skin", years = 12 },
+  { key = "pumps, tanks and shed", goods = { pumps = 6, lead = 8, machinery = 4 }, asks = { roof_hall = 700, wall_mill = 300 }, grows = "volume", years = 20 },
+]
+hours = { hauling = 3500, tending = 8000, judging = 900 }
+craft = "fitter"
+floor_m2 = 800
+yard_m2 = 5000
+steepest = 0.04
+weighs_t_m2 = 4
+months = 9
+sizes = [0.1, 80]
+crew = { tending = 3000, judging = 1200 }
+mark = "unchecked"
+source = "from memory: about 2 kg of sheet lead for each cubic metre of chamber"
+
+[[build]]
+key = "nitrogen_works"
+kind = "plant"
+size_is = "compressors, ovens and columns for ten thousand tonnes of gas products a year"
+parts = [
+  { key = "walls", asks = { wall_mill = 2040 }, grows = "skin", years = 90 },
+  { key = "roof", asks = { roof_hall = 2810 }, grows = "volume", years = 50 },
+  { key = "generators and columns", goods = { steel = 620, firebrick = 150, stainless_steel = 25 }, asks = { vessel_high_pressure = 3 }, grows = "skin", years = 25 },
+  { key = "compressors", goods = { machinery = 310, electric_motor = 160 }, grows = "volume", years = 25 },
+  { key = "pipes, pumps and tanks", goods = { pipes = 240, pumps = 80, copper = 12 }, grows = "volume", years = 20 },
+]
+hours = { hauling = 38000, tending = 95000, judging = 15000 }
+craft = "fitter"
+floor_m2 = 3000
+yard_m2 = 40000
+steepest = 0.04
+weighs_t_m2 = 6
+months = 20
+sizes = [0.2, 120]
+crew = { tending = 28000, judging = 9000 }
+knows = ["cheap_steel", "induction_motor"]
+mark = "unchecked"
+source = "from memory of works about 1930"
+
+[[build]]
+key = "rubber_works"
+kind = "plant"
+size_is = "mixing rolls, presses and hot chambers for 2,000 t a year"
+parts = [
+  { key = "walls", asks = { wall_mill = 989 }, grows = "skin", years = 90 },
+  { key = "roof", asks = { roof_hall = 1940 }, grows = "volume", years = 50 },
+  { key = "rolls and presses", goods = { machinery = 85, cast_iron = 50 }, grows = "volume", years = 28 },
+  { key = "hot chambers and boiler", goods = { steel = 24 }, asks = { vessel_pressure = 3 }, grows = "skin", years = 22 },
+]
+hours = { hauling = 6000, tending = 13000, judging = 1100 }
+craft = "fitter"
+floor_m2 = 1900
+yard_m2 = 6000
+steepest = 0.04
+weighs_t_m2 = 4
+months = 10
+sizes = [0.05, 80]
+crew = { tending = 5000, judging = 1800 }
+mark = "unchecked"
+source = "from memory"
+
+[[build]]
+key = "plastics_works"
+kind = "plant"
+size_is = "reactors, dryers and screw presses for 5,000 t a year"
+parts = [
+  { key = "walls", asks = { wall_mill = 1590 }, grows = "skin", years = 90 },
+  { key = "roof", asks = { roof_hall = 3020 }, grows = "volume", years = 50 },
+  { key = "reactors and columns", goods = { steel = 190, stainless_steel = 45 }, asks = { vessel_pressure = 8 }, grows = "skin", years = 22 },
+  { key = "screw presses and dryers", goods = { machinery = 150, electric_motor = 140 }, grows = "volume", years = 18 },
+  { key = "pipes, pumps and silos", goods = { pipes = 80, pumps = 40, aluminium = 18 }, grows = "volume", years = 22 },
+]
+hours = { hauling = 17000, tending = 42000, judging = 7000 }
+craft = "fitter"
+floor_m2 = 3000
+yard_m2 = 16000
+steepest = 0.04
+weighs_t_m2 = 4
+months = 14
+sizes = [0.05, 120]
+crew = { tending = 13000, judging = 5000 }
+knows = ["induction_motor"]
+mark = "unchecked"
+source = "from memory; large works of today are fifty to a hundred of it"
+
+[[build]]
+key = "dye_works"
+kind = "plant"
+size_is = "kettles, vats and presses for 1,000 t a year"
+parts = [
+  { key = "walls", asks = { wall_mill = 903 }, grows = "skin", years = 90 },
+  { key = "roof", asks = { roof_hall = 1620 }, grows = "volume", years = 50 },
+  { key = "kettles, stills and vats", goods = { cast_iron = 60, lead = 12, steel = 25 }, asks = { vessel_vat = 16 }, grows = "volume", years = 18 },
+  { key = "presses, dryers and laboratory", goods = { machinery = 42, glass = 0.6, pumps = 10 }, grows = "volume", years = 18 },
+]
+hours = { hauling = 6500, tending = 17000, judging = 3000 }
+craft = "fitter"
+floor_m2 = 1600
+yard_m2 = 6000
+steepest = 0.04
+weighs_t_m2 = 4
+months = 11
+sizes = [0.05, 60]
+crew = { tending = 6000, judging = 5000 }
+mark = "unchecked"
+source = "from memory of German works about 1890. Paint is ground here too"
+
+[[build]]
+key = "drug_works"
+kind = "plant"
+size_is = "laboratory, tanks and packing for 200 t of medicines a year"
+parts = [
+  { key = "walls", asks = { wall_mill = 848 }, grows = "skin", years = 90 },
+  { key = "roof", asks = { roof_hall = 1940 }, grows = "volume", years = 50 },
+  { key = "tanks and stills", goods = { stainless_steel = 30, copper = 6, glass = 3 }, asks = { vessel_vat = 10 }, grows = "skin", years = 18 },
+  { key = "filters, dryers and presses", goods = { machinery = 60, electric_motor = 70 }, grows = "volume", years = 15 },
+  { key = "laboratory", goods = { glass = 1.5, machinery = 8 }, asks = { window_house = 140 }, grows = "edge", years = 20 },
+]
+hours = { hauling = 8000, tending = 24000, judging = 5000 }
+craft = "fitter"
+floor_m2 = 2000
+yard_m2 = 5000
+steepest = 0.04
+weighs_t_m2 = 4
+months = 13
+sizes = [0.01, 60]
+crew = { tending = 9000, clerking = 5000, judging = 14000 }
+mark = "unchecked"
+source = "from memory; a hundredth of one is an apothecary's back room"
+
+# ================================================================ ideas that the list in KEYS.md does not have and a way above needs
+
+[[idea]]
+key = "melted_sulphur"
+branch = "mines"
+year = 1894
+after = ["deep_boring"]
+in_use = [["sulphur", "sulphuric_acid"]]
+craft = "finding"
+wikipedia = "Frasch process"
+mark = "unchecked"
+source = "From memory: Frasch in Louisiana, 1894; paid from 1903."

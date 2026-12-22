@@ -1,0 +1,178 @@
+//! The two ends of a scale: this year's, those of thirty years, or of the whole game.
+//!
+//! The few most extreme places are left out, so that one very dear town does not flatten
+//! the rest. Over thirty years each year counts in full only once it is two years old, and
+//! counts less and less in its last ten, so an extreme year comes into the scale and leaves
+//! it by degrees: the colours drift and do not jump.
+//!
+//! What a past year held never changes, so it is looked up once and remembered. Histories
+//! share the years before they part, and here they share the memory of them too.
+
+use crate::numbers::{Numbers, is_gathered, measure_of, narrowed, on};
+use crate::{Asked, Per, Range, View};
+use base::*;
+use record::{At, Record, Scale};
+use std::collections::BTreeMap;
+use std::sync::Mutex;
+
+/// Share of the places left out at either end.
+const LEFT_OUT: f32 = 0.03;
+/// More years than this are looked at only every so many, when the whole game is asked for.
+const YEARS_LOOKED_AT: i32 = 60;
+
+type Kept = BTreeMap<(u64, u16, u64, i32), Option<(f32, f32)>>;
+static KEPT: Mutex<Kept> = Mutex::new(BTreeMap::new());
+
+/// The ends for the numbers of a view, and whether its steps go by ratio.
+pub(crate) fn ends(asked: &Asked, view: &View, now: &Numbers) -> Option<((f32, f32), bool)> {
+    let scale = now.scale;
+    let ratio = match scale {
+        Scale::Sides => middle(now) > 0.0,
+        _ => asked.chosen.ratio.unwrap_or(scale == Scale::Ratio),
+    };
+    let here = of_values(now.at.iter().map(|a| a.1), ratio, LEFT_OUT);
+    let found = if view.hooks.whole_extent {
+        of_values(now.at.iter().map(|a| a.1), ratio, 0.0)
+    } else if view.hooks.own.is_some() {
+        here
+    } else {
+        over_years(asked, view, ratio).or(here)
+    };
+    Some((settle(found?, scale, middle(now), ratio), ratio))
+}
+
+/// The ends for change: as far to the one side as to the other, from today alone.
+pub(crate) fn of_change(change: &Numbers) -> (f32, f32) {
+    let sizes = change.at.iter().map(|a| a.1.abs()).filter(|v| v.is_finite());
+    let most = of_values(sizes, false, LEFT_OUT).map_or(0.0, |e| e.1);
+    // A change too small to be told from none is not blown up into red and blue.
+    let least = if change.unit == Unit::Share || change.unit == Unit::ShareAYear { 0.01 } else { 1e-6 };
+    let most = most.max(least);
+    (-most, most)
+}
+
+/// What lies between the two sides: 1 for a number beside another, else nought.
+pub(crate) fn middle(numbers: &Numbers) -> f32 { if numbers.unit == Unit::Ratio { 1.0 } else { 0.0 } }
+
+/// The ends of some values, so large a share of them left out at either side.
+pub(crate) fn of_values(values: impl Iterator<Item = f32>, ratio: bool, leave_out: f32) -> Option<(f32, f32)> {
+    let mut v: Vec<f32> = values.filter(|v| v.is_finite() && (!ratio || *v > 0.0)).collect();
+    if v.is_empty() { return None; }
+    v.sort_unstable_by(f32::total_cmp);
+    let at = |share: f32| {
+        let i = share * (v.len() - 1) as f32;
+        let (a, b) = (v[i as usize], v[(i as usize + 1).min(v.len() - 1)]);
+        a + (b - a) * i.fract()
+    };
+    Some((at(leave_out), at(1.0 - leave_out)))
+}
+
+fn over_years(asked: &Asked, view: &View, ratio: bool) -> Option<(f32, f32)> {
+    let (first, last) = (asked.record.first()?, asked.record.last()?);
+    let day = asked.day.max(first).min(last);
+    let year = day.year();
+    match asked.chosen.range {
+        Range::ThisYear => of_year(asked, view, ratio, day),
+        Range::WholeGame => {
+            let (a, b) = (first.year(), last.year());
+            let every = ((b - a) / YEARS_LOOKED_AT + 1).max(1);
+            (a..=b)
+                .filter(|y| *y == b || y.rem_euclid(every) == 0)
+                .filter_map(|y| of_year(asked, view, ratio, year_end(y).min(last)))
+                .reduce(|a, b| (a.0.min(b.0), a.1.max(b.1)))
+        }
+        Range::ThirtyYears => {
+            let years: Vec<(f32, (f32, f32))> = (0..30)
+                .filter(|ago| year - ago >= first.year())
+                .filter_map(|ago| {
+                    let d = if ago == 0 { day } else { year_end(year - ago) };
+                    // How old this year is, counted with the days, so that nothing happens on
+                    // the first of January.
+                    let old = if ago == 0 { 0.0 } else { (day - d) as f32 / calendar::DAYS_IN_YEAR as f32 };
+                    let weight = ((old + 1.0) / 3.0).min((30.0 - old) / 10.0).clamp(0.0, 1.0);
+                    of_year(asked, view, ratio, d).map(|e| (weight, e))
+                })
+                .collect();
+            let all: f32 = years.iter().map(|y| y.0).sum();
+            if all <= 0.0 { return None; }
+            let f = |v: f32| if ratio { v.max(f32::MIN_POSITIVE).ln() } else { v };
+            let mean = |of: fn(&(f32, f32)) -> f32| years.iter().map(|(w, e)| w * f(of(e))).sum::<f32>() / all;
+            let (lo, hi) = (mean(|e| e.0), mean(|e| e.1));
+            let lo = years.iter().map(|(w, e)| lo + w * (f(e.0) - lo)).fold(lo, f32::min);
+            let hi = years.iter().map(|(w, e)| hi + w * (f(e.1) - hi)).fold(hi, f32::max);
+            Some(if ratio { (lo.exp(), hi.exp()) } else { (lo, hi) })
+        }
+    }
+}
+
+fn year_end(year: i32) -> Day { Day::of(year, Month(11), 31) }
+
+/// The ends in the twelve months that a day closes.
+fn of_year(asked: &Asked, view: &View, ratio: bool, day: Day) -> Option<(f32, f32)> {
+    let (id, measure) = measure_of(view)?;
+    let of = narrowed(asked, measure.over)?;
+    let slot = (history_until(asked.record, day), id.0, name_of(view, of, ratio), day.0);
+    if let Some(found) = KEPT.lock().ok().and_then(|k| k.get(&slot).copied()) { return found; }
+    let as_kept = view.per == Per::AsIs && view.hooks.more.is_none() && !is_gathered(measure.over);
+    let found = if as_kept && !ratio {
+        asked.record.range(id, of, day - (calendar::DAYS_IN_YEAR - 1), day, LEFT_OUT)
+    } else {
+        // By ratio nothing at nought may count, and an amount for each km² or a figure added
+        // up by town is not what the record has the ends of: these are worked out from the
+        // places themselves.
+        on(asked, view, day).and_then(|n| of_values(n.at.iter().map(|a| a.1), ratio, LEFT_OUT))
+    };
+    if let Ok(mut kept) = KEPT.lock() {
+        if kept.len() > 40_000 { kept.clear(); }
+        kept.insert(slot, found);
+    }
+    found
+}
+
+fn name_of(view: &View, of: At, ratio: bool) -> u64 {
+    let of = match of {
+        At::Ware(w) | At::TownWare(_, w) | At::Between(_, _, w) => w.0 as u64 + 1,
+        At::TownIdea(_, i) | At::Idea(i) => (1 << 40) + i.0 as u64,
+        At::Living(_, k) => (2 << 40) + k as u64,
+        _ => 0,
+    };
+    key_of(view.key).and(of).and(ratio as u64).0
+}
+
+/// A name for the course of a history up to a day: the edits before it, and how much had
+/// happened, and what last. Two histories have the same one as long as they are one.
+pub(crate) fn history_until(record: &Record, day: Day) -> u64 {
+    let edits = record.edits().iter().filter(|d| **d <= day);
+    let mut name = edits.fold(key_of("history"), |k, d| k.and(d.0 as u32 as u64));
+    let told = record.happenings();
+    let n = told.partition_point(|h| h.day <= day);
+    name = name.and(n as u64);
+    if let Some(h) = n.checked_sub(1).and_then(|i| told.get(i)) {
+        name = name.and(h.day.0 as u32 as u64).and(h.what as u64);
+        if let Some(s) = h.at { name = name.and(s.x as u32 as u64).and(s.y as u32 as u64); }
+    }
+    // The last page may still be the day's own.
+    if record.last().is_some_and(|l| l <= day) { name = name.and(record.last().map_or(0, |l| l.0 as u32 as u64)); }
+    name.0
+}
+
+/// Makes two ends that can carry a scale out of what was found.
+fn settle((lo, hi): (f32, f32), scale: Scale, middle: f32, ratio: bool) -> (f32, f32) {
+    match scale {
+        Scale::Sides if middle > 0.0 => {
+            // As many times more on the one side as less on the other.
+            let far = (hi / middle).max(middle / lo.max(1e-6)).clamp(1.02, 1e3);
+            (middle / far, middle * far)
+        }
+        Scale::Sides => {
+            let far = hi.abs().max(lo.abs()).max(1e-6);
+            (-far, far)
+        }
+        _ if ratio => {
+            let lo = lo.max(f32::MIN_POSITIVE);
+            if hi >= lo * 1.2 { (lo, hi) } else { let mid = (lo * hi).sqrt(); (mid / 1.1, mid * 1.1) }
+        }
+        _ if hi - lo > 1e-6 * hi.abs().max(1e-6) => (lo, hi),
+        _ => (lo - 0.05 * lo.abs().max(1e-3), hi + 0.05 * hi.abs().max(1e-3)),
+    }
+}

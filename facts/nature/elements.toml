@@ -1,0 +1,931 @@
+# The 92 elements from hydrogen to uranium.
+#
+# weight    grams a mole; hydrogen is about 1
+# melts_c   in the open air. Carbon never melts there: it goes to vapour at 3,642. Arsenic
+#           goes to vapour at 614 and melts at 817 only when shut in
+# density   kilograms a cubic metre at room warmth; for gases at 0 degrees and one air
+# crust     share of the crust by weight. Together they make 1. Nought for the four that
+#           decay so fast that hardly any exists at one time
+#
+# A planet can hold more or less of any of them (`Here::common`). What is written here is
+# the Earth. All of it is from memory and wants one evening with the handbook.
+
+[[element]]
+key = "H" # hydrogen
+weight = 1.008
+melts_c = -259.16
+boils_c = -252.88
+density = 0.0899
+crust = 0.0014
+mark = "unchecked"
+source = "CRC Handbook of Chemistry and Physics, properties of the elements; abundance of elements in the crust"
+
+[[element]]
+key = "He" # helium
+weight = 4.0026
+melts_c = -272.2
+boils_c = -268.93
+density = 0.1785
+crust = 8e-09
+mark = "unchecked"
+source = "CRC Handbook of Chemistry and Physics, properties of the elements; abundance of elements in the crust"
+
+[[element]]
+key = "Li" # lithium
+weight = 6.94
+melts_c = 180.5
+boils_c = 1342
+density = 534
+crust = 2e-05
+mark = "unchecked"
+source = "CRC Handbook of Chemistry and Physics, properties of the elements; abundance of elements in the crust"
+
+[[element]]
+key = "Be" # beryllium
+weight = 9.0122
+melts_c = 1287
+boils_c = 2470
+density = 1850
+crust = 2.8e-06
+mark = "unchecked"
+source = "CRC Handbook of Chemistry and Physics, properties of the elements; abundance of elements in the crust"
+
+[[element]]
+key = "B" # boron
+weight = 10.81
+melts_c = 2076
+boils_c = 3927
+density = 2340
+crust = 1e-05
+mark = "unchecked"
+source = "CRC Handbook of Chemistry and Physics, properties of the elements; abundance of elements in the crust"
+
+[[element]]
+key = "C" # carbon
+weight = 12.011
+melts_c = 3642
+boils_c = 3642
+density = 2267
+crust = 0.0002
+mark = "unchecked"
+source = "CRC Handbook of Chemistry and Physics, properties of the elements; abundance of elements in the crust"
+
+[[element]]
+key = "N" # nitrogen
+weight = 14.007
+melts_c = -210
+boils_c = -195.8
+density = 1.251
+crust = 1.9e-05
+mark = "unchecked"
+source = "CRC Handbook of Chemistry and Physics, properties of the elements; abundance of elements in the crust"
+
+[[element]]
+key = "O" # oxygen
+weight = 15.999
+melts_c = -218.8
+boils_c = -182.96
+density = 1.429
+crust = 0.461
+mark = "unchecked"
+source = "CRC Handbook of Chemistry and Physics, properties of the elements; abundance of elements in the crust"
+
+[[element]]
+key = "F" # fluorine
+weight = 18.998
+melts_c = -219.67
+boils_c = -188.11
+density = 1.696
+crust = 0.000585
+mark = "unchecked"
+source = "CRC Handbook of Chemistry and Physics, properties of the elements; abundance of elements in the crust"
+
+[[element]]
+key = "Ne" # neon
+weight = 20.18
+melts_c = -248.6
+boils_c = -246.05
+density = 0.9002
+crust = 5e-09
+mark = "unchecked"
+source = "CRC Handbook of Chemistry and Physics, properties of the elements; abundance of elements in the crust"
+
+[[element]]
+key = "Na" # sodium
+weight = 22.99
+melts_c = 97.8
+boils_c = 882.9
+density = 968
+crust = 0.0236
+mark = "unchecked"
+source = "CRC Handbook of Chemistry and Physics, properties of the elements; abundance of elements in the crust"
+
+[[element]]
+key = "Mg" # magnesium
+weight = 24.305
+melts_c = 650
+boils_c = 1090
+density = 1738
+crust = 0.0233
+mark = "unchecked"
+source = "CRC Handbook of Chemistry and Physics, properties of the elements; abundance of elements in the crust"
+
+[[element]]
+key = "Al" # aluminium
+weight = 26.982
+melts_c = 660.3
+boils_c = 2519
+density = 2700
+crust = 0.0823
+mark = "unchecked"
+source = "CRC Handbook of Chemistry and Physics, properties of the elements; abundance of elements in the crust"
+
+[[element]]
+key = "Si" # silicon
+weight = 28.085
+melts_c = 1414
+boils_c = 3265
+density = 2329
+crust = 0.282
+mark = "unchecked"
+source = "CRC Handbook of Chemistry and Physics, properties of the elements; abundance of elements in the crust"
+
+[[element]]
+key = "P" # phosphorus
+weight = 30.974
+melts_c = 44.15
+boils_c = 280.5
+density = 1823
+crust = 0.00105
+mark = "unchecked"
+source = "CRC Handbook of Chemistry and Physics, properties of the elements; abundance of elements in the crust"
+
+[[element]]
+key = "S" # sulphur
+weight = 32.06
+melts_c = 115.2
+boils_c = 444.6
+density = 2070
+crust = 0.00035
+mark = "unchecked"
+source = "CRC Handbook of Chemistry and Physics, properties of the elements; abundance of elements in the crust"
+
+[[element]]
+key = "Cl" # chlorine
+weight = 35.45
+melts_c = -101.5
+boils_c = -34.04
+density = 3.2
+crust = 0.000145
+mark = "unchecked"
+source = "CRC Handbook of Chemistry and Physics, properties of the elements; abundance of elements in the crust"
+
+[[element]]
+key = "Ar" # argon
+weight = 39.95
+melts_c = -189.3
+boils_c = -185.8
+density = 1.784
+crust = 3.5e-06
+mark = "unchecked"
+source = "CRC Handbook of Chemistry and Physics, properties of the elements; abundance of elements in the crust"
+
+[[element]]
+key = "K" # potassium
+weight = 39.098
+melts_c = 63.5
+boils_c = 759
+density = 862
+crust = 0.0209
+mark = "unchecked"
+source = "CRC Handbook of Chemistry and Physics, properties of the elements; abundance of elements in the crust"
+
+[[element]]
+key = "Ca" # calcium
+weight = 40.078
+melts_c = 842
+boils_c = 1484
+density = 1550
+crust = 0.0415
+mark = "unchecked"
+source = "CRC Handbook of Chemistry and Physics, properties of the elements; abundance of elements in the crust"
+
+[[element]]
+key = "Sc" # scandium
+weight = 44.956
+melts_c = 1541
+boils_c = 2836
+density = 2985
+crust = 2.2e-05
+mark = "unchecked"
+source = "CRC Handbook of Chemistry and Physics, properties of the elements; abundance of elements in the crust"
+
+[[element]]
+key = "Ti" # titanium
+weight = 47.867
+melts_c = 1668
+boils_c = 3287
+density = 4506
+crust = 0.00565
+mark = "unchecked"
+source = "CRC Handbook of Chemistry and Physics, properties of the elements; abundance of elements in the crust"
+
+[[element]]
+key = "V" # vanadium
+weight = 50.942
+melts_c = 1910
+boils_c = 3407
+density = 6000
+crust = 0.00012
+mark = "unchecked"
+source = "CRC Handbook of Chemistry and Physics, properties of the elements; abundance of elements in the crust"
+
+[[element]]
+key = "Cr" # chromium
+weight = 51.996
+melts_c = 1907
+boils_c = 2671
+density = 7190
+crust = 0.000102
+mark = "unchecked"
+source = "CRC Handbook of Chemistry and Physics, properties of the elements; abundance of elements in the crust"
+
+[[element]]
+key = "Mn" # manganese
+weight = 54.938
+melts_c = 1246
+boils_c = 2061
+density = 7210
+crust = 0.00095
+mark = "unchecked"
+source = "CRC Handbook of Chemistry and Physics, properties of the elements; abundance of elements in the crust"
+
+[[element]]
+key = "Fe" # iron
+weight = 55.845
+melts_c = 1538
+boils_c = 2861
+density = 7874
+crust = 0.0563
+mark = "unchecked"
+source = "CRC Handbook of Chemistry and Physics, properties of the elements; abundance of elements in the crust"
+
+[[element]]
+key = "Co" # cobalt
+weight = 58.933
+melts_c = 1495
+boils_c = 2927
+density = 8900
+crust = 2.5e-05
+mark = "unchecked"
+source = "CRC Handbook of Chemistry and Physics, properties of the elements; abundance of elements in the crust"
+
+[[element]]
+key = "Ni" # nickel
+weight = 58.693
+melts_c = 1455
+boils_c = 2913
+density = 8908
+crust = 8.4e-05
+mark = "unchecked"
+source = "CRC Handbook of Chemistry and Physics, properties of the elements; abundance of elements in the crust"
+
+[[element]]
+key = "Cu" # copper
+weight = 63.546
+melts_c = 1084.6
+boils_c = 2562
+density = 8960
+crust = 6e-05
+mark = "unchecked"
+source = "CRC Handbook of Chemistry and Physics, properties of the elements; abundance of elements in the crust"
+
+[[element]]
+key = "Zn" # zinc
+weight = 65.38
+melts_c = 419.5
+boils_c = 907
+density = 7140
+crust = 7e-05
+mark = "unchecked"
+source = "CRC Handbook of Chemistry and Physics, properties of the elements; abundance of elements in the crust"
+
+[[element]]
+key = "Ga" # gallium
+weight = 69.723
+melts_c = 29.76
+boils_c = 2400
+density = 5910
+crust = 1.9e-05
+mark = "unchecked"
+source = "CRC Handbook of Chemistry and Physics, properties of the elements; abundance of elements in the crust"
+
+[[element]]
+key = "Ge" # germanium
+weight = 72.63
+melts_c = 938.2
+boils_c = 2833
+density = 5323
+crust = 1.5e-06
+mark = "unchecked"
+source = "CRC Handbook of Chemistry and Physics, properties of the elements; abundance of elements in the crust"
+
+[[element]]
+key = "As" # arsenic
+weight = 74.922
+melts_c = 817
+boils_c = 614
+density = 5727
+crust = 1.8e-06
+mark = "unchecked"
+source = "CRC Handbook of Chemistry and Physics, properties of the elements; abundance of elements in the crust"
+
+[[element]]
+key = "Se" # selenium
+weight = 78.971
+melts_c = 221
+boils_c = 685
+density = 4810
+crust = 5e-08
+mark = "unchecked"
+source = "CRC Handbook of Chemistry and Physics, properties of the elements; abundance of elements in the crust"
+
+[[element]]
+key = "Br" # bromine
+weight = 79.904
+melts_c = -7.2
+boils_c = 58.8
+density = 3103
+crust = 2.4e-06
+mark = "unchecked"
+source = "CRC Handbook of Chemistry and Physics, properties of the elements; abundance of elements in the crust"
+
+[[element]]
+key = "Kr" # krypton
+weight = 83.798
+melts_c = -157.4
+boils_c = -153.4
+density = 3.749
+crust = 1e-10
+mark = "unchecked"
+source = "CRC Handbook of Chemistry and Physics, properties of the elements; abundance of elements in the crust"
+
+[[element]]
+key = "Rb" # rubidium
+weight = 85.468
+melts_c = 39.3
+boils_c = 688
+density = 1532
+crust = 9e-05
+mark = "unchecked"
+source = "CRC Handbook of Chemistry and Physics, properties of the elements; abundance of elements in the crust"
+
+[[element]]
+key = "Sr" # strontium
+weight = 87.62
+melts_c = 777
+boils_c = 1377
+density = 2640
+crust = 0.00037
+mark = "unchecked"
+source = "CRC Handbook of Chemistry and Physics, properties of the elements; abundance of elements in the crust"
+
+[[element]]
+key = "Y" # yttrium
+weight = 88.906
+melts_c = 1522
+boils_c = 3345
+density = 4472
+crust = 3.3e-05
+mark = "unchecked"
+source = "CRC Handbook of Chemistry and Physics, properties of the elements; abundance of elements in the crust"
+
+[[element]]
+key = "Zr" # zirconium
+weight = 91.224
+melts_c = 1855
+boils_c = 4377
+density = 6520
+crust = 0.000165
+mark = "unchecked"
+source = "CRC Handbook of Chemistry and Physics, properties of the elements; abundance of elements in the crust"
+
+[[element]]
+key = "Nb" # niobium
+weight = 92.906
+melts_c = 2477
+boils_c = 4744
+density = 8570
+crust = 2e-05
+mark = "unchecked"
+source = "CRC Handbook of Chemistry and Physics, properties of the elements; abundance of elements in the crust"
+
+[[element]]
+key = "Mo" # molybdenum
+weight = 95.95
+melts_c = 2623
+boils_c = 4639
+density = 10280
+crust = 1.2e-06
+mark = "unchecked"
+source = "CRC Handbook of Chemistry and Physics, properties of the elements; abundance of elements in the crust"
+
+[[element]]
+key = "Tc" # technetium
+weight = 98
+melts_c = 2157
+boils_c = 4265
+density = 11000
+crust = 0
+mark = "unchecked"
+source = "CRC Handbook of Chemistry and Physics, properties of the elements; abundance of elements in the crust"
+
+[[element]]
+key = "Ru" # ruthenium
+weight = 101.07
+melts_c = 2334
+boils_c = 4150
+density = 12450
+crust = 1e-09
+mark = "unchecked"
+source = "CRC Handbook of Chemistry and Physics, properties of the elements; abundance of elements in the crust"
+
+[[element]]
+key = "Rh" # rhodium
+weight = 102.91
+melts_c = 1964
+boils_c = 3695
+density = 12410
+crust = 1e-09
+mark = "unchecked"
+source = "CRC Handbook of Chemistry and Physics, properties of the elements; abundance of elements in the crust"
+
+[[element]]
+key = "Pd" # palladium
+weight = 106.42
+melts_c = 1555
+boils_c = 2963
+density = 12023
+crust = 1.5e-08
+mark = "unchecked"
+source = "CRC Handbook of Chemistry and Physics, properties of the elements; abundance of elements in the crust"
+
+[[element]]
+key = "Ag" # silver
+weight = 107.87
+melts_c = 961.8
+boils_c = 2162
+density = 10490
+crust = 7.5e-08
+mark = "unchecked"
+source = "CRC Handbook of Chemistry and Physics, properties of the elements; abundance of elements in the crust"
+
+[[element]]
+key = "Cd" # cadmium
+weight = 112.41
+melts_c = 321.1
+boils_c = 767
+density = 8650
+crust = 1.5e-07
+mark = "unchecked"
+source = "CRC Handbook of Chemistry and Physics, properties of the elements; abundance of elements in the crust"
+
+[[element]]
+key = "In" # indium
+weight = 114.82
+melts_c = 156.6
+boils_c = 2072
+density = 7310
+crust = 2.5e-07
+mark = "unchecked"
+source = "CRC Handbook of Chemistry and Physics, properties of the elements; abundance of elements in the crust"
+
+[[element]]
+key = "Sn" # tin
+weight = 118.71
+melts_c = 231.9
+boils_c = 2602
+density = 7287
+crust = 2.3e-06
+mark = "unchecked"
+source = "CRC Handbook of Chemistry and Physics, properties of the elements; abundance of elements in the crust"
+
+[[element]]
+key = "Sb" # antimony
+weight = 121.76
+melts_c = 630.6
+boils_c = 1587
+density = 6697
+crust = 2e-07
+mark = "unchecked"
+source = "CRC Handbook of Chemistry and Physics, properties of the elements; abundance of elements in the crust"
+
+[[element]]
+key = "Te" # tellurium
+weight = 127.6
+melts_c = 449.5
+boils_c = 988
+density = 6240
+crust = 1e-09
+mark = "unchecked"
+source = "CRC Handbook of Chemistry and Physics, properties of the elements; abundance of elements in the crust"
+
+[[element]]
+key = "I" # iodine
+weight = 126.9
+melts_c = 113.7
+boils_c = 184.3
+density = 4933
+crust = 4.5e-07
+mark = "unchecked"
+source = "CRC Handbook of Chemistry and Physics, properties of the elements; abundance of elements in the crust"
+
+[[element]]
+key = "Xe" # xenon
+weight = 131.29
+melts_c = -111.8
+boils_c = -108.1
+density = 5.894
+crust = 3e-11
+mark = "unchecked"
+source = "CRC Handbook of Chemistry and Physics, properties of the elements; abundance of elements in the crust"
+
+[[element]]
+key = "Cs" # caesium
+weight = 132.91
+melts_c = 28.4
+boils_c = 671
+density = 1930
+crust = 3e-06
+mark = "unchecked"
+source = "CRC Handbook of Chemistry and Physics, properties of the elements; abundance of elements in the crust"
+
+[[element]]
+key = "Ba" # barium
+weight = 137.33
+melts_c = 727
+boils_c = 1845
+density = 3510
+crust = 0.000425
+mark = "unchecked"
+source = "CRC Handbook of Chemistry and Physics, properties of the elements; abundance of elements in the crust"
+
+[[element]]
+key = "La" # lanthanum
+weight = 138.91
+melts_c = 920
+boils_c = 3464
+density = 6162
+crust = 3.9e-05
+mark = "unchecked"
+source = "CRC Handbook of Chemistry and Physics, properties of the elements; abundance of elements in the crust"
+
+[[element]]
+key = "Ce" # cerium
+weight = 140.12
+melts_c = 795
+boils_c = 3443
+density = 6770
+crust = 6.65e-05
+mark = "unchecked"
+source = "CRC Handbook of Chemistry and Physics, properties of the elements; abundance of elements in the crust"
+
+[[element]]
+key = "Pr" # praseodymium
+weight = 140.91
+melts_c = 935
+boils_c = 3520
+density = 6770
+crust = 9.2e-06
+mark = "unchecked"
+source = "CRC Handbook of Chemistry and Physics, properties of the elements; abundance of elements in the crust"
+
+[[element]]
+key = "Nd" # neodymium
+weight = 144.24
+melts_c = 1024
+boils_c = 3074
+density = 7010
+crust = 4.15e-05
+mark = "unchecked"
+source = "CRC Handbook of Chemistry and Physics, properties of the elements; abundance of elements in the crust"
+
+[[element]]
+key = "Pm" # promethium
+weight = 145
+melts_c = 1042
+boils_c = 3000
+density = 7260
+crust = 0
+mark = "unchecked"
+source = "CRC Handbook of Chemistry and Physics, properties of the elements; abundance of elements in the crust"
+
+[[element]]
+key = "Sm" # samarium
+weight = 150.36
+melts_c = 1072
+boils_c = 1794
+density = 7520
+crust = 7.05e-06
+mark = "unchecked"
+source = "CRC Handbook of Chemistry and Physics, properties of the elements; abundance of elements in the crust"
+
+[[element]]
+key = "Eu" # europium
+weight = 151.96
+melts_c = 822
+boils_c = 1529
+density = 5244
+crust = 2e-06
+mark = "unchecked"
+source = "CRC Handbook of Chemistry and Physics, properties of the elements; abundance of elements in the crust"
+
+[[element]]
+key = "Gd" # gadolinium
+weight = 157.25
+melts_c = 1313
+boils_c = 3273
+density = 7900
+crust = 6.2e-06
+mark = "unchecked"
+source = "CRC Handbook of Chemistry and Physics, properties of the elements; abundance of elements in the crust"
+
+[[element]]
+key = "Tb" # terbium
+weight = 158.93
+melts_c = 1356
+boils_c = 3230
+density = 8230
+crust = 1.2e-06
+mark = "unchecked"
+source = "CRC Handbook of Chemistry and Physics, properties of the elements; abundance of elements in the crust"
+
+[[element]]
+key = "Dy" # dysprosium
+weight = 162.5
+melts_c = 1412
+boils_c = 2567
+density = 8540
+crust = 5.2e-06
+mark = "unchecked"
+source = "CRC Handbook of Chemistry and Physics, properties of the elements; abundance of elements in the crust"
+
+[[element]]
+key = "Ho" # holmium
+weight = 164.93
+melts_c = 1474
+boils_c = 2700
+density = 8790
+crust = 1.3e-06
+mark = "unchecked"
+source = "CRC Handbook of Chemistry and Physics, properties of the elements; abundance of elements in the crust"
+
+[[element]]
+key = "Er" # erbium
+weight = 167.26
+melts_c = 1529
+boils_c = 2868
+density = 9066
+crust = 3.5e-06
+mark = "unchecked"
+source = "CRC Handbook of Chemistry and Physics, properties of the elements; abundance of elements in the crust"
+
+[[element]]
+key = "Tm" # thulium
+weight = 168.93
+melts_c = 1545
+boils_c = 1950
+density = 9320
+crust = 5.2e-07
+mark = "unchecked"
+source = "CRC Handbook of Chemistry and Physics, properties of the elements; abundance of elements in the crust"
+
+[[element]]
+key = "Yb" # ytterbium
+weight = 173.05
+melts_c = 824
+boils_c = 1196
+density = 6900
+crust = 3.2e-06
+mark = "unchecked"
+source = "CRC Handbook of Chemistry and Physics, properties of the elements; abundance of elements in the crust"
+
+[[element]]
+key = "Lu" # lutetium
+weight = 174.97
+melts_c = 1663
+boils_c = 3402
+density = 9841
+crust = 8e-07
+mark = "unchecked"
+source = "CRC Handbook of Chemistry and Physics, properties of the elements; abundance of elements in the crust"
+
+[[element]]
+key = "Hf" # hafnium
+weight = 178.49
+melts_c = 2233
+boils_c = 4603
+density = 13310
+crust = 3e-06
+mark = "unchecked"
+source = "CRC Handbook of Chemistry and Physics, properties of the elements; abundance of elements in the crust"
+
+[[element]]
+key = "Ta" # tantalum
+weight = 180.95
+melts_c = 3017
+boils_c = 5458
+density = 16690
+crust = 2e-06
+mark = "unchecked"
+source = "CRC Handbook of Chemistry and Physics, properties of the elements; abundance of elements in the crust"
+
+[[element]]
+key = "W" # tungsten
+weight = 183.84
+melts_c = 3422
+boils_c = 5555
+density = 19250
+crust = 1.25e-06
+mark = "unchecked"
+source = "CRC Handbook of Chemistry and Physics, properties of the elements; abundance of elements in the crust"
+
+[[element]]
+key = "Re" # rhenium
+weight = 186.21
+melts_c = 3186
+boils_c = 5596
+density = 21020
+crust = 7e-10
+mark = "unchecked"
+source = "CRC Handbook of Chemistry and Physics, properties of the elements; abundance of elements in the crust"
+
+[[element]]
+key = "Os" # osmium
+weight = 190.23
+melts_c = 3033
+boils_c = 5012
+density = 22590
+crust = 1.5e-09
+mark = "unchecked"
+source = "CRC Handbook of Chemistry and Physics, properties of the elements; abundance of elements in the crust"
+
+[[element]]
+key = "Ir" # iridium
+weight = 192.22
+melts_c = 2446
+boils_c = 4428
+density = 22560
+crust = 1e-09
+mark = "unchecked"
+source = "CRC Handbook of Chemistry and Physics, properties of the elements; abundance of elements in the crust"
+
+[[element]]
+key = "Pt" # platinum
+weight = 195.08
+melts_c = 1768.3
+boils_c = 3825
+density = 21450
+crust = 5e-09
+mark = "unchecked"
+source = "CRC Handbook of Chemistry and Physics, properties of the elements; abundance of elements in the crust"
+
+[[element]]
+key = "Au" # gold
+weight = 196.97
+melts_c = 1064.2
+boils_c = 2856
+density = 19300
+crust = 4e-09
+mark = "unchecked"
+source = "CRC Handbook of Chemistry and Physics, properties of the elements; abundance of elements in the crust"
+
+[[element]]
+key = "Hg" # mercury
+weight = 200.59
+melts_c = -38.83
+boils_c = 356.7
+density = 13534
+crust = 8.5e-08
+mark = "unchecked"
+source = "CRC Handbook of Chemistry and Physics, properties of the elements; abundance of elements in the crust"
+
+[[element]]
+key = "Tl" # thallium
+weight = 204.38
+melts_c = 304
+boils_c = 1473
+density = 11850
+crust = 8.5e-07
+mark = "unchecked"
+source = "CRC Handbook of Chemistry and Physics, properties of the elements; abundance of elements in the crust"
+
+[[element]]
+key = "Pb" # lead
+weight = 207.2
+melts_c = 327.5
+boils_c = 1749
+density = 11340
+crust = 1.4e-05
+mark = "unchecked"
+source = "CRC Handbook of Chemistry and Physics, properties of the elements; abundance of elements in the crust"
+
+[[element]]
+key = "Bi" # bismuth
+weight = 208.98
+melts_c = 271.4
+boils_c = 1564
+density = 9780
+crust = 8.5e-09
+mark = "unchecked"
+source = "CRC Handbook of Chemistry and Physics, properties of the elements; abundance of elements in the crust"
+
+[[element]]
+key = "Po" # polonium
+weight = 209
+melts_c = 254
+boils_c = 962
+density = 9196
+crust = 2e-16
+mark = "unchecked"
+source = "CRC Handbook of Chemistry and Physics, properties of the elements; abundance of elements in the crust"
+
+[[element]]
+key = "At" # astatine
+weight = 210
+melts_c = 302
+boils_c = 337
+density = 6350
+crust = 0
+mark = "chosen"
+source = "expected from its neighbours in the table; no lump of it was ever seen"
+
+[[element]]
+key = "Rn" # radon
+weight = 222
+melts_c = -71
+boils_c = -61.7
+density = 9.73
+crust = 4e-19
+mark = "unchecked"
+source = "CRC Handbook of Chemistry and Physics, properties of the elements; abundance of elements in the crust"
+
+[[element]]
+key = "Fr" # francium
+weight = 223
+melts_c = 27
+boils_c = 677
+density = 2480
+crust = 0
+mark = "chosen"
+source = "expected from its neighbours in the table; no lump of it was ever seen"
+
+[[element]]
+key = "Ra" # radium
+weight = 226
+melts_c = 700
+boils_c = 1737
+density = 5000
+crust = 9e-13
+mark = "unchecked"
+source = "CRC Handbook of Chemistry and Physics, properties of the elements; abundance of elements in the crust"
+
+[[element]]
+key = "Ac" # actinium
+weight = 227
+melts_c = 1050
+boils_c = 3200
+density = 10070
+crust = 5.5e-16
+mark = "unchecked"
+source = "CRC Handbook of Chemistry and Physics, properties of the elements; abundance of elements in the crust"
+
+[[element]]
+key = "Th" # thorium
+weight = 232.04
+melts_c = 1750
+boils_c = 4788
+density = 11720
+crust = 9.6e-06
+mark = "unchecked"
+source = "CRC Handbook of Chemistry and Physics, properties of the elements; abundance of elements in the crust"
+
+[[element]]
+key = "Pa" # protactinium
+weight = 231.04
+melts_c = 1568
+boils_c = 4027
+density = 15370
+crust = 1.4e-12
+mark = "unchecked"
+source = "CRC Handbook of Chemistry and Physics, properties of the elements; abundance of elements in the crust"
+
+[[element]]
+key = "U" # uranium
+weight = 238.03
+melts_c = 1135
+boils_c = 4131
+density = 19050
+crust = 2.7e-06
+mark = "unchecked"
+source = "CRC Handbook of Chemistry and Physics, properties of the elements; abundance of elements in the crust"

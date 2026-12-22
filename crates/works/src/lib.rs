@@ -1,0 +1,340 @@
+//! Works, shops, mines and the firms that own them (design page 10).
+//!
+//! Knows: each works, its plant by parts and years, its recipes, stocks, order book and
+//! its own way of reckoning; each firm and its owners.
+//! Does not know: where its buyers live, or how a road is built.
+//! Decides: how much to make and what to ask (often); what to found, where and how large,
+//! to grow, renew, take on or drop a step, close (about once a year, each on a day of its
+//! own, so that about one in 365 does so on any day).
+//! Offers: goods. Wants: goods, hours, ground, loans.
+//! Writes: `works`, `firms`.
+//!
+//! # How it is divided
+//!
+//! * `memory`: what is remembered of a works and a firm.
+//! * `sums`: what a run costs and brings, asked of `cost`. `demand`: who would buy, and what
+//!   a price will be once everything that is rising stands. `prospect`: the founder's sum.
+//! * `week`: what to make. `market_day`: selling, buying, hiring. `mend`: wear and scrap.
+//!   `machine`: what takes work from hands. `road`: from the gate to the town and back.
+//!   `month`: wages, debts, what goes up to the owners. `year`: the large decisions.
+//! * `found`: who looks about, and what they see. `begin`: from the sum to the builders.
+//!   `ending`: closing, failing, changing hands. `mine`: ore. `firm`: owners and shares.
+//! * `hear`: answers and calls. `open`: the first day. `page`, `card`, `edit`: for others.
+//!
+//! # What could make this part swing or seize up, and what prevents it
+//!
+//! * **A crowd of founders for one shortage.** Everybody counts what is already rising, and
+//!   what the works there are able to make for as long as the price pays them a run
+//!   (`demand`).
+//! * **A trade held up by the dead.** A works that gets no yarn, or has no coin for its hands,
+//!   is nobody's rival, whatever its size. After half a year without a sale it reckons with
+//!   nothing, goes cold, and is offered to whoever has the coin (`sums`, `week`).
+//! * **Works that multiply while people starve.** What a founder reckons with is what is
+//!   bought, not how many people there are; a plant has a least size; and an old plant with
+//!   its walls paid for undersells a new one until its runs no longer pay.
+//! * **A wave of orders.** The usual week counts and not the last one, stocks are mended over
+//!   more weeks than they last, and small things are bought seldom (`week`, `market_day`).
+//! * **One gain bid twice.** What a run leaves over is shared among all that goes into it, so
+//!   two short inputs are not both bought too dear (`market_day`).
+//! * **A chain that waits for its first link.** Whoever asks in vain is seen on the board;
+//!   what nobody sells a founder makes too, down to the ore (`prospect::steps_before`); and
+//!   every maker keeps a little in the window, or it would never hear of a buyer.
+//! * **All closing in one bad year.** A plant goes cold only after many poor weeks, small ones
+//!   give up a part at a time, and a cold one is lit again before a new one pays.
+
+mod begin;
+mod card;
+mod demand;
+mod edit;
+mod ending;
+mod firm;
+mod found;
+mod given;
+mod hear;
+mod machine;
+mod market_day;
+mod memory;
+mod mend;
+mod mine;
+mod month;
+mod names;
+mod open;
+mod page;
+mod prospect;
+mod road;
+mod sums;
+mod week;
+mod year;
+
+pub use given::GIVENS;
+
+use base::keep::Unreadable;
+use base::*;
+use begin::Founding;
+use board::{Board, Call, Card, Done, EditWhat, Halt, Look, Night, Opening, Part, ProjectState, ProjectWhat, Thing, Tray, WorksState};
+use memory::{Firm, Workplace};
+use rayon::prelude::*;
+use serde::{Deserialize, Serialize};
+
+/// What an answer is an answer to: a kind, and which line, mending or plan is meant.
+pub(crate) mod tag {
+    pub const RUN: u32 = 1;
+    pub const RIPE: u32 = 2;
+    pub const DIG: u32 = 3;
+    pub const MEND: u32 = 4;
+    pub const DRAW: u32 = 5;
+    pub const OPEN: u32 = 6;
+    pub const FIT: u32 = 7;
+    pub const GROUND: u32 = 8;
+    /// The largest number that can stand beside a kind.
+    pub const MOST: u32 = (1 << 24) - 1;
+    pub fn of(kind: u32, n: usize) -> u32 { (kind << 24) | (n as u32 & MOST) }
+    pub fn split(tag: u32) -> (u32, usize) { (tag >> 24, (tag & MOST) as usize) }
+}
+
+/// How many works are looked after by one thread at a time.
+const BATCH: usize = 256;
+
+/// All that this part remembers. Its insides are its own.
+#[derive(Clone, Debug, Default, Serialize, Deserialize)]
+pub struct Works {
+    pub(crate) works: Table<WorksId, Workplace>,
+    pub(crate) firms: Table<FirmId, Firm>,
+    /// Plans between the sum and the builders.
+    pub(crate) begun: Vec<Founding>,
+    /// Goods that some works has made before.
+    pub(crate) made: Table<GoodId, bool>,
+    /// Works that are no more, and the day their last things are passed on.
+    pub(crate) leaving: Vec<(Day, WorksId)>,
+    /// Whoever took a firm over from owners who failed, until the shares are written.
+    pub(crate) owned_by: Vec<(FirmId, Party)>,
+    /// How far the list of projects has been read, plants on it that are not ours and still
+    /// rising, and the same by town, recipe and as much of the size as will come in a year.
+    pub(crate) read_to: u32,
+    pub(crate) others_open: Vec<ProjectId>,
+    pub(crate) others_rising: Vec<(TownId, RecipeId, f64)>,
+    /// Works by town. Made again from the works themselves every morning.
+    #[serde(skip)]
+    pub(crate) by_town: Vec<Vec<WorksId>>,
+}
+
+impl Works {
+    /// As it stands when the old country is laid out. Purses, stores and sites are asked
+    /// for on the tray like everything else.
+    pub fn open(look: &Look, opening: &Opening, tray: &mut Tray) -> Self { open::open(look, opening, tray) }
+
+    pub(crate) fn works_in(&self, town: TownId) -> &[WorksId] { self.by_town.get(town.index()).map_or(&[], |v| v.as_slice()) }
+
+    fn sort_by_town(&mut self, towns: usize) {
+        for list in &mut self.by_town { list.clear(); }
+        let most = self.works.rows().iter().map(|w| w.town.index() + 1).max().unwrap_or(0).max(towns);
+        if self.by_town.len() < most { self.by_town.resize(most, Vec::new()); }
+        for (id, w) in self.works.iter() {
+            if w.state != WorksState::Gone { self.by_town[w.town.index()].push(id); }
+        }
+    }
+
+    /// Reads what the builders have posted since yesterday: which project is whose, whose
+    /// ground is staked, and what others are building that will sell in the same markets.
+    fn read_projects(&mut self, look: &Look, tray: &mut Tray) {
+        let lines = &look.board.projects;
+        for n in self.read_to as usize..lines.len() {
+            let id = ProjectId(n as u32);
+            let line = &lines[id];
+            let ProjectWhat::Plant { recipes, .. } = &line.what else { continue };
+            match line.for_whom {
+                Party::Works(w) if self.works.get(w).is_some() => {
+                    let w = &mut self.works[w];
+                    if let Some(c) = w.coming.iter_mut().find(|c| c.project.is_none() && recipes.contains(&c.recipe)) {
+                        c.project = Some(id);
+                    } else if w.shut || w.state == WorksState::Gone {
+                        // It was closed while the plan was on its way to the builders.
+                        let why = if w.shut { "works.closed.by_hand" } else { "works.why.gone" };
+                        tray.call(Call::Halt { project: id, how: Halt::GiveUp, why: Said::new(why) });
+                    }
+                }
+                _ => self.others_open.push(id),
+            }
+        }
+        self.read_to = lines.len() as u32;
+        let rising = |id: &ProjectId| matches!(lines[*id].state, ProjectState::Waiting | ProjectState::Rising);
+        self.others_open.retain(rising);
+        self.others_rising.clear();
+        for id in &self.others_open {
+            if let ProjectWhat::Plant { size, recipes, .. } = &lines[*id].what {
+                let comes = *size as f64 * demand::within_a_year(look, *id);
+                for r in recipes { self.others_rising.push((lines[*id].town, *r, comes)); }
+            }
+        }
+        // Steps that wait for the ground they will share.
+        let waiting: Vec<WorksId> = self.works.iter().filter(|(_, w)| !w.later.is_empty()).map(|(id, _)| id).collect();
+        for id in waiting {
+            let w = &mut self.works[id];
+            if w.site.is_none() { w.site = w.coming.iter().filter_map(|c| c.project).filter_map(|p| lines.get(p)).find_map(|l| l.site); }
+            self.begin_later(id, look, tray);
+        }
+    }
+
+    /// Once a year whoever has a plant rising reads the plan again: is what is still to be
+    /// paid worth paying, now that others have built? If not the work stops, and it goes on
+    /// when it is again.
+    fn read_again(&mut self, look: &Look, tray: &mut Tray) {
+        let mut said: Vec<(WorksId, usize, bool)> = Vec::new();
+        for (id, w) in self.works.iter() {
+            if w.coming.is_empty() || !look.turn(w.key, 365, "reads the plan again") { continue; }
+            for (n, c) in w.coming.iter().enumerate() {
+                let Some(project) = c.project else { continue };
+                let Some(line) = look.board.projects.get(project) else { continue };
+                let stands = line.state == ProjectState::Stopped && c.halted;
+                if !(stands || line.state == ProjectState::Rising) || look.day - c.since < 180 { continue; }
+                let r = &look.facts.recipes[c.recipe];
+                let kw = w.river.map_or(0.0, |x| x.1 as f64);
+                let a_year = r.runs_a_year * c.size * look.given(&given::USE);
+                let Some(run) = sums::run_of(look, w.town, c.recipe, c.size, a_year, None, None, w.mind.patience, kw, true) else { continue };
+                let towns = demand::reach(look, w.town);
+                let buyers = demand::buyers(self, look, &w.mind, &towns, r.main(), None);
+                // Its own plant is counted among those that rise, so the price is the one
+                // that will be left with it. One that stands still is counted by nobody, and
+                // has to be added.
+                let price = buyers.left(if stands { a_year * r.makes[0].1 / 12.0 } else { 0.0 });
+                if price <= 0.0 { continue; }
+                let cart = w.road.tonne * (sums::load_t(look, &r.makes) + sums::load_t(look, &run.takes)) / r.makes[0].1;
+                let earns = (price - run.each - cart) * a_year * r.makes[0].1;
+                let still = line.bill.to_f64() * (1.0 - line.share_done as f64).max(0.0);
+                let worth = earns * maths::annuity(w.mind.patience.max(0.01), look.given(&given::HORIZON));
+                let (word, how) = if worth < still && !stands {
+                    ("works.why.no_longer_pays", Halt::Stop)
+                } else if worth > still * 1.1 && stands {
+                    ("works.why.go_on", Halt::GoOn)
+                } else {
+                    continue;
+                };
+                let why = Said::new(word).with(Arg::Good(r.main())).with(Arg::Price(Price::from_f64(price))).with(Arg::Price(Price::from_f64(run.each)));
+                tray.call(Call::Halt { project, how, why });
+                said.push((id, n, how == Halt::Stop));
+            }
+        }
+        for (id, n, halted) in said { self.works[id].coming[n].halted = halted; }
+    }
+
+    /// A day in the life of one works. Tells whether it sits down with its books today, and
+    /// whether it makes its large decisions.
+    fn pass(id: WorksId, w: &mut Workplace, look: &Look, tray: &mut Tray) -> (bool, bool) {
+        if w.state == WorksState::Gone { return (false, false); }
+        let today = look.day.of_week() as u8;
+        if w.purse.is_some() && w.store.is_some() {
+            if look.day == w.founded + 1 {
+                // On the day the old country was laid out there was no board yet that said on
+                // which weekday what is sold, or what a carter asks. Today there is.
+                road::see_to(w, look);
+                week::other_days(w, look);
+            }
+            if w.lines.iter().any(|l| l.day == today) { month::still_here(id, w, look); }
+            let mut fresh: Vec<(GoodId, f64)> = Vec::new();
+            for n in 0..w.lines.len() {
+                if w.lines[n].day == today { fresh.extend(week::run_line(id, w, n, look, tray)); }
+            }
+            for s in 0..w.shelves.len() {
+                if w.shelves[s].weekday != today { continue; }
+                let new = memory::of(&fresh, w.shelves[s].good);
+                market_day::goods(id, w, s, new, look, tray);
+            }
+            for p in 0..w.posts.len() {
+                if w.posts[p].weekday == today { market_day::hands(id, w, p, look, tray); }
+            }
+            // Loans are asked for on the day they are lent, mending is looked at once a week.
+            market_day::coin(id, w, look, tray);
+            if (w.key.0 % 7) as u8 == today {
+                mend::week(id, w, look, tray);
+                machine::put_up(id, w, look, tray);
+                road::tell(id, w, look, tray);
+            }
+        }
+        // A plant whose run has never been reckoned, as on the first day, does it at once.
+        let new = look.day - w.founded < 60 && w.lines.iter().any(|l| l.sum.gross <= 0.0);
+        let month = new || look.turn(w.key, 30, "sits down with the books");
+        if month { month::look_again(id, w, look, tray); }
+        (month, w.stands() && look.turn(w.key, 365, "large decisions"))
+    }
+}
+
+impl Part for Works {
+    fn name(&self) -> &'static str { "works" }
+    fn givens(&self) -> &'static [&'static Given] { GIVENS }
+
+    fn act(&mut self, look: &Look, tray: &mut Tray) {
+        self.sort_by_town(look.board.towns.len());
+        self.read_projects(look, tray);
+
+        // Every works by itself: all at once, since none looks at another.
+        let batches: Vec<(Tray, Vec<WorksId>, Vec<WorksId>)> = self
+            .works
+            .rows_mut()
+            .par_chunks_mut(BATCH)
+            .enumerate()
+            .map(|(k, batch)| {
+                let (mut tray, mut months, mut years) = (Tray::new(), Vec::new(), Vec::new());
+                for (n, w) in batch.iter_mut().enumerate() {
+                    let id = WorksId((k * BATCH + n) as u32);
+                    let (month, year) = Works::pass(id, w, look, &mut tray);
+                    if month { months.push(id); }
+                    if year { years.push(id); }
+                }
+                (tray, months, years)
+            })
+            .collect();
+        let (mut months, mut years) = (Vec::new(), Vec::new());
+        for (t, m, y) in batches {
+            tray.join(t);
+            months.extend(m);
+            years.extend(y);
+        }
+        for id in months { self.hand_up(id, look, tray); }
+
+        // The few whose day it is look at everybody else, and only then does any of them do
+        // anything.
+        let all: &Works = self;
+        let steps: Vec<(WorksId, Vec<year::Step>)> = years.par_iter().map(|id| (*id, year::look(all, look, *id))).collect();
+        let founders = found::who_looks(all, look);
+        let found: Vec<found::Found> = founders.par_iter().map(|f| found::look_about(all, look, *f)).collect::<Vec<_>>().into_iter().flatten().collect();
+        self.read_again(look, tray);
+        for (id, steps) in steps { self.carry_out(id, steps, look, tray); }
+        for f in found { self.begin(f, look, tray); }
+
+        self.go_on(look, tray);
+        self.settle_owners(look, tray);
+        self.see_off(look, tray);
+        let due: Vec<FirmId> = self.firms.rows().par_iter().enumerate().filter(|(_, f)| f.gone.is_none() && look.turn(f.key, 91, "shares out")).map(|(n, _)| FirmId(n as u32)).collect();
+        for id in due { self.share_out(id, look, tray); }
+    }
+
+    fn hear(&mut self, look: &Look, done: &Done, tray: &mut Tray) { hear::hear(self, look, done, tray) }
+    fn post(&self, night: &Night, board: &mut Board) { page::post(self, night, board) }
+    fn edit(&mut self, look: &Look, edit: &EditWhat, tray: &mut Tray) -> bool { edit::edit(self, look, edit, tray) }
+    fn card(&self, look: &Look, thing: Thing) -> Option<Card> { card::card(self, look, thing) }
+
+    fn check(&self, look: &Look) -> Vec<String> {
+        let mut wrong = Vec::new();
+        for (id, w) in self.works.iter() {
+            if w.state == WorksState::Gone { continue; }
+            if self.firms.get(w.firm).is_none_or(|f| f.gone.is_some() || !f.works.contains(&id)) { wrong.push(format!("works {} stands in no firm's list", id.0)); }
+            for l in &w.lines {
+                let sound = [l.size, l.wished, l.runs, l.able, l.fed].iter().all(|x| x.is_finite() && *x >= 0.0);
+                if !sound { wrong.push(format!("works {} has a plant of size {} that wants {} runs a week", id.0, l.size, l.wished)); }
+                if look.facts.recipes.get(l.recipe).is_none_or(|r| r.plant != Some(l.build)) { wrong.push(format!("works {} has a plant that was not built for what it does", id.0)); }
+            }
+            if w.shelves.iter().any(|s| !s.flow.is_finite() || !s.drawn.is_finite()) { wrong.push(format!("works {} has lost count of its sales", id.0)); }
+            if w.pledged.0 < 0 { wrong.push(format!("works {} has promised less than nothing", id.0)); }
+        }
+        for (id, f) in self.firms.iter() {
+            if f.pledged.0 < 0 { wrong.push(format!("firm {} has promised less than nothing", id.0)); }
+        }
+        wrong
+    }
+    fn keep(&self) -> Vec<u8> { base::keep::to_bytes(self) }
+    fn fetch(&mut self, bytes: &[u8]) -> Result<(), Unreadable> {
+        *self = base::keep::from_bytes(bytes)?;
+        self.sort_by_town(0);
+        Ok(())
+    }
+}

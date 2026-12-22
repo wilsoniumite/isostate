@@ -1,0 +1,33 @@
+//! What has happened. A rule tells it once, when it happens, with its reason. News,
+//! stories, ticks on graphs and the lives of towns and works are all made from these.
+
+use base::*;
+use serde::{Deserialize, Serialize};
+
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub struct Happening {
+    pub day: Day,
+    pub what: What,
+    /// Everything it concerns. A thing's story is all happenings that name it.
+    pub of: Vec<crate::Thing>,
+    pub at: Option<Spot>,
+    pub said: Said,
+    /// Why, if the one who tells it knows. Never a guess.
+    pub because: Option<Said>,
+    /// How large it is of its kind, 1 being ordinary: decides whether it makes the news.
+    pub weight: f32,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
+pub enum What {
+    TownFounded, TownGone, TownOvertook,
+    WorksOpened, WorksGrew, WorksChanged, WorksSlack, WorksClosed, WorksSold, WorksReopened,
+    MineSunk, MineSpent, OreFound, HoleDry,
+    WayOpened, WayBettered, WayClosed, HousesBuilt, PublicOpened, ProjectStopped,
+    IdeaFirst, IdeaSpread, IdeaForgotten,
+    HarvestPoor, HarvestGood, Hunger, Sickness, Settlers,
+    PriceRan, GoodFirst, GoodGone,
+    FirmFounded, FirmFailed, BankFailed, BankShort,
+    LawChanged, TreasuryShort,
+    ByHand,
+}

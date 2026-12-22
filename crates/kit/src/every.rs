@@ -1,0 +1,211 @@
+//! One of everything, for the sheet on which each piece is judged beside a house. A new
+//! kind of piece belongs in here as well, or nobody will ever look at it.
+
+use crate::*;
+use base::key_of;
+
+fn piece(what: PieceWhat, turn: u8) -> Piece { Piece { what, turn } }
+
+/// The house every other thing is held against.
+pub(crate) fn measure() -> Piece { house(Style::Terrace, 186, 2, Ink::RedBrick, Ink::Slate, State::InUse) }
+
+fn house(style: Style, decade: u8, storeys: u8, wall: Ink, roof: Ink, state: State) -> Piece {
+    piece(PieceWhat::House(House { style, decade, wide: 0, deep: 0, storeys, wall, roof, joined: [false; 2], shop: false, state }), 2)
+}
+
+pub(crate) fn every() -> Vec<(&'static str, Vec<Piece>)> {
+    vec![
+        ("houses", houses()),
+        ("works", plants()),
+        ("mines", mines()),
+        ("public", publics()),
+        ("farms", farms()),
+        ("fields", fields()),
+        ("trees", trees()),
+        ("animals", animals()),
+        ("vehicles", vehicles()),
+        ("ways", ways()),
+        ("people", people()),
+        ("sites", sites()),
+    ]
+}
+
+fn houses() -> Vec<Piece> {
+    let rows: [(Style, u8, u8, Ink, Ink); 26] = [
+        (Style::Cabin, 175, 1, Ink::Timber, Ink::DarkTimber),
+        (Style::Sod, 176, 1, Ink::Mud, Ink::Grass),
+        (Style::Cottage, 176, 1, Ink::Limewash, Ink::Thatch),
+        (Style::Farmhouse, 178, 2, Ink::GreyStone, Ink::Slate),
+        (Style::TimberFrame, 175, 2, Ink::Plaster, Ink::RedTile),
+        (Style::PlainFront, 179, 3, Ink::YellowBrick, Ink::Slate),
+        (Style::WeaverCottage, 180, 2, Ink::GreyStone, Ink::Slate),
+        (Style::Terrace, 186, 2, Ink::RedBrick, Ink::Slate),
+        (Style::BayTerrace, 189, 2, Ink::RedBrick, Ink::Slate),
+        (Style::Villa, 187, 2, Ink::PaleStone, Ink::Slate),
+        (Style::CourtBlock, 189, 5, Ink::Plaster, Ink::RedTile),
+        (Style::OverShops, 188, 3, Ink::RedBrick, Ink::Slate),
+        (Style::Pair, 193, 2, Ink::RedBrick, Ink::RedTile),
+        (Style::Detached, 196, 2, Ink::YellowBrick, Ink::RedTile),
+        (Style::Estate, 195, 3, Ink::RedBrick, Ink::RedTile),
+        (Style::Bungalow, 195, 1, Ink::Plaster, Ink::RedTile),
+        (Style::LowFlats, 196, 3, Ink::YellowBrick, Ink::Tar),
+        (Style::Slab, 196, 10, Ink::Concrete, Ink::Tar),
+        (Style::Tower, 197, 16, Ink::Concrete, Ink::Tar),
+        (Style::BalconyFlats, 201, 5, Ink::Limewash, Ink::Tar),
+        (Style::SteppedFlats, 203, 6, Ink::Limewash, Ink::Tar),
+        (Style::MillFlats, 185, 5, Ink::RedBrick, Ink::Slate),
+        (Style::SteepNorth, 180, 2, Ink::DarkTimber, Ink::Slate),
+        (Style::WhiteLowTile, 180, 1, Ink::Limewash, Ink::RedTile),
+        (Style::CourtFlatRoof, 180, 1, Ink::Plaster, Ink::Mud),
+        (Style::RaisedDeepEaves, 185, 1, Ink::Timber, Ink::Thatch),
+    ];
+    let mut all: Vec<Piece> = rows.into_iter().map(|(style, decade, storeys, wall, roof)| house(style, decade, storeys, wall, roof, State::InUse)).collect();
+    // One house through its decline, and one with a shop below.
+    for state in [State::Empty, State::Broken, State::Roofless] {
+        all.push(house(Style::Terrace, 186, 2, Ink::RedBrick, Ink::Slate, state));
+    }
+    all.push(piece(
+        PieceWhat::House(House { style: Style::OverShops, decade: 189, wide: 0, deep: 0, storeys: 3, wall: Ink::RedBrick, roof: Ink::Slate, joined: [true; 2], shop: true, state: State::InUse }),
+        5,
+    ));
+    all
+}
+
+fn plants() -> Vec<Piece> {
+    use PlantWhat::*;
+    let rows: [(PlantWhat, u8, Ink); 43] = [
+        (Workshop, 178, Ink::RedBrick), (Mill, 183, Ink::RedBrick), (SawRoof, 187, Ink::RedBrick), (Hall, 188, Ink::RedBrick), (PaleFactory, 193, Ink::Limewash),
+        (Shed, 200, Ink::Tin), (CleanHall, 201, Ink::Limewash), (Office, 192, Ink::YellowBrick), (Gatehouse, 188, Ink::RedBrick), (BoilerHouse, 186, Ink::RedBrick),
+        (EngineHouse, 183, Ink::RedBrick), (WaterWheel, 178, Ink::Timber), (Windmill, 178, Ink::GreyStone), (Furnace, 176, Ink::GreyStone), (BlastFurnace, 190, Ink::GreyStone),
+        (BottleKiln, 182, Ink::RedBrick), (RoundKiln, 185, Ink::RedBrick), (LongKiln, 192, Ink::Steel), (CokeOvens, 189, Ink::DarkBrick), (Converter, 187, Ink::Iron),
+        (ArcFurnace, 195, Ink::Iron), (Chimney, 186, Ink::RedBrick), (Flare, 196, Ink::Steel), (Tank, 192, Ink::Tin), (Gasholder, 187, Ink::Iron),
+        (Silo, 197, Ink::Concrete), (Column, 196, Ink::Steel), (Vat, 183, Ink::Timber), (CoolingTower, 196, Ink::Concrete), (Pond, 190, Ink::Mud),
+        (Conveyor, 192, Ink::Iron), (PipeBridge, 194, Ink::Iron), (YardCrane, 188, Ink::Iron), (Gantry, 195, Ink::Iron), (Transformers, 193, Ink::Steel),
+        (Wall, 185, Ink::RedBrick), (Gate, 185, Ink::RedBrick), (Slipway, 188, Ink::Iron), (Turbine, 201, Ink::Limewash), (PanelRow, 202, Ink::Panel),
+        (Reactor, 197, Ink::Concrete), (Glasshouse, 193, Ink::Glass), (Boxes, 198, Ink::Paint1),
+    ];
+    let part = |(what, decade, wall): (PlantWhat, u8, Ink), state| piece(PieceWhat::Plant(PlantPart { what, decade, wide: 0, deep: 0, tall: 0, wall, state }), 1);
+    let mut all: Vec<Piece> = rows.into_iter().map(|row| part(row, State::InUse)).collect();
+    all.push(part((Dam, 193, Ink::Concrete), State::InUse));
+    all.push(part((Chimney, 197, Ink::Concrete), State::InUse));
+    for state in [State::Cold, State::Broken, State::Roofless] {
+        all.push(part((Mill, 183, Ink::RedBrick), state));
+    }
+    all
+}
+
+fn mines() -> Vec<Piece> {
+    let mut all: Vec<MinePart> = vec![MinePart::HorseGin, MinePart::EngineHouse, MinePart::Headframe { steel: false, tall: 0 }, MinePart::Headframe { steel: true, tall: 0 }];
+    all.extend([MinePart::WindingTower, MinePart::Washery, MinePart::Adit, MinePart::Derrick, MinePart::NoddingPump, MinePart::Wellhead, MinePart::Sluice, MinePart::SaltPans]);
+    all.extend([false, true].map(|green| MinePart::Tip { wide: 0, tall: 0, green }));
+    all.extend([185, 190, 196, 203].map(|decade| MinePart::Digger { decade }));
+    all.into_iter().map(|part| piece(PieceWhat::Mine(part), 2)).collect()
+}
+
+fn publics() -> Vec<Piece> {
+    [
+        Public::Cross, Public::MarketHall, Public::Church { wide: 70, spire: false }, Public::Church { wide: 110, spire: true }, Public::School { decade: 187 },
+        Public::School { decade: 196 }, Public::University, Public::TownHall, Public::Hospital { decade: 188 }, Public::Hospital { decade: 197 }, Public::CareHome,
+        Public::Bank, Public::DepartmentStore, Public::ShoppingCentre, Public::CarPark, Public::Bandstand, Public::Grave, Public::Fountain,
+    ]
+    .into_iter()
+    .map(|p| piece(PieceWhat::Public(p), 1))
+    .collect()
+}
+
+fn farms() -> Vec<Piece> {
+    [
+        FarmPart::Barn { decade: 178, wide: 0 }, FarmPart::Barn { decade: 194, wide: 0 }, FarmPart::Rick, FarmPart::DutchBarn, FarmPart::Silo, FarmPart::SteelShed { wide: 0 },
+        FarmPart::Parlour, FarmPart::Corral, FarmPart::GrainStore, FarmPart::Woodpile, FarmPart::Privy,
+    ]
+    .into_iter()
+    .map(|p| piece(PieceWhat::Farm(p), 1))
+    .collect()
+}
+
+fn fields() -> Vec<Piece> {
+    [
+        FieldPart::Hedge, FieldPart::StoneWall, FieldPart::Rails, FieldPart::Wire, FieldPart::Gate, FieldPart::Stook, FieldPart::HayCock, FieldPart::Bale,
+        FieldPart::Row { ink: Ink::Grain, tall: 9 },
+    ]
+    .into_iter()
+    .map(|p| piece(PieceWhat::Field(p), 1))
+    .collect()
+}
+
+fn trees() -> Vec<Piece> {
+    use PlantShape::*;
+    let tree = |shape, hard, state, turn| piece(PieceWhat::Tree { shape, tall: 0, hard, state }, turn);
+    let mut all: Vec<Piece> = [Conifer, Broadleaf, Palm, Umbrella, Shrub, Grass, Reed, Cactus, Fern, Flower, Heath, Mangrove].into_iter().map(|shape| tree(shape, false, TreeState::Leaf, 1)).collect();
+    for state in [TreeState::Autumn, TreeState::Bare, TreeState::Young, TreeState::Stump, TreeState::Stack] {
+        all.push(tree(Broadleaf, true, state, 0));
+    }
+    all.extend((0..4).map(|turn| tree(Broadleaf, true, TreeState::Leaf, turn * 2)));
+    all
+}
+
+fn animals() -> Vec<Piece> {
+    let one = |name: &str, state| piece(PieceWhat::Animal { key: key_of(name), state }, 0);
+    let mut all: Vec<Piece> = [
+        "dairy_cows", "oxen", "horses", "sheep", "goats", "pigs", "hens", "camels", "reindeer", "water_buffalo", "bees", "red_deer", "roe_deer", "wild_boar", "wolf",
+        "brown_bear", "fox", "hare", "beaver", "bison", "dromedary", "elephant", "giraffe", "zebra", "lion", "ostrich", "crocodile", "tiger", "red_kangaroo", "crane", "gull", "seal",
+    ]
+    .into_iter()
+    .map(|name| one(name, AnimalState::Standing))
+    .collect();
+    for state in [AnimalState::Grazing, AnimalState::Walking, AnimalState::WithYoung, AnimalState::WinterCoat] {
+        all.push(one("red_deer", state));
+    }
+    all
+}
+
+fn vehicles() -> Vec<Piece> {
+    use VehicleWhat::*;
+    [
+        (PackHorse, 175, Load::Sacks), (Cart, 178, Load::Stone), (Wagon, 180, Load::Barrels), (Coach, 182, Load::Empty), (Bicycle, 189, Load::Empty), (Car, 191, Load::Empty),
+        (Car, 197, Load::Empty), (Car, 203, Load::Empty), (Bus, 192, Load::Empty), (Bus, 198, Load::Empty), (Lorry, 191, Load::Crates), (Lorry, 195, Load::Timber),
+        (Lorry, 200, Load::Containers), (Lorry, 204, Load::Sacks), (Tram, 187, Load::Empty), (Tram, 191, Load::Empty), (Tram, 201, Load::Empty), (Engine, 183, Load::Empty),
+        (Engine, 188, Load::Empty), (Engine, 193, Load::Empty), (Engine, 197, Load::Empty), (Engine, 203, Load::Empty), (Truck, 185, Load::Coal), (Truck, 188, Load::Ore),
+        (Truck, 190, Load::Animals), (Truck, 192, Load::Timber), (Truck, 196, Load::Liquid), (Truck, 199, Load::Containers), (Carriage, 185, Load::Empty), (Carriage, 199, Load::Empty),
+        (Rowboat, 176, Load::Empty), (Barge, 182, Load::Coal), (Barge, 198, Load::Ore), (Smack, 180, Load::Empty), (Sailer, 180, Load::Empty), (Steamer, 188, Load::Timber),
+        (MotorShip, 195, Load::Crates), (MotorShip, 197, Load::Liquid), (ContainerShip, 199, Load::Containers), (Ferry, 198, Load::Cars), (Plough, 178, Load::Empty), (Reaper, 187, Load::Empty),
+        (Tractor, 192, Load::Empty), (Tractor, 197, Load::Empty), (Tractor, 204, Load::Empty), (Combine, 197, Load::Empty), (Combine, 204, Load::Empty),
+        (Aeroplane, 192, Load::Empty), (Aeroplane, 194, Load::Empty), (Aeroplane, 200, Load::Empty),
+    ]
+    .into_iter()
+    .map(|(what, decade, load)| piece(PieceWhat::Vehicle(Vehicle { what, decade, load }), 1))
+    .collect()
+}
+
+fn ways() -> Vec<Piece> {
+    let (long, high) = (400, 80);
+    let mut all = vec![
+        WayPart::StoneArch { long, high }, WayPart::TimberBridge { long: 200, high: 30 }, WayPart::IronBridge { long: 300, high }, WayPart::Truss { long: 600, high }, WayPart::ConcreteBridge { long, high },
+        WayPart::Pier { high: 200, ink: Ink::GreyStone }, WayPart::TunnelMouth { rail: true }, WayPart::TunnelMouth { rail: false }, WayPart::Lock { high: 40 }, WayPart::LockCottage,
+    ];
+    all.extend([(0, 185), (1, 186), (2, 188), (3, 189), (2, 197)].map(|(size, decade)| WayPart::Station { size, decade }));
+    all.extend([WayPart::SignalBox, WayPart::Signal, WayPart::BufferStop, WayPart::Crossing, WayPart::Quay { long: 300 }, WayPart::Lighthouse]);
+    all.extend([180, 190, 200].map(|decade| WayPart::HarbourCrane { decade }));
+    all.extend([WayPart::Pylon, WayPart::Substation]);
+    all.extend([0, 1, 2].map(|kind| WayPart::Lamp { kind }));
+    all.extend([WayPart::TollHouse, WayPart::PetrolStation, WayPart::MarketStall]);
+    all.into_iter().map(|part| piece(PieceWhat::Way(part), 1)).collect()
+}
+
+fn people() -> Vec<Piece> {
+    let mut all = Vec::new();
+    for dress in 0..4 {
+        for (turn, state) in [PersonState::Walking, PersonState::Carrying, PersonState::Working].into_iter().enumerate() {
+            all.push(piece(PieceWhat::Person { dress, state }, turn as u8));
+        }
+    }
+    all
+}
+
+fn sites() -> Vec<Piece> {
+    let mut all: Vec<PieceWhat> = [Ink::Coal, Ink::Ore, Ink::GreyStone, Ink::Sand].into_iter().map(|ink| PieceWhat::Heap { ink, wide: 80 }).collect();
+    all.extend([false, true].map(|steel| PieceWhat::Scaffold { wide: 80, deep: 80, tall: 80, steel }));
+    all.extend([(100, 0), (140, 1), (450, 2)].map(|(tall, kind)| PieceWhat::Crane { tall, kind }));
+    all.push(PieceWhat::Ruin { wide: 100, deep: 80, tall: 50 });
+    all.into_iter().map(|what| piece(what, 3)).collect()
+}

@@ -1,0 +1,660 @@
+//! People who pass from one group to another, what they take along, and what the dead leave.
+//!
+//! All of it is done here, one after the other, when every town has finished its day:
+//! whoever leaves home, changes trade, moves away, retires or comes by sea is a [`Pass`].
+//! The people change groups at once. Coin and promises follow as soon as both purses are
+//! open, which for a new group is the next day ([`Will`]).
+
+use crate::given::*;
+use crate::group::{Cell, Group, Kid, Kind, MEN, RELIEF, SALES, WAGES, WOMEN, WantNow, whole};
+use crate::kit::Kit;
+use crate::town::{Ctx, Out};
+use crate::{People, Place, TAG_OPEN, TAG_PASS};
+use base::*;
+use board::{Call, Happening, LivesOn, Look, Thing, Tray, What};
+use books::{BookAct, Deal, Leased, Terms, Why};
+use land::GroundAct;
+use serde::{Deserialize, Serialize};
+use ways::WayAct;
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub(crate) enum PassWhy {
+    LeftHome,
+    ChangedTrade,
+    Rests,
+    LivesOnOwn,
+    MovedAway,
+    /// The land they live on sells in another town now.
+    District,
+    /// Only things pass: to those who come after.
+    Inherits,
+}
+
+#[derive(Clone, Debug)]
+pub(crate) struct Pass {
+    pub from: GroupId,
+    pub to: Kind,
+    pub grown: Vec<Cell>,
+    pub kids: Vec<Kid>,
+    pub skill: f32,
+    pub learnt: [f32; 2],
+    pub school: f32,
+    pub childhood: f32,
+    pub coin: Coin,
+    pub deals: Vec<DealId>,
+    pub houses: Vec<SomeHouses>,
+    /// Pounds a year they are used to live on, by where it came from, and to pay for rooms.
+    /// They reckon with it until they have seen what they get where they go.
+    pub income: [f32; 5],
+    pub rent: f32,
+    pub why: PassWhy,
+}
+
+/// So many houses of one row of a street.
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
+pub(crate) struct SomeHouses {
+    pub street: StreetId,
+    pub build: BuildId,
+    pub built: i32,
+    pub count: u32,
+}
+
+/// Income that goes where its people go. Rents and shares stay with whoever owns something.
+pub(crate) const EARNED: [usize; 3] = [WAGES, SALES, RELIEF];
+
+impl Pass {
+    /// Nobody and nothing yet, from a group whose people know and remember what they do.
+    pub fn from(g: &Group, to: Kind, why: PassWhy) -> Pass {
+        Pass {
+            from: g.id,
+            to,
+            grown: Vec::new(),
+            kids: Vec::new(),
+            skill: g.skill,
+            learnt: g.learnt,
+            school: g.school,
+            childhood: g.childhood,
+            coin: Coin::NONE,
+            deals: Vec::new(),
+            houses: Vec::new(),
+            income: [0.0; 5],
+            rent: 0.0,
+            why,
+        }
+    }
+    pub fn heads(&self) -> u32 {
+        self.grown.iter().map(|c| c.n[0] + c.n[1]).sum::<u32>() + self.kids.iter().map(|k| k.n[0] + k.n[1]).sum::<u32>()
+    }
+}
+
+/// Coin and promises on their way from one group to another.
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub(crate) struct Will {
+    pub from: GroupId,
+    pub to: GroupId,
+    pub coin: Coin,
+    pub deals: Vec<DealId>,
+    pub houses: Vec<SomeHouses>,
+    pub why: Why,
+}
+
+/// What can be handed on by itself: a share in a firm, a farm or a bank, and the rent of
+/// fields. Rents of rooms belong to the house. A family that lives in one pays the old owner
+/// until its agreement runs out, and agrees the next with the new one.
+pub(crate) fn can_pass(terms: &Terms) -> bool {
+    matches!(terms, Terms::Owned { .. } | Terms::Lease { what: Leased::Farm { .. }, .. })
+}
+
+/// Once a year: what those who died have left goes to the generation after them. A share in
+/// a mill or a house passes whole, now one and now another, so that over the years as much has
+/// passed as people have died.
+pub(crate) fn hand_down(ctx: &Ctx, g: &mut Group, out: &mut Out) {
+    let books = ctx.look.books;
+    let owned: Vec<DealId> = books
+        .is_owed(g.party())
+        .into_iter()
+        .filter(|id| can_pass(&books.deal(*id).terms))
+        .collect();
+    let died = std::mem::take(&mut g.died) as f64;
+    // What is left while some of them live belongs to them. Small sums stay in the family.
+    if died <= 0.0 {
+        return;
+    }
+    let luck = ctx.luck(g.key, "inherit");
+    let deals: Vec<DealId> = owned.into_iter().enumerate().filter(|(i, _)| luck.nth(*i as i64).happens(died)).map(|(_, id)| id).collect();
+    let coin = g.last_coin.at_least_none().share(died);
+    let houses = some_houses(ctx, g, died, luck);
+    if coin.is_none() && deals.is_empty() && houses.is_empty() {
+        return;
+    }
+    let heirs = Kind { born: g.kind.born + GENERATION_DECADES, ..g.kind };
+    out.passes.push(Pass { coin, deals, houses, ..Pass::from(g, heirs, PassWhy::Inherits) });
+}
+
+/// So large a part of the houses a group owns, each whole. They are found by the rooms let in
+/// them; one that stands empty waits for its tenant.
+pub(crate) fn some_houses(ctx: &Ctx, g: &Group, part: f64, luck: Chance) -> Vec<SomeHouses> {
+    let mut houses = Vec::new();
+    for &street in &g.lets {
+        let Some(s) = ctx.look.land.streets.get(street).filter(|s| s.gone.is_none()) else { continue };
+        for (n, h) in s.houses.iter().enumerate().filter(|(_, h)| h.owner == g.party()) {
+            let count = whole(h.count as f64 * part, luck.nth(1000 * (street.0 as i64 + 1) + n as i64)).min(h.count);
+            if count > 0 {
+                houses.push(SomeHouses { street, build: h.build, built: h.built, count });
+            }
+        }
+    }
+    houses
+}
+
+/// Thirty years between parents and children, in the tens of years that groups are cut by.
+const GENERATION_DECADES: i16 = 30;
+
+/// What a group that begins takes over from the one its people come from.
+struct Like {
+    ln_worth: f64,
+    life: f32,
+    body: f32,
+    grew: bool,
+    since: Day,
+    school_to: f32,
+    school_got: f32,
+    gates: Vec<f32>,
+    other: Option<TradeId>,
+    wants: Vec<WantNow>,
+    heads: f32,
+}
+
+/// How well people live beyond the sea in a year, in the measure of `living`.
+pub(crate) fn abroad(look: &Look, year: f64) -> f64 {
+    look.given(&SEA_LIFE) * maths::exp((year - calendar::FIRST_YEAR as f64) * look.given(&SEA_GROWS))
+}
+
+/// Mixes what newcomers bring into a group's means, by how many they are.
+fn blend(mean: &mut f32, new: f32, part: f32) {
+    *mean += (new - *mean) * part;
+}
+
+impl People {
+    pub(crate) fn group_mut(&mut self, id: GroupId) -> Option<&mut Group> {
+        let town = self.places.get(id)?.town;
+        let groups = &mut self.towns.get_mut(town.index())?.groups;
+        let at = groups.binary_search_by_key(&id, |g| g.id).ok()?;
+        groups.get_mut(at)
+    }
+    pub(crate) fn group(&self, id: GroupId) -> Option<&Group> {
+        let town = self.places.get(id)?.town;
+        let groups = &self.towns.get(town.index())?.groups;
+        let at = groups.binary_search_by_key(&id, |g| g.id).ok()?;
+        groups.get(at)
+    }
+    /// Who a group became, if it moved in with another.
+    pub(crate) fn now(&self, mut id: GroupId) -> GroupId {
+        while let Some(next) = self.places.get(id).and_then(|p| p.into) {
+            id = next;
+        }
+        id
+    }
+
+    /// The group of this kind, or a new one with a purse on the way.
+    pub(crate) fn find_or_open(&mut self, look: &Look, kit: &Kit, kind: Kind, tray: &mut Tray) -> GroupId {
+        let town = &mut self.towns[kind.town.index()];
+        if let Some(g) = town.groups.iter().find(|g| g.kind == kind) {
+            return g.id;
+        }
+        let id = self.places.next_id();
+        let key = kind.key(town.key, kind.trade.map(|t| look.facts.trades[t].key), look.day);
+        let mut g = Group::new(id, kind, key, look.chance, look.day, look.givens, kit);
+        // Its own affairs begin at once: it does not wait two months to be counted.
+        g.counted = look.day - 1;
+        g.reckoned = look.day - 1000;
+        self.places.add(Place { town: kind.town, into: None });
+        town.groups.push(g);
+        tray.book(Party::Group(id), TAG_OPEN, BookAct::Open { owner: Party::Group(id), town: kind.town });
+        id
+    }
+
+    /// Lets people join a group. `like` is the group they came from, whose habits a new
+    /// group begins with.
+    pub(crate) fn join(&mut self, look: &Look, kit: &Kit, p: &Pass, tray: &mut Tray) -> GroupId {
+        let id = self.find_or_open(look, kit, p.to, tray);
+        let like = self.group(p.from).map(|f| Like {
+            ln_worth: f.ln_worth,
+            life: f.life,
+            body: f.body,
+            grew: f.grew,
+            since: f.since,
+            school_to: f.school_to,
+            school_got: f.school_got,
+            gates: f.gates.clone(),
+            other: f.other,
+            wants: f.wants.clone(),
+            heads: f.heads() as f32,
+        });
+        let Some(g) = self.group_mut(id) else { return id };
+        let (old, new) = (g.heads() as f32, p.heads() as f32);
+        let part = if old + new > 0.0 { new / (old + new) } else { 1.0 };
+        if let Some(like) = like {
+            if old <= 0.0 {
+                (g.ln_worth, g.life, g.body) = (like.ln_worth, like.life, like.body);
+                (g.school_to, g.school_got, g.gates, g.other) = (like.school_to, like.school_got, like.gates, like.other);
+                // Whoever leaves home knows how it was there. The rest know as much of their
+                // childhood as before.
+                (g.grew, g.since) = (like.grew || p.why == PassWhy::LeftHome, like.since);
+                // It goes on wanting what it had at home, each for their share, until it has
+                // reckoned for itself.
+                for (now, was) in g.wants.iter_mut().zip(like.wants) {
+                    let share = new / (like.heads + new).max(1.0);
+                    (now.plan, now.had, now.coin) = (was.plan * share, was.had * share, was.coin * share);
+                }
+            } else {
+                blend(&mut g.life, like.life, part);
+                blend(&mut g.body, like.body, part);
+            }
+        }
+        for (all, theirs) in g.income.iter_mut().zip(p.income) {
+            *all += theirs;
+        }
+        g.rent += p.rent;
+        for c in &p.grown {
+            g.add_grown(c.born, c.n);
+        }
+        g.kids.extend(p.kids.iter().copied());
+        blend(&mut g.skill, p.skill, part);
+        blend(&mut g.learnt[0], p.learnt[0], part);
+        blend(&mut g.learnt[1], p.learnt[1], part);
+        blend(&mut g.school, p.school, part);
+        blend(&mut g.childhood, p.childhood, part);
+        g.recount = true;
+        g.tidy();
+        g.touched = look.day;
+        id
+    }
+
+    /// Whoever comes after a group that has lost some of its people: the next generation in
+    /// the same town that lives in the same way, else any younger one.
+    fn heir(&self, kind: Kind, not: GroupId) -> Option<GroupId> {
+        let town = self.towns.get(kind.town.index())?;
+        town.groups
+            .iter()
+            .filter(|g| g.id != not && g.kind.born > kind.born - GENERATION_DECADES && g.grown_ups() > 0)
+            .min_by_key(|g| {
+                let far = (g.kind.born - kind.born).unsigned_abs() as u32;
+                ((g.kind.lives != kind.lives) as u32 * 40 + (g.kind.trade != kind.trade) as u32 * 20 + far, g.id)
+            })
+            .map(|g| g.id)
+    }
+
+    /// Carries out what a day has left to be done, in the order of the towns.
+    pub(crate) fn settle(&mut self, look: &Look, kit: &Kit, outs: Vec<Out>, tray: &mut Tray) {
+        for (n, out) in outs.into_iter().enumerate() {
+            self.towns[n].counted.left += out.sailed as f64;
+            tray.join(out.tray);
+            for p in out.passes {
+                self.pass(look, kit, p, tray);
+            }
+            for id in out.folds {
+                self.fold(look, id, tray);
+            }
+            for (town, strength) in out.fevers {
+                let t = &mut self.towns[town.index()];
+                if t.fever <= 0.0 && !t.gone {
+                    t.fever = strength;
+                }
+            }
+        }
+    }
+
+    pub(crate) fn pass(&mut self, look: &Look, kit: &Kit, mut p: Pass, tray: &mut Tray) {
+        let home = self.places.get(p.from).map_or(p.to.town, |x| x.town);
+        // A town that is gone by now takes nobody in.
+        if self.towns.get(p.to.town.index()).is_none_or(|t| t.gone) {
+            p.to.town = home;
+        }
+        let to = if p.why == PassWhy::Inherits {
+            match self.heir(p.to, p.from) {
+                Some(id) => id,
+                None => return,
+            }
+        } else {
+            self.join(look, kit, &p, tray)
+        };
+        if p.why == PassWhy::MovedAway && home != p.to.town {
+            let n = p.heads() as f64;
+            let (from, into) = (&mut self.towns[home.index()], p.to.town);
+            from.counted.left += n;
+            for list in [&mut from.went_to, &mut from.kin] {
+                match list.iter_mut().find(|(t, _)| *t == into) {
+                    Some(x) => x.1 += n,
+                    None => list.push((into, n)),
+                }
+            }
+            self.towns[into.index()].counted.came += n;
+            tray.call(Call::Came { from: Some(home), to: into, trade: p.to.trade, people: n as u32 });
+        }
+        if to != p.from && (p.coin.is_some() || !p.deals.is_empty() || !p.houses.is_empty()) {
+            let why = match p.why {
+                PassWhy::Inherits | PassWhy::LeftHome => Why::Inherited,
+                _ => Why::Moved,
+            };
+            self.wills.push(Will { from: p.from, to, coin: p.coin, deals: p.deals, houses: p.houses, why });
+        }
+    }
+
+    /// Hands over coin and promises between groups whose purses are both open.
+    pub(crate) fn hand_over(&mut self, look: &Look, tray: &mut Tray) {
+        let wills = std::mem::take(&mut self.wills);
+        for mut w in wills {
+            (w.from, w.to) = (self.now(w.from), self.now(w.to));
+            if w.from == w.to {
+                continue;
+            }
+            let purses = (self.group(w.from).and_then(|g| g.purse), self.group(w.to).and_then(|g| g.purse));
+            let (Some(from), Some(to)) = purses else {
+                self.wills.push(w);
+                continue;
+            };
+            if w.coin.is_some() {
+                tray.book(Party::Group(w.from), TAG_PASS, BookAct::Pay { from, to, most: w.coin, why: w.why });
+            }
+            for h in w.houses {
+                let act = GroundAct::HandHouses { street: h.street, build: h.build, built: h.built, count: h.count, from: Party::Group(w.from), to: Party::Group(w.to) };
+                tray.ground(Party::Group(w.from), TAG_PASS, act);
+            }
+            for id in w.deals {
+                let deal = look.books.deal(id);
+                if deal.ended.is_some() || deal.to != Party::Group(w.from) {
+                    continue;
+                }
+                let new = Deal { key: deal.key.and(look.day.0 as i64 as u64), to: Party::Group(w.to), to_purse: to, since: look.day, ..deal.clone() };
+                tray.book(Party::Group(w.from), TAG_PASS, BookAct::End { deal: id });
+                tray.book(Party::Group(w.to), TAG_PASS, BookAct::Agree(new));
+                if let Some(g) = self.group_mut(w.to) {
+                    g.owns = true;
+                }
+            }
+        }
+        // Purses of groups that are no more: emptied once again, for what came late, and
+        // closed the day after.
+        let closing = std::mem::take(&mut self.closing);
+        for (id, day) in closing {
+            let into = self.now(id);
+            let home = self.places[into].town;
+            if look.day < day {
+                self.closing.push((id, day));
+            } else if look.day == day {
+                tray.book(Party::Group(id), TAG_PASS, BookAct::PassOn { from: Party::Group(id), to: Party::Group(into), home });
+                self.closing.push((id, day));
+            } else {
+                tray.book(Party::Group(id), TAG_PASS, BookAct::Close { owner: Party::Group(id) });
+            }
+        }
+    }
+
+    /// A group with only a few people left moves in with whoever is nearest to it: its
+    /// children's generation, or the next door. Nobody is lost by it.
+    pub(crate) fn fold(&mut self, look: &Look, id: GroupId, tray: &mut Tray) {
+        let Some(g) = self.group(id) else { return };
+        let (kind, empty) = (g.kind, g.heads() == 0);
+        let near = |k: Kind, id: GroupId| {
+            // The young take in the old rather than the other way round.
+            let far = (k.born - kind.born).unsigned_abs() as u32 * if k.born >= kind.born { 1 } else { 2 };
+            ((k.lives != kind.lives) as u32 * 40 + (k.trade != kind.trade) as u32 * 20 + far, id)
+        };
+        let here = self.towns[kind.town.index()].groups.iter().filter(|g| g.id != id).min_by_key(|g| near(g.kind, g.id)).map(|g| g.id);
+        let into = here.or_else(|| {
+            // The last of a town. While they live they stay; what they leave goes to
+            // somebody of their kind elsewhere.
+            if !empty {
+                return None;
+            }
+            self.towns.iter().filter(|t| !t.gone).flat_map(|t| &t.groups).filter(|g| g.id != id).min_by_key(|g| near(g.kind, g.id)).map(|g| g.id)
+        });
+        if let Some(into) = into {
+            self.merge(look, id, into, tray);
+        }
+    }
+
+    /// Two groups become one, with everything they have.
+    pub(crate) fn merge(&mut self, look: &Look, id: GroupId, into: GroupId, tray: &mut Tray) {
+        let Some(town) = self.places.get(id).map(|p| p.town) else { return };
+        let groups = &mut self.towns[town.index()].groups;
+        let Ok(at) = groups.binary_search_by_key(&id, |g| g.id) else { return };
+        let old = groups.remove(at);
+        let home = self.places[into].town;
+        self.places[id].into = Some(into);
+        self.gone.push((id, look.day));
+        let Some(g) = self.group_mut(into) else { return };
+        let (a, b) = (g.heads() as f32, old.heads() as f32);
+        if b > 0.0 {
+            let part = b / (a + b);
+            for (mean, new) in [
+                (&mut g.skill, old.skill), (&mut g.school, old.school), (&mut g.childhood, old.childhood), (&mut g.life, old.life), (&mut g.body, old.body),
+            ] {
+                blend(mean, new, part);
+            }
+            blend(&mut g.learnt[0], if old.kind.trade == g.kind.trade { old.learnt[0] } else { 0.0 }, part);
+            blend(&mut g.learnt[1], if old.kind.trade == g.kind.trade { old.learnt[1] } else { 0.0 }, part);
+        }
+        for c in &old.grown {
+            g.add_grown(c.born, c.n);
+        }
+        g.kids.extend(old.kids.iter().copied());
+        g.jobs.extend(old.jobs.iter().copied());
+        g.leases.extend(old.leases.iter().copied());
+        g.savings.extend(old.savings.iter().copied());
+        g.lets.extend(old.lets.iter().copied().filter(|s| !g.lets.contains(s)).collect::<Vec<_>>());
+        for (x, y) in g.income.iter_mut().zip(old.income) {
+            *x += y;
+        }
+        (g.rent, g.taken) = (g.rent + old.rent, g.taken + old.taken);
+        (g.rooms, g.lasting) = (g.rooms + old.rooms, g.lasting + old.lasting);
+        for (now, was) in g.wants.iter_mut().zip(&old.wants) {
+            (now.plan, now.had, now.fresh, now.coin) = (now.plan + was.plan, now.had + was.had, now.fresh + was.fresh, now.coin + was.coin);
+        }
+        g.week.add(&old.week);
+        g.last_coin += old.last_coin;
+        g.owns |= old.owns;
+        g.recount = true;
+        g.touched = look.day;
+        g.tidy();
+        let (from, to) = (Party::Group(id), Party::Group(into));
+        tray.book(from, TAG_PASS, BookAct::PassOn { from, to, home });
+        tray.ground(from, TAG_PASS, GroundAct::PassOn { from, to });
+        tray.way(from, TAG_PASS, WayAct::PassOn { from, to });
+        self.closing.push((id, look.day + 2));
+    }
+
+    /// A town is no more. Its people, their purses and their promises go to another.
+    pub(crate) fn town_gone(&mut self, look: &Look, town: TownId, into: Option<TownId>, tray: &mut Tray) {
+        if self.towns.get(town.index()).is_none_or(|t| t.gone) {
+            return;
+        }
+        let at = look.board.towns.get(town).map(|t| t.middle).unwrap_or_default();
+        let alive = |t: TownId| t != town && self.towns.get(t.index()).is_some_and(|x| !x.gone);
+        let next = into.filter(|t| alive(*t)).or_else(|| {
+            look.board.towns_alive().filter(|(t, _)| alive(*t)).min_by(|a, b| a.1.middle.far(at).total_cmp(&b.1.middle.far(at)).then(a.0.cmp(&b.0))).map(|(t, _)| t)
+        });
+        // The last town of a region stays on the books as long as anybody lives there.
+        let Some(next) = next else { return };
+        let groups = std::mem::take(&mut self.towns[town.index()].groups);
+        let ids: Vec<GroupId> = groups.iter().map(|g| g.id).collect();
+        self.towns[town.index()].groups = groups;
+        for id in ids {
+            let Some(kind) = self.group(id).map(|g| g.kind) else { continue };
+            let there = self.towns[next.index()].groups.iter().find(|g| g.kind == Kind { town: next, ..kind }).map(|g| g.id);
+            if let Some(there) = there {
+                self.merge(look, id, there, tray);
+                continue;
+            }
+            let from = &mut self.towns[town.index()].groups;
+            let Ok(at) = from.binary_search_by_key(&id, |g| g.id) else { continue };
+            let mut g = from.remove(at);
+            g.kind.town = next;
+            g.recount = true;
+            g.touched = look.day;
+            let to = &mut self.towns[next.index()].groups;
+            let at = to.partition_point(|x| x.id < id);
+            to.insert(at, g);
+            self.places[id].town = next;
+            tray.book(Party::Group(id), TAG_PASS, BookAct::Rehome { owner: Party::Group(id), home: next });
+        }
+        self.towns[town.index()].gone = true;
+    }
+
+    /// Land sells in another town now, and whoever works it goes along.
+    pub(crate) fn districts(&mut self, look: &Look, kit: &Kit, moved: &[(TownId, TownId, f64)], tray: &mut Tray) {
+        let mut hands = vec![0.0f64; self.towns.len()];
+        for (_, t) in look.board.tracts.iter() {
+            if let Some(m) = t.market
+                && let Some(h) = hands.get_mut(m.index())
+            {
+                *h += t.hands as f64;
+            }
+        }
+        for &(from, to, n) in moved {
+            if from == to || self.towns.get(from.index()).is_none_or(|t| t.gone) || self.towns.get(to.index()).is_none_or(|t| t.gone) {
+                continue;
+            }
+            // The board may count the tract with either town already.
+            let part = n / hands[from.index()].max(n).max(1e-9);
+            let mut passes = Vec::new();
+            for g in self.towns[from.index()].groups.iter_mut().filter(|g| g.kind.lives == LivesOn::Land) {
+                let all = g.grown_ups().max(1);
+                let (grown, kids) = g.take(crate::town::year_of(look.day), |_| part, true, look.luck(g.key, "district"));
+                if grown.is_empty() {
+                    continue;
+                }
+                let share = grown.iter().map(|c| c.n[0] + c.n[1]).sum::<u32>() as f64 / all as f64;
+                let coin = g.last_coin.at_least_none().share(share);
+                let (income, rent) = (g.part_income(&EARNED, share), g.rent * share as f32);
+                passes.push(Pass { grown, kids, coin, income, rent, ..Pass::from(g, Kind { town: to, ..g.kind }, PassWhy::District) });
+            }
+            for p in passes {
+                self.pass(look, kit, p, tray);
+            }
+        }
+    }
+
+    /// Newcomers from outside the region: young, with some children, and a little coin.
+    pub(crate) fn newcomers(&mut self, look: &Look, kit: &Kit, town: TownId, people: u32, trade: Option<TradeId>, coin_each: f64, tray: &mut Tray) {
+        let year = crate::town::year_of(look.day).floor() as i16;
+        let key = self.towns[town.index()].key;
+        let luck = look.luck(key, "newcomers");
+        // Most of the grown are under thirty-five.
+        let ages: Vec<f64> = (18..45).map(|a| maths::exp(-maths::pow((a as f64 - 25.0) / 7.0, 2.0) / 2.0)).collect();
+        let kids_of: Vec<f64> = (0..14).map(|a| 1.0 / (1.0 + a as f64 * 0.2)).collect();
+        let grown = (people as f64 * look.given(&SETTLERS_GROWN)).round() as i64;
+        let ups = share_out(grown, &ages);
+        let small = share_out(people as i64 - grown, &kids_of);
+        let mut by_decade: Vec<(i16, Vec<Cell>)> = Vec::new();
+        for (i, n) in ups.into_iter().enumerate().filter(|(_, n)| *n > 0) {
+            let born = year - 18 - i as i16;
+            let women = luck.nth(i as i64).how_many(n as u64, 0.45) as u32;
+            let cell = Cell { born, n: [women, n as u32 - women] };
+            let ten = crate::group::decade(born);
+            match by_decade.iter_mut().find(|d| d.0 == ten) {
+                Some(d) => d.1.push(cell),
+                None => by_decade.push((ten, vec![cell])),
+            }
+        }
+        let mut kids: Vec<Kid> = small
+            .into_iter()
+            .enumerate()
+            .filter(|(_, n)| *n > 0)
+            .map(|(a, n)| Kid { born: year - 1 - a as i16, n: [n as u32 / 2, n as u32 - n as u32 / 2], ..Kid::default() })
+            .collect();
+        let common = trade.or(kit.common);
+        // They reckon with what their work is said to pay here, and remember the country they
+        // grew up in.
+        let pay = common.and_then(|t| self.towns[town.index()].trades.get(t.index())).map_or([0.0; 2], |t| t.pay);
+        let childhood = abroad(look, year as f64 - 25.0) as f32;
+        // The children go with the largest lot of grown people.
+        let with = by_decade.iter().max_by_key(|d| (d.1.iter().map(|c| c.n[0] + c.n[1]).sum::<u32>(), d.0)).map(|d| d.0);
+        for (born, grown) in by_decade {
+            let mut income = [0.0; 5];
+            income[WAGES] = grown.iter().map(|c| c.n[WOMEN] as f64 * pay[WOMEN] * look.given(&HER_YEAR) + c.n[MEN] as f64 * pay[MEN]).sum::<f64>() as f32;
+            let p = Pass {
+                // From nobody here.
+                from: self.places.next_id(),
+                to: Kind { town, lives: kit.lives(common), trade: common, born },
+                grown,
+                kids: if Some(born) == with { std::mem::take(&mut kids) } else { Vec::new() },
+                skill: look.given(&SETTLERS_KNOW) as f32,
+                learnt: [1.0; 2],
+                school: 0.5,
+                childhood,
+                coin: Coin::NONE,
+                deals: Vec::new(),
+                houses: Vec::new(),
+                income,
+                rent: 0.0,
+                why: PassWhy::MovedAway,
+            };
+            let n = p.heads();
+            let id = self.join(look, kit, &p, tray);
+            let coin = Coin::from_f64(coin_each * n as f64);
+            if let Some(g) = self.group_mut(id) {
+                match g.purse {
+                    Some(purse) => {
+                        g.last_coin += coin;
+                        tray.book(Party::Group(id), TAG_PASS, BookAct::Coin { purse, coin });
+                    }
+                    None => g.first = Some(g.first.unwrap_or(Coin::NONE) + coin),
+                }
+            }
+        }
+    }
+
+    /// Settlers come by sea to a port that lives better than the country they leave, and the
+    /// more so where others came before them. News of hunger keeps them away for years.
+    pub(crate) fn sea(&mut self, look: &Look, kit: &Kit, tray: &mut Tray) {
+        if !self.sea.open || look.day.0.rem_euclid(7) != 0 {
+            return;
+        }
+        let (mut hungry, mut heads) = (0.0, 0.0);
+        for f in self.faces.iter().filter(|f| f.alive) {
+            hungry += f.hungry * f.people;
+            heads += f.people;
+        }
+        let news = if heads > 0.0 { (hungry / heads * 10.0).min(1.0) } else { 0.0 };
+        self.sea.news = f64::max(self.sea.news * (1.0 - 7.0 / (365.0 * look.given(&NEWS_YEARS))), news);
+        let abroad = abroad(look, crate::town::year_of(look.day));
+        for t in 0..self.towns.len() {
+            let f = &self.faces[t];
+            if !f.alive || !f.harbour || self.towns[t].gone || f.life <= abroad {
+                continue;
+            }
+            self.sea.came.resize(self.towns.len(), 0.0);
+            let pull = f.life / abroad - 1.0;
+            let kin = self.sea.came[t];
+            let a_year = (look.given(&SEA_FEW) + look.given(&SEA_KIN) * kin) * pull / (1.0 + pull) * (1.0 - self.sea.news);
+            let town = TownId::new(t);
+            let luck = look.luck(self.towns[t].key, "settlers");
+            let n = crate::group::whole(a_year * 7.0 / 365.0, luck);
+            self.sea.came[t] = kin * (1.0 - 7.0 / (365.0 * 20.0)) + n as f64;
+            if n == 0 {
+                continue;
+            }
+            let pays = |x: Option<TradeId>| x.and_then(|x| f.pay.get(x.index())).map_or(0.0, |p| p[1]);
+            // Whoever could have ground of his own comes for the land.
+            let trade = if f.land.max(pays(kit.field)) > pays(kit.common) { kit.field } else { kit.common };
+            let coin = (f.bare + f.room * 0.3) * look.given(&SETTLER_MONTHS) / 12.0;
+            self.newcomers(look, kit, town, n, trade, coin, tray);
+            self.towns[t].counted.from_sea += n as f64;
+            tray.call(Call::Came { from: None, to: town, trade, people: n });
+            if self.sea.told.is_none_or(|d| look.day - d > 365) {
+                self.sea.told = Some(look.day);
+                tray.tell(Happening {
+                    day: look.day,
+                    what: What::Settlers,
+                    of: vec![Thing::Town(town)],
+                    at: look.board.towns.get(town).map(|l| l.middle),
+                    said: Said::new("people.settlers").with(Arg::Town(town)).with(Arg::Number(a_year, Unit::Count)),
+                    because: Some(Said::new("people.settlers.because").with(Arg::Number(f64::max(1.0, pull + 1.0), Unit::Ratio))),
+                    weight: (a_year / 300.0) as f32,
+                });
+            }
+        }
+    }
+}

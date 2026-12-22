@@ -1,0 +1,456 @@
+# Public buildings, and what a town has under and between its houses (design pages 12 and
+# 17, group 2).
+#
+# `rooms` is what each is counted in: desks in a school, beds in a hospital, stalls in a
+# market, students in a university, seats in a church.
+#
+# `crew` is only who minds the house: caretakers, porters, stokers, clerks at the door.
+# Teachers, nurses, doctors and judges are hired by the hour for what they do there, by
+# the recipes of the services, so that nobody is paid twice.
+#
+# Amounts come from remembered dimensions, by the rules at the top of `homes.toml`; Hours
+# of `tending` are for plastering, joinery and fitting out, 8 to 14 to a square metre of
+# floor.
+
+[[build]]
+key = "church"
+kind = "public"
+size_is = "one church for 300 people"
+parts = [
+  { key = "walls", asks = { wall_church = 1200 }, grows = "skin", years = 150 },
+  { key = "roof frame", asks = { roof_church = 320 }, grows = "volume", years = 100 },
+  { key = "tiles", goods = { roof_tiles = 26 }, grows = "volume", years = 70 },
+  { key = "beams", asks = { beam_hall = 8 }, grows = "volume", years = 120 },
+  { key = "windows", asks = { window_factory = 70 }, grows = "volume", years = 60 },
+  { key = "boards, doors and benches", goods = { sawn_timber = 13, doors_windows = 1.3, nails_screws = 0.32 }, grows = "volume", years = 50 },
+  { key = "plaster", goods = { lime = 29, sand_gravel = 81 }, grows = "volume", years = 50 },
+  { key = "tower", asks = { wall_church = 560 }, grows = "volume", years = 300 },
+  { key = "bells", goods = { bronze = 0.8, timber = 3 }, grows = "volume", years = 300 },
+]
+hours = { hauling = 2500, tending = 9000, judging = 600 }
+craft = "mason"
+floor_m2 = 320
+yard_m2 = 1800
+steepest = 0.08
+weighs_t_m2 = 6
+months = 30
+sizes = [0.3, 5]
+crew = { being_there = 1200 }
+rooms = 300
+storeys = [1, 1]
+leaks_warmth = 2
+mark = "unchecked"
+source = "Dimensions from memory of an English parish church; most stood long before 1750."
+
+[[build]]
+key = "market_hall"
+kind = "public"
+size_is = "one hall for 60 stalls"
+parts = [
+  { key = "pillars and walls", asks = { pier_post = 40, wall_workshop = 260 }, grows = "skin", years = 150 },
+  { key = "roof frame", asks = { roof_hall = 700 }, grows = "volume", years = 100 },
+  { key = "tiles", goods = { roof_tiles = 49 }, grows = "volume", years = 70 },
+  { key = "beams", asks = { beam_hall = 24 }, grows = "volume", years = 120 },
+  { key = "windows", asks = { window_factory = 60 }, grows = "volume", years = 60 },
+  { key = "stalls and paving", goods = { sawn_timber = 9, building_stone = 120, nails_screws = 0.2 }, grows = "volume", years = 40 },
+]
+hours = { hauling = 1800, tending = 4200, judging = 200 }
+craft = "mason"
+floor_m2 = 700
+yard_m2 = 900
+steepest = 0.08
+weighs_t_m2 = 1.5
+months = 9
+sizes = [0.15, 8]
+crew = { being_there = 1500, hauling = 1500, clerking = 800 }
+rooms = 60
+storeys = [1, 1]
+leaks_warmth = 3
+mark = "unchecked"
+source = "Dimensions from memory; open at the sides below."
+
+[[build]]
+key = "school"
+kind = "public"
+size_is = "one school of 160 desks in four rooms"
+parts = [
+  { key = "walls", asks = { wall_public = 520 }, grows = "skin", years = 150 },
+  { key = "roof frame", asks = { roof_mill = 420 }, grows = "volume", years = 100 },
+  { key = "tiles", goods = { roof_tiles = 31 }, grows = "volume", years = 70 },
+  { key = "beams", asks = { beam_hall = 8 }, grows = "volume", years = 120 },
+  { key = "windows", asks = { window_factory = 80 }, grows = "volume", years = 60 },
+  { key = "boards, doors and benches", goods = { sawn_timber = 17, doors_windows = 1.7, nails_screws = 0.42 }, grows = "volume", years = 50 },
+  { key = "plaster", goods = { lime = 13, sand_gravel = 36 }, grows = "volume", years = 50 },
+  { key = "hearths and chimneys", asks = { wall_inner = 30 }, grows = "volume", years = 80 },
+  { key = "desks and slates", goods = { furniture = 4 }, grows = "volume", years = 20 },
+]
+hours = { hauling = 1100, tending = 4200, judging = 200 }
+craft = "mason"
+floor_m2 = 420
+yard_m2 = 1600
+steepest = 0.08
+weighs_t_m2 = 1.5
+months = 9
+sizes = [0.2, 10]
+crew = { being_there = 1000, clerking = 400, hauling = 500 }
+rooms = 160
+storeys = [1, 3]
+leaks_warmth = 1
+mark = "unchecked"
+source = "Dimensions from memory of English board schools: about a square metre and a half to a child, with halls. Teachers are hired for the schooling and are not counted here."
+
+[[build]]
+key = "university"
+kind = "public"
+size_is = "one college and its halls, for 500 students"
+parts = [
+  { key = "walls", asks = { wall_public = 7800 }, grows = "skin", years = 150 },
+  { key = "roof frame", asks = { roof_mill = 4200 }, grows = "volume", years = 100 },
+  { key = "tiles", goods = { roof_tiles = 290 }, grows = "volume", years = 70 },
+  { key = "beams", asks = { beam_hall = 60 }, grows = "volume", years = 120 },
+  { key = "floor beams", asks = { beam_joist = 5200, beam_floor = 420 }, grows = "volume", years = 100 },
+  { key = "windows", asks = { window_factory = 1300 }, grows = "volume", years = 60 },
+  { key = "boards, doors and benches", goods = { sawn_timber = 500, doors_windows = 50, nails_screws = 13 }, grows = "volume", years = 50 },
+  { key = "plaster", goods = { lime = 200, sand_gravel = 550 }, grows = "volume", years = 50 },
+  { key = "hearths and chimneys", asks = { wall_inner = 420 }, grows = "volume", years = 80 },
+  { key = "desks, shelves and benches", goods = { furniture = 55, books_newspapers = 12, glass = 1 }, grows = "volume", years = 30 },
+]
+hours = { hauling = 32000, tending = 120000, judging = 9000 }
+craft = "mason"
+floor_m2 = 4200
+yard_m2 = 16000
+steepest = 0.08
+weighs_t_m2 = 4.5
+months = 40
+sizes = [0.2, 30]
+crew = { being_there = 12000, clerking = 14000, tending = 8000, judging = 4000 }
+rooms = 500
+storeys = [2, 6]
+leaks_warmth = 1
+mark = "unchecked"
+source = "Dimensions from memory: 25 square metres to a student. Teachers and scholars are hired for what they do."
+
+[[build]]
+key = "town_hall"
+kind = "public"
+size_is = "one hall and 20 offices"
+parts = [
+  { key = "walls", asks = { wall_public = 1700 }, grows = "skin", years = 150 },
+  { key = "roof frame", asks = { roof_mill = 550 }, grows = "volume", years = 100 },
+  { key = "tiles", goods = { roof_tiles = 39 }, grows = "volume", years = 70 },
+  { key = "beams", asks = { beam_hall = 14 }, grows = "volume", years = 120 },
+  { key = "floor beams", asks = { beam_joist = 690, beam_floor = 55 }, grows = "volume", years = 100 },
+  { key = "windows", asks = { window_factory = 260 }, grows = "volume", years = 60 },
+  { key = "boards, doors and benches", goods = { sawn_timber = 66, doors_windows = 6.6, nails_screws = 1.7 }, grows = "volume", years = 50 },
+  { key = "plaster", goods = { lime = 42, sand_gravel = 120 }, grows = "volume", years = 50 },
+  { key = "clock tower", asks = { wall_church = 350 }, grows = "volume", years = 200 },
+  { key = "furniture", goods = { furniture = 10 }, grows = "volume", years = 40 },
+]
+hours = { hauling = 4500, tending = 21000, judging = 1500 }
+craft = "mason"
+floor_m2 = 550
+yard_m2 = 500
+steepest = 0.08
+weighs_t_m2 = 5
+months = 24
+sizes = [0.1, 12]
+crew = { being_there = 3500, tending = 1500 }
+rooms = 60
+storeys = [1, 5]
+leaks_warmth = 1
+mark = "unchecked"
+source = "Dimensions from memory of a town of 20,000 in England about 1870."
+
+[[build]]
+key = "hospital"
+kind = "public"
+size_is = "one hospital of 100 beds"
+parts = [
+  { key = "walls", asks = { wall_public = 3900 }, grows = "skin", years = 150 },
+  { key = "roof frame", asks = { roof_mill = 2200 }, grows = "volume", years = 100 },
+  { key = "tiles", goods = { roof_tiles = 150 }, grows = "volume", years = 70 },
+  { key = "beams", asks = { beam_hall = 30 }, grows = "volume", years = 120 },
+  { key = "floor beams", asks = { beam_joist = 2800, beam_floor = 220 }, grows = "volume", years = 100 },
+  { key = "windows", asks = { window_factory = 900 }, grows = "volume", years = 60 },
+  { key = "boards, doors and benches", goods = { sawn_timber = 260, doors_windows = 26, nails_screws = 6.6 }, grows = "volume", years = 50 },
+  { key = "plaster", goods = { lime = 98, sand_gravel = 270 }, grows = "volume", years = 50 },
+  { key = "water and drains", goods = { pipes = 3.6, baths_basins = 6, drainpipes = 6 }, grows = "volume", years = 40 },
+  { key = "beds and tables", goods = { furniture = 14, surgical_tools = 1.2, pottery = 2 }, grows = "volume", years = 20 },
+]
+hours = { hauling = 16000, tending = 66000, judging = 4000 }
+craft = "mason"
+floor_m2 = 2200
+yard_m2 = 7000
+steepest = 0.08
+weighs_t_m2 = 4.5
+months = 26
+sizes = [0.1, 15]
+crew = { tending = 22000, being_there = 9000, clerking = 9000, judging = 3500 }
+rooms = 100
+storeys = [1, 10]
+leaks_warmth = 1
+mark = "unchecked"
+source = "Dimensions from memory: about 65 square metres to a bed. Nurses and doctors are hired for the treatment."
+
+[[build]]
+key = "care_home"
+kind = "public"
+size_is = "one house of 40 beds"
+parts = [
+  { key = "walls", asks = { wall_cottage = 2100 }, grows = "skin", years = 150 },
+  { key = "roof frame", asks = { roof_house = 1100 }, grows = "volume", years = 100 },
+  { key = "tiles", goods = { roof_tiles = 78 }, grows = "volume", years = 70 },
+  { key = "floor beams", asks = { beam_joist = 690, beam_floor = 55 }, grows = "volume", years = 100 },
+  { key = "windows", asks = { window_house = 330 }, grows = "volume", years = 60 },
+  { key = "boards, doors and benches", goods = { sawn_timber = 88, doors_windows = 8.8, nails_screws = 2.2 }, grows = "volume", years = 50 },
+  { key = "plaster", goods = { lime = 52, sand_gravel = 150 }, grows = "volume", years = 50 },
+  { key = "insulation", asks = { insulation_house = 2300 }, grows = "volume", years = 60 },
+  { key = "water and drains", goods = { pipes = 1.3, baths_basins = 2.2, drainpipes = 2.2 }, grows = "volume", years = 40 },
+  { key = "wires", asks = { wire_house = 260 }, grows = "volume", years = 45 },
+  { key = "radiators", goods = { radiators = 4.4, pipes = 0.88 }, grows = "volume", years = 35 },
+  { key = "beds and chairs", goods = { furniture = 6 }, grows = "volume", years = 18 },
+]
+hours = { hauling = 4000, tending = 19000, judging = 1200 }
+craft = "mason"
+floor_m2 = 1100
+yard_m2 = 1500
+steepest = 0.08
+weighs_t_m2 = 3
+months = 14
+sizes = [0.3, 6]
+crew = { tending = 9000, clerking = 2500, judging = 1800 }
+knows = ["power_station"]
+rooms = 40
+storeys = [1, 4]
+leaks_warmth = 0.7
+mark = "unchecked"
+source = "Dimensions from memory of about 1990: 50 square metres to a bed. Carers are hired for the care."
+
+[[build]]
+key = "bank_house"
+kind = "public"
+size_is = "one house with a counter, a vault and ten desks"
+parts = [
+  { key = "walls", asks = { wall_town_house = 520 }, grows = "skin", years = 150 },
+  { key = "roof frame", asks = { roof_mill = 140 }, grows = "volume", years = 100 },
+  { key = "tiles", goods = { roof_tiles = 10 }, grows = "volume", years = 70 },
+  { key = "beams", asks = { beam_hall = 4 }, grows = "volume", years = 120 },
+  { key = "floor beams", asks = { beam_joist = 180, beam_floor = 14 }, grows = "volume", years = 100 },
+  { key = "windows", asks = { window_factory = 70 }, grows = "volume", years = 60 },
+  { key = "boards, doors and benches", goods = { sawn_timber = 17, doors_windows = 1.7, nails_screws = 0.42 }, grows = "volume", years = 50 },
+  { key = "plaster", goods = { lime = 13, sand_gravel = 36 }, grows = "volume", years = 50 },
+  { key = "vault and counter", goods = { building_stone = 20, wrought_iron = 3, furniture = 1.5 }, grows = "volume", years = 100 },
+]
+hours = { hauling = 1100, tending = 6000, judging = 500 }
+craft = "mason"
+floor_m2 = 140
+yard_m2 = 40
+steepest = 0.08
+weighs_t_m2 = 5
+months = 12
+sizes = [0.3, 12]
+crew = { being_there = 1200 }
+rooms = 10
+storeys = [2, 5]
+leaks_warmth = 1
+mark = "unchecked"
+source = "Dimensions from memory of a country bank of about 1850."
+
+[[build]]
+key = "court"
+kind = "public"
+size_is = "one court room, offices and cells"
+parts = [
+  { key = "walls", asks = { wall_public = 1100 }, grows = "skin", years = 150 },
+  { key = "roof frame", asks = { roof_mill = 480 }, grows = "volume", years = 100 },
+  { key = "tiles", goods = { roof_tiles = 34 }, grows = "volume", years = 70 },
+  { key = "beams", asks = { beam_hall = 10 }, grows = "volume", years = 120 },
+  { key = "floor beams", asks = { beam_joist = 300, beam_floor = 24 }, grows = "volume", years = 100 },
+  { key = "windows", asks = { window_factory = 150 }, grows = "volume", years = 60 },
+  { key = "boards, doors and benches", goods = { sawn_timber = 38, doors_windows = 3.8, nails_screws = 0.96 }, grows = "volume", years = 50 },
+  { key = "plaster", goods = { lime = 28, sand_gravel = 77 }, grows = "volume", years = 50 },
+  { key = "cells and benches", goods = { wrought_iron = 3, furniture = 4, building_stone = 30 }, grows = "volume", years = 80 },
+]
+hours = { hauling = 3000, tending = 13000, judging = 1100 }
+craft = "mason"
+floor_m2 = 480
+yard_m2 = 300
+steepest = 0.08
+weighs_t_m2 = 5
+months = 18
+sizes = [0.3, 8]
+crew = { being_there = 3000, clerking = 1500 }
+rooms = 30
+storeys = [1, 4]
+leaks_warmth = 1
+mark = "unchecked"
+source = "Taken from its nearest kin, the town hall."
+
+[[build]]
+key = "library"
+kind = "public"
+size_is = "one library of 20,000 books and 40 chairs"
+parts = [
+  { key = "walls", asks = { wall_public = 780 }, grows = "skin", years = 150 },
+  { key = "roof frame", asks = { roof_mill = 360 }, grows = "volume", years = 100 },
+  { key = "tiles", goods = { roof_tiles = 25 }, grows = "volume", years = 70 },
+  { key = "beams", asks = { beam_hall = 8 }, grows = "volume", years = 120 },
+  { key = "floor beams", asks = { beam_joist = 220, beam_floor = 18 }, grows = "volume", years = 100 },
+  { key = "windows", asks = { window_factory = 160 }, grows = "volume", years = 60 },
+  { key = "boards, doors and benches", goods = { sawn_timber = 29, doors_windows = 2.9, nails_screws = 0.72 }, grows = "volume", years = 50 },
+  { key = "plaster", goods = { lime = 20, sand_gravel = 55 }, grows = "volume", years = 50 },
+  { key = "shelves and books", goods = { furniture = 14, books_newspapers = 9 }, grows = "volume", years = 40 },
+]
+hours = { hauling = 1900, tending = 9000, judging = 700 }
+craft = "mason"
+floor_m2 = 360
+yard_m2 = 300
+steepest = 0.08
+weighs_t_m2 = 4
+months = 14
+sizes = [0.2, 20]
+crew = { being_there = 3500, clerking = 3000 }
+rooms = 40
+storeys = [1, 4]
+leaks_warmth = 1
+mark = "unchecked"
+source = "Dimensions from memory of an English town library of about 1900; half a kilogram to a book."
+
+[[build]]
+key = "park"
+kind = "public"
+size_is = "one hectare of park"
+parts = [
+  { key = "paths and gates", goods = { sand_gravel = 180, wrought_iron = 1.2 }, grows = "volume", years = 40 },
+  { key = "trees and benches", goods = { timber = 2 }, grows = "volume", years = 60 },
+]
+hours = { hauling = 3800, tending = 1200, judging = 80 }
+craft = "labourer"
+floor_m2 = 0
+yard_m2 = 10000
+steepest = 0.3
+weighs_t_m2 = 0.1
+months = 8
+sizes = [0.1, 200]
+crew = { tending = 900 }
+storeys = [0, 0]
+mark = "unchecked"
+source = "From memory: a tenth of it is path; the rest is planting and levelling by hand."
+
+[[build]]
+key = "workhouse"
+kind = "public"
+size_is = "one house of 200 beds"
+parts = [
+  { key = "walls", asks = { wall_public = 2900 }, grows = "skin", years = 150 },
+  { key = "roof frame", asks = { roof_mill = 1500 }, grows = "volume", years = 100 },
+  { key = "tiles", goods = { roof_tiles = 100 }, grows = "volume", years = 70 },
+  { key = "beams", asks = { beam_hall = 16 }, grows = "volume", years = 120 },
+  { key = "floor beams", asks = { beam_joist = 1900, beam_floor = 150 }, grows = "volume", years = 100 },
+  { key = "windows", asks = { window_factory = 480 }, grows = "volume", years = 60 },
+  { key = "boards, doors and benches", goods = { sawn_timber = 180, doors_windows = 18, nails_screws = 4.5 }, grows = "volume", years = 50 },
+  { key = "plaster", goods = { lime = 72, sand_gravel = 200 }, grows = "volume", years = 50 },
+  { key = "hearths and chimneys", asks = { wall_inner = 160 }, grows = "volume", years = 80 },
+  { key = "beds and tables", goods = { furniture = 14 }, grows = "volume", years = 25 },
+]
+hours = { hauling = 9000, tending = 36000, judging = 1600 }
+craft = "mason"
+floor_m2 = 1500
+yard_m2 = 3500
+steepest = 0.08
+weighs_t_m2 = 4.5
+months = 16
+sizes = [0.2, 6]
+crew = { being_there = 9000, tending = 9000, clerking = 2500 }
+rooms = 200
+storeys = [2, 4]
+leaks_warmth = 1
+mark = "unchecked"
+source = "Dimensions from memory of the English houses of about 1836: 22 square metres to a bed."
+
+[[build]]
+key = "reservoir_dam"
+kind = "public"
+size_is = "a dam and a lake that holds a million cubic metres"
+parts = [
+  { key = "dam", goods = { clay = 9000, building_stone = 4200 }, grows = "skin", years = 500 },
+  { key = "spillway and tower", goods = { building_stone = 2600, lime = 120, sand_gravel = 350, cast_iron = 12 }, grows = "edge", years = 150 },
+]
+hours = { hauling = 150000, tending = 22000, judging = 4000 }
+craft = "labourer"
+floor_m2 = 0
+yard_m2 = 160000
+steepest = 0.4
+weighs_t_m2 = 20
+months = 36
+sizes = [0.1, 400]
+crew = { being_there = 1500, tending = 1500 }
+storeys = [0, 0]
+mark = "unchecked"
+source = "From memory of the earth dams of the Pennines, about 1850: a bank with a heart of puddled clay. The wall grows with the two thirds power of what it holds."
+
+[[build]]
+key = "water_works"
+kind = "public"
+size_is = "filters and pumps for a million litres a day, about 10,000 people"
+parts = [
+  { key = "filter beds", goods = { sand_gravel = 2600, clay = 700 }, asks = { vessel_reservoir = 650 }, grows = "volume", years = 80 },
+  { key = "pump house", goods = { roof_tiles = 14 }, asks = { wall_power_house = 320, roof_workshop = 200, window_factory = 40 }, grows = "skin", years = 90 },
+  { key = "pumps", goods = { pumps = 3, pipes = 9 }, grows = "volume", years = 30 },
+]
+hours = { hauling = 14000, tending = 7500, judging = 900 }
+craft = "mason"
+floor_m2 = 420
+yard_m2 = 3600
+steepest = 0.05
+weighs_t_m2 = 2
+months = 14
+sizes = [0.2, 400]
+crew = { tending = 4500, clerking = 900, judging = 500 }
+storeys = [1, 1]
+mark = "unchecked"
+source = "From memory of slow sand filters: about 2.5 cubic metres of water a day through each square metre. What turns the pumps is the supply's own cost."
+
+[[build]]
+key = "sewage_works"
+kind = "public"
+size_is = "settling tanks and beds for 10,000 people"
+parts = [
+  { key = "tanks and channels", goods = { cement = 40, sand_gravel = 190 }, asks = { vessel_reservoir = 1300 }, grows = "volume", years = 70 },
+  { key = "stone beds", goods = { building_stone = 3600 }, grows = "volume", years = 50 },
+  { key = "pumps and arms", goods = { pumps = 2, pipes = 8, cast_iron = 5 }, grows = "volume", years = 25 },
+]
+hours = { hauling = 21000, tending = 8000, judging = 1000 }
+craft = "mason"
+floor_m2 = 240
+yard_m2 = 9000
+steepest = 0.06
+weighs_t_m2 = 2
+months = 16
+sizes = [0.2, 400]
+crew = { tending = 5000, hauling = 2500, judging = 500 }
+knows = ["clean_water", "cement"]
+storeys = [1, 1]
+mark = "unchecked"
+source = "From memory of trickling beds of about 1900: a third of a cubic metre of stone to a person."
+
+[[build]]
+key = "lamp_posts"
+kind = "public"
+size_is = "ten lamps on posts, 35 metres apart"
+parts = [
+  { key = "posts", asks = { pier_lamp = 10 }, grows = "volume", years = 60 },
+  { key = "lanterns", goods = { glass = 0.05, copper = 0.03 }, grows = "volume", years = 20 },
+]
+hours = { hauling = 60, tending = 90 }
+craft = "smith"
+floor_m2 = 3
+yard_m2 = 0
+steepest = 0.3
+weighs_t_m2 = 1.5
+months = 0.5
+sizes = [0.5, 500]
+crew = { tending = 300 }
+storeys = [0, 0]
+mark = "unchecked"
+source = "From memory. What burns in them is bought by the town."

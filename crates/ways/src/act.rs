@@ -1,0 +1,524 @@
+//! Everything that can be done to the ways. Each act is looked at first and carried out
+//! only if it can be. A refusal has moved nothing, though an old way may have got a junction
+//! where the new one was to join it.
+
+use crate::given::*;
+use crate::kinds::is_water;
+use crate::net::{Strip, share_climb};
+use crate::{LinePlan, NodeWhat, PieceWhat, WayAct, WayDone, WayRefused, Ways};
+use base::*;
+use facts::Medium;
+
+type Answer = Result<WayDone, WayRefused>;
+
+/// A place put so near to a node or a way is on it.
+const ON_IT_M: f64 = 5.0;
+/// A town founded so near to a road stands on that road.
+const TOWN_ON_IT_M: f64 = 60.0;
+/// Nobody cuts a link so near to its end; the end will do.
+const END_M: f64 = 20.0;
+/// A new way that keeps so close to an old one follows it, if its plan says so.
+const FOLLOWS_M: f64 = 12.0;
+/// Carters who break a track fall in with the old one that runs so close beside theirs, for
+/// so many metres.
+const FALLS_IN_M: f64 = 60.0;
+const FALLS_IN_FOR_M: f64 = 150.0;
+/// An end of a plan may lie so far from the node it was meant for and still be led there.
+const LED_M: f64 = 60.0;
+
+pub(crate) fn act(w: &mut Ways, act: WayAct, day: Day) -> Answer {
+    w.turn_to(day);
+    match act {
+        WayAct::Node { at, what } => Ok(WayDone::Node(node(w, at, what, day))),
+        WayAct::Open { plan, ends, owner, lanes } => open(w, *plan, ends, owner, lanes, day),
+        WayAct::Branch { link, at } => {
+            let id = standing(w, link)?;
+            let l = &w.links[id];
+            let (_, along, _) = l.line.nearest(at).ok_or(WayRefused::NoSuch)?;
+            if along <= END_M.min(l.length_m / 2.0) { return Ok(WayDone::Node(l.ends[0])); }
+            if along >= l.length_m - END_M { return Ok(WayDone::Node(l.ends[1])); }
+            let (second, _) = w.cut(id, along, None, day);
+            Ok(WayDone::Two(id, second))
+        }
+        WayAct::Better { link, kind } => {
+            let id = standing(w, link)?;
+            let old = w.links[id].kind;
+            if old == kind { return Err(WayRefused::Same); }
+            if w.kinds.get(kind).is_none_or(|k| !k.betters.contains(&old)) { return Err(WayRefused::NoSuch); }
+            let l = &mut w.links[id];
+            l.was.push((day, old));
+            l.kind = kind;
+            l.sound = 1.0;
+            let felt = w.feels(&w.links[id]);
+            w.links[id].felt = felt;
+            w.joined_anew();
+            Ok(WayDone::Done)
+        }
+        WayAct::Widen { link, lanes } => {
+            let id = standing(w, link)?;
+            if w.links[id].lanes == lanes || lanes == 0 { return Err(WayRefused::Same); }
+            w.links[id].lanes = lanes;
+            w.note_feeling(id);
+            Ok(WayDone::Done)
+        }
+        WayAct::Toll { link, toll } => {
+            let id = standing(w, link)?;
+            if w.links[id].toll == toll { return Err(WayRefused::Same); }
+            w.links[id].toll = toll;
+            w.weigh_anew(id);
+            Ok(WayDone::Done)
+        }
+        WayAct::Hand { link, to } => {
+            let id = standing(w, link)?;
+            w.links[id].owner = to;
+            Ok(WayDone::Done)
+        }
+        WayAct::PassOn { from, to } => {
+            if from == to { return Err(WayRefused::Same); }
+            // What nobody owns, rivers among it, is nobody's to pass on.
+            if from == Party::Nobody { return Err(WayRefused::NoSuch); }
+            for (_, l) in w.links.iter_mut() {
+                if l.closed.is_none() && l.owner == from { l.owner = to; }
+            }
+            Ok(WayDone::Done)
+        }
+        WayAct::Pass { link, forth, tonnes, people } => {
+            let id = standing(w, link)?;
+            let l = &mut w.links[id];
+            let i = if forth { 0 } else { 1 };
+            if tonnes.is_finite() { l.passed[i] += tonnes.max(0.0); }
+            if people.is_finite() { l.passed[2 + i] += people.max(0.0); }
+            Ok(WayDone::Done)
+        }
+        WayAct::Mend { link, by } => {
+            let id = standing(w, link)?;
+            if by.is_finite() { w.links[id].sound = (w.links[id].sound + by.max(0.0)).min(1.0); }
+            w.note_feeling(id);
+            Ok(WayDone::Done)
+        }
+        WayAct::Weather { days } => {
+            weather(w, days, day);
+            Ok(WayDone::Done)
+        }
+        WayAct::Close { link } => {
+            let id = standing(w, link)?;
+            w.shut(id, None, day);
+            Ok(WayDone::Done)
+        }
+        WayAct::Carriers { on } => {
+            let known = w.carriers.clone();
+            w.carriers.grow_to(w.kinds.len(), 0);
+            for id in w.carriers.ids() {
+                if known.get(id).is_none() { w.carriers[id] = w.kinds[id].first; }
+            }
+            for (kind, carrier) in on {
+                if let Some(c) = w.carriers.get_mut(kind) { *c = carrier; }
+            }
+            if w.carriers == known { return Err(WayRefused::Same); }
+            let all: Vec<LinkId> = w.links.ids().collect();
+            for id in all { w.note_feeling(id); }
+            Ok(WayDone::Done)
+        }
+        WayAct::Feed { link, m3_s } => {
+            let id = standing(w, link)?;
+            let Some(water) = w.links[id].top_water.as_mut() else { return Err(WayRefused::NoSuch) };
+            if m3_s.is_finite() { *water += m3_s.max(0.0); }
+            w.note_feeling(id);
+            Ok(WayDone::Done)
+        }
+    }
+}
+
+/// The link meant, or what took its place since the asker last looked.
+fn standing(w: &Ways, link: LinkId) -> Result<LinkId, WayRefused> {
+    if w.links.get(link).is_none() { return Err(WayRefused::NoSuch); }
+    w.now(link).ok_or(WayRefused::Closed)
+}
+
+// ---------------------------------------------------------------- days
+
+impl Ways {
+    /// What passed on the days before today goes into the month's gliding mean. Done by the
+    /// first act of a day, whichever that is.
+    fn turn_to(&mut self, day: Day) {
+        let Some(last) = self.today.replace(day) else { return };
+        let days = day - last;
+        if days <= 0 {
+            self.today = Some(last);
+            return;
+        }
+        let keeps = maths::pow(1.0 - 1.0 / GLIDE_DAYS.value, days as f64) as f32;
+        for i in 0..self.links.len() {
+            let id = LinkId::new(i);
+            let l = &mut self.links[id];
+            if l.closed.is_some() { continue; }
+            let [a, b, c, d] = std::mem::take(&mut l.passed);
+            let glide = |mean: &mut f32, passed: f32| {
+                *mean = *mean * keeps + passed / days as f32 * (1.0 - keeps);
+                // Less than a gram a day is nothing.
+                if *mean < 1.0e-6 { *mean = 0.0; }
+            };
+            glide(&mut l.tonnes[0], a);
+            glide(&mut l.tonnes[1], b);
+            glide(&mut l.people[0], c);
+            glide(&mut l.people[1], d);
+            self.note_feeling(id);
+        }
+    }
+}
+
+/// Frost, rain, weeds and wheels.
+///
+/// A path and an earth road are made by what goes on them: used, they stay open, and left
+/// alone they grow over. What was built wears whether it is used or not, faster when it is
+/// full, and is mended by its owner or falls in.
+fn weather(w: &mut Ways, days: i32, day: Day) {
+    let years = days.max(0) as f64 / calendar::DAYS_IN_YEAR as f64;
+    if years <= 0.0 { return; }
+    for i in 0..w.links.len() {
+        let id = LinkId::new(i);
+        let l = &w.links[id];
+        if l.closed.is_some() { continue; }
+        let Some(k) = w.kinds.get(l.kind) else { continue };
+        if k.natural() || k.fades_years <= 0.0 { continue; }
+        let sound = l.sound as f64;
+        let now = if k.worn {
+            let load = (l.tonnes[0] + l.tonnes[1]) as f64 + PERSON_T.value * (l.people[0] + l.people[1]) as f64;
+            let trodden = load / (load + TREAD_T.value);
+            if sound > trodden { (sound - years / k.fades_years).max(trodden) } else { (sound + years / HEALS_YEARS.value).min(trodden) }
+        } else {
+            let full = w.fullness(l, None).min(1.0e3);
+            sound - years / k.fades_years * (1.0 + FULL_WEARS.value * full)
+        };
+        if now <= GONE.value {
+            w.links[id].sound = 0.0;
+            w.shut(id, None, day);
+        } else {
+            w.links[id].sound = now as f32;
+            w.note_feeling(id);
+        }
+    }
+}
+
+// ---------------------------------------------------------------- nodes
+
+fn node(w: &mut Ways, at: Spot, what: NodeWhat, day: Day) -> NodeId {
+    // A town, a gate and a station have one node each, however often they are asked for.
+    let one = matches!(what, NodeWhat::Town(_) | NodeWhat::Gate(_) | NodeWhat::Quay(_) | NodeWhat::Station(_) | NodeWhat::Farmland(_));
+    if one {
+        if let Some((id, _)) = w.nodes.iter().find(|(_, n)| n.gone.is_none() && n.what == what) { return id; }
+    }
+    let within = if matches!(what, NodeWhat::Town(_)) { TOWN_ON_IT_M } else { ON_IT_M };
+    // A crossroads or a ford that is there already becomes the place that stands at it. A
+    // landing stays one: a town on a beach has no quay yet.
+    let there = w.near().nodes.nearest(at, within, |n| {
+        let n = &w.nodes[n];
+        let gives = n.what == what || match n.what {
+            NodeWhat::Junction | NodeWhat::Ford => true,
+            NodeWhat::Landing => matches!(what, NodeWhat::Quay(_)),
+            _ => false,
+        };
+        // Whoever only wants a place to join takes whatever stands there.
+        let gives = gives || matches!(what, NodeWhat::Junction);
+        (n.gone.is_none() && gives).then(|| n.at.far(at))
+    });
+    if let Some((id, _)) = there {
+        if !matches!(what, NodeWhat::Junction) && w.nodes[id].what != what {
+            w.nodes[id].what = what;
+            w.joined_anew();
+        }
+        return id;
+    }
+    let id = w.add_node(at, what, day);
+    // Where a way runs past, it is part of that way from now on. A town beside a river is not
+    // on it: whoever wants to load there has to come down to the bank, or build a quay.
+    let passing = way_at(w, at, within, |k| match what {
+        NodeWhat::Town(_) => w.kinds.get(k).is_none_or(|k| k.medium == Medium::Road),
+        NodeWhat::Gate(_) | NodeWhat::Station(_) | NodeWhat::Farmland(_) => !w.is_wild(k),
+        _ => true,
+    });
+    if let Some((link, along)) = passing {
+        let long = w.links[link].length_m;
+        if along > ON_IT_M && along < long - ON_IT_M { w.cut(link, along, Some(id), day); }
+    }
+    if matches!(what, NodeWhat::Quay(_)) { onto_water(w, id, day); }
+    if matches!(what, NodeWhat::Town(_)) { w.joined_anew(); }
+    id
+}
+
+/// The nearest standing way of a sort that can be come upon anywhere, and how far along.
+fn way_at(w: &Ways, at: Spot, within: f64, wanted: impl Fn(WayKindId) -> bool) -> Option<(LinkId, f64)> {
+    let around = base::geo::Bounds::of(&[at]).grown(within);
+    w.near()
+        .links
+        .meeting(&around)
+        .into_iter()
+        .filter(|l| {
+            let l = &w.links[*l];
+            l.closed.is_none() && wanted(l.kind) && w.kinds.get(l.kind).is_none_or(|k| !matches!(k.medium, Medium::Sea | Medium::Air | Medium::Wire))
+        })
+        .filter_map(|l| w.links[l].line.nearest(at).map(|n| (l, n.1, n.2)))
+        .filter(|n| n.2 <= within)
+        .min_by(|a, b| a.2.total_cmp(&b.2).then(a.0.cmp(&b.0)))
+        .map(|n| (n.0, n.1))
+}
+
+/// A quay opens on to the water beside it: to the river that runs past, or to the nearest
+/// landing or lane of the lake or the sea.
+fn onto_water(w: &mut Ways, quay: NodeId, day: Day) {
+    let at = w.nodes[quay].at;
+    let already = w.nodes[quay].links.iter().any(|l| w.stands(*l) && w.kinds.get(w.links[*l].kind).is_some_and(|k| is_water(k.medium)));
+    if already { return; }
+    let near = w.near().links.nearest(at, QUAY_NEAR_KM.value * 1000.0, |l| {
+        let l = &w.links[l];
+        let wild = l.closed.is_none() && w.kinds.get(l.kind).is_some_and(|k| is_water(k.medium) && k.natural());
+        if wild { l.line.nearest(at).map(|n| n.2) } else { None }
+    });
+    let Some((link, _)) = near else { return };
+    let l = &w.links[link];
+    let (kind, boats, lanes) = (l.kind, l.boats, l.lanes);
+    let Some((_, along, _)) = l.line.nearest(at) else { return };
+    let meets = if along <= END_M { l.ends[0] } else if along >= l.length_m - END_M { l.ends[1] } else { w.cut(link, along, None, day).1 };
+    let to = w.nodes[meets].at;
+    if meets == quay || to == at { return; }
+    let high = w.links[link].level_m.first().copied().unwrap_or(0.0);
+    let strip = Strip { line: vec![at, to], level: vec![high; 2], pieces: Vec::new() };
+    let mut stub = w.new_link(kind, [quay, meets], strip, [0.0; 2], Party::Nobody, lanes, day);
+    stub.boats = boats;
+    w.add_link(stub);
+}
+
+// ---------------------------------------------------------------- opening a way
+
+/// A place along the new way at which something else joins it.
+#[derive(Clone, Copy)]
+struct Mark { along: f64, node: NodeId }
+
+/// A stretch of the new way that lies on an old link.
+struct On { from: f64, to: f64, link: LinkId, stays: bool }
+
+/// Lays out a plan as links. Where it follows a way that is as good already, nothing is
+/// laid; where it follows a lesser one, it takes its place; and wherever something else
+/// joined the old way, or a way of its own sort crosses it, there is a node. So one plan
+/// may become several links in a row. The answer names the first; the others have the
+/// numbers after it.
+fn open(w: &mut Ways, plan: LinePlan, ends: [NodeId; 2], owner: Party, lanes: u8, day: Day) -> Answer {
+    if w.kinds.get(plan.kind).is_none() && !w.kinds.is_empty() { return Err(WayRefused::NoSuch); }
+    for e in ends {
+        let n = w.nodes.get(e).ok_or(WayRefused::NoSuch)?;
+        if n.gone.is_some() { return Err(WayRefused::Closed); }
+    }
+    if plan.line.0.len() < 2 || plan.level_m.len() != plan.line.0.len() { return Err(WayRefused::NoSuch); }
+    if ends[0] == ends[1] { return Err(WayRefused::Same); }
+    let kind = plan.kind;
+    let mut climb = plan.climb_m;
+    let mut strip = Strip { line: plan.line.0, level: plan.level_m, pieces: plan.pieces };
+
+    // Which way round
+    let at = ends.map(|e| w.nodes[e].at);
+    let (first, last) = (strip.line[0], strip.line[strip.line.len() - 1]);
+    if first.far(at[0]) + last.far(at[1]) > first.far(at[1]) + last.far(at[0]) {
+        strip = strip.turned();
+        climb.reverse();
+    }
+    // A plan may end at a way that was there already and leads on to the place meant. Then
+    // it is joined to that way and not to the place.
+    let mut ends = ends;
+    for i in 0..2 {
+        let spot = if i == 0 { strip.line[0] } else { strip.line[strip.line.len() - 1] };
+        if at[i].far(spot) <= LED_M { continue; }
+        if let Some(n) = joint(w, spot, kind, day) { ends[i] = n; }
+    }
+    if ends[0] == ends[1] { return Err(WayRefused::Same); }
+    strip.reach(w.nodes[ends[0]].at, true);
+    strip.reach(w.nodes[ends[1]].at, false);
+    let long = strip.long();
+    if long < 0.5 { return Err(WayRefused::Same); }
+
+    let mut marks = vec![Mark { along: 0.0, node: ends[0] }, Mark { along: long, node: ends[1] }];
+    let mut on: Vec<On> = Vec::new();
+    let mut olds = plan.on.clone();
+    olds.sort_unstable();
+    olds.dedup();
+    for old in olds {
+        if let Some(old) = w.now(old) { follow(w, old, kind, &strip, FOLLOWS_M, 50.0, &mut on, &mut marks, day); }
+    }
+    // Nobody plans where feet and wheels go. Two tracks laid down on one day in one valley
+    // are one track after a week.
+    if w.kinds.get(kind).is_some_and(|k| k.worn) {
+        let around = base::geo::Bounds::of(&strip.line).grown(FALLS_IN_M);
+        for old in w.near().links.meeting(&around) {
+            let new = w.stands(old) && w.joins(kind, w.links[old].kind) && !on.iter().any(|o| o.link == old);
+            if new && w.links[old].line.bounds().meets(&around) { follow(w, old, kind, &strip, FALLS_IN_M, FALLS_IN_FOR_M, &mut on, &mut marks, day); }
+        }
+    }
+    cross(w, kind, &strip, &on, &mut marks, day);
+
+    marks.sort_by(|a, b| a.along.total_cmp(&b.along).then(a.node.cmp(&b.node)));
+    // Two marks on one spot: the ends of the plan stay, and of the others the first.
+    let mut kept: Vec<Mark> = Vec::with_capacity(marks.len());
+    for m in marks {
+        match kept.last_mut() {
+            Some(k) if m.node == k.node => {}
+            Some(k) if m.along - k.along < 1.0 => if m.node == ends[1] && k.node != ends[0] { *k = m },
+            _ => kept.push(m),
+        }
+    }
+    let parts: Vec<Strip> = kept
+        .windows(2)
+        .map(|m| {
+            let mut s = strip.part(m[0].along, m[1].along);
+            s.reach(w.nodes[m[0].node].at, true);
+            s.reach(w.nodes[m[1].node].at, false);
+            s
+        })
+        .collect();
+    let climbs = share_climb(climb, &parts.iter().collect::<Vec<_>>());
+    let mut first = None;
+    for (m, (part, climb)) in kept.windows(2).zip(parts.into_iter().zip(climbs)) {
+        let middle = (m[0].along + m[1].along) / 2.0;
+        let under = on.iter().find(|o| o.from <= middle && middle <= o.to);
+        if under.is_some_and(|o| o.stays) || m[0].node == m[1].node { continue; }
+        let mut link = w.new_link(kind, [m[0].node, m[1].node], part, climb, owner, lanes, day);
+        let old = under.map(|o| o.link).filter(|l| w.stands(*l));
+        if let Some(old) = old {
+            // Whoever went on the old way goes on the new one.
+            let o = &w.links[old];
+            let same = o.ends[0] == m[0].node;
+            let turn = |x: [f32; 2]| if same { x } else { [x[1], x[0]] };
+            (link.tonnes, link.people) = (turn(o.tonnes), turn(o.people));
+        }
+        let id = w.add_link(link);
+        if let Some(old) = old { w.shut(old, Some(id), day); }
+        first = first.or(Some(id));
+    }
+    first.map(WayDone::Link).ok_or(WayRefused::Same)
+}
+
+/// A node at a spot where a way of the same sort runs or ends.
+fn joint(w: &mut Ways, spot: Spot, kind: WayKindId, day: Day) -> Option<NodeId> {
+    let (link, along) = way_at(w, spot, FOLLOWS_M * 2.0, |k| w.joins(k, kind) || k == kind)?;
+    let l = &w.links[link];
+    if along <= END_M.min(l.length_m / 2.0) { return Some(l.ends[0]); }
+    if along >= l.length_m - END_M { return Some(l.ends[1]); }
+    Some(w.cut(link, along, None, day).1)
+}
+
+/// Finds the stretch on which the new way keeps to an old link, and cuts the old one where
+/// they meet and part.
+#[allow(clippy::too_many_arguments)]
+fn follow(w: &mut Ways, old: LinkId, kind: WayKindId, strip: &Strip, close_m: f64, least_m: f64, on: &mut Vec<On>, marks: &mut Vec<Mark>, day: Day) {
+    const LOOK_M: f64 = 25.0;
+    let line = &w.links[old].line;
+    let along = strip.alongs();
+    let long = along.last().copied().unwrap_or(0.0);
+    let n = (long / LOOK_M).ceil().max(1.0) as usize;
+    let mut run: Option<[(f64, f64); 2]> = None;
+    let mut best: Option<[(f64, f64); 2]> = None;
+    for i in 0..=n {
+        let here = long * i as f64 / n as f64;
+        let near = line.nearest(strip.at(&along, here).0).filter(|x| x.2 <= close_m);
+        run = match (near, run) {
+            (Some(x), None) => Some([(here, x.1); 2]),
+            (Some(x), Some([a, _])) => Some([a, (here, x.1)]),
+            (None, _) => None,
+        };
+        if let Some(r) = run {
+            if best.is_none_or(|b| r[1].0 - r[0].0 > b[1].0 - b[0].0) { best = Some(r); }
+        }
+    }
+    let Some([a, b]) = best else { return };
+    // Crossing it is not following it, and neither is touching it at an end.
+    if b.0 - a.0 < least_m || (b.1 - a.1).abs() < least_m / 2.0 { return; }
+    // A bridge beside a ford is not the ford.
+    let held = |p: &crate::Piece| matches!(p.what, PieceWhat::Bridge | PieceWhat::Viaduct | PieceWhat::Tunnel);
+    let bridged = strip.pieces.iter().any(|p| held(p) && (p.to_m as f64) > a.0 && (p.from_m as f64) < b.0);
+    let waded = w.links[old].pieces.iter().any(|p| matches!(p.what, PieceWhat::Ford | PieceWhat::Ferry));
+    // What another old way carries already is not carried twice.
+    if on.iter().any(|o| o.from < b.0 - 1.0 && a.0 + 1.0 < o.to) { return; }
+    let stays = w.as_good(w.links[old].kind, kind);
+    if stays && bridged && waded { return; }
+    if !stays && !w.kinds.get(kind).is_some_and(|k| k.betters.contains(&w.links[old].kind)) { return; }
+    // In the order of the old link: where on it, and where on the new way.
+    let (lo, hi) = if a.1 <= b.1 { (a, b) } else { (b, a) };
+    let whole = w.links[old].length_m;
+    let mut covered = old;
+    let mut cut_off = 0.0;
+    if lo.1 > END_M && whole - lo.1 > END_M {
+        let (second, _) = w.cut(old, lo.1, None, day);
+        covered = second;
+        cut_off = lo.1;
+    }
+    if whole - hi.1 > END_M && hi.1 - cut_off > END_M { w.cut(covered, hi.1 - cut_off, None, day); }
+    let ends = w.links[covered].ends;
+    for (place, node) in [(lo.0, ends[0]), (hi.0, ends[1])] {
+        // The end of the old link may lie a little farther on.
+        let place = strip_nearest(strip, w.nodes[node].at).unwrap_or(place);
+        marks.push(Mark { along: place, node });
+    }
+    on.push(On { from: a.0, to: b.0, link: covered, stays });
+}
+
+fn strip_nearest(strip: &Strip, at: Spot) -> Option<f64> {
+    Line(strip.line.clone()).nearest(at).filter(|n| n.2 <= LED_M).map(|n| n.1)
+}
+
+/// Where a way of its own sort crosses the new one at about the same height, the two are
+/// joined. Anything else goes over or under.
+fn cross(w: &mut Ways, kind: WayKindId, strip: &Strip, on: &[On], marks: &mut Vec<Mark>, day: Day) {
+    let along = strip.alongs();
+    let long = along.last().copied().unwrap_or(0.0);
+    let line = Line(strip.line.clone());
+    let around = line.bounds();
+    let mut others = w.near().links.meeting(&around);
+    others.retain(|l| {
+        let o = &w.links[*l];
+        o.closed.is_none() && w.joins(kind, o.kind) && !on.iter().any(|x| x.link == *l) && o.line.bounds().meets(&around)
+    });
+    for other in others {
+        // Farthest along the other first, so that what lies before it keeps its place when
+        // the link is cut.
+        let mut meets = crossings(&line, &along, &w.links[other].line);
+        meets.sort_by(|a, b| b.1.total_cmp(&a.1));
+        for (here, there) in meets {
+            let taken = marks.iter().any(|m| (m.along - here).abs() < END_M);
+            let followed = on.iter().any(|o| o.from <= here && here <= o.to);
+            let o = &w.links[other];
+            if taken || followed || here < END_M || here > long - END_M { continue; }
+            let high = strip.at(&along, here).1;
+            let theirs = o.strip();
+            let level = theirs.at(&theirs.alongs(), there).1;
+            if (high - level).abs() as f64 > SAME_LEVEL_M.value { continue; }
+            let node = if there <= END_M.min(o.length_m / 2.0) {
+                o.ends[0]
+            } else if there >= o.length_m - END_M {
+                o.ends[1]
+            } else {
+                w.cut(other, there, None, day).1
+            };
+            marks.push(Mark { along: here, node });
+        }
+    }
+}
+
+/// Where two lines cross: metres along the one and along the other.
+pub(crate) fn crossings(a: &Line, along_a: &[f64], b: &Line) -> Vec<(f64, f64)> {
+    let along_b = crate::net::alongs(&b.0);
+    let around = a.bounds();
+    let mut out: Vec<(f64, f64)> = Vec::new();
+    for (j, q) in b.0.windows(2).enumerate() {
+        let box_q = base::geo::Bounds::of(q);
+        if !box_q.meets(&around) { continue; }
+        for (i, p) in a.0.windows(2).enumerate() {
+            if !base::geo::Bounds::of(p).meets(&box_q) || !base::geo::cross(p[0], p[1], q[0], q[1]) { continue; }
+            let part = |x: Spot, y: Spot, s: Spot, t: Spot| {
+                let (d, e) = (x.side(s, t) as f64, y.side(s, t) as f64);
+                if d == e { 0.5 } else { (d / (d - e)).clamp(0.0, 1.0) }
+            };
+            let here = along_a[i] + part(p[0], p[1], q[0], q[1]) * p[0].far(p[1]);
+            let there = along_b[j] + part(q[0], q[1], p[0], p[1]) * q[0].far(q[1]);
+            if out.iter().all(|o| (o.0 - here).abs() > 1.0) { out.push((here, there)); }
+        }
+    }
+    out
+}

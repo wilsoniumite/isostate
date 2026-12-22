@@ -1,0 +1,325 @@
+//! What a carter, a bargeman, a train and a lorry cost (design page 8, "Changing carriers").
+//!
+//! A kilometre of a journey is a small share of the vehicle, the waiting for the coin laid
+//! out on it, the hands with it, and its feed or fuel, all at the prices of the place. The
+//! way home, half empty, is already in what a carrier `carries` (see facts/ways.toml); the
+//! days on which nothing is under way are paid for here.
+
+use crate::carrier::Carrier;
+use crate::common::{Common, heads, usual_for, wage};
+use crate::given::*;
+use base::*;
+use board::Look;
+use facts::{Carrier as Kind, Catalogue, Medium, Task};
+use serde::{Deserialize, Serialize};
+use ways::{Rate, Rates};
+
+/// Nobody: no carrier of that kind takes people.
+pub(crate) const NOBODY: u8 = u8::MAX;
+/// What a tonne-kilometre is said to cost where no carrier is known. Where a railway comes
+/// through a town that has never heard of one, the carriers of the other towns go there
+/// ([`from_elsewhere`]).
+pub(crate) const NO_WAY: f64 = 1.0e6;
+
+/// One town's carriers on one kind of way: whom they would send and what it comes to.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Serialize, Deserialize)]
+pub(crate) struct Fare {
+    pub rate: Rate,
+    /// Everything it takes had a price.
+    pub sure: bool,
+    /// Kilometres in a day, and metres along that cost as much as one metre up.
+    pub km_day: f32,
+    pub climb: f32,
+    pub carries_t: f32,
+    /// Hands' hours for a tonne-kilometre, waiting not counted, and to put a tonne on or take
+    /// it off.
+    pub hours_km: f32,
+    pub hours_load: f32,
+    /// Which of the kind's carriers takes people, and how many.
+    pub rider: u8,
+    pub seats: f32,
+}
+
+/// What somebody reckoning a fare can see.
+pub(crate) struct Sees<'a> {
+    pub price: &'a dyn Fn(GoodId) -> Option<f64>,
+    pub wage: &'a dyn Fn(TradeId) -> f64,
+    pub knows: &'a dyn Fn(IdeaId) -> bool,
+    /// Pounds, and hours of hands, for an hour of loading on this medium.
+    pub load: &'a dyn Fn(Medium) -> (f64, f64),
+    /// Is there such a vehicle in the yard already?
+    pub has: &'a dyn Fn(GoodId) -> bool,
+    pub hour: f64,
+    pub patience: f64,
+    pub work_days: f64,
+    pub under_way: f64,
+    pub keeps: f64,
+    pub haul_km: f64,
+    pub time: f64,
+    pub change_hours: f64,
+}
+
+/// A vehicle's kilometre, taken apart. For the fare and for the card.
+#[derive(Clone, Copy, Debug, Default)]
+pub(crate) struct Kilometre {
+    pub hands: f64,
+    pub burns: f64,
+    pub vehicle: f64,
+    pub waiting: f64,
+    pub keeps: f64,
+    pub hands_h: f64,
+    pub sure: bool,
+}
+impl Kilometre {
+    pub fn whole(&self) -> f64 { self.hands + self.burns + self.vehicle + self.waiting + self.keeps }
+}
+
+pub(crate) fn kilometre(sees: &Sees, c: &Kind) -> Kilometre {
+    let speed = c.km_an_hour.max(0.01);
+    let mut k = Kilometre { sure: true, ..Kilometre::default() };
+    for (trade, n) in &c.crew {
+        let hours = n / speed;
+        k.hands_h += hours;
+        // They are paid for the days on which they wait as well.
+        k.hands += hours / sees.under_way * (sees.wage)(*trade);
+    }
+    for (good, n) in &c.burns {
+        match (sees.price)(*good) {
+            Some(p) => k.burns += p * n,
+            None => k.sure = false,
+        }
+    }
+    if let Some(vehicle) = c.vehicle {
+        match (sees.price)(vehicle) {
+            Some(p) => {
+                k.vehicle = p / c.life_km.max(1.0);
+                // On average it is half worn, and half of what was paid is still tied up.
+                let a_year = speed * c.hours_a_day.max(0.1) * sees.work_days * sees.under_way;
+                k.waiting = sees.patience * p * 0.5 / a_year;
+            }
+            None => k.sure = false,
+        }
+    }
+    if !k.sure {
+        // What has no price yet is taken to cost as much again as everything else.
+        k.burns += (k.hands + k.burns + k.vehicle).max(sees.hour / speed);
+    }
+    k.keeps = (k.hands + k.burns + k.vehicle + k.waiting) * sees.keeps;
+    k
+}
+
+/// The best carrier for loads and the best for people, on every kind of way.
+pub(crate) fn fares(sees: &Sees, all: &Catalogue) -> Vec<Fare> {
+    all.way_kinds.iter().map(|(_, kind)| fare(sees, kind)).collect()
+}
+
+fn fare(sees: &Sees, kind: &facts::WayKind) -> Fare {
+    let (hour, hands) = (sees.load)(kind.medium);
+    let mut best = Fare { rate: Rate { tonne_km: NO_WAY, person_km: NO_WAY, hours_km: 1.0, ..Rate::default() }, rider: NOBODY, km_day: 10.0, carries_t: 1.0, ..Fare::default() };
+    let mut least = f64::INFINITY;
+    let mut quickest = f64::INFINITY;
+    for (at, c) in kind.carriers.iter().enumerate() {
+        if !c.knows.iter().all(|i| (sees.knows)(*i)) {
+            continue;
+        }
+        let k = kilometre(sees, c);
+        let speed = c.km_an_hour.max(0.01);
+        // Whoever cannot get what it takes is chosen only where nobody can.
+        let far = if k.sure { 0.0 } else { NO_WAY };
+        if c.carries_t > 0.0 {
+            let tonne_km = k.whole() / c.carries_t;
+            let load = c.load_hours_t * hour;
+            // A vehicle in the yard is paid for. A new kind has to be cheaper than running it.
+            let paid = if c.vehicle.is_some_and(|v| (sees.has)(v)) { (k.vehicle + k.waiting) / c.carries_t } else { 0.0 };
+            let asks = far + (tonne_km - paid) * sees.haul_km + 2.0 * load;
+            if asks < least {
+                least = asks;
+                best.rate.carrier = at as u8;
+                best.rate.tonne_km = tonne_km;
+                best.rate.tonne_m_up = tonne_km * c.climb.max(0.0) / 1000.0;
+                best.rate.tonne_load = load;
+                best.sure = k.sure;
+                best.km_day = (speed * c.hours_a_day.max(0.1)) as f32;
+                best.climb = c.climb.max(0.0) as f32;
+                best.carries_t = c.carries_t as f32;
+                best.hours_km = (k.hands_h / c.carries_t) as f32;
+                best.hours_load = (c.load_hours_t * hands) as f32;
+            }
+        }
+        if c.seats > 0.0 {
+            // On foot costs nothing but time, and everybody can.
+            let person_km = if c.vehicle.is_none() { 0.0 } else { k.whole() / c.seats };
+            let asks = far + person_km + sees.time / speed;
+            if asks < quickest {
+                quickest = asks;
+                best.rate.person_km = person_km;
+                best.rate.hours_km = 1.0 / speed;
+                // On foot one is already there.
+                best.rate.hours_load = if c.vehicle.is_some() { sees.change_hours } else { 0.0 };
+                best.rider = if c.vehicle.is_some() { at as u8 } else { NOBODY };
+                best.seats = c.seats as f32;
+            }
+        }
+    }
+    if quickest == f64::INFINITY && least < f64::INFINITY {
+        // Nobody rides here; whoever must, goes along with a load.
+        best.rate.person_km = best.rate.tonne_km;
+        best.rate.hours_km = 24.0 / best.km_day.max(1.0) as f64;
+        best.rate.hours_load = sees.change_hours;
+    }
+    best
+}
+
+/// What the carriers of one town see. Calls `with` with it, because it borrows closures.
+pub(crate) fn seen_from<R>(look: &Look, common: &Common, town: TownId, patience: f64, has: &dyn Fn(GoodId) -> bool, with: impl FnOnce(&Sees) -> R) -> R {
+    let hour = wage(look, common, town, common.labourer);
+    let by_hand = |trade: Option<TradeId>| trade.map(|t| cost::hour(look, town, t, Task::Hauling, patience)).filter(|h| h.cost > 0.0);
+    // One hour of loading, by whatever mixture of backs, cranes and forklifts is cheapest here.
+    let (pounds, hands) = by_hand(common.labourer).map_or((hour, 1.0), |h| (h.cost, h.hands));
+    let load = |m: Medium| {
+        let times = look.board.effects.times(Some(town), "carry.load_hours", Some(medium_name(m)));
+        (pounds * times, hands * times)
+    };
+    with(&Sees {
+        price: &|g| cost::to_have(look, town, g).filter(|p| *p > 0.0),
+        wage: &|t| wage(look, common, town, Some(t)),
+        knows: &|i| town.index() < look.board.known.rows() && look.board.knows(town, i),
+        load: &load,
+        has,
+        hour,
+        patience,
+        work_days: cost::WORK_DAYS,
+        under_way: look.given(&UNDER_WAY),
+        keeps: look.given(&KEEPS),
+        haul_km: look.given(&HAUL_KM),
+        time: hour * look.given(&TIME),
+        change_hours: look.given(&CHANGE_HOURS),
+    })
+}
+
+/// Before the board is written for the first time: what is known to all, at a first wage.
+pub(crate) fn first(look: &Look) -> Rates {
+    let hour = look.given(&cost::given::FIRST_WAGE);
+    let sees = Sees {
+        price: &|_| None,
+        wage: &|_| hour,
+        knows: &|_| false,
+        load: &|_| (hour, 1.0),
+        has: &|_| false,
+        hour,
+        patience: look.given(&cost::WAITING),
+        work_days: cost::WORK_DAYS,
+        under_way: look.given(&UNDER_WAY),
+        keeps: look.given(&KEEPS),
+        haul_km: look.given(&HAUL_KM),
+        time: hour * look.given(&TIME),
+        change_hours: look.given(&CHANGE_HOURS),
+    };
+    let fares = fares(&sees, look.facts);
+    rates(look, fares.iter().map(|f| f.rate).collect())
+}
+
+/// What carriers ask over the whole region, for the board: the carrier that most of them
+/// send, at the mean of what those ask who send it. A town counts by its people.
+pub(crate) fn usual(look: &Look, common: &Common, carriers: &[Carrier]) -> Rates {
+    let ask: Vec<(f64, &Vec<Fare>)> = carriers
+        .iter()
+        .filter(|c| c.gone.is_none() && !c.fares.is_empty())
+        .map(|c| (1.0 + heads(look, c.town), &c.fares))
+        .collect();
+    if ask.is_empty() {
+        return common.rates.clone();
+    }
+    let kinds = (0..look.facts.way_kinds.len())
+        .map(|k| {
+            let mut votes: Vec<(u8, bool, f64)> = Vec::new();
+            for (w, fares) in &ask {
+                let f = &fares[k];
+                let known = f.rate.tonne_km < NO_WAY;
+                match votes.iter_mut().find(|v| v.0 == f.rate.carrier && v.1 == known) {
+                    Some(v) => v.2 += w,
+                    None => votes.push((f.rate.carrier, known, *w)),
+                }
+            }
+            // Where anybody can carry, those who cannot have no say.
+            votes.sort_by(|a, b| b.1.cmp(&a.1).then(b.2.total_cmp(&a.2)).then(a.0.cmp(&b.0)));
+            let (carrier, known, _) = votes[0];
+            let mut mean = Rate { carrier, ..Rate::default() };
+            let mut whole = 0.0;
+            for (w, fares) in &ask {
+                let r = &fares[k].rate;
+                if r.carrier != carrier || (r.tonne_km < NO_WAY) != known {
+                    continue;
+                }
+                whole += w;
+                mean.tonne_km += w * r.tonne_km;
+                mean.tonne_m_up += w * r.tonne_m_up;
+                mean.tonne_load += w * r.tonne_load;
+                mean.person_km += w * r.person_km;
+                mean.hours_km += w * r.hours_km;
+                mean.hours_load += w * r.hours_load;
+            }
+            for part in [&mut mean.tonne_km, &mut mean.tonne_m_up, &mut mean.tonne_load, &mut mean.person_km, &mut mean.hours_km, &mut mean.hours_load] {
+                *part /= whole.max(1e-9);
+            }
+            mean
+        })
+        .collect();
+    rates(look, kinds)
+}
+
+/// What a kind of way costs in a town whose own carriers know nobody for it: what it costs
+/// in the region, and as many hands as the facts say.
+pub(crate) fn from_elsewhere(look: &Look, rate: Rate, kind: WayKindId) -> Fare {
+    let Some(c) = look.facts.way_kinds.get(kind).and_then(|k| k.carriers.get(rate.carrier as usize)) else {
+        return Fare { rate, km_day: 25.0, carries_t: 1.0, rider: NOBODY, ..Fare::default() };
+    };
+    let speed = c.km_an_hour.max(0.01);
+    let crew: f64 = c.crew.iter().map(|h| h.1).sum();
+    let carries = c.carries_t.max(1e-6);
+    Fare {
+        rate,
+        sure: true,
+        km_day: (speed * c.hours_a_day.max(0.1)) as f32,
+        climb: c.climb.max(0.0) as f32,
+        carries_t: carries as f32,
+        hours_km: (crew / speed / carries) as f32,
+        hours_load: c.load_hours_t as f32,
+        rider: NOBODY,
+        seats: c.seats as f32,
+    }
+}
+
+/// Adds what it costs where there is no way at all: as on the narrowest way that feet have
+/// worn, and harder.
+fn rates(look: &Look, kinds: Vec<Rate>) -> Rates {
+    let path = look
+        .facts
+        .way_kinds
+        .iter()
+        .filter(|(_, k)| k.worn && k.medium == Medium::Road)
+        .min_by(|a, b| a.1.wide_m.total_cmp(&b.1.wide_m).then(a.0.cmp(&b.0)))
+        .map(|(id, _)| id);
+    let mut open = path.and_then(|p| kinds.get(p.index()).copied()).unwrap_or(Rate { tonne_km: 1.0, person_km: 0.0, hours_km: 0.25, ..Rate::default() });
+    let harder = look.given(&OPEN_HARDER);
+    open.tonne_km *= harder;
+    open.tonne_m_up *= harder;
+    open.hours_km *= harder;
+    Rates { by_kind: Table::from_vec(kinds), open }
+}
+
+pub(crate) fn medium_name(m: Medium) -> &'static str {
+    match m {
+        Medium::Road => "road",
+        Medium::Rail => "rail",
+        Medium::Canal => "canal",
+        Medium::River => "river",
+        Medium::Sea => "sea",
+        Medium::Pipe => "pipe",
+        Medium::Wire => "wire",
+        Medium::Air => "air",
+    }
+}
+
+/// Whoever loads where the facts name nobody.
+pub(crate) fn loader(look: &Look, common: &Common) -> Option<TradeId> { common.labourer.or_else(|| usual_for(look.facts, Task::Hauling)) }

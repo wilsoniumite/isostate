@@ -1,0 +1,270 @@
+//! How banks begin and end.
+//!
+//! The old country has one in every town from the first day, with coin of its own and owners.
+//! A town founded later gets one that only keeps savings, until somebody has put in coin that
+//! can be lost before a saver's is (`TREATIES.md`, 20). It cries out what it wants and what
+//! banks have brought their owners lately, and each group of people decides for itself. After
+//! they have had their time, the bank of another town puts in some of what is still lacking,
+//! if it has coin lying idle. So does a bank that has failed and wants to lend as before.
+//!
+//! A works needs all of its bill before it can begin, and gives back what came if that is too
+//! little. A bank has no such least size: it lends in the measure of what its owners put in
+//! (`lend`), so every pound is of use on the day it comes, and nothing is given back.
+
+use crate::given;
+use crate::memory::Bank;
+use crate::till::promise;
+use crate::Banks;
+use base::*;
+use board::{Call, Look, Opening, Tray};
+use books::{BookAct, BookDone, Terms, Why};
+
+/// Tag of a founder's payment: this, and the number of the new bank.
+pub(crate) const FOUNDS: u32 = 1 << 24;
+
+/// Coin a bank should own for so many people.
+fn own_for(look: &Look, people: u32) -> Coin { Coin::from_f64(look.given(&given::OWN_A_HEAD) * (people as f64).max(look.given(&given::FEWEST))) }
+
+/// How well a bank in one town is known in another: 1 next door, half as well at some distance,
+/// and None where no road leads.
+pub(crate) fn nearness(look: &Look, from: TownId, to: TownId) -> Option<f64> {
+    let near = look.given(&given::NEAR_KM);
+    let km = look.board.routes.get(from)?.loads.get(to)?.as_ref()?.km as f64;
+    Some(near / (near + km.max(0.0)))
+}
+
+fn new_bank(look: &Look, key: Key, town: TownId, people: u32) -> Bank {
+    let luck = look.chance.who(key).why("who runs the bank");
+    let patience = luck.around(look.given(&cost::WAITING), look.given(&given::UNLIKE));
+    let loses = [look.given(&given::LOSES_SAFE), look.given(&given::LOSES_VENTURE)];
+    let mut bank = Bank::new(key, town, look.day, patience, look.given(&given::UNREST), loses);
+    bank.wants = own_for(look, people);
+    bank
+}
+
+impl Banks {
+    pub(crate) fn open_all(look: &Look, opening: &Opening, tray: &mut Tray) -> Banks {
+        let mut banks = Banks::default();
+        for (i, first) in opening.towns.iter().enumerate() {
+            // `towns` numbers the first towns in the order in which they were planned.
+            let town = TownId::new(i);
+            let mut bank = new_bank(look, key_of(&first.name).and(key_of("bank").0), town, first.people + first.country_people);
+            bank.to_come = bank.wants;
+            let id = banks.banks.add(bank);
+            tray.book(Party::Bank(id), 0, BookAct::Open { owner: Party::Bank(id), town });
+        }
+        banks
+    }
+
+    /// A market town without a bank asks for one. It is there for those on the land as well.
+    pub(crate) fn town_founded(&mut self, look: &Look, town: TownId, tray: &mut Tray) {
+        if self.banks.iter().any(|(_, b)| b.town == town && b.gone.is_none()) {
+            return;
+        }
+        let line = look.board.towns.get(town);
+        let key = line.map_or(key_of("town").and(town.0 as u64), |t| t.key).and(key_of("bank").0);
+        let id = self.banks.add(new_bank(look, key, town, line.map_or(0, |t| t.people + t.country)));
+        tray.book(Party::Bank(id), 0, BookAct::Open { owner: Party::Bank(id), town });
+    }
+
+    /// Takes over purses that have been opened, and puts in the coin the old country begins
+    /// with.
+    pub(crate) fn move_in(&mut self, look: &Look, tray: &mut Tray) {
+        for (id, bank) in self.banks.iter_mut() {
+            if bank.gone.is_some() || bank.purse.is_some() {
+                continue;
+            }
+            let who = Party::Bank(id);
+            let Some(purse) = look.books.purses_of(who).first().copied() else { continue };
+            bank.purse = Some(purse);
+            if bank.to_come.is_some() {
+                tray.book(who, 0, BookAct::Coin { purse, coin: bank.to_come });
+                bank.put_in = std::mem::take(&mut bank.to_come);
+            }
+        }
+    }
+
+    /// Banks that own less than they want to begin with ask for it, once a month each and not
+    /// while people are still thinking it over.
+    pub(crate) fn find_founders(&mut self, look: &Look, tray: &mut Tray) {
+        let seeking: Vec<BankId> = self
+            .banks
+            .iter()
+            .filter(|(_, b)| b.gone.is_none() && b.purse.is_some() && b.put_in < b.wants)
+            .filter(|(_, b)| b.asks_until.is_none_or(|until| look.day >= until) && look.turn(b.key, 30, "looks for a founder"))
+            .map(|b| b.0)
+            .collect();
+        for child in seeking {
+            let b = &self.banks[child];
+            let (town, key, asked) = (b.town, b.key, b.asks_until.is_some());
+            let Some(purse) = b.purse else { continue };
+            let mut lacks = b.wants - b.put_in;
+            let who = Party::Bank(child);
+            let there: u32 = look.books.owners(who).iter().map(|o| o.3).sum();
+            // New coin gets as large a part of the bank as it is beside what its owners have in
+            // it already. Where those have lost all of it, that is nearly the whole.
+            let (own, wants) = (b.counted.own().to_f64().max(1.0), b.wants.to_f64());
+            let parts = |coin: Coin| {
+                let all = if there > 0 { there as f64 * coin.to_f64() / own } else { 1000.0 * coin.to_f64() / wants };
+                limit::hold("banks: parts of a bank for one founder", all, 1.0, 1e6) as u32
+            };
+
+            if asked
+                && let Some((parent, from_purse, can)) = self.with_coin_to_spare(look, child, lacks)
+            {
+                let from = Party::Bank(parent);
+                tray.book(from, FOUNDS + child.0, BookAct::Pay { from: from_purse, to: purse, most: can, why: Why::Founded });
+                let terms = Terms::Owned { of: who, parts: parts(can) };
+                tray.book(from, 0, BookAct::Agree(promise(key.and(parent.0 as u64), who, purse, from, from_purse, terms, look.day, 30)));
+                lacks -= can;
+            }
+            if lacks.is_some() {
+                let until = look.day + look.given(&given::ASKS_DAYS) as i32;
+                let why = Said::new("banks.stake.own").with(Arg::Town(town));
+                tray.call(Call::Stake { by: who, purse, town, coin: lacks, earns: self.owners_get(look, child), parts: parts(lacks), until, why });
+                self.banks[child].asks_until = Some(until);
+            }
+        }
+    }
+
+    /// The bank from which most can be had for a new one, the near before the far, and how much.
+    /// Nobody puts more into another house than a quarter of what lies idle in their own.
+    fn with_coin_to_spare(&self, look: &Look, child: BankId, lacks: Coin) -> Option<(BankId, PurseId, Coin)> {
+        let town = self.banks[child].town;
+        self.banks
+            .iter()
+            .filter(|(id, b)| *id != child && b.gone.is_none())
+            .filter_map(|(id, b)| {
+                let can = Coin(b.counted.free().min(b.counted.own()).0 / 4).min(lacks);
+                Some((nearness(look, town, b.town)? * can.to_f64(), id, b.purse?, can))
+            })
+            .filter(|b| b.3.is_some())
+            .max_by(|a, b| a.0.total_cmp(&b.0).then(b.1.cmp(&a.1)))
+            .map(|b| (b.1, b.2, b.3))
+    }
+
+    /// What a pound of their own has brought the owners of banks in a year, by those that are
+    /// known in a town, the nearest most. Where there is none, what whoever runs this one asks
+    /// for a pound of theirs.
+    fn owners_get(&self, look: &Look, child: BankId) -> f64 {
+        let me = &self.banks[child];
+        let (mut sum, mut weight) = (0.0, 0.0);
+        for (id, b) in self.banks.iter() {
+            if id == child || b.gone.is_some() || !b.counted.own().is_some() {
+                continue;
+            }
+            let Some(near) = nearness(look, me.town, b.town) else { continue };
+            sum += b.owners_got * near;
+            weight += near;
+        }
+        if weight > 0.0 { sum / weight } else { me.patience }
+    }
+
+    /// What a bank really paid for its share in another.
+    pub(crate) fn founded(&mut self, parent: BankId, tag: u32, done: &BookDone) {
+        let child = BankId(tag - FOUNDS);
+        if let BookDone::Paid(coin) = done
+            && coin.is_some()
+            && self.banks.get(child).is_some()
+            && let Some(bank) = self.banks.get_mut(parent)
+        {
+            bank.stakes.push((child, *coin));
+        }
+    }
+
+    /// A bank whose town is gone, or that the player closes, goes to another with everything
+    /// it holds and owes.
+    pub(crate) fn merge(&mut self, look: &Look, from: BankId, into: Option<TownId>, tray: &mut Tray) -> bool {
+        if self.banks.get(from).is_none_or(|b| b.gone.is_some()) {
+            return false;
+        }
+        let here = look.board.towns.get(self.banks[from].town).map(|t| t.middle);
+        let far = |b: &Bank| match (here, look.board.towns.get(b.town)) {
+            (Some(a), Some(t)) => a.far(t.middle),
+            _ => f64::MAX,
+        };
+        let to = self
+            .banks
+            .iter()
+            .filter(|(id, b)| *id != from && b.gone.is_none() && b.purse.is_some())
+            .min_by(|a, b| {
+                let (x, y) = (Some(a.1.town) != into, Some(b.1.town) != into);
+                x.cmp(&y).then(far(a.1).total_cmp(&far(b.1))).then(a.0.cmp(&b.0))
+            })
+            .map(|b| b.0);
+        // The last bank of a region has nobody to go to, and stays.
+        let Some(to) = to else { return false };
+        let (old, new) = (Party::Bank(from), Party::Bank(to));
+        let own = |b: &Bank| b.counted.own().to_f64().max(0.0);
+        let (theirs, ours) = (own(&self.banks[from]), own(&self.banks[to]));
+        if let Some(purse) = self.banks[to].purse
+            && theirs > 0.0
+        {
+            // Its owners get shares in the other, by what each house brings into it.
+            let there: u32 = look.books.owners(new).iter().map(|o| o.3).sum();
+            let all = if ours > 0.0 { there.max(1000) as f64 * theirs / ours } else { 1000.0 };
+            let owners = look.books.owners(old);
+            let parts = share_out(all as i64, &owners.iter().map(|o| o.3 as f64).collect::<Vec<_>>());
+            for ((_, owner, to_purse, _), parts) in owners.into_iter().zip(parts) {
+                if parts > 0 && owner != new {
+                    let terms = Terms::Owned { of: new, parts: parts as u32 };
+                    let key = self.banks[to].key.and(books::key_of_party(owner).0);
+                    tray.book(new, 0, BookAct::Agree(promise(key, new, purse, owner, to_purse, terms, look.day, 30)));
+                }
+            }
+        }
+        tray.book(old, 0, BookAct::PassOn { from: old, to: new, home: self.banks[to].town });
+        let b = &mut self.banks[from];
+        b.gone = Some(look.day);
+        b.into = Some(to);
+        true
+    }
+
+    /// The ledger of a bank that is gone follows what it was about, as soon as that has been
+    /// passed on and not before, or the heir would strike out loans that are not yet its own:
+    /// what was noted of each loan, and the part it had in younger banks. Whoever had a part in
+    /// it has one in its heir now.
+    fn hand_over(&mut self, gone: BankId) {
+        let Some(to) = self.heir(gone) else { return };
+        let b = &mut self.banks[gone];
+        let (loans, stakes) = (std::mem::take(&mut b.loans), std::mem::take(&mut b.stakes));
+        self.banks[to].loans.extend(loans);
+        self.banks[to].stakes.extend(stakes);
+        for (id, bank) in self.banks.iter_mut() {
+            for stake in bank.stakes.iter_mut().filter(|s| s.0 == gone) {
+                stake.0 = to;
+            }
+            // Nobody has a part in themselves.
+            bank.stakes.retain(|s| s.0 != id);
+        }
+    }
+
+    /// Closes the purses of banks that have passed on everything. Coin that was still on its
+    /// way to them, or savings that somebody opened on the last day, are passed on first.
+    pub(crate) fn close_gone(&mut self, look: &Look, tray: &mut Tray) {
+        let closing: Vec<BankId> = self.banks.iter().filter(|(_, b)| b.purse.is_some() && b.gone.is_some_and(|d| d < look.day - 1)).map(|b| b.0).collect();
+        for id in closing {
+            self.hand_over(id);
+            let who = Party::Bank(id);
+            let Some(purse) = look.books.purses_of(who).first().copied() else {
+                self.banks[id].purse = None;
+                continue;
+            };
+            let left = look.books.coin(purse).is_some() || !look.books.owes(who).is_empty() || !look.books.is_owed(who).is_empty();
+            if left && let Some(to) = self.heir(id) {
+                tray.book(who, 0, BookAct::PassOn { from: who, to: Party::Bank(to), home: self.banks[to].town });
+            } else {
+                tray.book(who, 0, BookAct::Close { owner: who });
+            }
+        }
+    }
+
+    /// Whoever holds today what a bank held that is gone. A bank only ever goes to one that
+    /// still stood, so the way ends.
+    fn heir(&self, mut id: BankId) -> Option<BankId> {
+        while self.banks[id].gone.is_some() {
+            id = self.banks[id].into?;
+        }
+        Some(id)
+    }
+}

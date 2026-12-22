@@ -1,0 +1,408 @@
+//! How towns begin, grow and empty (design page 14).
+//!
+//! Knows: each town, its name and its reason, its market area, streets, houses and who
+//! owns them; what the ground in it is worth.
+//! Does not know: what the works in it make.
+//! Decides: where a market is worth its keep, where a street goes, whether a house or a
+//! storey more will pay, which houses come down.
+//! Offers: rooms, town ground. Wants: ground, projects.
+//! Writes: `towns`.
+//!
+//! # How it goes together
+//!
+//! | File | Says |
+//! |---|---|
+//! | `plan` with `feeds`, `halves`, `markets` | the old country of the first day |
+//! | `place`, `name` | what a place has to offer, and what it is called |
+//! | `homes`, `worth` | what each home costs to build, keep and warm; what being near is worth |
+//! | `round` | a town looked at afresh, four times a year |
+//! | `rooms` | letting homes and shops |
+//! | `streets`, `layout` | what is built, replaced and laid out, and along which line |
+//! | `ground`, `life` | market areas, leases, founding and ending |
+//!
+//! # What keeps it still
+//!
+//! Each street, each town and each piece of land has a day of its own in the year. Rents
+//! move with what landlords ask, and they can wait. Builders count the rooms that are
+//! already rising. Ground is worth what being near is worth in ordinary times, not in a
+//! year without rooms. And founding, keeping and ending a town are one sum, so a town that
+//! was worth beginning is not given up the year after.
+//!
+//! # What others can count on
+//!
+//! * Homes that `building` has finished stand in their street on the day after they are
+//!   called out, empty and to let, and it is told from here (treaty 1).
+//! * When a street or a whole town comes under another, the land has it that way too.
+//! * All the land of a town that begins or ends is called out with `Call::District`.
+//!   Otherwise that is done here only for land nobody works.
+//! * A town that the player has ended is not founded again by anybody else.
+
+mod card;
+mod edit;
+mod feeds;
+mod first;
+mod given;
+mod ground;
+mod halves;
+mod homes;
+mod layout;
+mod life;
+mod markets;
+mod memory;
+mod name;
+mod place;
+mod plan;
+mod rooms;
+mod round;
+mod streets;
+mod today;
+mod worth;
+
+pub use given::GIVENS;
+
+use base::keep::Unreadable;
+use base::*;
+use board::{Board, Call, Card, Done, EditWhat, Happening, Look, Night, Opening, Part, ProjectWhat, Thing, TownLine, Tray, What};
+use land::{GroundAct, GroundDone, Houses};
+use memory::*;
+use rayon::prelude::*;
+use serde::{Deserialize, Serialize};
+use std::collections::BTreeMap;
+use today::Today;
+use ways::WayDone;
+
+/// All that this part remembers. Its insides are its own.
+#[derive(Clone, Debug, Default, Serialize, Deserialize)]
+pub struct Towns {
+    towns: Table<TownId, Town>,
+    /// Which town each tract sells in. The land keeps no such list.
+    sells: Table<TractId, Option<TownId>>,
+    streets: Table<StreetId, Option<Along>>,
+    /// Asked for, and not answered yet.
+    asked: BTreeMap<u32, Asked>,
+    asks: u32,
+    /// Houses of the first day that have no owner yet.
+    waiting: Vec<Waiting>,
+    /// Leases of yesterday.
+    fresh: Vec<Fresh>,
+    called: Vec<Called>,
+    /// The largest towns, in order.
+    large: Vec<TownId>,
+    /// Where the player has ended a town.
+    shut: Vec<Spot>,
+    /// The day the old country was laid out.
+    began: Day,
+}
+
+/// What one town does on one day, reckoned beside all the others.
+#[derive(Default)]
+struct TownDay { tray: Tray, letting: Option<rooms::Letting>, round: Option<round::Round>, asks_itself: bool }
+
+impl Towns {
+    /// As it stands when the old country is laid out. Purses, stores and sites are asked
+    /// for on the tray like everything else.
+    pub fn open(look: &Look, opening: &Opening, tray: &mut Tray) -> Self { first::open(look, opening, tray) }
+
+    /// Keeps a question until its answer comes, and gives it a number.
+    fn ask(&mut self, what: Asked) -> u32 {
+        self.asks = (self.asks + 1) % (TAGS - 1);
+        let tag = TAGS + self.asks;
+        self.asked.insert(tag, what);
+        tag
+    }
+
+    fn lay(&mut self, tray: &mut Tray, who: Party, line: Line, new: NewStreet) {
+        let (town, plan) = (new.town, new.plan);
+        let tag = self.ask(Asked::Street(Box::new(new)));
+        tray.ground(who, tag, GroundAct::LayStreet { town, line, plan });
+    }
+
+    fn enter_deed(&mut self, id: Option<StreetId>, d: streets::Deed, tray: &mut Tray) {
+        tray.join(d.tray);
+        self.called.extend(d.called);
+        for (who, line, new) in d.lay { self.lay(tray, who, line, new); }
+        if let (Some(id), Some(c)) = (id, d.clearing) {
+            if let Some(a) = self.streets.get_mut(id).and_then(|a| a.as_mut()) { a.clearing = Some(c); }
+        }
+    }
+
+    fn count(&mut self, look: &Look, today: &Today) {
+        for (id, t) in self.towns.iter_mut() {
+            let (all, on_land) = today.heads.get(id.index()).copied().unwrap_or_default();
+            // Before the first board is written the plan is all there is to go by.
+            if look.board.groups.is_empty() { continue; }
+            t.people = all;
+            t.on_land = on_land;
+            if all > t.most.0 { t.most = (all, look.day); }
+        }
+    }
+
+    fn towns_day(&mut self, look: &Look, today: &Today, tray: &mut Tray) {
+        let ids: Vec<TownId> = self.towns.iter().filter(|(id, t)| t.stands() && today::posted(look, *id)).map(|t| t.0).collect();
+        let me: &Towns = self;
+        let days: Vec<TownDay> = ids
+            .par_iter()
+            .map(|id| {
+                let id = *id;
+                let t = &me.towns[id];
+                let mut d = TownDay::default();
+                let w = today.wares;
+                let (homes, shops) = (look.meets(id, w.home), look.meets(id, w.shop));
+                if homes || shops { d.letting = Some(rooms::market(me, look, today, id, homes, shops)); }
+                if look.meets(id, w.works_ground) { ground::offer(me, look, id, true, w.works_ground, &mut d.tray); }
+                if look.meets(id, w.town_ground) { ground::offer(me, look, id, false, w.town_ground, &mut d.tray); }
+                // A town that found nothing to build with looks again before long.
+                let in_vain = || t.homes.is_empty() && look.turn(t.key, 7, "is there anything to build with");
+                if t.looked.is_none() || look.turn(t.key, round::EVERY, "a look round the town") || in_vain() { d.round = round::look_round(me, look, today, id); }
+                d.asks_itself = look.turn(t.key, 365, "is the market worth its keep");
+                d
+            })
+            .collect();
+        for (id, d) in ids.iter().copied().zip(days) {
+            tray.join(d.tray);
+            if let Some(l) = d.letting { self.enter_letting(look, id, l, tray); }
+            if let Some(r) = d.round {
+                self.enter_round(look, id, r, tray);
+                self.overtakes(look, id, tray);
+            }
+            if d.asks_itself && self.towns[id].stands() { self.stays(look, today, id, tray); }
+        }
+    }
+
+    fn streets_day(&mut self, look: &Look, today: &Today, tray: &mut Tray) {
+        let me: &Towns = self;
+        let deeds: Vec<(StreetId, streets::Deed)> = me
+            .streets
+            .rows()
+            .par_iter()
+            .enumerate()
+            .filter(|(_, a)| a.is_some())
+            .filter_map(|(i, _)| {
+                let id = StreetId::new(i);
+                let s = look.land.streets.get(id)?;
+                (s.gone.is_none() && look.turn(s.key, 365, "a street's year")).then(|| (id, streets::turn(me, look, today, id)))
+            })
+            .collect();
+        for (id, d) in deeds { self.enter_deed(Some(id), d, tray); }
+    }
+
+    fn tracts_day(&mut self, look: &Look, today: &Today, tray: &mut Tray) {
+        // A tract that is all field is asked in vain, at a glance; one at the edge of a town
+        // takes a proper look. Once in three years is often enough for either (split.rs).
+        const SPLIT_EVERY: i32 = 3 * 365;
+        let me: &Towns = self;
+        let wishes: Vec<(TractId, Option<ground::TractWish>, Option<Line>)> = look
+            .land
+            .tracts
+            .rows()
+            .par_iter()
+            .enumerate()
+            .filter(|(_, t)| t.into.is_empty())
+            .filter_map(|(i, t)| {
+                let id = TractId::new(i);
+                let asks = look.turn(t.key, 365, "what a piece of land asks itself");
+                let cut = look.turn(t.key, SPLIT_EVERY, "is it still one piece");
+                if !asks && !cut { return None; }
+                let wish = if asks { ground::turn(me, look, today, id) } else { None };
+                let line = if cut { look.land.split_wanted(id).map(|w| w.along) } else { None };
+                (wish.is_some() || line.is_some()).then_some((id, wish, line))
+            })
+            .collect();
+        for (id, wish, line) in wishes {
+            match wish {
+                Some(ground::TractWish::Moves { tract, from, to }) => {
+                    if !self.towns[to].stands() { continue; }
+                    self.move_tract(look.land, look.day, tract, to, tray);
+                    tray.call(Call::District { tract, from, to });
+                }
+                Some(ground::TractWish::Follows { tract, to }) => {
+                    if self.towns[to].stands() { self.move_tract(look.land, look.day, tract, to, tray); }
+                }
+                // One after the other, so that two founders of one day know of each other.
+                Some(ground::TractWish::Founds { tract }) => {
+                    if let Some(site) = ground::weigh(self, look, today, tract) { self.found(look, site, tray); }
+                }
+                Some(ground::TractWish::Lane(d)) => self.enter_deed(None, *d, tray),
+                None => {}
+            }
+            if let Some(along) = line { tray.ground(Party::Nobody, NO_ANSWER, GroundAct::Split { tract: id, along }); }
+        }
+    }
+
+    /// A street has its number: enter it, take its ground, and send for the builders.
+    fn street_laid(&mut self, look: &Look, id: StreetId, new: NewStreet, tray: &mut Tray) {
+        // The town may have ended while the surveyor was out.
+        let Some(town) = self.standing(new.town) else { return };
+        if town != new.town { tray.ground(Party::Council(town), NO_ANSWER, GroundAct::StreetTo { street: id, town }); }
+        self.enter_street(id, town, new.deep_m, new.country, new.saves);
+        if !new.first.is_empty() {
+            self.waiting.push(Waiting { street: id, town, first: new.first, ground: new.ground, since: look.day });
+        } else if let Some(w) = &new.wish {
+            ground::take(look, tray, &new.ground, w.who, Some((w.purse, new.price_m2)));
+            let (call, called) = streets::call(look, town, id, new.plan, w);
+            tray.call(call);
+            self.called.push(called);
+        } else {
+            ground::lay_open(look, tray, &new.ground, town);
+        }
+    }
+
+    /// The builders have finished some houses. They are entered in their street, empty, and
+    /// everybody hears of it (treaty 1).
+    fn houses_built(&self, look: &Look, project: ProjectId, owner: Party, what: &ProjectWhat, town: TownId, tray: &mut Tray) {
+        let ProjectWhat::Homes { build, street, count, storeys, .. } = what else { return };
+        let Some(town) = self.standing(town).filter(|_| *count > 0) else { return };
+        let t = &self.towns[town];
+        let stands = |s: &StreetId| look.land.streets.get(*s).is_some_and(|s| s.gone.is_none());
+        // If the street was given up while they rose, they stand in the nearest that is left.
+        let meant = street.and_then(|s| look.land.streets.get(s)).and_then(|s| s.line.0.first()).copied().unwrap_or(t.at);
+        let far = |s: &StreetId| look.land.streets[*s].line.nearest(meant).map_or(f64::INFINITY, |n| n.2);
+        let nearest = || t.streets.iter().copied().filter(|s| stands(s)).min_by(|a, b| far(a).total_cmp(&far(b)).then(a.cmp(b)));
+        let Some(id) = street.filter(|s| stands(s)).or_else(nearest) else { return };
+        let same = |h: &&homes::Home| h.build == *build && h.storeys == *storeys;
+        let material = t.homes.iter().find(same).or_else(|| t.homes.iter().find(|h| h.build == *build)).and_then(|h| h.wall);
+        let houses = Houses { build: *build, material, built: look.day.year(), storeys: *storeys, count: *count, empty: *count, owner };
+        tray.ground(owner, NO_ANSWER, GroundAct::House { street: id, houses });
+        let line = &look.land.streets[id].line;
+        // A row that one builder puts up at once is an ordinary piece of news.
+        let weight = maths::sqrt(*count as f64 / look.given(&given::ROW_FROM).max(1.0)) as f32;
+        tray.tell(Happening {
+            day: look.day,
+            what: What::HousesBuilt,
+            of: vec![Thing::Street(id), Thing::Town(town), Thing::Project(project)],
+            at: line.at(line.length_m() / 2.0).map(|m| m.0),
+            said: Said::new("towns.built").with(Arg::Number(*count as f64, Unit::Count)).with(Arg::Build(*build)).with(Arg::Town(town)),
+            because: None,
+            weight,
+        });
+    }
+}
+
+impl Part for Towns {
+    fn name(&self) -> &'static str { "towns" }
+    fn givens(&self) -> &'static [&'static Given] { GIVENS }
+
+    fn act(&mut self, look: &Look, tray: &mut Tray) {
+        self.catch_up(look.land);
+        self.adopt(look.land, tray);
+        // By then the builders have put them on their own page.
+        self.called.retain(|c| look.day - c.since < 4);
+        let today = Today::of(self, look);
+        self.count(look, &today);
+        first::hand_out(self, look, &today, tray);
+        rooms::enter(self, look);
+        self.towns_day(look, &today, tray);
+        self.streets_day(look, &today, tray);
+        self.tracts_day(look, &today, tray);
+    }
+
+    fn hear(&mut self, look: &Look, done: &Done, tray: &mut Tray) {
+        self.catch_up(look.land);
+        for (_, tag, answer) in &done.ground {
+            if *tag < TAGS { continue; }
+            let Some(Asked::Street(new)) = self.asked.remove(tag) else { continue };
+            // Refused: a wall stands there by now. Somebody will try another way next year.
+            if let Ok(GroundDone::Street(id)) = answer { self.street_laid(look, *id, *new, tray); }
+        }
+        for (_, tag, answer) in &done.ways {
+            if *tag < TAGS { continue; }
+            let Some(Asked::Node(town)) = self.asked.remove(tag) else { continue };
+            if let (Ok(WayDone::Node(n)), Some(t)) = (answer, self.towns.get_mut(town)) { t.node = Some(*n); }
+        }
+        for t in &done.trades {
+            let facts::Ware::Room(kind) = look.facts.wares[t.ware] else { continue };
+            let Some(deal) = t.deal else { continue };
+            self.fresh.push(Fresh { town: t.town, deal, rooms: t.amount.to_f64() as f32, shop: kind == facts::RoomKind::Shop });
+        }
+        for c in &done.calls {
+            match c {
+                // A farmer has chosen another market.
+                Call::District { tract, to, .. } => {
+                    if self.sells.get(*tract).is_some() && self.towns.get(*to).is_some_and(|t| t.stands()) { self.move_tract(look.land, look.day, *tract, *to, tray); }
+                }
+                Call::Built { project, for_whom, what, town, .. } => self.houses_built(look, *project, *for_whom, what, *town, tray),
+                _ => {}
+            }
+        }
+    }
+
+    fn post(&self, night: &Night, board: &mut Board) {
+        for (id, t) in self.towns.iter() {
+            // One asked for on the very day it is posted may have no point on the roads yet.
+            let node = t.node.or_else(|| night.ways.nearest(t.at)).unwrap_or(NodeId(0));
+            if id.index() >= board.towns.len() {
+                board.towns.add(TownLine {
+                    key: t.key,
+                    name: t.name.clone(),
+                    node,
+                    middle: t.at,
+                    founded: t.founded,
+                    gone: None,
+                    why_here: t.why.clone(),
+                    people: 0,
+                    country: 0,
+                    area_km2: 0.0,
+                    built_m2: 0,
+                    ground: [Price::default(); 2],
+                    rooms: 0,
+                    rooms_empty: 0,
+                    harbour: t.harbour,
+                    seat: false,
+                });
+            }
+            let seat = board.treasury.seat == Some(id);
+            let line = &mut board.towns[id];
+            if line.name != t.name { line.name = t.name.clone(); }
+            line.node = node;
+            line.gone = t.gone;
+            // Those in the town itself, and those on the land that sells here (treaty 36).
+            (line.people, line.country) = if t.stands() { (t.people.saturating_sub(t.on_land), t.on_land) } else { (0, 0) };
+            line.area_km2 = (t.area_m2 as f64 / 1.0e6) as f32;
+            line.built_m2 = t.built_m2;
+            line.ground = [Price::from_f64(t.curve.middle()), Price::from_f64(t.curve.edge())];
+            line.rooms = t.rooms.max(0.0) as u32;
+            line.rooms_empty = t.empty.max(0.0) as u32;
+            line.harbour = t.harbour;
+            line.seat = seat;
+        }
+    }
+
+    fn edit(&mut self, look: &Look, edit: &EditWhat, tray: &mut Tray) -> bool { edit::edit(self, look, edit, tray) }
+    fn card(&self, look: &Look, thing: Thing) -> Option<Card> { card::card(self, look, thing) }
+
+    fn check(&self, look: &Look) -> Vec<String> {
+        let mut out = Vec::new();
+        for (id, t) in self.towns.iter() {
+            let m2: i64 = t.tracts.iter().filter_map(|x| look.land.tracts.get(*x)).map(|x| x.area_m2).sum();
+            if t.stands() && m2 != t.area_m2 { out.push(format!("towns: {} sells {} m2 and its tracts come to {m2}", t.name, t.area_m2)); }
+            if !t.stands() && !t.tracts.is_empty() && t.into.is_some() { out.push(format!("towns: {} is gone and still has {} tracts", t.name, t.tracts.len())); }
+            for x in &t.tracts {
+                if self.sells.get(*x).copied().flatten() != Some(id) { out.push(format!("towns: tract {} is on the list of {} and sells elsewhere", x.0, t.name)); }
+            }
+            for s in &t.streets {
+                if self.streets.get(*s).and_then(|a| a.as_ref()).is_none_or(|a| a.town != id) { out.push(format!("towns: street {} is on the list of {} and belongs elsewhere", s.0, t.name)); }
+            }
+        }
+        for (i, (_, a)) in self.towns.iter().enumerate() {
+            for (_, b) in self.towns.iter().skip(i + 1) {
+                if a.name == b.name && !a.name.is_empty() { out.push(format!("towns: two towns are called {}", a.name)); }
+            }
+        }
+        out
+    }
+
+    fn keep(&self) -> Vec<u8> { base::keep::to_bytes(self) }
+    fn fetch(&mut self, bytes: &[u8]) -> Result<(), Unreadable> { *self = base::keep::from_bytes(bytes)?; Ok(()) }
+}
+
+/// Draws the old country: which half is settled, where its towns stand and why, and how
+/// many live round each. Called before any part opens.
+pub fn plan(land: &land::Land, ways: &ways::Ways, all: &facts::Catalogue, beginning: &board::Beginning, chance: Chance) -> Opening {
+    // Rivers and shores are read from the land itself. Before the first day there is no
+    // other way on the list than those, so it has nothing to add.
+    let _ = ways;
+    plan::plan(land, all, beginning, chance)
+}
+
+/// A name for a place, after the place it stands in. Never one used before.
+pub fn name(land: &land::Land, at: Spot, taken: &dyn Fn(&str) -> bool, luck: Chance) -> String { name::name(land, at, taken, luck) }

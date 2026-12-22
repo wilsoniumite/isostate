@@ -1,0 +1,146 @@
+//! Which towns rise, and which fall? All of them with their people, what a wage buys, their
+//! growth and their main trade. A click chooses one, and the mark beside it goes there.
+
+use super::goods::{MONTHS, head};
+use super::timeline::change;
+use super::{Ctx, tips};
+use crate::act::{Act, Side};
+use crate::figures;
+use crate::held::{self, Rank};
+use crate::parts::*;
+use base::*;
+use board::Thing;
+use record::{At, Sight};
+use std::collections::BTreeMap;
+use ui::{El, Table, TableRow, TextLook};
+
+pub(crate) struct TownRow {
+    pub town: TownId,
+    pub people: f64,
+    pub real_wage: f64,
+    pub was: Option<f64>,
+    pub trade: Option<GoodId>,
+}
+
+/// What a town makes most of, by what it would fetch.
+pub(crate) fn main_trade(s: &Sight, town: TownId) -> Option<GoodId> {
+    let b = &s.board;
+    if town.index() >= b.wares.rows() { return None; }
+    s.facts
+        .find
+        .good_ware
+        .iter()
+        .filter_map(|(g, w)| {
+            let l = &b.wares[(town, *w)];
+            // What leaves the town says more about it than the bread it bakes for itself.
+            let value = (l.went.to_f64() * 3.0 + l.made.to_f64()) * l.price?.to_f64();
+            (value > 0.0).then_some((value, g))
+        })
+        .max_by(|a, b| a.0.total_cmp(&b.0).then(b.1.cmp(&a.1)))
+        .map(|x| x.1)
+}
+
+fn rows(c: &Ctx) -> std::sync::Arc<Vec<TownRow>> {
+    c.run.worked.towns.get(c.number, 0, || {
+        let b = c.board();
+        // One page of ten years ago holds all of them.
+        let then = Day::of_month_count((c.day() - 10 * calendar::DAYS_IN_YEAR).month_count()) - 1;
+        let was: BTreeMap<TownId, f64> = record::MeasureId::of("people")
+            .filter(|_| c.record.first().is_some_and(|f| f <= then))
+            .map(|m| c.record.everywhere(m, At::Region, then).into_iter().filter_map(|(at, v)| if let At::Town(t) = at { Some((t, f64::from(v))) } else { None }).collect())
+            .unwrap_or_default();
+        b.towns_alive()
+            .map(|(id, t)| TownRow {
+                town: id,
+                people: f64::from(t.people),
+                real_wage: b.living.get(id).map_or(0.0, |l| f64::from(l.real_wage)),
+                was: was.get(&id).copied(),
+                trade: main_trade(c.sight, id),
+            })
+            .collect()
+    })
+}
+
+pub(crate) fn page(c: &Ctx) -> El<Act> {
+    let table = id("towns");
+    let by = c.st.sorts.get(&table).copied().unwrap_or((1, true));
+    let rows = rows(c);
+    let mut names: Vec<(String, TownId)> = rows.iter().map(|r| (c.thing(Thing::Town(r.town)), r.town)).collect();
+    names.sort();
+    let place: BTreeMap<TownId, f64> = names.iter().enumerate().map(|(n, x)| (x.1, n as f64)).collect();
+    let trades: BTreeMap<GoodId, f64> = {
+        let mut all: Vec<(String, GoodId)> = rows.iter().filter_map(|r| r.trade).map(|g| (c.thing(Thing::Good(g)), g)).collect();
+        all.sort();
+        all.dedup();
+        all.into_iter().enumerate().map(|(n, x)| (x.1, n as f64)).collect()
+    };
+    let ranked = rows
+        .iter()
+        .map(|r| {
+            let n = match by.0 {
+                0 => place[&r.town],
+                2 => r.real_wage,
+                3 => r.was.filter(|w| *w > 0.0).map_or(f64::NAN, |w| r.people / w),
+                4 => r.trade.map_or(f64::NAN, |g| trades[&g]),
+                _ => r.people,
+            };
+            Rank { key: c.board().towns[r.town].key, by: n, row: r }
+        })
+        .collect();
+    let held = c.st.orders.arrange(table, 0, by, ranked);
+    let heads = vec![
+        head(c, "kind.town", 128.0, false, Some(Act::Sort(table, 0))),
+        head(c, "term.people", 70.0, true, Some(Act::Sort(table, 1))),
+        head(c, "term.real_wage", 58.0, true, Some(Act::Sort(table, 2))),
+        head(c, "goods.ten_years", 56.0, true, Some(Act::Sort(table, 3))),
+        head(c, "town.trade", 86.0, false, Some(Act::Sort(table, 4))),
+        head(c, "", 18.0, false, None),
+    ];
+    let list = held
+        .into_iter()
+        .map(|(r, moved)| {
+            let t = Thing::Town(r.town);
+            TableRow {
+                key: c.board().towns[r.town].key,
+                cells: vec![
+                    El::Term { text: c.thing(t), look: TextLook::Body, tip: tips::town(c, r.town), act: None },
+                    term(c.num(r.people, Unit::Count), TextLook::Number, tip("term.people").title(Arg::Town(r.town)).figure(c.figure(figures::PEOPLE, At::Town(r.town)))),
+                    term(c.num(r.real_wage, Unit::Ratio), TextLook::Small, tip("term.real_wage").title(Arg::Town(r.town)).figure(c.figure(figures::REAL_WAGE, At::Town(r.town)))),
+                    change(c, Some(r.people), r.was),
+                    r.trade.map_or(El::Nothing, |g| El::Term { text: c.thing(Thing::Good(g)), look: TextLook::Small, tip: tips::good(c, g), act: Some(Act::ChooseGood(g)) }),
+                    mark(c.icon("goto"), 14.0, Act::GoTo(t), tip("card.go")),
+                ],
+                act: Some(Act::Choose(t)),
+                grey: false,
+                moved,
+                chosen: c.run.choice.place == Some(t),
+            }
+        })
+        .collect();
+    let b = c.board();
+    let people: f64 = rows.iter().map(|r| r.people).sum();
+    let country: f64 = b.groups.rows().iter().filter(|g| g.gone.is_none()).map(|g| f64::from(g.women + g.men + g.children)).sum();
+    let gone = b.towns.rows().iter().filter(|t| t.gone.is_some()).count();
+    column(8.0, vec![
+        row(8.0, vec![fill(heading(c.w("page.towns"))), tipped(c.w("chronicle"), Act::Show(Side::Chronicle), tip("chronicle"))]),
+        row(12.0, vec![
+            small(c.say(&Said::new("all_towns.so_many").with(Arg::Number(rows.len() as f64, Unit::Count)))),
+            term(c.say(&Said::new("all_towns.in_towns").with(Arg::Number(people / country.max(people).max(1.0), Unit::Share))), TextLook::Small, tip("all_towns.in_towns").part("term.people", country, Unit::Count)),
+            if gone > 0 { small(c.say(&Said::new("all_towns.gone").with(Arg::Number(gone as f64, Unit::Count)))) } else { El::Nothing },
+        ]),
+        moved(c),
+        fill(El::Table(Table { id: held::name(table, 0, by), heads, rows: list, row_high: 24.0 })),
+    ])
+}
+
+/// How many came, left, were born and died in the last month, by the year.
+fn moved(c: &Ctx) -> El<Act> {
+    let mut n = [0.0f64; 5];
+    for l in c.board().living.rows() {
+        for (n, v) in n.iter_mut().zip([l.born, l.died, l.came, l.left, l.from_sea]) { *n += f64::from(v) * MONTHS; }
+    }
+    let one = |word: &'static str, v: f64| term(format!("{} {}", c.w(word), c.st.words.short(v, Unit::Count)), TextLook::Small, tip(word));
+    let mut kids = vec![one("all_towns.born", n[0]), one("all_towns.died", n[1]), one("all_towns.moved", n[2])];
+    if n[4] > 0.5 { kids.push(one("all_towns.from_sea", n[4])); }
+    row(12.0, kids)
+}

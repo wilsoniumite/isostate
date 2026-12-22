@@ -1,0 +1,310 @@
+//! A merchant house: one family's business in one town, in one kind of goods or a few.
+//!
+//! It has a desk at home and one in each town it deals with. A desk is a purse and a store:
+//! nothing of the house can lie, be paid or be sold where it has none. On a shelf lies one
+//! good at one desk, with what the house thinks about it.
+
+use crate::common::{Common, SERVICES, weekday};
+use base::*;
+use board::{Happening, Look, Tray};
+use books::BookAct;
+use facts::Ware;
+use market::Habit;
+use serde::{Deserialize, Serialize};
+
+/// Who a merchant's id belongs to.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub(crate) enum Seat { House(u32), Carrier(u32) }
+
+/// The tag on a carrier's week, whose answer matters. Everything below is the number of a trip.
+pub(crate) const RUN: u32 = u32::MAX;
+
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub(crate) struct House {
+    pub id: MerchantId,
+    pub key: Key,
+    /// By their places in the list of families.
+    pub families: Vec<u8>,
+    pub habit: Habit,
+    pub since: Day,
+    pub gone: Option<Day>,
+    /// The first is home.
+    pub desks: Vec<Desk>,
+    /// In the order of the goods, then of the desks.
+    pub shelves: Vec<Shelf>,
+    pub trips: Vec<Trip>,
+    pub next_trip: u32,
+    /// Promises by which it owes a bank.
+    pub loans: Vec<DealId>,
+    /// The weekday on which it counts its coin.
+    pub reckons: u8,
+    /// Coin that a region begins with, put in when the purse is open.
+    pub first_coin: Coin,
+    /// The house it came out of, until it has got its share.
+    pub from: Option<MerchantId>,
+    /// Pounds that it would still borrow, by its last reckoning.
+    pub borrows: f32,
+    /// What it had when it last counted, and what it has paid out since; a year's gain,
+    /// gliding.
+    pub worth: f32,
+    pub paid_out: f32,
+    pub gains: f32,
+    /// Until when it waits for partners, if it has asked for some.
+    pub asked: Option<Day>,
+    /// Who took over its goods when it ended.
+    pub heir: Option<MerchantId>,
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub(crate) struct Desk {
+    pub town: TownId,
+    pub purse: Option<PurseId>,
+    pub store: Option<StoreId>,
+    /// Pounds laid out here in a week, gliding, and what it meant to lay out in this one.
+    pub outlay: f32,
+    pub meant: f32,
+    /// Hours at the counter, hours of a clerk and thousands of letters not yet had.
+    pub due: [f32; SERVICES],
+    /// The weekdays on which services, shop rooms and safe loans meet here.
+    pub days: [u8; SERVICES + 2],
+    /// Shop rooms rented here.
+    pub rooms: Vec<DealId>,
+}
+pub(crate) const ROOMS: usize = SERVICES;
+pub(crate) const LOANS: usize = SERVICES + 1;
+
+/// One good at one desk. Amounts are in the good's own measure.
+#[derive(Clone, Copy, Debug, Serialize, Deserialize)]
+pub(crate) struct Shelf {
+    pub good: GoodId,
+    pub desk: u8,
+    /// The weekday on which this good meets in this town.
+    pub weekday: u8,
+    /// The house buys this good here, for this shelf or for another.
+    pub buys: bool,
+    /// Sold in a week here, gliding; and since the last market day.
+    pub sells: f32,
+    pub sold: f32,
+    /// What a sack is thought to fetch here, by the last market day.
+    pub worth: f32,
+    /// How much there ought to be, and how much is fetched at one time.
+    pub want: f32,
+    pub lot: f32,
+    /// Pounds paid for what lies here, the way included, for one measure.
+    pub paid: f32,
+    /// On its way here, all of it; and the part of it that is in the store already, by the
+    /// books, and cannot be touched before it has come.
+    pub road: f64,
+    pub under: f64,
+    /// Weeks from asking for more until it is here.
+    pub lead: f32,
+    /// The last day on which anything came or went.
+    pub stirred: Day,
+}
+
+/// Goods on the road. The books have them in the store they are going to; nobody can sell
+/// them before the day on which they come.
+#[derive(Clone, Copy, Debug, Serialize, Deserialize)]
+pub(crate) struct Trip {
+    pub id: u32,
+    pub good: GoodId,
+    pub from: u8,
+    pub to: u8,
+    pub amount: Amount,
+    pub coin: Coin,
+    pub comes: Day,
+    /// The books have moved it.
+    pub left: bool,
+}
+
+/// What the houses of one batch want done: on the tray, and to things all of them share.
+#[derive(Default)]
+pub(crate) struct Out {
+    pub tray: Tray,
+    pub events: Vec<Event>,
+}
+
+pub(crate) enum Event {
+    /// Handed to the carriers of a town.
+    Sent { from: TownId, to: TownId, good: GoodId, tonnes: f64 },
+    Road { town: TownId, good: GoodId, by: f64 },
+    Shelf { town: TownId, good: GoodId, by: i32 },
+    /// Somebody would set up for themselves, with one desk or one family of goods.
+    Part { parent: MerchantId, desk: u8, family: Option<u8> },
+    /// A house gives up. Its goods go to whoever deals on.
+    Ends { house: MerchantId, why: Said },
+    SeeksOwner,
+}
+
+impl Desk {
+    pub fn new(look: &Look, common: &Common, town: TownId) -> Desk {
+        Desk { town, purse: None, store: None, outlay: 0.0, meant: 0.0, due: [0.0; SERVICES], days: days(look, common, town), rooms: Vec::new() }
+    }
+    pub fn open(&self) -> Option<(PurseId, StoreId)> { self.purse.zip(self.store) }
+}
+
+pub(crate) fn days(look: &Look, common: &Common, town: TownId) -> [u8; SERVICES + 2] {
+    let mut days = [0; SERVICES + 2];
+    for (day, good) in days.iter_mut().zip(common.services) {
+        if let Some(g) = good {
+            *day = weekday(look, town, look.facts.ware(Ware::Good(g)));
+        }
+    }
+    days[ROOMS] = common.shop_room.map_or(0, |w| weekday(look, town, w));
+    days[LOANS] = common.safe_loan.map_or(0, |w| weekday(look, town, w));
+    days
+}
+
+impl Shelf {
+    pub fn new(look: &Look, town: TownId, good: GoodId, desk: u8) -> Shelf {
+        Shelf {
+            good,
+            desk,
+            weekday: weekday(look, town, look.facts.ware(Ware::Good(good))),
+            buys: false,
+            sells: 0.0,
+            sold: 0.0,
+            worth: 0.0,
+            want: 0.0,
+            lot: 0.0,
+            paid: 0.0,
+            road: 0.0,
+            under: 0.0,
+            lead: 1.0,
+            stirred: look.day,
+        }
+    }
+}
+
+impl House {
+    pub fn new(look: &Look, common: &Common, id: MerchantId, key: Key, home: TownId, families: Vec<u8>, habit: Habit) -> House {
+        House {
+            id,
+            key,
+            families,
+            habit,
+            since: look.day,
+            gone: None,
+            desks: vec![Desk::new(look, common, home)],
+            shelves: Vec::new(),
+            trips: Vec::new(),
+            next_trip: 1,
+            loans: Vec::new(),
+            reckons: (key.0 % 7) as u8,
+            first_coin: Coin::NONE,
+            from: None,
+            borrows: 0.0,
+            worth: 0.0,
+            paid_out: 0.0,
+            gains: 0.0,
+            asked: None,
+            heir: None,
+        }
+    }
+    pub fn party(&self) -> Party { Party::Merchant(self.id) }
+    pub fn home(&self) -> TownId { self.desks[0].town }
+    pub fn desk_in(&self, town: TownId) -> Option<usize> { self.desks.iter().position(|d| d.town == town) }
+
+    /// The desk in a town, opened if there is none. It can be used some days later.
+    pub fn desk_for(&mut self, look: &Look, common: &Common, town: TownId, tray: &mut Tray) -> usize {
+        if let Some(at) = self.desk_in(town) {
+            return at;
+        }
+        self.desks.push(Desk::new(look, common, town));
+        tray.book(self.party(), 0, BookAct::Open { owner: self.party(), town });
+        self.desks.len() - 1
+    }
+
+    /// Where a shelf stands in the list, or where it would.
+    pub fn find(&self, good: GoodId, desk: u8) -> Result<usize, usize> { self.shelves.binary_search_by_key(&(good, desk), |s| (s.good, s.desk)) }
+    /// All shelves with one good.
+    pub fn of(&self, good: GoodId) -> std::ops::Range<usize> {
+        let from = self.shelves.partition_point(|s| s.good < good);
+        from..from + self.shelves[from..].partition_point(|s| s.good == good)
+    }
+
+    /// A shelf for a good at a desk, put up if there is none.
+    pub fn shelf_for(&mut self, look: &Look, good: GoodId, desk: u8, out: &mut Vec<Event>) -> usize {
+        match self.find(good, desk) {
+            Ok(at) => at,
+            Err(at) => {
+                let town = self.desks[desk as usize].town;
+                self.shelves.insert(at, Shelf::new(look, town, good, desk));
+                out.push(Event::Shelf { town, good, by: 1 });
+                at
+            }
+        }
+    }
+
+    /// What really lies on a shelf and can be sold today.
+    pub fn lies(&self, look: &Look, at: usize) -> f64 {
+        let s = &self.shelves[at];
+        let Some(store) = self.desks[s.desk as usize].store else { return 0.0 };
+        (look.books.has(store, s.good).to_f64() - s.under).max(0.0)
+    }
+
+    /// What was on the road and is due today comes in.
+    pub fn arrivals(&mut self, look: &Look, out: &mut Out) {
+        let mut at = 0;
+        while at < self.trips.len() {
+            let t = self.trips[at];
+            // A load the books never moved is forgotten after a while.
+            if t.comes > look.day || (!t.left && t.comes + 7 > look.day) {
+                at += 1;
+                continue;
+            }
+            self.trips.swap_remove(at);
+            self.come(look, &t, out);
+        }
+    }
+
+    fn come(&mut self, look: &Look, t: &Trip, out: &mut Out) {
+        let by = t.amount.to_f64();
+        out.events.push(Event::Road { town: self.desks[t.to as usize].town, good: t.good, by: -by });
+        if let Ok(s) = self.find(t.good, t.to) {
+            let s = &mut self.shelves[s];
+            s.road = (s.road - by).max(0.0);
+            if t.left {
+                s.under = (s.under - by).max(0.0);
+                s.stirred = look.day;
+            }
+        }
+    }
+
+    /// The books say how much of a load really left. What did not is not on the road.
+    pub fn left(&mut self, look: &Look, id: u32, moved: Amount, events: &mut Vec<Event>) -> Option<Trip> {
+        let at = self.trips.iter().position(|t| t.id == id && !t.left)?;
+        let less = (self.trips[at].amount - moved).at_least_none().to_f64();
+        let trip = &mut self.trips[at];
+        trip.left = true;
+        trip.amount = moved;
+        let trip = *trip;
+        if moved.is_none() {
+            self.trips.swap_remove(at);
+        }
+        if less > 0.0 {
+            events.push(Event::Road { town: self.desks[trip.to as usize].town, good: trip.good, by: -less });
+        }
+        if let Ok(s) = self.find(trip.good, trip.to) {
+            let s = &mut self.shelves[s];
+            s.road = (s.road - less).max(0.0);
+            s.under += moved.to_f64();
+            s.stirred = look.day;
+        }
+        moved.is_some().then_some(trip)
+    }
+
+    /// Coin in all its purses.
+    pub fn coin(&self, look: &Look) -> Coin { self.desks.iter().filter_map(|d| d.purse).map(|p| look.books.coin(p)).sum() }
+    /// What lies on its shelves and is under way, at what was paid for it.
+    pub fn stock(&self, look: &Look) -> f64 {
+        self.shelves
+            .iter()
+            .filter_map(|s| Some(look.books.has(self.desks[s.desk as usize].store?, s.good).to_f64() * s.paid.min(s.worth.max(s.paid * 0.1)) as f64))
+            .sum()
+    }
+}
+
+pub(crate) fn told(look: &Look, what: board::What, town: TownId, said: Said, because: Option<Said>, weight: f32) -> Happening {
+    Happening { day: look.day, what, of: vec![board::Thing::Town(town)], at: look.board.towns.get(town).map(|t| t.middle), said, because, weight }
+}

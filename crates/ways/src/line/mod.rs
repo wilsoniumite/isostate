@@ -1,0 +1,275 @@
+//! Looking for a line: the heart of this part.
+//!
+//! What is wanted is one line and its heights, the cheapest over the whole life of the way:
+//! to build it, and to go along it for as long as it lasts. Both are in one sum, so a quiet
+//! branch winds up a valley where a main line goes straight through the hill.
+//!
+//! 1. **A search over places and heights** ([`search`]). From each place the line goes on to
+//!    those round it, no steeper than such a way can be, and pays for every metre what it
+//!    takes to hold it at its height there ([`bill`]): nothing much on the ground, earth a
+//!    little above or below it, then a viaduct or a tunnel. It climbs only as fast as it
+//!    can, so before a steep hill it falls behind the ground and is inside; whether it had
+//!    better have gone round is decided by the sum and by nothing else.
+//! 2. **Again and again, closer.** First over the whole country between the two ends, with
+//!    places some hundred metres apart and each at the lowest spot round about, where passes
+//!    and fords are. Then only near the line that was found, with places a third as far
+//!    apart, down to as fine as such a way can bend.
+//! 3. **Pulled straight** ([`bends`]). Corners are shifted and dropped as long as that pays,
+//!    and rounded with as wide a curve as there is room for.
+//! 4. **Its level** ([`level`]). Along the finished line every height is chosen anew, the
+//!    whole line at once, so that what the cuttings give goes into the banks.
+//! 5. **What it is made of** ([`pieces`]): cuttings, banks, bridges, tunnels, locks, and the
+//!    ground it takes from whom.
+//!
+//! What is there already is followed where that is cheaper ([`tracks`]). Boats and aircraft
+//! have their own ways of going ([`afloat`]). Yards and houses are gone round, unless they
+//! are for sale and dearer to go round ([`walls`]).
+//!
+//! **Nobody surveys what nobody can pay.** Every line that is looked at carries with it what
+//! has been spent on it, and is dropped when that, with the bare way from there to the end,
+//! comes to more than `LineAsk::most`. When none is left the search is over, often before it
+//! has begun. A line that is dearer to go along but cheaper to build can still be found in
+//! place of the best one, as long as the two do not come through the same place.
+//!
+//! `LineAsk::use_km` is read as pounds, over the whole life, for every kilometre that the
+//! line is longer: the worth of a tonne-kilometre times all the tonnes that will pass, and
+//! `use_m_up` the same for every metre that has to be climbed, counting all that goes
+//! either way.
+
+mod afloat;
+mod bends;
+mod bill;
+mod level;
+mod pieces;
+mod search;
+mod tracks;
+mod walls;
+
+use crate::relief::{BEYOND, Relief};
+use crate::{LineAsk, LinePlan, LinePrices, Ways};
+use base::geo::Bounds;
+use base::*;
+use bill::Bill;
+use facts::{Catalogue, Medium};
+use land::{Land, SiteUse};
+use pieces::{NOW, PLOTS_M};
+use std::cell::RefCell;
+use std::collections::BTreeMap;
+use tracks::{How, Track};
+use walls::Walls;
+
+/// Whatever is on the two ends of a line belongs to whoever asked: a gate stands on the edge
+/// of a yard that nobody would sell.
+const OWN_GROUND_M: f64 = 40.0;
+/// Among walls the ground is looked at so closely.
+pub(crate) const CLOSE_M: f64 = 15.0;
+
+/// Everything the steps have to look at.
+pub(crate) struct Case<'a> {
+    pub ways: &'a Ways,
+    pub land: &'a Land,
+    pub relief: &'a Relief,
+    pub bill: Bill<'a>,
+    pub ends: [End; 2],
+    pub far: f64,
+    pub tracks: Vec<Track>,
+    /// Lakes that people have made. The sheet does not know them.
+    made: Vec<(Bounds, LakeId)>,
+    walls: Walls,
+    /// What ground costs where it has been asked, in squares some metres wide, and how wide.
+    priced: RefCell<BTreeMap<(i32, i32), f32>>,
+    square_cm: f64,
+}
+
+/// Where a line begins or ends, and how high.
+#[derive(Clone, Copy, Debug)]
+pub(crate) struct End { pub at: Spot, pub high: f64 }
+
+impl Case<'_> {
+    /// Pounds for a square metre; more than anything where it cannot be had.
+    pub fn price(&self, x_cm: f64, y_cm: f64) -> f64 {
+        let square = |v: f64| (v / self.square_cm).floor() as i32;
+        let key = (square(y_cm), square(x_cm));
+        if let Some(p) = self.priced.borrow().get(&key) { return *p as f64; }
+        let at = Spot::new(x_cm as i32, y_cm as i32);
+        let drowned = self.made.iter().any(|(b, l)| b.holds(at) && self.land.lakes[*l].edge.holds(at));
+        let own = self.ends.iter().any(|e| e.at.far(at) <= OWN_GROUND_M);
+        let price = match self.bill.ground(at) {
+            _ if drowned => f64::INFINITY,
+            Some(p) => p,
+            None if own => 0.0,
+            None => f64::INFINITY,
+        };
+        self.priced.borrow_mut().insert(key, price as f32);
+        price
+    }
+
+    /// The same where the line follows this, or nothing that is there.
+    pub fn price_on(&self, on: Option<How>, x_cm: f64, y_cm: f64) -> f64 {
+        let free = !How::is_bought(on) || on == Some(How::Worn) && self.is_street(Spot::new(x_cm as i32, y_cm as i32));
+        if free { 0.0 } else { self.price(x_cm, y_cm) }
+    }
+
+    /// Does an old track run between houses here? Nobody builds a house on a road that carts go
+    /// along: where houses stand beside one it has become their street, and is as free as any
+    /// other. Only a yard that somebody has laid across it is in the way.
+    pub fn is_street(&self, at: Spot) -> bool {
+        // What ground costs is kept by squares, and one that begins among the last gardens has
+        // their price all over. So the street goes on for the breadth of a square.
+        let beyond = 1.5 * self.square_cm / geo::CM_IN_M;
+        let here = Bounds::of(&[at]);
+        let round = here.grown(beyond);
+        if !self.walls.near(round.lo, round.hi) { return false; }
+        let lined = |id: StreetId| {
+            let s = &self.land.streets[id];
+            s.houses.iter().any(|h| h.count > 0) && s.line.nearest(at).is_some_and(|n| n.2 <= PLOTS_M + beyond)
+        };
+        let shut = |id: SiteId| {
+            let s = &self.land.sites[id];
+            !matches!(s.what, SiteUse::Way(_)) && s.edge.holds(at)
+        };
+        self.land.streets_in(&here.grown(PLOTS_M + beyond), NOW).into_iter().any(lined) && !self.land.sites_in(&here, NOW).into_iter().any(shut)
+    }
+
+    /// Pounds for a square metre of a short stretch, the mean of it, and more than anything if a
+    /// part of it cannot be had. `ends` were asked at the two ends of a longer stretch, on which
+    /// this one lies so far from the first. In open country they will do; among walls it is
+    /// asked again every few metres.
+    pub fn price_along(&self, on: Option<How>, from: Spot, to: Spot, ends: [f64; 2], share: f64) -> f64 {
+        let at = |t: f64| {
+            let s = from.toward(to, t);
+            self.price_on(on, s.x as f64, s.y as f64)
+        };
+        if self.walls.near(from, to) {
+            let n = (from.far(to) / CLOSE_M).ceil().max(1.0) as i32;
+            return (0..n).map(|i| at((i as f64 + 0.5) / n as f64)).sum::<f64>() / n as f64;
+        }
+        // Where one of the ends cannot be had, what lies between still may.
+        if ends[0].is_finite() && ends[1].is_finite() { maths::lerp(ends[0], ends[1], share) } else { at(0.5) }
+    }
+}
+
+/// The cheapest line that can be had for what may be spent.
+pub(crate) fn find(w: &Ways, land: &Land, all: &Catalogue, ask: &LineAsk, prices: &dyn LinePrices) -> Option<LinePlan> {
+    // The search has given up long before this if it could see that nothing would do.
+    look_for(w, land, all, ask, prices).filter(|plan| !(plan.guess > ask.most))
+}
+
+fn look_for(w: &Ways, land: &Land, all: &Catalogue, ask: &LineAsk, prices: &dyn LinePrices) -> Option<LinePlan> {
+    let kind = all.way_kinds.get(ask.kind)?;
+    match kind.medium {
+        Medium::Air => return afloat::by_air(land, ask),
+        Medium::Sea => return afloat::by_lane(w, land, ask),
+        // A river falls, a lake does not.
+        Medium::River if kind.steepest <= 0.0 => return afloat::by_lane(w, land, ask),
+        Medium::River => return afloat::by_river(w, land, kind, ask, prices),
+        _ => {}
+    }
+    let far = ask.from.far(ask.to);
+    if far < 1.0 { return None; }
+    let bill = Bill::new(all, ask, prices)?;
+    let relief = w.relief(land);
+    // As fine as such a way can bend, and no finer than the length of the line deserves.
+    let finest = (0.5 * bill.tightest).max((far / 200.0).clamp(12.0, 120.0)).min(far / 3.0);
+    let around = Bounds::of(&[ask.from, ask.to]).grown(search::country(far) / 2.0);
+    let mut c = Case {
+        ways: w,
+        land,
+        relief,
+        ends: [ask.from, ask.to].map(|at| End { at, high: height_there(w, land, relief, at) }),
+        far,
+        tracks: tracks::near(w, land, all, ask, &bill, &around),
+        walls: Walls::of(land, &around),
+        made: land.lakes.iter().filter(|(_, p)| p.dam.is_some()).map(|(id, p)| (p.edge.bounds(), id)).filter(|(b, _)| b.meets(&around)).collect(),
+        priced: RefCell::new(BTreeMap::new()),
+        square_cm: 1500.0,
+        bill,
+    };
+
+    let mut step = (far / 36.0).clamp(finest, finest.max(3000.0));
+    let mut last = step <= finest * 1.2;
+    let mut found = search::over(&c, step, &search::Within::Country, last)?;
+    while !last {
+        let before = step;
+        step = (step / 3.0).max(finest);
+        last = step <= finest * 1.2;
+        // Close by, what was free country may turn out to be a yard. Then the line goes
+        // round it, if need be by a wider bend.
+        let near = |half: f64| search::over(&c, step, &search::Within::Near(&found, half), last);
+        found = near(before * 2.2).or_else(|| near(before * 5.0))?;
+    }
+    c.square_cm = 1000.0;
+    c.priced.borrow_mut().clear();
+    let (found, from_there) = without_ends(&c, found)?;
+    // Where it stops at a way that leads on, it has the height of that way.
+    for i in 0..2 {
+        if let Some(high) = from_there[i] {
+            let m = if i == 0 { &found[0] } else { &found[found.len() - 1] };
+            c.ends[i] = End { at: m.at, high };
+        }
+    }
+    let corners = bends::settle(&c, found, step);
+    // As wide a curve as there is room for; and if that runs into somebody's wall, as tight
+    // a one as such a way can take.
+    let mut plan = None;
+    for easy in [crate::given::EASY_CURVE.value, 1.0] {
+        let course = bends::round(&c, &corners, easy);
+        let stations = level::stations(&c, &course);
+        let Some(levels) = level::choose(&c, &course, &stations) else { continue };
+        plan = Some(pieces::plan(&c, &course, &stations, &levels));
+        break;
+    }
+    plan
+}
+
+/// The height at which a way has to begin at a spot: that of the way that is there, or of
+/// the ground.
+fn height_there(w: &Ways, land: &Land, relief: &Relief, at: Spot) -> f64 {
+    let on = w
+        .near()
+        .links
+        .meeting(&Bounds::of(&[at]).grown(5.0))
+        .into_iter()
+        .filter(|l| w.stands(*l) && !w.is_wild(w.links[*l].kind))
+        .filter_map(|l| w.links[l].line.nearest(at).map(|n| (l, n.1, n.2)))
+        .filter(|n| n.2 <= 5.0)
+        .min_by(|a, b| a.2.total_cmp(&b.2).then(a.0.cmp(&b.0)));
+    if let Some((l, along, _)) = on {
+        let strip = w.links[l].strip();
+        return strip.at(&strip.alongs(), along).1 as f64;
+    }
+    let ground = land.height(at) as f64;
+    // Under water the land tells the bed, and one lands on what floats above it.
+    if relief.what(at.x as f64, at.y as f64) & crate::relief::WET != 0 { ground.max(relief.high_at(at)) } else { ground }
+}
+
+/// Leaves out what is there already at either end: from there on the old way leads to the
+/// place. Tells the height of the old way where the new one joins it. None when there is
+/// nothing left to build.
+fn without_ends(c: &Case, mut found: Vec<search::Mark>) -> Option<(Vec<search::Mark>, [Option<f64>; 2])> {
+    let is_there = |t: u32| c.tracks[t as usize].how == How::There;
+    let there = |a: &search::Mark, b: &search::Mark| match (a.on, b.on) {
+        // Along one old way, or from one to the next where they meet.
+        (Some((t, _)), Some((u, _))) => is_there(t) && is_there(u) && (t == u || a.at.far(b.at) < 1.0),
+        _ => false,
+    };
+    let mut highs = [None; 2];
+    // An end that lies on an old way stands there twice: for itself, and as a place on it.
+    let twice = |a: &search::Mark, b: &search::Mark| a.on.is_none() && b.on.is_some() && a.at.far(b.at) < 1.0;
+    if found.len() > 1 && twice(&found[0], &found[1]) { found.remove(0); }
+    if found.len() > 1 && twice(&found[found.len() - 1], &found[found.len() - 2]) { found.pop(); }
+    let joins = |m: &search::Mark| m.on.and_then(|(t, along)| c.tracks[t as usize].at(along as f64).1);
+    while found.len() > 1 && there(&found[found.len() - 2], &found[found.len() - 1]) {
+        found.pop();
+        highs[1] = joins(&found[found.len() - 1]);
+    }
+    let lead = (0..found.len().saturating_sub(1)).take_while(|i| there(&found[*i], &found[*i + 1])).count();
+    if lead > 0 {
+        found.drain(..lead);
+        highs[0] = joins(&found[0]);
+    }
+    (found.len() > 1).then_some((found, highs))
+}
+
+/// Is a spot outside the region?
+pub(crate) fn beyond(relief: &Relief, x_cm: f64, y_cm: f64) -> bool { relief.what(x_cm, y_cm) & BEYOND != 0 }

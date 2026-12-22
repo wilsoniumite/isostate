@@ -1,0 +1,238 @@
+//! Who owns, who owes, and what does waiting earn? The year's making as wages, rent and
+//! return; purses by way of living; what each bank holds, lends and asks; the largest firms
+//! and those that failed.
+
+use super::goods::{MONTHS, head};
+use super::timeline::{Wanted, graph};
+use super::{Ctx, cards, people};
+use crate::act::Act;
+use crate::figures;
+use crate::held::{self, Rank};
+use crate::inks;
+use crate::naming::{LIVINGS, lives_on, snake};
+use crate::parts::*;
+use base::*;
+use board::{Thing, What, Who};
+use record::At;
+use std::collections::BTreeMap;
+use ui::{El, Table, TableRow, TextLook};
+
+/// Coin that people were paid, by what it was paid for, and the purses, by the year.
+pub(crate) struct Sums {
+    pub why: Vec<(String, f64)>,
+    /// Coin in the purses of people, firms, banks, councils and the state.
+    pub purses: Vec<(&'static str, f64)>,
+    pub lent: f64,
+    pub saved: f64,
+}
+
+/// What coin was paid for, by the name of its reason: "wages", "public_pay". A purchase says
+/// what was bought as well, and that is left off.
+pub(crate) fn why(reason: &impl std::fmt::Debug) -> String { snake(&format!("{reason:?}")) }
+
+fn work_out(c: &Ctx) -> Sums {
+    let b = c.board();
+    let mut to_people: BTreeMap<String, f64> = BTreeMap::new();
+    for p in b.paid.iter().filter(|p| matches!(p.to, Who::People(_))) { *to_people.entry(why(&p.why)).or_default() += p.coin.to_f64() * MONTHS; }
+    let mut why: Vec<(String, f64)> = to_people.into_iter().filter(|p| p.1 > 0.0).collect();
+    why.sort_by(|a, b| b.1.total_cmp(&a.1).then(a.0.cmp(&b.0)));
+    let mut purses: Vec<(&'static str, f64)> = LIVINGS.iter().map(|l| (lives_on(*l), b.groups.rows().iter().filter(|g| g.gone.is_none() && g.lives_on == *l).map(|g| g.coin.to_f64()).sum())).collect();
+    purses.push(("money.firms", b.firms.rows().iter().filter(|f| f.gone.is_none()).map(|f| f.coin.to_f64()).sum()));
+    purses.push(("money.banks", b.banks.rows().iter().filter(|x| x.gone.is_none()).map(|x| x.till.to_f64()).sum()));
+    purses.push(("money.public", b.treasury.coin.to_f64() + b.councils.rows().iter().map(|x| x.coin.to_f64()).sum::<f64>()));
+    let banks = || b.banks.rows().iter().filter(|x| x.gone.is_none());
+    Sums { why, purses, lent: banks().map(|x| x.lent.to_f64()).sum(), saved: banks().map(|x| x.owes_savers.to_f64()).sum() }
+}
+
+pub(crate) fn page(c: &Ctx) -> El<Act> {
+    let tab = c.st.put("money.tab");
+    let tabs = [("", "money.tab.income"), ("banks", "money.tab.banks"), ("firms", "money.tab.firms"), ("failed", "money.tab.failed")];
+    let content = match tab {
+        "banks" => banks(c),
+        "firms" => firms(c),
+        "failed" => scroll("money.failed", failed(c)),
+        _ => scroll("money.income", income(c)),
+    };
+    column(8.0, vec![
+        heading(c.w("page.money")),
+        choices("money.tabs", tabs.iter().map(|t| (c.w(t.1), Act::Put("money.tab".to_string(), t.0.to_string()), t.0 == tab)).collect()),
+        fill(content),
+    ])
+}
+
+/// Parts of a whole, each with its ink, its name and its number.
+fn legend(c: &Ctx, parts: &[(String, f64)], unit: Unit) -> Vec<El<Act>> {
+    let whole: f64 = parts.iter().map(|p| p.1.max(0.0)).sum();
+    parts
+        .iter()
+        .enumerate()
+        .map(|(i, (word, n))| {
+            pair(
+                row(6.0, vec![wide(10.0, El::Bar { parts: vec![(1.0, inks::part(i), None)], high: 10.0 }), term(c.w(word), TextLook::Body, tip(word.clone()).number(*n, unit))]),
+                row(8.0, vec![small(c.num(*n, unit)), faint(c.num(n / whole.max(1e-9), Unit::Share))]),
+            )
+        })
+        .collect()
+}
+fn whole_bar(parts: &[(String, f64)], unit: Unit) -> El<Act> { bar(parts.iter().enumerate().map(|(i, p)| (p.1, inks::part(i), Some(tip(p.0.clone()).number(p.1, unit)))).collect(), 12.0) }
+
+fn income(c: &Ctx) -> El<Act> {
+    let s = c.run.worked.money.get(c.number, 0, || work_out(c));
+    let folk = people::folk(c);
+    let sources = ["people.income.wages", "people.income.sales", "people.income.rents", "people.income.shares", "people.income.relief"];
+    let made: Vec<(String, f64)> = sources.iter().zip(folk.from).filter(|p| p.1 > 0.0).map(|(w, n)| (w.to_string(), n)).collect();
+    let town = c.town();
+    let mut out = vec![term(match town { Some(t) => c.say(&Said::new("money.of_town").with(Arg::Town(t))), None => c.w("money.made") }, TextLook::Heading, tip("money.made")), whole_bar(&made, Unit::PoundsAYear)];
+    out.extend(legend(c, &made, Unit::PoundsAYear));
+    // How the shares have moved, laid on one another.
+    let at = town.map_or(At::Region, At::Town);
+    let mut g = graph(c, Vec::new(), c.run.span, false);
+    for (i, k) in ["income_wages", "income_business", "income_rent", "income_shares", "income_relief"].iter().enumerate() {
+        let Some(f) = c.figure(&[*k], at) else { continue };
+        g.lines.push(ui::GraphLine { name: c.w(sources[i]), points: (*c.line(f)).clone(), colour: inks::part(i), dashed: false, faint: false, wide: 1.0 });
+    }
+    if !g.lines.is_empty() {
+        g.stacked = true;
+        g.unit = Some(Unit::Share);
+        out.push(El::Graph { graph: g, high: 110.0, pick: Some(|d| Act::ChooseDay(Some(d))) });
+    }
+    if town.is_none() {
+        let paid: Vec<(String, f64)> = s.why.iter().take(8).map(|p| (format!("why.{}", p.0), p.1)).collect();
+        out.push(El::Rule);
+        out.push(term(c.w("money.paid"), TextLook::Heading, tip("money.paid")));
+        out.extend(legend(c, &paid, Unit::PoundsAYear));
+        let purses: Vec<(String, f64)> = s.purses.iter().map(|p| (p.0.to_string(), p.1)).collect();
+        out.push(El::Rule);
+        out.push(term(c.w("money.purses"), TextLook::Heading, tip("money.purses")));
+        out.push(whole_bar(&purses, Unit::Pounds));
+        out.extend(legend(c, &purses, Unit::Pounds));
+        out.push(El::Rule);
+        out.push(pair(term(c.w("bank.lent"), TextLook::Body, tip("bank.lent").figure(c.figure(figures::LENT, At::Region))), body(c.num(s.lent, Unit::Pounds))));
+        out.push(pair(term(c.w("bank.savers"), TextLook::Body, tip("bank.savers").figure(c.figure(figures::DEPOSITS, At::Region))), body(c.num(s.saved, Unit::Pounds))));
+    }
+    column(4.0, out)
+}
+
+fn banks(c: &Ctx) -> El<Act> {
+    let table = id("banks");
+    let by = c.st.sorts.get(&table).copied().unwrap_or((1, true));
+    let b = c.board();
+    let ranked = b
+        .banks
+        .iter()
+        .filter(|(_, x)| x.gone.is_none())
+        .map(|(id, x)| {
+            let v = match by.0 {
+                0 => f64::from(x.town.0),
+                2 => x.owes_savers.to_f64(),
+                3 => f64::from(x.pays),
+                4 => f64::from(x.asks[0]),
+                5 => f64::from(x.asks[1]),
+                _ => x.lent.to_f64(),
+            };
+            Rank { key: x.key, by: v, row: (id, x) }
+        })
+        .collect();
+    let rows = c.st.orders.arrange(table, 0, by, ranked);
+    if rows.is_empty() { return small(c.w("money.no_banks")); }
+    let heads = vec![
+        head(c, "kind.bank", 116.0, false, Some(Act::Sort(table, 0))),
+        head(c, "bank.lent", 74.0, true, Some(Act::Sort(table, 1))),
+        head(c, "bank.savers", 74.0, true, Some(Act::Sort(table, 2))),
+        head(c, "bank.pays", 48.0, true, Some(Act::Sort(table, 3))),
+        head(c, "bank.asks", 48.0, true, Some(Act::Sort(table, 4))),
+        head(c, "bank.asks_venture", 56.0, true, Some(Act::Sort(table, 5))),
+    ];
+    let share = |n: f32| small(c.st.words.bare(f64::from(n), Unit::Share));
+    let rows = rows
+        .into_iter()
+        .map(|((id, x), moved)| TableRow {
+            key: x.key,
+            cells: vec![
+                El::Text { text: c.thing(Thing::Town(x.town)), look: if x.stopped { TextLook::Bad } else { TextLook::Body } },
+                body(c.st.words.short(x.lent.to_f64(), Unit::Pounds)),
+                small(c.st.words.short(x.owes_savers.to_f64(), Unit::Pounds)),
+                share(x.pays),
+                share(x.asks[0]),
+                share(x.asks[1]),
+            ],
+            act: Some(Act::Choose(Thing::Bank(id))),
+            grey: x.stopped,
+            moved,
+            chosen: c.run.choice.place == Some(Thing::Bank(id)),
+        })
+        .collect();
+    let mut out = Vec::new();
+    // What waiting earns, over the years: to savers, and from those who borrow.
+    let mut lines = Vec::new();
+    for (i, (k, w)) in [("savings_rate", "bank.pays"), ("loan_rate", "bank.asks"), ("venture_rate", "bank.asks_venture")].iter().enumerate() {
+        if let Some(figure) = c.figure(&[*k], At::Region) { lines.push(Wanted { name: c.w(w), figure, ink: inks::part(i), behind: false }); }
+    }
+    if !lines.is_empty() { out.push(El::Graph { graph: graph(c, lines, c.run.span, false), high: 110.0, pick: Some(|d| Act::ChooseDay(Some(d))) }); }
+    out.push(fill(El::Table(Table { id: held::name(table, 0, by), heads, rows, row_high: 24.0 })));
+    column(6.0, out)
+}
+
+fn firms(c: &Ctx) -> El<Act> {
+    let table = id("firms");
+    let by = c.st.sorts.get(&table).copied().unwrap_or((1, true));
+    let town = c.town();
+    let ranked: Vec<Rank<_>> = c
+        .board()
+        .firms
+        .iter()
+        .filter(|(_, f)| f.gone.is_none() && town.is_none_or(|t| f.home == t))
+        .map(|(id, f)| {
+            let v = match by.0 {
+                0 => f64::from(f.founded.0),
+                2 => f.earned.to_f64(),
+                3 => f.owes.to_f64(),
+                4 => f.works.len() as f64,
+                _ => f.worth.to_f64(),
+            };
+            Rank { key: f.key, by: v, row: (id, f) }
+        })
+        .collect();
+    let of = town.map_or(0, |t| u64::from(t.0) + 1);
+    let mut rows = c.st.orders.arrange(table, of, by, ranked);
+    // The smallest thousands say nothing and cost time.
+    rows.truncate(300);
+    let heads = vec![
+        head(c, "kind.firm", 146.0, false, Some(Act::Sort(table, 0))),
+        head(c, "firm.worth", 74.0, true, Some(Act::Sort(table, 1))),
+        head(c, "term.earns", 74.0, true, Some(Act::Sort(table, 2))),
+        head(c, "firm.owes", 66.0, true, Some(Act::Sort(table, 3))),
+        head(c, "firm.so_many", 42.0, true, Some(Act::Sort(table, 4))),
+    ];
+    let short = |x: Coin| c.st.words.short(x.to_f64(), Unit::Pounds);
+    let rows = rows
+        .into_iter()
+        .map(|((id, f), moved)| TableRow {
+            key: f.key,
+            cells: vec![
+                column(0.0, vec![body(c.thing(Thing::Firm(id))), faint(c.thing(Thing::Town(f.home)))]),
+                body(short(f.worth)),
+                El::Text { text: short(f.earned), look: if f.earned.0 >= 0 { TextLook::Small } else { TextLook::Bad } },
+                small(short(f.owes)),
+                small(f.works.len().to_string()),
+            ],
+            act: Some(Act::Choose(Thing::Firm(id))),
+            grey: false,
+            moved,
+            chosen: c.run.side == Some(crate::act::Side::Thing(Thing::Firm(id))),
+        })
+        .collect();
+    El::Table(Table { id: held::name(table, of, by), heads, rows, row_high: 34.0 })
+}
+
+/// Those that could not pay, newest first, each with its reason.
+fn failed(c: &Ctx) -> El<Act> {
+    let all: Vec<&board::Happening> = c.record.happenings().iter().rev().filter(|h| matches!(h.what, What::FirmFailed | What::BankFailed | What::BankShort)).take(60).collect();
+    if all.is_empty() { return small(c.w("money.none_failed")); }
+    column(6.0, all.into_iter().map(|h| {
+        let mut kids = vec![row(8.0, vec![El::Link { text: h.day.year().to_string(), kind: ui::LinkKind::Term, act: Act::ChooseDay(Some(h.day)), tip: Some(tip("card.to_year")) }, fill(small(c.say(&h.said)))])];
+        if let Some(t) = h.of.first() { kids.push(row(8.0, vec![El::Space(34.0), cards::thing_link(c, *t)])); }
+        if let Some(why) = &h.because { kids.push(row(8.0, vec![El::Space(34.0), fill(faint(c.say(why)))])); }
+        column(1.0, kids)
+    }).collect())
+}

@@ -1,0 +1,159 @@
+//! What a game begins from, out of the words of a command: the facts, a planet, a region on
+//! it, a beginning. The same for every command that needs a world.
+
+use super::args::{Args, numbers};
+use super::names::{Plain, Telling, unknown};
+use crate::carried;
+use base::*;
+use board::{Beginning, Start};
+use facts::{Catalogue, Trouble};
+use game::{Game, Shelf};
+use matter::{Physics, Worked};
+use planet::{LatLon, Planet, Region, Settings};
+use std::path::PathBuf;
+use std::sync::Arc;
+use ui::Words;
+
+/// Stands at the end of the help of every command that takes these.
+macro_rules! setup_help {
+    () => {
+        "
+  What it begins from
+    --facts FOLDER      reads the facts there, and not those the program carries
+    --shelf FOLDER      where planets are kept and looked for (default: saves/trials)
+    --planet FILE       a kept planet
+    --number N          the planet of this number (default 1). It is made if the shelf does
+                        not hold it, which takes a minute, and kept for the next time
+    --quick             a coarse planet, made in seconds
+    --set NAME=VALUE    a setting of the planet, by its name; `iso-run look --settings`
+                        lists them. Can be given several times
+    --region LAT,LON[,WIDE_KM,TALL_KM]
+                        its middle (default: the region the planet offers)
+    --start KIND        half (half settled, the default), settled or new
+    --full X            how full the old country is beside England in 1750 (default 1)
+    --settlers          people may come by sea
+    --luck N            another run of luck on the same ground (default 1)
+    --before YEARS      lived unseen before the first day (default 20)
+    --given KEY=VALUE   changes a given number. Can be given several times
+"
+    };
+}
+pub(crate) use setup_help;
+
+pub(crate) struct Setup {
+    pub words: Words,
+    pub facts: Arc<Catalogue>,
+    pub planet: Arc<Planet>,
+    pub region: Region,
+    pub beginning: Beginning,
+    pub givens: Givens,
+}
+
+impl Setup {
+    pub fn from(args: &mut Args) -> Result<Setup, String> {
+        let words = carried::words("en")?;
+        let facts = Arc::new(work_out(args)?.catalogue);
+        let shelf = shelf(args)?;
+        let planet = Arc::new(planet(args, &shelf, &facts, &words)?);
+        let region = region(args, &planet, &facts)?;
+        let beginning = beginning(args)?;
+        let givens = givens(args)?;
+        Ok(Setup { words, facts, planet, region, beginning, givens })
+    }
+
+    pub fn names(&self) -> Plain<'_> { Plain { words: &self.words, facts: &self.facts, board: None } }
+
+    pub fn game(&self, name: &str) -> Game {
+        let mut game = Game::new(name.to_string(), self.planet.clone(), self.region.clone(), self.facts.clone(), self.beginning.clone());
+        game.givens = self.givens.clone();
+        game
+    }
+}
+
+pub(crate) fn physics(args: &mut Args) -> Result<Physics, String> {
+    match args.text("facts")? {
+        None => matter::earth().map_err(all_of),
+        Some(folder) => {
+            let facts = facts::load(&PathBuf::from(&folder)).map_err(all_of)?;
+            Ok(Physics { name: folder, from: Some("Earth".to_string()), facts })
+        }
+    }
+}
+
+pub(crate) fn work_out(args: &mut Args) -> Result<Worked, String> { matter::work_out(&physics(args)?, &matter::Here::default()).map_err(all_of) }
+
+fn all_of(troubles: Vec<Trouble>) -> String { troubles.iter().map(|t| t.to_string()).collect::<Vec<_>>().join("\n") }
+
+/// Trials have a shelf of their own, so that they never lie among somebody's games.
+pub(crate) fn shelf(args: &mut Args) -> Result<Shelf, String> { Ok(Shelf { folder: args.text("shelf")?.map_or_else(|| PathBuf::from("saves/trials"), PathBuf::from) }) }
+
+/// Reads it, finds it on the shelf, or makes it.
+pub(crate) fn planet(args: &mut Args, shelf: &Shelf, facts: &Catalogue, words: &Words) -> Result<Planet, String> {
+    if let Some(file) = args.text("planet")? { return shelf.planet(&PathBuf::from(file)).map_err(|e| e.to_string()); }
+    let settings = settings(args)?;
+    // The name says all that it was made from, so the same words find the same planet.
+    let made_from = keep::to_bytes(&settings);
+    let name = format!("Trial {} {:08x}", settings.seed, keep::fingerprint(&made_from) as u32);
+    if let Some(there) = shelf.planets().into_iter().find(|p| p.name == name) {
+        eprintln!("the planet is on the shelf: {}", there.path.display());
+        return shelf.planet(&there.path).map_err(|e| e.to_string());
+    }
+    let mut planet = planet::make(&settings, &matter::Here::default(), facts, &Telling::new(Plain { words, facts, board: None }));
+    planet.name = name;
+    let path = shelf.keep_planet(&planet).map_err(|e| e.to_string())?;
+    eprintln!("the planet is made and kept: {}", path.display());
+    Ok(planet)
+}
+
+fn settings(args: &mut Args) -> Result<Settings, String> {
+    let mut settings = Settings { seed: args.number("number", 1)?, ..Settings::default() };
+    let mut turns = args.texts("set")?;
+    if args.flag("quick") { turns.insert(0, "spacing_km=2.8".to_string()); }
+    for turn in turns {
+        let (name, value) = turn.split_once('=').ok_or(format!("--set {turn}: write NAME=VALUE"))?;
+        let knob = planet::knobs().iter().find(|k| k.name == name).ok_or_else(|| unknown("setting", name, planet::knobs().iter().map(|k| k.name.to_string())))?;
+        let value: f64 = value.parse().map_err(|e| format!("--set {turn}: {e}"))?;
+        if value < knob.lo || value > knob.hi { eprintln!("{name} goes from {} to {}; {value} is brought between them", knob.lo, knob.hi); }
+        (knob.set)(&mut settings, value);
+    }
+    Ok(settings)
+}
+
+pub(crate) fn region(args: &mut Args, planet: &Planet, facts: &Catalogue) -> Result<Region, String> {
+    let region = match args.numbers("region")?.as_deref() {
+        None => planet.offer(facts),
+        Some([lat, lon]) => planet.region_at(LatLon { lat: *lat, lon: *lon }),
+        Some([lat, lon, wide, tall]) => Region::rectangle(LatLon { lat: *lat, lon: *lon }, *wide, *tall),
+        Some(_) => return Err("--region wants LAT,LON or LAT,LON,WIDE_KM,TALL_KM".to_string()),
+    };
+    Ok(region)
+}
+
+fn beginning(args: &mut Args) -> Result<Beginning, String> {
+    let usual = Beginning::default();
+    let start = match args.text("start")?.as_deref() {
+        None | Some("half") => Start::HalfSettled,
+        Some("settled") => Start::Settled,
+        Some("new") => Start::NewLand,
+        Some(other) => return Err(format!("--start {other}: there is half, settled and new")),
+    };
+    Ok(Beginning { start, full: args.number("full", usual.full)?, settlers: args.flag("settlers"), seed: args.number("luck", usual.seed)?, years_before: args.number("before", usual.years_before)? })
+}
+
+pub(crate) fn givens(args: &mut Args) -> Result<Givens, String> {
+    let all = world::all_givens();
+    let mut givens = Givens::default();
+    for change in args.texts("given")? {
+        let (key, value) = change.split_once('=').ok_or(format!("--given {change}: write KEY=VALUE"))?;
+        // The last part of a key is enough where only one has it.
+        let same: Vec<&&Given> = all.iter().filter(|g| g.key == key || g.key.rsplit("::").next() == Some(key)).collect();
+        let given = match same.as_slice() {
+            [one] => one,
+            [] => return Err(unknown("given number", key, all.iter().map(|g| g.key.to_string()))),
+            several => return Err(format!("several are called {key}: {}", several.iter().map(|g| g.key).collect::<Vec<_>>().join(", "))),
+        };
+        let value = numbers(value).filter(|v| v.len() == 1).ok_or(format!("--given {change}: no number"))?[0];
+        givens.set(given.key, value);
+    }
+    Ok(givens)
+}

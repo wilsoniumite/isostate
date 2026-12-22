@@ -1,0 +1,116 @@
+# Glass, cement, paper and board.
+# How these entries are meant is written at the top of `power.toml`.
+
+[[idea]]
+key = "paper_machine"
+branch = "glass_stone"
+year = 1803
+in_use = [["paper"]]
+craft = "paper"
+wikipedia = "Paper machine"
+mark = "unchecked"
+source = "From memory: The Fourdriniers at Frogmore, 1803."
+
+[[idea]]
+key = "cement"
+branch = "glass_stone"
+year = 1825
+in_use = [["lime"], ["clay"]]
+craft = "cement"
+wikipedia = "Portland cement"
+mark = "unchecked"
+source = "From memory: Aspdin's patent, 1824."
+
+[[idea]]
+key = "sheet_glass"
+branch = "glass_stone"
+year = 1832
+in_use = [["glass"]]
+craft = "glass"
+wikipedia = "Cylinder blown sheet glass"
+mark = "unchecked"
+source = "From memory: Chance Brothers, 1832."
+
+[[idea]]
+key = "wood_pulp"
+branch = "glass_stone"
+year = 1854
+after = ["paper_machine"]
+in_use = [["paper"]]
+craft = "paper"
+wikipedia = "Pulp (paper)"
+mark = "unchecked"
+source = "From memory: Soda pulp by Burgess and Watt, about 1854; ground wood by Keller, 1844."
+
+[[idea]]
+key = "ring_kiln"
+branch = "glass_stone"
+year = 1858
+in_use = [["bricks"], ["coal", "firewood", "peat", "brown_coal"]]
+craft = "kilns"
+wikipedia = "Hoffmann kiln"
+mark = "unchecked"
+source = "From memory: Hoffmann, 1858."
+
+[[idea]]
+key = "rotary_kiln"
+branch = "glass_stone"
+year = 1893
+after = ["cement", "ring_kiln"]
+in_use = [["cement"]]
+craft = "kilns"
+wikipedia = "Rotary kiln"
+mark = "unchecked"
+source = "From memory: Ransome's patent of 1885, made to work by Hurry and Seaman about 1893."
+
+[[idea]]
+key = "bottle_machine"
+branch = "glass_stone"
+year = 1903
+in_use = [["bottles", "glass"], ["steel", "cast_iron"]]
+craft = "glass"
+wikipedia = "Glass bottle"
+mark = "unchecked"
+source = "From memory: Owens, 1903."
+
+[[idea]]
+key = "plywood"
+branch = "glass_stone"
+year = 1905
+in_use = [["sawn_timber"], ["furniture", "barrels_boxes"]]
+craft = "wood"
+wikipedia = "Plywood"
+mark = "unchecked"
+source = "From memory: Door panels in Portland, Oregon, 1905; tea chests earlier in Reval."
+
+[[idea]]
+key = "plasterboard"
+branch = "glass_stone"
+year = 1916
+in_use = [["gypsum"], ["paper", "cardboard"]]
+craft = "walls"
+wikipedia = "Drywall"
+mark = "unchecked"
+source = "From memory: Sheetrock by United States Gypsum, 1916."
+
+[[idea]]
+key = "glass_wool"
+branch = "glass_stone"
+year = 1938
+after = ["sheet_glass"]
+in_use = [["glass"], ["electricity"]]
+craft = "glass"
+wikipedia = "Glass wool"
+mark = "unchecked"
+source = "From memory: Owens Corning, 1938."
+
+[[idea]]
+key = "float_glass"
+branch = "glass_stone"
+year = 1959
+after = ["sheet_glass"]
+in_use = [["glass"], ["tin"], ["electricity"]]
+craft = "glass"
+wikipedia = "Float glass"
+mark = "unchecked"
+source = "From memory: Pilkington, 1959."

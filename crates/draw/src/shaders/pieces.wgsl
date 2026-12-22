@@ -1,0 +1,147 @@
+// Houses, trees, carts and all else that is put together from the kit. Equal pieces are one
+// shape, drawn many times: `which` tells the card whose turn it is.
+
+struct Thing {
+    at: vec3<f32>,
+    turn: f32,
+    size: vec3<f32>,
+    // Nothing of it is higher than this: a house that is still rising, or falling in.
+    top: f32,
+    slot: u32,
+    // How far it leans up a slope, for whatever drives along a road.
+    tip: f32,
+    // Snow, drought, chance, two marks: grows with the hills (1), somebody is in (2); and over
+    // them what the rooms are lit with: candles, oil, gas, electric light.
+    more: u32,
+    spare: u32,
+}
+
+@group(2) @binding(0) var<storage, read> slots: array<vec4<f32>>;
+@group(2) @binding(1) var<storage, read> things: array<Thing>;
+
+struct PieceIn {
+    @location(0) at: vec3<f32>,
+    @location(1) face: u32,   // which way it faces, three bytes, and its ink
+    @location(2) which: u32,
+}
+
+struct PieceOut {
+    @builtin(position) spot: vec4<f32>,
+    @location(0) rel: vec3<f32>,
+    @location(1) up: vec3<f32>,
+    @location(2) own: vec3<f32>,
+    @location(3) weather: vec3<f32>,
+    @location(4) @interpolate(flat) ink: u32,
+    @location(5) @interpolate(flat) more: u32,
+}
+
+struct Stood { rel: vec3<f32>, up: vec3<f32>, own: vec3<f32> }
+
+fn turned(p: vec3<f32>, turn: f32, tip: f32) -> vec3<f32> {
+    // First its nose up the slope, which looks toward -z; then round.
+    let a = cos(tip);
+    let b = sin(tip);
+    let q = vec3<f32>(p.x, p.y * a - p.z * b, p.z * a + p.y * b);
+    let c = cos(turn);
+    let s = sin(turn);
+    return vec3<f32>(q.x * c + q.z * s, q.y, q.z * c - q.x * s);
+}
+
+fn stand_piece(in: PieceIn) -> Stood {
+    let t = things[in.which];
+    let s = slots[t.slot];
+    var size = t.size;
+    if ((t.more & 0x1000000u) != 0u) { size.y = size.y * scene.bounce.w; }
+    var own = in.at * size;
+    own.y = min(own.y, t.top);
+    let up = unpack4x8snorm(in.face).xyz;
+    var out: Stood;
+    out.own = own;
+    out.up = turned(normalize(up / max(size, vec3<f32>(1e-3)) + vec3<f32>(0.0, 1e-6, 0.0)), t.turn, t.tip);
+    out.rel = turned(own, t.turn, t.tip) + vec3<f32>(s.x + t.at.x, s.y + t.at.y * scene.bounce.w, s.z + t.at.z);
+    return out;
+}
+
+@vertex
+fn stand(in: PieceIn) -> PieceOut {
+    let t = things[in.which];
+    let p = stand_piece(in);
+    var out: PieceOut;
+    out.spot = look.to_window * vec4<f32>(p.rel, 1.0);
+    out.rel = p.rel;
+    out.up = p.up;
+    out.own = p.own;
+    out.weather = vec3<f32>(f32(t.more & 0xFFu), f32((t.more >> 8u) & 0xFFu), f32((t.more >> 16u) & 0xFFu)) / 255.0;
+    out.ink = in.face >> 24u;
+    out.more = t.more;
+    // A thing before the line of a cut is taken away whole. No house is sliced in two, and a
+    // winding tower stays over its own shaft.
+    if (behind_cut(vec3<f32>(s_of(t).x, 0.0, s_of(t).y)) < -14.0) { out.spot = vec4<f32>(0.0, 0.0, -1.0, 1.0); }
+    return out;
+}
+
+fn s_of(t: Thing) -> vec2<f32> {
+    let s = slots[t.slot];
+    return vec2<f32>(s.x + t.at.x, s.z + t.at.z);
+}
+
+@vertex
+fn stand_in_sun(in: PieceIn) -> @builtin(position) vec4<f32> {
+    let t = things[in.which];
+    if (behind_cut(vec3<f32>(s_of(t).x, 0.0, s_of(t).y)) < -14.0) { return vec4<f32>(0.0, 0.0, -1.0, 1.0); }
+    return look.to_window * vec4<f32>(stand_piece(in).rel, 1.0);
+}
+
+@fragment
+fn paint(in: PieceOut) -> @location(0) vec4<f32> {
+    let row = palette.pieces[in.ink];
+    let n = normalize(in.up);
+    let night = scene.sunlight.w;
+    var col = mix(row.now.rgb, row.dry.rgb, in.weather.y);
+    var light = row.dry.w;
+    let glass = in.ink == 16u || in.ink == 17u;
+    if (glass) { col = palette.pieces[16].now.rgb; light = palette.pieces[16].dry.w; }
+    // No two neighbours are quite the same shade.
+    col = col * (0.965 + 0.07 * in.weather.z);
+    // Where a thing meets the ground less light comes in.
+    col = col * mix(0.80, 1.0, smoothstep(0.0, 2.6, in.own.y));
+    col = col * (1.0 - 0.10 * scene.air.x);
+    col = snowed(col, row.now.w, n, in.weather.x);
+
+    var out = lit(col, n, in.rel);
+    if (light > 0.0) {
+        let eye = normalize(in.rel);
+        let mirror = reflect(eye, n);
+        let sky = pow(1.0 - clamp(-dot(eye, n), 0.0, 1.0), 3.0) * 0.6 + 0.12;
+        out = mix(out, scene.haze.rgb, light * sky * (1.0 - in.weather.x * 0.5));
+        out = out + scene.sunlight.rgb * pow(max(dot(mirror, scene.sun.xyz), 0.0), 40.0) * light * 0.5;
+    }
+    if (light < 0.0) {
+        // Fire and lamps shine by themselves, by day as well.
+        out = mix(out, row.now.rgb * 1.5, mix(0.75, 1.0, night));
+    }
+    if (glass && night > 0.0) {
+        // Behind some windows somebody is up. Which ones is the window's own chance.
+        let pane = floor(in.own / vec3<f32>(5.5, 6.5, 5.5));
+        let awake = hash(vec2<f32>(pane.x * 7.0 + pane.z * 3.0 + 400.0, pane.y * 5.0 + floor(in.weather.z * 255.0) + 40.0));
+        let home = (in.more & 0x2000000u) != 0u;
+        // Where light is dear few sit up by it, and what they have is small and red.
+        let by = (in.more >> 26u) & 3u;
+        let lamps = palette.pieces[17].now.rgb;
+        var share = 0.18;
+        var shine = lamps * vec3<f32>(0.42, 0.27, 0.16);
+        if (by == 1u) { share = 0.30; shine = lamps * vec3<f32>(0.62, 0.46, 0.30); }
+        if (by == 2u) { share = 0.45; shine = lamps * vec3<f32>(0.85, 0.76, 0.58); }
+        if (by == 3u) { share = 0.58; shine = lamps; }
+        if (in.ink == 17u || (home && awake > 1.0 - share)) {
+            out = mix(out, shine * mix(0.95, 1.35, awake), night * 0.92);
+        }
+    }
+    return vec4<f32>(hazy(out, in.rel), blur_of(in.rel));
+}
+
+// The chosen thing on its own, for the line that is drawn round it.
+@fragment
+fn mark(in: PieceOut) -> @location(0) vec4<f32> {
+    return vec4<f32>(1.0, 0.0, 0.0, 1.0);
+}

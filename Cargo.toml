@@ -1,0 +1,65 @@
+[workspace]
+resolver = "3"
+members = ["crates/*"]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+[workspace.dependencies]
+# Our own parts, from the bottom up. A part may use only what stands above it here.
+base = { path = "crates/base" }
+facts = { path = "crates/facts" }
+matter = { path = "crates/matter" }
+planet = { path = "crates/planet" }
+land = { path = "crates/land" }
+ways = { path = "crates/ways" }
+books = { path = "crates/books" }
+market = { path = "crates/market" }
+board = { path = "crates/board" }
+cost = { path = "crates/cost" }
+people = { path = "crates/people" }
+works = { path = "crates/works" }
+fields = { path = "crates/fields" }
+trade = { path = "crates/trade" }
+building = { path = "crates/building" }
+towns = { path = "crates/towns" }
+banks = { path = "crates/banks" }
+state = { path = "crates/state" }
+knowing = { path = "crates/knowing" }
+world = { path = "crates/world" }
+record = { path = "crates/record" }
+game = { path = "crates/game" }
+kit = { path = "crates/kit" }
+scene = { path = "crates/scene" }
+draw = { path = "crates/draw" }
+ui = { path = "crates/ui" }
+views = { path = "crates/views" }
+screens = { path = "crates/screens" }
+sound = { path = "crates/sound" }
+
+# Other people's.
+serde = { version = "1.0.230", features = ["derive", "rc"] }
+postcard = { version = "1.1", default-features = false, features = ["use-std"] }
+lz4_flex = "0.14"
+toml = "1.2"
+rayon = "1.12"
+# No machine-specific shortcuts: the same sum must come out on every computer.
+libm = { version = "0.2.16", default-features = false }
+wgpu = "31"
+winit = "0.30"
+pollster = "1.0"
+glam = { version = "0.34", features = ["bytemuck"] }
+bytemuck = { version = "1.25", features = ["derive"] }
+cosmic-text = "0.19"
+taffy = "0.17"
+kira = "0.12"
+png = "0.18"
+
+[profile.dev]
+opt-level = 1
+[profile.dev.package."*"]
+opt-level = 3
+[profile.release]
+debug = "line-tables-only"

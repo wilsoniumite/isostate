@@ -1,0 +1,94 @@
+//! The lines of this part on the board: one for everything planned or rising, so that
+//! founders see what is on its way, and one for every company and menders' yard.
+
+use crate::company::{Company, Standing};
+use crate::menders::Menders;
+use crate::project::{Phase, Project};
+use crate::Building;
+use base::*;
+use board::{Board, Night, ProjectLine, ProjectState, ProjectWhat};
+
+impl Building {
+    pub(crate) fn write_lines(&self, night: &Night, board: &mut Board) {
+        let there = board.projects.len();
+        let all = self.next.max(1) as usize;
+        if there < all { board.projects.grow_to(all, blank()); }
+        let new = (there..all).map(ProjectId::new);
+        let changed = self.live.iter().filter(|p| p.fresh).map(|p| p.id).chain(self.fresh.iter().copied()).filter(|id| id.index() < there);
+        for id in new.chain(changed) {
+            if let Some(line) = self.line_of(night, id) { board.projects[id] = line; }
+        }
+    }
+
+    fn line_of(&self, night: &Night, id: ProjectId) -> Option<ProjectLine> {
+        if let Some(p) = self.project(id) { return Some(of_project(night, p)); }
+        if let Some(a) = self.past.get(&id) { return Some(a.line()); }
+        if let Some(c) = self.companies.iter().find(|c| c.id == id) { return Some(of_company(c)); }
+        self.menders.iter().find(|m| m.id == id).map(of_menders)
+    }
+}
+
+/// The line of number 0, and of anything that left no trace.
+fn blank() -> ProjectLine {
+    ProjectLine {
+        key: key_of("building"),
+        for_whom: Party::Nobody,
+        town: TownId(0),
+        what: ProjectWhat::Net { build: BuildId(0), km: 0.0 },
+        site: None,
+        since: Day::FIRST,
+        ready: Day::FIRST,
+        share_done: 1.0,
+        bill: Coin::NONE,
+        a_year: Coin::NONE,
+        hands: 0.0,
+        state: ProjectState::Finished,
+    }
+}
+
+fn of_project(night: &Night, p: &Project) -> ProjectLine {
+    let hours: f64 = p.jobs.iter().map(|j| j.a_day).sum();
+    // Nobody can say when a court is done or a lender found; a plan is taken to need a
+    // quarter of a year before its first spade.
+    let waits = if matches!(p.phase, Phase::Rising | Phase::Ending(_)) { 0.0 } else { 13.0 };
+    ProjectLine {
+        key: p.key,
+        for_whom: p.plan.for_whom,
+        town: p.town,
+        what: p.plan.what.clone(),
+        site: p.site(),
+        since: p.since,
+        ready: night.day + ((p.weeks_left() + waits) * 7.0) as i32,
+        share_done: p.share_done() as f32,
+        bill: Coin::from_f64(p.bill),
+        a_year: p.plan.a_year,
+        hands: (hours / cost::usual_day(night.givens).max(1.0)) as f32,
+        state: p.state(),
+    }
+}
+
+fn of_company(c: &Company) -> ProjectLine {
+    ProjectLine {
+        key: c.key,
+        for_whom: c.party(),
+        town: c.town,
+        what: c.first.clone(),
+        site: None,
+        since: c.since,
+        ready: c.since,
+        // A company that still looks for its coin is a line that is only planned.
+        share_done: if c.standing == Standing::Raising { 0.0 } else { 1.0 },
+        bill: Coin::from_f64(c.laid_out.max(c.next.as_ref().map_or(0.0, |l| l.cost))),
+        a_year: Coin::NONE,
+        hands: 0.0,
+        state: match c.standing {
+            Standing::Raising => ProjectState::Waiting,
+            Standing::Running => ProjectState::Finished,
+            Standing::Folded => ProjectState::GivenUp,
+        },
+    }
+}
+
+fn of_menders(m: &Menders) -> ProjectLine {
+    ProjectLine { key: m.key, for_whom: Party::Project(m.id), town: m.town, since: m.since, bill: Coin::from_f64(m.a_year), ..blank() }
+}

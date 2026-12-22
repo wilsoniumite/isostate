@@ -1,0 +1,256 @@
+//! The council of a town (design page 12, "Towns").
+//!
+//! It stands where a town can pay for one. Once a month, on a day drawn for it, it meets:
+//! it writes down what there is to do, asks the government for what the law has everybody
+//! pay, and sets the rate at what the rest costs. Once a year it thinks of building.
+
+use crate::{
+    State, build,
+    chores::{self, Reach},
+    given::*,
+    hall::{self, Hall},
+    laws::InForce,
+    roads, services,
+    sums::{self, MONTH, There},
+};
+use base::*;
+use board::{CouncilLine, Look, Tray};
+use books::Why;
+use facts::Task;
+use serde::{Deserialize, Serialize};
+
+#[derive(Clone, Debug, Default, Serialize, Deserialize)]
+pub(crate) struct Council {
+    pub hall: Hall,
+    pub stands: bool,
+    /// The rate, as a share of what the rooms, farms and works of the town are worth in rent.
+    pub rate: f64,
+    /// What that is laid on, in pounds a year.
+    pub base: f64,
+    /// Pounds a year that the government owes it for what the law asks of it.
+    pub grant: f64,
+    /// Metres of street, measured once a year.
+    pub streets_m: f64,
+    /// Which roads are mended this month, and by how much.
+    pub roads: Vec<(LinkId, f64)>,
+    pub lamp: Option<GoodId>,
+    pub shown: Shown,
+    /// Whether it was short of money when it last met, so that it is told once.
+    pub short: bool,
+}
+
+/// How well the town is served, 1 being all it needs.
+#[derive(Clone, Copy, Debug, Default, Serialize, Deserialize)]
+pub(crate) struct Shown { pub water: f32, pub drains: f32, pub schools: f32, pub beds: f32, pub poor_beds: f32, pub parks_m2: i64 }
+
+impl Council {
+    pub fn new(look: &Look, t: TownId) -> Council {
+        // Before the town is on the board it goes by its number.
+        let key = look.board.towns.get(t).map_or_else(|| key_of("council").and(t.0 as u64), |l| l.key.and(12));
+        Council { hall: Hall::new(Party::Council(t), key, t), ..Council::default() }
+    }
+
+    pub fn line(&self) -> CouncilLine {
+        CouncilLine {
+            stands: self.stands,
+            // Filled in by whoever has the books at hand.
+            coin: Coin::NONE,
+            rate: self.rate as f32,
+            water: self.shown.water,
+            drains: self.shown.drains,
+            lamps: self.lamp,
+            schools: self.shown.schools,
+            beds: self.shown.beds,
+            parks_m2: self.shown.parks_m2,
+            public: self.hall.places.iter().map(|p| (p.build, p.site, p.built)).collect(),
+        }
+    }
+}
+
+/// What a town adds to what a group pays and gets.
+pub(crate) fn there(s: &State, look: &Look, t: TownId) -> There {
+    let c = s.councils.get(t).filter(|c| c.stands);
+    There {
+        bare: s.bare.get(t).copied().filter(|b| *b > 0.0).unwrap_or(s.wide.bare),
+        room: sums::room(look, t).unwrap_or(0.0),
+        rate: c.map_or(0.0, |c| c.rate),
+        parish: c.is_some(),
+        beds: c.map_or(0.0, |c| c.shown.poor_beds as f64),
+    }
+}
+
+/// What the rate is laid on in a town: its rooms, its farmland and the ground of its works.
+fn base_of(s: &State, look: &Look, t: TownId) -> f64 {
+    let rooms = s.sums.town(t).rooms * sums::room(look, t).unwrap_or(0.0);
+    rooms + s.sums.farms.get(t).copied().unwrap_or(0.0) + s.works_ground.get(t).copied().unwrap_or(0.0)
+}
+
+/// A council plans for those who live in the town itself. Whoever lives on its land sells
+/// here and sends his children to its school, and digs a well of his own.
+fn reach(s: &State, look: &Look, t: TownId, c: &Council, force: &InForce) -> Reach {
+    let line = &look.board.towns[t];
+    let sum = s.sums.town(t);
+    let people = line.people as f64;
+    // Everybody was counted together, so the town has its part of what they live on by heads.
+    let of_town = people / (line.everybody() as f64).max(1.0);
+    let learnt = look.board.effects.times(Some(t), "deaths.crowding", None).clamp(0.0, 1.0);
+    // The law says when school ends.
+    let pupils = if force.school_to > 0.0 { chores::children(look, t, look.given(&SCHOOL_FROM), force.school_to) } else { 0.0 };
+    Reach {
+        people,
+        income: sum.income * of_town,
+        pupils,
+        students: s.students.get(t).copied().unwrap_or(0.0),
+        paupers: sum.hungry,
+        streets_m: c.streets_m,
+        dues: 0.0,
+        know_why: 1.0 - learnt,
+    }
+}
+
+/// Every town on the board has a council in the books, standing or not.
+pub(crate) fn keep_up(s: &mut State, look: &Look) {
+    for t in (s.councils.len()..look.board.towns.len()).map(TownId::new) { s.councils.add(Council::new(look, t)); }
+}
+
+/// The councils whose days it is.
+pub(crate) fn today(s: &mut State, look: &Look, tray: &mut Tray, force: &InForce) {
+    for (t, line) in look.board.towns_alive() {
+        let meets = look.turn(line.key, MONTH, "the council meets");
+        let thinks = look.turn(line.key, calendar::DAYS_IN_YEAR, "the council thinks of building");
+        // Taken out while it is at work, so that it can look at everything else.
+        let mut c = std::mem::take(&mut s.councils[t]);
+        c.hall.fade();
+        if meets { meet(s, &mut c, look, tray, force, t); }
+        if c.stands {
+            if thinks { year(s, &mut c, look, force, t); }
+            c.hall.to_market(look, tray);
+            let roads = std::mem::take(&mut c.roads);
+            c.hall.work(look, tray, &roads);
+            c.roads = roads;
+        }
+        s.councils[t] = c;
+    }
+}
+
+fn meet(s: &mut State, c: &mut Council, look: &Look, tray: &mut Tray, force: &InForce, t: TownId) {
+    if let Some(bare) = sums::bare_living(look, t) {
+        s.bare.grow_to(look.board.towns.len(), 0.0);
+        s.bare[t] = bare;
+    }
+    // Before the first round of counting is over nobody knows what the town could pay.
+    if s.sums.heads() <= 0.0 { return; }
+    c.base = base_of(s, look, t);
+    // The rate is laid on one thing at one height, and everything else follows from that.
+    let could = sums::most(look, &[(c.base, 1.0)]);
+    // A council that could not even pay its clerk is none. One that stands is given up only
+    // when it can pay but half of him.
+    let Some(clerk) = hall::a_year_of(look, t, Task::Clerking) else { return };
+    let stands = could > if c.stands { clerk / 2.0 } else { clerk * 2.0 };
+    if stands != c.stands { change(c, look, tray, t, stands); }
+    if !c.stands { return; }
+    c.hall.ask_for_purse(look, tray);
+    c.hall.forget_ruins(look);
+    c.hall.forget_lost(look);
+
+    let reach = reach(s, look, t, c, force);
+    let roads = roads::mending(&s.roads, look, t);
+    // What is taken over the counter counts beside the rate. What the law asks for is paid
+    // by all and does not have to be found here.
+    let sold: f64 = c.hall.sold.iter().map(|x| x.1 * 12.0 * hall::price(look, t, x.0).unwrap_or(0.0)).sum();
+    // Roofs come before anything that is done under them.
+    let mending = c.hall.mending(look);
+    let means = could + sold - mending;
+    chores::plan(&mut c.hall, look, force, &reach, &roads, means);
+    c.roads = roads.links;
+    c.lamp = c.hall.places.iter().find(|p| services::SERVICES[p.service as usize].key == "lamps").and_then(|p| chores::lamp_light(look, t, p.size)).map(|l| l.0);
+
+    // What the government owes it: the chores the law asks for, what it still pays on houses
+    // built for them, and what it saves for the next.
+    let saving = build::saving(&c.hall, look);
+    let of_wish = c.hall.wish.as_ref().map_or(0.0, |w| w.paid);
+    let law_loans = law_loans(c, look, force);
+    c.grant = c.hall.of_law + law_loans + saving * of_wish;
+    // What it must find itself in a year: its other chores, the menders, what it pays on other
+    // loans, the poor, a chest for some months, and what it saves for.
+    let loans = (c.hall.debts(look.books) - law_loans).max(0.0);
+    let chest = c.hall.need / 12.0 * look.given(&IN_HAND) - c.hall.coin(look);
+    let need = c.hall.need - c.hall.of_law + mending + loans + c.hall.spent.of(Why::Relief) + chest + saving * (1.0 - of_wish);
+    let wants = sums::level(look, &[(c.base, 1.0)], need);
+    c.rate += (wants - c.rate) * look.given(&MOVES);
+
+    build::start(&mut c.hall, look, tray, force, &reach);
+    let month = MONTH as f64 / calendar::DAYS_IN_YEAR as f64;
+    let me = Party::Council(t);
+    if let Some(purse) = c.hall.purse {
+        // The farms of the town pay in one sum, from one purse.
+        let farms = s.sums.farms.get(t).copied().unwrap_or(0.0) * sums::brings(look, c.rate) * month;
+        if let Some(theirs) = look.books.purses_of(Party::Farms(t)).first() {
+            s.slips.pay(tray, look.day, me, [*theirs, purse], farms, Why::Tax, 0.0);
+        }
+        if let Some(theirs) = s.hall.purse {
+            s.slips.pay(tray, look.day, Party::State, [theirs, purse], c.grant * month * s.able, Why::PublicPay, 0.0);
+        }
+    }
+    show(c, look, force, &reach);
+    let short = c.hall.cut > 0;
+    if short && !c.short { crate::treasury::tell_short(look, tray, Some(t), c.hall.cut); }
+    c.short = short;
+}
+
+fn change(c: &mut Council, look: &Look, tray: &mut Tray, t: TownId, stands: bool) {
+    c.stands = stands;
+    if stands {
+        c.streets_m = streets(look, t);
+    } else {
+        // Whoever worked for it is let go. Its houses stay where they are, and nobody minds
+        // them.
+        for p in c.hall.posts.drain(..) { tray.book(c.hall.who, crate::slips::NO_ANSWER, books::BookAct::End { deal: p.deal }); }
+        c.hall.chores.clear();
+        c.rate = 0.0;
+        c.grant = 0.0;
+        c.shown = Shown::default();
+    }
+    tray.tell(board::Happening {
+        day: look.day,
+        what: board::What::LawChanged,
+        of: vec![board::Thing::Town(t)],
+        at: look.board.towns.get(t).map(|l| l.middle),
+        said: Said::new(if stands { "state.council.begins" } else { "state.council.ends" }).with(Arg::Town(t)),
+        because: Some(Said::new(if stands { "state.because.can_pay" } else { "state.because.cannot_pay" })),
+        weight: 0.5,
+    });
+}
+
+fn year(s: &State, c: &mut Council, look: &Look, force: &InForce, t: TownId) {
+    c.streets_m = streets(look, t);
+    for p in &mut c.hall.places { build::look_after(p, look, t); }
+    let reach = reach(s, look, t, c, force);
+    build::think(&mut c.hall, look, force, &reach);
+}
+
+/// Pounds a year still paid back on houses that the law asked for.
+fn law_loans(c: &Council, look: &Look, force: &InForce) -> f64 {
+    let lent = 1.0 - look.given(&PUT_UP);
+    let owing = |p: &&hall::Place| ((look.day.year() - p.built as i32) as f64) < look.given(&PAYS_BACK);
+    c.hall.places.iter().filter(owing).map(|p| build::by_the_year(look, p.cost * lent) * services::SERVICES[p.service as usize].paid(force)).sum()
+}
+
+fn streets(look: &Look, t: TownId) -> f64 {
+    look.land.streets.rows().iter().filter(|x| x.town == t && x.gone.is_none()).map(|x| x.line.length_m()).sum()
+}
+
+fn show(c: &mut Council, look: &Look, force: &InForce, reach: &Reach) {
+    let met = |service: &str| chores::met(look, &c.hall, service, force, reach) as f32;
+    let parks: f64 = c.hall.places.iter().filter(|p| services::SERVICES[p.service as usize].key == "park").map(|p| look.facts.builds[p.build].yard_m2 * p.size).sum();
+    c.shown = Shown {
+        water: met("water"),
+        drains: met("drains"),
+        // Of all children the law sends to school, those with a desk and a teacher that
+        // everybody pays for.
+        schools: met("school") * force.school_paid.clamp(0.0, 1.0) as f32,
+        beds: met("hospital"),
+        poor_beds: met("workhouse"),
+        parks_m2: parks as i64,
+    };
+}

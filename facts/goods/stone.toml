@@ -1,0 +1,1667 @@
+# Stone, clay, lime, cement, glass: the goods, the ways of making them and the plants.
+#
+# HOW THE NUMBERS ARE RECKONED in stone.toml, fuel.toml, metal.toml and chemical.toml.
+#
+# Hours      are those of people who know the work and do it every day. `hauling` holds
+#            hewing, shovelling and splitting, which weight and distance do not give;
+#            what is carried stands in `moves`. No clerking is written: it follows from
+#            what a place handles. What is minded whatever is made stands in the plant's
+#            `crew`. "Reckoned" in a source line says from what output a man and shift.
+#            A shift is ten hours at work before 1900 and eight after.
+# moves      are tonnes, level metres with a barrow, and metres up. The level metres are hours,
+#            the metres up are power, whoever gives it. A metre on rails
+#            underground counts as a tenth of a metre, because a tub on rails takes about
+#            a tenth of the push of a barrow.
+# takes      A fuel that also does the chemistry (coke in a blast furnace) stands under
+#            `takes` with all that is burnt. Elsewhere the heat is `heat_mj`: heat in the
+#            fuel as bought, with what the furnace loses.
+# weights    What goes in comes out as goods or as waste. Where a product is heavier than
+#            the goods that went in, the source line says what came from air or water.
+# digging    is written for the ordinary grade and for 100 m of shaft or 15 m of open pit.
+#            `dug` says the grade where it is another. Powder is worn, and a way without it
+#            is open to everybody: `matter` reckons how much longer that takes.
+#            Recipes give a tonne of clean ore, as the land counts it. A helper (rock
+#            drill, steam shovel, dump truck) takes its share of the hauling.
+# asks       Walls, roofs, windows, linings and insulation are asked for by the square
+#            metre, beams, boilers and ropes by the one, vessels by the one too: a vat
+#            holds 10 cubic metres, a tank 50, a pressure vessel 20 (facts/ask/parts.toml).
+# 1750       Whatever was known then can be begun with land and hands: a way marked
+#            `at_home` takes no plant and nothing that was bought from a smith.
+
+# ================================================================ dug
+
+[[good]]
+key = "building_stone"
+family = "stone"
+weight_kg = 1000
+bulk_m3 = 0.6
+travels = "loose"
+wikipedia = "Dimension stone"
+mark = "unchecked"
+source = "sandstone and granite, 2.3 to 2.7 t a cubic metre, piled with gaps"
+
+[[good]]
+key = "clay"
+family = "stone"
+weight_kg = 1000
+bulk_m3 = 0.6
+travels = "loose"
+wikipedia = "Clay"
+mark = "unchecked"
+source = "damp clay as dug, 1.7 t a cubic metre when tipped"
+
+[[good]]
+key = "limestone"
+family = "stone"
+weight_kg = 1000
+bulk_m3 = 0.65
+travels = "loose"
+wikipedia = "Limestone"
+mark = "unchecked"
+source = "broken stone, 1.5 t a cubic metre; about 95 in a hundred carbonate"
+
+[[good]]
+key = "gypsum"
+family = "stone"
+weight_kg = 1000
+bulk_m3 = 0.7
+travels = "loose"
+wikipedia = "Gypsum"
+mark = "unchecked"
+source = "broken, 1.4 t a cubic metre"
+
+[[good]]
+key = "sand_gravel"
+family = "stone"
+weight_kg = 1000
+bulk_m3 = 0.62
+travels = "loose"
+wikipedia = "Construction aggregate"
+mark = "unchecked"
+source = "loose, 1.6 t a cubic metre"
+
+[[good]]
+key = "quartz_sand"
+family = "stone"
+weight_kg = 1000
+bulk_m3 = 0.65
+travels = "loose"
+wikipedia = "Silica sand"
+mark = "unchecked"
+source = "washed white sand, 98 in a hundred quartz"
+
+[[good]]
+key = "slate_stone"
+family = "ore"
+weight_kg = 1000
+bulk_m3 = 0.55
+travels = "loose"
+wikipedia = "Slate"
+mark = "unchecked"
+source = "blocks fit for splitting, waste already left at the quarry"
+
+[[good]]
+key = "fireclay"
+family = "ore"
+weight_kg = 1000
+bulk_m3 = 0.6
+travels = "loose"
+wikipedia = "Fire clay"
+mark = "unchecked"
+source = "from under coal seams, stands about 1,600 C"
+
+[[good]]
+key = "china_clay"
+family = "ore"
+weight_kg = 1000
+bulk_m3 = 0.8
+travels = "sacks"
+wikipedia = "Kaolinite"
+mark = "unchecked"
+source = "washed and dried"
+
+[[recipe]]
+key = "building_stone.gathered"
+makes = { building_stone = 1.0 }
+hours = { hauling = 9.0 }
+moves = [{ tonnes = 1.0, along_m = 200, up_m = 2 }]
+at_home = true
+mark = "unchecked"
+source = "field stone and loose blocks prised out with bars and wooden wedges; reckoned at about a tonne a day"
+
+[[recipe]]
+key = "building_stone.quarry"
+makes = { building_stone = 1.0 }
+hours = { hauling = 4.5, tending = 1.0, judging = 0.2 }
+moves = [{ tonnes = 1.6, along_m = 60, up_m = 4 }]
+craft = "mason"
+plant = "quarry"
+runs_a_year = 1000
+wears = { explosives = 0.0001, tools = 0.0004 }
+joins = true
+mark = "unchecked"
+source = "drilled by hand, split with plug and feathers, squared roughly; reckoned at 1.7 t a man and shift. 0.6 t of spalls to the tip"
+
+[[recipe]]
+key = "building_stone.sawn"
+makes = { building_stone = 1.0 }
+hours = { hauling = 0.6, tending = 0.7, judging = 0.05 }
+moves = [{ tonnes = 1.4, along_m = 100, up_m = 5 }]
+craft = "mason"
+power_kwh = 25
+asks = { edge_saw = 0.02 }
+plant = "quarry"
+runs_a_year = 4000
+wears = { tools = 0.0004 }
+water_m3 = 0.5
+knows = ["cemented_carbide"]
+joins = true
+mark = "unchecked"
+source = "cut from the face with wire and chain saws; reckoned at 6 t a man and shift"
+
+[[recipe]]
+key = "clay.dug"
+makes = { clay = 1.0 }
+hours = { hauling = 1.0 }
+moves = [{ tonnes = 1.0, along_m = 40, up_m = 2 }]
+at_home = true
+mark = "unchecked"
+source = "spade work: 5 to 6 cubic metres of clay a day loosened and lifted"
+
+[[recipe]]
+key = "clay.pit"
+makes = { clay = 1.0 }
+hours = { hauling = 0.7, tending = 0.05 }
+moves = [{ tonnes = 1.05, along_m = 80, up_m = 6 }]
+craft = "labourer"
+plant = "quarry"
+runs_a_year = 4000
+wears = { tools = 0.0001 }
+joins = true
+mark = "unchecked"
+source = "a stepped pit beside the kiln; reckoned at 10 t a man and shift loosened and loaded"
+
+[[recipe]]
+key = "limestone.gathered"
+makes = { limestone = 1.0 }
+hours = { hauling = 6.0 }
+moves = [{ tonnes = 1.0, along_m = 100, up_m = 2 }]
+at_home = true
+mark = "unchecked"
+source = "loose and frost-broken stone taken with bar and hammer"
+
+[[recipe]]
+key = "limestone.quarry"
+makes = { limestone = 1.0 }
+hours = { hauling = 2.2, tending = 0.25, judging = 0.05 }
+moves = [{ tonnes = 1.1, along_m = 80, up_m = 6 }]
+craft = "miner"
+power_kwh = 1.5
+plant = "quarry"
+runs_a_year = 2500
+wears = { explosives = 0.00015, tools = 0.0002 }
+joins = true
+mark = "unchecked"
+source = "holes by hammer, black powder 150 g a tonne, broken and loaded by hand; reckoned at 4 t a man and shift. Power is for breaking"
+
+[[recipe]]
+key = "gypsum.quarry"
+makes = { gypsum = 1.0 }
+hours = { hauling = 1.8, tending = 0.25, judging = 0.05 }
+moves = [{ tonnes = 1.2, along_m = 80, up_m = 6 }]
+craft = "miner"
+power_kwh = 1.0
+plant = "quarry"
+runs_a_year = 2500
+wears = { explosives = 0.0001, tools = 0.0002 }
+joins = true
+mark = "unchecked"
+source = "softer than limestone, otherwise its kin"
+
+[[recipe]]
+key = "gypsum.shaft"
+makes = { gypsum = 1.0 }
+hours = { hauling = 2.4, tending = 0.8, judging = 0.1 }
+moves = [{ tonnes = 1.05, along_m = 60, up_m = 100 }]
+craft = "miner"
+power_kwh = 4
+plant = "shaft_mine"
+runs_a_year = 6000
+wears = { explosives = 0.00015, tools = 0.0002, timber = 0.002 }
+mark = "unchecked"
+source = "rooms and pillars in a dry thick bed; reckoned from limestone and rock salt"
+
+[[recipe]]
+key = "gypsum.from_acid"
+makes = { gypsum = 1.0 }
+takes = { sulphuric_acid = 0.62, limestone = 0.66 }
+hours = { tending = 1.2, hauling = 0.2 }
+moves = [{ tonnes = 1.3, along_m = 50, up_m = 3 }]
+craft = "chemist"
+power_kwh = 15
+plant = "acid_works"
+runs_a_year = 6000
+water_m3 = 0.4
+knows = ["lead_chamber_acid"]
+joins = true
+mark = "worked_out"
+source = "H2SO4 + CaCO3 gives CaSO4.2H2O: 0.57 and 0.58 t in theory; the way for a land without gypsum. Loses carbon dioxide, gains water"
+
+[[recipe]]
+key = "sand_gravel.dug"
+makes = { sand_gravel = 1.0 }
+hours = { hauling = 0.6 }
+moves = [{ tonnes = 1.0, along_m = 40, up_m = 2 }]
+at_home = true
+mark = "unchecked"
+source = "loose stuff, shovelled only: 15 to 18 t a day"
+
+[[recipe]]
+key = "sand_gravel.pit"
+makes = { sand_gravel = 1.0 }
+hours = { hauling = 0.45, tending = 0.05 }
+moves = [{ tonnes = 1.1, along_m = 80, up_m = 5 }]
+craft = "labourer"
+power_kwh = 1.5
+plant = "quarry"
+runs_a_year = 6000
+wears = { tools = 0.0001 }
+water_m3 = 0.5
+mark = "unchecked"
+source = "dug, screened and washed"
+
+[[recipe]]
+key = "sand_gravel.crushed"
+makes = { sand_gravel = 1.0 }
+takes = { building_stone = 1.05 }
+hours = { tending = 0.15, hauling = 0.1 }
+moves = [{ tonnes = 1.05, along_m = 40, up_m = 6 }]
+craft = "machine_hand"
+power_kwh = 4
+plant = "quarry"
+runs_a_year = 20000
+wears = { steel = 0.0002 }
+knows = ["rotary_engine"]
+joins = true
+mark = "unchecked"
+source = "jaw and cone crushers, 3 to 5 kWh a tonne from half a metre to 20 mm"
+
+[[recipe]]
+key = "sand_gravel.slag"
+makes = { sand_gravel = 1.0 }
+takes = { slag = 1.03 }
+hours = { tending = 0.15, hauling = 0.3 }
+moves = [{ tonnes = 1.03, along_m = 80, up_m = 4 }]
+craft = "labourer"
+power_kwh = 3
+plant = "quarry"
+runs_a_year = 10000
+joins = true
+mark = "unchecked"
+source = "blast furnace slag broken for road stone and ballast"
+
+[[recipe]]
+key = "quartz_sand.dug"
+makes = { quartz_sand = 1.0 }
+hours = { hauling = 1.6 }
+moves = [{ tonnes = 1.4, along_m = 60, up_m = 2 }]
+at_home = true
+water_m3 = 2
+mark = "unchecked"
+source = "white sand picked out and washed in a trough"
+
+[[recipe]]
+key = "quartz_sand.pit"
+makes = { quartz_sand = 1.0 }
+hours = { hauling = 0.6, tending = 0.2 }
+moves = [{ tonnes = 1.3, along_m = 80, up_m = 5 }]
+craft = "labourer"
+power_kwh = 3
+plant = "quarry"
+runs_a_year = 4000
+wears = { tools = 0.0001 }
+water_m3 = 3
+mark = "unchecked"
+source = "dug, washed, sorted by size"
+
+[[recipe]]
+key = "quartz_sand.stamped"
+makes = { quartz_sand = 1.0 }
+takes = { building_stone = 1.25 }
+hours = { tending = 1.5, hauling = 0.5 }
+moves = [{ tonnes = 1.25, along_m = 30, up_m = 4 }]
+craft = "machine_hand"
+heat_mj = 1500
+heat_c = 700
+power_kwh = 35
+plant = "quarry"
+runs_a_year = 1500
+wears = { cast_iron = 0.002 }
+water_m3 = 2
+joins = true
+mark = "unchecked"
+source = "sandstone or flint made brittle in a fire, stamped and washed: the way where no white sand lies"
+
+[[recipe]]
+key = "slate_stone.quarry"
+makes = { slate_stone = 1.0 }
+hours = { hauling = 9.0, tending = 1.5, judging = 0.5 }
+moves = [{ tonnes = 8.0, along_m = 30, up_m = 8 }]
+craft = "mason"
+plant = "quarry"
+runs_a_year = 400
+wears = { explosives = 0.0008, tools = 0.001 }
+mark = "unchecked"
+source = "seven tonnes of waste for one of block fit to split, as in the large Welsh quarries; along on rails"
+
+[[recipe]]
+key = "slate_stone.gathered"
+makes = { slate_stone = 1.0 }
+hours = { hauling = 22.0 }
+moves = [{ tonnes = 3.0, along_m = 40, up_m = 3 }]
+at_home = true
+mark = "unchecked"
+source = "from outcrops with bars and wedges"
+
+[[recipe]]
+key = "fireclay.dug"
+makes = { fireclay = 1.0 }
+hours = { hauling = 2.5 }
+moves = [{ tonnes = 1.3, along_m = 60, up_m = 3 }]
+at_home = true
+mark = "unchecked"
+source = "at the outcrop of a seam; stiffer than brick clay"
+
+[[recipe]]
+key = "fireclay.shaft"
+makes = { fireclay = 1.0 }
+hours = { hauling = 3.2, tending = 1.2, judging = 0.1 }
+moves = [{ tonnes = 1.05, along_m = 60, up_m = 100 }]
+craft = "miner"
+power_kwh = 5
+plant = "shaft_mine"
+runs_a_year = 5000
+wears = { timber = 0.012, tools = 0.0003 }
+mark = "unchecked"
+source = "won from the floor of a coal seam; its nearest kin is coal"
+
+[[recipe]]
+key = "china_clay.washed"
+makes = { china_clay = 1.0 }
+hours = { hauling = 3.0, tending = 2.5, judging = 0.1 }
+moves = [{ tonnes = 7.0, along_m = 30, up_m = 5 }]
+craft = "labourer"
+heat_mj = 2500
+heat_c = 150
+plant = "quarry"
+runs_a_year = 800
+wears = { tools = 0.0003 }
+water_m3 = 20
+days = 60
+mark = "unchecked"
+source = "rotted granite washed down with water, six tonnes of sand left for one of clay, settled in pits and dried on a hearth"
+
+[[recipe]]
+key = "china_clay.hosed"
+makes = { china_clay = 1.0 }
+hours = { hauling = 0.3, tending = 0.6, judging = 0.02 }
+moves = [{ tonnes = 1.0, along_m = 60, up_m = 4 }]
+craft = "machine_hand"
+heat_mj = 1300
+heat_c = 150
+power_kwh = 60
+plant = "open_pit"
+runs_a_year = 40000
+wears = { steel = 0.0004 }
+water_m3 = 8
+knows = ["power_station"]
+mark = "unchecked"
+source = "water jets, pumps, filter presses; power to lift the slurry"
+
+# ================================================================ lime and cement
+
+[[good]]
+key = "lime"
+family = "stone"
+weight_kg = 1000
+bulk_m3 = 1.0
+half_spoiled_days = 90
+travels = "sacks"
+wikipedia = "Calcium oxide"
+mark = "unchecked"
+source = "quicklime; it slakes in damp air"
+
+[[good]]
+key = "cement"
+family = "stone"
+weight_kg = 1000
+bulk_m3 = 0.75
+half_spoiled_days = 400
+travels = "sacks"
+common = 1870
+wikipedia = "Portland cement"
+mark = "unchecked"
+source = "loses about a fifth of its strength in three months in the sack"
+
+[[recipe]]
+key = "lime.clamp"
+makes = { lime = 1.0 }
+takes = { limestone = 1.95 }
+hours = { tending = 9.0, hauling = 5.0 }
+moves = [{ tonnes = 3.0, along_m = 40, up_m = 2 }]
+heat_mj = 14000
+heat_c = 950
+at_home = true
+days = 8
+mark = "unchecked"
+source = "a pit in a bank, burnt with wood for some days; CaCO3 loses 44 in a hundred, some stays unburnt"
+
+[[recipe]]
+key = "lime.flare_kiln"
+makes = { lime = 1.0 }
+takes = { limestone = 1.88 }
+hours = { tending = 4.0, hauling = 2.5, judging = 0.1 }
+moves = [{ tonnes = 2.3, along_m = 40, up_m = 5 }]
+craft = "founder"
+heat_mj = 8500
+heat_c = 950
+plant = "lime_kiln"
+runs_a_year = 1000
+days = 6
+joins = true
+mark = "unchecked"
+source = "one coal to four or five of lime; reckoned at four hands for 6 t a day"
+
+[[recipe]]
+key = "lime.draw_kiln"
+makes = { lime = 1.0 }
+takes = { limestone = 1.85 }
+hours = { tending = 1.6, hauling = 1.0, judging = 0.05 }
+moves = [{ tonnes = 2.1, along_m = 40, up_m = 9 }]
+craft = "founder"
+heat_mj = 6000
+heat_c = 950
+plant = "lime_kiln"
+runs_a_year = 3000
+days = 3
+joins = true
+mark = "unchecked"
+source = "fed at the top and drawn at the foot without stopping; 3.2 GJ a tonne is what the chemistry asks"
+
+[[recipe]]
+key = "lime.shaft_kiln"
+makes = { lime = 1.0 }
+takes = { limestone = 1.8 }
+hours = { tending = 0.2, hauling = 0.05, judging = 0.02 }
+moves = [{ tonnes = 1.9, along_m = 30, up_m = 25 }]
+craft = "machine_hand"
+heat_mj = 4000
+heat_c = 1000
+power_kwh = 25
+plant = "lime_kiln"
+runs_a_year = 12000
+days = 1
+knows = ["induction_motor"]
+joins = true
+mark = "unchecked"
+source = "tall steel shaft with fans; modern kilns use 3.6 to 4.5 GJ"
+
+[[recipe]]
+key = "cement.bottle_kiln"
+makes = { cement = 1.0 }
+takes = { limestone = 1.55, clay = 0.35, gypsum = 0.03 }
+hours = { tending = 6.0, hauling = 3.5, judging = 0.2 }
+moves = [{ tonnes = 3.5, along_m = 60, up_m = 8 }]
+craft = "founder"
+heat_mj = 12000
+heat_c = 1420
+power_kwh = 45
+plant = "cement_works"
+runs_a_year = 4000
+wears = { firebrick = 0.01 }
+water_m3 = 1.0
+days = 14
+knows = ["cement"]
+joins = true
+mark = "unchecked"
+source = "slurry dried, burnt a week with coke in a bottle kiln, picked by hand and ground between stones; about 0.45 t of coke a tonne"
+
+[[recipe]]
+key = "cement.rotary"
+makes = { cement = 1.0 }
+takes = { limestone = 1.42, clay = 0.27, gypsum = 0.04 }
+hours = { tending = 0.45, hauling = 0.1, judging = 0.05 }
+moves = [{ tonnes = 1.9, along_m = 60, up_m = 15 }]
+craft = "machine_hand"
+heat_mj = 5000
+heat_c = 1450
+power_kwh = 105
+plant = "cement_works"
+runs_a_year = 25000
+wears = { firebrick = 0.001, steel = 0.0004 }
+water_m3 = 0.4
+days = 2
+knows = ["cement", "rotary_kiln"]
+joins = true
+mark = "unchecked"
+source = "wet process 5.5 to 7 GJ, dry with heat saved 3.2; a middle is written. Power is mostly grinding"
+
+[[recipe]]
+key = "cement.slag"
+makes = { cement = 1.0 }
+takes = { slag = 0.62, limestone = 0.58, clay = 0.11, gypsum = 0.04 }
+hours = { tending = 0.45, hauling = 0.1, judging = 0.05 }
+moves = [{ tonnes = 1.4, along_m = 60, up_m = 12 }]
+craft = "machine_hand"
+heat_mj = 2600
+heat_c = 1450
+power_kwh = 110
+plant = "cement_works"
+runs_a_year = 25000
+wears = { firebrick = 0.0005, steel = 0.0005 }
+days = 2
+knows = ["cement", "rotary_kiln"]
+joins = true
+mark = "unchecked"
+source = "granulated blast furnace slag ground with two parts in five of clinker"
+
+# ================================================================ burnt clay
+
+[[good]]
+key = "bricks"
+family = "stone"
+weight_kg = 1000
+bulk_m3 = 0.65
+travels = "loose"
+wikipedia = "Brick"
+mark = "unchecked"
+source = "about 330 bricks of 3 kg"
+
+[[good]]
+key = "roof_tiles"
+family = "stone"
+weight_kg = 1000
+bulk_m3 = 0.9
+travels = "boxed"
+wikipedia = "Roof tiles"
+mark = "unchecked"
+source = "clay tiles or slates; a tonne covers about 16 square metres in plain tile and 30 in slate"
+
+[[good]]
+key = "drainpipes"
+family = "stone"
+weight_kg = 1000
+bulk_m3 = 1.8
+travels = "loose"
+common = 1850
+wikipedia = "Tile drainage"
+mark = "unchecked"
+source = "field drains of 75 mm weigh about 3 kg a metre"
+
+[[good]]
+key = "firebrick"
+family = "stone"
+weight_kg = 1000
+bulk_m3 = 0.6
+travels = "loose"
+wikipedia = "Fire brick"
+mark = "unchecked"
+source = "about 2 t a cubic metre as laid; firestone cut to shape counts with it"
+
+[[recipe]]
+key = "bricks.clamp"
+makes = { bricks = 1.0 }
+takes = { clay = 1.35, sand_gravel = 0.05 }
+hours = { hauling = 5.0, tending = 7.0 }
+moves = [{ tonnes = 4.0, along_m = 40, up_m = 1 }]
+heat_mj = 5500
+heat_c = 950
+at_home = true
+water_m3 = 0.3
+days = 60
+mark = "unchecked"
+source = "moulded on a table, dried in rows, burnt in a stack of their own; one brick in eight spoiled"
+
+[[recipe]]
+key = "bricks.hand"
+makes = { bricks = 1.0 }
+takes = { clay = 1.3, sand_gravel = 0.05 }
+hours = { hauling = 3.0, tending = 4.2, judging = 0.1 }
+moves = [{ tonnes = 3.8, along_m = 40, up_m = 2 }]
+craft = "founder"
+heat_mj = 4000
+heat_c = 1000
+power_kwh = 1.5
+plant = "brickworks"
+runs_a_year = 2000
+water_m3 = 0.3
+days = 40
+joins = true
+mark = "unchecked"
+source = "a moulder with five helpers made some 5,000 bricks, 15 t, in a long day: 4.8 hours a tonne; digging, tempering, setting and burning as much again. A horse turns the pug mill"
+
+[[recipe]]
+key = "bricks.ring_kiln"
+makes = { bricks = 1.0 }
+takes = { clay = 1.25, sand_gravel = 0.05 }
+hours = { hauling = 0.9, tending = 1.3, judging = 0.05 }
+moves = [{ tonnes = 3.3, along_m = 40, up_m = 2 }]
+craft = "founder"
+heat_mj = 1900
+heat_c = 1000
+power_kwh = 12
+plant = "brickworks"
+runs_a_year = 6000
+water_m3 = 0.25
+days = 21
+knows = ["rotary_engine", "ring_kiln"]
+joins = true
+mark = "unchecked"
+source = "pressed or wire-cut by machine, fired in a ring of chambers where the cooling bricks warm the air; about 70 kg of coal a tonne"
+
+[[recipe]]
+key = "bricks.tunnel_kiln"
+makes = { bricks = 1.0 }
+takes = { clay = 1.25, sand_gravel = 0.04 }
+hours = { hauling = 0.05, tending = 0.3, judging = 0.03 }
+moves = [{ tonnes = 1.3, along_m = 60, up_m = 3 }]
+craft = "machine_hand"
+heat_mj = 2200
+heat_c = 1030
+power_kwh = 45
+plant = "brickworks"
+runs_a_year = 20000
+water_m3 = 0.2
+days = 4
+knows = ["ring_kiln", "induction_motor", "forklift_pallet"]
+joins = true
+mark = "unchecked"
+source = "dried and fired on moving cars, set by machine; the heat includes drying"
+
+[[recipe]]
+key = "bricks.sand_lime"
+makes = { bricks = 1.0 }
+takes = { quartz_sand = 0.9, lime = 0.07 }
+hours = { hauling = 0.2, tending = 0.6, judging = 0.03 }
+moves = [{ tonnes = 1.1, along_m = 50, up_m = 3 }]
+craft = "machine_hand"
+heat_mj = 650
+heat_c = 200
+power_kwh = 14
+asks = { vessel_pressure = 0.0003 }
+plant = "brickworks"
+runs_a_year = 12000
+water_m3 = 0.1
+days = 2
+knows = ["cement", "high_pressure_engine", "ring_kiln"]
+mark = "unchecked"
+source = "sand and lime pressed and steamed at 16 bar: bricks for a land with no clay. Gains water"
+
+[[recipe]]
+key = "roof_tiles.hand"
+makes = { roof_tiles = 1.0 }
+takes = { clay = 1.45, sand_gravel = 0.05 }
+hours = { hauling = 4.0, tending = 12.0, judging = 0.2 }
+moves = [{ tonnes = 4.0, along_m = 40, up_m = 2 }]
+craft = "founder"
+heat_mj = 5500
+heat_c = 1000
+plant = "brickworks"
+runs_a_year = 900
+water_m3 = 0.3
+days = 40
+joins = true
+mark = "unchecked"
+source = "thinner than brick, so more pieces and more spoiled: about 800 tiles a day for a moulder"
+
+[[recipe]]
+key = "roof_tiles.home"
+makes = { roof_tiles = 1.0 }
+takes = { clay = 1.55 }
+hours = { hauling = 6.0, tending = 20.0 }
+moves = [{ tonnes = 4.0, along_m = 40, up_m = 1 }]
+heat_mj = 8000
+heat_c = 950
+at_home = true
+water_m3 = 0.3
+days = 50
+mark = "unchecked"
+source = "as brick in a clamp, with more spoiled"
+
+[[recipe]]
+key = "roof_tiles.machine"
+makes = { roof_tiles = 1.0 }
+takes = { clay = 1.32 }
+hours = { hauling = 0.4, tending = 2.0, judging = 0.05 }
+moves = [{ tonnes = 2.2, along_m = 40, up_m = 2 }]
+craft = "machine_hand"
+heat_mj = 2800
+heat_c = 1050
+power_kwh = 35
+plant = "brickworks"
+runs_a_year = 5000
+water_m3 = 0.25
+days = 10
+knows = ["ring_kiln"]
+joins = true
+mark = "unchecked"
+source = "pressed tiles that lock into one another"
+
+[[recipe]]
+key = "roof_tiles.split_slate"
+makes = { roof_tiles = 1.0 }
+takes = { slate_stone = 1.7 }
+hours = { hauling = 1.0, tending = 11.0, judging = 0.5 }
+moves = [{ tonnes = 1.7, along_m = 60, up_m = 1 }]
+craft = "mason"
+plant = "quarry"
+runs_a_year = 600
+wears = { tools = 0.0006 }
+joins = true
+mark = "unchecked"
+source = "a splitter and a dresser made some 400 middling slates a day, about 0.8 t each"
+
+[[recipe]]
+key = "roof_tiles.concrete"
+makes = { roof_tiles = 1.0 }
+takes = { quartz_sand = 0.75, cement = 0.22, paint = 0.003 }
+hours = { hauling = 0.1, tending = 0.8, judging = 0.03 }
+moves = [{ tonnes = 1.1, along_m = 40, up_m = 2 }]
+craft = "machine_hand"
+power_kwh = 15
+plant = "concrete_yard"
+runs_a_year = 10000
+water_m3 = 0.08
+days = 14
+knows = ["cement", "induction_motor"]
+joins = true
+mark = "unchecked"
+source = "pressed from a long ribbon on pallets. Binds some of its water"
+
+[[recipe]]
+key = "drainpipes.hand"
+makes = { drainpipes = 1.0 }
+takes = { clay = 1.4 }
+hours = { hauling = 4.0, tending = 18.0, judging = 0.2 }
+moves = [{ tonnes = 3.8, along_m = 40, up_m = 2 }]
+craft = "founder"
+heat_mj = 5000
+heat_c = 1000
+plant = "brickworks"
+runs_a_year = 700
+water_m3 = 0.3
+days = 40
+joins = true
+mark = "unchecked"
+source = "bent round a wooden form one by one"
+
+[[recipe]]
+key = "drainpipes.pressed"
+makes = { drainpipes = 1.0 }
+takes = { clay = 1.32, salt = 0.004 }
+hours = { hauling = 1.2, tending = 3.0, judging = 0.05 }
+moves = [{ tonnes = 3.0, along_m = 40, up_m = 2 }]
+craft = "machine_hand"
+heat_mj = 3500
+heat_c = 1100
+power_kwh = 10
+plant = "brickworks"
+runs_a_year = 4000
+water_m3 = 0.25
+days = 21
+knows = ["screw_lathe", "field_drains"]
+joins = true
+mark = "unchecked"
+source = "clay squeezed through a ring by a machine a boy could turn, about 1845; larger ones glazed with salt"
+
+[[recipe]]
+key = "drainpipes.concrete"
+makes = { drainpipes = 1.0 }
+takes = { sand_gravel = 0.83, cement = 0.15 }
+hours = { hauling = 0.3, tending = 1.0, judging = 0.05 }
+moves = [{ tonnes = 1.1, along_m = 50, up_m = 2 }]
+craft = "machine_hand"
+power_kwh = 12
+plant = "concrete_yard"
+runs_a_year = 10000
+water_m3 = 0.08
+days = 14
+knows = ["cement", "induction_motor"]
+joins = true
+mark = "unchecked"
+source = "spun or shaken in steel moulds. Binds some of its water"
+
+[[recipe]]
+key = "drainpipes.plastic"
+makes = { drainpipes = 1.0 }
+takes = { pvc = 0.95, limestone = 0.07 }
+hours = { hauling = 0.5, tending = 4.0, judging = 0.2 }
+moves = [{ tonnes = 1.0, along_m = 80, up_m = 1 }]
+craft = "machine_hand"
+electric_kwh = 700
+plant = "plastics_works"
+runs_a_year = 5000
+knows = ["plastics"]
+joins = true
+mark = "unchecked"
+source = "drawn from a heated screw press; a tonne reaches some ten times as far as a tonne of clay pipe"
+
+[[recipe]]
+key = "firebrick.hand"
+makes = { firebrick = 1.0 }
+takes = { fireclay = 1.25 }
+hours = { hauling = 3.0, tending = 9.0, judging = 0.2 }
+moves = [{ tonnes = 3.5, along_m = 40, up_m = 2 }]
+craft = "founder"
+heat_mj = 8000
+heat_c = 1300
+power_kwh = 10
+plant = "brickworks"
+runs_a_year = 900
+water_m3 = 0.2
+days = 40
+joins = true
+mark = "unchecked"
+source = "part of the clay is burnt first and ground; burnt hotter and longer than brick"
+
+[[recipe]]
+key = "firebrick.firestone"
+makes = { firebrick = 1.0 }
+takes = { building_stone = 1.35 }
+hours = { hauling = 2.0, tending = 14.0, judging = 0.3 }
+moves = [{ tonnes = 1.4, along_m = 40, up_m = 1 }]
+craft = "mason"
+at_home = true
+mark = "unchecked"
+source = "close sandstone cut to shape, as the hearths of furnaces were before firebrick"
+
+[[recipe]]
+key = "firebrick.machine"
+makes = { firebrick = 1.0 }
+takes = { fireclay = 1.2 }
+hours = { hauling = 0.3, tending = 2.2, judging = 0.1 }
+moves = [{ tonnes = 2.4, along_m = 40, up_m = 2 }]
+craft = "machine_hand"
+heat_mj = 5500
+heat_c = 1400
+power_kwh = 50
+plant = "brickworks"
+runs_a_year = 4000
+days = 12
+knows = ["ring_kiln", "machine_shop"]
+joins = true
+mark = "unchecked"
+source = "dry-pressed, fired in a tunnel or a ring"
+
+[[recipe]]
+key = "firebrick.silica"
+makes = { firebrick = 1.0 }
+takes = { quartz_sand = 1.04, lime = 0.02 }
+hours = { hauling = 1.0, tending = 5.0, judging = 0.2 }
+moves = [{ tonnes = 2.6, along_m = 40, up_m = 2 }]
+craft = "founder"
+heat_mj = 9000
+heat_c = 1450
+power_kwh = 30
+plant = "brickworks"
+runs_a_year = 2000
+days = 21
+knows = ["machine_shop"]
+joins = true
+mark = "unchecked"
+source = "Dinas brick, from 1822: crushed quartz bound with two parts of lime in a hundred, for the roofs of steel furnaces"
+
+[[recipe]]
+key = "firebrick.basic"
+makes = { firebrick = 1.0 }
+takes = { magnesite = 2.15 }
+hours = { hauling = 0.8, tending = 3.5, judging = 0.2 }
+moves = [{ tonnes = 3.2, along_m = 40, up_m = 3 }]
+craft = "founder"
+heat_mj = 14000
+heat_c = 1600
+power_kwh = 60
+plant = "brickworks"
+runs_a_year = 2000
+days = 21
+knows = ["basic_steel"]
+joins = true
+mark = "unchecked"
+source = "magnesite loses half its weight when it is dead-burnt, then pressed and fired again"
+
+[[recipe]]
+key = "firebrick.dolomite"
+makes = { firebrick = 1.0 }
+takes = { limestone = 1.95, coal_tar = 0.07 }
+hours = { hauling = 1.0, tending = 3.5, judging = 0.2 }
+moves = [{ tonnes = 3.0, along_m = 40, up_m = 3 }]
+craft = "founder"
+heat_mj = 11000
+heat_c = 1550
+power_kwh = 40
+plant = "brickworks"
+runs_a_year = 2000
+days = 14
+knows = ["basic_steel"]
+joins = true
+mark = "unchecked"
+source = "Thomas's lining: limestone rich in magnesia burnt hard, bound with tar. No magnesite needed"
+
+# ================================================================ boards, blocks and wool
+
+[[good]]
+key = "plasterboard"
+family = "stone"
+weight_kg = 1000
+bulk_m3 = 1.4
+travels = "boxed"
+common = 1950
+wikipedia = "Drywall"
+mark = "unchecked"
+source = "a square metre of 12 mm board weighs about 9 kg"
+
+[[good]]
+key = "concrete_parts"
+family = "stone"
+weight_kg = 1000
+bulk_m3 = 0.6
+travels = "loose"
+common = 1955
+wikipedia = "Precast concrete"
+mark = "unchecked"
+source = "panels, beams, blocks and sleepers, 2.4 t a cubic metre"
+
+[[good]]
+key = "glass_wool"
+family = "stone"
+weight_kg = 1000
+bulk_m3 = 22
+travels = "sacks"
+common = 1950
+wikipedia = "Glass wool"
+mark = "unchecked"
+source = "15 to 30 kg a cubic metre when laid, pressed to three times that on the way"
+
+[[recipe]]
+key = "plasterboard.moulded"
+makes = { plasterboard = 1.0 }
+takes = { gypsum = 1.13, cardboard = 0.06 }
+hours = { hauling = 0.8, tending = 4.0, judging = 0.1 }
+moves = [{ tonnes = 2.2, along_m = 50, up_m = 3 }]
+craft = "machine_hand"
+heat_mj = 5000
+heat_c = 180
+power_kwh = 30
+plant = "plaster_works"
+runs_a_year = 3000
+water_m3 = 0.6
+days = 3
+knows = ["paper_machine", "plasterboard"]
+mark = "unchecked"
+source = "gypsum loses water in the kettle and takes it up again in the board; early boards were dried in stacks"
+
+[[recipe]]
+key = "plasterboard.line"
+makes = { plasterboard = 1.0 }
+takes = { gypsum = 1.02, cardboard = 0.045 }
+hours = { hauling = 0.05, tending = 0.35, judging = 0.03 }
+moves = [{ tonnes = 1.2, along_m = 60, up_m = 6 }]
+craft = "machine_hand"
+heat_mj = 2700
+heat_c = 180
+power_kwh = 45
+plant = "plaster_works"
+runs_a_year = 25000
+water_m3 = 0.6
+days = 1
+knows = ["plasterboard", "moving_line"]
+mark = "unchecked"
+source = "one endless board, cut and dried on rollers"
+
+[[recipe]]
+key = "concrete_parts.moulded"
+makes = { concrete_parts = 1.0 }
+takes = { sand_gravel = 0.82, cement = 0.13, steel = 0.03 }
+hours = { hauling = 0.6, tending = 3.0, judging = 0.1 }
+moves = [{ tonnes = 2.0, along_m = 50, up_m = 2 }]
+craft = "machine_hand"
+heat_mj = 250
+heat_c = 80
+power_kwh = 8
+plant = "concrete_yard"
+runs_a_year = 6000
+wears = { steel = 0.002 }
+water_m3 = 0.07
+days = 10
+knows = ["reinforced_concrete", "prefabrication"]
+mark = "unchecked"
+source = "steel cages laid in moulds, shaken, cured in steam; reckoned at 2 t a man and shift. Binds some of its water"
+
+[[recipe]]
+key = "concrete_parts.line"
+makes = { concrete_parts = 1.0 }
+takes = { sand_gravel = 0.83, cement = 0.125, steel = 0.022 }
+hours = { hauling = 0.05, tending = 0.8, judging = 0.05 }
+moves = [{ tonnes = 1.2, along_m = 80, up_m = 3 }]
+craft = "machine_hand"
+heat_mj = 200
+heat_c = 70
+power_kwh = 15
+plant = "concrete_yard"
+runs_a_year = 20000
+wears = { steel = 0.001 }
+water_m3 = 0.06
+days = 3
+knows = ["reinforced_concrete", "prefabrication", "industrial_robot"]
+mark = "unchecked"
+source = "hollow slabs on long beds with stretched wire, moulds set by machine. Binds some of its water"
+
+[[recipe]]
+key = "glass_wool.spun"
+makes = { glass_wool = 1.0 }
+takes = { quartz_sand = 0.6, soda_potash = 0.2, limestone = 0.18, borax = 0.13, coal_tar = 0.05 }
+hours = { hauling = 0.3, tending = 5.0, judging = 0.2 }
+moves = [{ tonnes = 1.3, along_m = 60, up_m = 4 }]
+craft = "machine_hand"
+heat_mj = 14000
+heat_c = 1400
+power_kwh = 900
+plant = "sheet_glass_works"
+runs_a_year = 2500
+wears = { firebrick = 0.005 }
+water_m3 = 3
+knows = ["glass_wool"]
+mark = "unchecked"
+source = "glass flung from a spinning cup, bound with resin made from tar. Borax loses its water"
+
+[[recipe]]
+key = "glass_wool.slag"
+makes = { glass_wool = 1.0 }
+takes = { slag = 1.1, building_stone = 0.15, coal_tar = 0.03 }
+hours = { hauling = 0.4, tending = 5.0, judging = 0.2 }
+moves = [{ tonnes = 1.4, along_m = 60, up_m = 5 }]
+craft = "machine_hand"
+heat_mj = 9000
+heat_c = 1500
+power_kwh = 700
+plant = "sheet_glass_works"
+runs_a_year = 3000
+wears = { firebrick = 0.006 }
+knows = ["glass_wool"]
+mark = "unchecked"
+source = "slag or basalt melted in a cupola with coke and blown: rock wool, the same use without soda or borax"
+
+# ================================================================ glass
+
+[[good]]
+key = "glass"
+family = "stone"
+weight_kg = 1000
+bulk_m3 = 0.9
+travels = "boxed"
+wikipedia = "Flat glass"
+mark = "unchecked"
+source = "in crates; a square metre of 3 mm pane weighs 7.5 kg"
+
+[[good]]
+key = "bottles"
+family = "stone"
+weight_kg = 1000
+bulk_m3 = 2.6
+travels = "boxed"
+serves = { home_things = 120 }
+lasts_years = 4
+wikipedia = "Glass bottle"
+mark = "unchecked"
+source = "bottles and jars, about 2,000 to the tonne, used again some times; one is taken as a sixteenth of a chair"
+
+[[recipe]]
+key = "glass.forest"
+makes = { glass = 1.0 }
+takes = { quartz_sand = 1.05, soda_potash = 0.42, limestone = 0.2 }
+hours = { hauling = 15.0, tending = 140.0, judging = 3.0 }
+moves = [{ tonnes = 12, along_m = 60, up_m = 1 }]
+craft = "founder"
+heat_mj = 150000
+heat_c = 1300
+at_home = true
+wears = { clay = 0.3 }
+days = 5
+instead = { soda_potash = { takes = { timber = 160 }, hours = { hauling = 60, tending = 20 } } }
+mark = "unchecked"
+source = "a glasshouse in the woods: potash from ashes, a small wood-fired furnace of clay, ten tonnes of wood for one of glass, a third broken or cut off. Who has no potash to buy fells a wood and burns it where it lies: a tonne of raw ash for one of glass, two parts of it to one of sand as the monk Theophilus has it, and seven or eight kilograms of ash in a tonne of beech; from memory"
+
+[[recipe]]
+key = "glass.crown"
+makes = { glass = 1.0 }
+takes = { quartz_sand = 0.95, soda_potash = 0.36, limestone = 0.24 }
+hours = { hauling = 12.0, tending = 90.0, judging = 3.0 }
+moves = [{ tonnes = 6, along_m = 50, up_m = 2 }]
+craft = "founder"
+heat_mj = 65000
+heat_c = 1350
+plant = "glass_cone"
+runs_a_year = 200
+wears = { fireclay = 0.12, tools = 0.002 }
+days = 4
+mark = "unchecked"
+source = "blown, spun to a disc and cut to panes; two tonnes and more of coal for one of glass. Reckoned at a cone of ten pots, some 25 hands, 200 t a year of panes; a quarter goes back as broken glass"
+
+[[recipe]]
+key = "glass.cylinder"
+makes = { glass = 1.0 }
+takes = { quartz_sand = 0.82, soda_potash = 0.27, limestone = 0.23 }
+hours = { hauling = 6.0, tending = 48.0, judging = 1.5 }
+moves = [{ tonnes = 4, along_m = 50, up_m = 2 }]
+craft = "founder"
+heat_mj = 40000
+heat_c = 1400
+plant = "sheet_glass_works"
+runs_a_year = 1500
+wears = { fireclay = 0.06, tools = 0.001 }
+days = 4
+knows = ["sheet_glass"]
+mark = "unchecked"
+source = "blown as a long cylinder, slit, laid flat in a kiln: larger panes and fewer offcuts"
+
+[[recipe]]
+key = "glass.drawn"
+makes = { glass = 1.0 }
+takes = { quartz_sand = 0.76, soda_potash = 0.24, limestone = 0.22 }
+hours = { hauling = 1.0, tending = 9.0, judging = 0.4 }
+moves = [{ tonnes = 2.2, along_m = 60, up_m = 4 }]
+craft = "machine_hand"
+heat_mj = 20000
+heat_c = 1500
+power_kwh = 80
+plant = "sheet_glass_works"
+runs_a_year = 8000
+wears = { firebrick = 0.02 }
+days = 2
+knows = ["sheet_glass", "machine_shop", "induction_motor"]
+mark = "unchecked"
+source = "melted in a tank fired with gas, drawn up in an endless sheet, about 1905 to 1915"
+
+[[recipe]]
+key = "glass.float"
+makes = { glass = 1.0 }
+takes = { quartz_sand = 0.73, soda_potash = 0.22, limestone = 0.24 }
+hours = { hauling = 0.1, tending = 0.9, judging = 0.1 }
+moves = [{ tonnes = 1.4, along_m = 80, up_m = 6 }]
+craft = "machine_hand"
+heat_mj = 7500
+heat_c = 1550
+power_kwh = 130
+plant = "sheet_glass_works"
+runs_a_year = 25000
+wears = { firebrick = 0.006, tin = 0.00002 }
+days = 1
+knows = ["float_glass"]
+mark = "unchecked"
+source = "the sheet runs out on a bath of melted tin; 5 to 8 GJ a tonne in good tanks"
+
+[[recipe]]
+key = "bottles.home"
+makes = { bottles = 1.0 }
+takes = { quartz_sand = 0.95, soda_potash = 0.4, limestone = 0.15 }
+hours = { hauling = 12.0, tending = 110.0, judging = 1.0 }
+moves = [{ tonnes = 11, along_m = 60, up_m = 1 }]
+craft = "founder"
+heat_mj = 130000
+heat_c = 1250
+at_home = true
+wears = { clay = 0.25 }
+days = 3
+instead = { soda_potash = { takes = { timber = 150 }, hours = { hauling = 55, tending = 20 } } }
+mark = "unchecked"
+source = "from the same forest furnace as panes. Without potash from the ashes of a felled wood, as the panes"
+
+[[recipe]]
+key = "bottles.blown"
+makes = { bottles = 1.0 }
+takes = { quartz_sand = 0.8, soda_potash = 0.25, limestone = 0.25 }
+hours = { hauling = 6.0, tending = 48.0, judging = 1.0 }
+moves = [{ tonnes = 5, along_m = 50, up_m = 2 }]
+craft = "founder"
+heat_mj = 45000
+heat_c = 1300
+plant = "glass_cone"
+runs_a_year = 400
+wears = { fireclay = 0.08, tools = 0.002 }
+days = 3
+mark = "unchecked"
+source = "a gang of five blew some 450 to 600 bottles a shift: about 40 hours a tonne, and the furnace hands"
+
+[[recipe]]
+key = "bottles.machine"
+makes = { bottles = 1.0 }
+takes = { quartz_sand = 0.73, soda_potash = 0.21, limestone = 0.23 }
+hours = { hauling = 0.3, tending = 3.5, judging = 0.2 }
+moves = [{ tonnes = 2.0, along_m = 80, up_m = 4 }]
+craft = "machine_hand"
+heat_mj = 14000
+heat_c = 1500
+power_kwh = 180
+plant = "sheet_glass_works"
+runs_a_year = 8000
+wears = { firebrick = 0.012, cast_iron = 0.003 }
+days = 1
+knows = ["sheet_glass", "bottle_machine"]
+mark = "unchecked"
+source = "Owens's machine of 1903 and those that followed fed drop by drop"
+
+[[recipe]]
+key = "bottles.robot"
+makes = { bottles = 1.0 }
+takes = { quartz_sand = 0.72, soda_potash = 0.2, limestone = 0.23 }
+hours = { hauling = 0.05, tending = 0.8, judging = 0.1 }
+moves = [{ tonnes = 1.4, along_m = 80, up_m = 5 }]
+craft = "machine_hand"
+heat_mj = 6500
+heat_c = 1550
+power_kwh = 250
+plant = "sheet_glass_works"
+runs_a_year = 15000
+wears = { firebrick = 0.006, cast_iron = 0.001 }
+days = 1
+knows = ["bottle_machine", "numbered_tools"]
+mark = "unchecked"
+source = "many bottles at each blow, looked over by light and not by eye"
+
+# ================================================================ pottery
+
+[[good]]
+key = "pottery"
+family = "stone"
+weight_kg = 1000
+bulk_m3 = 3.2
+travels = "boxed"
+serves = { home_things = 400 }
+lasts_years = 5
+wikipedia = "Earthenware"
+mark = "unchecked"
+source = "about 2,500 plates, bowls and jugs; six of them taken as one plain thing of daily use"
+
+[[good]]
+key = "porcelain"
+family = "stone"
+weight_kg = 1000
+bulk_m3 = 4.0
+travels = "boxed"
+serves = { home_things = 900 }
+lasts_years = 15
+novelty = true
+wikipedia = "Porcelain"
+mark = "unchecked"
+source = "thinner and lighter than pottery, about 4,000 pieces, and liked better: between four and five to a thing of daily use"
+
+[[good]]
+key = "baths_basins"
+family = "stone"
+weight_kg = 1000
+bulk_m3 = 4.5
+travels = "boxed"
+serves = { home_things = 90 }
+lasts_years = 35
+common = 1890
+wikipedia = "Plumbing fixture"
+mark = "unchecked"
+source = "a bath of enamelled iron weighs 120 kg, a basin and a closet 15 to 30: about 15 pieces, each worth six chairs"
+
+[[recipe]]
+key = "pottery.home"
+makes = { pottery = 1.0 }
+takes = { clay = 1.55 }
+hours = { hauling = 8.0, tending = 170.0, judging = 4.0 }
+moves = [{ tonnes = 6, along_m = 40, up_m = 1 }]
+heat_mj = 45000
+heat_c = 950
+at_home = true
+water_m3 = 0.6
+days = 30
+mark = "unchecked"
+source = "thrown on a wheel, fired in a small wood kiln: about 40 pots a day with everything that belongs to them"
+
+[[recipe]]
+key = "pottery.bottle_oven"
+makes = { pottery = 1.0 }
+takes = { clay = 1.35, quartz_sand = 0.1, lead = 0.03 }
+hours = { hauling = 6.0, tending = 95.0, judging = 3.0 }
+moves = [{ tonnes = 7, along_m = 50, up_m = 3 }]
+craft = "founder"
+heat_mj = 50000
+heat_c = 1150
+power_kwh = 25
+plant = "pottery_kiln"
+runs_a_year = 60
+wears = { fireclay = 0.25 }
+water_m3 = 1
+days = 21
+mark = "unchecked"
+source = "work divided among throwers, turners, dippers and placers; fired twice in saggars, about two tonnes of coal a tonne"
+
+[[recipe]]
+key = "pottery.tunnel"
+makes = { pottery = 1.0 }
+takes = { clay = 0.9, china_clay = 0.2, quartz_sand = 0.25, borax = 0.02 }
+hours = { hauling = 1.0, tending = 22.0, judging = 1.0 }
+moves = [{ tonnes = 2.5, along_m = 80, up_m = 2 }]
+craft = "machine_hand"
+heat_mj = 14000
+heat_c = 1150
+power_kwh = 250
+plant = "pottery_kiln"
+runs_a_year = 400
+wears = { firebrick = 0.03 }
+water_m3 = 1
+days = 7
+knows = ["induction_motor", "ring_kiln"]
+mark = "unchecked"
+source = "shaped by machine, fired on cars in a clean tunnel; glazed without lead"
+
+[[recipe]]
+key = "porcelain.hard"
+makes = { porcelain = 1.0 }
+takes = { china_clay = 0.85, quartz_sand = 0.35, building_stone = 0.35 }
+hours = { hauling = 8.0, tending = 260.0, judging = 15.0 }
+moves = [{ tonnes = 9, along_m = 50, up_m = 3 }]
+craft = "founder"
+heat_mj = 110000
+heat_c = 1380
+power_kwh = 60
+plant = "pottery_kiln"
+runs_a_year = 25
+wears = { fireclay = 0.5 }
+water_m3 = 1.5
+days = 40
+mark = "unchecked"
+source = "china clay, quartz and feldspar stone; a third lost in the fire. Painting is a good part of the hours"
+
+[[recipe]]
+key = "porcelain.tunnel"
+makes = { porcelain = 1.0 }
+takes = { china_clay = 0.6, quartz_sand = 0.28, building_stone = 0.28 }
+hours = { hauling = 1.0, tending = 45.0, judging = 3.0 }
+moves = [{ tonnes = 2.5, along_m = 80, up_m = 2 }]
+craft = "machine_hand"
+heat_mj = 26000
+heat_c = 1400
+power_kwh = 450
+plant = "pottery_kiln"
+runs_a_year = 200
+wears = { firebrick = 0.05 }
+water_m3 = 1.5
+days = 8
+knows = ["induction_motor", "ring_kiln"]
+mark = "unchecked"
+source = "pressed and cast shapes, patterns printed on"
+
+[[recipe]]
+key = "baths_basins.fireclay"
+makes = { baths_basins = 1.0 }
+takes = { fireclay = 0.95, china_clay = 0.3, quartz_sand = 0.1 }
+hours = { hauling = 4.0, tending = 40.0, judging = 1.0 }
+moves = [{ tonnes = 3.5, along_m = 50, up_m = 2 }]
+craft = "founder"
+heat_mj = 28000
+heat_c = 1220
+power_kwh = 40
+plant = "pottery_kiln"
+runs_a_year = 150
+wears = { firebrick = 0.05 }
+water_m3 = 1
+days = 21
+knows = ["clean_water"]
+mark = "unchecked"
+source = "cast in plaster moulds, glazed thickly"
+
+[[recipe]]
+key = "baths_basins.enamelled"
+makes = { baths_basins = 1.0 }
+takes = { cast_iron = 1.0, quartz_sand = 0.05, borax = 0.03, sand_gravel = 0.1 }
+hours = { hauling = 3.0, tending = 26.0, judging = 1.0 }
+moves = [{ tonnes = 3, along_m = 50, up_m = 2 }]
+craft = "founder"
+heat_mj = 14000
+heat_c = 1350
+power_kwh = 60
+plant = "foundry"
+runs_a_year = 1500
+wears = { firebrick = 0.03 }
+days = 4
+knows = ["clean_water"]
+mark = "unchecked"
+source = "cast iron dusted red-hot with powdered glass"
+
+[[recipe]]
+key = "baths_basins.pressed"
+makes = { baths_basins = 1.0 }
+takes = { sheet_tinplate = 1.1, quartz_sand = 0.08, borax = 0.04 }
+hours = { hauling = 0.8, tending = 12.0, judging = 0.5 }
+moves = [{ tonnes = 1.6, along_m = 80, up_m = 1 }]
+craft = "machine_hand"
+heat_mj = 8000
+heat_c = 850
+power_kwh = 350
+plant = "rolling_mill"
+runs_a_year = 5000
+days = 2
+knows = ["clean_water", "moving_line"]
+mark = "unchecked"
+source = "steel sheet pressed at one blow and enamelled; three baths where cast iron gives one, so the tonne holds more hours"
+
+# ================================================================ left over from furnaces
+
+[[good]]
+key = "slag"
+family = "stone"
+weight_kg = 1000
+bulk_m3 = 0.7
+travels = "loose"
+wikipedia = "Slag"
+mark = "unchecked"
+source = "from blast furnaces, steelworks and power stations; it is only ever a by-product"
+
+# ================================================================ plants
+
+[[build]]
+key = "quarry"
+kind = "mine"
+size_is = "a face worked by four or five hands, about 5,000 t of soft stuff a year"
+mine = { worked = "from_above" }
+parts = [
+  { key = "cut and ramp", goods = { building_stone = 20 }, grows = "edge", years = 40 },
+  { key = "sheers, rails and sheds", goods = { timber = 12, wrought_iron = 0.6, rope = 0.05 }, grows = "volume", years = 12 },
+]
+hours = { hauling = 900, tending = 250, judging = 30 }
+craft = "miner"
+floor_m2 = 60
+yard_m2 = 4000
+steepest = 0.5
+weighs_t_m2 = 1
+months = 2
+sizes = [0.1, 400]
+crew = { judging = 150 }
+mark = "unchecked"
+source = "from memory: stripping the soil, a road in, a crane of poles. Diggers and drills come as helpers"
+
+[[build]]
+key = "lime_kiln"
+kind = "plant"
+size_is = "one stone kiln of 30 cubic metres, 1,000 to 3,000 t of lime a year"
+parts = [
+  { key = "stack", goods = { building_stone = 130, lime = 8, sand_gravel = 24 }, grows = "skin", years = 60 },
+  { key = "lining", goods = { firebrick = 12 }, grows = "skin", years = 6 },
+  { key = "ramp and shed", goods = { timber = 8, building_stone = 30 }, asks = { roof_hall = 60 }, grows = "skin", years = 40 },
+]
+hours = { hauling = 700, tending = 1100, judging = 40 }
+craft = "mason"
+floor_m2 = 60
+yard_m2 = 900
+steepest = 0.2
+weighs_t_m2 = 12
+months = 3
+sizes = [0.2, 60]
+crew = { tending = 300, judging = 60 }
+mark = "unchecked"
+source = "from memory: kilns some 8 m high set in a bank, so that carts tip in at the top"
+
+[[build]]
+key = "brickworks"
+kind = "plant"
+size_is = "a yard that makes 2,000 t of brick a year by hand"
+parts = [
+  { key = "kilns", goods = { bricks = 170, clay = 20, firebrick = 6 }, grows = "skin", years = 25 },
+  { key = "drying sheds", goods = { timber = 30, nails_screws = 0.1 }, asks = { roof_hall = 500 }, grows = "volume", years = 30 },
+  { key = "pug mill and tables", goods = { timber = 4, machinery = 0.8, cast_iron = 0.8 }, grows = "volume", years = 15 },
+]
+hours = { hauling = 900, tending = 1500, judging = 60 }
+craft = "mason"
+floor_m2 = 600
+yard_m2 = 7000
+steepest = 0.04
+weighs_t_m2 = 3
+months = 4
+sizes = [0.2, 60]
+crew = { judging = 250 }
+mark = "unchecked"
+source = "from memory: two kilns of 60 t, open sheds, a pit beside them"
+
+[[build]]
+key = "pottery_kiln"
+kind = "plant"
+size_is = "one bottle oven with its shops, 60 t of earthenware a year"
+parts = [
+  { key = "walls", asks = { wall_mill = 341 }, grows = "skin", years = 90 },
+  { key = "roof", asks = { roof_hall = 454 }, grows = "volume", years = 50 },
+  { key = "oven", goods = { bricks = 190, firebrick = 18 }, grows = "skin", years = 40 },
+  { key = "wheels, moulds and tubs", goods = { timber = 8, machinery = 1, gypsum = 3 }, grows = "volume", years = 12 },
+  { key = "windows", asks = { window_house = 45 }, grows = "volume", years = 40 },
+]
+hours = { hauling = 1500, tending = 4500, judging = 120 }
+craft = "mason"
+floor_m2 = 420
+yard_m2 = 900
+steepest = 0.04
+weighs_t_m2 = 3
+months = 8
+sizes = [0.2, 80]
+crew = { tending = 600, judging = 300 }
+mark = "unchecked"
+source = "from memory: a Staffordshire potbank with one biscuit or glost oven"
+
+[[build]]
+key = "glass_cone"
+kind = "plant"
+size_is = "one cone with ten pots, 200 t of panes or 400 t of bottles a year"
+parts = [
+  { key = "cone", goods = { bricks = 900, lime = 60, sand_gravel = 180 }, grows = "skin", years = 100 },
+  { key = "furnace", goods = { firebrick = 55, cast_iron = 4 }, grows = "skin", years = 3 },
+  { key = "store and pot room", asks = { wall_mill = 330, roof_hall = 350 }, grows = "volume", years = 60 },
+  { key = "pots and irons", goods = { fireclay = 12, tools = 0.8 }, grows = "volume", years = 1 },
+]
+hours = { hauling = 5000, tending = 9000, judging = 300 }
+craft = "mason"
+floor_m2 = 650
+yard_m2 = 2500
+steepest = 0.04
+weighs_t_m2 = 14
+months = 14
+sizes = [0.4, 3]
+crew = { tending = 3500, judging = 700 }
+mark = "unchecked"
+source = "from memory: cones some 25 m high and 15 across at the foot; the furnace is built anew every two to four years"
+
+[[build]]
+key = "sheet_glass_works"
+kind = "plant"
+size_is = "a glasshouse of 8,000 t a year; a float line is twenty"
+parts = [
+  { key = "walls", asks = { wall_mill = 1510 }, grows = "skin", years = 90 },
+  { key = "roof", asks = { roof_hall = 3460 }, grows = "volume", years = 50 },
+  { key = "tank and its ports", goods = { firebrick = 420, bricks = 380, steel_beams = 28 }, grows = "skin", years = 8 },
+  { key = "drawing machine, kilns and cutters", goods = { machinery = 42, steel = 14, cast_iron = 10 }, grows = "volume", years = 20 },
+  { key = "chimney", goods = { bricks = 260 }, grows = "skin", years = 70 },
+]
+hours = { hauling = 9000, tending = 16000, judging = 900 }
+craft = "mason"
+floor_m2 = 3400
+yard_m2 = 9000
+steepest = 0.04
+weighs_t_m2 = 5
+months = 14
+sizes = [0.15, 30]
+crew = { tending = 9000, judging = 1800 }
+mark = "unchecked"
+source = "from memory of a tank furnace works about 1910"
+
+[[build]]
+key = "cement_works"
+kind = "plant"
+size_is = "one kiln line of 25,000 t a year"
+parts = [
+  { key = "walls", asks = { wall_mill = 1160 }, grows = "skin", years = 90 },
+  { key = "roof", asks = { roof_hall = 1620 }, grows = "volume", years = 50 },
+  { key = "kiln", goods = { wrought_iron = 20, cast_iron = 22, steel = 45 }, grows = "skin", years = 30 },
+  { key = "lining", goods = { firebrick = 85 }, grows = "skin", years = 2 },
+  { key = "mills and crushers", goods = { machinery = 55, cast_iron = 40 }, grows = "volume", years = 20 },
+  { key = "silos and tanks", goods = { bricks = 350, cement = 30, sand_gravel = 120 }, grows = "skin", years = 60 },
+]
+hours = { hauling = 8000, tending = 14000, judging = 900 }
+craft = "mason"
+floor_m2 = 1800
+yard_m2 = 14000
+steepest = 0.04
+weighs_t_m2 = 8
+months = 14
+sizes = [0.1, 150]
+crew = { tending = 9000, judging = 1800 }
+knows = ["cement"]
+mark = "unchecked"
+source = "from memory: kilns of 30 to 60 m about 1905; a line of 2010 is a hundred times as large"
+
+[[build]]
+key = "concrete_yard"
+kind = "plant"
+size_is = "a yard for 10,000 t of parts a year"
+parts = [
+  { key = "walls", asks = { wall_mill = 748 }, grows = "skin", years = 90 },
+  { key = "roof", asks = { roof_hall = 1510 }, grows = "volume", years = 50 },
+  { key = "mixer, moulds and shaking tables", goods = { machinery = 16, steel = 28 }, grows = "volume", years = 12 },
+  { key = "crane", goods = { crane = 1 }, grows = "once", years = 30 },
+  { key = "bins", goods = { timber = 12, sand_gravel = 200, cement = 20 }, grows = "skin", years = 30 },
+]
+hours = { hauling = 3500, tending = 5000, judging = 250 }
+craft = "mason"
+floor_m2 = 1500
+yard_m2 = 14000
+steepest = 0.04
+weighs_t_m2 = 4
+months = 7
+sizes = [0.1, 40]
+crew = { tending = 1500, judging = 700 }
+knows = ["cement"]
+mark = "unchecked"
+source = "from memory"
+
+[[build]]
+key = "plaster_works"
+kind = "plant"
+size_is = "kettles and a board line for 25,000 t a year"
+parts = [
+  { key = "walls", asks = { wall_mill = 1460 }, grows = "skin", years = 90 },
+  { key = "roof", asks = { roof_hall = 3240 }, grows = "volume", years = 50 },
+  { key = "kettles and mill", goods = { machinery = 24, cast_iron = 12 }, grows = "volume", years = 25 },
+  { key = "board line and dryer", goods = { machinery = 48, steel = 30, electric_motor = 45 }, grows = "edge", years = 20 },
+]
+hours = { hauling = 5000, tending = 9000, judging = 500 }
+craft = "mason"
+floor_m2 = 3000
+yard_m2 = 9000
+steepest = 0.04
+weighs_t_m2 = 4
+months = 10
+sizes = [0.05, 12]
+crew = { tending = 4500, judging = 900 }
+mark = "unchecked"
+source = "from memory: a line of today is ten times as large and has a few hands on each shift"

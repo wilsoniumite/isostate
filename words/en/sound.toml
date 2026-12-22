@@ -1,0 +1,14 @@
+# The kinds of sound, each with a loudness of its own on the page of settings.
+
+"sound.all" = "All sound"
+"tip.sound.all" = "Goes over all the others. The game is silent when its window lies behind another."
+"sound.nature" = "Wind, water, birds"
+"tip.sound.nature" = "Birds go by the season. From high up only the wind and the sea are left."
+"sound.town" = "Towns"
+"tip.sound.town" = "The murmur of streets, harbours and railways. It changes with the year."
+"sound.works" = "Works"
+"tip.sound.works" = "Each trade has its own. A closed works is silent."
+"sound.events" = "Single sounds"
+"tip.sound.events" = "Hammers, whistles, gulls, the bell at the turn of a year."
+"sound.screens" = "Clicks and news"
+"tip.sound.screens" = "What the panels say: a click, good news, bad news."
