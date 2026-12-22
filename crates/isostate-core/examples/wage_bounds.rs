@@ -8,7 +8,10 @@
 //! the carting, each with the hands that stand under it. A class stands
 //! *on* its ceiling where a found machine takes the next task at the town's
 //! own wage, *under* one where the mark is above the wage, and has *none*
-//! where no machine can take its next task.
+//! where no machine can take its next task. That mark stands at the share
+//! machines are *meant* to do. The same is read at the share the machines in
+//! place do (`Place::real`): where it is under the wage, a hand is paid more
+//! than a machine would do its next task for, and the ceiling does not hold.
 //!
 //! **The floor** has no one reading in the game, and three are printed: what
 //! a working month at home is priced at over what the same month is paid for
@@ -20,6 +23,7 @@
 //!     wage_bounds read SAVE [SAVE ...] [--towns]   each save's region, a table over the saves
 //!     wage_bounds years SAVE [--every N]           the region year by year, from the save's records
 //!     wage_bounds arrival SAVE                     each machine's coming: its class before and after
+//!     wage_bounds floors SAVE [--every N]          every town and year of its books: the wage against making for oneself
 //!     wage_bounds town SAVE --town N [--month]     one town taken apart
 //!
 //! Saves are written by `speed save` (examples/speed.rs).
@@ -115,6 +119,11 @@ struct Place {
     mach: [f64; K],
     target: [f64; K],
     mark: [Mark; K],
+    /// What machines would mean to hold were the wage a tenth higher.
+    up: [f64; K],
+    /// The mark at the share the machines in place do, not the share meant:
+    /// the wage at which the next task a hand still does would go.
+    real: [Mark; K],
 }
 
 /// The share of each class held on a sector or the carting once the whole
@@ -126,6 +135,11 @@ fn held_whole(sh: &[f64; K], th: &[f64; K], held: &[f64; K]) -> [f64; K] {
     std::array::from_fn(|k| if k != HAUL && th[k] > 0.0 && sh[k] > 0.0 && h > 0.0 && freed > 0.0 { 1.0 - (1.0 - th[k] * h) * (1.0 - held[k]) } else { held[k] })
 }
 
+/// The part of a class's work its machines did.
+fn part(mach: f64, hands: f64) -> f64 {
+    if mach + hands > 0.0 { mach / (mach + hands) } else { 0.0 }
+}
+
 /// Town `t`'s places of work as the state stands, and the hands of its works
 /// whose method names no class of task.
 fn places(st: &State, C: &Content, P: &Params, t: usize) -> (Vec<Place>, f64) {
@@ -133,7 +147,7 @@ fn places(st: &State, C: &Content, P: &Params, t: usize) -> (Vec<Place>, f64) {
     let none = || -> [Mark; K] { std::array::from_fn(|_| Mark::NoMachine) };
     let mut out = Vec::new();
     // the works
-    let mut works = Place { what: "works".into(), hands: [0.0; K], mach: [0.0; K], target: st.tasks.target.get(t).copied().unwrap_or([0.0; K]), mark: none() };
+    let mut works = Place { what: "works".into(), hands: [0.0; K], mach: [0.0; K], target: st.tasks.target.get(t).copied().unwrap_or([0.0; K]), mark: none(), up: [0.0; K], real: none() };
     let mut unsplit = 0.0;
     for f in (0..st.F_count).filter(|&f| st.f_alive[f] && st.f_town[f] == t) {
         let m = st.method(f);
@@ -150,7 +164,7 @@ fn places(st: &State, C: &Content, P: &Params, t: usize) -> (Vec<Place>, f64) {
         }
     }
     for k in 0..K {
-        works.mark[k] = next_for(st, C, P, t, k, works.target[k], &|u| u.on_works);
+        works.mark[k] = next_for(st, C, P, t, k, works.target[k], &|u| u.on_works); works.real[k] = next_for(st, C, P, t, k, part(works.mach[k], works.hands[k]), &|u| u.on_works); works.up[k] = target_at(st, C, P, t, k, 1.1, &|u| u.on_works);
     }
     out.push(works);
     // the land, sector by sector
@@ -172,12 +186,12 @@ fn places(st: &State, C: &Content, P: &Params, t: usize) -> (Vec<Place>, f64) {
         let left: f64 = (0..K).map(|k| sh[k] * (1.0 - held[k])).sum();
         let work = st.tasks.land_work.get(t * NS + s).copied().unwrap_or(0.0);
         let target = st.tasks.land_target.get(t).and_then(|r| r.get(s)).copied().unwrap_or([0.0; K]);
-        let mut p = Place { what: C.sector_name[s].clone(), hands: [0.0; K], mach: [0.0; K], target, mark: none() };
+        let mut p = Place { what: C.sector_name[s].clone(), hands: [0.0; K], mach: [0.0; K], target, mark: none(), up: [0.0; K], real: none() };
         for k in 0..K {
             // (the machines' minders are spread over the classes with the hands)
             p.hands[k] = if left > 0.0 { land[s] * sh[k] * (1.0 - held[k]) / left } else { 0.0 };
             p.mach[k] = work * sh[k] * held[k];
-            p.mark[k] = next_for(st, C, P, t, k, target[k], &|u| u.on_land(s, P));
+            p.mark[k] = next_for(st, C, P, t, k, target[k], &|u| u.on_land(s, P)); p.real[k] = next_for(st, C, P, t, k, part(p.mach[k], p.hands[k]), &|u| u.on_land(s, P)); p.up[k] = target_at(st, C, P, t, k, 1.1, &|u| u.on_land(s, P));
         }
         out.push(p);
     }
@@ -190,11 +204,11 @@ fn places(st: &State, C: &Content, P: &Params, t: usize) -> (Vec<Place>, f64) {
         let left: f64 = (0..K).map(|k| sh[k] * (1.0 - held[k])).sum();
         let work = st.tasks.cart_work.get(t).copied().unwrap_or(0.0);
         let target = st.tasks.cart_target.get(t).copied().unwrap_or([0.0; K]);
-        let mut p = Place { what: "carting".into(), hands: [0.0; K], mach: [0.0; K], target, mark: none() };
+        let mut p = Place { what: "carting".into(), hands: [0.0; K], mach: [0.0; K], target, mark: none(), up: [0.0; K], real: none() };
         for k in 0..K {
             p.hands[k] = if left > 0.0 { carters * sh[k] * (1.0 - held[k]) / left } else { 0.0 };
             p.mach[k] = work * sh[k] * held[k];
-            p.mark[k] = next_for(st, C, P, t, k, target[k], &|u| u.on_carts(P));
+            p.mark[k] = next_for(st, C, P, t, k, target[k], &|u| u.on_carts(P)); p.real[k] = next_for(st, C, P, t, k, part(p.mach[k], p.hands[k]), &|u| u.on_carts(P)); p.up[k] = target_at(st, C, P, t, k, 1.1, &|u| u.on_carts(P));
         }
         out.push(p);
     }
@@ -515,7 +529,6 @@ fn base_of(st: &State, C: &Content, needs: &[wants::Need]) -> Option<Base> {
 /// each over the goods priced in both). And the share of the base's spending
 /// and of the town's that the goods priced in both make.
 struct Buys {
-    livings: f64,
     bare: f64,
     fisher: f64,
     matched: [f64; 2],
@@ -534,7 +547,7 @@ fn buys(C: &Content, b: &Base, y: &TownYear) -> Buys {
         }
     }
     let index = if l0 > 0.0 && p0 > 0.0 { ((l1 / l0) * (p1 / p0)).sqrt() } else { f64::NAN };
-    Buys { livings: y.wage / y.bare, bare: (y.wage / y.bare) / (b.wage / b.bare), fisher: (y.wage / b.wage) / index, matched: [l0 / all0.max(1e-300), p1 / all1.max(1e-300)] }
+    Buys { bare: (y.wage / y.bare) / (b.wage / b.bare), fisher: (y.wage / b.wage) / index, matched: [l0 / all0.max(1e-300), p1 / all1.max(1e-300)] }
 }
 
 // ---------------------------------------------------------------- a save read
@@ -676,6 +689,28 @@ fn print_read(r: &Read, show_towns: bool) {
             println!("    {:<8} {}", CLASSES[k], cell(&by[i][k], all));
         }
     }
+    // how hard the ceiling holds: the hands whose tasks would go were the wage a tenth higher
+    let mut give = [[0.0; K]; 3];
+    let mut waits = [0.0; 3];
+    for t in &r.towns {
+        for p in &t.places {
+            let i = match p.what.as_str() { "works" => 0, "carting" => 2, _ => 1 };
+            for k in 0..K {
+                let work = p.hands[k] + p.mach[k];
+                give[i][k] += work * (p.up[k] - p.target[k]).max(0.0);
+                waits[i] += (work * p.target[k] - p.mach[k]).max(0.0);
+            }
+        }
+    }
+    let sum: f64 = give.iter().flatten().sum();
+    println!(
+        "were every wage a tenth higher and every price the same, machines would mean to take {} more of the hands read (works {}, land {}, carting {}); they already mean to take {} more than their plant in place does",
+        pc1(sum, all),
+        pc1(give[0].iter().sum(), all),
+        pc1(give[1].iter().sum(), all),
+        pc1(give[2].iter().sum(), all),
+        pc1(waits.iter().sum(), all)
+    );
     // the floor
     let home: f64 = r.towns.iter().map(|t| t.floor.months).sum();
     let hands: f64 = r.towns.iter().map(|t| t.hands).sum();
@@ -684,6 +719,9 @@ fn print_read(r: &Read, show_towns: bool) {
     let (med, most) = spread(&over);
     let mean: f64 = r.towns.iter().filter(|t| t.floor.least > 0.0).map(|t| t.floor.months * t.floor.price).sum::<f64>() / r.towns.iter().filter(|t| t.floor.least > 0.0).map(|t| t.floor.months * t.floor.least).sum::<f64>().max(1e-300);
     println!("the floor: {:.0} working months at home a month beside {:.0} hands for hire; a month at home is priced at its hired pay for {} of the people, over it elsewhere: the median town {:.2} times, the highest {:.2}, the months' mean {:.2}", home, hands, pc(at_floor, r.people), med, most, mean);
+    let man: Vec<(f64, f64)> = r.towns.iter().filter(|t| t.floor.least > 0.0).map(|t| (t.floor.price / t.wage, t.people)).collect();
+    let above: f64 = man.iter().filter(|x| x.0 > 1.0).map(|x| x.1).sum();
+    println!("  and over a man's month for hire: the median town {:.2} times, the highest {:.2}; over it for {} of the people", spread(&man).0, spread(&man).1, pc(above, r.people));
     let livings: Vec<(f64, f64)> = r.towns.iter().map(|t| (t.wage / t.floor.bare, t.people)).collect();
     let (lm, _) = spread(&livings);
     let least = livings.iter().map(|x| x.0).fold(f64::NAN, f64::min);
@@ -707,11 +745,13 @@ fn print_read(r: &Read, show_towns: bool) {
     let b: Vec<(f64, f64)> = r.towns.iter().filter_map(|t| t.buys.as_ref().map(|b| (b.fisher, t.people))).collect();
     let l: Vec<(f64, f64)> = r.towns.iter().filter_map(|t| t.buys.as_ref().map(|b| (b.bare, t.people))).collect();
     println!("  what the towns' wage bought in the year against the region's {}: over what households buy (Fisher), the median town {:.2}; in bare livings {:.2}", r.base_year, median(&b), median(&l));
+    let m: [Vec<(f64, f64)>; 2] = std::array::from_fn(|i| r.towns.iter().filter_map(|t| t.buys.as_ref().map(|b| (b.matched[i], t.people))).collect());
+    println!("  (goods priced in both make {:.0}% of the base's spending and {:.0}% of the town's, the median town)", 100.0 * median(&m[0]), 100.0 * median(&m[1]));
     if !show_towns {
         return;
     }
     println!();
-    println!("| town | people | wage | haul | tend | clerk | judge | presence | a month at home over its hired pay | bare livings a month | buys against {} (Fisher; bare livings) |", r.base_year);
+    println!("| town | people | wage | haul | tend | clerk | judge | presence | a month at home over its hired pay; over a man's wage | bare livings a month | buys against {} (Fisher; bare livings) |", r.base_year);
     println!("|---|---|---|---|---|---|---|---|---|---|---|");
     let mut order: Vec<&TownRead> = r.towns.iter().collect();
     order.sort_by(|a, b| b.people.total_cmp(&a.people).then(a.t.cmp(&b.t)));
@@ -720,17 +760,42 @@ fn print_read(r: &Read, show_towns: bool) {
         let cells: Vec<String> = (0..K).map(|k| format!("{}; m {}; {}", pc(t.stand[k].hands, all), pc(t.stand[k].mach, t.stand[k].hands + t.stand[k].mach), t.stand[k].words())).collect();
         let buys = t.buys.as_ref().map_or("-".to_string(), |b| format!("{:.2}; {:.2}", b.fisher, b.bare));
         println!(
-            "| {} {} | {:.0} | {:.2} | {} | {:.2} | {:.1} | {} |",
+            "| {} {} | {:.0} | {:.2} | {} | {:.2}; {:.2} | {:.1} | {} |",
             t.t,
             t.name,
             t.people,
             t.wage,
             cells.join(" | "),
             if t.floor.least > 0.0 { t.floor.price / t.floor.least } else { f64::NAN },
+            t.floor.price / t.wage,
             t.wage / t.floor.bare,
             buys
         );
     }
+}
+
+/// For each class, the hands whose next task a machine would do for less than
+/// 1/1.05 of the wage (its mark at the share machines in place do is that far
+/// under the wage), over the class's hands; and the median of the wage over
+/// that mark among them. And the same over all the hands read.
+fn broken(r: &Read) -> ([(f64, f64); K], f64) {
+    let mut v: [Vec<(f64, f64)>; K] = Default::default();
+    let mut hands = [0.0; K];
+    for t in &r.towns {
+        for p in &t.places {
+            for k in 0..K {
+                hands[k] += p.hands[k];
+                if let Mark::At { wage, .. } = &p.real[k] {
+                    if t.wage > 1.05 * wage {
+                        v[k].push((t.wage / wage, p.hands[k]));
+                    }
+                }
+            }
+        }
+    }
+    let sum = |k: usize| v[k].iter().map(|x| x.1).sum::<f64>();
+    let all: f64 = hands.iter().sum::<f64>() + r.unsplit;
+    (std::array::from_fn(|k| (sum(k) / hands[k].max(1e-300), median(&v[k]))), (0..K).map(sum).sum::<f64>() / all)
 }
 
 /// The table over the saves: a row a save.
@@ -749,14 +814,25 @@ fn print_table(reads: &[Read]) {
         println!("| {} | {:.0} | {:.2} | {} |", r.year, r.people, r.wage, cells.join(" | "));
     }
     println!();
+    println!("### The ceiling where machines stand (each cell: the share of the class's work machines do; the share of its hands paid over what a machine would do their next task for; the wage over that, the median of those)");
+    println!();
+    println!("| December | haul | tend | clerk | judge | of all hands read |");
+    println!("|---|---|---|---|---|---|");
+    for r in reads {
+        let (b, all) = broken(r);
+        let cells: Vec<String> = (0..K - 1).map(|k| if b[k].0 > 0.0 { format!("{}; {:.0}%; {:.1}", pc1(r.stand[k].mach, r.stand[k].hands + r.stand[k].mach), 100.0 * b[k].0, b[k].1) } else { format!("{}; none", pc1(r.stand[k].mach, r.stand[k].hands + r.stand[k].mach)) }).collect();
+        println!("| {} | {} | {:.0}% |", r.year, cells.join(" | "), 100.0 * all);
+    }
+    println!();
     println!("### The floor, and what the wage buys");
     println!();
-    println!("| December | a month at home over its hired pay: people at 1, median town, highest | bare livings a month's wage buys, median town | spending on goods a hand can make: under, at, over the hand's cost at the wage | that spending over the hand's cost at the wage | spending on goods the town's own works make, over what they cost those works to run | wage buys against {0}: linked | in made goods | in the land's goods | Fisher, median town | bare livings, median town |", reads[0].base_year);
-    println!("|---|---|---|---|---|---|---|---|---|---|---|");
+    println!("| December | a month at home over its hired pay: people at 1, median town, highest | over a man's wage: median town, highest, people over 1 | bare livings a month's wage buys, median town | spending on goods a hand can make: under, at, over the hand's cost at the wage | that spending over the hand's cost at the wage | spending on goods the town's own works make, over what they cost those works to run | wage buys against {0}: linked | in made goods | in the land's goods | Fisher, median town | bare livings, median town |", reads[0].base_year);
+    println!("|---|---|---|---|---|---|---|---|---|---|---|---|");
     for r in reads {
         let at_floor: f64 = r.towns.iter().filter(|t| t.floor.price <= t.floor.least * 1.001).map(|t| t.people).sum();
         let over: Vec<(f64, f64)> = r.towns.iter().filter(|t| t.floor.least > 0.0).map(|t| (t.floor.price / t.floor.least, t.people)).collect();
         let (med, most) = spread(&over);
+        let man: Vec<(f64, f64)> = r.towns.iter().filter(|t| t.floor.least > 0.0).map(|t| (t.floor.price / t.wage, t.people)).collect();
         let livings: Vec<(f64, f64)> = r.towns.iter().map(|t| (t.wage / t.floor.bare, t.people)).collect();
         let sp: [f64; 3] = std::array::from_fn(|i| r.towns.iter().map(|t| t.floor.spent[i]).sum());
         let (hand, at): (f64, f64) = (sp.iter().sum(), r.towns.iter().map(|t| t.floor.at_hand).sum());
@@ -764,11 +840,14 @@ fn print_table(reads: &[Read]) {
         let b: Vec<(f64, f64)> = r.towns.iter().filter_map(|t| t.buys.as_ref().map(|b| (b.fisher, t.people))).collect();
         let l: Vec<(f64, f64)> = r.towns.iter().filter_map(|t| t.buys.as_ref().map(|b| (b.bare, t.people))).collect();
         println!(
-            "| {} | {}, {:.2}, {:.1} | {:.1} | {}, {}, {} | {:.2} | {:.2} | {:.2} | {:.2} | {:.2} | {:.2} | {:.2} |",
+            "| {} | {}, {:.2}, {:.1} | {:.2}, {:.1}, {} | {:.1} | {}, {}, {} | {:.2} | {:.2} | {:.2} | {:.2} | {:.2} | {:.2} | {:.2} |",
             r.year,
             pc(at_floor, r.people),
             med,
             most,
+            spread(&man).0,
+            spread(&man).1,
+            pc(man.iter().filter(|x| x.0 > 1.0).map(|x| x.1).sum(), r.people),
             median(&livings),
             pc(sp[0], hand),
             pc(sp[1], hand),
@@ -883,6 +962,266 @@ fn arrival(g: &Game) {
     }
 }
 
+// ---------------------------------------------------------------- how hard the ceiling holds
+
+/// What machines would hold of class `k` in town `t` were its wage `up` times
+/// what it is, every price held: the greatest of the parts the found uses that
+/// work there would take (`tasks::end_month`'s own sum, the minders dearer
+/// with the wage).
+fn target_at(st: &State, C: &Content, P: &Params, t: usize, k: usize, up: f64, used: &dyn Fn(&tasks::Use) -> bool) -> f64 {
+    let w = st.wage[t];
+    let mut top = 0.0f64;
+    for (u, us) in C.tasks.uses.iter().enumerate() {
+        let cost = st.tasks.cost.get(t).and_then(|c| c.get(u)).copied().unwrap_or(f64::NAN);
+        if us.class != k || C.tasks.closed[k] || !used(us) || !cost.is_finite() || !(w > 0.0) {
+            continue;
+        }
+        let q = tasks::quality_in(st, P, t, u) * P.tasks.dial / us.scale;
+        let c = cost + us.minders * w * (up - 1.0) / q;
+        top = top.max(tasks::share_at(&C.tasks.spread[k], up * w / c).clamp(us.from, us.reach));
+    }
+    top
+}
+
+// ---------------------------------------------------------------- the floor over every town and year of the books
+
+/// A town's year of the books against what its people could do without the hire.
+struct Without {
+    year: i64,
+    t: usize,
+    people: f64,
+    /// Hands (for hire, carters and navvies) a head.
+    hands: f64,
+    wage: f64,
+    /// The wage over the cost of one head's floors of need, and the same of a
+    /// household: the wage times the hands a head.
+    livings: f64,
+    family: f64,
+    /// What a month spent making, by hand, the hand-made goods the households
+    /// bought would have saved them over its materials and fuel at the year's
+    /// prices, over the month's wage. NaN where they bought none.
+    own: f64,
+    /// The share of the households' spending on goods that those goods made,
+    /// and the working months a month, over the town's hands, they take by hand.
+    share: f64,
+    months: f64,
+    /// Those of the goods whose making pays more than the hire: the months a
+    /// month, over the town's hands, they take; what a month of them saves over
+    /// the month's wage; and the gain, over a year's wages, of leaving the hire
+    /// for them, the best first and never more months than the hands have.
+    best_months: f64,
+    best: f64,
+    gain: f64,
+}
+
+/// Good `g`'s materials and fuel by hand at the year's prices `p` (nought: no
+/// price), and its months of work: None where no hand could make it that year.
+fn by_hand(st: &State, C: &Content, P: &Params, p: &[f64], g: usize, year: i64) -> Option<(f64, f64)> {
+    let h = line::hand_of(C, g)?;
+    if !line::hand_can(C, st, g, year) || !(p[g] > 0.0) || !(h.labor > 0.0) {
+        return None;
+    }
+    let mut cost = 0.0;
+    for &(k, q) in &h.inputs {
+        if !(p[k] > 0.0) {
+            return None;
+        }
+        cost += q * p[k];
+    }
+    if h.heat > 0.0 {
+        let fuels: Vec<usize> = C.fuel_goods.iter().copied().filter(|&k| p[k] > 0.0).collect();
+        if fuels.is_empty() {
+            return None;
+        }
+        let fp: Vec<f64> = fuels.iter().map(|&k| p[k]).collect();
+        let hf: Vec<f64> = fuels.iter().map(|&k| C.heat[k]).collect();
+        let mut share = vec![0.0; fuels.len()];
+        cost += h.heat * isostate_core::econ::heat_mix_had(&fp, &hf, P.heat_theta, &vec![1.0; fuels.len()], &mut share);
+    }
+    Some((cost, h.labor))
+}
+
+fn withouts(st: &State, C: &Content, P: &Params) -> Vec<Without> {
+    let needs = wants::needs(C, P);
+    let (cc, cn) = (col(&TOWN_FIELDS, "carters"), col(&TOWN_FIELDS, "navvies"));
+    let mut out = Vec::new();
+    for k in 0..st.acct.hist.n {
+        let year = st.acct.start_year + k as i64;
+        let T = st.acct.year(k).map_or(0, |r| r.towns.len() / KT);
+        for t in 0..T {
+            let Some(y) = town_year(st, C, &needs, k, t) else { continue };
+            let rec = st.acct.year(k).expect("the year read above");
+            let hands = y.hands + rec.towns[t * KT + cc] as f64 + rec.towns[t * KT + cn] as f64;
+            if !(hands > 0.0 && y.bare > 0.0) {
+                continue;
+            }
+            let (mut all, mut v, mut m, mut l) = (0.0, 0.0, 0.0, 0.0);
+            let mut pays: Vec<(f64, f64, usize)> = Vec::new();
+            for g in 0..C.G {
+                let spent = y.q[g] * y.p[g];
+                if !(spent > 0.0) {
+                    continue;
+                }
+                all += spent;
+                if let Some((stuff, labor)) = by_hand(st, C, P, &y.p, g, year) {
+                    v += spent;
+                    m += y.q[g] * stuff;
+                    l += y.q[g] * labor;
+                    let worth = (y.p[g] - stuff) / labor;
+                    if worth > y.wage {
+                        pays.push((worth, y.q[g] * labor, g));
+                    }
+                }
+            }
+            pays.sort_by(|a, b| b.0.total_cmp(&a.0).then(a.2.cmp(&b.2)));
+            let (mut left, mut made, mut spent) = (12.0 * hands, 0.0, 0.0);
+            for &(worth, months, _) in &pays {
+                let x = months.min(left);
+                left -= x;
+                made += x * worth;
+                spent += x;
+            }
+            out.push(Without {
+                best_months: spent / (12.0 * hands),
+                best: if spent > 0.0 { made / spent / y.wage } else { f64::NAN },
+                gain: (made - spent * y.wage) / (12.0 * hands * y.wage),
+                year,
+                t,
+                people: y.people,
+                hands: hands / y.people,
+                wage: y.wage,
+                livings: y.wage / y.bare,
+                family: y.wage * hands / y.people / y.bare,
+                own: if l > 0.0 { (v - m) / l / y.wage } else { f64::NAN },
+                share: v / all.max(1e-300),
+                months: l / 12.0 / hands,
+            });
+        }
+    }
+    out
+}
+
+fn floors(g: &Game, every: i64, top: usize) {
+    let (st, C, P) = (&g.sim.st, &g.sim.content, &g.sim.params);
+    let all = withouts(st, C, P);
+    let name = |t: usize| st.town_name.get(t).cloned().unwrap_or_default();
+    let y0 = st.acct.start_year;
+    println!("{} town-years in the books of {} to {}", all.len(), y0, g.last_year());
+    println!();
+    println!("| years | town-years | a month of making over a month's wage: median (by people), tenth highest | people-years where making paid more than the wage | twice the wage | the wage in one head's bare livings: median, least | a household's: median, least | household under a bare living: town-years | goods a hand can make, of the spending | months they take over the town's hands | of them, goods whose making pays over the wage: months over the hands; a month over the wage; the gain over a year's wages (medians) |");
+    println!("|---|---|---|---|---|---|---|---|---|---|---|");
+    let row = |label: String, v: &[&Without]| {
+        let own: Vec<(f64, f64)> = v.iter().map(|x| (x.own, x.people)).filter(|x| x.0.is_finite()).collect();
+        let ppl: f64 = own.iter().map(|x| x.1).sum();
+        let mut by = own.clone();
+        by.sort_by(|a, b| b.0.total_cmp(&a.0));
+        let mut run = 0.0;
+        let ninth = by.iter().find(|x| { run += x.1; run >= 0.1 * ppl }).map_or(f64::NAN, |x| x.0);
+        let over = |r: f64| own.iter().filter(|x| x.0 > r).map(|x| x.1).sum::<f64>();
+        let liv: Vec<(f64, f64)> = v.iter().map(|x| (x.livings, x.people)).collect();
+        let fam: Vec<(f64, f64)> = v.iter().map(|x| (x.family, x.people)).collect();
+        let least = |z: &[(f64, f64)]| z.iter().map(|x| x.0).fold(f64::INFINITY, f64::min);
+        let sh: Vec<(f64, f64)> = v.iter().map(|x| (x.share, x.people)).collect();
+        let mo: Vec<(f64, f64)> = v.iter().map(|x| (x.months, x.people)).collect();
+        println!(
+            "| {} | {} | {:.2}, {:.2} | {} | {} | {:.1}, {:.2} | {:.1}, {:.2} | {} | {:.0}% | {:.2} | {:.2}; {:.2}; {:.0}% |",
+            label,
+            v.len(),
+            median(&own),
+            ninth,
+            pc(over(1.0), ppl),
+            pc(over(2.0), ppl),
+            median(&liv),
+            least(&liv),
+            median(&fam),
+            least(&fam),
+            v.iter().filter(|x| x.family < 1.0).count(),
+            100.0 * median(&sh),
+            median(&mo),
+            median(&v.iter().map(|x| (x.best_months, x.people)).collect::<Vec<_>>()),
+            median(&v.iter().map(|x| (x.best, x.people)).collect::<Vec<_>>()),
+            100.0 * median(&v.iter().map(|x| (x.gain, x.people)).collect::<Vec<_>>())
+        );
+    };
+    let mut from = y0;
+    while from <= g.last_year() {
+        let v: Vec<&Without> = all.iter().filter(|x| x.year >= from && x.year < from + every).collect();
+        if !v.is_empty() {
+            row(format!("{}-{}", from, (from + every - 1).min(g.last_year())), &v);
+        }
+        from += every;
+    }
+    row("all".into(), &all.iter().collect::<Vec<_>>());
+    // do people leave the hire where making pays? the hands a head, by what making pays, each
+    // town-year against its own year's region
+    println!();
+    println!("| making over the wage, fifth of the town-years | from, to | hands a head over the year's median | the wage five years on, against the region's, over now |");
+    println!("|---|---|---|---|");
+    let mut med = std::collections::BTreeMap::new();
+    let mut at = std::collections::BTreeMap::new();
+    for y in y0..=g.last_year() {
+        let of: Vec<&Without> = all.iter().filter(|x| x.year == y).collect();
+        med.insert(y, (median(&of.iter().map(|x| (x.hands, x.people)).collect::<Vec<_>>()), median(&of.iter().map(|x| (x.wage, x.people)).collect::<Vec<_>>())));
+        for x in of {
+            at.insert((y, x.t), x.wage);
+        }
+    }
+    let mut sorted: Vec<&Without> = all.iter().filter(|x| x.own.is_finite()).collect();
+    sorted.sort_by(|a, b| a.own.total_cmp(&b.own).then(a.year.cmp(&b.year)).then(a.t.cmp(&b.t)));
+    let n = sorted.len();
+    for i in 0..5 {
+        let v = &sorted[i * n / 5..(i + 1) * n / 5];
+        if v.is_empty() {
+            continue;
+        }
+        let h: Vec<(f64, f64)> = v.iter().map(|x| (x.hands / med[&x.year].0, 1.0)).collect();
+        let g5: Vec<(f64, f64)> = v.iter().filter_map(|x| Some((at.get(&(x.year + 5, x.t))? / med[&(x.year + 5)].1 / (x.wage / med[&x.year].1), 1.0))).collect();
+        println!("| {} | {:.2}, {:.2} | {:.3} | {:.3} |", i + 1, v[0].own, v[v.len() - 1].own, median(&h), median(&g5));
+    }
+    // the worst spells: a town's unbroken years where making pays over twice the wage
+    println!();
+    println!("| town | from | to | people at the end | making over the wage: mean, highest | the wage in one head's bare livings, least |");
+    println!("|---|---|---|---|---|---|");
+    let T = all.iter().map(|x| x.t + 1).max().unwrap_or(0);
+    let mut spells: Vec<(f64, usize, Vec<&Without>)> = Vec::new();
+    for t in 0..T {
+        let mut cur: Vec<&Without> = Vec::new();
+        for x in all.iter().filter(|x| x.t == t) {
+            if !cur.is_empty() && (!(x.own > 2.0) || x.year != cur[cur.len() - 1].year + 1) {
+                let done = std::mem::take(&mut cur);
+                spells.push((done.iter().map(|x| x.people * (x.own - 1.0)).sum(), t, done));
+            }
+            if x.own > 2.0 {
+                cur.push(x);
+            }
+        }
+        if !cur.is_empty() {
+            spells.push((cur.iter().map(|x| x.people * (x.own - 1.0)).sum(), t, cur));
+        }
+    }
+    spells.sort_by(|a, b| b.0.total_cmp(&a.0).then(a.1.cmp(&b.1)));
+    for (_, t, v) in spells.iter().take(top) {
+        println!(
+            "| {} {} | {} | {} | {:.0} | {:.1}, {:.1} | {:.1} |",
+            t,
+            name(*t),
+            v[0].year,
+            v[v.len() - 1].year,
+            v[v.len() - 1].people,
+            v.iter().map(|x| x.own).sum::<f64>() / v.len() as f64,
+            v.iter().map(|x| x.own).fold(0.0, f64::max),
+            v.iter().map(|x| x.livings).fold(f64::INFINITY, f64::min)
+        );
+    }
+    // and the poorest towns by the wage alone
+    println!();
+    println!("the ten town-years whose household lives nearest a bare living: {}", {
+        let mut v: Vec<&Without> = all.iter().collect();
+        v.sort_by(|a, b| a.family.total_cmp(&b.family).then(a.year.cmp(&b.year)).then(a.t.cmp(&b.t)));
+        v.iter().take(10).map(|x| format!("{} {} {:.2} ({:.0} people)", name(x.t), x.year, x.family, x.people)).collect::<Vec<_>>().join("; ")
+    });
+}
+
 // ---------------------------------------------------------------- one town taken apart
 
 fn town(g: &mut Game, t: usize, month: bool, top: usize) {
@@ -895,9 +1234,20 @@ fn town(g: &mut Game, t: usize, month: bool, top: usize) {
     println!("town {t} {}: {:.0} people, {:.0} hands for hire, wage {:.4}{}", st.town_name.get(t).cloned().unwrap_or_default(), st.pop[t], supply[t], w, if month { " (a month played from the save)" } else { " (as the save holds it)" });
     let (pl, unsplit) = places(st, C, P, t);
     println!("hands the classes leave out: {unsplit:.0}");
+    let mut out: Vec<(f64, String)> = Vec::new();
+    for m in (0..C.M).filter(|&m| C.tasks.method.get(m).is_none_or(|s| s.iter().sum::<f64>() <= 0.0)) {
+        let h: f64 = (0..st.F_count).filter(|&f| st.f_alive[f] && st.f_town[f] == t && st.method(f) == m).map(|f| st.f_labor[f]).sum();
+        out.push((h, C.method_name[m].clone()));
+    }
+    for s in (0..C.NS).filter(|&s| C.tasks.sector.get(s).is_none_or(|x| x.iter().sum::<f64>() <= 0.0)) {
+        let h: f64 = (0..st.ex_labor.len()).filter(|&u| st.ex_town[u] == t && st.ex_sector[u] == s).map(|u| st.ex_labor[u]).sum();
+        out.push((h, C.sector_name[s].clone()));
+    }
+    out.sort_by(|a, b| b.0.total_cmp(&a.0).then(a.1.cmp(&b.1)));
+    println!("  most of them: {}", out.iter().take(8).filter(|x| x.0 > 0.0).map(|(h, n)| format!("{n} {h:.0}")).collect::<Vec<_>>().join(", "));
     println!();
-    println!("| place | class | hands | machines' work | machines mean to hold | the next task | goes to | at the wage | over the town's wage |");
-    println!("|---|---|---|---|---|---|---|---|---|");
+    println!("| place | class | hands | machines' work | machines mean to hold | the wage over the mark at the share they hold | the next task | goes to | at the wage | over the town's wage |");
+    println!("|---|---|---|---|---|---|---|---|---|---|");
     for p in &pl {
         for k in 0..K {
             if !(p.hands[k] > 0.0 || p.mach[k] > 0.0) {
@@ -907,7 +1257,8 @@ fn town(g: &mut Game, t: usize, month: bool, top: usize) {
                 Mark::At { name, wage, task } => (format!("{task:.3}"), name.clone(), format!("{wage:.3}"), format!("{:.3}", wage / w)),
                 other => ("-".into(), format!("{other:?}"), "-".into(), "-".into()),
             };
-            println!("| {} | {} | {:.0} | {:.0} | {:.3} | {} | {} | {} | {} |", p.what, CLASSES[k], p.hands[k], p.mach[k], p.target[k], task, to, at, over);
+            let real = if let Mark::At { wage, .. } = &p.real[k] { format!("{:.2}", w / wage) } else { "-".into() };
+            println!("| {} | {} | {:.0} | {:.0} | {:.3} | {} | {} | {} | {} | {} |", p.what, CLASSES[k], p.hands[k], p.mach[k], p.target[k], real, task, to, at, over);
         }
     }
     // each found machine's unit in the town
@@ -920,6 +1271,18 @@ fn town(g: &mut Game, t: usize, month: bool, top: usize) {
             let kn = &C.tasks.spread[us.class];
             println!("| {} | {} | {:.4} | {:.3} | {} to {} | {:.3} |", us.name, CLASSES[us.class], cost, w / cost, kn[0].1, kn[kn.len() - 1].1, st.tasks.share[t][u]);
         }
+    }
+    // what the machines are made of, and whether it is to be had
+    println!();
+    println!("| plant good | price | asked in the town last month | of it got | asked in the region | got |");
+    println!("|---|---|---|---|---|---|");
+    for &gd in &C.tasks.plant_goods {
+        let (mut a, mut b) = (0.0, 0.0);
+        for i in (0..st.T_max).filter(|&i| st.town_active[i]) {
+            a += st.requests[(i, gd)];
+            b += st.requests[(i, gd)] * st.fill[(i, gd)].clamp(0.0, 1.0);
+        }
+        println!("| {} | {:.4} | {:.0} | {} | {:.0} | {} |", C.good_name[gd], st.price[(t, gd)], st.requests[(t, gd)], pc1(st.fill[(t, gd)].clamp(0.0, 1.0), 1.0), a, pc1(b, a));
     }
     // the floor
     let f = floor_of(st, C, P, t);
@@ -971,11 +1334,15 @@ fn main() {
             years(&g, arg("--every").map_or(10, |s| s.parse().expect("a count of years")));
         }
         Some("arrival") => arrival(&open(saves.first().expect("a save"))),
+        Some("floors") => {
+            let g = open(saves.first().expect("a save"));
+            floors(&g, arg("--every").map_or(50, |s| s.parse().expect("a count of years")), arg("--top").map_or(15, |s| s.parse().expect("a count")));
+        }
         Some("town") => {
             let mut g = open(saves.first().expect("a save"));
             let t = arg("--town").map_or_else(|| (0..g.sim.st.T_max).filter(|&t| g.sim.st.town_active[t]).max_by(|&a, &b| g.sim.st.pop[a].total_cmp(&g.sim.st.pop[b])).expect("a town"), |s| s.parse().expect("a town's number"));
             town(&mut g, t, flag("--month"), arg("--top").map_or(24, |s| s.parse().expect("a count")));
         }
-        _ => eprintln!("wage_bounds read SAVE [SAVE ...] [--towns] | years SAVE [--every N] | arrival SAVE | town SAVE [--town N] [--month] [--top N]"),
+        _ => eprintln!("wage_bounds read SAVE [SAVE ...] [--towns] | years SAVE [--every N] | arrival SAVE | floors SAVE [--every N] [--top N] | town SAVE [--town N] [--month] [--top N]"),
     }
 }
