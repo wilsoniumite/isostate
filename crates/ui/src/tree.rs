@@ -184,11 +184,11 @@ impl<Act: Clone> Show<'_, Act> {
         self.pen.frame(r, with_alpha(Look::CREAM, 0.0), round, wide, edge);
         let mut x = r.x + 8.0 * z;
         if let Some(icon) = b.icon {
-            let s = 22.0 * z;
+            let s = 20.0 * z;
             self.icon(icon, rect(x, r.y + (r.h - s) / 2.0, s, s), Look::BROWN);
             x += s + 6.0 * z;
         }
-        let w = r.x + r.w - 6.0 * z - x;
+        let w = r.x + r.w - 3.0 * z - x;
         let look = if self.pen.wide(&b.text, TextLook::Body) > w { TextLook::Small } else { TextLook::Body };
         if b.under.is_empty() {
             self.pen.label(&b.text, look, Look::BROWN, rect(x, r.y, w, r.h), Side::Left);

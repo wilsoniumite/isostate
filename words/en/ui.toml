@@ -105,7 +105,7 @@
 # Blackford, making nails". Not so in German.
 "grammar.lower_inside" = "yes"
 # Unless it begins with one of these.
-"grammar.proper" = "Portland Bessemer German Dutch English Chinese Indian Turkey Prussian Haber"
+"grammar.proper" = "January February March April May June July August September October November December Portland Bessemer German Dutch English Chinese Indian Turkey Prussian Haber"
 
 # After the number one these words change: "1 people" is put right to "1 person".
 "one.people" = "person"

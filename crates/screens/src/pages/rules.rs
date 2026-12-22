@@ -32,10 +32,15 @@ fn by_part() -> BTreeMap<&'static str, Vec<&'static Given>> {
 /// "people::given::PATIENCE" is "Patience".
 pub(crate) fn called(key: &str) -> String { crate::naming::plain(&key.rsplit("::").next().unwrap_or(key).to_lowercase()) }
 
-/// Its name in the words files, if somebody has given it one, or else its own.
+/// Its name in the words files, if somebody has given it one, or else what the builder wrote
+/// over it: "The coldest month of a place without a winter" says more than "No winter c".
 fn name(words: &Words, g: &Given) -> String {
     let key = word(g.key);
-    if words.has(&key) { words.get(&key).to_string() } else { called(g.key) }
+    if words.has(&key) { return words.get(&key).to_string(); }
+    let says = g.says.trim().trim_end_matches('.');
+    // The first sentence is the thing itself; what follows explains it.
+    let first = says.split(". ").next().unwrap_or(says);
+    if first.is_empty() { called(g.key) } else { first.to_string() }
 }
 fn word(key: &str) -> String { format!("given.{}", key.replace("::", ".").to_lowercase()) }
 
@@ -61,7 +66,7 @@ fn rows(st: &State, list: &[&'static Given], now: &dyn Fn(&Given) -> f64, set: &
         let key = word(g.key);
         let mut about = tip(key.clone()).title(Arg::Name(name(words, g))).said(Said::new("rules.value").with(Arg::Number(value, Unit::OfGood)).with(Arg::Name(g.unit.to_string())));
         // Where nobody has written a sentence for the player, the builder's own stands in.
-        if !words.has(&format!("tip.{key}")) { about = about.says(Said::new("a.name").with(Arg::Name(g.says.trim().to_string()))); }
+        if !words.has(&format!("tip.{key}")) && g.says.trim().trim_end_matches('.') != name(words, g) { about = about.says(Said::new("a.name").with(Arg::Name(g.says.trim().to_string()))); }
         about = about.says(Said::new("rules.source").with(Arg::Phrase(Word::new(mark_word(g.mark)))).with(Arg::Name(g.source.to_string())));
         if differs { about = about.says(Said::new("rules.own").with(Arg::Number(g.value, Unit::OfGood))); }
         let is_open = open == g.key;

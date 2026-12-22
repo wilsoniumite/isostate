@@ -41,8 +41,10 @@ pub(crate) fn card(c: &Ctx) -> El<Act> {
         ]);
     };
     let years = ((run.day() - since) / calendar::DAYS_IN_YEAR).max(0);
+    let months = (run.day().month_count() - since.month_count()).max(0);
+    let how_long = if years >= 2 { c.num(f64::from(years), Unit::Years) } else { c.say(&Said::new("amount.months").with(Arg::Number(f64::from(months), Unit::Count))) };
     let d = since.date();
-    let head = Said::new("compare.since").with(Arg::Year(d.year)).with(Arg::Phrase(Word::from(format!("month.{}", super::frame::MONTHS[d.month.0 as usize % 12])))).with(Arg::Number(f64::from(years), Unit::Years));
+    let head = Said::new("compare.since").with(Arg::Year(d.year)).with(Arg::Phrase(Word::from(format!("month.{}", super::frame::MONTHS[d.month.0 as usize % 12])))).with(Arg::Name(how_long));
     let mut out = vec![heading(c.say(&head))];
 
     // Which one is on show; the other can be watched as well.

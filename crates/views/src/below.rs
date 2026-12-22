@@ -238,7 +238,9 @@ pub(crate) fn ground_cost(asked: &Asked, _: Day) -> Numbers {
 // ---------------------------------------------------------------- ore
 
 /// The tint of each ore: the first five that the region found have one of their own and
-/// keep it, the rest share the last.
+/// keep it, the rest share the last. Of those that were known before the first day the ores
+/// that a region stands or falls by go before clay and gravel, and what lies under much land
+/// before what lies under little.
 fn ore_places(asked: &Asked) -> Vec<OreId> {
     let sight = asked.sight;
     let mut first: BTreeMap<OreId, Day> = BTreeMap::new();
@@ -247,9 +249,10 @@ fn ore_places(asked: &Asked) -> Vec<OreId> {
         let day = first.entry(l.bed.ore).or_insert(found);
         *day = (*day).min(found);
     }
-    let mut order: Vec<(Day, OreId)> = first.into_iter().map(|(o, d)| (d, o)).collect();
-    order.sort_unstable();
-    let mut order: Vec<OreId> = order.into_iter().map(|o| o.1).collect();
+    let wide = |ore: OreId| sight.land.beds.rows().iter().filter(|b| b.bed.ore == ore).map(|b| b.edge.area_m2()).sum::<f64>();
+    let mut order: Vec<(Day, bool, f64, OreId)> = first.into_iter().map(|(o, d)| (d.max(Day::FIRST), !sight.facts.ores.get(o).is_some_and(|x| x.key_ground), wide(o), o)).collect();
+    order.sort_by(|a, b| (a.0, a.1).cmp(&(b.0, b.1)).then(b.2.total_cmp(&a.2)).then(a.3.cmp(&b.3)));
+    let mut order: Vec<OreId> = order.into_iter().map(|o| o.3).collect();
     if asked.chosen.unknown_too {
         // What nobody has found comes behind what is known, in the order of the facts.
         let mut rest: Vec<OreId> = sight.land.beds.rows().iter().map(|b| b.bed.ore).filter(|o| !order.contains(o)).collect();
@@ -274,6 +277,9 @@ pub(crate) fn deposits(asked: &Asked) -> Laid {
     let one = asked.good().is_some();
     let place = |ore: OreId| if one { 5 } else { order.iter().position(|o| *o == ore).unwrap_or(5).min(5) };
     let found = |bed: BedId| sight.board.lodes.get(bed).and_then(|l| l.found).is_some_and(|d| d <= asked.day);
+    // Clay and building stone lie under half of the land. They have a hatching that lets the
+    // ores beside them be seen.
+    let ink_of = |place: usize| if one || place < 5 { tint(place, 1.0) } else { [0.62, 0.58, 0.50, 1.0] };
     let mut there: Vec<OreId> = Vec::new();
     let mut hidden = false;
     let mut areas = Vec::new();
@@ -286,12 +292,13 @@ pub(crate) fn deposits(asked: &Asked) -> Laid {
         let rock: f64 = b.left.iter().zip(b.bed.grade).map(|(l, g)| l.to_f64() / g.max(1e-6) as f64).sum();
         let grade = (clean / rock.max(1e-9)) as f32;
         let close = colour::share(grade, (0.002, 0.7), true).max(0.08);
-        let c = tint(place(b.bed.ore), 1.0);
+        let c = ink_of(place(b.bed.ore));
+        let much = if one || place(b.bed.ore) < 5 { 0.95 } else { 0.55 };
         let known = found(id);
         hidden |= !known;
         // Darker than the soft tint, because a hatching is mostly gaps; and washed out for
         // what is not known, since lines so thin cannot be seen through.
-        let ink = if known { [c[0] * 0.72, c[1] * 0.72, c[2] * 0.72, 0.95] } else { [0.45 + c[0] * 0.5, 0.45 + c[1] * 0.5, 0.45 + c[2] * 0.5, 0.6] };
+        let ink = if known { [c[0] * 0.72, c[1] * 0.72, c[2] * 0.72, much] } else { [0.45 + c[0] * 0.5, 0.45 + c[1] * 0.5, 0.45 + c[2] * 0.5, 0.6] };
         areas.push((b.edge.clone(), close, ink));
         if !there.contains(&b.bed.ore) { there.push(b.bed.ore); }
     }
@@ -310,8 +317,8 @@ pub(crate) fn deposits(asked: &Asked) -> Laid {
     laid.key.unit = Unit::Tonnes;
     there.sort_by_key(|o| (place(*o), *o));
     let own = there.iter().filter(|o| one || place(**o) < 5);
-    laid.key.kinds = own.map(|o| (Said::new("view.kind.ore").with(Arg::Ore(*o)), tint(place(*o), 1.0))).collect();
-    if !one && there.iter().any(|o| place(*o) == 5) { laid.key.kinds.push((Said::new("view.kind.other_ore"), tint(5, 1.0))); }
+    laid.key.kinds = own.map(|o| (Said::new("view.kind.ore").with(Arg::Ore(*o)), ink_of(place(*o)))).collect();
+    if !one && there.iter().any(|o| place(*o) == 5) { laid.key.kinds.push((Said::new("view.kind.other_ore"), ink_of(5))); }
     if hidden { laid.key.kinds.push((Said::new("view.kind.not_found"), [0.7, 0.7, 0.72, 1.0])); }
     if !dry.is_empty() {
         laid.key.kinds.push((Said::new("view.kind.dry_hole"), colour::charcoal(1.0)));

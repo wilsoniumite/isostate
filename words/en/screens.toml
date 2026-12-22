@@ -20,7 +20,7 @@
 "and_more" = "and {0} more"
 "known_in" = "Known in {0} of {1} towns"
 "tip.on_the_map" = "On the map"
-"tip.wikipedia" = "Wikipedia ↗"
+"tip.wikipedia" = "Wikipedia"
 
 # ------------------------------------------------------------------ the start page
 
@@ -302,7 +302,7 @@
 "region.start" = "Start here"
 "tip.region.start" = "A few choices, and then the first of January 1750."
 "region.start.refused" = "The land cannot be laid out flat in this shape."
-"region.about_soils" = "Climates ↗"
+"region.about_soils" = "Climates"
 
 # ------------------------------------------------------------------ before the first day
 
@@ -689,7 +689,7 @@
 "goods.by.strayed" = "Off its trend"
 "goods.good" = "Good"
 "tip.goods.good" = "Everything that has been made or sold here. What nobody makes any more is grey and keeps its row."
-"goods.made_used" = "Made and used"
+"goods.made_used" = "Made, used"
 "tip.goods.made_used" = "Two bars, one for what is made and one for what is used, by worth. Small goods are drawn larger than their share, or nobody would see them. Hatched is what a works uses up within its own walls."
 "goods.inside" = "Within the walls"
 "goods.not_made" = "Not made"
@@ -1026,10 +1026,15 @@
 "group.gone" = "Until {0}"
 
 "task.hauling" = "Lifting and carrying"
+"tip.task.hauling" = "Moving things about, by strength. Carts, cranes and forklifts take it over."
 "task.tending" = "Minding"
+"tip.task.tending" = "Watching over a process or a machine and stepping in."
 "task.clerking" = "Writing and reckoning"
+"tip.task.clerking" = "Letters, lists and sums. Typewriters and computers take it over."
 "task.judging" = "Judging"
+"tip.task.judging" = "Deciding where no rule says how."
 "task.being_there" = "Being there"
+"tip.task.being_there" = "Work that is done for a person and not on a thing."
 "trade.does" = "Does"
 "tip.trade.does" = "The kinds of task in it. Machines take over one kind after another, and being there last of all."
 "machine.nearest" = "Machines at the door"

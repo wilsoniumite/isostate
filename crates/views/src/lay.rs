@@ -97,6 +97,9 @@ pub(crate) fn plain(asked: &Asked, drawn: Drawn) -> Laid {
     } else {
         let values = shown.ground(asked);
         if values.iter().all(|v| v.is_nan()) { return Laid::nothing(asked); }
+        let spotted = colours.over == Over::Tracts && !changed;
+        let evened;
+        let values = if spotted { evened = ground::from_afar(asked, values); &evened[..] } else { values };
         vec![if asked.chosen.lines { contours(values.to_vec(), &key) } else { ground_layer(values, &shades, ground::soft(colours.over)) }]
     };
     Laid { layers, key, towns: ground::by_town(asked, colours) }

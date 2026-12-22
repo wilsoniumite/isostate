@@ -128,6 +128,11 @@ impl Layouts {
             }
             return Laid { node, kids, form, mark };
         };
+        // What stood in the old box and was not taken over by anybody goes. Left behind, it would
+        // still take room there without ever being drawn.
+        for gone in std::mem::take(&mut laid.kids) {
+            self.forget(gone);
+        }
         if laid.form != form {
             let _ = self.tree.set_style(laid.node, form.style());
             laid.form = form;
