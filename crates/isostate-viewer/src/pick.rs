@@ -590,7 +590,7 @@ mod tests {
                 }
                 assert!(near.works.values().any(|v| v.contains(&f)), "year {k}: works {f} stands closed and cannot be clicked");
                 let card = crate::firm_card::plan(&r, f, k, None, None).expect("a card");
-                let ids: Vec<&str> = card.sections[0].lines.iter().map(|l| l.id.as_str()).collect();
+                let ids: Vec<String> = card.sections[0].lines.iter().map(|l| l.id.to_lowercase()).collect();
                 assert!(ids.iter().any(|i| i.contains("closed")) && !ids.iter().any(|i| i.contains("owner")), "{ids:?}");
                 closed += 1;
             }
