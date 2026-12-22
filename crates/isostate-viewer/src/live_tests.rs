@@ -1788,11 +1788,10 @@ fn a_stroke_of_the_brush_shows_in_the_years_ground_and_taken_back_leaves_the_unt
 /// A game opened from a save says what its region's ground lacks, as the same game played does.
 #[test]
 fn a_game_opened_from_a_save_says_what_its_ground_lacks() {
-    let mut game = isostate_core::save::Game::small(7, 0);
-    // (the tests' land has some of every ground)
-    game.sim.st.world.ore_field_mut("gas").fill(0.0);
+    // (planet 7 with the game's own goods: the tests' few goods want no ground its land lacks)
+    let game = isostate_core::save::Game::begin_with(isostate_core::params::Rules::Game, 7, 0, 1900, "half", Default::default(), &Default::default()).expect("a start");
     let (played, opened) = (Board::new(&game.sim), Board::opened(&game.sim).expect("the record reads"));
-    assert!(played.r.holds.wanting.iter().any(|w| w.is_some()) && played.r.holds.missing.iter().any(|m| m.0 == "gas"), "it lacks gas");
+    assert!(played.r.holds.wanting.iter().any(|w| w.is_some()) && played.r.holds.missing.iter().any(|m| m.0 == "gas"), "it lacks gas: {:?}", played.r.holds.missing);
     assert_eq!(opened.r.holds.wanting, played.r.holds.wanting);
     assert_eq!(opened.r.holds.missing, played.r.holds.missing);
 }
