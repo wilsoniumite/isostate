@@ -63,6 +63,8 @@ impl Look<'_> {
     pub fn turn(&self, who: Key, every: i32, why: &str) -> bool {
         self.day.is_turn_of(self.chance.who(who), every, why)
     }
+    /// The same for whoever asks it of thousands.
+    pub fn turns(&self, every: i32, why: &str) -> Turns { Turns::of(self.chance, self.day, every, why) }
     /// Does this ware meet its buyers in this town today? Goods that spoil or are eaten
     /// meet every week; so does everything else, each on a weekday of its own.
     pub fn meets(&self, town: TownId, ware: WareId) -> bool {

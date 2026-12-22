@@ -212,13 +212,14 @@ impl Trade {
 
     fn mind_houses(&mut self, look: &Look, tray: &mut Tray) {
         let common = &self.common;
+        let turns = [look.turns(look.given(&given::LOOKS_DAYS) as i32, "look round"), look.turns(base::calendar::DAYS_IN_YEAR, "stock taking")];
         let outs: Vec<Out> = self
             .houses
             .par_chunks_mut(BATCH)
             .map(|houses| {
                 let mut out = Out::default();
                 for h in houses {
-                    if h.gone.is_none() { h.day(look, common, &mut out) } else { h.after_end(look, common, &mut out) }
+                    if h.gone.is_none() { h.day(look, common, &turns, &mut out) } else { h.after_end(look, common, &mut out) }
                 }
                 out
             })
@@ -371,8 +372,8 @@ impl Trade {
 }
 
 impl House {
-    /// One day of a merchant.
-    pub(crate) fn day(&mut self, look: &Look, common: &Common, out: &mut Out) {
+    /// One day of a merchant. `turns` say who looks round today and who takes stock.
+    pub(crate) fn day(&mut self, look: &Look, common: &Common, turns: &[Turns; 2], out: &mut Out) {
         self.arrivals(look, out);
         let today = look.day.of_week() as u8;
         let mut wishes = Vec::new();
@@ -386,10 +387,10 @@ impl House {
         if today == self.reckons {
             self.reckon(look, common, out);
         }
-        if look.turn(self.key, look.given(&given::LOOKS_DAYS) as i32, "look round") {
+        if turns[0].is(self.key) {
             self.look_round(look, common, out);
         }
-        if look.turn(self.key, base::calendar::DAYS_IN_YEAR, "stock taking") {
+        if turns[1].is(self.key) {
             self.stock_taking(look, common, out);
         }
     }

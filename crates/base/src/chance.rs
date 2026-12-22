@@ -45,6 +45,33 @@ const fn mix(mut z: u64) -> u64 {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Chance(u64);
 
+/// Whose turn it is today, asked of thousands. The same answers as
+/// [`Day::is_turn_of`], with all that is the same for everybody worked out once.
+#[derive(Clone, Copy, Debug)]
+pub struct Turns {
+    all: Chance,
+    every: i32,
+    today: i32,
+    /// The reason and the round, scrambled as [`Chance::why`] and [`Chance::nth`] do it.
+    why: u64,
+    round: u64,
+}
+
+impl Turns {
+    /// `all` is narrowed to nobody yet.
+    pub fn of(all: Chance, day: Day, every: i32, why: &str) -> Turns {
+        let round = day.0.div_euclid(every.max(1)) as i64;
+        Turns { all, every, today: day.0.rem_euclid(every.max(1)), why: mix(key_of(why).0), round: mix(round as u64 ^ 0x57e9) }
+    }
+    pub fn is(&self, who: Key) -> bool {
+        if self.every <= 1 {
+            return true;
+        }
+        let drawn = Chance(mix(mix(self.all.who(who).0 ^ self.why) ^ self.round)).below(self.every as u64);
+        self.today == drawn as i32
+    }
+}
+
 impl Chance {
     pub fn new(seed: u64) -> Self { Self(mix(seed)) }
     fn with(self, n: u64) -> Self { Self(mix(self.0 ^ mix(n))) }

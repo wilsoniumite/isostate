@@ -24,7 +24,7 @@ pub mod watch;
 
 pub use amount::{Amount, Coin, ONE, Price, share_out};
 pub use calendar::{Date, Day, Month, Season};
-pub use chance::{Chance, Key, key_of};
+pub use chance::{Chance, Key, Turns, key_of};
 pub use geo::{Line, Ring, Spot};
 pub use given::{Given, Givens, Mark};
 pub use ids::*;
