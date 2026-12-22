@@ -28,6 +28,7 @@ use crate::town::{Sheet, line, paid, price};
 use base::*;
 use board::{Board, Look, WareLine};
 use land::Terrain;
+use rayon::prelude::*;
 use std::cell::RefCell;
 use std::rc::Rc;
 use std::sync::atomic::{AtomicU64, Ordering};
@@ -105,18 +106,32 @@ fn slots<T>(n: usize) -> Box<[OnceLock<T>]> {
     (0..n).map(|_| OnceLock::new()).collect()
 }
 
+/// What was paid in a town for an hour of each trade, and for each good.
+fn rows_of(look: &Look, town: TownId) -> [Vec<(u32, TownId, f64)>; 2] {
+    let facts = look.facts;
+    [
+        facts.trades.ids().filter_map(|t| Some((t.0, town, paid(look, town, t)?))).collect(),
+        facts.goods.ids().filter_map(|g| Some((g.0, town, price(look, town, g)?))).collect(),
+    ]
+}
+
+fn by_ware(look: &Look, rows: Vec<[Vec<(u32, TownId, f64)>; 2]>) -> [ByWare; 2] {
+    let many = [look.facts.trades.len(), look.facts.goods.len()];
+    [0, 1].map(|which| ByWare::of(many[which], || rows.iter().flat_map(|r| &r[which])))
+}
+
 /// For each trade or good its towns, in the order of their ids, one list behind the other.
 struct ByWare { from: Vec<u32>, towns: Vec<(TownId, f64)> }
 
 impl ByWare {
     /// `rows` are in the order of the towns.
-    fn of(many: usize, rows: &[(u32, TownId, f64)]) -> ByWare {
+    fn of<'r, R: Iterator<Item = &'r (u32, TownId, f64)>>(many: usize, rows: impl Fn() -> R) -> ByWare {
         let mut from = vec![0u32; many + 1];
-        for r in rows { from[r.0 as usize + 1] += 1; }
+        for r in rows() { from[r.0 as usize + 1] += 1; }
         for n in 0..many { from[n + 1] += from[n]; }
         let mut next = from.clone();
-        let mut towns = vec![(TownId(0), 0.0); rows.len()];
-        for (which, town, much) in rows {
+        let mut towns = vec![(TownId(0), 0.0); from[many] as usize];
+        for (which, town, much) in rows() {
             let at = &mut next[*which as usize];
             towns[*at as usize] = (*town, *much);
             *at += 1;
@@ -178,15 +193,17 @@ impl Page {
     /// Both lists are made in one go. The page of wares is long and has a row for each town, so
     /// it is read town by town and not once from top to bottom for each ware.
     fn towns_by_ware(&self, look: &Look) -> &[ByWare; 2] {
-        self.towns_by_ware.get_or_init(|| {
-            let facts = look.facts;
-            let (mut payers, mut sellers) = (Vec::new(), Vec::new());
-            for (town, _) in look.board.towns_alive() {
-                payers.extend(facts.trades.ids().filter_map(|t| Some((t.0, town, paid(look, town, t)?))));
-                sellers.extend(facts.goods.ids().filter_map(|g| Some((g.0, town, price(look, town, g)?))));
-            }
-            [ByWare::of(facts.trades.len(), &payers), ByWare::of(facts.goods.len(), &sellers)]
-        })
+        self.towns_by_ware.get_or_init(|| by_ware(look, look.board.towns_alive().map(|(town, _)| rows_of(look, town)).collect()))
+    }
+
+    /// Makes both lists before anybody asks. Whoever asks first would otherwise make them
+    /// alone, while all others wait for them.
+    pub fn make_ready(&self, look: &Look) {
+        if self.towns_by_ware.get().is_none() {
+            let towns: Vec<TownId> = look.board.towns_alive().map(|t| t.0).collect();
+            let rows = towns.par_iter().map(|town| rows_of(look, *town)).collect();
+            self.towns_by_ware.get_or_init(|| by_ware(look, rows));
+        }
     }
 
     /// Every town where somebody was paid for an hour of a trade, and how much.

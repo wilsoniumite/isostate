@@ -58,6 +58,11 @@ use serde::{Deserialize, Serialize};
 use sum::{Patience, Size, gather};
 use town::{Shelf, with};
 
+/// Lists who sells what where, for all sums of this look. Whoever is about to have many do
+/// sums at once calls it first; without it the first who asks makes the list and the others
+/// wait. It changes no answer.
+pub fn make_ready(look: &Look) { page::of(look).make_ready(look) }
+
 /// The cost of every good in one town, for its line on the board. Posted once a week,
 /// each town on a day of its own.
 ///

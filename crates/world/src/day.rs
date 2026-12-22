@@ -95,6 +95,10 @@ impl World {
         {
             let _step = watch!("act");
             let look = look!(self);
+            {
+                let _step = watch!("act/who sells what where");
+                cost::make_ready(&look);
+            }
             self.parts.act(&look, &mut trays[new..]);
         }
         let mut tomorrow = Vec::new();
@@ -258,6 +262,10 @@ impl World {
         let _step = watch!("night/costs");
         let reckoned: Vec<(TownId, Vec<CostLine>)> = {
             let look = look!(self);
+            {
+                let _step = watch!("night/costs/who sells what where");
+                cost::make_ready(&look);
+            }
             let today: Vec<TownId> = due.iter().enumerate().filter(|(_, due)| **due).map(|(n, _)| TownId::new(n)).collect();
             let of_town = |town| {
                 let _step = watch!("night/costs/of a town");
