@@ -95,9 +95,9 @@ hours = { tending = 0.35, judging = 0.02 }
 power_kwh = 9
 fuels = ["coal", "fuel_oil", "natural_gas"]
 plant = "copper_smelter"
-knows = ["contact_acid"]
+knows = ["power_station"]
 mark = "unchecked"
-source = "Peele, Mining Engineers' Handbook, from memory"
+source = "Peele, Mining Engineers' Handbook, from memory. It turned some years before anybody caught its fumes for acid"
 
 # ------------ Smelting: a fire that takes the oxygen away
 

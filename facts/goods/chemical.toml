@@ -189,8 +189,9 @@ hours = { hauling = 2.0, tending = 45.0 }
 at_home = true
 water_m3 = 2
 days = 4
+instead = { soap = { takes = { clay = 0.25 }, hours = { tending = 6 } } }
 mark = "unchecked"
-source = "tobacco water, soap and lime wash, as gardeners used"
+source = "tobacco water, soap and lime wash, as gardeners used. Dusted on dry with fine clay where there is no soap to make it stick"
 
 # ================================================================ from tar and oil
 

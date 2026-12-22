@@ -295,6 +295,21 @@ knows = ["solar_cell", "computer_works"]
 mark = "unchecked"
 source = "from memory: 60 to 100 kWh a kilogram for the rods about 2010, and the drawing and sawing beside"
 
+[[recipe]]
+key = "solar_silicon.refrozen"
+makes = { solar_silicon = 1.0 }
+takes = { quartz_sand = 3.6, charcoal = 1.9, carbon_electrodes = 0.16, lime = 0.4 }
+hours = { tending = 330, judging = 26 }
+craft = "chemist"
+electric_kwh = 78000
+plant = "silicon_works"
+runs_a_year = 1200
+wears = { graphite = 0.09, stainless_steel = 0.003 }
+days = 9
+knows = ["solar_cell", "computer_works", "arc_furnace"]
+mark = "unchecked"
+source = "from memory of trials in Japan and Norway about 2000 to 2010: silicon of the arc furnace stirred under lime slag, boiled in a vacuum and frozen twice from one end, so that what is foreign gathers at the other. Clean enough for solar cells and never for chips"
+
 [[build]]
 key = "silicon_works"
 kind = "plant"

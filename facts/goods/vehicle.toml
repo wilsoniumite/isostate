@@ -433,8 +433,9 @@ runs_a_year = 3
 wears = { tools = 0.4 }
 days = 120
 knows = ["diesel_engine", "electric_locomotive"]
+instead = { lead_battery = { takes = { steel = 0.8 }, hours = { tending = 300 } } }
 mark = "unchecked"
-source = "from memory"
+source = "from memory. Bottles of pressed air start it as well as a battery"
 
 # ================================================================ ships with engines
 
@@ -681,8 +682,9 @@ power_kwh = 700
 wears = { tools = 0.0053 }
 days = 4
 knows = ["motor_vehicle", "moving_line"]
+instead = { lead_battery = { takes = { copper_wire = 0.002, steel = 0.008 }, hours = { tending = 14 } } }
 mark = "unchecked"
-source = "from memory: parts that need no filing; Ford's works took some 200 hours a car in 1925 with every helper"
+source = "from memory: parts that need no filing; Ford's works took some 200 hours a car in 1925 with every helper. The first five million had a magneto and a handle to turn, and no battery"
 
 [[recipe]]
 key = "line_built_car.oil_rubber"
@@ -698,7 +700,7 @@ power_kwh = 1200
 wears = { tools = 0.0048 }
 days = 3
 knows = ["motor_vehicle", "moving_line", "synthetic_rubber", "plastics"]
-instead = { polyester = { takes = { cotton_cloth = 0.012 } } }
+instead = { lead_battery = { takes = { copper_wire = 0.002, steel = 0.008 }, hours = { tending = 14 } }, polyester = { takes = { cotton_cloth = 0.012 } } }
 mark = "unchecked"
 source = "from memory: a small car of 1960"
 
@@ -853,6 +855,7 @@ power_kwh = 2000
 wears = { tools = 0.013 }
 days = 6
 knows = ["diesel_lorry", "moving_line", "air_tyres"]
+instead = { lead_battery = { takes = { copper_wire = 0.003, steel = 0.03 }, hours = { tending = 25 } } }
 mark = "unchecked"
 source = "from memory"
 
@@ -870,6 +873,7 @@ power_kwh = 2000
 wears = { tools = 0.012 }
 days = 6
 knows = ["lorry", "moving_line", "air_tyres"]
+instead = { lead_battery = { takes = { copper_wire = 0.002, steel = 0.012 }, hours = { tending = 14 } } }
 mark = "unchecked"
 source = "from memory"
 
@@ -946,6 +950,7 @@ runs_a_year = 4.5
 wears = { tools = 0.055 }
 days = 60
 knows = ["motor_vehicle", "vulcanising"]
+instead = { lead_battery = { takes = { copper_wire = 0.004, steel = 0.02 }, hours = { tending = 25 } } }
 mark = "unchecked"
 source = "from memory: a body of wood on a lorry's frame"
 
@@ -962,7 +967,7 @@ runs_a_year = 310
 wears = { tools = 0.048 }
 days = 20
 knows = ["diesel_lorry", "synthetic_rubber", "aluminium_electric", "plastics"]
-instead = { polyester = { takes = { cotton_cloth = 0.06 } } }
+instead = { lead_battery = { takes = { copper_wire = 0.004, steel = 0.05 }, hours = { tending = 40 } }, polyester = { takes = { cotton_cloth = 0.06 } } }
 mark = "unchecked"
 source = "from memory"
 
@@ -999,8 +1004,8 @@ source = "from memory: 21 to 28 seats, two engines of 800 kW"
 
 [[recipe]]
 key = "airliner.riveted"
-makes = { airliner = 1 }
-takes = { aluminium = 7.2, steel = 0.8, petrol_engine = 6, copper_wire = 0.1, natural_rubber = 0.1, glass = 0.06, woollen_cloth = 0.05, radio = 2 }
+makes = { airliner = 1.0, scrap_aluminium = 1.4 }
+takes = { aluminium = 8.6, steel = 0.8, petrol_engine = 6, copper_wire = 0.1, natural_rubber = 0.1, glass = 0.06, woollen_cloth = 0.05, radio = 2 }
 asks = { edge_fast = 12 }
 hours = { tending = 52000, judging = 5000 }
 craft = "fitter"
@@ -1011,7 +1016,7 @@ wears = { tools = 0.25 }
 days = 120
 knows = ["airliner"]
 mark = "unchecked"
-source = "from memory: 5 to 6 hours a kilogram for the first few hundred"
+source = "from memory: 5 to 6 hours a kilogram for the first few hundred. A fifth of the sheet and more is cut away"
 
 [[good]]
 key = "jet_airliner"
@@ -1028,8 +1033,8 @@ source = "from memory: 160 seats, two engines"
 
 [[recipe]]
 key = "jet_airliner.aluminium"
-makes = { jet_airliner = 1 }
-takes = { aluminium = 40, titanium = 2.5, steel = 5, jet_engine = 2, copper_wire = 0.9, synthetic_rubber = 0.6, glass = 0.4, polyester = 0.9, integrated_circuit = 4000 }
+makes = { jet_airliner = 1.0, scrap_aluminium = 12 }
+takes = { aluminium = 52, titanium = 2.5, steel = 5, jet_engine = 2, copper_wire = 0.9, synthetic_rubber = 0.6, glass = 0.4, polyester = 0.9, integrated_circuit = 4000 }
 asks = { edge_fast = 60 }
 hours = { tending = 190000, judging = 26000 }
 craft = "fitter"
@@ -1045,8 +1050,8 @@ source = "from memory: 3 to 5 hours a kilogram; a fifth of the metal bought is c
 
 [[recipe]]
 key = "jet_airliner.first"
-makes = { jet_airliner = 1 }
-takes = { aluminium = 45, steel = 6, jet_engine = 2, copper_wire = 1.2, natural_rubber = 0.6, glass = 0.4, polyester = 0.8, vacuum_tube = 1500 }
+makes = { jet_airliner = 1.0, scrap_aluminium = 11 }
+takes = { aluminium = 56, steel = 6, jet_engine = 2, copper_wire = 1.2, natural_rubber = 0.6, glass = 0.4, polyester = 0.8, vacuum_tube = 1500 }
 asks = { edge_fast = 60 }
 hours = { tending = 230000, judging = 30000 }
 craft = "fitter"
@@ -1058,4 +1063,4 @@ wears = { tools = 1.1 }
 days = 200
 knows = ["jet_airliner"]
 mark = "unchecked"
-source = "from memory: without titanium and chips, as in the 1950s"
+source = "from memory: without titanium and chips, as in the 1950s. A fifth of the sheet and more is cut away"

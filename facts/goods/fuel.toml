@@ -353,6 +353,7 @@ plant = "oil_well"
 runs_a_year = 4000
 wears = { pipes = 0.0004, sulphuric_acid = 0.0001 }
 knows = ["deep_boring"]
+instead = { sulphuric_acid = { hours = { tending = 0.01 } } }
 mark = "unchecked"
 source = "flows by itself; cleaned of water and sulphur, then pressed into the pipe. A middling well gives some 10,000 cubic metres a day"
 
@@ -522,8 +523,9 @@ wears = { cast_iron = 0.03 }
 water_m3 = 8
 days = 3
 knows = ["gasworks"]
+instead = { sulphuric_acid = { takes = { clay = 0.25 }, hours = { tending = 5 } }, soda_potash = { takes = { lime = 0.03 } } }
 mark = "unchecked"
-source = "James Young's way of 1850: gassy coal heated gently, the oil washed with acid and distilled again; wax comes with it and is written as candles"
+source = "James Young's way of 1850: gassy coal heated gently, the oil washed with acid and distilled again; wax comes with it and is written as candles. Clay takes the smell and the colour out too, and lime what is sour"
 
 [[recipe]]
 key = "lamp_oil.still"
@@ -540,8 +542,9 @@ wears = { sheet_tinplate = 0.003 }
 water_m3 = 15
 days = 3
 knows = ["oil_still"]
+instead = { sulphuric_acid = { takes = { clay = 0.08 }, hours = { tending = 1.5 } }, soda_potash = { takes = { lime = 0.008 } } }
 mark = "unchecked"
-source = "iron pots filled, boiled dry and cleaned again; half of the oil becomes lamp oil. Before cars the petrol was let run away"
+source = "iron pots filled, boiled dry and cleaned again; half of the oil becomes lamp oil. Before cars the petrol was let run away. Clay takes the smell and the colour out too, and lime what is sour"
 
 [[recipe]]
 key = "fuel_oil.straight"
@@ -595,6 +598,7 @@ wears = { steel = 0.0005 }
 water_m3 = 6
 knows = ["oil_still", "steam_turbine"]
 joins = true
+instead = { sulphuric_acid = { takes = { clay = 0.08 }, hours = { tending = 0.3 } } }
 mark = "unchecked"
 source = "the heavy end boiled at a tenth of an air and cleaned"
 
@@ -613,6 +617,7 @@ wears = { steel = 0.001 }
 water_m3 = 25
 days = 1
 knows = ["oil_still", "motor_vehicle"]
+instead = { sulphuric_acid = { takes = { clay = 0.03 }, hours = { tending = 0.2 } }, soda_potash = { takes = { lime = 0.005 } } }
 mark = "unchecked"
 source = "oil heated in a pipe and parted in a tower without stopping, about 1912. 21 of petrol from 100 of crude"
 
@@ -826,6 +831,7 @@ runs_a_year = 1000
 water_m3 = 8
 days = 3
 knows = ["oil_still"]
+instead = { sulphuric_acid = { takes = { clay = 0.15 }, hours = { tending = 1.5 } } }
 mark = "unchecked"
 source = "wax chilled out of heavy oil, sweated and cast"
 

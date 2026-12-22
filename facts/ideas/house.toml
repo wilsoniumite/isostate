@@ -71,11 +71,11 @@ key = "washing_machine"
 branch = "house"
 year = 1908
 after = ["induction_motor"]
-in_use = [["electricity"], ["soap"]]
+in_use = [["electricity"], ["soap", "laundry_hairdressing"]]
 craft = "household"
 wikipedia = "Washing machine"
 mark = "unchecked"
-source = "From memory: The Thor, 1908."
+source = "From memory: The Thor, 1908. It waits for people who wash with something or pay for washing"
 
 [[idea]]
 key = "refrigerator"

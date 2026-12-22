@@ -1145,8 +1145,9 @@ plant = "glass_cone"
 runs_a_year = 200
 wears = { fireclay = 0.12, tools = 0.002 }
 days = 4
+instead = { soda_potash = { takes = { timber = 137 }, hours = { hauling = 52, tending = 17 } } }
 mark = "unchecked"
-source = "blown, spun to a disc and cut to panes; two tonnes and more of coal for one of glass. Reckoned at a cone of ten pots, some 25 hands, 200 t a year of panes; a quarter goes back as broken glass"
+source = "blown, spun to a disc and cut to panes; two tonnes and more of coal for one of glass. Reckoned at a cone of ten pots, some 25 hands, 200 t a year of panes; a quarter goes back as broken glass. Where nobody sells soda, the ashes of so much wood give it, as in the forest"
 
 [[recipe]]
 key = "glass.cylinder"
@@ -1162,8 +1163,9 @@ runs_a_year = 1500
 wears = { fireclay = 0.06, tools = 0.001 }
 days = 4
 knows = ["sheet_glass"]
+instead = { soda_potash = { takes = { timber = 103 }, hours = { hauling = 39, tending = 13 } } }
 mark = "unchecked"
-source = "blown as a long cylinder, slit, laid flat in a kiln: larger panes and fewer offcuts"
+source = "blown as a long cylinder, slit, laid flat in a kiln: larger panes and fewer offcuts. Where nobody sells soda, the ashes of so much wood give it, as in the forest"
 
 [[recipe]]
 key = "glass.drawn"
@@ -1230,8 +1232,9 @@ plant = "glass_cone"
 runs_a_year = 400
 wears = { fireclay = 0.08, tools = 0.002 }
 days = 3
+instead = { soda_potash = { takes = { timber = 95 }, hours = { hauling = 36, tending = 12 } } }
 mark = "unchecked"
-source = "a gang of five blew some 450 to 600 bottles a shift: about 40 hours a tonne, and the furnace hands"
+source = "a gang of five blew some 450 to 600 bottles a shift: about 40 hours a tonne, and the furnace hands. Where nobody sells soda, the ashes of so much wood give it, as in the forest"
 
 [[recipe]]
 key = "bottles.machine"

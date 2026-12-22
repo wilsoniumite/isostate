@@ -530,6 +530,8 @@
 "recipe.copper.reverberatory_chalcocite" = "Reverberatory furnace, chalcocite"
 "recipe.copper.converter" = "Converter and current"
 "recipe.copper.converter_chalcocite" = "Converter and current, chalcocite"
+"recipe.copper.converter_poled" = "Converter and green poles"
+"recipe.copper.converter_poled_chalcocite" = "Converter and green poles, chalcocite"
 "recipe.copper.flash" = "Flash furnace"
 "recipe.copper.flash_chalcocite" = "Flash furnace, chalcocite"
 "recipe.copper.leached" = "Leached"

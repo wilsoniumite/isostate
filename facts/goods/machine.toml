@@ -1019,6 +1019,7 @@ plant = "car_factory"
 runs_a_year = 4800
 wears = { tools = 0.0031 }
 knows = ["tractor", "diesel_engine", "air_tyres"]
+instead = { lead_battery = { takes = { copper_wire = 0.002, steel = 0.02 }, hours = { tending = 18 } } }
 mark = "unchecked"
 source = "from memory: on air tyres, with six tenths of a lorry's engine"
 
@@ -1034,6 +1035,7 @@ plant = "car_factory"
 runs_a_year = 4800
 wears = { tools = 0.0031 }
 knows = ["tractor", "diesel_engine", "air_tyres", "synthetic_rubber"]
+instead = { lead_battery = { takes = { copper_wire = 0.002, steel = 0.02 }, hours = { tending = 18 } } }
 mark = "unchecked"
 source = "the same with rubber from oil"
 
@@ -1103,6 +1105,7 @@ plant = "car_factory"
 runs_a_year = 700
 wears = { tools = 0.021 }
 knows = ["combine"]
+instead = { lead_battery = { takes = { copper_wire = 0.002, steel = 0.02 }, hours = { tending = 18 } } }
 mark = "unchecked"
 source = "from memory"
 
@@ -1118,6 +1121,7 @@ plant = "car_factory"
 runs_a_year = 770
 wears = { tools = 0.019 }
 knows = ["combine", "synthetic_rubber", "plastics"]
+instead = { lead_battery = { takes = { copper_wire = 0.002, steel = 0.02 }, hours = { tending = 18 } } }
 mark = "unchecked"
 source = "from memory"
 
@@ -1996,6 +2000,21 @@ knows = ["electric_tram"]
 mark = "unchecked"
 source = "from memory"
 
+[[recipe]]
+key = "pit_locomotive.wire"
+makes = { pit_locomotive = 1.0 }
+takes = { steel = 2.8, cast_iron = 2.8, copper_wire = 0.16, electric_motor = 4 }
+asks = { edge_lathe = 2 }
+hours = { tending = 3900, judging = 95 }
+moves = [{ tonnes = 6.0, along_m = 250, up_m = 3 }]
+craft = "fitter"
+plant = "electrical_works"
+runs_a_year = 50
+wears = { tools = 0.02 }
+knows = ["electric_tram"]
+mark = "unchecked"
+source = "from memory: Siemens built one for the pit at Zaukerode in 1882, fed from a rail under the roof. It needs no battery and cannot leave its wire"
+
 [[good]]
 key = "coal_cutter"
 family = "machine"
@@ -2272,6 +2291,21 @@ wears = { tools = 0.011 }
 knows = ["forklift_pallet"]
 mark = "unchecked"
 source = "from memory"
+
+[[recipe]]
+key = "conveyor_forklift.petrol"
+makes = { conveyor_forklift = 1.0 }
+takes = { steel = 2.15, cast_iron = 0.8, petrol_engine = 1, natural_rubber = 0.1, copper_wire = 0.005 }
+asks = { edge_lathe = 1.2 }
+hours = { tending = 2200, judging = 17 }
+moves = [{ tonnes = 3.3, along_m = 300, up_m = 4 }]
+craft = "machine_hand"
+plant = "machine_shop"
+runs_a_year = 45
+wears = { tools = 0.011 }
+knows = ["forklift_pallet", "motor_vehicle"]
+mark = "unchecked"
+source = "from memory: the first trucks with a mast, about 1920, were driven by petrol; the battery came for work under a roof"
 
 [[recipe]]
 key = "conveyor_forklift.lithium"

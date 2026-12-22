@@ -555,8 +555,8 @@ source = "from memory: Darby's thin pots, cast in sand"
 
 [[recipe]]
 key = "pots_cutlery.pressed"
-makes = { pots_cutlery = 1 }
-takes = { stainless_steel = 0.75, aluminium = 0.2, copper = 0.03, polyethylene = 0.06 }
+makes = { pots_cutlery = 1.0, scrap_aluminium = 0.04 }
+takes = { stainless_steel = 0.75, aluminium = 0.24, copper = 0.03, polyethylene = 0.06 }
 hours = { tending = 110, judging = 1 }
 craft = "machine_hand"
 electric_kwh = 700

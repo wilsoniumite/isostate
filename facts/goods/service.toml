@@ -135,6 +135,7 @@ runs_a_year = 5500
 water_m3 = 0.15
 wears = { machinery = 0.00001 }
 knows = ["machine_shop", "induction_motor"]
+instead = { soap = { takes = { firewood = 0.016 }, hours = { tending = 0.16 } } }
 mark = "unchecked"
 source = "from memory: washing by the load, and clippers; only the washing goes faster"
 
@@ -568,6 +569,7 @@ plant = "care_home"
 runs_a_year = 480
 water_m3 = 3
 wears = { linen = 0.0003 }
+instead = { soap = { takes = { firewood = 0.02 }, hours = { tending = 0.5 } } }
 mark = "unchecked"
 source = "from memory: six tenths of a full post for each bed. No machine does it"
 
@@ -963,8 +965,9 @@ runs_a_year = 365
 water_m3 = 1150
 wears = { pipes = 0.012, pumps = 0.0012 }
 knows = ["clean_water"]
+instead = { chlorine_bleach = { takes = { sand_gravel = 0.1 }, hours = { tending = 2.5 } } }
 mark = "unchecked"
-source = "from memory: 1,150 tonnes raised 60 m by pumps that lose a third"
+source = "from memory: 1,150 tonnes raised 60 m by pumps that lose a third. The first filters were wide beds of sand through which it sank slowly, and needed nothing else"
 
 [[recipe]]
 key = "piped_water.watched"
@@ -978,6 +981,7 @@ runs_a_year = 365
 water_m3 = 1150
 wears = { pvc = 0.006, pumps = 0.0012, microprocessor = 0.01 }
 knows = ["clean_water", "induction_motor", "computer_works", "plastics"]
+instead = { chlorine_bleach = { takes = { sand_gravel = 0.1 }, hours = { tending = 1.2 } } }
 mark = "unchecked"
 source = "from memory: 0.4 to 0.6 kWh a cubic metre with the cleaning"
 

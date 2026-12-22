@@ -563,8 +563,9 @@ water_m3 = 200
 days = 1
 joins = true
 knows = ["paper_machine", "alkali_works"]
+instead = { soda_potash = { takes = { lime = 0.28 } }, chlorine_bleach = { hours = { tending = 0.5 } } }
 mark = "unchecked"
-source = "straw and reeds boiled with soda, for a country without woods; from about 1860"
+source = "straw and reeds boiled with soda, for a country without woods; from about 1860. Boiled with lime alone it stays yellow and serves for wrapping and board"
 
 [[recipe]]
 key = "paper.home"
@@ -631,8 +632,9 @@ water_m3 = 250
 days = 4
 joins = true
 knows = ["paper_machine"]
+instead = { chlorine_bleach = { hours = { tending = 45 } }, soda_potash = { takes = { lime = 0.08 } } }
 mark = "unchecked"
-source = "Fourdrinier's endless wire with steam-heated drums, about 1850; most of the hands still sort and cut rags"
+source = "Fourdrinier's endless wire with steam-heated drums, about 1850; most of the hands still sort and cut rags. Before chlorine white paper was made of white rags, picked out by hand"
 
 [[recipe]]
 key = "paper.machine_pulp"
@@ -712,6 +714,7 @@ water_m3 = 15
 days = 1
 joins = true
 knows = ["paper_machine", "induction_motor", "computer_works"]
+instead = { soda_potash = { takes = { lime = 0.02 } }, soap = { takes = { clay = 0.02 } } }
 mark = "unchecked"
 source = "old paper washed free of ink; it stands among the rags"
 

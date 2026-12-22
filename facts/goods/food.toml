@@ -925,7 +925,7 @@ wears = { polyethylene = 0.02, detergent = 0.004 }
 water_m3 = 12
 days = 60
 knows = ["germ_theory", "induction_motor", "stainless_steel", "refrigerator"]
-instead = { polyethylene = { takes = { paper = 0.03 } } }
+instead = { polyethylene = { takes = { paper = 0.03 } }, detergent = { hours = { tending = 0.8 } } }
 mark = "unchecked"
 source = "closed steel vats, continuous churns, whey dried to powder; from memory of about 1990"
 
@@ -1221,8 +1221,9 @@ wears = { barrels_boxes = 0.03 }
 water_m3 = 1
 days = 40
 joins = true
+instead = { saltpetre = { takes = { salt = 0.006 } } }
 mark = "unchecked"
-source = "sides packed in brine by the hundred, cool cellars, smoke rooms: Hamburg, Cork, Cincinnati"
+source = "sides packed in brine by the hundred, cool cellars, smoke rooms: Hamburg, Cork, Cincinnati. With salt alone it keeps as long and turns grey"
 
 [[recipe]]
 key = "preserved_meat.pumped"
@@ -1241,6 +1242,7 @@ water_m3 = 1.5
 days = 4
 joins = true
 knows = ["mechanical_cooling", "induction_motor", "plastics"]
+instead = { saltpetre = { takes = { salt = 0.004 } } }
 mark = "unchecked"
 source = "brine pushed in with needles, cut and sealed in film; from about 1960"
 
@@ -1490,8 +1492,9 @@ wears = { lime = 0.015, steel = 0.001, sulphur = 0.002 }
 water_m3 = 8
 days = 2
 knows = ["high_pressure_engine", "machine_shop"]
+instead = { sulphur = { takes = { charcoal = 0.03 }, hours = { tending = 0.5 } } }
 mark = "unchecked"
-source = "steam mills, closed pans where juice boils cool, spinning drums; the crushed cane heats it all. From memory of about 1900"
+source = "steam mills, closed pans where juice boils cool, spinning drums; the crushed cane heats it all. From memory of about 1900. Charcoal takes the colour out as well"
 
 [[recipe]]
 key = "sugar.beet"
@@ -1598,6 +1601,7 @@ runs_a_year = 400
 wears = { soda_potash = 0.02 }
 water_m3 = 3
 knows = ["cotton_gin", "machine_shop", "alkali_works"]
+instead = { soda_potash = { takes = { lime = 0.03 }, hours = { tending = 1.5 } } }
 mark = "unchecked"
 source = "hulled, pressed by water power, and the oil washed with soda, from about 1870. The short fluff goes to the papermaker"
 
@@ -1634,8 +1638,9 @@ runs_a_year = 12000
 wears = { petrol = 0.004, sulphuric_acid = 0.002, steel = 0.0003 }
 water_m3 = 1
 knows = ["oil_still", "induction_motor", "stainless_steel"]
+instead = { sulphuric_acid = { hours = { tending = 0.15 } } }
 mark = "unchecked"
-source = "washed out with light petrol, which is boiled off and used again; from about 1930"
+source = "washed out with light petrol, which is boiled off and used again; from about 1930. Hot water takes the slime out nearly as well"
 
 # ================================================================ drink and comforts
 
@@ -1719,6 +1724,7 @@ wears = { bottles = 0.06, detergent = 0.001, cardboard = 0.008 }
 water_m3 = 5
 days = 18
 knows = ["germ_theory", "mechanical_cooling", "stainless_steel", "induction_motor"]
+instead = { detergent = { hours = { tending = 0.15 } } }
 mark = "unchecked"
 source = "from memory of about 1985, with bottles that come back a dozen times. The beer is mostly water"
 
@@ -1759,8 +1765,9 @@ runs_a_year = 1500
 wears = { barrels_boxes = 0.012, sulphur = 0.0001 }
 water_m3 = 2
 days = 200
+instead = { sulphur = { hours = { tending = 2.0 } } }
 mark = "unchecked"
-source = "a merchant's or a great estate's cellar with screw presses and hand pumps"
+source = "a merchant's or a great estate's cellar with screw presses and hand pumps. Or the casks are scalded each time"
 
 [[recipe]]
 key = "wine.steel_tanks"
@@ -1778,6 +1785,7 @@ wears = { bottles = 0.45, cardboard = 0.03, sulphur = 0.0001 }
 water_m3 = 3
 days = 120
 knows = ["germ_theory", "mechanical_cooling", "stainless_steel", "induction_motor"]
+instead = { sulphur = { hours = { tending = 0.3 } } }
 mark = "unchecked"
 source = "from memory of about 1990; most of what is worn is the bottle"
 
@@ -2021,6 +2029,7 @@ plant = "roller_mill"
 runs_a_year = 40000
 wears = { soda_potash = 0.002 }
 knows = ["feed_science", "induction_motor"]
+instead = { soda_potash = { takes = { limestone = 0.002 } } }
 mark = "unchecked"
 source = "weighed by a formula, steamed and pressed to pellets; from about 1930"
 

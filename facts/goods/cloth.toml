@@ -361,6 +361,7 @@ wears = { machinery = 0.008, detergent = 0.02 }
 water_m3 = 50
 joins = true
 knows = ["spinning_mill", "induction_motor"]
+instead = { detergent = { hours = { hauling = 60 } } }
 mark = "unchecked"
 source = "from memory of about 1955"
 
@@ -861,8 +862,9 @@ water_m3 = 130
 days = 12
 joins = true
 knows = ["power_loom", "coal_tar_dyes", "cheap_steel"]
+instead = { soap = { takes = { clay = 0.4 }, hours = { tending = 60 } }, sulphuric_acid = { hours = { tending = 25 } }, coal_tar_dyes = { takes = { plant_dyes = 0.02 }, hours = { tending = 25 } } }
 mark = "unchecked"
-source = "from memory of about 1900"
+source = "from memory of about 1900. Burrs are picked out by hand where no acid eats them"
 
 [[recipe]]
 key = "woollen_cloth.self_acting"
@@ -881,6 +883,7 @@ water_m3 = 90
 days = 6
 joins = true
 knows = ["power_loom", "coal_tar_dyes", "induction_motor"]
+instead = { detergent = { takes = { clay = 0.3 }, hours = { tending = 25 } }, coal_tar_dyes = { takes = { plant_dyes = 0.02 }, hours = { tending = 25 } } }
 mark = "unchecked"
 source = "looms that change their own shuttles, from memory of about 1960"
 
@@ -916,8 +919,9 @@ water_m3 = 180
 days = 20
 joins = true
 knows = ["power_loom", "alkali_works"]
+instead = { chlorine_bleach = { takes = { milk = 0.3 }, hours = { hauling = 450, tending = 500 } }, soda_potash = { takes = { lime = 0.15 }, hours = { tending = 25 } }, sulphuric_acid = { takes = { milk = 0.2 }, hours = { tending = 15 } } }
 mark = "unchecked"
-source = "Belfast about 1870; bleached with chlorine in place of a summer"
+source = "Belfast about 1870; bleached with chlorine in place of a summer. Before chlorine cloth lay for weeks on grass, wetted and turned, and was soured with milk"
 
 [[recipe]]
 key = "linen.self_acting"
@@ -936,6 +940,7 @@ water_m3 = 120
 days = 6
 joins = true
 knows = ["power_loom", "coal_tar_dyes", "induction_motor"]
+instead = { chlorine_bleach = { takes = { milk = 0.3 }, hours = { hauling = 450, tending = 500 } }, soda_potash = { takes = { lime = 0.12 }, hours = { tending = 15 } }, coal_tar_dyes = { takes = { plant_dyes = 0.009 }, hours = { tending = 25 } } }
 mark = "unchecked"
 source = "nearest kin: cotton_cloth.self_acting"
 
@@ -971,8 +976,9 @@ water_m3 = 160
 days = 12
 joins = true
 knows = ["power_loom", "alkali_works"]
+instead = { chlorine_bleach = { takes = { milk = 0.3 }, hours = { hauling = 300, tending = 400 } }, soda_potash = { takes = { lime = 0.12 }, hours = { tending = 20 } } }
 mark = "unchecked"
-source = "Baines: twenty pieces a week from four looms by a weaver with a child to help, 1833; bleaching and printing a fifth more"
+source = "Baines: twenty pieces a week from four looms by a weaver with a child to help, 1833; bleaching and printing a fifth more. Before chlorine cloth lay for weeks on grass, wetted and turned, and was soured with milk; lime water does for the boiling"
 
 [[recipe]]
 key = "cotton_cloth.tar_dyed"
@@ -1011,8 +1017,9 @@ water_m3 = 100
 days = 5
 joins = true
 knows = ["power_loom", "coal_tar_dyes", "induction_motor"]
+instead = { chlorine_bleach = { takes = { milk = 0.3 }, hours = { hauling = 300, tending = 400 } }, soda_potash = { takes = { lime = 0.1 }, hours = { tending = 12 } }, coal_tar_dyes = { takes = { plant_dyes = 0.016 }, hours = { tending = 25 } } }
 mark = "unchecked"
-source = "looms that fill their own shuttles, forty and more to a weaver, from memory of about 1950"
+source = "looms that fill their own shuttles, forty and more to a weaver, from memory of about 1950. The loom does not ask what the cloth is dyed with"
 
 [[recipe]]
 key = "cotton_cloth.air_jet"
@@ -1066,8 +1073,9 @@ water_m3 = 100
 days = 10
 joins = true
 knows = ["power_loom", "coal_tar_dyes", "spinning_mill"]
+instead = { soap = { hours = { tending = 400 } }, coal_tar_dyes = { takes = { plant_dyes = 0.03 }, hours = { tending = 25 } } }
 mark = "unchecked"
-source = "thrown and woven by power, from memory of about 1890"
+source = "thrown and woven by power, from memory of about 1890. The gum comes off in long boiling as well"
 
 [[recipe]]
 key = "nylon_cloth.woven"
@@ -1086,8 +1094,9 @@ water_m3 = 60
 days = 4
 joins = true
 knows = ["nylon", "power_loom", "induction_motor"]
+instead = { detergent = { takes = { clay = 0.02 }, hours = { tending = 4 } }, coal_tar_dyes = { takes = { plant_dyes = 0.02 }, hours = { tending = 25 } } }
 mark = "unchecked"
-source = "woven or knitted, from memory of about 1955"
+source = "woven or knitted, from memory of about 1955. The spinning oil comes off in hot water and fine clay as well"
 
 [[recipe]]
 key = "nylon_cloth.viscose"
@@ -1126,6 +1135,7 @@ water_m3 = 45
 days = 3
 joins = true
 knows = ["polyester", "power_loom", "induction_motor", "microprocessor"]
+instead = { detergent = { takes = { clay = 0.02 }, hours = { tending = 3 } }, coal_tar_dyes = { takes = { plant_dyes = 0.024 }, hours = { tending = 25 } } }
 mark = "unchecked"
 source = "from memory of about 2000: water-jet looms and knitting machines"
 
@@ -1161,6 +1171,7 @@ water_m3 = 20
 days = 5
 joins = true
 knows = ["power_loom"]
+instead = { soda_potash = { takes = { lime = 0.04 } } }
 mark = "unchecked"
 source = "from memory of about 1870; nearest kin: cotton_cloth.power_loom, at eight times the weight for a metre"
 
@@ -1282,8 +1293,9 @@ wears = { lime = 0.1, tallow = 0.08, vegetable_oil = 0.04, sulphuric_acid = 0.02
 water_m3 = 50
 days = 90
 knows = ["high_pressure_engine", "machine_shop"]
+instead = { sulphuric_acid = { takes = { rye = 0.03 }, hours = { tending = 14 } } }
 mark = "unchecked"
-source = "tannin boiled out of bark and wood, hides split by machine and stirred; from memory of about 1890"
+source = "tannin boiled out of bark and wood, hides split by machine and stirred; from memory of about 1890. The lime was drawn out of the hides in sour bran water before that"
 
 [[recipe]]
 key = "leather.chrome"

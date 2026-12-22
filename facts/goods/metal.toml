@@ -1952,6 +1952,44 @@ mark = "unchecked"
 source = "as with chalcopyrite; copper shale carries more silver and less gold"
 
 [[recipe]]
+key = "copper.converter_poled"
+makes = { copper = 1.0, slag = 2.5 }
+takes = { chalcopyrite = 3.8, coke = 0.75, quartz_sand = 0.5, limestone = 0.2 }
+hours = { hauling = 6.0, tending = 19.0, judging = 2.0 }
+moves = [{ tonnes = 9.5, along_m = 60, up_m = 6 }]
+craft = "founder"
+heat_mj = 19000
+heat_c = 1300
+power_kwh = 340
+plant = "copper_smelter"
+runs_a_year = 7500
+wears = { firebrick = 0.06, timber = 0.04 }
+days = 4
+knows = ["cheap_steel"]
+joins = true
+mark = "unchecked"
+source = "from memory: air blown through the melt, by Manhes from 1880, and then the last of the oxygen taken out with green poles, as it always had been. Good for pipes and plates; the silver stays in it, and wire of it carries less"
+
+[[recipe]]
+key = "copper.converter_poled_chalcocite"
+makes = { copper = 1.0, slag = 0.75 }
+takes = { chalcocite = 1.57, coke = 0.4, quartz_sand = 0.15, limestone = 0.1 }
+hours = { hauling = 4.0, tending = 16.0, judging = 1.7 }
+moves = [{ tonnes = 5, along_m = 60, up_m = 6 }]
+craft = "founder"
+heat_mj = 11000
+heat_c = 1300
+power_kwh = 190
+plant = "copper_smelter"
+runs_a_year = 11000
+wears = { firebrick = 0.04, timber = 0.04 }
+days = 3
+knows = ["cheap_steel"]
+joins = true
+mark = "unchecked"
+source = "as with chalcopyrite; richer, so less slag"
+
+[[recipe]]
 key = "copper.flash"
 makes = { copper = 1.0, slag = 1.9, sulphuric_acid = 3.1, silver = 0.0004, gold = 0.000009 }
 takes = { chalcopyrite = 3.6, quartz_sand = 0.4 }
@@ -2409,8 +2447,9 @@ heat_c = 900
 at_home = true
 wears = { clay = 0.3 }
 days = 3
+instead = { soda_potash = { takes = { salt = 0.12 } } }
 mark = "unchecked"
-source = "sweated out of the rock, roasted and melted with charcoal and potash in pots"
+source = "sweated out of the rock, roasted and melted with charcoal and potash in pots. Salt does for the flux"
 
 [[recipe]]
 key = "antimony.blast"
@@ -2428,6 +2467,7 @@ wears = { firebrick = 0.02 }
 days = 2
 knows = ["coke_iron"]
 joins = true
+instead = { soda_potash = { takes = { salt = 0.05 } } }
 mark = "unchecked"
 source = "burnt to a white fume that is caught and melted with coke"
 
@@ -3312,8 +3352,9 @@ wears = { cast_iron = 0.03, sulphuric_acid = 0.04 }
 water_m3 = 10
 days = 6
 joins = true
+instead = { sulphuric_acid = { takes = { rye = 0.05 }, hours = { tending = 14 } } }
 mark = "unchecked"
-source = "Pontypool's rolls, turned by water before 1750: folded and rolled in packs, pickled, tinned"
+source = "Pontypool's rolls, turned by water before 1750: folded and rolled in packs, pickled, tinned. The scale came off in sour bran water before there was acid enough"
 
 [[recipe]]
 key = "sheet_tinplate.pack_steel"
@@ -3332,8 +3373,9 @@ water_m3 = 15
 days = 5
 knows = ["rolling_mill", "cheap_steel"]
 joins = true
+instead = { sulphuric_acid = { takes = { rye = 0.06 }, hours = { tending = 12 } } }
 mark = "unchecked"
-source = "Welsh and American mills of 1880 to 1930: a crew of nine and some 5 t a shift, then pickling, tinning and sorting by hand"
+source = "Welsh and American mills of 1880 to 1930: a crew of nine and some 5 t a shift, then pickling, tinning and sorting by hand. The scale came off in sour bran water before there was acid enough"
 
 [[recipe]]
 key = "sheet_tinplate.galvanised"
@@ -3352,6 +3394,7 @@ water_m3 = 12
 days = 4
 knows = ["rolling_mill", "cheap_steel"]
 joins = true
+instead = { sulphuric_acid = { takes = { rye = 0.06 }, hours = { tending = 12 } } }
 mark = "unchecked"
 source = "dipped in melted zinc: roofs, buckets, tanks. For a region without tin"
 
@@ -3372,6 +3415,7 @@ water_m3 = 12
 days = 5
 knows = ["rolling_mill", "zinc_condenser"]
 joins = true
+instead = { sulphuric_acid = { takes = { rye = 0.07 }, hours = { tending = 14 } } }
 mark = "unchecked"
 source = "corrugated iron, 1837"
 
@@ -3393,8 +3437,9 @@ water_m3 = 10
 days = 4
 knows = ["rolling_mill", "cheap_steel", "induction_motor", "moving_line"]
 joins = true
+instead = { sulphuric_acid = { takes = { steel = 0.004 }, hours = { tending = 1.5 } } }
 mark = "unchecked"
-source = "the wide strip mill of 1926: one ribbon from slab to coil, rolled again cold, tinned by current with a quarter of the tin. Works of half a million tonnes a year"
+source = "the wide strip mill of 1926: one ribbon from slab to coil, rolled again cold, tinned by current with a quarter of the tin. Works of half a million tonnes a year. Steel shot thrown at it takes the scale off as well"
 
 [[recipe]]
 key = "sheet_tinplate.strip_by_computer"
@@ -3414,8 +3459,9 @@ water_m3 = 3
 days = 3
 knows = ["rolling_mill", "oxygen_steel", "computer_works"]
 joins = true
+instead = { hydrochloric_acid = { takes = { steel = 0.003 }, hours = { tending = 0.3 } } }
 mark = "unchecked"
-source = "zinced, tinned or bare as ordered; the coatings are a mean of all sheet"
+source = "zinced, tinned or bare as ordered; the coatings are a mean of all sheet. Or cleaned with steel shot"
 
 [[recipe]]
 key = "sheet_tinplate.chromium"
@@ -3435,6 +3481,7 @@ water_m3 = 4
 days = 3
 knows = ["rolling_mill", "oxygen_steel", "stainless_steel"]
 joins = true
+instead = { hydrochloric_acid = { takes = { steel = 0.003 }, hours = { tending = 0.3 } } }
 mark = "unchecked"
 source = "steel for cans with a breath of chromium in place of tin, Japan 1961"
 
@@ -3719,8 +3766,9 @@ water_m3 = 4
 days = 3
 knows = ["rolling_mill", "cheap_steel"]
 joins = true
+instead = { sulphuric_acid = { hours = { tending = 4 } } }
 mark = "unchecked"
-source = "rod rolled in one endless pass, then drawn on power blocks, 1880"
+source = "rod rolled in one endless pass, then drawn on power blocks, 1880. Bending it over rollers breaks the scale off as well"
 
 [[recipe]]
 key = "iron_wire.rolled_iron"
@@ -3739,6 +3787,7 @@ water_m3 = 4
 days = 4
 knows = ["rolling_mill"]
 joins = true
+instead = { sulphuric_acid = { takes = { rye = 0.04 }, hours = { tending = 8 } } }
 mark = "unchecked"
 source = "telegraph wire and the first wire ropes, 1840 to 1870"
 
