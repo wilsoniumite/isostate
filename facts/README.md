@@ -32,6 +32,16 @@ instead = { explosives = { hours = { hauling = 7.5 } } }       # and `takes`, fo
 A recipe has `instead`, and so has each part of a build. For powder in a mine it can be left
 out: `matter` reckons from the hardness of the ore how much longer wedges take.
 
+**Four questions to ask after adding anything.** `iso-run matter --facts facts` answers them
+without compiling:
+
+| Ask | It says |
+|---|---|
+| `--as-if-written --stuck` | what cannot be begun even if nothing were unwritten: a furnace that needs its own iron. The good at the head of the list is where the ring has to be broken |
+| `--as-if-written --late 5` | what can be made only years after history had it, and what it waits for: a pit of 1839 that wants electric motors |
+| `--hangs-on` | what a land goes without that lacks one ore or one crop. Where much hangs on a small thing, history mostly had a second way |
+| `--costs --year 1750,1900 --of wheat,coal` | the hours in a thing. `--good NAME` sets its ways side by side, the cheapest first |
+
 The loader stops only for what cannot be read: a missing bracket, a field that is not there,
 a key that stands twice.
 
