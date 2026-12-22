@@ -10,11 +10,581 @@
 #                means the same in 1850 and in 2000.
 #   ammonia      as the pure gas, pressed liquid.
 #
-# NOT IN THIS FILE, and still to be written by somebody: soda_potash, soap, detergent,
-# sulphur, sulphuric_acid, chlorine_bleach, hydrochloric_acid, hydrofluoric_acid,
-# saltpetre, explosives, matches, and pesticides made in a works. Recipes here and in the
-# other files already take some of them. They are set aside until these have an entry, or go
-# on without where they say how (`instead`); the report of `matter` names them all.
+# WHAT A TONNE IS of the heavy chemicals. Each is counted as the stuff itself and not as
+# the liquor or powder it travels in, so that weights can be held against formulas
+# (crates/matter/src/nature/table.rs takes the same view when it writes recipes):
+#
+#   sulphuric_acid     the acid without its water. Chamber acid was two thirds acid.
+#   hydrochloric_acid  the gas. It is sold dissolved in twice its weight of water.
+#   hydrofluoric_acid  the gas, pressed liquid.
+#   chlorine_bleach    the chlorine. Until steel bottles held it liquid it travelled bound in
+#                      slaked lime as bleaching powder, 2.9 t of powder for the tonne. The
+#                      lime stands in the ways that made powder.
+#   soda_potash        soda ash or potash, dry. Lye counts as the soda it was made of.
+#   soap               hard soap as sold, with its water: 62 in 100 of it fatty acids.
+#
+# NOT IN THIS FILE, and still to be written by somebody: saltpetre, explosives, and the
+# works that make explosives. Recipes here and in the other files already take them. They
+# go on without where they say how (`instead`: a mine works by wedge, an acid chamber takes
+# nitratine); the report of `matter` names them.
+
+# ================================================================ sulphur and the acids
+
+[[good]]
+key = "sulphur"
+family = "chemical"
+weight_kg = 1000
+bulk_m3 = 0.8
+travels = "loose"
+wikipedia = "Sulfur"
+mark = "unchecked"
+source = "brimstone in sticks and lumps, clean enough to burn for acid; 2 t a cubic metre solid, 1.25 broken"
+
+[[good]]
+key = "sulphuric_acid"
+family = "chemical"
+weight_kg = 1000
+bulk_m3 = 0.9
+travels = "tank"
+wikipedia = "Sulfuric acid"
+mark = "unchecked"
+source = "counted as the acid itself. Chamber acid was 62 to 70 in 100 (Wikipedia, 'Lead chamber process', read 22 December 2026), so a tonne here filled a tonne and a half of carboys"
+
+[[good]]
+key = "hydrochloric_acid"
+family = "chemical"
+weight_kg = 1000
+bulk_m3 = 2.6
+travels = "tank"
+common = 1870
+wikipedia = "Hydrochloric acid"
+mark = "unchecked"
+source = "counted as the gas. The acid of trade is 30 to 35 in 100 (Wikipedia, 'Hydrochloric acid', read 22 December 2026): three tonnes of liquor in stoneware or rubbered steel for each tonne here"
+
+[[good]]
+key = "hydrofluoric_acid"
+family = "chemical"
+weight_kg = 1000
+bulk_m3 = 1.4
+travels = "tank"
+common = 1935
+wikipedia = "Hydrogen fluoride"
+mark = "unchecked"
+source = "the gas pressed liquid in steel, about as heavy as water. It eats glass, so it never travels in it"
+
+[[recipe]]
+key = "sulphur.melted_down"
+makes = { sulphur = 1.0 }
+takes = { native_sulphur = 1.15 }
+hours = { hauling = 3.0, tending = 8.0 }
+heat_mj = 800
+heat_c = 150
+at_home = true
+days = 2
+mark = "unchecked"
+source = "picked ore melted in pots over a slow fire and skimmed; a tenth burns or stays in the dross. It melts at 115 degrees. Hours from memory"
+
+[[recipe]]
+key = "sulphur.steam_melted"
+makes = { sulphur = 1.0 }
+takes = { native_sulphur = 1.04 }
+hours = { hauling = 0.6, tending = 0.8 }
+craft = "machine_hand"
+heat_mj = 400
+heat_c = 150
+plant = "acid_works"
+runs_a_year = 20000
+joins = true
+mark = "unchecked"
+source = "melted by steam coils in a closed pit, filtered and cast in blocks; nothing burns. Sulphur brought up by hot water is 99.5 in 100 already (Wikipedia, 'Frasch process', read 22 December 2026)"
+
+[[recipe]]
+key = "sulphur.pyrite"
+makes = { sulphur = 1.0 }
+takes = { pyrite = 7.5 }
+hours = { hauling = 25.0, tending = 40.0 }
+moves = [{ tonnes = 15, along_m = 40, up_m = 1 }]
+heat_mj = 25000
+heat_c = 700
+at_home = true
+wears = { fireclay = 0.15 }
+days = 4
+mark = "unchecked"
+source = "pyrites heated in clay tubes lets go of half its sulphur at most, FeS2 to FeS: a quarter of its weight in theory, about a seventh in practice. Saxony and Bohemia before Sicily's sulphur was cheap; from memory"
+
+[[recipe]]
+key = "sulphur.sour_gas"
+makes = { sulphur = 1.0, natural_gas = 13.0 }
+takes = { natural_gas = 14.0 }
+hours = { tending = 0.6, judging = 0.1 }
+craft = "chemist"
+power_kwh = 60
+plant = "refinery"
+runs_a_year = 30000
+wears = { steel = 0.001 }
+knows = ["rotary_drilling", "contact_acid"]
+joins = true
+mark = "worked_out"
+source = "Claus, patented 1883 (Wikipedia, 'Claus process', read 22 December 2026): the foul part of the gas is half burnt and the two halves meet over a catalyst. Reckoned for gas with a twentieth of hydrogen sulphide, 76 kg in a thousand cubic metres; the gas goes back sweet, less what was burnt"
+
+[[recipe]]
+key = "sulphuric_acid.bell"
+makes = { sulphuric_acid = 1.0 }
+takes = { sulphur = 0.42, saltpetre = 0.05, air = 0.5 }
+hours = { hauling = 40.0, tending = 1400.0, judging = 80.0 }
+at_home = true
+wears = { glass = 0.2 }
+water_m3 = 0.5
+days = 20
+instead = { saltpetre = { takes = { nitratine = 0.046 } } }
+mark = "chosen"
+source = "before the chamber: sulphur and nitre burnt in a ladle under a glass globe over water, a few pounds at a time, then boiled down. Hours and broken glass are a guess from what such acid cost, some two shillings a pound, from memory"
+
+[[recipe]]
+key = "sulphuric_acid.chamber"
+makes = { sulphuric_acid = 1.0 }
+takes = { sulphur = 0.38, saltpetre = 0.045, air = 0.5 }
+hours = { hauling = 12.0, tending = 70.0, judging = 5.0 }
+moves = [{ tonnes = 0.5, along_m = 40, up_m = 2 }]
+craft = "founder"
+heat_mj = 1200
+heat_c = 150
+plant = "acid_works"
+runs_a_year = 300
+water_m3 = 1.5
+days = 14
+knows = ["lead_chamber_acid"]
+joins = true
+instead = { saltpetre = { takes = { nitratine = 0.041 } } }
+mark = "chosen"
+source = "Roebuck, Birmingham 1746 (Wikipedia, 'Lead chamber process', read 22 December 2026): a charge burnt on trays in a closed lead room over water, the room aired, and again, for weeks, until the water is worth boiling down. A seventh of the sulphur escapes; nitre at an eighth of the sulphur. Hours and yearly make are a guess: the same walls give a seventh of what a set worked without stopping gives. Nearest kin: sulphuric_acid.chamber_set"
+
+[[recipe]]
+key = "sulphuric_acid.chamber_set"
+makes = { sulphuric_acid = 1.0 }
+takes = { sulphur = 0.345, saltpetre = 0.02, air = 0.5 }
+hours = { hauling = 2.5, tending = 5.0, judging = 0.5 }
+moves = [{ tonnes = 0.4, along_m = 60, up_m = 3 }]
+craft = "founder"
+heat_mj = 600
+heat_c = 150
+plant = "acid_works"
+runs_a_year = 2000
+water_m3 = 1.2
+days = 4
+knows = ["lead_chamber_acid", "alkali_works"]
+joins = true
+instead = { saltpetre = { takes = { nitratine = 0.018 } } }
+mark = "unchecked"
+source = "chambers in a row that never stop: burners at one end, steam blown in, acid drawn off at the other. What the soda trade called for and paid for. 0.327 t of sulphur in theory. Nitre at a seventeenth of the sulphur, between the tenth of the first sets and the thirtieth once towers caught it again, from memory. A chamber of 40,000 cubic feet made some 720 t a year (Lunge 1879, p. 295, as the old game's plant.toml read it). Hours reckoned from six men to a set of chambers"
+
+[[recipe]]
+key = "sulphuric_acid.contact"
+makes = { sulphuric_acid = 1.0 }
+takes = { sulphur = 0.33, air = 0.5 }
+hours = { hauling = 0.1, tending = 0.5, judging = 0.06 }
+craft = "chemist"
+power_kwh = 40
+plant = "acid_works"
+runs_a_year = 20000
+wears = { steel = 0.0005 }
+water_m3 = 0.3
+knows = ["contact_acid"]
+joins = true
+mark = "unchecked"
+source = "the gas over a catalyst at 420 to 620 degrees, up to 99.8 in 100 turned (Wikipedia, 'Contact process', read 22 December 2026); first platinum, of which a grain is lost in a tonne, later a cheaper oxide. It gives heat and asks for none"
+
+[[recipe]]
+key = "hydrochloric_acid.salt_cake"
+makes = { hydrochloric_acid = 1.0 }
+takes = { salt = 1.7, sulphuric_acid = 1.42 }
+hours = { hauling = 6.0, tending = 9.0, judging = 0.6 }
+moves = [{ tonnes = 5, along_m = 60, up_m = 3 }]
+craft = "founder"
+heat_mj = 7000
+heat_c = 650
+plant = "alkali_works"
+runs_a_year = 1500
+wears = { cast_iron = 0.01, firebrick = 0.01 }
+water_m3 = 2.5
+days = 1
+knows = ["alkali_works"]
+joins = true
+mark = "worked_out"
+source = "2 NaCl + H2SO4: 1.60 t of salt and 1.35 t of acid in theory, a twentieth lost; the muffle at 600 to 700 degrees (Wikipedia, 'Mannheim process', read 22 December 2026). The two tonnes of salt cake left over are not counted. Hours from memory"
+
+[[recipe]]
+key = "hydrochloric_acid.burnt"
+makes = { hydrochloric_acid = 1.0 }
+takes = { chlorine_bleach = 0.98, hydrogen = 0.028 }
+hours = { tending = 0.4, judging = 0.05 }
+craft = "chemist"
+power_kwh = 15
+plant = "alkali_works"
+runs_a_year = 20000
+wears = { carbon_electrodes = 0.0005 }
+water_m3 = 2
+knows = ["salt_electrolysis"]
+joins = true
+mark = "worked_out"
+source = "hydrogen burnt in chlorine, both from the same cell: 0.972 t and 0.028 t in theory. The purest acid, for food and for chips"
+
+[[recipe]]
+key = "hydrofluoric_acid.fluorspar"
+makes = { hydrofluoric_acid = 1.0 }
+takes = { fluorite = 2.3, sulphuric_acid = 2.7 }
+hours = { hauling = 2.5, tending = 5.0, judging = 0.6 }
+moves = [{ tonnes = 5, along_m = 60, up_m = 4 }]
+craft = "chemist"
+heat_mj = 6000
+heat_c = 265
+power_kwh = 90
+plant = "acid_works"
+runs_a_year = 2500
+wears = { lead = 0.003, steel = 0.006 }
+days = 1
+knows = ["contact_acid"]
+joins = true
+mark = "worked_out"
+source = "CaF2 + H2SO4 at about 265 degrees (Wikipedia, 'Hydrofluoric acid', read 22 December 2026): 1.95 t of fluorspar and 2.45 t of acid in theory. The ore is 92 in 100 fluorspar and a fourteenth is lost; three tonnes of burnt gypsum go on the heap. Hours from memory"
+
+# ================================================================ soda, potash and chlorine
+
+[[good]]
+key = "soda_potash"
+family = "chemical"
+weight_kg = 1000
+bulk_m3 = 1.0
+travels = "sacks"
+wikipedia = "Sodium carbonate"
+mark = "unchecked"
+source = "soda ash or potash, dry, in casks and later sacks. Glass, soap, paper and cloth take either"
+
+[[good]]
+key = "chlorine_bleach"
+family = "chemical"
+weight_kg = 1000
+bulk_m3 = 2.0
+travels = "tank"
+common = 1830
+wikipedia = "Chlorine"
+mark = "chosen"
+source = "counted as the chlorine. Bleaching powder, Tennant's of 1799 (Wikipedia, 'Calcium hypochlorite', read 22 December 2026), holds 35 in 100 of it, from memory; liquid chlorine in steel is nearly all chlorine. The bulk is between the two"
+
+[[recipe]]
+key = "soda_potash.wood_ash"
+makes = { soda_potash = 1.0 }
+takes = { firewood = 1000 }
+hours = { hauling = 300.0, tending = 400.0 }
+moves = [{ tonnes = 12, along_m = 100, up_m = 1 }]
+at_home = true
+water_m3 = 40
+days = 20
+mark = "unchecked"
+source = "wood burnt for its ashes alone, the ashes leached and the lye boiled dry in pots. A tenth of wood ash is potash (Wikipedia, 'Potash', read 22 December 2026) and hardwood leaves about a hundredth of its weight as ash, from memory: a kilogram from a tonne. Why potash came from wherever forest was being cleared"
+
+[[recipe]]
+key = "soda_potash.leblanc"
+makes = { soda_potash = 1.0, hydrochloric_acid = 0.65 }
+takes = { salt = 1.25, sulphuric_acid = 1.05, limestone = 1.5, coal = 0.75 }
+hours = { hauling = 25.0, tending = 40.0, judging = 3.0 }
+moves = [{ tonnes = 6, along_m = 80, up_m = 5 }]
+craft = "founder"
+heat_mj = 70000
+heat_c = 1000
+plant = "alkali_works"
+runs_a_year = 2000
+wears = { firebrick = 0.02, cast_iron = 0.01 }
+water_m3 = 10
+days = 5
+knows = ["alkali_works"]
+mark = "unchecked"
+source = "Leblanc, 1791: salt and acid to salt cake, then salt cake, limestone and coal as 2:2:1 in a furnace, and the soda washed out. 5.5 t of acid gas and 7 t of waste to 8 t of soda (Wikipedia, 'Leblanc process', read 22 December 2026); the gas is caught, as the law asked from 1863. A tenth of the soda is lost. Fuel, some 2.7 t of coal, and hours from memory of the British trade about 1880"
+
+[[recipe]]
+key = "soda_potash.ammonia"
+makes = { soda_potash = 1.0 }
+takes = { salt = 1.6, limestone = 1.2, coke = 0.09, ammonia = 0.002 }
+hours = { hauling = 3.0, tending = 6.0, judging = 0.5 }
+moves = [{ tonnes = 3, along_m = 80, up_m = 12 }]
+craft = "chemist"
+heat_mj = 12000
+heat_c = 200
+power_kwh = 80
+plant = "alkali_works"
+runs_a_year = 15000
+wears = { cast_iron = 0.004, pipes = 0.001 }
+water_m3 = 50
+days = 1
+knows = ["ammonia_soda"]
+mark = "unchecked"
+source = "Solvay, Couillet 1864 (Wikipedia, 'Solvay process', read 22 December 2026): brine takes up ammonia and then the gas of a lime kiln, and the ammonia goes round again. Three tenths of the salt run off unused; amounts from memory of a text-book balance. It took most of the trade by the 1890s"
+
+[[recipe]]
+key = "chlorine_bleach.manganese"
+makes = { chlorine_bleach = 1.0 }
+takes = { salt = 2.0, pyrolusite = 1.5, sulphuric_acid = 3.4, lime = 1.4 }
+hours = { hauling = 14.0, tending = 30.0, judging = 2.0 }
+moves = [{ tonnes = 8, along_m = 60, up_m = 3 }]
+craft = "founder"
+heat_mj = 5000
+heat_c = 100
+plant = "alkali_works"
+runs_a_year = 600
+wears = { lead = 0.004 }
+water_m3 = 4
+days = 3
+knows = ["alkali_works"]
+joins = true
+mark = "worked_out"
+source = "salt, black manganese and acid warmed in a lead still: 1.65, 1.23 and 2.77 t in theory, a fifth lost. The gas is led over slaked lime, 1.4 t of quicklime to carry a tonne as bleaching powder. Hours from memory"
+
+[[recipe]]
+key = "chlorine_bleach.weldon"
+makes = { chlorine_bleach = 1.0 }
+takes = { hydrochloric_acid = 3.1, pyrolusite = 0.1, lime = 2.6 }
+hours = { hauling = 8.0, tending = 14.0, judging = 1.5 }
+moves = [{ tonnes = 6, along_m = 60, up_m = 6 }]
+craft = "founder"
+heat_mj = 3000
+heat_c = 100
+power_kwh = 150
+plant = "alkali_works"
+runs_a_year = 1500
+wears = { lead = 0.002 }
+water_m3 = 6
+days = 2
+knows = ["alkali_works", "high_pressure_engine"]
+joins = true
+mark = "unchecked"
+source = "Weldon, 1866, at work at St Helens in 1869 (Wikipedia, 'Weldon process', read 22 December 2026): the acid gas of the soda furnaces on manganese, which is thrown down with lime, blown with air and used again. A third of the acid's chlorine is won and a twelfth of the manganese lost each round, from memory. The lime is for that and for the powder"
+
+[[recipe]]
+key = "chlorine_bleach.deacon"
+makes = { chlorine_bleach = 1.0 }
+takes = { hydrochloric_acid = 1.6, lime = 1.4, air = 0.25 }
+hours = { hauling = 4.0, tending = 9.0, judging = 1.2 }
+moves = [{ tonnes = 3, along_m = 60, up_m = 6 }]
+craft = "chemist"
+heat_mj = 7000
+heat_c = 450
+plant = "alkali_works"
+runs_a_year = 1500
+wears = { copper = 0.002, firebrick = 0.01 }
+days = 2
+knows = ["alkali_works", "gasworks"]
+joins = true
+mark = "unchecked"
+source = "Deacon, 1874: acid gas and air over copper salts at 400 to 450 degrees (Wikipedia, 'Deacon process', read 22 December 2026). 1.03 t of gas in theory; two thirds is turned, from memory. The chlorine is thin, and fit only for powder"
+
+# ================================================================ for washing, and for fire at hand
+
+[[good]]
+key = "soap"
+family = "chemical"
+weight_kg = 1000
+bulk_m3 = 1.1
+travels = "sacks"
+serves = { home_things = 120 }
+wikipedia = "Soap"
+mark = "chosen"
+source = "hard bars with their water, 62 to 63 in 100 fatty acids (Simmons and Appleton 1908, pp. 54-56, as the old game's soap.toml read them). Some 8 kg wash a person and their linen for a year, from memory, taken as one plain thing of daily use"
+
+[[good]]
+key = "detergent"
+family = "chemical"
+weight_kg = 1000
+bulk_m3 = 1.6
+travels = "sacks"
+serves = { home_things = 140 }
+common = 1955
+wikipedia = "Laundry detergent"
+mark = "chosen"
+source = "washing powder: about half builders and 15 in 100 the stuff that wets (Wikipedia, 'Laundry detergent', read 22 December 2026). It washes in hard water, where soap curdles; a little better than soap, weight for weight"
+
+[[good]]
+key = "matches"
+family = "chemical"
+weight_kg = 1000
+bulk_m3 = 3.0
+half_spoiled_days = 2000
+travels = "boxed"
+serves = { home_things = 1000 }
+common = 1850
+wikipedia = "Match"
+mark = "chosen"
+source = "some five million in their boxes: fire at hand for four thousand people for a year, each reckoned a quarter of a plain thing of daily use. Before them a flint, a steel and dry tinder"
+
+[[recipe]]
+key = "soap.home"
+makes = { soap = 1.0 }
+takes = { tallow = 0.45, soda_potash = 0.1, lime = 0.07 }
+hours = { hauling = 5.0, tending = 60.0 }
+heat_mj = 6000
+heat_c = 100
+at_home = true
+water_m3 = 0.5
+days = 6
+instead = { soda_potash = { hours = { hauling = 20.0, tending = 30.0 } } }
+mark = "unchecked"
+source = "soft soap of the farm kitchen: fat boiled with lye until it thickens, less fat in a tonne than hard soap has. Where no potash is bought, the ashes of the neighbours' hearths are begged, sifted and leached. From memory"
+
+[[recipe]]
+key = "soap.pan"
+makes = { soap = 1.0 }
+takes = { tallow = 0.667, soda_potash = 0.125, lime = 0.09 }
+hours = { hauling = 8.0, tending = 30.0 }
+moves = [{ tonnes = 2, along_m = 40, up_m = 2 }]
+heat_mj = 3500
+heat_c = 110
+plant = "soap_works"
+runs_a_year = 500
+water_m3 = 0.6
+days = 9
+instead = { tallow = { takes = { vegetable_oil = 0.64 } } }
+mark = "unchecked"
+source = "150 lb of soap from 100 lb of tallow (Gathmann 1899, pp. 251-254); 25,000 lb took 288 hours to melt, mix and frame and 144 to cut by hand in 1839 (US Commissioner of Labor 1898, unit 588); four to six days to settle (Simmons and Appleton 1908): all as the old game's soap.toml read them. The soda is made sharp with lime; 0.117 t of it in theory. Oil does for tallow"
+
+[[recipe]]
+key = "soap.steam_kettle"
+makes = { soap = 1.0 }
+takes = { tallow = 0.667, soda_potash = 0.12, lime = 0.08 }
+hours = { hauling = 0.6, tending = 1.3 }
+moves = [{ tonnes = 2, along_m = 60, up_m = 8 }]
+craft = "machine_hand"
+heat_mj = 3000
+heat_c = 130
+power_kwh = 30
+plant = "soap_works"
+runs_a_year = 3000
+water_m3 = 0.6
+days = 8
+knows = ["alkali_works", "high_pressure_engine"]
+instead = { tallow = { takes = { vegetable_oil = 0.64 } } }
+mark = "unchecked"
+source = "kettles of sixty thousand pounds boiled by steam, stirred, cut and pressed by engine: 25,000 lb in 21 hours 37 minutes in 1897 (US Commissioner of Labor 1898, unit 588, as the old game's soap.toml read it). The same walls put six times as much through"
+
+[[recipe]]
+key = "detergent.oil"
+makes = { detergent = 1.0, gypsum = 0.9 }
+takes = { petrol = 0.12, phosphorite = 0.65, sulphuric_acid = 0.63, soda_potash = 0.36 }
+hours = { hauling = 0.4, tending = 2.5, judging = 0.3 }
+craft = "chemist"
+heat_mj = 4000
+heat_c = 350
+power_kwh = 150
+plant = "soap_works"
+runs_a_year = 5000
+wears = { stainless_steel = 0.0005 }
+water_m3 = 3
+days = 2
+knows = ["oil_cracking", "contact_acid"]
+mark = "unchecked"
+source = "a light oil joined to acid and made mild with soda, a sixth of the powder; a third is a phosphate of soda that softens the water, made from rock and acid, which leaves the gypsum; the rest soda, salts and damp. Blown dry in a tower that puts ten times as much through the walls as pans did. From memory of about 1965"
+
+[[recipe]]
+key = "detergent.fat"
+makes = { detergent = 1.0, gypsum = 0.9 }
+takes = { vegetable_oil = 0.14, hydrogen = 0.002, phosphorite = 0.65, sulphuric_acid = 0.63, soda_potash = 0.36 }
+hours = { hauling = 0.5, tending = 3.5, judging = 0.4 }
+craft = "chemist"
+heat_mj = 5000
+heat_c = 350
+power_kwh = 200
+plant = "soap_works"
+runs_a_year = 4000
+wears = { stainless_steel = 0.0008 }
+water_m3 = 3
+days = 2
+knows = ["ammonia_from_air", "contact_acid"]
+mark = "unchecked"
+source = "the first of its kind, sold in Germany in 1932 (Wikipedia, 'Detergent', read 22 December 2026): plant oil made over with hydrogen under pressure, then joined to acid. For a region without oil in the ground. Nearest kin: detergent.oil"
+
+[[recipe]]
+key = "detergent.clay_built"
+makes = { detergent = 1.0 }
+takes = { petrol = 0.12, sulphuric_acid = 0.06, soda_potash = 0.4, china_clay = 0.25, quartz_sand = 0.08 }
+hours = { hauling = 0.3, tending = 2.0, judging = 0.3 }
+craft = "chemist"
+heat_mj = 4500
+heat_c = 350
+power_kwh = 180
+plant = "soap_works"
+runs_a_year = 5000
+wears = { stainless_steel = 0.0005 }
+water_m3 = 4
+days = 2
+knows = ["oil_cracking", "contact_acid", "plastics"]
+mark = "unchecked"
+source = "the water softened by a made clay in place of phosphate, which fed the weed in rivers: from about 1980, from memory. For a region without phosphate rock too"
+
+[[recipe]]
+key = "matches.dipped"
+makes = { matches = 1.0 }
+takes = { sawn_timber = 2.4, sulphur = 0.05, phosphorite = 0.1, sulphuric_acid = 0.06, chlorine_bleach = 0.03, soda_potash = 0.03, hides = 0.02, paper = 0.1 }
+hours = { hauling = 100.0, tending = 2400.0, judging = 60.0 }
+heat_mj = 3000
+heat_c = 300
+plant = "workshop"
+runs_a_year = 4
+days = 6
+knows = ["friction_match"]
+mark = "chosen"
+source = "pine cut to splints, dipped by the frame and boxed by hand, the boxes pasted at home. Nine tenths of a match is wood, and half the timber is waste. What goes on the tip is a few hundredths of the weight, written here by what it is made from. Bryant and May sold 27.9 million boxes in 1860 (Wikipedia, 'Bryant & May', read 22 December 2026); the hours are a guess from piece rates, from memory"
+
+[[recipe]]
+key = "matches.machine"
+makes = { matches = 1.0 }
+takes = { sawn_timber = 2.2, sulphur = 0.03, phosphorite = 0.05, sulphuric_acid = 0.03, sylvite = 0.03, hides = 0.015, cardboard = 0.15 }
+hours = { hauling = 20.0, tending = 250.0, judging = 12.0 }
+craft = "machine_hand"
+heat_mj = 3000
+heat_c = 300
+power_kwh = 300
+electric_kwh = 250
+plant = "workshop"
+runs_a_year = 35
+wears = { machinery = 0.004 }
+days = 3
+knows = ["friction_match", "machine_shop", "salt_electrolysis"]
+mark = "chosen"
+source = "one machine cuts, dips, dries and boxes without a hand between; the tip strikes only on its own box, and no longer poisons whoever makes it. The salt for the tip is made by current. Hours a guess, about a tenth of dipping by hand"
+
+[[recipe]]
+key = "pesticides.copper_lime"
+makes = { pesticides = 1.0 }
+takes = { copper = 0.13, sulphuric_acid = 0.2, lime = 0.38, air = 0.03 }
+hours = { hauling = 3.0, tending = 8.0, judging = 0.5 }
+craft = "machine_hand"
+heat_mj = 1500
+heat_c = 100
+plant = "acid_works"
+runs_a_year = 3000
+water_m3 = 0.4
+days = 3
+knows = ["soil_chemistry", "germ_theory"]
+joins = true
+mark = "worked_out"
+source = "blue vitriol and slaked lime in equal weights, as the vine growers of Bordeaux mixed it: Millardet, 1885 (Wikipedia, 'Bordeaux mixture', read 22 December 2026). It waited on knowing that a blight is a living thing. Half a tonne of vitriol holds 0.127 t of copper and 0.196 t of acid; the rest is bound water. Against blight and mildew, and no help against insects"
+
+[[recipe]]
+key = "pesticides.chlorinated"
+makes = { pesticides = 1.0, hydrochloric_acid = 0.05 }
+takes = { petrol = 0.05, spirits = 0.015, chlorine_bleach = 0.11, sulphuric_acid = 0.04, limestone = 0.9 }
+hours = { hauling = 0.6, tending = 2.0, judging = 0.4 }
+craft = "chemist"
+heat_mj = 1200
+heat_c = 150
+power_kwh = 120
+plant = "dye_works"
+runs_a_year = 10000
+wears = { stainless_steel = 0.0003 }
+water_m3 = 2
+days = 3
+knows = ["plastics", "salt_electrolysis"]
+joins = true
+mark = "unchecked"
+source = "a tenth of it a poison built of light oil, spirit and chlorine, half of whose weight is chlorine, on ground chalk. Found to kill insects in 1939 and on sale by 1945 (Wikipedia, 'DDT', read 22 December 2026). As much chlorine again leaves as acid gas. From memory"
 
 # ================================================================ for the fields
 
@@ -314,6 +884,22 @@ mark = "unchecked"
 source = "clean coke bound with pitch, pressed and baked for weeks"
 
 [[recipe]]
+key = "carbon_electrodes.retort"
+makes = { carbon_electrodes = 1.0 }
+takes = { coke = 1.05, coal_tar = 0.3 }
+hours = { hauling = 4.0, tending = 30.0, judging = 2.0 }
+craft = "founder"
+heat_mj = 18000
+heat_c = 1200
+plant = "gasworks"
+runs_a_year = 300
+wears = { firebrick = 0.03 }
+days = 20
+knows = ["gasworks", "power_station"]
+mark = "unchecked"
+source = "the first carbons, for arc lamps: the hard crust of a gas retort and ground coke bound with tar, baked in the gasworks' own retorts. Slow and by the piece; it is how a region comes by the electrodes that its first electric furnaces and pots are built with. From memory"
+
+[[recipe]]
 key = "carbon_electrodes.oil_coke"
 makes = { carbon_electrodes = 1.0 }
 takes = { fuel_oil = 1.3, coal_tar = 0.16 }
@@ -571,7 +1157,7 @@ source = "with a catalyst, at a hundredth of the pressure"
 [[recipe]]
 key = "pvc.ethylene"
 makes = { pvc = 1.0 }
-takes = { ethylene = 0.48, chlorine_bleach = 1.7 }
+takes = { ethylene = 0.48, chlorine_bleach = 0.6 }
 hours = { hauling = 0.2, tending = 2.0, judging = 0.2 }
 craft = "chemist"
 heat_mj = 5000
@@ -585,12 +1171,12 @@ days = 1
 knows = ["plastics", "oil_cracking"]
 joins = true
 mark = "unchecked"
-source = "0.6 t of chlorine a tonne, taken by the chlorine in the bleach"
+source = "0.6 t of chlorine a tonne"
 
 [[recipe]]
 key = "pvc.coal_and_lime"
 makes = { pvc = 1.0 }
-takes = { coke = 0.85, lime = 1.15, chlorine_bleach = 1.8 }
+takes = { coke = 0.85, lime = 1.15, chlorine_bleach = 0.63 }
 hours = { hauling = 2.0, tending = 13.0, judging = 1.0 }
 craft = "chemist"
 heat_mj = 5000
@@ -1553,3 +2139,13 @@ craft = "finding"
 wikipedia = "Frasch process"
 mark = "unchecked"
 source = "From memory: Frasch in Louisiana, 1894; paid from 1903."
+
+[[idea]]
+key = "friction_match"
+branch = "chemistry"
+year = 1827
+in_use = [["sulphur"], ["sawn_timber", "timber"]]
+craft = "household"
+wikipedia = "Match"
+mark = "unchecked"
+source = "Walker of Stockton: the first recorded sale on 7 April 1827 (Wikipedia, 'Match', read 22 December 2026). The match that strikes only on its box, Pasch 1844, is folded into the machine way."

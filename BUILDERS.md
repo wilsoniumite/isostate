@@ -49,14 +49,19 @@ stage now is: get it running well enough to look at, mend plain faults, then spe
    small and say so in your report. If a door has to change, change it and every caller.
 6. An earlier version of the game stands in the folder `econsimgame` beside this one. Read it
    if your task says so; change nothing there and copy no code without being asked.
-7. No stubs, no "for now". Leave the tree compiling at every commit.
+7. Commit at least every twenty minutes, one cause to a commit. Write scratch files only into a
+   folder of your own name in the scratch folder. A plain fault that blocks everybody goes into a
+   commit of its own, named at the top of your report.
+8. No stubs, no "for now". Leave the tree compiling at every commit.
 
 ## What the facts are like now
 
 Read `facts/README.md`, `facts/KEYS.md` and the heads of the files you use. Worth knowing:
 
-- Eleven industrial chemicals named in `KEYS.md` have no entry yet, on purpose. Do not write
-  them. Code must take any good, recipe or idea as possibly missing, and never stop for it.
+- Two chemicals named in `KEYS.md`, `saltpetre` and `explosives`, and the plant
+  `explosives_works`, have no entry yet, on purpose. Do not write them. The other nine stand
+  in `facts/goods/chemical.toml` since 22 December 2026; its head says what a tonne of each
+  is. Code must take any good, recipe or idea as possibly missing, and never stop for it.
 - A digging recipe is written out by depth and richness. Whoever picks one for a lode asks
   `facts::load::suits(recipe, depth, grade)`; never take the cheapest recipe for an ore.
 - What one unit of a want is, and how the wants' numbers are meant, stands at the head of

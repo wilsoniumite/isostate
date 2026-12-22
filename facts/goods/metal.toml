@@ -2246,13 +2246,14 @@ takes = { platinum_sand = 1.25, hydrochloric_acid = 9.0, saltpetre = 4.0, ammoni
 hours = { hauling = 40.0, tending = 4000.0, judging = 900.0 }
 craft = "chemist"
 heat_mj = 90000
-heat_c = 1800
+heat_c = 1000
 plant = "rare_metal_works"
 runs_a_year = 5
 days = 60
 knows = ["alkali_works"]
+instead = { saltpetre = { takes = { nitratine = 3.7 } } }
 mark = "unchecked"
-source = "dissolved in aqua regia, thrown down with ammonia, burnt to a sponge and hammered"
+source = "dissolved in aqua regia, thrown down with ammonia, burnt to a sponge and hammered. The sponge is welded at a white heat, some 1000 degrees, and never melted: at the 1800 that melting asks no fuel here could make it"
 
 # ================================================================ zinc, tin, antimony, mercury
 
@@ -2617,7 +2618,7 @@ source = "with lead, which poisoned those who drank wine from it"
 [[recipe]]
 key = "aluminium.sodium"
 makes = { aluminium = 1.0, salt = 6.0 }
-takes = { bauxite = 5.0, soda_potash = 9.0, charcoal = 6.0, chlorine_bleach = 11.0, coal = 6.0 }
+takes = { bauxite = 5.0, soda_potash = 9.0, charcoal = 6.0, chlorine_bleach = 3.9, coal = 6.0 }
 hours = { hauling = 60.0, tending = 420.0, judging = 60.0 }
 craft = "chemist"
 heat_mj = 700000
@@ -2736,7 +2737,7 @@ source = "melted under salt; a twentieth of the current that new metal takes"
 [[recipe]]
 key = "titanium.kroll"
 makes = { titanium = 1.0, scrap_iron = 0.4 }
-takes = { ilmenite = 4.2, coke = 1.6, chlorine_bleach = 1.2, salt = 0.4 }
+takes = { ilmenite = 4.2, coke = 1.6, chlorine_bleach = 0.42, salt = 0.4 }
 hours = { hauling = 6.0, tending = 160.0, judging = 20.0 }
 craft = "chemist"
 heat_mj = 90000
@@ -5276,7 +5277,7 @@ kind = "plant"
 size_is = "one Catalan hearth with its water hammer, 40 t of bar a year"
 parts = [
   { key = "hearth and house", goods = { building_stone = 60, timber = 14 }, asks = { roof_hall = 90 }, grows = "skin", years = 40 },
-  { key = "hammer, wheel and bellows", goods = { timber = 14, wrought_iron = 1.2, cast_iron = 0.8, leather = 0.05 }, grows = "volume", years = 12 },
+  { key = "hammer, wheel and bellows", goods = { timber = 14, wrought_iron = 1.2, cast_iron = 0.8, leather = 0.05 }, instead = { cast_iron = { takes = { wrought_iron = 0.9 }, hours = { tending = 150 } } }, grows = "volume", years = 12 },
 ]
 hours = { hauling = 600, tending = 1400, judging = 60 }
 craft = "smith"
@@ -5297,7 +5298,7 @@ size_is = "one stack of 8 m, 500 t of pig iron a year"
 parts = [
   { key = "stack", goods = { building_stone = 750, lime = 40, sand_gravel = 120 }, grows = "skin", years = 80 },
   { key = "hearth and lining", goods = { firebrick = 22 }, grows = "skin", years = 2 },
-  { key = "bellows", goods = { timber = 14, leather = 0.2, cast_iron = 2, wrought_iron = 0.6 }, grows = "volume", years = 12 },
+  { key = "bellows", goods = { timber = 14, leather = 0.2, cast_iron = 2, wrought_iron = 0.6 }, instead = { cast_iron = { takes = { wrought_iron = 2.2 }, hours = { tending = 400 } } }, grows = "volume", years = 12 },
   { key = "casting house and charcoal barn", goods = { timber = 40 }, asks = { roof_hall = 520 }, grows = "volume", years = 50 },
 ]
 hours = { hauling = 3500, tending = 5200, judging = 300 }
@@ -5783,8 +5784,8 @@ size_is = "tubs, ovens and baths for some hundred tonnes of a rare metal a year"
 parts = [
   { key = "walls", asks = { wall_mill = 1140 }, grows = "skin", years = 90 },
   { key = "roof", asks = { roof_hall = 2590 }, grows = "volume", years = 50 },
-  { key = "tubs, filters and pumps", goods = { machinery = 60, stainless_steel = 20, pottery = 8, lead = 14 }, asks = { vessel_vat = 18 }, grows = "volume", years = 18 },
-  { key = "ovens and cells", goods = { firebrick = 70, steel = 50, copper = 12, transformer = 12 }, grows = "skin", years = 15 },
+  { key = "tubs, filters and pumps", goods = { machinery = 60, stainless_steel = 20, pottery = 8, lead = 14 }, asks = { vessel_vat = 18 }, grows = "volume", years = 18, instead = { stainless_steel = { takes = { pottery = 16, lead = 10 } } } },
+  { key = "ovens and cells", goods = { firebrick = 70, steel = 50, copper = 12, transformer = 12 }, grows = "skin", years = 15, instead = { transformer = { takes = { firebrick = 30 } } } },
 ]
 hours = { hauling = 9000, tending = 24000, judging = 4500 }
 craft = "fitter"
@@ -5797,7 +5798,7 @@ sizes = [0.02, 60]
 crew = { tending = 9000, judging = 5000 }
 knows = ["machine_shop"]
 mark = "unchecked"
-source = "a guess: many different works under one name"
+source = "a guess: many different works under one name. The first of them, a refiner of platinum about 1800, had stoneware and lead where stainless steel stands, and muffle ovens and no cells"
 
 [[build]]
 key = "diggings"
