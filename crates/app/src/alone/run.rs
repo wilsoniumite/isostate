@@ -28,6 +28,7 @@ iso-run run: begins a region, lives it to a year, and prints a line for each yea
   iso-run run --to 1850 --edits change.toml --marks --out b.csv
 
   --to YEAR           lives until the end of the year before it (default 1760)
+  --days N            lives so many days instead, and prints the last of them
   --figure NAME       a column; `iso-run figures` lists them. Can be given several times.
                       Without any, the usual fourteen
   --also NAME         a column beside the usual ones
@@ -76,6 +77,7 @@ are checked at the end of every month, as always. Says in which step it failed, 
 
 struct Asked {
     to: i32,
+    days: Option<i32>,
     every: i32,
     columns: Vec<Column>,
     out: Option<PathBuf>,
@@ -94,6 +96,7 @@ impl Asked {
         names.extend(args.texts("also")?);
         Ok(Asked {
             to: args.number("to", 1760)?,
+            days: args.text("days")?.map(|t| t.parse::<i32>().map_err(|e| format!("--days {t}: {e}"))).transpose()?,
             every: args.number("every", 1)?.max(1),
             columns: names.iter().map(|n| Column::read(n, facts)).collect::<Result<_, _>>()?,
             out: args.text("out")?.map(PathBuf::from),
@@ -119,7 +122,7 @@ fn run(args: &mut Args) -> Result<(), String> {
     let mut paper = Paper { heads: asked.columns.iter().map(|c| c.text.clone()).collect(), rows: Vec::new() };
     print_head(&paper.heads);
     let mut record = Record::default();
-    let last = Day::of(asked.to, Month(0), 1);
+    let last = asked.days.map_or_else(|| Day::of(asked.to, Month(0), 1), |n| world.today() + 1 + n);
     let (mut living, mut keeping) = (0.0, 0.0);
     let mut stopped = None;
     while world.today() + 1 < last {
@@ -143,7 +146,7 @@ fn run(args: &mut Args) -> Result<(), String> {
         if done.month_end { record.take(&sight(&world)); }
         keeping += at.elapsed().as_secs_f64();
 
-        if day.is_year_end() {
+        if day.is_year_end() || asked.days.is_some() && day + 1 >= last {
             let row = Row {
                 year: day.year(),
                 seconds: living,
@@ -158,7 +161,7 @@ fn run(args: &mut Args) -> Result<(), String> {
 
     // What there is, is written, also when it came to a stop: that is when it is wanted.
     if let Some(out) = &asked.out { paper.write(out)?; }
-    speed(&paper, keeping);
+    if asked.days.is_none() { speed(&paper, keeping); }
     if asked.towns { towns(world.board()); }
     if asked.books { books(&world, &setup); }
     if asked.limits { limits(); }

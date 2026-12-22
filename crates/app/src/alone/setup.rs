@@ -29,6 +29,9 @@ macro_rules! setup_help {
                         lists them. Can be given several times
     --region LAT,LON[,WIDE_KM,TALL_KM]
                         its middle (default: the region the planet offers)
+    --cut WIDE_KM,TALL_KM
+                        the region the planet offers, but only so much of it round its middle.
+                        120,160 has some twenty towns and passes in seconds
     --start KIND        half (half settled, the default), settled or new
     --full X            how full the old country is beside England in 1750 (default 1)
     --settlers          people may come by sea
@@ -120,8 +123,14 @@ fn settings(args: &mut Args) -> Result<Settings, String> {
 }
 
 pub(crate) fn region(args: &mut Args, planet: &Planet, facts: &Catalogue) -> Result<Region, String> {
+    let cut = args.numbers("cut")?;
     let region = match args.numbers("region")?.as_deref() {
-        None => planet.offer(facts),
+        None => match cut.as_deref() {
+            None => planet.offer(facts),
+            Some([wide, tall]) => Region::rectangle(planet.offer(facts).middle, *wide, *tall),
+            Some(_) => return Err("--cut wants WIDE_KM,TALL_KM".to_string()),
+        },
+        Some(_) if cut.is_some() => return Err("--region says how large it is; --cut is for the region the planet offers".to_string()),
         Some([lat, lon]) => planet.region_at(LatLon { lat: *lat, lon: *lon }),
         Some([lat, lon, wide, tall]) => Region::rectangle(LatLon { lat: *lat, lon: *lon }, *wide, *tall),
         Some(_) => return Err("--region wants LAT,LON or LAT,LON,WIDE_KM,TALL_KM".to_string()),

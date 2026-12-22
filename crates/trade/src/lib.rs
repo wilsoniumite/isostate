@@ -450,6 +450,9 @@ impl Part for Trade {
 
     fn hear(&mut self, look: &Look, done: &Done, tray: &mut Tray) {
         let mut passing = Passing::default();
+        // The loads first: the books have moved them already. Who hears of a new store before
+        // that takes what is under seal in it for goods that lie there, and hands them down.
+        self.hear_books(look, done, &mut passing, tray);
         self.hear_calls(look, done, tray);
         for (_, _, answer) in &done.ways {
             if let Ok(WayDone::Link(link)) = answer {
@@ -457,7 +460,6 @@ impl Part for Trade {
             }
         }
         self.hear_partners(done);
-        self.hear_books(look, done, &mut passing, tray);
         self.hear_trades(look, done, &mut passing, tray);
         let common = &self.common;
         let outs: Vec<Out> = self
