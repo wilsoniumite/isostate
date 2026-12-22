@@ -76,9 +76,9 @@ name = "Cost floor"
 says = "What a unit would cost made the least costly way, with every material at its own cost. It counts wages, rent, transport and 12% a year on equipment, or bringing it from another town. Firms pay market prices for materials, so a price far above it is not all profit."
 see = ["price", "equipment", "ground_rent", "transport"]
 
-[term.unit_cost]
-name = "Unit cost"
-says = "What a unit costs the firm that makes it, averaged over about a year. It counts materials and heat at market prices, wages, transport and the merchants' margin. Rent and equipment come on top."
+[term.running_cost]
+name = "Running cost"
+says = "What a firm pays to make one more unit, averaged over about a year. It counts materials and heat at market prices, wages, transport and the merchants' margin. Rent and equipment come on top."
 see = ["price", "materials", "labour", "cost_to_make"]
 wiki = ["Unit cost"]
 

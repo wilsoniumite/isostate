@@ -24,7 +24,7 @@ What changed for a player in each marked version, the newest first. The game sho
 
 **What a month's pay buys, town by town.** A town's card and its wage card now show Real income beside the region's. It is what a household can spend after rent, over the cost of a bare living there. It also has a map, and the Migration key gives it at both ends of the largest moves. A town on £1.58 a month turns out to be the place to be.
 
-**The map's keys reach the lowest town.** The keys of Wages and Prices now begin at the lowest town and give its figure. A good's Cost is now Cost floor, the least it could cost anywhere. Unit cost above it is what the good's firms really pay. The two had been introduced at parties as the same person.
+**The Wages key reaches the lowest town.** The Wages scale now begins at the lowest town and gives its figure. A good's Cost is now Cost floor, the least a unit could cost with rent and equipment counted. Running cost above it is what firms now pay for materials, wages and transport. The two had been introduced at parties as the same person.
 
 **Saves from 0.9.0 stay in 0.9.0.** A save now holds how deep each square has been bored. It also holds what each month's prices leave for the next. A game saved by 0.9.0 no longer opens here; finish it in 0.9.0.
 

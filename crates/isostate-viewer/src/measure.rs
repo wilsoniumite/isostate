@@ -896,6 +896,13 @@ impl Ctx<'_> {
         }
     }
 
+    /// The word at the key's low end where the scale begins at the lowest town on the map
+    /// (`M::from_lowest`): that town's figure. None, and so "and below", where it begins
+    /// somewhere else: over a longer range, or with a month's figures on the year's scale.
+    fn lowest(&self, sc: &Scale, lo: f32, says: String) -> Option<String> {
+        (self.m.from_lowest() && (sc.lo - lo).abs() <= 0.005 * lo.abs()).then(|| format!("lowest {says}"))
+    }
+
     fn legend(&self, title: String, note: String, stops: &[u32; 5], sc: &Scale, pinned_word: Option<&str>) -> Legend {
         let (ticks, ends) = scale_words(self.m, sc);
         Legend {
@@ -1176,7 +1183,7 @@ fn prices_or_wages(x: &Ctx, is_price: bool) -> Wash {
     } else {
         format!("{lead} The lowest pay is at {}, {}, the highest at {}, {}.", town_name(r, lo.0), coin(lo.1), town_name(r, hi.0), coin(hi.1))
     };
-    wash_of(cells, Vec::new(), x.legend(title, note, stops, &sc, Some(&format!("lowest {}", coin(lo.1)))), 0.06, false)
+    wash_of(cells, Vec::new(), x.legend(title, note, stops, &sc, x.lowest(&sc, lo.1, coin(lo.1)).as_deref()), 0.06, false)
 }
 
 fn said_price(r: &Replay, k: usize, c: usize, good: usize, month: Option<&Month>) -> Option<String> {
@@ -1295,7 +1302,7 @@ fn cost_or_gap(x: &Ctx, gap: bool) -> Wash {
     let lead = if gap {
         "Each market area takes its town's price of the year over the good's cost floor there, less one: blue where it sells for more, red where it sells for less. Firms pay market prices for materials, so a gap is not all profit."
     } else {
-        "Each market area takes the least a unit could cost its town: made by the least costly way the town knows, every material at its own cost floor, with 12% a year on the equipment, or brought from the town where it costs least. Firms pay market prices for materials, so none makes it for this."
+        "Each market area takes the least a unit could cost its town: made by the least costly way the town knows, every material at its own cost floor, with 12% a year on the equipment, or brought from the town where it costs least. Firms pay market prices for materials, which can be more."
     };
     let note = if lo.0 == hi.0 {
         format!("{lead} {} at {}.", words(lo.1), town_name(r, lo.0))
@@ -1304,8 +1311,7 @@ fn cost_or_gap(x: &Ctx, gap: bool) -> Wash {
     } else {
         format!("{lead} Lowest at {}, {}; highest at {}, {}.", town_name(r, lo.0), words(lo.1), town_name(r, hi.0), words(hi.1))
     };
-    let lowest = format!("lowest {}", words(lo.1));
-    let mut legend = x.legend(title, note, &MADDER, &sc, x.m.from_lowest().then_some(lowest.as_str()));
+    let mut legend = x.legend(title, note, &MADDER, &sc, x.lowest(&sc, lo.1, words(lo.1)).as_deref());
     if gap {
         legend.ramp = (0..24).map(|i| diverge(i as f32 / 23.0)).collect();
     }
@@ -1843,8 +1849,7 @@ fn by_town(x: &Ctx, stops: &[u32; 5], title: String, lead: &str) -> Wash {
     }
     let words = x.m.row().tick;
     let note = if lo.0 == hi.0 { format!("{lead} {} at {}.", words(lo.1), town_name(r, lo.0)) } else { format!("{lead} The least is at {}, {}, the most at {}, {}.", town_name(r, lo.0), words(lo.1), town_name(r, hi.0), words(hi.1)) };
-    let lowest = format!("lowest {}", words(lo.1));
-    wash_of(cells, Vec::new(), x.legend(title, note, stops, &sc, x.m.from_lowest().then_some(lowest.as_str())), 0.06, false)
+    wash_of(cells, Vec::new(), x.legend(title, note, stops, &sc, x.lowest(&sc, lo.1, words(lo.1)).as_deref()), 0.06, false)
 }
 
 /// What a measure of towns says of a square: its market town's figure.

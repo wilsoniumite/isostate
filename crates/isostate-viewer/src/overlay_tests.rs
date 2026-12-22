@@ -911,6 +911,20 @@ fn the_wages_key_begins_at_its_lowest_town_and_leaves_an_odd_high_one_out() {
     assert_eq!(year_ends_as(&r, 0, M::LIVING, 0, false).unwrap().lo, 0.5);
 }
 
+/// The key gives the lowest town's figure only where the scale begins at that town.
+#[test]
+fn a_key_over_many_years_does_not_call_its_low_end_the_years_lowest_town() {
+    let mut r = strip_years(2);
+    let n = r.town_wage.len() / 2;
+    for w in &mut r.town_wage[n..] {
+        *w *= 3.0;
+    }
+    let low = |k: usize, range| wash(&r, k, M::WAGES, 0, None, Scaling::reckon(&r, k, M::WAGES, 0, range)).legend.low;
+    assert_eq!(low(1, Range::Year), "lowest \u{00a3}6.00");
+    assert_eq!(low(1, Range::Whole), "and below");
+    assert_eq!(low(0, Range::Whole), "lowest \u{00a3}2.00");
+}
+
 #[test]
 fn real_income_is_read_beside_the_regions_and_gives_migration_its_reason() {
     let mut r = strip_years(2);

@@ -460,7 +460,7 @@ fn works(sim: &Sim, f: usize) -> Result<(String, Vec<Group>), String> {
     g.row("Supplied", pct(st.f_fill[f]));
     g.row("Value", money(crate::owners::works_value(st, C, f)));
     if let Some(&c) = st.line_was.cost_year.get(f).filter(|c| c.is_finite() && **c > 0.0) {
-        g.row("Unit cost", money(c));
+        g.row("Running cost", money(c));
     }
     g.row("Workers", whole(st.f_labor[f]));
     g.row("Cash", money(st.f_cash[f]));
