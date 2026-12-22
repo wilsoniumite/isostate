@@ -137,7 +137,7 @@ pub fn learn(look: &Look, lay: &Lay, town: TownId, tf: &mut TownFarm) {
 /// The day of the week on which a ware meets in a town, found by asking the calendar.
 pub fn market_day(look: &Look, town: TownId, ware: WareId) -> u8 {
     if look.board.towns.get(town).is_none() { return 0; }
-    (0..7).map(|n| look.day + n).find(|d| Look { day: *d, ..*look }.meets(town, ware)).map_or(0, |d| d.of_week() as u8)
+    look.market_day(town, ware) as u8
 }
 
 /// All there is of a good, and for how many days it should last.

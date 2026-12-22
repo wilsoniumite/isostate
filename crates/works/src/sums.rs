@@ -46,12 +46,7 @@ pub fn hauler(look: &Look) -> Option<TradeId> {
 /// The weekday on which a ware meets its buyers in a town.
 pub fn weekday(look: &Look, town: TownId, ware: WareId) -> u8 {
     if look.board.towns.get(town).is_none() { return look.day.of_week() as u8; }
-    let mut then = *look;
-    for ahead in 0..7 {
-        then.day = look.day + ahead;
-        if then.meets(town, ware) { return then.day.of_week() as u8; }
-    }
-    look.day.of_week() as u8
+    look.market_day(town, ware) as u8
 }
 
 // ---------------------------------------------------------------- what is known

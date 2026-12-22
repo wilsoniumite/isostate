@@ -532,12 +532,13 @@ fn cross(w: &mut Ways, kind: WayKindId, strip: &Strip, on: &[On], marks: &mut Ve
 /// Where two lines cross: metres along the one and along the other. `boxes` are those of the first.
 pub(crate) fn crossings(a: &Line, along_a: &[f64], boxes: &Boxed, b: &Line) -> Vec<(f64, f64)> {
     let mut out: Vec<(f64, f64)> = Vec::new();
+    // Most lines that lie in the same country come nowhere near each other.
+    let near = boxes.meeting(b.bounds());
+    if near.is_empty() { return out; }
     let mut along_b: Vec<f64> = Vec::new();
-    let around = a.bounds();
     for (j, q) in b.0.windows(2).enumerate() {
         let box_q = Bounds::of(q);
-        if !box_q.meets(&around) { continue; }
-        for i in boxes.meeting(box_q) {
+        for i in near.iter().filter(|(b, _)| b.meets(&box_q)).flat_map(|(_, i)| i.clone()) {
             let p = &a.0[i..i + 2];
             if !Bounds::of(p).meets(&box_q) || !base::geo::cross(p[0], p[1], q[0], q[1]) { continue; }
             if along_b.is_empty() { along_b = crate::net::alongs(&b.0); }

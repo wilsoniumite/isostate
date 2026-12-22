@@ -300,9 +300,9 @@ impl<'a> Boxed<'a> {
         })
     }
 
-    /// The stretches that may meet a box, in order. A little too much, never too little.
-    pub fn meeting(&self, other: Bounds) -> impl Iterator<Item = usize> + '_ {
+    /// The boxes that meet another, in order, each with the stretches that lie in it.
+    pub fn meeting(&self, other: Bounds) -> Vec<(Bounds, std::ops::Range<usize>)> {
         let last = self.line.len().saturating_sub(1);
-        self.boxes.iter().enumerate().filter(move |(_, b)| b.meets(&other)).flat_map(move |(n, _)| n * Self::MANY..((n + 1) * Self::MANY).min(last))
+        self.boxes.iter().enumerate().filter(|(_, b)| b.meets(&other)).map(|(n, b)| (*b, n * Self::MANY..((n + 1) * Self::MANY).min(last))).collect()
     }
 }

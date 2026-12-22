@@ -286,12 +286,5 @@ pub(crate) fn weekday(look: &Look, town: TownId, ware: WareId) -> u8 {
     if town.index() >= look.board.towns.len() {
         return 0;
     }
-    let mut day = *look;
-    for _ in 0..7 {
-        if day.meets(town, ware) {
-            return day.day.of_week() as u8;
-        }
-        day.day = day.day + 1;
-    }
-    0
+    look.market_day(town, ware) as u8
 }
