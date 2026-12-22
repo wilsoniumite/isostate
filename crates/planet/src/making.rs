@@ -284,6 +284,7 @@ impl Bench<'_> {
         let begun = age as f32 * each;
 
         self.say("planet.stage.plates", age, begun);
+        strata::harden(work, &self.rocks);
         let (net, watch, sea_m, flow) = (work.net.clone(), self.watch, work.sea_m as f32, vec![0.0f32; work.net.len()]);
         let ice = vec![false; work.net.len()];
         let deeds = self.crust.slide(work, &mut |scene| {
@@ -324,7 +325,7 @@ impl Bench<'_> {
             work.sea_m = if age == 0 { sea_will } else { maths::lerp(sea_was, sea_will, (i + 1) as f64 / STRETCHES as f64) };
             // Ranges make their own rain, so the sky is asked again when they stand.
             if i != 1 { weather(work, warmer); }
-            strata::shells(work, work.sea_m + wear::sea_stands(stretch), stretch, &self.rocks);
+            strata::seas(work, wear::sea_stands(stretch), stretch, &self.rocks);
             let before = Before::of(work);
             wear::run(work, stretch, RIVER_STEPS, &|| false);
             strata::wear_off(work, &mut self.past, &mut self.crust, &before, By::Rivers, &self.rocks);

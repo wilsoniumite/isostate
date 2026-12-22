@@ -46,6 +46,8 @@ base::givens! { pub(crate) GIVENS:
     SALT_LEFT = 260.0, "m an age", Unchecked, "Zechstein, Michigan and the Mediterranean hold 200 to 2,000";
     /// How high above a rising sea the ground water of a low coast stands at the surface.
     DAMMED_M = 12.0, "m", Chosen, "the coal swamps of Pennsylvania and the Ruhr stood within some metres of a sea that came back again and again; a coastal plain rises half a metre in a kilometre";
+    /// What a swamp behind a rising shore leaves: the seam, and the mud of its floods between and over the peat.
+    PEAT_LEAVES = 12.0, "m a rise of the sea", Unchecked, "one round of coal, mud and sand of the Pennsylvanian, 10 to 20 m";
     /// Water passes over less than this and is a swamp: metres in a metre.
     SWAMP_SLOPE = 0.0035, "rise over run", Unchecked, "coastal plains and the feet of ranges";
     /// Rain beside what the sun could take back: above this much ground stays wet, below that it is desert.
@@ -353,68 +355,114 @@ pub(crate) fn mark(work: &mut Work, crust: &Crust) {
     work.marks = marks;
 }
 
-/// The sea at its highest in a stretch of an age: it stands over the low ground, and where
-/// it is warm and clear shells and reefs build up toward its surface, on whatever rivers
-/// have brought before. Much of what lies under the plains of a continent was laid like
-/// this, in seas that came and went.
-pub(crate) fn shells(work: &mut Work, sea_m: f64, million_years: f64, rocks: &Rocks) {
+/// The sea in a stretch of an age, through most of which it stands `stands` metres higher
+/// than at its end. It comes in over the low ground and draws back again. Where it is warm
+/// and clear shells and reefs build up toward its surface, on whatever rivers have brought
+/// before; and in wet country a belt of swamp goes in and out with its shore. Much of what
+/// lies under the plains of a continent was laid like this.
+pub(crate) fn seas(work: &mut Work, stands: f64, million_years: f64, rocks: &Rocks) {
     let net = work.net.clone();
     let grain = Grain::new(work.chance.why("sand or mud").nth(work.age as i64));
-    let radius = work.settings.radius_km;
+    let (radius, sea_m, age) = (work.settings.radius_km, work.sea_m + stands, work.age as u8);
     // The ground as it lies half way through the stretch.
     let ground: Vec<f64> = work.height.iter().zip(&work.rises).map(|(h, r)| h + r * million_years * 0.5).collect();
     let sea = sea_of(&net, &ground, sea_m, INLAND_SEA_KM2.value);
     let mut layers = std::mem::take(&mut work.layers);
-    // What it was marked with, how much lime was laid, and whether what was loose is rock now.
-    let laid: Vec<(u32, f64)> = layers
+    // What each place was marked with, and metres of lime and of what a swamp leaves.
+    let laid: Vec<(Marks, f64)> = layers
         .par_iter_mut()
         .enumerate()
         .with_min_len(256)
         .map(|(p, c)| {
-            let deep = sea_m - ground[p];
             let mut m = Marks::default();
-            if !sea[p] || deep <= 0.0 {
-                // The rising sea dams the rivers behind its shore. Peat keeps pace with it, and
-                // the mud of the next flood buries it.
-                let wet = || {
-                    let y = Year::of(&work.warmth[p], &work.rain[p]);
-                    y.wet > WET_ABOVE.value && y.mean_c > 1.5
-                };
-                let level = || net.around(p).iter().all(|q| (ground[*q as usize].max(sea_m) - ground[p]).abs() < SWAMP_SLOPE.value * 1000.0 * far_km(&net, radius, p, *q as usize));
-                if (0.0..DAMMED_M.value).contains(&-deep) && wet() && level() { m.set(Marks::SWAMP); }
-                return (m.0, 0.0);
-            }
-            if deep < 200.0 { m.set(Marks::SHALLOW_SEA); }
+            let deep = sea_m - ground[p];
+            // Far below the highest shore, or far above it, or behind a rim.
+            if !sea[p] && deep > 0.0 || deep < -DAMMED_M.value { return (m, 0.0); }
             let y = Year::of(&work.warmth[p], &work.rain[p]);
-            let loose = work.loose_m[p];
-            if deep < 70.0 && y.mean_c > 20.0 && loose < 40.0 { m.set(Marks::REEF); }
-            // Out where no sand comes, the shells are of small drifting things. They live in
-            // cooler water than reefs do, and what lies deep gets them too.
             let coarse = grain.heap(times(net.arrow(p), radius / 24.0), 3, 0.5);
-            let drifting = deep > REEFS_DROWN_M.value || deep > 70.0 && coarse < 0.25;
-            let warm = if drifting { maths::ease(4.0, 16.0, y.mean_c) } else { maths::ease(9.0, 25.0, y.mean_c) };
-            let clear = warm * (1.0 - maths::ease(20.0, 160.0, loose));
-            if deep > LIME_MELTS_M.value || clear < 0.05 { return (m.0, 0.0); }
-            let falls = if work.land_crust[p] { CHALK_FALLS.value } else { OOZE_FALLS.value };
-            let grows = if drifting { falls } else { REEFS_BUILD.value } * clear * million_years;
-            let metres = grows.min((deep - 4.0).max(0.0) / FLOOR_KEEPS.value);
-            if metres < 2.0 { return (m.0, 0.0); }
-            column::lay_on(c, if deep < 40.0 && coarse > 0.0 { rocks.sandstone } else { rocks.shale }, (loose * PRESSED.value) as f32, work.age as u8);
-            // In deep water beside a land as much of it is the finest mud as is shells.
-            let kind = if !drifting { rocks.limestone } else if deep > REEFS_DROWN_M.value && coarse > 0.0 { rocks.shale } else { rocks.chalk };
-            column::lay_on(c, kind, metres as f32, work.age as u8);
-            (m.0, metres)
+            let loose = work.loose_m[p];
+
+            // The rising sea dams the rivers behind its shore. Peat keeps pace with it, and
+            // the mud of the flood buries it.
+            let level = || net.around(p).iter().all(|q| (ground[*q as usize] - ground[p]).abs() < SWAMP_SLOPE.value * 1000.0 * far_km(&net, radius, p, *q as usize));
+            let peat = if deep < stands && y.wet > WET_ABOVE.value && y.mean_c > 1.5 && level() { PEAT_LEAVES.value } else { 0.0 };
+            if peat > 0.0 { m.set(Marks::SWAMP); }
+
+            let (mut lime, mut kind) = (0.0, rocks.limestone);
+            if deep > 0.0 {
+                if deep < 200.0 { m.set(Marks::SHALLOW_SEA); }
+                if deep < 70.0 && y.mean_c > 20.0 && loose < 40.0 { m.set(Marks::REEF); }
+                // Out where no sand comes, the shells are of small drifting things. They live
+                // in cooler water than reefs do, and what lies deep gets them too.
+                let drifting = deep > REEFS_DROWN_M.value || deep > 70.0 && coarse < 0.25;
+                let (fast, warm) = if !drifting {
+                    (REEFS_BUILD.value, maths::ease(9.0, 25.0, y.mean_c))
+                } else {
+                    (if work.land_crust[p] { CHALK_FALLS.value } else { OOZE_FALLS.value }, maths::ease(4.0, 16.0, y.mean_c))
+                };
+                let clear = warm * (1.0 - maths::ease(20.0, 160.0, loose));
+                if deep < LIME_MELTS_M.value { lime = (fast * clear * million_years).min((deep - 4.0).max(0.0) / FLOOR_KEEPS.value); }
+                if drifting {
+                    // In deep water beside a land as much of it is the finest mud as is shells.
+                    kind = if deep > REEFS_DROWN_M.value && coarse > 0.0 { rocks.shale } else { rocks.chalk };
+                }
+            }
+            if lime < 2.0 { lime = 0.0; }
+            if peat + lime > 0.0 {
+                let below = if peat <= 0.0 && deep < 40.0 && coarse > 0.0 { rocks.sandstone } else { rocks.shale };
+                column::lay_on(c, below, (loose * PRESSED.value) as f32, age);
+                column::lay_on(c, rocks.shale, peat as f32, age);
+                column::lay_on(c, kind, lime as f32, age);
+            }
+            (m, peat + lime)
         })
         .collect();
     work.layers = layers;
     for (p, (marks, metres)) in laid.iter().enumerate() {
-        work.marks[p].set(*marks);
+        work.marks[p].set(marks.0);
         if *metres > 0.0 {
             work.height[p] += metres * FLOOR_KEEPS.value;
             work.crust_km[p] += metres / 1000.0;
             work.loose_m[p] = 0.0;
         }
     }
+    lay_bare(work, rocks);
+}
+
+/// What the mud and sand that rivers brought to a place turn into, after what kind of place
+/// it was.
+fn brought(work: &Work, p: usize, coarse: f64, rocks: &Rocks) -> RockId {
+    let (m, deep) = (work.marks[p], work.sea_m - work.height[p]);
+    if m.has(Marks::SWAMP) {
+        rocks.shale
+    } else if m.has(Marks::DESERT) {
+        if Year::of(&work.warmth[p], &work.rain[p]).mean_c > 8.0 { rocks.red_sandstone } else { rocks.sandstone }
+    } else if m.has(Marks::DELTA) {
+        if coarse > -0.2 { rocks.sandstone } else { rocks.shale }
+    } else if work.water[p] == Water::Sea {
+        // Sand stays near the shore, mud goes further.
+        if deep < 40.0 && coarse > 0.0 { rocks.sandstone } else { rocks.shale }
+    } else if slope(work, p) > 0.008 || coarse > 0.35 {
+        rocks.sandstone
+    } else {
+        rocks.shale
+    }
+}
+
+/// What lay loose at the top when the last age ended is rock by the time this one has begun
+/// its work, and belongs to the age that laid it: many a coal seam lies in no more than some
+/// ten metres of mud.
+pub(crate) fn harden(work: &mut Work, rocks: &Rocks) {
+    let Some(laid_in) = work.age.checked_sub(1) else { return };
+    let grain = Grain::new(work.chance.why("sand or mud").nth(laid_in as i64));
+    let (net, radius) = (work.net.clone(), work.settings.radius_km);
+    let mut layers = std::mem::take(&mut work.layers);
+    layers.par_iter_mut().enumerate().with_min_len(256).for_each(|(p, c)| {
+        let coarse = grain.heap(times(net.arrow(p), radius / 24.0), 3, 0.5);
+        column::lay_on(c, brought(work, p, coarse, rocks), (work.loose_m[p] * PRESSED.value) as f32, laid_in as u8);
+    });
+    work.layers = layers;
+    work.loose_m.iter_mut().for_each(|m| *m = 0.0);
     lay_bare(work, rocks);
 }
 
@@ -440,25 +488,9 @@ pub(crate) fn lay(work: &mut Work, past: &mut Past, crust: &Crust, rocks: &Rocks
             let sea = work.water[p] == Water::Sea;
             let loose = work.loose_m[p];
             let pressed = (loose - STAYS_LOOSE.value).max(0.0) * PRESSED.value;
-            let flat = slope(work, p);
             let coarse = grain.heap(times(net.arrow(p), radius / 24.0), 3, 0.5);
             let (mut up, mut more_km) = (0.0, 0.0);
-            // What rivers brought.
-            let rock = if m.has(Marks::SWAMP) {
-                rocks.shale
-            } else if m.has(Marks::DESERT) {
-                if y.mean_c > 8.0 { rocks.red_sandstone } else { rocks.sandstone }
-            } else if m.has(Marks::DELTA) {
-                if coarse > -0.2 { rocks.sandstone } else { rocks.shale }
-            } else if sea {
-                // Sand stays near the shore, mud goes further.
-                if deep < 40.0 && coarse > 0.0 { rocks.sandstone } else { rocks.shale }
-            } else if flat > 0.008 || coarse > 0.35 {
-                rocks.sandstone
-            } else {
-                rocks.shale
-            };
-            column::lay_on(c, rock, pressed as f32, age);
+            column::lay_on(c, brought(work, p, coarse, rocks), pressed as f32, age);
 
             if sea && deep > 0.0 {
                 let mud = maths::ease(20.0, 160.0, loose);
