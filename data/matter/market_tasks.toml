@@ -26,7 +26,6 @@ methods = ["make_el_c"]
 # ore_carbonatite_ore_rich_50_m grown on land (sector mine_carbonatite)
 # ore_ion_adsorption_clay_ore_rich grown on land (sector mine_ion_adsorption_clay)
 # ore_lithium_brine_ore_rich_50_m grown on land (sector mine_lithium_brine)
-# ore_nitrate_caliche_ore_rich grown on land (sector mine_nitrate_caliche)
 # ore_oil_field_ore_rich_60_m grown on land (sector mine_oil_field)
 # ore_natural_gas_field_ore_rich_54_m grown on land (sector mine_natural_gas_field)
 # ore_fluorspar_vein_ore_rich_50_m grown on land (sector mine_fluorspar_vein)
@@ -51,6 +50,11 @@ tasks = [0.4045, 0.5449, 0.0506, 0.0000, 0.0000]
 methods = ["make_crushed_bedded_barite_ore_rich_50_m"]
 
 [[kind]]
+name = "make_min_crude_oil"
+tasks = [0.0000, 0.8969, 0.1031, 0.0000, 0.0000]
+methods = ["make_min_crude_oil"]
+
+[[kind]]
 name = "make_min_quartz"
 tasks = [0.2182, 0.7347, 0.0198, 0.0273, 0.0000]
 methods = ["make_min_quartz"]
@@ -59,6 +63,11 @@ methods = ["make_min_quartz"]
 name = "make_min_magnesite"
 tasks = [0.2182, 0.7347, 0.0198, 0.0273, 0.0000]
 methods = ["make_min_magnesite"]
+
+[[kind]]
+name = "make_cpd_c12h26"
+tasks = [0.2422, 0.4446, 0.3132, 0.0000, 0.0000]
+methods = ["make_cpd_c12h26"]
 
 [[kind]]
 name = "make_el_s"
@@ -95,11 +104,6 @@ methods = ["make_cpd_hf"]
 name = "make_el_zn"
 tasks = [0.1491, 0.8014, 0.0495, 0.0000, 0.0000]
 methods = ["make_el_zn"]
-
-[[kind]]
-name = "make_el_ag"
-tasks = [0.0580, 0.9287, 0.0133, 0.0000, 0.0000]
-methods = ["make_el_ag"]
 
 [[kind]]
 name = "make_el_cu"
@@ -160,11 +164,6 @@ methods = ["make_el_co"]
 name = "make_el_cr"
 tasks = [0.3864, 0.5629, 0.0507, 0.0000, 0.0000]
 methods = ["make_el_cr"]
-
-[[kind]]
-name = "make_el_sb"
-tasks = [0.3952, 0.5458, 0.0590, 0.0000, 0.0000]
-methods = ["make_el_sb"]
 
 [[kind]]
 name = "make_el_in"
@@ -571,11 +570,6 @@ tasks = [0.0065, 0.5500, 0.0022, 0.4413, 0.0000]
 methods = ["make_induction_motor"]
 
 [[kind]]
-name = "make_diesel_engine"
-tasks = [0.3366, 0.5500, 0.1134, 0.0000, 0.0000]
-methods = ["make_diesel_engine"]
-
-[[kind]]
 name = "make_solar_panel"
 tasks = [0.3366, 0.5500, 0.1134, 0.0000, 0.0000]
 methods = ["make_solar_panel"]
@@ -591,17 +585,6 @@ tasks = [0.3366, 0.5500, 0.1134, 0.0000, 0.0000]
 methods = ["make_heat_pump"]
 
 [[kind]]
-name = "make_stage_coach"
-tasks = [0.0047, 0.5500, 0.0016, 0.4437, 0.0000]
-methods = ["make_stage_coach"]
-
-[[kind]]
-name = "make_electric_tram"
-tasks = [0.3366, 0.5500, 0.1134, 0.0000, 0.0000]
-methods = ["make_electric_tram"]
-
-# make_motor_ship kept as written (no hours)
-[[kind]]
 name = "make_safety_bicycle"
 tasks = [0.3366, 0.5500, 0.1134, 0.0000, 0.0000]
 methods = ["make_safety_bicycle"]
@@ -615,11 +598,6 @@ methods = ["make_motor_car"]
 name = "make_mass_car"
 tasks = [0.3366, 0.5500, 0.1134, 0.0000, 0.0000]
 methods = ["make_mass_car"]
-
-[[kind]]
-name = "make_motor_bus"
-tasks = [0.3366, 0.5500, 0.1134, 0.0000, 0.0000]
-methods = ["make_motor_bus"]
 
 [[kind]]
 name = "make_tractor"
@@ -637,21 +615,6 @@ tasks = [0.3366, 0.5500, 0.1134, 0.0000, 0.0000]
 methods = ["make_chainsaw"]
 
 [[kind]]
-name = "make_hand_press"
-tasks = [0.0076, 0.5500, 0.0026, 0.4398, 0.0000]
-methods = ["make_hand_press"]
-
-[[kind]]
-name = "make_penny_post"
-tasks = [0.0024, 0.5500, 0.0008, 0.4468, 0.0000]
-methods = ["make_penny_post"]
-
-[[kind]]
-name = "make_telegraph_instrument"
-tasks = [0.3366, 0.5500, 0.1134, 0.0000, 0.0000]
-methods = ["make_telegraph_instrument"]
-
-[[kind]]
 name = "make_telephone"
 tasks = [0.3366, 0.5500, 0.1134, 0.0000, 0.0000]
 methods = ["make_telephone"]
@@ -660,11 +623,6 @@ methods = ["make_telephone"]
 name = "make_phonograph"
 tasks = [0.0015, 0.5500, 0.0005, 0.4480, 0.0000]
 methods = ["make_phonograph"]
-
-[[kind]]
-name = "make_wireless_telegraph"
-tasks = [0.3366, 0.5500, 0.1134, 0.0000, 0.0000]
-methods = ["make_wireless_telegraph"]
 
 [[kind]]
 name = "make_vacuum_tube"
@@ -862,16 +820,6 @@ tasks = [0.3366, 0.5500, 0.1134, 0.0000, 0.0000]
 methods = ["make_steam_shovel"]
 
 [[kind]]
-name = "make_cinema"
-tasks = [0.3366, 0.5500, 0.1134, 0.0000, 0.0000]
-methods = ["make_cinema"]
-
-[[kind]]
-name = "make_film_print"
-tasks = [0.3167, 0.5500, 0.1333, 0.0000, 0.0000]
-methods = ["make_film_print"]
-
-[[kind]]
 name = "make_industrial_robot"
 tasks = [0.3366, 0.5500, 0.1134, 0.0000, 0.0000]
 methods = ["make_industrial_robot"]
@@ -930,3 +878,13 @@ methods = ["make_el_al_made_cryolite"]
 name = "make_el_s_claus"
 tasks = [0.1167, 0.8022, 0.0811, 0.0000, 0.0000]
 methods = ["make_el_s_claus"]
+
+[[kind]]
+name = "make_oil_crude"
+tasks = [0.2422, 0.4446, 0.3132, 0.0000, 0.0000]
+methods = ["make_oil_crude"]
+
+[[kind]]
+name = "make_gas_natural"
+tasks = [0.0000, 0.9858, 0.0142, 0.0000, 0.0000]
+methods = ["make_gas_natural"]

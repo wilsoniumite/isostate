@@ -5,9 +5,11 @@
 //!
 //! A game is kept as its planet's session (docs/designs/sandbox.md at v0.6.0, 6.8), in
 //! a folder `sandbox` in a folder of the player's own: one session to a
-//! planet, `sandbox/island-7.isosave`. It is saved each January, on a thread
-//! of its own from a copy of the game (`live::Keeper`), and when the game is
-//! left. Beside it are the autosaves it replaced (`.1.isosave` the newest)
+//! planet, `sandbox/island-7.isosave`. It is saved at a year's end once two
+//! minutes of the clock have passed since the last save, when the clock is
+//! stopped after months played, after an edit by hand, and when the game is
+//! left (`live::AUTOSAVE_EVERY`), on a thread of its own from a copy of the
+//! game (`live::Keeper`). Beside it are the autosaves it replaced (`.1.isosave` the newest)
 //! and, once a new game has been started on the same planet, the game before
 //! it (`.previous.isosave`) and the few before that (`.previous.2.isosave`
 //! and on). A file found in the session's place that cannot be read is set
@@ -60,11 +62,25 @@ pub const GAMES_KEPT: usize = 3;
 /// The folder for saved games: `ISOSTATE_SAVES` if set; else the usual place
 /// for a program's own files. The new economy keeps its own saves
 /// apart from 0.6. A local folder is the fallback without a home directory.
+/// In a test program the player's own place is never the answer (`folder_in_tests`).
 pub fn folder() -> PathBuf {
     if let Some(dir) = ASIDE.get() {
         return dir.clone();
     }
-    folder_from(|name| std::env::var_os(name).filter(|v| !v.is_empty()).map(PathBuf::from))
+    let var = |name: &str| std::env::var_os(name).filter(|v| !v.is_empty()).map(PathBuf::from);
+    #[cfg(test)]
+    return folder_in_tests(var, &test_root());
+    #[cfg(not(test))]
+    folder_from(var)
+}
+
+/// `folder` in a test program: `ISOSTATE_SAVES` if set, else a folder of this program's own under
+/// `root`, never the player's place, which this does not even look for. So a test that names no
+/// folder, or that runs when nothing does, cannot reach the player's games. (The folder is the same
+/// for the whole program and is not emptied: tests run side by side, and one may be using it.)
+#[cfg(test)]
+fn folder_in_tests(var: impl Fn(&str) -> Option<PathBuf>, root: &Path) -> PathBuf {
+    var("ISOSTATE_SAVES").unwrap_or_else(|| root.join(format!("isostate-tests-{}", std::process::id())))
 }
 
 /// The folder a run nobody is at keeps what it writes in, where `ISOSTATE_SAVES` names none
@@ -101,7 +117,7 @@ pub fn kept_aside() -> bool {
     ASIDE.get().is_some()
 }
 
-/// `folder`, given how to look up an environment variable.
+/// `folder` in the game itself, given how to look up an environment variable.
 fn folder_from(var: impl Fn(&str) -> Option<PathBuf>) -> PathBuf {
     if let Some(dir) = var("ISOSTATE_SAVES") {
         return dir;
@@ -124,7 +140,23 @@ fn folder_from(var: impl Fn(&str) -> Option<PathBuf>) -> PathBuf {
 /// sessions before it, a file that could not be read) is named by the
 /// functions below.
 pub fn session(seed: u64) -> PathBuf {
-    folder().join("sandbox").join(format!("island-{seed}.{EXT}"))
+    session_in(&folder(), seed)
+}
+
+fn session_in(games: &Path, seed: u64) -> PathBuf {
+    games.join("sandbox").join(format!("island-{seed}.{EXT}"))
+}
+
+/// The folder of saved games that a game on planet `seed` kept in `place` belongs to: `folder` for
+/// the planet's session (`session`), and for a file named with `--save` the file's own, whatever
+/// that folder is called.
+pub fn folder_of(place: &Path, seed: u64) -> PathBuf {
+    folder_among(place, seed, folder())
+}
+
+/// `folder_of`, given the folder of saved games.
+fn folder_among(place: &Path, seed: u64, games: PathBuf) -> PathBuf {
+    if place == session_in(&games, seed) { games } else { place.parent().unwrap_or(Path::new("")).to_path_buf() }
 }
 
 /// The ending of a saved game's file's name.
@@ -655,7 +687,12 @@ fn setting_words(i: usize, v: f64) -> String {
         "m" => format!("{} m", crate::ui::thousands(v as f32)),
         "mm a year" => format!("{} mm/yr", crate::ui::thousands(v as f32)),
         "times" => format!("\u{00d7}{v}"),
-        "a km2" => format!("{v:.0} a km\u{00b2}"),
+        // the old country by the term the new game's card gave it, where it is one of its stops
+        // (21 December 2026: the welcome card said "9 a km²" where the card had said Thin)
+        "a km2" => match crate::start_page::OLD_COUNTRY.iter().find(|(_, d)| (d - v).abs() < 0.01) {
+            Some((term, _)) => term.to_string(),
+            None => format!("{v:.0} a km\u{00b2}"),
+        },
         _ => crate::ui::thousands(v as f32),
     }
 }
@@ -745,7 +782,8 @@ pub fn listed_in(folder: &Path) -> Vec<Listed> {
     let names = names_in(folder);
     // each planet's session, and the copies kept of saved games (`copy_save`), each by its own name
     let sessions = std::fs::read_dir(folder.join("sandbox")).into_iter().flatten().flatten().filter(|e| named_for(&e.file_name().to_string_lossy()).is_some());
-    let copies = std::fs::read_dir(folder.join(COPIES)).into_iter().flatten().flatten().filter(|e| e.path().extension().is_some_and(|x| x == EXT));
+    // (a copy cut short by a crash, `NAME.copying.isosave`, is not a game: `copy_whole`, `keep_copy`)
+    let copies = std::fs::read_dir(folder.join(COPIES)).into_iter().flatten().flatten().filter(|e| e.path().extension().is_some_and(|x| x == EXT) && !e.path().file_stem().is_some_and(|s| s.to_string_lossy().ends_with(".copying")));
     for (entry, copy) in sessions.map(|e| (e, false)).chain(copies.map(|e| (e, true))) {
         let path = entry.path();
         let when = entry.metadata().ok().and_then(|m| m.modified().ok()).and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok()).map_or(0, |d| d.as_secs());
@@ -805,6 +843,40 @@ pub fn copy_save(folder: &Path, s: &Listed) -> Result<PathBuf, String> {
     }
     copy_whole(&s.path, &to).map_err(|e| format!("{}: {}", to.display(), plainly(&e)))?;
     Ok(to)
+}
+
+/// Keep a save ready to be written in the folder of copies (`COPIES`) under `name`, where the Load
+/// page lists it by that name: the game as it stood before a take back over more than a year
+/// (take_back.rs). A name taken already gets " (2)" and on. Written whole under another name and
+/// renamed into place, as a save is. Says the name it went under.
+pub fn keep_copy(folder: &Path, name: &str, kept: &Kept) -> Result<String, String> {
+    let dir = folder.join(COPIES);
+    std::fs::create_dir_all(&dir).map_err(|e| format!("{}: {}", dir.display(), plainly(&e)))?;
+    // (a name a file may have on every system: letters, digits, spaces and a few marks)
+    let plain: String = name.chars().map(|c| if c.is_alphanumeric() || " -_(),".contains(c) { c } else { '-' }).collect();
+    let plain = plain.trim().to_string();
+    let mut named = plain.clone();
+    for n in 2.. {
+        if !dir.join(format!("{named}.{EXT}")).exists() {
+            break;
+        }
+        named = format!("{plain} ({n})");
+    }
+    let to = dir.join(format!("{named}.{EXT}"));
+    let by = beside(&to, "copying");
+    let written = (|| {
+        use std::io::Write;
+        let mut f = std::fs::File::create(&by)?;
+        f.write_all(&kept.bytes)?;
+        f.sync_all()?;
+        drop(f);
+        std::fs::rename(&by, &to)
+    })();
+    if let Err(e) = written {
+        let _ = std::fs::remove_file(&by);
+        return Err(format!("{}: {}", to.display(), plainly(&e)));
+    }
+    Ok(named)
 }
 
 /// Delete a saved game from the Load page: a copy, or a planet's session
@@ -883,13 +955,63 @@ pub fn save_name(given: Option<&str>, seed: u64) -> String {
     }
 }
 
-/// A folder of a test's own, empty: under `ISOSTATE_TEST_DIR` if that is set
-/// (so that a helper's runs stay where it was told to keep them), else under
-/// the system's folder for temporary files.
+/// Where the tests keep their folders: `ISOSTATE_TEST_DIR` if that is set
+/// (so that a helper's runs stay where it was told to keep them), else the
+/// system's folder for temporary files.
+#[cfg(test)]
+fn test_root() -> PathBuf {
+    std::env::var_os("ISOSTATE_TEST_DIR").filter(|v| !v.is_empty()).map_or_else(std::env::temp_dir, PathBuf::from)
+}
+
+/// `ISOSTATE_SAVES` as one test has it: named, or absent, from the making of this until it is
+/// dropped, at the test's end or in its panic; then it is as it was found, so that the folder the
+/// runner named holds for the rest of the program.
+///
+/// The variable is the whole program's and tests run on several threads, so the tests that set it
+/// take turns: this holds `TURN` for as long as it lives, and nothing else in the tests writes the
+/// variable. A test beside it that only reads the folder may be told this one's for a while; it
+/// is a test's folder all the same. (Setting a variable while another thread reads one is safe on
+/// Windows; elsewhere it is so for readers that go through `std::env`, as all of ours do.)
+#[cfg(test)]
+pub struct SavesNamed {
+    found: Option<std::ffi::OsString>,
+    _turn: std::sync::MutexGuard<'static, ()>,
+}
+
+#[cfg(test)]
+impl SavesNamed {
+    /// `ISOSTATE_SAVES` names `dir`, or with None is absent.
+    pub fn new(dir: Option<&Path>) -> SavesNamed {
+        static TURN: std::sync::Mutex<()> = std::sync::Mutex::new(());
+        // (a test that failed while holding it has let it go all the same)
+        let turn = TURN.lock().unwrap_or_else(|held| held.into_inner());
+        let named = SavesNamed { found: std::env::var_os("ISOSTATE_SAVES"), _turn: turn };
+        put_saves(dir.map(Path::as_os_str));
+        named
+    }
+}
+
+#[cfg(test)]
+impl Drop for SavesNamed {
+    fn drop(&mut self) {
+        // (before the turn is let go: a struct's fields are dropped after this)
+        put_saves(self.found.as_deref());
+    }
+}
+
+/// Set or remove `ISOSTATE_SAVES`: for `SavesNamed` alone, which says why it is safe.
+#[cfg(test)]
+fn put_saves(to: Option<&std::ffi::OsStr>) {
+    match to {
+        Some(dir) => unsafe { std::env::set_var("ISOSTATE_SAVES", dir) },
+        None => unsafe { std::env::remove_var("ISOSTATE_SAVES") },
+    }
+}
+
+/// A folder of a test's own, empty, under `test_root`.
 #[cfg(test)]
 pub fn test_dir(name: &str) -> PathBuf {
-    let root = std::env::var_os("ISOSTATE_TEST_DIR").filter(|v| !v.is_empty()).map_or_else(std::env::temp_dir, PathBuf::from);
-    let dir = root.join(format!("isostate-{name}-{}", std::process::id()));
+    let dir = test_root().join(format!("isostate-{name}-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     dir
 }
@@ -1032,6 +1154,17 @@ mod tests {
     }
 
     #[test]
+    fn a_games_folder_is_the_one_its_place_is_in() {
+        let of = |place: &str| folder_among(Path::new(place), 7, PathBuf::from("D:/games"));
+        assert_eq!(of("D:/games/sandbox/island-7.isosave"), PathBuf::from("D:/games"));
+        assert_eq!(of("D:/mine/held.isosave"), PathBuf::from("D:/mine"));
+        assert_eq!(of("held.isosave"), PathBuf::from(""));
+        // a named file in a folder that happens to be called sandbox is no session
+        assert_eq!(of("D:/sandbox/x.isosave"), PathBuf::from("D:/sandbox"));
+        assert_eq!(of("D:/sandbox/island-7.isosave"), PathBuf::from("D:/sandbox"));
+    }
+
+    #[test]
     fn the_folder_is_the_players_own_or_beside_the_working_directory() {
         let env = |pairs: &'static [(&'static str, &'static str)]| move |name: &str| pairs.iter().find(|(k, _)| *k == name).map(|(_, v)| PathBuf::from(v));
         // nothing to go by: beside the working directory
@@ -1047,6 +1180,52 @@ mod tests {
         }
         // a folder that was named wins
         assert_eq!(folder_from(env(&[("ISOSTATE_SAVES", "D:/games"), ("APPDATA", "D:/roaming")])), PathBuf::from("D:/games"));
+    }
+
+    /// A test program asked for the folder with none named answers with one of its own under the
+    /// tests' root, and not with the player's place, whatever the system names (until 22 December
+    /// 2026 it was the player's, for every test that ran after one that had removed the variable).
+    #[test]
+    fn a_test_program_never_finds_the_players_folder() {
+        let env = |pairs: &'static [(&'static str, &'static str)]| move |name: &str| pairs.iter().find(|(k, _)| *k == name).map(|(_, v)| PathBuf::from(v));
+        let player = env(&[("APPDATA", "D:/roaming"), ("HOME", "/home/x"), ("XDG_DATA_HOME", "/data/x")]);
+        let own = folder_in_tests(&player, Path::new("T:/temp"));
+        assert_eq!(own, Path::new("T:/temp").join(format!("isostate-tests-{}", std::process::id())));
+        assert_eq!(folder_in_tests(env(&[("ISOSTATE_SAVES", "D:/games"), ("APPDATA", "D:/roaming")]), Path::new("T:/temp")), PathBuf::from("D:/games"));
+        // and as every test here is answered, with the variable truly absent
+        let _absent = SavesNamed::new(None);
+        assert_eq!(folder(), folder_in_tests(|_| None, &test_root()));
+        assert!(session(7).starts_with(test_root()) && notes().starts_with(test_root()));
+        let players = folder_from(|name| std::env::var_os(name).filter(|v| !v.is_empty()).map(PathBuf::from));
+        assert!(!folder().starts_with(&players), "the player's own place was the answer");
+        if let Some(d) = std::env::var_os("APPDATA").filter(|v| !v.is_empty()) {
+            assert!(!folder().starts_with(d), "the folder is under APPDATA");
+        }
+    }
+
+    /// The folder named for the program is named again when a test that changed it ends, in a
+    /// panic too.
+    #[test]
+    fn a_test_puts_the_named_folder_back() {
+        // (its turn is held throughout, so what is found is the runner's: the inner ones are made
+        // by hand, since a second `new` here would wait for the first)
+        let outer = SavesNamed::new(None);
+        // (a folder among the tests' own, never made here: a test beside this one may be told it)
+        let runners = test_root().join(format!("isostate-tests-{}-runner", std::process::id()));
+        put_saves(Some(runners.as_os_str()));
+        let turn = std::sync::Mutex::new(());
+        let turn: &'static std::sync::Mutex<()> = Box::leak(Box::new(turn));
+        let failed = std::panic::catch_unwind(|| {
+            let _inner = SavesNamed { found: std::env::var_os("ISOSTATE_SAVES"), _turn: turn.lock().unwrap() };
+            put_saves(None);
+            std::panic::resume_unwind(Box::new("a test that fails"));
+        });
+        assert!(failed.is_err());
+        assert_eq!(folder(), runners);
+        let found = outer.found.clone();
+        drop(outer);
+        let again = SavesNamed::new(None);
+        assert_eq!(again.found, found, "the runner's is back");
     }
 
     /// A run nobody is at, with no folder named, keeps its files and its planets in the folder for

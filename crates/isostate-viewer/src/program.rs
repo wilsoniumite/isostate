@@ -184,6 +184,9 @@ fn end_loading(world: &mut World) {
 }
 
 fn begin_playing(world: &mut World) {
+    // the planet the start page held in hand, about a gigabyte, is let go of: the game's region
+    // is laid flat, and the page holds the next one again when it is back (start_page.rs `enter`)
+    isostate_core::globeland::hold_planets(false);
     let t = world.change_tick();
     world.resource_mut::<Since>().playing = Some(t);
 }

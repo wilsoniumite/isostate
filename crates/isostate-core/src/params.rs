@@ -132,7 +132,6 @@ pub struct Params {
     pub migration_rate: f64,
     pub migration_dist: f64,
     // transport
-    pub freight: f64,
     pub handling: f64,
     pub trade_k: f64,
     pub trade_cap: f64,
@@ -161,23 +160,30 @@ pub struct Params {
     /// The part of the land's rent paid out by head through the common fund,
     /// 0 to 1; the rest goes to the town's owners (docs/rules/laws.md). Under
     /// `rent_regime` commons it is all of it, whatever this says
-    /// (`Params::rent_part`). Left out of the written rules while it is
-    /// nothing, so a game written before it reads the same.
-    #[serde(skip_serializing_if = "is_nothing")]
+    /// (`Params::rent_part`). Below nothing, Automatic: none under the book,
+    /// the voice's under laws by voice (`rent_voice`, docs/rules/voice.md).
+    /// Left out of the written rules while it is Automatic, so a game written
+    /// before it (when nothing was left out) reads the same.
+    #[serde(skip_serializing_if = "is_automatic")]
     pub rent_by_head: f64,
+    /// The part of the rent the voice has carried while `rent_by_head` is
+    /// Automatic and laws come by voice: set on 1 January by `voice::mirror`,
+    /// never by an edit. Left out of the written rules while it is nothing.
+    #[serde(skip_serializing_if = "is_nothing")]
+    pub rent_voice: f64,
     pub firm_div_rate: f64,
     pub firm_buffer_months: f64,
     pub merchant_spread: f64,
     pub merch_div_rate: f64,
     pub merch_buffer_months: f64,
     // firms
+    /// The rate, given (docs/designs/given.md): what money is worth a year, which
+    /// a plan's return must pass with its plant's wear, a shelf's load pays a
+    /// month of, and the next works to be built charges its plant at.
     pub hurdle: f64,
     pub invest_frac_hh: f64,
     pub invest_frac_lord: f64,
-    pub util_target_margin: f64,
-    pub util_band: f64,
     pub depreciation: f64,
-    pub entry_K_frac: f64,
     pub footprint_K_mult: f64,
     pub agglo_same: f64,
     pub candidates: usize,
@@ -284,7 +290,7 @@ pub struct Params {
     #[serde(default, skip_serializing_if = "is_default")]
     pub money: crate::money::MoneyParams,
     /// An island that can last three centuries: the bounds on prices and the
-    /// wage, and the freight, ride on a cost of living the simulation keeps
+    /// wage ride on a cost of living the simulation keeps
     /// (see docs/rules/longrun.md).
     #[serde(default, skip_serializing_if = "is_default")]
     pub longrun: crate::longrun::LongrunParams,
@@ -396,7 +402,7 @@ pub struct Params {
     #[serde(default, skip_serializing_if = "is_default")]
     pub courses: crate::courses::CourseParams,
     /// Carriage in hands: a load takes hands and they are paid a wage
-    /// (off under every set of rules for now; see docs/rules/carting.md).
+    /// (docs/rules/carting.md).
     #[serde(default, skip_serializing_if = "is_default")]
     pub carriage: crate::carriage::CarriageParams,
     /// Ports as built: every shore cell a berth, and quays, docks and
@@ -582,6 +588,11 @@ fn is_nothing(v: &f64) -> bool {
     *v == 0.0
 }
 
+/// A law left to Automatic (below nothing), as it stands by default.
+pub(crate) fn is_automatic(v: &f64) -> bool {
+    *v == -1.0
+}
+
 fn is_default_years_purchase(v: &f64) -> bool {
     *v == YEARS_PURCHASE
 }
@@ -662,7 +673,6 @@ pub fn default_params() -> Params {
         migration_rate: 0.05,
         migration_dist: 60.0,
         // transport
-        freight: 0.015,
         handling: 0.03,
         trade_k: 0.6,
         trade_cap: 0.3,
@@ -688,20 +698,18 @@ pub fn default_params() -> Params {
         tools_scale: 0.01,
         // money and ownership
         rent_regime: RentRegime::Landlords, // or Commons: land rent paid out as an equal dividend
-        rent_by_head: 0.0,
+        rent_by_head: -1.0,
+        rent_voice: 0.0,
         firm_div_rate: 0.4,
         firm_buffer_months: 4.0,
         merchant_spread: 0.06,
         merch_div_rate: 0.15,
         merch_buffer_months: 2.0,
         // firms
-        hurdle: 0.12,
+        hurdle: 0.10,
         invest_frac_hh: 0.08,
         invest_frac_lord: 0.25,
-        util_target_margin: 0.03,
-        util_band: 0.04,
         depreciation: 0.04,
-        entry_K_frac: 0.4,
         footprint_K_mult: 4.0,
         agglo_same: 0.08,
         candidates: 32,
@@ -764,7 +772,7 @@ pub fn default_params() -> Params {
         gauges: crate::gauges::GaugesParams::game(),
         reckoning: crate::reckoning::ReckoningParams::game(),
         money: crate::money::MoneyParams::game(),
-        longrun: crate::longrun::LongrunParams::game(),
+        longrun: crate::longrun::LongrunParams::default(),
         tasks: crate::tasks::TasksParams { rungs: true, ..crate::tasks::TasksParams::game() },
         woods: crate::woods::WoodsParams::game(),
         crossings: crate::crossings::CrossingParams::game(),
@@ -991,6 +999,10 @@ pub const FORGOTTEN: &[&str] = &[
     // improved husbandry's free lift on farms and pastures, gone on 19 December 2026: the sources
     // read give the corn an arable acre none and grass none (docs/designs/husbandry.md)
     "husbandry_boost",
+    // the made goods' brakes, gone on 20 December 2026 with the month's line (docs/designs/supply.md,
+    // piece 3): a works' operating rate on its margin, the works' glut brake's crumb, and the year's
+    // room of each trade with its shares
+    "util_target_margin", "util_band", "prices.crumb", "works.year_room", "works.room_share", "works.entry_share",
 ];
 
 /// `doc` (a document of settings, JSON or TOML read as JSON) without the
@@ -1070,6 +1082,7 @@ impl Params {
     pub fn rent_part(&self) -> f64 {
         match self.rent_regime {
             RentRegime::Commons => 1.0,
+            RentRegime::Landlords if self.rent_by_head < 0.0 => self.rent_voice.clamp(0.0, 1.0),
             RentRegime::Landlords => self.rent_by_head.clamp(0.0, 1.0),
         }
     }
@@ -1081,13 +1094,19 @@ impl Params {
     /// port's stock target and cap on shipments). Called by every reader in
     /// this file. A `Params` built in code is not checked.
     pub fn check(&self) -> Result<(), String> {
-        if !(0.0..=1.0).contains(&self.rent_by_head) {
-            return Err(format!("params: rent_by_head is a part of the rent, 0 to 1, not {}", self.rent_by_head));
+        if !(0.0..=1.0).contains(&self.rent_by_head) && self.rent_by_head != -1.0 {
+            return Err(format!("params: rent_by_head is a part of the rent, 0 to 1, or -1 for Automatic, not {}", self.rent_by_head));
         }
-        for (name, v) in [("state.tax", self.state.tax), ("state.relief", self.state.relief)] {
-            if v != 0.0 && v != 1.0 {
-                return Err(format!("params: {name} is one of two answers, 0 or 1, not {v}"));
+        if !(0.0..=1.0).contains(&self.rent_voice) {
+            return Err(format!("params: rent_voice is a part of the rent, 0 to 1, not {}", self.rent_voice));
+        }
+        for (name, v) in [("state.tax", self.state.tax), ("state.relief", self.state.relief), ("state.voice", self.state.voice)] {
+            if v != 0.0 && v != 1.0 && !(v == -1.0 && name != "state.voice") {
+                return Err(format!("params: {name} is one of two answers, 0 or 1 (or -1, Automatic), not {v}"));
             }
+        }
+        if !matches!(self.state.vote, -1.0 | 0.0 | 1.0 | 2.0 | 3.0) {
+            return Err(format!("params: state.vote is -1 (Automatic) or 0 to 3, not {}", self.state.vote));
         }
         crate::prices::check(self).map_err(|e| format!("params: {e}"))?;
         crate::tasks::check(self).map_err(|e| format!("params: {e}"))?;

@@ -31,6 +31,7 @@ fn short(k: (Buyer, Trade)) -> &'static str {
         (Buyer::WorksOrders, _) => "plant",
         (Buyer::Ways, _) => "ways",
         (Buyer::University, _) => "univ",
+        (Buyer::Hands, _) => "hands",
     }
 }
 

@@ -2,29 +2,85 @@
 
 What changed for a player in each marked version, the newest first. The game shows the newest version's part at the head of its What's new card (H, then What's new), and the version's page on GitHub begins with it (docs/RELEASING.md). Each point is a bold lead and a few short sentences, in the interface's own words (docs/designs/words.md). A point may end on a funny line when the change has one, and should: any funny changelog line makes it into the release notes (docs/RELEASING.md, step 8). The account of the work day by day is [DEVLOG.md](DEVLOG.md), which the same card lists below. A version's part is closed once its tag is published: a point for what lands later goes in the part of the version in the making, at the head, opened with the next number if it is not there yet.
 
-## 0.9.0-dev
+## 0.9.1-dev
 
-**The whole region from far off.** Zoom out and the whole region is drawn, its town names no longer piled up. A game loaded from a save shows its fields and woods as played. The cut shows a lake's water, names each layer and fills the screen. The fog has agreed to stand further back.
+**The named planets fit their names again.** The start page's row was chosen when the region was half its size. Mountainous is now planet 1, and River planet 38. No region is an archipelago any more, so the fifth chip is Strait, planet 39. The old Archipelago had quietly become one big island and two small ones.
+
+**A town's houses come when you do.** Roll in on a large town of 1950 and its houses stand in about 5 seconds, not 30. A jump back to 1805 takes about 6 seconds, not 12. Those were timed on four cores, on one planet. Every road used to ask every canal in the country whether they had met.
+
+**Wells are bored deeper as the years go.** Surveyors prove the ground as deep as their town's tools reach. The deep bore of 1841 reaches 548 m, the drilling rig of 1859 2,251 m. Oil fields found so are refined into oil, and lamp oil lights houses beside tallow. The candle-makers have been informed.
+
+**A town's people, counted honestly.** The Towns tab shows each town's people in town beside its market area. The News says when a district changes its market town, and that nobody moves. A new town's first people were its district's all along. They never packed a single trunk.
+
+**Bread costs what the last loaf costs.** Grain, wool, fodder and the fibres are now priced like made goods. A town its neighbours' fields can feed is fed the same month. One town paid fifteen times its neighbour's price for grain, and went hungry. The carters have been given a map.
+
+**Prices come from what making costs.** A made good costs what the last maker it needs spends. Factories run as far as buyers need them, and new ones are built to fit. The poorest buy the few foods at the lowest prices, not one alone. The merchants' guesswork retires on a modest pension.
+
+**Women, children and the old work at home.** Spinning, sewing and salting fill the hours the market does not buy. Their goods cost those hours at what home work earns. A town short of salt salts no meat, however cheap salt is said to be.
+
+**Firms are founded at a real size.** A smithy is now built for two workers, a furnace or a mill for sixteen or more. A firm its town has not needed for three years closes. Two firms in three still wait a year or more for their machines. The forge used to be a tenth of a blacksmith.
+
+**Nobody plans on what cannot be made.** A good whose makers cannot get their materials has no price. Nobody asks for it, and nobody founds a firm that needs it. A thousand slide-rule makers no longer wait for brass on a planet without zinc.
+
+**A furnace burns what its town gets.** Oil came into the game cheap on paper, with hardly a barrel delivered. Furnaces and kilns planned on it anyway and went cold. A burner now counts each fuel by the share that reached its town.
+
+**Households no longer buy post offices.** Households were sold what only a service would own: the sorting office, the stage coach, the tram. One planet had 1,757 sorting offices by 1899. Ten such things and four goods only they needed wait until the post is a firm. A sorting office never did fit in a parlour.
+
+**The wage buys no more, for now.** Most made goods are still priced by the work done at home. Machines, gas and oil are short, and their prices cannot say so. So fewer people leave the land than history's did, and some towns go cold or hungry. Three fixes are planned; the first is a price that says when a good is short.
+
+**What a month's pay buys, town by town.** A town's card and its wage card now show Real income beside the region's. It is what a household can spend after rent, over the cost of a bare living there. It also has a map, and the Migration key gives it at both ends of the largest moves. A town on £1.58 a month turns out to be the place to be.
+
+**The Wages key reaches the lowest town.** The Wages scale now begins at the lowest town and gives its figure. A good's Cost is now Cost floor, the least a unit could cost with rent and equipment counted. Running cost above it is what firms now pay for materials, wages and transport. The two had been introduced at parties as the same person.
+
+**Less memory from the first frame.** A new game takes 3.8 GB at its first frame, not 4.9. The books keep only what changed, a sixth of what they held. The ledgers have stopped hoarding noughts, which were never the heavy part.
+
+**The start says what a region can make.** Can make counts the goods its ground can ever give, and names what it lacks. The ready planets and the globe say theirs. A good the region can never make says why on its card. Planet 7, the game's own, has been found out: 145.
+
+**Fastest stops promising two years a second.** Each speed is now at most its pace, and the line under the date gives the pace reached. A hunger item says where the region's workers were, against fifty years before. Take back now sits under a law set on the Laws tab. The button now knows it is a ceiling.
+
+**The clock no longer stands in December.** At speed, the clock used to stop at each year's end and wait. It now slows to the pace the work can keep, and rolls through. The line under the date says that pace from the start. Father Time now walks, where he used to sprint and sulk.
+
+**Saves from 0.9.0 stay in 0.9.0.** A save now holds how deep each square has been bored. It also holds what each month's prices leave for the next. Its books hold only what changed, yet it is barely smaller: the noughts had packed already. A game saved by 0.9.0 no longer opens here; finish it in 0.9.0.
+
+## 0.9.0
+
+**The old country is as full as England.** A half-settled game opens with close to a million people, England's crowding of 1751. A wage now buys about the grain it bought there. The new game's card lets you pick a thinner country; a fuller one plays slower after 1900. The new land is as empty as ever, which suits the younger sons.
 
 **The laws have a tab of their own.** Laws holds the rent dividend, public schooling, the pension and university places. Each law shows the year it took force, and whether the book or an edit put it there. Rest on another answer to see who would have paid and who would have got last year. The owners have read the rows on schooling and find them very fair.
 
-**The old country is as full as England.** A half-settled game opens with close to a million people in the old country. That is England's crowding of 1751, five times the towns' people before. A wage now buys about the grain it bought there. The new land is as empty as ever, which suits the younger sons.
+**A tax on rent, and poor relief.** On the Laws tab, Tax base says whether schools and pensions are paid from wages or from rent. Poor relief gives workers short of food the money to buy it, out of their town's rent. Coverage, beside the rent dividend, says how much of a modest living for everybody the rent could pay. Where the granary is empty, the parish's shillings feed nobody.
 
-**Every computer plays the same game.** A game plays out alike on one core or on many. Each version is now checked for that, year by year, to the last digit. The surveyors working side by side must now keep their elbows in.
-
-**The screens say what is so.** A works from before 1750 shows its sums at the market's prices. The timeline's end names its year, and every map legend its unit. Deposits lists its grounds as chips, and every discovery in the News has a headline. The furnace had been losing 253% a year on paper while banking its profits.
+**Laws can come by voice, a first cut.** By the book stays the default; By voice changes a law its voters gain from. The owners alone never pass anything that costs them. Under a vote of everybody, all the rent goes by head in twelve years, then nothing more. Democracy, it turns out, has one item on its agenda.
 
 **What holds the wage.** People now opens with the wage card. It marks the wage at which each task goes to a machine, and who does the work. A click on a town's Wage opens that town's own. The wage finally has to explain itself.
 
-**A tax on rent, and poor relief.** On the Laws tab, Tax base says whether schools and pensions are paid from wages or from rent. Poor relief gives workers short of food the money to buy it, out of their town's rent. Coverage, beside the rent dividend, says how much of a modest living for everybody the rent could pay. Where the granary is empty, the parish's shillings feed nobody.
+**Transport costs workers, not coins.** A cartload takes workers for a month, paid the town's wage, as it did by the turnpikes. On planets 1, 3 and 8 full countries no longer starve after 1900. A region whose money stops growing now lives on. The carters have stopped asking to be paid in 1750's shillings.
 
-**Saves from 0.8 stay in 0.8.** A save now holds the treasury's rate on rent and the parish's relief. A game saved by 0.8.0 no longer opens here; finish it in 0.8.0.
+**The default game goes hungry after 1950.** On planet 7 the towns outgrow the cart, and no lorry ever comes. Its ground has no native sulphur, so no rubber, so no tyres. People fall by two thirds between 1950 and 2050. A mended version is coming, possibly by steam wagon.
+
+**The game ends with its own history.** Chronicle, in the News panel's head, tells the whole game on one page. It sets the first year beside today, then lists the news a history keeps, your edits among them. It opens by itself when the last year is played, and Keep a picture saves it whole. Three hundred years now fit on one page, to the historians' quiet fury.
+
+**Take back says what it costs.** Taking back an edit over a year old asks first, and says how many years replay. The game before it is saved on the Load page under its month. An edit's toast names the old answer and the new: none to 25%. Twenty-five years no longer vanish to one stray Ctrl+Z.
 
 **A good's map reads at a glance.** Who makes it is a disc at each town, as large as its output. Where it goes is a line from seller to buyer along its road, narrowing toward the buyer. Search a good and these come on with its price beneath, each with a key. The brown that once covered a whole market area has been given notice.
 
-**The clock names the January you chose.** Sent back to 1925, the date reads January 1925, not 1924. Begin again starts a game the way the last one began. A town that trades with nobody says none. The accountants have stopped writing minus nothing.
+**The whole region from far off.** Zoom out and the whole region is drawn, its town names no longer piled up. A game loaded from a save shows its fields and woods as played. The cut shows a lake's water, names each layer and fills the screen. The fog has agreed to stand further back.
+
+**The view goes first at top speed.** The year's work now waits for the picture, and each year's woods come first. At Fastest the line under the date says the pace reached, such as a year every 3 seconds. A region picked on the globe starts its planet at once, while you look. A planet takes minutes, and the settings card now says so.
 
 **Metals come from more than one ore.** Lead, zinc and gold can be won from massive sulphide ore, which every planet has. Tin and platinum can be washed from placers, and aluminium made with sodium. A region without one ore may now have another. The lead miners of planet 7 have stopped waiting for a rock that was never coming.
+
+**The screens say what is so.** A works from before 1750 shows its sums at the market's prices. The timeline's end names its year, and every map legend its unit. Deposits lists its grounds as chips, and every discovery in the News has a headline. The furnace had been losing 253% a year on paper while banking its profits.
+
+**The clock names the January you chose.** Sent back to 1925, the date reads January 1925, not 1924. Begin again starts a game the way the last one began. A town that trades with nobody says none. The accountants have stopped writing minus nothing.
+
+**Saving is quicker and comes by the clock.** A save takes a ninth of the work it took, and is about a sixth larger. The game saves every two minutes, and at once when you pause, edit or leave. It takes about a gigabyte less memory at its worst. The disk has agreed to make room.
+
+**The game wants 16 GB of memory.** The default game takes 5 GB at its start and about 10 GB late. A thin country takes the same: memory follows the region, not the people. Smaller saves and less memory are being built. The accountants' books are half of every save, and mostly zeros.
+
+**Every computer plays the same game.** A game plays out alike on one core or on many. Each version is now checked for that, year by year, to the last digit. The surveyors working side by side must now keep their elbows in.
+
+**Saves from 0.8 stay in 0.8.** A save now holds the treasury's rate on rent, the parish's relief and the laws by voice. A game saved by 0.8.0 no longer opens here; finish it in 0.8.0.
 
 ## 0.8.0
 

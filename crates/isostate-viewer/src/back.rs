@@ -158,22 +158,17 @@ fn cut_years(r: &mut Replay, kept: usize) {
         r.town_pop[kept * nt..].fill(0.0);
         r.town_urban[kept * nt..].fill(0.0);
         r.town_wage[kept * nt..].fill(0.0);
+        r.town_living[kept * nt..].fill(0.0);
     }
     // what the ground holds and each town made
     let h = &mut r.holds;
     let made = h.made_towns * r.header.goods.len();
-    for v in [&mut h.made, &mut h.price, &mut h.sent, &mut h.received, &mut h.used] {
-        if v.len() > kept * made {
-            v[kept * made..].fill(0.0);
-        }
+    // (they hold the years played, and grow as the years come: `Holds::take_year`)
+    for v in [&mut h.made, &mut h.price, &mut h.sent, &mut h.received, &mut h.used, &mut h.reckoned] {
+        v.truncate(kept * made);
     }
-    if h.reckoned.len() > kept * made {
-        h.reckoned[kept * made..].fill(0.0);
-    }
-    if h.reckoned_parts.len() > kept * made * 4 {
-        h.reckoned_parts[kept * made * 4..].fill(0);
-        h.reckoned_from[kept * made..].fill(0);
-    }
+    h.reckoned_parts.truncate(kept * made * 4);
+    h.reckoned_from.truncate(kept * made);
     cut(&mut h.cover, n, 0);
     cut(&mut h.hands, n, 0);
     for row in h.left.iter_mut().skip(kept) {
@@ -290,6 +285,9 @@ pub(crate) fn taken_back(
     // and where the pits were placed: a working opened after the year gone back to may open again
     // with the same name on another history (`scatter::pits`)
     slots.pits.forget();
+    // and the towns' layout, for the camera's builds (a new one, not this one emptied: a build of
+    // the run that is gone may still be at work, and keeps its layout in this one)
+    slots.layout = Default::default();
     if unis == 0 {
         slots.forget(to.firms);
     } else if slots.firm_pos.len() >= unis_from + unis {
@@ -304,6 +302,7 @@ pub(crate) fn taken_back(
 
     months.forget_from(to.t);
     live.taken_back(latest, to.months, to.standing.clone());
+    live.kept_as = to.kept_as.clone();
 
     // the clock at the moment the copy stands at, stopped
     tl.t = crate::clock::at(latest, to.months.min(11));
@@ -390,7 +389,7 @@ pub(crate) fn differ(a: &Replay, b: &Replay) -> Vec<&'static str> {
     macro_rules! same_bits {
         ($($f:ident),*) => { $( if bits(&a.$f) != bits(&b.$f) { out.push(stringify!($f)); } )* };
     }
-    same_bits!(town_pop, town_urban, town_wage, firm_k, series, rent_scale);
+    same_bits!(town_pop, town_urban, town_wage, town_living, firm_k, series, rent_scale);
     macro_rules! same_print {
         ($($f:ident),*) => { $( if print_sum(&a.$f) != print_sum(&b.$f) { out.push(stringify!($f)); } )* };
     }

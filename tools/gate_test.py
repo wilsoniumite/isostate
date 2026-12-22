@@ -8,7 +8,8 @@ writes a picture), then lands branches through the gate and checks what it did:
 a page of docs lands; a private word in a message, an address in an added line and a new author's
 e-mail stop at privacy; a broken core test stops at tests with main unmoved; a contrib/* branch and a
 missing private-words file stop at state; two landings at once (the second waits, a third without
---wait stops); a dead landing's lock is taken over; --dry pushes nothing. About two minutes.
+--wait stops); what is run writes in the gate's own APPDATA and not in the caller's; a dead landing's lock
+is taken over; --dry pushes nothing. About two minutes.
 """
 import os, shutil, struct, subprocess, sys, tempfile, time, zlib
 
@@ -55,6 +56,7 @@ VIEWER = """fn main() {
     let shot = a.iter().position(|x| x == "--shot").map(|i| a[i + 1].clone()).expect("--shot");
     assert_eq!(isostate_core::add(1, 1), 2);
     std::fs::write(shot, include_bytes!("../shot.png")).unwrap();
+    std::fs::write(std::path::Path::new(&std::env::var("APPDATA").unwrap()).join("written"), "x").unwrap();
 }
 """
 
@@ -102,7 +104,9 @@ def main():
     os.makedirs(base, exist_ok=True)
     root = tempfile.mkdtemp(prefix="gate-trial-", dir=base)
     bare, work = setup(root)
-    env = dict(os.environ, ISOSTATE_GATE_TARGET=os.path.join(root, "target"),
+    player = os.path.join(root, "player")              # the caller's APPDATA, which nothing may write in
+    os.makedirs(player)
+    env = dict(os.environ, APPDATA=player, ISOSTATE_GATE_TARGET=os.path.join(root, "target"),
                ISOSTATE_GATE_SCRATCH=os.path.join(root, "scratch"),
                ISOSTATE_GLOBE_CACHE=os.path.join(root, "planets"), ISOSTATE_SAVES=os.path.join(root, "saves"),
                GIT_AUTHOR_NAME="Gate Trial", GIT_AUTHOR_EMAIL="gate-trial@users.noreply.github.com",
@@ -185,6 +189,11 @@ def main():
     expect("the first of two at once lands (with its picture)", out1, "LANDED", True, m)
     if "picture:" not in out1:
         failures.append("picture"); print("FAIL no picture was taken for a core change")
+    own = os.path.join(work, ".git", "gate", "appdata", "written")
+    if os.listdir(player) or not os.path.exists(own):
+        failures.append("appdata"); print("FAIL the picture's program was given the caller's APPDATA")
+    else:
+        print("ok   what the gate runs writes in the gate's own APPDATA")
     expect("the second of two at once waits, then lands", second, "LANDED", True, m)
     if "waiting for the landing of slow" not in second:
         failures.append("waited"); print("FAIL the second did not say it waited")

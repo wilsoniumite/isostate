@@ -24,6 +24,8 @@ struct Table {
 
 impl Table {
     fn open(o: &Opening) -> Table {
+        // (each year's end saved, whatever the clock says between: the tests wait on each year's save)
+        let o = &Opening { save_every: Some(std::time::Duration::ZERO), ..o.clone() };
         let (r, mut live) = start(o).expect("the game starts");
         // (`game::pump` takes the months the books kept on its first call)
         let months = live.months_kept.take().expect("the months the books kept, for the maps");
@@ -764,24 +766,14 @@ fn begin_again_on_a_region_this_version_makes_otherwise_says_so() {
     }
 }
 
-/// `ISOSTATE_SAVES` names one folder for the whole program, so the tests that
-/// set it take turns: each holds this while it does.
-static SAVES_FOLDER: std::sync::Mutex<()> = std::sync::Mutex::new(());
-
-fn saves_folder_held() -> std::sync::MutexGuard<'static, ()> {
-    // (a test that failed while holding it has let it go all the same)
-    SAVES_FOLDER.lock().unwrap_or_else(|held| held.into_inner())
-}
-
 #[test]
 fn a_sandbox_is_kept_in_its_session_and_a_plain_start_goes_on_with_it() {
     // The sessions folder (docs/designs/sandbox.md at v0.6.0, 6.8, 8a). Island 7
     // under the game's rules as they stand; the case holds what is kept and gone on with, not what
     // the island does, so it leans on no one island's history and sets no rule by name.
     use isostate_core::inspect::{Thing, Told};
-    let _held = saves_folder_held();
     let dir = saves::test_dir("session-test");
-    unsafe { std::env::set_var("ISOSTATE_SAVES", &dir) };
+    let _named = saves::SavesNamed::new(Some(&dir));
     let file = saves::session(7);
     assert_eq!(file, dir.join("sandbox").join("island-7.isosave"));
     let sandbox = |fresh| Opening { seed: 7, fresh, ..default() };
@@ -853,16 +845,14 @@ fn a_sandbox_is_kept_in_its_session_and_a_plain_start_goes_on_with_it() {
     // and a place that was named is the place
     assert_eq!(Opening { save: Some("x.json".into()), ..default() }.keeping(), Keeping::Named("x.json".into()));
 
-    unsafe { std::env::remove_var("ISOSTATE_SAVES") };
     let _ = std::fs::remove_dir_all(&dir);
 }
 
 #[test]
 fn a_session_is_left_alone_by_pictures_and_scripts_and_a_spoiled_one_is_never_written_over() {
     // ISOSTATE_SAVES is this test's while it holds the folder: the other tests name their files
-    let _held = saves_folder_held();
     let dir = saves::test_dir("autosave-test");
-    unsafe { std::env::set_var("ISOSTATE_SAVES", &dir) };
+    let _named = saves::SavesNamed::new(Some(&dir));
     let file = saves::session(7);
     let kept_in = file.parent().unwrap().to_path_buf();
 
@@ -1053,7 +1043,6 @@ fn a_session_is_left_alone_by_pictures_and_scripts_and_a_spoiled_one_is_never_wr
     assert_eq!(i.live.unread, None);
     drop(i);
 
-    unsafe { std::env::remove_var("ISOSTATE_SAVES") };
     let _ = std::fs::remove_dir_all(&dir);
 }
 
@@ -1249,12 +1238,13 @@ fn made_here_draws_every_good_that_is_made_and_the_ground_is_held_year_by_year()
     // what each town made is the books' own, to the bit, in every year played
     let h = &st.acct.hist;
     let kg = isostate_core::accounts::KG;
-    let slots = h.goods.len() / (h.n * ng * kg);
+    let slots = h.slots(ng);
     assert_eq!((h.n, r.holds.made_towns), (k + 1, slots));
     for j in [0, k / 2, k] {
+        let year = h.goods_of(j).expect("a year put away");
         for t in 0..slots {
             for g in 0..ng {
-                let want = h.goods[((j * slots + t) * ng + g) * kg];
+                let want = year[(t * ng + g) * kg];
                 assert_eq!(r.holds.made(j, t, g, ng).map(f32::to_bits), Some(want.to_bits()), "year {j}, town {t}, good {g}");
             }
         }
@@ -1571,6 +1561,41 @@ fn saved_at(file: &std::path::Path) -> Option<(i64, usize)> {
     saves::read(file).ok().map(|s| (s.year, s.month))
 }
 
+/// A take back over more than a year of play keeps the game as it stood first, as a save of its
+/// own in the Load page's list, which opens as that game; within a year it keeps nothing, as before
+/// (a playtester lost 25 years to one press, 21 December 2026).
+#[test]
+fn a_take_back_over_more_than_a_year_keeps_the_game_as_it_stood_in_the_load_list() {
+    let dir = saves::test_dir("kept-before-take-back");
+    let _named = saves::SavesNamed::new(Some(&dir));
+    let mut a = Table::open(&Opening { seed: 7, fresh: true, ..default() });
+    assert!(a.live.kept);
+    let town = a.towns()[0];
+    let copies = || saves::listed_in(&dir).into_iter().filter(|l| l.copy).collect::<Vec<_>>();
+    // within a year: taken back at once, and nothing kept
+    assert!(a.edit("people", Edit::People { town, factor: 0.5 }), "{}", a.said);
+    for _ in 0..3 {
+        a.month();
+    }
+    assert_eq!(a.take_back().expect("taken back").kept_as, None);
+    assert!(copies().is_empty(), "nothing is kept within a year");
+    // past a year: the game as it stands is kept under its name, and then taken back
+    assert!(a.edit("people", Edit::People { town, factor: 0.5 }), "{}", a.said);
+    a.step();
+    a.step();
+    let (year, edits) = (a.year() as i64, 1);
+    let to = a.take_back().expect("taken back");
+    let name = crate::take_back::kept_name((year, 0));
+    assert_eq!(to.kept_as.as_deref(), Some(name.as_str()));
+    assert_eq!(a.year() as i64, year - 2, "the game went back");
+    let kept = copies();
+    assert_eq!(kept.iter().map(|l| (l.name.as_str(), l.year, l.month)).collect::<Vec<_>>(), [(name.as_str(), year, 0)], "the kept save is in the list by its name");
+    let game = opened(&kept[0].path);
+    assert_eq!((game.last_year(), game.month, game.orders.len()), (year, 0, edits), "it opens as the game of {}", year + 1);
+    drop(a);
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
 #[test]
 fn taking_back_a_rename_shows_the_original_town_name() {
     let mut a = Table::open(&Opening { seed: 7, fresh: true, shots: true, ..default() });
@@ -1697,6 +1722,11 @@ fn a_drag_on_the_ideas_timeline_goes_through_the_thread_and_taken_back_leaves_th
     assert!(k.row(&row.name).unwrap().found.is_none(), "{} is not found before 1880", row.label);
     let to = a.take_back().expect("the hold is taken back");
     assert_eq!((to.year, to.months), (1790, 0));
+    // the five years gone back over are kept beside this game's own file, not in the folder
+    // ISOSTATE_SAVES names at that moment, which is another test's or the player's
+    let name = crate::take_back::kept_name((1795, 0));
+    assert_eq!(to.kept_as.as_deref(), Some(name.as_str()));
+    assert!(saves::listed_in(&dir).iter().any(|l| l.copy && l.name == name), "the copy is beside the game's own file");
     for _ in 0..5 {
         a.step();
     }
@@ -1720,11 +1750,10 @@ fn a_stroke_of_the_brush_shows_in_the_years_ground_and_taken_back_leaves_the_unt
     use isostate_core::edits::{Edit, Ground};
     // island 7, the game's rules as they stand, played to January 1791
     // through the thread, set beside the same island with no edit: it leans on no
-    // one island's history. On the half start as thin as before 21 December 2026, a fifth of England's
-    // density: as full as England the preview of planet 7's stroke said 0.405 where the year held 0.475
-    // on its square 55 (the backlog; not traced)
-    let island = isostate_core::island::Island { density: Some(isostate_core::landfall::ENGLAND_1751 / 5.0), ..Default::default() };
-    let o = Opening { seed: 7, fresh: true, shots: true, advance: 40, island, ..default() };
+    // one island's history. The game's own start, as full as England: until
+    // 21 December 2026 the preview reckoned on the ground the pits had worn and the core on the ground as
+    // made, so where the richest coal had been dug the preview laid poorer than the year did
+    let o = Opening { seed: 7, fresh: true, shots: true, advance: 40, ..default() };
     let mut u = Table::open(&o);
     let mut a = Table::open(&o);
     let k = a.r.filled - 1;
@@ -1787,7 +1816,10 @@ fn a_games_goods_figures_are_its_recordings() {
     eprintln!("goods card replay index: {} bytes for {} goods", b.record.as_ref().unwrap().bytes(), b.names.len());
     for set in [group, Set::Good(g)] {
         let card = tell(s, Thing::Goods(set, k)).unwrap().card.unwrap();
-        assert_eq!(*card, crate::goods_card::from_bytes(&bytes, &rec, k, set));
+        // (what a unit costs its firms is the present's, which a recording does not hold)
+        assert_eq!(card.unit_cost.is_some(), matches!(set, Set::Good(_)) && card.output > 0.0, "{set:?}");
+        let books = isostate_core::goods_groups::Card { unit_cost: None, ..*card };
+        assert_eq!(books, crate::goods_card::from_bytes(&bytes, &rec, k, set));
     }
     let t = std::time::Instant::now();
     for _ in 0..20 {
@@ -1807,4 +1839,31 @@ fn a_games_goods_figures_are_its_recordings() {
         std::hint::black_box(goods_year(s));
     }
     eprintln!("goods_year: {:.3} ms a year", t.elapsed().as_secs_f64() * 1000.0 / 20.0);
+}
+
+/// The months' figures keep the last ten years, the oldest year going as a new one comes past
+/// them; a month gone gives none, and the newest are as they came (docs/designs/memory.md).
+#[test]
+fn the_months_keep_the_last_ten_years() {
+    let mut months = Months::default();
+    let (nt, ng) = (3, 2);
+    for t in 0..MONTHS_KEPT + 30 {
+        let m = isostate_core::LiveMonth {
+            year: 1750 + (t / 12) as i64,
+            month: t % 12,
+            index: t,
+            series: Vec::new(),
+            wage: vec![t as f32; nt],
+            price: (0..nt * ng).map(|k| (t * 100 + k) as f32).collect(),
+            events: Vec::new(),
+        };
+        months.add(&m);
+    }
+    let last = MONTHS_KEPT + 29;
+    assert_eq!(months.wage(last, 1), Some(last as f32));
+    assert_eq!(months.price(last, 2, 1), Some((last * 100 + 5) as f32));
+    assert_eq!(months.wage(0, 0), None, "1750's months are no longer held");
+    assert!(months.wage(last + 1 - MONTHS_KEPT, 0).is_some(), "the last ten years are");
+    assert!(months.bytes() <= ((MONTHS_KEPT + 12) * nt * (ng + 1) * 4 * 2) as u64);
+    assert_eq!(months.town_tail(0, 0, 5).last().map(|m| m.0), Some(last));
 }

@@ -66,7 +66,12 @@ fn the_probes_district_is_refused() {
 #[test]
 fn people_conserve_money_and_runs_are_deterministic() {
     // as the game is played; run_year checks the money stock every month
-    let P = params(1809);
+    // (seed 5 since 21 December 2026, where the tests' own seed, 7, was played until then: with a made
+    // good at the cost of the last way needed, docs/rules/prices.md, seed 7 founds no town by 1809 on
+    // the small content, and seed 5 founds four, in 1750, 1758, 1774 and 1788; the test reads how a
+    // town is founded, not which history founds one)
+    let mut P = params(1809);
+    P.seed = 5;
     let run = || sim::run_with(&P, test_content(), false, true).expect("money is conserved every month");
     let (a, b) = std::thread::scope(|s| {
         let h = s.spawn(run);

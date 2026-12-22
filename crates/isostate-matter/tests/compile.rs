@@ -143,7 +143,14 @@ fn the_first_cast_can_buy_its_stack_and_kilns_without_castings_or_machinery() {
     ] {
         let before = a.methods.iter().find(|m| m.name == name).unwrap();
         let after = b.methods.iter().find(|m| m.name == name).unwrap();
-        assert_eq!(before.k0, after.k0);
+        // the trial plant is the least works a source names (least-sizes, 21 December 2026): for a row of the
+        // game's own its year's make over twelve months, in loads, is K0 (with no trial the row kept today's); the
+        // firebrick kiln is a trade, sized by its trade's own rule before and after
+        if name == "firebrick_kiln" {
+            assert_eq!(before.k0, after.k0);
+        } else {
+            assert_eq!(after.k0, compile::sig3(annual / (12.0 * output)), "{name}");
+        }
         assert_eq!(after.capital.len(), materials.len());
         let card = new.cards.iter().find(|c| c.method == name).unwrap();
         let bill = card.capital.as_ref().unwrap();
@@ -1090,7 +1097,7 @@ fn local_delivery_prices_wood_once_and_keeps_the_fellers_hours() {
     assert!((price(&old, "timber") - cut.h / compile::HOURS_A_MONTH * hand.chosen.wage / (1.0 - cut.alpha)).abs() < 1e-6);
     assert!(price(&w, "charcoal") > price(&old, "charcoal"));
     assert_eq!(price(&w, "grain"), price(&old, "grain"));
-    for arm in [Arm { methods: true, land: false, prices: Prices::Compiled }, Arm { prices: Prices::Today, ..Arm::default() }] {
+    for arm in [Arm { methods: true, land: false, prices: Prices::Compiled, ..Arm::default() }, Arm { prices: Prices::Today, ..Arm::default() }] {
         assert_eq!(price(&world(&arm), "timber"), game.good("timber").unwrap().price);
     }
 }
@@ -1120,7 +1127,7 @@ fn only_the_land_compile_sets_the_stock_of_wood_per_cell() {
     let kg = compile::read_game(&t.content).unwrap().unit_kg("timber").unwrap();
     let stock = capacity(&world(&Arm::default())).unwrap();
     assert!((stock * kg / 1000.0 / 400.0 - 118.57).abs() < 1e-6);
-    assert_eq!(capacity(&world(&Arm { land: true, methods: false, prices: Prices::Today })), Some(stock));
+    assert_eq!(capacity(&world(&Arm { land: true, methods: false, prices: Prices::Today, ..Arm::default() })), Some(stock));
     assert_eq!(capacity(&world(&Arm { land: false, ..Arm::default() })), None);
     let field = "standing_timber_t_ha = 118.57";
     let compile_with = |value: &str| compile::compile(matter(), &t.content, &t.tasks, &t.hand.replace(field, value), &Arm::default(), &t.commit);
@@ -1210,8 +1217,8 @@ fn a_delivered_quote_prices_the_good_without_suppressing_its_domestic_method() {
 
 #[test]
 fn every_arm_writes_a_world_and_today_s_prices_are_today_s() {
-    for arm in [Arm { methods: true, land: false, prices: Prices::Compiled }, Arm { methods: false, land: true, prices: Prices::Compiled },
-        Arm { methods: true, land: true, prices: Prices::Today }] {
+    for arm in [Arm { methods: true, land: false, prices: Prices::Compiled, ..Arm::default() }, Arm { methods: false, land: true, prices: Prices::Compiled, sizes: None },
+        Arm { methods: true, land: true, prices: Prices::Today, sizes: None }] {
         let w = world(&arm);
         assert_eq!(w.files.len(), 4);
         let content = &w.files.iter().find(|f| f.0 == "content.toml").unwrap().1;

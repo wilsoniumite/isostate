@@ -14,4 +14,6 @@ row = "glass (potash, of the forest) by melt sand with wood ash and lime"
 annual_kg = 200000.0
 materials_kg = { bricks = 390000.0, firebrick = 50000.0, clay = 3000.0 }
 estimate = "a brick cone of 390 t over a firebrick furnace of 50 t, six clay pots, 200 t of glass a year"
+# its 200 t a year is from memory, so it is no least works (least-sizes, 21 December 2026)
+output_from_memory = true
 left_out = "the hours of laying the brick, the lehr, the pot room and the warehouses"

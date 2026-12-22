@@ -1,9 +1,9 @@
 //! An island that can last three centuries
-//! (docs/rules/longrun.md): the bounds on prices and the wage, and the freight,
-//! ride on a chained cost of living the simulation keeps for itself.
+//! (docs/rules/longrun.md): the bounds on prices and the wage ride on a
+//! chained cost of living the simulation keeps for itself, and the freight is
+//! hands at the island's wage (docs/rules/carting.md).
 //!
-//! The runs here are short islands under the game's rules with the switches
-//! they lean on set by name: `longrun.freight_from`. The Engel curve's
+//! The runs here are short islands under the game's rules. The Engel curve's
 //! observer keeps the chain the anchor is checked against. Nothing here leans on how a later rule shapes an island's history.
 #![allow(non_snake_case)]
 
@@ -13,21 +13,18 @@ use isostate_core::*;
 fn params(seed: u64) -> Params {
     let mut P = test_params();
     P.seed = seed;
-    P.longrun = LongrunParams::game();
+    P.longrun = LongrunParams::default();
     P
 }
 
 #[test]
 fn on_the_bounds_ride_on_the_anchor_and_the_wage_scale() {
-    let mut P = test_params();
-    P.longrun = LongrunParams { freight_from: 1750, ..LongrunParams::default() };
+    let P = test_params();
     let C = test_content();
     let mut st = State::default();
     // before the warm-up ends nothing has moved
     assert_eq!(longrun::ceiling(&st, &P, &C, 0), P.price_ceiling * C.base_price[0]);
-    assert_eq!(longrun::freight(&st, &P), P.freight);
     st.longrun.levels = vec![1.0];
-    st.longrun.freight_base = 1.0;
     // a cost of living of half, and a wage of three times, 1750's
     st.longrun.anchor = 0.5;
     st.longrun.wage_scale = 3.0;
@@ -35,16 +32,10 @@ fn on_the_bounds_ride_on_the_anchor_and_the_wage_scale() {
     assert_eq!(longrun::ceiling(&st, &P, &C, g), P.price_ceiling * C.base_price[g] * 3.0);
     assert_eq!(longrun::floor(&st, &P, &C, g), P.price_floor * C.base_price[g] * 0.5);
     assert_eq!(longrun::wage_bounds(&st, &P), (WAGE_LO * 0.5, WAGE_HI * 3.0));
-    assert_eq!(longrun::freight(&st, &P), P.freight * 0.5);
     // the ceilings ride on the higher of the two
     st.longrun.wage_scale = 0.25;
     assert_eq!(longrun::ceiling(&st, &P, &C, g), P.price_ceiling * C.base_price[g] * 0.5);
     assert_eq!(longrun::wage_bounds(&st, &P).1, WAGE_HI * 0.5);
-    // the freight counts from the anchor of its first year
-    st.longrun.freight_base = 0.25;
-    assert_eq!(longrun::freight(&st, &P), P.freight * 2.0);
-    st.longrun.freight_base = 0.0;
-    assert_eq!(longrun::freight(&st, &P), P.freight);
 }
 
 /// The anchor's chain is the observer's chained cost of living, made again:
@@ -71,28 +62,17 @@ fn the_chain_is_the_observers_and_the_anchor_its_mean_of_five_years() {
     assert!(sim.st.longrun.anchor != 1.0);
 }
 
-/// Before `freight_from` the freight is the constant; from it, the anchor
-/// over the anchor as that year began.
+/// The freight rides on no cost of living and waits for no year: in every
+/// year it is the hands a load takes at the island's wage (until 21 December
+/// 2026 it was a coin, fixed until `freight_from`, 1900 on the settled start).
 #[test]
-fn the_freight_waits_for_its_year() {
-    let mut P = params(5);
-    P.longrun.freight_from = 1755;
+fn the_freight_is_hands_at_the_wage_in_every_year() {
+    let P = params(5);
     let mut sim = sim::start(&P, test_content());
-    for _ in 0..5 {
-        assert_eq!(longrun::freight(&sim.st, &P).to_bits(), P.freight.to_bits(), "{}", sim.year);
+    for _ in 0..6 {
+        let w = carriage::island_wage(&sim.st);
+        assert!(w > 0.0, "{}", sim.year);
+        assert_eq!(longrun::freight(&sim.st, &P), P.carriage.hands * w, "{}", sim.year);
         sim::run_year(&mut sim).expect("money is conserved every month");
     }
-    // 1755 begins on the anchor 1754 closed with
-    let base = sim.st.longrun.years[4].0;
-    assert_eq!(sim.st.longrun.freight_base, base);
-    assert_eq!(longrun::freight(&sim.st, &P), P.freight);
-    let sim = {
-        let mut sim = sim;
-        sim::run_year(&mut sim).expect("money is conserved every month");
-        sim
-    };
-    let now = sim.st.longrun.anchor;
-    assert!(now != base);
-    assert_eq!(longrun::freight(&sim.st, &P), P.freight * (now / base));
 }
-

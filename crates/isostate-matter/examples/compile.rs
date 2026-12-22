@@ -59,6 +59,7 @@ fn main() {
             Some("today") => Prices::Today,
             Some(x) => panic!("unknown price rule {x}, expected compiled, usual or today"),
         },
+        sizes: None,
     };
     let read = |p: &Path| std::fs::read_to_string(p).unwrap_or_else(|e| panic!("{}: {e} (run from the repository's root)", p.display()));
     let content = read(&root.join("data").join("content.toml"));

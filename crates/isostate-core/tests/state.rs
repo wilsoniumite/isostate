@@ -28,7 +28,11 @@ fn a_chip_overrides_the_book_from_the_year_it_is_set() {
     P.state.pension_share = 0.0;
     let r = run(&P);
     let p = &r.state.purse;
-    assert!(p.acts.iter().any(|a| a.what == "schools"), "the book still meets its act, and the chip stands over it");
+    // (the schools act until 21 December 2026. With a made good at the cost of the last way needed,
+    // docs/rules/prices.md, the small content's towns hold 6% to 20% of the people in 1901 on seeds 1
+    // to 12, under the act's 30%: the book meets its pension act in 1900, and the chip's "no pension"
+    // stands over that)
+    assert!(p.acts.iter().any(|a| a.what == "pension"), "the book still meets its act, and the chip stands over it");
     // a chip is not the book: set in 1750, it is the law from 1751
     for v in p.years.iter().filter(|v| v.year > 1750) {
         assert_eq!(v.school_law, 9.0);

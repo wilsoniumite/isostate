@@ -457,6 +457,9 @@ pub fn close_year(st: &mut State, C: &Content, P: &Params, year: i64, news: &mut
         0.0
     } else if P.state.university_share >= 0.0 {
         P.state.university_share
+    } else if crate::voice::on(P) {
+        // laws by voice (docs/rules/voice.md)
+        crate::voice::answer(st, "state.university_share")
     } else {
         book_share(year)
     };

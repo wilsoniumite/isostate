@@ -73,3 +73,29 @@ fn a_short_fuel_stays_within_the_works_allocation() {
         assert!(after.sold[(t, coal)] <= 1e-10);
     }
 }
+
+#[test]
+fn a_burner_counts_a_fuel_by_what_its_town_got() {
+    // (docs/rules/prices.md, "A burner burns what is to be had", 21 December 2026.) Two
+    // fuels of the same heat, the first at half the second's price.
+    let (price, heat) = ([1.0, 2.0], [1.0, 1.0]);
+    let mut by_price = [0.0; 2];
+    let unit = econ::heat_mix(&price, &heat, 0.2, &mut by_price);
+    assert!(by_price[0] > 0.9, "by price alone the cheap fuel takes the mix: {by_price:?}");
+    // all of both was to be had: the mix and the price of heat are the prices' own
+    let mut share = [0.0; 2];
+    let u = econ::heat_mix_had(&price, &heat, 0.2, &[1.0, 1.0], &mut share);
+    assert!((u - unit).abs() < 1e-12 && (share[0] - by_price[0]).abs() < 1e-12 && (share[1] - by_price[1]).abs() < 1e-12);
+    // none of the cheap one came: the burner fires on the other, at the other's price
+    let u = econ::heat_mix_had(&price, &heat, 0.2, &[0.0, 1.0], &mut share);
+    assert_eq!((share, u), ([0.0, 1.0], 2.0));
+    // a thousandth of it came: a small part of the heat is still asked of it, and no more
+    econ::heat_mix_had(&price, &heat, 0.2, &[0.001, 1.0], &mut share);
+    assert!(share[0] > 0.0 && share[0] < 0.2 && (share[0] + share[1] - 1.0).abs() < 1e-12, "{share:?}");
+    // nothing was to be had of either: the prices alone say, and the asking goes on
+    let u = econ::heat_mix_had(&price, &heat, 0.2, &[0.0, 0.0], &mut share);
+    assert_eq!((share, u), (by_price, unit));
+    // a fuel with no price takes none, whatever was had of it
+    let u = econ::heat_mix_had(&[f64::INFINITY, 2.0], &heat, 0.2, &[1.0, 0.5], &mut share);
+    assert_eq!((share, u), ([0.0, 1.0], 2.0));
+}

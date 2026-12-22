@@ -118,6 +118,104 @@ pub fn maybe_bench(r: &Replay, g: &Ground, slots: &Slots, cen: &[(f32, f32)]) ->
     true
 }
 
+/// With ISOSTATE_BENCH_LAND set, the scenery of the last few years the run holds, each worked out
+/// on a pool of one thread so that the processor time of that thread is all the work it took
+/// (`ISOSTATE_TIMING=cpu` prints each part's), and how much of it changed from the year before:
+/// the cells' land, the parcels' classes, the texels of the wood and heath, the wild land. Then stop.
+pub fn maybe_bench_land(r: &Replay, g: &Ground, slots: &Slots, cen: &[(f32, f32)]) -> bool {
+    let Ok(n) = std::env::var("ISOSTATE_BENCH_LAND") else { return false };
+    let filled = r.filled.clamp(1, r.ny);
+    // (`ISOSTATE_BENCH_LAND=1800,1900,1950`: the scenery of those years, whole as the game builds
+    // it, on the one thread, each the first of its run of years: nothing kept from the year before)
+    if n.contains(',') {
+        let years: Vec<usize> = n.split(',').filter_map(|y| y.trim().parse::<i32>().ok()).map(|y| ((y - r.y0).max(0) as usize).min(filled - 1)).collect();
+        return bench_years(r, g, slots, cen, &years);
+    }
+    let n: usize = n.parse().unwrap_or(3).max(2);
+    let lk = crate::look::Look::standard();
+    let home = r.header.towns.first().map_or((r.w as f32 * 0.5, r.h as f32 * 0.5), |t| cen[t.node]);
+    let lod = crate::scatter::Lod::of_camera(home, crate::shots::PLAY_DIST);
+    // (`ISOSTATE_BENCH_THREADS=N` works it out on N threads instead, standing behind as the game's
+    // do, where only the clock and the whole program's processor time say what it took)
+    let threads: usize = std::env::var("ISOSTATE_BENCH_THREADS").ok().and_then(|v| v.parse().ok()).unwrap_or(1);
+    let pool = rayon::ThreadPoolBuilder::new().num_threads(threads).start_handler(move |_| if threads > 1 { isostate_core::threads::behind() }).build().unwrap();
+    let cpu = || if threads > 1 { crate::frames::process_cpu_seconds() } else { isostate_core::report::thread_cpu_seconds().unwrap_or(0.0) };
+    let clock = std::time::Instant::now();
+    let mut was: Option<(Vec<[f32; 4]>, world::YearLand, Option<crate::wildlife::WildLand>)> = None;
+    eprintln!("bench land: {} by {} cells, {} parcels, {} by {} texels of wood and heath", r.w, r.h, g.land.at.len(), g.land.tw, g.land.th);
+    for k in filled.saturating_sub(n)..filled {
+        let year = r.y0 + k as i32;
+        let (shares, land, wild, (c_land, c_scatter, c_animals)) = pool.install(|| {
+            let c0 = cpu();
+            let shares: Vec<[f32; 4]> = (0..r.n).map(|c| world::open_shares(r, k, c)).collect();
+            let land = world::year_land(r, g, k);
+            let c1 = cpu();
+            let mut ym = crate::scatter::build_year_wild(r, g, slots, cen, k, &lk, &lod, &land);
+            let c2 = cpu();
+            let wild = ym.wild.take();
+            let kept = wild.as_ref().map(|(_, w)| w.clone());
+            if let Some((thicket, w)) = wild {
+                let a = crate::wildlife::set_down(&g.conditions, crate::living::Catalogue::standard(), g, w, thicket);
+                eprintln!("bench land {year}: {} animals", a.beasts());
+            }
+            let c3 = cpu();
+            // and the whole year as the game builds it, all its meshes, its canopy and its living things
+            let t = std::time::Instant::now();
+            let sc = crate::year::build_scenery(crate::year::MESHES, r, g, slots, cen, k, &lk, lod, crate::year::Built::Whole).with_canopy(crate::year::MESHES, g, None).cut_up(crate::year::MESHES, true);
+            let c4 = cpu();
+            eprintln!("bench land {year}: the whole year's scenery: {:.2} processor seconds, {:.1} s on the clock", c4 - c3, t.elapsed().as_secs_f64());
+            drop(sc);
+            (shares, land, kept, (c1 - c0, c2 - c1, c3 - c2))
+        });
+        eprintln!("bench land {year}: processor seconds on {threads} thread(s): the year's land {c_land:.2}, the scatter {c_scatter:.2}, the animals {c_animals:.2}; {:.1} s on the clock so far", clock.elapsed().as_secs_f64());
+        if let Some((s0, l0, w0)) = &was {
+            let cells = shares.iter().zip(s0).filter(|(a, b)| a != b).count();
+            let parcels = land.class.iter().zip(&l0.class).filter(|(a, b)| a != b).count();
+            let texels = land.field.chunks(2).zip(l0.field.chunks(2)).filter(|(a, b)| a != b).count();
+            let near = land.field.chunks(2).zip(l0.field.chunks(2)).filter(|(a, b)| a.iter().zip(b.iter()).any(|(x, y)| x.abs_diff(*y) > 2)).count();
+            let wild = match (&wild, w0) {
+                (Some(a), Some(b)) => {
+                    let (d, of) = a.changed(b);
+                    format!("{d} of {of} squares")
+                }
+                _ => "none".to_string(),
+            };
+            eprintln!(
+                "bench land {year} against the year before: cells whose land changed {cells} of {}, parcels whose class did {parcels} of {}, texels of the wood and heath {texels} of {} ({near} by more than 2 in 255), the wild land {wild}",
+                r.n,
+                land.class.len(),
+                land.field.len() / 2
+            );
+        }
+        was = Some((shares, land, wild));
+    }
+    true
+}
+
+/// Each of `years` built twice on one thread, a whole year and then again for the camera alone
+/// over the first town from close by, with the thread's processor seconds of each
+/// (and with `ISOSTATE_MESH_SUMS` the fingerprints of all its meshes).
+fn bench_years(r: &Replay, g: &Ground, slots: &Slots, cen: &[(f32, f32)], years: &[usize]) -> bool {
+    use crate::{scatter::Lod, year};
+    let lk = crate::look::Look::standard();
+    let home = r.header.towns.first().map_or((r.w as f32 * 0.5, r.h as f32 * 0.5), |t| cen[t.node]);
+    let pool = rayon::ThreadPoolBuilder::new().num_threads(1).build().unwrap();
+    let cpu = || isostate_core::report::thread_cpu_seconds().unwrap_or(0.0);
+    pool.install(|| {
+        for &k in years {
+            let c0 = cpu();
+            let sc = year::build_scenery(year::MESHES, r, g, slots, cen, k, &lk, Lod::of_camera(home, crate::shots::PLAY_DIST), year::Built::Whole).with_canopy(year::MESHES, g, None).cut_up(year::MESHES, true);
+            let c1 = cpu();
+            drop(sc);
+            let c2 = cpu();
+            let sc = year::build_scenery(year::MESHES, r, g, slots, cen, k, &lk, Lod::of_camera(home, crate::shots::CLOSE_DIST), year::Built::Camera).cut_up(year::MESHES, true);
+            eprintln!("bench year {}: processor seconds on one thread: the whole year {:.2}, again for a camera close by {:.2}", r.y0 + k as i32, c1 - c0, cpu() - c2);
+            drop(sc);
+        }
+    });
+    true
+}
+
 /// With ISOSTATE_AREAS set, measure how well the drawn land keeps the areas
 /// the simulation gives, and stop. For a handful of years it adds up arable,
 /// pasture, wood and heath as shares of the open land, over the whole island

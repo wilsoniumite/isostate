@@ -35,6 +35,8 @@ mod carried;
 mod census;
 mod carts;
 mod chart;
+// the Chronicle: the game told on a page of its own, and at its end (chronicle_page.rs)
+mod chronicle_page;
 mod clock;
 mod conditions;
 mod course;
@@ -69,6 +71,7 @@ mod look;
 mod graph;
 mod marks;
 mod meshkit;
+mod near;
 mod network;
 mod newland;
 mod pace;
@@ -305,7 +308,7 @@ const USAGE: &str = "Isolated State: the game, and a viewer for recorded runs.
   isostate-viewer [RUN.bin] [options]
 
 With no arguments the main menu opens. Start game uses the last planet and region chosen.
-Generate planet opens the map with a fresh number. Continue resumes the newest compatible
+On the globe opens a planet to choose a region on. Continue resumes the newest compatible
 save. Load game lets you choose a save. The game shows any replay warnings before play.
 
 A game is played on a region of a small planet, which the planet's number (--seed) makes.
@@ -933,6 +936,7 @@ fn opening(a: &Args) -> live::Opening {
     let pictures = !a.views.is_empty() || a.shot.is_some() || a.describe.is_some() || a.class_map || a.shots.is_some();
     live::Opening {
         seed: a.seed,
+        save_every: None,
         advance: a.advance,
         load: a.load.clone(),
         save: a.save.clone(),
@@ -1302,6 +1306,11 @@ fn main() {
         diagnostics::watch_big();
     }
     let t_start = std::time::Instant::now();
+    // the threads that build a year's scenery off the frame (rayon's own pool) leave two of the
+    // machine's threads to the window's main and render threads, and stand ahead of the year's,
+    // which are behind them all (`scenery_ahead`)
+    let machine = isostate_core::threads::processors();
+    let _ = rayon::ThreadPoolBuilder::new().num_threads(machine.saturating_sub(2).max(1)).start_handler(|_| scenery_ahead()).build_global();
     console::take_words();
     // the planets of pieces of a globe are kept beside the saved games, unless the environment says where
     if std::env::var_os("ISOSTATE_GLOBE_CACHE").is_none_or(|d| d.is_empty()) && !saves::kept_aside() {
@@ -1647,9 +1656,13 @@ fn prepare(args: &Args, look: Option<Arc<Look>>) -> Result<Prepared, Stopped> {
     // (a game whose last year is played has none left to take any time)
     let left = r.ny.saturating_sub(r.filled);
     if live.is_some() && left > 0 {
-        // how long the game's years take at each of the clock's speeds, if nothing stops it
-        let speeds: Vec<String> = clock::SPEEDS.iter().map(|s| format!("{} ({}; {})", s.name, s.pace, clock::length_words(clock::crossing(left, s.rate)))).collect();
-        eprintln!("the clock's speeds, with how long the {} to {} would take: {}", clock::count(left, "year"), r.y0 + r.ny as i32 - 1, speeds.join(", "));
+        // the clock's speeds as asked, and no time for the years left: nothing is known yet of how
+        // long a year of this game takes to work out (a year of a full old country took 3 s about
+        // 1800 and 90 s about 1866 on a busy machine, 21 December 2026), so a crossing worked out
+        // from a button's pace promised minutes for what took hours. The line under the date says
+        // the pace reached once there is one (`clock::Reached`)
+        let speeds: Vec<String> = clock::SPEEDS.iter().map(|s| format!("{} (at most {})", s.name, s.pace)).collect();
+        eprintln!("the clock's speeds, {} to go to {}: {}; the line under the date says the pace reached, which is slower wherever a year takes longer to work out than the speed allows", clock::count(left, "year"), r.y0 + r.ny as i32 - 1, speeds.join(", "));
     }
     // a recorded run's map views, now its goods are known (a game's were checked before its island
     // was made, and are checked again against the goods it has)
@@ -1854,6 +1867,66 @@ fn prepare(args: &Args, look: Option<Arc<Look>>) -> Result<Prepared, Stopped> {
     })
 }
 
+/// The threads that build the year's scenery, off the frame (rayon's own pool and Bevy's async
+/// compute pool, which also works out the charts' series and the map views' ends), stay at the
+/// normal priority, ahead of the year's own, which stand behind (isostate_core::threads::behind).
+/// They stood behind with the year's for a morning, and on a busy machine the year's scenery then
+/// waited for the processor where the core had it: 0.15 s of the wood and heath's work took 1 to
+/// 23 s, and a whole year of 4.7 processor seconds a minute and more (docs/DEVLOG.md, 21 December
+/// 2026). `ISOSTATE_BEHIND=all` puts them behind as well, to measure against.
+fn scenery_ahead() {
+    if std::env::var("ISOSTATE_BEHIND").is_ok_and(|v| v == "all") {
+        isostate_core::threads::behind();
+    }
+}
+
+/// The engine's pools, as they come, but for the one that works off the frame (Bevy's async
+/// compute pool), whose threads are the scenery's (`scenery_ahead`), and the one the frame's own
+/// systems run on (its compute pool), whose threads are the window's (`window_ahead`).
+fn behind_pools() -> bevy::app::TaskPoolPlugin {
+    let mut o = bevy::app::TaskPoolOptions::default();
+    o.async_compute.on_thread_spawn = Some(std::sync::Arc::new(scenery_ahead));
+    o.compute.on_thread_spawn = Some(std::sync::Arc::new(window_ahead));
+    // as many threads in all as the processors the program may run on (`processors`)
+    o.max_total_threads = isostate_core::threads::processors();
+    bevy::app::TaskPoolPlugin { task_pool_options: o }
+}
+
+/// Put the thread this is called on ahead of the normal priority: the window's main thread, its
+/// render thread and the pool their systems run on. They do a frame's work and then wait, so
+/// ahead they take a processor at once when a frame is due and give it back within the frame,
+/// where at the normal priority they queued with every other program's threads for one. A
+/// frame of the game held up for one to eleven seconds while the main and the render thread
+/// had 0 to 110 ms of the processor in it: on a busy machine they waited, they did not work
+/// (docs/DEVLOG.md, 21 December 2026). `ISOSTATE_AHEAD=off` leaves them at the normal priority,
+/// to measure against. On Windows; elsewhere a program may not raise its own threads.
+fn window_ahead() {
+    if std::env::var("ISOSTATE_AHEAD").is_ok_and(|v| v == "off") {
+        return;
+    }
+    #[cfg(windows)]
+    {
+        // kernel32's own: THREAD_PRIORITY_ABOVE_NORMAL is 1
+        #[link(name = "kernel32")]
+        unsafe extern "system" {
+            fn GetCurrentThread() -> *mut std::ffi::c_void;
+            fn SetThreadPriority(thread: *mut std::ffi::c_void, priority: i32) -> i32;
+        }
+        // SAFETY: the calling thread's own pseudo-handle, and a priority the system knows
+        unsafe {
+            SetThreadPriority(GetCurrentThread(), 1);
+        }
+    }
+}
+
+/// The render thread put ahead (`window_ahead`), once, from its own schedule: an exclusive
+/// system runs on the thread that runs the schedule.
+fn render_ahead(_: &mut World, mut done: Local<bool>) {
+    if !std::mem::replace(&mut *done, true) {
+        window_ahead();
+    }
+}
+
 /// How the program begins: on the start page, or on a game made from its command line.
 enum Start {
     Page(start_page::Asked, std::time::Instant),
@@ -1863,6 +1936,7 @@ enum Start {
 /// The program's one window (or none, for pictures and scripts) and every
 /// state it goes through, run to its end; what it ends with.
 fn run(start: Start) -> i32 {
+    window_ahead();
     let mut app = App::new();
     let (headless, size, fps, measure) = match &start {
         Start::Page(asked, _) => {
@@ -1887,12 +1961,13 @@ fn run(start: Start) -> i32 {
         app.add_plugins(
             DefaultPlugins
                 .set(render)
+                .set(behind_pools())
                 .set(WindowPlugin { primary_window: None, exit_condition: ExitCondition::DontExit, ..default() })
                 .disable::<WinitPlugin>(),
         )
         .add_plugins(ScheduleRunnerPlugin::run_loop(wait));
     } else {
-        app.add_plugins(DefaultPlugins.set(render).set(WindowPlugin {
+        app.add_plugins(DefaultPlugins.set(render).set(behind_pools()).set(WindowPlugin {
             primary_window: Some(Window {
                 title: build_line(),
                 resolution: WindowResolution::new(size.0, size.1),
@@ -1907,6 +1982,9 @@ fn run(start: Start) -> i32 {
         window_memory::plugin(&mut app, if matches!(start, Start::Page(..)) { window_memory::Whose::Page } else { window_memory::Whose::Game });
         // the game's icon on the window's title bar and in Alt+Tab, on Windows (window_icon.rs)
         app.add_plugins(window_icon::plugin);
+    }
+    if let Some(render) = app.get_sub_app_mut(bevy::render::RenderApp) {
+        render.add_systems(bevy::render::Render, render_ahead.in_set(bevy::render::RenderSystems::Cleanup));
     }
     // fewer frames: a cap, fewer while nothing moves and while the window is behind (pace.rs; Lexi 109)
     // (a measure is of the frames as fast as they come: no cap, and nobody's hand to wait for)
@@ -1946,7 +2024,7 @@ fn run(start: Start) -> i32 {
         Start::Game(g) => (g.bare, g.measure.then(|| frames::measure_plan_of(&g.data, g.showing.is_some()))),
         Start::Page(..) => (false, None),
     };
-    program::game_part(&mut app, |app| game_plugins(app, script.is_some(), measure_plan, bare));
+    program::game_part(&mut app, |app| game_plugins(app, measure_plan, bare));
     game_resources(&mut app);
     let unsorted = program::unsorted(&app);
     if !unsorted.is_empty() {
@@ -1979,7 +2057,7 @@ fn run(start: Start) -> i32 {
 /// The game's plugins and systems, added inside `program::game_part`: they
 /// run only while a game is played, and what they do at startup is done as
 /// each game begins.
-fn game_plugins(app: &mut App, scripted: bool, measure_plan: Option<String>, bare: bool) {
+fn game_plugins(app: &mut App, measure_plan: Option<String>, bare: bool) {
     // the island's season held by hand, from the help card (season_hold.rs; Lexi 114)
     app.add_plugins(season_hold::plugin);
     app.add_systems(Update, tell_pace.after(advance_time));
@@ -2019,6 +2097,7 @@ fn game_plugins(app: &mut App, scripted: bool, measure_plan: Option<String>, bar
         .add_plugins(boats::plugin)
         .add_plugins(carts::plugin)
         .add_plugins(note::plugin)
+        .add_plugins(chronicle_page::plugin)
         .add_plugins(start_page::game_plugin)
         .add_plugins(window_memory::game_plugin)
         .add_systems(Startup, (setup_world, setup_ui, icons::setup).chain());
@@ -2042,8 +2121,9 @@ fn game_plugins(app: &mut App, scripted: bool, measure_plan: Option<String>, bar
     // a picture of each view, where the game is there to take pictures
     app.add_systems(Update, take_shot.after(toasts).run_if(resource_exists::<ShotPlan>));
     // the frame recorder (frames.rs): asked for by ISOSTATE_FRAMES, and kept as a meter with
-    // nothing written where a scripted run or ISOSTATE_TIMING will ask what the frames cost
-    frames::add(app, scripted || timing(), measure_plan);
+    // nothing written in every other run, so that a scripted run and ISOSTATE_TIMING can ask
+    // what the frames cost, and a game's long frames go in its log with what held them
+    frames::add(app, measure_plan);
     bare::add(app, bare);
     old_ground::add(app);
 }
@@ -2083,6 +2163,7 @@ fn game_resources(app: &mut App) {
     fresh::<carts::Roads>(app);
     fresh::<boats::BoatsOut>(app);
     fresh::<note::NoteLine>(app);
+    fresh::<chronicle_page::Chronicle>(app);
     fresh::<follow::Following>(app);
     fresh::<terrain::WaterClock>(app);
     fresh::<season_hold::SeasonHold>(app);
@@ -2264,13 +2345,18 @@ struct Begun {
 /// The game's beginning, from its command line or the saved game it goes on with; None where that
 /// cannot be read.
 fn begun(args: &Args, seed: u64) -> Option<Begun> {
-    if args.new {
+    // (`--load` is a game too, `args.new` with it: its beginning is in its file, not on the command line)
+    if args.new && args.load.is_none() {
         return Some(Begun { seed: args.seed, landfall: args.landfall, settled: args.settled, switches: args.switches, island: args.island.clone(), to: args.to });
     }
-    let path = match opening(args).keeping() {
-        live::Keeping::Named(p) => p,
-        live::Keeping::Session => saves::session(seed),
-        live::Keeping::Nowhere => return None,
+    // the saved game gone on with says how it was begun; where it is kept is another file, or none
+    // (21 December 2026: a game loaded with its old country Thin called itself "the land as it
+    // comes", read from the planet's session, which another game had written)
+    let path = match (&args.load, opening(args).keeping()) {
+        (Some(file), _) => std::path::PathBuf::from(file),
+        (None, live::Keeping::Named(p)) => p,
+        (None, live::Keeping::Session) => saves::session(seed),
+        (None, live::Keeping::Nowhere) => return None,
     };
     let (h, _) = isostate_core::state_file::read_head(std::path::Path::new(&path)).ok()?;
     Some(Begun::from_head(&h))
@@ -3218,10 +3304,18 @@ fn advance_time(time: Res<Time>, mut tl: ResMut<Timeline>, data: Res<Data>, game
         return;
     }
     // a live game runs into the first month still to come and waits inside it
-    // until that month arrives, and at December's end until the year does
+    // until that month arrives, and at December's end until the year does; where
+    // the speed asked cannot be kept it goes at the pace that reaches December's
+    // end as the year does, so that it rolls and does not stand (`YearWork::pace`)
     let end = (data.r.ny - 1) as f32;
-    let cap = if data.r.filled < data.r.ny { clock::frontier(data.latest(), live.map_or(11, |l| l.months)) } else { end };
-    tl.t = (tl.t + time.delta_secs() * tl.speed).min(cap);
+    let dt = time.delta_secs();
+    let on = tl.t + dt * tl.speed;
+    let (cap, to) = match live.as_deref() {
+        Some(l) if data.r.filled < data.r.ny => (clock::frontier(data.latest(), l.months), l.roll(tl.speed, tl.t, data.latest(), dt)),
+        None if data.r.filled < data.r.ny => (clock::frontier(data.latest(), 11), on),
+        _ => (end, on),
+    };
+    tl.t = to.min(cap);
     if tl.t >= end {
         tl.playing = false;
     }
@@ -3908,7 +4002,8 @@ fn toasts(
             let founded = e.kind == "town";
             toast.with_children(|q| {
                 q.spawn(text(f, &format!("{} \u{00b7} {}", kind_label(&e.kind), e.when), 13.0, kind_colour(&e.kind)));
-                q.spawn(text(f, &e.title, if founded { 23.0 } else { 18.0 }, INK));
+                let title = if e.kind == "hand" { ui::spoken(&e.title) } else { e.title.clone() };
+                q.spawn(text(f, &title, if founded { 23.0 } else { 18.0 }, INK));
                 if founded && e.cell.is_some_and(|c| c < r.n) {
                     q.spawn(text(f, "Click to go and see it.", 12.5, MUTED));
                 }

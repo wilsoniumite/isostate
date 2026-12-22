@@ -24,7 +24,7 @@ use crate::params::Params;
 use crate::rng;
 use crate::state::{Event, State};
 use crate::transport as tr;
-use crate::util::{argmax, argsort, bool_f, fmt_thousands_f0, pairwise_sum};
+use crate::util::{argmax, argsort, bool_f, fmt_pct, fmt_thousands_f0, pairwise_sum};
 use crate::world::site_context;
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -621,7 +621,7 @@ pub fn found_towns(st: &mut State, C: &Content, P: &Params, year: i64, events: &
             _ => "a market town",
         };
         let mut text = format!(
-            "The carts from this district to {} cost a good part of what its {} people earn. {name} grows up among them as {what}, with a market of its own.",
+            "The carts from this district to {} cost a good part of what its {} people earn. {name} grows up among them as {what}, with a market of its own. Nobody moves: the district's people are counted in {name}'s market area from now on.",
             st.town_name[donor],
             fmt_thousands_f0(people)
         );
@@ -654,8 +654,14 @@ pub fn found_towns(st: &mut State, C: &Content, P: &Params, year: i64, events: &
 ///
 /// What the district was used to goes with it: its prices (`prices_go_with_trade`),
 /// the wage its people were paid and what they earned last month.
-pub fn move_with_cells(st: &mut State, C: &Content, P: &Params) {
+///
+/// Returns each district that went from one standing town to another: the
+/// giver, the taker, the people and the squares (a new town's own district is
+/// told by its founding and left out), for `district_news`.
+pub fn move_with_cells(st: &mut State, C: &Content, P: &Params) -> Vec<(usize, usize, f64, usize)> {
     let (N, T) = (st.N, st.T_max);
+    let mut changed = Vec::new();
+    let mut squares = vec![0usize; T * T];
     let work = work_by_cell(st);
     let work_town = by_town(&st.prev_catch, &work, T);
     // moved[(i, j)]: labour on cells that left town i for town j
@@ -666,6 +672,7 @@ pub fn move_with_cells(st: &mut State, C: &Content, P: &Params) {
         let (i, j) = (st.prev_catch[c], st.catch[c]);
         if i >= 0 && j >= 0 && i != j && work[c] > 0.0 {
             moved[(i as usize, j as usize)] += work[c];
+            squares[i as usize * T + j as usize] += 1;
             any = true;
         }
     }
@@ -700,6 +707,9 @@ pub fn move_with_cells(st: &mut State, C: &Content, P: &Params) {
                 // (the rows move below, and the people are written from them)
                 let people = pop[i] * frac;
                 came[j] += people;
+                if !st.town_new[j] {
+                    changed.push((i, j, people, squares[i * T + j]));
+                }
                 earned[j] += people * wage[i];
                 for (v, was) in [(&mut st.hh_cash, &hh), (&mut st.lord_cash, &lord)] {
                     let cash = was[i].max(0.0) * frac;
@@ -753,6 +763,75 @@ pub fn move_with_cells(st: &mut State, C: &Content, P: &Params) {
         }
     }
     st.town_new.iter_mut().for_each(|v| *v = false);
+    changed
+}
+
+/// The news when a district changes its market town (`move_with_cells`): a
+/// road, a canal, a quay or a new town makes another market the cheaper, and
+/// the people of those squares trade there from the year's end. Nobody moves,
+/// but the giver's line on every chart falls by them, so the news says so
+/// where the move is a story by the chronicle's own measure: at least
+/// `chronicle::REDRAWN_SHARE` of the giver's people, and a thousandth of the
+/// region's (the floor the sailings' news has). One item for each pair of towns.
+/// Where in its year a district's change of market is dated: at the very end of December, after
+/// the last month's works (a berth finished in a month is dated at its middle, `sim::run_month`'s
+/// `ports::month`, so December's at 11.5 / 12).
+pub const DISTRICT_NEWS_AT: f64 = 11.9 / 12.0;
+
+pub fn district_news(st: &State, P: &Params, year: i64, changed: &[(usize, usize, f64, usize)], events: &mut Vec<Event>) {
+    let island = pairwise_sum(&st.pop);
+    for &(i, j, people, squares) in changed {
+        // the giver's people before the move: what it has now and what it gave
+        let had = st.pop[i] + people;
+        let floor = (crate::chronicle::REDRAWN_SHARE * had).max(0.001 * island);
+        if had <= 0.0 || people < floor {
+            continue;
+        }
+        let (from, to) = (&st.town_name[i], &st.town_name[j]);
+        let share = people / had;
+        let part = if share >= 0.45 {
+            "about half".to_string()
+        } else if share >= 0.3 {
+            "about a third".to_string()
+        } else if share >= 0.22 {
+            "about a quarter".to_string()
+        } else {
+            fmt_pct(share, 0)
+        };
+        let place = if squares == 1 { "one square".to_string() } else { format!("{} squares", fmt_thousands_f0(squares as f64)) };
+        let mut ev = Event::new(
+            // dated at the year's end, when the squares change market: after the quay, road or canal
+            // finished in the year that made the other market the cheaper, which is dated by its month
+            // (at 0.9, November, it listed before the December quay that caused it, 21 December 2026)
+            year as f64 + DISTRICT_NEWS_AT,
+            // as much a story as a founding, which is the same act (its weight)
+            "region",
+            0.6,
+            format!("{to} takes a district from {from}"),
+            format!(
+                "The cheaper way to market from {place} now runs to {to}, and their {} people buy and sell there. Nobody moves: {from}'s market area loses {part} of its people, and {to}'s grows by as many.",
+                fmt_thousands_f0(people)
+            ),
+        );
+        ev.town = Some(j);
+        ev.cell = Some(st.town_node[j]);
+        ev.why = crate::chronicle::why(
+            P,
+            "people whose squares changed their market town",
+            &format!("people of {from}'s market area who now trade at {to}"),
+            people,
+            floor,
+            Some(had),
+            format!(
+                "{} of {from}'s {} (it needs {} of them, and a thousandth of the region's {})",
+                fmt_thousands_f0(people),
+                fmt_thousands_f0(had),
+                fmt_pct(crate::chronicle::REDRAWN_SHARE, 0),
+                fmt_thousands_f0(island)
+            ),
+        );
+        events.push(ev);
+    }
 }
 
 /// The going price goes with the trade. A market's price for coal was made by

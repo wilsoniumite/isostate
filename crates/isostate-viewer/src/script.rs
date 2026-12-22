@@ -47,7 +47,8 @@
 //!                     outside tooltips, the news, help and the cards that
 //!                     open and close a game (docs/designs/screens.md: a term
 //!                     and a number on a panel, sentences in tooltips)
-//!     print[:NOTE]    print the clock and its date, the cards (the opening card
+//!     print[:NOTE]    print the clock and its date, the game and how it was
+//!                     begun (as a note says it), the cards (the opening card
 //!                     in its own words), the edits that wait for the year's
 //!                     turn, what scenery is on screen and
 //!                     what putting it there cost, the side panel's title and
@@ -142,7 +143,7 @@
 //!                     reach, price, made, wages, growth, residents, deposits,
 //!                     traffic, workers, market, methods, density, made_km2,
 //!                     made_head, trade, works, routes, migration, owners, cost,
-//!                     gap, makers, costs, good, or plain (and pill, the
+//!                     gap, income, makers, costs, good, or plain (and pill, the
 //!                     same) for the Plain map button
 //!     base:WORD       the base under the stack's rows: diorama, faded or paper
 //!     pin             pin the trail's place on the graph over the timeline
@@ -403,6 +404,9 @@ struct Tally {
     last_season: i32,
     /// start the clock again once a card that stopped it has gone
     resume: bool,
+    /// how long the clock stood, by the wall's clock, and when the counting began by it
+    stands: crate::clock::Stands,
+    real0: f64,
 }
 
 #[derive(Resource)]
@@ -607,7 +611,7 @@ fn parse(s: &str) -> Result<Vec<Step>, String> {
                 None => return Err(format!("{part}: bare takes on (the island alone, nothing of the interface drawn) or off")),
             },
             "chip" if arg.eq_ignore_ascii_case("pill") || crate::overlay::is_word(arg) && !arg.contains(':') && !arg.contains('+') => Step::Chip(arg.to_ascii_lowercase()),
-            "chip" => return Err(format!("{part}: the chips are rent, areas, reach, price, made, wages, growth, residents, deposits, traffic, workers, market, methods, density, made_km2, made_head, trade, works, routes, migration, owners, cost, gap, plain and pill")),
+            "chip" => return Err(format!("{part}: the chips are rent, areas, reach, price, made, wages, growth, residents, deposits, traffic, workers, market, methods, density, made_km2, made_head, trade, works, routes, migration, owners, cost, gap, income, plain and pill")),
             "search" if arg.eq_ignore_ascii_case("enter") => Step::Search(None),
             "search" => Step::Search(Some(arg.to_string())),
             "base" => Step::Base(match arg {
@@ -941,7 +945,15 @@ fn print_state(world: &mut World, note: &str) {
     let (tl, data) = (world.resource::<Timeline>(), world.resource::<Data>());
     let y0 = data.r.y0;
     let d = crate::clock::date(y0, tl.t);
-    let speed = crate::clock::speed_at(tl.speed).map_or(format!("{} years a second", tl.speed), |s| format!("{} ({})", s.name, s.pace));
+    // the speed asked, and where the simulation holds the clock back the pace reached, as the
+    // line under the date says it (21 December 2026: "Fastest (two years a second)" where a
+    // year took 90 s)
+    let reached = crate::clock::speed_at(tl.speed).filter(|s| tl.playing && !under.is_empty() && under != s.pace && under.contains("second"));
+    let speed = match (crate::clock::speed_at(tl.speed), reached) {
+        (Some(s), Some(_)) => format!("{} (asked {}, reached {under})", s.name, s.pace),
+        (Some(s), None) => format!("{} ({})", s.name, s.pace),
+        (None, _) => format!("{} years a second", tl.speed),
+    };
     let clock = format!("clock {:.3} ({} {}, {:.0}% through; the map is of {}), {} at {}", tl.t, crate::clock::MONTHS[d.month], d.year, d.part * 100.0, y0 + k as i32, if tl.playing { "playing" } else { "paused" }, speed);
     let live = world.get_resource::<Live>();
     let sim = format!(
@@ -958,6 +970,11 @@ fn print_state(world: &mut World, note: &str) {
     let ph = season(world);
     println!("script: {}{}; {}; date \"{}\"; season {:.3}", if note.is_empty() { String::new() } else { format!("[{note}] ") }, clock, sim, date, ph);
     println!("script:   {cards}");
+    // the game in a line, as a note says it: its planet and how it was begun (the half start's
+    // old country among its settings, where it is not England's)
+    if let Some(about) = world.get_resource::<crate::note::About>() {
+        println!("script:   the game: {}; begun {}", about.island, about.settings);
+    }
     if let Some(line) = world.get_resource::<crate::note::NoteLine>() {
         println!("script:   the note's line: {}{}", line.said(), line.last.as_ref().map(|p| format!("; the last note kept: {}", p.display())).unwrap_or_default());
     }
@@ -1313,10 +1330,20 @@ fn sample(world: &mut World, t: &mut Tally) {
             );
         }
     }
+    if t.frames > 0 && filled != t.last_filled {
+        if let Some(live) = world.get_resource::<Live>() {
+            println!("script:   a year came: its months took, in seconds, December's with the year's end: {}", live.work.said());
+        }
+    }
     (t.last_filled, t.last_built, t.last_months, t.last_season) = (filled, built, months, season_step);
     t.frames += 1;
     let step = stepping(world);
+    let real = world.resource::<Time<Real>>().elapsed_secs_f64();
+    if t.frames == 1 {
+        t.real0 = real;
+    }
     if world.resource::<Timeline>().playing {
+        t.stands.feed(real, now_t);
         t.playing += 1;
         t.stepping += step as u32;
         t.waited += (step && t.frames > 1 && now_t == t.last_t) as u32;
@@ -1372,6 +1399,15 @@ fn print_tally(world: &World, t: &Tally, secs: f32) {
         t.season_jump,
         t.dates.len(),
         t.dates.iter().take(14).cloned().collect::<Vec<_>>().join(", ") + if t.dates.len() > 14 { ", \u{2026}" } else { "" }
+    );
+    // the clock's stands: the most real time over a tenth of a month (`clock::Stands`)
+    let (real, went) = (world.resource::<Time<Real>>().elapsed_secs_f64() - t.real0, world.resource::<Timeline>().t - t.t0);
+    let y0 = world.resource::<Data>().r.y0;
+    println!(
+        "script:   the clock went {went:.2} years in {real:.1} s of real time; its longest stand was {:.2} s, in {}; by year: {}",
+        t.stands.longest.0,
+        crate::clock::month_year(crate::clock::date(y0, t.stands.longest.1)),
+        t.stands.by_year.iter().map(|(k, s)| format!("{} {s:.2}", y0 + *k as i32 + 1)).collect::<Vec<_>>().join(", ")
     );
     print_work(t);
 }
@@ -1469,11 +1505,16 @@ fn render_held(world: &mut World) {
     let report = world.get_resource::<bevy::render::renderer::RenderDevice>().and_then(|d| d.wgpu_device().generate_allocator_report());
     let gpu = report.as_ref().map(|r| (r.total_reserved_bytes, r.total_allocated_bytes));
     if let Some(r) = report.filter(|_| std::env::var_os("ISOSTATE_GPU_BLOCKS").is_some() && WANT_BLOCKS.swap(false, std::sync::atomic::Ordering::Relaxed)) {
-        let mut names: std::collections::BTreeMap<&str, usize> = Default::default();
+        // (by name, with their bytes, the largest first: what holds the graphics memory)
+        let mut names: std::collections::BTreeMap<&str, (usize, u64)> = Default::default();
         for a in &r.allocations {
-            *names.entry(a.name.as_str()).or_default() += 1;
+            let e = names.entry(a.name.as_str()).or_default();
+            e.0 += 1;
+            e.1 += a.size;
         }
-        eprintln!("gpu allocations by name: {names:?}");
+        let mut names: Vec<_> = names.into_iter().collect();
+        names.sort_by_key(|n| std::cmp::Reverse(n.1 .1));
+        eprintln!("gpu allocations by name: {}", names.iter().map(|(n, (k, b))| format!("{} x{k} {} MB", if n.is_empty() { "(unnamed)" } else { n }, b >> 20)).collect::<Vec<_>>().join("; "));
         let views: Vec<String> = world.query::<&bevy::render::view::ExtractedView>().iter(world).map(|v| format!("{:?}", v.retained_view_entity)).collect();
         eprintln!("views drawn: {}", views.join(", "));
         use bevy::render::render_phase::ViewBinnedRenderPhases;
@@ -1532,6 +1573,132 @@ fn held(world: &World) -> String {
         r.3,
         r.2
     ) + &gpu
+}
+
+/// What the largest things the window holds take, each counted as the bytes a copy of it asks
+/// the allocator for (`diagnostics::in_use`, before and after the copy): the run (the record of
+/// every year so far, its series and its maps) and the plots the scenery is built on. Other threads go on
+/// asking for memory meanwhile, so each is near and not exact. (A step of a script, with the
+/// clock stopped, where a copy of some hundreds of megabytes costs nobody a frame.)
+fn parts(world: &World) -> String {
+    let Some(data) = world.get_resource::<crate::Data>() else { return "no game".into() };
+    let size = |copy: &dyn Fn() -> Box<dyn std::any::Any>| {
+        let before = crate::diagnostics::in_use();
+        let c = copy();
+        let after = crate::diagnostics::in_use();
+        drop(c);
+        mb(Some(after.saturating_sub(before)))
+    };
+    let r = size(&|| Box::new((*data.r).clone()));
+    let slots = size(&|| Box::new((*data.slots).clone()));
+    format!("the run {r} ({} years of {}), the plots {slots}", data.r.filled, data.r.ny)
+}
+
+/// What the window's own large owners hold, each by copying it and counting what the copy asked
+/// for (`diagnostics::in_use`; a copy's lists are as long as they are, so the room a list keeps
+/// past its length is not counted), the largest first: the run by its large fields, the plots,
+/// the ground, the months' figures, and the meshes and pictures in hand. Other threads ask for
+/// memory meanwhile, so each is near and not exact. For `memory` with `ISOSTATE_OWNERS` set
+/// (docs/designs/memory.md); the clock should stand still.
+fn owners(world: &World) -> String {
+    fn size(copy: &dyn Fn() -> Box<dyn std::any::Any>) -> u64 {
+        let before = crate::diagnostics::in_use();
+        let c = copy();
+        let after = crate::diagnostics::in_use();
+        drop(c);
+        after.saturating_sub(before)
+    }
+    let mut out: Vec<(String, u64)> = Vec::new();
+    if let Some(data) = world.get_resource::<crate::Data>() {
+        let r = &*data.r;
+        let mut run: Vec<(&str, u64)> = vec![
+            ("header", size(&|| Box::new(r.header.clone()))),
+            ("layers", size(&|| Box::new((r.use_.clone(), r.inten.clone(), r.trans.clone(), r.catch.clone(), r.rent.clone(), r.dist.clone(), r.mix_a.clone(), r.mix_b.clone(), r.mix_s.clone())))),
+            ("towns' ground", size(&|| Box::new((r.built.clone(), r.res.clone(), r.works.clone())))),
+            ("towns", size(&|| Box::new((r.town_active.clone(), r.town_pop.clone(), r.town_urban.clone(), r.town_wage.clone(), r.town_living.clone())))),
+            ("works", size(&|| Box::new((r.firm_first.clone(), r.firm_len.clone(), r.firm_off.clone(), r.firm_k.clone(), r.workings.clone())))),
+            ("series", size(&|| Box::new((r.series.clone(), r.series_names.clone())))),
+            ("land", size(&|| Box::new((r.elev.clone(), r.terrain.clone(), r.river.clone(), r.down.clone())))),
+            ("holds", size(&|| Box::new(r.holds.clone()))),
+            ("builds", size(&|| Box::new(r.builds.clone()))),
+            ("traffic", size(&|| Box::new(r.traffic.clone()))),
+            ("goods", size(&|| Box::new(r.goods.clone()))),
+            ("wages", size(&|| Box::new(r.wages.clone()))),
+        ];
+        run.sort_by_key(|p| std::cmp::Reverse(p.1));
+        let total: u64 = run.iter().map(|p| p.1).sum();
+        out.push((format!("the run ({} years of {}: {})", r.filled, r.ny, run.iter().filter(|p| p.1 >= 1 << 20).map(|(n, b)| format!("{n} {}", mb(Some(*b)))).collect::<Vec<_>>().join(", ")), total));
+        out.push(("the plots".into(), size(&|| Box::new((*data.slots).clone()))));
+        out.push(("the run's land".into(), r.land.as_ref().map_or(0, |l| size(&|| Box::new((**l).clone())))));
+    }
+    if let Some(m) = world.get_resource::<crate::live::Months>() {
+        out.push(("the months".into(), m.bytes()));
+    }
+    if let Some(meshes) = world.get_resource::<Assets<Mesh>>() {
+        // (a mesh handed to the renderer alone keeps nothing here: its bytes are the renderer's)
+        let bytes: usize = meshes.iter().map(|(_, m)| m.try_attributes().map_or(0, |a| a.map(|(_, v)| v.get_bytes().len()).sum::<usize>()) + m.try_indices_option().ok().flatten().map_or(0, |i| i.len() * 4)).sum();
+        out.push((format!("{} meshes in hand", meshes.len()), bytes as u64));
+    }
+    if let Some(images) = world.get_resource::<Assets<Image>>() {
+        let bytes: usize = images.iter().map(|(_, i)| i.data.as_ref().map_or(0, |d| d.len())).sum();
+        out.push((format!("{} pictures in hand", images.len()), bytes as u64));
+    }
+    out.sort_by_key(|p| std::cmp::Reverse(p.1));
+    let named: u64 = out.iter().map(|p| p.1).sum();
+    format!("{} named of {} in use: {}{}", mb(Some(named)), mb(Some(crate::diagnostics::in_use())), out.iter().map(|(n, b)| format!("{n} {}", mb(Some(*b)))).collect::<Vec<_>>().join("; "), graphics(world))
+}
+
+/// What the graphics hold, as the pictures and meshes say of themselves: each
+/// picture by its size and kind, as the card is given it (its mip levels and
+/// layers counted), whether or not a copy is kept in hand, the largest kinds
+/// first; and the meshes by their make (what each vertex carries), with their
+/// vertices and bytes, of those whose bytes are still in hand. What the driver
+/// keeps beside them is not seen here (docs/designs/memory.md, "The graphics").
+fn graphics(world: &World) -> String {
+    let mut out = String::new();
+    if let Some(images) = world.get_resource::<Assets<Image>>() {
+        let mut by: std::collections::BTreeMap<(u32, u32, u32, String), (usize, u64)> = Default::default();
+        for (_, i) in images.iter() {
+            let d = &i.texture_descriptor;
+            let texel = d.format.block_copy_size(None).unwrap_or(4) as u64;
+            let mut bytes = 0u64;
+            for level in 0..d.mip_level_count.max(1) {
+                bytes += ((d.size.width >> level).max(1) as u64) * ((d.size.height >> level).max(1) as u64) * texel;
+            }
+            bytes *= d.size.depth_or_array_layers.max(1) as u64;
+            let e = by.entry((d.size.width, d.size.height, d.size.depth_or_array_layers, format!("{:?}{}", d.format, if i.data.is_some() { "" } else { ", none in hand" }))).or_default();
+            e.0 += 1;
+            e.1 += bytes;
+        }
+        let total: u64 = by.values().map(|v| v.1).sum();
+        let mut v: Vec<_> = by.into_iter().collect();
+        v.sort_by_key(|p| std::cmp::Reverse(p.1 .1));
+        out += &format!("; pictures on the card {} ({})", mb(Some(total)), v.iter().take(8).map(|((w, h, l, f), (n, b))| format!("{n} of {w}x{h}x{l} {f} {}", mb(Some(*b)))).collect::<Vec<_>>().join(", "));
+    }
+    if let Some(meshes) = world.get_resource::<Assets<Mesh>>() {
+        let mut by: std::collections::BTreeMap<String, (usize, usize, u64)> = Default::default();
+        let mut gone = 0;
+        for (_, m) in meshes.iter() {
+            let Ok(attrs) = m.try_attributes() else {
+                gone += 1;
+                continue;
+            };
+            let (mut names, mut bytes) = (Vec::new(), 0usize);
+            for (a, v) in attrs {
+                names.push(a.name.trim_start_matches("Vertex_").to_string());
+                bytes += v.get_bytes().len();
+            }
+            bytes += m.try_indices_option().ok().flatten().map_or(0, |i| i.len() * 4);
+            let e = by.entry(names.join("+")).or_default();
+            e.0 += 1;
+            e.1 += m.count_vertices();
+            e.2 += bytes as u64;
+        }
+        let mut v: Vec<_> = by.into_iter().collect();
+        v.sort_by_key(|p| std::cmp::Reverse(p.1 .2));
+        out += &format!("; meshes by make, {gone} handed to the card alone ({})", v.iter().take(6).map(|(k, (n, vx, b))| format!("{n} of {k}, {vx} vertices, {}", mb(Some(*b)))).collect::<Vec<_>>().join(", "));
+    }
+    out
 }
 
 /// Whether the program stands at the start page, with nothing left of the game being saved.
@@ -1770,7 +1937,7 @@ fn step(world: &mut World, sc: &mut Script) {
             Step::Back => {
                 // the tray's chip, as a player presses it (take_back.rs: it stops the clock and sends the
                 // order once no month is on its way); with nothing to take back the tray has no chip
-                let has = world.get_resource::<Live>().is_some_and(|l| crate::take_back::tray_line(&l.standing).is_some());
+                let has = world.get_resource::<Live>().is_some_and(|l| crate::take_back::last_edit(&l.standing).is_some());
                 if !has {
                     println!("script: no take back: the tray has no {} chip, since there is nothing to take back (no edit since the window opened, or the last was taken back already)", crate::take_back::TRAY_CHIP);
                 } else {
@@ -1862,6 +2029,10 @@ fn step(world: &mut World, sc: &mut Script) {
                 WANT_BLOCKS.store(true, std::sync::atomic::Ordering::Relaxed);
                 let (held, taken) = crate::diagnostics::memory();
                 println!("script: memory{}: {} held, {} taken; {}", if note.is_empty() { String::new() } else { format!(" ({note})") }, mb(held), mb(taken), self::held(world));
+                println!("script: memory, in parts: {}", parts(world));
+                if std::env::var_os("ISOSTATE_OWNERS").is_some() {
+                    println!("script: owners{}: {}", if note.is_empty() { String::new() } else { format!(" ({note})") }, owners(world));
+                }
             }
             Step::Rounds(n) => {
                 if !sc.begun {
@@ -2480,8 +2651,8 @@ mod tests {
         assert_eq!(parse("key:Shift+Nope").err().unwrap(), "key:Shift+Nope: no key called Nope");
         assert_eq!(parse("key:Ctrl+Z;key:ctrl+shift+z;key:Home;key:Delete").unwrap(), [Step::Ctrl(KeyCode::KeyZ, false), Step::Ctrl(KeyCode::KeyZ, true), Step::Key(KeyCode::Home, false), Step::Key(KeyCode::Delete, false)]);
         assert_eq!(parse("wait:long").err().unwrap(), "wait:long: the seconds must be a number");
-        assert_eq!(parse("chip:rents").err().unwrap(), "chip:rents: the chips are rent, areas, reach, price, made, wages, growth, residents, deposits, traffic, workers, market, methods, density, made_km2, made_head, trade, works, routes, migration, owners, cost, gap, plain and pill");
-        assert_eq!(parse("chip:price:coal").err().unwrap(), "chip:price:coal: the chips are rent, areas, reach, price, made, wages, growth, residents, deposits, traffic, workers, market, methods, density, made_km2, made_head, trade, works, routes, migration, owners, cost, gap, plain and pill");
+        assert_eq!(parse("chip:rents").err().unwrap(), "chip:rents: the chips are rent, areas, reach, price, made, wages, growth, residents, deposits, traffic, workers, market, methods, density, made_km2, made_head, trade, works, routes, migration, owners, cost, gap, income, plain and pill");
+        assert_eq!(parse("chip:price:coal").err().unwrap(), "chip:price:coal: the chips are rent, areas, reach, price, made, wages, growth, residents, deposits, traffic, workers, market, methods, density, made_km2, made_head, trade, works, routes, migration, owners, cost, gap, income, plain and pill");
         assert_eq!(parse("range:ever").err().unwrap(), "range:ever: range:year, range:30 or range:all");
         assert_eq!(parse("scale:even;scale:ratio").unwrap(), [Step::Scale(true), Step::Scale(false)]);
         assert_eq!(parse("scale:log").err().unwrap(), "scale:log: scale:even or scale:ratio");

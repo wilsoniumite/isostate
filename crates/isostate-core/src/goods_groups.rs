@@ -482,12 +482,15 @@ pub fn parts(key: &Key, makers: &Makers, b: &Books, _spread: f64) -> Vec<Parts> 
 /// None if the run keeps no such year.
 pub fn with_books<R>(C: &Content, h: &crate::accounts::Hist, k: usize, f: impl FnOnce(&Makers, &Books) -> R) -> Option<R> {
     let (G, M, NS) = (C.G, C.M, C.NS);
-    if k >= h.n || G == 0 || h.goods.len() % (h.n * G * KG) != 0 {
+    if k >= h.n || G == 0 || h.goods.len % (G * KG) != 0 {
         return None;
     }
-    let slots = h.goods.len() / (h.n * G * KG);
-    let cut = |v: &[f32], row: usize| v.get(k * slots * row..(k + 1) * slots * row).map(|s| s.to_vec());
-    let (goods, methods, land) = (cut(&h.goods, G * KG)?, cut(&h.methods, M * KM)?, cut(&h.land, NS * KL)?);
+    let slots = h.slots(G);
+    let land = h.land.get(k * slots * NS * KL..(k + 1) * slots * NS * KL)?;
+    let (goods, methods) = (h.goods_of(k)?, h.methods_of(k)?);
+    if methods.len() != slots * M * KM {
+        return None;
+    }
     let (a, b) = (*h.use_off.get(k)? as usize, *h.use_off.get(k + 1)? as usize);
     let uses: Vec<(u32, u32, u32, f32, f32)> = h.uses.get(a..b)?.iter().map(|u| (u.town as u32, u.method as u32, u.good as u32, u.used, u.burnt)).collect();
     let makers = Makers { method_out: &C.method_out, sector_good: &C.sector_good };
@@ -638,6 +641,34 @@ pub struct Card {
     /// Methods making the set's goods that some town knows and none used this
     /// year; None where what the towns know was not given.
     pub possible: Option<Vec<usize>>,
+    /// What a unit costs the works that make the good now (`inspect.rs` puts it in, from the
+    /// year's line): for a good alone, in the last year the books closed. The books of an
+    /// earlier year do not hold it, and nor does a recording.
+    pub unit_cost: Option<UnitCost>,
+}
+
+/// What a unit of a good costs the works that make it (`line::Was::cost_year`, the mean of
+/// about a year that a plan reads), each works weighted by what it made in the last closed year.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct UnitCost {
+    pub mean: f64,
+    /// each town's works': (town, cost, made), the town that made most first
+    pub towns: Vec<(usize, f64, f64)>,
+}
+
+impl UnitCost {
+    /// From each works' town, cost a unit and output; None where no works both made the good and has a cost.
+    pub fn of(works: impl Iterator<Item = (usize, f64, f64)>) -> Option<UnitCost> {
+        let mut by: std::collections::BTreeMap<usize, (f64, f64)> = Default::default();
+        for (t, cost, made) in works.filter(|w| w.1.is_finite() && w.1 > 0.0 && w.2 > 0.0) {
+            let e = by.entry(t).or_default();
+            *e = (e.0 + cost * made, e.1 + made);
+        }
+        let (worth, made) = by.values().fold((0.0, 0.0), |a, v| (a.0 + v.0, a.1 + v.1));
+        let mut towns: Vec<_> = by.into_iter().map(|(t, (w, q))| (t, w / q, q)).collect();
+        towns.sort_by(|a, b| b.2.total_cmp(&a.2).then(a.0.cmp(&b.0)));
+        (made > 0.0).then(|| UnitCost { mean: worth / made, towns })
+    }
 }
 
 impl Card {
@@ -887,14 +918,16 @@ pub fn methods_known(k: usize, towns: usize, ideas: usize, methods: usize, activ
 /// some active town knows of each method; None if the run keeps no such year.
 pub fn card_of_books(key: &Key, C: &Content, h: &crate::accounts::Hist, k: usize, set: Set, spread: f64, known: Option<&[bool]>) -> Option<Card> {
     let (G, M, NS) = (C.G, C.M, C.NS);
-    if k >= h.n || G == 0 || h.goods.len() % (h.n * G * KG) != 0 || set.goods(key).is_empty() {
+    if k >= h.n || G == 0 || h.goods.len % (G * KG) != 0 || set.goods(key).is_empty() {
         return None;
     }
-    let slots = h.goods.len() / (h.n * G * KG);
-    fn cut(v: &[f32], k: usize, row: usize) -> Option<&[f32]> {
-        v.get(k * row..(k + 1) * row)
+    let slots = h.slots(G);
+    let land = h.land.get(k * slots * NS * KL..(k + 1) * slots * NS * KL)?;
+    let (goods, methods) = (h.goods_of(k)?, h.methods_of(k)?);
+    if methods.len() != slots * M * KM {
+        return None;
     }
-    let (goods, methods, land) = (cut(&h.goods, k, slots * G * KG)?, cut(&h.methods, k, slots * M * KM)?, cut(&h.land, k, slots * NS * KL)?);
+    let (goods, methods) = (&goods[..], &methods[..]);
     let rows = |off: &[u32]| -> Option<std::ops::Range<usize>> { Some(*off.get(k)? as usize..*off.get(k + 1)? as usize) };
     let uses = h.uses.get(rows(&h.use_off)?)?;
     let trade = h.trade.get(rows(&h.trade_off)?)?;
