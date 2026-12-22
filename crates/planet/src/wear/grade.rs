@@ -104,6 +104,8 @@ base::givens! { pub(crate) GIVENS:
     /// metre of the root of its catchment. Measured values run from 1e-7 to 1e-5 a year;
     /// this one leaves of a range of granite, which is ten times slower, hills after two ages.
     CUTS_SHALE = 2.0, "a million years", Chosen, "within Stock and Montgomery 1999, and Harel, Mudd and Attal 2016; the age of the Appalachians and the Urals";
+    /// The paces measured in rivers lie much further apart than the ranks in the facts, which stand for slopes and coasts too: granite and gneiss are cut a hundred times more slowly than mudstone. A hard rock's pace is its rank to this power.
+    HARD_HOLDS = 1.5, "power", Unchecked, "Stock and Montgomery 1999: 1e-7 to 1e-6 for granite and gneiss, 1e-5 and more for soft rock";
     /// How readily loose ground wears, beside shale at 1.
     LOOSE_WEARS = 4.0, "ratio", Chosen, "gravel and silt under the same law";
     /// Slope at which a brook that drains one square kilometre of loose ground is graded.
@@ -134,7 +136,8 @@ pub(crate) fn behaves(wears: f64, pace: f64) -> (f32, f32, f32) {
     // One in loose ground, twice that in granite.
     let steep = GRADE.value * (1.0 + hard) / (1.0 + 1.0 / maths::sqrt(LOOSE_WEARS.value));
     let stands = 0.25 + 0.2 * hard;
-    ((CUTS_SHALE.value * pace * wears) as f32, steep as f32, stands as f32)
+    let quick = if wears < 1.0 { maths::pow(wears, HARD_HOLDS.value) } else { wears };
+    ((CUTS_SHALE.value * pace * quick) as f32, steep as f32, stands as f32)
 }
 
 /// What stays the same for all rivers of the planet through one step.
