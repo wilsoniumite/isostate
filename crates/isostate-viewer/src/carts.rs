@@ -779,10 +779,15 @@ mod tests {
         let r = crate::live::played_at_stage(1, 150, 1).expect("the game starts");
         let g = world::build_ground(&r);
         let cen = network::centres(&r);
-        for all in [true, false] {
+        // (And a third time as the game draws them, by what they carry (`network::ROAD_CARRIES`,
+        // 21 December 2026): on the tests' small land that may leave no round at all, so there the
+        // checks hold for whatever carts there are.)
+        for (all, worn, rounds, crossed) in [(true, false, 4, 3), (false, true, 4, 3), (false, false, 0, 0)] {
             network::ALL_IN_TEST.with(|a| a.set(all));
-            keep_to_their_roads(&r, &g, &cen, 4);
+            network::WORN_IN_TEST.with(|a| a.set(worn));
+            keep_to_their_roads(&r, &g, &cen, rounds, crossed);
             network::ALL_IN_TEST.with(|a| a.set(false));
+            network::WORN_IN_TEST.with(|a| a.set(false));
         }
     }
 
@@ -935,7 +940,7 @@ mod tests {
         assert!(calm < 2.0, "a frame of the carts and the open Traffic view, laid, took {calm} ms");
     }
 
-    fn keep_to_their_roads(r: &Replay, g: &Ground, cen: &[(f32, f32)], least_rounds: usize) {
+    fn keep_to_their_roads(r: &Replay, g: &Ground, cen: &[(f32, f32)], least_rounds: usize, least_crossed: usize) {
         let mut crossed = 0;
         for year in [1800, 1850, 1900] {
             let k = (year - r.y0) as usize;
@@ -969,6 +974,6 @@ mod tests {
         // carters' rounds of the three years cross 4; 4 until the crops landed, 20 December
         // 2026; the count only makes sure the checks above saw carts on bridges, and is a
         // guard, not a measure)
-        assert!(crossed >= 3, "the carts cross only {crossed} bridges in the three years");
+        assert!(crossed >= least_crossed, "the carts cross only {crossed} bridges in the three years");
     }
 }

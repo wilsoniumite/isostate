@@ -1672,6 +1672,8 @@ thread_local! {
     /// In a test: draw every road by `road_segments`' rule, as before the
     /// roads the carts wore (as `ISOSTATE_WORN=off` does for a run).
     pub static ALL_IN_TEST: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+    /// In a test: draw every link the carts wore as a road, whatever it carries now (`worn_links`).
+    pub static WORN_IN_TEST: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
 }
 
 /// Whether the roads are drawn by wear (`drawn_links`): unless
@@ -1687,7 +1689,7 @@ pub fn by_wear() -> bool {
 /// whatever it carries, and so is a link with both its ends on town ground, where it is a street.
 pub fn drawn_links(r: &Replay, worn: &Worn, k: usize) -> Vec<(usize, usize, u8)> {
     let mut links = worn_links(r, worn, k);
-    if !r.traffic.kept() || k >= r.filled.min(r.ny) || !by_wear() {
+    if !r.traffic.kept() || k >= r.filled.min(r.ny) || !by_wear() || WORN_IN_TEST.with(|a| a.get()) {
         return links;
     }
     let tr = &r.trans[k * r.n..(k + 1) * r.n];
