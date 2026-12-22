@@ -494,7 +494,7 @@ impl Town {
         };
         self.kin.retain(|(_, n)| *n >= 1.0);
         let room = self.shelf.rent * 12.0;
-        let least_room: f64 = ctx.kit.room.map_or(0.0, |r| self.shelf.aisles[r].least * ctx.kit.wants[r].least);
+        let least_room: f64 = ctx.kit.room.map_or(0.0, |r| self.shelf.least_costs(ctx.kit, r));
         self.face = Face {
             alive: town.gone.is_none(),
             harbour: town.harbour,
@@ -520,7 +520,7 @@ impl Town {
 
     /// Pounds a year for the least of everything but a room, for so many grown people.
     pub fn bare_goods(&self, ctx: &Ctx) -> f64 {
-        let room = ctx.kit.room.map_or(0.0, |r| self.shelf.aisles[r].least * ctx.kit.wants[r].least);
+        let room = ctx.kit.room.map_or(0.0, |r| self.shelf.least_costs(ctx.kit, r));
         (self.shelf.bare - room).max(0.0)
     }
 }

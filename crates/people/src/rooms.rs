@@ -79,7 +79,7 @@ pub(crate) fn look_for(ctx: &Ctx, town: &Town, groups: &[Group], tray: &mut Tray
         let mut asked = 0.0;
         for (n, rung) in RUNGS.iter().enumerate() {
             let price = rent * rung;
-            let (u, more) = units(want, now, g.ln_worth, false, price * 12.0, maths::ln(price * 12.0));
+            let (u, more) = units(want, now, g.ln_worth, false, shelf.needs(kit, room, price * 12.0), price * 12.0, maths::ln(price * 12.0));
             let gap = (u + more - have).max(0.0);
             // Whoever has a roof fills half of the gap and looks again. A tenth of a room is
             // not worth moving for.

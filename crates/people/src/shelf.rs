@@ -88,6 +88,9 @@ pub(crate) struct Shelf {
     pub rent: f64,
     /// Pounds a year for the least a grown person can live on here, room and all.
     pub bare: f64,
+    /// What a pound is worth to somebody who has only just enough to eat: a unit of food at the
+    /// least a body can live on, by its price. Nought where there is no food for sale.
+    pub edge: f64,
 }
 
 /// What a household would take of one good at each of four prices. Worked out once for the
@@ -306,7 +309,23 @@ impl Shelf {
             };
             a.ln_more = if a.more > 0.0 { maths::ln(a.more) } else { 0.0 };
         }
-        self.bare = self.aisles.iter().zip(&kit.wants).map(|(a, w)| w.least * a.cold * a.least).sum();
+        self.edge = kit.food.map_or(0.0, |w| if self.aisles[w].least > 0.0 { kit.wants[w].at_least / self.aisles[w].least } else { 0.0 });
+        self.bare = (0..kit.wants.len()).map(|w| self.least_costs(kit, w)).sum();
+    }
+
+    /// Would somebody with only just enough to eat still give so much for a unit of this? Nobody
+    /// goes without bread for a coat, whatever a coat costs: above that price the least of a
+    /// want is no need any more, and people do without, as far as they do not have plenty.
+    pub fn needs(&self, kit: &Kit, want: usize, unit: f64) -> bool {
+        Some(want) == kit.food || unit * self.edge <= kit.wants[want].at_least
+    }
+
+    /// Pounds a year for the least of one want for a grown person here. Of what is dearer than
+    /// anybody hungry would pay, only what they would pay is counted.
+    pub fn least_costs(&self, kit: &Kit, want: usize) -> f64 {
+        let (a, w) = (&self.aisles[want], &kit.wants[want]);
+        let unit = if self.needs(kit, want, a.least) { a.least } else { w.at_least / self.edge };
+        w.least * a.cold * unit
     }
 
     /// Once a week: how often each good is worth a trip, and what a stove would save.

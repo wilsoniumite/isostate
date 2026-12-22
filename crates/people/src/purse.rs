@@ -129,10 +129,14 @@ pub(crate) fn heads(ctx: &Ctx, town: &Town, g: &mut Group) {
 }
 
 /// Units a year of one want at a price: the least, bought in its cheapest form, and what is
-/// bought beyond it. `least` and `ln_more` say what a unit of each costs.
-pub(crate) fn units(want: &WantKit, now: &WantNow, ln_worth: f64, poor: bool, least: f64, ln_more: f64) -> (f64, f64) {
+/// bought beyond it. `least` and `ln_more` say what a unit of each costs, and `needed` whether
+/// the least of it is a need at that price ([`crate::shelf::Shelf::needs`]).
+pub(crate) fn units(want: &WantKit, now: &WantNow, ln_worth: f64, poor: bool, needed: bool, least: f64, ln_more: f64) -> (f64, f64) {
     let heads = now.heads as f64;
-    let need = want.least * heads;
+    let need = if needed { want.least * heads } else { 0.0 };
+    if poor && want.least > 0.0 && !needed {
+        return (0.0, 0.0);
+    }
     let all = want.enough * heads * want.share(ln_worth + ln_more + want.scale);
     if poor && need > 0.0 {
         // Not enough for the least of everything: as much as was set aside for this buys.
@@ -193,7 +197,7 @@ fn set_worth(ctx: &Ctx, town: &Town, g: &mut Group, spend: f64) {
     let open = |w: usize| Some(w) != kit.room && shelf.aisles[w].open();
     let ln_dear = |now: &WantNow| maths::ln((now.dear as f64).max(1e-6));
     // The least of everything, in the order in which it is needed.
-    let mut order: Vec<usize> = (0..kit.wants.len()).filter(|&w| kit.wants[w].least > 0.0 && open(w)).collect();
+    let mut order: Vec<usize> = (0..kit.wants.len()).filter(|&w| kit.wants[w].least > 0.0 && open(w) && shelf.needs(kit, w, shelf.aisles[w].least)).collect();
     order.sort_by_key(|&w| (kit.wants[w].order, w));
     let costs = |now: &WantNow, w: usize| kit.wants[w].least * now.heads as f64 * shelf.aisles[w].least * now.dear.max(1.0) as f64;
     let least: f64 = order.iter().map(|&w| costs(&g.wants[w], w)).sum();
@@ -204,6 +208,7 @@ fn set_worth(ctx: &Ctx, town: &Town, g: &mut Group, spend: f64) {
     g.poor = least > 0.0 && left <= least;
     let target = if g.poor {
         let mut coin = left.max(0.0);
+        g.wants.iter_mut().for_each(|w| w.coin = 0.0);
         for &w in &order {
             let c = costs(&g.wants[w], w).min(coin);
             g.wants[w].coin = c as f32;
@@ -216,7 +221,7 @@ fn set_worth(ctx: &Ctx, town: &Town, g: &mut Group, spend: f64) {
                 .filter(|&w| open(w))
                 .map(|w| {
                     let (a, now) = (&shelf.aisles[w], &g.wants[w]);
-                    let (u, more) = units(&kit.wants[w], now, ln_worth, false, a.least, a.ln_more + ln_dear(now));
+                    let (u, more) = units(&kit.wants[w], now, ln_worth, false, shelf.needs(kit, w, a.least), a.least, a.ln_more + ln_dear(now));
                     u * a.least * now.dear.max(1.0) as f64 + more * a.more * now.dear as f64
                 })
                 .sum()
@@ -236,7 +241,7 @@ fn set_worth(ctx: &Ctx, town: &Town, g: &mut Group, spend: f64) {
         let a = &shelf.aisles[w];
         let now = &mut g.wants[w];
         now.plan = if a.open() {
-            let (u, more) = units(&kit.wants[w], now, g.ln_worth, g.poor && Some(w) != kit.room, a.least * now.dear.max(1.0) as f64, a.ln_more + ln_dear(now));
+            let (u, more) = units(&kit.wants[w], now, g.ln_worth, g.poor && Some(w) != kit.room, shelf.needs(kit, w, a.least), a.least * now.dear.max(1.0) as f64, a.ln_more + ln_dear(now));
             (u + more) as f32
         } else {
             0.0

@@ -98,7 +98,8 @@ fn wanted(ctx: &Ctx, town: &Town, g: &Group, h: usize, steps: &Steps, have: f64)
         let weeks = if k.fresh || k.lasts > 0.0 { 0.0 } else { larder_weeks(ctx, town, g, h) };
         let short = if want.least > 0.0 && now.plan > 0.0 { (1.0 - (now.had / now.plan) as f64).clamp(0.0, 1.0) } else { 0.0 };
         for n in 0..4 {
-            let (least, more) = units(want, now, g.ln_worth, g.poor, steps.least[n] * now.dear.max(1.0) as f64, steps.ln_more[n] + ln_dear);
+            let needed = shelf.needs(kit, w, steps.least[n]);
+            let (least, more) = units(want, now, g.ln_worth, g.poor, needed, steps.least[n] * now.dear.max(1.0) as f64, steps.ln_more[n] + ln_dear);
             let of_least = steps.share_least(n, open, now.miss_least as f64);
             let of_more = steps.share(n, open, now.miss as f64);
             let a_year = (least * of_least + more * of_more) * (1.0 + short) / gives;
