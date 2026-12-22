@@ -18,14 +18,16 @@ The core keeps the course of every link that is drawn above; the view then sorts
 - from `PATH_CARRIES`, a **path**: a thin line, no carts, drawn only while the camera is within `PATHS_FROM` cells of what it looks at (`year::show_near`);
 - under that, nothing. The course and the wear are kept, so the road is back when its traffic is.
 
+What has become a road or a path stays one until it carries under half its bound (`ROAD_KEEPS`, `PATH_KEEPS`; `stays` reads it back from the year shown), so a link whose load goes up and down about a bound does not come and go. Farms and hedgerow trees keep clear of every worn link, drawn or not, so none comes or goes with a link's traffic; a farm's lane runs to a road that is drawn. A way out of a town that goes on as a path is still the town's own street among its houses (`kept.rs`).
+
 A road that ends off town ground narrows over its last `TAPER` to a path's width (`road_ends`, `tapered`): its load begins there, a little from each field. A trunk road, a bypass and a street between two squares of town ground are always roads. The two loads are the core's own for a track first trodden and a road made good (`road_thresholds`, 1,500 and 40,000); 20,000 and 12,000 were tried for the road and left the country between towns nearly as full as before. Nothing in the core reads any of this, and the Traffic view still shows every worn link (`worn_links`).
 
-| planet 7 / planet 12, half settled | 1750 | 1800 | 1850 | 1950 (planet 12) |
+| planet 7 / planet 12, half settled | 1750 | 1800 (drawn: planet 12) | 1850 (drawn: planet 12) | 1950 (planet 12) |
 |---|---|---|---|---|
 | links drawn before | 9,535 / 12,365 | 13,255 / 14,496 | 18,204 / 20,064 | 22,886 |
-| drawn as roads | 2,683 / 3,565 | 4,334 / 4,461 | 4,036 / 4,012 | 5,126 |
-| drawn as paths | 1,794 / 1,910 | 2,401 / 2,051 | 3,996 / 4,341 | 3,142 |
-| not drawn | 53% / 56% | 49% / 55% | 56% / 58% | 64% |
+| drawn as roads | 2,683 / 3,565 | 5,140 | 4,965 | 5,728 |
+| drawn as paths | 1,794 / 1,910 | 1,382 | 3,396 | 2,540 |
+| not drawn | 53% / 56% | 55% | 58% | 64% |
 
 Six in ten worn links carry nothing by cart in the year: the opening gives every made road a course, and wear fades slowly. `ISOSTATE_ROADS=1750,1800` with a saved game prints the table (`network::kinds_check`).
 
@@ -67,6 +69,7 @@ The ways' log (`way_first`, `way_log`; `encode_year`, `decode_year`): places cho
 |---|---|---|---|
 | `WORN_WEIGHT`, `WORN_YEARS`/`WORN_WINDOW`, `WORN_HEAVY`/`HEAVY_COUNTS`, `WORN_FADE` | 1,500; 10 of 20; 40,000 counts 5; 1 | wear | picked by hand (the viewer's) |
 | `ROAD_CARRIES`, `PATH_CARRIES` (the view's) | 40,000; 1,500 weight a year | what is drawn as a road, as a path | the core's `road_thresholds`, chosen by hand from pictures |
+| `ROAD_KEEPS`, `PATH_KEEPS` (the view's) | half of each | what keeps it one | picked by hand |
 | `LOOK_BACK`, `PATHS_FROM`, `TAPER`, a path's width (the view's) | 5 years; 22 cells; 0.8 cell; 0.009 cell | see In the picture | picked by hand |
 | `R_WAY`, `R_OPEN`, `R_WET` | 1/20, 1/10, 1/5 | rolling resistance | Byrne, *Modern Road Construction* (1917), Table I; wet: Baker (1903), second-hand |
 | `CART_LIMIT` | 0.15 | steepest a lane | Byrne (1917) |

@@ -17,19 +17,21 @@ The code is `canals.rs`; the promoters are the railways' (`ways.rs`, [railways.m
 
 ### In the picture
 
-The simulation's locks lift some 2.5 m each, and the ground is drawn `RELIEF` (3) times as high as it is, so a true flight was a ladder of tiny gates. The view draws fewer and larger ones (`network::canal_locks`, 21 December 2026). Steps the same way with no more than `CLIMB_GAP` between them are one climb (`canal_climbs`). A climb under `LOCK_LEAST_M` has no lock: the water only slopes. Any other has one for each `LOCK_SHOWN_M` or part of it, spread along it no nearer than `LOCK_PITCH`. Bills, boats and the card keep the true count.
+The simulation's locks lift some 2.5 m each, and the ground is drawn `RELIEF` (3) times as high as it is, so a true flight was a ladder of tiny gates. The view draws fewer and larger ones (`network::canal_locks`, 21 December 2026). The open links are joined into whole canals, square after square, the straightest on through a junction (`canal_waters`). A climb is all the steps from where the water turns to rise until it turns to fall (`canal_climbs`). A climb under `LOCK_LEAST_M` has no lock: the water only slopes. Any other has a lock at each step that passes a line of the level, one every `LOCK_SHOWN_M` above the sea, or one half way up if it passes none. So a lock stays where it is when a canal is lengthened. No lock stands nearer than `LOCK_PITCH` to another; the older canal's stays. Bills, boats and the card keep the true count.
 
-| planet 7 / planet 12 | 1800 | 1850 |
-|---|---|---|
-| climbs | 601 / 708 | 1,423 / 1,625 |
-| rising 5 m or less | 38% / 30% | 39% / 31% |
-| 5 to 25 m | 39% / 44% | 38% / 42% |
-| 25 to 75 m | 20% / 22% | 20% / 22% |
-| over 75 m | 3% / 4% | 3% / 5% |
-| locks in the simulation | 4,428 / 5,831 | 10,144 / 14,246 |
-| climbs drawn with three locks or fewer | 99.5% / 98.7% | 98.9% / 98.0% |
+| planet 12 | 1800 | 1850 | 1950 |
+|---|---|---|---|
+| climbs | 334 | 749 | 958 |
+| rising 5 m or less | 19% | 15% | 14% |
+| 5 to 25 m | 35% | 36% | 35% |
+| 25 to 75 m | 32% | 33% | 34% |
+| over 75 m | 14% | 17% | 17% |
+| locks in the simulation | 5,831 | 14,246 | 17,846 |
+| locks drawn | 557 | 1,317 | 1,653 |
+| rows of three or fewer (a lock within three pitches, 1 km, of the next is in its row) | 96% | 95% | 95% |
+| the longest row | 10 | 10 | 14 |
 
-**Bridges over a canal** are the view's alone (`network::canal_bridges`): one wherever a drawn way crosses an open canal, a stone one under a road and a small timber footbridge under a path (`bridge::foot_bridge`). A bridge over a river is another thing: the parish builds it, pays for it and keeps it for good ([crossings.md](crossings.md)), so it stays stone when its road has dwindled to a path, and is not drawn where its road is not. On planet 12 in 1850 the parishes' bridges on worn links stand 190 under roads, 156 under paths and 252 under nothing drawn.
+**Bridges over a canal** are the view's alone (`network::canal_bridges`): one wherever a drawn way crosses an open canal, a stone one under a road and a small timber footbridge under a path (`bridge::foot_bridge`). A bridge over a river is another thing: the parish builds it, pays for it and keeps it for good ([crossings.md](crossings.md)), so it stays stone when its road has dwindled to a path, and is not drawn where its road is not. On planet 12 in 1850 the parishes' bridges on worn links stand 228 under roads, 118 under paths and 252 under nothing drawn.
 
 `ISOSTATE_ROADS=1800` with a saved game prints the climbs (`network::climbs_check`).
 
@@ -56,7 +58,7 @@ The simulation's locks lift some 2.5 m each, and the ground is drawn `RELIEF` (3
 | `LOCK_RISE_M` | 2.5 m | a lock's rise | the Caen Hill flight, Kennet and Avon: 29 locks for 237 feet |
 | `TOWN` | 30 | a town's house or park square to a course, against open ground's 1; and a cell of cut through houses billed so much more than a cell of level cut | by hand; the houses a cut takes at the period's prices come to some 15 to 20 (a swath of some 30 m through a 125 m block takes about 30 houses at £70 to £100 each, against £2,610 a cell of level cut, from memory), the rest the towns' price beyond their houses |
 | `BASIN_REACH` | 0.5 cell | how far past its cell a town's canal point may lie, at the built ground's edge | by hand |
-| `CLIMB_GAP`, `LOCK_LEAST_M`, `LOCK_SHOWN_M`, `LOCK_PITCH` (the view's) | 0.5 cell; 5 m; 25 m; 0.16 cell | which locks are drawn | by hand, from the climbs of two games |
+| `LOCK_LEAST_M`, `LOCK_SHOWN_M`, `LOCK_PITCH` (the view's) | 5 m; 25 m; 0.16 cell | which locks are drawn | by hand, from the climbs of two games |
 | `LOCK_LEN`, `LOCK_WALL`, `LOCK_FREE` (the view's) | 0.07, 0.006, 0.004 cell | a drawn lock's size | by hand |
 | `APART` | 0.06 cell | a canal's point from the roads' meeting place | by hand |
 
