@@ -194,6 +194,14 @@ impl Bank {
                 tray.book(who, 0, BookAct::End { deal: id });
                 continue;
             }
+            // Interest on a thing that is rising is lent like the rest. When the debt has come up
+            // to all the thing will be worth, there is nothing left to lend it on: the bank will
+            // never see more, so it stops counting, as banks do with a debt gone bad.
+            let worth = note.most.to_f64() / (1.0 - look.given(&given::HASTE_PLANT)).max(0.1);
+            if let Terms::Loan { kind, lent, owed, rate, days, against } = deal.terms.clone()
+                && rate.0 > 0 && owed.to_f64() >= worth.max(lent.to_f64()) {
+                tray.book(who, 0, BookAct::Alter { deal: id, terms: Terms::Loan { kind, lent, owed, rate: Price(0), days, against }, until: deal.until });
+            }
             let rest = line.bill.to_f64() * (1.0 - line.share_done as f64).clamp(0.0, 1.0);
             // A month at the least: whoever is nearly done still has everybody to pay.
             let days = (line.ready - look.day).max(30) as f64;
