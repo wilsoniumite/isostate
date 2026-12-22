@@ -51,4 +51,7 @@ pub enum EditWhat {
     /// Moves one coin from one purse to another and nothing else: how the comparison
     /// learns how far histories part by themselves.
     OneCoin { luck: u64 },
+    /// Coin for everybody in a town, to each group by its heads; or from everybody, as far as
+    /// they have it.
+    GiveTown { town: TownId, coin: Coin },
 }

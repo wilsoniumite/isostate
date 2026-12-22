@@ -12,7 +12,7 @@ use crate::tool::{Amounted, SHORT_LIST, Tool, buildable, public_builds, tradable
 use base::*;
 use board::{EditWhat, Thing, WorksState};
 use land::Use;
-use record::Sight;
+use std::collections::{BTreeMap, BTreeSet};
 use ui::{El, TextLook};
 
 /// Which edits stand on the card of a thing. The words are under `tool.`.
@@ -57,7 +57,8 @@ pub(crate) fn tools(c: &Ctx, t: Thing) -> El<Act> {
         out.push(when(c));
     }
     let head = row(6.0, vec![El::Icon { icon: c.icon("edit"), size: 14.0, tip: None, act: None }, term(c.w("tools"), TextLook::Body, tip("tools"))]);
-    column(4.0, vec![El::Rule, fold("card.change", head, false, column(6.0, out))])
+    let inside = fold("card.change", head, false, column(6.0, out));
+    column(4.0, vec![El::Rule, if open.is_some() { fill(scroll("card.tools", inside)) } else { inside }])
 }
 
 /// Now, or on a later day, with a stake on the ground until then. Now is the day on show: an
@@ -103,8 +104,8 @@ fn picker(c: &Ctx, t: &Tool, hint: &'static str, list: Vec<(String, Pick, bool)>
     let mut shown: Vec<(String, Pick, bool)> = list.into_iter().filter(|x| x.2 || sought.is_empty() || x.0.to_lowercase().contains(&sought)).collect();
     // The picked one first, so that it is seen while another is sought.
     shown.sort_by_key(|x| !x.2);
-    let more = shown.len().saturating_sub(9);
-    let buttons = shown.into_iter().take(9).map(|(text, pick, on)| (text.clone(), toggle(text, on, Act::Tool(pick), None))).collect();
+    let more = shown.len().saturating_sub(6);
+    let buttons = shown.into_iter().take(6).map(|(text, pick, on)| (text.clone(), toggle(text, on, Act::Tool(pick), None))).collect();
     column(4.0, vec![
         El::Input { id: id("tool.find"), text: t.find.clone(), hint: c.w(hint), act: |x| Act::Typed("tool.find".to_string(), x) },
         flowing(5.0, 54, buttons),
@@ -225,7 +226,18 @@ fn form(c: &Ctx, t: &Tool) -> El<Act> {
                 let under: Vec<OreId> = c.sight.land.beds.rows().iter().filter(|l| l.edge.holds(spot)).map(|l| l.bed.ore).collect();
                 all.sort_by_key(|r| !f.recipes[*r].digs.is_some_and(|o| under.contains(&o)));
             }
-            let list = all.into_iter().map(|r| (format!("{}: {}", c.thing(Thing::Good(f.recipes[r].main())), c.thing(Thing::Recipe(r))), Pick::Recipe(r), t.recipe == Some(r))).collect();
+            // One way of digging is written out for many depths, and the first stands for all.
+            // Where a good has one way alone, its name says enough.
+            let mut seen: BTreeSet<&str> = BTreeSet::new();
+            all.retain(|r| seen.insert(facts::load::way_name(&f.recipes[*r].name)));
+            let worth: BTreeMap<GoodId, f64> = super::goods::rows(c, None).iter().map(|r| (r.good, r.value.max(r.used * r.price.unwrap_or(0.0)))).collect();
+            let of = |r: &RecipeId| f.recipes[*r].main();
+            if !mine { all.sort_by(|a, b| worth.get(&of(b)).copied().unwrap_or(0.0).total_cmp(&worth.get(&of(a)).copied().unwrap_or(0.0)).then(a.cmp(b))); }
+            let many = |g: GoodId| all.iter().filter(|r| of(r) == g).count() > 1;
+            let list = all.iter().map(|r| {
+                let good = c.thing(Thing::Good(of(r)));
+                (if many(of(r)) { format!("{good}: {}", c.thing(Thing::Recipe(*r))) } else { good }, Pick::Recipe(*r), t.recipe == Some(*r))
+            }).collect();
             body_of(vec![picker(c, t, "tool.recipe", list), size_of(c, t), row(6.0, vec![spring(), on_the_map(c, "works", t.recipe.is_some())])])
         }
         "raise" | "lower" => body_of(vec![meant(c, t, vec![("amount.metre", 1.0), ("amount.ten_metres", 10.0), ("amount.hundred_metres", 100.0)], c.w("tool.metres")), row(6.0, vec![spring(), on_the_map(c, &t.what, true)])]),
@@ -316,17 +328,6 @@ fn purse_of(c: &Ctx, t: Thing, whom: u8) -> f64 {
     }
 }
 
-/// Coin for everybody in a town, to each group by its heads. Whole coins, that add up.
-pub(crate) fn to_everybody(s: &Sight, town: TownId, coin: Coin) -> Vec<EditWhat> {
-    let mut groups: Vec<(GroupId, f64)> = s.board.groups.iter().filter(|(_, g)| g.town == town && g.gone.is_none()).map(|(id, g)| (id, f64::from(g.women + g.men + g.children))).filter(|g| g.1 > 0.0).collect();
-    // A list of hundreds of edits would be no list any more; the small groups go without.
-    groups.sort_by(|a, b| b.1.total_cmp(&a.1).then(a.0.cmp(&b.0)));
-    groups.truncate(24);
-    let weights: Vec<f64> = groups.iter().map(|g| g.1).collect();
-    let parts = share_out(coin.0.abs(), &weights);
-    groups.iter().zip(parts).filter(|(_, n)| *n > 0).map(|((g, _), n)| EditWhat::GiveCoin { to: Party::Group(*g), coin: Coin(n * coin.0.signum()) }).collect()
-}
-
 /// What the open tool comes to. Empty while something is still missing.
 pub(crate) fn edits(c: &Ctx) -> Vec<EditWhat> {
     let Some(t) = &c.run.tool else { return Vec::new() };
@@ -341,7 +342,7 @@ fn one(c: &Ctx, t: &Tool) -> Option<Vec<EditWhat>> {
         "coin" => {
             let coin = Coin::from_f64(just()?);
             let to = match t.thing {
-                Thing::Town(id) => match t.whom { 0 => Party::Council(id), 1 => Party::Farms(id), _ => return Some(to_everybody(c.sight, id, coin)) },
+                Thing::Town(id) => match t.whom { 0 => Party::Council(id), 1 => Party::Farms(id), _ => return Some(vec![EditWhat::GiveTown { town: id, coin }]) },
                 Thing::Firm(x) => Party::Firm(x),
                 Thing::Group(x) => Party::Group(x),
                 Thing::Bank(x) => Party::Bank(x),

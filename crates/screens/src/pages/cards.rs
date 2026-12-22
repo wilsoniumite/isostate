@@ -26,7 +26,14 @@ pub(crate) fn thing(c: &Ctx, t: Thing) -> El<Act> {
     };
     // What can be changed about it stands at the foot of the panel, on one line until it is
     // opened: a long card would hide it, and an edit belongs to the card of its thing.
-    column(6.0, vec![fill(scroll(&format!("card {t:?}"), el)), super::editing::tools(c, t)])
+    let card = scroll(&format!("card {t:?}"), el);
+    let tools = super::editing::tools(c, t);
+    // While something is being put together, that has the larger part of the panel.
+    if c.run.tool.as_ref().is_some_and(|x| x.thing == t) {
+        let panel = c.st.room(c.run.graph_out).panel.h / c.st.settings.text.max(1.0);
+        return column(6.0, vec![high((panel * 0.28).min(200.0), card), fill(tools)]);
+    }
+    column(6.0, vec![fill(card), tools])
 }
 
 /// The head of a card: its name, what kind of thing it is, and what can be done with it at

@@ -1271,6 +1271,8 @@
 "edit.rename" = "{0} renamed {1}"
 "edit.give_coin" = "{0} given to {1}"
 "edit.take_coin" = "{0} taken from {1}"
+"edit.give_town" = "{0} given to everybody in {1}"
+"edit.take_town" = "{0} taken from everybody in {1}"
 "edit.give_goods" = "{0} of {1} given to {2}"
 "edit.take_goods" = "{0} of {1} taken from {2}"
 "edit.people_come" = "{0} people brought to {1}"
