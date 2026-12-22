@@ -181,22 +181,40 @@ impl Line {
         last
     }
     /// The nearest spot on the line, how far along it lies and how far away.
-    pub fn nearest(&self, s: Spot) -> Option<(Spot, f64, f64)> {
+    pub fn nearest(&self, s: Spot) -> Option<(Spot, f64, f64)> { self.nearest_within(s, f64::INFINITY) }
+
+    /// The same, or None where the whole line lies farther away than so many metres.
+    pub fn nearest_within(&self, s: Spot, most_m: f64) -> Option<(Spot, f64, f64)> {
         let (px, py) = s.m();
-        let mut best: Option<(Spot, f64, f64)> = None;
-        let mut along = 0.0;
-        for w in self.0.windows(2) {
+        // The stretch, the share of it, the spot, and how far away.
+        let mut best: Option<(usize, f64, Spot, f64)> = None;
+        // A stretch whose box is not nearer than this cannot hold the answer. A shade more
+        // than what was found, so that no rounding can lose it.
+        let shade = |far_m: f64| far_m * far_m * (CM_IN_M * CM_IN_M) * (1.0 + 1.0e-9) + 1.0;
+        let mut most = shade(most_m);
+        for (i, w) in self.0.windows(2).enumerate() {
+            let apart = |p: i32, a: i32, b: i32| (a.min(b) as i64 - p as i64).max(p as i64 - a.max(b) as i64).max(0) as f64;
+            let (x, y) = (apart(s.x, w[0].x, w[1].x), apart(s.y, w[0].y, w[1].y));
+            if x * x + y * y > most { continue; }
             let ((ax, ay), (bx, by)) = (w[0].m(), w[1].m());
             let (dx, dy) = (bx - ax, by - ay);
             let l2 = dx * dx + dy * dy;
             let t = if l2 > 0.0 { (((px - ax) * dx + (py - ay) * dy) / l2).clamp(0.0, 1.0) } else { 0.0 };
             let q = w[0].toward(w[1], t);
             let far = q.far(s);
-            let d = maths::sqrt(l2);
-            if best.is_none_or(|b| far < b.2) { best = Some((q, along + d * t, far)); }
-            along += d;
+            if far <= most_m && best.is_none_or(|b| far < b.3) {
+                best = Some((i, t, q, far));
+                most = shade(far);
+            }
         }
-        best
+        // How far along is asked only of the one that was found.
+        let (at, t, q, far) = best?;
+        let long = |w: &[Spot]| {
+            let ((ax, ay), (bx, by)) = (w[0].m(), w[1].m());
+            maths::sqrt((bx - ax) * (bx - ax) + (by - ay) * (by - ay))
+        };
+        let along = self.0.windows(2).take(at).fold(0.0, |along, w| along + long(w));
+        Some((q, along + long(&self.0[at..at + 2]) * t, far))
     }
     /// The strip of ground this wide along the line.
     pub fn strip(&self, wide_m: f64) -> Ring {
