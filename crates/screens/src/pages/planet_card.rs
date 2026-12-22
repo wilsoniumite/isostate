@@ -98,7 +98,12 @@ pub(crate) fn region(st: &State) -> El<Act> {
         ]),
     ];
     // What one does with it stays in sight while the card is scrolled.
-    let foot = |start: El<Act>| row(6.0, vec![tipped(st.w("region.offer"), Act::OfferRegion, tip("region.offer")), button(st.w("region.clear"), Act::ClearRegion), spring(), start]);
+    let foot = |start: El<Act>| {
+        let two = vec![tipped(st.w("region.offer"), Act::OfferRegion, tip("region.offer")), button(st.w("region.clear"), Act::ClearRegion)];
+        // Large letters need a second line for them.
+        if st.settings.text > 1.3 { return column(6.0, vec![row(6.0, two), row(0.0, vec![spring(), start])]); }
+        row(6.0, two.into_iter().chain([spring(), start]).collect())
+    };
     let mut out = Vec::new();
     let (Some(of), Some(facts)) = (&g.of_region, st.facts()) else {
         let mut all = top;

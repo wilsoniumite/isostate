@@ -121,6 +121,8 @@ impl<'a> Walk<'a> {
             still = if self.screens.ready() { still + 1 } else { 0 };
             std::thread::sleep(Duration::from_millis(20));
         }
+        // Behind the start page the land has a moment to grow fine.
+        if self.screens.sight().is_none() { self.pass(6.0); }
         Ok(())
     }
 

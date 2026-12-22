@@ -233,9 +233,9 @@ fn list(c: &Ctx, rows: Vec<&GoodRow>, town: Option<TownId>, table: u64, by: (usi
     let rows = c.st.orders.arrange(table, of, by, ranked);
     let heads = vec![
         spare(head(c, "", 22.0, false, None), 4),
-        head(c, "goods.good", 120.0, false, Some(Act::Sort(table, 0))),
-        spare(head(c, "goods.made_used", 88.0, false, Some(Act::Sort(table, 1))), 2),
-        head(c, "term.price", 72.0, true, None),
+        head(c, "goods.good", 126.0, false, Some(Act::Sort(table, 0))),
+        spare(head(c, "goods.made_used", 76.0, false, Some(Act::Sort(table, 1))), 2),
+        head(c, "term.price", 78.0, true, None),
         spare(head(c, "goods.ten_years", 53.0, true, None), 3),
         head(c, "term.want", 48.0, true, Some(Act::Sort(table, 4))),
     ];

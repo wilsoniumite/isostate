@@ -494,6 +494,8 @@
 "term.all_people" = "All people"
 "tip.term.all_people" = "In the towns and on the land."
 "term.people_in_towns" = "People in towns"
+"chronicle.off_the_land" = "Live off the land"
+"tip.chronicle.off_the_land" = "Of all people, the share who work the fields and woods or live with those who do."
 "tip.term.people_in_towns" = "All who live in a town. The rest live on the land around."
 "term.wage" = "Wage"
 "tip.term.wage" = "Pounds for an hour of work. It cannot stay above what a machine would cost that does the same, nor below what a person could live on without the work."
@@ -1675,6 +1677,8 @@
 "credits.thunen.1" = "Johann Heinrich von Thünen, The Isolated State, 1826. He asked what would be grown where round a single town on an even plain."
 "credits.libraries" = "Made with"
 "credits.libraries.1" = "Rust, and libraries that others have given away under the MIT or Apache licence: wgpu, winit, cosmic-text, taffy, glam, kira, rayon, serde, postcard, png, lz4_flex, libm."
+"credits.letters" = "The letters"
+"credits.letters.1" = "Fredoka. Copyright 2016 The Fredoka Project Authors, github.com/hafontia/Fredoka-One. It is licensed under the SIL Open Font License, Version 1.1. The whole licence lies beside the font in the folder fonts, and at scripts.sil.org/OFL."
 "credits.sounds" = "Sounds"
 "credits.sounds.1" = "Each recorded sound stands here with whoever recorded it and its licence, as soon as it is in the game. There are none yet."
 

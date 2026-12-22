@@ -62,7 +62,7 @@ pub(crate) fn places(st: &State) -> Vec<Place<Act>> {
     }
     if let Some(stopped) = &run.standing.stopped {
         let said = Said::new("stopped").with(Arg::Day(stopped.day));
-        let why = stopped.others.first().cloned().unwrap_or_else(|| stopped.faults.first().map_or_else(String::new, |f| format!("{f:?}")));
+        let why = stopped.faults.first().map(|f| c.w(&f.what)).or_else(|| stopped.others.first().map(|o| c.w(o))).unwrap_or_default();
         out.push(place(middle(110.0 * k, up), panel(column(4.0, vec![El::Text { text: c.say(&said), look: TextLook::Bad }, small(c.w("stopped.about")), faint(why)]))));
     } else if let Some(t) = &run.standing.trouble {
         out.push(place(middle(56.0 * k, up), panel(El::Text { text: c.say(t), look: TextLook::Bad })));

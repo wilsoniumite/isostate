@@ -70,7 +70,6 @@ pub(crate) fn places(st: &State) -> Vec<Place<Act>> {
         })
         .collect();
     let mut kids = vec![
-        row(8.0, vec![button(st.w("back"), Act::ToPlanets), fill(title(st.w("begin.title")))]),
         row(12.0, starts),
         El::Rule,
         pair(term(st.w("begin.full"), TextLook::Body, tip("begin.full").number(b.full, Unit::Ratio)), body(st.words.number(b.full, Unit::Share))),
@@ -90,7 +89,11 @@ pub(crate) fn places(st: &State) -> Vec<Place<Act>> {
     let changed = b.givens.changed().count();
     let own = if changed == 0 { st.w("begin.rules.own") } else { st.say(&Said::new("begin.rules.changed").with(Arg::Number(changed as f64, Unit::Count))) };
     kids.push(fold("begin.rules", row(8.0, vec![term(st.w("begin.rules"), TextLook::Body, tip("begin.rules")), small(own)]), false, high(180.0, scroll("begin.rules.list", super::rules::before(st)))));
-    kids.push(El::Space(4.0));
-    kids.push(row(8.0, vec![spring(), tipped(st.w("begin.go"), Act::Start, tip("begin.go"))]));
-    vec![place(st.middle(560.0 * k.sqrt(), 520.0 * k), panel(scroll("begin", column(10.0, kids))))]
+    // The way back and the way on stay in sight, however far the rules are opened.
+    let el = column(10.0, vec![
+        row(8.0, vec![button(st.w("back"), Act::ToPlanets), fill(title(st.w("begin.title")))]),
+        fill(scroll("begin", column(10.0, kids))),
+        row(8.0, vec![spring(), toggle(st.w("begin.go"), true, Act::Start, Some(tip("begin.go")))]),
+    ]);
+    vec![place(st.middle(560.0 * k, 560.0 * k), panel(el))]
 }

@@ -658,9 +658,10 @@ impl State {
             }),
             Where::Planets | Where::Beginning => self.globe.shown().is_some() && !self.globe.busy(),
             Where::Loading => false,
-            // Behind these a region lives, or a planet turns.
+            // Behind these a region lives, or a planet turns. Its years fly by, so the land is
+            // never quite done.
             _ => self.facts().is_some() && !self.behind.waits() && match self.behind.run.as_ref().or(self.run.as_ref()) {
-                Some(r) => r.ready() && r.stage.waiting() == 0,
+                Some(r) => r.ready() && r.stage.patches().len() > 8,
                 None => self.globe.shown().is_some() && !self.globe.busy(),
             },
         }

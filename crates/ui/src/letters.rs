@@ -106,7 +106,8 @@ pub(crate) struct Letters {
 impl Letters {
     pub(crate) fn new() -> Letters {
         let own = faces::own_files();
-        let fonts = FontSystem::new_with_fonts(own.iter().cloned().map(fontdb::Source::File));
+        let carried = fontdb::Source::Binary(std::sync::Arc::new(faces::FREDOKA));
+        let fonts = FontSystem::new_with_fonts(own.iter().cloned().map(fontdb::Source::File).chain([carried]));
         let face = faces::choose(&fonts, &own);
         let mut features = FontFeatures::new();
         // Figures of one height and one width, so that a column of them lines up and a
