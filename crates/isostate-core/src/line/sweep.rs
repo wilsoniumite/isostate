@@ -309,6 +309,12 @@ pub(super) fn sweep(st: &State, C: &Content, P: &Params, hh: &Households, L: &La
         let buyers = Buyers { full: L.land[g], shelf: L.land[g] };
         let was = |t: usize| offered[t * G + g];
         let solved = solve(T, &ways, &lists, L.active, &ask_of, L.traded[g], &reach, &mut hh_at, &buys, &next, L.shelf, buyers, &was);
+        #[cfg(feature = "caps-count")]
+        for (w, way) in ways.iter().enumerate().filter(|(_, w)| w.from == From::Hand) {
+            // (a hand no input held back has no cap)
+            let full = way.cap.is_finite() && solved.gives[w] >= way.cap * (1.0 - 1e-9);
+            crate::caps!(HandInputs, g, 1.0, if full { 2.0 } else { 1.0 }, 1.0);
+        }
         pops += solved.pops;
         // its makers' runs are known: what they take of their inputs
         let h = hand_of(C, g);
@@ -351,6 +357,16 @@ pub(super) fn sweep(st: &State, C: &Content, P: &Params, hh: &Households, L: &La
         }
         let (x, floor, top) = (m::ln(omega[t]), m::ln(L.home_floor[t]), L.om_top[t]);
         let r = home_asked[t] / L.home[t];
+        #[cfg(feature = "caps-count")]
+        {
+            // where the hours asked would set it, with no floor and no top, against where it stands
+            let free = m::exp(x + if r > 0.0 { m::ln(r) } else { -10.0 });
+            crate::caps!(HomeFloor, t, L.home[t], free, free.max(L.home_floor[t]));
+            crate::caps!(HomeReach, t, L.home[t], free, free.min(m::exp(top)));
+            if free > L.home_floor[t] {
+                crate::caps!(HomePace, t, L.home[t], m::ln(free / omega[t]).abs().max(HOME_HELD), HOME_STEP * m::ln(free / omega[t]).abs().max(HOME_HELD / HOME_STEP));
+            }
+        }
         let over = r > 1.0 + HOME_HELD;
         let under = r < 1.0 - HOME_HELD && x > floor + 1e-12;
         if !(over || under) {

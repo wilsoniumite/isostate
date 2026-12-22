@@ -156,6 +156,18 @@ pub fn mark(st: &mut State, P: &Params, t: usize, g: usize, gap: f64, imbalance:
     let want = a * m::exp(markup_for(&P.prices, decay) * gap);
     let newp = p0 * m::exp(m::ln(want / p0).clamp(-MAX_STEP, MAX_STEP));
     st.price[(t, g)] = newp.clamp(lo_p, hi_p);
+    #[cfg(feature = "caps-count")]
+    {
+        let push = P.price_speed * gap + P.price_flow * imbalance;
+        let raw = a0 * m::exp(push.clamp(-MAX_STEP, MAX_STEP));
+        crate::caps!(AnchorStep, g, 1.0, m::exp(push.abs()), m::exp(push.abs().min(MAX_STEP)));
+        crate::caps!(PriceStep, g, 1.0, m::exp(m::ln(want / p0).abs()), m::exp(m::ln(want / p0).abs().min(MAX_STEP)));
+        crate::caps!(PriceTop, g, 1.0, raw.max(newp).max(st.price[(t, g)]), if raw.max(newp) > hi_p { hi_p } else { raw.max(newp).max(st.price[(t, g)]) });
+        crate::caps!(PriceBottom, g, 1.0, raw.min(newp).min(st.price[(t, g)]), if raw.min(newp) < lo_p { lo_p } else { raw.min(newp).min(st.price[(t, g)]) });
+        if raw > hi_p {
+            crate::caps::push(t, g, m::ln(raw / hi_p));
+        }
+    }
 }
 
 /// A good spoils when more than this share of a stock of it is lost in a month.
@@ -682,7 +694,10 @@ pub fn open_new(st: &mut State, C: &Content, P: &Params, was: &[bool]) {
             {
                 // (within the long run's bounds, which every price keeps)
                 let hi = crate::longrun::ceiling(st, P, C, g);
+                #[cfg(feature = "caps-count")]
+                let asked = best;
                 let best = best.clamp(crate::longrun::floor(st, P, C, g), hi);
+                crate::caps!(OpenAt, g, 1.0, asked, best);
                 // the months of the year so far it had none stood at the ceiling in
                 // the year's sum of prices (`price_acc`, the year's mean `pbar`): they
                 // are counted at the price it opens at, so that the year's mean is no

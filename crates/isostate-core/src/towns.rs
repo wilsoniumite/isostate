@@ -295,6 +295,7 @@ pub fn update_urban(st: &mut State, C: &Content, P: &Params, year: i64, wbar: &[
         // (who works, docs/rules/hands.md: the town's people in work, counted by age)
         let share = 0.04 + 0.8 * st.ind_labor[i] / crate::who_works::hands(st, P, i).max(1.0);
         let raw = st.pop[i] * share.clamp(0.06, 0.95);
+        crate::caps!(TownShare, i, st.pop[i], share, share.clamp(0.06, 0.95));
         // state (docs/rules/state.md, "The university"): its students are townsfolk
         // whatever the town's works, and the rest are counted as the port counts them
         let students = crate::university::living(st, P, i).min(st.pop[i]);

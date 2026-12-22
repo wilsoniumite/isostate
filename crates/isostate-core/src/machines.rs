@@ -758,6 +758,10 @@ pub fn end_month(st: &mut State, C: &Content, P: &Params) {
                 let target = now.iter().find(|u| u.slot == slot).map_or(0.0, |u| u.kept() * fill(u));
                 let s = &mut st.machine_stock[(town, sec * SLOTS + slot)];
                 *s = if first || *s < 0.0 { target } else { *s + step * (target - *s) };
+                #[cfg(feature = "caps-count")]
+                if target > 0.0 || *s > 1e-6 {
+                    crate::caps!(LandAdopt, sec, 1.0, target, *s);
+                }
             }
         }
     }

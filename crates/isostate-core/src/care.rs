@@ -144,6 +144,7 @@ pub fn want(st: &State, P: &Params, m: usize, t: usize) -> f64 {
         return 0.0;
     }
     let cp = &P.care;
+    crate::caps!(CareCap, t, st.pop[t], know.min(1.0) * (cp.base + cp.per_old * old_need(st, P, t)), (know.min(1.0) * (cp.base + cp.per_old * old_need(st, P, t))).min(cp.cap));
     (know.min(1.0) * (cp.base + cp.per_old * old_need(st, P, t))).clamp(0.0, cp.cap.clamp(0.0, 1.0))
 }
 

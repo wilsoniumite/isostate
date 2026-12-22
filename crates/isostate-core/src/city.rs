@@ -116,6 +116,7 @@ pub fn pull(st: &mut State, P: &Params, year: i64, act: &[usize]) -> Option<Vec<
             // (who works: the hands counted by age)
             let hands = crate::who_works::hands(st, P, t).max(1.0);
             let open = ((st.ind_labor[t] - was[t]) / hands).clamp(0.0, 0.5);
+            crate::caps!(JobsPull, t, st.pop[t], 1.0 + ((st.ind_labor[t] - was[t]) / hands).max(0.0), 1.0 + open);
             w * (1.0 + cp.jobs * open)
         })
         .collect();
