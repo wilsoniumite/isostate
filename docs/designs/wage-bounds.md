@@ -223,11 +223,18 @@ Tooltips, a sentence or two each:
 
 ## Main's own game
 
-Planet 7, half settled, on main as of `fce0873ad`, read at the turns into 1800, 1850 and 1900. **It says the same.** Hauling by machine is 0.2%, 1.9% and 1.2%, meant 0.4%, 1.0% and 8.1%. Hands paid over the machine are 1%, 9% and 21%. A month at home is 1.7, 2.1 and 3.4 times the wage in the middle town. Its later years had not been played when this was written.
+Planet 7, half settled, on main as of `fce0873ad`, saved at the turns into 1800, 1850, 1900 and 1950. **It says the same.** The run was stopped there: main after 1950 is not read.
+
+| At the turn into | Hauling by machine: do, meant | Hands paid over the machine | A month at home over the wage, middle town |
+|---|---|---|---|
+| 1800 | 0.2%, 0.4% | 1% | 1.7 |
+| 1850 | 1.9%, 1.0% | 9% | 2.1 |
+| 1900 | 1.2%, 8.1% | 21% | 3.4 |
+| 1950 | 1.9%, 14.6% | 35% | 3.8 |
 
 ## Doubts
 
-- **The three long histories are not main's.** They are the buyers' branch, with its prices for the land's foods. Main agrees where it was read.
+- **The three long histories are not main's.** They are the buyers' branch, with its prices for the land's foods. Main agrees where it was read, to 1950 on one planet.
 - **"Paid over" leans on the quoted price of plant,** which fault 3 says is not a true price. At the price that would clear, the machine is dearer and the ratio smaller. The gap between *do* and *meant* leans on the same price, since it sets what is meant.
 - **The land's hands are split among classes by me:** the game keeps that split for the region only. The minders are spread over the classes.
 - **What the hands at home made is a remainder:** what a town made less what its works made, by the year's books. The works' cost has no plant's wear or return in it, so a good "at the works' cost" is priced a little low.
@@ -254,5 +261,6 @@ wage_bounds town SAVES/p7-half-2000.isosave
 wage_bounds town SAVES/p7-half-1900.isosave --town 2
 
 # main's own history
-speed save --seed 7 --start half --at 1760,1800,1850,1900,1950,2000,2050 --end 2050 --dir SAVES
+speed save --seed 7 --start half --at 1760,1800,1850,1900,1950 --end 2050 --dir MAIN
+wage_bounds read MAIN/p7-half-1800.isosave MAIN/p7-half-1850.isosave MAIN/p7-half-1900.isosave MAIN/p7-half-1950.isosave
 ```
