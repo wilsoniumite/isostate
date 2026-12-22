@@ -16,6 +16,9 @@ use std::process::ExitCode;
 use ui::Words;
 use winit::event_loop::EventLoop;
 
+#[global_allocator]
+static MEMORY: app::memory::Memory = app::memory::Memory;
+
 fn main() -> ExitCode {
     let shelf = Shelf::usual();
     let folder = shelf.folder.clone();

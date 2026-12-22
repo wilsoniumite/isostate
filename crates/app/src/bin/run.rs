@@ -3,6 +3,6 @@
 use std::process::ExitCode;
 
 #[global_allocator]
-static MEMORY: app::memory::Counted = app::memory::Counted;
+static MEMORY: app::memory::Memory = app::memory::Memory;
 
 fn main() -> ExitCode { app::alone::main(std::env::args().skip(1).collect()) }
