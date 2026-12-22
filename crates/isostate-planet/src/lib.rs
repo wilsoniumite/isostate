@@ -1474,10 +1474,8 @@ fn draw_film(mut view: Option<ResMut<View>>, mut handles: ResMut<Handles>, mut m
         view.redo.film = false;
         return;
     };
-    // (the flat map hangs over the globe: the globe is laid when it is turned back to)
-    if view.flat && view.film_flat {
-        return;
-    }
+    // (under the flat map too: turned back to, the globe must not stand at the era it was left at,
+    // which it did for as long as the making held every thread)
     if handles.film_laid == Some(key) {
         view.redo.film = false;
         return;
