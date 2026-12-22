@@ -125,8 +125,9 @@ impl Painter {
     /// there.
     pub fn picture(&mut self, frame: &Frame, wide: u32, high: u32) -> Vec<u8> { self.inside.picture(frame, wide, high) }
     /// Milliseconds that one picture of this frame takes once everything lies on the card, from
-    /// the first sum until the card is done, with all shadows drawn anew.
-    pub fn pace(&mut self, frame: &Frame, wide: u32, high: u32) -> f32 { self.inside.pace(frame, wide, high) }
+    /// the first sum until the card is done, with all shadows drawn anew; and how many triangles
+    /// of pieces are in it, and in its shadows.
+    pub fn pace(&mut self, frame: &Frame, wide: u32, high: u32) -> (f32, [u64; 2]) { self.inside.pace(frame, wide, high) }
     /// Is there anything in the last picture that moves by itself or is still on its way?
     /// If not, the next one is wanted only when something else has changed.
     pub fn wants_more(&self) -> bool { self.inside.is_waiting() || self.inside.moves() }

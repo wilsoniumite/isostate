@@ -311,7 +311,10 @@ fn photograph(painter: &mut Painter, stage: &mut Stage, player: &Player, sight: 
         all(&|p| p.placed.len()),
         begun.elapsed().as_millis(),
     );
-    if camera.pace { eprintln!("    one picture in {:.1} ms", painter.pace(&frame, wide, high)); }
+    if camera.pace {
+        let (ms, [seen, shades]) = painter.pace(&frame, wide, high);
+        eprintln!("    one picture in {ms:.1} ms, with {:.1} million triangles of pieces and {:.1} in their shadows", seen as f64 / 1.0e6, shades as f64 / 1.0e6);
+    }
     Ok(picture)
 }
 

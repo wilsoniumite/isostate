@@ -112,7 +112,7 @@ impl Inside {
         crate::shot::png(&self.card, &paper, size)
     }
 
-    pub fn pace(&mut self, frame: &Frame, wide: u32, high: u32) -> f32 {
+    pub fn pace(&mut self, frame: &Frame, wide: u32, high: u32) -> (f32, [u64; 2]) {
         const TIMES: u32 = 20;
         let size = [wide.max(1), high.max(1)];
         let dots = size.map(|v| v as f32);
@@ -127,7 +127,11 @@ impl Inside {
             let _ = self.card.device.poll(wgpu::PollType::wait_indefinitely());
         }
         self.last = None;
-        begun.elapsed().as_secs_f32() * 1000.0 / TIMES as f32
+        let ms = begun.elapsed().as_secs_f32() * 1000.0 / TIMES as f32;
+        let (view, _) = self.bring(frame, dots, true);
+        let orders = view.and_then(|v| self.ready_region(frame, v)).map(|r| r.orders);
+        let many = |list: &[Order]| list.iter().map(|o| (o.shape.corners / 3) as u64 * (o.to - o.from) as u64).sum::<u64>();
+        (ms, orders.map_or([0; 2], |o| [many(&o.pieces), o.shade_pieces.iter().map(|s| many(s)).sum()]))
     }
 
     // ------------------------------------------------------------ the picture itself
