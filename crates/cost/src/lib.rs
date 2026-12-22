@@ -383,7 +383,11 @@ pub fn carriage(look: &Look, from: TownId, to: TownId, good: GoodId) -> Option<f
         return Some(0.0);
     }
     if matches!(g.travels, Travels::Pipe | Travels::Wire) {
-        // Only its own way will do, and there are few of those: this one is looked for.
+        // Only its own way will do, and there are few of those: this one is looked for. For most
+        // of history there is none at all, and that is known without looking.
+        if !page::of(look).is_led(look, g.travels) {
+            return None;
+        }
         let (a, b) = (look.board.towns.get(from)?.middle, look.board.towns.get(to)?.middle);
         let route = look.ways.route(look.land, a, b, &look.board.rates, g.travels, look.facts)?;
         // A megawatt hour stands for a tonne (facts/ways.toml).

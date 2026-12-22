@@ -27,6 +27,7 @@ use crate::packed::Packed;
 use crate::town::{Sheet, line, paid, price};
 use base::*;
 use board::{Board, Look, WareLine};
+use facts::{Medium, Travels};
 use land::Terrain;
 use rayon::prelude::*;
 use std::cell::RefCell;
@@ -66,6 +67,8 @@ pub(crate) struct Page {
     /// and at what.
     towns_by_ware: OnceLock<[ByWare; 2]>,
     works_at: OnceLock<Vec<(SiteId, WorksId)>>,
+    /// Whether a pipe stands anywhere, and whether a wire does.
+    led: [OnceLock<bool>; 2],
     /// One for every town on the board, and one for places that are no town yet.
     towns: Box<[OnceLock<Box<Sheet>>]>,
 }
@@ -164,6 +167,7 @@ impl Page {
             common: OnceLock::new(),
             towns_by_ware: OnceLock::new(),
             works_at: OnceLock::new(),
+            led: Default::default(),
             towns: slots(look.board.towns.len() + 1),
         }
     }
@@ -231,6 +235,12 @@ impl Page {
             }
             look.given(&FIRST_WAGE)
         })
+    }
+
+    /// Is there any way at all for what goes by pipe or by wire?
+    pub fn is_led(&self, look: &Look, travels: Travels) -> bool {
+        let (slot, medium) = if travels == Travels::Wire { (&self.led[1], Medium::Wire) } else { (&self.led[0], Medium::Pipe) };
+        *slot.get_or_init(|| look.ways.links.rows().iter().any(|l| l.closed.is_none() && look.facts.way_kinds.get(l.kind).is_some_and(|k| k.medium == medium)))
     }
 
     /// The works that stands on a site.
