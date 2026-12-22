@@ -152,8 +152,12 @@ fn the_tests_land_holds_what_the_tests_lean_on_and_opens_at_once() {
         assert!(got >= least, "the tests' land has too little {what}: {says}");
     }
     assert_eq!(w.town_sites.len(), 6, "{says}");
-    // read and built with no planet made. A planet takes far longer; the
-    // bound was 1 s until 20 December 2026, when the crops' fields came in and
-    // the gate, run beside six builds, read 1.20 s
-    assert!(read_s < 3.0, "the tests' land took {read_s:.2} s to read and build");
+    // opened from its file, with no planet made. The bound stands between the two: the reading takes
+    // 0.12 s alone and took 3.34 s on a machine full of builds (22 December 2026); a planet's making
+    // takes 146 s at a quiet hour and over ten minutes at a busy one (docs/DEVLOG.md, "The ore
+    // missing, said at the click"). The bounds before it, 1 s and then 3 s, failed on a busy machine
+    // with nothing wrong. `ISOSTATE_TEST_PATIENCE` stretches it, as it does the viewer's waits.
+    let times = std::env::var("ISOSTATE_TEST_PATIENCE").ok().and_then(|v| v.trim().parse::<f64>().ok()).filter(|t| t.is_finite() && *t > 0.0).unwrap_or(1.0);
+    let most = 30.0 * times;
+    assert!(read_s < most, "the tests' land took {read_s:.2} s to read and build, over {most:.0} s: is it made again and not opened from its file?");
 }

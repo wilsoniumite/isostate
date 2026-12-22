@@ -257,6 +257,7 @@ pub fn limit_arrivals(st: &State, P: &Params, act: &[usize], flow: &mut Mat) {
             arrivals += flow[(i, j)];
         }
         let room = P.people.arrivals_max * st.pop[act[j]];
+        crate::caps!(MovesIn, act[j], st.pop[act[j]], arrivals, arrivals.min(room));
         if arrivals > room {
             let k = room / arrivals;
             for i in 0..n {
@@ -568,6 +569,13 @@ pub fn found_towns(st: &mut State, C: &Content, P: &Params, year: i64, events: &
     }
     let mut tried = 0;
     for cand in candidates(st, C, P) {
+        #[cfg(feature = "caps-count")]
+        if cand.saved >= pp.found_saving * cand.wages {
+            let (need, donor) = crate::frontier::founding_needs(P, cand.free);
+            let rest = cand.donors.iter().all(|&i| year - st.pp_gave[i] >= pp.donor_rest);
+            crate::caps!(FoundPeople, 0, 1.0, need.max(cand.people), cand.people);
+            crate::caps!(FoundRest, 0, 1.0, if rest { cand.donor_share } else { cand.donor_share.max(2.0 * donor) }, cand.donor_share.min(donor));
+        }
         if cand.saved < pp.found_saving * cand.wages
             || !district_ok_free(P, cand.cells, cand.people, cand.donor_share, cand.free)
             || !cand.donors.iter().all(|&i| year - st.pp_gave[i] >= pp.donor_rest)
@@ -899,7 +907,9 @@ fn prices_go_with_trade(st: &mut State, C: &Content, P: &Params, share: &Mat) {
                 let (lo, hi) = (crate::longrun::floor(st, P, C, g), crate::longrun::ceiling_at(st, P, C, j, g));
                 let was = st.price[(j, g)];
                 for (v, sum) in [(&mut st.price, &worth), (&mut st.pexp, &hoped)] {
-                    v[(j, g)] = ((own * v[(j, g)] + sum[(j, g)]) / (own + trade[(j, g)])).clamp(lo, hi);
+                    let mean = (own * v[(j, g)] + sum[(j, g)]) / (own + trade[(j, g)]);
+                    v[(j, g)] = mean.clamp(lo, hi);
+                    crate::caps!(DistrictPrice, g, 1.0, mean, v[(j, g)]);
                 }
                 // prices (docs/rules/prices.md): the merchants' anchor goes the same way
                 crate::prices::anchor_follows(st, C, P, j, g, was);

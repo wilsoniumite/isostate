@@ -184,6 +184,9 @@ fn the_hashed_files_are_the_whole_globe_and_planet_rs() {
     for p in &all {
         let rel = p.strip_prefix(root()).unwrap().to_string_lossy().replace('\\', "/");
         let rel = rel.trim_start_matches("./").to_string();
+        if rel.ends_with(maker::WATCHING.0) {
+            continue;
+        }
         assert!(files.iter().any(|f| rel.ends_with(f.as_str()) || f.ends_with(rel.as_str())), "{rel} is code of the globe and is not hashed");
     }
     let lib = maker::code(&read(&format!("{}/src/lib.rs", maker::GLOBE)));
@@ -205,6 +208,28 @@ fn the_hashed_files_are_the_whole_globe_and_planet_rs() {
         let text = maker::code(&std::fs::read_to_string(p).unwrap());
         assert!(!text.contains("#[path"), "{} takes a module from a path of its own", p.display());
     }
+}
+
+/// What only shows the wear is out of the key, and nothing else is: each of
+/// its lines stands in the wear as `maker::WATCHING` has it, one changed or
+/// put elsewhere moves the key, and its file is handed the land to read alone.
+#[test]
+fn what_only_shows_the_wear_is_read_only_and_out_of_the_key() {
+    let (file, lines) = maker::WATCHING;
+    let wear = read(&format!("{}/src/wear.rs", maker::GLOBE));
+    for l in lines {
+        assert!(wear.lines().any(|x| x.trim() == l), "{l:?} is let off the key and is not in the wear");
+    }
+    assert!(!maker::files(&root()).unwrap().iter().any(|f| f == file));
+    let shown = maker::code(&read(file));
+    let head = "pub(super) fn step(p: &Planet, lv: &Level, r: &Routing, to_film: &mut Vec<u32>, grid: (usize, usize), step: (usize, usize), ice_age: bool) {";
+    assert!(shown.contains(head), "{file}: `step` takes other than the land to read, or gives something back");
+    assert_eq!(shown.matches("pub(super)").count(), 1, "{file} gives the wear more than `step`");
+    assert_eq!(shown.matches("&mut ").count(), 1, "{file} writes something other than its own map");
+    assert!(!shown.contains("unsafe"));
+    // the wear uses nothing else of it, and its own map nowhere else
+    let code = maker::code(&wear);
+    assert_eq!((code.matches("shown::").count(), code.matches("to_film").count()), (2, 3), "the wear uses what shows it in more than the lines let off");
 }
 
 /// `planet.rs` reaches nothing of the core outside itself but `GlobeParams`,

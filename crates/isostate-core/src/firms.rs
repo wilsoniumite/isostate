@@ -21,6 +21,11 @@ use crate::util::{argmax, argsort, pairwise_sum, round_dp};
 use crate::works;
 
 pub fn learning(C: &Content, P: &Params, Q: &[f64]) -> Vec<f64> {
+    #[cfg(feature = "caps-count")]
+    for m in (0..C.M).filter(|&m| Q[m] > 0.0) {
+        let a = C.m_A0[m] * m::powf(1.0 + Q[m] / C.m_Q0[m], C.m_b[m]);
+        crate::caps!(LearnTop, m, 1.0, a, a.min(P.learn_cap));
+    }
     (0..C.M).map(|m| P.learn_cap.min(C.m_A0[m] * m::powf(1.0 + Q[m] / C.m_Q0[m], C.m_b[m]))).collect()
 }
 
@@ -390,6 +395,10 @@ fn weigh_sites(st: &State, C: &Content, P: &Params, i: usize, m: usize, cells: &
     let labor_cost: Vec<f64> = (0..n).map(|j| l[j] * wage).collect();
     let foot = works::land_take(C, P, m, K);
     let rent_bid: Vec<f64> = cells.iter().map(|&c| 0.01f64.max(1.25 * st.land_rent_only[c] * foot)).collect();
+    #[cfg(feature = "caps-count")]
+    for &c in cells {
+        crate::caps!(SiteRent, m, 1.0, 1.25 * st.land_rent_only[c] * foot, 0.01f64.max(1.25 * st.land_rent_only[c] * foot));
+    }
     let mut cap_cost = K * C.sum_goods(|g| C.m_cap[(m, g)] * pbar[(i, g)]);
     if machines > 0.0 {
         cap_cost += K * machines;
@@ -441,6 +450,10 @@ pub const IDLE_YEARS: i64 = 3;
 /// history's works stood at about a year of theirs; until matter writes the
 /// whole bill a founder reckons on history's.
 pub fn plant_worth(bill: f64, run: f64) -> f64 {
+    #[cfg(feature = "caps-count")]
+    if run.is_finite() && run > 0.0 {
+        crate::caps!(PlantWorth, 0, 1.0, bill, bill.max(PLANT_YEARS * 12.0 * run));
+    }
     if run.is_finite() && run > 0.0 { bill.max(PLANT_YEARS * 12.0 * run) } else { bill }
 }
 
@@ -815,6 +828,7 @@ fn entry_where(st: &mut State, C: &Content, P: &Params, rng: &mut Rng, year: i64
         if ev.machines > 0.0 {
             cost += K * ev.machines * 1.15; // tasks: and its machines' plant
         }
+        crate::caps!(Pool, i, 1.0, cost, cost.min(town_pool(st, P, i)));
         if town_pool(st, P, i) < cost || st.F_count >= st.f_alive.len() {
             continue;
         }
@@ -859,6 +873,7 @@ fn entry_where(st: &mut State, C: &Content, P: &Params, rng: &mut Rng, year: i64
                         while big > K && !(works::cell_fits(st, C, P, cell, m, big) && town_pool(st, P, i) >= cost * big / K) {
                             big = (0.5 * big).max(K);
                         }
+                        crate::caps!(FoundSize, m, 1.0, load / yld, big);
                         (big, cost * big / K)
                     }
                     _ => (K, cost),
@@ -1066,9 +1081,17 @@ fn review_these(st: &mut State, C: &Content, P: &Params, rng: &mut Rng, year: i6
                 continue;
             }
         }
+        #[cfg(feature = "caps-count")]
+        if loss > 0 && !(insolvent || tiny || stale) {
+            crate::caps!(IdleYears, m, st.f_labor[fid], loss_most as f64, st.f_loss_years[fid].min(loss_most as _) as f64);
+        }
         if insolvent || tiny || stale || st.f_loss_years[fid] >= loss_most {
             closed.push(fid);
             continue;
+        }
+        #[cfg(feature = "caps-count")]
+        if !building && K > 0.0 {
+            crate::caps!(IdleCut, m, st.f_labor[fid], if u < 0.25 { 0.85 / u.max(1e-6) } else { 1.0 }, 1.0);
         }
         if u < 0.25 && !building && K > 0.0 {
             st.f_K[fid] *= 0.85;
@@ -1085,6 +1108,8 @@ fn review_these(st: &mut State, C: &Content, P: &Params, rng: &mut Rng, year: i6
         }
         if roi > need && step_roi > need && u > 0.65 && !building && K > 0.0 {
             let dK = step;
+            crate::caps!(GrowthStep, m, st.f_labor[fid], 1.0 + 0.2 * roi / need, 1.0 + dK / K);
+            crate::caps!(MostSize, m, st.f_labor[fid], (K + dK) / st.shops(fid), ((K + dK) / st.shops(fid)).min(works::max_K(C, P, m)));
             if (K + dK) / st.shops(fid) > works::max_K(C, P, m) || !works::cell_fits(st, C, P, st.f_cell[fid], m, dK) {
                 // (works, L: a counted works' shops each stay within the largest a works
                 // grows where it stands; the cell's ground holds them all, `cell_fits`)
@@ -1098,6 +1123,7 @@ fn review_these(st: &mut State, C: &Content, P: &Params, rng: &mut Rng, year: i6
                 // standing works' growth is paid from what it holds (docs/rules/works.md,
                 // "The review"), as the mills grew mostly on their own profits
                 let cost = dK * unit_cap_all;
+                crate::caps!(GrowthCash, m, st.f_labor[fid], 0.5 * cost, (0.5 * cost).min(crate::money::net(st, works).max(0.0)));
                 if crate::money::net(st, works) > 0.5 * cost {
                     for g in 0..C.G {
                         st.f_order[(fid, g)] += dK * C.m_cap[(m, g)];

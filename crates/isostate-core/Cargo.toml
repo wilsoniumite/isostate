@@ -61,6 +61,12 @@ path = "tests/behind.rs"
 [features]
 # Extra observations in the monthly market for the on-demand Mac comparison.
 wage-trace = []
+# How often each cap, guard and pace of the rules is reached (src/caps.rs), for examples/caps.rs.
+caps-count = []
+
+[[example]]
+name = "caps"
+required-features = ["caps-count"]
 
 [dependencies]
 rand = { version = "0.10.3", default-features = false }

@@ -283,6 +283,11 @@ pub fn take_menders(st: &mut State, P: &Params, supply: &mut [f64]) {
     for t in 0..T {
         let most = (MENDER_MAX_SHARE * supply[t]).max(0.0);
         hands[t] = (was[t] + k * (want[t].min(most) - was[t])).clamp(0.0, most);
+        #[cfg(feature = "caps-count")]
+        if want[t] > 0.0 {
+            crate::caps!(MenderCap, t, supply[t], want[t], want[t].min(most));
+            crate::caps!(MenderPace, t, hands[t], want[t].min(most), hands[t]);
+        }
         if hands[t] < 0.01 {
             hands[t] = 0.0;
         }

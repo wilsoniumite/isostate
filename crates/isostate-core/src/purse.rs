@@ -467,6 +467,10 @@ pub fn take_teachers(st: &mut State, P: &Params, supply: &mut [f64]) {
         let want = st.purse.teachers_want.get(t).copied().unwrap_or(0.0);
         let most = (TEACHERS_MOST * supply[t]).max(0.0);
         let hands = want.min(most).max(0.0);
+        #[cfg(feature = "caps-count")]
+        if want > 0.0 {
+            crate::caps!(TeacherCap, t, supply[t], want, hands);
+        }
         supply[t] -= hands;
         st.purse.teachers[t] = hands;
     }
@@ -998,6 +1002,10 @@ pub fn close_year(st: &mut State, C: &Content, P: &Params, year: i64) {
     }
     // the programme grows toward its law by what a trade may add in a year
     let step = sp.year_room * p.school_law;
+    #[cfg(feature = "caps-count")]
+    if p.school_law > 0.0 {
+        crate::caps!(SchoolPace, 0, 1.0, p.school_law, p.school_law.min(p.school_level + step));
+    }
     p.school_level = if p.school_level < p.school_law { (p.school_level + step).min(p.school_law) } else { p.school_law };
 
     // ---- next year's pupils, teachers and pensioners, town by town
@@ -1030,7 +1038,11 @@ pub fn close_year(st: &mut State, C: &Content, P: &Params, year: i64) {
     // growth runs back the next)
     let h = &p.base_hist;
     let g = match (h.first(), h.last()) {
-        (Some(&a), Some(&z)) if h.len() > 1 && a > 0.0 && z > 0.0 => (m::powf(z / a, 1.0 / (h.len() - 1) as f64) - 1.0).clamp(-0.05, 0.1),
+        (Some(&a), Some(&z)) if h.len() > 1 && a > 0.0 && z > 0.0 => {
+            let grown = m::powf(z / a, 1.0 / (h.len() - 1) as f64) - 1.0;
+            crate::caps!(PayGrowth, 0, 1.0, 1.0 + grown, 1.0 + grown.clamp(-0.05, 0.1));
+            grown.clamp(-0.05, 0.1)
+        }
         _ => 0.0,
     };
     // next year's programmes at December's wages, at their whole law
@@ -1065,6 +1077,7 @@ pub fn close_year(st: &mut State, C: &Content, P: &Params, year: i64) {
             rent_rate = on_rent / rent_room;
         }
         rate = (need - on_rent) / base_next;
+        crate::caps!(RateCap, 0, 1.0, rate, rate.min(sp.rate_cap));
         if rate > sp.rate_cap {
             // the programmes cut in proportion, so that the cap covers them and the reserve
             cut = ((sp.rate_cap * base_next + rent_room + p.treasury) / (spend_next * (1.0 + keep))).clamp(0.0, 1.0);

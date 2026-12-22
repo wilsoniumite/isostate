@@ -214,6 +214,14 @@ pub fn discovery(st: &mut State, C: &Content, P: &Params, tech_rng: &mut Rng, ye
         // `found_after` otherwise, never in the port's content), and managed
         // woodland only with its rule on (woods, docs/rules/woods.md): no
         // number is drawn for it
+        #[cfg(feature = "caps-count")]
+        {
+            // an idea whose causes are met, asked as if its year had come
+            let from = sought_from(C, P, t);
+            if C.causes && from > 0 && ready(st, C, P, t, year.max(from)) {
+                crate::caps!(IdeaYear, t, 1.0, if year < from { 1.0 + (from - year) as f64 } else { 1.0 }, 1.0);
+            }
+        }
         if year < sought_from(C, P, t) || !crate::woods::sought(C, P, t) {
             if pinned == Pinned::Find && crate::woods::sought(C, P, t) {
                 crate::edits::find_pinned(st, C, t, year, events);
@@ -336,6 +344,10 @@ pub fn diffusion(st: &mut State, C: &Content, P: &Params) {
             }
         }
         let rs = crate::util::pairwise_sum(&row);
+        #[cfg(feature = "caps-count")]
+        if act[i] {
+            crate::caps!(KnowReach, i, 1.0, rs, rs.min(1.0));
+        }
         for j in 0..T {
             Wn[i * T + j] = (if rs > 0.0 { row[j] / rs.max(1e-12) } else { 0.0 }) * rs.min(1.0);
         }

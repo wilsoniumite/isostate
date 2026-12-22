@@ -581,6 +581,10 @@ pub fn take_hands(st: &mut State, P: &Params, supply: &mut [f64]) {
         }
         let most = (HANDS_MOST * supply[t]).max(0.0);
         let staff = want.min(most).max(0.0);
+        #[cfg(feature = "caps-count")]
+        if want > 0.0 {
+            crate::caps!(StaffCap, t, supply[t], want, staff);
+        }
         supply[t] -= staff;
         u.staff[t] = staff;
     }

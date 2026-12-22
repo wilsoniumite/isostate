@@ -230,6 +230,7 @@ pub fn firm_coefficients(C: &Content, method: &[usize], K: &[f64], prod: &[f64])
 pub fn unit_factors(C: &Content, care: Option<usize>, m: usize, K: f64, prod: f64) -> (f64, f64, f64) {
     let K0 = C.m_K0[m];
     let r = (K0 / K.max(1e-9)).sqrt().min(10.0);
+    crate::caps!(SmallShop, m, 1.0, (K0 / K.max(1e-9)).sqrt(), r);
     // (a works' productivity moves once a year: its power is kept by value)
     let f = if C.m_fixed_inputs[m] {
         1.0
@@ -353,7 +354,8 @@ pub fn excess_demand_root(lo: f64, hi: f64, too_much: &dyn Fn(f64) -> bool, f: i
     }
     let (mut a, mut b) = (lo, hi);
     let mut x = 0.5 * (lo + hi);
-    for _ in 0..100 {
+    for _step in 0..100 {
+        crate::caps!(WageRoot, 0, 1.0, if _step == 99 { 2.0 } else { 1.0 }, 1.0);
         let (fx, dfx) = f(x);
         if !fx.is_finite() || !dfx.is_finite() {
             return None;
@@ -575,6 +577,10 @@ impl<'a> Pin<'a> {
         for (i, gs) in goods.iter().enumerate() {
             first.push(at.len());
             at.extend(gs.iter().map(|&g| Pin::one(p, delta, ft[i], fc[i], g)));
+            #[cfg(feature = "caps-count")]
+            for &g in gs {
+                crate::caps!(PinFloor, g, 1.0, p[(ft[i], g)] + delta[(g, fc[i])], Pin::one(p, delta, ft[i], fc[i], g));
+            }
         }
         first.push(at.len());
         Pin { goods, first, at, price: p.clone(), ft, fc }
@@ -1103,6 +1109,13 @@ pub fn month_ledger(st: &mut State, C: &Content, P: &Params) -> Ledger {
     // highest wage is held at that wage, and below its employers are cut to the
     // hands it has (no town is short, and nothing is asked, while the rule is off)
     let short = crate::hands::short_towns(st, P, &hi, &supply, &|t, x| town_demand(t, x, false).0, &mut w);
+    #[cfg(feature = "caps-count")]
+    for t in (0..T).filter(|&t| st.town_active[t]) {
+        let (most, least) = (town_demand(t, hi[t], false).0, town_demand(t, lo[t], false).0);
+        crate::caps!(WageTop, t, supply[t], most.max(supply[t]), supply[t]);
+        crate::caps!(WageBottom, t, supply[t], supply[t].max(least), least);
+        crate::caps!(WageBounds, t, supply[t], (w[t] / w_hi).max(w_lo / w[t]).max(1.0 - 1e-6), if w[t] >= w_hi * (1.0 - 1e-6) || w[t] <= w_lo * (1.0 + 1e-6) { 0.5 } else { (w[t] / w_hi).max(w_lo / w[t]).max(1.0 - 1e-6) });
+    }
     #[cfg(feature = "wage-trace")]
     {
         for line in &mut trace {
@@ -1175,6 +1188,16 @@ pub fn month_ledger(st: &mut State, C: &Content, P: &Params) -> Ledger {
     }
     // hands: every employer of a short town gets the same share of what it asked
     // for, and carries into next month what it got
+    #[cfg(feature = "caps-count")]
+    {
+        // (what each wants is read back from the part of the way it went)
+        for u in (0..NE).filter(|&u| kx > 0.0 && Lex[u] > 1e-6) {
+            crate::caps!(HireLand, sec[u], Lex[u], Lprev_ex[u] + (Lex[u] - Lprev_ex[u]) / kx, Lex[u]);
+        }
+        for i in (0..NFI).filter(|&i| kf > 0.0 && Lf[i] > 1e-6) {
+            crate::caps!(HireWorks, fm[i], Lf[i], Lprev_f[i] + (Lf[i] - Lprev_f[i]) / kf, Lf[i]);
+        }
+    }
     crate::hands::ration(&short, &supply, &et, &ft, &mut Lex, &mut Lf);
     #[cfg(feature = "wage-trace")]
     for line in &mut st.wage_trace {
@@ -1550,6 +1573,8 @@ pub fn month_ledger(st: &mut State, C: &Content, P: &Params) -> Ledger {
         }
         let lf = Lf[i] * if phi_prev[i] > 0.0 { (phi / phi_prev[i].max(0.05)).min(1.0) } else { 0.0 };
         labor_f[i] = lf.min(q[i] * l[i] * 1.5 + 1e-9);
+        crate::caps!(PaidHands, fm[i], lf, lf, labor_f[i]);
+        crate::caps!(FillFloor, fm[i], Lf[i], phi_prev[i], phi_prev[i].max(0.05));
         let fid = fi[i];
         st.f_fill[fid] = 0.7 * phi_prev[i] + 0.3 * phi;
         st.f_u[fid] = 0.9 * st.f_u[fid] + 0.1 * ufirm[i] * phi;
@@ -1657,6 +1682,10 @@ pub fn month_ledger(st: &mut State, C: &Content, P: &Params) -> Ledger {
             cart_out[k] *= paid_share[ft[k]];
         }
     }
+    #[cfg(feature = "caps-count")]
+    for t in (0..T).filter(|&t| st.town_active[t]) {
+        crate::caps!(PaidShare, t, st.pop[t], 1.0, if paid_share[t] < 1.0 - 1e-9 { paid_share[t] } else { 1.0 });
+    }
     let wages_f: Vec<f64> = (0..NFI).map(|i| labor_f[i] * w[ft[i]]).collect();
     let rent_f: Vec<f64> = fi.iter().map(|&i| st.f_rent[i]).collect();
     let margin_v: Vec<f64> = (0..NFI).map(|i| q[i] * spread * at_price[i]).collect();
@@ -1721,6 +1750,10 @@ pub fn month_ledger(st: &mut State, C: &Content, P: &Params) -> Ledger {
         out
     };
     let rent_ex: Vec<f64> = (0..NE).map(|u| produce[u] - cart_ex[u] - wage_ex[u] - in_paid[u]).collect();
+    #[cfg(feature = "caps-count")]
+    for t in (0..T).filter(|&t| st.town_active[t]) {
+        crate::caps!(HandsPaid, t, st.pop[t], 1.0, hands_paid[t]);
+    }
     let merch_ex: Vec<f64> = (0..NE).map(|u| in_paid[u] - produce[u]).collect();
     let hh_ex: Vec<f64> = (0..NE).map(|u| wage_ex[u] + cart_ex[u]).collect();
     add_to(&mut merch, &bincount(&et, &merch_ex, T));
@@ -1959,6 +1992,7 @@ pub fn month_ledger(st: &mut State, C: &Content, P: &Params) -> Ledger {
         if sec[u] == st.forestry_sector {
             let c = ex[u];
             st.cover[c] = (st.cover[c] - Y[u] / (P.forest_capacity * lam[u].max(0.05))).max(0.0);
+            crate::caps!(WoodShare, et[u], 1.0, lam[u], lam[u].max(0.05));
         }
     }
 
@@ -2080,6 +2114,7 @@ pub fn month_ledger(st: &mut State, C: &Content, P: &Params) -> Ledger {
             }
             let merchants = crate::money::Holder::Merchants(tj);
             let can = (st.merch_cash[tj] + merch[tj] + crate::money::room(st, C, P, merchants)).max(0.0);
+            crate::caps!(ImportPurse, tj, st.pop[tj], cost, cost.min(can));
             if cost > can {
                 // a hair under, so that rounding never leaves them a farthing short
                 let scale = can / cost * (1.0 - 1e-12);
@@ -2249,11 +2284,17 @@ pub fn month_ledger(st: &mut State, C: &Content, P: &Params) -> Ledger {
                 // above or below it with the merchants' stock (none on a good
                 // that spoils)
                 prices::mark(st, P, t, g, gap, imbalance, lo_p, hi_p, decay[g]);
+                #[cfg(feature = "caps-count")]
+                if st.price[(t, g)] >= hi_p * (1.0 - 1e-9) {
+                    crate::caps!(ShortAtTop, g, r * st.price[(t, g)], r.max(sold[(t, g)]), sold[(t, g)]);
+                }
             }
+            crate::caps!(Crumb, g, 1.0, if quiet && r > 0.0 { 2.0 } else { 1.0 }, 1.0);
             // (money.md: what the town's makers expect is what the merchants paid them,
             // which is less than the price where the merchants could not pay all)
             let got = st.price[(t, g)] * paid_share[t];
             st.pexp[(t, g)] = (1.0 - P.expect_rate) * st.pexp[(t, g)] + P.expect_rate * got;
+            crate::caps!(ExpectPace, g, r * st.price[(t, g)], got, st.pexp[(t, g)]);
         }
     }
 

@@ -813,6 +813,9 @@ impl Board {
         let fresh = shell(&iso::live_static(&sim.st, &sim.content), &sim.content, sim.params.seed);
         (r.series_names, r.series, r.series_len) = (fresh.series_names, fresh.series, fresh.series_len);
         r.header.series = fresh.header.series;
+        // what the region's ground lacks, which a record does not say (until 22 December 2026 a game
+        // opened from a save called no good never made, and its Deposits view had no Missing)
+        (r.holds.missing, r.holds.wanting) = (fresh.holds.missing, fresh.holds.wanting);
         for t in 0..sim.t {
             apply_series(&mut r, t, &iso::live::month_series(&sim.st, t));
         }

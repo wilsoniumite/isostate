@@ -2,11 +2,13 @@
 
 What changed for a player in each marked version, the newest first. The game shows the newest version's part at the head of its What's new card (H, then What's new), and the version's page on GitHub begins with it (docs/RELEASING.md). Each point is a bold lead and a few short sentences, in the interface's own words (docs/designs/words.md). A point may end on a funny line when the change has one, and should: any funny changelog line makes it into the release notes (docs/RELEASING.md, step 8). The account of the work day by day is [DEVLOG.md](DEVLOG.md), which the same card lists below. A version's part is closed once its tag is published: a point for what lands later goes in the part of the version in the making, at the head, opened with the next number if it is not there yet.
 
-## 0.9.1-dev
+## 0.10.0
 
 **The named planets fit their names again.** The start page's row was chosen when the region was half its size. Mountainous is now planet 1, and River planet 38. No region is an archipelago any more, so the fifth chip is Strait, planet 39. The old Archipelago had quietly become one big island and two small ones.
 
 **A town's houses come when you do.** Roll in on a large town of 1950 and its houses stand in about 5 seconds, not 30. A jump back to 1805 takes about 6 seconds, not 12. Those were timed on four cores, on one planet. Every road used to ask every canal in the country whether they had met.
+
+**Watch the rivers carve your planet.** A new planet now shows its valleys and rivers as they form. A bar says how far it is, and the flat map works all the while. The loading screen's globe turns to the region you chose. Rivers do their best work with nobody watching.
 
 **Wells are bored deeper as the years go.** Surveyors prove the ground as deep as their town's tools reach. The deep bore of 1841 reaches 548 m, the drilling rig of 1859 2,251 m. Oil fields found so are refined into oil, and lamp oil lights houses beside tallow. The candle-makers have been informed.
 
@@ -31,6 +33,10 @@ What changed for a player in each marked version, the newest first. The game sho
 **What a month's pay buys, town by town.** A town's card and its wage card now show Real income beside the region's. It is what a household can spend after rent, over the cost of a bare living there. It also has a map, and the Migration key gives it at both ends of the largest moves. A town on £1.58 a month turns out to be the place to be.
 
 **The Wages key reaches the lowest town.** The Wages scale now begins at the lowest town and gives its figure. A good's Cost is now Cost floor, the least a unit could cost with rent and equipment counted. Running cost above it is what firms now pay for materials, wages and transport. The two had been introduced at parties as the same person.
+
+**Roads show the traffic they carry.** Busy roads look as they did. A quiet one is now a thin path, seen from near, with no carts. Roads nobody uses are not drawn. Three in four roads turned out to be a farmer's shortcut.
+
+**Canals climb by a few large locks.** A long flight is drawn as one to three big locks. A rise under 5 m has none. The boats still pay for every lock. Lock-keepers may now meet their neighbours.
 
 **Less memory from the first frame.** A new game takes 3.8 GB at its first frame, not 4.9. The books keep only what changed, a sixth of what they held. The ledgers have stopped hoarding noughts, which were never the heavy part.
 

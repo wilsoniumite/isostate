@@ -361,6 +361,11 @@ pub fn update_land_use(st: &mut State, C: &Content, P: &Params, year: i64, pbar:
         for r in 0..=NS {
             let v = if initial || taken[c] { target[(r, c)] } else { lam[(r, c)] + P.land_adjust * (target[(r, c)] - lam[(r, c)]) };
             lam_new[(r, c)] = if v < 0.01 { 0.0 } else { v };
+            #[cfg(feature = "caps-count")]
+            if !initial && !taken[c] && land[c] && r < NS && target[(r, c)] >= 0.01 {
+                crate::caps!(LandPace, r, target[(r, c)], target[(r, c)], v);
+                crate::caps!(LandCrumb, r, target[(r, c)], if v < 0.01 { target[(r, c)] } else { v }, v.max(0.01).min(if v < 0.01 { 0.01 } else { v }));
+            }
         }
         let mut tot = 0.0;
         for r in 0..=NS {

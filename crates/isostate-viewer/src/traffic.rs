@@ -353,7 +353,7 @@ pub fn drawn_links(r: &Replay, worn: &crate::network::Worn, k: usize, sc: &Scale
     if !r.traffic.kept() {
         return out;
     }
-    let roads: std::collections::HashSet<(usize, usize)> = crate::network::drawn_links(r, worn, k).into_iter().map(|(c, m, _)| (c, m)).collect();
+    let roads: std::collections::HashSet<(usize, usize)> = crate::network::worn_links(r, worn, k).into_iter().map(|(c, m, _)| (c, m)).collect();
     // (with every road drawn, `ISOSTATE_WORN=off`, every link is drawn, as before)
     let made = |c: usize| crate::network::by_wear() && r.trans[k * r.n + c] & 3 >= 2;
     for c in 0..r.n {

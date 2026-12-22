@@ -2874,6 +2874,8 @@ fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragment
     var wooded = 0.0;
     var heathy = 0.0;
     var walled = false;
+    // the parcel's grass is open range: too few hands to have fenced it (world::YearLand::range)
+    var range = false;
     let snow_n = vnoise(p.x * 1.7, p.y * 1.7, 31);
     // how far above the summer snow line
     let above = h - snow_line_of(snow_n);
@@ -2888,9 +2890,11 @@ fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragment
             let f = textureSampleLevel(land_field, land_field_sampler, edge_warp(cp) / vec2<f32>(ground.width, ground.height), 0.0).rg + vec2<f32>(edge_fray(cp));
             wooded = wood_depth(f.x);
             heathy = clamp(f.y, 0.0, 1.0);
-            let under = u32(round(yp.w * 255.0));
+            let farmed_as = u32(round(yp.w * 255.0));
+            let under = farmed_as & 63u;
+            range = (farmed_as & 64u) != 0u;
             // the parcel's walls and hedges stand, whatever grows over its grass
-            walled = under == FARM || under == PASTURE;
+            walled = (under == FARM || under == PASTURE) && !range;
             if (f.x > 0.5) {
                 cls = WOOD;
                 walled = false;
@@ -2898,7 +2902,7 @@ fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragment
                 cls = HEATH;
                 // an intake the moor has grown over keeps its walls; the moor's own
                 // parcels were never enclosed
-                walled = own_cls == PASTURE;
+                walled = own_cls == PASTURE && !range;
             } else {
                 cls = under;
                 // toward the summer snow the grass goes rough as it does toward a
@@ -3073,7 +3077,8 @@ fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragment
             // (a wood's, under its trees, its floor as its conditions say, near
             // and far: far off the canopy drawn from its trees is over it, below)
             // (a farmed land's pasture is a field the game farms, grazed: its grass
-            // its place's, without the drifts of flowers of the wild ground; and the
+            // its place's, without the drifts of flowers of the wild ground, which only
+            // the open range keeps, where few graze it (world::YearLand::range); and the
             // walls and hedges of a parcel walled stand over that ground whole, as
             // an arable field's do, and not under it; living-mend)
             let farmed = ground_field.size.w >= 0.5;
@@ -3085,7 +3090,7 @@ fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragment
                 lc = class_colour(cls, unfenced);
             }
             if (toned > 0.0) {
-                let grazed = farmed && cls == PASTURE;
+                let grazed = farmed && cls == PASTURE && !range;
                 lc = conditions_ground(tc, select(head, vec4<f32>(head.xy, 0.0, head.w), grazed), lc, sp);
             }
             if (fenced) {

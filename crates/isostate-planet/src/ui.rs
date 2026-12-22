@@ -167,6 +167,15 @@ pub(crate) struct RegionText;
 /// The region's key grounds, under its facts: a warning where it lacks one.
 #[derive(Component)]
 pub(crate) struct GroundsText;
+/// The card that says what is being made and how far it has gone, its words, its clock and its bar.
+#[derive(Component)]
+pub(crate) struct MakingCard;
+#[derive(Component)]
+pub(crate) struct MakingTitle;
+#[derive(Component)]
+pub(crate) struct MakingWords;
+#[derive(Component)]
+pub(crate) struct MakingFill;
 /// What the region picked can make, under its key grounds (`CanMake`).
 #[derive(Component)]
 pub(crate) struct CanMakeText;
@@ -178,7 +187,7 @@ pub(crate) struct KeysText;
 pub fn keys_words(flat: bool, guest: bool) -> String {
     let escape = if guest { "Esc clear or back" } else { "Esc clear" };
     if flat {
-        format!("Click the map to pick a region · {escape}\n1–9 layers · R rivers · Globe at the top to turn the planet")
+        format!("Click today's map to pick a region · {escape}\n1–9 layers · R rivers · Globe at the top to turn the planet")
     } else {
         format!(
             "Drag or WASD to turn · Wheel or + − to zoom · Click today's planet to pick a region · {escape}\n\
@@ -271,6 +280,17 @@ pub(crate) fn spawn(commands: &mut Commands, f: &Handle<Font>, cam: Entity, gues
                     b.spawn(text(f, label, 16.0, INK));
                 });
             }
+        });
+    });
+    // what is being made and how far it has gone, in the middle, until the planet is done
+    // (Stella, 21 December 2026: "put up a fat loading bar in the middle")
+    commands.spawn((Node { position_type: PositionType::Absolute, top: Val::Px(68.0), left: Val::Px(0.0), right: Val::Px(0.0), justify_content: JustifyContent::Center, ..default() }, Part, on.clone())).with_children(|c| {
+        c.spawn((card(Node { display: Display::None, flex_direction: FlexDirection::Column, row_gap: Val::Px(6.0), width: Val::Px(460.0), ..default() }), MakingCard)).with_children(|r| {
+            r.spawn((text(f, "", 18.0, INK), MakingTitle));
+            r.spawn((Node { width: Val::Percent(100.0), height: Val::Px(18.0), border_radius: BorderRadius::all(Val::Px(9.0)), overflow: Overflow::clip(), ..default() }, BackgroundColor(BTN))).with_children(|bar| {
+                bar.spawn((Node { width: Val::Percent(0.0), height: Val::Percent(100.0), border_radius: BorderRadius::all(Val::Px(9.0)), ..default() }, BackgroundColor(PRIMARY), MakingFill));
+            });
+            r.spawn((text(f, "", 14.0, MUTED), MakingWords));
         });
     });
     // the settings, in the layers' place while open
@@ -457,13 +477,8 @@ pub(crate) fn buttons(
                 }
             }
             Act::Usual => view.knobs.clear(),
-            Act::Globe => view.flat = false,
-            Act::Flat => {
-                view.flat = true;
-                // (the flat map is today's land: the film plays on the globe)
-                let t = view.today();
-                crate::set_time(&mut view, t);
-            }
+            Act::Globe => crate::show_flat(&mut view, false),
+            Act::Flat => crate::show_flat(&mut view, true),
             Act::Start(i) => view.start = *i,
             Act::LetGo => {
                 view.region = None;
@@ -514,6 +529,42 @@ pub(crate) fn buttons(
             Interaction::None if on => BTN_ON,
             Interaction::None => BTN,
         };
+    }
+}
+
+/// The making's card (`View::making`): shown until what is being made is done.
+#[allow(clippy::type_complexity)]
+pub(crate) fn making(
+    view: Option<Res<View>>,
+    mut card: Query<&mut Node, (With<MakingCard>, Without<MakingFill>)>,
+    mut fill: Query<&mut Node, (With<MakingFill>, Without<MakingCard>)>,
+    mut title: Query<&mut Text, (With<MakingTitle>, Without<MakingWords>)>,
+    mut words: Query<&mut Text, (With<MakingWords>, Without<MakingTitle>)>,
+) {
+    let Some(view) = view else { return };
+    let d = if view.making.is_some() { Display::Flex } else { Display::None };
+    for mut n in &mut card {
+        if n.display != d {
+            n.display = d;
+        }
+    }
+    let Some(m) = &view.making else { return };
+    let w = Val::Percent(100.0 * m.share);
+    for mut n in &mut fill {
+        if n.width != w {
+            n.width = w;
+        }
+    }
+    let heading = m.heading();
+    for mut t in &mut title {
+        if t.0 != heading {
+            t.0.clone_from(&heading);
+        }
+    }
+    for mut t in &mut words {
+        if t.0 != m.words {
+            t.0.clone_from(&m.words);
+        }
     }
 }
 
@@ -724,7 +775,7 @@ pub(crate) fn texts(
         set(&mut t, when.clone());
     }
     for mut t in &mut q.p5() {
-        set(&mut t, if view.playing { "Pause".into() } else { "Play".into() });
+        set(&mut t, if view.playing && view.wear_shown().is_none() { "Pause".into() } else { "Play".into() });
     }
     for mut t in &mut q.p6() {
         set(&mut t, if view.rivers { "Hide rivers today".into() } else { "Show rivers today".into() });

@@ -366,7 +366,8 @@ impl Slope {
         // third month of the warm-up.)
         let (mut lo, mut hi) = (m::ln(least), f64::INFINITY);
         let mut x = m::ln(pe.max(least * 1.02));
-        for _ in 0..60 {
+        for _step in 0..60 {
+            crate::caps!(LineSearch, g, 1.0, if _step == 59 { 2.0 } else { 1.0 }, 1.0);
             let (v, dv) = wanted(m::exp(x));
             if (v - had).abs() <= 1e-6 * had {
                 break;
