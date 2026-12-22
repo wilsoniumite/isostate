@@ -60,6 +60,7 @@ mod writing;
 
 use crate::inner::Grown;
 use facts::{Here, raw};
+use std::collections::BTreeMap;
 
 /// The gas of burning sulphur, in tonnes of sulphur dioxide.
 const FUMES: &str = "sulphur_fumes";
@@ -79,6 +80,7 @@ pub(crate) fn grow(facts: &raw::File, here: &Here) -> Grown {
     }
     recipes.extend(furnaces::refined(&book));
     recipes.extend(baths::water(&book));
+    not_before_history(&mut recipes, facts);
     let mut grown = Grown { recipes: without_the_worse(recipes, facts), ..Grown::default() };
     let fumes = furnaces::fumes(&book, &charges);
     if !fumes.is_empty() {
@@ -102,6 +104,29 @@ pub(crate) fn grow(facts: &raw::File, here: &Here) -> Grown {
     }
     grown.recipes.sort_by(|a, b| a.key.cmp(&b.key));
     grown
+}
+
+/// A crucible of 1750 is hot enough for chromium, and nobody had heard of chromium. Where every
+/// way to a good that history knew waits for an idea, somebody first had to find out that there
+/// is such a thing: then nature's ways to it wait for what the first of those waited for.
+fn not_before_history(recipes: &mut [raw::Recipe], facts: &raw::File) {
+    let years: BTreeMap<&str, i32> = facts.idea.iter().map(|i| (i.key.as_str(), i.year)).collect();
+    let year = |ideas: &[String]| ideas.iter().map(|key| years.get(key.as_str()).copied().unwrap_or(i32::MAX)).max().unwrap_or(i32::MIN);
+    let mut first: BTreeMap<String, &raw::Recipe> = BTreeMap::new();
+    for written in &facts.recipe {
+        let good = book::made_in(written);
+        let sooner = first.get(good).is_none_or(|other| year(&written.knows) < year(&other.knows));
+        if sooner {
+            first.insert(good.to_string(), written);
+        }
+    }
+    for recipe in recipes {
+        let Some(written) = first.get(book::made_in(recipe)) else { continue };
+        if year(&written.knows) > year(&recipe.knows).max(base::calendar::FIRST_YEAR) {
+            let more: Vec<String> = written.knows.iter().filter(|idea| !recipe.knows.contains(idea)).cloned().collect();
+            recipe.knows.extend(more);
+        }
+    }
 }
 
 /// Leaves out what is better in nothing. Every ore goes into every furnace with every fuel,

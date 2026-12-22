@@ -925,6 +925,7 @@ wears = { polyethylene = 0.02, detergent = 0.004 }
 water_m3 = 12
 days = 60
 knows = ["germ_theory", "induction_motor", "stainless_steel", "refrigerator"]
+instead = { polyethylene = { takes = { paper = 0.03 } } }
 mark = "unchecked"
 source = "closed steel vats, continuous churns, whey dried to powder; from memory of about 1990"
 
@@ -2259,7 +2260,7 @@ parts = [
   { key = "roof", asks = { roof_hall = 3200 }, goods = { sheet_tinplate = 32 }, grows = "volume", years = 40 },
   { key = "thick lining", asks = { insulation_house = 7500 }, goods = { sheet_tinplate = 12 }, grows = "skin", years = 30 },
   { key = "compressors and coils", goods = { machinery = 95, pipes = 45, pumps = 8 }, grows = "volume", years = 22 },
-  { key = "lines", goods = { machinery = 40, conveyor_forklift = 4 }, grows = "volume", years = 15 },
+  { key = "lines", goods = { machinery = 40, conveyor_forklift = 4 }, instead = { conveyor_forklift = { takes = { wrought_iron = 8, machinery = 3 } } }, grows = "volume", years = 15 },
 ]
 hours = { tending = 14000, judging = 2200 }
 craft = "mason"
@@ -2273,7 +2274,7 @@ crew = { tending = 9000, judging = 4000 }
 knows = ["mechanical_cooling"]
 storeys = [1, 3]
 mark = "unchecked"
-source = "from memory; the insulation is several times a house's thickness and is counted in several layers"
+source = "from memory; the insulation is several times a house's thickness and is counted in several layers. Before fork-lifts the goods ran on hooks and hand trucks"
 
 [[build]]
 key = "salt_pans"

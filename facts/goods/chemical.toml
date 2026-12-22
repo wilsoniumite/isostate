@@ -241,12 +241,12 @@ source = "resinous pine stumps burnt slowly under turf in a funnel-shaped pit, a
 [[recipe]]
 key = "paint.hand"
 makes = { paint = 1.0 }
-takes = { lead = 0.52, vegetable_oil = 0.32, limestone = 0.12 }
+takes = { lead = 0.52, vegetable_oil = 0.32, limestone = 0.12, air = 0.12 }
 hours = { hauling = 2.0, tending = 70.0, judging = 2.0 }
 at_home = true
 days = 90
 mark = "unchecked"
-source = "white lead grown on sheets of lead in dung heaps, ground in linseed oil on a stone. Takes up some air; it poisoned those who made it"
+source = "white lead grown on sheets of lead in dung heaps, ground in linseed oil on a stone. The lead takes up a quarter of its weight in air; it poisoned those who made it"
 
 [[recipe]]
 key = "paint.limewash"
@@ -262,7 +262,7 @@ source = "slaked lime with chalk, a little fat and coloured earth; washes off so
 [[recipe]]
 key = "paint.zinc"
 makes = { paint = 1.0 }
-takes = { zinc = 0.34, vegetable_oil = 0.36, barite = 0.24 }
+takes = { zinc = 0.34, vegetable_oil = 0.36, barite = 0.24, air = 0.08 }
 hours = { hauling = 1.5, tending = 14.0, judging = 0.8 }
 craft = "machine_hand"
 heat_mj = 5000
@@ -274,7 +274,7 @@ days = 4
 knows = ["zinc_condenser", "machine_shop"]
 joins = true
 mark = "unchecked"
-source = "zinc burnt to a white smoke and ground in oil by steel rolls, 1845 on. Takes up some air"
+source = "zinc burnt to a white smoke and ground in oil by steel rolls, 1845 on. The zinc takes up a quarter of its weight in air"
 
 [[recipe]]
 key = "paint.titanium"
@@ -308,7 +308,7 @@ plant = "carbon_works"
 runs_a_year = 2000
 wears = { firebrick = 0.02 }
 days = 25
-knows = ["power_station", "gasworks"]
+knows = ["dynamo", "gasworks"]
 joins = true
 mark = "unchecked"
 source = "clean coke bound with pitch, pressed and baked for weeks"
@@ -345,7 +345,7 @@ plant = "carbon_works"
 runs_a_year = 1600
 wears = { firebrick = 0.02 }
 days = 25
-knows = ["power_station"]
+knows = ["dynamo"]
 joins = true
 mark = "unchecked"
 source = "with charcoal and wood tar, for a region without coal; weaker, so more is broken"
@@ -620,8 +620,9 @@ runs_a_year = 150
 water_m3 = 100
 days = 30
 knows = ["photography"]
+instead = { petrol = { takes = { spirits = 0.35 } } }
 mark = "unchecked"
-source = "clear sheet made of cotton, coated in the dark with gelatine and silver salts"
+source = "clear sheet made of cotton, coated in the dark with gelatine and silver salts. Spirit of wine and camphor dissolve the cotton as well"
 
 [[recipe]]
 key = "film.polyester"
@@ -847,6 +848,7 @@ runs_a_year = 32
 wears = { tools = 0.01 }
 days = 10
 knows = ["stainless_steel", "antiseptic_surgery"]
+instead = { polyethylene = { takes = { leather = 0.05, paper = 0.1 } } }
 mark = "unchecked"
 source = "stamped, ground and boiled clean; the plant's 50,000 hours a year make some 32 t"
 
@@ -1470,7 +1472,7 @@ weighs_t_m2 = 6
 months = 11
 sizes = [0.05, 60]
 crew = { tending = 5000, judging = 1500 }
-knows = ["power_station"]
+knows = ["dynamo"]
 mark = "unchecked"
 source = "from memory of the carbon works of the 1890s, which sold rods for arc lamps and blocks for furnaces. A smelter has a carbon shop of its own; that is another works under the same roof"
 
@@ -1549,8 +1551,8 @@ size_is = "laboratory, tanks and packing for 200 t of medicines a year"
 parts = [
   { key = "walls", asks = { wall_mill = 848 }, grows = "skin", years = 90 },
   { key = "roof", asks = { roof_hall = 1940 }, grows = "volume", years = 50 },
-  { key = "tanks and stills", goods = { stainless_steel = 30, copper = 6, glass = 3 }, asks = { vessel_vat = 10 }, grows = "skin", years = 18 },
-  { key = "filters, dryers and presses", goods = { machinery = 60, electric_motor = 70 }, grows = "volume", years = 15 },
+  { key = "tanks and stills", goods = { stainless_steel = 30, copper = 6, glass = 3 }, asks = { vessel_vat = 10 }, instead = { stainless_steel = { takes = { copper = 16, tin = 0.5, pottery = 6 } } }, grows = "skin", years = 18 },
+  { key = "filters, dryers and presses", goods = { machinery = 60, electric_motor = 70 }, instead = { electric_motor = { takes = { cast_iron = 8, leather = 0.3 } } }, grows = "volume", years = 15 },
   { key = "laboratory", goods = { glass = 1.5, machinery = 8 }, asks = { window_house = 140 }, grows = "edge", years = 20 },
 ]
 hours = { hauling = 8000, tending = 24000, judging = 5000 }
@@ -1563,7 +1565,7 @@ months = 13
 sizes = [0.01, 60]
 crew = { tending = 9000, clerking = 5000, judging = 14000 }
 mark = "unchecked"
-source = "from memory; a hundredth of one is an apothecary's back room"
+source = "from memory; a hundredth of one is an apothecary's back room. Before stainless steel its kettles were of tinned copper and stoneware, and an engine turned the shafts"
 
 # ================================================================ ideas that the list in KEYS.md does not have and a way above needs
 

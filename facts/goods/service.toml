@@ -764,13 +764,12 @@ makes = { post_telegrams = 1 }
 takes = { paper = 0.001 }
 hours = { clerking = 42, hauling = 12, judging = 0.5 }
 craft = "clerk"
-electric_kwh = 2
 plant = "office_house"
 runs_a_year = 500
-wears = { telegraph_gear = 0.0012 }
+wears = { telegraph_gear = 0.0012, zinc = 0.004, copper = 0.001 }
 knows = ["telegraph"]
 mark = "unchecked"
-source = "from memory: ten or twelve minutes for each at both ends; one that arrives today counts as four letters, so this is 250 of them"
+source = "from memory: ten or twelve minutes for each at both ends; one that arrives today counts as four letters, so this is 250 of them. The current comes from cells in the cellar, which eat zinc: a kilogram and more for each kilowatt hour"
 
 [[recipe]]
 key = "post_telegrams.motor"

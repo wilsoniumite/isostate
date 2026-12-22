@@ -149,6 +149,7 @@ runs_a_year = 5000
 wears = { cotton_gin = 0.0002, polyethylene = 0.002 }
 joins = true
 knows = ["cotton_gin", "induction_motor", "moving_line"]
+instead = { polyethylene = { takes = { canvas = 0.004 } } }
 mark = "unchecked"
 source = "with a dryer and cleaners, thirty bales an hour; from memory of about 1990"
 

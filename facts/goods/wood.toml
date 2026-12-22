@@ -671,6 +671,7 @@ water_m3 = 50
 days = 1
 joins = true
 knows = ["paper_machine", "wood_pulp", "induction_motor"]
+instead = { nylon_cloth = { takes = { woollen_cloth = 0.0015 } } }
 mark = "unchecked"
 source = "from memory of about 1955"
 

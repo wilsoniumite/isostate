@@ -548,6 +548,21 @@ mark = "unchecked"
 source = "from memory"
 
 [[recipe]]
+key = "electric_motor.with_brushes"
+makes = { electric_motor = 1.0 }
+takes = { cast_iron = 0.03, steel = 0.016, copper_wire = 0.0135, brass = 0.001 }
+asks = { edge_lathe = 0.1 }
+hours = { tending = 165, judging = 2.5 }
+moves = [{ tonnes = 0.065, along_m = 200, up_m = 5 }]
+craft = "machine_hand"
+plant = "electrical_works"
+runs_a_year = 1150
+wears = { tools = 0.0006 }
+knows = ["power_station"]
+mark = "unchecked"
+source = "from memory: a dynamo run the other way, as sold for lathes, lifts and trams from the middle of the 1880s; its turning part is wound and its brushes wear, so it takes more copper and more hands than the plain motor of 1888"
+
+[[recipe]]
 key = "electric_motor.magnet"
 makes = { electric_motor = 1 }
 takes = { aluminium = 0.018, steel = 0.038, copper_wire = 0.007, polyester = 0.0005 }
@@ -2677,7 +2692,7 @@ parts = [
   { key = "walls", asks = { wall_mill = 4200 }, grows = "skin", years = 60 },
   { key = "roof", goods = { sheet_tinplate = 88 }, asks = { roof_hall = 11000 }, grows = "volume", years = 40 },
   { key = "windows", asks = { window_house = 900 }, grows = "volume", years = 35 },
-  { key = "clean air", goods = { sheet_tinplate = 40, electric_motor = 90, glass_wool = 8 }, grows = "volume", years = 20 },
+  { key = "clean air", goods = { sheet_tinplate = 40, electric_motor = 90, glass_wool = 8 }, instead = { glass_wool = { takes = { cotton_cloth = 3 } } }, grows = "volume", years = 20 },
   { key = "ovens, testers and placers", goods = { machinery = 320, copper_wire = 8, tools = 6 }, grows = "volume", years = 10 },
 ]
 hours = { tending = 48000, judging = 9000 }
@@ -2692,7 +2707,7 @@ crew = { tending = 12000, judging = 60000 }
 knows = ["vacuum_tube"]
 storeys = [1, 4]
 mark = "unchecked"
-source = "from memory"
+source = "from memory. Air was strained through cotton before there was glass wool"
 
 [[build]]
 key = "chip_plant"

@@ -564,6 +564,7 @@ plant = "appliance_works"
 runs_a_year = 14000
 wears = { tools = 0.0005 }
 knows = ["stainless_steel", "machine_shop", "aluminium_electric"]
+instead = { polyethylene = { takes = { sawn_timber = 0.1 } } }
 mark = "unchecked"
 source = "from memory"
 

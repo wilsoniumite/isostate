@@ -855,10 +855,10 @@ power_kwh = 1200
 plant = "generator_house"
 runs_a_year = 200
 wears = { lubricating_oil = 0.0008, copper = 0.00002 }
-knows = ["power_station"]
+knows = ["dynamo"]
 joins = true
 mark = "worked_out"
-source = "a dynamo beside whatever turns a wheel already: five sixths of the turning becomes current"
+source = "a dynamo beside whatever turns a wheel already: five sixths of the turning becomes current. Works and lighthouses had one of their own some years before anybody sold current to a street"
 
 [[recipe]]
 key = "electricity.steam_engine"
@@ -971,13 +971,13 @@ craft = "fitter"
 heat_mj = 9800
 heat_c = 1300
 fuels = ["natural_gas", "fuel_oil", "town_gas", "crude_oil"]
-plant = "gas_power_station"
-runs_a_year = 200000
+plant = "coal_power_station"
+runs_a_year = 50000
 wears = { steel = 0.0002 }
 water_m3 = 2
 knows = ["steam_turbine", "transformer", "high_steam"]
 mark = "unchecked"
-source = "steam raised with oil or gas in place of coal dust, no coal yard and no ash"
+source = "steam raised with oil or gas in place of coal dust, no coal yard and no ash. A boiler house like any other, with burners in the place of grates; the gas turbines are another works"
 
 [[recipe]]
 key = "electricity.falling_water"
@@ -1531,8 +1531,8 @@ key = "refinery"
 kind = "plant"
 size_is = "half a million tonnes of crude oil a year"
 parts = [
-  { key = "towers and furnaces", goods = { steel = 1500, firebrick = 600, stainless_steel = 60 }, grows = "skin", years = 30 },
-  { key = "pipes and pumps", goods = { pipes = 1900, pumps = 420, electric_motor = 700, glass_wool = 45 }, grows = "volume", years = 20 },
+  { key = "towers and furnaces", goods = { steel = 1500, firebrick = 600, stainless_steel = 60 }, instead = { stainless_steel = { takes = { steel = 90 } } }, grows = "skin", years = 30 },
+  { key = "pipes and pumps", goods = { pipes = 1900, pumps = 420, electric_motor = 700, glass_wool = 45 }, instead = { electric_motor = { takes = { machinery = 60 } }, glass_wool = { takes = { clay = 90, straw = 10, canvas = 3 } } }, grows = "volume", years = 20 },
   { key = "tanks", goods = { steel = 3800, sand_gravel = 20000 }, grows = "skin", years = 45 },
   { key = "foundations and roads", goods = { cement = 3500, sand_gravel = 21000, steel = 700 }, grows = "volume", years = 60 },
   { key = "control house", goods = { machinery = 90, copper_wire = 40 }, asks = { wall_mill = 700, roof_hall = 900 }, grows = "once", years = 30 },
@@ -1548,7 +1548,7 @@ sizes = [0.1, 40]
 crew = { tending = 170000, clerking = 25000, judging = 60000 }
 knows = ["oil_still", "machine_shop"]
 mark = "unchecked"
-source = "from memory: about 25,000 t of steel for a refinery of five million tonnes, by the two thirds rule"
+source = "from memory: about 25,000 t of steel for a refinery of five million tonnes, by the two thirds rule. About 1890 steam drove the pumps, the towers were of plain steel that had to be renewed, and the pipes were lagged with clay and straw under canvas"
 
 [[build]]
 key = "generator_house"
@@ -1632,7 +1632,7 @@ parts = [
   { key = "steam side", goods = { steam_turbine = 50, dynamo = 500, pipes = 3200, pumps = 700, copper = 450 }, grows = "volume", years = 35 },
   { key = "transformers and switches", goods = { transformer = 2000, copper_wire = 900 }, grows = "volume", years = 35 },
   { key = "halls and stores", asks = { wall_mill = 14000, roof_hall = 16000 }, grows = "skin", years = 60 },
-  { key = "instruments", goods = { machinery = 900, microprocessor = 3000 }, grows = "once", years = 20 },
+  { key = "instruments", goods = { machinery = 900, microprocessor = 3000 }, instead = { microprocessor = { takes = { vacuum_tube = 9000, copper_wire = 20 } } }, grows = "once", years = 20 },
 ]
 hours = { hauling = 3500000, tending = 9000000, judging = 1900000 }
 craft = "engineer"
@@ -1645,7 +1645,7 @@ sizes = [0.5, 4]
 crew = { tending = 520000, clerking = 220000, judging = 330000, being_there = 260000 }
 knows = ["nuclear_power"]
 mark = "unchecked"
-source = "from memory: some 45 t of steel and 200 cubic metres of concrete a megawatt, 25,000 hours and more a megawatt to build, seven years and longer, 700 people to run one of 1,000 MW"
+source = "from memory: some 45 t of steel and 200 cubic metres of concrete a megawatt, 25,000 hours and more a megawatt to build, seven years and longer, 700 people to run one of 1,000 MW. The first were watched with tubes and relays"
 
 [[build]]
 key = "dam_power"
@@ -1722,8 +1722,8 @@ size_is = "ten megawatts, 1,100 t of hydrogen a year"
 parts = [
   { key = "walls", asks = { wall_mill = 617 }, grows = "skin", years = 90 },
   { key = "roof", asks = { roof_hall = 756 }, grows = "volume", years = 50 },
-  { key = "cells", goods = { steel = 70, nickel = 4, polyethylene = 3 }, grows = "volume", years = 12 },
-  { key = "rectifiers and wires", goods = { transformer = 44, copper = 9, transistor = 8000 }, grows = "volume", years = 25 },
+  { key = "cells", goods = { steel = 70, nickel = 4, polyethylene = 3 }, instead = { polyethylene = { takes = { natural_rubber = 4 } } }, grows = "volume", years = 12 },
+  { key = "rectifiers and wires", goods = { transformer = 44, copper = 9, transistor = 8000 }, instead = { transistor = { takes = { machinery = 60, copper = 8 } } }, grows = "volume", years = 25 },
   { key = "pumps and tanks", goods = { pumps = 30, pipes = 22 }, asks = { vessel_pressure = 3 }, grows = "volume", years = 25 },
 ]
 hours = { hauling = 5000, tending = 14000, judging = 2500 }
@@ -1737,7 +1737,7 @@ sizes = [0.01, 100]
 crew = { tending = 5000, judging = 1500 }
 knows = ["salt_electrolysis"]
 mark = "unchecked"
-source = "from memory of alkaline cells"
+source = "from memory of alkaline cells. Until about 1960 turning converters made the current flow one way"
 
 [[build]]
 key = "uranium_works"

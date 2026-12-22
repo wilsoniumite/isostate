@@ -2246,13 +2246,13 @@ takes = { platinum_sand = 1.25, hydrochloric_acid = 9.0, saltpetre = 4.0, ammoni
 hours = { hauling = 40.0, tending = 4000.0, judging = 900.0 }
 craft = "chemist"
 heat_mj = 90000
-heat_c = 1800
+heat_c = 1250
 plant = "rare_metal_works"
 runs_a_year = 5
 days = 60
 knows = ["alkali_works"]
 mark = "unchecked"
-source = "dissolved in aqua regia, thrown down with ammonia, burnt to a sponge and hammered"
+source = "dissolved in aqua regia, thrown down with ammonia, burnt to a sponge, pressed, and hammered together at white heat, as Wollaston did from about 1800; nobody could melt it before 1857"
 
 # ================================================================ zinc, tin, antimony, mercury
 
@@ -2914,6 +2914,7 @@ wears = { fireclay = 0.1, stainless_steel = 0.01 }
 water_m3 = 60
 days = 8
 knows = ["alkali_works"]
+instead = { stainless_steel = { takes = { pottery = 0.02 } } }
 mark = "unchecked"
 source = "melted with soda, thrown down with acid as a yellow powder, reduced with carbon or later hydrogen"
 
@@ -3845,8 +3846,9 @@ runs_a_year = 12
 wears = { carbide = 0.03, graphite = 0.05 }
 days = 15
 knows = ["tungsten_lamp"]
+instead = { carbide = { takes = { tool_steel = 0.05 }, hours = { tending = 900 } } }
 mark = "unchecked"
-source = "powder pressed, baked by its own current, hammered hot until it can be drawn finer than a hair: 1909"
+source = "powder pressed, baked by its own current, hammered hot until it can be drawn finer than a hair: 1909. Before there was carbide the wire was drawn through diamonds, each bored by hand for days"
 
 # ================================================================ magnets
 
@@ -5265,8 +5267,9 @@ runs_a_year = 20000
 wears = { polyethylene = 0.002, pipes = 0.0004 }
 days = 400
 knows = ["rotary_drilling", "induction_motor"]
+instead = { polyethylene = { hours = { hauling = 1.1 } } }
 mark = "worked_out"
-source = "830 t of thin brine pumped from under a salt lake and dried in the sun to one; the sun does the work"
+source = "830 t of thin brine pumped from under a salt lake and dried in the sun to one; the sun does the work. Ponds of beaten clay leak more and do as well: 0.6 t of clay dug and beaten for each tonne"
 
 # ================================================================ plants
 
@@ -5692,7 +5695,7 @@ parts = [
   { key = "walls", asks = { wall_mill = 1360 }, grows = "skin", years = 90 },
   { key = "roof", asks = { roof_hall = 2810 }, grows = "volume", years = 50 },
   { key = "tanks", goods = { timber = 260, lead = 190, cement = 200, sand_gravel = 1100 }, grows = "volume", years = 25 },
-  { key = "bars, rectifiers and pumps", goods = { copper = 85, transformer = 24, machinery = 40, pumps = 25 }, grows = "volume", years = 30 },
+  { key = "bars, rectifiers and pumps", goods = { copper = 85, transformer = 24, machinery = 40, pumps = 25 }, instead = { transformer = { takes = { copper = 6 } } }, grows = "volume", years = 30 },
   { key = "roaster and casting furnace", goods = { firebrick = 90, steel = 40 }, grows = "skin", years = 15 },
 ]
 hours = { hauling = 14000, tending = 30000, judging = 2600 }
@@ -5706,7 +5709,7 @@ sizes = [0.02, 80]
 crew = { tending = 9000, judging = 2500 }
 knows = ["electric_refining"]
 mark = "unchecked"
-source = "from memory"
+source = "from memory. The first had a dynamo of their own beside the tanks and nothing between but bars"
 
 [[build]]
 key = "wire_works"
@@ -5783,8 +5786,8 @@ size_is = "tubs, ovens and baths for some hundred tonnes of a rare metal a year"
 parts = [
   { key = "walls", asks = { wall_mill = 1140 }, grows = "skin", years = 90 },
   { key = "roof", asks = { roof_hall = 2590 }, grows = "volume", years = 50 },
-  { key = "tubs, filters and pumps", goods = { machinery = 60, stainless_steel = 20, pottery = 8, lead = 14 }, asks = { vessel_vat = 18 }, grows = "volume", years = 18 },
-  { key = "ovens and cells", goods = { firebrick = 70, steel = 50, copper = 12, transformer = 12 }, grows = "skin", years = 15 },
+  { key = "tubs, filters and pumps", goods = { machinery = 60, stainless_steel = 20, pottery = 8, lead = 14 }, asks = { vessel_vat = 18 }, instead = { stainless_steel = { takes = { lead = 18, pottery = 6 } } }, grows = "volume", years = 18 },
+  { key = "ovens and cells", goods = { firebrick = 70, steel = 50, copper = 12, transformer = 12 }, instead = { transformer = { takes = { copper = 3 } } }, grows = "skin", years = 15 },
 ]
 hours = { hauling = 9000, tending = 24000, judging = 4500 }
 craft = "fitter"
@@ -5797,7 +5800,7 @@ sizes = [0.02, 60]
 crew = { tending = 9000, judging = 5000 }
 knows = ["machine_shop"]
 mark = "unchecked"
-source = "a guess: many different works under one name"
+source = "a guess: many different works under one name. Before stainless steel its tubs were of stoneware and lead"
 
 [[build]]
 key = "diggings"
@@ -5849,7 +5852,7 @@ size_is = "a pit that moves a million tonnes of rock a year"
 mine = { worked = "from_above" }
 parts = [
   { key = "opening cut and haul roads", goods = { sand_gravel = 30000, explosives = 90 }, instead = { explosives = { hours = { hauling = 300000 } } }, grows = "edge", years = 40 },
-  { key = "crushers, mills and tubs", goods = { machinery = 620, steel = 520, cast_iron = 160, electric_motor = 450, pumps = 90 }, grows = "volume", years = 22 },
+  { key = "crushers, mills and tubs", goods = { machinery = 620, steel = 520, cast_iron = 160, electric_motor = 450, pumps = 90 }, instead = { electric_motor = { takes = { cast_iron = 45, leather = 1.5 } }, steel = { takes = { wrought_iron = 620 } } }, grows = "volume", years = 22 },
   { key = "foundations and sheds", goods = { cement = 1500, sand_gravel = 9000, steel = 240 }, asks = { roof_hall = 4500, wall_mill = 1600 }, grows = "skin", years = 45 },
 ]
 hours = { hauling = 150000, tending = 95000, judging = 18000 }
@@ -5863,7 +5866,7 @@ sizes = [0.02, 120]
 crew = { tending = 26000, judging = 12000 }
 knows = ["steam_shovel"]
 mark = "unchecked"
-source = "from memory; diggers and trucks come as helpers. Beds that need no mill pay for one here all the same, which is a fault of having one pit for all. Without powder the cut is hewn three times as long, a guess"
+source = "from memory; diggers and trucks come as helpers. Beds that need no mill pay for one here all the same, which is a fault of having one pit for all. Without powder the cut is hewn three times as long, a guess. Before there were motors one engine turned everything by shafts and belts, and before cheap steel the plates were wrought"
 
 [[build]]
 key = "sluice"

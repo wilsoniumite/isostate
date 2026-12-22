@@ -572,8 +572,9 @@ runs_a_year = 0.31
 wears = { tools = 7 }
 days = 300
 knows = ["container", "motor_ship"]
+instead = { microprocessor = { takes = { vacuum_tube = 300 } } }
 mark = "unchecked"
-source = "from memory: 80 hours a tonne, as in yards of 1980"
+source = "from memory: 80 hours a tonne, as in yards of 1980. The first were steered and watched without chips"
 
 # ================================================================ roads after the horse
 
@@ -697,6 +698,7 @@ power_kwh = 1200
 wears = { tools = 0.0048 }
 days = 3
 knows = ["motor_vehicle", "moving_line", "synthetic_rubber", "plastics"]
+instead = { polyester = { takes = { cotton_cloth = 0.012 } } }
 mark = "unchecked"
 source = "from memory: a small car of 1960"
 
@@ -960,6 +962,7 @@ runs_a_year = 310
 wears = { tools = 0.048 }
 days = 20
 knows = ["diesel_lorry", "synthetic_rubber", "aluminium_electric", "plastics"]
+instead = { polyester = { takes = { cotton_cloth = 0.06 } } }
 mark = "unchecked"
 source = "from memory"
 
