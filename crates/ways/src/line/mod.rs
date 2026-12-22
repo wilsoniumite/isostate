@@ -45,6 +45,7 @@ mod search;
 mod tracks;
 mod walls;
 
+use std::collections::BTreeMap;
 use crate::relief::{BEYOND, Relief};
 use crate::{LineAsk, LinePlan, LinePrices, Ways};
 use base::geo::Bounds;
