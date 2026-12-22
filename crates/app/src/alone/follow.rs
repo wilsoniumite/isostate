@@ -39,6 +39,7 @@ asked, got and paid. By the week; or by the day.
                       between them, or `all`
   --loans             every new loan in the region, by who borrowed against what, and the largest
   --country           a line for the whole region each time: people, hunger, work, stores
+  --towns             at the end: every town, with what its land bears and its stores hold
 ",
         setup_help!()
     ),
@@ -56,6 +57,7 @@ struct Asked {
     thinks: Option<Vec<String>>,
     loans: bool,
     country: bool,
+    towns: bool,
 }
 
 fn list(text: &str) -> Vec<String> { text.split(',').map(|s| s.trim().to_string()).filter(|s| !s.is_empty()).collect() }
@@ -73,6 +75,7 @@ impl Asked {
             thinks: args.text("thinks")?.map(|t| list(&t)),
             loans: args.flag("loans"),
             country: args.flag("country"),
+            towns: args.flag("towns"),
         })
     }
 }
@@ -111,6 +114,7 @@ fn run(args: &mut Args) -> Result<(), String> {
         }
         if asked.loans { std::mem::take(&mut loans).tell(&world, &setup); }
     }
+    if asked.towns { towns(&world, &setup); }
     Ok(())
 }
 
@@ -408,6 +412,9 @@ fn country(world: &World, setup: &Setup) {
         for (h, heads) in &t.herds { *herds.entry(*h).or_default() += *heads as f64; }
         hands += t.hands as f64;
     }
+    let mut uses: BTreeMap<String, f64> = BTreeMap::new();
+    for h in world.land().tracts.iter().flat_map(|(_, t)| t.held.iter().filter(|_| t.into.is_empty())) { *uses.entry(format!("{:?}", h.what).to_lowercase()).or_default() += h.m2 as f64 / 10_000.0; }
+    println!("      ground, ha: {}", joined(uses.iter().map(|(u, ha)| format!("{u} {}", n(*ha)))));
     let mut crops: Vec<_> = crops.into_iter().collect();
     crops.sort_by(|a, b| b.1.total_cmp(&a.1).then(a.0.cmp(&b.0)));
     println!("      fields, ha: {}; hands on the land {}; herds: {}", joined(crops.iter().map(|(c, ha)| format!("{} {}", facts.crops[*c].name, n(*ha)))), n(hands), joined(herds.iter().map(|(h, x)| format!("{} {}", facts.herds[*h].name, n(*x)))));
@@ -426,4 +433,31 @@ fn country(world: &World, setup: &Setup) {
     }
     sales.sort_by(|a, b| b.0.total_cmp(&a.0));
     println!("      food sold in a month: {}", joined(sales.into_iter().take(16).map(|s| s.1)));
+}
+
+/// Every town in one line: its people, what its land bears, what lies in its stores, and
+/// what a body's food costs there.
+fn towns(world: &World, setup: &Setup) {
+    let (board, facts, books) = (world.board(), &setup.facts, world.books());
+    let on_table = world.food_in();
+    let many = board.towns.len();
+    let (mut plough, mut grows, mut stores, mut coin) = (vec![0.0; many], vec![0.0; many], vec![0.0; many], vec![0.0; many]);
+    for (id, t) in board.tracts.iter() {
+        let Some(m) = t.market.map(|m| m.index()) else { continue };
+        plough[m] += world.land().tracts[id].held.iter().filter(|h| h.what == land::Use::Plough).map(|h| h.m2 as f64 / 1.0e4).sum::<f64>();
+        for (c, ha) in &t.crops {
+            let crop = &facts.crops[*c];
+            // At its best yield, so what it says is a measure of what was sown and no forecast.
+            grows[m] += *ha as f64 * crop.yields_t_ha * (1.0 - crop.seed) * crop.gives.iter().map(|(g, n)| on_table[g.index()] * n).sum::<f64>();
+        }
+    }
+    for (_, s) in books.stores() { stores[s.town.index()] += s.goods.iter().map(|(g, a)| on_table[g.index()] * a.to_f64()).sum::<f64>(); }
+    for (_, g) in board.groups.iter().filter(|(_, g)| g.gone.is_none()) { coin[g.town.index()] += g.coin.to_f64(); }
+    println!("\n{:<20} {:>8} {:>8} {:>8} {:>9} {:>11} {:>11} {:>9} {:>9}", "town", "people", "on land", "hungry", "plough ha", "sown Mkcal/h", "store Mkcal/h", "coin/head", "wage");
+    for (id, t) in board.towns_alive() {
+        let (n, heads) = (id.index(), t.everybody().max(1) as f64);
+        let hungry = board.living.get(id).map_or(0, |l| l.hungry);
+        let wage = facts.trades.iter().find(|(_, t)| t.usual_for.contains(&facts::Task::Hauling)).and_then(|(id, _)| board.wares[(TownId::new(n), facts.ware(Ware::Hours(id)))].slow).map_or(0.0, |p| p.to_f64());
+        println!("{:<20} {:>8} {:>8} {:>8} {:>9.0} {:>11.2} {:>11.2} {:>9.2} {:>9.5}", t.name, t.people, t.country, hungry, plough[n], grows[n] / heads, stores[n] / heads, coin[n] / heads, wage);
+    }
 }

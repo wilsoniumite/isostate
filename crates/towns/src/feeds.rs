@@ -6,33 +6,6 @@ use base::*;
 use facts::{Catalogue, Limits};
 use land::{Land, Tract};
 
-/// Million kilocalories that one measure of each good comes to on somebody's table.
-pub(crate) fn food_in(all: &Catalogue) -> Vec<f64> {
-    let mut food = vec![0.0f64; all.goods.len()];
-    let Some(want) = all.want("food") else { return food };
-    for (id, g) in all.goods.iter() {
-        food[id.index()] = g.serves.iter().filter(|s| s.0 == want).map(|s| s.1).sum();
-    }
-    // Wheat feeds nobody before it is flour. Whatever a recipe takes most of is worth the
-    // food that comes out, less what else went in.
-    for _ in 0..3 {
-        for (_, r) in all.recipes.iter() {
-            if r.forbidden || !r.knows.is_empty() || r.takes.is_empty() { continue; }
-            let out: f64 = r.makes.iter().map(|m| food[m.0.index()] * m.1).sum();
-            if out <= 0.0 { continue; }
-            let weight = |t: &(GoodId, f64)| all.goods[t.0].weight_t * t.1;
-            let whole: f64 = r.takes.iter().map(weight).sum();
-            let Some(main) = r.takes.iter().max_by(|a, b| weight(a).total_cmp(&weight(b)).then(b.0.cmp(&a.0))) else { continue };
-            if main.1 <= 0.0 || weight(main) * 2.0 < whole { continue; }
-            let beside: f64 = r.takes.iter().filter(|t| t.0 != main.0).map(|t| food[t.0.index()] * t.1).sum();
-            let worth = (out - beside) / main.1;
-            let f = &mut food[main.0.index()];
-            if worth > *f { *f = worth; }
-        }
-    }
-    food
-}
-
 /// Is the sky and the ground of a tract within what a plant bears? A pair of noughts in the
 /// facts says nothing.
 pub(crate) fn bears(limits: &Limits, t: &Tract) -> bool {
@@ -59,7 +32,7 @@ pub(crate) fn bears(limits: &Limits, t: &Tract) -> bool {
 /// Food crops that keep until the next harvest: a country lives on what lies in its barns
 /// in March. Each with the food of a hectare of good ground, seed taken off.
 pub(crate) fn staples(all: &Catalogue) -> Vec<(CropId, f64)> {
-    let food = food_in(all);
+    let food = cost::food_in(all);
     let keeps = |g: GoodId| maths::pow(1.0 - all.goods[g].spoils_a_day.clamp(0.0, 1.0), 300.0) > 0.6;
     all.crops
         .iter()
@@ -95,7 +68,7 @@ pub(crate) fn feeds(t: &Tract, all: &Catalogue, staples: &[(CropId, f64)]) -> Fe
     let ploughed = PLOUGHED.value * (1.0 - maths::ease(0.06, 0.28, t.slope as f64));
     let from_corn = ha * ploughed * SOWN.value * soil * corn;
     let from_grass = ha * (1.0 - ploughed) * GRASS_FEEDS.value * grass * (0.3 + 0.7 * soil);
-    Feeds { people: (from_corn + from_grass) / EATS.value, sky: under_sky + GRASS_FEEDS.value * grass }
+    Feeds { people: (from_corn + from_grass) / cost::EATS.value, sky: under_sky + GRASS_FEEDS.value * grass }
 }
 
 /// All tracts of a land, by their ids.

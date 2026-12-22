@@ -175,7 +175,14 @@ pub fn givens() -> Vec<&'static Given> {
 /// until it closes. None for what cannot be made. The first prices of a region start
 /// here, and the encyclopedia shows them.
 pub fn costs_in_hours(all: &Catalogue, known: &dyn Fn(IdeaId) -> bool, terms: &Terms) -> Table<GoodId, Option<f64>> {
-    closing::close(all, known, terms).goods
+    closing::close(all, known, terms, &[]).goods
+}
+
+/// The same where what some goods fetch is known already, in hours: everything that is made of
+/// them follows, and what comes beside them bears what is left. A cow gives milk, meat, hides
+/// and dung, and her keep alone does not say which of them pays for it.
+pub fn costs_beside(all: &Catalogue, known: &dyn Fn(IdeaId) -> bool, terms: &Terms, set: &[(GoodId, f64)]) -> Table<GoodId, Option<f64>> {
+    closing::close(all, known, terms, set).goods
 }
 
 /// What `costs_in_hours` has to be told about people and ground. By default, what holds

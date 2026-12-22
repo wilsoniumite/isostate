@@ -35,6 +35,16 @@ const PRICES: f32 = 0.18;
 const OPENING: f32 = 0.19;
 const LIVING: f32 = 0.22;
 
+/// Hours of common work for a million kilocalories from which the search for the first price of
+/// corn sets out: the field work alone in it, by hand (the head of `facts/living/crops.toml`).
+const FOOD_HOURS: f64 = 130.0;
+/// Each step of that search, and the part of what people eat that a step has to bring at least,
+/// to be worth another.
+const DEARER: f64 = 1.5;
+const LITTLE_MORE: f64 = 0.02;
+/// Halvings between two prices: to a hundredth or so.
+const PRICES_TRIED: usize = 5;
+
 /// Whoever waits, and what they are told.
 struct Told<'a> { waiting: &'a dyn Waiting, day: Day }
 
@@ -90,7 +100,7 @@ pub(crate) fn begin(planet: &Planet, region: &Region, facts: Arc<Catalogue>, beg
         bench: Bench::default(),
     };
     world.figures.make_room(towns, &world.facts);
-    world.first_prices();
+    world.settle_prices(&opening);
 
     told.next(Said::new("world.begin.opening").with(Arg::Number(towns as f64, Unit::Count)), OPENING)?;
     world.lay_out(&opening);
@@ -117,18 +127,60 @@ pub(crate) fn begin(planet: &Planet, region: &Region, facts: Arc<Catalogue>, beg
 }
 
 impl World {
+    /// Finds what a meal is worth in the old country, and with it the first price of
+    /// everything.
+    ///
+    /// Where people are many beside the good ground, corn has to be dear before the poorer
+    /// fields are sown too, and what it leaves on the better ones is their rent. So the farmers
+    /// are asked what they would grow at one price after another, until it feeds everybody.
+    fn settle_prices(&mut self, opening: &Opening) {
+        self.first_prices(FOOD_HOURS, matter::Terms::default().hectare_hours);
+        let mut country = {
+            let look = look!(self);
+            fields::Country::draw(&look, opening)
+        };
+        let mut feeds = |world: &mut World, hours: f64| {
+            let rent = country.rent(&look!(world), hours);
+            world.first_prices(hours, rent);
+            country.feeds(&look!(world))
+        };
+        let (mut low, mut high) = (0.0, FOOD_HOURS);
+        let mut fed = feeds(self, high);
+        while fed < 1.0 {
+            let more = feeds(self, high * DEARER);
+            // All that can be sown is sown: dearer corn would feed nobody.
+            if fed > 0.0 && more < fed + LITTLE_MORE { break; }
+            if high > FOOD_HOURS * 1000.0 { break; }
+            (low, high, fed) = (high, high * DEARER, more);
+        }
+        for _ in 0..PRICES_TRIED {
+            let middle = 0.5 * (low + high);
+            if feeds(self, middle) < fed.min(1.0) { low = middle } else { high = middle }
+        }
+        feeds(self, high);
+    }
+
     /// What everybody goes by until the first markets have met: every good at the hours in it
     /// by the cheapest way known in the first year, everything followed back to land and
     /// hands, and every hour at what common work is paid and learning adds.
     ///
     /// Rooms, ground and loans have no price until somebody lets or lends. Their owners know
     /// what they would take, and what cannot be made with what is known has no price either.
-    fn first_prices(&mut self) {
+    ///
+    /// Whatever feeds people is worth what the others are that do, by the kilocalories on the
+    /// table (`cost::food_in`): `food` says how many hours of common work a million of them
+    /// fetch. `rent` is what a hectare of ploughland is let for in a year, in hours too.
+    fn first_prices(&mut self, food: f64, rent: f64) {
         let facts = Arc::clone(&self.facts);
         let (hour, learning) = (self.givens.get(&cost::FIRST_WAGE), self.givens.get(&cost::LEARNING));
         let (patience, year_hours) = (self.givens.get(&cost::WAITING), self.givens.get(&cost::YEAR_HOURS));
-        let terms = matter::Terms { learning, patience, year_hours, ..matter::Terms::default() };
-        let hours = matter::costs_in_hours(&facts, &|idea| facts.ideas[idea].year <= FIRST_YEAR, &terms);
+        let terms = matter::Terms { learning, patience, year_hours, hectare_hours: rent };
+        let on_table = cost::food_in(&facts);
+        let off_the_land = facts.crops.rows().iter().flat_map(|c| &c.gives).chain(facts.herds.rows().iter().flat_map(|h| h.gives.iter().chain(&h.killed)));
+        let mut eaten: Vec<(GoodId, f64)> = off_the_land.map(|(good, _)| (*good, on_table[good.index()] * food)).filter(|g| g.1 > 0.0).collect();
+        eaten.sort_by_key(|g| g.0);
+        eaten.dedup_by_key(|g| g.0);
+        let hours = matter::costs_beside(&facts, &|idea| facts.ideas[idea].year <= FIRST_YEAR, &terms, &eaten);
         let years = |t: &facts::Trade| t.school_years + t.work_years;
         let least = facts.trades.rows().iter().map(years).fold(f64::INFINITY, f64::min);
         let first: Vec<(WareId, Price)> = facts

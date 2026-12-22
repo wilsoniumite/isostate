@@ -16,6 +16,9 @@ base::givens! { pub GIVENS:
     PUBLIC_WAITS = 0.05, "a year", Unchecked, "from memory: towns borrowed at three to five in a hundred";
 
     // People
+    /// Food grown for each head in a year, with drink, seed for the garden and feed for the
+    /// working beasts.
+    EATS = 1.5, "million kcal", Unchecked, "three quarters of a million is a body's least, facts/people/wants.toml; the rest is beer, horses and loss";
     /// What a year of learning adds to an hour's pay, as a share. Only for a trade that
     /// nobody in the region has been hired for yet: there is no wage to be seen.
     LEARNING = 0.06, "a year", Unchecked, "what later studies of schooling find, six to ten in a hundred, from memory";

@@ -75,8 +75,10 @@ pub(crate) struct Closed {
     pub recipes: Table<RecipeId, Option<f64>>,
 }
 
-pub(crate) fn close(all: &Catalogue, known: &dyn Fn(IdeaId) -> bool, terms: &Terms) -> Closed {
+/// `set` are goods whose cost is known from elsewhere, in hours.
+pub(crate) fn close(all: &Catalogue, known: &dyn Fn(IdeaId) -> bool, terms: &Terms, set: &[(GoodId, f64)]) -> Closed {
     let mut book = Book::open(all, known, terms);
+    for (good, hours) in set { book.set[*good] = Some(*hours); }
     let mut state = book.settle();
     if book.runs.iter().any(|r| r.gives.len() > 1) {
         for _ in 0..ASKED_AGAIN {
@@ -186,6 +188,8 @@ struct Book<'a> {
     /// Goods that are electricity, and goods that keep through a winter and feed a beast.
     current: Vec<GoodId>,
     fodder: Vec<(GoodId, f64)>,
+    /// Goods whose cost somebody has said, whatever it takes to make them.
+    set: Table<GoodId, Option<f64>>,
 }
 
 /// Costs as far as they have sunk.
@@ -408,14 +412,14 @@ impl<'a> Book<'a> {
 
         let current = all.goods.iter().filter(|(_, g)| g.measure == Measure::Mwh).map(|(id, _)| id).collect();
         let kinds = kinds.kinds;
-        Book { all, runs, raised, movers, machines, kinds, current, fodder: fodder(all) }
+        Book { all, runs, raised, movers, machines, kinds, current, fodder: fodder(all), set: Table::filled(all.goods.len(), None) }
     }
 
     /// Lets costs sink from "cannot be had" until they sink no further.
     fn settle(&self) -> State {
         let all = self.all;
         let mut state = State {
-            cost: Table::filled(all.goods.len(), NEVER),
+            cost: Table::from_vec(self.set.rows().iter().map(|hours| hours.unwrap_or(NEVER)).collect()),
             power: NEVER,
             electric: NEVER,
             fodder: NEVER,
@@ -431,7 +435,7 @@ impl<'a> Book<'a> {
                 if !whole.is_finite() {
                     continue;
                 }
-                for ((good, amount), share) in run.gives.iter().zip(&run.shares) {
+                for ((good, amount), share) in run.gives.iter().zip(&run.shares).filter(|((good, _), _)| self.set[*good].is_none()) {
                     // Nothing is cheaper than picking it up.
                     let new = (whole * share / amount).max(all.goods[*good].weight_t * hands::UP.value);
                     let old = state.cost[*good];
@@ -570,6 +574,9 @@ impl<'a> Book<'a> {
         }
         for (good, a_tonne) in &self.fodder {
             at_least(*good, state.fodder / a_tonne);
+        }
+        for (good, hours) in self.set.iter() {
+            if let Some(hours) = hours { worth[good] = *hours; }
         }
         worth
     }

@@ -34,6 +34,7 @@
 
 mod acres;
 mod bill;
+mod food;
 pub mod given;
 mod ground;
 mod hands;
@@ -47,7 +48,8 @@ mod town;
 mod whole;
 mod worth;
 
-pub use given::{FIRST_WAGE, GIVENS, LEARNING, PUBLIC_WAITS, ROYALTY, WAITING, WORKED_DAY, YEAR_HOURS};
+pub use food::food_in;
+pub use given::{EATS, FIRST_WAGE, GIVENS, LEARNING, PUBLIC_WAITS, ROYALTY, WAITING, WORKED_DAY, YEAR_HOURS};
 pub use line::Prices;
 
 use base::*;

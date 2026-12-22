@@ -31,9 +31,6 @@ base::givens! { pub GIVENS:
     CHANGES_FOR_HOURS = 1.0, "h/t", Chosen, "design page 14: not for a penny, which was about an hour's work in 1750";
 
     // The old country
-    /// Food grown for each head in a year, with drink, seed for the garden and feed for the
-    /// working beasts.
-    EATS = 1.5, "million kcal", Unchecked, "three quarters of a million is a body's least, facts/people/wants.toml; the rest is beer, horses and loss";
     /// Share of good level land under the plough in an old country.
     PLOUGHED = 0.42, "share", Unchecked, "England about 1750 had a third under the plough, hills and heaths counted in";
     /// Share of ploughed land that is sown in a year; the rest lies fallow.

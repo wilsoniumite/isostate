@@ -187,7 +187,7 @@ fn rank(
         .collect();
     let making = Making { file, here, hands, goods, drafts, builds: builds::all(file, hands, None) };
     let (catalogue, _) = number::number(making);
-    let closed = closing::close(&catalogue, &|_| true, &Terms::default());
+    let closed = closing::close(&catalogue, &|_| true, &Terms::default(), &[]);
     catalogue.recipes.iter().filter_map(|(id, r)| Some((r.name.clone(), closed.recipes[id]?))).collect()
 }
 
