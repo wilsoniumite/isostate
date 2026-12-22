@@ -1,6 +1,6 @@
 //! Pictures of a planet with no window (`--shots DIR`): the planet forming,
 //! where it is made, as its film reaches a quarter, a half and three quarters
-//! of the way; every layer of today's globe, the game's region near, and the
+//! of the way, once flat, and then the rivers wearing it, on the globe and flat; every layer of today's globe, the game's region near, and the
 //! plates' film at its start, middle and end; then the program closes. For checking the view's
 //! look without anyone at a window, as the game's `--shots` is.
 
@@ -63,6 +63,11 @@ struct Plan {
     set_at: Option<u32>,
     /// The shares of the film at which the planet forming is pictured, those not yet taken.
     forming: Vec<f32>,
+    /// The pictures of the wear not yet taken: the words of the making each waits for, how long
+    /// after them, s, its name, and whether it is flat; and when the words were first said, and
+    /// when the last was taken.
+    wearing: Vec<(&'static str, f32, &'static str, bool)>,
+    said_at: Option<std::time::Instant>,
 }
 
 fn list() -> Vec<Shot> {
@@ -88,13 +93,23 @@ fn list() -> Vec<Shot> {
     v
 }
 
+/// The pictures of the wear (`Plan::wearing`), one after another.
+const WEARING: [(&str, f32, &str, bool); 6] = [
+    ("the plates, era 2", 2.0, "00-forming-flat", true),
+    ("the rivers' wear, grid 1", 3.0, "00-wearing-1", false),
+    ("the rivers' wear, grid 2", 12.0, "00-wearing-2", false),
+    ("the rivers' wear, grid 2", 4.0, "00-wearing-2-flat", true),
+    ("the rivers' wear, grid 3", 25.0, "00-wearing-3", false),
+    ("the rivers' wear, grid 3", 4.0, "00-wearing-3-flat", true),
+];
+
 pub fn plugin(app: &mut App, dir: PathBuf, _size: (u32, u32)) {
     let waiting = PipelinesWaiting::default();
     app.insert_resource(waiting.clone());
     if let Some(render) = app.get_sub_app_mut(RenderApp) {
         render.insert_resource(waiting).add_systems(Render, count_waiting.in_set(RenderSystems::Cleanup));
     }
-    app.insert_resource(Plan { dir, shots: list(), k: 0, frames: 0, asked: None, set_at: None, forming: vec![0.25, 0.5, 0.75] });
+    app.insert_resource(Plan { dir, shots: list(), k: 0, frames: 0, asked: None, set_at: None, forming: vec![0.25, 0.5, 0.75], wearing: WEARING.to_vec(), said_at: None });
     app.add_systems(Update, shoot.after(crate::ui::legend));
 }
 
@@ -118,8 +133,27 @@ fn shoot(mut commands: Commands, ask: Res<crate::Ask>, mut plan: ResMut<Plan>, v
             eprintln!("the planet forming: {} ({} of {} pictures in)", view.when(), f.frames.len(), f.total);
             plan.forming.remove(0);
         }
+        // and as the rivers wear it: the flat map or the globe asked for as its button does
+        if let Some(&(words, after, name, flat)) = plan.wearing.first()
+            && isostate_globe::progress::now().starts_with(words)
+        {
+            let since = *plan.said_at.get_or_insert_with(std::time::Instant::now);
+            if view.flat != flat {
+                crate::show_flat(&mut view, flat);
+            }
+            if since.elapsed().as_secs_f32() >= after {
+                let _ = std::fs::create_dir_all(&plan.dir);
+                commands.spawn(Screenshot::image(target.0.clone())).observe(save_to_disk(plan.dir.join(format!("{name}.png"))));
+                eprintln!("{name}: {} · {}", view.said, view.when());
+                plan.wearing.remove(0);
+                plan.said_at = None;
+            }
+        }
         return;
     };
+    if view.flat {
+        crate::show_flat(&mut view, false);
+    }
     let frames = plan.frames;
     let Some(shot) = plan.shots.get(plan.k).cloned() else {
         // Play here, as far as a picture can take it: the region picked east of the game's own
