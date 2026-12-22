@@ -17,7 +17,8 @@ pub(crate) mod number;
 pub(crate) mod weigh;
 
 use crate::inner::{Choice, Grown};
-use crate::{Terms, burning, closing};
+use crate::{Terms, burning, closing, lacking};
+use base::calendar;
 use draft::{Draft, HAND, NATURE, PROPERTY, asked};
 use facts::{Catalogue, Here, load, raw};
 use fold::Folder;
@@ -123,7 +124,7 @@ pub(crate) fn join(file: &raw::File, here: &Here, hands: &Hands, nature: Grown, 
     let mut stuff: BTreeMap<String, Stuff> = file.good.iter().map(|g| (g.key.clone(), stuff_of(g))).collect();
     stuff.extend(step_goods.iter().map(|(key, g)| (key.clone(), stuff_of(g))));
 
-    let rank = if step_goods.is_empty() { BTreeMap::new() } else { rank(file, here, hands, &step_goods, &drafts) };
+    let rank = if step_goods.is_empty() { Rank::default() } else { rank(file, here, hands, &step_goods, &drafts) };
     let steps: BTreeSet<String> = step_goods.into_keys().collect();
     let (mut folder, rest) = Folder::new(drafts, &steps, &rank, file, hands);
     let mut drafts: Vec<Draft> = Vec::new();
@@ -165,15 +166,40 @@ pub(crate) fn join(file: &raw::File, here: &Here, hands: &Hands, nature: Grown, 
     Joined { catalogue, levels, unbalanced, notes }
 }
 
-/// What each recipe costs in hours for one of what it makes, every step counted as a good,
-/// with everything known. Those that cannot be begun are left out.
+/// What a first reckoning with everything known says, in which every step counts as a good.
+#[derive(Default)]
+pub(crate) struct Rank {
+    /// What each recipe costs in hours for one of what it makes. Those that cannot be begun
+    /// are left out.
+    pub cost: BTreeMap<String, f64>,
+    /// The first year in which each good and each plant can be had, if every idea came in its
+    /// own year, and the year of each idea. What can never be had is left out.
+    pub goods: BTreeMap<String, i32>,
+    pub builds: BTreeMap<String, i32>,
+    pub ideas: BTreeMap<String, i32>,
+}
+
+impl Rank {
+    /// The first year in which something can be done as it is written. A material may be older
+    /// than the furnace that makes it cheap enough to be had, and what it is made of may be
+    /// younger than the idea of using it.
+    pub fn when(&self, draft: &Draft) -> i32 {
+        let of = |known: &BTreeMap<String, i32>, key: &str| known.get(key).copied().unwrap_or(lacking::NEVER);
+        let ideas = draft.knows.iter().map(|key| of(&self.ideas, key));
+        let goods = draft.uses().into_iter().map(|key| of(&self.goods, key));
+        let plant = draft.plant.iter().map(|key| of(&self.builds, key));
+        let fire = (draft.heat_mj > 0.0 && !draft.fuels.is_empty()).then(|| draft.fuels.iter().map(|key| of(&self.goods, key)).min());
+        ideas.chain(goods).chain(plant).chain(fire.flatten()).fold(calendar::FIRST_YEAR, i32::max)
+    }
+}
+
 fn rank(
     file: &raw::File,
     here: &Here,
     hands: &Hands,
     steps: &BTreeMap<String, raw::Good>,
     drafts: &[Draft],
-) -> BTreeMap<String, f64> {
+) -> Rank {
     let mut goods = file.good.clone();
     goods.extend(steps.values().cloned());
     let drafts = drafts
@@ -186,9 +212,18 @@ fn rank(
         })
         .collect();
     let making = Making { file, here, hands, goods, drafts, builds: builds::all(file, hands, None) };
-    let (catalogue, _) = number::number(making);
-    let closed = closing::close(&catalogue, &|_| true, &Terms::default());
-    catalogue.recipes.iter().filter_map(|(id, r)| Some((r.name.clone(), closed.recipes[id]?))).collect()
+    let (all, _) = number::number(making);
+    let (closed, dawn) = rayon::join(
+        || closing::close(&all, &|_| true, &Terms::default()),
+        || lacking::dawn(&all, calendar::FIRST_YEAR),
+    );
+    let there = |year: &i32| *year != lacking::NEVER;
+    Rank {
+        cost: all.recipes.iter().filter_map(|(id, r)| Some((r.name.clone(), closed.recipes[id]?))).collect(),
+        goods: dawn.goods.iter().filter(|(_, y)| there(y)).map(|(g, y)| (all.goods[g].name.clone(), *y)).collect(),
+        builds: dawn.builds.iter().filter(|(_, y)| there(y)).map(|(b, y)| (all.builds[b].name.clone(), *y)).collect(),
+        ideas: all.ideas.rows().iter().map(|i| (i.name.clone(), i.year)).collect(),
+    }
 }
 
 fn stuff_of(good: &raw::Good) -> Stuff {

@@ -107,7 +107,7 @@ fn too_late(found: &matter::FirstHad, late: i32) {
     let year = |y: &Option<i32>| y.map_or("never".to_string(), |y| y.to_string());
     println!("Goods that history had common before they can be made here (no year: there in {})", calendar::FIRST_YEAR);
     for (good, common, had) in &found.goods {
-        let known = common.unwrap_or(calendar::FIRST_YEAR);
+        let known = common.map_or(calendar::FIRST_YEAR, |y| y.max(calendar::FIRST_YEAR));
         if had.is_none_or(|had| had > known) { println!("  {good:<24} common {:<6} first made {}", common.map_or("early".to_string(), |y| y.to_string()), year(had)); }
     }
     println!("\nWays that wait {late} years or more after the last idea they ask for");

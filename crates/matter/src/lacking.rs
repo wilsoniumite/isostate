@@ -30,6 +30,18 @@ pub(crate) struct Ground<'a> {
     pub known: &'a dyn Fn(IdeaId) -> bool,
 }
 
+/// What can be had and built so far.
+struct Had {
+    goods: Table<GoodId, bool>,
+    builds: Table<BuildId, bool>,
+}
+
+impl Had {
+    fn nothing(all: &Catalogue) -> Had {
+        Had { goods: Table::filled(all.goods.len(), false), builds: Table::filled(all.builds.len(), false) }
+    }
+}
+
 /// What can be made, and for what cannot, the least that would have to be there.
 pub(crate) struct Reach {
     pub can: Table<GoodId, bool>,
@@ -56,13 +68,20 @@ impl Ground<'_> {
 
     /// The same if somebody handed over the first of one good.
     fn can_given(&self, given: Option<GoodId>) -> Table<GoodId, bool> {
+        let mut had = Had::nothing(self.all);
+        given.into_iter().for_each(|good| had.goods[good] = true);
+        self.go_on(&mut had);
+        had.goods
+    }
+
+    /// Adds to what can be had all that can be made of it, until nothing more comes.
+    fn go_on(&self, had: &mut Had) {
         let all = self.all;
-        let mut can: Table<GoodId, bool> = Table::filled(all.goods.len(), false);
-        for good in self.from_the_land().into_iter().chain(given) {
+        let Had { goods: can, builds: raised } = had;
+        for good in self.from_the_land() {
             can[good] = true;
         }
         let current: Vec<GoodId> = current(all);
-        let mut raised: Table<BuildId, bool> = Table::filled(all.builds.len(), false);
         loop {
             let mut more = false;
             for (id, b) in all.builds.iter() {
@@ -88,7 +107,7 @@ impl Ground<'_> {
                 }
             }
             if !more {
-                return can;
+                return;
             }
         }
     }
@@ -223,38 +242,57 @@ pub(crate) fn stuck(all: &Catalogue, known: &dyn Fn(IdeaId) -> bool) -> Vec<crat
     found
 }
 
-/// Goes through history idea by idea and writes down when each good and each way of making
-/// could first be had, if everything were thought of in the year in which it was.
-pub(crate) fn first_had(all: &Catalogue, first_year: i32) -> crate::FirstHad {
-    let ideas_of = |r: &Recipe| {
-        let plant = r.plant.map_or(&[][..], |b| &all.builds[b].knows);
-        r.knows.iter().chain(plant).map(|i| all.ideas[*i].year).fold(first_year, i32::max)
-    };
+/// The first year in which each good can be had and each build put up, if every idea came in
+/// its own year. [`NEVER`] for what no idea brings.
+pub(crate) struct Dawn {
+    pub goods: Table<GoodId, i32>,
+    pub builds: Table<BuildId, i32>,
+}
+
+pub(crate) const NEVER: i32 = i32::MAX;
+
+/// Goes through history idea by idea. What could be had once can be had from then on, so each
+/// year only adds to the one before.
+pub(crate) fn dawn(all: &Catalogue, first_year: i32) -> Dawn {
     let mut years: BTreeSet<i32> = all.ideas.rows().iter().map(|i| i.year.max(first_year)).collect();
     years.insert(first_year);
-    let mut goods: Table<GoodId, Option<i32>> = Table::filled(all.goods.len(), None);
-    let mut ways: Vec<crate::Way> = all
-        .recipes
-        .rows()
-        .iter()
-        .map(|r| crate::Way { name: r.name.clone(), thought_of: ideas_of(r), had: None, waited_for: Vec::new() })
-        .collect();
+    let mut dawn = Dawn { goods: Table::filled(all.goods.len(), NEVER), builds: Table::filled(all.builds.len(), NEVER) };
+    let mut had = Had::nothing(all);
     for year in years {
-        let ground = Ground { all, ores: &|_| true, crops: &|_| true, known: &|i| all.ideas[i].year <= year };
-        let can = ground.can();
-        can.iter().filter(|(_, can)| **can).for_each(|(g, _)| {
-            goods[g].get_or_insert(year);
-        });
-        for (way, r) in ways.iter_mut().zip(all.recipes.rows()).filter(|(w, r)| w.had.is_none() && ground.open(r)) {
-            let wants = ground.wants(r, &can);
-            if wants.is_empty() {
-                way.had = Some(year);
-            } else {
-                way.waited_for = wants;
-            }
+        Ground { all, ores: &|_| true, crops: &|_| true, known: &|i| all.ideas[i].year <= year }.go_on(&mut had);
+        for (good, _) in had.goods.iter().filter(|(_, had)| **had) {
+            dawn.goods[good] = dawn.goods[good].min(year);
+        }
+        for (build, _) in had.builds.iter().filter(|(_, had)| **had) {
+            dawn.builds[build] = dawn.builds[build].min(year);
         }
     }
-    crate::FirstHad { goods: goods.iter().map(|(g, year)| (all.goods[g].name.clone(), all.goods[g].common, *year)).collect(), ways }
+    dawn
+}
+
+/// The same for whoever looks for faults: with each way of making something, and what that
+/// waited for longest.
+pub(crate) fn first_had(all: &Catalogue, first_year: i32) -> crate::FirstHad {
+    let dawn = dawn(all, first_year);
+    let current = current(all);
+    let found = |year: i32| Some(year).filter(|y| *y != NEVER);
+    let ways = all.recipes.rows().iter().map(|r| {
+        let plant = r.plant.map_or(&[][..], |b| &all.builds[b].knows);
+        let thought_of = r.knows.iter().chain(plant).map(|i| all.ideas[*i].year).fold(first_year, i32::max);
+        let one_of = |asked: bool, among: &[GoodId]| if asked { among.iter().map(|g| dawn.goods[*g]).min().unwrap_or(NEVER) } else { first_year };
+        let goes_in = r.takes.iter().chain(&r.wears).map(|(g, _)| dawn.goods[*g]);
+        let had = goes_in
+            .chain(r.plant.map(|b| dawn.builds[b]))
+            .chain([one_of(r.heat_mj > 0.0, &r.fuels), one_of(r.electric_kwh > 0.0, &current)])
+            .fold(thought_of, i32::max);
+        // What was still lacking on the day before.
+        let before = Ground { all, ores: &|_| true, crops: &|_| true, known: &|i| all.ideas[i].year < had.max(thought_of + 1) };
+        let can: Table<GoodId, bool> = Table::from_vec(dawn.goods.rows().iter().map(|y| *y < had).collect());
+        let waited_for = if had > thought_of { before.wants(r, &can) } else { Vec::new() };
+        crate::Way { name: r.name.clone(), thought_of, had: found(had), waited_for }
+    });
+    let ways = ways.collect();
+    crate::FirstHad { goods: all.goods.iter().map(|(g, good)| (good.name.clone(), good.common, found(dawn.goods[g]))).collect(), ways }
 }
 
 fn current(all: &Catalogue) -> Vec<GoodId> {
