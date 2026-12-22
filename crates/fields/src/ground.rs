@@ -93,6 +93,13 @@ fn settle(f: &mut Fields, look: &Look, v: Verdict, tray: &mut Tray) {
 /// Puts one turn of the ground on the tray and into our own copy.
 #[allow(clippy::too_many_arguments)]
 pub(crate) fn turn(f: &mut Fields, look: &Look, i: usize, from: usize, to: usize, ha: f32, town: TownId, tray: &mut Tray) {
+    // What stands is reaped first: only ploughland that bears nothing now goes to another
+    // use. The rest waits for a year in which the farmer's day falls after its harvest.
+    let ha = if from == PLOUGH {
+        let taken: f32 = f.slots[i][..FIELDS_KEPT].iter().map(Slot::takes).sum();
+        ha.min((f.ground[i][PLOUGH] - taken).max(0.0))
+    } else { ha };
+    if ha <= 0.0 { return; }
     let tract = TractId(i as u32);
     let who = Party::Farms(town);
     let holder = |cover: usize| if cover == WILD { Party::Nobody } else { who };

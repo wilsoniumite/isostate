@@ -27,26 +27,29 @@ some code disagree, it is right.
 A crate may use only the crates its `Cargo.toml` names. If you need another, say so in
 your report; do not add it.
 
-## Rules of this pass
+## Rules of this stage
 
-1. **Write, do not run.** No `cargo`, no compiling, no tests, no test modules, and no
-   scripts that try out or mirror the rules in another language. The designer asked for a
-   first draft that nobody has tested; numbers are fitted later, over many histories. This is a
-   first attempt at the whole program. Write Rust that you believe compiles: read the
-   doors you call instead of guessing at names. For other people's libraries read their
-   source under `~/.cargo/registry/src/*/` (wgpu 31, winit 0.30, taffy 0.17,
-   cosmic-text 0.19, glam 0.34, kira 0.12): what you remember of them is likely out of date.
-2. **Never look at any other folder under `Documents/GitHub`.** An earlier version of this
-   game exists and is left alone on purpose. Do not search the web for it either.
-3. **Keep to your own crates.** Do not edit another crate's files. If a door is wrong or
-   lacks something, write your code as if it were as you need it only when there is no other
-   way, and say so in your report under `door_wishes`. In your own door you may add; do not
-   change or remove what stands there, because somebody else is already calling it.
-4. **Replace every `todo!()`** in your crates. No stubs, no "for now", no `unimplemented!`,
-   no comments promising later work. If something must be left out, leave it out whole and
-   name it in the report under `left_out`.
-5. Split a crate into modules of a few hundred lines, each with a line or two at the top
-   saying what it is for. Several builders never write in one file.
+The first draft compiled on 22 December 2026 and lived its first year the same evening. The
+stage now is: get it running well enough to look at, mend plain faults, then speed.
+
+1. **You may build and run.** You have a copy of the project of your own (a git worktree):
+   stay in it, build in it, commit to its branch in small steps with a message that says why.
+   Never push, never touch another copy or the main folder. End messages with
+   `Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>`.
+2. **Others are at work on this computer.** Set `RAYON_NUM_THREADS=8` and
+   `CARGO_BUILD_JOBS=8`. Keep single runs short: a coarse planet (`--quick`), few years, a
+   small region (`--region LAT,LON,120,160`) wherever it shows the same thing. Run long
+   things in the background. Do not open the game's window; `iso-run view` takes pictures.
+3. **Mend causes.** A fault in the economy is mended where it begins, never by a cap, a floor
+   or a number picked so that a run comes out well. No tuning: numbers change only when they
+   are wrong in themselves (a unit, a slip, a better source).
+4. **Smoke tests only.** Whether it starts, runs and saves. No test of prices, hunger, sizes of
+   towns or stability, and no recorded runs to compare with.
+5. **Keep to your task's crates** where you can. If you must change another crate, keep it
+   small and say so in your report. If a door has to change, change it and every caller.
+6. An earlier version of the game stands in the folder `econsimgame` beside this one. Read it
+   if your task says so; change nothing there and copy no code without being asked.
+7. No stubs, no "for now". Leave the tree compiling at every commit.
 
 ## What the facts are like now
 
