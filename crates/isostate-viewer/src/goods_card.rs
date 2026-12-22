@@ -811,7 +811,7 @@ fn body(p: &mut ChildSpawnerCommands, cx: &goods_list::Ctx, c: &Card, walk: &Wal
         });
         // a good the region's ground can never give: the ground it waits on (can_make.rs), which
         // is why its works stand idle
-        if let Some(lacks) = cx.book.real.get(g).copied().flatten().and_then(|real| cx.r.holds.wanting.get(real)).and_then(|w| w.as_deref()) {
+        if let Some(lacks) = cx.book.real.get(g).copied().flatten().and_then(|real| cx.r.holds.lacking_in(cx.k)?.wanting.get(real)).and_then(|w| w.as_deref()) {
             let says = format!("This region's ground holds no {lacks}, and nothing comes from outside. This good can never be made here. A works that needs it stands idle.");
             let tip = TipBody { term: "Never made".into(), says: crate::words::plain(says), small: true, ..default() };
             p.spawn((line(), Interaction::default(), Tip::new("Never made", tip))).with_children(|r| {

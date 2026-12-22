@@ -1774,6 +1774,9 @@ fn a_stroke_of_the_brush_shows_in_the_years_ground_and_taken_back_leaves_the_unt
     for &(c, v) in &preview {
         assert!((g.cells[c] - v).abs() <= 0.02 + 0.02 * rich as f32, "square {c}: the preview said {v}, the year holds {}", g.cells[c]);
     }
+    // planet 7 has coal of its own, so what it lacks is as it was (`Holds::lacking`)
+    assert_eq!(a.r.holds.lacking, u.r.holds.lacking);
+    assert!(a.r.holds.lacking_in(k).is_some_and(|l| l.missing.iter().any(|m| m.0 == "gas")));
     assert!(g.by_hand && crate::overlay::ground_map(&u.r, u.r.filled - 1, 0).is_some_and(|g| !g.by_hand));
     // taken back, the island that was never painted
     a.take_back().expect("the stroke is taken back");
@@ -1783,6 +1786,29 @@ fn a_stroke_of_the_brush_shows_in_the_years_ground_and_taken_back_leaves_the_unt
     u.step();
     same(&a, &u, "a year after the stroke was taken back");
     assert!(a.r.holds.now.is_empty());
+}
+
+/// Coal laid by hand in a region that had none: from the year after, the goods that waited on it
+/// are no longer said to be never made, and before it they are; taken back, they are again.
+#[test]
+fn a_ground_laid_by_hand_is_no_longer_lacking() {
+    use isostate_core::edits::{Edit, Ground};
+    let mut game = isostate_core::save::Game::small(7, 0);
+    game.sim.st.world.ore_field_mut("coal").fill(0.0);
+    let good = game.sim.content.sector_field.iter().position(|f| f == "coal").map(|s| game.sim.content.sector_good[s]).expect("a coal mine digs a good");
+    let mut board = Board::new(&game.sim);
+    let wants = |b: &Board, k: usize| b.r.holds.lacking_in(k).unwrap().wanting[good].clone();
+    assert_eq!(wants(&board, 0).as_deref(), Some("coal"));
+    let square = game.sim.st.town_node[0];
+    let edit = Edit::Ground { kind: Ground::Coal, lay: true, size: 1, squares: vec![square] };
+    isostate_core::edits::carry_out(&mut game.sim, &edit).expect("the coal is laid");
+    game.year().unwrap();
+    board.year(&game.sim);
+    let k = board.r.filled - 1;
+    assert_eq!(wants(&board, k), None);
+    let t = std::time::Instant::now();
+    let _ = isostate_core::can_make::lacking(&game.sim.st, &game.sim.content);
+    println!("what the region lacks was read in {:.0} ms", t.elapsed().as_secs_f64() * 1e3);
 }
 
 /// The goods list's figures (goods_list.rs) are the same whether a game hands

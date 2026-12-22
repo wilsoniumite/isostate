@@ -693,13 +693,10 @@ pub struct Holds {
     /// The fields of the ground by name (`isostate_core::record::STATIC_FIELDS`:
     /// fertility, ore, coal, rock, clay, pasture, forest_pot), 0 to 255 a cell.
     pub fields: Vec<(String, Vec<u8>)>,
-    /// The grounds the region lacks that stop a good, each with the goods that
-    /// hang on it, the most first (`isostate_core::can_make::lacks_goods`);
-    /// empty for a recorded run.
-    pub missing: Vec<(String, Vec<String>)>,
-    /// By good: the ground the region lacks that it waits on, for a good the
-    /// region can never make (`can_make::wanting`); empty for a recorded run.
-    pub wanting: Vec<Option<String>>,
+    /// The grounds the region lacks that stop a good (`isostate_core::can_make::Lacking`), each
+    /// with the year index it is so from, in order: as the game opened (0), and each year after
+    /// which the hand's brush had changed it. Empty for a recorded run. Read by `lacking_in`.
+    pub lacking: Vec<(usize, isostate_core::can_make::Lacking)>,
     /// What each town made of each good in a year, `[year, town, good]`, with
     /// `made_towns` towns to a year; empty for a run that kept no books.
     pub made: Vec<f32>,
@@ -825,6 +822,11 @@ impl Holds {
         }
     }
 
+    /// The grounds the region lacks in year `k`; None for a recorded run.
+    pub fn lacking_in(&self, k: usize) -> Option<&isostate_core::can_make::Lacking> {
+        self.lacking.iter().rev().find(|(from, _)| *from <= k).map(|(_, l)| l)
+    }
+
     /// Write the year a game has just played: what its towns made, its standing
     /// timber and what is left of its deposits (`live::holds_year`).
     pub fn take_year(&mut self, k: usize, ny: usize, n: usize, ng: usize, y: &HoldsYear) {
@@ -878,6 +880,9 @@ impl Holds {
             }
             self.now[k] = y.now.clone();
         }
+        if let Some(l) = y.lacking.as_ref().filter(|l| self.lacking_in(k) != Some(*l)) {
+            self.lacking.push((k, l.clone()));
+        }
     }
 }
 
@@ -915,6 +920,8 @@ pub struct HoldsYear {
     pub left: Vec<(u32, u8, u8)>,
     /// GROUND-BRUSH: the cells whose deposit the hand changed, and what they hold
     pub now: Vec<(u32, u8, u8)>,
+    /// what the region lacks, once the hand has changed the ground (`Holds::lacking`)
+    pub lacking: Option<isostate_core::can_make::Lacking>,
 }
 
 /// The field a land sector of a run recorded before 11 December 2026 works,

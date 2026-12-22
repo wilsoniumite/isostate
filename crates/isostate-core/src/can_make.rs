@@ -245,6 +245,22 @@ pub fn wanting(r: &Reach, C: &Content) -> Vec<Option<String>> {
         .collect()
 }
 
+/// What a game's window says of the grounds its region lacks: for the
+/// Deposits view, `lacks_goods` by the goods' labels; for the goods' cards,
+/// `wanting`.
+#[derive(Clone, Debug, Default, PartialEq, serde::Serialize)]
+pub struct Lacking {
+    pub missing: Vec<(String, Vec<String>)>,
+    pub wanting: Vec<Option<String>>,
+}
+
+/// `Lacking` of a game's region, by its ground as it stands.
+pub fn lacking(st: &State, C: &Content) -> Lacking {
+    let r = region(st, C);
+    let missing = lacks_goods(&r, C).into_iter().map(|(ground, stops)| (ground, stops.iter().map(|&g| C.good_label[g].clone()).collect())).collect();
+    Lacking { missing, wanting: wanting(&r, C) }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
