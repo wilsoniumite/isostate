@@ -283,6 +283,11 @@ impl<'a> Bill<'a> {
     /// itself keeps a line nobody uses from wavering.
     pub fn turn(&self, radians: f64) -> f64 { radians * (self.up * 2.0 * BEND_M.value + self.run * 5.0 + self.metre * 0.5) }
 
+    /// Pounds for a metre on a ferry. Nothing is laid there, so it costs only those who use the
+    /// way. Where the asker names no use, it counts like a metre on land: for nothing at all a
+    /// line would sail about in a bay for as long as there is water.
+    pub fn sails(&self) -> f64 { if self.run > 0.0 { self.run } else { self.metre } }
+
     /// The least that a metre can cost, for guessing what is still to come.
     pub fn least(&self, free: bool) -> f64 { self.run + if free { 0.0 } else { self.metre } }
 }
