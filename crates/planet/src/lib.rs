@@ -10,6 +10,7 @@
 //! climate all work on that one net, and the region of a game is cut from it.
 
 mod beds;
+mod counts;
 mod crust;
 mod ice;
 mod knobs;
@@ -333,6 +334,69 @@ impl LatLon {
 }
 impl Way {
     pub fn lat_lon(self) -> LatLon { place::lat_lon(self) }
+}
+
+// ---------------------------------------------------------------- counting what came out
+
+/// The kinds of rock by how they came about, as the counts tell them apart.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Laid {
+    /// Granite and gneiss: the ground that everything else was laid on, or rose into.
+    Old,
+    /// Schist, slate, quartzite and marble.
+    Baked,
+    Lava,
+    /// Limestone and chalk.
+    Lime,
+    /// Mud, sand and salt that were pressed to rock.
+    Mud,
+    /// What a spade can move.
+    Loose,
+}
+
+/// A finished planet in numbers, for whoever works on the making. Shares are of the land.
+#[derive(Clone, Debug, Default)]
+pub struct Counted {
+    pub land_km2: f64,
+    /// What lies open, by [`Laid`]; and each rock by itself, the most first.
+    pub open: [f64; 6],
+    pub rocks: Vec<(RockId, f64)>,
+    /// The solid rock under whatever loose ground lies on it, by [`Laid`].
+    pub solid: [f64; 6],
+    /// With limestone, chalk or marble less than 30, 100 and 500 metres down.
+    pub lime: [f64; 3],
+    /// Metres of soft rock, limestone among it, in the mean and in the middle.
+    pub soft_m: f64,
+    pub soft_middle_m: f64,
+    /// Lower than 100, 200, 500, 1,000, 2,000 and 3,000 metres.
+    pub under: [f64; 6],
+    pub middle_m: f64,
+    pub highest_m: f64,
+    /// Leaning less than 1 in 100 to every neighbour; more than 1 in 10 to one of them.
+    pub level: f64,
+    pub steep: f64,
+    /// How many beds of each ore, and the share of the land that has one within reach.
+    pub ores: Vec<(OreId, usize, f64)>,
+    pub ages: Vec<CountedAge>,
+}
+
+/// What one age did to the ground that is land today.
+#[derive(Clone, Copy, Debug, Default)]
+pub struct CountedAge {
+    /// Shares that were shallow sea, swamp, desert, and rising range or volcanoes.
+    pub sea: f64,
+    pub swamp: f64,
+    pub desert: f64,
+    pub range: f64,
+    /// Metres of solid rock taken off, and metres it laid that are still there.
+    pub cut_m: f64,
+    pub lime_left_m: f64,
+    pub mud_left_m: f64,
+}
+
+impl Planet {
+    /// Counts what the planet is made of. Takes a few seconds; no rule reads it.
+    pub fn count(&self, all: &Catalogue) -> Counted { counts::count(self, all) }
 }
 
 // ---------------------------------------------------------------- picking a region

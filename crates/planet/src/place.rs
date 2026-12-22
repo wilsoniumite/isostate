@@ -108,7 +108,7 @@ pub(crate) fn rain_of(planet: &Planet, p: usize) -> [f32; 12] {
 
 /// Does a bed of ore lie under a place? Its outline is looked at from straight above its
 /// middle, where the ball seems flat.
-fn lies_under(bed: &Bed, at: Way) -> bool {
+pub(crate) fn lies_under(bed: &Bed, at: Way) -> bool {
     let middle = v3(bed.middle);
     let (east, north) = east_north(middle);
     let flat = |w: Way| {
