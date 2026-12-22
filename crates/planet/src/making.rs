@@ -37,8 +37,12 @@ base::givens! { pub(crate) GIVENS:
     AGES_WARMER_C = 2.0, "°C", Unchecked, "Scotese and others 2021";
     /// More rain for each degree.
     WARM_IS_WET = 0.025, "share a °C", Unchecked, "Held and Soden 2006";
-    /// Share of the land drowned for each degree that an age is warmer, by water that was ice and by the swelling of the sea.
-    WARM_DROWNS = 0.03, "share a °C", Chosen, "a third of today's land lay under the sea at the warmest";
+    /// How much higher the sea stands for each degree that an age is warmer, by water that was ice and by the swelling of the sea.
+    WARM_RISES = 12.0, "m a °C", Unchecked, "65 m lie on the land as ice today and are gone five degrees from here; warm water swells by about a metre a degree";
+    /// Land that stood out of the sea when its water was measured out, beside what the setting asks for today. Through most of the past more of the lands lay under water than now.
+    PAST_LAND = 0.85, "share", Unchecked, "Ronov 1994, Algeo and Seslavinsky 1995: a fifth to a half of the continents were drowned, three tenths are today";
+    /// More water presses the floor of the sea down, so against the land it rises by this much of what it would.
+    FLOOR_YIELDS = 0.76, "share", WorkedOut, "1 / (1 + 1.03 / 3.3)";
     /// How long rivers work on the fine net, which gives them their small valleys.
     FINISH_MY = 6.0, "million years", Chosen, "long enough for streams to cut and too short to move the coasts";
 }
@@ -98,11 +102,14 @@ struct Bench<'a> {
     ages: Vec<Age>,
     named: bool,
     old: Arc<Net>,
-    /// The water of the sea, in metres on a square kilometre, and the share of land it was
-    /// measured out for.
-    water: Option<(f64, f64)>,
+    water: Option<Measured>,
     watch: &'a dyn Watch,
 }
+
+/// The water of the sea, as it was measured out: in metres on a square kilometre, the
+/// height it stood at then, and the share of land that was asked for.
+#[derive(Clone, Copy)]
+struct Measured { land: f64, level: f64, much: f64 }
 
 /// The wish that was in force in an age.
 fn in_force(asked: &[Asked], age: usize) -> &Asked {
@@ -302,9 +309,15 @@ impl Bench<'_> {
                 let will: Vec<f64> = work.height.iter().zip(&work.rises).map(|(h, r)| h + r * left).collect();
                 let land = work.settings.land.min(0.97);
                 let asked = sea_for(&work.net, &will, land);
-                if self.water.is_none_or(|w| w.1 != land) { self.water = Some((water_below(&work.net, &will, asked), land)); }
-                let water = self.water.map_or(0.0, |w| w.0);
-                work.sea_m = if is_last { asked } else { sea_of_water(&work.net, &will, water) };
+                if self.water.is_none_or(|w| w.land != land) {
+                    let level = sea_for(&work.net, &will, land * PAST_LAND.value);
+                    self.water = Some(Measured { land, level, much: water_below(&work.net, &will, level) });
+                }
+                let stands = self.water.map_or(asked, |w| {
+                    let fills = sea_of_water(&work.net, &will, w.much);
+                    w.level + (fills - w.level) * FLOOR_YIELDS.value + WARM_RISES.value * warmer
+                });
+                work.sea_m = if is_last { asked } else { stands };
             }
             // Ranges make their own rain, so the sky is asked again when they stand.
             if i != 1 { weather(work, warmer); }
