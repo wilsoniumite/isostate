@@ -298,7 +298,8 @@ fn might_found(me: &Towns, look: &Look, today: &Today, tract: TractId) -> bool {
     let hands_by: f64 = today.sited.iter().filter(|s| s.gate.far(t.middle) < 2000.0).map(|s| s.hands as f64).sum();
     if heads <= 0.0 && hands_by <= 0.0 { return false; }
     let far = look.given(&FAR_KM);
-    let km = reach(look, tract).map_or(far, |r| if r.near.is_some() { (r.km as f64).min(far) } else { far });
+    let Some(r) = reach(look, tract) else { return false };
+    let km = if r.near.is_some() { (r.km as f64).min(far) } else { far };
     let c = carting(look, hour);
     // All land nearer to here than to the old market, as if it were like this.
     let half = km / 2.0;
@@ -327,12 +328,19 @@ pub(crate) fn draws(me: &Towns, look: &Look, today: &Today, tract: TractId, hour
     // Towns so young that the last sweep over the land did not know them.
     let young: Vec<Spot> = me.towns.iter().filter(|(_, t)| t.stands() && look.day - t.founded < 2 * 365).map(|(_, t)| t.at).collect();
     let now = |id: TractId, at: Spot| -> (f64, f64) {
-        let r = reach(look, id);
-        let (mut km, mut cost) = match r.and_then(|r| r.near.map(|n| (r.km as f64, n.1 as f64))) {
+        // Nobody has measured the ways here yet, as on the first morning of an old country:
+        // then nobody knows that it lies far from its market either.
+        let Some(r) = reach(look, id) else { return (0.0, 0.0) };
+        let (mut km, mut cost) = match r.near.map(|n| (r.km as f64, n.1 as f64)) {
             Some((km, a_tonne)) if km < far => (km, c.walk_km * km + c.tonnes * a_tonne),
             _ => (far, pounds(far)),
         };
-        for y in &young {
+        // Carts would wear themselves a road to the new market, and that is what it is reckoned
+        // with. They would wear one to the old market just as well: whoever has only open ground
+        // to go over now lacks a road and not a town.
+        let old = [r.near.map(|n| n.0), r.next.map(|n| n.0), me.sells.get(id).copied().flatten()];
+        let old = old.into_iter().flatten().filter_map(|t| me.towns.get(t)).filter(|t| t.stands()).map(|t| t.at);
+        for y in old.chain(young.iter().copied()) {
             let k = y.far(at) / 1000.0 * winds;
             if pounds(k) < cost { (km, cost) = (k, pounds(k)); }
         }
