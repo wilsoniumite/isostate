@@ -42,6 +42,7 @@ fn word(key: &str) -> String { format!("given.{}", key.replace("::", ".").to_low
 fn mark_word(m: Mark) -> &'static str {
     match m {
         Mark::Read => "mark.read",
+        Mark::ReadBefore => "mark.read_before",
         Mark::WorkedOut => "mark.worked_out",
         Mark::Unchecked => "mark.unchecked",
         Mark::Chosen => "mark.chosen",
@@ -131,11 +132,11 @@ pub(crate) fn page(c: &Ctx) -> El<Act> {
     let givens = in_force(c);
     let mut marks: BTreeMap<Mark, usize> = BTreeMap::new();
     for g in every() { *marks.entry(g.mark).or_default() += 1; }
-    let inks = [inks::RISES, inks::part(2), inks::GOLD, inks::ORANGE];
+    let inks = [inks::RISES, inks::part(1), inks::part(2), inks::GOLD, inks::ORANGE];
     column(8.0, vec![
         heading(c.w("page.rules")),
         // How many of the numbers are read, worked out, remembered and guessed.
-        bar([Mark::Read, Mark::WorkedOut, Mark::Unchecked, Mark::Chosen].iter().zip(inks).map(|(m, ink)| (marks.get(m).copied().unwrap_or(0) as f64, ink, Some(tip(mark_word(*m)).number(marks.get(m).copied().unwrap_or(0) as f64, Unit::Count)))).collect(), 8.0),
+        bar([Mark::Read, Mark::ReadBefore, Mark::WorkedOut, Mark::Unchecked, Mark::Chosen].iter().zip(inks).map(|(m, ink)| (marks.get(m).copied().unwrap_or(0) as f64, ink, Some(tip(mark_word(*m)).number(marks.get(m).copied().unwrap_or(0) as f64, Unit::Count)))).collect(), 8.0),
         fill(scroll("rules", list(c.st, &|g| givens.get(g), &|g, n| Act::Edit(EditWhat::Given { key: g.key.to_string(), value: n })))),
     ])
 }

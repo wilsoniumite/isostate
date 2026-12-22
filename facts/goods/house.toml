@@ -555,8 +555,8 @@ source = "from memory: Darby's thin pots, cast in sand"
 
 [[recipe]]
 key = "pots_cutlery.pressed"
-makes = { pots_cutlery = 1 }
-takes = { stainless_steel = 0.75, aluminium = 0.2, copper = 0.03, polyethylene = 0.06 }
+makes = { pots_cutlery = 1.0, scrap_aluminium = 0.04 }
+takes = { stainless_steel = 0.75, aluminium = 0.24, copper = 0.03, polyethylene = 0.06 }
 hours = { tending = 110, judging = 1 }
 craft = "machine_hand"
 electric_kwh = 700
@@ -564,6 +564,7 @@ plant = "appliance_works"
 runs_a_year = 14000
 wears = { tools = 0.0005 }
 knows = ["stainless_steel", "machine_shop", "aluminium_electric"]
+instead = { polyethylene = { takes = { sawn_timber = 0.1 } } }
 mark = "unchecked"
 source = "from memory"
 
@@ -732,6 +733,7 @@ plant = "machine_shop"
 runs_a_year = 130
 wears = { tools = 0.003 }
 knows = ["machine_shop", "cheap_steel"]
+instead = { cotton_cloth = { takes = { linen = 0.03 } } }
 mark = "unchecked"
 source = "from memory: tin trains, pianos on iron frames"
 
@@ -778,6 +780,7 @@ plant = "appliance_works"
 runs_a_year = 170000
 wears = { tools = 0.000045 }
 knows = ["power_station", "machine_shop"]
+instead = { porcelain = { takes = { pottery = 0.0003 } }, natural_rubber = { takes = { linen = 0.0001 } } }
 mark = "unchecked"
 source = "from memory"
 
@@ -822,6 +825,7 @@ plant = "appliance_works"
 runs_a_year = 36000
 wears = { tools = 0.00021 }
 knows = ["vacuum_cleaner"]
+instead = { natural_rubber = { takes = { leather = 0.0006 } }, cotton_cloth = { takes = { linen = 0.0003 } } }
 mark = "unchecked"
 source = "from memory: 60 dollars in 1925"
 
@@ -869,6 +873,7 @@ runs_a_year = 17000
 wears = { tools = 0.00045 }
 days = 2
 knows = ["refrigerator", "glass_wool"]
+instead = { natural_rubber = { takes = { leather = 0.001 } } }
 mark = "unchecked"
 source = "from memory: 200 to 300 dollars in 1940"
 
@@ -886,6 +891,7 @@ runs_a_year = 11000
 wears = { tools = 0.00065 }
 days = 3
 knows = ["refrigerator"]
+instead = { natural_rubber = { takes = { leather = 0.001 } } }
 mark = "unchecked"
 source = "from memory: packed with cork, of which there is no good here; wood and wool stand in"
 
@@ -934,6 +940,7 @@ runs_a_year = 17000
 wears = { tools = 0.00045 }
 days = 2
 knows = ["washing_machine"]
+instead = { natural_rubber = { takes = { leather = 0.003 } } }
 mark = "unchecked"
 source = "from memory"
 

@@ -61,9 +61,9 @@ says what becomes of the entry that names it.
 `home_yard` `workshop` `shop` `office_house` `office_block` `warehouse` `store_shed` · food: `watermill` `windmill_mill` `roller_mill` `bakery` `bread_factory` `brewery`
 `slaughterhouse` `dairy` `cannery` `freezing_works` `salt_pans` `sugar_house` `oil_mill` `farmyard` `greenhouse` · cloth: `spinning_mill_water` `spinning_mill_steam`
 `weaving_shed` `dye_house` `tannery` `clothing_factory` `shoe_factory` `rope_walk` `fibre_works` · wood: `saw_pit` `sawmill` `joinery` `paper_mill` `pulp_mill` `printing_works` ·
-stone: `lime_kiln` `brickworks` `pottery_kiln` `glass_cone` `sheet_glass_works` `cement_works` `concrete_yard` · fuel: `charcoal_clamp` `coke_ovens` `gasworks` `oil_still` `refinery`
+stone: `lime_kiln` `brickworks` `pottery_kiln` `glass_cone` `sheet_glass_works` `cement_kilns` `cement_works` `concrete_yard` · fuel: `charcoal_clamp` `coke_ovens` `gasworks` `oil_still` `refinery`
 `coal_power_station` `gas_power_station` `nuclear_station` `dam_power` `wind_farm` `solar_field` `electrolyser` · metal: `bloomery` `charcoal_furnace` `coke_furnace` `hot_blast_furnace` `forge` `puddling_furnace`
-`crucible_steelworks` `converter_mill` `open_hearth` `arc_steelworks` `hydrogen_steelworks` `rolling_mill` `copper_smelter` `lead_smelter` `tin_smelter` `zinc_retorts` `aluminium_works` `refinery_electric`
+`crucible_steelworks` `converter_mill` `open_hearth` `arc_steelworks` `hydrogen_steelworks` `rolling_mill` `copper_smelter` `lead_smelter` `tin_smelter` `zinc_retorts` `aluminium_works` `carbon_works` `refinery_electric`
 `wire_works` `tube_works` `magnet_works` · mines: `diggings` `quarry` `shaft_mine` `open_pit` `oil_well` `brine_well` `sluice` · chemical: `soap_works` `alkali_works` `acid_works` `nitrogen_works`
 `plastics_works` `rubber_works` `dye_works` `drug_works` `explosives_works` · machine and the rest: `smithy` `millwright_shop` `engine_works` `machine_shop` `electrical_works` `car_factory`
 `shipyard` `wagon_works` `aircraft_works` `clock_shop` `instrument_works` `appliance_works` `electronics_hall` `chip_plant` `robot_factory` `data_hall`

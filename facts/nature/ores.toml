@@ -54,12 +54,12 @@ shows = true
 key_ground = true
 wanted_for = "C"
 mark = "unchecked"
-source = "Averitt, Coal Resources of the United States (US Geological Survey Bulletin 1412); the share of the land is design page 3, divided among the kinds by hand"
+source = "Averitt, Coal Resources of the United States (US Geological Survey Bulletin 1412); the share of the land is design page 3, divided among the kinds by hand. It comes to the surface like its kin: the coal of Coalbrookdale and of west Durham was first dug where it cropped out"
 [[ore.formed]]
 origin = "swamp_coal"
 grade = [0.92, 0.85, 0.74]
 split = [0.25, 0.5, 0.25]
-depth_m = [50, 1200]
+depth_m = [0, 1200]
 thick_m = [0.6, 6]
 across_km2 = [10, 500]
 share = 0.007

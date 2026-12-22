@@ -30,6 +30,18 @@ pub(crate) struct Ground<'a> {
     pub known: &'a dyn Fn(IdeaId) -> bool,
 }
 
+/// What can be had and built so far.
+struct Had {
+    goods: Table<GoodId, bool>,
+    builds: Table<BuildId, bool>,
+}
+
+impl Had {
+    fn nothing(all: &Catalogue) -> Had {
+        Had { goods: Table::filled(all.goods.len(), false), builds: Table::filled(all.builds.len(), false) }
+    }
+}
+
 /// What can be made, and for what cannot, the least that would have to be there.
 pub(crate) struct Reach {
     pub can: Table<GoodId, bool>,
@@ -51,13 +63,25 @@ impl Ground<'_> {
     /// turn. Having a thing already is no help, so a ring of goods that need each other
     /// stays out unless there is another way into it.
     pub fn can(&self) -> Table<GoodId, bool> {
+        self.can_given(None)
+    }
+
+    /// The same if somebody handed over the first of one good.
+    fn can_given(&self, given: Option<GoodId>) -> Table<GoodId, bool> {
+        let mut had = Had::nothing(self.all);
+        given.into_iter().for_each(|good| had.goods[good] = true);
+        self.go_on(&mut had);
+        had.goods
+    }
+
+    /// Adds to what can be had all that can be made of it, until nothing more comes.
+    fn go_on(&self, had: &mut Had) {
         let all = self.all;
-        let mut can: Table<GoodId, bool> = Table::filled(all.goods.len(), false);
+        let Had { goods: can, builds: raised } = had;
         for good in self.from_the_land() {
             can[good] = true;
         }
         let current: Vec<GoodId> = current(all);
-        let mut raised: Table<BuildId, bool> = Table::filled(all.builds.len(), false);
         loop {
             let mut more = false;
             for (id, b) in all.builds.iter() {
@@ -83,7 +107,7 @@ impl Ground<'_> {
                 }
             }
             if !more {
-                return can;
+                return;
             }
         }
     }
@@ -167,6 +191,29 @@ impl Ground<'_> {
         Reach { can, lacks: Table::from_vec(lacks), or_lacks: Table::from_vec(or_lacks) }
     }
 
+    /// What one way of making something waits for, when so much can be had: goods that go in,
+    /// a fire, a current, and of each part of its plant what the nearest way of building it
+    /// lacks.
+    fn wants(&self, r: &Recipe, can: &Table<GoodId, bool>) -> Vec<String> {
+        let all = self.all;
+        let name = |g: GoodId| all.goods[g].name.clone();
+        let mut wants: Vec<String> = r.takes.iter().chain(&r.wears).filter(|(g, _)| !can[*g]).map(|(g, _)| name(*g)).collect();
+        for (asked, among) in [(r.heat_mj > 0.0, &r.fuels), (r.electric_kwh > 0.0, &current(all))] {
+            if asked && !among.iter().any(|g| can[*g]) {
+                wants.push(among.iter().map(|g| name(*g)).collect::<Vec<_>>().join(" or "));
+            }
+        }
+        for part in r.plant.iter().flat_map(|b| &all.builds[*b].parts) {
+            let ways = part.ways.iter().filter(|w| self.knows(&w.knows));
+            let lacks = ways.map(|w| w.goods.iter().filter(|(g, _)| !can[*g]).map(|(g, _)| name(*g)).collect::<Vec<_>>());
+            match lacks.min_by_key(Vec::len) {
+                None => wants.push(format!("any way known of building \"{}\"", part.name)),
+                Some(lacks) => wants.extend(lacks.into_iter().map(|good| format!("{good} (for {})", part.name))),
+            }
+        }
+        wants
+    }
+
     /// None while some part of it is not known to be made of anything.
     fn plant_lacks(&self, build: BuildId, least: &Table<GoodId, Option<Roots>>) -> Option<Roots> {
         let mut roots = Roots::new();
@@ -176,6 +223,76 @@ impl Ground<'_> {
         }
         Some(roots)
     }
+}
+
+/// Goods that cannot be begun, those first on which most others hang.
+pub(crate) fn stuck(all: &Catalogue, known: &dyn Fn(IdeaId) -> bool) -> Vec<crate::Stuck> {
+    let ground = Ground { all, ores: &|_| true, crops: &|_| true, known };
+    let can = ground.can();
+    let name = |g: GoodId| all.goods[g].name.clone();
+    let mut found: Vec<crate::Stuck> = Vec::new();
+    for (id, _) in can.iter().filter(|(_, can)| !**can) {
+        let ways = all.find.made_by[id].iter().map(|r| (&all.recipes[*r], ground.wants(&all.recipes[*r], &can)));
+        let Some((way, lacks)) = ways.filter(|(r, _)| ground.open(r)).min_by_key(|(_, lacks)| lacks.len()) else { continue };
+        let then = ground.can_given(Some(id));
+        let frees = then.iter().filter(|(g, now)| **now && !can[*g] && *g != id).map(|(g, _)| name(g)).collect();
+        found.push(crate::Stuck { good: name(id), way: way.name.clone(), lacks, frees });
+    }
+    found.sort_by(|a, b| b.frees.len().cmp(&a.frees.len()).then_with(|| a.good.cmp(&b.good)));
+    found
+}
+
+/// The first year in which each good can be had and each build put up, if every idea came in
+/// its own year. [`NEVER`] for what no idea brings.
+pub(crate) struct Dawn {
+    pub goods: Table<GoodId, i32>,
+    pub builds: Table<BuildId, i32>,
+}
+
+pub(crate) const NEVER: i32 = i32::MAX;
+
+/// Goes through history idea by idea. What could be had once can be had from then on, so each
+/// year only adds to the one before.
+pub(crate) fn dawn(all: &Catalogue, first_year: i32) -> Dawn {
+    let mut years: BTreeSet<i32> = all.ideas.rows().iter().map(|i| i.year.max(first_year)).collect();
+    years.insert(first_year);
+    let mut dawn = Dawn { goods: Table::filled(all.goods.len(), NEVER), builds: Table::filled(all.builds.len(), NEVER) };
+    let mut had = Had::nothing(all);
+    for year in years {
+        Ground { all, ores: &|_| true, crops: &|_| true, known: &|i| all.ideas[i].year <= year }.go_on(&mut had);
+        for (good, _) in had.goods.iter().filter(|(_, had)| **had) {
+            dawn.goods[good] = dawn.goods[good].min(year);
+        }
+        for (build, _) in had.builds.iter().filter(|(_, had)| **had) {
+            dawn.builds[build] = dawn.builds[build].min(year);
+        }
+    }
+    dawn
+}
+
+/// The same for whoever looks for faults: with each way of making something, and what that
+/// waited for longest.
+pub(crate) fn first_had(all: &Catalogue, first_year: i32) -> crate::FirstHad {
+    let dawn = dawn(all, first_year);
+    let current = current(all);
+    let found = |year: i32| Some(year).filter(|y| *y != NEVER);
+    let ways = all.recipes.rows().iter().map(|r| {
+        let plant = r.plant.map_or(&[][..], |b| &all.builds[b].knows);
+        let thought_of = r.knows.iter().chain(plant).map(|i| all.ideas[*i].year).fold(first_year, i32::max);
+        let one_of = |asked: bool, among: &[GoodId]| if asked { among.iter().map(|g| dawn.goods[*g]).min().unwrap_or(NEVER) } else { first_year };
+        let goes_in = r.takes.iter().chain(&r.wears).map(|(g, _)| dawn.goods[*g]);
+        let had = goes_in
+            .chain(r.plant.map(|b| dawn.builds[b]))
+            .chain([one_of(r.heat_mj > 0.0, &r.fuels), one_of(r.electric_kwh > 0.0, &current)])
+            .fold(thought_of, i32::max);
+        // What was still lacking on the day before.
+        let before = Ground { all, ores: &|_| true, crops: &|_| true, known: &|i| all.ideas[i].year < had.max(thought_of + 1) };
+        let can: Table<GoodId, bool> = Table::from_vec(dawn.goods.rows().iter().map(|y| *y < had).collect());
+        let waited_for = if had > thought_of { before.wants(r, &can) } else { Vec::new() };
+        crate::Way { name: r.name.clone(), thought_of, had: found(had), waited_for }
+    });
+    let ways = ways.collect();
+    crate::FirstHad { goods: all.goods.iter().map(|(g, good)| (good.name.clone(), good.common, found(dawn.goods[g]))).collect(), ways }
 }
 
 fn current(all: &Catalogue) -> Vec<GoodId> {

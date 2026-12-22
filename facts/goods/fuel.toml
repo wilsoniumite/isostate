@@ -353,6 +353,7 @@ plant = "oil_well"
 runs_a_year = 4000
 wears = { pipes = 0.0004, sulphuric_acid = 0.0001 }
 knows = ["deep_boring"]
+instead = { sulphuric_acid = { hours = { tending = 0.01 } } }
 mark = "unchecked"
 source = "flows by itself; cleaned of water and sulphur, then pressed into the pipe. A middling well gives some 10,000 cubic metres a day"
 
@@ -459,7 +460,7 @@ source = "dipped by bucket from wells dug by hand where oil shows, as at Baku an
 [[recipe]]
 key = "crude_oil.well"
 makes = { crude_oil = 1.0, natural_gas = 0.06 }
-hours = { tending = 1.2, hauling = 0.3, judging = 0.05 }
+hours = { tending = 4.6, hauling = 1.0, judging = 0.13 }
 craft = "machine_hand"
 power_kwh = 12
 plant = "oil_well"
@@ -467,7 +468,8 @@ runs_a_year = 1500
 wears = { pipes = 0.004, timber = 0.002, rope = 0.0004 }
 knows = ["oil_still", "deep_boring"]
 mark = "unchecked"
-source = "pumped from some hundred metres; a middling well gives 4 to 5 t a day. The gas is what is caught, not what comes up"
+marks = { hours = "read_before" }
+source = "pumped from some hundred metres; a middling well gives 4 to 5 t a day. The gas is what is caught, not what comes up. Hours: 6,695 men pumped and gauged 3.3 million tonnes in 1880, 6.1 hours a tonne with the crew of the well (S. F. Peckham, Report on Petroleum, Tenth Census of the United States, vol. 10, 1884, pp. 140-147); the day of ten hours is assumed"
 
 [[recipe]]
 key = "crude_oil.flooded"
@@ -522,8 +524,9 @@ wears = { cast_iron = 0.03 }
 water_m3 = 8
 days = 3
 knows = ["gasworks"]
+instead = { sulphuric_acid = { takes = { clay = 0.25 }, hours = { tending = 5 } }, soda_potash = { takes = { lime = 0.03 } } }
 mark = "unchecked"
-source = "James Young's way of 1850: gassy coal heated gently, the oil washed with acid and distilled again; wax comes with it and is written as candles"
+source = "James Young's way of 1850: gassy coal heated gently, the oil washed with acid and distilled again; wax comes with it and is written as candles. Clay takes the smell and the colour out too, and lime what is sour"
 
 [[recipe]]
 key = "lamp_oil.still"
@@ -540,8 +543,9 @@ wears = { sheet_tinplate = 0.003 }
 water_m3 = 15
 days = 3
 knows = ["oil_still"]
+instead = { sulphuric_acid = { takes = { clay = 0.08 }, hours = { tending = 1.5 } }, soda_potash = { takes = { lime = 0.008 } } }
 mark = "unchecked"
-source = "iron pots filled, boiled dry and cleaned again; half of the oil becomes lamp oil. Before cars the petrol was let run away"
+source = "iron pots filled, boiled dry and cleaned again; half of the oil becomes lamp oil. Before cars the petrol was let run away. Clay takes the smell and the colour out too, and lime what is sour"
 
 [[recipe]]
 key = "fuel_oil.straight"
@@ -595,6 +599,7 @@ wears = { steel = 0.0005 }
 water_m3 = 6
 knows = ["oil_still", "steam_turbine"]
 joins = true
+instead = { sulphuric_acid = { takes = { clay = 0.08 }, hours = { tending = 0.3 } } }
 mark = "unchecked"
 source = "the heavy end boiled at a tenth of an air and cleaned"
 
@@ -613,6 +618,7 @@ wears = { steel = 0.001 }
 water_m3 = 25
 days = 1
 knows = ["oil_still", "motor_vehicle"]
+instead = { sulphuric_acid = { takes = { clay = 0.03 }, hours = { tending = 0.2 } }, soda_potash = { takes = { lime = 0.005 } } }
 mark = "unchecked"
 source = "oil heated in a pipe and parted in a tower without stopping, about 1912. 21 of petrol from 100 of crude"
 
@@ -788,7 +794,7 @@ hours = { tending = 38.0, hauling = 2.0, judging = 0.5 }
 heat_mj = 2500
 heat_c = 90
 plant = "workshop"
-runs_a_year = 40
+runs_a_year = 245
 wears = { pewter = 0.002 }
 days = 3
 mark = "unchecked"
@@ -826,6 +832,7 @@ runs_a_year = 1000
 water_m3 = 8
 days = 3
 knows = ["oil_still"]
+instead = { sulphuric_acid = { takes = { clay = 0.15 }, hours = { tending = 1.5 } } }
 mark = "unchecked"
 source = "wax chilled out of heavy oil, sweated and cast"
 
@@ -855,10 +862,10 @@ power_kwh = 1200
 plant = "generator_house"
 runs_a_year = 200
 wears = { lubricating_oil = 0.0008, copper = 0.00002 }
-knows = ["power_station"]
+knows = ["dynamo"]
 joins = true
 mark = "worked_out"
-source = "a dynamo beside whatever turns a wheel already: five sixths of the turning becomes current"
+source = "a dynamo beside whatever turns a wheel already: five sixths of the turning becomes current. Works and lighthouses had one of their own some years before anybody sold current to a street"
 
 [[recipe]]
 key = "electricity.steam_engine"
@@ -971,13 +978,13 @@ craft = "fitter"
 heat_mj = 9800
 heat_c = 1300
 fuels = ["natural_gas", "fuel_oil", "town_gas", "crude_oil"]
-plant = "gas_power_station"
-runs_a_year = 200000
+plant = "coal_power_station"
+runs_a_year = 50000
 wears = { steel = 0.0002 }
 water_m3 = 2
 knows = ["steam_turbine", "transformer", "high_steam"]
 mark = "unchecked"
-source = "steam raised with oil or gas in place of coal dust, no coal yard and no ash"
+source = "steam raised with oil or gas in place of coal dust, no coal yard and no ash. A boiler house like any other, with burners in the place of grates; the gas turbines are another works"
 
 [[recipe]]
 key = "electricity.falling_water"
@@ -1187,7 +1194,7 @@ runs_a_year = 20000
 wears = { timber = 0.02, explosives = 0.00012, tools = 0.0003 }
 water_m3 = 0.1
 mark = "worked_out"
-source = "hewn by pick at 2 to 3 t a man and shift, with drivers, timbermen, air doors and surface hands about a tonne for each man on the books; the 60 m stand for 600 on rails"
+source = "hewn by pick at 2 to 3 t a man and shift, with drivers, timbermen, air doors and surface hands about a tonne for each man on the books; the 60 m stand for 600 on rails. Held against 4.2 hours in 1745 and 7.75 in 1914, all hands (G. Clark and D. Jacks, Coal and the Industrial Revolution, 2006; read for the earlier version): with the lift bought as power it comes to about eight"
 
 [[recipe]]
 key = "black_coal.longwall"
@@ -1219,6 +1226,16 @@ mark = "worked_out"
 source = "7 t of cover for each tonne; the hauling is what hands would need and diggers take nearly all of it"
 
 [[recipe]]
+key = "coking_coal.outcrop"
+makes = { coking_coal = 1.0 }
+hours = { hauling = 7.0, tending = 1.5 }
+moves = [{ tonnes = 1.4, along_m = 40, up_m = 8 }]
+craft = "miner"
+at_home = true
+mark = "worked_out"
+source = "as with black coal: bell pits and drifts at the outcrop, a man and a boy raised about a tonne and a quarter in a day"
+
+[[recipe]]
 key = "coking_coal.shaft"
 makes = { coking_coal = 1.0 }
 hours = { hauling = 4.3, tending = 2.2, judging = 0.25 }
@@ -1230,7 +1247,7 @@ runs_a_year = 20000
 wears = { timber = 0.02, explosives = 0.00012, tools = 0.0003 }
 water_m3 = 0.1
 mark = "worked_out"
-source = "hewn by pick at 2 to 3 t a man and shift, with drivers, timbermen, air doors and surface hands about a tonne for each man on the books; the 60 m stand for 600 on rails"
+source = "hewn by pick at 2 to 3 t a man and shift, with drivers, timbermen, air doors and surface hands about a tonne for each man on the books; the 60 m stand for 600 on rails. Held against 4.2 hours in 1745 and 7.75 in 1914, all hands (G. Clark and D. Jacks, Coal and the Industrial Revolution, 2006; read for the earlier version): with the lift bought as power it comes to about eight"
 
 [[recipe]]
 key = "coking_coal.longwall"
@@ -1521,8 +1538,8 @@ key = "refinery"
 kind = "plant"
 size_is = "half a million tonnes of crude oil a year"
 parts = [
-  { key = "towers and furnaces", goods = { steel = 1500, firebrick = 600, stainless_steel = 60 }, grows = "skin", years = 30 },
-  { key = "pipes and pumps", goods = { pipes = 1900, pumps = 420, electric_motor = 700, glass_wool = 45 }, grows = "volume", years = 20 },
+  { key = "towers and furnaces", goods = { steel = 1500, firebrick = 600, stainless_steel = 60 }, instead = { stainless_steel = { takes = { steel = 90 } } }, grows = "skin", years = 30 },
+  { key = "pipes and pumps", goods = { pipes = 1900, pumps = 420, electric_motor = 700, glass_wool = 45 }, instead = { electric_motor = { takes = { machinery = 60 } }, glass_wool = { takes = { clay = 90, straw = 10, canvas = 3 } } }, grows = "volume", years = 20 },
   { key = "tanks", goods = { steel = 3800, sand_gravel = 20000 }, grows = "skin", years = 45 },
   { key = "foundations and roads", goods = { cement = 3500, sand_gravel = 21000, steel = 700 }, grows = "volume", years = 60 },
   { key = "control house", goods = { machinery = 90, copper_wire = 40 }, asks = { wall_mill = 700, roof_hall = 900 }, grows = "once", years = 30 },
@@ -1538,7 +1555,7 @@ sizes = [0.1, 40]
 crew = { tending = 170000, clerking = 25000, judging = 60000 }
 knows = ["oil_still", "machine_shop"]
 mark = "unchecked"
-source = "from memory: about 25,000 t of steel for a refinery of five million tonnes, by the two thirds rule"
+source = "from memory: about 25,000 t of steel for a refinery of five million tonnes, by the two thirds rule. About 1890 steam drove the pumps, the towers were of plain steel that had to be renewed, and the pipes were lagged with clay and straw under canvas"
 
 [[build]]
 key = "generator_house"
@@ -1622,7 +1639,7 @@ parts = [
   { key = "steam side", goods = { steam_turbine = 50, dynamo = 500, pipes = 3200, pumps = 700, copper = 450 }, grows = "volume", years = 35 },
   { key = "transformers and switches", goods = { transformer = 2000, copper_wire = 900 }, grows = "volume", years = 35 },
   { key = "halls and stores", asks = { wall_mill = 14000, roof_hall = 16000 }, grows = "skin", years = 60 },
-  { key = "instruments", goods = { machinery = 900, microprocessor = 3000 }, grows = "once", years = 20 },
+  { key = "instruments", goods = { machinery = 900, microprocessor = 3000 }, instead = { microprocessor = { takes = { vacuum_tube = 9000, copper_wire = 20 } } }, grows = "once", years = 20 },
 ]
 hours = { hauling = 3500000, tending = 9000000, judging = 1900000 }
 craft = "engineer"
@@ -1635,7 +1652,7 @@ sizes = [0.5, 4]
 crew = { tending = 520000, clerking = 220000, judging = 330000, being_there = 260000 }
 knows = ["nuclear_power"]
 mark = "unchecked"
-source = "from memory: some 45 t of steel and 200 cubic metres of concrete a megawatt, 25,000 hours and more a megawatt to build, seven years and longer, 700 people to run one of 1,000 MW"
+source = "from memory: some 45 t of steel and 200 cubic metres of concrete a megawatt, 25,000 hours and more a megawatt to build, seven years and longer, 700 people to run one of 1,000 MW. The first were watched with tubes and relays"
 
 [[build]]
 key = "dam_power"
@@ -1712,8 +1729,8 @@ size_is = "ten megawatts, 1,100 t of hydrogen a year"
 parts = [
   { key = "walls", asks = { wall_mill = 617 }, grows = "skin", years = 90 },
   { key = "roof", asks = { roof_hall = 756 }, grows = "volume", years = 50 },
-  { key = "cells", goods = { steel = 70, nickel = 4, polyethylene = 3 }, grows = "volume", years = 12 },
-  { key = "rectifiers and wires", goods = { transformer = 44, copper = 9, transistor = 8000 }, grows = "volume", years = 25 },
+  { key = "cells", goods = { steel = 70, nickel = 4, polyethylene = 3 }, instead = { polyethylene = { takes = { natural_rubber = 4 } } }, grows = "volume", years = 12 },
+  { key = "rectifiers and wires", goods = { transformer = 44, copper = 9, transistor = 8000 }, instead = { transistor = { takes = { machinery = 60, copper = 8 } } }, grows = "volume", years = 25 },
   { key = "pumps and tanks", goods = { pumps = 30, pipes = 22 }, asks = { vessel_pressure = 3 }, grows = "volume", years = 25 },
 ]
 hours = { hauling = 5000, tending = 14000, judging = 2500 }
@@ -1727,7 +1744,7 @@ sizes = [0.01, 100]
 crew = { tending = 5000, judging = 1500 }
 knows = ["salt_electrolysis"]
 mark = "unchecked"
-source = "from memory of alkaline cells"
+source = "from memory of alkaline cells. Until about 1960 turning converters made the current flow one way"
 
 [[build]]
 key = "uranium_works"

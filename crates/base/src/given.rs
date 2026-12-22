@@ -20,6 +20,8 @@ use std::collections::BTreeMap;
 pub enum Mark {
     /// Read in a source, which is named.
     Read,
+    /// Read in a source for the earlier version of the game, and not opened again for this one.
+    ReadBefore,
     /// Worked out from other numbers; the source says which.
     WorkedOut,
     /// Written down from memory, or taken from the nearest kin. Not yet checked.

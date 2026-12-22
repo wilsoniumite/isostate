@@ -17,6 +17,7 @@ mod lacking;
 mod nature;
 mod property;
 mod spine;
+mod unwritten;
 
 use base::*;
 pub use facts::Here;
@@ -51,6 +52,9 @@ pub struct Report {
     pub no_first_way: Vec<String>,
     /// Recipes whose weights in and out do not agree, and by how much.
     pub unbalanced: Vec<(String, f64)>,
+    /// Recipes written by hand that give more of a metal than their ore holds: which, the sign of
+    /// the metal, and how many times too much.
+    pub from_nowhere: Vec<(String, String, f64)>,
     /// How many numbers carry each mark.
     pub marks: BTreeMap<Mark, usize>,
     /// How each level contributed: nature, property, hand.
@@ -87,6 +91,59 @@ pub fn work_out(physics: &Physics, here: &Here) -> Result<Worked, Vec<Trouble>> 
     joined.notes.extend(set_aside);
     let report = report(&physics.facts, &joined);
     Ok(Worked { catalogue: joined.catalogue, report })
+}
+
+/// The same physics as if every good that is named and that nobody has written lay about for
+/// the taking, and which those are. For whoever looks for faults in the facts: with this, a
+/// ring of things that need each other cannot be taken for a gap. No game is ever made of it.
+pub fn as_if_written(physics: &Physics) -> (Physics, Vec<String>) {
+    unwritten::supposed(physics)
+}
+
+/// A good that cannot be begun, though something makes it.
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub struct Stuck {
+    pub good: String,
+    /// Of its ways the one that lacks fewest things, and what those are.
+    pub way: String,
+    pub lacks: Vec<String>,
+    /// All that could be begun as well if somebody handed over the first of it. The good with
+    /// most of these stands at the head of its ring, and there it has to be broken.
+    pub frees: Vec<String>,
+}
+
+/// Goods that cannot be begun with land and hands by whoever knows this much, those first on
+/// which most of the others hang. It is asked by a command and not at every start: it takes
+/// some seconds.
+pub fn stuck(all: &Catalogue, known: &dyn Fn(IdeaId) -> bool) -> Vec<Stuck> {
+    lacking::stuck(all, known)
+}
+
+/// When things could first be had, if every idea came in its own year.
+#[derive(Clone, Debug, Default, Serialize, Deserialize)]
+pub struct FirstHad {
+    /// Each good, the year in which history had it common, and the first year in which it can
+    /// be made. A good that comes later here than in history waits for something it never
+    /// needed.
+    pub goods: Vec<(String, Option<i32>, Option<i32>)>,
+    pub ways: Vec<Way>,
+}
+
+/// One way of making something.
+#[derive(Clone, Debug, Default, Serialize, Deserialize)]
+pub struct Way {
+    pub name: String,
+    /// The year of the last idea that it or its plant asks for.
+    pub thought_of: i32,
+    /// The first year in which everything that goes into it can be had.
+    pub had: Option<i32>,
+    /// What it still waited for in the year before that.
+    pub waited_for: Vec<String>,
+}
+
+/// Goes through history idea by idea. Asked by a command and not at every start.
+pub fn first_had(all: &Catalogue) -> FirstHad {
+    lacking::first_had(all, calendar::FIRST_YEAR)
 }
 
 /// What would make every sum below come out as nonsense.
@@ -153,6 +210,7 @@ fn report(facts: &raw::File, joined: &spine::Joined) -> Report {
         one_way: lacking::one_way(all),
         no_first_way,
         unbalanced: joined.unbalanced.clone(),
+        from_nowhere: nature::metal_from_nowhere(facts),
         marks: spine::weigh::marks(facts),
         levels: joined.levels,
         left_out: joined.notes.iter().cloned().collect(),
@@ -176,6 +234,12 @@ pub fn givens() -> Vec<&'static Given> {
 /// here, and the encyclopedia shows them.
 pub fn costs_in_hours(all: &Catalogue, known: &dyn Fn(IdeaId) -> bool, terms: &Terms) -> Table<GoodId, Option<f64>> {
     closing::close(all, known, terms).goods
+}
+
+/// The same for every way of making something: the hours in one of its main product, that way.
+/// None for a way that nobody knows, or that takes what cannot be had.
+pub fn ways_in_hours(all: &Catalogue, known: &dyn Fn(IdeaId) -> bool, terms: &Terms) -> Table<RecipeId, Option<f64>> {
+    closing::close(all, known, terms).recipes
 }
 
 /// What `costs_in_hours` has to be told about people and ground. By default, what holds

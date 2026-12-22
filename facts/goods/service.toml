@@ -135,6 +135,7 @@ runs_a_year = 5500
 water_m3 = 0.15
 wears = { machinery = 0.00001 }
 knows = ["machine_shop", "induction_motor"]
+instead = { soap = { takes = { firewood = 0.016 }, hours = { tending = 0.16 } } }
 mark = "unchecked"
 source = "from memory: washing by the load, and clippers; only the washing goes faster"
 
@@ -386,6 +387,7 @@ runs_a_year = 5000
 water_m3 = 0.25
 wears = { cotton_cloth = 0.00002, porcelain = 0.00001 }
 knows = ["lift", "refrigerator", "vacuum_cleaner"]
+instead = { porcelain = { takes = { pottery = 2e-05 } }, cotton_cloth = { takes = { linen = 0.00002 } } }
 mark = "unchecked"
 source = "from memory"
 
@@ -515,6 +517,7 @@ runs_a_year = 260000
 water_m3 = 0.06
 wears = { surgical_tools = 0.000003, xray_scanner = 0.0000004 }
 knows = ["modern_medicine", "trained_nursing", "xrays", "plastics"]
+instead = { cotton_cloth = { takes = { linen = 0.00001 } } }
 mark = "unchecked"
 source = "from memory; that people live longer by it stands with the ideas"
 
@@ -568,6 +571,7 @@ plant = "care_home"
 runs_a_year = 480
 water_m3 = 3
 wears = { linen = 0.0003 }
+instead = { soap = { takes = { firewood = 0.02 }, hours = { tending = 0.5 } } }
 mark = "unchecked"
 source = "from memory: six tenths of a full post for each bed. No machine does it"
 
@@ -619,6 +623,7 @@ plant = "store_shed"
 runs_a_year = 120000
 wears = { bus = 0.0000013, natural_rubber = 0.000006 }
 knows = ["motor_vehicle", "air_tyres"]
+instead = { natural_rubber = { takes = { steel = 1e-05 } } }
 mark = "worked_out"
 source = "one kilometre of the bus in facts/ways.toml"
 
@@ -693,6 +698,7 @@ plant = "store_shed"
 runs_a_year = 60000
 wears = { lorry = 0.0000045, natural_rubber = 0.000006 }
 knows = ["lorry", "air_tyres"]
+instead = { natural_rubber = { takes = { steel = 1e-05 } } }
 mark = "worked_out"
 source = "one kilometre of the lorry on air tyres in facts/ways.toml"
 
@@ -764,13 +770,12 @@ makes = { post_telegrams = 1 }
 takes = { paper = 0.001 }
 hours = { clerking = 42, hauling = 12, judging = 0.5 }
 craft = "clerk"
-electric_kwh = 2
 plant = "office_house"
 runs_a_year = 500
-wears = { telegraph_gear = 0.0012 }
+wears = { telegraph_gear = 0.0012, zinc = 0.004, copper = 0.001 }
 knows = ["telegraph"]
 mark = "unchecked"
-source = "from memory: ten or twelve minutes for each at both ends; one that arrives today counts as four letters, so this is 250 of them"
+source = "from memory: ten or twelve minutes for each at both ends; one that arrives today counts as four letters, so this is 250 of them. The current comes from cells in the cellar, which eat zinc: a kilogram and more for each kilowatt hour"
 
 [[recipe]]
 key = "post_telegrams.motor"
@@ -845,6 +850,7 @@ plant = "theatre"
 runs_a_year = 65000
 wears = { cotton_cloth = 0.00002, timber = 0.0002 }
 knows = ["filament_lamp"]
+instead = { cotton_cloth = { takes = { linen = 0.00002 } } }
 mark = "unchecked"
 source = "from memory: no quicker than before"
 
@@ -964,8 +970,9 @@ runs_a_year = 365
 water_m3 = 1150
 wears = { pipes = 0.012, pumps = 0.0012 }
 knows = ["clean_water"]
+instead = { chlorine_bleach = { takes = { sand_gravel = 0.1 }, hours = { tending = 2.5 } } }
 mark = "unchecked"
-source = "from memory: 1,150 tonnes raised 60 m by pumps that lose a third"
+source = "from memory: 1,150 tonnes raised 60 m by pumps that lose a third. The first filters were wide beds of sand through which it sank slowly, and needed nothing else"
 
 [[recipe]]
 key = "piped_water.watched"
@@ -979,6 +986,7 @@ runs_a_year = 365
 water_m3 = 1150
 wears = { pvc = 0.006, pumps = 0.0012, microprocessor = 0.01 }
 knows = ["clean_water", "induction_motor", "computer_works", "plastics"]
+instead = { chlorine_bleach = { takes = { sand_gravel = 0.1 }, hours = { tending = 1.2 } } }
 mark = "unchecked"
 source = "from memory: 0.4 to 0.6 kWh a cubic metre with the cleaning"
 

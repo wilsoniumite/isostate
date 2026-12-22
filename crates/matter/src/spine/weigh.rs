@@ -55,8 +55,16 @@ pub(crate) fn marks(file: &raw::File) -> BTreeMap<Mark, usize> {
     fn count<T: Serialize>(list: &[T], of: impl Fn(&T) -> (Mark, &str), all: &mut BTreeMap<Mark, usize>) {
         for entry in list {
             let (mark, source) = of(entry);
-            let numbers = toml::Value::try_from(entry).map_or(0, |v| numbers_in(&v));
-            *all.entry(load::honest(mark, source)).or_default() += numbers;
+            let Ok(value) = toml::Value::try_from(entry) else { continue };
+            let mut rest = numbers_in(&value);
+            // Some fields are surer than the entry they stand in, and say so.
+            for (field, surer) in value.get("marks").and_then(|m| m.as_table()).into_iter().flatten() {
+                let Ok(surer) = surer.clone().try_into::<Mark>() else { continue };
+                let there = value.get(field).map_or(0, numbers_in);
+                *all.entry(load::honest(surer, source)).or_default() += there;
+                rest -= there;
+            }
+            *all.entry(load::honest(mark, source)).or_default() += rest;
         }
     }
     macro_rules! count {

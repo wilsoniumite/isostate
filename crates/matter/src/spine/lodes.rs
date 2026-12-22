@@ -36,8 +36,11 @@ base::givens! { pub(crate) GIVENS:
     /// Hours to sink a shaft by one more metre: eight cubic metres of rock broken and
     /// lifted, and the lining set.
     SINK = 130.0, "hours a metre", Unchecked, "worked out from rocks.toml: 8 cubic metres at about 9 hours, half as much again for lining and water";
-    /// Hours to bore a well by one more metre.
-    BORE = 15.0, "hours a metre", Unchecked, "from memory: four hands with a spring pole made two or three metres a day";
+    /// Hours of hands to bore a well by one more metre, with a chisel on a spring pole.
+    BORE_BY_POLE = 309.0, "hours a metre", ReadBefore, "the Ruffner well of 1808: 17.7 m through rock in 547 days, one man, ten hours (Petroleum History Institute, Cable-tool drilling). The first of its kind, and surely slow";
+    /// The same with a rig and an engine, once somebody has thought of deep boring. The power
+    /// comes on top.
+    BORE_BY_RIG = 2.87, "hours a metre", ReadBefore, "Pennsylvania in 1880: two hands day and night, 16.7 m a day (Peckham, Report on Petroleum, Tenth Census of the United States, vol. 10, 1884, pp. 143-144)";
     /// Years over which a shaft or a well gives, and pays for its own depth.
     GIVES = 25.0, "years", Chosen, "that of an ordinary pit";
     /// Metres of shaft at which winding takes twice as long as filling and emptying.
@@ -115,6 +118,8 @@ struct Meant {
     deep_m: f64,
     grade: f64,
     washed: bool,
+    /// Whether it asks for the idea of boring deep. Then there is a rig, or else a spring pole.
+    rig: bool,
 }
 
 /// One way of digging one ore at one depth and richness.
@@ -127,6 +132,8 @@ pub(crate) struct Digging {
     pub spoil_t: f64,
 }
 
+/// The idea without which nobody bores far.
+const DEEP: &str = "deep_boring";
 /// What breaks rock.
 const BREAKS: &str = "explosives";
 /// Mohs: a pick goes into what is softer than the one. Quartz is the other.
@@ -207,7 +214,7 @@ pub(crate) fn spread(file: &raw::File, here: &Here) -> (Vec<Digging>, BTreeSet<S
             ground.write_out(recipe, meant, HAND, &which, &mut all);
         }
         for way in ground.tried().into_iter().filter(|_| nobody_wrote) {
-            let meant = Meant { way, deep_m: way.usual_m(), grade: ground.commonest.grade[1], washed: washed(ground.commonest) };
+            let meant = Meant { way, deep_m: way.usual_m(), grade: ground.commonest.grade[1], washed: washed(ground.commonest), rig: true };
             for recipe in ground.unwritten(way, file) {
                 ground.write_out(&recipe, meant, NATURE, &which, &mut all);
             }
@@ -293,7 +300,8 @@ impl<'a> Ground<'a> {
             (far(near, grade) <= maths::ln(ALIKE.value)).then_some((near, grade))
         });
         let (formed, grade) = nearest.unwrap_or((self.commonest, self.commonest.grade[1]));
-        Meant { way, deep_m, grade, washed: washed(formed) }
+        let rig = recipe.knows.iter().chain(plant.into_iter().flat_map(|b| &b.knows)).any(|idea| idea == DEEP);
+        Meant { way, deep_m, grade, washed: washed(formed), rig }
     }
 
     /// Ways that somebody would try here if nobody had written any.
@@ -405,7 +413,8 @@ impl<'a> Ground<'a> {
             let further = (at_m - from_m).max(0.0);
             let a_metre = match way {
                 Way::Shaft => SINK.value,
-                Way::Well => BORE.value,
+                Way::Well if meant.rig => BORE_BY_RIG.value,
+                Way::Well => BORE_BY_POLE.value,
                 _ => 0.0,
             };
             r.hours.hauling += further * a_metre / (r.runs_a_year * GIVES.value);
@@ -485,7 +494,7 @@ impl<'a> Ground<'a> {
                 r.power_kwh = pumped(way.usual_m());
                 r.plant = plant(&["oil_well", "brine_well"]);
                 // Nobody bores three hundred metres before somebody has thought of how.
-                r.knows = file.idea.iter().filter(|i| i.key == "deep_boring").map(|i| i.key.clone()).collect();
+                r.knows = file.idea.iter().filter(|i| i.key == DEEP).map(|i| i.key.clone()).collect();
             }
         }
         // From a well comes the ore alone, and the rock stays below.

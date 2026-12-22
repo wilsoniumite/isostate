@@ -311,7 +311,7 @@ pub fn suits(recipe: &Recipe, depth_m: f64, grade: f64) -> bool {
 
 /// A number that says it was read, and not where, counts as not yet checked.
 pub fn honest(mark: Mark, source: &str) -> Mark {
-    if mark == Mark::Read && source.trim().is_empty() { Mark::Unchecked } else { mark }
+    if matches!(mark, Mark::Read | Mark::ReadBefore) && source.trim().is_empty() { Mark::Unchecked } else { mark }
 }
 
 // ---------------------------------------------------------------- finding

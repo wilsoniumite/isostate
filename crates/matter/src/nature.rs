@@ -60,6 +60,7 @@ mod writing;
 
 use crate::inner::Grown;
 use facts::{Here, raw};
+use std::collections::BTreeMap;
 
 /// The gas of burning sulphur, in tonnes of sulphur dioxide.
 const FUMES: &str = "sulphur_fumes";
@@ -79,6 +80,7 @@ pub(crate) fn grow(facts: &raw::File, here: &Here) -> Grown {
     }
     recipes.extend(furnaces::refined(&book));
     recipes.extend(baths::water(&book));
+    not_before_history(&mut recipes, facts);
     let mut grown = Grown { recipes: without_the_worse(recipes, facts), ..Grown::default() };
     let fumes = furnaces::fumes(&book, &charges);
     if !fumes.is_empty() {
@@ -102,6 +104,65 @@ pub(crate) fn grow(facts: &raw::File, here: &Here) -> Grown {
     }
     grown.recipes.sort_by(|a, b| a.key.cmp(&b.key));
     grown
+}
+
+/// Ways written by hand from which more of a metal comes than went in, with its sign and how many
+/// times too much. The scales do not see it, because the ore weighs enough. A recipe that also
+/// takes something of which nobody has said what it is made of is left alone.
+pub(crate) fn metal_from_nowhere(facts: &raw::File) -> Vec<(String, String, f64)> {
+    /// Ores and recipes are written with two or three figures.
+    const ROUGHLY: f64 = 1.1;
+    let book = book::Book::open(facts);
+    let charges = book.charges();
+    let sold_as = |good: &str| table::METALS.iter().find(|m| m.clean == good || m.solid == Some(good) || m.carbon == Some(good) || m.carbon_pure == Some(good));
+    let mut found = Vec::new();
+    for recipe in &facts.recipe {
+        let goes_in: Vec<(&str, f64)> = recipe.takes.iter().chain(&recipe.wears).map(|(key, n)| (key.as_str(), *n)).collect();
+        if !goes_in.iter().any(|(key, _)| charges.iter().any(|c| c.good == *key)) {
+            continue;
+        }
+        for (good, much) in &recipe.makes {
+            let Some(metal) = sold_as(good) else { continue };
+            // A second good of the same metal comes out of the same ore.
+            let comes: f64 = recipe.makes.iter().filter(|(g, _)| sold_as(g).is_some_and(|m| m.sign == metal.sign)).map(|(_, n)| n).sum();
+            let there: f64 = goes_in
+                .iter()
+                .map(|(key, n)| match (sold_as(key), charges.iter().find(|c| c.good == *key)) {
+                    (Some(other), _) => if other.sign == metal.sign { *n } else { 0.0 },
+                    (None, Some(ore)) => n * (ore.holds(&book, metal.sign) + ore.traces.get(metal.sign).copied().unwrap_or(0.0)),
+                    // Scrap, brass, sheet: metal of some kind.
+                    (None, None) => if book.goods.get(key).is_some_and(|g| g.family == "metal") { f64::INFINITY } else { 0.0 },
+                })
+                .sum();
+            if comes > ROUGHLY * there && *much > 0.0 {
+                found.push((recipe.key.clone(), metal.sign.to_string(), comes / there));
+            }
+        }
+    }
+    found
+}
+
+/// A crucible of 1750 is hot enough for chromium, and nobody had heard of chromium. Where every
+/// way to a good that history knew waits for an idea, somebody first had to find out that there
+/// is such a thing: then nature's ways to it wait for what the first of those waited for.
+fn not_before_history(recipes: &mut [raw::Recipe], facts: &raw::File) {
+    let years: BTreeMap<&str, i32> = facts.idea.iter().map(|i| (i.key.as_str(), i.year)).collect();
+    let year = |ideas: &[String]| ideas.iter().map(|key| years.get(key.as_str()).copied().unwrap_or(i32::MAX)).max().unwrap_or(i32::MIN);
+    let mut first: BTreeMap<String, &raw::Recipe> = BTreeMap::new();
+    for written in &facts.recipe {
+        let good = book::made_in(written);
+        let sooner = first.get(good).is_none_or(|other| year(&written.knows) < year(&other.knows));
+        if sooner {
+            first.insert(good.to_string(), written);
+        }
+    }
+    for recipe in recipes {
+        let Some(written) = first.get(book::made_in(recipe)) else { continue };
+        if year(&written.knows) > year(&recipe.knows).max(base::calendar::FIRST_YEAR) {
+            let more: Vec<String> = written.knows.iter().filter(|idea| !recipe.knows.contains(idea)).cloned().collect();
+            recipe.knows.extend(more);
+        }
+    }
 }
 
 /// Leaves out what is better in nothing. Every ore goes into every furnace with every fuel,

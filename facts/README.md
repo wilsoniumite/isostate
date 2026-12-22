@@ -4,9 +4,14 @@ Everything the world is made of, and everything that is given about people, idea
 laws, stands in these files. One more good, idea, law or kind of way is one more entry
 here and touches no code. The shape of every entry is `crates/facts/src/raw.rs`.
 
-A number carries a `mark`: `read` (in the source named), `worked_out`, `unchecked`
+A number carries a `mark`: `read` (in the source named), `read_before` (read there for the
+earlier version of the game, and not opened again for this one), `worked_out`, `unchecked`
 (from memory, or its nearest kin's) or `chosen` (a guess). **Do not write `read` unless
-you had the source open.** Never pick a number so that a result comes out right.
+you had the source open,** and take a number over as `read_before` only from
+`comparison/numbers/`, with its source. Never pick a number so that a result comes out right.
+
+An entry has one mark for all its numbers, that of the weakest. Where one field of a good or
+a recipe is surer than the rest, it says so: `marks = { hours = "read_before" }`.
 
 ## What nobody has written yet
 
@@ -26,6 +31,16 @@ instead = { explosives = { hours = { hauling = 7.5 } } }       # and `takes`, fo
 
 A recipe has `instead`, and so has each part of a build. For powder in a mine it can be left
 out: `matter` reckons from the hardness of the ore how much longer wedges take.
+
+**Four questions to ask after adding anything.** `iso-run matter --facts facts` answers them
+without compiling:
+
+| Ask | It says |
+|---|---|
+| `--as-if-written --stuck` | what cannot be begun even if nothing were unwritten: a furnace that needs its own iron. The good at the head of the list is where the ring has to be broken |
+| `--as-if-written --late 5` | what can be made only years after history had it, and what it waits for: a pit of 1839 that wants electric motors |
+| `--hangs-on` | what a land goes without that lacks one ore or one crop. Where much hangs on a small thing, history mostly had a second way |
+| `--costs --year 1750,1900 --of wheat,coal` | the hours in a thing. `--good NAME` sets its ways side by side, the cheapest first |
 
 The loader stops only for what cannot be read: a missing bracket, a field that is not there,
 a key that stands twice.

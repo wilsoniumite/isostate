@@ -516,15 +516,16 @@ craft = "founder"
 heat_mj = 12000
 heat_c = 1420
 power_kwh = 45
-plant = "cement_works"
+plant = "cement_kilns"
 runs_a_year = 4000
 wears = { firebrick = 0.01 }
 water_m3 = 1.0
 days = 14
 knows = ["cement"]
 joins = true
+instead = { gypsum = { hours = { tending = 0.2 } } }
 mark = "unchecked"
-source = "slurry dried, burnt a week with coke in a bottle kiln, picked by hand and ground between stones; about 0.45 t of coke a tonne"
+source = "slurry dried, burnt a week with coke in a bottle kiln, picked by hand and ground between stones; about 0.45 t of coke a tonne. The first makers put no gypsum in: they let the powder lie and cool, and it set as it would"
 
 [[recipe]]
 key = "cement.rotary"
@@ -1144,8 +1145,9 @@ plant = "glass_cone"
 runs_a_year = 200
 wears = { fireclay = 0.12, tools = 0.002 }
 days = 4
+instead = { soda_potash = { takes = { timber = 137 }, hours = { hauling = 52, tending = 17 } } }
 mark = "unchecked"
-source = "blown, spun to a disc and cut to panes; two tonnes and more of coal for one of glass. Reckoned at a cone of ten pots, some 25 hands, 200 t a year of panes; a quarter goes back as broken glass"
+source = "blown, spun to a disc and cut to panes; two tonnes and more of coal for one of glass. Reckoned at a cone of ten pots, some 25 hands, 200 t a year of panes; a quarter goes back as broken glass. Where nobody sells soda, the ashes of so much wood give it, as in the forest"
 
 [[recipe]]
 key = "glass.cylinder"
@@ -1161,8 +1163,9 @@ runs_a_year = 1500
 wears = { fireclay = 0.06, tools = 0.001 }
 days = 4
 knows = ["sheet_glass"]
+instead = { soda_potash = { takes = { timber = 103 }, hours = { hauling = 39, tending = 13 } } }
 mark = "unchecked"
-source = "blown as a long cylinder, slit, laid flat in a kiln: larger panes and fewer offcuts"
+source = "blown as a long cylinder, slit, laid flat in a kiln: larger panes and fewer offcuts. Where nobody sells soda, the ashes of so much wood give it, as in the forest"
 
 [[recipe]]
 key = "glass.drawn"
@@ -1229,8 +1232,9 @@ plant = "glass_cone"
 runs_a_year = 400
 wears = { fireclay = 0.08, tools = 0.002 }
 days = 3
+instead = { soda_potash = { takes = { timber = 95 }, hours = { hauling = 36, tending = 12 } } }
 mark = "unchecked"
-source = "a gang of five blew some 450 to 600 bottles a shift: about 40 hours a tonne, and the furnace hands"
+source = "a gang of five blew some 450 to 600 bottles a shift: about 40 hours a tonne, and the furnace hands. Where nobody sells soda, the ashes of so much wood give it, as in the forest"
 
 [[recipe]]
 key = "bottles.machine"
@@ -1312,7 +1316,7 @@ source = "a bath of enamelled iron weighs 120 kg, a basin and a closet 15 to 30:
 key = "pottery.home"
 makes = { pottery = 1.0 }
 takes = { clay = 1.55 }
-hours = { hauling = 8.0, tending = 170.0, judging = 4.0 }
+hours = { hauling = 20.0, tending = 422.0, judging = 10.0 }
 moves = [{ tonnes = 6, along_m = 40, up_m = 1 }]
 heat_mj = 45000
 heat_c = 950
@@ -1320,13 +1324,14 @@ at_home = true
 water_m3 = 0.6
 days = 30
 mark = "unchecked"
-source = "thrown on a wheel, fired in a small wood kiln: about 40 pots a day with everything that belongs to them"
+marks = { hours = "read_before" }
+source = "thrown on a wheel, fired in a small wood kiln: about 40 pots a day with everything that belongs to them. Hours: 455 a tonne with the carrying, two people who used 22 short tons of clay in a year of some 3,000 hours each (Oldham at Rising Sun, 1820, in Strezewski, Harmonist Redware Kiln Site, 2013, pp. 153-154). The year is assumed; it is brought in because the oven beside it is now by the same measure"
 
 [[recipe]]
 key = "pottery.bottle_oven"
 makes = { pottery = 1.0 }
 takes = { clay = 1.35, quartz_sand = 0.1, lead = 0.03 }
-hours = { hauling = 6.0, tending = 95.0, judging = 3.0 }
+hours = { hauling = 35.0, tending = 547.0, judging = 18.0 }
 moves = [{ tonnes = 7, along_m = 50, up_m = 3 }]
 craft = "founder"
 heat_mj = 50000
@@ -1338,7 +1343,8 @@ wears = { fireclay = 0.25 }
 water_m3 = 1
 days = 21
 mark = "unchecked"
-source = "work divided among throwers, turners, dippers and placers; fired twice in saggars, about two tonnes of coal a tonne"
+marks = { hours = "read_before" }
+source = "work divided among throwers, turners, dippers and placers; fired twice in saggars, about two tonnes of coal a tonne. Hours: 23 hands, six days of twelve hours, for four and a half long tons of clay a week, 619 a tonne of glazed ware with the kiln's crew and the carrying (Dingler's Polytechnisches Journal 22, 1826, pp. 45-51), painters left out"
 
 [[recipe]]
 key = "pottery.tunnel"
@@ -1356,6 +1362,7 @@ wears = { firebrick = 0.03 }
 water_m3 = 1
 days = 7
 knows = ["induction_motor", "ring_kiln"]
+instead = { china_clay = { takes = { clay = 0.22 } } }
 mark = "unchecked"
 source = "shaped by machine, fired on cars in a clean tunnel; glazed without lead"
 
@@ -1363,7 +1370,7 @@ source = "shaped by machine, fired on cars in a clean tunnel; glazed without lea
 key = "porcelain.hard"
 makes = { porcelain = 1.0 }
 takes = { china_clay = 0.85, quartz_sand = 0.35, building_stone = 0.35 }
-hours = { hauling = 8.0, tending = 260.0, judging = 15.0 }
+hours = { hauling = 58.0, tending = 1945.0, judging = 115.0 }
 moves = [{ tonnes = 9, along_m = 50, up_m = 3 }]
 craft = "founder"
 heat_mj = 110000
@@ -1375,7 +1382,8 @@ wears = { fireclay = 0.5 }
 water_m3 = 1.5
 days = 40
 mark = "unchecked"
-source = "china clay, quartz and feldspar stone; a third lost in the fire. Painting is a good part of the hours"
+marks = { hours = "read_before" }
+source = "china clay, quartz and feldspar stone; a third lost in the fire. Painting is a good part of the hours. Hours: 2,160 a tonne of tableware with crew and carrying, at Kahla in 1851 to 1855, those who worked at home counted at half time (KAHLA, 150 Jahre Porzellan, pp. 21-22)"
 
 [[recipe]]
 key = "porcelain.tunnel"
@@ -1412,6 +1420,7 @@ wears = { firebrick = 0.05 }
 water_m3 = 1
 days = 21
 knows = ["clean_water"]
+instead = { china_clay = { takes = { clay = 0.32 } } }
 mark = "unchecked"
 source = "cast in plaster moulds, glazed thickly"
 
@@ -1513,7 +1522,7 @@ size_is = "a yard that makes 2,000 t of brick a year by hand"
 parts = [
   { key = "kilns", goods = { bricks = 170, clay = 20, firebrick = 6 }, grows = "skin", years = 25 },
   { key = "drying sheds", goods = { timber = 30, nails_screws = 0.1 }, asks = { roof_hall = 500 }, grows = "volume", years = 30 },
-  { key = "pug mill and tables", goods = { timber = 4, machinery = 0.8, cast_iron = 0.8 }, grows = "volume", years = 15 },
+  { key = "pug mill and tables", goods = { timber = 4, machinery = 0.8, cast_iron = 0.8 }, instead = { cast_iron = { takes = { timber = 1.5, wrought_iron = 0.1 }, hours = { tending = 60 } } }, grows = "volume", years = 15 },
 ]
 hours = { hauling = 900, tending = 1500, judging = 60 }
 craft = "mason"
@@ -1535,7 +1544,7 @@ parts = [
   { key = "walls", asks = { wall_mill = 341 }, grows = "skin", years = 90 },
   { key = "roof", asks = { roof_hall = 454 }, grows = "volume", years = 50 },
   { key = "oven", goods = { bricks = 190, firebrick = 18 }, grows = "skin", years = 40 },
-  { key = "wheels, moulds and tubs", goods = { timber = 8, machinery = 1, gypsum = 3 }, grows = "volume", years = 12 },
+  { key = "wheels, moulds and tubs", goods = { timber = 8, machinery = 1, gypsum = 3 }, instead = { gypsum = { takes = { clay = 5 }, hours = { tending = 120 } } }, grows = "volume", years = 12 },
   { key = "windows", asks = { window_house = 45 }, grows = "volume", years = 40 },
 ]
 hours = { hauling = 1500, tending = 4500, judging = 120 }
@@ -1548,7 +1557,7 @@ months = 8
 sizes = [0.2, 80]
 crew = { tending = 600, judging = 300 }
 mark = "unchecked"
-source = "from memory: a Staffordshire potbank with one biscuit or glost oven"
+source = "from memory: a Staffordshire potbank with one biscuit or glost oven. Before plaster was used, about 1745, moulds were of fired clay"
 
 [[build]]
 key = "glass_cone"
@@ -1616,9 +1625,33 @@ weighs_t_m2 = 8
 months = 14
 sizes = [0.1, 150]
 crew = { tending = 9000, judging = 1800 }
-knows = ["cement"]
+knows = ["cement", "rotary_kiln"]
 mark = "unchecked"
 source = "from memory: kilns of 30 to 60 m about 1905; a line of 2010 is a hundred times as large"
+
+[[build]]
+key = "cement_kilns"
+kind = "plant"
+size_is = "four bottle kilns with a wash mill and grindstones, 4,000 t of cement a year"
+parts = [
+  { key = "kilns", goods = { bricks = 1100, lime = 70, sand_gravel = 210, wrought_iron = 6 }, grows = "volume", years = 40 },
+  { key = "lining", goods = { firebrick = 90 }, grows = "volume", years = 3 },
+  { key = "wash mill, drying floors and basins", goods = { bricks = 160, timber = 12, wrought_iron = 1.5 }, grows = "volume", years = 20 },
+  { key = "grindstones and gears", goods = { building_stone = 14, machinery = 9, wrought_iron = 2 }, grows = "volume", years = 15 },
+  { key = "mill house and store", asks = { wall_mill = 520, roof_hall = 700 }, grows = "skin", years = 70 },
+]
+hours = { hauling = 4500, tending = 9000, judging = 500 }
+craft = "mason"
+floor_m2 = 1000
+yard_m2 = 6000
+steepest = 0.05
+weighs_t_m2 = 10
+months = 10
+sizes = [0.25, 40]
+crew = { tending = 1200, judging = 600 }
+knows = ["cement"]
+mark = "unchecked"
+source = "from memory of the works on the Thames and Medway about 1850: a kiln held some 30 t and was burnt every ten to twelve days. Nothing in it asks for cement, which nobody has yet"
 
 [[build]]
 key = "concrete_yard"

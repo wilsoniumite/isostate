@@ -1618,8 +1618,9 @@ wears = { fireclay = 0.35, graphite = 0.03, firebrick = 0.05 }
 days = 2
 knows = ["crucible_steel"]
 joins = true
+instead = { graphite = { takes = { fireclay = 0.12 } } }
 mark = "unchecked"
-source = "Huntsman: 20 kg at a time in clay pots, three or more tonnes of coke for one of steel, then tilted under a hammer"
+source = "Huntsman: 20 kg at a time in clay pots, three or more tonnes of coke for one of steel, then tilted under a hammer. Pots of plain clay, as in Sheffield, last three melts and do"
 
 [[recipe]]
 key = "tool_steel.electric"
@@ -1656,6 +1657,7 @@ wears = { fireclay = 0.4, graphite = 0.05, firebrick = 0.06 }
 days = 5
 knows = ["high_speed_steel"]
 joins = true
+instead = { graphite = { takes = { fireclay = 0.2 } } }
 mark = "unchecked"
 source = "forged slowly and hardened near its melting point"
 
@@ -1691,8 +1693,9 @@ runs_a_year = 250
 wears = { steel = 0.05, hydrogen = 0.02 }
 days = 5
 knows = ["cemented_carbide"]
+instead = { graphite = { takes = { charcoal = 0.08 } } }
 mark = "unchecked"
-source = "powder milled for days, pressed to shape, baked under hydrogen at 1,400 degrees until the cobalt runs between the grains"
+source = "powder milled for days, pressed to shape, baked under hydrogen at 1,400 degrees until the cobalt runs between the grains. Lampblack or fine charcoal gives the carbon as well"
 
 [[recipe]]
 key = "carbide.titanium"
@@ -1707,6 +1710,7 @@ runs_a_year = 230
 wears = { steel = 0.05, hydrogen = 0.02 }
 days = 5
 knows = ["cemented_carbide", "titanium_metal"]
+instead = { graphite = { takes = { charcoal = 0.19 } } }
 mark = "unchecked"
 source = "titanium carbide in nickel, for a land without tungsten; brittler"
 
@@ -1911,7 +1915,7 @@ source = "half the steps, since there is no iron to be slagged off"
 
 [[recipe]]
 key = "copper.converter"
-makes = { copper = 1.0, slag = 2.4, silver = 0.0004, gold = 0.000008 }
+makes = { copper = 1.0, slag = 2.4, silver = 0.0003, gold = 0.000008 }
 takes = { chalcopyrite = 3.75, coke = 0.7, quartz_sand = 0.5, limestone = 0.2 }
 hours = { hauling = 5.0, tending = 14.0, judging = 1.5 }
 moves = [{ tonnes = 9, along_m = 60, up_m = 6 }]
@@ -1932,7 +1936,7 @@ source = "melted once, then air blown through it burns out iron and sulphur, 188
 
 [[recipe]]
 key = "copper.converter_chalcocite"
-makes = { copper = 1.0, slag = 0.7, silver = 0.0009, gold = 0.000003 }
+makes = { copper = 1.0, slag = 0.7, silver = 0.0009, gold = 0.00000009 }
 takes = { chalcocite = 1.55, coke = 0.35, quartz_sand = 0.15, limestone = 0.1 }
 hours = { hauling = 3.0, tending = 11.0, judging = 1.2 }
 moves = [{ tonnes = 4.5, along_m = 60, up_m = 6 }]
@@ -1952,8 +1956,46 @@ mark = "unchecked"
 source = "as with chalcopyrite; copper shale carries more silver and less gold"
 
 [[recipe]]
+key = "copper.converter_poled"
+makes = { copper = 1.0, slag = 2.5 }
+takes = { chalcopyrite = 3.8, coke = 0.75, quartz_sand = 0.5, limestone = 0.2 }
+hours = { hauling = 6.0, tending = 19.0, judging = 2.0 }
+moves = [{ tonnes = 9.5, along_m = 60, up_m = 6 }]
+craft = "founder"
+heat_mj = 19000
+heat_c = 1300
+power_kwh = 340
+plant = "copper_smelter"
+runs_a_year = 7500
+wears = { firebrick = 0.06, timber = 0.04 }
+days = 4
+knows = ["cheap_steel"]
+joins = true
+mark = "unchecked"
+source = "from memory: air blown through the melt, by Manhes from 1880, and then the last of the oxygen taken out with green poles, as it always had been. Good for pipes and plates; the silver stays in it, and wire of it carries less"
+
+[[recipe]]
+key = "copper.converter_poled_chalcocite"
+makes = { copper = 1.0, slag = 0.75 }
+takes = { chalcocite = 1.57, coke = 0.4, quartz_sand = 0.15, limestone = 0.1 }
+hours = { hauling = 4.0, tending = 16.0, judging = 1.7 }
+moves = [{ tonnes = 5, along_m = 60, up_m = 6 }]
+craft = "founder"
+heat_mj = 11000
+heat_c = 1300
+power_kwh = 190
+plant = "copper_smelter"
+runs_a_year = 11000
+wears = { firebrick = 0.04, timber = 0.04 }
+days = 3
+knows = ["cheap_steel"]
+joins = true
+mark = "unchecked"
+source = "as with chalcopyrite; richer, so less slag"
+
+[[recipe]]
 key = "copper.flash"
-makes = { copper = 1.0, slag = 1.9, sulphuric_acid = 3.1, silver = 0.0004, gold = 0.000009 }
+makes = { copper = 1.0, slag = 1.9, sulphuric_acid = 3.1, silver = 0.0003, gold = 0.000009 }
 takes = { chalcopyrite = 3.6, quartz_sand = 0.4 }
 hours = { hauling = 0.3, tending = 3.2, judging = 0.4 }
 moves = [{ tonnes = 7, along_m = 80, up_m = 10 }]
@@ -1974,7 +2016,7 @@ source = "fine ore burns in oxygen as it falls, its own sulphur being the fuel, 
 
 [[recipe]]
 key = "copper.flash_chalcocite"
-makes = { copper = 1.0, slag = 0.6, sulphuric_acid = 0.95, silver = 0.0009, gold = 0.000003 }
+makes = { copper = 1.0, slag = 0.6, sulphuric_acid = 0.95, silver = 0.0009, gold = 0.00000009 }
 takes = { chalcocite = 1.5, quartz_sand = 0.12 }
 hours = { hauling = 0.2, tending = 3.0, judging = 0.4 }
 moves = [{ tonnes = 3.5, along_m = 80, up_m = 10 }]
@@ -2129,7 +2171,7 @@ source = "the lead is burnt to litharge on a bed of bone ash until the silver is
 
 [[recipe]]
 key = "lead.blast"
-makes = { lead = 1.0, slag = 0.35, silver = 0.0008, antimony = 0.004, gold = 0.000001 }
+makes = { lead = 1.0, slag = 0.35, silver = 0.0008, antimony = 0.0012, gold = 0.00000005 }
 takes = { galena = 1.36, coke = 0.32, limestone = 0.12, scrap_iron = 0.05, zinc = 0.008 }
 hours = { hauling = 2.5, tending = 8.0, judging = 0.8 }
 moves = [{ tonnes = 4, along_m = 60, up_m = 5 }]
@@ -2149,7 +2191,7 @@ source = "roasted to lumps, melted with coke; Parkes's way of 1850 stirs in zinc
 
 [[recipe]]
 key = "lead.flash"
-makes = { lead = 1.0, slag = 0.25, silver = 0.0009, antimony = 0.005, sulphuric_acid = 0.52, gold = 0.000001 }
+makes = { lead = 1.0, slag = 0.25, silver = 0.0009, antimony = 0.0012, sulphuric_acid = 0.52, gold = 0.00000005 }
 takes = { galena = 1.31, coal = 0.08, limestone = 0.06, zinc = 0.006 }
 hours = { hauling = 0.2, tending = 2.2, judging = 0.3 }
 moves = [{ tonnes = 2.4, along_m = 80, up_m = 10 }]
@@ -2246,14 +2288,14 @@ takes = { platinum_sand = 1.25, hydrochloric_acid = 9.0, saltpetre = 4.0, ammoni
 hours = { hauling = 40.0, tending = 4000.0, judging = 900.0 }
 craft = "chemist"
 heat_mj = 90000
-heat_c = 1000
+heat_c = 1250
 plant = "rare_metal_works"
 runs_a_year = 5
 days = 60
 knows = ["alkali_works"]
 instead = { saltpetre = { takes = { nitratine = 3.7 } } }
 mark = "unchecked"
-source = "dissolved in aqua regia, thrown down with ammonia, burnt to a sponge and hammered. The sponge is welded at a white heat, some 1000 degrees, and never melted: at the 1800 that melting asks no fuel here could make it"
+source = "dissolved in aqua regia, thrown down with ammonia, burnt to a sponge, pressed, and hammered together at white heat, as Wollaston did from about 1800; nobody could melt it before 1857"
 
 # ================================================================ zinc, tin, antimony, mercury
 
@@ -2410,8 +2452,9 @@ heat_c = 900
 at_home = true
 wears = { clay = 0.3 }
 days = 3
+instead = { soda_potash = { takes = { salt = 0.12 } } }
 mark = "unchecked"
-source = "sweated out of the rock, roasted and melted with charcoal and potash in pots"
+source = "sweated out of the rock, roasted and melted with charcoal and potash in pots. Salt does for the flux"
 
 [[recipe]]
 key = "antimony.blast"
@@ -2429,6 +2472,7 @@ wears = { firebrick = 0.02 }
 days = 2
 knows = ["coke_iron"]
 joins = true
+instead = { soda_potash = { takes = { salt = 0.05 } } }
 mark = "unchecked"
 source = "burnt to a white fume that is caught and melted with coke"
 
@@ -2768,6 +2812,7 @@ plant = "crucible_steelworks"
 runs_a_year = 60
 wears = { graphite = 0.1, fireclay = 0.2 }
 knows = ["crucible_steel"]
+instead = { graphite = { takes = { fireclay = 0.4 } } }
 mark = "unchecked"
 source = "ferromanganese in pots, about 1865"
 
@@ -2791,21 +2836,21 @@ source = "smelted like iron, with half as much coke again: four parts manganese 
 
 [[recipe]]
 key = "manganese.mirror_iron"
-makes = { manganese = 1.0, cast_iron = 5.5, slag = 7.0 }
-takes = { siderite = 17.5, coke = 9.0, limestone = 4.5 }
-hours = { hauling = 20.0, tending = 26.0, judging = 2.5 }
-moves = [{ tonnes = 32, along_m = 60, up_m = 20 }]
+makes = { manganese = 1.0, cast_iron = 20.0, slag = 25.5 }
+takes = { siderite = 64.0, coke = 33.0, limestone = 16.5 }
+hours = { hauling = 73.0, tending = 95.0, judging = 9.0 }
+moves = [{ tonnes = 117, along_m = 60, up_m = 20 }]
 craft = "founder"
 heat_c = 1500
-power_kwh = 700
+power_kwh = 2550
 plant = "hot_blast_furnace"
-runs_a_year = 1500
-wears = { firebrick = 0.05 }
-water_m3 = 28
+runs_a_year = 410
+wears = { firebrick = 0.18 }
+water_m3 = 100
 knows = ["hot_blast"]
 joins = true
 mark = "unchecked"
-source = "siderite often holds manganese in place of some of its iron, and a hot furnace brings it into the pig: mirror iron, what the first converters used. For a region without pyrolusite"
+source = "siderite often holds manganese in place of some of its iron, and a hot furnace brings it into the pig: mirror iron, what the first converters used. For a region without pyrolusite. With what the siderite of nature/ores.toml holds, 17 kilograms in a tonne, the pig has five parts of it in a hundred"
 
 [[recipe]]
 key = "manganese.electric"
@@ -2915,6 +2960,7 @@ wears = { fireclay = 0.1, stainless_steel = 0.01 }
 water_m3 = 60
 days = 8
 knows = ["alkali_works"]
+instead = { stainless_steel = { takes = { pottery = 0.02 } } }
 mark = "unchecked"
 source = "melted with soda, thrown down with acid as a yellow powder, reduced with carbon or later hydrogen"
 
@@ -2947,6 +2993,7 @@ plant = "crucible_steelworks"
 runs_a_year = 45
 wears = { graphite = 0.15, fireclay = 0.3 }
 knows = ["cheap_steel"]
+instead = { graphite = { takes = { fireclay = 0.6 } } }
 mark = "unchecked"
 source = "pots at the greatest heat there was, 1875; little and full of carbon"
 
@@ -3312,8 +3359,9 @@ wears = { cast_iron = 0.03, sulphuric_acid = 0.04 }
 water_m3 = 10
 days = 6
 joins = true
+instead = { sulphuric_acid = { takes = { rye = 0.05 }, hours = { tending = 14 } } }
 mark = "unchecked"
-source = "Pontypool's rolls, turned by water before 1750: folded and rolled in packs, pickled, tinned"
+source = "Pontypool's rolls, turned by water before 1750: folded and rolled in packs, pickled, tinned. The scale came off in sour bran water before there was acid enough"
 
 [[recipe]]
 key = "sheet_tinplate.pack_steel"
@@ -3332,8 +3380,9 @@ water_m3 = 15
 days = 5
 knows = ["rolling_mill", "cheap_steel"]
 joins = true
+instead = { sulphuric_acid = { takes = { rye = 0.06 }, hours = { tending = 12 } } }
 mark = "unchecked"
-source = "Welsh and American mills of 1880 to 1930: a crew of nine and some 5 t a shift, then pickling, tinning and sorting by hand"
+source = "Welsh and American mills of 1880 to 1930: a crew of nine and some 5 t a shift, then pickling, tinning and sorting by hand. The scale came off in sour bran water before there was acid enough"
 
 [[recipe]]
 key = "sheet_tinplate.galvanised"
@@ -3352,6 +3401,7 @@ water_m3 = 12
 days = 4
 knows = ["rolling_mill", "cheap_steel"]
 joins = true
+instead = { sulphuric_acid = { takes = { rye = 0.06 }, hours = { tending = 12 } } }
 mark = "unchecked"
 source = "dipped in melted zinc: roofs, buckets, tanks. For a region without tin"
 
@@ -3372,6 +3422,7 @@ water_m3 = 12
 days = 5
 knows = ["rolling_mill", "zinc_condenser"]
 joins = true
+instead = { sulphuric_acid = { takes = { rye = 0.07 }, hours = { tending = 14 } } }
 mark = "unchecked"
 source = "corrugated iron, 1837"
 
@@ -3393,8 +3444,9 @@ water_m3 = 10
 days = 4
 knows = ["rolling_mill", "cheap_steel", "induction_motor", "moving_line"]
 joins = true
+instead = { sulphuric_acid = { takes = { steel = 0.004 }, hours = { tending = 1.5 } } }
 mark = "unchecked"
-source = "the wide strip mill of 1926: one ribbon from slab to coil, rolled again cold, tinned by current with a quarter of the tin. Works of half a million tonnes a year"
+source = "the wide strip mill of 1926: one ribbon from slab to coil, rolled again cold, tinned by current with a quarter of the tin. Works of half a million tonnes a year. Steel shot thrown at it takes the scale off as well"
 
 [[recipe]]
 key = "sheet_tinplate.strip_by_computer"
@@ -3414,8 +3466,9 @@ water_m3 = 3
 days = 3
 knows = ["rolling_mill", "oxygen_steel", "computer_works"]
 joins = true
+instead = { hydrochloric_acid = { takes = { steel = 0.003 }, hours = { tending = 0.3 } } }
 mark = "unchecked"
-source = "zinced, tinned or bare as ordered; the coatings are a mean of all sheet"
+source = "zinced, tinned or bare as ordered; the coatings are a mean of all sheet. Or cleaned with steel shot"
 
 [[recipe]]
 key = "sheet_tinplate.chromium"
@@ -3435,6 +3488,7 @@ water_m3 = 4
 days = 3
 knows = ["rolling_mill", "oxygen_steel", "stainless_steel"]
 joins = true
+instead = { hydrochloric_acid = { takes = { steel = 0.003 }, hours = { tending = 0.3 } } }
 mark = "unchecked"
 source = "steel for cans with a breath of chromium in place of tin, Japan 1961"
 
@@ -3719,8 +3773,9 @@ water_m3 = 4
 days = 3
 knows = ["rolling_mill", "cheap_steel"]
 joins = true
+instead = { sulphuric_acid = { hours = { tending = 4 } } }
 mark = "unchecked"
-source = "rod rolled in one endless pass, then drawn on power blocks, 1880"
+source = "rod rolled in one endless pass, then drawn on power blocks, 1880. Bending it over rollers breaks the scale off as well"
 
 [[recipe]]
 key = "iron_wire.rolled_iron"
@@ -3739,6 +3794,7 @@ water_m3 = 4
 days = 4
 knows = ["rolling_mill"]
 joins = true
+instead = { sulphuric_acid = { takes = { rye = 0.04 }, hours = { tending = 8 } } }
 mark = "unchecked"
 source = "telegraph wire and the first wire ropes, 1840 to 1870"
 
@@ -3811,8 +3867,9 @@ wears = { tool_steel = 0.001 }
 days = 2
 knows = ["rolling_mill", "electric_refining", "power_station"]
 joins = true
+instead = { cotton = { takes = { flax = 0.03 } }, natural_rubber = { takes = { coal_tar = 0.03 } } }
 mark = "unchecked"
-source = "pure copper wound with cotton or dipped in rubber, 1880 on"
+source = "pure copper wound with cotton or dipped in rubber, 1880 on. Flax or silk was wound round it as well, soaked in pitch or wax"
 
 [[recipe]]
 key = "copper_wire.enamelled"
@@ -3846,8 +3903,9 @@ runs_a_year = 12
 wears = { carbide = 0.03, graphite = 0.05 }
 days = 15
 knows = ["tungsten_lamp"]
+instead = { graphite = { takes = { charcoal = 0.06 } }, carbide = { takes = { tool_steel = 0.05 }, hours = { tending = 900 } } }
 mark = "unchecked"
-source = "powder pressed, baked by its own current, hammered hot until it can be drawn finer than a hair: 1909"
+source = "powder pressed, baked by its own current, hammered hot until it can be drawn finer than a hair: 1909. Before there was carbide the wire was drawn through diamonds, each bored by hand for days"
 
 # ================================================================ magnets
 
@@ -5266,8 +5324,9 @@ runs_a_year = 20000
 wears = { polyethylene = 0.002, pipes = 0.0004 }
 days = 400
 knows = ["rotary_drilling", "induction_motor"]
+instead = { polyethylene = { hours = { hauling = 1.1 } } }
 mark = "worked_out"
-source = "830 t of thin brine pumped from under a salt lake and dried in the sun to one; the sun does the work"
+source = "830 t of thin brine pumped from under a salt lake and dried in the sun to one; the sun does the work. Ponds of beaten clay leak more and do as well: 0.6 t of clay dug and beaten for each tonne"
 
 # ================================================================ plants
 
@@ -5277,7 +5336,7 @@ kind = "plant"
 size_is = "one Catalan hearth with its water hammer, 40 t of bar a year"
 parts = [
   { key = "hearth and house", goods = { building_stone = 60, timber = 14 }, asks = { roof_hall = 90 }, grows = "skin", years = 40 },
-  { key = "hammer, wheel and bellows", goods = { timber = 14, wrought_iron = 1.2, cast_iron = 0.8, leather = 0.05 }, instead = { cast_iron = { takes = { wrought_iron = 0.9 }, hours = { tending = 150 } } }, grows = "volume", years = 12 },
+  { key = "hammer, wheel and bellows", goods = { timber = 14, wrought_iron = 1.2, cast_iron = 0.8, leather = 0.05 }, instead = { cast_iron = { takes = { wrought_iron = 0.9 }, hours = { tending = 250 } } }, grows = "volume", years = 12 },
 ]
 hours = { hauling = 600, tending = 1400, judging = 60 }
 craft = "smith"
@@ -5289,7 +5348,7 @@ months = 4
 sizes = [0.3, 4]
 crew = { judging = 150 }
 mark = "unchecked"
-source = "from memory. The wheel or engine that drives it stands under power"
+source = "from memory. The wheel or engine that drives it stands under power. Where nobody casts iron yet the hammer head is welded up of bars"
 
 [[build]]
 key = "charcoal_furnace"
@@ -5298,7 +5357,7 @@ size_is = "one stack of 8 m, 500 t of pig iron a year"
 parts = [
   { key = "stack", goods = { building_stone = 750, lime = 40, sand_gravel = 120 }, grows = "skin", years = 80 },
   { key = "hearth and lining", goods = { firebrick = 22 }, grows = "skin", years = 2 },
-  { key = "bellows", goods = { timber = 14, leather = 0.2, cast_iron = 2, wrought_iron = 0.6 }, instead = { cast_iron = { takes = { wrought_iron = 2.2 }, hours = { tending = 400 } } }, grows = "volume", years = 12 },
+  { key = "bellows", goods = { timber = 14, leather = 0.2, cast_iron = 2, wrought_iron = 0.6 }, instead = { cast_iron = { takes = { wrought_iron = 0.9, timber = 2 }, hours = { tending = 350 } } }, grows = "volume", years = 12 },
   { key = "casting house and charcoal barn", goods = { timber = 40 }, asks = { roof_hall = 520 }, grows = "volume", years = 50 },
 ]
 hours = { hauling = 3500, tending = 5200, judging = 300 }
@@ -5311,7 +5370,7 @@ months = 11
 sizes = [0.4, 4]
 crew = { tending = 1500, judging = 700 }
 mark = "unchecked"
-source = "from memory: a square stack 7 m wide against a bank, so that ore and charcoal are wheeled in at the top"
+source = "from memory: a square stack 7 m wide against a bank, so that ore and charcoal are wheeled in at the top. The first in a land has no cast iron to be built with: its cams, hoops and gudgeons are forged, its nozzle plates are of bar"
 
 [[build]]
 key = "coke_furnace"
@@ -5668,7 +5727,7 @@ parts = [
   { key = "walls", asks = { wall_mill = 3420 }, grows = "skin", years = 90 },
   { key = "roof", asks = { roof_hall = 14000 }, grows = "volume", years = 50 },
   { key = "lye house", goods = { steel = 520, pipes = 190, machinery = 210, pumps = 60 }, grows = "skin", years = 30 },
-  { key = "pots", goods = { steel = 900, firebrick = 520, carbon_electrodes = 700, aluminium = 380 }, grows = "volume", years = 7 },
+  { key = "pots", goods = { steel = 900, firebrick = 520, carbon_electrodes = 700, aluminium = 380 }, instead = { aluminium = { takes = { copper = 770 } } }, grows = "volume", years = 7 },
   { key = "rectifiers", goods = { transformer = 180, copper = 45, machinery = 60 }, grows = "volume", years = 30 },
   { key = "kilns and carbon shop", goods = { firebrick = 420, steel = 240, machinery = 130 }, grows = "skin", years = 25 },
 ]
@@ -5683,7 +5742,7 @@ sizes = [0.1, 80]
 crew = { tending = 60000, judging = 12000 }
 knows = ["aluminium_electric"]
 mark = "unchecked"
-source = "from memory of works about 1925"
+source = "from memory of works about 1925. The first of all has bars of copper to bring the current: for the same loss twice the weight of aluminium ones"
 
 [[build]]
 key = "refinery_electric"
@@ -5693,7 +5752,7 @@ parts = [
   { key = "walls", asks = { wall_mill = 1360 }, grows = "skin", years = 90 },
   { key = "roof", asks = { roof_hall = 2810 }, grows = "volume", years = 50 },
   { key = "tanks", goods = { timber = 260, lead = 190, cement = 200, sand_gravel = 1100 }, grows = "volume", years = 25 },
-  { key = "bars, rectifiers and pumps", goods = { copper = 85, transformer = 24, machinery = 40, pumps = 25 }, grows = "volume", years = 30 },
+  { key = "bars, rectifiers and pumps", goods = { copper = 85, transformer = 24, machinery = 40, pumps = 25 }, instead = { transformer = { takes = { copper = 6 } } }, grows = "volume", years = 30 },
   { key = "roaster and casting furnace", goods = { firebrick = 90, steel = 40 }, grows = "skin", years = 15 },
 ]
 hours = { hauling = 14000, tending = 30000, judging = 2600 }
@@ -5707,7 +5766,7 @@ sizes = [0.02, 80]
 crew = { tending = 9000, judging = 2500 }
 knows = ["electric_refining"]
 mark = "unchecked"
-source = "from memory"
+source = "from memory. The first had a dynamo of their own beside the tanks and nothing between but bars"
 
 [[build]]
 key = "wire_works"
@@ -5784,8 +5843,8 @@ size_is = "tubs, ovens and baths for some hundred tonnes of a rare metal a year"
 parts = [
   { key = "walls", asks = { wall_mill = 1140 }, grows = "skin", years = 90 },
   { key = "roof", asks = { roof_hall = 2590 }, grows = "volume", years = 50 },
-  { key = "tubs, filters and pumps", goods = { machinery = 60, stainless_steel = 20, pottery = 8, lead = 14 }, asks = { vessel_vat = 18 }, grows = "volume", years = 18, instead = { stainless_steel = { takes = { pottery = 16, lead = 10 } } } },
-  { key = "ovens and cells", goods = { firebrick = 70, steel = 50, copper = 12, transformer = 12 }, grows = "skin", years = 15, instead = { transformer = { takes = { firebrick = 30 } } } },
+  { key = "tubs, filters and pumps", goods = { machinery = 60, stainless_steel = 20, pottery = 8, lead = 14 }, asks = { vessel_vat = 18 }, instead = { stainless_steel = { takes = { lead = 18, pottery = 6 } } }, grows = "volume", years = 18 },
+  { key = "ovens and cells", goods = { firebrick = 70, steel = 50, copper = 12, transformer = 12 }, instead = { transformer = { takes = { copper = 3 } } }, grows = "skin", years = 15 },
 ]
 hours = { hauling = 9000, tending = 24000, judging = 4500 }
 craft = "fitter"
@@ -5798,7 +5857,7 @@ sizes = [0.02, 60]
 crew = { tending = 9000, judging = 5000 }
 knows = ["machine_shop"]
 mark = "unchecked"
-source = "a guess: many different works under one name. The first of them, a refiner of platinum about 1800, had stoneware and lead where stainless steel stands, and muffle ovens and no cells"
+source = "a guess: many different works under one name. Before stainless steel its tubs were of stoneware and lead"
 
 [[build]]
 key = "diggings"
@@ -5850,7 +5909,7 @@ size_is = "a pit that moves a million tonnes of rock a year"
 mine = { worked = "from_above" }
 parts = [
   { key = "opening cut and haul roads", goods = { sand_gravel = 30000, explosives = 90 }, instead = { explosives = { hours = { hauling = 300000 } } }, grows = "edge", years = 40 },
-  { key = "crushers, mills and tubs", goods = { machinery = 620, steel = 520, cast_iron = 160, electric_motor = 450, pumps = 90 }, grows = "volume", years = 22 },
+  { key = "crushers, mills and tubs", goods = { machinery = 620, steel = 520, cast_iron = 160, electric_motor = 450, pumps = 90 }, instead = { electric_motor = { takes = { cast_iron = 45, leather = 1.5 } }, steel = { takes = { wrought_iron = 620 } } }, grows = "volume", years = 22 },
   { key = "foundations and sheds", goods = { cement = 1500, sand_gravel = 9000, steel = 240 }, asks = { roof_hall = 4500, wall_mill = 1600 }, grows = "skin", years = 45 },
 ]
 hours = { hauling = 150000, tending = 95000, judging = 18000 }
@@ -5864,7 +5923,7 @@ sizes = [0.02, 120]
 crew = { tending = 26000, judging = 12000 }
 knows = ["steam_shovel"]
 mark = "unchecked"
-source = "from memory; diggers and trucks come as helpers. Beds that need no mill pay for one here all the same, which is a fault of having one pit for all. Without powder the cut is hewn three times as long, a guess"
+source = "from memory; diggers and trucks come as helpers. Beds that need no mill pay for one here all the same, which is a fault of having one pit for all. Without powder the cut is hewn three times as long, a guess. Before there were motors one engine turned everything by shafts and belts, and before cheap steel the plates were wrought"
 
 [[build]]
 key = "sluice"

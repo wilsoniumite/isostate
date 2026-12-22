@@ -130,7 +130,7 @@ key = "seismic_sounding"
 branch = "mines"
 year = 1924
 after = ["strata_reasoning", "vacuum_tube"]
-in_use = [["explosives"], ["vacuum_tube"]]
+in_use = [["explosives", "steel", "cast_iron"], ["vacuum_tube"]]
 craft = "finding"
 effects = [
   { what = "find.depth_m", to = 3000.0 },
@@ -138,7 +138,7 @@ effects = [
 ]
 wikipedia = "Reflection seismology"
 mark = "chosen"
-source = "From memory: The first oil found by it, at Orchard in Texas, 1924. Effects a guess."
+source = "From memory: The first oil found by it, at Orchard in Texas, 1924. Effects a guess. The ground is shaken with powder or, as Mintrop first did in 1908, by dropping a weight of four tonnes"
 
 [[idea]]
 key = "airborne_survey"

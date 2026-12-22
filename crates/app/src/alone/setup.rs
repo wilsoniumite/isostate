@@ -82,7 +82,7 @@ pub(crate) fn physics(args: &mut Args) -> Result<Physics, String> {
 
 pub(crate) fn work_out(args: &mut Args) -> Result<Worked, String> { matter::work_out(&physics(args)?, &matter::Here::default()).map_err(all_of) }
 
-fn all_of(troubles: Vec<Trouble>) -> String { troubles.iter().map(|t| t.to_string()).collect::<Vec<_>>().join("\n") }
+pub(crate) fn all_of(troubles: Vec<Trouble>) -> String { troubles.iter().map(|t| t.to_string()).collect::<Vec<_>>().join("\n") }
 
 /// Trials have a shelf of their own, so that they never lie among somebody's games.
 pub(crate) fn shelf(args: &mut Args) -> Result<Shelf, String> { Ok(Shelf { folder: args.text("shelf")?.map_or_else(|| PathBuf::from("saves/trials"), PathBuf::from) }) }

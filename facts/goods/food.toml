@@ -494,9 +494,10 @@ serves = { getting_about = 3.0 }
 lasts_years = 10
 uses = { hay = 2.6, oats = 1.0, straw = 1.0 }
 wikipedia = "Horse"
-turns = { by = "beast", kw = 0.5, life_hours = 24000, year_hours = 2400, minding = 0.15, upkeep_share = 0.1 }
+turns = { by = "beast", kw = 0.407, life_hours = 24000, year_hours = 2400, minding = 0.15, upkeep_share = 0.1 }
 mark = "unchecked"
-source = "broken in and at work from four to sixteen years; kept for riding, 3,000 km a year on hay, some oats and a bed of straw. As an engine: At a mill it does two thirds of Watt's horsepower, 2,400 hours a year for ten years, one boy to several; what it eats stands under `uses`"
+marks = { turns = "read_before" }
+source = "broken in and at work from four to sixteen years; kept for riding, 3,000 km a year on hay, some oats and a bed of straw. As an engine: 2,400 hours a year for ten years, one boy to several; what it eats stands under `uses`. Its pull is 100 lb at three feet a second round a mill, eight hours a day (W. J. M. Rankine, A Manual of the Steam Engine, 1859, art. 88, table I)"
 
 [[good]]
 key = "oxen"
@@ -716,8 +717,8 @@ mark = "unchecked"
 source = "nearest kin: meat.cattle_yard; the hide is heavier"
 
 [[recipe]]
-key = "hides.knacker"
-makes = { hides = 1.0, tallow = 0.28, cattle_feed = 1.8, manure = 4.0 }
+key = "cattle_feed.knacker"
+makes = { cattle_feed = 1.8, hides = 1.0, tallow = 0.28, manure = 4.0 }
 takes = { horses = 36 }
 hours = { tending = 150, hauling = 20 }
 craft = "cook"
@@ -925,6 +926,7 @@ wears = { polyethylene = 0.02, detergent = 0.004 }
 water_m3 = 12
 days = 60
 knows = ["germ_theory", "induction_motor", "stainless_steel", "refrigerator"]
+instead = { polyethylene = { takes = { paper = 0.03 } }, detergent = { hours = { tending = 0.8 } } }
 mark = "unchecked"
 source = "closed steel vats, continuous churns, whey dried to powder; from memory of about 1990"
 
@@ -1220,9 +1222,9 @@ wears = { barrels_boxes = 0.03 }
 water_m3 = 1
 days = 40
 joins = true
-instead = { saltpetre = { takes = { salt = 0.01 } } }
+instead = { saltpetre = { takes = { salt = 0.006 } } }
 mark = "unchecked"
-source = "sides packed in brine by the hundred, cool cellars, smoke rooms: Hamburg, Cork, Cincinnati"
+source = "sides packed in brine by the hundred, cool cellars, smoke rooms: Hamburg, Cork, Cincinnati. With salt alone it keeps as long and turns grey"
 
 [[recipe]]
 key = "preserved_meat.pumped"
@@ -1288,6 +1290,7 @@ runs_a_year = 400
 wears = { natural_rubber = 0.001 }
 water_m3 = 1
 knows = ["canning"]
+instead = { natural_rubber = { takes = { beeswax = 0.0015 } } }
 mark = "unchecked"
 source = "Appert's way, in jars; for a region without tin"
 
@@ -1491,8 +1494,9 @@ wears = { lime = 0.015, steel = 0.001, sulphur = 0.002 }
 water_m3 = 8
 days = 2
 knows = ["high_pressure_engine", "machine_shop"]
+instead = { sulphur = { takes = { charcoal = 0.03 }, hours = { tending = 0.5 } } }
 mark = "unchecked"
-source = "steam mills, closed pans where juice boils cool, spinning drums; the crushed cane heats it all. From memory of about 1900"
+source = "steam mills, closed pans where juice boils cool, spinning drums; the crushed cane heats it all. From memory of about 1900. Charcoal takes the colour out as well"
 
 [[recipe]]
 key = "sugar.beet"
@@ -1599,6 +1603,7 @@ runs_a_year = 400
 wears = { soda_potash = 0.02 }
 water_m3 = 3
 knows = ["cotton_gin", "machine_shop", "alkali_works"]
+instead = { soda_potash = { takes = { lime = 0.03 }, hours = { tending = 1.5 } } }
 mark = "unchecked"
 source = "hulled, pressed by water power, and the oil washed with soda, from about 1870. The short fluff goes to the papermaker"
 
@@ -1635,8 +1640,9 @@ runs_a_year = 12000
 wears = { petrol = 0.004, sulphuric_acid = 0.002, steel = 0.0003 }
 water_m3 = 1
 knows = ["oil_still", "induction_motor", "stainless_steel"]
+instead = { sulphuric_acid = { hours = { tending = 0.15 } } }
 mark = "unchecked"
-source = "washed out with light petrol, which is boiled off and used again; from about 1930"
+source = "washed out with light petrol, which is boiled off and used again; from about 1930. Hot water takes the slime out nearly as well"
 
 # ================================================================ drink and comforts
 
@@ -1664,8 +1670,9 @@ at_home = true
 wears = { barrels_boxes = 0.01 }
 water_m3 = 1.8
 days = 25
+instead = { barley = { takes = { oats = 0.42 } } }
 mark = "unchecked"
-source = "a brewing of 150 litres takes a housewife a long day, and malting and cleaning tubs another half; the beer is mostly water. Hops are too few to count"
+source = "a brewing of 150 litres takes a housewife a long day, and malting and cleaning tubs another half; the beer is mostly water. Hops are too few to count. Oats, wheat or rye make beer too"
 
 [[recipe]]
 key = "beer.brewhouse"
@@ -1682,8 +1689,9 @@ runs_a_year = 2000
 wears = { barrels_boxes = 0.012 }
 water_m3 = 6
 days = 40
+instead = { barley = { takes = { wheat = 0.27 } } }
 mark = "unchecked"
-source = "London porter about 1760: eighty men for some 8,000 cubic metres in the largest house, twice as many hands for each in a common one. The beer is mostly water"
+source = "London porter about 1760: eighty men for some 8,000 cubic metres in the largest house, twice as many hands for each in a common one. The beer is mostly water. Wheat malt gives a paler beer"
 
 [[recipe]]
 key = "beer.cold_cellar"
@@ -1701,6 +1709,7 @@ wears = { barrels_boxes = 0.01, pond_ice = 0.45 }
 water_m3 = 8
 days = 70
 knows = ["high_pressure_engine", "machine_shop"]
+instead = { barley = { takes = { wheat = 0.23 } } }
 mark = "unchecked"
 source = "lager laid down on ice from the lakes, from about 1840. The beer is mostly water"
 
@@ -1720,6 +1729,7 @@ wears = { bottles = 0.06, detergent = 0.001, cardboard = 0.008 }
 water_m3 = 5
 days = 18
 knows = ["germ_theory", "mechanical_cooling", "stainless_steel", "induction_motor"]
+instead = { barley = { takes = { wheat = 0.18 } }, detergent = { hours = { tending = 0.15 } } }
 mark = "unchecked"
 source = "from memory of about 1985, with bottles that come back a dozen times. The beer is mostly water"
 
@@ -1760,8 +1770,9 @@ runs_a_year = 1500
 wears = { barrels_boxes = 0.012, sulphur = 0.0001 }
 water_m3 = 2
 days = 200
+instead = { sulphur = { hours = { tending = 2.0 } } }
 mark = "unchecked"
-source = "a merchant's or a great estate's cellar with screw presses and hand pumps"
+source = "a merchant's or a great estate's cellar with screw presses and hand pumps. Or the casks are scalded each time"
 
 [[recipe]]
 key = "wine.steel_tanks"
@@ -1779,6 +1790,7 @@ wears = { bottles = 0.45, cardboard = 0.03, sulphur = 0.0001 }
 water_m3 = 3
 days = 120
 knows = ["germ_theory", "mechanical_cooling", "stainless_steel", "induction_motor"]
+instead = { sulphur = { hours = { tending = 0.3 } } }
 mark = "unchecked"
 source = "from memory of about 1990; most of what is worn is the bottle"
 
@@ -2022,6 +2034,7 @@ plant = "roller_mill"
 runs_a_year = 40000
 wears = { soda_potash = 0.002 }
 knows = ["feed_science", "induction_motor"]
+instead = { soda_potash = { takes = { limestone = 0.002 } } }
 mark = "unchecked"
 source = "weighed by a formula, steamed and pressed to pellets; from about 1930"
 
@@ -2261,7 +2274,7 @@ parts = [
   { key = "roof", asks = { roof_hall = 3200 }, goods = { sheet_tinplate = 32 }, grows = "volume", years = 40 },
   { key = "thick lining", asks = { insulation_house = 7500 }, goods = { sheet_tinplate = 12 }, grows = "skin", years = 30 },
   { key = "compressors and coils", goods = { machinery = 95, pipes = 45, pumps = 8 }, grows = "volume", years = 22 },
-  { key = "lines", goods = { machinery = 40, conveyor_forklift = 4 }, grows = "volume", years = 15 },
+  { key = "lines", goods = { machinery = 40, conveyor_forklift = 4 }, instead = { conveyor_forklift = { takes = { wrought_iron = 8, machinery = 3 } } }, grows = "volume", years = 15 },
 ]
 hours = { tending = 14000, judging = 2200 }
 craft = "mason"
@@ -2275,7 +2288,7 @@ crew = { tending = 9000, judging = 4000 }
 knows = ["mechanical_cooling"]
 storeys = [1, 3]
 mark = "unchecked"
-source = "from memory; the insulation is several times a house's thickness and is counted in several layers"
+source = "from memory; the insulation is several times a house's thickness and is counted in several layers. Before fork-lifts the goods ran on hooks and hand trucks"
 
 [[build]]
 key = "salt_pans"

@@ -6,13 +6,16 @@
 //! material that would do.
 //!
 //! A recipe with three steps of five ways each would come out as a hundred and twenty-five
-//! recipes. Hardly any of them is worth telling apart. Kept are: for each state of
-//! knowledge the cheapest way of every step, and for each material the recipe that uses
-//! it wherever it can. A step that is a trifle in the whole takes its cheapest way and is not
-//! told apart at all: nobody founds a steelworks elsewhere for the edge of its saw. What
+//! recipes. Hardly any of them is worth telling apart. Kept are: for each year in which some
+//! way of a step first can be had, the cheapest way of every step that can be had by then,
+//! and for each material the recipe that uses it wherever it can. (A material may be known
+//! and not to be had: the shaft of an engine of 1782 must not wait for rolled steel because
+//! that will one day be cheapest.) A step that is a trifle in the whole takes one way and is
+//! not told apart at all: nobody founds a steelworks elsewhere for the edge of its saw. What
 //! takes no less of anything than another way does, with nothing to show for it, can be the
 //! best nowhere, and is left out as well. No number is picked for how many may stay.
 
+use super::Rank;
 use super::draft::{Draft, add, add_bill, asked, sooner};
 use super::hands::{Hands, add_crew};
 use facts::{load, raw};
@@ -34,8 +37,9 @@ pub(crate) struct Folder<'a> {
     /// Steps being worked out. Meeting one of them again is a ring.
     open: BTreeSet<String>,
     /// What a recipe cost in hours for one of its main product, when everything was
-    /// reckoned with the steps still in it. Decides only which way of a step comes first.
-    rank: &'a BTreeMap<String, f64>,
+    /// reckoned with the steps still in it, and when everything can first be had. Decides only
+    /// which way of a step comes first.
+    rank: &'a Rank,
     builds: BTreeMap<&'a str, &'a raw::Build>,
     hands: &'a Hands,
     /// What could not be done, and why.
@@ -47,7 +51,7 @@ impl<'a> Folder<'a> {
     pub fn new(
         drafts: Vec<Draft>,
         steps: &BTreeSet<String>,
-        rank: &'a BTreeMap<String, f64>,
+        rank: &'a Rank,
         file: &'a raw::File,
         hands: &'a Hands,
     ) -> (Folder<'a>, Vec<Draft>) {
@@ -82,7 +86,20 @@ impl<'a> Folder<'a> {
 
     fn cost(&self, draft: &Draft) -> f64 {
         // A way that cannot be begun anywhere comes last, whatever it says of itself.
-        self.rank.get(&draft.key).copied().unwrap_or(f64::INFINITY)
+        self.rank.cost.get(&draft.key).copied().unwrap_or(f64::INFINITY)
+    }
+
+    /// The first year in which each of some ways can be had.
+    fn years(&self, ways: &[Draft]) -> Vec<i32> {
+        ways.iter().map(|w| self.rank.when(w)).collect()
+    }
+
+    /// When a recipe can be followed by whoever is handed its steps.
+    fn when_beside_steps(&self, draft: &Draft) -> i32 {
+        let mut bare = draft.clone();
+        bare.takes.retain(|key, _| !self.is_step(key));
+        bare.wears.retain(|key, _| !self.is_step(key));
+        self.rank.when(&bare)
     }
 
     /// Every way of making a step, with nothing in it but goods.
@@ -137,8 +154,10 @@ impl<'a> Folder<'a> {
         if steps.is_empty() {
             return vec![itself_taken_off(draft)];
         }
-        let mut choices: Vec<(String, Vec<Draft>)> = Vec::with_capacity(steps.len());
+        let mut choices: Vec<Step> = Vec::with_capacity(steps.len());
         let whole = self.cost(&draft) * draft.yields();
+        // Without its steps, which have no year of their own.
+        let itself = self.when_beside_steps(&draft);
         for step in steps {
             let mut ways = self.ways_of(&step);
             if ways.is_empty() {
@@ -148,20 +167,21 @@ impl<'a> Folder<'a> {
             let part = draft.uses_of(&step) * self.done.get(&step).map_or(f64::INFINITY, |(cost, _)| *cost);
             // Not so when either cost is unknown: then nothing is less than anything.
             if part < TRIFLE.value * whole && whole.is_finite() {
-                let one = cheapest(&ways, &draft.knows);
+                let one = cheapest(&self.years(&ways), itself);
                 ways = vec![ways.swap_remove(one)];
             }
-            choices.push((step, ways));
+            let years = self.years(&ways);
+            choices.push(Step { name: step, ways, years });
         }
-        let picks = worth_telling_apart(&draft, &choices);
+        let picks = worth_telling_apart(itself, &choices);
         let several = picks.len() > 1;
         let mut made = Vec::with_capacity(picks.len());
         for pick in picks {
             let mut one = draft.clone();
             let mut names: Vec<String> = Vec::new();
-            for ((step, ways), way) in choices.iter().zip(&pick) {
+            for (Step { name, ways, .. }, way) in choices.iter().zip(&pick) {
                 let way = &ways[*way];
-                one = self.fold_in(one, step, way);
+                one = self.fold_in(one, name, way);
                 // What tells this one from its sisters: the ways of those steps that have
                 // more than one. The same material is named once.
                 let name = way.material.clone().unwrap_or_else(|| way_of(&way.key));
@@ -271,21 +291,35 @@ impl<'a> Folder<'a> {
         }
     }
 
+    /// A part as it is made in some year: without what cannot be had yet, where it says how.
+    fn as_built(&self, part: &raw::Part, year: i32) -> raw::Part {
+        let mut part = part.clone();
+        let there = |key: &str| self.rank.goods.get(key).is_some_and(|y| *y <= year);
+        let missing: Vec<String> = part.goods.keys().filter(|key| !there(key)).cloned().collect();
+        for key in missing {
+            part = part.without(&key).unwrap_or(part);
+        }
+        part
+    }
+
     fn wear_out(&mut self, one: &mut Draft, plant: &str, share: f64, depth: usize) {
         /// Builds within builds within builds: a hall with an engine house with a chimney.
         const DEEP: usize = 4;
         let Some(build) = self.builds.get(plant).copied() else { return };
         let craft = build.craft.as_deref();
+        let year = self.when_beside_steps(one);
         let mut longest: f64 = 1.0;
         for part in &build.parts {
+            let part = &self.as_built(part, year);
             let years = if part.years > 0.0 { part.years } else { UNSAID_YEARS.value };
             longest = longest.max(years);
             let a_run = share / years;
             add_bill(&mut one.wears, &part.goods, a_run);
             add_crew(&mut one.hours, &self.hands.building(&part.hours, build), a_run);
             for (ask, amount) in &part.asks {
-                let first = self.ways_of(&asked(ask)).into_iter().next();
-                if let Some(way) = first {
+                let ways = self.ways_of(&asked(ask));
+                let first = (!ways.is_empty()).then(|| cheapest(&self.years(&ways), year));
+                if let Some(way) = first.map(|n| &ways[n]) {
                     add_bill(&mut one.wears, &way.takes, amount * a_run);
                     self.hands.give(&mut one.hours, &way.hours, amount * a_run, craft);
                     one.power_kwh += way.power_kwh * amount * a_run;
@@ -338,11 +372,19 @@ fn itself_taken_off(mut one: Draft) -> Draft {
     one
 }
 
+/// A step of a recipe with the ways of making it, the cheapest first, and the first year in
+/// which each can be had.
+struct Step {
+    name: String,
+    ways: Vec<Draft>,
+    years: Vec<i32>,
+}
+
 /// Which way of each step to take, for every combination that may be the best somewhere.
-/// The ways stand with the cheapest first.
-fn worth_telling_apart(draft: &Draft, choices: &[(String, Vec<Draft>)]) -> Vec<Vec<usize>> {
-    if let [(_, only)] = choices {
-        return (0..only.len()).map(|n| vec![n]).collect();
+/// `itself` is the year from which the recipe can be followed by whoever has its steps.
+fn worth_telling_apart(itself: i32, choices: &[Step]) -> Vec<Vec<usize>> {
+    if let [only] = choices {
+        return (0..only.ways.len()).map(|n| vec![n]).collect();
     }
     let mut picks: Vec<Vec<usize>> = Vec::new();
     let mut take = |pick: Vec<usize>| {
@@ -350,31 +392,25 @@ fn worth_telling_apart(draft: &Draft, choices: &[(String, Vec<Draft>)]) -> Vec<V
             picks.push(pick);
         }
     };
-    let all = || choices.iter().flat_map(|(_, ways)| ways);
-    // For each state of knowledge, everything by the cheapest way that it allows.
-    let mut known: BTreeSet<BTreeSet<String>> = BTreeSet::from([draft.knows.clone()]);
-    known.extend(all().map(|w| w.knows.union(&draft.knows).cloned().collect::<BTreeSet<String>>()));
-    for knows in &known {
-        take(choices.iter().map(|(_, ways)| cheapest(ways, knows)).collect());
+    // For each year that brings something new, everything by the cheapest way that can be had.
+    let years: BTreeSet<i32> = choices.iter().flat_map(|step| &step.years).map(|y| itself.max(*y)).chain([itself]).collect();
+    for year in &years {
+        take(choices.iter().map(|step| cheapest(&step.years, *year)).collect());
     }
     // For each material, that one wherever it serves.
-    let materials: BTreeSet<&String> = all().filter_map(|w| w.material.as_ref()).collect();
+    let of = |step: &Step, material: &String| step.ways.iter().position(|w| w.material.as_ref() == Some(material));
+    let materials: BTreeSet<&String> = choices.iter().flat_map(|step| &step.ways).filter_map(|w| w.material.as_ref()).collect();
     for material in materials {
-        let of_it = |w: &&Draft| w.material.as_ref() == Some(material);
-        let knows: BTreeSet<String> = all().filter(of_it).flat_map(|w| w.knows.iter().cloned()).chain(draft.knows.iter().cloned()).collect();
-        let pick = choices.iter().map(|(_, ways)| {
-            ways.iter().position(|w| w.material.as_ref() == Some(material)).unwrap_or_else(|| cheapest(ways, &knows))
-        });
-        take(pick.collect());
+        let year = choices.iter().filter_map(|step| of(step, material).map(|n| step.years[n])).fold(itself, i32::max);
+        take(choices.iter().map(|step| of(step, material).unwrap_or_else(|| cheapest(&step.years, year))).collect());
     }
     picks
 }
 
-/// The first way that asks for nothing unknown; if there is none, the one that asks for
-/// the fewest ideas more.
-fn cheapest(ways: &[Draft], knows: &BTreeSet<String>) -> usize {
-    let lacking = |w: &Draft| w.knows.difference(knows).count();
-    (0..ways.len()).min_by_key(|n| lacking(&ways[*n])).unwrap_or(0)
+/// The first way that can be had by that year; if there is none, the one that can be had
+/// soonest. The ways stand with the cheapest first.
+fn cheapest(years: &[i32], year: i32) -> usize {
+    (0..years.len()).min_by_key(|n| years[*n].max(year)).unwrap_or(0)
 }
 
 /// Leaves out every way that another one beats or equals in everything. Of two that are
