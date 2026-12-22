@@ -770,6 +770,8 @@ pub struct View {
     /// Another planet's number, chosen while the making is paused: made when Make planet is
     /// pressed, as the settings are.
     pub number: Option<u64>,
+    /// Every card put out of sight by Tab, the globe or the flat map alone left (`ui::out_of_sight`).
+    pub hidden: bool,
 }
 
 /// The film's pace while the plates still move: an era's pictures come all at once, as often as
@@ -852,6 +854,7 @@ impl View {
             pace: Pace::default(),
             typing: None,
             number: None,
+            hidden: false,
         }
     }
 
@@ -1027,7 +1030,7 @@ impl Plugin for PlanetPlugin {
             .init_resource::<OverUi>()
             .init_resource::<Busy>()
             .add_message::<PlanetDone>()
-            .add_systems(Update, (enter, receive, ui::over_ui, input, ui::typing, turn_slowly, ui::buttons, ui::timeline_click, advance, draw_today, draw_film, draw_lines, ease_camera, ui::texts, ui::making, ui::legend, busy, leave).chain().run_if(resource_exists::<Ask>))
+            .add_systems(Update, (enter, receive, ui::over_ui, input, ui::typing, turn_slowly, ui::buttons, ui::timeline_click, advance, draw_today, draw_film, draw_lines, ease_camera, ui::texts, ui::making, ui::legend, ui::out_of_sight, busy, leave).chain().run_if(resource_exists::<Ask>))
             // (the flat map after the globe's own drawing; another planet asked for is laid last)
             // (the flat map's drawing runs with no view too: it lets go of what it painted from)
             .add_systems(Update, flat::draw.after(leave))
@@ -1570,6 +1573,10 @@ fn input(
     if view.typing.is_some() {
         return;
     }
+    // the cards out of sight, and back, as the game's are (the viewer's bare.rs)
+    if keys.just_pressed(KeyCode::Tab) {
+        view.hidden = !view.hidden;
+    }
     // turning by the keys
     let step = 1.6 * (orbit.to.2 - 0.98).max(0.05);
     for (k, dlat, dlon) in [(KeyCode::KeyW, 1.0, 0.0), (KeyCode::KeyS, -1.0, 0.0), (KeyCode::KeyA, 0.0, -1.0), (KeyCode::KeyD, 0.0, 1.0)] {
@@ -1617,8 +1624,11 @@ fn input(
     }
     // Escape lets the pick go; a guest with nothing picked goes back to its host
     // (a host's tooltips, if it has them, take the key first)
+    // (and with the cards out of sight it brings them back and does nothing else)
     if keys.just_pressed(KeyCode::Escape) {
-        if view.region.is_some() {
+        if view.hidden {
+            view.hidden = false;
+        } else if view.region.is_some() {
             view.region = None;
             view.redo.lines = true;
         } else if ask.guest {
@@ -2685,6 +2695,44 @@ mod tests {
         leave_with(&mut app.world_mut().resource_mut::<View>(), None, false);
         app.update();
         assert!(app.world().get_resource::<View>().is_none());
+    }
+
+    /// Lexi 215: "can you hide the UI with tab like in game to see it better?" Tab puts every card
+    /// out of sight and leaves the flat map, Tab again or Escape brings them back, and Escape does
+    /// nothing else then; a Tab while the planet's number is typed puts the number in.
+    #[test]
+    fn tab_puts_the_cards_out_of_sight_and_leaves_the_planet() {
+        let mut app = host();
+        let (_tx, _hold) = being_made(&mut app, 7);
+        // (pressed, and let go again, so that the next press is one)
+        fn pressed(app: &mut App, code: KeyCode, k: Key) {
+            key(app, code, k);
+            app.world_mut().resource_mut::<ButtonInput<KeyCode>>().release(code);
+        }
+        fn shown(app: &mut App) -> (usize, usize) {
+            let mut q = app.world_mut().query_filtered::<&Visibility, (With<Part>, With<Node>, Without<ChildOf>, Without<flat::FlatFrame>)>();
+            let all: Vec<bool> = q.iter(app.world()).map(|v| *v != Visibility::Hidden).collect();
+            (all.iter().filter(|s| **s).count(), all.len())
+        }
+        let (there, all) = shown(&mut app);
+        assert!(all > 5 && there == all, "{there} of {all} cards shown at first");
+        pressed(&mut app, KeyCode::Tab, Key::Tab);
+        assert_eq!(shown(&mut app), (0, all));
+        let mut map = app.world_mut().query_filtered::<&Visibility, With<flat::FlatFrame>>();
+        assert!(map.iter(app.world()).all(|v| *v != Visibility::Hidden), "the flat map went with the cards");
+        pressed(&mut app, KeyCode::Tab, Key::Tab);
+        assert_eq!(shown(&mut app), (all, all));
+        // Escape brings them back and leaves the view, a guest's, where it is
+        pressed(&mut app, KeyCode::Tab, Key::Tab);
+        pressed(&mut app, KeyCode::Escape, Key::Escape);
+        assert_eq!(shown(&mut app), (all, all));
+        assert!(app.world().get_resource::<View>().is_some_and(|v| v.leaving.is_none()), "Escape left the view too");
+        // the number's own Tab
+        press(&mut app, ui::Act::Hold);
+        press(&mut app, ui::Act::Number);
+        figures(&mut app, "12");
+        pressed(&mut app, KeyCode::Tab, Key::Tab);
+        assert_eq!((app.world().resource::<View>().number, shown(&mut app)), (Some(12), (all, all)));
     }
 
     /// The one planet this view makes: another asked for gives it up, the same asked for again

@@ -22,7 +22,8 @@ cargo run -p isostate-planet -- 7 --shots DIR      # no window: pictures, then i
 | Space | play or pause the plates' film; while a planet is being made, its making with it |
 | ← and → | an era back or on; Home the start; End or T today |
 | click on today's globe | pick a region, outlined in yellow |
-| Escape | let the pick go |
+| Tab | every card out of sight, the globe or the flat map alone left, and back |
+| Escape | let the pick go; with the cards out of sight, bring them back |
 
 The game's own region is outlined in white. A picked region says what it holds: land, height, climates, coal and iron within a mine's reach, and the key grounds it lacks, in red, the moment it is picked (iron, coal, copper, salt, fireclay and limestone: `globeland::KEY_GROUNDS`). They are read from the globe, which keeps each point's key grounds as the game's mines will find them, so no planet is needed for it. **Play here** begins a game there with the game's program found beside this one (`isostate-viewer`, or `isolated-state` in a release). In the start page the button is **Start here**, beside the starts the page offers, and the game is begun in the page's window.
 
@@ -30,7 +31,7 @@ The game's own region is outlined in white. A picked region says what it holds: 
 
 ## While a planet is made
 
-A card in the middle says which planet is being created, how far it is and what is being worked out, its bar moving with every step. **Pause** stands the making still after the step it is at (`isostate_globe::wear::shown::Hold`) and the film with it, and asks nothing of the processor until **Resume**; meanwhile the number and the settings are only chosen, in orange, and **Make planet** begins the planet chosen. Not paused, another number is asked for at once. Either way the planet being made is given up at its next step, and not made to its end behind the one asked for; a view only left lets it go on, and it is kept. A planet made before says **Opening planet** if that takes more than a moment.
+A card at the top says which planet is being created, how far it is and what is being worked out, its bar moving with every step. **Pause** stands the making still after the step it is at (`isostate_globe::wear::shown::Hold`) and the film with it, and asks nothing of the processor until **Resume**; meanwhile the number and the settings are only chosen, in orange, and **Make planet** begins the planet chosen. Not paused, another number is asked for at once. Either way the planet being made is given up at its next step, and not made to its end behind the one asked for; a view only left lets it go on, and it is kept. A planet made before says **Opening planet** if that takes more than a moment.
 
 The planet is made on threads of its own, a step behind the window's (`makers` in `lib.rs`), so that the film and the flat map, which the view lays on the program's others, do not wait for it.
 
