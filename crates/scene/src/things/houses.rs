@@ -170,9 +170,9 @@ impl Today {
         let shops = face.and_then(|f| f.shops.get(&id)).map_or(0, |n| (*n as f64 / LARGE).ceil() as u32);
         // Where most other streets are full somebody buys an empty house and mends it.
         let left = { let (e, n) = empty.iter().fold((0, 0), |s, (_, (e, n))| (s.0 + e, s.1 + n)); seen::share(e as f32 / n.max(1) as f32) as f64 };
-        // And the books begin in 1750: nobody can say of a house that it has been empty for longer.
+        // And the books begin with the game: nobody can say of a house that it has been empty for longer.
         const BOOKS_YEARS: i32 = 10;
-        let falls = left >= 0.3 && face.is_none_or(|f| f.left >= 0.18) && here.year >= calendar::FIRST_YEAR + BOOKS_YEARS;
+        let falls = left >= 0.3 && face.is_none_or(|f| f.left >= 0.18) && here.sight.day - Day::FIRST >= BOOKS_YEARS * calendar::DAYS_IN_YEAR;
         Today { falls, empty: empty.into_iter().map(|(k, (e, n))| (k, seen::share(e as f32 / n.max(1) as f32) as f64)).collect(), shops }
     }
     pub fn is_empty(&self, p: &Plot) -> bool {

@@ -42,7 +42,7 @@ pub(crate) fn larger(size: u8) -> f64 { match size { 0..=2 => 1.0, 3 => 1.12, 4 
 pub(super) fn marks_larger(size: u8) -> f64 { match size { 0..=2 => 1.0, 3 => 1.12, 4 => 1.6, 5 => 2.3, _ => 3.0 } }
 
 /// The same for a shop or an office that has a house of its own. They stand side by side as it is,
-/// so each of them hardly gets broader; how much taller they are is in [`taller`].
+/// so they get broader by less than a roof does; how much taller they are is in [`taller`].
 fn towers_larger(size: u8) -> f64 { match size { 0..=3 => 1.0, 4 => 1.2, 5 => 1.6, _ => 2.0 } }
 
 /// From so high the middle of a city would be flat: its towers stand up more than they do.
@@ -97,7 +97,7 @@ pub(super) struct Block {
 pub(super) struct Seen {
     pub blocks: Vec<Block>,
     pub ground: Vec<Ring>,
-    /// Its yards: how each is moved, and how much larger it is, or none if it is not seen from there.
+    /// Its yards: how much larger each is, or none if it is not seen from there.
     pub yards: BTreeMap<SiteId, Option<Moved>>,
 }
 
@@ -119,7 +119,10 @@ impl Shut {
         };
         for (id, _) in here.ix.reaches_in(&wide.grown(400.0)) {
             let r = &sight.land.reaches[id];
-            lay(&r.line.0, crate::water::half_m(r, size).min(r.bed_m() as f64 / 2.0 + 60.0) + 2.0);
+            // A brook that is not drawn there keeps no more than its bed, or a town had a bare lane through
+            // it and no water to be seen.
+            let bed = r.bed_m() as f64 / 2.0;
+            lay(&r.line.0, if crate::water::is_drawn(r, size) { crate::water::half_m(r, size).min(bed + 60.0) + 2.0 } else { bed });
         }
         // A railway keeps its bed. Roads run through the town as its streets.
         for id in sight.ways.links_in(&wide, sight.day) {
@@ -330,7 +333,7 @@ fn yards(here: &Here, place: &Place, size: u8, shut: &mut Shut) -> BTreeMap<Site
     for (n, (_, id)) in towers.into_iter().enumerate() {
         let s = &sight.land.sites[id];
         let times = towers_larger(size);
-        let m = Moved { from: s.edge.middle(), to: s.edge.middle(), apart: 1.0, larger: times };
+        let m = Moved { from: s.edge.middle(), apart: 1.0, larger: times };
         out.insert(id, (n < many).then_some(m));
         if n >= many { continue; }
         let (f, o) = oblong_of(&Ring(s.edge.0.iter().map(|p| m.of(*p)).collect()));
@@ -359,7 +362,7 @@ fn yards(here: &Here, place: &Place, size: u8, shut: &mut Shut) -> BTreeMap<Site
         // A yard keeps its ground, and what stands in it grows no further than that allows. Only a church
         // stands out, and the chimneys of a works (`works::from_afar`).
         let larger = if kind == 0 { marks_larger(size) } else if park { 1.0 } else { larger(size).min(1.15) };
-        let m = Moved { from: middle, to: middle, apart: 1.0, larger };
+        let m = Moved { from: middle, apart: 1.0, larger };
         let ring = Ring(s.edge.0.iter().map(|p| m.of(*p)).collect());
         let (f, o) = oblong_of(&ring);
         if size > FROM_SIZE && !park && !shut.is_free(here, &f, &Oblong { u0: o.u0 * 0.7, v0: o.v0 * 0.7, u1: o.u1 * 0.7, v1: o.v1 * 0.7 }) && !(kind == 0 && met[0] == 1) { continue; }

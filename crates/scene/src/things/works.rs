@@ -78,9 +78,9 @@ pub(super) fn put(b: &mut Bench, here: &Here, id: SiteId, site: &Site) { lay_out
 const OPEN: f64 = 0.03;
 
 /// From afar the pieces of a yard are fewer, as all that is built: its tallest and widest, and at
-/// least one chimney. `first` is the first of them on the bench, and `larger` how much larger they
-/// are.
-pub(super) fn from_afar(b: &mut Bench, first: usize, smoke: usize, larger: f64) {
+/// least one chimney. `first` is the first of them on the bench. One stands for so many as would fill
+/// the ground if they were `larger`, and `is` says how much larger than near by they are drawn already.
+pub(super) fn from_afar(b: &mut Bench, first: usize, smoke: usize, larger: f64, is: f64) {
     if larger <= 1.0 || b.placed.len() <= first { return; }
     let mut own: Vec<(f64, bool, Placed)> = b
         .placed
@@ -98,7 +98,7 @@ pub(super) fn from_afar(b: &mut Bench, first: usize, smoke: usize, larger: f64) 
     // Some of the tall ones and then the broad ones.
     let tall = own.iter().filter(|p| p.1).count();
     // A chimney stands out: by it one knows a town that works from one that trades.
-    let stands_out = (super::afar::marks_larger(b.size) / larger.clamp(1.0, 1.15)) as f32;
+    let stands_out = (super::afar::marks_larger(b.size) / is).max(1.0) as f32;
     for p in own.iter_mut().take(tall) { p.2.size = p.2.size.map(|s| s * stands_out); }
     b.placed.extend(own.iter().take(tall.min(1 + many / 3)).chain(own.iter().skip(tall).take(many.max(1))).map(|p| p.2));
     let from = smoke.min(b.smoke.len());

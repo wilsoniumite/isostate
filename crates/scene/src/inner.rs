@@ -43,23 +43,22 @@ pub(crate) struct Bench<'a> {
     pub quays: Vec<Ring>,
     /// Outlines of towns as they are drawn, for whatever keeps its distance from them.
     pub towns: Vec<Ring>,
-    /// What is being put down stands somewhere else in this patch, and larger, because it is seen
-    /// from afar as a part of its town (`things::afar`).
+    /// What is being put down is drawn larger, because it is seen from afar (`things::afar`).
     pub moved: Option<Moved>,
 }
 
 /// A tree that somebody planted by his house, so many times as large as from near by.
 pub(crate) struct Tree { pub at: Spot, pub key: Key, pub tall_m: f64, pub larger: f64 }
 
-/// A yard drawn somewhere else than it lies: what stands in it is so many times as far apart, and
-/// each piece of it so many times as large.
+/// A yard seen from afar: what stands in it is so many times as far from its middle, and each piece of
+/// it so many times as large.
 #[derive(Clone, Copy, Debug)]
-pub(crate) struct Moved { pub from: Spot, pub to: Spot, pub apart: f64, pub larger: f64 }
+pub(crate) struct Moved { pub from: Spot, pub apart: f64, pub larger: f64 }
 
 impl Moved {
     pub fn of(&self, at: Spot) -> Spot {
-        let ((fx, fy), (tx, ty), (x, y)) = (self.from.m(), self.to.m(), at.m());
-        Spot::from_m(tx + (x - fx) * self.apart, ty + (y - fy) * self.apart)
+        let ((fx, fy), (x, y)) = (self.from.m(), at.m());
+        Spot::from_m(fx + (x - fx) * self.apart, fy + (y - fy) * self.apart)
     }
 }
 

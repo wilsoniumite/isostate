@@ -94,7 +94,7 @@ pub(crate) fn put_up(bench: &mut Bench) {
             let site = &sight.land.sites[id];
             let middle = site.edge.middle();
             if b.size > 4 && !matches!(site.what, SiteUse::Pit | SiteUse::Tip | SiteUse::Reservoir) && site.edge.area_m2() < if b.size > 5 { 60_000.0 } else { 15_000.0 } { continue; }
-            b.moved = Some(Moved { from: middle, to: middle, apart: 1.0 + (larger - 1.0) * 0.55, larger });
+            b.moved = Some(Moved { from: middle, apart: 1.0 + (larger - 1.0) * 0.55, larger });
             a_yard_from_afar(b, &here, id);
         }
         b.moved = None;
@@ -147,7 +147,7 @@ fn a_yard_from_afar(b: &mut Bench, here: &Here, id: SiteId) {
         let (first, smoke) = (b.placed.len(), b.smoke.len());
         b.moved = None;
         yard(b, here, id);
-        works::from_afar(b, first, smoke, afar::larger(b.size));
+        works::from_afar(b, first, smoke, afar::larger(b.size), 1.0);
         return;
     }
     let (first, smoke, ground) = (b.placed.len(), b.smoke.len(), b.taken.len());
@@ -163,7 +163,7 @@ fn a_yard_from_afar(b: &mut Bench, here: &Here, id: SiteId) {
     let size = b.size;
     let rings: Vec<_> = b.taken.drain(ground..).filter(|(r, ink)| size <= 4 || (green(*ink) && r.area_m2() > 4000.0)).map(|(r, ink)| (Ring(r.0.iter().map(|p| m.of(*p)).collect()), ink)).collect();
     b.taken.extend(rings);
-    works::from_afar(b, first, smoke, m.larger);
+    works::from_afar(b, first, smoke, m.larger, m.larger);
 }
 
 /// Is this one of the largest patches, which are seen from a hundred kilometres and more?
