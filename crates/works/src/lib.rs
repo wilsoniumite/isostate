@@ -122,6 +122,8 @@ pub struct Works {
     pub(crate) others_rising: Vec<(TownId, RecipeId, f64)>,
     /// Pits where the villages of a town dig for themselves.
     pub(crate) commons: Vec<commons::Common>,
+    /// Streams of the villages of each town that has small mills. Looked for once a week.
+    pub(crate) streams: std::collections::BTreeMap<TownId, Vec<ReachId>>,
     /// Works by town, and what was ever dug where. Made again every morning.
     #[serde(skip)]
     pub(crate) by_town: Vec<Vec<WorksId>>,
@@ -284,7 +286,10 @@ impl Part for Works {
     fn act(&mut self, look: &Look, tray: &mut Tray) {
         self.sort_by_town(look.board.towns.len());
         self.read_projects(look, tray);
-        self.share_rivers(look);
+        {
+            let _step = base::watch!("act/works/rivers");
+            self.share_rivers(look);
+        }
         self.dug = mine::Workings::of(self);
         let dug = std::mem::take(&mut self.dug);
 
