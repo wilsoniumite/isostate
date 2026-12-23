@@ -2,8 +2,8 @@
 //! runs, keeps what it has and paints. Not one of them asks how the people fare, what bread
 //! costs or how large a town is.
 //!
-//! `iso-run check --all` runs them one after another with a line for each, and `cargo test`
-//! runs the same ones (`crates/app/tests/smoke.rs`). They leave nothing behind but the
+//! `iso-run check --all` runs them side by side in a few copies of itself, with a line for each,
+//! and `cargo test` runs the same ones (`crates/app/tests/smoke.rs`). They leave nothing behind but the
 //! pictures.
 
 use super::args::Args;
@@ -29,7 +29,7 @@ use world::{Hands, World};
 /// One check: what it says of itself when it passes, and what it does.
 pub struct Smoke { pub name: &'static str, pub run: fn() -> Result<String, String> }
 
-pub static ALL: [Smoke; 12] = [
+pub static ALL: &[Smoke] = &[
     Smoke { name: "every way of making has somebody who could run it", run: hands_for_all },
     Smoke { name: "ten small landscapes, a sensible line on each", run: landscapes },
     Smoke { name: "a coarse planet is made, and kept", run: a_planet },
@@ -85,11 +85,38 @@ fn pieces() -> Result<String, String> {
     if wrong.is_empty() { Ok(format!("{made} shapes of {} pieces, {} MB", all.len(), bytes / 1_000_000)) } else { Err(format!("{many} are wrong, of {made}:\n{}", wrong.join("\n"))) }
 }
 
+/// How many copies of the program share the tests, and the threads each of them takes.
+const COPIES: usize = 4;
+const THREADS: usize = 8;
+
+/// All of them, side by side: every copy of the program takes every so-manieth. What they write
+/// down carries the number of their process, so none gets in another's way.
+pub fn side_by_side() -> bool {
+    let begun = now();
+    let Ok(program) = std::env::current_exe() else { return all("") };
+    let threads = std::env::var("RAYON_NUM_THREADS").unwrap_or_else(|_| THREADS.to_string());
+    let copies: Vec<_> = (0..COPIES)
+        .map(|n| std::process::Command::new(&program).args(["check", "--part", &format!("{},{COPIES}", n + 1)]).env("RAYON_NUM_THREADS", &threads).spawn())
+        .collect();
+    let well = copies.into_iter().map(|c| c.and_then(|mut c| c.wait())).fold(true, |well, c| well & c.is_ok_and(|c| c.success()));
+    println!("{} of {} in {:.0} s", if well { "All passed" } else { "Not all passed" }, ALL.len(), begun.elapsed().as_secs_f64());
+    well
+}
+
 /// Runs all of them with a word in their name, with a line for each. True if every one passed.
 pub fn all(word: &str) -> bool {
     let begun = now();
+    let well = each(ALL.iter().filter(|s| s.name.contains(word)));
+    println!("{} in {:.0} s", if well { "All passed" } else { "Not all passed" }, begun.elapsed().as_secs_f64());
+    well
+}
+
+/// Every `of`th of them, beginning with the `n`th.
+pub fn part(n: usize, of: usize) -> bool { each(ALL.iter().skip(n.saturating_sub(1)).step_by(of.max(1))) }
+
+fn each<'a>(these: impl Iterator<Item = &'a Smoke>) -> bool {
     let mut well = true;
-    for smoke in ALL.iter().filter(|s| s.name.contains(word)) {
+    for smoke in these {
         let at = now();
         let came = (smoke.run)();
         let took = at.elapsed().as_secs_f64();
@@ -101,7 +128,6 @@ pub fn all(word: &str) -> bool {
             }
         }
     }
-    println!("{} in {:.0} s", if well { "All passed" } else { "Not all passed" }, begun.elapsed().as_secs_f64());
     well
 }
 

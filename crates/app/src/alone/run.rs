@@ -63,17 +63,30 @@ iso-run check: makes a coarse planet, begins a region on it, and lives five year
 are checked at the end of every month, as always. Says in which step it failed, if it did.
 
   iso-run check
-  iso-run check --all      instead: the smoke tests, some minutes at the most, with a line for
-                           each. This is the whole of what has to work after every change;
-                           `smoke.sh` and `smoke.ps1` build the program first
+  iso-run check --all      instead: the smoke tests, about a minute, with a line for each. This
+                           is the whole of what has to work after every change; four copies of
+                           the program share them, with eight threads each or as many as
+                           RAYON_NUM_THREADS says. `smoke.sh` and `smoke.ps1` build it first
   iso-run check --only picture
-                           those of them with this word in their name
+                           those of them with this word in their name, one after another
+  iso-run check --part 2,4
+                           every fourth of them, beginning with the second
 ",
     run: |args| {
-        let only = args.text("only")?;
-        if args.flag("all") || only.is_some() {
+        let (only, part, every) = (args.text("only")?, args.text("part")?, args.flag("all"));
+        let well = match (&only, &part) {
+            (Some(word), _) => Some(super::smoke::all(word)),
+            (_, Some(part)) => {
+                let two = part.split_once(',').and_then(|(n, of)| Some((n.trim().parse().ok()?, of.trim().parse().ok()?)));
+                let (n, of) = two.ok_or("--part wants two numbers, as in 2,4")?;
+                Some(super::smoke::part(n, of))
+            }
+            _ if every => Some(super::smoke::side_by_side()),
+            _ => None,
+        };
+        if let Some(well) = well {
             args.done()?;
-            return if super::smoke::all(only.as_deref().unwrap_or("")) { Ok(()) } else { Err("Something that has to work does not.".to_string()) };
+            return if well { Ok(()) } else { Err("Something that has to work does not.".to_string()) };
         }
         args.done()?;
         let words = ["--quick", "--to", "1755", "--before", "3", "--books", "--limits"].map(str::to_string).to_vec();
