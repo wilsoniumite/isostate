@@ -187,6 +187,15 @@ base::givens! { pub GIVENS:
     LIVES_WELL = 1.5, "ratio", Chosen, "a guess";
     /// Years of school that a year with parents who can read is worth.
     HOME_TEACHES = 0.15, "share", Chosen, "a guess";
+    /// The same in a town with books enough to lend, beside what such parents teach.
+    LIBRARY_TEACHES = 0.1, "share", Chosen, "a guess: two thirds of what the parents do";
+    /// How much sooner a trade is learnt where whoever learns it can read about it in a library.
+    LIBRARY_HELPS = 0.1, "share", Chosen, "a guess; the mechanics' libraries of the 1820s were founded for this";
+    /// What a town gives for nothing, in evenings out a year for each grown person: a park large
+    /// enough for all, seats in church, and books to borrow.
+    PARK_EVENINGS = 9.0, "evenings a year", Chosen, "a guess: a walk every other Sunday, worth a third of an evening out";
+    CHURCH_EVENINGS = 10.0, "evenings a year", Unchecked, "from memory: the count of 1851 found four in ten there on a Sunday; at half an evening each that is ten a year";
+    LIBRARY_EVENINGS = 5.0, "evenings a year", Chosen, "a guess: one reader in ten, a book a week";
     /// How much more a trade is worth to a child who grew up beside it.
     FOLLOWS = 0.35, "share", Chosen, "a guess: half learnt, tools in the house, known to whoever hires";
     /// What a trade is worth to somebody whom its members would rather not admit.

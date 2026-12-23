@@ -53,6 +53,8 @@ pub(super) const LIST: &[Measure] = &[
     Measure::new("school_places", Unit::Share, Towns, Scale::Even, Mean, WeighedBy("people"), |s, put| councils(s, put, |c| c.schools as f64)),
     Measure::new("hospital_beds", Unit::Share, Towns, Scale::Even, Mean, WeighedBy("people"), |s, put| councils(s, put, |c| c.beds as f64)),
     Measure::new("parks", Unit::Hectares, Towns, Scale::Ratio, Last, Add, |s, put| councils(s, put, |c| c.parks_m2 as f64 / HECTARE)),
+    Measure::new("public_worth", Unit::Share, Towns, Scale::Even, Mean, WeighedBy("people"), |s, put| councils(s, put, |c| c.worth as f64)),
+    Measure::new("watch", Unit::Share, Towns, Scale::Even, Mean, WeighedBy("people"), |s, put| councils(s, put, |c| c.watch as f64)),
     Measure::new("public_buildings", Unit::Count, Towns, Scale::Even, Last, Add, |s, put| councils(s, put, |c| c.public.len() as f64)),
     // ------------------------------------------------------------ the state
     Measure::new("treasury", Unit::Pounds, Region, Scale::Ratio, Last, Last, |s, put| put(At::Region, s.board.treasury.coin.to_f64() as f32)),
@@ -63,6 +65,7 @@ pub(super) const LIST: &[Measure] = &[
     }),
     Measure::new("state_spends", Unit::PoundsAYear, Region, Scale::Ratio, Mean, Last, |s, put| put(At::Region, coin(&s.board.treasury.spent, |_| true))),
     Measure::new("state_hands", Unit::Count, Region, Scale::Ratio, Mean, Last, |s, put| put(At::Region, s.board.treasury.hands)),
+    Measure::new("court", Unit::Share, Region, Scale::Even, Mean, Last, |s, put| put(At::Region, s.board.treasury.court)),
 ];
 
 fn known(s: &Sight, mut each: impl FnMut(TownId, IdeaId, &board::Known)) {

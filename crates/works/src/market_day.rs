@@ -90,13 +90,10 @@ fn offer(id: WorksId, w: &mut Workplace, s: usize, spare: f64, purse: PurseId, s
 /// Under this nobody sells: what a run costs in the dearest plant that is still wanted. A
 /// by-product, or what is left of something given up, goes for anything at all.
 fn floor(w: &Workplace, good: GoodId, look: &Look) -> Price {
-    let dearest = w
-        .lines
-        .iter()
-        .filter(|l| l.cold.is_none() && l.main(look.facts) == good && l.wished > 0.05 * l.most(look.facts))
-        .map(|l| l.sum.each)
-        .fold(0.0, f64::max);
-    Price::from_f64(dearest)
+    let warm = || w.lines.iter().filter(|l| l.cold.is_none() && l.main(look.facts) == good);
+    let wanted = warm().filter(|l| l.wished > 0.05 * l.most(look.facts)).map(|l| l.sum.each).reduce(f64::max);
+    // Where none of them is, the cheapest: what little it makes is only to be seen.
+    Price::from_f64(wanted.or_else(|| warm().map(|l| l.sum.each).reduce(f64::min)).unwrap_or(0.0))
 }
 
 /// After the market: what the sales say about the usual week, and what to ask next time.

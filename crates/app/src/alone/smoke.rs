@@ -17,7 +17,7 @@ use super::planet::fine;
 use crate::carried;
 use crate::pace::now;
 use base::*;
-use board::{Beginning, Start};
+use board::{Beginning, Edit, EditWhat, Start};
 use draw::Painter;
 use game::{Game, Player};
 use planet::{Planet, Region, Settings};
@@ -30,12 +30,14 @@ use world::{Hands, World};
 pub struct Smoke { pub name: &'static str, pub run: fn() -> Result<String, String> }
 
 pub static ALL: &[Smoke] = &[
-    Smoke { name: "every way of making has somebody who could run it", run: hands_for_all },
+    Smoke { name: "every way of making gives what goes in and has somebody who could run it", run: hands_for_all },
     Smoke { name: "ten small landscapes, a sensible line on each", run: landscapes },
     Smoke { name: "a coarse planet is made, and kept", run: a_planet },
     Smoke { name: "a region begins half settled and lives", run: || lives(Start::HalfSettled) },
     Smoke { name: "a region begins settled and lives", run: || lives(Start::Settled) },
     Smoke { name: "a region begins on new land and lives", run: || lives(Start::NewLand) },
+    Smoke { name: "a lamp and its current, a telephone and its line are thought of as one", run: together },
+    Smoke { name: "work that the law keeps for people is done by nobody else", run: kept_work },
     Smoke { name: "a world put away in the middle of a year goes on the same", run: put_away },
     Smoke { name: "a game saved, closed and opened goes on the same", run: saved },
     Smoke { name: "one thread and eight live the same history", run: threads },
@@ -135,7 +137,10 @@ fn each<'a>(these: impl Iterator<Item = &'a Smoke>) -> bool {
 
 /// A way that belongs to nobody looks like any other in the facts, and nothing comes of it.
 fn hands_for_all() -> Result<String, String> {
-    let facts = matter::work_out(&matter::earth().map_err(|t| format!("{t:?}"))?, &matter::Here::default()).map_err(|t| format!("{t:?}"))?.catalogue;
+    let worked = matter::work_out(&matter::earth().map_err(|t| format!("{t:?}"))?, &matter::Here::default()).map_err(|t| format!("{t:?}"))?;
+    let (facts, report) = (worked.catalogue, worked.report);
+    let wrong = [("cannot be made", report.cannot.len()), ("give more or less than goes in", report.unbalanced.len()), ("give a metal their ore does not hold", report.from_nowhere.len())];
+    if let Some((what, n)) = wrong.iter().find(|w| w.1 > 0) { return Err(format!("{n} {what}; iso-run matter names them")); }
     let count = super::who::count(&facts);
     if count.nobody() > 0 { return Err(format!("{} recipes belong to nobody; iso-run matter --who names them", count.nobody())); }
     Ok(format!("{} recipes", facts.recipes.len()))
@@ -232,6 +237,72 @@ fn lives(start: Start) -> Result<String, String> {
     live(&mut world, DAYS, &setup)?;
     if world.board().towns_alive().next().is_none() { return Err("no town stands".to_string()); }
     Ok(format!("{} towns, until {}", world.board().towns_alive().count(), written(world.today())))
+}
+
+/// Tells the largest town all that history knew by some year.
+fn taught(world: &mut World, year: i32, setup: &Setup) -> Result<TownId, String> {
+    let town = world.board().towns_alive().max_by_key(|(_, t)| t.people).map(|t| t.0).ok_or("no town stands")?;
+    let day = world.today();
+    let ideas = setup.facts.ideas.iter().filter(|(_, i)| i.year <= year && i.year > calendar::FIRST_YEAR);
+    let edits: Vec<Edit> = ideas.map(|(idea, _)| Edit { day, what: EditWhat::Teach { town, idea }, off: false }).collect();
+    world.day(&edits).map_err(|why| why_stopped(&why, setup, world.board()))?;
+    Ok(town)
+}
+
+/// In a town that has only just heard of them nobody sells a lamp or a telephone, and nobody the
+/// current or the line. (A wireless set waits for the current as well as for a broadcast, and its
+/// turn comes when the station stands.) Homes have to want the first for all that, and whoever
+/// thinks of founding the second has to see them. Whether it pays is not asked.
+fn together() -> Result<String, String> {
+    let setup = &common()?.setup;
+    let mut world = begun(setup)?;
+    live(&mut world, 10, setup)?;
+    let town = taught(&mut world, 1925, setup)?;
+    // Once round the week, so that every shop has looked at what is new.
+    live(&mut world, 21, setup)?;
+    let mut said = Vec::new();
+    for (thing, runs_on) in [("filament_lamp", "electricity"), ("telephone", "telephone_net")] {
+        let (Some(thing_id), Some(on)) = (setup.facts.good(thing), setup.facts.good(runs_on)) else { continue };
+        let homes = world.board().wishes(town).iter().filter(|w| w.good == thing_id).map(|w| w.steps.iter().map(|s| s.homes).fold(0.0, f32::max)).fold(0.0, f32::max);
+        if homes <= 0.0 { return Err(format!("no home would have a {thing} at any price, because nobody sells {runs_on}")); }
+        let founder = world.first(town, on);
+        if !founder.iter().any(|l| l.contains("for the sake of")) { return Err(format!("whoever thinks of being the first with {runs_on} sees nobody who would use it\n{}", founder.join("\n"))); }
+        said.push(format!("{homes:.0} homes would have a {thing}"));
+    }
+    Ok(said.join(", "))
+}
+
+/// With all that is ever known machines do a part of a clerk's hour and of a weaver's. Under the
+/// law that keeps it for people hands do all of it, and after the law is gone the machine is back.
+fn kept_work() -> Result<String, String> {
+    use facts::Task;
+    let setup = &common()?.setup;
+    let mut world = begun(setup)?;
+    live(&mut world, 10, setup)?;
+    let town = taught(&mut world, i32::MAX, setup)?;
+    live(&mut world, 1, setup)?;
+    let Some(law) = setup.facts.find.law.get("kept_work").copied() else { return Ok("there is no such law".to_string()) };
+    let answers = setup.facts.laws[law].answers.iter().map(|a| a.name.as_str());
+    let at = |name: &str| answers.clone().position(|a| a == name).map(|a| a as u8).ok_or(format!("the law has no answer \"{name}\""));
+    let free = at("none")?;
+    let mut said = Vec::new();
+    for (kept, trade, task) in [("named_tasks", "clerk", Task::Clerking), ("the_crafts", "weaver", Task::Tending)] {
+        let (Some(who), kept) = (setup.facts.trade(trade), at(kept)?) else { continue };
+        let mut hands = Vec::new();
+        for answer in [free, kept, free] {
+            let edit = Edit { day: world.today(), what: EditWhat::Law { law, answer }, off: false };
+            world.day(&[edit]).map_err(|why| why_stopped(&why, setup, world.board()))?;
+            live(&mut world, 1, setup)?;
+            hands.push(world.an_hour(town, who, task).1);
+            // A mill does without weavers altogether, and is as much of a machine as a loom of theirs.
+            let mut mills = setup.facts.recipes.iter().filter(|(_, r)| r.spares.contains(&who));
+            if mills.any(|(id, _)| world.lets(town, id) == (answer == kept)) { return Err(format!("the law on a {trade} says one thing of machines and another of mills")); }
+        }
+        let line = format!("hands in the hour of a {trade}: {:.2} freely, {:.2} under the law, {:.2} after it", hands[0], hands[1], hands[2]);
+        if !(hands[0] < 0.99 && hands[1] > 0.999 && hands[2] < 0.99) { return Err(line); }
+        said.push(line);
+    }
+    Ok(said.join("; "))
 }
 
 /// One world lives on, and a copy that was put away and read back lives beside it. The day is

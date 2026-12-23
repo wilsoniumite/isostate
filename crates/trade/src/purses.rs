@@ -23,6 +23,7 @@ impl House {
     /// Once a week: how much coin is where, how much is needed where.
     pub fn reckon(&mut self, look: &Look, common: &Common, out: &mut Out) {
         self.check_desks(look, common, out);
+        crate::thieves::week(self, look, common, out);
         let weeks = look.given(&PURSE_WEEKS);
         for d in &mut self.desks {
             d.outlay += (d.meant - d.outlay) * look.given(&FOLLOWS) as f32;

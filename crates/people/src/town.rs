@@ -14,7 +14,7 @@ use crate::shelf::Shelf;
 use crate::stakes::Asker;
 use crate::{buying, life, making, purse, rooms, sickness, stakes, using, working};
 use base::*;
-use board::{LivingLine, Look, Tray};
+use board::{LivingLine, Look, Tray, WishLine};
 use serde::{Deserialize, Serialize};
 
 /// Everything a group may look at on a day.
@@ -206,6 +206,8 @@ pub(crate) struct Face {
     pub hungry: f64,
     pub life: f64,
     pub fever: f64,
+    /// What the council keeps for everybody, as a share of a living.
+    pub kept: f64,
 }
 
 /// People who came and went over the last month, gliding.
@@ -241,6 +243,12 @@ pub(crate) struct Town {
     /// People to a square kilometre of built ground, and how clean its water and drains are.
     pub crowd: f64,
     pub clean: f64,
+    /// Evenings a year that the town gives each of its people for nothing, in its park, its church
+    /// and its library; whether there are books enough; and what all of it is worth, as a share
+    /// of a living.
+    pub treats: f64,
+    pub library: f64,
+    pub kept: f64,
     pub schools: f64,
     pub bank: Option<(BankId, PurseId)>,
     pub fever: f64,
@@ -256,6 +264,8 @@ pub(crate) struct Town {
     pub living: Living,
     pub hungry_since: Option<Day>,
     pub line: LivingLine,
+    /// What its homes would give for what they cannot have yet.
+    pub wishes: Vec<WishLine>,
     pub face: Face,
     pub touched: Day,
 }
@@ -299,6 +309,9 @@ impl Town {
             askers: Vec::new(),
             crowd: 0.0,
             clean: 0.0,
+            treats: 0.0,
+            library: 0.0,
+            kept: 0.0,
             schools: 0.0,
             bank: None,
             fever: 0.0,
@@ -311,6 +324,7 @@ impl Town {
             living: Living::default(),
             hungry_since: None,
             line: LivingLine::default(),
+            wishes: Vec::new(),
             face: Face::default(),
             touched: ctx.day,
         }
@@ -408,6 +422,13 @@ impl Town {
             Some(c) => (((c.water + c.drains) as f64 / 2.0).clamp(0.0, 1.0), (c.schools as f64).clamp(0.0, 1.0)),
             None => (0.0, 0.0),
         };
+        (self.treats, self.library, self.kept) = match board.councils.get(self.id) {
+            Some(c) => {
+                let evenings = [(&PARK_EVENINGS, c.park), (&CHURCH_EVENINGS, c.church), (&LIBRARY_EVENINGS, c.library)];
+                (evenings.iter().map(|(g, share)| ctx.given(g) * *share as f64).sum(), c.library as f64, c.worth as f64)
+            }
+            None => (0.0, 0.0, 0.0),
+        };
         self.bank = board
             .banks
             .iter()
@@ -420,12 +441,27 @@ impl Town {
         let homes: f64 = groups.iter().map(|g| g.homes()).sum::<f64>().max(1.0);
         let each_home: Vec<f64> = (0..ctx.kit.wants.len()).map(|w| groups.iter().map(|g| g.wants[w].plan as f64).sum::<f64>() / homes).collect();
         self.shelf.weekly(ctx, &each_home);
+        self.wishes = self.wish_for(ctx, groups);
         making::reckon(ctx, self);
         working::town_trades(ctx, self, groups);
         sickness::week(ctx, self, out);
         purse::kin_help(ctx, self, groups, &mut out.tray);
         self.add_up(ctx, groups, out);
         self.touched = ctx.day;
+    }
+
+    /// What the homes here would give for everything that somebody could make, or bring, and that
+    /// they cannot have or cannot use (`Shelf::wish`). Nobody dreams of what nobody knows how to
+    /// make: that has no cost here.
+    fn wish_for(&self, ctx: &Ctx, groups: &[Group]) -> Vec<WishLine> {
+        let goods = 0..ctx.kit.goods.len();
+        let mut out: Vec<WishLine> = goods
+            .filter(|h| self.shelf.offers[*h].sure <= 0.0 && !ctx.kit.goods[*h].serves.is_empty())
+            .filter(|h| cost::to_have(&ctx.look, self.id, ctx.kit.goods[*h].good).is_some())
+            .filter_map(|h| self.shelf.wish(ctx, groups, h))
+            .collect();
+        out.sort_by_key(|w| w.good);
+        out
     }
 
     /// Which share of what is spent here goes to which want, and what a living costs by it.
@@ -511,6 +547,7 @@ impl Town {
             hungry: if heads > 0.0 { hungry as f64 / heads } else { 0.0 },
             life,
             fever: self.fever,
+            kept: self.kept,
         };
         sickness::hunger_news(ctx, self, groups, out);
     }
