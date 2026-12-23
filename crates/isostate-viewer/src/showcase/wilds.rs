@@ -781,7 +781,7 @@ pub const SPOT: f32 = 0.5;
 #[derive(Clone, Copy, Debug)]
 pub struct Beast {
     /// which animal of the catalogue, by its place in it (the tests count them by it, and its name
-    /// is said when it is followed: roam.rs)
+    /// is said when it is followed: roam.rs); none of them for the farm's (`FARMED`)
     pub kind: usize,
     /// the place it is of: the catalogue's on the showcase, the land's on a game's (wildlife.rs)
     pub place: usize,
@@ -808,7 +808,15 @@ pub struct Beast {
     pub perched: Option<f32>,
 }
 
+/// The kind (`Beast::kind`) of the farm's animals, which are not the catalogue's (flocks.rs).
+pub const FARMED: usize = usize::MAX;
+
 impl Beast {
+    /// What it is called: the catalogue's name for it, or its form's where it has none there.
+    pub fn name(&self, cat: &'static Catalogue) -> &'static str {
+        cat.animals.get(self.kind).map_or(self.form.name(), |a| a.name.as_str())
+    }
+
     /// How far round it is, for what it may not walk into: a little less than half its length.
     pub fn round(&self) -> f32 {
         0.35 * self.form.length() * self.size

@@ -124,6 +124,7 @@ mod ui;
 mod whats_new;
 // what a click on a game's plant, flower or animal says it is
 mod what_here;
+mod flocks;
 mod wildlife;
 mod woods;
 mod wage_card;

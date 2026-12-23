@@ -420,16 +420,18 @@ pub fn animals_by_season(clock: Res<crate::SeasonClock>, sm: Option<Res<crate::S
 }
 
 /// The land a set of animals walks on: a real place's on the showcase, by its place among the
-/// fair's (`Fair::wilds`), or a game's wild land (wildlife.rs `WildLand`).
+/// fair's (`Fair::wilds`), or a game's wild land (wildlife.rs `WildLand`) or its flocks' folds
+/// (flocks.rs `Folds`).
 pub enum Bounds {
     Wild(usize),
     Land(crate::wildlife::WildLand),
+    Folds(crate::flocks::Folds),
 }
 
 /// A land animals walk on and the plants on it they keep out of.
 struct Range {
     bounds: Bounds,
-    thicket: Thicket,
+    thicket: std::sync::Arc<Thicket>,
 }
 
 /// A set of animals walking about: a real place's at one time of year, its summer or its winter,
@@ -538,12 +540,12 @@ impl Roaming {
         if self.ranges.len() <= wild {
             self.ranges.resize_with(wild + 1, || None);
         }
-        self.ranges[wild] = Some(Range { bounds: Bounds::Wild(wild), thicket });
+        self.ranges[wild] = Some(Range { bounds: Bounds::Wild(wild), thicket: thicket.into() });
     }
 
-    /// A land of its own for animals to walk on, keeping out of its plants: its number, for
-    /// `add`.
-    pub fn land(&mut self, bounds: Bounds, thicket: Thicket) -> usize {
+    /// A land of its own for animals to walk on, keeping out of its plants, which two lands may
+    /// share (a game's wild land and its folds): its number, for `add`.
+    pub fn land(&mut self, bounds: Bounds, thicket: std::sync::Arc<Thicket>) -> usize {
         self.ranges.push(Some(Range { bounds, thicket }));
         self.ranges.len() - 1
     }
@@ -611,7 +613,7 @@ impl Roaming {
             r.pose = r.pose();
             let place = placed(&r, ground);
             r.y = place.translation.y;
-            let called = crate::follow::Called(crate::living::Catalogue::standard().animals[b.kind].name.as_str());
+            let called = crate::follow::Called(b.name(crate::living::Catalogue::standard()));
             r.entity = commands.spawn((Mesh3d(self.looks[looks][r.pose].clone()), MeshMaterial3d(coat.clone()), place, Walker, crate::follow::Followable { what: crate::follow::Kind::Animal, size: r.length() }, called, ChildOf(parent))).id();
             beasts.push(r);
         }
@@ -735,10 +737,11 @@ pub fn roam(time: Res<Time>, clock: Res<crate::SeasonClock>, sm: Option<Res<crat
                 Some(w) => Some(w),
                 None => continue,
             },
-            Bounds::Land(_) => None,
+            Bounds::Land(_) | Bounds::Folds(_) => None,
         };
         let covers = |p: Vec2| match (bounds, wild) {
             (Bounds::Land(land), _) => land.covers(p),
+            (Bounds::Folds(folds), _) => folds.covers(p),
             (_, w) => w.is_some_and(|w| w.covers(p.x, p.y)),
         };
         let covers: &dyn Fn(Vec2) -> bool = &covers;

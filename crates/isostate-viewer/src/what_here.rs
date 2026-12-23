@@ -4,7 +4,7 @@
 //! head of the game's card, standing out, and under it the same few words the showcase's card says
 //! of it (showcase/what.rs), then what the card says of the spot as before (main.rs
 //! `inspect_panel`); and so does a click on one of its animals, which follows it (follow.rs), for
-//! as long as it is followed. Its place is not said: a game's places have no names.
+//! as long as it is followed, a sheep or a cow with how many its town keeps (flocks.rs). Its place is not said: a game's places have no names.
 //!
 //! The plants are found along the pointer's ray as the showcase's are (`what::Stands::under`),
 //! as a whole year of them was drawn (scatter.rs `Clickable`), kept by their place and the square
@@ -24,7 +24,7 @@ use bevy::prelude::*;
 use crate::living::Catalogue;
 use crate::showcase::roam::Roaming;
 use crate::showcase::what::{self, Bed, Clicked, Stands, Words};
-use crate::showcase::wilds::Stood;
+use crate::showcase::wilds::{Stood, FARMED};
 use crate::world::{self, Ground, YearLand};
 
 /// How many cells along each side a game's plants are kept together in, by their place (`Year::of`),
@@ -125,7 +125,7 @@ fn name(
     roaming: Res<Roaming>,
     data: Res<crate::Data>,
     old: Res<crate::old_ground::Old>,
-    (clock, sm): (Res<crate::SeasonClock>, Option<Res<crate::SeasonMats>>),
+    (clock, sm, tl): (Res<crate::SeasonClock>, Option<Res<crate::SeasonMats>>, Res<crate::Timeline>),
     cams: Query<(&Camera, &GlobalTransform, &Projection), With<crate::MainCam>>,
     mut last: Local<what::Noted>,
 ) {
@@ -174,7 +174,11 @@ fn name(
     let places = &g.conditions.places;
     let words = match c {
         Clicked::Plant(k, i) => living.0.as_ref().and_then(|y| y.stands.get(k, i)).and_then(|(kept, s)| Some(what::plant_words(cat, places.get(kept.place)?, &kept.years, s, phase, None))),
-        Clicked::Animal(e) => seen.filter(|&(f, _)| f == e).and_then(|(_, seen)| Some(what::animal_words(cat, places.get(seen.place)?, &seen, None))),
+        // (the farm's by the year's figures: flocks.rs)
+        Clicked::Animal(e) => seen.filter(|&(f, _)| f == e).and_then(|(_, seen)| match seen.b.kind {
+            FARMED => Some(crate::flocks::words(&data.r, tl.t.floor() as usize, &seen)),
+            _ => Some(what::animal_words(cat, places.get(seen.place)?, &seen, None)),
+        }),
         Clicked::Flower(bed) => places.get(bed.place as usize).map(|place| what::flower_words(cat, place, bed, phase, None)),
     };
     match words {
