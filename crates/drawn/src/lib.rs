@@ -22,6 +22,7 @@ mod living;
 mod old;
 mod stuff;
 mod taken;
+mod vehicles;
 mod works;
 
 use kit::{Detail, Kit, Mesh, Piece, PieceWhat, Plain};
@@ -37,10 +38,18 @@ impl Kit for Drawn {
             PieceWhat::Plant(p) => works::make(p, turn, detail),
             PieceWhat::Tree { key, shape, tall, state, .. } => living::tree(*key, *shape, *tall, *state, turn, detail),
             PieceWhat::Animal { key, male, state } => living::beast(*key, *male, *state, turn, detail),
+            PieceWhat::Vehicle(v) => vehicles::make(v, turn, detail),
             _ => None,
         };
         drawn.unwrap_or_else(|| Plain.make(piece, detail))
     }
 
-    fn stands_on(&self, piece: &Piece) -> [f32; 2] { Plain.stands_on(piece) }
+    fn stands_on(&self, piece: &Piece) -> [f32; 2] {
+        // What is told its measure keeps it, and so stands on the same ground as its stand-in.
+        let drawn = match &piece.what {
+            PieceWhat::Vehicle(v) => vehicles::size(v),
+            _ => None,
+        };
+        drawn.unwrap_or_else(|| Plain.stands_on(piece))
+    }
 }

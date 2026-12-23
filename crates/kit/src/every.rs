@@ -183,7 +183,11 @@ fn vehicles() -> Vec<Piece> {
         (Rowboat, 176, Load::Empty), (Barge, 182, Load::Coal), (Barge, 198, Load::Ore), (Smack, 180, Load::Empty), (Sailer, 180, Load::Empty), (Steamer, 188, Load::Timber),
         (MotorShip, 195, Load::Crates), (MotorShip, 197, Load::Liquid), (ContainerShip, 199, Load::Containers), (Ferry, 198, Load::Cars), (Plough, 178, Load::Empty), (Reaper, 187, Load::Empty),
         (Tractor, 192, Load::Empty), (Tractor, 197, Load::Empty), (Tractor, 204, Load::Empty), (Combine, 197, Load::Empty), (Combine, 204, Load::Empty),
-        (Aeroplane, 192, Load::Empty), (Aeroplane, 194, Load::Empty), (Aeroplane, 200, Load::Empty),
+        (Aeroplane, 192, Load::Empty), (Aeroplane, 194, Load::Empty), (Aeroplane, 200, Load::Empty), (Car, 193, Load::Empty), (Lorry, 193, Load::Coal), (Lorry, 198, Load::Liquid),
+        (SteamEngine, 183, Load::Empty), (SteamEngine, 188, Load::Empty), (SteamEngine, 193, Load::Empty), (DieselEngine, 196, Load::Empty), (DieselEngine, 200, Load::Empty),
+        (ElectricEngine, 196, Load::Empty), (ElectricEngine, 201, Load::Empty), (BatteryEngine, 204, Load::Empty), (BrakeVan, 188, Load::Empty), (Truck, 198, Load::Coal), (Truck, 198, Load::Crates),
+        (Truck, 188, Load::Crates), (Truck, 188, Load::Timber), (Truck, 194, Load::Empty), (Carriage, 200, Load::Empty), (PitEngine, 190, Load::Empty), (PitTub, 190, Load::Ore), (Hauler, 197, Load::Ore),
+        (Hauler, 204, Load::Empty), (PortableEngine, 188, Load::Empty), (Tram, 185, Load::Empty),
     ]
     .into_iter()
     .map(|(what, decade, load)| piece(PieceWhat::Vehicle(Vehicle { what, decade, load }), 1))

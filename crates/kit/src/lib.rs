@@ -189,7 +189,14 @@ pub enum PersonState { Walking, Carrying, Working }
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
 pub struct Vehicle { pub what: VehicleWhat, pub decade: u8, pub load: Load }
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
-pub enum VehicleWhat { PackHorse, Cart, Wagon, Coach, Bicycle, Car, Bus, Lorry, Tram, Engine, Truck, Carriage, Rowboat, Barge, Smack, Sailer, Steamer, MotorShip, ContainerShip, Ferry, Plough, Reaper, Tractor, Combine, Aeroplane }
+pub enum VehicleWhat { PackHorse, Cart, Wagon, Coach, Bicycle, Car, Bus, Lorry, Tram, Engine, Truck, Carriage, Rowboat, Barge, Smack, Sailer, Steamer, MotorShip, ContainerShip, Ferry, Plough, Reaper, Tractor, Combine, Aeroplane,
+    /// An engine by what drives it, where that is known; `Engine` is whatever its years had. A steam
+    /// engine has its tender behind it.
+    SteamEngine, DieselEngine, ElectricEngine, BatteryEngine, BrakeVan,
+    /// On the narrow track of a pit or a works, and the great truck that does without one.
+    PitEngine, PitTub, Hauler,
+    /// The engine that is drawn from farm to farm to drive a threshing machine.
+    PortableEngine }
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
 pub enum Load { #[default] Empty, Coal, Ore, Stone, Timber, Sacks, Barrels, Animals, Liquid, Crates, Cars, Containers }
 

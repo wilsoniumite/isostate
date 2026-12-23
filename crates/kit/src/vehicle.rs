@@ -8,10 +8,21 @@ use crate::{AnimalState, Ink, Load, PersonState, Vehicle, VehicleWhat};
 use base::key_of;
 use glam::{Vec3, vec3};
 
+/// What a kind that has no block of its own is most like.
+fn like(what: VehicleWhat) -> VehicleWhat {
+    match what {
+        VehicleWhat::SteamEngine | VehicleWhat::DieselEngine | VehicleWhat::ElectricEngine | VehicleWhat::BatteryEngine | VehicleWhat::PitEngine => VehicleWhat::Engine,
+        VehicleWhat::BrakeVan | VehicleWhat::PitTub => VehicleWhat::Truck,
+        VehicleWhat::Hauler => VehicleWhat::Lorry,
+        VehicleWhat::PortableEngine => VehicleWhat::Tractor,
+        other => other,
+    }
+}
+
 /// Wide, long, tall.
 pub(crate) fn size(v: &Vehicle) -> [f32; 3] {
     let late = v.decade >= 195;
-    match v.what {
+    match like(v.what) {
         VehicleWhat::PackHorse => [1.2, 2.6, 2.2],
         VehicleWhat::Cart => [1.8, 5.2, 2.2],
         VehicleWhat::Wagon => [2.1, 8.0, 2.8],
@@ -49,6 +60,8 @@ pub(crate) fn size(v: &Vehicle) -> [f32; 3] {
             193..196 => [29.0, 20.0, 5.5],
             _ => [34.0, 38.0, 11.5],
         },
+        // `like` gives none of the rest.
+        _ => [2.5, 6.0, 3.0],
     }
 }
 
@@ -57,7 +70,7 @@ pub(crate) fn make(b: &mut Blocks, v: &Vehicle, turn: u8) {
     let paint = [Ink::Paint1, Ink::Paint2, Ink::Paint3, Ink::Limewash][turn as usize % 4];
     let (front, back) = (-l / 2.0, l / 2.0);
     let late = v.decade >= 195;
-    match v.what {
+    match like(v.what) {
         VehicleWhat::PackHorse => {
             horse(b, 0.0, 0.0, turn);
             for x in [-0.45, 0.45] {
@@ -285,6 +298,8 @@ pub(crate) fn make(b: &mut Blocks, v: &Vehicle, turn: u8) {
             axle(b, w * 0.5, back - 1.2, 0.55);
         }
         VehicleWhat::Aeroplane => aeroplane(b, v.decade, [w, l, t], paint),
+        // `like` gives none of the rest.
+        _ => {}
     }
 }
 

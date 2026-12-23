@@ -16,6 +16,7 @@
 //! the rail at the origin's height, in the measures the viewer's stock has
 //! (`body`). An engine's smoke goes to the smoke buffer, trailing back over its train.
 
+pub mod carriage;
 pub(crate) mod engines;
 pub(crate) mod rig;
 pub(crate) mod wagons;

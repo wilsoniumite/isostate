@@ -177,6 +177,9 @@ pub(super) fn vehicle(all: &Catalogue, medium: Medium, narrow: bool, c: &facts::
         "steamship" => VehicleWhat::Steamer,
         "motor_ship" => VehicleWhat::MotorShip,
         "container_ship" => VehicleWhat::ContainerShip,
+        "steam_locomotive" => VehicleWhat::SteamEngine,
+        "diesel_locomotive" => VehicleWhat::DieselEngine,
+        "electric_train" if !narrow => VehicleWhat::ElectricEngine,
         _ => match medium {
             Medium::Rail => if narrow { VehicleWhat::Tram } else { VehicleWhat::Engine },
             Medium::Road => if c.carries_t > 1.0 { VehicleWhat::Lorry } else { VehicleWhat::Car },
