@@ -19,7 +19,7 @@ use crate::net::{LOT, strew};
 use crate::place::east_north;
 use crate::work::{Marks, Work};
 use base::*;
-use edges::Deed;
+use edges::{Deed, hill};
 use fires::Spot;
 use plates::{Claim, NOBODY, NONE, Plate};
 use rayon::prelude::*;
@@ -46,8 +46,17 @@ base::givens! { pub(crate) GIVENS:
     ROOT_LASTS = 180.0, "million years", Unchecked, "Fischer 2002: the roots of old ranges carry a quarter of what those of young ones do";
     /// How far it flows in an age.
     FLOWS_FAR = 30.0, "km", Chosen, "some hundred kilometres under the east of Tibet, Clark and Royden 2000; drawn in with the ranges";
-    /// Slow swelling and sinking of what lies below the plates, which drowns the middle of a continent in one age and lifts it in another.
-    SWELL = 260.0, "m", Unchecked, "a few hundred metres are read from old shorelines";
+    /// Slow swelling and sinking of what lies below the plates, which drowns the middle of a continent at one time and lifts it at another: the most that it lifts or lowers a place.
+    SWELL = 500.0, "m", Unchecked, "a kilometre up and down over the oceans, Hoggard, White and Al-Attar 2016; some hundred metres less under the lands, Flament, Gurnis and Müller 2013";
+    /// It is another swell after so long. Within an age most places have gone up and down once.
+    SWELLS_LAST = 15.0, "million years", Unchecked, "the south of Africa, Angola, Madagascar and the Colorado Plateau rose by 500 to 1,500 m in 10 to 30 million years, Roberts and White 2010";
+    /// The dome over a fire from far below, which stands as long as the fire burns: how high, and how far out it reaches.
+    DOME = 1100.0, "m", Unchecked, "Ethiopia, Yellowstone, Hawaii and the Hoggar stand on domes of 1,000 to 2,000 m, Sleep 1990";
+    DOME_WIDE = 95.0, "km", Chosen, "500 to 1,000 on the Earth, drawn in with the plates";
+    /// Behind an arc the stirred, wet rock below the plate stays hot far inland, and hot rock is light: so high the land stands on it where it is hottest.
+    HEAT_LIFTS = 1000.0, "m", Chosen, "1,600 m under the west of North America, Hyndman and Currie 2011; less here, where the hot belts are narrow and lose heat to their sides";
+    /// How long that heat lasts once no floor sinks there any more.
+    HEAT_LASTS = 150.0, "million years", Unchecked, "Currie and Hyndman 2006: gone after some three hundred";
     /// Over what distance the crust holds a load up together with its surroundings.
     HOLDS_TOGETHER = 22.0, "km", Chosen, "60 to 200 on the Earth, drawn in with the plates";
     /// Crust thinner than this is no hindrance: it goes down with the floor it hangs on. Only thicker crust floats well enough to stop a plate and to crumple.
@@ -81,7 +90,12 @@ pub(crate) struct Crust {
     /// How hard the rock at each point was ever folded; 1 in the heart of a range.
     pub fold: Vec<f32>,
     pub old_land: Vec<u8>,
+    /// What lies below lifts a place by so many metres now, and will by the end of the
+    /// stretch the rivers are at.
     swell: Vec<f64>,
+    swell_next: Vec<f64>,
+    /// How hot it is below each piece of land, 0 to 1.
+    warm: Vec<f64>,
 }
 
 /// How a piece of crust fares where plates meet. The higher rides over the lower.
@@ -204,8 +218,11 @@ impl Crust {
             fold: vec![0.0; n],
             old_land: vec![0; n],
             swell: vec![0.0; n],
+            swell_next: vec![0.0; n],
+            warm: vec![0.0; n],
         };
-        crust.swell = crust.swells(&net, s.radius_km, 0);
+        crust.swell = crust.swells(&net, &s, 0.0);
+        crust.swell_next = crust.swell.clone();
         work.height = (0..n).map(|p| crust.floats(work, p)).collect();
         crust
     }
@@ -216,15 +233,29 @@ impl Crust {
 
     /// Where a point would lie if nothing wore it and nothing held it.
     fn floats(&self, work: &Work, p: usize) -> f64 {
-        floating(work.crust_km[p], work.land_crust[p], work.crust_age[p] as f64) + self.bent[p] + self.swell[p]
+        floating(work.crust_km[p], work.land_crust[p], work.crust_age[p] as f64) + HEAT_LIFTS.value * self.warm[p] + self.bent[p] + self.swell[p]
     }
 
-    fn swells(&self, net: &Net, radius_km: f64, age: usize) -> Vec<f64> {
-        let grain = Grain::new(self.chance.why("swell").nth(age as i64));
+    /// What lifts each place from below, so many million years after the first age began.
+    /// One swell passes into the next without a halt, and the plates slide over them. This
+    /// is what keeps high ground on old and quiet lands: it comes faster than rivers in
+    /// hard rock can follow, and it does not end where an age does.
+    fn swells(&self, net: &Net, s: &crate::Settings, million_years: f64) -> Vec<f64> {
+        let at = (million_years / SWELLS_LAST.value).max(0.0);
+        let (from, turn) = (at.floor(), (at - at.floor()) * maths::PI / 2.0);
+        let (old, new) = (maths::cos(turn), maths::sin(turn));
+        let grain = |i: f64| Grain::new(self.chance.why("swell").nth(i as i64));
+        let (a, b) = (grain(from), grain(from + 1.0));
+        let domes = self.domes(s, million_years);
         (0..net.len())
             .into_par_iter()
             .with_min_len(LOT)
-            .map(|p| SWELL.value * grain.heap(times(net.arrow(p), radius_km / 210.0), 3, 0.55))
+            .map(|p| {
+                let at = net.arrow(p);
+                let km = times(at, s.radius_km / 210.0);
+                let dome: f64 = domes.iter().map(|(place, high)| high * hill(round(at, *place) * s.radius_km / DOME_WIDE.value)).sum();
+                SWELL.value * (old * a.heap(km, 3, 0.55) + new * b.heap(km, 3, 0.55)) + dome
+            })
             .collect()
     }
 
@@ -380,6 +411,7 @@ impl Crust {
         let before = lay(&work.crust_km, FLOOR_CRUST.value);
         let mut height = lay(&work.height, 0.0);
         let bent_before = lay(&self.bent, 0.0);
+        let warm_before = lay(&self.warm, 0.0);
         let loose = lay(&work.loose_m, 0.0);
         let mut land: Vec<bool> = from.iter().map(|q| *q != NONE && work.land_crust[*q as usize]).collect();
 
@@ -490,6 +522,7 @@ impl Crust {
         work.loose_m = loose;
         work.plate = owner.to_vec();
         work.iced = follow(&from, &work.iced, 0.0);
+        work.gorge_m = follow(&from, &work.gorge_m, 0.0);
         self.fold = follow(&from, &self.fold, 0.0).iter().zip(&deeds).map(|(f, d)| (f + d.fold).min(3.0)).collect();
         // New ground belongs to the land it lies beside.
         self.old_land = (0..n)
@@ -498,10 +531,17 @@ impl Crust {
                 if q == NONE { 0 } else { self.old_land[q as usize] }
             })
             .collect();
-        self.swell = self.swells(&net, s.radius_km, age);
+        // Old heat goes, and this age's floor has brought new.
+        let keeps = maths::exp(-AGE_MY.value / HEAT_LASTS.value);
+        self.warm = (0..n)
+            .map(|x| if work.land_crust[x] { 1.0 - (1.0 - keeps * warm_before[x]) * maths::exp(-1.6 * deeds[x].heat as f64) } else { 0.0 })
+            .collect();
         self.bent = bent;
         self.fresh = (0..n)
-            .map(|x| if from[x] == NONE { 0.0 } else { FLOATS.value * (work.crust_km[x] - before[x]) + self.bent[x] - bent_before[x] })
+            .map(|x| {
+                if from[x] == NONE { return 0.0; }
+                FLOATS.value * (work.crust_km[x] - before[x]) + self.bent[x] - bent_before[x] + HEAT_LIFTS.value * (self.warm[x] - warm_before[x])
+            })
             .collect();
         for x in 0..n {
             if from[x] == NONE { height[x] = self.floats(work, x); }
@@ -519,11 +559,13 @@ impl Crust {
         Deeds { from, at: deeds, lava, said }
     }
 
-    /// Fills `rises` for what is left of the age, `left_my` million years. What was
-    /// thickened rises where it was thickened. What rivers took off floats up again too,
-    /// but the crust is stiff and does that over a wide stretch at once, so valleys stay
-    /// valleys and the ridges between them go up.
-    pub fn rises(&self, work: &mut Work, left_my: f64) {
+    /// Fills `rises` for the next `stretch_my` million years, with `left_my` of the age left,
+    /// and gives the heights where all would lie at the end of the age if nobody wore it.
+    /// What was thickened rises where it was thickened. What rivers took off floats up
+    /// again too, but the crust is stiff and does that over a wide stretch at once, so
+    /// valleys stay valleys and the ridges between them go up. What swells from below keeps
+    /// its own time.
+    pub fn rises(&mut self, work: &mut Work, left_my: f64, stretch_my: f64) -> Vec<f64> {
         let net = work.net.clone();
         let left = (left_my / AGE_MY.value).clamp(0.0, 1.0);
         let out: Vec<f64> = (0..net.len())
@@ -532,7 +574,34 @@ impl Crust {
             .map(|p| self.floats(work, p) - work.height[p] - self.fresh[p] * left)
             .collect();
         let slow = self.together(&net, &out);
-        work.rises = self.fresh.iter().zip(&slow).map(|(f, s)| (f * left + s) / left_my.max(1e-6)).collect();
+        let own: Vec<f64> = self.fresh.iter().zip(&slow).map(|(f, s)| f * left + s).collect();
+        let ends = (work.age + 1) as f64 * AGE_MY.value;
+        let last = self.swells(&net, &work.settings, ends);
+        let will = (0..net.len()).map(|p| work.height[p] + own[p] + last[p] - self.swell[p]).collect();
+        self.swell_next = if left_my - stretch_my < 1e-6 { last } else { self.swells(&net, &work.settings, ends - left_my + stretch_my) };
+        work.rises = (0..net.len()).map(|p| own[p] / left_my.max(1e-6) + (self.swell_next[p] - self.swell[p]) / stretch_my.max(1e-6)).collect();
+        will
+    }
+
+    /// How far each place goes up or down when so many metres of rock are taken from it or
+    /// laid on it (`gained`, on the net of the ages). The stiff crust shares a load over
+    /// its wide surroundings, so the ridges beside a valley rise with it.
+    pub fn floats_up(&self, net: &Net, land_crust: &[bool], gained: &[f64]) -> Vec<f64> {
+        let load: Vec<f64> = gained.iter().zip(land_crust).map(|(g, land)| if *land { -(1.0 - FLOATS.value / 1000.0) * g } else { 0.0 }).collect();
+        self.together(net, &load)
+    }
+
+    /// The stretch is over.
+    pub fn risen(&mut self) { self.swell = self.swell_next.clone(); }
+
+    /// What goes on after the last age: ranges that are rising now rise on, more slowly,
+    /// since most of their rise is spent; and what swells from below swells on.
+    pub fn rises_on(&self, work: &Work, million_years: f64) -> Vec<f64> {
+        let ends = (work.age + 1) as f64 * AGE_MY.value;
+        let last = self.swells(&work.net, &work.settings, ends + million_years);
+        let was = AGE_MY.value / crate::making::STRETCHES as f64;
+        let before = self.swells(&work.net, &work.settings, ends - was);
+        (0..work.net.len()).map(|p| 0.5 * (work.rises[p] - (self.swell[p] - before[p]) / was) + (last[p] - self.swell[p]) / million_years).collect()
     }
 
     /// `metres` of rock went from a point or came to it. (The thickness of the crust was
