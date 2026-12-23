@@ -52,6 +52,8 @@ pub struct Lie {
     pub root: String,
     /// Where its name stands. A river has several such places along its course.
     pub at: Vec<Spot>,
+    /// Of a river: which stretch of it each of those places lies on.
+    pub reach: Vec<ReachId>,
     /// How far it reaches: the length of a river, or the side of a square as large.
     pub km: f64,
     /// The height of a summit or a lake.
@@ -317,20 +319,20 @@ fn rivers(land: &Land, n: &mut Namer, out: &mut Named) {
         let id = out.all.len() as u32;
         for r in &course { out.rivers[*r] = Some(id); }
         // Its name stands along its course, the first time well above the mouth.
-        let mut stands = Vec::new();
+        let (mut stands, mut reach) = (Vec::new(), Vec::new());
         let (mut gone, mut next) = (0.0, (km / 2.0).min(AGAIN_KM / 2.0));
         for r in &course {
             let line = &rows[*r].line;
             let here = line.length_m() / 1000.0;
             while next < gone + here {
                 // Reaches run down and the course is told from the mouth up.
-                if let Some((s, _)) = line.at((here - (next - gone)) * 1000.0) { stands.push(s); }
+                if let Some((s, _)) = line.at((here - (next - gone)) * 1000.0) { stands.push(s); reach.push(ReachId::new(*r)); }
                 next += AGAIN_KM;
             }
             gone += here;
         }
-        if stands.is_empty() { stands.push(at); }
-        out.all.push(Lie { kind: LieKind::River, name, root, at: stands, km, high_m: 0.0, wide_m: course.iter().map(|r| rows[*r].wide_m).fold(0.0, f32::max) });
+        if stands.is_empty() { stands.push(at); reach.push(ReachId::new(course[course.len() / 2])); }
+        out.all.push(Lie { kind: LieKind::River, name, root, at: stands, reach, km, high_m: 0.0, wide_m: course.iter().map(|r| rows[*r].wide_m).fold(0.0, f32::max) });
     }
 }
 
@@ -351,7 +353,7 @@ fn lakes(land: &Land, n: &mut Namer, out: &mut Named) {
         out.lakes[i] = Some(out.all.len() as u32);
         let mut at = lake.edge.middle();
         if !lake.edge.holds(at) { at = shore; }
-        out.all.push(Lie { kind: LieKind::Lake, name, root, at: vec![at], km: maths::sqrt(km2), high_m: lake.level_m, wide_m: 0.0 });
+        out.all.push(Lie { kind: LieKind::Lake, name, root, at: vec![at], reach: Vec::new(), km: maths::sqrt(km2), high_m: lake.level_m, wide_m: 0.0 });
     }
 }
 
@@ -432,7 +434,7 @@ fn islands(land: &Land, n: &mut Namer, out: &mut Named) {
         };
         let id = out.all.len() as u32;
         for i in &patch { out.islands[net.ids[*i].index()] = Some(id); }
-        out.all.push(Lie { kind: LieKind::Island, name, root, at: vec![at], km: maths::sqrt(area), high_m: 0.0, wide_m: 0.0 });
+        out.all.push(Lie { kind: LieKind::Island, name, root, at: vec![at], reach: Vec::new(), km: maths::sqrt(area), high_m: 0.0, wide_m: 0.0 });
     }
 }
 
@@ -492,7 +494,7 @@ fn bays_of(land: &Land, n: &mut Namer, out: &mut Named, step_m: f64, least_km2: 
         } else {
             n.seen(key, shore.unwrap_or(stands), if closed { &["Sound", "Firth", "Water"] } else if area < 60.0 { &["Cove", "Bay", "Haven"] } else { &["Bay", "Bay", "Bight"] }, true)
         };
-        out.all.push(Lie { kind: LieKind::Bay, name, root, at: vec![stands], km: maths::sqrt(area), high_m: 0.0, wide_m: 0.0 });
+        out.all.push(Lie { kind: LieKind::Bay, name, root, at: vec![stands], reach: Vec::new(), km: maths::sqrt(area), high_m: 0.0, wide_m: 0.0 });
     }
 }
 
@@ -520,7 +522,7 @@ fn heads(land: &Land, n: &mut Namer, out: &mut Named) {
         taken.push(t.middle);
         let sight = see(land, t.middle);
         let (name, root) = n.told(t.key, &sight, if sight.hot || sight.warm { &["Point", "Cape", "Head"] } else { &["Ness", "Head", "Point", "Bill"] }, true);
-        out.all.push(Lie { kind: LieKind::Head, name, root, at: vec![t.middle], km: 4.0, high_m: 0.0, wide_m: 0.0 });
+        out.all.push(Lie { kind: LieKind::Head, name, root, at: vec![t.middle], reach: Vec::new(), km: 4.0, high_m: 0.0, wide_m: 0.0 });
     }
 }
 
@@ -615,7 +617,7 @@ fn countries(land: &Land, n: &mut Namer, out: &mut Named) {
         };
         let id = out.all.len() as u32;
         for i in &patch { out.countries[net.ids[*i].index()] = Some(id); }
-        out.all.push(Lie { kind, name, root, at: vec![at], km: maths::sqrt(area), high_m: 0.0, wide_m: 0.0 });
+        out.all.push(Lie { kind, name, root, at: vec![at], reach: Vec::new(), km: maths::sqrt(area), high_m: 0.0, wide_m: 0.0 });
     }
 }
 
@@ -678,6 +680,6 @@ fn summits(land: &Land, n: &mut Namer, out: &mut Named) {
         let last: &[&str] = if t.height_m > 1400.0 { &["Horn", "Peak", "Tooth", "Mount"] } else if sight.steep { &["Pike", "Crag", "Fell", "Tor", "Scar"] } else { &["Hill", "Law", "Knoll", "Beacon", "Rigg"] };
         let (name, root) = n.told(t.key, &sight, last, true);
         let name = if let Some(first) = name.strip_suffix(" Mount") { format!("Mount {first}") } else { name };
-        out.all.push(Lie { kind: LieKind::Summit, name, root, at: vec![top], km: ((t.height_m - round) as f64 / 60.0).clamp(1.5, 25.0), high_m: land.height(top), wide_m: 0.0 });
+        out.all.push(Lie { kind: LieKind::Summit, name, root, at: vec![top], reach: Vec::new(), km: ((t.height_m - round) as f64 / 60.0).clamp(1.5, 25.0), high_m: land.height(top), wide_m: 0.0 });
     }
 }
