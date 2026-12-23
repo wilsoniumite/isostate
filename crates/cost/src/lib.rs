@@ -96,10 +96,21 @@ pub struct Hour {
 /// for the hour. A small works pays more: [`run`] reckons with whole machines.
 pub fn hour(look: &Look, town: TownId, trade: TradeId, task: Task, patience: f64) -> Hour {
     with(look, town, |t| {
-        let kind = &t.packed.kinds[t.packed.general(trade, task) as usize];
+        let kind = t.packed.general(trade, task);
         let mix = hands::mix(&t.reckon(Patience::new(patience)), kind, f64::INFINITY, t.wheels(), |_, _, _| {});
         Hour { cost: mix.cost.total(), hands: mix.hands, helper: mix.helper, gives_way_at: mix.next }
     })
+}
+
+/// Does the law keep this work for people here? Then no machine takes any of it (design page 12).
+pub fn kept(look: &Look, town: TownId, trade: TradeId, task: Task) -> bool {
+    look.board.effects.keeps(town, &look.facts.trades[trade].name, Some(task))
+}
+
+/// May a thing be used that does without these trades altogether: a lorry without a driver, a
+/// lesson without a teacher? Not where the law keeps their work for people.
+pub fn may_spare(look: &Look, town: TownId, spares: &[TradeId]) -> bool {
+    !spares.iter().any(|t| look.board.effects.keeps(town, &look.facts.trades[*t].name, None))
 }
 
 /// Pounds for an hour of a trade in a town, and the one answer to that question: the last

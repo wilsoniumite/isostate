@@ -89,7 +89,7 @@ pub fn rate(look: &Look, town: TownId, id: WayKindId) -> Option<Rate> {
     let mut best = Rate::default();
     let labour = prices::common(look, town).map_or(0.0, |c| c.1);
     for (i, c) in kind.carriers.iter().enumerate() {
-        if !prices::knows(look, town, &c.knows) { continue; }
+        if !prices::knows(look, town, &c.knows) || !cost::may_spare(look, town, &c.spares) { continue; }
         let Some(km) = a_km(look, town, c) else { continue };
         if c.carries_t > 0.0 {
             let tonne = km / c.carries_t;

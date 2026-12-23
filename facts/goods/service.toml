@@ -432,6 +432,7 @@ makes = { schooling = 1 }
 takes = { books_newspapers = 0.0001, paper = 0.0002, ai_work = 8 }
 hours = { being_there = 3.2, judging = 0.3, clerking = 0.1 }
 craft = "teacher"
+spares = ["teacher"]
 heat_mj = 350
 heat_c = 60
 electric_kwh = 30
@@ -660,6 +661,7 @@ key = "passenger_travel.driverless"
 makes = { passenger_travel = 3 }
 hours = { tending = 0.002, judging = 0.0005 }
 craft = "driver"
+spares = ["driver"]
 electric_kwh = 0.18
 plant = "store_shed"
 runs_a_year = 500000

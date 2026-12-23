@@ -24,7 +24,7 @@ pub(crate) fn run(town: &Town, ask: &RunAsk, built_for: Option<GoodId>) -> Optio
     let packed = town.packed;
     let r = facts.recipes.get(ask.recipe)?;
     let flat = packed.recipes.get(ask.recipe.index())?;
-    if r.forbidden || r.makes.is_empty() {
+    if r.forbidden || r.makes.is_empty() || !crate::may_spare(&town.look, town.id, &r.spares) {
         return None;
     }
     let ideas = flat.knows.of(&packed.ideas);

@@ -47,8 +47,8 @@ pub(crate) struct Sheet {
     pub common: f64,
     /// What clerking is multiplied by.
     pub office: f64,
-    /// The law keeps machines from what only a person may do.
-    pub kept_work: bool,
+    /// By kind of work: the law keeps it for people, and no machine may take any of it.
+    pub kept: Vec<bool>,
     /// By helper: hours of hands' work that it does in an hour of its own here. Nought where
     /// nobody knows it. Those who only just heard of it get less out of it for the same coal,
     /// the same minder and the same wear, so the first machines pay in few places, and in
@@ -161,7 +161,7 @@ impl Sheet {
             wages: facts.trades.ids().map(|t| wage(look, town, page, common, t)).collect(),
             common,
             office: effects.times(Some(town), "office.hours", None),
-            kept_work: effects.to(Some(town), "law.kept_work", None).is_some_and(|x| x >= 1.0),
+            kept: page.packed.kinds.iter().map(|k| effects.keeps(town, &facts.trades[k.trade].name, Some(k.task))).collect(),
             does: facts.helpers.iter().map(does).collect(),
             rents,
             brought: Slots::new(facts.goods.len()),

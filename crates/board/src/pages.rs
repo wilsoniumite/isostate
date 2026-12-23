@@ -611,6 +611,9 @@ pub struct Effects {
 #[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
 pub enum Change { Times(f64), To(f64) }
 
+/// The name under which a law keeps work for people, with a trade or a task as its `of`.
+const KEPT: &str = "law.kept_work";
+
 impl Effects {
     /// The product of everything that multiplies `what`, for the region and this town.
     pub fn times(&self, town: Option<TownId>, what: &str, of: Option<&str>) -> f64 {
@@ -631,6 +634,17 @@ impl Effects {
             })
         };
         town.and_then(|t| self.towns.get(t)).and_then(|list| last(list)).or_else(|| last(&self.region))
+    }
+    /// Is there a law here that keeps any work for people?
+    pub fn keeps_any(&self, town: TownId) -> bool {
+        let kept = |e: &(String, Option<String>, Change)| e.0 == KEPT && matches!(e.2, Change::To(n) if n >= 1.0);
+        self.region.iter().chain(self.towns.get(town).into_iter().flatten()).any(kept)
+    }
+    /// Does the law keep this work for people: all that a trade does, or one kind of work
+    /// whoever does it? No machine may be given it then, however cheap it is (design page 12).
+    pub fn keeps(&self, town: TownId, trade: &str, task: Option<Task>) -> bool {
+        let named = |of: &str| self.to(Some(town), KEPT, Some(of)).is_some_and(|n| n >= 1.0);
+        self.keeps_any(town) && (named(trade) || task.is_some_and(|t| named(t.name())))
     }
 }
 

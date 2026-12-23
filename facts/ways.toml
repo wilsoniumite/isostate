@@ -569,6 +569,7 @@ km_an_hour = 44
 hours_a_day = 20
 crew = 0.12
 craft = "driver"
+spares = ["driver"]
 burns = { electricity = 0.00115 }
 climb = 34
 load_hours_t = 0.1
@@ -767,6 +768,7 @@ km_an_hour = 72
 hours_a_day = 21
 crew = 0.06
 craft = "driver"
+spares = ["driver"]
 burns = { electricity = 0.0012 }
 climb = 36
 load_hours_t = 0.11
@@ -1325,6 +1327,7 @@ km_an_hour = 60
 hours_a_day = 21
 crew = 0.5
 craft = "driver"
+spares = ["driver"]
 burns = { electricity = 0.016, railway_wagon = 0.00007 }
 climb = 250
 load_hours_t = 0.15

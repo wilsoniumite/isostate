@@ -40,6 +40,7 @@ pub(crate) struct Draft {
     pub knows: BTreeSet<String>,
     pub at_home: bool,
     pub joins: bool,
+    pub spares: Vec<String>,
     /// The ore it wants under it, where that lies, and the tonnes of barren rock it brings up.
     pub digs: Option<String>,
     pub lies: Option<load::Lies>,
@@ -96,6 +97,7 @@ impl Draft {
             knows: r.knows.iter().cloned().collect(),
             at_home: r.at_home,
             joins: r.joins,
+            spares: r.spares.clone(),
             mark: load::honest(r.mark, &r.source),
             ..Default::default()
         }

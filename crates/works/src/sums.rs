@@ -68,7 +68,8 @@ pub fn town_skill(look: &Look, town: TownId, recipe: RecipeId) -> f64 {
 pub fn plant_for(look: &Look, town: TownId, recipe: RecipeId) -> Option<BuildId> {
     let r = &look.facts.recipes[recipe];
     let plant = plant_of(look, recipe)?;
-    (known(look, town, &r.knows) && known(look, town, &look.facts.builds[plant].knows)).then_some(plant)
+    let may = cost::may_spare(look, town, &r.spares);
+    (may && known(look, town, &r.knows) && known(look, town, &look.facts.builds[plant].knows)).then_some(plant)
 }
 
 /// The same, whether or not anybody has heard of it.

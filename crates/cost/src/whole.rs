@@ -106,6 +106,7 @@ pub(crate) fn of_town(town: &Town) -> Vec<CostLine> {
         };
         let known = here
             && !r.forbidden
+            && crate::may_spare(&town.look, town.id, &r.spares)
             && !r.makes.is_empty()
             && town.knows(flat.knows.of(&packed.ideas))
             && r.plant.is_none_or(|b| town.knows(packed.builds[b.index()].knows.of(&packed.ideas)));
@@ -168,7 +169,7 @@ impl<'c> Closing<'c> {
             return known;
         }
         let by = self.town.reckon(self.town.waiting);
-        let cost = mix(&by, &self.town.packed.kinds[kind as usize], SCALES[scale as usize], self.wheels, |_, _, _| {}).cost;
+        let cost = mix(&by, kind, SCALES[scale as usize], self.wheels, |_, _, _| {}).cost;
         cell.set(Some(cost));
         cost
     }

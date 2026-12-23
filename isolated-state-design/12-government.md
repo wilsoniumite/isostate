@@ -35,7 +35,7 @@ The laws are one list of questions. Each has a few answers, and one is in force.
 | A married woman's pay | Her husband's; her own |
 | The old | Their families; a pension at seventy; at sixty-five |
 | The sick† | Their families; insurance out of pay; the state |
-| Work kept for people | None; named tasks no machine may do |
+| Work kept for people | None; the crafts; clerking, judging, driving, teaching and care |
 | A firm with no rival† | Left alone; its price set; bought by the state |
 | Old buildings† | Pulled down like any other; protected |
 | Roads | Nobody's; toll companies'; the county's |

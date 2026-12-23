@@ -515,6 +515,9 @@ pub struct Recipe {
     pub at_home: bool,
     /// Can stand under the roof of another works that uses or makes the same thing.
     pub joins: bool,
+    /// Trades whose work goes on here without them: a car that drives itself, a model that
+    /// teaches. Where a law keeps such work for people, nobody may do it this way.
+    pub spares: Vec<String>,
     /// What it can do without, by the key of the thing it takes or wears, and what is done
     /// instead. Both ways are open to whoever has it to buy.
     pub instead: BTreeMap<String, Instead>,
@@ -764,6 +767,19 @@ pub struct Helper {
 #[serde(rename_all = "snake_case")]
 pub enum Task { #[default] Hauling, Tending, Clerking, Judging, BeingThere }
 
+impl Task {
+    /// As the files write it.
+    pub fn name(self) -> &'static str {
+        match self {
+            Task::Hauling => "hauling",
+            Task::Tending => "tending",
+            Task::Clerking => "clerking",
+            Task::Judging => "judging",
+            Task::BeingThere => "being_there",
+        }
+    }
+}
+
 /// A kind of work with a wage of its own.
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]
 #[serde(default, deny_unknown_fields)]
@@ -919,6 +935,8 @@ pub struct Carrier {
     /// Hands with each vehicle.
     pub crew: f64,
     pub craft: Option<String>,
+    /// Trades whose work it does without, as in a recipe: it drives itself.
+    pub spares: Vec<String>,
     /// Fuel or feed for a kilometre on the level, full.
     pub burns: Bill,
     /// Metres along that cost as much as one metre up.
