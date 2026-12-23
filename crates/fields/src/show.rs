@@ -46,14 +46,21 @@ fn write(f: &Fields, lay: &Lay, given: &Givens, rules: &SoilRules, i: usize, lin
     line.crops.clear();
     line.crops.extend(f.slots[i].iter().filter(|s| !s.is_free() && s.ha > 0.01).map(|s| (lay.crops[s.crop as usize].id, s.ha)));
     line.herds.clear();
-    line.herds.extend(live.herds.iter().filter(|h| h.kind != NONE && h.heads > 0.01).map(|h| (lay.herds[h.kind as usize].id, h.heads * (1.0 - live.away))));
-    // And whoever has walked here because nothing grows where they come from: what most of the
-    // grazing beasts of the town are.
-    if let Some((h, k)) = f.towns.get(town as usize).filter(|_| live.guests > 0.01).and_then(|t| lay.herds.iter().enumerate().filter(|h| !h.1.shed).max_by(|a, b| (t.heads[a.0] * a.1.eats).total_cmp(&(t.heads[b.0] * b.1.eats)).then(b.0.cmp(&a.0)))) {
-        let heads = live.guests * DAYS as f32 / (k.eats * k.grass).max(1e-3);
-        match line.herds.iter_mut().find(|l| l.0 == lay.herds[h].id) {
-            Some(l) => l.1 += heads,
-            None => line.herds.push((k.id, heads)),
+    // Pigs and hens stay in the yard when the herd walks.
+    let here = |h: &Beasts| if lay.herds[h.kind as usize].shed { h.heads } else { h.heads * (1.0 - live.away) };
+    line.herds.extend(live.herds.iter().filter(|h| h.kind != NONE && h.heads > 0.01).map(|h| (lay.herds[h.kind as usize].id, here(h))));
+    // And whoever has walked here because nothing grows where they come from: of each kind that grazes
+    // round the town as large a part as it is of the whole. So a cow that is away is counted once, and
+    // as a cow.
+    if let Some(t) = f.towns.get(town as usize).filter(|_| live.guests > 0.01) {
+        let grazes = |h: usize| if lay.herds[h].shed { 0.0 } else { t.heads[h] };
+        let eat: f32 = lay.herds.iter().enumerate().map(|(h, k)| grazes(h) * k.eats_with(t.rears[h]) * k.grass).sum();
+        for (h, k) in lay.herds.iter().enumerate().filter(|h| grazes(h.0) > 0.0) {
+            let heads = live.guests * DAYS as f32 * grazes(h) / eat.max(1e-3);
+            match line.herds.iter_mut().find(|l| l.0 == k.id) {
+                Some(l) => l.1 += heads,
+                None => line.herds.push((k.id, heads)),
+            }
         }
     }
     line.harvest = harvest(f, lay, rules, i) as f32;
