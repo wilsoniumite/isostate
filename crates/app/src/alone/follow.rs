@@ -427,6 +427,9 @@ fn hungry(world: &World, setup: &Setup) {
     let mut dear: Vec<_> = dear.into_iter().filter(|(g, d)| d.1 >= 5.0 && first[g.index()] > 0.0).map(|(g, d)| ((d.0 / d.1).exp() / first[g.index()], g, d)).collect();
     dear.sort_by(|a, b| b.0.total_cmp(&a.0));
     println!("      dearest beside the first price: {}", joined(dear.iter().take(24).map(|(x, g, d)| format!("{} x{} (short {})", facts.goods[*g].name, n(*x), n(d.2)))));
+    // A debt that grows faster than anybody could pay shows here first.
+    let debts = world.most_owed(4).into_iter().map(|l| format!("{} lent {} owes {} at {:.0} % against {}", kind(l.to), n(l.coin.to_f64()), n(l.owed.to_f64()), l.rate.to_f64() * 100.0, l.against));
+    println!("      largest debts: {}", joined(debts));
     // Where all coin lies: whoever has too little of it stops paying wages.
     let mut coin: BTreeMap<String, (f64, f64)> = BTreeMap::new();
     for (_, p) in world.books().purses().filter(|(_, p)| !p.closed) {

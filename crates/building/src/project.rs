@@ -364,10 +364,12 @@ impl Project {
         let (kind, pledge) = self.loan();
         let top = self.return_on_rest(look);
         // The last pound earns the whole house. But the lender adds his interest to the debt until it
-        // stands, and nobody knows how long that is: all that is owed, and a year's interest on it,
-        // has to come out of what the house will be worth.
+        // stands, and nobody knows how long that is: all that is owed, with the interest of a year
+        // at least and the interest on that, month by month as he adds it, has to come out of what
+        // the house will be worth.
         let owes = self.debts(look) + soon[0];
-        let bears = (self.worth(look) / owes.max(1.0) - 1.0) / (self.weeks_left() / 52.0).max(1.0);
+        let months = 12.0 * (self.weeks_left() / 52.0).max(1.0);
+        let bears = 12.0 * (maths::pow((self.worth(look) / owes.max(1.0)).max(1.0), 1.0 / months) - 1.0);
         buying::coin(look, tray, &by, kind, pledge, soon, top.min(bears), self.pays_back_in(look));
     }
 

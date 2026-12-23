@@ -105,6 +105,14 @@ impl World {
     /// Every loan that was agreed on the day lived last, whoever is listened to.
     pub fn lent_today(&self) -> Vec<Lent> { self.loans(|d| d.since == self.day) }
 
+    /// The largest debts of all that stand.
+    pub fn most_owed(&self, many: usize) -> Vec<Lent> {
+        let mut all = self.loans(|d| d.ended.is_none());
+        all.sort_by(|a, b| b.owed.cmp(&a.owed).then(a.deal.cmp(&b.deal)));
+        all.truncate(many);
+        all
+    }
+
     /// Every loan that somebody still owes.
     pub fn owed_by(&self, who: Party) -> Vec<Lent> { self.loans(|d| d.from == who) }
 
