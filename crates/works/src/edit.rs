@@ -104,7 +104,8 @@ fn first_of_its_kind(w: &mut Workplace, build: BuildId, size: f64, look: &Look) 
     if let Some(s) = w.shelf(w.good) { w.shelves[s].flow = 0.0; }
     let years = look.given(&FILLS);
     let coin = crate::prospect::crew_a_year(look, w.town, build, size) * years / 2.0;
-    w.lean = Some(Lean { coin, years, since: Some(look.day) });
+    let first = w.gift.as_ref().map_or(0.0, |g| g.coin);
+    w.lean = Some(Lean { coin: coin + first, years, since: Some(look.day) });
     if let Some(g) = &mut w.gift { g.coin += coin; }
 }
 

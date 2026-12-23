@@ -117,8 +117,10 @@ pub struct Prospect {
     pub bill: f64,
     pub ground: f64,
     pub stock: f64,
-    /// Of the stock, coin to live on until those have come round who have never had such a thing.
+    /// Of the stock, coin to live on until those have come round who have never had such a thing;
+    /// and months until then, on the mean.
     pub lean: f64,
+    pub waits: f64,
     pub upkeep: f64,
     pub months: f64,
     /// Pounds a year; what that is worth to this founder beyond the outlay; the yearly
@@ -248,6 +250,7 @@ pub fn weighed(eye: &Eye, place: &Place, buyers: &Buyers, recipe: RecipeId, buil
     steps_beside(eye, place, &mut p, buyers.with).ok_or(Not::Step)?;
     // Those who have never had such a thing come round to it one after another.
     p.months += makers_first(look, place, &p).ok_or(Not::Makers)? + buyers.waits;
+    p.waits = buyers.waits;
     p.lean = lean_years(look, place, &p, buyers.waits / 12.0);
     p.stock += p.lean;
     p.weigh_again();
@@ -312,6 +315,7 @@ fn at_size(eye: &Eye, place: &Place, buyers: &Buyers, recipe: RecipeId, build: B
         // With the machines that help its hands: they are bought when the walls stand.
         stock: each * makes / WEEKS_IN_YEAR * look.given(&FIRST_STOCK) + machine::outlay(look, place.town, recipe, &run, makes / out),
         lean: 0.0,
+        waits: 0.0,
         upkeep: bill.upkeep,
         months: bill.months,
         earns: (left - each) * makes - bill.upkeep,
@@ -502,6 +506,7 @@ pub fn weigh_old(eye: &Eye, place: &Place, buyers: &Buyers, id: WorksId) -> Opti
         ground: 0.0,
         stock: sum.each * makes / WEEKS_IN_YEAR * look.given(&FIRST_STOCK),
         lean: 0.0,
+        waits: 0.0,
         upkeep: bill.upkeep,
         months: 1.0,
         earns: (left - sum.each) * makes - bill.upkeep,
