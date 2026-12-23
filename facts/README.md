@@ -11,7 +11,9 @@ you had the source open,** and take a number over as `read_before` only from
 `comparison/numbers/`, with its source. Never pick a number so that a result comes out right.
 
 An entry has one mark for all its numbers, that of the weakest. Where one field of a good or
-a recipe is surer than the rest, it says so: `marks = { hours = "read_before" }`.
+a recipe is surer than the rest, it says so: `marks = { hours = "read_before" }`. One number of
+several goes by the way to it: `marks = { "takes.charcoal" = "read_before", "formed.0.grade.1" = "read_before" }`.
+Every kind of entry can carry them.
 
 ## What nobody has written yet
 
@@ -59,6 +61,8 @@ a key that stands twice.
 | a build | `high_m` | how high a bridge stands or a lock lifts |
 | a part | `years` | until it is worn out in use. Walls, arches and tanks that are asked for by property last no longer than their material does in the rain, and so it is with beams, piers and roofs that nothing covers |
 | a helper | `does` | on a farm, which parts of the work it takes: `plough` `sow` `weed` `water` `reap` `lift` `pick` `hay` `thresh` `beasts` `fell` `cart` `other` |
+| an ore | `royalty` | the share of the price at the pit that whoever holds the ground gets, where this ore has a custom of its own |
+| an ask | `held_m`, `still`, `dug` in its `size` | a wall that floors hold upright, so many metres apart; a rope that never runs; a basin in the ground, whose walls stand by their weight |
 | an ore | `wanted_for` | the element it is dug for, by its sign: where a planet has much of that, it has more and richer ore |
 | a material | `knows`, `magnet_kj_m3` | ideas it waits for in every use; how strong a magnet it makes |
 | an ask | `never` | materials that will not do there, whatever their numbers say |

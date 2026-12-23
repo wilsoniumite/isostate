@@ -30,6 +30,11 @@ each in the code first: some were done by their owner in the same hour.
 What each mender said of their own work, before anything had been run. Check in the code first.
 
 **facts and matter**
+* Hours are not prices. By `iso-run matter --real` corn, coal, a tunnel and a lock come to 0.28 to 0.47 of what they sold for about 1750, turned into hours by a labourer's wage. The rest is rent, taxes, the master's return and the road. Three things stand apart from that: meat at 0.10, bar iron at 0.14 and light in 1800 at 0.03.
+* Tallow and hides are reckoned at a quarter of what the meat beside them costs by the tonne (`matter::closing::BESIDE`), one number for straw, hides, manure and slag, while its own source line says that tallow and hides stood above beef. With meat too cheap besides, a candle of 1800 costs a thirtieth of what it did. The young of whatever is kept for milk are shared out by the same quarter: a goat of 1750 comes to two hours and a buffalo to 76, beside an ox at 901.
+* Bar iron of 1750 comes cheapest from roasted pyrite in a bloomery (453 hours), a way that `nature` found by itself. History used what is left of burnt pyrite only a century later, and its sulphur made the iron crack. The forge costs 597 to 810.
+* `charcoal.kiln`, the brick beehive, needs 14 hours a tonne from memory and no idea, beside 77 that were read for the clamp. So nobody of 1750 would build a clamp. It was common only in the nineteenth century.
+* The lining of a railway tunnel is asked to carry 60 t on each metre (`arch_tunnel_rail`, from memory), which brick in lime cannot do at all; the tunnels of 1840 were lined with it.
 * Hewing in mines is still paid as a labourer's hour, though words/en/ideas.toml says the miner hews coal and ore and is paid above a labourer. To give it to the miner, the tunnel machines must first be kept out of the mines. `Helper` can name trades and recipes but not builds, so this needs a list of builds on `facts::Helper` that `cost::packed` and matter's closing.rs both read.
 * Recipes with craft carter, seaman or farmhand (carriage.cart, two of the posts, fish.shore, fish.boats, fish.ponds) still give their hauling to the labourer, so a forklift may help a cart or a post rider. For the farmhand a plain change would do harm: closing.rs does not look at `does` outside farm work, so plough teams and forest harvesters would help in fish ponds.
 * Sinking shafts, opening pits and boring holes (shaft_mine, open_pit, quarry, diggings, sluice, borehole_metre) also name the miner but are no way pieces. Their hauling stays with the labourer, so a rock drill does not help to sink a shaft.
@@ -44,7 +49,6 @@ What each mender said of their own work, before anything had been run. Check in 
 
 **cost, knowing and state**
 * `WORKED_DAY` = 10.5 is from memory. The size of every effect of an hours law hangs on it: at 12 hours the ten-hour law would take off 17 in a hundred and not 5.
-* `people` has `LONG_DAY` = 10.5 for a neighbouring thing (all that somebody can do in a day, house and children counted). The two are separate givens with the same number, and a player who changes one does not change the other.
 * A hall looks at the posts of a trade once a week, on that trade's market day. Until then it still counts people who left or cut their hours during the week.
 
 **people**

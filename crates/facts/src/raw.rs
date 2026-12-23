@@ -58,6 +58,8 @@ pub struct Element {
     /// Share of the crust by weight.
     pub crust: f64,
     pub mark: Mark,
+    /// Fields that are surer than the rest, by name. See `marks` of a good.
+    pub marks: BTreeMap<String, Mark>,
     pub source: String,
 }
 
@@ -82,6 +84,8 @@ pub struct Mineral {
     /// Other elements it usually carries, as shares by weight.
     pub traces: Bill,
     pub mark: Mark,
+    /// Fields that are surer than the rest, by name. See `marks` of a good.
+    pub marks: BTreeMap<String, Mark>,
     pub source: String,
 }
 
@@ -198,6 +202,8 @@ pub struct Rock {
     /// Its colour in cliffs and in the cut, as "#a89f91".
     pub ink: String,
     pub mark: Mark,
+    /// Fields that are surer than the rest, by name. See `marks` of a good.
+    pub marks: BTreeMap<String, Mark>,
     pub source: String,
 }
 
@@ -239,6 +245,8 @@ pub struct Material {
     /// `knows` there.
     pub knows: Vec<String>,
     pub mark: Mark,
+    /// Fields that are surer than the rest, by name. See `marks` of a good.
+    pub marks: BTreeMap<String, Mark>,
     pub source: String,
 }
 
@@ -266,6 +274,8 @@ pub struct Process {
     pub helped_by: Vec<String>,
     pub knows: Vec<String>,
     pub mark: Mark,
+    /// Fields that are surer than the rest, by name. See `marks` of a good.
+    pub marks: BTreeMap<String, Mark>,
     pub source: String,
 }
 
@@ -573,6 +583,8 @@ pub struct PropertyRecipe {
     /// Materials that will not do here, whatever their numbers say.
     pub never: Vec<String>,
     pub mark: Mark,
+    /// Fields that are surer than the rest, by name. See `marks` of a good.
+    pub marks: BTreeMap<String, Mark>,
     pub source: String,
 }
 
@@ -1063,6 +1075,8 @@ pub struct Plant {
     /// Which of the old lands it began on, 0 to 7, for lands that drifted apart.
     pub home: Vec<u8>,
     pub mark: Mark,
+    /// Fields that are surer than the rest, by name. See `marks` of a good.
+    pub marks: BTreeMap<String, Mark>,
     pub source: String,
 }
 
@@ -1085,5 +1099,7 @@ pub struct Animal {
     pub bears_people: f64,
     pub home: Vec<u8>,
     pub mark: Mark,
+    /// Fields that are surer than the rest, by name. See `marks` of a good.
+    pub marks: BTreeMap<String, Mark>,
     pub source: String,
 }
