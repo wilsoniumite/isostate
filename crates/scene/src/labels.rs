@@ -36,12 +36,14 @@ const MOST_OF_LAND: usize = 26;
 fn of_the_land(land: &land::Land, eye: &Eye, names: &mut Vec<Name>) {
     let far = eye.far as f64 / 1000.0;
     let middle = Spot::from_m(eye.at[0], eye.at[1]);
+    // A river that is not drawn from so far has no name there either: about as `water` leaves
+    // them out, patch by patch.
+    let drawn_from = far / 4.5;
     for (n, lie) in land.names().all.iter().enumerate() {
         // How large it is beside what is in view. A river is long and thin, and a summit is a
         // point, so each counts by a measure of its own.
         let large = match lie.kind {
-            // One that is not drawn from so far has no name there either.
-            LieKind::River if (lie.wide_m as f64) < far / 6.0 => 0.0,
+            LieKind::River if (lie.wide_m as f64) < drawn_from => 0.0,
             LieKind::River => lie.km * 0.4,
             LieKind::Summit | LieKind::Head => lie.km * 1.3,
             LieKind::Island | LieKind::Lake | LieKind::Bay => lie.km * 3.0,
@@ -49,7 +51,8 @@ fn of_the_land(land: &land::Land, eye: &Eye, names: &mut Vec<Name>) {
         } / far;
         if large < 0.12 || (large > 6.0 && !matches!(lie.kind, LieKind::River | LieKind::Lake)) { continue; }
         // A river has its name in several places: the one nearest to the eye is taken.
-        let Some(at) = lie.at.iter().min_by(|a, b| a.far(middle).total_cmp(&b.far(middle))) else { continue };
+        let there = |s: &Spot| lie.kind != LieKind::River || land.river_from(*s).is_some_and(|r| land.reaches[r.0].wide_m as f64 >= drawn_from);
+        let Some(at) = lie.at.iter().filter(|s| there(s)).min_by(|a, b| a.far(middle).total_cmp(&b.far(middle))) else { continue };
         let Some(tract) = land.tract_at(*at) else { continue };
         let of = match land.wet(*at) {
             Some(land::Wet::River(r)) if lie.kind == LieKind::River => Thing::Reach(r),

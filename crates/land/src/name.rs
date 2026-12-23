@@ -439,17 +439,24 @@ fn islands(land: &Land, n: &mut Namer, out: &mut Named) {
 /// Sea with land most of the way round: looked for on a grid, and the parts that hang together
 /// are one bay.
 fn bays(land: &Land, n: &mut Namer, out: &mut Named) {
-    const STEP_M: f64 = 3000.0;
+    // A gulf that takes a day to cross looks like open sea from its middle to whoever sees no
+    // farther than a bay is wide, so there are two looks: with large steps, and with small.
+    bays_of(land, n, out, 8000.0, 700.0);
+    bays_of(land, n, out, 3000.0, 18.0);
+}
+
+/// `step_m` is the side of a square of the grid, and shore counts within some five of them.
+fn bays_of(land: &Land, n: &mut Namer, out: &mut Named, step_m: f64, least_km2: f64) {
     let b = land.region.outline.bounds();
     let ((x0, y0), (x1, y1)) = (b.lo.m(), b.hi.m());
-    let (wide, tall) = (((x1 - x0) / STEP_M).max(1.0) as usize, ((y1 - y0) / STEP_M).max(1.0) as usize);
-    let at = |i: usize| Spot::from_m(x0 + (i % wide) as f64 * STEP_M + STEP_M / 2.0, y0 + (i / wide) as f64 * STEP_M + STEP_M / 2.0);
+    let (wide, tall) = (((x1 - x0) / step_m).max(1.0) as usize, ((y1 - y0) / step_m).max(1.0) as usize);
+    let at = |i: usize| Spot::from_m(x0 + (i % wide) as f64 * step_m + step_m / 2.0, y0 + (i / wide) as f64 * step_m + step_m / 2.0);
     // In how many of sixteen directions there is land within some kilometres.
     let shut: Vec<u8> = (0..wide * tall)
         .into_par_iter()
         .map(|i| {
             if land.wet(at(i)) != Some(Wet::Sea) { return 0; }
-            (0..16).filter(|k| (1..=7).any(|s| land.wet(at(i).step(maths::TAU * *k as f64 / 16.0, s as f64 * 2000.0)).is_some_and(|w| w != Wet::Sea))).count() as u8
+            (0..16).filter(|k| (1..=7).any(|s| land.wet(at(i).step(maths::TAU * *k as f64 / 16.0, s as f64 * step_m * 0.7)).is_some_and(|w| w != Wet::Sea))).count() as u8
         })
         .collect();
     let mut seen = vec![false; shut.len()];
@@ -466,11 +473,11 @@ fn bays(land: &Land, n: &mut Namer, out: &mut Named) {
             }
             next += 1;
         }
-        if bay.len() >= 2 { found.push(bay); }
+        if bay.len() as f64 * step_m * step_m / 1.0e6 >= least_km2 { found.push(bay); }
     }
     found.sort_by_key(|b| (std::cmp::Reverse(b.len()), b[0]));
     for bay in found {
-        let area = bay.len() as f64 * STEP_M * STEP_M / 1.0e6;
+        let area = bay.len() as f64 * step_m * step_m / 1.0e6;
         // Its name stands where the shore is farthest off on all sides.
         let (mx, my) = bay.iter().map(|i| at(*i).m()).fold((0.0, 0.0), |s, m| (s.0 + m.0, s.1 + m.1));
         let middle = Spot::from_m(mx / bay.len() as f64, my / bay.len() as f64);
@@ -478,7 +485,7 @@ fn bays(land: &Land, n: &mut Namer, out: &mut Named) {
         let key = land.tract_at(stands).map_or(key_of("a bay"), |t| land.tracts[first(land, t)].key).and(bay[0] as u64);
         let closed = bay.iter().filter(|i| shut[**i] >= 15).count() * 2 > bay.len();
         // What people see of it they see from its shore.
-        let shore = (0..16).filter_map(|k| (1..=7).map(|s| stands.step(maths::TAU * k as f64 / 16.0, s as f64 * 2000.0)).find(|p| land.wet(*p).is_some_and(|w| w != Wet::Sea))).min_by(|a, b| a.far(stands).total_cmp(&b.far(stands)));
+        let shore = (0..16).filter_map(|k| (1..=7).map(|s| stands.step(maths::TAU * k as f64 / 16.0, s as f64 * step_m * 0.7)).find(|p| land.wet(*p).is_some_and(|w| w != Wet::Sea))).min_by(|a, b| a.far(stands).total_cmp(&b.far(stands)));
         let (name, root) = if area > 900.0 {
             let old = n.old(key);
             (if closed { format!("The Sound of {old}") } else { format!("Gulf of {old}") }, old)
