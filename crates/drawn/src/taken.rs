@@ -19,6 +19,7 @@ pub(crate) mod marks {
     pub const GLASS: f32 = 3.0;
     pub const METAL: f32 = 4.0;
     pub const GLOWING: f32 = 5.0;
+    pub const NEEDLES: f32 = 6.0;
     /// Belongs to the ground round a thing and not to the thing: left out.
     pub const LEFT_OUT: f32 = 9.0;
 }
@@ -29,6 +30,7 @@ fn behaves(mark: f32) -> Behaves {
         m if m == marks::GLASS => Behaves::Glass,
         m if m == marks::METAL => Behaves::Metal,
         m if m == marks::GLOWING => Behaves::Glowing,
+        m if m == marks::NEEDLES => Behaves::Needles,
         m if m == crate::old::colour::settles::ICE => Behaves::Freezes,
         m if m == crate::old::colour::settles::NOTHING => Behaves::Bare,
         _ => Behaves::Plain,

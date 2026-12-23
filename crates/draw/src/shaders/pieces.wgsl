@@ -34,6 +34,7 @@ const METAL: u32 = 131u;
 const GLOWING: u32 = 132u;
 const BARE: u32 = 133u;
 const FREEZES: u32 = 134u;
+const NEEDLES: u32 = 135u;
 
 struct PieceOut {
     @builtin(position) spot: vec4<f32>,
@@ -79,6 +80,7 @@ fn dyed(ink: u32, own: vec3<f32>, snow: f32, dry: f32) -> Dyed {
     if (ink == METAL) { out.how = vec2<f32>(0.8, 0.22); }
     if (ink == GLOWING) { out.how = vec2<f32>(0.0, -1.0); }
     if (ink == BARE) { out.how = vec2<f32>(0.0, 0.0); }
+    if (ink == NEEDLES) { out.how = vec2<f32>(2.0, 0.0); }
     if (ink == FREEZES) {
         out.colour = mix(out.colour, vec3<f32>(0.78, 0.86, 0.89), smoothstep(0.1, 0.5, snow));
         out.how = vec2<f32>(0.5, 0.45);

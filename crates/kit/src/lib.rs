@@ -74,6 +74,8 @@ pub enum Behaves {
     Bare,
     /// Standing water, which is ice when the land is white.
     Freezes,
+    /// Green all year, and snow stays on it where any other slope as steep would shed it.
+    Needles,
 }
 
 /// A colour by name. What it looks like depends on the season, snow and light, and is

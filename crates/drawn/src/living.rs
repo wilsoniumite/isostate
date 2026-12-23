@@ -156,10 +156,20 @@ pub(crate) fn tree(key: Key, shape: PlantShape, tall: u16, state: TreeState, tur
     let woody = matches!(shape, PlantShape::Broadleaf | PlantShape::Conifer | PlantShape::Umbrella | PlantShape::Mangrove);
     let taking = Taking { scale: [if woody && reach > room { high * room / reach } else { high }, high], ..Taking::front() };
     let mut out = Mesh::default();
-    taking.plain(&green.evergreen, &mut out);
+    // The crown of a fir is green all year, its stem is not.
+    let needles = |c: Rgba| if shape == PlantShape::Conifer && c[1] > c[0] * 1.05 { [c[0], c[1], c[2], marks::NEEDLES] } else { c };
+    taking.add(&green.evergreen, &mut out, needles, |_| true);
     let leaf = |c: Rgba| [c[0], c[1], c[2], marks::LEAF];
     let autumn = pal.foliage.tint_autumn;
-    let turned = |c: Rgba| [c[0] * autumn[0], c[1] * autumn[1], c[2] * autumn[2], 1.0];
+    // The old game turned every leaf by one measure, and an oak came out olive. Each goes on from there
+    // toward a colour of its own, as light as it was.
+    let toward: [f32; 3] = [[0.62, 0.36, 0.07], [0.66, 0.24, 0.06], [0.72, 0.50, 0.12], [0.50, 0.17, 0.06]][usize::from(turn) % 4];
+    let turned = |c: Rgba| {
+        let t = [c[0] * autumn[0], c[1] * autumn[1], c[2] * autumn[2]];
+        let light = |c: [f32; 3]| c[0] * 0.2126 + c[1] * 0.7152 + c[2] * 0.0722;
+        let k = light(t) / light(toward);
+        [t[0] * 0.4 + toward[0] * k * 0.6, t[1] * 0.4 + toward[1] * k * 0.6, t[2] * 0.4 + toward[2] * k * 0.6, 1.0]
+    };
     match state {
         TreeState::Bare => taking.plain(&green.bare, &mut out),
         TreeState::Autumn => taking.add(&green.leaves, &mut out, turned, |_| true),
