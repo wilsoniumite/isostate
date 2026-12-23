@@ -97,6 +97,7 @@ impl Project {
         };
         self.ground.pays = pays;
         self.ground.needs_court = court;
+        if !self.can_still_pay(look, tray) { return; }
         if self.waits_for_a_court() && self.walls_in_the_way(look) { return self.go_to_court(look); }
         self.phase = Phase::Staking;
         self.asked = look.day;
@@ -105,6 +106,28 @@ impl Project {
         if self.clear_sites(look, tray) { return; }
         self.ask_for_ground(look, tray);
         self.if_all_is_had(look, tray);
+    }
+
+    /// Since the coin was gathered a pit may have been sunk where the line was to go, and what is
+    /// asked for the ground is another sum. Nobody is bought out before all of it can be paid. False
+    /// when it is not worth that any more, or when more coin has to be found first.
+    fn can_still_pay(&mut self, look: &Look, tray: &mut Tray) -> bool {
+        // The player's hand pays nobody.
+        let Some(purse) = self.purse else { return true };
+        let rest = self.still_to_pay(look);
+        self.bill = self.spent.to_f64() + rest;
+        self.fresh = true;
+        if self.plan.a_year.is_some() && self.worth(look) < rest {
+            self.give_back(look, tray);
+            self.over = Some(Over::GivenUp(Said::new("building.why.too_dear").with(Arg::Coin(Coin::from_f64(rest)))));
+            return false;
+        }
+        if look.books.can_pay(purse).to_f64() >= self.to_begin(look) * 0.99 { return true; }
+        // Stakes that are in stay in: what is lacking is asked for on the next day on which loans
+        // meet, and then the ground is gone to again.
+        self.phase = Phase::Gathering;
+        self.asked = look.day;
+        false
     }
 
     /// Will somebody not sell, and has no court said yet that they must?
@@ -134,6 +157,7 @@ impl Project {
         if self.stakes.is_empty() || self.stakes.iter().any(|s| s.site.is_none()) { return self.go_to_the_ground(look, tray); }
         // The stakes are in, and what it costs is said by the court.
         if let Some((pays, _)) = begin::asks(look, &self.plan, &self.ground.works) { self.ground.pays = pays; }
+        if !self.can_still_pay(look, tray) { return; }
         self.phase = Phase::Staking;
         self.if_all_is_had(look, tray);
     }
