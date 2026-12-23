@@ -179,14 +179,17 @@ fn per_ha(rows: &Rows, tract: u32, planted: bool, age: usize) -> f64 {
 fn by_tool(rows: &Rows, tf: &TownFarm) -> f64 { hour(rows.lay, &tf.tools[FELLING], tf.wage.max(1e-5) as f64, 0.8) }
 
 /// Hunting for meat and hides, where wild animals are many and hands cost little beside
-/// meat. It pays at the edge of the settled country and ends as the animals do.
+/// meat. It pays at the edge of the settled country and beyond the last field, and ends as the
+/// animals do, when the plough has come.
 pub fn game(look: &Look, rows: &Rows, town: TownId, tf: &mut TownFarm, list: &[u32], changes: &mut Vec<Change>) {
     tf.game = 0.0;
     let ids = &rows.lay.ids;
     let Some(meat) = ids.meat else { return };
     let hides = ids.hides.map_or(0.0, |k| tf.price(k) * look.given(&GAME_HIDES));
     let price = tf.price(meat) + hides;
-    let wage = tf.wage.max(1e-5) as f64;
+    // An hour in the woods has to bring what one brings elsewhere: next to nothing where many hands
+    // are idle, so there the hunters go far and long, and the game is soon thin.
+    let wage = (if tf.small.shared && tf.small.hour > 0.0 { tf.small.hour } else { tf.wage }).max(1e-5) as f64;
     let goes = 1.0 - tf.stays(meat as usize);
     let mut herds: Vec<Source> = Vec::new();
     for i in list {
@@ -202,7 +205,7 @@ pub fn game(look: &Look, rows: &Rows, town: TownId, tf: &mut TownFarm, list: &[u
         herds.push(Source { cost: look_for / wild + road, tract: *i, there, part: 0 });
     }
     let want = wanted_a_day(look, town, tf, rows.lay.goods[meat as usize]) * 7.0;
-    let done = tf.got[OTHER].clamp(0.05, 1.0) as f64;
+    let done = if tf.small.shared { tf.small.got[OTHER] } else { tf.got[OTHER] }.clamp(0.05, 1.0) as f64;
     let mut got = 0.0;
     for (n, takes) in nearest_first(&mut herds, price, want) {
         let s = &herds[n];

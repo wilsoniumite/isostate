@@ -120,6 +120,24 @@ pub(crate) fn plan(look: &Look, rows: &Rows, town: TownId, tf: &mut TownFarm, li
 /// Days for which a dairy has salt in the house.
 const SALT_DAYS: f32 = 60.0;
 
+/// The same in the kitchen of a family that keeps a cow: as large a part of the milk as on the farms
+/// round it. Nobody weighs the salt there, and what is made without enough of it is eaten within the
+/// month, or thrown to the pig. Gives the hours of it.
+pub(crate) fn at_home(lay: &Lay, tf: &TownFarm, comes: &mut [f32]) -> f32 {
+    let mut hours = 0.0;
+    for (n, c) in lay.churns.iter().enumerate() {
+        let runs = comes[c.from as usize] * tf.churned.get(n).copied().unwrap_or(0.0) / c.each.max(1e-6);
+        if runs <= 1e-9 { continue; }
+        let left = &mut comes[c.from as usize];
+        *left = (*left - runs * c.each).max(0.0);
+        for (k, n) in &c.gives { comes[*k as usize] += runs * n * KEEPS_UNSALTED; }
+        hours += runs * c.hours;
+    }
+    hours
+}
+/// What is left of butter and cheese that were not made to be sold.
+const KEEPS_UNSALTED: f32 = 0.85;
+
 /// Today's milk that is not sold sweet goes into the pan and the churn. Takes it out of what
 /// `comes` in, and puts in what is made of it; what has to go into it comes out of the barn. Gives
 /// the hours of it.

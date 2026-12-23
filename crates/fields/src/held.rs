@@ -125,7 +125,7 @@ impl Small {
             ..Small::default()
         }
     }
-    fn row(&mut self, group: GroupId) -> &mut Held {
+    pub fn row(&mut self, group: GroupId) -> &mut Held {
         let at = match self.held.binary_search_by_key(&group, |h| h.group) {
             Ok(at) => at,
             Err(at) => {
@@ -268,6 +268,12 @@ pub(crate) fn barn(look: &Look, lay: &Lay, town: TownId, tf: &mut TownFarm, d: &
             let fed = hay * herd.grass + corn * (1.0 - herd.grass);
             let gives = heads * tf.gives[h] / year * (0.3 + 0.7 * fed) * (0.3 + 0.7 * s.got[BEASTS]);
             for (k, n) in &herd.gives { from[1][*k as usize] += gives * n; }
+            // The calf that is not kept is Sunday's dinner, or goes to the butcher.
+            if d.calves[h] > 0.0 {
+                let tonnes: f32 = herd.calf.iter().map(|(k, n)| n * look.facts.goods[lay.goods[*k as usize]].weight_t as f32).sum();
+                work(&mut s, BEASTS, d.calves[h] * tonnes * DEAD_WEIGHT as f32 * look.given(&KILL_HOURS) as f32, 0.0);
+                for (k, n) in &herd.calf { from[1][*k as usize] += d.calves[h] * n; }
+            }
         }
         s.pens[h] = (s.pens[h] + d.off[h] - d.placed[h]).max(0.0);
         s.restock[h] = if d.short[h] > 0.0 { (s.pens[h] / d.short[h]).min(1.0) * 0.1 } else { 0.0 };
@@ -279,6 +285,20 @@ pub(crate) fn barn(look: &Look, lay: &Lay, town: TownId, tf: &mut TownFarm, d: &
         } else {
             from[1][herd.good as usize] += sold;
         }
+    }
+
+    // Milk that nobody drinks on the day is churned at home, and what the kitchen has no salt for is
+    // eaten first.
+    let hours = crate::dairy::at_home(lay, tf, &mut from[1]);
+    if hours > 0.0 { work(&mut s, BEASTS, hours, 0.0); }
+
+    // Whoever has no field to go to on a morning takes a gun and a dog, or looks to his snares. What
+    // lives in nobody's wood is anybody's.
+    if tf.game > 0.0 && s.shared {
+        work(&mut s, OTHER, tf.game * look.given(&GAME_HOURS) as f32, 0.0);
+        let done = tf.game * s.got[OTHER];
+        if let Some(k) = lay.ids.meat { from[1][k as usize] += done; }
+        if let Some(k) = lay.ids.hides { from[1][k as usize] += done * look.given(&GAME_HIDES) as f32; }
     }
 
     // Clearing goes on in whatever weeks leave a hand free.
@@ -345,7 +365,7 @@ fn home(look: &Look, lay: &Lay, town: TownId, tf: &mut TownFarm, s: &mut Small, 
 
 /// The families' ground of this week, who holds it, what is to be done on it. `coming` is the
 /// work of the next four weeks on their part of the fields: what an hour bears, and hours a day.
-pub(crate) fn week(look: &Look, rows: &crate::week::Rows, town: TownId, tf: &mut TownFarm, list: &[u32], mut coming: Vec<(f32, f32)>, hours_a_year: f32, monthly: bool, out: &mut Tray) {
+pub(crate) fn week(look: &Look, rows: &crate::week::Rows, town: TownId, tf: &mut TownFarm, list: &[u32], mut coming: Vec<(f32, f32)>, hours_a_year: f32, monthly: bool, notary: &mut crate::owners::Notary, out: &mut Tray) {
     let lay = rows.lay;
     let mut s = std::mem::take(&mut tf.small);
     let on_common = on_common(look, tf);
@@ -381,6 +401,12 @@ pub(crate) fn week(look: &Look, rows: &crate::week::Rows, town: TownId, tf: &mut
         if s.ricks[c] <= 0.0 || hours <= 0.0 { continue; }
         coming.push((crate::week::net(look, lay, tf, crop.gives[0].0, tf.road) as f32 / hours, s.ricks[c] * hours / look.given(&THRESH_DAYS) as f32 * 2.0));
     }
+    // What a morning in the woods brings home, for each hour of it.
+    if let Some(meat) = lay.ids.meat.filter(|_| tf.game > 0.0) {
+        let hours = look.given(&GAME_HOURS) as f32;
+        let hides = lay.ids.hides.map_or(0.0, |k| tf.price(k) * look.given(&GAME_HIDES));
+        coming.push(((tf.price(meat) + hides) as f32 / hours, tf.game * hours));
+    }
     // Clearing is worth what somebody hired for it would ask.
     let clears: f32 = s.held.iter().map(|h| h.clears).sum();
     coming.push((tf.wage, clears / 40.0));
@@ -408,7 +434,7 @@ pub(crate) fn week(look: &Look, rows: &crate::week::Rows, town: TownId, tf: &mut
     s.work = steps;
     if monthly {
         rents(look, town, tf, &mut s, out);
-        sales(look, lay, town, tf, &mut s, out);
+        sales(look, lay, town, tf, &mut s, notary, out);
     }
     tf.small = s;
 }
@@ -647,13 +673,11 @@ fn rents(look: &Look, town: TownId, tf: &TownFarm, s: &mut Small, out: &mut Tray
 /// Families who go hungry sell ground of their own, a part at a time, to whoever in the town lives
 /// from rents or a business and has coin to put into it. They stay on it and pay rent from then on.
 /// Once a month.
-fn sales(look: &Look, lay: &Lay, town: TownId, tf: &mut TownFarm, s: &mut Small, out: &mut Tray) {
-    let who = Party::Farms(town);
-    let (Some(farm), Some(tract)) = (tf.purse, crate::owners::home_tract(look, town)) else { return };
-    // Years of rent: what a year's waiting is asked, as for everything that lasts.
-    let fair = crate::owners::leaves_m2(tf);
-    let price = fair * 10_000.0 / look.given(&cost::WAITING).max(0.01);
+fn sales(look: &Look, lay: &Lay, town: TownId, tf: &mut TownFarm, s: &mut Small, notary: &mut crate::owners::Notary, out: &mut Tray) {
+    // The same for a hectare as whoever sells for another reason has for it (`estates`).
+    let price = tf.land_m2() * 10_000.0;
     if price <= 0.0 { return; }
+    let leases = crate::owners::leases(look, Party::Farms(town));
     let ware = look.facts.ware(facts::Ware::Ground(facts::GroundKind::Farm));
     let mut rich: Vec<(f64, GroupId, PurseId)> = look
         .board
@@ -684,23 +708,7 @@ fn sales(look: &Look, lay: &Lay, town: TownId, tf: &mut TownFarm, s: &mut Small,
         h.owned -= ha as f32;
         tf.let_share += ha as f32 / tf.farmed_ha.max(1.0);
         // The new landlord has a lease from the farms like the others, for so much more.
-        let m2 = (ha * 10_000.0) as i64;
-        let old = look.books.is_owed(Party::Group(*lord)).into_iter().find_map(|id| match look.books.deal(id) {
-            Deal { from, terms: Terms::Lease { what: Leased::Farm { tract, m2 }, a_month }, until, .. } if *from == who => Some((id, *tract, *m2, *a_month, *until)),
-            _ => None,
-        });
-        match old {
-            Some((id, tract, had, a_month, until)) => {
-                let terms = Terms::Lease { what: Leased::Farm { tract, m2: had + m2 }, a_month: a_month + Coin::from_f64(fair * m2 as f64 / 12.0) };
-                out.book(who, TAG_DEAL, BookAct::Alter { deal: id, terms, until });
-            }
-            None => {
-                let key = tf.key.and(key_of("sold").0).and(lord.0 as u64).and(look.day.0 as i64 as u64);
-                let terms = Terms::Lease { what: Leased::Farm { tract, m2 }, a_month: Coin::from_f64(fair * m2 as f64 / 12.0) };
-                let until = Some(look.day + (look.given(&LEASE_YEARS) * 365.0) as i32);
-                out.book(who, TAG_DEAL, BookAct::Agree(Deal { key, from: who, from_purse: farm, to: Party::Group(*lord), to_purse: *from, terms, since: look.day, until, every: 91, behind: Coin::NONE, missed: 0, ended: None }));
-            }
-        }
+        notary.more(&leases, Party::Group(*lord), *from, (ha * 10_000.0) as i64);
     }
 }
 

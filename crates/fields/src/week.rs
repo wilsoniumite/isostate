@@ -139,7 +139,8 @@ fn week(look: &Look, rows: &Rows, town: TownId, tf: &mut TownFarm, list: &[u32],
     gather::game(look, rows, town, tf, list, &mut changes);
     yards::plan(look, rows, town, tf, list, monthly, &mut out, &mut changes);
     hands::pays(look, rows.lay, town, tf, &mut out);
-    held::week(look, rows, town, tf, list, std::mem::take(&mut work.small), work.small_year, monthly, &mut out);
+    let mut notary = owners::Notary::default();
+    held::week(look, rows, town, tf, list, std::mem::take(&mut work.small), work.small_year, monthly, &mut notary, &mut out);
     hire(look, rows, town, tf, work);
     for w in &mut tf.wants { w.day = prices::market_day(look, town, look.facts.ware(facts::Ware::Good(w.good))); }
     tf.wants.sort_by_key(|w| w.good);
@@ -148,7 +149,8 @@ fn week(look: &Look, rows: &Rows, town: TownId, tf: &mut TownFarm, list: &[u32],
     if monthly {
         let commons = list.iter().map(|i| rows.ground[*i as usize][COMMON]).sum();
         owners::law_of_commons(look, town, tf, commons);
-        owners::month(look, rows.lay, town, tf, &mut out);
+        owners::month(look, rows.lay, town, tf, &mut notary, &mut out);
+        notary.write(look, town, tf, &mut out);
     }
     (out, changes)
 }
@@ -688,7 +690,7 @@ fn hire(look: &Look, rows: &Rows, town: TownId, tf: &mut TownFarm, mut w: Work) 
         let hours = look.given(&FELL_HOURS) as f32;
         w.coming.push((net(look, lay, tf, k, tf.road) as f32 / hours, (tf.felling + tf.cords * 1.4) * hours * by_hand(lay, tf, FELLING, 0.8)));
     }
-    if let Some(k) = lay.ids.meat { w.coming.push((net(look, lay, tf, k, tf.road) as f32 / look.given(&GAME_HOURS) as f32, tf.game * look.given(&GAME_HOURS) as f32)); }
+    if let Some(k) = lay.ids.meat.filter(|_| !tf.small.shared) { w.coming.push((net(look, lay, tf, k, tf.road) as f32 / look.given(&GAME_HOURS) as f32, tf.game * look.given(&GAME_HOURS) as f32)); }
     // What is carted, and what the yards make, is worth about what other work is. These must
     // not be bid for at so many times the wage: then a dear hour would make itself dearer.
     let (sum, hours) = w.coming.iter().filter(|c| c.0.is_finite() && c.1 > 0.0).fold((0.0f32, 0.0f32), |a, c| (a.0 + c.0 * c.1, a.1 + c.1));

@@ -16,6 +16,7 @@
 "fields.who.farmers" = "farmers"
 "fields.sells.taken" = "A bank sells the land round {0} that it took for a debt"
 "fields.sells.bad_year" = "The farmers of {0} need coin before the harvest is in"
+"fields.sells.behind" = "Families round {0} are two quarters behind with the rent"
 "fields.sells.spends" = "A landlord round {0} has spent more than his rents"
 "fields.because.debt" = "The farms owed more than they could pay"
 "fields.because.hay" = "Too little hay was made to feed them all until spring"

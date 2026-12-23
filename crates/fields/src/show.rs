@@ -420,11 +420,12 @@ pub(crate) fn thinks(f: &Fields, look: &Look, who: Party) -> Vec<(String, f64)> 
         if ricks > 0.0 { out.push((format!("ricks.{name}"), ricks)); }
         if ripe > 0.0 { out.push((format!("ripe.{name}"), ripe)); }
     }
-    // The herds, and what one beast of each kind would bring and cost in a year on the tract that
+    // The herds of the great farm and of the families, and what one beast of each kind would bring and cost in a year on the tract that
     // has most grass.
-    for (h, heads) in tf.heads.iter().enumerate().filter(|h| *h.1 > 0.0) {
+    for (h, heads) in tf.heads.iter().zip(&tf.small.heads).map(|(a, b)| a + b).enumerate().filter(|h| h.1 > 0.0) {
         let name = &look.facts.herds[lay.herds[h].id].name;
-        out.push((format!("heads.{name}"), *heads as f64));
+        out.push((format!("heads.{name}"), heads as f64));
+        out.push((format!("heads.{name}.families"), tf.small.heads[h] as f64));
         out.push((format!("rears.{name}"), tf.rears[h] as f64));
         // Where most of them stand, in kilometres from the middle, for whoever wants to go and look.
         let on = |i: usize| f.lives[i].herds.iter().filter(|b| b.kind == h as u16).map(|b| b.heads * (1.0 - f.lives[i].away)).sum::<f32>();

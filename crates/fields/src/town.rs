@@ -558,7 +558,8 @@ fn barn(look: &Look, lay: &Lay, town: TownId, tf: &mut TownFarm, d: TownDay) -> 
         if let Some(k) = lay.ids.firewood { comes[k as usize] += done * look.given(&BRANCHES_T) as f32; }
         if let Some(k) = lay.ids.bark { comes[k as usize] += done * look.given(&BARK_T) as f32; }
     }
-    if tf.game > 0.0 {
+    // Hunters are their own masters where families have hands to spare (`held`).
+    if tf.game > 0.0 && !tf.small.shared {
         work(tf, OTHER, tf.game * look.given(&GAME_HOURS) as f32, 0.0);
         let done = tf.game * tf.got[OTHER];
         if let Some(k) = lay.ids.meat { comes[k as usize] += done; }

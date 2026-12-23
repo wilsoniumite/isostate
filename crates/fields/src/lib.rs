@@ -332,7 +332,7 @@ impl Part for Fields {
             }
         }
         // What becomes of the leases of each town tonight.
-        let mut leases: BTreeMap<TownId, owners::Evening> = BTreeMap::new();
+        let mut leases: BTreeMap<TownId, owners::Notary> = BTreeMap::new();
         // Hands hired today are at work tomorrow.
         for t in 0..self.towns.len() {
             let tf = &mut self.towns[t];
@@ -376,8 +376,8 @@ impl Part for Fields {
                 _ => {}
             }
         }
-        for (town, evening) in leases {
-            if let Some(tf) = self.towns.get(town.index()) { evening.write(look, town, tf, tray); }
+        for (town, notary) in leases {
+            if let Some(tf) = self.towns.get(town.index()) { notary.write(look, town, tf, tray); }
         }
     }
 
