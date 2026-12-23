@@ -107,7 +107,7 @@ I had to work out from a reading says `worked_out`.
 | 36 | wants.toml: clothes, 2050 (aimed at) | 2 | 5.7 in 2001-02 | not taken: a share of the purse is no field: to get it the weights would have to be fitted, which is tuning. The shares stand at the head of facts/people/wants.toml for whoever does it |
 | 37 | wants.toml: warmth.least | 1.5 (chosen) | 0.37 | taken: 0.37 |
 | 38 | fuel.toml: coal.serves.warmth | 6 (unchecked), 0.22 of its … | 3.2 | taken: 3.2, and by the same 0.117 coking coal 3.4, brown coal 1.5, peat 1.6 |
-| 39 | wood.toml: firewood.serves.warmth | 3.0 (unchecked), 0.20 | 1.8 | taken: 1.8 |
+| 39 | wood.toml: firewood.serves.warmth | 3.0 (unchecked), 0.20 | 1.8 | taken: 1.8; an hour in the woods warms less by as much (`towns::given::FETCHED_HOURS`, 20 hours a gigajoule and not 12) |
 | 40 | fuel.toml: natural_gas.serves.warmth before about 1980 | 28 (unchecked), 0.78 | 17.6 | not taken: one number has to do from 1950 to 2050, and 0.78 lies between the 0.49 of 1970 and the 0.825 of 2011; said in the source line |
 | 41 | crops.toml: clover.seed | 0.004 (unchecked) | 0.0028 | taken: 11.2 kg a hectare, over the 4.5 t of row 99: 0.0025 |
 | 42 | crops.toml: wheat.hours.plough, by spade | 340.0 (unchecked) | 408 (264 to 494) | not taken: 340 lies inside what was read, 264 to 494, and every team and tractor is counted in hours of the spade: all of them would have to move with it |
