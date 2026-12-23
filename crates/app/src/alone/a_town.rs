@@ -157,6 +157,7 @@ pub(crate) fn put(sight: &Sight, a: &Asked) -> Result<(Arc<Sight>, Spot), String
     if let Some(r) = &rail {
         let _ = land.act(GroundAct::Take { holder: Party::State, what: SiteUse::Station, edge: r.station.clone(), gate: r.gate, level_m: land.height(r.gate), town: Some(id) }, Day::of(1846, Month(4), 1));
     }
+    if rail.is_some() { sidings(all, &land, &mut ways, &board, id, day); }
     keep_shop(all, &mut board, id, shops);
     drive(all, &mut board, id, a);
     travel(all, &mut ways, &board, id, a, day);
@@ -262,6 +263,35 @@ fn railway(all: &Catalogue, land: &Land, ways: &mut Ways, at: Spot, a: &Asked, c
         return Some(Rail { lines, station, gate: s.step(side + maths::PI, deep + 11.0) });
     }
     None
+}
+
+/// The largest works near the line have a track of their own to the gate, if one can be laid there
+/// between the houses.
+fn sidings(all: &Catalogue, land: &Land, ways: &mut Ways, board: &Board, id: TownId, day: Day) {
+    const MOST: usize = 6;
+    const NEAR_M: f64 = 900.0;
+    // Looked up each time, for a line that a siding has left is two from then on.
+    let main = |ways: &Ways| -> Vec<LinkId> { ways.links_in(&Bounds::of(&[board.towns[id].middle]).grown(6000.0), day).into_iter().filter(|l| ways.links[*l].lanes > 1 && all.way_kinds.get(ways.links[*l].kind).is_some_and(|k| k.medium == Medium::Rail)).collect() };
+    let mut works: Vec<(&WorksLine, Spot)> = board.works.iter().filter(|(_, w)| w.town == id && w.state == WorksState::Running).filter_map(|(_, w)| Some((w, land.sites.get(w.site?)?.gate))).collect();
+    works.sort_by(|a, b| b.0.hands.total_cmp(&a.0.hands));
+    let mut laid = 0;
+    for (_, gate) in works {
+        if laid >= MOST { break; }
+        let near = main(ways).iter().filter_map(|l| ways.links[*l].line.nearest(gate).map(|n| (n.2, *l, n.1))).filter(|n| n.0 > 40.0 && n.0 < NEAR_M).min_by(|a, b| a.0.total_cmp(&b.0));
+        let Some((far, link, along)) = near else { continue };
+        let l = &ways.links[link];
+        let (kind, long) = (l.kind, l.line.length_m());
+        // It leaves the line well before the works, for no engine turns at a right angle.
+        let from = [along - far * 1.3 - 120.0, along + far * 1.3 + 120.0].into_iter().find(|m| *m > 60.0 && *m < long - 60.0).and_then(|m| l.line.at(m)).map(|a| a.0);
+        let Some(from) = from else { continue };
+        let ask = LineAsk { kind, from, to: gate, use_km: 4000.0, use_m_up: 60.0, reuse: false, most: f64::INFINITY, known: Vec::new() };
+        let Some(plan) = ways.find_line(land, all, &ask, &Made { facts: all, land }) else { continue };
+        if plan.length_m > 4.0 * from.far(gate) { continue; }
+        let Ok(WayDone::Two(..) | WayDone::Node(_)) = ways.act(WayAct::Branch { link, at: from }, day) else { continue };
+        let (Some(a), Ok(WayDone::Node(b))) = (ways.nodes.iter().filter(|(_, n)| n.gone.is_none()).min_by(|a, b| a.1.at.far(from).total_cmp(&b.1.at.far(from))).map(|n| n.0), ways.act(WayAct::Node { at: gate, what: NodeWhat::Junction }, day)) else { continue };
+        if ways.act(WayAct::Open { plan: Box::new(plan), ends: [a, b], owner: Party::State, lanes: 1 }, day).is_ok() { laid += 1; }
+    }
+    eprintln!("    {laid} works have a siding");
 }
 
 /// The year in which a works was built: sometime since anybody knew how, and more of them late.
