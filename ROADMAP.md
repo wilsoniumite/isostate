@@ -47,6 +47,14 @@ houses, sounds, towns at true size, joint products. What is still missing, and w
 | 13 | A year takes 7 to 20 seconds, the first one longest (lanes) | SPEED.md | after the pieces |
 | 14 | A game that opens later than 1750 (1800, 1850, 1900 ...), the only way to look at late things before a run lives so long | world, all openings | brief written, after the first day |
 | 15 | Whoever begins a game waits while twenty years are lived unseen, some minutes. With one plan for the first day they may not be needed | world, game | after the first day |
+| 16 | Things pop in while the eye moves: "a bit extreme, but don't worry about that too much" (Stella, 23 Dec) | scene, draw | brief written, after the look of towns |
+
+**Decided on 23 December 2026, in the evening, and binding for whoever works on the picture:** small
+towns keep their true size from afar. `Reach::grows` in `scene/src/things/afar.rs`, which spreads a
+small town to more than twice its breadth, goes; nothing of a town is drawn outside its real outline;
+a church or chimney may stand out by up to about three times, not ten; trees and farms do not hold
+back for a town's sake. One warm ground and closed rows stay, for they are what makes a large city read
+well. Stella had played it and does not mind that the towns of 1750 nearly vanish from far out.
 
 Left out on purpose: work given out to homes by a merchant. The market between benches and
 merchants does most of it already.
