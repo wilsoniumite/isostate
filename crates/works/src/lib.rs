@@ -217,7 +217,7 @@ impl Works {
                 // has to be added.
                 let price = buyers.left(if stands { a_year * r.makes[0].1 / 12.0 } else { 0.0 });
                 if price <= 0.0 { continue; }
-                let cart = w.road.tonne * (sums::load_t(look, &r.makes) + sums::load_t(look, &run.takes)) / r.makes[0].1;
+                let cart = w.road.tonne * sums::load_by_town(look, w.town, w.at, &r.makes, &run.takes) / r.makes[0].1;
                 let earns = (price - run.each - cart) * a_year * r.makes[0].1;
                 let still = line.bill.to_f64() * (1.0 - line.share_done as f64).max(0.0);
                 let worth = earns * maths::annuity(w.mind.patience.max(0.01), look.given(&given::HORIZON));

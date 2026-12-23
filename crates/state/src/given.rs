@@ -56,6 +56,8 @@ base::givens! { pub GIVENS:
     CARE_BEDS = 5.0, "a thousand", Unchecked, "from memory: Britain 2000, about seven";
     STALLS = 3.0, "a thousand", Chosen, "a guess";
     SEATS_IN_CHURCH = 250.0, "a thousand", Unchecked, "from memory: the count of 1851 found four in ten there on a Sunday, some of them twice";
+    /// People in a village of an old country from which on it has a church of its own.
+    CHURCH_FROM = 300.0, "people", Chosen, "TOY.md; England had some 9,000 parishes for five million country people, one to five or six hundred, and a chapel in many a hamlet";
     SEATS_IN_COURT = 0.05, "a thousand", Chosen, "one court for some half a million people";
     READERS = 2.0, "a thousand", Chosen, "a guess";
     PARK_HA = 0.6, "hectares a thousand", Chosen, "a guess: London within its old bounds has some two";

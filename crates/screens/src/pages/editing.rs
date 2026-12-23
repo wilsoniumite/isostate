@@ -20,6 +20,7 @@ fn tools_of(c: &Ctx, t: Thing) -> Vec<&'static str> {
     let b = c.board();
     match t {
         Thing::Town(id) if b.towns.get(id).is_some_and(|t| t.gone.is_none()) => vec!["rename", "coin", "goods", "people", "harvest", "teach", "unteach", "trade", "public", "way", "close"],
+        Thing::Village(id) if b.villages.get(id).is_some_and(|v| v.stands()) => vec!["market", "rename"],
         Thing::Tract(_) => vec!["town", "works", "mine", "public", "raise", "lower", "level", "smooth", "ore", "take_ore", "cover", "soil"],
         Thing::Works(id) if b.works.get(id).is_some_and(|w| w.state != WorksState::Gone) => if is_shut(c, t) { vec!["rename", "open"] } else { vec!["rename", "close"] },
         Thing::Firm(id) if b.firms.get(id).is_some_and(|f| f.gone.is_none()) => vec!["rename", "coin", "close"],
@@ -251,6 +252,11 @@ fn form(c: &Ctx, t: &Tool) -> El<Act> {
             body_of(vec![choices("tool.cover", uses.iter().map(|(u, w)| (c.w(w), Act::Tool(Pick::Use(*u)), t.ground == Some(*u))).collect()), row(6.0, vec![spring(), on_the_map(c, "cover", t.ground.is_some())])])
         }
         "soil" => body_of(vec![short_list(c, t, c.num(1.0, Unit::Ratio)), row(6.0, vec![spring(), on_the_map(c, "soil", t.amount != Amounted::Nothing)])]),
+        // The land that would come, before one lets go: it is named on the card already.
+        "market" => {
+            let name = crate::naming::arg_of(t.thing).unwrap_or(Arg::Name(c.thing(t.thing)));
+            body_of(vec![small(c.say(&Said::new("tool.market.sure").with(name))), do_it(c, true)])
+        }
         "close" | "open" | "take_bed" => {
             let word = match t.what.as_str() { "close" => "tool.close.sure", "open" => "tool.open.sure", _ => "tool.take_bed.sure" };
             let name = crate::naming::arg_of(t.thing).unwrap_or(Arg::Name(c.thing(t.thing)));
@@ -360,6 +366,10 @@ fn one(c: &Ctx, t: &Tool) -> Option<Vec<EditWhat>> {
             EditWhat::ForbidTrade { town, good, forbid: !forbidden_trade(c, town, good) }
         }
         "public" => EditWhat::Public { at: c.board().towns.get(town()?)?.middle, build: t.build?, size: t.size },
+        "market" => {
+            let Thing::Village(id) = t.thing else { return None };
+            EditWhat::FoundTown { at: c.board().villages.get(id)?.at, people: 0 }
+        }
         "close" => EditWhat::Close { thing: t.thing },
         // What is put again where it lay is the same thing, opened.
         "open" => match t.thing {

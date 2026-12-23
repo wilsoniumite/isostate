@@ -36,35 +36,45 @@ pub(crate) fn key_of_village(tract: Key, at: Spot) -> Key { key_of("village").an
 /// would come to it at once.
 pub(crate) struct Site { pub village: VillageId, pub what: Market, pub cause: Cause, pub comes: Vec<TractId> }
 
-/// What became of a village's year.
-pub(crate) enum VillageWish { Raised, Gone }
+/// What became of a village's year: what a market would save and take, and what follows.
+pub(crate) enum VillageWish { Asked { saves: f64, keep: f64, raised: bool }, Gone }
 
 /// Once a year for every village. Whether it is really raised is asked again when all who
 /// have their turn today are through, one after the other, so that two know of each other.
 pub(crate) fn turn(me: &Towns, look: &Look, today: &Today, id: VillageId) -> Option<VillageWish> {
     let v = &me.villages[id];
     if v.people == 0 && v.streets.is_empty() && look.day.years_since(v.began) > look.given(&GROWN_OVER) { return Some(VillageWish::Gone); }
-    pays(me, look, today, id).is_some().then_some(VillageWish::Raised)
+    let r = reckon(me, look, today, id)?;
+    Some(VillageWish::Asked { saves: r.draws.saved, keep: r.keep, raised: r.pays() })
 }
 
-/// What a market in this village would do, and what kind of one it could be, if any.
-pub(crate) fn pays(me: &Towns, look: &Look, today: &Today, id: VillageId) -> Option<(ground::Draws, Market)> {
+/// What a market in a village would do, what kind of one could be held there, and what that
+/// would take. Hours of common work in a year.
+pub(crate) struct Reckoned { pub draws: ground::Draws, pub what: Market, pub keep: f64 }
+
+impl Reckoned {
+    pub fn pays(&self) -> bool { self.draws.saved > 0.0 && self.draws.saved >= self.keep }
+}
+
+/// None before anybody has looked over the ways, as on the first morning of an old country: then
+/// every market seems out of reach, and twenty towns would be founded where nobody lives.
+pub(crate) fn reckon(me: &Towns, look: &Look, today: &Today, id: VillageId) -> Option<Reckoned> {
     let v = &me.villages[id];
-    // Before anybody has looked over the ways, as on the first morning of an old country, every
-    // market seems out of reach, and twenty towns would be founded where nobody lives.
     ground::reach(look, v.tract)?;
     let town = me.sells.get(v.tract).copied().flatten()?;
-    let d = ground::draws(me, look, today, v.tract);
-    if d.saved <= 0.0 { return None; }
-    let full = ground::full_hands(look, town);
-    let what = [Market::Town, markets::least(d.next_km, look.givens)].into_iter().find(|m| d.saved >= markets::keep_hours(*m, full, d.at_the_door, look.givens))?;
-    Some((d, what))
+    let draws = ground::draws(me, look, today, v.tract);
+    let keep = |m| markets::keep_hours(m, ground::full_hands(look, town), draws.at_the_door, look.givens);
+    // A full one if it would pay, and else whatever is enough here.
+    let least = markets::least(draws.next_km, look.givens);
+    let what = if draws.saved >= keep(Market::Town) { Market::Town } else { least };
+    let keep = keep(what);
+    Some(Reckoned { draws, what, keep })
 }
 
 /// Would a market here be worth its keep to those it saves the way? If so, the best village
 /// for it within an hour's walk.
 pub(crate) fn weigh(me: &Towns, look: &Look, today: &Today, id: VillageId) -> Option<Site> {
-    let (d, what) = pays(me, look, today, id)?;
+    let Reckoned { draws: d, what, .. } = reckon(me, look, today, id).filter(Reckoned::pays)?;
     let land = look.land;
     let g = look.givens;
     let at = me.villages[id].at;
@@ -73,68 +83,81 @@ pub(crate) fn weigh(me: &Towns, look: &Look, today: &Today, id: VillageId) -> Op
     let mut best: Option<(f64, VillageId, Cause)> = None;
     for (o, v) in me.villages.iter() {
         let far = v.at.far(at);
-        if !v.stands() || far > NEAR_M || !d.comes.contains(&v.tract) || me.shut.iter().any(|s| s.far(v.at) < SHUT_M) { continue; }
+        // A market is given to people. Where everybody has left there is nobody to keep it.
+        if !v.stands() || v.people == 0 || far > NEAR_M || !d.comes.contains(&v.tract) || me.shut.iter().any(|s| s.far(v.at) < SHUT_M) { continue; }
         let t = &land.tracts[v.tract];
         let mut p = offers.get(&v.tract).copied().unwrap_or_default();
         if t.by_sea { p.harbour = place::harbour(land, v.at); }
-        // A works with many hands is a reason by itself.
+        // Whoever lives there already will keep it. A works with many hands is a reason by itself.
+        let living = v.people as f64 / (g.get(&FIRST_HANDS) * g.get(&HEADS_A_HAND));
         let works = today.sited.iter().filter(|s| s.gate.far(v.at) < NEAR_M / 2.0).max_by(|a, b| a.hands.total_cmp(&b.hands).then(b.works.cmp(&a.works)));
         let hands = works.map_or(0.0, |w| w.hands as f64 / g.get(&FIRST_HANDS));
         let (cause, _) = p.best(g).unwrap_or((Cause::Far((d.next_km / g.get(&WINDS)) as f32), 0.0));
         let cause = works.filter(|_| hands >= 1.0).map_or(cause, |w| Cause::Works(w.works));
         let level = maths::ease(0.05, 0.25, t.slope as f64);
-        let worth = 1.0 + p.pull(g) + hands.min(3.0) * 0.3 - level - far / 10_000.0;
+        let worth = 1.0 + p.pull(g) + (hands + living).min(3.0) * 0.3 - level - far / 10_000.0;
         if best.is_none_or(|b| worth > b.0) { best = Some((worth, o, cause)); }
     }
     let (_, village, cause) = best?;
     Some(Site { village, what, cause, comes: d.comes })
 }
 
-/// Who lives in the town itself, as a share of everybody who belongs to it, and how many in
+/// Of the people who live in each way, the share who live in the villages, and how many live in
 /// each village.
-pub(crate) struct Housed { pub inside: f32, pub villages: Vec<(VillageId, u32)> }
+pub(crate) struct Housed { pub out: [f32; 6], pub villages: Vec<(VillageId, u32)> }
 
 /// By the rooms they rent. Somebody without a room yet is taken to live where such people
-/// do: farm people in the villages, the others in the town or out of it as before.
+/// do: farm people in the villages, the others in the town or out of it as before. Whoever has
+/// come under another town since and still has rooms here is counted there and not here.
 pub(crate) fn housed(me: &Towns, look: &Look, today: &Today, id: TownId, lets: &[Let]) -> Housed {
     let t = &me.towns[id];
-    let tenant = |l: &Let| if l.shop { None } else if let Party::Group(g) = look.books.deal(l.deal).from { Some(g) } else { None };
+    let ours = |g: GroupId| look.board.groups.get(g).is_some_and(|l| l.town == id && l.gone.is_none());
+    let tenant = |l: &Let| if l.shop { None } else if let Party::Group(g) = look.books.deal(l.deal).from { Some(g).filter(|g| ours(*g)) } else { None };
     let mut rooms: BTreeMap<GroupId, f64> = BTreeMap::new();
     for l in lets { if let Some(g) = tenant(l) { *rooms.entry(g).or_default() += l.rooms as f64; } }
 
     let heads = |g: GroupId| look.board.groups.get(g).map_or(0.0, |l| (l.women + l.men + l.children) as f64);
-    let mut inside = 0.0;
+    let kind = |g: GroupId| look.board.groups[g].lives_on as usize;
+    // Everybody of each kind, and those of them who live out there.
+    let (mut all, mut outside) = ([0.0f64; 6], [0.0f64; 6]);
     let mut out: BTreeMap<VillageId, f64> = BTreeMap::new();
     for l in lets {
         let Some(g) = tenant(l) else { continue };
+        let Some(v) = me.streets.get(l.street).and_then(|a| a.as_ref()).and_then(|a| a.village) else { continue };
         let n = heads(g) * l.rooms as f64 / rooms[&g].max(1.0e-9);
-        match me.streets.get(l.street).and_then(|a| a.as_ref()).and_then(|a| a.village) {
-            Some(v) => *out.entry(v).or_default() += n,
-            None => inside += n,
-        }
+        *out.entry(v).or_default() += n;
+        outside[kind(g)] += n;
     }
-    let (mut all, mut farmers, mut others, mut not_farmers) = (0.0, 0.0, 0.0, 0.0);
+    let before = today.out.get(id.index()).copied().unwrap_or(t.out);
+    let mut roofless = 0.0;
     for g in today.groups_of(id) {
-        let (n, farm) = (heads(g), look.board.groups[g].lives_on == LivesOn::Land);
-        all += n;
-        if !farm { not_farmers += n; }
+        let (n, k) = (heads(g), kind(g));
+        all[k] += n;
         if rooms.contains_key(&g) { continue; }
-        if farm { farmers += n } else { others += n }
+        let share = if k == LivesOn::Land as usize { 1.0 } else { before[k] as f64 };
+        outside[k] += n * share;
+        roofless += n * share;
     }
-    if all <= 0.0 { return Housed { inside: t.inside, villages: Vec::new() }; }
-    let of_others = if not_farmers > 0.0 { (t.inside as f64 * all / not_farmers).min(1.0) } else { 0.0 };
-    inside += others * of_others;
-    let roofless = farmers + others * (1.0 - of_others);
     let here: Vec<VillageId> = me.villages_of(id).collect();
     if roofless > 0.0 {
         let known: f64 = here.iter().map(|v| me.villages[*v].people as f64 + 1.0).sum();
         for v in &here { *out.entry(*v).or_default() += roofless * (me.villages[*v].people as f64 + 1.0) / known.max(1.0); }
     }
     let villages = here.into_iter().map(|v| (v, out.get(&v).copied().unwrap_or(0.0).round() as u32)).collect();
-    Housed { inside: (inside / all).min(1.0) as f32, villages }
+    let mut shares = before;
+    for k in 0..6 { if all[k] > 0.0 { shares[k] = (outside[k] / all[k]).min(1.0) as f32; } }
+    Housed { out: shares, villages }
 }
 
 impl Towns {
+    /// Carts have a place to stop in every village. Asked for once, when it begins.
+    pub(crate) fn onto_the_ways(&mut self, tray: &mut Tray) {
+        for (id, v) in self.villages.iter_mut().filter(|(_, v)| !v.on_the_ways && v.stands()) {
+            v.on_the_ways = true;
+            tray.way(Party::Nobody, NO_ANSWER, WayAct::Node { at: v.at, what: NodeWhat::Village(id) });
+        }
+    }
+
     /// The villages on a town's land, in the order of their ids.
     pub(crate) fn villages_of(&self, town: TownId) -> impl Iterator<Item = VillageId> + '_ {
         self.villages.iter().filter(move |(_, v)| v.stands() && self.sells.get(v.tract).copied().flatten() == Some(town)).map(|x| x.0)
@@ -150,7 +173,7 @@ impl Towns {
         let tract = look.land.tract_at(at)?;
         let key = key_of_village(look.land.tracts[tract].key, at);
         let name = name::name(look.land, at, &|n| self.villages.iter().any(|(_, v)| v.name == n), look.chance.who(key));
-        Some(self.villages.add(Village { key, name, at, tract, began: look.day, gone: None, market: None, raised: 0, streets: Vec::new(), people: 0 }))
+        Some(self.villages.add(Village { key, name, at, tract, began: look.day, gone: None, market: None, raised: 0, streets: Vec::new(), people: 0, saves: 0.0, keep: 0.0, on_the_ways: false }))
     }
 
     /// The village that a new street out in the fields belongs to: the nearest, or one that
@@ -163,7 +186,7 @@ impl Towns {
     /// A village is given a market: a point on the roads, a council if it is a full one, and
     /// the land that has it nearer here. The people on that land come along; others come if
     /// they like it. Name and streets are there already.
-    pub(crate) fn raise(&mut self, look: &Look, site: Site, tray: &mut Tray) -> TownId {
+    pub(crate) fn raise(&mut self, look: &Look, today: &Today, site: Site, tray: &mut Tray) -> TownId {
         let land = look.land;
         let v = &self.villages[site.village];
         let (at, name, times, lanes, people) = (v.at, v.name.clone(), v.raised, v.streets.clone(), v.people);
@@ -184,11 +207,12 @@ impl Towns {
             let from = self.sells[t];
             self.move_tract(land, t, id, tray);
             tray.call(Call::District { tract: t, from, to: id });
-            round += look.board.tracts.get(t).map_or(0.0, |l| l.hands as f64) * look.given(&HEADS_A_HAND);
+            round += today.live.get(t).map_or(0.0, |l| (l[0] + l[1]) as f64);
         }
         self.walk_about(land);
-        // Until its first market day in rooms, when its people are counted.
-        self.towns[id].inside = (people as f64 / (round + people as f64).max(1.0)) as f32;
+        // Those of the village itself, who are among those of the land, are the first of its own
+        // streets. On its first market day for rooms they are counted.
+        self.towns[id].inside = (people as f64 / f64::max(round, 1.0)).min(1.0) as f32;
 
         // The cottages by the shaft and the inn at the ford are the town's now.
         for s in &lanes {

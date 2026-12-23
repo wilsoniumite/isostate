@@ -23,6 +23,7 @@ impl NodeWhat {
     pub fn word(self) -> Word {
         Word::new(match self {
             NodeWhat::Town(_) => "ways.node.town",
+            NodeWhat::Village(_) => "ways.node.village",
             NodeWhat::Gate(_) => "ways.node.gate",
             NodeWhat::Junction => "ways.node.junction",
             NodeWhat::Ford => "ways.node.ford",

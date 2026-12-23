@@ -237,6 +237,7 @@ fn places(eye: &Eye, home: &Place, good: GoodId) -> Vec<Place> {
     }
     if look.facts.find.made_by[good].iter().any(|r| look.facts.recipes[*r].digs.is_none() && plant_of(look, *r).is_some()) {
         out.push(home.clone());
+        out.extend(villages(look, home.town, luck));
         if look.facts.goods[good].travels != facts::Travels::Never {
             // Where what goes into it is for sale is a likelier place than any other.
             let main = look.facts.find.made_by[good].iter().filter_map(|r| look.facts.recipes[*r].takes.first()).map(|t| t.0).next();
@@ -247,6 +248,22 @@ fn places(eye: &Eye, home: &Place, good: GoodId) -> Vec<Place> {
         }
     }
     out
+}
+
+/// Two of the town's villages: the one with the best stream to turn a wheel, and any other,
+/// the larger the likelier. There the ground costs what a field does, and corn, wood and wool
+/// lie in the barns next door.
+fn villages(look: &Look, town: TownId, luck: Chance) -> Vec<Place> {
+    let mut best: Option<(f64, VillageId)> = None;
+    let mut some: Vec<(VillageId, f64)> = Vec::new();
+    for (id, v) in look.board.villages_alive().filter(|(_, v)| v.town == Some(town) && v.people > 0) {
+        some.push((id, v.people as f64));
+        let kw = look.land.tracts.get(v.tract).and_then(|t| t.river).map_or(0.0, |r| crate::water::one_more(look, r));
+        if kw > 0.0 && best.is_none_or(|b| kw > b.0) { best = Some((kw, id)); }
+    }
+    let weights: Vec<f64> = some.iter().map(|s| s.1).collect();
+    let other = luck.why("which village").pick(&weights).map(|n| some[n].0).filter(|v| best.is_none_or(|b| b.1 != *v));
+    best.map(|b| b.1).into_iter().chain(other).filter_map(|v| Place::village(look, v)).collect()
 }
 
 /// A quick look at a few ways: the cost of a measure in a plant of ordinary size, against
@@ -273,7 +290,7 @@ fn first_look(eye: &Eye, place: Place, buyers: Buyers, good: GoodId, out: &mut V
         let room = buyers.room(best * 0.9).max(0.0) * 12.0;
         let size = (room / (r.runs_a_year * r.makes[0].1)).clamp(b.sizes[0].max(1e-6), b.sizes[1].max(b.sizes[0]).max(1e-6));
         let Some(run) = run_of(look, place.town, recipe, size, r.runs_a_year * size * look.given(&USE), None, None, eye.mind.patience, place.river_kw, false) else { continue };
-        let each = run.each + place.cart * load_each(look, recipe);
+        let each = run.each + place.cart * load_each(look, place.town, place.at, recipe);
         let gain = (best - each) * room.min(r.runs_a_year * r.makes[0].1 * size);
         if gain > 0.0 { out.push((gain, place.clone(), buyers.clone(), recipe, build)); }
     }

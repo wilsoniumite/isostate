@@ -1,4 +1,4 @@
-//! The roads of the old country. On the first day there are towns and people who have
+//! The roads and lanes of the old country. On the first day there are towns and people who have
 //! traded for centuries, and their carts have worn dirt roads between them. Nobody ever
 //! paid for these, and nobody keeps them but the wheels.
 
@@ -10,7 +10,12 @@ use base::*;
 use board::{Look, Tray};
 use facts::Medium;
 use rayon::prelude::*;
-use ways::{NodeWhat, WayAct};
+use std::collections::BTreeMap;
+use ways::{LinePlan, NodeWhat, WayAct};
+
+/// What a village lane leads to at the most, in metres. Whoever lives further from anybody goes
+/// over the open country.
+const LANE_M: f64 = 15_000.0;
 
 /// Neighbours further apart than this, in metres, had no road of their own.
 const FAR_M: f64 = 90_000.0;
@@ -23,6 +28,8 @@ impl Building {
         let towns: Vec<(TownId, Spot, NodeId)> = look.board.towns_alive().map(|(id, t)| (id, t.middle, t.node)).collect();
         if (towns.len() as u32) < self.old_towns { return; }
         self.old_towns = 0;
+        // The lanes come when these roads lie there and can be joined.
+        self.lanes_from = look.day + 2;
         let is_road = |l: &LinkId| {
             let l = &look.ways.links[*l];
             l.closed.is_none() && look.facts.way_kinds.get(l.kind).is_some_and(|k| k.medium == Medium::Road)
@@ -63,6 +70,50 @@ impl Building {
             if let Some((_, node, _)) = landing {
                 if prices::stands(look, *id) { self.join(look.day, Place::Town(*id), Place::Node(node), 1.0); }
             }
+        }
+    }
+
+    /// The lane from each village to the next one on its way to market, or to the town itself.
+    /// All of them together are a tree that has its root in the market place, so every farm
+    /// cart comes along where others go too. A village that begins later wears one likewise.
+    ///
+    /// Nobody pays for a lane, and it lasts as long as somebody goes there.
+    pub(crate) fn village_lanes(&mut self, look: &Look, tray: &mut Tray) {
+        let villages = &look.board.villages;
+        if self.old_towns > 0 || look.day < self.lanes_from || self.lanes_to as usize >= villages.len() { return; }
+        let mut node: BTreeMap<VillageId, NodeId> = BTreeMap::new();
+        for (id, n) in look.ways.nodes.iter() { if let (NodeWhat::Village(v), None) = (n.what, n.gone) { node.insert(v, id); } }
+        // The villages of each town by how far they are from it, the town before them all.
+        let mut of_town: BTreeMap<TownId, Vec<(f64, Spot, NodeId)>> = BTreeMap::new();
+        for (id, t) in look.board.towns_alive() { of_town.insert(id, vec![(0.0, t.middle, t.node)]); }
+        for (id, v) in look.board.villages_alive() {
+            let (Some(n), Some(t)) = (node.get(&id), v.town) else { continue };
+            if let Some(list) = of_town.get_mut(&t) { let far = v.at.far(list[0].1); list.push((far, v.at, *n)); }
+        }
+        let new: Vec<(VillageId, NodeId)> = (self.lanes_to as usize..villages.len()).map(VillageId::new).filter_map(|v| Some((v, *node.get(&v)?))).collect();
+        // One whose place on the ways is asked for today gets its lane tomorrow.
+        let waits = (self.lanes_to as usize..villages.len()).map(VillageId::new).find(|v| villages[*v].stands() && !node.contains_key(v) && look.day - villages[*v].began < 7 && look.day > villages[*v].began);
+        self.lanes_to = waits.map_or(villages.len() as u32, |v| v.0);
+        let lanes: Vec<Option<(LinePlan, [NodeId; 2])>> = new
+            .par_iter()
+            .filter(|(v, _)| v.0 < self.lanes_to && villages[*v].stands())
+            .map(|(v, n)| {
+                let v = &villages[*v];
+                let list = of_town.get(&v.town?)?;
+                let own = v.at.far(list[0].1);
+                // The nearest that brings one on: at least half of the way there is a way less.
+                let next = list
+                    .iter()
+                    .filter(|(far, at, _)| *at != v.at && own - far >= 0.5 * v.at.far(*at))
+                    .map(|(_, at, n)| (v.at.far(*at), *n, *at))
+                    .min_by(|a, b| a.0.total_cmp(&b.0).then(a.1.cmp(&b.1)))?;
+                if next.0 > LANE_M || next.1 == *n { return None; }
+                let _step = watch!("act/building/lanes to the villages/one of them");
+                Some((track(look, v.at, next.2)?, [*n, next.1]))
+            })
+            .collect();
+        for (plan, ends) in lanes.into_iter().flatten() {
+            tray.way(SELF, tag::OTHER, WayAct::Open { plan: Box::new(plan), ends, owner: Party::Nobody, lanes: 1 });
         }
     }
 }

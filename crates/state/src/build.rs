@@ -19,11 +19,12 @@ use crate::{
     hall::{Hall, Place, Wish, Wished},
     laws::InForce,
     services::{self, SERVICES, Service, Size},
-    slips::{Asked, Slips},
+    slips::Asked,
 };
 use base::*;
 use board::{Call, Look, Plan, ProjectWhat, Tray};
 use land::{GroundAct, Plot, PlotWant, SiteUse};
+use rayon::prelude::*;
 use serde::{Deserialize, Serialize};
 
 /// Pounds a year that a bill of public money comes to: waiting, and paying it back.
@@ -331,6 +332,37 @@ pub(crate) fn of_old(state: &mut State, look: &Look, tray: &mut Tray, old: &OfOl
         let tag = state.slips.write(look.day, Asked::Ground { whose: old.whose, build, size, built });
         let act = GroundAct::Take { holder: old.whose, what: SiteUse::Public(build), edge: plot.edge, gate: plot.gate, level_m: plot.work.level_m, town };
         tray.ground(old.whose, tag, act);
+    }
+}
+
+/// A church in every village of the old country where some hundreds live. They have stood for
+/// centuries and belong to the council, who is the parish as well: the menders ask it for their
+/// keep. They are no part of what it plans for the town.
+pub(crate) fn village_churches(state: &mut State, look: &Look, tray: &mut Tray) {
+    let Some((service, build)) = Service::find("church").map(|n| &SERVICES[n]).and_then(|s| Some((s, look.facts.build(s.build)?))) else { return };
+    let b = &look.facts.builds[build];
+    let Size::Heads(seats) = service.size else { return };
+    let from = look.given(&CHURCH_FROM);
+    let villages: Vec<(TownId, &board::VillageLine)> = look
+        .board
+        .villages_alive()
+        .filter(|(_, v)| v.people as f64 >= from)
+        .filter_map(|(_, v)| Some((v.town.filter(|t| look.board.towns.get(*t).is_some_and(|t| t.is_town()))?, v)))
+        .collect();
+    let plots: Vec<Option<Plot>> = villages
+        .par_iter()
+        .map(|(town, v)| {
+            let size = (look.given(seats) * v.people as f64 / 1000.0 / b.rooms.max(1.0)).clamp(b.sizes[0], b.sizes[1]);
+            let want = plot_want(b, size, look.given(&LOOKS_WITHIN) / 2.0, Party::Council(*town));
+            let plots = plots_near(look, v.at, &want, look.luck(v.key, "where the church stands"));
+            plots.into_iter().min_by(|a, b| a.gate.far(v.at).total_cmp(&b.gate.far(v.at)).then(a.gate.cmp(&b.gate)))
+        })
+        .collect();
+    for ((town, v), plot) in villages.iter().zip(plots) {
+        let Some(plot) = plot else { continue };
+        let built = look.chance.who(v.key).why("when its church was built").between(1100.0, look.day.year() as f64) as i16;
+        let tag = state.slips.write(look.day, Asked::Church { build, built });
+        tray.ground(Party::Council(*town), tag, GroundAct::Take { holder: Party::Council(*town), what: SiteUse::Public(build), edge: plot.edge, gate: plot.gate, level_m: plot.work.level_m, town: Some(*town) });
     }
 }
 

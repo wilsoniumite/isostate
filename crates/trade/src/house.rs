@@ -16,8 +16,9 @@ use serde::{Deserialize, Serialize};
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub(crate) enum Seat { House(u32), Carrier(u32) }
 
-/// The tag on a carrier's week, whose answer matters. Everything below is the number of a trip.
-pub(crate) const RUN: u32 = u32::MAX;
+/// The tags on a carrier's week, whose answers matter: from here on, one for each kind of way.
+/// Everything below is the number of a trip.
+pub(crate) const RUN: u32 = u32::MAX - 255;
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub(crate) struct House {

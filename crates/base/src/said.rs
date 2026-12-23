@@ -99,6 +99,7 @@ pub enum Arg {
     WayKind(WayKindId),
     Ware(WareId),
     Town(TownId),
+    Village(VillageId),
     Tract(TractId),
     Site(SiteId),
     Bed(BedId),

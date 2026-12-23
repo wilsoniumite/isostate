@@ -226,8 +226,10 @@ fn look_for(w: &Ways, land: &Land, all: &Catalogue, ask: &LineAsk, prices: &dyn 
     if far < 1.0 { return None; }
     let bill = Bill::new(all, ask, prices)?;
     let relief = w.relief(land);
-    // As fine as such a way can bend, and no finer than the length of the line deserves.
-    let finest = (0.5 * bill.tightest).max((far / 200.0).clamp(12.0, 120.0)).min(far / 3.0);
+    // As fine as such a way can bend, and no finer than the length of the line deserves. Nobody
+    // sets out with a chain what carts wear for themselves: they turn off a furlong before.
+    let deserves = far / if kind.worn { 60.0 } else { 200.0 };
+    let finest = (0.5 * bill.tightest).max(deserves.clamp(12.0, 120.0)).min(far / 3.0);
     let around = Bounds::of(&[ask.from, ask.to]).grown(search::country(far) / 2.0);
     let mut c = Case {
         ways: w,
