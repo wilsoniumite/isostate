@@ -1,5 +1,7 @@
 //! What is given about building, keeping up, and the companies that lay ways.
 
+pub use cost::given::{DRY_DAYS, TOWN_TRIPS, WALKS_KMH};
+
 base::givens! { pub GIVENS:
     // At work. Days in a week are the books' to say, and hours in a year `cost`'s.
     /// How long hands are taken on for.
@@ -165,8 +167,6 @@ base::givens! { pub GIVENS:
     // Water for canals
     /// Water let down each time a boat passes a lock.
     LOCKFUL_M3 = 280.0, "m3", WorkedOut, "a chamber of 25 by 4.5 m and a rise of 2.5 m";
-    /// Days in a year when the streams at the top give nothing to spare.
-    DRY_DAYS = 100.0, "days", Unchecked, "from memory: canals of the English midlands stored for some three to four months";
 
     // Pipes and wires in the streets
     /// Grown people to a home: two and two, and some alone.
@@ -191,8 +191,6 @@ base::givens! { pub GIVENS:
     // Trams
     /// How far people walk to a tram.
     TRAM_NEAR_M = 450.0, "m", Unchecked, "five or six minutes, as planners reckon";
-    /// Journeys a day within the town for each head, one way.
-    TRAM_JOURNEYS = 1.6, "a day", WorkedOut, "towns::TOWN_TRIPS, 300 days a year there and back";
     /// The most of those who live near a line and far out who take it.
     TRAM_MOST = 0.6, "share", Chosen, "a guess: the rest walk to save the penny, or work round the corner";
     /// Nearer to the middle than this everybody walks, and further out than that as many ride as ever will.
@@ -202,8 +200,6 @@ base::givens! { pub GIVENS:
     TRAM_FARE = 0.5, "share", Chosen, "a guess: half for the council, half for the rider, when the carriers have been paid for the car";
     /// The shortest line that is worth laying.
     TRAM_LEAST_M = 1200.0, "m", Chosen, "a quarter of an hour on foot";
-    /// How fast people walk in a street.
-    WALKS_KMH = 4.3, "km/h", Unchecked, "as in towns";
 
     // Walls along rivers
     /// Years over which people spread what a flood has cost, and after which they begin to forget it.

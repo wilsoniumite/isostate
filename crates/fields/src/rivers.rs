@@ -129,6 +129,7 @@ pub fn day(f: &mut Fields, look: &Look, sky: &Sky, tray: &mut Tray) {
     f.runs.resize(many, 1.0);
     let storms = storms(look, f.lay.skies.len());
     let (warmth, melts, snow_mm, holds, ground) = (look.given(&SKY_WARMTH) as f32, look.given(&SNOW_MELTS) as f32, look.given(&SNOW_MM) as f32, look.given(&WOOD_HOLDS) as f32, look.given(&FROM_THE_GROUND));
+    let (dried, cool, melt_runs) = (look.given(&SUMMER_DRIES) as f32, look.given(&COOL_RUNS), look.given(&MELT_RUNS) as f32);
 
     // What runs off each tract today, in square metres times mm.
     let lay = &f.lay;
@@ -145,10 +146,10 @@ pub fn day(f: &mut Fields, look: &Look, sky: &Sky, tray: &mut Tray) {
             let mm = sky.of_month(&lay.rain[i]) * (1.0 + p.swing * strays).max(0.05) * storm / 30.4;
             // What freezes stays where it fell. In summer most of it goes back into the sky.
             if c < 0.0 { return 0.0; }
-            let dries = 1.0 - 0.6 * ((c - 5.0) / 20.0).clamp(0.0, 1.0);
+            let dries = 1.0 - dried * ((c - 5.0) / 20.0).clamp(0.0, 1.0);
             let woods = if farms[i].area_ha > 0.0 { (grounds[i][WOOD] + grounds[i][PLANTED]) / farms[i].area_ha } else { 0.0 };
-            let rain = mm as f64 * runs * (dries * (1.0 - holds * woods.min(1.0))) as f64 * 1.3;
-            let melt = lives[i].snow.min(c * melts) * snow_mm * 0.8;
+            let rain = mm as f64 * runs * (dries * (1.0 - holds * woods.min(1.0))) as f64 * cool;
+            let melt = lives[i].snow.min(c * melts) * snow_mm * melt_runs;
             (rain + melt as f64) * farms[i].area_ha as f64 * 10_000.0
         })
         .collect();
@@ -272,7 +273,7 @@ pub fn let_down(f: &mut Fields, look: &Look) {
     if look.board.dams.is_empty() { return; }
     f.lay.kept_m3_s.resize(look.land.reaches.len(), 0.0);
     for d in &look.board.dams {
-        let a_second = d.m3 / (look.given(&DRY_SEASON) as f32 * 86_400.0);
+        let a_second = d.m3 / (look.given(&cost::given::DRY_DAYS) as f32 * 86_400.0);
         let mut at = Some(d.reach);
         for _ in 0..look.land.reaches.len() {
             let Some(r) = at.and_then(|r| look.land.reaches.get(r).map(|x| (r, x))) else { break };

@@ -35,7 +35,7 @@ fn deep(look: &Look, r: &land::Reach, at: Spot, rise_m: f64) -> Option<(f64, f64
     let bank = spot.toward(at, ((r.bed_m() as f64 / 2.0 + 4.0) / far.max(1.0)).min(1.0));
     let deep = look.land.height(bank) as f64 + rise_m - look.land.height(at) as f64;
     // A long way over flat ground takes something off as well.
-    let deep = deep.min(rise_m) - far * 0.0002;
+    let deep = deep.min(rise_m) - far * look.given(&FLOOD_FALLS);
     if deep <= 0.0 { return None; }
     let ahead = r.line.at((along + 5.0).min(r.line.length_m())).map_or(spot, |a| a.0);
     let side = (ahead.x as f64 - spot.x as f64) * (at.y as f64 - spot.y as f64) - (ahead.y as f64 - spot.y as f64) * (at.x as f64 - spot.x as f64);

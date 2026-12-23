@@ -11,19 +11,11 @@ use cost::{DamFor, lake};
 use land::{GroundWork, Plot, SiteUse};
 use ways::LinePlan;
 
-/// How much of a build a dam is: a lake is counted by what it holds, a power dam by its
-/// river and its fall.
+/// How much of a build a dam with a lake is: it is counted by what it holds. A power dam is a works
+/// (`cost::dam_kw`), and its lake stands behind that.
 pub fn dam_size(look: &Look, build: BuildId, reach: ReachId, along_m: f64, high_m: f64) -> Option<f64> {
-    let b = look.facts.builds.get(build)?;
-    let size = if b.kind == BuildKind::Public {
-        lake(look.land, reach, Some(along_m), high_m)?.m3 / 1_000_000.0
-    } else {
-        // Size 1 is ten megawatts. A cubic metre a second falling a metre gives 9.8 kW, and
-        // turbines keep some nine tenths of it; gravity is the planet's own.
-        let r = look.land.reaches.get(reach)?;
-        let flow = r.flow.iter().map(|f| *f as f64).sum::<f64>() / 12.0;
-        flow * high_m * 9.81 * look.facts.gravity.max(0.01) * 0.9 / 10_000.0
-    };
+    if look.facts.builds.get(build)?.kind != BuildKind::Public { return None; }
+    let size = lake(look.land, reach, Some(along_m), high_m)?.m3 / 1_000_000.0;
     (size > 0.0).then_some(size)
 }
 

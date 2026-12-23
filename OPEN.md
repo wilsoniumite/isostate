@@ -99,9 +99,6 @@ What each mender said of their own work, before anything had been run. Check in 
 * What a flooded hectare was worth is read from what its farmer last reckoned to sell from it. On planet 1
   that came to some pounds in most years and to 2,000 pounds a hectare in 1759: some price had run away,
   and floods then look dearer than they are.
-* A wall guards the low streets on one side of a river, the side where more houses stand.
-* `building::DRY_DAYS` and `fields::DRY_SEASON` are one number in two crates, and so are the walking pace
-  of `towns` and `building`.
 
 **what only works together, and what councils and laws do** (23 December 2026)
 * A founder thinks of two halves and never of three. A wireless wants a set, a broadcast and

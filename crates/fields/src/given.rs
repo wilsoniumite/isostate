@@ -32,6 +32,13 @@ base::givens! { pub GIVENS:
     STORMS = 0.8, "ratio", Unchecked, "from memory of daily records: the wettest week of a usual year brings four to five times an even share";
     /// Of the rain on open ground in a cool month, what runs off within days.
     RUNS_OFF = 0.35, "share", Unchecked, "from memory of gauged English and German rivers, a third to a half over the year";
+    /// Of what would run off in a cool month, what the sky takes back at 25 degrees; it begins at five.
+    SUMMER_DRIES = 0.6, "share", Unchecked, "from memory: English rivers carry a third in August of what they carry in January, on as much rain";
+    /// How much more than its mean over the year runs off in a cool month, so that the year comes out
+    /// at RUNS_OFF.
+    COOL_RUNS = 1.3, "ratio", WorkedOut, "one over the mean of what is left at the warmths of a mild year, five to eighteen degrees";
+    /// Of melting snow, what runs off.
+    MELT_RUNS = 0.8, "share", Chosen, "a guess: the ground below is frozen or full";
     /// Of that, what a wood holds back.
     WOOD_HOLDS = 0.5, "share", Unchecked, "from memory of pairs of valleys of which one was felled: the peaks rose by a third to a half";
     /// Of what a river carries in a usual year, the part that comes evenly out of the ground.
@@ -52,8 +59,6 @@ base::givens! { pub GIVENS:
     SILT_KG = 12.0, "kg/ha", Unchecked, "from memory of the Nile, a tonne of mud to a hectare for each millimetre";
     /// Of the food in the barns of flooded farms, what gets wet.
     BARNS_LOW = 0.15, "share", Chosen, "a guess: a barn stands on the highest corner of the farm";
-    /// Days in which ditches run on what a lake has kept.
-    DRY_SEASON = 100.0, "days", Unchecked, "from memory: May to August; the same as building::DRY_DAYS";
     /// How much higher the water stands below a stretch that is walled in from end to end.
     PUSHED_ON = 0.5, "share", Chosen, "design page 4: the river runs higher past the next town; how much is a guess";
     /// What is left of that one stretch further down.

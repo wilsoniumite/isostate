@@ -55,7 +55,7 @@ fn lives(look: &Look, town: TownId) -> Vec<Lives> {
 
 /// Who would ride: of those near the line, the more the further out they live.
 fn rides(look: &Look, lives: &[Lives], line: &Line, long_m: f64, from_first: bool, heads: f64) -> Rides {
-    let (walks_to, a_day) = (look.given(&given::TRAM_NEAR_M), look.given(&given::TRAM_JOURNEYS));
+    let (walks_to, a_day) = (look.given(&given::TRAM_NEAR_M), 2.0 * look.given(&given::TOWN_TRIPS) / calendar::DAYS_IN_YEAR as f64);
     let mut out = Rides::default();
     for l in lives {
         let Some((_, along, _)) = line.nearest_within(l.at, walks_to) else { continue };
