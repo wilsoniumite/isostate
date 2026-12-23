@@ -8,7 +8,8 @@ year = 1709
 craft = "iron"
 wikipedia = "Blast furnace"
 mark = "unchecked"
-source = "From memory: Darby at Coalbrookdale, 1709."
+marks = { year = "read_before" }
+source = "From memory: Darby at Coalbrookdale, 1709. Year: Darby's furnace at Coalbrookdale, blown in on 10 January 1709, the first coke furnace in Europe to keep working (Wagner, 'Chinese blast furnaces from the 10th to the 14th century', Historical Metallurgy (2003); King, 'The choice of fuel in the eighteenth-century iron industry', Economic History Review (2011))"
 
 [[idea]]
 key = "zinc_condenser"
@@ -26,7 +27,8 @@ year = 1740
 craft = "steel"
 wikipedia = "Crucible steel"
 mark = "unchecked"
-source = "From memory: Huntsman near Sheffield, about 1740."
+marks = { year = "read_before" }
+source = "From memory: Huntsman near Sheffield, about 1740. Year: Benjamin Huntsman's steel, poured from the pot into moulds near Sheffield about 1740, with no year of success on record (Barraclough, 'The development of early steelmaking processes', PhD thesis, Sheffield (1981); Feuerbach, Merkel and Griffiths, 'Production of crucible steel by co-fusion', MRS Proceedings (1996))"
 
 [[idea]]
 key = "iron_bridge"
@@ -59,7 +61,8 @@ in_use = [["wrought_iron"]]
 craft = "iron"
 wikipedia = "Rolling (metalworking)"
 mark = "unchecked"
-source = "From memory: Grooved rolls by Cort 1783, rolled rails by Birkinshaw 1820."
+marks = { year = "read_before" }
+source = "From memory: Grooved rolls by Cort 1783, rolled rails by Birkinshaw 1820. Year: John Birkinshaw's patent of 23 October 1820 for wrought-iron rails rolled in 15 ft lengths at Bedlington (Cort's grooved rolls of 1783 rolled bar iron, not rails) (Wikipedia, 'John Birkinshaw'; Grace's Guide, 'Henry Cort')"
 
 [[idea]]
 key = "hot_blast"
@@ -70,18 +73,20 @@ in_use = [["cast_iron"]]
 craft = "iron"
 wikipedia = "Hot blast"
 mark = "unchecked"
-source = "From memory: Neilson, 1828."
+marks = { year = "read_before" }
+source = "From memory: Neilson, 1828. Year: the first full-scale hot-blast apparatus on a blast furnace, at Dunlop's Clyde Iron Works early in 1829, after Neilson's patents of 1828 (Miller, 'Of patents, principles, and the construction of heroic invention', Proceedings of the American Philosophical Society (2016))"
 
 [[idea]]
 key = "cheap_steel"
 branch = "metal"
-year = 1856
+year = 1858
 after = ["crucible_steel"]
 in_use = [["cast_iron"]]
 craft = "steel"
 wikipedia = "Bessemer process"
 mark = "unchecked"
-source = "From memory: Bessemer, 1856."
+marks = { year = "read_before" }
+source = "From memory: Bessemer, 1856. Year: the converter's first steel for use, Göransson's at Edsken, Sweden, in July 1858, and Bessemer's own works at Sheffield that year (Bishop, The Beginnings of Cheap Steel (1959))"
 
 [[idea]]
 key = "open_hearth"

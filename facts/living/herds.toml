@@ -68,11 +68,12 @@ eats_t = 4.4
 grass = 0.65
 young_a_year = 0.5
 grown_years = 4.0
-hours_a_year = 140.0
+hours_a_year = 127.0
 limits = { coldest_month_c = [-28.0, 20.0], warmest_month_c = [9.0, 32.0], warm_months = 2.0, rain_mm = [200.0, 2500.0], driest_months = 7.0, wetness = [0.03, 0.75], steepest = 0.5 }
 walks_km = 35.0
 mark = "unchecked"
-source = "A mare in two has a foal; a working horse needs a third of its feed as oats or beans. The carcass is boiled for the dogs, counted dry. From memory"
+marks = { hours_a_year = "read_before" }
+source = "A mare in two has a foal; a working horse needs a third of its feed as oats or beans. The carcass is boiled for the dogs, counted dry. From memory. Hours: feeding, care and cleaning on 27 farms of New York in 1911 to 1914 (USDA Bulletin 560, table 7)"
 
 [[herd]]
 key = "sheep"
@@ -201,7 +202,7 @@ source = "One is a hive in straw or a log. Eight kilograms of honey counted as t
 #
 # does_hours  hours of the hand work in crops.toml that one hour of the machine does.
 # burns       by the hour. A beast at work eats all year for its working hours, and wears
-#             out: a horse 2,200 hours a year for twelve years, an ox 1,200 hours a year for
+#             out: a farm horse 1,020 hours a year for twelve years, an ox 1,200 hours a year for
 #             six and is then sold fat, so only half of it is lost.
 # minding     everybody who walks with it.
 
@@ -262,10 +263,11 @@ share = 0.95
 does_hours = 7.5
 minding = { tending = 1.2 }
 life_hours = 9000.0
-burns = { hay = 0.0027, oats = 0.0014, horses = 0.00008 }
+burns = { hay = 0.0058, oats = 0.0024, horses = 0.00016 }
 upkeep_share = 0.6
 mark = "unchecked"
-source = "Two horses and one man an acre a day at each ploughing, 45 hours a hectare with the harrow. From memory"
+marks = { "burns.hay" = "read_before", "burns.oats" = "read_before" }
+source = "Two horses and one man an acre a day at each ploughing, 45 hours a hectare with the harrow. From memory. Feed and wear: 316 horses on 27 farms of New York in 1911 to 1914 worked 1,020 hours a year each and ate 3.28 short tons of hay and 2,691 lb of grain (USDA Bulletin 560, tables 3, 4 and 13); they last twelve years, from memory"
 
 [[helper]]
 key = "tractor"
@@ -343,11 +345,12 @@ share = 0.9
 does_hours = 10.0
 minding = { tending = 1.6 }
 life_hours = 4000.0
-burns = { hay = 0.0014, oats = 0.0007, horses = 0.00004 }
+burns = { hay = 0.0029, oats = 0.0012, horses = 8.2e-05 }
 upkeep_share = 0.6
 knows = ["seed_drill"]
 mark = "unchecked"
-source = "SOW. A horse, a man and often a boy, a third of a hectare an hour. Its larger gain is in seed saved and rows that can be hoed. From memory"
+marks = { "burns.hay" = "read_before", "burns.oats" = "read_before" }
+source = "SOW. A horse, a man and often a boy, a third of a hectare an hour. Its larger gain is in seed saved and rows that can be hoed. From memory. Feed and wear of one horse, as said at `horse_team`"
 
 [[helper]]
 key = "horse_hoe"
@@ -359,11 +362,12 @@ share = 0.65
 does_hours = 8.0
 minding = { tending = 1.3 }
 life_hours = 6000.0
-burns = { hay = 0.0014, oats = 0.0007, horses = 0.00004 }
+burns = { hay = 0.0029, oats = 0.0012, horses = 8.2e-05 }
 upkeep_share = 0.6
 knows = ["seed_drill"]
 mark = "unchecked"
-source = "WEED, between rows that a drill has made: turnips, beet, maize, potatoes. The hoe is a light plough. From memory"
+marks = { "burns.hay" = "read_before", "burns.oats" = "read_before" }
+source = "WEED, between rows that a drill has made: turnips, beet, maize, potatoes. The hoe is a light plough. From memory. Feed and wear of one horse, as said at `horse_team`"
 
 [[helper]]
 key = "tractor_rows"
@@ -424,11 +428,12 @@ share = 0.75
 does_hours = 34.0
 minding = { tending = 5.5 }
 life_hours = 3000.0
-burns = { hay = 0.0027, oats = 0.0014, horses = 0.00008 }
+burns = { hay = 0.0058, oats = 0.0024, horses = 0.00016 }
 upkeep_share = 0.6
 knows = ["reaper"]
 mark = "unchecked"
-source = "REAP, corn only: 0.4 of a hectare an hour, a driver, a raker, and the binders behind. From memory of the 1850s"
+marks = { "burns.hay" = "read_before", "burns.oats" = "read_before" }
+source = "REAP, corn only: 0.4 of a hectare an hour, a driver, a raker, and the binders behind. From memory of the 1850s. Feed and wear of two horses, as said at `horse_team`"
 
 [[helper]]
 key = "self_binder"
@@ -440,11 +445,12 @@ share = 0.85
 does_hours = 42.0
 minding = { tending = 2.2 }
 life_hours = 3500.0
-burns = { hay = 0.004, oats = 0.0021, horses = 0.00012, yarn = 0.0012 }
+burns = { hay = 0.0087, oats = 0.0036, horses = 0.00025, yarn = 0.0012 }
 upkeep_share = 0.8
 knows = ["reaper", "machine_shop", "cheap_steel"]
 mark = "unchecked"
-source = "REAP, corn only: ties its own sheaves with twine, three horses, a driver and a man who sets up the stooks. From memory of about 1880"
+marks = { "burns.hay" = "read_before", "burns.oats" = "read_before" }
+source = "REAP, corn only: ties its own sheaves with twine, three horses, a driver and a man who sets up the stooks. From memory of about 1880. Feed and wear of three horses, as said at `horse_team`"
 
 [[helper]]
 key = "hay_mower"
@@ -456,11 +462,12 @@ share = 0.75
 does_hours = 15.0
 minding = { tending = 1.8 }
 life_hours = 4000.0
-burns = { hay = 0.0027, oats = 0.001, horses = 0.00008 }
+burns = { hay = 0.0058, oats = 0.0017, horses = 0.00016 }
 upkeep_share = 0.6
 knows = ["reaper"]
 mark = "unchecked"
-source = "HAY: mower and horse rake, 0.4 of a hectare an hour for the one and more for the other; the pitching stays. From memory"
+marks = { "burns.hay" = "read_before", "burns.oats" = "read_before" }
+source = "HAY: mower and horse rake, 0.4 of a hectare an hour for the one and more for the other; the pitching stays. From memory. Feed and wear of two horses, as said at `horse_team`"
 
 [[helper]]
 key = "baler"
@@ -554,11 +561,12 @@ share = 0.9
 does_hours = 18.0
 minding = { tending = 5.0 }
 life_hours = 12000.0
-burns = { hay = 0.0054, oats = 0.0028, horses = 0.00016 }
+burns = { hay = 0.0116, oats = 0.0048, horses = 0.00033 }
 upkeep_share = 0.5
 knows = ["threshing_machine"]
 mark = "unchecked"
-source = "THRESH: four horses walking in a ring, a third of a tonne an hour for the 55 hours a tonne of a flail; five people feed it and take away. From memory of about 1800"
+marks = { "burns.hay" = "read_before", "burns.oats" = "read_before" }
+source = "THRESH: four horses walking in a ring, a third of a tonne an hour for the 55 hours a tonne of a flail; five people feed it and take away. From memory of about 1800. Feed and wear of four horses, as said at `horse_team`"
 
 [[helper]]
 key = "threshing_steam"

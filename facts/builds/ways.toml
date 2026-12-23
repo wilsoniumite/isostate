@@ -47,7 +47,7 @@ size_is = "one metre"
 parts = [
   { key = "stone", goods = { building_stone = 1.6, sand_gravel = 0.9 }, grows = "volume", years = 12 },
 ]
-hours = { hauling = 3.6, tending = 0.4 }
+hours = { hauling = 8.1, tending = 0.4 }
 craft = "labourer"
 floor_m2 = 6
 yard_m2 = 0
@@ -58,7 +58,8 @@ sizes = [1, 100000]
 crew = { hauling = 0.12 }
 knows = ["gravel_roads"]
 mark = "unchecked"
-source = "From memory of McAdam: 25 centimetres of stone broken small, five metres wide; a man breaks about a tonne in three hours."
+marks = { hours = "read_before" }
+source = "From memory of McAdam: 25 centimetres of stone broken small, five metres wide. Hours: a man breaks two cubic yards of hard limestone in ten, 4.4 a tonne (H. P. Boulnois, The Municipal and Sanitary Engineer's Handbook, pp. 52 and 57, quoting Codrington), and lays 2.3 tonnes with the shovel in one (W. J. M. Rankine, 1862, art. 194): 7.0 and 1.1"
 
 [[build]]
 key = "sett_metre"
@@ -230,7 +231,8 @@ months = 6
 sizes = [0.4, 12]
 crew = { being_there = 900 }
 mark = "unchecked"
-source = "From memory: a chamber 25 metres by 4.5 that raises a boat two and a half metres."
+marks = { high_m = "read_before" }
+source = "From memory: a chamber 25 metres by 4.5 that raises a boat two and a half metres. Rise: 29 locks for 237 feet at Caen Hill are 2.49 m each (Wikipedia)"
 
 [[build]]
 key = "quay_metre"

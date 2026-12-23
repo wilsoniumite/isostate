@@ -667,14 +667,15 @@ craft = "founder"
 heat_c = 1500
 power_kwh = 95
 plant = "hot_blast_furnace"
-runs_a_year = 10000
+runs_a_year = 3270
 wears = { firebrick = 0.006 }
 water_m3 = 4
 days = 1
 knows = ["hot_blast"]
 joins = true
 mark = "unchecked"
-source = "blast heated to 500 degrees by the gas of the furnace itself; the usual rate from 1850 to 1880"
+marks = { runs_a_year = "read_before" }
+source = "blast heated to 500 degrees by the gas of the furnace itself; the usual rate from 1850 to 1880. Runs: 90 long tons a week from 275 cubic yards in South Wales in the 1850s (W. Truran, The Iron Manufacture of Great Britain, 1863, p. 95), for 150 cubic metres and fifty weeks, which are assumed"
 
 [[recipe]]
 key = "cast_iron.hot_blast_magnetite"
@@ -686,14 +687,15 @@ craft = "founder"
 heat_c = 1500
 power_kwh = 95
 plant = "hot_blast_furnace"
-runs_a_year = 10000
+runs_a_year = 3270
 wears = { firebrick = 0.006 }
 water_m3 = 4
 days = 1
 knows = ["hot_blast"]
 joins = true
 mark = "unchecked"
-source = "as with hematite; richer, but dense and slow to give up its oxygen"
+marks = { runs_a_year = "read_before" }
+source = "as with hematite; richer, but dense and slow to give up its oxygen. Runs: 90 long tons a week from 275 cubic yards in South Wales in the 1850s (W. Truran, The Iron Manufacture of Great Britain, 1863, p. 95), for 150 cubic metres and fifty weeks, which are assumed"
 
 [[recipe]]
 key = "cast_iron.hot_blast_limonite"
@@ -705,14 +707,15 @@ craft = "founder"
 heat_c = 1500
 power_kwh = 95
 plant = "hot_blast_furnace"
-runs_a_year = 10000
+runs_a_year = 3270
 wears = { firebrick = 0.006 }
 water_m3 = 4
 days = 1
 knows = ["hot_blast"]
 joins = true
 mark = "unchecked"
-source = "as with hematite; more ore, flux and slag, and the phosphorus stays in the iron"
+marks = { runs_a_year = "read_before" }
+source = "as with hematite; more ore, flux and slag, and the phosphorus stays in the iron. Runs: 90 long tons a week from 275 cubic yards in South Wales in the 1850s (W. Truran, The Iron Manufacture of Great Britain, 1863, p. 95), for 150 cubic metres and fifty weeks, which are assumed"
 
 [[recipe]]
 key = "cast_iron.hot_blast_siderite"
@@ -724,14 +727,15 @@ craft = "founder"
 heat_c = 1500
 power_kwh = 95
 plant = "hot_blast_furnace"
-runs_a_year = 10000
+runs_a_year = 3270
 wears = { firebrick = 0.006 }
 water_m3 = 4
 days = 1
 knows = ["hot_blast"]
 joins = true
 mark = "unchecked"
-source = "as with hematite; roasted on the way in; more ore, flux and slag, and the phosphorus stays in the iron"
+marks = { runs_a_year = "read_before" }
+source = "as with hematite; roasted on the way in; more ore, flux and slag, and the phosphorus stays in the iron. Runs: 90 long tons a week from 275 cubic yards in South Wales in the 1850s (W. Truran, The Iron Manufacture of Great Britain, 1863, p. 95), for 150 cubic metres and fifty weeks, which are assumed"
 
 [[recipe]]
 key = "cast_iron.driven_hematite"
@@ -933,14 +937,15 @@ craft = "founder"
 heat_c = 1500
 power_kwh = 95
 plant = "hot_blast_furnace"
-runs_a_year = 10000
+runs_a_year = 3270
 wears = { firebrick = 0.006 }
 water_m3 = 4
 days = 1
 knows = ["hot_blast"]
 joins = true
 mark = "unchecked"
-source = "hotter, for two parts of silicon in a hundred, which is what the converter burns"
+marks = { runs_a_year = "read_before" }
+source = "hotter, for two parts of silicon in a hundred, which is what the converter burns. Runs: 90 long tons a week from 275 cubic yards in South Wales in the 1850s (W. Truran, The Iron Manufacture of Great Britain, 1863, p. 95), for 150 cubic metres and fifty weeks, which are assumed"
 
 [[recipe]]
 key = "cast_iron_clean.hot_blast_magnetite"
@@ -952,14 +957,15 @@ craft = "founder"
 heat_c = 1500
 power_kwh = 95
 plant = "hot_blast_furnace"
-runs_a_year = 10000
+runs_a_year = 3270
 wears = { firebrick = 0.006 }
 water_m3 = 4
 days = 1
 knows = ["hot_blast"]
 joins = true
 mark = "unchecked"
-source = "as with hematite, run hot for silicon"
+marks = { runs_a_year = "read_before" }
+source = "as with hematite, run hot for silicon. Runs: 90 long tons a week from 275 cubic yards in South Wales in the 1850s (W. Truran, The Iron Manufacture of Great Britain, 1863, p. 95), for 150 cubic metres and fifty weeks, which are assumed"
 
 [[recipe]]
 key = "cast_iron_clean.driven_hematite"
@@ -1088,37 +1094,39 @@ source = "picked scrap melted with coke in an electric furnace"
 [[recipe]]
 key = "wrought_iron.pit_bloomery"
 makes = { wrought_iron = 1.0 }
-takes = { limonite = 6.0, charcoal = 9.0 }
-hours = { hauling = 300.0, tending = 1500.0, judging = 60.0 }
-moves = [{ tonnes = 17, along_m = 30, up_m = 1 }]
+takes = { limonite = 6.0, charcoal = 14.6 }
+hours = { hauling = 640.0, tending = 3220.0, judging = 130.0 }
+moves = [{ tonnes = 22.6, along_m = 30, up_m = 1 }]
 craft = "smith"
 heat_c = 1250
 at_home = true
 wears = { clay = 0.8 }
 days = 2
 mark = "unchecked"
-source = "bog ore in a clay shaft as high as a man, bellows by foot: two men win some 10 kg of bar from a day's smelt and a day's hammering. Half of the iron stays in the slag"
+marks = { "takes.charcoal" = "read_before", hours = "worked_out" }
+source = "bog ore in a clay shaft as high as a man, bellows by foot: two men win some 10 kg of bar from a day's smelt and a day's hammering. Half of the iron stays in the slag. Hours: two men for two days of ten hours and 10 kg of bar are 4,000 a tonne. A smelt of 1969 in the Weald, with its smithing, came to 15,200, by people who had not done it all their lives (H. Cleere, Wealden Iron Research Group; the crew of three is assumed). Charcoal: 14.6 t with the smithing (D. Sim and I. Ridge, Iron for the Eagles, 2002, as B. Devereaux gives them, 2020)"
 
 [[recipe]]
 key = "wrought_iron.pit_bloomery_hematite"
 makes = { wrought_iron = 1.0 }
-takes = { hematite = 4.6, charcoal = 9.0 }
-hours = { hauling = 300.0, tending = 1500.0, judging = 60.0 }
-moves = [{ tonnes = 15, along_m = 30, up_m = 1 }]
+takes = { hematite = 4.6, charcoal = 14.6 }
+hours = { hauling = 640.0, tending = 3220.0, judging = 130.0 }
+moves = [{ tonnes = 20.6, along_m = 30, up_m = 1 }]
 craft = "smith"
 heat_c = 1250
 at_home = true
 wears = { clay = 0.8 }
 days = 2
 mark = "unchecked"
-source = "the same with a richer ore, crushed small"
+marks = { "takes.charcoal" = "read_before", hours = "worked_out" }
+source = "the same with a richer ore, crushed small. Hours by the first of the four, which says how. Charcoal: 14.6 t with the smithing (D. Sim and I. Ridge, Iron for the Eagles, 2002, as B. Devereaux gives them, 2020)"
 
 [[recipe]]
 key = "wrought_iron.pit_bloomery_siderite"
 makes = { wrought_iron = 1.0 }
-takes = { siderite = 7.2, charcoal = 9.0 }
-hours = { hauling = 320.0, tending = 1500.0, judging = 60.0 }
-moves = [{ tonnes = 18, along_m = 30, up_m = 1 }]
+takes = { siderite = 7.2, charcoal = 14.6 }
+hours = { hauling = 685.0, tending = 3220.0, judging = 130.0 }
+moves = [{ tonnes = 23.6, along_m = 30, up_m = 1 }]
 craft = "smith"
 heat_mj = 10000
 heat_c = 1250
@@ -1126,14 +1134,15 @@ at_home = true
 wears = { clay = 0.8 }
 days = 3
 mark = "unchecked"
-source = "the same; the ore is roasted over wood first"
+marks = { "takes.charcoal" = "read_before", hours = "worked_out" }
+source = "the same; the ore is roasted over wood first. Hours by the first of the four, which says how. Charcoal: 14.6 t with the smithing (D. Sim and I. Ridge, Iron for the Eagles, 2002, as B. Devereaux gives them, 2020)"
 
 [[recipe]]
 key = "wrought_iron.pit_bloomery_magnetite"
 makes = { wrought_iron = 1.0 }
-takes = { magnetite = 4.6, charcoal = 9.5 }
-hours = { hauling = 320.0, tending = 1550.0, judging = 60.0 }
-moves = [{ tonnes = 15, along_m = 30, up_m = 1 }]
+takes = { magnetite = 4.6, charcoal = 14.6 }
+hours = { hauling = 685.0, tending = 3330.0, judging = 130.0 }
+moves = [{ tonnes = 20.1, along_m = 30, up_m = 1 }]
 craft = "smith"
 heat_mj = 8000
 heat_c = 1250
@@ -1141,7 +1150,8 @@ at_home = true
 wears = { clay = 0.8 }
 days = 3
 mark = "unchecked"
-source = "the same; dense ore, roasted and crushed to sand before it will give way"
+marks = { "takes.charcoal" = "read_before", hours = "worked_out" }
+source = "the same; dense ore, roasted and crushed to sand before it will give way. Hours by the first of the four, which says how. Charcoal: 14.6 t with the smithing (D. Sim and I. Ridge, Iron for the Eagles, 2002, as B. Devereaux gives them, 2020)"
 
 [[recipe]]
 key = "wrought_iron.bloomery"
@@ -5401,7 +5411,7 @@ source = "from memory of furnaces about 1790. The steam engine that blows stands
 [[build]]
 key = "hot_blast_furnace"
 kind = "plant"
-size_is = "one furnace of 150 cubic metres, 10,000 t a year in 1850 and ten times that when driven hard"
+size_is = "one furnace of 150 cubic metres, some 3,300 t a year in 1850 and many times that when driven hard"
 parts = [
   { key = "stack", goods = { wrought_iron = 70, bricks = 700, cast_iron = 40 }, grows = "skin", years = 45 },
   { key = "lining", goods = { firebrick = 420 }, grows = "skin", years = 8 },

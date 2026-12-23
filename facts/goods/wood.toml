@@ -37,11 +37,12 @@ weight_kg = 1000
 bulk_m3 = 2.6
 half_spoiled_days = 2500
 travels = "loose"
-serves = { warmth = 3.0 }
+serves = { warmth = 1.8 }
 wikipedia = "Firewood"
 burns = { mj = 15000, reaches_c = 1300, smoke = 0.3, carbon = 0.15, ash = 0.01, sulphur = 0.0002, blown_c = 1150 }
 mark = "unchecked"
-source = "15 GJ a tonne, of which an open hearth keeps a fifth; stacked, 380 kg a cubic metre. As a fuel, from memory: air-dry, a fifth water; stoneware and glass were fired with split dry wood at 1,250 to 1,300 degrees"
+marks = { serves = "worked_out" }
+source = "15 GJ a tonne; stacked, 380 kg a cubic metre. As a fuel, from memory: air-dry, a fifth water; stoneware and glass were fired with split dry wood at 1,250 to 1,300 degrees. Warmth: an open fire kept 0.117 of the heat in the room, between a sixth at the most (B. Franklin, An Account of the New-Invented Pennsylvanian Fire-Places, 1744) and a fifteenth (Count Rumford, Essays, 1796, pp. 308-321); a fifth to a quarter came only with Rumford's own narrow fireplace"
 
 [[good]]
 key = "sawn_timber"
