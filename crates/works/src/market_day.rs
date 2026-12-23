@@ -132,11 +132,21 @@ pub fn after(w: &mut Workplace, s: usize, look: &Look) {
     let lies = w.store.map_or(0.0, |store| look.books.has(store, shelf.good).to_f64());
     let need = shelf.need;
     let mind = w.mind;
+    // What it costs in the plant that makes it now, plant and all, and a margin.
+    let fair = w.lines.iter().filter(|l| l.cold.is_none() && l.main(look.facts) == shelf.good).map(|l| l.sum.full).fold(0.0, f64::max) * (1.0 + mind.margin.max(0.0));
     let shelf = &mut w.shelves[s];
     shelf.flow += (orders - shelf.flow) * notice;
     let usual = (shelf.flow + need).max(1e-9);
     let (has, likes) = if weeks < 1.0 { (if gone { 0.0 } else { left / usual }, over) } else { (lies.max(left) / usual, weeks) };
-    if shelf.made { shelf.ask = mind.next_ask(shelf.ask, floor.max(Price(1)), has, likes); }
+    if shelf.made {
+        // With more on the shelf than he likes a maker thinks of what it costs him, as much as he
+        // does whenever he guesses at a price. A penny in the shilling is all a price moves for
+        // a week's bad trade; but when wheat has fallen to a third, a miller who only took off
+        // pennies would sit on dear flour for half a year, his mill standing still.
+        let over = if has + likes > 0.0 { ((has - likes) / (has + likes)).max(0.0) } else { 0.0 };
+        if fair > 0.0 && shelf.ask.to_f64() > fair { shelf.ask = shelf.ask.times(maths::pow(fair / shelf.ask.to_f64(), mind.cost * over)); }
+        shelf.ask = mind.next_ask(shelf.ask, floor.max(Price(1)), has, likes);
+    }
     // What is only lying about gets cheaper until somebody takes it.
     else if !gone { shelf.ask = shelf.ask.times(1.0 - mind.step.clamp(0.0, 0.5)).max(Price(1)); }
     shelf.offered = 0.0;

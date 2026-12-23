@@ -109,7 +109,10 @@ fn run(args: &mut Args) -> Result<(), String> {
         since += 1;
         if since < asked.every && world.today() + 1 < asked.to { continue; }
         since = 0;
-        if asked.country { country(&world, &setup); }
+        if asked.country {
+            country(&world, &setup);
+            hungry(&world, &setup);
+        }
         for who in &whom {
             tell(&world, &setup, *who, &notes.remove(who).unwrap_or_default(), &asked);
         }
@@ -378,6 +381,47 @@ impl Loans {
 }
 
 /// The whole region in one line, and what it has to eat.
+/// Pounds for a million kilocalories of the cheapest thing for sale in a town that can be eaten
+/// as it is. Wheat in a barn is no meal.
+fn meal(world: &World, facts: &facts::Catalogue, town: TownId) -> f64 {
+    let Some(want) = facts.want("food") else { return f64::INFINITY };
+    let of = |g: &facts::Good| g.serves.iter().find(|s| s.0 == want).map_or(0.0, |s| s.1);
+    facts.goods.iter().filter(|(_, g)| of(g) > 0.0).filter_map(|(id, g)| {
+        let l = &world.board().wares[(town, facts.ware(Ware::Good(id)))];
+        Some(l.price.or(l.next)?.to_f64() / of(g))
+    }).fold(f64::INFINITY, f64::min)
+}
+
+/// Who is hungry in the whole country, by trade, and whether it is coin that is lacking or food:
+/// the last three columns say for how long their coin would buy the least a body needs, at what
+/// the cheapest meal costs in their town.
+fn hungry(world: &World, setup: &Setup) {
+    let (board, facts) = (world.board(), &setup.facts);
+    let Some(food) = facts.want("food") else { return };
+    let least = facts.wants[food].least;
+    let meals: Vec<f64> = (0..board.towns.len()).map(|t| meal(world, facts, TownId::new(t))).collect();
+    let mut by: BTreeMap<String, [f64; 7]> = BTreeMap::new();
+    for (_, g) in board.groups.iter().filter(|(_, g)| g.gone.is_none()) {
+        let heads = (g.women + g.men + g.children) as f64;
+        if heads <= 0.0 { continue; }
+        let who = g.trade.map_or(format!("{:?}", g.lives_on).to_lowercase(), |t| facts.trades[t].name.clone());
+        let row = by.entry(who).or_default();
+        row[0] += heads;
+        if g.hungry_months <= 0.0 { continue; }
+        row[1] += heads;
+        row[2] += g.income.iter().map(|x| *x as f64).sum::<f64>() * heads;
+        row[3] += g.at_work as f64;
+        let weeks = g.coin.to_f64() / (heads * least * 0.85 * meals[g.town.index()] / 52.0).max(1e-9);
+        row[if weeks < 1.0 { 4 } else if weeks < 8.0 { 5 } else { 6 }] += heads;
+    }
+    println!("      {:<14} {:>8} {:>8} {:>10} {:>8}   coin for: {:>8} {:>8} {:>8}", "hungry", "heads", "hungry", "pounds/yr", "at work", "<1 week", "1 to 8", "more");
+    let mut rows: Vec<_> = by.into_iter().collect();
+    rows.sort_by(|a, b| b.1[1].total_cmp(&a.1[1]).then(a.0.cmp(&b.0)));
+    for (who, r) in rows.iter().filter(|r| r.1[1] > 0.0).take(12) {
+        println!("      {who:<14} {:>8.0} {:>8.0} {:>10.2} {:>8.0}   {:>18.0} {:>8.0} {:>8.0}", r[0], r[1], r[2] / r[1], r[3], r[4], r[5], r[6]);
+    }
+}
+
 fn country(world: &World, setup: &Setup) {
     let (board, facts, books) = (world.board(), &setup.facts, world.books());
     let (mut heads, mut work, mut looking, mut coin) = (0u64, 0u64, 0u64, 0.0);
@@ -489,11 +533,7 @@ fn towns(world: &World, setup: &Setup) {
         let (n, heads) = (id.index(), t.everybody().max(1) as f64);
         let hungry = board.living.get(id).map_or(0, |l| l.hungry);
         let wage = facts.trades.iter().find(|(_, t)| t.usual_for.contains(&facts::Task::Hauling)).and_then(|(id, _)| board.wares[(TownId::new(n), facts.ware(Ware::Hours(id)))].slow).map_or(0.0, |p| p.to_f64());
-        // Pounds for a million kilocalories of the cheapest thing on sale, or that was lately.
-        let meal = facts.goods.iter().filter(|(g, _)| on_table[g.index()] > 0.0).filter_map(|(g, _)| {
-            let l = &board.wares[(id, facts.ware(Ware::Good(g)))];
-            Some(l.price.or(l.next)?.to_f64() / on_table[g.index()])
-        }).fold(f64::INFINITY, f64::min);
+        let meal = meal(world, facts, id);
         let (x, y) = t.middle.km();
         println!("{:<20} {:>9} {:>8} {:>8} {:>8} {:>9.0} {:>11.2} {:>11.2} {:>9.2} {:>9.5} {:>9.3}", t.name, format!("{x:.0},{y:.0}"), t.people, t.country, hungry, plough[n], grows[n] / heads, stores[n] / heads, coin[n] / heads, wage, meal);
     }

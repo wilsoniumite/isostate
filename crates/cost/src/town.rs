@@ -242,6 +242,15 @@ impl<'t> Town<'t> {
         if line.price.is_none() && line.sold.is_some() { line.slow.map(Price::to_f64) } else { None }
     }
 
+    /// What somebody asks for it who found no buyer on the last market day: it can be had for
+    /// that. Without this wheat that nobody bought for a week would look as dear to a miller as
+    /// it is to grow, though it stood before his door for a tenth of that, and he would never
+    /// buy it again.
+    pub fn offered(&self, good: GoodId) -> Option<f64> {
+        let line = self.wares.get(self.facts().find.good_ware[good].index())?;
+        if line.price.is_none() { line.next.map(Price::to_f64) } else { None }
+    }
+
     /// What it costs to make here, as the board had it this week.
     pub fn own(&self, good: GoodId) -> f64 {
         self.costs.get(good.index()).and_then(|c| c.cost).map_or(NEVER, Price::to_f64)
@@ -255,7 +264,7 @@ impl<'t> Town<'t> {
     pub fn brought(&self, good: GoodId) -> Had {
         let (each, way) = self.sheet.brought.get(good.index(), || {
             let mut best = Had::NEVER;
-            self.elsewhere(good, |price, way| {
+            self.elsewhere(good, |price, way, _| {
                 if price + way < best.each {
                     best = Had { each: price + way, way };
                 }
@@ -273,23 +282,23 @@ impl<'t> Town<'t> {
                 .fetched
                 .get(good.index(), || {
                     let mut best = 0.0f64;
-                    self.elsewhere(good, |price, way| best = best.max(price - way));
+                    self.elsewhere(good, |price, way, sold| if sold { best = best.max(price - way) });
                     (best, 0.0)
                 })
                 .0
         })
     }
 
-    /// Goes through the towns that sell a good and can be reached: price, and pounds for
-    /// the way. A load that comes by pipe or wire is sold in the town where the wire ends,
+    /// Goes through the towns that sell a good and can be reached: price, pounds for the way,
+    /// and whether anybody pays that price. A load that comes by pipe or wire is sold in the town where the wire ends,
     /// and where there is none nobody can fetch it with a cart.
-    fn elsewhere(&self, good: GoodId, mut each: impl FnMut(f64, f64)) {
+    fn elsewhere(&self, good: GoodId, mut each: impl FnMut(f64, f64, bool)) {
         let (Some(routes), Some(t)) = (self.routes, paid_t(&self.look, good)) else { return };
-        for (town, price) in self.page.sellers(&self.look, good) {
+        for (town, price, sold) in self.page.sellers(&self.look, good) {
             if *town != self.id
                 && let Some(Some(route)) = routes.loads.get(*town)
             {
-                each(*price, route.tonne * t);
+                each(*price, route.tonne * t, *sold);
             }
         }
     }
@@ -351,6 +360,10 @@ impl Shelf for Town<'_> {
         let own = self.own(good);
         let brought = self.brought(good);
         let least = if own <= brought.each { Had::here(own) } else { brought };
+        let least = match self.offered(good) {
+            Some(asked) if asked < least.each => Had::here(asked),
+            _ => least,
+        };
         match self.lately(good) {
             Some(usual) if least.can() && usual < least.each => Had::here(usual),
             _ => least,

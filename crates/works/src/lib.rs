@@ -312,6 +312,7 @@ impl Part for Works {
     fn post(&self, night: &Night, board: &mut Board) { page::post(self, night, board) }
     fn edit(&mut self, look: &Look, edit: &EditWhat, tray: &mut Tray) -> bool { edit::edit(self, look, edit, tray) }
     fn card(&self, look: &Look, thing: Thing) -> Option<Card> { card::card(self, look, thing) }
+    fn thinks(&self, look: &Look, who: Party) -> Vec<(String, f64)> { card::thinks(self, look, who) }
 
     fn check(&self, look: &Look) -> Vec<String> {
         let mut wrong = Vec::new();

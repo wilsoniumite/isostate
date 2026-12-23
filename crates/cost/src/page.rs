@@ -63,7 +63,7 @@ pub(crate) struct Page {
     common: OnceLock<f64>,
     /// By trade: every town that has paid for an hour of it, and what.
     payers: Box<[OnceLock<Box<[(TownId, f64)]>>]>,
-    sellers: Box<[OnceLock<Box<[(TownId, f64)]>>]>,
+    sellers: Box<[OnceLock<Box<[(TownId, f64, bool)]>>]>,
     works_at: OnceLock<Vec<(SiteId, WorksId)>>,
     /// One for every town on the board, and one for places that are no town yet.
     towns: Box<[OnceLock<Box<Sheet>>]>,
@@ -150,13 +150,17 @@ impl Page {
         self.towns[row].get_or_init(|| Box::new(Sheet::new(look, town, self)))
     }
 
-    /// Every town where a good is sold, and at what.
-    pub fn sellers(&self, look: &Look, good: GoodId) -> &[(TownId, f64)] {
+    /// Every town where a good can be had, at what, and whether anybody bought it at the last
+    /// market: whoever stands there with it and found no buyer sells it too.
+    pub fn sellers(&self, look: &Look, good: GoodId) -> &[(TownId, f64, bool)] {
         self.sellers[good.index()].get_or_init(|| {
             let ware = look.facts.find.good_ware[good];
             look.board
                 .towns_alive()
-                .filter_map(|(town, _)| Some((town, line(look, town, ware)?.price?.to_f64())))
+                .filter_map(|(town, _)| {
+                    let line = line(look, town, ware)?;
+                    Some((town, line.price.or(line.next)?.to_f64(), line.price.is_some()))
+                })
                 .collect()
         })
     }
