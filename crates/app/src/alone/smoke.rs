@@ -29,7 +29,7 @@ use world::{Hands, World};
 /// One check: what it says of itself when it passes, and what it does.
 pub struct Smoke { pub name: &'static str, pub run: fn() -> Result<String, String> }
 
-pub static ALL: [Smoke; 11] = [
+pub static ALL: [Smoke; 12] = [
     Smoke { name: "every way of making has somebody who could run it", run: hands_for_all },
     Smoke { name: "ten small landscapes, a sensible line on each", run: landscapes },
     Smoke { name: "a coarse planet is made, and kept", run: a_planet },
@@ -41,6 +41,7 @@ pub static ALL: [Smoke; 11] = [
     Smoke { name: "one thread and eight live the same history", run: threads },
     Smoke { name: "a picture of the land and one of a page are made", run: pictures },
     Smoke { name: "every piece is put together, whatever its size and age", run: pieces },
+    Smoke { name: "every sound can be made, and all of them together play to nobody", run: super::sounds::all_at_once },
 ];
 
 /// The drawings came from another game and were asked for other sizes there. One that stops

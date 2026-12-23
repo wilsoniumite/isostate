@@ -70,6 +70,8 @@ iso-run view: lives a game to a day, or takes a kept one, and photographs it.
   --check           prints what is plainly wrong with the page that was photographed
   --size WIDE,HIGH  (default 1600,900)
   --out FILE        (default view.png)
+  --sound           writes beside the picture what is heard there, twenty seconds of it as a
+                    wav file, and prints of how much of each thing it is mixed
   --pace            tells how long one picture of the view takes once everything is there
   --cameras FILE    many pictures of one game: a line for each, its name and then the words
                     above from --at to --pace. --out is then a folder
@@ -81,7 +83,7 @@ iso-run view: lives a game to a day, or takes a kept one, and photographs it.
 };
 
 /// One camera, before the region is there to look its place up in.
-pub(crate) struct Camera { name: String, at: Option<String>, far: Option<f64>, turn: f32, tip: f32, maps: Vec<String>, hills: f32, season: Option<f32>, night: bool, bare: bool, cut: Option<f32>, pace: bool, page: Option<String>, choose: Vec<String>, script: Option<String>, text: f32, check: bool }
+pub(crate) struct Camera { name: String, at: Option<String>, far: Option<f64>, turn: f32, tip: f32, maps: Vec<String>, hills: f32, season: Option<f32>, night: bool, bare: bool, cut: Option<f32>, pace: bool, sound: bool, page: Option<String>, choose: Vec<String>, script: Option<String>, text: f32, check: bool }
 
 impl Camera {
     /// Is it a picture of the screens, and not of the land alone?
@@ -107,6 +109,7 @@ impl Camera {
             text: args.number("text", 1.0)?,
             check: args.flag("check"),
             pace: args.flag("pace"),
+            sound: args.flag("sound"),
             cut: args.numbers("cut")?.and_then(|c| c.first().map(|c| *c as f32)),
         })
     }
@@ -165,7 +168,11 @@ fn run(args: &mut Args) -> Result<(), String> {
     // The screens take the game over for good, so theirs come last.
     let (of_pages, of_the_land): (Vec<&Camera>, Vec<&Camera>) = cameras.iter().partition(|c| c.is_of_pages());
     let mut stage = Stage::usual();
-    for camera in of_the_land { save(&file_of(&camera.name), &photograph(&mut painter, &mut stage, &player, &sight, camera, size)?)?; }
+    for camera in of_the_land {
+        let file = file_of(&camera.name);
+        save(&file, &photograph(&mut painter, &mut stage, &player, &sight, camera, size)?)?;
+        if camera.sound { super::sounds::at_a_view(&stage.heard(&sight, &eye_of(&sight, camera, size)?), &sight.facts, &file.with_extension("wav"))?; }
+    }
     if of_pages.is_empty() { player.end(); return Ok(()); }
     // A shelf with nothing on it. Behind the start page the last game of a shelf is opened, and
     // that might be this very one.

@@ -121,6 +121,9 @@ impl Screens {
     }
     pub fn settings(&self) -> &Settings { &self.inside.st.settings }
     pub fn heard(&self) -> scene::Heard { self.inside.st.heard() }
+    /// What is to be heard of the panels since this was last asked: "click", "open", "close",
+    /// "good_news", "bad_news".
+    pub fn rings(&mut self) -> Vec<&'static str> { std::mem::take(&mut self.inside.st.rings) }
     pub fn wants_to_quit(&self) -> bool { self.inside.st.quit }
     /// For pictures by command: opens a game at a view, as a player would.
     pub fn open(&mut self, player: Player) { self.inside.st.play(player); }

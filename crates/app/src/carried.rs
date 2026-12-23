@@ -1,5 +1,5 @@
 //! The words the game carries inside itself, put here by `build.rs`, and the folder in
-//! which its sounds lie.
+//! which recorded sounds would lie.
 
 use std::path::PathBuf;
 use ui::Words;
@@ -25,8 +25,9 @@ pub fn words(language: &str) -> Result<Words, String> {
     Words::load(&texts, language)
 }
 
-/// Sounds are large and are not carried inside. They lie beside the program, or in the
-/// project while it is being worked on.
+/// Where recorded sounds would lie: beside the program, or in the project while it is being
+/// worked on. There are none, and the folder need not be there: every sound is put together
+/// by rules when it is first wanted, and one that is recorded later takes its place.
 pub fn sounds() -> PathBuf {
     let program = std::env::current_exe().ok();
     let beside = program.as_ref().and_then(|p| p.parent()).map(|f| f.join("sounds"));

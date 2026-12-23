@@ -2,14 +2,17 @@
 
 use crate::card::Card;
 
-pub(crate) fn png(card: &Card, picture: &wgpu::Texture, size: [u32; 2]) -> Vec<u8> {
-    let dots = read(card, picture, size);
+pub(crate) fn png(card: &Card, picture: &wgpu::Texture, size: [u32; 2]) -> Vec<u8> { written(&read(card, picture, size), size) }
+
+/// Red, green and blue of every dot, row by row, as the bytes of a png file. For pictures that
+/// are no view of the game, such as the sheets on which sounds are looked at.
+pub fn written(dots: &[u8], size: [u32; 2]) -> Vec<u8> {
     let mut out = Vec::new();
     let mut pen = png::Encoder::new(&mut out, size[0], size[1]);
     pen.set_color(png::ColorType::Rgb);
     pen.set_depth(png::BitDepth::Eight);
     pen.set_source_srgb(png::SrgbRenderingIntent::Perceptual);
-    let written = pen.write_header().and_then(|mut w| { w.write_image_data(&dots)?; w.finish() });
+    let written = pen.write_header().and_then(|mut w| { w.write_image_data(dots)?; w.finish() });
     if let Err(e) = written { eprintln!("the picture could not be written: {e}"); }
     out
 }

@@ -34,12 +34,19 @@ const LOOK_AGAIN: Duration = Duration::from_secs(1);
 /// The settings are kept when nobody has touched them for so long.
 const AT_REST: Duration = Duration::from_secs(2);
 
+/// What is in view is looked over for the sounds so many seconds apart: the ear does not ask
+/// for more, and a region has thousands of works.
+const HEARD_EVERY: f32 = 0.1;
+
 pub struct Program {
     /// Goes first when the program is dropped: it holds the game, which keeps itself then.
     screens: Screens,
     painter: Option<Painter>,
     window: Option<Arc<Window>>,
     sound: Sound,
+    /// What was in view when it was last looked over for the sounds, and the seconds since.
+    heard: scene::Heard,
+    since_heard: f32,
     /// The loudspeaker has been told what each good is, so that its works sound like it.
     knows_goods: bool,
     words: Words,
@@ -71,6 +78,8 @@ impl Program {
             painter: None,
             window: None,
             sound,
+            heard: scene::Heard::default(),
+            since_heard: HEARD_EVERY,
             knows_goods: false,
             words,
             folder,
@@ -153,12 +162,17 @@ impl Program {
         let again = self.screens.picture(painter, seconds);
         self.pace.end(again);
 
-        let heard = self.screens.heard();
-        if !self.knows_goods && !heard.works.is_empty() && let Some(all) = self.screens.facts() {
+        self.since_heard += seconds;
+        if self.since_heard >= HEARD_EVERY {
+            self.since_heard = 0.0;
+            self.heard = self.screens.heard();
+        }
+        if !self.knows_goods && !self.heard.works.is_empty() && let Some(all) = self.screens.facts() {
             self.sound.trades(trades::by_good(&all));
             self.knows_goods = true;
         }
-        self.sound.hear(&heard, seconds);
+        self.sound.hear(&self.heard, seconds);
+        for name in self.screens.rings() { self.sound.play(name); }
         for line in self.sound.told() { self.log.line(&line); }
         self.follow_settings();
     }

@@ -63,16 +63,22 @@ pub(crate) fn heard(stage: &Stage, sight: &Sight, eye: &Eye) -> Heard {
             if let Some((_, off)) = land.river_from(at) { out.river += much * (1.0 - off as f32 / 250.0).clamp(0.0, 1.0); }
             let month = season * 12.0;
             out.rain += much * ((by_month(&tract.rain_mm, month) - 25.0) / 150.0).clamp(0.0, 1.0) * if by_month(&tract.warmth_c, month) > 1.0 { 1.0 } else { 0.0 };
+            // Warm is where even the coldest month is mild: from ten degrees on a little, from
+            // eighteen altogether.
+            let coldest = tract.warmth_c.iter().copied().fold(f32::INFINITY, f32::min);
+            out.warm += much * ((coldest - 10.0) / 8.0).clamp(0.0, 1.0);
             // It blows over open and high ground.
             out.wind += much * (0.25 + tract.height_m / 1500.0 + 0.3 * (1.0 - trees)).clamp(0.0, 1.0);
         }
     }
-    if all > 0.0 { for s in [&mut out.woods, &mut out.fields, &mut out.town, &mut out.sea, &mut out.river, &mut out.rain, &mut out.wind] { *s = (*s / all).clamp(0.0, 1.0); } }
+    if all > 0.0 { for s in [&mut out.woods, &mut out.fields, &mut out.town, &mut out.sea, &mut out.river, &mut out.rain, &mut out.wind, &mut out.warm] { *s = (*s / all).clamp(0.0, 1.0); } }
     out.wind = out.wind.max(out.height * 0.7);
 
     // How loud something is that stands at a spot: nought out of view and far away.
     let loud = |at: Spot, carries_m: f64| -> f32 {
         let (x, y) = at.m();
+        // Most of a region is out of earshot, and is not asked for its height.
+        if maths::hypot(x - aim.stands.x, y - aim.stands.z) > carries_m * 6.0 { return 0.0; }
         let p = dvec3(x, land.height(at) as f64 * hills, y);
         let off = (p - aim.stands).length();
         if off > carries_m * 6.0 { return 0.0; }
@@ -84,9 +90,10 @@ pub(crate) fn heard(stage: &Stage, sight: &Sight, eye: &Eye) -> Heard {
     for (_, w) in board.works.iter() {
         // One that is closed is silent.
         if !matches!(w.state, WorksState::Running | WorksState::Slack) { continue; }
-        let Some(site) = w.site.and_then(|s| land.sites.get(s)) else { continue };
+        // A workshop without a yard of its own is somewhere in the streets of its town.
+        let Some(at) = w.site.and_then(|s| land.sites.get(s)).map(|s| s.gate).or_else(|| board.towns.get(w.town).map(|t| t.middle)) else { continue };
         let Some(good) = w.makes.first().and_then(|m| sight.facts.recipes.get(m.recipe)).and_then(|r| r.makes.first()).map(|m| m.0) else { continue };
-        let much = loud(site.gate, 900.0) * (w.hands / 60.0).sqrt().min(2.0) * (0.3 + 0.7 * w.busy.clamp(0.0, 1.0));
+        let much = loud(at, 900.0) * (w.hands / 60.0).sqrt().min(2.0) * (0.3 + 0.7 * w.busy.clamp(0.0, 1.0));
         if much > 0.01 { *trades.entry(good).or_default() += much; }
     }
     out.works = trades.into_iter().map(|(g, m)| (g, m.min(1.0))).collect();
