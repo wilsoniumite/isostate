@@ -202,7 +202,11 @@ fn tract(f: &Fields, lay: &Lay, look: &Look, i: usize) -> Option<Vec<Block>> {
             if let Some((h, b)) = each.first() {
                 out.push(Block::Fact(Fact { term: "fields.best_beast".into(), value: Value::Said(name(*h)), parts: Vec::new(), measure: None }));
                 let lines = ["fields.beast.brings", "fields.beast.work", "fields.beast.feed", "fields.beast.waits", "fields.beast.leaves"].iter().zip(sum(b)).map(|(w, n)| (Word::new(*w), n)).collect();
-                out.push(Block::Sum { term: "fields.beast".into(), lines, beside: each.get(1).map(|(h, b)| (name(*h), sum(b))), unit: Unit::PoundsAYear });
+                out.push(Block::Sum { term: "fields.beast".into(), lines, beside: None, unit: Unit::Pounds });
+            }
+            if let Some((h, b)) = each.get(1) {
+                let said = Said::new("fields.next_beast.leaving").with(Arg::Phrase(name(*h).word)).with(Arg::Number(b.all.gross - b.all.cost, Unit::Pounds));
+                out.push(Block::Fact(Fact { term: "fields.next_beast".into(), value: Value::Said(said), parts: Vec::new(), measure: None }));
             }
         }
     }
