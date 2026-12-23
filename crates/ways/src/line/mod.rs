@@ -85,6 +85,8 @@ pub(crate) struct Case<'a> {
     /// What ground costs where it has been asked, in squares some metres wide, and how wide.
     priced: RefCell<Priced>,
     square_cm: f64,
+    /// Did the stretches that were priced last cut off the corner of a yard?
+    cuts: std::cell::Cell<bool>,
     /// The yards that have been asked for: what their owners want for the whole of it, if they
     /// would sell.
     sells: RefCell<BTreeMap<SiteId, Option<f64>>>,
@@ -202,6 +204,7 @@ impl Case<'_> {
             // Inside it every square metre has its price already.
             if !walls::enters(edge, from, to) { all += wants?; } else { wants?; }
         }
+        if all > 0.0 { self.cuts.set(true); }
         Some(all)
     }
 
@@ -267,6 +270,7 @@ fn look_for(w: &Ways, land: &Land, all: &Catalogue, ask: &LineAsk, prices: &dyn 
         made: land.lakes.iter().filter(|(_, p)| p.dam.is_some()).map(|(id, p)| (p.edge.bounds(), id)).filter(|(b, _)| b.meets(&around)).collect(),
         priced: RefCell::default(),
         square_cm: 1500.0,
+        cuts: std::cell::Cell::new(false),
         sells: RefCell::new(BTreeMap::new()),
         bill,
     };
@@ -294,17 +298,20 @@ fn look_for(w: &Ways, land: &Land, all: &Catalogue, ask: &LineAsk, prices: &dyn 
         }
     }
     let corners = bends::settle(&c, found, step);
-    // As wide a curve as there is room for; and if that runs into somebody's wall, as tight
-    // a one as such a way can take.
-    let mut plan = None;
+    // As wide a curve as there is room for; and if that runs into somebody's wall, or takes the
+    // corner of a yard, as tight a one as such a way can take.
+    let mut best: Option<LinePlan> = None;
     for easy in [crate::given::EASY_CURVE.value, 1.0] {
+        c.cuts.set(false);
         let course = bends::round(&c, &corners, easy);
         let stations = level::stations(&c, &course);
+        let cuts = c.cuts.get();
         let Some(levels) = level::choose(&c, &course, &stations) else { continue };
-        plan = Some(pieces::plan(&c, &course, &stations, &levels));
-        break;
+        let plan = pieces::plan(&c, &course, &stations, &levels);
+        if best.as_ref().is_none_or(|b| plan.guess < b.guess) { best = Some(plan); }
+        if !cuts { break; }
     }
-    plan
+    best
 }
 
 /// The search over the country between the two ends of a leg, and then again and again near the
