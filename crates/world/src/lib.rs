@@ -213,6 +213,24 @@ impl World {
     pub fn differs(&self, other: &World, most: usize) -> Vec<Apart> { differ::differ(self, other, most) }
 }
 
+/// Which parts could ever run a way of making, if everything in it were known and to be had.
+/// Each part is asked for its own rule. Empty for a way that belongs to nobody: such a one
+/// stands in the facts and nothing can come of it.
+pub fn who_could_run(facts: &facts::Catalogue, recipe: RecipeId) -> Vec<&'static str> {
+    type Rule = fn(&facts::Catalogue, RecipeId) -> bool;
+    const RULES: [(&str, Rule); 4] = [("people", people::could_run), ("works", works::could_run), ("fields", fields::could_run), ("state", state::could_run)];
+    RULES.iter().filter(|(_, could)| could(facts, recipe)).map(|(name, _)| *name).collect()
+}
+
+/// Would anybody ever raise a build of this kind?
+pub fn who_could_build(facts: &facts::Catalogue, build: BuildId) -> bool {
+    facts.builds.get(build).is_some_and(|b| b.kind == facts::BuildKind::Home)
+        || facts.recipes.iter().any(|(id, r)| r.plant == Some(build) && works::could_run(facts, id))
+        || fields::could_build(facts, build)
+        || state::could_build(facts, build)
+        || building::of_ways(facts, build)
+}
+
 /// Every given that a region is lived by, for the page of rules.
 ///
 /// Those of `planet`, `matter`, `land` and `ways` are used up when a region is made; a change

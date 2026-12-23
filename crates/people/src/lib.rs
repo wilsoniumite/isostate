@@ -72,6 +72,10 @@ use stakes::Asker;
 use std::sync::Arc;
 use town::{Ages, Ctx, Face, Town};
 
+/// Could a family ever do this, with its hands and what stands in every house? By the rule by
+/// which benches are chosen.
+pub fn could_run(facts: &facts::Catalogue, recipe: RecipeId) -> bool { facts.recipes.get(recipe).is_some_and(|r| !r.forbidden && kit::by_hand(r)) }
+
 // Tags on the tray, so that an answer finds its question. They begin high, because others
 // too may put things on the tray in the name of a group.
 const TAGS: u32 = 0x7000_0000;

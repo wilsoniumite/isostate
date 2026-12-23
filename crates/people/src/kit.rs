@@ -291,15 +291,7 @@ impl Kit {
                 quick: t.school_years <= 0.0 && t.work_years <= givens.get(&QUICK_YEARS),
             })
             .collect();
-        let crafts = all
-            .recipes
-            .iter()
-            .filter(|(_, r)| {
-                r.at_home && r.plant.is_none() && r.digs.is_none() && r.power_kwh <= 0.0 && r.electric_kwh <= 0.0
-                    && !r.makes.is_empty() && r.makes[0].1 > 0.0 && r.hours.iter().map(|h| h.hours).sum::<f64>() > 0.0
-            })
-            .map(|(id, _)| id)
-            .collect();
+        let crafts = all.recipes.iter().filter(|(_, r)| by_hand(r) && r.digs.is_none()).map(|(id, _)| id).collect();
         let want = |name: &str| all.want(name).map(|w| w.index());
         Kit {
             food: want("food"),
@@ -334,6 +326,12 @@ impl Kit {
     pub fn lives(&self, trade: Option<TradeId>) -> LivesOn {
         trade.map_or(LivesOn::Savings, |t| self.trade(t).lives)
     }
+}
+
+/// Is this something that a family can do with its hands and what stands in every house?
+pub(crate) fn by_hand(r: &facts::Recipe) -> bool {
+    r.at_home && r.plant.is_none() && r.power_kwh <= 0.0 && r.electric_kwh <= 0.0
+        && !r.makes.is_empty() && r.makes[0].1 > 0.0 && r.hours.iter().map(|h| h.hours).sum::<f64>() > 0.0
 }
 
 /// How far up or down a group moves its whole stair of prices on one day, as a ratio: at

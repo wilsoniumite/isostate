@@ -641,6 +641,10 @@ pub struct Mine {
     pub worked: Worked,
     /// Metres. Nought: no more than its kind usually has.
     pub deep_m: f64,
+    /// For one that is hands and little else: hours of work in it in a year at size 1.
+    /// Whatever a family digs for itself can be dug here by hired hands too, and how much of
+    /// it in a year follows from these hours.
+    pub hand_hours: f64,
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]

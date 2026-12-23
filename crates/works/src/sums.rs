@@ -10,7 +10,7 @@ use base::*;
 use board::{Board, Look, WareLine};
 pub use cost::day_hours;
 use cost::{RunAsk, RunCost};
-use facts::{BuildKind, Task, Travels};
+use facts::{BuildKind, Catalogue, Task, Travels};
 use market::{Habit, Seen};
 
 // ---------------------------------------------------------------- the board
@@ -72,14 +72,17 @@ pub fn plant_for(look: &Look, town: TownId, recipe: RecipeId) -> Option<BuildId>
 }
 
 /// The same, whether or not anybody has heard of it.
-pub fn plant_of(look: &Look, recipe: RecipeId) -> Option<BuildId> {
-    let r = &look.facts.recipes[recipe];
+pub fn plant_of(look: &Look, recipe: RecipeId) -> Option<BuildId> { plant_in(look.facts, recipe) }
+
+/// The rule itself: what is work for a works at all, by the facts alone.
+pub fn plant_in(facts: &Catalogue, recipe: RecipeId) -> Option<BuildId> {
+    let r = facts.recipes.get(recipe)?;
     if r.forbidden || r.at_home || r.makes.is_empty() || r.runs_a_year <= 0.0 || r.makes[0].1 <= 0.0 { return None; }
     let plant = r.plant?;
     // Farms are the land's, homes the towns', and schools, hospitals and waterworks the
     // councils'.
     let ours = matches!(
-        look.facts.builds[plant].kind,
+        facts.builds[plant].kind,
         BuildKind::Plant | BuildKind::Mine | BuildKind::Shop | BuildKind::Office | BuildKind::Water | BuildKind::Net
     );
     ours.then_some(plant)

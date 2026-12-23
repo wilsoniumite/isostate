@@ -58,6 +58,13 @@ use serde::{Deserialize, Serialize};
 use sum::{Patience, Size, gather};
 use town::{Shelf, with};
 
+/// A viaduct is written at several heights. All the builds that whoever asks for this one
+/// reckons between, itself among them.
+pub fn heights(all: &Catalogue, build: BuildId) -> Vec<BuildId> {
+    let usual = Givens::default();
+    packed::rungs(all, &usual, build).into_iter().map(|r| r.1).collect()
+}
+
 /// Lists who sells what where, for all sums of this look. Whoever is about to have many do
 /// sums at once calls it first; without it the first who asks makes the list and the others
 /// wait. It changes no answer.

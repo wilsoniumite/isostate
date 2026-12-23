@@ -118,6 +118,11 @@ pub struct Works {
     pub(crate) by_town: Vec<Vec<WorksId>>,
 }
 
+/// Could a works ever do this, if everything in it were known and to be had? For whoever counts
+/// by whom each way of making can be run (`iso-run matter --who`). It is the rule that founders
+/// go by, and not a second one beside it.
+pub fn could_run(facts: &facts::Catalogue, recipe: RecipeId) -> bool { sums::plant_in(facts, recipe).is_some() }
+
 impl Works {
     /// As it stands when the old country is laid out. Purses, stores and sites are asked
     /// for on the tray like everything else.

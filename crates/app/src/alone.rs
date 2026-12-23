@@ -23,6 +23,7 @@ mod stopwatch;
 mod towns;
 mod view;
 mod walk;
+mod who;
 
 use args::Args;
 use std::process::ExitCode;

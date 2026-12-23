@@ -31,11 +31,14 @@ iso-run matter: works the facts out into goods and recipes and says what it foun
                    what the nearest way to each lacks; with --year only by what is known then
   --late YEARS     goods that can be made only after history had them common, and ways that
                    wait so many years or more for a thing that goes into them
+  --who            by whom each way of making could ever be run: homes, small diggings, mines,
+                   works, farm yards, councils, or nobody. By the rules that the parts of the
+                   economy go by themselves
   --hangs-on       for each ore and each crop, the goods that a land without it goes without
   --as-if-written  supposes that every good which is named and has no entry lies about for
                    the taking, so that a ring in the facts is not taken for a gap in them
   --strict         fails if a good cannot be made, a recipe is out of balance, or an idea
-                   can never be had
+                   can never be had; with --who, if a way of making belongs to nobody
 ",
     run,
 };
@@ -54,7 +57,7 @@ fn run(args: &mut Args) -> Result<(), String> {
     let year = years.as_ref().and_then(|years| years.first().copied());
     let of = args.text("of")?;
     let (costs, stuck, all, strict) = (args.flag("costs"), args.flag("stuck"), args.flag("all"), args.flag("strict"));
-    let hangs_on = args.flag("hangs-on");
+    let (hangs_on, who) = (args.flag("hangs-on"), args.flag("who"));
     let late = args.text("late")?.map(|y| y.parse::<i32>().map_err(|e| format!("--late {y}: {e}"))).transpose()?;
     args.done()?;
     let facts = &worked.catalogue;
@@ -70,6 +73,10 @@ fn run(args: &mut Args) -> Result<(), String> {
         println!("cannot be begun with land and hands: {}", found.len());
         for s in found { println!("  {:<22} by {:<40} lacks {}\n{:26}frees {}: {}", s.good, s.way, s.lacks.join(", "), "", s.frees.len(), s.frees.join(", ")); }
         return Ok(());
+    }
+    if who {
+        let count = super::who::print(facts, all);
+        return if strict && count.nobody() > 0 { Err(format!("\n{} recipes belong to nobody", count.nobody())) } else { Ok(()) };
     }
     if hangs_on {
         hanging(facts);
