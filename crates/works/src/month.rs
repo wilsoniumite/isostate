@@ -158,9 +158,9 @@ pub fn still_here(id: WorksId, w: &mut Workplace, look: &Look) {
 
 /// Whoever holds the ground above a mine has a share of what it sells.
 fn landlord(id: WorksId, w: &mut Workplace, purse: PurseId, look: &Look, tray: &mut Tray) {
-    if w.lode.is_none() || w.accounts.year.sales <= 0.0 { return; }
+    let Some(bed) = w.lode.as_ref().and_then(|l| look.land.beds.get(l.bed)).filter(|_| w.accounts.year.sales > 0.0) else { return };
     let who = Party::Works(id);
-    let share = w.accounts.year.sales / 12.0 * look.given(&ROYALTY);
+    let share = w.accounts.year.sales / 12.0 * cost::royalty(look, bed.bed.ore);
     let Some(tract) = look.land.tract_at(w.at).and_then(|t| look.land.tracts.get(t)) else { return };
     let Some(holder) = tract.held.iter().filter(|h| h.holder != Party::Nobody && h.holder != who).max_by_key(|h| (h.m2, std::cmp::Reverse(h.holder))).map(|h| h.holder) else { return };
     let Some(to) = look.books.purse_at(holder, w.town).or_else(|| look.books.purses_of(holder).first().copied()) else { return };

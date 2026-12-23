@@ -70,16 +70,20 @@ base::givens! { pub GIVENS:
 
     // Sky
     /// How much colder a kilometre higher is.
-    LAPSE_C_KM = 6.5, "°C/km", Read, "design page 4";
+    LAPSE_C_KM = 6.5, "°C/km", Unchecked, "design page 4";
 
     // Earthworks. Hours only choose the best level and put plots in order; the bill is
     // made by `cost` from the amounts.
     /// Metres a bank or a cutting goes sideways for each metre up.
     BATTER = 1.5, "ratio", Unchecked, "usual for earth";
     /// Hours by hand to spread and ram a cubic metre of filling.
-    FILL_HOURS = 1.0, "h/m3", Unchecked, "design page 8 has four hours for digging, carting and placing together";
-    /// Hours to cart a cubic metre a hundred metres by barrow.
-    CARRY_HOURS = 1.0, "h/m3 for 100 m", Unchecked, "the rest of the same four hours";
+    FILL_HOURS = 1.0, "h/m3", Unchecked, "digging, carting and placing by hand together take 3.85 (Gillespie 1847, Vose 1857): with two for the digging and one for the carrying this is what is left";
+    /// Hours to wheel a cubic metre a hundred metres in a barrow, and back empty.
+    WHEEL_HOURS = 2.2, "h/m3 for 100 m", ReadBefore, "12.8 hours for a tonne and a kilometre (W. J. M. Rankine, A Manual of Civil Engineering, 1862, art. 194, p. 337), at 1.7 tonnes a cubic metre";
+    /// One stage of the barrow. What goes further goes on by horse and cart.
+    STAGE_M = 33.5, "m", ReadBefore, "110 feet, the same page of Rankine: as far as a barrow goes while the next is filled";
+    /// Hours to cart a cubic metre another hundred metres, the horse with its driver.
+    CART_HOURS = 0.43, "h/m3 for 100 m", ReadBefore, "a cent for a cubic yard and a hundred feet, at a dollar for ten hours (G. L. Vose, Handbook of Railroad Construction, 1857)";
     /// Hours to bring in or take away a tonne that is over.
     OVER_HOURS_T = 1.5, "h/t", Unchecked, "a cart, a mile and back";
     /// Tonnes in a cubic metre of filling.

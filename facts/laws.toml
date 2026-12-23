@@ -153,7 +153,8 @@ wikipedia = "Old Age Pensions Act 1908"
     { what = "law.pension", to = 0.22 },
   ]
   mark = "unchecked"
-  source = "From memory: the act of 1908, paid from the first of January 1909, five shillings a week where a labourer had about twenty-two."
+  marks = { year = "read_before" }
+  source = "From memory: the act of 1908, paid from the first of January 1909, five shillings a week where a labourer had about twenty-two. Year: Wikipedia, Old-Age Pensions Act 1908."
 
   [[law.answers]]
   key = "pension_at_sixty_five"
@@ -386,7 +387,8 @@ wikipedia = "Eight-hour day"
   year = 1847
   effects = [{ what = "law.day_hours", to = 10.0 }]
   mark = "unchecked"
-  source = "From memory: the Ten Hours Act of 1847, for women and the young in textile mills; the men could not run the mill without them. Taken to hold for all."
+  marks = { year = "read_before" }
+  source = "From memory: the Ten Hours Act of 1847, for women and the young in textile mills; the men could not run the mill without them. Taken to hold for all. Year: Wikipedia, Factories Act 1847."
 
   [[law.answers]]
   key = "eight_hours"
@@ -531,14 +533,16 @@ wikipedia = "Reform Acts"
   year = 1832
   effects = [{ what = "law.voice", to = 1.0 }]
   mark = "unchecked"
-  source = "From memory: the Reform Act of 1832, for houses worth ten pounds a year."
+  marks = { year = "read_before" }
+  source = "From memory: the Reform Act of 1832, for houses worth ten pounds a year. Year: Wikipedia, Reform Act 1832."
 
   [[law.answers]]
   key = "householders"
   year = 1884
   effects = [{ what = "law.voice", to = 2.0 }]
   mark = "unchecked"
-  source = "From memory: in the towns from 1867, in the country from 1884."
+  marks = { year = "read_before" }
+  source = "From memory: in the towns from 1867, in the country from 1884. Year: Wikipedia, Representation of the People Act 1884."
 
   [[law.answers]]
   key = "every_adult"

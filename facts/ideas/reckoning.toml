@@ -31,7 +31,8 @@ in_use = [["vacuum_tube"]]
 craft = "computers"
 wikipedia = "Vacuum-tube computer"
 mark = "unchecked"
-source = "From memory: Colossus 1944, ENIAC 1945."
+marks = { year = "read_before" }
+source = "From memory: Colossus 1944, ENIAC 1945. Year: ENIAC, first put to work in December 1945 (Wikipedia or the maker's own page)"
 
 [[idea]]
 key = "transistor"
@@ -98,7 +99,8 @@ in_use = [["server", "network_gear", "home_computer", "laptop"]]
 craft = "programs"
 wikipedia = "Cloud computing"
 mark = "unchecked"
-source = "From memory: Amazon, 2006."
+marks = { year = "read_before" }
+source = "From memory: Amazon, 2006. Year: Amazon's EC2 rented computing by the hour from 24 August 2006 (AWS)"
 
 [[idea]]
 key = "ai_accelerator"
@@ -109,7 +111,8 @@ in_use = [["processor", "microprocessor"]]
 craft = "chips"
 wikipedia = "Neural processing unit"
 mark = "unchecked"
-source = "From memory: Neural networks trained on graphics chips, about 2011."
+marks = { year = "read_before" }
+source = "From memory: Neural networks trained on graphics chips, about 2011. Year: GPU-trained networks win image contests from 2011; the accelerators of 2017 to 2024 (Wikipedia or the maker's own page)"
 
 [[idea]]
 key = "ai_models"
@@ -121,4 +124,5 @@ craft = "programs"
 effects = [{ what = "idea.pace", times = 1.15 }]
 wikipedia = "Large language model"
 mark = "chosen"
-source = "From memory: ChatGPT, 2022. Effect a guess."
+marks = { year = "read_before" }
+source = "From memory: ChatGPT, 2022. Effect a guess. Year: the chat model, public from 30 November 2022 (Wikipedia, 'ChatGPT')"

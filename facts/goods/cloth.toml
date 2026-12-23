@@ -457,12 +457,13 @@ source = "nearest kin: wool_yarn.ring"
 key = "cotton_yarn.wheel"
 makes = { cotton_yarn = 1.0, rags = 0.06 }
 takes = { cotton = 1.12 }
-hours = { tending = 70000 }
+hours = { tending = 114600 }
 craft = "spinner"
 at_home = true
 wears = { spinning_wheel = 1.1 }
 mark = "unchecked"
-source = "some 14,000 yards to the pound at 350 an hour, and as much again for a third of it in carding by hand; coarse wefts take half"
+marks = { hours = "read_before" }
+source = "some 14,000 yards to the pound at 350 an hour, and as much again for a third of it in carding by hand; coarse wefts take half. Hours: practised spinners under watch took 13 for 8 oz, 57,300 a tonne (J. Humphries and B. Schneider, Losing the thread, Economic History Review 73, 2020, p. 10), and picking, carding and roving took as long again (R. Guest, 1823, there p. 8). Short-staple cotton; how fine is not said"
 
 [[recipe]]
 key = "cotton_yarn.jenny"

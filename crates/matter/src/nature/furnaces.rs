@@ -322,7 +322,10 @@ pub(super) fn refined(book: &Book) -> Vec<raw::Recipe> {
             let mut page = Page::new(book, good, &format!("{cast}_{}", process.key), process);
             page.take(cast, put_in);
             page.work(process, put_in);
-            let need_mj = (warm - burnt).max(0.0) / process.uses.max(0.02);
+            // The metal's own carbon burns in the same open hearth as the fuel, and no more of its
+            // heat gets into the metal than of the fuel's: in a finery hardly any, in a converter
+            // nearly all, and there it needs no other.
+            let need_mj = (warm / process.uses.max(0.01) - burnt).max(0.0);
             if process.fuels.iter().any(|f| is_current(f)) {
                 page.recipe.electric_kwh += need_mj / 3.6;
             } else {

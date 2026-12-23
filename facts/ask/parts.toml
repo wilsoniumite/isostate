@@ -14,20 +14,21 @@
 # ---------------------------------------------------------------- all there are
 #
 # WALLS. One square metre of wall, seen from the front. It carries `load_t_m` tonnes on each
-# metre of its top, stands `high_m` high in the wind, and keeps warmth in: `warmth` is square
+# metre of its top, stands `high_m` high in the wind, leans on a floor every `held_m` metres where
+# it says so, and keeps warmth in: `warmth` is square
 # metres and degrees for a watt, 0.17 is nothing but the still air on both sides, 0.46 a wall
 # as thick as a brick is long, 4 and more a house of 2020.
 #
 #   wall_cabin         Wall of a cabin: one room under a light roof, warm enough for a hard winter  [load_t_m 1, high_m 2.4, warmth 0.7]
-#   wall_cottage       Wall of a cottage: two low storeys, a floor and a roof  [load_t_m 2.5, high_m 5, warmth 0.4]
-#   wall_farmhouse     Wall of a farmhouse: two storeys with a loft that holds grain  [load_t_m 3, high_m 5.5, warmth 0.45]
-#   wall_town_house    Wall of a town house: three storeys and a roof  [load_t_m 6, high_m 9, warmth 0.4]
-#   wall_terrace       Wall of a terraced house: two storeys and an attic, built by the street  [load_t_m 4, high_m 6, warmth 0.4]
-#   wall_villa         Wall of a villa: tall rooms, wide windows  [load_t_m 5, high_m 8, warmth 0.5]
-#   wall_court_block   Wall of a five-storey block: five floors of flats on the wall at the street  [load_t_m 14, high_m 18, warmth 0.5]
-#   wall_modern_house  Wall of a house with a cavity: as built from about 1930: two skins and air between  [load_t_m 3, high_m 5, warmth 1.2]
-#   wall_warm_house    Wall of a well-wrapped house: as laws and fuel bills ask from about 2000  [load_t_m 3, high_m 5, warmth 4.5]
-#   wall_flats         Wall of low flats: three or four storeys  [load_t_m 10, high_m 9, warmth 1.5]
+#   wall_cottage       Wall of a cottage: two low storeys, a floor and a roof  [load_t_m 2.5, high_m 5, warmth 0.4, held_m 2.5]
+#   wall_farmhouse     Wall of a farmhouse: two storeys with a loft that holds grain  [load_t_m 3, high_m 5.5, warmth 0.45, held_m 2.7]
+#   wall_town_house    Wall of a town house: three storeys and a roof  [load_t_m 6, high_m 9, warmth 0.4, held_m 3]
+#   wall_terrace       Wall of a terraced house: two storeys and an attic, built by the street  [load_t_m 4, high_m 6, warmth 0.4, held_m 2.7]
+#   wall_villa         Wall of a villa: tall rooms, wide windows  [load_t_m 5, high_m 8, warmth 0.5, held_m 3.5]
+#   wall_court_block   Wall of a five-storey block: five floors of flats on the wall at the street  [load_t_m 14, high_m 18, warmth 0.5, held_m 3.5]
+#   wall_modern_house  Wall of a house with a cavity: as built from about 1930: two skins and air between  [load_t_m 3, high_m 5, warmth 1.2, held_m 2.5]
+#   wall_warm_house    Wall of a well-wrapped house: as laws and fuel bills ask from about 2000  [load_t_m 3, high_m 5, warmth 4.5, held_m 2.5]
+#   wall_flats         Wall of low flats: three or four storeys  [load_t_m 10, high_m 9, warmth 1.5, held_m 2.8]
 #   wall_tower_foot    Wall at the foot of a tower block: it carries fifteen floors above it  [load_t_m 90, high_m 3, warmth 0.5]
 #   wall_desert        Thick wall for a hot dry place: the heat of noon reaches the room at night  [load_t_m 3, high_m 4, warmth 0.8]
 #   wall_raised        Light wall for a hot wet place: a skin on a raised floor; the air is meant to get through  [load_t_m 1, high_m 3, warmth 0.2]
@@ -37,15 +38,15 @@
 #   wall_workshop      Wall of a workshop: one storey and a loft  [load_t_m 2, high_m 4, warmth 0.3]
 #   wall_barn          Wall of a barn: keeps rain off, and lets air in  [load_t_m 1.5, high_m 5, warmth 0]
 #   wall_shed          Wall of a shed: a skin round machines  [load_t_m 1, high_m 6, warmth 0]
-#   wall_mill          Wall of a mill: four or five floors full of machines  [load_t_m 14, high_m 15, warmth 0.35]
+#   wall_mill          Wall of a mill: four or five floors full of machines  [load_t_m 14, high_m 15, warmth 0.35, held_m 3.5]
 #   wall_factory       Wall of a factory: a tall single floor with cranes in it  [load_t_m 4, high_m 8, warmth 0.4]
-#   wall_tall          Wall of a tall mill: a windmill's tower, or a flour mill of six floors  [load_t_m 9, high_m 20, warmth 0.2]
-#   wall_warehouse     Wall of a warehouse: floors stacked with goods  [load_t_m 18, high_m 14, warmth 0.2]
+#   wall_tall          Wall of a tall mill: a windmill's tower, or a flour mill of six floors  [load_t_m 9, high_m 20, warmth 0.2, held_m 3.5]
+#   wall_warehouse     Wall of a warehouse: floors stacked with goods  [load_t_m 18, high_m 14, warmth 0.2, held_m 3.3]
 #   wall_power_house   Wall of an engine house or power station: high, and shaken all day  [load_t_m 6, high_m 18, warmth 0.2]
 #   wall_clean_hall    Wall of a clean hall: even warmth, no dust  [load_t_m 4, high_m 8, warmth 3]
 #   wall_cold_store    Wall of a cold store: frost inside, summer outside  [load_t_m 2, high_m 6, warmth 6]
 #   wall_church        Wall of a church: meant to stand longer than anybody asks  [load_t_m 6, high_m 12, warmth 0.3]
-#   wall_public        Wall of a school or a town hall  [load_t_m 8, high_m 12, warmth 0.5]
+#   wall_public        Wall of a school or a town hall  [load_t_m 8, high_m 12, warmth 0.5, held_m 4]
 #   wall_garden        Garden wall  [load_t_m 0, high_m 1.8, warmth 0]
 #   wall_field         Field wall  [load_t_m 0, high_m 1.2, warmth 0]
 #   wall_yard          Yard wall: round a works  [load_t_m 0, high_m 2.5, warmth 0]
@@ -351,7 +352,7 @@ source = "a usual size, from memory: one room under a light roof, warm enough fo
 [[ask]]
 key = "wall_cottage"
 does = "wall"
-size = { load_t_m = 2.5, high_m = 5, warmth = 0.4 }
+size = { load_t_m = 2.5, high_m = 5, warmth = 0.4, held_m = 2.5 }
 knows = { aluminium_alloy = ["aluminium_electric"], chrome_steel = ["arc_furnace"], glass_fibre = ["glass_wool", "plastics"], nickel_steel = ["cheap_steel"], prestressed_concrete = ["reinforced_concrete", "prefabrication"], reinforced_concrete = ["reinforced_concrete"], strong_steel = ["arc_furnace"], superalloy = ["gas_turbine"] }
 mark = "chosen"
 source = "a usual size, from memory: two low storeys, a floor and a roof"
@@ -359,7 +360,7 @@ source = "a usual size, from memory: two low storeys, a floor and a roof"
 [[ask]]
 key = "wall_farmhouse"
 does = "wall"
-size = { load_t_m = 3, high_m = 5.5, warmth = 0.45 }
+size = { load_t_m = 3, high_m = 5.5, warmth = 0.45, held_m = 2.7 }
 knows = { aluminium_alloy = ["aluminium_electric"], chrome_steel = ["arc_furnace"], glass_fibre = ["glass_wool", "plastics"], nickel_steel = ["cheap_steel"], prestressed_concrete = ["reinforced_concrete", "prefabrication"], reinforced_concrete = ["reinforced_concrete"], strong_steel = ["arc_furnace"], superalloy = ["gas_turbine"] }
 mark = "chosen"
 source = "a usual size, from memory: two storeys with a loft that holds grain"
@@ -367,7 +368,7 @@ source = "a usual size, from memory: two storeys with a loft that holds grain"
 [[ask]]
 key = "wall_town_house"
 does = "wall"
-size = { load_t_m = 6, high_m = 9, warmth = 0.4 }
+size = { load_t_m = 6, high_m = 9, warmth = 0.4, held_m = 3 }
 knows = { aluminium_alloy = ["aluminium_electric"], chrome_steel = ["arc_furnace"], glass_fibre = ["glass_wool", "plastics"], nickel_steel = ["cheap_steel"], prestressed_concrete = ["reinforced_concrete", "prefabrication"], reinforced_concrete = ["reinforced_concrete"], strong_steel = ["arc_furnace"], superalloy = ["gas_turbine"] }
 mark = "chosen"
 source = "a usual size, from memory: three storeys and a roof"
@@ -375,7 +376,7 @@ source = "a usual size, from memory: three storeys and a roof"
 [[ask]]
 key = "wall_terrace"
 does = "wall"
-size = { load_t_m = 4, high_m = 6, warmth = 0.4 }
+size = { load_t_m = 4, high_m = 6, warmth = 0.4, held_m = 2.7 }
 knows = { aluminium_alloy = ["aluminium_electric"], chrome_steel = ["arc_furnace"], glass_fibre = ["glass_wool", "plastics"], nickel_steel = ["cheap_steel"], prestressed_concrete = ["reinforced_concrete", "prefabrication"], reinforced_concrete = ["reinforced_concrete"], strong_steel = ["arc_furnace"], superalloy = ["gas_turbine"] }
 mark = "chosen"
 source = "a usual size, from memory: two storeys and an attic, built by the street"
@@ -383,7 +384,7 @@ source = "a usual size, from memory: two storeys and an attic, built by the stre
 [[ask]]
 key = "wall_villa"
 does = "wall"
-size = { load_t_m = 5, high_m = 8, warmth = 0.5 }
+size = { load_t_m = 5, high_m = 8, warmth = 0.5, held_m = 3.5 }
 knows = { aluminium_alloy = ["aluminium_electric"], chrome_steel = ["arc_furnace"], glass_fibre = ["glass_wool", "plastics"], nickel_steel = ["cheap_steel"], prestressed_concrete = ["reinforced_concrete", "prefabrication"], reinforced_concrete = ["reinforced_concrete"], strong_steel = ["arc_furnace"], superalloy = ["gas_turbine"] }
 mark = "chosen"
 source = "a usual size, from memory: tall rooms, wide windows"
@@ -391,7 +392,7 @@ source = "a usual size, from memory: tall rooms, wide windows"
 [[ask]]
 key = "wall_court_block"
 does = "wall"
-size = { load_t_m = 14, high_m = 18, warmth = 0.5 }
+size = { load_t_m = 14, high_m = 18, warmth = 0.5, held_m = 3.5 }
 knows = { aluminium_alloy = ["aluminium_electric"], chrome_steel = ["arc_furnace"], glass_fibre = ["glass_wool", "plastics"], nickel_steel = ["cheap_steel"], prestressed_concrete = ["reinforced_concrete", "prefabrication"], reinforced_concrete = ["reinforced_concrete"], strong_steel = ["arc_furnace"], superalloy = ["gas_turbine"] }
 mark = "chosen"
 source = "a usual size, from memory: five floors of flats on the wall at the street"
@@ -399,7 +400,7 @@ source = "a usual size, from memory: five floors of flats on the wall at the str
 [[ask]]
 key = "wall_modern_house"
 does = "wall"
-size = { load_t_m = 3, high_m = 5, warmth = 1.2 }
+size = { load_t_m = 3, high_m = 5, warmth = 1.2, held_m = 2.5 }
 knows = { aluminium_alloy = ["aluminium_electric"], chrome_steel = ["arc_furnace"], glass_fibre = ["glass_wool", "plastics"], nickel_steel = ["cheap_steel"], prestressed_concrete = ["reinforced_concrete", "prefabrication"], reinforced_concrete = ["reinforced_concrete"], strong_steel = ["arc_furnace"], superalloy = ["gas_turbine"] }
 mark = "chosen"
 source = "a usual size, from memory: as built from about 1930: two skins and air between"
@@ -407,7 +408,7 @@ source = "a usual size, from memory: as built from about 1930: two skins and air
 [[ask]]
 key = "wall_warm_house"
 does = "wall"
-size = { load_t_m = 3, high_m = 5, warmth = 4.5 }
+size = { load_t_m = 3, high_m = 5, warmth = 4.5, held_m = 2.5 }
 knows = { aluminium_alloy = ["aluminium_electric"], chrome_steel = ["arc_furnace"], glass_fibre = ["glass_wool", "plastics"], nickel_steel = ["cheap_steel"], prestressed_concrete = ["reinforced_concrete", "prefabrication"], reinforced_concrete = ["reinforced_concrete"], strong_steel = ["arc_furnace"], superalloy = ["gas_turbine"] }
 mark = "chosen"
 source = "a usual size, from memory: as laws and fuel bills ask from about 2000"
@@ -415,7 +416,7 @@ source = "a usual size, from memory: as laws and fuel bills ask from about 2000"
 [[ask]]
 key = "wall_flats"
 does = "wall"
-size = { load_t_m = 10, high_m = 9, warmth = 1.5 }
+size = { load_t_m = 10, high_m = 9, warmth = 1.5, held_m = 2.8 }
 knows = { aluminium_alloy = ["aluminium_electric"], chrome_steel = ["arc_furnace"], glass_fibre = ["glass_wool", "plastics"], nickel_steel = ["cheap_steel"], prestressed_concrete = ["reinforced_concrete", "prefabrication"], reinforced_concrete = ["reinforced_concrete"], strong_steel = ["arc_furnace"], superalloy = ["gas_turbine"] }
 mark = "chosen"
 source = "a usual size, from memory: three or four storeys"
@@ -495,7 +496,7 @@ source = "a usual size, from memory: a skin round machines"
 [[ask]]
 key = "wall_mill"
 does = "wall"
-size = { load_t_m = 14, high_m = 15, warmth = 0.35 }
+size = { load_t_m = 14, high_m = 15, warmth = 0.35, held_m = 3.5 }
 knows = { aluminium_alloy = ["aluminium_electric"], chrome_steel = ["arc_furnace"], glass_fibre = ["glass_wool", "plastics"], nickel_steel = ["cheap_steel"], prestressed_concrete = ["reinforced_concrete", "prefabrication"], reinforced_concrete = ["reinforced_concrete"], strong_steel = ["arc_furnace"], superalloy = ["gas_turbine"] }
 mark = "chosen"
 source = "a usual size, from memory: four or five floors full of machines"
@@ -511,7 +512,7 @@ source = "a usual size, from memory: a tall single floor with cranes in it"
 [[ask]]
 key = "wall_tall"
 does = "wall"
-size = { load_t_m = 9, high_m = 20, warmth = 0.2 }
+size = { load_t_m = 9, high_m = 20, warmth = 0.2, held_m = 3.5 }
 knows = { aluminium_alloy = ["aluminium_electric"], chrome_steel = ["arc_furnace"], glass_fibre = ["glass_wool", "plastics"], nickel_steel = ["cheap_steel"], prestressed_concrete = ["reinforced_concrete", "prefabrication"], reinforced_concrete = ["reinforced_concrete"], strong_steel = ["arc_furnace"], superalloy = ["gas_turbine"] }
 mark = "chosen"
 source = "a usual size, from memory: a windmill's tower, or a flour mill of six floors"
@@ -519,7 +520,7 @@ source = "a usual size, from memory: a windmill's tower, or a flour mill of six 
 [[ask]]
 key = "wall_warehouse"
 does = "wall"
-size = { load_t_m = 18, high_m = 14, warmth = 0.2 }
+size = { load_t_m = 18, high_m = 14, warmth = 0.2, held_m = 3.3 }
 knows = { aluminium_alloy = ["aluminium_electric"], chrome_steel = ["arc_furnace"], glass_fibre = ["glass_wool", "plastics"], nickel_steel = ["cheap_steel"], prestressed_concrete = ["reinforced_concrete", "prefabrication"], reinforced_concrete = ["reinforced_concrete"], strong_steel = ["arc_furnace"], superalloy = ["gas_turbine"] }
 mark = "chosen"
 source = "a usual size, from memory: floors stacked with goods"
@@ -559,7 +560,7 @@ source = "a usual size, from memory: meant to stand longer than anybody asks"
 [[ask]]
 key = "wall_public"
 does = "wall"
-size = { load_t_m = 8, high_m = 12, warmth = 0.5 }
+size = { load_t_m = 8, high_m = 12, warmth = 0.5, held_m = 4 }
 knows = { aluminium_alloy = ["aluminium_electric"], chrome_steel = ["arc_furnace"], glass_fibre = ["glass_wool", "plastics"], nickel_steel = ["cheap_steel"], prestressed_concrete = ["reinforced_concrete", "prefabrication"], reinforced_concrete = ["reinforced_concrete"], strong_steel = ["arc_furnace"], superalloy = ["gas_turbine"] }
 mark = "chosen"
 source = "a usual size, from memory"
@@ -1304,7 +1305,7 @@ source = "a usual size, from memory: reckoned as if it held water, and its own t
 [[ask]]
 key = "vessel_lock"
 does = "vessel"
-size = { holds_m3 = 600, high_m = 5 }
+size = { holds_m3 = 600, high_m = 5, dug = 1 }
 hours = { tending = 0.3 }
 knows = { aluminium_alloy = ["aluminium_electric"], carbon_block = ["arc_furnace"], chrome_steel = ["arc_furnace"], glass_fibre = ["glass_wool", "plastics"], nickel_steel = ["cheap_steel"], prestressed_concrete = ["reinforced_concrete", "prefabrication"], reinforced_concrete = ["reinforced_concrete"], silica_glass = ["arc_furnace"], strong_steel = ["arc_furnace"], superalloy = ["gas_turbine"] }
 mark = "chosen"
@@ -1313,7 +1314,7 @@ source = "a usual size, from memory: its walls stand by their own weight against
 [[ask]]
 key = "vessel_dock"
 does = "vessel"
-size = { holds_m3 = 20000, high_m = 9 }
+size = { holds_m3 = 20000, high_m = 9, dug = 1 }
 hours = { tending = 0.3 }
 knows = { aluminium_alloy = ["aluminium_electric"], carbon_block = ["arc_furnace"], chrome_steel = ["arc_furnace"], glass_fibre = ["glass_wool", "plastics"], nickel_steel = ["cheap_steel"], prestressed_concrete = ["reinforced_concrete", "prefabrication"], reinforced_concrete = ["reinforced_concrete"], silica_glass = ["arc_furnace"], strong_steel = ["arc_furnace"], superalloy = ["gas_turbine"] }
 mark = "chosen"
@@ -1796,7 +1797,7 @@ source = "a usual size, from memory"
 [[ask]]
 key = "rope_bridge"
 does = "rope"
-size = { pull_t = 4000, long_m = 500 }
+size = { pull_t = 4000, long_m = 500, still = 1 }
 hours = { tending = 2000, judging = 100 }
 knows = { aluminium_alloy = ["aluminium_electric"], aluminium_steel_core = ["aluminium_electric", "power_station"], chrome_steel = ["arc_furnace"], glass_fibre = ["glass_wool", "plastics"], iron_wire = ["wire_rope"], nickel_steel = ["cheap_steel"], prestressed_concrete = ["reinforced_concrete", "prefabrication"], reinforced_concrete = ["reinforced_concrete"], steel_rope = ["wire_rope", "cheap_steel"], strong_steel = ["arc_furnace"], superalloy = ["gas_turbine"] }
 mark = "chosen"
@@ -1805,7 +1806,7 @@ source = "a usual size, from memory: one of two"
 [[ask]]
 key = "rope_stay"
 does = "rope"
-size = { pull_t = 300, long_m = 120 }
+size = { pull_t = 300, long_m = 120, still = 1 }
 hours = { tending = 0.6 }
 knows = { aluminium_alloy = ["aluminium_electric"], aluminium_steel_core = ["aluminium_electric", "power_station"], chrome_steel = ["arc_furnace"], glass_fibre = ["glass_wool", "plastics"], iron_wire = ["wire_rope"], nickel_steel = ["cheap_steel"], prestressed_concrete = ["reinforced_concrete", "prefabrication"], reinforced_concrete = ["reinforced_concrete"], steel_rope = ["wire_rope", "cheap_steel"], strong_steel = ["arc_furnace"], superalloy = ["gas_turbine"] }
 mark = "chosen"

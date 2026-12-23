@@ -728,7 +728,7 @@ source = "from memory: a million dollars and more in 1953; judging holds its pro
 [[recipe]]
 key = "office_computer.transistors"
 makes = { office_computer = 1 }
-takes = { steel = 1.45, copper_wire = 0.22, aluminium = 0.2, transistor = 60000, electric_motor = 4, polyethylene = 0.03 }
+takes = { steel = 1.45, copper_wire = 0.22, aluminium = 0.2, transistor = 10500, electric_motor = 4, polyethylene = 0.03 }
 hours = { tending = 17000, judging = 6000 }
 craft = "fitter"
 electric_kwh = 12000
@@ -738,7 +738,8 @@ wears = { tools = 0.04 }
 days = 120
 knows = ["valve_computer", "transistor"]
 mark = "unchecked"
-source = "from memory: half a million dollars in 1965"
+marks = { "takes.transistor" = "read_before" }
+source = "from memory: half a million dollars in 1965. The smallest IBM 1401 of 1961 had 4,315 transistors and 6,213 diodes, which are bought as transistors here (Ballistic Research Laboratories, A Third Survey of Domestic Electronic Digital Computing Systems, 1961)"
 
 [[recipe]]
 key = "office_computer.chips"

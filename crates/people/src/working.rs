@@ -45,7 +45,7 @@ pub(crate) fn common_hour(ctx: &Ctx, town: &Town) -> f64 {
 /// the second and leaves the washing as it was. So the house takes a part of everybody's day,
 /// and what is left is the same part of the day that is paid.
 pub(crate) fn hands(ctx: &Ctx, town: &Town, g: &mut Group) {
-    let (times, day, long) = (&town.times, town.times.day_hours, ctx.given(&LONG_DAY).max(1.0));
+    let (times, day, long) = (&town.times, town.times.day_hours, ctx.given(&cost::WORKED_DAY).max(1.0));
     let works = |born: i16| Ages::at(&ctx.ages.works, ctx.age(born));
     // The starving cannot work a full day.
     let fit = (g.body as f64).min(1.0);

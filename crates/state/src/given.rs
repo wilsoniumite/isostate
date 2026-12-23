@@ -19,7 +19,7 @@ base::givens! { pub GIVENS:
     /// Dues of a household in a year for each kind of tax or payment.
     DUES_A_YEAR = 12.0, "a year", WorkedOut, "one a month";
     /// People to a household.
-    HOUSEHOLD = 4.5, "people", Unchecked, "from memory: England 1750, 4.75 with servants";
+    HOUSEHOLD = 4.8, "people", ReadBefore, "4.81 in England from 1750 to about 1820, servants among them (Oxford Companion to British History, households; read through a tool)";
     /// Clerks that a government needs before it is one.
     LEAST_CLERKS = 10.0, "clerks", Chosen, "a guess";
     /// 1 lets laws change by themselves in their years, 0 leaves them all to the player.
