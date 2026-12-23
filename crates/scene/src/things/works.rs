@@ -120,9 +120,65 @@ struct Making<'a, 'b, 'k> {
     old_wall: Ink,
 }
 
+/// Floors of a plant of a size at its usual height, all of them together.
+fn floors_m2(all: &facts::Catalogue, w: &Wing) -> f64 {
+    let b = &all.builds[w.build];
+    b.floor_m2 * w.size * (b.storeys[0].max(1) + b.storeys[1].max(1)) as f64 / 2.0
+}
+
+/// A shop or an office in a street of the middle: one house that stands on all of its ground, wall to
+/// wall with the next. As many storeys as its floors need on so much ground, which is how dear
+/// ground is seen from afar.
+fn premises(b: &mut Bench, here: &Here, site: &Site, w: &Wing) {
+    let all = &here.sight.facts;
+    b.taken.push((site.edge.clone(), GroundInk::Paving));
+    let Some(yard) = Yard::of(site, 0.0) else { return };
+    let (whole, frame, level) = (yard.span(), yard.frame, site.level_m);
+    let own = luck(site.key, "a house of business");
+    let town_wall = site.town.and_then(|t| here.face(t)).map_or(Ink::RedBrick, |f| f.wall);
+    let storeys = floors_m2(all, w) / (site.edge.area_m2() * 0.89).max(1.0);
+    let faces = frame.angle - QUARTER;
+    let state = w.state;
+    let size_of_store = takes(b, &PieceWhat::Public(Public::DepartmentStore));
+    let mut stand = |what: PieceWhat, u: f64, v: f64, fit: f64, size: [f64; 3]| {
+        Item::new(what, frame.spot(u, v), faces, w.of).turn(turn_of(own.nth((u * 10.0) as i64))).scaled(fit).level(level).risen(w.rising.unwrap_or(1.0)).put(b);
+        if let Some(done) = w.rising {
+            scaffolds::round(b, frame.spot(u, v), faces, size, level, done, here.year, w.of);
+        }
+    };
+    let (along, deep) = (whole.wide(), whole.deep());
+    let middle = [(whole.u0 + whole.u1) / 2.0, (whole.v0 + whole.v1) / 2.0];
+    if all.builds[w.build].kind == BuildKind::Shop {
+        let what = PieceWhat::Public(Public::DepartmentStore);
+        let [wide, back] = size_of_store;
+        // Side by side, if there is ground for more than one.
+        let many = (along / wide).round().max(1.0);
+        let fit = (along * 0.97 / many / wide).min(deep * 0.95 / back);
+        if fit > 0.62 {
+            for i in 0..many as usize { stand(what.clone(), whole.u0 + along * (i as f64 + 0.5) / many, middle[1], fit.min(1.2), [wide * fit / LARGE, back * fit / LARGE, 17.0]); }
+            return;
+        }
+    }
+    let (wide, back) = ((along - 1.0) / LARGE, (deep - 1.5) / LARGE);
+    // It is drawn taller than it is broad, for its ground is not enlarged. Where that would make a
+    // pencil of it, it has fewer storeys.
+    let most = (wide.min(back) * 1.15).max(4.0);
+    let storeys = storeys.round().clamp(1.0, most);
+    let what = if all.builds[w.build].kind == BuildKind::Shop {
+        PieceWhat::House(kit::House { style: kit::Style::OverShops, decade: decade(w.year), wide: dm(wide, 0.5), deep: dm(back, 0.5), storeys: storeys.clamp(3.0, 7.0) as u8, wall: town_wall, roof: Ink::Slate, joined: [false; 2], shop: true, state })
+    } else {
+        let wall = match w.year { ..1930 => if own.why("of stone").happens(0.45) { Ink::PaleStone } else { town_wall }, _ => if own.why("glass").happens(0.5) { Ink::Glass } else { Ink::Concrete } };
+        PieceWhat::Plant(PlantPart { what: PlantWhat::Office, decade: decade(w.year), wide: dm(wide, 0.5), deep: dm(back, 0.5), tall: dm(storeys * 3.4, 1.0), wall, state })
+    };
+    stand(what, middle[0], middle[1], 1.0, [wide, back, storeys * 3.4 + 1.0]);
+}
+
 fn lay_out(b: &mut Bench, here: &Here, id: SiteId, site: &Site, wings: Vec<Wing>) {
     let all = &here.sight.facts;
     let area = site.edge.area_m2().max(1.0);
+    if let [w] = &wings[..] {
+        if matches!(all.builds[w.build].kind, BuildKind::Office | BuildKind::Shop) && all.builds[w.build].name != "studio" && floors_m2(all, w) > area * 0.8 { return premises(b, here, site, w); }
+    }
     let floor_m2: f64 = wings.iter().map(|w| all.builds[w.build].floor_m2 * w.size).sum();
     let open = floor_m2 < area * OPEN && !wings.is_empty();
     let paved = wings.iter().all(|w| matches!(all.builds[w.build].kind, BuildKind::Office | BuildKind::Shop));

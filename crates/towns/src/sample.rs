@@ -9,6 +9,7 @@
 use crate::ages::{Ages, Heart, Known, Past, Where, Yard, steps};
 use crate::given::*;
 use crate::layout::{self, Laid};
+use crate::premises::{self, Premises};
 use base::*;
 use board::{FirstStreet, OldYard};
 use facts::Catalogue;
@@ -53,10 +54,30 @@ fn grown(year: i32) -> f64 { maths::exp(between(&[(1200, -0.9), (1750, 0.0), (18
 /// The people it had in the years before.
 pub fn people_in(s: &Sample, year: i32) -> f64 { (s.people * grown(year) / grown(s.year)).max(180.0) }
 
-/// Its streets with their houses, and its yards by their place on the list that was given.
-pub fn sample(land: &Land, all: &Catalogue, g: &Givens, day: Day, s: &Sample) -> (Vec<FirstStreet>, Vec<(usize, OldYard)>, f64) {
+/// How many people a town of any size had for one that worked at a desk, and how much floor.
+fn desks_m2(people: f64, year: i32) -> f64 {
+    // From memory: a clerk to every hundred people in 1850, fourteen in 1950 and nearly thirty since,
+    // of whom a large town has more than its share; ten square metres each, later twenty.
+    let a_head = between(&[(1780, 0.0), (1850, 0.10), (1900, 0.42), (1950, 1.3), (1990, 3.2), (2020, 3.6), (2050, 3.2)], year);
+    people * a_head * maths::ease(1500.0, 120_000.0, people).max(0.25)
+}
+
+/// Floor of shops that are more than the front room of a house.
+fn shops_m2(people: f64, year: i32) -> f64 {
+    // From memory: a square metre and a half of shop to a head about 2000, a third of it in great
+    // stores; from there some of it went out to where one can park.
+    let a_head = between(&[(1846, 0.0), (1880, 0.08), (1910, 0.22), (1955, 0.42), (1985, 0.6), (2020, 0.5), (2050, 0.42)], year);
+    people * a_head
+}
+
+/// What is laid out: its streets with their houses, its yards by their place on the list that was
+/// given, its shops and offices, and how far it reaches.
+pub struct Laidout { pub streets: Vec<FirstStreet>, pub kept: Vec<(usize, OldYard)>, pub premises: Vec<Premises>, pub reach_m: f64 }
+
+pub fn sample(land: &Land, all: &Catalogue, g: &Givens, day: Day, s: &Sample) -> Laidout {
     const FROM: i32 = 1250;
-    let behind = |y: i32| between(&[(1750, 0.0), (1850, 28.0), (1920, 34.0), (1960, 12.0), (2000, 8.0)], y);
+    // Between two wars, and for some years after the second, houses went on being built as before.
+    let behind = |y: i32| between(&[(1750, 0.0), (1850, 28.0), (1920, 36.0), (1950, 36.0), (1966, 12.0), (2000, 8.0)], y);
     let known = Known::of(all, steps(FROM, s.year).into_iter().map(|y| y - behind(y) as i32));
     let a_head = g.get(&ROOMS_A_HEAD);
     let past = Past {
@@ -87,6 +108,15 @@ pub fn sample(land: &Land, all: &Catalogue, g: &Givens, day: Day, s: &Sample) ->
         .map(|y| Yard { year: y.year, what: y.what, m2: y.m2, where_: match y.stands { Stands::Middle => Where::Middle, Stands::Quarter => Where::Quarter, Stands::Edge => Where::Edge, Stands::Water => Where::Water } })
         .collect();
     let ages = Ages { all, g, land, day, known: &known, luck: s.chance.why("its past"), surveyed: false };
-    let grown = ages.grow(&heart, &past, &yards);
-    (grown.streets, grown.kept, grown.reach_m)
+    // Offices are built by those who hear of new things first.
+    let soon = |y: i32| behind(y) * 0.5;
+    let wanted = premises::Wanted {
+        floor: &|y| { let p = people_in(s, y); [desks_m2(p, y), shops_m2(p, y)] },
+        // One that is drawn stands for two or three, as with houses, and so they are asked for by
+        // the piece of a street.
+        at_once: &|y| [between(&[(1800, 350.0), (1880, 1400.0), (1920, 5000.0), (1960, 14_000.0), (2000, 26_000.0)], y), between(&[(1850, 1200.0), (1900, 5000.0), (1960, 14_000.0), (2000, 20_000.0)], y)],
+        behind: &soon,
+    };
+    let grown = ages.grow_with(&heart, &past, &yards, Some(&wanted));
+    Laidout { streets: grown.streets, kept: grown.kept, premises: grown.premises, reach_m: grown.reach_m }
 }

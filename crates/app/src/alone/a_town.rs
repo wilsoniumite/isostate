@@ -37,7 +37,9 @@ impl Asked {
 }
 
 /// What towns had in common: the build, since when, to how many people one of the usual size, how
-/// many people a town had to have before it built one, and where it was put.
+/// many people a town had to have before it built one, and where it was put. Whatever stands in the
+/// middle stands there once, as large as so many people need it, and a large town has more of them
+/// for its quarters.
 const IN_COMMON: [(&str, i32, f64, f64, Stands); 13] = [
     ("church", 1300, 2200.0, 0.0, Stands::Quarter),
     ("market_hall", 1560, 9000.0, 1500.0, Stands::Middle),
@@ -93,30 +95,34 @@ pub(crate) fn put(sight: &Sight, a: &Asked) -> Result<(Arc<Sight>, Spot), String
         let whole = a.people / each;
         // Of churches and schools there is one to a quarter; the rest are larger instead.
         let many = if key == "church" { (a.people / 3300.0).powf(0.85).round().max(1.0) } else if matches!(stands, Stands::Quarter) { (whole / 1.6).round().max(1.0) } else { (whole / 4.0).ceil().max(1.0) };
+        // One great one for the whole town, and to each quarter of a large one a smaller of its own.
+        let once = matches!(stands, Stands::Middle);
+        let quarters = if once { match key { "town_hall" => 0.0, "bank_house" => (a.people / 30_000.0).floor(), _ => (a.people / 70_000.0).floor() } } else { 0.0 };
+        let many = if once { 1.0 + quarters.min(12.0) } else { many };
         for n in 0..many as usize {
             // The second when there were people enough for a second.
             let Some(year) = grew_to((from + (a.people - from).max(0.0) * n as f64 / many).max(1.0)).map(|y| y.max(since + chance.why(key).nth(n as i64).below(18) as i32)).filter(|y| *y <= a.year) else { continue };
-            let size = (whole / many).clamp(b.sizes[0], b.sizes[1].min(3.0));
-            let stands = if key == "church" && n == 0 { Stands::Middle } else { stands };
+            let size = if once { if n == 0 { whole.powf(0.6).clamp(b.sizes[0].max(0.6), b.sizes[1].min(if key == "bank_house" { 2.0 } else { 7.0 })) } else { 0.8 } } else { (whole / many).clamp(b.sizes[0], b.sizes[1].min(3.0)) };
+            let stands = if key == "church" && n == 0 { Stands::Middle } else if once && n > 0 { Stands::Quarter } else { stands };
             yards.push(SampleYard { year: if key == "church" && n == 0 { 1300 } else { year }, what, m2: (b.floor_m2 + b.yard_m2) * size, stands });
         }
     }
     let common = yards.len();
     // The country round it buys here as well.
     let (works, shops) = world::of_an_age(all, &givens, a.people * 1.8, a.year);
-    // Whoever writes and reckons sits in the middle of the town.
+    // Whoever writes and reckons sits in the middle of the town, and is reckoned with there.
     let clerks = |w: &Usual| all.builds[w.build].kind == BuildKind::Office;
-    let works: Vec<(Usual, i32)> = works.into_iter().filter(|w| !clerks(w) || a.year >= 1880).take(((a.people / 700.0) as usize).clamp(2, 170)).enumerate().map(|(n, w)| (w, began(all, &w, a.year, chance.why("a works").nth(n as i64)))).collect();
+    let works: Vec<(Usual, i32)> = works.into_iter().filter(|w| !clerks(w)).take(((a.people / 700.0) as usize).clamp(2, 170)).enumerate().map(|(n, w)| (w, began(all, &w, a.year, chance.why("a works").nth(n as i64)))).collect();
     let by_water = land.boats_within(at, 900.0).is_some() || land.river_from(at).is_some_and(|r| r.1 < 700.0);
     for (w, year) in &works {
         let b = &all.builds[w.build];
         let wet = by_water && (*year < 1830 || b.kind == BuildKind::Water || chance.why("a wharf").nth(w.recipe.index() as i64).happens(0.3));
-        yards.push(SampleYard { year: *year, what: w.build, m2: (b.floor_m2 + b.yard_m2) * w.size, stands: if clerks(w) { Stands::Middle } else if wet { Stands::Water } else { Stands::Edge } });
+        yards.push(SampleYard { year: *year, what: w.build, m2: (b.floor_m2 + b.yard_m2) * w.size, stands: if wet { Stands::Water } else { Stands::Edge } });
     }
 
     let asked = Sample { at, people: a.people, year: a.year, chance, roads, barriers, kept: rail.iter().map(|r| r.station.clone()).collect(), yards: &yards };
     let begun = crate::pace::now();
-    let (streets, kept, _) = world::sample(&land, all, &givens, day, &asked);
+    let world::Laidout { streets, kept, premises, .. } = world::sample(&land, all, &givens, day, &asked);
 
     let took = begun.elapsed().as_secs_f64();
 
@@ -154,6 +160,25 @@ pub(crate) fn put(sight: &Sight, a: &Asked) -> Result<(Arc<Sight>, Spot), String
             board.works.add(line_of(all, id, w, *year, a.year, Some(site), board.firms.next_id(), chance));
         }
     }
+    let (mut tallest, mut desks) = (0, 0.0);
+    for p in &premises {
+        let works_id = board.works.next_id();
+        let b = &all.builds[p.what];
+        let level_m = land.ground_work(&p.edge, b.weighs_t_m2, all).level_m;
+        let since = Day::of(p.built, Month(4), 1);
+        let Ok(GroundDone::Site(site)) = land.act(GroundAct::Take { holder: Party::Works(works_id), what: SiteUse::Works, edge: p.edge.clone(), gate: p.gate, level_m, town: Some(id) }, since) else { continue };
+        let Some((recipe, r)) = all.recipes.iter().filter(|(_, r)| r.plant == Some(p.what)).min_by_key(|(_, r)| r.knows.iter().map(|i| all.ideas[*i].year).max().unwrap_or(0)) else { continue };
+        // So many of its kind as its floors would make, at the usual height of one.
+        let usual = b.floor_m2 * (b.storeys[0].max(1) + b.storeys[1].max(1)) as f64 / 2.0;
+        let size = p.floor_m2 / usual.max(1.0);
+        let w = Usual { recipe, build: p.what, size, hands: p.floor_m2 / 18.0, runs_a_month: size * r.runs_a_year / 12.0 };
+        let mut line = line_of(all, id, &w, p.built, a.year, Some(site), board.firms.next_id(), chance);
+        line.parts = vec![(p.what, p.built as i16, size as f32)];
+        line.heap.clear();
+        board.works.add(line);
+        (tallest, desks) = (tallest.max(p.storeys), desks + p.floor_m2);
+    }
+    if !premises.is_empty() { eprintln!("    {} shops and offices with {:.0} m2 of floor, up to {tallest} storeys", premises.len(), desks); }
     if let Some(r) = &rail {
         let _ = land.act(GroundAct::Take { holder: Party::State, what: SiteUse::Station, edge: r.station.clone(), gate: r.gate, level_m: land.height(r.gate), town: Some(id) }, Day::of(1846, Month(4), 1));
     }

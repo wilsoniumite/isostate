@@ -94,10 +94,13 @@ pub(crate) struct Comfort { pub gj: f64, pub hot: f64, pub hour: f64 }
 /// What people give for a house that has what others have not: daylight, a dry wall, current. What a
 /// house of two storeys waits for is wanted by those who live in it, and what only tall ones
 /// wait for by those who build them. So an idea counts if more than one kind of low house waits
-/// for it.
+/// for it. And a house has all of these that were found out before the newest thing it waits
+/// for itself: a tower that waits for lifts and concrete has large panes and current as well,
+/// though its entry in the facts names only what it could not stand without.
 fn better(all: &Catalogue, b: &Build, comfort: Comfort, g: &Givens) -> f64 {
-    let low = |i: &IdeaId| all.builds.iter().filter(|(_, o)| is_home(o) && o.storeys[1] <= 3 && o.knows.contains(i)).count() > 1;
-    b.knows.iter().filter(|i| low(i)).count() as f64 * g.get(&BETTER_HOURS) * comfort.hour
+    let low = |i: IdeaId| all.builds.iter().filter(|(_, o)| is_home(o) && o.storeys[1] <= 3 && o.knows.contains(&i)).count() > 1;
+    let Some(newest) = b.knows.iter().map(|i| all.ideas[*i].year).max() else { return 0.0 };
+    all.ideas.iter().filter(|(i, idea)| idea.year <= newest && low(*i)).count() as f64 * g.get(&BETTER_HOURS) * comfort.hour
 }
 
 /// What it costs a year that a house can burn, where houses stand close: the fire in one is the

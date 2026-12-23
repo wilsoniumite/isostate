@@ -72,9 +72,16 @@ fn strip(line: &Line, side: f64, from: f64, to: f64) -> Ring {
     if ring.twice_area() < 0 { Ring(ring.0.into_iter().rev().collect()) } else { ring }
 }
 
-/// Share of the front of a street that has houses, as drawn.
+/// Share of the front of a street that has houses, as drawn, or a house of business, a church or a
+/// school with ground of its own.
 fn built(here: &Here, s: &Street) -> f64 {
-    let front: f64 = s.houses.iter().filter_map(|h| Some(land::plot_of(here.sight.facts.builds.get(h.build)?).front_m * h.count as f64)).sum();
+    let sight = here.sight;
+    let near = s.line.bounds().grown(s.half_m as f64 + 4.0);
+    let yards: f64 = sight.land.sites_in(&near, sight.day).into_iter().map(|id| &sight.land.sites[id])
+        .filter(|y| !matches!(y.what, land::SiteUse::Way(_) | land::SiteUse::Park) && s.line.nearest_within(y.gate, s.half_m as f64 + 4.0).is_some())
+        .map(|y| maths::sqrt(y.edge.area_m2()))
+        .sum();
+    let front: f64 = yards + s.houses.iter().filter_map(|h| Some(land::plot_of(here.sight.facts.builds.get(h.build)?).front_m * h.count as f64)).sum::<f64>();
     front / (s.line.length_m() * s.plan.sides() as f64).max(1.0)
 }
 
