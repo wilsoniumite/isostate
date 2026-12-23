@@ -208,7 +208,8 @@ base::givens! { pub GIVENS:
     WALL_OVER = 0.25, "share", Chosen, "a guess: a foot on a yard";
     /// The lowest bank that is worth carting clay for.
     WALL_LEAST_M = 1.0, "m", Chosen, "a guess: anything less is a hedge bank";
-    /// Metres beyond the last house at which a bank turns back to high ground, at each end.
+    /// Metres beyond the last house at which a bank turns away from the river, and beyond the last street
+    /// at which it closes where there is no high ground to turn to.
     WALL_TURNS_M = 150.0, "m", Chosen, "a guess";
     /// Of a purse, what goes into a river wall.
     WALL_PUTS = 0.4, "share", Chosen, "a guess, as for a quay";

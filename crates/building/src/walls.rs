@@ -61,6 +61,8 @@ pub struct Wall {
     pub a_year: f64,
     /// As in [`WallLine`].
     pub stands: Option<([f32; 2], bool)>,
+    pub back: [f32; 2],
+    pub round: bool,
 }
 
 impl Wall {
@@ -69,6 +71,24 @@ impl Wall {
 
 /// Metres high for which the bill of a metre of bank is written.
 const WRITTEN_HIGH_M: f64 = 3.0;
+
+/// Steps in which one looks for the ground where a wall can end.
+const STEP_M: f64 = 15.0;
+
+/// From the end of a wall beside a river, metres back to the first ground that is as high as its
+/// top. None where that is further than the water comes.
+fn back_to_high_ground(look: &Look, r: &land::Reach, along_m: f64, left: bool, high_m: f64) -> Option<f64> {
+    let (spot, angle) = r.line.at(along_m)?;
+    let out = angle + if left { maths::PI / 2.0 } else { -maths::PI / 2.0 };
+    let top = look.land.height(cost::bank_of(r, spot, spot.step(out, 1000.0))) as f64 + high_m;
+    let most = look.given(&cost::given::FLOOD_PLAIN_M);
+    let mut m = STEP_M;
+    while m < most {
+        if look.land.height(spot.step(out, m)) as f64 >= top { return Some(m); }
+        m += STEP_M;
+    }
+    None
+}
 
 /// The bank, as the facts name it: whatever is counted by the metre and holds back water.
 fn bank(all: &Catalogue) -> Option<BuildId> { all.build("river_wall_metre") }
@@ -226,15 +246,22 @@ impl Building {
         let there = self.walls.iter().filter(|w| w.metres > 0.0 && w.reach == reach && (w.place() == place || w.before.is_none())).map(|w| w.high_m as f64).fold(0.0, f64::max);
         if there >= high * 0.95 { return; }
         // How much of the bank: before the low streets on that side and some way beyond the last
-        // house; or all of it, on both.
+        // house, and from both ends back to high ground; or all of it, on both.
+        let (mut back, mut round) = ([0.0f32; 2], false);
         let (metres, stands) = match before {
             Some(streets) => {
                 let low = cost::low_streets(look, reach, r.most_m as f64).into_iter().filter(|l| of(look, l) == before);
                 let turns = look.given(&given::WALL_TURNS_M);
-                let (lo, hi) = low.fold((f64::INFINITY, 0.0f64), |s, l| (s.0.min(l.along_m), s.1.max(l.along_m)));
+                let from_river = |s: StreetId| { let l = &look.land.streets[s].line; l.at(l.length_m() / 2.0).and_then(|m| line.nearest(m.0)).map_or(0.0, |n| n.2) };
+                let (lo, hi, far) = low.fold((f64::INFINITY, 0.0f64, 0.0f64), |s, l| (s.0.min(l.along_m), s.1.max(l.along_m), s.2.max(from_river(l.what))));
                 if !lo.is_finite() { return; }
                 let ends = [(lo - turns).max(0.0), (hi + turns).min(line.length_m())];
-                (ends[1] - ends[0], Some((ends.map(|m| m as f32), streets.left)))
+                let front = ends[1] - ends[0];
+                // A bank that runs up a slope takes a third of the earth that it takes on the level.
+                let up = ends.map(|m| back_to_high_ground(look, &look.land.reaches[reach], m, streets.left, high));
+                let behind = far + turns;
+                let more = match up { [Some(a), Some(b)] if a + b < 3.0 * (2.0 * behind + front) => { back = [a as f32, b as f32]; (a + b) / 3.0 } _ => { (back, round) = ([behind as f32; 2], true); 2.0 * behind + front } };
+                (front + more, Some((ends.map(|m| m as f32), streets.left)))
             }
             None => (line.length_m() * 2.0, None),
         };
@@ -269,7 +296,7 @@ impl Building {
             why,
         };
         let Some(id) = self.begin(look, plan, begin::Extra::default(), tray) else { return };
-        self.walling.push((id, Wall { reach, before, holder: who, at, since: look.day, high_m: high as f32, metres, size, a_year, stands }));
+        self.walling.push((id, Wall { reach, before, holder: who, at, since: look.day, high_m: high as f32, metres, size, a_year, stands, back, round }));
     }
 
     /// It stands, or it is given up.
@@ -342,6 +369,6 @@ impl Building {
     }
 
     pub(crate) fn wall_lines(&self) -> impl Iterator<Item = WallLine> + '_ {
-        self.walls.iter().filter(|w| w.metres > 0.0).map(|w| WallLine { reach: w.reach, town: w.before.map(|s| s.town), holder: w.holder, since: w.since, high_m: w.high_m, metres: w.metres as f32, stands: w.stands })
+        self.walls.iter().filter(|w| w.metres > 0.0).map(|w| WallLine { reach: w.reach, town: w.before.map(|s| s.town), holder: w.holder, since: w.since, high_m: w.high_m, metres: w.metres as f32, stands: w.stands, back: w.back, round: w.round })
     }
 }

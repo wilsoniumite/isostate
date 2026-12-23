@@ -27,12 +27,14 @@ pub struct Low<T> {
     pub left: bool,
 }
 
+/// The top of the bank between a spot of a river and a place beside it: the bank, and not the bed.
+pub fn bank_of(r: &land::Reach, spot: Spot, toward: Spot) -> Spot { spot.toward(toward, ((r.bed_m() as f64 / 2.0 + 4.0) / spot.far(toward).max(1.0)).min(1.0)) }
+
 /// How deep the water stands at a spot when the river stands so high over its bank, how far along
 /// the river that is, and on which side. None where it does not come.
 fn deep(look: &Look, r: &land::Reach, at: Spot, rise_m: f64) -> Option<(f64, f64, bool)> {
     let (spot, along, far) = r.line.nearest_within(at, look.given(&FLOOD_PLAIN_M))?;
-    // The bank, and not the bed: some steps from the edge of the water toward the place.
-    let bank = spot.toward(at, ((r.bed_m() as f64 / 2.0 + 4.0) / far.max(1.0)).min(1.0));
+    let bank = bank_of(r, spot, at);
     let deep = look.land.height(bank) as f64 + rise_m - look.land.height(at) as f64;
     // A long way over flat ground takes something off as well.
     let deep = deep.min(rise_m) - far * look.given(&FLOOD_FALLS);

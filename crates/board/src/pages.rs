@@ -593,6 +593,10 @@ pub struct WallLine {
     /// From where to where along the line of the river, and on which side. None: on both, from end
     /// to end.
     pub stands: Option<([f32; 2], bool)>,
+    /// Metres from the river by which each of its ends turns back, up to ground as high as itself.
+    pub back: [f32; 2],
+    /// Where the land is flat all round there is no such ground, and the wall closes behind the houses.
+    pub round: bool,
 }
 
 impl WallLine {

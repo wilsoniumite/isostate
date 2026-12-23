@@ -2,7 +2,8 @@
 //!
 //! The water lies flat across the river from the first ground on one side that is as high as it
 //! stands to the first on the other: hedges, fields and houses look out of it. A wall is a bank of
-//! grass with a path on top. Before a town it runs only as far as the town does.
+//! grass with a path on top. Before a town it runs only as far as the town does, and turns back there to
+//! ground as high as itself, or right round the houses where there is none.
 
 use super::index::Here;
 use super::put::*;
@@ -110,5 +111,43 @@ fn wall(b: &mut Bench, here: &Here, w: &board::WallLine) {
             let foot = if side > 0.0 { vec![p[0], q[0], q[3], p[3]] } else { vec![p[3], q[3], q[0], p[0]] };
             b.taken.push((Ring(foot), GroundInk::Meadow));
         }
+    }
+    let Some((_, left)) = w.stands else { return };
+    let side = if left { 1.0 } else { -1.0 };
+    let (Some(first), Some(last)) = (all.iter().find(|c| behind(c, side)), all.iter().rev().find(|c| behind(c, side))) else { return };
+    // Its ends: from the crown by the river outward, as high all the way as it is there.
+    let out = |c: &Cut| c.along + side * QUARTER;
+    let crown = |c: &Cut| c.at.step(out(c), c.half + 5.0 + 2.0 * high + 1.25);
+    let top = |b: &Bench, c: &Cut| b.ground(crown(c)) as f64 + high;
+    let ends = [(first, w.back[0] as f64), (last, w.back[1] as f64)];
+    let far = ends.map(|(c, m)| c.at.step(out(c), m.max(c.half + 10.0)));
+    for ((c, _), to) in ends.iter().zip(far) { let t = top(b, c); bank(b, crown(c), to, t, t); }
+    if w.round { let (s, t) = (top(b, first), top(b, last)); bank(b, far[0], far[1], s, t); }
+}
+
+/// A bank of earth across the land from one spot to another with its top at these levels; it runs out
+/// where the ground comes up to it.
+fn bank(b: &mut Bench, from: Spot, to: Spot, top: f64, top_there: f64) {
+    let long = from.far(to);
+    if long < 1.0 { return; }
+    let (many, across) = ((long / 18.0).ceil() as usize, toward(from, to) + QUARTER);
+    let row = |b: &Bench, i: usize| {
+        let t = i as f64 / many as f64;
+        let at = from.toward(to, t);
+        let high = (maths::lerp(top, top_there, t) - b.ground(at) as f64).max(0.0);
+        let wide = 1.25 + 2.0 * high;
+        let spots = [-wide, -1.25, 1.25, wide].map(|m| at.step(across, m));
+        (spots, high as f32)
+    };
+    for i in 0..many {
+        let ((p, h), (q, k)) = (row(b, i), row(b, i + 1));
+        if (h <= 0.0 && k <= 0.0) || !touches(b, &[p[0], p[3], q[0], q[3]]) { continue; }
+        let up = |b: &Bench, s: Spot, n: usize, high: f32| at_level(b, s, b.ground(s) + if n == 1 || n == 2 { high } else { -0.4 });
+        let tract = tract_of(b, p[1]);
+        for n in 0..3 {
+            let corners = [up(b, p[n], n, h), up(b, q[n], n, k), up(b, q[n + 1], n + 1, k), up(b, p[n + 1], n + 1, h)];
+            face(&mut b.shaped, &corners, if n == 1 { GroundInk::Dirt } else { GroundInk::Meadow }, tract, glam::Vec3::Y);
+        }
+        b.taken.push((Ring(vec![p[0], q[0], q[3], p[3]]), GroundInk::Meadow));
     }
 }
