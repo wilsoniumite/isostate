@@ -257,7 +257,7 @@ pub(crate) fn all(land: &Land) -> Named {
     out.region = match n.luck.who(whole).why("a region").below(4) {
         0 => format!("{root}land"),
         1 => format!("{root}mark"),
-        2 => format!("The {root} Country"),
+        2 => format!("{root} Country"),
         _ => format!("{root}shire"),
     };
     rivers(land, &mut n, &mut out);

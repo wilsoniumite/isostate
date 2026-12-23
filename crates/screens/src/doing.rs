@@ -197,7 +197,7 @@ impl State {
                 self.games = self.shelf.games();
             }
             Act::LiveAgain(path) => match self.shelf.again(&path) {
-                Ok(new) => { self.leave(false); self.load(new); }
+                Ok(new) => { self.leave(false); self.games = self.shelf.games(); self.load(new); }
                 Err(_) => { self.typed.insert("games.trouble".to_string(), "games.trouble".to_string()); }
             },
             Act::RenameGame(path, name) => {

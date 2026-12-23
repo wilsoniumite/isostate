@@ -34,8 +34,9 @@ const YEARS_A_SECOND: f64 = 1.2;
 
 impl Behind {
     pub fn begin(games: &[KeptGame]) -> Behind {
-        // One that was left while its first years were still being lived has nothing to show yet.
-        let last = games.iter().filter(|g| g.people > 0).max_by_key(|g| g.kept).map(|g| g.path.clone());
+        // One that was left while its first years were still being lived has nothing to show yet,
+        // and one of an older form is not lived again without being asked.
+        let last = games.iter().filter(|g| g.people > 0 && g.fits == game::Fits::Whole).max_by_key(|g| g.kept).map(|g| g.path.clone());
         let coming = last.clone().map(|path| Later::start(move || Player::load(&path).map_err(|e| e.to_string())));
         Behind { path: last, coming, ..Default::default() }
     }
@@ -141,7 +142,7 @@ fn sight(run: &Running, n: usize) -> Option<([f64; 2], f64)> {
 }
 
 pub(crate) fn places(st: &State) -> Vec<Place<Act>> {
-    let last = st.games.iter().max_by_key(|g| g.kept);
+    let last = st.games.iter().filter(|g| g.fits == game::Fits::Whole).max_by_key(|g| g.kept);
     let mut list = vec![title(st.w("start.title")), faint(st.w("start.years")), El::Space(10.0)];
     if let Some(g) = last {
         let under = st.say(&Said::new("start.last").with(Arg::Name(g.name.clone())).with(Arg::Year(g.day.year())));
@@ -156,7 +157,7 @@ pub(crate) fn places(st: &State) -> Vec<Place<Act>> {
     let ready_out = ready_shown(st);
     list.push(toggle(st.w("start.ready"), ready_out, Act::Put("start.ready".to_string(), if ready_out { "no" } else { "open" }.to_string()), Some(tip("start.ready"))));
     list.push(tipped(st.w("start.surprise"), Act::Show(Side::Surprise), tip("start.surprise")));
-    if last.is_some() { list.push(tipped(st.w("start.load"), Act::ToKeptGames, tip("start.load"))); }
+    if !st.games.is_empty() { list.push(tipped(st.w("start.load"), Act::ToKeptGames, tip("start.load"))); }
     list.push(El::Space(8.0));
     let unread = super::whats_new::ITEMS.len().saturating_sub(st.kept.read);
     let news = if unread > 0 { st.say(&Said::new("start.whats_new.unread").with(Arg::Number(unread as f64, Unit::Count))) } else { st.w("start.whats_new") };
