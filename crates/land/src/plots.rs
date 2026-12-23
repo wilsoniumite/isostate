@@ -264,7 +264,7 @@ impl Search<'_> {
         let mean = high.iter().sum::<f64>() / 9.0;
         let off = high.iter().map(|h| (h - mean).abs()).sum::<f64>() / 9.0;
         // Half of what is off is cut and the other half filled.
-        let mut hours = self.m2 * off / 2.0 * (hours_m3 + FILL_HOURS.value + CARRY_HOURS.value);
+        let mut hours = self.m2 * off / 2.0 * (hours_m3 + FILL_HOURS.value + work::carry_hours(&Givens::default(), 100.0));
         if damp > DRAIN_FROM.value { hours += self.m2 * DRAIN_HOURS.value; }
         let near = edge.bounds();
         for id in self.land.near.streets.meeting(&near.grown(work::DEEPEST_M)) {

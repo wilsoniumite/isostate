@@ -89,11 +89,11 @@ base::givens! { pub GIVENS:
     /// What the sourest ground loses of its harvest.
     SOUR_COSTS = 0.45, "share", Unchecked, "barley fails on sour land, rye and oats much less";
     /// Years in which lime or marl wears off.
-    SOURS_YEARS = 20.0, "years", Read, "design page 5: once in about twenty years";
+    SOURS_YEARS = 20.0, "years", ReadBefore, "four farmers say 14, 14 to 20, about 20 and 25 (A. Young, The Farmer's Tour through the East of England, 1771, vol. 2, pp. 1, 17, 30, 155)";
     /// Quicklime that sweetens a sour hectare.
     LIME_T = 4.0, "t/ha", Unchecked, "two to five tons an acre in farm books of 1800";
     /// Hours to dig, cart and spread marl for a hectare from a pit near by.
-    MARL_HOURS = 400.0, "h/ha", Unchecked, "a hundred loads an acre in Norfolk, by the cartload";
+    MARL_HOURS = 400.0, "h/ha", ReadBefore, "340 to 560: 60 to 100 loads an acre, 25 shillings for 120 of them to fill and spread, at a farm labourer's 11 pence for ten hours (Young 1771, vol. 2, pp. 21, 40, 154; R. C. Allen 2005, table 11)";
     /// Hours to cart out and spread a tonne of anything.
     SPREAD_HOURS = 2.5, "h/t", Unchecked, "filling, leading and shaking out dung";
     /// Nitrogen in a tonne of farmyard dung.
@@ -142,7 +142,7 @@ base::givens! { pub GIVENS:
     /// Years after which a field is free for something else.
     COURSE_YEARS = 4.0, "years", Unchecked, "three-field and four-course farming";
     /// Share of corn land that has to rest, if nothing else cleans it.
-    REST_SHARE = 0.33, "share", Read, "design page 5: a third of the ploughland lies fallow";
+    REST_SHARE = 0.33, "share", Unchecked, "design page 5: a third of the ploughland lies fallow";
     /// Hours of hoeing from which on a crop leaves the ground clean.
     CLEANS_FROM_H = 130.0, "h/ha", Chosen, "potatoes and turnips do, corn does not";
     /// Hand hours for ploughing a fallow against its weeds.
@@ -202,7 +202,7 @@ base::givens! { pub GIVENS:
     /// Hours to fell, trim and drag out a cubic metre by axe and horse.
     FELL_HOURS = 3.0, "h/m3", Unchecked, "wood.toml has two and a half to four";
     /// Hours to cut and stack a tonne of firewood from small trees.
-    CORD_HOURS = 8.0, "h/t", Unchecked, "a cutter makes some 1.3 t in a day";
+    CORD_HOURS = 5.5, "h/t", ReadBefore, "a cord of 1,814 kg in a day of ten hours (B. Devereaux, Iron, How Did They Make It, part II, 2020, after D. Sim and I. Ridge, Iron for the Eagles, 2002)";
     /// Firewood in the branches of a cubic metre of stem.
     BRANCHES_T = 0.15, "t/m3", Unchecked, "";
     /// Bark that is worth stripping from it.
@@ -226,13 +226,13 @@ base::givens! { pub GIVENS:
     /// Hides that come with a tonne of game.
     GAME_HIDES = 0.08, "t/t", Unchecked, "";
     /// Fish that a square kilometre of sea can hold.
-    FISH_SEA_T = 8.0, "t/km2", Unchecked, "the North Sea has given 2 to 3 t a year at its best";
+    FISH_SEA_T = 48.0, "t/km2", ReadBefore, "the North Sea gave 3.5 million tonnes in 1995 from 570,000 km2 (Wikipedia, North Sea), 6.1 a year on each. Taken as the most it can give, which is a quarter of what it holds times FISH_GROWS: 4 x 6.1 / 0.51";
     /// Fish that a square kilometre of lake can hold.
     FISH_LAKE_T = 4.0, "t/km2", Unchecked, "";
     /// A river as wide as this is worth a boat and a net.
     FISH_RIVER_M = 40.0, "m", Chosen, "";
     /// How quickly fish fill the water.
-    FISH_GROWS = 0.8, "a year", Unchecked, "gives most at half of what the water holds";
+    FISH_GROWS = 0.51, "a year", ReadBefore, "Atlantic cod, 0.34 to 0.76 (FishBase). It gives most at half of what the water holds";
     /// How far a boat goes out for a day.
     BOATS_KM = 30.0, "km", Unchecked, "out before dawn and back for the market";
 
@@ -292,7 +292,7 @@ base::givens! { pub GIVENS:
     /// Share of a fenced common that goes to them.
     FENCED_TO_LORDS = 0.7, "share", Unchecked, "awards went by the land one had already";
     /// Hectares that a full farmyard serves.
-    BARN_HA = 40.0, "ha", Read, "food.toml, `farmyard`";
+    BARN_HA = 40.0, "ha", WorkedOut, "what the `farmyard` of facts/goods/food.toml is written for. The mean farm of England and Wales had 44.7 in 1851 (the census of that year, population tables II, p. lxxxi)";
     /// Years in which a farmyard wears out.
     BARN_YEARS = 55.0, "years", WorkedOut, "the mean of its walls, roof and floors in food.toml";
     /// A harvest below this share of a usual one is told of.
@@ -303,8 +303,6 @@ base::givens! { pub GIVENS:
     // ------------------------------------------------ the first day
     /// What a team leaves of the ploughing that is counted by hand, with its keep.
     TEAM_LEAVES = 0.3, "share", WorkedOut, "the ox team in herds.toml";
-    /// Hours of work that a hectare's rent is worth.
-    GROUND_HOURS = 200.0, "h/ha", Unchecked, "twelve shillings an acre, at sixteen pence a day of ten hours, from memory: as `matter` reckons it";
     /// The most of a tract that is under the plough on the first day.
     PLOUGH_MOST = 0.75, "share", Chosen, "lanes, yards, banks and commons have the rest";
     /// Hectares of ploughland for each plough and team.

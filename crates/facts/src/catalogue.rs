@@ -499,6 +499,9 @@ pub struct Ore {
     pub density: f64,
     pub shows: bool,
     pub key_ground: bool,
+    /// What whoever holds the ground gets of the price at the pit, where this ore has a custom
+    /// of its own.
+    pub royalty: Option<f64>,
 }
 
 impl Catalogue {

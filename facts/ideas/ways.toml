@@ -31,7 +31,8 @@ in_use = [["cast_iron", "wrought_iron"]]
 craft = "railways"
 wikipedia = "Steam locomotive"
 mark = "unchecked"
-source = "From memory: The Middleton Railway at Leeds, 1812."
+marks = { year = "read_before" }
+source = "From memory: The Middleton Railway at Leeds, 1812. Year: 1812, the Middleton Railway at Leeds, the first line worked commercially by steam locomotives, Murray's on Blenkinsop's rack (Wikipedia, 'Middleton Railway' and 'Stockton and Darlington Railway')"
 
 [[idea]]
 key = "grain_elevator"
@@ -70,7 +71,8 @@ in_use = [["copper_wire", "copper"], ["rails", "steel", "wrought_iron"]]
 craft = "railways"
 wikipedia = "Tram"
 mark = "unchecked"
-source = "From memory: Lichterfelde near Berlin, 1881; Richmond in Virginia, 1888."
+marks = { year = "read_before" }
+source = "From memory: Lichterfelde near Berlin, 1881; Richmond in Virginia, 1888. Year: 1881; in numbers from 1888 (Wikipedia or the maker's own page)"
 
 [[idea]]
 key = "safety_bicycle"
@@ -91,7 +93,8 @@ in_use = [["steel"], ["cart", "coach", "bicycle"]]
 craft = "road_vehicles"
 wikipedia = "Car"
 mark = "unchecked"
-source = "From memory: Benz and Daimler, 1886."
+marks = { year = "read_before" }
+source = "From memory: Benz and Daimler, 1886. Year: Benz's Patent-Motorwagen, patented in 1886 and first driven in public at Mannheim on 3 July 1886; it was first sold in 1887, and Benz's first lorry is of 1895 (Wikipedia, 'Benz Patent-Motorwagen' and 'Truck')"
 
 [[idea]]
 key = "electric_locomotive"
@@ -157,7 +160,8 @@ in_use = [["lorry", "motor_car"], ["natural_rubber", "synthetic_rubber"]]
 craft = "road_vehicles"
 wikipedia = "Tire"
 mark = "unchecked"
-source = "From memory: Goodyear's lorry tyres of 1917. Air tyres for bicycles came in 1888 and are taken to be part of the bicycle."
+marks = { year = "read_before" }
+source = "From memory: Goodyear's lorry tyres of 1917. Air tyres for bicycles came in 1888 and are taken to be part of the bicycle. Year: Goodyear's Wingfoot Express carried freight between Akron and Connecticut on pneumatic tyres from 9 April 1917 (Tyre Press (2007); trans.info)"
 
 [[idea]]
 key = "motorway"
@@ -179,7 +183,8 @@ in_use = [["lorry"]]
 craft = "road_vehicles"
 wikipedia = "Truck"
 mark = "unchecked"
-source = "From memory: MAN and Benz, 1924."
+marks = { year = "read_before" }
+source = "From memory: MAN and Benz, 1924. Year: Benz's diesel lorry, tried on 10 September 1923 and first sold in 1924, to Bosch (Daimler Truck; Motor Sport (1974))"
 
 [[idea]]
 key = "airliner"
@@ -212,7 +217,8 @@ in_use = [["steel"], ["lorry"]]
 craft = "loading"
 wikipedia = "Containerization"
 mark = "unchecked"
-source = "From memory: The Ideal X, 1956. Its gain is in the ships and lorries that carry it and not here, so that it is not counted twice."
+marks = { year = "read_before" }
+source = "From memory: The Ideal X, 1956. Its gain is in the ships and lorries that carry it and not here, so that it is not counted twice. Year: McLean's Ideal X sailed from Newark on 26 April 1956 with 58 containers (Rodrigue, The Geography of Transport Systems; Rybczynski (2006))"
 
 [[idea]]
 key = "high_speed_train"

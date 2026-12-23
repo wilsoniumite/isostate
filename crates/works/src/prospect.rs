@@ -230,7 +230,7 @@ fn at_size(eye: &Eye, place: &Place, buyers: &Buyers, recipe: RecipeId, build: B
     let could = r.runs_a_year * out * size * look.given(&USE);
     let run = run_of(look, place.town, recipe, size, could / out, None, None, eye.mind.patience, place.river_kw, true)?;
     let mut each = run.each + cartage;
-    if place.lode.is_some() { each /= 1.0 - look.given(&ROYALTY).clamp(0.0, 0.9); }
+    if let Some(bed) = place.lode.as_ref().and_then(|l| look.land.beds.get(l.bed)) { each /= 1.0 - cost::royalty(look, bed.bed.ore); }
     // It makes as much as it can, or as much as still pays a run.
     let mut makes = could;
     let mut left = buyers.left(makes / 12.0);
