@@ -337,7 +337,7 @@ impl Hall {
                     tray.book(self.who, crate::slips::NO_ANSWER, BookAct::Run { store, takes, gives, why });
                 }
                 if let (Some((good, amount, least)), Some(purse)) = (made, self.purse) {
-                    let ask = market::Ask { who: self.who, purse, store: Some(store), amount, least: Price::from_f64(least), what: None };
+                    let ask = market::Ask { who: self.who, purse, store: Some(store), amount, least: Price::from_f64(least).max(Price(1)), what: None };
                     tray.ask(town, look.facts.find.good_ware[good], ask);
                 }
             }
