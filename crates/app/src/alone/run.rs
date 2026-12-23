@@ -289,7 +289,7 @@ fn books(world: &World, setup: &Setup) {
     for p in &world.board().paid { *paid.entry(format!("{:?} to {:?}, {}", p.from, p.to, why_of(&format!("{:?}", p.why)))).or_default() += p.coin.to_f64(); }
     let mut paid: Vec<(String, f64)> = paid.into_iter().collect();
     paid.sort_by(|a, b| b.1.total_cmp(&a.1).then_with(|| a.0.cmp(&b.0)));
-    for (what, coin) in paid.iter().take(24) { println!("    {coin:>14.2}  {what}"); }
+    for (what, coin) in paid.iter().take(48) { println!("    {coin:>14.2}  {what}"); }
 
     let t = &world.board().treasury;
     println!("\n  The government in a month, in pounds: {:.0} in its chest, {:.0} owed", t.coin.to_f64(), t.owes.to_f64());

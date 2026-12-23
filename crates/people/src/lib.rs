@@ -221,7 +221,7 @@ fn place_of(groups: &[Group], id: GroupId) -> Option<usize> {
 /// answers to runs at the bench.
 fn hear_in(look: &Look, kit: &Kit, done: &Done, town: &mut Town, trades: &[u32], flows: &[(GroupId, Flow)], ran: &[(GroupId, u32, f64)]) -> Tray {
     let mut tray = Tray::new();
-    let Town { id, groups, trades: work, .. } = town;
+    let Town { id, groups, trades: work, shelf, .. } = town;
     for (who, flow) in flows {
         let Some(n) = place_of(groups, *who) else { continue };
         let week = &mut groups[n].week;
@@ -248,6 +248,17 @@ fn hear_in(look: &Look, kit: &Kit, done: &Done, town: &mut Town, trades: &[u32],
     for t in trades {
         let t = &done.trades[*t as usize];
         let ware = look.facts.wares[t.ware];
+        // Between somebody in the town and somebody in a village lies the carrier's round. It is
+        // the villager who pays for it, whether he buys or sells. Of a group with people in
+        // both it is as large a part as lives out there.
+        if let Ware::Good(good) = ware {
+            let [buys, sells] = [t.buyer, t.seller].map(|who| look.board.out_there(who, look.land));
+            let (n, each) = (t.amount.to_f64(), kit::on_a_cart(&look.facts.goods[good]));
+            for (who, tonnes) in [(t.buyer, n * each * buys * (1.0 - sells)), (t.seller, n * each * sells * (1.0 - buys))] {
+                if let Party::Group(g) = who && let Some(at) = place_of(groups, g) { groups[at].carried_t += tonnes as f32; }
+            }
+            if matches!(t.buyer, Party::Group(_)) && let Some(h) = kit.place(good) { shelf.bought(h, n * buys, n * buys * (1.0 - sells)); }
+        }
         if let Party::Group(g) = t.buyer
             && let Some(n) = place_of(groups, g)
         {

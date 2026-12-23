@@ -49,6 +49,8 @@ pub struct Board {
     pub live: Table<TractId, [f32; 2]>,
     /// What went from town to town this month, sorted by good, then from, then to.
     pub flows: Vec<Flow>,
+    /// Who carries between each town and its villages, and for how much.
+    pub carters: Table<TownId, CarterLine>,
     /// By `banks`.
     pub banks: Table<BankId, BankLine>,
     /// By `state`.
@@ -118,6 +120,10 @@ pub struct TownLine {
     /// Of the people who live in each way, in the order of [`LivesOn`], the share whose rooms
     /// are in those villages.
     pub out: [f32; 6],
+    /// Kilometres by road from its villages to its market, over all who live there, and how
+    /// many journeys there they make in a year, all together.
+    pub way_km: f32,
+    pub journeys: f32,
     /// Square kilometres that sell here, and square metres built over in the town itself.
     pub area_km2: f32,
     pub built_m2: i64,
@@ -387,6 +393,18 @@ pub struct Flow {
     pub to: TownId,
     pub a_month: Amount,
     pub coin: Coin,
+}
+
+/// The weekly round of a town's carriers through its villages (treaty 51).
+#[derive(Clone, Copy, Debug, Default, PartialEq, Serialize, Deserialize)]
+pub struct CarterLine {
+    /// Where the freight is paid. None while nobody carries here, or not before next week: then
+    /// people carry themselves.
+    pub purse: Option<PurseId>,
+    /// Pounds for a tonne between the town and its villages, over the mean of the way.
+    pub tonne: f32,
+    /// Tonnes that villagers had brought out to them or taken to town in the last thirty days.
+    pub a_month: f32,
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize)]

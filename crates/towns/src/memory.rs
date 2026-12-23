@@ -46,6 +46,10 @@ pub(crate) struct Town {
     /// Ground near by that could be let: tract, and pounds a room a year saved there.
     pub offers: Vec<(TractId, f32)>,
     pub looked: Option<Day>,
+    /// Kilometres by road from its villages, and journeys to market a year for each who lives
+    /// there.
+    pub way_km: f32,
+    pub trips: f32,
 
     // Rooms, those in its villages counted in
     pub lets: Vec<Let>,
@@ -78,7 +82,7 @@ impl Town {
             streets: Vec::new(), tracts: Vec::new(), area_m2: 0,
             poles: vec![Pole { at, share: 1.0 }], pace: [1.0; SECTORS], a_km: 0.0, homes: Vec::new(), curve: Curve::default(),
             usual_warm: 0.0, usual_saves: 0.0,
-            offers: Vec::new(), looked: None,
+            offers: Vec::new(), looked: None, way_km: 0.0, trips: 0.0,
             lets: Vec::new(), rooms: 0.0, empty: 0.0, built_m2: 0, streets_m: 0.0,
             people: 0, country: 0, out: [0.0; 6], counted: false, inside: 0.0, most: (0, day), poor_since: None,
         }

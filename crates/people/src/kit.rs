@@ -110,6 +110,16 @@ pub(crate) struct HomeGood {
     pub burns: bool,
     pub novelty: bool,
     pub phase: u32,
+    /// Tonnes of one measure on a cart. Nought for what walks, or comes by wire or pipe.
+    pub tonnes: f64,
+}
+
+/// What one measure of a good weighs for whoever has to fetch it from town.
+pub(crate) fn on_a_cart(g: &facts::Good) -> f64 {
+    match g.travels {
+        facts::Travels::OnFoot | facts::Travels::Never | facts::Travels::Wire | facts::Travels::Pipe => 0.0,
+        _ => g.weight_t.max(0.0),
+    }
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -214,6 +224,7 @@ impl Kit {
                 burns: g.burns.is_some(),
                 novelty: g.novelty,
                 phase: (g.key.0 >> 17) as u32,
+                tonnes: on_a_cart(g),
             });
         }
 

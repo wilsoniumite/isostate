@@ -472,6 +472,7 @@ impl People {
         }
         g.week.add(&old.week);
         g.last_coin += old.last_coin;
+        g.carried_t += old.carried_t;
         g.owns |= old.owns;
         g.recount = true;
         g.touched = look.day;

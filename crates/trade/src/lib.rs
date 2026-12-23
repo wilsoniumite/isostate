@@ -49,7 +49,7 @@ pub use given::GIVENS;
 
 use base::keep::Unreadable;
 use base::*;
-use board::{Board, Call, Card, Done, EditWhat, Look, Night, Opening, Part, Thing, Tray};
+use board::{Board, Call, Card, CarterLine, Done, EditWhat, Look, Night, Opening, Part, Thing, Tray};
 use books::{BookAct, BookDone, Why};
 use carrier::{Carrier, Job};
 use common::{Common, Hauler};
@@ -471,6 +471,10 @@ impl Part for Trade {
             }
         }
         self.hear_partners(done);
+        for r in done.received.iter().filter(|r| r.why == Why::Freight && matches!(r.from, Party::Group(_))) {
+            let Party::Merchant(id) = r.to else { continue };
+            if let Some(Seat::Carrier(at)) = self.seats.get(id).copied() { self.carriers[at as usize].went_round(look, r.coin); }
+        }
         self.hear_trades(look, done, &mut passing, tray);
         let common = &self.common;
         let outs: Vec<Out> = self
@@ -501,6 +505,14 @@ impl Part for Trade {
             board.reach = reach.clone();
         }
         board.flows = self.flows.page();
+        board.carters.grow_to(board.towns.len(), CarterLine::default());
+        board.carters.rows_mut().fill(CarterLine::default());
+        for c in self.carriers.iter().filter(|c| c.stands()) {
+            // Nobody waits longer than from one round to the next. While the carriers are further
+            // behind than that, villagers go with a cart of their own.
+            let comes = c.wait_days <= 7.0;
+            if let Some(line) = board.carters.get_mut(c.town) { *line = CarterLine { purse: c.purse.filter(|_| comes), tonne: c.round, a_month: c.rounds[0] * 30.0 }; }
+        }
     }
 
     fn edit(&mut self, look: &Look, edit: &EditWhat, tray: &mut Tray) -> bool {

@@ -53,6 +53,10 @@ pub(crate) struct Carrier {
     pub fed: f32,
     /// Owed to the owners of ways.
     pub tolls: Vec<(LinkId, f32)>,
+    /// The round through the villages: pounds for a tonne, and tonnes a day, gliding over a
+    /// month, and today's.
+    pub round: f32,
+    pub rounds: [f32; 2],
     /// Passenger-kilometres sold in a week, gliding, and since the last market.
     pub journeys: f32,
     pub sold: f32,
@@ -115,6 +119,8 @@ impl Carrier {
             wait_days: 0.0,
             fed: 1.0,
             tolls: Vec::new(),
+            round: 0.0,
+            rounds: [0.0; 2],
             journeys: 0.0,
             sold: 0.0,
             reckons: (key.0 % 7) as u8,
@@ -150,7 +156,41 @@ impl Carrier {
         self.waits_h += (tonnes * leg.hours as f64) as f32;
     }
 
+    /// The track that carts have worn, and what it costs this carrier to go there.
+    fn track(&self, look: &Look) -> Option<(usize, Fare)> {
+        look.facts
+            .way_kinds
+            .iter()
+            .filter(|(_, k)| k.worn && k.medium == facts::Medium::Road)
+            .filter_map(|(k, _)| Some((k.index(), *self.fares.get(k.index())?)))
+            .filter(|(_, f)| f.rate.tonne_km < crate::fares::NO_WAY)
+            .min_by(|a, b| a.1.rate.tonne_km.total_cmp(&b.1.rate.tonne_km).then(a.0.cmp(&b.0)))
+    }
+
+    /// What a tonne costs between the town and its villages, over the mean of the way. Asked
+    /// anew each day: while loads wait it is dearer, up to a week of them. Beyond that whoever
+    /// has a cart goes himself, and his own time costs him about as much.
+    fn round_costs(&self, look: &Look) -> f64 {
+        let Some((_, f)) = self.track(look) else { return 0.0 };
+        let km = look.board.towns.get(self.town).map_or(0.0, |t| t.way_km as f64);
+        (f.rate.tonne_km * km + 2.0 * f.rate.tonne_load) * (1.0 + self.rush(look).min(look.given(&RUSH)))
+    }
+
+    /// Villagers have paid for what was brought out to them and taken to town. What they paid
+    /// says how much it was. It is work like any other, and hands and horses are hired for it.
+    pub fn went_round(&mut self, look: &Look, coin: Coin) {
+        let each = look.board.carters.get(self.town).map_or(0.0, |c| c.tonne as f64);
+        let (Some((kind, f)), true) = (self.track(look), each > 0.0) else { return };
+        let tonnes = coin.to_f64() / each;
+        let km = tonnes * look.board.towns.get(self.town).map_or(0.0, |t| t.way_km as f64);
+        self.today[kind].km += km as f32;
+        self.today[kind].loads += (2.0 * tonnes) as f32;
+        self.waits_h += (km * f.hours_km as f64 + 2.0 * tonnes * f.hours_load as f64) as f32;
+        self.rounds[1] += tonnes as f32;
+    }
+
     pub fn day(&mut self, look: &Look, common: &Common, out: &mut Out) {
+        self.rounds = [self.rounds[0] + (self.rounds[1] - self.rounds[0]) / 30.0, 0.0];
         // What waited is a day's work less, and yesterday's loads go into the month's mean.
         let able = self.able(look);
         self.waits_h = (self.waits_h as f64 - able).max(0.0) as f32;
@@ -173,6 +213,7 @@ impl Carrier {
         if self.repriced {
             self.reckon_fares(look, common);
         }
+        self.round = self.round_costs(look) as f32;
         let Some((purse, store)) = self.purse.zip(self.store).filter(|_| here) else { return };
         let needs = self.needs(look, common);
         self.hire(look, common, &needs, purse, store, out);
