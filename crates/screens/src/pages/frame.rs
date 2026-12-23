@@ -432,7 +432,7 @@ fn a_way(c: &Ctx, p: &crate::tool::Preview) -> El<Act> {
     kids.push(term(c.w(verdict), if s.pays_off() { TextLook::Good } else { TextLook::Faint }, tip(verdict)));
     if p.done {
         let [first, .., last] = p.points[..] else { return column(4.0, kids) };
-        let edit = |offered: bool| Act::Edit(board::EditWhat::Way { kind: p.kind, from: first, via: p.points[1..p.points.len() - 1].to_vec(), to: last, offered });
+        let edit = |offered: bool| Act::Edit(board::EditWhat::Way { kind: p.kind, from: first, via: p.goes_by(), to: last, offered });
         let offer = if s.layer == game::Layer::Nobody || s.ahead { off(c.w("way.offer"), tip("way.offer")) } else { tipped(c.w("way.offer"), edit(true), tip("way.offer")) };
         hand.insert(1, offer);
         hand.insert(1, tipped(c.w("way.build"), edit(false), tip("way.build")));

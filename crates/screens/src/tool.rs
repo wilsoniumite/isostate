@@ -181,6 +181,31 @@ impl Preview {
     }
 
     pub fn sketch(&self) -> Option<&Arc<Sketch>> { self.plan.as_ref()?.as_ref() }
+
+    /// Spots along the line that is shown, for whoever lays it. The edit is worked out on the day it
+    /// takes effect, by the prices of that day, and between two crossings that cost nearly the same
+    /// it could choose the other. So it is told where the line goes: every few kilometres, wherever it
+    /// lies on the ground, since a line is held to the height of the ground where it has to go by.
+    pub fn goes_by(&self) -> Vec<Spot> {
+        const EVERY_M: f64 = 2500.0;
+        // While the last line is still being looked for, the one that is shown is another.
+        let Some(s) = self.sketch().filter(|_| self.coming.is_none()) else {
+            return self.points.get(1..self.points.len().saturating_sub(1)).unwrap_or_default().to_vec();
+        };
+        let long = s.line.length_m;
+        let on_the_ground = |at: f64| s.line.pieces.iter().any(|p| p.what == ways::PieceWhat::Level && f64::from(p.from_m) + 50.0 <= at && at <= f64::from(p.to_m) - 50.0);
+        let (mut out, mut at, mut last) = (Vec::new(), EVERY_M / 2.0, 0.0);
+        while at < long - EVERY_M / 2.0 {
+            if at - last >= EVERY_M / 2.0 && on_the_ground(at) {
+                out.extend(s.line.line.at(at).map(|x| x.0));
+                last = at;
+                at += EVERY_M;
+            } else {
+                at += 100.0;
+            }
+        }
+        out
+    }
 }
 
 /// What a year's waiting is worth to most who build: a material that lasts is worth more by
