@@ -167,7 +167,6 @@ impl World {
         for _ in 0..FOOD_TRIED {
             put(self, &prices, &worth);
             let grown = country.grows(&look!(self));
-            eprintln!("FEEDS {:.3} worth {:.0}..{:.0}", country.feeds(&grown), worth.iter().copied().fold(f64::INFINITY, f64::min), worth.iter().copied().fold(0.0, f64::max));
             worth = country.next_worth(&worth, &grown, pace).into_iter().map(|w| w.clamp(steps[0].0, steps[STEPS - 1].0)).collect();
             pace *= FOOD_CALMS;
         }
@@ -208,7 +207,6 @@ impl World {
         for (b, (_, enough)) in beasts.iter_mut().zip(&between) { if enough.is_finite() { b.1 = *enough; } }
         prices = stair(self, &beasts);
         put(self, &prices, &worth);
-        for (g, born, worn) in country.breeds(&look!(self), &trade::old_hauls(&look!(self), people)) { eprintln!("BREED {} born {born:.1} worn {worn:.1} price {:.2}", self.facts.goods[g].name, self.board.wares[(TownId(0), self.facts.find.good_ware[g])].price.map_or(0.0, |p| p.to_f64())); }
     }
 
     /// What everybody goes by until the first markets have met: every good at the hours in it
