@@ -82,6 +82,6 @@ pub(crate) fn places(st: &State) -> Vec<Place<Act>> {
 }
 
 /// "Ctrl+Up" in the player's own words.
-fn named(st: &State, key: &str) -> String {
+pub(crate) fn named(st: &State, key: &str) -> String {
     key.split('+').map(|part| { let word = format!("keyboard.{}", part.to_lowercase()); if st.words.has(&word) { st.w(&word) } else { part.to_string() } }).collect::<Vec<_>>().join("+")
 }

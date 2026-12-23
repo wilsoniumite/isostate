@@ -35,6 +35,7 @@ pub(crate) fn places(st: &State) -> Vec<Place<Act>> {
     out.push(place(room.rail, El::Panel { pad: 6.0, kid: Box::new(rail(&c)) }));
     out.push(place(room.find, El::Input { id: id("find"), text: st.typed("find").to_string(), hint: st.w("find.hint"), act: Act::Find }));
     if let Some(side) = run.side { out.push(place(room.panel, panel(sidebar(&c, side)))); }
+    else if pages::questions::shown(&c) { out.push(pages::questions::card(&c, room.panel)); }
     out.push(place(room.date, panel(date(&c))));
     if st.maps_shown(run) { out.push(place(room.maps, panel(pages::maps::column_of_maps(&c)))); }
     if run.graph_out { out.push(pages::timeline::grown(&c, room.graph)); }

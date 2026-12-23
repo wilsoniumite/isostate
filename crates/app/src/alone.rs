@@ -42,9 +42,10 @@ pub(crate) struct Command {
     pub run: fn(&mut Args) -> Result<(), String>,
 }
 
-static COMMANDS: [Command; 17] = [
+static COMMANDS: [Command; 18] = [
     planet::MAKE,
     planet::LOOK,
+    planet::READY,
     run::RUN,
     run::CHECK,
     follow::FOLLOW,

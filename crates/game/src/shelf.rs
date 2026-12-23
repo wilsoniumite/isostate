@@ -202,8 +202,25 @@ impl Shelf {
         self.planet_files().into_iter().find(|p| paper::head::<PlanetFront>(p, Kind::Planet).is_ok_and(|(_, m)| m == mark))
     }
 
-    fn planet_files(&self) -> Vec<PathBuf> { listed(&self.folder.join("planets"), |p| p.extension().is_some_and(|e| e == "planet")) }
+    /// Those on the shelf, and after them those that were packed with the program: they are the
+    /// game's own, and are never deleted from here.
+    fn planet_files(&self) -> Vec<PathBuf> {
+        let is_one = |p: &Path| p.extension().is_some_and(|e| e == "planet");
+        let mut all = listed(&self.folder.join("planets"), is_one);
+        for folder in packed() { all.extend(listed(&folder, is_one)); }
+        all
+    }
+    /// Does it lie on this shelf, where the player may throw it away?
+    pub fn is_own(&self, path: &Path) -> bool { path.starts_with(&self.folder) }
     fn game_folders(&self) -> Vec<PathBuf> { listed(&self.folder.join("games"), |p| p.join(SHEET).is_file()) }
+}
+
+/// Where a packed copy of the game has its ready planets: beside the program, or on a Mac among
+/// the resources of the app.
+fn packed() -> Vec<PathBuf> {
+    let program = std::env::current_exe().ok();
+    let beside = program.as_ref().and_then(|p| p.parent());
+    beside.into_iter().flat_map(|f| [f.join("planets"), f.join("../Resources/planets")]).filter(|f| f.is_dir()).collect()
 }
 
 fn listed(folder: &Path, wanted: impl Fn(&Path) -> bool) -> Vec<PathBuf> {

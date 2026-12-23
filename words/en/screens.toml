@@ -56,6 +56,26 @@
 
 # ------------------------------------------------------------------ kept games
 
+"questions" = "What one might ask"
+"tip.questions" = "A few things to begin with. Everything on the map and every number answers in the same way: click it, or rest the pointer on it."
+"questions.why_here" = "Why is {0} there?"
+"questions.price" = "What does {0} cost from place to place?"
+"questions.go_without" = "What do people go without?"
+"questions.below" = "What lies in the ground?"
+"questions.smallest" = "How did {0} come to this?"
+"questions.what_if" = "What if one thing were different?"
+"questions.change" = "Choose anything and open Change at the foot of its card: close a works, forbid a trade, build a road. Every change can be taken back."
+"ways_about" = "Getting about"
+"ways_about.move" = "or drag the land: move"
+"ways_about.wheel" = "Mouse wheel"
+"ways_about.zoom" = "nearer and further"
+"ways_about.right" = "Right button"
+"ways_about.turn" = "held and drawn: turn and tip the view"
+"ways_about.play" = "stops the years and lets them run"
+"ways_about.rest" = "Rest the pointer"
+"ways_about.ask" = "on any word or number, and it says what it is"
+"ways_about.click" = "Click"
+"ways_about.choose" = "a town, a field, a road, a cart: why is it there?"
 "games.title" = "Kept games"
 "games.none" = "No game has been kept yet"
 # {0} the planet, {1} people

@@ -40,7 +40,9 @@ pub enum Act {
     /// The planet's own number, typed.
     PlanetNumber(String),
     /// One of the settings that come with the game: lakes, mountains.
-    Preset(usize), Ready(usize),
+    Preset(usize),
+    /// One of the planets that come with the game.
+    Ready(usize),
     /// The same settings on a coarse net, made in seconds, to see what they do.
     TryPlanet,
     ClearRegion,

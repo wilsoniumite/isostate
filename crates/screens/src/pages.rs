@@ -31,6 +31,7 @@ pub(crate) mod notes;
 pub(crate) mod people;
 pub(crate) mod planet;
 pub(crate) mod planet_card;
+pub(crate) mod questions;
 pub(crate) mod rules;
 pub(crate) mod settings;
 pub(crate) mod start;

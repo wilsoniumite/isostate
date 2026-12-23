@@ -40,12 +40,14 @@ fn of_the_land(land: &land::Land, eye: &Eye, names: &mut Vec<Name>) {
         // How large it is beside what is in view. A river is long and thin, and a summit is a
         // point, so each counts by a measure of its own.
         let large = match lie.kind {
+            // One that is not drawn from so far has no name there either.
+            LieKind::River if (lie.wide_m as f64) < far / 6.0 => 0.0,
             LieKind::River => lie.km * 0.4,
             LieKind::Summit | LieKind::Head => lie.km * 1.3,
-            LieKind::Island | LieKind::Lake | LieKind::Bay => lie.km * 1.3,
+            LieKind::Island | LieKind::Lake | LieKind::Bay => lie.km * 3.0,
             _ => lie.km,
         } / far;
-        if large < 0.12 || (large > 2.6 && !matches!(lie.kind, LieKind::River | LieKind::Lake)) { continue; }
+        if large < 0.12 || (large > 6.0 && !matches!(lie.kind, LieKind::River | LieKind::Lake)) { continue; }
         // A river has its name in several places: the one nearest to the eye is taken.
         let Some(at) = lie.at.iter().min_by(|a, b| a.far(middle).total_cmp(&b.far(middle))) else { continue };
         let Some(tract) = land.tract_at(*at) else { continue };
@@ -57,7 +59,7 @@ fn of_the_land(land: &land::Land, eye: &Eye, names: &mut Vec<Name>) {
         };
         let (x, y) = at.m();
         // After all towns and before the villages, the larger first.
-        let weight = 0.991 + 0.008 * (large / 3.0).min(1.0);
+        let weight = 0.991 + 0.008 * (large / 7.0).min(1.0);
         names.push(Name { at: [x, y], text: lie.name.clone(), of, weight, key: Key(n as u64), up_m: 0.0, lie: Some(lie.kind) });
     }
 }

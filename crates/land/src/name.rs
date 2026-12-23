@@ -54,8 +54,10 @@ pub struct Lie {
     pub at: Vec<Spot>,
     /// How far it reaches: the length of a river, or the side of a square as large.
     pub km: f64,
-    /// The height of a summit.
+    /// The height of a summit or a lake.
     pub high_m: f32,
+    /// How wide a river is where it is widest: from afar the narrow ones cannot be seen.
+    pub wide_m: f32,
 }
 
 /// Every name the land has. Ask [`Land::names`].
@@ -328,7 +330,7 @@ fn rivers(land: &Land, n: &mut Namer, out: &mut Named) {
             gone += here;
         }
         if stands.is_empty() { stands.push(at); }
-        out.all.push(Lie { kind: LieKind::River, name, root, at: stands, km, high_m: 0.0 });
+        out.all.push(Lie { kind: LieKind::River, name, root, at: stands, km, high_m: 0.0, wide_m: course.iter().map(|r| rows[*r].wide_m).fold(0.0, f32::max) });
     }
 }
 
@@ -349,7 +351,7 @@ fn lakes(land: &Land, n: &mut Namer, out: &mut Named) {
         out.lakes[i] = Some(out.all.len() as u32);
         let mut at = lake.edge.middle();
         if !lake.edge.holds(at) { at = shore; }
-        out.all.push(Lie { kind: LieKind::Lake, name, root, at: vec![at], km: maths::sqrt(km2), high_m: lake.level_m });
+        out.all.push(Lie { kind: LieKind::Lake, name, root, at: vec![at], km: maths::sqrt(km2), high_m: lake.level_m, wide_m: 0.0 });
     }
 }
 
@@ -430,7 +432,7 @@ fn islands(land: &Land, n: &mut Namer, out: &mut Named) {
         };
         let id = out.all.len() as u32;
         for i in &patch { out.islands[net.ids[*i].index()] = Some(id); }
-        out.all.push(Lie { kind: LieKind::Island, name, root, at: vec![at], km: maths::sqrt(area), high_m: 0.0 });
+        out.all.push(Lie { kind: LieKind::Island, name, root, at: vec![at], km: maths::sqrt(area), high_m: 0.0, wide_m: 0.0 });
     }
 }
 
@@ -483,7 +485,7 @@ fn bays(land: &Land, n: &mut Namer, out: &mut Named) {
         } else {
             n.seen(key, shore.unwrap_or(stands), if closed { &["Sound", "Firth", "Water"] } else if area < 60.0 { &["Cove", "Bay", "Haven"] } else { &["Bay", "Bay", "Bight"] }, true)
         };
-        out.all.push(Lie { kind: LieKind::Bay, name, root, at: vec![stands], km: maths::sqrt(area), high_m: 0.0 });
+        out.all.push(Lie { kind: LieKind::Bay, name, root, at: vec![stands], km: maths::sqrt(area), high_m: 0.0, wide_m: 0.0 });
     }
 }
 
@@ -511,7 +513,7 @@ fn heads(land: &Land, n: &mut Namer, out: &mut Named) {
         taken.push(t.middle);
         let sight = see(land, t.middle);
         let (name, root) = n.told(t.key, &sight, if sight.hot || sight.warm { &["Point", "Cape", "Head"] } else { &["Ness", "Head", "Point", "Bill"] }, true);
-        out.all.push(Lie { kind: LieKind::Head, name, root, at: vec![t.middle], km: 4.0, high_m: 0.0 });
+        out.all.push(Lie { kind: LieKind::Head, name, root, at: vec![t.middle], km: 4.0, high_m: 0.0, wide_m: 0.0 });
     }
 }
 
@@ -533,9 +535,10 @@ fn kind_of(land: &Land, id: TractId) -> Option<LieKind> {
         LieKind::Hills
     } else if t.soil < 0.35 && t.height_m > 150.0 && !s.hot {
         LieKind::Moor
-    } else if t.old_land == 0 && rain > 550.0 && warmest > 10.0 && t.soil < 0.6 {
+    } else if rain > 420.0 && warmest > 10.0 && t.soil < 0.5 {
+        // The best soil was cleared so long ago that nobody calls it a wood.
         LieKind::Woods
-    } else if s.dry || t.soil < 0.45 {
+    } else if s.dry {
         LieKind::Plain
     } else {
         LieKind::Vale
@@ -605,7 +608,7 @@ fn countries(land: &Land, n: &mut Namer, out: &mut Named) {
         };
         let id = out.all.len() as u32;
         for i in &patch { out.countries[net.ids[*i].index()] = Some(id); }
-        out.all.push(Lie { kind, name, root, at: vec![at], km: maths::sqrt(area), high_m: 0.0 });
+        out.all.push(Lie { kind, name, root, at: vec![at], km: maths::sqrt(area), high_m: 0.0, wide_m: 0.0 });
     }
 }
 
@@ -668,6 +671,6 @@ fn summits(land: &Land, n: &mut Namer, out: &mut Named) {
         let last: &[&str] = if t.height_m > 1400.0 { &["Horn", "Peak", "Tooth", "Mount"] } else if sight.steep { &["Pike", "Crag", "Fell", "Tor", "Scar"] } else { &["Hill", "Law", "Knoll", "Beacon", "Rigg"] };
         let (name, root) = n.told(t.key, &sight, last, true);
         let name = if let Some(first) = name.strip_suffix(" Mount") { format!("Mount {first}") } else { name };
-        out.all.push(Lie { kind: LieKind::Summit, name, root, at: vec![top], km: ((t.height_m - round) as f64 / 60.0).clamp(1.5, 25.0), high_m: land.height(top) });
+        out.all.push(Lie { kind: LieKind::Summit, name, root, at: vec![top], km: ((t.height_m - round) as f64 / 60.0).clamp(1.5, 25.0), high_m: land.height(top), wide_m: 0.0 });
     }
 }

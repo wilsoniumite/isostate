@@ -64,6 +64,40 @@ iso-run look: what a planet is like: its land, its ages, its ores, and the regio
     run: look,
 };
 
+pub(crate) const READY: Command = Command {
+    name: "ready",
+    short: "makes the planets that come with the game, for a packed copy",
+    help: "
+iso-run ready: makes the planets that come with the game and puts them into a folder `planets`,
+where a packed copy of the game finds them beside itself. Each takes a minute or two. One that is
+there already is left as it is.
+
+  iso-run ready --to \"target/packed/Isolated State\"
+
+  --to FOLDER          the folder with the program in it
+  --only NAME          only the one of this name, such as Averil
+",
+    run: |args| {
+        let words = carried::words("en")?;
+        let facts = work_out(args)?.catalogue;
+        let to = args.text("to")?.ok_or("--to FOLDER: where shall they go?")?;
+        let only = args.text("only")?;
+        args.done()?;
+        let shelf = game::Shelf { folder: to.into() };
+        let there = shelf.planets();
+        for (key, settings) in screens::ready_planets() {
+            let name = words.get(&key).to_string();
+            if only.as_ref().is_some_and(|o| !o.eq_ignore_ascii_case(&name)) || there.iter().any(|p| p.name == name && p.seed == settings.seed) { continue; }
+            eprintln!("{name}");
+            let mut planet = planet::make(&settings, &matter::Here::default(), &facts, &super::names::Telling::new(Plain { words: &words, facts: &facts, board: None }));
+            planet.name = name;
+            let path = shelf.keep_planet(&planet).map_err(|e| e.to_string())?;
+            println!("{}", path.display());
+        }
+        Ok(())
+    },
+};
+
 fn look(args: &mut Args) -> Result<(), String> {
     let words = carried::words("en")?;
     if args.flag("settings") {

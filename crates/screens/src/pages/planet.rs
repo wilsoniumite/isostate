@@ -77,7 +77,7 @@ fn kept(st: &State) -> El<Act> {
             let drop = Act::Sure(Box::new(Act::DeletePlanet(p.path.clone())), Said::new("planet.delete.sure").with(Arg::Name(p.name.clone())));
             let picture = p.picture.as_ref().map(|f| El::Picture { picture: st.gallery.file(f, p.seed), wide: 58.0, high: 48.0, on: here, tip: None, act: Some(Act::OpenPlanet(p.path.clone())) });
             let told = column(2.0, vec![
-                row(6.0, vec![fill(toggle(p.name.clone(), here, Act::OpenPlanet(p.path.clone()), None)), mark(st.icons.find("delete"), 16.0, drop, tip("planet.delete"))]),
+                row(6.0, vec![fill(toggle(p.name.clone(), here, Act::OpenPlanet(p.path.clone()), None)), if st.shelf.is_own(&p.path) { mark(st.icons.find("delete"), 16.0, drop, tip("planet.delete")) } else { El::Nothing }]),
                 faint(st.say(&about)),
             ]);
             match picture { Some(p) => row(6.0, vec![p, fill(told)]), None => told }

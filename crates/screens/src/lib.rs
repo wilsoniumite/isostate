@@ -71,6 +71,10 @@ pub(crate) fn name_of_speed(speed: game::Speed) -> &'static str { SPEEDS.iter().
 /// The sun over a place of the region, with the rain or the snow of that month.
 pub fn sky(sight: &record::Sight, eye: &scene::Eye, when: scene::When) -> draw::Sun { pages::sky(sight, eye, when) }
 
+/// The planets that come with the game, by the key of their name in the words and with their
+/// settings, for whoever packs a copy that has them made.
+pub fn ready_planets() -> Vec<(String, planet::Settings)> { globe::READY.iter().map(|p| (format!("planet.ready.{}", p.key), p.settings())).collect() }
+
 /// The cut through the land as the screens would lay it for this eye, for pictures by command.
 /// `times` is how many times too deep it is drawn.
 pub fn cut(sight: &record::Sight, eye: &scene::Eye, times: f32, unknown_too: bool) -> scene::SliceFace {
