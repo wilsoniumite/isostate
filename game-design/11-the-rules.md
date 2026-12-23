@@ -99,7 +99,7 @@ One way to get coin does not cost you the company itself: **take it from somebod
 
 ## Open
 
-- The kindness (28) and the once in a life (29) are untried, and the dinner (5) is tried only in sums.
+- The once in a life (29) has been tried by nobody. The dinner (5) and the kindness (28) have been played for three years.
 - A promise allowed to run over on purpose, to buy a name.
-- How long a house stays out of a lost company: eighteen months by hand, eight years in sums.
-- After about 1900 strangers own most of the company, the treasurer's page weighs twice as much, and a promise is worth less. The rules need another look before those lives are built.
+- How long a house stays out once it has lost its company. By hand it was eighteen months, in sums eight years.
+- After about 1900 most of the company belongs to strangers, the treasurer's page weighs twice as much, and a promise is worth less. The rules need another look before those lives are built.
