@@ -212,7 +212,7 @@ fn seat(ctx: &Ctx, year: &TownYear, town: &mut Town, left: &[f64]) {
         })
         .collect();
     let mut stands: Vec<usize> = (0..groups.len()).filter(|n| spare[*n] >= 1.0).collect();
-    let mut sit = |n: usize, w: &mut AtHome, groups: &mut Vec<Group>| {
+    let sit = |n: usize, w: &mut AtHome, groups: &mut Vec<Group>| {
         let slow = making::hours_of(ctx, &groups[n], w.recipe).unwrap_or(w.practised) / w.practised;
         let does = spare[n].min(w.hours * slow);
         w.hours -= does / slow;

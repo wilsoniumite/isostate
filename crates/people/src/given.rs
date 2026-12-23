@@ -371,8 +371,6 @@ base::givens! { pub GIVENS:
     FIRST_FOOD_WEEKS = 16.0, "weeks", Chosen, "a guess: until the markets have found their feet, and for a first winter on new land";
     /// How much fuller or emptier than that one larder is than another.
     LARDERS_DIFFER = 0.5, "share", Chosen, "a guess; if all were alike, everybody would come back to market in the same week";
-    /// The part of the country people who live from the land itself.
-    FIRST_ON_LAND = 0.78, "share", Unchecked, "from memory: many villagers of 1750 span, wove or smithed";
     /// Landlords and those who live like them.
     FIRST_OWNERS = 0.025, "share", Unchecked, "from memory of King's and Massie's tables: one family in thirty or forty";
     /// Degrees outside below which a home is heated.
