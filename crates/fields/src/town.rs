@@ -49,6 +49,9 @@ pub struct TownFarm {
     pub wage: f32,
     pub harvest_wage: f32,
     pub prices: Vec<f32>,
+    /// What a measure of each good would fetch beside its price, if all came to market that the
+    /// fields and herds of the town are to bear in a year.
+    pub crowd: Vec<f32>,
     /// The day of the week on which each good meets here, and the day of the year on which
     /// the next lot of it comes in, if it comes once a year.
     pub meets: Vec<u8>,
@@ -170,6 +173,7 @@ impl TownFarm {
             key,
             alive: true,
             prices: vec![0.0; lay.goods.len()],
+            crowd: vec![1.0; lay.goods.len()],
             hold: vec![0.0; lay.goods.len()],
             held_at: vec![0.0; lay.goods.len()],
             pays: vec![1.0; lay.herds.len()],

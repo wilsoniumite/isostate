@@ -260,7 +260,8 @@ impl Eye<'_> {
             // that one wild market does not turn a field over.
             let town_says = tf.price(k as u16);
             let own = self.habit.expects(&prices::seen(self.look, id, ware), None).map_or(town_says, Price::to_f64);
-            let price = maths::sqrt(town_says.max(0.0) * own);
+            // And a town does not pay more for all that its fields bear than it does now.
+            let price = maths::sqrt(town_says.max(0.0) * own) * tf.crowd.get(k).copied().unwrap_or(1.0) as f64;
             let (net, off) = match g.travels {
                 Travels::OnFoot => {
                     let walks = lay.herds.iter().find(|h| h.good as usize == k).map_or(15.0, |h| h.walks_km as f64).max(5.0);
@@ -591,7 +592,7 @@ impl Eye<'_> {
                     if to == IDLE && wild { continue; }
                     // The law keeps a common open, and a man with no hands leaves a wood alone.
                     if from == COMMON && (common_open || to == IDLE) { continue; }
-                    if from == WILD && busy { continue; }
+                    if wild && busy { continue; }
                     let gives = match from { WILD | IDLE | COMMON => 0.0, _ => margin(&*g, from) };
                     let hours = self.work_to_turn(from, to, thick, timber);
                     let logs = if wild { timber * r.stump.max(0.0) } else { 0.0 };

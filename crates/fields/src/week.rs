@@ -115,6 +115,7 @@ fn week(look: &Look, rows: &Rows, town: TownId, tf: &mut TownFarm, list: &[u32],
     let mut changes = Vec::new();
     prices::look_round(look, rows.lay, town, tf, monthly);
     whole(rows, tf, list);
+    crowds(look, rows, town, tf, list);
     let work = count_work(look, rows, tf, list);
     for job in 0..JOBS {
         let steady = if matches!(job, BEASTS | CARTING | FELLING | OTHER) { tf.need[job] * DAYS as f32 } else { 0.0 };
@@ -300,6 +301,41 @@ fn what_beasts_bear(look: &Look, lay: &Lay, town: TownId, tf: &mut TownFarm, bar
         }
     }
     [0, 1].map(|n| if eaten[n] > 0.0 { bears[n] / eaten[n] } else { 0.0 })
+}
+
+/// How much of a year's crop the town would take at today's price. A farmer sees what stands in
+/// his neighbours' fields. When a rich man has paid a pound for a pound of tea, he does not
+/// reckon that the next hundred tonnes will fetch as much: all together get no more for them
+/// than the town spends on it now.
+fn crowds(look: &Look, rows: &Rows, town: TownId, tf: &mut TownFarm, list: &[u32]) {
+    let lay = rows.lay;
+    let mut bears = vec![0.0f64; lay.goods.len()];
+    let live = look.given(&YOUNG_LIVE);
+    for i in list.iter().map(|i| *i as usize) {
+        let plough = rows.ground[i][PLOUGH];
+        let sown = rows.farms[i].plan.iter().filter(|p| p.0 != NONE).map(|(c, share)| (*c, plough * share));
+        let stands = rows.slots[i].iter().filter(|s| !s.is_free() && lay.crops[s.crop as usize].cover != PLOUGH).map(|s| (s.crop, s.ha));
+        for (c, ha) in sown.chain(stands) {
+            let crop = &lay.crops[c as usize];
+            for (k, n) in &crop.gives { bears[*k as usize] += (ha * crop.yields * (1.0 - crop.seed) * n) as f64; }
+        }
+        for b in rows.lives[i].herds.iter().filter(|b| b.kind != NONE) {
+            let herd = &lay.herds[b.kind as usize];
+            let born = (b.heads * herd.young) as f64 * live;
+            for (k, n) in &herd.gives { bears[*k as usize] += (b.heads * n) as f64; }
+            for (k, n) in &herd.killed { bears[*k as usize] += born * *n as f64; }
+            bears[herd.good as usize] += born;
+        }
+    }
+    // The board's month, as far as there has been one.
+    let days = look.day - tf.began.unwrap_or(look.day);
+    let known_for = (1.0 - maths::exp(-days as f64 / 30.0)).max(0.1);
+    for (k, bears) in bears.into_iter().enumerate() {
+        let line = prices::line(look, town, look.facts.ware(facts::Ware::Good(lay.goods[k])));
+        let takes = line.map_or(0.0, |l| l.sold.to_f64().max(l.used.to_f64() + l.went.to_f64()) + l.lacking().to_f64()) * DAYS as f64 / 30.0 / known_for;
+        let share = if takes > 0.0 && bears > takes { takes / bears } else { 1.0 };
+        tf.crowd[k] += (share as f32 - tf.crowd[k]) * prices::A_WEEK;
+    }
 }
 
 /// Hay for the winter, corn for the horses, a month of whatever the machines burn. What is
