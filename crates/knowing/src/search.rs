@@ -191,7 +191,7 @@ fn consider(k: &Knowing, look: &Look, id: TractId, metres: &mut Vec<(TownId, Opt
             let bed_t = across_m2 * thick * ore.density * usual.grade[1];
             // He is paid for what comes from under his own land.
             let own = if across_m2 > 0.0 { (tract.area_m2 as f64 / across_m2).min(1.0) } else { 1.0 };
-            let a_year = look.given(&cost::ROYALTY) * pit * w.need_t.min(bed_t / look.given(&MINE_RUNS).max(1.0)) * own;
+            let a_year = cost::royalty(look, w.ore) * pit * w.need_t.min(bed_t / look.given(&MINE_RUNS).max(1.0)) * own;
             let cost = metre * (deep + deep * deep / (2.0 * look.given(&TWICE_AT_M).max(1.0)));
             let net = likely * a_year * wait / (1.0 + others) - cost;
             if net > 0.0 && cost <= has && best.as_ref().is_none_or(|b| net > b.net) {

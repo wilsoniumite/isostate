@@ -2,7 +2,7 @@
 //! the recipe: for one tonne of what it makes.
 
 use super::book::{Book, made_in};
-use crate::closing::AT_WORK;
+use facts::YEAR_HOURS;
 use base::Mark;
 use facts::raw;
 
@@ -136,6 +136,6 @@ fn runs(book: &Book, process: &raw::Process, good: &str, hours: &raw::Work) -> f
         .or_else(|| of(same_plant().map(tonnes_a_year).collect()))
         .unwrap_or_else(|| {
             let all = hours.hauling + hours.tending + hours.clerking + hours.judging + hours.being_there;
-            PEOPLE * AT_WORK.value / all.max(1.0)
+            PEOPLE * YEAR_HOURS.value / all.max(1.0)
         })
 }

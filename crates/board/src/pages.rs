@@ -31,6 +31,9 @@ pub struct Board {
     /// By `people`.
     pub groups: Table<GroupId, GroupLine>,
     pub living: Table<TownId, LivingLine>,
+    /// What the homes of each town would give for things that they cannot have yet, or that
+    /// would be of no use to them: a lamp where there is no current. In the order of the goods.
+    pub wishes: Table<TownId, Vec<WishLine>>,
     /// By `works`.
     pub works: Table<WorksId, WorksLine>,
     pub firms: Table<FirmId, FirmLine>,
@@ -107,6 +110,8 @@ impl Board {
         }
         out
     }
+    /// What homes in a town would have, if they could.
+    pub fn wishes(&self, town: TownId) -> &[WishLine] { self.wishes.get(town).map_or(&[], |w| w) }
     /// How much of somebody is out in the country, among the villages of a town's land and not
     /// in its streets: 1 for its farms and for a pit out there, 0 for a merchant, and for people
     /// the share of their kind who rent in the villages. The small workshops that are counted
@@ -390,6 +395,35 @@ pub struct LivingLine {
     pub moved_to: Vec<(TownId, f32)>,
 }
 
+/// How many steps a wish has: from four times what the same comes to here now down to a
+/// thirty-second part of it, each half of the one before.
+pub const WISH_STEPS: usize = 8;
+
+/// What the homes of a town would give for something that serves them and that they do not have,
+/// because nobody sells it or because what it runs on is not to be had. A thing and everything it
+/// needs is one whole to them: a telephone without a line is worth nothing, and so is the line.
+/// So this says what the whole is worth, and whoever would make one part of it takes off what the
+/// other parts cost (`works::demand`).
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
+pub struct WishLine {
+    pub good: GoodId,
+    /// What it would mostly be had for. Of several things for one want homes have one or the
+    /// other, so what they would give for them cannot be added up.
+    pub want: WantId,
+    pub steps: [WishStep; WISH_STEPS],
+}
+
+/// At so many pounds a year for having one, with its wear, the waiting for what was paid and
+/// everything it uses, so many would stand in the homes. Of what is used up: at so many pounds for
+/// a measure with all it needs, so many measures a year.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Serialize, Deserialize)]
+pub struct WishStep {
+    pub pounds: f32,
+    pub many: f32,
+    /// In how many homes.
+    pub homes: f32,
+}
+
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
 pub enum WorksState { #[default] Rising, Running, Slack, Cold, Derelict, Gone }
 
@@ -592,6 +626,9 @@ pub struct TreasuryLine {
     pub spent: Vec<(Why, Coin)>,
     pub seat: Option<TownId>,
     pub hands: f32,
+    /// How far people can count on a court to make somebody pay or hand over: 1 where there are
+    /// judges enough, 0 where there have been none for years.
+    pub court: f32,
 }
 
 /// `water`, `drains`, `schools` and `beds` are shares of what the town needs: 0 is none and
@@ -608,6 +645,16 @@ pub struct CouncilLine {
     pub schools: f32,
     pub beds: f32,
     pub parks_m2: i64,
+    /// Shares of what the town would use, as above, of what stands and has its people: constables
+    /// on their round, lit streets, stalls under a roof, seats in church, parks, and books.
+    pub watch: f32,
+    pub lit: f32,
+    pub market: f32,
+    pub church: f32,
+    pub park: f32,
+    pub library: f32,
+    /// What all that it keeps is worth to those who live there, as a share of a living.
+    pub worth: f32,
     pub public: Vec<(BuildId, SiteId, i16)>,
 }
 
@@ -630,6 +677,9 @@ pub struct Effects {
 #[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
 pub enum Change { Times(f64), To(f64) }
 
+/// The name under which a law keeps work for people, with a trade or a task as its `of`.
+const KEPT: &str = "law.kept_work";
+
 impl Effects {
     /// The product of everything that multiplies `what`, for the region and this town.
     pub fn times(&self, town: Option<TownId>, what: &str, of: Option<&str>) -> f64 {
@@ -650,6 +700,17 @@ impl Effects {
             })
         };
         town.and_then(|t| self.towns.get(t)).and_then(|list| last(list)).or_else(|| last(&self.region))
+    }
+    /// Is there a law here that keeps any work for people?
+    pub fn keeps_any(&self, town: TownId) -> bool {
+        let kept = |e: &(String, Option<String>, Change)| e.0 == KEPT && matches!(e.2, Change::To(n) if n >= 1.0);
+        self.region.iter().chain(self.towns.get(town).into_iter().flatten()).any(kept)
+    }
+    /// Does the law keep this work for people: all that a trade does, or one kind of work
+    /// whoever does it? No machine may be given it then, however cheap it is (design page 12).
+    pub fn keeps(&self, town: TownId, trade: &str, task: Option<Task>) -> bool {
+        let named = |of: &str| self.to(Some(town), KEPT, Some(of)).is_some_and(|n| n >= 1.0);
+        self.keeps_any(town) && (named(trade) || task.is_some_and(|t| named(t.name())))
     }
 }
 

@@ -17,8 +17,9 @@
 //! 5. **Where does the stone go?** Into the slag, which has to run too. Iron oxide makes one
 //!    that runs early, so a bloomery pays for its slag with iron. Lime makes one that wants
 //!    another 150 degrees and leaves the iron alone.
-//! 6. **Is the fuel clean enough?** Sulphur spoils a metal whose sulphide melts before the
-//!    metal does: it runs between the grains, and the hot bar falls apart under the hammer.
+//! 6. **Are the fuel and the ore clean enough?** Sulphur spoils a metal whose sulphide melts
+//!    before the metal does: it runs between the grains, and the hot bar falls apart under the
+//!    hammer. Some comes with the coal, and some is left in the ore by its roast.
 //!
 //! The heat is what the reactions ask and what warms the metal and the slag, over the
 //! share that the furnace puts to use. What goes up the chimney is part of what it loses.
@@ -61,6 +62,10 @@ const HOT_SHORT: f64 = 0.001;
 const COLD_SHORT: f64 = 0.001;
 /// Sulphur or arsenic above this share of an ore has to be roasted out first.
 const RAW: f64 = 0.01;
+/// And of that sulphur a good roast still leaves this share in it. Pyrite of 48 parts in a hundred
+/// came out of the acid makers' kilns weighing seven tenths, with 3 to 4 parts in it (G. Lunge,
+/// Sulphuric Acid and Alkali, from memory).
+const ROAST_LEAVES: f64 = 0.05;
 /// The heat of a roasting hearth, and that of a smelting furnace, at which metals are
 /// compared: kelvin.
 const ROAST: f64 = 1000.0;
@@ -74,6 +79,8 @@ pub(super) struct Calcine {
     pub change: Reaction,
     /// Tonnes of sulphur dioxide.
     pub fumes_t: f64,
+    /// Tonnes of sulphur that the roast leaves behind.
+    pub sour_t: f64,
     /// Sulphur or arsenic were in it: it wants a roast of its own.
     pub roasted: bool,
     /// Kelvin at which its stubbornest sulphide catches.
@@ -138,9 +145,11 @@ pub(super) fn calcine(book: &Book, charge: &Charge) -> Option<Calcine> {
         return None;
     }
     let share = |kmol: f64, sign: &str| kmol * book.weight_of(sign) / 1000.0;
+    let roasted = share(sulphur, "S") + share(arsenic, "As") > RAW;
     Some(Calcine {
         fumes_t: sulphur * book.gas("SO2")?.weight / 1000.0,
-        roasted: share(sulphur, "S") + share(arsenic, "As") > RAW,
+        sour_t: if roasted { ROAST_LEAVES * share(sulphur, "S") } else { 0.0 },
+        roasted,
         catches,
         left,
         change,
@@ -465,13 +474,9 @@ pub(super) fn smelt(book: &Book, calcine: &Calcine, metal: &'static Metal, heart
         heat.heat_mj = (change.heat(kelvin) + driven_off).max(0.0);
     }
 
-    // Sulphur of the fuel, against what the slag and the metal can bear.
-    if let Some(fuel) = &hearth.carbon
-        && metal.solid.is_some()
-        && least > COLD
-        && book.falls_apart(sign)
-    {
-        let brought = fuel.sulphur * coal_for(hearth, fuel, &heat);
+    // Sulphur of the fuel and of the ore, against what the slag and the metal can bear.
+    if metal.solid.is_some() && least > COLD && book.falls_apart(sign) {
+        let brought = calcine.sour_t + hearth.carbon.map_or(0.0, |fuel| fuel.sulphur * coal_for(hearth, &fuel, &heat));
         let held = if limed { LIME_HOLDS * heat.slag_t } else { 0.0 };
         if brought - held > HOT_SHORT * heat.metal_t {
             return None;

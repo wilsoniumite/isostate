@@ -20,7 +20,7 @@ That is the game, as Claude proposes it, grown out of [what you said](00-what-st
 
 ## The round
 
-Two evenings were played tonight, in words, both by a Judith Marlow. In one the whole round went by in two years. Here it is in italics.
+Two evenings of this have been played in words, both with a Judith Marlow, [a warm one](table/evenings/1-the-warm-judith.md) and [a cold one](table/evenings/2-the-cold-judith.md). In the first the whole round went by in two years. Here it is in italics. (Your own January, if you play, is a different one.)
 
 1. **Want something** that nobody will do by themselves: a law for everybody, or a grant with your name on it. *January 1750. Judith is shown the pit where nine men drowned. She wants pumps in every pit there is.*
 2. **Count the chairs.** Each town has one in the council, and it votes by last year's books: who here would have gained, who would have paid? *Four for, four against. "A tie is a no. The other four came for the cheese."*
@@ -52,11 +52,11 @@ Nobody gives anything for a promise of what is coming anyway. "The furnace stays
 
 ## Where the magic sits
 
-**The world is true. The people are larger than life.** Ground, prices and weather never bend.
+**The world is true. The people are larger than life.** Prices and weather never bend.
 
 - **You have a gift.** Where Hester stands, a drowned pit pays again. For Judith any man's hands lay down their tools. It works where you stand, and you can stand in one place: four days across the country by coach in 1760, an afternoon by rail in 1860. You feel the first railway in your own hands.
 - **Once in your life it works everywhere at once, for one season.** You choose which. Every drowned pit in the region opens. Or every hand puts down its tools, from the harbour to the last sheep farm, and people stand in the lanes and wait for what you will say. Then the gift rests for seven years, and they talk of it for a hundred.
-- **So have they.** When Caleb Thorne stands in Skell, no coal comes out and no corn goes in. In the other evening he did it from a stool, peeling eggs, and when Judith came to stand against him he offered her half of one.
+- **So have they.** When Caleb Thorne stands in Skell, no coal comes out and no corn goes in. In the cold evening he did it from a stool, peeling eggs, and when Judith came to stand against him he offered her half of one.
 - **A gift makes its own enemy.** The pit that Hester raised closed two others, and somebody grew up in one of those streets. You can see them coming for ten years.
 - **Control is thinner than in life.** You may own more than half and still lose the company, because five people run it and three of them can turn away. A house comes back from that.
 
@@ -80,7 +80,7 @@ Sometimes it simply goes well. One February Judith stands in the mud with sixty 
 ## Open
 
 - **Whether it is fun.** Each evening was played by two agents who could not see each other's papers, and only one knew the rules. It is still nobody but Claude.
-- **Whether it bites.** After nearly five kind years one player asked: "Is somebody out there actually angry with me and I haven't heard?" In the seventh her works master told her no.
-- The once in a life and the small kindness have been tried by nobody, the dinner only in sums.
+- **Whether it bites.** After nearly five kind years one player asked: "Is somebody out there actually angry with me and I haven't heard?" Since then the table has an enemy who means it, and rivals who ride. The player of [the third evening](table/evenings/3-edmund.md) called it "hot seat, properly". (That one begins in your own January. Play first.)
+- The once in a life has been tried by nobody. The dinner and the small kindness have been played for three years, and the dinner never at your own table.
 - Whether chairs want different enough things in one year ([5](05-the-promises.md)).
 - How long a life takes ([8](08-three-hundred-years.md)), and whether one law or one furnace stands out from chance ([10](10-the-seam.md)).

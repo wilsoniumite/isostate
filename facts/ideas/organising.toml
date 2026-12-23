@@ -27,7 +27,8 @@ in_use = [["glass"], ["cotton_cloth", "clothes"]]
 craft = "selling"
 wikipedia = "Department store"
 mark = "unchecked"
-source = "From memory: Stewart's in New York, 1846."
+marks = { year = "read_before" }
+source = "From memory: Stewart's in New York, 1846. Year: A. T. Stewart's Marble Palace on Broadway, New York, opens on 21 September 1846, a store of departments with fixed prices and plate-glass windows (Wikipedia, '280 Broadway', after Resseguie, 'Alexander Turney Stewart and the development of the department store', Business History Review (1965))"
 
 [[idea]]
 key = "joint_stock"
@@ -64,7 +65,8 @@ effects = [
 ]
 wikipedia = "Forklift"
 mark = "chosen"
-source = "From memory: Clark and Yale, about 1920. Effects a guess at what the wooden tray saves by itself; the lorry that lifts it is a machine and counts where one is bought."
+marks = { year = "read_before" }
+source = "From memory: Clark and Yale, about 1920. Effects a guess at what the wooden tray saves by itself; the lorry that lifts it is a machine and counts where one is bought. Year: 1920, Yale and Towne's lift truck with tilting forks (Hyster-Yale's history (the maker's own claim); Clark's Tructractor of 1917 and its fork truck of 1924: Clark's history)"
 
 [[idea]]
 key = "just_in_time"
@@ -76,7 +78,8 @@ craft = "factory_order"
 effects = [{ what = "stores.weeks", times = 0.6 }]
 wikipedia = "Just-in-time manufacturing"
 mark = "chosen"
-source = "From memory: Toyota in all its works, 1962. Effect a guess."
+marks = { year = "read_before" }
+source = "From memory: Toyota in all its works, 1962. Effect a guess. Year: kanban ran whole at Toyota's Motomachi plant in 1962 by Ohno's account"
 
 [[idea]]
 key = "bar_code"
@@ -102,7 +105,8 @@ in_use = [["lorry"], ["office_computer", "home_computer", "microprocessor"]]
 craft = "selling"
 wikipedia = "Vehicle routing problem"
 mark = "unchecked"
-source = "Design page 13. Its gain is with the lorries that use it."
+marks = { year = "read_before" }
+source = "Design page 13. Its gain is with the lorries that use it. Year: Britain allowed 38 tonnes on five axles from 1983 (Lyness (1992), as the earlier version's page on ladders cites it; 44 tonnes on six axles from 1 February 2001 (Hansard, written answer of that day))"
 
 [[idea]]
 key = "resource_planning"

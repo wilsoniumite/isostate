@@ -1120,7 +1120,7 @@ source = "bottles and jars, about 2,000 to the tonne, used again some times; one
 key = "glass.forest"
 makes = { glass = 1.0 }
 takes = { quartz_sand = 1.05, soda_potash = 0.42, limestone = 0.2 }
-hours = { hauling = 15.0, tending = 140.0, judging = 3.0 }
+hours = { hauling = 126.0, tending = 1172.0, judging = 25.0 }
 moves = [{ tonnes = 12, along_m = 60, up_m = 1 }]
 craft = "founder"
 heat_mj = 150000
@@ -1130,7 +1130,8 @@ wears = { clay = 0.3 }
 days = 5
 instead = { soda_potash = { takes = { timber = 160 }, hours = { hauling = 60, tending = 20 } } }
 mark = "unchecked"
-source = "a glasshouse in the woods: potash from ashes, a small wood-fired furnace of clay, ten tonnes of wood for one of glass, a third broken or cut off. Who has no potash to buy fells a wood and burns it where it lies: a tonne of raw ash for one of glass, two parts of it to one of sand as the monk Theophilus has it, and seven or eight kilograms of ash in a tonne of beech; from memory"
+marks = { hours = "read_before" }
+source = "a glasshouse in the woods: potash from ashes, a small wood-fired furnace of clay, ten tonnes of wood for one of glass, a third broken or cut off. Who has no potash to buy fells a wood and burns it where it lies: a tonne of raw ash for one of glass, two parts of it to one of sand as the monk Theophilus has it, and seven or eight kilograms of ash in a tonne of beech; from memory. Hours: fifteen hands for twelve hours over 135 kg a day, 1,333 a tonne with the carrying (Gerber and others, Court, Paturage de l'Envers, vol. 2, 2012, pp. 233-239, a forest glasshouse of 1699 to 1714, rebuilt on paper; the hands at each opening are estimated)"
 
 [[recipe]]
 key = "glass.crown"
@@ -1207,7 +1208,7 @@ source = "the sheet runs out on a bath of melted tin; 5 to 8 GJ a tonne in good 
 key = "bottles.home"
 makes = { bottles = 1.0 }
 takes = { quartz_sand = 0.95, soda_potash = 0.4, limestone = 0.15 }
-hours = { hauling = 12.0, tending = 110.0, judging = 1.0 }
+hours = { hauling = 101.0, tending = 922.0, judging = 9.0 }
 moves = [{ tonnes = 11, along_m = 60, up_m = 1 }]
 craft = "founder"
 heat_mj = 130000
@@ -1217,7 +1218,8 @@ wears = { clay = 0.25 }
 days = 3
 instead = { soda_potash = { takes = { timber = 150 }, hours = { hauling = 55, tending = 20 } } }
 mark = "unchecked"
-source = "from the same forest furnace as panes. Without potash from the ashes of a felled wood, as the panes"
+marks = { hours = "worked_out" }
+source = "from the same forest furnace as panes. Without potash from the ashes of a felled wood, as the panes. Hours: from the same count of a forest glasshouse as the panes (`glass.forest`), less by as much as bottles were quicker than panes when both were written from memory"
 
 [[recipe]]
 key = "bottles.blown"

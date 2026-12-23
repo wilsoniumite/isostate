@@ -61,8 +61,10 @@ pub(crate) fn post(me: &People, night: &Night, board: &mut Board) {
         (l.coin, l.rooms, l.hungry_months, l.income) = (Coin::NONE, 0.0, 0.0, [0.0; 5]);
     }
     board.living.grow_to(me.towns.len(), LivingLine::default());
+    board.wishes.grow_to(me.towns.len(), Vec::new());
     for t in me.towns.iter().filter(|t| t.touched == night.day) {
         board.living[t.id] = t.line.clone();
+        board.wishes[t.id].clone_from(&t.wishes);
     }
 }
 

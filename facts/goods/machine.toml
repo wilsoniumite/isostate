@@ -814,6 +814,7 @@ takes = { steel = 0.1 }
 asks = { edge_saw = 0.02 }
 hours = { tending = 30 }
 craft = "machine_hand"
+spares = ["smith"]
 plant = "machine_shop"
 runs_a_year = 3300
 power_kwh = 40
@@ -974,6 +975,7 @@ makes = { cotton_gin = 1 }
 takes = { sawn_timber = 0.2, steel = 0.17, cast_iron = 0.16 }
 hours = { tending = 320, judging = 4.3 }
 craft = "machine_hand"
+spares = ["smith"]
 plant = "machine_shop"
 runs_a_year = 310
 wears = { tools = 0.0016 }
@@ -1360,37 +1362,40 @@ source = "the first way of all, without which no wood is cut for the charcoal th
 key = "tools.hearth"
 makes = { tools = 1 }
 takes = { wrought_iron = 0.85, timber = 0.4 }
-hours = { tending = 1150 }
+hours = { tending = 1516 }
 craft = "smith"
 heat_mj = 45000
 heat_c = 1150
 fuels = ["charcoal", "coke", "coal"]
 at_home = true
 mark = "unchecked"
-source = "from memory: 2 to 4 hours a tool at a hearth in the yard, edges hardened in charcoal"
+marks = { hours = "read_before" }
+source = "from memory: 2 to 4 hours a tool at a hearth in the yard, edges hardened in charcoal. Hours: as in a smithy, 33 for a dozen axes of four pounds (US Commissioner of Labor, Thirteenth Annual Report, Hand and Machine Labor, 1898, unit 256); the hearth is the same work without steel laid in"
 
 [[recipe]]
 key = "tools.smith"
 makes = { tools = 1 }
 takes = { wrought_iron = 0.72, tool_steel = 0.1, timber = 0.4 }
-hours = { tending = 820 }
+hours = { tending = 1516 }
 craft = "smith"
 heat_mj = 32000
 heat_c = 1150
 fuels = ["charcoal", "coke", "coal"]
 plant = "smithy"
-runs_a_year = 6.1
+runs_a_year = 3.3
 wears = { tools = 0.01 }
 mark = "unchecked"
-source = "from memory: steel laid into iron"
+marks = { hours = "read_before" }
+source = "from memory: steel laid into iron. Hours: 33 for a dozen axes of four pounds in 1863 (US Commissioner of Labor, Thirteenth Annual Report, Hand and Machine Labor, 1898, unit 256). A mattock took 11 hours by hand (unit 261), which would be 4,040 a tonne; the axe is taken for a common tool. One hearth then makes 3.3 t in its 5,000 hours"
 
 [[recipe]]
 key = "tools.forged"
 makes = { tools = 1 }
 takes = { steel = 0.85, tool_steel = 0.1, timber = 0.25 }
 asks = { edge_saw = 0.2 }
-hours = { tending = 330, judging = 4 }
+hours = { tending = 215, judging = 4 }
 craft = "machine_hand"
+spares = ["smith"]
 heat_mj = 14000
 heat_c = 1150
 fuels = ["coke", "coal", "town_gas", "natural_gas"]
@@ -1400,7 +1405,8 @@ runs_a_year = 300
 wears = { tools = 0.006 }
 knows = ["steam_hammer", "cheap_steel"]
 mark = "unchecked"
-source = "from memory: stamped hot between dies"
+marks = { hours = "read_before" }
+source = "from memory: stamped hot between dies. Hours: 7 h 10 min for a dozen mattocks of six pounds in 1895 (US Commissioner of Labor, Thirteenth Annual Report, Hand and Machine Labor, 1898, unit 261)"
 
 [[recipe]]
 key = "tools.powered"
@@ -1409,6 +1415,7 @@ takes = { steel = 0.6, high_speed_steel = 0.04, polyethylene = 0.18, copper_wire
 asks = { edge_fast = 1 }
 hours = { tending = 260, judging = 5 }
 craft = "machine_hand"
+spares = ["smith"]
 heat_mj = 8000
 heat_c = 1150
 fuels = ["town_gas", "natural_gas"]
@@ -2026,29 +2033,30 @@ source = "from memory: Siemens built one for the pit at Zaukerode in 1882, fed f
 key = "coal_cutter"
 family = "machine"
 measure = "piece"
-weight_kg = 3000
-bulk_m3 = 4
+weight_kg = 1067
+bulk_m3 = 1.4
 travels = "loose"
 lasts_years = 8
 common = 1915
 wikipedia = "Coal-cutting machine"
 mark = "unchecked"
-source = "from memory: a chain cutter; the shearers after 1955 weigh several of it and count as several"
+marks = { weight_kg = "read_before" }
+source = "from memory: a chain cutter; the shearers after 1955 weigh several of it and count as several. Weight: 20 to 22 hundredweight for the American chain machines of 1911 (Encyclopaedia Britannica, 11th edition, Coal, section on coal-cutting machines); later ones were heavier"
 
 [[recipe]]
 key = "coal_cutter.chain"
 makes = { coal_cutter = 1 }
-takes = { steel = 2.2, cast_iron = 0.75, copper_wire = 0.05, electric_motor = 4 }
-asks = { edge_drill = 30 }
-hours = { tending = 3300, judging = 76 }
+takes = { steel = 0.78, cast_iron = 0.27, copper_wire = 0.018, electric_motor = 1.4 }
+asks = { edge_drill = 11 }
+hours = { tending = 1174, judging = 27 }
 craft = "fitter"
-moves = [{ tonnes = 3.2, along_m = 250, up_m = 3 }]
+moves = [{ tonnes = 1.14, along_m = 250, up_m = 3 }]
 plant = "machine_shop"
-runs_a_year = 30
-wears = { tools = 0.017 }
+runs_a_year = 84
+wears = { tools = 0.006 }
 knows = ["coal_cutter"]
 mark = "unchecked"
-source = "from memory"
+source = "from memory. Everything in it by the weight of the machine of 1911, which is read; the hours a tonne are from memory as before"
 
 # ================================================================ earth, lifting and water
 

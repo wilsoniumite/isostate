@@ -9,7 +9,8 @@ in_use = [["cast_iron", "wrought_iron"], ["tools", "machinery"]]
 craft = "machining"
 wikipedia = "Machine shop"
 mark = "unchecked"
-source = "From memory: Boulton and Watt's Soho Foundry, 1796, and its like."
+marks = { year = "read_before" }
+source = "From memory: Boulton and Watt's Soho Foundry, 1796, and its like. Year: 1798, Henry Maudslay leaves Bramah and opens his own shop in Wells Street, London; his screw-cutting slide lathe about 1800 (Grace's Guide, 'Henry Maudslay')"
 
 [[idea]]
 key = "screw_lathe"
@@ -41,7 +42,8 @@ in_use = [["electric_motor"], ["motor_car", "bicycle", "sewing_machine", "tracto
 craft = "factory_order"
 wikipedia = "Assembly line"
 mark = "unchecked"
-source = "From memory: Ford at Highland Park, 1913."
+marks = { year = "read_before" }
+source = "From memory: Ford at Highland Park, 1913. Year: Ford's moving line at Highland Park, magnetos from about April 1913 and the chassis from August (The Henry Ford, 'Ford methods and the Ford shops')"
 
 [[idea]]
 key = "numbered_tools"
@@ -63,7 +65,8 @@ in_use = [["electric_motor"], ["transistor", "integrated_circuit"]]
 craft = "robots"
 wikipedia = "Industrial robot"
 mark = "unchecked"
-source = "From memory: Unimate at General Motors, 1961."
+marks = { year = "read_before" }
+source = "From memory: Unimate at General Motors, 1961. Year: 1961, the Unimate unloads a die-casting press at General Motors' Trenton plant (The Henry Ford, artifact 183434)"
 
 [[idea]]
 key = "computer_works"
@@ -74,7 +77,8 @@ in_use = [["microprocessor", "integrated_circuit"]]
 craft = "factory_order"
 wikipedia = "Computer-integrated manufacturing"
 mark = "unchecked"
-source = "Design page 13."
+marks = { year = "read_before" }
+source = "Design page 13. Year: ASEA ran a flexible system with one manned and two unmanned shifts from 1979 (Darrow (1986), appendix C, as the earlier version's page on ladders cites it)"
 
 [[idea]]
 key = "general_robot"

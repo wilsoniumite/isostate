@@ -19,7 +19,8 @@ in_use = [["salt"], ["glass", "soap", "paper"]]
 craft = "alkalis"
 wikipedia = "Leblanc process"
 mark = "unchecked"
-source = "From memory: Leblanc, 1791."
+marks = { year = "read_before" }
+source = "From memory: Leblanc, 1791. Year: 1791 (INPI, 'La soude artificielle 1791'; Sicilia, 'Leblanc, Nicolas', Encyclopedia.com)"
 
 [[idea]]
 key = "gasworks"
@@ -29,7 +30,8 @@ in_use = [["coal", "coking_coal", "lamp_oil", "fuel_oil"], ["cast_iron", "lead",
 craft = "gas"
 wikipedia = "Gasworks"
 mark = "unchecked"
-source = "From memory: Westminster Bridge lit by the Gas Light and Coke Company, 1813."
+marks = { year = "read_before" }
+source = "From memory: Westminster Bridge lit by the Gas Light and Coke Company, 1813. Year: the Gas Light and Coke Company's works at Peter Street, Westminster, under Clegg, sells gas through street mains from the second half of 1813 (its charter is of 1812) (Lancaster University Archaeological Unit, The Gas Industry: Step 1 Report (English Heritage, 1997); Grace's Guide, 'Gas Light and Coke Co')"
 
 [[idea]]
 key = "photography"
@@ -81,7 +83,8 @@ in_use = [["salt"], ["limestone", "lime"]]
 craft = "alkalis"
 wikipedia = "Solvay process"
 mark = "unchecked"
-source = "From memory: Solvay, 1865."
+marks = { year = "read_before" }
+source = "From memory: Solvay, 1865. Year: 1865 (Kiefer, 'Soda ash, Solvay style', Today's Chemist at Work (2002))"
 
 [[idea]]
 key = "dynamite"
@@ -147,7 +150,8 @@ in_use = [["coal", "brown_coal", "coking_coal"], ["steel"]]
 craft = "high_pressure"
 wikipedia = "Coal liquefaction"
 mark = "unchecked"
-source = "From memory: Leuna, 1927."
+marks = { year = "read_before" }
+source = "From memory: Leuna, 1927. Year: the first tank car of petrol from coal by Bergius's hydrogenation leaves Leuna (his Rheinau plant of 1918 never worked properly) (BASF, chronology for 1927; Evonik, 'Mannheim-Rheinau')"
 
 [[idea]]
 key = "plastics"

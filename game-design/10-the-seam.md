@@ -1,10 +1,10 @@
 # 10. The seam
 
-How the game is sewn on to the sandbox, and in what order. The first thing to play needs no sandbox. It needs Stella, an hour, and Claude to be the table.
+How the game is sewn on to the sandbox, and in what order. The first thing to play needs no sandbox. It needs Stella, an evening, and Claude to be the table.
 
-## First, an hour at the table
+## First, an evening at the table
 
-**It is ready: [ten years at the table](table/0-before-you-sit-down.md).** January 1750, snow. You are one of old Josiah Marlow's three children, and in his desk lies a promise to Skell: a bridge. You say what you do, aloud or typed: "I'll ride over and look at this ford." Claude is everything else. In the folder lie:
+**It is ready: [ten years at the table](table/0-before-you-sit-down.md).** January 1750, snow. You are one of old Josiah Marlow's three children, and in his desk lies a promise you never made. You say what you do, aloud or typed: "I'll ride over and look at it." Claude is everything else. In the folder lie:
 
 - **[A sheet](table/2-the-sheet.md).** Twelve towns, who sits there, what they went through at twenty, and what each would take.
 - **[Thirty bills](table/3-thirty-bills.md),** and what each town gains or loses by them. The first evening by hand had seventeen, and ran dry.
@@ -12,17 +12,17 @@ How the game is sewn on to the sandbox, and in what order. The first thing to pl
 - **[Rivals by the rule](table/4-the-others.md).** Each April Claude writes their answers down before it hears yours, so nobody can say it peeked.
 - **[A page for the Claude who hosts](table/1-how-to-host.md).**
 
-**It has been tried twice,** by two pairs of agents who could not see each other's papers, seven and eight years each ([what play taught](notes/what-play-taught.md)). It works better than anything else in this study. It also takes long: by the number of words, two to three hours for seven years. Stop when you like. It keeps.
+**It has been tried three times,** by pairs of agents who could not see each other's papers, over seven, eight and three years ([what play taught](notes/what-play-taught.md)). It works better than anything else in this study. It also takes long: by the number of words, an hour and a half to two hours for seven years, and more if you think. Stop when you like. It keeps.
 
 It must tell us:
 
 1. Does signing feel like something?
 2. Do you want to strike out a line, and do you mind whose it is?
-3. When a rival's gift hurts, is that a hot seat or only sad?
+3. When somebody is truly against you, is that a hot seat or only sad?
 4. What do you do in the springs that are not yours?
 5. Where did you want to stop?
 
-If the first answer is no, we go back to [page 1](01-the-loop.md), and have lost an hour.
+If the first answer is no, we go back to [page 1](01-the-loop.md), and have lost an evening.
 
 **What we know so far is less than it looks.** Games by hand showed where a rule is silent and a year empty. Sums over thousands of lives found the dull ways to win: four pounds a chair, and later a company plundered for thirty years. Trust their order, not their digits. Neither can show whether it is fun, because Claude sat on all four sides of the table. And neither says anything about the region, because the towns were made up.
 
@@ -60,7 +60,7 @@ The first six came with the third and fourth draft.
 | **What each chief has lost** | Firms have nobody at their head | **Build,** five years back |
 | **The treasurer's page** | Coin moves with a reason | **Build** the debt when it is read, and parts that change hands. **Fake their price openly,** from the books |
 | **A rival stands in a town and nothing passes** | A way closes only for good | **Build** a bar with a name on it. The hunger behind it is real |
-| **Once in a life, a gift works everywhere** | None | **Build** two for the first game: every furnace burns coal like charcoal for a season, and every hand is still on one morning. The region answers by itself, and nobody knows how |
+| **Once in a life, a gift works everywhere** | None | **Build** two first: every furnace burns coal like charcoal for a season, and every hand is still on one morning. The region answers by itself, and nobody knows how |
 | **A machine reckons for a town** | None | **Later.** The next sum, and nobody shrugs |
 | Who gains by a law | For nine laws of nineteen, and not by town | **Build first,** also for the last bad year and each company |
 | One great company | Each works decides on its own day | **Build** a January |
@@ -80,7 +80,7 @@ They wait until regions live to 2050 (roadmap, stage 5). All limits are guesses.
 | **3. How do promises get dear?** | Works of a hundred hands that earn in 1790, 1830, 1890, 1950: how many lose within ten years? | Good is two to four in ten, half foreseen. Under one: no promise bites. Over six: roulette |
 | **4. Does a great firm last?** | The ten largest, every thirty years | Most gone: ours must buy others ([3](03-the-company.md)) |
 | **5. Does a struck line hurt?** | A third of one firm's earnings taken, for ten years | No harm in eight: drawing is free |
-| **6. How often is there real trouble?** | Months in which half of the towns have it | Good is once or twice in a life. Every other year: a council of nerves |
+| **6. How often is there real trouble?** | Months in which half of the towns have it | Good is once or twice in a life. Every other year: then the council is always frightened |
 
 ## Then the same table, on a true region
 
@@ -144,4 +144,4 @@ A year of a grown region takes 50 to 90 seconds of work ([speed](../SPEED.md)). 
 - What five more regions weigh in memory. One takes a gigabyte.
 - Whether one Thorne on one bridge starves half a region of twelve towns.
 - **What is lost when nobody answers.** The two best things at the table were a road that was on no list and a crossed-out letter. A screen has slips and a seal. Bills must at least be put together from small parts (who pays, until when, with what floor), so that one can still invent one.
-- Whether the trials say yes. Until then every number here is a hope.
+- Whether the trials say yes.

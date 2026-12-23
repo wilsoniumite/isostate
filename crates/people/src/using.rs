@@ -38,16 +38,20 @@ pub(crate) fn week(ctx: &Ctx, town: &Town, g: &mut Group, tray: &mut Tray) {
     // How far the lamps have current and the horses hay.
     let mut taken = vec![0.0f64; kit.goods.len()];
     let mut need = vec![0.0f64; kit.slots.len()];
+    // What all of it together is worth for what these things give.
+    let mut worth = vec![0.0f64; kit.slots.len()];
     for (h, k) in kit.goods.iter().enumerate() {
         if stock[h] > 0.0 && k.lasts > 0.0 {
             for &(slot, much) in &k.uses {
                 need[slot as usize] += stock[h] * much;
+                worth[slot as usize] += stock[h] * much * town.shelf.bears(ctx, h, slot).unwrap_or(f64::INFINITY);
             }
         }
     }
     for (n, slot) in g.slots.iter_mut().enumerate() {
         let h = kit.slots[n] as usize;
         slot.need = need[n] as f32;
+        slot.bears = if need[n] > 0.0 { (worth[n] / need[n]) as f32 } else { 0.0 };
         let wanted = need[n] * WEEK;
         if wanted > 0.0 {
             let there = if kit.goods[h].fresh { 0.0 } else { (stock[h] - taken[h]).max(0.0).min((wanted - slot.got as f64).max(0.0)) };
@@ -127,6 +131,12 @@ pub(crate) fn week(ctx: &Ctx, town: &Town, g: &mut Group, tray: &mut Tray) {
     }
     // A roof is had while one lives under it. Nobody buys it by the week.
     if let Some(room) = kit.room { had[room] = g.rooms as f64 * WEEK; }
+    // A walk in the park, a Sunday in church and a borrowed book come on top of what is bought, for
+    // those who live in the town itself.
+    if let Some(p) = kit.pleasure {
+        let in_town = 1.0 - ctx.look.board.towns.get(town.id).map_or(0.0, |t| t.out[g.kind.lives as usize] as f64);
+        had[p] += town.treats * in_town * g.wants[p].heads as f64 * WEEK;
+    }
     for (w, now) in g.wants.iter_mut().enumerate() {
         Group::glide(&mut now.had, had[w] / WEEK, 6.0);
     }

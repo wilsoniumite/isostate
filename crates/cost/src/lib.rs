@@ -49,7 +49,7 @@ mod whole;
 mod worth;
 
 pub use food::food_in;
-pub use given::{EATS, FIRST_WAGE, GIVENS, LEARNING, PUBLIC_WAITS, ROYALTY, WAITING, WORKED_DAY, YEAR_HOURS};
+pub use given::{EATS, FIRST_WAGE, GIVENS, LEARNING, PUBLIC_WAITS, WAITING, WORKED_DAY, YEAR_HOURS};
 pub use line::Prices;
 
 use base::*;
@@ -96,10 +96,45 @@ pub struct Hour {
 /// for the hour. A small works pays more: [`run`] reckons with whole machines.
 pub fn hour(look: &Look, town: TownId, trade: TradeId, task: Task, patience: f64) -> Hour {
     with(look, town, |t| {
-        let kind = &t.packed.kinds[t.packed.general(trade, task) as usize];
+        let kind = t.packed.general(trade, task);
         let mix = hands::mix(&t.reckon(Patience::new(patience)), kind, f64::INFINITY, t.wheels(), |_, _, _| {});
         Hour { cost: mix.cost.total(), hands: mix.hands, helper: mix.helper, gives_way_at: mix.next }
     })
+}
+
+/// How much more or less a plant does in a year at a place than where its recipe was written: one
+/// that lives by the sun or the wind does as many runs as the sky there gives. 1 for all others.
+pub fn by_sky(look: &Look, at: Spot, recipe: RecipeId) -> f64 {
+    let Some(sky) = look.facts.recipes.get(recipe).and_then(|r| r.sky).filter(|s| s.hours > 0.0) else { return 1.0 };
+    let Some(tract) = look.land.tract_at(at) else { return 1.0 };
+    let hours = match sky.by {
+        facts::raw::SkyGives::Sun => look.land.sun_hours(tract, look.givens),
+        facts::raw::SkyGives::Wind => look.land.wind_hours(tract, look.givens),
+    };
+    hours / sky.hours
+}
+
+/// Of what a pledge would fetch, the part that a lender can count on: all of it where a court makes
+/// people pay and hand over, and less where none sits.
+pub fn by_court(look: &Look) -> f64 {
+    1.0 - look.given(&given::NO_COURT) * (1.0 - look.board.treasury.court as f64).clamp(0.0, 1.0)
+}
+
+/// Does the law keep this work for people here? Then no machine takes any of it (design page 12).
+pub fn kept(look: &Look, town: TownId, trade: TradeId, task: Task) -> bool {
+    look.board.effects.keeps(town, &look.facts.trades[trade].name, Some(task))
+}
+
+/// May a thing be used that does without these trades altogether: a lorry without a driver, a
+/// lesson without a teacher? Not where the law keeps their work for people.
+pub fn may_spare(look: &Look, town: TownId, spares: &[TradeId]) -> bool {
+    !spares.iter().any(|t| look.board.effects.keeps(town, &look.facts.trades[*t].name, None))
+}
+
+/// What whoever holds the ground gets of the price at the pit, as a share: by the custom of the
+/// ore, or by the usual one.
+pub fn royalty(look: &Look, ore: OreId) -> f64 {
+    look.facts.ores.get(ore).and_then(|o| o.royalty).unwrap_or_else(|| look.given(&given::ROYALTY)).clamp(0.0, 0.9)
 }
 
 /// Pounds for an hour of a trade in a town, and the one answer to that question: the last
@@ -399,7 +434,7 @@ pub fn carriage(look: &Look, from: TownId, to: TownId, good: GoodId) -> Option<f
     if matches!(g.travels, Travels::Never) {
         return None;
     }
-    if from == to {
+    if from == to || g.travels == Travels::Signal {
         return Some(0.0);
     }
     if matches!(g.travels, Travels::Pipe | Travels::Wire) {
