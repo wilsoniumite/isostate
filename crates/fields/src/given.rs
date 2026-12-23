@@ -39,7 +39,7 @@ base::givens! { pub GIVENS:
     /// A river answers to the rain a day later for so many kilometres of the width of its land.
     RISES_KM = 15.0, "km/day", Unchecked, "from memory: the Severn takes three or four days from the hills to Gloucester";
     /// What the bed holds, beside what comes down in the wettest month of a usual year.
-    BANKS_HOLD = 0.85, "ratio", WorkedOut, "so that about one river in seven stands a hand over its banks in a usual year, which a bed does that is just full every second year (Leopold); counted with iso-run water. It is less than one because the weather here comes by the week and a peak lasts a day";
+    BANKS_HOLD = 1.0, "ratio", WorkedOut, "a bed is just full every year and a half to two years (Leopold), so in a usual year half to two thirds of all stretches come over their banks at all, most of them by a finger: counted with `iso-run water --given fields::given::FLOOD_FROM=0.001` it is 30 to 80 in a hundred with 1, about 64 in the mean of three planets, and 77 with 0.85";
     /// Of the height that it would rise in its bed, what is left when it can spread.
     SPREADS = 0.6, "share", Chosen, "a guess: the plain is wide and the grass is slow";
     /// Metres over the bank at which people speak of a flood.
