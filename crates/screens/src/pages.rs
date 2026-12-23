@@ -29,6 +29,7 @@ pub(crate) mod money;
 pub(crate) mod news;
 pub(crate) mod notes;
 pub(crate) mod people;
+pub(crate) mod pictured;
 pub(crate) mod planet;
 pub(crate) mod planet_card;
 pub(crate) mod rules;
@@ -141,8 +142,16 @@ pub(crate) struct Shots {
     pub sheet: Option<maps::Sheets>,
 }
 
+/// The things of the world as small pictures, painted from the same shapes that stand on the map.
+struct Painted;
+impl ui::icons::Pictures for Painted {
+    fn find(&self, key: &str) -> Option<u32> { scene::pictures::find(key) }
+    fn paint(&self, number: u32, dots: u32) -> Vec<u8> { scene::pictures::paint(number, dots) }
+}
+
 impl Inside {
     pub fn new(shelf: Shelf, settings: Settings, words: Words) -> Inside {
+        ui::icons::give(Box::new(Painted));
         let mut ui = Ui::new(words.clone());
         ui.scale(settings.text);
         let (icons, ruler) = (ui.icons().clone(), ui.ruler());

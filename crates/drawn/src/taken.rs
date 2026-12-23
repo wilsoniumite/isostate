@@ -3,7 +3,7 @@
 //! The old generators build in cells of a map of 2 km, with a storey of 0.0205. The kit counts in
 //! metres, with a storey of 2.8. One number takes one into the other.
 
-use crate::old::{MeshBuf, Model, Rgba};
+use crate::old::{MeshBuf, Rgba};
 use kit::{Behaves, Dye, Mesh};
 
 /// Metres to one unit of the old map.
@@ -120,15 +120,6 @@ impl Taking {
     }
 
     pub fn plain(&self, from: &MeshBuf, out: &mut Mesh) { self.add(from, out, |c| c, |_| true); }
-
-    /// All that is solid of a model, and what lies flat under it. Its smoke is left behind, because
-    /// the scene knows what is burnt there and the drawing lets it rise.
-    pub fn model(&self, m: &Model) -> Mesh {
-        let mut out = Mesh::default();
-        self.plain(&m.flat, &mut out);
-        self.plain(&m.solid, &mut out);
-        out
-    }
 }
 
 /// The middle of what was built comes to stand on nought.

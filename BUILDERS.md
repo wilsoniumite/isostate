@@ -50,12 +50,15 @@ stage now is: get it running well enough to look at, mend plain faults, then spe
 6. An earlier version of the game stands in the folder `econsimgame` beside this one. Read it
    if your task says so; change nothing there and copy no code without being asked.
    Run them with `iso-run check --all`: four copies side by side, about a minute.
-7. Commit at least every twenty minutes, one cause to a commit. Merge `main` into your branch every
+7. **Every good, trade, want, law, idea, build, way, crop, herd and map has a small picture.** Whoever adds
+   one adds its line to `crates/drawn/pictures.toml`, or the smoke test names what is missing. Mostly
+   `"good.new_thing" = "= good.like_it"` is enough.
+8. Commit at least every twenty minutes, one cause to a commit. Merge `main` into your branch every
    hour or so, and before your last commit: others finish while you work, and you know best what your
    side means. Treaties you add take the next free numbers at that moment. Write scratch files only into a
    folder of your own name in the scratch folder (`D:/WS/isostate-work/scratch/`; drive C is nearly full). A plain fault that blocks everybody goes into a
    commit of its own, named at the top of your report.
-8. No stubs, no "for now". Leave the tree compiling at every commit.
+9. No stubs, no "for now". Leave the tree compiling at every commit.
 
 ## What the facts are like now
 
