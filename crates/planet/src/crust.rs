@@ -50,13 +50,11 @@ base::givens! { pub(crate) GIVENS:
     SWELL = 500.0, "m", Unchecked, "a kilometre up and down over the oceans, Hoggard, White and Al-Attar 2016; some hundred metres less under the lands, Flament, Gurnis and Müller 2013";
     /// It is another swell after so long. Within an age most places have gone up and down once.
     SWELLS_LAST = 15.0, "million years", Unchecked, "the south of Africa, Angola, Madagascar and the Colorado Plateau rose by 500 to 1,500 m in 10 to 30 million years, Roberts and White 2010";
-    /// The cold keel below an old land is heavy in one place and light in another, and stays so while the land drifts. The light parts are worn to their hard roots and stand as shields, the heavy ones go under again and again and fill with soft rock. The most that it lifts or lowers a place.
-    KEELS = 500.0, "m", Unchecked, "Sloss 1988: the basins of Michigan, Illinois and Williston sank beside the same domes for 500 million years; Artemieva 2007 for what the keels weigh";
     /// The dome over a fire from far below, which stands as long as the fire burns: how high, and how far out it reaches.
     DOME = 1100.0, "m", Unchecked, "Ethiopia, Yellowstone, Hawaii and the Hoggar stand on domes of 1,000 to 2,000 m, Sleep 1990";
     DOME_WIDE = 95.0, "km", Chosen, "500 to 1,000 on the Earth, drawn in with the plates";
-    /// Behind an arc the stirred, wet rock below the plate stays hot far inland, and hot rock is light: so high the land stands on it.
-    HEAT_LIFTS = 1000.0, "m", Unchecked, "Hyndman and Currie 2011: why the west of North America stands high on thin crust";
+    /// Behind an arc the stirred, wet rock below the plate stays hot far inland, and hot rock is light: so high the land stands on it where it is hottest.
+    HEAT_LIFTS = 1000.0, "m", Chosen, "1,600 m under the west of North America, Hyndman and Currie 2011; less here, where the hot belts are narrow and lose heat to their sides";
     /// How long that heat lasts once no floor sinks there any more.
     HEAT_LASTS = 150.0, "million years", Unchecked, "Currie and Hyndman 2006: gone after some three hundred";
     /// Over what distance the crust holds a load up together with its surroundings.
@@ -96,8 +94,6 @@ pub(crate) struct Crust {
     /// stretch the rivers are at.
     swell: Vec<f64>,
     swell_next: Vec<f64>,
-    /// How much each piece of old land is lifted or lowered by the weight of its keel.
-    keel: Vec<f64>,
     /// How hot it is below each piece of land, 0 to 1.
     warm: Vec<f64>,
 }
@@ -223,11 +219,8 @@ impl Crust {
             old_land: vec![0; n],
             swell: vec![0.0; n],
             swell_next: vec![0.0; n],
-            keel: vec![0.0; n],
             warm: vec![0.0; n],
         };
-        let keels = Grain::new(luck.why("keels"));
-        crust.keel = (0..n).map(|p| if work.land_crust[p] { KEELS.value * keels.heap(times(net.arrow(p), s.radius_km / 130.0), 3, 0.5) } else { 0.0 }).collect();
         crust.swell = crust.swells(&net, &s, 0.0);
         crust.swell_next = crust.swell.clone();
         work.height = (0..n).map(|p| crust.floats(work, p)).collect();
@@ -240,7 +233,7 @@ impl Crust {
 
     /// Where a point would lie if nothing wore it and nothing held it.
     fn floats(&self, work: &Work, p: usize) -> f64 {
-        floating(work.crust_km[p], work.land_crust[p], work.crust_age[p] as f64) + self.keel[p] + HEAT_LIFTS.value * self.warm[p] + self.bent[p] + self.swell[p]
+        floating(work.crust_km[p], work.land_crust[p], work.crust_age[p] as f64) + HEAT_LIFTS.value * self.warm[p] + self.bent[p] + self.swell[p]
     }
 
     /// What lifts each place from below, so many million years after the first age began.
@@ -419,7 +412,6 @@ impl Crust {
         let mut height = lay(&work.height, 0.0);
         let bent_before = lay(&self.bent, 0.0);
         let warm_before = lay(&self.warm, 0.0);
-        self.keel = lay(&self.keel, 0.0);
         let loose = lay(&work.loose_m, 0.0);
         let mut land: Vec<bool> = from.iter().map(|q| *q != NONE && work.land_crust[*q as usize]).collect();
 

@@ -41,8 +41,6 @@ base::givens! { pub(crate) GIVENS:
     WARM_RISES = 12.0, "m a °C", Unchecked, "65 m lie on the land as ice today and are gone five degrees from here; warm water swells by about a metre a degree";
     /// Land that stood out of the sea when its water was measured out, beside what the setting asks for today. Through most of the past more of the lands lay under water than now.
     PAST_LAND = 0.85, "share", Unchecked, "Ronov 1994, Algeo and Seslavinsky 1995: a fifth to a half of the continents were drowned, three tenths are today";
-    /// How late in the last age the sea fell to where it is now: 1 is evenly, more is later.
-    FELL_LATE = 2.0, "power", Unchecked, "Miller and others 2005: 50 to 100 m higher until the first ice lay on Antarctica 34 million years ago, as high as that again before";
     /// More water presses the floor of the sea down, so against the land it rises by this much of what it would.
     FLOOR_YIELDS = 0.76, "share", WorkedOut, "1 / (1 + 1.03 / 3.3)";
     /// How long rivers work on the fine net, which gives them their small valleys.
@@ -326,10 +324,7 @@ impl Bench<'_> {
                 });
                 sea_will = if is_last { asked } else { stands };
             }
-            let gone = (i + 1) as f64 / STRETCHES as f64;
-            // It stood high until some thirty million years ago and has fallen since.
-            let gone = if is_last { maths::pow(gone, FELL_LATE.value) } else { gone };
-            work.sea_m = if age == 0 { sea_will } else { maths::lerp(sea_was, sea_will, gone) };
+            work.sea_m = if age == 0 { sea_will } else { maths::lerp(sea_was, sea_will, (i + 1) as f64 / STRETCHES as f64) };
             // Ranges make their own rain, so the sky is asked again when they stand.
             if i != 1 { weather(work, warmer); }
             strata::seas(work, wear::sea_stands(stretch), stretch, &self.rocks);
@@ -477,7 +472,7 @@ impl Bench<'_> {
                 let laid = maths::ease(4.0, 24.0, coarse.loose_m[p]);
                 let sea = if coarse.height[p] < coarse.sea_m - 30.0 { 0.4 } else { 1.0 };
                 // How steep the land is says already how hard it is.
-                (0.28 * steep[p].min(400.0) * wide + 14.0 * hard) * (1.0 - 0.85 * laid) * sea + 3.0
+                (0.28 * steep[p].min(400.0) * wide + 8.0 * hard * hard) * (1.0 - 0.85 * laid) * sea + 1.0
             })
             .collect();
         let hilly = carry.plain(&hilly);
