@@ -102,6 +102,9 @@ pub(crate) fn look_round(ctx: &Ctx, town: &Town, g: &mut Group, out: &mut Out) {
         let Some(Some(route)) = routes.people.get(id) else { continue };
         let errs = ctx.given(&HEARSAY);
         let there = (earns(ctx, face, g.kind.trade) + owned) * luck.nth(20 + id.0 as i64).between(1.0 - errs, 1.0 + errs) / dearer(g, here, face);
+        // Water at the door, a school, a park and lit streets are a part of what one lives on, and
+        // nobody has to pay for them over a counter.
+        let there = there * (1.0 + face.kept) / (1.0 + here.kept);
         // The journey of two, and some weeks of living before the first wage, spread over the
         // years that people think ahead when they pack.
         let packing = 2.0 * route.tonne + bare_home(ctx, face) * ctx.given(&SETTLING_WEEKS) / 52.0;

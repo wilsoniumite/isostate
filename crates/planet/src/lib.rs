@@ -300,6 +300,10 @@ pub fn remake(from: &Planet, after_age: usize, settings: &Settings, all: &Catalo
     making::remake(from, after_age, settings, all, watch)
 }
 
+/// Metres a second of the usual wind over open water so many degrees from the equator, on the mean
+/// of the months. The belts follow the sun.
+pub fn wind_ms(lat: f64) -> f64 { sky::usual_wind(lat) }
+
 /// What a click on the planet tells.
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct Place {

@@ -71,8 +71,9 @@ impl Look<'_> {
     /// The weekday on which a ware meets in a town, 0 to 6.
     pub fn market_day(&self, town: TownId, ware: WareId) -> i32 {
         let by_wire = matches!(self.facts.wares[ware], facts::Ware::Good(g)
-            if matches!(self.facts.goods[g].travels, facts::Travels::Wire | facts::Travels::Pipe));
-        // Joined towns are one market for what goes by wire or pipe, so they meet together.
+            if matches!(self.facts.goods[g].travels, facts::Travels::Wire | facts::Travels::Pipe | facts::Travels::Signal));
+        // Joined towns are one market for what goes by wire or pipe, and all of them for what is
+        // sent out to everybody, so they meet together.
         let there = if by_wire { self.chance } else { self.chance.who(self.board.towns[town].key) };
         there.who(self.facts.ware_key(ware)).why("market day").below(7) as i32
     }

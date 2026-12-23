@@ -34,6 +34,7 @@ pub(crate) struct Kit {
     pub warmth: Option<usize>,
     pub room: Option<usize>,
     pub care: Option<usize>,
+    pub pleasure: Option<usize>,
     pub home_things: Option<usize>,
     pub schooling: Option<u16>,
     /// Whoever is hired to carry and dig: the work anybody can do.
@@ -312,6 +313,7 @@ impl Kit {
             warmth: want("warmth"),
             room: want("room"),
             care: want("care"),
+            pleasure: want("pleasure"),
             home_things: want("home_things"),
             schooling: school.map(|g| at[g.index()]),
             wants,

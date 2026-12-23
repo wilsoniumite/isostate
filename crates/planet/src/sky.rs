@@ -316,3 +316,14 @@ impl MonthOf<'_> {
         (lift(meeting, storms, winter) + showers) * still
     }
 }
+
+/// The strength of the wind over the sea, all twelve months together.
+pub(crate) fn usual_wind(lat: f64) -> f64 {
+    let each = (0..12).map(|m| {
+        // They swing some way behind the sun, as in the months of rain.
+        let follows = 0.5 * 23.4 * maths::sin(maths::PI * 2.0 * (m as f64 - 3.0) / 12.0);
+        let [along, up] = belt_wind(lat - follows);
+        maths::sqrt(along * along + up * up)
+    });
+    each.sum::<f64>() / 12.0
+}

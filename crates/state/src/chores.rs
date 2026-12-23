@@ -205,6 +205,8 @@ pub(crate) fn plan(hall: &mut Hall, look: &Look, force: &InForce, reach: &Reach,
     } else {
         look.given(&CLERKS) * reach.people / 1000.0 * a_day * look.board.effects.times(Some(town), "office.hours", None)
     };
+    // Whoever has no desk writes on his knee.
+    let clerks = clerks * (1.0 + look.given(&NO_DESK) * (1.0 - met(look, hall, "hall", force, reach)));
     if let Some(t) = services::usual(look.facts, Task::Clerking) { list.push(simple(Doing::Clerks, vec![(t, clerks)], 0.0, weekday(-1))); }
     if !government {
         let watch = look.given(&CONSTABLES) * reach.people / 1000.0 * a_day;

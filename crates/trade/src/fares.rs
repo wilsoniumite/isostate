@@ -45,6 +45,8 @@ pub(crate) struct Sees<'a> {
     pub price: &'a dyn Fn(GoodId) -> Option<f64>,
     pub wage: &'a dyn Fn(TradeId) -> f64,
     pub knows: &'a dyn Fn(IdeaId) -> bool,
+    /// Does a law let it go without these trades?
+    pub may: &'a dyn Fn(&[TradeId]) -> bool,
     /// Pounds, and hours of hands, for an hour of loading on this medium.
     pub load: &'a dyn Fn(Medium) -> (f64, f64),
     /// Is there such a vehicle in the yard already?
@@ -119,7 +121,7 @@ fn fare(sees: &Sees, kind: &facts::WayKind) -> Fare {
     let mut least = f64::INFINITY;
     let mut quickest = f64::INFINITY;
     for (at, c) in kind.carriers.iter().enumerate() {
-        if !c.knows.iter().all(|i| (sees.knows)(*i)) {
+        if !c.knows.iter().all(|i| (sees.knows)(*i)) || !(sees.may)(&c.spares) {
             continue;
         }
         let k = kilometre(sees, c);
@@ -178,12 +180,15 @@ pub(crate) fn seen_from<R>(look: &Look, common: &Common, town: TownId, patience:
     let (pounds, hands) = by_hand(common.labourer).map_or((hour, 1.0), |h| (h.cost, h.hands));
     let load = |m: Medium| {
         let times = look.board.effects.times(Some(town), "carry.load_hours", Some(medium_name(m)));
+        let hall = look.board.councils.get(town).map_or(0.0, |c| c.market as f64);
+        let times = times * (1.0 - look.given(&STALLS_SAVE) * hall);
         (pounds * times, hands * times)
     };
     with(&Sees {
         price: &|g| cost::to_have(look, town, g).filter(|p| *p > 0.0),
         wage: &|t| wage(look, common, town, Some(t)),
         knows: &|i| town.index() < look.board.known.rows() && look.board.knows(town, i),
+        may: &|spares| cost::may_spare(look, town, spares),
         load: &load,
         has,
         hour,
@@ -204,6 +209,7 @@ pub(crate) fn first(look: &Look) -> Rates {
         price: &|_| None,
         wage: &|_| hour,
         knows: &|_| false,
+        may: &|_| true,
         load: &|_| (hour, 1.0),
         has: &|_| false,
         hour,
@@ -232,6 +238,7 @@ pub(crate) fn old_hauls(look: &Look, people: f64, villagers: f64) -> Vec<(GoodId
         price: &|g| cost::to_have(look, TownId(0), g).filter(|p| *p > 0.0),
         wage: &|_| hour,
         knows: &|i| look.board.known.rows() > 0 && look.board.knows(TownId(0), i),
+        may: &|_| true,
         load: &|_| (hour, 1.0),
         has: &|_| false,
         hour,

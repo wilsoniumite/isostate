@@ -81,6 +81,7 @@ fn found(all: &mut Works, look: &Look, at: Spot, recipe: RecipeId, size: f64, tr
     w.road = crate::road::look_up(look, at, town, r.main());
     stand_up(all, id, recipe, build, size, 1, cost, lode, look);
     all.name_mine(id, look);
+    first_of_its_kind(&mut all.works[id], build, size, look);
     take_ground(all, id, at, size, recipe, build, look, tray);
     tray.tell(Happening {
         day: look.day,
@@ -94,6 +95,21 @@ fn found(all: &mut Works, look: &Look, at: Spot, recipe: RecipeId, size: f64, tr
     Some(())
 }
 
+/// Where nobody sells such a thing yet a new works has no customers on its first day, and gets the
+/// coin that a founder would have put by to wait for them ([`Lean`]).
+fn first_of_its_kind(w: &mut Workplace, build: BuildId, size: f64, look: &Look) {
+    let here = good_line(look, w.town, w.good);
+    if here.price.is_some() || here.next.is_some() { return; }
+    let few = look.given(&SPARE);
+    for l in &mut w.lines { (l.wished, l.runs) = (l.most(look.facts) * few, l.most(look.facts) * few); }
+    if let Some(s) = w.shelf(w.good) { w.shelves[s].flow = 0.0; }
+    let years = look.given(&FILLS);
+    let coin = crate::prospect::crew_a_year(look, w.town, build, size) * years / 2.0;
+    let first = w.gift.as_ref().map_or(0.0, |g| g.coin);
+    w.lean = Some(Lean { coin: coin + first, years, since: Some(look.day) });
+    if let Some(g) = &mut w.gift { g.coin += coin; }
+}
+
 /// Puts a plant into a works as if it had always stood there, or so many small ones that are
 /// so large together, with coin and stock for the first weeks to come when its purse is open.
 #[allow(clippy::too_many_arguments)]
@@ -103,6 +119,7 @@ pub fn stand_up(all: &mut Works, id: WorksId, recipe: RecipeId, build: BuildId, 
     if lode.is_some() { w.lode = lode; }
     let skill = town_skill(look, w.town, recipe);
     let mut line = Line::new(recipe, build, size, count, look.day.year(), cost, skill, mend::lasts_of(look, w.town, build, w.mind.patience));
+    line.sky = cost::by_sky(look, w.at, recipe);
     line.wished = 0.6 * line.most(facts);
     line.runs = line.wished;
     w.lines.push(line);

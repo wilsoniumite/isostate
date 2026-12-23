@@ -1,5 +1,6 @@
 //! Towns that hang on one wire or pipe are one market for what goes through it
-//! (`TREATIES.md`, 14).
+//! (`TREATIES.md`, 14), and all towns are one for what is sent out to everybody: a broadcast,
+//! an hour of a computer that stands somewhere else (`Travels::Signal`).
 //!
 //! Nobody carts electricity. A power station sells into the wire, and whoever is on the
 //! wire buys from it, in whichever town. So the asks and bids of all joined towns stand at
@@ -99,6 +100,12 @@ impl Lines {
             if !mine.is_empty() {
                 nets_of(look, travels, &mine, &mut nets);
             }
+        }
+        // What is sent out to everybody asks for no line: the whole region hangs on it, nobody
+        // is paid for the way and nothing is lost on it.
+        let towns: Vec<(TownId, usize)> = look.board.towns_alive().enumerate().map(|(n, (town, _))| (town, n)).collect();
+        if towns.len() > 1 {
+            nets.push(Net { travels: Travels::Signal, places: towns.len(), towns, steps: Vec::new() });
         }
         nets
     }
