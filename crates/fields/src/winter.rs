@@ -126,6 +126,8 @@ const COMMON_CROWD: f64 = 1.5;
 /// found nothing outside, and `has` what lies in it and in the ricks, both in dry tonnes.
 pub(crate) fn week(look: &Look, rows: &Rows, tf: &mut TownFarm, list: &[u32], need: f32, has: f32) {
     let [over, short] = spare(look, rows, tf, list);
+    // The plough teams stand in the same barns and eat there all the year round.
+    let over = (over - teams_eat(rows.lay, tf)).max(0.0);
     let lent = if short > 0.0 { (over / short).min(1.0) } else { 1.0 } as f32;
     let mut w = tf.winters;
     w.lent = if tf.began == Some(look.day) { lent } else { w.lent + (lent - w.lent) * 0.1 };
@@ -138,6 +140,17 @@ pub(crate) fn week(look: &Look, rows: &Rows, tf: &mut TownFarm, list: &[u32], ne
     w.carries += (carries - w.carries) * if carries < w.carries { 0.5 } else { 0.2 };
     if w.carries > 0.97 { w.carries = 1.0; }
     tf.winters = w;
+}
+
+/// Dry tonnes of hay and straw that the teams of a town's farms eat in a year.
+fn teams_eat(lay: &Lay, tf: &TownFarm) -> f64 {
+    let of = |(job, tool): (usize, &crate::tools::Tool)| {
+        let Some(h) = lay.helpers.get(tool.helper as usize) else { return 0.0 };
+        let hours = tf.yearly[job] * h.share / tool.does.max(1e-6);
+        let dry = |g: GoodId| lay.good(g).and_then(|k| lay.rough.iter().find(|r| r.0 == k)).map_or(0.0, |r| r.1);
+        h.burns.iter().map(|(g, n)| (hours * n * dry(*g)) as f64).sum::<f64>()
+    };
+    tf.tools.iter().enumerate().map(of).sum()
 }
 
 /// So many beasts killed before a winter that a town talks of it, and not twice in one winter.

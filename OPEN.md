@@ -111,9 +111,7 @@ it and its roofs grow to about twice their width at 60 km, and hold trees and fa
   it has 6, coal under 2.4 parts in 100 where page 3 says 4. The builder's guess at the next cause:
   the floor of the sea grows too old (270 to 310 million years, the Earth's 60 to 80), so little of
   it sinks and arcs add little new land. That would move the continents.
-* **Herds and land** (fields, people): the hay that plough teams eat is not in the sum by which a
-  farmer counts how many beasts his barn will carry (`winter::wants`), so a year of much ploughing can
-  leave the cows short. Better breeds still give more milk, wool and dung alike and no more meat
+* **Herds and land** (fields, people): better breeds still give more milk, wool and dung alike and no more meat
   (`herd.gives`). There is no fur among the goods, so hunters bring meat and hides alone. Land is
   bought by whoever has more coin than half a year's income, at 0.45 of what he asks of a mill
   (`GROUND_ASKS`): in the first years few have that, and a field then goes for five or ten years' rent
