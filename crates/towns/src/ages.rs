@@ -339,12 +339,15 @@ impl Town<'_> {
         let mut tries = 0i64;
         // Streets that send out no other in this age: what would be built there is too deep.
         let mut shut = vec![false; self.rows.len()];
+        let mut reach_now = self.reach_m(0.85);
         while left > 1.0 && tries < 60_000 {
             tries += 1;
+            if tries % 40 == 0 { reach_now = self.reach_m(0.85); }
             let luck = luck.why("a new street").nth(tries);
             // The old roads first: whoever goes by there brings custom.
             // And they are staked out well ahead, or the first lane that is laid would bar them.
-            let reach = if village { 1600.0 * round_km } else { 1100.0 * round_km + 260.0 };
+            // But no arm of houses reaches out much further than the town has come by now.
+            let reach = if village { 1600.0 * round_km } else { (1100.0 * round_km + 260.0).min(1.25 * reach_now + 220.0) };
             let next = (0..self.roads.len()).filter(|i| self.roads[*i].0.length_m() - self.roads[*i].1 > STREET_LEAST_M.value).map(|i| (self.roads[i].0.at(self.roads[i].1).map_or(f64::MAX, |s| s.0.far(middle)), i)).min_by(|a, b| a.0.total_cmp(&b.0).then(a.1.cmp(&b.1)));
             if let Some((_, i)) = next.filter(|n| n.0 < reach) {
                 if self.along_the_road(i, if village { 0.7 } else { 1.0 }, year) {
