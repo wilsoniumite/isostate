@@ -172,6 +172,14 @@ impl Town<'_> {
     fn slope(&self, at: Spot) -> f64 { self.a.land.under(at).map_or(0.0, |u| u.slope as f64) }
 
     /// So far from the middle that this share of its rooms lies nearer.
+    /// How far it would reach if its plots, streets and yards lay in a round about its middle, two
+    /// parts of every three taken.
+    fn round_m(&self) -> f64 {
+        let streets: f64 = self.laid.iter().zip(&self.rows).filter(|(_, r)| !r.houses.is_empty()).map(|(l, _)| l.line.length_m() * 2.0 * l.reach()).sum();
+        let yards: f64 = self.shut.iter().map(|y| y.area_m2()).sum();
+        maths::sqrt(1.5 * (streets + yards) / maths::PI)
+    }
+
     fn reach_m(&self, share: f64) -> f64 {
         let mut all: Vec<(f64, f64)> = self
             .laid
@@ -293,7 +301,9 @@ impl Town<'_> {
             return false;
         };
         let end = f.line.length_m();
-        self.roads[i].1 = if end + 5.0 < long.min(whole - from) { beyond(from + end) } else { from + end };
+        // A few metres less than was asked for is only where the last look at the ground fell.
+        const LAST_LOOK_M: f64 = 14.0;
+        self.roads[i].1 = if end + LAST_LOOK_M < long.min(whole - from) { beyond(from + end) } else { from + end };
         self.enter(f.line, plan, wanted.half_m, deep, f.front_m, year);
         true
     }
@@ -339,15 +349,16 @@ impl Town<'_> {
         let mut tries = 0i64;
         // Streets that send out no other in this age: what would be built there is too deep.
         let mut shut = vec![false; self.rows.len()];
-        let mut reach_now = self.reach_m(0.85);
+        let mut round_now = self.round_m();
         while left > 1.0 && tries < 60_000 {
             tries += 1;
-            if tries % 40 == 0 { reach_now = self.reach_m(0.85); }
+            if tries % 10 == 0 || tries < 60 { round_now = self.round_m(); }
             let luck = luck.why("a new street").nth(tries);
             // The old roads first: whoever goes by there brings custom.
             // And they are staked out well ahead, or the first lane that is laid would bar them.
-            // But no arm of houses reaches out much further than the town has come by now.
-            let reach = if village { 1600.0 * round_km } else { (1100.0 * round_km + 260.0).min(1.25 * reach_now + 220.0) };
+            // But no arm of houses reaches out much further than the town would if all its ground lay
+            // round its middle, or it would be nothing but arms.
+            let reach = if village { 1600.0 * round_km } else { (1100.0 * round_km + 260.0).min(round_now + 10.0) };
             let next = (0..self.roads.len()).filter(|i| self.roads[*i].0.length_m() - self.roads[*i].1 > STREET_LEAST_M.value).map(|i| (self.roads[i].0.at(self.roads[i].1).map_or(f64::MAX, |s| s.0.far(middle)), i)).min_by(|a, b| a.0.total_cmp(&b.0).then(a.1.cmp(&b.1)));
             if let Some((_, i)) = next.filter(|n| n.0 < reach) {
                 if self.along_the_road(i, if village { 0.7 } else { 1.0 }, year) {

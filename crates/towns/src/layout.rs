@@ -26,7 +26,7 @@ impl Laid {
     }
     pub fn of(s: &Street) -> Laid { Laid::new(s.line.clone(), s.half_m as f64, s.deep_m as f64) }
     /// From the middle of its paving to the end of its plots.
-    fn reach(&self) -> f64 { self.half_m + self.deep_m }
+    pub fn reach(&self) -> f64 { self.half_m + self.deep_m }
     /// The spot of its line nearest to one that lies on its paving or its plots. None for one
     /// that does not: beyond its two ends it has no plots.
     fn under(&self, s: Spot) -> Option<Spot> {
