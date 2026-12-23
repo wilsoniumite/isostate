@@ -145,7 +145,7 @@ fn lay(b: &mut Bench, here: &Here, course: &Course, laid: &Laid, reach: &Bounds,
             if held || lock {
                 flat(b, laid, &mut run);
                 // What is laid on the land goes on over a bridge, as wide and in the same bend.
-                if matches!(course.span(middle), Some(PieceWhat::Bridge | PieceWhat::Viaduct)) && laid.medium != Medium::Canal && b.detail != Detail::Far { decked(b, laid, &before, &now); }
+                if matches!(course.span(middle), Some(PieceWhat::Bridge | PieceWhat::Viaduct)) && laid.medium != Medium::Canal && b.detail != Detail::Far { decked(b, laid, &before, &now, course.steps_up(middle)); }
             } else if lies {
                 if run.is_empty() { run.push(before); }
                 run.push(now);
@@ -159,12 +159,12 @@ fn lay(b: &mut Bench, here: &Here, course: &Course, laid: &Laid, reach: &Bounds,
     flat(b, laid, &mut run);
 }
 
-/// The bed of a way on its bridge.
-fn decked(b: &mut Bench, laid: &Laid, from: &Section, to: &Section) {
+/// The bed of a way on its bridge, `over` the line of the way by as much as the bays stand out of it.
+fn decked(b: &mut Bench, laid: &Laid, from: &Section, to: &Section, over: f32) {
     if !touches(b, &[from.at, to.at]) { return; }
     let edge = |s: &Section, by: f64| s.at.step(s.angle + QUARTER, by);
     let half = from.half.min(to.half) * 0.93;
-    let (la, lb) = (from.level + 0.12, to.level + 0.12);
+    let (la, lb) = (from.level + 0.12 + over, to.level + 0.12 + over);
     let quad = [at_level(b, edge(from, half), la), at_level(b, edge(to, half), lb), at_level(b, edge(to, -half), lb), at_level(b, edge(from, -half), la)];
     face(&mut b.shaped, &quad, laid.ink, u32::MAX, Vec3::Y);
     let (start, whole) = (from.at, from.at.far(to.at).max(0.1));

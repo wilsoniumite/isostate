@@ -9,7 +9,7 @@
 //! station and past a junction on one curve.
 
 use super::given;
-use super::put::toward;
+use super::put::{QUARTER, toward};
 use base::*;
 use facts::{Medium, WayKind};
 use record::Sight;
@@ -46,6 +46,7 @@ impl Course {
         let mut course = Course::along(&link.line, &link.level_m, &link.pieces, kind)?;
         if kind.medium == Medium::Canal { course.locks = course.drawn_locks(&link.pieces); }
         if kind.medium == Medium::Rail { for end in [0, 1] { if let Some(way) = goes_on(sight, id, end) { course.lean(end, way, kind.tightest_m); } } }
+        course.to_the_banks(&sight.land, super::around::half_way(sight, id));
         Some(course)
     }
 
@@ -80,7 +81,44 @@ impl Course {
     /// A line that is still being built, from its plan. Its locks come last and are not there
     /// yet.
     pub fn planned(sight: &Sight, plan: &LinePlan) -> Option<Course> {
-        Course::along(&plan.line, &plan.level_m, &plan.pieces, sight.facts.way_kinds.get(plan.kind)?)
+        let mut course = Course::along(&plan.line, &plan.level_m, &plan.pieces, sight.facts.way_kinds.get(plan.kind)?)?;
+        // Nobody knows yet how wide it will be: at least a cart's width to either side.
+        const HALF_M: f64 = 4.0;
+        course.to_the_banks(&sight.land, HALF_M);
+        Some(course)
+    }
+
+    /// A road that meets a river aslant is over the water for longer than the river is wide. So every
+    /// crossing goes on until both edges of the road lie on dry land, or its bank would run out into the
+    /// stream; and a bridge stays as high as it is over the river until it is over all of it.
+    fn to_the_banks(&mut self, land: &land::Land, half: f64) {
+        const STEP_M: f64 = 2.0;
+        const MOST_M: f64 = 90.0;
+        const RAMP_M: f64 = 14.0;
+        let wet = |c: &Course, m: f64| {
+            let (at, angle) = c.at(m);
+            [-half, 0.0, half].iter().any(|off| land.wet(at.step(angle + QUARTER, *off)).is_some_and(|w| w != land::Wet::Dry))
+        };
+        for i in 0..self.spans.len() {
+            let Span { what, from, to } = self.spans[i];
+            if !matches!(what, PieceWhat::Bridge | PieceWhat::Ford | PieceWhat::Ferry) { continue; }
+            let least = if i > 0 { self.spans[i - 1].to } else { 0.0 }.max(from - MOST_M);
+            let most = self.spans.get(i + 1).map_or(self.long, |n| n.from).min(to + MOST_M);
+            let (mut a, mut b) = (from, to);
+            while a - STEP_M > least && wet(self, a) { a -= STEP_M; }
+            while b + STEP_M < most && wet(self, b) { b += STEP_M; }
+            (self.spans[i].from, self.spans[i].to) = (a, b);
+            if what != PieceWhat::Bridge { continue; }
+            for (inner, outer, beyond) in [(from, a, (a - RAMP_M).max(0.0)), (to, b, (b + RAMP_M).min(self.long))] {
+                if inner == outer { continue; }
+                let (deck, foot) = (self.natural_level(inner), self.natural_level(beyond));
+                let ends = [(inner, deck), (outer, deck.max(self.natural_level(outer))), (beyond, foot)];
+                let (lo, hi) = (inner.min(beyond), inner.max(beyond));
+                self.levels.retain(|l| l.0 < lo || l.0 > hi);
+                self.levels.extend(ends);
+                self.levels.sort_by(|x, y| x.0.total_cmp(&y.0));
+            }
+        }
     }
 
     fn along(line: &Line, level_m: &[f32], pieces: &[Piece], kind: &WayKind) -> Option<Course> {
@@ -127,6 +165,17 @@ impl Course {
 
     /// What holds it at a place, if it is not the ground.
     pub fn span(&self, m: f64) -> Option<PieceWhat> { self.spans.iter().find(|s| m > s.from && m < s.to).map(|s| s.what) }
+
+    /// The bays of a bridge are level each, and where it climbs they are steps: how high the upper edge of
+    /// one lies over the line of the way, at the most.
+    pub fn steps_up(&self, m: f64) -> f32 {
+        const LONGEST_BAY_M: f64 = 48.0;
+        self.spans.iter().find(|s| m > s.from && m < s.to).map_or(0.0, |s| {
+            let long = s.to - s.from;
+            let bay = long / (long / LONGEST_BAY_M).ceil().max(1.0);
+            (self.level(s.to) - self.level(s.from)).abs() * (bay / long / 2.0) as f32
+        })
+    }
 
     /// Is the end of a tunnel so near?
     pub fn by_a_mouth(&self, m: f64, within: f64) -> bool {

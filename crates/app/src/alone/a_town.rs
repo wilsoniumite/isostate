@@ -79,7 +79,7 @@ pub(crate) fn put(sight: &Sight, a: &Asked) -> Result<(Arc<Sight>, Spot), String
 
     clear(&mut land, &mut board, id, at, reach, sight.day);
     learn(all, &mut board, a.year);
-    mend_roads(all, &mut ways, &board, id, a.year, sight.day);
+    mend_roads(all, &land, &mut ways, &board, id, a.year, sight.day);
     let roads = roads_from(&ways, &board, id, at, day);
     let rail = if a.year >= 1845 { railway(all, &land, &mut ways, at, a, chance, sight.day) } else { None };
     if a.year >= 1845 && rail.is_none() { eprintln!("no railway found its way past the town"); }
@@ -234,11 +234,27 @@ fn learn(all: &Catalogue, board: &mut Board, year: i32) {
     }
 }
 
-fn mend_roads(all: &Catalogue, ways: &mut Ways, board: &Board, id: TownId, year: i32, day: Day) {
+fn mend_roads(all: &Catalogue, land: &Land, ways: &mut Ways, board: &Board, id: TownId, year: i32, day: Day) {
     let key = match year { ..1790 => return, 1790..1912 => "gravel_road", _ => "paved_road" };
     let Some(kind) = all.find.way_kind.get(key).copied() else { return };
     let links: Vec<LinkId> = ways.links_in(&Bounds::of(&[board.towns[id].middle]).grown(30_000.0), day).into_iter().filter(|l| all.way_kinds.get(ways.links[*l].kind).is_some_and(|k| k.medium == Medium::Road)).collect();
     for link in links { let _ = ways.act(WayAct::Better { link, kind }, day); }
+    // Nobody drives through a river on a made road: where the old track waded there is a bridge by now.
+    const NEAR_M: f64 = 6000.0;
+    let k = &all.way_kinds[kind];
+    let wades = |pieces: &[ways::Piece]| pieces.iter().any(|p| matches!(p.what, PieceWhat::Ford | PieceWhat::Ferry));
+    let near = ways.links_in(&Bounds::of(&[board.towns[id].middle]).grown(NEAR_M), day);
+    for link in near {
+        let l = &ways.links[link];
+        if l.kind != kind || !wades(&l.pieces) { continue; }
+        let (ends, long) = (l.ends, l.length_m as f64);
+        let [from, to] = ends.map(|n| ways.nodes[n].at);
+        let ask = LineAsk { kind, from, to, use_km: 1.0e6, use_m_up: 900.0, reuse: false, most: f64::INFINITY, known: [k.bridge, k.viaduct].into_iter().flatten().collect() };
+        let Some(plan) = ways.find_line(land, all, &ask, &Made { facts: all, land }) else { continue };
+        if wades(&plan.pieces) || plan.length_m > 1.5 * long { continue; }
+        let _ = ways.act(WayAct::Close { link }, day - 1);
+        let _ = ways.act(WayAct::Open { plan: Box::new(plan), ends, owner: Party::State, lanes: 2 }, day);
+    }
 }
 
 /// The roads that end in the town, each from there outward.
