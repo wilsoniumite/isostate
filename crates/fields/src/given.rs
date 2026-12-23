@@ -282,7 +282,7 @@ base::givens! { pub GIVENS:
     SMALL_DEARER = 0.5, "share", Chosen, "a guess: the way there, the waiting, and what the owner asks";
     /// How many more hours a small farm takes for the same field: strips far apart, a short day at
     /// each, nobody who does one thing all week.
-    SMALL_HOURS = 0.2, "share", Unchecked, "from memory of R. C. Allen on English farms of the 18th century: hands to the acre fell by about a quarter from fifty acres to three hundred";
+    SMALL_HOURS = 0.5, "share", Read, "wages for an acre on Young's farms of about 1770, by Allen 1988: 1.50 pounds below 20 ha, 0.96 at 60 to 80 ha, and what a farm bears did not follow its size (comparison/reading/holdings.md)";
     /// How far farmers differ in what they could pay for the same ground, beside what the work on
     /// it costs.
     FARMERS_DIFFER = 0.15, "share", Chosen, "a guess";
@@ -314,7 +314,7 @@ base::givens! { pub GIVENS:
     CARRIED_SOON = 0.05, "a day", Chosen, "milk, and nothing that keeps for a fortnight";
     /// The chance of a place for hire that farm people of the old country reckon with on the first
     /// day. Nothing tells it yet.
-    FIRST_PLACE = 0.85, "share", Chosen, "a guess: some two months of the year without work";
+    FIRST_PLACE = 0.7, "share", Chosen, "a guess: labourers of 1759 found some 64 in a hundred of their work on farms, which Allen assumes (comparison/reading/holdings.md), and a little elsewhere";
 
     // ------------------------------------------------ the first day
     /// What a team leaves of the ploughing that is counted by hand, with its keep.

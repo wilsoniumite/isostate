@@ -133,7 +133,7 @@ fn each<'a>(these: impl Iterator<Item = &'a Smoke>) -> bool {
 }
 
 /// Families hold ground, work it with their own hands, and what it bears comes into their own
-/// stores, where they eat from it. And somebody with idle hands clears wild land.
+/// stores, where they eat from it.
 fn own_ground() -> Result<String, String> {
     let setup = common()?.starting(Start::HalfSettled);
     let mut world = begun(&setup)?;
