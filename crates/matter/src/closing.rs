@@ -621,17 +621,24 @@ impl<'a> Book<'a> {
     /// Shares the cost of each run among its goods by what they were worth with the last
     /// costs. Half of the way, so that two goods do not chase each other.
     fn share_again(&mut self, state: &State) {
-        let users = self.worth(state);
+        // The most that each thing which only falls off can be worth: by the run that says least.
+        let mut most = Table::filled(self.all.goods.len(), NEVER);
+        for run in self.runs.iter().filter(|r| r.gives.len() > 1) {
+            let whole = state.of_run(run);
+            if !whole.is_finite() { continue; }
+            let tonne = self.main_tonne(run, whole);
+            for (good, _) in &run.gives[1..] {
+                if !self.for_itself[*good] && self.set[*good].is_none() { most[*good] = f64::min(most[*good], BESIDE.value * tonne * self.all.goods[*good].weight_t); }
+            }
+        }
+        let (users, silent) = self.worth(state, &most);
         let mut runs = std::mem::take(&mut self.runs);
         for run in runs.iter_mut().filter(|r| r.gives.len() > 1) {
             let whole = state.of_run(run);
             if !whole.is_finite() {
                 continue;
             }
-            // What the main thing costs here by the tonne, now that the others bear their part.
-            let (main, much) = run.gives[0];
-            let each = self.set[main].unwrap_or(whole * run.shares[0] / much);
-            let tonne = each / self.all.goods[main].weight_t;
+            let tonne = self.main_tonne(run, whole);
             let values: Vec<f64> = run
                 .gives
                 .iter()
@@ -641,7 +648,15 @@ impl<'a> Book<'a> {
                     // Or more where its users would give more: bark does not make boards free.
                     (true, _) => (whole * run.shares[0]).max(amount * users[*good]),
                     (false, true) => amount * users[*good].min(state.cost[*good]),
-                    (false, false) => amount * users[*good].min(BESIDE.value * tonne * self.all.goods[*good].weight_t),
+                    (false, false) => {
+                        let g = &self.all.goods[*good];
+                        let most = BESIDE.value * tonne * g.weight_t;
+                        let worth = if silent[*good] { most } else { users[*good].min(most) };
+                        // Scrap and rags lie about in houses too. Nobody sells what his works cut
+                        // off for less than it costs to go round with a barrow, since the next man
+                        // has to go round.
+                        amount * if g.left_of.is_some() { worth.max(PICKS.value * g.weight_t) } else { worth }
+                    }
                 })
                 .collect();
             let all: f64 = values.iter().sum();
@@ -655,18 +670,28 @@ impl<'a> Book<'a> {
         self.runs = runs;
     }
 
-    /// What one of each good is worth to the best of its users: what they save by it.
+    /// What the main thing of a run costs by the tonne, when the others bear their part of the
+    /// whole.
+    fn main_tonne(&self, run: &Run, whole: f64) -> f64 {
+        let (main, much) = run.gives[0];
+        self.set[main].unwrap_or(whole * run.shares[0] / much) / self.all.goods[main].weight_t
+    }
+
+    /// What one of each good is worth to the best of its users: what they save by it. And of which
+    /// goods their users say nothing.
     ///
     /// It must never be asked what a hide costs to find out what a hide is worth. So everything
     /// is held against firm goods. A good that serves a want is worth what the cheapest *other*
     /// firm good costs that serves as well. One that goes into a recipe is worth what the
     /// product costs by the cheapest firm way that does without it, or what that product is worth
     /// to its own users if that is less, less everything else the recipe takes. Where a good is
-    /// a trifle in what is made of it, that says nothing of its worth. Only where all of this
-    /// says nothing, as with what goes into walls, is it left at what it costs. One that nobody
-    /// uses is worth nothing. A beast or a machine is worth what it saves in hands' hours before
+    /// a trifle in what is made of it, that says nothing of its worth; whether it is one is asked
+    /// at the most that it could be worth (`most`), or a thing that has once become cheap would be
+    /// a trifle for ever after. Only where all of this says nothing, as with what goes into walls,
+    /// is it left at what it costs. What only falls off beside something has no such cost, since
+    /// that is what is being asked: it is silent. One that nobody uses is worth nothing. A beast or a machine is worth what it saves in hands' hours before
     /// it is worn out, and what is `set` is worth just that.
-    fn worth(&self, state: &State) -> Table<GoodId, f64> {
+    fn worth(&self, state: &State, most: &Table<GoodId, f64>) -> (Table<GoodId, f64>, Table<GoodId, bool>) {
         let all = self.all;
         let at_home = self.worth_at_home(state);
         // Every firm way to a good, with what one of it costs that way.
@@ -680,14 +705,19 @@ impl<'a> Book<'a> {
             least(made[product].iter().filter(|(n, _)| self.runs[*n].takes.iter().all(|(g, _)| *g != good)).map(|(_, cost)| *cost))
         };
         let mut worth = at_home.clone();
+        let mut silent = Table::filled(all.goods.len(), false);
+        let mut heard = Table::filled(all.goods.len(), false);
         // From the shoe to the leather to the hide to the ox: one step of the chain each time.
         for _ in 0..CHAIN {
             let mut users = at_home.clone();
             for (n, run) in self.runs.iter().enumerate().filter(|(n, _)| whole[*n].is_finite()) {
                 for (good, amount) in &run.takes[..run.goes_in] {
-                    if amount * state.cost[*good] < TRIFLE * whole[n] {
+                    let asked = if most[*good].is_finite() { most[*good].max(state.cost[*good]) } else { state.cost[*good] };
+                    if amount * asked < TRIFLE * whole[n] {
+                        silent[*good] = true;
                         continue;
                     }
+                    heard[*good] = true;
                     let brings = |(product, much): &(GoodId, f64)| {
                         if let Some(hours) = self.set[*product] {
                             return much * hours;
@@ -723,14 +753,16 @@ impl<'a> Book<'a> {
         for good in built.chain(burnt).chain(turned).chain(self.machines.iter().map(|m| m.good)) {
             if worth[good] <= 0.0 && state.cost[good].is_finite() {
                 worth[good] = state.cost[good];
+                (silent[good], heard[good]) = (true, false);
             }
         }
+        for (good, silent) in silent.iter_mut() { *silent &= !heard[good] && at_home[good] <= 0.0; }
         for (good, hours) in self.set.iter() {
             if let Some(hours) = hours {
                 worth[good] = *hours;
             }
         }
-        worth
+        (worth, silent)
     }
 
     /// What goods are worth to those who eat, wear and burn them, and to beasts.
