@@ -28,6 +28,8 @@ pub(crate) fn look(r: &mut Record, s: &Sight) {
     prices(r, s, &mut new);
     gone(r, s, &mut new);
     people(r, s, &mut new);
+    fallen(r, s, &mut new);
+    died(r, s, &mut new);
     heat(r, s, &mut new);
     wage(r, s, &mut new);
     r.told.add(new);
@@ -178,6 +180,116 @@ fn people(r: &Record, s: &Sight, new: &mut Vec<Happening>) {
     half("record.once.more_in_towns", of(before, "people", At::Region).map(|v| v / was), of(now, "people", At::Region).map(|v| v / is));
     let farmers = At::Living(WHOLE, LivesOn::Land as u8);
     half("record.once.more_off_the_land", of(before, "living_people", farmers).map(|v| 1.0 - v / was), of(now, "living_people", farmers).map(|v| 1.0 - v / is));
+}
+
+/// The mark that a count has sunk below: the smallest of one, two or five and noughts that lies
+/// between the two.
+fn sunk_below(before: f64, now: f64, from: f64) -> Option<f64> {
+    let mut mark = from;
+    while mark <= before {
+        for times in [1.0, 2.0, 5.0] { if now < mark * times && mark * times <= before { return Some(mark * times); } }
+        mark *= 10.0;
+    }
+    None
+}
+
+/// What was passed going up is told again going down, and a town that has lost half or three
+/// quarters of the most it ever had is news however small it is.
+fn fallen(r: &Record, s: &Sight, new: &mut Vec<Happening>) {
+    /// Below this many at its height nobody would have called it a town.
+    const EVER: f32 = 400.0;
+    let [.., before, now] = &r.months[..] else { return };
+    let of = |page: &Page, key: &str, at: At| Figure::of(key, at).map(|f| ask::on_page(r, f, page)).filter(|v| !v.is_nan());
+    for (t, line) in s.board.towns_alive() {
+        let (Some(was), Some(is)) = (of(before, "people", At::Town(t)), of(now, "people", At::Town(t))) else { continue };
+        if is >= was { continue; }
+        let tell_of = |said: Said, weight: f32, because: Option<Said>, new: &mut Vec<Happening>| {
+            if once(r, What::TownOvertook, &said) { new.push(tell(s, What::TownOvertook, vec![Thing::Town(t)], Some(line.middle), said, because, weight)); }
+        };
+        if let Some(mark) = sunk_below(was as f64, is as f64, TOWN_FROM) {
+            tell_of(Said::new("record.once.town_falls").with(Arg::Town(t)).with(Arg::Number(mark, Unit::Count)), maths::log10(mark / 1000.0) as f32, why_fewer(r, t, s.day), new);
+        }
+        let Some(figure) = Figure::of("people", At::Town(t)) else { continue };
+        let most = r.yearly(figure).into_iter().filter_map(|y| Some((y.1?, y.0))).max_by(|a, b| a.0.total_cmp(&b.0).then(b.1.cmp(&a.1)));
+        let Some((most, year)) = most.filter(|m| m.0 >= EVER) else { continue };
+        for (share, word) in [(0.25, "record.once.town_fourth"), (0.5, "record.once.town_half")] {
+            // A town that sinks by itself is told of once; the lower mark says more.
+            if was > most * share && is <= most * share {
+                let said = Said::new(word).with(Arg::Town(t)).with(Arg::Number(most as f64, Unit::Count)).with(Arg::Year(year)).with(Arg::Number(is as f64, Unit::Count));
+                // The numbers in it differ from time to time, so it is looked for by its words.
+                let told = r.told.about(Thing::Town(t)).iter().any(|h| h.said.word.0 == word);
+                if !told { new.push(tell(s, What::TownOvertook, vec![Thing::Town(t)], Some(line.middle), said, why_fewer(r, t, s.day), 0.8 + maths::log10(most as f64 / 400.0) as f32)); }
+                break;
+            }
+        }
+    }
+    let (Some(was), Some(is)) = (of(before, "all_people", At::Region), of(now, "all_people", At::Region)) else { return };
+    if let Some(mark) = sunk_below(was as f64, is as f64, REGION_FROM) {
+        let said = Said::new("record.once.region_falls").with(Arg::Number(mark, Unit::Count));
+        if once(r, What::TownOvertook, &said) { new.push(tell(s, What::TownOvertook, vec![Thing::Region], None, said, None, 2.5)); }
+    }
+}
+
+/// Hunger or fever, if either was told of in the town in the three years before.
+fn why_fewer(r: &Record, t: TownId, day: Day) -> Option<Said> {
+    let about = r.told.about(Thing::Town(t));
+    let last = about.iter().rev().find(|h| matches!(h.what, What::Hunger | What::Sickness) && day - h.day < 3 * DAYS_IN_YEAR)?;
+    Some(Said::new("story.why.told_then").with(Arg::Year(last.day.year())).with(Arg::Phrase(Word::new(if last.what == What::Hunger { "story.word.hunger" } else { "story.word.fever" }))))
+}
+
+/// Those who died of a hunger or a fever: how many more than usual, told once it is over. The
+/// towns say when hunger begins; only somebody with a memory can say what it cost.
+fn died(r: &Record, s: &Sight, new: &mut Vec<Happening>) {
+    /// It is over when a month's deaths are down to this many times the usual.
+    const OVER: f32 = 1.25;
+    const YEAR: usize = 12;
+    /// The least that is told, as a share of the people and as a number.
+    const SHARE: f32 = 0.01;
+    const LEAST: f32 = 25.0;
+    let n = r.months.len();
+    if n < YEAR + 6 { return; }
+    let (usual, late) = (&r.months[n.saturating_sub(USUAL + YEAR)..n - YEAR], &r.months[n - YEAR..]);
+    let judge = |at: At| -> Option<(f32, f32)> {
+        let deaths = Figure::of("deaths", at)?;
+        let of = |p: &Page| Some(ask::on_page(r, deaths, p)).filter(|v| !v.is_nan());
+        let mut before: Vec<f32> = usual.iter().filter_map(of).collect();
+        if before.len() < 6 { return None; }
+        // The middle one, so that a bad year before this one is not taken for the usual.
+        before.sort_by(f32::total_cmp);
+        let usual = before[before.len() / 2].max(1.0);
+        let now = of(late.last()?)?;
+        if now > usual * OVER { return None; }
+        // The figure is told by the year, so a month has a twelfth of it.
+        let more: f32 = late.iter().filter_map(of).map(|v| (v - usual).max(0.0) / 12.0).sum();
+        Some((more, usual))
+    };
+    let lately = |thing: Thing| {
+        let about = r.told.about(thing);
+        if about.iter().rev().take_while(|h| s.day - h.day < 2 * DAYS_IN_YEAR).any(|h| h.said.word.0.starts_with("record.died")) { return None; }
+        // The larger of what was told in the time in which they died.
+        about.iter().rev().take_while(|h| s.day - h.day < (YEAR as i32 + 8) * 31).filter(|h| matches!(h.what, What::Hunger | What::Sickness)).max_by(|a, b| a.weight.total_cmp(&b.weight)).map(|h| (h.what, h.because.clone()))
+    };
+    let mut worst: Option<(f32, What, Option<Said>)> = None;
+    for (t, line) in s.board.towns_alive() {
+        let Some((what, because)) = lately(Thing::Town(t)) else { continue };
+        let Some((more, _)) = judge(At::Town(t)) else { continue };
+        let people = Figure::of("all_people", At::Town(t)).map_or(f32::NAN, |f| ask::on_page(r, f, &late[0]));
+        if more < LEAST || !(more >= people * SHARE) { continue; }
+        let word = if what == What::Hunger { "record.died.hunger" } else { "record.died.fever" };
+        let said = Said::new(word).with(Arg::Town(t)).with(Arg::Number(more.round() as f64, Unit::Count)).with(Arg::Number((more / people.max(1.0)) as f64, Unit::Share));
+        new.push(tell(s, what, vec![Thing::Town(t)], Some(line.middle), said, because.clone(), (more / 60.0).max(0.7)));
+        if worst.as_ref().is_none_or(|w| more > w.0) { worst = Some((more, what, because)); }
+    }
+    // The whole region together, when several towns are over it in the same months.
+    if let Some((_, what, because)) = worst
+        && let Some((more, usual)) = judge(At::Region)
+        && more > usual * 0.1
+        && !r.told.about(Thing::Region).iter().rev().take_while(|h| s.day - h.day < 2 * DAYS_IN_YEAR).any(|h| h.said.word.0.starts_with("record.died"))
+    {
+        let word = if what == What::Hunger { "record.died.region.hunger" } else { "record.died.region.fever" };
+        let said = Said::new(word).with(Arg::Number(more.round() as f64, Unit::Count)).with(Arg::Number(usual.round() as f64, Unit::Count));
+        new.push(tell(s, what, vec![Thing::Region], None, said, because, (more / 100.0).max(1.5)));
+    }
 }
 
 /// Which fuel gives the region most of its heat.

@@ -56,6 +56,12 @@ fn kept(st: &State) -> El<Act> {
         row(6.0, vec![button(st.w("back"), Act::ToStart), spring()]),
         heading(st.w("planet.page")),
         if ready { tipped(st.w("planet.new"), Act::NewPlanet, tip("planet.new")) } else { off(st.w("planet.new"), tip("planet.new").says(Said::new("planet.busy"))) },
+        faint(st.w("start.ready")),
+        lines_of(4.0, 5, crate::globe::READY.iter().enumerate().map(|(n, p)| {
+            let word = format!("planet.ready.{}", p.key);
+            let here = g.planet.as_ref().is_some_and(|x| x.name == st.w(&word) && x.settings.seed == p.seed);
+            El::Picture { picture: st.gallery.carried(p.key, p.picture), wide: 38.0, high: 31.0, on: here, tip: Some(tip(word)), act: ready.then_some(Act::Ready(n)) }
+        }).collect()),
         faint(st.w("planet.ready_made")),
         lines_of(5.0, 2, PRESETS.iter().enumerate().map(|(n, p)| tipped(st.w(p.0), Act::Preset(n), tip(p.0))).collect()),
         El::Rule,
@@ -69,10 +75,12 @@ fn kept(st: &State) -> El<Act> {
             let here = g.path.as_ref() == Some(&p.path);
             let about = Said::new("planet.kept.about").with(Arg::Name(p.seed.to_string())).with(Arg::Number(p.games as f64, Unit::Count));
             let drop = Act::Sure(Box::new(Act::DeletePlanet(p.path.clone())), Said::new("planet.delete.sure").with(Arg::Name(p.name.clone())));
-            column(2.0, vec![
+            let picture = p.picture.as_ref().map(|f| El::Picture { picture: st.gallery.file(f, p.seed), wide: 58.0, high: 48.0, on: here, tip: None, act: Some(Act::OpenPlanet(p.path.clone())) });
+            let told = column(2.0, vec![
                 row(6.0, vec![fill(toggle(p.name.clone(), here, Act::OpenPlanet(p.path.clone()), None)), mark(st.icons.find("delete"), 16.0, drop, tip("planet.delete"))]),
                 faint(st.say(&about)),
-            ])
+            ]);
+            match picture { Some(p) => row(6.0, vec![p, fill(told)]), None => told }
         })
         .collect();
     top.push(column(8.0, list));
@@ -166,11 +174,13 @@ fn knob(st: &State, n: usize, k: &planet::Knob) -> El<Act> {
     // The small pictures beside a setting: the same planet from its lowest value to its
     // highest, with the present one marked. Where none is drawn the value stands alone.
     let step = ((now - k.lo) / (k.hi - k.lo) * 4.0).round() as usize;
-    let strip: Vec<El<Act>> = (0..5)
-        .filter(|i| st.words.has(&format!("planet.strip.{}.{i}", k.name)))
-        .map(|i| El::Icon { icon: st.icons.find(&format!("planet.strip.{}.{i}", k.name)), size: if i == step { 34.0 } else { 26.0 }, tip: None, act: None })
-        .collect();
     let slide = SLIDERS.get(n).copied().unwrap_or(|_| Act::Nothing);
+    let strip: Vec<El<Act>> = (0..crate::gallery::STEPS)
+        .filter_map(|i| {
+            let to = k.lo + (k.hi - k.lo) * i as f64 / (crate::gallery::STEPS - 1) as f64;
+            Some(El::Picture { picture: st.gallery.strip(k.name, i)?, wide: 50.0, high: 41.0, on: i == step, tip: None, act: Some(slide(to)) })
+        })
+        .collect();
     let mut out = vec![
         pair(term(st.w(&word), TextLook::Small, about), El::Text { text: value, look: if differs { TextLook::Number } else { TextLook::Faint } }),
         El::Slider { id: id(&word), lo: k.lo, hi: k.hi, at: now, ticks: vec![(k.usual, inks::gold())], act: slide },

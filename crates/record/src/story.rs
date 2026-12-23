@@ -77,10 +77,46 @@ fn town(r: &Record, s: &Sight, t: TownId, figure: Option<Figure>) -> Vec<Turn> {
         out.push(Turn { day: line.founded, said: Said::new("story.turn.founded").with(Arg::Town(t)).with(Arg::Year(line.founded.year())), because: vec![line.why_here.clone()] });
     }
     if let Some(f) = figure {
-        out.extend(turned(r, f).iter().map(|b| turn(Some(Arg::Town(t)), f, b, causes::town(r, s, t, b))));
+        let bends = turned(r, f);
+        out.extend(bends.iter().map(|b| turn(Some(Arg::Town(t)), f, b, causes::town(r, s, t, b))));
+        // A past too short to have bends can still have emptied a town: then it is told from its
+        // best year to today, with whatever changed on the way.
+        if !bends.iter().any(|b| !b.up) { out.extend(emptied(r, s, t, f)); }
     }
+    out.extend(hard_years(r, t));
     out.extend(r.about(Thing::Town(t)).into_iter().filter(|h| h.what == What::TownGone && h.of.first() == Some(&Thing::Town(t))).map(as_told));
     out
+}
+
+/// A town that has lost a fifth of its people or more since its best year.
+fn emptied(r: &Record, s: &Sight, t: TownId, f: Figure) -> Option<Turn> {
+    const LOST: f32 = 0.2;
+    let line: Vec<(i32, f32)> = r.yearly(f).into_iter().filter_map(|(y, v)| Some((y, v?))).collect();
+    let (best, most) = line.iter().copied().max_by(|a, b| a.1.total_cmp(&b.1).then(b.0.cmp(&a.0)))?;
+    let now = r.months.last().map(|p| crate::ask::on_page(r, f, p)).filter(|v| !v.is_nan()).or(line.last().map(|l| l.1))?;
+    let until = r.months.last().map_or(best, |p| p.day.year());
+    if most < 50.0 || now > most * (1.0 - LOST) || until <= best { return None; }
+    let bend = Bend { year: best, value: most, way: crate::turns::Way::Falls, up: false, since: line.first()?.0.min(best - 1), until };
+    let said = Said::new("story.turn.emptied").with(Arg::Town(t)).with(Arg::Number(most as f64, Unit::Count)).with(Arg::Year(best)).with(Arg::Number(now as f64, Unit::Count)).with(Arg::Year(until));
+    Some(Turn { day: year_end(best), said, because: causes::town(r, s, t, &bend) })
+}
+
+/// The hungers and fevers a town went through, the worst few, each once: its deaths if they were
+/// told, and otherwise how it began. A town without them would seem to have had only good years.
+fn hard_years(r: &Record, t: TownId) -> Vec<Turn> {
+    const MOST: usize = 5;
+    const APART: i32 = 2 * calendar::DAYS_IN_YEAR;
+    let died = |h: &Happening| h.said.word.0.starts_with("record.died");
+    let fell = |h: &Happening| h.said.word.0.starts_with("record.once.town_f") || h.said.word.0.starts_with("record.once.town_h");
+    let mut all: Vec<&Happening> = r.about(Thing::Town(t)).into_iter().filter(|h| matches!(h.what, What::Hunger | What::Sickness) || (h.what == What::TownOvertook && fell(h))).collect();
+    all.sort_by(|a, b| (died(b) || fell(b)).cmp(&(died(a) || fell(a))).then(b.weight.total_cmp(&a.weight)).then(a.day.cmp(&b.day)));
+    let mut taken: Vec<&Happening> = Vec::new();
+    for h in all {
+        if taken.len() == MOST { break; }
+        if taken.iter().any(|x| x.what == h.what && (x.day - h.day).abs() < APART) { continue; }
+        taken.push(h);
+    }
+    taken.into_iter().map(as_told).collect()
 }
 
 fn good(r: &Record, s: &Sight, g: GoodId, figure: Option<Figure>) -> Vec<Turn> {
