@@ -7,7 +7,7 @@
 #                  potatoes 0.75. Food that people like better may count for up to half as
 #                  much again as its kilocalories: that is why anybody buys beef.
 #   warmth         a gigajoule of heat that stays in the room. A tonne of coal holds 27 and
-#                  an open grate keeps about 4 or 5 of them, a closed stove 15.
+#                  an open grate keeps about 3 of them, a closed stove 15.
 #   room           one room for a year, whoever shares it.
 #   clothes        one plain outfit, new. A pair of shoes is about 0.4.
 #   light          a thousand lumen hours, or a good candle for eighty hours. A tonne of
@@ -46,12 +46,23 @@
 # of 1900 is too low for food: a real labourer of 1900 still spent about half on it. The
 # prices are more likely wrong than the shape. If the shares in a game differ, look first
 # at what things cost there, and not here.
+#
+# WHAT ACCOUNTS SAY, for whoever aims the weights again (comparison/numbers/world.csv; nothing
+# above was changed by them, because a weight is no share and would have to be fitted):
+#
+#                                     food warmth room clothes things drink
+#   1796, two labourers of Clopshill   75      6    7      7                 F. M. Eden 1797, vol. 3,
+#                                      83      2    5      5                 appendix XII; a dear year
+#   1904, workmen in towns             63                                    Board of Trade, in Gazeley
+#                                                                            and Newell 2007, table 5
+#   1957, every household              33      6    9     10             3   Office for National Statistics
+#   2001-02, every household           10.5    3   17      6      8      3   Family Spending, table 4.3
 
 [[want]]
 key = "food"
 order = 1
 unit = "a million kilocalories of plain food"
-least = 0.75
+least = 0.71
 enough = 1.6
 sates = 3.0
 weight = 14.0
@@ -60,13 +71,14 @@ young = 0.6
 old = 0.8
 swaps = 3.0
 mark = "chosen"
-source = "Least: 2,050 kilocalories a day, from memory of what keeps a grown body at light work. Enough: twice that, with room for dearer food. Weight and sating from the reckoning above."
+marks = { least = "read_before" }
+source = "Least: 1,938 kilocalories a day (R. C. Allen, J.-P. Bassino, D. Ma, C. Moll-Murata and J. L. van Zanden 2011, table 4, the barest basket for a man's year). Enough: twice that, with room for dearer food. Weight and sating from the reckoning above."
 
 [[want]]
 key = "warmth"
 order = 2
 unit = "a gigajoule of heat that stays in the room"
-least = 1.5
+least = 0.37
 enough = 18.0
 sates = 1.6
 weight = 5.0
@@ -75,7 +87,8 @@ young = 0.7
 old = 1.4
 swaps = 6.0
 mark = "chosen"
-source = "Least: a cooking fire and a few hours beside it in a cool country. Enough: about a warm British home of 2010 with its hot water, a head, from memory. What does not follow the cold is cooking and washing."
+marks = { least = "worked_out" }
+source = "Least: three million British thermal units of fuel, 3.17 gigajoules (R. C. Allen, J.-P. Bassino, D. Ma, C. Moll-Murata and J. L. van Zanden 2011, table 4, the barest basket for a man's year), of which an open fire keeps 0.117 in the room (see coal in goods/fuel.toml). Enough: about a warm British home of 2010 with its hot water, a head, from memory. What does not follow the cold is cooking and washing."
 
 [[want]]
 key = "room"

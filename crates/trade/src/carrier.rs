@@ -449,7 +449,7 @@ impl Carrier {
                 let (free, pound) = (at(0.0) + haul(c), at(1.0) - at(0.0));
                 let without = |o: &&Kind| {
                     let carries = if w.km > 0.0 { o.carries_t } else { o.seats };
-                    carries > 0.0 && o.vehicle != Some(good) && o.burns.iter().all(|(g, _)| *g != good) && o.knows.iter().all(|i| (sees.knows)(*i))
+                    carries > 0.0 && o.vehicle != Some(good) && o.burns.iter().all(|(g, _)| *g != good) && o.knows.iter().all(|i| (sees.knows)(*i)) && (sees.may)(&o.spares)
                 };
                 let kinds = look.facts.way_kinds.rows();
                 // Whoever walks a path with a load on his back can walk a road with it.

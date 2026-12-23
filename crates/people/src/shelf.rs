@@ -18,12 +18,26 @@
 //!
 //! What a single group adds is only how much of the want it can afford ([`crate::purse`])
 //! and which of the goods it has no stove or wire for.
+//!
+//! # A thing and what it runs on
+//!
+//! A lamp is nothing without current, nor current without a lamp. To a home the two are one
+//! whole, with one worth: what the same light would cost another way. From that follow the two
+//! things that make halves find each other:
+//!
+//! * **before there are any**, the town says what its homes would give for the whole and how many
+//!   of them ([`Shelf::wish`]). It stands on the board, and whoever thinks of making one half
+//!   reads there what is left for it when the other half is paid;
+//! * **once they are there**, nobody pays more for what a thing runs on than the thing is worth
+//!   ([`Shelf::bears`]): a home gives up its telephone when the line costs more than the news.
 
 use crate::given::*;
-use crate::kit::{Gate, Kit};
+use crate::group::{Group, WantNow};
+use crate::kit::{Gate, HomeGood, Kit};
+use crate::purse::units;
 use crate::town::Ctx;
 use base::*;
-use board::Look;
+use board::{Look, WISH_STEPS, WishLine, WishStep};
 use facts::Ware;
 use serde::{Deserialize, Serialize};
 
@@ -146,6 +160,34 @@ pub(crate) struct Shelf {
     fetched: Vec<[f32; 2]>,
 }
 
+/// One good among all that serves a want, at one price: how strongly it pulls beside the rest,
+/// and what a unit of the want costs when it is there.
+#[derive(Clone, Copy, Debug, Default)]
+pub(crate) struct Among {
+    pull: f64,
+    /// What is left of the want beside what is scarce, and all that pulls at it.
+    left: f64,
+    all: f64,
+    left_least: f64,
+    all_least: f64,
+    /// Pounds for a unit in the cheapest form, and the logarithm of a unit as people like it.
+    pub least: f64,
+    pub ln_more: f64,
+}
+
+impl Among {
+    /// The share of the units of its want that this good gives, to a group for which it is `open`
+    /// and which cannot use so much of the rest.
+    fn share(&self, open: f64, miss: f64) -> f64 {
+        let own = open * self.pull;
+        if own > 0.0 { (self.left * own / (self.all * (1.0 - miss)).max(own)).min(1.0) } else { 0.0 }
+    }
+    fn share_least(&self, open: f64, miss: f64) -> f64 {
+        let own = open * cube(self.pull);
+        if own > 0.0 { (self.left_least * own / (self.all_least * (1.0 - miss)).max(own)).min(1.0) } else { 0.0 }
+    }
+}
+
 /// What a household would take of one good at each of four prices. Worked out once for the
 /// whole town on the good's market day.
 #[derive(Clone, Copy, Debug)]
@@ -153,32 +195,11 @@ pub(crate) struct Steps {
     pub price: [f64; 4],
     /// Pounds a year for having one measure.
     pub yearly: [f64; 4],
-    pub ln_more: [f64; 4],
-    /// Pounds for a unit in the cheapest form.
-    pub least: [f64; 4],
-    pull: [f64; 4],
-    /// What is left of the want beside what is scarce, and all that pulls at it.
-    left: [f64; 4],
-    all: [f64; 4],
-    left_least: [f64; 4],
-    all_least: [f64; 4],
+    pub at: [Among; 4],
     /// Whether it does anything for its want today: a lamp without current does not.
     pub serves: bool,
     /// How many still ask for something that has not been here for a while.
     pub memory: f64,
-}
-
-impl Steps {
-    /// The share of the units of its want that this good gives at the n-th price, to a
-    /// group for which it is `open` and which cannot use so much of the rest.
-    pub fn share(&self, n: usize, open: f64, miss: f64) -> f64 {
-        let own = open * self.pull[n];
-        if own > 0.0 { (self.left[n] * own / (self.all[n] * (1.0 - miss)).max(own)).min(1.0) } else { 0.0 }
-    }
-    pub fn share_least(&self, n: usize, open: f64, miss: f64) -> f64 {
-        let own = open * cube(self.pull[n]);
-        if own > 0.0 { (self.left_least[n] * own / (self.all_least[n] * (1.0 - miss)).max(own)).min(1.0) } else { 0.0 }
-    }
 }
 
 pub(crate) fn cube(x: f64) -> f64 {
@@ -507,48 +528,114 @@ impl Shelf {
         if memory < 0.05 {
             return None;
         }
-        let mut s = Steps {
-            price: [0.0; 4],
-            yearly: [0.0; 4],
-            ln_more: [0.0; 4],
-            least: [0.0; 4],
-            pull: [0.0; 4],
-            left: [1.0; 4],
-            all: [0.0; 4],
-            left_least: [1.0; 4],
-            all_least: [0.0; 4],
-            serves: false,
-            memory,
-        };
+        let mut s = Steps { price: [0.0; 4], yearly: [0.0; 4], at: [Among::default(); 4], serves: false, memory };
         let main = self.main(ctx.kit, h);
         let liking = self.liking(ctx, &o, ctx.kit.goods[h].novelty);
-        // Everything else that is on sale for the same want.
-        let others: Vec<(f64, f64, f64)> = main.map_or(Vec::new(), |(w, _)| {
-            let beside = ctx.kit.wants[w].goods.iter().map(|b| *b as usize).filter(|b| *b != h && self.on_sale(ctx.kit, *b, w));
-            beside.map(|b| (self.offers[b].pull, self.offers[b].sure, self.offers[b].unit)).collect()
-        });
+        let others = main.map_or(Vec::new(), |(w, _)| self.beside(ctx.kit, h, w));
         for n in 0..4 {
             let price = (o.price + o.haul) * RUNGS[n];
             s.price[n] = price;
             let Some((w, _)) = main else { continue };
             let (Some(unit), Some(yearly)) = (self.unit(ctx, h, price), self.yearly(ctx, h, price)) else { continue };
-            let pull = self.pull(ctx, w, unit) * liking;
             s.serves = true;
-            (s.yearly[n], s.pull[n]) = (yearly, pull);
-            // Whoever asks for it reckons with getting it.
-            let filled = |by: fn(f64) -> f64| {
-                let mut list: Vec<(f64, f64, f64)> = others.iter().map(|g| (by(g.0), g.1, g.2)).chain(std::iter::once((by(pull), 1.0, unit))).collect();
-                fill(&mut list)
-            };
-            let (liked, plain) = (filled(|p| p), filled(cube));
-            // Where it is asked for whole itself nothing is left for the rest.
-            let of = |f: &Filled, own: f64| if f.pool > 0.0 && f.left > 0.0 && f.left * own <= f.pool { (f.left, f.pool) } else { (1.0, own) };
-            (s.left[n], s.all[n]) = of(&liked, pull);
-            (s.left_least[n], s.all_least[n]) = of(&plain, cube(pull));
-            s.least[n] = plain.cost / plain.units.max(f64::MIN_POSITIVE);
-            s.ln_more[n] = maths::ln((liked.cost / liked.units.max(f64::MIN_POSITIVE)).max(1e-12));
+            s.yearly[n] = yearly;
+            s.at[n] = self.among(ctx, w, unit, liking, &others);
         }
         Some(s)
+    }
+
+    /// Everything else that is on sale for the same want: pull, how surely it is had, a unit.
+    fn beside(&self, kit: &Kit, h: usize, w: usize) -> Vec<(f64, f64, f64)> {
+        let beside = kit.wants[w].goods.iter().map(|b| *b as usize).filter(|b| *b != h && self.on_sale(kit, *b, w));
+        beside.map(|b| (self.offers[b].pull, self.offers[b].sure, self.offers[b].unit)).collect()
+    }
+
+    /// A good for which a unit of its want costs so much, among the others that are on sale.
+    fn among(&self, ctx: &Ctx, w: usize, unit: f64, liking: f64, others: &[(f64, f64, f64)]) -> Among {
+        let pull = self.pull(ctx, w, unit) * liking;
+        // Whoever asks for it reckons with getting it.
+        let filled = |by: fn(f64) -> f64| {
+            let mut list: Vec<(f64, f64, f64)> = others.iter().map(|g| (by(g.0), g.1, g.2)).chain(std::iter::once((by(pull), 1.0, unit))).collect();
+            fill(&mut list)
+        };
+        let (liked, plain) = (filled(|p| p), filled(cube));
+        // Where it is asked for whole itself nothing is left for the rest.
+        let of = |f: &Filled, own: f64| if f.pool > 0.0 && f.left > 0.0 && f.left * own <= f.pool { (f.left, f.pool) } else { (1.0, own) };
+        let ((left, all), (left_least, all_least)) = (of(&liked, pull), of(&plain, cube(pull)));
+        Among {
+            pull,
+            left,
+            all,
+            left_least,
+            all_least,
+            least: plain.cost / plain.units.max(f64::MIN_POSITIVE),
+            ln_more: maths::ln((liked.cost / liked.units.max(f64::MIN_POSITIVE)).max(1e-12)),
+        }
+    }
+
+    /// Measures a year of one good that a group takes for its want where the good stands so among
+    /// the others, and which share of the want that is. `open`: in how many of its homes there is
+    /// the stove or the wire for it.
+    pub fn a_year(&self, kit: &Kit, g: &Group, main: (usize, f64), among: &Among, open: f64) -> (f64, f64) {
+        let (w, gives) = main;
+        let now: &WantNow = &g.wants[w];
+        let ln_dear = if now.miss > 0.0 { maths::ln((now.dear as f64).max(1e-6)) } else { 0.0 };
+        let needed = self.needs(kit, w, among.least);
+        let (least, more) = units(&kit.wants[w], now, g.ln_worth, g.poor, needed, among.least * now.dear.max(1.0) as f64, among.ln_more + ln_dear);
+        let of_it = least * among.share_least(open, now.miss_least as f64) + more * among.share(open, now.miss as f64);
+        let all = least + more;
+        (of_it / gives, if all > 0.0 { (of_it / all).min(1.0) } else { 0.0 })
+    }
+
+    /// What the homes here would give for something that serves them and is not to be had, or is of
+    /// no use to them here, with everything it needs: at each of a row of prices how many would
+    /// have it. None for what they can have, and where nobody has a purse to think of it.
+    ///
+    /// It is the same sum as on a market day, for a price that nobody has asked yet. What stands
+    /// for the price is the whole: the thing, its wear, and all it runs on.
+    pub fn wish(&self, ctx: &Ctx, groups: &[Group], h: usize) -> Option<WishLine> {
+        let kit = ctx.kit;
+        let k = &kit.goods[h];
+        if self.offers[h].sure > 0.0 || k.serves.is_empty() { return None; }
+        let homes: f64 = groups.iter().filter(|g| g.ln_worth != 0.0).map(|g| g.homes()).sum();
+        if homes <= 0.0 { return None; }
+        // What a coin is worth to a home in the middle: that sets a worth on a want for which
+        // nothing is sold here at all. It is what they would give for one unit more who had half
+        // of what is enough.
+        let coin = groups.iter().filter(|g| g.ln_worth != 0.0).map(|g| g.ln_worth * g.homes()).sum::<f64>() / homes;
+        let worth = |&(w, much): &(usize, f64)| much * if self.aisles[w].open() { self.aisles[w].more } else { maths::exp(-coin - kit.wants[w].scale) };
+        let all: f64 = k.serves.iter().map(worth).sum();
+        let main = k.serves.iter().copied().max_by(|a, b| worth(a).total_cmp(&worth(b)).then(b.0.cmp(&a.0)))?;
+        let own = worth(&main) / all.max(1e-12);
+        if !(all > 0.0 && own > 0.0) { return None; }
+        let liking = if k.novelty { 1.0 + ctx.given(&NEW_LIKING) } else { 1.0 };
+        let others = self.beside(kit, h, main.0);
+        let mut line = WishLine { good: k.good, want: WantId::new(main.0), steps: [WishStep::default(); WISH_STEPS] };
+        let mut pounds = all * 4.0;
+        for step in &mut line.steps {
+            let among = self.among(ctx, main.0, pounds * own / main.1, liking, &others);
+            let (mut many, mut homes) = (0.0, 0.0);
+            for g in groups.iter().filter(|g| g.ln_worth != 0.0) {
+                let (measures, share) = self.a_year(kit, g, main, &among, would_open(kit, g, k));
+                many += measures;
+                homes += g.homes() * share;
+            }
+            *step = WishStep { pounds: pounds as f32, many: many as f32, homes: homes as f32 };
+            pounds /= 2.0;
+        }
+        (line.steps[WISH_STEPS - 1].many > 0.0).then_some(line)
+    }
+
+    /// What a measure of something is worth to a home for the sake of a thing that runs on it: what
+    /// the thing gives would cost so much another way, and everything else that it uses has to be
+    /// paid out of the same. None where nothing else shows what it is worth.
+    pub fn bears(&self, ctx: &Ctx, h: usize, slot: u16) -> Option<f64> {
+        let k = &ctx.kit.goods[h];
+        let gives: f64 = k.serves.iter().map(|&(w, much)| much * self.aisles[w].more).sum();
+        let much = k.uses.iter().find(|u| u.0 == slot)?.1;
+        if gives <= 0.0 || much <= 0.0 { return None; }
+        let rest: f64 = k.uses.iter().filter(|u| u.0 != slot).map(|&(s, n)| n * self.offers[ctx.kit.slots[s as usize] as usize].price).sum();
+        Some(((gives - rest) / much).max(0.0))
     }
 
     /// The price of a good here, or None while nobody sells it.
@@ -556,6 +643,16 @@ impl Shelf {
         let o = self.offers.get(h)?;
         (o.sure > 0.0 && o.price > 0.0).then_some(o.price)
     }
+}
+
+/// In how many homes of a group there would be a pipe or a wire if one could be had: it is led to
+/// the better off first. A stove or a lamp is bought like anything else, and whoever makes the
+/// fuel has its cost to count (`works::demand`).
+fn would_open(kit: &Kit, g: &Group, k: &HomeGood) -> f64 {
+    k.gates.iter().fold(1.0, |open, n| match kit.gates[*n as usize] {
+        Gate::Joined(_) => f64::min(open, g.wealthy().max(g.gates[*n as usize] as f64)),
+        Gate::Own(_) => open,
+    })
 }
 
 const MONTHS: f64 = 12.0;

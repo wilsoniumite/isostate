@@ -4,6 +4,7 @@
 
 use super::Command;
 use super::args::Args;
+use super::edits::Edits;
 use super::figures::{self, short};
 use super::names::{self, ware, ware_name, written};
 use super::run::begin;
@@ -38,6 +39,8 @@ asked, got and paid. By the week; or by the day.
   --thinks [NAMES]    what they have in mind: figures whose names begin like this, with commas
                       between them, or `all`
   --loans             every new loan in the region, by who borrowed against what, and the largest
+  --edits FILE        changes made on the way; `iso-run edits --help` says how they look. Those who
+                      begin on the way are followed too, where they were asked for by a kind
   --country           a line for the whole region each time: people, hunger, work, stores
   --towns             at the end: every town, with what its land bears and its stores hold,
                       and how much the roads wind from one to the next
@@ -59,6 +62,7 @@ struct Asked {
     loans: bool,
     country: bool,
     towns: bool,
+    edits: Edits,
 }
 
 fn list(text: &str) -> Vec<String> { text.split(',').map(|s| s.trim().to_string()).filter(|s| !s.is_empty()).collect() }
@@ -77,6 +81,7 @@ impl Asked {
             loans: args.flag("loans"),
             country: args.flag("country"),
             towns: args.flag("towns"),
+            edits: Edits::from(args)?,
         })
     }
 }
@@ -93,15 +98,26 @@ fn run(args: &mut Args) -> Result<(), String> {
     };
     let line = &world.board().towns[town];
     println!("{}: {} in the town, {} on its land", line.name, line.people, line.country);
-    let whom = find(&world, &setup, town, &asked.who)?;
-    world.listen(Some(Ear::new(whom.clone(), asked.goods.iter().map(|g| (town, *g)).collect())));
+    let mut whom = find(&world, &setup, town, &asked.who, true)?;
+    let listens = |whom: &[Party]| Some(Ear::new(whom.to_vec(), asked.goods.iter().map(|g| (town, *g)).collect()));
+    world.listen(listens(&whom));
 
     let mut notes: BTreeMap<Party, Notes> = BTreeMap::new();
     let mut loans = Loans::default();
     let mut since = 0;
     while world.today() + 1 < asked.to {
-        world.day(&[]).map_err(|why| super::run::why_stopped(&why, &setup, world.board()))?;
+        let edits = asked.edits.on(world.today() + 1, &world);
+        world.day(&edits).map_err(|why| super::run::why_stopped(&why, &setup, world.board()))?;
         let day = world.today();
+        if !asked.edits.all.is_empty() && day.of_week() == 0 {
+            // Somebody new, whom nobody could have named on the first day.
+            let kinds: Vec<String> = asked.who.iter().filter(|w| w.starts_with("works")).cloned().collect();
+            let now = find(&world, &setup, town, &kinds, false)?;
+            if now.iter().any(|w| !whom.contains(w)) {
+                whom.extend(now.into_iter().filter(|w| !whom.contains(w)).collect::<Vec<_>>());
+                world.listen(listens(&whom));
+            }
+        }
         if day < asked.from { continue; }
         for who in &whom { notes.entry(*who).or_default().take(&world, *who); }
         for good in &asked.goods { stall(&world, &setup, town, *good); }
@@ -131,7 +147,7 @@ fn middling(board: &Board) -> TownId {
 }
 
 /// Whom the words mean, among those who are there now.
-fn find(world: &World, setup: &Setup, town: TownId, words: &[String]) -> Result<Vec<Party>, String> {
+fn find(world: &World, setup: &Setup, town: TownId, words: &[String], says: bool) -> Result<Vec<Party>, String> {
     let board = world.board();
     let groups = || board.groups.iter().filter(|(_, g)| g.town == town && g.gone.is_none());
     let heads = |g: &board::GroupLine| (g.women + g.men + g.children).max(1);
@@ -170,7 +186,7 @@ fn find(world: &World, setup: &Setup, town: TownId, words: &[String]) -> Result<
                 _ => return Err(format!("nobody is called \"{word}\"; `iso-run follow --help` says whom one can follow")),
             },
         };
-        if found.is_empty() { println!("nobody here is \"{word}\""); }
+        if found.is_empty() && says { println!("nobody here is \"{word}\""); }
         out.extend(found.into_iter().filter(|p| !out.contains(p)).collect::<Vec<_>>());
     }
     Ok(out)
@@ -196,6 +212,8 @@ pub(crate) fn called(world: &World, setup: &Setup, who: Party) -> String {
         Party::Bank(id) => format!("B{} the bank of {}", id.0, board.banks.get(id).map_or("?".to_string(), |b| town(b.town))),
         Party::Merchant(id) => format!("M{} merchant", id.0),
         Party::Firm(id) => board.firms.get(id).map_or(format!("F{}", id.0), |f| format!("F{} {}", id.0, f.name)),
+        // A company that builds a road is its own master.
+        Party::Project(id) if board.projects.get(id).is_some_and(|p| p.for_whom == who) => format!("P{} for itself {:?}", id.0, board.projects[id].state),
         Party::Project(id) => board.projects.get(id).map_or(format!("P{}", id.0), |p| format!("P{} for {} {:?}", id.0, called(world, setup, p.for_whom), p.state)),
         other => format!("{other:?}").to_lowercase(),
     }

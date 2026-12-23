@@ -44,6 +44,7 @@ mod purses;
 mod sack;
 mod seasons;
 mod sending;
+mod thieves;
 
 pub use given::GIVENS;
 
@@ -560,7 +561,10 @@ impl Part for Trade {
                 };
                 let Some(store) = h.desks[0].store else { return false };
                 let mut events = Vec::new();
-                h.shelf_for(look, *good, 0, &mut events);
+                let shelf = h.shelf_for(look, *good, 0, &mut events);
+                // Nobody paid for it, and where it is new nobody can say what it fetches. So it is
+                // reckoned at what one would cost there, or it would lie unasked for ever.
+                if h.shelves[shelf].paid <= 0.0 && let Some(costs) = cost::to_have(look, *town, *good) { h.shelves[shelf].paid = costs as f32; }
                 let what = vec![(*good, Amount(amount.0.abs()))];
                 let (takes, gives) = if amount.0 < 0 { (what, Vec::new()) } else { (Vec::new(), what) };
                 tray.book(Party::Hand, 0, BookAct::Run { store, takes, gives, why: Why::ByHand });

@@ -261,6 +261,92 @@ knows = ["machine_shop", "cheap_steel"]
 mark = "unchecked"
 source = "as flour.roller"
 
+[[recipe]]
+key = "flour.quern_maize"
+makes = { flour = 1.0 }
+takes = { maize = 1.05 }
+hours = { hauling = 260, tending = 30 }
+at_home = true
+wears = { building_stone = 0.012 }
+mark = "unchecked"
+source = "as flour.quern, on a stone trough: maize is harder than wheat. The meal is baked flat"
+
+[[recipe]]
+key = "flour.quern_millet"
+makes = { flour = 1.0 }
+takes = { millet = 1.08 }
+hours = { hauling = 230, tending = 30 }
+at_home = true
+wears = { building_stone = 0.01 }
+mark = "unchecked"
+source = "as flour.quern: small grain with a husk, winnowed first. Bread of hot dry lands, baked flat"
+
+[[recipe]]
+key = "flour.quern_rice"
+makes = { flour = 1.0 }
+takes = { rice = 1.03 }
+hours = { hauling = 200, tending = 25 }
+at_home = true
+wears = { building_stone = 0.01 }
+mark = "unchecked"
+source = "as flour.quern, of husked rice, which is brittle: for cakes, and for the size of a weaver's yarn"
+
+[[recipe]]
+key = "flour.stones_maize"
+makes = { flour = 1.0, cattle_feed = 0.12 }
+takes = { maize = 1.15 }
+hours = { tending = 4.2, judging = 0.2 }
+moves = [{ tonnes = 1.15, along_m = 20, up_m = 7 }, { tonnes = 1.12, along_m = 20, up_m = 2 }]
+craft = "machine_hand"
+power_kwh = 60
+plant = "watermill"
+runs_a_year = 580
+wears = { building_stone = 0.0011, tools = 0.00002 }
+mark = "unchecked"
+source = "as flour.stones; little is sifted off maize"
+
+[[recipe]]
+key = "flour.stones_millet"
+makes = { flour = 1.0, cattle_feed = 0.2 }
+takes = { millet = 1.23 }
+hours = { tending = 4.2, judging = 0.2 }
+moves = [{ tonnes = 1.23, along_m = 20, up_m = 7 }, { tonnes = 1.2, along_m = 20, up_m = 2 }]
+craft = "machine_hand"
+power_kwh = 52
+plant = "watermill"
+runs_a_year = 580
+wears = { building_stone = 0.001, tools = 0.00002 }
+mark = "unchecked"
+source = "as flour.stones, with the husks blown off first"
+
+[[recipe]]
+key = "flour.windmill_maize"
+makes = { flour = 1.0, cattle_feed = 0.12 }
+takes = { maize = 1.15 }
+hours = { tending = 6.2, judging = 0.3 }
+moves = [{ tonnes = 1.15, along_m = 20, up_m = 9 }, { tonnes = 1.12, along_m = 20, up_m = 2 }]
+craft = "machine_hand"
+plant = "windmill_mill"
+runs_a_year = 420
+wears = { building_stone = 0.001, tools = 0.00002, canvas = 0.00005 }
+mark = "unchecked"
+source = "as flour.windmill"
+
+[[recipe]]
+key = "flour.roller_maize"
+makes = { flour = 1.0, cattle_feed = 0.28, vegetable_oil = 0.02 }
+takes = { maize = 1.31 }
+hours = { tending = 0.8, judging = 0.05 }
+moves = [{ tonnes = 1.31, along_m = 60, up_m = 1 }]
+craft = "machine_hand"
+power_kwh = 80
+plant = "roller_mill"
+runs_a_year = 20000
+wears = { cast_iron = 0.0002, silk_cloth = 0.000002 }
+knows = ["machine_shop", "cheap_steel"]
+mark = "unchecked"
+source = "as flour.roller; the germ is taken out, or the meal goes rancid, and gives oil"
+
 # ================================================================ bread
 
 [[good]]
@@ -1699,6 +1785,21 @@ days = 25
 instead = { barley = { takes = { oats = 0.42 } } }
 mark = "unchecked"
 source = "a brewing of 150 litres takes a housewife a long day, and malting and cleaning tubs another half; the beer is mostly water. Hops are too few to count. Oats, wheat or rye make beer too"
+
+[[recipe]]
+key = "beer.home_millet"
+makes = { beer = 1.0, cattle_feed = 0.1 }
+takes = { millet = 0.36 }
+hours = { tending = 80, hauling = 6 }
+craft = "servant"
+heat_mj = 9000
+heat_c = 100
+at_home = true
+wears = { barrels_boxes = 0.01 }
+water_m3 = 1.8
+days = 10
+mark = "unchecked"
+source = "as beer.home, of sprouted millet and sorghum: the beer of hot lands. It does not keep, so it is brewed oftener in smaller tubs"
 
 [[recipe]]
 key = "beer.brewhouse"

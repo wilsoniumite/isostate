@@ -3,7 +3,7 @@
 //!
 //! What others have to know as well stands once, in `cost`: how patient people are
 //! (`cost::WAITING`), how long they work in a year and what the first of them were paid
-//! (`cost::given::{YEAR_HOURS, FIRST_WAGE}`).
+//! (`cost::given::{YEAR_HOURS, WORKED_DAY, FIRST_WAGE}`).
 //!
 //! Nothing here has been fitted to a run. A number marked `Chosen` is a guess that says so.
 
@@ -89,14 +89,12 @@ base::givens! { pub GIVENS:
     RENT_AT_MOST = 0.5, "share", Chosen, "a guess; the worth of a coin nearly always decides sooner";
 
     // Work
-    /// Hours a day for which somebody can keep at work of one kind or another, the house and the children counted. How many are worked for pay follows from the working year, for which `cost` has the number.
-    LONG_DAY = 10.5, "hours", Unchecked, "from memory: about eleven in summer and nine in winter, meals left out";
     /// What an hour of rest is worth, in the units of worth of facts/people/wants.toml.
     REST = 0.012, "worth", Chosen, "a guess: about a third of what a labourer of 1750 could buy with an hour's pay";
     /// What an hour of rest later is worth beside one now, when somebody weighs putting a coin by.
     LATER = 0.7, "share", Chosen, "a guess: some years of waiting";
     /// How much less an hour of a woman does than a man's in work that asks for nothing but strength.
-    WEAKER = 0.55, "share", Unchecked, "from memory: in carrying and lifting women do some half of what men do";
+    WEAKER = 0.5, "share", ReadBefore, "for day work of the 1750s that asked for no skill women had 0.60 of a man's pay (J. Humphries and J. Weisdorf 2015, table A1); the labourer's strength of 0.8 is all that parts them here, so (1 - 0.60) / 0.8. It is what they were paid, which may be less than what they did";
     /// What somebody does who has only begun to learn a trade, beside one who knows it.
     LEARNER = 0.35, "share", Chosen, "a guess: learners were fed and paid little";
     /// Years of work over which half of those in a trade and more leave it.
@@ -193,6 +191,15 @@ base::givens! { pub GIVENS:
     LIVES_WELL = 1.5, "ratio", Chosen, "a guess";
     /// Years of school that a year with parents who can read is worth.
     HOME_TEACHES = 0.15, "share", Chosen, "a guess";
+    /// The same in a town with books enough to lend, beside what such parents teach.
+    LIBRARY_TEACHES = 0.1, "share", Chosen, "a guess: two thirds of what the parents do";
+    /// How much sooner a trade is learnt where whoever learns it can read about it in a library.
+    LIBRARY_HELPS = 0.1, "share", Chosen, "a guess; the mechanics' libraries of the 1820s were founded for this";
+    /// What a town gives for nothing, in evenings out a year for each grown person: a park large
+    /// enough for all, seats in church, and books to borrow.
+    PARK_EVENINGS = 9.0, "evenings a year", Chosen, "a guess: a walk every other Sunday, worth a third of an evening out";
+    CHURCH_EVENINGS = 10.0, "evenings a year", Unchecked, "from memory: the count of 1851 found four in ten there on a Sunday; at half an evening each that is ten a year";
+    LIBRARY_EVENINGS = 5.0, "evenings a year", Chosen, "a guess: one reader in ten, a book a week";
     /// How much more a trade is worth to a child who grew up beside it.
     FOLLOWS = 0.35, "share", Chosen, "a guess: half learnt, tools in the house, known to whoever hires";
     /// What a trade is worth to somebody whom its members would rather not admit.

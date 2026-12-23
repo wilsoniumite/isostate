@@ -301,7 +301,8 @@ fn one_run(ctx: &Ctx, recipe: RecipeId, digs: &[Dig], an_hour: f64, cost: &dyn F
 /// Pounds that whoever holds the ground has for so much of what is dug from under it. Nothing
 /// where nobody holds it, or nobody knows yet what the stuff is worth.
 fn dues(ctx: &Ctx, dig: &Dig, much: f64, price: Option<f64>) -> f64 {
-    if dig.owner == Party::Nobody { 0.0 } else { much * price.unwrap_or(0.0) * ctx.given(&cost::given::ROYALTY) }
+    let Some(bed) = ctx.look.land.beds.get(dig.bed).filter(|_| dig.owner != Party::Nobody) else { return 0.0 };
+    much * price.unwrap_or(0.0) * cost::royalty(&ctx.look, bed.bed.ore)
 }
 
 /// The cheapest fuel that is hot enough, and pounds for a run. The amount follows from what

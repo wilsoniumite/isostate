@@ -385,7 +385,7 @@ fn worth_mending(w: &Workplace, n: usize, look: &Look) -> Option<(Vec<(usize, f6
     if due.is_empty() { return None; }
     // Without the part the plant stands still. So all it earns above its runs is what the
     // part is worth, for as long as the shortest of them lasts.
-    let could = look.facts.recipes[l.recipe].runs_a_year * l.size;
+    let could = l.full(look.facts);
     // One that is worn out does nothing now, and that is no measure of what it would do.
     let pace = if l.cold.is_some() || l.fit() < look.given(&LIT_WITH) { could * 0.6 } else { l.runs.max(l.wished * 0.5) * WEEKS_IN_YEAR };
     let a_year = (brings(l, w, look) - l.sum.gross) * pace;

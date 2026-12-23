@@ -177,17 +177,21 @@ pub(crate) fn taxes(look: &Look, who: Party) -> f64 {
     a_year * look.given(&given::TAX_YEARS)
 }
 
+/// The share of a pledge that is lost by selling it in a hurry: what the hurry costs, and what the
+/// debtor keeps back where no court makes him hand it over.
+pub(crate) fn haste(look: &Look, of: &Given) -> f64 { 1.0 - (1.0 - look.given(of)) * cost::by_court(look) }
+
 /// What a pledge is worth while it is kept going, and the share of it that would be lost by
 /// selling it in a hurry. Something still rising is valued by its plan, not here.
 pub(crate) fn pledge(look: &Look, against: Pledge, who: Party, paid: Option<f64>, patience: f64) -> (f64, f64) {
     match against {
-        Pledge::Goods(store) => (goods(look, store), look.given(&given::HASTE_GOODS)),
-        Pledge::Works(id) => (works(look, id, paid, patience), look.given(&given::HASTE_PLANT)),
-        Pledge::Ground(tract) => (ground(look, tract, who), look.given(&given::HASTE_GROUND)),
-        Pledge::Link(link) => (way(look, link).min(paid.unwrap_or(f64::MAX)), look.given(&given::HASTE_PLANT)),
-        Pledge::Houses(street) => (houses(look, street, who).min(paid.unwrap_or(f64::MAX)), look.given(&given::HASTE_HOUSES)),
+        Pledge::Goods(store) => (goods(look, store), haste(look, &given::HASTE_GOODS)),
+        Pledge::Works(id) => (works(look, id, paid, patience), haste(look, &given::HASTE_PLANT)),
+        Pledge::Ground(tract) => (ground(look, tract, who), haste(look, &given::HASTE_GROUND)),
+        Pledge::Link(link) => (way(look, link).min(paid.unwrap_or(f64::MAX)), haste(look, &given::HASTE_PLANT)),
+        Pledge::Houses(street) => (houses(look, street, who).min(paid.unwrap_or(f64::MAX)), haste(look, &given::HASTE_HOUSES)),
         Pledge::Taxes => (taxes(look, who), 0.0),
-        Pledge::Project(_) => (paid.unwrap_or(0.0), look.given(&given::HASTE_PLANT)),
+        Pledge::Project(_) => (paid.unwrap_or(0.0), haste(look, &given::HASTE_PLANT)),
     }
 }
 
@@ -239,18 +243,18 @@ pub(crate) fn has(look: &Look, who: Party, patience: f64) -> Has {
         Terms::Loan { owed, .. } | Terms::Savings { owed } => owed.to_f64(),
         _ => 0.0,
     }).sum();
-    let plant = look.given(&given::HASTE_PLANT);
+    let plant = haste(look, &given::HASTE_PLANT);
     let mut all = Has::default();
     all.add(coin + claims, 0.0);
-    all.add(stock, look.given(&given::HASTE_GOODS));
+    all.add(stock, haste(look, &given::HASTE_GOODS));
     match who {
         Party::Works(id) => all.add(works(look, id, None, patience), plant),
         Party::Council(_) | Party::State => all.add(taxes(look, who), 0.0),
-        Party::Farms(town) => all.add(farms(look, town), look.given(&given::HASTE_GROUND)),
+        Party::Farms(town) => all.add(farms(look, town), haste(look, &given::HASTE_GROUND)),
         Party::Group(id) => {
             let town = look.board.groups.get(id).map(|g| g.town);
             let homes: f64 = look.land.streets.iter().filter(|(_, s)| Some(s.town) == town).map(|(id, _)| houses(look, id, who)).sum();
-            all.add(homes, look.given(&given::HASTE_HOUSES));
+            all.add(homes, haste(look, &given::HASTE_HOUSES));
         }
         // Half a building, to somebody who would finish it. It fetches no less in a hurry.
         Party::Project(id) => {

@@ -26,18 +26,25 @@ const STEPPED: f64 = 1.25;
 const FILL: f64 = 1800.0;
 
 /// One square metre of wall, seen from the front.
+///
+/// A wall that floors lean on is held upright by them (`held_m`). It cannot bow over more than
+/// one storey, the wind bends it no further than from floor to floor, and it carries at each
+/// level only what stands above that. So it is thickest at its foot and steps in on the way
+/// up, as every building act has it. A wall that nothing holds is as thick all the way.
 pub(super) fn wall(stuff: &Stuff, size: &Size, place: &Place) -> Option<Need> {
     let load = size.get("load_t_m", 0.0) * 1000.0 * place.g;
     let high = size.get("high_m", 2.7);
     let warmth = size.get("warmth", 0.0);
+    let held = size.get("held_m", 0.0);
+    if held > 0.0 && high > 1.5 * held {
+        return held_wall(stuff, place, load, high, held, warmth);
+    }
     let wind = place.wind(high);
     let from = stuff.thinnest(0.0)?;
     // A wall thicker than it is tall is a heap.
     let thick = least(from, high, |t| {
         let own = stuff.density * place.g * high * t;
-        // Sheet is folded or framed so that it stands: its stuff lies further from the
-        // middle than in a solid slab, up to a hand's breadth.
-        let reach = if stuff.can(&["rolled"]) { (20.0 * t).min(0.05) } else { t / sqrt(12.0) };
+        let reach = wall_reach(stuff, t);
         let bends_at = t * reach * reach / (reach * sqrt(3.0));
         let pressed = (load + own) / t;
         let middle = (load + 0.5 * own) / t;
@@ -46,7 +53,42 @@ pub(super) fn wall(stuff: &Stuff, size: &Size, place: &Place) -> Option<Need> {
             && blown <= stuff.bend + middle
             && t >= (warmth - super::SKINS) * stuff.heat
     })?;
-    Some(Need { tonnes: stuff.density * thick / 1000.0, shaping: 1.0, up_m: 0.5 * high })
+    Some(Need { tonnes: stuff.density * thick / 1000.0, shaping: 1.0, up_m: 0.5 * high, thick_m: thick })
+}
+
+/// How far the stuff of a wall lies from its middle. Sheet is folded or framed so that it
+/// stands: its stuff lies further out than in a solid slab, up to a hand's breadth.
+fn wall_reach(stuff: &Stuff, thick: f64) -> f64 {
+    if stuff.can(&["rolled"]) { (20.0 * thick).min(0.05) } else { thick / sqrt(12.0) }
+}
+
+/// How much of a house wall is wall. The rest is windows and doors, and what would stand on them
+/// and the wind on them come on the piers between. London's acts let no more than half be open.
+const BETWEEN_WINDOWS: f64 = 0.6;
+
+/// The same with a floor every `held` metres. Each floor and the roof bring their even part of
+/// the load. Storey by storey from the top.
+fn held_wall(stuff: &Stuff, place: &Place, load: f64, high: f64, held: f64, warmth: f64) -> Option<Need> {
+    let storeys = (high / held).round().max(1.0) as usize;
+    let tall = high / storeys as f64;
+    let each = load / storeys as f64 / BETWEEN_WINDOWS;
+    let wind = place.wind(high) / BETWEEN_WINDOWS;
+    let mut thick = stuff.thinnest(0.0)?.max((warmth - super::SKINS) * stuff.heat);
+    let (mut above, mut volume) = (0.0, 0.0);
+    for _ in 0..storeys {
+        above += each;
+        // No storey is thinner than the one it carries, nor thicker than it is tall.
+        thick = least(thick, thick.max(tall), |t| {
+            let own = stuff.density * place.g * tall * t;
+            let reach = wall_reach(stuff, t);
+            let bends_at = t * reach * reach / (reach * sqrt(3.0));
+            let blown = wind * tall * tall / 8.0 / bends_at;
+            (above + own) / t <= stuff.before_it_bows(tall, reach) && blown <= stuff.bend + (above + 0.5 * own) / t
+        })?;
+        above += stuff.density * place.g * tall * thick;
+        volume += tall * thick;
+    }
+    Some(Need { tonnes: stuff.density * volume / high / 1000.0, shaping: 1.0, up_m: 0.5 * high, thick_m: thick })
 }
 
 /// One beam, floor joist, lintel or bridge girder with its ends on supports.
@@ -54,7 +96,7 @@ pub(super) fn beam(stuff: &Stuff, size: &Size, place: &Place) -> Option<Need> {
     let span = size.get("span_m", 5.0);
     let load = size.get("load_t_m", 0.5) * 1000.0 * place.g;
     let tonnes = beam_of(stuff, place, span, load, span / 8.0)?;
-    Some(Need { tonnes, shaping: 1.0, up_m: size.get("high_m", 4.0) })
+    Some(Need { tonnes, shaping: 1.0, up_m: size.get("high_m", 4.0), thick_m: 0.0 })
 }
 
 /// The lightest beam over a span: a solid piece, or one opened up into flanges and web.
@@ -151,7 +193,7 @@ pub(super) fn arch(stuff: &Stuff, size: &Size, place: &Place) -> Option<Need> {
     })?;
     let joints = if laid { 1.0 } else { JOINTS };
     let tonnes = stuff.density * wide * ring * round * span * joints / 1000.0;
-    Some(Need { tonnes, shaping: CENTRING, up_m: size.get("high_m", rise) })
+    Some(Need { tonnes, shaping: CENTRING, up_m: size.get("high_m", rise), thick_m: 0.0 })
 }
 
 /// One pier or pillar standing free, with a load on top.
@@ -171,7 +213,7 @@ pub(super) fn pier(stuff: &Stuff, size: &Size, place: &Place) -> Option<Need> {
     let tower = open_tower(stuff, place, high, load, top_wind).map(|t| (t, 1.0));
     let (tonnes, shaping) =
         [straight, widening, tower].into_iter().flatten().min_by(|a, b| (a.0 * a.1).total_cmp(&(b.0 * b.1)))?;
-    Some(Need { tonnes, shaping, up_m: 0.5 * high })
+    Some(Need { tonnes, shaping, up_m: 0.5 * high, thick_m: 0.0 })
 }
 
 /// Does a square foot of side `foot` stand under this weight and this sideways push?
@@ -186,10 +228,11 @@ fn foot_holds(stuff: &Stuff, high: f64, foot: f64, weight: f64, turning: f64) ->
 }
 
 fn straight_pier(stuff: &Stuff, place: &Place, high: f64, load: f64, top_wind: f64) -> Option<f64> {
-    if high >= stuff.crushes_itself_at(place) {
+    if high >= stuff.crushes_itself_at(place) || (stuff.has_grain() && high > MAST) {
         return None;
     }
-    let side = least(stuff.thinnest(high)?.max(0.05), high.max(1.0), |b| {
+    let widest = if stuff.has_grain() { STICK_SIDE } else { high.max(1.0) };
+    let side = least(stuff.thinnest(high)?.max(0.05), widest, |b| {
         let weight = load + stuff.density * place.g * b * b * high;
         let turning = 1.3 * place.wind(high) * b * high * high / 2.0 + top_wind * high;
         foot_holds(stuff, high, b, weight, turning)
@@ -198,6 +241,10 @@ fn straight_pier(stuff: &Stuff, place: &Place, high: f64, load: f64, top_wind: f
 }
 
 fn widening_pier(stuff: &Stuff, place: &Place, high: f64, load: f64, top_wind: f64) -> Option<f64> {
+    // A tree is as thick as it is. Trunks side by side are the legs of a tower and no pier.
+    if stuff.has_grain() {
+        return None;
+    }
     let top = sqrt(load / stuff.crush).max(stuff.thinnest(high)?).max(0.05);
     // Every level carries what is above it at the same stress, so the area grows by the
     // same share with every metre down.
@@ -214,8 +261,23 @@ fn widening_pier(stuff: &Stuff, place: &Place, high: f64, load: f64, top_wind: f
     Some(stuff.density * volume(foot) / 1000.0)
 }
 
+/// The longest squared stick of timber to be had, and its side, in metres: American white oak
+/// of 40 feet by 28 inches, yellow pine of 40 by 26 (T. Laslett, Timber and Timber Trees, 1875,
+/// pp. 103 and 277).
+const STICK_LONG: f64 = 12.2;
+const STICK_SIDE: f64 = 0.66;
+/// And the longest mast in one piece: 80 feet from Riga (T. Tredgold 1853, p. 272).
+const MAST: f64 = 24.4;
+/// What a scarf passes on of the pull that a whole stick bears (T. Tredgold, Elementary
+/// Principles of Carpentry, ed. Barlow, 1853, art. 283: not quite half).
+const SCARF: f64 = 0.5;
+
 /// Four legs leaning together, laced across. Reckoned from the top down in slices, each
 /// carrying what is above it and the turning of the wind.
+///
+/// A leg of timber taller than a tree is spliced from trunks. Pressed together the ends bear on
+/// one another; but where the wind would lift the windward legs, their whole pull goes through
+/// one stick's splice, and there is a height past which none is strong enough.
 fn open_tower(stuff: &Stuff, place: &Place, high: f64, load: f64, top_wind: f64) -> Option<f64> {
     const SLICES: usize = 40;
     // A leg between two braces is short enough to use this much of its strength.
@@ -234,6 +296,12 @@ fn open_tower(stuff: &Stuff, place: &Place, high: f64, load: f64, top_wind: f64)
         let wide = top + (foot - top) * down;
         turning += push * slice;
         push += place.wind(high * (1.0 - down)) * OPENWORK * wide * slice;
+        if stuff.has_grain() && high > STICK_LONG {
+            let lifts = (turning / wide - 0.5 * weight) / 2.0;
+            if lifts > SCARF * stuff.pull * STICK_SIDE * STICK_SIDE {
+                return None;
+            }
+        }
         let area = (weight / bears + 2.0 * turning / (wide * bears)).max(4.0 * 20.0 * plate * plate);
         let more = stuff.density * area * slice * BRACING * JOINTS;
         weight += more * place.g;
@@ -261,7 +329,7 @@ pub(super) fn roof(stuff: &Stuff, size: &Size, place: &Place) -> Option<Need> {
         let tonnes = rafter / (span * apart) + batten / (apart * every);
         lightest = Some(lightest.map_or(tonnes, |t| t.min(tonnes)));
     }
-    Some(Need { tonnes: lightest?, shaping: 1.0, up_m: size.get("high_m", 8.0) })
+    Some(Need { tonnes: lightest?, shaping: 1.0, up_m: size.get("high_m", 8.0), thick_m: 0.0 })
 }
 
 /// So many square metres of window. A pane held on four sides is stressed by about
@@ -277,7 +345,7 @@ pub(super) fn window(stuff: &Stuff, size: &Size, place: &Place) -> Option<Need> 
     let across = if pane > 0.0 { pane } else { thin * sqrt(stuff.bend / (0.3 * wind)) };
     // Small panes are more edge to cut and more bar to fill.
     let shaping = 1.0 + 0.3 / across.max(0.05);
-    Some(Need { tonnes: stuff.density * thick * area / 1000.0, shaping, up_m: 0.0 })
+    Some(Need { tonnes: stuff.density * thick * area / 1000.0, shaping, up_m: 0.0, thick_m: thick })
 }
 
 /// Euler's load for a pillar and plain crushing joined into one curve (Rankine and

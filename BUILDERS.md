@@ -53,7 +53,7 @@ stage now is: get it running well enough to look at, mend plain faults, then spe
 7. Commit at least every twenty minutes, one cause to a commit. Merge `main` into your branch every
    hour or so, and before your last commit: others finish while you work, and you know best what your
    side means. Treaties you add take the next free numbers at that moment. Write scratch files only into a
-   folder of your own name in the scratch folder. A plain fault that blocks everybody goes into a
+   folder of your own name in the scratch folder (`D:/WS/isostate-work/scratch/`; drive C is nearly full). A plain fault that blocks everybody goes into a
    commit of its own, named at the top of your report.
 8. No stubs, no "for now". Leave the tree compiling at every commit.
 

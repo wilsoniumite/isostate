@@ -134,4 +134,15 @@ base::givens! { pub GIVENS:
     FIRST_ROUNDS = 7.5, "t km a year", WorkedOut, "0.3 t a head over 25 km (TOY.md: 0.6 t a head, half of it corn that farmers cart themselves)";
     /// People, in town and round it, who keep one merchant's family.
     HEADS_A_HOUSE = 300.0, "people", Chosen, "a guess: they spend 8 pounds a head, a third through merchants, who live on a twentieth of that";
+
+    // ---------------------------------------------------------------- thieves
+    /// Of what lies in the shops and stores of a town, the share that is stolen in a year where
+    /// nobody keeps watch.
+    STOLEN = 0.03, "a year", Unchecked, "from memory: Colquhoun put what was stolen in the port of London about 1797 at half a million pounds of some seventy that passed through; that lay there for a quarter of a year or so";
+    /// How much of that constables prevent who go their round through all of it.
+    WATCH_KEEPS = 0.6, "share", Unchecked, "from memory: the river police of 1798 was said to have ended most of it";
+    /// And how much of the rest lit streets prevent.
+    LAMPS_KEEP = 0.2, "share", Unchecked, "from memory: Farrington and Welsh, a dozen trials of better street lighting, a fifth less crime";
+    /// How much of the hands' work at loading and unloading a hall with a floor, a roof and scales saves.
+    STALLS_SAVE = 0.15, "share", Chosen, "a guess";
 }

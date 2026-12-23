@@ -52,7 +52,7 @@ pub(crate) fn grow(ctx: &Ctx, town: &Town, g: &mut Group, years: f64) {
         if (from..g.school_to as f64).contains(&age) {
             let free = paid(town, age);
             // Parents who can read teach their own a little where there is no school.
-            let home = if (k.school as f64) < parents { ctx.given(&HOME_TEACHES) } else { 0.0 };
+            let home = if (k.school as f64) < parents { ctx.given(&HOME_TEACHES) + ctx.given(&LIBRARY_TEACHES) * town.library } else { 0.0 };
             k.school += (years * f64::max(free + (1.0 - free) * bought, home)) as f32;
             need += (k.n[0] + k.n[1]) as f64 * months * (1.0 - free);
         }

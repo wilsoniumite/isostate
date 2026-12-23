@@ -11,7 +11,9 @@ you had the source open,** and take a number over as `read_before` only from
 `comparison/numbers/`, with its source. Never pick a number so that a result comes out right.
 
 An entry has one mark for all its numbers, that of the weakest. Where one field of a good or
-a recipe is surer than the rest, it says so: `marks = { hours = "read_before" }`.
+a recipe is surer than the rest, it says so: `marks = { hours = "read_before" }`. One number of
+several goes by the way to it: `marks = { "takes.charcoal" = "read_before", "formed.0.grade.1" = "read_before" }`.
+Every kind of entry can carry them.
 
 ## What nobody has written yet
 
@@ -39,7 +41,7 @@ without compiling:
 |---|---|
 | `--as-if-written --stuck` | what cannot be begun even if nothing were unwritten: a furnace that needs its own iron. The good at the head of the list is where the ring has to be broken |
 | `--as-if-written --late 5` | what can be made only years after history had it, and what it waits for: a pit of 1839 that wants electric motors |
-| `--hangs-on` | what a land goes without that lacks one ore or one crop. Where much hangs on a small thing, history mostly had a second way |
+| `--hangs-on` | what a land goes without: whole kinds of land by their weather, two things lacking at once, and each ore and crop by itself. Where much hangs on a small thing, history mostly had a second way |
 | `--costs --year 1750,1900 --of wheat,coal` | the hours in a thing. `--good NAME` sets its ways side by side, the cheapest first |
 
 The loader stops only for what cannot be read: a missing bracket, a field that is not there,
@@ -54,11 +56,16 @@ a key that stands twice.
 | a good | `left_of` | for scrap, old cloth and waste paper: of which stuffs it is what is left, and what share by weight is picked up. Every plough, ship and shirt then leaves it when it is worn out, by what it is made of |
 | a recipe | `takes` | may name `air` and `water`, in tonnes, so that the weights come out. Both are free |
 | a recipe | `moves` | what is carried and lifted. Along is hours of hauling; up is power, from whatever gives it there |
+| a good | `travels = "signal"` | that it is made in one place and to be had in the whole region at no cost for the way: a broadcast, an hour of a computer or a model elsewhere |
+| a recipe | `sky` | that it lives by the sun or the wind, and for how many full hours a year its runs were written. `land` says how many a place has |
+| a recipe | `spares` | trades whose work goes on without them: a car that drives itself, a mill with machine hands and no weaver. A law can keep that work for people, and then nobody may do it so. Say it wherever the same good is also made by the trade itself, by hand |
 | a recipe | `dug` | the richness and depth that a digging recipe was reckoned for, where it is not the ordinary one |
 | a build | `mine` | how a mine gets at its ore, `from_above`, by `shaft` or by `bore`, and how deep; and for one that is hands and little else its `hand_hours` in a year. Every way of digging that is written for homes (`at_home`) is then open to hired hands there as well |
 | a build | `high_m` | how high a bridge stands or a lock lifts |
 | a part | `years` | until it is worn out in use. Walls, arches and tanks that are asked for by property last no longer than their material does in the rain, and so it is with beams, piers and roofs that nothing covers |
 | a helper | `does` | on a farm, which parts of the work it takes: `plough` `sow` `weed` `water` `reap` `lift` `pick` `hay` `thresh` `beasts` `fell` `cart` `other` |
+| an ore | `royalty` | the share of the price at the pit that whoever holds the ground gets, where this ore has a custom of its own |
+| an ask | `held_m`, `still`, `dug` in its `size` | a wall that floors hold upright, so many metres apart; a rope that never runs; a basin in the ground, whose walls stand by their weight |
 | an ore | `wanted_for` | the element it is dug for, by its sign: where a planet has much of that, it has more and richer ore |
 | a material | `knows`, `magnet_kj_m3` | ideas it waits for in every use; how strong a magnet it makes |
 | an ask | `never` | materials that will not do there, whatever their numbers say |
@@ -138,7 +145,7 @@ this list does nothing: add it here together with the rule that reads it.
 | `law.work_from_age`, `law.school_to_age`, `law.school_paid`, `law.university_paid` (shares paid by all) | | people, state |
 | `law.day_hours`, `law.wife_purse` (1 her own) | | people |
 | `law.pension_age`, `law.pension` (share of a labourer's pay), `law.care_paid` | | state |
-| `law.kept_work` (1 machines barred from `being_there`) | | cost |
+| `law.kept_work` (1 kept for people: no machine may take it) | a trade or a task | cost, trade |
 | `law.rival` (0 left alone, 1 price set, 2 bought) | | works, state |
 | `law.old_buildings` (1 protected), `law.force_sale` (1 a court may) | | towns, building |
 | `law.roads` (0 nobody's, 1 toll companies', 2 the county's) | | building, state |

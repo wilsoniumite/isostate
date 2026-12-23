@@ -50,7 +50,7 @@ impl Fares {
                 _ => Fare::default(),
             })
             .collect();
-        let on_ground = !matches!(travels, Travels::Never | Travels::Wire | Travels::Pipe);
+        let on_ground = !matches!(travels, Travels::Never | Travels::Wire | Travels::Pipe | Travels::Signal);
         of.push(if on_ground && rates.open.tonne_km > 0.0 { fare(&rates.open, Medium::Road) } else { Fare::default() });
         let mut f = Fares::with(of, rates, all, 0);
         if travels == Travels::OnFoot && rates.open.tonne_km > 0.0 { f.walk(kinds, rates); }
@@ -145,7 +145,7 @@ fn fare(r: &Rate, medium: Medium) -> Fare {
 /// anything else. Oil goes by pipe, or in casks and tank wagons like any other load.
 fn carries(medium: Medium, travels: Travels) -> bool {
     match (medium, travels) {
-        (_, Travels::Never) => false,
+        (_, Travels::Never | Travels::Signal) => false,
         (Medium::Wire, t) => t == Travels::Wire,
         (_, Travels::Wire) => false,
         (Medium::Pipe, t) => matches!(t, Travels::Pipe | Travels::Tank),
