@@ -8,7 +8,7 @@ Three hundred years are ten or eleven lives, and each head was once a child at t
 
 Six others sit down with you. Aunt Dorothy, 22 years among the landowners of Stratmoor, says *we*. So does Uncle Simon, twelve years at Oldmouth. Cousin Peter, six years at Skell, says *people there*. Ruth, fifteen, has not been sent anywhere, and says what she likes.
 
-In the desk lies your father's promise: *To Skell: a bridge at the ford, before the winter of 1751.* The builder asks £366. The chest holds £90. One line of the company's plan lies open: a second forge, £280, and the works master beside it. Rest the pointer on *half*: he doesn't mind, and it isn't enough. On *whole* he turns his back, until you promise him the forge by 1753. You ride over to Skell, and the whole village comes out to look at your boots.
+In the desk lies your father's promise: *To Skell: a bridge at the ford, before the winter of 1751.* The builder asks £366. The chest holds £90. One line of the company's plan lies open: a second forge, £280, and the works master beside it. Draw the pen through half of it: he bears that, and it isn't enough. Go to the end of the line, and he turns his back, until you promise him the forge by 1753. You ride over to Skell, and the whole village comes out to look at your boots.
 
 Then the table asks what your life is for. Peter wants a canal, Simon a longer quay, and Aunt Dorothy the common fenced and a quieter dinner. You take the canal.
 
@@ -20,7 +20,7 @@ You have £4. So you give him your word: coal at last year's price until April 1
 
 Then Peter's canal is called, for this April is the Marlows' own, as every fourth one will be. Six to five. It has to win once more, and there is a year to lose it in. Peter knocks over his chair.
 
-That is the whole game, small. The clock starts, and Caleb is putting on his coat.
+The clock starts, and Caleb is putting on his coat.
 
 ## Six ages
 
@@ -43,7 +43,7 @@ No rule knows these names, and the years are guesses. Where landowners keep the 
 
 **Nothing piles up.** Gifts end with the head, thanks with those who were grown, and the name fades with whoever saw you earn it.
 
-**Every head gets one great season.** Once in a life the gift works everywhere at once, and the region talks of it for a hundred years. So the tenth head grows up on stories: the spring when every drowned pit opened, the winter when no cart moved from Oldmouth to Wick because a Thorne had lost too much. And they have one of their own to spend.
+**Every head gets one great season.** Once in a life the gift works everywhere at once, and the region talks of it for a hundred years. So the tenth head grows up on stories: the winter when every drowned pit opened, the one when no cart moved from Oldmouth to Wick because a Thorne had lost too much. And they have one of their own to spend.
 
 ## Whom is it for?
 
@@ -56,7 +56,7 @@ The last head is asked one thing only, aloud, in the first January. The first ti
 | **Theirs who work** | A law: some tasks are for people | Dear goods, live towns |
 | **Its own** | Programs in all five places | A quiet table |
 
-Nobody has written down which is right. A region without the ores for chips has no such machines, and asks who keeps a baker in Carr for nine hundred pensioners.
+A region without the ores for chips has no such machines, and asks who keeps a baker in Carr for nine hundred pensioners.
 
 **The last night,** by the mended rules. Five promises lie on the table. Marian has lived in Garing since she was fourteen, and keeps Garing. Her brother keeps Millby. Skell, Cragness and Harrowhill she has never seen, and she lays them aside. Then every law of ours is called once more, for April 2051, with no coin on any table. The one that keeps teachers, judges and nurses human falls, ten to eight, with nearly fifteen thousand posts. Had I taken her to Skell for a winter, and to Cragness for another, it would have stood. At the end you see which promises your heir keeps.
 
@@ -89,7 +89,7 @@ But five lives are mostly about getting there. What it was for is asked at the v
 
 ## What I threw out
 
-- **A great enemy late in the game.** Fewer hands do it better.
+- **A great enemy late in the game.** A small family is hard enough.
 - **Questions to fill quiet years.**
 
 ## Open

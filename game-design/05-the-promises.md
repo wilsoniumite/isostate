@@ -31,7 +31,7 @@ January 1812 is the game. She has four answers.
 - **Pay.** £900, out of some chief's line ([3](03-the-company.md)).
 - **Change it,** once, by going there with something worth as much to them. That is now thirty days a year. In 1806 it was twenty-one, and a market hall would have done. She had seen the woods by then, and would have needed a straight face.
 - **Burn sour coal.** Where Anna stands it makes good iron, and the loss is only £300. The promise says "lit". It does not say "with your wood". It would be kept to the letter, bring Ott's people nothing, and from next January hold nothing.
-- **Break it.** £900 stays in the chest, and £800 next year.
+- **Break it.** £900 stays in the plan, and £800 next year.
 
 ## When it is right to break
 
@@ -58,7 +58,7 @@ A promise need not cost coin. In the same game William Tuke of Carr sat with his
 > *Costs you:* nothing, while bread is cheap. In a hungry year, yourself, in Carr, on the day. Wherever else you are wanted.
 > *The Marlow name is good for* 25 men. This is none. It is your third place, and it has no end.
 
-"It can't be counted in men," said the brother. "It can be counted in you." A head can carry one of these. Then the papers were opened. Caleb Thorne had laid forty pounds on Carr, against her pumps, and Tuke pushed them back across the table with one finger.
+"It can't be counted in men," said the brother. "It can be counted in you." It fills one of a head's three places, and a head can carry only one promise that is paid in days. Then the papers were opened. Caleb Thorne had laid forty pounds on Carr, against her pumps, and Tuke pushed them back across the table with one finger.
 
 In August 1753 it rained for nine days, and she looked at the sky a good deal.
 
@@ -102,6 +102,6 @@ No rule knows these years. A want begins when the thing can be had, and ends whe
 ## Open
 
 - Whether the sandbox gives lists like mine ([10](10-the-seam.md)). If not, this page falls.
-- Whether anybody breaks one. In the games by hand nobody did, but there a town stayed angry as long as anybody lived who was grown at the time.
+- Whether anybody breaks one. In all the games so far nobody did while they were playing. But in most of them a town stayed angry for as long as anybody lived who was grown at the time.
 - Whether anybody buys. In all those games one promise was sold.
 - Whether changing one early is too easy a way out of the best thing in the game.

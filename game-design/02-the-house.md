@@ -2,7 +2,7 @@
 
 Six to ten people sit at your table, and each lives among somebody who matters. One is the head: that is you. One is the heir: that is who you will be next.
 
-You asked for attributes, and for heads one can train. You do train her, for twenty years. What she gets is one large gift, one habit, and towns that trust her, because a number that climbs is soon no longer read ([page 12](12-where-we-went-another-way.md)).
+You asked for attributes, and for heads one can train. You do train her, for twenty years. What she gets is one large gift, one habit, and towns that trust her, because points that only go up get dull ([page 12](12-where-we-went-another-way.md)).
 
 ## Raising Ruth
 
@@ -32,7 +32,7 @@ You want to fiddle with your family. Here is January 1864. Nothing is due, and e
 
 | | Now | You could |
 |---|---|---|
-| **Hester,** 64, you | At Skell, by the pit | **Use your once in a life.** Every drowned pit in the region would open, for one season. Then the gift sleeps for seven years, your heir's too, and you are sixty-four |
+| **Hester,** 64, you | At Skell, by the pit | **Use your once in a life.** Every drowned pit in the region would open, for one season. Then the gift sleeps for seven years, and you are sixty-four |
 | **Ruth,** 26, your daughter | Learning beside the company's agent, second year of three | Give her his place in 1866. One of the five would be a Marlow. She would sign nothing more for Skell, and mind every line you strike |
 | **Lucy,** 47, your sister | In Skell, carrying your promise of a road, £2,400 by 1866 | **A scheme.** The Pikes want a branch line to Skell, and this April is theirs. Promise them your chairs, and change *road* to *rails* in your own paper. They pay, and Skell thanks you. But every ton you dig will leave on their line |
 | **Arthur,** 32, your son | In Oldmouth, listening | **A match.** His letters all mention a Miss Vance, who keeps her father's books and forgets nothing. Propose it, and old Vance wants a promise as large as your name bears. Wait, and it is free, if Arthur ever asks her |
@@ -43,7 +43,7 @@ You have one place free for a promise. The scheme needs it, and so does the matc
 
 **Once a season you may also do one small kindness,** where you stand, for somebody with a name. From each of them it comes back once in your life, as something small. You send a doctor to the winding man at Skell, and in March he tells you what the Pikes are really going to lay. You admire a potter's new blue at Clayford for a whole afternoon. In 1866 Clayford would have shrugged at your bill, and says yes.
 
-In one of the evenings played tonight the player sent her sister, sixteen, to live with Lydia Ashby and listen. Home came one sentence: "Mr Joseph never goes against his own people, not for her either, and she says you haven't noticed." The player spent that winter with Mr Joseph, and left with his chair.
+In the [cold evening](table/evenings/2-the-cold-judith.md) the player sent her sister, sixteen, to live with Lydia Ashby and listen. Home came one sentence: "Mr Joseph never goes against his own people, not for her either, and she says you haven't noticed." The player spent that winter with Mr Joseph, and left with his chair.
 
 ## The gift
 
@@ -70,7 +70,7 @@ In January 1750 you choose which of Josiah's children you are, gift and all: Tob
 
 ## The winter Ruth opened everything
 
-*January 1881.* You are Ruth, forty-two. It has snowed for nine days, and the railway is somewhere underneath. Three towns hold your word for coal at last year's price. The coal is at Skell, and they are not. Edgar Vance, Arthur's brother-in-law, has nine thousand tons on the quay at Oldmouth. He paid two pounds a ton, asks four, and is very nice about it.
+*January 1881.* You are Ruth, forty-three. It has snowed for nine days, and the railway is somewhere underneath. Three towns hold your word for coal at last year's price. The coal is at Skell, and they are not. Edgar Vance, Arthur's brother-in-law, has nine thousand tons on the quay at Oldmouth. He paid two pounds a ton, asks four, and is very nice about it.
 
 You nearly spent your once in 1871. You put your boots on.
 
@@ -90,7 +90,7 @@ Skell has a bath house with your name in the stone. The Thornes, of all people, 
 
 ## Daughters and the law
 
-Gifts come to girls and boys alike. Rights do not. Until the laws change, a girl may not learn beside a chief, a wife's promise needs her husband's name under it, and a woman may win chairs but sit in none.
+Girls get gifts too, but the law holds them back. Until it changes, a girl may not learn beside a chief, a wife's promise needs her husband's name under it, and a woman may win chairs but sit in none.
 
 Anna Marlow is head in 1780, twenty-six and unmarried. Each suitor brings a town, if he will go on living there, and a second name under all she will ever promise. One brings a fiddle. She likes that one. So she may make wives' pay her life's work. The day that law stands, every wife at her table signs for herself, and so does every wife at the Thornes'.
 

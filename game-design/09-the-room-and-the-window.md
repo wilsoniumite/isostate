@@ -32,7 +32,7 @@ Building, asking the company, paying back the treasurer and giving one of yours 
 
 **Before you press, they turn:** chairs, chiefs, your own children, and a rival, with the sum that would go on his page. Towards you is yes, away is no, sideways is a shrug. Nobody has to have asked. Point at any ford, and the nearest chair shows what a bridge there would be worth.
 
-**A bill of your own making.** At a talking table you can say anything, and so the best bill of tonight's evenings was made: a road with half a gate until the builder has his money back, and then none ([4](04-the-region.md)). A screen needs pieces for that. So a bill is a page of lines, and each can be changed or crossed out: who pays, how much, who is let off, from when, until what has happened. Press a chair that is against, and the line it minds is underlined.
+**A bill of your own making.** At a talking table you can say anything, and so the best bill of the two evenings was made: a road with half a gate until the builder has his money back, and then none ([4](04-the-region.md)). A screen needs pieces for that. So a bill is a page of lines, and each can be changed or crossed out: who pays, how much, who is let off, from when, until what has happened. Press a chair that is against, and the line it minds is underlined.
 
 **Your name is one sentence.** "The Marlow name is good for forty men." Rest on a promise, and it says how many of them its dearest year would take. In 1812 Garing's furnace said sixty, and the Thornes saw it as well.
 
@@ -108,7 +108,7 @@ The view goes down her street at walking pace. Two letters lie side by side. The
 
 ## The grit
 
-You asked for some of Frostpunk's grit. Here it lies in what people go without and never in a darker land, because the land must stay true ([page 12](12-where-we-went-another-way.md)). In 1765 it is a row of cold chimneys in January. In 2042, a street full of grown people at eleven in the morning. A broken promise lies on the table in two halves until it is made good.
+You asked for some of Frostpunk's grit. The land stays pretty, because it must stay true. The grit is in what people go without ([page 12](12-where-we-went-another-way.md)). In 1765 it is a row of cold chimneys in January. In 2042, a street full of grown people at eleven in the morning. A broken promise lies on the table in two halves until it is made good.
 
 ## The room grows old
 
