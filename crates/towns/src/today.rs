@@ -15,9 +15,12 @@ use std::sync::OnceLock;
 pub(crate) struct Today {
     /// Everybody who belongs to a town.
     pub heads: Vec<u32>,
-    /// People who live from each tract, by `[farm, works]`: hands in the fields and hands in
-    /// what stands there, with those they feed. Smiths and weavers of the villages live among
-    /// the farms they work for, and are counted with them.
+    /// Of those of each kind, the share who live in its villages; and how many that is.
+    pub out: Vec<[f32; 6]>,
+    pub country: Vec<f64>,
+    /// People who live out on each tract, by `[farm, works]`, as it stands on the board
+    /// (`Board::live`). There are as many of them as there are people in the villages, and
+    /// never as many as the fields could do with.
     pub live: Table<TractId, [f32; 2]>,
     /// Groups by town, and where each town's begin.
     groups: Vec<(TownId, GroupId)>,
@@ -75,10 +78,13 @@ impl Today {
         };
 
         let mut heads = vec![0u32; n];
+        let mut kinds = vec![[0.0f64; 6]; n];
         let mut groups: Vec<(TownId, GroupId)> = Vec::with_capacity(look.board.groups.len());
         for (id, g) in look.board.groups.iter() {
             if g.gone.is_some() || g.town.index() >= n { continue; }
-            heads[g.town.index()] += g.women + g.men + g.children;
+            let these = g.women + g.men + g.children;
+            heads[g.town.index()] += these;
+            kinds[g.town.index()][g.lives_on as usize] += these as f64;
             groups.push((g.town, id));
         }
         groups.sort_unstable();
@@ -115,8 +121,10 @@ impl Today {
             sited.push(Sited { town: w.town, works: id, tract: s.tract, gate: s.gate, hands: w.hands });
         }
         sited.sort_by_key(|s| (s.town, s.works));
-        let live = who_lives_where(me, look, &sited);
-        let mut today = Today { heads, live, groups, starts, rising, on_street, wares, sited, common: common_trade(look), usual_hour: None, offers: OnceLock::new() };
+        let out: Vec<[f32; 6]> = me.towns.rows().iter().zip(&kinds).map(|(t, k)| t.lives_out(k)).collect();
+        let country: Vec<f64> = out.iter().zip(&kinds).map(|(o, k)| o.iter().zip(k).map(|(o, n)| *o as f64 * n).sum()).collect();
+        let live = who_lives_where(me, look, &sited, &country);
+        let mut today = Today { heads, out, country, live, groups, starts, rising, on_street, wares, sited, common: common_trade(look), usual_hour: None, offers: OnceLock::new() };
         let (mut paid, mut people) = (0.0, 0.0);
         for (id, _) in me.towns.iter().filter(|(id, t)| t.stands() && posted(look, *id)) {
             let Some(hour) = today.hour(look, id) else { continue };
@@ -174,31 +182,36 @@ impl Today {
 
 /// One pass over all tracts, so that nobody who adds up the people of a country has to go
 /// through all works for each of them.
-fn who_lives_where(me: &Towns, look: &Look, sited: &[Sited]) -> Table<TractId, [f32; 2]> {
-    let feeds = look.given(&HEADS_A_HAND) as f32;
+///
+/// Whoever lives in the villages lives from something: from a pit or a works out there, if one
+/// stands on the tract, and otherwise from the fields, at the plough or at the anvil. The work
+/// that the fields ask for only says where they are. How many they are says the count: after a
+/// bad year there are fewer people than the fields could do with.
+fn who_lives_where(me: &Towns, look: &Look, sited: &[Sited], country: &[f64]) -> Table<TractId, [f32; 2]> {
+    let feeds = look.given(&HEADS_A_HAND);
     let mut live: Table<TractId, [f32; 2]> = Table::filled(look.land.tracts.len(), [0.0; 2]);
-    // By town: heads on its farms, and heads that live from works outside it.
+    // By town: hands its fields ask for, and heads that live from works out in the country.
     let mut there = vec![[0.0f64; 2]; me.towns.len()];
     for (id, line) in look.board.tracts.iter() {
-        let Some(l) = live.get_mut(id).filter(|_| line.hands > 0.0) else { continue };
-        l[0] = line.hands * feeds;
-        if let Some(t) = me.sells.get(id).copied().flatten() { there[t.index()][0] += l[0] as f64; }
+        if let Some(t) = me.sells.get(id).copied().flatten().filter(|_| line.hands > 0.0) { there[t.index()][0] += line.hands as f64; }
     }
-    for s in sited {
-        let Some(l) = live.get_mut(s.tract) else { continue };
-        l[1] += s.hands * feeds;
-        if me.towns.get(s.town).is_some_and(|t| t.is_out(s.gate)) { there[s.town.index()][1] += (s.hands * feeds) as f64; }
+    let out = |s: &&Sited| me.towns.get(s.town).is_some_and(|t| t.is_out(s.gate));
+    for s in sited.iter().filter(out) { there[s.town.index()][1] += s.hands as f64 * feeds; }
+    let of = |t: TownId| {
+        let ([hands, works], all) = (there[t.index()], country[t.index()]);
+        (((all - works).max(0.0) / hands.max(1.0e-9)) as f32, (all / works.max(1.0)).min(1.0))
+    };
+    for s in sited.iter().filter(out) {
+        if let Some(l) = live.get_mut(s.tract) { l[1] += (s.hands as f64 * feeds * of(s.town).1) as f32; }
     }
-    // Whoever else lives in the villages works for the village.
-    let more: Vec<f32> = me
-        .towns
-        .rows()
-        .iter()
-        .zip(&there)
-        .map(|(t, [farm, works])| if *farm > 0.0 { ((t.country as f64 - works) / farm).max(1.0) as f32 } else { 1.0 })
-        .collect();
-    for (id, town) in me.sells.iter() {
-        if let (Some(l), Some(t)) = (live.get_mut(id), town) { l[0] *= more[t.index()]; }
+    for (id, line) in look.board.tracts.iter() {
+        let Some(t) = me.sells.get(id).copied().flatten().filter(|_| line.hands > 0.0) else { continue };
+        if let Some(l) = live.get_mut(id) { l[0] = line.hands * of(t).0; }
+    }
+    // Where no field is worked they are still at home.
+    for (_, v) in me.villages.iter().filter(|(_, v)| v.stands() && v.people > 0) {
+        let Some(t) = me.sells.get(v.tract).copied().flatten().filter(|t| there[t.index()] == [0.0; 2]) else { continue };
+        if let Some(l) = live.get_mut(v.tract) { l[0] += (v.people as f64).min(country[t.index()]) as f32; }
     }
     live
 }

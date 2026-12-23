@@ -1,8 +1,8 @@
 //! The way from a gate to the town: how loads get there and back, what that costs, and who is
 //! paid for the use of it.
 //!
-//! A works sells and buys in the market of its town. Everything that goes through its gate
-//! has to be brought there, by the lane, or by the siding that somebody laid because so much
+//! A works sells and buys in the market of its town. What goes through its gate has to be brought
+//! there, unless it stands among the villages and deals with a neighbour, by the lane, or by the siding that somebody laid because so much
 //! goes that way. So its loads are told to the ways like a merchant's, and whoever owns the
 //! line has his toll for them.
 
@@ -76,10 +76,14 @@ pub fn hire(road: &Road, town: TownId, look: &Look) -> f64 {
     (road.tonne - road.toll - road.hours * wage).max(0.0)
 }
 
-/// Something went out of the gate or came in.
-pub fn passes(w: &mut Workplace, good: GoodId, amount: f64, out: bool, look: &Look) {
+/// Something went out of the gate or came in, to somebody or from somebody. What a works among
+/// the villages sells to its neighbours or buys of them never goes by the town, and neither a
+/// horse nor a toll is paid for it ([`crate::sums::load_by_town`] expects as much).
+pub fn passes(w: &mut Workplace, good: GoodId, amount: f64, out: bool, other: Party, look: &Look) {
     if !w.has_ground() { return; }
-    w.passed[if out { 0 } else { 1 }] += load_t(look, &[(good, amount)]);
+    let is_out = look.board.towns.get(w.town).is_some_and(|t| t.is_out(w.at));
+    let by_town = if is_out { 1.0 - look.board.out_there(other, look.land) } else { 1.0 };
+    w.passed[if out { 0 } else { 1 }] += load_t(look, &[(good, amount)]) * by_town;
 }
 
 /// Once a week: tells the ways what went over them, and pays the tolls.

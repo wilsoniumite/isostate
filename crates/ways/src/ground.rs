@@ -203,7 +203,8 @@ pub(crate) fn usual_deep(r: &Reach) -> f64 {
     deep_at(r, r.flow.iter().map(|f| *f as f64).sum::<f64>() / 12.0)
 }
 
-/// What crossing a river without a bridge is worth, as kilometres of the same ground.
-pub(crate) fn wade_km(r: &Reach) -> f64 {
+/// What crossing a river without a bridge is worth, as kilometres of the same ground. Whoever
+/// asks how far it is, by the ways or over open ground, asks this.
+pub fn wade_km(r: &Reach) -> f64 {
     if usual_deep(r) <= FORD_M.value { FORD_KM.value } else { FERRY_KM.value + r.wide_m as f64 / 1000.0 }
 }

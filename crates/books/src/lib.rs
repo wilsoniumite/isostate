@@ -266,6 +266,11 @@ pub enum BookAct {
     /// two owed each other is settled by it, and shares in somebody who has passed on
     /// everything are worth nothing and end.
     PassOn { from: Party, to: Party, home: TownId },
+    /// Somebody takes over a promise from whoever gave it, and keeps it as it stands: a family
+    /// that comes under another town goes on living in its rooms, at the same rent and for as
+    /// long. Paid from `purse`, which has to be theirs. Not for what somebody was lent, or has
+    /// saved or put in: that was given to them and to nobody else.
+    TakeOver { deal: DealId, by: Party, purse: PurseId },
     /// By the player, or silver from a mine to the mint. Counted apart.
     Coin { purse: PurseId, coin: Coin },
     /// Lets go of so much that is owed on a loan or on savings. No coin moves: it is a

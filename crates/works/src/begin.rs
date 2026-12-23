@@ -13,7 +13,7 @@ use crate::given::*;
 use crate::memory::*;
 use crate::prospect::*;
 use crate::found::{self, Found, Whose};
-use crate::{Works, names, prospect, road, tag};
+use crate::{Works, names, prospect, road, tag, water};
 use base::*;
 use board::{Call, Happening, Look, Plan, Power, ProjectWhat, SentBy, Thing, Tray, What, WorksState};
 use books::{BookAct, Deal, Terms, Why};
@@ -138,7 +138,7 @@ impl Works {
         // The founder counted on the river, so the works has it: one of the many small mills of
         // a town as much as a mill with a leat of its own.
         if p.power == Power::Water && w.river.is_none() {
-            w.river = crate::water::river(look, p.at, look.given(if w.small { &PLOT_WITHIN } else { &LEAT }));
+            w.river = if w.has_ground() { water::river(look, p.at, look.given(&LEAT)) } else { water::streams_of(look, p.town, 1) };
         }
         w.touched = look.day;
         if p.buys.is_none() {

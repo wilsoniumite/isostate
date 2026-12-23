@@ -115,7 +115,7 @@
 "works.tip" = "The tip"
 "tip.works.tip" = "Barren rock that came up with the ore. It greens over when the mine has closed."
 "works.water" = "Power from the river"
-"tip.works.water" = "What the water that is left for this mill can turn in a dry month. Mills on one stretch share its fall, the oldest first, and ditches above take some of its water."
+"tip.works.water" = "What the water that is left for this mill can turn in a dry month. Mills on one stretch share its fall, the oldest first, and ditches above take some of its water. The small mills of a town stand on the streams of its villages and are counted together."
 "works.water_all" = "in the whole stretch"
 "works.water_taken" = "taken by mills"
 

@@ -63,6 +63,12 @@ impl Place {
         let river_kw = river(look, line.middle, look.given(&PLOT_WITHIN)).map_or(0.0, |r| r.1 as f64);
         Some(Place { town, towns: reach(look, town), at: line.middle, lode: None, cart: 0.0, river_kw })
     }
+    /// Among the houses of a village, a cart's way from its town.
+    pub fn village(look: &Look, village: VillageId) -> Option<Place> {
+        let v = look.board.villages.get(village).filter(|v| v.stands())?;
+        let river_kw = river(look, v.at, look.given(&PLOT_WITHIN)).map_or(0.0, |r| r.1 as f64);
+        Some(Place { at: v.at, cart: mine::cart(look, v.at, v.town?), river_kw, ..Place::town(look, v.town?)? })
+    }
     pub fn over(all: &Works, look: &Look, town: TownId, bed: BedId, at: Spot) -> Option<Place> {
         let lode = mine::next_ore(look, bed, at, all.dug.near(look, bed, at))?;
         Some(Place { at, lode: Some(lode), cart: mine::cart(look, at, town), river_kw: 0.0, ..Place::town(look, town)? })
@@ -199,7 +205,7 @@ pub fn weighed(eye: &Eye, place: &Place, buyers: &Buyers, recipe: RecipeId, buil
     let out = r.makes[0].1;
     let one = r.runs_a_year * out;
     let use_ = look.given(&USE);
-    let cartage = place.cart * load_each(look, recipe);
+    let cartage = place.cart * load_each(look, place.town, place.at, recipe);
     let (lo, mut hi) = (b.sizes[0].max(1e-6), b.sizes[1].max(b.sizes[0]).max(1e-6));
     if b.kind == BuildKind::Water && look.facts.goods[r.main()].measure == Measure::Mwh {
         // No more current than the river has fall for.
@@ -541,7 +547,7 @@ pub fn stake(eye: &Eye, p: &mut Prospect, near: Spot, mine_: Option<Party>) -> b
     };
     // Every tonne that comes in or goes out has to be carted from the gate to the market
     // or from it, year after year.
-    let load = load_each(look, p.recipe);
+    let load = load_each(look, p.town, near, p.recipe);
     let years = maths::annuity(p.patience.max(0.01), p.years.max(1.0));
     // A pit goes where the ore comes up, and only if there is no room there a little way off.
     let within = if p.lode.is_some() { [4.0 * maths::sqrt(floor + yard), 2.0 * look.given(&MINE_REACH)] } else { [look.given(&PLOT_WITHIN).max(4.0 * maths::sqrt(floor + yard)); 2] };

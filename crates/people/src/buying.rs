@@ -26,6 +26,7 @@ pub(crate) fn goods(ctx: &Ctx, town: &Town, groups: &[Group], tray: &mut Tray) {
     let (kit, shelf) = (ctx.kit, &town.shelf);
     let books = ctx.look.books;
     let week = ctx.day.0.div_euclid(7);
+    let out = ctx.look.board.towns.get(town.id).map_or([0.0; 6], |t| t.out);
     // What each purse can still spend today, looked up when it is first opened.
     let mut purses: Vec<Option<f64>> = vec![None; groups.len()];
     for &h in &shelf.meets[ctx.day.of_week() as usize] {
@@ -55,7 +56,9 @@ pub(crate) fn goods(ctx: &Ctx, town: &Town, groups: &[Group], tray: &mut Tray) {
             if take[3] <= 0.0 {
                 continue;
             }
-            let price = offer.price;
+            let price = offer.price + offer.haul;
+            // Whoever lives in a village bids so much less in town as the way home costs.
+            let far = offer.far * out[g.kind.lives as usize] as f64;
             let left = left.get_or_insert_with(|| books.coin(purse).to_f64());
             // Some weeks of bread and rent are kept back from everything else.
             let keep = if first { 0.0 } else { (shelf.bare * crate::purse::mouths(g) + g.rent as f64) * WEEK * ctx.given(&KEEPS_BACK_WEEKS) };
@@ -72,7 +75,9 @@ pub(crate) fn goods(ctx: &Ctx, town: &Town, groups: &[Group], tray: &mut Tray) {
             let mut rungs = [(Price::default(), Amount::NONE); 4];
             let mut asked = 0.0;
             for n in 0..4 {
-                rungs[n] = (Price::from_f64(steps.price[n] * stair), Amount::from_f64((take[n] - asked).max(0.0)));
+                let bid = steps.price[n] * stair - far;
+                if bid <= 0.0 { break; }
+                rungs[n] = (Price::from_f64(bid), Amount::from_f64((take[n] - asked).max(0.0)));
                 asked = f64::max(asked, take[n]);
             }
             tray.bid(town.id, k.ware, Bid { who: g.party(), purse, store: Some(store), steps: rungs, spend, days: 0, pledge: None });

@@ -55,7 +55,8 @@ pub struct Workplace {
     /// Coin in the purse that is spoken for by a plan.
     pub pledged: Coin,
     pub lode: Option<Working>,
-    /// The river at hand and the kilowatts its fall would give here. Small ones share it.
+    /// The river at hand and the kilowatts its fall would give here. The small mills of a town
+    /// have the best of its villages' streams, and the kilowatts of all they stand on.
     pub river: Option<(ReachId, f32)>,
     /// How its loads get to the market of its town and back.
     pub road: Road,

@@ -314,7 +314,21 @@ fn books(world: &World, setup: &Setup) {
     for p in &world.board().paid { *paid.entry(format!("{:?} to {:?}, {}", p.from, p.to, why_of(&format!("{:?}", p.why)))).or_default() += p.coin.to_f64(); }
     let mut paid: Vec<(String, f64)> = paid.into_iter().collect();
     paid.sort_by(|a, b| b.1.total_cmp(&a.1).then_with(|| a.0.cmp(&b.0)));
-    for (what, coin) in paid.iter().take(24) { println!("    {coin:>14.2}  {what}"); }
+    for (what, coin) in paid.iter().take(48) { println!("    {coin:>14.2}  {what}"); }
+
+    let t = &world.board().treasury;
+    println!("\n  The government in a month, in pounds: {:.0} in its chest, {:.0} owed", t.coin.to_f64(), t.owes.to_f64());
+    for (head, list) in [("took", &t.took), ("spent", &t.spent)] {
+        let mut list: Vec<_> = list.iter().filter(|x| x.1.is_some()).collect();
+        list.sort_by_key(|x| (std::cmp::Reverse(x.1), x.0));
+        for (why, coin) in list.iter().take(8) {
+            // `Bought(WareId(17))` says what was bought.
+            let what = format!("{why:?}");
+            let ware = what.strip_prefix("Bought(WareId(").and_then(|n| n.trim_end_matches(')').parse().ok()).map(WareId::new);
+            let what = ware.map_or(what, |w| format!("bought {}", super::names::ware_name(&setup.facts, w)));
+            println!("    {:>14.2}  {head}, {what}", coin.to_f64());
+        }
+    }
 
     println!("\n  Goods since the first day, by what they weigh: come, gone, there now, in tonnes");
     let mut goods: Vec<(f64, String)> = tally

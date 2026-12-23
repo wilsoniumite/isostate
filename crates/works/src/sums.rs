@@ -116,10 +116,24 @@ pub fn load_t(look: &Look, list: &[(GoodId, f64)]) -> f64 {
 }
 
 /// Tonnes that come and go for one measure of the main product, before anybody knows with
-/// what it will be heated.
-pub fn load_each(look: &Look, recipe: RecipeId) -> f64 {
+/// what it will be heated, at a gate that stands here or there.
+pub fn load_each(look: &Look, town: TownId, at: Spot, recipe: RecipeId) -> f64 {
     let r = &look.facts.recipes[recipe];
-    (load_t(look, &r.makes) + load_t(look, &r.takes)) / r.makes[0].1
+    load_by_town(look, town, at, &r.makes, &r.takes) / r.makes[0].1
+}
+
+/// Of what goes out of a gate and comes in, the tonnes that have to go by the market of the
+/// town. All of it for a works in the town. One that stands among the villages has corn, wood
+/// and wool from the barns round it, and sells to the villages as well as to the town, and
+/// neither of these ever sees the market place (treaty 59).
+pub fn load_by_town(look: &Look, town: TownId, at: Spot, goes: &[(GoodId, f64)], comes: &[(GoodId, f64)]) -> f64 {
+    let Some(t) = look.board.towns.get(town).filter(|t| t.is_out(at)) else { return load_t(look, goes) + load_t(look, comes) };
+    let facts = look.facts;
+    let each = |list: &[(GoodId, f64)], by_town: &dyn Fn(GoodId) -> f64| list.iter().map(|(g, a)| load_t(look, &[(*g, *a)]) * by_town(*g)).sum::<f64>();
+    // What nobody makes grows by itself, on somebody's land.
+    let bought = each(comes, &|g| if facts.find.made_by[g].is_empty() { 0.0 } else { 1.0 });
+    let sold = each(goes, &|g| t.sent_in(&facts.goods[g]));
+    bought + sold
 }
 
 /// Reckons a plant's run afresh, at today's prices, at the pace it has and with the machines
@@ -151,7 +165,7 @@ pub fn reckon(line: &Line, w: &Workplace, look: &Look) -> Option<(RunSum, Option
         let used = |g: GoodId| w.shelf(g).is_some_and(|s| w.shelves[s].need > 0.0);
         let comes: Vec<(GoodId, f64)> = sum.takes.iter().filter(|t| !made(t.0)).copied().collect();
         let goes: Vec<(GoodId, f64)> = facts.recipes[line.recipe].makes.iter().filter(|m| !used(m.0)).copied().collect();
-        let load = load_t(look, &comes) + load_t(look, &goes);
+        let load = load_by_town(look, w.town, w.at, &goes, &comes);
         // The toll is paid by the load to whoever owns the way, and the horse to the farmer.
         put(&mut hands, carter, load * w.road.hours);
         let cart = load * (w.road.hours * cost::wage(look, w.town, carter) + w.road.hire + w.road.toll);

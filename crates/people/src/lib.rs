@@ -127,6 +127,9 @@ pub struct People {
     gone: Vec<(GroupId, Day)>,
     /// People a player wants in a town that does not stand yet.
     awaited: Vec<(Spot, u32)>,
+    /// Land that came under a town which a player founded this morning, and which nobody has
+    /// on the board before tonight. Its people come along tomorrow.
+    later: Vec<passing::Moved>,
     sea: Sea,
     #[serde(skip)]
     kit: Option<Arc<Kit>>,
@@ -226,7 +229,7 @@ fn place_of(groups: &[Group], id: GroupId) -> Option<usize> {
 #[allow(clippy::too_many_arguments)]
 fn hear_in(look: &Look, kit: &Kit, done: &Done, town: &mut Town, trades: &[u32], flows: &[(GroupId, Flow)], ran: &[(GroupId, u32, f64)], found: &[(GroupId, u32, f64)]) -> Tray {
     let mut tray = Tray::new();
-    let Town { id, groups, trades: work, .. } = town;
+    let Town { id, groups, trades: work, shelf, .. } = town;
     for (who, flow) in flows {
         let Some(n) = place_of(groups, *who) else { continue };
         let week = &mut groups[n].week;
@@ -265,6 +268,21 @@ fn hear_in(look: &Look, kit: &Kit, done: &Done, town: &mut Town, trades: &[u32],
     for t in trades {
         let t = &done.trades[*t as usize];
         let ware = look.facts.wares[t.ware];
+        // Between somebody in the town and somebody in a village lies the carrier's round. It is
+        // the villager who pays for it, whether he buys or sells. Of a group with people in
+        // both it is as large a part as lives out there.
+        if let Ware::Good(good) = ware {
+            let [buys, sells] = [t.buyer, t.seller].map(|who| look.board.out_there(who, look.land));
+            let (n, each) = (t.amount.to_f64(), kit::on_a_cart(&look.facts.goods[good]));
+            for (who, tonnes) in [(t.buyer, n * each * buys * (1.0 - sells)), (t.seller, n * each * sells * (1.0 - buys))] {
+                let Party::Group(g) = who else { continue };
+                let Some(at) = place_of(groups, g) else { continue };
+                // Whoever has dug it went to town with it himself, and his hours are in its price.
+                if who == t.seller && groups[at].bench.as_ref().is_some_and(|b| b.digs(good)) { continue; }
+                groups[at].carried_t += tonnes as f32;
+            }
+            if matches!(t.buyer, Party::Group(_)) && let Some(h) = kit.place(good) { shelf.bought(h, n * buys, n * buys * (1.0 - sells)); }
+        }
         if let Party::Group(g) = t.buyer
             && let Some(n) = place_of(groups, g)
         {
@@ -425,16 +443,17 @@ impl Part for People {
         }
 
         self.meet_new_towns(look, &kit, &ages);
-        let mut moved: Vec<(TownId, TownId, f64)> = Vec::new();
+        let mut moved: Vec<passing::Moved> = std::mem::take(&mut self.later);
         for call in &done.calls {
             match call {
                 Call::Opened { owner: Party::Group(id), purse, store } => self.opened(look, &kit, *id, *purse, *store, tray),
                 Call::TownGone { town, into } => self.town_gone(look, *town, *into, tray),
                 Call::District { tract, from: Some(from), to } => {
                     let hands = look.board.tracts.get(*tract).map_or(0.0, |t| t.hands as f64);
-                    match moved.iter_mut().find(|m| m.0 == *from && m.1 == *to) {
-                        Some(m) => m.2 += hands,
-                        None => moved.push((*from, *to, hands)),
+                    let people = look.board.live.get(*tract).map_or(0.0, |l| (l[0] + l[1]) as f64);
+                    match moved.iter_mut().find(|m| m.from == *from && m.to == *to) {
+                        Some(m) => (m.hands, m.people) = (m.hands + hands, m.people + people),
+                        None => moved.push(passing::Moved { from: *from, to: *to, hands, people }),
                     }
                 }
                 Call::Stake { by, purse, town, coin, earns, parts, until, .. } => {
@@ -457,7 +476,9 @@ impl Part for People {
                 _ => {}
             }
         }
-        moved.retain(|m| m.2 > 0.0);
+        moved.retain(|m| m.hands > 0.0 || m.people > 0.0);
+        let known = self.towns.len();
+        self.later = moved.extract_if(.., |m| m.to.index() >= known).collect();
         if !moved.is_empty() {
             self.districts(look, &kit, &moved, tray);
         }
