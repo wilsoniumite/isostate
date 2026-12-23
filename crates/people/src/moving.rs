@@ -123,6 +123,7 @@ pub(crate) fn look_round(ctx: &Ctx, town: &Town, g: &mut Group, out: &mut Out) {
     let rooted = match g.kind.lives {
         LivesOn::Property | LivesOn::Business => ctx.given(&OWNERS_LEAVE),
         LivesOn::Savings => ctx.given(&OLD_LEAVE),
+        LivesOn::Land if g.kind.trade.is_none() => ctx.given(&OWNERS_LEAVE),
         LivesOn::Land | LivesOn::Shopwork | LivesOn::Office => 1.0,
     };
     if let Some((to, pull)) = best {

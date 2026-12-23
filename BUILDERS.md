@@ -121,7 +121,8 @@ of them in `Done`. Purses and stores belong to a town, and a market serves only 
 stores of its own town. A merchant who buys elsewhere keeps a purse and a store there too,
 and moves coin and loads between his own.
 
-Farms are `Party::Farms(town)`: one purse and barn for all farms that sell in a town, while
+Farms are `Party::Farms(town)`: one purse and barn for the farm that hires, in each town, while
+families work a part of every tract for themselves and have what it bears (`OWNGROUND.md`);
 `fields` decides tract by tract. Works belong to firms; firms, farms and banks belong to
 groups through `Terms::Owned`. Something being built has a purse and a yard of its own,
 `Party::Project`. New parties ask for a purse with `BookAct::Open` and can act from the day

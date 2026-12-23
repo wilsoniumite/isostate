@@ -106,10 +106,13 @@ pub(crate) fn week(ctx: &Ctx, town: &Town, g: &mut Group, tray: &mut Tray) {
 
     // Free land. A family with idle hands looks round for some now and then, unless it is too
     // weak to begin.
-    if g.kind.lives == LivesOn::Land && g.body > 0.7 && slack > 0.5 && g.idle_weeks > ctx.given(&LOOKS_FOR_GROUND) as f32
+    // And unless it has nothing to live on until the first corn is ripe out there.
+    let least = (town.bare_goods(ctx) * crate::purse::mouths(g) * ctx.given(&FED_UNTIL)).max(1e-9);
+    let fed = (g.own.food as f64 + g.last_coin.to_f64().max(0.0) / least).min(1.0);
+    if g.kind.lives == LivesOn::Land && g.body > 0.7 && slack > 0.5 && fed > 0.2 && g.idle_weeks > ctx.given(&LOOKS_FOR_GROUND) as f32
         && ctx.luck(g.key, "ground to clear").happens(7.0 / ctx.given(&LOOKS_ROUND_DAYS))
     {
-        tray.call(Call::Claim { by: g.id, town: town.id, hours: (idle * cost::WORK_DAYS) as f32 });
+        tray.call(Call::Claim { by: g.id, town: town.id, hours: (idle * cost::WORK_DAYS * fed) as f32 });
     }
 }
 

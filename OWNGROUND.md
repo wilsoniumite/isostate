@@ -1,89 +1,80 @@
 # Ground of one's own
 
-How families live from land they hold, beside the farm that hires. Pages 8, 9, 10, 14 and 15 ask
-for it; this says how it is built. Decided on 23 December 2026. What is a guess carries a †.
+How families live from land they hold, beside the farm that hires. Pages 8, 9, 10, 14 and 15 ask for it.
+The numbers come from `comparison/reading/holdings.md` or are guesses (†).
 
 ## Who holds what, and where it is written
 
-- **The land's book** goes on saying `Party::Farms(town)` for every field: *the farmers who sell in
-  this town*, great and small. A line for each family in each tract would be millions of lines.
-- **Each tract** has one number more, in `fields`: the share of its farmed ground that families
-  hold (`Farm::own`). The rest belongs to the great farm, which hires. A common that is open by law
-  is for families to nine tenths†.
-- **Each town** has a list of who holds the families' part (`Held`): group, hectares, how many of them
-  are its own, cows on the common, and how well it has kept its ground. A group is some hundred
-  families, so this is some forty rows a town.
-- **The books** have the rent: one lease for each group, from it to the farms' purse, for the
-  hectares that are not its own. That purse pays landlords and part owners as before. Whoever cleared
-  a piece owns it and pays nobody.
+- **The land's book** says `Party::Farms(town)` for every field: *the farmers who sell in this town*,
+  great and small. Families in each tract would be millions of lines.
+- **Each tract** has one number, `Farm::own`: the part of its fields and grass that families hold. The
+  rest belongs to the great farm, which hires. A common has rights: four fifths by holdings, one fifth is
+  waste, open to all who live beside it.
+- **Each town** has a list (`Held`): for each group its hectares, how many are its own, its part of the
+  beasts, how well it keeps its ground, what it still has to clear. Some hundred rows.
+- **The books** have one lease for each group, to the farms' purse. That purse pays landlords and those
+  who own the great farm: households of business and property. Its hands have their wage and no part of it.
 
 ## The year on it
 
-`fields` grows everything for both sides with the same soil, course, weather and beasts. Only what
-has to be done and what comes in is divided, by `own`.
+`fields` grows everything once, with one soil, plan and weather. Only what has to be done and what comes
+in is divided by `own`.
 
-- **Hours.** A family's hours are used where the next one brings most: hire, bench, own ground, rest.
-  `fields` posts for each group how many hours its ground asks for in the coming weeks and what each
-  further one bears (`Board::holdings`). The group (`people`) gives as many as bear more than rest,
-  and stands on the hiring day with those same hours, at what they bear at home. So nobody works for
-  less than their own field brings, and a dear harvest wage still draws them.
-- **Neighbours** help each other: hours of all families of a town go to what is most pressing. Who has
-  given less than his ground asked for gets as much less of what it bears (`Held::care`).
-- **Teams** are the great farm's. What they eat and wear for families is a debt, paid in corn at the
-  threshing.
-- **The harvest** goes into the family's own store. Wheat and rye are ground at home by hand. It eats
-  from there first and buys only what is lacking. What is more than it needs until the next harvest it
-  brings to market, a part each week; more if it owes rent.
-- **Hay, straw and the beasts' corn** stay in the family's ricks and are never entered, like grass.
+- **Hours.** `fields` tells each group how many hours its ground wants this week and what an hour bears
+  (`Board::holdings`). `people` gives as many as bear more than rest, the hours between meals first, and
+  offers the others for hire at what they bear at home.
+- **Neighbours** help each other. Who gave less than his ground asked gets as much less of what it bears.
+- **Teams** are the great farm's; what they eat for families is owed, and paid in corn at the threshing.
+- **The harvest** goes into the family's own store. Wheat and rye are ground at home. They eat from
+  there first, buy what is lacking, and sell a part each week of what will be left over at the next
+  harvest. Whoever lives from a field sows his bread first.
+- **Hay, straw and the pig's corn** never leave the yard and are never entered.
 
-## What moves ground from one to the other
+## Who gets the ground
 
-On the tract's own day, once a year: what could each side pay for this ground?
+On the tract's own day, once a year: what could each side pay for it?
 
-    family more than great farm = hand hours × (wage × (1 + watching) − what the family's hour brings elsewhere)
-                                  − what its teams and machines cost it more
+    families more = hours × (wage × (1 + watching ⅛†) − what their hour brings elsewhere × (1 + ⅕))
+                    − ½† of what teams and machines cost
 
-The great farm pays somebody to watch hired hands (an eighth of the wage†). A small farm has a team
-or a machine for a few days only, and pays half as much more† for each hour of it. So families hold on when hands are idle, on hills,
-with cows and gardens; the great farm grows on plains, when wages are good elsewhere, and above all
-when machines do most of the work. `own` goes a sixth† of the way each year. A family that cannot keep
-all it holds with its own hands gives up the rest. One with hands to spare asks for some. That is how
-a family farm becomes a great one and back: the ground passes to the side that hires, not the name.
+A small farm needs a fifth more hours and has a team for a few days only; a great one must watch its hands.
+So ground goes to families while hands are idle, on hills and with cows; to the great farm on plains, where
+wages are good elsewhere, and when machines do the work. A sixth† of the leases end each year. A family
+that cannot keep its ground lets some go; one with idle hands asks for some.
 
 ## What happens at
 
-- **A death:** the part of those who died goes to the generation thirty years younger, as coin and
-  shares do (`Call::Ground`). The young have none until then, or ask for ground that is free.
-- **A move:** those who go leave their ground to those of the group who stay. When a tract changes
-  market, its families' part goes along with its people.
-- **A bad year:** they eat, then sell less; hire out more, since their field asks for fewer hours;
-  the rent is let down to what the ground leaves; then they sell ground of their own to whoever in
-  the town has coin, and rent it back. Ground for which nobody works goes back to the farm.
-- **An enclosure:** the cows' right ends. Landlords have seven tenths of the common (as before); the
-  rest becomes the families' own, by the cows they had there.
-- **Free land:** a group with idle hands and too little ground asks for wild ground its people have
-  heard of: near their own fields or, while their town has none left worth the way, in another town's
-  country (`moving`). `Call::Claim`; `fields` picks the tract that would feed them best, not the one
-  that would sell best. The clearing is theirs to do, in slack weeks. Nobody has a market out there
-  at first: they live from it, sell what bears the way, and when some hundreds live there `towns`
-  founds a post.
+- **A death:** that part goes to the generation thirty years younger (`Call::Ground`).
+- **A move:** those who go leave it to those of the group who stay. When a tract changes market its
+  families' part goes with it.
+- **A bad year:** they hire out more; the rent is let down; the hungry sell ground of their own to households
+  with coin and rent it back; who owes for three quarters and has nothing to sell loses a part.
+- **An enclosure:** landlords have seven tenths of the common, the families the rest for their cows.
+- **Free land:** a group with idle hands and food for half a year asks for wild ground (`Call::Claim`).
+  `fields` picks where an hour feeds them best, near rather than far. A hectare of forest takes 420 hours
+  now and 450 for the stumps nine years on, one of grass 130. It is theirs, and nobody pays more rent
+  than that work is worth while there is enough of it. Houses follow, and in time a post.
+
+## Farms that need hands, and hands that need work
+
+What kept them apart, and is mended: the farm spent its coin on hedges in spring; the hungry asked the more
+for an hour the dearer bread was; idle people waited for a wage at which nobody was hired any more; rye
+fed nobody without a mill; and a farm with full ricks and an empty purse could not pay. Now it pays in corn
+(`fields/hands.rs`, `Board::in_corn`).
 
 ## The first day
 
-By reason: the same comparison, with an hour elsewhere worth what a labourer earns times the chance
-of a place. So plains near towns are great farms and hills are not. Among families by age, since
-ground comes with marriage and with the death of parents (from 20 to 40). Smiths and weavers of
-the villages have a garden, a twentieth of a hectare a head†. Cows on the common belong to all who live
-beside it. Part of what is held is owned: what does not belong to landlords, by `LET_SHARE`.
-Stated without a reason: that chance of a place, 0.7†.
+The same comparison for each tract, with a chance of 0.85† of a place elsewhere. Of the people on the land 35
+in a hundred live from a farm (`LivesOn::Land` with no trade), the others from hire. Among each, ground
+comes between twenty and forty. A home of the first kind has some five hectares, one of the second about
+one or a garden. `LET_SHARE` of it is let.
 
 ## What it costs
 
-A tract's day: one blend of thirteen numbers, some two hundredths of a millisecond in all threads
-together for a thousand tracts. A town's day: one pass over forty rows. Goods are entered once a week for each
-group, milk each day. No tract is ever multiplied by a group.
+A tract: thirteen numbers blended. A town: a pass over its list. Goods are entered once a week, milk each
+day. No tract is ever multiplied by a group.
 
 ## What it leaves out
 
-All families of a group hold alike: rich and poor smallholders of one age are not told apart. Families do not hire each other
-and do not own teams. Both would be a kind of `Group` more, not another design.
+Families of one group hold alike. They do not hire each other and own no teams. A farm hand who comes to
+enough ground is still called one.

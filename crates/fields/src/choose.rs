@@ -630,9 +630,12 @@ impl Eye<'_> {
                     if from == COMMON && (common_open || to == IDLE) { continue; }
                     if wild && busy { continue; }
                     let gives = match from { WILD | IDLE | COMMON => 0.0, _ => margin(&*g, from) };
-                    let hours = self.work_to_turn(from, to, thick, timber);
+                    let hours = self.work_to_turn(from, to, thick);
+                    // What the logs bring is reckoned after the felling, and only some of them are
+                    // worth the cart. The stumps come later.
                     let logs = if wild { timber * r.stump.max(0.0) } else { 0.0 };
-                    let asks = (hours * gate.hour[OTHER] - logs).max(0.0) * self.patience;
+                    let stumps = if wild && to != IDLE { thick * self.look.given(&cost::given::CLEAR_STUMPS) * maths::discount(self.patience, self.look.given(&cost::given::STUMPS_ROT)) } else { 0.0 };
+                    let asks = ((hours + stumps) * gate.hour[OTHER] - logs).max(0.0) * self.patience;
                     let gain = gets - gives - asks;
                     if gain > 0.0 && best.is_none_or(|b| gain > b.0) { best = Some((gain, from, to, hours)); }
                 }
@@ -666,18 +669,16 @@ impl Eye<'_> {
     }
 
     /// Hours to make a hectare ready for another use, beyond a year's ordinary work.
-    fn work_to_turn(&self, from: usize, to: usize, thick: f64, timber: f64) -> f64 {
+    fn work_to_turn(&self, from: usize, to: usize, thick: f64) -> f64 {
         let g = |x: &Given| self.look.given(x);
         let open = match from {
-            WILD => g(&BREAK_HOURS),
-            IDLE => g(&BREAK_HOURS) * 0.5,
+            WILD | IDLE | WOOD if to != IDLE => held::clears(self.look, thick as f32)[0] as f64,
             // Hedges and ditches round what was open to all.
             COMMON => g(&HEDGE_HOURS),
             _ => 0.0,
         };
-        let trees = if matches!(from, WILD | IDLE | WOOD) && to != IDLE { timber * g(&FELL_HOURS) + thick * g(&STUMP_HOURS) } else { 0.0 };
         let sets = match to { PLANTED => g(&PLANT_HOURS), ORCHARD => g(&BREAK_HOURS), IDLE => 0.0, _ => 15.0 };
-        open + trees + sets
+        open + sets
     }
 
     /// How many beasts of which kinds.
@@ -685,9 +686,10 @@ impl Eye<'_> {
         let live = &self.f.lives[self.i];
         // Where everybody may send his beasts nobody sends fewer to spare the grass. They go
         // on until a beast more brings no more than it costs, which is twice as many as one
-        // owner would keep who has the whole of it to himself (Gordon 1954).
+        // owner would keep who has the whole of it to himself (Gordon 1954). So it is on the waste.
+        // On the rest of a common the beasts are counted, and each belongs to a holding.
         let claim = &r.uses[PASTURE];
-        let crowd = if gate.tf.common_open { (2.0 * (1.0 - claim.cost / claim.gross.max(1e-6))).clamp(1.0, 2.0) } else { 1.0 };
+        let crowd = if gate.tf.common_open { 1.0 + self.look.given(&WASTE) * ((2.0 * (1.0 - claim.cost / claim.gross.max(1e-6))).clamp(1.0, 2.0) - 1.0) } else { 1.0 };
         let turf = (0.35 + 0.65 * live.turf) as f64;
         let ha = (g[PASTURE] as f64 + g[COMMON] as f64 * crowd + 0.2 * g[PLOUGH] as f64 + 0.3 * g[MEADOW] as f64) * turf;
         let mut n = 0;

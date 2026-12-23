@@ -177,10 +177,9 @@ base::givens! { pub GIVENS:
     BRANCHES_T = 0.15, "t/m3", Unchecked, "";
     /// Bark that is worth stripping from it.
     BARK_T = 0.02, "t/m3", Unchecked, "only some of the trees are oak or spruce";
-    /// Hours to grub the stumps out of a hectare.
-    STUMP_HOURS = 500.0, "h/ha", Unchecked, "settlers in Ontario cleared about an acre and a half a man and winter";
-    /// Hours to break a hectare of wild ground, beyond a year's ordinary ploughing.
-    BREAK_HOURS = 150.0, "h/ha", Unchecked, "stones, scrub and the first turning of the sod";
+    /// Hours to dig a hectare over for an orchard, beyond a year's ordinary ploughing. What wild
+    /// ground takes stands in `cost`.
+    BREAK_HOURS = 150.0, "h/ha", Unchecked, "stones and roots, spade deep";
     /// Hours to hedge and ditch a hectare that was common.
     HEDGE_HOURS = 90.0, "h/ha", Unchecked, "";
     /// Hours to plant a hectare with trees and keep them until they stand.
@@ -291,14 +290,17 @@ base::givens! { pub GIVENS:
     LEASES_END = 0.17, "a year", Chosen, "a guess: from a third in open country, let from year to year, to a tenth on great estates";
     /// The part of an open common that is grazed by the beasts of families.
     COMMON_TO_ALL = 0.9, "share", Chosen, "a guess: farms had rights there too";
+    /// The part of a common that is waste and open to everybody's beasts. On the rest each holding
+    /// has a right to so many and no more.
+    WASTE = 0.2, "share", Read, "3.8 of the 19.5 parts in a hundred of England's land that had any common right, 1725 to 1774 (comparison/reading/holdings.md)";
+    /// What those who live from hire on the land hold on the first day beside those who have a farm.
+    SOME_GROUND = 0.15, "ratio", Read, "20 in a hundred have some ground and too little, 45 a garden or nothing: about a third of them with half of what is enough (the same page)";
     /// Ground behind the house of a smith or weaver in a village, for each head.
     GARDEN_HA = 0.05, "ha", Chosen, "a guess: half an acre to a cottage of four or five";
     /// Hectares below which nobody goes out to clear wild ground.
     A_CLAIM_HA = 2.0, "ha", Chosen, "a guess: what two people can break in a winter or two";
     /// Kilometres to the market at which wild ground is worth about a third of the same next to it.
     HEARD_OF_KM = 40.0, "km", Chosen, "a guess: two days there and back";
-    /// Hours to fell the trees of a hectare that are burnt where they lie.
-    FELL_BY_HAND = 200.0, "h/ha", Unchecked, "from memory: an axeman of Ontario felled an acre in about eight days";
     /// Days over which it shows how well somebody keeps his ground.
     CARE_DAYS = 120.0, "days", Chosen, "a guess: a season";
     /// The part of its ground that a family lets go in a week that did nothing of what it asked for.

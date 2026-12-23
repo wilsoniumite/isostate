@@ -75,6 +75,8 @@ fn settle(f: &mut Fields, look: &Look, v: Verdict, tray: &mut Tray) {
         w.rows[0] += ha;
     }
     if v.cleared > 0.0 { clear(f, i, v.cleared, holds); }
+    f.farms[i].stumps += v.cleared * look.given(&cost::given::CLEAR_STUMPS) as f32;
+    crate::held::stumps(f, look, i);
     let won: f32 = v.turns.iter().filter(|t| t.0 == WILD).map(|t| t.2).sum();
     if let Some(t) = f.towns.get_mut(holds.index()) {
         let all = t.backlog + v.hours;
@@ -349,6 +351,7 @@ pub(crate) fn split(f: &mut Fields, look: &Look, tract: TractId, into: &[TractId
             drained: old.drained * part,
             watered: old.watered * part,
             stepped: old.stepped * part,
+            stumps: old.stumps * part,
             digging: false,
             feeds: old.feeds.map(|x| x * part),
             ..old

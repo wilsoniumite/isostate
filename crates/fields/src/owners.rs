@@ -1,10 +1,10 @@
 //! Who owns the farms and the ground, and what each gets (design pages 11 and 14).
 //!
-//! The farms of a town belong to the people who live on the land there, by parts. Some of
-//! the ground belongs to landlords: they have a lease each, over so many of the town's
-//! hectares, and are paid what a hectare leaves. Ground won from the wild belongs to
-//! whoever lives there and works it, so at the frontier nobody pays rent and in the old
-//! country many do. When a common is fenced it goes to the landlords.
+//! The great farm of a town belongs by parts to those there who live from a business or from
+//! rents. Some of the ground belongs to landlords: they have a lease each, over so many of the
+//! town's hectares, and are paid what a hectare leaves. Ground that a family has won from the
+//! wild is its own ([`crate::held`]), so at the frontier hardly anybody pays rent and in the old
+//! country many do. When a common is fenced most of it goes to the landlords.
 //!
 //! A lease runs for some years. Before it is over the ground is let afresh on the town's
 //! market for farmland, where everybody can see what a field pays. A landlord is no actor of
@@ -242,11 +242,15 @@ pub fn let_afresh(look: &Look, town: TownId, trade: &TradeDone, out: &mut Tray) 
     out.book(who, TAG_DEAL, if left * 100 <= old.m2 { BookAct::End { deal: old.id } } else { BookAct::Alter { deal: old.id, terms: old.over(left), until: old.until } });
 }
 
-/// Gives so many parts of the farms to those who live on the land here, by heads.
+/// Gives so many parts of the great farm to those who live from a business or from rents here, by
+/// heads: the farmer who took the lease and whoever put coin into it. Most who work on it have no
+/// part of it. They have their wage, and what their own ground bears (`crate::held`).
 fn share_farms(look: &Look, town: TownId, tf: &mut TownFarm, purse: PurseId, parts: f64, out: &mut Tray) {
     let who = Party::Farms(town);
-    let mut owners = groups(look, town, LivesOn::Land);
-    if owners.is_empty() { owners = groups(look, town, LivesOn::Property); }
+    let mut owners = groups(look, town, LivesOn::Business);
+    owners.extend(groups(look, town, LivesOn::Property));
+    // On new land there is nobody of the kind, and it belongs to those who began it.
+    if owners.is_empty() { owners = groups(look, town, LivesOn::Land); }
     let weights: Vec<f64> = owners.iter().map(|o| o.2).collect();
     for ((group, to_purse, _), n) in owners.iter().zip(share_out(parts.round() as i64, &weights)) {
         if n <= 0 { continue; }

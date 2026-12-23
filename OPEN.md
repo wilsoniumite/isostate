@@ -27,6 +27,8 @@ each in the code first: some were done by their owner in the same hour.
 
 ## Known to be weak
 
+* **ground of one's own** (`OWNGROUND.md`): (a) Inherited land does not run out by family: all of a group hold alike, and a farm hand's group that has come to enough ground is still called farm hands. (b) A craftsman or labourer who starves beside free land takes up the land only by changing trade, which takes months; on new land those are the hungry, and farm families are not. (c) Rent of a family's ground follows one figure for the whole town (`leaves_m2`) and not the goodness of its tracts. (d) What families burn is still bought: they should cut their own firewood on common and waste. (e) They own no teams, so nobody has a cow and an ox of his own to sell in a bad year. (f) Councils tax the great farm by what its ground should leave; with little coin about, that is more than it takes in (seen in 1751: £300 to £700 a month from a purse that took £300). (g) Farm people have about one hectare of fields a head where England had two, so most of their hours stay idle however the ground is held. That is for the plan of the first day.
+
 What each mender said of their own work, before anything had been run. Check in the code first.
 
 **facts and matter**

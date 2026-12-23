@@ -209,6 +209,8 @@ pub struct Farm {
     pub sells_since: Day,
     /// Pounds a hectare that the next best market would leave, and which it is.
     pub beside: Option<(TownId, f32)>,
+    /// Hours that the stumps on it will take, when they have rotted.
+    pub stumps: f32,
     /// The part of its fields and grass that families hold and work for themselves
     /// ([`crate::held`]).
     pub own: f32,
