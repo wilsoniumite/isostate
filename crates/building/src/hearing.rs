@@ -313,7 +313,7 @@ impl Building {
         }
         let Some(kind) = look.facts.way_kinds.get(line.kind) else { return };
         // Nobody comes to a tram by train: it has no station, and begins in the market place.
-        if crate::trams::is_tram(kind) && matches!(p.plan.for_whom, Party::Council(_)) {
+        if crate::trams::is_tram(kind) && matches!(p.plan.for_whom, Party::Council(_) | Party::State) {
             let links = if p.links.is_empty() { vec![link] } else { p.links.clone() };
             return self.tram_opened(look, p.town, links);
         }

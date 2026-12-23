@@ -175,7 +175,10 @@ pub fn day(f: &mut Fields, look: &Look, sky: &Sky, tray: &mut Tray) {
         let usual = lay.drains.usual[i];
         let r = &look.land.reaches[ReachId(i as u32)];
         if usual <= 0.0 || r.tidal { continue; }
-        let now = ground + (1.0 - ground) * water[i] / usual;
+        // What comes from beyond the region comes as in a usual year: nobody here knows its sky.
+        let mean = r.flow.iter().map(|f| *f as f64).sum::<f64>() / 12.0;
+        let from_here = (usual / 1000.0 / 86_400.0 / mean.max(1e-6)).min(1.0);
+        let now = ground + (1.0 - ground) * (from_here * water[i] / usual + 1.0 - from_here);
         let days = 1.0 + maths::sqrt(lay.drains.km2[i] as f64) / look.given(&RISES_KM);
         f.runs[i] += ((now - f.runs[i] as f64) / days.max(1.0)) as f32;
         rise[i] = (over_the_bank(look, r, f.runs[i] as f64) * (1.0 + look.given(&PUSHED_ON) * walled[i] as f64)) as f32;

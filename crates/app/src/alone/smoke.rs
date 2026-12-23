@@ -329,7 +329,7 @@ fn a_net() -> Result<String, String> {
     if joined <= 0.0 { return Err(format!("it lies before {:.0} homes, and none is joined to it", line.homes)); }
     if joined > line.reach[0].max(line.reach[1]) { return Err(format!("{:.0} in a hundred homes are joined, and it lies before {:?} of them", joined * 100.0, line.reach)); }
     let all = world.land().streets.iter().filter(|(_, s)| s.town == town && s.gone.is_none()).count();
-    Ok(format!("a plan for {planned} streets; {} and then {} of {all} streets, {:.1} km, before {:.0} homes; {:.1}% of all homes joined after three months", first.0.len(), line.streets.len(), line.metres / 1000.0, line.homes, joined * 100.0))
+    Ok(format!("a plan for {planned} streets; {} and then {} of {all} streets, {:.1} km, before {:.0} homes; {:.3}% of all homes joined after three months", first.0.len(), line.streets.len(), line.metres / 1000.0, line.homes, joined * 100.0))
 }
 
 /// With rain that comes in bursts and beds that hold little, some river has to come over its banks.
