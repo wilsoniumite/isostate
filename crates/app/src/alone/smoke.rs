@@ -17,7 +17,7 @@ use super::planet::fine;
 use crate::carried;
 use crate::pace::now;
 use base::*;
-use board::{Beginning, Start};
+use board::{Beginning, Edit, EditWhat, Start};
 use draw::Painter;
 use game::{Game, Player};
 use planet::{Planet, Region, Settings};
@@ -36,6 +36,8 @@ pub static ALL: &[Smoke] = &[
     Smoke { name: "a region begins half settled and lives", run: || lives(Start::HalfSettled) },
     Smoke { name: "a region begins settled and lives", run: || lives(Start::Settled) },
     Smoke { name: "a region begins on new land and lives", run: || lives(Start::NewLand) },
+    Smoke { name: "a lamp and its current, a telephone and its line are thought of as one", run: together },
+    Smoke { name: "work that the law keeps for people is done by nobody else", run: kept_work },
     Smoke { name: "a world put away in the middle of a year goes on the same", run: put_away },
     Smoke { name: "a game saved, closed and opened goes on the same", run: saved },
     Smoke { name: "one thread and eight live the same history", run: threads },
@@ -232,6 +234,62 @@ fn lives(start: Start) -> Result<String, String> {
     live(&mut world, DAYS, &setup)?;
     if world.board().towns_alive().next().is_none() { return Err("no town stands".to_string()); }
     Ok(format!("{} towns, until {}", world.board().towns_alive().count(), written(world.today())))
+}
+
+/// Tells the largest town all that history knew by some year.
+fn taught(world: &mut World, year: i32, setup: &Setup) -> Result<TownId, String> {
+    let town = world.board().towns_alive().max_by_key(|(_, t)| t.people).map(|t| t.0).ok_or("no town stands")?;
+    let day = world.today();
+    let ideas = setup.facts.ideas.iter().filter(|(_, i)| i.year <= year && i.year > calendar::FIRST_YEAR);
+    let edits: Vec<Edit> = ideas.map(|(idea, _)| Edit { day, what: EditWhat::Teach { town, idea }, off: false }).collect();
+    world.day(&edits).map_err(|why| why_stopped(&why, setup, world.board()))?;
+    Ok(town)
+}
+
+/// In a town that has only just heard of them nobody sells a lamp, a telephone or a set, and nobody
+/// the current, the line or the broadcast. Homes have to want the first for all that, and whoever
+/// thinks of founding the second has to see them. Whether it pays is not asked.
+fn together() -> Result<String, String> {
+    let setup = &common()?.setup;
+    let mut world = begun(setup)?;
+    live(&mut world, 10, setup)?;
+    let town = taught(&mut world, 1925, setup)?;
+    // Once round the week, so that every shop has looked at what is new.
+    live(&mut world, 21, setup)?;
+    let mut said = Vec::new();
+    for (thing, runs_on) in [("filament_lamp", "electricity"), ("telephone", "telephone_net"), ("radio", "broadcasting")] {
+        let (Some(thing_id), Some(on)) = (setup.facts.good(thing), setup.facts.good(runs_on)) else { continue };
+        let homes = world.board().wishes(town).iter().filter(|w| w.good == thing_id).map(|w| w.steps.iter().map(|s| s.many).fold(0.0, f32::max)).fold(0.0, f32::max);
+        if homes <= 0.0 { return Err(format!("no home would have a {thing} at any price, because nobody sells {runs_on}")); }
+        let founder = world.first(town, on);
+        if !founder.iter().any(|l| l.contains("for the sake of")) { return Err(format!("whoever thinks of being the first with {runs_on} sees nobody who would use it\n{}", founder.join("\n"))); }
+        said.push(format!("{homes:.0} for a {thing}"));
+    }
+    Ok(said.join(", "))
+}
+
+/// With all that is ever known a machine or a model does a part of a clerk's hour. Under the law
+/// that keeps it for people hands do all of it, and after the law is gone the machine is back.
+fn kept_work() -> Result<String, String> {
+    use facts::Task;
+    let setup = &common()?.setup;
+    let mut world = begun(setup)?;
+    live(&mut world, 10, setup)?;
+    let town = taught(&mut world, i32::MAX, setup)?;
+    live(&mut world, 1, setup)?;
+    let (Some(clerk), Some(law)) = (setup.facts.trade("clerk"), setup.facts.find.law.get("kept_work").copied()) else { return Ok("there is no such law".to_string()) };
+    let answers = setup.facts.laws[law].answers.iter().map(|a| a.name.as_str());
+    let at = |name: &str| answers.clone().position(|a| a == name).map(|a| a as u8).ok_or(format!("the law has no answer \"{name}\""));
+    let (free, named) = (at("none")?, at("named_tasks")?);
+    let mut hands = Vec::new();
+    for answer in [free, named, free] {
+        let edit = Edit { day: world.today(), what: EditWhat::Law { law, answer }, off: false };
+        world.day(&[edit]).map_err(|why| why_stopped(&why, setup, world.board()))?;
+        live(&mut world, 1, setup)?;
+        hands.push(world.an_hour(town, clerk, Task::Clerking).1);
+    }
+    let said = format!("hands in a clerk's hour: {:.2} freely, {:.2} under the law, {:.2} after it", hands[0], hands[1], hands[2]);
+    if hands[0] < 0.99 && hands[1] > 0.999 && hands[2] < 0.99 { Ok(said) } else { Err(said) }
 }
 
 /// One world lives on, and a copy that was put away and read back lives beside it. The day is

@@ -34,7 +34,8 @@ iso-run matter: works the facts out into goods and recipes and says what it foun
   --who            by whom each way of making could ever be run: homes, small diggings, mines,
                    works, farm yards, councils, or nobody. By the rules that the parts of the
                    economy go by themselves
-  --hangs-on       for each ore and each crop, the goods that a land without it goes without
+  --hangs-on       what a land goes without: whole kinds of land by their weather, two things
+                   lacking at once, and each ore and each crop by itself
   --as-if-written  supposes that every good which is named and has no entry lies about for
                    the taking, so that a ring in the facts is not taken for a gap in them
   --strict         fails if a good cannot be made, a recipe is out of balance, or an idea
@@ -130,6 +131,8 @@ fn found(facts: &Catalogue, report: &Report, all: bool) {
 /// not one of the great ores, mostly hides a second way that nobody wrote down.
 fn hanging(facts: &Catalogue) {
     let (ores, crops): (Vec<OreId>, Vec<CropId>) = (facts.ores.ids().collect(), facts.crops.ids().collect());
+    climates(facts, &ores, &crops);
+    pairs(facts, &ores, &crops);
     let without_ore = ores.iter().map(|ore| (facts.ores[*ore].name.clone(), ores.iter().copied().filter(|o| o != ore).collect::<Vec<_>>(), crops.clone()));
     let without_crop = crops.iter().map(|crop| (facts.crops[*crop].name.clone(), ores.clone(), crops.iter().copied().filter(|c| c != crop).collect::<Vec<_>>()));
     let mut found: Vec<(String, Vec<String>)> = without_ore
@@ -139,6 +142,81 @@ fn hanging(facts: &Catalogue) {
     found.sort_by(|a, b| b.1.len().cmp(&a.1.len()).then_with(|| a.0.cmp(&b.0)));
     println!("What a land goes without that has everything but this");
     for (name, goods) in found.iter().filter(|(_, goods)| !goods.is_empty()) { println!("  {name:<18} {:>3}: {}", goods.len(), goods.join(", ")); }
+}
+
+/// A kind of land: degrees of its coldest and warmest month, and millimetres of rain in a year.
+const LANDS: [(&str, [f64; 2], f64); 7] = [
+    ("cold and wet", [-12.0, 15.0], 700.0),
+    ("cool and wet", [2.0, 16.0], 800.0),
+    ("dry summers", [8.0, 25.0], 500.0),
+    ("warm and wet", [8.0, 28.0], 1300.0),
+    ("hot and wet", [24.0, 28.0], 2200.0),
+    ("hot and dry", [14.0, 33.0], 80.0),
+    ("cold and dry", [-10.0, 22.0], 150.0),
+];
+
+/// What whole kinds of land go without that have every bed of ore but those that weather makes in
+/// another climate. Rubber and bauxite both want it hot and wet, so a cool land lacks both, and
+/// nobody who takes away one thing at a time would see what that costs it.
+fn climates(facts: &Catalogue, ores: &[OreId], crops: &[CropId]) {
+    use facts::raw::Origin;
+    println!("What whole kinds of land go without that have every ore a land of their kind can have");
+    for (name, [coldest, warmest], rain) in LANDS {
+        // Whoever grows there, dug channels counted in: water can be led to a dry field.
+        let grows = |c: &CropId| {
+            let l = &facts.crops[*c].limits;
+            let within = |x: f64, of: [f64; 2]| of == [0.0, 0.0] || (x >= of[0] && x <= of[1]);
+            within(coldest, l.coldest_month_c) && within(warmest, l.warmest_month_c)
+        };
+        let formed = |o: &OreId| facts.ores[*o].formed.iter().any(|f| match f.origin {
+            Origin::TropicalSoil => coldest > 15.0 && rain > 1000.0,
+            Origin::DrySaltLake | Origin::DesertCoast => rain < 600.0,
+            _ => true,
+        });
+        let (grown, dug): (Vec<CropId>, Vec<OreId>) = (crops.iter().copied().filter(grows).collect(), ores.iter().copied().filter(formed).collect());
+        // What is only the crop or the ore itself says nothing.
+        let lost: Vec<String> = matter::never_made(facts, &dug, &grown).into_iter().map(|(g, _)| facts.goods[g].name.clone()).collect();
+        println!("  {name:<14} {:>2} crops, {:>2} ores; without {:>3}: {}", grown.len(), dug.len(), lost.len(), lost.join(", "));
+    }
+    println!();
+}
+
+/// Two things that a land can do without one at a time and not both at once.
+fn pairs(facts: &Catalogue, ores: &[OreId], crops: &[CropId]) {
+    #[derive(Clone, Copy, PartialEq)]
+    enum Of { Ore(OreId), Crop(CropId) }
+    let all: Vec<Of> = ores.iter().map(|o| Of::Ore(*o)).chain(crops.iter().map(|c| Of::Crop(*c))).collect();
+    let name = |x: Of| match x { Of::Ore(o) => facts.ores[o].name.clone(), Of::Crop(c) => facts.crops[c].name.clone() };
+    let lost = |without: &[Of]| -> std::collections::BTreeSet<GoodId> {
+        let ores: Vec<OreId> = ores.iter().copied().filter(|o| !without.contains(&Of::Ore(*o))).collect();
+        let crops: Vec<CropId> = crops.iter().copied().filter(|c| !without.contains(&Of::Crop(*c))).collect();
+        matter::never_made(facts, &ores, &crops).into_iter().map(|x| x.0).collect()
+    };
+    let alone: Vec<_> = all.iter().map(|x| lost(&[*x])).collect();
+    let mut found: Vec<(usize, String)> = Vec::new();
+    // Each core takes some of the first of the two.
+    let cores = std::thread::available_parallelism().map_or(1, |n| n.get()).min(16);
+    std::thread::scope(|s| {
+        let parts: Vec<_> = (0..cores).map(|core| {
+            let (all, alone, lost, name) = (&all, &alone, &lost, &name);
+            s.spawn(move || {
+                let mut mine = Vec::new();
+                for i in (core..all.len()).step_by(cores) {
+                    for j in i + 1..all.len() {
+                        let both = lost(&[all[i], all[j]]);
+                        let more: Vec<String> = both.iter().filter(|g| !alone[i].contains(g) && !alone[j].contains(g)).map(|g| facts.goods[*g].name.clone()).collect();
+                        if !more.is_empty() { mine.push((more.len(), format!("{} and {}: {}", name(all[i]), name(all[j]), more.join(", ")))); }
+                    }
+                }
+                mine
+            })
+        }).collect();
+        for p in parts { found.extend(p.join().unwrap_or_default()); }
+    });
+    found.sort_by(|a, b| b.0.cmp(&a.0).then_with(|| a.1.cmp(&b.1)));
+    println!("Two things a land can do without singly, and not both: {} pairs", found.len());
+    for (n, line) in found.iter().take(40) { println!("  {n:>3}: {line}"); }
+    println!();
 }
 
 fn too_late(found: &matter::FirstHad, late: i32) {

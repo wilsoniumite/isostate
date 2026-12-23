@@ -209,6 +209,12 @@ impl World {
     pub fn givens(&self) -> &Givens { &self.givens }
     /// How its markets lie, for whoever tries the world without a picture.
     pub fn tally(&self) -> Tally { self.parts.towns.tally(&look!(self)) }
+    /// Pounds for an hour of a kind of work in a town, done as it is cheapest there and as the law
+    /// allows, and how much of that hour is still done by hands.
+    pub fn an_hour(&self, town: TownId, trade: TradeId, task: facts::Task) -> (f64, f64) {
+        let hour = cost::hour(&look!(self), town, trade, task, self.givens.get(&cost::WAITING));
+        (hour.cost, hour.hands)
+    }
     /// What somebody in a town would come to who thought of being the first to make a good there.
     pub fn first(&self, town: TownId, good: GoodId) -> Vec<String> { self.parts.works.first(&look!(self), town, good) }
     /// Asks the part it belongs to. Where several have something to say of a thing, what
