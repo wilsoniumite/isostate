@@ -73,15 +73,3 @@ fn short(table: &mut Table) {
         }
     }
 }
-
-pub fn same(a: &Settings, b: &Settings) -> bool {
-    a.language == b.language
-        && a.full_screen == b.full_screen
-        && a.quality == b.quality
-        && a.at_most == b.at_most
-        && a.hills == b.hills
-        && a.text == b.text
-        && a.loud == b.loud
-        && a.news == b.news
-        && a.keys == b.keys
-}

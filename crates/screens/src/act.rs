@@ -18,9 +18,11 @@ pub enum Act {
     NewPlanet, MakePlanet, StopMaking, KeepPlanet(String), OpenPlanet(PathBuf), DeletePlanet(PathBuf), PlanetSetting { knob: usize, to: f64 }, PlanetAge(Option<usize>), PlanetLayer(usize), PlanetFlat(bool), Heights(f32), RemakeFrom(usize),
     PickRegion(planet::LatLon), StretchRegion([f64; 4]), OfferRegion, Start,
     BeginSetting(String, f64), Name(String),
-    Surprise, SurpriseNumber(String), LoadGame(PathBuf), CopyGame(PathBuf), DeleteGame(PathBuf),
+    Surprise, SurpriseNumber(String), LoadGame(PathBuf), CopyGame(PathBuf), LiveAgain(PathBuf), RenameGame(PathBuf, String), DeleteGame(PathBuf),
     // Time
     Order(Order), Season(Option<f32>),
+    /// The light of an hour of the day; None is that of an afternoon, whatever the clock says.
+    Hour(Option<f32>),
     // Maps
     View(views::Chosen), Unview(usize), ViewSet(usize), KeepSet(String), Compare2(Option<Day>), Slice(bool), HideAll(bool), Loop(Option<(Day, Day)>), PictureSheet,
     // Changing
@@ -39,6 +41,8 @@ pub enum Act {
     PlanetNumber(String),
     /// One of the settings that come with the game: lakes, mountains.
     Preset(usize),
+    /// One of the planets that come with the game.
+    Ready(usize),
     /// The same settings on a coarse net, made in seconds, to see what they do.
     TryPlanet,
     ClearRegion,
@@ -59,6 +63,8 @@ pub enum Act {
     CloseTool,
     /// A small choice a page keeps for itself: which tab, which column.
     Put(String, String),
+    /// Every phrase of the game goes into a file, to be put into another language.
+    WriteWords,
     /// The next key pressed will do this.
     KeyFor(String),
     WriteNote, KeepNote, GoToNote(usize),

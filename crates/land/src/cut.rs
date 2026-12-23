@@ -71,6 +71,8 @@ pub(crate) fn cut(planet: &Planet, region: &Region, all: &Catalogue) -> Land {
     land.lakes = ponds;
     land.beds = lodes(planet, region);
     land.wake();
+    // Whoever begins or loads a game waits a moment for this; whoever looks at one does not.
+    land.names();
     land
 }
 

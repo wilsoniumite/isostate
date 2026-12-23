@@ -35,6 +35,12 @@ fn hits(c: &Ctx, sought: &str) -> Vec<Hit> {
     for (w, want) in f.wants.iter() { add(c.thing(Thing::Want(w)), 600.0, "kind.want", Act::Choose(Thing::Want(w)), &|| tip(format!("want.{}", want.name))); }
     for (k, kind) in f.way_kinds.iter() { add(c.thing(Thing::WayKind(k)), 500.0, "kind.way_kind", Act::Choose(Thing::WayKind(k)), &|| tip(format!("way.{}", kind.name))); }
     for (n, v) in views::views().iter().enumerate() { add(c.w(&v.name().0), 550.0, "kind.view", Act::View(c.run.plain(ViewId(n as u16))), &|| tip(v.name()).says(Said::new(v.question()))); }
+    let land = &c.sight.land;
+    for lie in &land.names().all {
+        let Some(at) = lie.at.get(lie.at.len() / 2).copied() else { continue };
+        let to = if lie.kind == land::name::LieKind::River { land.river_from(at).map(|r| Thing::Reach(r.0)) } else { None };
+        if let Some(to) = to.or_else(|| land.tract_at(at).map(Thing::Tract)) { add(lie.name.clone(), lie.km, lie.kind.word(), Act::GoTo(to), &|| super::card_places::lie_tip(c, lie)); }
+    }
     // Works and firms by their names, once two letters are there: there are many of them.
     if sought.chars().count() > 1 {
         for (v, l) in b.villages_alive() { add(l.name.clone(), f64::from(l.people) / 10.0, "kind.village", Act::GoTo(Thing::Village(v)), &|| tip("kind.village").title(Arg::Village(v))); }

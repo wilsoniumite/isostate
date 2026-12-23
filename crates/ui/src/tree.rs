@@ -140,11 +140,11 @@ impl<Act: Clone> Show<'_, Act> {
                 continue;
             }
             let y = top + start;
-            self.pen.across(at.x, y - BETWEEN_YEARS * 0.5 * z, at.w, self.pen.hair(), Look::HAIR);
+            self.pen.across(at.x, y - BETWEEN_YEARS * 0.5 * z, at.w, self.pen.hair(), Look::hair());
             // The name of the row one is in the middle of stands at the top.
             let line = TextLook::Faint.line() * z;
             let y = y.max(at.y + 2.0 * z).min(top + end - line - BETWEEN_YEARS * z);
-            self.pen.label(name, TextLook::Faint, Look::FAINT, rect(at.x + 4.0 * z, y, years - 8.0 * z, line), Side::Left);
+            self.pen.label(name, TextLook::Faint, Look::faint(), rect(at.x + 4.0 * z, y, years - 8.0 * z, line), Side::Left);
         }
     }
 
@@ -160,7 +160,7 @@ impl<Act: Clone> Show<'_, Act> {
         let reach = ((d[1] - a[1]) * 0.5).max(16.0 * z);
         let steps = if (a[0] - d[0]).abs() < 1.0 && d[1] > a[1] { 1 } else { 14 };
         let points = (0..=steps).map(|i| bend(a, [a[0], a[1] + reach], [d[0], d[1] - reach], d, i as f32 / steps as f32)).collect();
-        let ink = if lit { Look::NAVY } else if others { with_alpha(Look::EDGE, 0.45) } else { Look::EDGE };
+        let ink = if lit { Look::navy() } else if others { with_alpha(Look::edge(), 0.45) } else { Look::edge() };
         self.pen.line(points, if lit { 1.8 * z } else { 1.2 * z }, ink);
     }
 
@@ -171,30 +171,30 @@ impl<Act: Clone> Show<'_, Act> {
         let round = 6.0 * z;
         // The paper of a pale box is as solid as that of any other, or the lines behind it would
         // run through its name.
-        self.pen.fill(r, Look::CREAM, round);
+        self.pen.fill(r, Look::cream(), round);
         self.pen.pale = pale * if b.faint { 0.6 } else { 1.0 } * if aside { 0.45 } else { 1.0 };
         // What is known fills the box from the left, by the share of towns that know it.
         let share = if b.fill.is_finite() { b.fill.clamp(0.0, 1.0) } else { 0.0 };
         if share > 0.01 {
             self.pen.clip(rect(r.x, r.y, r.w * share, r.h));
-            self.pen.fill(r, blend(Look::TAN, Look::TAN_WARM, 0.6), round);
+            self.pen.fill(r, blend(Look::tan(), Look::tan_warm(), 0.6), round);
             self.pen.unclip();
         }
-        let (wide, edge) = if on { (1.6 * z, Look::NAVY) } else if b.near { (1.6 * z, Look::ORANGE) } else { (self.pen.hair().max(z), Look::EDGE) };
-        self.pen.frame(r, with_alpha(Look::CREAM, 0.0), round, wide, edge);
+        let (wide, edge) = if on { (1.6 * z, Look::navy()) } else if b.near { (1.6 * z, Look::orange()) } else { (self.pen.hair().max(z), Look::edge()) };
+        self.pen.frame(r, with_alpha(Look::cream(), 0.0), round, wide, edge);
         let mut x = r.x + 8.0 * z;
         if let Some(icon) = b.icon {
             let s = 20.0 * z;
-            self.icon(icon, rect(x, r.y + (r.h - s) / 2.0, s, s), Look::BROWN);
+            self.icon(icon, rect(x, r.y + (r.h - s) / 2.0, s, s), Look::brown());
             x += s + 6.0 * z;
         }
         let w = r.x + r.w - 3.0 * z - x;
         let look = if self.pen.wide(&b.text, TextLook::Body) > w { TextLook::Small } else { TextLook::Body };
         if b.under.is_empty() {
-            self.pen.label(&b.text, look, Look::BROWN, rect(x, r.y, w, r.h), Side::Left);
+            self.pen.label(&b.text, look, Look::brown(), rect(x, r.y, w, r.h), Side::Left);
         } else {
-            self.pen.label(&b.text, look, Look::BROWN, rect(x, r.y + 4.0 * z, w, 19.0 * z), Side::Left);
-            self.pen.label(&b.under, TextLook::Small, if b.near { Look::PLACE } else { Look::FAINT }, rect(x, r.y + 23.0 * z, w, 16.0 * z), Side::Left);
+            self.pen.label(&b.text, look, Look::brown(), rect(x, r.y + 4.0 * z, w, 19.0 * z), Side::Left);
+            self.pen.label(&b.under, TextLook::Small, if b.near { Look::place() } else { Look::faint() }, rect(x, r.y + 23.0 * z, w, 16.0 * z), Side::Left);
         }
         self.pen.pale = pale;
         self.reached(id, r);
@@ -209,8 +209,8 @@ impl<Act: Clone> Show<'_, Act> {
         let wide = if folded { self.pen.wide(&text, TextLook::Small) + 9.0 * z } else { 14.0 * z };
         let high = 14.0 * z;
         let on = rect(r.x + r.w - wide - 6.0 * z, r.y + r.h - high * 0.5, wide, high);
-        self.pen.frame(on, if hot { Look::TAN_WARM } else { Look::CREAM }, high / 2.0, self.pen.hair(), Look::EDGE);
-        self.pen.label(&text, TextLook::Small, if folded { Look::PLACE } else { Look::FAINT }, on, Side::Middle);
+        self.pen.frame(on, if hot { Look::tan_warm() } else { Look::cream() }, high / 2.0, self.pen.hair(), Look::edge());
+        self.pen.label(&text, TextLook::Small, if folded { Look::place() } else { Look::faint() }, on, Side::Middle);
         self.zone(id, on, Does::Fold { id, open: !folded }, None);
     }
 }

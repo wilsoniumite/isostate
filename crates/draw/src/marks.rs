@@ -3,7 +3,7 @@
 
 use crate::card::Card;
 use crate::hand;
-use crate::letters::{Letters, PICTURE};
+use crate::letters::{Letters, PAINTED};
 use crate::sheet::{ICON, Rect, Rgba, Shape, Sheet};
 use bytemuck::{Pod, Zeroable};
 use std::f32::consts::TAU;
@@ -18,7 +18,7 @@ const DISC: f32 = 1.0;
 const LETTER: f32 = 2.0;
 const LINE: f32 = 3.0;
 const BAND: f32 = 4.0;
-const COLOURED: f32 = 5.0;
+const PICTURE: f32 = 5.0;
 
 /// Letters of our own hand are kept under numbers that no letter of `ui` can have.
 const OWN: u64 = 1 << 48;
@@ -27,14 +27,15 @@ pub(crate) struct Marks<'a> {
     pub all: Vec<Mark>,
     card: &'a Card,
     letters: &'a mut Letters,
+    pictures: &'a mut Letters,
     /// Dots to a point.
     scale: f32,
     clips: Vec<[f32; 4]>,
 }
 
 impl<'a> Marks<'a> {
-    pub fn new(card: &'a Card, letters: &'a mut Letters, scale: f32, dots: [f32; 2]) -> Marks<'a> {
-        Marks { all: Vec::new(), card, letters, scale: if scale > 0.0 { scale } else { 1.0 }, clips: vec![[0.0, 0.0, dots[0], dots[1]]] }
+    pub fn new(card: &'a Card, letters: &'a mut Letters, pictures: &'a mut Letters, scale: f32, dots: [f32; 2]) -> Marks<'a> {
+        Marks { all: Vec::new(), card, letters, pictures, scale: if scale > 0.0 { scale } else { 1.0 }, clips: vec![[0.0, 0.0, dots[0], dots[1]]] }
     }
 
     fn clip(&self) -> [f32; 4] { self.clips.last().copied().unwrap_or([0.0, 0.0, f32::MAX, f32::MAX]) }
@@ -83,11 +84,28 @@ impl<'a> Marks<'a> {
                     None => self.boxed(*at, [tint[0], tint[1], tint[2], tint[3] * 0.35], at.w * 0.22, None, 0.0),
                 }
             }
-            Shape::Picture { id, at, solid } => {
-                if let Some(f) = self.letters.find(self.card, PICTURE | *id as u64) {
-                    let (wide, high) = (f.size[0] / 4.0, f.size[1]);
+            Shape::Picture { id, at, round } => {
+                let (wide, high) = (at.w * k, at.h * k);
+                let Some(f) = self.pictures.find(self.card, *id as u64).filter(|_| wide > 0.0 && high > 0.0) else { return };
+                // Of a picture in another shape than its box the middle is shown.
+                let by = (f.size[0] / wide).min(f.size[1] / high);
+                let part = [wide * by, high * by];
+                let from = [f.at[0] + (f.size[0] - part[0]) * 0.5, f.at[1] + (f.size[1] - part[1]) * 0.5];
+                // Half a dot stays off the rim, beyond which the next picture lies.
+                let mark = Mark {
+                    fill: [1.0; 4],
+                    edge: [wide * 0.5, high * 0.5, 0.0, 0.0],
+                    shape: [PICTURE, (round * k).min(wide * 0.5).min(high * 0.5), 0.0, 0.0],
+                    more: [from[0] + 0.5, from[1] + 0.5, from[0] + part[0] - 0.5, from[1] + part[1] - 0.5],
+                    ..Default::default()
+                };
+                self.upright(at.x * k, at.y * k, at.x * k + wide, at.y * k + high, mark);
+            }
+            Shape::Painted { id, at, solid } => {
+                if let Some(f) = self.pictures.find(self.card, PAINTED | *id as u64) {
+                    let [wide, high] = f.size;
                     let [x, y] = at.map(|v| (v * k).round());
-                    let mark = Mark { fill: [1.0, 1.0, 1.0, *solid], shape: [COLOURED, wide, 0.0, 0.0], more: [f.at[0], f.at[1], f.at[0] + wide, f.at[1] + high], ..Default::default() };
+                    let mark = Mark { fill: [1.0, 1.0, 1.0, *solid], edge: [wide * 0.5, high * 0.5, 0.0, 0.0], shape: [PICTURE, 0.0, 0.0, 0.0], more: [f.at[0], f.at[1], f.at[0] + wide, f.at[1] + high], ..Default::default() };
                     self.upright(x, y, x + wide, y + high, mark);
                 }
             }

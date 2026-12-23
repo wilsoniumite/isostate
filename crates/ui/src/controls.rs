@@ -8,7 +8,7 @@ use crate::look::{Look, blend, grown, rect, with_alpha};
 use crate::make::{BUTTON_GAP, BUTTON_ICON, BUTTON_PAD, CHECK_MARK, CHOICES_OPEN, FOLD_IN, RAIL};
 use crate::marks::{gist, mix};
 use crate::pen::{Point, Side};
-use crate::{El, Icon, TextLook, Tip};
+use crate::{El, Icon, PictureId, TextLook, Tip};
 use draw::{Rect, Rgba};
 
 /// A list of choices that hangs open over the page.
@@ -38,13 +38,13 @@ impl<Act: Clone> Show<'_, Act> {
         let stacked = icon.is_some() && words > 0.0 && at.h >= 36.0 * z && at.w + 1.0 < (size + BUTTON_GAP * z + words).max(RAIL * z) + (BUTTON_PAD[0] + BUTTON_PAD[2]) * z;
         let (ground, ink) = if stacked {
             // In the rail only what is open or pointed at has a ground.
-            (if on { Look::TAN } else if hot { Look::SAND } else { with_alpha(Look::TAN, 0.0) }, if on { Look::NAVY } else { Look::BROWN })
+            (if on { Look::tan() } else if hot { Look::sand() } else { with_alpha(Look::tan(), 0.0) }, if on { Look::navy() } else { Look::brown() })
         } else if on {
-            (if hot { blend(Look::NAVY, Look::TERM, 0.4) } else { Look::NAVY }, Look::CREAM)
+            (if hot { blend(Look::navy(), Look::term(), 0.4) } else { Look::navy() }, Look::cream())
         } else if off {
-            (with_alpha(Look::TAN, 0.45), with_alpha(Look::FAINT, 0.7))
+            (with_alpha(Look::tan(), 0.45), with_alpha(Look::faint(), 0.7))
         } else {
-            (if down { Look::EDGE } else if hot { Look::TAN_WARM } else { Look::TAN }, Look::BROWN)
+            (if down { Look::edge() } else if hot { Look::tan_warm() } else { Look::tan() }, Look::brown())
         };
         self.pen.fill(at, ground, Look::ROUND_BUTTON * z);
         match icon {
@@ -80,18 +80,18 @@ impl<Act: Clone> Show<'_, Act> {
         }
         let hot = !off && self.is_hot(id);
         if hot {
-            self.pen.fill(at, Look::SAND, Look::ROUND_SMALL * z);
+            self.pen.fill(at, Look::sand(), Look::ROUND_SMALL * z);
         }
         let side = 11.0 * z;
         let mark = rect(at.x + 3.0 * z, at.y + (at.h - side) / 2.0, side, side);
         let round = if one { side / 2.0 } else { 2.5 * z };
-        let edge = if off { with_alpha(Look::EDGE, 0.7) } else if on { Look::NAVY } else { Look::FAINT };
-        self.pen.frame(mark, if on { Look::NAVY } else { with_alpha(Look::CREAM, 0.0) }, round, 1.4 * z, edge);
+        let edge = if off { with_alpha(Look::edge(), 0.7) } else if on { Look::navy() } else { Look::faint() };
+        self.pen.frame(mark, if on { Look::navy() } else { with_alpha(Look::cream(), 0.0) }, round, 1.4 * z, edge);
         if on {
             // The pale heart of it tells that it is on without the colour.
-            self.pen.fill(grown(mark, -3.4 * z), Look::CREAM, if one { side / 2.0 } else { 1.0 * z });
+            self.pen.fill(grown(mark, -3.4 * z), Look::cream(), if one { side / 2.0 } else { 1.0 * z });
         }
-        let ink = if off { with_alpha(Look::FAINT, 0.7) } else if on || hot { Look::NAVY } else { Look::BROWN };
+        let ink = if off { with_alpha(Look::faint(), 0.7) } else if on || hot { Look::navy() } else { Look::brown() };
         let room = rect(at.x + CHECK_MARK * z, at.y, (at.w - (CHECK_MARK + 2.0) * z).max(1.0), at.h);
         self.pen.label(text, TextLook::Body, ink, room, Side::Left);
         self.reached(id, at);
@@ -105,13 +105,35 @@ impl<Act: Clone> Show<'_, Act> {
         }
         let hot = act.is_some() && self.is_hot(id);
         if hot {
-            self.pen.fill(grown(at, 2.0 * self.z), Look::TAN_WARM, 4.0 * self.z);
+            self.pen.fill(grown(at, 2.0 * self.z), Look::tan_warm(), 4.0 * self.z);
         }
-        self.icon(icon, at, if hot { Look::NAVY } else { Look::BROWN });
+        self.icon(icon, at, if hot { Look::navy() } else { Look::brown() });
         self.reached(id, at);
         if act.is_some() || tip.is_some() {
             // Small pictures are easier to hit than they look.
             self.zone(id, grown(at, 2.0 * self.z), if act.is_some() { Does::Press } else { Does::Tells }, tip);
+        }
+    }
+
+    /// A picture in a thin frame. Where there is none yet an empty plate keeps its place.
+    pub(crate) fn picture_el(&mut self, picture: PictureId, on: bool, tip: Option<&Tip>, act: Option<&Act>, at: Rect, id: u64) {
+        let z = self.z;
+        let id = mix(id, picture.0 as u64);
+        if let Some(act) = act {
+            self.press(id, act);
+        }
+        let hot = act.is_some() && self.is_hot(id);
+        let round = 5.0 * z;
+        if self.pictures.contains(&picture) {
+            self.pen.picture(picture.0, at, round);
+        } else {
+            self.pen.fill(at, Look::tan(), round);
+        }
+        let (wide, edge) = if on { (2.4 * z, Look::navy()) } else if hot { (2.4 * z, Look::orange()) } else { (self.pen.hair().max(z * 0.8), Look::edge()) };
+        self.pen.frame(at, with_alpha(Look::cream(), 0.0), round, wide, edge);
+        self.reached(id, at);
+        if act.is_some() || tip.is_some() {
+            self.zone(id, at, if act.is_some() { Does::Press } else { Does::Tells }, tip);
         }
     }
 
@@ -122,12 +144,12 @@ impl<Act: Clone> Show<'_, Act> {
         let r = self.layouts.at(first);
         let line = rect(at.x + r.x, at.y + r.y, r.w, r.h);
         if self.is_hot(id) {
-            self.pen.fill(line, Look::SAND, Look::ROUND_SMALL * z);
+            self.pen.fill(line, Look::sand(), Look::ROUND_SMALL * z);
         }
         // Below what stands in the head, so that a term in it keeps its tooltip and a link its click.
         self.zone(id, line, Does::Fold { id, open }, None);
         let middle = [line.x + FOLD_IN * z * 0.42, line.y + line.h / 2.0];
-        self.pen.wedge(middle, 6.5 * z, if open { Point::Down } else { Point::Right }, Look::FAINT);
+        self.pen.wedge(middle, 6.5 * z, if open { Point::Down } else { Point::Right }, Look::faint());
         self.kids(std::slice::from_ref(head), first, [line.x, line.y], mix(id, 1));
         self.reached(id, line);
         if let Some(second) = laid.kids.get(1) {
@@ -141,10 +163,10 @@ impl<Act: Clone> Show<'_, Act> {
         if hang || choices.len() > CHOICES_OPEN {
             let open = self.memory.dropped == Some(id);
             let hot = self.is_hot(id) || open;
-            self.pen.frame(at, if hot { Look::TAN_WARM } else { Look::TAN }, Look::ROUND_BUTTON * z, self.pen.hair(), Look::EDGE);
+            self.pen.frame(at, if hot { Look::tan_warm() } else { Look::tan() }, Look::ROUND_BUTTON * z, self.pen.hair(), Look::edge());
             let chosen = choices.iter().find(|c| c.2).map_or("", |c| c.0.as_str());
-            self.pen.label(chosen, TextLook::Body, Look::BROWN, rect(at.x + 10.0 * z, at.y, at.w - 26.0 * z, at.h), Side::Left);
-            self.pen.wedge([at.x + at.w - 12.0 * z, at.y + at.h / 2.0], 6.5 * z, Point::Down, Look::FAINT);
+            self.pen.label(chosen, TextLook::Body, Look::brown(), rect(at.x + 10.0 * z, at.y, at.w - 26.0 * z, at.h), Side::Left);
+            self.pen.wedge([at.x + at.w - 12.0 * z, at.y + at.h / 2.0], 6.5 * z, Point::Down, Look::faint());
             self.reached(id, at);
             self.zone(id, at, Does::Drop, None);
             if open {
@@ -158,9 +180,9 @@ impl<Act: Clone> Show<'_, Act> {
             let own = gist(mix(id, n as u64), text);
             self.press(own, act);
             let hot = self.is_hot(own);
-            let ground = if *chosen { Look::NAVY } else if hot { Look::TAN_WARM } else { Look::TAN };
+            let ground = if *chosen { Look::navy() } else if hot { Look::tan_warm() } else { Look::tan() };
             self.pen.fill(on, ground, Look::ROUND_BUTTON * z);
-            self.pen.label(text, TextLook::Body, if *chosen { Look::CREAM } else { Look::BROWN }, on, Side::Middle);
+            self.pen.label(text, TextLook::Body, if *chosen { Look::cream() } else { Look::brown() }, on, Side::Middle);
             self.reached(own, on);
             self.zone(own, on, Does::Press, None);
         }
@@ -187,8 +209,8 @@ impl<Act: Clone> Show<'_, Act> {
         let sheet = rect(x, y, wide, high + 2.0 * pad);
         let level = std::mem::replace(&mut self.level, usize::MAX);
         self.pen.on_paper(sheet, usize::MAX);
-        self.pen.raised(sheet, Look::CREAM, Look::ROUND_BUTTON * z, Look::SHADOW * z);
-        self.pen.frame(sheet, with_alpha(Look::CREAM, 0.0), Look::ROUND_BUTTON * z, self.pen.hair(), Look::EDGE);
+        self.pen.raised(sheet, Look::cream(), Look::ROUND_BUTTON * z, Look::SHADOW * z);
+        self.pen.frame(sheet, with_alpha(Look::cream(), 0.0), Look::ROUND_BUTTON * z, self.pen.hair(), Look::edge());
         self.zone(mix(d.id, 0xd0), sheet, Does::Stops, None);
         let body = rect(x, y + pad, wide, high);
         let roller = mix(d.id, 0xd1);
@@ -206,9 +228,9 @@ impl<Act: Clone> Show<'_, Act> {
                 continue;
             }
             if self.is_hot(own) || *chosen {
-                self.pen.fill(on, if *chosen { Look::NAVY } else { Look::TAN }, 5.0 * z);
+                self.pen.fill(on, if *chosen { Look::navy() } else { Look::tan() }, 5.0 * z);
             }
-            self.pen.label(text, TextLook::Body, if *chosen { Look::CREAM } else { Look::BROWN }, rect(on.x + 8.0 * z, on.y, on.w - 14.0 * z, on.h), Side::Left);
+            self.pen.label(text, TextLook::Body, if *chosen { Look::cream() } else { Look::brown() }, rect(on.x + 8.0 * z, on.y, on.w - 14.0 * z, on.h), Side::Left);
             self.zone(own, on, Does::Press, None);
         }
         self.pen.unclip();
@@ -245,9 +267,9 @@ impl<Act: Clone> Show<'_, Act> {
             }
         }
         let thick = 2.5 * z;
-        self.pen.fill(rect(x, y - thick / 2.0, w, thick), Look::HAIR, thick / 2.0);
+        self.pen.fill(rect(x, y - thick / 2.0, w, thick), Look::hair(), thick / 2.0);
         let done = place(value);
-        self.pen.fill(rect(x, y - thick / 2.0, (done - x).max(0.0), thick), Look::EDGE, thick / 2.0);
+        self.pen.fill(rect(x, y - thick / 2.0, (done - x).max(0.0), thick), Look::edge(), thick / 2.0);
         let tall = (y - at.y - knob * 0.5).clamp(4.0 * z, 11.0 * z);
         for (v, ink) in ticks {
             self.pen.upright(place(*v) - 0.75 * z, y - thick / 2.0 - 2.0 * z - tall, tall, 1.5 * z, *ink);
@@ -255,12 +277,12 @@ impl<Act: Clone> Show<'_, Act> {
         let hot = self.is_hot(id);
         if hot && !self.is_held(id) {
             if let Some(p) = self.hand.at.filter(|p| at.holds(*p)) {
-                self.pen.upright(p[0].clamp(x, x + w), y - 5.0 * z, 10.0 * z, z, Look::FAINT);
+                self.pen.upright(p[0].clamp(x, x + w), y - 5.0 * z, 10.0 * z, z, Look::faint());
             }
         }
         let size = if hot { knob * 1.15 } else { knob };
-        self.pen.disc([done, y], size + 2.0 * z, Look::CREAM);
-        self.pen.disc([done, y], size, Look::NAVY);
+        self.pen.disc([done, y], size + 2.0 * z, Look::cream());
+        self.pen.disc([done, y], size, Look::navy());
         self.reached(id, at);
         self.zone(id, at, Does::Slide { lo, hi, x, w }, None);
     }
@@ -285,18 +307,18 @@ impl<Act: Clone> Show<'_, Act> {
         }
 
         let hot = self.is_hot(id);
-        let edge = if mine { Look::NAVY } else if hot { Look::FAINT } else { Look::EDGE };
-        self.pen.frame(at, blend(Look::CREAM, [1.0; 4], 0.55), 6.0 * z, if mine { 1.5 * z } else { self.pen.hair().max(z * 0.8) }, edge);
+        let edge = if mine { Look::navy() } else if hot { Look::faint() } else { Look::edge() };
+        self.pen.frame(at, box_paper(), 6.0 * z, if mine { 1.5 * z } else { self.pen.hair().max(z * 0.8) }, edge);
         let pad = 8.0 * z;
         let room = rect(at.x + pad, at.y, (at.w - 2.0 * pad).max(1.0), at.h);
         let look = TextLook::Body;
 
         let shown = typing.as_ref().map_or(text, |t| t.text.as_str()).to_string();
         if shown.is_empty() {
-            self.pen.label(hint, look, with_alpha(Look::FAINT, 0.8), room, Side::Left);
+            self.pen.label(hint, look, with_alpha(Look::faint(), 0.8), room, Side::Left);
         }
         match &mut typing {
-            None => { self.pen.label(&shown, look, Look::BROWN, room, Side::Left); }
+            None => { self.pen.label(&shown, look, Look::brown(), room, Side::Left); }
             Some(t) => {
                 let key = self.pen.letters.set(&shown, look, Fit::Free);
                 if let Some(x) = self.hand.caret_at.take() {
@@ -315,10 +337,10 @@ impl<Act: Clone> Show<'_, Act> {
                 let (a, b) = t.marked();
                 if a != b {
                     let (from, to) = (self.pen.letters.along(key, a), self.pen.letters.along(key, b));
-                    self.pen.fill(rect(x + from, y, to - from, high), Look::TAN_WARM, 2.0 * z);
+                    self.pen.fill(rect(x + from, y, to - from, high), Look::tan_warm(), 2.0 * z);
                 }
-                self.pen.write(&shown, look, Look::BROWN, [x, y], Fit::Free);
-                self.pen.upright(x + caret, y + 1.0 * z, high - 2.0 * z, 1.5 * z, Look::NAVY);
+                self.pen.write(&shown, look, Look::brown(), [x, y], Fit::Free);
+                self.pen.upright(x + caret, y + 1.0 * z, high - 2.0 * z, 1.5 * z, Look::navy());
                 self.pen.unclip();
             }
         }
@@ -348,3 +370,6 @@ impl Typing {
         self.given = text.to_string();
     }
 }
+
+/// What one writes on: whiter than the page it lies on, or darker where the page is dark.
+fn box_paper() -> Rgba { if Look::is_dark() { blend(Look::cream(), [0.0, 0.0, 0.0, 1.0], 0.3) } else { blend(Look::cream(), [1.0; 4], 0.55) } }

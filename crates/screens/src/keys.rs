@@ -5,7 +5,7 @@ use ui::KeyName;
 
 /// What a key can do, and the key it has until the player gives it another. The words for
 /// the first stand under `key.`.
-pub(crate) const USUAL: [(&str, &str); 29] = [
+pub(crate) const USUAL: [(&str, &str); 31] = [
     ("play", "Space"),
     ("faster", "Up"),
     ("slower", "Down"),
@@ -35,6 +35,8 @@ pub(crate) const USUAL: [(&str, &str); 29] = [
     ("full_screen", "F11"),
     ("picture", "F12"),
     ("ideas", "I"),
+    ("night", "L"),
+    ("focus", "O"),
 ];
 
 /// Those that move the view for as long as they are held down.
