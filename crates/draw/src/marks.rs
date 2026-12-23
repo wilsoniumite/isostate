@@ -3,7 +3,7 @@
 
 use crate::card::Card;
 use crate::hand;
-use crate::letters::Letters;
+use crate::letters::{Letters, PICTURE};
 use crate::sheet::{ICON, Rect, Rgba, Shape, Sheet};
 use bytemuck::{Pod, Zeroable};
 use std::f32::consts::TAU;
@@ -18,6 +18,7 @@ const DISC: f32 = 1.0;
 const LETTER: f32 = 2.0;
 const LINE: f32 = 3.0;
 const BAND: f32 = 4.0;
+const COLOURED: f32 = 5.0;
 
 /// Letters of our own hand are kept under numbers that no letter of `ui` can have.
 const OWN: u64 = 1 << 48;
@@ -80,6 +81,14 @@ impl<'a> Marks<'a> {
                     }
                     // Nobody has handed over this picture: a quiet square keeps its place.
                     None => self.boxed(*at, [tint[0], tint[1], tint[2], tint[3] * 0.35], at.w * 0.22, None, 0.0),
+                }
+            }
+            Shape::Picture { id, at, solid } => {
+                if let Some(f) = self.letters.find(self.card, PICTURE | *id as u64) {
+                    let (wide, high) = (f.size[0] / 4.0, f.size[1]);
+                    let [x, y] = at.map(|v| (v * k).round());
+                    let mark = Mark { fill: [1.0, 1.0, 1.0, *solid], shape: [COLOURED, wide, 0.0, 0.0], more: [f.at[0], f.at[1], f.at[0] + wide, f.at[1] + high], ..Default::default() };
+                    self.upright(x, y, x + wide, y + high, mark);
                 }
             }
             Shape::Clip(r) => {

@@ -334,7 +334,7 @@ fn white_station(h: &mut Hand, size: u8) {
         let u = i as f32 / ribs as f32 * 2.0 - 1.0;
         let a = PI * j as f32 / n as f32;
         let up = (0.42 + 0.58 * (1.0 - u * u)) * deep * 0.36;
-        [u * long * 0.5, 0.6 + a.sin().powf(0.8) * up, z + a.cos() * deep * 0.5 * (0.93 + 0.07 * (1.0 - u * u))]
+        [u * long * 0.5, 0.6 + a.sin().max(0.0).powf(0.8) * up, z + a.cos() * deep * 0.5 * (0.93 + 0.07 * (1.0 - u * u))]
     };
     for i in 0..ribs {
         for j in 0..n {

@@ -30,7 +30,7 @@ use world::{Hands, World};
 pub struct Smoke { pub name: &'static str, pub run: fn() -> Result<String, String> }
 
 pub static ALL: &[Smoke] = &[
-    Smoke { name: "every way of making has somebody who could run it", run: hands_for_all },
+    Smoke { name: "every way of making has somebody who could run it, and every thing its picture", run: hands_for_all },
     Smoke { name: "ten small landscapes, a sensible line on each", run: landscapes },
     Smoke { name: "a coarse planet is made, and kept", run: a_planet },
     Smoke { name: "a region begins half settled and lives", run: || lives(Start::HalfSettled) },
@@ -136,6 +136,8 @@ fn each<'a>(these: impl Iterator<Item = &'a Smoke>) -> bool {
 /// A way that belongs to nobody looks like any other in the facts, and nothing comes of it.
 fn hands_for_all() -> Result<String, String> {
     let facts = matter::work_out(&matter::earth().map_err(|t| format!("{t:?}"))?, &matter::Here::default()).map_err(|t| format!("{t:?}"))?.catalogue;
+    let undrawn = super::small::faults(&facts);
+    if !undrawn.is_empty() { return Err(format!("{} small pictures are missing or broken:\n{}", undrawn.len(), undrawn[..undrawn.len().min(12)].join("\n"))); }
     let count = super::who::count(&facts);
     if count.nobody() > 0 { return Err(format!("{} recipes belong to nobody; iso-run matter --who names them", count.nobody())); }
     Ok(format!("{} recipes", facts.recipes.len()))
