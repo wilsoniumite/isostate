@@ -46,7 +46,7 @@ pub fn lake(land: &Land, reach: ReachId, at_m: Option<f64>, high_m: f64) -> Opti
 
     let (mut left, mut right) = (Vec::new(), Vec::new());
     let mut m3 = 0.0;
-    let mut wide_at_dam = 0.0;
+    let mut ends: Option<(Spot, Spot)> = None;
     let mut up = 0.0;
     while up <= dam_m {
         let (bed, angle) = down(dam_m - up)?;
@@ -54,7 +54,7 @@ pub fn lake(land: &Land, reach: ReachId, at_m: Option<f64>, high_m: f64) -> Opti
         // Square metres of water across, left and right of the bed.
         let (a, ma) = shore(land, bed, angle + maths::PI / 2.0, level)?;
         let (b, mb) = shore(land, bed, angle - maths::PI / 2.0, level)?;
-        if up == 0.0 { wide_at_dam = a.far(b); }
+        ends.get_or_insert((a, b));
         m3 += (ma + mb) * UP_M;
         left.push(a);
         right.push(b);
@@ -68,7 +68,10 @@ pub fn lake(land: &Land, reach: ReachId, at_m: Option<f64>, high_m: f64) -> Opti
     // The bank stands just below its lake, so that neither takes the other's ground.
     let thick = high_m * 4.0 + 8.0;
     let below = if falls { angle } else { angle + maths::PI };
-    let middle = foot.step(below, thick / 2.0 + 2.0);
+    // From one side of the valley to the other, whichever of them the river keeps to.
+    let (a, b) = ends?;
+    let wide_at_dam = a.far(b);
+    let middle = a.toward(b, 0.5).step(below, thick / 2.0 + 2.0);
     let dam = Ring::rectangle(middle, wide_at_dam + 20.0, thick, below + maths::PI / 2.0);
     let gate = middle.step(below, thick / 2.0);
     Some(Lake { edge, level_m: level as f32, m3, dam, wide_m: wide_at_dam, gate })
@@ -214,25 +217,23 @@ pub fn best_dam(look: &Look, town: TownId, near: Spot, within_m: f64, above: Opt
 /// The place of a dam that somebody has drawn: its river, how far along it stands, and how high the
 /// water will be over the bed there. None where no river runs by it.
 pub fn dam_at(land: &Land, dam: &Ring, level_m: f32) -> Option<(ReachId, f64, f64)> {
-    let middle = dam.middle();
-    let around = dam.bounds().grown(60.0);
-    let (_, reach, along) = land
-        .reaches
-        .iter()
-        .filter(|(_, r)| r.line.bounds().meets(&around))
-        .filter_map(|(id, r)| r.line.nearest_within(middle, 200.0).map(|n| (n.2, id, n.1)))
-        .min_by(|a, b| a.0.total_cmp(&b.0).then(a.1.cmp(&b.1)))?;
-    let r = &land.reaches[reach];
-    // The bank lies a little below the wall of water.
-    let thick = {
-        let falls = runs_down(land, &r.line)?;
-        // From the middle of the bank back up to where the water begins.
-        let mut back = 0.0;
-        while back < 200.0 && r.line.at(if falls { along - back } else { along + back }).is_some_and(|(s, _)| dam.holds(s)) { back += 2.0; }
-        if falls { -(back + 2.0) } else { back + 2.0 }
+    const LOOKS_M: f64 = 4.0;
+    let around = dam.bounds();
+    // Where each river goes under the wall, from where to where along its line.
+    let under = |r: &land::Reach| {
+        let long = r.line.length_m();
+        let mut found: Option<(f64, f64)> = None;
+        let mut m = 0.0;
+        while m <= long {
+            if r.line.at(m).is_some_and(|(s, _)| dam.holds(s)) { found = Some(found.map_or((m, m), |f| (f.0, m))); }
+            m += LOOKS_M;
+        }
+        found
     };
-    let foot = (along + thick).clamp(0.0, r.line.length_m());
-    let bed = land.height(r.line.at(foot)?.0) as f64;
-    let high = level_m as f64 - bed;
+    let (reach, from, to) = land.reaches.iter().filter(|(_, r)| r.line.bounds().meets(&around)).filter_map(|(id, r)| under(r).map(|(a, b)| (id, a, b))).max_by(|a, b| (a.2 - a.1).total_cmp(&(b.2 - b.1)).then(b.0.cmp(&a.0)))?;
+    let r = &land.reaches[reach];
+    // The wall of water stands a step above the upper side of the bank.
+    let foot = if runs_down(land, &r.line)? { from - LOOKS_M } else { to + LOOKS_M }.clamp(0.0, r.line.length_m());
+    let high = level_m as f64 - land.height(r.line.at(foot)?.0) as f64;
     (high > 0.5).then_some((reach, foot, high))
 }
