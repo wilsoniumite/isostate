@@ -34,7 +34,7 @@ fn lufs(power: f32) -> f32 { -0.691 + 10.0 * power.max(1e-12).log10() }
 /// As the head and the ear take it: a shelf of four decibels above 1,700 hertz, and nothing
 /// below 38.
 fn weighted(samples: &[f32], rate: f32) -> Vec<f32> {
-    let k = (PI * 1681.974_5 / rate).tan();
+    let k = (PI * 1_681.974_5 / rate).tan();
     let (q, up) = (0.707_175_2, 10f32.powf(3.999_843_8 / 20.0));
     let mid = up.powf(0.499_666_77);
     let a = 1.0 + k / q + k * k;

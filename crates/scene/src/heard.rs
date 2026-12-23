@@ -77,6 +77,8 @@ pub(crate) fn heard(stage: &Stage, sight: &Sight, eye: &Eye) -> Heard {
     // How loud something is that stands at a spot: nought out of view and far away.
     let loud = |at: Spot, carries_m: f64| -> f32 {
         let (x, y) = at.m();
+        // Most of a region is out of earshot, and is not asked for its height.
+        if maths::hypot(x - aim.stands.x, y - aim.stands.z) > carries_m * 6.0 { return 0.0; }
         let p = dvec3(x, land.height(at) as f64 * hills, y);
         let off = (p - aim.stands).length();
         if off > carries_m * 6.0 { return 0.0; }

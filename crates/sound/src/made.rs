@@ -138,14 +138,16 @@ pub(crate) fn settled(tape: Tape, loud: f32, floor: f32, how_loud: fn(&[f32], f3
     let tape = tape.times(10f32.powf((loud - is) / 20.0));
     let over = tape.peak() / HIGHEST;
     if over <= 1.0 { return tape; }
+    // As much as two and a half times too high is rounded off, and what is more than that is
+    // made quieter.
     let much = over.min(2.5);
-    // Half of what is too much is rounded off, and the rest is made quieter.
     let tape = tape.times(much / over).driven(1.0).to_peak(HIGHEST);
     // What was quiet has come up with it, so it is measured again.
     let is = how_loud(&tape.s, tape.rate);
     if is > loud { tape.times(10f32.powf((loud - is) / 20.0)) } else { tape }
 }
 
+/// The lowest pitch of what is strewn over a bed, hertz. Single sounds may go a little deeper.
 const FLOOR: f32 = 75.0;
 /// And of what a bed lies on. Six or eight beds sound at once, and what each has at the foot
 /// would run into one rumble that hides what is on top.
