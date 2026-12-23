@@ -92,6 +92,12 @@ pub struct TownFarm {
     pub ripe: Vec<f32>,
     pub ricks: Vec<f32>,
     pub gate: Vec<f32>,
+    /// What has left the barn in about a year, by good, in measures: all of it, and what never
+    /// had to go to town because somebody out here had it, the beasts or the village.
+    pub left: Vec<[f32; 2]>,
+    /// Share of the town's people who live in its villages. It stands for the above while
+    /// nobody has bought anything yet.
+    pub villagers: f32,
     pub heads: Vec<f32>,
     /// Beasts parted with and not yet sold or put to another flock.
     pub pens: Vec<f32>,
@@ -171,6 +177,8 @@ impl TownFarm {
             pays: vec![1.0; lay.herds.len()],
             comes: vec![u16::MAX; lay.goods.len()],
             gate: vec![0.0; lay.goods.len()],
+            left: vec![[0.0; 2]; lay.goods.len()],
+            villagers: 1.0,
             kill: vec![false; lay.herds.len()],
             fleet: vec![0.0; lay.tool_goods.len()],
             crops: vec![false; lay.crops.len()],
@@ -190,6 +198,16 @@ impl TownFarm {
             fed: [1.0; 2],
             ..Self::default()
         }
+    }
+    /// Of what the farms bring in of a good, the share that is eaten, burnt or worked up in the
+    /// country itself and not carted to town and back.
+    pub fn stays(&self, good: usize) -> f64 {
+        let Some([all, here]) = self.left.get(good) else { return 0.0 };
+        if *all > 0.0 { (here / all).clamp(0.0, 1.0) as f64 } else { self.villagers as f64 }
+    }
+    /// So much has left the barn, and so much of it for somebody out here.
+    pub fn leaves(&mut self, good: usize, all: f32, here: f32) {
+        if let Some(l) = self.left.get_mut(good) { (l[0], l[1]) = (l[0] + all, l[1] + here); }
     }
     pub fn price(&self, good: u16) -> f64 { self.prices.get(good as usize).copied().unwrap_or(0.0) as f64 }
     /// How much of a good lies in the ricks, and how much stands ripe on the fields.
@@ -276,6 +294,7 @@ pub(crate) fn hands(f: &mut Fields, look: &Look, tray: &mut Tray) {
                 }
             }
             tf.idle = if whole > 0.0 { left / whole } else { 0.0 };
+            for (g, n) in &used.0 { if let Some(k) = lay.good(*g) { tf.leaves(k as usize, *n, *n); } }
             let takes = used.whole();
             if !takes.is_empty() {
                 out.book(Party::Farms(TownId(t as u32)), TAG_DAILY, BookAct::Run { store, takes, gives: Vec::new(), why: Why::UsedUp });
@@ -408,19 +427,24 @@ fn barn(look: &Look, lay: &Lay, town: TownId, tf: &mut TownFarm, d: TownDay) -> 
         tf.backlog = (tf.backlog - done).max(0.0);
     }
 
+    // A year is forgotten bit by bit.
+    for l in &mut tf.left { *l = l.map(|x| x * (1.0 - 1.0 / year)); }
+    for (g, n) in &eaten.0 { if let Some(k) = lay.good(*g) { tf.leaves(k as usize, *n, *n); } }
+
     // To market. What a carrier would ask for the way is turned back into hours, so that
-    // what a farmer takes off the price for the road is really paid to somebody.
+    // what a farmer takes off the price for the road is really paid to somebody. What the
+    // country itself eats and burns is not carted to town and back: it lies in the barns of
+    // the villages, and only the rest has to wait for a cart.
     let mut brought = Load::default();
     let mut tonnes = 0.0;
     for (k, n) in comes.iter().enumerate() {
         tf.gate[k] += n;
         if tf.gate[k] <= 0.0 { continue; }
         let g = &look.facts.goods[lay.goods[k]];
+        let stays = tf.stays(k) as f32;
         let (weight, moved) = match g.travels {
             Travels::OnFoot => (0.0, 1.0),
-            // Fodder stays on the farm; only what is sold of it goes to town.
-            _ if lay.rough.iter().any(|(r, _)| *r as usize == k) => (g.weight_t as f32 * 0.1, 1.0),
-            _ => (g.weight_t as f32, tf.got[CARTING]),
+            _ => (g.weight_t as f32 * (1.0 - stays), stays + (1.0 - stays) * tf.got[CARTING]),
         };
         tonnes += tf.gate[k] * weight;
         let goes = tf.gate[k] * moved;

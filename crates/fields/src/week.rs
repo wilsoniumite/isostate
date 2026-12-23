@@ -162,10 +162,11 @@ fn by_hand(lay: &Lay, tf: &TownFarm, job: usize, level: f32) -> f32 {
     }
 }
 
-/// What a measure leaves a farmer after the road, at the town's own view of the price.
+/// What a measure leaves a farmer after the road, at the town's own view of the price. The
+/// road is paid for as much of it as goes there.
 fn net(look: &Look, lay: &Lay, tf: &TownFarm, k: u16, road: f32) -> f64 {
     let g = &look.facts.goods[lay.goods[k as usize]];
-    let way = if g.travels == facts::Travels::OnFoot { 0.0 } else { road as f64 * g.weight_t };
+    let way = if g.travels == facts::Travels::OnFoot { 0.0 } else { road as f64 * g.weight_t * (1.0 - tf.stays(k as usize)) };
     (tf.price(k) - way).max(0.0)
 }
 
@@ -270,7 +271,7 @@ fn what_beasts_bear(look: &Look, lay: &Lay, town: TownId, tf: &mut TownFarm, bar
     let mut worth = vec![0.0f64; lay.goods.len()];
     for (k, w) in worth.iter_mut().enumerate() {
         let g = &look.facts.goods[lay.goods[k]];
-        let way = if g.travels == facts::Travels::OnFoot { 0.0 } else { tf.road as f64 * g.weight_t };
+        let way = if g.travels == facts::Travels::OnFoot { 0.0 } else { tf.road as f64 * g.weight_t * (1.0 - tf.stays(k)) };
         *w = (prices::now(look, lay, town, tf, k as u16) - way).max(0.0);
     }
     let each = |list: &[(u16, f32)]| list.iter().map(|(k, dry)| worth[*k as usize] / *dry as f64).filter(|p| *p > 0.0).fold(f64::INFINITY, f64::min);

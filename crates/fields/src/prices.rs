@@ -81,6 +81,8 @@ pub fn look_round(look: &Look, lay: &Lay, town: TownId, tf: &mut TownFarm, month
         tf.harvest_wage += (tf.wage - tf.harvest_wage) * (0.01 + 0.3 * busy).min(0.3);
     }
 
+    if let Some(t) = look.board.towns.get(town).filter(|t| t.everybody() > 0) { tf.villagers = t.country as f32 / t.everybody() as f32; }
+
     for k in 0..lay.goods.len() {
         let good = lay.goods[k];
         let ware = all.ware(Ware::Good(good));

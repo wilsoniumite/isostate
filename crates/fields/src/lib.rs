@@ -168,6 +168,8 @@ impl Fields {
             (tf.crops, tf.herds) = (old.crops.clone(), old.herds.clone());
             (tf.yields, tf.gives) = (old.yields.clone(), old.gives.clone());
             (tf.rest, tf.back, tf.grows) = (old.rest, old.back, old.grows);
+            // As large a part of its corn as there will stay in the villages here.
+            (tf.left, tf.villagers) = (old.left.iter().map(|l| if l[0] > 0.0 { l.map(|x| x / l[0] * 1.0e-3) } else { [0.0; 2] }).collect(), old.villagers);
             tf.tools = old.tools;
         } else {
             prices::look_round(look, &self.lay, town, &mut tf, true);
@@ -269,6 +271,13 @@ impl Part for Fields {
             if matches!(who, Party::Farms(_)) && *tag >= TAG_TRACT && answer.is_err() { self.again.push(*tag - TAG_TRACT); }
         }
         self.again.retain(|i| (*i as usize) < self.farms.len());
+        // Who had what was sold: somebody in town, or the villages.
+        for trade in &done.trades {
+            let (Party::Farms(town), Ware::Good(good)) = (trade.seller, look.facts.wares[trade.ware]) else { continue };
+            let (Some(tf), Some(k)) = (self.towns.get_mut(town.index()), self.lay.good(good)) else { continue };
+            let n = trade.amount.to_f64();
+            tf.leaves(k as usize, n as f32, (n * look.board.out_there(trade.buyer, look.land)) as f32);
+        }
         // Hands hired today are at work tomorrow.
         for t in 0..self.towns.len() {
             let tf = &mut self.towns[t];

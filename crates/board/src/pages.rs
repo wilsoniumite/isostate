@@ -68,6 +68,23 @@ impl Board {
     }
     pub fn price(&self, town: TownId, ware: WareId) -> Option<Price> { self.wares[(town, ware)].price }
     pub fn knows(&self, town: TownId, idea: IdeaId) -> bool { self.known[(town, idea)].skill > 0.0 }
+    /// How much of somebody is out in the country, among the villages of a town's land and not
+    /// in its streets: 1 for its farms and for a pit out there, 0 for a merchant, and for people
+    /// the share of their kind who rent in the villages. The small workshops that are counted
+    /// together are where those who work in them live. What passes from one who is out there to
+    /// another never sees the town.
+    pub fn out_there(&self, who: Party, land: &land::Land) -> f64 {
+        let lives = |town: TownId, kind: LivesOn| self.towns.get(town).map_or(0.0, |t| t.out[kind as usize] as f64);
+        match who {
+            Party::Farms(_) => 1.0,
+            Party::Group(g) => self.groups.get(g).map_or(0.0, |l| lives(l.town, l.lives_on)),
+            Party::Works(w) => self.works.get(w).map_or(0.0, |w| match w.site.and_then(|s| land.sites.get(s)) {
+                Some(s) => self.towns.get(w.town).map_or(0.0, |t| if t.is_out(s.gate) { 1.0 } else { 0.0 }),
+                None => lives(w.town, LivesOn::Shopwork),
+            }),
+            _ => 0.0,
+        }
+    }
     pub fn towns_alive(&self) -> impl Iterator<Item = (TownId, &TownLine)> + '_ {
         self.towns.iter().filter(|(_, t)| t.gone.is_none())
     }
@@ -117,6 +134,8 @@ pub struct TownLine {
 impl TownLine {
     /// A post trades like a town and is none: it is not counted, ranked or named among them.
     pub fn is_town(&self) -> bool { self.what == Market::Town }
+    /// Is a spot so far from its last houses that whoever works there lives there too?
+    pub fn is_out(&self, at: Spot) -> bool { at.far(self.middle) > 2500.0 + maths::sqrt(self.built_m2.max(0) as f64) }
     /// Everybody who belongs to it, in the town and on its land.
     pub fn everybody(&self) -> u32 { self.people + self.country }
 }

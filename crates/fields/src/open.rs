@@ -30,6 +30,7 @@ pub(crate) fn open(look: &Look, opening: &Opening, tray: &mut Tray) -> Fields {
         let mut tf = TownFarm::new(key, &f.lay);
         guess(look, &f, &mut tf, wage);
         tf.let_share = look.given(&LET_SHARE) as f32;
+        tf.villagers = (first.country_people as f64 / (first.people + first.country_people).max(1) as f64) as f32;
         tray.book(Party::Farms(id), TAG_OPEN, BookAct::Open { owner: Party::Farms(id), town: id });
         f.towns.push(tf);
     }
@@ -84,8 +85,9 @@ fn settle_country(f: &mut Fields, look: &Look, town: usize, at: Spot, tracts: &[
         f.town_of[i] = town as u32;
         f.farms[i].road = Road { tonne: (km * cart) as f32, km: km as f32 };
         let does = corn_does(&*f, &rules, i);
-        // Twice as good is four times as likely to be under the plough; far is less so.
-        list.push((i, does * does / (1.0 + km / 12.0)));
+        // Twice as good is four times as likely to be under the plough. Far is less so, as far
+        // as its corn goes to town.
+        list.push((i, does * does / (1.0 + km / 12.0 * (1.0 - f.towns[town].villagers as f64))));
     }
     // Hectares under the plough, of which a part feeds horses and a part rests.
     let wants = people as f64 * look.given(&PLOUGH_HA_HEAD);
