@@ -60,6 +60,12 @@ What each mender said of their own work, before anything had been run. Check in 
 * **Ways that get built (23 December 2026).** In a run left alone nothing beyond stone on short stretches is laid before the
   country is richer; each kind was watched in a country that is given what it lacks (`iso-run ways --trial KIND`).
   There a pipeline takes nine months from the first spade at the longest, a canal a year or two, a railway two to three.
+* An old dirt road may cross sixty kilometres of open sea on ferries (Reedwood to Raventhorpe, planet 7), and when it is
+  bettered where it lies it counts as one stone road of that length. `building/src/stretch.rs` should end a stretch at a long
+  ferry, and `old.rs` should leave such a pair of towns to the ships.
+* Stone comes in short stretches that touch nothing: a stretch ends where a village takes half of the load off (`stretch::along`).
+* A railway between towns has a station at both ends; a branch into a works' yard is planned (`promote::pits`) and none was
+  seen laid. No trial has run until a way that lost its traffic was given up of itself.
 * A toll is not told from a turnpike's length: whoever goes round a gate by a lane is not modelled.
 * Who goes on foot from town to town (`trade`, ON_FOOT_KM, 60 km a head a year) is a guess, and the same for poor and rich.
 * A wire's worth is what those offer who went without (`turned_away`). Where a town has never asked, promoters suppose

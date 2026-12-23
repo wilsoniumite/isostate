@@ -420,6 +420,11 @@ impl Building {
     fn is_served(&self, look: &Look, kind: WayKindId, a: End, b: End) -> bool {
         let medium = look.facts.way_kinds.get(kind).map(|k| k.medium);
         if b.works.is_some() && medium != Some(Medium::Road) { return self.stops.iter().any(|s| Some(s.medium) == medium && s.spot.far(b.spot) < 800.0); }
+        // No cart goes through a pipe or along a wire, so the ways that loads take say nothing of them.
+        if matches!(medium, Some(Medium::Pipe | Medium::Wire)) {
+            let stands = |l: &LinkId| look.ways.links.get(*l).filter(|l| l.closed.is_none()).and_then(|l| look.facts.way_kinds.get(l.kind)).is_some_and(|k| Some(k.medium) == medium);
+            return self.link_towns.iter().any(|(l, t)| t.contains(&a.town) && t.contains(&b.town) && stands(l));
+        }
         self.as_good(look, kind, a, b).is_some_and(|(km, good)| good > km * 0.6)
     }
 
