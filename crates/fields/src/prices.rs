@@ -109,7 +109,14 @@ pub fn look_round(look: &Look, lay: &Lay, town: TownId, tf: &mut TownFarm, month
         for (k, g) in lay.tool_goods.iter().enumerate() { tf.fleet[k] = look.books.has(store, *g).to_f64() as f32; }
     }
     tf.turns = tools::turning(look, lay, town);
-    for job in 0..JOBS { tf.tools[job] = tools::choose(look, lay, town, job, tf.wage as f64, own, tf.turns, &tf.fleet); }
+    for job in 0..JOBS {
+        let there = |h: &tools::HelperLay, does: f64| {
+            let Some(store) = tf.store else { return 0.0 };
+            tools::stands(look, h, does as f32, tf.yearly[job]).map(|(g, stands)| if stands > 0.0 { look.books.has(store, g).to_f64() / stands as f64 } else { 0.0 }).fold(1.0, f64::min)
+        };
+        let tool = tools::choose(look, lay, town, job, tf.wage as f64, own, tf.turns, &tf.fleet, &there);
+        tf.tools[job] = tool;
+    }
     for (h, herd) in lay.herds.iter().enumerate() {
         let hours = herd.weight as f64 * look.given(&KILL_HOURS) * tf.wage as f64;
         let yard: f64 = herd.killed.iter().map(|(k, n)| tf.price(*k) * *n as f64).sum::<f64>() - hours;

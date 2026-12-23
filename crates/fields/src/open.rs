@@ -358,7 +358,7 @@ fn guess(look: &Look, f: &Fields, town: TownId, tf: &mut TownFarm, wage: f32) {
     // Nobody in an old country digs his fields with a spade or carries his corn home. The teams
     // are there already, so only their feed and their wear count.
     let fleet = vec![1.0; lay.tool_goods.len()];
-    for job in [PLOUGHING, CARTING] { tf.tools[job] = tools::choose(look, lay, town, job, wage as f64, look.given(&cost::WAITING), None, &fleet); }
+    for job in [PLOUGHING, CARTING] { tf.tools[job] = tools::choose(look, lay, town, job, wage as f64, look.given(&cost::WAITING), None, &fleet, &|_, _| 0.0); }
 }
 
 /// Hectares of a tract that are something else than wild, when so large a share of it is

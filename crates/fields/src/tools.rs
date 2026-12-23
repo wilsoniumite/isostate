@@ -169,8 +169,11 @@ fn does_here(look: &Look, town: TownId, h: &HelperLay) -> f64 {
 
 /// The helper that makes a kind of work cheapest for the farms of a town, at the prices
 /// they see. What they already have costs them only its running and wear, which is why a
-/// town keeps its horses for some years after the first tractor.
-pub fn choose(look: &Look, lay: &Lay, town: TownId, job: usize, wage: f64, patience: f64, turns: Option<(GoodId, f32, f32)>, fleet: &[f32]) -> Tool {
+/// town keeps its horses for some years after the first tractor. `stands` says which part of the
+/// beasts for a team is in the yards. Those are paid for, and until they grow old they cost feed
+/// and a driver; so nobody changes from oxen to horses and back because one or the other has
+/// got a little cheaper this week.
+pub fn choose(look: &Look, lay: &Lay, town: TownId, job: usize, wage: f64, patience: f64, turns: Option<(GoodId, f32, f32)>, fleet: &[f32], stands: &dyn Fn(&HelperLay, f64) -> f64) -> Tool {
     let mut best = Tool::default();
     let mut least = wage;
     let season = season_hours(look, job);
@@ -182,10 +185,13 @@ pub fn choose(look: &Look, lay: &Lay, town: TownId, job: usize, wage: f64, patie
         let does = does_here(look, town, h);
         let mut run = h.mind as f64 * wage;
         let mut can = true;
+        let new = 1.0 - stands(h, does).clamp(0.0, 1.0);
         for (g, n) in &h.burns {
+            let bought = if cost::works_years(look, *g).is_some() { new } else { 1.0 };
             match cost::to_have(look, town, *g) {
-                Some(p) => run += p * *n as f64,
-                None => can = false,
+                Some(p) => run += p * *n as f64 * bought,
+                None if bought > 0.0 => can = false,
+                None => {}
             }
         }
         if h.kwh > 0.0 {
