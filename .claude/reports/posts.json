@@ -1,0 +1,247 @@
+[
+ {
+  "label": "posts and founding",
+  "branch": "worktree-wf_968aaa02-9a0-2",
+  "worktree": "C:\\Users\\wilso\\Documents\\GitHub\\isostate\\.claude\\worktrees\\wf_968aaa02-9a0-2",
+  "commits": 17,
+  "blocks_everybody": [
+   "75fb161 (trade): the carriers of the old country began with a purse and not one cart, horse or sack of oats, and nobody had carts to sell. In the towns I looked at, loads waited hundreds of days by day 100 to 120, and one carrier held 20,000 hours of hands for 369 hours of work. It now begins with a full yard (new given FIRST_TONNE_KM = 12, worked out in its source line). Each kind of way is fed by itself, so a missing sail stops no cart. Afterwards two of the three carriers I followed had no backlog; the third was still 57 days behind on day 121.",
+   "6175155 (world): the month's check stopped runs with 'ware 423 has a figure below nought', because loans asked for at famine prices overflowed the sum. The sum now stops at the largest number. This hides the symptom only: merchants and projects still ask for loans of over 10^12 pounds, and that has to be mended where prices run away.",
+   "e2b855e (fields): farms turned the carter's price into hours at the wage of the day, so when wages fell the same road took several times the hands. It now takes the hours the way takes.",
+   "d16e03e (fields): when a town ends, its tracts are farmed for the next town the same evening, and the pieces of a tract cut meanwhile follow too."
+  ],
+  "done": [
+   "(1) One measure of distance. Cause: the plan stopped at water and at the edge of the settled land, and the yearly question took ferries and roads. Now plan, founding and yearly question walk the same ground, with rivers (ways::wade_km), straits (a ferry's wait and the way) and wild land, or take a road where that is shorter. A place in the plan is chosen by what it offers and kept only by what it saves. A post ends only for a full market or a post with more people, and only within 54 km (new given GIVES_WAY = 0.9 of 60 km). Before: 30 first-day posts, 13 on islets, 11 marked to end within a year. After, planets 3, 7 and 11, half and settled: 14 first-day posts, and none had a better market in reach on the first day. The smallest has about 1,260 people with its country.",
+   "(2) A new market is weighed with the people who rent in the villages (new page Board::live, from the rooms let), never more than live there. people/passing.rs moves the same number: farm people, and village smiths and weavers in the share in which they live out there. They keep their rooms (new act BookAct::TakeOver). Checked by hand on one town: its card said 28,000 would come, and a month later 31,649 lived on its land and 2,411 in its streets.",
+   "(3) A post or town is given only to a village where somebody lives. The one post founded in the first year on planet 7 had 35 people in its own streets at the year's end; all six had 0 before. A town founded by the player's hand got nobody from its land, because people heard of it before it was on the board. Mended.",
+   "(4) Founding and ending ask about the same table of people. In runs of planets 7 and 3 up to 1754, two posts ended because everybody had died, and none was founded again. Those runs were made before the later commits.",
+   "(5) 'fields: tract N is farmed for a town that is not there': mended by reading the code (see blocks_everybody). I could not make the old program show the fault, though I ended up to twelve towns on one day and others on the last days of months.",
+   "(6) The treasury. With 108 towns the government sat in a small town and paid 58 pence a month in wages, so its chest filled (49,518 pounds on day 180, planet 3). With 16 towns it paid 3,048 pounds a month and had 21,233. I take it that it finds its clerks only in a large town. Later in the year taxes fall while wages rise, and the chest empties. No fault of having few towns, and nothing was changed. iso-run run --books now prints what the government takes and spends.",
+   "(7) Hunger, few towns against many: partly explained. The barn rule is built: farms remember who had what left the barn, and only the part for the town is carted, waits for a cart and loses the road from its price. The first barns were also filled for the townspeople only, one in eight; mended. Few towns now keep 48.2 of 100 people through the first year (43.9 before today) and many 55. I measured the gap at about 10 before and about 7 now.",
+   "Step 6, carriage: villagers bid less in town by what it costs to have a thing brought out, as often as it comes from there, and pay the town's carrier once a week (Why::Freight, Board::carters). He hires for it. While he is more than a week behind they go themselves and pay nothing.",
+   "Step 6, lanes: each village has a lane to the next one nearer its market, about 10,500 km on planet 7. Farm carts, the carriers' round and people walking to market run down them to the town and count as traffic. Whoever goes on a path may use a road too: when oats were dear all loads had left the roads for the fields.",
+   "Step 4: villages on the board (Board::villages, lane_of), with names on the map from below 40 km, larger ones first. They can be clicked, found by name and gone to. The card has people, market, way, price of a tonne, houses, lanes, church and works, and the line 'A market here would save people 190,000 hours a year and take 1.4 million to keep. Not yet.' From the card a player can give the village a market or rename it.",
+   "Step 4, churches: 696, 1,233 and 1,339 stand among the villages on planets 7, 3 and 11. They belong to the council of the town, and each has a year of its own.",
+   "Step 4, founders: a founder also looks at two villages of his town, the one with the best stream and another. There he pays the way to town only for what has to go by the town. The small mills of a town now have the streams of all its villages.",
+   "Rooms: a room in a village now asks more by the way to market, and a street emptier than the others comes down further with its rents. Before, a small town could stand empty while a third of all rooms were free.",
+   "The number beside the date counts everybody and not only townspeople (709,000 instead of 91,700). Treaties 49 to 53 are written, and the open point about farm carts is struck out of TREATIES.md. iso-run towns shows freight, what threatens a market, and what stands among the villages."
+  ],
+  "not_done": [
+   "(7) is only partly answered: about 7 more people in 100 still starve with few towns, and I did not find why. It is not the merchants' reach (NEAR_TOWNS, FAR_TOWNS, HAUL_KM). The share in towns made no difference with many towns; with few towns that run failed and I did not repeat it.",
+   "Only villages of the old country have churches. One that grows past 300 people in play builds none.",
+   "The land that would come over is given in numbers on the village's card. It is not drawn on the map before one lets go, as TOY.md asks.",
+   "Works of the first day still stand in the towns; only founders in play look at villages. The record keeps no yearly figures for villages.",
+   "Village craftsmen pay the way for what they sell in town but do not ask more for it. Farms pay nothing to bring home what they buy in town."
+  ],
+  "measured": [
+   "All with --quick --before 0. First day, half start, planets 7 / 3 / 11: 14 / 16 / 14 towns, 2 / 0 / 2 posts, 2,680 / 3,510 / 2,879 villages, 25.6 / 24.4 / 25.0 km to market, 12% in towns. The first report had 14 / 16 / 17 towns.",
+   "First day, settled start: 20 / 25 / 20 towns, 3 / 3 / 4 posts. New land: one post each.",
+   "People left after the first year, planets 7, 3 and 11 with two runs of luck each, half start: 48.2 of 100 with few towns at the end; 55.5 at best with many (the old given numbers put back through --given); 43.9 with the program as I found it. Single runs differ by some 20,000 people, so differences of one or two in 100 mean nothing.",
+   "Work the farms needed for carting on day 120, planet 3, in thousand hours a day: 531 with few towns against 114 with many before the mend, about 2 after it.",
+   "In the famine year the farms' hired hands fall from about 1.6 million hours a day in May to 49,000 at the year's end (planet 3), while about 90,000 tonnes of corn lie unthreshed and the farms hold 558,000 pounds. With many towns it is the same, a little later.",
+   "Traffic on roads, planet 7: 6 to 11 million tonne-kilometres a year in the middle of the year, some 10 to 15 a head. Nearly nothing was counted before.",
+   "At the year's end 27, 25 and 27 plants with a gate of their own were rising on planets 7, 3 and 11, and 2, 0 and 2 of them were out among the villages.",
+   "Speed, 8 threads on a shared computer: the first year takes 10.8 s on planet 7 and 13.7 s on planet 3, against 5.1 and 6.0 before. Some 4 to 6 s of that is laying the lanes, once.",
+   "iso-run check --all: all nine passed at the last commit."
+  ],
+  "still_wrong": [
+   "The first year is still a famine and nearly everybody is dead by 1754. So nothing here has been seen beyond some four years: no post has become a town, no pit a town, and no market has ended for want of savings.",
+   "A town founded in the famine year can still stand empty: Torley (planet 11, half start, founded in February) has 19,500 people on its land and 0 in its own streets at the year's end. It was let at first; all its leases ended in the autumn, and with so many rooms free nobody took them again.",
+   "The first year takes twice as long as before. Each lane costs some 11 ms, nearly all of it in the line search itself; coarser steps and a tighter limit did not help.",
+   "Two of the three posts on planet 3, settled start, have a better market 56 and 59 km away after a year. They stay, because the limit is 54.",
+   "On new land the one post has the whole region as its market area after a year, as before.",
+   "In famine the carriers of most towns are still more than a week behind at the year's end, so the villages' freight is mostly not paid then.",
+   "In the first year no works that digs nothing was finished in a village, and no pit stood in the country."
+  ],
+  "other_crates": [
+   "board: villages, lane_of, live, carters; TownLine::{out, way_km, journeys, is_out}; TractLine::carts; out_there; Thing::Village",
+   "base: Arg::Village",
+   "books: BookAct::TakeOver",
+   "ways: NodeWhat::Village; reaching also gives what goes over each link; wade_km and FERRY_KM are public; short worn tracks are looked for less finely",
+   "fields: barn rule, hours of carting, first barns, end of a town. The hunger builder works here too: commits d16e03e, 2f1589f, b9d410d, e2b855e",
+   "people: passing.rs (who comes along, with their rooms), freight in bids and purses, people of a town founded by hand",
+   "trade: the carriers' round, yards and feeding; roads never dearer than a path; traffic of the country",
+   "building: old.rs (lanes), joins.rs",
+   "works: founders at villages, load_by_town, streams of the small mills",
+   "state: churches of villages",
+   "world: takes TakeOver, sum of wishes, owner of a village's card",
+   "scene: labels.rs, pick.rs (names, clicks and outlines of villages only). The layout builder works in scene too",
+   "screens, record, app, words/en, TREATIES.md"
+  ],
+  "pictures": [
+   "C:\\Users\\wilso\\AppData\\Local\\Temp\\claude\\s\\513488783696\\scratchpad\\posts\\last\\traffic.png",
+   "C:\\Users\\wilso\\AppData\\Local\\Temp\\claude\\s\\513488783696\\scratchpad\\posts\\last\\villages.png",
+   "C:\\Users\\wilso\\AppData\\Local\\Temp\\claude\\s\\513488783696\\scratchpad\\posts\\v4\\church.png",
+   "C:\\Users\\wilso\\AppData\\Local\\Temp\\claude\\s\\513488783696\\scratchpad\\posts\\last\\card.png",
+   "C:\\Users\\wilso\\AppData\\Local\\Temp\\claude\\s\\513488783696\\scratchpad\\posts\\v3\\close.png",
+   "C:\\Users\\wilso\\AppData\\Local\\Temp\\claude\\s\\513488783696\\scratchpad\\posts\\v6\\ask.png"
+  ],
+  "for_the_manager": [
+   "For whoever mends the hunger: people starve beside full ricks. From July on the farms can hardly hire anybody, although they have coin and more than half of all hands are without work. Look at why their bids for hands find no takers.",
+   "Merge the fields, people and trade commits before or together with the hunger builder's; we touched the same files.",
+   "New given numbers to look at: GIVES_WAY 0.9 (towns), FIRST_TONNE_KM 12 (trade), CHURCH_FROM 300 (state). No old one was changed.",
+   "The town counts moved because a place in the plan no longer passes for its ford or harbour alone, and because water can be crossed. That is one sum instead of two and was not aimed at a number.",
+   "TOY.md still describes steps 4 and 6 as to be done, and ROADMAP.md the state of gap 2. I left both to you.",
+   "If the first year has to be quick, the lanes are the thing to work on: the line search is made for railways and far too thorough for three kilometres of track.",
+   "I left copies of the program (about ten .exe files) in the scratch folder posts; a safety check stopped my command to delete them. They can go."
+  ]
+ },
+ {
+  "label": "digging by hand, and pits",
+  "branch": "worktree-wf_968aaa02-9a0-3",
+  "worktree": "C:\\Users\\wilso\\Documents\\GitHub\\isostate\\.claude\\worktrees\\wf_968aaa02-9a0-3",
+  "commits": 19,
+  "blocks_everybody": [
+   "588b029 (market): what was offered in vain was posted as the single highest offer. One builder short of one nail set the price of nails, works and walls were reckoned by it, and the loans asked for passed 64 bits. That stopped the coarse region with 20 years lived before, on 1734-04-30. It is now the price at which a tenth of the want would still buy. With this commit that run got through to the end of 1751; at the last commit it stops elsewhere, see still_wrong.",
+   "b2c875c (trade): carriers and merchants took their own offer of last week, made in vain, for the price and went a step above it. Oats stood at 9,000,000,000,000 pounds.",
+   "da55f62 (works): the hours a works' carters need were the region's freight divided by one town's wage. Up to 500,000 hours a tonne were bid for, wages and freight chased each other, and roads cost 4,000 to 6,000 pounds a tonne. Hours now follow from what a cart holds and how fast it goes.",
+   "96e9907 (land): a tract split a second time forgot a site that is counted there for a few metres without touching it. The month's check then stopped the world years later (1758 and 1768 in my trials). I mended this by reading the code; my tracing run never caught the site in the act. No later trial has shown the fault again.",
+   "590a4b8 (matter, together with the facts of scrap): the sum of costs in hours lost electricity, steel and copper once plastics were known in 1935, because leather was then no longer made of hides. Costs now close for every year I asked, 1750 to 2050."
+  ],
+  "done": [
+   "COUNT. iso-run matter --who asks people, works, fields and state for the very rule each goes by, so the count cannot drift from what happens. --strict fails if a recipe belongs to nobody, and iso-run check --all has a tenth test for it. Before my mends: 1 recipe with nobody (the bank house), and 94 digging recipes for which the rule said homes but no bench ever picked them. Now: homes at a bench 178, homes digging 94, rows of small pits 171, mines, quarries and wells 1,135, works, shops and offices 1,361, farm yards 9, councils 16, nobody 0. Nature's ways had already been given a home or a plant before I came. The catalogue fell from 4,014 to 2,964 recipes in the same change that mended the closing sum. I take that to be the pruning of dominated variants now seeing finite costs, but I did not check which recipes went.",
+   "HOMES DIG. For each good and town works finds the outcrop that is cheapest to bring to market and posts it (board::CommonLine). A family's bench can dig there: it pays whoever holds the ground his share, carts it home and reports it (Call::Dug). The hole is fenced from 1,000 m3 and grows, and the ground stays the landowner's.",
+   "ROWS OF SMALL PITS. Every way of digging written for homes is written out once more for hired hands in the build diggings (a new fact, mine.hand_hours). From 10 to 30 m it goes on as bell pits, with the sinking of each reckoned. Such rows have ground, a gate and a road like a mine; before, small works stood in the middle of the town.",
+   "FIRST DAY. Each town takes its clay, stone, peat and ore from the outcrop that costs fewest hours dug and carted. No outcrop is asked for more than it can give for 30 years. Pits have the holes and spent ore of the years before, and coal is burnt the less the farther it is carted. Planet 7 begins with 227 mines and rows of pits.",
+   "MINES. What was dug near a spot is gone for whoever comes later. A mine whose ore has gone too deep asks what it takes to go after it, and closes with its reason if that does not pay. It keeps hole, tip and name, is asked again every year, and can open again. Nobody buys an old pit for ore it does not reach.",
+   "ONE MINE BY A COMMAND. iso-run mine follows a mine year by year (--good, --name, --list, --commons). With --fair everything can be had and sold at what it costs, with --price GOOD=YEAR:TIMES, so one part can be watched while the rest of the country is not well. Everbourne (copper, --fair, 4 times the price): pits in 1750, a shaft in 1760, 302 m down to 532 m by 1767, 62,078 t of ore. Winham (silver ore, --fair, price down in 1772 and up in 1786): shaft going down to 286 m, closed 1772 with ore in it, derelict from 1780, opened again on 1787-11-27, at 415 m in 1801.",
+   "TWO MORE CAUSES WHY PITS STOOD STILL. A few kilograms of hay for the horse at the windlass counted as something a run cannot go without; now hands go to the crank (design page 10). And a worn-out plant was judged by its present pace of nought, so no new part was ever worth its price and old works were sold from ruin to ruin.",
+   "WHAT WEARS OUT. A new fact left_of on the scrap says of which stuffs it is what is left and how much is picked up; how much is in a plough or a ship is followed back through its recipes, as they are made with what is known then. The world adds it to every run booked as UsedUp, and to houses pulled down and ways taken up; menders and works do it for themselves. New goods worn_cloth (which the ragman's recipe now takes) and waste_paper (which recycled paper and cardboard now take). What lies in houses and barns is offered on the market day for the cost of bringing it in. In 1750 scrap iron, old cloth and waste paper came to market, and no aluminium.",
+   "RIVERS. Mills on one stretch share its fall and water, the oldest first (board::MillLine), and founders see what is taken. Ditches take water from the mills below, and no new ditch takes what a ditch or mill further down lives by. On day 200 of 1750, 32 stretches had more than one works on them; on one of 20 kW the breweries had it all and three others turned by other means. The open point is struck from TREATIES.md.",
+   "BANK HOUSE. bank_house is now of kind office, so any founder may open one, and the bank of a town buys the work of its ledgers there as far as its own clerks do not do it.",
+   "PICTURES. Mines are drawn with the hole they really dug and the tip they really threw out, in the colour of their rock (black over coal), and the villages' pits are seen. Goods left yards by lorry in 1750; now by cart.",
+   "The build home_yard is struck: no recipe ever named it. TREATIES.md has eight new entries (49 to 56); README.md, facts/README.md and facts/KEYS.md are brought up to date."
+  ],
+  "not_done": [
+   "No mine was watched over decades in the real economy. The people die out: on planet 7 from about 700,000 to some 30,000 on the mean of 1751, before my changes as after. Every decade-long story above is from --fair with prices I set.",
+   "Bell pits on coal were not seen on the first day: planet 7 has no black coal near its towns. Brown coal and peat begin as shallow rows.",
+   "No bank house was founded and no hour of banking was sold in any run I made.",
+   "Six builds are still raised by nobody: gas_main_metre and river_wall_metre (roadmap row 9), car_park, well_shaft, rail_bridge_metre and great_bridge_metre (no kind of way names the last two). I left them, since they belong to towns, building and ways.",
+   "Tin cans from eaten food, and lead or glass from worn things, leave nothing yet."
+  ],
+  "measured": [
+   "Planet 7, coarse, 17 towns, --before 0, goods won from the first day to the end of 1750, before and after: peat 0 and 52,710 t; building stone 12,121 and 22,047 t; clay not among the 30 largest and 12,034 t; pyrite likewise and 14,941 t; limonite likewise and 3,192 t; limestone 14,900 and 13,240 t.",
+   "The figure ore_dug for 1750: 9,087 before, 52,000 after. Works hands on the mean of the year: 432 before, 464 after.",
+   "Whiteham's villages dug a peat hole of 48,579 m3 in 1750.",
+   "Costs in hours a tonne now: steel 404 (1750), 20.4 (1900), 3.9 (2000); copper 626, 325, 32. Before, steel in 1950 and 2000 was 2,185 and electricity had no cost.",
+   "Year 1750 on this region: 6.1 s at the last commit; readings on the way ran from 6 to 10 s, and before my work from 4.7 to 6.1 s, with others at work on the machine.",
+   "Smoke tests at the last commit: all 10 passed in 30 s."
+  ],
+  "still_wrong": [
+   "With the usual 20 years before, planet 7 coarse now stops on 1744-01-31: 'fields: tract 13237 is farmed for a town that is not there'. A town ends when its people have died, and fields still farms for it. Not looked into.",
+   "Hunger empties the region within two years whatever I do. It hides nearly everything works does.",
+   "In a --fair trial a world stopped on 1793-06-30: Farms had outlines of 15 m2 of way on a tract and held 12. Something about ways handed on, not looked into.",
+   "A firm without coin is told as failed again nearly every month for over a year (banks), which fills the news.",
+   "Most pits of the first day are slack in 1750, because hardly anybody buys. Works with little coin stay very small: Winham dug a few kilograms a year after it opened again.",
+   "--fair gets slow as years pass: over 100 s a year by 1767 on a region of 120 by 160 km. On 60 by 80 km fifty years take some six minutes.",
+   "Many of the new given numbers are guesses and marked so: how much old mines had taken, how many years of holes are seen, how far firewood is carted, how much is picked up of what wears out."
+  ],
+  "other_crates": [
+   "market: turned_away is the price of a tenth of the want.",
+   "trade: two lines, carriers and merchants no longer bid from turned_away.",
+   "people: benches can dig (making.rs, kit.rs, town.rs, lib.rs), could_run.",
+   "fields: posts Board::ditches, a new ditch looks at mills and ditches below, could_run and could_build.",
+   "banks: buy ledger work in the town.",
+   "building: menders give scrap; of_ways.",
+   "state: could_run and could_build.",
+   "land: split asks every site counted on the tract.",
+   "knowing: ore dug before the first day does not count as this year's.",
+   "cost: heights(), for the count.",
+   "board: CommonLine, MillLine, ditches, leaves, Call::Dug, four new fields on WorksLine.",
+   "world: leavings.rs, fair.rs, who_could_run and who_could_build; the form of a kept year is 3.",
+   "scene: mines.rs and one line in steps.rs. app: commands who and mine, the tenth smoke test."
+  ],
+  "pictures": [
+   "C:\\Users\\wilso\\AppData\\Local\\Temp\\claude\\s\\513488783696\\scratchpad\\digging\\pics\\sheet.png",
+   "C:\\Users\\wilso\\AppData\\Local\\Temp\\claude\\s\\513488783696\\scratchpad\\digging\\pics\\quarry.png",
+   "C:\\Users\\wilso\\AppData\\Local\\Temp\\claude\\s\\513488783696\\scratchpad\\digging\\pics\\common_peat.png",
+   "C:\\Users\\wilso\\AppData\\Local\\Temp\\claude\\s\\513488783696\\scratchpad\\digging\\pics\\clay_pit.png",
+   "C:\\Users\\wilso\\AppData\\Local\\Temp\\claude\\s\\513488783696\\scratchpad\\digging\\pics\\common_stone.png",
+   "C:\\Users\\wilso\\AppData\\Local\\Temp\\claude\\s\\513488783696\\scratchpad\\digging\\pics\\card_stone.png"
+  ],
+  "for_the_manager": [
+   "Merge the five commits under blocks_everybody first: they touch market, trade, works, land and matter and help every builder's runs. 590a4b8 also carries the facts of scrap.",
+   "The builder of TOY.md steps 2 to 4 changes Site::edge and GroundAct::Take and Grow. That will meet my lines in works/{mine,commons,edit,prospect}.rs and scene/things/mines.rs. The areas I ask for are true square metres (mine::takes_m2).",
+   "Somebody has to take hunger and the ending of towns next. The world empties in 1751 and then stops because fields farms for a town that is gone. Until that is mended no builder can see anything past the first year without a trial like --fair.",
+   "--fair lives in world::Fair and could serve run and view as well, so that others can look at their part over decades. A game never uses it.",
+   "The full life stories lie in C:\\Users\\wilso\\AppData\\Local\\Temp\\claude\\s\\513488783696\\scratchpad\\digging\\out: m6.txt (Everbourne) and n6.txt (Winham).",
+   "Roadmap row 4 can be called built, with the reservation that its decades were seen only in a trial."
+  ]
+ },
+ {
+  "label": "the drawn assets",
+  "branch": "worktree-wf_968aaa02-9a0-4",
+  "worktree": "C:\\Users\\wilso\\Documents\\GitHub\\isostate\\.claude\\worktrees\\wf_968aaa02-9a0-4",
+  "commits": 13,
+  "blocks_everybody": [],
+  "done": [
+   "Licence and credit (4ad2816). Both licence texts stand in crates/drawn. README.md, crates/drawn/README.md and the credits page say that the plants, the animals and the living land are by Lexi. A search of crates/drawn for addresses, accounts and machine paths finds nothing. Names and some dated remarks of Lexi's stay in the comments of flora.rs and fauna.rs.",
+   "Colour at each corner (62a8efc, 6031274, f027bef). `Mesh` now has `dyes`: an ink as before, or a colour of its own with one word: plain, leaf, glass, metal, glowing, bare (never under snow), freezes. I added an eighth, needles, because firs stayed bare green in deep snow. A corner is 20 bytes, was 16. Seasons lean a leaf's hue toward the month's green; my first way, multiplying, turned pale trees pink, seen in a real view and mended. The shade under eaves and at the foot of walls comes baked in the old colours. The stand-ins looked the same after this change as before it.",
+   "crates/drawn: the old generators as a closed box without lab, sheets, tests and showcase, with one file per family around it that implements kit::Kit. A house is told its brick through a palette in which every brick it might choose is the told one. What has no drawing falls back to Plain, in the drawn colours of brick, slate and so on.",
+   "Houses: every style the old game had, by age and stuff, also empty and broken (roofless ones are still the stand-in). New, because the old game knew one climate and the 1900 test town stood there in bare blocks: the steep northern house, the white low-tiled one, the desert court and the raised house, built with the same old building kit. The fronted terrace, back-to-backs and tenement have styles too, but no builds in the facts yet.",
+   "Plants and animals by their own key. A tree says which plant it is and can be in flower; an animal says whether it is male. Kinds without a drawing borrow a near relation as assets.csv pairs them, and I added pairings for some of the rest. New: a sheep, and coats for cattle, pigs, goats and horses over wild shapes. Heights are now each animal's own: going by the stand-in's rows made a wolverine as tall as a bear.",
+   "Vehicles and trains: lorries, cars and tractors by their rung, wagons by load and age, engines by what drives them, passed on from the carrier's vehicle in the facts. The tender is one piece with its engine, goods trains get a brake van, and a piece says its drawn length so that trains can couple. A modern carriage is new. Carts, coaches and ploughs keep the stand-in with drawn horses.",
+   "Works by age, mines and wells, farms, church, university of three ages, market hall, cross, bank, retail sheds, decked car park, small stations, stone and brick arches, tunnel mouths of four kinds, lighthouse, buffer stop, heaps, ruins and hand cranes. University, tunnel mouth, derrick, wellhead and silo now carry a decade; arches and tunnel mouths carry their stone.",
+   "Lit windows flickered with specks at night. Cause: the shader counted through the wall as well as along it, and floored an interpolated number that came out a hair low. Changed in pieces.wgsl. Before: speckled panes on the night sheet; after: whole panes.",
+   "`iso-run showroom` photographs pieces beside a house in the game's own light, with --snow, --season, --night, --only, --plain and --count.",
+   "New smoke test, `every piece`: 10,815 pieces at three distances, thousands of them in random sizes, ages and states, checked for broken triangles and for houses and works that leave their ground. It failed at first and found a cottage row three times as wide as the one house it stood for (mended)."
+  ],
+  "not_done": [
+   "No drawing existed for these, and they are still stand-ins in drawn colours: school, hospital, town hall, care home, department store, larger stations, timber, iron, truss and concrete bridges, locks, ships, boats, trams, buses, aeroplanes, people, scaffold, tower crane, windmill, gasholder, reactor, dam, arc furnace, slipway.",
+   "In the kit, on the sheets and drawn, but placed by nobody, because I was to touch scene only to pass a key on: water tower, stacked goods, dredge, wash house, byre, granary, slurry store, mast, winding house, engine shed, pit engine, tub, haul truck, portable engine. The same goes for birds in flight (`AnimalState::Flying`).",
+   "From the page's list and not made: a charcoal clamp and a high-bay store as pieces of their own (they are a RoundKiln of mud and a tall late Shed), an aqueduct as one piece, a rail width for bridges, a yard for builders.",
+   "The fronted terrace, back-to-backs and tenement need entries in facts/builds; the scene already maps the names fronted_terrace, back_to_backs and tenement."
+  ],
+  "measured": [
+   "Program: iso-run.exe 39,749,120 bytes before, 43,485,696 now (+3.7 MB). isolated-state.exe 39,657,472 before, 43,303,424 now.",
+   "Memory: the same town of 20,000 in 1900, the same six cameras, two runs each. Peak working set 1,246 and 1,197 MB with the stand-ins, 1,272 and 1,210 MB drawn. The difference is no larger than the spread between runs.",
+   "Picture time in that town, ms, stand-ins then drawn, two runs each. Near: 3.9 and 4.0, then 4.0 and 3.6. Town: 7.0 and 5.8, then 5.9 and 5.5. Over: 8.1 and 7.4, then 9.8 and 7.6. No clear difference; the machine was shared.",
+   "Both town measurements come from a scratch copy: my branch merged with worktree-wf_29ce475f-f2b-1 plus commit 588b029, because my branch alone cannot lay such a town. The stand-in run is the same source with kit::Plain put in.",
+   "On a kept game in 1900, baseline program against my branch, one run each: near 1.9 and 1.6 ms, town 3.1 and 3.0, over 4.5 and 6.3. Two earlier runs of the drawn version gave 3.9 and 6.2 for that last view.",
+   "`iso-run check --all`: all 10 passed in 38 s at the last commit, 7063289.",
+   "One measuring house: 309, 61 and 14 triangles near, usual and far. The largest piece I noticed is the stone university: 27,504 triangles near, 3,096 usual."
+  ],
+  "still_wrong": [
+   "Seen only on showroom sheets, never in a living region: moving trains, stations, tunnel mouths, bridges, mines and wells, farmyards from near, animals from near, and snow. The regions I could run had no railway and no snow. How trains couple on a track is therefore untested by eye.",
+   "A church tower stands very high over the houses, and the town hall and the bank look small beside them. The sizes are set in scene, where the other builder is at work.",
+   "Borrowed shapes show: an oryx is a pale impala, a goat a pale gazelle, cattle are a gaur in another coat.",
+   "The decked car park has no usual level of its own (6,658 triangles near and usual). Nobody places it yet.",
+   "Some small old generators in the box are called by nobody. The README of the crate says so."
+  ],
+  "other_crates": [
+   "kit: `dyes` in place of `inks`, new pieces, states and fields, a bare block for every new kind.",
+   "draw: 20-byte corners, own colours, snow on needles, the turn of leaves, lit windows.",
+   "scene, keys passed on: plant key and month of flowers, male, engine kind, decade and stone. Beyond that: `inks::arches` chooses a bridge's stone from the rock, slope and year; brake vans join goods trains; the three new house styles have plot sizes; Stage::usual now uses Drawn; `Stage::showing` is new, for sheets.",
+   "app: showroom, the new alone/sheets.rs, one more smoke test. screens and words/en/screens.toml: credits.",
+   "README.md, ARCHITECTURE.md, BUILDERS.md, Cargo.toml and Cargo.lock."
+  ],
+  "pictures": [
+   "C:/Users/wilso/AppData/Local/Temp/claude/s/513488783696/scratchpad/assets/sh/before-after.png",
+   "C:/Users/wilso/AppData/Local/Temp/claude/s/513488783696/scratchpad/assets/town-1900/town.png",
+   "C:/Users/wilso/AppData/Local/Temp/claude/s/513488783696/scratchpad/assets/town-1900/near.png",
+   "C:/Users/wilso/AppData/Local/Temp/claude/s/513488783696/scratchpad/assets/town-1780/near.png",
+   "C:/Users/wilso/AppData/Local/Temp/claude/s/513488783696/scratchpad/assets/town-1900/night.png",
+   "C:/Users/wilso/AppData/Local/Temp/claude/s/513488783696/scratchpad/assets/town-1970/near.png",
+   "C:/Users/wilso/AppData/Local/Temp/claude/s/513488783696/scratchpad/assets/v3/town.png",
+   "C:/Users/wilso/AppData/Local/Temp/claude/s/513488783696/scratchpad/assets/new-1900/near.png",
+   "C:/Users/wilso/AppData/Local/Temp/claude/s/513488783696/scratchpad/assets/sh/j-h.png",
+   "C:/Users/wilso/AppData/Local/Temp/claude/s/513488783696/scratchpad/assets/sh/ns.png",
+   "C:/Users/wilso/AppData/Local/Temp/claude/s/513488783696/scratchpad/assets/sheets/vehicles-3.png",
+   "C:/Users/wilso/AppData/Local/Temp/claude/s/513488783696/scratchpad/assets/sheets/works-5.png",
+   "C:/Users/wilso/AppData/Local/Temp/claude/s/513488783696/scratchpad/assets/sheets/mines-4.png",
+   "C:/Users/wilso/AppData/Local/Temp/claude/s/513488783696/scratchpad/assets/sheets/farms-3.png",
+   "C:/Users/wilso/AppData/Local/Temp/claude/s/513488783696/scratchpad/assets/sheets/public-4.png",
+   "C:/Users/wilso/AppData/Local/Temp/claude/s/513488783696/scratchpad/assets/sheets/ways-6.png",
+   "C:/Users/wilso/AppData/Local/Temp/claude/s/513488783696/scratchpad/assets/sheets/trees-10.png",
+   "C:/Users/wilso/AppData/Local/Temp/claude/s/513488783696/scratchpad/assets/sheets/animals-5.png"
+  ],
+  "for_the_manager": [
+   "Merging with worktree-wf_29ce475f-f2b-1 (tried in scratch, against its state at about 02:30): git finds no conflict, but scene does not compile. In crates/scene/src/woods.rs, in `gardens`, `Costume::Tree` needs two more fields: `key: Key(0), blooms: Some(3)`. With that it builds, and the town pictures come from it.",
+   "Merging worktree-wf_968aaa02-9a0-3 on top of both conflicts in crates/app/src/alone/smoke.rs (I added a tenth test, so probably the length of `ALL`) and in crates/works/src/{sums,open,edit}.rs. The works conflicts are between those two branches; I changed nothing in works.",
+   "World faults met, not mine and not touched. Most regions I began outside the smoke tests stopped before or soon after 1750: `ware 423 ... has a figure below nought` (numbers 3, 4, 6, 7, 9), `purse_below_nought` (2), a merchant's soap (5), `farmed for a town that is not there` (1). 588b029 on the -3 branch names the cause of the runaway prices, and with it number 7 lived; d16e03e concerns the fields. I did not test the others.",
+   "The town pictures in 1780, 1900 and 1970 need that merge; my branch alone has no `view --town`. The other pictures come from my branch.",
+   "My view: next, somebody in scene should place the pieces that are ready, first water tower, stacked goods, granary and byre, then birds that take off. Of the missing drawings I would do school, town hall, hospital and the larger station first, because they stand in the middle of every town beside drawn houses.",
+   "The first commits took longer than twenty minutes each. Nothing in econsimgame was changed. My scratch folder still holds a shared clone without its build (assets/merge) and several copies of iso-run.exe; all of it can go."
+  ]
+ }
+]

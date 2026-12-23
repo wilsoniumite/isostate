@@ -20,6 +20,10 @@ it found is in `comparison/`. The folder `game-design/` belongs to Stella and an
 game above the sandbox, after the first release): leave it alone, and add files to a commit by
 name.
 
+The briefs for every missing piece are in `.claude/workflows/missing-pieces.js`: run it as a workflow
+with `{ which: ["water_and_wires", ...] }`, after a look at the gap table for what is done. What the
+builders and readers reported is in `.claude/reports/`.
+
 How work goes round: a builder gets one missing piece and a copy of the project; when they are
 done their branch is merged into `merge-1` (the worktree `.claude/worktrees/merge`), built there,
 the smoke tests are run (`iso-run check --all`), pictures are looked at, and `main` is moved up
