@@ -219,13 +219,13 @@ fn wants(c: &Ctx, f: &Folk) -> El<Act> {
         kids.extend(met.iter().zip(LIVINGS).map(|(m, l)| {
             if !f.kinds.iter().any(|k| k.lives == l) { return wide(cell, El::Nothing); }
             let said = if *m < 0.005 { "0%".to_string() } else { c.num((m * 100.0).round() / 100.0, Unit::Share) };
-            wide(cell, column(0.0, vec![gauge(*m, if *m < 0.5 { inks::FALLS } else { inks::part(2) }, 7.0), faint(said)]))
+            wide(cell, column(0.0, vec![gauge(*m, if *m < 0.5 { inks::falls() } else { inks::part(2) }, 7.0), faint(said)]))
         }));
         out.push(row(6.0, kids));
     }
     if let Some(figure) = c.figure(figures::HUNGRY, c.town().map_or(At::Region, At::Town)) {
         out.push(term(c.w("term.hungry"), TextLook::Heading, tip("term.hungry")));
-        out.push(El::Graph { graph: graph(c, vec![Wanted { name: c.w("term.hungry"), figure, ink: inks::FALLS, behind: false }], c.run.span, false), high: 90.0, pick: Some(|d| Act::ChooseDay(Some(d))) });
+        out.push(El::Graph { graph: graph(c, vec![Wanted { name: c.w("term.hungry"), figure, ink: inks::falls(), behind: false }], c.run.span, false), high: 90.0, pick: Some(|d| Act::ChooseDay(Some(d))) });
     }
     column(5.0, out)
 }
@@ -245,7 +245,7 @@ fn ages(c: &Ctx, f: &Folk) -> El<Act> {
     for (word, names) in [("term.lives_to", figures::LIVES_TO), ("term.schooled", figures::SCHOOLED)] {
         if let Some(figure) = c.figure(names, at) {
             out.push(term(c.w(word), TextLook::Heading, tip(word)));
-            out.push(El::Graph { graph: graph(c, vec![Wanted { name: c.w(word), figure, ink: inks::NAVY, behind: false }], c.run.span, false), high: 84.0, pick: Some(|d| Act::ChooseDay(Some(d))) });
+            out.push(El::Graph { graph: graph(c, vec![Wanted { name: c.w(word), figure, ink: inks::navy(), behind: false }], c.run.span, false), high: 84.0, pick: Some(|d| Act::ChooseDay(Some(d))) });
         }
     }
     column(2.0, out)
@@ -254,7 +254,7 @@ fn ages(c: &Ctx, f: &Folk) -> El<Act> {
 /// A bar that grows to the left.
 fn back(share: f64, ink: inks::Ink) -> El<Act> {
     let s = share.clamp(0.0, 1.0) as f32;
-    El::Bar { parts: vec![(1.0 - s, inks::PALE, None), (s, ink, None)], high: 9.0 }
+    El::Bar { parts: vec![(1.0 - s, inks::pale(), None), (s, ink, None)], high: 9.0 }
 }
 
 // ---------------------------------------------------------------- machines
@@ -353,7 +353,7 @@ pub(crate) fn machine_line(c: &Ctx, m: &Machine) -> El<Act> {
             cards::thing_link(c, Thing::Good(h.good)),
             wide(44.0, El::Text { text: c.num(near, Unit::Ratio), look: if near < 1.0 && m.known { TextLook::Bad } else { TextLook::Number } }),
         ]),
-        gauge(1.0 / near.max(1.0), if near < 1.0 { inks::FALLS } else { inks::NAVY }, 5.0),
+        gauge(1.0 / near.max(1.0), if near < 1.0 { inks::falls() } else { inks::navy() }, 5.0),
     ])
 }
 

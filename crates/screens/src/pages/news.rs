@@ -64,7 +64,7 @@ pub(crate) fn page(c: &Ctx) -> El<Act> {
     for i in &shown {
         if year != Some(i.day.year()) {
             year = Some(i.day.year());
-            list.push(row(8.0, vec![El::Link { text: i.day.year().to_string(), kind: LinkKind::Term, act: Act::ChooseDay(Some(i.day)), tip: Some(tip("card.to_year")) }, fill(El::Bar { parts: vec![(1.0, inks::PALE, None)], high: 1.0 })]));
+            list.push(row(8.0, vec![El::Link { text: i.day.year().to_string(), kind: LinkKind::Term, act: Act::ChooseDay(Some(i.day)), tip: Some(tip("card.to_year")) }, fill(El::Bar { parts: vec![(1.0, inks::pale(), None)], high: 1.0 })]));
         }
         list.push(item(c, i));
     }
@@ -113,7 +113,7 @@ pub(crate) fn slides(c: &Ctx, right: f32, top: f32) -> Vec<Place<Act>> {
             let when = i.day.date();
             let line = format!("{} · {}", c.w(&word), c.say(&Said::new("date.month").with(Arg::Year(when.year)).with(Arg::Phrase(Word::from(format!("month.{}", super::frame::MONTHS[when.month.0 as usize % 12]))))));
             let act = i.to.map(Act::GoTo).or(i.at.map(Act::GoToSpot)).unwrap_or(Act::Open(crate::Page::News));
-            let mark_ink = if matches!(i.what, What::Hunger | What::Sickness | What::FirmFailed | What::BankFailed | What::HarvestPoor) { inks::FALLS } else { inks::ORANGE };
+            let mark_ink = if matches!(i.what, What::Hunger | What::Sickness | What::FirmFailed | What::BankFailed | What::HarvestPoor) { inks::falls() } else { inks::orange() };
             let mut kids = vec![
                 row(6.0, vec![wide(4.0, El::Bar { parts: vec![(1.0, mark_ink, None)], high: 12.0 }), fill(faint(line)), mark(c.icon("close"), 12.0, Act::Unslide(n), tip("news.let_go"))]),
                 El::Term { text: c.say(&i.head), look: TextLook::Heading, tip: tip(word).says(i.earned.clone()), act: Some(act) },

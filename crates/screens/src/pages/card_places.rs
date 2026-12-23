@@ -192,7 +192,7 @@ fn works(c: &Ctx, id: WorksId, out: &mut Vec<El<Act>>) {
         ));
     }
     out.push(line(c, "term.hands", c.num(f64::from(w.hands), Unit::Count), figures::HANDS, At::Works(id)));
-    out.push(pair(term(c.w("term.busy"), TextLook::Body, tip("term.busy").figure(c.figure(figures::BUSY, At::Works(id)))), row(6.0, vec![wide(90.0, gauge(f64::from(w.busy), inks::NAVY, 7.0)), small(c.num(f64::from(w.busy), Unit::Share))])));
+    out.push(pair(term(c.w("term.busy"), TextLook::Body, tip("term.busy").figure(c.figure(figures::BUSY, At::Works(id)))), row(6.0, vec![wide(90.0, gauge(f64::from(w.busy), inks::navy(), 7.0)), small(c.num(f64::from(w.busy), Unit::Share))])));
     let earns = El::Text { text: c.num(f64::from(w.earns), Unit::PoundsAYear), look: if w.earns >= 0.0 { TextLook::Good } else { TextLook::Bad } };
     out.push(pair(term(c.w("term.earns"), TextLook::Body, tip("term.earns").figure(c.figure(figures::EARNS, At::Works(id)))), earns));
     let power = power_word(w.power);
@@ -251,7 +251,7 @@ fn link(c: &Ctx, id: LinkId, out: &mut Vec<El<Act>>) {
         ));
     }
     let full = ways.full_by(id, &c.board().rates);
-    out.push(pair(term(c.w("way.full"), TextLook::Body, tip("way.full").figure(c.figure(figures::FULL, At::Link(id)))), row(6.0, vec![wide(90.0, gauge(full, if full > 0.9 { inks::FALLS } else { inks::NAVY }, 7.0)), small(c.num(full, Unit::Share))])));
+    out.push(pair(term(c.w("way.full"), TextLook::Body, tip("way.full").figure(c.figure(figures::FULL, At::Link(id)))), row(6.0, vec![wide(90.0, gauge(full, if full > 0.9 { inks::falls() } else { inks::navy() }, 7.0)), small(c.num(full, Unit::Share))])));
     if l.toll[0].0 > 0 { out.push(pair(term(c.w("way.toll"), TextLook::Body, tip("way.toll")), small(c.num(l.toll[0].to_f64(), Unit::PoundsATonneKm)))); }
     out.push(saves(c, id));
     let bridges = |w: ways::PieceWhat| l.pieces.iter().filter(move |p| p.what == w).count();
@@ -395,7 +395,7 @@ fn tract(c: &Ctx, id: TractId, out: &mut Vec<El<Act>>) {
     let wettest = t.rain_mm.iter().copied().fold(1.0, f32::max);
     let (hot, cold) = t.warmth_c.iter().fold((f32::MIN, f32::MAX), |(a, b), x| (a.max(*x), b.min(*x)));
     out.push(pair(term(c.w("tract.weather"), TextLook::Small, tip("tract.weather")), small(c.say(&Said::new("tract.warmth").with(Arg::Number(f64::from(cold), Unit::Degrees)).with(Arg::Number(f64::from(hot), Unit::Degrees)).with(Arg::Number(f64::from(t.rain_mm.iter().sum::<f32>()), Unit::Millimetres))))));
-    out.push(El::Bar { parts: (0..12).map(|m| (1.0 / 12.0, inks::shade(inks::NAVY, t.rain_mm[m] / wettest), Some(tip(format!("month.{}", super::frame::MONTHS[m])).part("tract.rain", f64::from(t.rain_mm[m]), Unit::Millimetres).part("tract.warm", f64::from(t.warmth_c[m]), Unit::Degrees)))).collect(), high: 8.0 });
+    out.push(El::Bar { parts: (0..12).map(|m| (1.0 / 12.0, inks::shade(inks::navy(), t.rain_mm[m] / wettest), Some(tip(format!("month.{}", super::frame::MONTHS[m])).part("tract.rain", f64::from(t.rain_mm[m]), Unit::Millimetres).part("tract.warm", f64::from(t.warmth_c[m]), Unit::Degrees)))).collect(), high: 8.0 });
     // What lies below, where somebody knows of it.
     let beds: Vec<El<Act>> = land.beds.iter().filter(|(id, l)| l.edge.holds(spot) && c.board().lodes.get(*id).is_some_and(|x| x.found.is_some())).map(|(id, _)| thing_link(c, Thing::Bed(id))).collect();
     if !beds.is_empty() { out.push(faint(c.w("tract.below"))); out.push(column(1.0, beds)); }
@@ -438,7 +438,7 @@ fn project(c: &Ctx, id: ProjectId, out: &mut Vec<El<Act>>) {
         board::ProjectState::Finished => "project.finished",
         board::ProjectState::GivenUp => "project.given_up",
     };
-    out.push(row(8.0, vec![term(c.w(state), TextLook::Body, tip(state)), fill(gauge(f64::from(p.share_done), inks::ORANGE, 8.0)), small(c.num(f64::from(p.share_done), Unit::Share))]));
+    out.push(row(8.0, vec![term(c.w(state), TextLook::Body, tip(state)), fill(gauge(f64::from(p.share_done), inks::orange(), 8.0)), small(c.num(f64::from(p.share_done), Unit::Share))]));
     out.push(pair(small(c.w("project.begun")), small(c.arg(Arg::Day(p.since)))));
     if matches!(p.state, board::ProjectState::Rising | board::ProjectState::Waiting) { out.push(pair(term(c.w("project.ready"), TextLook::Small, tip("project.ready")), small(c.arg(Arg::Day(p.ready))))); }
     out.push(pair(small(c.w("term.hands")), small(c.num(f64::from(p.hands), Unit::Count))));
@@ -450,7 +450,7 @@ fn reach(c: &Ctx, id: ReachId, out: &mut Vec<El<Act>>) {
     let mean: f32 = r.flow.iter().sum::<f32>() / 12.0;
     out.push(pair(term(c.w("river.flow"), TextLook::Body, tip("river.flow")), body(c.num(f64::from(mean), Unit::CubicMetresASecond))));
     let most = r.flow.iter().copied().fold(1e-6, f32::max);
-    out.push(El::Bar { parts: (0..12).map(|m| (1.0 / 12.0, inks::shade(inks::NAVY, r.flow[m] / most), Some(tip(format!("month.{}", super::frame::MONTHS[m])).number(f64::from(r.flow[m]), Unit::CubicMetresASecond)))).collect(), high: 10.0 });
+    out.push(El::Bar { parts: (0..12).map(|m| (1.0 / 12.0, inks::shade(inks::navy(), r.flow[m] / most), Some(tip(format!("month.{}", super::frame::MONTHS[m])).number(f64::from(r.flow[m]), Unit::CubicMetresASecond)))).collect(), high: 10.0 });
     out.push(pair(small(c.w("river.wide")), small(c.num(f64::from(r.wide_m), Unit::Metres))));
     out.push(pair(small(c.w("river.deep")), small(c.num(f64::from(r.deep_m), Unit::Metres))));
     // Falling water: a cubic metre a second that drops a metre is ten kilowatts.

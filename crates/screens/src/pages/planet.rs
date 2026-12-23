@@ -173,7 +173,7 @@ fn knob(st: &State, n: usize, k: &planet::Knob) -> El<Act> {
     let slide = SLIDERS.get(n).copied().unwrap_or(|_| Act::Nothing);
     let mut out = vec![
         pair(term(st.w(&word), TextLook::Small, about), El::Text { text: value, look: if differs { TextLook::Number } else { TextLook::Faint } }),
-        El::Slider { id: id(&word), lo: k.lo, hi: k.hi, at: now, ticks: vec![(k.usual, inks::GOLD)], act: slide },
+        El::Slider { id: id(&word), lo: k.lo, hi: k.hi, at: now, ticks: vec![(k.usual, inks::gold())], act: slide },
     ];
     if !strip.is_empty() { out.push(row(4.0, strip)); }
     column(2.0, out)
@@ -185,7 +185,7 @@ fn making(st: &State) -> El<Act> {
     if let Some(m) = &g.making {
         let (said, share) = m.said().unwrap_or((Said::new("planet.stage.begins"), 0.0));
         let stop = if m.stopping() { off(st.w("planet.stopping"), tip("planet.stop")) } else { tipped(st.w("planet.stop"), Act::StopMaking, tip("planet.stop")) };
-        return column(6.0, vec![small(st.say(&said)), gauge(f64::from(share), inks::NAVY, 6.0), stop]);
+        return column(6.0, vec![small(st.say(&said)), gauge(f64::from(share), inks::navy(), 6.0), stop]);
     }
     if g.opening() { return small(st.w("planet.opening")); }
     if st.facts().is_none() { return small(st.w("start.physics")); }
@@ -216,7 +216,7 @@ fn ages(st: &State) -> El<Act> {
     let g = &st.globe;
     if let Some(m) = &g.making {
         let (said, share) = m.said().unwrap_or((Said::new("planet.stage.begins"), 0.0));
-        return column(8.0, vec![heading(st.say(&said)), gauge(f64::from(share), inks::NAVY, 8.0)]);
+        return column(8.0, vec![heading(st.say(&said)), gauge(f64::from(share), inks::navy(), 8.0)]);
     }
     let Some(p) = &g.planet else { return small(st.w("planet.nothing_yet")) };
     let n = p.ages.len();
@@ -232,7 +232,7 @@ fn ages(st: &State) -> El<Act> {
     };
     // Its last stop is today.
     let at = g.age.map_or(n as f64, |a| a as f64);
-    let ticks = (0..=n).map(|i| (i as f64, if i == n { inks::NAVY } else { inks::GOLD })).collect();
+    let ticks = (0..=n).map(|i| (i as f64, if i == n { inks::navy() } else { inks::gold() })).collect();
     let step = |by: i64| {
         let to = (at as i64 + by).clamp(0, n as i64) as usize;
         Act::PlanetAge((to < n).then_some(to))

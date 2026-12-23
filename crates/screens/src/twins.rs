@@ -5,7 +5,6 @@
 //! the parting has one number in both. Their keys tell what is the same. The rule itself, and
 //! what it says of figures, stands in `record::twins`; here is what can be chosen.
 
-use base::*;
 use board::Thing;
 use record::Sight;
 use record::twins::same;

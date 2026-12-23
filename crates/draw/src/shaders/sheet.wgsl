@@ -6,6 +6,7 @@ struct Sheet { dots: vec4<f32> }   // the window; 1 if the card turns light into
 @group(0) @binding(0) var<uniform> sheet: Sheet;
 @group(0) @binding(1) var letters: texture_2d<f32>;
 @group(0) @binding(2) var plain: sampler;
+@group(0) @binding(3) var pictures: texture_2d<f32>;
 
 struct MarkIn {
     @location(0) ab: vec4<f32>,      // corners in dots, left above, right above
@@ -62,6 +63,7 @@ fn paint(in: Out) -> @location(0) vec4<f32> {
     let slope = fwidth(in.uv);
     // Where a letter lies is told in dots, because the sheet of letters may grow.
     let ink = textureSampleLevel(letters, plain, mix(in.more.xy, in.more.zw, in.uv) / vec2<f32>(textureDimensions(letters)), 0.0).r;
+    let picture = textureSampleLevel(pictures, plain, mix(in.more.xy, in.more.zw, in.uv) / vec2<f32>(textureDimensions(pictures)), 0.0);
     if (in.spot.x < in.clip.x || in.spot.y < in.clip.y || in.spot.x > in.clip.z || in.spot.y > in.clip.w) { discard; }
     let kind = u32(in.shape.x);
     var col = in.fill;
@@ -112,6 +114,10 @@ fn paint(in: Out) -> @location(0) vec4<f32> {
             col.a = col.a * clamp(0.5 + off, 0.0, 1.0);
         }
         if (in.shape.y < 0.5) { col.a = col.a * in.shape.y * 2.0; }
+    } else if (kind == 5u) {
+        // A picture in many colours. Half the size of its box is in `edge`.
+        let d = box((in.uv - 0.5) * 2.0 * in.edge.xy, in.edge.xy, in.shape.y);
+        col = vec4<f32>(picture.rgb, picture.a * col.a * clamp(0.5 - d, 0.0, 1.0));
     } else {
         // Part of a band: smooth above and below, and nothing between it and the next part.
         let d = min(in.uv.y, 1.0 - in.uv.y) / max(slope.y, 1e-5);

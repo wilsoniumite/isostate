@@ -127,8 +127,8 @@ pub(crate) fn card(c: &Ctx, good: GoodId) -> El<Act> {
         pictured(c.icon("map"), c.w(&v.view().name().0), on.is_some(), on.map_or(Act::View(chosen), Act::Unview), Some(tip(v.view().name()).says(Said::new(v.view().question()))))
     }).collect()));
     if let Some(figure) = c.good_figure(figures::PRICE, good, town) {
-        let mut wanted = vec![Wanted { name: c.w("term.price"), figure, ink: inks::NAVY, behind: false }];
-        if town.is_some() && let Some(r) = c.good_figure(figures::PRICE, good, None) { wanted.push(Wanted { name: c.w("name.region"), figure: r, ink: inks::FAINT, behind: true }); }
+        let mut wanted = vec![Wanted { name: c.w("term.price"), figure, ink: inks::navy(), behind: false }];
+        if town.is_some() && let Some(r) = c.good_figure(figures::PRICE, good, None) { wanted.push(Wanted { name: c.w("name.region"), figure: r, ink: inks::grey(), behind: true }); }
         out.push(El::Graph { graph: graph(c, wanted, c.run.span, c.run.by_ratio), high: 110.0, pick: Some(|d| Act::ChooseDay(Some(d))) });
     }
 

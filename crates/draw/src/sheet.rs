@@ -1,4 +1,6 @@
-//! The flat sheet over the picture on which `ui` draws: boxes, lines, letters.
+//! The flat sheet over the picture on which `ui` draws: boxes, lines, letters, pictures.
+
+use std::sync::Arc;
 
 /// Points from the top left of the window.
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
@@ -20,6 +22,8 @@ pub struct Sheet {
     pub shapes: Vec<Shape>,
     /// Letters seen for the first time, to be put on the card.
     pub new_letters: Vec<Letter>,
+    /// Pictures in many colours seen for the first time, or changed since.
+    pub new_pictures: Vec<Picture>,
     /// Points to dots of the screen.
     pub scale: f32,
 }
@@ -38,10 +42,17 @@ pub enum Shape {
     Letter { id: u32, at: [f32; 2], colour: Rgba },
     /// A small picture, by its place among the icons.
     Icon { id: u32, at: Rect, tint: Rgba },
+    /// One of [`Sheet::new_pictures`], this one's or an earlier sheet's, with round corners. It
+    /// fills the box, and what is too long or too high for it is left out at both sides alike.
+    Picture { id: u32, at: Rect, round: f32 },
     /// Everything until the matching `Unclip` is cut off at this box.
     Clip(Rect),
     Unclip,
 }
+
+/// A picture in many colours: a kept game as it was left, a planet, what a setting does.
+#[derive(Clone, Debug)]
+pub struct Picture { pub id: u32, pub wide: u32, pub high: u32, /** Red, green and blue of each dot. */ pub dots: Arc<Vec<u8>> }
 
 #[derive(Clone, Debug)]
 pub struct Letter { pub id: u32, pub wide: u32, pub high: u32, /** One byte a dot: how much ink. */ pub dots: Vec<u8> }

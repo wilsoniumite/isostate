@@ -131,6 +131,11 @@ impl<'a> Pen<'a> {
         self.band(upper, lower, ink);
     }
 
+    /// A picture with round corners. One of those that were handed over.
+    pub(crate) fn picture(&mut self, id: u32, at: Rect, round: f32) {
+        if at.w > 0.0 && at.h > 0.0 && self.sees(at) { self.sheet.shapes.push(Shape::Picture { id, at, round }); }
+    }
+
     /// Writes a text with its top left corner here, and says how large it came out.
     pub(crate) fn write(&mut self, text: &str, look: TextLook, ink: Rgba, at: [f32; 2], fit: Fit) -> [f32; 2] {
         let key = self.letters.set(text, look, fit);

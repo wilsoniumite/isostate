@@ -270,6 +270,7 @@ impl<'a> Maker<'a> {
             }
             El::Check { text, .. } => self.text(old, Form { pad: [CHECK_MARK * z, (CHECK_HIGH - 19.0) / 2.0 * z, 4.0 * z, (CHECK_HIGH - 19.0) / 2.0 * z], narrows: true, ..form }, text, TextLook::Body, true),
             El::Icon { size, .. } => self.room(old, Form { own: start, keeps: true, ..form }, size * z, size * z, false),
+            El::Picture { wide, high, .. } => self.room(old, Form { own: start, keeps: true, ..form }, wide * z, high * z, false),
             El::Bar { high, .. } => self.room(old, Form { grows, narrows: true, ..form }, 120.0 * z, high * z, true),
             El::Pair { .. } => self.room(old, Form { grows, narrows: true, ..form }, 90.0 * z, 13.0 * z, true),
             El::Graph { high, .. } | El::Flows { high, .. } => self.room(old, Form { grows, narrows: true, gives: form.grows, ..form }, 200.0 * z, high * z, true),
@@ -338,8 +339,8 @@ pub(crate) fn columns(asked: &[f32], z: f32, wide: f32) -> Vec<f32> {
 /// The ink of a link's text.
 pub(crate) fn link_ink(kind: LinkKind) -> draw::Rgba {
     match kind {
-        LinkKind::Term => Look::TERM,
-        LinkKind::Place => Look::PLACE,
-        LinkKind::Web => Look::WEB,
+        LinkKind::Term => Look::term(),
+        LinkKind::Place => Look::place(),
+        LinkKind::Web => Look::web(),
     }
 }

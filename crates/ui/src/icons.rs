@@ -24,7 +24,7 @@ impl Icons {
             return Icon(n as u32);
         }
         let letter = last.chars().find(|c| c.is_alphanumeric()).and_then(|c| c.to_uppercase().next()).unwrap_or('?');
-        let tint = (mark(3, key) % Look::KINDS.len() as u64) as u32;
+        let tint = (mark(3, key) % Look::KINDS_THERE_ARE as u64) as u32;
         Icon(STANDS_IN | tint << 21 | letter as u32)
     }
     /// Has somebody drawn it?
@@ -148,12 +148,12 @@ impl<Act: Clone> Show<'_, Act> {
         }
         if icon.0 & STANDS_IN != 0 {
             let tint = Look::kind((icon.0 >> 21 & 7) as usize);
-            self.pen.fill(at, blend(tint, Look::CREAM, 0.66), at.w * 0.22);
+            self.pen.fill(at, blend(tint, Look::cream(), 0.66), at.w * 0.22);
             let letter = char::from_u32(icon.0 & LETTER).unwrap_or('?');
             let look = if at.w >= 20.0 * self.z { TextLook::Body } else { TextLook::Small };
             // A letter may stand out over a very small square, but never be cut.
             let room = rect(at.x - at.w * 0.5, at.y, at.w * 2.0, at.h);
-            self.pen.label(letter.encode_utf8(&mut [0; 4]), look, blend(tint, Look::BROWN, 0.6), room, Side::Middle);
+            self.pen.label(letter.encode_utf8(&mut [0; 4]), look, blend(tint, Look::brown(), 0.6), room, Side::Middle);
             return;
         }
         let Some((_, bits)) = DRAWN.get(icon.0 as usize) else { return };

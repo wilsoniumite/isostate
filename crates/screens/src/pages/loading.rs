@@ -148,5 +148,5 @@ pub(crate) fn places(st: &State) -> Vec<Place<Act>> {
     let name = if coming.name.is_empty() { st.w("loading.game") } else { coming.name.clone() };
     let mut at = st.middle(420.0, 104.0);
     at.y = st.size[1] - at.h - 24.0;
-    vec![place(at, panel(column(8.0, vec![heading(name), small(said), gauge(share, crate::inks::NAVY, 6.0)])))]
+    vec![place(at, panel(column(8.0, vec![heading(name), small(said), gauge(share, crate::inks::navy(), 6.0)])))]
 }

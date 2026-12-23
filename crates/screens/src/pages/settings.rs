@@ -28,7 +28,7 @@ pub(crate) fn places(st: &State) -> Vec<Place<Act>> {
         row(8.0, vec![label("settings.quality"), choices("settings.quality", ["plain", "usual", "fine"].iter().map(|q| (st.w(&format!("settings.quality.{q}")), set("quality", q), s.quality == *q)).collect())]),
         row(8.0, vec![label("settings.at_most"), choices("settings.at_most", [("30", Some(30)), ("60", Some(60)), ("120", Some(120)), ("", None)].iter().map(|(v, n)| (n.map_or_else(|| st.w("settings.at_most.screen"), |n: u32| n.to_string()), set("at_most", v), s.at_most == *n)).collect())]),
         pair(term(st.w("settings.hills"), TextLook::Body, tip("settings.hills")), small(st.say(&Said::new("times").with(Arg::Number(f64::from(s.hills), Unit::Ratio))))),
-        El::Slider { id: id("settings.hills"), lo: 1.0, hi: 3.0, at: f64::from(s.hills), ticks: vec![(1.6, inks::GOLD)], act: |to| Act::Setting("hills".to_string(), format!("{to:.2}")) },
+        El::Slider { id: id("settings.hills"), lo: 1.0, hi: 3.0, at: f64::from(s.hills), ticks: vec![(1.6, inks::gold())], act: |to| Act::Setting("hills".to_string(), format!("{to:.2}")) },
         row(8.0, vec![label("settings.text"), choices("settings.text", [1.0f32, 1.25, 1.5, 1.75, 2.0].iter().map(|t| (st.words.number(f64::from(*t), Unit::Share), set("text", &t.to_string()), (s.text - t).abs() < 0.01)).collect())]),
         El::Rule,
         heading(st.w("settings.sound")),

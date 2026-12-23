@@ -26,6 +26,10 @@ pub(crate) struct Region { pub view: View, pub sun: Vec3, pub orders: Orders, pu
 impl Inside {
     pub(crate) fn take_letters(&mut self, frame: &Frame) {
         for l in &frame.sheet.new_letters { self.letters.keep(l.id as u64, l.wide, l.high, l.dots.clone()); }
+        for p in &frame.sheet.new_pictures {
+            let dots = p.dots.chunks_exact(3).flat_map(|d| [d[0], d[1], d[2], 255]).collect();
+            self.pictures.keep(p.id as u64, p.wide, p.high, dots);
+        }
     }
 
     /// Follows what is to be shown and works out from where it is seen. The number stands for
@@ -83,7 +87,7 @@ impl Inside {
     /// The names on the map, and over them the sheet of the screens.
     pub(crate) fn lay_sheet(&mut self, frame: &Frame, view: Option<&View>, dots: [f32; 2], at_once: bool) -> (Vec<Mark>, bool) {
         let scale = if frame.sheet.scale > 0.0 { frame.sheet.scale } else { 1.0 };
-        let mut marks = Marks::new(&self.card, &mut self.letters, scale, dots);
+        let mut marks = Marks::new(&self.card, &mut self.letters, &mut self.pictures, scale, dots);
         let mut coming = false;
         if let (Some(view), Shown::Region { labels, slice, chosen, .. }) = (view, &frame.what) {
             let mut fresh = Names::default();

@@ -198,14 +198,14 @@ fn date(c: &Ctx) -> El<Act> {
     let really = run.standing.seconds_a_year;
     if let Some((said, share)) = &run.standing.busy {
         kids.push(small(c.say(said)));
-        kids.push(gauge(f64::from(*share), inks::NAVY, 4.0));
+        kids.push(gauge(f64::from(*share), inks::navy(), 4.0));
     } else if playing && wanted.is_none_or(|w| really > w * 1.3) && really > 0.0 {
         kids.push(term(c.say(&Said::new("time.really").with(Arg::Number(f64::from(really), Unit::Ratio))), TextLook::Faint, tip("time.really")));
     } else {
         kids.push(row(6.0, vec![
             toggle(c.w("season.hold"), run.season.is_some(), Act::Season(if run.season.is_some() { None } else { Some(run.when().season) }), Some(tip("season.hold"))),
             match run.season {
-                Some(s) => fill(El::Slider { id: id("season"), lo: 0.0, hi: 1.0, at: f64::from(s), ticks: vec![(0.45, inks::GOLD)], act: |s| Act::Season(Some(s as f32)) }),
+                Some(s) => fill(El::Slider { id: id("season"), lo: 0.0, hi: 1.0, at: f64::from(s), ticks: vec![(0.45, inks::gold())], act: |s| Act::Season(Some(s as f32)) }),
                 None => spring(),
             },
         ]));

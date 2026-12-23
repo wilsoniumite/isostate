@@ -354,8 +354,8 @@ impl State {
                 {
                     for line in globe::outline(region, &g.eye, g.radius_km(), shape) {
                         let points: Vec<[f32; 2]> = line.into_iter().map(|p| [p[0] * w, p[1] * h]).collect();
-                        marks.push(Shape::Line { points: points.clone(), wide: 4.0, colour: inks::faint(inks::BROWN, 0.35), dash: 0.0 });
-                        marks.push(Shape::Line { points, wide: 2.0, colour: inks::GOLD, dash: 0.0 });
+                        marks.push(Shape::Line { points: points.clone(), wide: 4.0, colour: inks::faint(inks::brown(), 0.35), dash: 0.0 });
+                        marks.push(Shape::Line { points, wide: 2.0, colour: inks::gold(), dash: 0.0 });
                     }
                 }
             }
@@ -393,28 +393,28 @@ impl State {
         // The line across the window between two maps, with something to hold it by.
         if run.beside.is_some() {
             let x = run.parted * self.size[0];
-            marks.push(Shape::Line { points: vec![[x, 0.0], [x, self.size[1]]], wide: 3.0, colour: inks::NAVY, dash: 0.0 });
-            marks.push(Shape::Disc { at: [x, self.size[1] / 2.0], across: 18.0, fill: inks::NAVY, edge: Some((2.0, inks::PALE)), from: 0.0, to: 1.0 });
+            marks.push(Shape::Line { points: vec![[x, 0.0], [x, self.size[1]]], wide: 3.0, colour: inks::navy(), dash: 0.0 });
+            marks.push(Shape::Disc { at: [x, self.size[1] / 2.0], across: 18.0, fill: inks::navy(), edge: Some((2.0, inks::pale())), from: 0.0, to: 1.0 });
         }
         // Edits set for a later day have a stake on their ground.
         for (_, edit) in run.game.history(run.standing.played).into_iter().flat_map(|h| h.to_come(run.standing.day)) {
             let Some(at) = pages::edits::where_is(run, &edit.what) else { continue };
             let (Some(foot), Some(top)) = (self.seen(run, at, 0.0), self.seen(run, at, run.camera.now.far * 0.02)) else { continue };
-            marks.push(Shape::Line { points: vec![foot, top], wide: 3.0, colour: inks::BROWN, dash: 0.0 });
-            marks.push(Shape::Box { at: Rect { x: top[0], y: top[1], w: 16.0, h: 10.0 }, fill: inks::ORANGE, round: 1.0, edge: None, shadow: 0.0 });
+            marks.push(Shape::Line { points: vec![foot, top], wide: 3.0, colour: inks::brown(), dash: 0.0 });
+            marks.push(Shape::Box { at: Rect { x: top[0], y: top[1], w: 16.0, h: 10.0 }, fill: inks::orange(), round: 1.0, edge: None, shadow: 0.0 });
         }
         // Notes, as small discs.
         for n in &run.game.notes {
-            if let Some(p) = self.seen(run, n.at, 0.0) { marks.push(Shape::Disc { at: p, across: 9.0, fill: inks::GOLD, edge: Some((1.5, inks::BROWN)), from: 0.0, to: 1.0 }); }
+            if let Some(p) = self.seen(run, n.at, 0.0) { marks.push(Shape::Disc { at: p, across: 9.0, fill: inks::gold(), edge: Some((1.5, inks::brown())), from: 0.0, to: 1.0 }); }
         }
         // A way before it is built.
         if let Some(p) = &run.preview {
             match &p.plan {
                 Some(Some((plan, _))) => {
-                    for l in line(&plan.line.0, false) { marks.push(Shape::Line { points: l, wide: 5.0, colour: inks::ORANGE, dash: 0.0 }); }
+                    for l in line(&plan.line.0, false) { marks.push(Shape::Line { points: l, wide: 5.0, colour: inks::orange(), dash: 0.0 }); }
                 }
                 _ => {
-                    for l in line(&p.ends, false) { marks.push(Shape::Line { points: l, wide: 2.0, colour: inks::ORANGE, dash: 6.0 }); }
+                    for l in line(&p.ends, false) { marks.push(Shape::Line { points: l, wide: 2.0, colour: inks::orange(), dash: 6.0 }); }
                 }
             }
         }
@@ -423,14 +423,14 @@ impl State {
                 let here = crate::camera::ground(&run.camera.now, self.share(self.mouse.at)).map(|g| Spot::from_m(g[0], g[1]));
                 let ring = if points.is_empty() { here.and_then(|p| painted(&[p], *wide_m)) } else { painted(points, *wide_m) };
                 if let Some(ring) = ring {
-                    for l in line(&ring.0, true) { marks.push(Shape::Line { points: l, wide: 2.0, colour: inks::ORANGE, dash: 0.0 }); }
+                    for l in line(&ring.0, true) { marks.push(Shape::Line { points: l, wide: 2.0, colour: inks::orange(), dash: 0.0 }); }
                 }
             }
             Some(Placing::Way { from: Some(from), .. }) => {
-                if let Some(p) = self.seen(run, *from, 0.0) { marks.push(Shape::Line { points: vec![p, self.mouse.at], wide: 2.0, colour: inks::ORANGE, dash: 6.0 }); }
+                if let Some(p) = self.seen(run, *from, 0.0) { marks.push(Shape::Line { points: vec![p, self.mouse.at], wide: 2.0, colour: inks::orange(), dash: 6.0 }); }
             }
             Some(_) if !self.over => {
-                marks.push(Shape::Disc { at: self.mouse.at, across: 22.0, fill: inks::NONE, edge: Some((2.0, inks::ORANGE)), from: 0.0, to: 1.0 });
+                marks.push(Shape::Disc { at: self.mouse.at, across: 22.0, fill: inks::NONE, edge: Some((2.0, inks::orange())), from: 0.0, to: 1.0 });
             }
             _ => {}
         }
@@ -438,7 +438,7 @@ impl State {
         if let Some(f) = &run.camera.follow {
             let (at, _) = f.at(self.moves);
             if let Some(p) = self.seen(run, Spot::from_m(at[0], at[1]), 0.0) {
-                marks.push(Shape::Disc { at: p, across: 34.0, fill: inks::NONE, edge: Some((2.0, inks::GOLD)), from: 0.0, to: 1.0 });
+                marks.push(Shape::Disc { at: p, across: 34.0, fill: inks::NONE, edge: Some((2.0, inks::gold())), from: 0.0, to: 1.0 });
             }
         }
     }

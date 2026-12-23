@@ -456,7 +456,7 @@ impl Running {
         if still { return; }
         if let Some((.., true)) = self.marked.take() { self.layers.pop(); }
         let (Some(thing), Some(sight)) = (chosen, self.sight.clone()) else { return };
-        let rings: Vec<(Ring, scene::Colour)> = scene::outline(&sight, thing).into_iter().map(|r| (r, inks::ORANGE)).collect();
+        let rings: Vec<(Ring, scene::Colour)> = scene::outline(&sight, thing).into_iter().map(|r| (r, inks::orange())).collect();
         let any = !rings.is_empty();
         if any { self.layers.push(Layer::Borders { rings }); }
         self.marked = Some((sight, thing, any));

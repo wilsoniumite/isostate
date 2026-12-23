@@ -33,12 +33,12 @@ impl<Act: Clone> Show<'_, Act> {
             El::Column { kids, .. } | El::Row { kids, .. } => self.kids(kids, laid, [at.x, at.y], id),
             El::Panel { kid, .. } => {
                 if self.depth == 0 {
-                    self.pen.raised(at, Look::CREAM, Look::ROUND * z, Look::SHADOW * z);
+                    self.pen.raised(at, Look::cream(), Look::ROUND * z, Look::SHADOW * z);
                     self.zone(id, at, Does::Stops, None);
                 } else {
                     // A box inside a panel holds what one looks for first. It has a gold edge.
-                    self.pen.fill(at, Look::SAND, Look::ROUND_SMALL * z);
-                    self.pen.fill(rect(at.x, at.y, 2.5 * z, at.h), Look::GOLD, 1.0);
+                    self.pen.fill(at, Look::sand(), Look::ROUND_SMALL * z);
+                    self.pen.fill(rect(at.x, at.y, 2.5 * z, at.h), Look::gold(), 1.0);
                 }
                 self.depth += 1;
                 self.kids(std::slice::from_ref(&**kid), laid, [at.x, at.y], id);
@@ -62,6 +62,7 @@ impl<Act: Clone> Show<'_, Act> {
             El::Button { text, icon, on, off, act, tip } => self.button(text, *icon, *on, *off, act, tip.as_ref(), at, id),
             El::Check { text, on, one, off, act, tip } => self.check(text, *on, *one, *off, act, tip.as_ref(), at, id),
             El::Icon { icon, tip, act, .. } => self.icon_el(*icon, tip.as_ref(), act.as_ref(), at, id),
+            El::Picture { picture, on, tip, act, .. } => self.picture_el(*picture, *on, tip.as_ref(), act.as_ref(), at, id),
             El::Bar { parts, .. } => self.bar(parts, at, id),
             El::Pair { a, b, hatched } => self.pair(*a, *b, *hatched, at),
             El::Graph { graph, pick, .. } => self.graph(graph, at, id, *pick),
@@ -70,7 +71,7 @@ impl<Act: Clone> Show<'_, Act> {
             El::Slider { id: name, lo, hi, at: value, ticks, act } => self.slider(named(*name), [*lo, *hi, *value], ticks, *act, at),
             El::Input { id: name, text, hint, act } => self.input(named(*name), text, hint, *act, at),
             El::Choices { id: name, choices, hang } => self.choices(named(*name), choices, *hang, laid, at),
-            El::Rule => self.pen.fill(at, Look::HAIR, 0.0),
+            El::Rule => self.pen.fill(at, Look::hair(), 0.0),
             El::Space(_) | El::Nothing | El::Fill(_) | El::Sized { .. } => {}
         }
     }
@@ -87,7 +88,7 @@ impl<Act: Clone> Show<'_, Act> {
         let handle = mix(id, 0x5c);
         let wide = 4.0 * z;
         let on = rect(at.x + at.w - wide - 1.0, y, wide, long);
-        let ink = if self.is_hot(handle) { Look::EDGE } else { blend(Look::HAIR, Look::EDGE, 0.4) };
+        let ink = if self.is_hot(handle) { Look::edge() } else { blend(Look::hair(), Look::edge(), 0.4) };
         self.pen.fill(on, ink, wide / 2.0);
         // Easier to take hold of than it looks.
         let hold = rect(on.x - 4.0 * z, on.y, wide + 4.0 * z + 1.0, on.h);
@@ -107,7 +108,7 @@ impl<Act: Clone> Show<'_, Act> {
                     self.press(id, act);
                 }
                 let hot = act.is_some() && self.is_hot(id);
-                let ink = if hot { Look::NAVY } else { look.ink() };
+                let ink = if hot { Look::navy() } else { look.ink() };
                 let on = self.put(text, *look, ink, at, side);
                 // A term looks like any other word until the pointer rests on it. A page of dotted
                 // lines would be harder to read than the words are.
@@ -121,7 +122,7 @@ impl<Act: Clone> Show<'_, Act> {
                 let id = gist(id, text);
                 self.press(id, act);
                 let ink = link_ink(*kind);
-                let ink = if self.is_hot(id) { blend(ink, Look::ORANGE, 0.6) } else { ink };
+                let ink = if self.is_hot(id) { blend(ink, Look::orange(), 0.6) } else { ink };
                 let arrow = if *kind == LinkKind::Web { 11.0 * self.z } else { 0.0 };
                 let room = rect(at.x, at.y, (at.w - arrow).max(1.0), at.h);
                 let mut on = self.put(text, TextLook::Body, ink, room, side);
@@ -179,7 +180,7 @@ impl<Act: Clone> Show<'_, Act> {
     pub(crate) fn reached(&mut self, id: u64, at: Rect) {
         if self.is_reached(id) {
             let z = self.z;
-            self.pen.frame(crate::look::grown(at, 2.0 * z), with_alpha(Look::NAVY, 0.0), 5.0 * z, 1.5 * z, Look::NAVY);
+            self.pen.frame(crate::look::grown(at, 2.0 * z), with_alpha(Look::navy(), 0.0), 5.0 * z, 1.5 * z, Look::navy());
         }
     }
 
@@ -190,7 +191,7 @@ impl<Act: Clone> Show<'_, Act> {
     pub(crate) fn bar(&mut self, parts: &[(f32, Rgba, Option<Tip>)], at: Rect, id: u64) {
         let whole: f32 = parts.iter().map(|p| part(p.0)).sum();
         if whole <= 0.0 {
-            self.pen.fill(at, Look::HAIR, 2.0 * self.z);
+            self.pen.fill(at, Look::hair(), 2.0 * self.z);
             return;
         }
         let hair = self.pen.hair().max(self.z * 0.8);
@@ -208,7 +209,7 @@ impl<Act: Clone> Show<'_, Act> {
             let id = tip.as_ref().map_or(mix(id, n as u64), |t| mark(id, &t.term.0));
             if tip.is_some() {
                 if self.pointed_at(on) {
-                    self.pen.across(on.x, at.y + at.h + self.z, on.w, 1.5 * self.z, Look::BROWN);
+                    self.pen.across(on.x, at.y + at.h + self.z, on.w, 1.5 * self.z, Look::brown());
                 }
                 self.zone(id, on, Does::Tells, tip.as_ref());
             }
@@ -226,14 +227,14 @@ impl<Act: Clone> Show<'_, Act> {
         let gap = z;
         let high = ((at.h - gap) / 2.0).min(6.0 * z);
         let top = at.y + (at.h - 2.0 * high - gap) / 2.0;
-        for (n, (value, ink)) in [(a, Look::KINDS[0]), (b, Look::KINDS[1])].into_iter().enumerate() {
+        for (n, (value, ink)) in [(a, Look::kind(0)), (b, Look::kind(1))].into_iter().enumerate() {
             let y = top + n as f32 * (high + gap);
             let long = at.w * part(value) / largest;
             if part(value) > 0.0 {
                 self.pen.fill(rect(at.x, y, long.max(self.pen.hair()), high), ink, 0.0);
             }
             let long = at.w * within.min(part(value)) / largest;
-            self.pen.hatch(rect(at.x, y, long, high), 3.5 * z, z, with_alpha(Look::CREAM, 0.8));
+            self.pen.hatch(rect(at.x, y, long, high), 3.5 * z, z, with_alpha(Look::cream(), 0.8));
         }
     }
 }

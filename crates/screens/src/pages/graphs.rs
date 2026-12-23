@@ -165,13 +165,13 @@ fn bars(c: &Ctx, spec: &GraphSpec, p: &Plotted) -> El<Act> {
         let own = spec.kind == GraphKind::Parts;
         let lines = numbers.iter().enumerate().map(|(k, x)| {
             let share = f64::from(x.abs() / most);
-            row(6.0, vec![fill(gauge(share, if *x < 0.0 { inks::FALLS } else if own && k == 0 { inks::part(n) } else { column_ink(k) }, if k == 0 { 9.0 } else { 5.0 })), wide(64.0, if k == 0 { small(num(c, *x, p.unit)) } else { faint(num(c, *x, p.unit)) })])
+            row(6.0, vec![fill(gauge(share, if *x < 0.0 { inks::falls() } else if own && k == 0 { inks::part(n) } else { column_ink(k) }, if k == 0 { 9.0 } else { 5.0 })), wide(64.0, if k == 0 { small(num(c, *x, p.unit)) } else { faint(num(c, *x, p.unit)) })])
         });
         out.push(row(8.0, vec![wide(140.0, name(c, said, p.bar_of.get(n))), fill(column(1.0, lines.collect()))]));
     }
     column(5.0, out)
 }
-fn column_ink(n: usize) -> inks::Ink { if n == 0 { inks::NAVY } else { inks::faint(inks::FAINT, 0.6) } }
+fn column_ink(n: usize) -> inks::Ink { if n == 0 { inks::navy() } else { inks::faint(inks::grey(), 0.6) } }
 
 /// Women to the left, men to the right, the oldest at the top.
 fn ages(c: &Ctx, p: &Plotted) -> El<Act> {
@@ -185,7 +185,7 @@ fn ages(c: &Ctx, p: &Plotted) -> El<Act> {
         out.push(row(6.0, vec![
             wide(52.0, term(c.say(said), TextLook::Faint, about)),
             // One that grows to the left.
-            fill(El::Bar { parts: vec![(1.0 - s, inks::PALE, None), (s, inks::part(4), None)], high: 9.0 }),
+            fill(El::Bar { parts: vec![(1.0 - s, inks::pale(), None), (s, inks::part(4), None)], high: 9.0 }),
             fill(gauge(f64::from(men / most), inks::part(0), 9.0)),
         ]));
     }
@@ -215,7 +215,7 @@ fn dots(c: &Ctx, p: &Plotted) -> El<Act> {
         for (y, n) in marks {
             let y = (y * (1.0 - MARK)).max(at);
             if y + MARK > 1.0 { continue; }
-            if y > at { parts.push((y - at, inks::PALE, None)); }
+            if y > at { parts.push((y - at, inks::pale(), None)); }
             let d = &p.dots[n];
             let of = p.dot_of.get(n).copied().flatten();
             let about = match of { Some(Thing::Town(t)) => tips::town(c, t), _ => tip("graphs").title(Arg::Name(c.say(&d.0))) };
@@ -223,7 +223,7 @@ fn dots(c: &Ctx, p: &Plotted) -> El<Act> {
             parts.push((MARK, ink(c, p.dot_of.get(n), n), Some(about)));
             at = y + MARK;
         }
-        if at < 1.0 { parts.push((1.0 - at, inks::PALE, None)); }
+        if at < 1.0 { parts.push((1.0 - at, inks::pale(), None)); }
         let from = lo * (step * r as f32).exp();
         out.push(row(8.0, vec![wide(76.0, row(0.0, vec![spring(), faint(num(c, from, p.across))])), fill(El::Bar { parts, high: 13.0 })]));
     }
@@ -271,7 +271,7 @@ pub(crate) fn rings(c: &Ctx, p: &Plotted) -> El<Act> {
         out.push(row(6.0, vec![
             wide(46.0, faint(num(c, *km, Some(Unit::Kilometres)))),
             fill(bar(parts, 11.0)),
-            wide(56.0, gauge(f64::from(rent / dearest), inks::GOLD, 8.0)),
+            wide(56.0, gauge(f64::from(rent / dearest), inks::gold(), 8.0)),
             wide(58.0, small(num(c, *rent, Some(Unit::PoundsAHectare)))),
         ]));
     }
@@ -281,7 +281,7 @@ pub(crate) fn rings(c: &Ctx, p: &Plotted) -> El<Act> {
     for (n, (said, x)) in p.bars.iter().enumerate() {
         let [from, middle, to] = [0, 1, 2].map(|i| (x.get(i).copied().unwrap_or(0.0) / far).clamp(0.0, 1.0));
         let (middle, to) = (middle.max(from), to.max(middle).max(from));
-        let parts = vec![(from, inks::PALE, None), (middle - from, inks::shade(inks::part(2), 0.5), None), (to - middle, inks::shade(inks::part(2), 1.0), None), (1.0 - to, inks::PALE, None)];
+        let parts = vec![(from, inks::pale(), None), (middle - from, inks::shade(inks::part(2), 0.5), None), (to - middle, inks::shade(inks::part(2), 1.0), None), (1.0 - to, inks::pale(), None)];
         out.push(row(6.0, vec![wide(110.0, name(c, said, p.bar_of.get(n))), fill(El::Bar { parts, high: 8.0 }), wide(58.0, small(num(c, x.get(1).copied().unwrap_or(0.0), Some(Unit::Kilometres))))]));
     }
     column(2.0, out)
