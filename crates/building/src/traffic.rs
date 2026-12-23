@@ -159,6 +159,10 @@ pub struct Waiting {
     share: f64,
 }
 
+/// What people would pay for a thing that nobody has there: what those offered who went without, or
+/// half as much again as it costs elsewhere.
+fn offered(line: &board::WareLine, elsewhere: f64) -> f64 { line.turned_away.map_or(0.0, |p| p.to_f64()).max(elsewhere * 1.5) }
+
 impl Waiting {
     pub fn between(look: &Look, a: TownId, b: TownId, medium: Medium, now: f64) -> Waiting {
         let mut goods = Vec::new();
@@ -178,9 +182,9 @@ impl Waiting {
                 (Some(x), Some(y)) if x <= y => (x.to_f64(), y.to_f64(), lb.used.to_f64()),
                 (Some(x), Some(y)) => (y.to_f64(), x.to_f64(), la.used.to_f64()),
                 // Nobody has it there. Half of what they use here, head for head, at half
-                // as much again, is what one may hope for; or as much as they ask for in vain.
-                (Some(x), None) if by_line => (x.to_f64(), x.to_f64() * 1.5, la.used.to_f64() / heads(a) * heads(b) * 0.5),
-                (None, Some(y)) if by_line => (y.to_f64(), y.to_f64() * 1.5, lb.used.to_f64() / heads(b) * heads(a) * 0.5),
+                // as much again, is what one may hope for; or what they offer for it in vain.
+                (Some(x), None) if by_line => (x.to_f64(), offered(lb, x.to_f64()), la.used.to_f64() / heads(a) * heads(b) * 0.5),
+                (None, Some(y)) if by_line => (y.to_f64(), offered(la, y.to_f64()), lb.used.to_f64() / heads(b) * heads(a) * 0.5),
                 _ => continue,
             };
             let gap = (dear - cheap) / weighs;

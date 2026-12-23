@@ -484,7 +484,9 @@ pub fn stakes_along(look: &Look, plan: &ways::LinePlan, yards: &[Ring]) -> Vec<S
 }
 
 /// Roads and railways that a new line goes across. Each owner is paid for giving theirs a
-/// new course there. What the line only sets out from is not crossed.
+/// new course there. What the line only sets out from is not crossed. And yards of which it
+/// takes no more than a corner: the line finder looks at the middle of the way, and a stake is
+/// refused at its edge.
 pub fn crossed(look: &Look, plan: &ways::LinePlan) -> GroundWork {
     let holds = |k: WayKindId| look.facts.way_kinds.get(k).filter(|k| roads::holds_ground(k));
     let (Some(kind), Some(first), Some(last)) = (holds(plan.kind), plan.line.0.first(), plan.line.0.last()) else { return GroundWork::default() };
@@ -493,7 +495,7 @@ pub fn crossed(look: &Look, plan: &ways::LinePlan) -> GroundWork {
         let strip = line.strip(kind.wide_m);
         met.extend(look.land.sites_in(&strip.bounds(), look.day).into_iter().filter(|id| {
             let s = &look.land.sites[*id];
-            matches!(s.what, SiteUse::Way(_)) && s.edge.overlaps(&strip) && !s.edge.holds(*first) && !s.edge.holds(*last)
+            s.edge.overlaps(&strip) && !s.edge.holds(*first) && !s.edge.holds(*last)
         }));
     }
     met.sort_unstable();
