@@ -605,19 +605,24 @@ fn box_ship(h: &mut Hand, decade: u8) {
     let house = if decade < 200 { 0.14 } else { 0.66 };
     let bays = ((l * 0.9) / bay) as usize;
     let cols = &p.vehicles.containers;
-    for i in 0..bays {
-        let x = -l * 0.5 + 4.0 + bay * (i as f32 + 0.5);
+    let middle = |i: usize| -l * 0.5 + 4.0 + bay * (i as f32 + 0.5);
+    // Where the house, the funnel and the narrow stern stand there are none.
+    let laid = |i: usize| { let u = middle(i) / l + 0.5; i < bays && (u - house).abs() >= (bay * 0.5 + 6.0) / l && (decade < 200 || (u - 0.2).abs() >= (bay * 0.4 + 2.0) / l) && u <= 0.93 };
+    for i in (0..bays).filter(|i| laid(*i)) {
+        let x = middle(i);
         let u = x / l + 0.5;
-        if (u - house).abs() < (bay * 0.5 + 6.0) / l || (decade >= 200 && (u - 0.2).abs() < (bay * 0.4 + 2.0) / l) || u > 0.93 { continue; }
         let room = s.half(u + if u > 0.6 { box_l * 0.5 / l } else { 0.0 });
         let y = s.top(u) + 0.5;
         let most = high - usize::from(h.luck(60 + i as i32) < 0.4) - usize::from(u > 0.85);
         if h.far() { h.block([x, y, 0.0], [box_l, room * 1.96, box_h * most as f32], pick(cols, h.luck(i as i32 + 11))); continue; }
         let fit: Vec<(usize, f32)> = (0..across).map(|j| (j, box_w * (j as f32 + 0.5 - across as f32 * 0.5))).filter(|c| c.1.abs() + box_w * 0.5 <= room + 0.1).collect();
-        let (first, last) = (fit.first().map_or(0, |c| c.0), fit.last().map_or(0, |c| c.0));
-        for (j, z) in fit {
+        // How many stand on one another in each row across.
+        let ups: Vec<usize> = fit.iter().map(|(j, _)| most - usize::from(h.luck(500 + (i * 40 + j) as i32) < 0.22)).collect();
+        let (before, behind) = (laid(i + 1), i > 0 && laid(i - 1));
+        for (at, (j, z)) in fit.into_iter().enumerate() {
             let n = (i * 40 + j) as i32;
-            let up = most - usize::from(h.luck(500 + n) < 0.22);
+            let up = ups[at];
+            let beside = [at.checked_sub(1).map_or(0, |k| ups[k]), ups.get(at + 1).copied().unwrap_or(0)];
             let own = h.seed;
             let hue = |t: usize| pick(cols, own.pick(900 + n * 9 + t as i32));
             let (x0, x1, z0, z1) = (x - box_l * 0.5, x + box_l * 0.5, z - box_w * 0.48, z + box_w * 0.48);
@@ -626,10 +631,13 @@ fn box_ship(h: &mut Hand, decade: u8) {
             for t in 0..up {
                 let (y0, y1) = (y + box_h * t as f32 + 0.04, y + box_h * (t as f32 + 1.0) - 0.04);
                 let c = hue(t);
-                // Only what somebody can see: the sides of the outermost, and both ends.
-                if j == first { h.face(&[[x0, y0, z0], [x1, y0, z0], [x1, y1, z0], [x0, y1, z0]], shade(c, 0.86), [0.0, 0.0, -1.0]); }
-                if j == last { h.face(&[[x0, y0, z1], [x1, y0, z1], [x1, y1, z1], [x0, y1, z1]], c, [0.0, 0.0, 1.0]); }
-                if h.near() || t + 2 >= up { h.face(&[[x1, y0, z0], [x1, y0, z1], [x1, y1, z1], [x1, y1, z0]], shade(c, 0.93), [1.0, 0.0, 0.0]); h.face(&[[x0, y0, z0], [x0, y0, z1], [x0, y1, z1], [x0, y1, z0]], shade(c, 0.95), [-1.0, 0.0, 0.0]); }
+                // Only what somebody can see: a side where the next row is lower, an end where no other
+                // box stands close before it.
+                if t >= beside[0] { h.face(&[[x0, y0, z0], [x1, y0, z0], [x1, y1, z0], [x0, y1, z0]], shade(c, 0.86), [0.0, 0.0, -1.0]); }
+                if t >= beside[1] { h.face(&[[x0, y0, z1], [x1, y0, z1], [x1, y1, z1], [x0, y1, z1]], c, [0.0, 0.0, 1.0]); }
+                let shown = h.near() || t + 2 >= up;
+                if shown || !before { h.face(&[[x1, y0, z0], [x1, y0, z1], [x1, y1, z1], [x1, y1, z0]], shade(c, 0.93), [1.0, 0.0, 0.0]); }
+                if shown || !behind { h.face(&[[x0, y0, z0], [x0, y0, z1], [x0, y1, z1], [x0, y1, z0]], shade(c, 0.95), [-1.0, 0.0, 0.0]); }
             }
         }
         if h.near() { h.block([x + bay * 0.5, y - 0.5, 0.0], [0.7, room * 1.9, box_h * 2.4], *p.iron.steelwork); }
