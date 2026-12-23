@@ -31,7 +31,7 @@ pub(crate) fn every() -> Vec<(&'static str, Vec<Piece>)> {
 }
 
 fn houses() -> Vec<Piece> {
-    let rows: [(Style, u8, u8, Ink, Ink); 26] = [
+    let rows: [(Style, u8, u8, Ink, Ink); 29] = [
         (Style::Cabin, 175, 1, Ink::Timber, Ink::DarkTimber),
         (Style::Sod, 176, 1, Ink::Mud, Ink::Grass),
         (Style::Cottage, 176, 1, Ink::Limewash, Ink::Thatch),
@@ -54,6 +54,9 @@ fn houses() -> Vec<Piece> {
         (Style::BalconyFlats, 201, 5, Ink::Limewash, Ink::Tar),
         (Style::SteppedFlats, 203, 6, Ink::Limewash, Ink::Tar),
         (Style::MillFlats, 185, 5, Ink::RedBrick, Ink::Slate),
+        (Style::FrontedTerrace, 182, 3, Ink::YellowBrick, Ink::Slate),
+        (Style::BackToBacks, 184, 2, Ink::RedBrick, Ink::Slate),
+        (Style::Tenement, 188, 4, Ink::GreyStone, Ink::Slate),
         (Style::SteepNorth, 180, 2, Ink::DarkTimber, Ink::Slate),
         (Style::WhiteLowTile, 180, 1, Ink::Limewash, Ink::RedTile),
         (Style::CourtFlatRoof, 180, 1, Ink::Plaster, Ink::Mud),

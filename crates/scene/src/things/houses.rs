@@ -46,6 +46,9 @@ pub(super) fn style(all: &Catalogue, build: BuildId) -> Style {
         "white_house" => Style::WhiteLowTile,
         "desert_courthouse" => Style::CourtFlatRoof,
         "raised_house" => Style::RaisedDeepEaves,
+        "fronted_terrace" => Style::FrontedTerrace,
+        "back_to_backs" => Style::BackToBacks,
+        "tenement" => Style::Tenement,
         _ => {
             let (most, crowded) = (b.storeys[1], b.yard_m2 < 2.0 * b.floor_m2);
             match (most, crowded) {
@@ -62,7 +65,7 @@ pub(super) fn style(all: &Catalogue, build: BuildId) -> Style {
 
 /// Houses of this kind stand wall to wall.
 pub(super) fn joins(style: Style) -> bool {
-    matches!(style, Style::Terrace | Style::BayTerrace | Style::PlainFront | Style::TimberFrame | Style::WeaverCottage | Style::OverShops | Style::Estate | Style::CourtBlock)
+    matches!(style, Style::Terrace | Style::BayTerrace | Style::PlainFront | Style::TimberFrame | Style::WeaverCottage | Style::OverShops | Style::Estate | Style::CourtBlock | Style::FrontedTerrace | Style::BackToBacks | Style::Tenement)
 }
 
 /// How far back from the paving a house stands, in life.
@@ -115,6 +118,10 @@ pub(super) fn body(all: &Catalogue, build: BuildId) -> Body {
         Style::CourtFlatRoof => { let s = (floor * 1.15).sqrt().clamp(10.0, 16.0); (s, s) }
         Style::Tower => { let s = floor.sqrt().clamp(16.0, 24.0); (s, s) }
         Style::LowFlats => ((floor / 11.0).max(18.0), 11.0),
+        // One house of a row that was drawn in one: a piece holds several homes.
+        Style::FrontedTerrace => (27.0, 9.0),
+        Style::BackToBacks => (19.0, 9.0),
+        Style::Tenement => (20.0, 10.0),
         Style::Slab => ((floor / 12.0).max(26.0), 12.0),
         Style::BalconyFlats => ((floor / 14.0).max(20.0), 14.0),
         Style::SteppedFlats => ((floor / 20.0).max(24.0), 18.0),

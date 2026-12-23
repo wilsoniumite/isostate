@@ -102,7 +102,8 @@ pub(crate) fn make(h: &House, turn: u8, detail: Detail) -> Option<Mesh> {
 fn usual_storeys(style: Style) -> u8 {
     match style {
         Style::Cabin | Style::Sod | Style::Cottage | Style::Bungalow | Style::WhiteLowTile | Style::CourtFlatRoof | Style::RaisedDeepEaves => 1,
-        Style::PlainFront | Style::OverShops | Style::Estate | Style::LowFlats => 3,
+        Style::PlainFront | Style::OverShops | Style::Estate | Style::LowFlats | Style::FrontedTerrace => 3,
+        Style::Tenement => 4,
         Style::CourtBlock | Style::BalconyFlats | Style::MillFlats => 5,
         Style::SteppedFlats => 6,
         Style::Slab => 10,
@@ -139,6 +140,9 @@ fn draw(a: &Asked) -> Option<Built> {
         Style::BalconyFlats => Some(a.housing(Kind::BalconyFlats)),
         Style::SteppedFlats => Some(a.housing(Kind::SteppedFlats)),
         Style::MillFlats => Some(a.mill()),
+        Style::FrontedTerrace => Some(a.housing(Kind::FrontedTerrace)),
+        Style::BackToBacks => Some(a.housing(Kind::Court)),
+        Style::Tenement => Some(a.housing(Kind::Tenement)),
         Style::SteepNorth => Some(a.steep_north()),
         Style::WhiteLowTile => Some(a.white_low_tile()),
         Style::CourtFlatRoof => Some(a.court_flat_roof()),

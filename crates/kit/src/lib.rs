@@ -146,6 +146,9 @@ pub struct House {
 pub enum Style {
     Cabin, Sod, Cottage, Farmhouse, TimberFrame, PlainFront, WeaverCottage, Terrace, BayTerrace, Villa, CourtBlock, OverShops,
     Pair, Detached, Estate, Bungalow, LowFlats, Slab, Tower, BalconyFlats, SteppedFlats, MillFlats, SteepNorth, WhiteLowTile, CourtFlatRoof, RaisedDeepEaves,
+    /// Rows of a crowded town: behind one front as if they were a palace, back to back round a court
+    /// with one pump, and flats on a common stair. The facts have no builds for them yet.
+    FrontedTerrace, BackToBacks, Tenement,
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
