@@ -65,6 +65,7 @@ mod week;
 mod yards;
 
 pub use given::GIVENS;
+pub use open::Country;
 
 use base::keep::Unreadable;
 use base::*;
@@ -258,6 +259,12 @@ impl Part for Fields {
             if matches!(who, Party::Farms(_)) && *tag >= TAG_TRACT && answer.is_err() { self.again.push(*tag - TAG_TRACT); }
         }
         self.again.retain(|i| (*i as usize) < self.farms.len());
+        // What goods brought in, less what was paid for others.
+        for t in done.trades.iter().filter(|t| matches!(look.facts.wares.get(t.ware), Some(Ware::Good(_)))) {
+            for (who, sign) in [(t.seller, 1.0), (t.buyer, -1.0)] {
+                if let Party::Farms(town) = who && let Some(tf) = self.towns.get_mut(town.index()) { tf.took += (sign * t.coin.to_f64()) as f32; }
+            }
+        }
         // Hands hired today are at work tomorrow.
         for t in 0..self.towns.len() {
             let tf = &mut self.towns[t];
@@ -286,9 +293,13 @@ impl Part for Fields {
                 Call::TownFounded { town } => self.new_town(look, *town, tray),
                 Call::TownGone { town, into } => self.town_gone(look, *town, *into, tray),
                 Call::District { tract, to, .. } => {
-                    // It may have been founded today, or have ended since somebody chose it.
-                    let ended = look.board.towns.get(*to).is_some_and(|t| t.gone.is_some());
-                    if !ended && !self.towns.get(to.index()).is_some_and(|t| t.alive) { self.new_town(look, *to, tray); }
+                    // It may have been founded today, or have ended since somebody chose it. Then its
+                    // farmers go to the next one, as they would have done with those of the town.
+                    let ended = |t: TownId| look.board.towns.get(t).is_some_and(|t| t.gone.is_some());
+                    let at = self.lay.place.get(tract.index()).map(|p| p.at);
+                    let next = at.and_then(|at| look.board.towns_alive().filter(|(t, _)| self.towns.get(t.index()).is_some_and(|t| t.alive)).min_by(|a, b| at.far(a.1.middle).total_cmp(&at.far(b.1.middle)).then(a.0.cmp(&b.0))).map(|(t, _)| t));
+                    let to = &if ended(*to) { next.unwrap_or(*to) } else { *to };
+                    if !ended(*to) && !self.towns.get(to.index()).is_some_and(|t| t.alive) { self.new_town(look, *to, tray); }
                     ground::district(self, look, *tract, *to, tray);
                 }
                 Call::Split { tract, into } => ground::split(self, look, *tract, into),
@@ -342,6 +353,7 @@ impl Part for Fields {
 
     fn card(&self, look: &Look, thing: Thing) -> Option<Card> { show::card(self, look, thing) }
 
+    fn thinks(&self, look: &Look, who: Party) -> Vec<(String, f64)> { show::thinks(self, look, who) }
     fn check(&self, look: &Look) -> Vec<String> {
         let mut out = Vec::new();
         let rows = self.farms.len();

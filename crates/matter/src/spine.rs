@@ -214,7 +214,7 @@ fn rank(
     let making = Making { file, here, hands, goods, drafts, builds: builds::all(file, hands, None) };
     let (all, _) = number::number(making);
     let (closed, dawn) = rayon::join(
-        || closing::close(&all, &|_| true, &Terms::default()),
+        || closing::close(&all, &|_| true, &Terms::default(), &[]),
         || lacking::dawn(&all, calendar::FIRST_YEAR),
     );
     let there = |year: &i32| *year != lacking::NEVER;

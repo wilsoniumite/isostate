@@ -34,6 +34,9 @@ pub const CARTING: usize = 11;
 pub const OTHER: usize = 12;
 pub const JOBS: usize = 13;
 
+/// What a job is called where somebody follows a farm through its days.
+pub const JOB_NAMES: [&str; JOBS] = ["plough", "sow", "weed", "water", "reap", "lift", "pick", "hay", "thresh", "beasts", "fell", "cart", "other"];
+
 /// In which order hands are put to it when there are not enough of them: living things
 /// first, then what is ripe, then what has its week, then what can wait.
 pub const FIRST: [usize; JOBS] = [BEASTS, REAPING, LIFTING, PICKING, HAYING, SOWING, PLOUGHING, WATERING, CARTING, THRESHING, WEEDING, FELLING, OTHER];
@@ -166,8 +169,11 @@ fn does_here(look: &Look, town: TownId, h: &HelperLay) -> f64 {
 
 /// The helper that makes a kind of work cheapest for the farms of a town, at the prices
 /// they see. What they already have costs them only its running and wear, which is why a
-/// town keeps its horses for some years after the first tractor.
-pub fn choose(look: &Look, lay: &Lay, town: TownId, job: usize, wage: f64, patience: f64, turns: Option<(GoodId, f32, f32)>, fleet: &[f32]) -> Tool {
+/// town keeps its horses for some years after the first tractor. `stands` says which part of the
+/// beasts for a team is in the yards. Those are paid for, and until they grow old they cost feed
+/// and a driver; so nobody changes from oxen to horses and back because one or the other has
+/// got a little cheaper this week.
+pub fn choose(look: &Look, lay: &Lay, town: TownId, job: usize, wage: f64, patience: f64, turns: Option<(GoodId, f32, f32)>, fleet: &[f32], stands: &dyn Fn(&HelperLay, f64) -> f64) -> Tool {
     let mut best = Tool::default();
     let mut least = wage;
     let season = season_hours(look, job);
@@ -179,10 +185,14 @@ pub fn choose(look: &Look, lay: &Lay, town: TownId, job: usize, wage: f64, patie
         let does = does_here(look, town, h);
         let mut run = h.mind as f64 * wage;
         let mut can = true;
+        let new = 1.0 - stands(h, does).clamp(0.0, 1.0);
         for (g, n) in &h.burns {
-            match cost::to_have(look, town, *g) {
-                Some(p) => run += p * *n as f64,
-                None => can = false,
+            let bought = if cost::works_years(look, *g).is_some() { new } else { 1.0 };
+            let cheapest = feed(lay, *g).into_iter().filter_map(|(g, times)| cost::to_have(look, town, g).map(|p| p * times as f64)).min_by(f64::total_cmp);
+            match cheapest {
+                Some(p) => run += p * *n as f64 * bought,
+                None if bought > 0.0 => can = false,
+                None => {}
             }
         }
         if h.kwh > 0.0 {
@@ -206,6 +216,26 @@ pub fn choose(look: &Look, lay: &Lay, town: TownId, job: usize, wage: f64, patie
         }
     }
     best
+}
+
+/// What can be given to a team in place of something it eats, itself first, and how much of each
+/// is as good as one measure. A list of what an ox eats says hay; when there is none it gets
+/// straw, as the cows beside it do, and it does not stand still beside a full rick.
+pub fn feed(lay: &Lay, good: GoodId) -> Vec<(GoodId, f32)> {
+    let mut out = vec![(good, 1.0)];
+    let Some(k) = lay.good(good) else { return out };
+    for list in [&lay.rough, &lay.corn] {
+        let Some((_, dry)) = list.iter().find(|f| f.0 == k) else { continue };
+        out.extend(list.iter().filter(|f| f.0 != k && f.1 > 0.0).map(|(other, its)| (lay.goods[*other as usize], dry / its)));
+    }
+    out
+}
+
+/// The beasts that have to stand in the yards of a town's farms, when a team is to do so many
+/// hours of hands' work in a year: as many as wear out in the years for which one works.
+pub fn stands<'a>(look: &'a Look, h: &'a HelperLay, does: f32, by_hand: f32) -> impl Iterator<Item = (GoodId, f32)> + 'a {
+    let hours = by_hand * h.share / does.max(1e-6);
+    h.burns.iter().filter_map(move |(g, n)| cost::works_years(look, *g).map(|years| (*g, hours * n * years as f32)))
 }
 
 /// Pounds for an hand hour's worth of a job, on ground where machines can do this share

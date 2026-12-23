@@ -168,6 +168,23 @@ pub(crate) fn think(f: &Fields, look: &Look, i: usize) -> Option<Verdict> {
     Some(eye.settle(&r, beside))
 }
 
+/// How much of a tract was ploughed in the course of centuries, as a share of it: as far into it
+/// as corn leaves more than grass, each further hectare being worse than the last
+/// ([`GROUND_SPREAD`]). The same weighing by which a farmer turns a field over to something
+/// else ([`Eye::move_ground`]), so that nobody finds much to turn over in the first years. What
+/// it once took to clear the ground is long forgotten.
+pub(crate) fn ploughs(f: &Fields, look: &Look, i: usize) -> f64 {
+    let (p, farm) = (&f.lay.place[i], &f.farms[i]);
+    let town = f.town_of[i];
+    if p.water || farm.gone || town == NOWHERE { return 0.0; }
+    let patience = prices::patience(look, farm.key);
+    let eye = Eye { look, f, rules: SoilRules::of(look.givens), i, p, farm, soil: &f.soils[i], ground: &f.ground[i], patience, habit: prices::habit(look, farm.key, patience), woods: Vec::new() };
+    let r = eye.reckon(town as usize, farm.road, farm.works(0.0));
+    let (corn, grass) = (&r.uses[PLOUGH], r.uses[PASTURE].leaves().max(0.0));
+    if corn.gross <= 0.0 { return 0.0; }
+    ((corn.leaves() - grass) / (2.0 * look.given(&GROUND_SPREAD) * corn.gross)).clamp(0.0, look.given(&PLOUGH_MOST))
+}
+
 /// The two nearest markets of a tract. One that was cut from another since the ways were last
 /// looked at goes by that one.
 pub(crate) fn reach(look: &Look, tract: TractId) -> ways::Reaching {
@@ -206,6 +223,11 @@ pub(crate) fn crow(f: &Fields, look: &Look, i: usize, town: TownId) -> Road {
     Road { tonne: (km * rate + open.tonne_load * 2.0) as f32, km: km as f32 }
 }
 
+/// How often crops and the worth of plant food are weighed against each other, and how much of
+/// the way the worth goes each time.
+const ROUNDS: usize = 12;
+const TOWARDS: f64 = 0.3;
+
 impl Eye<'_> {
     fn good_trees(&self) -> Vec<(u16, f64, f64)> {
         let all = self.look.facts;
@@ -240,7 +262,8 @@ impl Eye<'_> {
             // that one wild market does not turn a field over.
             let town_says = tf.price(k as u16);
             let own = self.habit.expects(&prices::seen(self.look, id, ware), None).map_or(town_says, Price::to_f64);
-            let price = maths::sqrt(town_says.max(0.0) * own);
+            // And a town does not pay more for all that its fields bear than it does now.
+            let price = maths::sqrt(town_says.max(0.0) * own) * tf.crowd.get(k).copied().unwrap_or(1.0) as f64;
             let (net, off) = match g.travels {
                 Travels::OnFoot => {
                     let walks = lay.herds.iter().find(|h| h.good as usize == k).map_or(15.0, |h| h.walks_km as f64).max(5.0);
@@ -308,12 +331,14 @@ impl Eye<'_> {
         if list.is_empty() { return (Vec::new(), Claim::default(), [0.0; 3]); }
         let pool = self.soil.food.map(|x| (x as f64).max(1.0));
         let mut food = [0.0; 3];
-        let mut shares = vec![1.0 / list.len() as f64; list.len()];
+        let mut shares = vec![0.0; list.len()];
         let mut picked: Vec<usize> = (0..list.len()).collect();
         // Crops decide what the soil's food is worth, and the worth of the food decides the
-        // crops. Three rounds are enough for the two to agree.
-        for round in 0..3 {
-            if round > 0 { food = self.worth_of_food(gate, &list, &shares, pool); }
+        // crops. On poor ground nearly all of a crop is owed to the food in it: with food for
+        // nothing every crop pays, and at what they would all give for it none does. So the two
+        // come towards each other in small steps, or they would swing for ever, and a field would
+        // lie bare on which oats bring twenty times their cost.
+        for round in 0..ROUNDS {
             let rests: f64 = picked.iter().filter(|n| lay.crops[list[**n].0 as usize].rests).map(|n| shares[*n]).sum();
             let sown: f64 = shares.iter().sum::<f64>().max(1e-9);
             // Corn after corn fills with weeds. A third of it has to rest, unless something
@@ -323,11 +348,12 @@ impl Eye<'_> {
             let got = fill(&claims, again, 1.0 - rest);
             shares = vec![0.0; list.len()];
             for (n, s) in picked.iter().zip(got) { shares[*n] = s; }
-            if round == 1 {
+            if round + 1 == ROUNDS { break; }
+            let worth = self.worth_of_food(gate, &list, &shares, pool);
+            for j in 0..3 { food[j] += (worth[j] - food[j]) * TOWARDS; }
+            if round == ROUNDS / 2 {
                 picked.sort_by(|a, b| shares[*b].total_cmp(&shares[*a]).then(a.cmp(b)));
                 picked.truncate(FIELDS_KEPT);
-                picked.retain(|n| shares[*n] > 0.02);
-                for n in 0..shares.len() { if !picked.contains(&n) { shares[n] = 0.0; } }
             }
         }
         let mut whole = Claim::default();
@@ -571,7 +597,7 @@ impl Eye<'_> {
                     if to == IDLE && wild { continue; }
                     // The law keeps a common open, and a man with no hands leaves a wood alone.
                     if from == COMMON && (common_open || to == IDLE) { continue; }
-                    if from == WILD && busy { continue; }
+                    if wild && busy { continue; }
                     let gives = match from { WILD | IDLE | COMMON => 0.0, _ => margin(&*g, from) };
                     let hours = self.work_to_turn(from, to, thick, timber);
                     let logs = if wild { timber * r.stump.max(0.0) } else { 0.0 };

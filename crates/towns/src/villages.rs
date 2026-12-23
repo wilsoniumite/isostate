@@ -50,7 +50,8 @@ pub(crate) fn turn(me: &Towns, look: &Look, today: &Today, id: VillageId) -> Opt
 /// What a market in this village would do, and what kind of one it could be, if any.
 pub(crate) fn pays(me: &Towns, look: &Look, today: &Today, id: VillageId) -> Option<(ground::Draws, Market)> {
     let v = &me.villages[id];
-    // Before anybody has looked over the ways every market seems out of reach.
+    // Before anybody has looked over the ways, as on the first morning of an old country, every
+    // market seems out of reach, and twenty towns would be founded where nobody lives.
     ground::reach(look, v.tract)?;
     let town = me.sells.get(v.tract).copied().flatten()?;
     let d = ground::draws(me, look, today, v.tract);

@@ -51,6 +51,7 @@ pub fn look_again(id: WorksId, w: &mut Workplace, look: &Look, tray: &mut Tray) 
             w.lines[n].sum = sum;
             w.lines[n].fuel = fuel;
         }
+        feed_it_with(w, n, look);
     }
     if w.is_cold() && w.stands() && !w.jobs.is_empty() { crate::market_day::let_all_go(id, w, tray); }
     week::other_days(w, look);
@@ -78,6 +79,33 @@ pub fn look_again(id: WorksId, w: &mut Workplace, look: &Look, tray: &mut Tray) 
     }
     // Where nothing is being built nothing is spoken for.
     if w.coming.is_empty() && w.later.is_empty() { w.pledged = Coin::NONE; }
+}
+
+/// What the same plant makes the same thing of most cheaply. The way of making is kept for life,
+/// but a miller grinds what is brought to him: his stones ask not whether it is wheat or rye.
+/// Recipes that name one plant and one product and ask for the same hands are one way written
+/// out for several stuffs, as with mines for several depths.
+fn feed_it_with(w: &mut Workplace, n: usize, look: &Look) {
+    let facts = look.facts;
+    let line = &w.lines[n];
+    let now = &facts.recipes[line.recipe];
+    if line.cold.is_some() || now.digs.is_some() || now.takes.is_empty() { return; }
+    let craft = |r: &facts::Recipe| r.hours.iter().map(|h| h.trade).collect::<Vec<_>>();
+    let mut best: Option<(f64, RecipeId, RunSum, Option<GoodId>)> = None;
+    for id in &facts.find.made_by[now.main()] {
+        let r = &facts.recipes[*id];
+        let same = *id != line.recipe && r.plant == Some(line.build) && r.digs.is_none() && !r.forbidden && r.fuels == now.fuels && craft(r) == craft(now);
+        if !same || !known(look, w.town, &r.knows) { continue; }
+        let mut other = line.clone();
+        other.recipe = *id;
+        let Some((sum, fuel)) = reckon(&other, w, look) else { continue };
+        if best.as_ref().is_none_or(|b| sum.each < b.0) { best = Some((sum.each, *id, sum, fuel)); }
+    }
+    let Some((each, id, sum, fuel)) = best else { return };
+    // Not for a farthing: what lies in the bins has to be ground first.
+    if each >= line.sum.each * look.given(&CHEAPER_BOUGHT) { return; }
+    let line = &mut w.lines[n];
+    (line.recipe, line.sum, line.fuel) = (id, sum, fuel);
 }
 
 /// Who has left, and what everybody is paid. Once a quarter wages are talked over: they go

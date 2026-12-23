@@ -135,7 +135,8 @@ impl<'c> Closing<'c> {
         let sold: Vec<bool> = facts.goods.ids().map(|g| town.price(g).is_some()).collect();
         let lately: Vec<f64> = facts.goods.ids().map(|g| town.lately(g).unwrap_or(NEVER)).collect();
         let fetched = |g: GoodId| {
-            let brought = town.brought(g);
+            let mut brought = town.brought(g);
+            if let Some(asked) = town.offered(g).filter(|a| *a < brought.each) { brought = Had::here(asked); }
             if brought.can() && lately[g.index()] < brought.each { Had::here(lately[g.index()]) } else { brought }
         };
         let had = facts.goods.ids().map(|g| town.price(g).map_or_else(|| fetched(g), Had::here)).collect();

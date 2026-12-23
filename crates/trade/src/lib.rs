@@ -80,6 +80,10 @@ struct Fresh {
     reach: Option<Arc<Table<TractId, Reaching>>>,
 }
 
+/// Horses, carts and feed that the roads of an old country use up in a year, for so many
+/// people, at the prices on the board: whoever lays out the country has to breed them.
+pub fn old_hauls(look: &Look, people: f64) -> Vec<(GoodId, f64)> { fares::old_hauls(look, people) }
+
 /// Houses thought through together on one thread.
 const BATCH: usize = 32;
 
@@ -145,9 +149,11 @@ impl Trade {
         for h in self.common.haulers.rows_mut() {
             *h = None;
         }
+        self.common.waits.grow_to(self.common.haulers.len(), Vec::new());
         for (at, c) in self.carriers.iter().enumerate() {
+            if let (true, Some(row)) = (c.stands(), self.common.waits.get_mut(c.town)) { *row = c.work.iter().map(|w| w.wait_days).collect(); }
             if let (true, Some(purse), Some(row)) = (c.stands(), c.purse, self.common.haulers.get_mut(c.town)) {
-                *row = Some(Hauler { purse, at: at as u32, wait_days: c.wait_days, rush: c.rush(look) as f32 });
+                *row = Some(Hauler { purse, at: at as u32, wait_days: c.wait_days });
             }
         }
     }
@@ -543,6 +549,7 @@ impl Part for Trade {
     }
 
     fn card(&self, look: &Look, thing: Thing) -> Option<Card> { card::card(self, look, thing) }
+    fn thinks(&self, look: &Look, who: Party) -> Vec<(String, f64)> { card::thinks(self, look, who) }
     fn check(&self, look: &Look) -> Vec<String> { check::check(self, look) }
     fn keep(&self) -> Vec<u8> { base::keep::to_bytes(self) }
     fn fetch(&mut self, bytes: &[u8]) -> Result<(), Unreadable> { *self = base::keep::from_bytes(bytes)?; Ok(()) }

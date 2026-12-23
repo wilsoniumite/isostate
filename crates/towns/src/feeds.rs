@@ -3,63 +3,13 @@
 
 use crate::given::*;
 use base::*;
-use facts::{Catalogue, Limits};
-use land::{Land, Tract};
-
-/// Million kilocalories that one measure of each good comes to on somebody's table.
-pub(crate) fn food_in(all: &Catalogue) -> Vec<f64> {
-    let mut food = vec![0.0f64; all.goods.len()];
-    let Some(want) = all.want("food") else { return food };
-    for (id, g) in all.goods.iter() {
-        food[id.index()] = g.serves.iter().filter(|s| s.0 == want).map(|s| s.1).sum();
-    }
-    // Wheat feeds nobody before it is flour. Whatever a recipe takes most of is worth the
-    // food that comes out, less what else went in.
-    for _ in 0..3 {
-        for (_, r) in all.recipes.iter() {
-            if r.forbidden || !r.knows.is_empty() || r.takes.is_empty() { continue; }
-            let out: f64 = r.makes.iter().map(|m| food[m.0.index()] * m.1).sum();
-            if out <= 0.0 { continue; }
-            let weight = |t: &(GoodId, f64)| all.goods[t.0].weight_t * t.1;
-            let whole: f64 = r.takes.iter().map(weight).sum();
-            let Some(main) = r.takes.iter().max_by(|a, b| weight(a).total_cmp(&weight(b)).then(b.0.cmp(&a.0))) else { continue };
-            if main.1 <= 0.0 || weight(main) * 2.0 < whole { continue; }
-            let beside: f64 = r.takes.iter().filter(|t| t.0 != main.0).map(|t| food[t.0.index()] * t.1).sum();
-            let worth = (out - beside) / main.1;
-            let f = &mut food[main.0.index()];
-            if worth > *f { *f = worth; }
-        }
-    }
-    food
-}
-
-/// Is the sky and the ground of a tract within what a plant bears? A pair of noughts in the
-/// facts says nothing.
-pub(crate) fn bears(limits: &Limits, t: &Tract) -> bool {
-    let within = |x: f64, pair: [f64; 2]| pair == [0.0, 0.0] || (x >= pair[0] && x <= pair[1]);
-    let coldest = t.warmth_c.iter().fold(f64::MAX, |m, c| m.min(*c as f64));
-    let warmest = t.warmth_c.iter().fold(f64::MIN, |m, c| m.max(*c as f64));
-    let warm = t.warmth_c.iter().filter(|c| **c >= 10.0).count() as f64;
-    // A month is dry when less rain falls, in millimetres, than twice its warmth (Gaussen).
-    let (mut longest, mut run) = (0u32, 0u32);
-    for m in 0..24 {
-        run = if t.rain_mm[m % 12] < 2.0 * t.warmth_c[m % 12] { run + 1 } else { 0 };
-        longest = longest.max(run.min(12));
-    }
-    let rain: f64 = t.rain_mm.iter().map(|r| *r as f64).sum();
-    within(coldest, limits.coldest_month_c)
-        && within(warmest, limits.warmest_month_c)
-        && warm >= limits.warm_months
-        && within(rain, limits.rain_mm)
-        && (limits.driest_months <= 0.0 || longest as f64 <= limits.driest_months)
-        && within(t.wet as f64, limits.wetness)
-        && (limits.steepest <= 0.0 || t.slope as f64 <= limits.steepest)
-}
+use facts::Catalogue;
+use land::{Land, Sky, Tract};
 
 /// Food crops that keep until the next harvest: a country lives on what lies in its barns
 /// in March. Each with the food of a hectare of good ground, seed taken off.
 pub(crate) fn staples(all: &Catalogue) -> Vec<(CropId, f64)> {
-    let food = food_in(all);
+    let food = cost::food_in(all);
     let keeps = |g: GoodId| maths::pow(1.0 - all.goods[g].spoils_a_day.clamp(0.0, 1.0), 300.0) > 0.6;
     all.crops
         .iter()
@@ -79,23 +29,22 @@ pub(crate) struct Feeds { pub people: f64, pub sky: f64 }
 
 pub(crate) fn feeds(t: &Tract, all: &Catalogue, staples: &[(CropId, f64)]) -> Feeds {
     if t.is_water() { return Feeds::default(); }
-    let ground = |id: CropId| bears(&all.crops[id].limits, t);
-    let sky = |id: CropId| {
-        // The same test with the slope and the wetness left out.
-        let l = Limits { wetness: [0.0, 0.0], steepest: 0.0, ..all.crops[id].limits.clone() };
-        bears(&l, t)
-    };
-    let best = |f: &dyn Fn(CropId) -> bool| staples.iter().filter(|s| f(s.0)).map(|s| s.1).fold(0.0, f64::max);
-    let (corn, under_sky) = (best(&ground), best(&sky));
-    let rain: f64 = t.rain_mm.iter().map(|r| *r as f64).sum();
-    let warmest = t.warmth_c.iter().fold(f64::MIN, |m, c| m.max(*c as f64));
-    let grass = maths::ease(200.0, 650.0, rain) * maths::ease(3.0, 13.0, warmest) * (1.0 - maths::ease(0.25, 0.6, t.slope as f64));
+    // As the farmers will find it: near its edge a crop thins out, and does not end at a line.
+    let sky = Sky::over(t);
+    let (mut corn, mut under_sky) = (0.0f64, 0.0f64);
+    for (id, ha) in staples {
+        let limits = &all.crops[*id].limits;
+        let grows = ha * land::climate_fit(limits, &sky);
+        under_sky = under_sky.max(grows);
+        corn = corn.max(grows * land::wet_fit(limits, t.wet as f64) * land::steep_fit(limits, t.slope as f64));
+    }
+    let grass = maths::ease(200.0, 650.0, sky.rain_mm) * maths::ease(3.0, 13.0, sky.warmest) * (1.0 - maths::ease(0.25, 0.6, t.slope as f64));
     let ha = t.area_m2 as f64 / 10_000.0;
     let soil = t.soil as f64;
     let ploughed = PLOUGHED.value * (1.0 - maths::ease(0.06, 0.28, t.slope as f64));
     let from_corn = ha * ploughed * SOWN.value * soil * corn;
     let from_grass = ha * (1.0 - ploughed) * GRASS_FEEDS.value * grass * (0.3 + 0.7 * soil);
-    Feeds { people: (from_corn + from_grass) / EATS.value, sky: under_sky + GRASS_FEEDS.value * grass }
+    Feeds { people: (from_corn + from_grass) / cost::EATS.value, sky: under_sky + GRASS_FEEDS.value * grass }
 }
 
 /// All tracts of a land, by their ids.

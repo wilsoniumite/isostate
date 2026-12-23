@@ -34,6 +34,7 @@
 
 mod acres;
 mod bill;
+mod food;
 pub mod given;
 mod ground;
 mod hands;
@@ -47,7 +48,8 @@ mod town;
 mod whole;
 mod worth;
 
-pub use given::{FIRST_WAGE, GIVENS, LEARNING, PUBLIC_WAITS, ROYALTY, WAITING, WORKED_DAY, YEAR_HOURS};
+pub use food::food_in;
+pub use given::{EATS, FIRST_WAGE, GIVENS, LEARNING, PUBLIC_WAITS, ROYALTY, WAITING, WORKED_DAY, YEAR_HOURS};
 pub use line::Prices;
 
 use base::*;
@@ -174,6 +176,17 @@ pub fn to_have(look: &Look, town: TownId, good: GoodId) -> Option<f64> {
         let had = with(look, town, |t| t.had(good));
         had.can().then_some(had.each)
     })
+}
+
+/// Years for which a beast of work serves whoever drives it. None for what is no beast: that
+/// is burnt or eaten by the hour, and gone.
+///
+/// A list of what an hour of a team takes names both in one breath, oats and a small part of a
+/// horse. But a team without oats stands still today, and one without a young horse to follow
+/// it goes on for years. So beasts stand in the yard, as many as wear out in that time.
+pub fn works_years(look: &Look, good: GoodId) -> Option<f64> {
+    let g = &look.facts.goods[good];
+    (g.travels == Travels::OnFoot).then(|| if g.lasts_years > 0.0 { g.lasts_years } else { look.given(&given::BEAST_WORKS) })
 }
 
 /// Pounds that somebody gets for a measure of a good here: its price, or what another town

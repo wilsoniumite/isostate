@@ -168,3 +168,38 @@ fn firm(all: &Works, look: &Look, id: FirmId) -> Option<Vec<Block>> {
     out.push(Block::Story);
     Some(out)
 }
+
+/// The figures behind what a works does, for `iso-run follow`: of each plant by its way of
+/// making, and of each shelf by its good.
+pub fn thinks(all: &Works, look: &Look, who: Party) -> Vec<(String, f64)> {
+    let Party::Works(id) = who else { return Vec::new() };
+    let Some(w) = all.works.get(id) else { return Vec::new() };
+    let mut out = vec![("free".to_string(), w.free(look)), ("margin".to_string(), w.mind.margin), ("by_cost".to_string(), w.mind.cost)];
+    for l in &w.lines {
+        let name = &look.facts.recipes[l.recipe].name;
+        let figures = [
+            ("each", l.sum.each),
+            ("full", l.sum.full),
+            ("gross", l.sum.gross),
+            ("wages", l.sum.wages),
+            ("brings", brings_now(l, w, look)),
+            ("wished", l.wished),
+            ("runs", l.runs),
+            ("most", l.most(look.facts)),
+            ("fed", l.fed),
+            ("able", l.able),
+            ("poor", l.poor as f64),
+        ];
+        for (k, x) in figures { out.push((format!("{name}.{k}"), x)); }
+        for (g, x) in &l.sum.takes { out.push((format!("{name}.takes.{}", look.facts.goods[*g].name), x * l.sum.at.iter().find(|a| a.0 == *g).map_or(0.0, |a| a.1))); }
+    }
+    for s in &w.shelves {
+        let name = &look.facts.goods[s.good].name;
+        for (k, x) in [("ask", s.ask.to_f64()), ("flow", s.flow), ("need", s.need), ("usual", s.usual), ("cover", w.cover_of(s.good, look))] { out.push((format!("{name}.{k}"), x)); }
+    }
+    for p in &w.posts {
+        let name = &look.facts.trades[p.trade].name;
+        for (k, x) in [("want", p.want), ("have", p.have)] { out.push((format!("{name}.{k}"), x)); }
+    }
+    out
+}

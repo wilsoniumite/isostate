@@ -574,29 +574,12 @@ impl Lay {
 
 // ---------------------------------------------------------------- how climate suits
 
-/// A pair of two noughts says nothing, and is no limit.
-fn says(pair: [f64; 2]) -> bool { pair != [0.0; 2] }
+pub use land::{rain_fit, steep_fit, warm_fit, wet_fit};
 
-/// 0 at either limit, 1 well inside, smooth between: a plant thins out near its edge.
-fn within(x: f64, lo: f64, hi: f64, soft_lo: f64, soft_hi: f64) -> f64 {
-    if x <= lo || x >= hi { return 0.0; }
-    maths::ease(lo, lo + soft_lo, x) * maths::ease(hi, hi - soft_hi, x)
-}
-
-/// How well the warmth and rain of a place suit something that lives, 0 to 1.
+/// How well the warmth of a place and so much rain suit something that lives, 0 to 1.
 pub fn climate_fit(l: &Limits, p: &Place, rain_mm: f64, dry_months: f64) -> f64 {
-    let cold = if says(l.coldest_month_c) { within(p.coldest as f64, l.coldest_month_c[0] - 1.0, l.coldest_month_c[1] + 1.0, 2.0, 2.0) } else { 1.0 };
-    if cold <= 0.0 { return 0.0; }
-    let long = maths::ease(l.warm_months - 2.0, l.warm_months, p.warm_months as f64);
-    let dry = maths::ease(l.driest_months + 2.5, l.driest_months, dry_months);
-    cold * warm_fit(l, p.warmest as f64) * rain_fit(l, rain_mm) * long * dry
+    land::climate_fit(l, &land::Sky { coldest: p.coldest as f64, warmest: p.warmest as f64, warm_months: p.warm_months as f64, rain_mm, dry_months })
 }
-pub fn warm_fit(l: &Limits, warmest: f64) -> f64 { if says(l.warmest_month_c) { within(warmest, l.warmest_month_c[0] - 1.0, l.warmest_month_c[1] + 1.0, 3.0, 3.0) } else { 1.0 } }
-/// Falls away quickly near the least rain it can live on. So where rain is only just
-/// enough a small lack ruins it, and no rule has to say which places are at risk.
-pub fn rain_fit(l: &Limits, mm: f64) -> f64 { if says(l.rain_mm) { within(mm, l.rain_mm[0] * 0.85, l.rain_mm[1] * 1.15, l.rain_mm[0] * 0.5 + 10.0, l.rain_mm[1] * 0.3) } else { 1.0 } }
-pub fn wet_fit(l: &Limits, wet: f64) -> f64 { if says(l.wetness) { within(wet, l.wetness[0] - 0.12, l.wetness[1] + 0.12, 0.15, 0.15) } else { 1.0 } }
-pub fn steep_fit(l: &Limits, slope: f64) -> f64 { if l.steepest <= 0.0 { 1.0 } else { maths::ease(l.steepest * 1.2, l.steepest * 0.5, slope) } }
 
 /// How grass grows in a month beside its best, 0 to 1. Water in the ground helps it
 /// through dry weeks.

@@ -32,7 +32,8 @@ impl Trade {
             let town = TownId::new(at);
             let people = (plan.people + plan.country_people) as f64;
             let key = key_of(&plan.name).and(at as u64);
-            trade.new_carrier(look, town, key, Coin::from_f64(people * look.given(&FIRST_CARRIER_COIN)), None, tray);
+            let carrier = trade.new_carrier(look, town, key, Coin::from_f64(people * look.given(&FIRST_CARRIER_COIN)), None, tray);
+            trade.carriers[carrier].always = people;
             // A small town has a few merchants who deal in everything between them, a large
             // one has somebody for each family of goods.
             let mut families: Vec<(u8, f64)> = trade.common.families.iter().enumerate().map(|(i, f)| (i as u8, f.weight)).collect();
@@ -134,7 +135,9 @@ impl Trade {
         let p = &self.houses[parent];
         let Some(from) = p.desk_in(town) else { return };
         let Some((purse, store)) = p.desks[from].open() else { return };
-        let under = |good: GoodId| p.trips.iter().filter(|t| t.left && t.good == good && t.to as usize == from).map(|t| t.amount).sum::<Amount>();
+        // All that is on its way to this desk, also what the books moved in today and have not told
+        // the house of yet: it hears of the new purse first.
+        let under = |good: GoodId| p.trips.iter().filter(|t| t.good == good && t.to as usize == from).map(|t| t.amount).sum::<Amount>();
         for s in self.houses[child].shelves.iter().filter(|s| s.desk as usize == d) {
             let most = look.books.has(store, s.good) - under(s.good);
             if most.is_some() {
@@ -347,6 +350,8 @@ impl Trade {
         let c = &mut self.carriers[old];
         c.jobs.clear();
         c.waits_h = 0.0;
+        c.drove_h = 0.0;
+        for w in &mut c.work { w.waits_h = 0.0; }
     }
 
     /// Somebody could not pay. The bank has let go of what the house could not bear and names

@@ -213,6 +213,8 @@
 "recipe.flour.stones_rye" = "Rye between millstones"
 "recipe.flour.stones_barley" = "Barley between millstones"
 "recipe.flour.windmill" = "In a windmill"
+"recipe.flour.windmill_rye" = "Rye in a windmill"
+"recipe.flour.windmill_barley" = "Barley in a windmill"
 "recipe.flour.roller" = "Between steel rollers"
 "recipe.flour.roller_rye" = "Rye between steel rollers"
 "recipe.bread.hearth" = "Baked at home"

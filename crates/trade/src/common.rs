@@ -42,8 +42,6 @@ pub(crate) struct Hauler {
     pub purse: PurseId,
     pub at: u32,
     pub wait_days: f32,
-    /// What it asks beside its cost because loads are waiting.
-    pub rush: f32,
 }
 
 /// Services a merchant's desk takes: hands at the counter, clerks, letters.
@@ -64,6 +62,8 @@ pub(crate) struct Common {
     pub crowd: Cross<TownId, GoodId, Crowd>,
     /// From each town to those a merchant there keeps an eye on.
     pub legs: Table<TownId, Vec<Leg>>,
+    /// Days that a load waits in a town, by the kind of way on which it goes.
+    pub waits: Table<TownId, Vec<f32>>,
     pub haulers: Table<TownId, Option<Hauler>>,
     /// What ideas make of the weeks kept in store, town by town.
     pub store_weeks: Table<TownId, f32>,

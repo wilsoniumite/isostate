@@ -271,21 +271,23 @@ impl Project {
         }
     }
 
-    /// The dearest loan it can bear: what it should earn on everything that will be owed on it
-    /// when it stands, and not on the last bricks alone. A pound for the last brick may be
-    /// worth a hundred to whoever builds, but its interest has to come out of the same rent
-    /// as that on all the pounds before it.
+    /// The dearest loan it can bear. The last pound earns the whole house, but its interest has to
+    /// come out of the same rent as that on all the pounds before it. So it is held against
+    /// everything that will be owed when the house stands, twice, and the lower answer holds:
+    /// what the house earns on all of that, and what may be added to it before it is more than
+    /// the house will be worth. For the lender adds his interest to the debt, month by month and
+    /// interest on interest, until the house stands, and since nobody knows how long that will
+    /// be, a year of it is reckoned at least.
     fn bears_a_year(&self, look: &Look) -> f64 {
-        let owed: f64 = look.books.owes(self.party()).into_iter().map(|d| match look.books.deal(d).terms {
-            Terms::Loan { owed, .. } => owed.to_f64(),
-            _ => 0.0,
-        }).sum();
-        let all = (owed + self.still_to_pay(look)).max(1.0);
-        if self.plan.a_year.is_some() {
+        let all = (self.debts(look) + self.still_to_pay(look)).max(1.0);
+        let earns = if self.plan.a_year.is_some() {
             self.hope().earns_on(all)
         } else {
             look.given(&cost::WAITING) * (self.bill / all).max(1.0)
-        }
+        };
+        let months = 12.0 * (self.weeks_left() / 52.0).max(1.0);
+        let grows_to_worth = 12.0 * (maths::pow((self.worth(look) / all).max(1.0), 1.0 / months) - 1.0);
+        earns.min(grows_to_worth)
     }
 
     fn hope(&self) -> cost::Hope {
@@ -329,6 +331,7 @@ impl Project {
             self.jobs.retain(|j| stands(look, me, j));
             self.debts = self.debts_a_week(look);
         }
+        if !matches!(self.phase, Phase::Ending(_)) && look.turn(self.key, 28, "what it owes") { self.count_debts(look); }
         match self.phase {
             Phase::Opening => {
                 if self.purse.is_some() && self.yard.is_some() {
@@ -392,6 +395,21 @@ impl Project {
 
     fn buyer(&self) -> Option<Buyer<'_>> {
         Some(Buyer { party: self.party(), town: self.town, purse: self.purse?, yard: self.yard?, habit: &self.habit })
+    }
+
+    /// Also while the coin is still being gathered or the ground staked: whoever owes more than his
+    /// house will ever be worth cannot go on. (A bank stops counting interest on such a debt of
+    /// its own accord; other lenders would add it for ever while the house stands still.)
+    fn count_debts(&mut self, look: &Look) {
+        let owes = self.debts(look);
+        if self.over.is_none() && owes > self.worth(look) {
+            self.over = Some(Over::GivenUp(Said::new("building.why.owes_too_much").with(Arg::Coin(Coin::from_f64(owes)))));
+        }
+    }
+
+    /// Everything it has borrowed and not paid back, with the interest on it.
+    pub(crate) fn debts(&self, look: &Look) -> f64 {
+        look.books.owes(self.party()).into_iter().map(|d| if let Terms::Loan { owed, .. } = look.books.deal(d).terms { owed.to_f64() } else { 0.0 }).sum()
     }
 
     /// Interest and repayment, by the promises that stand.

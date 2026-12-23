@@ -462,6 +462,9 @@ impl Part for People {
         telling::card(self, look, &kit, thing)
     }
 
+    fn thinks(&self, look: &Look, who: Party) -> Vec<(String, f64)> {
+        telling::thinks(self, look, who)
+    }
     fn check(&self, look: &Look) -> Vec<String> {
         telling::check(self, look)
     }

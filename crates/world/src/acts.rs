@@ -10,6 +10,7 @@
 //! about flows comes from these notes and from the trades of the markets.
 
 use crate::World;
+use crate::ear::{Ear, Heard};
 use crate::paid::{Crowd, Passed, key_of};
 use crate::wares::{Figures, Flow};
 use base::*;
@@ -74,7 +75,11 @@ impl World {
             calls: Vec::new(),
             list: Vec::new(),
             day,
+            ear: self.bench.ear.as_ref(),
+            heard: &mut self.bench.heard,
         };
+        clerk.heard.acts.clear();
+        clerk.heard.runs.clear();
         let (land, net) = (&mut self.land, &mut self.ways);
         let nothing = || BookAct::Close { owner: Party::Nobody };
         let (mut on_book, (on_ground, on_ways)) = rayon::join(
@@ -84,7 +89,13 @@ impl World {
                     .iter()
                     .map(|turn| {
                         let (who, tag, act) = lift(&mut books, turn, nothing());
-                        (who, tag, clerk.enter(who, act))
+                        let copy = clerk.ear.filter(|e| e.to(who) || matches!(act, BookAct::Run { .. })).map(|_| act.clone());
+                        let done = clerk.enter(who, act);
+                        if let Some(act) = copy {
+                            clerk.heard.sum(who, &act, &done);
+                            if clerk.ear.is_some_and(|e| e.to(who)) { clerk.heard.note(who, act, &done); }
+                        }
+                        (who, tag, done)
                     })
                     .collect();
                 (answers, std::mem::take(&mut clerk.calls))
@@ -165,6 +176,8 @@ struct Clerk<'w> {
     /// What a run takes, below nought, and gives.
     list: Vec<(GoodId, i64)>,
     day: Day,
+    ear: Option<&'w Ear>,
+    heard: &'w mut Heard,
 }
 
 /// What to look for in the answer to an act. Written down before it is carried out, because

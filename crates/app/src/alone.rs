@@ -10,6 +10,7 @@ mod compare;
 mod counts;
 mod edits;
 mod figures;
+mod follow;
 mod landscapes;
 mod market;
 mod matter;
@@ -36,11 +37,12 @@ pub(crate) struct Command {
     pub run: fn(&mut Args) -> Result<(), String>,
 }
 
-static COMMANDS: [Command; 14] = [
+static COMMANDS: [Command; 15] = [
     planet::MAKE,
     planet::LOOK,
     run::RUN,
     run::CHECK,
+    follow::FOLLOW,
     same::SAME,
     towns::TOWNS,
     compare::COMPARE,

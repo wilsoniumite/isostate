@@ -2,6 +2,7 @@
 //! next so that nothing has to be fetched afresh.
 
 use crate::acts::Turn;
+use crate::ear::{Ear, Heard};
 use crate::joined::Lines;
 use crate::market_day::{Hall, Slip, Stalls, in_order};
 use crate::paid::Crowd;
@@ -34,6 +35,9 @@ pub(crate) struct Bench {
     pub trades: Vec<TradeDone>,
     pub received: Vec<Received>,
     pub marks: Vec<(u64, u32)>,
+    /// Whom somebody listens to, and what was heard today.
+    pub ear: Option<Ear>,
+    pub heard: Heard,
     done: Done,
     spare: Vec<Tray>,
 }
@@ -82,7 +86,9 @@ impl World {
         }
         {
             let _step = watch!("morning/spoiling");
+            let before = self.weigh_stores();
             self.books.spoil(&self.facts, day);
+            self.note_spoiled(before);
         }
         self.by_hand(edits, &mut done, &mut news);
         drop(morning);
@@ -117,6 +123,8 @@ impl World {
         }
         {
             let _step = watch!("trays put away");
+            self.hear_trays(&trays);
+            self.hear_done();
             self.bench.put_away(trays);
         }
 

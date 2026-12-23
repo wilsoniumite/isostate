@@ -50,6 +50,7 @@ mod check;
 mod cut;
 mod drain;
 mod finder;
+mod fit;
 mod given;
 mod kept;
 mod mesh;
@@ -61,6 +62,7 @@ mod sheet;
 mod split;
 mod work;
 
+pub use fit::{Sky, climate_fit, rain_fit, steep_fit, warm_fit, wet_fit};
 pub use given::GIVENS;
 /// Numbers of the ground that others have to reckon with too, so that each is settled once.
 pub use given::{

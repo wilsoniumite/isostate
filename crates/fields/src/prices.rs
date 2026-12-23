@@ -81,6 +81,10 @@ pub fn look_round(look: &Look, lay: &Lay, town: TownId, tf: &mut TownFarm, month
         tf.harvest_wage += (tf.wage - tf.harvest_wage) * (0.01 + 0.3 * busy).min(0.3);
     }
 
+    // The board tells what was sold in a month. In the first weeks of a market most of that month
+    // was before anybody sold anything, and it would look as if nothing ever sold.
+    let days = look.day - *tf.began.get_or_insert(look.day);
+    let known_for = 1.0 - maths::exp(-days as f64 / 30.0);
     for k in 0..lay.goods.len() {
         let good = lay.goods[k];
         let ware = all.ware(Ware::Good(good));
@@ -92,10 +96,10 @@ pub fn look_round(look: &Look, lay: &Lay, town: TownId, tf: &mut TownFarm, month
         let price = price.or_else(|| here.and_then(|l| l.turned_away).map(Price::to_f64)).or_else(|| like(look, town, good)).unwrap_or(work);
         // What lies unsold beside him tells a farmer more than last week's price.
         let free = tf.store.map_or(0.0, |s| look.books.has(s, good).to_f64()) - tf.hold[k] as f64;
-        let sold = here.map_or(0.0, |l| l.sold.to_f64()) / 30.0;
+        let sold = here.map_or(0.0, |l| l.sold.to_f64()) / 30.0 / known_for.max(0.1);
         let Lasts { all: stock, days } = lasts(look, lay, tf, k, free.max(0.0));
         let full = if stock > 0.0 && known { (stock / (sold * days + 0.02 * stock)).max(1.0) } else { 1.0 };
-        let price = price / maths::sqrt(full);
+        let price = price / maths::pow(full, 0.5 * known_for);
         tf.prices[k] = if tf.prices[k] <= 0.0 { price as f32 } else { tf.prices[k] + (price as f32 - tf.prices[k]) * A_WEEK };
     }
 
@@ -105,7 +109,14 @@ pub fn look_round(look: &Look, lay: &Lay, town: TownId, tf: &mut TownFarm, month
         for (k, g) in lay.tool_goods.iter().enumerate() { tf.fleet[k] = look.books.has(store, *g).to_f64() as f32; }
     }
     tf.turns = tools::turning(look, lay, town);
-    for job in 0..JOBS { tf.tools[job] = tools::choose(look, lay, town, job, tf.wage as f64, own, tf.turns, &tf.fleet); }
+    for job in 0..JOBS {
+        let there = |h: &tools::HelperLay, does: f64| {
+            let Some(store) = tf.store else { return 0.0 };
+            tools::stands(look, h, does as f32, tf.yearly[job]).map(|(g, stands)| if stands > 0.0 { look.books.has(store, g).to_f64() / stands as f64 } else { 0.0 }).fold(1.0, f64::min)
+        };
+        let tool = tools::choose(look, lay, town, job, tf.wage as f64, own, tf.turns, &tf.fleet, &there);
+        tf.tools[job] = tool;
+    }
     for (h, herd) in lay.herds.iter().enumerate() {
         let hours = herd.weight as f64 * look.given(&KILL_HOURS) * tf.wage as f64;
         let yard: f64 = herd.killed.iter().map(|(k, n)| tf.price(*k) * *n as f64).sum::<f64>() - hours;

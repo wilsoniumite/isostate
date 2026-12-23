@@ -527,6 +527,10 @@ impl People {
                 }
                 let share = grown.iter().map(|c| c.n[0] + c.n[1]).sum::<u32>() as f64 / all as f64;
                 let coin = g.last_coin.at_least_none().share(share);
+                g.last_coin -= coin;
+                // Fewer live here from tonight, and the board has to say so: those who came are
+                // on it already in the other town.
+                g.touched = look.day;
                 let (income, rent) = (g.part_income(&EARNED, share), g.rent * share as f32);
                 passes.push(Pass { grown, kids, coin, income, rent, ..Pass::from(g, Kind { town: to, ..g.kind }, PassWhy::District) });
             }

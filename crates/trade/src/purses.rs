@@ -167,7 +167,7 @@ impl House {
                 let l = line(look, town, ware);
                 // Where nobody offers it yet, an hour is worth what common work costs. The
                 // merchant does by himself what he cannot get, and the wish is on the board.
-                let each = l.price.or(l.turned_away).unwrap_or_else(|| Price::from_f64(wage(look, common, town, common.labourer)));
+                let each = l.price.or(l.next).unwrap_or_else(|| Price::from_f64(wage(look, common, town, common.labourer)));
                 let steps = market::steps(each, Amount::from_f64(due), look.given(&PUTS_OFF));
                 out.tray.bid(town, ware, Bid { who: me, purse, store: Some(store), steps, spend: coin.share(look.given(&FOR_SERVICES)), days: 0, pledge: None });
                 // Work not done this week is not put off for ever: half of it lapses.
@@ -178,8 +178,12 @@ impl House {
             }
             if d == 0 && days[LOANS] == today && self.borrows >= 1.0 {
                 if let Some(ware) = common.safe_loan {
-                    // It would pay as much as the goods bring in while the loan runs.
-                    let turns = self.gains.max(0.0) as f64 / (self.worth as f64).max(1.0);
+                    // It would pay as much as the goods bring in while the loan runs: what a pound
+                    // brings that works in the house, whoever it belongs to. By what is its own
+                    // alone a house that trades with other people's coin would seem to double it
+                    // every week, and offer interest that nobody could ever pay.
+                    let owes: f64 = self.loans.iter().map(|d| if let Terms::Loan { owed, .. } = look.books.deal(*d).terms { owed.to_f64() } else { 0.0 }).sum();
+                    let turns = self.gains.max(0.0) as f64 / (self.worth as f64 + owes).max(self.borrows as f64).max(1.0);
                     let rate = Price::from_f64(turns.max(self.habit.patience.max(0.0)));
                     let half = Amount::from_f64(self.borrows as f64 / 2.0);
                     let none = (Price(0), Amount::NONE);

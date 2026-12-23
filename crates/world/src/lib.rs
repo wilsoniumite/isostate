@@ -27,6 +27,7 @@
 //! | `acts` | carrying out the trays through the three books |
 //! | `market_day`, `joined` | the markets of all towns; towns that hang on one wire or pipe |
 //! | `wares`, `paid` | the two pages of the board that the world writes itself |
+//! | `ear` | listening to a few, for `iso-run follow` |
 //! | `check`, `cards`, `kept` | the month's check; cards joined; keeping and fetching |
 //! | `differ`, `hands` | which part of two worlds is not the same; so many threads. For checks |
 //!
@@ -70,6 +71,7 @@ mod cards;
 mod check;
 mod day;
 mod differ;
+mod ear;
 mod edits;
 mod given;
 mod hands;
@@ -81,6 +83,7 @@ mod parts;
 mod wares;
 
 pub use differ::Apart;
+pub use ear::{Coins, Ear, Heard, Lent, Ran, kind};
 pub use given::GIVENS;
 pub use hands::Hands;
 pub use kept::Ground;

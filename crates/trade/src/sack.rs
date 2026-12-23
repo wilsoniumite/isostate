@@ -50,6 +50,10 @@ pub(crate) struct Wish {
     pub steps: [(Price, Amount); 4],
     /// Pounds, if all of it could be had.
     pub coin: f64,
+    /// Pounds for as much of it as comes to this market in a usual week. A purse is filled for
+    /// that. A house that would like a thousand camels where none are for sale needs no coin
+    /// for them, and would only keep it from the desk where corn lies cheap.
+    pub finds: f64,
     /// Pounds gained for each pound laid out.
     pub gain: f64,
 }
@@ -108,6 +112,20 @@ impl House {
         pulls
     }
 
+    /// Is a good bought at another desk of this house for less than it fetches here, the way
+    /// counted in?
+    fn refilled(&self, at: usize, look: &Look, common: &Common, price: f64) -> bool {
+        let here = &self.shelves[at];
+        let to = self.desks[here.desk as usize].town;
+        self.of(here.good).any(|i| {
+            let s = &self.shelves[i];
+            if i == at || !s.buys || s.worth <= 0.0 || (here.desk != 0 && s.desk != 0) {
+                return false;
+            }
+            common.way(look, self.desks[s.desk as usize].town, to, s.good).is_some_and(|way| s.worth as f64 + way.pounds < price)
+        })
+    }
+
     /// Market day for one good at one desk. Thinks again about what it is worth and how much
     /// there should be, offers what there is, and says what it would buy.
     pub fn market_day(&mut self, at: usize, look: &Look, common: &Common, out: &mut Out) -> Option<Wish> {
@@ -164,8 +182,11 @@ impl House {
         let safety = look.given(&SAFETY) * common.store_weeks.get(town).copied().unwrap_or(1.0) as f64;
         let every_day = s.lead as f64 + 1.0 + safety;
         let shelf_weeks = lasting(look, every_day + lot, keeps);
-        // And where it is bought from those who make it, how long it is until more is made.
-        let ahead = if s.buys { common.seasons.ahead(s.good) } else { 0.0 };
+        // And where it is bought from those who make it, how long it is until more is made. A
+        // town that is served from another keeps no corn for the spring: that lies where it was
+        // reaped, and comes when it is sent for.
+        let refilled = self.refilled(at, look, common, line.price.map_or(worth, Price::to_f64));
+        let ahead = if s.buys && !refilled { common.seasons.ahead(s.good) } else { 0.0 };
         let season_weeks = lasting(look, ahead, keeps);
         // What is sent for now is sold in a few weeks at about today's price. Only what has to
         // lie until a harvest is worth what people are used to.
@@ -257,7 +278,8 @@ impl House {
         let at_price = |p: f64| market.map_or(p, |m| m.min(p));
         let coin = lists.iter().map(|p| p.lacks * at_price(p.top)).sum::<f64>();
         let gain = first.top / at_price(first.top).max(1e-9) - 1.0;
-        Some(Wish { desk: s.desk, ware, steps, coin, gain })
+        let finds = coin.min(line.offered.to_f64() / WEEKS_IN_MONTH * at_price(first.top));
+        Some(Wish { desk: s.desk, ware, steps, coin, finds, gain })
     }
 
     /// Lays out the coin at each desk among the day's wishes, the most gainful first. Not all
@@ -268,14 +290,14 @@ impl House {
         for w in wishes {
             let desk = &mut self.desks[w.desk as usize];
             let Some((purse, store)) = desk.open() else { continue };
-            desk.meant += w.coin as f32;
+            desk.meant += w.finds as f32;
             let coin = match left {
                 Some((d, coin)) if d == w.desk => coin,
                 _ => look.books.coin(purse).share(look.given(&ONE_DAY)),
             };
             // A little over, since the price may have gone up since last week.
             let most = Coin::from_f64(w.coin * (1.0 + self.habit.margin.max(0.0))).min(coin);
-            left = Some((w.desk, coin - most));
+            left = Some((w.desk, coin - most.min(Coin::from_f64(w.finds))));
             if most.is_some() {
                 let town = self.desks[w.desk as usize].town;
                 out.tray.bid(town, w.ware, Bid { who: self.party(), purse, store: Some(store), steps: w.steps, spend: most, days: 0, pledge: None });

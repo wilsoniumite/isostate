@@ -53,7 +53,7 @@ base::givens! { pub GIVENS:
     /// How full wild ground is, beside what comes in and is lost being even.
     FIRST_FOOD = 0.9, "share", Chosen, "new land bears well for some years and then less";
     /// The same for ground that has borne corn for centuries.
-    OLD_FIELDS = 0.55, "share", Chosen, "makes wheat give about 1.2 t a hectare on middling ground";
+    OLD_FIELDS = 0.55, "share", Chosen, "only where the search sets out: what old fields hold follows from what they bear and what is brought to them";
     /// Nitrogen that wild clover brings into a meadow.
     GRASS_FIXES = 28.0, "kg/ha a year", Unchecked, "old meadows, 20 to 50";
     /// What the sourest ground loses of its harvest.
@@ -274,9 +274,7 @@ base::givens! { pub GIVENS:
     /// What a team leaves of the ploughing that is counted by hand, with its keep.
     TEAM_LEAVES = 0.3, "share", WorkedOut, "the ox team in herds.toml";
     /// Hours of work that a hectare's rent is worth.
-    GROUND_HOURS = 60.0, "h/ha", Unchecked, "six or seven shillings";
-    /// Ploughland for each person of town and country, with its fallow and the horses' oats.
-    PLOUGH_HA_HEAD = 0.5, "ha", Unchecked, "England 1750: about 4.5 million hectares arable and rotation grass for 6 million";
+    GROUND_HOURS = 200.0, "h/ha", Unchecked, "twelve shillings an acre, at sixteen pence a day of ten hours, from memory: as `matter` reckons it";
     /// The most of a tract that is under the plough on the first day.
     PLOUGH_MOST = 0.75, "share", Chosen, "lanes, yards, banks and commons have the rest";
     /// Hectares of ploughland for each plough and team.

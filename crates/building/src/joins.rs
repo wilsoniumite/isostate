@@ -150,9 +150,10 @@ fn node_of(look: &Look, tray: &mut Tray, place: &mut Place, which: u32) -> Optio
 /// The track that carts wear between two spots.
 pub fn track(look: &Look, from: Spot, to: Spot) -> Option<LinePlan> {
     let kind = roads::cart_kind(look)?;
-    // To go a metre is as much trouble as to tread it out. At nothing, a ferry or an old road
-    // would be free however far it led, and the track to the next town went ten times round
-    // the bay by boat.
+    // Every metre he goes counts 1, on a way that is there, over open ground and on a ferry: to
+    // go it is as much trouble as to tread it out. At nothing, an old road or a ferry would be
+    // free however far it led, and the track to the next town went ten times round the bay by
+    // boat.
     const GOES_KM: f64 = 1000.0;
     let ask = LineAsk { kind, from, to, use_km: GOES_KM, use_m_up: 0.0, reuse: true, most: f64::INFINITY, known: Vec::new() };
     // Nobody pays for it, so nobody's prices matter: carters go where it is easy.
@@ -170,6 +171,7 @@ const PLOTS_M: f64 = 30.0;
 impl ways::LinePrices for ByFoot<'_> {
     fn dig(&self, _: RockId) -> f64 { 5.0 }
     fn fill(&self) -> f64 { 3.0 }
+    // Where nobody has gone before it is as hard again.
     fn metre(&self, _: WayKindId) -> f64 { 1.0 }
     fn crossing(&self, _: BuildId, high_m: f64) -> f64 { 100.0 + 20.0 * high_m }
     fn ground(&self, at: Spot) -> Option<f64> {

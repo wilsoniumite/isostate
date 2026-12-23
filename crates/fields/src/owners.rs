@@ -88,7 +88,23 @@ pub fn month(look: &Look, lay: &Lay, town: TownId, tf: &mut TownFarm, out: &mut 
         }
     }
 
-    landlords(look, town, tf, purse, &leases, out);
+    // What the month has really left, as a year of such months, gliding over a year.
+    let a_year = (std::mem::take(&mut tf.took) as f64 - wages * 4.0) * 365.0 / 28.0;
+    let hoped = (tf.rent * tf.farmed_ha) as f64;
+    tf.left = if tf.left == 0.0 { hoped as f32 } else { tf.left + ((a_year - tf.left as f64) * 28.0 / 365.0) as f32 };
+
+    // A tenant who has not in his purse what it takes to come to the next harvest goes to his
+    // landlord, and pays from now on what the ground leaves. In the bad years from 1730 to 1750
+    // most English landlords let off a part of the rent: ground without a tenant pays nothing.
+    let fair = leaves_m2(tf);
+    if coin < reserve {
+        for l in leases.iter().filter(|l| l.a_month.to_f64() * 12.0 > fair * l.m2 as f64 * 1.02) {
+            let terms = Terms::Lease { what: Leased::Farm { tract: l.tract, m2: l.m2 }, a_month: Coin::from_f64(fair * l.m2 as f64 / 12.0) };
+            out.book(who, TAG_DEAL, BookAct::Alter { deal: l.id, terms, until: l.until });
+        }
+    } else {
+        landlords(look, town, tf, purse, &leases, out);
+    }
     if owners.is_empty() {
         share_farms(look, town, tf, purse, 1000.0, out);
     } else if tf.won > 0.5 {
@@ -122,8 +138,13 @@ pub fn month(look: &Look, lay: &Lay, town: TownId, tf: &mut TownFarm, out: &mut 
     barns(look, lay, town, tf, purse, coin, out);
 }
 
-/// What a square metre leaves in a year when everything but its owner is paid.
-fn leaves_m2(tf: &TownFarm) -> f64 { tf.rent.max(0.0) as f64 / 10_000.0 }
+/// What a square metre leaves in a year when everything but its owner is paid: what the farmers
+/// hope for, and no more than what it has left of late.
+fn leaves_m2(tf: &TownFarm) -> f64 {
+    let hoped = tf.rent as f64;
+    let left = if tf.left != 0.0 && tf.farmed_ha > 0.0 { (tf.left / tf.farmed_ha) as f64 } else { hoped };
+    hoped.min(left).max(0.0) / 10_000.0
+}
 
 /// Landlords' ground grows and shrinks with what the town farms. Each lease is measured
 /// again once a year; what it pays for a square metre stands until it is let afresh. Where

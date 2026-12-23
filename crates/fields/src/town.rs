@@ -36,6 +36,8 @@ pub const WORKING: f32 = 6.0 / 7.0;
 pub struct TownFarm {
     pub key: Key,
     pub alive: bool,
+    /// The day on which they first looked round at a market.
+    pub began: Option<Day>,
     /// What the farms of the old country begin with, until their purse is open.
     pub first: Option<First>,
     /// And for a new town: shares of the coin and corn of the towns its farmers came from.
@@ -47,6 +49,9 @@ pub struct TownFarm {
     pub wage: f32,
     pub harvest_wage: f32,
     pub prices: Vec<f32>,
+    /// What a measure of each good would fetch beside its price, if all came to market that the
+    /// fields and herds of the town are to bear in a year.
+    pub crowd: Vec<f32>,
     /// The day of the week on which each good meets here, and the day of the year on which
     /// the next lot of it comes in, if it comes once a year.
     pub meets: Vec<u8>,
@@ -60,14 +65,21 @@ pub struct TownFarm {
     /// By herd: is a beast worth more killed in the yard than on its feet?
     pub kill: Vec<bool>,
     pub tools: [Tool; JOBS],
+    /// Hours of hands' work in a year, by job, on ground level enough for teams.
+    pub yearly: [f32; JOBS],
     /// How many there are of each of the farms' machines.
     pub fleet: Vec<f32>,
     pub turns: Option<(GoodId, f32, f32)>,
     /// Pounds to bring a tonne in, over all its tracts, and the hectares they farm.
     pub road: f32,
     pub farmed_ha: f32,
-    /// Pounds a hectare that land leaves after everything, over all its tracts.
+    /// Pounds a hectare that land leaves after everything, over all its tracts, if everything goes
+    /// as the farmers mean it to.
     pub rent: f32,
+    /// Pounds that came in for goods since the last month was counted, less those paid for
+    /// goods; and pounds that the farms have really left in a year, rent not yet taken off.
+    pub took: f32,
+    pub left: f32,
 
     // Learnt once a month: what is known here and what ideas and laws have changed.
     pub crops: Vec<bool>,
@@ -166,6 +178,7 @@ impl TownFarm {
             key,
             alive: true,
             prices: vec![0.0; lay.goods.len()],
+            crowd: vec![1.0; lay.goods.len()],
             hold: vec![0.0; lay.goods.len()],
             held_at: vec![0.0; lay.goods.len()],
             pays: vec![1.0; lay.herds.len()],
@@ -248,30 +261,57 @@ pub(crate) fn hands(f: &mut Fields, look: &Look, tray: &mut Tray) {
                     tf.got[job] = 1.0;
                     continue;
                 }
-                let (mut hours, mut does, mut minds) = (0.0, 0.0, 0.0);
+                // The team they mean to have, and beside it whatever other beasts stand in the yard:
+                // nobody digs because he would rather have horses than the oxen that are there.
                 let tool = tf.tools[job];
-                let helper = lay.helpers.get(tool.helper as usize);
-                if let Some(h) = helper {
-                    does = tool.does;
-                    minds = h.mind;
-                    hours = (tf.level[job].min(need) * h.share / does).min(machines[h.good as usize]);
+                let mean = lay.helpers.get(tool.helper as usize).map(|h| (h, tool.does));
+                let others = lay.tools_for[job].iter().filter(|k| **k != tool.helper).map(|k| &lay.helpers[*k as usize]);
+                let others = others.filter(|h| h.burns.iter().any(|(g, _)| cost::works_years(look, *g).is_some() && look.books.has(store, *g).is_some()));
+                let level = tf.level[job].min(need);
+                let (mut done, mut minds) = (0.0, 0.0);
+                let mut runs: Vec<(&HelperLay, f32)> = Vec::new();
+                for (h, does) in mean.into_iter().chain(others.map(|h| (h, h.does))) {
+                    let whole = level * h.share / does;
+                    let mut hours = (whole - done / does).max(0.0).min(machines[h.good as usize]);
                     let turns = tf.turns.filter(|_| h.kwh > 0.0).map(|(g, n, _)| (g, n * h.kwh));
                     for (g, n) in h.burns.iter().copied().chain(turns) {
                         if hours <= 0.0 { break; }
-                        // An idle team eats too, but what is not in the barn it cannot eat.
-                        let there = look.books.has(store, g).to_f64() as f32 - used.of(g);
-                        hours = hours.min((there / n.max(1e-9)).max(0.0));
+                        let has = look.books.has(store, g).to_f64() as f32;
+                        if cost::works_years(look, g).is_some() {
+                            // With half the beasts half of it gets done.
+                            let stands = stands(look, h, does, tf.yearly[job]).find(|s| s.0 == g).map_or(0.0, |s| s.1);
+                            hours = hours.min(whole * (has / stands.max(1e-9)).min(1.0));
+                        } else {
+                            // An idle team eats too, but what is not in the barn it cannot eat.
+                            let there: f32 = feed(lay, g).into_iter().map(|(g, times)| (look.books.has(store, g).to_f64() as f32 - used.of(g)).max(0.0) / times).sum();
+                            hours = hours.min(there / n.max(1e-9));
+                        }
                     }
+                    if hours <= 0.0 { continue; }
+                    machines[h.good as usize] -= hours;
+                    done += hours * does;
+                    minds += hours * h.mind;
+                    runs.push((h, hours));
+                    if done >= level * h.share * 0.999 { break; }
                 }
-                let hand = (need - hours * does + hours * minds).max(0.0);
+                let hand = (need - done + minds).max(0.0);
                 let got = if hand <= left { 1.0 } else { left / hand };
                 left = (left - hand).max(0.0);
-                hours *= got;
                 tf.got[job] = got;
-                if let Some(h) = helper.filter(|_| hours > 0.0) {
-                    machines[h.good as usize] -= hours;
+                for (h, hours) in runs {
+                    // What nobody had the hands for is left to the next.
+                    machines[h.good as usize] += hours * (1.0 - got);
+                    let hours = hours * got;
                     let turns = tf.turns.filter(|_| h.kwh > 0.0).map(|(g, n, _)| (g, n * h.kwh));
-                    for (g, n) in h.burns.iter().copied().chain(turns) { used.add(g, n * hours); }
+                    for (g, n) in h.burns.iter().copied().chain(turns) {
+                        let mut wants = n * hours;
+                        for (g, times) in feed(lay, g) {
+                            let takes = (wants * times).min((look.books.has(store, g).to_f64() as f32 - used.of(g)).max(0.0));
+                            if takes > 0.0 { used.add(g, takes); }
+                            wants -= takes / times;
+                            if wants <= 0.0 { break; }
+                        }
+                    }
                     used.add(lay.tool_goods[h.good as usize], hours * (1.0 + h.upkeep) / h.life);
                 }
             }
