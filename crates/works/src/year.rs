@@ -298,7 +298,7 @@ fn on_its_ground(eye: &Eye, w: &Workplace, mut p: Prospect, change: bool) -> Opt
     // Beside its own walls if there is room, and else on a plot of its own.
     let mut apart = false;
     if !w.small {
-        if !w.site.is_some_and(|site| wider(eye, &mut p, site)) {
+        if !w.site.is_some_and(|site| wider(look, &mut p, site)) {
             apart = true;
             if !stake(eye, &mut p, w.at, None) { return None; }
         }
@@ -309,7 +309,7 @@ fn on_its_ground(eye: &Eye, w: &Workplace, mut p: Prospect, change: bool) -> Opt
         if !stake(eye, &mut p, near, None) { return None; }
     } else if let Some(site) = w.site {
         // A few pits more, beside those that are there.
-        let _ = wider(eye, &mut p, site);
+        let _ = wider(look, &mut p, site);
     }
     Some(Step::Build { prospect: Box::new(p), change, apart })
 }

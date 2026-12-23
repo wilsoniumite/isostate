@@ -13,7 +13,7 @@ use crate::given::*;
 use crate::memory::*;
 use crate::prospect::*;
 use crate::found::{self, Found, Whose};
-use crate::{Works, names, road, tag};
+use crate::{Works, names, prospect, road, tag};
 use base::*;
 use board::{Call, Happening, Look, Plan, Power, ProjectWhat, SentBy, Thing, Tray, What, WorksState};
 use books::{BookAct, Deal, Terms, Why};
@@ -86,7 +86,7 @@ impl Works {
     /// Somebody has decided. Whoever had the same thought in the same place today is told
     /// so at the notary's, and goes home.
     pub(crate) fn begin(&mut self, found: Found, look: &Look, tray: &mut Tray) {
-        let Found { founder, mind, best, next } = found;
+        let Found { founder, mind, mut best, next } = found;
         if self.begun.iter().any(|b| b.since == look.day && b.prospect.good == best.good && b.prospect.town == best.town) { return; }
         let needs = best.own(look).max(if best.buys.is_some() { best.outlay() } else { 0.0 });
         // Two plans of one firm on one day would count the same coin. What people would put in
@@ -94,8 +94,16 @@ impl Works {
         if matches!(founder.whose, Whose::Firm(_)) && needs > found::could_raise(look, &founder, self) * 1.05 { return; }
 
         // An old works that is bought, small ones joined by one more, or something new.
-        let bed = best.lode.map(|l| l.bed);
-        let there = best.buys.or_else(|| (best.hands < look.given(&SEEN_FROM)).then(|| self.small_in(best.town, best.good, bed)).flatten());
+        // Pits a walk away on the same bed are another row.
+        let lies = best.lode.map(|l| (l.bed, best.at, look.given(&MINE_REACH)));
+        let there = best.buys.or_else(|| (best.hands < look.given(&SEEN_FROM)).then(|| self.small_in(best.town, best.good, lies)).flatten());
+        // Whoever joins a row of pits digs beside it, and not where he had looked for a place.
+        if best.buys.is_none()
+            && let Some(site) = there.and_then(|id| self.works[id].site)
+            && !prospect::wider(look, &mut best, site)
+        {
+            return;
+        }
         let firm = match (founder.whose, there, best.buys) {
             // Whoever buys does it for a firm of their own.
             (Whose::Firm(id), _, _) if there.is_none() || best.buys.is_some() => id,
@@ -530,10 +538,10 @@ impl Works {
 
     /// The small works of a town that make a good, if there are any or were once. Not those
     /// that the player has closed: whoever begins there begins anew.
-    pub(crate) fn small_in(&self, town: TownId, good: GoodId, bed: Option<BedId>) -> Option<WorksId> {
+    pub(crate) fn small_in(&self, town: TownId, good: GoodId, lies: Option<(BedId, Spot, f64)>) -> Option<WorksId> {
         self.works_in(town).iter().copied().find(|id| {
             let w = &self.works[*id];
-            w.small && !w.shut && w.good == good && w.state != WorksState::Gone && w.lode.map(|l| l.bed) == bed
+            w.small && !w.shut && w.good == good && w.state != WorksState::Gone && w.lode.map(|l| l.bed) == lies.map(|l| l.0) && lies.is_none_or(|l| w.at.far(l.1) <= l.2)
         })
     }
 }

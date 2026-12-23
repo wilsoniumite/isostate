@@ -469,8 +469,7 @@ pub fn stake(eye: &Eye, p: &mut Prospect, near: Spot, mine_: Option<Party>) -> b
 }
 
 /// A works that grows takes the ground beside it: the same outline, wider.
-pub fn wider(eye: &Eye, p: &mut Prospect, site: SiteId) -> bool {
-    let look = eye.look;
+pub fn wider(look: &Look, p: &mut Prospect, site: SiteId) -> bool {
     let Some(s) = look.land.sites.get(site).filter(|s| s.gone.is_none()) else { return false };
     let b = &look.facts.builds[p.build];
     let has = s.edge.area_m2().max(1.0);
