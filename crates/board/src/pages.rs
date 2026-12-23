@@ -331,6 +331,8 @@ pub struct GroupLine {
     pub own_hours: f32,
     pub spare_hours: f32,
     pub hour: f32,
+    /// Pounds that an hour of rest is worth to it: for less it does not lift a hand.
+    pub rest: f32,
 }
 
 /// The part of a town's fields that one group holds and works for itself: its families' own,

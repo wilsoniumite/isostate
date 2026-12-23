@@ -37,6 +37,7 @@ pub(crate) fn post(me: &People, night: &Night, board: &mut Board) {
             own_hours: 0.0,
             spare_hours: 0.0,
             hour: 0.0,
+            rest: 0.0,
         };
         board.groups.grow_to(me.places.len(), blank);
     }
@@ -96,6 +97,7 @@ fn line(night: &Night, g: &Group, enough: &[f64]) -> GroupLine {
         own_hours: g.on_ground().iter().sum::<f64>() as f32,
         spare_hours: idle,
         hour: g.own.hour,
+        rest: crate::working::rest(night.givens, g) as f32,
     }
 }
 
@@ -256,7 +258,7 @@ fn group_card(me: &People, ctx: &Ctx, g: &Group) -> Vec<Block> {
             measure: None,
         }));
     }
-    blocks.push(number("people.card.rest", crate::working::rest(ctx, g), Unit::Pounds));
+    blocks.push(number("people.card.rest", crate::working::rest(ctx.look.givens, g), Unit::Pounds));
     if town.land.place > 0.0 {
         blocks.push(number("people.card.own_land", town.land.hour * town.land.place, Unit::Pounds));
     }

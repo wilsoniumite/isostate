@@ -105,6 +105,8 @@ pub struct Held {
     pub clears: f32,
     /// Pounds that have come of it in about a year.
     pub brings: f32,
+    /// Hours that it gives to it today.
+    pub gives: f32,
 }
 
 impl Small {
@@ -126,7 +128,7 @@ impl Small {
         let at = match self.held.binary_search_by_key(&group, |h| h.group) {
             Ok(at) => at,
             Err(at) => {
-                self.held.insert(at, Held { group, ha: 0.0, owned: 0.0, beasts: 0.0, care: 1.0, clears: 0.0, brings: 0.0 });
+                self.held.insert(at, Held { group, ha: 0.0, owned: 0.0, beasts: 0.0, care: 1.0, clears: 0.0, brings: 0.0, gives: 0.0 });
                 at
             }
         };
@@ -160,13 +162,33 @@ pub fn keeps(look: &Look, s: &mut Small, asked: [f32; 2]) {
     for h in &mut s.held {
         let wants = asked[0] * h.ha / ha + asked[1] * h.beasts;
         if wants < 1.0 { continue; }
-        let gives = look.board.groups.get(h.group).map_or(0.0, |g| g.own_hours) * WORKING;
-        h.care += ((gives / wants).min(1.0) - h.care) / look.given(&CARE_DAYS) as f32;
+        h.care += ((h.gives * WORKING / wants).min(1.0) - h.care) / look.given(&CARE_DAYS) as f32;
     }
 }
 
-/// Hours that the families of a town give today.
-pub fn hands(look: &Look, s: &Small) -> f32 { s.held.iter().filter_map(|h| look.board.groups.get(h.group)).map(|g| g.own_hours).sum() }
+/// Hours that the families of a town give today, when their fields and their beasts want so many
+/// this morning.
+///
+/// Each gives what it meant to give when it last sat down over its week. If the field asks for more
+/// today, because the corn has turned or the hay is dry, those go out too whom nobody has a use for,
+/// as far as an hour there bears more than rest. Without that they went on for a fortnight as if
+/// nothing were ripe, and stood idle beside their own uncut hay.
+pub fn hands(look: &Look, s: &mut Small, wants: [f32; 2]) -> f32 {
+    let ha = s.holds().max(1e-6);
+    let all: f32 = s.work.iter().map(|w| w.1).sum();
+    let mut sum = 0.0;
+    for h in &mut s.held {
+        let Some(g) = look.board.groups.get(h.group) else {
+            h.gives = 0.0;
+            continue;
+        };
+        let pays = if all > 0.0 { s.work.iter().filter(|w| w.0 > g.rest).map(|w| w.1).sum::<f32>() / all } else { 1.0 };
+        let wants = (wants[0] * h.ha / ha + wants[1] * h.beasts) / WORKING;
+        h.gives = g.own_hours.max((wants * pays).min(g.own_hours + g.spare_hours));
+        sum += h.gives;
+    }
+    sum
+}
 
 /// What came off their fields today goes into their ricks and stacks, their beasts are fed from
 /// those, and what is threshed, milked or killed is carried home.

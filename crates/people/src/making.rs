@@ -340,7 +340,7 @@ fn hours_of(ctx: &Ctx, g: &Group, recipe: RecipeId) -> Option<f64> {
 pub(crate) fn week(ctx: &Ctx, town: &Town, g: &mut Group, tray: &mut Tray) {
     let Some(store) = g.store else { return };
     let books = ctx.look.books;
-    let rest_hour = f64::max(rest(ctx, g), 1e-9);
+    let rest_hour = f64::max(rest(ctx.look.givens, g), 1e-9);
     if let Some(b) = &mut g.bench {
         // The village may have begun a new pit since last week, or have none any more.
         for s in b.steps.iter_mut().filter(|s| s.digs.is_some()) { s.digs = town.digs.iter().find(|d| d.recipe == s.recipe).copied(); }
@@ -469,7 +469,7 @@ fn served(ctx: &Ctx, good: GoodId) -> bool {
 /// rarely, something nobody here has made yet.
 fn choose(ctx: &Ctx, town: &Town, g: &mut Group) {
     let spare = spare_hours(g);
-    let floor = f64::max(rest(ctx, g), 0.0);
+    let floor = f64::max(rest(ctx.look.givens, g), 0.0);
     let luck = ctx.luck(g.key, "what to make");
     let mut trial = false;
     let mut found: Option<RecipeId> = None;
@@ -600,7 +600,7 @@ fn set_up(ctx: &Ctx, town: &Town, g: &Group, recipe: RecipeId) -> Option<Bench> 
     }
     let run_hours: f64 = steps.iter().map(|s| s.per * s.hours).sum();
     let first = &all.recipes[recipe];
-    let hour = f64::max(rest(ctx, g), 1e-9);
+    let hour = f64::max(rest(ctx.look.givens, g), 1e-9);
     let floor = (stuff + run_hours * hour) / first.makes[0].1;
     let outs = first
         .makes
@@ -674,7 +674,7 @@ pub(crate) fn stuff(ctx: &Ctx, town: &Town, groups: &[Group], purses: &mut [Opti
             let ask = b.outs.iter().find(|o| o.good == made).map_or(0.0, |o| o.ask.to_f64());
             much * price_of(ctx, town.id, made).unwrap_or(ask)
         }).sum();
-        let over = brings - b.stuff(ctx, town) - b.run_hours * rest(ctx, g);
+        let over = brings - b.stuff(ctx, town) - b.run_hours * rest(ctx.look.givens, g);
         for &(good, per) in &b.needs {
             let ware = all.ware(facts::Ware::Good(good));
             if !town.shelf.meets_today(ctx, ware) {

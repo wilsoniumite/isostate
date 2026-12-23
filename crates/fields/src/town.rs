@@ -286,7 +286,12 @@ pub(crate) fn hands(f: &mut Fields, look: &Look, tray: &mut Tray) {
             };
             // Before the families' ground is shared out neighbours do all of it between them.
             let together = !tf.small.shared;
-            tf.small.hands = held::hands(look, &tf.small);
+            let mut wants = [0.0f32; 2];
+            for job in 0..JOBS {
+                let need = tf.small.need[job];
+                if need > 0.0 { wants[(job == BEASTS) as usize] += need * crate::week::by_hand(lay, tf, job, tf.small.level[job] / need); }
+            }
+            tf.small.hands = held::hands(look, &mut tf.small, wants);
             let mut left = [tf.hands * WORKING, if together { f32::INFINITY } else { tf.small.hands * WORKING }];
             let whole = left[0];
             let mut asked = [0.0f32; 2];

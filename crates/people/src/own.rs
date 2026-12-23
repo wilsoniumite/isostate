@@ -74,7 +74,7 @@ impl Group {
 /// Once a week: what to do on the ground, what is in the larder, and whether to ask for more.
 pub(crate) fn week(ctx: &Ctx, town: &Town, g: &mut Group, tray: &mut Tray) {
     let hold = ctx.look.board.holds(g.id).copied();
-    let floor = rest(ctx, g) as f32;
+    let floor = rest(ctx.look.givens, g) as f32;
     let mut work = hold.map_or([(0.0, 0.0); 5], |h| h.work);
     for w in &mut work {
         if w.0 <= floor || w.1 <= 0.0 { *w = (0.0, 0.0); }
@@ -102,7 +102,7 @@ pub(crate) fn week(ctx: &Ctx, town: &Town, g: &mut Group, tray: &mut Tray) {
     let idle = g.idle();
     let able = (g.able.own + g.able.other) as f64;
     let slack = if able > 0.0 { maths::ease(0.02, 0.3, idle / able) } else { 0.0 };
-    g.own.hour = maths::lerp(place, rest(ctx, g).min(place), slack) as f32;
+    g.own.hour = maths::lerp(place, rest(ctx.look.givens, g).min(place), slack) as f32;
 
     // Free land. A family with idle hands looks round for some now and then, unless it is too
     // weak to begin.

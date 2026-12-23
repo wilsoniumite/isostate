@@ -271,7 +271,7 @@ fn least(ctx: &Ctx, town: &Town, g: &Group, trade: TradeId, own: bool) -> f64 {
     let now = &town.trades[trade.index()];
     let seen = ctx.look.board.seen(town.id, ctx.kit.trade(trade).ware);
     let going = g.habit.expects(&seen, None).map(|p| p.to_f64()).filter(|p| *p > 0.0).unwrap_or(now.hour);
-    let floor = rest(ctx, g);
+    let floor = rest(ctx.look.givens, g);
     let floor = match g.other {
         Some(o) if own && o != trade => f64::max(floor, town.trades[o.index()].hour * town.trades[o.index()].place.min(1.0) * ctx.given(&OTHER_WORK)),
         _ => floor,
@@ -299,8 +299,8 @@ fn least(ctx: &Ctx, town: &Town, g: &Group, trade: TradeId, own: bool) -> f64 {
 /// Whoever has not enough to eat does not weigh rest at all. A coin is worth little to them as
 /// well when a loaf costs a hundred of them, and by that reckoning the hungry asked a thousand
 /// times the usual wage: farms with full ricks could hire nobody, and there was less bread still.
-pub(crate) fn rest(ctx: &Ctx, g: &Group) -> f64 {
-    if g.ln_worth == 0.0 || g.poor || g.body < 1.0 { 0.0 } else { ctx.given(&REST) * maths::exp(-g.ln_worth) }
+pub(crate) fn rest(givens: &Givens, g: &Group) -> f64 {
+    if g.ln_worth == 0.0 || g.poor || g.body < 1.0 { 0.0 } else { givens.get(&REST) * maths::exp(-g.ln_worth) }
 }
 
 /// Hours in a working year here.

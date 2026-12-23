@@ -322,6 +322,8 @@ fn hear_in(look: &Look, kit: &Kit, done: &Done, town: &mut Town, trades: &[u32],
                         let part = (hours / g.idle().max(hours).max(1e-9)) as f32;
                         g.jobs.push(group::Held { deal, trade, hours: hours as f32, wage: wage as f32 });
                         g.idle_weeks *= 1.0 - part;
+                        // So that nobody counts on those hours for their own ground tonight.
+                        g.touched = look.day;
                     }
                 }
                 Ware::Good(good) => {
