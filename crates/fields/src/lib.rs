@@ -294,7 +294,10 @@ impl Part for Fields {
         ground::look_again(self, look, tray);
         let sky = sky::today(look, self.lay.skies.len());
         town::hands(self, look, tray);
-        rivers::day(self, look, &sky, tray);
+        {
+            let _step = watch!("act/fields/rivers");
+            rivers::day(self, look, &sky, tray);
+        }
         let sums = grow::day(self, look, &sky);
         town::barns(self, look, sums, tray);
         ground::turns(self, look, tray);

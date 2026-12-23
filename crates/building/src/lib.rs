@@ -275,9 +275,15 @@ impl Part for Building {
         self.mind_sites(look, tray);
         self.mind_nets(look, tray);
         self.run_trams(look, tray);
-        self.dams_for_fields(look, tray);
-        self.see_floods(look, tray);
-        self.mind_rivers(look, tray);
+        {
+            let _step = watch!("act/building/water for the fields");
+            self.dams_for_fields(look, tray);
+        }
+        {
+            let _step = watch!("act/building/floods and walls");
+            self.see_floods(look, tray);
+            self.mind_rivers(look, tray);
+        }
         {
             let _step = watch!("act/building/what lies in the streets");
             self.grow_nets(look, tray);
