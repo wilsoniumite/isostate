@@ -43,13 +43,19 @@ pub struct Opening {
     pub laid_out: LaidOut,
 }
 
-/// How far the plough has gone in the old country, and how much of its grass is mown, beside what one
-/// farmer by himself would do at the first prices: as much as there were buyers for. Found with the
-/// plan, and `fields` lays the ground out by it.
+/// How far the plough has gone in the old country, how much of its grass is mown and how much of it is
+/// orchards, beside what one farmer by himself would do at the first prices: as much as there were
+/// buyers for. Found with the plan, and `fields` lays the ground out by it.
 #[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
-pub struct LaidOut { pub ploughed: f64, pub mown: f64 }
+pub struct LaidOut {
+    pub ploughed: f64,
+    pub mown: f64,
+    /// Of ground that is settled as closely as can be and is not under the plough, so large a part
+    /// bears trees, vines or cane, where any that are asked for grow.
+    pub planted: f64,
+}
 
-impl Default for LaidOut { fn default() -> Self { LaidOut { ploughed: 1.0, mown: 1.0 } } }
+impl Default for LaidOut { fn default() -> Self { LaidOut { ploughed: 1.0, mown: 1.0, planted: 0.02 } } }
 
 /// So much of each good and so many hours of each trade, in a year.
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]

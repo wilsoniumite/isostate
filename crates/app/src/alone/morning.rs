@@ -238,6 +238,8 @@ fn plan(world: &World, setup: &Setup, all: bool) {
             row.1 += 1;
         }
     }
+    let (there, asked) = (0..uses.len()).filter(|g| uses[*g] > 0.0).fold((0.0, 0.0), |s, g| (s.0 + worth[g] * (makes[g] / uses[g]).min(1.0), s.1 + worth[g]));
+    println!("  of all that is used the plan has {:.0} in 100, by worth", 100.0 * there / asked.max(1.0));
     println!("  what a head uses in a year (of that at home), what it is worth, who makes it (in how many places), share brought from other towns:");
     let mut list: Vec<GoodId> = facts.goods.ids().filter(|g| uses[g.index()] > 0.0).collect();
     list.sort_by(|a, b| worth[b.index()].total_cmp(&worth[a.index()]).then(a.cmp(b)));
