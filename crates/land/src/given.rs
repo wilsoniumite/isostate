@@ -52,6 +52,9 @@ base::givens! { pub GIVENS:
     /// How deep a street's houses, yards and gardens reach on each side.
     STREET_DEEP_M = 40.0, "m", Unchecked, "a plot of a terrace is some 25 to 40 m deep";
 
+    /// Years for which one can see where a fallen house stood.
+    WALLS_STAND = 60.0, "years", Unchecked, "from memory: nettles and the foot of a wall two generations after a village was left";
+
     // Water
     /// Water a stream carries before it is reckoned as a river.
     RIVER_FROM = 0.2, "m3/s", Chosen, "enough for a small mill; some 15 km2 of rainy country";

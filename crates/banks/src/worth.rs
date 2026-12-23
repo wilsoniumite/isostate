@@ -212,6 +212,8 @@ fn houses(look: &Look, street: StreetId, who: Party) -> f64 {
             let rest = kinds.entry(h.build).or_insert_with(|| made_of(look, s.town, h.build, cost::patience_of(look, who)));
             let rooms = cost::rooms_in(look.facts, h.build, h.storeys) * h.count.saturating_sub(h.empty) as f64;
             let left = life(look, h.build, rest, h.material) - (look.day.year() - h.built).max(0) as f64;
+            // Of a house that nobody mended there are fewer years left.
+            let left = left * (1.0 - (h.worn[0] as f64 / 1000.0).min(1.0));
             by_rent(look, rooms * rent * 12.0 * (1.0 - look.given(&given::KEEP_UP)), left.max(1.0))
         })
         .sum()

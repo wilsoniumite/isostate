@@ -25,7 +25,7 @@ pub enum What {
     PostFounded, PostGone,
     WorksOpened, WorksGrew, WorksChanged, WorksSlack, WorksClosed, WorksSold, WorksReopened,
     MineSunk, MineSpent, OreFound, HoleDry,
-    WayOpened, WayBettered, WayClosed, HousesBuilt, PublicOpened, ProjectStopped,
+    WayOpened, WayBettered, WayClosed, HousesBuilt, HousesFell, PublicOpened, ProjectStopped,
     IdeaFirst, IdeaSpread, IdeaForgotten,
     HarvestPoor, HarvestGood, Hunger, Sickness, Settlers,
     PriceRan, GoodFirst, GoodGone,

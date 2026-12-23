@@ -1,8 +1,8 @@
 //! What becomes of a street in a year: houses are built on what is free, old ones make way
 //! for better ones, and a lane leaves it into the fields.
 //!
-//! Who puts up the houses, mends them for their owners, and lets those fall that nobody
-//! pays for, is `building`. Here it is decided that they are wanted, or in the way.
+//! Who puts up the houses and mends them for their owners is `building`. Here it is decided
+//! that they are wanted, or in the way, or worth mending no longer (`wear`).
 //!
 //! Every street has one day a year of its own. On it somebody of the town who has coin to
 //! spare walks along it and reckons: what would a room here let for, once my own rooms and
@@ -25,6 +25,7 @@ use crate::homes::{self, Home};
 use crate::layout::{self, Laid, Room, Wanted};
 use crate::memory::*;
 use crate::today::{self, Today};
+use crate::wear;
 use base::*;
 use board::{Call, Look, Plan, ProjectWhat, Tray};
 use cost::Hope;
@@ -91,12 +92,16 @@ pub(crate) fn turn(me: &Towns, look: &Look, today: &Today, sid: StreetId) -> Dee
     let Some(a) = me.streets.get(sid).and_then(|a| a.as_ref()) else { return deed };
     let t = &me.towns[a.town];
     let Some(s) = look.land.streets.get(sid) else { return deed };
-    if s.gone.is_some() || !t.stands() || !today::posted(look, a.town) || t.homes.is_empty() { return deed; }
+    if s.gone.is_some() { return deed; }
+    let lets = (t.stands() && today::posted(look, a.town)).then(|| rent_of_a_room(look, today, a.town, t)).flatten();
+    wear::a_year(look, today, a, t, sid, s, lets, look.luck(s.key, "a street's wear"), &mut deed.tray);
+    if !t.stands() || !today::posted(look, a.town) || t.homes.is_empty() { return deed; }
     let Some(hour) = today.hour(look, a.town) else { return deed };
     let luck = look.luck(s.key, "a street's year");
 
     if a.clearing.is_some() { return deed; }
-    if s.houses.is_empty() && look.day.years_since(s.laid) > look.given(&GROWN_OVER) && !today.on_street.contains_key(&sid) {
+    let since = s.fallen.iter().map(|f| f.fell).fold(s.laid, Day::max);
+    if s.houses.is_empty() && look.day.years_since(since) > look.given(&GROWN_OVER) && !today.on_street.contains_key(&sid) {
         deed.tray.ground(Party::Council(a.town), NO_ANSWER, GroundAct::EndStreet { street: sid });
         return deed;
     }

@@ -54,6 +54,7 @@ fn matters(what: What) -> (f32, f32) {
         WayClosed => (0.6, 0.0),
         PublicOpened => (0.6, 1.8),
         HousesBuilt => (0.3, 0.0),
+        HousesFell => (0.2, 0.0),
         ProjectStopped => (0.5, 0.0),
         MineSunk => (0.6, 1.2),
         MineSpent => (0.8, 0.0),

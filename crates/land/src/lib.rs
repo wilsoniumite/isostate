@@ -278,7 +278,13 @@ pub struct Street {
     pub front_m: f32,
     pub built_m: f32,
     pub houses: Vec<Houses>,
+    /// Houses that have fallen, as walls in the grass, until somebody builds there again.
+    pub fallen: Vec<Fallen>,
 }
+
+/// Houses of which the walls still stand to a man's height.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Fallen { pub build: BuildId, pub material: Option<MaterialId>, pub built: i32, pub storeys: u8, pub count: u32, pub fell: Day }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
 pub enum StreetPlan {
@@ -318,6 +324,23 @@ pub struct Houses {
     pub count: u32,
     pub empty: u32,
     pub owner: Party,
+    /// How far gone they are for want of mending, in thousandths, in the middle of the row:
+    /// those that are lived in, and those that stand empty. At nought all is as it was built, and at
+    /// a thousand the roof has come down and the house falls.
+    pub worn: [u16; 2],
+}
+
+/// By what one row of houses is told from another in the same street.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Row { pub build: BuildId, pub material: Option<MaterialId>, pub built: i32, pub storeys: u8, pub owner: Party }
+
+impl Houses {
+    pub fn row(&self) -> Row { Row { build: self.build, material: self.material, built: self.built, storeys: self.storeys, owner: self.owner } }
+    /// Houses of a row are not all alike. The best of those that are lived in, or empty, is less
+    /// far gone than the middle of them by so much, and the worst as much further.
+    pub const UNLIKE: f64 = 250.0;
+    /// What share of those that are lived in (0) or empty (1) is further gone than `past`.
+    pub fn past(&self, which: usize, past: f64) -> f64 { ((self.worn[which] as f64 + Self::UNLIKE - past) / (2.0 * Self::UNLIKE)).clamp(0.0, 1.0) }
 }
 
 /// A stretch of river between two meetings.
@@ -543,8 +566,13 @@ pub enum GroundAct {
     LayStreet { town: TownId, line: Line, plan: StreetPlan, half_m: f32, deep_m: f32 },
     House { street: StreetId, houses: Houses },
     Unhouse { street: StreetId, build: BuildId, built: i32, count: u32 },
-    /// How many of a street's houses stand empty.
-    Empty { street: StreetId, build: BuildId, built: i32, empty: u32 },
+    /// The houses of a row are further gone by so many thousandths, those that are lived in and
+    /// those that stand empty; or less far, where somebody has mended them.
+    Wear { street: StreetId, row: Row, by: [i32; 2] },
+    /// The worst of the empty ones fall down, and their walls are left in the grass.
+    Fall { street: StreetId, row: Row, count: u32 },
+    /// How many houses of a row stand empty.
+    Empty { street: StreetId, row: Row, empty: u32 },
     EndStreet { street: StreetId },
     /// So many houses of one kind, year and owner get another owner, and with them their
     /// share of those that stand empty. As many as `from` has there, if that is fewer.
