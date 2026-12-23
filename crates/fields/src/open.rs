@@ -508,14 +508,6 @@ fn as_wanted(f: &Fields, look: &Look, rules: &SoilRules, minds: &mut [choose::Ve
                 let eats: f64 = v.herds.iter().filter(|h| h.0 != NONE).map(|h| h.1 as f64 * of_herd[h.0 as usize] * grazes(v, &lay.herds[h.0 as usize])).sum();
                 (s.0 + field(v), s.1 + field(v) * eats / grass(v).max(1e-9))
             });
-            if std::env::var("DBG").is_ok() {
-                let name = |k: usize| look.facts.goods[lay.goods[k]].name.clone();
-                let land = |cover: usize| minds.iter().map(|v| f.ground[v.tract][cover] as f64).sum::<f64>() * each / 1e3;
-                let list: Vec<String> = (0..want.len()).filter(|k| want[*k] > 0.0).map(|k| format!("{} {:.0}/{:.0}", name(k), has[k] * each / 1e3, want[k] * each / 1e3)).collect();
-                let sown: Vec<String> = (0..crops).filter_map(|c| { let h: f64 = minds.iter().map(|v| ha(v) * v.plan.iter().filter(|p| p.0 as usize == c).map(|p| p.1 as f64).sum::<f64>()).sum::<f64>() * each / 1e3; (h > 0.05).then(|| format!("{} {:.1}", name(lay.crops[c].gives[0].0 as usize), h)) }).collect();
-                let kept: Vec<String> = (0..lay.herds.len()).filter_map(|c| { let h: f64 = minds.iter().map(|v| v.herds.iter().filter(|p| p.0 as usize == c).map(|p| p.1 as f64).sum::<f64>()).sum::<f64>() * each / 1e3; (h > 0.01).then(|| format!("{} {:.1}", name(lay.herds[c].good as usize), h)) }).collect();
-                eprintln!("LAND kha plough {:.0} pasture {:.0} common {:.0} meadow {:.0} grass {:.2} | sown {} | heads k {} | has/want kt {}", land(PLOUGH), land(PASTURE), land(COMMON), land(MEADOW), eaten / there.max(1e-9), sown.join(" "), kept.join(" "), list.join(" "));
-            }
             crowded = (fields / may.max(1e-9)).max((fields + eaten) / (may + there).max(1e-9)).clamp(0.05, 20.0);
             break;
         }

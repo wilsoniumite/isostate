@@ -240,7 +240,6 @@ impl World {
             let up = maths::ln(country.crowded()) / maths::ln(A_STEP) * TOWARDS;
             country.clear(CLEARED);
             for (at, hours) in lets.iter_mut().zip(country.next_worth(&worth, &grown, &eaten, 0.3)) { *at = (back(&corn, hours) + up.clamp(-1.5, 1.5)).clamp(0.0, (STEPS - 1) as f64); }
-            if std::env::var("DBG").is_ok() { eprintln!("TRY let {:.2} corn {:.0} owners {:.0} crowded {:.2} grown {:.0} eaten {:.0}", lets.iter().sum::<f64>() / lets.len() as f64, between(&corn, lets[0]), year.owners_have(), country.crowded(), grown.iter().sum::<f64>(), eaten.iter().sum::<f64>()); }
         }
         self.put_worth(&here, &lets, &never, &fetch);
         self.put_dug(&year, opening, &fetch);
