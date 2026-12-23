@@ -6,7 +6,7 @@
 //! away. Meadows lie where it is damp, commons and pastures on what is left, and woods where
 //! nothing else would grow. Then every farmer thinks once about what to sow and what to keep.
 //!
-//! What those prices have to be is asked before anything is opened ([`Country`]). A country
+//! What those prices have to be is asked before anything is opened ([`Country`]), town by town. A country
 //! that has fed itself for centuries has long found out what corn must fetch for enough of it
 //! to be sown. If it began with less, half of the ploughland would lie bare in the first
 //! spring, and people would starve before the price had told anybody.
@@ -58,8 +58,12 @@ pub struct Country {
     tracts: Vec<usize>,
     /// Million kilocalories in a measure of each good of the land.
     food: Vec<f64>,
-    /// And how many its people eat in a year.
-    needs: f64,
+    /// And how many the people of each town and its land eat in a year.
+    eats: Vec<f64>,
+    /// Where the towns stand, and hours of common work to cart a million kilocalories of corn
+    /// a kilometre as the crow flies.
+    stand: Vec<Spot>,
+    cart: f64,
 }
 
 /// One tract in so many is asked when a whole country is.
@@ -71,13 +75,13 @@ impl Country {
         let mut f = Fields::default();
         f.wake(look);
         let cart = f.lay.cart_hours * look.given(&cost::given::FIRST_WAGE);
-        let (mut tracts, mut people) = (Vec::new(), 0.0);
+        let (mut tracts, mut eats) = (Vec::new(), Vec::new());
         for (t, first) in opening.towns.iter().enumerate() {
             let key = look.board.towns.get(TownId(t as u32)).map_or_else(|| key_of(&first.name), |l| l.key);
             let mut tf = TownFarm::new(key, &f.lay);
             tf.let_share = look.given(&LET_SHARE) as f32;
             f.towns.push(tf);
-            people += (first.people + first.country_people) as f64;
+            eats.push((first.people + first.country_people) as f64 * look.given(&cost::EATS));
             for i in first.tracts.iter().map(|t| t.index()) {
                 if i >= f.farms.len() || f.farms[i].gone || f.lay.place[i].water { continue; }
                 let km = f.lay.place[i].at.far(first.at) / 1000.0 * look.given(&CROW_BENDS);
@@ -87,8 +91,13 @@ impl Country {
             }
         }
         let on_table = cost::food_in(look.facts);
-        let food = f.lay.goods.iter().map(|g| on_table[g.index()]).collect();
-        Country { f, tracts, food, needs: people * look.given(&cost::EATS) }
+        let food: Vec<f64> = f.lay.goods.iter().map(|g| on_table[g.index()]).collect();
+        // The middle one of all kinds of corn, as for the rent.
+        let mut holds: Vec<f64> = corn(&f, look).map(|c| food[f.lay.crops[c].gives[0].0 as usize]).collect();
+        holds.sort_by(|a, b| a.total_cmp(b));
+        let holds = holds.get(holds.len() / 2).map_or(1.0, |x| x.max(0.1));
+        let cart = f.lay.cart_hours * look.given(&CROW_BENDS) / holds;
+        Country { stand: opening.towns.iter().map(|t| t.at).collect(), f, tracts, food, eats, cart }
     }
 
     /// What a hectare of good corn land leaves whoever holds it, in hours of common work,
@@ -126,16 +135,57 @@ impl Country {
         self.tracts.par_iter().step_by(every).map(|i| (*i, choose::ploughs(f, look, *i, worn))).collect()
     }
 
-    /// Which part of what its people eat in a year the country would grow, in a usual one, at
-    /// the prices that stand on the board. 1 is enough.
-    pub fn feeds(&mut self, look: &Look) -> f64 {
-        if self.needs <= 0.0 { return 1.0; }
+    /// Million kilocalories that the land of each town would grow in a usual year, at the prices
+    /// that stand on its board.
+    pub fn grows(&mut self, look: &Look) -> Vec<f64> {
         let rules = SoilRules::of(look.givens);
         let food = std::mem::take(&mut self.food);
-        let grown = self.asked(look, |f, v| table(f, look, &rules, &food, v)).iter().sum::<f64>();
+        let mut grown = vec![0.0; self.eats.len()];
+        for (town, much) in self.asked(look, |f, v| (f.town_of[v.tract] as usize, table(f, look, &rules, &food, v))) { grown[town] += much * ASKED as f64; }
         self.food = food;
-        grown * ASKED as f64 / self.needs
+        grown
     }
+
+    /// What a million kilocalories should fetch in each town, in hours, when it has fetched
+    /// `worth` and so much was `grown` for it.
+    ///
+    /// Where the land round about does not feed the people corn gets dearer, until worse fields
+    /// are sown too, but never dearer than what it costs next door and the way from there. Every
+    /// town feels what the others lack and have to spare, and the less the more of its price the
+    /// way eats up. So corn is cheap in the good land and dear at the edge, as it was before there
+    /// were railways, and the edge begins as a buyer whom somebody has reckoned with.
+    ///
+    /// `pace` says how far to go at once: at 1 not much more than a third more or less.
+    pub fn next_worth(&self, worth: &[f64], grown: &[f64], pace: f64) -> Vec<f64> {
+        const MOST: f64 = 1.2;
+        // Corn is sent as far as the way takes a tenth of its price, and little of it farther.
+        const SENT: f64 = 0.1;
+        let towns = worth.len();
+        let way = |a: usize, b: usize| self.stand[a].far(self.stand[b]) / 1000.0 * self.cart;
+        // And all of them what the whole country lacks.
+        let whole = (1.0 / self.feeds(grown).max(1e-9)).clamp(1.0 / MOST, MOST);
+        let mut next: Vec<f64> = (0..towns)
+            .map(|t| {
+                let (mut eats, mut grows) = (0.0, 0.0);
+                for u in 0..towns {
+                    let feels = maths::exp(-way(u, t) / (SENT * worth[t]).max(1e-9));
+                    eats += feels * self.eats[u];
+                    grows += feels * grown[u];
+                }
+                worth[t] * maths::pow((eats / grows.max(1e-9)).clamp(1.0 / MOST, MOST) * whole, pace)
+            })
+            .collect();
+        for _ in 0..3 {
+            for t in 0..towns {
+                let there = (0..towns).filter(|u| *u != t).map(|u| next[u] + way(u, t)).fold(f64::INFINITY, f64::min);
+                next[t] = next[t].min(there);
+            }
+        }
+        next
+    }
+
+    /// The part of what all its people eat that so much would be.
+    pub fn feeds(&self, grown: &[f64]) -> f64 { grown.iter().sum::<f64>() / self.eats.iter().sum::<f64>().max(1e-9) }
 
     /// Beasts of work: how many of each would be bred in a usual year at the prices that stand
     /// on the board, and how many the teams of the farms would wear out. `roads` says how many

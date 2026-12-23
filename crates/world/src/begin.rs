@@ -23,6 +23,7 @@ use books::Books;
 use facts::{Catalogue, Ware};
 use land::Land;
 use planet::{Planet, Region};
+use rayon::prelude::*;
 use std::sync::Arc;
 use ways::Ways;
 
@@ -35,15 +36,17 @@ const PRICES: f32 = 0.18;
 const OPENING: f32 = 0.19;
 const LIVING: f32 = 0.22;
 
-/// Hours of common work for a million kilocalories from which the search for the first price of
-/// corn sets out: the field work alone in it, by hand (the head of `facts/living/crops.toml`).
-const FOOD_HOURS: f64 = 130.0;
-/// Each step of that search, and the part of what people eat that a step has to bring at least,
-/// to be worth another.
-const DEARER: f64 = 1.5;
-const LITTLE_MORE: f64 = 0.02;
-/// Halvings between two prices: to a hundredth or so.
-const PRICES_TRIED: usize = 5;
+/// What a million kilocalories may fetch in a town of the old country, in hours of common work:
+/// a stair from far under the field work in it to more than a third of a year for what feeds one
+/// person. The prices of everything else are followed back once for each step.
+const FOOD_HOURS: f64 = 40.0;
+const A_STEP: f64 = 1.12;
+const STEPS: usize = 32;
+/// How often the farmers are asked what they would grow, before what every town fetches has
+/// settled.
+const FOOD_TRIED: usize = 16;
+/// Each time they go so much less far, or all would sow at one price and none at the next.
+const FOOD_CALMS: f64 = 0.85;
 /// The same for beasts of work, which are asked about when corn is settled: so much dearer at a
 /// time, and so often at most.
 const BEASTS_DEARER: f64 = 1.25;
@@ -131,41 +134,46 @@ pub(crate) fn begin(planet: &Planet, region: &Region, facts: Arc<Catalogue>, beg
 }
 
 impl World {
-    /// Finds what a meal is worth in the old country, and with it the first price of
-    /// everything.
+    /// Finds what a meal is worth in each town of the old country, and with it the first price
+    /// of everything.
     ///
     /// Where people are many beside the good ground, corn has to be dear before the poorer
     /// fields are sown too, and what it leaves on the better ones is their rent. So the farmers
-    /// are asked what they would grow at one price after another, until it feeds everybody.
+    /// are asked what they would grow at one price after another, until every town is fed by its
+    /// own land or by a neighbour's ([`fields::Country::next_worth`]).
     fn settle_prices(&mut self, opening: &Opening) {
-        self.first_prices(FOOD_HOURS, matter::Terms::default().hectare_hours, &[]);
         let mut country = {
             let look = look!(self);
             fields::Country::draw(&look, opening)
         };
-        let mut feeds = |world: &mut World, hours: f64| {
-            let rent = country.rent(&look!(world), hours);
-            world.first_prices(hours, rent, &[]);
-            country.feeds(&look!(world))
+        let steps: Vec<(f64, f64)> = (0..STEPS)
+            .map(|n| {
+                let hours = FOOD_HOURS * maths::pow(A_STEP, n as f64);
+                (hours, country.rent(&look!(self), hours))
+            })
+            .collect();
+        let stair = |world: &World, beasts: &[(GoodId, f64)]| -> Vec<Vec<(WareId, Price)>> { steps.par_iter().map(|(food, rent)| world.first_prices(*food, *rent, beasts)).collect() };
+        // Between two steps by ratio.
+        let put = |world: &mut World, prices: &[Vec<(WareId, Price)>], worth: &[f64]| {
+            for (t, hours) in worth.iter().enumerate() {
+                let at = (maths::ln(hours / FOOD_HOURS) / maths::ln(A_STEP)).clamp(0.0, (STEPS - 1) as f64);
+                let n = (at as usize).min(STEPS - 2);
+                world.put_prices(TownId::new(t), &prices[n], &prices[n + 1], at - n as f64);
+            }
         };
-        let (mut low, mut high) = (0.0, FOOD_HOURS);
-        let mut fed = feeds(self, high);
-        while fed < 1.0 {
-            let more = feeds(self, high * DEARER);
-            // All that can be sown is sown: dearer corn would feed nobody.
-            if fed > 0.0 && more < fed + LITTLE_MORE { break; }
-            if high > FOOD_HOURS * 1000.0 { break; }
-            (low, high, fed) = (high, high * DEARER, more);
+        let mut worth = vec![steps[STEPS / 2].0; opening.towns.len()];
+        let mut prices = stair(self, &[]);
+        let mut pace = 1.0;
+        for _ in 0..FOOD_TRIED {
+            put(self, &prices, &worth);
+            let grown = country.grows(&look!(self));
+            eprintln!("FEEDS {:.3} worth {:.0}..{:.0}", country.feeds(&grown), worth.iter().copied().fold(f64::INFINITY, f64::min), worth.iter().copied().fold(0.0, f64::max));
+            worth = country.next_worth(&worth, &grown, pace).into_iter().map(|w| w.clamp(steps[0].0, steps[STEPS - 1].0)).collect();
+            pace *= FOOD_CALMS;
         }
-        for _ in 0..PRICES_TRIED {
-            let middle = 0.5 * (low + high);
-            if feeds(self, middle) < fed.min(1.0) { low = middle } else { high = middle }
-        }
-        feeds(self, high);
 
         // The same with the beasts that draw ploughs and carts. At what their keep costs a
         // farmer does better with sheep, and nobody would breed any.
-        let rent = country.rent(&look!(self), high);
         let people = opening.towns.iter().map(|t| (t.people + t.country_people) as f64).sum();
         // Of each that was short: what it fetches, and the dearest at which there were still too
         // few and the cheapest at which there were enough, all in hours.
@@ -194,10 +202,12 @@ impl World {
                 *now = if high.is_finite() { 0.5 * (*low + *high) } else { *now * BEASTS_DEARER };
             }
             if beasts.is_empty() { break; }
-            self.first_prices(high, rent, &beasts);
+            prices = stair(self, &beasts);
+            put(self, &prices, &worth);
         }
         for (b, (_, enough)) in beasts.iter_mut().zip(&between) { if enough.is_finite() { b.1 = *enough; } }
-        self.first_prices(high, rent, &beasts);
+        prices = stair(self, &beasts);
+        put(self, &prices, &worth);
         for (g, born, worn) in country.breeds(&look!(self), &trade::old_hauls(&look!(self), people)) { eprintln!("BREED {} born {born:.1} worn {worn:.1} price {:.2}", self.facts.goods[g].name, self.board.wares[(TownId(0), self.facts.find.good_ware[g])].price.map_or(0.0, |p| p.to_f64())); }
     }
 
@@ -212,7 +222,7 @@ impl World {
     /// table (`cost::food_in`): `food` says how many hours of common work a million of them
     /// fetch. `rent` is what a hectare of ploughland is let for in a year, in hours too.
     /// Of `beasts` it is known already what they fetch, in hours.
-    fn first_prices(&mut self, food: f64, rent: f64, beasts: &[(GoodId, f64)]) {
+    fn first_prices(&self, food: f64, rent: f64, beasts: &[(GoodId, f64)]) -> Vec<(WareId, Price)> {
         let facts = Arc::clone(&self.facts);
         let (hour, learning) = (self.givens.get(&cost::FIRST_WAGE), self.givens.get(&cost::LEARNING));
         let (patience, year_hours) = (self.givens.get(&cost::WAITING), self.givens.get(&cost::YEAR_HOURS));
@@ -227,7 +237,7 @@ impl World {
         let hours = matter::costs_beside(&facts, &|idea| facts.ideas[idea].year <= FIRST_YEAR, &terms, &eaten);
         let years = |t: &facts::Trade| t.school_years + t.work_years;
         let least = facts.trades.rows().iter().map(years).fold(f64::INFINITY, f64::min);
-        let first: Vec<(WareId, Price)> = facts
+        facts
             .wares
             .iter()
             .filter_map(|(id, ware)| {
@@ -238,15 +248,19 @@ impl World {
                 };
                 Some((id, Price::from_f64(pounds).max(Price(1))))
             })
-            .collect();
-        for town in (0..self.board.wares.rows()).map(TownId::new) {
-            for (ware, price) in &first {
-                let line = &mut self.board.wares[(town, *ware)];
-                line.price = Some(*price);
-                line.slow = Some(*price);
-                line.met = self.day;
-                self.figures.guess(town, *ware, *price);
-            }
+            .collect()
+    }
+
+    /// Writes on a town's page what stands between two steps, `share` of the way from the one to
+    /// the other.
+    fn put_prices(&mut self, town: TownId, low: &[(WareId, Price)], high: &[(WareId, Price)], share: f64) {
+        for ((ware, a), (_, b)) in low.iter().zip(high) {
+            let price = Price::from_f64(a.to_f64() * maths::pow(b.to_f64() / a.to_f64(), share)).max(Price(1));
+            let line = &mut self.board.wares[(town, *ware)];
+            line.price = Some(price);
+            line.slow = Some(price);
+            line.met = self.day;
+            self.figures.guess(town, *ware, price);
         }
     }
 
