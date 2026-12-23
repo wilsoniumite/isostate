@@ -14,15 +14,10 @@ each in the code first: some were done by their owner in the same hour.
 * **building** (asked by cost, knowing and state): `building/src/posting.rs:65` divides by `cost::usual_day(night.givens)`, while `project.rs:678` divides by `cost::day_hours`. Under the eight-hour law `ProjectLine::hands` is about a quarter too low. `write_lines` has the board: hand the law from `board.effects` to `line_of` and divide by `cost::day_by_law`.
 * **people** (asked by cost, knowing and state): `people/src/telling.rs:255` and `:270` show `cost::usual_day` as the day on a trade's card, whatever the law says. It should follow the law, for instance by `cost::day_by_law` with the region's `law.day_hours`.
 * **fields** (asked by cost, knowing and state): `fields/src/tools.rs:132` and `show.rs:86` reckon the days of a farm's machines with `cost::usual_day`, while `town.rs:242` and `week.rs:402` use `cost::day_hours`. With the law now biting, the first two count on about a third more machine hours a day than the last two allow under the eight-hour law. One of the two should be chosen for all four.
-* **building** (asked by people): When I last looked, three calls still used the old three arguments of `Habit::draw` and will not compile: src/begin.rs:268, src/company.rs:337, src/menders.rs:249. Each needs `look.givens` as its first argument. Somebody may be mending them now.
-* **towns** (asked by people): src/rooms.rs:154 still calls `Habit::draw` with the old three arguments and will not compile. It needs `look.givens` as its first argument.
 * **cost** (asked by works): A wish, not a fault: a public function for what a helper does in an hour in a town (`Sheet::does`). works/src/machine.rs has to repeat the power of NOVICE by hand, and would go wrong again if `Practice` changes.
 * **people** (asked by works): INTO_ONE (0.3) and the form of `gives` in stakes.rs are now mirrored by works::VENTURE and `found::joins`. Whoever changes one has to change the other. A word beside INTO_ONE would help.
 * **state** (asked by works): Only a comment: the head of state/src/firms.rs says a bought firm `is run as before`. It is, but `works` now holds its price to cost and a fair return, so the chest gets less from it than a monopolist would.
 * **building** (asked by works): src/posting.rs:65 divides hours by `cost::usual_day`, while project.rs:678 divides by `cost::day_hours`. Under a law on the day the board and the card show different numbers of hands. `cost::day_by_law` with the board's effects would serve both.
-* **building** (asked by fields and trade): Three calls of `Habit::draw` still have the old three arguments, so the crate does not compile: begin.rs:268, company.rs:337, menders.rs:249. Put `look.givens` first in each; `look` is at hand in all three.
-* **towns** (asked by fields and trade): rooms.rs:154 calls `Habit::draw` with the old three arguments and does not compile. Put `look.givens` first.
-* **people** (asked by fields and trade): group.rs:262 calls `Habit::draw(who.why("habit"), patience, crate::given::DIFFER_PATIENCE.value)` with the old three arguments and does not compile. `Group::new` has neither a look nor the givens, so it needs a `givens: &Givens` parameter, passed on from opening.rs:130 and passing.rs:207. Then the spread can be `givens.get(&DIFFER_PATIENCE)` as well; now `.value` ignores what a player has changed.
 * **cost** (asked by fields and trade): Wish, not a break: a door such as `pub fn does(look, town, helper: usize) -> f64` that hands out `Sheet::does`. The formula for practice with a machine now stands twice, in cost/src/town.rs and fields/src/tools.rs, and works, building and screens need it too (see also_found). With that door, `does_here` in fields becomes one call.
 * **screens** (asked by world, record and game): Optional; nothing is wrong without it. `Ctx::shade` in screens/src/pages.rs still gives nothing where the played and the compared history number a thing differently. `game` can answer for those now. Pass the figure as the compared history numbers it: the figure itself while the history on show is the `Without` one, otherwise `self.twin(figure)`. The comment there, that the coin histories are asked by number, is no longer true.
 * **screens** (asked by world, record and game): screens/src/twins.rs holds a second copy of `same` and `figure`. Use `record::twins::{same, figure}` and keep only `thing` and `is_to_come` there, so that the rule stands once.
@@ -32,26 +27,22 @@ each in the code first: some were done by their owner in the same hour.
 
 ## Known to be weak
 
-What each mender said of their own work. Nothing here has been run.
+What each mender said of their own work, before anything had been run. Check in the code first.
 
 **facts and matter**
 * Hewing in mines is still paid as a labourer's hour, though words/en/ideas.toml says the miner hews coal and ore and is paid above a labourer. To give it to the miner, the tunnel machines must first be kept out of the mines. `Helper` can name trades and recipes but not builds, so this needs a list of builds on `facts::Helper` that `cost::packed` and matter's closing.rs both read.
 * Recipes with craft carter, seaman or farmhand (carriage.cart, two of the posts, fish.shore, fish.boats, fish.ponds) still give their hauling to the labourer, so a forklift may help a cart or a post rider. For the farmhand a plain change would do harm: closing.rs does not look at `does` outside farm work, so plough teams and forest harvesters would help in fish ponds.
 * Sinking shafts, opening pits and boring holes (shaft_mine, open_pit, quarry, diggings, sluice, borehole_metre) also name the miner but are no way pieces. Their hauling stays with the labourer, so a rock drill does not help to sink a shaft.
-* All of this was read and not compiled.
 
 **planet, land and ways**
-* Not compiled, as told. I reread the changed parts and checked the names I call against the doors.
 * A new line is held against the outlines of yards with its whole width and a margin. Only along an old track is it not: a yard whose wall stands within half a road's width of one can still be refused at the staking, since the new road is 7 to 9 m wide and the track 5 m. Houses along a street are still looked at by the middle of the line, every fifteen metres.
 * A turnpike along old tracks now costs its ground, so fewer will pay than before. That is the true bill, but the numbers for tolls and parish purses were guessed without it.
 
 **books, market and banks**
 * The two findings pull against each other. For plants (works/src/prospect.rs:246), homes, quays and field works, a_year is also told after `bill.upkeep`, which renews every part, so by the reasoning of Z1.7 those should not end with their materials either. I carried out Z4.6 because `building` and `towns` reckon the same way, so lender and asker now agree, but for such plans it values poor stuff somewhat lower than the reasoning of Z1.7 would. It is plainly right for finished houses, where KEEP_UP is a flat share whatever they are built of. My view: write a treaty that upkeep renews all parts, and let every plan whose a_year is after upkeep be valued over one common horizon in banks, building, works and towns.
 * For a standing works the material is a guess from today's prices. If timber has become dear since it was built, a timber shed is valued as brick. A material on WorksLine would settle it.
-* Nothing was compiled or run. I read the types and borrows through by eye only.
 
 **cost, knowing and state**
-* Nothing was compiled or run, as ordered. I checked names, types and borrows by reading only.
 * `WORKED_DAY` = 10.5 is from memory. The size of every effect of an hours law hangs on it: at 12 hours the ten-hour law would take off 17 in a hundred and not 5.
 * `people` has `LONG_DAY` = 10.5 for a neighbouring thing (all that somebody can do in a day, house and children counted). The two are separate givens with the same number, and a player who changes one does not change the other.
 * A hall looks at the posts of a trade once a week, on that trade's market day. Until then it still counts people who left or cut their hours during the week.
@@ -59,33 +50,27 @@ What each mender said of their own work. Nothing here has been run.
 **people**
 * Government stock is not handed down. `can_pass` covers shares and farm leases only, so when holders die the stock stays with their group until that group folds into another. What has been paid back in coin is handed down. Ending and agreeing anew, as is done for shares, would pay the loan off, so this needs an act in the books that changes who is owed.
 * Interest is entered evenly week by week from the promise, while the coin comes each quarter. In the quarter in which the state first fails to pay, up to three months of interest have been counted that did not come. The slow mean corrects it over about a quarter.
-* Nothing was compiled or run. The edits were checked only by reading them against the doors of base, books, market, cost and board.
 
 **works**
-* Nothing was compiled or run. I read the diff of my first round of edits and checked the names I call against the doors.
 * `joins` uses the mean patience (WAITING). The groups of a small town can differ from it, so some lists will still close too thin, above all for plans that earn little more than waiting costs.
 * VENTURE and INTO_ONE are one guess written in two crates, because `works` may not read the givens of `people`.
 * If the price of an input and of the product move apart between two monthly reckonings, the plan of the week (`pays` in week.rs) still compares today's income with a cost up to a month old. That was so before.
 
 **fields and trade**
-* Nothing was compiled or run. The edits were checked by reading types and borrows only.
 * A new town takes over the tools of the town its land came from, with that town's `does`, until its own first weekly look, at most seven days later.
 * Cost and the farms now agree on what a machine does in an hour, but not on the waiting for it: cost reckons whole machines on a farm of fixed size, fields spreads the waiting over the hours of the season and halves it where the machine already stands in the yard. So the posted cost of corn and the farmers' own sum can still differ somewhat.
 
 **building and towns**
-* Nothing was compiled or run. I read the changed code again for types and borrows only.
 * least_own guesses at the bank from outside: the usual patience, the pencil's weeks, the life of the first metre-build. A bank much less patient than usual still lends less than the owners count on. The margins (DEARER, and OWNERS_PUT above the least) cover a line that such a bank finds worth about 0.15 of its bill less.
 * A line under way that runs short soon after its owners were last asked still waits until ASKS_AGAIN (1 year) is over. The finding named this as well. I left the given alone, because the larger first asking should make it rare.
 * Lines that only just pay now need 0.55 to 0.65 of their cost from owners, so in poor regions fewer of them will be founded. That follows from what banks lend and is not a fault of the sum, but it will show in the histories.
 * On a bettered track the few metres in front of a works' gate are left out of the road's ground as well, since they lie within the margin of its yard.
 
 **world, record and game**
-* Nothing was compiled or run; both changes were checked by reading only.
 * Where a coin history has the town but no figure for some month, that month's shade is made of the histories that have one, as before.
 * A town founded after the parting on another spot, or a works, way or group begun on another day, has another key and so counts as another thing. Such figures get no shade, even where a person would call them the same.
 
 **ui, views, screens and app**
-* Nothing was compiled or run, as asked. The changes were only read against the code they call.
 * A machine nobody knows is shown at its full rate and one just learnt at its practised rate, so the figure jumps up on the day the idea arrives. In the list and in `nearest_machine` an unknown machine can therefore stand before a known one. The tooltip gives the reason.
 * The outline of a town is a circle of the size of its built ground, as `scene::outline` makes it, not its true edge.
 * The outline follows a click one picture later, because the maps are laid before clicks are carried out. The map views have the same delay.
@@ -115,7 +100,6 @@ it and its roofs grow to about twice their width at 60 km, and hold trees and fa
 * **small:** Many side streets end in a round grey stub in the grass, leading to nothing. *The street is laid to its full length with a round cap even where no house was built along the last part. Cut it at the last door or join it to the next lane.*
 * **small:** Goods trains look like ladders lying on the track, because empty wagons show only dark frames. Streets hardly differ from yards under the snow, a few roofs are pink, and the blue vats and the fir are free of snow. *The wagons are open and unloaded, with a floor in the colour of snow. Snow covers steep roofs by halves, which mixes red and white to pink. Trodden streets should be darker, with wheel tracks.*
 * **small:** Single tall plank houses in bright yellow, red or teal with a grey metal-like roof stand among brick and plaster and look as if they came from another country. In 1753 two brown shells without roofs also stand among the houses, with no scaffolding to say whether they rise or fall. *The wall and roof are chosen house by house from what is at hand and not by what the town mostly builds with. The shells are either ruins or unfinished houses, and the picture should say which.*
-* **spoils it:** With the default 20 years lived before the start, the game stopped twice at the same place, on 1736-07-31: 'ware 423 in town 2 has a figure below nought', unmet -5204535448561793254. I could only take pictures with --before 1. This matters because the designer believes that the goods she filled in now work. *Not looked into. The size of the number suggests a sum that overflowed, in a ware with no price and none ever made. Command: iso-run view --quick --number 7 --cut 120,160 --town 20000,1900, with a fresh copy of the builder's shelf and with the iso-run built at 03:47.*
 
 ## Numbers to look up or fit when tuning begins
 
