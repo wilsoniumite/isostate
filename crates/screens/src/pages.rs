@@ -37,6 +37,7 @@ pub(crate) mod start;
 pub(crate) mod story;
 pub(crate) mod surprise;
 pub(crate) mod timeline;
+mod uptake;
 pub(crate) mod tips;
 pub(crate) mod towns;
 pub(crate) mod whats_new;

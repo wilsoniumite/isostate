@@ -118,7 +118,7 @@ fn listen(k: &mut Knowing, look: &Look, tray: &mut Tray, t: TownId, talks: &[Tal
         };
         let alike = 1.0 + look.given(&ALIKE) * crafts[idea.craft as usize] as f64;
         let unheard = idea.after.iter().filter(|a| k.skill(t, **a) <= 0.0).count();
-        let draws = cost::draws(look, k.known[(t, id)].pays.map(f64::from));
+        let draws = cost::draws(look.givens, k.known[(t, id)].pays.map(f64::from));
         if draws <= 0.0 { continue; }
         let a_year = look.given(&PASSES) * draws * sum * ready * alike * spread * maths::pow(look.given(&UNFOUNDED), unheard as f64);
         let likely = 1.0 - maths::exp(-a_year * ROUND as f64 / calendar::DAYS_IN_YEAR as f64);

@@ -27,8 +27,8 @@ impl Gain {
     /// From what one measure costs by the old way and by the new one, and how much of the new cost is
     /// for things that have to be bought first. Changing over costs something too, beside the
     /// price: hands that have to learn, stuff that is spoiled, days on which all stands still.
-    pub fn of(look: &Look, old: f64, new: f64, laid_out: f64, weighs: f64) -> Gain {
-        let laid_out = laid_out.max(0.0) + look.given(&CHANGING_OVER) * new.max(0.0);
+    pub fn of(givens: &Givens, old: f64, new: f64, laid_out: f64, weighs: f64) -> Gain {
+        let laid_out = laid_out.max(0.0) + givens.get(&CHANGING_OVER) * new.max(0.0);
         Gain { pays: if laid_out > 0.0 { (1.0 + (old - new) / laid_out).max(0.0) } else { 0.0 }, weighs }
     }
 }
@@ -36,13 +36,17 @@ impl Gain {
 /// How steep the S is, a year: from a tenth of the users to nine tenths takes 4.4 years divided by
 /// this. Nought where it does not pay. `branch` is that of the idea: print, posts and schools carry
 /// some kinds of news faster than others.
-pub fn pace(look: &Look, town: Option<TownId>, branch: &str, gain: Gain) -> f64 {
+pub fn pace(look: &Look, town: Option<TownId>, branch: &str, gain: Gain) -> f64 { pace_with(look.givens, look.board.effects.times(town, "idea.spread", Some(branch)), gain) }
+
+/// The same by the rule alone, for whoever has no board: `news` is how much faster word gets about
+/// than in 1750.
+pub fn pace_with(givens: &Givens, news: f64, gain: Gain) -> f64 {
     if gain.pays < 1.0 { return 0.0; }
-    let shape = |pays: f64, weighs: f64| look.given(&GAIN_HURRIES) * pays - look.given(&PRICE_SLOWS) * weighs * 100.0 - look.given(&HOLDS_BACK);
-    let usual = usual_pace(look, town, branch) / look.given(&USUAL_SHAPE).max(1e-6);
+    let shape = givens.get(&GAIN_HURRIES) * gain.pays - givens.get(&PRICE_SLOWS) * gain.weighs * 100.0 - givens.get(&HOLDS_BACK);
+    let usual = givens.get(&TAKES_UP) * news / givens.get(&USUAL_SHAPE).max(1e-6);
     // What only just pays would by that line be taken up in centuries, and what pays tenfold in
     // weeks. Neither has been counted anywhere, so the line ends where the counts end.
-    (usual * shape(gain.pays, gain.weighs)).clamp(look.given(&SLOWEST), look.given(&QUICKEST))
+    (usual * shape).clamp(givens.get(&SLOWEST), givens.get(&QUICKEST))
 }
 
 /// The same where nobody can say what there is to gain: a cure, a way of keeping books.
@@ -56,18 +60,18 @@ pub fn has_thought_of(look: &Look, town: TownId, idea: IdeaId, who: Chance) -> b
     let i = &look.facts.ideas[idea];
     // Whether it pays him he reckons himself. This is only about how much there is to talk of.
     let pace = k.pays.map_or_else(|| usual_pace(look, Some(town), &i.branch), |p| pace(look, Some(town), &i.branch, Gain { pays: p.max(1.0) as f64, weighs: 0.0 }));
-    who.why("has heard of it").who(i.key).happens(takes_to_it(look, pace, k.seen as f64, look.day.years_since(k.since)))
+    who.why("has heard of it").who(i.key).happens(takes_to_it(look.givens, pace, k.seen as f64, look.day.years_since(k.since)))
 }
 
 /// How likely somebody takes to a way within some years, where a share of all who could use it does
 /// (`seen`). A few come to it by themselves, from a paper or a fair.
-pub fn takes_to_it(look: &Look, pace: f64, seen: f64, years: f64) -> f64 { 1.0 - maths::exp(-pace * (seen.clamp(0.0, 1.0) + look.given(&BY_THEMSELVES)) * years.max(0.0)) }
+pub fn takes_to_it(givens: &Givens, pace: f64, seen: f64, years: f64) -> f64 { 1.0 - maths::exp(-pace * (seen.clamp(0.0, 1.0) + givens.get(&BY_THEMSELVES)) * years.max(0.0)) }
 
 /// Which share of the users has it when it has been known for some years: the S itself, for what
 /// was on its way already when the game begins.
-pub fn share_after(look: &Look, pace: f64, years: f64) -> f64 {
+pub fn share_after(givens: &Givens, pace: f64, years: f64) -> f64 {
     if pace <= 0.0 || years <= 0.0 { return 0.0; }
-    let few = look.given(&BY_THEMSELVES).max(1e-6);
+    let few = givens.get(&BY_THEMSELVES).max(1e-6);
     let grown = maths::exp((pace * (1.0 + few) * years).min(200.0));
     few * (grown - 1.0) / (1.0 + few * grown)
 }
@@ -87,11 +91,11 @@ pub fn had_for(look: &Look, idea: IdeaId, town: TownId) -> Option<f64> {
 
 /// How much sooner or later an idea comes to a town for what it would bring there. Sellers and
 /// copiers go first where the gain is. Where that cannot be said it travels as fast as talk does.
-pub fn draws(look: &Look, pays: Option<f64>) -> f64 {
+pub fn draws(givens: &Givens, pays: Option<f64>) -> f64 {
     let Some(pays) = pays else { return 1.0 };
     if pays < 1.0 { return 0.0; }
-    let far = ((pays - 1.0) / (look.given(&PAYS_WELL) - 1.0).max(1e-6)).min(1.0);
-    maths::lerp(look.given(&DRAWN_LEAST), look.given(&DRAWN_MOST), far)
+    let far = ((pays - 1.0) / (givens.get(&PAYS_WELL) - 1.0).max(1e-6)).min(1.0);
+    maths::lerp(givens.get(&DRAWN_LEAST), givens.get(&DRAWN_MOST), far)
 }
 
 /// How many times over a machine would pay for itself in a town, in the hands of people who are

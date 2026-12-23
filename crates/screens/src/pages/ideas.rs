@@ -294,6 +294,7 @@ pub(crate) fn card(c: &Ctx, id: IdeaId) -> El<Act> {
     if s.state == State::Known { out.push(gauge(s.learnt.len() as f64 / s.towns.max(1) as f64, inks::part(3), 8.0)); }
     let key = format!("tip.idea.{}", i.name);
     if c.st.words.has(&key) { out.push(body(c.w(&key))); }
+    if s.state == State::Known { out.extend(super::uptake::blocks(c, id)); }
     // What it gives: ways of making, and things that can be built.
     if !i.opens_recipes.is_empty() || !i.opens_builds.is_empty() || !i.effects.is_empty() {
         out.push(term(c.w("idea.gives"), TextLook::Heading, tip("idea.gives")));

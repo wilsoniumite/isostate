@@ -126,7 +126,7 @@ pub fn think(all: &Works, look: &Look, id: WorksId) -> Vec<Took> {
         if gain.pays >= 1.0 && was.share < 1.0 {
             let pace = cost::pace(look, Some(w.town), &look.facts.ideas[idea].branch, gain);
             let seen = look.board.known[(w.town, idea)].seen as f64;
-            now.share = further(look, w, was.share as f64, cost::takes_to_it(look, pace, seen, 1.0), idea, machines) as f32;
+            now.share = further(look, w, was.share as f64, cost::takes_to_it(look.givens, pace, seen, 1.0), idea, machines) as f32;
         } else if gain.pays < 1.0 && was.share < 1.0 && !w.small {
             // The few that it tried were not worth it.
             now.share = 0.0;
@@ -253,7 +253,7 @@ fn of_a_plant(look: &Look, w: &Workplace, line: &Line, recipe: RecipeId, build: 
     let run = run_of(look, w.town, recipe, size, runs, skill, None, w.mind.patience, kw, true)?;
     let laid_out = whole.each - run.each;
     let weighs = cost::build_by(look, w.town, build, size, w.mind.patience)?.coin * n / owns;
-    let gain = Gain::of(look, line.sum.full, whole.each, laid_out, weighs);
+    let gain = Gain::of(look.givens, line.sum.full, whole.each, laid_out, weighs);
     Some((gain, whole.each < line.sum.each || line.left() < 0.1))
 }
 
@@ -291,7 +291,7 @@ fn of_machines(look: &Look, w: &Workplace, line: &Line, idea: IdeaId, by: &By, s
     }
     // Waiting for the coin is no part of a run in a plant that stands.
     let waits = price * w.mind.patience / (a_year / n * out).max(1e-9);
-    Some((Gain::of(look, old.each, new.each + waits, laid_out / (a_year / n * out).max(1e-9), price * n / owns), machines))
+    Some((Gain::of(look.givens, old.each, new.each + waits, laid_out / (a_year / n * out).max(1e-9), price * n / owns), machines))
 }
 
 /// Hours in a run of the kind of work that a machine takes.

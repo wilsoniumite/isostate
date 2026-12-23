@@ -52,7 +52,7 @@ mod worth;
 pub use food::food_in;
 pub use given::{EATS, FIRST_WAGE, GIVENS, LEARNING, PUBLIC_WAITS, WAITING, WORKED_DAY, YEAR_HOURS};
 pub use line::Prices;
-pub use taking::{Gain, draws, had_for, has_thought_of, machine_pays, newest, pace, share_after, takes_to_it, usual_pace};
+pub use taking::{Gain, draws, had_for, has_thought_of, machine_pays, newest, pace, pace_with, share_after, takes_to_it, usual_pace};
 
 use base::*;
 use board::{CostLine, CostParts, Look};

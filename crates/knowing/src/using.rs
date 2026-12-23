@@ -28,7 +28,7 @@ pub(crate) fn month(k: &mut Knowing, look: &Look, t: TownId) {
         if k.skill(t, id) <= 0.0 { continue; }
         let used = k.used[(t, id)] as f64;
         let pace = cost::usual_pace(look, Some(t), &idea.branch);
-        let more = (1.0 - used) * cost::takes_to_it(look, pace, used, years);
+        let more = (1.0 - used) * cost::takes_to_it(look.givens, pace, used, years);
         k.used[(t, id)] = (used + more).min(1.0) as f32;
         if by_itself(idea) && people > 0.0 {
             let mut line = UseLine::new(id, Users::All);

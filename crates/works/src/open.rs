@@ -495,8 +495,8 @@ impl<'a> Guess<'a> {
         let Some(years) = cost::had_for(look, idea, town) else { return 0.0 };
         // No prices yet, so what it saves is told by the hours, and all that is bought first is
         // among them.
-        let gain = cost::Gain::of(look, old, new, 0.0, 0.0);
-        cost::share_after(look, cost::pace(look, Some(town), &self.facts.ideas[idea].branch, gain), years)
+        let gain = cost::Gain::of(look.givens, old, new, 0.0, 0.0);
+        cost::share_after(look.givens, cost::pace(look, Some(town), &self.facts.ideas[idea].branch, gain), years)
     }
 
     /// The way with the fewest hours that wins this ore from where it lies. `plain`: of those that

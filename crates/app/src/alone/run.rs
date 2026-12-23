@@ -46,6 +46,7 @@ iso-run run: begins a region, lives it to a year, and prints a line for each yea
                       homes of each town would give for what they cannot have
   --wishes
   --towns             at the end: every town
+  --ideas             at the end, for every idea: who knows it, who goes by it and why the rest do not
   --stopwatch         how long each step of a day took, how often it was taken and how often
                       it asked for memory, for every year that is printed and for the mean of
                       them, how much memory the program held, how long the lists are and what
@@ -114,6 +115,7 @@ struct Asked {
     first: Vec<GoodId>,
     wishes: bool,
     towns: bool,
+    ideas: bool,
     stopwatch: bool,
 }
 
@@ -138,6 +140,7 @@ impl Asked {
             })?,
             wishes: args.flag("wishes"),
             towns: args.flag("towns"),
+            ideas: args.flag("ideas"),
             stopwatch: args.flag("stopwatch"),
         })
     }
@@ -217,6 +220,7 @@ fn run(args: &mut Args) -> Result<(), String> {
     if asked.limits { limits(); }
     for good in &asked.first { first(&world, *good); }
     if asked.wishes { wishes(&world); }
+    if asked.ideas { ideas(&world); }
     match stopped {
         None => Ok(()),
         Some(why) => Err(why_stopped(&why, &setup, world.board())),
@@ -368,6 +372,38 @@ fn wishes(world: &World) {
         for w in world.board().wishes(town) {
             let steps: Vec<String> = w.steps.iter().map(|s| format!("{:.3}: {:.1}", s.pounds, s.many)).collect();
             println!("    {:<20} {}", world.facts().goods[w.good].name, steps.join("  "));
+        }
+    }
+}
+
+/// Who knows each idea, who goes by it, by size of the user, and what keeps the rest: how much of the
+/// work that it could change is done by it, in hands.
+fn ideas(world: &World) {
+    let (board, facts) = (world.board(), world.facts());
+    let towns: Vec<TownId> = board.towns_alive().map(|t| t.0).filter(|t| t.index() < board.known.rows()).collect();
+    println!("\nIdeas: how many of {} towns know it, how many times over it would pay (least and most), and for each kind of user", towns.len());
+    println!("what share of the work small, middling and large ones do by it, of how many hands' work, and why the rest do not");
+    for (id, i) in facts.ideas.iter() {
+        let know = towns.iter().filter(|t| board.knows(**t, id)).count();
+        if know == 0 { continue; }
+        let pays: Vec<f32> = towns.iter().filter_map(|t| board.known[(*t, id)].pays).collect();
+        let ends = if pays.is_empty() { "    ?".to_string() } else { format!("{:.1}-{:.1}", pays.iter().copied().fold(f32::INFINITY, f32::min), pays.iter().copied().fold(0.0, f32::max)) };
+        println!("  {:<26} {:>5} {know:>3} towns  pays {ends}", i.name, i.year);
+        for who in board::Users::EACH {
+            let mut all = board::UseLine::new(id, who);
+            for l in towns.iter().flat_map(|t| board.uses_of(*t, id)).filter(|l| l.who == who) {
+                for s in 0..board::SIZES {
+                    all.could[s] += l.could[s];
+                    all.does[s] += l.does[s];
+                    all.many[s] += l.many[s];
+                    all.takers[s] += l.takers[s];
+                }
+                for (a, b) in all.not.iter_mut().zip(l.not) { *a += b; }
+            }
+            if all.could() <= 0.0 { continue; }
+            let sizes: Vec<String> = (0..board::SIZES).filter(|s| all.could[*s] > 0.0).map(|s| format!("{} {:.0}% of {:.0} hands, {:.0} of {:.0}", ["small", "middling", "large"][s], 100.0 * all.does[s] / all.could[s], all.could[s], all.takers[s], all.many[s])).collect();
+            let why: Vec<String> = board::WhyNot::EACH.iter().zip(all.not).filter(|w| w.1 > 0.5).map(|(w, n)| format!("{w:?} {n:.0}")).collect();
+            println!("      {who:?}: {}   not: {}", sizes.join("; "), why.join(", "));
         }
     }
 }

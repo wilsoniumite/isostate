@@ -99,7 +99,7 @@ impl Knowing {
                 let skill = skill::of_old(look, years) as f32;
                 let since = look.day - (years * calendar::DAYS_IN_YEAR as f64) as i32;
                 k.set(look.day, t, id, Known { skill, since, ..Known::default() });
-                k.used[(t, id)] = cost::share_after(look, cost::usual_pace(look, None, &idea.branch), years) as f32;
+                k.used[(t, id)] = cost::share_after(look.givens, cost::usual_pace(look, None, &idea.branch), years) as f32;
             }
         }
         below::first_day(&mut k, look, opening);

@@ -101,7 +101,7 @@ pub(crate) fn pays(by: &Reckon, n: usize, skill: f64, a_year: f64, wheels: Optio
         .filter(|(k, kind)| kind.helps.contains(&(n as u16)) && !town.sheet.kept[*k])
         .map(|(k, _)| {
             let now = mix(&without, k as u32, a_year, wheels, |_, _, _| {}).cost.total();
-            Gain::of(&town.look, now, cost.total(), cost.waiting + cost.wear / (1.0 + h.upkeep_share), 0.0).pays
+            Gain::of(town.look.givens, now, cost.total(), cost.waiting + cost.wear / (1.0 + h.upkeep_share), 0.0).pays
         })
         .max_by(f64::total_cmp)
 }
