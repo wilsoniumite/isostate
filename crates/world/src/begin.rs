@@ -174,7 +174,8 @@ impl World {
 
         // The same with the beasts that draw ploughs and carts. At what their keep costs a
         // farmer does better with sheep, and nobody would breed any.
-        let people = opening.towns.iter().map(|t| (t.people + t.country_people) as f64).sum();
+        let villagers: f64 = opening.towns.iter().map(|t| t.country_people as f64).sum();
+        let people = villagers + opening.towns.iter().map(|t| t.people as f64).sum::<f64>();
         // Of each that was short: what it fetches, and the dearest at which there were still too
         // few and the cheapest at which there were enough, all in hours.
         let hour = self.givens.get(&cost::FIRST_WAGE);
@@ -183,7 +184,7 @@ impl World {
         for _ in 0..BEASTS_TRIED {
             let bred = {
                 let look = look!(self);
-                let roads = trade::old_hauls(&look, people);
+                let roads = trade::old_hauls(&look, people, villagers);
                 country.breeds(&look, &roads)
             };
             for (good, born, worn) in bred {

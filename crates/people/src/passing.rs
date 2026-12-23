@@ -43,11 +43,22 @@ pub(crate) struct Pass {
     pub coin: Coin,
     pub deals: Vec<DealId>,
     pub houses: Vec<SomeHouses>,
+    /// Agreements for the rooms they live in, where these come under another town with them.
+    pub homes: Vec<DealId>,
     /// Pounds a year they are used to live on, by where it came from, and to pay for rooms.
     /// They reckon with it until they have seen what they get where they go.
     pub income: [f32; 5],
     pub rent: f32,
     pub why: PassWhy,
+}
+
+/// Land that comes under another town: hands at work on its fields, and people who live there.
+#[derive(Clone, Copy, Debug, Serialize, Deserialize)]
+pub(crate) struct Moved {
+    pub from: TownId,
+    pub to: TownId,
+    pub hands: f64,
+    pub people: f64,
 }
 
 /// So many houses of one row of a street.
@@ -77,6 +88,7 @@ impl Pass {
             coin: Coin::NONE,
             deals: Vec::new(),
             houses: Vec::new(),
+            homes: Vec::new(),
             income: [0.0; 5],
             rent: 0.0,
             why,
@@ -95,6 +107,7 @@ pub(crate) struct Will {
     pub coin: Coin,
     pub deals: Vec<DealId>,
     pub houses: Vec<SomeHouses>,
+    pub homes: Vec<DealId>,
     pub why: Why,
 }
 
@@ -332,12 +345,12 @@ impl People {
             self.towns[into.index()].counted.came += n;
             tray.call(Call::Came { from: Some(home), to: into, trade: p.to.trade, people: n as u32 });
         }
-        if to != p.from && (p.coin.is_some() || !p.deals.is_empty() || !p.houses.is_empty()) {
+        if to != p.from && (p.coin.is_some() || !p.deals.is_empty() || !p.houses.is_empty() || !p.homes.is_empty()) {
             let why = match p.why {
                 PassWhy::Inherits | PassWhy::LeftHome => Why::Inherited,
                 _ => Why::Moved,
             };
-            self.wills.push(Will { from: p.from, to, coin: p.coin, deals: p.deals, houses: p.houses, why });
+            self.wills.push(Will { from: p.from, to, coin: p.coin, deals: p.deals, houses: p.houses, homes: p.homes, why });
         }
     }
 
@@ -371,6 +384,12 @@ impl People {
                 tray.book(Party::Group(w.to), TAG_PASS, BookAct::Agree(new));
                 if let Some(g) = self.group_mut(w.to) {
                     g.owns = true;
+                }
+            }
+            for id in w.homes {
+                let deal = look.books.deal(id);
+                if deal.ended.is_none() && deal.from == Party::Group(w.from) {
+                    tray.book(Party::Group(w.to), TAG_PASS, BookAct::TakeOver { deal: id, by: Party::Group(w.to), purse: to });
                 }
             }
         }
@@ -454,6 +473,7 @@ impl People {
         }
         g.week.add(&old.week);
         g.last_coin += old.last_coin;
+        g.carried_t += old.carried_t;
         g.owns |= old.owns;
         g.recount = true;
         g.touched = look.day;
@@ -502,8 +522,12 @@ impl People {
         self.towns[town.index()].gone = true;
     }
 
-    /// Land sells in another town now, and whoever works it goes along.
-    pub(crate) fn districts(&mut self, look: &Look, kit: &Kit, moved: &[(TownId, TownId, f64)], tray: &mut Tray) {
+    /// Land sells in another town now, and whoever lives on it goes along: those who work it,
+    /// and the smiths and weavers of its villages, each kind in the measure in which it lives
+    /// out there. As many go as the board says live on it ([`board::Board::live`]), so a new
+    /// market has the people it was founded for. They keep their homes: what they agreed for
+    /// rooms in a street that comes along stands. Landlords and masters stay with what is theirs.
+    pub(crate) fn districts(&mut self, look: &Look, kit: &Kit, moved: &[Moved], tray: &mut Tray) {
         let mut hands = vec![0.0f64; self.towns.len()];
         for (_, t) in look.board.tracts.iter() {
             if let Some(m) = t.market
@@ -512,14 +536,27 @@ impl People {
                 *h += t.hands as f64;
             }
         }
-        for &(from, to, n) in moved {
+        const COME_ALONG: [LivesOn; 2] = [LivesOn::Shopwork, LivesOn::Office];
+        for m in moved {
+            let (from, to) = (m.from, m.to);
             if from == to || self.towns.get(from.index()).is_none_or(|t| t.gone) || self.towns.get(to.index()).is_none_or(|t| t.gone) {
                 continue;
             }
+            let out = look.board.towns.get(from).map_or([0.0; 6], |t| t.out);
             // The board may count the tract with either town already.
-            let part = n / hands[from.index()].max(n).max(1e-9);
+            let farms = m.hands / hands[from.index()].max(m.hands).max(1e-9);
+            let live_out = |of: &[LivesOn]| -> f64 { self.towns[from.index()].groups.iter().filter(|g| of.contains(&g.kind.lives)).map(|g| g.heads() as f64 * out[g.kind.lives as usize] as f64).sum() };
+            let others = ((m.people - live_out(&[LivesOn::Land]) * farms) / live_out(&COME_ALONG).max(1.0)).clamp(0.0, 1.0);
             let mut passes = Vec::new();
-            for g in self.towns[from.index()].groups.iter_mut().filter(|g| g.kind.lives == LivesOn::Land) {
+            for g in self.towns[from.index()].groups.iter_mut() {
+                let part = match g.kind.lives {
+                    LivesOn::Land => farms,
+                    kind if COME_ALONG.contains(&kind) => others * out[kind as usize] as f64,
+                    _ => continue,
+                };
+                if part <= 0.0 {
+                    continue;
+                }
                 let all = g.grown_ups().max(1);
                 let (grown, kids) = g.take(crate::town::year_of(look.day), |_| part, true, look.luck(g.key, "district"));
                 if grown.is_empty() {
@@ -532,7 +569,9 @@ impl People {
                 // on it already in the other town.
                 g.touched = look.day;
                 let (income, rent) = (g.part_income(&EARNED, share), g.rent * share as f32);
-                passes.push(Pass { grown, kids, coin, income, rent, ..Pass::from(g, Kind { town: to, ..g.kind }, PassWhy::District) });
+                let street_of = |id: &DealId| if let Terms::Lease { what: Leased::Rooms { street, .. }, .. } = look.books.deal(*id).terms { look.land.streets.get(street) } else { None };
+                let homes: Vec<DealId> = g.leases.iter().copied().filter(|id| street_of(id).is_some_and(|s| s.town == to)).collect();
+                passes.push(Pass { grown, kids, coin, homes, income, rent, ..Pass::from(g, Kind { town: to, ..g.kind }, PassWhy::District) });
             }
             for p in passes {
                 self.pass(look, kit, p, tray);
@@ -591,6 +630,7 @@ impl People {
                 coin: Coin::NONE,
                 deals: Vec::new(),
                 houses: Vec::new(),
+                homes: Vec::new(),
                 income,
                 rent: 0.0,
                 why: PassWhy::MovedAway,

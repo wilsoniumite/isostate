@@ -147,7 +147,7 @@ impl Pack {
                 && match node.what {
                     NodeWhat::Town(_) => true,
                     NodeWhat::Quay(_) | NodeWhat::Station(_) | NodeWhat::Landing | NodeWhat::Edge | NodeWhat::Farmland(_) => meet[i] > 0,
-                    NodeWhat::Ford | NodeWhat::Junction | NodeWhat::Gate(_) => wet[i],
+                    NodeWhat::Ford | NodeWhat::Junction | NodeWhat::Village(_) | NodeWhat::Gate(_) => wet[i],
                 }
         };
         let stays: Vec<bool> = (0..n).map(stays).collect();
@@ -228,7 +228,7 @@ impl Pack {
         let mut at_home: Vec<(u32, u32, f32)> = Vec::new();
         for (c, corner) in self.corners.iter().enumerate() {
             let node = &w.nodes[corner.node];
-            if matches!(node.what, NodeWhat::Junction | NodeWhat::Gate(_)) { continue; }
+            if matches!(node.what, NodeWhat::Junction | NodeWhat::Village(_) | NodeWhat::Gate(_)) { continue; }
             let Some((spot, along)) = homes.get(corner.node.index()).copied().flatten() else { continue };
             at_home.push((c as u32, spot, along));
             let been = &mut self.ground[spot as usize];

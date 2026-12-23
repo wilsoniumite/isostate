@@ -3,7 +3,7 @@
 use crate::homes::Home;
 use crate::worth::Curve;
 use base::*;
-use board::Market;
+use board::{LivesOn, Market};
 use land::{Houses, StreetPlan};
 use serde::{Deserialize, Serialize};
 
@@ -46,6 +46,10 @@ pub(crate) struct Town {
     /// Ground near by that could be let: tract, and pounds a room a year saved there.
     pub offers: Vec<(TractId, f32)>,
     pub looked: Option<Day>,
+    /// Kilometres by road from its villages, and journeys to market a year for each who lives
+    /// there.
+    pub way_km: f32,
+    pub trips: f32,
 
     // Rooms, those in its villages counted in
     pub lets: Vec<Let>,
@@ -58,7 +62,11 @@ pub(crate) struct Town {
     /// Everybody who belongs to it, and how many of them live in its villages.
     pub people: u32,
     pub country: u32,
-    /// Share of everybody whose rooms are in the town's own streets.
+    /// Of those who live in each way, in the order of `LivesOn`, the share whose rooms are out
+    /// in the villages. They are counted on every market day for rooms; until the first there is
+    /// only a guess of how many of everybody live in the town.
+    pub out: [f32; 6],
+    pub counted: bool,
     pub inside: f32,
     /// The most who ever belonged to it, and when.
     pub most: (u32, Day),
@@ -74,12 +82,23 @@ impl Town {
             streets: Vec::new(), tracts: Vec::new(), area_m2: 0,
             poles: vec![Pole { at, share: 1.0 }], pace: [1.0; SECTORS], a_km: 0.0, homes: Vec::new(), curve: Curve::default(),
             usual_warm: 0.0, usual_saves: 0.0,
-            offers: Vec::new(), looked: None,
+            offers: Vec::new(), looked: None, way_km: 0.0, trips: 0.0,
             lets: Vec::new(), rooms: 0.0, empty: 0.0, built_m2: 0, streets_m: 0.0,
-            people: 0, country: 0, inside: 0.0, most: (0, day), poor_since: None,
+            people: 0, country: 0, out: [0.0; 6], counted: false, inside: 0.0, most: (0, day), poor_since: None,
         }
     }
     pub fn stands(&self) -> bool { self.gone.is_none() }
+    /// The share of each kind of people who live in its villages. While nobody has counted,
+    /// farm people do first of all, and of the others as many as make up the number.
+    pub fn lives_out(&self, kinds: &[f64; 6]) -> [f32; 6] {
+        if self.counted { return self.out; }
+        let (all, land) = (kinds.iter().sum::<f64>(), kinds[LivesOn::Land as usize]);
+        let country = all * (1.0 - self.inside as f64);
+        let others = ((country - land).max(0.0) / (all - land).max(1.0)).min(1.0) as f32;
+        let mut out = [others; 6];
+        out[LivesOn::Land as usize] = if land > 0.0 { (country / land).min(1.0) as f32 } else { 1.0 };
+        out
+    }
     /// Those who live in the town itself.
     pub fn own(&self) -> u32 { self.people.saturating_sub(self.country) }
     /// Is a spot so far from the last houses that whoever works there lives there too?
@@ -105,6 +124,11 @@ pub(crate) struct Village {
     /// Its lanes, in the order of their ids. While it holds a market they are the town's.
     pub streets: Vec<StreetId>,
     pub people: u32,
+    /// What a market here would save and what it would take, in hours a year, as it was found
+    /// when the village last asked itself; and whether carts have a place to stop here yet.
+    pub saves: f32,
+    pub keep: f32,
+    pub on_the_ways: bool,
 }
 
 impl Village {

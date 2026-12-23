@@ -40,7 +40,7 @@ pub(crate) fn edit(me: &mut Towns, look: &Look, edit: &EditWhat, tray: &mut Tray
             let what = markets::least(draws.next_km, look.givens);
             let mut comes = draws.comes;
             if comes.is_empty() { comes.push(tract); }
-            let id = me.raise(look, Site { village, what, cause: Cause::ByHand, comes }, tray);
+            let id = me.raise(look, &today, Site { village, what, cause: Cause::ByHand, comes }, tray);
             tray.tell(by_hand(look, vec![Thing::Town(id)], Some(*at), Said::new("towns.by_hand.founded").with(Arg::Town(id))));
             true
         }
@@ -53,6 +53,17 @@ pub(crate) fn edit(me: &mut Towns, look: &Look, edit: &EditWhat, tray: &mut Tray
                 // It keeps the name when its market has gone.
                 me.towns[*id].name = name.trim().to_string();
                 me.villages[village].name = name.trim().to_string();
+            }
+            true
+        }
+        EditWhat::Rename { thing: Thing::Village(id), name } => {
+            let Some(v) = me.villages.get(*id) else { return false };
+            if let Some(t) = v.market { return crate::edit::edit(me, look, &EditWhat::Rename { thing: Thing::Town(t), name: name.clone() }, tray); }
+            let new = name.trim().to_string();
+            if new.is_empty() || me.villages.iter().any(|(v, x)| v != *id && x.name == new) {
+                tray.tell(by_hand(look, vec![Thing::Village(*id)], None, Said::new("towns.by_hand.name_taken").with(Arg::Name(name.clone()))));
+            } else {
+                me.villages[*id].name = new;
             }
             true
         }

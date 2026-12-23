@@ -6,6 +6,7 @@ use crate::Towns;
 use crate::given::*;
 use crate::ground;
 use crate::homes::{self, Home, Sky};
+use crate::markets;
 use crate::memory::*;
 use crate::today::Today;
 use crate::worth::{self, Curve};
@@ -32,6 +33,8 @@ pub(crate) struct Round {
     built_m2: i64,
     streets_m: f32,
     harbour: bool,
+    /// Kilometres from its villages and journeys to market a head, if anybody lives there.
+    way: Option<(f32, f32)>,
     gone: Vec<StreetId>,
 }
 
@@ -202,8 +205,25 @@ pub(crate) fn look_round(me: &Towns, look: &Look, today: &Today, id: TownId) -> 
         built_m2: streets.iter().filter(|s| !s.country).map(|s| s.plots).sum::<f64>() as i64,
         streets_m: streets.iter().filter(|s| !s.country).map(|s| s.long_m).sum::<f64>() as f32,
         harbour: crate::place::has_landing(land, t.at),
+        way: way(me, look, today, id),
         gone,
     })
+}
+
+/// How far its country people have to market by road, and how often they go, each counted once.
+fn way(me: &Towns, look: &Look, today: &Today, id: TownId) -> Option<(f32, f32)> {
+    let c = ground::carting(me, look);
+    let goes = markets::goes(look.givens);
+    let (mut heads, mut far, mut trips) = (0.0f64, 0.0f64, 0.0f64);
+    for tract in &me.towns[id].tracts {
+        let Some(live) = today.live.get(*tract).map(|l| l.map(f64::from)).filter(|l| l[0] + l[1] > 0.0) else { continue };
+        // Whoever has no way there within reach goes nowhere, and is not counted.
+        let Some((km, _)) = ground::way_to(me, look, today, &c, *tract, |t| t == id) else { continue };
+        heads += live[0] + live[1];
+        far += (live[0] + live[1]) * km;
+        trips += live[0] * goes[0].trips + live[1] * goes[1].trips;
+    }
+    (heads > 0.0).then(|| ((far / heads) as f32, (trips / heads) as f32))
 }
 
 /// Houses whose owners have died out and left them to nobody go to those of the town who
@@ -249,6 +269,7 @@ impl Towns {
         t.built_m2 = r.built_m2;
         t.streets_m = r.streets_m;
         t.harbour = r.harbour;
+        if let Some(w) = r.way { (t.way_km, t.trips) = w; }
         t.looked = Some(look.day);
     }
 }

@@ -199,6 +199,7 @@ fn heads(what: What) -> Option<(&'static str, u64)> {
 pub(crate) fn arg_of(thing: Thing) -> Option<Arg> {
     Some(match thing {
         Thing::Town(x) => Arg::Town(x),
+        Thing::Village(x) => Arg::Village(x),
         Thing::Tract(x) => Arg::Tract(x),
         Thing::Site(x) => Arg::Site(x),
         Thing::Link(x) => Arg::Link(x),

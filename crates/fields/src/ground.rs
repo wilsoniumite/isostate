@@ -369,7 +369,12 @@ pub(crate) fn split(f: &mut Fields, look: &Look, tract: TractId, into: &[TractId
 /// Its ground changes hands, and its share of the old farms' coin and stores goes along.
 pub(crate) fn district(f: &mut Fields, look: &Look, tract: TractId, to: TownId, tray: &mut Tray) {
     let i = tract.index();
-    if i >= f.farms.len() || f.farms[i].gone || !f.towns.get(to.index()).is_some_and(|t| t.alive) { return; }
+    if i >= f.farms.len() || !f.towns.get(to.index()).is_some_and(|t| t.alive) { return; }
+    if f.farms[i].gone {
+        // Cut in two since somebody spoke of it: each piece goes there.
+        for child in heirs(look, tract).into_iter().filter(|c| *c != i) { district(f, look, TractId(child as u32), to, tray); }
+        return;
+    }
     let was = f.town_of[i];
     if was == to.0 { return; }
     f.town_of[i] = to.0;

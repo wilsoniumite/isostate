@@ -110,7 +110,8 @@ fn works(all: &Works, look: &Look, id: WorksId) -> Option<Vec<Block>> {
         out.push(Block::Fact(Fact {
             term: Word::new("works.water"),
             value: Value::Number(kw as f64, Unit::Kilowatts),
-            parts: vec![(Word::new("works.water_all"), m.kw as f64), (Word::new("works.water_taken"), m.taken_kw as f64)],
+            // The small mills of the villages stand on many stretches.
+            parts: if w.has_ground() { vec![(Word::new("works.water_all"), m.kw as f64), (Word::new("works.water_taken"), m.taken_kw as f64)] } else { Vec::new() },
             measure: None,
         }));
     }

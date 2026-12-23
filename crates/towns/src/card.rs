@@ -5,13 +5,16 @@ use crate::given::*;
 use crate::homes;
 use crate::today::Today;
 use base::*;
-use board::{Block, Card, Fact, Look, Thing, Value};
-use land::StreetPlan;
+use crate::ground;
+use crate::villages;
+use board::{Block, Card, Fact, Look, Market, Thing, Value};
+use land::{SiteUse, StreetPlan};
 use std::collections::BTreeMap;
 
 pub(crate) fn card(me: &Towns, look: &Look, thing: Thing) -> Option<Card> {
     let blocks = match thing {
         Thing::Town(id) => town(me, look, id)?,
+        Thing::Village(id) => village(me, look, id)?,
         Thing::Street(id) => street(me, look, id)?,
         _ => return None,
     };
@@ -116,6 +119,103 @@ fn town(me: &Towns, look: &Look, id: TownId) -> Option<Vec<Block>> {
     Some(out)
 }
 
+/// A village: who lives there, where they sell and what the way costs them, what stands there,
+/// and why it has no market.
+fn village(me: &Towns, look: &Look, id: VillageId) -> Option<Vec<Block>> {
+    let v = me.villages.get(id)?;
+    let town = me.sells.get(v.tract).copied().flatten().filter(|t| me.towns.get(*t).is_some_and(|t| t.stands()));
+    let mut out = vec![Block::Heading("towns.card.village".into())];
+    if let Some(d) = v.gone { out.push(number("towns.card.village.gone", d.year() as f64, Unit::Year)); }
+    if let Some(m) = v.market {
+        // It has one. Everything else is said on the card of the town.
+        out.push(fact("towns.card.village.market", Value::Thing(Thing::Town(m))));
+        out.push(Block::Story);
+        return Some(out);
+    }
+    out.push(number("towns.card.village.people", v.people as f64, Unit::Count));
+    if v.began.year() > calendar::FIRST_YEAR { out.push(number("towns.card.village.began", v.began.year() as f64, Unit::Year)); }
+
+    let today = Today::of(me, look);
+    if let Some(town) = town {
+        out.push(fact("towns.card.village.sells", Value::Thing(Thing::Town(town))));
+        let c = ground::carting(me, look);
+        if let Some((km, _)) = ground::way_to(me, look, &today, &c, v.tract, |t| t == town) { out.push(number("towns.card.village.way", km, Unit::Kilometres)); }
+        // What the carrier asks for a tonne over the mean of the way, and what it is by weight.
+        if let Some(a_tonne) = look.board.carters.get(town).map(|c| c.tonne as f64).filter(|t| *t > 0.0) {
+            let round = me.towns[town].way_km as f64;
+            let km = ground::way_to(me, look, &today, &c, v.tract, |t| t == town).map_or(round, |w| w.0);
+            out.push(number("towns.card.village.tonne", if round > 0.0 { a_tonne * km / round } else { a_tonne }, Unit::Pounds));
+        }
+    }
+
+    // Why is there no market here? One line that can be watched year by year.
+    if let Some(r) = villages::reckon(me, look, &today, id) {
+        out.push(Block::Heading("towns.card.village.why".into()));
+        let shut = me.shut.iter().any(|s| s.far(v.at) < villages::SHUT_M);
+        let word = match (r.pays(), shut, r.what) {
+            (_, true, _) => "towns.card.village.market.shut",
+            (true, _, _) if v.people == 0 => "towns.card.village.market.nobody",
+            (true, _, _) => "towns.card.village.market.soon",
+            (false, _, Market::Town) => "towns.card.village.market.not_yet",
+            (false, _, Market::Post) => "towns.card.village.market.no_post",
+        };
+        let hours = |n: f64| Arg::Number(rounded(n), Unit::Count);
+        out.push(fact("towns.card.village.no_market", Value::Said(Said::new(word).with(hours(r.draws.saved)).with(hours(r.keep)))));
+        // Whoever has it nearer here than to the market of today would come.
+        let comes = |tract: &TractId| (look.land.tracts[*tract].area_m2 as f64 / 1.0e6, today.live.get(*tract).map_or(0.0, |l| (l[0] + l[1]) as f64));
+        let (km2, people) = r.draws.comes.iter().map(comes).fold((0.0, 0.0), |s, x| (s.0 + x.0, s.1 + x.1));
+        out.push(Block::Fact(Fact {
+            term: "towns.card.village.would_come".into(),
+            value: Value::Number(rounded(people), Unit::Count),
+            parts: vec![("towns.card.village.at_the_door".into(), rounded(r.draws.at_the_door))],
+            measure: None,
+        }));
+        out.push(number("towns.card.village.land", km2, Unit::SquareKm));
+    }
+
+    out.push(Block::Heading("towns.card.houses".into()));
+    let mut kinds: BTreeMap<BuildId, f64> = BTreeMap::new();
+    let (mut rooms, mut let_out, mut houses) = (0.0f64, 0.0f64, 0u32);
+    for id in &v.streets {
+        let (Some(a), Some(s)) = (me.streets.get(*id).and_then(|a| a.as_ref()), look.land.streets.get(*id).filter(|s| s.gone.is_none())) else { continue };
+        rooms += a.rooms as f64;
+        let_out += a.let_out as f64;
+        for h in &s.houses {
+            houses += h.count;
+            *kinds.entry(h.build).or_default() += h.count as f64;
+        }
+    }
+    out.push(number("towns.card.village.houses", houses as f64, Unit::Count));
+    if rooms > 0.0 { out.push(number("towns.card.empty", (1.0 - let_out / rooms).max(0.0), Unit::Share)); }
+    if kinds.len() > 1 { out.push(Block::Shares { term: "towns.card.by_kind".into(), parts: kinds.into_iter().map(|(b, n)| (Said::new("towns.card.build").with(Arg::Build(b)), n)).collect() }); }
+    let lanes: Vec<(Thing, Option<Said>)> = v.streets.iter().filter(|s| look.land.streets.get(**s).is_some_and(|s| s.gone.is_none())).take(6).map(|s| (Thing::Street(*s), None)).collect();
+    out.push(Block::Links { term: "towns.card.village.lanes".into(), to: lanes });
+
+    // What stands there beside the houses: its church, a mill, a pit.
+    let near = |at: Spot| at.far(v.at) < VILLAGE_M;
+    let mut stands: Vec<(Thing, Option<Said>)> = Vec::new();
+    for s in today.sited.iter().filter(|s| near(s.gate)).take(6) {
+        stands.push((Thing::Works(s.works), Some(Said::new("towns.card.village.hands").with(Arg::Number(s.hands as f64, Unit::Count)))));
+    }
+    for s in look.land.sites_in(&base::geo::Bounds::of(&[v.at]).grown(VILLAGE_M), look.day) {
+        let site = &look.land.sites[s];
+        if matches!(site.what, SiteUse::Public(_)) && near(site.gate) { stands.push((Thing::Site(s), None)); }
+    }
+    if !stands.is_empty() { out.push(Block::Links { term: "towns.card.village.stands".into(), to: stands }); }
+    out.push(Block::Story);
+    Some(out)
+}
+
+/// So far from the middle of a village somebody still says that it stands in it.
+const VILLAGE_M: f64 = 900.0;
+
+/// To two figures: a sum with a guess in it says no more than that.
+fn rounded(n: f64) -> f64 {
+    if n <= 0.0 { return 0.0; }
+    let step = maths::pow(10.0, (maths::ln(n) / maths::ln(10.0)).floor() - 1.0);
+    (n / step).round() * step
+}
+
 fn rooms_said(n: f64) -> Said { Said::new("towns.card.so_many_rooms").with(Arg::Number(n, Unit::Count)) }
 
 fn thing_of(who: Party) -> Option<Thing> {
@@ -148,6 +248,7 @@ fn street(me: &Towns, look: &Look, id: StreetId) -> Option<Vec<Block>> {
     let a = me.streets.get(id)?.as_ref()?;
     let t = me.towns.get(a.town)?;
     let mut out = vec![Block::Heading("towns.card.street".into())];
+    if let Some(v) = a.village { out.push(fact("towns.card.of_village", Value::Thing(Thing::Village(v)))); }
     out.push(fact("towns.card.town", Value::Thing(Thing::Town(a.town))));
     out.push(fact("towns.card.plan", Value::Said(Said::new(plan_word(s.plan)))));
     out.push(number("towns.card.laid", s.laid.year() as f64, Unit::Year));
