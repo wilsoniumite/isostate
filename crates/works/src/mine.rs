@@ -118,7 +118,7 @@ pub fn follow(w: &mut Workplace, dug: &Workings, look: &Look) {
     for line in &mut w.lines {
         let r = &look.facts.recipes[line.recipe];
         if r.digs != Some(ore) { continue; }
-        if now.depth_m as f64 > cost::winds_to(look, w.town, line.build) {
+        if !cost::winds_on(look, w.town, line.build, old.depth_m as f64, now.depth_m as f64) {
             stop(line, look);
             continue;
         }
@@ -153,7 +153,7 @@ pub fn too_deep(w: &Workplace, dug: &Workings, look: &Look) -> bool {
     let Some(lode) = w.lode else { return false };
     let ore = look.land.beds[lode.bed].bed.ore;
     let digs = |l: &Line| look.facts.recipes[l.recipe].digs == Some(ore);
-    let serves = |l: &Line| suits(&look.facts.recipes[l.recipe], lode.depth_m as f64, lode.grade as f64) && lode.depth_m as f64 <= cost::winds_to(look, w.town, l.build);
+    let serves = |l: &Line| suits(&look.facts.recipes[l.recipe], lode.depth_m as f64, lode.grade as f64) && cost::winds_on(look, w.town, l.build, lode.depth_m as f64, lode.depth_m as f64);
     !is_spent(w, dug, look) && w.lines.iter().any(digs) && !w.lines.iter().any(|l| digs(l) && serves(l))
 }
 

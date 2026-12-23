@@ -375,17 +375,28 @@ pub fn build_by(look: &Look, town: TownId, build: BuildId, size: f64, patience: 
 pub fn shaft(look: &Look, town: TownId, build: BuildId, size: f64, deep_m: f64) -> Option<Bill> {
     with(look, town, |t| bill::shaft(t, build, size, deep_m))
 }
-/// How deep anybody in a town could wind with the ropes that are known and to be had there. A rope hangs by its
-/// own strength, and past a certain depth it can only just hold itself; which depth that is
-/// follows from what it is made of. No end for what has no rope.
-pub fn winds_to(look: &Look, town: TownId, build: BuildId) -> f64 {
+/// How deep whoever begins a mine in a town could wind, with the ropes that are known and to be had
+/// there. A rope hangs by its own strength, and past a certain depth it can only just hold itself;
+/// which depth that is follows from what it is made of. No end for what has no rope.
+pub fn winds_to(look: &Look, town: TownId, build: BuildId) -> f64 { winds(look, town, build, None) }
+/// Can a mine that winds from one depth go on from another? It has a rope. Nobody sends the hands
+/// home because the ropewalk has none to sell this month. Which rope it is nobody has written down:
+/// it is taken to be the weakest of those known that reaches where it winds from today. Only where
+/// the ore goes deeper than that one bears does it take a better, and that has to be had.
+pub fn winds_on(look: &Look, town: TownId, build: BuildId, from_m: f64, to_m: f64) -> bool { to_m <= winds(look, town, build, Some(from_m)) }
+fn winds(look: &Look, town: TownId, build: BuildId, from_m: Option<f64>) -> f64 {
     let Some(b) = look.facts.builds.get(build).filter(|b| b.mine.is_some_and(|m| m.worked == facts::Worked::Shaft)) else { return f64::INFINITY };
-    let known = |w: &&PartWay| w.knows.iter().all(|i| look.board.knows(town, *i)) && w.goods.iter().all(|(g, _)| is_to_be_had(look, town, *g));
     let bears = |w: &PartWay| {
         let m = look.facts.materials.get(w.material?)?;
         Some(m.pull * 1.0e6 / (m.density * EARTH_PULL * look.facts.gravity.max(0.01)) * look.given(&given::ROPE_BEARS))
     };
-    b.parts.iter().filter(|p| p.name.contains("rope")).map(|p| p.ways.iter().filter(known).filter_map(bears).fold(0.0, f64::max)).fold(f64::INFINITY, f64::min)
+    let reach = |p: &BuildPart| {
+        let known: Vec<(f64, &PartWay)> = p.ways.iter().filter(|w| w.knows.iter().all(|i| look.board.knows(town, *i))).filter_map(|w| Some((bears(w)?, w))).collect();
+        let has = from_m.and_then(|from| known.iter().map(|w| w.0).filter(|m| *m >= from).min_by(f64::total_cmp));
+        let new = known.iter().filter(|(_, w)| w.goods.iter().all(|(g, _)| is_to_be_had(look, town, *g))).map(|w| w.0).fold(0.0, f64::max);
+        has.unwrap_or(0.0).max(new)
+    };
+    b.parts.iter().filter(|p| p.name.contains("rope")).map(reach).fold(f64::INFINITY, f64::min)
 }
 /// Newtons a kilogram.
 const EARTH_PULL: f64 = 9.81;
