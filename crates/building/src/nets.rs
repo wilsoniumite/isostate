@@ -382,6 +382,12 @@ impl Building {
         });
         let first = self.nets[i].metres <= 0.0;
         if first { self.nets[i].since = look.day; }
+        // One that the player laid for a firm: what it costs, shared among those who may be joined.
+        let owner = self.nets[i].owner;
+        if self.nets[i].a_home_m <= 0.0 && !matches!(owner, Party::Council(_) | Party::State | Party::Hand | Party::Nobody) {
+            let homes: f64 = fronts.iter().filter(|f| streets.contains(&f.id)).map(|f| f.homes).sum();
+            self.nets[i].a_home_m = (metres / (homes * look.given(&given::NET_JOIN)).max(1.0)) as f32;
+        }
         let n = &mut self.nets[i];
         n.metres += metres;
         n.streets.extend(streets);
