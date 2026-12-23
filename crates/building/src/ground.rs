@@ -258,7 +258,7 @@ impl Project {
     }
 
     /// One answer to the stakes. What follows from all of them is for [`Project::all_heard`].
-    pub fn staked(&mut self, look: &Look, tray: &mut Tray, i: usize, answer: &Result<GroundDone, Refused>) {
+    pub fn staked(&mut self, tray: &mut Tray, i: usize, answer: &Result<GroundDone, Refused>) {
         if self.phase != Phase::Staking {
             // An answer that came after the place was given up: give the ground back.
             if let Ok(GroundDone::Site(site)) = answer {
@@ -274,10 +274,7 @@ impl Project {
                 return;
             }
             Ok(_) => return,
-            Err(Refused::Stands(id)) => {
-                if std::env::var("DBG").is_ok() { eprintln!("DBG P{} stake {i} of {} refused by {id:?} {:?}, gate {:?}", self.id.0, self.stakes.len(), look.land.sites.get(*id).map(|s| (s.what, s.holder, s.edge.area_m2() as i64, s.edge.middle().m())), self.stakes.get(i).map(|s| s.gate.m())); }
-                "building.why.taken"
-            }
+            Err(Refused::Stands(_)) => "building.why.taken",
             Err(Refused::UnderWater) => "building.why.under_water",
             Err(_) => "building.why.no_ground",
         };
@@ -320,7 +317,6 @@ impl Project {
     /// Its own stakes come out first, and that takes until tonight. Were it to look today, it would
     /// find its own quay in its way, which nobody sells.
     fn look_elsewhere(&mut self, look: &Look, tray: &mut Tray, why: Said) {
-        if std::env::var("DBG").is_ok() && self.plan.cost.to_f64() > 3000.0 { eprintln!("DBG {} P{} looks elsewhere {why:?} tries {}", look.day.0, self.id.0, self.ground.tries); }
         self.give_back(look, tray);
         self.ground.tries += 1;
         self.ground.cleared = false;

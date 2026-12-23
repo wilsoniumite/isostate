@@ -316,11 +316,15 @@ pub const BESIDE_M: f64 = 600.0;
 
 /// So many places for a station or a quay are tried before a line is given up.
 const QUAYS: i64 = 4;
+/// And each so far from the one before.
+const SHUNS_M: f64 = 300.0;
 
 /// Other places for whatever stands at the ends of a line, and the line between them. Without a
-/// line only the places. False when no line leads from the one to the other.
-fn ends_again(look: &Look, p: &mut Project, tries: i64) -> bool {
+/// line only the places. False when no line leads from the one to the other. It keeps away from
+/// where it was tried in vain.
+fn ends_again(look: &Look, p: &mut Project, tries: i64, shuns: &[Spot]) -> bool {
     let named = Named::of(look.facts);
+    let is_canal = matches!(&p.plan.what, ProjectWhat::Way { line, .. } if look.facts.way_kinds.get(line.kind).is_some_and(|k| k.medium == Medium::Canal));
     // First whatever stands beside it, since rails end at the gate of their station.
     let luck = look.luck(p.key, "which plot for a station").nth(tries);
     let beside = p.plan.plot.as_ref().map(|m| m.gate);
@@ -332,10 +336,13 @@ fn ends_again(look: &Look, p: &mut Project, tries: i64) -> bool {
         // yard, stands beside it and not where it was to stand before.
         let first = a.end.and_then(|e| gates.get(e as usize).copied().flatten());
         if let Some(b) = look.facts.builds.get(a.build) {
-            let water = named.is_harbour(a.build);
+            // The quay of a canal brings its own water.
+            let water = named.is_harbour(a.build) && !is_canal;
             let near = first.or(beside).unwrap_or(a.plot.edge.middle());
             let within = if first.is_some() { BESIDE_M } else { 1500.0 };
-            match cheapest(plots(look, a.town, b, a.size, near, within, water, None, p.plan.for_whom, luck.nth(i as i64))) {
+            let all = plots(look, a.town, b, a.size, near, within, water, None, p.plan.for_whom, luck.nth(i as i64));
+            let new = all.iter().filter(|(_, p)| !shuns.iter().any(|s| s.far(p.gate) < SHUNS_M)).cloned().collect::<Vec<_>>();
+            match cheapest(if new.is_empty() { all } else { new }) {
                 Some(plot) => a.plot = plot,
                 // Room for the platforms and none for the goods yard: then without it, unless
                 // its old place is near enough.
@@ -367,9 +374,7 @@ fn ends_again(look: &Look, p: &mut Project, tries: i64) -> bool {
             known: roads::known_builds(look, p.town),
         };
         let seen = cost::Prices::new(*look, p.town);
-        let new = look.ways.find_line(look.land, look.facts, &ask, &seen);
-        if std::env::var("DBG").is_ok() { eprintln!("DBG {} P{} again: line {:?} most {:.0}", look.day.0, p.id.0, new.as_ref().map(|n| (n.length_m, n.guess)), ask.most); }
-        let Some(new) = new else { return false };
+        let Some(new) = look.ways.find_line(look.land, look.facts, &ask, &seen) else { return false };
         p.plan.what = ProjectWhat::Way { lanes: *lanes, ends, line: Box::new(new) };
     }
     true
@@ -397,15 +402,17 @@ pub fn find_place_again(look: &Look, p: &mut Project) -> bool {
     // A quay can be put where no canal gets to. Whoever finds that out looks for another quay, and
     // does not give up the canal.
     let had = p.also.clone();
-    if !(0..QUAYS).any(|n| {
+    let mut shuns: Vec<Spot> = Vec::new();
+    let found = (0..QUAYS).any(|n| {
         p.also = had.clone();
-        ends_again(look, p, tries + n * 100)
-    }) { return false; }
+        let there = ends_again(look, p, tries + n * 100, &shuns);
+        shuns.extend(p.also.iter().filter(|a| a.end.is_some()).map(|a| a.plot.gate));
+        there
+    });
+    if !found { return false; }
 
     let Some((stakes, floods, works)) = lay_out(look, &p.plan, &p.also) else { return false };
-    let asked = asks(look, &p.plan, &works);
-    if std::env::var("DBG").is_ok() && asked.is_none() { eprintln!("DBG {} P{} nobody sells: {:?}", look.day.0, p.id.0, works.iter().flat_map(|w| &w.clears).filter_map(|c| if let land::Clears::Site(s) = c { look.land.sites.get(*s).map(|x| (*s, x.what, x.holder)) } else { None }).collect::<Vec<_>>()); }
-    let Some((pays, court)) = asked else { return false };
+    let Some((pays, court)) = asks(look, &p.plan, &works) else { return false };
     p.stakes = stakes;
     p.floods = floods;
     // A court that has let a line through lets it swerve a little.

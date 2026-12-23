@@ -103,7 +103,7 @@ impl Building {
             let Party::Project(id) = who else { continue };
             let Some(p) = self.project_mut(*id) else { continue };
             if *which >= tag::STAKE {
-                p.staked(look, tray, (*which - tag::STAKE) as usize, answer);
+                p.staked(tray, (*which - tag::STAKE) as usize, answer);
             } else if *which == tag::STREET {
                 p.street_laid(answer);
             } else {

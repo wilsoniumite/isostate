@@ -16,12 +16,16 @@ impl Building {
         let new = (there..all).map(ProjectId::new);
         let changed = self.live.iter().filter(|p| p.fresh).map(|p| p.id).chain(self.fresh.iter().copied()).filter(|id| id.index() < there);
         for id in new.chain(changed) {
-            if let Some(line) = self.line_of(night, id) { board.projects[id] = line; }
+            if let Some(line) = self.line_of(night, board, id) { board.projects[id] = line; }
         }
     }
 
-    fn line_of(&self, night: &Night, id: ProjectId) -> Option<ProjectLine> {
-        if let Some(p) = self.project(id) { return Some(of_project(night, p)); }
+    fn line_of(&self, night: &Night, board: &Board, id: ProjectId) -> Option<ProjectLine> {
+        if let Some(p) = self.project(id) { 
+            // Under a law on the working day it takes more hands for the same hours.
+            let law = board.effects.to(Some(p.town), "law.day_hours", None);
+            return Some(of_project(night, p, cost::day_by_law(night.givens, law)));
+        }
         if let Some(a) = self.past.get(&id) { return Some(a.line()); }
         if let Some(c) = self.companies.iter().find(|c| c.id == id) { return Some(of_company(c)); }
         self.menders.iter().find(|m| m.id == id).map(of_menders)
@@ -46,7 +50,7 @@ fn blank() -> ProjectLine {
     }
 }
 
-fn of_project(night: &Night, p: &Project) -> ProjectLine {
+fn of_project(night: &Night, p: &Project, day_h: f64) -> ProjectLine {
     let hours: f64 = p.jobs.iter().map(|j| j.a_day).sum();
     // Nobody can say when a court is done or a lender found; a plan is taken to need a
     // quarter of a year before its first spade.
@@ -62,7 +66,7 @@ fn of_project(night: &Night, p: &Project) -> ProjectLine {
         share_done: p.share_done() as f32,
         bill: Coin::from_f64(p.bill),
         a_year: p.plan.a_year,
-        hands: (hours / cost::usual_day(night.givens).max(1.0)) as f32,
+        hands: (hours / day_h.max(1.0)) as f32,
         state: p.state(),
     }
 }

@@ -651,7 +651,6 @@ impl Project {
         } else {
             Said::new("building.stopped.no_hands")
         };
-        if std::env::var("DBG").is_ok() && self.bill > 3000.0 { eprintln!("DBG {} P{} stops {:?}: coin {coin:.0} takes2 {:.0} rest {:.0} debts/wk {:.0} owes {:.0} wages/wk {:.0} allows {:?} weeks left {:.1} for {:?} theirs {:.0} hours {:?} jobs {}", look.day.0, self.id.0, why.word, self.takes(look, 2.0), self.still_to_pay(look), self.debts, self.debts(look), self.wages_a_week(), self.yard_allows(look, 1.5), self.weeks_left(), self.plan.for_whom, look.books.can_pay(self.plan.purse).to_f64(), self.hours_soon(1.5).iter().map(|(t, h)| (look.facts.trades[*t].name.clone(), *h as i64)).collect::<Vec<_>>(), self.jobs.len()); }
         self.stop(look, tray, why);
     }
 
