@@ -48,6 +48,9 @@ pub struct Lay {
     /// What the player has changed of the givens by which all this was worked out.
     given: Vec<(String, f64)>,
 
+    /// Which river each tract drains to, and how the rivers run into one another.
+    pub drains: crate::rivers::Drains,
+
     // By tract
     pub place: Vec<Place>,
     /// Tracts of open water with fish in them.
@@ -215,6 +218,8 @@ impl Lay {
         let crops = tract * self.crops.len()..(tract + 1) * self.crops.len();
         self.fits[crops.clone()].copy_from_slice(&fits);
         self.days[crops].copy_from_slice(&days);
+        // What lies behind a lake drains into it now.
+        self.drains = Default::default();
     }
 
     pub fn crop_at(&self, tract: usize, crop: usize) -> ([u8; 2], [u16; 2]) {

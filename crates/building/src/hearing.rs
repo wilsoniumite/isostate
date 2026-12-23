@@ -7,7 +7,7 @@ use crate::joins::Place;
 use crate::menders::Minded;
 use crate::names::Named;
 use crate::project::{Over, Phase, Project, tag};
-use crate::{Building, Net, SELF, begin, built_call, given, links, prices, roads};
+use crate::{Building, SELF, begin, built_call, given, links, prices, roads};
 use base::*;
 use board::{Call, Done, EditWhat, Happening, Look, Plan, ProjectState, ProjectWhat, Thing, Tray, What};
 use books::{BookAct, BookDone, Terms, Why};
@@ -18,7 +18,10 @@ use ways::{LineAsk, NodeWhat, WayAct};
 impl Building {
     pub(crate) fn hear_call(&mut self, look: &Look, call: &Call, tray: &mut Tray) {
         match call {
-            Call::Build(plan) => { self.begin(look, (**plan).clone(), begin::Extra::default(), tray); }
+            Call::Build(plan) => {
+                let plan = self.find_streets(look, (**plan).clone());
+                self.begin(look, plan, begin::Extra::default(), tray);
+            }
             Call::Halt { project, how, why } => {
                 if let Some(p) = self.project_mut(*project) { p.halt(look, tray, *how, why.clone()); }
             }
@@ -258,7 +261,7 @@ impl Building {
             self.forget_link(*link);
             if look.ways.links.get(*link).and_then(|l| look.facts.way_kinds.get(l.kind)).is_some_and(|k| k.medium == Medium::Road) { self.join(look.day, Place::Node(*a), Place::Node(*b), 1.0); }
         }
-        if let ProjectWhat::Net { build, km } = &p.plan.what { self.nets.push(Net { town: p.town, build: *build, metres: *km as f64 * 1000.0, owner: p.plan.for_whom }); }
+        self.laid(look, &p, tray);
         self.reach_the_gate(look, &p);
 
         let told = match &p.plan.what {

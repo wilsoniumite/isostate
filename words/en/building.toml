@@ -121,3 +121,8 @@
 "building.stage.all" = "All of it"
 "building.stage.part" = "{0}"
 "building.stage.still_to_do" = "Still to do"
+"building.why.no_street" = "It lies before every door already"
+"building.net.pays" = "{0} before {1} more homes would bring {2} a year"
+"building.told.net_first" = "The first of it in {1}: {0}, in {2} streets, before the doors of {3} homes"
+"building.told.net_more" = "{0} in {1} goes on: {2} streets now, {3} homes"
+"building.told.net_lost" = "{0} in {1} is good for nothing any more"

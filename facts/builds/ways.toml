@@ -756,6 +756,46 @@ mark = "unchecked"
 source = "From memory: glazed pipe 30 centimetres wide, two metres down, and to every twelve metres of it one of the brick sewer it runs into. The trench is in the hours."
 
 [[build]]
+key = "street_wire_metre"
+kind = "way_piece"
+size_is = "one metre"
+parts = [
+  { key = "poles", goods = { timber = 0.012 }, grows = "volume", years = 40 },
+  { key = "wires and insulators", goods = { copper_wire = 0.00055, pottery = 0.00012 }, grows = "volume", years = 40 },
+]
+hours = { hauling = 0.35, tending = 0.45, judging = 0.03 }
+craft = "fitter"
+floor_m2 = 0.05
+yard_m2 = 0
+steepest = 0.6
+weighs_t_m2 = 1
+months = 0.01
+sizes = [1, 100000]
+knows = ["power_station"]
+mark = "unchecked"
+source = "From memory: a pole of 0.4 cubic metres every 35 metres, and four copper wires of 16 square millimetres, 0.14 kilograms a metre each. Wires in the ground cost three times as much and last longer."
+
+[[build]]
+key = "telephone_line_metre"
+kind = "way_piece"
+size_is = "one metre"
+parts = [
+  { key = "poles", goods = { timber = 0.007 }, grows = "volume", years = 35 },
+  { key = "wires", goods = { copper_wire = 0.00026, pottery = 0.00006 }, grows = "volume", years = 30 },
+]
+hours = { hauling = 0.22, tending = 0.35, judging = 0.02 }
+craft = "fitter"
+floor_m2 = 0.04
+yard_m2 = 0
+steepest = 0.6
+weighs_t_m2 = 1
+months = 0.01
+sizes = [1, 100000]
+knows = ["telephone"]
+mark = "unchecked"
+source = "From memory: lighter poles than for current, and the wires of some ten subscribers over each metre, two of a millimetre and a half to each."
+
+[[build]]
 key = "power_line_metre"
 kind = "way_piece"
 size_is = "one metre"

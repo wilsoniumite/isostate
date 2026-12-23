@@ -56,6 +56,7 @@ mod open;
 mod owners;
 mod plot;
 mod prices;
+mod rivers;
 mod sell;
 mod show;
 mod sky;
@@ -107,6 +108,12 @@ pub struct Fields {
     pub(crate) towns: Vec<TownFarm>,
     /// Cubic metres a second taken out for ditches, by reach.
     pub(crate) drawn: Vec<f32>,
+    /// What each stretch carries beside what it carries in the mean of a usual year, the last
+    /// days together; and which of them stand over their banks.
+    #[serde(default)]
+    pub(crate) runs: Vec<f32>,
+    #[serde(default)]
+    pub(crate) floods: Vec<board::FloodLine>,
     /// Tracts to be held against the land's book tomorrow, because a turn was refused.
     pub(crate) again: Vec<u32>,
     #[serde(skip)]
@@ -283,6 +290,7 @@ impl Part for Fields {
         ground::look_again(self, look, tray);
         let sky = sky::today(look, self.lay.skies.len());
         town::hands(self, look, tray);
+        rivers::day(self, look, &sky, tray);
         let sums = grow::day(self, look, &sky);
         town::barns(self, look, sums, tray);
         ground::turns(self, look, tray);

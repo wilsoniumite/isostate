@@ -25,8 +25,6 @@ pub(crate) struct Hall {
     /// When a purse was asked for.
     pub asked: Option<Day>,
     pub places: Vec<Place>,
-    /// Pipes under the streets, in metres.
-    pub nets: Vec<(BuildId, f64)>,
     pub chores: Vec<Chore>,
     pub hands: Vec<HandWant>,
     pub goods: Vec<GoodWant>,
@@ -350,7 +348,6 @@ impl Hall {
     pub fn at_work(&self, service: usize) -> f64 {
         self.places.iter().filter(|p| p.service as usize == service).map(|p| p.size * self.share_of(Doing::Place(p.site))).sum()
     }
-    pub fn net_m(&self, build: BuildId) -> f64 { self.nets.iter().filter(|n| n.0 == build).map(|n| n.1).sum() }
 
     /// Pounds a year that go to the menders for what it owns: by the bill of each house, or
     /// by what they really took, if that is more.

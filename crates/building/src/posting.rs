@@ -18,6 +18,8 @@ impl Building {
         for id in new.chain(changed) {
             if let Some(line) = self.line_of(night, id) { board.projects[id] = line; }
         }
+        board.nets.clear();
+        board.nets.extend(self.nets.iter().filter(|n| n.metres > 0.0).map(|n| n.line()));
     }
 
     fn line_of(&self, night: &Night, id: ProjectId) -> Option<ProjectLine> {
@@ -34,7 +36,7 @@ fn blank() -> ProjectLine {
         key: key_of("building"),
         for_whom: Party::Nobody,
         town: TownId(0),
-        what: ProjectWhat::Net { build: BuildId(0), km: 0.0 },
+        what: ProjectWhat::Net { build: BuildId(0), km: 0.0, streets: Vec::new() },
         site: None,
         since: Day::FIRST,
         ready: Day::FIRST,

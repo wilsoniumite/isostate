@@ -238,6 +238,7 @@ bulk_m3 = 1000
 travels = "pipe"
 serves = { warmth = 9, light = 2200 }
 needs_at_home = ["oil_gas_lamp"]
+laid_as = "gas_main_metre"
 common = 1830
 wikipedia = "Coal gas"
 burns = { mj = 17000, reaches_c = 1600, smoke = 0.05 }
@@ -253,6 +254,7 @@ bulk_m3 = 1000
 travels = "pipe"
 serves = { warmth = 28 }
 needs_at_home = ["radiators"]
+laid_as = "gas_main_metre"
 common = 1950
 wikipedia = "Natural gas"
 burns = { mj = 36000, reaches_c = 1650, smoke = 0.0 }
@@ -847,6 +849,7 @@ bulk_m3 = 0
 half_spoiled_days = 0.02
 travels = "wire"
 serves = { warmth = 3.4 }
+laid_as = "street_wire_metre"
 common = 1900
 wikipedia = "Electricity"
 burns = { mj = 3600, reaches_c = 1700, smoke = 0.0 }

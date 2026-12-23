@@ -73,6 +73,9 @@ base::givens! { pub GIVENS:
     NEW_YEARS = 8.0, "years", Chosen, "a guess";
     /// Years in which about two in three of those who can afford it have a pipe or a wire led in.
     JOINS_YEARS = 8.0, "years", Chosen, "from memory: British homes with electric light went from a third to two thirds within ten years about 1930";
+    /// Of its income, what the home in the middle would give for being joined to a pipe or a wire,
+    /// beside what comes through it.
+    JOINED_FOR = 0.015, "share", Chosen, "a guess: five days' pay a year, the rent of a meter and of the pipe to the door";
     /// Years in which homes give up a pipe or a wire that brings nothing.
     UNJOINS_YEARS = 3.0, "years", Chosen, "a guess";
 

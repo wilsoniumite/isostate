@@ -1045,6 +1045,7 @@ family = "service"
 measure = "month"
 half_spoiled_days = 0.05
 travels = "never"
+laid_as = "telephone_line_metre"
 common = 1900
 wikipedia = "Telecommunications network"
 mark = "unchecked"

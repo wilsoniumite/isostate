@@ -47,7 +47,7 @@ pub fn main_part(look: &Look, what: &ProjectWhat) -> Option<(BuildId, f64)> {
             (*build, if wide > 0.0 { *m2 as f64 / wide } else { *m2 as f64 / 10_000.0 })
         }
         ProjectWhat::Dam { build, reach, high_m } => (*build, water::dam_size(look, *build, *reach, *high_m as f64)?),
-        ProjectWhat::Net { build, km } => (*build, *km as f64 * 1000.0),
+        ProjectWhat::Net { build, km, .. } => (*build, *km as f64 * 1000.0),
         ProjectWhat::Bore { deep_m, .. } => (Named::of(look.facts).borehole?, *deep_m as f64),
         ProjectWhat::Way { .. } => return None,
     })
@@ -240,6 +240,7 @@ fn life(look: &Look, what: &ProjectWhat, made_of: &[(String, Option<MaterialId>)
 fn make(look: &Look, id: ProjectId, key: Key, mut plan: Plan, extra: Extra) -> Result<Project, Said> {
     let town = plan.town;
     if !prices::stands(look, town) { return Err(Said::new("building.why.no_town")); }
+    if matches!(&plan.what, ProjectWhat::Net { streets, .. } if streets.is_empty()) { return Err(Said::new("building.why.no_street")); }
     // What goes under the roof of a works that stands has its ground already.
     let under_a_roof = matches!(plan.what, ProjectWhat::Plant { onto: Some(_), .. });
     let on_the_farms = matches!(plan.what, ProjectWhat::Plant { build, .. } if Some(build) == Named::of(look.facts).farmyard);

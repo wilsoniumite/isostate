@@ -20,6 +20,7 @@
 //! | `links`, `parish`, `menders` | better roads, tolls and closing; lanes and quays; upkeep |
 //! | `joins`, `old` | tying a gate to the nearest road; the roads of the first day |
 //! | `water` | dams and lakes |
+//! | `nets` | gas, current, telephone lines, water and drains, street by street |
 //!
 //! # Its parties
 //!
@@ -57,6 +58,7 @@ mod joins;
 mod links;
 mod menders;
 mod names;
+mod nets;
 mod old;
 mod parish;
 mod posting;
@@ -81,6 +83,7 @@ use company::{Company, Stop};
 use joins::Join;
 use links::Tolling;
 use menders::{Menders, Minded};
+use nets::Net;
 use project::{Over, Project, tag};
 use promote::{Beside, Looked, Looking, Payer};
 use rayon::prelude::*;
@@ -92,10 +95,6 @@ use ways::WayAct;
 
 /// This part itself, among the parties.
 pub(crate) const SELF: Party = Party::Project(ProjectId(0));
-
-/// Pipes or wires under a town's streets.
-#[derive(Clone, Copy, Debug, Serialize, Deserialize)]
-pub(crate) struct Net { town: TownId, build: BuildId, metres: f64, owner: Party }
 
 /// All that this part remembers. Its insides are its own.
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]
@@ -264,6 +263,10 @@ impl Part for Building {
         self.mind_links(look, tray);
         self.mind_sites(look, tray);
         self.mind_nets(look, tray);
+        {
+            let _step = watch!("act/building/what lies in the streets");
+            self.grow_nets(look, tray);
+        }
         self.clear_ruins(look, tray);
         {
             let _step = watch!("act/building/tracks to new gates");

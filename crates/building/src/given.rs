@@ -168,6 +168,22 @@ base::givens! { pub GIVENS:
     /// Days in a year when the streams at the top give nothing to spare.
     DRY_DAYS = 100.0, "days", Unchecked, "from memory: canals of the English midlands stored for some three to four months";
 
+    // Pipes and wires in the streets
+    /// Grown people to a home: two and two, and some alone.
+    GROWN_A_HOME = 1.8, "people", Chosen, "as `people` counts homes";
+    /// Of the homes before whose door a pipe is laid, those that whoever lays the first one
+    /// expects to be joined.
+    NET_JOIN = 0.3, "share", Unchecked, "from memory: gas was in a quarter to a third of the houses along its mains for decades, and in most only when meters with a slot came";
+    /// Years before he goes by how many have really come.
+    NET_SEEN = 3.0, "years", Chosen, "a guess";
+    /// Of what a works sells through its pipes, the lack at which it lays no more of them.
+    NET_SHORT = 0.1, "share", Chosen, "a guess: it needs another retort first";
+    /// Of a purse, what goes into one stretch of pipes; and of its cost, the least that the owner
+    /// has himself.
+    NET_PUTS = 0.3, "share", Chosen, "a guess: the works has to run meanwhile";
+    /// The least part of a stretch that its owner has himself.
+    NET_LEAST = 0.4, "share", Chosen, "a guess: what a lender leaves to whoever digs in other people's streets";
+
     // Keeping up
     /// Years without repair after which houses and halls fall down.
     FALLS_AFTER = 25.0, "years", Chosen, "a guess: roof, then floors, then walls";

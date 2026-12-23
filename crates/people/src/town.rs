@@ -494,6 +494,7 @@ impl Town {
                 self.went_to.sort_by(|a, b| b.1.total_cmp(&a.1).then(a.0.cmp(&b.0)));
                 self.went_to.iter().map(|&(t, n)| (t, n as f32)).collect()
             },
+            joined: joined(ctx, groups),
         };
         self.kin.retain(|(_, n)| *n >= 1.0);
         let room = self.shelf.rent * 12.0;
@@ -526,4 +527,17 @@ impl Town {
         let room = ctx.kit.room.map_or(0.0, |r| self.shelf.least_costs(ctx.kit, r));
         (self.shelf.bare - room).max(0.0)
     }
+}
+
+/// The share of all homes that are joined to the pipe or the wire of each good that needs one.
+fn joined(ctx: &Ctx, groups: &[Group]) -> Vec<(GoodId, f32)> {
+    let homes: f64 = groups.iter().map(|g| g.homes()).sum::<f64>().max(1.0);
+    let of = |(n, gate): (usize, &crate::kit::Gate)| match gate {
+        crate::kit::Gate::Joined(h) => {
+            let there = groups.iter().map(|g| g.homes() * g.gates[n] as f64).sum::<f64>() / homes;
+            (there > 0.0).then_some((ctx.kit.goods[*h as usize].good, there as f32))
+        }
+        crate::kit::Gate::Own(_) => None,
+    };
+    ctx.kit.gates.iter().enumerate().filter_map(of).collect()
 }

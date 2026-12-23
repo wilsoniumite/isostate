@@ -27,6 +27,34 @@ base::givens! { pub GIVENS:
     /// Spring has come when a month is this warm.
     SPRING_C = 8.0, "°C", Unchecked, "April in England, when barley is sown";
 
+    // ------------------------------------------------ rivers
+    /// How unevenly a month's rain falls on its weeks: the spread of its logarithm.
+    STORMS = 0.8, "ratio", Unchecked, "from memory of daily records: the wettest week of a usual year brings four to five times an even share";
+    /// Of the rain on open ground in a cool month, what runs off within days.
+    RUNS_OFF = 0.35, "share", Unchecked, "from memory of gauged English and German rivers, a third to a half over the year";
+    /// Of that, what a wood holds back.
+    WOOD_HOLDS = 0.5, "share", Unchecked, "from memory of pairs of valleys of which one was felled: the peaks rose by a third to a half";
+    /// Of what a river carries in a usual year, the part that comes evenly out of the ground.
+    FROM_THE_GROUND = 0.4, "share", Unchecked, "from memory: a quarter on clay, three quarters on chalk";
+    /// A river answers to the rain a day later for so many kilometres of the width of its land.
+    RISES_KM = 15.0, "km/day", Unchecked, "from memory: the Severn takes three or four days from the hills to Gloucester";
+    /// What the bed holds, beside what comes down in the wettest month of a usual year.
+    BANKS_HOLD = 1.35, "ratio", WorkedOut, "so that half of the rivers come over their banks about every second year, as gauged rivers do (Leopold: the full bed is the flood of a year and a half); see iso-run floods";
+    /// Of the height that it would rise in its bed, what is left when it can spread.
+    SPREADS = 0.6, "share", Chosen, "a guess: the plain is wide and the grass is slow";
+    /// Metres over the bank at which people speak of a flood.
+    FLOOD_FROM = 0.15, "m", Chosen, "over the boots";
+    /// Of what stands on a field under water, what is lost.
+    DROWNS = 0.7, "share", Unchecked, "from memory: corn stands a day or two of it, and is laid flat by more";
+    /// Of the beasts on such ground, those that are not driven off in time.
+    BEASTS_DROWN = 0.05, "share", Chosen, "a guess: the water comes by day as often as by night";
+    /// Plant food in the mud on a hectare that was under water, each of the three.
+    SILT_KG = 12.0, "kg/ha", Unchecked, "from memory of the Nile, a tonne of mud to a hectare for each millimetre";
+    /// Of the food in the barns of flooded farms, what gets wet.
+    BARNS_LOW = 0.15, "share", Chosen, "a guess: a barn stands on the highest corner of the farm";
+    /// How much higher the water stands below a stretch that is walled in from end to end.
+    PUSHED_ON = 0.5, "share", Chosen, "design page 4: the river runs higher past the next town; how much is a guess";
+
     // ------------------------------------------------ ground
     /// Up to this slope machines do all they can do.
     LEVEL_TO = 0.05, "ratio", Chosen, "one in twenty";
