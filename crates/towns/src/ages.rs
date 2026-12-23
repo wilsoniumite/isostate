@@ -32,6 +32,8 @@ pub(crate) struct Past<'a> {
     pub pace: &'a (dyn Fn(i32) -> f64 + Sync),
     /// Houses that one builder puts up at a time.
     pub at_once: &'a (dyn Fn(i32) -> f64 + Sync),
+    /// Years until what somebody has found out is how houses are built everywhere.
+    pub behind: &'a (dyn Fn(i32) -> f64 + Sync),
 }
 
 /// Something with a yard of its own that was built in the town in some year.
@@ -68,8 +70,6 @@ pub(crate) struct Ages<'a> {
     pub luck: Chance,
     /// Lanes that wind, or streets laid out by a surveyor on the day the town was founded.
     pub surveyed: bool,
-    /// Years until what somebody has found out is how houses are built everywhere.
-    pub behind: i32,
 }
 
 /// What goods cost in hours in each age, worked out once for all towns.
@@ -159,7 +159,7 @@ impl Ages<'_> {
     }
 
     fn homes(&self, year: i32, tract: TractId, sky: &Sky, close: bool) -> Vec<Home> {
-        self.known.at(year - self.behind).map_or_else(Vec::new, |(y, hours)| homes::of_old(self.all, hours, *y, &self.land.tracts[tract], sky, close, self.g))
+        self.known.at(year).map_or_else(Vec::new, |(y, hours)| homes::of_old(self.all, hours, *y, &self.land.tracts[tract], sky, close, self.g))
     }
 }
 
@@ -295,7 +295,7 @@ impl Town<'_> {
     fn age(&mut self, past: &Past, before: i32, year: i32) {
         let g = self.a.g;
         let village = !self.heart.market;
-        let homes = self.a.homes(year, self.tract, &self.sky, !village);
+        let homes = self.a.homes(year - (past.behind)(year) as i32, self.tract, &self.sky, !village);
         if homes.is_empty() { return; }
         let rate = g.get(&cost::WAITING);
         let a_head = (past.rooms_a_head)(year);
@@ -306,11 +306,14 @@ impl Town<'_> {
         let far = a_km * round_km * g.get(&WINDS);
         let curve = Curve::of(&homes, rate, far, g.get(&FIELD_HOURS), g);
         let middle = self.heart.at;
+        let custom = if village { 0.0 } else { g.get(&CUSTOM_HOURS) * maths::sqrt((past.people)(year)) };
         let saves = |at: Spot| (far - a_km * at.far(middle) / 1000.0 * g.get(&WINDS)).max(0.0);
         for (l, r) in self.laid.iter().zip(&mut self.rows) {
             r.saves = l.line.at(l.line.length_m() / 2.0).map_or(0.0, |m| saves(m.0));
-            // Whoever goes by there buys: shops pay for the ground along the roads in the middle.
-            if matches!(r.plan, StreetPlan::Market | StreetPlan::OldRoad | StreetPlan::Quay) { r.saves += 0.45 * far * maths::ease(0.55, 0.95, r.saves / far.max(1e-9)); }
+            // Whoever goes by there buys: shops pay for the ground in the middle, along the roads
+            // most of all.
+            let along = if matches!(r.plan, StreetPlan::Market | StreetPlan::OldRoad | StreetPlan::Quay) { 1.0 } else { 0.55 };
+            r.saves += along * custom * maths::ease(0.62, 0.97, r.saves / far.max(1e-9));
         }
         let luck = self.a.luck.why("an age").nth(year as i64);
         self.pull_down(&homes, &curve, rate, before, year, luck);
@@ -383,38 +386,60 @@ impl Town<'_> {
         }
     }
 
-    /// Old houses make way: those whose walls are through, and sooner those that stand on ground
-    /// which has become worth more than they are.
+    /// Old houses make way: those whose walls are through, one here and one there, and where ground
+    /// has become worth more than what stands on it a whole piece of the street at once, for one
+    /// owner buys his neighbours out and builds something larger.
     fn pull_down(&mut self, homes: &[Home], curve: &Curve, rate: f64, before: i32, year: i32, luck: Chance) {
+        /// Share of the front of a street that is built anew in a year, where that is worth just as
+        /// much as what stands there.
+        const ANEW: f64 = 0.012;
         let g = self.a.g;
         let let_out = 1.0 - g.get(&EMPTY_USUAL);
         let all = self.a.all;
+        let years = (year - before).max(1) as f64;
+        let latest = self.a.day.year();
         for (i, r) in self.rows.iter_mut().enumerate() {
             let luck = luck.why("what goes").nth(i as i64);
             let room = (curve.edge_room as f64 + r.saves) * let_out;
-            // A square metre with the best new house on it, all it costs taken off.
-            let new = homes.iter().filter(|h| r.slope <= h.steepest as f64).map(|h| (room - h.a_year(rate)) * h.rooms as f64 / h.plot_m2 as f64).fold(0.0, f64::max);
-            let mut freed = 0.0;
+            let front = |h: &Houses| all.builds.get(h.build).map_or(5.0, |b| land::plot_of(b).front_m);
+            // What a square metre brings in with the old houses on it. They are paid for and cost
+            // only what keeps them standing; but low rooms and crooked floors let for less.
+            let (mut brings, mut ground) = (0.0, 0.0);
             for (k, h) in r.houses.iter_mut().enumerate() {
                 let Some(b) = all.builds.get(h.build) else { continue };
                 let plot = (b.floor_m2 + b.yard_m2).max(1.0);
-                // The old one is paid for. It costs only what keeps it standing.
-                let old = homes.iter().find(|x| x.build == h.build && x.storeys == h.storeys).map_or(0.0, |x| (room - x.warm as f64 - x.keep as f64 / x.rooms as f64) * x.rooms as f64 / plot);
                 let life = b.parts.first().map_or(80.0, |p| p.years).max(30.0);
                 let age = (year - h.built) as f64;
-                // Low rooms and crooked floors: what is old lets for less.
-                let old = old * (1.0 - age / (3.0 * life)).max(0.2);
+                let old = homes.iter().find(|x| x.build == h.build && x.storeys == h.storeys).map_or(0.0, |x| (room - x.warm as f64 - x.keep as f64 / x.rooms as f64) * x.rooms as f64);
+                (brings, ground) = (brings + h.count as f64 * old * (1.0 - age / (2.2 * life)).max(0.15), ground + h.count as f64 * plot);
                 let worn = maths::ease(0.5 * life, 2.6 * life, age) * 0.55;
-                let years = (year - before).max(1) as f64;
-                let outdone = if new > old && old > 0.0 { (0.012 * years * (new / old).min(4.0)).min(0.6) } else { 0.0 };
-                let gone = h.count as f64 * (worn * years / 60.0 + outdone).min(0.9);
-                let gone = (gone + luck.nth(k as i64).unit()).floor() as u32;
-                let gone = gone.min(h.count);
+                let gone = ((h.count as f64 * (worn * years / 60.0).min(0.9) + luck.nth(k as i64).unit()).floor() as u32).min(h.count);
                 h.count -= gone;
-                freed += gone as f64 * land::plot_of(b).front_m;
+                r.used_m = (r.used_m - gone as f64 * front(h)).max(0.0);
             }
             r.houses.retain(|h| h.count > 0);
-            r.used_m = (r.used_m - freed).max(0.0);
+            if ground <= 0.0 { continue; }
+            let luck = luck.why("a whole piece of the street");
+            let Some(new) = likely(homes, curve, r.saves, r.slope, rate, luck, g) else { continue };
+            let (is, was) = ((room - new.a_year(rate)) * new.rooms as f64 / new.plot_m2 as f64, (brings / ground).max(1e-6));
+            if is <= was { continue; }
+            let pieces = ANEW * years * (is / was).min(4.0) * r.front_m / new.front_m();
+            for k in 0..(pieces + luck.unit()).floor() as i64 {
+                // The oldest go first.
+                r.houses.sort_by_key(|h| (h.built, h.build, h.storeys));
+                let mut freed = 0.0;
+                while freed < new.front_m() {
+                    let Some(h) = r.houses.first_mut().filter(|h| h.built < before - 40) else { break };
+                    freed += front(h);
+                    h.count -= 1;
+                    if h.count == 0 { r.houses.remove(0); }
+                }
+                r.used_m = (r.used_m - freed).max(0.0);
+                if freed < new.front_m() * 0.8 { break; }
+                let built = (year - (luck.why("in which year").nth(k).unit() * years) as i32).min(latest);
+                r.used_m += new.front_m();
+                r.houses.push(Houses { build: new.build, material: new.wall, built, storeys: new.storeys, count: 1, empty: 0, owner: Party::Nobody });
+            }
         }
     }
 

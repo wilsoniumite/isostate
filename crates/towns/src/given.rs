@@ -132,11 +132,14 @@ base::givens! { pub GIVENS:
     GARDEN_M2 = 70.0, "m2", Unchecked, "an allotment of ten rods is 253 m2, for a family in three or four rooms";
     /// What people give a year for a room with something that older houses have not, such as large
     /// panes or current in the wall, in hours.
-    BETTER_HOURS = 9.0, "h", Chosen, "a guess: about a sixth of what a room costs a year";
-    /// Share of the houses with a roof that burns that burn down in a year where they stand close.
-    BURNT = 0.012, "share", Unchecked, "from memory: thatched market towns lost a good part of themselves once in two or three generations";
+    BETTER_HOURS = 14.0, "h", Chosen, "a guess: about a quarter of what a room costs a year";
+    /// Share of the houses of wood and straw that burn down in a year where they stand close.
+    BURNT = 0.02, "share", Unchecked, "from memory: thatched market towns lost a good part of themselves once in two or three generations";
     /// Rent of a square metre at the edge of a town where nobody has named a price, in hours a year.
     FIELD_HOURS = 0.02, "h/m2", Unchecked, "good land about 1750 was let for a pound an acre, some hundred hours; gardens near a town for several times that";
+    /// What shops give for a room in the middle of a town beyond what a family does, in hours a year,
+    /// for the root of its people: so many more go by on each metre of a high street.
+    CUSTOM_HOURS = 0.1, "h", Chosen, "a guess, used where nothing has a price: twice a home's rent in a city of 300,000";
     /// Share of rooms that stand empty between two tenants when nothing is amiss.
     EMPTY_USUAL = 0.05, "share", Unchecked, "three weeks in a year";
     /// Weeks a landlord thinks it usual to wait for a tenant.

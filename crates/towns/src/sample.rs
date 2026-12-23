@@ -54,8 +54,8 @@ pub fn people_in(s: &Sample, year: i32) -> f64 { (s.people * grown(year) / grown
 /// Its streets with their houses, and its yards by their place on the list that was given.
 pub fn sample(land: &Land, all: &Catalogue, g: &Givens, day: Day, s: &Sample) -> (Vec<FirstStreet>, Vec<(usize, OldYard)>, f64) {
     const FROM: i32 = 1250;
-    const BEHIND: i32 = 15;
-    let known = Known::of(all, steps(FROM, s.year).into_iter().map(|y| y - BEHIND));
+    let behind = |y: i32| between(&[(1750, 0.0), (1850, 28.0), (1920, 34.0), (1960, 12.0), (2000, 8.0)], y);
+    let known = Known::of(all, steps(FROM, s.year).into_iter().map(|y| y - behind(y) as i32));
     let a_head = g.get(&ROOMS_A_HEAD);
     let past = Past {
         from: FROM,
@@ -64,6 +64,7 @@ pub fn sample(land: &Land, all: &Catalogue, g: &Givens, day: Day, s: &Sample) ->
         rooms_a_head: &|y| a_head * between(&[(1850, 1.0), (1900, 1.15), (1950, 1.5), (2000, 2.3), (2050, 2.5)], y),
         pace: &|y| between(&[(1865, 1.0), (1885, 0.75), (1910, 0.55), (1935, 0.42), (1965, 0.3), (2000, 0.28)], y),
         at_once: &|y| between(&[(1770, 2.6), (1820, 9.0), (1860, 24.0), (1900, 42.0), (1935, 60.0), (1965, 80.0), (2000, 45.0)], y),
+        behind: &behind,
     };
     let mut roads: Vec<(f64, Option<Line>)> = s
         .roads
@@ -83,7 +84,7 @@ pub fn sample(land: &Land, all: &Catalogue, g: &Givens, day: Day, s: &Sample) ->
         .iter()
         .map(|y| Yard { year: y.year, what: y.what, m2: y.m2, where_: match y.stands { Stands::Middle => Where::Middle, Stands::Quarter => Where::Quarter, Stands::Edge => Where::Edge, Stands::Water => Where::Water } })
         .collect();
-    let ages = Ages { all, g, land, day, known: &known, luck: s.chance.why("its past"), surveyed: false, behind: BEHIND };
+    let ages = Ages { all, g, land, day, known: &known, luck: s.chance.why("its past"), surveyed: false };
     let grown = ages.grow(&heart, &past, &yards);
     (grown.streets, grown.kept, grown.reach_m)
 }

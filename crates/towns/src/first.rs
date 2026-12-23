@@ -110,8 +110,9 @@ impl Old<'_> {
             rooms_a_head: &|_| a_head,
             pace: &|_| 1.0,
             at_once: &|_| 1.2,
+            behind: &|_| 0.0,
         };
-        let ages = Ages { all: look.facts, g: look.givens, land: look.land, day: look.day, known: self.known, luck, surveyed: false, behind: 0 };
+        let ages = Ages { all: look.facts, g: look.givens, land: look.land, day: look.day, known: self.known, luck, surveyed: false };
         ages.grow(&Heart::new(middle, roads, false, false), &past, &[]).streets
     }
 

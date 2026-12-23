@@ -132,7 +132,8 @@ fn lay_out(b: &mut Bench, here: &Here, id: SiteId, site: &Site, wings: Vec<Wing>
     let area = site.edge.area_m2().max(1.0);
     let floor_m2: f64 = wings.iter().map(|w| all.builds[w.build].floor_m2 * w.size).sum();
     let open = floor_m2 < area * OPEN && !wings.is_empty();
-    b.taken.push((site.edge.clone(), if open { GroundInk::Grass } else { GroundInk::Yard }));
+    let paved = wings.iter().all(|w| matches!(all.builds[w.build].kind, BuildKind::Office | BuildKind::Shop));
+    b.taken.push((site.edge.clone(), if open { GroundInk::Grass } else if paved { GroundInk::Paving } else { GroundInk::Yard }));
     let Some(mut yard) = Yard::of(site, 1.4) else { return };
     let whole = yard.span();
     let old_wall = site.town.and_then(|t| here.face(t)).map_or(Ink::RedBrick, |f| f.wall);
@@ -165,8 +166,10 @@ fn lay_out(b: &mut Bench, here: &Here, id: SiteId, site: &Site, wings: Vec<Wing>
     if runs && m.b.detail != Detail::Far { m.sending(&lines, id); }
     if runs && m.b.detail != Detail::Far { m.cars(hands as f64, id); }
     // An outline with hardly anything in it, like a field of panels, has no wall.
-    if !open { m.wall(&wings, id, gate_m, runs); }
-    if m.b.size <= 2 { m.green(open, runs); }
+    // Whoever writes and sells has a door on the street and no wall.
+    let houses = wings.iter().all(|w| matches!(all.builds[w.build].kind, BuildKind::Office | BuildKind::Shop));
+    if !open && !houses { m.wall(&wings, id, gate_m, runs); }
+    if m.b.size <= 2 && !houses { m.green(open, runs); }
     if runs && m.b.detail == Detail::Near && hands > 10.0 {
         let gate = m.yard.frame.spot(0.0, turn_m * 0.6);
         people::about(m.b, gate, 1.5, turn_m * 0.4, (hands as f64 / 30.0).clamp(1.0, 7.0) as usize, PersonState::Carrying, site.key, Some(site.level_m), Thing::Site(id));

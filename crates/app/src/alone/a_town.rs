@@ -122,6 +122,7 @@ pub(crate) fn put(sight: &Sight, a: &Asked) -> Result<(Arc<Sight>, Spot), String
 
     // All of it into the books, as if it had been done in its year.
     let (mut built_m2, mut metres, mut rooms, mut houses) = (0.0, 0.0, 0.0, 0u32);
+    let mut kinds: std::collections::BTreeMap<&str, (u32, f64, i32, i32)> = std::collections::BTreeMap::new();
     for s in streets {
         let laid = Day::of(s.laid, Month(3), 1);
         let long = s.line.length_m();
@@ -133,6 +134,8 @@ pub(crate) fn put(sight: &Sight, a: &Asked) -> Result<(Arc<Sight>, Spot), String
             built_m2 += (b.floor_m2 + b.yard_m2) * h.count as f64;
             rooms += b.rooms * h.count as f64;
             houses += h.count;
+            let of = kinds.entry(b.name.as_str()).or_insert((0u32, 0.0, i32::MAX, i32::MIN));
+            *of = (of.0 + h.count, of.1 + b.rooms * h.count as f64, of.2.min(h.built), of.3.max(h.built));
             let _ = land.act(GroundAct::House { street, houses: h }, laid);
         }
     }
@@ -163,6 +166,9 @@ pub(crate) fn put(sight: &Sight, a: &Asked) -> Result<(Arc<Sight>, Spot), String
     (t.people, t.built_m2, t.streets_m, t.rooms) = (a.people as u32, built_m2 as i64, metres as f32, rooms as u32);
     board.day = day;
     eprintln!("a town of {:.0} in {}, in the place of {}: {houses} houses in {:.1} km of streets on {:.2} km2, {stood} yards; laid out in {:.1} s", a.people, a.year, t.name, metres / 1000.0, built_m2 / 1.0e6, took);
+    let mut kinds: Vec<_> = kinds.into_iter().collect();
+    kinds.sort_by(|a, b| b.1.1.total_cmp(&a.1.1));
+    for (name, (n, r, from, to)) in kinds { eprintln!("    {:>3.0} in 100 rooms  {n:>6} {name}, {from} to {to}", 100.0 * r / rooms.max(1.0)); }
     Ok((Arc::new(Sight { day, facts: sight.facts.clone(), land: Arc::new(land), ways: Arc::new(ways), board: Arc::new(board) }), at))
 }
 

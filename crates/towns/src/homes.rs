@@ -93,17 +93,24 @@ pub(crate) struct Comfort { pub gj: f64, pub hot: f64, pub hour: f64 }
 
 /// What people give for a house that has what others have not: daylight, a dry wall, current. What a
 /// house of two storeys waits for is wanted by those who live in it, and what only tall ones
-/// wait for by those who build them; so an idea counts if some low house waits for it.
+/// wait for by those who build them. So an idea counts if more than one kind of low house waits
+/// for it.
 fn better(all: &Catalogue, b: &Build, comfort: Comfort, g: &Givens) -> f64 {
-    let low = |i: &IdeaId| all.builds.iter().any(|(_, o)| is_home(o) && o.storeys[1] <= 2 && o.knows.contains(i));
+    let low = |i: &IdeaId| all.builds.iter().filter(|(_, o)| is_home(o) && o.storeys[1] <= 3 && o.knows.contains(i)).count() > 1;
     b.knows.iter().filter(|i| low(i)).count() as f64 * g.get(&BETTER_HOURS) * comfort.hour
 }
 
-/// What it costs a year that a roof can burn, where houses stand close: the fire in one is the
-/// fire in all of them.
+/// What it costs a year that a house can burn, where houses stand close: the fire in one is the
+/// fire in all of them. Walls of timber and a roof of straw each bear half of it.
 fn fire(all: &Catalogue, b: &Build, cost: f64, g: &Givens) -> f64 {
-    let burns = b.parts.iter().filter(|p| p.name.contains("cover")).filter_map(|p| p.ways.first()).flat_map(|w| &w.goods).any(|(good, _)| all.goods[*good].burns.is_some());
-    if burns { cost * g.get(&BURNT) } else { 0.0 }
+    let burns = |p: &facts::BuildPart| p.ways.first().is_some_and(|w| {
+        let t = |good: GoodId, n: f64| all.goods[good].weight_t * n;
+        let (whole, wood) = w.goods.iter().fold((0.0, 0.0), |s, (g, n)| (s.0 + t(*g, *n), s.1 + if all.goods[*g].burns.is_some() { t(*g, *n) } else { 0.0 }));
+        wood > 0.5 * whole
+    });
+    let roof = b.parts.iter().filter(|p| p.name.contains("cover")).any(burns);
+    let walls = b.parts.first().is_some_and(burns);
+    cost * g.get(&BURNT) * 0.5 * (roof as u8 + walls as u8) as f64
 }
 
 /// What the garden of a house is worth to those who live in it, a year: cabbages, a pig, and

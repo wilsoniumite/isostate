@@ -4,7 +4,9 @@
 //! its plots reach back. Where along it each of them stands is decided here, for all streets
 //! that lie together at once, by these rules:
 //!
-//! * **The oldest choose first,** in the whole place and not street by street. Every few houses
+//! * **The oldest choose first,** in the whole place and not street by street, but for the great
+//!   blocks: where one of those was built its owner had pulled down what stood there, so it
+//!   takes its ground before anybody and the others close up round it. Every few houses
 //!   that were built together have a spot they would like best, drawn from their own name, and
 //!   take the nearest that is free. So a new row never moves an old house, a corner belongs to
 //!   whoever built on it first, and a street looks the same after ten years but for what was
@@ -194,7 +196,9 @@ fn groups(here: &Here, streets: &[StreetId]) -> Vec<Group> {
             out.push(Group { street, key: key(*build, built, *storeys), build: *build, material, built, storeys: *storeys, count: *count, rising: Some(*p) });
         }
     }
-    out.sort_by_key(|g| (g.rising.is_some(), g.built, g.key));
+    // A block takes the ground of five houses or more.
+    const BLOCK_M: f64 = 40.0;
+    out.sort_by_cached_key(|g| (body(all, g.build).front < BLOCK_M, g.rising.is_some(), g.built, g.key));
     out
 }
 

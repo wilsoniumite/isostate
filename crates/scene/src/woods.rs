@@ -264,7 +264,7 @@ fn grown(scope: &Scope, plan: &Plan, lot: &Lot, foot: &Footing, at: [f64; 2], ke
         // In the hedges, over the cattle, and in gardens.
         Use::Pasture if luck < 0.012 * clump() => Grown::Tree(age),
         Use::Meadow | Use::Plough if luck < 0.0035 && lot.strips.is_none() => Grown::Tree(age),
-        Use::Town if luck < 0.10 * lot.outer.clamp(0.1, 1.2) => Grown::Tree(age * 0.6),
+        Use::Town if luck < 0.012 * clump() => Grown::Tree(age * 0.8),
         _ => Grown::Nothing,
     }
 }
