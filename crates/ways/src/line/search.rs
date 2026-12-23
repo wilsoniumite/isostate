@@ -217,7 +217,7 @@ pub(crate) fn over(c: &Case, step: f64, within: &Within, last: bool) -> Option<V
             if let Some(ferry) = bill.ferry.filter(|_| (b.wet || from.wet || to.wet) && (stands == AFLOAT || (here.high - from.high).abs() < 3.0)) {
                 // Paid and waited for once, where one goes on board.
                 let (build, waits) = if stands == AFLOAT { (0.0, 0.0) } else { (ferry, bill.waits(Cross::Ferry, 0.0)) };
-                reach(&mut come, if to.wet { AFLOAT } else { ON }, to.high, Pounds { build, all: build + waits + b.long * bill.sails() });
+                reach(&mut come, if to.wet { AFLOAT } else { ON }, to.high, Pounds { build: build + b.long * bill.boats(), all: build + waits + b.long * bill.sails() });
             }
         };
         for q in from.beside {
@@ -521,7 +521,7 @@ fn hold(c: &Case, b: &Between, from: f64, to: f64, worth: f64) -> Option<Pounds>
         let look = &b.looks[((at * b.looks.len() as f64) as usize).min(b.looks.len() - 1)].0;
         let (cost, by) = bill.over_river(high - look.high, *wide, *deep, *wades)?;
         // Whatever holds the line on either side, under a river it is a tunnel.
-        let cost = if by == Cross::Under { bill.tunnel? * *wide } else { cost };
+        let cost = if by == Cross::Under { bill.tunnel?.at(look.high - high) * *wide } else { cost };
         let waits = bill.waits(by, *wide);
         build += cost - waits;
         used += waits;
@@ -548,7 +548,7 @@ pub(crate) fn straight(c: &Case, a: &Mark, b: &Mark, between: &mut Between) -> O
     if !set_out(c, &from, &to, between) || !look_between(c, &from, &to, true, between) { return None; }
     if between.long < 1.0 || between.how == Some(How::There) { return Some(Pounds::used(between.long * c.bill.run)); }
     if (b.high - a.high).abs() > between.long * c.bill.steepest * 1.001 { return None; }
-    if a.afloat || b.afloat { return Some(Pounds::used(between.long * c.bill.sails())); }
+    if a.afloat || b.afloat { return Some(Pounds { build: between.long * c.bill.boats(), all: between.long * c.bill.sails() }); }
     hold(c, between, a.high, b.high, guessed_worth(c))
 }
 

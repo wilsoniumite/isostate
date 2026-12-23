@@ -263,7 +263,7 @@ impl Building {
 
         let told = match &p.plan.what {
             ProjectWhat::Public { .. } | ProjectWhat::Dam { .. } => Some((What::PublicOpened, Said::new("building.told.opened"))),
-            ProjectWhat::Way { line, .. } if !line.on.is_empty() && p.instead_of.is_none() && begin::betters(look, line).is_some() => Some((What::WayBettered, Said::new("building.told.bettered"))),
+            ProjectWhat::Way { line, .. } if line.in_place => Some((What::WayBettered, Said::new("building.told.bettered"))),
             ProjectWhat::Way { .. } => Some((What::WayOpened, Said::new("building.told.way_opened"))),
             // Houses, a works, a drained field, a borehole: whoever wanted it tells of it.
             _ => None,
@@ -304,7 +304,7 @@ impl Building {
             }
         }
         let Some(kind) = look.facts.way_kinds.get(line.kind) else { return };
-        if kind.medium == Medium::Road || begin::betters(look, line).is_some() { return; }
+        if kind.medium == Medium::Road || line.in_place { return; }
         for (i, spot) in ends.iter().enumerate() {
             if self.stops.iter().any(|s| s.medium == kind.medium && s.spot.far(*spot) < 50.0) { continue; }
             let own = p.also.iter().position(|a| a.end == Some(i as u8));

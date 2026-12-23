@@ -316,19 +316,26 @@ impl Ways {
     // ------------------------------------------------------------ how full, how rough
 
     /// Tonnes a day that a link passes, with a traveller counted for his share of a tonne.
-    pub(crate) fn passes(&self, l: &Link, carrier: Option<u8>) -> f64 {
-        let Some(k) = self.kinds.get(l.kind) else { return f64::INFINITY };
-        let c = carrier.or_else(|| self.carriers.get(l.kind).copied()).unwrap_or(k.first) as usize;
+    pub(crate) fn passes(&self, l: &Link, carrier: Option<u8>) -> f64 { self.passes_as(l, l.kind, l.lanes, carrier) }
+
+    /// The same if it were of some kind and had so many lanes.
+    fn passes_as(&self, l: &Link, kind: WayKindId, lanes: u8, carrier: Option<u8>) -> f64 {
+        let Some(k) = self.kinds.get(kind) else { return f64::INFINITY };
+        let c = carrier.or_else(|| self.carriers.get(kind).copied()).unwrap_or(k.first) as usize;
         let one = |list: &[f32]| list.get(c).or(list.get(k.first as usize)).copied().unwrap_or(0.0) as f64;
-        let lanes = one(&k.fills) * l.lanes as f64 * l.boats_a_year();
+        let lanes = one(&k.fills) * lanes as f64 * l.boats_a_year();
         // Every boat that goes over the top takes a lock of water down on either side.
         let water = l.top_water.map_or(f64::INFINITY, |m3| m3 as f64 * 86_400.0 / (2.0 * LOCK_M3.value) * one(&k.carries));
         lanes.min(water)
     }
 
-    pub(crate) fn fullness(&self, l: &Link, carrier: Option<u8>) -> f64 {
+    pub(crate) fn fullness(&self, l: &Link, carrier: Option<u8>) -> f64 { Self::share_of(l, self.passes(l, carrier)) }
+    /// How full it would be with what passes on it now, if it were of some kind and had so many
+    /// lanes, with the best of the carriers that go on such a way.
+    pub(crate) fn fullness_as(&self, l: &Link, kind: WayKindId, lanes: u8, carrier: Option<u8>) -> f64 { Self::share_of(l, self.passes_as(l, kind, lanes, carrier)) }
+
+    fn share_of(l: &Link, most: f64) -> f64 {
         let load = (l.tonnes[0] + l.tonnes[1]) as f64 + PERSON_T.value * (l.people[0] + l.people[1]) as f64;
-        let most = self.passes(l, carrier);
         if load <= 0.0 { 0.0 } else if most > 0.0 { load / most } else { f64::INFINITY }
     }
 

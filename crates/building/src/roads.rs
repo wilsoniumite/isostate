@@ -24,9 +24,8 @@ pub fn is_fenced(kind: &WayKind) -> bool { kind.medium == Medium::Road && is_own
 /// Is this plan to make a road of a track that has no ground of its own yet?
 pub fn becomes_a_road(look: &Look, plan: &ways::LinePlan) -> bool {
     let kind = |k: WayKindId| look.facts.way_kinds.get(k);
-    let [link] = plan.on[..] else { return false };
-    let was = look.ways.links.get(link).and_then(|l| kind(l.kind));
-    kind(plan.kind).is_some_and(holds_ground) && was.is_some_and(|k| !holds_ground(k))
+    let worn = |l: &LinkId| look.ways.links.get(*l).and_then(|l| kind(l.kind)).is_some_and(|k| !holds_ground(k));
+    plan.in_place && kind(plan.kind).is_some_and(holds_ground) && plan.on.iter().any(worn)
 }
 
 /// Does it need a line of its own, or lie down where a lesser one lies already?

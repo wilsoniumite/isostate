@@ -502,7 +502,8 @@ impl Project {
 
         // Hands for a week, and for no more than the goods will keep busy.
         let weeks = self.yard_allows(look, 1.5);
-        if weeks > 0.2 && free > 0.0 {
+        // Nobody is taken on for less than a day's work, unless it is all there is left to do.
+        if weeks > 0.2_f64.min(self.weeks_left() * 0.99) && free > 0.0 {
             let hours = prices::WEEK_DAYS;
             let mut wants: Vec<(TradeId, f64)> = Vec::new();
             for (t, h) in self.hours_soon(weeks) {

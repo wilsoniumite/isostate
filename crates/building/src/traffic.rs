@@ -217,13 +217,18 @@ impl Waiting {
     }
 }
 
-/// From town middle to town middle by a way that ends at stations: the way itself, and at
-/// each end a cart, and the load taken off one and put on the other.
+/// From town middle to town middle by a new way, with everything that is counted in what the
+/// journey costs now: loads are taken on at one end and off at the other, and travellers wait for
+/// their coach. A way that ends at stations needs a cart at each end besides, and there the load
+/// is taken off one and put on the other.
 pub fn with_ends(look: &Look, town: TownId, rate: &Rate, medium: Medium, km: f64, climb_m: f64, hour: f64, last_km: f64) -> [f64; 2] {
     let mut cost = roads::over(rate, km, climb_m, hour);
-    if matches!(medium, Medium::Pipe | Medium::Wire | Medium::Road) { return cost; }
+    if matches!(medium, Medium::Pipe | Medium::Wire) { return cost; }
+    cost[0] += 2.0 * rate.tonne_load;
+    cost[1] += 2.0 * rate.hours_load * hour;
+    if medium == Medium::Road { return cost; }
     if let Some(cart) = roads::cart_kind(look).and_then(|k| roads::rate(look, town, k)) {
-        cost[0] += 2.0 * (cart.tonne_km * last_km + cart.tonne_load + rate.tonne_load);
+        cost[0] += 2.0 * (cart.tonne_km * last_km + 2.0 * cart.tonne_load);
         cost[1] += 2.0 * (cart.person_km + cart.hours_km * hour) * last_km;
     }
     cost

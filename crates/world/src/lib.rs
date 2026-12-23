@@ -86,10 +86,11 @@ mod paid;
 mod parts;
 mod wares;
 
+pub use building::{EndOfIt, Thought};
 pub use differ::Apart;
 pub use ear::{Coins, Ear, Heard, Lent, Ran, kind};
 pub use given::GIVENS;
-pub use fair::Fair;
+pub use fair::{Carts, Fair};
 pub use hands::Hands;
 pub use kept::Ground;
 pub use towns::{Sample, SampleYard, Stands, Tally, TownTally, people_in, sample};
@@ -212,6 +213,9 @@ impl World {
     /// Asks the part it belongs to. Where several have something to say of a thing, what
     /// they say is joined, its owner's first.
     pub fn card(&self, of: Thing) -> Option<Card> { cards::card(self, of) }
+
+    /// Every line that somebody in a town would think of today, and what speaks against it.
+    pub fn thoughts_of_ways(&self, town: TownId) -> Vec<Thought> { self.parts.building.thoughts(&look!(self), town) }
 
     /// Everything, to be read back exactly as it was. The planet is kept by the game.
     ///

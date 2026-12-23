@@ -121,6 +121,16 @@ base::givens! { pub GIVENS:
     /// The power of its height by which a pier grows.
     PIERS_GROW = 1.9, "power", WorkedOut, "design page 8: 17 tonnes a metre at ten metres, 3,000 at a hundred and fifty";
 
+    /// How far apart the shafts of a tunnel stand. It is dug from the foot of each, both ways.
+    SHAFTS_M = 250.0, "m", Unchecked, "from memory: Kilsby had 18 in 2,200 m, Box 8 in 2,900 m";
+    /// Deeper than this nobody sinks a shaft only to dig a tunnel from it. What lies under more
+    /// of a hill is dug from the last ones on either side.
+    SHAFT_DEEP = 180.0, "m", Unchecked, "from memory: the deepest at Woodhead, 1845";
+    /// A metre of shaft beside a metre of tunnel.
+    SHAFT_TAKES = 0.25, "share", Chosen, "a guess: an eighth of the ground, and all of it wound up";
+    /// How steeply hills rise over a tunnel.
+    HILLS_RISE = 0.2, "ratio", Chosen, "a guess, for telling from its depth how far a place lies from the nearest shaft";
+
     // What stands there already
     /// What an owner asks above what a thing is worth to them, when nobody forces them.
     WANTS_MORE = 0.25, "share", Chosen, "whoever does not want to move is not the one who came to sell";

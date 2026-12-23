@@ -269,6 +269,11 @@ impl Ways {
         let Some(l) = self.links.get(link).filter(|l| l.closed.is_none()) else { return 0.0 };
         self.fullness(l, rates.by_kind.get(l.kind).map(|r| r.carrier))
     }
+    /// How full it would be, by what passes on it now, if it were bettered to such a kind with so
+    /// many lanes and this one of its carriers went on it.
+    pub fn full_as(&self, link: LinkId, kind: WayKindId, lanes: u8, carrier: u8) -> f64 {
+        self.links.get(link).filter(|l| l.closed.is_none()).map_or(0.0, |l| self.fullness_as(l, kind, lanes, Some(carrier)))
+    }
     /// How many times as much a kilometre costs whoever uses a way that is so full.
     pub fn slowed(full: f64) -> f64 { given::slowed(full) }
 
@@ -305,6 +310,10 @@ impl Ways {
 
     /// The only door through which the ways change.
     pub fn act(&mut self, act: WayAct, day: Day) -> Result<WayDone, WayRefused> { act::act(self, act, day) }
+
+    /// How many ferries, each with its boat, its crew and its landings, it takes to serve so much
+    /// water. Whoever prices a [`PieceWhat::Ferry`] asks it.
+    pub fn ferries(metres: f64) -> f64 { 1.0 + metres.max(0.0) / given::FERRY_SERVES_M.value }
 
     // What is worked out from the rest, when it is first asked for. None of these may share
     // its work among threads: others may be waiting for it on the very threads it wants.
@@ -345,8 +354,9 @@ pub trait LinePrices {
     fn fill(&self) -> f64;
     /// A metre of this way on level ground.
     fn metre(&self, kind: WayKindId) -> f64;
-    /// A metre of a crossing, so high or so deep. Two are not counted by the metre: a lock,
-    /// which raises a boat by `high_m`, and a ferry with its two landings.
+    /// A metre of a crossing, so high or so deep: a tunnel under so much of a hill is another
+    /// thing than one with a shaft every furlong. Two are not counted by the metre: a lock,
+    /// which raises a boat by `high_m`, and a ferry with its two landings ([`Ways::ferries`]).
     fn crossing(&self, build: BuildId, high_m: f64) -> f64;
     /// To buy and clear a square metre at a spot. None where it cannot be had: then the line
     /// goes round, as it does round yards and houses that nobody will sell. Ways that lie
@@ -366,6 +376,9 @@ pub struct LinePlan {
     pub work: land::GroundWork,
     /// Links it takes over or runs along.
     pub on: Vec<LinkId>,
+    /// These are all of it: it lies where they lie, and only its surface or its lanes are new.
+    /// No line finder says so; it is for whoever betters a way.
+    pub in_place: bool,
     pub guess: f64,
 }
 

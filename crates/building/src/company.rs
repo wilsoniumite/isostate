@@ -35,6 +35,8 @@ pub struct Leg {
     pub lanes: u8,
     pub also: Vec<Also>,
     pub cost: f64,
+    /// How long the work takes when nothing is wanting.
+    pub weeks: f64,
     /// Tolls less upkeep.
     pub a_year: f64,
     pub toll: [Price; 2],
@@ -144,9 +146,9 @@ fn least_own(look: &Look, leg: &Leg) -> f64 {
         a_year: leg.a_year,
         grows: 0.0,
         years: metre.and_then(|m| bill::life(look, m.0, &[], years)).unwrap_or(years),
-        // As many weeks as promoters think a line takes, and the quarter of a year before the
-        // first spade that its own line on the board speaks of.
-        wait: (leg.line.length_m / 500.0 + 30.0 + 13.0) / 52.0,
+        // As many weeks as the line takes, and the quarter of a year before the first spade that
+        // its own line on the board speaks of.
+        wait: (leg.weeks + 13.0) / 52.0,
         scrap: 0.0,
         patience: look.given(&cost::WAITING),
     };

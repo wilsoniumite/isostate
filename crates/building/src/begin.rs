@@ -6,13 +6,13 @@ use crate::bill::{self, Drawn};
 use crate::ground::{self, Ground, Stake};
 use crate::names::Named;
 use crate::project::{Also, Phase, Project, Reckons};
-use crate::{Building, given, prices, roads, water};
+use crate::{Building, given, prices, roads, stretch, water};
 use base::*;
 use board::{Call, Look, Plan, ProjectWhat, Tray};
-use facts::{Build, BuildKind};
+use facts::{Build, BuildKind, Medium};
 use land::{GroundWork, Plot, PlotWant, SiteUse};
 use market::Habit;
-use ways::{LineAsk, LinePlan};
+use ways::LineAsk;
 
 /// What a plan of this part's own brings beyond what a [`Plan`] can say.
 #[derive(Clone, Debug, Default)]
@@ -53,20 +53,17 @@ pub fn main_part(look: &Look, what: &ProjectWhat) -> Option<(BuildId, f64)> {
     })
 }
 
-/// The link that a plan betters where it lies, if that is what it does.
-pub fn betters(look: &Look, line: &LinePlan) -> Option<LinkId> {
-    let [link] = line.on[..] else { return None };
-    look.ways.links.get(link).filter(|l| l.closed.is_none() && l.line == line.line).map(|_| link)
-}
-
 /// The whole bill, stage by stage, at the prices of today.
 pub fn draw(look: &Look, town: TownId, plan: &Plan, also: &[Also]) -> Option<Drawn> {
     let mut all = Drawn::default();
     let patience = cost::patience_of(look, plan.for_whom);
     if let ProjectWhat::Way { line, lanes, .. } = &plan.what {
-        // Another track beside the one that lies there is one track.
-        let lies = betters(look, line).and_then(|l| look.ways.links.get(l)).filter(|l| l.kind == line.kind).map_or(0, |l| l.lanes);
-        all.add(bill::way(look, town, line, lanes.saturating_sub(lies).max(1))?);
+        // Another track beside the one that lies there is one track; and where rails lie already,
+        // wires over them are all that an electric railway wants.
+        let under: Vec<&ways::Link> = stretch::lies_under(look, line).into_iter().map(|l| &look.ways.links[l]).collect();
+        let same = under.iter().filter(|l| l.kind == line.kind).map(|l| l.lanes).min().filter(|_| under.iter().all(|l| l.kind == line.kind));
+        let had = under.first().map(|l| l.kind).filter(|_| same.is_none());
+        all.add(bill::way(look, town, line, lanes.saturating_sub(same.unwrap_or(0)).max(1), had)?);
     } else {
         if let Some(p) = &plan.plot { all.add(bill::earth(look, town, &p.work)); }
         let (build, size) = main_part(look, &plan.what)?;
@@ -94,7 +91,7 @@ pub fn whole_cost(look: &Look, plan: &Plan, also: &[Also]) -> Option<(f64, f64, 
 /// whoever has the field beside it is paid for what the road takes, and has no say.
 pub fn asks(look: &Look, plan: &Plan, works: &[GroundWork]) -> Option<(f64, bool)> {
     match &plan.what {
-        ProjectWhat::Way { line, .. } if betters(look, line).is_some() => Some((ground::right_of_way(look, plan.town, works, plan.for_whom), false)),
+        ProjectWhat::Way { line, .. } if line.in_place => Some((ground::right_of_way(look, plan.town, works, plan.for_whom), false)),
         _ => ground::price(look, plan.town, works, plan.for_whom),
     }
 }
@@ -191,7 +188,7 @@ fn lay_out(look: &Look, plan: &Plan, also: &[Also]) -> Option<LaidOut> {
         }
         ProjectWhat::Homes { .. } => works.extend(plan.plot.iter().map(|p| p.work.clone())),
         ProjectWhat::Way { line, .. } => {
-            if betters(look, line).is_none() {
+            if !line.in_place {
                 let yards: Vec<Ring> = also.iter().map(|a| a.plot.edge.clone()).collect();
                 stakes = ground::stakes_along(look, line, &yards);
                 works.push(line.work.clone());
@@ -332,7 +329,7 @@ pub fn find_place_again(look: &Look, p: &mut Project) -> bool {
             return true;
         }
         // A road is made where it lies or not at all.
-        ProjectWhat::Way { line, .. } if betters(look, line).is_none() => {}
+        ProjectWhat::Way { line, .. } if !line.in_place => {}
         _ => return false,
     }
 
@@ -375,7 +372,8 @@ pub fn find_place_again(look: &Look, p: &mut Project) -> bool {
             to: ends[1],
             use_km: brings / km,
             use_m_up: brings / km / 25.0,
-            reuse: false,
+            // As it was looked for the first time: along the old track where there is one.
+            reuse: look.facts.way_kinds.get(line.kind).is_some_and(|k| k.medium == Medium::Road),
             // What nobody expects to bring anything is wanted for itself.
             most: if brings > 0.0 { brings } else { f64::INFINITY },
             known: roads::known_builds(look, p.town),

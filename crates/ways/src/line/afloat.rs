@@ -25,6 +25,7 @@ fn plain(ask: &LineAsk, line: Vec<Spot>, level: Vec<f32>) -> LinePlan {
         climb_m: [0.0; 2],
         work: GroundWork::default(),
         on: Vec::new(),
+        in_place: false,
         guess: 0.0,
         line,
     }

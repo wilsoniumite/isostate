@@ -19,6 +19,7 @@
 //! | `promote`, `traffic`, `company` | which line is worth it, to whom, and who puts coin in |
 //! | `links`, `parish`, `menders` | better roads, tolls and closing; lanes and quays; upkeep |
 //! | `joins`, `old` | tying a gate to the nearest road; the roads of the first day |
+//! | `stretch` | a road from town to town, though gates have cut it into many links |
 //! | `water` | dams and lakes |
 //!
 //! # Its parties
@@ -66,11 +67,13 @@ mod promote;
 mod review;
 mod roads;
 mod ruins;
+mod stretch;
 mod traffic;
 mod water;
 
 pub use given::GIVENS;
 pub use names::of_ways;
+pub use promote::{EndOfIt, Thought};
 
 use account::Account;
 use base::keep::Unreadable;
@@ -154,6 +157,14 @@ impl Building {
         Building { next: 1, old_towns: opening.towns.len() as u32, ..Building::default() }
     }
 
+    /// Every line that somebody in a town would think of today, with the sum they would do and
+    /// what would speak against it. Changes nothing: for whoever asks why there is no railway.
+    pub fn thoughts(&self, look: &Look, town: TownId) -> Vec<Thought> {
+        let mut told = Vec::new();
+        self.promote(look, town, Some(&mut told));
+        told
+    }
+
     pub(crate) fn new_id(&mut self) -> ProjectId {
         self.next = self.next.max(1) + 1;
         ProjectId(self.next - 1)
@@ -167,7 +178,7 @@ impl Building {
     fn look_for_lines(&mut self, look: &Look, tray: &mut Tray) {
         let today: Vec<TownId> = look.board.towns_alive().filter(|(_, t)| look.turn(t.key, 365, "a line worth laying")).map(|t| t.0).collect();
         let me = &*self;
-        let found: Vec<promote::Found> = today.par_iter().map(|t| me.promote(look, *t)).collect();
+        let found: Vec<promote::Found> = today.par_iter().map(|t| me.promote(look, *t, None)).collect();
         for f in found {
             for (kind, guess) in f.first { self.over.entry(kind).or_insert(guess); }
             for (key, looked) in f.looked {

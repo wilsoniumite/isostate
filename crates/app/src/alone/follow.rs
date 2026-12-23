@@ -196,7 +196,8 @@ pub(crate) fn called(world: &World, setup: &Setup, who: Party) -> String {
         Party::Bank(id) => format!("B{} the bank of {}", id.0, board.banks.get(id).map_or("?".to_string(), |b| town(b.town))),
         Party::Merchant(id) => format!("M{} merchant", id.0),
         Party::Firm(id) => board.firms.get(id).map_or(format!("F{}", id.0), |f| format!("F{} {}", id.0, f.name)),
-        Party::Project(id) => board.projects.get(id).map_or(format!("P{}", id.0), |p| format!("P{} for {} {:?}", id.0, called(world, setup, p.for_whom), p.state)),
+        // A company stands on the board as a project of its own.
+        Party::Project(id) => board.projects.get(id).map_or(format!("P{}", id.0), |p| if p.for_whom == who { format!("the company P{} of {}", id.0, town(p.town)) } else { format!("P{} for {} {:?}", id.0, called(world, setup, p.for_whom), p.state) }),
         other => format!("{other:?}").to_lowercase(),
     }
 }

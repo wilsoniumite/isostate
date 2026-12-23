@@ -90,6 +90,9 @@ base::givens! { pub GIVENS:
     DIG_HOURS = 4.0, "h/m3", Read, "design page 8";
     /// Metres a cutting in rock goes sideways for each metre up.
     ROCK_LEANS = 0.25, "ratio", Unchecked, "one in four was usual in sound rock";
+    /// Water that one boat on its rope, with its two landings, serves. Where it is wider there
+    /// are more boats, and so many times the crew.
+    FERRY_SERVES_M = 1500.0, "m", Chosen, "a guess: over, off, on and back within an hour";
     /// Metres between water and the way over it.
     CLEAR_M = 4.0, "m", Chosen, "room for a flood; a boat with its mast down";
     /// How far a bridge goes on over each bank.

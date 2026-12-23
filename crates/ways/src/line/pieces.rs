@@ -104,7 +104,7 @@ pub(crate) fn plan(c: &Case, course: &Course, st: &[Station], levels: &[f64]) ->
         // What waiting costs those who cross is no part of the bill.
         pounds += match what {
             PieceWhat::Bridge => cost,
-            PieceWhat::Ferry => bill.ferry.unwrap_or(0.0),
+            PieceWhat::Ferry => bill.ferry.unwrap_or(0.0) * crate::Ways::ferries(r.wide),
             _ => 0.0,
         };
     }
@@ -112,7 +112,7 @@ pub(crate) fn plan(c: &Case, course: &Course, st: &[Station], levels: &[f64]) ->
     ferries.dedup_by(|b, a| if b.0 <= a.1 + 1.0 { a.1 = b.1; true } else { false });
     for (from, to) in ferries {
         lay_over(&mut runs, Run { what: PieceWhat::Ferry, from, to, high: 0.0 });
-        pounds += bill.ferry.unwrap_or(0.0);
+        pounds += bill.ferry.unwrap_or(0.0) * crate::Ways::ferries(to - from);
     }
 
     // The course with a height at each of its spots, and a spot at each station
@@ -152,6 +152,7 @@ pub(crate) fn plan(c: &Case, course: &Course, st: &[Station], levels: &[f64]) ->
         climb_m: climb.map(|x| x as f32),
         work,
         on,
+        in_place: false,
         guess: pounds,
     }
 }
@@ -185,7 +186,7 @@ fn held_by(c: &Case, st: &[Station], offs: &[f64]) -> Vec<Held> {
         let metre = match ALL[of] {
             Held::Earth => 0.0,
             Held::Over => c.bill.viaduct.map_or(0.0, |v| v.at(offs[at].abs())),
-            Held::Under => c.bill.tunnel.unwrap_or(0.0),
+            Held::Under => c.bill.tunnel.map_or(0.0, |t| t.at(-offs[at])),
         };
         metre * PORTAL_M.value / 2.0
     };

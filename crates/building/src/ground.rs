@@ -480,7 +480,7 @@ fn in_a_yard(s: Spot, yards: &[Yard], aside: f64) -> bool {
 /// bought and stay where they are. A new line is another matter: whoever stands in its way was
 /// bought out, or the line goes elsewhere, so there this finds none.
 fn stand_on_a_track(look: &Look, plan: &ways::LinePlan, aside: f64) -> Vec<Ring> {
-    if begin::betters(look, plan).is_none() { return Vec::new(); }
+    if !plan.in_place { return Vec::new(); }
     let sites = look.land.sites_in(&plan.line.bounds().grown(aside), look.day).into_iter().map(|id| &look.land.sites[id]);
     sites.filter(|s| !matches!(s.what, SiteUse::Way(_))).map(|s| s.edge.clone()).collect()
 }
