@@ -139,8 +139,23 @@ it and its roofs grow to about twice their width at 60 km, and hold trees and fa
 * The strips beside a planet's settings show one planet, number 26, on a coarse net. For settings that
   move the continents (plates, stiff crust, wear) the five pictures differ by chance as much as by the
   setting; five numbers side by side would tell more.
-* `FORM` was not raised when villages came into what a year keeps, so a game from before says "Whole"
-  on the page of kept games. It is lived again when opened, and says so, but only then.
+* **The usual start leaves nobody alive on the first ready planet.** Averil with twenty years lived
+  before the first day has 0 people on 1 January 1750 in the whole region it offers (the program of
+  23 December, eight threads, 15 minutes) and 6 in 120 by 160 km of its middle (after the sourced
+  numbers came in). With one or two years before the first day 74,000 to 198,000 are there, and three
+  in four of them are dead within a year or two. Until families have ground of their own and the first
+  day has one plan, a newcomer finds an empty country.
+* On the same region with the program of main before the sourced numbers the world stopped on 30
+  September 1743: a bank reckoned with something that is no number. Another run of luck lived on. Not
+  looked into: `iso-run run --number 21 --days 1`.
+* A world gets no quicker beyond eight threads (15 seconds for a year of 120 by 160 km on 8, 16 on 47),
+  and takes up to four times as long on 47 when others are at work on the computer. The game still
+  takes all but one (`game/src/inside.rs`).
+* What happens hangs on what towns are called: `people`, `banks`, `trade` and `fields` draw their luck
+  by a key made of a town's name (`key_of(&first.name)`). Another word in the list of names is another
+  history. A key made of the place would not be.
+* `World::keep_year` is known by the number `FORM`, which somebody has to raise. Where that is
+  forgotten a game says "Whole" on the page of kept games and is lived again when it is opened.
 * Countries on the map are kinds of ground (moor, woods, vale). Woods are guessed from rain and soil and
   not from the trees that `fields` puts there, so a wood can have a name and few trees.
 * Hills, bays and rivers cannot be renamed by the player yet. Only the first page of a game's own words is

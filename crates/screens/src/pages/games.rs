@@ -47,12 +47,13 @@ pub(crate) fn places(st: &State) -> Vec<Place<Act>> {
             if let Some(word) = older { told.push(El::Text { text: st.w(word), look: TextLook::Small }); }
         }
         told.push(faint(st.say(&ago(g.kept))));
-        // In a column of its own, or it would be drawn out to the height of the words.
-        let mut kids = vec![column(0.0, vec![picture, spring()]), fill(column(2.0, told))];
+        // In a column of its own, or it would be drawn out to the height of the words. Nothing in a
+        // card springs up and down: a single one would then fill the whole page.
+        let mut kids = vec![column(0.0, vec![picture]), fill(column(2.0, told))];
         match (&g.fits, open) {
-            (Fits::Whole, Some(act)) => kids.push(column(0.0, vec![spring(), button(st.w("games.go_on"), act), spring()])),
-            (Fits::Anew, Some(act)) => kids.push(column(0.0, vec![spring(), tipped(st.w("games.begin_anew"), act, tip("games.begin_anew")), spring()])),
-            (_, Some(act)) => kids.push(column(0.0, vec![spring(), tipped(st.w("games.live_again"), act, tip("games.live_again")), spring()])),
+            (Fits::Whole, Some(act)) => kids.push(column(0.0, vec![button(st.w("games.go_on"), act)])),
+            (Fits::Anew, Some(act)) => kids.push(column(0.0, vec![tipped(st.w("games.begin_anew"), act, tip("games.begin_anew"))])),
+            (_, Some(act)) => kids.push(column(0.0, vec![tipped(st.w("games.live_again"), act, tip("games.live_again"))])),
             _ => {}
         }
         if !matches!(g.fits, Fits::No { .. }) {
