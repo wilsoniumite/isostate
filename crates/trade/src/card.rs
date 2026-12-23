@@ -139,7 +139,7 @@ pub(crate) fn thinks(trade: &Trade, look: &Look, who: Party) -> Vec<(String, f64
                 let km = seen_from(look, &trade.common, c.town, c.habit.patience.max(0.0), &|_| true, |sees| kilometre(sees, sends));
                 for (part, x) in [("hands", km.hands), ("burns", km.burns), ("vehicle", km.vehicle), ("waiting", km.waiting), ("keeps", km.keeps)] { out.push((format!("{}.{}.{part}", kinds[k].name, sends.name), x)); }
             }
-            for (k, x) in [("wait_days", c.wait_days as f64), ("waits_h", c.waits_h as f64), ("rush", c.rush(look)), ("fed", c.fed as f64), ("hired", c.jobs.iter().map(|j| j.hours as f64).sum())] { out.push((k.to_string(), x)); }
+            for (k, x) in [("wait_days", c.wait_days as f64), ("waits_h", c.waits_h as f64), ("rush", c.rush(look)), ("fed", c.fed as f64), ("yard", c.yard as f64), ("hired", c.jobs.iter().map(|j| j.hours as f64).sum())] { out.push((k.to_string(), x)); }
         }
         None => {}
     }

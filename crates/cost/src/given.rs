@@ -19,6 +19,8 @@ base::givens! { pub GIVENS:
     /// Food grown for each head in a year, with drink, seed for the garden and feed for the
     /// working beasts.
     EATS = 1.5, "million kcal", Unchecked, "three quarters of a million is a body's least, facts/people/wants.toml; the rest is beer, horses and loss";
+    /// Years that a beast works for which its good names none (`lasts_years`).
+    BEAST_WORKS = 6.0, "years", Unchecked, "facts/living/herds.toml: an ox draws for six years and is then sold fat";
     /// What a year of learning adds to an hour's pay, as a share. Only for a trade that
     /// nobody in the region has been hired for yet: there is no wage to be seen.
     LEARNING = 0.06, "a year", Unchecked, "what later studies of schooling find, six to ten in a hundred, from memory";

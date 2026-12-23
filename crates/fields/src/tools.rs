@@ -211,6 +211,13 @@ pub fn choose(look: &Look, lay: &Lay, town: TownId, job: usize, wage: f64, patie
     best
 }
 
+/// The beasts that have to stand in the yards of a town's farms, when a team is to do so many
+/// hours of hands' work in a year: as many as wear out in the years for which one works.
+pub fn stands<'a>(look: &'a Look, h: &'a HelperLay, does: f32, by_hand: f32) -> impl Iterator<Item = (GoodId, f32)> + 'a {
+    let hours = by_hand * h.share / does.max(1e-6);
+    h.burns.iter().filter_map(move |(g, n)| cost::works_years(look, *g).map(|years| (*g, hours * n * years as f32)))
+}
+
 /// Pounds for an hand hour's worth of a job, on ground where machines can do this share
 /// (`level`) of what they do on the plain.
 pub fn hour(lay: &Lay, tool: &Tool, wage: f64, level: f64) -> f64 {

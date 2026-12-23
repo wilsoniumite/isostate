@@ -80,6 +80,10 @@ struct Fresh {
     reach: Option<Arc<Table<TractId, Reaching>>>,
 }
 
+/// Horses, carts and feed that the roads of an old country use up in a year, for so many
+/// people, at the prices on the board: whoever lays out the country has to breed them.
+pub fn old_hauls(look: &Look, people: f64) -> Vec<(GoodId, f64)> { fares::old_hauls(look, people) }
+
 /// Houses thought through together on one thread.
 const BATCH: usize = 32;
 

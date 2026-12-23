@@ -219,6 +219,43 @@ pub(crate) fn first(look: &Look) -> Rates {
     rates(look, fares.iter().map(|f| f.rate).collect())
 }
 
+/// What the carriers of an old country wear out and burn in a year for so many people, on the
+/// roads that carts have worn, at the first prices.
+pub(crate) fn old_hauls(look: &Look, people: f64) -> Vec<(GoodId, f64)> {
+    let hour = look.given(&cost::given::FIRST_WAGE);
+    let sees = Sees {
+        price: &|g| cost::to_have(look, TownId(0), g).filter(|p| *p > 0.0),
+        wage: &|_| hour,
+        knows: &|i| look.board.known.rows() > 0 && look.board.knows(TownId(0), i),
+        load: &|_| (hour, 1.0),
+        has: &|_| false,
+        hour,
+        patience: look.given(&cost::WAITING),
+        work_days: cost::WORK_DAYS,
+        under_way: look.given(&UNDER_WAY),
+        keeps: look.given(&KEEPS),
+        haul_km: look.given(&HAUL_KM),
+        time: hour * look.given(&TIME),
+        change_hours: look.given(&CHANGE_HOURS),
+    };
+    let kinds = look.facts.way_kinds.rows();
+    let fares = fares(&sees, look.facts);
+    let Some(k) = worn_road(look, &fares) else { return Vec::new() };
+    let Some(c) = kinds[k].carriers.get(fares[k].rate.carrier as usize) else { return Vec::new() };
+    let km = people * look.given(&FIRST_HAULS) / c.carries_t.max(1e-6);
+    let mut out: Vec<(GoodId, f64)> = c.burns.iter().map(|(g, n)| (*g, n * km)).collect();
+    if let Some(v) = c.vehicle { out.push((v, km / c.life_km.max(1.0))); }
+    out
+}
+
+/// The road that carts wear for themselves, where a tonne goes cheapest.
+pub(crate) fn worn_road(look: &Look, fares: &[Fare]) -> Option<usize> {
+    let kinds = look.facts.way_kinds.rows();
+    (0..fares.len())
+        .filter(|k| kinds[*k].worn && kinds[*k].medium == Medium::Road && fares[*k].rate.tonne_km < NO_WAY)
+        .min_by(|a, b| fares[*a].rate.tonne_km.total_cmp(&fares[*b].rate.tonne_km).then(a.cmp(b)))
+}
+
 /// What carriers ask over the whole region, for the board: the carrier that most of them
 /// send, at the mean of what those ask who send it. A town counts by its people.
 pub(crate) fn usual(look: &Look, common: &Common, carriers: &[Carrier]) -> Rates {

@@ -173,6 +173,17 @@ pub fn to_have(look: &Look, town: TownId, good: GoodId) -> Option<f64> {
     })
 }
 
+/// Years for which a beast of work serves whoever drives it. None for what is no beast: that
+/// is burnt or eaten by the hour, and gone.
+///
+/// A list of what an hour of a team takes names both in one breath, oats and a small part of a
+/// horse. But a team without oats stands still today, and one without a young horse to follow
+/// it goes on for years. So beasts stand in the yard, as many as wear out in that time.
+pub fn works_years(look: &Look, good: GoodId) -> Option<f64> {
+    let g = &look.facts.goods[good];
+    (g.travels == Travels::OnFoot).then(|| if g.lasts_years > 0.0 { g.lasts_years } else { look.given(&given::BEAST_WORKS) })
+}
+
 /// Pounds that somebody gets for a measure of a good here: its price, or what another town
 /// pays less the way there. Nought for what nobody wants.
 pub fn fetches(look: &Look, town: TownId, good: GoodId) -> f64 {

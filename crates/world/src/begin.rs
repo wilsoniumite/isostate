@@ -44,6 +44,10 @@ const DEARER: f64 = 1.5;
 const LITTLE_MORE: f64 = 0.02;
 /// Halvings between two prices: to a hundredth or so.
 const PRICES_TRIED: usize = 5;
+/// The same for beasts of work, which are asked about when corn is settled: so much dearer at a
+/// time, and so often at most.
+const BEASTS_DEARER: f64 = 1.25;
+const BEASTS_TRIED: usize = 14;
 
 /// Whoever waits, and what they are told.
 struct Told<'a> { waiting: &'a dyn Waiting, day: Day }
@@ -134,14 +138,14 @@ impl World {
     /// fields are sown too, and what it leaves on the better ones is their rent. So the farmers
     /// are asked what they would grow at one price after another, until it feeds everybody.
     fn settle_prices(&mut self, opening: &Opening) {
-        self.first_prices(FOOD_HOURS, matter::Terms::default().hectare_hours);
+        self.first_prices(FOOD_HOURS, matter::Terms::default().hectare_hours, &[]);
         let mut country = {
             let look = look!(self);
             fields::Country::draw(&look, opening)
         };
         let mut feeds = |world: &mut World, hours: f64| {
             let rent = country.rent(&look!(world), hours);
-            world.first_prices(hours, rent);
+            world.first_prices(hours, rent, &[]);
             country.feeds(&look!(world))
         };
         let (mut low, mut high) = (0.0, FOOD_HOURS);
@@ -158,6 +162,43 @@ impl World {
             if feeds(self, middle) < fed.min(1.0) { low = middle } else { high = middle }
         }
         feeds(self, high);
+
+        // The same with the beasts that draw ploughs and carts. At what their keep costs a
+        // farmer does better with sheep, and nobody would breed any.
+        let rent = country.rent(&look!(self), high);
+        let people = opening.towns.iter().map(|t| (t.people + t.country_people) as f64).sum();
+        // Of each that was short: what it fetches, and the dearest at which there were still too
+        // few and the cheapest at which there were enough, all in hours.
+        let hour = self.givens.get(&cost::FIRST_WAGE);
+        let mut beasts: Vec<(GoodId, f64)> = Vec::new();
+        let mut between: Vec<(f64, f64)> = Vec::new();
+        for _ in 0..BEASTS_TRIED {
+            let bred = {
+                let look = look!(self);
+                let roads = trade::old_hauls(&look, people);
+                country.breeds(&look, &roads)
+            };
+            for (good, born, worn) in bred {
+                let n = match beasts.iter().position(|b| b.0 == good) {
+                    Some(n) => n,
+                    None if born < worn => {
+                        let Some(now) = self.board.wares[(TownId(0), self.facts.find.good_ware[good])].price else { continue };
+                        beasts.push((good, now.to_f64() / hour));
+                        between.push((0.0, f64::INFINITY));
+                        beasts.len() - 1
+                    }
+                    None => continue,
+                };
+                let ((low, high), now) = (&mut between[n], &mut beasts[n].1);
+                if born < worn { *low = low.max(*now) } else { *high = high.min(*now) }
+                *now = if high.is_finite() { 0.5 * (*low + *high) } else { *now * BEASTS_DEARER };
+            }
+            if beasts.is_empty() { break; }
+            self.first_prices(high, rent, &beasts);
+        }
+        for (b, (_, enough)) in beasts.iter_mut().zip(&between) { if enough.is_finite() { b.1 = *enough; } }
+        self.first_prices(high, rent, &beasts);
+        for (g, born, worn) in country.breeds(&look!(self), &trade::old_hauls(&look!(self), people)) { eprintln!("BREED {} born {born:.1} worn {worn:.1} price {:.2}", self.facts.goods[g].name, self.board.wares[(TownId(0), self.facts.find.good_ware[g])].price.map_or(0.0, |p| p.to_f64())); }
     }
 
     /// What everybody goes by until the first markets have met: every good at the hours in it
@@ -170,7 +211,8 @@ impl World {
     /// Whatever feeds people is worth what the others are that do, by the kilocalories on the
     /// table (`cost::food_in`): `food` says how many hours of common work a million of them
     /// fetch. `rent` is what a hectare of ploughland is let for in a year, in hours too.
-    fn first_prices(&mut self, food: f64, rent: f64) {
+    /// Of `beasts` it is known already what they fetch, in hours.
+    fn first_prices(&mut self, food: f64, rent: f64, beasts: &[(GoodId, f64)]) {
         let facts = Arc::clone(&self.facts);
         let (hour, learning) = (self.givens.get(&cost::FIRST_WAGE), self.givens.get(&cost::LEARNING));
         let (patience, year_hours) = (self.givens.get(&cost::WAITING), self.givens.get(&cost::YEAR_HOURS));
@@ -178,6 +220,8 @@ impl World {
         let on_table = cost::food_in(&facts);
         let off_the_land = facts.crops.rows().iter().flat_map(|c| &c.gives).chain(facts.herds.rows().iter().flat_map(|h| h.gives.iter().chain(&h.killed)));
         let mut eaten: Vec<(GoodId, f64)> = off_the_land.map(|(good, _)| (*good, on_table[good.index()] * food)).filter(|g| g.1 > 0.0).collect();
+        eaten.retain(|g| beasts.iter().all(|b| b.0 != g.0));
+        eaten.extend_from_slice(beasts);
         eaten.sort_by_key(|g| g.0);
         eaten.dedup_by_key(|g| g.0);
         let hours = matter::costs_beside(&facts, &|idea| facts.ideas[idea].year <= FIRST_YEAR, &terms, &eaten);
