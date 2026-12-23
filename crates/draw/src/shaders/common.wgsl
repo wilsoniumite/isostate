@@ -186,6 +186,10 @@ fn blur_of(rel: vec3<f32>) -> f32 {
     return clamp((deep - scene.focus.x) / max(deep, 0.001) * scene.focus.y, -1.0, 1.0);
 }
 
+// The blue of water is daylight sent back from below. At night there is none, and it is the
+// darkest thing in the land. For the water of the patches and the open sea beyond them alike.
+fn water_at_night() -> f32 { return mix(1.0, 0.3, scene.sunlight.w); }
+
 // ---------------------------------------------------------------- the cut through the land
 
 // Metres behind the line of the cut. What is before it has been taken away.
