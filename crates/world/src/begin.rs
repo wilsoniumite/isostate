@@ -57,8 +57,10 @@ const LAST: f64 = 0.6;
 const SCARCE: f64 = 0.5;
 /// And each time so much less far.
 const CALMS: f64 = 0.92;
-/// Rounds before the steps with the ground begin to grow shorter.
+/// The steps with the ground grow shorter after so many rounds, and more slowly: what people want
+/// comes and goes over some twenty rounds before it settles.
 const BOLD: f64 = 8.0;
+const GROUND_CALMS: f64 = 0.965;
 /// Rounds in which the plan of the year follows the prices each time, and those in which it
 /// closes when they stand.
 const FOLLOWS: usize = 3;
@@ -250,7 +252,7 @@ impl World {
             let eaten: Vec<f64> = opening.towns.iter().map(|t| (t.people + t.country_people) as f64 * eats).collect();
             let worth: Vec<f64> = lets.iter().map(|at| between(&corn, *at)).collect();
             // Far at first and less far each time, or the plough and the rent would chase each other.
-            let calm = maths::pow(CALMS, (tried as f64 - BOLD).max(0.0));
+            let calm = maths::pow(GROUND_CALMS, (tried as f64 - BOLD).max(0.0));
             let up = maths::ln(country.crowded()) / maths::ln(A_STEP) * TOWARDS * calm;
             country.clear(CLEARED * calm);
             let next: Vec<f64> = country.next_worth(&worth, &grown, &eaten, 0.3).into_iter().map(|hours| back(&corn, hours)).collect();
