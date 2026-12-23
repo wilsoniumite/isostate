@@ -101,6 +101,7 @@ dependencies = [
  "base",
  "board",
  "draw",
+ "drawn",
  "facts",
  "game",
  "glam",
@@ -2279,6 +2280,7 @@ version = "0.1.0"
 dependencies = [
  "base",
  "board",
+ "drawn",
  "facts",
  "glam",
  "kit",

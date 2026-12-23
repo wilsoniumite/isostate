@@ -1,18 +1,21 @@
 //! Every piece of the kit beside a house, on one sheet (design page 17: "Every asset can be
 //! seen beside a house on one sheet, in each of its ages and states").
 //!
-//! The sheet is a drawing any browser opens, made here without a graphics card. Its light is
-//! therefore only like the game's and not the same: it is for judging outline, size and how
-//! fine a thing is. How it looks in the game's own light is seen with `iso-run view`.
+//! A sheet that ends in `.png` is a photograph: the pieces stand on a table in rows with a house
+//! beside each, in the game's own light, in sun, in snow or at night (`sheets.rs`). One that ends
+//! in `.svg` is a drawing any browser opens, made without a graphics card, one piece to a cell. Its
+//! light is only like the game's: it is for judging outline and size.
 
 use super::Command;
 use super::args::Args;
 use super::planet::save;
 use base::key_of;
 use glam::Vec3;
+use super::sheets::{self, Air};
 use kit::{Detail, Kit, Mesh, Piece, PieceWhat, Plain, State};
 use std::fmt::Write;
 use std::path::Path;
+use std::sync::Arc;
 
 pub(crate) const SHOWROOM: Command = Command {
     name: "showroom",
@@ -20,15 +23,28 @@ pub(crate) const SHOWROOM: Command = Command {
     help: "
 iso-run showroom: one of every piece that can be drawn, each beside the same terraced house.
 
-  iso-run showroom --out showroom.svg
+  iso-run showroom --group houses --out houses.png
+  iso-run showroom --group houses --snow 1 --season 0.05 --out winter.png
   iso-run showroom --group works --detail all --out works.svg
 
-  --out FILE       the sheet, for any browser (default showroom.svg)
+  --out FILE       the sheet (default showroom.png). A .png is photographed in the game's own
+                   light, with as many pages as it takes; an .svg is for any browser, and is made
+                   without a graphics card
   --group NAME     houses, works, mines, public, farms, fields, trees, animals, vehicles,
                    ways, people or sites (default: all of them)
-  --detail NAME    near, usual (the default), far, or all three beside one another
+  --only TEXT      of those, the ones with this in their name. Can be given several times
+  --detail NAME    near, usual or far; in an .svg also all three beside one another. In a .png
+                   without it each is as fine as it would be at that distance
+  --plain          the bare blocks and not what is drawn
+  --season X       a share of the year, 0 to 1 (default 0.45)
+  --snow X         how much snow lies, 0 to 1
+  --night          with the lamps lit
+  --round DEGREES  so far turned from facing the eye (default -28)
+  --tip DEGREES    seen from so far above (default 38)
+  --wide METRES    how much of the table one row takes (default: by what is on it)
+  --dots N         how wide a .png is (default 2000)
   --count          writes no sheet, and lists how many triangles each piece has near, at the
-                   usual height and far away
+                   usual height and far away, and what each weighs on the card
 ",
     run,
 };
@@ -40,19 +56,51 @@ const FOOT: f32 = 26.0;
 const ACROSS: usize = 6;
 
 fn run(args: &mut Args) -> Result<(), String> {
-    let out = args.text("out")?.unwrap_or("showroom.svg".to_string());
+    let out = args.text("out")?.unwrap_or("showroom.png".to_string());
     let group = args.text("group")?;
-    let detail = args.text("detail")?.unwrap_or("usual".to_string());
+    let only: Vec<String> = args.texts("only")?.into_iter().map(|t| t.to_lowercase()).collect();
+    let painted = !out.ends_with(".svg");
+    let detail = args.text("detail")?;
     let count = args.flag("count");
+    let kit: Arc<dyn Kit> = if args.flag("plain") { Arc::new(Plain) } else { Arc::new(drawn::Drawn) };
+    let air = Air {
+        season: args.number("season", 0.45)?,
+        snow: args.number("snow", 0.0)?,
+        night: args.flag("night"),
+        turn: args.number("round", -28.0f32)?.to_radians(),
+        tip: args.number("tip", 38.0f32)?.to_radians(),
+        ground: scene::GroundInk::Yard,
+    };
+    let wide = args.text("wide")?.map(|w| w.parse::<f32>().map_err(|_| format!("--wide {w}: that is no number"))).transpose()?;
+    let dots = args.number("dots", 2000u32)?;
     args.done()?;
     let all = kit::showroom();
     let names: Vec<&str> = all.iter().map(|g| g.0).collect();
     if let Some(g) = group.as_deref().filter(|g| !names.contains(g)) { return Err(format!("there is no group \"{g}\"; there are {}", names.join(", "))); }
+    let beasts = beasts();
+    let wanted = |p: &Piece| only.is_empty() || only.iter().any(|t| label(p, &beasts).to_lowercase().contains(t.as_str()));
+    let mut chosen: Vec<_> = all.into_iter().filter(|g| group.as_deref().is_none_or(|name| name == g.0)).collect();
+    for g in &mut chosen { g.1.retain(wanted); }
+    chosen.retain(|g| !g.1.is_empty());
+    if chosen.is_empty() { return Err("nothing in the showroom has that in its name".to_string()); }
+    if count { triangles(&*kit, &chosen, &beasts); return Ok(()); }
+    if painted {
+        let detail = match detail.as_deref() {
+            None => None,
+            Some(name) => Some(DETAILS.into_iter().find(|d| d.1 == name).ok_or_else(|| format!("--detail {name}: there is near, usual and far"))?.0),
+        };
+        for (name, pieces) in &chosen {
+            let named: Vec<(Piece, String)> = pieces.iter().map(|p| (p.clone(), label(p, &beasts))).collect();
+            // Green things on grass, all else on the ground of a yard.
+            let air = Air { ground: if matches!(*name, "trees" | "animals" | "fields") { scene::GroundInk::Meadow } else { air.ground }, ..air };
+            let file = if chosen.len() == 1 { out.clone() } else { out.replace(".png", &format!("-{name}.png")) };
+            sheets::photograph(&kit, &named, detail, &air, wide, dots, Path::new(&file))?;
+        }
+        return Ok(());
+    }
+    let detail = detail.unwrap_or("usual".to_string());
     let details: Vec<(Detail, &str)> = DETAILS.into_iter().filter(|d| detail == "all" || detail == d.1).collect();
     if details.is_empty() { return Err(format!("--detail {detail}: there is near, usual, far and all")); }
-    let chosen: Vec<_> = all.into_iter().filter(|g| group.as_deref().is_none_or(|name| name == g.0)).collect();
-    let beasts = beasts();
-    if count { triangles(&chosen, &beasts); return Ok(()); }
 
     // Every drawing is a cell; a group begins a row of its own.
     let mut body = String::new();
@@ -66,7 +114,7 @@ fn run(args: &mut Args) -> Result<(), String> {
             let x = 20.0 + CELL[0] * (i % across) as f32;
             let top = y + (CELL[1] + FOOT) * (i / across) as f32;
             let under = if details.len() > 1 { format!("{}, {at}", label(piece, &beasts)) } else { label(piece, &beasts) };
-            cell(&mut body, piece, *detail, x, top, &under);
+            cell(&*kit, &mut body, piece, *detail, x, top, &under);
         }
         y += (CELL[1] + FOOT) * cells.len().div_ceil(across) as f32 + 14.0;
     }
@@ -78,14 +126,14 @@ fn run(args: &mut Args) -> Result<(), String> {
 
 /// The house at the left, the piece at the right, on one ground and to one scale. Seen from
 /// the front, x runs to the left.
-fn cell(body: &mut String, piece: &Piece, detail: Detail, x: f32, y: f32, under: &str) {
+fn cell(kit: &dyn Kit, body: &mut String, piece: &Piece, detail: Detail, x: f32, y: f32, under: &str) {
     let house = kit::measure();
-    let (a, b) = (Plain.stands_on(&house), Plain.stands_on(piece));
+    let (a, b) = (kit.stands_on(&house), kit.stands_on(piece));
     // Fronts in one line, with a door's width and a little more between them.
     let gap = 3.0 + 0.1 * b[0];
     let mut faces = Vec::new();
-    project(&Plain.make(&house, detail), Vec3::new((a[0] + b[0]) / 2.0 + gap, 0.0, a[1] / 2.0), &mut faces);
-    project(&Plain.make(piece, detail), Vec3::new(0.0, 0.0, b[1] / 2.0), &mut faces);
+    project(&kit.make(&house, detail), Vec3::new((a[0] + b[0]) / 2.0 + gap, 0.0, a[1] / 2.0), &mut faces);
+    project(&kit.make(piece, detail), Vec3::new(0.0, 0.0, b[1] / 2.0), &mut faces);
     faces.sort_by(|p, q| p.far.total_cmp(&q.far));
 
     let (mut lo, mut hi) = ([f32::MAX; 2], [f32::MIN; 2]);
@@ -172,13 +220,21 @@ fn label(piece: &Piece, beasts: &[(base::Key, String)]) -> String {
 
 /// How fine things are, in numbers. "One level of detail" (design page 16): what stands far
 /// above its neighbours in this list is drawn too finely, or is too large to be one piece.
-fn triangles(groups: &[(&str, Vec<Piece>)], beasts: &[(base::Key, String)]) {
-    let of = |p: &Piece, d: Detail| Plain.make(p, d).corners.len() / 3;
-    let house = kit::measure();
-    println!("{:<52} {:>7} {:>7} {:>7}", "triangles", "near", "usual", "far");
-    println!("{:<52} {:>7} {:>7} {:>7}", "the house beside everything", of(&house, Detail::Near), of(&house, Detail::Usual), of(&house, Detail::Far));
+fn triangles(kit: &dyn Kit, groups: &[(&str, Vec<Piece>)], beasts: &[(base::Key, String)]) {
+    let of = |p: &Piece| [Detail::Near, Detail::Usual, Detail::Far].map(|d| { let m = kit.make(p, d); (m.corners.len() / 3, m.points.len() * 20 + m.corners.len() * 4, sheets::bounds(&m)) });
+    let line = |name: &str, p: &Piece| {
+        let [near, usual, far] = of(p);
+        let (lo, hi) = near.2;
+        let on = kit.stands_on(p);
+        println!(
+            "{name:<52} {:>7} {:>7} {:>7} {:>7.0} {:>7.1} {:>6.1} {:>6.1} {:>6.1} {:>6.1}",
+            near.0, usual.0, far.0, (near.1 + usual.1 + far.1) as f64 / 1024.0, hi.x - lo.x, hi.z - lo.z, hi.y, on[0], on[1]
+        );
+    };
+    println!("{:<52} {:>7} {:>7} {:>7} {:>7} {:>7} {:>6} {:>6} {:>6} {:>6}", "", "near", "usual", "far", "kB", "wide", "deep", "high", "stands", "on");
+    line("the house beside everything", &kit::measure());
     for (name, pieces) in groups {
         println!("\n{name}");
-        for p in pieces { println!("  {:<50} {:>7} {:>7} {:>7}", label(p, beasts), of(p, Detail::Near), of(p, Detail::Usual), of(p, Detail::Far)); }
+        for p in pieces { line(&format!("  {}", label(p, beasts)), p); }
     }
 }

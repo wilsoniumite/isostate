@@ -445,6 +445,9 @@ pub fn cottage(solid: &mut MeshBuf, smoke: &mut MeshBuf, green: &mut Greenery, s
             hearth_smoke(smoke, at, c.seed, pal);
         }
 
+        if st.told.is_some() {
+            return;
+        }
         // the garden: the plot and the ground behind it
         let (gx0, gx1) = (-pw * 0.5 + 0.0008, pw * 0.5 - 0.0008);
         k.patch(gx0, gx1, rear, zf + 0.001, 0.0034, *pal.ground.garden);

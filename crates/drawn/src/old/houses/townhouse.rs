@@ -325,6 +325,9 @@ pub fn townhouse(solid: &mut MeshBuf, smoke: &mut MeshBuf, site: &Site, t: &Town
         if r(16) < 0.16 {
             hearth_smoke(smoke, top, t.seed, pal);
         }
+        if t.street.told.is_some() {
+            return;
+        }
         // the yard behind: flagged, walled at the back and down the left, a privy in a corner
         let rear = -pd * 0.5 - BACK_ROOM + 0.001;
         k.patch(-hw, hw, rear, zb, 0.0034, *pal.ground.back_yard);

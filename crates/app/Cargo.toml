@@ -17,6 +17,7 @@ record = { workspace = true }
 world = { workspace = true }
 game = { workspace = true }
 kit = { workspace = true }
+drawn = { workspace = true }
 scene = { workspace = true }
 draw = { workspace = true }
 ui = { workspace = true }

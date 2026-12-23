@@ -195,6 +195,9 @@ pub fn villa(solid: &mut MeshBuf, smoke: &mut MeshBuf, green: &mut Greenery, sit
         hearth_smoke(smoke, tops[(r(12) * 2.0) as usize % 2], t.seed, pal);
     }
 
+    if t.street.told.is_some() {
+        return;
+    }
     // the garden: lawn over the whole plot and the ground behind
     k.patch(gx0, gx1, rear, gate, 0.0034, *pal.ground.garden);
     if !k.near() {

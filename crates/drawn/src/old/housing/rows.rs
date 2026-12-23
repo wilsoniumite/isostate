@@ -37,7 +37,7 @@ pub(crate) fn garage_row(m: &mut Model, site: &Site, h: &Housing, pal: &Palette)
     let t = Tones::of(pal);
     let mut k = Kit::new(&mut m.solid, site, pal, h.detail, 0.0);
     let (w, d) = h.ground;
-    let homes = ((w / NARROW).round() as usize).max(3);
+    let homes = ((w / NARROW).round() as usize).max(1);
     let hw = w * 0.5 - 0.0008;
     let unit = 2.0 * hw / homes as f32;
     let (zf, zb) = (d * 0.5 - 0.0095, d * 0.5 - 0.0345);
@@ -114,7 +114,7 @@ pub(crate) fn garage_row(m: &mut Model, site: &Site, h: &Housing, pal: &Palette)
 pub(crate) fn gable_row(m: &mut Model, site: &Site, h: &Housing, pal: &Palette) {
     let mut k = Kit::new(&mut m.solid, site, pal, h.detail, 0.0);
     let (w, d) = h.ground;
-    let homes = ((w / NARROW).round() as usize).max(3);
+    let homes = ((w / NARROW).round() as usize).max(1);
     let hw = w * 0.5 - 0.0008;
     let unit = 2.0 * hw / homes as f32;
     let (zf, zb) = (d * 0.5 - 0.0052, d * 0.5 - 0.0322);

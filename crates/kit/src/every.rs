@@ -60,6 +60,19 @@ fn houses() -> Vec<Piece> {
         (Style::RaisedDeepEaves, 185, 1, Ink::Timber, Ink::Thatch),
     ];
     let mut all: Vec<Piece> = rows.into_iter().map(|(style, decade, storeys, wall, roof)| house(style, decade, storeys, wall, roof, State::InUse)).collect();
+    // The same in other ages, other stuffs and other hands.
+    let later: [(Style, u8, u8, Ink, Ink, u8); 26] = [
+        (Style::Cottage, 175, 1, Ink::Limewash, Ink::Thatch, 0), (Style::Cottage, 175, 2, Ink::DarkTimber, Ink::RedTile, 3), (Style::Cottage, 180, 2, Ink::GreyStone, Ink::Slate, 5),
+        (Style::Cottage, 185, 2, Ink::RedBrick, Ink::Slate, 1), (Style::Cottage, 179, 1, Ink::Plaster, Ink::RedTile, 4), (Style::Farmhouse, 176, 1, Ink::Limewash, Ink::Thatch, 1),
+        (Style::TimberFrame, 175, 3, Ink::DarkTimber, Ink::RedTile, 4), (Style::PlainFront, 178, 3, Ink::Limewash, Ink::RedTile, 6), (Style::PlainFront, 182, 4, Ink::RedBrick, Ink::Slate, 1),
+        (Style::Terrace, 184, 3, Ink::YellowBrick, Ink::Slate, 3), (Style::Terrace, 183, 2, Ink::GreyStone, Ink::Slate, 6), (Style::Terrace, 196, 3, Ink::RedBrick, Ink::RedTile, 4),
+        (Style::Terrace, 200, 3, Ink::YellowBrick, Ink::Slate, 5), (Style::Villa, 184, 2, Ink::Limewash, Ink::Slate, 1), (Style::Villa, 188, 2, Ink::RedBrick, Ink::RedTile, 4),
+        (Style::Pair, 195, 2, Ink::RedBrick, Ink::Slate, 1), (Style::Pair, 198, 2, Ink::YellowBrick, Ink::RedTile, 5), (Style::Detached, 193, 2, Ink::Limewash, Ink::RedTile, 3),
+        (Style::Detached, 199, 2, Ink::RedBrick, Ink::RedTile, 6), (Style::Bungalow, 192, 1, Ink::Limewash, Ink::RedTile, 1), (Style::Bungalow, 194, 1, Ink::Limewash, Ink::Tin, 6),
+        (Style::Estate, 193, 2, Ink::Limewash, Ink::RedTile, 2), (Style::OverShops, 192, 5, Ink::Plaster, Ink::RedTile, 2), (Style::OverShops, 200, 6, Ink::Limewash, Ink::Tar, 3),
+        (Style::Tower, 200, 20, Ink::Plaster, Ink::Tar, 4), (Style::CourtBlock, 200, 6, Ink::Limewash, Ink::Tar, 1),
+    ];
+    for (style, decade, storeys, wall, roof, turn) in later { all.push(Piece { turn, ..house(style, decade, storeys, wall, roof, State::InUse) }); }
     // One house through its decline, and one with a shop below.
     for state in [State::Empty, State::Broken, State::Roofless] {
         all.push(house(Style::Terrace, 186, 2, Ink::RedBrick, Ink::Slate, state));

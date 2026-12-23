@@ -100,15 +100,31 @@ pub struct Street {
     /// two numbers that the houses of one street share. None for a house
     /// that is told nothing of its street
     pub family: Option<Seed>,
+    /// what its walls are of, where that has been settled elsewhere (this and what goes by it
+    /// is the one thing added to the old houses). Such a house has no yard and no garden of its
+    /// own either: they belong to the ground it stands on
+    pub told: Option<Told>,
+}
+
+/// What a house's walls are of, in the first colour the palette has for it.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Told {
+    Brick,
+    Stone,
+    Washed,
+    /// a timber frame that shows, washed between its timbers
+    Framed,
+    /// boards or logs, in the colour of `timber.boards`
+    Boards,
 }
 
 impl Street {
     /// A house told nothing of its street.
-    pub const ALONE: Street = Street { family: None };
+    pub const ALONE: Street = Street { family: None, told: None };
 
     /// A street of a family.
     pub fn of(family: Seed) -> Street {
-        Street { family: Some(family) }
+        Street { family: Some(family), told: None }
     }
 
     /// One of `n` things (washes, bricks, tints of tile) as a number from 0
@@ -188,6 +204,15 @@ impl Fabric {
     /// street's wash, its brick or its stone.
     pub fn of(pal: &Palette, era: Era, upland: bool, brick_early: f32, brick_late: f32, seed: Seed, street: &Street) -> Fabric {
         let (frame, sill) = (*pal.walls.window_frame, *pal.stone.sill);
+        if let Some(told) = street.told {
+            let of = |col: Rgba, plinth: Option<Rgba>, stack: Rgba| Fabric { wall: Wall { col, plinth, frame, sill }, timber: told == Told::Framed, brick: told == Told::Brick, stack, yard_wall: *pal.stone.garden_wall };
+            return match told {
+                Told::Brick => of(*pal.brick.red, None, *pal.brick.chimney),
+                Told::Stone => of(*pal.stone.upland_farm[0], None, shade(*pal.stone.upland_farm[0], 0.9)),
+                Told::Washed | Told::Framed => of(*pal.walls.cream, Some(*pal.stone.plinth), *pal.brick.chimney),
+                Told::Boards => of(*pal.timber.boards, Some(*pal.stone.plinth), *pal.stone.upland_farm[0]),
+            };
+        }
         let share = if era >= Era::Brick { brick_late } else { brick_early };
         if upland {
             // the hills build in their own stone, to the ground

@@ -17,6 +17,7 @@ mod planet;
 mod run;
 mod same;
 mod setup;
+mod sheets;
 mod showroom;
 pub mod smoke;
 mod stopwatch;

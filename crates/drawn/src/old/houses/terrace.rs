@@ -245,6 +245,9 @@ pub(crate) fn build_run(solid: &mut MeshBuf, smoke: &mut MeshBuf, site: &Site, t
         let across = Range::rect_across(x0, x1, zb - EXT.0, zb);
         k.roof(&across, &RoofSpec { h: ext_h, rise: ext_rise * (x1 - x0) / (2.0 * EXT.1), eaves: 0.0014, verge: 0.0012, ends: [End::Gable, End::Party], col: colour, gable: wall.col, thick: lie.thick });
     }
+    if t.street.told.is_some() {
+        return;
+    }
     k.patch(-hl, hl, rear, zb, 0.0034, *pal.ground.back_yard);
     if !k.near() {
         return;
