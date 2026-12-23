@@ -167,7 +167,12 @@ impl Ages<'_> {
             .filter(|(l, r)| !r.houses.is_empty() || r.plan == StreetPlan::Market || (r.plan == StreetPlan::OldRoad && l.around.lo.far(self_at) < reach_m))
             .map(|(l, r)| FirstStreet { line: l.line, plan: r.plan, half_m: l.half_m as f32, deep_m: l.deep_m as f32, saves: r.saves as f32, laid: r.laid, houses: r.houses })
             .collect();
-        Grown { streets, kept: t.kept, premises: t.premises, bridges: t.bridges, reach_m }
+        // Nobody keeps up a bridge to where no house was built after all.
+        const BESIDE_IT_M: f64 = 40.0;
+        let streets: Vec<FirstStreet> = streets;
+        let leads = |b: &Line| b.0.last().is_some_and(|to| streets.iter().any(|s| s.line.nearest_within(*to, BESIDE_IT_M).is_some()));
+        let bridges = t.bridges.iter().filter(|b| leads(b)).cloned().collect();
+        Grown { bridges, streets, kept: t.kept, premises: t.premises, reach_m }
     }
 
     fn homes(&self, year: i32, tract: TractId, sky: &Sky, close: bool) -> Vec<Home> {

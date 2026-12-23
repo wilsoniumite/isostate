@@ -118,6 +118,8 @@ pub struct Building {
     joined: u32,
     /// How many towns the old country has, until its roads are laid.
     old_towns: u32,
+    /// The bridges in those towns, until then.
+    old_bridges: Vec<Line>,
     /// Villages that have their lane, or were found to need none: those of lower numbers.
     lanes_to: u32,
     lanes_from: Day,
@@ -154,7 +156,7 @@ impl Building {
     pub fn open(_look: &Look, opening: &Opening, _tray: &mut Tray) -> Self {
         // Nothing is rising on the first day. The roads between the old towns are laid as
         // soon as the towns stand on the board and have their nodes.
-        Building { next: 1, old_towns: opening.towns.len() as u32, ..Building::default() }
+        Building { next: 1, old_towns: opening.towns.len() as u32, old_bridges: opening.towns.iter().flat_map(|t| t.bridges.iter().cloned()).collect(), ..Building::default() }
     }
 
     pub(crate) fn new_id(&mut self) -> ProjectId {

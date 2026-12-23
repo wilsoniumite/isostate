@@ -56,6 +56,10 @@ impl Building {
             if towns[*i].2 == towns[*j].2 { continue; }
             tray.way(SELF, tag::OTHER, WayAct::Open { plan: Box::new(plan), ends: [towns[*i].2, towns[*j].2], owner: Party::Nobody, lanes: 1 });
         }
+        // Inside a town a bridge joins its streets on either side of a river.
+        for b in std::mem::take(&mut self.old_bridges) {
+            if let (Some(a), Some(c)) = (b.0.first(), b.0.last()) { self.join_by_bridge(look.day, *a, *c); }
+        }
         // And from every town by the water down to where boats land.
         for (id, middle, _) in &towns {
             let around = Bounds::of(&[*middle]).grown(4000.0);
