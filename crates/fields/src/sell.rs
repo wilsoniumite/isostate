@@ -44,7 +44,7 @@ pub(crate) fn markets(f: &Fields, look: &Look, tray: &mut Tray) {
             if let (true, Some(purse), Some(store), true) = (tf.alive, tf.purse, tf.store, look.board.towns.get(town).is_some()) {
                 sells(look, &f.lay, town, tf, purse, store, weekday, &mut out);
                 buys(look, town, tf, purse, store, weekday, &mut out);
-                hires(look, town, tf, purse, &mut out);
+                hires(look, &f.lay, town, tf, purse, &mut out);
                 borrows(look, town, tf, purse, store, &mut out);
                 owners::let_ground(look, town, tf, purse, &mut out);
             }
@@ -122,10 +122,11 @@ fn buys(look: &Look, town: TownId, tf: &TownFarm, purse: PurseId, store: StoreId
 
 /// Hands for the whole year as far as there is work in the slackest month, and hands for
 /// some weeks for the rest. At harvest those come from the town.
-fn hires(look: &Look, town: TownId, tf: &TownFarm, purse: PurseId, out: &mut Tray) {
-    let coin = look.books.coin(purse).to_f64();
-    // No more hands than can be paid until the coin of the next weeks is in.
-    let a_day = Coin::from_f64(coin / look.given(&PAID_AHEAD_DAYS));
+fn hires(look: &Look, lay: &Lay, town: TownId, tf: &TownFarm, purse: PurseId, out: &mut Tray) {
+    // No more hands than can be paid until the coin of the next weeks is in; in corn, if there is
+    // more of that than of coin ([`crate::hands`]).
+    let has = look.books.coin(purse).to_f64() + crate::hands::corn_for_wages(look, lay, tf);
+    let a_day = Coin::from_f64(has / look.given(&PAID_AHEAD_DAYS));
     for h in &tf.hire {
         let ware = look.facts.ware(Ware::Hours(h.trade));
         if !look.meets(town, ware) { continue; }

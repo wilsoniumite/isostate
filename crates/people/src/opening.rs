@@ -31,7 +31,7 @@ pub(crate) fn open(look: &Look, opening: &Opening, tray: &mut Tray) -> People {
     let mut me = People { sea: crate::Sea { open: opening.beginning.settlers, ..Default::default() }, ..People::default() };
     let ages = Ages::new(look.givens);
     {
-        let ctx = Ctx::new(*look, &kit, &[], &[], &ages, false);
+        let ctx = Ctx::new(*look, &kit, &[], &[], &ages);
         for (i, first) in opening.towns.iter().enumerate() {
             let id = TownId::new(i);
             let key = key_of(&first.name).and(first.at.x as i64 as u64).and(first.at.y as i64 as u64);
@@ -217,7 +217,11 @@ fn ways(ctx: &Ctx, country: f64, fullest: f64) -> Vec<Way> {
         })
         .collect();
     if let Some(field) = kit.field {
-        ways.push(Way { lives: LivesOn::Land, trade: Some(field), share: on_land, school: 0.8, rich: 0.8 });
+        // Those who have a farm to live from, and those who hire themselves out and have a garden
+        // or a strip or two beside it. `fields` shares the ground out between them.
+        let farmers = ctx.given(&FIRST_FARMERS);
+        ways.push(Way { lives: LivesOn::Land, trade: None, share: on_land * farmers, school: 1.0, rich: 1.2 });
+        ways.push(Way { lives: LivesOn::Land, trade: Some(field), share: on_land * (1.0 - farmers), school: 0.8, rich: 0.7 });
     }
     // Landlords everywhere, masters where there is a town to sell in.
     ways.push(Way { lives: LivesOn::Property, trade: None, share: owners, school: 7.0, rich: 12.0 });

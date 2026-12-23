@@ -9,7 +9,8 @@
 //! tract what a hectare sells for, what the road and everything bought take of it, and how
 //! much work is in it. What is left after the first two belongs to whoever does the work and
 //! owns the ground, and here that is the same family. From the hours a year goes a part for
-//! felling and breaking the ground, by what people ask for waiting.
+//! felling and breaking the ground, by what people ask for waiting: much in a wood, little on
+//! open grass.
 //!
 //! Tracts that nobody farms at all say nothing of themselves. They lie further out than those
 //! where fields and wild ground lie side by side, and come next.
@@ -48,7 +49,10 @@ impl Survey {
         let Some(field) = kit.field else { return };
         let weekday = look.day.of_week() as usize;
         let lines = look.board.tracts.rows();
-        let clearing = look.given(&CLEARING_HOURS) * look.given(&cost::WAITING);
+        let clears = |thick: f64| {
+            let stumps = look.given(&cost::given::CLEAR_STUMPS) * maths::discount(look.given(&cost::WAITING), look.given(&cost::given::STUMPS_ROT));
+            maths::lerp(look.given(&cost::given::CLEAR_GRASS), look.given(&cost::given::CLEAR_FOREST) + stumps, thick) * look.given(&cost::WAITING)
+        };
         let bears = look.given(&LEFT_OVER);
         let seen: Vec<(usize, Free)> = (0..lines.len().div_ceil(7))
             .into_par_iter()
@@ -69,6 +73,7 @@ impl Survey {
                     return None;
                 }
                 let hours = -work / wage;
+                let clearing = clears((line.timber_m3 as f64 / hectares / look.given(&THICK_WOOD)).min(1.0));
                 let hour = ((sales + road) * bears + bought) / (hours + clearing);
                 (hour > 0.0).then_some((town, Free { hectares, hour, hours }))
             })

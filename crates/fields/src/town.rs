@@ -10,7 +10,8 @@
 
 use crate::Fields;
 use crate::given::*;
-use crate::grow::TownDay;
+use crate::grow::{Side, TownDay};
+use crate::held::{self, Small};
 use crate::lay::*;
 use crate::tools::*;
 use crate::yards::Yard;
@@ -100,9 +101,15 @@ pub struct TownFarm {
     pub level: [f32; JOBS],
     /// Share of each job that is done.
     pub got: [f32; JOBS],
+    /// Of the work that teams and machines are meant to do, the part for which there were beasts
+    /// and feed lately. The rest falls to hands, and whoever hires has to know it beforehand.
+    pub drawn: [f32; JOBS],
     /// Hours a working day that are hired, and the share of them there was no work for.
     pub hands: f32,
     pub idle: f32,
+    /// How much of what its fields and beasts asked for the farm that hires has done, over some
+    /// months. What it cannot keep goes to families ([`held::drifts`]).
+    pub kept: f32,
     /// Tonnes that stand ripe, and tonnes reaped and not threshed, by crop; goods at the farm
     /// gates waiting for a cart.
     pub ripe: Vec<f32>,
@@ -152,6 +159,10 @@ pub struct TownFarm {
     /// This year's harvest and a usual one, in pounds, and when it was last told of.
     pub harvest: [f32; 2],
     pub told: Day,
+    /// The families of the town who work ground of their own, beside the farm that hires.
+    pub small: Small,
+    /// Hands who have a part of their wage in corn: the promise, and pounds an hour of it.
+    pub board: Vec<(DealId, f32)>,
 }
 
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]
@@ -212,7 +223,10 @@ impl TownFarm {
             grows: 1.0,
             common_open: true,
             got: [1.0; JOBS],
+            drawn: [1.0; JOBS],
+            kept: 1.0,
             fed: [1.0; 2],
+            small: Small::new(lay),
             ..Self::default()
         }
     }
@@ -257,7 +271,9 @@ impl Load {
 }
 
 /// Puts the hands and the machines of each town to its work, the most pressing first, and
-/// finds out what share of each job is done today.
+/// finds out what share of each job is done today. The great farm and the families each have
+/// their own work and their own hands. The teams and machines are the great farm's and go to
+/// both, to each as far as it needs them; what they cost for the families is owed for.
 pub(crate) fn hands(f: &mut Fields, look: &Look, tray: &mut Tray) {
     let Fields { towns, lay, .. } = f;
     let lay = &*lay;
@@ -269,27 +285,39 @@ pub(crate) fn hands(f: &mut Fields, look: &Look, tray: &mut Tray) {
             // Until the purse is open neighbours lend each other a hand.
             let Some(store) = tf.store.filter(|_| tf.alive) else {
                 tf.got = [1.0; JOBS];
+                tf.small.got = [1.0; JOBS];
                 return out;
             };
-            let mut left = tf.hands * WORKING;
-            let whole = left;
+            // Before the families' ground is shared out neighbours do all of it between them.
+            let together = !tf.small.shared;
+            let mut wants = [0.0f32; 2];
+            for job in 0..JOBS {
+                let need = tf.small.need[job];
+                if need > 0.0 { wants[(job == BEASTS) as usize] += need * crate::week::by_hand(lay, tf, job, tf.small.level[job] / need); }
+            }
+            tf.small.hands = held::hands(look, &mut tf.small, wants);
+            let mut left = [tf.hands * WORKING, if together { f32::INFINITY } else { tf.small.hands * WORKING }];
+            let whole = left[0];
+            let mut asked = [0.0f32; 2];
             // A team and a machine work as long as whoever minds them.
             let day_hours = cost::day_hours(look, TownId(t as u32)) as f32;
             let mut machines: Vec<f32> = tf.fleet.iter().map(|n| n * day_hours).collect();
             let mut used = Load::default();
             for job in FIRST {
-                let need = tf.need[job];
+                let both = [tf.need[job], tf.small.need[job]];
+                let need = both[0] + both[1];
                 if need <= 1e-4 {
-                    tf.got[job] = 1.0;
+                    (tf.got[job], tf.small.got[job]) = (1.0, 1.0);
                     continue;
                 }
+                let theirs = both[1] / need;
                 // The team they mean to have, and beside it whatever other beasts stand in the yard:
                 // nobody digs because he would rather have horses than the oxen that are there.
                 let tool = tf.tools[job];
                 let mean = lay.helpers.get(tool.helper as usize).map(|h| (h, tool.does));
                 let others = lay.tools_for[job].iter().filter(|k| **k != tool.helper).map(|k| &lay.helpers[*k as usize]);
                 let others = others.filter(|h| h.burns.iter().any(|(g, _)| cost::works_years(look, *g).is_some() && look.books.has(store, *g).is_some()));
-                let level = tf.level[job].min(need);
+                let level = (tf.level[job] + tf.small.level[job]).min(need);
                 let (mut done, mut minds) = (0.0, 0.0);
                 let mut runs: Vec<(&HelperLay, f32)> = Vec::new();
                 for (h, does) in mean.into_iter().chain(others.map(|h| (h, h.does))) {
@@ -316,10 +344,28 @@ pub(crate) fn hands(f: &mut Fields, look: &Look, tray: &mut Tray) {
                     runs.push((h, hours));
                     if done >= level * h.share * 0.999 { break; }
                 }
+                if let Some((h, _)) = mean.filter(|(h, _)| level * h.share > 1e-3) {
+                    let now = (done / (level * h.share)).min(1.0);
+                    tf.drawn[job] += (now - tf.drawn[job]) * 0.1;
+                }
                 let hand = (need - done + minds).max(0.0);
-                let got = if hand <= left { 1.0 } else { left / hand };
-                left = (left - hand).max(0.0);
-                tf.got[job] = got;
+                let mut got = [1.0f32; 2];
+                for (side, part) in [1.0 - theirs, theirs].into_iter().enumerate() {
+                    let hand = hand * part;
+                    if hand > left[side] { got[side] = left[side] / hand; }
+                    left[side] = (left[side] - hand).max(0.0);
+                }
+                asked[(job == BEASTS) as usize] += hand * theirs;
+                (tf.got[job], tf.small.got[job]) = (got[0], got[1]);
+                // So much of the work with teams was done, for the one and for the other.
+                let [ours, own] = [got[0] * (1.0 - theirs), got[1] * theirs];
+                // They owe for it what a team and its plough really cost, and more than the great farm,
+                // because each has it for a few days only. By the same they reckon what ground is
+                // worth to them ([`held::would_hold`]).
+                if let Some((h, _)) = mean {
+                    tf.small.owes += done * own * without_hands(h, &tool, tf.wage as f64) as f32 * (1.0 + look.given(&SMALL_DEARER) as f32);
+                }
+                let got = ours + own;
                 for (h, hours) in runs {
                     // What nobody had the hands for is left to the next.
                     machines[h.good as usize] += hours * (1.0 - got);
@@ -337,7 +383,10 @@ pub(crate) fn hands(f: &mut Fields, look: &Look, tray: &mut Tray) {
                     used.add(lay.tool_goods[h.good as usize], hours * (1.0 + h.upkeep) / h.life);
                 }
             }
-            tf.idle = if whole > 0.0 { left / whole } else { 0.0 };
+            held::keeps(look, &mut tf.small, asked);
+            let (wants, done) = IN_SEASON.iter().fold((0.0, 0.0), |a, j| (a.0 + tf.need[*j], a.1 + tf.need[*j] * tf.got[*j]));
+            if wants > 1.0 { tf.kept += (done / wants - tf.kept) / look.given(&CARE_DAYS) as f32; }
+            tf.idle = if whole > 0.0 { left[0] / whole } else { 0.0 };
             for (g, n) in &used.0 { if let Some(k) = lay.good(*g) { tf.leaves(k as usize, *n, *n); } }
             let takes = used.whole();
             if !takes.is_empty() {
@@ -360,6 +409,9 @@ pub(crate) fn barns(f: &mut Fields, look: &Look, days: Vec<TownDay>, tray: &mut 
 
 fn barn(look: &Look, lay: &Lay, town: TownId, tf: &mut TownFarm, d: TownDay) -> Tray {
     let mut out = Tray::new();
+    let [d, small]: [Side; 2] = d.sides;
+    for k in 0..2 { tf.harvest[k] += small.harvest[k]; }
+    held::barn(look, lay, town, tf, &small, &mut out);
     let who = Party::Farms(town);
     let year = calendar::DAYS_IN_YEAR as f32;
     tf.need = d.need;
