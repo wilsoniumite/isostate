@@ -93,6 +93,9 @@ base::givens! { pub GIVENS:
     /// Water that one boat on its rope, with its two landings, serves. Where it is wider there
     /// are more boats, and so many times the crew.
     FERRY_SERVES_M = 400.0, "m", Chosen, "a guess: over with a cart, off, on and back within half an hour";
+    /// Of the strip that a wire or a pipe asks for, so much is paid for as if it were bought. The
+    /// rest is ploughed and grazed as before, under the wire and over the pipe.
+    WAYLEAVE = 0.05, "share", Chosen, "a guess: the feet of the masts are under one in a hundred of the strip; the rest is for a field that one may not build on";
     /// Earth is wheeled no further along a line than this. Beyond, a cutting is tipped beside it
     /// and a bank dug from the fields at its foot.
     HAUL_M = 540.0, "m", WorkedOut, "a cubic metre tipped and another brought are twice 1.8 t at 1.5 h/t; wheeling one takes an hour for each 100 m (land/src/given.rs)";

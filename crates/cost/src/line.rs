@@ -64,7 +64,9 @@ pub(crate) fn way(town: &Town, plan: &LinePlan) -> Option<Bill> {
     let hours: f64 = all.hours.iter().map(|h| h.1).sum();
     all.months = months(town, hours, plan.length_m / town.look.given(&ROOM).max(1.0)).max(longest);
 
-    let land = clearing(town, &plan.work, Party::Nobody, may_force(&town.look, town.id))?;
+    // Whether everybody there will sell is asked by whoever means to buy (`clearing_for`). Here it
+    // is only what they would get, if need be by a court.
+    let land = clearing(town, &plan.work, Party::Nobody, may_force(&town.look, town.id)).or_else(|| clearing(town, &plan.work, Party::Nobody, true)).unwrap_or(0.0);
     all.coin += land;
     all.parts.ground += land as f32;
     Some(all)
@@ -209,6 +211,10 @@ impl<'a> Prices<'a> {
             sites: RefCell::default(),
         }
     }
+
+    /// The same for a hand that need not ask: whoever stands there gets what a court would give
+    /// him, whatever he says.
+    pub fn unasked(self) -> Self { Prices { forced: true, ..self } }
 
     /// Looks a price up, or works it out the first time.
     fn once<I: Id>(&self, list: &RefCell<BTreeMap<I, Option<f64>>>, id: I, work_out: impl FnOnce(&Town) -> Option<f64>) -> Option<f64> {

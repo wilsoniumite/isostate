@@ -104,6 +104,8 @@ pub(crate) struct Bill<'a> {
     /// Pipes and wires are hung or buried and follow the ground: no earth is moved.
     pub drapes: bool,
     pub wide: f64,
+    /// So many metres of that are bought.
+    pub buys: f64,
     pub steepest: f64,
     pub tightest: f64,
     leans: f64,
@@ -158,6 +160,7 @@ impl<'a> Bill<'a> {
             locks,
             drapes: matches!(kind.medium, Medium::Pipe | Medium::Wire),
             wide: kind.wide_m.max(0.5),
+            buys: kind.wide_m.max(0.5) * if matches!(kind.medium, Medium::Pipe | Medium::Wire) { WAYLEAVE.value } else { 1.0 },
             // One lock after the other is the steepest a canal can climb.
             steepest: if locks { LOCK_RISE_M.value / LOCK_LONG_M.value } else { kind.steepest.max(0.001) },
             tightest: kind.tightest_m.max(0.5),
@@ -222,7 +225,7 @@ impl<'a> Bill<'a> {
     /// there. `land` is what a square metre costs.
     pub fn choices(&self, off: f64, side: f64, look: &Look, land: f64) -> Choices {
         const NO: f64 = f64::INFINITY;
-        if self.drapes { return Choices { earth: land * self.wide, net: 0.0, built: NO, held: Held::Over }; }
+        if self.drapes { return Choices { earth: land * self.buys, net: 0.0, built: NO, held: Held::Over }; }
         // A tunnel needs a roof, and nobody has to be bought out above it.
         let under = |deep: f64| self.tunnel.filter(|_| deep > 0.0).map_or(NO, |t| t.at(deep));
         if look.what & WET != 0 {

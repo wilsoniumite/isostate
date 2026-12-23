@@ -36,6 +36,7 @@ pub static ALL: &[Smoke] = &[
     Smoke { name: "a region begins half settled and lives", run: || lives(Start::HalfSettled) },
     Smoke { name: "a region begins settled and lives", run: || lives(Start::Settled) },
     Smoke { name: "a region begins on new land and lives", run: || lives(Start::NewLand) },
+    Smoke { name: "one way of each kind is laid by hand, and taken up", run: ways_by_hand },
     Smoke { name: "a world put away in the middle of a year goes on the same", run: put_away },
     Smoke { name: "a game saved, closed and opened goes on the same", run: saved },
     Smoke { name: "one thread and eight live the same history", run: threads },
@@ -232,6 +233,13 @@ fn lives(start: Start) -> Result<String, String> {
     live(&mut world, DAYS, &setup)?;
     if world.board().towns_alive().next().is_none() { return Err("no town stands".to_string()); }
     Ok(format!("{} towns, until {}", world.board().towns_alive().count(), written(world.today())))
+}
+
+fn ways_by_hand() -> Result<String, String> {
+    let setup = &common()?.setup;
+    let mut world = begun(setup)?;
+    live(&mut world, 3, setup)?;
+    super::made_ways::one_of_each(&mut world, &setup.facts)
 }
 
 /// One world lives on, and a copy that was put away and read back lives beside it. The day is

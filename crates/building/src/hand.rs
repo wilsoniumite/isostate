@@ -62,7 +62,7 @@ impl Sketch {
 /// The line through a row of spots, from each to the next by the finder and all of them one way.
 /// None where it finds none between two of them.
 fn line_through(look: &Look, town: TownId, kind: WayKindId, points: &[Spot], use_km: f64, use_m_up: f64) -> Option<LinePlan> {
-    let seen = cost::Prices::new(*look, town);
+    let seen = cost::Prices::new(*look, town).unasked();
     let known = roads::known_builds(look, town);
     let mut whole: Option<LinePlan> = None;
     for pair in points.windows(2) {
@@ -136,7 +136,9 @@ pub fn sketch(look: &Look, kind: WayKindId, points: &[Spot], ahead: bool) -> Opt
         (Some((c, _)), Some(r)) => ((c.tonnes * r.tonne_km + c.people * (r.person_km + r.hours_km * c.hour)) * years, c.tonnes * r.tonne_m_up * years),
         _ => (0.0, 0.0),
     };
-    let line = line_through(look, town, kind, points, use_km, use_m_up)?;
+    let line = line_through(look, town, kind, points, use_km, use_m_up);
+    if std::env::var("DBG").is_ok() { let p = cost::Prices::new(*look, town); eprintln!("DBG sketch {} ahead {ahead} metre {} fill {} ferry {:?} bridge {:?} line {:?} known {}", k.name, ways::LinePrices::metre(&p, kind), ways::LinePrices::fill(&p), k.ferry.map(|b| ways::LinePrices::crossing(&p, b, 4.0)), k.bridge.map(|b| ways::LinePrices::crossing(&p, b, 4.0)), line.as_ref().map(|l| l.length_m), roads::known_builds(look, town).len()); }
+    let line = line?;
 
     let climb = (line.climb_m[0] + line.climb_m[1]) as f64 / 2.0;
     let km = line.length_m / 1000.0;
@@ -153,7 +155,9 @@ pub fn sketch(look: &Look, kind: WayKindId, points: &[Spot], ahead: bool) -> Opt
     };
     let case = case.map_or(none, |c| c.0);
     let plan = plan_of(town, line, [first, last]);
-    let drawn = begin::draw(look, town, &plan, &[])?;
+    let drawn = begin::draw(look, town, &plan, &[]);
+    if std::env::var("DBG").is_ok() { eprintln!("DBG drawn {}", drawn.is_some()); }
+    let drawn = drawn?;
     let works = [match &plan.what { ProjectWhat::Way { line, .. } => line.work.clone(), _ => return None }];
     let (ground, court) = match begin::asks(look, &plan, &works) {
         Some((pays, court)) => (pays, court),

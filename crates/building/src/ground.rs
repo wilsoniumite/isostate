@@ -36,6 +36,8 @@ pub struct Ground {
     /// Whoever had works or yards there has been paid and has gone.
     pub cleared: bool,
     pub tries: u8,
+    /// Another place is looked for tomorrow, and why this one was not to be had.
+    pub elsewhere: Option<Said>,
     /// Who held how much of the tracts under the stakes, and for what, before they were put
     /// in.
     pub before: Vec<(TractId, Use, Party, i64)>,
@@ -314,13 +316,27 @@ impl Project {
 
     /// Somebody stands there. For a works or a hall the next best plot near by; for a line
     /// another line between the same ends.
+    ///
+    /// Its own stakes come out first, and that takes until tonight. Were it to look today, it would
+    /// find its own quay in its way, which nobody sells.
     fn look_elsewhere(&mut self, look: &Look, tray: &mut Tray, why: Said) {
         if std::env::var("DBG").is_ok() && self.plan.cost.to_f64() > 3000.0 { eprintln!("DBG {} P{} looks elsewhere {why:?} tries {}", look.day.0, self.id.0, self.ground.tries); }
         self.give_back(look, tray);
         self.ground.tries += 1;
         self.ground.cleared = false;
-        let found = self.ground.tries <= 3 && begin::find_place_again(look, self);
-        if !found {
+        if self.ground.tries > 3 {
+            self.over = Some(Over::GivenUp(why));
+            return;
+        }
+        self.ground.elsewhere = Some(why);
+        self.phase = Phase::Gathering;
+        self.asked = look.day;
+        self.fresh = true;
+    }
+
+    /// The day after: another place, and another bill.
+    pub fn find_elsewhere(&mut self, look: &Look, why: Said) {
+        if !begin::find_place_again(look, self) {
             self.over = Some(Over::GivenUp(why));
             return;
         }

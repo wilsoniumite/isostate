@@ -247,7 +247,10 @@ impl Trial {
             let each = if facts.way_kinds[self.asked.kind].medium == Medium::Road { COIN_A_HEAD } else { 4.0 * COIN_A_HEAD };
             put(EditWhat::GiveCoin { to: Party::State, coin: Coin::from_f64(COIN_STATE) });
             for (town, people) in &towns {
-                put(EditWhat::GiveTown { town: *town, coin: Coin::from_f64(people * each) });
+                // To those who have most already. They put coin into ventures; in everybody's hands it
+                // would only drive up what a field and a loaf cost.
+                let rich = board.groups.iter().filter(|(_, g)| g.town == *town && g.gone.is_none()).max_by(|a, b| a.1.income.iter().sum::<f32>().total_cmp(&b.1.income.iter().sum::<f32>()).then(b.0.cmp(&a.0))).map(|g| g.0);
+                if let Some(rich) = rich { put(EditWhat::GiveCoin { to: Party::Group(rich), coin: Coin::from_f64(people * each) }); }
                 put(EditWhat::GiveCoin { to: Party::Council(*town), coin: Coin::from_f64(people * COIN_COUNCIL) });
             }
         }
@@ -255,9 +258,9 @@ impl Trial {
     }
 }
 
-/// Pounds that everybody gets on the first day of a trial, four times as many for what is dearer
-/// than a road, their council for each of them, and the state. Whether people have the coin is not
-/// what is tried here; but were it much more, they would drive up the rents of the ground.
+/// Pounds for each head of a town that its richest get on the first day of a trial, four times as
+/// many for what is dearer than a road, their council for each of them, and the state. Whether
+/// people have the coin is not what is tried here.
 const COIN_A_HEAD: f64 = 10.0;
 const COIN_COUNCIL: f64 = 1.0;
 const COIN_STATE: f64 = 100_000.0;
@@ -312,6 +315,52 @@ fn pair(board: &Board) -> Option<[TownId; 2]> {
         }
     }
     best.map(|b| b.1)
+}
+
+// ---------------------------------------------------------------- one of each
+
+/// Every kind of way that hands can lay, put down by the player's hand from town to town, looked at,
+/// and taken up again. Says how many kilometres of each there were, or what was wrong with one.
+pub(crate) fn one_of_each(world: &mut World, facts: &Catalogue) -> Result<String, String> {
+    let mut pairs: Vec<(f64, [TownId; 2])> = Vec::new();
+    let towns: Vec<(TownId, Spot)> = world.board().towns_alive().map(|(t, l)| (t, l.middle)).collect();
+    for (i, a) in towns.iter().enumerate() { pairs.extend(towns[i + 1..].iter().map(|b| (a.1.far(b.1), [a.0, b.0]))); }
+    pairs.sort_by(|a, b| a.0.total_cmp(&b.0));
+    let kinds: Vec<WayKindId> = facts.way_kinds.iter().filter(|(_, k)| !k.metre.is_empty()).map(|k| k.0).collect();
+    let middle = |t: TownId| towns.iter().find(|x| x.0 == t).map_or(Spot::default(), |x| x.1);
+    let mut told = Vec::new();
+    // One after another, each between the nearest two towns between which there is a line for it.
+    for kind in kinds {
+        let name = &facts.way_kinds[kind].name;
+        let before = world.ways().links.len();
+        let mut laid = None;
+        for (_, [a, b]) in pairs.iter().take(6) {
+            let edit = Edit { day: world.today() + 1, what: EditWhat::Way { kind, from: middle(*a), via: Vec::new(), to: middle(*b), offered: false }, off: false };
+            world.day(&[edit]).map_err(|why| format!("{why:?}"))?;
+            for _ in 0..8 { world.day(&[]).map_err(|why| format!("{why:?}"))?; }
+            let new: Vec<LinkId> = world.ways().links.iter().skip(before).filter(|(_, l)| l.kind == kind && l.closed.is_none()).map(|l| l.0).collect();
+            if !new.is_empty() { laid = Some(new); break; }
+        }
+        let Some(new) = laid else { return Err(format!("{name}: nothing was laid between any two of the nearest towns")) };
+        for id in &new {
+            let l = &world.ways().links[*id];
+            // What is stored is what somebody draws: a height for every bend, no leap, and what
+            // carries it told in order from one end to the other.
+            let leap = l.line.0.windows(2).map(|w| w[0].far(w[1])).fold(0.0, f64::max);
+            let long = l.line.length_m();
+            let ordered = l.pieces.windows(2).all(|w| w[0].to_m <= w[1].from_m + 1.0) && l.pieces.iter().all(|p| p.from_m <= p.to_m && p.to_m as f64 <= long + 2.0);
+            if l.line.0.len() < 2 || l.level_m.len() != l.line.0.len() || !l.level_m.iter().all(|m| m.is_finite()) || leap > 1500.0 || !ordered {
+                return Err(format!("{name} L{}: {} bends, {} heights, the longest straight {leap:.0} m of {long:.0}, pieces in order: {ordered}", id.0, l.line.0.len(), l.level_m.len()));
+            }
+        }
+        told.push(format!("{name} {:.0} km", new.iter().map(|l| world.ways().links[*l].length_m).sum::<f64>() / 1000.0));
+        // And up again.
+        let edits: Vec<Edit> = new.iter().map(|l| Edit { day: world.today() + 1, what: EditWhat::Close { thing: Thing::Link(*l) }, off: false }).collect();
+        world.day(&edits).map_err(|why| format!("{why:?}"))?;
+        world.day(&[]).map_err(|why| format!("{why:?}"))?;
+        if let Some(l) = new.iter().find(|l| world.ways().links[**l].closed.is_none()) { return Err(format!("{name} L{} was told to close and did not", l.0)); }
+    }
+    Ok(told.join(", "))
 }
 
 // ---------------------------------------------------------------- what is told

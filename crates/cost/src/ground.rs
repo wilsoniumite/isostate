@@ -261,7 +261,9 @@ pub(crate) fn site(town: &Town, id: SiteId, forced: bool) -> Option<f64> {
             let kind = look.facts.way_kinds.get(link.kind)?;
             let mut metre = 0.0;
             for (build, n) in &kind.metre {
-                metre += town.raised(*build)?.coin(&Size::new(1.0)) * n;
+                // Where nobody here knows how to lay such a one, or it is not to be had, the new course
+                // is a track. That is no reason to let nobody across.
+                metre += town.raised(*build).map_or(0.0, |r| r.coin(&Size::new(1.0))) * n;
             }
             return Some(metre * link.lanes.max(1) as f64 * look.given(&NEW_COURSE));
         }
@@ -289,7 +291,12 @@ pub(crate) fn site(town: &Town, id: SiteId, forced: bool) -> Option<f64> {
         SiteUse::Public(build) => {
             let b = look.facts.builds.get(build)?;
             let size = (s.edge.area_m2() / (b.floor_m2 + b.yard_m2).max(1.0)).clamp(b.sizes[0], b.sizes[1].max(b.sizes[0]));
-            town.raised(build)?.coin(&Size::new(size))
+            match town.raised(build) {
+                Some(again) => again.coin(&Size::new(size)),
+                // Nobody can build another. Then only a court gets it down.
+                None if forced => 0.0,
+                None => return None,
+            }
         }
         SiteUse::Farm | SiteUse::Park => 0.0,
         // The town cannot do without it, and nothing here can say what another would cost.

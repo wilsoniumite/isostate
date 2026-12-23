@@ -26,14 +26,25 @@ pub fn sketch(seen: &Seen, kind: WayKindId, points: &[Spot]) -> Option<Sketch> {
     // Whose purses are how full is no business of the screens, and no line hangs on it.
     let books = Books::default();
     let look = Look { day: seen.day, facts: seen.facts, givens: seen.givens, board: seen.board, books: &books, land: seen.land, ways: seen.ways, chance: Chance::new(seen.seed) };
-    if !is_ahead(&look, kind, *points.first()?) { return building::sketch(&look, kind, points, false); }
+    if let Some(today) = as_today(&look, kind, points) { return Some(today); }
     let board = all_known(&look);
     building::sketch(&Look { board: &board, ..look }, kind, points, true)
 }
 
+/// As anybody could lay it today. None where nobody knows how, or where it would need a bridge or a
+/// ferry that is not to be had.
+fn as_today(look: &Look, kind: WayKindId, points: &[Spot]) -> Option<Sketch> {
+    if is_ahead(look, kind, *points.first()?) { return None; }
+    building::sketch(look, kind, points, false)
+}
+
+/// The board by which the player's hand lays a way that nobody could lay today. None where today's
+/// will do.
+pub(crate) fn board_for(look: &Look, kind: WayKindId, points: &[Spot]) -> Option<Board> { as_today(look, kind, points).is_none().then(|| all_known(look)) }
+
 /// Is there anything about such a way that nobody knows yet in the town nearest to a spot, or that
 /// cannot be had there?
-pub(crate) fn is_ahead(look: &Look, kind: WayKindId, at: Spot) -> bool {
+fn is_ahead(look: &Look, kind: WayKindId, at: Spot) -> bool {
     let Some(town) = look.board.towns_alive().map(|(id, t)| (t.middle.far(at), id)).min_by(|a, b| a.0.total_cmp(&b.0)).map(|n| n.1) else { return false };
     let Some(k) = look.facts.way_kinds.get(kind) else { return false };
     let knows = |ideas: &[IdeaId]| ideas.iter().all(|i| look.board.knows(town, *i));
@@ -42,7 +53,7 @@ pub(crate) fn is_ahead(look: &Look, kind: WayKindId, at: Spot) -> bool {
 
 /// The board as it would be if everybody knew everything: what nobody makes or sells yet costs its
 /// hours, with all that history ever knew, at the wage of today.
-pub(crate) fn all_known(look: &Look) -> Board {
+fn all_known(look: &Look) -> Board {
     let mut board = look.board.clone();
     let terms = matter::Terms { learning: look.given(&cost::LEARNING), patience: look.given(&cost::WAITING), year_hours: look.given(&cost::YEAR_HOURS), ..Default::default() };
     let hours = matter::costs_in_hours(look.facts, &|_| true, &terms);

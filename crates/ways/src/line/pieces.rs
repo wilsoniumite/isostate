@@ -95,7 +95,7 @@ pub(crate) fn plan(c: &Case, course: &Course, st: &[Station], levels: &[f64]) ->
         if held[i] != Held::Earth {
             let x = bill.choices(offs[i], s.side, &s.look, if s.land.is_finite() { s.land } else { 0.0 });
             if x.built.is_finite() { pounds += part * x.built; }
-            if held[i] == Held::Over { takes[i] = bill.wide * part; }
+            if held[i] == Held::Over { takes[i] = bill.buys * part; }
             continue;
         }
         let e = bill.earth(offs[i], s.side, s.look.cover);
@@ -113,7 +113,7 @@ pub(crate) fn plan(c: &Case, course: &Course, st: &[Station], levels: &[f64]) ->
             }
         }
         if s.look.what & MARSH != 0 { work.drained_m2 += e.wide * part; }
-        takes[i] = e.wide * part;
+        takes[i] = if bill.drapes { bill.buys } else { e.wide } * part;
         pounds += part * bill.earth_price(&e, s.look.rock, 0.0) + takes[i] * if s.land.is_finite() { s.land } else { 0.0 };
     }
     work.walls_m.sort_by(|a, b| a.0.total_cmp(&b.0));
