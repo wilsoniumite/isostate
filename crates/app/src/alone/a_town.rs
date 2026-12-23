@@ -94,7 +94,8 @@ pub(crate) fn put(sight: &Sight, a: &Asked) -> Result<(Arc<Sight>, Spot), String
         // Of churches and schools there is one to a quarter; the rest are larger instead.
         let many = if key == "church" { (a.people / 3300.0).powf(0.85).round().max(1.0) } else if matches!(stands, Stands::Quarter) { (whole / 1.6).round().max(1.0) } else { (whole / 4.0).ceil().max(1.0) };
         for n in 0..many as usize {
-            let Some(year) = grew_to((from + each * 1.6 * n as f64).max(1.0)).map(|y| y.max(since + chance.why(key).nth(n as i64).below(18) as i32)).filter(|y| *y <= a.year) else { continue };
+            // The second when there were people enough for a second.
+            let Some(year) = grew_to((from + (a.people - from).max(0.0) * n as f64 / many).max(1.0)).map(|y| y.max(since + chance.why(key).nth(n as i64).below(18) as i32)).filter(|y| *y <= a.year) else { continue };
             let size = (whole / many).clamp(b.sizes[0], b.sizes[1].min(3.0));
             let stands = if key == "church" && n == 0 { Stands::Middle } else { stands };
             yards.push(SampleYard { year: if key == "church" && n == 0 { 1300 } else { year }, what, m2: (b.floor_m2 + b.yard_m2) * size, stands });
@@ -103,17 +104,19 @@ pub(crate) fn put(sight: &Sight, a: &Asked) -> Result<(Arc<Sight>, Spot), String
     let common = yards.len();
     // The country round it buys here as well.
     let (works, shops) = world::of_an_age(all, &givens, a.people * 1.8, a.year);
-    let works: Vec<(Usual, i32)> = works.into_iter().take(((a.people / 700.0) as usize).clamp(2, 140)).enumerate().map(|(n, w)| (w, began(all, &w, a.year, chance.why("a works").nth(n as i64)))).collect();
+    // Whoever writes and reckons sits in the middle of the town.
+    let clerks = |w: &Usual| all.builds[w.build].kind == BuildKind::Office;
+    let works: Vec<(Usual, i32)> = works.into_iter().filter(|w| !clerks(w) || a.year >= 1880).take(((a.people / 700.0) as usize).clamp(2, 170)).enumerate().map(|(n, w)| (w, began(all, &w, a.year, chance.why("a works").nth(n as i64)))).collect();
     let by_water = land.boats_within(at, 900.0).is_some() || land.river_from(at).is_some_and(|r| r.1 < 700.0);
     for (w, year) in &works {
         let b = &all.builds[w.build];
         let wet = by_water && (*year < 1830 || b.kind == BuildKind::Water || chance.why("a wharf").nth(w.recipe.index() as i64).happens(0.3));
-        yards.push(SampleYard { year: *year, what: w.build, m2: (b.floor_m2 + b.yard_m2) * w.size, stands: if wet { Stands::Water } else { Stands::Edge } });
+        yards.push(SampleYard { year: *year, what: w.build, m2: (b.floor_m2 + b.yard_m2) * w.size, stands: if clerks(w) { Stands::Middle } else if wet { Stands::Water } else { Stands::Edge } });
     }
 
     let asked = Sample { at, people: a.people, year: a.year, chance, roads, barriers, yards: &yards };
     let begun = crate::pace::now();
-    let (streets, kept, _) = world::sample(&land, all, &givens, sight.day, &asked);
+    let (streets, kept, _) = world::sample(&land, all, &givens, day, &asked);
 
     let took = begun.elapsed().as_secs_f64();
 

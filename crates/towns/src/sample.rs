@@ -62,7 +62,7 @@ pub fn sample(land: &Land, all: &Catalogue, g: &Givens, day: Day, s: &Sample) ->
         to: s.year,
         people: &|y| people_in(s, y),
         rooms_a_head: &|y| a_head * between(&[(1850, 1.0), (1900, 1.15), (1950, 1.5), (2000, 2.3), (2050, 2.5)], y),
-        pace: &|y| between(&[(1865, 1.0), (1885, 0.75), (1910, 0.5), (1935, 0.36), (1965, 0.2), (2000, 0.15)], y),
+        pace: &|y| between(&[(1865, 1.0), (1885, 0.75), (1910, 0.55), (1935, 0.42), (1965, 0.3), (2000, 0.28)], y),
         at_once: &|y| between(&[(1770, 2.6), (1820, 9.0), (1860, 24.0), (1900, 42.0), (1935, 60.0), (1965, 80.0), (2000, 45.0)], y),
     };
     let mut roads: Vec<(f64, Option<Line>)> = s

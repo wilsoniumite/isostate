@@ -77,7 +77,7 @@ pub fn of_an_age(facts: &Catalogue, givens: &Givens, people: f64, year: i32) -> 
         let hands = |size: f64| hands_of(facts, givens, recipe, build, size);
         let many = (size / most).ceil().max((hands(size) / 700.0).ceil()).clamp(1.0, 12.0);
         let one = (size / many).clamp(least, most);
-        if hands(one) < givens.get(&SEEN_FROM) || b.kind == BuildKind::Shop || b.kind == BuildKind::Office { continue; }
+        if hands(one) < givens.get(&SEEN_FROM) || b.kind == BuildKind::Shop { continue; }
         for _ in 0..many as usize { out.push(Usual { recipe, build, size: one, hands: hands(one), runs_a_month: one * r.runs_a_year / 12.0 }); }
     }
     out.sort_by(|a, b| b.hands.total_cmp(&a.hands).then(a.recipe.cmp(&b.recipe)));
