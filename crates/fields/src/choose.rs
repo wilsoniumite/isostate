@@ -574,7 +574,7 @@ impl Eye<'_> {
             let wage = gate.tf.wage.max(1e-6) as f64;
             let hour = if gate.tf.small.hour > 0.0 { gate.tf.small.hour as f64 } else { wage * self.look.given(&FIRST_PLACE) };
             v.would = held::would_hold(self.look, whole.work * n, self.machines(&gate, &v, &g) * n, wage, hour) as f32;
-            v.own = held::drifts(self.look, &gate.tf.small, self.farm.own, v.would as f64);
+            v.own = held::drifts(self.look, gate.tf, self.farm.own, v.would as f64);
         }
         v
     }

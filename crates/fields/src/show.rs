@@ -311,6 +311,7 @@ pub(crate) fn thinks(f: &Fields, look: &Look, who: Party) -> Vec<(String, f64)> 
         ("barn_worth", tf.barn_worth),
         ("outlay", tf.outlay),
         ("backlog", tf.backlog),
+        ("kept", tf.kept),
         ("fed.hay", tf.fed[0]),
         ("fed.corn", tf.fed[1]),
         ("felling", tf.felling),

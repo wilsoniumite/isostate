@@ -469,8 +469,8 @@ fn share_out(look: &Look, town: TownId, tf: &TownFarm, s: &mut Small) {
 
     // Ground asks for hands. Whoever has not come to more than a part of it lets some go.
     let gives = look.given(&LETS_GO) as f32;
-    for h in s.held.iter_mut().filter(|h| h.care < 0.8 && h.ha > 0.0) {
-        let share = (0.8 - h.care) * gives;
+    for h in s.held.iter_mut().filter(|h| h.care < WELL_KEPT && h.ha > 0.0) {
+        let share = (WELL_KEPT - h.care) * gives;
         s.open = [s.open[0] + h.ha * share, s.open[1] + h.owned * share];
         (h.ha, h.owned) = (h.ha * (1.0 - share), h.owned * (1.0 - share));
     }
@@ -567,16 +567,26 @@ pub fn would_hold(look: &Look, work: f64, machines: f64, wage: f64, hour: f64) -
     1.0 / (1.0 + maths::exp((-more / spread).clamp(-30.0, 30.0)))
 }
 
+/// Whoever does so much of what his ground asks for keeps all of it.
+const WELL_KEPT: f32 = 0.8;
+
 /// The families' part of a tract after its yearly day.
-pub fn drifts(look: &Look, s: &Small, own: f32, would: f64) -> f32 {
+pub fn drifts(look: &Look, tf: &TownFarm, own: f32, would: f64) -> f32 {
+    let s = &tf.small;
+    let asked = s.wish > s.open[0];
     let pace = look.given(&LEASES_END) as f32;
     let would = would as f32;
     let own = if would > own {
         // Only as far as there are families who ask for it.
-        if s.wish > s.open[0] { own + (would - own) * pace } else { own }
+        if asked { own + (would - own) * pace } else { own }
     } else {
         own + (would - own) * pace
     };
+    // A farm that finds no hands for its fields lets them go to those who ask, at the pace at which
+    // a family lets go of what it cannot keep. It does not wait for the leases to run out while
+    // people starve beside its fallow.
+    let undone = ((WELL_KEPT - tf.kept).max(0.0) * look.given(&LETS_GO) as f32 * 52.0).min(1.0);
+    let own = if asked { own + (1.0 - own) * undone } else { own };
     // Ground that no family takes goes back to whoever hires.
     let waste = if s.ha > 0.0 { (s.open[0] / s.ha).clamp(0.0, 1.0) } else { 0.0 };
     (own * (1.0 - waste)).clamp(0.0, 1.0)

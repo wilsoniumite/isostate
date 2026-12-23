@@ -107,6 +107,9 @@ pub struct TownFarm {
     /// Hours a working day that are hired, and the share of them there was no work for.
     pub hands: f32,
     pub idle: f32,
+    /// How much of what its fields and beasts asked for the farm that hires has done, over some
+    /// months. What it cannot keep goes to families ([`held::drifts`]).
+    pub kept: f32,
     /// Tonnes that stand ripe, and tonnes reaped and not threshed, by crop; goods at the farm
     /// gates waiting for a cart.
     pub ripe: Vec<f32>,
@@ -221,6 +224,7 @@ impl TownFarm {
             common_open: true,
             got: [1.0; JOBS],
             drawn: [1.0; JOBS],
+            kept: 1.0,
             fed: [1.0; 2],
             small: Small::new(lay),
             ..Self::default()
@@ -380,6 +384,8 @@ pub(crate) fn hands(f: &mut Fields, look: &Look, tray: &mut Tray) {
                 }
             }
             held::keeps(look, &mut tf.small, asked);
+            let (wants, done) = IN_SEASON.iter().fold((0.0, 0.0), |a, j| (a.0 + tf.need[*j], a.1 + tf.need[*j] * tf.got[*j]));
+            if wants > 1.0 { tf.kept += (done / wants - tf.kept) / look.given(&CARE_DAYS) as f32; }
             tf.idle = if whole > 0.0 { left[0] / whole } else { 0.0 };
             for (g, n) in &used.0 { if let Some(k) = lay.good(*g) { tf.leaves(k as usize, *n, *n); } }
             let takes = used.whole();

@@ -41,6 +41,9 @@ pub const JOB_NAMES: [&str; JOBS] = ["plough", "sow", "weed", "water", "reap", "
 /// first, then what is ripe, then what has its week, then what can wait.
 pub const FIRST: [usize; JOBS] = [BEASTS, REAPING, LIFTING, PICKING, HAYING, SOWING, PLOUGHING, WATERING, CARTING, THRESHING, WEEDING, FELLING, OTHER];
 
+/// The work that a field and a herd cannot do without in its season.
+pub const IN_SEASON: [usize; 9] = [BEASTS, PLOUGHING, SOWING, WEEDING, WATERING, REAPING, LIFTING, PICKING, HAYING];
+
 /// The job that the facts mean by a part of a farm's work. Each helper names those it takes.
 fn job_of(work: FarmWork) -> usize {
     match work {
